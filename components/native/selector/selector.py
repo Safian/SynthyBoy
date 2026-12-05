@@ -747,21 +747,25 @@ def list_cell_definition(row, *, skins_dir=None, disabled_picture=False):
     width, height = row["width"], variant["height"]
     face = (row.get("x", variant.get("x", 0)), row.get("y", variant.get("y", 0)), width, height)
     face_rect = " ".join(str(n) for n in face)
-    image, draw = list_cell_picture(row["variant"], width, height)
-    if skins_dir:
+    pictured = variant["picture"] != "none"   # "none": the cell has no face picture of its own (a host-filled `ground` colour, or the face of the cell it lies on)
+    if pictured:
+        image, draw = list_cell_picture(row["variant"], width, height)
+    if skins_dir and pictured:
         Path(skins_dir).mkdir(parents=True, exist_ok=True)
         save_png_filter0(draw(), Path(skins_dir) / image)
         if row.get("inactive") or disabled_picture:
             save_png_filter0(dim_artwork(draw()), Path(skins_dir) / image.replace(".png", "_disabled.png"))
     own_tap = row.get("button") == "self"
     overlay = list_open_actions(toggle=own_tap)
-    clear = {"version": 1, "colour": variant.get("background", "0"), "image": ""}
+    clear = {"version": 1, "colour": _style_argb(variant["ground"]) if "ground" in variant else variant.get("background", "0"), "image": ""}
     parts = []
     if row.get("focus"):
         parts.append(_list_cell_part("focus", "Focus", focus_ring_data(), face_rect, when_visible="WhenFocussed"))
     title = variant["title"]
-    parts += [_list_cell_part(variant.get("face_name", "Selector face"), "Image", {"version": 2, "imageType": "Regular", "colour": "0", "image": image}, face_rect),
-              _list_cell_label(title.get("name", "Title"), title["height"], _style_argb("text.value"), title["justification"], "Original", "Value", _variant_rect(title, face, width))]
+    if pictured:
+        parts.append(_list_cell_part(variant.get("face_name", "Selector face"), "Image", {"version": 2, "imageType": "Regular", "colour": "0", "image": image}, face_rect))
+    parts.append(_list_cell_label(title.get("name", "Title"), title["height"], _style_argb("text.value"), title["justification"], "Original", "Value", _variant_rect(title, face, width)))
+    parts[-1]["bounds"]["showWhenDataModelInvalid"] = title.get("show", "Show")
     caption = variant.get("caption")
     if caption:
         parts.append(_list_cell_label(caption["name"], caption["height"], _style_argb("text.muted"), "left verticallyCentred", caption["case"], caption["kind"],
@@ -788,7 +792,9 @@ def list_cells(skins_dir, file):
 
 
 # ---- The header rows of the Osc pages (title, power, the cells of the row with their Off look, the route cell) ----
-HEADER_ALIASES = {"title": "HdrTitle", "power": "HdrPower", "on": "HdrOn", "off": "HdrOff", "page": "HdrOscGate",
+HEADER_TARGETS = "hdrTargetsButton"                           # the TARGETS button that closes an LFO / RND row
+HEADER_TARGETS_GATE = "RangedEnabling/1/6/7/{kLfoBase + 5}"   # the LFO layouts that have targets
+HEADER_ALIASES = {"title": "HdrTitle", "power": "HdrPower", "on": "HdrOn", "off": "HdrOff", "page": "HdrOscGate", "targets": "HdrTargets",
                   "route": (("Data", "HdrRoute"), ("NativeActiveGate1", "HdrGate1"), ("NativeActiveGate2", "HdrGate2"), ("ListOpen", "HdrRouteList"))}
 HEADER_POWER = ("hdr_power_on_40x40.png", "hdr_power_off_40x40.png")
 HEADER_PAGE_GATE = "NonZero/{kOscBase + 2}"   # the Osc page shows a source
@@ -828,12 +834,15 @@ def header_member(cell, skins_dir=None, *, off=True):
 
 def header_row_definition(row, *, skins_dir=None):
     """One header row of `selector.skin_header_rows` (components/sizes.json). A row holds only what differs: `file`, `title_width` and `title_kind` (the title shows the Value or
-    the Name of its handle), the `slots` from left to right and the `route` cell (a row of `selector.skin_list_cells`, placed as its `NativeActive` pair). A slot is the list of
-    the cells that take the same place (one per settings view): `name`, `cell` (a definition of `selector.skin_list_cells` or `button.skin_action_cells`: its size is the size
-    of the slot), `handles` (its aliases -> the aliases of the row), optional `views` (one `osc::SettingsView` name, or the first and the last of a range), `focus` (the
-    hardware focus of the instance, default Yes) and `state` = "off" (only the Off look, in every power state).
+    the Name of its handle), the `slots` from left to right and what closes the row: `route` (an Osc row: the power button after the title and this route cell, a row of
+    `selector.skin_list_cells` placed as its `NativeActive` pair, at the end) or `targets` (an LFO / RND row: the TARGETS button at the end). A slot is the list of the cells
+    that take the same place (one per settings view): `name`, `cell` (a definition of `selector.skin_list_cells` or `button.skin_action_cells`: its size is the size of the
+    slot), `handles` (its aliases -> the aliases of the row, or `{C++ symbol}` for a handle of its own: the `ListOpen` handle of that opener is then looked up,
+    `host_params.list_open`), optional `views` (one `osc::SettingsView` name, or the first and the last of a range), `focus` (the hardware focus of the instance, default Yes)
+    and `state` = "off" (only the Off look, in every power state).
     Everything else is the builder's: the place of every part (the look record `selector.skin_header_row`: margin, gap, height), the title look, the power button, the gates
-    (cell: `HdrOn` + its views; its Off look: `HdrOff` + its views; power and route: the page gate + `HdrOscGate`) and the Off look of every cell (`header_member`)."""
+    (a cell of an Osc row: `HdrOn` + its views; its Off look: `HdrOff` + its views; power and route: the page gate + `HdrOscGate`; TARGETS: the layouts that have targets)
+    and the Off look of every cell of a row with a power button (`header_member`)."""
     from components.native.host_params import host_params
     look = _style_size("selector.skin_header_row")
     alias = HEADER_ALIASES
@@ -841,7 +850,17 @@ def header_row_definition(row, *, skins_dir=None):
     members = [member for slot in row["slots"] for member in slot]
     view_names = tuple(dict.fromkeys(f"osc::{name}" for member in members for name in member.get("views", ())))
     views = host_params.offsets(*view_names, "osc::kLastSettings") if view_names else {}
-    page_gate, view_handle = host_params.resolve(HEADER_PAGE_GATE, "{%s}" % HEADER_VIEW)
+    page_gate, view_handle, targets_gate = host_params.resolve(HEADER_PAGE_GATE, "{%s}" % HEADER_VIEW, HEADER_TARGETS_GATE)
+    powered = "route" in row
+
+    def remaps(member):
+        """The remap pairs of a member: aliases as they are, `{symbol}` handles as their `Parameter N`, with the `ListOpen` handle of such an opener."""
+        pairs = dict(member["handles"])
+        own = pairs["Data"][1:-1] if pairs["Data"].startswith("{") else None
+        pairs = dict(zip(pairs, host_params.resolve(*pairs.values())))
+        if own and "ListOpen" not in pairs:
+            pairs["ListOpen"] = host_params.list_open(own)[own]
+        return pairs
 
     def view_gate(member):
         names = member.get("views")
@@ -855,30 +874,72 @@ def header_row_definition(row, *, skins_dir=None):
     x = margin + row["title_width"] + gap
     power = {"version": 2, "onImage": HEADER_POWER[0], "offImage": HEADER_POWER[1], "buttonId": 1, "numButtonsInGroup": 1, "handleName": "Data", "gestureBehaviour": "Instant"}
     page = [page_gate, alias["page"]]
-    parts = [title, _header_part("Power", "Button", power, (x, margin, look["power"], height), remaps=[("Data", alias["power"])], gates=page, focus="Yes", show="Hide")]
-    x += look["power"] + gap
+    parts = [title]
+    if powered:
+        parts.append(_header_part("Power", "Button", power, (x, margin, look["power"], height), remaps=[("Data", alias["power"])], gates=page, focus="Yes", show="Hide"))
+        x += look["power"] + gap
+    instance = {"version": 1, "handleName": "Data"}
     for slot in row["slots"]:
         width = 0
         for member in slot:
             off_only = member.get("state") == "off"
-            (width, cell_height), off_parts = header_member(member["cell"], skins_dir)
+            (width, cell_height), off_parts = header_member(member["cell"], skins_dir, off=powered)
             gate = view_gate(member)
+            handles = {} if off_only else remaps(member)
             if not off_only:
-                parts.append(_header_part(member["name"], member["cell"], {"version": 1, "handleName": "Data"}, (x, margin, width, cell_height), remaps=member["handles"].items(),
-                                          gates=[alias["on"]] + gate, focus=member.get("focus", "Yes")))
-            for part in off_parts:
+                parts.append(_header_part(member["name"], member["cell"], dict(instance), (x, margin, width, cell_height), remaps=handles.items(),
+                                          gates=[alias["on"]] + gate if powered else gate, focus=member.get("focus", "Yes"), show="Show" if powered else "Hide"))
+            for part in off_parts if powered else ():
                 px, py, pw, ph = (int(n) for n in part["bounds"]["bounds"].split())
                 data = part["componentData"]["data"]
                 handle = data.get("handleName")
                 parts.append(_header_part(f"{member['name']} off {part['componentData']['name']}", part["componentData"]["type"], data, (x + px, margin + py, pw, ph),
-                                          remaps=[(handle, member["handles"][handle])] if handle else (), gates=([] if off_only else [alias["off"]]) + gate))
+                                          remaps=[(handle, handles[handle])] if handle else (), gates=([] if off_only else [alias["off"]]) + gate))
         x += width + gap
-    route = _style_size("selector.skin_list_cells")[row["route"]]
-    parts.append(_header_part("Route", f"NativeActive {row['route']}", {"version": 1, "handleName": "Data"}, (x, margin, route["width"], height), remaps=alias["route"], gates=page,
-                              focus="Children", show="Hide"))
+    if powered:
+        route = _style_size("selector.skin_list_cells")[row["route"]]
+        parts.append(_header_part("Route", f"NativeActive {row['route']}", dict(instance), (x, margin, route["width"], height), remaps=alias["route"], gates=page,
+                                  focus="Children", show="Hide"))
+    if row.get("targets"):
+        (width, cell_height), _ = header_member(HEADER_TARGETS, skins_dir, off=False)
+        parts.append(_header_part("Targets", HEADER_TARGETS, dict(instance), (x, margin, width, cell_height), remaps=[("Data", alias["targets"])], gates=[targets_gate], show="Hide"))
     clear = {"version": 1, "colour": "0", "image": ""}
     return {"version": 2, "actions": [], "backgroundData": {"version": 1, "focussed": dict(clear), "unfocussed": dict(clear)},
             "ignoreMousePresses": True, "disableCoarseDataWheel": False, "componentsData": parts}
+
+
+# ---- The tiles of the Osc detail grid: one definition per row of the grid, every cell kind of that row stacked over the whole tile, shown by its kind gate ----
+DETAIL_TILE_KINDS = (("Uni", "oscNativeSetting_dial_uni", ()), ("Bi", "oscNativeSetting_dial_bi", ()), ("Toggle", "oscNativeSetting_toggle", ()),
+                     ("Number", "oscNativeSetting_dial_uni", ()), ("Action", "oscNativeSetting_action", (("Data", "DataAct"),)))
+DETAIL_TILE_MENU = ("oscDetailMenuFace", "oscNativeSetting_menuDetailValue")   # the face every menu kind shares (gate `KindMenu`), the value cell of one menu
+
+
+def detail_tile_definition(menus):
+    """One tile of the Osc detail grid for the `menus` (indices of `oscdetail::kMenuSuffixes`) its row can show: the cell of every plain kind (`oscdetail::Kind`), the menu
+    face and one value cell per menu, each over the whole tile and gated on the alias `Kind<visual kind>` (a menu's visual kind follows `oscdetail::Action`); a menu binds
+    its own handle (`oscDetailMenuOffset (menu)`) and the opener of its list."""
+    from components.native.host_params import host_params
+    kinds = host_params.offsets(*(f"oscdetail::{name}" for name, _, _ in DETAIL_TILE_KINDS))
+    handles = [f"oscDetailMenuOffset ({menu})" for menu in menus]
+    data, opener = host_params.parameters(*handles), host_params.list_open(*handles)
+    instance = {"version": 1, "handleName": "Data"}
+
+    def layer(name, kind, gate, remaps=(), focus="Yes"):
+        part = _list_cell_part(name, kind, dict(instance), "0 0 1 1", hw_focus=focus, show="Hide", bounds_type="Proportional")
+        part["handle remapping"]["map"] = [{"key": key, "value": value} for key, value in remaps]
+        part["bounds"].update(version=2, additionalInvalidatingHandles=[gate])
+        return part
+
+    parts = [layer(str(kinds[f"oscdetail::{name}"]), cell, f"Kind{kinds[f'oscdetail::{name}']}", remaps) for name, cell, remaps in DETAIL_TILE_KINDS]
+    parts.append(layer("Menu face", DETAIL_TILE_MENU[0], "KindMenu", focus="No"))
+    first_menu = kinds["oscdetail::Action"] + 1
+    parts += [layer(str(first_menu + menu), DETAIL_TILE_MENU[1], f"Kind{first_menu + menu}", (("Data", data[handle]), ("ListOpen", opener[handle]))) for menu, handle in zip(menus, handles)]
+    return passive_layer(parts)
+
+
+def detail_tiles(skins_dir, file):
+    """The detail tiles of `selector.skin_detail_tiles` (key -> file, menus) that live in skin/`file`: {definition key: definition}."""
+    return {key: detail_tile_definition(row["menus"]) for key, row in _style_size("selector.skin_detail_tiles").items() if row["file"] == file}
 
 
 def header_rows(skins_dir, file):

@@ -9,6 +9,9 @@ import re
 from pathlib import Path
 
 from components.style import (
+    action_button_actions,
+    list_open_actions,
+    argb as _style_argb,
     color as _style_color,
     control_look as _control_look,
     rgb as _style_rgb,
@@ -314,7 +317,7 @@ def action_cell_definition(row, pictures=None):
     if row.get("proportional"):
         child["bounds"]["boundsType"] = "Proportional"
     passive = row.get("passive", False)
-    return {"version": 2, "actions": [], "backgroundData": {"version": 1, "focussed": dict(clear), "unfocussed": dict(clear)},
+    return {"version": 2, "actions": action_button_actions(), "backgroundData": {"version": 1, "focussed": dict(clear), "unfocussed": dict(clear)},
             "ignoreMousePresses": passive, "disableCoarseDataWheel": passive or row.get("no_wheel", False), "componentsData": [child]}
 
 
@@ -337,6 +340,63 @@ def action_cells(skins_dir, file):
             write_pictures(skins_dir, pictures, disabled=True)
         if row.get("inactive"):
             cells[row["inactive"]] = disabled_button_cell(enabled)
+    return cells
+
+
+def label_cell_definition(variant, skins_dir):
+    """A cell that is its own tap target and shows the name of a handle (`button.skin_label_variants`): `list`: a tap toggles Data and shows the list popup, else it only
+    toggles Data; `face`: the empty button box of that slot size under the label; `ground`: the host-filled colours (focussed, unfocussed); the label: `handle`, `font`,
+    `colour` (a token), `justification`, `rect` (proportional); `no_wheel`: the data wheel does not reach the cell."""
+    look = _style_size("button.skin_label_variants")[variant]
+    grounds = [_style_argb(token) for token in look["ground"]] if "ground" in look else ["0", "0"]
+    part = lambda name, kind, data, rect: {"version": 2, "componentData": {"version": 1, "name": name, "type": kind, "data": data}, "handle remapping": {"version": 1, "map": []},
+                                           "bounds": {"version": 1, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Hide", "whenVisible": "Always", "boundsType": "Proportional", "bounds": rect}}
+    parts = []
+    if "face" in look:
+        image = _store_action_face(skins_dir, (0, 0) + tuple(look["face"]), text=" ")
+        parts.append(part(" ", "Image", {"version": 2, "imageType": "Regular", "colour": "0", "image": image}, "0 0 1 1"))
+    style = {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "SemiBold", "height": look["font"]}, "colour": _style_argb(look["colour"]),
+             "justification": look["justification"], "case": "Original"}
+    parts.append(part("name", "Label", {"version": 1, "textStyle": style, "type": "Name", "handleName": look["handle"]}, look["rect"]))
+    return {"version": 2, "actions": list_open_actions(toggle=True) if look.get("list") else action_button_actions(touch=True),
+            "backgroundData": {"version": 1, "focussed": {"version": 1, "colour": grounds[0], "image": ""}, "unfocussed": {"version": 1, "colour": grounds[1], "image": ""}},
+            "ignoreMousePresses": False, "disableCoarseDataWheel": look.get("no_wheel", False), "componentsData": parts}
+
+
+def label_cells(skins_dir, file):
+    """The label cells of `button.skin_label_cells` (key -> file, variant) that live in skin/`file`: {definition key: definition}."""
+    return {key: label_cell_definition(row["variant"], skins_dir) for key, row in _style_size("button.skin_label_cells").items() if row["file"] == file}
+
+
+def radio_row_definition(row, *, hit_height=None):
+    """One radio row of `button.skin_radio_rows`: a Button per text of `texts`, side by side (`button.skin_radio_row` gap), each `size`, button id = its index in the group, all
+    on handle Data; the pictures are the `radio` variant faces of `action_pictures`. `hit_height`: the hit twin instead: the same places and ids, `hit_height` high, with the
+    transparent hit picture (a tap on the column under a radio button selects it)."""
+    clear = {"version": 1, "colour": "0", "image": ""}
+    width, height = row["size"]
+    pitch, count = width + _style_size("button.skin_radio_row")["gap"], len(row["texts"])
+    parts = []
+    for index, text in enumerate(row["texts"]):
+        pictures = action_pictures({"variant": "radio", "text": text, "size": row["size"]})
+        on, off = (TRANSPARENT_HIT, TRANSPARENT_HIT) if hit_height else (pictures["on"][0], pictures["off"][0])
+        parts.append(button(text, (index * pitch, 0, width, hit_height or height), on, off, index, count))
+    return {"version": 2, "actions": action_button_actions(), "backgroundData": {"version": 1, "focussed": dict(clear), "unfocussed": dict(clear)},
+            "ignoreMousePresses": False, "disableCoarseDataWheel": False, "componentsData": parts}
+
+
+def radio_rows(skins_dir, file):
+    """The radio rows of `button.skin_radio_rows` that live in skin/`file`: {definition key: definition}, the pictures drawn into `skins_dir`. A row holds `file`, the `texts`,
+    the `size` of one button and optionally `hit_twin` = {name, height}: the derived twin of transparent hit buttons over the same places."""
+    cells = {}
+    for key, row in _style_size("button.skin_radio_rows").items():
+        if row["file"] != file:
+            continue
+        cells[key] = radio_row_definition(row)
+        for text in row["texts"]:
+            write_pictures(skins_dir, action_pictures({"variant": "radio", "text": text, "size": row["size"]}))
+        if row.get("hit_twin"):
+            write_transparent_hit(skins_dir)
+            cells[row["hit_twin"]["name"]] = radio_row_definition(row, hit_height=row["hit_twin"]["height"])
     return cells
 
 

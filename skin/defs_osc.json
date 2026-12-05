@@ -9625,20 +9625,20 @@
         "type": "Label",
         "data": {
          "version": 1,
-         "type": "Name",
-         "handleName": "Caption",
          "textStyle": {
           "version": 1,
-          "colour": "ffeef1ff",
           "font": {
            "version": 1,
            "name": "Titillium Web",
            "style": "SemiBold",
-           "height": 22
+           "height": 22.0
           },
+          "colour": "ffeef1ff",
           "justification": "horizontallyCentred verticallyCentred",
           "case": "Original"
-         }
+         },
+         "type": "Name",
+         "handleName": "Caption"
         }
        },
        "handle remapping": {

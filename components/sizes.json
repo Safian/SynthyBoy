@@ -639,6 +639,10 @@
         "header_type": {"picture": "dropdown", "height": 40, "button": {"name": "Open", "handle": "Data"},
                         "title": {"height": 33.5, "justification": "horizontallyCentred verticallyCentred", "inset": 12, "narrow": 44, "top": 0},
                         "caption": {"name": "Type name", "height": 14.0, "case": "Upper Case", "kind": "Value", "handle": "TypeName", "anchor": "cell", "inset": 14, "narrow": 0, "box_width": 300, "top": 1, "box": 14}},
+        "ground": {"picture": "none", "ground": "field.surface", "height": 56, "button": {"name": "list open", "handle": "ListOpen"},
+                   "title": {"name": "value", "height": 20.0, "justification": "horizontallyCentred verticallyCentred", "inset": 2, "narrow": 4, "top": 0, "show": "Hide"}},
+        "on_face": {"picture": "none", "height": 56, "button": {"name": "list open", "handle": "ListOpen"},
+                    "title": {"height": 19.0, "justification": "left verticallyCentred", "inset": 14, "narrow": 46, "top": 21, "box": 29}},
         "route": {"picture": "flat", "height": 40, "button": {"name": "list open", "handle": "ListOpen"},
                   "title": {"height": 33.5, "justification": "horizontallyCentred verticallyCentred", "inset": 12, "narrow": 44, "top": 0}},
         "chip": {"picture": "flat", "height": 40, "x": 8, "y": 8, "face_name": "Route face", "background": "00000000", "button": {"name": "list open", "handle": "ListOpen"},
@@ -665,6 +669,8 @@
         "masterNative_selector_272x80": {"file": "defs_master.json", "variant": "master", "width": 272, "button_id": 1, "button_count": 2},
         "oscHeaderTable": {"file": "defs_osc.json", "variant": "header_type", "width": 808, "button_id": 2, "button_count": 4},
         "oscHeaderSource": {"file": "defs_osc.json", "variant": "header_type", "width": 808, "button": "self"},
+        "mixerDestination56LabelStyle": {"file": "defs_mixer.json", "variant": "ground", "width": 115, "button": "cell", "button_id": 1, "button_count": 2},
+        "oscNativeSetting_menuDetailValue": {"file": "defs_osc.json", "variant": "on_face", "width": 125, "button": "cell", "button_id": 1, "button_count": 2},
         "masterNative_selector_500x80": {"file": "defs_tuning.json", "variant": "master", "width": 500, "button_id": 1, "button_count": 2},
         "masterNative_selector_300x80": {"file": "defs_tuning.json", "variant": "master", "width": 300, "button_id": 1, "button_count": 2},
         "masterNative_selector_424x80": {"file": "defs_tuning.json", "variant": "master", "width": 424, "button_id": 1, "button_count": 2},
@@ -688,6 +694,12 @@
         "playLfoRetrigTitled": {"file": "defs_play.json", "variant": "titled", "width": 194, "caption_text": "RETRIG", "focus": true, "button_id": 12, "button_count": 13},
         "playOscSourceTitled": {"file": "defs_play.json", "variant": "titled_typed", "width": 408, "button_id": 1, "button_count": 13, "inactive": "NativeInactive playOscSourceTitled"}
     },
+    "selector.skin_detail_tiles": {
+        "oscDetailTileNoMenu": {"file": "defs_osc.json", "menus": [10]},
+        "oscDetailTilem0m1m2m4m7m8": {"file": "defs_osc.json", "menus": [0, 1, 2, 4, 7, 8, 11, 13, 14]},
+        "oscDetailTilem5m6m9": {"file": "defs_osc.json", "menus": [5, 6, 9, 12]},
+        "oscDetailTilem3": {"file": "defs_osc.json", "menus": [3]}
+    },
     "selector.skin_header_row": {"margin": 8, "gap": 8, "height": 40, "power": 40, "title_height": 39.5},
     "selector.skin_header_rows": {
         "oscHeaderAbc": {"file": "defs_osc.json", "title_width": 67, "title_kind": "Value", "route": "filterSelectorRoute_150x40", "slots": [
@@ -702,7 +714,9 @@
             [{"name": "Kind", "cell": "oscHeaderKind", "handles": {"Data": "HdrKind", "ListOpen": "HdrKindList"}}],
             [{"name": "Sound", "cell": "oscHeaderSound", "handles": {"Data": "HdrSound", "ListOpen": "HdrSoundList"}}]]},
         "oscHeaderNoiseSample": {"file": "defs_osc.json", "title_width": 70, "title_kind": "Name", "route": "oscHeaderRoute", "slots": [
-            [{"name": "Kind", "cell": "oscHeaderKindWide", "handles": {"Data": "HdrKind", "ListOpen": "HdrKindList"}}]]}
+            [{"name": "Kind", "cell": "oscHeaderKindWide", "handles": {"Data": "HdrKind", "ListOpen": "HdrKindList"}}]]},
+        "lfoHeader": {"file": "defs_lfo.json", "title_width": 79, "title_kind": "Name", "targets": true, "slots": [[{"name": "Waveform", "cell": "lfoHeaderWave", "handles": {"Data": "{kLfoBase}"}}]]},
+        "rndHeader": {"file": "defs_lfo.json", "title_width": 79, "title_kind": "Name", "targets": true, "slots": [[{"name": "Style", "cell": "lfoHeaderWave", "handles": {"Data": "{kLfoBase + 1}"}}]]}
     },
     "name_value.skin_number_variants": {
         "above": {"box_height": 56, "max_box_width": 132, "caption_box": 24, "value_height": 22.0, "name_height": 15.0, "name_type": "Name", "name_justification": "horizontallyCentred verticallyCentred"},
@@ -773,10 +787,27 @@
         "slot": {"recipe": "box", "height": null, "slot": true},
         "header": {"recipe": "box", "height": 40},
         "header_toggle": {"recipe": "box", "height": 40, "on_look": "active"},
+        "radio": {"recipe": "box", "height": 32, "on_look": "active"},
         "box": {"recipe": "box", "height": 56},
         "text_small": {"recipe": "text", "font": 11},
         "text_small_right": {"recipe": "text", "font": 11, "anchor": "rm"},
         "text_medium": {"recipe": "text", "font": 15}
+    },
+    "button.skin_label_variants": {
+        "action": {"face": [150, 56], "handle": "Data", "font": 17.0, "colour": "text.icon", "justification": "horizontallyCentred verticallyCentred", "rect": "0 0 1 1", "no_wheel": true},
+        "row": {"face": [300, 56], "ground": ["field.focus", "button.surface"], "handle": "Data", "font": 19.0, "colour": "text.icon", "justification": "left verticallyCentred", "rect": "0.025 0 0.95 1", "no_wheel": true},
+        "list_caption": {"list": true, "handle": "Caption", "font": 13.0, "colour": "text.muted", "justification": "horizontallyCentred verticallyCentred", "rect": "0.04 0.04 0.92 0.92"},
+        "list_title": {"list": true, "handle": "Caption", "font": 22.0, "colour": "text.value", "justification": "horizontallyCentred verticallyCentred", "rect": "0.04 0.04 0.92 0.92"}
+    },
+    "button.skin_label_cells": {
+        "lfoEditAction": {"file": "defs_lfo.json", "variant": "action"},
+        "lfoDetailRow": {"file": "defs_lfo.json", "variant": "row"},
+        "oscNativeSetting_listAction": {"file": "defs_common.json", "variant": "list_caption"},
+        "oscRootLoadAction": {"file": "defs_osc.json", "variant": "list_title"}
+    },
+    "button.skin_radio_row": {"gap": 6},
+    "button.skin_radio_rows": {
+        "voiceStepButtons": {"file": "defs_voice.json", "texts": ["1", "2", "3", "4", "5", "6", "7", "8"], "size": [118, 32], "hit_twin": {"name": "voiceStepValueButtons", "height": 76}}
     },
     "button.skin_action_cells": {
         "lfoEditAction0": {"file": "defs_lfo.json", "variant": "slot", "text": "BACK", "size": [96, 56], "name": "BACK"},

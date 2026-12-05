@@ -29,6 +29,7 @@ BASE_EXPRESSION = "hostmap::kNativeUiBase"
 _PROBE = """#include "host_param_map.h"
 #include "native_fx_chain.h"
 #include "choice_list_slots.h"
+#include "native_osc_detail.h"
 #include <cstdio>
 {table}
 using namespace synthyboy_mpc;
