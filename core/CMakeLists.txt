@@ -23,7 +23,6 @@ add_library(synthyboy_core STATIC
     src/wavetable_catalogue.cpp
     src/shell_features.cpp
     src/preferences.cpp
-    src/offline_render.cpp
     src/filter_response.cpp
     src/lfo_display.cpp
     src/env_display.cpp

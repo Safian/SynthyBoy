@@ -31,7 +31,6 @@
 #include "synthyboy/state.h"
 #include "synthyboy/tuning.h"
 #include "synthyboy/vital_import.h"
-#include "synthyboy/wavetable_edit.h"
 #include "synthyboy/sampleosc/wav_reader.h"
 #include "test_runner.h"
 #include "test_util.h"
@@ -343,13 +342,6 @@ TEST (fuzz_wav_readers)
             seeds.push_back (w);
         }
 
-    wtedit::ImportOptions modes[4];
-    modes[0].mode = wtedit::ImportMode::ByFrameSize;
-    modes[1].mode = wtedit::ImportMode::PitchAverage;
-    modes[2].mode = wtedit::ImportMode::Fft256;
-    modes[3].mode = wtedit::ImportMode::PitchDetectFollow;
-    modes[3].normalize = true;
-
     int decoded = 0;
     for (int n = 0; n < scaled (900); ++n)
     {
@@ -394,10 +386,6 @@ TEST (fuzz_wav_readers)
         sampleosc::WavInfo info2;
         if (sampleosc::readWav (w.data(), w.size(), l, r, info2, "Fuzz C#3.wav"))
             CHECK (l.size() == r.size() || r.empty());
-
-        wtedit::Wavetable wt;
-        std::string err;
-        (void) wtedit::importAudioWav (w.data(), w.size(), modes[n % 4], wt, &err);
     }
     CHECK (decoded > 20);
 }

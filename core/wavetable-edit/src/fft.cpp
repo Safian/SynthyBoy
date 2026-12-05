@@ -1,8 +1,7 @@
 // SynthyBoy - wavetable-edit: Radix-2 FFT implementation.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
-
-#include "fft.h"
+#include "synthyboy/wavetable_edit.h"
 
 #include <cmath>
 #include <cstring>

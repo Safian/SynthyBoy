@@ -2364,7 +2364,7 @@ void OwnEngine::process (const Event* events, int numEvents, float* left, float*
     globals.killSeconds = (globals.economy & kEconomyControl) != 0 ? lowKillSeconds.load (std::memory_order_relaxed) : 0.05f;
     globals.lowShareMorph = !lowKeepMorphSpread.load (std::memory_order_relaxed);
     globals.baseEpoch = baseEpoch;
-    globals.oversample = ultraRender.load (std::memory_order_relaxed) || (fxOversampleIndex >= 0 && base[static_cast<size_t> (fxOversampleIndex)] >= 0.5f);
+    globals.oversample = fxOversampleIndex >= 0 && base[static_cast<size_t> (fxOversampleIndex)] >= 0.5f;
     globals.spectralScratch = spectralScratch.get();
     globals.chokeLatest = &chokeLatest[0][0];
     globals.chokeCounter = chokeCounter;

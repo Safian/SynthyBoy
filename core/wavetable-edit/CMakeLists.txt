@@ -1,22 +1,15 @@
-# SynthyBoy - wavetable editor core library (data model, operations, FFT, import, export).
+# SynthyBoy - wavetable library (data model, FFT, resampling, WAV export).
 # Copyright (C) 2026 Safian Szabolcs
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
 add_library(synthyboy_wtedit STATIC
     src/fft.cpp
     src/wavetable.cpp
-    src/drawing_tools.cpp
-    src/frame_ops.cpp
-    src/layers_model.cpp
-    src/undo.cpp
-    src/audio_import.cpp
-    src/image_import.cpp
-    src/wav_export.cpp
-    src/player.cpp)
+    src/resample.cpp
+    src/wav_export.cpp)
 
 target_include_directories(synthyboy_wtedit
-    PUBLIC  "${CMAKE_CURRENT_SOURCE_DIR}/../include"
-    PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
+    PUBLIC  "${CMAKE_CURRENT_SOURCE_DIR}/../include")
 
 target_compile_features(synthyboy_wtedit PUBLIC cxx_std_17)
 set_target_properties(synthyboy_wtedit PROPERTIES POSITION_INDEPENDENT_CODE ON CXX_EXTENSIONS OFF)

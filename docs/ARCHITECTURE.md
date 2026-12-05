@@ -33,7 +33,7 @@ core/                  synthyboy_core   static lib, C++17, no OS API, no globals
   tuning/              .scl / .kbm / .tun parsers, 128-key table, the MTS-ESP seam (ITuningSource; the library is not linked)
   formula/             wavetable formula compiler (bytecode) and frame renderer (grammar: formula/GRAMMAR.md)
   shapes/              custom LFO shapes and the velocity / note curves (point lists, baked tables)
-  wavetable-edit/      wavetable data model, drawing / spectral tools, undo, audio / image import, WAV export (UI-free)
+  wavetable-edit/      wavetable data model, FFT, resampling, WAV export (UI-free)
   wavetable-render/    renderer for the component types of imported wavetable files (used by the importer)
   vital-import/        `.vital` preset / `.vitaltable` / `.vitallfo` importer (interoperability data only)
   sample-osc/          sample oscillator DSP and the WAV reader (loop modes, slices, scan, unison)
@@ -61,7 +61,7 @@ wavetable-synth class additions (none a stopgap):
 
 ### 3.3 Wavetable editor
 
-- **Data model** (core, UI-free, `core/wavetable-edit`): `Wavetable` of up to 256 frames x 2048 samples with the drawing and spectral tools, morph between keyframes, undo (a stack of states), audio import (by frame size, pitch detection, FFT 256 .. 2048), image import, WAV export; the formula renderer (`core/formula`) feeds it. The renderer of the ten earlier engine component types (`core/wavetable-render`, clean room) builds the tables of imported presets, so editor, importer and offline generator share one code path.
+- **Data model** (core, UI-free, `core/wavetable-edit`): `Wavetable` of up to 256 frames x 2048 samples, the FFT, resampling to 2048 samples and WAV export; the formula renderer (`core/formula`) feeds it. The renderer of the ten earlier engine component types (`core/wavetable-render`, clean room) builds the tables of imported presets, so editor, importer and offline generator share one code path.
 - Wavetables are **content**, stored in ContentPacks / the user store (§5) and referenced by content id + SHA-256 from the state's `content` section (Q8). Shipped factory packs use 16-bit mono lossless **FLAC** (`fLaC`, block size 2048) and user tables also accept **WAV** (a length that is a multiple of 2048 is that many frames, anything else is one cycle resampled to 2048; see `docs/CONTENT-PACKS.md`). The engine also synthesises its built-in wavetables (`Sine` .. `Saw Down`) so it always makes sound with zero content installed; a missing reference plays the saw.
 
 ### 3.4 Filters
