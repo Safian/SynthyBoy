@@ -16,7 +16,6 @@ description: SynthyBoy MPC operations: building, packaging and installing for th
 - A release is TWO archives, `armv7` (Key 61 and the other 32-bit devices) and `aarch64` (XL), each with the same plugin and the overlay layer: `scripts/release-candidate.sh --source-url URL`.
 - Skin: committed in `skin/` ([skin/TUI.json](../../../skin/TUI.json), [skin/Q-Links.json](../../../skin/Q-Links.json)); edit and generation rules in the `synthyboy-skin-lists-ui` skill. Theme tokens live only in `components/colors.json` + `components/sizes.json`, are shipped in `Content/` of the package and read by the plugin at start; a package without them is rejected.
 - Ship only the SynthyBoy native editor. Disabled controls get their own visible, read-only presentation. Build, release and installation reject a missing or broken native skin before replacing the working package. For display-path changes check the active and inactive states on the target MPC, and what the host shows while the overlay is off and after it returns.
-- Open items: [TODO.md](../../../TODO.md); delete an item when done.
 
 ## DSP and host knowledge
 - Before planning or changing DSP, real-time code, memory use or the MPC display path read the matching topic of [docs/dsp-knowledge/](../../../docs/dsp-knowledge/README.md) and follow its rules (every claim measured, from an opened source, or a test; hypotheses marked). A finding that changes a fact updates its topic file in the same commit.
@@ -36,7 +35,7 @@ For every current screen capture or refresh use the [mpc-screen-photo skill](../
 
 ## Shared checkout
 - Before staging, committing or merging, check `git status`, unmerged paths and any merge or rebase in progress; another session may own the index. Then work in a separate worktree or wait.
-- When a worker or branch is finished and merged, remove its temporary worktree and branch; keep still-relevant findings in the owning documentation or `TODO.md`.
+- When a worker or branch is finished and merged, remove its temporary worktree and branch; keep still-relevant findings in the owning documentation.
 
 ## Mechanical changes: one scripted find-and-replace
 A mechanical change (renaming a class or token, replacing a widget by a model, removing a file and every reference to it) is ONE scripted replacement over the whole file set (`git grep -l` to list, then `perl`/`sed`/`python`), followed by the compile or the touched tests; the errors are the work list for the places that need hand work. Delete first and let `git grep` or the compiler show the remaining references. Do not edit dozens of files one by one or split a mechanical change into stages. Keep the replacement script in the commit message or the report.

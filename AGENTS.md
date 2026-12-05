@@ -4,7 +4,7 @@ Standalone synthesizer plugin for the Akai MPC (Key 61: `armv7`, XL: `aarch64`),
 
 ## Rules
 - No backward compatibility: no old projects, saved states or user patches exist; compatibility is never an argument in a design.
-- Documents and comments state the current fact: no dates, decision history or "who decided" (git has it). Exception: the rows of `docs/measurements/`. Check: `git grep -nE '20[0-9]{2}-[0-9]{2}-[0-9]{2}'`.
+- Documents and comments state the current fact: no dates, history or authorship (git has it). Exception: the rows of `docs/measurements/`. Check: `git grep -nE '20[0-9]{2}-[0-9]{2}-[0-9]{2}'`.
 - One source per fact: before adding a file, asset, token or logic, find the existing source and use it. Never duplicate.
   - skin pictures: `skin/`; fonts: `shell-mpc/overlay/fonts/`; colour and size tokens: `components/colors.json` + `components/sizes.json`.
   - measured numbers: one row in `docs/measurements/measurements.csv` (device, condition, method, evidence); other pages cite its `m-NNN` id and never copy the number. `docs/measurements/README.md` is generated (`python3 scripts/build-measurements.py`); edit only the CSV.
@@ -35,7 +35,6 @@ Standalone synthesizer plugin for the Akai MPC (Key 61: `armv7`, XL: `aarch64`),
 - Device: `scripts/build-k61.sh`, `scripts/build-xl.sh`, installers `scripts/k61-install.sh`, `scripts/xl-install.sh`; device addresses come from `scripts/device-env.sh`. Screens and captures: skills `mpc-open-screen`, `mpc-screen-photo`.
 - Factory presets: edit only `content/presets/**/*.sbpreset`; the `.xpl` browser files are build output, never committed.
 - Release: two archives, `armv7` and `aarch64`, one plugin each, built with the Open MPC tool: `scripts/release-candidate.sh --source-url URL` (full check, both release builds, archives with checksums).
-- Open items: `TODO.md`; delete an item when done.
 
 ## Skills (`.agents/skills/`, linked from `.claude/skills/`)
 - `synthyboy-skin-lists-ui`: skin, native controls, lists, text entry, page loading.
