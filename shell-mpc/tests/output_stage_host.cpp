@@ -14,7 +14,6 @@
 #include <vector>
 
 using synthyboy::OutputStage;
-using synthyboy_mpc::SwitchableOutputStage;
 
 static int failures = 0;
 static void check (bool ok, const char* what) { std::printf ("%s  %s\n", ok ? "PASS" : "FAIL", what); if (! ok) ++failures; }
