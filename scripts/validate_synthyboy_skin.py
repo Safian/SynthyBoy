@@ -60,14 +60,21 @@ SCREEN_FAMILIES = {
     ("lfoScreen", "lfoScreenTop", "lfoScreenTop2", "lfoScreenTop3"): [f"LFO {i}" for i in range(1, 11)] + [f"RND {i}" for i in range(1, 5)],
     ("filterScreen", "filterScreenTop"): ["Filter 1", "Filter 2"],
 }
-# Generated header form containers: narrowed here because 104 legacy/leaf definitions outside header forms
-# (leaf Button/Knob cells, macroCard, oscNativeTune, etc.) still use ignoreMousePresses: false with actions: [].
+# Headers use the stricter rule even for one focusable child.
 HEADER_FORMS = (
     "oscHeaderAbc", "oscHeaderNoise", "oscHeaderNoiseSample",
     "envHeader", "lfoHeader", "rndHeader", "curveHeader", "modHeader",
     "tuningHeader", "voiceHeader", "masterHeader", "macroHeader",
     "fxHeader", "filterHeader",
 )
+# Established composite touch surfaces. See docs/dsp-knowledge/skin-host-behaviour.md.
+COMPOSITE_TOUCH_SURFACES = {
+    "voiceStepButtons", "voiceStepValueButtons", "native keyboard overlay",
+    "compactNativeSmoothWithIndicator56", "compactNativeSmoothReadout56", "macroCard",
+    "oscPanelUnison", "oscPanelPair_286", "oscPanelPair_286_off2", "oscPanelPair_324",
+    "oscPanelTriple_302", "oscPanelWarp_302", "oscPanelWarp_302_one", "oscWarpDials_two",
+    "oscWaveViewButtons", "oscWaveViewHit",
+}
 
 
 def walk(value):
@@ -638,6 +645,59 @@ def find_unreachable(page, skins):
     return sorted(set(definitions) - reached), sorted(files - pictures)
 
 
+
+def check_touch_containers(definitions, findings, defs_path):
+    """Distinguish a bound native control cell from an actionless wrapper that consumes touches."""
+    def_by_key = {d["key"]: d["value"] for d in definitions}
+
+    def has_interactive_descendant(def_val, seen):
+        for child in def_val.get("componentsData", []):
+            child_type = child.get("componentData", {}).get("type")
+            if child_type in ("Button", "Knob") and child.get("bounds", {}).get("acceptsHWFocus") == "Yes":
+                return True
+            if child_type in def_by_key and child_type not in seen:
+                target = def_by_key[child_type]
+                if target.get("actions") or has_interactive_descendant(target, seen | {child_type}):
+                    return True
+        return False
+
+    def is_passive_decoration(child, seen):
+        child_type = child.get("type")
+        if child_type in ("Focus", "Image", "Indicator", "Label", "Meter"):
+            return not child.get("data", {}).get("actions")
+        if child_type in seen or child_type not in def_by_key:
+            return False
+        target = def_by_key[child_type]
+        return target.get("ignoreMousePresses") is True and not target.get("actions") and all(
+            is_passive_decoration(entry.get("componentData", {}), seen | {child_type})
+            for entry in target.get("componentsData", []))
+
+    def is_single_native_cell(value, seen):
+        if value.get("repeats", 1) != 1 or value.get("actions"):
+            return False
+        children = [entry.get("componentData", {}) for entry in value.get("componentsData", [])]
+        inputs = [child for child in children if not is_passive_decoration(child, seen)]
+        if len(inputs) != 1:
+            return False
+        child = inputs[0]
+        child_type = child.get("type")
+        if child_type in ("Button", "Knob", "Slider"):
+            return bool(child.get("data", {}).get("handleName"))
+        return child_type in def_by_key and child_type not in seen and is_single_native_cell(
+            def_by_key[child_type], seen | {child_type})
+
+    for index, definition in enumerate(definitions):
+        key, value = definition["key"], definition["value"]
+        if value.get("ignoreMousePresses") is not False or value.get("actions"):
+            continue
+        path = json_path([*defs_path, index, "value", "ignoreMousePresses"])
+        if key in HEADER_FORMS:
+            if has_interactive_descendant(value, {key}):
+                findings.error(path, f"header form '{key}' has ignoreMousePresses false with empty actions and interactive children; container swallows touches")
+        elif key not in COMPOSITE_TOUCH_SURFACES and not is_single_native_cell(value, {key}):
+            findings.error(path, f"definition '{key}' has ignoreMousePresses false with empty actions and is not a bound native control cell; use ignoreMousePresses true for a wrapper")
+
+
 def tui_semantics(page, schema, skins, findings, sources=None):
     """What a schema cannot say: cross references, files, value relations, unproven forms (warnings)."""
     proven = re.compile(schema["x-proven-handle-pattern"])
@@ -784,27 +844,7 @@ def tui_semantics(page, schema, skins, findings, sources=None):
             used = [e["componentData"]["type"] for e in entries if e.get("componentData", {}).get("type") in family_keys]
             if used != list(family_keys):
                 findings.error(json_path(["pageData", "tabs", tab_name]), f"tab '{tab_name}' must hold the instances {list(family_keys)} in this order, found {used}: the repeating screens share their definitions")
-    def_by_key = {d["key"]: d["value"] for d in definitions}
-
-    def has_interactive_descendant(def_val, seen):
-        for child in def_val.get("componentsData", []):
-            cd = child.get("componentData", {})
-            child_type = cd.get("type")
-            if child_type in ("Button", "Knob") and child.get("bounds", {}).get("acceptsHWFocus") == "Yes":
-                return True
-            if child_type in def_by_key and child_type not in seen:
-                target = def_by_key[child_type]
-                if target.get("actions") or has_interactive_descendant(target, seen | {child_type}):
-                    return True
-        return False
-
-    for index, definition in enumerate(definitions):
-        key, value = definition["key"], definition["value"]
-        if key not in HEADER_FORMS:
-            continue
-        if value.get("ignoreMousePresses") is False and not value.get("actions") and has_interactive_descendant(value, {key}):
-            findings.error(json_path([*defs_path, index, "value", "ignoreMousePresses"]),
-                           f"header form '{key}' has ignoreMousePresses false with empty actions and interactive children; container swallows touches")
+    check_touch_containers(definitions, findings, defs_path)
     check_choice_lists(page, definitions, findings)
     for k, item in enumerate(page["replacementStrings"]):
         check_handle(item.get("key"), json_path(["pageData", "replacementStrings", k, "key"]), "replacementStrings")

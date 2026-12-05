@@ -709,15 +709,13 @@ private:
 
         {
             ui::Cell ground (sb, r, 0);
-            sb.rect (x0, y0, x1, y1, 0xff22120du);
-            sb.line (x0, y0, x1, y0, 1.0f, 0xff42291eu);
-            sb.line (x0, y1, x1, y1, 1.0f, 0xff42291eu);
-            sb.line (x0, y0, x0, y1, 1.0f, 0xff42291eu);
-            sb.line (x1, y0, x1, y1, 1.0f, 0xff42291eu);
+            const auto& look = ui::theme::L();
+            ui::Pen pen (sb, true);
+            ui::drawNativeGraphFrame (pen, r);
             for (int g = 0; g <= 2; ++g)
             {
                 const float y = gy + gh * (static_cast<float> (g) * 0.5f);
-                sb.line (gx, y, gx + gw, y, 1.0f, 0x33a85a4au);
+                sb.line (gx, y, gx + gw, y, look.hair, ui::theme::rgba (look.grid));
             }
         }
 
