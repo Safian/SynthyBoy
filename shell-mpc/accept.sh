@@ -132,6 +132,9 @@ EXP=$(nm -gU "$LIB" | awk '{print $NF}' | sort | tr '\n' ' ')
 # the shell creates the engine
 grep -q "createEngine" shell-mpc/synthyboy_mpc.cpp || { echo "ACCEPT FAIL: the source does not create the engine"; exit 1; }
 c++ -std=c++17 -O1 -Wall -Wextra -o $B/paths_test shell-mpc/tests/paths_test.cpp && $B/paths_test > $B/paths.log 2>&1 || { cat $B/paths.log 2>/dev/null | tail -12; echo "ACCEPT FAIL: paths_test (shell-mpc/plugin_paths.h)"; exit 1; }
+# the request that closes the host's list popup after a final row (host_popup_close.h; the popup container)
+c++ -std=c++17 -O1 -Wall -Wextra -Wpedantic -Werror -I shell-mpc -o $B/host_popup_close_host shell-mpc/tests/host_popup_close_host.cpp -lpthread || { echo "ACCEPT FAIL: host_popup_close_host build"; exit 1; }
+$B/host_popup_close_host > $B/host-popup-close.log 2>&1 || { grep -E "^FAIL" $B/host-popup-close.log; echo "ACCEPT FAIL: host_popup_close_host"; exit 1; }
 for f in scripts/build-mpc.sh scripts/mpc-container-build.sh; do [ -f $f ] && bash -n $f || { echo "ACCEPT FAIL: $f missing or not valid bash"; exit 1; }; done
 # factory presets as programs: the list header, then the library inside a plugin folder (Content/presets) and outside one
 INC="-I core/include -I core/filters-extra/include -I core/shapes/include -I $MPC_SDK/framework"
@@ -223,7 +226,9 @@ $B/qlink_panel_host > $B/qlink-panel-host.log 2>&1 || { grep -E "^FAIL|^      " 
 c++ -std=c++17 -O1 -Wall -Wextra -Wpedantic -Werror -I core/include -I core/filters-extra/include -I core/shapes/include -I shell-mpc/overlay -o $B/views_host $OVSRC/views_host.cpp $OVCORE -lpthread || { echo "ACCEPT FAIL: views_host build"; exit 1; }
 $B/views_host > $B/views-host.log 2>&1 || { grep -E "^FAIL" $B/views-host.log; echo "ACCEPT FAIL: views_host (the views: LFO, oscillator, envelope, filter 2, several views in the controller)"; exit 1; }
 c++ -std=c++17 -O1 -Wall -Wextra -Wpedantic -Werror -I core/include -I core/filters-extra/include -I core/shapes/include -I shell-mpc/overlay -o $B/list_path_host $OVSRC/list_path_host.cpp $OVCORE -lpthread || { echo "ACCEPT FAIL: list_path_host build"; exit 1; }
-$B/list_path_host > $B/list-path-host.log 2>&1 || { grep -E "^FAIL" $B/list-path-host.log; echo "ACCEPT FAIL: list_path_host (the list path of the controller: open, leaf close, tap beside, tab change)"; exit 1; }
+for lc in panel popup; do   # both list containers (shell-mpc/list_container.h)
+    $B/list_path_host $lc > $B/list-path-host-$lc.log 2>&1 || { grep -E "^FAIL" $B/list-path-host-$lc.log; echo "ACCEPT FAIL: list_path_host $lc (the list path of the controller: open, close, tab change)"; exit 1; }
+done
 c++ -std=c++17 -O1 -Wall -Wextra -Wpedantic -Werror -I core/include -I core/filters-extra/include -I core/shapes/include -I shell-mpc/overlay -o $B/gpu_backend_host $OVSRC/gpu_backend_host.cpp $OVCORE -lpthread || { echo "ACCEPT FAIL: gpu_backend_host build"; exit 1; }
 $B/gpu_backend_host > $B/gpu-backend-host.log 2>&1 || { grep -E "^FAIL" $B/gpu-backend-host.log; echo "ACCEPT FAIL: gpu_backend_host (GPU helper health state machine and fallback with a fake helper)"; exit 1; }
 # run-time discovery (discovery.h: the plane tables of BOTH devices, a busy plane, no free plane, the cores), the rotation found from the markers, the pace grid with a fake vblank clock, a plane another program takes
