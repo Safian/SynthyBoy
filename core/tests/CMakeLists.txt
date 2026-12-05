@@ -93,7 +93,7 @@ synthyboy_add_test(synthyboy_test_preset_render_output test_preset_render_output
 target_include_directories(synthyboy_test_preset_render_output PRIVATE "${PROJECT_SOURCE_DIR}/tools/preset-render" "${PROJECT_SOURCE_DIR}/core/fx-extra-b")
 synthyboy_add_test(synthyboy_test_helper_thread test_helper_thread.cpp)   # the wake-up flag and the helper threads of the engine
 target_include_directories(synthyboy_test_helper_thread PRIVATE "${PROJECT_SOURCE_DIR}/core/engine")
-synthyboy_add_test(synthyboy_test_fx_worker_race test_fx_worker_race.cpp)   # the FX builder thread against the audio thread (meaningful only under ThreadSanitizer, run by `scripts/test-sanitizers.sh tsan`; the slot's module is owned by the audio thread)
+synthyboy_add_test(synthyboy_test_fx_worker_race test_fx_worker_race.cpp)   # the FX builder thread against the audio thread (the race is seen under ThreadSanitizer, `scripts/test-sanitizers.sh tsan`; every build checks the note sounds finite through the slot)
 synthyboy_add_test(synthyboy_test_libkeys_warm test_libkeys_warm.cpp)   # libKeys () is built in prepare (), not on the audio thread (a process of its own: built once per process)
 target_include_directories(synthyboy_test_libkeys_warm PRIVATE "${PROJECT_SOURCE_DIR}/core/engine")
 synthyboy_add_test(synthyboy_test_osc_types test_osc_types.cpp TIMING_CASES lazy_engine_open_close_repeat)   # `ms < 500` on the open / close of an engine
@@ -317,7 +317,7 @@ synthyboy_add_test(synthyboy_test_threads    test_threads.cpp)    # meaningful o
 # flaky (every other test runs in parallel). No limit is loosened. `ctest -L timing` runs just these; `ctest -LE timing` is the part that is parallel safe by construction.
 # A binary with a bound in a few cases only is split (synthyboy_register_test ... TIMING_CASES): its <name>_timing entry is serial, the other cases run in parallel:
 #   osc_types (lazy_engine_open_close_repeat), filter_response_rates (filter_response_every_model_at_96000_is_finite_and_fast); in their own CMake files:
-#   fx_extra_b (conv_realfft_speed, conv_live_matches_direct_and_beats_reference_speed), formula (formula_fuzz_1000_strings).
+#   fx_extra_b (conv_realfft_speed), formula (formula_fuzz_1000_strings).
 # Whole binaries serialised because every case measures time or the harness is not used: (the bounds)
 #   filter_response     one response compute under 5 ms (thread CPU time, best of 5)
 #   osc_displays        one display compute under 5 ms (thread CPU time, best of 10)

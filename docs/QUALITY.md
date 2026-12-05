@@ -17,7 +17,7 @@ What each tier does with the new modules (`qualityForTier`, `core/include/synthy
 | Module | low (Key 61) | medium (between) | high (XL) | Test |
 |--------|-----------------|----------------|----------------|------|
 | Voices / unison per oscillator | 8 / 4 | 16 / 8 | 32 / 16 | `test_engine`, `test_synth_engine` |
-| Oversampling, wavetable interpolation | 1x, linear | 2x, linear | 2x, spectral | `test_alias_baseline` |
+| Oversampling, wavetable interpolation | 1x, linear | 2x, linear | 2x, spectral | `test_engine` |
 | Sample oscillator | 4-tap, oversampling 1 | 8-tap | 16-tap with mip blending | `synthyboy_test_sample_osc` |
 | Filter models (27 models, classic + wavetable-synth class) | runs | runs | runs | `test_synth_engine`, `synthyboy_test_filters_extra` |
 | Buses, DIRECT, FX racks | runs | runs | runs | `test_synth_engine` |

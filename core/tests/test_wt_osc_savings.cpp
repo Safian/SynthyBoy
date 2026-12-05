@@ -5,7 +5,6 @@
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include <algorithm>
-#include <chrono>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -696,13 +695,11 @@ TEST (the_lane_forms_of_fm_quantize_and_the_dist_family_equal_the_sample_by_samp
     for (int d = kWarpDistTube; d <= kWarpDistSoftSat; ++d)
         sd.push_back (d);
     const int others[] = { 0, kWarpSync, kWarpFormant, kWarpBend, kWarpQuantize, kWarpDistTube, kWarpDistLinearFold };
-    int pick = 0;
     for (int w : sd)
         for (int o : others)
         {
             pairs.push_back ({ w, o });
             pairs.push_back ({ o, w });
-            ++pick;
         }
     long long chunks = 0, bad = 0, loud = 0;
     int configs = 0;
@@ -1022,50 +1019,6 @@ TEST (the_pitch_ratio_increments_are_the_bits_of_the_exp2_per_voice)
     }
     std::printf ("    %lld control periods of 400 oscillators (1 .. 16 voices, moving pitch): %lld differ\n", chunks, differ);
     CHECK_EQ (differ, 0);
-}
-
-/** The time of WtOsc::update () while the pitch moves every control period (a vibrato), the exp2 per voice against the pitch ratios, alternating in one process. Printed,
-    not checked (times on a shared machine). */
-TEST (the_pitch_ratio_timing_report)
-{
-    TestRng r (97);
-    const auto tables = makeTables (r);
-    volatile float sink = 0.0f;
-    for (const int voices : { 1, 2, 7, 16 })
-    {
-        double best[2] = { 1.0e30, 1.0e30 };
-        for (int rep = 0; rep < 14; ++rep)
-        {
-            const bool ratios = (rep & 1) != 0;
-            WtOsc o;
-            o.prepareMorph();
-            o.setPitchRatios (ratios);
-            Rng rng;
-            OscTick t;
-            t.active = true;
-            t.wt = tables[1].get();
-            t.level = 0.6f;
-            t.voices = voices;
-            t.detuneSemis = 0.4f;
-            t.spread = 0.8f;
-            o.start (0.0f, 0.5f, rng);
-            t.semis = 55.0f;
-            for (int per = 0; per < 8; ++per)
-                o.update (t, 44100.0, rng);
-            const auto t0 = std::chrono::steady_clock::now();
-            for (int per = 0; per < 20000; ++per)
-            {
-                t.semis = 55.0f + 0.3f * static_cast<float> (per & 255) * (1.0f / 256.0f);
-                o.update (t, 44100.0, rng);
-            }
-            best[ratios ? 1 : 0] = std::min (best[ratios ? 1 : 0], std::chrono::duration<double, std::nano> (std::chrono::steady_clock::now() - t0).count() / 20000.0);
-            uint32_t ph[WtOsc::kMaxVoices];
-            o.getPhases (ph);
-            sink = sink + static_cast<float> (ph[0] & 255u);
-        }
-        std::printf ("PITCH-RATIO-TIMING update () with a moving pitch, %2d voice(s): ns per update: exp2 per voice %.1f, pitch ratios %.1f (%+.1f %%)\n", voices, best[0], best[1],
-                     100.0 * (best[1] / best[0] - 1.0));
-    }
 }
 
 /** dot32 () and dot128 () (the decimators of the oversampled path: four interleaved partial sums, lane j takes the taps 4 k + j, added as (s0 + s1) + (s2 + s3)) against those sums written out

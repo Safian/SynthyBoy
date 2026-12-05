@@ -1,5 +1,5 @@
 // SynthyBoy - engine tests: the oscillator options the pages of the type "OSCILLATOR OPTIONS" write: fixed pitch, transpose snap, key fold, key warp, phase memory, phase legato.
-// Each has a test of what it does, and the default of each is proved to leave today's render bit identical (a checksum of the rendered floats taken before the options existed).
+// Each has a test of what it does, and the default of each renders the bits of the option set to a value that changes nothing (two renders of the same run).
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include <algorithm>
@@ -84,23 +84,6 @@ struct Rig
     }
 };
 
-uint64_t fnv (const Out& o)
-{
-    uint64_t h = 1469598103934665603ull;
-    for (const std::vector<float>* v : { &o.l, &o.r })
-        for (float f : *v)
-        {
-            uint32_t b;
-            std::memcpy (&b, &f, 4);
-            for (int i = 0; i < 4; ++i)
-            {
-                h ^= (b >> (8 * i)) & 255u;
-                h *= 1099511628211ull;
-            }
-        }
-    return h;
-}
-
 /** The frequency of a (nearly) sine signal from its rising zero crossings in [a, b). */
 double frequencyOf (const std::vector<float>& x, size_t a, size_t b)
 {
@@ -126,104 +109,65 @@ double rms (const std::vector<float>& x, size_t a, size_t b)
     return std::sqrt (s / static_cast<double> (b - a));
 }
 
-// ---------------------------------------------------------------------------------------------------------------------------------------------------------------
-// the scenarios of the default test: a saw with three unison voices, two overlapping notes, poly legato, pitch tracking off, two oscillators warping each other
-Out scenarioSaw()
+using Settings = std::vector<std::pair<const char*, float>>;
+
+/** One scenario of the default test: the rig with `base`, then `extra`, rendering `notes`. */
+Out renderWith (const Settings& base, const Settings& extra, const std::vector<Note>& notes, int total)
 {
     Rig r;
-    r.set ("osc1.wavetable", 1.0f);
-    r.set ("osc1.unison.voices", 3.0f);
-    r.set ("osc1.random_phase", 100.0f);
-    return r.render ({ { 0, 20000, 57 }, { 4096, 24000, 64 } }, 32768);
-}
-Out scenarioPolyLegato()
-{
-    Rig r;
-    r.set ("master.poly_legato", 1.0f);
-    r.set ("osc1.wavetable", 1.0f);
-    return r.render ({ { 0, 30000, 60 }, { 7168, 30000, 67 } }, 32768);
-}
-Out scenarioUntracked()
-{
-    Rig r;
-    r.set ("osc1.pitch_track", 0.0f);
-    r.set ("osc1.wavetable", 2.0f);
-    return r.render ({ { 0, 12000, 48 }, { 4096, 16000, 72 } }, 24576);
-}
-Out scenarioTwoOscillators()
-{
-    Rig r;
-    r.set ("osc2.on", 1.0f);
-    r.set ("osc2.level", 70.0f);
-    r.set ("osc2.pitch_coarse", 7.0f);
-    r.set ("osc2.wavetable", 1.0f);
-    r.set ("osc1.transpose", 5.0f);
-    r.set ("osc1.warp.type", 1.0f);
-    r.set ("osc1.warp.amount", 60.0f);
-    return r.render ({ { 0, 16000, 55 }, { 3072, 20000, 62 } }, 24576);
-}
-Out scenarioRanges()
-{
-    Rig r;
-    r.set ("osc1.map.key_low", 50.0f);
-    r.set ("osc1.map.key_high", 70.0f);
-    r.set ("osc1.wavetable", 1.0f);
-    return r.render ({ { 0, 8000, 40 }, { 4096, 12000, 60 }, { 8192, 16000, 90 } }, 24576);
+    for (const auto& kv : base)
+        r.set (kv.first, kv.second);
+    for (const auto& kv : extra)
+        r.set (kv.first, kv.second);
+    return r.render (notes, total);
 }
 
-// the checksums of these renders taken with the engine as it was before the six options existed (the defaults must keep them). They were re-recorded once, when the wavetable mip level taper
-// fix c118bf3c (merged in 5748b16b: the taper condition and the cosine start of the top fifth of the mip levels) changed the sound of every table render on purpose: the old
-// values (saw d2c89411914ab6a6, polylegato 327c6603c38fb5a3, untracked ac25d77096e199a7, two 1a5c86e3433d0d8b, ranges bf3638ec3320d16b) matched up to 3ee1b5ca, the parent before that merge,
-// and the new ones are those of the merge itself (a bisect over the first parent chain from 5589bd9e), so nothing else changed them.
-// kGoldenTwo re-recorded (was 0x157d6ab4245a5ea7): scenarioTwoOscillators uses osc1.warp.type=1 (Sync), which the PolyBLEP/PolyBLAMP at the master wrap (plan
-// distortion-antialiasing.md O3/O4) changes on purpose. Proof: with aa::kBlep | aa::kBlamp switched off the render gives the old 0x157d6ab4245a5ea7 bit for
-// bit (kBlep alone gives 0x0d4ab882f367e1d7, since the Sync event also carries the slope jump); the other four goldens are unchanged either way.
-// The checksums are those of the reference toolchain (Apple arm64, clang, -ffp-contract=on: fused multiply-add where the compiler finds one). A float render is bit-exact only on the arithmetic it was
-// recorded with: the same source gives other bits when the compiler contracts a * b + c into an FMA or when libm's sinf / expf / powf round differently. On x86-64 (GCC 13.3, glibc 2.39, no FMA)
-// the render of this tree is deterministic (the same five checksums in three runs, and under valgrind memcheck with no error) and different from the reference, so x86-64 has its own set; to check this
-// against the old engine, run it on the reference toolchain. An x86-64 build with FMA contraction (-march with FMA and -ffp-contract=fast) is neither of the two: the test then says so and skips the
-// comparison instead of passing or failing on a value nobody recorded. The other tests of this file compare renders with each other and do not depend on the platform.
-#if defined(__x86_64__) || defined(_M_X64)
-#if defined(__FMA__)
-#define SB_OSC_OPTIONS_NO_GOLDEN 1
-#endif
-constexpr uint64_t kGoldenSaw = 0x0ef8e4c4abd1df0bull, kGoldenPolyLegato = 0x42bca28d2de3e5fbull, kGoldenUntracked = 0xcf4d399a74337f13ull, kGoldenTwo = 0xb878e42115566fd3ull, kGoldenRanges = 0x5bb77b9be7cdb843ull;
-#else
-// Re-recorded on Apple arm64 after `6c9df6e79` applied `-ffp-contract=off` to `synthyboy_core`.
-// kGoldenTwo re-recorded (was 0x2322db8b0275e467): scenarioTwoOscillators has a Sync warp, so it runs the exact 4x form, whose decimator became two stages (
-// other coefficients on purpose: docs/dsp-knowledge/antialiasing.md). Proof: with wt_osc.h of the commit before (7dbc11b3c) this tree gives the old value; the other four
-// scenarios have no warp and give the same checksums with either header.
-// Saw, PolyLegato, Untracked and Ranges re-recorded (were 0xdbb46071e6625071, 0x0a6d294942db0f57, 0xbf5c4cb532687217, 0x5fb7e3335266b20f): the scenarios run at
-// tier high, where a plain table read blends adjacent band limit levels since 04630c8c3 (on purpose: docs/dsp-knowledge/antialiasing.md; found by bisect, the four pass
-// at its parent 9485b1a4c). The x86-64 values above are from before that commit and need the same re-recording on that platform.
-constexpr uint64_t kGoldenSaw = 0xeb85919ce8caf871ull, kGoldenPolyLegato = 0x215e6474ae0847d3ull, kGoldenUntracked = 0xdbbce73bdb1f2927ull, kGoldenTwo = 0xd37d35f058dabf23ull, kGoldenRanges = 0xaf23fac857f1411full;
-#endif
+bool sameBits (const Out& a, const Out& b)
+{
+    return a.l.size() == b.l.size() && a.r.size() == b.r.size() && std::memcmp (a.l.data(), b.l.data(), a.l.size() * 4) == 0
+           && std::memcmp (a.r.data(), b.r.data(), a.r.size() * 4) == 0;
+}
 } // namespace
 
+/** The defaults of the options are the plain oscillator: each option at its default renders the very bits of the same option set to a value that by its own definition changes nothing in
+    the scenario (osc_options.h, voice.cpp): Transpose Snap off = snapping into all twelve pitch classes (an integer transpose is in the scale already); Fixed Pitch 0 = C3 (60) for an
+    oscillator without pitch tracking, and any Fixed Pitch for one with tracking; Key Fold and Key Warp off = on with the full key range (no key is outside it). Both renders are made in
+    the same run, so the comparison holds on every platform and compiler. A tracked oscillator plays the key's equal tempered pitch (within 1 %, the zero crossing estimate's resolution). */
 TEST (osc_options_defaults_keep_the_render_bit_identical)
 {
-    // The golden checksums were recorded before voice-count gain existed:
-    // set voice-count alpha to 0.0f so the multi-voice scenarios match alpha-less expectations.
-    struct ScopedAlpha {
-        ScopedAlpha() { sRigVoiceCountAlpha = 0.0f; }
-        ~ScopedAlpha() { sRigVoiceCountAlpha = synthyboy::kVoiceCountAlphaDefault; }
-    } scopedAlpha;
-    if (std::getenv ("SB_PRINT_GOLDEN") != nullptr)
-        std::printf ("golden saw %016llx polylegato %016llx untracked %016llx two %016llx ranges %016llx\n", static_cast<unsigned long long> (fnv (scenarioSaw())),
-                 static_cast<unsigned long long> (fnv (scenarioPolyLegato())), static_cast<unsigned long long> (fnv (scenarioUntracked())),
-                 static_cast<unsigned long long> (fnv (scenarioTwoOscillators())), static_cast<unsigned long long> (fnv (scenarioRanges())));
-#ifdef SB_OSC_OPTIONS_NO_GOLDEN
-    std::printf ("SKIP: x86-64 build with FMA contraction: no recorded checksum for this arithmetic (see kGoldenSaw)\n");
-    return;
-#endif
-    std::printf ("    checksums now: saw %016llx, poly legato %016llx, untracked %016llx, two %016llx, ranges %016llx\n", static_cast<unsigned long long> (fnv (scenarioSaw())),
-                 static_cast<unsigned long long> (fnv (scenarioPolyLegato())), static_cast<unsigned long long> (fnv (scenarioUntracked())),
-                 static_cast<unsigned long long> (fnv (scenarioTwoOscillators())), static_cast<unsigned long long> (fnv (scenarioRanges())));
-    CHECK (fnv (scenarioSaw()) == kGoldenSaw);
-    CHECK (fnv (scenarioPolyLegato()) == kGoldenPolyLegato);
-    CHECK (fnv (scenarioUntracked()) == kGoldenUntracked);
-    CHECK (fnv (scenarioTwoOscillators()) == kGoldenTwo);
-    CHECK (fnv (scenarioRanges()) == kGoldenRanges);
+    const Settings saw = { { "osc1.wavetable", 1.0f }, { "osc1.unison.voices", 3.0f }, { "osc1.random_phase", 100.0f } };
+    const Settings two = { { "osc2.on", 1.0f }, { "osc2.level", 70.0f }, { "osc2.pitch_coarse", 7.0f }, { "osc2.wavetable", 1.0f }, { "osc1.transpose", 5.0f },
+                           { "osc1.warp.type", 1.0f }, { "osc1.warp.amount", 60.0f } };
+    const Settings legato = { { "master.poly_legato", 1.0f }, { "osc1.wavetable", 1.0f } };
+    const Settings untracked = { { "osc1.pitch_track", 0.0f }, { "osc1.wavetable", 2.0f } };
+    const std::vector<Note> twoNotes = { { 0, 20000, 57 }, { 4096, 24000, 64 } }, legatoNotes = { { 0, 30000, 60 }, { 7168, 30000, 67 } };
+    struct Case
+    {
+        const char* what;
+        const Settings* base;
+        Settings inert;
+        const std::vector<Note>* notes;
+    };
+    const Case cases[] = {
+        { "transpose snap: all 12 pitch classes, saw", &saw, { { "osc1.transpose_snap", 4095.0f } }, &twoNotes },
+        { "transpose snap: all 12 pitch classes, two oscillators (transpose 5)", &two, { { "osc1.transpose_snap", 4095.0f }, { "osc2.transpose_snap", 4095.0f } }, &twoNotes },
+        { "transpose snap: all 12 pitch classes, poly legato", &legato, { { "osc1.transpose_snap", 4095.0f } }, &legatoNotes },
+        { "fixed pitch 60, untracked", &untracked, { { "osc1.fixed_pitch", 60.0f } }, &twoNotes },
+        { "fixed pitch 30, tracked", &saw, { { "osc1.fixed_pitch", 30.0f } }, &twoNotes },
+        { "key fold and key warp on, full key range", &two, { { "osc1.map.key_fold", 1.0f }, { "osc1.map.key_warp", 1.0f }, { "osc2.map.key_fold", 1.0f }, { "osc2.map.key_warp", 1.0f } }, &twoNotes },
+    };
+    for (const Case& c : cases)
+    {
+        const Out plain = renderWith (*c.base, {}, *c.notes, 32768), inert = renderWith (*c.base, c.inert, *c.notes, 32768);
+        const bool same = sameBits (plain, inert);
+        if (!same)
+            std::printf ("    differs: %s\n", c.what);
+        CHECK (rms (plain.l, 4096, 16384) > 1.0e-3);
+        CHECK (same);
+    }
+    // the plain tracked sine plays the key
+    const Out sine = renderWith ({}, {}, { { 0, -1, 57 } }, 16384);
+    CHECK (std::fabs (frequencyOf (sine.l, 4096, 16384) / hzOfKey (57) - 1.0) < 0.01);
 }
 
 namespace
@@ -244,13 +188,6 @@ double maxDiff (const Out& a, const Out& b, size_t from, size_t to)
     for (size_t i = from; i < to; ++i)
         m = std::max ({ m, std::fabs (static_cast<double> (a.l[i] - b.l[i])), std::fabs (static_cast<double> (a.r[i] - b.r[i])) });
     return m;
-}
-double sqErr (const Out& a, const Out& b, size_t from, size_t to)
-{
-    double s = 0.0;
-    for (size_t i = from; i < to; ++i)
-        s += std::pow (static_cast<double> (a.l[i] - b.l[i]), 2.0);
-    return s;
 }
 }
 

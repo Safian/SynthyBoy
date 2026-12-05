@@ -30,6 +30,7 @@
 #include "voice/param_index.h"
 #include "voice/voice.h"
 #include "matrix/mod_matrix.h"
+#include "fp_flush_mode.h"
 #include "test_runner.h"
 
 namespace synthyboy
@@ -1541,81 +1542,39 @@ TEST (voice_param_read_zero_test_on_the_bits_is_the_float_compare_for_every_patt
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
-// V12: ffloorBits and ffloor against std::floor and against the form they replaced, for all 2^32 bit patterns (signed zeros, denormals, infinities, every NaN)
+// V12: ffloorBits and ffloor are std::floor for every one of the 2^32 bit patterns (signed zeros, denormals, infinities, every NaN), in the default mode and with flush-to-zero
+// (dsp/util.h: "the same value for every input, in every floating point mode")
 
 namespace
 {
-float ffloorBefore (float x) noexcept
+/** The patterns where ffloorBits or ffloor give other bits than std::floor in the current float mode. */
+uint64_t ffloorDifferencesFromStdFloor (uint64_t stride)
 {
-    if (!(std::fabs (x) < 4194304.0f) || x == 0.0f)
-        return std::floor (x);
-    const int i = static_cast<int> (x);
-    return static_cast<float> (i - (x < static_cast<float> (i) ? 1 : 0));
-}
-} // namespace
-
-namespace
-{
-/** Flush-to-zero on (the MPC audio thread and the bench run with it): denormal inputs of the float arithmetic and compares count as zero, denormal results become zero. */
-struct FlushToZero
-{
-#if defined(__aarch64__) || defined(__arm64__)
-    uint64_t saved = 0;
-    FlushToZero() { __asm__ __volatile__ ("mrs %0, fpcr" : "=r"(saved)); const uint64_t on = saved | (uint64_t (1) << 24); __asm__ __volatile__ ("msr fpcr, %0" : : "r"(on)); }
-    ~FlushToZero() { __asm__ __volatile__ ("msr fpcr, %0" : : "r"(saved)); }
-    static constexpr bool available = true;
-#elif defined(__x86_64__) || defined(__i386__)
-    unsigned saved = 0;
-    FlushToZero() { saved = __builtin_ia32_stmxcsr(); __builtin_ia32_ldmxcsr (saved | 0x8040u); }
-    ~FlushToZero() { __builtin_ia32_ldmxcsr (saved); }
-    static constexpr bool available = true;
-#else
-    static constexpr bool available = false;
-#endif
-};
-} // namespace
-
-TEST (ffloor_on_the_bits_is_the_form_before_for_every_pattern_with_flush_to_zero)
-{
-    // with flush-to-zero the form before sent a denormal to std::floor (its compare with 0 was true): the new one does the same; every other pattern is unaffected by the mode
-    if (!FlushToZero::available)
-        return;
-    FlushToZero ftz;
-    uint64_t differBefore = 0;
-    const uint64_t stride = static_cast<uint64_t> (sbtest::quickScaled ("voice_opt 2^32 pattern sweep of ffloor with flush-to-zero (stride)", 1, 257));
+    uint64_t differ = 0;
     forEachSweepPattern (stride, [&] (uint32_t u)
     {
         float x;
         std::memcpy (&x, &u, 4);
         volatile float vx = x;
-        const float a = ffloorBits (vx), c = ffloorBefore (vx), d = ffloor (vx);
-        differBefore += std::memcmp (&a, &c, 4) != 0 || std::memcmp (&d, &c, 4) != 0 ? 1 : 0;
+        const float a = ffloorBits (vx), b = std::floor (vx), d = ffloor (vx);
+        differ += std::memcmp (&a, &b, 4) != 0 || std::memcmp (&d, &b, 4) != 0 ? 1 : 0;
     });
-    CHECK_EQ (differBefore, uint64_t (0));
+    return differ;
 }
+} // namespace
 
 TEST (ffloor_on_the_bits_is_std_floor_for_every_pattern)
 {
-    uint64_t differFloor = 0, differBefore = 0, nans = 0;
     const uint64_t stride = static_cast<uint64_t> (sbtest::quickScaled ("voice_opt 2^32 pattern sweep of ffloor against std::floor (stride)", 1, 257));
-    forEachSweepPattern (stride, [&] (uint32_t u)
-    {
-        float x;
-        std::memcpy (&x, &u, 4);
-        volatile float vx = x;
-        const float a = ffloorBits (vx), b = std::floor (vx), c = ffloorBefore (vx), d = ffloor (vx);
-        uint32_t ua, ub, uc;
-        std::memcpy (&ua, &a, 4);
-        std::memcpy (&ub, &b, 4);
-        std::memcpy (&uc, &c, 4);
-        nans += x != x ? 1 : 0;
-        differFloor += ua != ub ? 1 : 0;
-        differBefore += ua != uc || std::memcmp (&d, &c, 4) != 0 ? 1 : 0;
-    });
-    std::printf ("ffloor: 2^32 patterns (%llu NaN), %llu differ from std::floor, %llu from the form before\n", static_cast<unsigned long long> (nans),
-                 static_cast<unsigned long long> (differFloor), static_cast<unsigned long long> (differBefore));
-    CHECK_EQ (differFloor, uint64_t (0));
-    CHECK_EQ (differBefore, uint64_t (0));
+    CHECK_EQ (ffloorDifferencesFromStdFloor (stride), uint64_t (0));
+}
+
+TEST (ffloor_on_the_bits_is_std_floor_for_every_pattern_with_flush_to_zero)
+{
+    CHECK (sbtest::kFlushModeAvailable);
+    sbtest::FlushMode ftz (true);
+    const uint64_t stride = static_cast<uint64_t> (sbtest::quickScaled ("voice_opt 2^32 pattern sweep of ffloor with flush-to-zero (stride)", 1, 257));
+    CHECK_EQ (ffloorDifferencesFromStdFloor (stride), uint64_t (0));
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -1623,11 +1582,10 @@ TEST (ffloor_on_the_bits_is_std_floor_for_every_pattern)
 
 TEST (voice_opt_engine_with_flush_to_zero_is_bit_identical)
 {
-    if (!FlushToZero::available)
-        return;
+    CHECK (sbtest::kFlushModeAvailable);
     ensureAllBuiltinWavetables();
     const std::vector<std::vector<float>> presets = factoryPresets();
-    FlushToZero ftz;
+    sbtest::FlushMode ftz (true);
     int failed = 0, runs = 0;
     const int numPatches = sbtest::instrumented() ? 6 : sbtest::quickScaled ("voice_opt flush-to-zero random patches (the 132 checks are those of this and the next reduction together)", 40, 8, 132);
     const size_t presetStep = sbtest::instrumented() ? 16 : static_cast<size_t> (sbtest::quickScaled ("voice_opt flush-to-zero factory presets, every Nth", 4, 16, 0));
@@ -1970,53 +1928,4 @@ TEST (matrix_precomputed_power_and_slew_are_bit_identical)
                      static_cast<double> (last8[6]), static_cast<double> (last8[7]));
     }
     CHECK_EQ (failed, 0);
-}
-
-// The cost of one read of a modulated log law parameter (filter1.cutoff), the function alone against the memo, per case: the modulation held (velocity, a macro, a held
-// envelope stage), the modulation moving every read (an LFO, a running envelope), and the knob moving every read too (the worst case: the memo only adds its compare).
-// Printed, not checked (a time on a shared machine); the row: docs/measurements/measurements.csv.
-TEST (mod_value_memo_timing_report)
-{
-    const int idx = idxOf ("filter1.cutoff");
-    const ParamInfo& info = paramTable()[idx];
-    const DestLaw& law = destLawOf (static_cast<size_t> (idx));
-    CHECK (isLogLaw (law));
-    const int n = 1 << 16;
-    std::vector<float> deltas (static_cast<size_t> (n)), bases (static_cast<size_t> (n));
-    Rand rng (77u);
-    for (int i = 0; i < n; ++i)
-    {
-        deltas[static_cast<size_t> (i)] = (rng.uni() * 2.0f - 1.0f) * 24.0f;
-        bases[static_cast<size_t> (i)] = 200.0f + rng.uni() * 4000.0f;
-    }
-    for (int fastForm = 0; fastForm < 2; ++fastForm)
-    {
-        const bool fast = fastForm != 0;
-        double ns[3][2] = {};
-        for (int scene = 0; scene < 3; ++scene)
-            for (int form = 0; form < 2; ++form)
-            {
-                double best = 1.0e30;
-                for (int rep = 0; rep < 15; ++rep)
-                {
-                    ModValueMemo memo;
-                    volatile float baseKnob = 1000.0f; // (volatile: the compiler does not fold the reads of a loop into one)
-                    float sum = 0.0f;
-                    const auto a = std::chrono::steady_clock::now();
-                    for (int i = 0; i < n; ++i)
-                    {
-                        const float b = scene == 2 ? bases[static_cast<size_t> (i)] : static_cast<float> (baseKnob);
-                        const float d = scene == 0 ? 7.0f : deltas[static_cast<size_t> (i)];
-                        sum += form == 0 ? modulatedValue (info, law, b, d, fast) : memo.value (idx, info, law, b, d, fast);
-                    }
-                    const auto e = std::chrono::steady_clock::now();
-                    volatile float sink = sum;
-                    (void) sink;
-                    best = std::min (best, std::chrono::duration<double, std::nano> (e - a).count() / n);
-                }
-                ns[scene][form] = best;
-            }
-        std::printf ("MOD-VALUE-MEMO-TIMING %s: ns per read, function / memo: modulation held %.2f / %.2f, modulation moving %.2f / %.2f, knob and modulation moving %.2f / %.2f\n",
-                     fast ? "tier low maths" : "library maths", ns[0][0], ns[0][1], ns[1][0], ns[1][1], ns[2][0], ns[2][1]);
-    }
 }

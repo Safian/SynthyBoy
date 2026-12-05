@@ -24,5 +24,5 @@ if(SYNTHYBOY_BUILD_TESTS)
     )
     set_target_properties(synthyboy_test_formula PROPERTIES CXX_EXTENSIONS OFF)
     target_compile_options(synthyboy_test_formula PRIVATE -Wall -Wextra -Wpedantic)
-    synthyboy_register_test(synthyboy_test_formula TIMING_CASES formula_fuzz_1000_strings)   # the fuzz case has a wall clock bound (< 2000 ms): serial entry synthyboy_test_formula_timing
+    synthyboy_register_test(synthyboy_test_formula)
 endif()

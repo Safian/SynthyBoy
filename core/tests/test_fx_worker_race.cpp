@@ -1,10 +1,11 @@
-// SynthyBoy - engine test: the effect module builder thread against the audio thread (meant for ThreadSanitizer; plain builds only check that the sound stays finite).
+// SynthyBoy - engine test: the effect module builder thread against the audio thread (the race itself is seen by ThreadSanitizer, scripts/test-sanitizers.sh tsan; every build checks that the note sounds, finite, through the slot while the threads run).
 // The builder thread (SynthEngine::startFxWorker -> FxPool::typeChanged) must not read what only the audio thread owns (FxPool::Slot::cur, written by FxChain::configureSlot when it takes a
 // fresh module over). A TSan run of shell-mpc/tests/stub_host reported exactly this pair (fx_chain.cpp:134 read on the builder thread against fx_chain.cpp:254 write on the audio thread).
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include <atomic>
 #include <chrono>
+#include <algorithm>
 #include <cmath>
 #include <thread>
 #include <vector>
@@ -57,6 +58,7 @@ TEST (fx_builder_thread_and_audio_thread_do_not_race_on_the_slot_module)
 
         std::vector<float> l (128), r (128);
         bool finite = true;
+        float peak = 0.0f;
         for (int blk = 0; blk < 300; ++blk)
         {
             std::vector<Event> ev;
@@ -64,11 +66,15 @@ TEST (fx_builder_thread_and_audio_thread_do_not_race_on_the_slot_module)
                 ev.push_back (sbtest::noteOn (0, 48));
             e->process (ev.data(), static_cast<int> (ev.size()), l.data(), r.data(), 128);
             for (int i = 0; i < 128; ++i)
+            {
                 finite = finite && std::isfinite (l[static_cast<size_t> (i)]);
+                peak = std::max (peak, std::fabs (l[static_cast<size_t> (i)]));
+            }
             std::this_thread::sleep_for (std::chrono::microseconds (200));
         }
         done.store (true, std::memory_order_release);
         control.join();
         CHECK (finite);
+        CHECK (peak > 0.0f); // the note sounds through the slot while the two threads run: the audio path was not starved or reset
     }
 }
