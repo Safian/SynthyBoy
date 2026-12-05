@@ -328,7 +328,7 @@ namespace
 std::vector<float> cycleOf (OscCycle& c, const ParamValues& v, const OscCycle::Request& req = {}, OscCycle::Kind* kind = nullptr)
 {
     std::vector<float> y (OscCycle::kSamples);
-    const OscCycle::Kind k = c.compute (v, req, y.data());
+    const OscCycle::Kind k = c.computeDisplay (v, req, y.data()).kind;
     if (kind != nullptr)
         *kind = k;
     return y;

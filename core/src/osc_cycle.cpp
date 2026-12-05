@@ -127,39 +127,6 @@ void OscCycle::readoutIndices (int osc, int out[4]) noexcept
     out[3] = own::libKeys (osc - 1).idx[own::lk_morphAmount];
 }
 
-OscCycle::Kind OscCycle::compute (const ParamValues& values, const Request& r, float* out) noexcept
-{
-    if (out == nullptr)
-        return Kind::other;
-    std::fill (out, out + kSamples, 0.0f);
-    if (r.osc < 1 || r.osc > 4)
-        return Kind::other;
-    const int o = r.osc - 1;
-    const own::OscIdx& oi = own::paramIndex().osc[o];
-    const ParamInfo* table = paramTable();
-    auto P = [&] (int i)
-    {
-        if (i < 0)
-            return 0.0f;
-        const float x = values.plain[i];
-        return std::isfinite (x) ? std::clamp (x, table[i].min, table[i].max) : table[i].def;
-    };
-    if (P (oi.on) < 0.5f)
-        return Kind::off;
-    const int oscType = static_cast<int> (P (oi.type) + 0.5f);
-    if (oscType != kOscTypeWavetable && oscType != kOscTypeSub)
-        return Kind::other;
-
-    Result res = computeDisplay (values, r, out, nullptr, kSamples);
-    return res.kind;
-}
-
-OscCycle::Result OscCycle::compute (const ParamValues& values, const Request& request,
-                                    float* outMin, float* outMax, int numPoints) noexcept
-{
-    return computeDisplay (values, request, outMin, outMax, numPoints);
-}
-
 OscCycle::Result OscCycle::computeDisplay (const ParamValues& values, const Request& r,
                                           float* outMin, float* outMax, int numPoints) noexcept
 {
