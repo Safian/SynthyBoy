@@ -607,6 +607,14 @@
       "target": "skin/defs_osc.json"
     },
     {
+      "name": "level_position_panels_osc",
+      "module": "components.native.level.level",
+      "builders": [
+        "osc_position_panels:defs_osc.json"
+      ],
+      "target": "skin/defs_osc.json"
+    },
+    {
       "name": "tabs",
       "kind": "tabs",
       "module": "components.native.tabs.tabs",

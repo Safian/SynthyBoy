@@ -867,6 +867,11 @@
         "oscPanelPair_286_off2": {"file": "defs_osc.json", "size": [286, 206], "cells": [6, 149], "second_off": true},
         "oscPanelPair_324": {"file": "defs_osc.json", "size": [324, 206], "cells": [16, 178]}
     },
+    "level.skin_position_panels": {
+        "oscPosPanel_uni": {"file": "defs_osc.json", "size": [220, 330], "knob": [12, 36, 76, 76], "value": [94, 62, 114, 24], "polarity": "UniPolar"},
+        "oscPosPanel_uni_off": {"file": "defs_osc.json", "size": [220, 330], "knob": [12, 36, 76, 76], "value": [94, 62, 114, 24], "polarity": "UniPolar", "disabled": true},
+        "oscPosPanel_bi": {"file": "defs_osc.json", "size": [220, 330], "knob": [12, 36, 76, 76], "value": [94, 62, 114, 24], "polarity": "BiPolar"}
+    },
     "level.skin_strips": {"sizes": [40, 56, 60, 76, 90], "disabled": {"level": [40, 56, 60, 76], "pan": [40, 56, 60, 76]}, "inactive": {"level": [56, 60]}},
     "level.skin_dial_below_width": 130,
     "level.skin_step_level_diameter": 90,

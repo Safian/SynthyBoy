@@ -807,6 +807,21 @@ def osc_pair_panels(skins_dir, file):
     return panels
 
 
+def osc_position_panels(skins_dir, file):
+    """The Osc FRAME panels (`oscPosPanel_*` of `level.skin_position_panels`) that live in skin/`file`: {definition key: definition}; one row = the panel `size`, the `knob` and `value`
+    rects ([x, y, w, h]), `polarity`, and `disabled` (the inactive oscillator's grey). The title is bound to the owner's Caption."""
+    from components.native.panel.panel import framed_definition
+    em = _style_size("osc.font_em")
+    panels = {}
+    for key, row in _style_size("level.skin_position_panels").items():
+        if row["file"] == file:
+            disabled = row.get("disabled", False)
+            parts = [_osc_dial_knob("knob", tuple(row["knob"]), "Data", row["polarity"], disabled),
+                     _osc_dial_label("value", "Value", "Data", tuple(row["value"]), em["dial_value"], "left verticallyCentred", disabled=disabled)]
+            panels[key] = framed_definition(tuple(row["size"]), parts, title_handle="Caption")
+    return panels
+
+
 def _ensure_strips(skins_dir, definitions):
     """Write every `play_sub_<level|pan>_<n>[_inactive|_disabled].png` the definitions reference (and, once, the whole strip set the skin carries)."""
     strips = _style_size("level.skin_strips")
