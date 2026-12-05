@@ -14,7 +14,7 @@ synthyboy_add_test(synthyboy_test_fx_extra_b
     test_convolve.cpp
     ${SYNTHYBOY_CONV_TESTS}
     LINK synthyboy_fx_extra_b
-    TIMING_CASES conv_realfft_speed conv_live_matches_direct_and_beats_reference_speed   # CPU time ratios (<= 0.65): serial entry synthyboy_test_fx_extra_b_timing
+    TIMING_CASES conv_realfft_speed   # a CPU time ratio (<= 0.65): serial entry synthyboy_test_fx_extra_b_timing
 )
 target_include_directories(synthyboy_test_fx_extra_b PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/.." "${CMAKE_CURRENT_SOURCE_DIR}")
 target_compile_options(synthyboy_test_fx_extra_b PRIVATE -ffp-contract=off)

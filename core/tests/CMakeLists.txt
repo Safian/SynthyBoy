@@ -317,7 +317,7 @@ synthyboy_add_test(synthyboy_test_threads    test_threads.cpp)    # meaningful o
 # flaky (every other test runs in parallel). No limit is loosened. `ctest -L timing` runs just these; `ctest -LE timing` is the part that is parallel safe by construction.
 # A binary with a bound in a few cases only is split (synthyboy_register_test ... TIMING_CASES): its <name>_timing entry is serial, the other cases run in parallel:
 #   osc_types (lazy_engine_open_close_repeat), filter_response_rates (filter_response_every_model_at_96000_is_finite_and_fast); in their own CMake files:
-#   fx_extra_b (conv_realfft_speed, conv_live_matches_direct_and_beats_reference_speed), formula (formula_fuzz_1000_strings).
+#   fx_extra_b (conv_realfft_speed), formula (formula_fuzz_1000_strings).
 # Whole binaries serialised because every case measures time or the harness is not used: (the bounds)
 #   filter_response     one response compute under 5 ms (thread CPU time, best of 5)
 #   osc_displays        one display compute under 5 ms (thread CPU time, best of 10)
