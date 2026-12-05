@@ -219,7 +219,8 @@
     "focus": 25,
     "halo": 90,
     "muted": 200,
-    "veil": 184
+    "veil": 184,
+    "scrim": 192
   },
   "native": {
     "transparent": "0"

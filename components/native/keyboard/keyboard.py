@@ -23,6 +23,7 @@ from components.style import (
     argb as _style_argb,
     color as _style_color,
     native_color as _style_native_color,
+    opacity as _style_opacity,
     size as _style_size,
     shared_font_path as _shared_font_path,
 )
@@ -477,7 +478,7 @@ def build_keyboard_overlay_definition(
     ))
 
     # An inline modal component: the instance covers the whole tab and consumes the touches the keys do not take; the tab shows it while "TextEdit Context" is in range (the instance bounds).
-    background = {"version": 1, "colour": _style_argb("ink.black", 0xC0), "image": ""}
+    background = {"version": 1, "colour": _style_argb("ink.black", _style_opacity("scrim")), "image": ""}
     return {
         "version": 2,
         "actions": [],
