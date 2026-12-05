@@ -344,6 +344,22 @@
       "target": "skin/defs_voice.json"
     },
     {
+      "name": "panel_blocks_osc",
+      "module": "components.native.panel.panel",
+      "builders": [
+        "block_cards:defs_osc.json"
+      ],
+      "target": "skin/defs_osc.json"
+    },
+    {
+      "name": "panel_blocks_play",
+      "module": "components.native.panel.panel",
+      "builders": [
+        "block_cards:defs_play.json"
+      ],
+      "target": "skin/defs_play.json"
+    },
+    {
       "name": "active_text_cells_env",
       "module": "components.native.active_text.active_text",
       "builders": [
@@ -531,7 +547,8 @@
       "name": "panel_flat_master",
       "module": "components.native.panel.panel",
       "builders": [
-        "flat_shapes:defs_master.json"
+        "flat_shapes:defs_master.json",
+        "page_titles:defs_master.json"
       ],
       "target": "skin/defs_master.json"
     },
@@ -539,7 +556,8 @@
       "name": "panel_flat_macro",
       "module": "components.native.panel.panel",
       "builders": [
-        "flat_shapes:defs_macro.json"
+        "flat_shapes:defs_macro.json",
+        "page_titles:defs_macro.json"
       ],
       "target": "skin/defs_macro.json"
     },

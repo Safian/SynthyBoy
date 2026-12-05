@@ -1469,17 +1469,43 @@
       "focussed": {
        "version": 1,
        "colour": "0",
-       "image": "filter_selector_313x56.png"
+       "image": ""
       },
       "unfocussed": {
        "version": 1,
        "colour": "0",
-       "image": "filter_selector_313x56.png"
+       "image": ""
       }
      },
      "ignoreMousePresses": false,
      "disableCoarseDataWheel": false,
      "componentsData": [
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Selector face",
+        "type": "Image",
+        "data": {
+         "version": 2,
+         "imageType": "Regular",
+         "colour": "0",
+         "image": "selector_face_313x56.png"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "0 0 313 56"
+       }
+      },
       {
        "version": 2,
        "componentData": {
@@ -1494,7 +1520,7 @@
            "version": 1,
            "name": "Titillium Web",
            "style": "SemiBold",
-           "height": 18.0
+           "height": 17.0
           },
           "colour": "ffeef1ff",
           "justification": "left verticallyCentred",
@@ -1597,12 +1623,12 @@
       "focussed": {
        "version": 1,
        "colour": "0",
-       "image": "filter_selector_313x56.png"
+       "image": "selector_face_313x56.png"
       },
       "unfocussed": {
        "version": 1,
        "colour": "0",
-       "image": "filter_selector_313x56.png"
+       "image": "selector_face_313x56.png"
       }
      },
      "ignoreMousePresses": true,

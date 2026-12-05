@@ -656,6 +656,8 @@
         "lfoNativeChoice_220x56_source": {"file": "defs_lfo.json", "variant": "field", "width": 220, "caption_text": "SOURCE", "button_id": 1, "button_count": 2, "inactive": "lfoNativeChoice_220x56_sourceInactive"},
         "lfoNativePickAddSource": {"file": "defs_lfo.json", "variant": "field", "width": 200, "caption_text": "ADD SOURCE", "button_id": 1, "button_count": 2},
         "lfoNativePickGroup": {"file": "defs_lfo.json", "variant": "field", "width": 200, "caption_text": "ADD TARGET", "button_id": 1, "button_count": 2},
+        "lfoNativePickTarget": {"file": "defs_lfo.json", "variant": "field", "width": 420, "caption_text": "TARGET", "button_id": 1, "button_count": 2},
+        "filterNativeStyle": {"file": "defs_filter.json", "variant": "field", "width": 313, "caption_text": "STYLE", "button": "cell", "button_id": 1, "button_count": 2},
         "playLfoStyleTitled": {"file": "defs_play.json", "variant": "titled", "width": 396, "caption_text": "STYLE", "button_id": 10, "button_count": 13},
         "playLfoSyncTitled": {"file": "defs_play.json", "variant": "titled", "width": 396, "caption_text": "SYNC", "button_id": 11, "button_count": 13},
         "masterNative_selector_150x80": {"file": "defs_master.json", "variant": "master", "width": 150, "button_id": 1, "button_count": 2},
@@ -715,7 +717,14 @@
         "voiceNativeBlock_sequence": {"file": "defs_voice.json", "size": [1264, 296], "title": "SEQUENCE"},
         "voiceNativeBlock_random": {"file": "defs_voice.json", "size": [500, 252], "title": "RANDOM"},
         "voiceNativeBlock_scaling": {"file": "defs_voice.json", "size": [372, 252], "title": "SCALING"},
-        "voiceNativeBlock_targets": {"file": "defs_voice.json", "size": [376, 252], "title": "TARGETS"}
+        "voiceNativeBlock_targets": {"file": "defs_voice.json", "size": [376, 252], "title": "TARGETS"},
+        "drawNativeBlock_1272x200": {"file": "defs_osc.json", "size": [1272, 200]},
+        "drawNativeBlock_396x328": {"file": "defs_play.json", "size": [396, 328]}
+    },
+    "panel.page_title": {"rect": [8, 8, 1264, 40]},
+    "panel.skin_page_titles": {
+        "macroHeader": {"file": "defs_macro.json", "title": "MACROS"},
+        "masterHeader": {"file": "defs_master.json", "title": "MASTER"}
     },
     "active_text.skin_cell_font": 19,
     "active_text.skin_cells": {
@@ -849,6 +858,8 @@
         "lfoNativeField22_162x96_0": {"file": "defs_lfo.json", "width": 162, "height": 96, "caption_text": "TUNE"},
         "lfoNativeField21_220x68_0": {"file": "defs_lfo.json", "width": 220, "height": 68, "caption_text": "TRANSPOSE"},
         "lfoNativeField22_220x68_0": {"file": "defs_lfo.json", "width": 220, "height": 68, "caption_text": "TUNE"},
+        "lfoEditCURVEActive": {"file": "defs_lfo.json", "width": 236, "height": 56, "caption_text": "CURVE", "inactive": "lfoEditInactiveOptionalCURVE"},
+        "lfoEditSCALEActive": {"file": "defs_lfo.json", "width": 236, "height": 56, "caption_text": "SCALE", "inactive": "lfoEditInactiveOptionalSCALE"},
         "lfoEditNumber13": {"file": "defs_lfo.json", "width": 236, "height": 56, "caption_text": "POINT", "inactive": "lfoEditInactiveOptionalNumber13"},
         "lfoEditNumber14": {"file": "defs_lfo.json", "width": 236, "height": 56, "caption_text": "X", "inactive": "lfoEditInactiveOptionalNumber14"},
         "lfoEditNumber15": {"file": "defs_lfo.json", "width": 236, "height": 56, "caption_text": "Y", "inactive": "lfoEditInactiveOptionalNumber15"},

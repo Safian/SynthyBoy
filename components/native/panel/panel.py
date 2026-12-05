@@ -125,10 +125,28 @@ def panel_definitions(panels, *, keyline=LINE_KIND):
 
 
 def block_cards(skins_dir, file):
-    """The titled block cards (`masterNativeBlock_*`, `voiceNativeBlock_*`) of `panel.skin_block_cards` (components/sizes.json) that live in skin/`file`:
-    {definition key: definition}; one row = size and title; the four edges use the keyline kind `nativePanelKeyline` (`defs_common.json`)."""
-    return {key: panel_definition(row["size"], row["title"])
+    """The block cards (`masterNativeBlock_*`, `voiceNativeBlock_*`, `drawNativeBlock_*`) of `panel.skin_block_cards` (components/sizes.json) that live in skin/`file`:
+    {definition key: definition}; one row = size and the title (none: a plain card); the four edges use the keyline kind `nativePanelKeyline` (`defs_common.json`)."""
+    return {key: panel_definition(row["size"], row.get("title"))
             for key, row in _style_size("panel.skin_block_cards").items() if row["file"] == file}
+
+
+def page_title_definition(title):
+    """The title of a page that has no control in its header: one static label on `panel.page_title.rect`, the page title text size (`font.page_title`), `text.value`."""
+    from components.native.name_value.name_value import _label_component
+    from components.style import host_font_height
+    label = _label_component("Title", "Text", "Data", _style_size("panel.page_title")["rect"], host_font_height(_style_size("font.page_title")), _style_argb("text.value"),
+                             "left verticallyCentred")
+    label["componentData"]["data"]["text"] = title
+    label["handle remapping"]["map"] = [{"key": "Data", "value": "HdrTitle"}]   # the alias every page header binds: a label needs a valid model
+    clear = {"version": 1, "colour": "0", "image": ""}
+    return {"version": 2, "actions": [], "backgroundData": {"version": 1, "focussed": dict(clear), "unfocussed": dict(clear)},
+            "ignoreMousePresses": True, "disableCoarseDataWheel": False, "componentsData": [label]}
+
+
+def page_titles(skins_dir, file):
+    """The page titles of `panel.skin_page_titles` (key -> file, title) that live in skin/`file`: {definition key: definition}."""
+    return {key: page_title_definition(row["title"]) for key, row in _style_size("panel.skin_page_titles").items() if row["file"] == file}
 
 
 def panel_entry(name, kind, rect, *, gates=(), model="Parameter 0"):

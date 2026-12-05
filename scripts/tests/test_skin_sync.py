@@ -337,6 +337,7 @@ ALLOWED_ROW_KEYS = {
     "name_value.skin_number_cells": {"file", "variant", "width", "height", "y", "box_width", "box_height", "inactive", "live_caption"},   # live_caption: the caption is a handle's value text
     "mod_row.skin_cells": {"file", "kind", "width"},
     "panel.skin_block_cards": {"file", "size", "title"},
+    "panel.skin_page_titles": {"file", "title"},
     "active_text.skin_cells": {"file", "text", "size", "inactive"},
     "level.skin_labelled_dials": {"file", "polarity", "knob", "name", "value", "inactive"},   # the three rects are the layout of the cell
     "level.skin_card_dials": {"file", "polarity", "knob", "name", "value"},
