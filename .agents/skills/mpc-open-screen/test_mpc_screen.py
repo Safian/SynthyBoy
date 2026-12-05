@@ -329,6 +329,24 @@ class CommandLine(unittest.TestCase):
         for view, tab, _, _ in ms.TABS:
             self.assertIn(view, text)
 
+    def test_tap_is_refused_on_another_page_or_outside_the_body(self):
+        dev = FakeDevice(ms.PROFILES["k61"], on_selector=False, view="filter1")
+        old, ms.Device = ms.Device, lambda profile: dev
+        try:
+            for argv in (["tap", "295", "146", "--page", "osca"],      # the plugin shows another page
+                         ["tap", "295", "60", "--page", "filter1"],     # the host header
+                         ["tap", "295", "770", "--page", "filter1"]):   # the footer
+                with self.assertRaises(SystemExit):
+                    self.run_main(argv)
+            self.assertEqual(dev.taps, [])
+            dev.tap = lambda x, y: dev.taps.append((x, y))
+            ms.time.sleep = lambda s: None
+            code, text = self.run_main(["tap", "295", "146", "--page", "filter1"])
+        finally:
+            ms.Device = old
+        self.assertEqual((code, dev.taps), (0, [(295, 146)]))
+        self.assertIn("plugin page now: filter1", text)
+
     def test_device_option_is_parsed(self):
         code, text = self.run_main(["--device", "xl", "list"])
         self.assertEqual(code, 0)
