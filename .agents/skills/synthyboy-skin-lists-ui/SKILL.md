@@ -82,3 +82,18 @@ The proven fast Key 61 page-load pattern (Voice, Master, FX card switch) applies
 A measured win on any screen is written back into this list in the same commit.
 
 Host numbers: the skin's `Parameter N` is the HOST index, the position on the dense host list `shell-mpc/host_list.inc` (1272 parameters; only what the skin, a Q-Link or the plugin's own host talk uses; `docs/dsp-knowledge/host-parameters.md` lists them). Never type a number: components ask `components/native/host_params`. A new host parameter is appended at the END of `host_list.inc`, never inserted or reordered, so skin numbers never move. A handle that is not on the list cannot be bound by the skin: add its line first. The XL limit of 4096 for a bound index is out of reach with this list.
+
+## Skin tools (`scripts/`, each has `--help`)
+
+| Tool | Arguments | What it does |
+|---|---|---|
+| `skin-format.py` | `[path ...]` | Rewrites `skin/*.json` one element per line (lossless). |
+| `sync-skin-from-components.py` | `[--check] [--skin-dir DIR]` | Writes (or with `--check` compares) the generated definitions, tabs and pictures. |
+| `validate_synthyboy_skin.py` | `[--schema-only] SKIN_DIR` | Schema and semantic checks of the skin. |
+| `skin-shapes.py` | `[--min N] [--hand] [--vary KEY] [--equal]` | Shape families of the definitions; the hand-kept ones; byte-equal groups. |
+| `skin-images.py` | `[SKIN_DIR] [--top N] [--groups N] [--max-count N] [--max-rgba-mb N]` | Picture count, decoded size, byte-identical copies, unnamed pictures. |
+| `skin-contact-sheet.py` | `OUT.png PATTERN... [--columns N]` | One picture showing the skin pictures that match the globs, with name and size. |
+| `skin-def.py` | `KEY...` | Outline of local definitions: actions, flags, one line per child part. |
+| `skin-table-keys.py` | `[--table NAME [--values KEY...]]` | Row count and key use of the `*.skin_*` tables of `components/sizes.json`. |
+| `skin-colour-uses.py` | `COLOUR\|any [--by-definition] [--keys REGEX]` | Where a colour literal appears in the skin JSON. |
+| `skin-recolour.py` | `FROM TO FILE TARGET...` | Changes a Label text colour in hand-kept definitions. |

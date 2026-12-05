@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Copyright (C) 2026 Safian Szabolcs
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """usage: python3 scripts/skin-def.py KEY... [--skin-dir DIR]
 Prints each local component definition KEY (searched in skin/defs_*.json and the local definitions of skin/TUI.json) as a short outline: actions, flags, then one line per
 child part (type, name, bounds, picture, label height / colour / justification / case / kind / handle / text). Read only; exit 0, exit 1 when a key is missing."""

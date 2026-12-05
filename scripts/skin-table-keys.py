@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Copyright (C) 2026 Safian Szabolcs
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """usage: python3 scripts/skin-table-keys.py [--sizes FILE] [--table NAME [--values KEY...]]
 Without --table: per `*.skin_*` table of components/sizes.json the row count and how many rows hold each key.
 With --table NAME: the distinct values of the keys --values (default: every key) with the row names that hold each value. Read only; exit 0."""
