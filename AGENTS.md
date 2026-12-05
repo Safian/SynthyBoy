@@ -18,7 +18,7 @@ Standalone synthesizer plugin for the Akai MPC (Key 61: `armv7`, XL: `aarch64`),
 - `core/`: DSP engine; independent of any UI or host.
 - `shell-mpc/`: the MPC VST2 plugin shell. `shell-mpc/ui/`: the plugin-drawn display layer, only what the host cannot draw (graphs, meters, curves, animation, indicators, binding rows, Q tables); contract in `shell-mpc/ui/AGENTS.md`, `docs/ui-components/README.md`.
 - `components/`: native components (recipes, images, tokens, skin generators); rules in `components/AGENTS.md`.
-- `skin/`: the MPC skin JSON and pictures. `schemas/`: skin schemas. `content/`: factory presets and generated audio packs. `script/src/`: wavetable recipes.
+- `skin/`: the MPC skin JSON and pictures. `schemas/`: skin schemas. `content/`: factory presets and generated audio packs. `script/src/`: wavetable recipes and factory sample synthesis.
 - `scripts/`, `tools/`: build, check and helper tools (each has `--help`). `docs/`: documentation; `docs/dsp-knowledge/`: measured facts about the host and the DSP; read the matching topic before changing DSP, real-time code, memory use or the display path, and update it with the change.
 
 ## Skin
