@@ -208,7 +208,7 @@ def dial_geometry(diameter):
     return radius, stroke, track
 
 
-def render_dial_frame(diameter, value, *, bipolar=False, active=True, value_arc=True, stops=0, parts=DIAL_PARTS):
+def render_dial_frame(diameter, value, *, bipolar=False, active=True, value_arc=True, stops=0, parts=DIAL_PARTS, sweep_degrees=None):
     """One dial picture from the shared tokens.
 
     value_arc=False leaves out the gradient value arc (the SteppedDial face); stops=N (>= 2) adds a dot on the track at each of
@@ -230,8 +230,9 @@ def render_dial_frame(diameter, value, *, bipolar=False, active=True, value_arc=
     side = diameter * ss
     radius, stroke, track = (v * ss for v in dial_geometry(diameter))
     centre = side / 2
-    start = math.radians(_style_size("knob.start.degrees"))
-    sweep = math.radians(_style_size("knob.sweep.degrees"))
+    # sweep_degrees: another sweep than the token's, kept symmetric about 12 o'clock (the host-rotated dial turns through the host's own range)
+    start = math.radians(_style_size("knob.start.degrees") if sweep_degrees is None else 270 - sweep_degrees / 2)
+    sweep = math.radians(_style_size("knob.sweep.degrees") if sweep_degrees is None else sweep_degrees)
     angle_of = lambda v: start + min(max(v, 0.0), 1.0) * sweep
 
     ys, xs = np.mgrid[0:side, 0:side].astype(np.float64) + 0.5
