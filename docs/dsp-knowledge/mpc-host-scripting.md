@@ -56,6 +56,18 @@ Opened sources: the XL and Key 61 project originals under `.hw-local/mpc-perf/xl
 - The XL scripting registrar describes `CurrentBank` as the selected MPC pad bank. The adjacent documented pad operations include visible/pressed state, velocity and light colour. The installed `/usr/share/Akai/SME0/Devices/Akai/mpkMiniMkIV.lua` reads `mpc.controlSurface.pads[index].Colour.value` (line 921). Its `AddNoteToMpcPad` (line 959) assigns an external controller message to a physical pad. Neither operation reads the mapped musical notes.
 - XL dynamic-symbol inspection of the installed executable (`llvm-objdump -T`) found no exported name containing `PadPerform`, `BanksAsync`, `GetNoteForPad` or `PadNoteMap`. The plugin SDK host contract and TUI reference provide no identified bridge to that resolved layout. No live label subscription or bank-switch behaviour was tested.
 
+### Result: no read path for the active Pad Perform assignment before a key is struck
+
+Everything a VST2 plugin on the host can read, checked against the sources:
+
+- Host to plugin (SDK `host-contract.md`): audio blocks, the MIDI events of the track (already resolved notes, controllers, aftertouch), transport info (`VstTimeInfo`: tempo, position, playing / recording / loop) and the parameter writes of the skin and Q-Links. The contract names no Pad Perform, scale, root or pad-bank information. MIDI output of the plugin is discarded.
+- Skin handles (`ui-reference.md` 7.1, 7.2): `Parameter N`, `Parameter/Named/`, `PageIndex`, `Data`, `Local/`; every handle is a parameter of the plugin or a UI-local value. No handle exposes host state, so a skin cannot copy `padPerformSettings` into a plugin parameter.
+- Host scripting: the Lua `mpc.controlSurface` objects (pad colour, `CurrentBank`, Q-Link position) run in the host's own script runner; no route from a VST2 plugin to it was found (see above); they do not return the mapped notes either.
+- The project file: `data.padPerformSettings` is the state as last saved. The host contract gives the plugin no project path and no notification of a change in Pad Perform; the live setting is not in the file until a save, so a read of the file is stale by construction. The plugin does no file reads of host data.
+- The host executable's dynamic symbols export nothing of Pad Perform (see the symbol inspection above).
+
+So no read path exists for a plugin that stays inside the VST2 contract, and none is built. What the plugin does today (`shell-mpc/synthyboy_mpc.cpp`, the note-on handling of `processEvents`, `scaleInput`): while the scale-input button of the Tuning page is armed, the first note-on that is live (or any note-on while the transport is stopped) sets the scale root to `note % 12`. The note is the one the host already resolved from the pad through Pad Perform (scale, chord, base note), so the root is right for every assignment without knowing it beforehand; the note-off of that key is swallowed, and the key does not sound. Nothing in the plugin needs the assignment before the strike.
+
 ## Rejected / out of scope
 
 - Writing scripts or files under `/usr/share/Akai` (rootfs): owner decision, not done, not planned.

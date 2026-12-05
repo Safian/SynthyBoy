@@ -198,7 +198,7 @@ def build_osc_tab(row):
         message = {"rect": "352 252 680 40", "gates": osc_gates()}
     return _tab(row, [
         _layer("Screen", "oscScreen"),
-        _marker_left(view, "12 616 6 6"), _marker_right(view, "1250 556 6 6"), _marker_instance(view, "24 616 6 6"),
+        _marker_left(view, "12 616 6 6"), _marker_right(view, "1250 616 6 6"), _marker_instance(view, "24 616 6 6"),
         _label("Native Osc Missing Page", 22.0, "ffff5a7a", "horizontallyCentred verticallyCentred", "Value", handle("osc_missing"), missing["rect"], missing["gates"], "Show"),
         _label("Native Osc Message", 24.3, TEXT_COLOUR, "horizontallyCentred verticallyCentred", "Value", handle("osc_message"), message["rect"], message["gates"], "Show"),
         _sentinel(view, "1180 2 5 5"),
