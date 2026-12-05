@@ -757,7 +757,7 @@ def list_cell_definition(row, *, skins_dir=None):
     if skins_dir:
         Path(skins_dir).mkdir(parents=True, exist_ok=True)
         save_png_filter0(draw(), Path(skins_dir) / image)
-        if row.get("inactive"):
+        if row.get("inactive") or row.get("off_face"):   # off_face: a hand-kept compound shows the disabled face picture of this cell
             save_png_filter0(dim_artwork(draw()), Path(skins_dir) / image.replace(".png", "_disabled.png"))
     overlay = [{"version": 1, "onAction": action, "handler": "Show Overlay", "handleName": "Data", "additionalData": "nativeListOverlay"} for action in ("Mouse Down", "Enter Pressed")]
     clear = {"version": 1, "colour": variant.get("background", "0"), "image": ""}

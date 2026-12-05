@@ -12457,7 +12457,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "hdr_dd_808x40.png"
+         "image": "selector_dropdown_808x40_40.png"
         }
        },
        "handle remapping": {
@@ -13021,7 +13021,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "hdr_dd_808x40_off.png"
+         "image": "selector_dropdown_808x40_40_disabled.png"
         }
        },
        "handle remapping": {
@@ -13180,7 +13180,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "hdr_dd_808x40_off.png"
+         "image": "selector_dropdown_808x40_40_disabled.png"
         }
        },
        "handle remapping": {
@@ -13335,7 +13335,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "hdr_options_83x40_off.png"
+         "image": "btn_header_options_83x40_disabled.png"
         }
        },
        "handle remapping": {
@@ -13398,7 +13398,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "hdr_detail_76x40_off.png"
+         "image": "btn_header_detail_76x40_disabled.png"
         }
        },
        "handle remapping": {
@@ -13461,7 +13461,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "hdr_detail_76x40_off.png"
+         "image": "btn_header_detail_76x40_disabled.png"
         }
        },
        "handle remapping": {
@@ -13491,7 +13491,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "hdr_detail_76x40_off.png"
+         "image": "btn_header_detail_76x40_disabled.png"
         }
        },
        "handle remapping": {
@@ -13553,7 +13553,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "hdr_unison_76x40_off.png"
+         "image": "btn_header_unison_76x40_disabled.png"
         }
        },
        "handle remapping": {
@@ -13899,7 +13899,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "hdr_dd_220x40_off.png"
+         "image": "selector_dropdown_220x40_40_disabled.png"
         }
        },
        "handle remapping": {
@@ -14009,7 +14009,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "hdr_dd_752x40_off.png"
+         "image": "selector_dropdown_752x40_40_disabled.png"
         }
        },
        "handle remapping": {
@@ -14399,7 +14399,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "hdr_dd_980x40_off.png"
+         "image": "selector_dropdown_980x40_40_disabled.png"
         }
        },
        "handle remapping": {
