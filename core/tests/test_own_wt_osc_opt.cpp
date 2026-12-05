@@ -1454,7 +1454,7 @@ TEST (own_wt_osc_level_blend_timing_report)
     CHECK (true);
 }
 
-// ---- the noise colours at any sample rate (T-022(2), dsp/noise_coeff.h NoiseColour) -------------------------------------------------------------------------------------------------
+// ---- the noise colours at any sample rate (dsp/noise_coeff.h NoiseColour) -------------------------------------------------------------------------------------------------
 namespace
 {
 /** In place radix 2 transform (n a power of two). */

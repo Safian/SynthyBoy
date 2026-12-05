@@ -1637,7 +1637,7 @@ TEST (spectral_the_output_stage_in_lanes_is_the_per_sample_stage)
     std::printf ("    128 samples of a voice (frames included): %.2f us now, %.2f us before (this Mac; the frame work dominates there)\n", us[0], us[1]);
 }
 
-/** The prefetch of the next frame's memory at the end of process () (T-019) is a hint to the processor: the voice with it and the voice without it (setPrefetch (false), the code
+/** The prefetch of the next frame's memory at the end of process () is a hint to the processor: the voice with it and the voice without it (setPrefetch (false), the code
     as it was) give the same bits, mono and stereo, scanning (plain, looping, ping pong, one shot to the end and through the drain) and with a manual position that moves, with
     and without the Smear warp, in blocks from 1 sample to more than a hop. Then the time of 16 stereo voices scanning a sample of 8 s in blocks of 128 samples, the two forms
     alternating in one process (printed, not checked: a time on a shared machine). */

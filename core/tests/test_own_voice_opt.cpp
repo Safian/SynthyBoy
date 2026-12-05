@@ -1974,7 +1974,7 @@ TEST (matrix_precomputed_power_and_slew_are_bit_identical)
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
-// ModValueMemo (T-051): the voice's read of a modulated parameter keeps the log2 of an unchanged knob and the value of an unchanged modulation. Its results are the bits of
+// ModValueMemo: the voice's read of a modulated parameter keeps the log2 of an unchanged knob and the value of an unchanged modulation. Its results are the bits of
 // modulatedValue () as it was before (core/tests/ref/mod_value_before.h, verbatim), for every table entry, both forms of the maths (library / tier low polynomials), knob and
 // modulation values that repeat, move alone, move together, and special values; one memo serves all entries in a random order, so entries that share a place take turns.
 TEST (mod_value_memo_gives_the_bits_of_the_function_before)

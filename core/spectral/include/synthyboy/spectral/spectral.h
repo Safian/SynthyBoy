@@ -203,7 +203,7 @@ public:
     /** Renders numFrames samples into left / right (overwritten). When the next call of the same length will make a regular frame, the call ends by asking the processor for the
         memory that frame reads and writes (prefetchNextFrame): no effect on the output. */
     void process (const SpectralParams& p, float* left, float* right, int numFrames) noexcept;
-    /** Tests and measurements only: process () without the prefetch of the next frame (as before T-019). The output is the same bits either way. */
+    /** Tests and measurements only: process () without the prefetch of the next frame (as before the optimisation). The output is the same bits either way. */
     void setPrefetch (bool on) noexcept { prefetch_ = on; }
 
     bool isActive() const noexcept { return active_; }

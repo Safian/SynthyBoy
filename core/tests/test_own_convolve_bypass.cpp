@@ -1,5 +1,5 @@
 // SynthyBoy - own engine tests: the loudness makeup of a bypassed Convolve (the caches of the makeup are bit for bit the per call computation, the meter weights and constants equal the old forms).
-// The tier no longer bypasses Convolve (T-046, 71f0ba924: every effect runs at tier low under the 35 % FX budget), so the test of the tier bypass (own_convolve_is_bypassed_at_tier_low) is gone;
+// The tier no longer bypasses Convolve (71f0ba924: every effect runs at tier low under the 35 % FX budget), so the test of the tier bypass (own_convolve_is_bypassed_at_tier_low) is gone;
 // the budget's own bypass is tested in test_own_fx_budget.cpp.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later

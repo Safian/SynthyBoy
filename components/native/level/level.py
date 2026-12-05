@@ -807,7 +807,7 @@ def _skin_dials(skins_dir, family):
 
 
 def build_skin_definitions_common(skins_dir):
-    """The level-owned part of `skin/defs_common.json`: no definition (the 90 / 60 px side-label dials `compactNativeDial*` were unreachable and are gone, T-295), but the whole strip set of the skin."""
+    """The level-owned part of `skin/defs_common.json`: no definition (the 90 / 60 px side-label dials `compactNativeDial*` were unreachable and are gone), but the whole strip set of the skin."""
     return _skin_dials(skins_dir, "common")
 
 

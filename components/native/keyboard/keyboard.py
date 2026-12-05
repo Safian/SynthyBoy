@@ -507,7 +507,7 @@ def build_keyboard_instance(name, rect, first_context, last_context):
     return {
         "version": 2,
         "componentData": {"version": 1, "name": name, "type": "native keyboard overlay", "data": {"version": 1, "handleName": "Data"}},
-        # Data is mapped to the context parameter: an empty map with showWhenDataModelInvalid Hide hid the keyboard for good on Macros and LFO 1..10 (1f71d945e, T-173).
+        # Data is mapped to the context parameter: an empty map with showWhenDataModelInvalid Hide hid the keyboard for good on Macros and LFO 1..10 (1f71d945e).
         "handle remapping": {"version": 1, "map": [{"key": "Data", "value": context}]},
         "bounds": {"version": 2, "acceptsHWFocus": "Children", "showWhenDataModelInvalid": "Hide", "whenVisible": "Always",
                    "boundsType": "Absolute", "bounds": " ".join(map(str, rect)), "additionalInvalidatingHandles": [gate]},

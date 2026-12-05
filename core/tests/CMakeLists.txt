@@ -84,7 +84,7 @@ synthyboy_add_test(synthyboy_test_own_fx test_own_fx.cpp)
 synthyboy_add_full_run(synthyboy_test_own_fx)
 target_include_directories(synthyboy_test_own_fx PRIVATE "${PROJECT_SOURCE_DIR}/core/engine-own" "${PROJECT_SOURCE_DIR}/tools/own-oracle")
 synthyboy_add_test(synthyboy_test_own_osc_options test_own_osc_options.cpp)
-synthyboy_add_test(synthyboy_test_own_content_prepare test_own_content_prepare.cpp)   # T-222: content prepared off thread (prepareStateContent) sounds bit-identical to the usual load; contentReadyFor
+synthyboy_add_test(synthyboy_test_own_content_prepare test_own_content_prepare.cpp)   # content prepared off thread (prepareStateContent) sounds bit-identical to the usual load; contentReadyFor
 target_include_directories(synthyboy_test_own_content_prepare PRIVATE "${PROJECT_SOURCE_DIR}/core/engine-own")
 synthyboy_add_test(synthyboy_test_own_content_opt test_own_content_opt.cpp)   # the CPU optimisations of the library oscillators change no output sample
 target_include_directories(synthyboy_test_own_content_opt PRIVATE "${PROJECT_SOURCE_DIR}/core/engine-own")
@@ -349,7 +349,7 @@ foreach(timing_test synthyboy_test_own_filter_response synthyboy_test_own_osc_di
     endif()
 endforeach()
 
-# Fuzz smoke (garbage / mutated documents into every parser, fixed seeds, bounded; most useful under ASan + UBSan, which no script or CI job runs for the core tests: docs/dsp-knowledge/testing.md, TODO.md T-241). Seeds: the factory presets
+# Fuzz smoke (garbage / mutated documents into every parser, fixed seeds, bounded; most useful under ASan + UBSan, which no script or CI job runs for the core tests: docs/dsp-knowledge/testing.md). Seeds: the factory presets
 # and the modern wavetable synth fixtures of the importer's tests. SYNTHYBOY_FUZZ_SCALE=N in the environment multiplies the iterations.
 synthyboy_add_test(synthyboy_fuzz_smoke fuzz_smoke.cpp "${PROJECT_SOURCE_DIR}/core/vital-import/tests/fixtures.cpp"
     LINK synthyboy_fx_extra_b synthyboy_sampleosc)

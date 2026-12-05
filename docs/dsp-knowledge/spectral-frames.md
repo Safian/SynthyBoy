@@ -8,7 +8,7 @@ The frames a Spectral voice makes after its start, one per hop of 512 samples (t
   frequencies and the phases of the nearest one: 16 KB), the overlap add writes the whole ring of the voice (2048 floats, 8 KB) and the phase update the synthesis phases
   (1025 floats, 4 KB). The analysis of a sample is megabytes that a scanning voice walks through once. `source: core/spectral/src/spectral.cpp shapeFrame,
   renderChannelFast; core/spectral/include/synthyboy/spectral/spectral.h Analysis, SpectralVoice::Channel`
-- **Prefetch one call ahead (T-019, 2026-12-04):** a voice knows at the end of a `process` call whether the next call of the same length ends the hop
+- **Prefetch one call ahead:** a voice knows at the end of a `process` call whether the next call of the same length ends the hop
   (`kHop - outPos_ < numFrames`), and its play head is already where that frame will read it. `SpectralVoice::prefetchNextFrame` then hints the memory above to the
   processor (`__builtin_prefetch`, one hint per 64 bytes, into the second level cache, the ring and the phases for writing). Not for the frames of a note start (their
   analysis frame was read by `noteOn`) and not while the ring drains. A hint has no effect on the output: the voice with it and without it (`setPrefetch (false)`) give
@@ -22,5 +22,5 @@ The frames a Spectral voice makes after its start, one per hop of 512 samples (t
 
 ## Open
 
-- Device A/B/A of the prefetch (`TODO.md` T-019): a Spectral preset with scanning voices, `SpectralVoice::setPrefetch (false)` against the default. If it shows no gain
+- Device A/B/A of the prefetch: a Spectral preset with scanning voices, `SpectralVoice::setPrefetch (false)` against the default. If it shows no gain
   on either device, the prefetch and its switch go.

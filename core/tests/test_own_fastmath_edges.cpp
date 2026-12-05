@@ -1,6 +1,6 @@
 // SynthyBoy - own engine tests: edge inputs and accuracy of fastmath::log2, exp2, pow, exp, pow10.
 // The accuracy bounds are the errors fastmath.h states, widened to what a float result can hold (measured worst cases are printed); every reference is
-// computed in double from the float the function was given. T-049: before this file only exp2 had an edge input test (test_own_compressor_opt.cpp).
+// computed in double from the float the function was given. Before this file only exp2 had an edge input test (test_own_compressor_opt.cpp).
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include <cmath>

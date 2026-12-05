@@ -152,7 +152,7 @@ public:
     void setTableCrossfade (bool on) noexcept { tableCrossfade_ = on; }
     /** Tests only: off = every unison voice of the oversampled (warped) path runs its own decimator, the code before the shared decimation (docs/dsp-knowledge/antialiasing.md). */
     void setSharedDecimator (bool on) noexcept { sharedDecimator_ = on; }
-    /** Tests and measurements only: 0 = a voice whose gain ramps inside the call keeps its own decimator (the form before T-021's second step), 1 = the product (ramping
+    /** Tests and measurements only: 0 = a voice whose gain ramps inside the call keeps its own decimator (the form before the second step), 1 = the product (ramping
         voices are shared where the plan of the render call says it is less work), 2 = shared whenever a voice ramps (to measure where the plans cross). */
     void setSharedDecimatorRamps (int mode) noexcept { sharedDecimatorRamps_ = static_cast<uint8_t> (mode); }
     /** Measurements only: on = the 2x (32 tap) and the Math economy 4x decimators of tier low share too. Off in the product: tier low keeps its bits
@@ -160,7 +160,7 @@ public:
     void setSharedDecimatorAllForms (bool on) noexcept { sharedDecimatorAllForms_ = on; }
     /** Tests and measurements only: off = the exact 4x decimator (tiers medium / high) runs its sequential sums per output also where the transposed runs exist (pre19Run (), post64Run ()). The same bits. */
     void setDecimatorRuns (bool on) noexcept { decimatorRuns_ = on; }
-    /** Tests and measurements only: off = every voice whose pitch changed takes its frequency from a double exp2 of its own (as before T-019) instead of the pitch of the
+    /** Tests and measurements only: off = every voice whose pitch changed takes its frequency from a double exp2 of its own (as before the optimisation) instead of the pitch of the
         oscillator times the ratio of the voice (voiceInc ()). The same bits. */
     void setPitchRatios (bool on) noexcept { pitchRatios_ = on; }
     /** Tests and measurements only: the band limit of the table read of the 4x form as a factor of the host rate (0: the product's, warpBandLimit ()). */
@@ -256,7 +256,7 @@ public:
 #endif
     }
 
-    /** The exact 4x decimator of the tiers medium / high, in two stages (T-019): a half band low pass of kPreTaps taps brings the 4x signal to 2x (every second tap but the
+    /** The exact 4x decimator of the tiers medium / high, in two stages: a half band low pass of kPreTaps taps brings the 4x signal to 2x (every second tap but the
         centre is zero: kPreNonZero products), then the low pass of kPostTaps taps at the 2x rate brings it to the output rate: 2 * 11 + 64 = 86 products per output where the
         one stage filter of 128 taps (kDecimator4, still the filter of the Math economy group at 4x) has 128. The second stage is that filter's design at half the rate and half
         the length (the same cutoff and transition in Hz), the first one only has to remove what would fold below the second one's stopband edge, so the response is the one
@@ -786,7 +786,7 @@ public:
         return true;
     }
 
-    /** Variant of deferSilent() used when the oscillator itself is active (`t.level > 0`), but the voice output is muted (T-048):
+    /** Variant of deferSilent() used when the oscillator itself is active (`t.level > 0`), but the voice output is muted:
         skips morph/blend/spread/pan work and only keeps unison count and frequency increments current so silent phases track bit-accurately. */
     bool deferSilentVoice (const OscTick& t, double sampleRate, bool withMorph) noexcept
     {
@@ -895,7 +895,7 @@ public:
         return true;
     }
 
-    /** Advances oscillator phases across `[t0, t0 + n)` when the voice output is muted (T-048) without computing waveshapes/morph/filters. */
+    /** Advances oscillator phases across `[t0, t0 + n)` when the voice output is muted without computing waveshapes/morph/filters. */
     void advanceSilentPhases (int t0, int n) noexcept
     {
         if (n <= 0)
@@ -1362,7 +1362,7 @@ public:
             }
             // the work in eighths of one decimation (32 outputs x the 64 taps of the second stage): a decimation 8, a voice's weighted sum over the window (127 samples of
             // the 2x signal, two channels) 1; the same ratio as the one stage filter had (128 taps, 255 samples). The plan
-            // with the least work is taken, on a tie the one that shares less; the counts where the plans cross are measured (docs/measurements, T-021).
+            // with the least work is taken, on a tie the one that shares less; the counts where the plans cross are measured (docs/measurements).
             const int none = 8 * (steady + ramping);
             const int steadyOnly = 16 + steady + 8 * ramping;
             const int all = ((steady > 0 || ramping > rampingFromZero) ? 16 : 0) + (ramping > 0 ? 16 : 0) + steady + 2 * (ramping - rampingFromZero) + rampingFromZero;

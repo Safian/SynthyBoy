@@ -23,7 +23,7 @@ jobs:
         run: ctest --test-dir build -LE "slow|known_failing" -E "^synthyboy_py_" --parallel 4 --output-on-failure
 
       # every scripts/tests file (one ctest entry each, synthyboy_py_*) that needs no device and no absent tool; the files that fail on develop today carry the label known_failing
-      # (TODO.md T-230), the slow ones run here too: the label only keeps them out of the quick developer set
+      #, the slow ones run here too: the label only keeps them out of the quick developer set
       - name: Install Python test dependencies
         run: python3 -m pip install --break-system-packages pillow numpy pypdf
 

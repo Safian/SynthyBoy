@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate static host-plane curve frames, titles, and axis labels for T-068.
+"""Generate static host-plane curve frames, titles, and axis labels for.
 
 Renders crisp dark-canvas frames into skin/ and inserts passive Image entries
 at index 0 of the corresponding curve tabs in skin/TUI.json so curve screens

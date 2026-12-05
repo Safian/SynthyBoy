@@ -271,7 +271,7 @@ int main()
         check (session->previous() && session->first() == 0, "back to Level 1 page 1");
         check (session->choose (0, val) && val == 0.0f && session->isOpen() && session->rowIsCurrent (0), "choosing None yields 0, keeps open and marks row 0 current");
 
-        // T-004: the header of a deeper level and row 1 of a flat page sit in the same place, so a level change publishes in an order in which they never show together:
+        // the header of a deeper level and row 1 of a flat page sit in the same place, so a level change publishes in an order in which they never show together:
         // entering the deeper level hides the rows first (cells, then the state flag), leaving it hides the header first (state flag, then the cells)
         {
             std::string order;
@@ -574,7 +574,7 @@ int main()
         check (! plugin->choiceSession->isOpen() && ! plugin->overlayView.nativeChoiceListOpen(),
                "markers returning after popup blur close choice session");
 
-        // the second press event of the opening tap lands on the list that just appeared: it is not a gesture of the list (T-005)
+        // the second press event of the opening tap lands on the list that just appeared: it is not a gesture of the list
         plugin->overlayView.nativeScreenShown (2);
         setInternalParameter (&effect, osc1Warp1, 0.0f);   // None: the list opens on the top level
         plugin->choiceSession->post (warp1Slot, 2.2e9);

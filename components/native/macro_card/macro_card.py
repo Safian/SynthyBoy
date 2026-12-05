@@ -30,7 +30,7 @@ NAME_RECT = tuple(_style_size('macro_card.name_rect'))
 NAME_HIT_RECT = tuple(_style_size('macro_card.name_hit_rect'))
 VALUE_RECT = tuple(_style_size('macro_card.value_rect'))
 TARGET_FACE_SIZE = tuple(_style_size('macro_card.target_face_size'))
-# The card as the skin places it (CARD_WIDTH x CARD_HEIGHT on the Macros page, T-054 c16081d9a): the dial 24 px down, the target button 232 px down with a 104 px hit area;
+# The card as the skin places it (CARD_WIDTH x CARD_HEIGHT on the Macros page c16081d9a): the dial 24 px down, the target button 232 px down with a 104 px hit area;
 # render_macro_card and the catalogue preview draw exactly this layout. DIAL_RECT is the focus rect inside the level definition.
 SKIN_DIAL_RECT = tuple(_style_size('macro_card.skin_dial_rect'))
 SKIN_TARGET_RECT = tuple(_style_size('macro_card.skin_target_rect'))

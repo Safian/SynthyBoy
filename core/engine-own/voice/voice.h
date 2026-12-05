@@ -83,7 +83,7 @@ struct TickGlobals
     uint32_t mixerSoloMask = 0;
     uint32_t mixerMuteMask = 0;
     shapes::ShapeData* shapeScratch = nullptr; // engine-wide scratch for custom shapes (avoids 2 KB per voice)
-    bool zeroVoiceSkip = false;                // T-048: skip audio DSP while voice output volume is zero
+    bool zeroVoiceSkip = false;                // skip audio DSP while voice output volume is zero
     bool needSourceMeters = false;             // true while pre-amp UI source meters are active
 };
 
@@ -309,7 +309,7 @@ private:
     const ParamIndex* pidx = nullptr;
     const LibKeys* libk[4] = {};
     const DestLaw* laws = nullptr;       // destLawOf (i) == laws[i] for every table index
-    mutable ModValueMemo modMemo;        // modulatedSlow (): the log2 of an unchanged knob and the value of an unchanged modulation (T-051); audio thread only
+    mutable ModValueMemo modMemo;        // modulatedSlow (): the log2 of an unchanged knob and the value of an unchanged modulation; audio thread only
     const ParamInfo* infos = nullptr;
     int noiseFilterKey = -1;             // noise.filter
     const uint16_t* oscFieldMask = nullptr; // oscFieldMasks (), looked up once in prepare ()

@@ -1,4 +1,4 @@
-// SynthyBoy - own engine tests (T-222): a state whose content is built on another thread (IEngine::contentReadyFor / prepareStateContent, then setPresetParams + setPreparedContent + readyContent) sounds
+// SynthyBoy - own engine tests: a state whose content is built on another thread (IEngine::contentReadyFor / prepareStateContent, then setPresetParams + setPreparedContent + readyContent) sounds
 // bit-identical to the state applied the usual way (setPresetParams, setContent, readyContent); contentReadyFor says "not ready" exactly when the usual way would decode or build on the caller.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later

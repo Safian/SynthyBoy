@@ -72,6 +72,6 @@ Whole preset renders (valgrind, whole `synthyboy_preset_render` run of one prese
 `test: core/tests/test_own_fx_budget.cpp` (admission, order, racks, instance 0, determinism, no click, bit identity within budget and at tier high).
 
 
-## Reverb & non-uniform Convolve on-device cost (2026-12-03, T-010)
+## Reverb & non-uniform Convolve on-device cost (2026-12-03)
 
 - **Reverb (`types 0..5`) & 3-stage non-uniform `ConvPlan` Convolve:** Measured on MPC Key 61 (core 3, 44.1 kHz): Reverb [m-068](../measurements/README.md#m-068), Convolve up to 11.9 s IRs [m-069](../measurements/README.md#m-069). `test: core/tests/test_own_fx.cpp`, `core/fx-extra-b/tests/test_convolve.cpp`.

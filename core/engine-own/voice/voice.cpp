@@ -1264,7 +1264,7 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
 
     }
 
-    // ---- zero-volume voice skip (T-048): skip DSP render when output is guaranteed zero while keeping envelopes/LFOs/phases exact
+    // ---- zero-volume voice skip: skip DSP render when output is guaranteed zero while keeping envelopes/LFOs/phases exact
     constexpr uint64_t kAudioSrcMask = ((uint64_t (1) << 7) - 1u) << kSrcOscA;
     const bool wasZeroOutput = voiceZeroOutput;
     const bool ampZero = ampCur <= 0.0f && ampPrev <= 0.0f;

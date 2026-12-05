@@ -1362,7 +1362,7 @@ int main()
         }
         std::remove ((inst.root + "/kick.wav").c_str());
         rmdir (dir);
-        // ---- T-017: Q2 SOURCE knob steps through files of the current source on Sample, Granular, Spectral, Multisample
+        // ---- Q2 SOURCE knob steps through files of the current source on Sample, Granular, Spectral, Multisample
         {
             PickerInstance inst2;
         char dir[] = "/tmp/sb-q2src-XXXXXX";
@@ -1531,7 +1531,7 @@ int main()
             }
         }
     }
-    // ---- T-119: static-vs-animated display layer split (protocol 8 across all views) ---------------------------------------------------------------------------
+    // ---- static-vs-animated display layer split (protocol 8 across all views) ---------------------------------------------------------------------------
     {
         using namespace synthyboy_mpc::overlay::gpu;
         auto liveRectsOf = [] (const SceneData& s, const CellPlan& plan)
@@ -1885,7 +1885,7 @@ int main()
             check (layerDmg.empty() && usePartial && px > 0 && px < 50000, "osca sample steady playhead: 0 cached redraws, tight damage (" + std::to_string (px) + " px)");
         }
     }
-    // T-061: verify every FX type/page slot kind fits components/sizes.json fx_dial_pill.slot_kinds
+    // verify every FX type/page slot kind fits components/sizes.json fx_dial_pill.slot_kinds
     {
         namespace nu = synthyboy_mpc::nativeui;
         auto inList = [] (int s1, const int* list, int n) {
@@ -1910,16 +1910,16 @@ int main()
                     const int sk = nu::fxSlotKind (ed.nativeKindOf (p));
                     const int s1 = slot + 1;
                     if (sk == nu::kFxSlotUniDial)
-                        check (inList (s1, kUni, 9), "T-061 UniDial slot allowed in fx_dial_pill.slot_kinds");
+                        check (inList (s1, kUni, 9), "UniDial slot allowed in fx_dial_pill.slot_kinds");
                     else if (sk == nu::kFxSlotBiDial)
-                        check (inList (s1, kBi, 9), "T-061 BiDial slot allowed in fx_dial_pill.slot_kinds");
+                        check (inList (s1, kBi, 9), "BiDial slot allowed in fx_dial_pill.slot_kinds");
                     else if (sk == nu::kFxSlotToggle)
-                        check (inList (s1, kTog, 4), "T-061 Toggle slot allowed in fx_dial_pill.slot_kinds");
+                        check (inList (s1, kTog, 4), "Toggle slot allowed in fx_dial_pill.slot_kinds");
                     ++checked;
                 }
             }
         }
-        check (checked > 0, "T-061 checked FX slot kinds (" + std::to_string (checked) + ")");
+        check (checked > 0, "checked FX slot kinds (" + std::to_string (checked) + ")");
     }
     // FX CPU budget indicators on display and chain tiles
     {

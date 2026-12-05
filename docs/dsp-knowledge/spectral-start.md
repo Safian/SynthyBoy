@@ -59,7 +59,7 @@
 
 At commit 966f9980 the ARMv7 engine test passed all 176 checks of the 16-note scheduler bounds on the Key 61. An independent static process tested the three factory Spectral presets, 8 and 16 notes, Kill and Steal, core 3, normal scheduling alongside the host, 4 s per cell. Five interleaved passes (900/1700/900/1700/900 µs) yielded 0/36 Spectral maxima at or above 1.5 blocks at 900 µs (worst 1.114), and 3/24 at 1700 µs (worst 1.575). Both maxima were 16-note Gong Pad / Steal. Peak sampled temperature 62.1 °C. The engine checks concern scheduler grant offsets; the benchmark times process blocks. Physical audio-output latency and owner listening preference were not measured. Raw CSVs, binary identity, package hash and runner: measured: .hw-local/mpc-perf/key61-spectral-20261123-XGOS/results.md.
 
-## External spectra of the Mask / Vocode warps (T-051, 2026-12-04)
+## External spectra of the Mask / Vocode warps
 
 - **Who reads them:** the Mask and Vocode warps (`spectral::isExternalWarp`) shape a frame by the magnitude spectrum of another oscillator or of the noise (`SpectralParams::external`, read in `applyWarp` when a frame is shaped). A voice makes a frame once per hop (`kHop` = 512 samples) in `SpectralVoice::process`, and the frames of a note start in `noteOn` and at multiples of `kStartStep` in its first hop. The unison voices of an oscillator sit at different quarters of the hop (`startPendingSpectral`), so with U unison voices at most min (U, 4) of the four quarters of a hop have a frame.
 - **What ran before:** `LibOsc::update` made the 2048 point transform of every used source at each refresh point (when 128 samples had passed since the last one), four per hop and source, whoever read them.

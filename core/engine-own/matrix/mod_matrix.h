@@ -58,7 +58,7 @@ float destBaseLog (const DestLaw& law, float base, bool fast) noexcept;
 float destValueFromLog (const DestLaw& law, float baseLog, float delta, bool fast) noexcept;
 inline bool isLogLaw (const DestLaw& law) noexcept { return static_cast<unsigned> (law.kind) - static_cast<unsigned> (DestKind::log2Seconds) < 3u; }
 
-/** modulatedValue () with a memory for the log laws (T-051): a destination whose knob and modulation are the bits of its last evaluation returns the last value (no log2, no
+/** modulatedValue () with a memory for the log laws: a destination whose knob and modulation are the bits of its last evaluation returns the last value (no log2, no
     exp2), and one whose modulation moved while its knob did not reuses the log2 of the knob (one exp2). The results are the bits modulatedValue () gives
     (test_own_voice_opt.cpp mod_value_memo_...). One memo belongs to one thread (a voice keeps its own); the other laws go straight to modulatedValue (). Direct mapped by the
     table index: two log law destinations of a patch that share a place only lose the memory, never the value. */

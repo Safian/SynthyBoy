@@ -48,7 +48,7 @@ POLARITY_WIDTH = _style_size("mod_row.polarity_width")
 ROUTE_WIDTH = _style_size("mod_row.route_width")
 MORE_WIDTH = _style_size("mod_row.more_width")
 READOUT_WIDTH = _style_size("mod_row.readout_width")
-LIVE_SIZE = _style_size("mod_row.live.size")   # T-052: the passive live modulation dot
+LIVE_SIZE = _style_size("mod_row.live.size")   # the passive live modulation dot
 LIVE_GAP = _style_size("mod_row.live.gap")
 LIVE_ON_IMAGE = f"mod_live_on_{LIVE_SIZE}.png"
 LIVE_OFF_IMAGE = f"mod_live_off_{LIVE_SIZE}.png"
@@ -187,7 +187,7 @@ def build_cell_definition(kind, width, height, *, image_name=None, skins_dir=Non
         ]
 
     elif kind in ("list", "group"):
-        # Toggle Switch on Data first, then Show Overlay: the toggle is what lets ModUi::openList fill the rows, without it the list opens empty (9d9fa2e8b, 42b4c8770, T-206)
+        # Toggle Switch on Data first, then Show Overlay: the toggle is what lets ModUi::openList fill the rows, without it the list opens empty (9d9fa2e8b, 42b4c8770)
         actions = [
             {"version": 1, "onAction": trigger, "handler": "Toggle Switch", "handleName": "Data", "additionalData": ""}
             for trigger in ("Mouse Down", "Enter Pressed")
@@ -250,7 +250,7 @@ def build_mod_row_definition(skins_dir=None, *, layout="normal", row_type=None):
                 focus="Yes",
             )
         )
-    # T-052: read-only live modulation dot, a passive Indicator right of the MORE cell (no focus, no touch)
+    # read-only live modulation dot, a passive Indicator right of the MORE cell (no focus, no touch)
     more_right = max(rect[0] + rect[2] for _, _, rect in fields)
     children.append(
         _entry(
@@ -289,7 +289,7 @@ def build_mod_row_definitions(skins_dir=None):
     row_scroll = build_mod_row_definition(skins_dir, layout="scroll")
     for row in (row_normal, row_scroll):
         border = _entry("Slot Border", "masterNativeBlockKeyline", {"version": 1, "handleName": "Data"}, tuple(_style_size("mod_row.slot_border")), focus="No")
-        border["bounds"]["showWhenDataModelInvalid"] = "Show"   # a1fe936b7, T-064
+        border["bounds"]["showWhenDataModelInvalid"] = "Show"   # a1fe936b7
         row["componentsData"].append(border)
     defs["modNativeRowNormal"] = row_normal
     defs["modNativeRowScroll"] = row_scroll

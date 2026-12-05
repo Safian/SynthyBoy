@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Export a clean, single-commit virgin public repository snapshot (T-092).
+"""Export a clean, single-commit virgin public repository snapshot.
 
 Copies tracked files from HEAD into a target directory (or checks with --dry-run),
 excluding internal/dev-only clutter and verifying public hygiene rules.
@@ -67,7 +67,7 @@ def main() -> int:
         else:
             kept.append(f)
 
-    print(f"T-092 public export audit: {len(kept)} kept, {len(excluded)} excluded (total tracked: {len(files)})")
+    print(f"public export audit: {len(kept)} kept, {len(excluded)} excluded (total tracked: {len(files)})")
     if args.dry_run or not args.out:
         for e in excluded:
             print(f"  EXCLUDE: {e}")

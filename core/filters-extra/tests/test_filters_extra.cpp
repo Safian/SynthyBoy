@@ -538,7 +538,7 @@ TEST (extra_filters_jump_skips_the_cutoff_smoother)
     };
     const float smooth = tail (false), jumped = tail (true);
     std::printf ("    5 kHz after a step of the cutoff to 200 Hz: peak %.3f with the smoother, %.3f with jump\n", static_cast<double> (smooth), static_cast<double> (jumped));
-    // (T-022(1): the smoother runs on the pitch since 2026-12-04. The linear one still had the cutoff at several kHz in the window and let 0.4 of the tone through; this one is
+    // (the smoother runs on the pitch since 2026-12-04. The linear one still had the cutoff at several kHz in the window and let 0.4 of the tone through; this one is
     // at 1.8 .. 1.1 kHz there: 0.092 measured against 0.009 with jump.)
     CHECK (smooth > 0.05f);
     CHECK (smooth > 5.0f * jumped);
@@ -1688,7 +1688,7 @@ TEST (extra_diode_d7_matches_the_converged_solution)
     }
 }
 
-// ---- the cutoff smoother (T-022(1), docs/dsp-knowledge/filters.md "Cutoff smoother") ------------------------------------------------------------------------------------------------
+// ---- the cutoff smoother (docs/dsp-knowledge/filters.md "Cutoff smoother") ------------------------------------------------------------------------------------------------
 namespace synthyboy::filters
 {
 float filterSmoothedCutoff (const Filter& f) noexcept;

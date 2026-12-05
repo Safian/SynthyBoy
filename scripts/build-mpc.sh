@@ -142,7 +142,7 @@ sb_slot_init "$repo_root"
 # others, shows its log and aborts the build before any package is produced or replaced.
 gate_dir="$(mktemp -d)"
 gate_pids=()
-container_names=()   # the Docker build containers of this run (docker_build names them): killing the process tree of a gate stops only the docker client, never the container (T-275)
+container_names=()   # the Docker build containers of this run (docker_build names them): killing the process tree of a gate stops only the docker client, never the container
 gate_start() { # name command...
     local name="$1"; shift
     ( set +e; "$@" > "$gate_dir/$name.log" 2>&1; echo $? > "$gate_dir/$name.rc" ) &   # set +e: the exit code of the gate must always reach the .rc file

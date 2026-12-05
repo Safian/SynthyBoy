@@ -633,7 +633,7 @@ private:
             }
     }
 
-    /** T-052: the live modulation dot of each visible matrix row is on while the slot is routed (not bypassed) and its source, scaled by the amount, moves the destination: |source value * amount| above the dead zone. */
+    /** the live modulation dot of each visible matrix row is on while the slot is routed (not bypassed) and its source, scaled by the amount, moves the destination: |source value * amount| above the dead zone. */
     void publishNativeLive (IInstanceView& inst, const synthyboy::LiveValues* live) const
     {
         namespace n = nativeui::mod;

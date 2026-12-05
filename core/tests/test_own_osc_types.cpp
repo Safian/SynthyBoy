@@ -1529,7 +1529,7 @@ TEST (own_osc_spectral_external_warp_checksum)
 }
 
 // ------------------------------------------------------------------------------------------------------------------------------------
-// The external spectra of the Mask / Vocode warps (T-051; docs/dsp-knowledge/spectral-start.md "External spectra"): a spectrum is computed when a frame of a voice reads it,
+// The external spectra of the Mask / Vocode warps (docs/dsp-knowledge/spectral-start.md "External spectra"): a spectrum is computed when a frame of a voice reads it,
 // not at each of its refresh points (every 128 samples). The output is the same bits as with the transform at every refresh point (LibOsc::setLegacyCachesForTest), and
 // the number of transforms follows the frames: one unison voice makes a frame per 512 samples, so a quarter of the refresh points are read; four voices read all of them.
 namespace

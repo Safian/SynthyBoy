@@ -162,7 +162,7 @@ struct Options
     bool idle = false; // --idle: no notes at all (the cost of an empty block)
     double warmup = 1.0; // --warmup S: seconds of audio before the measured blocks (the silent rack rule needs 20 s of quiet: --idle --warmup 21 measures sleeping racks)
     std::vector<std::pair<std::string, float>> sets; // --set KEY=VALUE (repeatable): parameters set on top of the patch, e.g. --set reverb.on=1
-    uint32_t savingsOff = 0; // --no-fx-silent-skip: kOwnSavingFxSilentRack (the racks run on zeros for ever, as at tiers medium and high before T-047)
+    uint32_t savingsOff = 0; // --no-fx-silent-skip: kOwnSavingFxSilentRack (the racks run on zeros for ever, as at tiers medium and high before the silent rack rule)
 };
 
 struct Result

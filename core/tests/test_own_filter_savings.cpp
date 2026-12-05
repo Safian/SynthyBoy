@@ -821,7 +821,7 @@ TEST (own_filter_savings_svf_reciprocal_stays_within_the_stated_bound)
     CHECK (worstAbs < 1.0e-6);
 }
 
-/** T-033: Ladder and Diode > low loops also multiply by precomputed reciprocals instead of per-sample division: tolerance against exact division and bit-identity of Ladder pair loop. */
+/** Ladder and Diode > low loops also multiply by precomputed reciprocals instead of per-sample division: tolerance against exact division and bit-identity of Ladder pair loop. */
 TEST (own_filter_savings_ladder_and_diode_reciprocals_stay_within_bound)
 {
     const float cutoffs[] = { 60.0f, 420.0f, 3100.0f, 12000.0f };

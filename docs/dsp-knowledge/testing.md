@@ -52,7 +52,7 @@ Everything runs in parallel unless it measures time or needs a device (owner, 20
 Wall times of the two full runs on this Mac: `sh shell-mpc/accept.sh` `m-127`, the full native build and `ctest --preset full` `m-128` (`docs/measurements/measurements.csv`).
 - **Serial, and why**: a test with a wall clock or CPU time bound has the label `timing` and `RUN_SERIAL` (ctest runs it with nothing else running, so load from other tests cannot flip it): `own_filter_response`, `own_osc_displays`, `own_helper_thread`, `fxopt_hyper`, `fxopt_reverb_vintage`, `tier_bench_evict_flag`, and the split entries `<name>_timing` (`own_osc_types`, `own_filter_response_rates`, `fx_extra_b` (conv_real_fft, conv_ref), `formula`, `vital_import`, each with a `_full_timing` twin where a `_full` entry exists). The other cases of those binaries run in parallel (`test_main.cpp`: `--only` / `--skip`; a new bound in one case: `synthyboy_add_test(... TIMING_CASES <case>)`). `ctest -L timing` runs just these. Device steps (`xl-ui-test`, the latency tools) are serial by the device lock.
 - **No shared paths**: a test makes its scratch path with `sbtest::uniqueTempPath (tag)` (core), `mkdtemp` or a `$$` / pid name (shell tests, scripts); never a fixed `/tmp` name. The developer log of the plugin is `/tmp/synthyboy-dev.log` by default (the device tools read it); the environment variable `MPCKIT_LOG_FILE` (read once at start) gives a process its own file, `<file>.conf` is then its control file: every ctest entry and every `accept.sh` job that loads the plugin sets it (`SYNTHYBOY_MPC_PROFILE_REPORT` likewise). `build-mpc.sh` keeps one native tree per `--arch` value.
-- **Not parallel by construction**: two runs of the same `build-native-<arch>`, and the other `/tmp/synthyboy-*` diagnostic files the plugin writes (status, overlay switches; TODO.md T-271).
+- **Not parallel by construction**: two runs of the same `build-native-<arch>`, and the other `/tmp/synthyboy-*` diagnostic files the plugin writes (status, overlay switches).
 - Python: one ctest entry per file, `ctest -j4 -R ^synthyboy_py_`; a Python without Pillow / numpy / pypdf shows the affected files as `Not Run` (exit code 77 of `run_py_test.py`), CI installs them.
 
 Checks that exist but no gate starts, run them by hand when their area changes (all pass today unless a TODO.md item says otherwise):
@@ -60,7 +60,7 @@ Checks that exist but no gate starts, run them by hand when their area changes (
 - `scripts/xl-ui-test/test_*.py` (ctest `synthyboy_py_xl_ui_*`, helpers of the device runner, no device needed) and `.agents/skills/mpc-open-screen/test_mpc_screen.py` (ctest `synthyboy_py_mpc_open_screen`, `mpc-screen.py` against a fake device) are registered in `scripts/tests/CMakeLists.txt`.
 - `shell-mpc/overlay/tests/compute_bench.cpp`: a benchmark of one filter curve, run on a device; not a test.
 - `shell-mpc/tests/run_arm_denormal_check.sh --cross-check`: the static ARM32 and AArch64 binaries of the denormal check (the native run is in `accept.sh`).
-- `tools/param-audit/synthyboy_param_audit` (the scan of every key, writes `keys.jsonl`, exit code always 0, no verdict script: TODO.md T-249). The audit test is `param_semantics`.
+- `tools/param-audit/synthyboy_param_audit` (the scan of every key, writes `keys.jsonl`, exit code always 0, no verdict script:). The audit test is `param_semantics`.
 - A shell host test outside `accept.sh`: `cmake -S . -B build-shell -G Ninja -DSYNTHYBOY_BUILD_TESTS=ON -DSYNTHYBOY_BUILD_MPC_SHELL=ON -DMPC_SDK_DIR=$MPC_SDK && cmake --build build-shell -j4 && ctest --test-dir build-shell -LE 'slow|known_failing' -R _host`
   (the shell host tests are built by `all` there).
 - After a preset is edited, `content/presets/contentpack.json` and `content/presets/index.json` are edited with it and committed together (no generator: `python3 tools/contentpack/contentpack.py manifest --dir content/presets` rewrites the manifest from the directory, `index.json` is edited directly); `ctest -R factory_pack_verifies` and `preset_index_host` fail otherwise.
@@ -97,7 +97,7 @@ slots (`violations`, `live`), the attempt count raised to a million (the lose-ev
 A freed set is only marked and kept in a ring of 256 so that the check reads valid memory (the ring also keeps an address from being reused). measured: the same binary built with `-fsanitize=thread` (GCC 13.3, x86-64 Linux, `-O1`), quick and `SB_TEST_FULL=1` runs: 0 ThreadSanitizer reports, 0 failed cases (2026-11-26); the free running full run needed at most 2 attempts in a block.
 The reclaim of the voice rebind (a voice bound to a set that was replaced twice inside one control period, possible with host blocks below 32 frames) is the open hazard H6a, not changed here.
 
-### Program change with content that is not ready (T-222)
+### Program change with content that is not ready
 
 `effSetProgram` used to decode the preset's content on the host's thread (`ContentSet::build`: a file wavetable read, decoded and FFT'd, its `.sbwt` cache written in the same call; samples with onsets and spectral analysis; SFZ
 instruments; impulses; built-in tables nobody built yet): 330 to 1213 ms in 4 of 15 Key 61 runs against 5 to 12 ms otherwise (m-120, m-121). Now `IEngine::contentReadyFor` (`own_engine.cpp`) says whether the state needs such work: any
@@ -112,7 +112,7 @@ never by the thread that wanted the table. A preset whose content is ready (no f
 returns in under a tenth of the synchronous build time of an equally cold 256-frame table; the audio before the swap is bit-identical to the previous preset continued; after the swap it is bit-identical to a synchronous load from the same voice
 state; two changes in a row apply only the second), `core/tests/test_own_content_prepare.cpp` (prepared off thread equals the usual load, bit for bit, with the Spectral analysis; what `contentReadyFor` calls not ready). Mutations (2026-12-04): the
 background path forced off fails every (a) to (d) check; the serial comparison removed fails "the first change was dropped, not applied (applied 2, dropped 0)"; the spectral mask of `prepareStateContent` set to 0 fails the core test's analysis and
-bit-identity checks. What the oscillator should play until the swap is decided by ear on the device (TODO.md T-301).
+bit-identity checks. What the oscillator should play until the swap is decided by ear on the device.
 
 ### Latency plan of the racks
 

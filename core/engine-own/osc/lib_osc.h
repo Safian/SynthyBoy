@@ -270,7 +270,7 @@ private:
     int noteVelocity127 = 100;
 
     // Mask / Vocode warps: the last 2048 samples of the other oscillators and the noise, and their magnitude spectra. A spectrum is the one of the ring at its refresh point
-    // (update (): every kStartStep samples at most), but it is computed only when a frame of a voice reads it (T-051; docs/dsp-knowledge/spectral-start.md "External
+    // (update (): every kStartStep samples at most), but it is computed only when a frame of a voice reads it (docs/dsp-knowledge/spectral-start.md "External
     // spectra"): until then it is `extStale`, and the samples the ring loses after the refresh point are kept behind the three rings (kExtKeep per source), extSamples[e] of them.
     static constexpr int kExtKeep = spectral::kStartStep + kControlPeriod;
     std::vector<float> ring, extMag;

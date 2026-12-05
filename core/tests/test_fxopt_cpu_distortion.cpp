@@ -218,7 +218,7 @@ TEST (distortion_is_bit_identical_to_the_code_before_for_every_law)
     std::printf ("distortion walks bit identical to the code before: %d walks, %lld samples per channel\n", walks, samples);
 }
 
-// T-011: the filter damping is k = 1 / Q with Q = 0.5 + 15.5 r^3 (docs/engine-spec/06-effects.md:81), so the band pass peak at the cutoff grows with the resonance
+// the filter damping is k = 1 / Q with Q = 0.5 + 15.5 r^3 (docs/engine-spec/06-effects.md:81), so the band pass peak at the cutoff grows with the resonance
 // (measured here as the steady state amplitude of a sine at the cutoff).
 namespace
 {
