@@ -61,7 +61,7 @@
     "name_value.box.width": 68,
     "name_value.pad": 8,
     "macro_card.width": 152,
-    "macro_card.height": 238,
+    "macro_card.height": 360,
     "macro_card.action.width": 144,
     "macro_card.dial_rect": [
       0,
@@ -107,9 +107,7 @@
       136,
       22
     ],
-    "macro_card.target_rect": [
-      4,
-      178,
+    "macro_card.target_face_size": [
       {
         "ref": "macro_card.action.width"
       },
