@@ -285,8 +285,8 @@ std::vector<double> fxGain (const KV& fx, const std::vector<double>& freqs, int 
     oracle::Note n;
     n.key = note;
     n.length = seconds - 0.1;
-    const auto a = oracle::render (EngineKind::own, noiseBase (fx), { n }, seconds, kSr);
-    const auto b = oracle::render (EngineKind::own, noiseBase ({}), { n }, seconds, kSr);
+    const auto a = oracle::render (noiseBase (fx), { n }, seconds, kSr);
+    const auto b = oracle::render (noiseBase ({}), { n }, seconds, kSr);
     const auto pa = bandPowers (a.l, freqs, static_cast<size_t> (0.4 * kSr)), pb = bandPowers (b.l, freqs, static_cast<size_t> (0.4 * kSr));
     std::vector<double> g;
     for (size_t i = 0; i < freqs.size(); ++i)
@@ -348,7 +348,7 @@ double sinePeakDb (const KV& fx, float level, int note = 69, double* onsetOut = 
     oracle::Note n;
     n.key = note;
     n.length = 1.9;
-    const auto o = oracle::render (EngineKind::own, ov, { n }, 2.0, kSr);
+    const auto o = oracle::render (ov, { n }, 2.0, kSr);
     if (onsetOut != nullptr)
     {
         *onsetOut = -1.0;
@@ -430,7 +430,7 @@ std::vector<double> notchesOf (const KV& fx, double lo, double hi, int count)
     oracle::Overrides ref = noiseBase ({});
     oracle::Note n;
     n.length = 3.5;
-    const auto a = oracle::render (EngineKind::own, ov, { n }, 3.6, kSr), b = oracle::render (EngineKind::own, ref, { n }, 3.6, kSr);
+    const auto a = oracle::render (ov, { n }, 3.6, kSr), b = oracle::render (ref, { n }, 3.6, kSr);
     const size_t N = 8192;
     std::vector<double> pa (N / 2, 0.0), pb (N / 2, 0.0);
     for (size_t pos = static_cast<size_t> (0.3 * kSr); pos + N <= a.l.size(); pos += N / 2)
@@ -848,7 +848,7 @@ std::vector<double> filterGain (int model, int style, int res, int blend)
     refOv.push_back ({ "filter1.on", 0 });
     oracle::Note n;
     n.length = 3.0;
-    const auto a = oracle::render (EngineKind::own, base, { n }, 3.1, kSr), b = oracle::render (EngineKind::own, refOv, { n }, 3.1, kSr);
+    const auto a = oracle::render (base, { n }, 3.1, kSr), b = oracle::render (refOv, { n }, 3.1, kSr);
     const auto pa = bandPowers (a.l, freqs, static_cast<size_t> (0.3 * kSr)), pb = bandPowers (b.l, freqs, static_cast<size_t> (0.3 * kSr));
     std::vector<double> g;
     for (size_t i = 0; i < freqs.size(); ++i)

@@ -70,7 +70,7 @@ struct Render
 
 Render render (const PresetData& pd, const synthyboy_mpc::Profile& profile, double sampleRate)
 {
-    auto engine = createEngine (EngineKind::own);
+    auto engine = createEngine();
     const auto* table = paramTable();
     for (size_t i = 0; i < paramCount(); ++i)
         engine->setParam (table[i].id, table[i].def);

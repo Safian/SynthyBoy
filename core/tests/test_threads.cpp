@@ -25,7 +25,7 @@ namespace
 void setParamFromOtherThreadsWhileProcessing (const sbtest::EngineCase& engineCase)
 {
     sbtest::Context context (engineCase.name);
-    auto engine = createEngine (engineCase.kind);
+    auto engine = createEngine();
     engine->prepare (48000.0, 128, Quality {});
 
     std::atomic<bool> done { false };

@@ -124,7 +124,7 @@ FxBudgetStatus statusOf (const IEngine& e)
 
 struct Stack
 {
-    std::unique_ptr<IEngine> e = createEngine (EngineKind::own);
+    std::unique_ptr<IEngine> e = createEngine();
     explicit Stack (const Quality& q) { e->prepare (44100.0, 128, q); }
 };
 

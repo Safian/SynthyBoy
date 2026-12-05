@@ -304,7 +304,7 @@ int main()
         contentOscInst.setContent (std::make_shared<synthyboy::StateContent>());
         check (! contentUpd (1.0) && contentCounters.recomputes == oscRecomputes, "oscillator content replacement can be deferred without being consumed");
         check (contentUpd (200.0) && contentCounters.recomputes > oscRecomputes, "deferred oscillator content replacement is retried at the next budget deadline");
-        auto engine = synthyboy::createEngine (synthyboy::EngineKind::own);
+        auto engine = synthyboy::createEngine();
         engine->setContent (synthyboy::StateContent {});
         contentOscInst.preparedOsc = engine->preparedOscContent();
         check (contentOscInst.preparedOsc && contentUpd (201.0) && contentCounters.recomputes == oscRecomputes + 2,
@@ -1829,7 +1829,7 @@ int main()
             cs.frames = 256;
             cs.channels = 1;
             sc->samples.push_back (cs);
-            auto engine = synthyboy::createEngine (synthyboy::EngineKind::own);
+            auto engine = synthyboy::createEngine();
             engine->setContentStore (&store);
             engine->setContent (*sc);
             sampInst.setContent (sc);

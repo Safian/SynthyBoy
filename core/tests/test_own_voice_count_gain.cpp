@@ -92,8 +92,8 @@ ParamValues testPatch()
 
 std::unique_ptr<IEngine> makeEngine (const ParamValues& v, const StateContent& c, const Quality& q, const IContentStore* store, float alpha, int block)
 {
-    auto e = createEngine (EngineKind::own);
-    CHECK (setOwnVoiceCountAlpha (*e, alpha));
+    auto e = createEngine();
+    setOwnVoiceCountAlpha (*e, alpha);
     e->prepare (kSr, block, q);
     e->setContentStore (store);
     for (size_t i = 0; i < paramCount(); ++i)

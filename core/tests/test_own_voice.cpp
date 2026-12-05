@@ -236,7 +236,7 @@ std::unique_ptr<IEngine> burstEngine (Tier tier, float override)
     sinePatch (*e);
     set (*e, "master.polyphony", 8);
     set (*e, "master.voice_override", override);
-    CHECK (setOwnVoiceCountAlpha (*e, 0.0f)); // no voice-count gain: the energy of the voices adds up
+    setOwnVoiceCountAlpha (*e, 0.0f); // no voice-count gain: the energy of the voices adds up
     return e;
 }
 
@@ -744,8 +744,8 @@ std::vector<double> engineResponse (const oracle::Overrides& ov, const oracle::O
     oracle::Note n;
     n.key = note;
     n.length = 3.5;
-    const auto a = oracle::render (EngineKind::own, ov, { n }, 3.6, kSr);
-    const auto b = oracle::render (EngineKind::own, refOv, { n }, 3.6, kSr);
+    const auto a = oracle::render (ov, { n }, 3.6, kSr);
+    const auto b = oracle::render (refOv, { n }, 3.6, kSr);
     const size_t N = 8192;
     auto avg = [&] (const std::vector<float>& x)
     {
@@ -1181,7 +1181,7 @@ TEST (ownv_phaser_vector_p1_notches)
         ref.push_back ({ "phaser.on", 0 });
         oracle::Note n;
         n.length = 3.5;
-        const auto a = oracle::render (EngineKind::own, ov, { n }, 3.6, kSr), b = oracle::render (EngineKind::own, ref, { n }, 3.6, kSr);
+        const auto a = oracle::render (ov, { n }, 3.6, kSr), b = oracle::render (ref, { n }, 3.6, kSr);
         const size_t N = 8192;
         std::vector<double> pa (N / 2, 0.0), pb (N / 2, 0.0);
         for (size_t pos = static_cast<size_t> (0.3 * kSr); pos + N <= a.l.size(); pos += N / 2)

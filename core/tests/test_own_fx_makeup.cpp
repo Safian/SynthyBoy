@@ -70,7 +70,7 @@ Quality quality (uint32_t fx, bool makeup, int unisonCap = 16)
 
 std::vector<float> render (Patch patch, const Quality& q)
 {
-    auto e = createEngine (EngineKind::own);
+    auto e = createEngine();
     patch (*e);
     e->prepare (44100.0, 128, q);
     std::vector<float> out, l (128), r (128);
@@ -219,7 +219,7 @@ TEST (tier_makeup_leaves_the_loudness_of_the_bypassed_effect)
 TEST (tier_makeup_bypassed_mix0)
 {
     // Bug: bypassed effect with mix 0 might still affect makeup gain if makeup is on.
-    auto e = createEngine (EngineKind::own);
+    auto e = createEngine();
     plain (*e);
     bench::ownSet (*e, "fx.reverb.mix", 0.0f);
     bench::ownSet (*e, "fx.reverb.on", 1.0f);

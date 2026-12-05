@@ -70,23 +70,17 @@ double measureFrequency (const std::vector<float>& x, size_t from, size_t to, do
 
 TEST (engine_factory)
 {
-    const char* error = "unset";
-    auto own = createEngine (EngineKind::own, &error);
-    CHECK (own != nullptr && error == nullptr);
-    CHECK (isEngineAvailable (EngineKind::own));
-    CHECK (std::strcmp (engineName (EngineKind::own), "own") == 0);
-    CHECK (createEngine (EngineKind::own) != nullptr); // null error pointer is fine
+    CHECK (createEngine() != nullptr);
 }
 
 // A version 2 state loads into the own engine and sounds (the state format names no engine, the parameter table is shared).
 TEST (state_version_2_loads_and_sounds)
 {
-    const char* error = "unset";
-    auto engine = createEngine (EngineKind::own, &error);
-    CHECK (engine != nullptr && error == nullptr);
+    auto engine = createEngine();
+    CHECK (engine != nullptr);
     if (engine == nullptr)
         return;
-    CHECK (setOwnVoiceCountAlpha (*engine, 0.5f)); // false for any engine but the own one
+    setOwnVoiceCountAlpha (*engine, 0.5f);
 
     static const char kState[] = "{\"format\":\"synthyboy-state\",\"version\":6,\"params\":{\"master.volume\":-6,\"osc1.wavetable\":0,\"filter1.cutoff\":8000}}";
     ParamValues values = ParamValues::defaults();
@@ -117,7 +111,7 @@ TEST (engine_silence_before_prepare_and_with_null_right)
 {
     FOR_EACH_ENGINE (c)
     {
-        auto e = createEngine (c.kind);
+        auto e = createEngine();
         std::vector<float> l (64, 1.0f), r (64, 1.0f);
         const Event on = noteOn (0, 60);
         e->process (&on, 1, l.data(), r.data(), 64);
@@ -205,8 +199,8 @@ TEST (engine_determinism_two_instances_bit_identical)
                                   noteOn (12000, 72, 0.9f), noteOff (20000, 64), noteOff (30000, 72) };
         // the parameters are set before prepare(): prepare() and reset() put the engine on them (a parameter that changes
         // later is smoothed, and the first run would then start in the middle of the ramp)
-        auto a = createEngine (c.kind);
-        auto b = createEngine (c.kind);
+        auto a = createEngine();
+        auto b = createEngine();
         for (auto* e : { a.get(), b.get() })
         {
             e->setParam (hashKey ("filter1.cutoff"), 1234.0f);
@@ -402,7 +396,7 @@ TEST (engine_params)
 {
     FOR_EACH_ENGINE (c)
     {
-        auto e = createEngine (c.kind);
+        auto e = createEngine();
         CHECK_EQ (e->getParam (kParamMasterVolume), -12.0f);
         CHECK_EQ (e->getParam (hashKey ("osc1.wavetable")), 1.0f);
         CHECK_EQ (e->getParam (hashKey ("filter1.cutoff")), 12000.0f);

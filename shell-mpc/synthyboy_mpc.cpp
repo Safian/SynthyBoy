@@ -3748,7 +3748,7 @@ struct PluginInstance
         applyTierTrim();
         outputStage.reset();
         applyOutputLimiter();
-        engine = synthyboy::createEngine(synthyboy::EngineKind::own);
+        engine = synthyboy::createEngine();
         updateEnginePadPressure();
         synthyboy_mpc::startupTimes().mark (synthyboy_mpc::StartupTimes::kEngineCreate);
         MPCKIT_LOG ("startup", info, "engine created at %.2f ms", mpckit::devlog::logger().elapsedMs());

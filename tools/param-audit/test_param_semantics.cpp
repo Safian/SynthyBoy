@@ -25,7 +25,7 @@ bool verbose() { return std::getenv ("SYNTHYBOY_AUDIT_VERBOSE") != nullptr; }
 
 Rig& rig()
 {
-    static Rig r (EngineKind::own);
+    static Rig r;
     return r;
 }
 
@@ -613,7 +613,7 @@ TEST (polyphony_limits_the_number_of_voices)
     Rig& r = rig();
     for (const float alpha : { 0.0f, kVoiceCountAlphaDefault })
     {
-        CHECK (setOwnVoiceCountAlpha (r.engine(), alpha));
+        setOwnVoiceCountAlpha (r.engine(), alpha);
         const auto m = sweep (cat (pure(), { { "master.volume", -18.0f } }), "master.polyphony", xs, scriptByName ("chord8"), [] (const Audio& a, float) { return rmsDbOf (a.l, at (0.25), at (0.58)); });
         std::vector<double> rel;
         for (double v : m)
@@ -621,7 +621,7 @@ TEST (polyphony_limits_the_number_of_voices)
         checkCurve (alpha == 0.0f ? "master.polyphony (power re one voice, dB, alpha 0)" : "master.polyphony (power re one voice, dB, default alpha)", xs, rel,
                     [alpha] (float n) { return 10.0 * std::log10 (std::pow (std::min (static_cast<double> (n), 8.0), 1.0 - 2.0 * static_cast<double> (alpha))); }, 1.5, "dB");
     }
-    CHECK (setOwnVoiceCountAlpha (r.engine(), kVoiceCountAlphaDefault));
+    setOwnVoiceCountAlpha (r.engine(), kVoiceCountAlphaDefault);
 }
 
 TEST (wavetable_frame_position_morphs_the_spectrum_monotonically)
@@ -1122,7 +1122,7 @@ TEST (reverb_force_enable_exempts_the_reverb_from_the_low_tier_budget)
     const auto sc = scriptByName ("long");
     auto levelTail = [&] (Tier tier, float force, float reverb)
     {
-        Rig r (EngineKind::own, kSr, tier);
+        Rig r (kSr, tier);
         r.begin ({ { "fxi01.type", 1.0f }, { "fxi01.on", 1.0f }, { "fxi01.order", 100.0f }, { "fxi02.type", 1.0f }, { "fxi02.on", 1.0f }, { "fxi02.order", 110.0f },
                    { "fxi03.type", 1.0f }, { "fxi03.on", 1.0f }, { "fxi03.order", 120.0f },
                    { "reverb.on", reverb }, { "reverb.mix", 100.0f }, { "reverb.force_enable", force }, { "reverb.decay", 3000.0f } });

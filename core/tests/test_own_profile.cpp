@@ -76,7 +76,7 @@ const uint32_t kLowFx = qualityForTier (Tier::low).fxMask;
     `strum` frames apart (0: all at the start of the block, where the event grid of the Control group changes nothing). */
 std::vector<float> render (Patch patch, const Quality& q, int lowCap = -1, int strum = 3)
 {
-    auto e = createEngine (EngineKind::own);
+    auto e = createEngine();
     patch (*e);
     if (lowCap >= 0)
         setOwnLowTierUnisonCap (*e, lowCap);
@@ -256,7 +256,7 @@ TEST (a_state_is_the_same_state_at_every_profile_and_sounds_within_the_bounds)
         int k = 0;
         for (const Quality& q : { low, high })
         {
-            auto e = createEngine (EngineKind::own);
+            auto e = createEngine();
             patch (*e);
             e->prepare (44100.0, 128, q);
             std::vector<float> l (128), r (128);
@@ -321,7 +321,7 @@ TEST (the_groups_follow_a_quality_change_while_playing)
 {
     // setQuality hands the groups over at a block boundary without a crash or a non-finite sample (the MPC shell never does this: its profile is fixed for the life of
     // the process, because the switch is audible: the warp decimator's history is read at the other rate for one filter length and the warped oscillator moves by 8 samples)
-    auto e = createEngine (EngineKind::own);
+    auto e = createEngine();
     heavy (*e);
     e->prepare (44100.0, 128, quality (8, 7, 1, kFxAll, kEconomyAll));
     std::vector<float> l (128), r (128), out;

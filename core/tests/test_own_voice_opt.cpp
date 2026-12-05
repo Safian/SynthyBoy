@@ -870,8 +870,8 @@ TEST (voice_opt_voice_count_gain_cache_is_bit_identical)
         const std::vector<float> plain = randomPatch (r, &presets[i], 0.02f);
         EnginePair p (plain, i % 4 == 1 ? Tier::high : Tier::low, r, kOwnSavingVcgCache);
         const float alpha = alphas[i % 5];
-        CHECK (setOwnVoiceCountAlpha (*p.opt, alpha));
-        CHECK (setOwnVoiceCountAlpha (*p.ref, alpha));
+        setOwnVoiceCountAlpha (*p.opt, alpha);
+        setOwnVoiceCountAlpha (*p.ref, alpha);
         char what[64];
         std::snprintf (what, sizeof what, "voice count gain, preset %zu alpha %.2f", i, static_cast<double> (alpha));
         ++runs;
@@ -884,8 +884,8 @@ TEST (voice_opt_voice_count_gain_cache_is_bit_identical)
         plain[static_cast<size_t> (idxOf ("master.polyphony"))] = static_cast<float> (r.range (4, 16));
         EnginePair p (plain, s % 2 == 0 ? Tier::low : Tier::high, r, kOwnSavingVcgCache);
         const float alpha = 0.1f + 0.9f * r.uni();
-        CHECK (setOwnVoiceCountAlpha (*p.opt, alpha));
-        CHECK (setOwnVoiceCountAlpha (*p.ref, alpha));
+        setOwnVoiceCountAlpha (*p.opt, alpha);
+        setOwnVoiceCountAlpha (*p.ref, alpha);
         char what[64];
         std::snprintf (what, sizeof what, "voice count gain, random patch %d", s);
         ++runs;

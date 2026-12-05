@@ -52,21 +52,14 @@ bool setOwnSavingsOff (IEngine& engine, uint32_t off) noexcept
     return true;
 }
 
-bool setOwnVoiceCountAlpha (IEngine& engine, float alpha) noexcept
+void setOwnVoiceCountAlpha (IEngine& engine, float alpha) noexcept
 {
-    auto* own = dynamic_cast<own::OwnEngine*> (&engine);
-    if (own == nullptr)
-        return false;
-    own->setVoiceCountAlpha (alpha);
-    return true;
+    static_cast<own::OwnEngine&> (engine).setVoiceCountAlpha (alpha);
 }
 
 float ownVoiceCountGain (const IEngine& engine) noexcept
 {
-    const auto* own = dynamic_cast<const own::OwnEngine*> (&engine);
-    if (own == nullptr)
-        return 1.0f;
-    return own->voiceCountGain();
+    return static_cast<const own::OwnEngine&> (engine).voiceCountGain();
 }
 
 bool setOwnLowTierMorphSpread (IEngine& engine, bool keep) noexcept

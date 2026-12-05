@@ -48,7 +48,7 @@ int main (int argc, char** argv)
         else { std::fprintf (stderr, "unknown argument %s\n", a.c_str()); return 2; }
     }
 
-    auto engine = createEngine (EngineKind::own);
+    auto engine = createEngine();
     if (heavy)
         bench::ownHeavyPatch (*engine);
     if (unisonCap >= 0)

@@ -261,26 +261,12 @@ bool setOwnSavingsOff (IEngine& engine, uint32_t off) noexcept;
 
 constexpr float kVoiceCountAlphaDefault = 0.5f;
 
-/** Own engine only: scales the voice sum by n_eff ^ -alpha. Clamped to 0 .. 1; default 0.5. False if `engine` is not an own engine. Any thread, lock free. */
-bool setOwnVoiceCountAlpha (IEngine& engine, float alpha) noexcept;
+/** Own engine only: scales the voice sum by n_eff ^ -alpha. Clamped to 0 .. 1; default 0.5. Any thread, lock free. */
+void setOwnVoiceCountAlpha (IEngine& engine, float alpha) noexcept;
 
-/** Own engine only: the smoothed voice-count gain of the last control period (1.0 for another engine). Any thread, lock free. */
+/** Own engine only: the smoothed voice-count gain of the last control period. Any thread, lock free. */
 float ownVoiceCountGain (const IEngine& engine) noexcept;
 
-enum class EngineKind
-{
-    own  // engine-own: the engine
-};
-
-/** True if the engine of this kind is part of this build. */
-bool isEngineAvailable (EngineKind kind) noexcept;
-
-/** Short stable name ("own"), for logs and command lines. */
-const char* engineName (EngineKind kind) noexcept;
-
-/**
- * Creates an engine of the given kind: the own engine. Returns nullptr only for a
- * kind outside the enum; if errorMessage is not null it then receives a static, human readable text (and nullptr otherwise).
- */
-std::unique_ptr<IEngine> createEngine (EngineKind kind, const char** errorMessage = nullptr);
+/** Creates the engine (the own engine; there is only one). */
+std::unique_ptr<IEngine> createEngine();
 } // namespace synthyboy
