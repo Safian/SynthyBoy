@@ -15,7 +15,9 @@ regex="${1:-$(IFS='|'; echo "${targets[*]}")}"
 cd "$root" || exit 1
 [ -d build-dev ] || cmake --preset dev > /dev/null || exit 1
 log="$(mktemp)"
-if ! bash /Users/szabi/Documents/Projects/Safian/.hw-local/tools/buildslot.sh cmake --build --preset dev -j4 --target "${targets[@]}" > "$log" 2>&1; then
+slot="${BUILDSLOT:-$root/../.hw-local/tools/buildslot.sh}"   # a build slot when the machine has one
+[ -f "$slot" ] || slot=
+if ! ${slot:+bash "$slot"} cmake --build --preset dev -j4 --target "${targets[@]}" > "$log" 2>&1; then
     grep -E "error|FAILED|undefined" "$log" | head -40
     exit 1
 fi
