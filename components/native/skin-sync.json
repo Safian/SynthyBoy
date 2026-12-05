@@ -113,6 +113,30 @@
       "target": "skin/defs_filter.json"
     },
     {
+      "name": "selector_play",
+      "module": "components.native.selector.selector",
+      "builders": [
+        "build_skin_definitions_play"
+      ],
+      "target": "skin/defs_play.json"
+    },
+    {
+      "name": "selector_filter",
+      "module": "components.native.selector.selector",
+      "builders": [
+        "build_skin_definitions_filter"
+      ],
+      "target": "skin/defs_filter.json"
+    },
+    {
+      "name": "selector_lfo",
+      "module": "components.native.selector.selector",
+      "builders": [
+        "build_skin_definitions_lfo"
+      ],
+      "target": "skin/defs_lfo.json"
+    },
+    {
       "name": "level_lfo",
       "module": "components.native.level.level",
       "builders": [

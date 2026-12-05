@@ -772,5 +772,53 @@ def render_catalog(output_dir=None):
     write_filter_catalog_images(out)
 
 
+# ---- The list cells of the skin (a face picture, the value as title, a caption and the invisible `list open` button that opens `nativeListOverlay`) ----
+def _list_cell_part(name, kind, data, rect, *, hw_focus="No", show="Show", bounds_type="Absolute"):
+    return {"version": 2, "componentData": {"version": 1, "name": name, "type": kind, "data": data}, "handle remapping": {"version": 1, "map": []},
+            "bounds": {"version": 1, "acceptsHWFocus": hw_focus, "showWhenDataModelInvalid": show, "whenVisible": "Always", "boundsType": bounds_type, "bounds": rect}}
+
+
+def _list_cell_label(name, height, colour, justification, case, kind, rect, text=None):
+    style = {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "SemiBold", "height": height}, "colour": colour, "justification": justification, "case": case}
+    data = {"version": 1, "textStyle": style, "type": kind, "handleName": "Data"}
+    if text is not None:
+        data["text"] = text
+    return _list_cell_part(name, "Label", data, rect, bounds_type="Absolute")
+
+
+def list_cell_definition(row):
+    """One list cell of `selector.skin_list_cells` (components/sizes.json): the face picture `image` at `face`, the value `title` (height, justification, rect), the `caption`
+    label (name, height, colour, case, text, rect) and the `list open` button (`button_id` of `button_count`; `button` is its rect, null = the whole cell, proportional)."""
+    overlay = [{"version": 1, "onAction": action, "handler": "Show Overlay", "handleName": "Data", "additionalData": "nativeListOverlay"} for action in ("Mouse Down", "Enter Pressed")]
+    clear = {"version": 1, "colour": "0", "image": ""}
+    button = {"version": 2, "onImage": "native_button_hit.png", "offImage": "native_button_hit.png", "buttonId": row["button_id"], "numButtonsInGroup": row["button_count"],
+              "handleName": "ListOpen", "gestureBehaviour": "Instant"}
+    return {"version": 2, "actions": overlay, "backgroundData": {"version": 1, "focussed": dict(clear), "unfocussed": dict(clear)},
+            "ignoreMousePresses": False, "disableCoarseDataWheel": False,
+            "componentsData": [
+                _list_cell_part("Selector face", "Image", {"version": 2, "imageType": "Regular", "colour": "0", "image": row["image"]}, row["face"]),
+                _list_cell_label("Title", row["title_height"], "ffeef1ff", row["title_justification"], "Original", "Value", row["title"]),
+                _list_cell_label(row["caption_name"], row["caption_height"], row["caption_colour"], "left verticallyCentred", row["caption_case"], "Text", row["caption"], row["caption_text"]),
+                _list_cell_part("list open", "Button", button, row["button"] or "0 0 1 1", hw_focus="Yes", show="Hide", bounds_type="Absolute" if row["button"] else "Proportional"),
+            ]}
+
+
+def list_cells(skins_dir, file):
+    """The list cells of `selector.skin_list_cells` that live in skin/`file`: {definition key: definition} (the face pictures are the dropdown component's own)."""
+    return {key: list_cell_definition(row) for key, row in _style_size("selector.skin_list_cells").items() if row["file"] == file}
+
+
+def build_skin_definitions_lfo(skins_dir):
+    return list_cells(skins_dir, "defs_lfo.json")
+
+
+def build_skin_definitions_filter(skins_dir):
+    return list_cells(skins_dir, "defs_filter.json")
+
+
+def build_skin_definitions_play(skins_dir):
+    return list_cells(skins_dir, "defs_play.json")
+
+
 if __name__ == "__main__":
     render_catalog()
