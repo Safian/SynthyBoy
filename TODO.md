@@ -43,7 +43,7 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
   - megjegyzés: 
 - [ ] T-025 Check the LFO D list on the device (SELECT TARGET page 2 proven on the Key 61); done = it opens with rows.
   - megjegyzés: 
-- [ ] T-315 Mod SELECT TARGET group names are inconsistent on the Key 61: page 1 lists 'Osc 1, Osc 2, Osc 3', page 3 lists 'Oscillator 1..3' and 'Osc 4', while the pages are named Osc A..D (pictures .hw-local/mpc-perf/device-pass-2026-12-05/T-200-mod-target.png and T-025-target-page3.png); done = one name per oscillator, the same as the page tabs, no duplicate groups.
+- [ ] T-317 Mod SELECT TARGET group names are inconsistent on the Key 61: page 1 lists 'Osc 1, Osc 2, Osc 3', page 3 lists 'Oscillator 1..3' and 'Osc 4', while the pages are named Osc A..D (pictures .hw-local/mpc-perf/device-pass-2026-12-05/T-200-mod-target.png and T-025-target-page3.png); done = one name per oscillator, the same as the page tabs, no duplicate groups.
 - [ ] T-026 Key 61: check LOAD SAMPLE / LOAD INSTRUMENT text (22), granular centering and the square panel look on an oscillator with a source type and no file; done = clean (compact Sub and its disabled controls proven).
   - megjegyzés: 
 - [ ] T-134 Key 61 + XL: tap LOAD on an empty oscillator; done = the picker opens, a loaded file shows in the display, and cancelling writes nothing.
