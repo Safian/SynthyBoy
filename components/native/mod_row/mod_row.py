@@ -422,7 +422,7 @@ def _slider_art(width, height, *, revealed=False, thumb=False):
         inset = _style_size("mod_row.amount.track_inset") * scale
         rail = TRACK_HEIGHT * scale
         pen.rounded_rectangle((inset, (h - rail) // 2, w - inset - 1, (h + rail) // 2 - 1),
-                              radius=rail // 2, fill=_style_color("mod_row.amount_fill" if revealed else "mod_row.track"))
+                              radius=rail // 2, fill=_style_color("mod_row.amount_fill" if revealed else "theme.neon.track"))
         if revealed:
             colors = [ImageColor.getrgb(_style_color(f"theme.neon.flow.{i}")) for i in range(4)]
             for x in range(inset, w - inset):

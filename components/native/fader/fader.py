@@ -320,7 +320,7 @@ def render_catalog(output_path: Optional[Path] = None) -> Path:
         track_cx = x0 + scale_w + cap.width // 2
         draw.rounded_rectangle(
             (track_cx - track_w // 2, track_top, track_cx + track_w // 2, track_bottom),
-            radius=track_w // 2, fill=_style_rgb("mod_row.track"), outline=_style_rgb("panel.border"), width=1,
+            radius=track_w // 2, fill=_style_rgb("theme.neon.track"), outline=_style_rgb("panel.border"), width=1,
         )
         thumb_y = int(round(track_bottom - norm * travel)) - cap.height // 2
         canvas.alpha_composite(cap, (track_cx - cap.width // 2, thumb_y))
