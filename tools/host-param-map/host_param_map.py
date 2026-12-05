@@ -12,7 +12,7 @@
     python3 tools/host-param-map/host_param_map.py unlisted                          # the native UI handles that are internal ids only (not on the host list), by family: family, offset in it, count
 
 `table` prints one line per host parameter: index, name (what effGetParamName answers, from tools/host-param-map/dump_host_params.cpp), block, automatable,
-users, the line of host_list.inc. Users: `skin:<files>` (a `Parameter N` in skin/*.json), `qlinks` (skin/Q-Links.json), `plugin:<what>` (the plugin talks to the host
+users, the line of host_list.inc. Users: `skin:<files>` (a `Parameter N` in the committed skin or generated list panel), `qlinks` (skin/Q-Links.json), `plugin:<what>` (the plugin talks to the host
 about the parameter: the Q proxies, the overlay instance, the Play proxies, the pad pressure, the content undo revision). A parameter without a user is an error:
 delete its line from host_list.inc. `doc` renders the committed page docs/dsp-knowledge/host-parameters.md; with --check it only compares (ctest host_parameters_doc).
 """
@@ -26,6 +26,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
+from components.native.choice_list import choice_list  # noqa: E402
 from components.native.host_params import host_params  # noqa: E402
 
 MPC_SDK = Path.home() / ".local" / "share" / "mpc-sdk"   # default of the SDK checkout; the environment variable MPC_SDK (or MPC_SDK_DIR) names another
@@ -93,11 +94,15 @@ def table(plugin):
     if len(rows) != len(entries):
         sys.exit(f"the plugin lists {len(rows)} parameters, host_list.inc {len(entries)} lines")
     skin, qlinks = skin_users()
+    # The committed popup skin and the generated in-page panel share a binary.
+    panel = {int(n) for n in re.findall(r"Parameter (\d+)", json.dumps(choice_list.build_panel_definition()))}
     result = []
     for (index, name, automatable), (block, what) in zip(rows, entries):
         users = []
         if index in skin:
             users.append("skin:" + ",".join(f.replace("defs_", "").replace(".json", "") for f in skin[index]))
+        elif index in panel:
+            users.append("skin:nativeListPanel (generated)")
         if index in qlinks:
             users.append("qlinks")
         if block in ("q", "overlay", "play", "pad"):
@@ -126,7 +131,7 @@ def render_doc(rows):
            "",
            f"The MPC host sees {len(rows)} parameters, only those something uses: a skin definition or a Q-Link binds it (`skin:<files>`, `qlinks`), or the plugin talks to the host about it (`plugin:`). "
            "The state of every other parameter travels in the chunk. The skin's `Parameter N` is the host index below. "
-           "A new host parameter is appended at the end of `shell-mpc/host_list.inc`, never inserted or reordered; skin numbers never move.",
+           "Append new host parameters at the end of `shell-mpc/host_list.inc`. Removing an unused pre-release entry requires renumbering the affected skin bindings.",
            "",
            "Per block: " + ", ".join(f"{k} {v}" for k, v in counts.items()) + ".",
            "",
