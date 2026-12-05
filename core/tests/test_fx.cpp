@@ -1032,9 +1032,9 @@ TEST (fx_convolve_impulse_from_the_store_and_the_two_laws)
 }
 
 // ------------------------------------------------------------------------------------------------------------------------------------
-// every capability bit this branch reports has an audible off / on probe
+// every area this branch adds has an audible off / on probe
 
-TEST (fx_every_new_capability_bit_has_an_audible_probe)
+TEST (fx_every_added_area_has_an_audible_probe)
 {
     struct Set { const char* key; float v; };
     struct Probe { const char* bit; std::vector<Set> common; const char* key; float off, on; int note; Tier tier; bool content; bool slot; };
@@ -1096,13 +1096,8 @@ TEST (fx_every_new_capability_bit_has_an_audible_probe)
             ref2 = std::max (ref2, static_cast<double> (std::fabs (outs[0].left[i])));
         }
         if (!CHECK (diff > 1.0e-3 * ref2))
-            std::printf ("    capability %s: no audible difference (key %s)\n", p.bit, p.key);
+            std::printf ("    area %s: no audible difference (key %s)\n", p.bit, p.key);
     }
-    auto e = make();
-    const EngineCapsMask need = kCapFxConvolve | kCapFxInstances | kCapFxPhaserDepth2 | kCapFxReverbAlgos | kCapReverbFeedback | kCapReverbForce | kCapFxCompressorLimit | kCapFxDistortionExtras;
-    CHECK ((e->capabilities() & need) == need);
-    const EngineCaps2Mask need2 = kCap2ClassicEq | kCap2ClassicCompressor | kCap2ClassicConvolve | kCap2EqBand2;
-    CHECK ((e->capabilities2() & need2) == need2);
 }
 
 TEST (fx_reverb_feedback_scales_the_decay_of_nitrous_and_basin)

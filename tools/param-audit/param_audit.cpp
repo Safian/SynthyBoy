@@ -25,7 +25,6 @@
 #include <sstream>
 
 #include "audit.h"
-#include "synthyboy/engine_caps.h"
 #include "synthyboy/modulation.h"
 
 using namespace synthyboy;
@@ -249,7 +248,7 @@ std::string curveJson (const Sweep& sw, bool gridOnly)
 
 struct KeyResult
 {
-    std::string verdict, context, caps, note;
+    std::string verdict, context, note;
     Sweep direct, mod;
     std::string modVerdict = "n/a", modContext;
     std::vector<std::string> findings;
@@ -259,20 +258,6 @@ struct KeyResult
     float modAmount = 0.0f;
     std::vector<float> modMacro;
 };
-
-std::string capsText (size_t index)
-{
-    std::string s;
-    const auto c1 = requiredCaps (index);
-    const auto c2 = requiredCaps2 (index);
-    for (int b = 0; b < 64; ++b)
-        if (c1 & (1ull << b))
-            s += std::string (s.empty() ? "" : "+") + capName (1ull << b);
-    for (int b = 0; b < 64; ++b)
-        if (c2 & (1ull << b))
-            s += std::string (s.empty() ? "" : "+") + capName2 (1ull << b);
-    return s;
-}
 
 /** These three held-saw fixtures amplify a steep source edge. Verify each flagged
     sample, on its own channel, and require the same processing to stay clean on a sine. */
@@ -312,7 +297,6 @@ KeyResult auditKey (Rig& rig, size_t index, const Options& o)
     KeyResult r;
     const auto t0 = std::chrono::steady_clock::now();
     const long renders0 = Rig::renderCount();
-    r.caps = capsText (index);
     if (! rig.engine().supportsParam (info.id))
     {
         r.verdict = "UNSUPPORTED";
@@ -519,7 +503,7 @@ KeyResult auditKey (Rig& rig, size_t index, const Options& o)
 std::string toJson (const ParamInfo& info, const KeyResult& r, const Options& o)
 {
     std::ostringstream s;
-    s << "{\"key\":" << jsonStr (info.key) << ",\"group\":" << jsonStr (info.group) << ",\"verdict\":" << jsonStr (r.verdict) << ",\"context\":" << jsonStr (r.context) << ",\"caps\":" << jsonStr (r.caps)
+    s << "{\"key\":" << jsonStr (info.key) << ",\"group\":" << jsonStr (info.group) << ",\"verdict\":" << jsonStr (r.verdict) << ",\"context\":" << jsonStr (r.context)
       << ",\"note\":" << jsonStr (r.note) << ",\"min\":" << num (info.min) << ",\"max\":" << num (info.max) << ",\"def\":" << num (info.def) << ",\"stepped\":" << (info.scale == Scale::stepped ? 1 : 0)
       << ",\"unit\":" << jsonStr (unitLabel (info.unit)) << ",\"values\":" << r.direct.points.size() << ",\"distinct\":" << r.direct.distinct << ",\"maxDiffDb\":" << num (r.direct.maxDiffDb) << ",\"noiseDb\":" << num (r.direct.noiseDb) << ",\"contexts\":" << r.contextsTried
       << ",\"moved\":[";
@@ -721,7 +705,7 @@ int main (int argc, char** argv)
         for (size_t i : selected)
         {
             const auto& p = paramTable()[i];
-            std::printf ("%s\t%s\t%s\n", p.key, rig.engine().supportsParam (p.id) ? "supported" : "unsupported", capsText (i).c_str());
+            std::printf ("%s\t%s\n", p.key, rig.engine().supportsParam (p.id) ? "supported" : "unsupported");
         }
         return 0;
     }

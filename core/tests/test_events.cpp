@@ -1,5 +1,5 @@
 // SynthyBoy - core tests: the event contract (WP1): MIDI translation, sustain pedal, note expression,
-// note-off velocity. The engine checks run against every engine that reports kCapEventContract and assert an audible difference.
+// note-off velocity. The engine checks run against every engine and assert an audible difference.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
@@ -140,7 +140,6 @@ TEST (sustain_pedal_keeps_released_notes_sounding)
     {
         sbtest::Context ctx (c.name);
         auto probe = sbtest::makeEngine (c);
-        CHECK (capsCover (probe->capabilities(), kCapEventContract));
 
         const int total = static_cast<int> (4.0 * kSr);
         const size_t late = static_cast<size_t> (2.0 * kSr), end = static_cast<size_t> (3.0 * kSr);

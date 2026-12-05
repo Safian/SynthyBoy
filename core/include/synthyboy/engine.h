@@ -6,7 +6,6 @@
 #include <cstdint>
 #include <memory>
 
-#include "engine_caps.h"
 #include "events.h"
 #include "params.h"
 #include "quality.h"
@@ -93,13 +92,6 @@ public:
     virtual void setPresetParams (const ParamValues& values) noexcept = 0;
     virtual float getParam (uint32_t id) const noexcept = 0;
 
-    /** The areas of functionality added after state version 2 that this engine implements (engine_caps.h). The default is none: the
-        keys of version 3 are stored and read back but not live, and supportsParam () is false for them until the bits they need
-        (requiredCaps ()) are all set. Constant for the lifetime of the engine; any thread. */
-    virtual EngineCapsMask capabilities() const noexcept { return kCapNone; }
-    /** The second capability word (GROUPC): the granular, spectral and multisample oscillators. A key needs the bits of both words (requiredCaps (), requiredCaps2 ()). */
-    virtual EngineCaps2Mask capabilities2() const noexcept { return kCap2None; }
-
     /** The host transport at the start of the next process() call (audio thread, before process(); no allocation). Tempo sync,
         the beat units of the envelopes and the HOST mode of the LFOs read it. Without a call the engine runs at 120 BPM with a stopped
         transport. Engines without tempo sync ignore it. */
@@ -107,7 +99,7 @@ public:
 
     /** The `content` section of the state (custom LFO shapes, velocity / note curves, the tuning file; content_state.h). NOT real-time:
         call it from the message thread (it may allocate), it is handed to the audio thread at the start of its next block without a lock.
-        It is kept across prepare() and reset(); an engine ignores the parts it has no capability for (capabilities ()). */
+        It is kept across prepare() and reset(); an engine ignores the parts it does not read. */
     virtual void setContent (const StateContent&) {}
     /** Publish a content section already decoded off-thread by the MPC content loader. */
     virtual void setPreparedContent (const StateContent& state, std::shared_ptr<const synth::ContentSet>) { setContent (state); }
@@ -115,7 +107,7 @@ public:
     /** The store that turns the references of `content` (wavetables, samples, impulse responses) into bytes (content_store.h). NOT real-time,
         message thread; the store must outlive the engine or be replaced by nullptr first. Setting it (or a new `content` by setContent ())
         decodes the referenced files and hands them to the audio thread without a lock; a reference the store cannot resolve falls back as
-        documented as (Preset table: saw, Sample: silence, Preset IR: bypass). Engines without these capabilities ignore it. */
+        documented as (Preset table: saw, Sample: silence, Preset IR: bypass).  */
     /** Non-audio thread. Shares the immutable decoded samples and spectral analysis with oscillator displays. */
     virtual std::shared_ptr<const synth::ContentSet> preparedOscContent() { return {}; }
     virtual void setContentStore (const IContentStore*) {}

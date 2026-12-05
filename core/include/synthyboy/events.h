@@ -19,10 +19,10 @@ struct Event
         ModWheel,    // channel, value = 0..1 (MIDI CC 1); the "Mod Wheel" modulation source
         Aftertouch,  // channel, value = 0..1 (channel pressure); the "Aftertouch" modulation source
                      //   (master.mpe.on: pressure of the notes of that member channel, the "Poly Aftertouch" source)
-        SustainPedal,   // channel (< 0: all channels), value >= 0.5: pedal down (MIDI CC 64 >= 64), else up; EngineCaps kCapEventContract
+        SustainPedal,   // channel (< 0: all channels), value >= 0.5: pedal down (MIDI CC 64 >= 64), else up
         NoteExpression  // per-note expression, see `expression`: noteId / (channel, key) address the note (key < 0: every note of the
                         // channel, the MPE member channel case); value: Tuning = semitones relative to the key, Pressure and
-                        // Brightness (MPE slide) = 0..1; EngineCaps kCapEventContract
+                        // Brightness (MPE slide) = 0..1
     };
 
     /** Which expression a NoteExpression event carries (the note expressions TUNING, PRESSURE, BRIGHTNESS, PAN). */

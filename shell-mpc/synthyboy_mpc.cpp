@@ -7266,19 +7266,12 @@ bool PluginInstance::buildWarpItems (int paramIndex, nativeui::choicelist::Items
         if (typeIdx >= 0)
             oscType = static_cast<int> (std::lround (paramMirror[typeIdx].load (std::memory_order_relaxed)));
     }
-    const synthyboy::EngineCapsMask caps = engine != nullptr ? engine->capabilities() : synthyboy::kCapNone;
-    const synthyboy::EngineCaps2Mask caps2 = engine != nullptr ? engine->capabilities2() : synthyboy::kCap2None;
     if (! wg::populateWarpItems (
             items,
             [&] (int idx) { return synthyboy_mpc::ui::shownChoice (info.key, idx, info.choices[idx]); },
             [&] (int idx) { return synthyboy::toNormalised (info, info.min + static_cast<float> (idx)); },
             [&] (int idx)
             {
-                const float plain = info.min + static_cast<float> (idx);
-                if (! synthyboy::capsCover (caps, synthyboy::requiredCapsForValue (static_cast<size_t> (paramIndex), plain)))
-                    return false;
-                if (! synthyboy::capsCover2 (caps2, synthyboy::requiredCapsForValue2 (static_cast<size_t> (paramIndex), plain)))
-                    return false;
                 // Spectral warps (76..98) only act on the Spectral oscillator (core/include/synthyboy/params.h:128, core/src/param_table.cpp:57).
                 if (idx >= synthyboy::kFirstSpectralWarp && oscType != synthyboy::kOscTypeSpectral)
                     return false;

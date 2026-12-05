@@ -35,7 +35,6 @@
 #include "synthyboy/content_state.h"
 #include "synthyboy/content_store.h"
 #include "synthyboy/engine.h"
-#include "synthyboy/engine_caps.h"
 #include "synthyboy/output_stage.h"
 #include "synthyboy/params.h"
 #include "synthyboy/preset.h"
@@ -352,21 +351,18 @@ int main (int argc, char** argv)
 
     int failures = unreadable;
 
-    // a preset may only use what the engine implements: every key that differs from its default is supported (capability bits of the
-    // key and of the value, e.g. a Scream filter model, a Custom LFO shape)
+    // a preset may only use what the engine implements: every key that differs from its default is supported
     {
         const auto probe = createEngine();
-        const EngineCapsMask caps = probe->capabilities();
-        const EngineCaps2Mask caps2 = probe->capabilities2();
         const ParamValues defaults = ParamValues::defaults();
         for (const auto& p : presets)
             for (size_t i = 0; i < paramCount(); ++i)
             {
                 if (p.values.plain[i] == defaults.plain[i])
                     continue;
-                if (! probe->supportsParam (paramTable()[i].id) || ! capsCover (caps, requiredCapsForValue (i, p.values.plain[i])) || ! capsCover2 (caps2, requiredCapsForValue2 (i, p.values.plain[i])))
+                if (! probe->supportsParam (paramTable()[i].id))
                 {
-                    std::printf ("FAIL %s: %s = %g needs engine capabilities the engine does not have\n", p.file.c_str(), paramTable()[i].key, static_cast<double> (p.values.plain[i]));
+                    std::printf ("FAIL %s: %s = %g is a key the engine does not act on\n", p.file.c_str(), paramTable()[i].key, static_cast<double> (p.values.plain[i]));
                     ++failures;
                 }
             }

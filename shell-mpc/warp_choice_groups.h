@@ -23,7 +23,7 @@ struct Group
 
 /** The ten groups of warp types in Level 1 order (0 = "None" is a direct final row before them).
     Union of all entries is 1..98 with no duplicates; spectral groups (entries 76..98) are only available
-    when the oscillator is Spectral and the engine reports kCap2SpectralWarps. */
+    when the oscillator is Spectral. */
 inline constexpr Group kGroups[] = {
     { "Sync + Shape",   false,  8, { 1, 11, 2, 3, 5, 6, 18, 19 } },
     { "Bend + Asym",    false,  7, { 4, 12, 13, 14, 15, 16, 17 } },

@@ -91,7 +91,7 @@ constexpr int kWavetableSine = 0;
 constexpr int kWavetableSaw  = 1;
 constexpr int kWavetablePresetTable = 13;
 /** GROUPB WP-18: the choice appended after "Preset table": "Saw Down", the falling saw whose jump is at mid cycle (-saw (phase + 180 degrees)), the waveform of
-    the Init table of the wavetable format, a built-in single cycle table (needs kCapWavetableSawDown). */
+    the Init table of the wavetable format, a built-in single cycle table. */
 constexpr int kWavetableSawDown = 14;
 /** Prototype Sub comparison table: 6 frames (Sine, Rounded Rect, Triangle, Saw, Square, Pulse). */
 constexpr int kWavetableSub = 15;
@@ -103,9 +103,9 @@ constexpr int kLfoShapeCustom = 12;
 constexpr int kNumFxSlots = 16;
 /** The first nine effect slots and modules: the base effects, in every engine. */
 constexpr int kNumBaseFxSlots = 9;
-/** distortion.type entries 0 .. 5 are the base laws, in every engine; the others (6 .. 13) need a capability bit. */
+/** distortion.type entries 0 .. 5 are the base laws, in every engine; 6 .. 13 are the further ones. */
 constexpr int kNumBaseDistortionTypes = 6;
-/** oscN.warp.type / oscN.warp2.type entries 0 .. 10 are the base modes, in every engine; 11 .. 51 need a capability bit
+/** oscN.warp.type / oscN.warp2.type entries 0 .. 10 are the base modes, in every engine; 11 .. 51 are the further modes
     (classic wavetable synth warp modes: 11 Sync Var .. 51 AM from the second other oscillator). */
 constexpr int kNumBaseWarpTypes = 11;
 /** Number of entries of the warp lists after GROUPB WP-06 (52 .. 75: FM Thru-Zero / Exp / Linear, PD, AM and RM from the Noise, Sub, Filter 1 and Filter 2; 52 after block B21). */
@@ -118,7 +118,7 @@ constexpr int kOscTypeGranular = 2;
 constexpr int kOscTypeSpectral = 3;
 constexpr int kOscTypeMultisample = 4;
 constexpr int kOscTypeSub = 5;
-/** The first entry of the warp lists that only the spectral oscillator acts on (GROUPC WP-12; needs kCap2SpectralWarps). */
+/** The first entry of the warp lists that only the spectral oscillator acts on (GROUPC WP-12). */
 constexpr int kFirstSpectralWarp = 76;
 
 /** The table, in stable order (state files and UIs list parameters in this order). */

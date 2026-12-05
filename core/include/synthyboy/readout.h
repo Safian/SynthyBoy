@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
 // The audio thread writes them at the end of every block (relaxed atomics, no lock, no allocation) like the scope of the shell; the UI copies them on a timer.
-// Read only: nothing here changes a sound, there is no capability bit and no key.
+// Read only: nothing here changes a sound, there is no key.
 #pragma once
 
 #include <cstdint>
