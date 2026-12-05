@@ -784,56 +784,78 @@ def choice_list_table():
     [the Parameter N of the Data handle of every slot])."""
     from components.native.host_params import host_params
     return host_params.slot_parameters(), host_params.slot_handles()
+def check_list_panel(page, definitions, findings):
+    """The list panel: every list is `nativeListPanel` inside the page, never a host popup.
+    (1) no `MenuOverlay` anywhere, no definition `nativeListOverlay`, no `Show Overlay` action that names it; (2) `nativeListPanel` holds a `List Close` Button written through
+    `ResetOnGestureEnd/Parameter <List Close>` that comes BEFORE the drawer ground and covers the screen, a `List Title` Label bound to `Parameter <List Title>`, a title bar and a drawer whose
+    ground, title bar and every row and pager child lie inside the tab (below the tab offset, 110 px, down to its 628 px height); (3) every tab holds exactly one `nativeListPanel` instance, the
+    LAST component of the tab, mapping `Data` to `Parameter <Choice List Open>`, gated on `IndexedEnabling/1/2/Parameter <Choice List Open>` with `showWhenDataModelInvalid: Hide` and
+    `boundsType: Absolute` over `0 -110 1280 800`; (4) `Parameter <Choice List Open>` has no `replacementStrings` entry (the host would quantise the flag)."""
+    from components.native.host_params import host_params
+
+    numbers = host_params.parameter_numbers("kChoiceListOpen", "kListClose", "kListTitle")
+    open_param, close_param, title_param = (f"Parameter {numbers[name]}" for name in ("kChoiceListOpen", "kListClose", "kListTitle"))
+    by_key = {d["key"]: (i, d["value"]) for i, d in enumerate(definitions)}
+    defs_path = ["pageData", "componentDefinitions", "localComponentDefinitions"]
+    if "nativeListOverlay" in by_key:
+        findings.error(json_path([*defs_path, by_key["nativeListOverlay"][0], "key"]), "the host popup definition nativeListOverlay is still there: the list is nativeListPanel")
+    for i, d in enumerate(definitions):
+        if any(c.get("componentData", {}).get("type") == "MenuOverlay" for c in d["value"].get("componentsData", [])):
+            findings.error(json_path([*defs_path, i, "key"]), f"'{d['key']}' holds a MenuOverlay: a list is a panel of the page")
+        if any(a.get("handler") == "Show Overlay" and a.get("additionalData") == "nativeListOverlay" for a in d["value"].get("actions", [])):
+            findings.error(json_path([*defs_path, i, "actions"]), f"'{d['key']}' opens the host popup nativeListOverlay: an opener only writes its handle")
+    if "nativeListPanel" not in by_key:
+        findings.error("$.pageData.componentDefinitions", "nativeListPanel is missing")
+        return
+    index, panel = by_key["nativeListPanel"]
+    children = panel.get("componentsData", [])
+    names = [c["componentData"]["name"] for c in children]
+    close = next((c for c in children if c["componentData"]["name"] == "List Close"), None)
+    title = next((c for c in children if c["componentData"]["name"] == "List Title"), None)
+    ground = next((n for n, c in enumerate(children) if c["componentData"]["name"] == "panel"), None)
+    where_children = json_path([*defs_path, index, "value", "componentsData"])
+    if close is None or close["componentData"]["type"] != "Button" or {m["key"]: m["value"] for m in close["handle remapping"]["map"]}.get("Data") != f"ResetOnGestureEnd/{close_param}":
+        findings.error(where_children, f"nativeListPanel: 'List Close' must be a Button written through ResetOnGestureEnd/{close_param}")
+    elif ground is None or names.index("List Close") > ground or close["bounds"]["bounds"] != "0 0 1280 800":
+        findings.error(where_children, "nativeListPanel: 'List Close' must cover the screen (0 0 1280 800) and come before the drawer ground")
+    if title is None or title["componentData"]["type"] != "Label" or {m["key"]: m["value"] for m in title["handle remapping"]["map"]}.get("Data") != title_param:
+        findings.error(where_children, f"nativeListPanel: 'List Title' must be a Label bound to {title_param}")
+    for child in children:
+        if child["componentData"]["name"] == "List Close":
+            continue
+        x, y, w, h = (float(v) for v in child["bounds"]["bounds"].split())
+        if child["bounds"].get("boundsType") == "Absolute" and (y < 110 or y + h > 110 + 628 or x < 0 or x + w > 1280):
+            findings.error(where_children, f"nativeListPanel: '{child['componentData']['name']}' ({child['bounds']['bounds']}) lies outside the tab (screen y 110 .. 738)")
+    gate = f"IndexedEnabling/1/2/{open_param}"
+    for t, tab in enumerate(page["tabs"]):
+        entries = tab["componentDefinition"]["componentsData"]
+        where = json_path(["pageData", "tabs", t, "componentDefinition", "componentsData"])
+        placed = [n for n, entry in enumerate(entries) if entry["componentData"]["type"] == "nativeListPanel"]
+        if placed != [len(entries) - 1]:
+            findings.error(where, f"tab '{tab['tabName']}': exactly one nativeListPanel instance, and it must be the LAST component (it paints over the page); found at {placed}")
+            continue
+        entry = entries[-1]
+        bounds = entry["bounds"]
+        remap = {m["key"]: m["value"] for m in entry["handle remapping"]["map"]}
+        if remap.get("Data") != open_param:
+            findings.error(where, f"tab '{tab['tabName']}': the nativeListPanel instance must map Data to {open_param} (an instance without a mapped Data stays hidden)")
+        if (bounds.get("showWhenDataModelInvalid") != "Hide" or bounds.get("boundsType") != "Absolute" or bounds.get("bounds") != "0 -110 1280 800"
+                or bounds.get("additionalInvalidatingHandles") != [gate]):
+            findings.error(where, f"tab '{tab['tabName']}': the nativeListPanel instance must cover 0 -110 1280 800 (the screen, a tab starts 110 px below the screen top) and be gated on {gate} with showWhenDataModelInvalid Hide")
+    if any(r.get("key") == open_param for r in page.get("replacementStrings", [])):
+        findings.error("$.pageData.replacementStrings", f"{open_param} (Choice List Open) has replacementStrings: the host would quantise the flag to their steps")
 
 
 def check_choice_lists(page, definitions, findings):
-    """The popup choice and screen lists: every list opens inside the host's MenuOverlay (`nativeListOverlay`, `Show Overlay` on `Mouse Down` and `Enter Pressed`),
-    with plugin-driven rows (`ListOpen` / `kSlotTable`, `choice_list_slots.h`). Checks that:
-    (1) any `MenuOverlay` opened via `Show Overlay` carries its own rows (direct or nested `Button`s, never bare host empty menu),
-    (2) every `ListOpen` control definition triggers `Show Overlay` -> `nativeListOverlay` (the ONE list popup) on both `Mouse Down` and `Enter Pressed` (directly or via a trigger child),
-    (3) every `ListOpen` / `<name>List` remap pairs with `ResetOnGestureEnd/Parameter <slot_param>` for its `Data` handle in `choice_list_slots.h`."""
+    """The choice and screen lists: every opener is a `ListOpen` Button (or a Toggle Switch cell) that writes its handle; the plugin fills the rows and the list panel (`check_list_panel`) shows them.
+    Checks that:
+    (1) no definition opens a host popup for a list (`check_list_panel`),
+    (2) every `ListOpen` / `<name>List` remap pairs with `ResetOnGestureEnd/Parameter <slot_param>` for its `Data` handle in `choice_list_slots.h`,."""
     slot_params, table = choice_list_table()
     param_to_slot = {parameter: s for s, parameter in enumerate(slot_params)}
     if len({t for t in table if t >= 0}) != len([t for t in table if t >= 0]):
         findings.error("$", "shell-mpc/choice_list_slots.h: a Data handle is listed in two slots")
-    def_by_key = {d["key"]: d["value"] for d in definitions}
-
-    def has_button_subtree(def_val, seen=None):
-        seen = seen or set()
-        for c in def_val.get("componentsData", []):
-            ctype = c.get("componentData", {}).get("type")
-            if ctype == "Button":
-                return True
-            if ctype in def_by_key and ctype not in seen and has_button_subtree(def_by_key[ctype], seen | {ctype}):
-                return True
-        return False
-
-    def has_popup_actions(def_val):
-        acts = def_val.get("actions", [])
-        return all(
-            any(a.get("onAction") == ev and a.get("handler") == "Show Overlay"
-                and a.get("handleName") == "Data" and a.get("additionalData") == "nativeListOverlay"
-                for a in acts)
-            for ev in ("Mouse Down", "Enter Pressed")
-        )
-
-    for index, definition in enumerate(definitions):
-        dval = definition["value"]
-        types = [c.get("componentData", {}).get("type") for c in dval.get("componentsData", [])]
-        if "MenuOverlay" in types and not has_button_subtree(dval):
-            opened = any(a.get("handler") == "Show Overlay" and a.get("additionalData") == definition["key"]
-                         for d in definitions for a in d["value"].get("actions", []))
-            if opened:
-                findings.error(json_path(["pageData", "componentDefinitions", "localComponentDefinitions", index, "key"]),
-                               f"MenuOverlay '{definition['key']}' has no own rows: the host shows no item names for a VST2 (use nativeListOverlay + plugin rows)")
-        has_list_open_btn = any(
-            isinstance(c.get("componentData", {}).get("data"), dict)
-            and c["componentData"]["data"].get("handleName") == "ListOpen"
-            for c in dval.get("componentsData", [])
-        )
-        if has_list_open_btn and not has_popup_actions(dval):
-            findings.error(json_path(["pageData", "componentDefinitions", "localComponentDefinitions", index, "actions"]),
-                           f"definition '{definition['key']}' owns ListOpen without Mouse Down / Enter Pressed -> Show Overlay (nativeListOverlay)")
+    check_list_panel(page, definitions, findings)
     used = set()
     containers = [(f"definition '{d['key']}'", ["pageData", "componentDefinitions", "localComponentDefinitions", i, "value"], d["value"]) for i, d in enumerate(definitions)]
     containers += [(f"tab '{t.get('tabName')}'", ["pageData", "tabs", i, "componentDefinition"], t["componentDefinition"]) for i, t in enumerate(page["tabs"])]

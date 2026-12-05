@@ -126,9 +126,6 @@ grep -qE "produced silence" $B/test32.log && { echo "ACCEPT FAIL: block 32 run";
 $B/host_sim "$LIB" dump > $B/dump.json 2> $B/dump.err || { tail -20 $B/dump.err; echo "ACCEPT FAIL: host_sim dump"; exit 1; }
 # the names that do not fit the 31 characters of the host's buffer are shortened by the plugin (host_strings.h): the docs names go through the same function
 c++ -std=c++17 -O1 -Wall -Wextra -Wpedantic -Werror -I shell-mpc -o $B/short_name_filter shell-mpc/tests/short_name_filter.cpp || { echo "ACCEPT FAIL: short_name_filter build"; exit 1; }
-# the request that closes the host's list popup after a final row (host_popup_close.h)
-c++ -std=c++17 -O1 -Wall -Wextra -Wpedantic -Werror -I shell-mpc -o $B/host_popup_close_host shell-mpc/tests/host_popup_close_host.cpp -lpthread || { echo "ACCEPT FAIL: host_popup_close_host build"; exit 1; }
-$B/host_popup_close_host > $B/host-popup-close.log 2>&1 || { grep -E "^FAIL" $B/host-popup-close.log; echo "ACCEPT FAIL: host_popup_close_host"; exit 1; }
 python3 shell-mpc/tests/check_param_table.py $B/dump.json docs/params.json $B/short_name_filter || { echo "ACCEPT FAIL: parameter table"; exit 1; }
 EXP=$(nm -gU "$LIB" | awk '{print $NF}' | sort | tr '\n' ' ')
 [ "$EXP" = "_VSTPluginMain " ] || { echo "exports: $EXP" | cut -c1-600; echo "ACCEPT FAIL: exported symbols must be only _VSTPluginMain"; exit 1; }
@@ -225,6 +222,8 @@ c++ -std=c++17 -O1 -Wall -Wextra -Wpedantic -Werror -I core/include -I core/filt
 $B/qlink_panel_host > $B/qlink-panel-host.log 2>&1 || { grep -E "^FAIL|^      " $B/qlink-panel-host.log; echo "ACCEPT FAIL: qlink_panel_host (the host's Q-Link pop-up replayed against the key)"; exit 1; }
 c++ -std=c++17 -O1 -Wall -Wextra -Wpedantic -Werror -I core/include -I core/filters-extra/include -I core/shapes/include -I shell-mpc/overlay -o $B/views_host $OVSRC/views_host.cpp $OVCORE -lpthread || { echo "ACCEPT FAIL: views_host build"; exit 1; }
 $B/views_host > $B/views-host.log 2>&1 || { grep -E "^FAIL" $B/views-host.log; echo "ACCEPT FAIL: views_host (the views: LFO, oscillator, envelope, filter 2, several views in the controller)"; exit 1; }
+c++ -std=c++17 -O1 -Wall -Wextra -Wpedantic -Werror -I core/include -I core/filters-extra/include -I core/shapes/include -I shell-mpc/overlay -o $B/list_path_host $OVSRC/list_path_host.cpp $OVCORE -lpthread || { echo "ACCEPT FAIL: list_path_host build"; exit 1; }
+$B/list_path_host > $B/list-path-host.log 2>&1 || { grep -E "^FAIL" $B/list-path-host.log; echo "ACCEPT FAIL: list_path_host (the list path of the controller: open, leaf close, tap beside, tab change)"; exit 1; }
 c++ -std=c++17 -O1 -Wall -Wextra -Wpedantic -Werror -I core/include -I core/filters-extra/include -I core/shapes/include -I shell-mpc/overlay -o $B/gpu_backend_host $OVSRC/gpu_backend_host.cpp $OVCORE -lpthread || { echo "ACCEPT FAIL: gpu_backend_host build"; exit 1; }
 $B/gpu_backend_host > $B/gpu-backend-host.log 2>&1 || { grep -E "^FAIL" $B/gpu-backend-host.log; echo "ACCEPT FAIL: gpu_backend_host (GPU helper health state machine and fallback with a fake helper)"; exit 1; }
 # run-time discovery (discovery.h: the plane tables of BOTH devices, a busy plane, no free plane, the cores), the rotation found from the markers, the pace grid with a fake vblank clock, a plane another program takes

@@ -230,7 +230,7 @@ public:
         nativeModal_ = action != -1;
     }
     void forgetQGroup() noexcept { osc_.forgetQGroup(); }
-    void closePopupList (UiStack& stack, IInstanceView& inst) { osc_.closePopupList (stack, inst); }
+    void closeOwnedList (UiStack& stack, IInstanceView& inst) { osc_.closeOwnedList (stack, inst); }
     void leftTab (IInstanceView& inst)
     {
         setNativeActionPopup (inst, -1);

@@ -16,8 +16,8 @@
                                   tap the screen point (X, Y) of the 1280x800 picture, but only while the plugin reports exactly the page VIEW
                                   (a view id) and only inside the page body (y 110..735, never the footer or the host header); prints the page the
                                   plugin reports afterwards. Look at a photo of VIEW first and take the point from it; combine with --photo.
-                                  --page popup: the host's list drawer is open (the screen shows its grey header and dark body at the left edge, the
-                                  plugin reports no page); the point may be anywhere (a row, or beside the drawer to close it)
+                                  --page list: the plugin's list panel is open (its status file says `list: open`); the point may be anywhere
+                                  (a row, or beside the drawer to close it)
   mpc-screen.py list              every screen with its tab name, footer key and sub-tab
   --device k61|xl                 the device (default: MPC_DEVICE or k61); both profiles are checked on their device
 
@@ -136,6 +136,13 @@ class Device:
         if state is None or not state.startswith("visible") or view in (None, "none"):
             return state, None
         return state, view
+
+    def list_state(self):
+        """The `list:` line of the plugin's status file (`open` while the list panel is up, else `closed`), or None when the file has none."""
+        for line in self._ssh("cat %s 2>/dev/null" % STATUS).splitlines():
+            if line.startswith("list:"):
+                return line.split(":", 1)[1].strip()
+        return None
 
     def tap(self, x, y):
         tool, local = self.profile.get("touch", ("/tmp/mtouch", None))
@@ -513,12 +520,9 @@ def main(argv):
     elif args[0] == "tap" and len(args) == 3 and page:
         x, y = int(args[1]), int(args[2])
         _, view = dev.status()
-        if page == "popup":     # the host's list drawer: header grey (47,47,52) and body (12,15,24) at the left edge, and the plugin reports no page
-            frame = dev._host_frame().convert("RGB")
-            seen = (frame.getpixel((300, 30)), frame.getpixel((300, 400)))
-            near = lambda a, b: all(abs(p - q) <= 8 for p, q in zip(a, b))
-            if view or not near(seen[0], (47, 47, 52)) or not near(seen[1], (12, 15, 24)):
-                sys.exit("mpc-screen: no list drawer on screen (plugin page %s, drawer pixels %s): nothing tapped" % (view or "none", seen))
+        if page == "list":     # the list panel of the page: the plugin says whether it is up
+            if dev.list_state() != "open":
+                sys.exit("mpc-screen: no list panel on screen (the plugin says list: %s): nothing tapped" % dev.list_state())
             if not (0 <= x < 1280 and 0 <= y < 800):
                 sys.exit("mpc-screen: the point %d,%d is outside the screen: nothing tapped" % (x, y))
         elif view != resolve(page) or not (0 <= x < 1280 and BODY_Y[0] <= y <= BODY_Y[1]):

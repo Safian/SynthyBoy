@@ -32,7 +32,7 @@ case "${1-}" in
 esac
 shift
 
-usage() { sed -n '7,16p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '7,18p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # The main checkout (also when this runs from a worktree): .hw-local/ lies next to it.

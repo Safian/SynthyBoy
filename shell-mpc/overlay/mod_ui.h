@@ -21,7 +21,7 @@
 #include <string>
 #include <vector>
 
-#include "../host_popup_close.h"
+#include "../list_end.h"
 #include "../native_mod_controls.h"
 #include "../q_router.h"
 #include "../ui/native_apertures.h"
@@ -441,7 +441,7 @@ public:
         if (std::strstr (grp, "FX")) return 8;
         return 9;   // master and the others
     }
-    void closePopupList (UiStack& stack, IInstanceView& inst)
+    void closeOwnedList (UiStack& stack, IInstanceView& inst)
     {
         listCells_.hide (inst);
         inst.setNativeModLive (nullptr);
@@ -1138,26 +1138,26 @@ private:
                     stack.back();
                     syncTop (stack);
                     listCells_.restart();
-                    hostpopup::requestClose();
+                    listend::request();
                     return;
                 }
                 stack.back();
                 syncTop (stack);
                 beginTargets (inst, stack, sel);
                 listCells_.restart();
-                hostpopup::requestClose();   // the source is chosen: a final row of the ALL SOURCES list
+                listend::request();   // the source is chosen: a final row of the ALL SOURCES list
                 return;
             }
             if (listKind_ == ListKind::NewTarget)
             {
                 addTargetSlot (inst, targetsSource_, sel);
                 loadTargets (inst, true);
-                hostpopup::requestClose();
+                listend::request();
                 return;
             }
             if (listParam_ >= 0)
                 uibind::writePlain (inst, listParam_, sel);
-            hostpopup::requestClose();
+            listend::request();
             return;
         }
 

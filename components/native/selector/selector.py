@@ -84,7 +84,7 @@ def _value_label(name, rect, height=_style_size('selector._value_label.geometry'
     return value_label(name, rect, height)
 
 
-def build_choice_definition(source_def, overlay_name, rect, label, decoration=(), label_height=_style_size('font.value')):
+def build_choice_definition(source_def, rect, label, decoration=(), label_height=_style_size('font.value')):
     """Use the project focus ring and let the parent handle touch and wheel input."""
     definition = copy.deepcopy(source_def) if source_def else {"actions": [], "componentsData": []}
     menu_triggers = ("Mouse Down", "Enter Pressed")
@@ -92,7 +92,6 @@ def build_choice_definition(source_def, overlay_name, rect, label, decoration=()
         action for action in definition.get("actions", [])
         if action.get("handler") != "Show Overlay" and action.get("onAction") not in menu_triggers
     ]
-    definition["actions"] += list_open_actions(popup=overlay_name)
     if decoration:
         for state in ("focussed", "unfocussed"):
             if state in definition.get("backgroundData", {}):
@@ -283,7 +282,6 @@ def dropdown_definition(width, height, *, actions, skins_dir=None, value_handle=
 
 def selector_definition(
     template,
-    popup,
     slot,
     skins_dir,
     *,
@@ -349,10 +347,7 @@ def selector_definition(
     if plain:
         # Keep the caller's navigation, focus and any explicit typography overrides.
         label_name = "Title" if title == "Data" else title
-        popup_definition = build_choice_definition(template, popup, (0, 0, width, slot_height), label_name)
-        for action in popup_definition["actions"]:
-            if action.get("handler") == "Show Overlay":
-                action["handleName"] = title
+        popup_definition = build_choice_definition(template, (0, 0, width, slot_height), label_name)
         native = dropdown_definition(width, height, skins_dir=skins_dir, actions=popup_definition["actions"],
                                     value_handle=title, value_name=label_name, filename=filename, frame_name=frame_name,
                                     look=dropdown_look, size=dropdown_size)
@@ -425,13 +420,10 @@ def selector_definition(
     text_width = width - left - (left if navigable else (_style_size('selector.selector_definition.text.width') if arrows else _style_size('selector.selector_definition.text.width.offset1')))
     title_label = "Title" if play_face or title == "Data" else title
     definition = build_choice_definition(
-        template, popup, (0, 0, width, slot_height),
+        template, (0, 0, width, slot_height),
         title_label, decorations, label_height=label_height if label_height != _style_size('selector.selector_definition.definition') else (_style_size('selector.selector_definition.definition.offset1') if neighbors else _style_size('selector.selector_definition.definition'))
     )
 
-    for action in definition["actions"]:
-        if action.get("handler") == "Show Overlay":
-            action["handleName"] = "Data" if play_face else title
     value = definition["componentsData"][-1]
     value["componentData"]["data"]["handleName"] = title
     val_just = justification or ("horizontallyCentred verticallyCentred" if (navigable or arrows) else "left verticallyCentred")
@@ -488,7 +480,7 @@ def render_filter_chain_face():
     return face
 
 
-def filter_chain_definition(skins_dir, popup):
+def filter_chain_definition(skins_dir):
     """One native tap target that opens the filter routing menu (Parallel, F1 to F2, F2 to F1), with two independent power lamps. The face names the routing ("CHAIN"), not the filter: the edited
     filter is the hardware sub-tab (the page title says which), so nothing on the chip looks like a filter selector."""
     geometry = _style_size("filter.chain")
@@ -514,7 +506,7 @@ def filter_chain_definition(skins_dir, popup):
                              "numFrames": 2, "handleName": f"Power{n + 1}"},
                             (n * (lamp_w + gap), geometry["lamp_y"], lamp_w, lamp_h), focus="No"))
     definition = passive_layer(items)
-    definition.update(ignoreMousePresses=False, disableCoarseDataWheel=True, actions=list_open_actions(popup=popup))
+    definition.update(ignoreMousePresses=False, disableCoarseDataWheel=True, actions=list_open_actions())
     return definition
 
 
@@ -522,7 +514,7 @@ def render_filter_chain_state(f1_on, f2_on):
     """The 56 x 48 chip for one lamp state, composed from the images of the real definition (static face, lamp frames)."""
     geometry = _style_size("filter.chain")
     with tempfile.TemporaryDirectory() as tmp:
-        definition = filter_chain_definition(tmp, "catalog choice menu")
+        definition = filter_chain_definition(tmp)
         chip = Image.new("RGBA", (geometry["width"], geometry["height"]))
         for child in definition["componentsData"]:
             item = child["componentData"]
@@ -595,7 +587,7 @@ def render_selector_face(width, height, *, name=None, value="Sine", ellipsis=Fal
     with tempfile.TemporaryDirectory() as tmp:
         skins = Path(tmp)
         definition = selector_definition(
-            None, "catalog list", (width, height), skins,
+            None, (width, height), skins,
             caption_text=name, **({"dropdown_look": "shaded"} | variants),
         )
         result = Image.new("RGBA", (width, height))
@@ -702,7 +694,7 @@ def render_catalog(output_dir=None):
     write_filter_catalog_images(out)
 
 
-# ---- The list cells of the skin (a face picture, the value as title, a caption and the invisible `list open` button that opens `nativeListOverlay`) ----
+# ---- The list cells of the skin (a face picture, the value as title, a caption and the invisible `list open` button that opens the list panel) ----
 def _list_cell_part(name, kind, data, rect, *, hw_focus="No", show="Show", bounds_type="Absolute", when_visible="Always"):
     return {"version": 2, "componentData": {"version": 1, "name": name, "type": kind, "data": data}, "handle remapping": {"version": 1, "map": []},
             "bounds": {"version": 1, "acceptsHWFocus": hw_focus, "showWhenDataModelInvalid": show, "whenVisible": when_visible, "boundsType": bounds_type, "bounds": rect}}

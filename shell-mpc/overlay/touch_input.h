@@ -18,11 +18,6 @@ public:
     virtual void configure (int panelW, int panelH, int rotation) = 0;
     /** Reads what is pending (never blocks) and calls handler for each touch event; <0: the device is not there. */
     virtual int poll (const std::function<void (const TouchEvent&)>& handler) = 0;
-    /** Injects a finger going down at an upright UI pixel into the touch screen's own node (the host sees it as a real touch; the reader never reports it back). false: this input cannot inject, or the
-        node is not writable; nothing was written then. */
-    virtual bool injectTapDown (int /*uiX*/, int /*uiY*/) { return false; }
-    /** Lifts the finger that injectTapDown put down (a no-op when none is down). */
-    virtual void injectTapUp() {}
     /** `key: value` lines of what the input found (the status file). */
     virtual std::string describe() const { return ""; }
 };

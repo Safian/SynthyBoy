@@ -22,7 +22,7 @@
 #include <string>
 #include <vector>
 
-#include "../host_popup_close.h"
+#include "../list_end.h"
 #include "../native_ui_params.h"
 #include "../q_router.h"
 #include "../ui/binding.h"
@@ -519,7 +519,7 @@ public:
     }
     /** The four targets of the ADSR group of the compact view (the Play view maps the groups of the three thirds together). */
     void compactTargets (int* t) const noexcept { for (int i = 0; i < 4; ++i) t[i] = paramOfSlot (i); }
-    void closePopupList (UiStack& stack, IInstanceView& inst)
+    void closeOwnedList (UiStack& stack, IInstanceView& inst)
     {
         listCells_.hide (inst);
         if (pickingSource_)
@@ -1011,7 +1011,7 @@ private:
         else
             listCells_.restart();
     }
-    /** The add-target / add-source list is on the screen as the native picker cells (nativeui::modboard; nativeListOverlay). */
+    /** The add-target / add-source list is on the screen as the native picker cells (nativeui::modboard; the list panel). */
     bool listShown() const noexcept { return pageTop_ == kPageList || (pageTop_ == kPageMods && pickingSource_); }
     void publishNativeList (IInstanceView& inst, UiStack& stack)
     {
@@ -1192,7 +1192,7 @@ private:
                 {
                     addModulation (v, sourceIds_[c.index]);
                     listCurrent_ = c.index;
-                    hostpopup::requestClose();
+                    listend::request();
                 }
                 return;
             }
@@ -1208,7 +1208,7 @@ private:
                 {
                     addTarget (v, ch[static_cast<size_t> (c.index)]);
                     listCurrent_ = c.index;
-                    hostpopup::requestClose();
+                    listend::request();
                 }
             }
             return;

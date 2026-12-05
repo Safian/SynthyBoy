@@ -401,6 +401,70 @@ int main()
                "choosing FX Add Splitter M/S yields 16/16 and marks no row current (a command list has no current value)");
     }
 
+    // ---- the in-page list panel: a leaf row ends the session on the display thread and reports "Choice List Open" = 0; "List Close" ends it; no marker / guard close
+    {
+        static std::vector<std::pair<int, float>> automated;   // (internal id, value) of every audioMasterAutomate
+        automated.clear();
+        auto hostMaster = [] (AEffect*, VstInt32 opcode, VstInt32 index, VstIntPtr, void*, float opt) -> VstIntPtr
+        {
+            if (opcode == audioMasterAutomate)
+                automated.emplace_back (hm::hostToInternal (index), opt);
+            return 0;
+        };
+        const int openId = hm::kNativeUiBase + nu::kChoiceListOpen;
+        auto lastReported = [&] (int internal) { float v = -1.0f; for (const auto& e : automated) if (e.first == internal) v = e.second; return v; };
+        auto plugin = std::make_unique<PluginInstance>();
+        AEffect effect {};
+        effect.object = plugin.get();
+        plugin->audioMaster = hostMaster;
+        plugin->hostKnows.store (true, std::memory_order_release);
+        auto modRow = [] (int row) { return PluginInstance::nativeUiBase() + nu::modBoardOffset (nu::modboard::ListRow + row); };
+        const int scaleSlot = cl::slotOfHandle (hostOfEngine ("master.scale.key"));   // a flat list: every row is a leaf
+        double now = 7.0e6;
+        auto tick = [&] { plugin->choiceListPoll (&effect, now += 400.0); plugin->nativeUiPoll (&effect); plugin->uiPoll (&effect); };
+        auto fastTap = [&] (int handle) { setInternalParameter (&effect, handle, 1.0f); setInternalParameter (&effect, handle, 0.0f); tick(); };
+
+        check (hm::internalToHost (hm::kNativeUiBase + nu::kListClose) >= 0 && hm::internalToHost (hm::kNativeUiBase + nu::kListTitle) == hm::internalToHost (hm::kNativeUiBase + nu::kListClose) + 1
+               && hm::internalToHost (hm::kNativeUiBase + nu::kListClose) == hm::internalToHost (hm::kNativeUiBase + nu::kOscWaveViewShown) + 1,
+               "List Close and List Title are the two host parameters appended after the Osc wave view handles");
+        plugin->overlayView.nativeScreenShown (2);
+        plugin->choiceSession->post (scaleSlot, 1.0e9);
+        tick();
+        check (plugin->choiceSession->isOpen() && lastReported (openId) == 1.0f, "the list opens and Choice List Open = 1 is reported");
+        char title[64] {};
+        dispatch (&effect, effGetParamDisplay, hm::kNativeUiBase + nu::kListTitle, 0, title, 0);
+        check (std::strcmp (title, plugin->choiceSession->items().title) == 0 && title[0] != '\0', "List Title shows the title of the open list");
+        plugin->overlayView.nativeScreenShown (-1);   // markers gone: lost markers are not a close reason, a session still must not close on the old marker round trip
+        tick();
+        plugin->overlayView.nativeScreenShown (2);
+        tick();
+        check (plugin->choiceSession->isOpen(), "no marker round trip and no guard timeout close the list");
+
+        automated.clear();
+        fastTap (modRow (2));   // a leaf row: applies, then the session ends by itself
+        check (! plugin->choiceSession->isOpen() && ! plugin->overlayView.nativeChoiceListOpen(), "a leaf row ends the list session");
+        check (lastReported (openId) == 0.0f, "and Choice List Open = 0 is reported to the host in the same display step");
+        check (std::abs (getInternalParameter (&effect, openId)) < 1.0e-6f, "Choice List Open reads 0");
+
+        plugin->choiceSession->post (scaleSlot, 2.0e9);
+        tick();
+        check (plugin->choiceSession->isOpen() && lastReported (openId) == 1.0f, "the list opens again");
+        automated.clear();
+        setInternalParameter (&effect, hm::kNativeUiBase + nu::kListClose, 1.0f);   // the host wrote "List Close" (the scrim beside the drawer)
+        tick();
+        check (! plugin->choiceSession->isOpen() && lastReported (openId) == 0.0f, "List Close ends the session and reports Choice List Open = 0");
+        plugin->choiceSession->post (scaleSlot, 3.0e9);
+        tick();
+        check (plugin->choiceSession->isOpen(), "a list opened after an earlier end stays open (the end count is taken at every poll, open list or not)");
+        plugin->choiceListClose();
+        tick();   // the report of the closed gate stamps the close
+        char status[1024];
+        std::string diag;
+        plugin->overlayView.diagnostics (diag);
+        std::snprintf (status, sizeof status, "%s", diag.c_str());
+        check (std::strstr (status, "list: closed") != nullptr && std::strstr (status, "list_opened_ms:") != nullptr && std::strstr (status, "list_closed_ms:") != nullptr,
+               "the status lines name list and the last open and close");
+    }
     // ---- PluginInstance reproduction: two-level WARP list through setInternalParameter + choiceListPoll
     {
         static std::vector<std::pair<int, float>> automated;
@@ -511,11 +575,8 @@ int main()
 
             char engineDisp[128] {};
             dispatch (&effect, effGetParamDisplay, osc1Warp1, 0, engineDisp, 0);
-            check (plugin->choiceSession->isOpen() && plugin->overlayView.nativeChoiceListOpen(),
-                   "choosing final Sync + Shape row keeps session open");
-            check (plugin->choiceSession->rowIsCurrent (k)
-                   && currentFlag (k + 1) == 1.0f,
-                   "kListCurrent flag marks the tapped row as current");
+            check (! plugin->choiceSession->isOpen() && ! plugin->overlayView.nativeChoiceListOpen(),
+                   "choosing a final Sync + Shape row applies it and ends the list");
             check (std::fabs (plugin->paramMirror[osc1Warp1].load() - static_cast<float> (expectedIdx)) < 1.0e-4f,
                    "choosing Sync + Shape row applies warp table index to osc1.warp.type");
             check (std::fabs (getInternalParameter (&effect, hm::kNativeUiBase + nu::kOscAbcSettings + nu::osc::AbcWarp1Type) - static_cast<float> (expectedIdx) / 98.0f) < 1.0e-6f
@@ -526,8 +587,6 @@ int main()
         }
         plugin->choiceListClose();
 
-        // Tapping two rows sequentially while staying open applies both and moves kListCurrent;
-        // losing markers (MenuOverlay open) then regaining markers closes; guard closes unshown popup.
         auto runDisplayTickAt = [&] (double nowMs)
         {
             plugin->choiceListPoll (&effect, nowMs);
@@ -548,52 +607,37 @@ int main()
         check (plugin->choiceSession->isOpen() && currentFlag (0) == 1.0f,
                "WARP 1 opens with None (row 0) marked current");
         {
-            // the title bar of the generic popup: the fixed name of kChoiceListOpen (lists with a title open their own popup definition)
             char name[64] {};
             dispatch (&effect, effGetParamName, hm::kNativeUiBase + nu::kChoiceListOpen, 0, name, 0);
-            check (std::strcmp (name, "Select") == 0, "the name of Choice List Open is fixed");
+            check (std::strcmp (name, "List Open") == 0, "the name of the list panel's gate is fixed");
         }
+        // a group row enters its level and keeps the list open (a group is never final); the first leaf applies and ends it
         fastTapAt (modRow (1), 1400.0);   // enter Sync + Shape
-        fastTapAt (modRow (1), 1800.0);   // Sync (1): the first item, below the back arrow row
-        check (plugin->choiceSession->isOpen() && currentFlag (1) == 1.0f
-               && std::fabs (plugin->paramMirror[osc1Warp1].load() - 1.0f) < 1.0e-4f,
-               "first final tap writes warp 1 and marks the first item (cell row 1, below the back arrow row) current");
+        check (plugin->choiceSession->isOpen() && plugin->choiceSession->deeperLevel(), "a group row enters its level, the list stays open");
         check (currentFlag (0) == 0.0f, "the back arrow row of a deeper level is never marked current");
-        fastTapAt (modRow (3), 2200.0);   // Sync Sharp (2): the third item
-        check (plugin->choiceSession->isOpen() && currentFlag (3) == 1.0f
-               && currentFlag (1) == 0.0f
-               && std::fabs (plugin->paramMirror[osc1Warp1].load() - 2.0f) < 1.0e-4f,
-               "second final tap in same popup writes warp 2 and moves current mark");
-        plugin->choiceListPoll (&effect, 2300.0);
-        check (plugin->choiceSession->isOpen(), "markers visible before guard timeout keep popup open");
-        plugin->overlayView.nativeScreenShown (-1);   // host MenuOverlay blurred markers
-        plugin->choiceListPoll (&effect, 2350.0);
-        check (plugin->choiceSession->isOpen(), "obscured markers keep popup open while user browses");
-        plugin->overlayView.nativeScreenShown (2);    // host MenuOverlay closed -> markers returned
-        plugin->choiceListPoll (&effect, 2400.0);
-        check (! plugin->choiceSession->isOpen() && ! plugin->overlayView.nativeChoiceListOpen(),
-               "markers returning after popup blur close choice session");
+        fastTapAt (modRow (1), 1800.0);   // Sync (1): the first item, below the back arrow row
+        check (! plugin->choiceSession->isOpen() && ! plugin->overlayView.nativeChoiceListOpen() && std::fabs (plugin->paramMirror[osc1Warp1].load() - 1.0f) < 1.0e-4f,
+               "the first final tap writes warp 1 and ends the list");
 
         // the second press event of the opening tap lands on the list that just appeared: it is not a gesture of the list
         plugin->overlayView.nativeScreenShown (2);
         setInternalParameter (&effect, osc1Warp1, 0.0f);   // None: the list opens on the top level
         plugin->choiceSession->post (warp1Slot, 2.2e9);
         runDisplayTickAt (9000.0);
-        
         fastTapAt (modRow (1), 9100.0);   // row 1 is the group Sync + Shape: it would enter it
         check (plugin->choiceSession->isOpen() && ! plugin->choiceSession->deeperLevel(), "a gesture inside the opening guard (kDebounceMs) is dropped");
         fastTapAt (modRow (1), 9400.0);
         check (plugin->choiceSession->deeperLevel(), "the same gesture after the guard enters the group");
-        plugin->choiceListClose();
 
-        // Never-opened popup (markers remain visible past kPopupOpenGuardMs) closes via guard timeout
-        plugin->choiceSession->post (warp1Slot, 2.5e9);
-        plugin->choiceListPoll (&effect, 12968.0);
-        check (plugin->choiceSession->isOpen(), "freshly opened list stays open at guard start");
-        plugin->choiceListPoll (&effect, 12968.0 + nu::liststate::kPopupOpenGuardMs - 10.0);
-        check (plugin->choiceSession->isOpen(), "session stays open just before guard timeout");
-        plugin->choiceListPoll (&effect, 12968.0 + nu::liststate::kPopupOpenGuardMs + 10.0);
-        check (! plugin->choiceSession->isOpen(), "guard timeout closes session whose popup never obscured markers");
+        // the page the list is open on changes (the overlay controller saw another tab): the display thread ends the list, and no marker round trip or timer does
+        plugin->overlayView.nativeScreenShown (-1);
+        plugin->choiceListPoll (&effect, 9800.0);
+        plugin->overlayView.nativeScreenShown (2);
+        plugin->choiceListPoll (&effect, 20000.0);
+        check (plugin->choiceSession->isOpen(), "lost markers and a long time close nothing: the list stays open under its panel");
+        plugin->overlayView.nativeScreenShown (3);   // another page of this instance
+        plugin->choiceListPoll (&effect, 20100.0);
+        check (! plugin->choiceSession->isOpen() && ! plugin->overlayView.nativeChoiceListOpen(), "another page of the instance closes the list");
 
         check (plugin->programNameRefreshDue.exchange (false), "after a list opened or closed the host is asked once to read the program name again (it drops its own modified star)");
 
@@ -609,11 +653,10 @@ int main()
         runDisplayTick();
         fastTap (modRow (1));   // Sync + Shape
         fastTap (modRow (1));   // item 1: Sync (index 1), below the back arrow row
-        check (plugin->choiceSession->isOpen()
-               && plugin->choiceSession->rowIsCurrent (0)
+        check (! plugin->choiceSession->isOpen()
                && std::fabs (plugin->paramMirror[osc1Warp2].load() - 1.0f) < 1.0e-4f
                && hostHeard (osc1Warp2) && hostHeard (hm::kNativeUiBase + nu::kOscDetail + 75),
-               "3410 oscDetail warp2.type applies row 1 while nativeOscDetail is suspended and keeps open");
+               "3410 oscDetail warp2.type applies row 1 while nativeOscDetail is suspended and ends the list");
 
         // a command list marks nothing: the ADD EFFECT list publishes no current flag (every row stays in the regular weight), a value list does
         plugin->choiceListClose();
@@ -641,7 +684,7 @@ int main()
         noFlag = true;
         for (int r = 0; r < nu::modboard::kListRows; ++r)
             noFlag = noFlag && currentFlag (r) == 0.0f;
-        check (noFlag, "a tap on an ADD EFFECT row marks no row current (every row stays regular)");
+        check (noFlag && ! plugin->choiceSession->isOpen(), "a tap on an ADD EFFECT row ends the list and marks no row current");
         plugin->choiceListClose();
         // cell row 10 (kModBoardMore, kListLate) of a flat page: the SCALE KEY list (master.scale.key) has twelve rows, so its tenth is published, gated on, marked current after a tap, and a next page follows
         plugin->choiceSession->post (cl::slotOfHandle (hostOfEngine ("master.scale.key")), 4.0e9);
@@ -651,8 +694,7 @@ int main()
         check (plugin->nativeUiValue (nu::modBoardOffset (nu::modboard::ListRowGate + 9)) == 1.0f, "the gate of cell row 10 (kModBoardMore gate) is on");
         check (currentFlag (9) == 0.0f && plugin->nativeUiValue (nu::kListLate + 1) == 0.0f, "cell row 10 is not current and has no arrow before the tap");
         fastTap (modRow (9));
-        check (plugin->choiceSession->isOpen() && plugin->choiceSession->rowIsCurrent (9) && currentFlag (9) == 1.0f && plugin->nativeUiValue (nu::kListLate + 1) == 0.0f,
-               "a tap on cell row 10 (kModBoardMore choice cell) is taken: it is the current row (kListLate = 1) and has no arrow");
+        check (! plugin->choiceSession->isOpen(), "a tap on cell row 10 (kModBoardMore choice cell) is taken: a final row ends the list");
         plugin->choiceListClose();
         // the Voice STEP list (opener slot of kVoiceSequence + kStep): the popup hides the page markers, so the Voice tab is left (VoiceUi::leftTab publishes the inactive state, the links are
         // zero) before the list is filled and while a row is tapped. The list still shows its eight steps (the retained selection, Bank::displayCell) and the row is kept for the page.

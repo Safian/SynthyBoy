@@ -24,7 +24,7 @@
 #include <utility>
 #include <vector>
 
-#include "../host_popup_close.h"
+#include "../list_end.h"
 #include "../native_choice_list.h"
 #include "../native_osc_controls.h"
 #include "../play_osc_native_contract.h"
@@ -277,7 +277,7 @@ public:
         if (pageTop_ == kPageEnvelope)
             updateEnvelope();
         const bool standaloneNative = isPage() && (nativeSelector_ || nativeRouting_);
-        inst.setUiFullOpen (standaloneNative ? (pageTop_ != 0 && pageTop_ != kPageList) : ! stack.isMain());   // a list is the host popup over the page: the page keeps its ordinary frame, or its markers would not be back when the popup closes
+        inst.setUiFullOpen (standaloneNative ? (pageTop_ != 0 && pageTop_ != kPageList) : ! stack.isMain());   // a list is the panel over the page: the page keeps its ordinary frame, or its markers would not be back when the list ends
         publishNativeLists (inst, stack);
         publishQGroup (inst);
     }
@@ -367,7 +367,7 @@ public:
     oscspec::OscSpecPage& specPage() noexcept { return spec_; }
     /** One of the lists (the content browser, the wavetable browser, the source of a new modulation) is on the screen: the modulations page of a control that has no modulation yet is the list of the sources. */
     bool listOpen() const noexcept { return pageTop_ == kPageList || (pageTop_ == kPageMods && modsBoard()); }
-    void closePopupList (UiStack& stack, IInstanceView& inst)
+    void closeOwnedList (UiStack& stack, IInstanceView& inst)
     {
         if (pageTop_ == kPageMods && modsPicking_)
             closeModsPicking();
@@ -795,7 +795,7 @@ public:
         if (result == PickResult::Leaf)
         {
             listData_.current = row;
-            hostpopup::requestClose();   // a final row (never a level, never a refused file): the host's popup closes (host_popup_close.h); also the standalone list page (kList below)
+            listend::request();   // a final row (never a level, never a refused file): the list ends (list_end.h); also the standalone list page (kList below)
         }
         return result;
     }
@@ -2671,7 +2671,7 @@ private:
         else if (sel > 0)
         {
             addModulation (v, sel);
-            hostpopup::requestClose();
+            listend::request();
         }
     }
 

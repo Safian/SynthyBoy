@@ -206,7 +206,7 @@ public:
         pending_[current.slot].store ((current.link & kRevisionMask) | bits, std::memory_order_release);
     }
 
-    /** A row of the host list (nativeListOverlay) chose a value. The list hides the page, so the tab is left (the bank suspended, its input revisions renewed) before the page is updated again: the choice must survive both.
+    /** A row of the list panel (nativeListPanel) chose a value. The list hides the page, so the tab is left (the bank suspended, its input revisions renewed) before the page is updated again: the choice must survive both.
         It is kept until the next take of the slot, which applies it when the slot still holds the same binding (target, source, kind), whatever the revision or the suspension. */
     void postList (Snapshot current, float value) noexcept
     {

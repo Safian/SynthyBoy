@@ -72,7 +72,7 @@ public:
         NativeCellBank<kCount>::publish (next.active ? 1 : 0, cells);
     }
 
-    /** A row of the host list (nativeListOverlay) chose the value of `field`. The list hides the page, so the tab is left and its links are zero while the row is tapped: the choice is kept
+    /** A row of the list panel (nativeListPanel) chose the value of `field`. The list hides the page, so the tab is left and its links are zero while the row is tapped: the choice is kept
         here until the page takes it on its next update (`take`), whatever the link. */
     void postListChoice (int field, float value) noexcept
     {

@@ -27,7 +27,7 @@
 #include "../core/engine/osc/content_set.h"
 #include "../core/engine/osc/wavetable_registry.h"
 #include "synthyboy/content_store.h"
-#include "host_popup_close.h"
+#include "list_end.h"
 #include "synthyboy/engine.h"
 #include "synthyboy/events.h"
 #include "synthyboy/helper_thread_hook.h"
@@ -470,7 +470,7 @@ struct PluginInstance
             std::lock_guard<std::mutex> guard (inst.playPresentationMutex);
             return inst.nativePlayEnvLfo.take (state, field, value);
         }
-        /** The host list popup takes the page's markers off the screen, and the page then leaves its tab and withdraws its state. The list of an LFO field (choiceItems, and the check before a row is applied)
+        /** The list panel covers the page's left marker, and the page then leaves its tab and withdraws its state. The list of an LFO field (choiceItems, and the check before a row is applied)
             and the write of the chosen row need that state: a withdrawal that comes while a list is open or was just requested is held (nativeLfoPoll withdraws it after the list closed). */
         void setNativeLfoState (const nativeui::lfo::ViewState& state) noexcept override
         {
@@ -842,7 +842,7 @@ struct PluginInstance
         /** The choice list lines of the overlay status file: read them after one tap (the writes seen, the request taken, what choiceItems said, why the list closed, the LFO page state). */
         void diagnostics (std::string& out) const override
         {
-            static const char* const reasons[] = { "none", "preset", "screen", "markers", "guard", "apply", "plugin" };
+            static const char* const reasons[] = { "none", "preset", "screen", "apply", "plugin" };
             char title[sizeof inst.choiceDiagTitle];
             {
                 const std::lock_guard<std::mutex> diag (inst.choiceDiagMutex);
@@ -860,6 +860,10 @@ struct PluginInstance
                            items < 0 ? "never" : items != 0 ? "true" : "false", inst.choiceDiagCount.load (std::memory_order_relaxed), title,
                            reasons[reason], inst.choiceListOpen.load (std::memory_order_acquire) ? 1 : 0,
                            static_cast<unsigned long long> (inst.nativeLfo.publication()));
+            out += line;
+            std::snprintf (line, sizeof line, "list: %s\nlist_opened_ms: %lld\nlist_closed_ms: %lld\n",
+                           inst.listUp.load (std::memory_order_acquire) ? "open" : "closed",
+                           inst.listOpenedMs.load (std::memory_order_acquire), inst.listClosedMs.load (std::memory_order_acquire));
             out += line;
         }
         bool nativeScreenListOpen() const noexcept override
@@ -1960,7 +1964,7 @@ struct PluginInstance
     std::atomic<bool> choiceListOpen { false };   // "Choice List Open": written under choiceListMutex by the display thread, read anywhere
     std::atomic<long long> choiceListRequestedAtMs { -1000000 };   // the last opener write of the host (steadyMs): the list is about to open
     // ---- diagnostics of the choice lists (the overlay status file, diagnostics () below): atomics written by the host write path and the display thread, never allocating
-    enum ChoiceCloseReason { kCloseNone, kClosePreset, kCloseScreen, kCloseMarkers, kCloseGuard, kCloseApply, kClosePlugin };
+    enum ChoiceCloseReason { kCloseNone, kClosePreset, kCloseScreen, kCloseApply, kClosePlugin };
     std::atomic<unsigned long> choiceDiagWrites { 0 };      // the ListOpen writes of 1 the host made (before the debounce)
     std::atomic<int> choiceDiagWriteSlot { -1 };            // the slot of the last of them
     std::atomic<unsigned long> choiceDiagTaken { 0 };       // the requests the display thread took (after the debounce)
@@ -1971,12 +1975,38 @@ struct PluginInstance
     char choiceDiagTitle[32] = {};                           // the title of the last choiceItems (the mutex)
     std::atomic<bool> nativeLfoRetireDue { false };   // the LFO page withdrew its state while a list was up or requested: nativeLfoPoll withdraws it once none is
     std::atomic<bool> nativeFilterRetireDue { false };   // the Filter page withdrew its state while a list was up or requested: nativeFilterPoll withdraws it once none is
-    /** A choice list is open, or its opener was written a moment ago (the display thread has not taken it yet): the state of the page that hid under the popup must stay. */
+    /** A choice list is open, or its opener was written a moment ago (the display thread has not taken it yet): the state of the page that is covered by the panel must stay. */
     bool choiceListHeld() const noexcept
     {
         return choiceListOpen.load (std::memory_order_acquire) || steadyMs() - choiceListRequestedAtMs.load (std::memory_order_acquire) < 1500;
     }
     std::atomic<bool> screenListRequested { false };   // set on host write to a screen-owned list opener until view consumes/closes it
+    // ---- the list panel: the list is a part of the page (skin `nativeListPanel`, gated on "Choice List Open")
+    nativeui::nativetext::BasicLines<1> nativeListTitle;   // "List Title": its display string is the title of the open list
+    unsigned long long listEndSeen = 0;                    // display thread only: the count of listend::count() already handled (a leaf row of a view-owned list, "List Close", the tab change)
+    std::atomic<bool> listUp { false };                    // the list state the status lines show
+    std::atomic<long long> listOpenedMs { -1 }, listClosedMs { -1 };   // steadyMs() of the last open and the last close
+    /** A list is open: a choice list session, or a list a view published (modboard layout 2). The value of "Choice List Open". */
+    bool listIsUp() const noexcept { return choiceListOpen.load (std::memory_order_acquire) || nativeModBoard.layout() == 2 || screenListRequested.load (std::memory_order_acquire); }
+    /** The stamp of the status lines: the edges of listIsUp (display thread, from the report of "Choice List Open"). */
+    void listNote (bool up) noexcept
+    {
+        if (listUp.exchange (up, std::memory_order_acq_rel) != up)
+            (up ? listOpenedMs : listClosedMs).store (steadyMs(), std::memory_order_release);
+    }
+    /** The title of the open list into "List Title": the top level title of a choice list session, the page title of a view-owned list while it is not on a deeper level (the group name shows in `Title Deeper`). */
+    void listUpdateTitle() noexcept
+    {
+        char title[nativeui::nativetext::kRowLen] {};
+        if (choiceListOpen.load (std::memory_order_acquire))
+        {
+            const std::lock_guard<std::mutex> owner (choiceListMutex);
+            std::snprintf (title, sizeof title, "%s", std::as_const (*choiceSession).items().title);
+        }
+        else if (! nativeListText.copy (-1, title, sizeof title) || ((nativeListStateBits.load (std::memory_order_acquire) >> nativeui::liststate::kDeeperLevel) & 1u) != 0u)
+            return;   // no list, or a deeper level: the title stays
+        nativeListTitle.set (0, title);
+    }
     std::atomic<bool> nativeOverlayReporting { false };
     std::atomic<int> nativeScreen { -1 };         // the overlay view of this instance's page on screen (IInstance::nativeScreenShown): -1 none identified / hidden, -2 another instance's page
     std::unique_ptr<nativeui::choicelist::ChoiceList> choiceSession = std::make_unique<nativeui::choicelist::ChoiceList>();
@@ -1985,8 +2015,6 @@ struct PluginInstance
     double nativeListRefreshAtMs = -1.0;     // display thread only: when to ask the host to read the program name again (-1: nothing due)
     uint64_t choiceListPreset = 0;   // display thread only: the state generation the open list was built for
     int choiceListScreen = -1;       // display thread only: the overlay view it was opened on (-1: not known)
-    double choiceListOpenedAtMs = 0.0;   // display thread only: when the current session opened (for the MenuOverlay open guard)
-    bool choiceListPopupSeen = false;    // display thread only: true once markers went off (nativeScreen == -1) while the session is open
     bool choiceItems (int hostIndex, nativeui::choicelist::Items& items, int& current) const;
     bool buildWarpItems (int paramIndex, nativeui::choicelist::Items& items, int& current) const;
     static bool isWarpTypeParam (int paramIndex) noexcept;
@@ -2256,7 +2284,11 @@ struct PluginInstance
         if (offset == nativeui::kTextEditKey || offset == nativeui::kPlayList || nativeui::isChoiceListOffset (offset))
             return 0.0f;
         if (offset == nativeui::kChoiceListOpen)
-            return choiceListOpen.load (std::memory_order_acquire) ? 1.0f : 0.0f;
+            return listIsUp() ? 1.0f : 0.0f;   // the panel gate: a list a view owns shows the panel too
+        if (offset == nativeui::kListClose)
+            return 0.0f;
+        if (offset == nativeui::kListTitle)
+            return nativeListTitle.value (0);
         if (offset == nativeui::kTextEditText)
             return nativeTextEntryLines.value (1);
         if (nativeui::isNoteMaskOffset (offset))
@@ -3175,7 +3207,7 @@ struct PluginInstance
         {
             for (int i = 0; i < nativeui::liststate::kHandles; ++i)   // the row arrows, back arrow and pager flags before the cells and the list gate (CLAUDE.md page-load item 8)
                 reportNativeValue (e, nativeui::kListState + i, nativeUiValue (nativeui::kListState + i));
-            for (int i = 0; i < nativeui::modboard::kBaseRows; ++i)   // exact 0/1 current-choice flags per popup row (appended after kChoiceListTail)
+            for (int i = 0; i < nativeui::modboard::kBaseRows; ++i)   // exact 0/1 current-choice flags per list row (appended after kChoiceListTail)
                 reportNativeValue (e, nativeui::kListCurrent + i, nativeUiValue (nativeui::kListCurrent + i));
             for (int i = 0; i < nativeui::liststate::kMoreHandles; ++i)   // the current flags and arrows of rows 8 and 9 (appended after kListCurrent)
                 reportNativeValue (e, nativeui::kListMore + i, nativeUiValue (nativeui::kListMore + i));
@@ -3190,7 +3222,10 @@ struct PluginInstance
                 nativeModBoard.report (link);
             }
         }
-        reportNativeValue (e, nativeui::kChoiceListOpen, nativeUiValue (nativeui::kChoiceListOpen));   // after the rows, their gates and names of the list (choiceListPoll): the modal shows a filled list
+        listUpdateTitle();
+        reportNativeValue (e, nativeui::kListTitle, nativeUiValue (nativeui::kListTitle));   // the title before the gate: the panel shows its title when it appears
+        listNote (listIsUp());
+        reportNativeValue (e, nativeui::kChoiceListOpen, nativeUiValue (nativeui::kChoiceListOpen));   // after the rows, their gates and names of the list (choiceListPoll): the panel shows a filled list; the 0 of a list that ended is reported here, on the display thread, not from inside the host's own setParameter (Open MPC wrapper/popup.h)
         for (int line = 0; line < nativeui::nativetext::kLines; ++line)
             reportNativeValue (e, nativeui::nativeTextHandle (line), nativeText.value (line));
         for (int line = 0; line < nativeui::nativetext::kMacroLines; ++line)
@@ -4563,12 +4598,24 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
                     synthyboy_mpc::putBounded (buf, kCap, "Play List");
                 return 1;   // the display stays empty
             }
+            if (offset == nativeui::kListClose || offset == nativeui::kListTitle)
+            {
+                if (opcode == effGetParamName)
+                    synthyboy_mpc::putBounded (buf, kCap, offset == nativeui::kListClose ? "List Close" : "List Title");
+                else if (opcode == effGetParamDisplay)
+                {
+                    buf[0] = '\0';
+                    if (offset == nativeui::kListTitle)
+                        inst->nativeListTitle.copy (0, buf, kCap);   // the title of the open list (listUpdateTitle)
+                }
+                return 1;
+            }
             if (offset == nativeui::kChoiceListOpen || nativeui::isChoiceListOffset (offset))
             {
                 if (opcode == effGetParamName)
                 {
                     if (offset == nativeui::kChoiceListOpen)
-                        synthyboy_mpc::putBounded (buf, kCap, "Select");   // the host draws this name in the title bar of the generic list popup (the MenuOverlay of `nativeListOverlay` is bound to this handle); lists with a title open their own popup (`nativeListOverlay_<slug>`, WithName)
+                        synthyboy_mpc::putBounded (buf, kCap, "List Open");   // the gate of the list panel
                     else
                         std::snprintf (buf, kCap, "Choice List %d", nativeui::choiceListSlotOfOffset (offset));
                 }
@@ -5946,13 +5993,17 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
             props->stepFloat = props->smallStepFloat = props->largeStepFloat = 1.0f;
             return 1;
         }
-        if (nativeOffset == nativeui::kChoiceListOpen)   // the handle of the list popup's MenuOverlay: three steps, as many as its replacementStrings in the skin (measured on the XL: the host closes the popup at a tap beside it only for a handle that has replacementStrings; skin-host-behaviour.md)
+        if (nativeOffset == nativeui::kChoiceListOpen || nativeOffset == nativeui::kListClose)   // the panel gate (IndexedEnabling/1/2) and the closer: integers 0 .. 1 (no replacementStrings in the skin: the host would quantise the gate to the steps of its names)
         {
             std::memset (props, 0, sizeof (*props));
             props->flags = kVstParameterUsesIntegerMinMax;
-            props->maxInteger = 2;
-            props->stepInteger = props->largeStepInteger = 1;
+            props->maxInteger = props->stepInteger = props->largeStepInteger = 1;
             props->stepFloat = props->smallStepFloat = props->largeStepFloat = 1.0f;
+            return 1;
+        }
+        if (nativeOffset == nativeui::kListTitle)
+        {
+            std::memset (props, 0, sizeof (*props));
             return 1;
         }
         if (nativeui::isChoiceListOffset (nativeOffset)
@@ -6849,6 +6900,14 @@ static void setInternalParameter(AEffect* e, VstInt32 index, float parameter)
                     return;
                 }
                 if (offset == nativeui::kChoiceListOpen)   // the plugin's gate
+                    return;
+                if (offset == nativeui::kListClose)   // the scrim beside the drawer: the open list ends (the display thread and the overlay controller take it)
+                {
+                    if (parameter > 0.5f)
+                        synthyboy_mpc::listend::request();
+                    return;
+                }
+                if (offset == nativeui::kListTitle)
                     return;
                 if (nativeui::isTextEditOffset (offset) || nativeui::isTextGateOffset (offset))   // the context, the text and the presence gates are the plugin's to write
                     return;
@@ -7829,8 +7888,6 @@ void PluginInstance::choiceListPublish() noexcept
 void PluginInstance::choiceListClose (int reason) noexcept
 {
     choiceDiagCloseReason.store (reason, std::memory_order_release);
-    choiceListPopupSeen = false;
-    choiceListOpenedAtMs = 0.0;
     choiceListOpen.store (false, std::memory_order_release);
     choiceSession->closeAndHide (
         [this] (const nativeui::nativetext::ListPage*) { nativeListText.clear(); },
@@ -7913,7 +7970,12 @@ void PluginInstance::choiceListPoll (AEffect* e, double nowMsOverride)
             programNameRefreshDue.store (true, std::memory_order_release);
         }
     }
-    const bool reporting = nativeOverlayReporting.load (std::memory_order_acquire);
+    // "List Close" written by the host (a tap beside the drawer), a leaf row of a view-owned list or the overlay controller (the tab changed) ends an open session here, the display thread; the count is taken at every poll, open list or not
+    if (synthyboy_mpc::listend::take (listEndSeen) && session.isOpen())
+    {
+        const std::lock_guard<std::mutex> owner (choiceListMutex);
+        choiceListClose (kClosePlugin);
+    }
     if (session.isOpen())
     {
         if (choiceListScreen < 0 && screen >= 0)
@@ -7923,15 +7985,6 @@ void PluginInstance::choiceListPoll (AEffect* e, double nowMsOverride)
             closeReason = kClosePreset;
         else if (screen == -2 || (choiceListScreen >= 0 && screen >= 0 && screen != choiceListScreen))
             closeReason = kCloseScreen;
-        if (closeReason == kCloseNone && reporting)
-        {
-            if (screen < 0)
-                choiceListPopupSeen = true;   // MenuOverlay obscured the page markers
-            else if (choiceListPopupSeen)
-                closeReason = kCloseMarkers;   // markers returned after the popup closed
-            else if (now - choiceListOpenedAtMs >= nativeui::liststate::kPopupOpenGuardMs)
-                closeReason = kCloseGuard;     // the popup never appeared before the guard timeout
-        }
         if (closeReason != kCloseNone)
         {
             const std::lock_guard<std::mutex> owner (choiceListMutex);
@@ -7959,8 +8012,6 @@ void PluginInstance::choiceListPoll (AEffect* e, double nowMsOverride)
         {
             choiceListPreset = preset;
             choiceListScreen = screen >= 0 ? screen : -1;
-            choiceListOpenedAtMs = now;
-            choiceListPopupSeen = reporting && screen < 0;
             choiceListPublish();
             choiceListOpen.store (true, std::memory_order_release);
         }
@@ -8009,7 +8060,10 @@ void PluginInstance::choiceListPoll (AEffect* e, double nowMsOverride)
         if (choiceItems (handle, *choiceCheck, current) && choiceCheck->signature() == openedSig)
         {
             applyChoiceSelection (e, handle, chosen);
-            synthyboy_mpc::hostpopup::requestClose();
+            {
+                const std::lock_guard<std::mutex> owner (choiceListMutex);
+                choiceListClose (kCloseApply);   // a leaf ends the session here, on the display thread: nativeUiPoll reports "Choice List Open" = 0 right after (never from inside the host's own setParameter)
+            }
         }
     }
 }

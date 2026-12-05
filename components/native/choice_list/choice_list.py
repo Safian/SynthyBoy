@@ -1,12 +1,12 @@
 # Copyright (C) 2026 Safian Szabolcs
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""CHOICE LIST POPUP: the ONE native list component of the plugin.
+"""CHOICE LIST: the ONE native list component of the plugin.
 
-Generates the base host-popup list definitions (`nativeListTrigger`, `nativeListRow_426x62`,
-`nativeListPager_prev_213x62`, `nativeListPager_next_213x62`, `nativeListOverlay`) and their
-arrow artwork from shared style tokens (`components/colors.json`, `components/sizes.json`) and
-header-derived parameter indices (`components.native.host_params.host_params`). Every opener names the one popup
-`nativeListOverlay`: the host title of every list is the name of "Choice List Open".
+Generates the base list definitions (`nativeListTrigger`, `nativeListRow_426x50`, `nativeListPager_prev_213x56`, `nativeListPager_next_213x56`, `nativeListPanel`) and their
+arrow artwork from shared style tokens (`components/colors.json`, `components/sizes.json`) and header-derived parameter indices (`components.native.host_params.host_params`).
+The list is a PANEL of the page (the pattern of Open MPC, wrapper/popup.h): `nativeListPanel` is placed as the LAST component of every tab (`panel_instance`, the sync registry
+key `tab_instance`), shown while the plugin's "Choice List Open" flag is 1 (`IndexedEnabling/1/2/Parameter <flag>`); the plugin sets the flag when a list opens and writes it back
+to 0 when the list ends. The title of every list is the display text of "List Title"; an opener (`nativeListTrigger` or a `ListOpen` Button) only writes its handle.
 """
 import sys
 from pathlib import Path
@@ -19,7 +19,6 @@ from components.native.button.button import TRANSPARENT_HIT, semibold, write_tra
 from components.native.selector.selector import save_png_filter0
 from components.style import (
     argb as _argb,
-    focus_lost_actions,
     focus_ring_data,
     list_open_actions,
     toggle_actions,
@@ -38,10 +37,10 @@ COMPONENT_DIR = Path(__file__).resolve().parent
 IMG_DIR = COMPONENT_DIR / "img"
 
 TRIGGER_KEY = "nativeListTrigger"
-ROW_KEY = "nativeListRow_426x62"
-PAGER_PREV_KEY = "nativeListPager_prev_213x62"
-PAGER_NEXT_KEY = "nativeListPager_next_213x62"
-BASE_POPUP = "nativeListOverlay"
+ROW_KEY = "nativeListRow_426x50"
+PAGER_PREV_KEY = "nativeListPager_prev_213x56"
+PAGER_NEXT_KEY = "nativeListPager_next_213x56"
+PANEL = "nativeListPanel"
 
 ROW_ARROW_IMAGE = "native_list_row_arrow.png"
 BACK_ARROW_IMAGE = "native_list_back_arrow.png"
@@ -187,6 +186,7 @@ def render_sample():
     px, py, _, _ = _size("choice_list.pager_prev_arrow_rect")
     nx, ny, _, _ = _size("choice_list.pager_next_arrow_rect")
     pager_w = _size("choice_list.pager_width")
+    row_top = _size("choice_list.row_y") - _size("choice_list.drawer")[1]
     image = Image.new("RGBA", (drawer_w, drawer_h), _rgba("choice_list.panel"))
     pen = ImageDraw.Draw(image)
     font = semibold(_size("choice_list.preview_font"))
@@ -204,7 +204,7 @@ def render_sample():
         ("Spectral", False, True),
     )
     for idx, (label, current, opens) in enumerate(samples):
-        ry = 2 + idx * row_h
+        ry = row_top + idx * row_h
         fill = _rgba("text.value") if current else _rgba("text.icon", 215)
         pen.text((vx, ry + row_h // 2), label, fill=fill, font=font, anchor="lm")
         if opens:
@@ -224,7 +224,7 @@ def render_catalog(output_dir=IMG_DIR):
 
 
 def build_trigger_definition():
-    actions = list_open_actions(popup=BASE_POPUP)
+    actions = list_open_actions()
     return {
         "version": 2,
         "actions": actions,
@@ -282,8 +282,8 @@ def build_row_definition():
 
 def build_pager_definition(*, prev):
     pager_w = _size("choice_list.pager_width")
-    row_h = _size("choice_list.row_height")
-    full = (0, 0, pager_w, row_h)
+    pager_h = _size("choice_list.pager_height")
+    full = (0, 0, pager_w, pager_h)
     arrow_rect = _size("choice_list.pager_prev_arrow_rect" if prev else "choice_list.pager_next_arrow_rect")
     image = PAGER_PREV_IMAGE if prev else PAGER_NEXT_IMAGE
     return {
@@ -300,7 +300,7 @@ def build_pager_definition(*, prev):
     }
 
 
-def _popup_handles():
+def _handles():
     from components.native.host_params.host_params import parameters
 
     rows = _size("choice_list.rows")
@@ -310,6 +310,8 @@ def _popup_handles():
         "groups": "modBoardOffset (modboard::ListGroups)",
         "prev": "modBoardOffset (modboard::ListPrev)",
         "next": "modBoardOffset (modboard::ListNext)",
+        "close": "kListClose",
+        "listTitle": "kListTitle",
         "deeper": "kListState + liststate::kDeeperLevel",
         "hasPrev": "kListState + liststate::kHasPrev",
         "hasNext": "kListState + liststate::kHasNext",
@@ -330,9 +332,8 @@ def _popup_handles():
     return {k: resolved[v] for k, v in exprs.items()}
 
 
-def build_popup_definition():
-    h = _popup_handles()
-    screen_w, screen_h = _size("screen.width"), _size("screen.height")
+def _drawer_children(h):
+    """The drawer of the panel: ground, `Title Deeper`, `Back Arrow`, the ten rows and the two pager halves."""
     drawer_rect = _size("choice_list.drawer")
     _, _, drawer_w, _ = drawer_rect
     rows = _size("choice_list.rows")
@@ -340,22 +341,10 @@ def build_popup_definition():
     row_h = _size("choice_list.row_height")
     pager_y = _size("choice_list.pager_y")
     pager_w = _size("choice_list.pager_width")
+    pager_h = _size("choice_list.pager_height")
     deeper_gate = (f"IndexedEnabling/1/2/{h['deeper']}",)
 
     children = [
-        _component(
-            "overlay",
-            "MenuOverlay",
-            {
-                "version": 1,
-                "actions": focus_lost_actions(),
-                "withNumbers": False,
-                "handleName": "Data",
-            },
-            (0, 0, screen_w, screen_h),
-            [("Data", h["open"])],
-            focus="Yes",
-        ),
         _component(
             "panel",
             "Image",
@@ -424,13 +413,38 @@ def build_popup_definition():
                 name,
                 key,
                 {"version": 1, "handleName": "Data"},
-                (idx * pager_w, pager_y, pager_w, row_h),
+                (idx * pager_w, pager_y, pager_w, pager_h),
                 [("Data", f"FromGesture/{h[data_key]}")],
                 focus="Yes",
                 show="Hide",
                 gates=(f"IndexedEnabling/1/2/{h[gate_key]}",),
             )
         )
+    return children
+
+def build_panel_definition():
+    """`nativeListPanel`: behind everything a transparent full-screen Button that writes "List Close" (a tap beside the drawer), then the drawer ground, the title bar whose Label shows the
+    display text of "List Title", and the drawer (`_drawer_children`). All coordinates are the screen's: the instance (`panel_instance`) sits `choice_list.panel_tab_top` above its tab, so the
+    drawer, its title bar and its pager row lie inside the tab (the tab starts 110 px below the screen top and is 628 px high)."""
+    h = _handles()
+    screen_w, screen_h = _size("screen.width"), _size("screen.height")
+    children = [
+        _component("List Close", "Button", _tap_button_data(), (0, 0, screen_w, screen_h), [("Data", f"ResetOnGestureEnd/{h['close']}")]),
+        *_drawer_children(h),
+        _component(
+            "title bar",
+            "Image",
+            {"version": 2, "imageType": "Regular", "colour": _argb("choice_list.panel"), "image": ""},
+            _size("choice_list.title_bar"),
+        ),
+        _component(
+            "List Title",
+            "Label",
+            {"version": 1, "textStyle": _text_style("font.style.semibold"), "type": "Value", "handleName": "Data"},
+            _size("choice_list.title_rect"),
+            [("Data", h["listTitle"])],
+        ),
+    ]
     return {
         "version": 2,
         "actions": [],
@@ -439,6 +453,27 @@ def build_popup_definition():
         "disableCoarseDataWheel": False,
         "componentsData": children,
     }
+
+
+def panel_instance():
+    """The tab component that places the panel: the screen's size, `choice_list.panel_tab_top` above the tab, shown only while "Choice List Open" is 1 (`IndexedEnabling/1/2`,
+    `showWhenDataModelInvalid: Hide`). It maps `Data` to the flag (an instance without a mapped `Data` stays hidden whatever its gate says)."""
+    h = _handles()
+    screen_w, screen_h = _size("screen.width"), _size("screen.height")
+    return _component(
+        "List Panel",
+        PANEL,
+        {"version": 1, "handleName": "Data"},
+        (0, -_size("choice_list.panel_tab_top"), screen_w, screen_h),
+        [("Data", h["open"])],
+        show="Hide",
+        gates=(f"IndexedEnabling/1/2/{h['open']}",),
+    )
+
+
+def panel_gate():
+    """The skin key of the open flag (`Parameter N`): it has no `replacementStrings` entry (the host would quantise the flag to the steps of the entry)."""
+    return _handles()["open"]
 
 
 def build_skin_definitions(skins_dir=None):
@@ -451,7 +486,7 @@ def build_skin_definitions(skins_dir=None):
         ROW_KEY: build_row_definition(),
         PAGER_PREV_KEY: build_pager_definition(prev=True),
         PAGER_NEXT_KEY: build_pager_definition(prev=False),
-        BASE_POPUP: build_popup_definition(),
+        PANEL: build_panel_definition(),
     }
 
 

@@ -10,6 +10,8 @@ Registry entry: {"name", "module", "builders": ["function" or "function:ARG", ca
 "instances": [{"type": <definition key>, "expected": <module function(skin entry, index) -> the entry the component builds>, "in": ["skin/TUI.json"]}]}.
 "in" lists the skin files the hand-placed instances live in (read only; default: the target file).
 Kind "tabs" ("kind": "tabs", "target": "skin/TUI.json"): the builders return {tabName: tab}; each tab replaces the tab of that name in `pageData.tabs` (order kept, appended when new).
+Registry key "tab_instance" ({"build": "function", "gate": "function", "in": "skin/TUI.json"}): the component function `build()` returns an instance that is placed as the LAST component of every tab of the file
+(an earlier instance of the same type is removed first), and the `replacementStrings` entry of the key `gate()` returns is dropped (a host-quantised flag): the list panel (components/native/choice_list).
 Builders write their pictures into the `skins_dir` they get; only pictures whose pixels differ are copied into skin/.
 Only the registered keys of `componentDefinitions.localComponentDefinitions` are replaced (same list position, appended when new); the file is
 dumped with skin-format.py's own formatter, so every other byte stays. Instances placed by hand inside larger definitions are only checked.
@@ -202,6 +204,12 @@ def run(skin_dir, check, tmp):
             else:
                 shutil.copyfile(image, current)
                 wrote.append(image.name)
+    for entry, module, _, _ in generated(registry, tmp):
+        if "tab_instance" in entry:
+            target = skin_dir / Path(entry["tab_instance"]["in"]).name
+            if target not in targets:
+                targets[target] = (target.read_text(encoding="utf-8"), load_skin(target))
+            place_tab_instance(entry, module, targets[target][1])
     merged = registry.get("merged_definitions", {})
     owner = {}   # a generated definition lives in ONE file: the registered target; a stray copy of its key in another file is deleted
     for entry, _, built, _ in generated(registry, tmp):
@@ -226,6 +234,22 @@ def run(skin_dir, check, tmp):
             return 1, "\n".join(problems), "sync-skin: skin differs from the component generators; run python3 scripts/sync-skin-from-components.py\n"
         return 0, "sync-skin: skin matches the generators\n", ""
     return 0, "sync-skin: wrote " + (", ".join(wrote) if wrote else "nothing (already in sync)") + "\n", ""
+
+
+
+def place_tab_instance(entry, module, data):
+    """Registry key `tab_instance`: the instance as the last component of every tab of `data`, the `replacementStrings` entry of its gate handle dropped."""
+    spec = entry["tab_instance"]
+    instance = to_obj(getattr(module, spec["build"])())
+    kind = get(get(instance, "componentData"), "type")
+    page = get(data, "pageData")
+    for tab in get(page, "tabs"):
+        components = get(get(tab, "componentDefinition"), "componentsData")
+        components[:] = [item for item in components if get(get(item, "componentData"), "type") != kind]
+        components.append(copy.deepcopy(instance))
+    gate = getattr(module, spec["gate"])()
+    strings = get(page, "replacementStrings")
+    strings[:] = [item for item in strings if get(item, "key") != gate]
 
 
 def main():

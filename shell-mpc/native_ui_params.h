@@ -229,8 +229,6 @@ constexpr int currentBit (int row) noexcept
     return kLateBits + 2 * (row - modboard::kNineRows);
 }
 static_assert (kLateBits + kLateHandles <= 32, "the list flags are read from one 32 bit set");
-// Guard between ListOpen write and host blurring the primary FB for MenuOverlay (docs/dsp-knowledge/mpc-display.md: ~7.5x max 198.4 ms host commit gap).
-constexpr double kPopupOpenGuardMs = 1500.0;
 
 struct State
 {
@@ -282,7 +280,11 @@ constexpr int kFxCpu = kContentUndoRev + 1;
 // kOscWaveViewShown = exact 0/1, the radio group is on screen (the Osc root page shows a wavetable display); read-only.
 constexpr int kOscWaveView = kFxCpu + fxcpu::kHandles;
 constexpr int kOscWaveViewShown = kOscWaveView + 1;
-constexpr int kCount = kOscWaveViewShown + 1;
+// Appended (the in-page list panel): "List Close" (a skin Button writes 1 through ResetOnGestureEnd: the open list ends) and "List Title" (read-only: its display string is the title of the open list;
+// the value changes with every new title).
+constexpr int kListClose = kOscWaveViewShown + 1;
+constexpr int kListTitle = kListClose + 1;
+constexpr int kCount = kListTitle + 1;
 constexpr bool isFxCpuOffset (int offset) noexcept { return offset >= kFxCpu && offset < kFxCpu + fxcpu::kHandles; }
 constexpr bool isModLiveOffset (int offset) noexcept { return offset >= kModLive && offset < kPlayLfoRetrig; }
 constexpr bool isListCurrentOffset (int offset) noexcept { return offset >= kListCurrent && offset < kListMore; }
