@@ -121,7 +121,7 @@ def main() -> int:
         flag = " *" if e["max_spread_db"] > args.max_spread_db else ""
         print(f"{e['name']:28s} | {e['max_spread_db']:5.2f} | {sp_str} | {e['v127_low']:7.2f} | {e['v127_xl']:7.2f} | {e['chord_max']:6.2f}{flag}")
 
-    return 1 if over_spread else 0
+    return 1 if over_spread or over_chord else 0
 
 
 if __name__ == "__main__":
