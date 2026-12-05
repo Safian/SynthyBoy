@@ -773,9 +773,9 @@ def render_catalog(output_dir=None):
 
 
 # ---- The list cells of the skin (a face picture, the value as title, a caption and the invisible `list open` button that opens `nativeListOverlay`) ----
-def _list_cell_part(name, kind, data, rect, *, hw_focus="No", show="Show", bounds_type="Absolute"):
+def _list_cell_part(name, kind, data, rect, *, hw_focus="No", show="Show", bounds_type="Absolute", when_visible="Always"):
     return {"version": 2, "componentData": {"version": 1, "name": name, "type": kind, "data": data}, "handle remapping": {"version": 1, "map": []},
-            "bounds": {"version": 1, "acceptsHWFocus": hw_focus, "showWhenDataModelInvalid": show, "whenVisible": "Always", "boundsType": bounds_type, "bounds": rect}}
+            "bounds": {"version": 1, "acceptsHWFocus": hw_focus, "showWhenDataModelInvalid": show, "whenVisible": when_visible, "boundsType": bounds_type, "bounds": rect}}
 
 
 def _list_cell_label(name, height, colour, justification, case, kind, rect, text=None, handle="Data"):
@@ -787,22 +787,25 @@ def _list_cell_label(name, height, colour, justification, case, kind, rect, text
 
 
 def list_cell_definition(row):
-    """One list cell of `selector.skin_list_cells` (components/sizes.json): the face picture `image` at `face`, the value `title` (height, justification, rect), the `caption`
-    label (name, height, colour, case, rect; `caption_kind` Text (default, then `caption_text` is its text) / Name / Value on handle `caption_handle`, default Data) and the
-    button (`button_name` default "list open" on handle `button_handle` default ListOpen; `button_id` of `button_count`; `button` is its rect, null = the whole cell, proportional)."""
+    """One list cell of `selector.skin_list_cells` (components/sizes.json): the face picture `image` at `face` (`face_name` default "Selector face"), the value `title` (`title_name`
+    default "Title"; height, justification, rect), the `caption` label when the row has one (name, height, colour, case, rect; `caption_kind` Text (default, then `caption_text` is its
+    text) / Name / Value on handle `caption_handle`, default Data) and the button (`button_name` default "list open" on handle `button_handle` default ListOpen; `button_id` of
+    `button_count`; `button` is its rect, null = the whole cell, proportional). `focus` (a rect) puts a focus ring first; `background` (default "0") is the cell's ground colour."""
     overlay = [{"version": 1, "onAction": action, "handler": "Show Overlay", "handleName": "Data", "additionalData": "nativeListOverlay"} for action in ("Mouse Down", "Enter Pressed")]
-    clear = {"version": 1, "colour": "0", "image": ""}
+    clear = {"version": 1, "colour": row.get("background", "0"), "image": ""}
     button = {"version": 2, "onImage": "native_button_hit.png", "offImage": "native_button_hit.png", "buttonId": row["button_id"], "numButtonsInGroup": row["button_count"],
               "handleName": row.get("button_handle", "ListOpen"), "gestureBehaviour": "Instant"}
+    parts = []
+    if row.get("focus"):
+        parts.append(_list_cell_part("focus", "Focus", focus_ring_data(), row["focus"], when_visible="WhenFocussed"))
+    parts += [_list_cell_part(row.get("face_name", "Selector face"), "Image", {"version": 2, "imageType": "Regular", "colour": "0", "image": row["image"]}, row["face"]),
+              _list_cell_label(row.get("title_name", "Title"), row["title_height"], "ffeef1ff", row["title_justification"], "Original", "Value", row["title"])]
+    if "caption" in row:
+        parts.append(_list_cell_label(row["caption_name"], row["caption_height"], row["caption_colour"], "left verticallyCentred", row["caption_case"], row.get("caption_kind", "Text"),
+                                      row["caption"], row.get("caption_text"), handle=row.get("caption_handle", "Data")))
+    parts.append(_list_cell_part(row.get("button_name", "list open"), "Button", button, row["button"] or "0 0 1 1", hw_focus="Yes", show="Hide", bounds_type="Absolute" if row["button"] else "Proportional"))
     return {"version": 2, "actions": overlay, "backgroundData": {"version": 1, "focussed": dict(clear), "unfocussed": dict(clear)},
-            "ignoreMousePresses": False, "disableCoarseDataWheel": False,
-            "componentsData": [
-                _list_cell_part("Selector face", "Image", {"version": 2, "imageType": "Regular", "colour": "0", "image": row["image"]}, row["face"]),
-                _list_cell_label("Title", row["title_height"], "ffeef1ff", row["title_justification"], "Original", "Value", row["title"]),
-                _list_cell_label(row["caption_name"], row["caption_height"], row["caption_colour"], "left verticallyCentred", row["caption_case"], row.get("caption_kind", "Text"),
-                                 row["caption"], row.get("caption_text"), handle=row.get("caption_handle", "Data")),
-                _list_cell_part(row.get("button_name", "list open"), "Button", button, row["button"] or "0 0 1 1", hw_focus="Yes", show="Hide", bounds_type="Absolute" if row["button"] else "Proportional"),
-            ]}
+            "ignoreMousePresses": False, "disableCoarseDataWheel": False, "componentsData": parts}
 
 
 def list_cells(skins_dir, file):
