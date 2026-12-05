@@ -780,6 +780,15 @@
         "NativeInactive filterSelectorRoute_150x40": {"file": "defs_osc.json", "face": {"name": "Selector face", "image": "filter_selector_route_150x40_off.png", "rect": "0 0 150 40"}, "labels": [{"name": "Title", "height": 33.5, "colour": "ffababab", "justification": "horizontallyCentred verticallyCentred", "case": "Original", "kind": "Value", "handle": "Data", "rect": "4 0 142 40"}]},
         "NativeInactive playOscRouteHeader": {"file": "defs_play.json", "background": "00000000", "face": {"name": "Route face", "image": "play_route_face_64x40_disabled.png", "rect": "8 8 64 40"}, "labels": [{"name": "Value", "height": 20.0, "colour": "ffb9bdc9", "justification": "horizontallyCentred verticallyCentred", "case": "Original", "kind": "Value", "handle": "Data", "rect": "8 8 64 40"}]}
     },
+    "level.skin_stacked_dials": {
+        "masterNative_dial_bi_150x152": {"file": "defs_master.json", "size": [150, 152], "caption_height": 24, "polarity": "BiPolar"},
+        "masterNative_dial_uni_150x152": {"file": "defs_master.json", "size": [150, 152], "caption_height": 24, "polarity": "UniPolar"},
+        "masterNative_dial_bi_116x152": {"file": "defs_master.json", "size": [116, 152], "caption_height": 24, "polarity": "BiPolar"},
+        "masterNative_dial_uni_116x152": {"file": "defs_master.json", "size": [116, 152], "caption_height": 24, "polarity": "UniPolar"},
+        "masterNative_dial_bi_112x152": {"file": "defs_master.json", "size": [112, 152], "caption_height": 24, "polarity": "BiPolar"},
+        "voiceNativeDial": {"file": "defs_voice.json", "size": [116, 146], "caption_height": 20, "polarity": "UniPolar"},
+        "voiceNativeScaleEnv": {"file": "defs_voice.json", "size": [170, 132], "caption_height": 20, "polarity": "UniPolar"}
+    },
     "level.skin_strips": {"sizes": [40, 56, 60, 76, 90], "disabled": {"level": [40, 56, 60, 76], "pan": [40, 56, 60, 76]}, "inactive": {"level": [56, 60]}},
     "level.skin_dial_below_width": 130,
     "level.skin_step_level_diameter": 90,

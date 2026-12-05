@@ -1392,6 +1392,12 @@ def stacked_dial_definition(skins_dir, size, *, diameter, caption_height,
     return definition
 
 
+def stacked_dials(skins_dir, file):
+    """The stacked dials (caption above, 90 px knob, value below) of `level.skin_stacked_dials` that live in skin/`file`: {definition key: definition}; one row = size, caption height, polarity."""
+    return {key: stacked_dial_definition(skins_dir, tuple(row["size"]), diameter=_style_size("level.skin_step_level_diameter"), caption_height=row["caption_height"], polarity=row["polarity"])
+            for key, row in _style_size("level.skin_stacked_dials").items() if row["file"] == file}
+
+
 def _osc_dial_label(name, kind, handle, rect, em, justification, upper=False, disabled=False):
     from components.native.name_value.name_value import _label_component
     from components.style import host_font_height

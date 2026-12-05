@@ -503,6 +503,22 @@
       "target": "skin/defs_osc.json"
     },
     {
+      "name": "level_stacked_master",
+      "module": "components.native.level.level",
+      "builders": [
+        "stacked_dials:defs_master.json"
+      ],
+      "target": "skin/defs_master.json"
+    },
+    {
+      "name": "level_stacked_voice",
+      "module": "components.native.level.level",
+      "builders": [
+        "stacked_dials:defs_voice.json"
+      ],
+      "target": "skin/defs_voice.json"
+    },
+    {
       "name": "tabs",
       "kind": "tabs",
       "module": "components.native.tabs.tabs",
