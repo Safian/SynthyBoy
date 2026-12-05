@@ -311,6 +311,30 @@
       "target": "skin/defs_voice.json"
     },
     {
+      "name": "panel_blocks_master",
+      "module": "components.native.panel.panel",
+      "builders": [
+        "block_cards:defs_master.json"
+      ],
+      "target": "skin/defs_master.json"
+    },
+    {
+      "name": "panel_blocks_tuning",
+      "module": "components.native.panel.panel",
+      "builders": [
+        "block_cards:defs_tuning.json"
+      ],
+      "target": "skin/defs_tuning.json"
+    },
+    {
+      "name": "panel_blocks_voice",
+      "module": "components.native.panel.panel",
+      "builders": [
+        "block_cards:defs_voice.json"
+      ],
+      "target": "skin/defs_voice.json"
+    },
+    {
       "name": "tabs",
       "kind": "tabs",
       "module": "components.native.tabs.tabs",

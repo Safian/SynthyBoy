@@ -661,6 +661,19 @@
         "voiceHeaderLength": {"file": "defs_voice.json", "image": "hdr_length_200x40.png", "face": "0 0 200 40", "value": "120 0 80 40", "value_height": 16.0, "name": "8 0 112 40", "name_height": 12.0, "name_colour": "text.label", "name_justification": "left verticallyCentred", "name_type": "Name"},
         "voiceHeaderStepValue": {"file": "defs_voice.json", "image": "hdr_stepvalue_228x40.png", "face": "0 0 228 40", "value": "116 0 112 40", "value_height": 16.0, "name": "8 0 108 40", "name_height": 12.0, "name_colour": "text.label", "name_justification": "left verticallyCentred", "name_type": "Value"}
     },
+    "panel.skin_block_cards": {
+        "masterNativeBlock_output": {"file": "defs_master.json", "size": [756, 252], "title": "OUTPUT"},
+        "masterNativeBlock_pitch": {"file": "defs_master.json", "size": [500, 252], "title": "PITCH"},
+        "masterNativeBlock_voices": {"file": "defs_master.json", "size": [756, 294], "title": "VOICES"},
+        "masterNativeBlock_glide": {"file": "defs_master.json", "size": [500, 294], "title": "GLIDE"},
+        "masterNativeBlock_scale": {"file": "defs_tuning.json", "size": [1264, 130], "title": "SCALE"},
+        "masterNativeBlock_tuning": {"file": "defs_tuning.json", "size": [1264, 130], "title": "TUNING"},
+        "masterNativeBlock_mpe": {"file": "defs_tuning.json", "size": [1264, 278], "title": "MPE"},
+        "voiceNativeBlock_sequence": {"file": "defs_voice.json", "size": [1264, 296], "title": "SEQUENCE"},
+        "voiceNativeBlock_random": {"file": "defs_voice.json", "size": [500, 252], "title": "RANDOM"},
+        "voiceNativeBlock_scaling": {"file": "defs_voice.json", "size": [372, 252], "title": "SCALING"},
+        "voiceNativeBlock_targets": {"file": "defs_voice.json", "size": [376, 252], "title": "TARGETS"}
+    },
     "level.skin_strips": {"sizes": [40, 56, 60, 76, 90], "disabled": {"level": [40, 56, 60, 76], "pan": [40, 56, 60, 76]}, "inactive": {"level": [56, 60]}},
     "level.skin_dial_below_width": 130,
     "level.skin_step_level_diameter": 90,

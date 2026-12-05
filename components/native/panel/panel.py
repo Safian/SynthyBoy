@@ -100,6 +100,16 @@ def panel_definitions(panels, *, keyline=LINE_KIND):
     return definitions
 
 
+BLOCK_LINE_KIND = "masterNativeBlockKeyline"
+
+
+def block_cards(skins_dir, file):
+    """The titled block cards (`masterNativeBlock_*`, `voiceNativeBlock_*`) of `panel.skin_block_cards` (components/sizes.json) that live in skin/`file`:
+    {definition key: definition}; one row = size and title; the four edges use the keyline kind `masterNativeBlockKeyline` (declared by the Master page)."""
+    return {key: panel_definition(row["size"], row["title"], keyline=BLOCK_LINE_KIND)
+            for key, row in _style_size("panel.skin_block_cards").items() if row["file"] == file}
+
+
 def panel_entry(name, kind, rect, *, gates=(), model="Parameter 0"):
     """Place a panel on a tab. The Key 61 needs a valid model even for a passive component."""
     entry = _child(name, kind, rect)
