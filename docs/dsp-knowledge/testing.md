@@ -72,6 +72,7 @@ Checks that exist but no gate starts, run them by hand when their area changes (
 - A shell host test outside `accept.sh`: `cmake -S . -B build-shell -G Ninja -DSYNTHYBOY_BUILD_TESTS=ON -DSYNTHYBOY_BUILD_MPC_SHELL=ON -DMPC_SDK_DIR=$MPC_SDK && cmake --build build-shell -j4 && ctest --test-dir build-shell -LE slow -R _host`
   (the shell host tests are built by `all` there).
 - After a preset is edited, `content/presets/contentpack.json` and `content/presets/index.json` are edited with it and committed together (no generator: `python3 tools/contentpack/contentpack.py manifest --dir content/presets` rewrites the manifest from the directory, `index.json` is edited directly); `ctest -R factory_pack_verifies` and `preset_index_host` fail otherwise.
+- When a preset or the engine's level changes: `python3 scripts/level-presets.py --check` (build the tool with `scripts/core-test.sh synthyboy_preset_level`; about 5 s). It measures the single-note peak with the code of `output_stage_presets_sit_at_the_stock_level` (`tools/preset-level/preset_level.h`) and lists every preset more than 0.3 dB from -10 dBFS on the XL or the Key 61. `--apply` sets `master.volume` (XL) and the top-level `tierTrimDb` (Key 61, -6 .. +9 dB) of those presets only, then rebuild `index.json` and the manifest as above. `tools/preset-resave` keeps `tierTrimDb`.
 
 ## Compiled content publication
 

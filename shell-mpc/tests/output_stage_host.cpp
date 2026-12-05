@@ -405,6 +405,17 @@ int main()
         tv = 42.0f;
         check (! synthyboy_mpc::tierTrimDbFromPreset (preNone.data(), preNone.size(), tv) && tv == 42.0f, "preset: missing tierTrimDb leaves value untouched");
         check (! synthyboy_mpc::tierTrimDbFromPreset (nullptr, 0, tv), "preset: null data");
+        // tools/preset-resave: the core writer drops the member, presetTextWithTierTrimDb puts it back between "meta" and "state"; tools/preset-level sets it with the same call
+        const std::string bare = "{\"format\":\"synthyboy-preset\",\"version\":1,\"meta\":{\"name\":\"X\"},\"state\":{\"params\":{\"a\":1}}}";
+        const std::string withTrim = "{\"format\":\"synthyboy-preset\",\"version\":1,\"meta\":{\"name\":\"X\"},\"tierTrimDb\":-2.4,\"state\":{\"params\":{\"a\":1}}}";
+        tv = 0.0f;
+        synthyboy_mpc::tierTrimDbFromPreset (withTrim.data(), withTrim.size(), tv);
+        check (synthyboy_mpc::presetTextWithTierTrimDb (bare, tv) == withTrim, "resave round trip: the trim read from a preset is written back to the same text");
+        check (synthyboy_mpc::presetTextWithTierTrimDb (withTrim, -2.4f) == withTrim, "trim text: setting the value it has changes nothing");
+        check (synthyboy_mpc::presetTextWithTierTrimDb (withTrim, 0.0f) == bare, "trim text: a trim of 0 removes the member");
+        check (synthyboy_mpc::presetTextWithTierTrimDb (withTrim, 3.0f).find ("\"tierTrimDb\":3,") != std::string::npos && synthyboy_mpc::presetTextWithTierTrimDb (withTrim, 3.0f).find ("-2.4") == std::string::npos,
+               "trim text: an existing member is replaced, not repeated");
+        check (synthyboy_mpc::presetTextWithTierTrimDb (bare, 20.0f).find ("\"tierTrimDb\":9,") != std::string::npos, "trim text: clamped to +9 dB");
     }
     {
         ::setenv ("SYNTHYBOY_MPC_OUTPUT_LIMITER", "0", 1);
