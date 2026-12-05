@@ -7,7 +7,7 @@
   with the defect (a chirp's zero crossings fooled the granular loop test twice); the defect's
   effect must be at least 10x the threshold.
 - **Ratios are not proofs:** "RMS ratio < 0.97" depended on phases; prove silence with exact
-  zeros. (own_spectral_a_waiting_voice_is_silent, 2026-11-21)
+  zeros. (spectral_a_waiting_voice_is_silent, 2026-11-21)
 - **Read inside the render:** a test read 64 frames past its render end and was flaky with heap
   garbage; run suspicious tests with `MallocScribble=1`.
 - **Checksums:** `*-CHECKSUM` lines are compared before/after by the build worker; a change that
@@ -19,11 +19,11 @@
   code, new tests must fail) and phase B (all pass).
 - **Never memcmp a struct:** padding bytes hold heap garbage (voice_opt compared `VoiceCtl` with its 3 padding bytes and was red only after an unrelated layout change); compare the fields.
 - **A test that has never been built is not a test:** the agy branches of 2026-11-21 had a wrong include (`synthyboy/param_ids.h`) and a doubly declared member (`fx_oversampler.h`); both showed only in the first build.
-- **A TSan report is a real race:** the FX builder thread read the audio thread's slot module pointer (`FxPool::typeChanged` vs `FxChain::configureSlot`); it showed in 2 of 20 `stub_host` runs but in 5 of 5 of a test that re-sets the same FX type key while the audio thread processes. Hammer the control path in the test, do not wait for the flaky run. (test: `synthyboy_test_own_fx_worker_race`, 2026-11-21)
+- **A TSan report is a real race:** the FX builder thread read the audio thread's slot module pointer (`FxPool::typeChanged` vs `FxChain::configureSlot`); it showed in 2 of 20 `stub_host` runs but in 5 of 5 of a test that re-sets the same FX type key while the audio thread processes. Hammer the control path in the test, do not wait for the flaky run. (test: `synthyboy_test_fx_worker_race`, 2026-11-21)
 
-- **LFO loop migration:** To check continuity, compare the authored values immediately before and after the engine's jump. In the own engine the phase parameter sets the return position for Loop at point and the end of the held interval for Loop and hold. The stored shape editor loop marker is independent. Envelopes have no repeated interval. Source: `core/engine-own/env_lfo/lfo.h` (`LfoCore::advance` and `position`). Test: `core/tests/test_lfo_seam_migration.cpp`, including the first engine wrap after loading a legacy state. With both editor links enabled, verify the full-cycle endpoints and the internal return ordinate after editing either an overlapping or an independent endpoint.
+- **LFO loop migration:** To check continuity, compare the authored values immediately before and after the engine's jump. In the engine the phase parameter sets the return position for Loop at point and the end of the held interval for Loop and hold. The stored shape editor loop marker is independent. Envelopes have no repeated interval. Source: `core/engine/env_lfo/lfo.h` (`LfoCore::advance` and `position`). Test: `core/tests/test_lfo_seam_migration.cpp`, including the first engine wrap after loading a legacy state. With both editor links enabled, verify the full-cycle endpoints and the internal return ordinate after editing either an overlapping or an independent endpoint.
 
-- **Chorus phase-table bounds** (tested: `core/tests/test_own_chorus_lanes.cpp`, Apple arm64).
+- **Chorus phase-table bounds** (tested: `core/tests/test_chorus_lanes.cpp`, Apple arm64).
   Include large negative phases and non-finite values in the four-lane comparison.
   The scalar and vector sine helpers return zero for integral phases of magnitude
   at least 2²³ and for infinity, and propagate NaN before converting a table index.
@@ -38,7 +38,7 @@
 | on change (development loop) | only the tests of the changed area | `ctest --test-dir build-dev -R <regex> -j4` (areas below, `ctest --preset quick` for the quick set, 4 jobs); a Python test: `ctest -R synthyboy_py_<name>` or `python3 scripts/tests/run_py_test.py test_<name>.py`; a shell host test: `ctest -R <name>` in a build with `SYNTHYBOY_BUILD_MPC_SHELL=ON` | the person editing, once at the end of the task |
 | on merge | the tests of the files that changed (`git diff --name-only`), never the whole suite | as above | the coordinator |
 | CI (push or pull request to main or develop) | Ubuntu only: build with `SYNTHYBOY_BUILD_TESTS=ON`, `ctest -LE "slow|known_failing" -E ^synthyboy_py_ --parallel 4`, then after `pip install pillow numpy pypdf` every Python file as `ctest -R ^synthyboy_py_ -LE known_failing --parallel 4` (one entry per `scripts/tests/test_*.py`); no sanitizer job, no shell-mpc test, no ARM lane test | `.github/workflows/ci.yml` | GitHub |
-| before a push (on the maintainer's signal) | the full native run, `ctest --preset full` (4 jobs; core, tools, bench, `scripts/tests` as one entry per file, the `_full` entries, the slow gates `output_stage_presets`, `preset_sanity`, `preset_velocity_spread`, `own_voice_count_gain`); with `MPC_SDK` also `sh shell-mpc/accept.sh` (native build, host_sim, every shell host test plain, under ASan + UBSan and TSan, the release string proof, the ARM denormal check; its six build trees and 19 check groups run side by side, `--list` shows them) | by hand; nothing calls them automatically | the owner or the coordinator on the owner's signal |
+| before a push (on the maintainer's signal) | the full native run, `ctest --preset full` (4 jobs; core, tools, bench, `scripts/tests` as one entry per file, the `_full` entries, the slow gates `output_stage_presets`, `preset_sanity`, `preset_velocity_spread`, `voice_count_gain`); with `MPC_SDK` also `sh shell-mpc/accept.sh` (native build, host_sim, every shell host test plain, under ASan + UBSan and TSan, the release string proof, the ARM denormal check; its six build trees and 19 check groups run side by side, `--list` shows them) | by hand; nothing calls them automatically | the owner or the coordinator on the owner's signal |
 | device build | `scripts/build-mpc.sh`: native dump tool build (`build-native-<arch>/`), `gen-xpl-presets.py` and `check-xpl-set.py --expect-count`, Docker build per architecture, skin schema check of `skin/`, then `validate_synthyboy_skin.py` and the SDK `validate.py`; these start together where their inputs allow (Docker builds, xpl set and skin schema check; the two validators), any failure aborts before the package is produced; no ctest, no host test | `scripts/build-k61.sh`, `build-xl.sh` | whoever builds for a device |
 | install on a device | `validate_synthyboy_skin.py` (skip: `SYNTHYBOY_SKIP_SKIN_VALIDATION=1`), then the ssh install | `scripts/install-mpc-package.sh` | whoever installs |
 | release package | `validate_synthyboy_skin.py` on the plugin folder; no test gate in the script, the full run above comes first | `scripts/package-mpc-release.py` | the owner |
@@ -50,7 +50,7 @@ Label meaning in the core build: `slow` (about 5 s or more alone, left out of th
 
 Everything runs in parallel unless it measures time or needs a device. The commands above use 4 jobs (`CMakePresets.json` `jobs: 4`, `--parallel 4` in CI, `-j4` in the Safian machine limits; heavy commands go through `buildslot.sh`, at most 2 at once).
 Wall times of the two full runs on this Mac: `sh shell-mpc/accept.sh` `m-127`, the full native build and `ctest --preset full` `m-128` (`docs/measurements/measurements.csv`).
-- **Serial, and why**: a test with a wall clock or CPU time bound has the label `timing` and `RUN_SERIAL` (ctest runs it with nothing else running, so load from other tests cannot flip it): `own_filter_response`, `own_osc_displays`, `own_helper_thread`, `fxopt_hyper`, `fxopt_reverb_vintage`, `tier_bench_evict_flag`, and the split entries `<name>_timing` (`own_osc_types`, `own_filter_response_rates`, `fx_extra_b` (conv_real_fft, conv_ref), `formula`, each with a `_full_timing` twin where a `_full` entry exists). The other cases of those binaries run in parallel (`test_main.cpp`: `--only` / `--skip`; a new bound in one case: `synthyboy_add_test(... TIMING_CASES <case>)`). `ctest -L timing` runs just these. Device steps (`xl-ui-test`, the latency tools) are serial by the device lock.
+- **Serial, and why**: a test with a wall clock or CPU time bound has the label `timing` and `RUN_SERIAL` (ctest runs it with nothing else running, so load from other tests cannot flip it): `filter_response`, `osc_displays`, `helper_thread`, `fxopt_hyper`, `fxopt_reverb_vintage`, `tier_bench_evict_flag`, and the split entries `<name>_timing` (`osc_types`, `filter_response_rates`, `fx_extra_b` (conv_real_fft, conv_ref), `formula`, each with a `_full_timing` twin where a `_full` entry exists). The other cases of those binaries run in parallel (`test_main.cpp`: `--only` / `--skip`; a new bound in one case: `synthyboy_add_test(... TIMING_CASES <case>)`). `ctest -L timing` runs just these. Device steps (`xl-ui-test`, the latency tools) are serial by the device lock.
 - **No shared paths**: a test makes its scratch path with `sbtest::uniqueTempPath (tag)` (core), `mkdtemp` or a `$$` / pid name (shell tests, scripts); never a fixed `/tmp` name. The developer log of the plugin is `/tmp/synthyboy-dev.log` by default (the device tools read it); the environment variable `MPCKIT_LOG_FILE` (read once at start) gives a process its own file, `<file>.conf` is then its control file: every ctest entry and every `accept.sh` job that loads the plugin sets it (`SYNTHYBOY_MPC_PROFILE_REPORT` likewise). `build-mpc.sh` keeps one native tree per `--arch` value.
 - **Not parallel by construction**: two runs of the same `build-native-<arch>`, and the other `/tmp/synthyboy-*` diagnostic files the plugin writes (status, overlay switches).
 - Python: one ctest entry per file, `ctest -j4 -R ^synthyboy_py_`; a Python without Pillow / numpy / pypdf shows the affected files as `Not Run` (exit code 77 of `run_py_test.py`), CI installs them.
@@ -72,7 +72,7 @@ An empty hub returns an empty snapshot. After publication the renderer keeps its
 the next acquisition that advances it. The reader does one relaxed load and, when an update
 is pending, one acquire-release exchange. The publisher reclaims returned slots outside the
 audio callback. A generation travels with its own data and invalidates the instance's matrix
-and voice caches. Source: `core/engine-own/voice/own_content.h` and `core/engine-own/own_engine.cpp`.
+and voice caches. Source: `core/engine/voice/voice_content.h` and `core/engine/synth_engine.cpp`.
 
 The old eight-slot ring freed a live snapshot under rapid updates. On Mac arm64, ASan
 reported heap-use-after-free when a reader kept a snapshot through 16 publications. The
@@ -85,12 +85,12 @@ data race between the instances' audio callbacks.
 
 ### Decoded content hand over to the audio thread
 
-`OwnEngine::announceContent` (`core/engine-own/own_engine.cpp`) pins the newest `ContentSet` for a block. It is wait free: at most `kContentAnnounceTries` (3) attempts of
+`SynthEngine::announceContent` (`core/engine/synth_engine.cpp`) pins the newest `ContentSet` for a block. It is wait free: at most `kContentAnnounceTries` (3) attempts of
 read `current`, pin it in the hazard slot the audio thread does not use, read `current` again; the set read last stays pinned in the other slot, so a block whose every attempt lost against
 a publication keeps a valid set (one publication old) and tries again at the next block. The publisher (`publishContent`) stores `current`, then reads both slots and frees every set that is
 neither current nor pinned; the audio thread frees nothing. The slot of the older set is cleared after the period start tick, when every voice has rebound to the new set (before that
 the voices that are still bound to it keep it alive). The previous single announce slot looped `do { read; announce } while (changed)` without an upper bound (lock free, not wait free).
-Test: `core/tests/test_own_content_announce.cpp` (`own_content_announce_*`). A hook between the pin and the check lets the test make a publication win every attempt (the publisher thread
+Test: `core/tests/test_content_announce.cpp` (`content_announce_*`). A hook between the pin and the check lets the test make a publication win every attempt (the publisher thread
 completes two publications inside the window): the block makes 3 attempts and keeps its set, the set the engine holds is never marked freed, the audio thread makes no allocation
 and no free, and after the publisher stops one more publication leaves only the pinned and the current set alive. Mutations that the test fails: the publisher ignoring the two
 slots (`violations`, `live`), the attempt count raised to a million (the lose-every-attempt case no longer ends). Quick run 0.2 to 0.3 s per case, `SB_TEST_FULL=1` 3 to 5 s per case.
@@ -100,7 +100,7 @@ The reclaim of the voice rebind (a voice bound to a set that was replaced twice 
 ### Program change with content that is not ready
 
 `effSetProgram` used to decode the preset's content on the host's thread (`ContentSet::build`: a file wavetable read, decoded and FFT'd, its `.sbwt` cache written in the same call; samples with onsets and spectral analysis; SFZ
-instruments; impulses; built-in tables nobody built yet): 330 to 1213 ms in 4 of 15 Key 61 runs against 5 to 12 ms otherwise (m-120, m-121). Now `IEngine::contentReadyFor` (`own_engine.cpp`) says whether the state needs such work: any
+instruments; impulses; built-in tables nobody built yet): 330 to 1213 ms in 4 of 15 Key 61 runs against 5 to 12 ms otherwise (m-120, m-121). Now `IEngine::contentReadyFor` (`synth_engine.cpp`) says whether the state needs such work: any
 sample, instrument or impulse, a file table that is not resident in the `WavetableRegistry` (or whose morph spectrum is missing), a built-in table or spectrum that is not built. When it does, and the use is real-time (mains on, no
 `kVendorSynchronousLoads`), `applyProgramState` (`shell-mpc/synthyboy_mpc.cpp`) applies at once what the host and the project can see (the parameter mirror, the content of the state, the program number, so `effGetProgram`,
 `effGetProgramName` and `effGetChunk` answer the new program) and starts a job: `prepareStateContent` builds the built-in tables and the decoded `ContentSet` (spectra included) on the job's thread, then `finishProgramLoad` takes
@@ -110,31 +110,31 @@ edit (curve, undo step) during the wait makes the swap build the current content
 never by the thread that wanted the table. A preset whose content is ready (no file content, or the same table still resident) stays synchronous. Offline tools (`dump_mpc_chunks`, `chunk_load_host`) send
 `effVendorSpecific` with `kVendorSynchronousLoads` (`shell-mpc/vendor_calls.h`) once after `effOpen`; effSetChunk is always synchronous. Tests: `shell-mpc/tests/program_change_content_host.cpp` (a gate in the job holds the swap: the call
 returns in under a tenth of the synchronous build time of an equally cold 256-frame table; the audio before the swap is bit-identical to the previous preset continued; after the swap it is bit-identical to a synchronous load from the same voice
-state; two changes in a row apply only the second), `core/tests/test_own_content_prepare.cpp` (prepared off thread equals the usual load, bit for bit, with the Spectral analysis; what `contentReadyFor` calls not ready). Mutations (2026-12-04): the
+state; two changes in a row apply only the second), `core/tests/test_content_prepare.cpp` (prepared off thread equals the usual load, bit for bit, with the Spectral analysis; what `contentReadyFor` calls not ready). Mutations (2026-12-04): the
 background path forced off fails every (a) to (d) check; the serial comparison removed fails "the first change was dropped, not applied (applied 2, dropped 0)"; the spectral mask of `prepareStateContent` set to 0 fails the core test's analysis and
 bit-identity checks. What the oscillator should play until the swap is decided by ear on the device.
 
 ### Latency plan of the racks
 
 `FxChain::update` reports `configuredNow ()` true in its derivation path and, in its settled path (nothing in the derivation moved), only when the latency of the chain's own rack
-(`rackLatency (rackId, false)` and `(rackId, true)`, read after the modules' own `update`) differs from the one stored by the update before. `OwnEngine::process` derives the latency
+(`rackLatency (rackId, false)` and `(rackId, true)`, read after the modules' own `update`) differs from the one stored by the update before. `SynthEngine::process` derives the latency
 plan, the five compensation delays and the reported latency only when the mixer settings changed or a chain says so. A module latency can change with the content or the quality without a
 parameter changing; the modules that exist today (limiter look-ahead, the 2x oversampled distortion) change theirs only with a parameter or the oversampling key of the derivation, which the full
-pass sees, so the settled comparison is a guard that a future module cannot skip. Test: `core/tests/test_own_latency_plan.cpp`: two engines (`own::kOwnSavingLatencyKey` off derives the plan every
+pass sees, so the settled comparison is a guard that a future module cannot skip. Test: `core/tests/test_latency_plan.cpp`: two engines (`synth::kSavingLatencyKey` off derives the plan every
 period, as before) over a patch with a limiter in Main, an oversampled distortion in Bus 1 and a delay in Bus 2, at the three tiers, through parameter, quality, content, mixer, rack and preset
 changes: every block and every `latencySamples ()` is bit identical; 0 derivations in 200 steady blocks against 800 (a derivation per control period); a latency that moves without a
-parameter (`setRackLatencyOffsetForTest`) is picked up in one derivation and reported. Mutation: the settled path ignoring the comparison fails `own_latency_plan_a_latency_that_moves_without_a_parameter_is_picked_up`.
+parameter (`setRackLatencyOffsetForTest`) is picked up in one derivation and reported. Mutation: the settled path ignoring the comparison fails `latency_plan_a_latency_that_moves_without_a_parameter_is_picked_up`.
 
 ### Voice or effect class of a parameter (block snapshot)
 
-`OwnEngine::process` hands the voices a new epoch (they drop what they derived from the parameters) only when a changed key can be read by a voice. A key is effect only
-(`paramIsEffectOnly`, `core/engine-own/own_engine.cpp`) when its name has an effect prefix (the groups of the effect chain of `own_support.cpp`) **and** no voice read table
+`SynthEngine::process` hands the voices a new epoch (they drop what they derived from the parameters) only when a changed key can be read by a voice. A key is effect only
+(`paramIsEffectOnly`, `core/engine/synth_engine.cpp`) when its name has an effect prefix (the groups of the effect chain of `engine_support.cpp`) **and** no voice read table
 names its table position: every field of `ParamIndex` (the positions of every key the voice code, the matrix and the engine resolve once), the library oscillator keys (`libKeys`) and the
 noise filter key. A later voice parameter that is added to `ParamIndex` or `libKeys` with an effect looking name is therefore voice visible without touching a list. A key a voice reads by a
-lookup outside these tables is caught by the source scan: `own_param_snapshot_a_key_a_voice_reads_is_never_effect_only` takes every string literal of `core/engine-own/{voice,osc,matrix,env_lfo,dsp}`
-that is a parameter key (86 literals in 39 files) and requires it not to be effect only. Behaviour: `own_param_snapshot_effect_only_keys_*` moves each of the 691 effect only keys alone (a random and an
+lookup outside these tables is caught by the source scan: `param_snapshot_a_key_a_voice_reads_is_never_effect_only` takes every string literal of `core/engine/{voice,osc,matrix,env_lfo,dsp}`
+that is a parameter key (86 literals in 39 files) and requires it not to be effect only. Behaviour: `param_snapshot_effect_only_keys_*` moves each of the 691 effect only keys alone (a random and an
 extreme value) under two voice heavy patches (three unison oscillators with warps, sub, noise, two filters in series, free running / keyed / mono LFOs, eight slots, effects in all racks; and a mono legato
-portamento patch) at the three tiers, with notes started and stopped in between, and requires the engine that rebuilds the whole snapshot (`kOwnSavingParamDiff`) and the one that follows the changed keys
+portamento patch) at the three tiers, with notes started and stopped in between, and requires the engine that rebuilds the whole snapshot (`kSavingParamDiff`) and the one that follows the changed keys
 to be bit identical (quick: every 8th key, `SB_TEST_FULL=1`: every key). Mutations (2026-11-26): `osc3.warp.` added to the effect prefixes and the voice read exemption removed: the heavy poly patch
 mismatches at `osc3.warp.type` and the source scan names the four `osc3.warp.*` keys; with the exemption kept the same prefix change passes (the voice read tables protect it).
 
@@ -146,7 +146,7 @@ sessions share the machine, so every number has a few tens of percent of noise. 
 - **before -j2**: `ctest -j2` on the tree before the quick / full split: 1171 s real (sum of the test times 2172 s). That run included `release_scripts` (208 s, fails here) and the
   545 s parameter audit scan, which is no test any more.
 - **alone**: `ctest -j1` without the parameter audit scan, one test at a time (1099 s sum, 171 tests; of which 372 s `output_stage_presets`, 146 s `release_scripts`, 119 s `preset_sanity`,
-  98 s `own_voice_count_gain`).
+  98 s `voice_count_gain`).
 - Seven binaries were run again by hand alone with `SB_TEST_FULL=1` to get the time of the full coverage.
 
 Tests of 2 s or more (seconds; "alone, full" is the time of the coverage as it was before the split, "alone, quick" the time of the entry of `ctest -LE slow`):
@@ -154,45 +154,45 @@ Tests of 2 s or more (seconds; "alone, full" is the time of the coverage as it w
 | test | before -j2 | alone, full | alone, quick | result |
 |---|---|---|---|---|
 | synthyboy_test_output_stage_presets | 362.9 | 372.8 | same | Passed |
-| synthyboy_test_own_voice_opt | 340.9 | 327.6 | 20.0 | Passed |
+| synthyboy_test_voice_opt | 340.9 | 327.6 | 20.0 | Passed |
 | synthyboy_test_release_scripts | 207.7 | 145.7 | same | Failed |
 | synthyboy_preset_sanity | 150.2 | 118.6 | same | Passed |
-| synthyboy_test_own_voice_count_gain | 96.3 | 98.5 | same | Passed |
-| synthyboy_test_own_filter_savings | 68.8 | 71.9 | 3.8 | Passed |
-| synthyboy_test_own_osc_types | 37.0 | 36.3 | 10.8 | Passed |
-| synthyboy_test_own_fx | 25.4 | 25.1 | 15.0 | Passed |
+| synthyboy_test_voice_count_gain | 96.3 | 98.5 | same | Passed |
+| synthyboy_test_filter_savings | 68.8 | 71.9 | 3.8 | Passed |
+| synthyboy_test_osc_types | 37.0 | 36.3 | 10.8 | Passed |
+| synthyboy_test_fx | 25.4 | 25.1 | 15.0 | Passed |
 | synthyboy_tier_bench_evict_flag | 24.8 | 23.8 | same | Passed |
-| synthyboy_test_own_engine | 22.7 | 21.4 | 5.8 | Passed |
+| synthyboy_test_synth_engine | 22.7 | 21.4 | 5.8 | Passed |
 | synthyboy_test_filter_pair | 21.5 | 20.6 | same | Passed |
 | synthyboy_test_fxopt_reverb_vintage | 16.1 | 15.3 | same | Failed |
-| synthyboy_test_own_filter_response_rates | 15.2 | 14.9 | 5.8 | Passed |
-| synthyboy_test_own_param_snapshot | 13.9 | 12.9 | 2.2 | Passed |
+| synthyboy_test_filter_response_rates | 15.2 | 14.9 | 5.8 | Passed |
+| synthyboy_test_param_snapshot | 13.9 | 12.9 | 2.2 | Passed |
 | synthyboy_test_param_semantics | 11.6 | 13.6 | same | Passed |
-| synthyboy_test_own_lib_quantize_levels | 10.7 | 10.6 | same | Passed |
+| synthyboy_test_lib_quantize_levels | 10.7 | 10.6 | same | Passed |
 | synthyboy_test_rt | 8.8 | 10.1 | same | Passed |
 | synthyboy_test_spectral | 7.3 | 7.2 | same | Passed |
 | synthyboy_test_clap_content | 6.8 | 6.8 | same | Passed |
-| synthyboy_test_own_filter_response | 6.6 | 6.2 | same | Failed |
+| synthyboy_test_filter_response | 6.6 | 6.2 | same | Failed |
 | synthyboy_test_filters_extra | 6.4 | 6.5 | same | Passed |
-| synthyboy_test_own_note_storm | 5.0 | 5.3 | same | Passed |
-| synthyboy_test_own_voice | 4.9 | 4.9 | same | Passed |
+| synthyboy_test_note_storm | 5.0 | 5.3 | same | Passed |
+| synthyboy_test_voice | 4.9 | 4.9 | same | Passed |
 | synthyboy_test_fxopt_reverb_ref | 4.8 | 4.5 | same | Passed |
 | synthyboy_test_fxopt_hyper | 3.9 | 4.0 | same | Passed |
-| synthyboy_test_own_wt_osc_savings | 4.0 | 3.6 | same | Passed |
+| synthyboy_test_wt_osc_savings | 4.0 | 3.6 | same | Passed |
 | synthyboy_test_state | 4.0 | 4.0 | same | Passed |
-| synthyboy_test_own_fx_makeup | 3.6 | 3.5 | same | Passed |
+| synthyboy_test_fx_makeup | 3.6 | 3.5 | same | Passed |
 | synthyboy_test_fxopt_cpu_distortion | 3.5 | 3.4 | same | Passed |
 | synthyboy_test_threads | 3.5 | 3.1 | same | Passed |
 | synthyboy_fuzz_smoke | 3.4 | 3.0 | same | Passed |
-| synthyboy_test_own_alias_baseline | 3.3 | 3.4 | same | Passed |
-| synthyboy_test_own_profile | 3.0 | 3.1 | same | Passed |
-| synthyboy_test_own_wt_osc_shared_decim | 2.7 | 2.9 | same | Passed |
+| synthyboy_test_alias_baseline | 3.3 | 3.4 | same | Passed |
+| synthyboy_test_profile | 3.0 | 3.1 | same | Passed |
+| synthyboy_test_wt_osc_shared_decim | 2.7 | 2.9 | same | Passed |
 | synthyboy_test_spectral_add_harmonics | 2.8 | 2.8 | same | Passed |
 | synthyboy_test_state_content (was test_state_v3) | 2.7 | 2.4 | same | Passed |
-| synthyboy_test_own_fx_worker_race | 2.4 | 2.4 | same | Passed |
-| synthyboy_test_own_compressor_opt | 2.1 | 2.1 | same | Passed |
-| synthyboy_test_own_comb_pitch | 2.0 | 2.1 | same | Passed |
-| synthyboy_test_own_unison_cap | 2.1 | 1.7 | same | Passed |
+| synthyboy_test_fx_worker_race | 2.4 | 2.4 | same | Passed |
+| synthyboy_test_compressor_opt | 2.1 | 2.1 | same | Passed |
+| synthyboy_test_comb_pitch | 2.0 | 2.1 | same | Passed |
+| synthyboy_test_unison_cap | 2.1 | 1.7 | same | Passed |
 
 18 tests were over 10 s under -j2 and made 93 % of the sum (the owner counted 26 in a -j4 run, which inflates every time 2 to 3 times); the 125 tests under 2 s add up to 41 s.
 
@@ -202,31 +202,31 @@ Tests of 2 s or more (seconds; "alone, full" is the time of the coverage as it w
 - `synthyboy_test_fxopt_reverb_vintage` fails 3 of 3 runs alone on this VM: `vintage cpu ratio live / reference 0.875 .. 0.880 (model 0.65 ARM, 0.72 x86; limit 0.85)`.
   It is not a flaky test on this machine but a ratio the Xeon does not reach; the limit was not touched. It passed in the owner's runs on other x86 machines.
 
-- `synthyboy_test_own_filter_response` is borderline on this machine even alone: `worstMs < 5.0` (thread CPU time, best of 5) measured worst 4.79, 5.34 and 4.71 ms in three runs in a row,
+- `synthyboy_test_filter_response` is borderline on this machine even alone: `worstMs < 5.0` (thread CPU time, best of 5) measured worst 4.79, 5.34 and 4.71 ms in three runs in a row,
   and failed once in the `ctest -j2` run of the full set (the quick set passed 3 of 3). It has `RUN_SERIAL`, so load from other ctest jobs is not the cause; the limit was not touched.
 
 ### Where the time of the heavy binaries goes (seconds per case, alone, `SB_TEST_FULL=1`)
 
 | binary | case | s |
 |---|---|---|
-| own_voice_opt (328 s) | `matrix_zero_skip_gives_the_same_deltas_for_every_special_value` (full grid, 2 820 checks of the binary in total) | 219 |
+| voice_opt (328 s) | `matrix_zero_skip_gives_the_same_deltas_for_every_special_value` (full grid, 2 820 checks of the binary in total) | 219 |
 | | `ffloor_on_the_bits_is_std_floor_for_every_pattern` (2^32 patterns) | 28 |
 | | `ffloor_on_the_bits_is_the_form_before_for_every_pattern_with_flush_to_zero` (2^32) | 20 |
 | | `voice_opt_engine_factory_presets_are_bit_identical` | 17 |
 | | `voice_opt_engine_random_patches_are_bit_identical` | 10 |
 | | `voice_param_read_zero_test_on_the_bits_is_the_float_compare_for_every_pattern` (2^32) | 5.5 |
-| own_filter_savings (72 s) | `..._integer_compares_match_the_float_forms_on_all_bit_patterns` (2^32 sweep) | 65 |
+| filter_savings (72 s) | `..._integer_compares_match_the_float_forms_on_all_bit_patterns` (2^32 sweep) | 65 |
 | | `..._diode_ramp_stays_within_half_a_db_of_the_piece_loop` | 6.7 |
-| own_osc_types (36 s) | `own_render_osc_warp_bake_matches_the_live_warp` | 11 |
-| | `own_osc_warps_odd_even_and_filter` | 7.3 |
-| | `own_osc_spectral_morph_vectors`, `own_osc_xy_control_warp_axes`, `own_osc_xy_control_every_granular_axis` | 3.9, 2.1, 1.9 |
-| own_fx (25 s) | `fx_reverb_levels_and_tails_of_the_six_types`, `fx_svf_styles_2_to_5_vectors`, `fx_reverb_rt60_table_r1` | 6.8, 6.1, 3.5 |
-| own_engine (21 s) | `own_engine_is_finite_and_bounded_under_random_patches`, `own_engine_rt_sequence_is_finite`, `own_filters_stay_bounded` | 8.8, 6.8, 3.9 |
-| own_filter_response_rates (15 s) | `own_filter_response_every_model_at_96000_is_finite_and_fast` | 14.8 |
-| own_param_snapshot (13 s) | `own_param_snapshot_every_parameter_alone_high`, `..._low` | 8.2, 3.9 |
+| osc_types (36 s) | `render_osc_warp_bake_matches_the_live_warp` | 11 |
+| | `osc_warps_odd_even_and_filter` | 7.3 |
+| | `osc_spectral_morph_vectors`, `osc_xy_control_warp_axes`, `osc_xy_control_every_granular_axis` | 3.9, 2.1, 1.9 |
+| fx (25 s) | `fx_reverb_levels_and_tails_of_the_six_types`, `fx_svf_styles_2_to_5_vectors`, `fx_reverb_rt60_table_r1` | 6.8, 6.1, 3.5 |
+| engine (21 s) | `engine_is_finite_and_bounded_under_random_patches`, `engine_rt_sequence_is_finite`, `filters_stay_bounded` | 8.8, 6.8, 3.9 |
+| filter_response_rates (15 s) | `filter_response_every_model_at_96000_is_finite_and_fast` | 14.8 |
+| param_snapshot (13 s) | `param_snapshot_every_parameter_alone_high`, `..._low` | 8.2, 3.9 |
 
-Check counts of these binaries before the split (the printed `N check(s)`): own_voice_opt 2820, own_engine 3337, own_fx 9263, own_osc_types 4389, own_filter_savings 361827,
-own_param_snapshot 81, own_filter_response_rates 5359. With `SB_TEST_FULL=1` they print the same numbers after the split (see "Quick set and full set" below).
+Check counts of these binaries before the split (the printed `N check(s)`): voice_opt 2820, engine 3337, fx 9263, osc_types 4389, filter_savings 361827,
+param_snapshot 81, filter_response_rates 5359. With `SB_TEST_FULL=1` they print the same numbers after the split (see "Quick set and full set" below).
 
 ## `fxopt_vintage_speed` on x86-64 (2026-11-26, same VM): not a regression of the live reverb
 
@@ -259,7 +259,7 @@ per chunk hoist R1) of at most 0.85; its comment gives a model of 0.65 ARM / 0.7
   launcher. Measured with ccache 4.9.1: first build in an empty cache 136 s (33 % of the 402 compiles were hits already inside that build: the same source with the same flags is compiled
   for several targets), the same build again in a new, empty build directory 3.6 s. Use it when switching branches or build directories; it does not shorten the edit-compile-run loop of a
   single changed test file.
-- **The 5 slowest translation units** (compiled alone, `-ftime-report`; none is over 11 s, so there is no single file to split):   `core/engine-own/fx/fx_modules.cpp` 10.1 s, `core/tests/test_own_fx.cpp` 9.7 s, `bench/tier_bench.cpp` 8.6 s, `core/engine-own/voice/voice.cpp` 8.3 s,
+- **The 5 slowest translation units** (compiled alone, `-ftime-report`; none is over 11 s, so there is no single file to split):   `core/engine/fx/fx_modules.cpp` 10.1 s, `core/tests/test_fx.cpp` 9.7 s, `bench/tier_bench.cpp` 8.6 s, `core/engine/voice/voice.cpp` 8.3 s,
   `tools/param-audit/contexts.cpp` 7.5 s. In the three that were profiled, parsing (headers and templates) is 11 to 18 % of the time, optimisation and code generation 79 to 86 %.
 - **Unity build or precompiled headers would gain at most the parsing share** (10 to 18 % of the compile time of a file), so they are not worth the loss of isolation. Two cheaper facts:
   `core/tests/test_main.cpp` is compiled once per test executable, 128 times, 28 s of CPU in total (5 % of the compile time; ccache removes it); building it once as an object library would
@@ -282,7 +282,7 @@ ctest --preset full                                        # or: ctest --test-di
 
 - **`slow`** is on every test that takes more than about 5 s alone (26 tests, listed by `ctest -N -L slow`). `ctest -L slow` runs only those.
 - **`SB_TEST_FULL`** (environment, read by `sbtest::full ()` in `core/tests/test_runner.h`): unset, empty or `0` is the quick run, `1` the full run, for the seven binaries
-  `own_voice_opt`, `own_filter_savings`, `own_osc_types`, `own_fx`, `own_engine`, `own_param_snapshot`, `own_filter_response_rates`. A heavy case that runs reduced or not at all prints one line
+  `voice_opt`, `filter_savings`, `osc_types`, `fx`, `engine`, `param_snapshot`, `filter_response_rates`. A heavy case that runs reduced or not at all prints one line
   per reduction, never silently, and the summary counts them:
   ```
   [ SKIP-QUICK ] voice_opt random patches: reduced from 80 to 10 (140 check(s) not run), run with SB_TEST_FULL=1
@@ -293,30 +293,30 @@ ctest --preset full                                        # or: ctest --test-di
 
   | binary | before the split | `SB_TEST_FULL=1` | quick run | "not run" in the quick run | alone, full / quick (s) |
   |---|---|---|---|---|---|
-  | own_voice_opt | 2820 | 2820 | 1954 | 866 | 328 / 20 |
-  | own_engine | 3337 | 3337 | 3337 | 0 (the blocks per case are fewer) | 21 / 5.8 |
-  | own_fx | 9263 | 9263 | 8695 | 568 | 25 / 15 |
-  | own_osc_types | 4389 | 4389 | 3536 | 853 | 36 / 10.8 |
-  | own_filter_savings | 361827 | 361827 | 361827 | 0 (a strided 2^32 sweep) | 72 / 3.8 |
-  | own_param_snapshot | 81 | 81 | 81 | 0 (every 3rd parameter) | 13 / 2.2 |
-  | own_filter_response_rates | 5359 | 5359 | 1579 | 3780 | 15 / 5.8 |
+  | voice_opt | 2820 | 2820 | 1954 | 866 | 328 / 20 |
+  | engine | 3337 | 3337 | 3337 | 0 (the blocks per case are fewer) | 21 / 5.8 |
+  | fx | 9263 | 9263 | 8695 | 568 | 25 / 15 |
+  | osc_types | 4389 | 4389 | 3536 | 853 | 36 / 10.8 |
+  | filter_savings | 361827 | 361827 | 361827 | 0 (a strided 2^32 sweep) | 72 / 3.8 |
+  | param_snapshot | 81 | 81 | 81 | 0 (every 3rd parameter) | 13 / 2.2 |
+  | filter_response_rates | 5359 | 5359 | 1579 | 3780 | 15 / 5.8 |
 
   What the quick run does: a strided sample of the exhaustive 2^32 float sweeps (every 257th pattern and, as no stride may skip an off by one, the neighbourhood of the constants of the code
   under test and of every binade boundary; the one pattern mutation of `flushDenormal` and the one pattern mutation of `ffloorBits` of the overlap report are caught in the quick run), every
-  29th combination of the matrix grid, fewer random patches / presets / blocks, every Nth row of the reference tables, and five whole cases of `own_osc_types` left out. The quick run is a
+  29th combination of the matrix grid, fewer random patches / presets / blocks, every Nth row of the reference tables, and five whole cases of `osc_types` left out. The quick run is a
   development check, not a release gate: before a commit that changes DSP, run the area's full entries (below); a release runs `ctest` completely.
 - **A new heavy case**: use `sbtest::quickScaled (what, fullValue, quickValue, skippedChecks)` for an amount of work (it returns `fullValue` with `SB_TEST_FULL=1`, otherwise `quickValue`, and
   prints the line) or `if (sbtest::skipInQuick (what, skippedChecks, reason)) return;` at the top of a case; register the binary with `synthyboy_add_full_run (<target>)` in
   `core/tests/CMakeLists.txt`. `skippedChecks` is `full - quick` measured with `./<binary> <case>` with and without `SB_TEST_FULL=1`; the two sums must stay equal to the full count.
   Under a sanitizer or `SBTEST_INSTRUMENTED=1` the existing `sbtest::instrumented ()` reduction is still used first.
-- **Only the tests of a changed area**: `ctest --test-dir build -R <regex>`, with `-j4`. The quick entry only: anchor it, `-R '^synthyboy_test_own_voice_opt$'`; both entries: `-R own_voice_opt`.
-  Examples: filters `-R 'own_filter|own_diode|filters_extra|filter_pair'`, oscillators `-R 'own_osc|wt_osc|own_content_opt|own_lib_'`, effects `-R 'own_fx|fxopt|own_alias|own_compressor'`,
-  voice and matrix `-R 'own_voice|own_param_snapshot|own_engine'`. One case of one binary: `build/core/tests/synthyboy_test_own_voice_opt <part of the case name>` (add `SB_TEST_FULL=1` for the
+- **Only the tests of a changed area**: `ctest --test-dir build -R <regex>`, with `-j4`. The quick entry only: anchor it, `-R '^synthyboy_test_voice_opt$'`; both entries: `-R voice_opt`.
+  Examples: filters `-R 'filter|diode|filters_extra|filter_pair'`, oscillators `-R 'osc|wt_osc|content_opt|lib_'`, effects `-R 'fx|fxopt|alias|compressor'`,
+  voice and matrix `-R 'voice|param_snapshot|engine'`. One case of one binary: `build/core/tests/synthyboy_test_voice_opt <part of the case name>` (add `SB_TEST_FULL=1` for the
   full case).
-- **Timing-sensitive tests** (`own_filter_response`, `own_osc_displays`, `own_helper_thread`, `fxopt_hyper`, `fxopt_reverb_vintage`, `tier_bench_evict_flag`) have `RUN_SERIAL`: ctest never
+- **Timing-sensitive tests** (`filter_response`, `osc_displays`, `helper_thread`, `fxopt_hyper`, `fxopt_reverb_vintage`, `tier_bench_evict_flag`) have `RUN_SERIAL`: ctest never
   runs them next to another test, so `-j N` cannot make them fail; no limit was loosened. `tier_bench_evict_flag` has TIMEOUT 240 s (single run 24 s; it timed out at 120 s under `-j4`).
   `-j2` is the right width on the 4 vCPU development VM; `-j4` is what made tests of 5 to 25 s take 2 to 3 times longer.
-- **ASan / UBSan and TSan: `scripts/test-sanitizers.sh [asan|tsan|all]`** (`--help`; builds only the selected test targets in `build-asan` / `build-tsan` and runs them: ASan + UBSan on `threads`, `fuzz_smoke`, `own_fx_worker_race`, TSan on the two thread tests `threads` and `own_fx_worker_race`; `--regex` selects other tests, e.g. `--regex own_voice`; no CI job calls it, it is run by hand after a change in the thread or memory code). The instrumented binaries are 5 to 20 times slower and set `sbtest::instrumented ()`, which reduces the work of the
+- **ASan / UBSan and TSan: `scripts/test-sanitizers.sh [asan|tsan|all]`** (`--help`; builds only the selected test targets in `build-asan` / `build-tsan` and runs them: ASan + UBSan on `threads`, `fuzz_smoke`, `fx_worker_race`, TSan on the two thread tests `threads` and `fx_worker_race`; `--regex` selects other tests, e.g. `--regex voice`; no CI job calls it, it is run by hand after a change in the thread or memory code). The instrumented binaries are 5 to 20 times slower and set `sbtest::instrumented ()`, which reduces the work of the
   thread and engine tests by itself):
   ```sh
   cmake -S . -B build-asan -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo \
@@ -324,7 +324,7 @@ ctest --preset full                                        # or: ctest --test-di
   cmake --build build-asan && ctest --test-dir build-asan -j2 -LE slow --output-on-failure
   ```
   Run it on the changed area (`-R`), not on the whole set, while developing; the `_full` entries of the split binaries are the ones to run there before a release (they carry the label slow).
-  TSan: the same with `-fsanitize=thread`, `-R 'threads|own_fx_worker_race|own_helper_thread'`. On a Linux host with a high ASLR entropy the runtime needs `sudo sysctl vm.mmap_rnd_bits=28`.
+  TSan: the same with `-fsanitize=thread`, `-R 'threads|fx_worker_race|helper_thread'`. On a Linux host with a high ASLR entropy the runtime needs `sudo sysctl vm.mmap_rnd_bits=28`.
 
 ### Result after the split (2026-11-26, same VM, `ctest -j2`)
 
@@ -332,6 +332,6 @@ ctest --preset full                                        # or: ctest --test-di
   the 6 that carried the label then left out) added up to 967 s (under -j2, so about 480 s wall at the best).
 - Full set (`ctest -j2`, 179 tests, the 7 `_full` entries included): 1160 s wall against 1171 s before the split; the full set does the same work as before plus the quick entries of the
   seven binaries (about 70 s of test time), so it is not shorter; what changed is that most of it no longer has to run in the development loop. 174 of 179 pass; the 5 failures are the known
-  machine reasons above (`fxopt_reverb_vintage`, `own_filter_response` once, `release_scripts`) and two entries that no longer exist.
+  machine reasons above (`fxopt_reverb_vintage`, `filter_response` once, `release_scripts`) and two entries that no longer exist.
   The `_full` entries print exactly the check counts of before the split (2820, 3337, 9263, 4389, 361827, 81, 5359).
 - `ctest -LE audit` leaves out the audit test (`param_semantics`); the CI job runs `ctest -LE slow`.

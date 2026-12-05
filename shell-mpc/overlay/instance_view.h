@@ -33,7 +33,7 @@
 #include "../native_play_osc.h"
 #include "../native_voice_controls.h"
 
-namespace synthyboy { namespace own { struct ContentSet; } }
+namespace synthyboy { namespace synth { struct ContentSet; } }
 namespace synthyboy_mpc::nativeui::lfodetail { struct State; }
 namespace synthyboy_mpc::nativeui::lfopick { struct State; }
 namespace synthyboy_mpc::nativeui::oscdetail { struct State; }
@@ -44,7 +44,7 @@ namespace synthyboy_mpc { namespace overlay {
 struct OscContentSnapshot
 {
     std::shared_ptr<const synthyboy::StateContent> state;
-    std::shared_ptr<const synthyboy::own::ContentSet> prepared;
+    std::shared_ptr<const synthyboy::synth::ContentSet> prepared;
 };
 
 /** One plugin instance as the overlay sees it: the generic half is mpckit::IInstance (kit/instance.h: param, writeParam, sampleRate, bpm, setQGroup, setQVirtual, takeQVirtual, qWriteCount, qStatus, setUiFullOpen,

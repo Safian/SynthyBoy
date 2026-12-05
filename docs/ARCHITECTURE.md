@@ -1,6 +1,6 @@
 # SynthyBoy – architecture
 
-SynthyBoy is a wavetable synthesizer with its own engine (`core/engine-own`), released under **AGPL-3.0-or-later**. It ships as a VST2 plugin for standalone Akai MPC hardware (`shell-mpc/`); the shell and the display layer are described in [MPC.md](MPC.md).
+SynthyBoy is a wavetable synthesizer with its own engine (`core/engine`), released under **AGPL-3.0-or-later**. It ships as a VST2 plugin for standalone Akai MPC hardware (`shell-mpc/`); the shell and the display layer are described in [MPC.md](MPC.md).
 Items marked **(unverified)** are assumptions that must be checked before they are relied on; items marked **** are decisions that belong to the project owner.
 
 ## 1. Requirements that shape everything
@@ -28,7 +28,7 @@ Items marked **(unverified)** are assumptions that must be checked before they a
 core/                  synthyboy_core   static lib, C++17, no OS API, no globals
   include/synthyboy/   Engine interface, ParamInfo, StateIO, Quality, events, EngineCaps, ContentStore (public API)
   src/                 params (the key table, see docs/params.json), state (JSON, versioned, v6), content section, content store, engine glue
-  engine-own/          our engine (the only engine)
+  engine/          our engine (the only engine)
   tuning/              .scl / .kbm / .tun parsers, 128-key table, the MTS-ESP seam (ITuningSource; the library is not linked)
   formula/             wavetable formula compiler (bytecode) and frame renderer (grammar: formula/GRAMMAR.md)
   shapes/              custom LFO shapes and the velocity / note curves (point lists, baked tables)
@@ -95,7 +95,7 @@ Numbers in the Low/Medium columns are **targets, not claims**: nothing is promis
 
 ### 3.8 Engines and capability bits
 
-One engine sits behind `IEngine` (`createEngine (EngineKind::own)`). Since state version 3 the parameter table is larger than what an engine can play, so an engine reports what it implements: `IEngine::capabilities ()` returns an `EngineCapsMask` (`core/include/synthyboy/engine_caps.h`, 26 bits, one per area of the work packages: event contract, macros 5 .. 8, LFO 9 / 10, extra mod sources, aux source, LFO options, envelope beat units, curves, custom LFO shapes, key / scale, tuning, MPE, oscillator mapping, sample oscillator, user wavetable, second warp slot, mixer graph (buses, DIRECT), FX racks, filter extras, filter models, the new effects, reverb force). `requiredCaps (paramIndex)` / `requiredCapsForValue` say which bits a key or a choice entry needs; `supportsParam` is false and the UI dims the control while a bit is missing. **A bit is set only together with a test that renders the key off and on and asserts a measurable difference.** `engine-own` is the sole engine behind `IEngine`.
+One engine sits behind `IEngine` (`createEngine ()`). Since state version 3 the parameter table is larger than what an engine can play, so an engine reports what it implements: `IEngine::capabilities ()` returns an `EngineCapsMask` (`core/include/synthyboy/engine_caps.h`, 26 bits, one per area of the work packages: event contract, macros 5 .. 8, LFO 9 / 10, extra mod sources, aux source, LFO options, envelope beat units, curves, custom LFO shapes, key / scale, tuning, MPE, oscillator mapping, sample oscillator, user wavetable, second warp slot, mixer graph (buses, DIRECT), FX racks, filter extras, filter models, the new effects, reverb force). `requiredCaps (paramIndex)` / `requiredCapsForValue` say which bits a key or a choice entry needs; `supportsParam` is false and the UI dims the control while a bit is missing. **A bit is set only together with a test that renders the key off and on and asserts a measurable difference.** `engine` is the sole engine behind `IEngine`.
 
 - **Caps of a tier** (`Quality`): voices, unison, oversampling, interpolation, `fxMask` (bits 0 .. 15, one per effect module; see `docs/QUALITY.md` for tier caps and the tier-low FX budget), and `realtime` (default false = offline, deterministic: the audio block that posts a Convolve rebuild waits for the builder thread and takes the result over in that very block; true = live, the audio thread never waits). The shells set it from the host (live playback true, an offline bounce false). Tier numbers: section 3.6, `docs/QUALITY.md`.
 - **Content store** (`content_store.h`): `IContentStore::readFile (ContentFileRef, bytes)` checks the SHA-256 of a reference; `MemoryContentStore` (tests, static builds) and `DirectoryContentStore` (`<root>/<pack>/<file>`). `IEngine::setContent (StateContent)` / `setContentStore ()` run on the message thread: the files are decoded there into a snapshot that the audio thread takes over through an atomic pointer without a lock; retired snapshots are freed by the message thread only (tested under the counting `operator new` and ThreadSanitizer).

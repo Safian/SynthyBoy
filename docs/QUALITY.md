@@ -16,16 +16,16 @@ What each tier does with the new modules (`qualityForTier`, `core/include/synthy
 
 | Module | low (Key 61) | medium (between) | high (XL) | Test |
 |--------|-----------------|----------------|----------------|------|
-| Voices / unison per oscillator | 8 / 4 | 16 / 8 | 32 / 16 | `test_engine`, `test_own_engine` |
-| Oversampling, wavetable interpolation | 1x, linear | 2x, linear | 2x, spectral | `test_own_alias_baseline` |
+| Voices / unison per oscillator | 8 / 4 | 16 / 8 | 32 / 16 | `test_engine`, `test_synth_engine` |
+| Oversampling, wavetable interpolation | 1x, linear | 2x, linear | 2x, spectral | `test_alias_baseline` |
 | Sample oscillator | 4-tap, oversampling 1 | 8-tap | 16-tap with mip blending | `synthyboy_test_sample_osc` |
-| Filter models (27 models, classic + wavetable-synth class) | runs | runs | runs | `test_own_engine`, `synthyboy_test_filters_extra` |
-| Buses, DIRECT, FX racks | runs | runs | runs | `test_own_engine` |
-| Reverb, flanger | bypassed | runs | runs | `test_own_convolve_bypass`, `test_own_fx` |
-| Hyper / Dimension | bypassed | runs | runs | `test_own_engine`, `synthyboy_test_fx_extra_a` |
-| Bode (frequency shifter) | bypassed | runs | runs | `test_own_engine`, `synthyboy_test_fx_extra_b` |
-| Convolve (partitioned FFT) | bypassed | runs | runs | `test_own_engine`, `synthyboy_test_fx_extra_b` |
-| Utility, splitters | runs | runs | runs | `test_own_engine` |
+| Filter models (27 models, classic + wavetable-synth class) | runs | runs | runs | `test_synth_engine`, `synthyboy_test_filters_extra` |
+| Buses, DIRECT, FX racks | runs | runs | runs | `test_synth_engine` |
+| Reverb, flanger | bypassed | runs | runs | `test_convolve_bypass`, `test_fx` |
+| Hyper / Dimension | bypassed | runs | runs | `test_synth_engine`, `synthyboy_test_fx_extra_a` |
+| Bode (frequency shifter) | bypassed | runs | runs | `test_synth_engine`, `synthyboy_test_fx_extra_b` |
+| Convolve (partitioned FFT) | bypassed | runs | runs | `test_synth_engine`, `synthyboy_test_fx_extra_b` |
+| Utility, splitters | runs | runs | runs | `test_synth_engine` |
 | Tuning, key scale, MPE, curves, custom LFO shapes, oscillator mapping | no tier dependence | | | `test_engine` |
 
 Measured behaviour of the tiers on the factory presets: see `docs/MPC.md` ("Sound differences at tier low" and "Quality profile per device") for the current 184-preset loudness and CPU measurements across Key 61 (`low`, unison cap 3) and MPC XL (`high,voices=16,control=economy`).

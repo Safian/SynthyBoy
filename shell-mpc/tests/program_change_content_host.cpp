@@ -95,7 +95,7 @@ struct Rig
         e->dispatcher (e, effSetSampleRate, 0, 0, nullptr, 44100.0f);
         e->dispatcher (e, effSetBlockSize, 0, 128, nullptr, 0.0f);
         e->dispatcher (e, effMainsChanged, 0, 1, nullptr, 0.0f);
-        synthyboy::own::WavetableRegistry::instance().setCacheDirectory (dir + "/wtcache");
+        synthyboy::synth::WavetableRegistry::instance().setCacheDirectory (dir + "/wtcache");
         store = std::make_unique<synthyboy::UserContentStore> (dir);
         inst->contentStore = std::make_unique<synthyboy::UserContentStore> (dir);
         inst->engine->setContentStore (inst->contentStore.get());

@@ -103,7 +103,7 @@ struct Panels
 
 // the sync of the effects: 0 Free (Hz), 1 Tempo, 2 Tempo dotted, 3 Tempo triplet
 constexpr uint32_t kSyncFree = 1u << 0, kSyncTempo = (1u << 1) | (1u << 2) | (1u << 3);
-// the styles of the Delay (delay.style: 0 Mono, 1 Stereo, 2 Ping pong, 3 Mid ping pong, 4 Tap->Delay): every style but Mono reads the second time (core/engine-own/fx/fx_effects.h: the right side of Mono uses the left time)
+// the styles of the Delay (delay.style: 0 Mono, 1 Stereo, 2 Ping pong, 3 Mid ping pong, 4 Tap->Delay): every style but Mono reads the second time (core/engine/fx/fx_effects.h: the right side of Mono uses the left time)
 constexpr uint32_t kStyleSecondTime = (1u << 1) | (1u << 2) | (1u << 3) | (1u << 4);
 
 namespace dsl {

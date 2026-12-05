@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
 // A profile is the engine's quality spelled out setting by setting: the polyphony cap, the unison cap, the interpolation of the sample oscillators, the effects that may run
-// and the four economy groups of the own engine (core/include/synthyboy/quality.h, EconomyFlags). It is written as a text, a base and changes to it:
+// and the four economy groups of the engine (core/include/synthyboy/quality.h, EconomyFlags). It is written as a text, a base and changes to it:
 //
 //     low | medium | high [, voices=1..32] [, unison=1..16] [, warp=2x|4x] [, morph=half|full] [, math=fast|exact] [, control=economy|full] [, start=stagger|off] [, fx=low|all] [, samples=low|medium|high] [, startbudget=100..10000]
 //

@@ -55,7 +55,7 @@ c++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Wshadow -Werror \
     ${neon_defs[@]+"${neon_defs[@]}"} \
     -I "${shell_dir}" \
     -I "${repo_root}/core/include" \
-    -I "${repo_root}/core/engine-own" \
+    -I "${repo_root}/core/engine" \
     "${script_dir}/arm_denormal_check.cpp" \
     -o "${tmp_dir}/arm_denormal_check"
 
@@ -85,21 +85,21 @@ if [[ "${cross_check}" == 1 ]]; then
     if command -v arm-linux-gnueabihf-g++ >/dev/null 2>&1; then
         arm-linux-gnueabihf-g++ -std=c++17 -O2 -march=armv7-a -mfpu=neon -mfloat-abi=hard -static \
             -Wall -Wextra -Wpedantic -Wshadow -Werror \
-            -I "${shell_dir}" -I "${repo_root}/core/include" -I "${repo_root}/core/engine-own" \
+            -I "${shell_dir}" -I "${repo_root}/core/include" -I "${repo_root}/core/engine" \
             "${script_dir}/arm_denormal_check.cpp" -o "${tmp_dir}/arm_denormal_check_arm32"
         echo "Built static ARM32 binary: ${tmp_dir}/arm_denormal_check_arm32"
     else
         echo "arm-linux-gnueabihf-g++ not installed; reproducible Key 61 (ARM32) static build command:"
-        echo "  arm-linux-gnueabihf-g++ -std=c++17 -O2 -march=armv7-a -mfpu=neon -mfloat-abi=hard -static -Wall -Wextra -Wpedantic -Werror -I shell-mpc -I core/include -I core/engine-own shell-mpc/tests/arm_denormal_check.cpp -o arm_denormal_check_arm32"
+        echo "  arm-linux-gnueabihf-g++ -std=c++17 -O2 -march=armv7-a -mfpu=neon -mfloat-abi=hard -static -Wall -Wextra -Wpedantic -Werror -I shell-mpc -I core/include -I core/engine shell-mpc/tests/arm_denormal_check.cpp -o arm_denormal_check_arm32"
     fi
     if command -v aarch64-linux-gnu-g++ >/dev/null 2>&1; then
         aarch64-linux-gnu-g++ -std=c++17 -O2 -march=armv8-a -static \
             -Wall -Wextra -Wpedantic -Wshadow -Werror \
-            -I "${shell_dir}" -I "${repo_root}/core/include" -I "${repo_root}/core/engine-own" \
+            -I "${shell_dir}" -I "${repo_root}/core/include" -I "${repo_root}/core/engine" \
             "${script_dir}/arm_denormal_check.cpp" -o "${tmp_dir}/arm_denormal_check_arm64"
         echo "Built static AArch64 binary: ${tmp_dir}/arm_denormal_check_arm64"
     else
         echo "aarch64-linux-gnu-g++ not installed; reproducible MPC XL (AArch64) static build command:"
-        echo "  aarch64-linux-gnu-g++ -std=c++17 -O2 -march=armv8-a -static -Wall -Wextra -Wpedantic -Werror -I shell-mpc -I core/include -I core/engine-own shell-mpc/tests/arm_denormal_check.cpp -o arm_denormal_check_arm64"
+        echo "  aarch64-linux-gnu-g++ -std=c++17 -O2 -march=armv8-a -static -Wall -Wextra -Wpedantic -Werror -I shell-mpc -I core/include -I core/engine shell-mpc/tests/arm_denormal_check.cpp -o arm_denormal_check_arm64"
     fi
 fi

@@ -40,9 +40,9 @@ const char* const fields[] = { "lower_threshold", "upper_threshold", "lower_rati
 std::string bandKey (int b, int f) { return std::string ("compressor.") + bands[b] + "." + fields[f]; }
 std::vector<float> moduleRender (const std::vector<float>& base, const std::vector<float>& delta)
 {
-    auto m = own::makeFxModule (1);
+    auto m = synth::makeFxModule (1);
     m->prepare (48000.0, 128);
-    own::FxFrame frame;
+    synth::FxFrame frame;
     frame.sampleRate = 48000.0;
     m->configure (frame, base.data(), delta.data());
     std::vector<float> l (8192), r (8192);
@@ -63,7 +63,7 @@ double difference (const std::vector<float>& a, const std::vector<float>& b)
 }
 std::unique_ptr<IEngine> patch (bool enabled)
 {
-    auto e = createOwnEngine();
+    auto e = createSynthEngine();
     Quality q = qualityForTier (Tier::high);
     e->prepare (48000, 128, q);
     set (*e, "osc1.on", 1); set (*e, "osc2.on", 0); set (*e, "osc3.on", 0);

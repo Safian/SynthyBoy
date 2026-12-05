@@ -1,4 +1,4 @@
-// SynthyBoy - own engine tests: the integer NEON compares of dsp/neon_cmp.h give the masks of the float compares, for every input.
+// SynthyBoy - engine tests: the integer NEON compares of dsp/neon_cmp.h give the masks of the float compares, for every input.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
@@ -246,8 +246,8 @@ TEST (neon_flush_of_tiny_values_equals_flush_denormal)
 TEST (runaway_test_and_limit_of_the_extra_filter_unit_equal_the_scalar_loops)
 {
     // FilterUnit::process (): simd::allAbsBelow (200) against the scalar runaway loop, and, where it passes, simd::clampTo against std::clamp (x * 1, -16, 16)
-    using synthyboy::own::simd::allAbsBelow;
-    using synthyboy::own::simd::clampTo;
+    using synthyboy::synth::simd::allAbsBelow;
+    using synthyboy::synth::simd::clampTo;
     Rng r (17);
     const float specials[] = { std::numeric_limits<float>::quiet_NaN(), -std::numeric_limits<float>::quiet_NaN(), INFINITY, -INFINITY, 200.0f, -200.0f,
                                std::nextafter (200.0f, 0.0f), -std::nextafter (200.0f, 0.0f), std::nextafter (200.0f, 1000.0f), 16.0f, -16.0f,

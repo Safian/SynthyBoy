@@ -10,7 +10,7 @@
 // channels share 70 % of their power, `indep`: independent channels, `mono`: the same in both; `chord`: a triad of sawtooth waves instead) in control periods; the output is
 // the power gain of the last 6 s in dB, and the correlation of the output with the input (the mean of both channels), one line per job:
 //   MODULE GAIN_DB CORRELATION MODEL_DB STEADY WIDE   (the last two: the program descriptor of the meter, input power weighted)
-// MODEL_DB is the power gain that the engine's makeup model (core/engine-own/fx/fx_makeup.h, FxModule::makeupPower, fed by a ProgramMeter on the same input) predicts, input power weighted
+// MODEL_DB is the power gain that the engine's makeup model (core/engine/fx/fx_makeup.h, FxModule::makeupPower, fed by a ProgramMeter on the same input) predicts, input power weighted
 // over the measured window, 0 for a module without a model. `input=FILE` plays a raw 32 bit float stereo render (interleaved, looped) instead of a synthetic program.
 
 #include <cmath>
@@ -28,7 +28,7 @@
 #include "synthyboy/params.h"
 
 using namespace synthyboy;
-using namespace synthyboy::own;
+using namespace synthyboy::synth;
 
 namespace
 {
@@ -47,7 +47,7 @@ struct Rng
 /** spec=LO:HI:E (noise with power per Hz ~ f^E between LO and HI Hz instead of the standard program): the programs of the regression of the makeup models. */
 struct SpecSpec { double lo = 30.0, hi = 12000.0, exponent = -1.5; };
 
-/** The calibration program: noise whose power per Hz falls with f^-1.5 from 30 Hz to 12 kHz (the program of core/engine-own/fx/fx_makeup.h), made by shaping the spectrum of white
+/** The calibration program: noise whose power per Hz falls with f^-1.5 from 30 Hz to 12 kHz (the program of core/engine/fx/fx_makeup.h), made by shaping the spectrum of white
     noise with an FFT, 2^19 samples long and run as a loop. Two of them (`left`, `right`) mixed to the channel correlation of the job. */
 struct Program
 {

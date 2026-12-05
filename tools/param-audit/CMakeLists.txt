@@ -1,5 +1,5 @@
 # SynthyBoy - param-audit: the parameter effect audit. Added by the top level CMakeLists.txt when SYNTHYBOY_BUILD_TESTS and
-# the tests are part of the build (the own engine is the engine under test).
+# the tests are part of the build (the engine is the engine under test).
 # Copyright (C) 2026 Safian Szabolcs
 # SPDX-License-Identifier: AGPL-3.0-or-later
 

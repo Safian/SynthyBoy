@@ -1,4 +1,4 @@
-// SynthyBoy - core tests: the engines under test (the own engine) and their expectations.
+// SynthyBoy - core tests: the engines under test (the engine) and their expectations.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #pragma once
@@ -10,7 +10,7 @@
 
 namespace sbtest
 {
-/** One engine under test. engineCases() is the registry of the engines (the own engine today): the shared checks loop over it; the numbers below are the
+/** One engine under test. engineCases() is the registry of the engines (the engine today): the shared checks loop over it; the numbers below are the
     per-engine facts the shared checks need (measured, see docs/ARCHITECTURE.md 3.7). */
 struct EngineCase
 {
@@ -33,7 +33,7 @@ inline std::vector<EngineCase> engineCases()
 {
     std::vector<EngineCase> cases;
     //                         kind                         name    tail  blockTol bentTol resetExact resetTol pitch  cents  velExp ramp  stereo pool
-    cases.push_back ({ "own",   0.26, 0.0,   0.0,    true,     0.0,    0.5,   false, 2.0,   960,  true,  true  });
+    cases.push_back ({ "synth", 0.26, 0.0,   0.0,    true,     0.0,    0.5,   false, 2.0,   960,  true,  true  });
     return cases;
 }
 

@@ -1,4 +1,4 @@
-// SynthyBoy - benchmark: which quality profile a device can run. Plays loads through the own engine the way the MPC shell does (44.1 kHz, 128 frame blocks, the
+// SynthyBoy - benchmark: which quality profile a device can run. Plays loads through the engine the way the MPC shell does (44.1 kHz, 128 frame blocks, the
 // parameters by setParam and then the content, a real-time quality, flush-to-zero) under a list of quality profiles (shell-mpc/device_profile.h) and prints the time
 // of a block as a share of the block's real time: minimum, median, 99th percentile, maximum.
 // Copyright (C) 2026 Safian Szabolcs
@@ -53,7 +53,7 @@
 //   --load NAME     a load (default: the synthetic worst case, the heaviest factory presets of kHeavy and the typical pad / bass / lead of kTypical):
 //                     worst        3 oscillators x 16 unison voices, a spectral morph and an oversampled warp on each, sub, noise, both filters, 4 LFOs + 9 matrix routes,
 //                                  the nine effects of state version 2 (reverb and flanger only run when the profile's fx mask lets them)
-//                     heavy        the heavy patch of bench/own_heavy_patch.h (3 x 7 unison, one morph, one warp): the patch of the earlier device measurements
+//                     heavy        the heavy patch of bench/heavy_patch.h (3 x 7 unison, one morph, one warp): the patch of the earlier device measurements
 //                     basic        the default patch (one saw oscillator, one filter)
 //                     dist:T       the basic patch with the distortion on: type T, drive +18 dB, mix 100 (a held chord of the profile's polyphony: 8 notes at low)
 //                     warp:T:A     the basic patch with the oscillator 1 warp of type T at amount A, unison 3 (with --sections: the cost of that warp per block)
@@ -127,7 +127,7 @@
 #include "synthyboy/spectral/spectral.h"
 
 #include "device_profile.h"
-#include "own_heavy_patch.h"
+#include "heavy_patch.h"
 #include "perf/perf_env.h"
 #include "perf/perf_modules.h"
 #include "perf/perf_pmu.h"
@@ -287,7 +287,7 @@ struct Options
     bool selfTest = false;   // --self-test
     double tolerance = 0.0;  // --verify: a sample may differ by this share of the load's largest sample (default 0: the same values)
     std::string profilePath; // --profile
-    uint32_t savingsOff = 0; // --no-fx-mute, --scalar-filters: OwnSaving bits switched off (before / after measurements with one binary)
+    uint32_t savingsOff = 0; // --no-fx-mute, --scalar-filters: Saving bits switched off (before / after measurements with one binary)
     int rt = 0;              // --rt: SCHED_FIFO priority of the measuring thread, 0 = normal scheduling
     bool mlock = false;      // --mlock
     double rtGapMs = -1.0;   // --rt-gap: -1 = the shortest gap that keeps the real-time duty below 94 %
@@ -355,7 +355,7 @@ void setIfKnown (IEngine& engine, const std::string& key, float value)
 void slotIfKnown (IEngine& engine, int index, const char* source, const char* destination, float amount)
 {
     if (findParamByKey (destination) != nullptr)
-        bench::ownSlot (engine, index, source, destination, amount);
+        bench::setModSlot (engine, index, source, destination, amount);
     else
         std::fprintf (stderr, "tier_bench: unknown destination %s\n", destination);
 }
@@ -363,7 +363,7 @@ void slotIfKnown (IEngine& engine, int index, const char* source, const char* de
 /** The synthetic worst case: the heavy patch with 16 unison voices, a morph and an oversampled warp on each oscillator, and both moving. */
 void worstPatch (IEngine& engine)
 {
-    bench::ownHeavyPatch (engine);
+    bench::applyHeavyPatch (engine);
     const float warps[] = { 4.0f, 1.0f, 33.0f }; // Bend (sine of the phase), Sync, sine fold (a sine of the sample): all three run the oscillator oversampled
     for (int i = 1; i <= 3; ++i)
     {
@@ -398,7 +398,7 @@ void applyLoad (IEngine& engine, const Load& load)
     switch (load.kind)
     {
         case Load::worst: worstPatch (engine); break;
-        case Load::heavy: bench::ownHeavyPatch (engine); break;
+        case Load::heavy: bench::applyHeavyPatch (engine); break;
         case Load::basic: setIfKnown (engine, "master.polyphony", 32.0f); break;
         case Load::moduleCase:
         case Load::dist:
@@ -477,7 +477,7 @@ Result run (const Options& o, const synthyboy_mpc::Profile& profile, const Load&
 {
     auto engine = createEngine();
     applyLoad (*engine, load);
-    setOwnSavingsOff (*engine, o.savingsOff);
+    setSavingsOff (*engine, o.savingsOff);
     Quality quality = synthyboy_mpc::profileQuality (profile);
     quality.spectralStartBudgetUs = o.startBudgetUs;
     quality.spectralStartCache = o.startCache;
@@ -548,7 +548,7 @@ Result run (const Options& o, const synthyboy_mpc::Profile& profile, const Load&
         if (o.paced)
             std::this_thread::sleep_until (start + std::chrono::duration_cast<std::chrono::steady_clock::duration> (blockTime * static_cast<double> (b)));
         if (o.sections)
-            ownSectionReset();   // per block: the totals are summed below (the same numbers as one reset at the start), and the longest block keeps its own
+            sectionReset();   // per block: the totals are summed below (the same numbers as one reset at the start), and the longest block keeps its own
         if (o.evict)
             perf::evictCaches (evictBuf);   // before the timed region (and after the paced sleep)
         const bool pmuRead0 = pmuOn && pmu.read (pmuS0);   // the counters are read outside t0 .. t1
@@ -558,7 +558,7 @@ Result run (const Options& o, const synthyboy_mpc::Profile& profile, const Load&
         const bool pmuRead1 = pmuRead0 && pmu.read (pmuS1);
         if (o.sections && b >= warmup)
         {
-            const int count = ownSectionCount();
+            const int count = sectionCount();
             if (sectionSum.empty())
             {
                 sectionSum.assign (static_cast<size_t> (count), 0.0);
@@ -574,10 +574,10 @@ Result run (const Options& o, const synthyboy_mpc::Profile& profile, const Load&
             {
                 double total = 0.0;
                 unsigned long long calls = 0;
-                ownSectionRead (i, total, calls);
+                sectionRead (i, total, calls);
                 sectionSum[static_cast<size_t> (i)] += total;
                 sectionCalls[static_cast<size_t> (i)] += static_cast<double> (calls);
-                sectionReads[static_cast<size_t> (i)] += static_cast<double> (calls + ownSectionChildCalls (i));
+                sectionReads[static_cast<size_t> (i)] += static_cast<double> (calls + sectionChildCalls (i));
                 if (slowest)
                     slowSections[static_cast<size_t> (i)] = total;
             }
@@ -690,7 +690,7 @@ std::vector<float> renderForVerify (const Options& o, const synthyboy_mpc::Profi
 {
     auto engine = createEngine();
     applyLoad (*engine, load);
-    setOwnSavingsOff (*engine, off);
+    setSavingsOff (*engine, off);
     Quality quality = synthyboy_mpc::profileQuality (profile);
     quality.spectralStartBudgetUs = o.startBudgetUs;
     quality.spectralStartCache = o.startCache;
@@ -1092,7 +1092,7 @@ void runFirstBlocks (const Options& o, const synthyboy_mpc::Profile& profile, co
 {
     auto engine = createEngine();
     applyLoad (*engine, load);
-    setOwnSavingsOff (*engine, o.savingsOff);
+    setSavingsOff (*engine, o.savingsOff);
     Quality quality = synthyboy_mpc::profileQuality (profile);
     quality.spectralStartBudgetUs = o.startBudgetUs;
     quality.spectralStartCache = o.startCache;
@@ -1172,11 +1172,11 @@ int main (int argc, char** argv)
         else if (a == "--self-test")   o.selfTest = true;
         else if (a == "--tolerance")   o.tolerance = std::atof (next());
         else if (a == "--profile")     o.profilePath = next();
-        else if (a == "--no-fx-mute")  o.savingsOff |= kOwnSavingFxMute;
-        else if (a == "--scalar-filters") o.savingsOff |= kOwnSavingVectorFilters;
-        else if (a == "--scalar-warp") o.savingsOff |= kOwnSavingVectorWarp;
-        else if (a == "--scalar-content") o.savingsOff |= kOwnSavingContentKernels;
-        else if (a == "--no-voice-savings") o.savingsOff |= kOwnSavingVoiceControl;
+        else if (a == "--no-fx-mute")  o.savingsOff |= kSavingFxMute;
+        else if (a == "--scalar-filters") o.savingsOff |= kSavingVectorFilters;
+        else if (a == "--scalar-warp") o.savingsOff |= kSavingVectorWarp;
+        else if (a == "--scalar-content") o.savingsOff |= kSavingContentKernels;
+        else if (a == "--no-voice-savings") o.savingsOff |= kSavingVoiceControl;
         else if (a == "--budget")      o.budget = std::atof (next());
         else if (a == "--rt")          o.rt = std::atoi (next());
         else if (a == "--mlock")       o.mlock = true;
@@ -1242,7 +1242,7 @@ int main (int argc, char** argv)
         runMicro();
         return 0;
     }
-    if (o.sections && ! ownSectionTimingAvailable())
+    if (o.sections && ! sectionTimingAvailable())
         usage ("--sections needs a build with -DSYNTHYBOY_SECTION_TIMING=ON");
 
     // ---- the profiles ----
@@ -1432,14 +1432,14 @@ int main (int argc, char** argv)
 
     std::printf ("synthyboy_tier_bench: %.0f Hz, block %d frames = %.3f ms, %.1f s measured per run after 1 s of warm-up, retrigger every %.2f s, flush-to-zero %s, %s%s%s\n", o.sampleRate, o.block,
                  budgetMs, o.seconds, o.retrigger, o.ftz ? "on" : "off", o.paced ? "blocks paced at real time" : "blocks back to back",
-                 (o.savingsOff & kOwnSavingFxMute) != 0 ? ", effects with mix 0 processed (--no-fx-mute)" : "", (o.savingsOff & kOwnSavingVectorFilters) != 0 ? ", scalar filters (--scalar-filters)" : "");
+                 (o.savingsOff & kSavingFxMute) != 0 ? ", effects with mix 0 processed (--no-fx-mute)" : "", (o.savingsOff & kSavingVectorFilters) != 0 ? ", scalar filters (--scalar-filters)" : "");
     if (o.noAaGiven)
         std::printf ("anti-aliasing switch: changes with these bits are OFF: %u (core/include/synthyboy/aa_switch.h; 0 = all on, 63 = all off)\n", static_cast<unsigned> (o.noAa));
-    if ((o.savingsOff & kOwnSavingVectorWarp) != 0)
+    if ((o.savingsOff & kSavingVectorWarp) != 0)
         std::printf ("scalar warp samples (--scalar-warp)\n");
-    if ((o.savingsOff & kOwnSavingContentKernels) != 0)
+    if ((o.savingsOff & kSavingContentKernels) != 0)
         std::printf ("reference code of the Sample / Granular / Spectral / Multisample oscillators (--scalar-content)\n");
-    if ((o.savingsOff & kOwnSavingVoiceControl) != 0)
+    if ((o.savingsOff & kSavingVoiceControl) != 0)
         std::printf ("voice control and modulation matrix without their caches and skips (--no-voice-savings)\n");
     std::printf ("device: %s; %s; build %s\n", model.empty() ? "(no device tree name)" : model.c_str(), cpuText.empty() ? "cpu not pinned (not Linux)" : cpuText.c_str(),
 #if defined(__aarch64__)
@@ -1480,8 +1480,8 @@ int main (int argc, char** argv)
             int bad = 0;
             for (const auto& l : loads)
             {
-                const std::vector<float> with = renderForVerify (o, profiles[c], l, notes, 0), without = renderForVerify (o, profiles[c], l, notes, kOwnSavingFxMute | kOwnSavingVectorFilters | kOwnSavingVectorWarp | kOwnSavingContentKernels
-                                                                                                                          | kOwnSavingVoiceControl);
+                const std::vector<float> with = renderForVerify (o, profiles[c], l, notes, 0), without = renderForVerify (o, profiles[c], l, notes, kSavingFxMute | kSavingVectorFilters | kSavingVectorWarp | kSavingContentKernels
+                                                                                                                          | kSavingVoiceControl);
                 size_t differ = 0;
                 float worst = 0.0f, peak = 0.0f;
                 for (size_t i = 0; i < with.size(); ++i)
@@ -1676,19 +1676,19 @@ int main (int argc, char** argv)
                     // Every scope reads the clock twice: about one read lands in the scope's own section and one in the section around it. "less clock" takes, per
                     // section, (its own scopes + the scopes entered directly inside it) x half the measured cost of a scope off. Without the second term a section
                     // that only holds many small sections (the voice tick, the render) looks several times dearer than it is on a device whose clock costs a microsecond.
-                    const double clockMs = 0.5 * ownSectionClockCostNs() * 1.0e-6;
+                    const double clockMs = 0.5 * sectionClockCostNs() * 1.0e-6;
                     double total = 0.0, totalLess = 0.0;
                     for (size_t i = 0; i < r.sectionMs.size(); ++i)
                     {
                         total += r.sectionMs[i];
                         totalLess += std::max (0.0, r.sectionMs[i] - r.sectionReads[i] * clockMs);
                     }
-                    std::printf ("    sections: one scope costs about %.0f ns here; sum %.4f ms / block, less the clock %.4f ms / block\n", ownSectionClockCostNs(), total, totalLess);
+                    std::printf ("    sections: one scope costs about %.0f ns here; sum %.4f ms / block, less the clock %.4f ms / block\n", sectionClockCostNs(), total, totalLess);
                     for (size_t i = 0; i < r.sectionMs.size(); ++i)
                         if (r.sectionMs[i] > 0.0)
                         {
                             const double less = std::max (0.0, r.sectionMs[i] - r.sectionReads[i] * clockMs);
-                            std::printf ("    section %-52s %8.4f ms / block %6.1f %%  %7.1f calls / block %7.1f clock reads  less clock %8.4f ms %6.1f %%\n", ownSectionName (static_cast<int> (i)),
+                            std::printf ("    section %-52s %8.4f ms / block %6.1f %%  %7.1f calls / block %7.1f clock reads  less clock %8.4f ms %6.1f %%\n", sectionName (static_cast<int> (i)),
                                          r.sectionMs[i], total > 0.0 ? 100.0 * r.sectionMs[i] / total : 0.0, r.sectionCalls[i], r.sectionReads[i], less, totalLess > 0.0 ? 100.0 * less / totalLess : 0.0);
                         }
                     // the longest block of the run (with the clock of its scopes in it: a little longer than the plain run's longest): where its time went
@@ -1699,7 +1699,7 @@ int main (int argc, char** argv)
                             order.push_back ({ r.slowSectionMs[i], i });
                     std::sort (order.begin(), order.end(), [] (const auto& x, const auto& y) { return x.first > y.first; });
                     for (size_t q = 0; q < order.size() && q < 6; ++q)
-                        std::printf ("  %s %.4f;", ownSectionName (static_cast<int> (order[q].second)), order[q].first);
+                        std::printf ("  %s %.4f;", sectionName (static_cast<int> (order[q].second)), order[q].first);
                     std::printf ("\n");
                 }
                 if (csv != nullptr)

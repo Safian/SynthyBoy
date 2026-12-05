@@ -16,7 +16,7 @@
 
 #if (((defined(__arm__) || (defined(__aarch64__) && defined(__linux__))) && defined(__ARM_NEON)) || defined(SYNTHYBOY_FILTER_TEST_NEON)) && !defined(SB_NO_NEON)
  #include <arm_neon.h>
- #include "../../engine-own/dsp/neon_cmp.h"
+ #include "../../engine/dsp/neon_cmp.h"
  #define SYNTHYBOY_FILTER_NEON 1
 #else
  #define SYNTHYBOY_FILTER_NEON 0

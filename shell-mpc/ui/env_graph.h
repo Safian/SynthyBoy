@@ -72,7 +72,7 @@ inline double stageTime (const Shape& s, int stage, bool beats) noexcept
 }
 inline double stageTimeMs (const Shape& s, int stage) noexcept { return stageTime (s, stage, false); }
 
-/** The curve function of the engine (own::powerShape): 0 = straight, negative = fast start, positive = slow start. */
+/** The curve function of the engine (synth::powerShape): 0 = straight, negative = fast start, positive = slow start. */
 inline double powerShape (double x, double power) noexcept
 {
     if (std::fabs (power) < 1.0e-4)

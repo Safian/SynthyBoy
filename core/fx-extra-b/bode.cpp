@@ -26,7 +26,7 @@ inline float sanitize (float v) noexcept
     return ((u & 0x7fffffffu) - tiny < 0x7f800000u - tiny) ? v : 0.0f;
 }
 
-// Loop limit matching the own engine's delay effects (fx_effects.h: loopLimit bound = 8.0).
+// Loop limit matching the engine's delay effects (fx_effects.h: loopLimit bound = 8.0).
 // Bounds the feedback loop while preserving linear headroom up to +-8.0.
 constexpr float kLoopLimit = 8.0f;
 

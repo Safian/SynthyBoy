@@ -1,4 +1,4 @@
-// SynthyBoy - the output stage of the shells (core/include/synthyboy/output_stage.h) on every factory preset: the raw own engine render of a velocity 127 four note chord
+// SynthyBoy - the output stage of the shells (core/include/synthyboy/output_stage.h) on every factory preset: the raw engine render of a velocity 127 four note chord
 // (keys 36 48 55 60) and of a single note (key 48), held 2 s, under the device profiles of the MPC Key 61 ("low") and of the MPC XL ("high,voices=16,control=economy"), 48 kHz, the
 // content packs as the store; then the stage at make-up gains kMakeupGainDb, 2, 4, 6, 9 and 15 dB, 128 frame blocks.
 // Checks: no output sample above the ceiling, every sample finite, the safety clip never acts (the limiter holds the ceiling by itself), and the loudness order: the loudest 400 ms

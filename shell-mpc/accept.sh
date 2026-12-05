@@ -127,8 +127,8 @@ $B/host_popup_close_host > $B/host-popup-close.log 2>&1 || { grep -E "^FAIL" $B/
 python3 shell-mpc/tests/check_param_table.py $B/dump.json docs/params.json $B/short_name_filter || { echo "ACCEPT FAIL: parameter table"; exit 1; }
 EXP=$(nm -gU "$LIB" | awk '{print $NF}' | sort | tr '\n' ' ')
 [ "$EXP" = "_VSTPluginMain " ] || { echo "exports: $EXP" | cut -c1-600; echo "ACCEPT FAIL: exported symbols must be only _VSTPluginMain"; exit 1; }
-# the shell creates the own engine
-grep -q "createEngine" shell-mpc/synthyboy_mpc.cpp || { echo "ACCEPT FAIL: the source does not create the own engine"; exit 1; }
+# the shell creates the engine
+grep -q "createEngine" shell-mpc/synthyboy_mpc.cpp || { echo "ACCEPT FAIL: the source does not create the engine"; exit 1; }
 c++ -std=c++17 -O1 -Wall -Wextra -o $B/paths_test shell-mpc/tests/paths_test.cpp && $B/paths_test > $B/paths.log 2>&1 || { cat $B/paths.log 2>/dev/null | tail -12; echo "ACCEPT FAIL: paths_test (shell-mpc/plugin_paths.h)"; exit 1; }
 for f in scripts/build-mpc.sh scripts/mpc-container-build.sh; do [ -f $f ] && bash -n $f || { echo "ACCEPT FAIL: $f missing or not valid bash"; exit 1; }; done
 # factory presets as programs: the list header, then the library inside a plugin folder (Content/presets) and outside one
@@ -319,9 +319,9 @@ load_env
 c++ -std=c++17 -O1 -Wall -Wextra -Werror -I core/include -I core/filters-extra/include -I core/shapes/include -I shell-mpc -I $MPC_SDK/framework -o $B/close_stress_host shell-mpc/tests/close_stress_host.cpp $OVCORE -lpthread || { echo "ACCEPT FAIL: close_stress_host build"; exit 1; }
 $B/close_stress_host "$LIB" 120 > $B/close-stress.log 2>&1 || { grep -E "^FAIL" $B/close-stress.log; echo "ACCEPT FAIL: close_stress_host (host called after effClose)"; exit 1; }
 grep -q "Overlay Instance" "$LIB" || { echo "ACCEPT FAIL: the build has no Overlay Instance parameter"; exit 1; }
-# pad pressure to Filter 1 cutoff: pad_pressure.h and the plugin in the own engine (the pressure opens the filter)
+# pad pressure to Filter 1 cutoff: pad_pressure.h and the plugin in the engine (the pressure opens the filter)
 c++ -std=c++17 -O1 -Wall -Wextra $LIVEINC -o $B/pad_pressure_host shell-mpc/tests/pad_pressure_host.cpp $B/core/libsynthyboy_core.a $B/core/shapes/libsynthyboy_shapes.a -lpthread || { echo "ACCEPT FAIL: pad_pressure_host build"; exit 1; }
-$B/pad_pressure_host "$LIB" own > $B/pad-pressure-own.log 2>&1 || { grep -E "^FAIL" $B/pad-pressure-own.log; echo "ACCEPT FAIL: pad_pressure_host (own engine, Overlay Instance after the pad pressure parameters)"; exit 1; }
+$B/pad_pressure_host "$LIB" > $B/pad-pressure-own.log 2>&1 || { grep -E "^FAIL" $B/pad-pressure-own.log; echo "ACCEPT FAIL: pad_pressure_host (engine, Overlay Instance after the pad pressure parameters)"; exit 1; }
 grep -E "^INFO" $B/pad-pressure-own.log
 # (the names are asked of the built plugin: the compiler may fold the literal into the copy, so no string of the binary says it)
 $B/host_sim "$LIB" dump 2>/dev/null | grep -q "Pad Pressure Amount" || { echo "ACCEPT FAIL: the build has no pad pressure code"; exit 1; }
@@ -334,7 +334,7 @@ TLLIB=$(find $TL -name '*synthyboy_mpc*.dylib' -o -name '*synthyboy_mpc*.so' | h
 TSCORE=$(find $TL/core -name '*.a' | tr '\n' ' ')
 # pad pressure under ThreadSanitizer (the settings are written by the host thread and read by the audio thread through the engine's atomic)
 c++ -std=c++17 -O1 -g -fsanitize=thread $LIVEINC -o $TL/pad_pressure_host shell-mpc/tests/pad_pressure_host.cpp $TL/core/libsynthyboy_core.a $TL/core/shapes/libsynthyboy_shapes.a -lpthread || { echo "ACCEPT FAIL: tsan pad_pressure_host build"; exit 1; }
-run_tsan "$TL/pad-pressure.log" $TL/pad_pressure_host "$TLLIB" own
+run_tsan "$TL/pad-pressure.log" $TL/pad_pressure_host "$TLLIB"
 if grep -q "WARNING: ThreadSanitizer" $TL/pad-pressure.log; then
     grep -A14 "WARNING: ThreadSanitizer" $TL/pad-pressure.log | grep -E "#[0-1] " | sed 's/ (.*//' | sort | uniq -c | sort -rn | head -20
     echo "ACCEPT FAIL: data races in the pad pressure (full report: $TL/pad-pressure.log)"; exit 1

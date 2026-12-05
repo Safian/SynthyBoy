@@ -18,7 +18,7 @@
   clock are added. HYPOTHESIS: the 1.25 factor holds for stacks that were not measured; V1–V3 are the three measured stacks above.
 - Prefix admission in the chain order, not "skip the one that does not fit": the later effects are dropped, the user hears the first ones as in the chain; predictable and cheap to explain.
 - A profile with `fx=all` lifts the budget (it asks for every effect); reverb with `reverb.force_enable` and the splitters are counted and never bypassed.
-- Admission rules and implementation live in `Quality::fxBudgetPct` (`core/include/synthyboy/quality.h`) and `core/engine-own/fx/fx_budget.h` / `fx_budget.cpp` (deterministic, allocation-free, evaluated from unmodulated config keys only on parameter snapshot/mask/budget change); `IEngine::fxBudgetStatus` / `FxChain::overBudgetModules() / overBudgetSlots()` report state; `shell-mpc/device_profile.h` sets `kFxBudgetLowPct` (`35` % at `low`) and `tier_bench --fx-budget PCT` / `--fx-budget-status` override and inspect it.
+- Admission rules and implementation live in `Quality::fxBudgetPct` (`core/include/synthyboy/quality.h`) and `core/engine/fx/fx_budget.h` / `fx_budget.cpp` (deterministic, allocation-free, evaluated from unmodulated config keys only on parameter snapshot/mask/budget change); `IEngine::fxBudgetStatus` / `FxChain::overBudgetModules() / overBudgetSlots()` report state; `shell-mpc/device_profile.h` sets `kFxBudgetLowPct` (`35` % at `low`) and `tier_bench --fx-budget PCT` / `--fx-budget-status` override and inspect it.
 
 ## Calibration
 
@@ -46,7 +46,7 @@ Key 61, 1608 MHz, core 3, tier `low`, Acid Saw Reso 8 notes, 16 identical instan
 
 - Measure the outstanding per-instance cost rows on the Key 61 (Flanger, Reverb, Hyper / Dimension, Bode, Convolve, Splitters, bands 1 / 2 of the compressor, the cheaper forms of EQ and Utility; A/B/A, [measurement.md](measurement.md)).
 - The three V1–V3 admitted stacks were checked on the Key 61 over three rounds above and bound the evidence for the 35 % budget; other combinations remain unmeasured.
-- The device figures above (and the table in `core/engine-own/fx/fx_budget.cpp`) were measured on 2026-11-21, before the CPU review round of 2026-11-26. That round made these cheaper on the host (below), so the table is an upper bound until it is measured again: the Limit rows of the compressor most of all. HYPOTHESIS: the device ratios are of the same order; only a Key 61 A/B/A (`measurement.md`) decides, and the three admitted stacks V1-V3 have to be checked against the 35% budget again with the new table.
+- The device figures above (and the table in `core/engine/fx/fx_budget.cpp`) were measured on 2026-11-21, before the CPU review round of 2026-11-26. That round made these cheaper on the host (below), so the table is an upper bound until it is measured again: the Limit rows of the compressor most of all. HYPOTHESIS: the device ratios are of the same order; only a Key 61 A/B/A (`measurement.md`) decides, and the three admitted stacks V1-V3 have to be checked against the 35% budget again with the new table.
 
 ## Host numbers of the CPU review round (2026-11-26, x86-64 VM, labelled host numbers, not the device)
 
@@ -69,9 +69,9 @@ Whole preset renders (valgrind, whole `synthyboy_preset_render` run of one prese
 
 **Splitter gain memo (2026-11-26, x86-64 VM, host number).** `SplitterLH / LMH / MS::merge ()` and `reset ()` made one `pow (10, ..)` per dB parameter (3 to 5) on every call, also at 0 dB. `DbGainCache` (`core/fx-extra-a/include/synthyboy/fx/splitter_gain_cache.h`) keeps the last result per parameter keyed on the exact float bits and answers exactly 0 dB (either sign) with 1 (`pow (x, +-0) == 1`, C99 Annex F). `measured:` callgrind, `synthyboy_preset_render --tier low`, one preset with the splitter on: Mid Side Halo (M/S) `merge ()` 1,611 -> 1,523 instructions per call (10.10 M -> 9.55 M over 6,272 calls), whole run 3,025.30 M -> 3,024.75 M (-0.02 %); Detonation Tail (L/H) 2,955.40 M -> 2,954.32 M, Tri Band Split Texture (L/M/H) 2,677.95 M -> 2,677.25 M (-0.03 %). The three renders (single note and chord, float32) are byte identical to the code before. The saving is small on this libm; the Cortex-A17 / A76 gain is not measured. `test: core/fx-extra-a/tests/test_splitter_gain_cache.cpp` (frozen copies of the old `reset ()` / `merge ()` / `process ()`: the memo against `dbToGain ()` over specials, denormals, NaN payloads, infinities, 3,000 random values and 3,000 random bit patterns; the three splitters over randomised parameter walks and blocks longer than `maxBlock`; mutation: a key that ignores the sign bit fails all four tests).
 
-`test: core/tests/test_own_fx_budget.cpp` (admission, order, racks, instance 0, determinism, no click, bit identity within budget and at tier high).
+`test: core/tests/test_fx_budget.cpp` (admission, order, racks, instance 0, determinism, no click, bit identity within budget and at tier high).
 
 
 ## Reverb & non-uniform Convolve on-device cost (2026-12-03)
 
-- **Reverb (`types 0..5`) & 3-stage non-uniform `ConvPlan` Convolve:** Measured on MPC Key 61 (core 3, 44.1 kHz): Reverb [m-068](../measurements/README.md#m-068), Convolve up to 11.9 s IRs [m-069](../measurements/README.md#m-069). `test: core/tests/test_own_fx.cpp`, `core/fx-extra-b/tests/test_convolve.cpp`.
+- **Reverb (`types 0..5`) & 3-stage non-uniform `ConvPlan` Convolve:** Measured on MPC Key 61 (core 3, 44.1 kHz): Reverb [m-068](../measurements/README.md#m-068), Convolve up to 11.9 s IRs [m-069](../measurements/README.md#m-069). `test: core/tests/test_fx.cpp`, `core/fx-extra-b/tests/test_convolve.cpp`.

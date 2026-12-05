@@ -9,7 +9,7 @@
 
 #if defined(__ARM_NEON) && ! defined(SB_NO_NEON)
  #include <arm_neon.h>
- #include "../../engine-own/dsp/neon_cmp.h"
+ #include "../../engine/dsp/neon_cmp.h"
  #define SB_SAMPLE_NEON 1
 #else
  #define SB_SAMPLE_NEON 0

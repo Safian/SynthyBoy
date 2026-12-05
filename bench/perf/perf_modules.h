@@ -26,7 +26,7 @@ inline std::vector<ModuleCase> moduleCases()
 {
     std::vector<ModuleCase> cases;
 
-    // an effect per pool type; its mix at the middle of the range because the engine skips an effect whose mix is exactly 0 (engine.h, kOwnSavingFxMute)
+    // an effect per pool type; its mix at the middle of the range because the engine skips an effect whose mix is exactly 0 (engine.h, kSavingFxMute)
     for (int t = 1; t < synthyboy::kNumFxInstanceTypes; ++t)
     {
         const synthyboy::FxTypeDescriptor& d = synthyboy::fxTypeDescriptor (t);
@@ -39,7 +39,7 @@ inline std::vector<ModuleCase> moduleCases()
         cases.push_back (std::move (c));
     }
 
-    // a filter model (the values of bench/own_heavy_patch.h)
+    // a filter model (the values of bench/heavy_patch.h)
     if (const ParamInfo* model = findParamByKey ("filter1.model"))
         for (int m = 0; m < static_cast<int> (model->numChoices); ++m)
         {

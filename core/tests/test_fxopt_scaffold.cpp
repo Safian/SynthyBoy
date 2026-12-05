@@ -1,4 +1,4 @@
-// SynthyBoy - own engine tests: the helpers of the effect optimisation tests.
+// SynthyBoy - engine tests: the helpers of the effect optimisation tests.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include <cmath>
@@ -37,7 +37,7 @@ TEST (fxopt_scaffold_checksum_normalises_the_sign_of_zero)
 
 TEST (fxopt_scaffold_the_effect_headers_are_reachable)
 {
-    synthyboy::own::Reverb reverb;
+    synthyboy::synth::Reverb reverb;
     synthyboy::fx::HyperDimension hyper;
     synthyboy::fx::Convolve convolve;
     (void) reverb;

@@ -16,7 +16,7 @@
 namespace synthyboy
 {
 struct StateContent;
-namespace own { struct ContentSet; }
+namespace synth { struct ContentSet; }
 class IContentStore;
 namespace tuning
 {
@@ -27,7 +27,7 @@ class ITuningSource;
 namespace synthyboy
 {
 /**
- * A synthesis engine. Shells and UIs only see this interface; engine-own implements it.
+ * A synthesis engine. Shells and UIs only see this interface; engine implements it.
  *
  * Threading: prepare / reset / destruction are called while no process() runs. setParam, getParam and activeVoices
  * may be called from any thread at any time (lock free); process() is called from one audio thread at a time.
@@ -47,7 +47,7 @@ struct VoiceStats
 };
 
 /** The FX cost budget of the quality (Quality::fxBudgetPct) as of the last process(): the costs are in hundredths of a percent of a 128 frame block at 44.1 kHz on the Key 61 (the cost table of
-    core/engine-own/fx/fx_budget.h). `overModules` bit m: the module m (0 .. 12, the fx.order choices) of instance 0 is bypassed by the budget; `overSlots` bit s: the effect instance of slot s is. The bits
+    core/engine/fx/fx_budget.h). `overModules` bit m: the module m (0 .. 12, the fx.order choices) of instance 0 is bypassed by the budget; `overSlots` bit s: the effect instance of slot s is. The bits
     are read only (for the UI and the status line); they change only when the effect configuration (type, config, on / off, rack, order) or the quality changes. */
 struct FxBudgetStatus
 {
@@ -80,11 +80,11 @@ public:
 
     /** Restarts the free running phases of the effects (the LFOs of chorus, flanger, phaser) at the beginning of their cycle, as at time 0 (message thread or between two process () calls). reset ()
         does not do it (the frozen goldens of the version 2 sound depend on the phase a reset leaves); a caller that wants a render that does not depend on the renders before it (the parameter
-        audit) calls it after reset (). The default does nothing (engine-own has no such effects). */
+        audit) calls it after reset (). The default does nothing (engine has no such effects). */
     virtual void restartEffectPhases() noexcept {}
 
     /** Silences the sounding notes and flushes the tails of the effects at once (the host transport stopped). Audio thread,
-        between two process () calls: no allocation, the parameters, the controllers and the content stay as they are. The default does nothing (engine-own). */
+        between two process () calls: no allocation, the parameters, the controllers and the content stay as they are. The default does nothing (engine). */
     virtual void silence() noexcept {}
 
     /** Sets a parameter (plain value, constrained to the parameter's range); unknown ids and NaN are ignored. */
@@ -110,14 +110,14 @@ public:
         It is kept across prepare() and reset(); an engine ignores the parts it has no capability for (capabilities ()). */
     virtual void setContent (const StateContent&) {}
     /** Publish a content section already decoded off-thread by the MPC content loader. */
-    virtual void setPreparedContent (const StateContent& state, std::shared_ptr<const own::ContentSet>) { setContent (state); }
+    virtual void setPreparedContent (const StateContent& state, std::shared_ptr<const synth::ContentSet>) { setContent (state); }
 
     /** The store that turns the references of `content` (wavetables, samples, impulse responses) into bytes (content_store.h). NOT real-time,
         message thread; the store must outlive the engine or be replaced by nullptr first. Setting it (or a new `content` by setContent ())
         decodes the referenced files and hands them to the audio thread without a lock; a reference the store cannot resolve falls back as
         documented as (Preset table: saw, Sample: silence, Preset IR: bypass). Engines without these capabilities ignore it. */
     /** Non-audio thread. Shares the immutable decoded samples and spectral analysis with oscillator displays. */
-    virtual std::shared_ptr<const own::ContentSet> preparedOscContent() { return {}; }
+    virtual std::shared_ptr<const synth::ContentSet> preparedOscContent() { return {}; }
     virtual void setContentStore (const IContentStore*) {}
 
     /** The MTS-ESP seam: an external dynamic tuning source that master.tuning.mts_esp uses while it
@@ -126,7 +126,7 @@ public:
     virtual void setTuningSource (const tuning::ITuningSource*) noexcept {}
 
     /** True if the engine acts on this parameter. The value of every parameter of the table is stored and read back by every
-        engine, the others are simply ignored (the own engine implements a subset: core/engine-own/README.md). */
+        engine, the others are simply ignored (the engine implements a subset: core/engine/README.md). */
     virtual bool supportsParam (uint32_t id) const noexcept = 0;
 
     /**
@@ -139,7 +139,7 @@ public:
     /** The knobs whose modulated value the display wants (GROUPA2 WP-17): table indices, at most LiveValues::kMaxTargets (the rest is ignored). Any thread, lock free;
         the audio thread takes the list over at the end of its next block. */
     virtual void setReadoutTargets (const int* /*paramIndices*/, int /*count*/) noexcept {}
-    /** The display shows the level meters of the SOURCE strips (LiveValues::stripPeak[0 .. 6]: Sub, A, B, C, Noise, Filter 1, Filter 2): call it at least every few frames while they are on screen. The own engine measures the
+    /** The display shows the level meters of the SOURCE strips (LiveValues::stripPeak[0 .. 6]: Sub, A, B, C, Noise, Filter 1, Filter 2): call it at least every few frames while they are on screen. The engine measures the
         sources (a peak per voice, source and control period) only for a while (about 0.7 s of blocks) after the last call, and the strips 0 .. 6 read 0 in between; the bus and master strips (7 .. 9) are always
         measured. Any thread, lock free; a no-op for an engine without these meters. */
     virtual void requestMeters() noexcept {}
@@ -147,7 +147,7 @@ public:
     virtual bool copyReadout (LiveValues& /*out*/) const noexcept { return false; }
 
     /** Not real time (the host's thread, the display thread; never the audio thread): builds on the calling thread whatever the CURRENT parameter values need and prepare () left to a background thread
-        (the own engine: the built-in wavetables the oscillators name). Call it after a state or program was applied. A no-op for an engine that builds everything in prepare (). */
+        (the engine: the built-in wavetables the oscillators name). Call it after a state or program was applied. A no-op for an engine that builds everything in prepare (). */
     virtual void readyContent() noexcept {}
     /** The same for a state that is about to be applied: builds, on the calling thread, the tables the plain values `plain[0 .. count)` (indexed like the parameter table) name, BEFORE the caller sets them,
         so that the parameters and the tables they name take effect for the audio thread together. A no-op for an engine that builds everything in prepare (). */
@@ -159,7 +159,7 @@ public:
     /** Not real time, any thread but the audio thread, and without touching what the engine plays: does the heavy part of the state change on the calling thread: the built-in tables and spectra
         the values name, and the decoded content set (`store` resolves the references; the caller owns it and keeps it alive for the call), with the spectra of its tables built. The result goes to
         setPreparedContent () after setPresetParams () with the same values: the audio then equals the sequence setPresetParams (), setContent (), readyContent (). Null for an engine that decodes nothing. */
-    virtual std::shared_ptr<const own::ContentSet> prepareStateContent (const StateContent&, const float* /*plain*/, size_t /*count*/, const IContentStore* /*store*/) { return {}; }
+    virtual std::shared_ptr<const synth::ContentSet> prepareStateContent (const StateContent&, const float* /*plain*/, size_t /*count*/, const IContentStore* /*store*/) { return {}; }
     /** true while a table the current parameter values name is still being built (the overlay pages show a small "loading" mark); the sound is that of the table the oscillator had until then. Any thread. */
     virtual bool contentPending() const noexcept { return false; }
     /** Milliseconds this engine has spent building its built-in wavetables (summed over all threads that built them; 0: none or not known): the start-up record of the shell. Any thread. */
@@ -203,60 +203,60 @@ public:
 };
 
 /** The engine written for this project (always built; the only engine on iOS). */
-std::unique_ptr<IEngine> createOwnEngine();
-/** Own engine, benchmark only: the time of a block by section. Available only in a build with SYNTHYBOY_SECTION_TIMING (otherwise ownSectionTimingAvailable () is false and the
-    totals stay zero). Totals are exclusive times in ms over all blocks since ownSectionReset (); read between blocks. ownSectionClockCostNs (): the measured cost of one scope. */
-bool ownSectionTimingAvailable() noexcept;
-int ownSectionCount() noexcept;
-const char* ownSectionName (int index) noexcept;
-void ownSectionReset() noexcept;
-void ownSectionRead (int index, double& totalMs, unsigned long long& calls) noexcept;
-double ownSectionClockCostNs() noexcept;
-/** The scopes of other sections entered directly inside section `index` since ownSectionReset (). A scope reads the clock twice: about one read lands in its own time and
+std::unique_ptr<IEngine> createSynthEngine();
+/** Engine, benchmark only: the time of a block by section. Available only in a build with SYNTHYBOY_SECTION_TIMING (otherwise sectionTimingAvailable () is false and the
+    totals stay zero). Totals are exclusive times in ms over all blocks since sectionReset (); read between blocks. sectionClockCostNs (): the measured cost of one scope. */
+bool sectionTimingAvailable() noexcept;
+int sectionCount() noexcept;
+const char* sectionName (int index) noexcept;
+void sectionReset() noexcept;
+void sectionRead (int index, double& totalMs, unsigned long long& calls) noexcept;
+double sectionClockCostNs() noexcept;
+/** The scopes of other sections entered directly inside section `index` since sectionReset (). A scope reads the clock twice: about one read lands in its own time and
     about one in the time of the section around it, so a section with many small sections inside looks dearer than it is by childCalls x half the cost of a scope. */
-unsigned long long ownSectionChildCalls (int index) noexcept;
+unsigned long long sectionChildCalls (int index) noexcept;
 
-/** Own engine only: the unison voices per oscillator at tier low (see OwnEngine::setLowTierUnisonCap; 0 = no cap, default 3). False if `engine` is not an own engine. */
-bool setOwnLowTierUnisonCap (IEngine& engine, int voices) noexcept;
-/** Own engine only: pad pressure to Filter 1 cutoff modulation depth (0 = off, 1 = +36 semitones at full pressure). False if `engine` is not an own engine. */
-bool setOwnPadPressureToCutoff (IEngine& engine, float amount01) noexcept;
-/** Own engine only: keep (default) or drop the spectral morph spread across the unison voices at tier low (see OwnEngine::setLowTierMorphSpread). */
-bool setOwnLowTierMorphSpread (IEngine& engine, bool keep) noexcept;
-/** Own engine only: the fade of a stolen voice at tier low in seconds (default 0.003; 0.05 = as at medium / high). */
-bool setOwnLowTierKillFade (IEngine& engine, float seconds) noexcept;
-/** Own engine only, for measurements: switches off ways the engine saves work without changing the sound, so that one binary can be measured with and without each
-    (bench/tier_bench.cpp --no-fx-mute, --scalar-filters). Bits of `off`: kOwnSavingFxMute = an effect whose mix is exactly 0 is processed all the same (FxModule::process),
-    kOwnSavingVectorFilters = the voice filters run their scalar loops also where a vector kernel exists, kOwnSavingVectorWarp = the oversampled samples of a
-    warped oscillator are made one by one also where the four lane form exists (--scalar-warp), kOwnSavingContentKernels = the Sample / Granular / Spectral / Multisample oscillators run their
-    per sample (or per frame) reference code instead of the block kernels (--scalar-content; the same samples, or the stated tolerance for the spectral kernels). kOwnSavingVectorFilters also covers the
-    four lane LFO refresh of the chorus. kOwnSavingVoiceControl = the control code of the voices and the modulation matrix runs as it was before the caches and skips of
-    (--no-voice-savings; the same samples and the same display values). kOwnSavingParamDiff = a changed parameter rebuilds the whole block
+/** SynthEngine only: the unison voices per oscillator at tier low (see SynthEngine::setLowTierUnisonCap; 0 = no cap, default 3). False if `engine` is not a SynthEngine. */
+bool setLowTierUnisonCap (IEngine& engine, int voices) noexcept;
+/** SynthEngine only: pad pressure to Filter 1 cutoff modulation depth (0 = off, 1 = +36 semitones at full pressure). False if `engine` is not a SynthEngine. */
+bool setPadPressureToCutoff (IEngine& engine, float amount01) noexcept;
+/** SynthEngine only: keep (default) or drop the spectral morph spread across the unison voices at tier low (see SynthEngine::setLowTierMorphSpread). */
+bool setLowTierMorphSpread (IEngine& engine, bool keep) noexcept;
+/** SynthEngine only: the fade of a stolen voice at tier low in seconds (default 0.003; 0.05 = as at medium / high). */
+bool setLowTierKillFade (IEngine& engine, float seconds) noexcept;
+/** SynthEngine only, for measurements: switches off ways the engine saves work without changing the sound, so that one binary can be measured with and without each
+    (bench/tier_bench.cpp --no-fx-mute, --scalar-filters). Bits of `off`: kSavingFxMute = an effect whose mix is exactly 0 is processed all the same (FxModule::process),
+    kSavingVectorFilters = the voice filters run their scalar loops also where a vector kernel exists, kSavingVectorWarp = the oversampled samples of a
+    warped oscillator are made one by one also where the four lane form exists (--scalar-warp), kSavingContentKernels = the Sample / Granular / Spectral / Multisample oscillators run their
+    per sample (or per frame) reference code instead of the block kernels (--scalar-content; the same samples, or the stated tolerance for the spectral kernels). kSavingVectorFilters also covers the
+    four lane LFO refresh of the chorus. kSavingVoiceControl = the control code of the voices and the modulation matrix runs as it was before the caches and skips of
+    (--no-voice-savings; the same samples and the same display values). kSavingParamDiff = a changed parameter rebuilds the whole block
     snapshot (matrix, tuning table, voice caches) as it did before the snapshot followed only the parameters that changed (the same samples; the reference of the bit identity test).
-    kOwnSavingParamDiff also makes a write of the value a parameter already holds move the parameter generation (the reference of the bit identity test of the no-op snapshot).
-    kOwnSavingVcgCache = the voice count gain makes its three libm calls every control period (the same samples). kOwnSavingReadoutCadence = the display readout and the voice statistics
+    kSavingParamDiff also makes a write of the value a parameter already holds move the parameter generation (the reference of the bit identity test of the no-op snapshot).
+    kSavingVcgCache = the voice count gain makes its three libm calls every control period (the same samples). kSavingReadoutCadence = the display readout and the voice statistics
     are written at the end of every block, also while nothing polls them, and the newest voices are found with a pass over the voices for each (the audio is the same).
-    kOwnSavingLfoDisplay = every voice evaluates the shape and the smoothing of an LFO that no slot reads (otherwise only the newest voice, which the display reads, does).
-    kOwnSavingOscSimple = single-voice, unwarped, unmorphed, static-frame oscillators take the general renderPlain path instead of renderSimple.
-    kOwnSavingZeroVoice = skip audio DSP on active voices whose output volume is zero while preserving envelope, LFO, modulation, phase, release, and steal progression.
-    kOwnSavingFxSilentRack = an effect rack runs on zeros for ever instead of going to sleep after 20 s of zero input and an output below -120 dBFS (FxChain::setSilentSkip;
+    kSavingLfoDisplay = every voice evaluates the shape and the smoothing of an LFO that no slot reads (otherwise only the newest voice, which the display reads, does).
+    kSavingOscSimple = single-voice, unwarped, unmorphed, static-frame oscillators take the general renderPlain path instead of renderSimple.
+    kSavingZeroVoice = skip audio DSP on active voices whose output volume is zero while preserving envelope, LFO, modulation, phase, release, and steal progression.
+    kSavingFxSilentRack = an effect rack runs on zeros for ever instead of going to sleep after 20 s of zero input and an output below -120 dBFS (FxChain::setSilentSkip;
     this one is not the same samples: the tail below -120 dBFS is played instead of zeros, and a rack that slept wakes with the state it fell asleep with).
-    Default 0 (every saving on). False if `engine` is not an own engine. */
-enum OwnSaving : uint32_t { kOwnSavingFxMute = 1u << 0, kOwnSavingVectorFilters = 1u << 1, kOwnSavingVectorWarp = 1u << 2, kOwnSavingContentKernels = 1u << 3,
-                            kOwnSavingVoiceControl = 1u << 4, kOwnSavingParamDiff = 1u << 5,
-                            kOwnSavingVcgCache = 1u << 6, kOwnSavingLfoDisplay = 1u << 7, kOwnSavingReadoutCadence = 1u << 8,
-                            kOwnSavingOscSimple = 1u << 9, kOwnSavingZeroVoice = 1u << 10, kOwnSavingFxSilentRack = 1u << 11 };
-bool setOwnSavingsOff (IEngine& engine, uint32_t off) noexcept;
+    Default 0 (every saving on). False if `engine` is not a SynthEngine. */
+enum Saving : uint32_t { kSavingFxMute = 1u << 0, kSavingVectorFilters = 1u << 1, kSavingVectorWarp = 1u << 2, kSavingContentKernels = 1u << 3,
+                            kSavingVoiceControl = 1u << 4, kSavingParamDiff = 1u << 5,
+                            kSavingVcgCache = 1u << 6, kSavingLfoDisplay = 1u << 7, kSavingReadoutCadence = 1u << 8,
+                            kSavingOscSimple = 1u << 9, kSavingZeroVoice = 1u << 10, kSavingFxSilentRack = 1u << 11 };
+bool setSavingsOff (IEngine& engine, uint32_t off) noexcept;
 
 #define SYNTHYBOY_HAS_VOICE_COUNT_GAIN 1
 
 constexpr float kVoiceCountAlphaDefault = 0.5f;
 
-/** Own engine only: scales the voice sum by n_eff ^ -alpha. Clamped to 0 .. 1; default 0.5. Any thread, lock free. */
-void setOwnVoiceCountAlpha (IEngine& engine, float alpha) noexcept;
+/** SynthEngine only: scales the voice sum by n_eff ^ -alpha. Clamped to 0 .. 1; default 0.5. Any thread, lock free. */
+void setVoiceCountAlpha (IEngine& engine, float alpha) noexcept;
 
-/** Own engine only: the smoothed voice-count gain of the last control period. Any thread, lock free. */
-float ownVoiceCountGain (const IEngine& engine) noexcept;
+/** SynthEngine only: the smoothed voice-count gain of the last control period. Any thread, lock free. */
+float voiceCountGain (const IEngine& engine) noexcept;
 
-/** Creates the engine (the own engine; there is only one). */
+/** Creates the engine (the engine; there is only one). */
 std::unique_ptr<IEngine> createEngine();
 } // namespace synthyboy

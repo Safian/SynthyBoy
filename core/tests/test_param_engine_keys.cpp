@@ -45,7 +45,7 @@ TEST (every_key_is_stored_and_read_back_by_the_engine_and_audio_stays_finite)
         if (e == nullptr)
             continue;
 
-        // the engine claims only keys whose capability bits it reports (it acts on a subset of what its bits allow, own_support.cpp, never on more)
+        // the engine claims only keys whose capability bits it reports (it acts on a subset of what its bits allow, engine_support.cpp, never on more)
         const auto* t = paramTable();
         for (size_t i = 0; i < paramCount(); ++i)
             CHECK (! e->supportsParam (t[i].id) || (capsCover (e->capabilities(), requiredCaps (i)) && capsCover2 (e->capabilities2(), requiredCaps2 (i))));

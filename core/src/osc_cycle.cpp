@@ -1,4 +1,4 @@
-// SynthyBoy - core: waveform cycle, sample overview, magnitude spectrum and display data of the own engine (see osc_cycle.h).
+// SynthyBoy - core: waveform cycle, sample overview, magnitude spectrum and display data of the engine (see osc_cycle.h).
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "synthyboy/osc_cycle.h"
@@ -81,7 +81,7 @@ struct OscCycle::Impl
     Impl()
     {
         osc.prepareMorph();
-        L.assign (static_cast<size_t> ((kWarmCycles + 1) * kMaxDisplayPoints + 256 + own::kControlPeriod), 0.0f);
+        L.assign (static_cast<size_t> ((kWarmCycles + 1) * kMaxDisplayPoints + 256 + synth::kControlPeriod), 0.0f);
         R = L;
         specBins.assign (spectral::kBins, 0.0f);
         specFilterGain.assign (spectral::kBins, 1.0f);
@@ -89,9 +89,9 @@ struct OscCycle::Impl
         fltY.assign (257, 0.0f);
     }
 
-    own::WtOsc osc;
-    own::Rng rng;
-    std::shared_ptr<const own::ContentSet> set;
+    synth::WtOsc osc;
+    synth::Rng rng;
+    std::shared_ptr<const synth::ContentSet> set;
     std::vector<float> L, R;
 
     spectral::Scratch specScratch;
@@ -103,14 +103,14 @@ struct OscCycle::Impl
 OscCycle::OscCycle() : impl (new Impl) {}
 OscCycle::~OscCycle() = default;
 
-void OscCycle::setPreparedContent (std::shared_ptr<const own::ContentSet> prepared)
+void OscCycle::setPreparedContent (std::shared_ptr<const synth::ContentSet> prepared)
 {
     impl->set = std::move (prepared);
 }
 
 void OscCycle::setContent (const StateContent& content, const IContentStore* store)
 {
-    impl->set = own::ContentSet::build (content, store);
+    impl->set = synth::ContentSet::build (content, store);
 }
 
 void OscCycle::readoutIndices (int osc, int out[4]) noexcept
@@ -120,11 +120,11 @@ void OscCycle::readoutIndices (int osc, int out[4]) noexcept
     out[0] = out[1] = out[2] = out[3] = -1;
     if (osc < 1 || osc > 4)
         return;
-    const own::OscIdx& oi = own::paramIndex().osc[osc - 1];
+    const synth::OscIdx& oi = synth::paramIndex().osc[osc - 1];
     out[0] = oi.frame;
     out[1] = oi.warpAmount;
     out[2] = oi.warp2Amount;
-    out[3] = own::libKeys (osc - 1).idx[own::lk_morphAmount];
+    out[3] = synth::libKeys (osc - 1).idx[synth::lk_morphAmount];
 }
 
 OscCycle::Result OscCycle::computeDisplay (const ParamValues& values, const Request& r,
@@ -152,12 +152,12 @@ OscCycle::Result OscCycle::computeDisplay (const ParamValues& values, const Requ
     };
 
     Impl& m = *impl;
-    const own::ContentSet* cs = m.set.get();
+    const synth::ContentSet* cs = m.set.get();
 
     // Noise source (osc 5 = kNoiseSampleOsc)
     if (r.osc == kNoiseSampleOsc)
     {
-        const own::NoiseIdx& ni = own::paramIndex().noise;
+        const synth::NoiseIdx& ni = synth::paramIndex().noise;
         if (P (ni.on) < 0.5f)
         {
             res.kind = Kind::off;
@@ -171,7 +171,7 @@ OscCycle::Result OscCycle::computeDisplay (const ParamValues& values, const Requ
 
         if (noiseType == 1) // Sample
         {
-            const own::ContentSet::Sample* smp = cs != nullptr ? &cs->sample[4] : nullptr;
+            const synth::ContentSet::Sample* smp = cs != nullptr ? &cs->sample[4] : nullptr;
             if (smp == nullptr || !smp->valid || !smp->view.isValid())
             {
                 res.kind = Kind::noSample;
@@ -200,8 +200,8 @@ OscCycle::Result OscCycle::computeDisplay (const ParamValues& values, const Requ
     }
 
     const int o = r.osc - 1;
-    const own::OscIdx& oi = own::paramIndex().osc[o];
-    const own::LibKeys& lk = own::libKeys (o);
+    const synth::OscIdx& oi = synth::paramIndex().osc[o];
+    const synth::LibKeys& lk = synth::libKeys (o);
 
     if (P (oi.on) < 0.5f)
     {
@@ -214,22 +214,22 @@ OscCycle::Result OscCycle::computeDisplay (const ParamValues& values, const Requ
     // 1. Wavetable / Sub oscillator
     if (oscType == kOscTypeWavetable || oscType == kOscTypeSub)
     {
-        own::OscTick t;
+        synth::OscTick t;
         t.active = true;
         const bool isSub = (oscType == kOscTypeSub);
         const int wtChoice = isSub ? kWavetableSub : std::clamp (static_cast<int> (P (oi.wavetable) + 0.5f), 0, kNumWavetableChoices - 1);
-        t.wt = wtChoice == kWavetablePresetTable ? (cs != nullptr ? cs->userTable[o].get() : nullptr) : own::builtinWavetable (wtChoice);
+        t.wt = wtChoice == kWavetablePresetTable ? (cs != nullptr ? cs->userTable[o].get() : nullptr) : synth::builtinWavetable (wtChoice);
         if (t.wt == nullptr)
-            t.wt = own::builtinWavetable (kWavetableSaw);
-        t.morphType = isSub ? own::kMorphNone : static_cast<int> (P (lk.idx[own::lk_morphType]) + 0.5f);
-        if (t.morphType != own::kMorphNone && t.wt != nullptr && ! t.wt->spectrumReady())
+            t.wt = synth::builtinWavetable (kWavetableSaw);
+        t.morphType = isSub ? synth::kMorphNone : static_cast<int> (P (lk.idx[synth::lk_morphType]) + 0.5f);
+        if (t.morphType != synth::kMorphNone && t.wt != nullptr && ! t.wt->spectrumReady())
             t.wt->buildSpectrum();
         const double f0 = kRate / static_cast<double> (numPoints);
         t.semis = static_cast<float> (69.0 + 12.0 * std::log2 (f0 / 440.0));
         auto optPct01 = [&] (const std::optional<float>& opt, int paramIdx) noexcept -> float
         {
             const float raw = (opt && std::isfinite (*opt)) ? *opt : P (paramIdx);
-            return own::clamp01 (raw * 0.01f);
+            return synth::clamp01 (raw * 0.01f);
         };
         float frame = optPct01 (r.framePercent, oi.frame);
         if (isSub)
@@ -244,15 +244,15 @@ OscCycle::Result OscCycle::computeDisplay (const ParamValues& values, const Requ
         t.warp[1] = isSub ? 0 : static_cast<int> (P (oi.warp2Type) + 0.5f);
         t.warpAmount[1] = isSub ? 0.0f : optPct01 (r.warpAmountPercent[1], oi.warp2Amount);
         t.warpPhase[1] = isSub ? 0.0f : P (oi.warp2Phase) * (1.0f / 360.0f);
-        t.morphAmount = isSub ? 0.0f : optPct01 (r.morphAmountPercent, lk.idx[own::lk_morphAmount]);
+        t.morphAmount = isSub ? 0.0f : optPct01 (r.morphAmountPercent, lk.idx[synth::lk_morphAmount]);
         t.morphSpread = 0.0f;
-        t.smooth = ! isSub && P (lk.idx[own::lk_smooth]) >= 0.5f;
-        const int slot = std::clamp (static_cast<int> (P (lk.idx[own::lk_remapSlot]) + 0.5f), 0, kNumRemapSlots - 1);
-        if (! isSub && P (lk.idx[own::lk_remapOn]) >= 0.5f && cs != nullptr && cs->remap[o][slot].size() == 257)
+        t.smooth = ! isSub && P (lk.idx[synth::lk_smooth]) >= 0.5f;
+        const int slot = std::clamp (static_cast<int> (P (lk.idx[synth::lk_remapSlot]) + 0.5f), 0, kNumRemapSlots - 1);
+        if (! isSub && P (lk.idx[synth::lk_remapOn]) >= 0.5f && cs != nullptr && cs->remap[o][slot].size() == 257)
         {
-            const float xx = own::clamp01 (frame) * 256.0f;
+            const float xx = synth::clamp01 (frame) * 256.0f;
             const int ci = std::min (static_cast<int> (xx), 255);
-            frame = own::clamp01 (own::lerp (cs->remap[o][slot][static_cast<size_t> (ci)], cs->remap[o][slot][static_cast<size_t> (ci) + 1], xx - static_cast<float> (ci)));
+            frame = synth::clamp01 (synth::lerp (cs->remap[o][slot][static_cast<size_t> (ci)], cs->remap[o][slot][static_cast<size_t> (ci) + 1], xx - static_cast<float> (ci)));
         }
         t.frame = frame;
         t.oversample = false;
@@ -265,21 +265,21 @@ OscCycle::Result OscCycle::computeDisplay (const ParamValues& values, const Requ
         if (! isSub && cs != nullptr && cs->remap[o][slot].size() == 257)
             t.remap = cs->remap[o][slot].data();
 
-        own::WtOsc& w = m.osc;
+        synth::WtOsc& w = m.osc;
         w.clearState();
         w.prepareMorph();
         w.start (0.0f, 0.0f, m.rng);
         const int total = (kWarmCycles + 1) * numPoints + 256;
         bool first = true;
-        for (int s = 0; s < total; s += own::kControlPeriod)
+        for (int s = 0; s < total; s += synth::kControlPeriod)
         {
             w.update (t, kRate, m.rng);
             w.updateMorph (kRate, first, nullptr);
             first = false;
-            w.render (0, own::kControlPeriod, m.L.data() + s, m.R.data() + s, nullptr, kRate);
+            w.render (0, synth::kControlPeriod, m.L.data() + s, m.R.data() + s, nullptr, kRate);
         }
-        const bool warped = own::warpNeedsOversampling (own::warpFamily (t.warp[0])) || own::warpNeedsOversampling (own::warpFamily (t.warp[1]));
-        const int delay = warped ? own::WtOsc::kExactDelay : 0; // the tick above asks for the exact 4x form
+        const bool warped = synth::warpNeedsOversampling (synth::warpFamily (t.warp[0])) || synth::warpNeedsOversampling (synth::warpFamily (t.warp[1]));
+        const int delay = warped ? synth::WtOsc::kExactDelay : 0; // the tick above asks for the exact 4x form
         const float* src = m.L.data() + kWarmCycles * numPoints + delay;
         std::copy (src, src + numPoints, outMin);
         for (int i = 0; i < numPoints; ++i)
@@ -292,22 +292,22 @@ OscCycle::Result OscCycle::computeDisplay (const ParamValues& values, const Requ
     }
 
     // Common sample region and loop parameters for sample and granular
-    const float start = own::clamp01 (P (lk.idx[own::lk_sStart]) * 0.01f);
-    const float end = own::clamp01 (P (lk.idx[own::lk_sEnd]) * 0.01f);
-    float loopLo = own::clamp01 (P (lk.idx[own::lk_sLoopStart]) * 0.01f);
-    float loopHi = own::clamp01 (P (lk.idx[own::lk_sLoopEnd]) * 0.01f);
-    if (P (lk.idx[own::lk_sLoopRelative]) >= 0.5f)
+    const float start = synth::clamp01 (P (lk.idx[synth::lk_sStart]) * 0.01f);
+    const float end = synth::clamp01 (P (lk.idx[synth::lk_sEnd]) * 0.01f);
+    float loopLo = synth::clamp01 (P (lk.idx[synth::lk_sLoopStart]) * 0.01f);
+    float loopHi = synth::clamp01 (P (lk.idx[synth::lk_sLoopEnd]) * 0.01f);
+    if (P (lk.idx[synth::lk_sLoopRelative]) >= 0.5f)
     {
         loopLo = start + loopLo * (end - start);
         loopHi = start + loopHi * (end - start);
     }
-    const int lm = static_cast<int> (P (lk.idx[own::lk_sLoopMode]) + 0.5f);
+    const int lm = static_cast<int> (P (lk.idx[synth::lk_sLoopMode]) + 0.5f);
     const bool loopOn = lm != 0;
 
     // 2. Sample oscillator
     if (oscType == kOscTypeSample)
     {
-        const own::ContentSet::Sample* smp = cs != nullptr ? &cs->sample[o] : nullptr;
+        const synth::ContentSet::Sample* smp = cs != nullptr ? &cs->sample[o] : nullptr;
         if (smp == nullptr || !smp->valid || !smp->view.isValid())
         {
             res.kind = Kind::noSample;
@@ -326,7 +326,7 @@ OscCycle::Result OscCycle::computeDisplay (const ParamValues& values, const Requ
     // 3. Granular oscillator
     if (oscType == kOscTypeGranular)
     {
-        const own::ContentSet::Sample* smp = cs != nullptr ? &cs->sample[o] : nullptr;
+        const synth::ContentSet::Sample* smp = cs != nullptr ? &cs->sample[o] : nullptr;
         if (smp == nullptr || !smp->valid || !smp->view.isValid())
         {
             res.kind = Kind::noSample;
@@ -339,25 +339,25 @@ OscCycle::Result OscCycle::computeDisplay (const ParamValues& values, const Requ
         res.loopEnd = loopHi;
         res.loopOn = loopOn;
 
-        const bool manual = P (lk.idx[own::lk_gManual]) >= 0.5f;
-        const float posRel = own::clamp01 (P (lk.idx[own::lk_gPosition]) * 0.01f);
+        const bool manual = P (lk.idx[synth::lk_gManual]) >= 0.5f;
+        const float posRel = synth::clamp01 (P (lk.idx[synth::lk_gPosition]) * 0.01f);
         res.grainPosition = manual ? (start + posRel * (end - start)) : start;
 
-        const int lmod = static_cast<int> (P (lk.idx[own::lk_gLengthMode]) + 0.5f);
-        float lengthSec = std::max (P (lk.idx[own::lk_gLength]), 1.0f) * 0.001f;
+        const int lmod = static_cast<int> (P (lk.idx[synth::lk_gLengthMode]) + 0.5f);
+        float lengthSec = std::max (P (lk.idx[synth::lk_gLength]), 1.0f) * 0.001f;
         const double bpm = (r.bpm && std::isfinite (*r.bpm) && *r.bpm >= 1.0) ? *r.bpm : 120.0;
         if (lmod == 1) // BPM Sync
-            lengthSec = divisionBeats (static_cast<int> (P (lk.idx[own::lk_gLengthSync]) + 0.5f)) * 60.0f / static_cast<float> (bpm);
+            lengthSec = divisionBeats (static_cast<int> (P (lk.idx[synth::lk_gLengthSync]) + 0.5f)) * 60.0f / static_cast<float> (bpm);
         else if (lmod == 2) // Percent
         {
-            const int dm = static_cast<int> (P (lk.idx[own::lk_gDensityMode]) + 0.5f);
-            float density = std::clamp (P (lk.idx[own::lk_gDensity]), 0.1f, 1000.0f);
+            const int dm = static_cast<int> (P (lk.idx[synth::lk_gDensityMode]) + 0.5f);
+            float density = std::clamp (P (lk.idx[synth::lk_gDensity]), 0.1f, 1000.0f);
             if (dm == 1)
-                density = static_cast<float> (bpm) / 60.0f / divisionBeats (static_cast<int> (P (lk.idx[own::lk_gDensitySync]) + 0.5f));
+                density = static_cast<float> (bpm) / 60.0f / divisionBeats (static_cast<int> (P (lk.idx[synth::lk_gDensitySync]) + 0.5f));
             else if (dm == 2)
-                density = std::max (1.0f, P (lk.idx[own::lk_gDensityGrains])) / std::max (lengthSec, 1.0e-3f);
+                density = std::max (1.0f, P (lk.idx[synth::lk_gDensityGrains])) / std::max (lengthSec, 1.0e-3f);
             density = std::clamp (density, 0.1f, 1000.0f);
-            lengthSec = std::max (P (lk.idx[own::lk_gLengthPercent]), 5.0f) * 0.01f / density;
+            lengthSec = std::max (P (lk.idx[synth::lk_gLengthPercent]), 5.0f) * 0.01f / density;
         }
         lengthSec = std::clamp (lengthSec, 0.001f, 8.0f);
         const double fileSec = (smp->view.sampleRate > 0.0 && smp->view.numFrames > 0) ? static_cast<double> (smp->view.numFrames) / smp->view.sampleRate : 1.0;
@@ -377,7 +377,7 @@ OscCycle::Result OscCycle::computeDisplay (const ParamValues& values, const Requ
         }
         const multisample::Instrument& inst = *cs->instrument[o];
         const int note = std::clamp (r.note, 0, 127);
-        const int key = multisample::Instrument::timbreKey (note, std::clamp (P (lk.idx[own::lk_mTimbre]) * 0.01f, -1.0f, 1.0f));
+        const int key = multisample::Instrument::timbreKey (note, std::clamp (P (lk.idx[synth::lk_mTimbre]) * 0.01f, -1.0f, 1.0f));
         int zoneIdx = -1;
         const int numSelected = inst.selectZones (key, 64, 0.0f, 0, inst.switchDefault(), &zoneIdx, 1);
         if (numSelected <= 0 || zoneIdx < 0)
@@ -410,15 +410,15 @@ OscCycle::Result OscCycle::computeDisplay (const ParamValues& values, const Requ
     // 5. Spectral oscillator
     if (oscType == kOscTypeSpectral)
     {
-        const own::ContentSet::Sample* smp = cs != nullptr ? &cs->sample[o] : nullptr;
+        const synth::ContentSet::Sample* smp = cs != nullptr ? &cs->sample[o] : nullptr;
         if (smp == nullptr || !smp->valid || !smp->analysis.valid())
         {
             res.kind = Kind::noSample;
             return res;
         }
 
-        const bool manual = P (lk.idx[own::lk_pManual]) >= 0.5f;
-        const float posRel = own::clamp01 (P (lk.idx[own::lk_pPosition]) * 0.01f);
+        const bool manual = P (lk.idx[synth::lk_pManual]) >= 0.5f;
+        const float posRel = synth::clamp01 (P (lk.idx[synth::lk_pPosition]) * 0.01f);
         const float frac = manual ? (start + posRel * (end - start)) : start;
         const double frame = frac * static_cast<double> (std::max (smp->analysis.numFrames() - 1, 0));
 
@@ -426,15 +426,15 @@ OscCycle::Result OscCycle::computeDisplay (const ParamValues& values, const Requ
         sp.hostRate = kRate;
         sp.regionLo = start;
         sp.regionHi = end;
-        sp.freqLoHz = std::clamp (P (lk.idx[own::lk_pFreqLo]), 20.0f, 20000.0f);
-        sp.freqHiHz = std::clamp (P (lk.idx[own::lk_pFreqHi]), 20.0f, 20000.0f);
-        sp.bandSmooth = P (lk.idx[own::lk_pLohiSmooth]) >= 0.5f;
-        sp.bandPostWarp = P (lk.idx[own::lk_pLohiPost]) >= 0.5f;
-        sp.freqShiftHz = P (lk.idx[own::lk_pFreqShift]);
+        sp.freqLoHz = std::clamp (P (lk.idx[synth::lk_pFreqLo]), 20.0f, 20000.0f);
+        sp.freqHiHz = std::clamp (P (lk.idx[synth::lk_pFreqHi]), 20.0f, 20000.0f);
+        sp.bandSmooth = P (lk.idx[synth::lk_pLohiSmooth]) >= 0.5f;
+        sp.bandPostWarp = P (lk.idx[synth::lk_pLohiPost]) >= 0.5f;
+        sp.freqShiftHz = P (lk.idx[synth::lk_pFreqShift]);
 
         const float transposeTune = P (oi.transpose) + P (oi.tune) * 0.01f;
         const float noteSemis = static_cast<float> (std::clamp (r.note, 0, 127) - 60) + transposeTune;
-        sp.pitchRatio = own::semitonesToRatio (noteSemis);
+        sp.pitchRatio = synth::semitonesToRatio (noteSemis);
 
         for (int k = 0; k < 2; ++k)
         {
@@ -444,23 +444,23 @@ OscCycle::Result OscCycle::computeDisplay (const ParamValues& values, const Requ
                                  : -1;
             const auto& optW = r.warpAmountPercent[k];
             const float rawW = (optW && std::isfinite (*optW)) ? *optW : P (k == 0 ? oi.warpAmount : oi.warp2Amount);
-            sp.warpAmount[k] = own::clamp01 (rawW * 0.01f);
-            sp.warpVar[k] = own::clamp01 ((k == 0 ? P (oi.warpPhase) : P (oi.warp2Phase)) * (1.0f / 360.0f));
+            sp.warpAmount[k] = synth::clamp01 (rawW * 0.01f);
+            sp.warpVar[k] = synth::clamp01 ((k == 0 ? P (oi.warpPhase) : P (oi.warp2Phase)) * (1.0f / 360.0f));
         }
 
         // Spectral filter
-        const float cut = std::clamp (P (lk.idx[own::lk_pCut]) * 0.01f, -1.0f, 1.0f);
-        const float mix = own::clamp01 (P (lk.idx[own::lk_pMix]) * 0.01f);
-        const own::Wavetable* fwt = nullptr;
-        if (P (lk.idx[own::lk_fltUse]) >= 0.5f)
+        const float cut = std::clamp (P (lk.idx[synth::lk_pCut]) * 0.01f, -1.0f, 1.0f);
+        const float mix = synth::clamp01 (P (lk.idx[synth::lk_pMix]) * 0.01f);
+        const synth::Wavetable* fwt = nullptr;
+        if (P (lk.idx[synth::lk_fltUse]) >= 0.5f)
         {
-            const int fltTableChoice = std::clamp (static_cast<int> (P (lk.idx[own::lk_fltTable]) + 0.5f), 0, kNumWavetableChoices - 1);
-            fwt = fltTableChoice == kWavetablePresetTable ? (cs != nullptr ? cs->userTable[o].get() : nullptr) : own::builtinWavetable (fltTableChoice);
+            const int fltTableChoice = std::clamp (static_cast<int> (P (lk.idx[synth::lk_fltTable]) + 0.5f), 0, kNumWavetableChoices - 1);
+            fwt = fltTableChoice == kWavetablePresetTable ? (cs != nullptr ? cs->userTable[o].get() : nullptr) : synth::builtinWavetable (fltTableChoice);
         }
         if (fwt != nullptr && fwt->numKeys() > 0)
         {
-            const float pos = std::round (own::clamp01 (P (lk.idx[own::lk_fltFrame]) * 0.01f) * static_cast<float> (std::max (fwt->numFrames() - 1, 0)) * 256.0f) / 256.0f;
-            const own::Wavetable::KeyPair kp = fwt->locate (pos);
+            const float pos = std::round (synth::clamp01 (P (lk.idx[synth::lk_fltFrame]) * 0.01f) * static_cast<float> (std::max (fwt->numFrames() - 1, 0)) * 256.0f) / 256.0f;
+            const synth::Wavetable::KeyPair kp = fwt->locate (pos);
             const float sc = fwt->scale();
             const int16_t* a = fwt->cycle (kp.a, 0);
             const int16_t* b = (fwt->numKeys() > 1 && kp.w > 0.0f) ? fwt->cycle (kp.a + 1, 0) : nullptr;
@@ -471,12 +471,12 @@ OscCycle::Result OscCycle::computeDisplay (const ParamValues& values, const Requ
                     float sum = 0.0f;
                     for (int k = -4; k < 4; ++k)
                     {
-                        const int idx = (j * 8 + k + own::Wavetable::kCycle) % own::Wavetable::kCycle;
+                        const int idx = (j * 8 + k + synth::Wavetable::kCycle) % synth::Wavetable::kCycle;
                         const float va = static_cast<float> (a[idx]) * sc;
-                        sum += b != nullptr ? own::lerp (va, static_cast<float> (b[idx]) * sc, kp.w) : va;
+                        sum += b != nullptr ? synth::lerp (va, static_cast<float> (b[idx]) * sc, kp.w) : va;
                     }
                     m.fltX[static_cast<size_t> (j)] = static_cast<float> (j) / 256.0f;
-                    m.fltY[static_cast<size_t> (j)] = own::clamp01 ((sum * 0.125f + 1.0f) * 0.5f);
+                    m.fltY[static_cast<size_t> (j)] = synth::clamp01 ((sum * 0.125f + 1.0f) * 0.5f);
                 }
                 spectral::buildFilterGains (m.specFilterGain.data(), m.fltX.data(), m.fltY.data(), 257, cut, mix, smp->analysis.fileRate() / spectral::kFftSize);
                 sp.filterGain = m.specFilterGain.data();

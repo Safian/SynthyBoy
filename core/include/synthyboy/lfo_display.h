@@ -1,4 +1,4 @@
-// SynthyBoy - core: the shape of an LFO of the own engine as the voice plays it (for the LFO displays: the MPC overlay).
+// SynthyBoy - core: the shape of an LFO of the engine as the voice plays it (for the LFO displays: the MPC overlay).
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
@@ -9,7 +9,7 @@
 //   LfoDisplay::compute (values, &content, req, y, 256);       // any thread, no allocation, no engine involved, deterministic
 //   // the cursor: LiveValues::lfoPhase[lfo - 1] (engine->copyReadout) is the x of the cursor on the same axis: x = LfoDisplay::cursorX (readout) (-1: no voice sounds)
 //
-// The picture is the response of the engine's own shape code (own::lfoShapeAt, the function Voice::lfoValue calls): the shape of lfoN.shape (the 12 built-in
+// The picture is the response of the engine's own shape code (synth::lfoShapeAt, the function Voice::lfoValue calls): the shape of lfoN.shape (the 12 built-in
 // ones, or the custom shape of `content` for shape 12 with its point modulation read from req.sources), swing, direction, the phase knob, the sync type and the
 // smoothing. The x axis is TIME SINCE THE NOTE STARTS, in cycles of the LFO (0 .. 1): for the retrigger and free-running types the shape starts at the phase knob and
 // wraps (so the phase offset shifts the picture and the cursor starts at 0); for the envelope types (2 .. 5) the shape is read once from the position of that type.

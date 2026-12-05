@@ -269,14 +269,14 @@ void testHardwareArithmeticAndBarrier()
 
 void testDspHelpersAndOutputStage()
 {
-    check(synthyboy::own::flushDenormal(floatFromBits(0x00000001u)) == 0.0f,
-          "own::flushDenormal flushes positive subnormal to 0");
-    check(synthyboy::own::flushDenormal(floatFromBits(0x80000001u)) == 0.0f,
-          "own::flushDenormal flushes negative subnormal to 0");
-    check(synthyboy::own::flushDenormal(1.0e-19f) == 0.0f,
-          "own::flushDenormal flushes 1e-19f to 0");
-    check(synthyboy::own::flushDenormal(1.0e-17f) == 1.0e-17f,
-          "own::flushDenormal preserves 1e-17f");
+    check(synthyboy::synth::flushDenormal(floatFromBits(0x00000001u)) == 0.0f,
+          "synth::flushDenormal flushes positive subnormal to 0");
+    check(synthyboy::synth::flushDenormal(floatFromBits(0x80000001u)) == 0.0f,
+          "synth::flushDenormal flushes negative subnormal to 0");
+    check(synthyboy::synth::flushDenormal(1.0e-19f) == 0.0f,
+          "synth::flushDenormal flushes 1e-19f to 0");
+    check(synthyboy::synth::flushDenormal(1.0e-17f) == 1.0e-17f,
+          "synth::flushDenormal preserves 1e-17f");
 
     const ScopedFpRestore restore;
     synthyboy_mpc::writeFpControl(restore.saved & ~synthyboy_mpc::kFlushToZeroBit);

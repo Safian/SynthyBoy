@@ -1,4 +1,4 @@
-# DSP knowledge (SynthyBoy own engine)
+# DSP knowledge (SynthyBoy engine)
 
 What is known for sure about the DSP, real-time code, memory use and the MPC display path of the engine, one topic per file. Read the pages that touch your work before you change it.
 

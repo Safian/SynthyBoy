@@ -1,4 +1,4 @@
-// SynthyBoy - core: the magnitude response of filter 1 / 2 of the own engine, measured on the real filter code (for the filter display).
+// SynthyBoy - core: the magnitude response of filter 1 / 2 of the engine, measured on the real filter code (for the filter display).
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
@@ -25,10 +25,10 @@
 //        bool shown = response.compute (values, req, dbOut, numPoints);
 //    dbOut[i] is the gain in dB at fMin * (fMax / fMin) ^ (i / (numPoints - 1)); false (and 0 dB everywhere) when the filter is switched off.
 //    A shell recomputes the curve when the snapshot or the two live values changed (a compute costs about a millisecond or less, see the test
-//    own_filter_response_every_model_is_finite_and_fast).
+//    filter_response_every_model_is_finite_and_fast).
 //
 // ---- What is measured ----
-// The filter of the voice (own::FilterUnit, the same class and the same settings: own::fillFilterSettings, which Voice::tick uses too) runs on a one sample impulse
+// The filter of the voice (synth::FilterUnit, the same class and the same settings: synth::fillFilterSettings, which Voice::tick uses too) runs on a one sample impulse
 // of amplitude 1e-3 (the nonlinear models stay in their linear region) in blocks of one control period, as in a voice (settings re-applied every 32 samples,
 // smoothers settled at the targets). The impulse response is windowed (the last quarter fades out with a squared cosine, so long ringing of high resonance and comb
 // models does not leak), transformed (core/wavetable-edit Radix2Fft), divided by the (flat) input spectrum, and the magnitude is read at the requested frequencies by

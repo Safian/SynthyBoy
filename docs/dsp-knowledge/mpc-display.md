@@ -222,7 +222,7 @@ The evidence directories below are under the sibling `.hw-local/mpc-perf/` direc
 | BUS 1 and BUS 2 Distortion PEEK with wet fixtures, and Macros spectrum with a repeatable note input | `prepared-osc-xl/README.md` |
 | LFO 1 EDIT canvas and grid | `gesture-final-xl/editor-fixed-results.txt`, `gesture-final-xl/README.md` |
 
-**Mac preset recall through PageView.** Host checks open the production views, decode two preset fixtures, and compare the graph crops of each held A → B → A step with fresh views on separate instances. They compare the stored LFO points with a fixed grid, then change the grid with fixed points. File-backed OSC fixtures use the own engine's prepared content, with repeatable sample data held in memory. Each static graph must publish the recall, match the corresponding reopened crop, and then stop reporting scene changes after the post-change cache handoff. No live readout is supplied to these cases.
+**Mac preset recall through PageView.** Host checks open the production views, decode two preset fixtures, and compare the graph crops of each held A → B → A step with fresh views on separate instances. They compare the stored LFO points with a fixed grid, then change the grid with fixed points. File-backed OSC fixtures use the engine's prepared content, with repeatable sample data held in memory. Each static graph must publish the recall, match the corresponding reopened crop, and then stop reporting scene changes after the post-change cache handoff. No live readout is supplied to these cases.
 
 | Mac surface | Covered presets and presentations |
 | --- | --- |

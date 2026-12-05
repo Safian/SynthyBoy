@@ -3,7 +3,7 @@
 // whatever comes out; the editor keeps only the gesture and the view settings (selection, grid, snap, undo).
 //  - ScalarCurve: the model. 2 .. 64 points {x 0 .. 1 ascending, y 0 .. 1, power -20 .. 20 = the bend of the segment after the point}, the first x = 0 and the last x = 1 fixed. An EMPTY curve (the identity, what the content
 //    stores) is the two points (0, 0) and (1, 1): `identity()` / `isIdentity()`. The value at x is the ENGINE'S OWN: the points go through synthyboy::shapes::ShapeData (sanitize, bake 2048, evaluateTable: exactly
-//    what core/engine-own/voice/own_content.h bakes and Voice::curvedSource reads), the identity reads x itself, the result is clamped to 0 .. 1. Nothing of that evaluation is copied here.
+//    what core/engine/voice/voice_content.h bakes and Voice::curvedSource reads), the identity reads x itself, the result is clamped to 0 .. 1. Nothing of that evaluation is copied here.
 //  - ScalarCurveCanvas: the small graph (axes and labels, grid, the curve, point handles) and its touch: drag a handle, a tap on the empty graph adds a point ON the curve at that x, a vertical drag on a segment bends its
 //    power, a long press on a middle point deletes it. Out: Index changes { kSelect, kEdit, kEditEnd }.
 //  - ScalarCurveEditor: the editor of the body of the Filter tab (1100 x 500 at least): the canvas (the only part that takes touch), the USED BY list (a display), and the DATA of the native cells of the host skin: the models of
@@ -179,7 +179,7 @@ public:
     const float* table() const noexcept { return table_.data(); }
     bool operator== (const ScalarCurve& o) const noexcept { return snapshot() == o.snapshot(); }
 
-    /** Bakes the points with the engine's code (the same calls as OwnContent::compileCurve). */
+    /** Bakes the points with the engine's code (the same calls as VoiceContent::compileCurve). */
     void bake() noexcept
     {
         synthyboy::shapes::ShapeData sd;

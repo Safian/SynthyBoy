@@ -4,13 +4,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
 //   synthyboy_paramdump            writes the parameter table JSON to stdout
-//   synthyboy_paramdump --own-engine-gap  one line per key (tab separated): key, group, live (the own engine acts on it), dimmed (the UI draws it dimmed with the own engine's
+//   synthyboy_paramdump --engine-gap  one line per key (tab separated): key, group, live (the engine acts on it), dimmed (the UI draws it dimmed with the engine's
 //                                     capability words), the capability bits it lacks (comma separated); input of hand editing
 //
 // Keys: key, id, name, group, min, max, default, scale (linear | exp_skew | stepped), skew, interval, decimals, unit,
 // flags, choices (stepped parameters with a name list) or choiceSet ("modSource" | "modDestination", the lists are at the top
 // of the document), modulatable (1-based choice value of the parameter in the destination list, 0 = not a destination),
-// ownEngine (the own engine acts on it). Floats are "%.9g" (exact, locale independent).
+// supported (the engine acts on it). Floats are "%.9g" (exact, locale independent).
 
 #include <cstdio>
 #include <cstring>
@@ -241,7 +241,7 @@ std::string deriveShortLabel (const ParamInfo& p)
 
 int dumpParams()
 {
-    const auto engine = createOwnEngine();
+    const auto engine = createSynthEngine();
 
     std::string out;
     out += "{\"format\":\"synthyboy-params\",\"version\":1,\"stateVersion\":" + std::to_string (kStateVersion) + ",\"count\":"
@@ -287,7 +287,7 @@ int dumpParams()
         {
             out += ",\"choiceSet\":\"modDestination\"";
         }
-        out += ",\"modulatable\":" + std::to_string (modDestinationChoiceOf (i)) + ",\"ownEngine\":" + (engine->supportsParam (p.id) ? "true" : "false") + "}";
+        out += ",\"modulatable\":" + std::to_string (modDestinationChoiceOf (i)) + ",\"supported\":" + (engine->supportsParam (p.id) ? "true" : "false") + "}";
     }
     out += "\n]}\n";
 
@@ -295,11 +295,11 @@ int dumpParams()
     return 0;
 }
 
-/** What the own engine acts on, key by key: "live" = IEngine::supportsParam, "dimmed" = the rule of the UI (capability bits,
+/** What the engine acts on, key by key: "live" = IEngine::supportsParam, "dimmed" = the rule of the UI (capability bits,
     capStateForKey): a key whose required capability bits the engine does not report is drawn dimmed. A key that is neither live nor dimmed is editable, stored and has no effect. */
-int dumpOwnEngineGap()
+int dumpSynthEngineGap()
 {
-    const auto engine = createOwnEngine();
+    const auto engine = createSynthEngine();
     const EngineCapsMask caps = engine->capabilities();
     const EngineCaps2Mask caps2 = engine->capabilities2();
     for (size_t i = 0; i < paramCount(); ++i)
@@ -323,8 +323,8 @@ int dumpOwnEngineGap()
 
 int main (int argc, char** argv)
 {
-    if (argc > 1 && std::strcmp (argv[1], "--own-engine-gap") == 0)
-        return dumpOwnEngineGap();
+    if (argc > 1 && std::strcmp (argv[1], "--engine-gap") == 0)
+        return dumpSynthEngineGap();
 
     return dumpParams();
 }

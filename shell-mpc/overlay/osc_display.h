@@ -33,7 +33,7 @@ namespace synthyboy_mpc { namespace overlay {
 class OscDisplay
 {
 public:
-    static constexpr int kOscs = 4;                 // the oscillators of the own engine (their readout targets: 4 each)
+    static constexpr int kOscs = 4;                 // the oscillators of the engine (their readout targets: 4 each)
     static constexpr int kDisplayPoints = 256;      // the points of a min / max overview (two polylines of this many vertices)
     static constexpr double kStaleMs = 500.0;       // an update after a longer gap means the page was not on screen: a changed view is adopted at once, not animated
     static constexpr int kProbeFrames = 5;          // frames of the table (0, 25, 50, 75, 100 %) that tell whether it has frames that differ while no view computes frames (2D)
@@ -503,7 +503,7 @@ private:
     double dataMs_ = -1.0e9;   // when the data last changed
     std::unique_ptr<synthyboy::OscCycle> oc_;
     std::shared_ptr<const synthyboy::StateContent> content_;
-    std::weak_ptr<const synthyboy::own::ContentSet> prepared_;
+    std::weak_ptr<const synthyboy::synth::ContentSet> prepared_;
     const synthyboy::IContentStore* store_ = nullptr;
     std::vector<float> cycle_, cycleMax_, spectrum_;
     std::vector<std::vector<float>> stack_, probe_;   // the frames of the STACK view, the probe of the 2D view

@@ -39,9 +39,9 @@ struct LiveValues
     /** GROUPC WP-13: the zone (index into the SFZ regions of oscillator n + 1) and the key of the last note of a multisample oscillator; -1 before one was played. */
     int multisampleZone[4] = { -1, -1, -1, -1 };
     int multisampleKey[4] = { -1, -1, -1, -1 };
-    /** The read head (0 .. 1 of the file) of the sample oscillator n + 1 for the voice that is heard; -1 when no voice plays it or the oscillator is of another type. Own engine only. */
+    /** The read head (0 .. 1 of the file) of the sample oscillator n + 1 for the voice that is heard; -1 when no voice plays it or the oscillator is of another type. SynthEngine only. */
     float sampleHead[4] = { -1.0f, -1.0f, -1.0f, -1.0f };
-    /** The read-outs of the sample based oscillators (own engine only; fixed size, written without locks by the audio thread at the end of a block). Voices are the newest active ones (at most
+    /** The read-outs of the sample based oscillators (SynthEngine only; fixed size, written without locks by the audio thread at the end of a block). Voices are the newest active ones (at most
         kReadVoices, newest first). voicePos[n][v]: where the oscillator n + 1 reads its file in voice v (sample type: the read head; multisample: the head of the zone being played; granular: the play head of
         the cloud), 0 .. 1; -1 = that voice does not play it. The grains (granular oscillator n + 1, the voice that is heard: its first cloud, at most kReadGrains): where each reads (0 .. 1 of the file) and how
         far it has run (0 .. 1 of its length). noisePos: the read head of the noise when its source is a sample, else -1. */
@@ -50,14 +50,14 @@ struct LiveValues
     int numGrains[4] = {};
     float grainPos[4][kReadGrains] = {};
     float grainLife[4][kReadGrains] = {};
-    /** The step of the voice control (0 .. 7) each of the newest voices (newest first) plays, -1 = no voice: the highlighted step column of the Voice page (own engine only). */
+    /** The step of the voice control (0 .. 7) each of the newest voices (newest first) plays, -1 = no voice: the highlighted step column of the Voice page (SynthEngine only). */
     float voiceStep[kReadVoices] = {};
     float noisePos = -1.0f;
-    /** The envelopes of the newest voices (newest first, kReadVoices, own engine only): the fine stage (0 idle, 1 delay, 2 attack, 3 hold, 4 decay, 5 sustain, 6 release, 7 finished or killed) and the fraction 0 .. 1 of that stage
+    /** The envelopes of the newest voices (newest first, kReadVoices, SynthEngine only): the fine stage (0 idle, 1 delay, 2 attack, 3 hold, 4 decay, 5 sustain, 6 release, 7 finished or killed) and the fraction 0 .. 1 of that stage
         that has run, of envelope n + 1 in voice v; stage 0 for a slot without a voice. The running dots of the envelope display (one per sounding voice). */
     float envVoiceStage[kNumEnvs][kReadVoices] = {};
     float envVoiceFraction[kNumEnvs][kReadVoices] = {};
-    /** The cycle position (as lfoPhase: 0 .. 1, the x of the cursor of the LFO display) of LFO n + 1 in the newest voices (newest first, own engine only); only the first numLfoVoices voices are valid. The running cursors of the LFO display (one per sounding voice). */
+    /** The cycle position (as lfoPhase: 0 .. 1, the x of the cursor of the LFO display) of LFO n + 1 in the newest voices (newest first, SynthEngine only); only the first numLfoVoices voices are valid. The running cursors of the LFO display (one per sounding voice). */
     float lfoVoicePhase[kNumLfos][kReadVoices] = {};
     int numLfoVoices = 0;
     /** The level meters of the mixer (zero from an engine without meters): per strip (A, B, C, D, Noise, Filter 1, Filter 2, Bus 1, Bus 2, Master) the peak of the signal on a scale of 60 dB:

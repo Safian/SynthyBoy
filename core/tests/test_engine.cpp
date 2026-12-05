@@ -73,14 +73,14 @@ TEST (engine_factory)
     CHECK (createEngine() != nullptr);
 }
 
-// A version 2 state loads into the own engine and sounds (the state format names no engine, the parameter table is shared).
+// A version 2 state loads into the engine and sounds (the state format names no engine, the parameter table is shared).
 TEST (state_version_2_loads_and_sounds)
 {
     auto engine = createEngine();
     CHECK (engine != nullptr);
     if (engine == nullptr)
         return;
-    setOwnVoiceCountAlpha (*engine, 0.5f);
+    setVoiceCountAlpha (*engine, 0.5f);
 
     static const char kState[] = "{\"format\":\"synthyboy-state\",\"version\":6,\"params\":{\"master.volume\":-6,\"osc1.wavetable\":0,\"filter1.cutoff\":8000}}";
     ParamValues values = ParamValues::defaults();
@@ -386,7 +386,7 @@ TEST (engine_gain_changes_are_smoothed)
         const float final = sbtest::peak (out.left, 2000, 4800);
         CHECK (final > 0.1f);
         CHECK (std::fabs (out.left[0]) < 0.05f * final);
-        if (c.gainRampFrames >= 512) // the own engine's 20 ms ramp is slow enough to see in the first samples
+        if (c.gainRampFrames >= 512) // the engine's 20 ms ramp is slow enough to see in the first samples
             CHECK (sbtest::peak (out.left, 0, 20) < 0.02f);
         CHECK (sbtest::allFinite (out.left));
     }

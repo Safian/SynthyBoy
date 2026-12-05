@@ -1,4 +1,4 @@
-// SynthyBoy - core: the shape of an envelope of the own engine as the voice plays it (for the envelope displays: the MPC overlay's Play page).
+// SynthyBoy - core: the shape of an envelope of the engine as the voice plays it (for the envelope displays: the MPC overlay's Play page).
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
@@ -9,8 +9,8 @@
 //   EnvDisplay::compute (values, req, g, y, 256);              // any thread, no allocation, no engine involved, deterministic
 //   // the live dot: LiveValues::envFineStage[env - 1] and envFineFraction[env - 1] -> EnvDisplay::dotFor (g, y, 256, stage, fraction, x, level)
 //
-// The picture is the response of the engine's own envelope code (own::Envelope: delay, attack with attackCurve, hold, decay with decayCurve down to the sustain level, a sustain
-// segment, release with releaseCurve from the sustain level; own::powerShape is the curve function), started from level 0. The x axis is TIME (0 .. 1): the stages follow each
+// The picture is the response of the engine's own envelope code (synth::Envelope: delay, attack with attackCurve, hold, decay with decayCurve down to the sustain level, a sustain
+// segment, release with releaseCurve from the sustain level; synth::powerShape is the curve function), started from level 0. The x axis is TIME (0 .. 1): the stages follow each
 // other in their real durations (seconds, or beats at `bpm` when the envelope's units are beats); the sustain segment is drawn 25 percent as long as the timed stages together
 // (at least 0.1 s); a stage that has a duration is at least 1.5 percent of the axis wide, so that a 5 ms attack still shows. y is the level, 0 .. 1.
 #pragma once

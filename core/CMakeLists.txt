@@ -1,4 +1,4 @@
-# SynthyBoy - core library (engine interface, parameters, state, own engine) and its tests.
+# SynthyBoy - core library (engine interface, parameters, state, engine) and its tests.
 # Copyright (C) 2026 Safian Szabolcs
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
@@ -26,28 +26,28 @@ add_library(synthyboy_core STATIC
     src/env_display.cpp
     src/osc_cycle.cpp
     src/wave_convert.cpp
-    engine-own/own_engine.cpp
-    engine-own/own_support.cpp
-    engine-own/fx/fx_budget.cpp
-    engine-own/fx/fx_chain.cpp
-    engine-own/fx/fx_modules.cpp
-    engine-own/fx/fx_makeup.cpp
-    engine-own/osc/wavetable_bank.cpp
-    engine-own/osc/wavetable_registry.cpp
-    engine-own/osc/morph.cpp
-    engine-own/osc/content_set.cpp
-    engine-own/osc/lib_osc.cpp
-    engine-own/matrix/mod_matrix.cpp
-    engine-own/voice/param_index.cpp
-    engine-own/voice/voice.cpp
-    engine-own/dsp/section_timing.cpp)
+    engine/synth_engine.cpp
+    engine/engine_support.cpp
+    engine/fx/fx_budget.cpp
+    engine/fx/fx_chain.cpp
+    engine/fx/fx_modules.cpp
+    engine/fx/fx_makeup.cpp
+    engine/osc/wavetable_bank.cpp
+    engine/osc/wavetable_registry.cpp
+    engine/osc/morph.cpp
+    engine/osc/content_set.cpp
+    engine/osc/lib_osc.cpp
+    engine/matrix/mod_matrix.cpp
+    engine/voice/param_index.cpp
+    engine/voice/voice.cpp
+    engine/dsp/section_timing.cpp)
 
 target_include_directories(synthyboy_core
     PUBLIC  "${CMAKE_CURRENT_SOURCE_DIR}/include"
     PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src"
-            "${CMAKE_CURRENT_SOURCE_DIR}/engine-own")
+            "${CMAKE_CURRENT_SOURCE_DIR}/engine")
 
-option(SYNTHYBOY_SECTION_TIMING "Benchmark only: time the sections of the own engine (synthyboy_bench --sections)" OFF)
+option(SYNTHYBOY_SECTION_TIMING "Benchmark only: time the sections of the engine (synthyboy_bench --sections)" OFF)
 if(SYNTHYBOY_SECTION_TIMING)
     target_compile_definitions(synthyboy_core PUBLIC SB_SECTION_TIMING=1) # public: the engine headers that the tests include must be the same code
 endif()
@@ -83,5 +83,5 @@ add_subdirectory(spectral)
 add_subdirectory(multisample)
 # the user content library decodes WAV files with the sample oscillator's reader
 target_link_libraries(synthyboy_core PUBLIC synthyboy_sampleosc synthyboy_granular synthyboy_spectral synthyboy_multisample)
-# the own engine runs Hyper/Dimension and Utility of fx-extra-a and Bode and Convolve of fx-extra-b in its effect chain
+# the engine runs Hyper/Dimension and Utility of fx-extra-a and Bode and Convolve of fx-extra-b in its effect chain
 target_link_libraries(synthyboy_core PUBLIC synthyboy_fx_extra_a synthyboy_fx_extra_b)

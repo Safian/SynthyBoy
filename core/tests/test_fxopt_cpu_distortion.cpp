@@ -10,7 +10,7 @@
 #include "synthyboy/aa_switch.h"
 #include "test_runner.h"
 
-using namespace synthyboy::own;
+using namespace synthyboy::synth;
 
 // the filter damping is k = 1 / Q with Q = 0.5 + 15.5 r^3, so the band pass peak at the cutoff grows with the resonance
 // (measured here as the steady state amplitude of a sine at the cutoff).

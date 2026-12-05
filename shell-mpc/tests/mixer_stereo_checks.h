@@ -16,7 +16,7 @@ void testMixerStereoSignalAndReadonlyBridge()
     };
     auto make = [&] (float pan, bool allSources = false)
     {
-        auto e = synthyboy::createOwnEngine();
+        auto e = synthyboy::createSynthEngine();
         e->setParam (synthyboy::kParamMasterPolyphony, 32.0f);
         for (const char* source : { "osc4", "osc1", "osc2", "osc3", "noise" })
         {

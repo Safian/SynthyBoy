@@ -4,7 +4,7 @@
 //
 // Usage: pad_pressure_host <plugin library> own
 //   The two pad pressure parameters follow the four LFO cursors; "Overlay Instance", Play, Q, native UI, and the appended engine tail follow them.
-//   own:   the own engine (the engine of the MPC package): the pressure of a note opens Filter 1 (checked on the audio).
+//   own:   the engine (the engine of the MPC package): the pressure of a note opens Filter 1 (checked on the audio).
 // Also checks the pure functions of pad_pressure.h. Links the core (paramCount, parameter table). Run the TSan build too.
 #include "host_param_map.h"
 #include "mpc_vst2_abi.h"
@@ -124,7 +124,7 @@ static AEffect* make (void* lib)
 
 int main (int argc, char** argv)
 {
-    if (argc < 3 || std::string (argv[2]) != "own") { std::fprintf (stderr, "usage: pad_pressure_host <plugin> own\n"); return 2; }
+    if (argc < 2) { std::fprintf (stderr, "usage: pad_pressure_host <plugin>\n"); return 2; }
     namespace hm = synthyboy_mpc::hostmap;
 
     // ---- the pure functions and locale-independence
@@ -277,8 +277,8 @@ int main (int argc, char** argv)
         const double bFull = brightness (full, 127);
         const double bIdle = brightness (idle, 0);
         std::printf ("INFO  brightness: off %.5f, 35 %% %.5f, 100 %% %.5f, 100 %% without pressure %.5f (no pressure, off %.5f)\n", bBase, bMid, bFull, bIdle, bQuiet);
-        check (bMid > bBase * 1.5 && bFull > bMid * 1.5, "own engine: pressure opens the filter, more with the larger amount");
-        check (std::fabs (bIdle - bQuiet) < 1e-9 * (1.0 + bQuiet) || bIdle == bQuiet, "own engine: a pad that sends no pressure leaves the sound as it is");
+        check (bMid > bBase * 1.5 && bFull > bMid * 1.5, "engine: pressure opens the filter, more with the larger amount");
+        check (std::fabs (bIdle - bQuiet) < 1e-9 * (1.0 + bQuiet) || bIdle == bQuiet, "engine: a pad that sends no pressure leaves the sound as it is");
 
         // channel aftertouch (0xD0) does not open the filter via pad pressure layer (only 0xA0 opens it)
         AEffect* cat = engine (true, 1.0f);
@@ -302,7 +302,7 @@ int main (int argc, char** argv)
         for (int b = 0; b < 100; ++b) cat->processReplacing (cat, nullptr, outsCat, 256);
         const double bChanAt = enAt > 0.0 ? dnAt / enAt : 0.0;
         check (std::fabs (bChanAt - bIdle) < 1e-9 * (1.0 + bIdle) || bChanAt == bIdle,
-               "own engine: channel aftertouch (0xD0) does not open the filter (brightness matches idle/no-pressure)");
+               "engine: channel aftertouch (0xD0) does not open the filter (brightness matches idle/no-pressure)");
         cat->dispatcher (cat, effClose, 0, 0, nullptr, 0.0f);
         // switching it off in mid-note returns the cutoff to the knob
         AEffect* sw = engine (true, 1.0f);
@@ -317,7 +317,7 @@ int main (int argc, char** argv)
             midi (sw, 0xA0, 60, 127); sw->processReplacing (sw, nullptr, outs, 256);
             if (k >= 60) for (int i = 1; i < 256; ++i) { en += double (l[size_t (i)]) * l[size_t (i)]; const double d = double (l[size_t (i)]) - l[size_t (i - 1)]; dn += d * d; }
         }
-        check (en > 0.0 && dn / en < bFull * 0.5, "own engine: switched off during a note the filter closes again");
+        check (en > 0.0 && dn / en < bFull * 0.5, "engine: switched off during a note the filter closes again");
 
         // when patch routes Poly Aftertouch to Filter 1 Cutoff in mod-matrix, pad pressure layer does not double the effect
         AEffect* matOn = engine (true, 1.0f);
@@ -333,7 +333,7 @@ int main (int argc, char** argv)
         const double bMatOn = brightness (matOn, 127);
         const double bMatOff = brightness (matOff, 127);
         check (std::fabs (bMatOn - bMatOff) < 1e-9 * (1.0 + bMatOff) || bMatOn == bMatOff,
-               "own engine: preset with Poly Aftertouch -> Cutoff route does not double the effect");
+               "engine: preset with Poly Aftertouch -> Cutoff route does not double the effect");
         for (AEffect* x : { mid, full, idle, sw, matOn, matOff }) x->dispatcher (x, effClose, 0, 0, nullptr, 0.0f);
     }
     base->dispatcher (base, effClose, 0, 0, nullptr, 0.0f);

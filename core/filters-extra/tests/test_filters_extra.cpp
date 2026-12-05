@@ -505,7 +505,7 @@ TEST (extra_filters_model_style_table_reaches_every_type_exactly_once)
     CHECK_EQ (std::string (filterModelStyleName (7, 1)), "Negative Feedback");
 }
 
-// FilterParams::jump (quality.no_smoothing of the own engine): a step of the cutoff applies at once instead of through the one pole smoother
+// FilterParams::jump (quality.no_smoothing of the engine): a step of the cutoff applies at once instead of through the one pole smoother
 TEST (extra_filters_jump_skips_the_cutoff_smoother)
 {
     auto tail = [] (bool jump)
