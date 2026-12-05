@@ -34,6 +34,30 @@ inline std::atomic<long long>& requestAt() noexcept
     return at;
 }
 
+#ifdef SYNTHYBOY_LIST_INPAGE_PROBE
+// In-page list probe (the list is a part of the page, there is no host popup and nothing is injected): "the list ends" is a counter. requestClose() (a leaf row of a view-owned list was applied, or the
+// host wrote "List Close") counts one; every consumer (the overlay controller for the view-owned lists, the display thread for the choice lists) remembers the count it has seen and acts when it moved.
+inline std::atomic<unsigned long long>& endCount() noexcept
+{
+    static std::atomic<unsigned long long> count { 0 };
+    return count;
+}
+inline void requestClose (long long) noexcept { endCount().fetch_add (1, std::memory_order_acq_rel); }
+inline void requestClose() noexcept { requestClose (0); }
+/** True once per count since `seen` (the consumer's own last-seen count, updated). */
+inline bool takeEnd (unsigned long long& seen) noexcept
+{
+    const unsigned long long now = endCount().load (std::memory_order_acquire);
+    if (now == seen)
+        return false;
+    seen = now;
+    return true;
+}
+/** Nothing waits for a delay: no tap is injected. */
+inline bool pending() noexcept { return false; }
+inline bool takeDue (long long) noexcept { return false; }
+inline void cancel() noexcept {}
+#else
 /** A leaf row of a host list was applied: the popup is to be closed. Any thread. A second call before the first is taken restarts the delay. */
 inline void requestClose (long long nowMs) noexcept { requestAt().store (nowMs, std::memory_order_release); }
 inline void requestClose() noexcept { requestClose (steadyMs()); }
@@ -58,5 +82,6 @@ inline bool takeDue (long long nowMs) noexcept
 
 /** Forgets a pending request (the popup is closed already: our page is on screen). */
 inline void cancel() noexcept { requestAt().store (-1, std::memory_order_release); }
+#endif
 
 }} // namespace synthyboy_mpc::hostpopup

@@ -7,7 +7,7 @@
 # The plugin is ALWAYS built with the overlay (on ARM with the GPU helper next to it): the overlay-only skin has no host widgets, the native pages are the base
 # and the helper only adds the live curves. There is no switch to turn it off.
 #
-# Usage: scripts/build-mpc.sh [--arch arm32|arm64|all] [--out DIR] [--jobs N] [--build-dir DIR] [--skins DIR] [--cmake-arg ARG]... [--bench] [--release] [--skin-only] [--no-validate] [--xpl-presets xl|k61|both|off] [--dump-tool FILE] [--dump-plugin FILE] [--chunks DIR]
+# Usage: scripts/build-mpc.sh [--arch arm32|arm64|all] [--out DIR] [--jobs N] [--build-dir DIR] [--skins DIR] [--cmake-arg ARG]... [--bench] [--release] [--skin-only] [--inpage-list-probe] [--no-validate] [--xpl-presets xl|k61|both|off] [--dump-tool FILE] [--dump-plugin FILE] [--chunks DIR]
 #
 #   --arch A         arm32 (VST/synthyboy-arm32.so, "file32"), arm64 (VST/synthyboy-arm64.so, "file64") or all (default: both)
 #   --out DIR        where the finished plugin folder is assembled (default: per-checkout temporary MPC package)
@@ -22,6 +22,8 @@
 #                    linked statically) into <out>/bench-<arch>/; they are measurement tools and not part of the plugin folder
 #   --release        the public release: -DSYNTHYBOY_MPC_DEV_LOG=OFF (no developer log, no diagnostic files in /tmp; the plugin binary holds no log tag: `strings synthyboy-*.so | grep -c "mpckit\|startup"`
 #                    style checks are in docs/ui-components/LOGGING.md). Without it the build is what it always was (log and files on).
+#   --inpage-list-probe  the in-page list probe build (-DSYNTHYBOY_LIST_INPAGE_PROBE=ON; every other build passes OFF): pass the probe skin with --skins (scripts/sync-skin-from-components.py
+#                    --inpage-list-tabs 2|all --out-dir DIR); the validator calls get SYNTHYBOY_INPAGE_LIST_PROBE=1
 #   --skin-only      copy skin/ and run the SDK validation into <out>/ without C++ cross-compilation
 #   --no-validate    skip the SDK validator at the end (for tests without binaries)
 #   --xpl-presets P  preset browser (.xpl) set: xl, k61 or both generate ONE shared set (written with the XL's plugin path; the Key 61 loads it as it is) from
@@ -54,6 +56,7 @@ skins_dir=""
 skin_only=0
 with_bench=0
 release=0
+inpage_probe=0
 xpl_presets="xl"
 dump_tool=""
 dump_plugin=""
@@ -96,6 +99,7 @@ while [[ $# -gt 0 ]]; do
             shift 2 ;;
         --bench) with_bench=1; shift ;;
         --release) release=1; shift ;;
+        --inpage-list-probe) inpage_probe=1; shift ;;
         --skin-only) skin_only=1; shift ;;
         --no-validate) validate=0; shift ;;
         -h|--help) usage; exit 0 ;;
@@ -108,6 +112,13 @@ if [[ -z "$skins_dir" ]]; then
     native_skin=ON
 fi
 
+# the same for the probe: a tree that was built with it must not keep it
+if [[ "$inpage_probe" == 1 ]]; then
+    cmake_args+=("-DSYNTHYBOY_LIST_INPAGE_PROBE=ON")
+    export SYNTHYBOY_INPAGE_LIST_PROBE=1
+else
+    cmake_args+=("-DSYNTHYBOY_LIST_INPAGE_PROBE=OFF")
+fi
 # always explicit: the build tree is reused, so a value left in its CMake cache by an earlier --release run would otherwise stay (a "developer" package without the log)
 if [[ "$release" == 1 ]]; then
     cmake_args+=("-DSYNTHYBOY_MPC_DEV_LOG=OFF")

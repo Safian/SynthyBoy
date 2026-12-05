@@ -58,6 +58,12 @@ target_compile_definitions(synthyboy_mpc PRIVATE
 # ON (default, today's behaviour: the device measurements need the status file): the log exists (every category off until /tmp/synthyboy-log.conf switches it on) and the files are written as before.
 # OFF (the public release: scripts/build-mpc.sh --release): no log code, no log strings, no log thread; no report / probe / error files; the helper's output goes to /dev/null; the status file only while
 # /tmp/synthyboy-overlay-status-on exists. docs/MPC.md "Logging in the plugin".
+# In-page list probe (OFF = the shipped lists in the host's popup): the lists are a part of the page (skin nativeListPanel), the plugin ends them itself and injects no tap. Needs the probe skin
+# (scripts/sync-skin-from-components.py --inpage-list-tabs); scripts/build-mpc.sh --inpage-list-probe sets both. The two extra host parameters (List Close, List Title) come with it (host_list.inc).
+option(SYNTHYBOY_LIST_INPAGE_PROBE "MPC shell: in-page list probe instead of the host list popup" OFF)
+if(SYNTHYBOY_LIST_INPAGE_PROBE)
+    target_compile_definitions(synthyboy_mpc PRIVATE SYNTHYBOY_LIST_INPAGE_PROBE)
+endif()
 option(SYNTHYBOY_MPC_DEV_LOG "MPC shell: developer log and diagnostic files in /tmp (OFF for the public release)" OFF)
 if(SYNTHYBOY_MPC_DEV_LOG)
     target_compile_definitions(synthyboy_mpc PRIVATE MPCKIT_DEV_LOG=1 SYNTHYBOY_MPC_WRITE_FILES=1)

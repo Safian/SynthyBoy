@@ -853,6 +853,12 @@ struct PluginInstance
                            reasons[reason], inst.choiceListOpen.load (std::memory_order_acquire) ? 1 : 0,
                            static_cast<unsigned long long> (inst.nativeLfo.publication()));
             out += line;
+#ifdef SYNTHYBOY_LIST_INPAGE_PROBE
+            std::snprintf (line, sizeof line, "list_inpage: %s\nlist_inpage_opened_ms: %lld\nlist_inpage_closed_ms: %lld\n",
+                           inst.inpageUp.load (std::memory_order_acquire) ? "open" : "closed",
+                           inst.inpageOpenedMs.load (std::memory_order_acquire), inst.inpageClosedMs.load (std::memory_order_acquire));
+            out += line;
+#endif
         }
         bool nativeScreenListOpen() const noexcept override
         {
@@ -1967,6 +1973,34 @@ struct PluginInstance
         return choiceListOpen.load (std::memory_order_acquire) || steadyMs() - choiceListRequestedAtMs.load (std::memory_order_acquire) < 1500;
     }
     std::atomic<bool> screenListRequested { false };   // set on host write to a screen-owned list opener until view consumes/closes it
+#ifdef SYNTHYBOY_LIST_INPAGE_PROBE
+    // ---- in-page list probe: the list is a part of the page (skin nativeListPanel gated on "Choice List Open"), no host popup
+    nativeui::nativetext::BasicLines<1> nativeListTitle;   // "List Title": its display string is the title of the open list
+    unsigned long long inpageEndSeen = 0;                  // display thread only: the count of hostpopup::endCount() already handled (a leaf row of a view-owned list, "List Close")
+    std::atomic<bool> inpageUp { false };                  // the list state the status line shows
+    std::atomic<long long> inpageOpenedMs { -1 }, inpageClosedMs { -1 };   // steadyMs() of the last open and the last close
+    /** A list is open: a choice list session, or a list a view published (modboard layout 2). The value of "Choice List Open" in the probe build. */
+    bool inpageListUp() const noexcept { return choiceListOpen.load (std::memory_order_acquire) || nativeModBoard.layout() == 2 || screenListRequested.load (std::memory_order_acquire); }
+    /** The stamp of the status line: the edges of inpageListUp (display thread, from the report of "Choice List Open"). */
+    void inpageNote (bool up) noexcept
+    {
+        if (inpageUp.exchange (up, std::memory_order_acq_rel) != up)
+            (up ? inpageOpenedMs : inpageClosedMs).store (steadyMs(), std::memory_order_release);
+    }
+    /** The title of the open list into "List Title": the top level title of a choice list session, the page title of a view-owned list while it is not on a deeper level (the group name shows in `Title Deeper`). */
+    void inpageUpdateTitle() noexcept
+    {
+        char title[nativeui::nativetext::kRowLen] {};
+        if (choiceListOpen.load (std::memory_order_acquire))
+        {
+            const std::lock_guard<std::mutex> owner (choiceListMutex);
+            std::snprintf (title, sizeof title, "%s", std::as_const (*choiceSession).items().title);
+        }
+        else if (! nativeListText.copy (-1, title, sizeof title) || ((nativeListStateBits.load (std::memory_order_acquire) >> nativeui::liststate::kDeeperLevel) & 1u) != 0u)
+            return;   // no list, or a deeper level: the title stays
+        nativeListTitle.set (0, title);
+    }
+#endif
     std::atomic<bool> nativeOverlayReporting { false };
     std::atomic<int> nativeScreen { -1 };         // the overlay view of this instance's page on screen (IInstance::nativeScreenShown): -1 none identified / hidden, -2 another instance's page
     std::unique_ptr<nativeui::choicelist::ChoiceList> choiceSession = std::make_unique<nativeui::choicelist::ChoiceList>();
@@ -2246,7 +2280,15 @@ struct PluginInstance
         if (offset == nativeui::kTextEditKey || offset == nativeui::kPlayList || nativeui::isChoiceListOffset (offset))
             return 0.0f;
         if (offset == nativeui::kChoiceListOpen)
+#ifdef SYNTHYBOY_LIST_INPAGE_PROBE
+            return inpageListUp() ? 1.0f : 0.0f;   // the list is in the page: a list a view owns shows the panel too
+        if (offset == nativeui::kListClose)
+            return 0.0f;
+        if (offset == nativeui::kListTitle)
+            return nativeListTitle.value (0);
+#else
             return choiceListOpen.load (std::memory_order_acquire) ? 1.0f : 0.0f;
+#endif
         if (offset == nativeui::kTextEditText)
             return nativeTextEntryLines.value (1);
         if (nativeui::isNoteMaskOffset (offset))
@@ -3171,6 +3213,11 @@ struct PluginInstance
                 nativeModBoard.report (link);
             }
         }
+#ifdef SYNTHYBOY_LIST_INPAGE_PROBE
+        inpageUpdateTitle();
+        reportNativeValue (e, nativeui::kListTitle, nativeUiValue (nativeui::kListTitle));   // the title before the gate: the panel shows its title when it appears
+        inpageNote (inpageListUp());
+#endif
         reportNativeValue (e, nativeui::kChoiceListOpen, nativeUiValue (nativeui::kChoiceListOpen));   // after the rows, their gates and names of the list (choiceListPoll): the modal shows a filled list
         for (int line = 0; line < nativeui::nativetext::kLines; ++line)
             reportNativeValue (e, nativeui::nativeTextHandle (line), nativeText.value (line));
@@ -4544,6 +4591,20 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
                     synthyboy_mpc::putBounded (buf, kCap, "Play List");
                 return 1;   // the display stays empty
             }
+#ifdef SYNTHYBOY_LIST_INPAGE_PROBE
+            if (offset == nativeui::kListClose || offset == nativeui::kListTitle)
+            {
+                if (opcode == effGetParamName)
+                    synthyboy_mpc::putBounded (buf, kCap, offset == nativeui::kListClose ? "List Close" : "List Title");
+                else if (opcode == effGetParamDisplay)
+                {
+                    buf[0] = '\0';
+                    if (offset == nativeui::kListTitle)
+                        inst->nativeListTitle.copy (0, buf, kCap);   // the title of the open list (inpageUpdateTitle)
+                }
+                return 1;
+            }
+#endif
             if (offset == nativeui::kChoiceListOpen || nativeui::isChoiceListOffset (offset))
             {
                 if (opcode == effGetParamName)
@@ -5927,6 +5988,21 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
             props->stepFloat = props->smallStepFloat = props->largeStepFloat = 1.0f;
             return 1;
         }
+#ifdef SYNTHYBOY_LIST_INPAGE_PROBE
+        if (nativeOffset == nativeui::kChoiceListOpen || nativeOffset == nativeui::kListClose)   // the panel gate (IndexedEnabling/1/2) and the closer: integers 0 .. 1 (no MenuOverlay, no replacementStrings step needed)
+        {
+            std::memset (props, 0, sizeof (*props));
+            props->flags = kVstParameterUsesIntegerMinMax;
+            props->maxInteger = props->stepInteger = props->largeStepInteger = 1;
+            props->stepFloat = props->smallStepFloat = props->largeStepFloat = 1.0f;
+            return 1;
+        }
+        if (nativeOffset == nativeui::kListTitle)
+        {
+            std::memset (props, 0, sizeof (*props));
+            return 1;
+        }
+#endif
         if (nativeOffset == nativeui::kChoiceListOpen)   // the handle of the list popup's MenuOverlay: three steps, as many as its replacementStrings in the skin (measured on the XL: the host closes the popup at a tap beside it only for a handle that has replacementStrings; skin-host-behaviour.md)
         {
             std::memset (props, 0, sizeof (*props));
@@ -6831,6 +6907,16 @@ static void setInternalParameter(AEffect* e, VstInt32 index, float parameter)
                 }
                 if (offset == nativeui::kChoiceListOpen)   // the plugin's gate
                     return;
+#ifdef SYNTHYBOY_LIST_INPAGE_PROBE
+                if (offset == nativeui::kListClose)   // the scrim beside the drawer: the open list ends (the display thread and the overlay controller take it)
+                {
+                    if (parameter > 0.5f)
+                        synthyboy_mpc::hostpopup::requestClose();
+                    return;
+                }
+                if (offset == nativeui::kListTitle)
+                    return;
+#endif
                 if (nativeui::isTextEditOffset (offset) || nativeui::isTextGateOffset (offset))   // the context, the text and the presence gates are the plugin's to write
                     return;
                 if (nativeui::isNoteMaskOffset (offset))
@@ -7889,6 +7975,14 @@ void PluginInstance::choiceListPoll (AEffect* e, double nowMsOverride)
         }
     }
     const bool reporting = nativeOverlayReporting.load (std::memory_order_acquire);
+#ifdef SYNTHYBOY_LIST_INPAGE_PROBE
+    // the list is in the page: "List Close" written by the host (or a leaf row of a view-owned list) ends an open session here, the display thread; the count is taken at every poll, open list or not
+    if (synthyboy_mpc::hostpopup::takeEnd (inpageEndSeen) && session.isOpen())
+    {
+        const std::lock_guard<std::mutex> owner (choiceListMutex);
+        choiceListClose (kClosePlugin);
+    }
+#endif
     if (session.isOpen())
     {
         if (choiceListScreen < 0 && screen >= 0)
@@ -7898,6 +7992,7 @@ void PluginInstance::choiceListPoll (AEffect* e, double nowMsOverride)
             closeReason = kClosePreset;
         else if (screen == -2 || (choiceListScreen >= 0 && screen >= 0 && screen != choiceListScreen))
             closeReason = kCloseScreen;
+#ifndef SYNTHYBOY_LIST_INPAGE_PROBE   // the page is never hidden by a host popup: no marker round trip, no guard timeout
         if (closeReason == kCloseNone && reporting)
         {
             if (screen < 0)
@@ -7907,6 +8002,7 @@ void PluginInstance::choiceListPoll (AEffect* e, double nowMsOverride)
             else if (now - choiceListOpenedAtMs >= nativeui::liststate::kPopupOpenGuardMs)
                 closeReason = kCloseGuard;     // the popup never appeared before the guard timeout
         }
+#endif
         if (closeReason != kCloseNone)
         {
             const std::lock_guard<std::mutex> owner (choiceListMutex);
@@ -7984,7 +8080,14 @@ void PluginInstance::choiceListPoll (AEffect* e, double nowMsOverride)
         if (choiceItems (handle, *choiceCheck, current) && choiceCheck->signature() == openedSig)
         {
             applyChoiceSelection (e, handle, chosen);
+#ifdef SYNTHYBOY_LIST_INPAGE_PROBE
+            {
+                const std::lock_guard<std::mutex> owner (choiceListMutex);
+                choiceListClose (kCloseApply);   // a leaf ends the session here, on the display thread: nativeUiPoll reports "Choice List Open" = 0 right after (never from inside the host's own setParameter)
+            }
+#else
             synthyboy_mpc::hostpopup::requestClose();
+#endif
         }
     }
 }

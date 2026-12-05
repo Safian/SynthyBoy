@@ -4,7 +4,7 @@
 # Copyright (C) 2026 Safian Szabolcs
 # SPDX-License-Identifier: AGPL-3.0-or-later
 #
-# Usage: scripts/build-k61.sh [--release] [--no-install] [--name NAME] [--jobs N] [--open SCREEN] [--photo OUT] [-- BUILD-MPC-ARGS...]
+# Usage: scripts/build-k61.sh [--release] [--no-install] [--name NAME] [--jobs N] [--open SCREEN] [--photo OUT] [--inpage-list-probe SKIN_DIR] [-- BUILD-MPC-ARGS...]
 #        scripts/build-xl.sh  (the same options)
 #
 #   --release     the public release mode (build-mpc.sh --release: no developer log, no diagnostic files)
@@ -13,6 +13,8 @@
 #   --jobs N      parallel compile jobs inside the container (default: the number of CPUs of this machine)
 #   --open SCREEN after the install: open the test project and this screen on the device (a tab name such as "Osc A" or a view id), confirmed step by step
 #   --photo OUT   after the install (and --open): write OUT.png, the picture the owner sees (host and plugin layer), and OUT-host.png
+#   --inpage-list-probe SKIN_DIR  the in-page list probe: the plugin built with SYNTHYBOY_LIST_INPAGE_PROBE and SKIN_DIR (from scripts/sync-skin-from-components.py --inpage-list-tabs 2|all
+#                 --out-dir SKIN_DIR) as its skin; the folder name gets "-listprobe"; the install validates with SYNTHYBOY_INPAGE_LIST_PROBE=1
 #   -- ARGS       passed to scripts/build-mpc.sh unchanged (e.g. -- --cmake-arg -DSYNTHYBOY_MPC_SPECTRUM=OFF)
 #
 # Environment: MPC_SDK (default: <main checkout>/../.hw-local/mpc-knowledge/docs-official/mpc-sdk), MPC_BUILDS (default: <main checkout>/../.hw-local/mpc-builds),
@@ -32,7 +34,7 @@ case "${1-}" in
 esac
 shift
 
-usage() { sed -n '7,16p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '7,18p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # The main checkout (also when this runs from a worktree): .hw-local/ lies next to it.
@@ -45,6 +47,7 @@ name=""
 jobs="$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 2)"
 open_screen=""
 photo=""
+probe_skin=""
 extra=()
 while [[ $# -gt 0 ]]; do
     case "$1" in
@@ -54,6 +57,7 @@ while [[ $# -gt 0 ]]; do
         --jobs) [[ $# -ge 2 ]] || { usage >&2; exit 2; }; jobs="$2"; shift ;;
         --open) [[ $# -ge 2 ]] || { usage >&2; exit 2; }; open_screen="$2"; shift ;;
         --photo) [[ $# -ge 2 ]] || { usage >&2; exit 2; }; photo="$2"; shift ;;
+        --inpage-list-probe) [[ $# -ge 2 ]] || { usage >&2; exit 2; }; probe_skin="$2"; shift ;;
         --) shift; extra=("$@"); break ;;
         -h|--help) usage; exit 0 ;;
         *) echo "$me: unknown option $1" >&2; usage >&2; exit 2 ;;
@@ -81,6 +85,7 @@ if [[ -z "$name" ]]; then
     slug="$(printf '%s' "$branch" | tr '/' '-' | tr -c 'A-Za-z0-9._-' '-')"
     name="$slug-$commit$dirty-$arch_label"
     [[ "$release" == 1 ]] && name="$name-release"
+    [[ -n "$probe_skin" ]] && name="$name-listprobe"
 fi
 [[ "$name" != */* && "$name" != .* ]] || { echo "$me: --name must be a plain folder name" >&2; exit 2; }
 saved="$builds/$name"
@@ -90,6 +95,11 @@ stage="$(mktemp -d "$builds/.build-$name.XXXXXX")"
 trap 'rm -rf "$stage"' EXIT
 build_args=(--arch "$arch" --xpl-presets "$presets" --jobs "$jobs" --out "$stage")
 [[ "$release" == 1 ]] && build_args+=(--release)
+if [[ -n "$probe_skin" ]]; then
+    [[ -d "$probe_skin" ]] || { echo "$me: --inpage-list-probe: not a directory: $probe_skin" >&2; exit 2; }
+    build_args+=(--inpage-list-probe --skins "$probe_skin")
+    export SYNTHYBOY_INPAGE_LIST_PROBE=1   # the install validates the probe skin with the probe rules
+fi
 echo "$me: building $branch $commit$dirty for the $arch_label device into $saved"
 "$repo_root/scripts/build-mpc.sh" "${build_args[@]}" ${extra[@]+"${extra[@]}"}
 

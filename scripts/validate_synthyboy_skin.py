@@ -1150,7 +1150,7 @@ def main():
     parser.add_argument("--list-alias-rules", action="store_true",
                         help="list B1 (modifier over non-Parameter operand) and B2 (non-empty remap missing Data with Hide) violations")
     args = parser.parse_args()
-    if args.inpage_list_probe:
+    if args.inpage_list_probe or os.environ.get("SYNTHYBOY_INPAGE_LIST_PROBE") == "1":   # the environment form reaches the validator calls of build-mpc.sh and install-mpc-package.sh
         from components.native.host_params import host_params
         global INPAGE_PROBE
         INPAGE_PROBE = True

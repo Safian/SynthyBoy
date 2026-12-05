@@ -662,9 +662,13 @@ private:
                 if (popupView_ >= 0)
                 {
                     const mpckit::IInstance* pv = slots_.at (popupSlot_);
+#ifdef SYNTHYBOY_LIST_INPAGE_PROBE   // the page stays on screen under its own list: only the list ending or another page closes it
+                    if (pv == nullptr || ! pv->nativeScreenListOpen() || popupView_ != view || popupSlot_ != slot)
+#else
                     if (popupMarkersLost_ || pv == nullptr || ! pv->nativeScreenListOpen()
                         || popupView_ != view || popupSlot_ != slot
                         || (nowMs - popupOpenedAtMs_ >= kPopupOpenGuardMs))
+#endif
                         closePopupListLocked();
                 }
                 if (popupView_ < 0 && slot >= 0 && isUiPage (view))
@@ -706,6 +710,17 @@ private:
             needFrame_ = true;
             statusDue_ = true;   // the status file names the view: right away, not at the next second
         }
+#ifdef SYNTHYBOY_LIST_INPAGE_PROBE
+        {
+            // a list is open in the page (the host draws its panel): our plane is off while it is, and comes back by itself (needFrame_) when the list ends
+            std::lock_guard<std::mutex> g (mu_);
+            const mpckit::IInstance* v = current_ >= 0 && activeSlot_ >= 0 ? slots_.at (activeSlot_) : nullptr;
+            const bool up = v != nullptr && (v->nativeChoiceListOpen() || v->nativeScreenListOpen());
+            if (inpageListUp_ && ! up)
+                needFrame_ = true;
+            inpageListUp_ = up;
+        }
+#endif
             {
                 // A view with a background in the host's skin stays OPAQUE (it draws everything, ground included) until the sentinel of that background is read on the host's framebuffer; a page change,
                 // a hidden page or a sentinel that is gone puts it back (host_background.h). The view takes the flag at its next update (updateView).
@@ -741,6 +756,14 @@ private:
                 hideGpu (nowMs);
                 setState ("hidden: " + why);
             }
+#ifdef SYNTHYBOY_LIST_INPAGE_PROBE
+            else if (inpageListUp_)
+            {
+                presenter_.hide();
+                hideGpu (nowMs);
+                setState ("hidden: list in the page");
+            }
+#endif
             else if (gpu_ && usingGpu_ && gpuShown_)
                 gpu_->confirmPage (current_, nowMs);   // a page of ours is on the current host framebuffer: a helper held back by the page guard may draw again (gpu/guard_state.h)
         }
@@ -750,6 +773,14 @@ private:
         updateKey (nowMs);
         if (nativeTabSource_ >= 0)
             return kTouchPollMs;
+#ifdef SYNTHYBOY_LIST_INPAGE_PROBE
+        if (current_ >= 0 && inpageListUp_)
+        {
+            if (popupView_ >= 0)
+                pumpPopupList (nowMs);   // a view-owned list keeps running (its rows are the host's, our page is not drawn)
+            return kTouchPollMs;
+        }
+#endif
         if (current_ >= 0)
         {
             if (kickedEarly && current_ == earlyView && activeSlot_ == earlySlot && gpuShown_)
@@ -1139,7 +1170,7 @@ private:
     }
 
     /** The touch screen is read for the overlay pages only while a view of the Play page is on screen (by what the last page check said). */
-    bool touchEligible() const noexcept { return ! nativeParameterModal_ && current_ >= 0 && isUiPage (current_) && activeSlot_ >= 0 && presenter_.opened(); }
+    bool touchEligible() const noexcept { return ! nativeParameterModal_ && ! inpageListUpFlag() && current_ >= 0 && isUiPage (current_) && activeSlot_ >= 0 && presenter_.opened(); }
 
     const char* nativeEditorStatus() const noexcept
     {
@@ -1285,6 +1316,15 @@ private:
         hostpopup::kHoldMs after the press (no sleeping, no thread). */
     void serviceHostPopupClose()
     {
+#ifdef SYNTHYBOY_LIST_INPAGE_PROBE
+        // the list is a part of the page (probe): a leaf row of a view-owned list or "List Close" ends the open view-owned list here; nothing is injected
+        if (hostpopup::takeEnd (inpageEndSeen_))
+        {
+            std::lock_guard<std::mutex> g (mu_);
+            closePopupListLocked();
+        }
+        return;
+#endif
         const long long now = hostpopup::steadyMs();
         if (popupTapDown_)
         {
@@ -2112,6 +2152,13 @@ private:
     MarkerSpec backgrounds_[Detection::kMaxViews] {};
     Rect regions_[Detection::kMaxViews];
     ITouchInput* touchIn_ = nullptr;
+#ifdef SYNTHYBOY_LIST_INPAGE_PROBE
+    bool inpageListUp_ = false;               // a list is open in the page: the host's panel is on screen, our plane is off and the touches are the host's
+    unsigned long long inpageEndSeen_ = 0;    // hostpopup::endCount() already handled
+    bool inpageListUpFlag() const noexcept { return inpageListUp_; }
+#else
+    static constexpr bool inpageListUpFlag() noexcept { return false; }
+#endif
     bool popupTapDown_ = false;          // the tap that closes the host's list popup is down (released by serviceHostPopupClose)
     long long popupTapAtMs_ = 0;         // hostpopup::steadyMs() of its press
     unsigned popupCloseTaps_ = 0;
