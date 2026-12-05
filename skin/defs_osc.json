@@ -2544,8 +2544,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "osc_active_key_track_171_on.png",
-         "offImage": "osc_active_key_track_171_off.png",
+         "onImage": "btn_text_small_key_track_171x56_on.png",
+         "offImage": "btn_text_small_key_track_171x56_off.png",
          "buttonId": 1,
          "numButtonsInGroup": 1,
          "handleName": "Data",
@@ -2597,8 +2597,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "osc_active_env_1_173_on.png",
-         "offImage": "osc_active_env_1_173_off.png",
+         "onImage": "btn_text_small_env_1_173x56_on.png",
+         "offImage": "btn_text_small_env_1_173x56_off.png",
          "buttonId": 1,
          "numButtonsInGroup": 1,
          "handleName": "Data",
@@ -3070,8 +3070,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "osc_active_key_track_105_on.png",
-         "offImage": "osc_active_key_track_105_off.png",
+         "onImage": "btn_text_small_key_track_105x56_on.png",
+         "offImage": "btn_text_small_key_track_105x56_off.png",
          "buttonId": 1,
          "numButtonsInGroup": 1,
          "handleName": "Data",
@@ -3123,8 +3123,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "osc_active_env_1_107_on.png",
-         "offImage": "osc_active_env_1_107_off.png",
+         "onImage": "btn_text_small_env_1_107x56_on.png",
+         "offImage": "btn_text_small_env_1_107x56_off.png",
          "buttonId": 1,
          "numButtonsInGroup": 1,
          "handleName": "Data",
@@ -3176,8 +3176,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "osc_active_random_107_on.png",
-         "offImage": "osc_active_random_107_off.png",
+         "onImage": "btn_text_small_random_107x56_on.png",
+         "offImage": "btn_text_small_random_107x56_off.png",
          "buttonId": 1,
          "numButtonsInGroup": 1,
          "handleName": "Data",
@@ -3229,8 +3229,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "osc_active_loop_107_on.png",
-         "offImage": "osc_active_loop_107_off.png",
+         "onImage": "btn_text_small_loop_107x56_on.png",
+         "offImage": "btn_text_small_loop_107x56_off.png",
          "buttonId": 1,
          "numButtonsInGroup": 1,
          "handleName": "Data",
@@ -3282,8 +3282,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "osc_active_bounce_107_on.png",
-         "offImage": "osc_active_bounce_107_off.png",
+         "onImage": "btn_text_small_bounce_107x56_on.png",
+         "offImage": "btn_text_small_bounce_107x56_off.png",
          "buttonId": 1,
          "numButtonsInGroup": 1,
          "handleName": "Data",
@@ -15844,8 +15844,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "hdr_options_83x40.png",
-         "offImage": "hdr_options_83x40.png",
+         "onImage": "btn_header_options_83x40.png",
+         "offImage": "btn_header_options_83x40.png",
          "buttonId": 1,
          "numButtonsInGroup": 1,
          "handleName": "Data",
@@ -15897,8 +15897,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "hdr_detail_76x40.png",
-         "offImage": "hdr_detail_76x40.png",
+         "onImage": "btn_header_detail_76x40.png",
+         "offImage": "btn_header_detail_76x40.png",
          "buttonId": 1,
          "numButtonsInGroup": 1,
          "handleName": "Data",
@@ -15950,8 +15950,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "hdr_unison_76x40.png",
-         "offImage": "hdr_unison_76x40.png",
+         "onImage": "btn_header_unison_76x40.png",
+         "offImage": "btn_header_unison_76x40.png",
          "buttonId": 1,
          "numButtonsInGroup": 1,
          "handleName": "Data",
@@ -20607,8 +20607,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "osc_btn_map_196x56.png",
-         "offImage": "osc_btn_map_196x56.png",
+         "onImage": "btn_box_map_196x56.png",
+         "offImage": "btn_box_map_196x56.png",
          "buttonId": 1,
          "numButtonsInGroup": 1,
          "handleName": "Data",
@@ -20649,8 +20649,8 @@
        "image": ""
       }
      },
-     "ignoreMousePresses": false,
-     "disableCoarseDataWheel": false,
+     "ignoreMousePresses": true,
+     "disableCoarseDataWheel": true,
      "componentsData": [
       {
        "version": 2,
@@ -20660,8 +20660,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "osc_btn_map_196x56_disabled.png",
-         "offImage": "osc_btn_map_196x56_disabled.png",
+         "onImage": "btn_box_map_196x56_disabled.png",
+         "offImage": "btn_box_map_196x56_disabled.png",
          "buttonId": 1,
          "numButtonsInGroup": 1,
          "handleName": "Data",
@@ -20829,8 +20829,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "osc_toggle_override_96x40_on.png",
-         "offImage": "osc_toggle_override_96x40_off.png",
+         "onImage": "btn_header_toggle_override_96x40_on.png",
+         "offImage": "btn_header_toggle_override_96x40_off.png",
          "buttonId": 1,
          "numButtonsInGroup": 1,
          "handleName": "Data",
@@ -20882,8 +20882,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "osc_toggle_loop_196x40_on.png",
-         "offImage": "osc_toggle_loop_196x40_off.png",
+         "onImage": "btn_header_toggle_loop_196x40_on.png",
+         "offImage": "btn_header_toggle_loop_196x40_off.png",
          "buttonId": 1,
          "numButtonsInGroup": 1,
          "handleName": "Data",

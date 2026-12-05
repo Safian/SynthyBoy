@@ -3134,8 +3134,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "on_off_stereo_396x60_on.png",
-         "offImage": "on_off_stereo_396x60_off.png",
+         "onImage": "btn_text_small_stereo_396x60_on.png",
+         "offImage": "btn_text_small_stereo_396x60_off.png",
          "buttonId": 1,
          "numButtonsInGroup": 1,
          "handleName": "Data",

@@ -93,7 +93,9 @@ Host numbers: the skin's `Parameter N` is the HOST index, the position on the de
 | `skin-shapes.py` | `[--min N] [--hand] [--vary KEY] [--equal]` | Shape families of the definitions; the hand-kept ones; byte-equal groups. |
 | `skin-images.py` | `[SKIN_DIR] [--top N] [--groups N] [--max-count N] [--max-rgba-mb N]` | Picture count, decoded size, byte-identical copies, unnamed pictures. |
 | `skin-contact-sheet.py` | `OUT.png PATTERN... [--columns N]` | One picture showing the skin pictures that match the globs, with name and size. |
-| `skin-picture-diff.py` | `A.png B.png [A2.png B2.png ...] [--sheet OUT.png]` | Pixel comparison pair by pair (differing pixels, largest channel difference, box); exit 1 when a pair differs. |
+| `skin-picture-diff.py` | `A.png B.png [A2.png B2.png ...] [--sheet OUT.png] [--crop-a "X Y W H"]` | Pixel comparison pair by pair (differing pixels, largest channel difference, box); exit 1 when a pair differs. |
+| `skin-picture-ink.py` | `PICTURE... [--dir DIR]` | Per picture: size, box of the non-transparent pixels, most frequent opaque colour (text place and ink of a face). |
+| `render-recipe.py` | `OUT.png MODULE:FUNCTION 'JSON-KWARGS' [--then MODULE:FUNCTION 'JSON-KWARGS']...` | Calls a component picture recipe and saves its picture (try a recipe against a skin picture). |
 | `skin-def.py` | `KEY...` | Outline of local definitions: actions, flags, one line per child part. |
 | `skin-table-keys.py` | `[--table NAME [--values KEY...]]` | Row count and key use of the `*.skin_*` tables of `components/sizes.json`. |
 | `skin-colour-uses.py` | `COLOUR\|any [--by-definition] [--keys REGEX]` | Where a colour literal appears in the skin JSON. |

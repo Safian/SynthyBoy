@@ -337,14 +337,15 @@ ALLOWED_ROW_KEYS = {
     "name_value.skin_number_cells": {"file", "variant", "width", "height", "y", "box_width", "box_height", "inactive", "live_caption"},   # live_caption: the caption is a handle's value text
     "mod_row.skin_cells": {"file", "kind", "width"},
     "panel.skin_block_cards": {"file", "size", "title"},
-    "active_text.skin_cells": {"file", "size"},
+    "active_text.skin_cells": {"file", "text", "size", "inactive"},
     "level.skin_labelled_dials": {"file", "polarity", "knob", "name", "value", "inactive"},   # the three rects are the layout of the cell
     "level.skin_card_dials": {"file", "polarity", "knob", "name", "value"},
     "level.skin_state_pairs": {"file", "active", "active_focus", "coarse", "gate", "inactive", "name"},   # which twin is which, and its gate: structure
     "level.skin_pair_panels": {"file", "size", "cells", "second_off"},
     "level.skin_position_panels": {"file", "size", "polarity", "knob", "value", "disabled"},
     "level.skin_stacked_dials": {"file", "size", "polarity"},
-    "button.skin_action_cells": {"file", "size", "name", "handle", "focus", "show", "no_wheel", "button_id", "button_count"},
+    "button.skin_action_cells": {"file", "variant", "text", "on_text", "size", "name", "handle", "focus", "show", "no_wheel", "button_id", "button_count",
+                                 "passive", "proportional", "disabled", "inactive"},   # passive: an indicator; disabled: the row is the disabled twin of a hand-kept compound
     "panel.skin_flat_shapes": {"file", "variant"},
     "panel.skin_picture_frames": {"file", "strip"},   # which mixer strip the frame belongs to
 }
@@ -352,7 +353,6 @@ ALLOWED_ROW_KEYS = {
 PENDING_LOOK_KEYS = {
     "level.skin_labelled_dials": {"justification"},
     "level.skin_stacked_dials": {"caption_height"},
-    "button.skin_action_cells": {"on", "off", "read_only"},
 }
 # Tables that are not row tables of cells: one look record each (named variants, one-off geometry).
 LOOK_TABLES = {"selector.skin_list_variants", "name_value.skin_number_variants", "selector.skin_number_menu", "level.skin_strips", "level.skin_cells"}

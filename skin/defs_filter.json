@@ -2223,8 +2223,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "filter_native_toggle_env_1_100x56_on_disabled.png",
-         "offImage": "filter_native_toggle_env_1_100x56_off_disabled.png",
+         "onImage": "btn_text_small_env_1_100x56_on_disabled.png",
+         "offImage": "btn_text_small_env_1_100x56_off_disabled.png",
          "buttonId": 1,
          "numButtonsInGroup": 1,
          "handleName": "Data",
@@ -2784,8 +2784,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "filter_native_toggle_clean_96x56_on_disabled.png",
-         "offImage": "filter_native_toggle_clean_96x56_off_disabled.png",
+         "onImage": "btn_text_small_clean_96x56_on_disabled.png",
+         "offImage": "btn_text_small_clean_96x56_off_disabled.png",
          "buttonId": 1,
          "numButtonsInGroup": 1,
          "handleName": "Data",

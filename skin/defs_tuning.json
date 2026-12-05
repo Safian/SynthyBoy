@@ -2841,8 +2841,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "hdr_scale_on_520x40.png",
-         "offImage": "hdr_scale_520x40.png",
+         "onImage": "btn_header_activate_scale_input_520x40_on.png",
+         "offImage": "btn_header_activate_scale_input_520x40_off.png",
          "buttonId": 1,
          "numButtonsInGroup": 1,
          "handleName": "Data",
