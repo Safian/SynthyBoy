@@ -1439,7 +1439,8 @@ private:
             const bool planeShows = gpuShown_ && gpuView_ == current_ && gpuRotation_ == rotation_ && gpu_->latestPresented();
             if (rest_.tryRest (nowMs, target, planeShows, gpuScene_, [this] (const WritableFrame& wf) { return verifyFrame (wf); }))
             {
-                hideGpu (nowMs);
+                if (! backend_.retainStaticGpuScanout())
+                    hideGpu (nowMs);
                 setState ("visible");
                 return;
             }
@@ -1912,6 +1913,7 @@ private:
             backend_.describe (disp);
             rest_.status (disp);
             o << disp;
+            o << "rest_static_scanout: " << (backend_.retainStaticGpuScanout() ? (rest_.resting() && gpuShown_ ? "retained" : "armed") : "hidden") << "\n";
             std::string note = planeNote_;
             std::string loop;
             if (gpu_ && usingGpu_)
