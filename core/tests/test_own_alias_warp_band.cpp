@@ -4,7 +4,7 @@
 // (Quantize and the Dist family) is a nonlinearity after the read: it mixes the folded harmonics with the true ones, and some of the products land in the audible band. The
 // hypothesis of the plan: a band limit of 2.0 (nothing folds before the nonlinearity) lowers the alias level of those warps. This file measures it: WARP-BAND lines, the alias
 // level and the level of the harmonics of every such warp, and of the phase warps with jumps for comparison, at 3.2 and at 2.0. The measurement was taken before the
-// change (m-117); the product now reads at 2.0 under a sample-domain warp (warpBandLimitFactor ()) and the checks pin that and the measured gain.
+// change (m-117); the product now reads at 2.0 under a sample-domain warp and under Flip, Mirror and Pulse (warpBandLimitFactor ()), 3.2 under the two Sync warps and the checks pin that and the measured gain.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include <algorithm>
@@ -130,8 +130,16 @@ TEST (own_alias_warp_band_limit_3_2_against_2_0_at_4x)
         aa::setOff (0);
     }
     CHECK (renderNote (wt, 81.0, kWarpSync, 0.5f, 0.0, 4096, kWarpDistHardClip) == renderNote (wt, 81.0, kWarpSync, 0.5f, 2.0, 4096, kWarpDistHardClip));
+    // the phase warps with jumps: Flip, Mirror and Pulse read at 2.0 like the sample-domain warps, the two Sync warps keep 3.2 (a high Sync loses harmonics at 2.0, m-117)
     for (const Warp& w : kPhaseJump)
+    {
+        const double band = w.type == kWarpSync || w.type == kWarpSyncVar ? 3.2 : 2.0;
+        CHECK (renderNote (wt, 81.0, w.type, 0.5f, 0.0, 4096) == renderNote (wt, 81.0, w.type, 0.5f, band, 4096));
+        CHECK ((renderNote (wt, 81.0, w.type, 0.5f, 0.0, 4096) == renderNote (wt, 81.0, w.type, 0.5f, 3.2, 4096)) == (band == 3.2));
+        aa::setOff (aa::kBandLimit);
         CHECK (renderNote (wt, 81.0, w.type, 0.5f, 0.0, 4096) == renderNote (wt, 81.0, w.type, 0.5f, 3.2, 4096));
+        aa::setOff (0);
+    }
     double sumMean = 0.0, sumBest = 0.0, worstHarm = 0.0;
     int rows = 0, rowsLower = 0;
     for (const float amount : { 0.5f, 0.9f })

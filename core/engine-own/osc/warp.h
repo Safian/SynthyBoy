@@ -283,15 +283,22 @@ inline int warpEvents (int type, float a, WarpEvent* out) noexcept
     }
 }
 
+/** The warps whose table read is band-limited to 2.0 at 4x: the sample-domain warps and the phase warps Flip, Mirror and Pulse (their mean alias level falls by 7.5 .. 11.8 dB, m-117;
+    the two Sync warps keep 3.2: a high Sync loses up to 10.7 dB of harmonic level at the top notes). */
+inline bool warpReadsAt2 (int type) noexcept
+{
+    return warpIsSampleDomain (type) || type == kWarpFlip || type == kWarpMirror || type == kWarpPulse;
+}
+
 /** The factor of the host rate that the wavetable is band-limited to before the warps of the oversampled path: 1.0 at 2x (the Nyquist of the 2x stream), at 4x 3.2
     (docs/engine-spec/02-oscillator.md section 14: what lies between 2.0 and 3.2 folds inside the 4x stream to 0.8 .. 2.0, which the decimator removes) and 2.0 when a
-    sample-domain warp follows the table read: it would mix the folded harmonics into the audible band (measured: docs/dsp-knowledge/antialiasing.md, m-117, m-118;
+    sample-domain warp follows the table read or one of the phase warps Flip, Mirror, Pulse is on (warpReadsAt2 ()): it would mix the folded harmonics into the audible band (measured: docs/dsp-knowledge/antialiasing.md, m-117, m-118;
     core/tests/test_own_alias_warp_band.cpp). aa::kBandLimit switched off gives 3.2 for those too (tests and measurements). */
 inline double warpBandLimitFactor (int w0, int w1, bool lowWarp) noexcept
 {
     if (lowWarp)
         return 1.0;
-    if ((warpIsSampleDomain (w0) || warpIsSampleDomain (w1)) && (synthyboy::aa::off() & synthyboy::aa::kBandLimit) == 0)
+    if ((warpReadsAt2 (w0) || warpReadsAt2 (w1)) && (synthyboy::aa::off() & synthyboy::aa::kBandLimit) == 0)
         return 2.0;
     return 3.2;
 }
