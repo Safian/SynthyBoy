@@ -198,6 +198,10 @@ EngineCapsMask warpTypeCaps (int v) noexcept
     return kCapWarpPdAm;
 }
 
+/** The first 880 table positions (the base keys: oscillators, filters, envelopes, the original effects and the mod matrix) are in every engine: they need no
+    capability bit, whatever their name looks like to classify (); the keys after them are the ones that do (every_capability_bit_has_a_name_and_a_key). */
+constexpr size_t kKeysWithoutCaps = 880;
+
 /** The first 28 modulation sources (LFOs, envelopes, velocity, key, the basic controllers) are in every engine: they need no capability bit. */
 constexpr int kSourcesWithoutCaps = 28;
 
@@ -221,7 +225,7 @@ EngineCapsMask sourceCaps (int choice) noexcept
 
 EngineCapsMask requiredCaps (size_t paramIndex) noexcept
 {
-    if (paramIndex >= paramCount())
+    if (paramIndex < kKeysWithoutCaps || paramIndex >= paramCount())
         return kCapNone;
     return classify (paramTable()[paramIndex].key);
 }
@@ -297,7 +301,7 @@ EngineCapsMask requiredCapsForValue (size_t paramIndex, float plain) noexcept
 
 EngineCaps2Mask requiredCaps2 (size_t paramIndex) noexcept
 {
-    if (paramIndex >= paramCount())
+    if (paramIndex < kKeysWithoutCaps || paramIndex >= paramCount())
         return kCap2None;
     const char* key = paramTable()[paramIndex].key;
     if (startsWith (key, "mod") && std::strlen (key) > 6 && key[5] == '.')   // modNN.rise / fall / delay* (block B31)
