@@ -433,7 +433,7 @@ private:
         bool kickedEarly = false;
         int earlyView = -1, earlySlot = -1;
         const bool checkNativeFirst = timing_.nativeTabTouch && hostBgCapable_ && nowMs >= nextDetectMs_;
-        if (nativeTabSource_ < 0 && ! nativeParameterModal_ && ! checkNativeFirst && current_ >= 0 && gpu_ && usingGpu_ && gpuShown_ && ! noGpu_ && ! killed_)
+        if (rest_.live() && nativeTabSource_ < 0 && ! nativeParameterModal_ && ! checkNativeFirst && current_ >= 0 && gpu_ && usingGpu_ && gpuShown_ && ! noGpu_ && ! killed_)
         {
             earlyView = current_;
             earlySlot = activeSlot_;
@@ -1439,6 +1439,8 @@ private:
             const bool planeShows = gpuShown_ && gpuView_ == current_ && gpuRotation_ == rotation_ && gpu_->latestPresented();
             if (rest_.tryRest (nowMs, target, planeShows, gpuScene_, [this] (const WritableFrame& wf) { return verifyFrame (wf); }))
             {
+                // Key 61 can replace the baked host image before the first GPU acknowledgement. Keep the
+                // settled framebuffer on the plane so those host repaints cannot expose a blank graph.
                 if (! backend_.retainStaticGpuScanout())
                     hideGpu (nowMs);
                 setState ("visible");
@@ -1913,7 +1915,7 @@ private:
             backend_.describe (disp);
             rest_.status (disp);
             o << disp;
-            o << "rest_static_scanout: " << (backend_.retainStaticGpuScanout() ? (rest_.resting() && gpuShown_ ? "retained" : "armed") : "hidden") << "\n";
+            o << "rest_static_scanout: " << (backend_.retainStaticGpuScanout() && rest_.resting() && gpuShown_ ? "retained" : "off") << "\n";
             std::string note = planeNote_;
             std::string loop;
             if (gpu_ && usingGpu_)
