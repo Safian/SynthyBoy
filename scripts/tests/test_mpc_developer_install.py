@@ -22,8 +22,8 @@ host, command = sys.argv[-2:]
 with (root / "ssh.log").open("a") as log:
     print(host, file=log)
 routes = {
-    "root@192.168.0.30": ("/sdcard/VST2 Plugins", "/var/tmp/filmstrips", "key61"),
-    "root@192.168.0.126": ("/nvme/VST2 Plugins", "/var/volatile/tmp/filmstrips", "xl"),
+    "root@192.0.2.30": ("/sdcard/VST2 Plugins", "/var/tmp/filmstrips", "key61"),
+    "root@192.0.2.126": ("/nvme/VST2 Plugins", "/var/volatile/tmp/filmstrips", "xl"),
 }
 plugin_root, cache, device = routes[host]
 assert command.startswith(f"plugin_root='{plugin_root}'; filmstrips='{cache}'; ")
@@ -71,7 +71,7 @@ class TestMpcDeveloperInstall(unittest.TestCase):
 
     def run_installer(self, device, *args, **flags):
         env = dict(os.environ, PATH=f"{self.root}{os.pathsep}{os.defpath}",
-                   SSH_STUB_ROOT=str(self.root), **flags)
+                   SSH_STUB_ROOT=str(self.root), MPC_K61_HOST="root@192.0.2.30", MPC_XL_HOST="root@192.0.2.126", **flags)
         return subprocess.run(
             [str(SCRIPTS / f"{device}-install.sh"), str(self.package), *args],
             env=env, capture_output=True, text=True, timeout=15,
@@ -117,8 +117,8 @@ class TestMpcDeveloperInstall(unittest.TestCase):
 
     def test_full_package_on_each_device(self):
         for device, remote_name, arch, other_arch, host in (
-            ("k61", "key61", "arm32", "arm64", "root@192.168.0.30"),
-            ("xl", "xl", "arm64", "arm32", "root@192.168.0.126"),
+            ("k61", "key61", "arm32", "arm64", "root@192.0.2.30"),
+            ("xl", "xl", "arm64", "arm32", "root@192.0.2.126"),
         ):
             with self.subTest(device=device):
                 self.package = self.root / device / "source" / "Safian - VST - SynthyBoy"

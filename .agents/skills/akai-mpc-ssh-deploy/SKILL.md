@@ -8,15 +8,15 @@ description: Install or update plugins (OpenMPC Plugin Manager, SynthyBoy packag
 The SSH access is ALREADY SET UP (developer mode on, key login, no password). Do NOT ask the user for a USB drive,
 Storage mode or an IP first, and do NOT scan the network or guess passwords. Just try these.
 
-## Devices (from commit 14411d71, ov38 deploy)
-| Device | IP | Arch | Plugin root |
+## Devices
+| Device | Address variable | Arch | Plugin root |
 |---|---|---|---|
-| MPC Key 61 (`mpc-key-61`) | 192.168.0.30 | armv7 (arm32) | `/sdcard/VST2 Plugins/` |
-| MPC XL | 192.168.0.126 | aarch64 (arm64) | `/nvme/VST2 Plugins/` |
+| MPC Key 61 (`mpc-key-61`) | `MPC_K61_HOST` (user@address) | armv7 (arm32) | `/sdcard/VST2 Plugins/` |
+| MPC XL | `MPC_XL_HOST` (user@address) | aarch64 (arm64) | `/nvme/VST2 Plugins/` |
 
-The IPs come from DHCP and may change. Check first:
+The addresses come from DHCP and may change; keep them in the two environment variables. Check first:
 ```sh
-ssh -o BatchMode=yes -o ConnectTimeout=5 root@192.168.0.30 'uname -a; ls "/sdcard/VST2 Plugins"'
+ssh -o BatchMode=yes -o ConnectTimeout=5 "$MPC_K61_HOST" 'uname -a; ls "/sdcard/VST2 Plugins"'
 ```
 If it does not answer: `ping`, then ask the user for the new IP (MPC: Settings -> WiFi). Never go beyond key login.
 
@@ -26,8 +26,8 @@ The `-mpc-sdk.zip` is universal (contains arm32 and arm64 `.so`), so it works on
 mkdir -p /tmp/openmpc && cd /tmp/openmpc
 curl -fsSL -O https://github.com/open-mpc/plugin-manager/releases/download/plugin-manager-g2-v1.3.7/Plugin-Manager-G2-1.3.7-mpc-sdk.zip   # check the releases page for a newer version
 unzip -o -q Plugin-Manager-G2-*-mpc-sdk.zip -d pm
-cd pm && tar cf - "OpenMPC - VST - Plugin Manager" | ssh -o BatchMode=yes root@192.168.0.30 'cd "/sdcard/VST2 Plugins" && tar xf -'
-ssh root@192.168.0.30 'rm -f "/sdcard/VST2 Plugins/._"*'   # macOS AppleDouble junk
+cd pm && tar cf - "OpenMPC - VST - Plugin Manager" | ssh -o BatchMode=yes "$MPC_K61_HOST" 'cd "/sdcard/VST2 Plugins" && tar xf -'
+ssh "$MPC_K61_HOST" 'rm -f "/sdcard/VST2 Plugins/._"*'   # macOS AppleDouble junk
 ```
 (Use `tar | ssh`: the device has BusyBox; scp/rsync may be missing. Use `/nvme/VST2 Plugins` for the XL.)
 
@@ -43,5 +43,5 @@ into `VST2 Plugins/`. Compare md5 of the `.so` after copying. The earlier ov38 d
 - Plugin Manager web UI: `http://<mpc-ip>:8080` on the same Wi-Fi.
 
 ## Rules
-- Only the user's own devices on 192.168.0.x; key login only, never brute force.
+- Only the user's own devices on the local network; key login only, never brute force.
 - Touch only `VST2 Plugins/<your folder>`; do not delete other plugins ("MPC SDK Examples", "Safian - VST - SynthyBoy").
