@@ -145,7 +145,7 @@ Every table is a *scan*. Move the frame position (**WT POS**) with an LFO, an en
 
 ## Factory samples
 
-For the Sample, Granular and Spectral oscillators. The samples are 44.1 kHz WAV files, peak-normalised to -1 dBFS. Pitch and loop metadata are included where the sample defines them. See [How SynthyBoy factory samples are made](../../scripts/gen-content-pack.KNOWLEDGE.md) for the synthesis methods.
+For the Sample, Granular and Spectral oscillators. The samples are 44.1 kHz WAV files, peak-normalised to -1 dBFS. Pitch and loop metadata are included where the sample defines them. See [How SynthyBoy factory samples are made](../../script/gen-content-pack.KNOWLEDGE.md) for the synthesis methods.
 
 | Sample | Length | Channels | Best with | Sound |
 |---|---|:---:|---|---|

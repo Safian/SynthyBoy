@@ -4,7 +4,7 @@ A content pack is a folder with a `contentpack.json` manifest and the files it l
 
 ## Licence
 
-Everything in the factory packs is synthesised by `scripts/gen-content-pack.py` from mathematics, "Synthesised from nothing (CC0-1.0, no third-party material)". The manifests say `"license": "CC0-1.0"`, `"attribution": "Safian Szabolcs"`. Do not copy or imitate any commercial product's tables, names or presets.
+Everything in the factory packs is synthesised by `script/gen-content-pack.py` from mathematics, "Synthesised from nothing (CC0-1.0, no third-party material)". The manifests say `"license": "CC0-1.0"`, `"attribution": "Safian Szabolcs"`. Do not copy or imitate any commercial product's tables, names or presets.
 
 ## The wavetable file
 
@@ -13,9 +13,9 @@ Everything in the factory packs is synthesised by `scripts/gen-content-pack.py` 
 ## Layout
 
 ```
-content-src/wavetables/<Category>/<slug>/recipe.json   the recipes of the factory pack (one folder per table, with scripts/generate.py, scripts/USAGE.md, KNOWLEDGE.md)
-content-src/addons/<dir>/pack.json                an add-on pack: {"id","name","version","description"}
-content-src/addons/<dir>/<Category>/<slug>.json   its recipes
+script/src/wavetables/<Category>/<slug>/recipe.json   the recipes of the factory pack (one folder per table, with scripts/generate.py, scripts/USAGE.md, KNOWLEDGE.md)
+script/src/addons/<dir>/pack.json                an add-on pack: {"id","name","version","description"}
+script/src/addons/<dir>/<Category>/<slug>.json   its recipes
 content/factory-wavetables/<Category>/<slug>.flac generated (committed), with contentpack.json
 content-addons/<dir>/<Category>/<slug>.flac       generated add-on pack, with its own contentpack.json
 ```
@@ -25,14 +25,14 @@ Categories are the six folders `Analog Digital Spectral Vocal Metallic Noise`. T
 
 1. Use `wavetable-lab.py promote` to create the recipe and its guides. The folder name is the slug used by presets. `KNOWLEDGE.md` has a recipe summary that promotion refreshes and room below it for observations that stay with the wavetable.
 2. `python3 scripts/wavetable-lab.py check` (validates and renders every recipe).
-3. `python3 scripts/gen-content-pack.py --only <Category>` writes the `.flac` files and the manifest of that category; `--list` prints the catalogue; `--check` verifies everything is what the recipes make (the numpy of the machine that made the files; a different numpy release may differ by one least-significant bit: regenerate then).
+3. `python3 script/gen-content-pack.py --only <Category>` writes the `.flac` files and the manifest of that category; `--list` prints the catalogue; `--check` verifies everything is what the recipes make (the numpy of the machine that made the files; a different numpy release may differ by one least-significant bit: regenerate then).
 4. Update the catalogue in `docs/usermanual/factory-content.md` by hand.
 5. Presets that use the table name it by pack id + path + SHA-256 (`WT(1, "Analog/pwm_dual_phase")`); the preset files and `content/presets/contentpack.json` are edited directly.
 Never rename or regenerate a published table with different content: presets pin the hash.
 
 ## An add-on pack beside the factory one
 
-Create `content-src/addons/<dir>/pack.json` (`id` like `com.safian.synthyboy.addon-<name>`, a name, a version) and recipes below it, or let `wavetable-lab.py promote NAME --run RUN --category C --title T --pack <id>` do it. `python3 scripts/gen-content-pack.py --addon <dir>` writes `content-addons/<dir>/` with its own manifest; copy that folder to `Content/packs/<pack id>/` (or ship it as a zip: `tools/contentpack/contentpack.py build --dir content-addons/<dir>`). The plugin lists every pack folder under `Content/packs/` next to the factory one.
+Create `script/src/addons/<dir>/pack.json` (`id` like `com.safian.synthyboy.addon-<name>`, a name, a version) and recipes below it, or let `wavetable-lab.py promote NAME --run RUN --category C --title T --pack <id>` do it. `python3 script/gen-content-pack.py --addon <dir>` writes `content-addons/<dir>/` with its own manifest; copy that folder to `Content/packs/<pack id>/` (or ship it as a zip: `tools/contentpack/contentpack.py build --dir content-addons/<dir>`). The plugin lists every pack folder under `Content/packs/` next to the factory one.
 
 ## The wavetable lab
 
@@ -62,4 +62,4 @@ python3 scripts/wavetable-lab.py propose  --from-file model-answer.txt --categor
 
 **Local model**: paste the schema section of the SKILL.md and your request into the model, save the answer, run `propose`, then `score` and `preview`. The script never calls a model or the network.
 
-**Promote** copies the recipe (title, category, a slug of the title, seed = slug) into `content-src/`, regenerates the category with the factory code path (`gen-content-pack.py --only`, or `--addon`) and updates the manifest. Commit `content-src/`, the regenerated folder and the docs.
+**Promote** copies the recipe (title, category, a slug of the title, seed = slug) into `script/src/`, regenerates the category with the factory code path (`gen-content-pack.py --only`, or `--addon`) and updates the manifest. Commit `script/src/`, the regenerated folder and the docs.
