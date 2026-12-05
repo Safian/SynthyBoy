@@ -9,8 +9,8 @@
       {
         "id": "c-major",
         "file": "note-mask-c-major.png",
-        "alt": "NoteMask, C-dúr hangjai",
-        "caption": "C D E F G A B bekapcsolva · 474 px széles",
+        "alt": "NoteMask, the notes of C major",
+        "caption": "C D E F G A B on · 474 px wide",
         "mask": 2741,
         "width": 474,
         "state": "enabled"
@@ -19,7 +19,7 @@
         "id": "empty",
         "file": "note-mask-empty.png",
         "alt": "NoteMask, egy hang sincs bekapcsolva",
-        "caption": "üres halmaz · 474 px széles",
+        "caption": "empty set · 474 px wide",
         "mask": 0,
         "width": 474,
         "state": "enabled"
@@ -27,8 +27,8 @@
       {
         "id": "pentatonic",
         "file": "note-mask-pentatonic.png",
-        "alt": "NoteMask, pentaton skála",
-        "caption": "C D E G A, szűkebb 420 px",
+        "alt": "NoteMask, pentatonic scale",
+        "caption": "C D E G A, narrower 420 px",
         "mask": 661,
         "width": 420,
         "state": "enabled"
@@ -37,7 +37,7 @@
         "id": "disabled",
         "file": "note-mask-disabled.png",
         "alt": "NoteMask letiltva",
-        "caption": "letiltva (OFF modul) · 474 px széles",
+        "caption": "disabled (OFF module) · 474 px wide",
         "mask": 2741,
         "width": 474,
         "state": "disabled"

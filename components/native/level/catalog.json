@@ -15,17 +15,17 @@
     "variants": [
       {
         "id": "normal",
-        "label": "Normál",
+        "label": "Normal",
         "diameter": "dial.diameter",
         "file": "level-dial-normal.png",
-        "alt": "Level, normál méret: minimum, közép, maximum"
+        "alt": "Level, normal size: minimum, centre, maximum"
       },
       {
         "id": "compact",
         "label": "Kompakt",
         "diameter": "dial.compact.diameter",
         "file": "level-dial-compact.png",
-        "alt": "Level, kompakt méret: minimum, közép, maximum"
+        "alt": "Level, compact size: minimum, centre, maximum"
       }
     ],
     "state_images": [
@@ -34,21 +34,21 @@
         "label": "Minimum",
         "state": 0.0,
         "file": "level-dial-min.png",
-        "alt": "Level, minimum állapot, szöveg nélkül"
+        "alt": "Level, minimum state, without text"
       },
       {
         "id": "mid",
-        "label": "Közép",
+        "label": "Centre",
         "state": 0.5,
         "file": "level-dial-mid.png",
-        "alt": "Level, közép állapot, szöveg nélkül"
+        "alt": "Level, centre state, without text"
       },
       {
         "id": "max",
         "label": "Maximum",
         "state": 1.0,
         "file": "level-dial-max.png",
-        "alt": "Level, maximum állapot, szöveg nélkül"
+        "alt": "Level, maximum state, without text"
       }
     ],
     "text": {
@@ -59,31 +59,31 @@
       "variants": [
         {
           "id": "right",
-          "label": "Jobbra: felirat és alatta az érték",
+          "label": "Right: label with the value under it",
           "layout": "right",
           "file": "level-dial-text-right.png",
-          "alt": "Level, felirat és érték a tárcsa mellett jobbra"
+          "alt": "Level, label and value beside the dial on the right"
         },
         {
           "id": "bottom",
-          "label": "Lent: csak az érték",
+          "label": "Below: only the value",
           "layout": "bottom",
           "file": "level-dial-text-bottom.png",
-          "alt": "Level, csak az érték a tárcsa alatt"
+          "alt": "Level, only the value under the dial"
         },
         {
           "id": "top",
-          "label": "Fent: felirat, lent az érték",
+          "label": "Above: label, below: the value",
           "layout": "top",
           "file": "level-dial-text-top.png",
-          "alt": "Level, felirat felül, érték alul"
+          "alt": "Level, label above, value below"
         },
         {
           "id": "name_below",
-          "label": "Lent: név és alatta az érték, középre igazítva (Osc oldal)",
+          "label": "Below: name with the value under it, centred (Osc page)",
           "layout": "name_below",
           "file": "level-dial-text-name-below.png",
-          "alt": "Level, a tárcsa alatt a név, alatta az érték, középre igazítva"
+          "alt": "Level, the name under the dial, the value under it, centred"
         }
       ]
     }

@@ -4,91 +4,91 @@
     {
       "name": "play",
       "title": "Play",
-      "status": "MPC Key 61 hardverfelvétel · Acid Saw Reso · ARMv7 bf85b9a28009"
+      "status": "MPC Key 61 hardware capture · Acid Saw Reso · ARMv7 bf85b9a28009"
     },
     {
       "name": "macros",
       "title": "Macros",
-      "status": "MPC XL hardverfelvétel · EMS Squelch Bass · AArch64 fa67fe74"
+      "status": "MPC XL hardware capture · EMS Squelch Bass · AArch64 fa67fe74"
     },
     {
       "name": "osc_a",
       "title": "Osc A",
-      "status": "MPC XL hardverfelvétel · EMS Squelch Bass · AArch64 17f3e282dfeb"
+      "status": "MPC XL hardware capture · EMS Squelch Bass · AArch64 17f3e282dfeb"
     },
     {
       "name": "osc_b",
       "title": "Osc B",
-      "status": "MPC XL hardverfelvétel · EMS Squelch Bass · AArch64 17f3e282dfeb"
+      "status": "MPC XL hardware capture · EMS Squelch Bass · AArch64 17f3e282dfeb"
     },
     {
       "name": "osc_c",
       "title": "Osc C",
-      "status": "MPC XL hardverfelvétel · EMS Squelch Bass · AArch64 17f3e282dfeb"
+      "status": "MPC XL hardware capture · EMS Squelch Bass · AArch64 17f3e282dfeb"
     },
     {
       "name": "osc_d",
       "title": "Osc D",
-      "status": "MPC XL hardverfelvétel · EMS Squelch Bass · AArch64 17f3e282dfeb"
+      "status": "MPC XL hardware capture · EMS Squelch Bass · AArch64 17f3e282dfeb"
     },
     {
       "name": "sub",
       "title": "Sub",
-      "status": "MPC XL hardverfelvétel · EMS Squelch Bass · AArch64 17f3e282dfeb"
+      "status": "MPC XL hardware capture · EMS Squelch Bass · AArch64 17f3e282dfeb"
     },
     {
       "name": "noise",
       "title": "Noise",
-      "status": "MPC XL hardverfelvétel · EMS Squelch Bass · AArch64 17f3e282dfeb"
+      "status": "MPC XL hardware capture · EMS Squelch Bass · AArch64 17f3e282dfeb"
     },
     {
       "name": "env",
       "title": "Env",
-      "status": "MPC XL hardverfelvétel · Acid Saw Reso · AArch64 3f52792b"
+      "status": "MPC XL hardware capture · Acid Saw Reso · AArch64 3f52792b"
     },
     {
       "name": "lfo",
       "title": "LFO",
-      "status": "MPC Key 61 hardverfelvétel · Acid Saw Reso · ARMv7 d7bda6a435b3"
+      "status": "MPC Key 61 hardware capture · Acid Saw Reso · ARMv7 d7bda6a435b3"
     },
     {
       "name": "rnd",
       "title": "RND",
-      "status": "MPC Key 61 hardverfelvétel · Acid Saw Reso · ARMv7 132fdb30befc"
+      "status": "MPC Key 61 hardware capture · Acid Saw Reso · ARMv7 132fdb30befc"
     },
     {
       "name": "fx",
       "title": "FX",
-      "status": "Szintetikus előnézet (nem hardverfotó) · Distortion, display bal / vezérlők jobb"
+      "status": "Synthetic preview (not a hardware photo) · Distortion, display left / controls right"
     },
     {
       "name": "mixer",
       "title": "Mixer",
-      "status": "MPC XL hardverfelvétel · Acid Saw Reso · AArch64 3f52792b",
+      "status": "MPC XL hardware capture · Acid Saw Reso · AArch64 3f52792b",
       "show_reference": true
     },
     {
       "name": "filter",
       "title": "Filter",
-      "status": "MPC XL hardverfelvétel · Acid Saw Reso · AArch64 3f52792b",
+      "status": "MPC XL hardware capture · Acid Saw Reso · AArch64 3f52792b",
       "show_reference": true
     },
     {
       "name": "mod",
       "title": "Mod",
-      "status": "MPC XL hardverfelvétel · Acid Saw Reso · AArch64 3f52792b",
+      "status": "MPC XL hardware capture · Acid Saw Reso · AArch64 3f52792b",
       "show_reference": true
     },
     {
       "name": "master",
       "title": "Master",
-      "status": "MPC XL hardverfelvétel · Acid Saw Reso · AArch64 3f52792b",
+      "status": "MPC XL hardware capture · Acid Saw Reso · AArch64 3f52792b",
       "show_reference": true
     },
     {
       "name": "voice",
       "title": "Voice",
-      "status": "MPC XL hardverfelvétel · Acid Saw Reso · AArch64 3f52792b"
+      "status": "MPC XL hardware capture · Acid Saw Reso · AArch64 3f52792b"
     }
   ]
 }

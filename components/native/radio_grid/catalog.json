@@ -10,7 +10,7 @@
         "id": "type-2x3",
         "file": "radio-grid-type-2x3.png",
         "alt": "RadioGrid TYPE, 2 sor 3 oszlop, BELL",
-        "caption": "TYPE 2 × 3, BELL kiválasztva · 40 px gombok",
+        "caption": "TYPE 2 × 3, BELL selected · 40 px buttons",
         "rows": 2,
         "cols": 3,
         "items": [
@@ -30,8 +30,8 @@
       {
         "id": "row-1x4",
         "file": "radio-grid-row-1x4.png",
-        "alt": "RadioGrid egy sor négy gombbal, BPM",
-        "caption": "1 × 4, BPM kiválasztva · 40 px gombok",
+        "alt": "RadioGrid one row of four buttons, BPM",
+        "caption": "1 × 4, BPM selected · 40 px buttons",
         "rows": 1,
         "cols": 4,
         "items": [
@@ -49,8 +49,8 @@
       {
         "id": "list-3x1",
         "file": "radio-grid-list-3x1.png",
-        "alt": "RadioGrid három gomb függőlegesen",
-        "caption": "3 × 1 függőleges · 40 px gombok",
+        "alt": "RadioGrid three buttons vertically",
+        "caption": "3 × 1 vertical · 40 px buttons",
         "rows": 3,
         "cols": 1,
         "items": [

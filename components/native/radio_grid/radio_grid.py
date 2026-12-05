@@ -97,12 +97,12 @@ def grid_samples(entry):
 
 def catalog_sections(entry):
     samples = grid_samples(entry)
-    sections = [{"heading": "Rács", "images": [
+    sections = [{"heading": "Grid", "images": [
         {"presentation": "sample", "file": i["file"], "alt": i["alt"], "caption": i["caption"]} for i in samples if i["state"] == "enabled"]}]
     disabled = [{"presentation": "sample", "file": i["file"], "alt": i["alt"], "caption": i["caption"]} for i in samples if i["state"] == "disabled"]
     if disabled:
         sections.append({"heading": "Disabled", "images": disabled})
-    sections.append({"heading": "Helyigény", "table": {"head": ["Példa", "Méret (px)"], "rows": [
+    sections.append({"heading": "Space needed", "table": {"head": ["Example", "Size (px)"], "rows": [
         [i["caption"], "{} × {}".format(*sample_size(i))] for i in samples]}})
     return sections
 
