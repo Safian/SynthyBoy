@@ -42,7 +42,7 @@ class ComponentIsolationTest(unittest.TestCase):
                 component = copy_native_family(folder, Path(tmp), symlinks=True)
                 source = component / (folder.name + ".py")
                 self.assertEqual(list(component.rglob("*.py")), [source])
-                self.assertTrue((component / "img").is_dir())
+                self.assertEqual((component / "img").is_dir(), (folder / "img").is_dir())
                 for link in component.rglob("*"):
                     if link.is_symlink():
                         self.assertTrue(link.resolve(strict=True).is_relative_to(component))
