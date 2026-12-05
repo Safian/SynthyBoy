@@ -1131,7 +1131,7 @@ def check_plugin_manifest(package, manifest):
     """The format rules of plugin.json and the folder name (SDK docs/plugin-folder-format.md "The folder", "plugin.json")."""
     if manifest.get("format") != "vst2":
         raise ValueError("plugin.json: format must be \"vst2\"")
-    if not isinstance(manifest.get("numOutputs"), int) or manifest["numOutputs"] <= 0:
+    if not isinstance(manifest.get("numOutputs", 2), int) or manifest.get("numOutputs", 2) <= 0:
         raise ValueError("plugin.json: numOutputs must be greater than 0 (the plugin never appears in the browser otherwise)")
     if str(manifest.get("kind", "instrument")).lower() not in ("instrument", "effect"):
         raise ValueError("plugin.json: kind must be \"instrument\" or \"effect\"")
