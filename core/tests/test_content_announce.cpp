@@ -157,7 +157,7 @@ struct RaceHook
             return;
         const long seen = self->published->load();
         const auto t0 = std::chrono::steady_clock::now();
-        while (self->published->load() < seen + 2 && std::chrono::steady_clock::now() - t0 < std::chrono::milliseconds (50))
+        while (self->published->load() < seen + 2 && std::chrono::steady_clock::now() - t0 < std::chrono::seconds (5))   // only a guard against a dead publisher: under load (parallel tests) the publisher thread may wait far longer than 50 ms for a core, and an attempt that gave up waiting would win and break the every-attempt-loses counts
             std::this_thread::yield();
     }
 };

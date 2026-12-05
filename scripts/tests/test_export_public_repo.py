@@ -36,7 +36,7 @@ class Exclusion(unittest.TestCase):
 
 class LineRules(unittest.TestCase):
     def test_every_file_rejects_machine_paths_addresses_hungarian_and_tickets(self):
-        for text in ("/Users" + "/someone/x", "ssh 192." + "168.1.2", "árvíztűrő", "see T-" + "123"):
+        for text in ("/Users" + "/someone/x", "ssh 192." + "168.1.2", "\N{LATIN SMALL LETTER A WITH ACUTE}rv\N{LATIN SMALL LETTER I WITH ACUTE}zt\N{LATIN SMALL LETTER U WITH DOUBLE ACUTE}r\N{LATIN SMALL LETTER O WITH DOUBLE ACUTE}", "see T-" + "123"):
             self.assertTrue(exporter.check_text("docs/a.md", text), text)
 
     def test_a_clean_line_passes(self):
