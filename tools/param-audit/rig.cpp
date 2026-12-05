@@ -57,7 +57,7 @@ std::vector<float> toneSample (double f0, double seconds, int partials, double d
 
 Fixtures::Fixtures()
 {
-    for (int osc = 1; osc <= 3; ++osc)
+    for (int osc = 1; osc <= 4; ++osc)
     {
         // a wavetable of 8 frames: frame f has 1 + 3 f harmonics
         std::vector<float> table;

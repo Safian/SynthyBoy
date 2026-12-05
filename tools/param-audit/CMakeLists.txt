@@ -20,3 +20,7 @@ endforeach()
 synthyboy_add_test(synthyboy_test_param_semantics test_param_semantics.cpp LINK synthyboy_param_audit_lib)
 set_tests_properties(synthyboy_test_param_semantics PROPERTIES LABELS "slow;audit" TIMEOUT 1800)
 
+
+# Stage 1: the scan of every key (quick density). The exit code is the verdict: a key that is DEAD and not exempt (contexts.cpp, exemptionReason) fails the test.
+add_test(NAME synthyboy_param_audit_scan COMMAND synthyboy_param_audit --quick --out "${CMAKE_CURRENT_BINARY_DIR}/scan")
+set_tests_properties(synthyboy_param_audit_scan PROPERTIES LABELS "slow;audit" TIMEOUT 3600)
