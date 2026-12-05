@@ -854,9 +854,11 @@ struct PluginInstance
                            static_cast<unsigned long long> (inst.nativeLfo.publication()));
             out += line;
 #ifdef SYNTHYBOY_LIST_INPAGE_PROBE
-            std::snprintf (line, sizeof line, "list_inpage: %s\nlist_inpage_opened_ms: %lld\nlist_inpage_closed_ms: %lld\n",
+            std::snprintf (line, sizeof line, "list_inpage: %s\nlist_inpage_opened_ms: %lld\nlist_inpage_closed_ms: %lld\nlist_inpage_host_writes: %llu\nlist_inpage_last_write_offset: %d\nlist_inpage_last_write_value: %.4f\n",
                            inst.inpageUp.load (std::memory_order_acquire) ? "open" : "closed",
-                           inst.inpageOpenedMs.load (std::memory_order_acquire), inst.inpageClosedMs.load (std::memory_order_acquire));
+                           inst.inpageOpenedMs.load (std::memory_order_acquire), inst.inpageClosedMs.load (std::memory_order_acquire),
+                           inst.inpageHostWrites.load (std::memory_order_acquire), inst.inpageLastOffset.load (std::memory_order_acquire),
+                           static_cast<double> (inst.inpageLastValue.load (std::memory_order_acquire)));
             out += line;
 #endif
         }
@@ -1979,6 +1981,18 @@ struct PluginInstance
     unsigned long long inpageEndSeen = 0;                  // display thread only: the count of hostpopup::endCount() already handled (a leaf row of a view-owned list, "List Close")
     std::atomic<bool> inpageUp { false };                  // the list state the status line shows
     std::atomic<long long> inpageOpenedMs { -1 }, inpageClosedMs { -1 };   // steadyMs() of the last open and the last close
+    std::atomic<unsigned long long> inpageHostWrites { 0 };   // host setParameter calls while a list is open (the data wheel on a row: the measurement of the probe)
+    std::atomic<int> inpageLastOffset { -1 };                  // native UI offset of the last of them (-1: not a native UI handle)
+    std::atomic<float> inpageLastValue { 0.0f };
+    void inpageHostWrite (int index, float value) noexcept
+    {
+        if (! inpageListUp())
+            return;
+        inpageHostWrites.fetch_add (1, std::memory_order_acq_rel);
+        inpageLastOffset.store (isNativeUiParam (index) ? index - nativeUiBase() : -1, std::memory_order_release);
+        inpageLastValue.store (value, std::memory_order_release);
+        MPCKIT_LOG ("host-edit", info, "inpage list: host write index=%d offset=%d norm=%.4f", index, isNativeUiParam (index) ? index - nativeUiBase() : -1, static_cast<double> (value));
+    }
     /** A list is open: a choice list session, or a list a view published (modboard layout 2). The value of "Choice List Open" in the probe build. */
     bool inpageListUp() const noexcept { return choiceListOpen.load (std::memory_order_acquire) || nativeModBoard.layout() == 2 || screenListRequested.load (std::memory_order_acquire); }
     /** The stamp of the status line: the edges of inpageListUp (display thread, from the report of "Choice List Open"). */
@@ -6854,6 +6868,9 @@ static void setInternalParameter(AEffect* e, VstInt32 index, float parameter)
     if (!inst || index < 0)
         return;
     inst->displayWake.wake();   // what the host writes (a page's handle, a Q proxy, a selector) is reported back by the display thread: at once, not at the end of its idle period
+#ifdef SYNTHYBOY_LIST_INPAGE_PROBE
+    inst->inpageHostWrite (index, parameter);
+#endif
 
     // The Mixer Mute / Solo handles in the restore window behave like the engine parameters: a write that equals the engine's bit is the host's echo of the saved value (ignored), a
     // different value is the user's own tap: it is applied below and ends the window.
