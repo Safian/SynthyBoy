@@ -77,7 +77,7 @@ DEVICE
     host=$(bash "$REPO/scripts/device-env.sh" $hostvar) || exit 2
     devsh() { ssh -o BatchMode=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o ConnectTimeout=8 -o PreferredAuthentications=publickey,none "$host" "$@"; }
     tapat() { devsh "read t _ < /proc/uptime; echo \${t%.*}\${t#*.}0; $touch tap $1 $2"; }   # prints the uptime in ms (10 ms grid) just before the tap
-    stamp() { devsh "sed -n 's/^list_inpage_$1_ms: //p' /tmp/synthyboy-overlay-status.txt"; }
+    stamp() { for _ in 1 2 3 4 5; do v=$(devsh "sed -n 's/^list_inpage_$1_ms: //p' /tmp/synthyboy-overlay-status.txt"); [ -n "$v" ] && { echo "$v"; return; }; sleep 0.4; done; echo -1; }   # the status file is rewritten about once a second: an empty read is retried
     waitfor() { for _ in $(seq 1 40); do [ "$(devsh "sed -n 's/^list_inpage: //p' /tmp/synthyboy-overlay-status.txt")" = "$1" ] && return 0; sleep 0.3; done; return 1; }
     a=$(tapat "$ox" "$oy"); waitfor open || echo "inpage-list-probe: the status never said open" >&2
     sleep 1.5; screen photo "$base-open" >/dev/null
