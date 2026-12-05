@@ -335,6 +335,7 @@ void LibOsc::resetForNote() noexcept
     boundSet = nullptr;
     for (auto& u : uni)
         u = Unison();
+    anyPlaying = false;   // with the lanes cleared: the first update of the note sets the lane gains at once, on every note as on the first one of the engine
     lastCut = lastMix = 1.0e9f;
     for (int e = 0; e < 3; ++e)
     {

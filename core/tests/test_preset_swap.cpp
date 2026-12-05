@@ -186,20 +186,6 @@ bool identical (const Audio& a, const Audio& b)
     return a.l.size() == b.l.size() && a.l == b.l && a.r == b.r;
 }
 
-/** True when no sample differs by more than 1e-6 of the largest sample (-120 dB): a rounding difference, not another sound. */
-bool closeTo (const Audio& a, const Audio& b)
-{
-    if (a.l.size() != b.l.size())
-        return false;
-    double peak = 1.0e-12, worst = 0.0;
-    for (size_t i = 0; i < a.l.size(); ++i)
-    {
-        peak = std::max ({ peak, static_cast<double> (std::fabs (a.l[i])), static_cast<double> (std::fabs (a.r[i])) });
-        worst = std::max ({ worst, static_cast<double> (std::fabs (a.l[i] - b.l[i])), static_cast<double> (std::fabs (a.r[i] - b.r[i])) });
-    }
-    return worst <= 1.0e-6 * peak;
-}
-
 double rms (const Audio& a, size_t from, size_t to)
 {
     double s = 0.0;
@@ -255,10 +241,7 @@ TEST (preset_sounds_the_same_fresh_after_one_note_and_after_fifty_notes_and_anot
         CHECK (settleAfterSwap (*fifty, before));
         const Audio c = probeNote (*fifty);
 
-        // Spectral Vowel Freeze (a frozen spectral frame between two analysis frames) differs between the first and a later note by float rounding (largest step about 1e-7 of the level, TODO.md);
-        // every other preset is bit-identical
-        const bool known = p->stem == "spectral_vowel_freeze";
-        const bool ok = (identical (a, b) || (known && closeTo (a, b))) && (identical (a, c) || (known && closeTo (a, c)));
+        const bool ok = identical (a, b) && identical (a, c);
         if (! ok)
         {
             ++differing;

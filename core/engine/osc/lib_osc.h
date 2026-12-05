@@ -215,7 +215,7 @@ private:
     float spectralGain_ = 1.0f;   // kSpectralGain scaled to the host rate (prepare ())
     int maxUnison_ = kMaxU;
     uint8_t preparedTypes_ = 0;
-    bool anyPlaying = false;
+    bool anyPlaying = false;        // update () has run since resetForNote: the first update of a note starts the lane gains at their targets (no ramp from the cleared lanes)
     bool playersUsed = false;       // a library type has run since the players were last reset (resetForNote skips the reset of idle players)
     bool specReleasePending_ = false;      // the note was released while voices were pending: they are released when they start
     uint8_t specPending_ = 0;              // bit u: the Spectral voice u of the note has not started (it waits for the start ledger)
