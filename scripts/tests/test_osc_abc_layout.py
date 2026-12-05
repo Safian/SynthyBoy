@@ -16,14 +16,23 @@ SKIN = ROOT / "skin"
 sys.path.insert(0, str(ROOT))
 from components.native.host_params import host_params   # noqa: E402
 
-# the view and warp mask handles come from the C++ header (the host index compaction of 19b8280d0 moved them from 2978 / 3003)
+# the view and warp mask handles come from the C++ header
 _HANDLES = host_params.parameter_numbers("kOscSettingsView", "kOscWarpLayout")
 _LOAD = host_params.parameter_numbers("kOscRootLoad")["kOscRootLoad"]
-ROOT_LOAD_HANDLES = tuple(f"FromGesture/Parameter {_LOAD + i}" for i in range(3))   # LOAD A, B, C (kOscRootLoad + 0..2; 3481..3483 before the compaction)
+ROOT_LOAD_HANDLES = tuple(f"FromGesture/Parameter {_LOAD + i}" for i in range(3))   # LOAD A, B, C (kOscRootLoad + 0..2)
 VIEW_HANDLE, MASK_HANDLE = f"Parameter {_HANDLES['kOscSettingsView']}", f"Parameter {_HANDLES['kOscWarpLayout']}"
 
-# the settings view (kOscSettingsView): 4 wavetable, 5 sample, 6 granular, 7 spectral, 8 multisample, 9 sub; the warp mask (kOscWarpLayout): bit 0 warp 1 applies, bit 1 warp 2
-VIEWS = (4, 5, 6, 7, 8, 9)
+# the settings view (kOscSettingsView) values and the ordinals of the OscAbc<N> aliases are read from shell-mpc/native_osc_controls.h (`osc::SettingsView`, `osc::AbcSetting`); the warp mask (kOscWarpLayout): bit 0 warp 1 applies, bit 1 warp 2
+_ABC = ("AbcUnisonDetail", "AbcUnisonCount", "AbcWarp1Type", "AbcWarp1Amount", "AbcWarp2Type", "AbcWarp2Amount", "AbcPosition", "AbcDensity", "AbcLength", "AbcOffset")
+_VIEW_NAMES = ("SettingsWavetable", "SettingsSample", "SettingsGranular", "SettingsSpectral", "SettingsMultisample", "SettingsSubType")
+_OSC = host_params.offsets(*(f"osc::{name}" for name in _VIEW_NAMES + _ABC))
+VIEWS = WAVETABLE, SAMPLE, GRANULAR, SPECTRAL, MULTISAMPLE, SUB = tuple(_OSC[f"osc::{name}"] for name in _VIEW_NAMES)
+
+
+def abc(name):
+    """The alias of an Osc A / B / C setting in the skin: `OscAbc<N>`, N = the ordinal of `osc::<name>`."""
+    return f"OscAbc{_OSC['osc::' + name]}"
+
 ZONES = {
     "header": (0, 0, 1280, 56),
     "left": (12, 64, 324, 330),
@@ -33,8 +42,8 @@ ZONES = {
 }
 BLOCK_Y, BLOCK_H = 406, 206
 UNI, PHASE, W1, W2 = (12, 406, 324, 206), (350, 406, 286, 206), (650, 406, 302, 206), (966, 406, 302, 206)
-# SHA-256 over the Sub and Noise cells (settings layer cells of views 1 .. 3, the PAN and LEVEL layers of the Sub and the Noise, the Sub and Noise tabs with Overlay Background Sentinel before Screen Top for list z-order)
-SUB_NOISE_SHA256 = "d6cb9a3e707499fd9e1b1f8669d0666b8e6829b3da5780c5fea90df3155265fa"   # unchanged by the panel layout (the same hash before and after it)
+# SHA-256 over the Sub and Noise cells (settings layer cells of the noise views, the PAN and LEVEL layers of the Sub and the Noise, the Sub and Noise tabs with Overlay Background Sentinel before Screen Top for list z-order)
+SUB_NOISE_SHA256 = "d6cb9a3e707499fd9e1b1f8669d0666b8e6829b3da5780c5fea90df3155265fa"
 
 
 def _definitions():
@@ -65,13 +74,13 @@ def _visible(entry, view, mask):
                 return False
             if parts[0] == "RangedEnabling" and not int(parts[1]) <= value <= int(parts[2]):
                 return False
-        if gate == "TrackWtGate" and view != 4:
+        if gate == "TrackWtGate" and view != WAVETABLE:
             return False
-        if gate == "TrackOtherGate" and not 5 <= view <= 8:
+        if gate == "TrackOtherGate" and not SAMPLE <= view <= MULTISAMPLE:
             return False
-        if gate == "TuneOtherGate" and view == 9:
+        if gate == "TuneOtherGate" and view == SUB:
             return False
-        if gate == "TuneSubGate" and view != 9:
+        if gate == "TuneSubGate" and view != SUB:
             return False
     return True
 
@@ -192,25 +201,25 @@ class OscAbcLayoutTests(unittest.TestCase):
     def test_blocks_are_one_row_of_panels_and_where_the_cpp_table_says(self):
         uni, pair, single, warp, dials, off = ("oscPanelUnison", "oscPanelPair_286", "oscPanelDial_286", "oscPanelWarp_302", "oscWarpDials_two", "oscWarpDial_off")
         # wavetable, sample, spectral, multisample: UNISON | PHASE (or RAND) | WARP 1 | WARP 2; the warp panel with type None keeps its place, its dial cell is the read-only twin (does not move)
-        for view in (4, 5, 7, 8):
+        for view in (WAVETABLE, SAMPLE, SPECTRAL, MULTISAMPLE):
             for mask in range(4):
                 cells = self._blocks(view, mask)
-                self.assertEqual(cells["OscAbc6"], (uni, UNI))                                  # UNISON: DETUNE, BLEND, voices dropdown
-                self.assertEqual(cells["OscAbc8"], (warp, W1))                                  # WARP 1 panel with its type dropdown
-                self.assertEqual(cells["OscAbc10"], (warp, W2))                                 # WARP 2
-                self.assertEqual(cells["OscAbc9"], (dials if mask & 1 else off, (W1[0] + 10, W1[1] + 88, 284 if mask & 1 else 142, 76)))
-                self.assertEqual(cells["OscAbc11"], (dials if mask & 2 else off, (W2[0] + 10, W2[1] + 88, 284 if mask & 2 else 142, 76)))
-                self.assertNotIn("OscAbc5", cells)
+                self.assertEqual(cells[abc("AbcUnisonCount")], (uni, UNI))                                  # UNISON: DETUNE, BLEND, voices dropdown
+                self.assertEqual(cells[abc("AbcWarp1Type")], (warp, W1))                                  # WARP 1 panel with its type dropdown
+                self.assertEqual(cells[abc("AbcWarp2Type")], (warp, W2))                                 # WARP 2
+                self.assertEqual(cells[abc("AbcWarp1Amount")], (dials if mask & 1 else off, (W1[0] + 10, W1[1] + 88, 284 if mask & 1 else 142, 76)))
+                self.assertEqual(cells[abc("AbcWarp2Amount")], (dials if mask & 2 else off, (W2[0] + 10, W2[1] + 88, 284 if mask & 2 else 142, 76)))
+                self.assertNotIn(abc("AbcUnisonDetail"), cells)
                 self.assertNotIn("OscX7", cells)
-        cells = self._blocks(4, 3)
-        self.assertEqual(cells["OscAbc13"], (pair, PHASE))                                       # PHASE and RAND
-        self.assertEqual(cells["OscAbc12"], ("oscPosPanel_uni", (1048, 64, 220, 330)))          # FRAME panel
-        self.assertEqual(cells["OscAbc15"][1], (1060, 190, 196, 56))                              # MAP
-        for view in (5, 7):
-            self.assertEqual(self._blocks(view, 3)["OscAbc13"], (single, PHASE))                 # PHASE
-        self.assertEqual(self._blocks(8, 3)["OscAbc14"], (single, PHASE))                        # RAND
+        cells = self._blocks(WAVETABLE, 3)
+        self.assertEqual(cells[abc("AbcDensity")], (pair, PHASE))                                       # PHASE and RAND
+        self.assertEqual(cells[abc("AbcPosition")], ("oscPosPanel_uni", (1048, 64, 220, 330)))          # FRAME panel
+        self.assertEqual(cells[abc("AbcOffset")][1], (1060, 190, 196, 56))                              # MAP
+        for view in (SAMPLE, SPECTRAL):
+            self.assertEqual(self._blocks(view, 3)[abc("AbcDensity")], (single, PHASE))                 # PHASE
+        self.assertEqual(self._blocks(MULTISAMPLE, 3)[abc("AbcLength")], (single, PHASE))                        # RAND
         # the right column: the position panel (dial and value, MAP on the wavetable page) + the type controls / page buttons (OPTIONS / DETAIL are in the header)
-        right = {4: set(), 5: {"OscX1", "OscX2"}, 7: {"OscX3", "OscX4"}, 8: {"OscX0", "OscX11", "OscX12"}, 6: {"OscX5", "OscX6", "OscX13", "OscX17"}}
+        right = {WAVETABLE: set(), SAMPLE: {"OscX1", "OscX2"}, SPECTRAL: {"OscX3", "OscX4"}, MULTISAMPLE: {"OscX0", "OscX11", "OscX12"}, GRANULAR: {"OscX5", "OscX6", "OscX13", "OscX17"}}
         rows = {"OscX0": (1060, 203, 96, 40), "OscX11": (1160, 203, 96, 40), "OscX12": (1060, 270, 196, 40), "OscX1": (1060, 237, 96, 40), "OscX2": (1160, 237, 96, 40),
                 "OscX3": (1060, 237, 96, 40), "OscX4": (1160, 237, 96, 40), "OscX5": (1060, 188, 96, 40), "OscX6": (1160, 188, 96, 40), "OscX13": (1060, 238, 196, 40), "OscX17": (1060, 288, 196, 40)}
         for view, handles in right.items():
@@ -218,20 +227,20 @@ class OscAbcLayoutTests(unittest.TestCase):
             for handle in handles:
                 self.assertIn(handle, cells, f"view {view}: {handle} is not on the page")
                 self.assertEqual(cells[handle][1], rows[handle], f"view {view}: {handle}")
-        # Sub type (view 9): FRAME and MAP disabled, MONO in the UNISON place, PHASE (RAND disabled), WARP 1 and WARP 2 disabled panels
-        sub_cells = self._blocks(9, 0)
+        # Sub type: FRAME and MAP disabled, MONO in the UNISON place, PHASE (RAND disabled), WARP 1 and WARP 2 disabled panels
+        sub_cells = self._blocks(SUB, 0)
         self.assertEqual(sub_cells["OscX18"], ("oscPanelMono_324", UNI))
-        self.assertEqual(sub_cells["OscAbc13"], ("oscPanelPair_286_off2", PHASE))
-        self.assertEqual(sub_cells["OscAbc8"], ("oscPanelWarp_302_off", W1))
-        self.assertEqual(sub_cells["OscAbc10"], ("oscPanelWarp_302_off", W2))
-        self.assertEqual(sub_cells["OscAbc12"], ("oscPosPanel_uni_off", (1048, 64, 220, 330)))
-        self.assertEqual(sub_cells["OscAbc15"] if "OscAbc15" in sub_cells else None, None)
-        self.assertNotIn("OscAbc6", sub_cells)
+        self.assertEqual(sub_cells[abc("AbcDensity")], ("oscPanelPair_286_off2", PHASE))
+        self.assertEqual(sub_cells[abc("AbcWarp1Type")], ("oscPanelWarp_302_off", W1))
+        self.assertEqual(sub_cells[abc("AbcWarp2Type")], ("oscPanelWarp_302_off", W2))
+        self.assertEqual(sub_cells[abc("AbcPosition")], ("oscPosPanel_uni_off", (1048, 64, 220, 330)))
+        self.assertEqual(sub_cells[abc("AbcOffset")] if abc("AbcOffset") in sub_cells else None, None)
+        self.assertNotIn(abc("AbcUnisonCount"), sub_cells)
         # granular: GRAIN (DENS, LENGTH) | RANDOM (OFFSET, DIR) | WARP (type dropdown, PITCH dial) | VARIATION (LEN RAND, PAN RAND, LVL RAND) in the one bottom row
-        cells = self._blocks(6, 3)
-        self.assertEqual(cells["OscAbc13"], ("oscPanelPair_324", UNI))
-        self.assertEqual(cells["OscAbc15"], (pair, PHASE))
-        self.assertEqual(cells["OscAbc8"], ("oscPanelWarp_302_one", W1))
+        cells = self._blocks(GRANULAR, 3)
+        self.assertEqual(cells[abc("AbcDensity")], ("oscPanelPair_324", UNI))
+        self.assertEqual(cells[abc("AbcOffset")], (pair, PHASE))
+        self.assertEqual(cells[abc("AbcWarp1Type")], ("oscPanelWarp_302_one", W1))
         self.assertEqual(cells["OscX14"], ("oscPanelTriple_302", W2))
         # every panel of the bottom band stands in the one-row band with 14 px gaps
         cols = (12, 350, 650, 966)

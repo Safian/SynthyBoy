@@ -49,8 +49,8 @@ int main()
     // ---- the table and the handle block
     {
         check (cl::kSlots == 120, "120 slots (94 + 3 warp + 4 osc + 6 lfo + 3 filter + 1 fx add + 5 fx rack + 1 osc unison voices + 5 osc detail menus)");
-        check (cl::slotOfHandle (hostOfEngine ("osc1.destination")) == 0 && cl::slotOfHandle (hm::kNativeUiBase + nu::kLfoPick + 39) == 93 && cl::slotOfHandle (hm::kNativeUiBase + nu::kOscAbcSettings + 8) == 94
-               && cl::slotOfHandle (hm::kNativeUiBase + nu::kOscAbcSettings + 10) == 95 && cl::slotOfHandle (hm::kNativeUiBase + nu::kOscDetail + 75) == 96 && cl::slotOfHandle (hostOfEngine ("osc1.unison.voices")) == -1,
+        check (cl::slotOfHandle (hostOfEngine ("osc1.destination")) == 0 && cl::slotOfHandle (hm::kNativeUiBase + nu::kLfoPick + 39) == 93 && cl::slotOfHandle (hm::kNativeUiBase + nu::kOscAbcSettings + nu::osc::AbcWarp1Type) == 94
+               && cl::slotOfHandle (hm::kNativeUiBase + nu::kOscAbcSettings + nu::osc::AbcWarp2Type) == 95 && cl::slotOfHandle (hm::kNativeUiBase + nu::kOscDetail + 75) == 96 && cl::slotOfHandle (hostOfEngine ("osc1.unison.voices")) == -1,
                "slotOfHandle finds existing and appended warp slots, -1 for no opener");
         check (cl::slotOfHandle (hm::kNativeUiBase + nu::kOscAbcSettings) == -1 && cl::slotOfHandle (hm::kNativeUiBase + nu::kOscSettings) == -1 && cl::slotOfHandle (hm::kNativeUiBase + nu::kOscSettings + 7) == 97 && cl::slotOfHandle (hm::kNativeUiBase + nu::kOscSettings + 8) == 98,
                "slotOfHandle resolves Osc WAVEFORM, KIND, SOUND and has no slot for the TYPE and the first settings handle (no opener in the skin)");
@@ -244,7 +244,7 @@ int main()
         };
 
         auto session = std::make_unique<cl::ChoiceList>();
-        const int warpSlot = cl::slotOfHandle (hm::kNativeUiBase + nu::kOscAbcSettings + 8);
+        const int warpSlot = cl::slotOfHandle (hm::kNativeUiBase + nu::kOscAbcSettings + nu::osc::AbcWarp1Type);
 
         // Spectral oscillator (spectralAvailable == true): None + all 10 groups
         check (wg::populateWarpItems (session->items(), warpName, warpValue, [] (int) { return true; }), "populateWarpItems succeeds with spectral");
@@ -464,7 +464,7 @@ int main()
         auto modRow = [] (int row) { return PluginInstance::nativeUiBase() + nu::modBoardOffset (nu::modboard::ListRow + row); };
         // the cell rows of the popup: Level 1 and flat lists start at row 0, a deeper level keeps the back arrow row as row 0 and its items sit in rows 1 ..
         auto currentFlag = [&] (int cellRow) { return plugin->nativeUiValue (cellRow < nu::modboard::kBaseRows ? nu::kListCurrent + cellRow : cellRow < nu::modboard::kNineRows ? nu::kListMore + (cellRow - nu::modboard::kBaseRows) : nu::kListLate); };
-        const int warp1Slot = cl::slotOfHandle (hm::kNativeUiBase + nu::kOscAbcSettings + 8);
+        const int warp1Slot = cl::slotOfHandle (hm::kNativeUiBase + nu::kOscAbcSettings + nu::osc::AbcWarp1Type);
         const int warp2DetailSlot = cl::slotOfHandle (hm::kNativeUiBase + nu::kOscDetail + 75);
 
         double fakeNow = 5.0e6;   // a clock the test moves by 400 ms a tick: a gesture inside the opening guard (kDebounceMs) of the opening is the opening tap's second press and is ignored
@@ -518,10 +518,10 @@ int main()
                    "kListCurrent flag marks the tapped row as current");
             check (std::fabs (plugin->paramMirror[osc1Warp1].load() - static_cast<float> (expectedIdx)) < 1.0e-4f,
                    "choosing Sync + Shape row applies warp table index to osc1.warp.type");
-            check (std::fabs (getInternalParameter (&effect, hm::kNativeUiBase + nu::kOscAbcSettings + 8) - static_cast<float> (expectedIdx) / 98.0f) < 1.0e-6f
+            check (std::fabs (getInternalParameter (&effect, hm::kNativeUiBase + nu::kOscAbcSettings + nu::osc::AbcWarp1Type) - static_cast<float> (expectedIdx) / 98.0f) < 1.0e-6f
                    && std::strcmp (engineDisp, "None") != 0,
                    "native osc1 warp1 handle value matches applied osc1.warp.type");
-            check (hostHeard (osc1Warp1) && hostHeard (hm::kNativeUiBase + nu::kOscAbcSettings + 8),
+            check (hostHeard (osc1Warp1) && hostHeard (hm::kNativeUiBase + nu::kOscAbcSettings + nu::osc::AbcWarp1Type),
                    "host receives automation updates for both osc1.warp.type and its native handle");
         }
         plugin->choiceListClose();

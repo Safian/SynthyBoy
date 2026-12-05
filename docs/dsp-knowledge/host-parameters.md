@@ -486,25 +486,25 @@ Per block: engine 191, pad 2, overlay 1, play 27, q 16, native 1035.
 | 475 | Osc Warp Layout | native | 0 | skin:osc | `kOscWarpLayout` |
 | 476 | Osc 1 Type | native | 0 | skin:TUI,osc | `kOscAbcSettings` |
 | 477 | Osc 1 Wavetable | native | 0 | skin:osc | `kOscAbcSettings + 1` |
-| 478 | Osc 1 Transpose | native | 0 | skin:osc | `kOscAbcSettings + 3` |
-| 479 | Osc ABC Setting 5 | native | 0 | skin:osc | `kOscAbcSettings + 4` |
-| 480 | Osc ABC Setting 6 | native | 0 | skin:osc | `kOscAbcSettings + 5` |
-| 481 | Osc 1 Unison Voices | native | 0 | skin:osc | `kOscAbcSettings + 6` |
-| 482 | Osc 1 Unison Detune | native | 0 | skin:osc | `kOscAbcSettings + 7` |
-| 483 | Osc 1 Warp Type | native | 0 | skin:TUI,osc | `kOscAbcSettings + 8` |
-| 484 | Osc 1 Warp Amount | native | 0 | skin:osc | `kOscAbcSettings + 9` |
-| 485 | Osc 1 Warp 2 Type | native | 0 | skin:TUI,osc | `kOscAbcSettings + 10` |
-| 486 | Osc 1 Warp 2 Amount | native | 0 | skin:osc | `kOscAbcSettings + 11` |
-| 487 | Osc 1 Frame | native | 0 | skin:osc | `kOscAbcSettings + 12` |
-| 488 | Osc 1 Phase | native | 0 | skin:osc | `kOscAbcSettings + 13` |
-| 489 | Osc 1 Random Phase | native | 0 | skin:osc | `kOscAbcSettings + 14` |
-| 490 | Osc ABC Setting 16 | native | 0 | skin:osc | `kOscAbcSettings + 15` |
-| 491 | Osc ABC Setting 17 | native | 0 | skin:osc | `kOscAbcSettings + 16` |
-| 492 | Osc ABC Setting 18 | native | 0 | skin:osc | `kOscAbcSettings + 17` |
-| 493 | Osc 1 Transpose | native | 0 | skin:osc | `kOscAbcSettings + 18` |
-| 494 | Osc 1 Tune | native | 0 | skin:osc | `kOscAbcSettings + 19` |
-| 495 | Osc 1 Pitch Coarse | native | 0 | skin:osc | `kOscAbcSettings + 20` |
-| 496 | Osc 1 Pitch Tracking | native | 0 | skin:osc | `kOscAbcSettings + 21` |
+| 478 | Osc 1 Transpose | native | 0 | skin:osc | `kOscAbcSettings + 2` |
+| 479 | Osc ABC Setting 4 | native | 0 | skin:osc | `kOscAbcSettings + 3` |
+| 480 | Osc ABC Setting 5 | native | 0 | skin:osc | `kOscAbcSettings + 4` |
+| 481 | Osc 1 Unison Voices | native | 0 | skin:osc | `kOscAbcSettings + 5` |
+| 482 | Osc 1 Unison Detune | native | 0 | skin:osc | `kOscAbcSettings + 6` |
+| 483 | Osc 1 Warp Type | native | 0 | skin:TUI,osc | `kOscAbcSettings + 7` |
+| 484 | Osc 1 Warp Amount | native | 0 | skin:osc | `kOscAbcSettings + 8` |
+| 485 | Osc 1 Warp 2 Type | native | 0 | skin:TUI,osc | `kOscAbcSettings + 9` |
+| 486 | Osc 1 Warp 2 Amount | native | 0 | skin:osc | `kOscAbcSettings + 10` |
+| 487 | Osc 1 Frame | native | 0 | skin:osc | `kOscAbcSettings + 11` |
+| 488 | Osc 1 Phase | native | 0 | skin:osc | `kOscAbcSettings + 12` |
+| 489 | Osc 1 Random Phase | native | 0 | skin:osc | `kOscAbcSettings + 13` |
+| 490 | Osc ABC Setting 15 | native | 0 | skin:osc | `kOscAbcSettings + 14` |
+| 491 | Osc ABC Setting 16 | native | 0 | skin:osc | `kOscAbcSettings + 15` |
+| 492 | Osc ABC Setting 17 | native | 0 | skin:osc | `kOscAbcSettings + 16` |
+| 493 | Osc 1 Transpose | native | 0 | skin:osc | `kOscAbcSettings + 17` |
+| 494 | Osc 1 Tune | native | 0 | skin:osc | `kOscAbcSettings + 18` |
+| 495 | Osc 1 Pitch Coarse | native | 0 | skin:osc | `kOscAbcSettings + 19` |
+| 496 | Osc 1 Pitch Tracking | native | 0 | skin:osc | `kOscAbcSettings + 20` |
 | 497 | Osc ABC Title | native | 0 | skin:osc | `kOscAbcTitle` |
 | 498 | FX Header Source | native | 0 | skin:fx | `kFxHeader` |
 | 499 | FX Power | native | 0 | skin:fx | `kFxHeader + 2` |
