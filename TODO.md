@@ -7,9 +7,13 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van). Eg
 1. **A `shell-mpc/accept.sh` legyen zöld minden kiadásjelölt előtt**: végigfut hiba nélkül (`ACCEPT OK`), a `stub_host`, a TSan, az ASan, a `views_host`, a `mixer_binding_host` és a paraméterellenőrzések is.
 2. **Hivatalos kiadásjelölt zipek (`armv7` + `aarch64`), SHA-256 összegek, `tested.json`, verzió**: a `--release` zipek újraépülnek az aktuális fáról (`scripts/package-mpc-release.py`, `scripts/product_version.py`), az összegek és a `tested.json` megvannak. Kész, ha a zipek újraépültek, és a zip-telepítő ellenőrzések (`scripts/tests/test_package_mpc_release.py`) zöldek.
 
-## 1.0
+## Kiadási teendők 0.9-től
+
+Ezt a szakaszt a 0.9-es verziótól kell elővenni.
 
 - [ ] T-342 Paraméterindex-freeze az 1.0-tól. Az 1.0 kiadott host-paraméterlistája legyen a rögzített alap. A későbbi változások őrizzék meg a kiadott index és paraméterkulcs párokat, hogy a mentett Q-Link hozzárendelések és automatizálási sávok ugyanarra a vezérlőre mutassanak. Kész, ha az alaplista a repóban van, és egy ellenőrzés jelzi a kiadott index átszámozását vagy másik paraméterhez rendelését.
+
+- [ ] T-350 Kiadásjelölt és nyilvános export: `scripts/release-candidate.sh --source-url <az új SynthyBoyVST repó címe>` (a cím a tulajdonostól jön, `MPC_SDK` beállítva), majd `scripts/export-public-repo.py` pillanatkép az új repóba. Kész, ha megvan a két zip az ellenőrző összegekkel és az export `--check` 0 hibát ad.
 
 ## Eszközön megnézendők (az owner végigjárja; a megjegyzés a tétel alá kerül)
 
@@ -64,7 +68,6 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van). Eg
 ## Kód, dokumentáció, döntések (eszköz nélkül)
 
 - [ ] T-349 A fülváltás csomópontköltségének csökkentése három lépésben. Mod: normál lapelhagyáskor függeszd fel a natív paraméterbankot és érvénytelenítsd a késői írásokat, a megosztott listapanel működése és a kijelzett értékek maradjanak helyesek. LFO/RND: az ADD TARGET közös hierarchikus választót használjon, az RND ne példányosítsa az LFO-only szerkesztőt és billentyűzetet. Filter: a STYLE-hoz legyen egy modellfüggő választó és az egyetlen stílusú modellekhez passzív felirat, a kikapcsolt értékkijelzés a kiválasztott Filter értékét kövesse. Kész, ha az ismétlésekkel kibontott csomópontszám csökken, a skin-sync és a skinvalidátor zöld, és a lapváltás után a kontrollok, a lista és a Q-Link helyes célra írnak. A gyorsulást később külön Key 61 mérés igazolja.
-- [ ] T-350 Kiadásjelölt és nyilvános export: `scripts/release-candidate.sh --source-url <az új SynthyBoyVST repó címe>` (a cím a tulajdonostól jön, `MPC_SDK` beállítva), majd `scripts/export-public-repo.py` pillanatkép az új repóba. Kész, ha megvan a két zip az ellenőrző összegekkel és az export `--check` 0 hibát ad.
 - [ ] T-346 A rálátó görbék (a plugin rajzolta réteg) hiányoznak, amikor a DRM plane nem látszik (készenlét, a host képnézői). A terv: a nyugvó kép a host elsődleges framebufferébe kerül, a plane csak animáció alatt (`shell-mpc/overlay/drm_linux.h` az elsődleges buffert csak olvasásra képezi le, `PROT_READ`). Nincs forrás arra, hogy egy plugin a host scanout bufferébe írhat-e és hogy a host nem írja-e felül (az SDK és az Open MPC források a framebufferről nem szólnak, a plugin-rajzolt réteg saját építés); a hiányzó adat: az írható leképezés megengedett-e és a host újrarajzol-e rá. Kész, ha ez forrásból vagy az owner szavából eldől, és a nyugvó oldal a plane nélkül mutatja a görbéket.
 - [ ] T-334 A panel konténer listanyitói Enterre a `ListOpen` Button fogantyúján `Toggle Switch`-et írnak (`components/style.py` `list_open_actions (button=...)`); arra, hogy a `ResetOnGestureEnd/Parameter <slot>` leképezésen át a `Toggle Switch` újra élesít-e (a nyitó írás > 0.5 nyitási kérés, soha nem tárolt), nincs forrás (SDK `ui-reference.md` 4.2, 7.2 csak a modifier nevét és a `Toggle Switch` handlert írja). A kód: a plugin oldali újraélesítés lehetősége `shell-mpc/choice_list_slots.h`. Kész, ha forrás vagy az owner szava dönt a plugin oldali újraélesítésről.
 - [ ] T-338 Félretett oldalon belüli listapanel (`list.container` = `panel`, nem az alapértelmezés; a tulajdonos: "A mi választónk jobb! Az marad! Ezt tedd el! Később még megnézzük, mit lehet ebből kihozni!"): a Key 61-en szellős (az egész oldalt takarja, de a sorok csak a bal 426 px-ben állnak, 50 px magasak), a 72 px-es címsor üres, és két oldaljelölő pötty kilátszik (kép: `.hw-local/mpc-perf/manual-test/k61-panel-osc-source-basic.png`). Kész, ha a tulajdonos újra elővette, és a panel elrendezése el van döntve.

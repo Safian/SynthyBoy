@@ -25,7 +25,7 @@ SynthyBoy is a free, open-source wavetable synthesizer for standalone Akai MPC h
 - **184 factory presets** and a library of wavetables, samples and impulse responses, all released under CC0-1.0.
 - **Made for the MPC:** MPC XL and MPC Key 61, with pad pressure on the XL's expressive pads.
 
-**Status:** version `0.1.0`, in active development. The pages are drawn on a separate display layer, which is still experimental; see [Limitations](docs/usermanual/en/support.md).
+**Release status** · 0.1.0 is an experimental alpha. Read the [release stages and project compatibility notice](docs/VERSIONS.md) before trying it on your MPC.
 
 ## Get started
 

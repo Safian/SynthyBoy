@@ -1,6 +1,6 @@
 # Releasing SynthyBoy
 
-How a release is cut and what is in it. SynthyBoy ships for standalone Akai MPC hardware only (see AGENTS.md).
+How a release is cut and what is in it. SynthyBoy ships for standalone Akai MPC hardware only (see AGENTS.md). The [release stages](VERSIONS.md) describe what users can expect from each release.
 
 ## What a release contains
 
@@ -10,7 +10,7 @@ How a release is cut and what is in it. SynthyBoy ships for standalone Akai MPC 
 
 ## Product versioning
 
-The product version has ONE source: `<version>major.minor.patch.build</version>` in `mpc-package/version.xml`. CMake (project VERSION, build number), `scripts/product_version.py`, `scripts/build-mpc.sh` (writes `version` and `build` into the built `plugin.json`) and `scripts/package-mpc-release.py` read that file. The VST2 integer version follows the formula major multiplied by 1000 plus minor multiplied by 100 plus patch multiplied by 10 plus the build number, meaning version 0.1.0 build 1 evaluates to 101. Format versions for state and presets remain completely separate, so earlier projects and presets continue to load because the plugin only validates the state document format version. The packs carry their own version field, and for the first release all of them are 0.1.0.
+The product version has ONE source: `<version>major.minor.patch.build</version>` in `mpc-package/version.xml`. CMake (project VERSION, build number), `scripts/product_version.py`, `scripts/build-mpc.sh` (writes `version` and `build` into the built `plugin.json`) and `scripts/package-mpc-release.py` read that file. The VST2 integer version follows the formula major multiplied by 1000 plus minor multiplied by 100 plus patch multiplied by 10 plus the build number, meaning version 0.1.0 build 1 evaluates to 101. The state document has its own format version. The loader rejects documents below the current state format and reads recognized fields from a newer document. Compatibility across alpha plugin releases is described in the [project compatibility notice](VERSIONS.md#presets-and-projects). The packs carry their own version field, and for the first release all of them are 0.1.0.
 
 ## Content packs
 

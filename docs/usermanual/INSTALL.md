@@ -7,6 +7,9 @@ This guide covers how to install, configure, and get started with the SynthyBoy 
 > SynthyBoy is an independent open-source synthesizer loaded via Akai's experimental external plugin support. As noted in the Akai user guides (*MPC Standalone OS User Guide v3.10.1*, page 9; *MPC Live III, MPC XL User Guide v3.10.1*, page 7):  
 > *"These plugins are not tested or supported by inMusic. A faulty plugin can freeze or crash this product, use more processing power than it has available, or cause audio glitches. Save your work often when this is enabled."*
 
+>
+> Before installing SynthyBoy, read the [alpha release and project compatibility notice](../VERSIONS.md).
+
 ---
 
 ## 1. What the Package Contains

@@ -6,6 +6,8 @@ Counts are measured on `content/presets` and checked against the state format in
 
 Program 0 is **Init**. The factory pack adds **184 presets** in six categories: Bass 34, FX 21, Keys 29, Lead 37, Pad 40 and Pluck 23. The list is flat, ordered by category and then by name.
 
+Before saving a preset or project, read the [alpha project compatibility notice](../../VERSIONS.md#presets-and-projects).
+
 Each preset is a `.sbpreset` file with a `synthyboy-state` version 6 document. A project keeps the preset by name: when the project is reloaded, the same preset is looked up by its name. If the name is not in the list, the saved sound stays and no preset name is shown.
 
 The presets are CC0 licensed (see [factory content](../factory-content.md)).
