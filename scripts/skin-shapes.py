@@ -3,10 +3,11 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Report the structural shape families of the skin definitions: definitions of skin/defs_*.json (and the local ones of skin/TUI.json) whose JSON is the same once strings and numbers are erased.
 
-usage: python3 scripts/skin-shapes.py [--min N] [--skin-dir DIR] [--names K]
+usage: python3 scripts/skin-shapes.py [--min N] [--skin-dir DIR] [--names K] [--hand] [--vary KEY]
   --min N      list families of N or more definitions (default 3)
   --skin-dir   skin directory (default: the repo's skin/)
   --names K    show at most K member names per family (default 6; 0 = all)
+  --hand       count only the hand-kept definitions (not built by a registered generator of components/native/skin-sync.json)
   --vary KEY   instead of the report: the family of the definition KEY; every leaf path whose value differs between the members, with the value per member
 Output: one block per family, largest total bytes first: member count, total bytes (compact JSON), the files, then sample names. Read only; exit 0.
 The shape keeps keys, list lengths, booleans and null; every string becomes "s" and every number 0, so definitions that differ in titles, sizes or handles fall into one family.
@@ -66,14 +67,30 @@ def vary(families, key):
     print("constant paths: " + str(sum(1 for path in tables[0] if all(t[path] == tables[0][path] for t in tables))))
 
 
+def generated_keys():
+    """The definition keys the registered component generators build (components/native/skin-sync.json): what is not in this set is hand-kept."""
+    import tempfile
+    spec = importlib.util.spec_from_file_location("sync_skin", ROOT / "scripts" / "sync-skin-from-components.py")
+    sync = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(sync)
+    keys = set()
+    with tempfile.TemporaryDirectory() as tmp:
+        for entry, _, built, _ in sync.generated(json.loads(sync.REGISTRY.read_text(encoding="utf-8")), tmp):
+            if entry.get("kind") != "tabs":
+                keys.update(built)
+    return keys
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--min", type=int, default=3, dest="minimum")
     parser.add_argument("--skin-dir", default=str(ROOT / "skin"))
     parser.add_argument("--names", type=int, default=6)
     parser.add_argument("--vary")
+    parser.add_argument("--hand", action="store_true")
     args = parser.parse_args()
     families = defaultdict(list)
+    skip = generated_keys() if args.hand else set()
     for path in sorted(Path(args.skin_dir).glob("*.json")):
         data = skin_format.loads(path.read_text(encoding="utf-8"))
         root = dict(data).get("pageData", data)
@@ -82,6 +99,8 @@ def main():
             continue
         for item in dict(defs).get("localComponentDefinitions", []):
             pairs = dict(item)
+            if str(pairs["key"]) in skip:
+                continue
             shape = json.dumps(erase(pairs["value"]), separators=(",", ":"))
             size = len(json.dumps(compact(pairs["value"]), separators=(",", ":"), ensure_ascii=False))
             families[shape].append((str(pairs["key"]), path.name, size, pairs["value"]))

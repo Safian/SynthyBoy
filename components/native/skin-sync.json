@@ -279,6 +279,342 @@
       "target": "skin/defs_common.json"
     },
     {
+      "name": "selector_cells_master",
+      "module": "components.native.selector.selector",
+      "builders": [
+        "list_cells:defs_master.json"
+      ],
+      "target": "skin/defs_master.json"
+    },
+    {
+      "name": "selector_cells_osc",
+      "module": "components.native.selector.selector",
+      "builders": [
+        "list_cells:defs_osc.json"
+      ],
+      "target": "skin/defs_osc.json"
+    },
+    {
+      "name": "selector_cells_tuning",
+      "module": "components.native.selector.selector",
+      "builders": [
+        "list_cells:defs_tuning.json"
+      ],
+      "target": "skin/defs_tuning.json"
+    },
+    {
+      "name": "selector_cells_voice",
+      "module": "components.native.selector.selector",
+      "builders": [
+        "list_cells:defs_voice.json"
+      ],
+      "target": "skin/defs_voice.json"
+    },
+    {
+      "name": "panel_blocks_master",
+      "module": "components.native.panel.panel",
+      "builders": [
+        "block_cards:defs_master.json"
+      ],
+      "target": "skin/defs_master.json"
+    },
+    {
+      "name": "panel_blocks_tuning",
+      "module": "components.native.panel.panel",
+      "builders": [
+        "block_cards:defs_tuning.json"
+      ],
+      "target": "skin/defs_tuning.json"
+    },
+    {
+      "name": "panel_blocks_voice",
+      "module": "components.native.panel.panel",
+      "builders": [
+        "block_cards:defs_voice.json"
+      ],
+      "target": "skin/defs_voice.json"
+    },
+    {
+      "name": "active_text_cells_env",
+      "module": "components.native.active_text.active_text",
+      "builders": [
+        "active_text_cells:defs_env.json"
+      ],
+      "target": "skin/defs_env.json"
+    },
+    {
+      "name": "active_text_cells_master",
+      "module": "components.native.active_text.active_text",
+      "builders": [
+        "active_text_cells:defs_master.json"
+      ],
+      "target": "skin/defs_master.json"
+    },
+    {
+      "name": "active_text_cells_tuning",
+      "module": "components.native.active_text.active_text",
+      "builders": [
+        "active_text_cells:defs_tuning.json"
+      ],
+      "target": "skin/defs_tuning.json"
+    },
+    {
+      "name": "active_text_cells_voice",
+      "module": "components.native.active_text.active_text",
+      "builders": [
+        "active_text_cells:defs_voice.json"
+      ],
+      "target": "skin/defs_voice.json"
+    },
+    {
+      "name": "button_actions_lfo",
+      "module": "components.native.button.button",
+      "builders": [
+        "action_cells:defs_lfo.json"
+      ],
+      "target": "skin/defs_lfo.json"
+    },
+    {
+      "name": "button_actions_mod",
+      "module": "components.native.button.button",
+      "builders": [
+        "action_cells:defs_mod.json"
+      ],
+      "target": "skin/defs_mod.json"
+    },
+    {
+      "name": "button_actions_osc",
+      "module": "components.native.button.button",
+      "builders": [
+        "action_cells:defs_osc.json"
+      ],
+      "target": "skin/defs_osc.json"
+    },
+    {
+      "name": "button_actions_tuning",
+      "module": "components.native.button.button",
+      "builders": [
+        "action_cells:defs_tuning.json"
+      ],
+      "target": "skin/defs_tuning.json"
+    },
+    {
+      "name": "level_state_pairs_master",
+      "module": "components.native.level.level",
+      "builders": [
+        "state_pairs:defs_master.json"
+      ],
+      "target": "skin/defs_master.json"
+    },
+    {
+      "name": "level_state_pairs_osc",
+      "module": "components.native.level.level",
+      "builders": [
+        "state_pairs:defs_osc.json"
+      ],
+      "target": "skin/defs_osc.json"
+    },
+    {
+      "name": "level_state_pairs_play",
+      "module": "components.native.level.level",
+      "builders": [
+        "state_pairs:defs_play.json"
+      ],
+      "target": "skin/defs_play.json"
+    },
+    {
+      "name": "level_state_pairs_tuning",
+      "module": "components.native.level.level",
+      "builders": [
+        "state_pairs:defs_tuning.json"
+      ],
+      "target": "skin/defs_tuning.json"
+    },
+    {
+      "name": "level_state_pairs_lfo",
+      "module": "components.native.level.level",
+      "builders": [
+        "state_pairs:defs_lfo.json"
+      ],
+      "target": "skin/defs_lfo.json"
+    },
+    {
+      "name": "button_actions_common",
+      "module": "components.native.button.button",
+      "builders": [
+        "action_cells:defs_common.json"
+      ],
+      "target": "skin/defs_common.json"
+    },
+    {
+      "name": "button_actions_filter",
+      "module": "components.native.button.button",
+      "builders": [
+        "action_cells:defs_filter.json"
+      ],
+      "target": "skin/defs_filter.json"
+    },
+    {
+      "name": "selector_read_only_filter",
+      "module": "components.native.selector.selector",
+      "builders": [
+        "read_only_cells:defs_filter.json"
+      ],
+      "target": "skin/defs_filter.json"
+    },
+    {
+      "name": "selector_read_only_lfo",
+      "module": "components.native.selector.selector",
+      "builders": [
+        "read_only_cells:defs_lfo.json"
+      ],
+      "target": "skin/defs_lfo.json"
+    },
+    {
+      "name": "selector_read_only_play",
+      "module": "components.native.selector.selector",
+      "builders": [
+        "read_only_cells:defs_play.json"
+      ],
+      "target": "skin/defs_play.json"
+    },
+    {
+      "name": "selector_read_only_master",
+      "module": "components.native.selector.selector",
+      "builders": [
+        "read_only_cells:defs_master.json"
+      ],
+      "target": "skin/defs_master.json"
+    },
+    {
+      "name": "selector_read_only_tuning",
+      "module": "components.native.selector.selector",
+      "builders": [
+        "read_only_cells:defs_tuning.json"
+      ],
+      "target": "skin/defs_tuning.json"
+    },
+    {
+      "name": "selector_read_only_osc",
+      "module": "components.native.selector.selector",
+      "builders": [
+        "read_only_cells:defs_osc.json"
+      ],
+      "target": "skin/defs_osc.json"
+    },
+    {
+      "name": "level_stacked_master",
+      "module": "components.native.level.level",
+      "builders": [
+        "stacked_dials:defs_master.json"
+      ],
+      "target": "skin/defs_master.json"
+    },
+    {
+      "name": "level_stacked_voice",
+      "module": "components.native.level.level",
+      "builders": [
+        "stacked_dials:defs_voice.json"
+      ],
+      "target": "skin/defs_voice.json"
+    },
+    {
+      "name": "mod_row_cells_common",
+      "module": "components.native.mod_row.mod_row",
+      "builders": [
+        "skin_cells:defs_common.json"
+      ],
+      "target": "skin/defs_common.json"
+    },
+    {
+      "name": "mod_row_cells_mod",
+      "module": "components.native.mod_row.mod_row",
+      "builders": [
+        "skin_cells:defs_mod.json"
+      ],
+      "target": "skin/defs_mod.json"
+    },
+    {
+      "name": "level_card_mod",
+      "module": "components.native.level.level",
+      "builders": [
+        "card_dials:defs_mod.json"
+      ],
+      "target": "skin/defs_mod.json"
+    },
+    {
+      "name": "selector_number_menu_lfo",
+      "module": "components.native.selector.selector",
+      "builders": [
+        "number_menu_cells:defs_lfo.json"
+      ],
+      "target": "skin/defs_lfo.json"
+    },
+    {
+      "name": "selector_cells_mod",
+      "module": "components.native.selector.selector",
+      "builders": [
+        "list_cells:defs_mod.json"
+      ],
+      "target": "skin/defs_mod.json"
+    },
+    {
+      "name": "button_actions_play",
+      "module": "components.native.button.button",
+      "builders": [
+        "action_cells:defs_play.json"
+      ],
+      "target": "skin/defs_play.json"
+    },
+    {
+      "name": "panel_flat_master",
+      "module": "components.native.panel.panel",
+      "builders": [
+        "flat_shapes:defs_master.json"
+      ],
+      "target": "skin/defs_master.json"
+    },
+    {
+      "name": "panel_flat_macro",
+      "module": "components.native.panel.panel",
+      "builders": [
+        "flat_shapes:defs_macro.json"
+      ],
+      "target": "skin/defs_macro.json"
+    },
+    {
+      "name": "panel_pictures_mixer",
+      "module": "components.native.panel.panel",
+      "builders": [
+        "picture_frames:defs_mixer.json"
+      ],
+      "target": "skin/defs_mixer.json"
+    },
+    {
+      "name": "panel_flat_common",
+      "module": "components.native.panel.panel",
+      "builders": [
+        "flat_shapes:defs_common.json"
+      ],
+      "target": "skin/defs_common.json"
+    },
+    {
+      "name": "level_pair_panels_osc",
+      "module": "components.native.level.level",
+      "builders": [
+        "osc_pair_panels:defs_osc.json"
+      ],
+      "target": "skin/defs_osc.json"
+    },
+    {
+      "name": "level_position_panels_osc",
+      "module": "components.native.level.level",
+      "builders": [
+        "osc_position_panels:defs_osc.json"
+      ],
+      "target": "skin/defs_osc.json"
+    },
+    {
       "name": "tabs",
       "kind": "tabs",
       "module": "components.native.tabs.tabs",

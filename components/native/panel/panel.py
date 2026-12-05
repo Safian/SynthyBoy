@@ -40,16 +40,37 @@ def _child(name, kind, rect, data=None):
     }
 
 
+def flat_definition(colour):
+    """A passive one-colour rectangle (no picture, no touch, no focus); `colour` is an ARGB string."""
+    return {"version": 2, "actions": [], "backgroundData": _fill(colour),
+            "ignoreMousePresses": True, "disableCoarseDataWheel": True, "componentsData": []}
+
+
 def keyline_definition():
     """The one-colour line the four edges of every panel share."""
-    return {"version": 2, "actions": [], "backgroundData": _fill(_style_argb("panel.border")),
-            "ignoreMousePresses": True, "disableCoarseDataWheel": True, "componentsData": []}
+    return flat_definition(_style_argb("panel.border"))
 
 
 def fill_definition():
     """The ground rectangle (`surface.panel`) inset by panel.keyline on top of the keyline rectangle."""
-    return {"version": 2, "actions": [], "backgroundData": _fill(_style_argb("surface.panel")),
-            "ignoreMousePresses": True, "disableCoarseDataWheel": True, "componentsData": []}
+    return flat_definition(_style_argb("surface.panel"))
+
+
+def picture_frame_definition(image):
+    """A passive frame that is one picture (`image` of the skin, over a transparent ground; no touch)."""
+    background = {"version": 1, "colour": "00000000", "image": image}
+    return {"version": 2, "actions": [], "backgroundData": {"version": 1, "focussed": dict(background), "unfocussed": dict(background)},
+            "ignoreMousePresses": True, "disableCoarseDataWheel": False, "componentsData": []}
+
+
+def flat_shapes(skins_dir, file):
+    """The flat rectangles of `panel.skin_flat_shapes` (components/sizes.json: key -> file, colour token) that live in skin/`file`: {definition key: definition}."""
+    return {key: flat_definition(_style_argb(row["colour"])) for key, row in _style_size("panel.skin_flat_shapes").items() if row["file"] == file}
+
+
+def picture_frames(skins_dir, file):
+    """The picture frames of `panel.skin_picture_frames` (key -> file, image) that live in skin/`file`: {definition key: definition} (the pictures are hand-kept in skin/)."""
+    return {key: picture_frame_definition(row["image"]) for key, row in _style_size("panel.skin_picture_frames").items() if row["file"] == file}
 
 
 def build_skin_definitions(skins_dir):
@@ -98,6 +119,16 @@ def panel_definitions(panels, *, keyline=LINE_KIND):
     for kind, size, title, subtitle in panels:
         definitions[kind] = panel_definition(size, title, subtitle=subtitle, keyline=keyline)
     return definitions
+
+
+BLOCK_LINE_KIND = "masterNativeBlockKeyline"
+
+
+def block_cards(skins_dir, file):
+    """The titled block cards (`masterNativeBlock_*`, `voiceNativeBlock_*`) of `panel.skin_block_cards` (components/sizes.json) that live in skin/`file`:
+    {definition key: definition}; one row = size and title; the four edges use the keyline kind `masterNativeBlockKeyline` (declared by the Master page)."""
+    return {key: panel_definition(row["size"], row["title"], keyline=BLOCK_LINE_KIND)
+            for key, row in _style_size("panel.skin_block_cards").items() if row["file"] == file}
 
 
 def panel_entry(name, kind, rect, *, gates=(), model="Parameter 0"):

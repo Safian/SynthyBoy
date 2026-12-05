@@ -735,6 +735,8 @@ def labelled_dial_cells(skins_dir, file):
             rects = {name: tuple(row[name]) for name in ("knob", "name", "value")}
             cells[key] = host_template_key_order(labelled_dial_definition(rects, polarity=row["polarity"], skins_dir=skins_dir, focus=False,
                                                                           justification=row["justification"]))
+            if "inactive" in row:   # the disabled twin of the cell, named by the row
+                cells[row["inactive"]] = inactive_dial_definition(cells[key])
     return cells
 
 
@@ -755,22 +757,32 @@ def inactive_dial_definition(definition):
     return inactive
 
 
-def native_active_definition(inactive_key, active_key):
-    """The `NativeActive` wrapper of a dial: the host picks the disabled face (`NativeActiveGate0`) or the live one (`NativeActiveGate1`) of the same cell."""
+def state_pair_definition(row):
+    """A state pair of `level.skin_state_pairs` (components/sizes.json): the wrapper of a control whose disabled face (`inactive`) and live face (`active`) are two definitions; the host
+    shows the one whose gate handle is valid. Gates: `gate` (a handle name ending in its number, default `NativeActiveGate0`) for the disabled face, the next number for the live face.
+    Row defaults: `inactive` = "NativeInactive " + `active`, `active_focus` Children, layer `name` State, `coarse` false (disableCoarseDataWheel). The `NativeActive ...` keys are
+    the dials' and cells' wrappers; the `lfoEditOptional...` keys (gate `NativeOptionalGate0`) are the LFO edit page's optional controls."""
     background = {"version": 1, "colour": _style_native_color("transparent"), "image": ""}
+    stem, number = row.get("gate", "NativeActiveGate0")[:-1], int(row.get("gate", "NativeActiveGate0")[-1])
 
     def layer(kind, focus, gate):
         return {
             "version": 2,
-            "componentData": {"version": 1, "name": "State", "type": kind, "data": {"version": 1, "handleName": "Data"}},
+            "componentData": {"version": 1, "name": row.get("name", "State"), "type": kind, "data": {"version": 1, "handleName": "Data"}},
             "handle remapping": {"version": 1, "map": []},
             "bounds": {"version": 2, "acceptsHWFocus": focus, "showWhenDataModelInvalid": "Hide", "whenVisible": "Always",
-                       "boundsType": "Proportional", "bounds": "0 0 1 1", "additionalInvalidatingHandles": [gate]},
+                       "boundsType": "Proportional", "bounds": "0 0 1 1", "additionalInvalidatingHandles": [f"{stem}{gate}"]},
         }
 
     return {"version": 2, "actions": [], "backgroundData": {"version": 1, "focussed": dict(background), "unfocussed": dict(background)},
-            "ignoreMousePresses": True, "disableCoarseDataWheel": False,
-            "componentsData": [layer(inactive_key, "No", "NativeActiveGate0"), layer(active_key, "Children", "NativeActiveGate1")]}
+            "ignoreMousePresses": True, "disableCoarseDataWheel": row.get("coarse", False),
+            "componentsData": [layer(row.get("inactive", "NativeInactive " + row["active"]), "No", number),
+                               layer(row["active"], row.get("active_focus", "Children"), number + 1)]}
+
+
+def state_pairs(skins_dir, file):
+    """The state pairs of `level.skin_state_pairs` that live in skin/`file`: {definition key: definition}."""
+    return {key: state_pair_definition(row) for key, row in _style_size("level.skin_state_pairs").items() if row["file"] == file}
 
 
 def dial_below_definition(skins_dir, polarity):
@@ -779,6 +791,35 @@ def dial_below_definition(skins_dir, polarity):
     definition["componentsData"], _ = dial_below_children(0, 0, _style_size("level.skin_dial_below_width"), polarity=polarity)
     definition["ignoreMousePresses"] = False
     return definition
+
+
+def osc_pair_panels(skins_dir, file):
+    """The Osc panels with two dials side by side (`oscPanelPair_*` of `level.skin_pair_panels`) that live in skin/`file`: {definition key: definition}; one row = the panel `size`, the left
+    edges `cells` of the two dial cells (`level.skin_dial_below_width` wide, from `osc.panel.content_y`) and `second_off` (the second dial disabled: the Osc page's inactive sub-oscillator)."""
+    from components.native.panel.panel import framed_definition
+    y, width = _style_size("osc.panel")["content_y"], _style_size("level.skin_dial_below_width")
+    panels = {}
+    for key, row in _style_size("level.skin_pair_panels").items():
+        if row["file"] == file:
+            first, _ = dial_below_children(row["cells"][0], y, width)
+            second, _ = dial_below_children(row["cells"][1], y, width, handle="Data2", caption_handle="Caption2", disabled=row.get("second_off", False), suffix="2")
+            panels[key] = framed_definition(tuple(row["size"]), first + second, title_handle="Title")
+    return panels
+
+
+def osc_position_panels(skins_dir, file):
+    """The Osc FRAME panels (`oscPosPanel_*` of `level.skin_position_panels`) that live in skin/`file`: {definition key: definition}; one row = the panel `size`, the `knob` and `value`
+    rects ([x, y, w, h]), `polarity`, and `disabled` (the inactive oscillator's grey). The title is bound to the owner's Caption."""
+    from components.native.panel.panel import framed_definition
+    em = _style_size("osc.font_em")
+    panels = {}
+    for key, row in _style_size("level.skin_position_panels").items():
+        if row["file"] == file:
+            disabled = row.get("disabled", False)
+            parts = [_osc_dial_knob("knob", tuple(row["knob"]), "Data", row["polarity"], disabled),
+                     _osc_dial_label("value", "Value", "Data", tuple(row["value"]), em["dial_value"], "left verticallyCentred", disabled=disabled)]
+            panels[key] = framed_definition(tuple(row["size"]), parts, title_handle="Caption")
+    return panels
 
 
 def _ensure_strips(skins_dir, definitions):
@@ -806,10 +847,12 @@ def _dial_cell(key, polarity="UniPolar", *, skins_dir, focus=True):
 def _skin_dials(skins_dir, family):
     out = {}
     if family == "play":
-        for key in ("compactNativeDial56", "compactNativeRiseDial56", "playOscLevel56"):
+        for key in ("compactNativeDial56", "compactNativeRiseDial56", "playOscLevel56", "playOscFilterDial56"):
             out[key] = _dial_cell(key, skins_dir=skins_dir)
-        out["NativeInactive playOscLevel56"] = inactive_dial_definition(out["playOscLevel56"])
-        out["NativeActive playOscLevel56"] = native_active_definition("NativeInactive playOscLevel56", "playOscLevel56")
+        out["playOscPan56"] = _dial_cell("playOscPan56", "BiPolar", skins_dir=skins_dir)
+        for key in ("playOscLevel56", "playOscPan56", "playOscFilterDial56"):
+            out["NativeInactive " + key] = inactive_dial_definition(out[key])
+        out["playOscPan56"]["actions"] = [{"version": 1, "onAction": "Mouse Down", "handler": "Q-Link", "handleName": "Data", "additionalData": ""}]   # only the live Pan cell has it (not Level, Filter, nor the Pan twin)
         smooth = dict(rects=PLAY_SMOOTH_RECTS, on_image="on_off_smooth_110x22_on.png", off_image="on_off_smooth_110x22_off.png",
                       handle_name="Active", value_height=_style_size("smooth.play.value.font"),
                       value_style=_style_size("font.style.semibold"), skins_dir=skins_dir)
@@ -1309,7 +1352,8 @@ __all__ = [
     # Skin generation
     "labelled_dial_definition",
     "inactive_dial_definition",
-    "native_active_definition",
+    "state_pair_definition",
+    "state_pairs",
     "dial_below_definition",
     "write_disabled_strip",
     "build_skin_definitions_common",
@@ -1375,6 +1419,37 @@ def stacked_dial_definition(skins_dir, size, *, diameter, caption_height,
         for trigger in ("Double Click", "Enter Pressed")
     ]
     return definition
+
+
+def card_dial_definition(skins_dir, row):
+    """The dial card of the Mod page (`level.skin_card_dials`): a card that lights up in `mod_row.focus` while focussed, with the caption (`name`), the 90 px dial (`knob`, `polarity`)
+    and the value below (`value`, all rects as [x, y, w, h]); every part is hidden while the data model is invalid (the Mod instance owns the gate)."""
+    from components.native.button.button import entry
+    from components.native.name_value.name_value import _label_component
+    centre = "horizontallyCentred verticallyCentred"
+    caption = _label_component("name", "Name", "Caption", row["name"], _style_size("font.caption"), _style_argb("text.caption"), centre)
+    dial_caption_style(caption["componentData"]["data"]["textStyle"])
+    knob = entry("knob", "Knob", _dial_for_polarity(skins_dir, row["polarity"], row["knob"][2]), row["knob"])
+    value = _label_component("value", "Value", "Data", row["value"], _style_size("font.value"), _style_argb("text.value"), centre)
+    apply_dial_text_style(value["componentData"]["data"]["textStyle"])
+    parts = [caption, knob, value]
+    for part in parts:
+        part["bounds"]["showWhenDataModelInvalid"] = "Hide"
+    clear = _style_native_color("transparent")
+    return {"version": 2, "actions": [], "backgroundData": {"version": 1, "focussed": {"version": 1, "colour": _style_argb("mod_row.focus"), "image": ""},
+                                                           "unfocussed": {"version": 1, "colour": clear, "image": ""}},
+            "ignoreMousePresses": False, "disableCoarseDataWheel": False, "componentsData": parts}
+
+
+def card_dials(skins_dir, file):
+    """The dial cards of `level.skin_card_dials` that live in skin/`file`: {definition key: definition}."""
+    return {key: card_dial_definition(skins_dir, row) for key, row in _style_size("level.skin_card_dials").items() if row["file"] == file}
+
+
+def stacked_dials(skins_dir, file):
+    """The stacked dials (caption above, 90 px knob, value below) of `level.skin_stacked_dials` that live in skin/`file`: {definition key: definition}; one row = size, caption height, polarity."""
+    return {key: stacked_dial_definition(skins_dir, tuple(row["size"]), diameter=_style_size("level.skin_step_level_diameter"), caption_height=row["caption_height"], polarity=row["polarity"])
+            for key, row in _style_size("level.skin_stacked_dials").items() if row["file"] == file}
 
 
 def _osc_dial_label(name, kind, handle, rect, em, justification, upper=False, disabled=False):
