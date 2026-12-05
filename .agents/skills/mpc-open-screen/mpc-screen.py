@@ -36,7 +36,7 @@ Footer (y 770): six cells at x 107, 319, 532, 745, 958, 1172. Which cell holds w
 the screen before every tap (the red bar marks the shown screen's key, grey bars the other keys, the arrow buttons are grey boxes).
 Pressing the key of the shown screen again steps to its next sub-tab.
 A status file older than 10 s is what a previous run of the app left behind and is not taken as a shown screen.
-The overlay plane grabber binary (pgrab-arm32) lives outside the repository in MPC_TOOLS (default: the shared .hw-local/mpc-tools).
+The overlay plane grabber binary (pgrab-arm32) lives outside the repository in MPC_TOOLS (default: .hw-local/mpc-tools next to the checkout).
 """
 import os
 import subprocess
@@ -48,12 +48,12 @@ SHOT_DIR = os.environ.get("MPC_SHOT_DIR", os.environ.get("TMPDIR", "/tmp"))
 STATUS = "/tmp/synthyboy-overlay-status.txt"
 BODY_Y = (110, 735)       # the page body of the 1280x800 picture: `tap` never touches the host header above or the footer below
 STATUS_MAX_AGE_S = 10    # the plugin rewrites its status file about once a second while it runs; the file outlives an app restart
-TOOLS = os.environ.get("MPC_TOOLS", "/Users/szabi/Documents/Projects/Safian/.hw-local/mpc-tools")   # holds the plane grabber binaries
+TOOLS = os.environ.get("MPC_TOOLS") or os.path.normpath(os.path.join(HERE, "..", "..", "..", "..", ".hw-local", "mpc-tools"))   # holds the plane grabber binaries
 
 # Device profiles: host, verification status, rotation, footer geometry, reference image
 PROFILES = {
     "k61": {
-        "host": os.environ.get("K61_HOST", "root@192.168.0.30"),
+        "host_var": "MPC_K61_HOST",   # the address comes from scripts/device-env.sh (environment or ${MPC_TOOLS}/devices.env)
         "verified": True,
         "rotation": "cw90",
         "footer_x": (107, 319, 532, 745, 958, 1172),
@@ -68,7 +68,7 @@ PROFILES = {
         "pgrab": "pgrab-arm32",          # the grabber of one display plane (the plugin's overlay), copied to /tmp/pgrab when missing
     },
     "xl": {
-        "host": os.environ.get("XL_HOST", "root@192.168.0.126"),
+        "host_var": "MPC_XL_HOST",
         "verified": True,                # checked on the XL (2026-11-29): the project selector, opening the project, screens, footer reading, photo
         "rotation": "ccw90",             # the XL panel is mounted the other way round (status file: rotation 270)
         "footer_x": (107, 319, 532, 745, 958, 1172),
@@ -91,9 +91,17 @@ class Device:
     def __init__(self, profile):
         self.profile = profile
 
+    def _host(self):
+        """The device address: scripts/device-env.sh reads the environment or devices.env and names both when it is missing."""
+        reader = os.path.join(HERE, "..", "..", "..", "scripts", "device-env.sh")
+        done = subprocess.run(["bash", reader, self.profile["host_var"]], capture_output=True, text=True)
+        if done.returncode != 0:
+            raise SystemExit(done.stderr.strip())
+        return done.stdout.strip()
+
     def _argv(self, command):
         return ["ssh", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null",
-                "-o", "LogLevel=ERROR", "-o", "ConnectTimeout=8", self.profile["host"], command]
+                "-o", "LogLevel=ERROR", "-o", "ConnectTimeout=8", self._host(), command]
 
     def _ssh(self, command, text=True):
         """Runs one shell command line on the device; returns its stdout (str, or bytes with text=False)."""

@@ -9,6 +9,7 @@ import os
 import sys
 import unittest
 
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 spec = importlib.util.spec_from_file_location("mpc_screen", os.path.join(HERE, "mpc-screen.py"))
 ms = importlib.util.module_from_spec(spec)
@@ -116,7 +117,7 @@ class Profiles(unittest.TestCase):
     def test_both_devices_have_a_complete_profile(self):
         self.assertEqual(sorted(ms.PROFILES), ["k61", "xl"])
         for name, p in ms.PROFILES.items():
-            for field in ("host", "verified", "rotation", "footer_x", "key_y", "recent_project", "ref"):
+            for field in ("host_var", "verified", "rotation", "footer_x", "key_y", "recent_project", "ref"):
                 self.assertIn(field, p, "%s lacks %s" % (name, field))
             self.assertEqual(len(p["footer_x"]), 6)
             self.assertIn(p["rotation"], ("cw90", "ccw90", "none"))
@@ -124,7 +125,7 @@ class Profiles(unittest.TestCase):
 
     def test_k61_keeps_the_values_proven_on_the_device(self):
         p = ms.PROFILES["k61"]
-        self.assertEqual(p["host"], "root@192.168.0.30")
+        self.assertEqual(p["host_var"], "MPC_K61_HOST")
         self.assertTrue(p["verified"])
         self.assertEqual(p["rotation"], "cw90")
         self.assertEqual(tuple(p["footer_x"]), (107, 319, 532, 745, 958, 1172))
@@ -134,7 +135,7 @@ class Profiles(unittest.TestCase):
 
     def test_xl_profile(self):
         p = ms.PROFILES["xl"]
-        self.assertEqual(p["host"], "root@192.168.0.126")
+        self.assertEqual(p["host_var"], "MPC_XL_HOST")
         self.assertEqual(p["rotation"], "ccw90")
         self.assertEqual(p["ref"], "select-project-ref-xl.png")
 

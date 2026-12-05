@@ -22,23 +22,23 @@ python3 .agents/skills/mpc-open-screen/mpc-screen.py open "Osc A"
 
 ## Rules
 
-1. Take the device lock before and release it after: `mkdir /Users/szabi/Documents/Projects/Safian/.hw-local/mpc-tools/DEVICE-LOCK` (the XL: `DEVICE-LOCK-XL`), then `rmdir` it. If the lock exists, another session is using the device: wait or ask.
+1. Take the device lock before and release it after: `mkdir "$MPC_TOOLS/DEVICE-LOCK"` (default folder `.hw-local/mpc-tools` next to the checkout) (the XL: `DEVICE-LOCK-XL`), then `rmdir` it. If the lock exists, another session is using the device: wait or ask.
 2. The tool confirms every step from the plugin's status file and stops without tapping when the device shows something it does not know (a host dialog, another mode). Then look at the screenshot it saved and decide; do not retry blindly.
 3. Using the owner's device is a hardware action: follow the project and global rules about when the device may be used.
 4. The tool holds a copy of the tab list of `skin/TUI.json`. When a change adds, removes, renames or reorders tabs or sub-tabs, update the `TABS` table in `mpc-screen.py` in the same change (its header shows how to print the list).
-5. The default device is the Key 61 (`K61_HOST`, default `root@192.168.0.30`); `--device xl` is the XL. Use the device the owner assigned to the work.
+5. The default device is the Key 61 (`MPC_K61_HOST`, user@address or the line in `$MPC_TOOLS/devices.env`); `--device xl` is the XL. Use the device the owner assigned to the work.
 6. Screenshots it saves go to `MPC_SHOT_DIR` (set it to your scratch directory), never into the repository. For the screen image library use the `mpc-screen-photo` skill after the screen is open.
 
 ## Devices
 
-- Key 61: the default (`K61_HOST`, default `root@192.168.0.30`).
-- XL: `--device xl` or `MPC_DEVICE=xl` (`XL_HOST`, default `root@192.168.0.126`).
+- Key 61: the default (`MPC_K61_HOST`, user@address or the line in `$MPC_TOOLS/devices.env`).
+- XL: `--device xl` or `MPC_DEVICE=xl` (`MPC_XL_HOST`, user@address or the line in `$MPC_TOOLS/devices.env`).
 
 Both profiles are checked on their device (2026-11-29): the project selector and opening the project, every kind of screen change, the photo. What differs is in the profile and in what the tool reads from the screen: the XL panel is turned the other way (picture rotation, its own touch injector `/tmp/xtouch`), and the footer pages differently (Key 61: five keys and ">", then "<" and five keys; XL: a window of four keys between "<" and ">"). The SDK does not describe the footer paging; the tool reads the six footer cells before every tap, so it needs no model of it. Use the device the owner assigned to the work, with its own lock (`DEVICE-LOCK` for the Key 61, `DEVICE-LOCK-XL` for the XL).
 
 ## What it relies on
 
-- The device tools outside the repository: `/Users/szabi/Documents/Projects/Safian/.hw-local/mpc-tools/` (`pgrab-arm32` / `pgrab-arm64`, the plane grabbers, and `xtouch-arm64`, the XL touch injector: the tool copies them to the device when missing; `/tmp/mtouch` on the Key 61 and `/tmp/drmgrab` must be on the device). Override the folder with `MPC_TOOLS`.
+- The device tools outside the repository: `.hw-local/mpc-tools/` next to the checkout (`pgrab-arm32` / `pgrab-arm64`, the plane grabbers, and `xtouch-arm64`, the XL touch injector: the tool copies them to the device when missing; `/tmp/mtouch` on the Key 61 and `/tmp/drmgrab` must be on the device). Override the folder with `MPC_TOOLS`.
 - `select-project-ref.png` (Key 61) and `select-project-ref-xl.png` (XL) next to the tool: the top left of the host's "Select Project" screen, used to recognise it.
 - The first entry of "OPEN A RECENT PROJECT" is the test project (`Sbtest.xpj`). If another project was opened last, the order changes: check with `status` and the screenshot.
 - `test_mpc_screen.py` next to the tool: the offline test (device profiles, the navigation against a simulated device, the frame decoder and the composer). Run it after every change of the tool: `python3 .agents/skills/mpc-open-screen/test_mpc_screen.py`.
