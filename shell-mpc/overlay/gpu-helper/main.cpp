@@ -561,7 +561,7 @@ private:
         GLuint vs = compile (GL_VERTEX_SHADER, kVs, error);
         if (! vs)
             return false;
-        highpFs_ = ::access ("/tmp/synthyboy-overlay-highp", F_OK) == 0;
+        highpFs_ = ::access (mpckit::tmpFile ("overlay-highp").c_str(), F_OK) == 0;
         const char* fsPrec = highpFs_ ? "precision highp float;\n" : "precision mediump float;\n";
         for (int pi = 0; pi < kPrograms; ++pi)
         {
@@ -667,7 +667,7 @@ private:
     void initFenceSync()
     {
         fenceSync_ = false;
-        if (::access ("/tmp/synthyboy-overlay-nofence", F_OK) == 0)
+        if (::access (mpckit::tmpFile ("overlay-nofence").c_str(), F_OK) == 0)
             return;
         const char* ext = api_.eglQueryString (dpy_, EGL_EXTENSIONS);
         if (ext == nullptr || ! hasToken (ext, "EGL_ANDROID_native_fence_sync"))
@@ -1894,7 +1894,7 @@ private:
             if (x1 >= x0 && y1 >= y0)
                 liveBoxes_.push_back ({ static_cast<int> (std::floor (x0)) - 2, static_cast<int> (std::floor (y0)) - 2, static_cast<int> (std::ceil (x1)) + 2, static_cast<int> (std::ceil (y1)) + 2 });
         }
-        partialOk_ = ::access ("/tmp/synthyboy-overlay-nopartial", F_OK) != 0;
+        partialOk_ = ::access (mpckit::tmpFile ("overlay-nopartial").c_str(), F_OK) != 0;
         EGLint age = 0;
         if (! api_.eglQuerySurface (dpy_, esurf_, 0x313D /* EGL_BUFFER_AGE_EXT */, &age))
             age = 0;
@@ -2049,7 +2049,7 @@ private:
                 return false;    // the writer or SHOW is still catching up
         }
         const double tGen = nowMs();
-        const bool layerSplit = ::access ("/tmp/synthyboy-overlay-nolayersplit", F_OK) != 0;
+        const bool layerSplit = ::access (mpckit::tmpFile ("overlay-nolayersplit").c_str(), F_OK) != 0;
         if (! layerSplit)
             cache_.forgetAll();
         Plan plan;
@@ -2319,7 +2319,7 @@ private:
         {
             damageLooked_ = true;
             const char* ext = api_.eglQueryString (dpy_, 0x3055 /* EGL_EXTENSIONS */);
-            if (ext != nullptr && hasToken (ext, "EGL_KHR_partial_update") && ::access ("/tmp/synthyboy-overlay-nodamage", F_OK) != 0)
+            if (ext != nullptr && hasToken (ext, "EGL_KHR_partial_update") && ::access (mpckit::tmpFile ("overlay-nodamage").c_str(), F_OK) != 0)
                 eglSetDamageRegion_ = reinterpret_cast<EGLBoolean (*) (EGLDisplay, EGLSurface, EGLint*, EGLint)> (api_.eglGetProcAddress ("eglSetDamageRegionKHR"));
         }
         if (eglSetDamageRegion_ == nullptr)
@@ -2390,7 +2390,7 @@ private:
                     text[n++] = '\n';
 #if SYNTHYBOY_MPC_WRITE_FILES   // the release build (write_files.h) writes no probe file
                 if (n > 0)
-                    synthyboy_mpc::safefile::writeSmall ("/tmp/synthyboy-overlay-gpu-egl.txt", text, static_cast<size_t> (n < static_cast<int> (sizeof text) ? n : static_cast<int> (sizeof text) - 1));
+                    synthyboy_mpc::safefile::writeSmall (mpckit::tmpFile ("overlay-gpu-egl.txt").c_str(), text, static_cast<size_t> (n < static_cast<int> (sizeof text) ? n : static_cast<int> (sizeof text) - 1));
 #endif
             }
         }
@@ -2419,21 +2419,23 @@ private:
         if (t - lastDumpCheckMs_ < 1000.0)
             return;
         lastDumpCheckMs_ = t;
-        if (::access ("/tmp/synthyboy-overlay-gpu-dump", F_OK) != 0)
+        if (::access (mpckit::tmpFile ("overlay-gpu-dump").c_str(), F_OK) != 0)
             return;
+        const std::string rawFile = mpckit::tmpFile ("overlay-gpu-frame.raw"), txtFile = mpckit::tmpFile ("overlay-gpu-frame.txt");
+        const std::string rawTmp = rawFile + ".tmp", txtTmp = txtFile + ".tmp";
         std::vector<uint8_t> px (static_cast<size_t> (bw_) * static_cast<size_t> (bh_) * 4);
         api_.glReadPixels (0, 0, bw_, bh_, GL_RGBA, GL_UNSIGNED_BYTE, px.data());
-        if (FILE* f = std::fopen ("/tmp/synthyboy-overlay-gpu-frame.raw.tmp", "wb"))
+        if (FILE* f = std::fopen (rawTmp.c_str(), "wb"))
         {
             std::fwrite (px.data(), 1, px.size(), f);
             std::fclose (f);
-            std::rename ("/tmp/synthyboy-overlay-gpu-frame.raw.tmp", "/tmp/synthyboy-overlay-gpu-frame.raw");
+            std::rename (rawTmp.c_str(), rawFile.c_str());
         }
-        if (FILE* f = std::fopen ("/tmp/synthyboy-overlay-gpu-frame.txt.tmp", "w"))
+        if (FILE* f = std::fopen (txtTmp.c_str(), "w"))
         {
             std::fprintf (f, "view %s\nkind %u\ncanvas %d %d\nbuffer %d %d\nrotation %d\nseq %u\nrows bottom-up (glReadPixels), RGBA premultiplied\n", viewName_, s.kind, s.w, s.h, bw_, bh_, rot_, seq);
             std::fclose (f);
-            std::rename ("/tmp/synthyboy-overlay-gpu-frame.txt.tmp", "/tmp/synthyboy-overlay-gpu-frame.txt");
+            std::rename (txtTmp.c_str(), txtFile.c_str());
         }
     }
 
@@ -2580,7 +2582,7 @@ private:
                     __atomic_store_n (&block_->pace.loopWakesIdle, wakes_.idle, __ATOMIC_RELAXED);
                 }
             }
-            if (rc == 0 && shown_ && ! dirty_ && (flags_ & kFlagDump) && ::access ("/tmp/synthyboy-overlay-gpu-dump", F_OK) == 0)
+            if (rc == 0 && shown_ && ! dirty_ && (flags_ & kFlagDump) && ::access (mpckit::tmpFile ("overlay-gpu-dump").c_str(), F_OK) == 0)
                 dirty_ = true;     // the debug file asks for the frame on disk: draw the same scene again (once a second at most, maybeDump)
             if (layerBlock_ && sb_lb_load_u32 (&layerBlock_->guard_plane_off, std::memory_order_acquire))
             {

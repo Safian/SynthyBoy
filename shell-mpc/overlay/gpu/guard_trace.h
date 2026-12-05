@@ -16,7 +16,10 @@
 #include <cstdint>
 #include <cstdio>
 #include <ctime>
+#include <string>
 #include <unistd.h>
+
+#include "../../kit/branding.h"
 
 namespace synthyboy_mpc { namespace overlay { namespace gpu {
 
@@ -29,13 +32,17 @@ inline uint64_t monotonicNs() noexcept
 
 inline void guardTrace (const char* who, const char* event, long a = 0, long b = 0) noexcept
 {
-    if (::access ("/tmp/synthyboy-overlay-guard-trace", F_OK) != 0)
-        return;
-    if (FILE* f = std::fopen ("/tmp/synthyboy-overlay-guard-trace.log", "a"))
+    try
     {
-        std::fprintf (f, "%llu %s %s %ld %ld\n", static_cast<unsigned long long> (monotonicNs()), who, event, a, b);
-        std::fclose (f);
+        if (::access (mpckit::tmpFile ("overlay-guard-trace").c_str(), F_OK) != 0)
+            return;
+        if (FILE* f = std::fopen (mpckit::tmpFile ("overlay-guard-trace.log").c_str(), "a"))
+        {
+            std::fprintf (f, "%llu %s %s %ld %ld\n", static_cast<unsigned long long> (monotonicNs()), who, event, a, b);
+            std::fclose (f);
+        }
     }
+    catch (...) {}   // the path string could not be built: no trace
 }
 
 }}}

@@ -59,19 +59,19 @@ namespace synthyboy_mpc { namespace overlay {
 
 struct Paths
 {
-    std::string killSwitch = "/tmp/synthyboy-overlay-off";
-    std::string rotation = "/tmp/synthyboy-overlay-rot";
-    std::string noGpu = "/tmp/synthyboy-overlay-nogpu";
-    std::string status = "/tmp/synthyboy-overlay-status.txt";
-    std::string statusRequest = "/tmp/synthyboy-overlay-status-on";   // only a build with SYNTHYBOY_MPC_WRITE_FILES 0 (write_files.h) looks at it: the status file is written while this file exists
-    std::string detail = "/tmp/synthyboy-overlay-detail";   // 1 / full, 2 / reduced: the level of detail of the UI (ui/theme.h Detail); without the file (or "auto") the plugin chooses from the measured frame time
-    std::string gpuClock = "/tmp/synthyboy-overlay-gpuclock";   // "off": the clock of the GPU is left to its governor; otherwise it is raised while the picture moves (gpu_clock.h)
-    std::string rate = "/tmp/synthyboy-overlay-fps";   // 30 or 60: the pictures a second the GPU path aims at; without the file (or "auto") 30 on a GPU of the Mali-T series (the Key 61), 60 (tried, kept when it is reached) on the others
-    std::string pointerHotSpot = "/tmp/synthyboy-overlay-pointer-hotspot";   // debug: "x y", the pixel of the host's pointer plane picture that is the arrow's tip (plane pixels, panel orientation); overrides the measured / default hot spot
+    std::string killSwitch = mpckit::tmpFile (mpckit::Branding {}, "overlay-off");
+    std::string rotation = mpckit::tmpFile (mpckit::Branding {}, "overlay-rot");
+    std::string noGpu = mpckit::tmpFile (mpckit::Branding {}, "overlay-nogpu");
+    std::string status = mpckit::tmpFile (mpckit::Branding {}, "overlay-status.txt");
+    std::string statusRequest = mpckit::tmpFile (mpckit::Branding {}, "overlay-status-on");   // only a build with SYNTHYBOY_MPC_WRITE_FILES 0 (write_files.h) looks at it: the status file is written while this file exists
+    std::string detail = mpckit::tmpFile (mpckit::Branding {}, "overlay-detail");   // 1 / full, 2 / reduced: the level of detail of the UI (ui/theme.h Detail); without the file (or "auto") the plugin chooses from the measured frame time
+    std::string gpuClock = mpckit::tmpFile (mpckit::Branding {}, "overlay-gpuclock");   // "off": the clock of the GPU is left to its governor; otherwise it is raised while the picture moves (gpu_clock.h)
+    std::string rate = mpckit::tmpFile (mpckit::Branding {}, "overlay-fps");   // 30 or 60: the pictures a second the GPU path aims at; without the file (or "auto") 30 on a GPU of the Mali-T series (the Key 61), 60 (tried, kept when it is reached) on the others
+    std::string pointerHotSpot = mpckit::tmpFile (mpckit::Branding {}, "overlay-pointer-hotspot");   // debug: "x y", the pixel of the host's pointer plane picture that is the arrow's tip (plane pixels, panel orientation); overrides the measured / default hot spot
     std::string qlinkSettings = "/data/Settings/MPC/MPC.settings";   // the host's settings (read only): the option "Show Q-Link Status When Touched" (qlink_setting.h); with it off the key does nothing
-    std::string look = "/tmp/synthyboy-overlay-look";   // a number 1 .. 3: the look of the UI (ui/theme.h); without the file look 1
-    std::string dumpRequest = "/tmp/synthyboy-overlay-dump";
-    std::string dump = "/tmp/synthyboy-overlay-curve.txt";
+    std::string look = mpckit::tmpFile (mpckit::Branding {}, "overlay-look");   // a number 1 .. 3: the look of the UI (ui/theme.h); without the file look 1
+    std::string dumpRequest = mpckit::tmpFile (mpckit::Branding {}, "overlay-dump");
+    std::string dump = mpckit::tmpFile (mpckit::Branding {}, "overlay-curve.txt");
     std::string backlightDir = "/sys/class/backlight";   // the panel's backlight nodes (read only): the host's standby dim shows in them (standby.h)
 
     /** The paths of a plugin with the given branding (kit/branding.h): /tmp/<prefix>-overlay-off ... The members above are the same names for SynthyBoy's branding (a test compares them). */

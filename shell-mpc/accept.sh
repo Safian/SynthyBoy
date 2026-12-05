@@ -13,9 +13,14 @@
 set -u
 case "${1:-}" in -h|--help) sed -n '2,/^set -u/{/^set -u/!p;}' "$0"; exit 0 ;; esac
 if [ "${1:-}" = "--list" ]; then MPC_SDK=${MPC_SDK:-none}; else : "${MPC_SDK:?MPC_SDK must point at mpc-plugin-builder-sdk}"; fi
+accept_self=$(cd "$(dirname "$0")" && pwd -P)/$(basename "$0")
 cd "$(dirname "$0")/.." || exit 1
 build_root="/tmp/synthyboy-$(id -u)/$(pwd -P | cksum | cut -d' ' -f1)/accept"
 mkdir -p "$build_root" || exit 1
+# two runs in one checkout must not write the same trees: the script runs again under a lock on them (scripts/tree-lock.py; exit 75 when another run holds it); --list builds nothing
+if [ "${1:-}" != "--list" ] && [ -z "${SB_TREE_LOCKED:-}" ]; then
+    SB_TREE_LOCKED=1 exec python3 scripts/tree-lock.py "$build_root/.lock" -- sh "$accept_self" "$@"
+fi
 B=$build_root/build-mpc
 LOGD=$build_root/logs
 # the machine's heavy slots (scripts/slot-lib.sh)

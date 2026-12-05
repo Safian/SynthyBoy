@@ -16,6 +16,7 @@
 #include <mutex>
 #include <string>
 
+#include "kit/branding.h"
 #include "safe_file.h"
 #include "write_files.h"
 
@@ -27,7 +28,8 @@ constexpr int kPollFailureLimit = 5;
 class PollStatus
 {
 public:
-    static const char* defaultPath() noexcept { return "/tmp/synthyboy-mpc-status.txt"; }
+    /** /tmp/synthyboy-mpc-status.txt (in the folder MPCKIT_TMP_DIR names, when it is set: kit/branding.h). */
+    static std::string defaultPath() { return mpckit::tmpFile ("mpc-status.txt"); }
 
     /** Tests give another path (and read the counters). */
     static void setPath (const char* path) noexcept
@@ -55,9 +57,9 @@ public:
                 n += static_cast<size_t> (std::snprintf (all + n, sizeof all - n, "%s", lines()[i % kLines].text));
             if (n >= sizeof all)
                 n = sizeof all - 1;
-            const char* p = pathBuf()[0] != '\0' ? pathBuf() : defaultPath();
+            const std::string p = pathBuf()[0] != '\0' ? std::string (pathBuf()) : defaultPath();
 #if SYNTHYBOY_MPC_WRITE_FILES   // the release build (write_files.h) keeps the count and the lines in memory only
-            safefile::writeSmall (p, all, n);
+            safefile::writeSmall (p.c_str(), all, n);
 #else
             (void) p;
 #endif

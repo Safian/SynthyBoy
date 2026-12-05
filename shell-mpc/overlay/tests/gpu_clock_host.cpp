@@ -84,6 +84,16 @@ int main()
         check (slurp (n2 + "/min_freq") == "300000000" && ::access (st2.c_str(), F_OK) != 0, "a leftover raised level (the plugin died) is put back by whoever opens next (the GPU helper at its exit)");
         (void) std::system (("rm -rf '" + r2 + "'").c_str());
     }
+    // the runtime's files live in /tmp/<prefix>-<name>, or in the folder MPCKIT_TMP_DIR names (a process of its own: tests, builds and plugin loads that run side by side)
+    ::unsetenv ("MPCKIT_TMP_DIR");
+    check (mpckit::tmpDir() == "/tmp" && mpckit::tmpFile ("overlay-status.txt") == "/tmp/synthyboy-overlay-status.txt" && GpuClock::defaultStateFile() == "/tmp/synthyboy-overlay-gpu-minfreq.orig",
+           "no MPCKIT_TMP_DIR: the files are /tmp/synthyboy-<name>");
+    ::setenv ("MPCKIT_TMP_DIR", (root + "/own").c_str(), 1);
+    check (mpckit::tmpDir() == root + "/own" && mpckit::tmpFile ("overlay-off") == root + "/own/synthyboy-overlay-off" && GpuClock::defaultStateFile() == root + "/own/synthyboy-overlay-gpu-minfreq.orig",
+           "MPCKIT_TMP_DIR names the folder of every runtime file");
+    ::setenv ("MPCKIT_TMP_DIR", "", 1);
+    check (mpckit::tmpDir() == "/tmp", "an empty MPCKIT_TMP_DIR is the same as none");
+    ::unsetenv ("MPCKIT_TMP_DIR");
     GpuClock none (root + "/nowhere", state);
     none.boost (true);
     check (! none.open() && ! none.boosted(), "no devfreq directory: nothing happens");
