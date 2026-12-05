@@ -13,7 +13,7 @@
 #
 # Format of a recipe and the building blocks: scripts/wavetable_lib.py; the agent-neutral manual: .agents/skills/wavetable-lab/SKILL.md; the developer note: docs/CONTENT-PACKS.md.
 # Deterministic (every random choice comes from the seed), numpy and the standard library only, no network, no model: a local model only writes recipe text that `propose` validates.
-# Generated material goes OUTSIDE the repository (default: the environment variable SYNTHYBOY_WAVETABLE_LAB, else .hw-local/wavetable-lab next to the checkout) until `promote` copies a recipe into content-src/.
+# Generated material goes OUTSIDE the repository (default: the environment variable SYNTHYBOY_WAVETABLE_LAB, else .hw-local/wavetable-lab next to the checkout) until `promote` copies a recipe into script/src/.
 
 import argparse
 import base64
@@ -808,11 +808,12 @@ def cmd_promote(a):
     r, errors, _ = wl.clean_recipe(r)
     if errors:
         sys.exit("invalid: " + "; ".join(errors))
+    gcp = load_gcp()
     if a.pack:
         if not re.match(r"^[a-z0-9]+(\.[a-z0-9-]+)+$", a.pack):
             sys.exit("--pack needs a pack id like com.safian.synthyboy.addon-name")
         pdir_name = a.pack.split(".")[-1]
-        base = os.path.join(REPO, "content-src", "addons", pdir_name)
+        base = os.path.join(gcp.ADDON_RECIPES, pdir_name)
         os.makedirs(base, exist_ok=True)
         pj = os.path.join(base, "pack.json")
         if not os.path.isfile(pj):
@@ -822,8 +823,7 @@ def cmd_promote(a):
         root = base
         dest = os.path.join(root, a.category, slug + ".json")
     else:
-        root = os.path.join(REPO, "content-src", "wavetables")
-        dest = os.path.join(root, a.category, slug, "recipe.json")
+        dest = os.path.join(gcp.RECIPES_ROOT, a.category, slug, "recipe.json")
     if os.path.exists(dest) and not a.force:
         sys.exit(f"{dest} exists (use --force to replace it)")
     os.makedirs(os.path.dirname(dest), exist_ok=True)
@@ -838,7 +838,7 @@ def cmd_promote(a):
     print("regenerating: " + " ".join(os.path.relpath(c, REPO) if c.startswith(REPO) else c for c in cmd))
     rc = subprocess.call(cmd, cwd=REPO)
     if rc == 0:
-        print("done; commit content-src/ and the regenerated pack folder; the presets are unaffected")
+        print("done; commit script/src/ and the regenerated pack folder; the presets are unaffected")
     return rc
 
 
@@ -891,7 +891,7 @@ def cmd_check(a):
 
 
 def cmd_rerender(a):
-    """Every factory recipe (content-src/wavetables) that is not a hand-written `legacy` table, rendered again with `--frames` frames and nothing else changed, as candidates named by their slug.
+    """Every factory recipe (script/src/wavetables) that is not a hand-written `legacy` table, rendered again with `--frames` frames and nothing else changed, as candidates named by their slug.
     The pack-copy filter of `score` is off for such a run (each candidate is by design its own pack table at another frame count)."""
     run = os.path.abspath(a.out or os.path.join(DEFAULT_OUT_ROOT, f"{datetime.date.today().isoformat()}-f{a.frames}"))
     if os.path.commonpath([run, REPO]) == REPO:

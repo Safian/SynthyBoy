@@ -6,7 +6,7 @@
 
 from pathlib import Path
 
-GENERATOR = Path("../../../../../scripts/wavetable-generate.py")
+GENERATOR = Path("../../../../../../scripts/wavetable-generate.py")
 RECIPE_START = "<!-- Recipe summary starts -->"
 RECIPE_END = "<!-- Recipe summary ends -->"
 
@@ -45,7 +45,7 @@ def usage_text(category, slug):
         "```\n\n"
         "Change [recipe.json](../recipe.json) to adjust the scan. The command above writes "
         "a preview file. From the repository root, update the shipped category and pack manifest with "
-        f"`python3 scripts/gen-content-pack.py --only {category}`.\n\n"
+        f"`python3 script/gen-content-pack.py --only {category}`.\n\n"
         "See the [wavetable notes](../KNOWLEDGE.md) for what the scan changes.\n"
     )
 
@@ -56,7 +56,7 @@ def recipe_summary(recipe):
     if node["type"] == "legacy":
         name = node["params"]["fn"]
         summary.append(
-            f"A [dedicated synthesis routine](../../../../scripts/gen-content-pack.py) "
+            f"A [dedicated synthesis routine](../../../../gen-content-pack.py) "
             f"renders this scan for the recipe key `{name}`."
         )
     else:
@@ -86,6 +86,6 @@ def populate_wave_folder(wave_dir, category, slug, recipe):
             knowledge.write_text(before + summary + after, encoding="utf-8")
         return
     knowledge.write_text(
-        summary + "\n\n[Generation methods and lessons](../../../../docs/usermanual/wavetable-generation.md)\n",
+        summary + "\n\n[Generation methods and lessons](../../../../../docs/usermanual/wavetable-generation.md)\n",
         encoding="utf-8",
     )
