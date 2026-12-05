@@ -455,6 +455,54 @@
       "target": "skin/defs_filter.json"
     },
     {
+      "name": "selector_read_only_filter",
+      "module": "components.native.selector.selector",
+      "builders": [
+        "read_only_cells:defs_filter.json"
+      ],
+      "target": "skin/defs_filter.json"
+    },
+    {
+      "name": "selector_read_only_lfo",
+      "module": "components.native.selector.selector",
+      "builders": [
+        "read_only_cells:defs_lfo.json"
+      ],
+      "target": "skin/defs_lfo.json"
+    },
+    {
+      "name": "selector_read_only_play",
+      "module": "components.native.selector.selector",
+      "builders": [
+        "read_only_cells:defs_play.json"
+      ],
+      "target": "skin/defs_play.json"
+    },
+    {
+      "name": "selector_read_only_master",
+      "module": "components.native.selector.selector",
+      "builders": [
+        "read_only_cells:defs_master.json"
+      ],
+      "target": "skin/defs_master.json"
+    },
+    {
+      "name": "selector_read_only_tuning",
+      "module": "components.native.selector.selector",
+      "builders": [
+        "read_only_cells:defs_tuning.json"
+      ],
+      "target": "skin/defs_tuning.json"
+    },
+    {
+      "name": "selector_read_only_osc",
+      "module": "components.native.selector.selector",
+      "builders": [
+        "read_only_cells:defs_osc.json"
+      ],
+      "target": "skin/defs_osc.json"
+    },
+    {
       "name": "tabs",
       "kind": "tabs",
       "module": "components.native.tabs.tabs",

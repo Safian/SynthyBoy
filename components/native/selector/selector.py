@@ -810,6 +810,23 @@ def list_cells(skins_dir, file):
     return {key: list_cell_definition(row) for key, row in _style_size("selector.skin_list_cells").items() if row["file"] == file}
 
 
+def read_only_cell_definition(row):
+    """One disabled cell of `selector.skin_read_only_cells` (components/sizes.json): no action, no touch, no data wheel; the `face` picture (name, image, rect), then the `labels`
+    (name, height, colour, justification, case, kind Value / Name / Text on `handle`, rect, and `text` for a Text label), all on the `background` colour (default "0")."""
+    clear = {"version": 1, "colour": row.get("background", "0"), "image": ""}
+    face = row["face"]
+    parts = [_list_cell_part(face["name"], "Image", {"version": 2, "imageType": "Regular", "colour": "0", "image": face["image"]}, face["rect"])]
+    parts += [_list_cell_label(label["name"], label["height"], label["colour"], label["justification"], label["case"], label["kind"], label["rect"], label.get("text"), handle=label["handle"])
+              for label in row["labels"]]
+    return {"version": 2, "actions": [], "backgroundData": {"version": 1, "focussed": dict(clear), "unfocussed": dict(clear)},
+            "ignoreMousePresses": True, "disableCoarseDataWheel": True, "componentsData": parts}
+
+
+def read_only_cells(skins_dir, file):
+    """The disabled cells of `selector.skin_read_only_cells` that live in skin/`file`: {definition key: definition} (their pictures are the cells' own)."""
+    return {key: read_only_cell_definition(row) for key, row in _style_size("selector.skin_read_only_cells").items() if row["file"] == file}
+
+
 def build_skin_definitions_lfo(skins_dir):
     return list_cells(skins_dir, "defs_lfo.json")
 
