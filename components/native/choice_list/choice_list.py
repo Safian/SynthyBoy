@@ -213,9 +213,8 @@ def render_sample():
 
 
 def render_catalog(output_dir=IMG_DIR):
-    """Write choice_list artwork and preview into `output_dir` (`components/native/choice_list/img/`)."""
+    """Write the choice_list preview into `output_dir`. The arrow pictures live only in `skin/` (written by the skin sync)."""
     out = Path(output_dir)
-    write_assets(out)
     preview = out / "choice-list-preview.png"
     render_sample().save(preview)
     return preview
