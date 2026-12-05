@@ -789,6 +789,13 @@
         "voiceNativeDial": {"file": "defs_voice.json", "size": [116, 146], "caption_height": 20, "polarity": "UniPolar"},
         "voiceNativeScaleEnv": {"file": "defs_voice.json", "size": [170, 132], "caption_height": 20, "polarity": "UniPolar"}
     },
+    "mod_row.skin_cells": {
+        "modNative_bar_712x56": {"file": "defs_common.json", "kind": "bar", "width": 712},
+        "modNative_list_214x56": {"file": "defs_mod.json", "kind": "list", "width": 214},
+        "modNative_toggle_214x56": {"file": "defs_mod.json", "kind": "toggle", "width": 214},
+        "modNative_toggle_227x56": {"file": "defs_mod.json", "kind": "toggle", "width": 227, "actions_twice": true},
+        "modNative_toggle_312x56": {"file": "defs_mod.json", "kind": "toggle", "width": 312}
+    },
     "level.skin_strips": {"sizes": [40, 56, 60, 76, 90], "disabled": {"level": [40, 56, 60, 76], "pan": [40, 56, 60, 76]}, "inactive": {"level": [56, 60]}},
     "level.skin_dial_below_width": 130,
     "level.skin_step_level_diameter": 90,

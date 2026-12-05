@@ -519,6 +519,22 @@
       "target": "skin/defs_voice.json"
     },
     {
+      "name": "mod_row_cells_common",
+      "module": "components.native.mod_row.mod_row",
+      "builders": [
+        "skin_cells:defs_common.json"
+      ],
+      "target": "skin/defs_common.json"
+    },
+    {
+      "name": "mod_row_cells_mod",
+      "module": "components.native.mod_row.mod_row",
+      "builders": [
+        "skin_cells:defs_mod.json"
+      ],
+      "target": "skin/defs_mod.json"
+    },
+    {
       "name": "tabs",
       "kind": "tabs",
       "module": "components.native.tabs.tabs",
