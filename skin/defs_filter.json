@@ -3638,15 +3638,10 @@
        "componentData": {
         "version": 1,
         "name": "Filter Native Env 1 0",
-        "type": "Button",
+        "type": "filterNativeToggle_env1",
         "data": {
-         "version": 2,
-         "onImage": "filter_native_toggle_env_1_100x56_on.png",
-         "offImage": "filter_native_toggle_env_1_100x56_off.png",
-         "buttonId": 1,
-         "numButtonsInGroup": 1,
-         "handleName": "Data",
-         "gestureBehaviour": "Instant"
+         "version": 1,
+         "handleName": "Data"
         }
        },
        "handle remapping": {
@@ -6316,15 +6311,10 @@
        "componentData": {
         "version": 1,
         "name": "Filter Native Clean 0",
-        "type": "Button",
+        "type": "filterNativeToggle_clean",
         "data": {
-         "version": 2,
-         "onImage": "filter_native_toggle_clean_96x56_on.png",
-         "offImage": "filter_native_toggle_clean_96x56_off.png",
-         "buttonId": 1,
-         "numButtonsInGroup": 1,
-         "handleName": "Data",
-         "gestureBehaviour": "Instant"
+         "version": 1,
+         "handleName": "Data"
         }
        },
        "handle remapping": {
@@ -6422,15 +6412,10 @@
        "componentData": {
         "version": 1,
         "name": "Filter Native Clean 7",
-        "type": "Button",
+        "type": "filterNativeToggle_clean",
         "data": {
-         "version": 2,
-         "onImage": "filter_native_toggle_clean_96x56_on.png",
-         "offImage": "filter_native_toggle_clean_96x56_off.png",
-         "buttonId": 1,
-         "numButtonsInGroup": 1,
-         "handleName": "Data",
-         "gestureBehaviour": "Instant"
+         "version": 1,
+         "handleName": "Data"
         }
        },
        "handle remapping": {
@@ -7300,6 +7285,112 @@
         "additionalInvalidatingHandles": [
          "RangedEnabling/1/2/3/Parameter 733"
         ]
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "filterNativeToggle_env1",
+    "value": {
+     "version": 2,
+     "actions": [],
+     "backgroundData": {
+      "version": 1,
+      "focussed": {
+       "version": 1,
+       "colour": "0",
+       "image": ""
+      },
+      "unfocussed": {
+       "version": 1,
+       "colour": "0",
+       "image": ""
+      }
+     },
+     "ignoreMousePresses": false,
+     "disableCoarseDataWheel": false,
+     "componentsData": [
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Control",
+        "type": "Button",
+        "data": {
+         "version": 2,
+         "onImage": "btn_text_small_env_1_100x56_on.png",
+         "offImage": "btn_text_small_env_1_100x56_off.png",
+         "buttonId": 1,
+         "numButtonsInGroup": 1,
+         "handleName": "Data",
+         "gestureBehaviour": "Instant"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Proportional",
+        "bounds": "0 0 1 1"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "filterNativeToggle_clean",
+    "value": {
+     "version": 2,
+     "actions": [],
+     "backgroundData": {
+      "version": 1,
+      "focussed": {
+       "version": 1,
+       "colour": "0",
+       "image": ""
+      },
+      "unfocussed": {
+       "version": 1,
+       "colour": "0",
+       "image": ""
+      }
+     },
+     "ignoreMousePresses": false,
+     "disableCoarseDataWheel": false,
+     "componentsData": [
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Control",
+        "type": "Button",
+        "data": {
+         "version": 2,
+         "onImage": "btn_text_small_clean_96x56_on.png",
+         "offImage": "btn_text_small_clean_96x56_off.png",
+         "buttonId": 1,
+         "numButtonsInGroup": 1,
+         "handleName": "Data",
+         "gestureBehaviour": "Instant"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Proportional",
+        "bounds": "0 0 1 1"
        }
       }
      ]

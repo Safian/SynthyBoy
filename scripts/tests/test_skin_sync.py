@@ -352,7 +352,7 @@ ALLOWED_ROW_KEYS = {
     "level.skin_position_panels": {"file", "size", "polarity", "knob", "value", "disabled"},
     "level.skin_stacked_dials": {"file", "size", "polarity"},
     "button.skin_action_cells": {"file", "variant", "text", "on_text", "size", "name", "handle", "focus", "show", "no_wheel", "button_id", "button_count",
-                                 "passive", "proportional", "disabled", "inactive"},   # passive: an indicator; disabled: the row is the disabled twin of a hand-kept compound
+                                 "passive", "proportional", "inactive"},   # passive: an indicator
     "panel.skin_flat_shapes": {"file", "variant"},
     "panel.skin_picture_frames": {"file", "strip"},   # which mixer strip the frame belongs to
 }

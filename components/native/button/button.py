@@ -323,23 +323,17 @@ def action_cell_definition(row, pictures=None):
 
 def action_cells(skins_dir, file):
     """The action cells of `button.skin_action_cells` that live in skin/`file`: {definition key: definition}, the pictures drawn into `skins_dir`. A row holds the variant, the
-    text, the size and the binding; `inactive` names the disabled twin (derived: `disabled_button_cell`); a row with `disabled` is itself the disabled twin of a cell whose
-    enabled state is a hand-kept compound."""
+    text, the size and the binding; `inactive` names the disabled twin (derived: `disabled_button_cell`)."""
     cells = {}
     for key, row in _style_size("button.skin_action_cells").items():
         if row["file"] != file:
             continue
         pictures = action_pictures(row)
-        enabled = action_cell_definition(row, pictures)
-        if row.get("disabled"):
-            cells[key] = disabled_button_cell(enabled)
-        else:
-            cells[key] = enabled
-            write_pictures(skins_dir, pictures)
-        if row.get("disabled") or row.get("inactive"):
-            write_pictures(skins_dir, pictures, disabled=True)
+        cells[key] = action_cell_definition(row, pictures)
+        write_pictures(skins_dir, pictures)
         if row.get("inactive"):
-            cells[row["inactive"]] = disabled_button_cell(enabled)
+            write_pictures(skins_dir, pictures, disabled=True)
+            cells[row["inactive"]] = disabled_button_cell(cells[key])
     return cells
 
 
