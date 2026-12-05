@@ -229,6 +229,14 @@ def thin_scale_labels(positions: List[int], unity: List[bool], min_gap: int) -> 
     return set(placed)
 
 
+def thumb_travel(track_height: int) -> Tuple[int, int]:
+    """Where the centre of the thumb stands at value 1 and at value 0, as y offsets from the top of a vertical slider of `track_height` (its bounds): the host keeps the whole
+    thumb inside the bounds (docs/dsp-knowledge/skin-host-behaviour.md), so the centre travels from half a thumb below the top edge to half a thumb above the bottom edge.
+    A scale beside the fader marks exactly this travel."""
+    half = _style_size("mixer_strip.fader.cap_height") // 2
+    return half, int(track_height) - half
+
+
 def render_fader_scale(
     draw: Any,
     x: int,
@@ -239,8 +247,8 @@ def render_fader_scale(
     font: Optional[Any] = None,
 ) -> None:
     """Draws the static scale (`draw_scale`) beside a fader track of `height` at (x, y): the ticks end `gap.field` before the right edge of the `width` wide scale column."""
-    draw_scale(draw, x + width - _style_size("gap.field"), y + _style_size("mixer_strip.fader.scale_pad_top"),
-               y + height - _style_size("mixer_strip.fader.scale_pad_bottom"), scale_mode, font)
+    first, last = thumb_travel(height)
+    draw_scale(draw, x + width - _style_size("gap.field"), y + first, y + last, scale_mode, font)
 
 
 # The marks of the three scales: (value in the unit of the scale, kind). "unity" is the 0 dB / 100 % mark; a "major" mark has a label when it has room; a "minor" mark is a short tick.
@@ -357,7 +365,8 @@ def render_strip_ground(strip: str) -> Any:
     well, value, scale = g["well"], g["value"], g["scale"]
     box((left + well["x"], top + well["top"], well["width"], fader_h - well["top"] - well["bottom"]), well["radius"], "surface.control", "field.border")
     box((left + value["x"], bottom - value["bottom"] - value["height"], value["width"], value["height"]), value["radius"], "surface.control", "field.border")
-    draw_scale(draw, left + scale["right"], top + scale["top"], bottom - scale["bottom"], scale_mode, semibold(_style_size("mixer_strip.font.scale")))
+    first, last = thumb_travel(_style_size(height_token.replace("fader.height_", "fader.track_height_")))   # the slider of the LEVEL cell starts at the panel top
+    draw_scale(draw, left + scale["right"], top + first, top + last, scale_mode, semibold(_style_size("mixer_strip.font.scale")))
     if slots:
         for rect in g["slots"]:
             box(rect, g["radius"], "mixer_strip.panel", "mixer_strip.panel.border")
@@ -414,8 +423,9 @@ def render_catalog(output_path: Optional[Path] = None) -> Path:
               font=title_font, fill=_style_rgb("text.value"), anchor="lt")
 
     y0 = header_h
-    track_top = y0 + _style_size("mixer_strip.fader.scale_pad_top")
-    track_bottom = y0 + track_h - _style_size("mixer_strip.fader.scale_pad_bottom")
+    first, last = thumb_travel(track_h)
+    track_top = y0 + first
+    track_bottom = y0 + last
     travel = track_bottom - track_top
 
     for idx, (label, mode, norm, raw, meter_vals) in enumerate(specs):
