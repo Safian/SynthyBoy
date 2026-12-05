@@ -17,6 +17,6 @@ screen() { python3 "$REPO/.agents/skills/mpc-open-screen/mpc-screen.py" "$@"; }
 view=$1; x=$2; y=$3; out=$4; shift 4
 if [ "${1:-}" = "--screen" ]; then screen open "$2" >/dev/null 2>&1 || { echo "k61-list-probe: cannot open $2" >&2; exit 1; }; fi
 screen tap "$x" "$y" --page "$view" --photo "$out" 2>&1 | tail -2 | head -1 | grep -q tapped || { echo "k61-list-probe: the opening tap was refused on $view" >&2; exit 1; }
-screen tap 1000 400 --page popup >/dev/null 2>&1 || { echo "k61-list-probe: no list drawer after the tap at $x,$y on $view (see $out.png)" >&2; exit 1; }
+screen tap 1000 400 --page list >/dev/null 2>&1 || { echo "k61-list-probe: no list panel after the tap at $x,$y on $view (see $out.png)" >&2; exit 1; }
 sleep 2
 screen status | tail -1

@@ -38,20 +38,20 @@ class TestSkinPackageValidation(unittest.TestCase):
         return subprocess.run([sys.executable, str(VALIDATOR), *(args or ("--skin-only", "--check-display-bindings")), str(package)], capture_output=True, text=True)
 
     def test_repo_skin_passes_the_full_installer_validation_with_no_error(self):
-        # the installer's own invocation: no --skin-only; every schema / semantic rule (ListOpen -> Show Overlay nativeListOverlay, ...) holds for the generated skin
+        # the installer's own invocation: no --skin-only; every schema / semantic rule (the list panel on every tab, ...) holds for the generated skin
         with tempfile.TemporaryDirectory() as tmp:
             result = self.run_validator(self.stage_full(tmp), "--check-display-bindings")
         self.assertEqual(result.returncode, 0, result.stdout[-3000:] + result.stderr[-3000:])
         self.assertNotIn("ERROR", result.stdout + result.stderr)
 
-    def test_full_validation_rejects_a_list_opener_naming_an_unknown_popup(self):
+    def test_full_validation_rejects_a_skin_without_the_list_panel(self):
         with tempfile.TemporaryDirectory() as tmp:
             package = self.stage_full(tmp)
             skin = package / "Plugin Skins" / "defs_common.json"
             text = skin.read_text(encoding="utf-8")
-            marker = '"additionalData": "nativeListOverlay"'
+            marker = '"key": "nativeListPanel"'
             self.assertIn(marker, text)
-            skin.write_text(text.replace(marker, '"additionalData": "somethingElse"'), encoding="utf-8")
+            skin.write_text(text.replace(marker, '"key": "somethingElse"'), encoding="utf-8")
             result = self.run_validator(package, "--check-display-bindings")
         self.assertNotEqual(result.returncode, 0)
 

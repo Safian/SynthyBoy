@@ -16,7 +16,10 @@ import validate_synthyboy_skin as validator  # noqa: E402
 sys.path.insert(0, str(ROOT))
 from components.native.host_params import host_params  # noqa: E402
 
-CHOICE_OPEN = host_params.parameter("kChoiceListOpen")   # "Choice List Open": the handle of the list popup
+CHOICE_OPEN = host_params.parameter("kChoiceListOpen")   # "Choice List Open": the open flag of the list panel
+CHOICE_OPEN_KEY = CHOICE_OPEN
+LIST_CLOSE = host_params.parameter("kListClose")
+LIST_TITLE = host_params.parameter("kListTitle")
 
 
 def _number(expression):
@@ -195,7 +198,7 @@ class TestSkinLabelOverlap(unittest.TestCase):
             )
             self.assertIn("Tab1\tBtn [10 10 100 40]\tCover [10 10 100 40]\tTUI.json:tab:Tab1", proc.stdout)
 
-    def test_popup_list_overlay_and_openers(self):
+    def test_list_panel_and_openers(self):
         from PIL import Image
 
         findings = validator.Findings()
@@ -207,7 +210,7 @@ class TestSkinLabelOverlap(unittest.TestCase):
         for obsolete in ("nativeListModal", "oscNativeList", "nativeListRow_640x72", "modNative_list_1200x56"):
             self.assertNotIn(obsolete, defs)
 
-        row_def = defs["nativeListRow_426x62"]
+        row_def = defs["nativeListRow_426x50"]
         self.assertEqual(row_def["actions"][0]["onAction"], "Enter Pressed")
         self.assertEqual(row_def["actions"][0]["handler"], "Toggle Switch")
         row_children = [c["componentData"] for c in row_def["componentsData"]]
@@ -215,7 +218,7 @@ class TestSkinLabelOverlap(unittest.TestCase):
         self.assertEqual([c["name"] for c in row_children], ["Focus", "Value", "Value current", "Arrow", "Tap"])
         weight = {c["componentData"]["name"]: c["componentData"]["data"]["textStyle"]["font"] for c in row_def["componentsData"] if c["componentData"]["name"].startswith("Value")}
         self.assertEqual({k: (f["name"], f["style"], f["height"]) for k, f in weight.items()},
-                         {"Value": ("Titillium Web", "Regular", 44.0), "Value current": ("Titillium Web", "SemiBold", 44.0)})
+                         {"Value": ("Titillium Web", "Regular", 36.0), "Value current": ("Titillium Web", "SemiBold", 36.0)})
         value, value_current = row_def["componentsData"][1], row_def["componentsData"][2]
         self.assertEqual(value["bounds"]["bounds"], value_current["bounds"]["bounds"])   # same text handle and bounds: the two labels never differ in place
         self.assertEqual(value["componentData"]["data"]["handleName"], value_current["componentData"]["data"]["handleName"])
@@ -226,31 +229,34 @@ class TestSkinLabelOverlap(unittest.TestCase):
         self.assertEqual(row_children[-1]["type"], "Button")
         self.assertEqual(row_def["componentsData"][-1]["bounds"]["acceptsHWFocus"], "No")
 
-        overlay_def = defs["nativeListOverlay"]
-        children = overlay_def["componentsData"]
-        self.assertEqual(children[0]["componentData"]["type"], "MenuOverlay")
-        self.assertEqual(children[0]["componentData"]["data"]["actions"][0]["handler"], "Focus Lost")
+        panel_def = defs["nativeListPanel"]
+        children = panel_def["componentsData"]
+        self.assertNotIn("nativeListOverlay", defs)
+        self.assertNotIn("MenuOverlay", [c["componentData"]["type"] for c in children])
+        # the scrim behind the drawer: a tap beside it writes "List Close"
+        self.assertEqual(children[0]["componentData"]["name"], "List Close")
+        self.assertEqual(children[0]["componentData"]["type"], "Button")
         self.assertEqual(children[0]["bounds"]["bounds"], "0 0 1280 800")
-        self.assertEqual(children[0]["bounds"]["acceptsHWFocus"], "Yes")
-        # the popup's handle is the plugin's own (kChoiceListOpen) and has replacementStrings: the host closes the popup at a tap beside it only then (measured on the XL)
-        self.assertEqual({m["key"]: m["value"] for m in children[0]["handle remapping"]["map"]}, {"Data": CHOICE_OPEN})
+        self.assertEqual({m["key"]: m["value"] for m in children[0]["handle remapping"]["map"]}, {"Data": f"ResetOnGestureEnd/{LIST_CLOSE}"})
         self.assertEqual(children[1]["componentData"]["name"], "panel")
-        self.assertEqual(children[1]["bounds"]["bounds"], "0 110 426 690")
+        self.assertEqual(children[1]["bounds"]["bounds"], "0 110 426 628")   # inside the tab (screen y 110 .. 738)
 
         names = [c["componentData"]["name"] for c in children]
-        # no flat-list title row any more (the host title bar names the list through its own popup definition): only the deeper level keeps its back arrow row
-        self.assertEqual(names, ["overlay", "panel", "Title Deeper", "Back Arrow",
+        # the title bar and the List Title label (the display text of "List Title") come after the drawer; only the deeper level keeps its back arrow row
+        self.assertEqual(names, ["List Close", "panel", "Title Deeper", "Back Arrow",
                                  "Row 1", "Row 2", "Row 3", "Row 4", "Row 5", "Row 6", "Row 7", "Row 8", "Row 9", "Row 10",
-                                 "PREVIOUS", "NEXT"])
-        # ten rows of 62 px: rows 1..7 keep their Parameter numbers, rows 8 and 9 sit in the appended host cells 4052..4059, row 10 in 4060..4063
+                                 "PREVIOUS", "NEXT", "title bar", "List Title"])
+        self.assertEqual(children[-2]["bounds"]["bounds"], "0 110 426 72")
+        self.assertEqual({m["key"]: m["value"] for m in children[-1]["handle remapping"]["map"]}, {"Data": LIST_TITLE})
+        # ten rows of 50 px under the 72 px title bar: rows 1..7 keep their Parameter numbers, rows 8 and 9 sit in the appended host cells 4052..4059, row 10 in 4060..4063
         gate_of = lambda k: _number(f"modBoardOffset (modboard::ListRowGate + {k})")
         current_of = lambda k: _number(f"kListCurrent + {k}" if k < 7 else f"kListMore + {k - 7}" if k < 9 else "kListLate")
         arrow_of = lambda k: _number(f"kListState + {k}" if k < 7 else f"kListMore + {k - 7 + 2}" if k < 9 else "kListLate + 1")
         data_of = lambda k: _number(f"modBoardOffset (modboard::ListRow + {k})")
         for k in range(10):
             row_entry = children[4 + k]
-            self.assertEqual(row_entry["componentData"]["type"], "nativeListRow_426x62")
-            self.assertEqual(row_entry["bounds"]["bounds"], f"0 {112 + 62 * k} 426 62")
+            self.assertEqual(row_entry["componentData"]["type"], "nativeListRow_426x50")
+            self.assertEqual(row_entry["bounds"]["bounds"], f"0 {182 + 50 * k} 426 50")
             self.assertEqual(row_entry["bounds"]["acceptsHWFocus"], "Yes")
             self.assertEqual(row_entry["bounds"]["additionalInvalidatingHandles"], [f"IndexedEnabling/1/2/Parameter {gate_of(k)}"])
             rmap = {m["key"]: m["value"] for m in row_entry["handle remapping"]["map"]}
@@ -258,16 +264,16 @@ class TestSkinLabelOverlap(unittest.TestCase):
             self.assertEqual(rmap["NotCurrent"], f"IndexedEnabling/0/2/Parameter {current_of(k)}")
             self.assertEqual(rmap["Arrow"], f"IndexedEnabling/1/2/Parameter {arrow_of(k)}")
             self.assertEqual(rmap["Data"], f"FromGesture/Parameter {data_of(k)}")
-        self.assertEqual(children[4 + 9]["bounds"]["bounds"], "0 670 426 62")   # row 10 ends at y 732
-        # the pager is ONE row at y 732..794 styled like the rows (62 px, same touch behaviour), no text: « (previous, left) and » (next, right), two equal halves, each its own gate
+        self.assertEqual(children[4 + 9]["bounds"]["bounds"], "0 632 426 50")   # row 10 ends at y 682
+        # the pager is ONE row at y 682..738 (the tab's last row): « (previous, left) and » (next, right), two equal halves, each its own gate
         for index, (key, bounds, image, arrow_x, data, gate) in zip((14, 15), (
-                ("nativeListPager_prev_213x62", "0 732 213 62", "native_list_pager_prev.png", 10, _number("modBoardOffset (modboard::ListPrev)"), _number("kListState + liststate::kHasPrev")),
-                ("nativeListPager_next_213x62", "213 732 213 62", "native_list_pager_next.png", 147, _number("modBoardOffset (modboard::ListNext)"), _number("kListState + liststate::kHasNext")))):
+                ("nativeListPager_prev_213x56", "0 682 213 56", "native_list_pager_prev.png", 10, _number("modBoardOffset (modboard::ListPrev)"), _number("kListState + liststate::kHasPrev")),
+                ("nativeListPager_next_213x56", "213 682 213 56", "native_list_pager_next.png", 147, _number("modBoardOffset (modboard::ListNext)"), _number("kListState + liststate::kHasNext")))):
             entry = children[index]
             self.assertEqual(entry["componentData"]["type"], key)
             self.assertEqual(entry["bounds"]["bounds"], bounds)
             self.assertGreaterEqual(int(bounds.split()[2]), 56)
-            self.assertGreaterEqual(int(bounds.split()[3]), 56)
+            self.assertGreaterEqual(int(bounds.split()[3]), 50)
             self.assertEqual(entry["bounds"]["acceptsHWFocus"], "Yes")
             self.assertEqual(entry["bounds"]["additionalInvalidatingHandles"], [f"IndexedEnabling/1/2/Parameter {gate}"])
             self.assertEqual({m["key"]: m["value"] for m in entry["handle remapping"]["map"]}, {"Data": f"FromGesture/Parameter {data}"})
@@ -276,9 +282,9 @@ class TestSkinLabelOverlap(unittest.TestCase):
             parts = {c["componentData"]["name"]: c for c in pager["componentsData"]}
             self.assertEqual(list(parts), ["Focus", "Arrow", "Tap"])
             self.assertEqual(parts["Arrow"]["componentData"]["data"]["image"], image)
-            self.assertEqual(parts["Arrow"]["bounds"]["bounds"], f"{arrow_x} 6 56 40")
+            self.assertEqual(parts["Arrow"]["bounds"]["bounds"], f"{arrow_x} 8 56 40")
             self.assertEqual(parts["Tap"]["componentData"]["data"]["onImage"], "native_button_hit.png")
-            self.assertEqual(parts["Tap"]["bounds"]["bounds"], "0 0 213 62")
+            self.assertEqual(parts["Tap"]["bounds"]["bounds"], "0 0 213 56")
             self.assertTrue((ROOT / "skin" / image).exists())
         self.assertFalse((ROOT / "skin" / "native_list_row_arrow_left.png").exists())
         for gone in ("native_action_b807511dedf7f804b560.png", "native_action_7968786b3e2720a2d176.png"):
@@ -292,51 +298,71 @@ class TestSkinLabelOverlap(unittest.TestCase):
                 self.assertNotIn(entry["componentData"]["type"], ("nativeListModal", "oscNativeList", "modNative_list_1200x56"))
                 self.assertNotIn("Parameter 3556", json.dumps(entry))
 
-    def test_there_is_one_list_popup(self):
-        # ONE popup for every list: `nativeListOverlay` with the MenuOverlay handle kChoiceListOpen (the host title is its name, SELECT); no per-title copy, no opener variant.
+    def test_there_is_one_list_panel(self):
+        # ONE panel for every list: `nativeListPanel`, the LAST component of every tab, gated on kChoiceListOpen; no host popup, no per-title copy, no opener variant.
         findings = validator.Findings()
         page = validator.load_skin_tui(ROOT / "skin" / "TUI.json", findings)
         self.assertEqual(findings.errors, [])
         defs = {d["key"]: d["value"] for d in page["pageData"]["componentDefinitions"]["localComponentDefinitions"]}
-        self.assertNotIn("nativeListOverlaySource", defs)
-        self.assertEqual([k for k in defs if k.startswith("nativeListOverlay_")], [])
-        remap = lambda d: d["componentsData"][0]["handle remapping"]["map"]
-        self.assertEqual(remap(defs["nativeListOverlay"]), [{"key": "Data", "value": CHOICE_OPEN}])
+        self.assertNotIn("nativeListOverlay", defs)
+        self.assertEqual([k for k in defs if k.startswith("nativeListOverlay")], [])
         for key, definition in defs.items():
             for action in definition.get("actions", []):
                 if action.get("handler") == "Show Overlay":
-                    self.assertIn(action.get("additionalData"), ("nativeListOverlay", "fx editor number menu"), key)
+                    self.assertEqual(action.get("additionalData"), "fx editor number menu", key)
+        tabs = page["pageData"]["tabs"]
+        self.assertEqual(len(tabs), 37)
+        for tab in tabs:
+            last = tab["componentDefinition"]["componentsData"][-1]
+            self.assertEqual(last["componentData"]["type"], "nativeListPanel", tab["tabName"])
+            self.assertEqual(last["bounds"]["bounds"], "0 -110 1280 800")
+            self.assertEqual(last["bounds"]["additionalInvalidatingHandles"], [f"IndexedEnabling/1/2/{CHOICE_OPEN_KEY}"])
+            self.assertEqual({m["key"]: m["value"] for m in last["handle remapping"]["map"]}, {"Data": CHOICE_OPEN_KEY})
+        self.assertNotIn(CHOICE_OPEN_KEY, [r["key"] for r in page["pageData"]["replacementStrings"]])
         for key in ("NativeInactive playOscSourceTitled", "NativeActive playOscSourceTitled", "oscHeaderAbc"):
             self.assertEqual([a for a in defs[key].get("actions", []) if a.get("handler") == "Show Overlay"], [], key)
 
-    def test_validator_rejects_list_open_without_show_overlay(self):
+    def _panel_findings(self, mutate):
+        """The validator's panel rules on a copy of the real skin page after `mutate(page_data)`."""
         findings = validator.Findings()
-        page = {
-            "replacementStrings": [
-                {"key": "Parameter 2905", "value": []},
-                {"key": "Parameter 2906", "value": []},
-            ],
-            "tabs": [],
-        }
-        defs = [
-            {
-                "key": "brokenOpener",
-                "value": {
-                    "actions": [],
-                    "componentsData": [
-                        {
-                            "componentData": {
-                                "name": "list open",
-                                "type": "Button",
-                                "data": {"handleName": "ListOpen"},
-                            }
-                        }
-                    ],
-                },
-            }
-        ]
-        validator.check_choice_lists(page, defs, findings)
-        self.assertTrue(any("without Mouse Down / Enter Pressed -> Show Overlay" in msg for _, msg in findings.errors))
+        page = validator.load_skin_tui(ROOT / "skin" / "TUI.json", findings)
+        self.assertEqual(findings.errors, [])
+        mutate(page["pageData"])
+        findings = validator.Findings()
+        definitions = page["pageData"]["componentDefinitions"]["localComponentDefinitions"]
+        validator.check_choice_lists(page["pageData"], definitions, findings)
+        return [msg for _, msg in findings.errors]
+
+    def test_validator_rejects_a_host_popup_opener(self):
+        def mutate(pd):
+            definitions = pd["componentDefinitions"]["localComponentDefinitions"]
+            opener = next(d["value"] for d in definitions if d["key"] == "nativeListTrigger")
+            opener["actions"].append({"version": 1, "onAction": "Mouse Down", "handler": "Show Overlay", "handleName": "Data", "additionalData": "nativeListOverlay"})
+        self.assertTrue(any("opens the host popup nativeListOverlay" in msg for msg in self._panel_findings(mutate)))
+
+    def test_validator_rejects_a_misplaced_or_ungated_panel(self):
+        def not_last(pd):
+            components = pd["tabs"][0]["componentDefinition"]["componentsData"]
+            components.append(components.pop(-2))   # a component after the panel
+        self.assertTrue(any("must be the LAST component" in msg for msg in self._panel_findings(not_last)))
+
+        def no_data(pd):
+            pd["tabs"][1]["componentDefinition"]["componentsData"][-1]["handle remapping"]["map"] = []
+        self.assertTrue(any("must map Data" in msg for msg in self._panel_findings(no_data)))
+
+        def wrong_gate(pd):
+            pd["tabs"][2]["componentDefinition"]["componentsData"][-1]["bounds"]["additionalInvalidatingHandles"] = ["IndexedEnabling/0/2/" + CHOICE_OPEN_KEY]
+        self.assertTrue(any("gated on IndexedEnabling/1/2/" in msg for msg in self._panel_findings(wrong_gate)))
+
+        def quantised(pd):
+            pd["replacementStrings"].append({"key": CHOICE_OPEN_KEY, "value": ["-", "List", "-"]})
+        self.assertTrue(any("quantise the flag" in msg for msg in self._panel_findings(quantised)))
+
+        def clipped(pd):
+            definitions = pd["componentDefinitions"]["localComponentDefinitions"]
+            panel = next(d["value"] for d in definitions if d["key"] == "nativeListPanel")
+            panel["componentsData"][-2]["bounds"]["bounds"] = "0 0 426 110"   # a title bar above the tab
+        self.assertTrue(any("lies outside the tab" in msg for msg in self._panel_findings(clipped)))
 
     def test_osc_header_has_no_browse_cell(self):
         findings = validator.Findings()
