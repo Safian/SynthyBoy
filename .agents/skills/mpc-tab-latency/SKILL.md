@@ -12,7 +12,7 @@ python3 .agents/skills/mpc-tab-latency/mpc-switch-latency.py [--device k61|xl] [
 ```
 
 - `--device k61|xl`: target device (`k61` default, `xl` for MPC XL).
-- `--between TAB_A,TAB_B --count N`: N switches alternating between two tabs of one footer page (different footer keys), same step, same table (`scripts/xl-inpage-list-probe.sh switch`).
+- `--between TAB_A,TAB_B --count N`: N switches alternating between two tabs of one footer page (different footer keys), same step, same table.
 - `--passes N`: passes over the footer pages (default `2`); `--pages 1,2`: which footer pages; `--raw FILE`: keep the raw steps.
 - The timed loop runs in ONE shell on the device (no SSH round trip in the timing); it measures tabs (another footer key) and sub-tabs (the same key again) as "tap until the plugin status names the new view" (detection grid 100 ms). 
 
