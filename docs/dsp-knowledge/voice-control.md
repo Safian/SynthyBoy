@@ -52,5 +52,5 @@ Wall time on the same VM (not a device, a shared Xeon at 2.1 GHz; across process
 ## Evidence limits
 
 - Tests are Mac offline source/audio checks, not MPC performance/device measurement.
-- Exact wavetable-synth seed, steal/reset, nonlinear scaling and10× equivalence is not established by public documentation. earlier engine's official product material does not establish a direct matching Voice Control panel. See [the public-documentation review](../review/VOICE-CONTROL-REVIEW-2026-11-24.md).
+- Exact wavetable-synth seed, steal/reset, nonlinear scaling and10× equivalence is not established by public documentation. earlier engine's official product material does not establish a direct matching Voice Control panel.
 - Dedicated all-envelope release/beats, random-lane independence and voice-steal audio regressions remain outside the focused fixes above; existing sequence/ENV-cache behavior is preserved.

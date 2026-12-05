@@ -51,7 +51,7 @@ The MPC plugin builds with `./scripts/build-mpc.sh` and needs the MPC plugin SDK
 
 ## Feedback
 
-Bug reports, feature ideas and workflow suggestions are welcome on [GitHub Issues](../../issues); please look through the open issues first. A useful report names your MPC model, its firmware version, the SynthyBoy version and the steps to reproduce the problem. For a sound-specific problem, attach the `.sbpreset` or a small test project.
+Bug reports, feature ideas and workflow suggestions are welcome on [GitHub Issues](https://github.com/Safian/SynthyBoy/issues); please look through the open issues first. A useful report names your MPC model, its firmware version, the SynthyBoy version and the steps to reproduce the problem. For a sound-specific problem, attach the `.sbpreset` or a small test project.
 
 ## License
 

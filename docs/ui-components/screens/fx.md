@@ -1,6 +1,6 @@
 # FX screen
 
-**Tab:** FX (`fx`, function key FX): one tab body. **Picture:** `../../screens/fx.jpg`. Design and work split: [../../review/fx-chain-redesign-plan.md](../../review/fx-chain-redesign-plan.md).
+**Tab:** FX (`fx`, function key FX): one tab body. **Picture:** `../../screens/fx.jpg`.
 
 ## What it shows
 
@@ -16,7 +16,7 @@ Racks: Main, Bus 1, Bus 2 (`synthyboy::kNumPoolRacks` = 3); an effect of the fix
 
 ## Definitions
 
-`skin/defs_fx.json` (being rewritten by another track; do not describe node counts from it). Which cells exist for an effect is a table: `shell-mpc/ui/fx_layout.h` and `native_fx_cells.h` `kFxLayouts` (`kFxLayoutLast` layouts: 0 empty, 1 effect panel, 2 splitter lanes); a cell's kind is `kFxHidden`, `kFxDial`, `kFxToggle` or a domain choice (`FxDomain`). Plan target for the whole tab: 366 expanded nodes including `repeats`, from 3,132 (PLAN; UNSURE until measured, see [../../review/page-load-pattern.md](../../review/page-load-pattern.md)).
+`skin/defs_fx.json` (being rewritten by another track; do not describe node counts from it). Which cells exist for an effect is a table: `shell-mpc/ui/fx_layout.h` and `native_fx_cells.h` `kFxLayouts` (`kFxLayoutLast` layouts: 0 empty, 1 effect panel, 2 splitter lanes); a cell's kind is `kFxHidden`, `kFxDial`, `kFxToggle` or a domain choice (`FxDomain`). Plan target for the whole tab: 366 expanded nodes including `repeats`, from 3,132 (PLAN; UNSURE until measured, see).
 
 ## Data
 
