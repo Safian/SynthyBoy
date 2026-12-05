@@ -592,12 +592,28 @@
       "target": "skin/defs_mixer.json"
     },
     {
+      "name": "glide_curve",
+      "module": "components.native.glide_curve.glide_curve",
+      "builders": [
+        "build_skin_definitions"
+      ],
+      "target": "skin/defs_master.json"
+    },
+    {
       "name": "button_radio_voice",
       "module": "components.native.button.button",
       "builders": [
         "radio_rows:defs_voice.json"
       ],
       "target": "skin/defs_voice.json"
+    },
+    {
+      "name": "button_radio_osc",
+      "module": "components.native.button.button",
+      "builders": [
+        "radio_rows:defs_osc.json"
+      ],
+      "target": "skin/defs_osc.json"
     },
     {
       "name": "fader_level_mixer",

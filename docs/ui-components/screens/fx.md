@@ -18,9 +18,13 @@ Racks: Main, Bus 1, Bus 2 (`synthyboy::kNumPoolRacks` = 3); an effect of the fix
 
 `skin/defs_fx.json` (being rewritten by another track; do not describe node counts from it). Which cells exist for an effect is a table: `shell-mpc/ui/fx_layout.h` (`kFxLayoutLast` layouts in `native_ui_params.h`: 0 empty, 1 effect panel, 2 splitter lanes); a cell's kind is `kFxHidden`, `kFxDial`, `kFxToggle` or a domain choice (`FxDomain`). Plan target for the whole tab: 366 expanded nodes including `repeats`, from 3,132 (PLAN; UNSURE until measured, see).
 
+## What the plugin still draws on this page
+
+Only the effect displays (`ui::FxDisplay`: EQ, compressor, delay, filter, distortion, reverb, chorus, flanger, phaser, hyper dimension, utility, bode shifter, convolve; `fx_display.h`) in the window of the effect panel (`FxEditorModel::displayRect_`, 530 x 340). The CPU markers are skin Images: the tile outline with its `CPU` badge (one gated `Image` in each `fxChainTile`) and the `CPU LIMIT - BYPASSED` pill (an `Image` of `fxEffectPanel` in the strip under the display window), gated by the nine exact 0/1 flags `kFxCpu + 0 .. 8` (`shell-mpc/native_fx_cpu.h`, published by `FxUi::cpuMarkers` through `IInstanceView::setNativeFxCpu`).
+
 ## Data
 
-Blocks of `shell-mpc/native_ui_params.h`: `kFxValueBase`, `kFxKindBase`, `kFxLayout`, `kFxDomainBase`, `kFxBipolar`, `kFxHeader` (`fxheader`, `native_fx_header.h`: Source, Layout, Power, Rack, Page, Remove, MoveLeft, MoveRight, CanMoveLeft, CanMoveRight, ActiveRack, InBand, ExitBand, TabCount, tab labels, Choice0..3 with their gates, Title, Notice, BandPath, HasSelection), `kFxChain` (`native_fx_chain.h`: View, Count, Select, Power, Icon, Selected, Menu; 8 visible slots, 16 chain slots, 16 types), `kFxBandBase`, `kFxBandMode`, `kFxBandLanes` (`fxbands`, `native_fx_bands.h`), `kFxEditorPower`. The handle contract of the redesign: plan section 3.3.
+Blocks of `shell-mpc/native_ui_params.h`: `kFxCpu` (the nine CPU marker flags), `kFxValueBase`, `kFxKindBase`, `kFxLayout`, `kFxDomainBase`, `kFxBipolar`, `kFxHeader` (`fxheader`, `native_fx_header.h`: Source, Layout, Power, Rack, Page, Remove, MoveLeft, MoveRight, CanMoveLeft, CanMoveRight, ActiveRack, InBand, ExitBand, TabCount, tab labels, Choice0..3 with their gates, Title, Notice, BandPath, HasSelection), `kFxChain` (`native_fx_chain.h`: View, Count, Select, Power, Icon, Selected, Menu; 8 visible slots, 16 chain slots, 16 types), `kFxBandBase`, `kFxBandMode`, `kFxBandLanes` (`fxbands`, `native_fx_bands.h`), `kFxEditorPower`. The handle contract of the redesign: plan section 3.3.
 
 ## Tab exit and page loading
 

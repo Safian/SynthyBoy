@@ -7672,6 +7672,74 @@
        "version": 2,
        "componentData": {
         "version": 1,
+        "name": "Osc Wave View Buttons osca",
+        "type": "oscWaveViewButtons",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "Parameter 1280"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "874 336 158 32",
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/1/2/Parameter 1281",
+         "RangedEnabling/0/2/6/Parameter 653",
+         "RangedEnabling/0/6/8/Parameter 765"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Osc Wave View Hit osca",
+        "type": "oscWaveViewHit",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "Parameter 1280"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "874 336 158 56",
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/1/2/Parameter 1281",
+         "RangedEnabling/0/2/6/Parameter 653",
+         "RangedEnabling/0/6/8/Parameter 765"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
         "name": "Overlay Background Sentinel osca",
         "type": "Image",
         "data": {
@@ -7944,6 +8012,74 @@
         "boundsType": "Absolute",
         "bounds": "352 252 680 40",
         "additionalInvalidatingHandles": [
+         "RangedEnabling/0/2/6/Parameter 653",
+         "RangedEnabling/0/6/8/Parameter 765"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Osc Wave View Buttons oscb",
+        "type": "oscWaveViewButtons",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "Parameter 1280"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "874 336 158 32",
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/1/2/Parameter 1281",
+         "RangedEnabling/0/2/6/Parameter 653",
+         "RangedEnabling/0/6/8/Parameter 765"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Osc Wave View Hit oscb",
+        "type": "oscWaveViewHit",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "Parameter 1280"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "874 336 158 56",
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/1/2/Parameter 1281",
          "RangedEnabling/0/2/6/Parameter 653",
          "RangedEnabling/0/6/8/Parameter 765"
         ]
@@ -8234,6 +8370,74 @@
        "version": 2,
        "componentData": {
         "version": 1,
+        "name": "Osc Wave View Buttons oscc",
+        "type": "oscWaveViewButtons",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "Parameter 1280"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "874 336 158 32",
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/1/2/Parameter 1281",
+         "RangedEnabling/0/2/6/Parameter 653",
+         "RangedEnabling/0/6/8/Parameter 765"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Osc Wave View Hit oscc",
+        "type": "oscWaveViewHit",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "Parameter 1280"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "874 336 158 56",
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/1/2/Parameter 1281",
+         "RangedEnabling/0/2/6/Parameter 653",
+         "RangedEnabling/0/6/8/Parameter 765"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
         "name": "Overlay Background Sentinel oscc",
         "type": "Image",
         "data": {
@@ -8506,6 +8710,74 @@
         "boundsType": "Absolute",
         "bounds": "352 252 680 40",
         "additionalInvalidatingHandles": [
+         "RangedEnabling/0/2/6/Parameter 653",
+         "RangedEnabling/0/6/8/Parameter 765"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Osc Wave View Buttons oscd",
+        "type": "oscWaveViewButtons",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "Parameter 1280"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "874 336 158 32",
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/1/2/Parameter 1281",
+         "RangedEnabling/0/2/6/Parameter 653",
+         "RangedEnabling/0/6/8/Parameter 765"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Osc Wave View Hit oscd",
+        "type": "oscWaveViewHit",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "Parameter 1280"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "874 336 158 56",
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/1/2/Parameter 1281",
          "RangedEnabling/0/2/6/Parameter 653",
          "RangedEnabling/0/6/8/Parameter 765"
         ]
@@ -30431,6 +30703,39 @@
         "boundsType": "Absolute",
         "bounds": "784 360 236 252",
         "additionalInvalidatingHandles": []
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Master Glide Curve",
+        "type": "Image",
+        "data": {
+         "version": 2,
+         "imageType": "FilmStrip",
+         "colour": "0",
+         "image": "glide_curve_33f_228x244.png",
+         "numFrames": 33,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "Parameter 8"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "788 364 228 244"
        }
       },
       {

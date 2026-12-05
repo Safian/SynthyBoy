@@ -1,7 +1,6 @@
 // SynthyBoy Master page as BINDING DATA (the C++ layer has no UI elements). Every control of both sides (MAIN: OUTPUT, PITCH, VOICES, GLIDE; TUNING & MPE: SCALE, TUNING, MPE) is a native cell of the
 // host skin (components/native, scripts/native_master); this page holds the parameter rows (id, engine key, kind, range, format, Q slot), the nine Q groups as a table of row indices, the rectangles of the native cells (master_native_layout.h),
-// the rules that hide what does not apply (BEND DOWN while LINK is on, MPE BEND / BEND TO X while MPE is off, PAD % while PAD PRESS is off), the native bridge (view, output meters, the scale root), and the live displays the
-// overlay draws itself: the glide curve. The meter is the engine's own master peak, the voice bar the number of sounding voices. Pure: no OS headers, no threads of its own.
+// the rules that hide what does not apply (BEND DOWN while LINK is on, MPE BEND / BEND TO X while MPE is off, PAD % while PAD PRESS is off), the native bridge (view, output meters, the scale root). The page draws nothing: the meter is the engine's own master peak, the voice bar the number of sounding voices, the glide curve a film strip of the skin. Pure: no OS headers, no threads of its own.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #pragma once
@@ -168,7 +167,6 @@ public:
             const bool have = inst.padPressure (on, percent);
             padOn_ = have && on;
         }
-        slope_ = params_[kRowPortaSlope] >= 0 ? inst.param (params_[kRowPortaSlope]) : 0.0f;
         inst.setUiFullOpen (pageTop_ != 0);
         if (nativeView() == nativeui::master::Main)
             inst.setNativeMasterOutput ({ peakL_, peakR_, holdL_, holdR_, activeVoices_, polyphony_, clip_ });
@@ -378,37 +376,8 @@ public:
         drawNativeMarkerCovers (sb, side_ == SideTuning ? "tuning" : "master");
     }
 
-    /** The picture: the glide curve (a live display, MAIN side). Its panel, frame, axes and caption are the native masterGlideFrame of the skin (the same rectangle). */
-    void draw (gpu::SceneBuilder& sb) const
-    {
-        if (pageTop_ == 0 && side_ == SideMain)
-            drawGlideCurve (sb, at (ui::masterlayout::kGlideCurve), slope_);
-    }
-
-    /** The glide slope curve (convex / linear / concave according to master.portamento.slope -8 .. +8): a display, no touch. */
-    static void drawGlideCurve (gpu::SceneBuilder& sb, const ui::Rect& rect, float slope)
-    {
-        const ui::theme::Look& T = ui::theme::L();
-        ui::Cell cell (sb, rect);
-        ui::Pen p (sb, true);
-        const int m = 6;
-        const float x0 = static_cast<float> (rect.x + m), y0 = static_cast<float> (rect.bottom() - m);
-        const float w = static_cast<float> (rect.w - 2 * m), h = static_cast<float> (rect.h - 2 * m);
-        constexpr int kPoints = 32;
-        float prevX = x0, prevY = y0;
-        const float k = std::clamp (slope, -8.0f, 8.0f);
-        const bool isLinear = std::fabs (k) < 0.05f;
-        const float denom = isLinear ? 1.0f : (std::exp (k) - 1.0f);
-        for (int i = 1; i <= kPoints; ++i)
-        {
-            const float t = static_cast<float> (i) / static_cast<float> (kPoints);
-            const float yNorm = isLinear ? t : (std::exp (k * t) - 1.0f) / denom;
-            const float px = x0 + t * w, py = y0 - yNorm * h;
-            p.line (prevX, prevY, px, py, 1.8f, p.c (T.flow[0], 255));
-            prevX = px;
-            prevY = py;
-        }
-    }
+    /** Nothing is drawn by the page itself: every control, the output meters, the voice meter and the glide curve (a film strip `Image` on the slope parameter, components/native/glide_curve) are skin elements. */
+    void draw (gpu::SceneBuilder&) const {}
 
     // ---- access
     int side() const noexcept { return side_; }
@@ -499,7 +468,7 @@ private:
     int pageTop_ = 0;
     const IInstanceView* lastInstance_ = nullptr;
     double lastMs_ = 0.0;
-    float peakL_ = 0.0f, peakR_ = 0.0f, holdL_ = 0.0f, holdR_ = 0.0f, slope_ = 0.0f;
+    float peakL_ = 0.0f, peakR_ = 0.0f, holdL_ = 0.0f, holdR_ = 0.0f;
     int activeVoices_ = 0, polyphony_ = 16;
     bool clip_ = false;
     bool gestureDown_ = false;
