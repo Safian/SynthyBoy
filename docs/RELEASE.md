@@ -85,7 +85,7 @@ The build script `scripts/build-mpc.sh` supports packaging XPL presets via the `
 ```bash
 scripts/build-mpc.sh --xpl-presets xl
 ```
-1. **Naming rule**: `NNN-<Category>-<Name>.xpl` (3-digit zero-padded category-order index, category name, FAT/exFAT-sanitized preset name, e.g. `000-Bass-Space Wobble Bass.xpl`), generated at build time from `content/presets/**/*.sbpreset` (never committed; group of each preset: `scripts/factory-preset-categories.json`).
+1. **Naming rule**: `NNN-<Category>-<Name>.xpl` (3-digit zero-padded category-order index, category name, FAT/exFAT-sanitized preset name, e.g. `000-Bass-Space Wobble Bass.xpl`), generated at build time from `script/src/presets/**/*.sbpreset` (never committed; group of each preset: `scripts/factory-preset-categories.json`).
 2. **Device paths**: Each generated `.xpl` specifies the XL target plugin binary path via `<PLUGIN file="...">` (`/nvme/VST2 Plugins/Safian - VST - SynthyBoy/VST/synthyboy-arm64.so`).
 3. **One shared set**: `scripts/build-mpc.sh` generates the set (`scripts/gen-xpl-presets.py`, then `scripts/check-xpl-set.py --expect-count <number of .sbpreset files>`) into `<package>/Presets/`; a failure aborts the build. Checked on the Key 61: the set with the XL path appears in the browser and loads presets on the Key 61.
 4. **Host indexing requirement**: The Akai host only indexes newly copied or updated presets in `Presets/` after restarting the MPC application or rebooting the hardware.

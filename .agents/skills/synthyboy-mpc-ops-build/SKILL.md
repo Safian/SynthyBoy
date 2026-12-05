@@ -6,7 +6,7 @@ description: SynthyBoy MPC operations: building, packaging and installing for th
 # SynthyBoy MPC ops: build, release, presets, host questions, screens
 
 ## Factory presets
-- `content/presets/**/*.sbpreset` is the ONLY edited source. The MPC Sounds-browser files (`NNN-<Category>-<Name>.xpl`) are build output: `scripts/build-mpc.sh` generates them with `scripts/gen-xpl-presets.py` through the plugin's own `effGetChunk` (`dump_mpc_chunks`) and checks them with `scripts/check-xpl-set.py`; a failure aborts the build. Never commit `.xpl` files.
+- `script/src/presets/**/*.sbpreset` is the ONLY edited source. The MPC Sounds-browser files (`NNN-<Category>-<Name>.xpl`) are build output: `scripts/build-mpc.sh` generates them with `scripts/gen-xpl-presets.py` through the plugin's own `effGetChunk` (`dump_mpc_chunks`) and checks them with `scripts/check-xpl-set.py`; a failure aborts the build. Never commit `.xpl` files.
 - A new preset needs a group entry in `scripts/factory-preset-categories.json`; the generator fails on a preset without a group, a group entry without a preset, or a group with fewer than 4 presets.
 
 ## Build, package, install

@@ -27,7 +27,7 @@ Categories are the six folders `Analog Digital Spectral Vocal Metallic Noise`. T
 2. `python3 scripts/wavetable-lab.py check` (validates and renders every recipe).
 3. `python3 script/gen-content-pack.py --only <Category>` writes the `.flac` files and the manifest of that category; `--list` prints the catalogue; `--check` verifies everything is what the recipes make (the numpy of the machine that made the files; a different numpy release may differ by one least-significant bit: regenerate then).
 4. Update the catalogue in `docs/usermanual/factory-content.md` by hand.
-5. Presets that use the table name it by pack id + path + SHA-256 (`WT(1, "Analog/pwm_dual_phase")`); the preset files and `content/presets/contentpack.json` are edited directly.
+5. Presets that use the table name it by pack id + path + SHA-256 (`WT(1, "Analog/pwm_dual_phase")`); edit the preset files in `script/src/presets/` and run `python3 script/gen-preset-pack.py` to refresh `content/presets/`.
 Never rename or regenerate a published table with different content: presets pin the hash.
 
 ## An add-on pack beside the factory one

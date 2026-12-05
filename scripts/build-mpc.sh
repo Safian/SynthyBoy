@@ -28,7 +28,7 @@
 #   --skin-only      copy skin/ and run the SDK validation into <out>/ without C++ cross-compilation
 #   --no-validate    skip the SDK validator at the end (for tests without binaries)
 #   --xpl-presets P  preset browser (.xpl) set: xl, k61 or both generate ONE shared set (written with the XL's plugin path; the Key 61 loads it as it is) from
-#                    content/presets/**/*.sbpreset into <out>/Safian - VST - SynthyBoy/Presets/ (scripts/gen-xpl-presets.py through the plugin's own effGetChunk);
+#                    script/src/presets/**/*.sbpreset into <out>/Safian - VST - SynthyBoy/Presets/ (scripts/gen-xpl-presets.py through the plugin's own effGetChunk);
 #                    off leaves it out (default: xl). The .xpl files are build output, never committed. A failed generation aborts the build before any package is replaced.
 #   --dump-tool F    the native dump_mpc_chunks tool (default: build-native-<arch>/ of the checkout, built natively by this script)
 #   --dump-plugin F  the native synthyboy_mpc library the tool loads (same default)
@@ -208,11 +208,12 @@ gate_wait() { # names...
     done
 }
 
-# ---- 0. the .xpl set of the Sounds browser: generated from content/presets (the only edited source), before anything is built or replaced ----------------
+# ---- 0. the .xpl set of the Sounds browser: generated from script/src/presets, before anything is built or replaced ----------------
 # A failure here aborts the build: a package is never shipped without its .xpl set (--xpl-presets off leaves the set out on purpose). It runs as a gate next to the Docker builds
 # (its inputs are the sources and its own native tree, nothing the cross builds write).
 xpl_set=""
 xpl_work=""
+preset_source="$repo_root/script/src/presets"
 step_xpl() {
     local native_dir sb_count
     if [[ -z "$chunks_dir" ]]; then
@@ -242,12 +243,12 @@ step_xpl() {
         [[ -n "$dump_tool" && -x "$dump_tool" && -n "$dump_plugin" && -f "$dump_plugin" ]] \
             || { echo "$me: dump_mpc_chunks / synthyboy_mpc not found after the native build, aborting" >&2; exit 1; }
         chunks_dir="$xpl_work/chunks"
-        "$dump_tool" "$dump_plugin" "$repo_root/content/presets" "$chunks_dir" >/dev/null \
+        "$dump_tool" "$dump_plugin" "$preset_source" "$chunks_dir" >/dev/null \
             || { echo "$me: dump_mpc_chunks failed, aborting" >&2; exit 1; }
     fi
-    python3 "$repo_root/scripts/gen-xpl-presets.py" --chunks "$chunks_dir" --device xl --out "$xpl_set" \
+    python3 "$repo_root/scripts/gen-xpl-presets.py" --presets "$preset_source" --chunks "$chunks_dir" --device xl --out "$xpl_set" \
         || { echo "$me: .xpl generation failed, aborting" >&2; exit 1; }
-    sb_count="$(find "$repo_root/content/presets" -name '*.sbpreset' | wc -l | tr -d ' ')"
+    sb_count="$(find "$preset_source" -name '*.sbpreset' | wc -l | tr -d ' ')"
     python3 "$repo_root/scripts/check-xpl-set.py" "$xpl_set" --expect-count "$sb_count" \
         || { echo "$me: the generated .xpl set failed check-xpl-set.py (expected $sb_count files), aborting" >&2; exit 1; }
 }
@@ -310,6 +311,7 @@ docker_build() { # arch
 }
 container_name() { echo "synthyboy-mpc-build-$$-$1"; }
 if [[ "$skin_only" != 1 ]]; then
+    python3 "$repo_root/script/gen-preset-pack.py" --check
     started=()
     for a in "${archs[@]}"; do container_names+=("$(container_name "$a")"); done
     gate_start skin_schema python3 "$repo_root/scripts/validate_synthyboy_skin.py" --schema-only ${list_container_checks[@]+"${list_container_checks[@]}"} "$skin_source"; started+=(skin_schema)
@@ -362,10 +364,9 @@ if [[ "$skin_only" != 1 ]]; then
     # Create Content/ folder (empty if nothing to put there)
     mkdir -p "$plugin_folder/Content"
 
-    # Copy factory presets
+    # Copy the generated factory preset pack
     rm -rf "$plugin_folder/Content/presets"
     cp -R "$repo_root/content/presets" "$plugin_folder/Content/presets"
-    # (the preset index, content/presets/index.json, is a committed file)
 
     # Copy theme token tables (read by the plugin at startup; single source of truth)
     # shellcheck source=scripts/stage-theme-content.sh
@@ -373,7 +374,7 @@ if [[ "$skin_only" != 1 ]]; then
     stage_mpc_theme_content "$repo_root" "$plugin_folder" "$list_container"
 fi
 
-# The .xpl presets of the Akai host's Sounds browser (<out>/Safian - VST - SynthyBoy/Presets/): the set generated in step 0 from content/presets (written with the XL's plugin
+# The .xpl presets of the Akai host's Sounds browser (<out>/Safian - VST - SynthyBoy/Presets/): the set generated in step 0 from script/src/presets (written with the XL's plugin
 # path; the Key 61 loads it as it is). --xpl-presets off leaves it out.
 if [[ "$skin_only" != 1 && "$xpl_presets" != "off" ]]; then
     rm -rf "$plugin_folder/Presets"

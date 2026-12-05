@@ -4,7 +4,7 @@
 
 ## Method
 
-The editable `.sbpreset` stores a preset's metadata and plugin state. SynthyBoy uses the generated index for its preset list and loads the preset file when selected. The MPC Sounds browser has its own `.xpl` representation. The dumper asks the plugin for its state through VST2 `effGetChunk`. The exporter packages that same state in the host's bank and XML format. [Index builder](build-preset-index.py) · [Package layout](../docs/MPC.md)
+Each editable `.sbpreset` in `script/src/presets/` stores a preset's metadata and plugin state. The pack generator copies those files and writes the index and manifest in `content/presets/`. SynthyBoy uses the generated index for its preset list and loads the preset file when selected. The MPC Sounds browser has its own `.xpl` representation. The dumper asks the plugin for its state through VST2 `effGetChunk`. The exporter packages that same state in the host's bank and XML format. [Index builder](build-preset-index.py) · [Package layout](../docs/MPC.md)
 
 ## Lessons
 
