@@ -828,7 +828,7 @@
         "modNative_bar_712x56": {"file": "defs_common.json", "kind": "bar", "width": 712},
         "modNative_list_214x56": {"file": "defs_mod.json", "kind": "list", "width": 214},
         "modNative_toggle_214x56": {"file": "defs_mod.json", "kind": "toggle", "width": 214},
-        "modNative_toggle_227x56": {"file": "defs_mod.json", "kind": "toggle", "width": 227, "actions_twice": true},
+        "modNative_toggle_227x56": {"file": "defs_mod.json", "kind": "toggle", "width": 227},
         "modNative_toggle_312x56": {"file": "defs_mod.json", "kind": "toggle", "width": 312}
     },
     "level.skin_card_dials": {
