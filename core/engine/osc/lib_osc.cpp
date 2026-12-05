@@ -191,8 +191,6 @@ LibOsc::TypePayload LibOsc::makeTypePayload (double sampleRate, int maxUnison, i
     else if (type == kOscTypeSpectral)
     {
         p.specVoices.assign (static_cast<size_t> (std::min (kSpecU, cappedU)), spectral::SpectralVoice());
-        for (spectral::SpectralVoice& v : p.specVoices)
-            v.setPrefetch ((synthyboy::measure::off() & synthyboy::measure::kSpectralPrefetch) == 0); // measurements only
         for (auto& v : p.specVoices)
             v.prepare (sampleRate);
         p.filterGain.assign (spectral::kBins, 1.0f);

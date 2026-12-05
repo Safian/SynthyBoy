@@ -158,9 +158,6 @@ public:
     void setSharedDecimatorRamps (int mode) noexcept { sharedDecimatorRamps_ = static_cast<uint8_t> (mode); }
     /** Tests and measurements only: off = the exact 4x decimator (tiers medium / high) runs its sequential sums per output also where the transposed runs exist (pre19Run (), post64Run ()). The same bits. */
     void setDecimatorRuns (bool on) noexcept { decimatorRuns_ = on; }
-    /** Tests and measurements only: off = every voice whose pitch changed takes its frequency from a double exp2 of its own (as before the optimisation) instead of the pitch of the
-        oscillator times the ratio of the voice (voiceInc ()). The same bits. */
-    void setPitchRatios (bool on) noexcept { pitchRatios_ = on; }
     /** Tests and measurements only: the band limit of the table read of the 4x form as a factor of the host rate (0: the product's, warpBandLimit ()). */
     void setBandLimitFactorForTest (double factor) noexcept { bandLimitTest_ = factor; }
     /** WP-3 fast path (kSavingOscSimple): off = single-voice, unwarped, unmorphed, static-frame oscillators take the general renderPlain path. */
@@ -446,69 +443,15 @@ public:
         }
     }
 
-    /** The phase increment of voice n (cycles per sample) at the pitch `semis` = tsemis + off (the float sum, made by the caller): float (min (f, nyq) / sampleRate) with
-        f = 440 * exp2 ((semis - 69) / 12) in double. The bits of that expression, got in one of three ways:
-        1. the voice had this pitch at this rate in its last update: the kept increment;
-        2. (not the reference, pitchRatios_) f = base * ratio * (1 + x + x^2 / 2): `base` is the same expression at the oscillator's pitch tsemis (one exp2 per update, kept
-           while tsemis holds), `ratio` = exp2 (off / 12) is kept per voice while its offset holds (the unison detune and the stack offset do not move with the pitch), and
-           x = e ln 2 / 12 makes up for the rounding e of the float sum (|e| <= 2^-12 asked for: x^3 / 6 < 5e-16). This f is not the double of the exp2 of the voice: the
-           two differ by rounding, measured at most 1.98e-15 of f over 24 million pitches (core/tests/test_wt_osc_savings.cpp prints it), derived bound 3e-15 (two exp2 of
-           under an ulp each, three products, the correction, against one exp2 and one product). The float of the quotient is the same whenever the quotient is not that
-           close to a rounding boundary of the float, so the 29 mantissa bits the float drops are looked at: farther than 2^13 from the half (2^-39 of the quotient at
-           least, 900 times the difference) means both forms round the same way. Otherwise (3 of 100 000 pitches), and outside the ranges checked here, way 3;
-        3. the double exp2 of the voice. */
-    float voiceInc (int n, float tsemis, float off, float semis, double nyq, double sampleRate) noexcept
+    /** The phase increment of voice n (cycles per sample) at the pitch `semis`: float (min (f, nyq) / sampleRate) with f = 440 * exp2 ((semis - 69) / 12) in double (one exp2
+        per voice whose pitch changed, m-146); a voice that had this pitch at this rate in its last update keeps its increment. */
+    float voiceInc (int n, float semis, double nyq, double sampleRate) noexcept
     {
         const bool keep = n < kMaxVoices;
         if (!reference_ && keep && haveFreq[n] && freqSemis[n] == semis && incRate[n] == sampleRate)
             return freqInc[n];
-        float inc = 0.0f;
-        bool have = false;
-        if (!reference_ && pitchRatios_ && keep)
-        {
-            if (!(baseOk && sameBits (baseSemis, tsemis)))
-            {
-                baseHz = 440.0 * std::exp2 ((static_cast<double> (tsemis) - 69.0) / 12.0);
-                baseSemis = tsemis;
-                baseOk = true;
-            }
-            if (sameBits (semis, tsemis))
-            {
-                inc = static_cast<float> (std::min (baseHz, nyq) / sampleRate); // the expression itself
-                have = true;
-            }
-            else
-            {
-                if (!(ratioOk[n] && sameBits (ratioOff[n], off)))
-                {
-                    ratioVal[n] = std::exp2 (static_cast<double> (off) / 12.0);
-                    ratioOff[n] = off;
-                    ratioOk[n] = true;
-                }
-                const double ratio = ratioVal[n];
-                const double e = static_cast<double> (semis) - (static_cast<double> (tsemis) + static_cast<double> (off));
-                // both factors far inside the normal doubles (no lost bits in a subnormal, no overflow of the product), the sum's rounding small
-                if (baseHz > 1.0e-200 && baseHz < 1.0e200 && ratio > 1.0e-100 && ratio < 1.0e100 && std::fabs (e) <= 1.0 / 4096.0)
-                {
-                    const double x = e * (0.6931471805599453 / 12.0);
-                    const double f = baseHz * ratio * (1.0 + x + 0.5 * x * x);
-                    const double q = std::min (f, nyq) / sampleRate;
-                    uint64_t bits;
-                    std::memcpy (&bits, &q, sizeof (bits));
-                    const int64_t low = static_cast<int64_t> (bits & 0x1fffffffull) - 0x10000000ll;
-                    if (q > 1.0e-30 && q <= 1.0 && (low < 0 ? -low : low) > 8192) // a normal float, the dropped bits away from the half
-                    {
-                        inc = static_cast<float> (q);
-                        have = true;
-                    }
-                }
-            }
-        }
-        if (!have)
-        {
-            const double f = 440.0 * std::exp2 ((static_cast<double> (semis) - 69.0) / 12.0);
-            inc = static_cast<float> (std::min (f, nyq) / sampleRate);
-        }
+        const double f = 440.0 * std::exp2 ((static_cast<double> (semis) - 69.0) / 12.0);
+        const float inc = static_cast<float> (std::min (f, nyq) / sampleRate);
         if (keep)
         {
             freqSemis[n] = semis;
@@ -693,7 +636,7 @@ public:
         int n = 0;
         auto addVoice = [&] (float semisOffTotal, float amp, float gainL, float gainR, float framePos, float w0, float w1) noexcept
         {
-            curInc[n] = voiceInc (n, t.semis, semisOffTotal, t.semis + semisOffTotal, nyq, sampleRate);
+            curInc[n] = voiceInc (n, t.semis + semisOffTotal, nyq, sampleRate);
             curGainL[n] = amp * gainL * panL * t.level;
             curGainR[n] = amp * gainR * panR * t.level;
             curFrameOf[n] = std::clamp (t.frame + t.frameSpread * framePos, 0.0f, 1.0f);
@@ -850,7 +793,7 @@ public:
             int n = 0;
             auto addInc = [&] (float semisOffTotal) noexcept
             {
-                const float inc = voiceInc (n, t.semis, semisOffTotal, t.semis + semisOffTotal, nyq, sampleRate);
+                const float inc = voiceInc (n, t.semis + semisOffTotal, nyq, sampleRate);
                 curInc[n++] = inc;
             };
             for (int i = 0; i < pairs; ++i)
@@ -3047,13 +2990,6 @@ private:
     bool laneRatioOk[kMaxVoices] = {};
     double incRate[kMaxVoices] = {};
     float freqSemis[kMaxVoices] = {};   // the pitch of every voice at its last full update (): with incRate and freqInc the increment of a held pitch (voiceInc ())
-    float baseSemis = 0.0f;             // the pitch of the oscillator and its frequency in Hz, and per voice the offset from it and its frequency ratio (voiceInc ())
-    double baseHz = 0.0;
-    bool baseOk = false;
-    float ratioOff[kMaxVoices] = {};
-    double ratioVal[kMaxVoices] = {};
-    bool ratioOk[kMaxVoices] = {};
-    bool pitchRatios_ = (synthyboy::measure::off() & synthyboy::measure::kPitchRatios) == 0;
     double bandLimitTest_ = 0.0;        // setBandLimitFactorForTest ()
     /** The band limit of the table read of the oversampled path as a factor of the host rate (warpBandLimitFactor (): 1.0 at 2x, 3.2 at 4x, 2.0 under a sample-domain warp). */
     double warpBandLimit() const noexcept

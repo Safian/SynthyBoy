@@ -33,7 +33,7 @@ What is known for sure about the DSP, real-time code, memory use and the MPC dis
 | mpc-expert-runtime.md | Expert startup, background source refresh and source-cited lexical retrieval index |
 | [mpc-host-scripting.md](mpc-host-scripting.md) | The host's embedded Lua API (Q-Link Touch / Rotate / SetPosition), device scripts, control surface; fact sheet, not a release path |
 | [spectral-start.md](spectral-start.md) | Note-on spikes of the Spectral oscillator and the start ledger |
-| [spectral-frames.md](spectral-frames.md) | The regular frames of a Spectral voice: what a frame touches, the prefetch one call ahead |
+| [spectral-frames.md](spectral-frames.md) | The regular frames of a Spectral voice: what a frame touches, why there is no prefetch |
 | [antialiasing.md](antialiasing.md) | ADAA, oversampling, band limits: what each bought, measured |
 | [noise.md](noise.md) | The noise source: the colours and their constants at any sample rate |
 | [filters.md](filters.md) | Diode / ladder filters: solvers, cost, accuracy |
