@@ -88,7 +88,7 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van). Eg
   - megjegyzés: 
 - [ ] T-188 Key 61 + XL: forgasd a fizikai VOLUME Q-Linket; kész, ha a master hangerőt ugrás nélkül mozgatja.
   - megjegyzés: 
-- [ ] T-342 A host-paraméterindexek nincsenek rögzítve: egy átszámozás (a sűrű hostlista bevezetése) után a mentett projekt Q-Link pillanatképe régi indexekre mutat, az XL OLED-ek "PLUGIN PARAMETER 2682"-t írnak üres csíkkal, és a potik nem hatnak (bizonyíték: az XL `Sbtest.xpj` 592 bejegyzése mind eltér a skin `Q-Links.json`-jától, `scripts/mpc-project-qlinks.py`). Az Open MPC mintája (`docs/NOTES.md` "params.lock", `docs/SDK-PORTING.md` 4. rész): a kiadott indexek zárolva vannak egy lock fájlban, és a build elbukik, ha egy kiadott index megváltozik. Kész, ha az első kiadás előtt megvan a lock fájl és az ellenőrzése.
+- [ ] T-342 Ügynöki javaslat (nem tiltás, nem kiadási feltétel): az Open MPC a kiadott host-paraméterindexeket lock fájlban rögzíti (`docs/NOTES.md` "params.lock", `docs/SDK-PORTING.md` 4. rész), mert a host a projektbe menti a Q-Link térkép és az automatizálás indexeit, és egy átszámozás után a mentett projekt régi indexekre mutat. Nálunk az indexek szabadon változhatnak; a tulajdonos szavai: "1.0-ig kibaszunk mindent". Kész, ha a tulajdonos eldöntötte, kell-e ilyen zárolás az 1.0-tól, vagy a sor törölve van.
 - [ ] T-192 Key 61: futtass 2-4 SynthyBoy sávot együtt; kész, ha nincs Spectral indítási tüske, a 4. sáv belefér a RAM-ba, és a pluginlista görgetése nem omlik össze.
   - megjegyzés: 
 - [ ] T-189 XL: nyiss meg és tölts be megosztott .xpl csempéből; XL + Key 61: USB-egér hotspot, z-sorrend, kattintás és görgetés; kész, ha mind működik.
