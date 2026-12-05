@@ -523,6 +523,14 @@ struct PluginInstance
         {
             return inst.nativeFxChain.take (field, state, value);
         }
+        void setNativeFxCpu (uint32_t bits) noexcept override
+        {
+            inst.nativeFxCpu.publish (bits);
+        }
+        void setNativeOscWaveViewShown (bool shown) noexcept override
+        {
+            inst.nativeOscWaveViewShown.store (shown, std::memory_order_release);
+        }
         void setNativeFxBands (const nativeui::fxbands::State& state) noexcept override
         {
             std::lock_guard<std::recursive_mutex> guard (inst.fxPresentationMutex);
@@ -1930,6 +1938,8 @@ struct PluginInstance
     int nativeMasterReportedPolyphony = 0;  // display thread only
     std::atomic<bool> nativeMasterClearPending { false }, nativeMasterClearAck { false };
     std::array<std::atomic<int>, nativeui::mod::kRows> nativeModRows {};
+    std::atomic<bool> nativeOscWaveViewShown { false };   // kOscWaveViewShown, written by OscPageUi, read-only for the host
+    nativeui::fxcpu::Flags nativeFxCpu;  // exact 0/1 FX CPU marker flags (kFxCpu + 0 .. 8), written by FxUi, read-only for the host
     std::array<std::atomic<int>, nativeui::mod::kRows> nativeModLive {};   // 0/1 per matrix row (kModLive + 0 .. 6), written by ModUi, read-only for the host
     nativeui::NativeCellBank<nativeui::kMacroTargetCount> nativeMacroTargets;
     std::atomic<uint64_t> nativeMacroTargetPreset {};
@@ -2305,6 +2315,12 @@ struct PluginInstance
             return nativeStereoMeters[offset - nativeui::kMixerStereoBase].load (std::memory_order_relaxed);
         if (nativeui::isModLiveOffset (offset))
             return nativeModLive[offset - nativeui::kModLive].load (std::memory_order_relaxed) != 0 ? 1.0f : 0.0f;
+        if (nativeui::isFxCpuOffset (offset))
+            return nativeFxCpu.value (offset - nativeui::kFxCpu);
+        if (offset == nativeui::kOscWaveView)
+            return tabViewState[synthyboy_mpc::overlay::IInstanceView::kTabViewWaveView].load (std::memory_order_relaxed) > 0 ? 1.0f : 0.0f;
+        if (offset == nativeui::kOscWaveViewShown)
+            return nativeOscWaveViewShown.load (std::memory_order_acquire) ? 1.0f : 0.0f;
         if (offset == nativeui::kContentUndoRev)
             return static_cast<float> (contentUndo.rev()) / 255.0f;
         if (nativeui::isModDetailControlOffset (offset))
@@ -3140,6 +3156,9 @@ struct PluginInstance
         fxLabelsChanged |= nativeFxBandsPoll (e, fxDue);
         fxLabelsChanged |= nativeFxChainPoll (e, fxDue);
         fxLabelsChanged |= nativeFxHeaderPoll (e, fxDue);
+        nativeFxCpu.poll ([&] (int handle, float value) { reportNativeValue (e, nativeui::kFxCpu + handle, value); });
+        reportNativeValue (e, nativeui::kOscWaveView, nativeUiValue (nativeui::kOscWaveView));
+        reportNativeValue (e, nativeui::kOscWaveViewShown, nativeUiValue (nativeui::kOscWaveViewShown));
         if (fxDue || ! nativeFxCells.suspended())
             reportNativeValue (e, nativeui::kFxLayout, nativeUiValue (nativeui::kFxLayout));   // the panel gate after every value and text it opens
         const float currentFxSource = nativeUiReported[nativeui::kFxHeader];
@@ -6919,8 +6938,14 @@ static void setInternalParameter(AEffect* e, VstInt32 index, float parameter)
                         inst->nativeLfo.post (n::kAction, static_cast<float> (n::kTargets) / n::kActionLast);
                     return;
                 }
-                if (offset == nativeui::kFxEditorPower)
+                if (offset == nativeui::kFxEditorPower || nativeui::isFxCpuOffset (offset) || offset == nativeui::kOscWaveViewShown)   // the plugin's facts, read-only for the host
                     return;
+                if (offset == nativeui::kOscWaveView)
+                {
+                    if (std::isfinite (parameter))
+                        inst->tabViewState[synthyboy_mpc::overlay::IInstanceView::kTabViewWaveView].store (parameter > 0.5f ? 1 : 0, std::memory_order_relaxed);
+                    return;
+                }
                 if (offset == nativeui::kContentUndoRev)
                 {
                     if (! std::isfinite (parameter) || ! inst->engine)

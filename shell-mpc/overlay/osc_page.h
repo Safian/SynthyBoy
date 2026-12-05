@@ -93,6 +93,7 @@ public:
         marks_ = OscMarks::of (inst, sel_, osc_.topPage());
         display_.update (inst, sel_, in.targets, in.live, nowMs, counters_);
         inst.setNativeText (nativeui::nativetext::OscMessage, display_.message());
+        inst.setNativeOscWaveViewShown (hasWaveViewToggle());
     }
 
     /** The picture: the page, the oscillator's display in its rectangle (the data under the live read-outs), the popups over it. */
@@ -106,11 +107,14 @@ public:
         {
             const bool nativeRootPower = osc_.topPage() == 0 && osc_.full().hasNativePower();
             const std::array<ui::Rect, 2> header { powerArea(), osc_.full().isNativeRoutingActive() ? routingArea() : ui::Rect {} };
-            display_.draw (sb, r, false, osc_.plotArea(), nativeRootPower ? &header : nullptr);
+            const ui::Rect slot = waveViewSlot();   // the host's radio buttons stand there: the picture ends above the slot and the ground is cut out under it
+            ui::Rect plot = osc_.plotArea();
+            if (! slot.empty() && ! plot.empty())
+                plot.h = std::max (0, std::min (plot.bottom(), slot.y) - plot.y);
+            display_.draw (sb, r, false, plot, nativeRootPower ? &header : nullptr, slot);
             if (marks_.any())
                 marks_.draw (sb, r);
-            display_.draw (sb, r, true, osc_.plotArea());
-            drawWaveViewToggle (sb);
+            display_.draw (sb, r, true, plot);
         }
     }
 
@@ -126,35 +130,12 @@ public:
 
     bool covers (int x, int y) const noexcept
     {
-        if (waveViewButtonsRect().contains (x, y))
-            return true;
         if (inActiveAperture (x, y))
             return false;
         return osc_.covers (x, y);
     }
     bool touch (const TouchEvent& ev, UiStack& stack, IInstanceView& inst, double nowMs)
     {
-        if (ev.kind != TouchEvent::Down && waveViewPointer_)
-        {
-            if (ev.kind == TouchEvent::Up)
-            {
-                waveViewPointer_ = false;
-                const ui::Rect target = waveViewButtonRect (waveViewPressView_);
-                if (std::abs (ev.x - waveViewPressX_) + std::abs (ev.y - waveViewPressY_) <= 6 && target.contains (ev.x, ev.y))
-                {
-                    if (inst.tabView (IInstanceView::kTabViewWaveView) != waveViewPressView_)   // the lit button is the view already shown: nothing to change
-                    {
-                        inst.setTabView (IInstanceView::kTabViewWaveView, waveViewPressView_);
-                        display_.forceRecompute();
-                    }
-                    return true;
-                }
-                return false;
-            }
-            if (std::abs (ev.x - waveViewPressX_) + std::abs (ev.y - waveViewPressY_) > 6)
-                waveViewPointer_ = false;
-            return true;
-        }
         if (ev.kind != TouchEvent::Down && nativePointer_)
         {
             if (ev.kind == TouchEvent::Up)
@@ -168,19 +149,9 @@ public:
         }
         if (ev.kind == TouchEvent::Down)
         {
-            waveViewPointer_ = false;
             nativePointer_ = false;
             nativePress_ = {-1, -1};
             nativeMenu_ = -1;
-            for (int view = 0; view < OscDisplay::kWaveViews; ++view)
-                if (waveViewButtonRect (view).contains (ev.x, ev.y))
-                {
-                    waveViewPointer_ = true;
-                    waveViewPressView_ = view;
-                    waveViewPressX_ = ev.x;
-                    waveViewPressY_ = ev.y;
-                    return true;
-                }
         }
         if (ev.kind == TouchEvent::Down && inActiveAperture (ev.x, ev.y))
         {
@@ -250,8 +221,8 @@ public:
             hideNativeSettings (inst);
         }
     }
-    bool fingerDown() const noexcept { return osc_.fingerDown() || nativePress_.first >= 0 || waveViewPointer_; }
-    void dropGesture() noexcept { osc_.dropGesture(); nativePress_ = {-1, -1}; nativePointer_ = false; nativeMenu_ = -1; waveViewPointer_ = false; }
+    bool fingerDown() const noexcept { return osc_.fingerDown() || nativePress_.first >= 0; }
+    void dropGesture() noexcept { osc_.dropGesture(); nativePress_ = {-1, -1}; nativePointer_ = false; nativeMenu_ = -1; }
     void setNativeActionPopup (IInstanceView& inst, int action) noexcept
     {
         if (action == -1 || ! nativeModal_)
@@ -295,29 +266,15 @@ public:
     const OscUi& ui() const noexcept { return osc_; }
     const OscDisplay& display() const noexcept { return display_; }
     int selection() const noexcept { return sel_; }
+    /** The wave view radio group (native skin buttons, kOscWaveView) is on screen: the root page of an oscillator with native power shows a wavetable display. */
     bool hasWaveViewToggle() const noexcept
     {
-        return osc_.topPage() == 0 && ! osc_.displayRect().empty() && display_.valid() && display_.hasFrames();
+        return osc_.topPage() == 0 && osc_.full().hasNativePower() && ! osc_.displayRect().empty() && osc_.displayRect() == osc_.full().displayRect() && display_.valid() && display_.hasFrames();
     }
-    /** The two view buttons in the bottom-right corner of the Osc display rect: view 0 (2D, one wave) left of view 1 (STACK, three stacked waves). Each is a square touch target of at least 56 px
-        (clear of native cells in skin/defs_osc.json and power/routing corners), the pair separated by the theme gap. Empty while the toggle is not shown. */
-    ui::Rect waveViewButtonRect (int view) const noexcept
+    /** The 56 px slot of the radio group in the bottom right corner of the display (oscmodel::abcpage::waveViewSlot); empty while the group is not shown. */
+    ui::Rect waveViewSlot() const noexcept
     {
-        if (! hasWaveViewToggle() || view < 0 || view >= OscDisplay::kWaveViews)
-            return {};
-        const ui::Rect r = osc_.displayRect();
-        const ui::theme::Look& T = ui::theme::L();
-        const int side = std::max (56, static_cast<int> (std::ceil (T.fLabel)) + 2 * T.pad);
-        const int total = OscDisplay::kWaveViews * side + (OscDisplay::kWaveViews - 1) * T.gap;
-        if (r.w < total || r.h < side)
-            return {};
-        return { r.right() - total + view * (side + T.gap), r.bottom() - side, side, side };
-    }
-    /** The rectangle that holds both buttons. */
-    ui::Rect waveViewButtonsRect() const noexcept
-    {
-        const ui::Rect a = waveViewButtonRect (0), b = waveViewButtonRect (OscDisplay::kWaveViews - 1);
-        return a.empty() || b.empty() ? ui::Rect {} : ui::Rect { a.x, a.y, b.right() - a.x, a.h };
+        return hasWaveViewToggle() ? oscmodel::abcpage::waveViewSlot (osc_.displayRect()) : ui::Rect {};
     }
 
     // ---- standalone native instance choice and OFF navigation
@@ -568,58 +525,9 @@ private:
             return true;
         if (isNativeTuneActive() && tuneArea().contains (x, y))
             return true;
+        if (waveViewSlot().contains (x, y))
+            return true;
         return inSettingAperture (x, y);
-    }
-
-    /** The two view buttons: a face (the block gradient, a keyline) with the picture of the view drawn in the pen's own stroke style: 2D = one wave, STACK = three waves of the same shape stacked with a
-        vertical offset, the back ones fainter. The lit button (keyline and picture at full strength) is the view shown. Sizes come from the theme: the face is the touch target inset by `gap`, the
-        wave spans `pad`-based margins of the face, the stroke is `curveHi`, the offset between stacked waves is a fraction of the face height. */
-    void drawWaveViewToggle (gpu::SceneBuilder& sb) const
-    {
-        if (waveViewButtonsRect().empty())
-            return;
-        const ui::theme::Look& T = ui::theme::L();
-        const int shown = display_.view();
-        for (int view = 0; view < OscDisplay::kWaveViews; ++view)
-        {
-            const ui::Rect target = waveViewButtonRect (view);
-            const bool lit = view == shown;
-            const ui::Rect face = target.inset (T.gap);
-            ui::Cell cell (sb, target);
-            ui::Pen pen (sb, true);
-            pen.plain();
-            pen.paintY2 (static_cast<float> (face.y), static_cast<float> (face.bottom()), T.panel0, T.panel1, 235);
-            pen.rrect (face, T.rChip, 0xffffffffu);
-            pen.paintOff();
-            pen.rrect (face, T.rChip, pen.c (lit ? T.keylineHi : T.keyline, 255), T.frame);
-            const uint32_t ink = lit ? T.text : T.textDim;
-            const float cx = static_cast<float> (face.x) + static_cast<float> (face.w) * 0.5f, cy = static_cast<float> (face.y) + static_cast<float> (face.h) * 0.5f;
-            const float halfW = static_cast<float> (face.w) * 0.5f - static_cast<float> (T.pad) * 0.5f;
-            const float amp = static_cast<float> (face.h) * 0.14f, offset = static_cast<float> (face.h) * 0.22f;
-            const int waves = view == 0 ? 1 : 3;
-            pen.style (1.0f, true);
-            for (int k = 0; k < waves; ++k)   // k = 0 is the back wave (the highest and the faintest), the last one the front wave
-            {
-                const float yMid = cy + offset * (static_cast<float> (k) - static_cast<float> (waves - 1) * 0.5f);
-                const int alpha = waves == 1 ? 255 : 90 + (255 - 90) * k / (waves - 1);
-                drawWaveIcon (pen, cx, yMid, halfW, amp, T.curveHi, pen.c (ink, alpha));
-            }
-            pen.plain();
-        }
-    }
-    /** One period of a sine as a polyline of round capped segments from (cx - halfW) to (cx + halfW), `amp` pixels high, in the stroke style of the other pen icons. */
-    static void drawWaveIcon (ui::Pen& pen, float cx, float cy, float halfW, float amp, float width, uint32_t col)
-    {
-        constexpr int kSegments = 24;
-        float px = cx - halfW, py = cy;
-        for (int i = 1; i <= kSegments; ++i)
-        {
-            const float t = static_cast<float> (i) / static_cast<float> (kSegments);
-            const float x = cx - halfW + 2.0f * halfW * t, y = cy - amp * std::sin (6.28318530718f * t);
-            pen.line (px, py, x, y, width, col);
-            px = x;
-            py = y;
-        }
     }
 
     std::unique_ptr<OscUi> ownedOsc_;
@@ -631,8 +539,8 @@ private:
     int sel_ = 0, tabSelection_ = 0;
     uint64_t preset_ = 0;
     std::pair<int, int> nativePress_ {-1, -1};
-    bool nativePointer_ = false, nativeDetailPublished_ = false, nativeModal_ = false, waveViewPointer_ = false;
-    int pressX_ = 0, pressY_ = 0, waveViewPressX_ = 0, waveViewPressY_ = 0, waveViewPressView_ = 0, nativeMenu_ = -1;
+    bool nativePointer_ = false, nativeDetailPublished_ = false, nativeModal_ = false;
+    int pressX_ = 0, pressY_ = 0, nativeMenu_ = -1;
     double pressAt_ = 0.0;
     bool nativeSelector_ = false, nativeRouting_ = false, nativePublished_ = false, nativeGroundReady_ = false;
     bool nativeSettingsPublished_ = false, nativeSettingsPowered_ = false;

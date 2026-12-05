@@ -1098,84 +1098,59 @@ int main()
         inst.set ("osc1.wavetable", static_cast<float> (table));
         inst.set ("osc1.frame", 25.0f);
         OscPageUi page;
+        page.setHostBackground (true);   // the skin carries the radio group: the native root of the standalone tab
         UiStack stack;
         stack.openFull (OscPageUi::kElementPage);
         page::Input pin;
         pin.instance = 1;   // Osc A
         double now = 100.0;
         page.update (inst, stack, now, pin);
-        const synthyboy_mpc::ui::Rect tr = page.waveViewButtonsRect(), b2d = page.waveViewButtonRect (0), bStack = page.waveViewButtonRect (1);
-        const synthyboy_mpc::ui::Rect dr = page.ui().displayRect();
-        check (page.hasWaveViewToggle() && b2d.w >= 56 && b2d.h >= 56 && bStack.w >= 56 && bStack.h >= 56 && bStack.right() == dr.right() && bStack.bottom() == dr.bottom()
-                   && dr.contains (tr.x, tr.y) && b2d.right() < bStack.x && b2d.y == bStack.y,
-               "OscPageUi shows two >= 56x56 icon buttons (2D left of STACK) inside bottom-right of display rect for multi-frame wavetable");
-        const int cx = bStack.x + bStack.w / 2, cy = bStack.y + bStack.h / 2, cx2d = b2d.x + b2d.w / 2, cy2d = b2d.y + b2d.h / 2;
-        check (page.covers (cx, cy) && page.covers (cx2d, cy2d), "OscPageUi::covers returns true inside both buttons");
-
+        const synthyboy_mpc::ui::Rect dr = page.ui().displayRect(), slot = page.waveViewSlot();
+        namespace ab = synthyboy_mpc::overlay::oscmodel::abcpage;
+        check (page.hasWaveViewToggle() && inst.waveViewShown && slot.h == ab::kWaveViewSlotH && slot.h >= 56 && slot.right() == dr.right() && slot.bottom() == dr.bottom() && dr.contains (slot),
+               "OscPageUi gates the host's wave view radio group on (kOscWaveViewShown) and keeps its 56 px slot in the bottom-right of the display rect for a multi-frame wavetable");
+        const int cx = slot.x + slot.w - 10, cy = slot.y + slot.h / 2;
+        check (! page.covers (cx, cy), "the plugin's plane covers nothing of the radio slot (the host takes the touch)");
         TouchEvent down { TouchEvent::Down, cx, cy, static_cast<uint64_t> (now * 1000.0) };
         TouchEvent up { TouchEvent::Up, cx, cy, static_cast<uint64_t> ((now + 20.0) * 1000.0) };
-        TouchEvent down2d { TouchEvent::Down, cx2d, cy2d, static_cast<uint64_t> (now * 1000.0) };
-        TouchEvent up2d { TouchEvent::Up, cx2d, cy2d, static_cast<uint64_t> ((now + 20.0) * 1000.0) };
         check (page.display().view() == 0, "the page starts in 2D");
-        page.touch (down2d, stack, inst, now);
-        page.touch (up2d, stack, inst, now + 20.0);
-        check (inst.tabView (IInstanceView::kTabViewWaveView) == 0 && page.display().view() == 0, "a tap on the lit 2D button changes nothing");
-        check (page.touch (down, stack, inst, now) && page.touch (up, stack, inst, now + 20.0), "tap on the STACK button is handled");
-        check (inst.tabView (IInstanceView::kTabViewWaveView) == 1, "tap on the STACK button sets tabView(kTabViewWaveView) to STACK (1)");
-        page.update (inst, stack, (now += 50.0), pin);
-        check (page.display().view() == 1 && page.display().animating(), "OscPageUi display animates to STACK after the toggle tap");
-
-        // Tap elsewhere in display does not flip
-        TouchEvent downOut { TouchEvent::Down, dr.x + 120, dr.y + 80, static_cast<uint64_t> (now * 1000.0) };
-        TouchEvent upOut { TouchEvent::Up, dr.x + 120, dr.y + 80, static_cast<uint64_t> ((now + 20.0) * 1000.0) };
-        page.touch (downOut, stack, inst, now);
-        page.touch (upOut, stack, inst, now + 20.0);
-        check (inst.tabView (IInstanceView::kTabViewWaveView) == 1, "tap elsewhere does not change the wave view");
-
-        // Drag (> 6 px) starting in toggle rect does not flip
-        TouchEvent dragDown { TouchEvent::Down, cx2d, cy2d, static_cast<uint64_t> (now * 1000.0) };
-        TouchEvent dragMove { TouchEvent::Move, cx2d - 12, cy2d, static_cast<uint64_t> ((now + 10.0) * 1000.0) };
-        TouchEvent dragUp { TouchEvent::Up, cx2d - 12, cy2d, static_cast<uint64_t> ((now + 20.0) * 1000.0) };
-        page.touch (dragDown, stack, inst, now);
-        page.touch (dragMove, stack, inst, now + 10.0);
-        page.touch (dragUp, stack, inst, now + 20.0);
-        check (inst.tabView (IInstanceView::kTabViewWaveView) == 1, "drag from toggle rect (> 6 px) cancels tap and does not change the wave view");
-
-        // Second tap: the 2D button
-        page.touch (down2d, stack, inst, now);
-        page.touch (up2d, stack, inst, now + 20.0);
-        check (inst.tabView (IInstanceView::kTabViewWaveView) == 0, "tap on the 2D button sets 2D (0)");
-        page.update (inst, stack, (now += 50.0), pin);
-        page.update (inst, stack, (now += 300.0), pin);
-        check (page.display().view() == 0 && ! page.display().animating() && page.hasWaveViewToggle(), "in 2D the toggle stays shown (the table's frames are known from the probe)");
-
-        // Rule 18: when oscillator is off, toggle still works
-        inst.set ("osc1.on", 0.0f);
-        page.update (inst, stack, (now += 300.0), pin);
-        check (page.hasWaveViewToggle(), "toggle stays shown when multi-frame wavetable oscillator is OFF");
         page.touch (down, stack, inst, now);
         page.touch (up, stack, inst, now + 20.0);
-        check (inst.tabView (IInstanceView::kTabViewWaveView) == 1, "toggle still works when oscillator is OFF (pure viewing)");
+        check (inst.tabView (IInstanceView::kTabViewWaveView) == 0, "a tap in the radio slot changes nothing in the plugin (the host writes kOscWaveView)");
+
+        // The host's write (setParameter kOscWaveView) lands in the tab view state: the display follows
+        inst.setTabView (IInstanceView::kTabViewWaveView, 1);
+        page.update (inst, stack, (now += 50.0), pin);
+        check (page.display().view() == 1 && page.display().animating(), "OscPageUi display animates to STACK after the host selects it");
+        inst.setTabView (IInstanceView::kTabViewWaveView, 0);
+        page.update (inst, stack, (now += 50.0), pin);
+        page.update (inst, stack, (now += 300.0), pin);
+        check (page.display().view() == 0 && ! page.display().animating() && page.hasWaveViewToggle(), "back in 2D the group stays shown (the table's frames are known from the probe)");
+
+        // Rule 18: when the oscillator is off, the group stays shown
+        inst.set ("osc1.on", 0.0f);
+        page.update (inst, stack, (now += 300.0), pin);
+        check (page.hasWaveViewToggle() && inst.waveViewShown, "group stays shown when the multi-frame wavetable oscillator is OFF");
 
         // Hidden for single-cycle wavetable, sample, Sub, and detail pages
         inst.set ("osc1.on", 1.0f);
         inst.set ("osc1.wavetable", 1.0f);   // saw (single cycle)
         page.update (inst, stack, (now += 300.0), pin);
-        check (! page.hasWaveViewToggle() && page.waveViewButtonsRect().empty(), "toggle hidden for single-cycle wavetable");
+        check (! page.hasWaveViewToggle() && page.waveViewSlot().empty() && ! inst.waveViewShown, "group hidden for single-cycle wavetable");
         inst.set ("osc1.wavetable", static_cast<float> (table));
         inst.set ("osc1.type", 1.0f);        // sample
         page.update (inst, stack, (now += 300.0), pin);
-        check (! page.hasWaveViewToggle(), "toggle hidden for sample oscillator");
+        check (! page.hasWaveViewToggle(), "group hidden for sample oscillator");
         inst.set ("osc1.type", static_cast<float> (synthyboy::kOscTypeSub));
         page.update (inst, stack, (now += 300.0), pin);
-        check (! page.hasWaveViewToggle(), "toggle hidden for Sub type");
+        check (! page.hasWaveViewToggle(), "group hidden for Sub type");
         inst.set ("osc1.type", 0.0f);
         pin.instance = 1;
         page.update (inst, stack, (now += 300.0), pin);
-        check (page.hasWaveViewToggle(), "toggle visible again on Osc A root");
+        check (page.hasWaveViewToggle() && inst.waveViewShown, "group visible again on Osc A root");
         stack.openDetail (OscUi::kPageUnison);
         page.update (inst, stack, (now += 300.0), pin);
-        check (! page.hasWaveViewToggle(), "toggle hidden on detail pages");
+        check (! page.hasWaveViewToggle() && ! inst.waveViewShown, "group hidden on detail pages");
     }
     // ---- native two-level lists: row arrows, deeper level flag, pager flags, and returning to the left row's page
     {
@@ -1928,12 +1903,14 @@ int main()
         }
         check (checked > 0, "checked FX slot kinds (" + std::to_string (checked) + ")");
     }
-    // FX CPU budget indicators on display and chain tiles
+    // FX CPU budget markers: the page publishes the exact 0/1 flags the skin gates its pictures on and draws nothing of its own for them
     {
         struct FxBudgetFakeInstance : FakeInstance
         {
             synthyboy::FxBudgetStatus budget {};
+            uint32_t cpuBits = 0;
             bool fxBudgetStatus (synthyboy::FxBudgetStatus& out) const noexcept override { out = budget; return true; }
+            void setNativeFxCpu (uint32_t bits) noexcept override { cpuBits = bits; }
         };
         FxBudgetFakeInstance inst;
         inst.writeParam (synthyboy::findParamIndex (synthyboy::hashKey ("reverb.on")), 1.0f);
@@ -1955,8 +1932,12 @@ int main()
         drawCount (clearOps, clearText);
         inst.budget.overModules = synthyboy::kFxReverb;
         drawCount (overOps, overText);
-        check (overOps > clearOps && overText > clearText,
-               "FX over-budget emits display pill and chain-tile CPU badge");
+        check (overOps == clearOps && overText == clearText, "FX over-budget draws nothing of its own on the plane (the markers are skin Images)");
+        check ((inst.cpuBits & 1u) != 0u && (inst.cpuBits >> synthyboy_mpc::nativeui::fxcpu::kHandles) == 0u,
+               "FX over-budget raises the flag of chain tile 0 (the reverb) and no flag beyond the nine handles");
+        inst.budget.overModules = 0u;
+        fx.update (inst, stack, 1100.0, pin);
+        check (inst.cpuBits == 0u, "FX within budget publishes no CPU marker flag");
     }
     std::printf (g_fails ? "views_host: FAILED (%d)\n" : "views_host: OK\n", g_fails);
     return g_fails ? 1 : 0;

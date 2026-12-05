@@ -227,40 +227,8 @@ public:
         {
             editor_.display.draw (sb);
             editor_.display.drawLive (sb);
-            if (itemOverBudget (selectedItem_))
-            {
-                const ui::Rect r = editor_.display.rect();
-                if (! r.empty())
-                {
-                    const int pw = std::min (r.w - 24, 240);
-                    const int ph = 28;
-                    const ui::Rect pill { r.x + (r.w - pw) / 2, r.bottom() - 12 - ph, pw, ph };
-                    ui::Pen p (sb, true, false);
-                    const auto& T = ui::theme::L();
-                    p.rrect (pill, T.rChip, p.c (T.bg0, 225));
-                    p.rrect (pill, T.rChip, p.c (T.env[0], 255), 1.5f);
-                    p.textCentered (pill, "CPU LIMIT - BYPASSED", 13.0f, p.c (T.env[0], 255), 9.0f);
-                }
-            }
         }
-        // Highlight chain tiles bypassed by the tier-low 35% FX CPU budget
-        if (fxBudget_.overModules != 0u || fxBudget_.overSlots != 0u)
-        {
-            ui::Pen p (sb, true, false);
-            const auto& T = ui::theme::L();
-            const int n = visibleCards();
-            for (int i = 0; i < n; ++i)
-            {
-                const auto& item = cardItem (firstCard() + i);
-                if (! itemOverBudget (item))
-                    continue;
-                const ui::Rect tr = chainTileRect (i);
-                p.rrect (tr, T.rControl, p.c (T.env[0], 235), 2.0f);
-                const ui::Rect badge { tr.right() - 42, tr.y + 4, 38, 16 };
-                p.rrect (badge, T.rChip, p.c (T.env[0], 235));
-                p.textCentered (badge, "CPU", 10.0f, p.c (T.onBright, 255), 8.0f);
-            }
-        }
+        // The CPU markers (the tile outline with its CPU badge, the CPU LIMIT pill) are skin Images gated by the nativeui::fxcpu flags (cpuMarkers ()).
     }
 
     bool covers (int x, int y) const noexcept
@@ -1089,6 +1057,23 @@ private:
         inst.setNativeFxChain (nativeChain());
         inst.setNativeFxBands (nativeBands());
         inst.setNativeFxHeader (nativeHeader());
+        inst.setNativeFxCpu (cpuMarkers());
+    }
+
+    /** The FX CPU marker flags the skin gates its pictures on (native_fx_cpu.h): bit i = the effect in chain tile i is bypassed by the tier-low 35% FX CPU budget, bit `fxcpu::kDisplay` = the effect of the open
+        panel is (only while the panel shows a display: the pill sits under it). */
+    uint32_t cpuMarkers() const noexcept
+    {
+        uint32_t bits = 0;
+        if (fxBudget_.overModules == 0u && fxBudget_.overSlots == 0u)
+            return bits;
+        const int n = std::min (visibleCards(), nativeui::fxcpu::kTiles);
+        for (int i = 0; i < n; ++i)
+            if (itemOverBudget (cardItem (firstCard() + i)))
+                bits |= 1u << i;
+        if (editorShown_ && editor_.hasDisplay() && editor_.display.kind != ui::FxDisplay::Kind::None && itemOverBudget (selectedItem_))
+            bits |= 1u << nativeui::fxcpu::kDisplay;
+        return bits;
     }
 
     void clearNativeApertures (gpu::SceneBuilder& sb) const

@@ -35,6 +35,8 @@ The environment variable `MPCKIT_TMP_DIR` does the same for every other file of 
 
 SynthyBoy: `ssh` to the MPC, `echo all=info > /tmp/synthyboy-log.conf`, load the plugin, `cat /tmp/synthyboy-dev.log`. The `startup` category carries the same numbers as the `open_ms_*` lines of the status file.
 
+From the Mac the same is one call: `scripts/device-log.sh [--device k61|xl] on [LEVELS] | off | fetch OUT | tail [N] | errors [N] | status` (the device address comes from `scripts/device-env.sh`).
+
 ## How the release strips it
 
 One CMake option, `SYNTHYBOY_MPC_DEV_LOG` (default OFF; `scripts/build-mpc.sh` passes ON for developer builds), maps to the macro `MPCKIT_DEV_LOG`. `scripts/build-mpc.sh --release` passes `-DSYNTHYBOY_MPC_DEV_LOG=OFF`. With the macro 0 (also the default of the header when nothing defines it):

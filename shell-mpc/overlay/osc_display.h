@@ -297,10 +297,11 @@ public:
 
     /** The picture of the oscillator in a rectangle of the canvas: what the data of OscCycle::computeDisplay is, drawn by ui/display.h. `live`: the running parts only. `plotArea`: the rectangle the picture is drawn in (the compact view's, below its header band); empty = the display rectangle. */
     void draw (gpu::SceneBuilder& sb, const ui::Rect& r, bool live, const ui::Rect& plotArea = {},
-               const std::array<ui::Rect, 2>* nativeHeader = nullptr) const
+               const std::array<ui::Rect, 2>* nativeHeader = nullptr, const ui::Rect& nativeHole = ui::Rect {}) const
     {
         using K = synthyboy::OscCycle::Kind;
         ui::display::Data d;
+        d.nativeHole = nativeHole;   // a third cut-out of the ground, next to the two of nativeHeader (the wave view radio buttons of the Osc page)
         d.area = plotArea;   // the compact view of the Play page: the picture lies below the header band that holds the buttons (OscUi::plotArea)
         d.nativeHeader = nativeHeader;
         d.dim = kind_ == K::off;   // switched off, with the picture of its content under a veil

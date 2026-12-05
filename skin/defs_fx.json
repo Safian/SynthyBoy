@@ -861,6 +861,35 @@
        "version": 2,
        "componentData": {
         "version": 1,
+        "name": "Cpu marker",
+        "type": "Image",
+        "data": {
+         "version": 2,
+         "imageType": "Regular",
+         "colour": "0",
+         "image": "fx_tile_cpu_132x84.png"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "0 0 132 84",
+        "additionalInvalidatingHandles": [
+         "CpuOn"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
         "name": "select",
         "type": "Button",
         "data": {
@@ -1026,6 +1055,10 @@
          {
           "key": "PowOff",
           "value": "IndexedEnabling/0/2/Parameter 572"
+         },
+         {
+          "key": "CpuOn",
+          "value": "IndexedEnabling/1/2/Parameter 1271"
          }
         ]
        },
@@ -1078,6 +1111,10 @@
          {
           "key": "PowOff",
           "value": "IndexedEnabling/0/2/Parameter 573"
+         },
+         {
+          "key": "CpuOn",
+          "value": "IndexedEnabling/1/2/Parameter 1272"
          }
         ]
        },
@@ -1130,6 +1167,10 @@
          {
           "key": "PowOff",
           "value": "IndexedEnabling/0/2/Parameter 574"
+         },
+         {
+          "key": "CpuOn",
+          "value": "IndexedEnabling/1/2/Parameter 1273"
          }
         ]
        },
@@ -1182,6 +1223,10 @@
          {
           "key": "PowOff",
           "value": "IndexedEnabling/0/2/Parameter 575"
+         },
+         {
+          "key": "CpuOn",
+          "value": "IndexedEnabling/1/2/Parameter 1274"
          }
         ]
        },
@@ -1234,6 +1279,10 @@
          {
           "key": "PowOff",
           "value": "IndexedEnabling/0/2/Parameter 576"
+         },
+         {
+          "key": "CpuOn",
+          "value": "IndexedEnabling/1/2/Parameter 1275"
          }
         ]
        },
@@ -1286,6 +1335,10 @@
          {
           "key": "PowOff",
           "value": "IndexedEnabling/0/2/Parameter 577"
+         },
+         {
+          "key": "CpuOn",
+          "value": "IndexedEnabling/1/2/Parameter 1276"
          }
         ]
        },
@@ -1338,6 +1391,10 @@
          {
           "key": "PowOff",
           "value": "IndexedEnabling/0/2/Parameter 578"
+         },
+         {
+          "key": "CpuOn",
+          "value": "IndexedEnabling/1/2/Parameter 1277"
          }
         ]
        },
@@ -1390,6 +1447,10 @@
          {
           "key": "PowOff",
           "value": "IndexedEnabling/0/2/Parameter 579"
+         },
+         {
+          "key": "CpuOn",
+          "value": "IndexedEnabling/1/2/Parameter 1278"
          }
         ]
        },
@@ -4108,6 +4169,35 @@
         "bounds": "826 6 187 44",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/1/2/Parameter 526"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Cpu limit",
+        "type": "Image",
+        "data": {
+         "version": 2,
+         "imageType": "Regular",
+         "colour": "0",
+         "image": "fx_cpu_pill_240x28.png"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "153 406 240 28",
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/1/2/Parameter 1279"
         ]
        }
       },

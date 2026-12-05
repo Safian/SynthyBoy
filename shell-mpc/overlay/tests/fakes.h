@@ -349,6 +349,8 @@ public:
     int tabView (int what) const noexcept override { return what >= 0 && what < kTabViewFields ? tabViewV[what].load() : 0; }   // the chunk-only view state (rnd, waveView)
     void setTabView (int what, int value) noexcept override { if (what >= 0 && what < kTabViewFields) tabViewV[what].store (value); }
     std::atomic<int> tabViewV[kTabViewFields] { { 0 }, { 0 } };
+    void setNativeOscWaveViewShown (bool shown) noexcept override { waveViewShown = shown; }   // the kOscWaveViewShown flag the page publishes
+    bool waveViewShown = false;
     std::atomic<int> playSel[3] { { 1 }, { 1 }, { 1 } };   // the instances the Play page shows (oscillator, envelope, LFO)
     void setQGroup (const int* targets, int n) noexcept override
     {

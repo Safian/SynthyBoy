@@ -43,7 +43,6 @@ constexpr Rect kMpeYModwheel { 20, 510, 404, 56 };
 constexpr Rect kMpeBendToX { 432, 510, 404, 56 };
 constexpr Rect kMpeYBipolar { 844, 510, 416, 56 };
 constexpr Rect kLinkedBend { 1024, 98, 236, 152 };
-constexpr Rect kGlideCurve { 784, 360, 236, 252 };
 constexpr Rect kScaleInput { 704, 4, 520, 56 };
 constexpr Rect kOutputClip { 20, 98, 100, 56 };
 constexpr Rect kOutputMeters { 20, 158, 100, 154 };
