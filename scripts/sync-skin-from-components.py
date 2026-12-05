@@ -6,7 +6,7 @@
     python3 scripts/sync-skin-from-components.py            # write: replace the registered definition keys, refresh the images
     python3 scripts/sync-skin-from-components.py --check    # write nothing; unified diff + exit 1 if skin/ differs from the generator output
 
-Registry entry: {"name", "module", "builders": [function(skins_dir) -> {definition key: definition dict}, ...], "target": "skin/defs_<family>.json",
+Registry entry: {"name", "module", "builders": ["function" or "function:ARG", called as function(skins_dir[, ARG]) -> {definition key: definition dict}, ...], "target": "skin/defs_<family>.json",
 "instances": [{"type": <definition key>, "expected": <module function(skin entry, index) -> the entry the component builds>, "in": ["skin/TUI.json"]}]}.
 "in" lists the skin files the hand-placed instances live in (read only; default: the target file).
 Kind "tabs" ("kind": "tabs", "target": "skin/TUI.json"): the builders return {tabName: tab}; each tab replaces the tab of that name in `pageData.tabs` (order kept, appended when new).
@@ -76,8 +76,9 @@ def build(entry, out_dir):
     """Run the component's builders into `out_dir`; returns {definition key: Obj}."""
     module = importlib.import_module(entry["module"])
     built = {}
-    for name in entry["builders"]:
-        for key, definition in getattr(module, name)(out_dir).items():
+    for spec in entry["builders"]:
+        name, _, argument = spec.partition(":")   # "builder:defs_x.json" calls builder(out_dir, "defs_x.json"): one table-driven builder serves every skin file
+        for key, definition in getattr(module, name)(out_dir, *([argument] if argument else [])).items():
             if key in built:
                 raise SystemExit(f"sync-skin: {entry['name']}: definition key {key} built twice")
             built[key] = to_obj(definition)

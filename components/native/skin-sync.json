@@ -279,6 +279,38 @@
       "target": "skin/defs_common.json"
     },
     {
+      "name": "selector_cells_master",
+      "module": "components.native.selector.selector",
+      "builders": [
+        "list_cells:defs_master.json"
+      ],
+      "target": "skin/defs_master.json"
+    },
+    {
+      "name": "selector_cells_osc",
+      "module": "components.native.selector.selector",
+      "builders": [
+        "list_cells:defs_osc.json"
+      ],
+      "target": "skin/defs_osc.json"
+    },
+    {
+      "name": "selector_cells_tuning",
+      "module": "components.native.selector.selector",
+      "builders": [
+        "list_cells:defs_tuning.json"
+      ],
+      "target": "skin/defs_tuning.json"
+    },
+    {
+      "name": "selector_cells_voice",
+      "module": "components.native.selector.selector",
+      "builders": [
+        "list_cells:defs_voice.json"
+      ],
+      "target": "skin/defs_voice.json"
+    },
+    {
       "name": "tabs",
       "kind": "tabs",
       "module": "components.native.tabs.tabs",
