@@ -4,7 +4,7 @@
   "importFiles": [],
   "localComponentDefinitions": [
    {
-    "key": "filterNativeChain__filter_chain",
+    "key": "filterNativeChain",
     "value": {
      "version": 2,
      "actions": [
@@ -13,14 +13,14 @@
        "onAction": "Mouse Down",
        "handler": "Show Overlay",
        "handleName": "Data",
-       "additionalData": "nativeListOverlay_filter_chain"
+       "additionalData": "nativeListOverlay"
       },
       {
        "version": 1,
        "onAction": "Enter Pressed",
        "handler": "Show Overlay",
        "handleName": "Data",
-       "additionalData": "nativeListOverlay_filter_chain"
+       "additionalData": "nativeListOverlay"
       }
      ],
      "backgroundData": {
@@ -1151,7 +1151,7 @@
     }
    },
    {
-    "key": "filterNativeModel__model",
+    "key": "filterNativeModel",
     "value": {
      "version": 2,
      "actions": [
@@ -1160,14 +1160,14 @@
        "onAction": "Mouse Down",
        "handler": "Show Overlay",
        "handleName": "Data",
-       "additionalData": "nativeListOverlay_model"
+       "additionalData": "nativeListOverlay"
       },
       {
        "version": 1,
        "onAction": "Enter Pressed",
        "handler": "Show Overlay",
        "handleName": "Data",
-       "additionalData": "nativeListOverlay_model"
+       "additionalData": "nativeListOverlay"
       }
      ],
      "backgroundData": {
@@ -1445,7 +1445,7 @@
     }
    },
    {
-    "key": "filterNativeStyle__style",
+    "key": "filterNativeStyle",
     "value": {
      "version": 2,
      "actions": [
@@ -1454,14 +1454,14 @@
        "onAction": "Mouse Down",
        "handler": "Show Overlay",
        "handleName": "Data",
-       "additionalData": "nativeListOverlay_style"
+       "additionalData": "nativeListOverlay"
       },
       {
        "version": 1,
        "onAction": "Enter Pressed",
        "handler": "Show Overlay",
        "handleName": "Data",
-       "additionalData": "nativeListOverlay_style"
+       "additionalData": "nativeListOverlay"
       }
      ],
      "backgroundData": {
@@ -4880,7 +4880,7 @@
        "componentData": {
         "version": 1,
         "name": "Filter Native Chain",
-        "type": "filterNativeChain__filter_chain",
+        "type": "filterNativeChain",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -4925,7 +4925,7 @@
        "componentData": {
         "version": 1,
         "name": "Filter Native Chain 1",
-        "type": "filterNativeChain__filter_chain",
+        "type": "filterNativeChain",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -4970,7 +4970,7 @@
        "componentData": {
         "version": 1,
         "name": "Filter Native Chain 2",
-        "type": "filterNativeChain__filter_chain",
+        "type": "filterNativeChain",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -5088,7 +5088,7 @@
        "componentData": {
         "version": 1,
         "name": "Filter Native Model",
-        "type": "filterNativeModel__model",
+        "type": "filterNativeModel",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -5190,7 +5190,7 @@
        "componentData": {
         "version": 1,
         "name": "Filter Native Style 0",
-        "type": "filterNativeStyle__style",
+        "type": "filterNativeStyle",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -5227,7 +5227,7 @@
        "componentData": {
         "version": 1,
         "name": "Filter Native Style 1",
-        "type": "filterNativeStyle__style",
+        "type": "filterNativeStyle",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -5264,7 +5264,7 @@
        "componentData": {
         "version": 1,
         "name": "Filter Native Style 2",
-        "type": "filterNativeStyle__style",
+        "type": "filterNativeStyle",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -5301,7 +5301,7 @@
        "componentData": {
         "version": 1,
         "name": "Filter Native Style 3",
-        "type": "filterNativeStyle__style",
+        "type": "filterNativeStyle",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -5338,7 +5338,7 @@
        "componentData": {
         "version": 1,
         "name": "Filter Native Style 4",
-        "type": "filterNativeStyle__style",
+        "type": "filterNativeStyle",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -5375,7 +5375,7 @@
        "componentData": {
         "version": 1,
         "name": "Filter Native Style 5",
-        "type": "filterNativeStyle__style",
+        "type": "filterNativeStyle",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -5412,7 +5412,7 @@
        "componentData": {
         "version": 1,
         "name": "Filter Native Style 6",
-        "type": "filterNativeStyle__style",
+        "type": "filterNativeStyle",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -5449,7 +5449,7 @@
        "componentData": {
         "version": 1,
         "name": "Filter Native Style 7",
-        "type": "filterNativeStyle__style",
+        "type": "filterNativeStyle",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -5486,7 +5486,7 @@
        "componentData": {
         "version": 1,
         "name": "Filter Native Style 8",
-        "type": "filterNativeStyle__style",
+        "type": "filterNativeStyle",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -5523,7 +5523,7 @@
        "componentData": {
         "version": 1,
         "name": "Filter Native Style 9",
-        "type": "filterNativeStyle__style",
+        "type": "filterNativeStyle",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -5560,7 +5560,7 @@
        "componentData": {
         "version": 1,
         "name": "Filter Native Style 10",
-        "type": "filterNativeStyle__style",
+        "type": "filterNativeStyle",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -5597,7 +5597,7 @@
        "componentData": {
         "version": 1,
         "name": "Filter Native Style 11",
-        "type": "filterNativeStyle__style",
+        "type": "filterNativeStyle",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -5634,7 +5634,7 @@
        "componentData": {
         "version": 1,
         "name": "Filter Native Style 12",
-        "type": "filterNativeStyle__style",
+        "type": "filterNativeStyle",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -5671,7 +5671,7 @@
        "componentData": {
         "version": 1,
         "name": "Filter Native Style 13",
-        "type": "filterNativeStyle__style",
+        "type": "filterNativeStyle",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -5708,7 +5708,7 @@
        "componentData": {
         "version": 1,
         "name": "Filter Native Style 16",
-        "type": "filterNativeStyle__style",
+        "type": "filterNativeStyle",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -5745,7 +5745,7 @@
        "componentData": {
         "version": 1,
         "name": "Filter Native Style 22",
-        "type": "filterNativeStyle__style",
+        "type": "filterNativeStyle",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -5782,7 +5782,7 @@
        "componentData": {
         "version": 1,
         "name": "Filter Native Style 23",
-        "type": "filterNativeStyle__style",
+        "type": "filterNativeStyle",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -5819,7 +5819,7 @@
        "componentData": {
         "version": 1,
         "name": "Filter Native Style 24",
-        "type": "filterNativeStyle__style",
+        "type": "filterNativeStyle",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -5856,7 +5856,7 @@
        "componentData": {
         "version": 1,
         "name": "Filter Native Style 25",
-        "type": "filterNativeStyle__style",
+        "type": "filterNativeStyle",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -5893,7 +5893,7 @@
        "componentData": {
         "version": 1,
         "name": "Filter Native Style 26",
-        "type": "filterNativeStyle__style",
+        "type": "filterNativeStyle",
         "data": {
          "version": 1,
          "handleName": "Data"

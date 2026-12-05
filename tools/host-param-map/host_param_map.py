@@ -8,7 +8,6 @@
     python3 tools/host-param-map/host_param_map.py doc   --plugin <...> [--check]      # docs/dsp-knowledge/host-parameters.md
     python3 tools/host-param-map/host_param_map.py native-offsets --out old.txt     # the offset of every HOST_NATIVE line (take it BEFORE deleting handles from native_ui_params.h)
     python3 tools/host-param-map/host_param_map.py renumber --old old.txt --deleted 648-679,712 [--apply]   # after the header edit: rewrite the HOST_NATIVE lines so each names the same handle (deleted: OLD offsets)
-    python3 tools/host-param-map/host_param_map.py retire-slots --deleted 19-36,60 [--apply]   # after choice list slots were deleted from choice_list_slots.h (OLD slot numbers): renumber components/native/choice_list/titles.json
     python3 tools/host-param-map/host_param_map.py slots                             # every choice list slot: its Data handle (table entry, host index) and its opener (host index, -1 = not on the host list)
     python3 tools/host-param-map/host_param_map.py unlisted                          # the native UI handles that are internal ids only (not on the host list), by family: family, offset in it, count
 
@@ -139,7 +138,7 @@ def render_doc(rows):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("command", choices=("table", "doc", "unlisted", "native-offsets", "renumber", "slots", "retire-slots"))
+    parser.add_argument("command", choices=("table", "doc", "unlisted", "native-offsets", "renumber", "slots"))
     parser.add_argument("--plugin")
     parser.add_argument("--out")
     parser.add_argument("--check", action="store_true")
@@ -152,20 +151,6 @@ def main():
         for family, relative, count, first, last in runs:
             print(f"{family}\t+{relative}\t{count}\t(offsets {first}..{last})")
         print(f"total\t\t{sum(r[2] for r in runs)}")
-        return
-    if args.command == "retire-slots":
-        deleted = set()
-        for part in filter(None, args.deleted.split(",")):
-            first, _, last = part.partition("-")
-            deleted |= set(range(int(first), int(last or first) + 1))
-        path = ROOT / "components/native/choice_list/titles.json"
-        data = json.loads(path.read_text(encoding="utf-8"))
-        shift = lambda slot: slot - sum(1 for d in deleted if d < slot)
-        data["slots"] = {str(shift(int(k))): v for k, v in data["slots"].items() if int(k) not in deleted}
-        data["slotsWithStateDependentCppTitle"] = [shift(k) for k in data["slotsWithStateDependentCppTitle"] if k not in deleted]
-        if args.apply:
-            path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-        print(f"titles.json: {len(data['slots'])} slots after deleting {len(deleted)}{'' if args.apply else ' (dry run)'}")
         return
     if args.command == "slots":
         entries = re.findall(r"^    \{ (.*?) \},$", (ROOT / "shell-mpc/choice_list_slots.h").read_text(encoding="utf-8"), re.M)

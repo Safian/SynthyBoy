@@ -292,46 +292,22 @@ class TestSkinLabelOverlap(unittest.TestCase):
                 self.assertNotIn(entry["componentData"]["type"], ("nativeListModal", "oscNativeList", "modNative_list_1200x56"))
                 self.assertNotIn("Parameter 3556", json.dumps(entry))
 
-    def test_title_popups_are_copies_named_by_their_openers(self):
-        # One popup per title (owner + Neon, 2026-12-01; the host does not re-read a name the plugin changes): `nativeListOverlay_<slug>` is `nativeListOverlay` with the
-        # MenuOverlay handle `WithName[<TITLE>]/kChoiceListOpen` (XL: the title bar shows the title, a tap beside still closes). Every other list keeps `nativeListOverlay` (SELECT).
+    def test_there_is_one_list_popup(self):
+        # ONE popup for every list (owner, 2026-12-05): `nativeListOverlay` with the MenuOverlay handle kChoiceListOpen (the host title is its name, SELECT); no per-title copy, no opener variant.
         findings = validator.Findings()
         page = validator.load_skin_tui(ROOT / "skin" / "TUI.json", findings)
         self.assertEqual(findings.errors, [])
         defs = {d["key"]: d["value"] for d in page["pageData"]["componentDefinitions"]["localComponentDefinitions"]}
         self.assertNotIn("nativeListOverlaySource", defs)
-        plain = defs["nativeListOverlay"]
+        self.assertEqual([k for k in defs if k.startswith("nativeListOverlay_")], [])
         remap = lambda d: d["componentsData"][0]["handle remapping"]["map"]
-        self.assertEqual(remap(plain), [{"key": "Data", "value": CHOICE_OPEN}])
-        popups = {k: v for k, v in defs.items() if k.startswith("nativeListOverlay_")}
-        self.assertGreater(len(popups), 20)
-        for key, popup in popups.items():
-            title = remap(popup)[0]["value"]
-            self.assertTrue(title.startswith("WithName[") and title.endswith("]/" + CHOICE_OPEN), key)
-            name = title[len("WithName["):-len("]/" + CHOICE_OPEN)]
-            self.assertLessEqual(len(name), 31, key)
-            # identical rows, pager, gates and handles: everything but the one remap value
-            self.assertEqual(json.loads(json.dumps(popup).replace(title, CHOICE_OPEN)), plain, key)
-
-        def opened_overlays(key):
-            return [a.get("additionalData") for a in defs[key]["actions"] if a.get("handler") == "Show Overlay"]
-        used = set()
+        self.assertEqual(remap(defs["nativeListOverlay"]), [{"key": "Data", "value": CHOICE_OPEN}])
         for key, definition in defs.items():
-            names = opened_overlays(key)
-            if not names:
-                continue
-            for name in names:
-                self.assertTrue(name == "nativeListOverlay" or name in popups or name == "fx editor number menu", f"{key} names {name}")
-            if "__" in key:   # a generated opener variant: both events open the popup of its title
-                self.assertEqual(len(set(names)), 1, key)
-                self.assertIn(names[0], popups, key)
-                self.assertEqual([a["onAction"] for a in definition["actions"] if a.get("handler") == "Show Overlay"], ["Mouse Down", "Enter Pressed"], key)
-                used.add(names[0])
-        self.assertEqual(used, set(popups), "every generated popup has an opener")
-        # the merged oscillator source list opens the SOURCE popup; the wrappers of the Play opener open nothing themselves
-        self.assertEqual(opened_overlays("playOscSourceTitled__source"), ["nativeListOverlay_source"] * 2)
+            for action in definition.get("actions", []):
+                if action.get("handler") == "Show Overlay":
+                    self.assertIn(action.get("additionalData"), ("nativeListOverlay", "fx editor number menu"), key)
         for key in ("NativeInactive playOscSourceTitled", "NativeActive playOscSourceTitled", "oscHeaderAbc"):
-            self.assertEqual(opened_overlays(key), [], key)
+            self.assertEqual([a for a in defs[key].get("actions", []) if a.get("handler") == "Show Overlay"], [], key)
 
     def test_validator_rejects_list_open_without_show_overlay(self):
         findings = validator.Findings()

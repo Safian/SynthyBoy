@@ -42,10 +42,6 @@ def _definitions():
     for path in sorted(SKIN.glob("defs_*.json")):
         for entry in json.loads(path.read_text(encoding="utf-8"))["componentDefinitions"]["localComponentDefinitions"]:
             out[entry["key"]] = entry["value"]
-    # the openers that only exist to be copied (components/native/choice_list/templates.json) are not in the skin: their per-title copies are
-    for entry in json.loads((ROOT / "components/native/choice_list/templates.json").read_text(encoding="utf-8"))["templates"]:
-        if "value" in entry:
-            out.setdefault(entry["key"], entry["value"])
     return out
 
 
@@ -280,12 +276,11 @@ class OscAbcLayoutTests(unittest.TestCase):
         entries = hdr["componentsData"]
         active = {(_data(e), e["componentData"]["type"]): _bounds(e) for e in entries if "HdrOff" not in e["bounds"].get("additionalInvalidatingHandles", [])}
         # ONE dropdown for the type and the source (owner, 2026-12-01): the former SOURCE cell takes over the width of the former TYPE cell (131 .. 939) and shows the type name as its caption
-        # the popup titles are generated per list (components/native/choice_list, 51c9f6316): the cells are the retyped copies `<opener>__source` (the list titled SOURCE)
-        self.assertEqual(active[("HdrSource", "oscHeaderTable__source")], (131, 8, 808, 40))
-        self.assertEqual(active[("HdrSource", "oscHeaderSource__source")], (131, 8, 808, 40))
+        self.assertEqual(active[("HdrSource", "oscHeaderTable")], (131, 8, 808, 40))
+        self.assertEqual(active[("HdrSource", "oscHeaderSource")], (131, 8, 808, 40))
         self.assertNotIn("oscHeaderType", self.defs)
         self.assertFalse([k for k in active if k[0] == "HdrType"], "no cell of its own for the type on the header")
-        for key in ("oscHeaderTable__source", "oscHeaderSource__source"):
+        for key in ("oscHeaderTable", "oscHeaderSource"):
             caption = next(c for c in self.defs[key]["componentsData"] if c["componentData"]["name"] == "Type name")
             self.assertEqual((caption["componentData"]["type"], caption["componentData"]["data"]["type"], caption["componentData"]["data"]["handleName"]), ("Label", "Value", "TypeName"))
             face = next(c for c in self.defs[key]["componentsData"] if c["componentData"]["name"] == "Selector face")

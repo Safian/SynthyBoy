@@ -342,7 +342,7 @@
     }
    },
    {
-    "key": "masterNative_selector_150x80__master_voice_override",
+    "key": "masterNative_selector_150x80",
     "value": {
      "version": 2,
      "actions": [
@@ -351,14 +351,14 @@
        "onAction": "Mouse Down",
        "handler": "Show Overlay",
        "handleName": "Data",
-       "additionalData": "nativeListOverlay_master_voice_override"
+       "additionalData": "nativeListOverlay"
       },
       {
        "version": 1,
        "onAction": "Enter Pressed",
        "handler": "Show Overlay",
        "handleName": "Data",
-       "additionalData": "nativeListOverlay_master_voice_override"
+       "additionalData": "nativeListOverlay"
       }
      ],
      "backgroundData": {
@@ -1377,7 +1377,7 @@
     }
    },
    {
-    "key": "masterNative_selector_268x80__master_same_note_mode",
+    "key": "masterNative_selector_268x80",
     "value": {
      "version": 2,
      "actions": [
@@ -1386,14 +1386,14 @@
        "onAction": "Mouse Down",
        "handler": "Show Overlay",
        "handleName": "Data",
-       "additionalData": "nativeListOverlay_master_same_note_mode"
+       "additionalData": "nativeListOverlay"
       },
       {
        "version": 1,
        "onAction": "Enter Pressed",
        "handler": "Show Overlay",
        "handleName": "Data",
-       "additionalData": "nativeListOverlay_master_same_note_mode"
+       "additionalData": "nativeListOverlay"
       }
      ],
      "backgroundData": {
@@ -1545,7 +1545,7 @@
     }
    },
    {
-    "key": "masterNative_selector_272x80__master_voice_steal_priority",
+    "key": "masterNative_selector_272x80",
     "value": {
      "version": 2,
      "actions": [
@@ -1554,14 +1554,14 @@
        "onAction": "Mouse Down",
        "handler": "Show Overlay",
        "handleName": "Data",
-       "additionalData": "nativeListOverlay_master_voice_steal_priority"
+       "additionalData": "nativeListOverlay"
       },
       {
        "version": 1,
        "onAction": "Enter Pressed",
        "handler": "Show Overlay",
        "handleName": "Data",
-       "additionalData": "nativeListOverlay_master_voice_steal_priority"
+       "additionalData": "nativeListOverlay"
       }
      ],
      "backgroundData": {

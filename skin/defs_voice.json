@@ -897,7 +897,7 @@
     }
    },
    {
-    "key": "voiceNativeChoice__voice_control_lfo_scaling_mode",
+    "key": "voiceNativeChoice",
     "value": {
      "version": 2,
      "actions": [
@@ -906,14 +906,14 @@
        "onAction": "Mouse Down",
        "handler": "Show Overlay",
        "handleName": "Data",
-       "additionalData": "nativeListOverlay_voice_control_lfo_scaling_mode"
+       "additionalData": "nativeListOverlay"
       },
       {
        "version": 1,
        "onAction": "Enter Pressed",
        "handler": "Show Overlay",
        "handleName": "Data",
-       "additionalData": "nativeListOverlay_voice_control_lfo_scaling_mode"
+       "additionalData": "nativeListOverlay"
       }
      ],
      "backgroundData": {
@@ -3302,7 +3302,7 @@
     }
    },
    {
-    "key": "voiceHeaderStep__step",
+    "key": "voiceHeaderStep",
     "value": {
      "version": 2,
      "actions": [
@@ -3311,14 +3311,14 @@
        "onAction": "Mouse Down",
        "handler": "Show Overlay",
        "handleName": "Data",
-       "additionalData": "nativeListOverlay_step"
+       "additionalData": "nativeListOverlay"
       },
       {
        "version": 1,
        "onAction": "Enter Pressed",
        "handler": "Show Overlay",
        "handleName": "Data",
-       "additionalData": "nativeListOverlay_step"
+       "additionalData": "nativeListOverlay"
       }
      ],
      "backgroundData": {
@@ -3833,7 +3833,7 @@
        "componentData": {
         "version": 1,
         "name": "Step Select",
-        "type": "voiceHeaderStep__step",
+        "type": "voiceHeaderStep",
         "data": {
          "version": 1,
          "handleName": "Data"

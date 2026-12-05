@@ -180,9 +180,7 @@
       "builders": [
         "build_skin_definitions"
       ],
-      "target": "skin/defs_common.json",
-      "transform": "retitle_popups",
-      "templates": "template_keys"
+      "target": "skin/defs_common.json"
     },
     {
       "name": "active_text",

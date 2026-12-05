@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// Skin: every choice opener definition holds a transparent Button (handle ListOpen, id 1 of 2) alongside Show Overlay -> nativeListOverlay_<slug>; each instance maps ListOpen to
+// Skin: every choice opener definition holds a transparent Button (handle ListOpen, id 1 of 2) alongside Show Overlay -> nativeListOverlay (the one popup); each instance maps ListOpen to
 // "ResetOnGestureEnd/Parameter <slotParameter(slot)>", where slot is the index of the instance's Data handle in kSlotTable (choice_list_slots.h). scripts/validate_synthyboy_skin.py checks that pairing.
 // Screen-owned lists (Play via kPlayList, Osc browsers / +ADD, Env / Filter / Macro / Mod target & source pickers) open the same generated nativeListOverlay popups and publish into the
 // same 10-row cell bank (nativeui::modboard layout 2 + nativeui::liststate + nativeui::nativetext::ListText) through ChoiceList.

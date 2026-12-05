@@ -3841,7 +3841,7 @@
        "componentData": {
         "version": 1,
         "name": "Play Osc Select",
-        "type": "playOscHeaderSelectorRoutedW288__oscillator",
+        "type": "playOscHeaderSelectorRoutedW288",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -3877,7 +3877,7 @@
        "componentData": {
         "version": 1,
         "name": "Play Env Select",
-        "type": "playEnvHeaderSelectorW388__envelope",
+        "type": "playEnvHeaderSelectorW388",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -3913,7 +3913,7 @@
        "componentData": {
         "version": 1,
         "name": "Play LFO Select",
-        "type": "playLfoHeaderSelectorW396__select_lfo",
+        "type": "playLfoHeaderSelectorW396",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -5640,7 +5640,7 @@
        "componentData": {
         "version": 1,
         "name": "Play Native EnvLfo SHAPE 1-3",
-        "type": "playLfoShapeTitled__lfo_shape",
+        "type": "playLfoShapeTitled",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -5677,7 +5677,7 @@
        "componentData": {
         "version": 1,
         "name": "Play Native EnvLfo RETRIG 1-6",
-        "type": "playLfoRetrigTitled__lfo_retrig",
+        "type": "playLfoRetrigTitled",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -5931,7 +5931,7 @@
        "componentData": {
         "version": 1,
         "name": "Play Native EnvLfo STYLE 4-6",
-        "type": "playLfoStyleTitled__lfo_style",
+        "type": "playLfoStyleTitled",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -5968,7 +5968,7 @@
        "componentData": {
         "version": 1,
         "name": "Play Native EnvLfo SYNC 4-6",
-        "type": "playLfoSyncTitled__lfo_sync",
+        "type": "playLfoSyncTitled",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -15173,7 +15173,7 @@
        "componentData": {
         "version": 1,
         "name": "Mixer Native A Strip destination",
-        "type": "mixerDestination56LabelStyle__osc_1_destination",
+        "type": "mixerDestination56LabelStyle",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -15937,7 +15937,7 @@
        "componentData": {
         "version": 1,
         "name": "Mixer Native B Strip destination",
-        "type": "mixerDestination56LabelStyle__osc_2_destination",
+        "type": "mixerDestination56LabelStyle",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -16701,7 +16701,7 @@
        "componentData": {
         "version": 1,
         "name": "Mixer Native C Strip destination",
-        "type": "mixerDestination56LabelStyle__osc_3_destination",
+        "type": "mixerDestination56LabelStyle",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -17465,7 +17465,7 @@
        "componentData": {
         "version": 1,
         "name": "Mixer Native D Strip destination",
-        "type": "mixerDestination56LabelStyle__osc_4_destination",
+        "type": "mixerDestination56LabelStyle",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -18229,7 +18229,7 @@
        "componentData": {
         "version": 1,
         "name": "Mixer Native NOISE Strip destination",
-        "type": "mixerDestination56LabelStyle__noise_destination",
+        "type": "mixerDestination56LabelStyle",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -18993,7 +18993,7 @@
        "componentData": {
         "version": 1,
         "name": "Mixer Native F1 Strip destination",
-        "type": "mixerDestination56LabelStyle__filter_1_destination",
+        "type": "mixerDestination56LabelStyle",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -19757,7 +19757,7 @@
        "componentData": {
         "version": 1,
         "name": "Mixer Native F2 Strip destination",
-        "type": "mixerDestination56LabelStyle__filter_2_destination",
+        "type": "mixerDestination56LabelStyle",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -20503,7 +20503,7 @@
        "componentData": {
         "version": 1,
         "name": "Mixer Native BUS 1 Strip destination",
-        "type": "mixerDestination56LabelStyle__bus_1_destination",
+        "type": "mixerDestination56LabelStyle",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -21021,7 +21021,7 @@
        "componentData": {
         "version": 1,
         "name": "Mixer Native BUS 2 Strip destination",
-        "type": "mixerDestination56LabelStyle__bus_2_destination",
+        "type": "mixerDestination56LabelStyle",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -27557,7 +27557,7 @@
        "componentData": {
         "version": 1,
         "name": "Mod Native Detail Source",
-        "type": "modNative_list_176x56__select_source",
+        "type": "modNative_list_176x56",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -27593,7 +27593,7 @@
        "componentData": {
         "version": 1,
         "name": "Mod Native Detail Target",
-        "type": "modNative_list_244x56__select_target",
+        "type": "modNative_list_244x56",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -27629,7 +27629,7 @@
        "componentData": {
         "version": 1,
         "name": "Mod Native Detail Aux Source",
-        "type": "modNative_list_214x56__select_source",
+        "type": "modNative_list_214x56",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -28328,7 +28328,7 @@
        "componentData": {
         "version": 1,
         "name": "Mod Native Board All Sources",
-        "type": "modBoardAllSourcesOpener__select_source",
+        "type": "modBoardAllSourcesOpener",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -29460,7 +29460,7 @@
        "componentData": {
         "version": 1,
         "name": "Master Voice Override",
-        "type": "masterNative_selector_150x80__master_voice_override",
+        "type": "masterNative_selector_150x80",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -29886,7 +29886,7 @@
        "componentData": {
         "version": 1,
         "name": "Master Same Note",
-        "type": "masterNative_selector_268x80__master_same_note_mode",
+        "type": "masterNative_selector_268x80",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -29924,7 +29924,7 @@
        "componentData": {
         "version": 1,
         "name": "Master Steal Priority",
-        "type": "masterNative_selector_272x80__master_voice_steal_priority",
+        "type": "masterNative_selector_272x80",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -30718,7 +30718,7 @@
        "componentData": {
         "version": 1,
         "name": "Master Scale Type",
-        "type": "masterNative_selector_500x80__scale_type",
+        "type": "masterNative_selector_500x80",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -30756,7 +30756,7 @@
        "componentData": {
         "version": 1,
         "name": "Master Scale Key",
-        "type": "masterNative_selector_300x80__scale_key",
+        "type": "masterNative_selector_300x80",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -30794,7 +30794,7 @@
        "componentData": {
         "version": 1,
         "name": "Master Scale Mode",
-        "type": "masterNative_selector_424x80__scale_mode",
+        "type": "masterNative_selector_424x80",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -30866,7 +30866,7 @@
        "componentData": {
         "version": 1,
         "name": "Master Tuning Scale",
-        "type": "masterNative_selector_400x80__tuning_scale",
+        "type": "masterNative_selector_400x80",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -31764,7 +31764,7 @@
        "componentData": {
         "version": 1,
         "name": "Voice Scale LFO Mode",
-        "type": "voiceNativeChoice__voice_control_lfo_scaling_mode",
+        "type": "voiceNativeChoice",
         "data": {
          "version": 1,
          "handleName": "Data"

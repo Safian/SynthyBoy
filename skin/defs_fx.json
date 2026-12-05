@@ -890,7 +890,7 @@
     }
    },
    {
-    "key": "fxChainAddTile__add_effect",
+    "key": "fxChainAddTile",
     "value": {
      "version": 2,
      "actions": [
@@ -899,14 +899,14 @@
        "onAction": "Mouse Down",
        "handler": "Show Overlay",
        "handleName": "Data",
-       "additionalData": "nativeListOverlay_add_effect"
+       "additionalData": "nativeListOverlay"
       },
       {
        "version": 1,
        "onAction": "Enter Pressed",
        "handler": "Show Overlay",
        "handleName": "Data",
-       "additionalData": "nativeListOverlay_add_effect"
+       "additionalData": "nativeListOverlay"
       }
      ],
      "backgroundData": {
@@ -1658,7 +1658,7 @@
        "componentData": {
         "version": 1,
         "name": "Add tile at 0",
-        "type": "fxChainAddTile__add_effect",
+        "type": "fxChainAddTile",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -1695,7 +1695,7 @@
        "componentData": {
         "version": 1,
         "name": "Add tile at 1",
-        "type": "fxChainAddTile__add_effect",
+        "type": "fxChainAddTile",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -1732,7 +1732,7 @@
        "componentData": {
         "version": 1,
         "name": "Add tile at 2",
-        "type": "fxChainAddTile__add_effect",
+        "type": "fxChainAddTile",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -1769,7 +1769,7 @@
        "componentData": {
         "version": 1,
         "name": "Add tile at 3",
-        "type": "fxChainAddTile__add_effect",
+        "type": "fxChainAddTile",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -1806,7 +1806,7 @@
        "componentData": {
         "version": 1,
         "name": "Add tile at 4",
-        "type": "fxChainAddTile__add_effect",
+        "type": "fxChainAddTile",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -1843,7 +1843,7 @@
        "componentData": {
         "version": 1,
         "name": "Add tile at 5",
-        "type": "fxChainAddTile__add_effect",
+        "type": "fxChainAddTile",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -1880,7 +1880,7 @@
        "componentData": {
         "version": 1,
         "name": "Add tile at 6",
-        "type": "fxChainAddTile__add_effect",
+        "type": "fxChainAddTile",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -1917,7 +1917,7 @@
        "componentData": {
         "version": 1,
         "name": "Add tile at 7",
-        "type": "fxChainAddTile__add_effect",
+        "type": "fxChainAddTile",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -1954,7 +1954,7 @@
        "componentData": {
         "version": 1,
         "name": "Add tile at 8",
-        "type": "fxChainAddTile__add_effect",
+        "type": "fxChainAddTile",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -2517,7 +2517,7 @@
     }
    },
    {
-    "key": "fxPanelRackDropdown__rack",
+    "key": "fxPanelRackDropdown",
     "value": {
      "version": 2,
      "actions": [
@@ -2526,14 +2526,14 @@
        "onAction": "Mouse Down",
        "handler": "Show Overlay",
        "handleName": "Data",
-       "additionalData": "nativeListOverlay_rack"
+       "additionalData": "nativeListOverlay"
       },
       {
        "version": 1,
        "onAction": "Enter Pressed",
        "handler": "Show Overlay",
        "handleName": "Data",
-       "additionalData": "nativeListOverlay_rack"
+       "additionalData": "nativeListOverlay"
       }
      ],
      "backgroundData": {
@@ -3991,7 +3991,7 @@
        "componentData": {
         "version": 1,
         "name": "Rack move",
-        "type": "fxPanelRackDropdown__rack",
+        "type": "fxPanelRackDropdown",
         "data": {
          "version": 1,
          "handleName": "Data"
