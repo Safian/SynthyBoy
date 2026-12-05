@@ -1,4 +1,4 @@
-// SynthyBoy - core: clean-room wavetable renderer for the component types of the modern wavetable synth wavetable format.
+// SynthyBoy - core: wavetable renderer for the component types of the modern wavetable synth wavetable format.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //

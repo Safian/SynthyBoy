@@ -482,7 +482,7 @@ public:
                 std::copy (wr, wr + chunk, r + pos);
             }
             else if (!rampMix)
-                for (int i = 0; i < chunk; ++i) // the filters mix linearly (document 06, 1)
+                for (int i = 0; i < chunk; ++i) // the filters mix linearly
                 {
                     l[pos + i] = l[pos + i] + (wl[i] - l[pos + i]) * wetGain;
                     r[pos + i] = r[pos + i] + (wr[i] - r[pos + i]) * wetGain;
@@ -666,7 +666,7 @@ public:
     void reset() noexcept override { fx.reset(); }
     void configure (const FxFrame& f, const float* b, const float* d) noexcept override
     {
-        // hyperdim.retrig: every note-on restarts the hyper voices' LFO offsets (document 13-new-keys 4.13); the notes before the module's first block do not count
+        // hyperdim.retrig: every note-on restarts the hyper voices' LFO offsets; the notes before the module's first block do not count
         if (!notesSeen)
         {
             lastNoteOns = f.noteOns;
@@ -825,7 +825,7 @@ private:
 };
 
 // ---------------------------------------------------------------------------------------------------------------------------------- Convolve
-/** The impulse response convolution of document 06 (the modern wavetable synth-free partitioned convolver of core/fx-extra-b). A change of the impulse or of a parameter that shapes
+/** The impulse response convolution (the modern wavetable synth-free partitioned convolver of core/fx-extra-b). A change of the impulse or of a parameter that shapes
     it is built on the helper thread (never on the audio thread); the audio thread takes the new convolver over when it is ready, or, when `Quality::realtime` is off,
     waits for it so that an offline render does not depend on the thread timing. */
 class ConvolveModule final : public FxModule

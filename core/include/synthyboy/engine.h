@@ -115,7 +115,7 @@ public:
     /** The store that turns the references of `content` (wavetables, samples, impulse responses) into bytes (content_store.h). NOT real-time,
         message thread; the store must outlive the engine or be replaced by nullptr first. Setting it (or a new `content` by setContent ())
         decodes the referenced files and hands them to the audio thread without a lock; a reference the store cannot resolve falls back as
-        documented in 13-new-keys.md 5 (Preset table: saw, Sample: silence, Preset IR: bypass). Engines without these capabilities ignore it. */
+        documented as (Preset table: saw, Sample: silence, Preset IR: bypass). Engines without these capabilities ignore it. */
     /** Non-audio thread. Shares the immutable decoded samples and spectral analysis with oscillator displays. */
     virtual std::shared_ptr<const own::ContentSet> preparedOscContent() { return {}; }
     virtual void setContentStore (const IContentStore*) {}

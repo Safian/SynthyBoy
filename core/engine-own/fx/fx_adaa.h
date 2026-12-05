@@ -114,7 +114,7 @@ SB_ADAA_INLINE float bnd (int type, float t, bool fast) noexcept
     }
 }
 
-/** Today's law (docs/engine-spec/06-effects.md section 4) of a converted type at t (the argument of the closed form). */
+/** Today's law of a converted type at t (the argument of the closed form). */
 SB_ADAA_INLINE float naive (int type, float t, bool fast) noexcept
 {
     auto th = [fast] (float a) noexcept { return fast ? fastmath::tanh (a) : std::tanh (a); };

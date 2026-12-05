@@ -1,4 +1,4 @@
-// SynthyBoy - own engine tests, effects: the vectors of docs/engine-spec/06-effects.md and 05-filters.md (reverb R1 .. R3, EQ E1 .. E8, compressor C1 / C2, phaser P1 / P2, the SVF styles),
+// SynthyBoy - own engine tests, effects: the vectors (reverb R1 .. R3, EQ E1 .. E8, compressor C1 / C2, phaser P1 / P2, the SVF styles),
 // the effect instance pool, the latency compensation across the buses, Convolve.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
@@ -87,12 +87,12 @@ double rt60 (const std::vector<float>& x, size_t from)
 } // namespace
 
 // ------------------------------------------------------------------------------------------------------------------------------------
-// reverb: level and tail vectors of all six types (document 06, 9.5)
+// reverb: level and tail vectors of all six types
 
 namespace
 {
 struct R3Row { int decay; int size; int type; double rt; };
-// document 06, 9.5: the RT60 of the six reverb types
+// the RT60 of the six reverb types
 const R3Row kR3[] = {
     { 500, 100, 0, 0.61 }, { 500, 100, 1, 1.28 },
     { 500, 100, 2, 0.75 }, { 500, 100, 3, 0.58 },
@@ -159,7 +159,7 @@ TEST (fx_reverb_tails_of_the_six_types)
 
 TEST (fx_reverb_vital_rt60_table_r1)
 {
-    // document 06, 9.2: RT60 of the modern wavetable synth type by decay and size (the shape: size 100 % -> about the decay, smaller sizes decay longer)
+    // RT60 of the modern wavetable synth type by decay and size (the shape: size 100 % -> about the decay, smaller sizes decay longer)
     struct Row { int decay; int size; double rt; };
     const Row rows[] = { { 500, 20, 1.81 }, { 500, 50, 0.90 }, { 500, 100, 0.54 }, { 1000, 20, 3.21 }, { 1000, 50, 1.59 }, { 1000, 100, 1.06 },
                          { 2000, 20, 6.87 }, { 2000, 50, 2.80 }, { 2000, 100, 2.14 }, { 4000, 50, 7.24 }, { 4000, 100, 4.97 } };
@@ -303,7 +303,7 @@ TEST (fx_eq_extra_law_and_second_band)
 }
 
 // ------------------------------------------------------------------------------------------------------------------------------------
-// compressor: the static laws (document 06, 6 and 6.1), the limiter, the classic wavetable synth mode, the latency
+// compressor: the static laws, the limiter, the classic wavetable synth mode, the latency
 
 namespace
 {
@@ -468,13 +468,13 @@ TEST (fx_phaser_depth2_notches_p2)
         CHECK_EQ (got.size(), row.hz.size());
         if (got.size() == row.hz.size())
             for (size_t i = 0; i < got.size(); ++i)
-                // +-4 % (+-10 Hz for the lowest); the notch above 7 kHz is 5 .. 6 % low: the reference runs the chain at twice the rate (document 06 1: the host rate is allowed), the bilinear transform cramps the top octave
+                // +-4 % (+-10 Hz for the lowest); the notch above 7 kHz is 5 .. 6 % low: the reference runs the chain at twice the rate (the host rate is allowed), the bilinear transform cramps the top octave
                 CHECK (std::fabs (got[i] - row.hz[i]) < (row.hz[i] > 7000 ? row.hz[i] * 0.075 : std::max (row.hz[i] * 0.04, i == 0 ? 10.0 : 0.0)));
     }
 }
 
 // ------------------------------------------------------------------------------------------------------------------------------------
-// the effect instance pool (document 06, 12)
+// the effect instance pool
 
 namespace
 {
@@ -658,7 +658,7 @@ TEST (fx_pool_type_change_modulation_and_robustness)
 }
 
 // ------------------------------------------------------------------------------------------------------------------------------------
-// latency and its compensation across the buses (document 06, 11)
+// latency and its compensation across the buses
 
 namespace
 {
@@ -728,7 +728,7 @@ TEST (fx_latency_sums_and_compensation_across_the_buses)
 }
 
 // ------------------------------------------------------------------------------------------------------------------------------------
-// the SVF styles 2 .. 5 of Digital, Analog, Dirty and Ladder: the vectors of document 05, 2.1 (noise, cutoff 1 kHz, drive 0)
+// the SVF styles 2 .. 5 of Digital, Analog, Dirty and Ladder: the vectors (noise, cutoff 1 kHz, drive 0)
 
 namespace
 {
@@ -849,7 +849,7 @@ TEST (fx_svf_styles_2_to_5_vectors)
                 err = std::max (0.0, got - w);
             else
                 err = std::fabs (got - w);
-            // document 05 section 10: +-1.5 dB for Analog, Ladder, Digital, +-3 dB for Dirty and near a resonance; the dual / band styles (3, 4) sit on the distortion floor of the loud noise: +-3 dB
+            // +-1.5 dB for Analog, Ladder, Digital, +-3 dB for Dirty and near a resonance; the dual / band styles (3, 4) sit on the distortion floor of the loud noise: +-3 dB
             double tol = (dirty || w > 0.0 || row.res > 0) ? 3.0 : 1.5;
             if (row.style == 3 || row.style == 4 || (row.style == 2 && row.blend != 0))
                 tol = 3.0;
@@ -869,7 +869,7 @@ TEST (fx_svf_styles_2_to_5_vectors)
 }
 
 // ------------------------------------------------------------------------------------------------------------------------------------
-// envelope delay under modulation (document 03, 1.3a)
+// envelope delay under modulation
 
 namespace
 {
@@ -1032,7 +1032,7 @@ TEST (fx_convolve_impulse_from_the_store_and_the_two_laws)
 }
 
 // ------------------------------------------------------------------------------------------------------------------------------------
-// every capability bit this branch reports has an audible off / on probe (the rule R5 of 13-new-keys.md)
+// every capability bit this branch reports has an audible off / on probe
 
 TEST (fx_every_new_capability_bit_has_an_audible_probe)
 {
@@ -1602,7 +1602,7 @@ TEST (fx_reverb_arena_topology_switch_leaves_no_stale_bleed)
     }
 }
 
-// docs/engine-spec/06-effects.md section 1: the drive of the distortion is reached across the control period (linear), never stepped; the ADAA state of the types that carry it stays right: the
+// the drive of the distortion is reached across the control period (linear), never stepped; the ADAA state of the types that carry it stays right: the
 // settled output after the ramp equals an instance that ran the new drive from the start (types without a DC blocker: the state is the last input and its integral, both re-made for a new gain).
 TEST (fx_distortion_drive_ramps_across_the_period)
 {

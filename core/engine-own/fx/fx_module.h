@@ -68,7 +68,7 @@ private:
 constexpr int kNumFxModules = 13;
 
 /** A module reads its keys from `base` / `delta`: for instance 0 the engine's arrays, for a pool slot an array that holds the plain values of the source keys
-    (docs/engine-spec/06 section 12). */
+. */
 inline float fxValue (const float* base, const float* delta, int idx) noexcept
 {
     if (idx < 0)
@@ -95,7 +95,7 @@ public:
     virtual void run (float* l, float* r, int n) noexcept = 0;
     /** Advances what runs on its own (the LFO phase) by n samples without processing audio: the module is skipped while its input is silent and its tail is gone (tier low). */
     virtual void idleAdvance (int /*n*/) noexcept {}
-    /** Latency in frames of the chain rate, a function of the configuration only (document 06 section 11). */
+    /** Latency in frames of the chain rate, a function of the configuration only. */
     virtual int latency() const noexcept { return 0; }
     /** false: the host is not told about this module's latency (limiter with limit_latency_comp off); the signal is delayed all the same. */
     virtual bool latencyReported() const noexcept { return true; }

@@ -1,4 +1,4 @@
-// SynthyBoy - core/serum-import: the importer for a .SerumPreset (13-new-keys.md 4.26).
+// SynthyBoy - core/serum-import: the importer for a .SerumPreset.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
@@ -508,7 +508,7 @@ void Importer::macro (int i)
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------------
-// GROUPA2 (WP-07): the voice panel, VoicePanel0 -> voicectl.* (13-new-keys.md 4.30, A379)
+// GROUPA2 (WP-07): the voice panel, VoicePanel0 -> voicectl.*
 // ---------------------------------------------------------------------------------------------------------------------------------------
 void Importer::voicePanel (bool resetAll)
 {

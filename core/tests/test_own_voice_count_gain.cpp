@@ -70,7 +70,7 @@ Quality profileQuality (const char* text)
     return q;
 }
 
-/** The test patch of the spec: a sine, no filter, instant attack, full sustain, 50 ms release, no velocity tracking, 16 voices, no effects. */
+/** The reference test patch: a sine, no filter, instant attack, full sustain, 50 ms release, no velocity tracking, 16 voices, no effects. */
 ParamValues testPatch()
 {
     ParamValues v = ParamValues::defaults();

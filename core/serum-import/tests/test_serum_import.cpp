@@ -513,7 +513,7 @@ TEST (serum_effect_racks_become_pool_slots_in_order)
     CHECK_EQ (destIdx, fxInstanceKeys (pool0[1].index).p[wetNumber]);
 }
 
-// REFCOMPARE round 3 (13-new-keys.md 4.48): the effect laws measured on the real Serum 2.1.5 (A508 .. A513)
+// REFCOMPARE round 3: the effect laws measured on the real Serum 2.1.5 (A508 .. A513)
 namespace
 {
 /** One effect module in rack 0 (plainParams `pp`, Serum type code `type`) imported; returns the plain value of our key `key` in its pool slot (-9999 when the key is not one of the type's). */

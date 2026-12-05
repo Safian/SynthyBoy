@@ -1,5 +1,5 @@
 // SynthyBoy - own engine tests: the sample, granular, spectral and multisample oscillator types, user wavetables, the warps Remap / Odd-Even / Filter, the
-// spectral morph and the memory of the wavetable bank (docs/engine-spec/07 section 8, vectors S1 .. S5, and 02 section 13).
+// spectral morph and the memory of the wavetable bank (vectors S1 .. S5).
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include <cstring>
@@ -989,7 +989,6 @@ TEST (own_osc_xy_control_every_granular_axis)
         return r.render (69, 1.0, 1.0).l;
     };
 
-    // docs/engine-spec/07-sample-granular-spectral.md line 128:
     // "axis 0 = None: the knobs act" (Y value is ignored: renders with y=10 and y=90 must be identical)
     const auto none10 = run (0.0f, 10.0f), none90 = run (0.0f, 90.0f);
     CHECK (! buffersDiffer (none10, none90));
@@ -1000,7 +999,6 @@ TEST (own_osc_xy_control_every_granular_axis)
     std::printf ("    granular harness reproducibility: %s\n", reproducible ? "bit-identical" : "differs");
     CHECK (reproducible);
 
-    // docs/engine-spec/07-sample-granular-spectral.md lines 132-138:
     // 132: "1 Level | output gain of the type = y (0 mutes)"
     // 134: "4 Density | 0.1 * 10^(4 y) grains per second (0.1 .. 1000 Hz)"
     // 135: "5 Grain Length | 4000^y ms (1 ms .. 4 s)"
@@ -1043,7 +1041,6 @@ TEST (own_osc_xy_control_every_spectral_axis)
         return r.render (69, 1.0, 1.0).l;
     };
 
-    // docs/engine-spec/07-sample-granular-spectral.md line 128:
     // "axis 0 = None: the knobs act" (Y value is ignored: renders with y=10 and y=90 must be identical)
     const auto none10 = run (0.0f, 10.0f), none90 = run (0.0f, 90.0f);
     CHECK (! buffersDiffer (none10, none90));
@@ -1054,7 +1051,6 @@ TEST (own_osc_xy_control_every_spectral_axis)
     std::printf ("    spectral harness reproducibility: %s\n", reproducible ? "bit-identical" : "differs");
     CHECK (reproducible);
 
-    // docs/engine-spec/07-sample-granular-spectral.md lines 142-146:
     // 142: "1 Level | output gain = y (times the trim of 7a.1)"
     // 146: "6 Freq Lo / 7 Freq Hi | the low / high band edge = 20 * 1000^y Hz (20 Hz .. 20 kHz)"
     // Axes 2, 3 (Warp 1/2) and 4, 5 (Spec Flt Cutoff / Wet/Dry) do not alter the render with default
@@ -1271,7 +1267,6 @@ TEST (own_osc_xy_control_spectral_filter_axes)
     std::printf ("    spectral filter harness reproducibility: %s\n", reproducible ? "bit-identical" : "differs");
     CHECK (reproducible);
 
-    // docs/engine-spec/07-sample-granular-spectral.md lines 144-145:
     // 144: "4 Spec Flt Cutoff | the spectral filter's shift (cut) = 2 y - 1"
     // 145: "5 Spec Flt Wet/Dry | the spectral filter's mix = y"
     for (int axis : { 4, 5 })

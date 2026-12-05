@@ -19,7 +19,7 @@ namespace own
 {
 /** The custom shape `cs` at u (0 .. 1). `src` holds the source values by source id (the voice's array: 0 .. 1, the LFOs as 0.5 + 0.5 value); a shape without point
     modulation ignores it. `scratch` is the working copy of the points. The points that follow a source move by amount * source (y clamped to 0 .. 1, x between the
-    neighbours, the end points keep x): 13-new-keys.md A45. */
+    neighbours, the end points keep x). */
 inline float evaluateCustomShape (const CompiledShape& cs, const float* src, shapes::ShapeData& scratch, float u) noexcept
 {
     if (!cs.anyMod || src == nullptr)

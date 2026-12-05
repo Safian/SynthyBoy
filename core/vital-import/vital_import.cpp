@@ -1228,7 +1228,7 @@ ImportStatus importPresetImpl (Ctx& c, const void* data, size_t size, const char
             want = fromFile (row, x, std::strcmp (pinfo.key, "master.portamento.time") == 0, unmappable);
             if (unmappable) { remapped = true; reason = Reason::enumRemapped; }
         }
-        // Choice lists that got values appended (13-new-keys.md section 3): a Vital file only knows the original range, so
+        // Choice lists that got values appended: a Vital file only knows the original range, so
         // an out-of-range index must clamp to the original last entry, never land on a new Serum-only entry.
         bool legacyCapped = false;
         if (const int legacyMax = legacyChoiceMax (pinfo.key); legacyMax >= 0 && want > legacyMax && ! unmappable)

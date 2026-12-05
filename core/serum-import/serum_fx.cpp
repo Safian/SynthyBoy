@@ -1,4 +1,4 @@
-// SynthyBoy - core/serum-import: effect racks, modulation matrix, curves and the final sweep of the Serum 2 importer (13-new-keys.md 4.26).
+// SynthyBoy - core/serum-import: effect racks, modulation matrix, curves and the final sweep of the Serum 2 importer.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include <algorithm>
@@ -264,7 +264,7 @@ void Importer::fxEntry (int rack, int index, int node, const std::string& path)
     std::map<std::string, int> seen;
     const auto find = [&] (const char* name) { return get (pp, name); };
     const auto fileOrZero = [&] (const char* name) { const int n = find (name); return n >= 0 && isNumber (n) ? num (n) : 0.0; };
-    // the bands of the Serum EQ (A508, 13-new-keys.md 4.48): the left band (Shelf | Peak | High pass) is our low band, the right band (Shelf | Peak | Low pass) our high band; a band set to Peak
+    // the bands of the Serum EQ (A508): the left band (Shelf | Peak | High pass) is our low band, the right band (Shelf | Peak | Low pass) our high band; a band set to Peak
     // takes the mid band (the first peak) or the second peak band eq.mid2 (the second). The engine runs the EQ law of Serum (eq.law = Serum): RBJ biquads, the Q laws of the plug-in.
     std::string eqGroup[2];
     int eqType[2] = { 0, 0 };
@@ -392,7 +392,7 @@ void Importer::fxEntry (int rack, int index, int node, const std::string& path)
                 consume (v);
             }
         });
-    // A508 (13-new-keys.md 4.48): a Serum file stores only the parameters that differ from the defaults of the module, so a parameter that is not in the file has the Serum default, not ours
+    // A508: a Serum file stores only the parameters that differ from the defaults of the module, so a parameter that is not in the file has the Serum default, not ours
     // (measured on the real plug-in 2.1.5: tools/ref-compare/findef.py renders the module with the parameter absent and with candidate values and takes the value that gives the same render)
     for (size_t r = 0; r < count; ++r)
     {
@@ -408,7 +408,7 @@ void Importer::fxEntry (int rack, int index, int node, const std::string& path)
                                      && isText (find ("kParamType")) && (str (find ("kParamType")) == "kSpace" || str (find ("kParamType")) == "kAbyss");
         put (networkFeedback ? "reverb.feedback" : rule.key, networkFeedback ? rule.serumDefault : convert (rule, rule.serumDefault), nullptr);
     }
-    // A510 (13-new-keys.md 4.48): the delay time of Serum with BeatSync on (the default of the module): the file value 0 .. 0.34 is a position on a scale of note values, not a time (measured on the
+    // A510: the delay time of Serum with BeatSync on (the default of the module): the file value 0 .. 0.34 is a position on a scale of note values, not a time (measured on the
     // plug-in: the onset of the echo of a delay at 100 % wet, 120 BPM); the steps are 15.5 ms, 57.6 ms, 1/16, 1/8, 1/4, 1/2, 1 bar and 2 bars. The divisions of ours follow the tempo of the host like
     // Serum does; the two short steps and the zero have no division in ours and take the time in milliseconds
     if (type == kFxTypeDelay)
@@ -442,7 +442,7 @@ void Importer::fxEntry (int rack, int index, int node, const std::string& path)
             }
         }
     }
-    // A513 (13-new-keys.md 4.48): the decay of the Serum reverbs (measured: the energy decay of the wet signal of an impulse, T60 by the slope between -4 and -25 dB): Plate follows the SIZE knob (0.36 s up to
+    // A513: the decay of the Serum reverbs (measured: the energy decay of the wet signal of an impulse, T60 by the slope between -4 and -25 dB): Plate follows the SIZE knob (0.36 s up to
     // size 8, 1.0 s at 20, 2.2 s at 30, 4.6 s at 40, 8.4 s at 50, 11 s at 70, 12 s from 80; FEEDBACK has no effect), Hall is 3.2 s whatever the size, Vintage follows VintageScale (0.93 s at 0, 2.0 s at 50,
     // 3.9 s at 100); Space and Abyss keep their feedback. The earlier mapping took the FEEDBACK knob of the Plate for the decay (0.12 s at its default)
     if (type == kFxTypeReverb)
@@ -467,7 +467,7 @@ void Importer::fxEntry (int rack, int index, int node, const std::string& path)
         }
         if (seconds > 0.0) put ("reverb.decay", seconds * 1000.0, nullptr);
     }
-    // A509 (13-new-keys.md 4.48): the wet signal of a Serum module has another level than ours (measured, tools/ref-compare: a C3 saw at 100 % wet, Serum minus ours); the dry signal
+    // A509: the wet signal of a Serum module has another level than ours (measured, tools/ref-compare: a C3 saw at 100 % wet, Serum minus ours); the dry signal
     // stays at unity: the mix and the level of our module are remapped so that dry * (1 - w) + wet * w * r comes out of it (L = (1 - w) + w r, mix = w r / L, level + 20 log10 L). The distortion
     // also takes its drive from the measured law of the mode (the harmonic shapes of the modes follow ours, the drive scale does not)
     {
@@ -527,11 +527,11 @@ void Importer::fxEntry (int rack, int index, int node, const std::string& path)
             put (levelRule->key, levelDb + extraDb, nullptr);
         }
     }
-    // A518 (13-new-keys.md 4.49): the convolution of Serum 2.1.5 (measured on the real plug-in with the impulse files of the library): the impulse is normalised to the peak 1 and then multiplied by
+    // A518: the convolution of Serum 2.1.5 (measured on the real plug-in with the impulse files of the library): the impulse is normalised to the peak 1 and then multiplied by
     // IR GAIN (the knob is -34 .. +6 dB, default -18 dB), the DECAY is the T60 of an exponential envelope, the SIZE stretches the impulse by SIZE / 100: the engine runs the law convolve.law = Serum
     if (type == kFxTypeConvolve)
         put ("convolve.law", 1, nullptr);
-    // A511 (13-new-keys.md 4.48): the multiband mode of the Serum compressor (measured on a sine in a band and on a saw): three bands (the crossovers of the module), each with a threshold (the UD knob 0 .. 200:
+    // A511: the multiband mode of the Serum compressor (measured on a sine in a band and on a saw): three bands (the crossovers of the module), each with a threshold (the UD knob 0 .. 200:
     // the knee is the peak ceiling -51 / -33.6 / -20.3 / -7.9 dB at 0 / 50 / 100 / 150, +0.25 dB per step beyond; the global THRESH shifts all the knees: +9 dB at 0.42, 0 at 0.5, -15 at 0.6, -28 at 0.7, -41 at 0.8,
     // no compression above +20 dB under 0.3), a ratio knob 0 .. 1 that goes from 1:1 to the global RATIO (the amplitude exponent is r ^ 0.9 (1 - 1 / R), at most 0.8, 0.78 for the limit detent: the slopes above the knee 0.93 / 0.64 /
     // 0.28 at 0.1 / 0.5 / 1 for R = 4) and a gain after the compression; the makeup of the module comes on top of the gains. The global threshold and ratio do not compress by themselves in this mode

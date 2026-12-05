@@ -36,7 +36,7 @@ Key 61, 1608 MHz, core 3, tier `low`, Acid Saw Reso 8 notes, 16 identical instan
 | Delay | hq on, same styles | [m-037](../measurements/README.md#m-037) (summary [m-008](../measurements/README.md#m-008)) |
 | Distortion | type 0 .. 13, no filter | [m-038](../measurements/README.md#m-038) |
 | Distortion | type 0 .. 13, filter Pre (Post: not measured, uses Pre figure) | [m-039](../measurements/README.md#m-039) |
-| EQ | law earlier engine / wavetable-synth with second mid band (without: not measured, uses same) | [m-040](../measurements/README.md#m-040) |
+| EQ | SVF shelf law / RBJ law with second mid band (without: not measured, uses same) | [m-040](../measurements/README.md#m-040) |
 | FX filter | model 0 .. 26 | [m-041](../measurements/README.md#m-041) |
 | Utility | mono bass on (off: not measured, uses same) | [m-042](../measurements/README.md#m-042) |
 | Reverb, Hyper / Dimension, Bode, Convolve | not measured on the device | 20.00 % placeholder (twice the dearest measured) |
@@ -58,7 +58,7 @@ Key 61, 1608 MHz, core 3, tier `low`, Acid Saw Reso 8 notes, 16 identical instan
 | Compressor, Multiband Limit | 453 749 | 210 421 | 0.46 |
 | Compressor, Multiband Compress / a wavetable synth | 184 282 / 215 129 | 160 122 / 188 281 | 0.87 / 0.88 |
 | Delay, cubic / hq | 38 386 / 83 442 | 33 523 / 37 106 | 0.87 / 0.44 |
-| EQ, law earlier engine / law a wavetable synth, 4 bands | 50 005 / 43 362 | 39 650 / 34 378 | 0.79 / 0.79 |
+| EQ, SVF shelf law / RBJ law, 4 bands | 50 005 / 43 362 | 39 650 / 34 378 | 0.79 / 0.79 |
 | Distortion, type 0 / 0 with the filter / 9 with the filter / 6 / 3 | 67 271 / 84 192 / 82 884 / 70 088 / 55 059 | 43 799 / 59 280 / 48 353 / 44 999 / 37 695 | 0.65 / 0.70 / 0.58 / 0.64 / 0.68 |
 | Distortion type 0, 2x oversampled | 162 699 | 117 396 | 0.72 |
 | Phaser (fast, moving LFO) / Chorus / Flanger | 76 873 / 236 318 / 33 470 | 71 034 / 235 658 / 33 141 | 0.92 / 1.00 / 0.99 |

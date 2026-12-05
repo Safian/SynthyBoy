@@ -18,7 +18,7 @@ from pathlib import Path
 COPYRIGHT = "Copyright (C) 2026 Safian Szabolcs"
 SPDX = "SPDX-License-Identifier: AGPL-3.0-or-later"
 SUFFIXES = (".h", ".cpp", ".inc", ".py", ".sh", ".cmake")
-SKIP = ("core/vital-import/", "core/serum-import/", "skin/", "docs/engine-spec/", "content/", "scripts/xl-ui-test/", "tools/xl-commit-shim/",
+SKIP = ("core/vital-import/", "core/serum-import/", "skin/", "content/", "scripts/xl-ui-test/", "tools/xl-commit-shim/",
         ".agents/skills/mpc-open-screen/")
 
 

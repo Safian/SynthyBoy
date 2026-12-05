@@ -73,7 +73,7 @@ inline const char* shownLabel (const char* key) noexcept
     }
 }
 
-/** The names of the styles of the eight classic filter models (0 Analog, 1 Dirty, 2 Ladder, 3 Digital, 4 Diode, 5 Formant, 6 Comb, 7 Phaser) by what each style DOES (docs/engine-spec/05-filters.md section 13: nothing is invented, a name is
+/** The names of the styles of the eight classic filter models (0 Analog, 1 Dirty, 2 Ladder, 3 Digital, 4 Diode, 5 Formant, 6 Comb, 7 Phaser) by what each style DOES (nothing is invented, a name is
     the documented behaviour in a few words); every name is at most 16 characters so that it fits the style stepper and the list. The array has as many names as the model has styles. nullptr for the Serum-collection models 8 .. 26: their
     names are the engine's own (real type names such as "MG Low 12") and are used as they are. */
 inline const char* const* filterStyleNames (int model) noexcept

@@ -26,7 +26,7 @@ inline float lfoShape (int shape, float p, uint32_t stepSeed) noexcept
         case 5: return p < 0.25f ? 1.0f : -1.0f;                                // pulse 25 %
         case 6: return 2.0f * ffloor (p * 4.0f) / 3.0f - 1.0f;             // 4 steps up
         case 7: return 1.0f - 2.0f * ffloor (p * 4.0f) / 3.0f;             // 4 steps down
-        case 8: // eight fixed levels over eighths of a cycle (docs/engine-spec/03-envelopes-lfos.md 3.2)
+        case 8: // eight fixed levels over eighths of a cycle
         {
             static constexpr float kBipolar[8] = {
                 2.0f * 0.2f - 1.0f, 2.0f * 0.9f - 1.0f, 2.0f * 0.5f - 1.0f, 2.0f * 1.0f - 1.0f,
@@ -42,7 +42,7 @@ inline float lfoShape (int shape, float p, uint32_t stepSeed) noexcept
     }
 }
 
-/** The rate in Hz of an LFO or random LFO from its sync mode (docs/engine-spec/03-envelopes-lfos.md 2): 0 free, 1 tempo, 2 dotted, 3 triplet, 4 key follow. */
+/** The rate in Hz of an LFO or random LFO from its sync mode: 0 free, 1 tempo, 2 dotted, 3 triplet, 4 key follow. */
 inline float lfoRateHz (int sync, float rateHz, int division, double bpm, float concertA, float keyNote, float keyTranspose, float keyTuneCents) noexcept
 {
     // Exact IEEE-754 power-of-two reciprocals of { 0, 128 .. 0.0625 }: bit-identical to dividing by kBeats without FP divide.
@@ -58,7 +58,7 @@ inline float lfoRateHz (int sync, float rateHz, int division, double bpm, float 
     return (bps * invB) * (sync == 2 ? 1.0f / 1.5f : (sync == 3 ? 1.5f : 1.0f));
 }
 
-/** Swing (document 03, 3.3): the cycle is four pairs of slots; inside a pair the boundary between the two halves moves from 1/2 to 1/2 + sw / 4. */
+/** Swing: the cycle is four pairs of slots; inside a pair the boundary between the two halves moves from 1/2 to 1/2 + sw / 4. */
 inline float lfoSwing (float u, float sw) noexcept
 {
     if (!(sw > 0.0f))
@@ -71,7 +71,7 @@ inline float lfoSwing (float u, float sw) noexcept
     return (k + w2) * 0.25f;
 }
 
-/** The running offset of an LFO in its sync type (document 03, 3.4): 0 retrigger, 1 free-run (the clock decides, see Voice), 2 envelope,
+/** The running offset of an LFO in its sync type: 0 retrigger, 1 free-run (the clock decides, see Voice), 2 envelope,
     3 sustain envelope, 4 loop at point, 5 loop and hold. `position()` is the position on the cycle that the shape is read at (before swing and direction). */
 struct LfoCore
 {

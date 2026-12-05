@@ -164,7 +164,7 @@ public:
 private:
     bool storeParamAt (int i, float plain) noexcept;   // true when the stored bit pattern changed
     static constexpr int numChannels = 16;
-    static constexpr int kSpareVoices = 4; // the spare voices of the Kill mode (document 01, 3.1)
+    static constexpr int kSpareVoices = 4; // the spare voices of the Kill mode
 
     void handleEvent (const Event& e) noexcept;
     void noteOn (const Event& e) noexcept;
@@ -267,7 +267,7 @@ private:
     std::unique_ptr<spectral::Scratch> spectralScratch;
 
     std::vector<std::unique_ptr<Voice>> voices;
-    float heldSrc[kNumSourceIds] = {};   // the source values of the voice the global modulation read last (the held values while no voice sounds, document 04, 3.1)
+    float heldSrc[kNumSourceIds] = {};   // the source values of the voice the global modulation read last
     bool heldSrcValid = false;
     uint64_t sustainPendingMask = 0;
     std::vector<float> base;       // snapshot of all parameters for the block
@@ -323,7 +323,7 @@ private:
     unsigned spectralOscMaskOf (const float* plain, size_t count) const noexcept;   // the same for the plain values of a state that is not applied yet
     unsigned morphSpectrumMaskOfParams (const float* plain = nullptr, size_t count = 0) const noexcept;
     void ensureUserSpectraIfNeeded (const std::shared_ptr<const ContentSet>& set) const noexcept;
-    IntDelay dlVoices, dlBusOut[2], dlBusIn[2], dlMainOut, dlDirect;  // latency compensation (document 06, 11)
+    IntDelay dlVoices, dlBusOut[2], dlBusIn[2], dlMainOut, dlDirect;  // latency compensation
     std::atomic<int> reportedLatency { 0 };
     void clearLatencyDelays() noexcept;
     // Tier low: a stolen voice stops at once and its last output is ramped to zero on the buses it fed (a few ms), by the engine, so the voice costs nothing after the steal

@@ -32,7 +32,7 @@ enum class Conv : uint8_t
     curveDecay,   // Serum envelope decay / release curve 0 .. 100 -> env#.decay_curve / release_curve: the same, measured
     detuneLaw,    // Serum unison detune 0 .. 1 -> osc#.unison.detune: 100 * in ^ 1.25 (outer voices 200 * in ^ 1.25 cents with the range of 2 semitones; measured against Serum 2.1.5)
     cubicPercent, // Serum bus send 0 .. 100 % -> 100 * (in / 100) ^ 3: the measured send law of the real Serum 2.1.5 (a send of 50 % adds 1 dB, not 3.5 dB)
-    sizeLog,      // Serum convolve SIZE 10 .. 1000 (%) -> convolve.size 0 .. 100: 50 + 50 log10 (in / 100), the factor 0.1 .. 10 of convolve.law = Serum (13-new-keys.md 4.49)
+    sizeLog,      // Serum convolve SIZE 10 .. 1000 (%) -> convolve.size 0 .. 100: 50 + 50 log10 (in / 100), the factor 0.1 .. 10 of convolve.law = Serum
     compThresh    // Serum compressor threshold 0 .. 1 -> dB: the measured peak ceiling (tools/ref-compare/compthr2.py): +12 dB at the top of the range, -120 dB at 1
 };
 
@@ -68,7 +68,7 @@ double filterDriveLevelDb (const std::string& type, double drive, double reso) n
 
 double filterDriveMakeupDb (double v) noexcept;
 
-/** A509 (13-new-keys.md 4.48): the effect laws measured against Serum 2.1.5 (tools/ref-compare). The distortion of a Serum mode and drive (0 .. 100): our drive in dB
+/** A509: the effect laws measured against Serum 2.1.5 (tools/ref-compare). The distortion of a Serum mode and drive (0 .. 100): our drive in dB
     and the gain (dB, Serum minus ours) of the wet signal; false for a mode the table does not know. */
 bool fxDistortionLaw (const std::string& mode, double serumDrive, double& ourDrive, double& wetGainDb) noexcept;
 /** The gain (dB, Serum minus ours) of the wet signal of a module type (kFxType*) at 100 % wet; the wet gain of the Hyper module by its unison count. */

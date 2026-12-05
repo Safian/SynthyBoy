@@ -1,4 +1,4 @@
-// SynthyBoy - own engine: the per period coefficients of the noise source (noise.pitch and noise.filter, docs/engine-spec/02 section 10) and their cache, and the noise colour
+// SynthyBoy - own engine: the per period coefficients of the noise source (noise.pitch and noise.filter) and their cache, and the noise colour
 // generator with its per sample rate constants (original code).
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later

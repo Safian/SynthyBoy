@@ -28,13 +28,13 @@ namespace synthyboy
 {
 namespace own
 {
-/** The soft limit inside the feedback loops (document 06): hardtanh with a knee at 1/8 of the range. */
+/** The soft limit inside the feedback loops: hardtanh with a knee at 1/8 of the range. */
 inline float loopLimit (float v) noexcept
 {
     return 8.0f * std::clamp (v * 0.125f, -1.0f, 1.0f);
 }
 
-/** The loop filter of the delay type effects (document 06, 3): a band pass in the feedback path, a low pass at the upper corner minus a low pass at the lower one, with the
+/** The loop filter of the delay type effects: a band pass in the feedback path, a low pass at the upper corner minus a low pass at the lower one, with the
     compensation gain f_lo / f_hi + 1. */
 struct LoopBand
 {
@@ -290,7 +290,7 @@ public:
         d2Ramp.set (p.delay2);
     }
     void setPhase (float ph) noexcept { phase = ph - ffloor (ph); }
-    /** `voices` pairs of two delay lines (A with delay 1, B with delay 2), each with a left and a right side (document 06, 2). */
+    /** `voices` pairs of two delay lines (A with delay 1, B with delay 2), each with a left and a right side. */
     void process (float* l, float* r, int n, int t0 = 0, int period = 0) noexcept
     {
         const bool rampMix = mixDryRamp.active (period) || mixWetRamp.active (period);
@@ -640,7 +640,7 @@ private:
     float phase = 0.0f;
 };
 
-/** The flanger of document 06, 7 (the intended design): a stereo feedback delay whose time follows a triangle LFO around the note `center`. */
+/** The flanger (the intended design): a stereo feedback delay whose time follows a triangle LFO around the note `center`. */
 class Flanger
 {
 public:
@@ -788,7 +788,7 @@ public:
         depthRamp.set (p.depthSemis);
     }
     void setPhase (float ph) noexcept { phase = ph - ffloor (ph); }
-    /** The phaser of document 06, 8: the twelve stage all-pass filter of document 05, 7 (taps after 4, 8 and 12 stages by the blend), fed with a cutoff that follows a
+    /** The phaser: the twelve stage all-pass filter (taps after 4, 8 and 12 stages by the blend), fed with a cutoff that follows a
         triangle LFO (the right channel offset by the phase offset), a band passed feedback with tanh, output (x + all-pass) / 2, linear dry / wet. */
     void process (float* l, float* r, int n, int t0 = 0, int period = 0) noexcept
     {
@@ -937,7 +937,7 @@ public:
                 bpB[c] = flushDenormal (bpB[c] + c1 * (bpA[c] - bpB[c]));
                 fb[c] = flushDenormal (fastMode ? fastmath::tanh (fbkNow * (bpA[c] - bpB[c])) : std::tanh (fbkNow * (bpA[c] - bpB[c])));
                 const float wet = 0.5f * (dry + ap);
-                io[c][i] = dry * dryNow + wet * mixNow; // linear crossfade (document 06, section 1)
+                io[c][i] = dry * dryNow + wet * mixNow; // linear crossfade
             }
         }
     }
@@ -976,11 +976,11 @@ public:
         primed = false;
         mixRamp.reset();
     }
-    /** The drive of the new control period: it is reached at the end of the period (process (): linear across it, nothing is stepped, docs/engine-spec/06-effects.md section 1), the
+    /** The drive of the new control period: it is reached at the end of the period (process (): linear across it, nothing is stepped), the
         period before it is where the ramp starts. The first set () after a reset () has no period before: no ramp. */
     void set (const Params& np) noexcept
     {
-        if (np.type != p.type) // switching the type clears the state (docs/engine-spec/06-effects.md section 4)
+        if (np.type != p.type) // switching the type clears the state
             adaaState[0] = adaaState[1] = adaa::State();
         if (np.os2 != p.os2)
         {
@@ -1011,7 +1011,7 @@ public:
         aaOn = (synthyboy::aa::off() & synthyboy::aa::kDistortion) == 0; // the test and benchmark switch, read once per call
         // what a call needs that does not change from sample to sample: the filter coefficients (the cutoff's tan and the reciprocal of the section, only when the filter is in the chain), the
         // blend, the ramp, the DC blocker coefficient (only the types that have one)
-        const float rq = clamp01 (p.resonance); // document 06: Q = 0.5 + 15.5 r^3, the SVF damping k = R = 1 / Q
+        const float rq = clamp01 (p.resonance); // Q = 0.5 + 15.5 r^3, the SVF damping k = R = 1 / Q
         const float k = 1.0f / (0.5f + 15.5f * rq * rq * rq);
         Svf::Coef co = { 0.0f, 0.0f, 0.0f };
         if (p.order != 0)
@@ -1183,7 +1183,7 @@ private:
     template <int T>
     float shape (int c, float x, float g, float u, float d) noexcept
     {
-        // v = x * drive; the laws of docs/engine-spec/06-effects.md section 4
+        // v = x * drive
         const int type = T >= 0 ? T : p.type;
         const float v = x * g;
         auto th = [this] (float a) { return fast ? fastmath::tanh (a) : std::tanh (a); };

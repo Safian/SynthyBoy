@@ -344,11 +344,11 @@ TEST (ownv_poly_legato_continues_the_envelope)
 }
 
 // ------------------------------------------------------------------------------------------------------------------------------------
-// LFO sync types, swing, stereo, slot rise / fall / delay, amount destinations, stereo source (document 03 and 04)
+// LFO sync types, swing, stereo, slot rise / fall / delay, amount destinations, stereo source
 
 namespace
 {
-/** LFO 1 on the pan of the sine oscillator (+25 %, document 03 L1): the left peak gives the pan control, 2 * pan = the LFO value. */
+/** LFO 1 on the pan of the sine oscillator (+25 %): the left peak gives the pan control, 2 * pan = the LFO value. */
 struct PanProbe
 {
     sbtest::Rendered out;
@@ -734,7 +734,7 @@ TEST (ownv_voice_control_targets_are_pan_detune_only)
 }
 
 // ------------------------------------------------------------------------------------------------------------------------------------
-// filters: the vectors F1 .. F7 of document 05, clean mode, the shelving style, the formant tract style
+// filters: the vectors F1 .. F7, clean mode, the shelving style, the formant tract style
 
 namespace
 {
@@ -839,7 +839,7 @@ TEST (ownv_shelving_style_is_the_identity_and_formant_tract_style_sounds)
 }
 
 // ------------------------------------------------------------------------------------------------------------------------------------
-// effects: the delay vectors D1 / D2, the flanger of document 06 section 7, the chorus CH1
+// effects: the delay vectors D1 / D2, the flanger, the chorus CH1
 
 namespace
 {
@@ -879,7 +879,7 @@ TEST (ownv_delay_vectors_d1_and_d2)
         set (*e, "delay.mix", 50);
         set (*e, "delay.filter_spread", 100);
         const auto o = run (*e, { sbtest::noteOn (static_cast<int> (0.1 * kSr), 69), sbtest::noteOff (static_cast<int> (0.12 * kSr), 69) }, 2.0);
-        // the spec's numbers (0.812, 0.755, 0.407, 0.197, ...) include the overshoot of about 1.1 that the short burst gets from the output decimator of the
+        // the reference numbers (0.812, 0.755, 0.407, 0.197, ...) include the overshoot of about 1.1 that the short burst gets from the output decimator of the
         // other engine; the ideal values are cos(pi/4) for the dry burst and sin(pi/4) 0.5^k for the echoes
         const double want[7] = { 0.7071, 0.7071, 0.3536, 0.1768, 0.0884, 0.0442, 0.0221 };
         for (int k = 0; k < 7; ++k)
@@ -1070,7 +1070,7 @@ TEST (ownv_bode_shifts_the_frequency_up_by_the_range)
 }
 
 // ------------------------------------------------------------------------------------------------------------------------------------
-// every capability bit this branch reports has an audible off / on probe (the rule R5 of 13-new-keys.md)
+// every capability bit this branch reports has an audible off / on probe
 
 TEST (ownv_every_new_capability_bit_has_an_audible_probe)
 {
@@ -1146,7 +1146,7 @@ TEST (ownv_every_new_capability_bit_has_an_audible_probe)
 
 TEST (ownv_extra_unison_law_gains)
 {
-    // two voices at the same pitch, the stereo spread at 100 %: each voice is only in its own channel with g(2) * total(2.5217) = 0.807 (document 01, 9.6)
+    // two voices at the same pitch, the stereo spread at 100 %: each voice is only in its own channel with g(2) * total(2.5217) = 0.807
     auto line = [&] (float law, float spread)
     {
         auto e = make();

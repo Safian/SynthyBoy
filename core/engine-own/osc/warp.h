@@ -291,7 +291,7 @@ inline bool warpReadsAt2 (int type) noexcept
 }
 
 /** The factor of the host rate that the wavetable is band-limited to before the warps of the oversampled path: 1.0 at 2x (the Nyquist of the 2x stream), at 4x 3.2
-    (docs/engine-spec/02-oscillator.md section 14: what lies between 2.0 and 3.2 folds inside the 4x stream to 0.8 .. 2.0, which the decimator removes) and 2.0 when a
+    (what lies between 2.0 and 3.2 folds inside the 4x stream to 0.8 .. 2.0, which the decimator removes) and 2.0 when a
     sample-domain warp follows the table read or one of the phase warps Flip, Mirror, Pulse is on (warpReadsAt2 ()): it would mix the folded harmonics into the audible band (measured: docs/dsp-knowledge/antialiasing.md, m-117, m-118;
     core/tests/test_own_alias_warp_band.cpp). aa::kBandLimit switched off gives 3.2 for those too (tests and measurements). */
 inline double warpBandLimitFactor (int w0, int w1, bool lowWarp) noexcept

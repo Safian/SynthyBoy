@@ -1,4 +1,4 @@
-// SynthyBoy - own engine: the reverb with its six algorithms (docs/engine-spec/06-effects.md section 9). Original code.
+// SynthyBoy - own engine: the reverb with its six algorithms. Original code.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #pragma once
@@ -43,7 +43,7 @@ struct MixGains
     float apply (float d, float w) const noexcept { return d * dry + w * wet; }
 };
 
-/** Schroeder all-pass of document 06 9.1: `w = in - c z; store w; out = z + c w` with z read `delay` samples back. */
+/** Schroeder all-pass: `w = in - c z; store w; out = z + c w` with z read `delay` samples back. */
 struct AllPassLine
 {
     DelayLine line;
@@ -817,7 +817,7 @@ private:
             y -= fdnALs * lsLp[k];
             hsLp[k] = flushDenormal (hsLp[k]);
             lsLp[k] = flushDenormal (lsLp[k]);
-            side[k < 8 ? 0 : 1] += y; // the output taps the line BEFORE the decay gain (document 06, 9.1): the level does not depend on decay or size
+            side[k < 8 ? 0 : 1] += y; // the output taps the line BEFORE the decay gain: the level does not depend on decay or size
             fdnPtr[k][nextLPos] = flushDenormal (y * fdnGain[k]);
         }
         fdnPos = nextLPos;
@@ -1272,8 +1272,8 @@ private:
     }
 
 public:
-    // output scale calibration of the cores (tuned against the level vectors of document 06, 9.5)
-    static inline float kCoreIn = 0.922f; // the mono input of the cores of 9.4 (calibrated on the live level of the former modern wavetable synth engine, see QUESTIONS.md row 14)
+    // output scale calibration of the cores (tuned against the level vectors)
+    static inline float kCoreIn = 0.922f; // the mono input of the cores of 9.4 (calibrated on a measured live level)
     static inline float kOutFdn = 1.17f, kOutHall = 1.546f, kOutNitrous = 1.5f, kOutBasin = 1.1f, kOutPlate = 1.02f, kOutVintage = 1.08f;
 
 private:

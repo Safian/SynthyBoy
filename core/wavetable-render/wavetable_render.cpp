@@ -1,4 +1,4 @@
-// SynthyBoy - core: clean-room wavetable renderer (Annex A.5).
+// SynthyBoy - core: wavetable renderer (Annex A.5).
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //

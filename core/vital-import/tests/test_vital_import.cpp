@@ -1943,7 +1943,7 @@ TEST (vi_detune_range_midi_track_and_voice_priority_are_imported)
     CHECK_EQ (val (d, "master.voice.steal_priority"), 0.0f);
 }
 
-// Block B21 (13-new-keys.md 4.22): the warp lists grew to 52 entries; an imported Vital choice stays in the eleven modes Vital has
+// Block B21: the warp lists grew to 52 entries; an imported Vital choice stays in the eleven modes Vital has
 TEST (vi_warp_choices_stay_in_the_vital_range)
 {
     for (const char* key : { "osc1.warp.type", "osc2.warp.type", "osc3.warp.type", "osc1.warp2.type", "osc3.warp2.type" })

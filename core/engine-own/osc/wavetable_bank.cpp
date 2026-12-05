@@ -142,7 +142,7 @@ void addPulse (FramePair& f, double duty)
 
 std::vector<FramePair> makeFrames (int choice)
 {
-    // the recipes of docs/engine-spec/02-oscillator.md section 1 (verified there against the reference frames): 64 frames, t = f / 63, harmonics 1 .. 1023
+    // the recipes: 64 frames, t = f / 63, harmonics 1 .. 1023
     std::vector<FramePair> out;
     constexpr int kMorph = 64;
     auto sineB = [] (FramePair& f, int k, double v) { f.s[static_cast<size_t> (k)] += static_cast<float> (v); };

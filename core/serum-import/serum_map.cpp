@@ -38,7 +38,7 @@ constexpr double kNoiseTrim = 1.057;   // the noise samples (10 samples, constan
     static const EnumEntry name##Entries[] = { __VA_ARGS__ };                                       \
     const EnumTable name = { name##Entries, static_cast<int> (sizeof (name##Entries) / sizeof (EnumEntry)), fallback, area }
 
-// warp lists (WT oscillator and the other types). The indices are the ones of osc#.warp.type (13-new-keys.md 4.22). `_OSC` is the first, `_OSC2` the second other oscillator.
+// warp lists (WT oscillator and the other types). The indices are the ones of osc#.warp.type. `_OSC` is the first, `_OSC2` the second other oscillator.
 ENUM (kWarpEnum, 0, "warp",
       { "kNoWarp", 0, X }, { "kSync", 1, X }, { "kQuantize", 3, X }, { "kPWM", 6, C }, { "kBendPos", 12, C }, { "kBendNeg", 13, C }, { "kBendPosNeg", 14, C },
       { "kASYMPos", 15, C }, { "kASYMNeg", 16, C }, { "kASYMPosNeg", 17, C }, { "kFlip", 18, X }, { "kDLM", 19, A },
@@ -148,7 +148,7 @@ const Rule kWt[] = {
 
 const Rule kMulti[] = {
     { "Multi", "kParamRandomPhase", "osc#.random_phase", Conv::lin, 1, 0, X, kNaN, nullptr, "" },
-    // GROUPC WP-13 (A427 .. A434, 13-new-keys.md 4.39): the envelope override, the velocity tracking and the timbre of the multisample block
+    // GROUPC WP-13 (A427 .. A434): the envelope override, the velocity tracking and the timbre of the multisample block
     { "Multi", "kParamEnvOverride", "osc#.multi.override", Conv::boolean, 1, 0, X, kNaN, nullptr, "" },
     { "Multi", "kParamEnvDelay", "osc#.multi.delay", Conv::ms, 1, 0, X, kNaN, nullptr, "" },
     { "Multi", "kParamEnvAttack", "osc#.multi.attack", Conv::ms, 1, 0, X, kNaN, nullptr, "" },
@@ -161,7 +161,7 @@ const Rule kMulti[] = {
     { "Multi", "kParamTimbreShift", "osc#.multi.timbre", Conv::lin, 100, 0, C, kNaN, nullptr, "multisample_timbre_shift_is_minus_one_to_one_assumed" },
 };
 
-// GROUPC WP-11 (A412 .. A418, 13-new-keys.md 4.37): the type specific block of a granular oscillator. Density, grain length and their modes are read in code (serum_voice.cpp).
+// GROUPC WP-11 (A412 .. A418): the type specific block of a granular oscillator. Density, grain length and their modes are read in code (serum_voice.cpp).
 const Rule kGranular[] = {
     { "Granular", "kParamWindowParam", "osc#.gran.window_amount", Conv::lin, 1, 0, X, kNaN, nullptr, "" },
     { "Granular", "kParamWindowSkew", "osc#.gran.window_skew", Conv::lin, 1, 0, X, kNaN, nullptr, "" },
@@ -180,7 +180,7 @@ const Rule kGranular[] = {
     { "Granular", "kParamRandomWarp2", "osc#.gran.rand_warp2", Conv::lin, 1, 0, X, kNaN, nullptr, "" },
 };
 
-// GROUPC WP-12 (A419 .. A426, 13-new-keys.md 4.38): the type specific block of a spectral oscillator (the flex curve, the common block's Position / Manual / Hz offset are read in code)
+// GROUPC WP-12 (A419 .. A426): the type specific block of a spectral oscillator (the flex curve, the common block's Position / Manual / Hz offset are read in code)
 const Rule kSpectral[] = {
     { "Spectral", "kParamFreqLo", "osc#.spec.freq_lo", Conv::lin, 1, 0, X, kNaN, nullptr, "" },
     { "Spectral", "kParamFreqHi", "osc#.spec.freq_hi", Conv::lin, 1, 0, X, kNaN, nullptr, "" },

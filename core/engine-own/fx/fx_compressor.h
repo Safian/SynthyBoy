@@ -1,4 +1,4 @@
-// SynthyBoy - own engine: the multiband compressor (document 06 section 6) with the look-ahead limiter and the peak compressor of classic wavetable synth (document 13-new-keys 4.17, 4.48).
+// SynthyBoy - own engine: the multiband compressor with the look-ahead limiter and the peak compressor of classic wavetable synth.
 // Original code.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later

@@ -4,7 +4,7 @@ What is known for sure about the DSP, real-time code, memory use and the MPC dis
 
 ## How the pages are written
 
-1. **Clean room.** Nothing here comes from the code of other synthesizers or any other product: no code excerpts from third-party synths. Published papers, books, datasheets and standards are used, cited.
+1. **Sources.** Nothing here comes from the code of other synthesizers or any other product: no code excerpts from third-party synths. Published papers, books, datasheets and standards are used, cited.
 2. **Every claim has its evidence**, one of:
    - `measured:` a measurement of ours: where the raw data lives (device files under
      `.hw-local/mpc-perf/` are local to the machine that measured; the numbers are copied here), the

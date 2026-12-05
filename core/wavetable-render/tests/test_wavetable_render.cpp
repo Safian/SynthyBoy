@@ -1,4 +1,4 @@
-// SynthyBoy - tests of the clean-room wavetable renderer (core/wavetable-render).
+// SynthyBoy - tests of the wavetable renderer (core/wavetable-render).
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //

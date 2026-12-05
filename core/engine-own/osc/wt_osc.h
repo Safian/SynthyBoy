@@ -40,7 +40,7 @@ struct OscTick
     int stack = 0, stackRepeat = 0;       // stack style
     float blendShape = 0.0f;
     float spread = 1.0f, blend = 1.0f;    // 0 .. 1
-    int law = 0;                          // unison law: 0 modern wavetable synth, 1 classic wavetable synth (document 01, 9.6)
+    int law = 0;                          // unison law: 0 modern wavetable synth, 1 classic wavetable synth
     int warp[2] = { 0, 0 };
     int warpSrc[2] = { -1, -1 };          // index in the cross list of the modulator of each slot (set by update ())
     float warpAmount[2] = { 0, 0 }, warpPhase[2] = { 0, 0 }, warpSpread[2] = { 0, 0 };
@@ -519,7 +519,7 @@ public:
     }
 
     /** Computes the per voice frequencies, levels and pans of the period that ends now (call once per control period). The layout follows
-        docs/engine-spec/01-voice-management.md 9: voices come in left / right pairs (an odd count has a single centre voice), the pair i is detuned by
+        voices come in left / right pairs (an odd count has a single centre voice), the pair i is detuned by
         P (t, curve) of the outermost range, sharp and flat alternate, amplitudes by the blend law with power normalisation, then the stereo spread. */
     void update (const OscTick& t, double sampleRate, Rng& rng) noexcept
     {
@@ -597,7 +597,7 @@ public:
         }
         if (t.law == 1)
         {
-            // the classic wavetable synth law (document 01, 9.6): a measured gain per voice count, centre and outer gains on the blend axis, the own / other channel gains of the spread
+            // the classic wavetable synth law: a measured gain per voice count, centre and outer gains on the blend axis, the own / other channel gains of the spread
             static const float kG[17] = { 1.0f, 1.0f, 0.3200f, 0.4384f, 0.4260f, 0.4139f, 0.4021f, 0.3907f, 0.3796f, 0.3689f, 0.3584f, 0.3482f, 0.3384f, 0.3288f, 0.3194f, 0.3104f, 0.3016f };
             static const float kCentre[11] = { 1.0000f, 0.9945f, 0.9778f, 0.9501f, 0.9112f, 0.8613f, 0.8003f, 0.7281f, 0.6449f, 0.5506f, 0.4451f };
             static const float kOuter[11] = { 0.0445f, 0.0573f, 0.0948f, 0.1543f, 0.2314f, 0.3200f, 0.4119f, 0.4975f, 0.5653f, 0.6018f, 0.5921f };
@@ -939,7 +939,7 @@ public:
         }
     }
 
-    /** Semitone offset of the stack style (pair index based, document 01, 9.3). */
+    /** Semitone offset of the stack style. */
     static float stackRatioSemis (int style, int pair, int repeat) noexcept
     {
         static constexpr float kPower[8] = { 0.0f, 7.0f, 12.0f, 19.0f, 24.0f, 0.0f, 7.0f, 12.0f };

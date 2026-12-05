@@ -1,4 +1,4 @@
-// SynthyBoy - own engine: spectral morph of a wavetable frame (docs/engine-spec/02-oscillator.md section 7; original code).
+// SynthyBoy - own engine: spectral morph of a wavetable frame (original code).
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #pragma once

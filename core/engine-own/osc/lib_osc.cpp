@@ -23,7 +23,7 @@ namespace own
 {
 namespace
 {
-constexpr float kSpectralGain = 1.957f; // calibrated on vector S4 (-2.90 dB): the library voice is 8.7 dB below the sample level, the vector wants -2.90 (the +14.6 dB of the spec is relative to modern wavetable synth's own wrapper)
+constexpr float kSpectralGain = 1.957f; // calibrated on vector S4 (-2.90 dB): the library voice is 8.7 dB below the sample level, the vector wants -2.90
 constexpr float kGranularGain = 1.0f; // S4: -1.52 dB measured against the vector -1.49 dB
 constexpr int kFirstSpectralWarp = 76, kLastSpectralWarp = 98;
 
@@ -416,7 +416,7 @@ void LibOsc::update (const OscTick& t, const LibParams& p, const ContentSet* con
     const ContentSet::Sample* smp = content != nullptr && oscIndex >= 0 && oscIndex < 4 ? &content->sample[oscIndex] : nullptr;
     const bool haveSample = smp != nullptr && smp->valid;
     const int type = cur;
-    // ---- the X|Y control: the Y value takes over the parameter of the axis (docs/engine-spec/07 7a.2)
+    // ---- the X|Y control: the Y value takes over the parameter of the axis
     float yLevel = 1.0f;
     {
         const bool gr = type == kOscTypeGranular, sp = type == kOscTypeSpectral;
@@ -558,7 +558,7 @@ void LibOsc::update (const OscTick& t, const LibParams& p, const ContentSet* con
         sumSq += w[u] * w[u];
     }
     const float norm = 1.0f / std::sqrt (std::max (sumSq, 1.0e-9f));
-    // the spectral voice's raw level depends on the rate it runs at; the spec's factor 5.3703 is for 96 kHz, the level target is the 2x value (docs/engine-spec/07 7a.1):
+    // the spectral voice's raw level depends on the rate it runs at; the factor 5.3703 is for 96 kHz, the level target is the 2x value:
     // 0.2601 RMS at 48 kHz and 0.0948 at 96 kHz fit raw ~ rate^-1.457, so the factor for the host rate is kSpectralGain * (rate / 48 kHz)^1.457
     const float spectralGain = spectralGain_;   // (made in prepare (): a power per control period and oscillator was a library call each)
     const float typeGain = type == kOscTypeGranular ? kGranularGain : (type == kOscTypeSpectral ? spectralGain : 1.0f);

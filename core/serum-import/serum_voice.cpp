@@ -1,4 +1,4 @@
-// SynthyBoy - core/serum-import: oscillators, noise, sub, routing, filters, envelopes and LFOs of a Serum 2 preset (13-new-keys.md 4.26).
+// SynthyBoy - core/serum-import: oscillators, noise, sub, routing, filters, envelopes and LFOs of a Serum 2 preset.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include <algorithm>
@@ -175,13 +175,13 @@ void Importer::oscillator (int i)
 
     {
         // the unison of Serum 2.1.5: the level of the centre and the outer voices by blend and voice count, the stereo spread and the evenly spaced voices are the engine's Serum law
-        // (oscN.unison.law, 13-new-keys.md 4.47); the detune of the voices is linear (no Vital curve)
+        // (oscN.unison.law); the detune of the voices is linear (no Vital curve)
         store (key ("unison.law"), 1);
         store (key ("unison.detune_curve"), 0);
     }
 
     {
-        // A517 (13-new-keys.md 4.48): a sample, a granular and a spectral oscillator of ours plays quieter than the Serum one at the same volume (controlled experiments: the same sample in both, C3, the
+        // A517: a sample, a granular and a spectral oscillator of ours plays quieter than the Serum one at the same volume (controlled experiments: the same sample in both, C3, the
         // default volume: -3.0 dB for 8 of 8 samples of the sample oscillator, -4.9 dB median for the granular one (-4.6 .. -5.2 for 6 of 8), -14.6 dB median for the spectral one (-12.0 .. -18.3, a constant of the engine: it does not fit the
         // range of the level); the multisample instrument has its own trim in the zones). The level of the oscillator is raised by it as far as its range goes (100 %)
         if (kind >= 2)
