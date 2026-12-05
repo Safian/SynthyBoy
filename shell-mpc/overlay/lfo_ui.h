@@ -3135,6 +3135,8 @@ private:
             return paramOf ("sync");   // the HZ / BPM / KEY row is the member: a knob step moves the selection (the sync values: Free, Tempo, dotted, triplet, Key follow)
         if (id == kRise && freeRun())
             return -1;
+        if (id == kSmoothTime && ! smoothOn_)
+            return -1;
         if (id < 0)
             return -1;
         for (const Item& it : items_)

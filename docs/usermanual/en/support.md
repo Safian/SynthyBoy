@@ -2,6 +2,8 @@
 
 What SynthyBoy cannot do yet, how to fix common problems, and the points we would still like to see confirmed on more hardware.
 
+For release status and project compatibility, see the [SynthyBoy release stages](../../VERSIONS.md).
+
 ## Known limitations
 
 - **Experimental display layer.** The MPC does not let a plugin draw its own screens, so SynthyBoy draws its pages on a separate layer above the MPC's picture. A firmware update, a host pop-up over the page, or the MPC using the same layer can make the picture disappear for a while. The sound is not affected.

@@ -6,6 +6,7 @@ Everything you need to install and play SynthyBoy on an Akai MPC. New here? Read
 
 | Page | What it covers |
 | :--- | :--- |
+| [Release stages and project compatibility](../VERSIONS.md) | What to expect from the alpha and what to know before saving your work |
 | [Installation](INSTALL.md) | Copying the plugin to your MPC and the first launch |
 | [Introduction](en/introduction.md) | What SynthyBoy is, the first start and the ten function keys |
 | [Controls](en/controls.md) | Touch, the Q-Link knobs, the USB mouse and value displays |
