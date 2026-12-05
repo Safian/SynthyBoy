@@ -47,6 +47,19 @@ class TestSkinSync(unittest.TestCase):
         result = run()
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
+    def test_every_tab_names_the_sentinel_picture_of_its_colour(self):
+        import json
+        import re
+        from components.native.tabs import tabs
+        colours = tabs.sentinel_colours()
+        text = json.dumps(json.loads((REPO_ROOT / "skin/TUI.json").read_text(encoding="utf-8")))
+        named = dict(re.findall(r'"name": "Overlay Background Sentinel (\w+)".*?"image": "([^"]*)"', text))
+        self.assertEqual(named, {view: f"sentinel_{colour}.png" for view, colour in colours.items()})
+        self.assertEqual(sorted(path.name for path in (REPO_ROOT / "skin").glob("sentinel_*.png")), sorted({f"sentinel_{colour}.png" for colour in colours.values()}))
+        for colour in set(colours.values()):
+            with Image.open(REPO_ROOT / "skin" / f"sentinel_{colour}.png") as picture:
+                self.assertEqual(picture.convert("RGB").getcolors(), [(25, tuple(bytes.fromhex(colour)))])
+
     def test_skin_format_keeps_string_tokens_verbatim(self):
         """skin-format.py writes strings back as read: a raw U+2713, \\" , \\\\, \\/ and \\u2713 inside strings round-trip byte-identical (the skin is ASCII on purpose)."""
         spec = importlib.util.spec_from_file_location("skin_format", REPO_ROOT / "scripts/skin-format.py")
