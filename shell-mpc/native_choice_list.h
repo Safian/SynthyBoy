@@ -75,7 +75,7 @@ public:
         PlayOscSelect = 7,
         PlayEnvSelect = 8,
         PlayOscRoute = 10,
-        // 9, 11 and 12 are retired (former Osc TYPE, Sub wave and Sub octave); later codes keep their radio buttonId numbers.
+        // 9, 11 and 12 are retired (former Osc TYPE, Sub wave and Sub octave) and stay unused: the radio buttonIds 10, 13, 14, 15 of skin/defs_play.json are the codes, a removal renumbers them.
         PlayLfoStyle = 13,
         PlayLfoSync = 14,
         PlayLfoRetrig = 15,
