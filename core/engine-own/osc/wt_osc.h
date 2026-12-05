@@ -155,9 +155,6 @@ public:
     /** Tests and measurements only: 0 = a voice whose gain ramps inside the call keeps its own decimator (the form before the second step), 1 = the product (ramping
         voices are shared where the plan of the render call says it is less work), 2 = shared whenever a voice ramps (to measure where the plans cross). */
     void setSharedDecimatorRamps (int mode) noexcept { sharedDecimatorRamps_ = static_cast<uint8_t> (mode); }
-    /** Measurements only: on = the 2x (32 tap) and the Math economy 4x decimators of tier low share too. Off in the product: tier low keeps its bits
-        (docs/dsp-knowledge/antialiasing.md "Shared decimation"). */
-    void setSharedDecimatorAllForms (bool on) noexcept { sharedDecimatorAllForms_ = on; }
     /** Tests and measurements only: off = the exact 4x decimator (tiers medium / high) runs its sequential sums per output also where the transposed runs exist (pre19Run (), post64Run ()). The same bits. */
     void setDecimatorRuns (bool on) noexcept { decimatorRuns_ = on; }
     /** Tests and measurements only: off = every voice whose pitch changed takes its frequency from a double exp2 of its own (as before the optimisation) instead of the pitch of the
@@ -1342,10 +1339,9 @@ public:
         // dec (sum) + t dec (ramp sum). The same maths per voice; four decimations for any number of voices (two when no voice of the call ramps, or when all start from 0).
         auto steadyGain = [&] (int v) noexcept { return curGainL[v] == prevGainL[v] && curGainR[v] == prevGainR[v]; };
         bool shareDec = false, shareRamps = false;
-        // only the exact 4x decimator (tiers medium / high / XL; there the sums are formed at the 2x rate, on the output of each voice's first stage, and the second stage
-        // runs on them): the 32 tap 2x decimator and the four partial sum dot product of the Math economy group are
-        // already cheap against the two accumulations (host A/B/A, no gain), so tier low keeps its bits
-        if (warped && sharedDecimator_ && (sharedDecimatorAllForms_ || (!tick.lowWarp && !tick.fastMath)) && !history.empty())
+        // every form of the decimator shares: the exact 4x one (the sums are formed at the 2x rate, on the output of each voice's first stage, and the second stage runs on them),
+        // and at tier low the 2x one with 32 taps and the Math economy 4x one with its four partial sums (their output differs from the per voice form by rounding, m-109)
+        if (warped && sharedDecimator_ && !history.empty())
         {
             // the voices that are rendered: steady ones, ramping ones, and of those the ones that start from silence (they add nothing to the sums of the previous gains)
             int steady = 0, ramping = 0, rampingFromZero = 0;
@@ -2964,7 +2960,6 @@ private:
     int historyVoices = 0;
     bool sharedDecimator_ = true;                // setSharedDecimator (): tests only
     uint8_t sharedDecimatorRamps_ = 1;           // setSharedDecimatorRamps (): tests only
-    bool sharedDecimatorAllForms_ = false;       // setSharedDecimatorAllForms (): measurements only
     bool decimatorRuns_ = true;                  // setDecimatorRuns (): tests and measurements only
     bool lowMorphSingle_ = true;                 // setLowMorphSingleCycle (): tier low reads one cycle where the weight of the new one is 1
     bool tableCrossfade_ = true;                 // setTableCrossfade (): crossfades old -> new table over kControlPeriod on table switch

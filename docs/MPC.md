@@ -91,6 +91,7 @@ Verified on the **MPC Key 61** (`armv7`, MPC OS 3.10.1+) and **MPC XL** (`aarch6
 
 - **Unison cap**: at most 3 unison voices per oscillator on the Key 61 (`setLowTierUnisonCap`).
 - **Warps**: warped wavetable oscillators run 2x oversampled with a 32-tap Kaiser decimator instead of 4x with a two-stage decimator (`warp=2x`).
+- **Unison decimation**: the unison voices of a warped oscillator share their decimator like at the other tiers; the output differs from per-voice decimators by rounding only (at most 3.6e-7, `m-109`).
 - **Spectral morph**: morph cycles rebuild at half rate (`morph=half`, every 512 samples) from a half-size transform, reading one cycle in the second half of the period.
 - **tanh**: fast approximation (`core/engine-own/dsp/fastmath.h`, `math=fast`).
 - **sin and cos**: fast table/polynomial approximations (`core/engine-own/dsp/fastmath.h`, `math=fast`).
