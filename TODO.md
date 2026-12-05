@@ -85,7 +85,6 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van). Eg
   - megjegyzés: 
 - [ ] T-150 Hallgasd végig a maradék 147 gyári presetet a hardveren (14 már jóváhagyva), sürgősség szerint: (1) a Sub Drop Boom még egy oktávval lejjebb került (`master.transpose` -12): eszközön meghallgatni; (2) szintjegyzetek: Dirty Distortion Bass +2 dB, EMS Squelch Bass +2 dB, és az újraszintezett Gritty Square Bass, Harmonic Sine Bass, Scream Filter Bass, Solid Sub, Sub Duo Octave, Sync Growl Bass, Alien Communication, Sonar Ping; (3) a Fast Arp Bass valódi arpeggióként újraépítve (egy hang tartva, a host lejátszása fut); (4) a 24 második körös preset és a többi, még nem hallott preset, a legnagyobb szintváltozással kezdve; kész, ha minden presetnél van "jó" vagy javítás az eszközön.
   - megjegyzés: 
-- [ ] T-337 A host felső PRESET listája a 184 presetet csoportfejléc nélkül, egyben mutatja (a sorrend csoportonkénti, de a csoport neve nem látszik; a pluginnak nincs saját presetlistája). A tulajdonos szavaival: "A presetek itt ömlesztve vannak, nem groupolva!" Kész, ha a presetek csoportonként böngészhetők az eszközön, olyan megoldással, amelynek a forrása meg van nevezve (SDK / gyári pluginok / Open MPC).
 
 ### Host, gombok, Q-Linkek, szövegbevitel
 
