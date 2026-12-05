@@ -3,7 +3,7 @@
 """Reusable host-native MPC ModRow compound component and definitions.
 
 Faithfully preserves our authentic dark blue / white / cyan aesthetic
-from docs/screens/mod_old.jpg:
+from the original Mod page:
 - Slim bipolar horizontal amount bar with center zero tick, center-origin fill, and signed readout
 - Full 56px input rectangle for native Slider (touch target >= 56px)
 - Source and destination dropdown selectors with subtle chevron

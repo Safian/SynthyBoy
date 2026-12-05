@@ -10,7 +10,6 @@ excluding internal/dev-only clutter and verifying public hygiene rules.
 from __future__ import annotations
 
 import argparse
-import fnmatch
 import shutil
 import subprocess
 import sys
@@ -21,29 +20,17 @@ ROOT = Path(__file__).resolve().parent.parent
 EXCLUDE_PREFIXES = (
     ".agents/",
     ".claude/",
-    ".continue/",
-    ".archive/",
-    "docs/release/",
-    "docs/perf/",
-    "docs/community/",
 )
 
 EXCLUDE_EXACT = {
     "TODO.md",
 }
 
-EXCLUDE_GLOBS = (
-    "docs/screens/*_old.jpg",
-    "docs/screens/old/*",
-)
-
 
 def is_excluded(rel: str) -> bool:
     if rel in EXCLUDE_EXACT:
         return True
     if any(rel.startswith(p) for p in EXCLUDE_PREFIXES):
-        return True
-    if any(fnmatch.fnmatch(rel, g) for g in EXCLUDE_GLOBS):
         return True
     return False
 
