@@ -69,8 +69,22 @@ int main()
     // 5. The host list (host_list.inc): the ONE literal is the total, a change of it moves the numbers after the change and is made on purpose (the skin binds `Parameter N` with N = the host index;
     //    a new parameter is appended at the end of the file). Every line resolved, no parameter twice, both directions agree.
     {
-        check (hm::hostParamCount() == 1284, "total host parameter count is 1284 (the skin binds Parameter N)");
+        check (hm::hostParamCount() == 1294, "total host parameter count is 1294 (the skin binds Parameter N)");
         check (hm::dense().unresolved == 0, "every line of host_list.inc names a parameter (and none twice)");
+        {   // the presence gates of the text lines: every gate is on the host list, and each reads its own text line
+            namespace nu = synthyboy_mpc::nativeui;
+            std::set<int> lines;
+            bool listed = true;
+            for (int gate = 0; gate < nu::kTextGates; ++gate)
+            {
+                lines.insert (nu::textGateLine (gate));
+                listed = listed && hm::internalToHost (hm::kNativeUiBase + nu::kTextGate + gate) >= 0;
+            }
+            check (listed && lines.size() == static_cast<size_t> (nu::kTextGates) && nu::textGateLine (2) == nu::nativetext::ModTitle && nu::textGateLine (3) == nu::nativetext::OscDetailGraph
+                       && nu::textGateLine (4) == nu::nativetext::CurveUsed0 && nu::textGateLine (7) == nu::nativetext::CurveUsed3 && nu::textGateLine (8) == nu::nativetext::CurveUsedFaint0
+                       && nu::textGateLine (11) == nu::nativetext::CurveUsedFaint3,
+                   "the twelve text presence gates are on the host list and each names its own text line");
+        }
         check (hm::hostParamCount() == hm::kHostCount, "the tables hold every line");
         int perKind[6] = {};
         for (const hm::HostEntry& e : hm::hostlist::kEntries)
