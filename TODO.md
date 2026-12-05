@@ -19,7 +19,7 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van). Eg
 
 ### Listák (minden képernyő)
 
-- [ ] T-200 XL: a Voice STEP lista üresen nyílik (kép: `.hw-local/mpc-perf/device-pass-2026-12-05b/xl/T-200-voice-step2.png`); kész, ha sorokkal nyílik, és mindkét eszközön nyitott listán az adatkerék, az Enter és az első sor kiválasztása működik.
+- [ ] T-200 Eszközön megnézni: az XL-en a Voice STEP lista nyolc sorral nyílik és a sor kiválasztása lépést vált; mindkét eszközön nyitott listán az adatkerék, az Enter és az első sor kiválasztása működik.
   - megjegyzés: 
 
 ### Play

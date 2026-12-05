@@ -654,6 +654,30 @@ int main()
         check (plugin->choiceSession->isOpen() && plugin->choiceSession->rowIsCurrent (9) && currentFlag (9) == 1.0f && plugin->nativeUiValue (nu::kListLate + 1) == 0.0f,
                "a tap on cell row 10 (kModBoardMore choice cell) is taken: it is the current row (kListLate = 1) and has no arrow");
         plugin->choiceListClose();
+        // the Voice STEP list (opener slot of kVoiceSequence + kStep): the popup hides the page markers, so the Voice tab is left (VoiceUi::leftTab publishes the inactive state, the links are
+        // zero) before the list is filled and while a row is tapped. The list still shows its eight steps (the retained selection, Bank::displayCell) and the row is kept for the page.
+        {
+            namespace nv = nu::voice;
+            const int stepTarget = paramIndex ("voicectl.s1.pan");
+            const nv::ViewState onPage { true, 0, 2, stepTarget, 7 };
+            plugin->nativeVoice.publish (onPage);
+            nv::ViewState left {};
+            left.preset = onPage.preset;
+            plugin->nativeVoice.publish (left);   // the tab is left
+            check (plugin->nativeVoice.at (nv::kStep).cell().target < 0 && plugin->nativeVoice.displayCell (nv::kStep).target == 2, "a left Voice tab has no live link and keeps the selected step for the readout");
+            const int stepSlot = cl::slotOfHandle (hm::kNativeUiBase + nu::kVoiceSequence + nv::kStep);
+            check (stepSlot >= 0, "the Voice STEP opener has a slot");
+            plugin->choiceSession->post (stepSlot, 5.0e9);
+            runDisplayTick();
+            check (plugin->choiceSession->isOpen() && plugin->choiceSession->rowsOnPage() == nv::kSteps && plugin->choiceSession->rowIsCurrent (2),
+                   "the Voice STEP list opens with its eight steps and marks the selected one while the tab is left");
+            fastTap (modRow (5));
+            plugin->choiceListClose();
+            float chosen = -1.0f;
+            check (plugin->nativeVoice.take (onPage, nv::kStep, chosen) && std::fabs (chosen - 5.0f / static_cast<float> (nv::kSteps - 1)) < 1.0e-6f,
+                   "the tapped step is kept for the page across the left tab (Bank::postListChoice) and taken on its next update");
+            check (! plugin->nativeVoice.take (onPage, nv::kStep, chosen), "the kept step is taken once");
+        }
     }
     if (fails == 0)
         std::printf ("choice_list_host: all checks passed\n");
