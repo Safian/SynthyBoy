@@ -6,7 +6,7 @@ The native text button. The catalogue shows the old Play-panel look at four heig
 
 - `legacy` (the old Play-panel face, the catalogue's one look): rounded box, vertical gradient fill `button.gradient.top` #131930 down to `button.gradient.bottom` #0d1122, light-blue keyline `button.gradient.border` #151c3a (top) to `button.gradient.border.bottom` #161e42 (bottom). Measured on the owner's "+ ADD" crop: keyline (21,28,58), fill constant (19,25,48) for the first third, then linear to (13,17,34).
 - `ghost`: no fill, no keyline, only the label or icon on a transparent picture.
-- `flat` (default; today's skin face `button.surface` / `button.border`): marked KIVEZETÉSRE; the skin keeps using it until its switch. No flat example is in the catalogue.
+- `flat` (default; today's skin face `button.surface` / `button.border`): the skin still uses it. No flat example is in the catalogue.
 
 The gradient shape is the shared `control.gradient` (`start` 1/3, `end` 2/3 of the box height: constant above `start`, linear to `end`, constant below). The dropdown uses the same token (`selector.dropdown.gradient.*` refer to it) and the same drawing function `button.gradient_face`; the dropdown pictures stayed byte-identical.
 

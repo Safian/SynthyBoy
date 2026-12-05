@@ -111,9 +111,7 @@ class DropdownTests(unittest.TestCase):
         self.assertEqual([(v["placement"], v["align"], v.get("height", "height.medium")) for v in variants],
                          [("none", "center", "height.small"), ("none", "center", "height.intermediate"),
                           ("none", "center", "height.medium"), ("none", "center", "height.intermediate"),
-                          ("above", "center", "height.intermediate"), ("above", "center", "height.intermediate"),
-                          ("inside", "left", "height.medium")])
-        self.assertTrue(variants[-1]["caption"].startswith("KIVEZETÉSRE"))   # the small label inside the box is being phased out
+                          ("above", "center", "height.intermediate"), ("above", "center", "height.intermediate")])
         width = style.size("header.dropdown.min_width")
         for v in variants:
             box = style.size(v.get("height", "height.medium"))
