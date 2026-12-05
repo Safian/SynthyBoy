@@ -19,124 +19,117 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 
 ### Listák (minden képernyő)
 
-- [ ] T-206 [DEVICE] Device check of list v2 (code merged; `9d9fa2e8` + `8aae7437e` verified 2026-12-02 on BOTH XL and Key 61: `Mod` row 0 `SELECT SOURCE` opens populated + `NONE` clears & closes; Key 61: FX Distortion, LFO 1 `WAVEFORM` + `MODE`, RND 1 `STYLE` open/apply/close; `fa67fe74` `nativeFilterRetireDue` + `a92640d2` fixed `Filter 1 MODEL` empty rows and verified on BOTH XL (`PZ SVF`) and Key 61 (`Analog`) with populated rows, apply & close; 2026-12-04 verified on BOTH XL and Key 61: `Play OSCILLATOR` list + 120 ms double-tap 250 ms opening guard stays open + XL `Osc A SOURCE` 3-level popup; open: Env/Macro/40 slots generic title check). Done = verified on both devices.
+- [ ] T-206 [DEVICE] XL: with the one-popup skin open Mod SELECT SOURCE, Filter 1 MODEL and Play OSCILLATOR; done = each opens the drawer titled SELECT with populated rows and closes on a pick (Key 61 proven).
   - megjegyzés: 
-- [ ] T-200 Complete Key 61 + XL remaining `nativeListOverlay` checks (2026-12-04: `Mod -> SELECT TARGET` empty-rows fix `42b4c877` verified populated + paging on BOTH XL and Key 61; remaining: wheel/Enter, open time, 0th pick, LFO/RND/FX/Mixer/Master/Tuning/Voice lists).
-  - megjegyzés: 
-- [ ] T-294 [DEVICE] Filter header chain control (Filter 1 / Filter 2, 188 4 56 48, three instances gated on the routing choice, list opened through ListOpen 4008..4010): the choice list shows the current routing (Parallel / F1 to F2 / F2 to F1) in SemiBold without any marker character; the `replacementStrings` of Parameter 3626..3628 no longer carry the check mark.
+- [ ] T-200 Key 61 + XL: turn the data wheel and press Enter on an open list and pick the first row once; XL also: open the LFO, RND, FX, Mixer, Master, Tuning and Voice lists; done = all work with populated rows (Key 61 lists proven).
   - megjegyzés: 
 
 ### Play
 
-- [ ] T-058 [DEVICE] Verify compact Play LFO `RETRIG` (`sync_type`) physical Q4 knob on XL & Key 61 (`PlayLfoRetrig` `openList` + `lfoList` fix merged `6512f90c`; XL `7d41bf82`: `RETRIG` renders cleanly, `LFO RETRIG` list opens with 6 rows, `Free-run` applies & closes; Key 61 `8aae7437e`: `SHAPE` + `RETRIG` render cleanly and `mtouch tap 1163 570` opens `LFO RETRIG` with 6 rows). Done = physical Q4 drives it on both devices.
+- [ ] T-058 Key 61 + XL: on Play turn physical Q-Link 4 (compact LFO RETRIG); done = the value steps through the six modes on both devices.
   - megjegyzés: 
-- [ ] T-158 Verify Play `SMOOTH` toggle & time dial (`a42bb96e4`, `skin/defs_play.json:2981`) on MPC (XL ON blue <-> OFF grey toggle + OFF drag write protection `5.0` verified 2026-12-04; remaining: LFO switch & preset recall).
+- [ ] T-158 Key 61 + XL: Play SMOOTH: switch the LFO and recall a preset; done = the toggle, the time dial and the value follow each.
   - megjegyzés: 
-- [ ] T-159 Run Play Phase 2 hardware acceptance on Key 61 (+ XL on approval): full `(1)-(7)` matrix covering final `Play Osc Select`, `ROUTE`, 40/56 px hitboxes, `HZ|BPM|KEY` (XL `HZ -> BPM` verified 2026-12-04), `SMOOTH`, `SOURCE` truncation, Q-frame/marker, and XL screenshot update.
+- [ ] T-159 Key 61 (XL on approval): finger-test Play: Osc Select, ROUTE, the 40/56 px hitboxes, HZ|BPM|KEY, SMOOTH, SOURCE truncation, Q-frame/marker; done = every control reacts at the first tap and nothing else moves.
   - megjegyzés: 
-- [ ] T-163 Verify Play `ENV` & `LFO/RND` module selectors (`nativeListOverlay`), `LFO 10 -> RND 4 -> LFO 10`, `HZ/BPM/KEY` Q10, open-menu preset change & OFF navigation (2026-12-04 verified clean on BOTH XL [`Env 1 -> Env 2`, `LFO 1 -> RND 4 -> LFO 10`] and Key 61 [`Env 1 -> Env 2`]; remaining: Q10, open-menu preset change & OFF nav).
+- [ ] T-163 Key 61 + XL: Play ENV and LFO/RND selectors: turn Q10 (HZ/BPM/KEY), change the preset with a list open, navigate to an OFF module; done = each works with no stray write.
   - megjegyzés: 
-- [ ] T-164 Photograph & verify `qlinkBoundsData: []` Play Q9 turn on Key 61 + XL produces no stray host badge or frame overlap.
+- [ ] T-164 Key 61 + XL: turn Play Q9 and photograph; done = no stray host badge or frame overlap.
   - megjegyzés: 
 
 ### Osc
 
-- [ ] T-017 Device check: Q2 SOURCE steps the files on Sample/Granular/Spectral/Multisample (code in, `views_host` covers it); Wavetable/Sub unchanged. Done = verified on Key 61 and XL.
+- [ ] T-017 Key 61 + XL: turn Q2 SOURCE on Sample, Granular, Spectral and Multisample; done = it steps the files (Wavetable and Sub stay unchanged).
   - megjegyzés: 
-- [ ] T-025 Finish `Osc D` / `Sub` type follow-ups (`osc_layout_host`, `views_host`, `mixer_binding_host` all PASS; Key 61 `armv7` `oscd` verified in 16-view sweep; XL Mixer `D` strip & `Mod -> SELECT SOURCE -> SOUND > Oscillator D` verified 2026-12-04; `4e-5` / ~`-88 dB` preset match diff & Sub->WT `FRAME`/disabled readouts accepted by owner 2026-12-04): remaining: check `SELECT TARGET` page 2 & LFO D list on device.
+- [ ] T-025 Check the LFO D list on the device (SELECT TARGET page 2 proven on the Key 61); done = it opens with rows.
   - megjegyzés: 
-- [ ] T-026 Osc screen device follow-ups (Key 61 `Osc A` & `Noise` live composites verified clean 2026-12-04): remaining: check `LOAD SAMPLE`/`LOAD INSTRUMENT` text (now 22), granular centering, `_disabled.png`, square panel look and compact Sub parity on Key 61; `docs/screens` refreshed.
+- [ ] T-315 Mod SELECT TARGET group names are inconsistent on the Key 61: page 1 lists 'Osc 1, Osc 2, Osc 3', page 3 lists 'Oscillator 1..3' and 'Osc 4', while the pages are named Osc A..D (pictures .hw-local/mpc-perf/device-pass-2026-12-05/T-200-mod-target.png and T-025-target-page3.png); done = one name per oscillator, the same as the page tabs, no duplicate groups.
+- [ ] T-026 Key 61: check LOAD SAMPLE / LOAD INSTRUMENT text (22), granular centering and the square panel look on an oscillator with a source type and no file; done = clean (compact Sub and its disabled controls proven).
   - megjegyzés: 
-- [ ] T-134 Verify standalone empty oscillator native `LOAD` button on XL/Key 61: picker opens, no spurious write, display updates on load.
+- [ ] T-134 Key 61 + XL: tap LOAD on an empty oscillator; done = the picker opens, a loaded file shows in the display, and cancelling writes nothing.
   - megjegyzés: 
-- [ ] T-135 Verify unified `SOURCE` dropdown 3-level popup leaf-only write & Sub/files on device (XL `Play Osc A` & `Osc A..D` unified `SOURCE` box verified clean 2026-12-03).
+- [ ] T-128 [DEVICE] XL (Key 61 later): listen to and probe the factory wavetables the wavetable-lab scored as jumpy; done = each is judged fixed, re-scored or listed in the report.
   - megjegyzés: 
-- [ ] T-128 [DEVICE] The 256-frame factory wavetables ship in every current build (no separate install needed any more): verify on the XL (and later the Key 61) the tables the wavetable-lab scored as jumpy (frame-to-frame jumps), by ear and with the probes; fix or re-score what jumps. Done = the jumpy-scored tables are checked on a device and listed in the report.
-  - megjegyzés: 
-- [ ] T-077 [DEVICE] Verify `LOAD A/B/C` 5 px overlap (`defs_osc.json:8123`; all 3 `COVER_ALLOWLIST` entries eliminated `1aa91508`).
-  - megjegyzés: 
-- [ ] T-132 Check XL/Key 61 `Osc C` function key occasionally showing `"OSC B"` (`tabName` is `"Osc C"` in `skin/TUI.json`; diagnose switch-lag symptom alongside ).
+- [ ] T-132 Key 61 + XL: switch Osc B to Osc C several times; done = the footer always reads OSC C once the page shows (Key 61 shows OSC C on a single switch).
   - megjegyzés: 
 
 ### Filter
 
-- [ ] T-144 Verify PZ SVF editor on XL (`9ea419f4` fixed plain `Parameter 2838` + `1208 72 56 56` 8 px right padding + `pzOpen_` cutout; XL live test 2026-12-04: `[ ]` opens full PZ curve editor, adding & dragging points updates the curve; BUG to check with `DEV_LOG=ON`: `PZ SVF -> BACK -> MODEL` opened an empty `MODEL` list once; remaining: `F2`, delete, `APPLY`, reload, OFF closure).
+- [ ] T-144 XL: PZ SVF editor: F2, delete a point, APPLY, project reload, OFF closure, and PZ SVF -> BACK -> MODEL (once opened an empty list; read the developer log); done = all work and MODEL lists its rows.
   - megjegyzés: 
-- [ ] T-145 Verify Filter tab on hardware (`F1|F2|NOTE|VELO`, Formant/Comb, `OUT`, Q-Links, project reload, curve edit audio, `LEGATO+GLIDE`, `TARGETS -> ADD TARGET`, live x marker).
+- [ ] T-145 Key 61 + XL: Filter tab by hand: F1|F2|NOTE|VELO, Formant/Comb, OUT, Q-Links, project reload, curve edit by ear, LEGATO+GLIDE, TARGETS -> ADD TARGET, live x marker; done = each behaves and nothing stray moves.
   - megjegyzés: 
 
 ### Env / LFO
 
-- [ ] T-139 XL check of LFO Editor UI & modulation (`74535e39` `SHAPES` 0.0% overlay fix, `fde2b628` `lfoNativeFullEditor` opaque bg, `7547fc1d` + `c446ecda` UI-kit numeric boxes / 0 numeric dropdowns app-wide & header action bg cleanup, `20e0a4f1` type->UI-kit rule in `components/AGENTS.md`): remaining: inspect cleaned LFO Editor on XL, optional header declutter (13 buttons -> TOOL dropdown), concurrent `CYCLE/LOOP LINK` by ear (`4bb84e82`), `TARGETS`, Q-Link.
+- [ ] T-139 XL: LFO Editor: look at the cleaned editor, TARGETS and Q-Link, and listen to CYCLE/LOOP LINK together; done = no overlap or bleed and the links are audible.
   - megjegyzés: 
-- [ ] T-140 Verify LFO tab on hardware (XL `LFO 1` `HOST` in `TIMING` & sub-tabs verified 2026-12-03; Key 61 `LFO 1` live composite & zoom-button/curve layout verified clean 2026-12-04): remaining: Q-Links following selection, Play sync, reload state, `EDIT` active only on `DRAWN`.
+- [ ] T-140 Key 61 + XL: LFO tab: Q-Links follow the selection, Play sync, state after project reload, EDIT active only on DRAWN; done = all four hold.
   - megjegyzés: 
 
 ### Mod / Macros
 
-- [ ] T-154 Verify 8 Macro cards fixed banks (`1–4` / `5–8`) & per-card targets navigation on hardware (8 Macro cards verified clean on BOTH XL and Key 61 + XL per-card `CUTOFF` targets nav 2026-12-03/04; remaining: physical fixed Q-Link banks 1–4 / 5–8).
+- [ ] T-154 Key 61 + XL: turn the physical Q-Links on Macros banks 1-4 and 5-8; done = each bank drives its four macros.
   - megjegyzés: 
-- [ ] T-156 Verify shared long-press `TARGETS` & control modulations editor on XL (2026-12-04 fixed empty target rows visibility in `skin/defs_common.json` `nativeModulationRoute`/`Route 1..6` via `RangedEnabling/1/2/3/Parameter 3482..3487` and verified live on XL: `MACRO 8` `0 TARGETS` shows 0 empty rows, `ENV 2` `1 TARGET` shows exact 1 row; remaining: 6+ row paging, `ADD`, `X`, Q-Link, zero stale writes).
+- [ ] T-156 XL: long-press TARGETS on a control: 6+ row paging, ADD, X, Q-Link; done = all work with no stale write.
   - megjegyzés: 
-- [ ] T-052 Device check of the Mod live modulation dot (XL layout verified clean 2026-12-03; remaining: Key 61 check + benchmark of the 7 extra reported handles in `measurements.csv`).
+- [ ] T-052 Key 61: play notes with a Mod slot and watch the live modulation dots, and measure the 7 extra reported handles into measurements.csv; done = dots move and the cost is recorded.
   - megjegyzés: 
 
 ### FX
 
-- [ ] T-127 FX screen Key 61 & Splitter check (XL `FX` layout, `docs/screens/fx.jpg` & Splitter L/M/H `docs/screens/fx_splitter_lmh.jpg` verified clean 2026-12-03/04; Key 61 `Distortion`, `Chorus`, `Compressor` & `EQ` live displays + `1f71d945` Compressor `MAIN`/`BANDS` sub-tab non-overlap fix verified live 2026-12-04): remaining: Flanger–Convolve displays.
+- [ ] T-127 FX Hyper/Dimension header: the title is cut off to 'Hyper/Dimens' by the first dropdown (picture .hw-local/mpc-perf/device-pass-2026-12-05/T-127-hyperdim.png); done = the full title shows or the dropdown moves right, checked on the Key 61 (Flanger, Phaser, Reverb, Utility, Bode and Convolve displays proven clean).
   - megjegyzés: 
 
 ### Master / Voice / presetek
 
-- [ ] T-036 [DEVICE] Complete Voice XL+Key 61 acceptance (`STEP` list, `6x8` grid drag, `ActiveText`, `Percent/Rate`, Q-bank/focus, presets, LFO/Noise-detune); regression tests (`all6ENV` release/beats, `random4` independence/steal, seed/steal/reset bit parity) added & passing in `core/tests/test_own_voice.cpp` (`53a28bd5`).
+- [ ] T-036 [DEVICE] Key 61 + XL: Voice by hand: 6x8 grid drag, ActiveText, Q-bank/focus, presets, LFO/Noise-detune; done = all hold (STEP list and Percent/Rate list proven on the Key 61).
   - megjegyzés: 
-- [ ] T-148 Verify Master `KEY` mode muted start, live-vs-sequencer split during playback, and full XL hardware pass.
+- [ ] T-148 Key 61 + XL: Master KEY mode: muted start and the live-vs-sequencer split during playback; done = both hold on hardware.
   - megjegyzés: 
 - [ ] T-150 Complete hardware auditioning of the remaining 147 factory presets (14 are signed off), groups by urgency: (1) three octave fixes: Punchy Pluck Bass (two octaves lower), Cosmic Teleport (now a little too deep: decide the octave by ear), Sub Drop Boom (one octave deeper); (2) level notes: Dirty Distortion Bass +2 dB, EMS Squelch Bass +2 dB, and the re-levelled Gritty Square Bass, Harmonic Sine Bass, Scream Filter Bass, Solid Sub, Sub Duo Octave, Sync Growl Bass, Alien Communication, Sonar Ping; (3) Fast Arp Bass rebuilt as a real arpeggio (hold one note, host playback running); (4) the 24 second-batch presets and the rest, not yet heard, loudest-change first; done when each preset has an ok or a fix on the device.
   - megjegyzés: 
 
 ### Host, gombok, Q-Linkek, szövegbevitel
 
-- [ ] T-030 [DEVICE] Verify Unified MPC System Undo on device (`kContentUndoRev` Parameter 4082 + 64-slot `ContentUndoRing` + `audioMasterBeginEdit`/`EndEdit` implemented & host-tested): XL live test 2026-12-04: physical `UNDO` works on knob/dial edits, but finger-placed curve points did NOT undo; `DEV_LOG=ON` tracing (`fde2b628`) is installed on XL; `/tmp/synthyboy-dev.log` read 2026-12-04 13:53 UTC: 978 lines, startup only (last write 04:15), 0 `contentUndoRev` / `notifyContentUndoHost` lines and 1 `Filter Native Action` line, so neither the curve `UNDO` nor the T-144 `BACK -> MODEL` case has been reproduced with tracing yet — reproduce both on the XL (place a curve point, press `UNDO`; `PZ SVF -> BACK -> MODEL`), read the log, then fix finger-drawn curve `UNDO`/`REDO`. The redo-branch bug found by reading is fixed (`shell-mpc/content_undo_ring.h` + `tests/run_content_undo_ring_test.sh`, in `accept.sh`), and UNDO / REDO now restores the drawn curves only instead of the whole content (`shell-mpc/content_undo_curves.h` + `tests/run_content_undo_curves_test.sh`: a sample, wavetable or macro name changed between two curve edits stays); both checked by their tests and one native compile only: arm32/aarch64 compile and `accept.sh` still to run before push; to check on the XL log after the reproduction: whether the open LFO / curve editor reloads its own model after the host sets Parameter 4082 (the engine gets the content, the editor may keep its draft).
+- [ ] T-030 [DEVICE] XL: with the developer log on, place a curve point with a finger and press UNDO, then PZ SVF -> BACK -> MODEL, and read /tmp/synthyboy-dev.log; done = curve UNDO/REDO works and the open LFO / curve editor reloads its model after Parameter 4082, else fix (arm32/aarch64 compile and accept.sh of the content undo change still to run before push).
   - megjegyzés: 
-- [ ] T-173 Verify native keyboard (`ng/kbd`, `native-text-entry.md:7`) on Key 61 and XL (`1f71d945` fixed `Data -> Parameter 3865` remapping + `9ea419f4` shifted bounds to `0 8 1280 620` to keep top 8 px markers clear; XL live test 2026-12-04: `LFO 1 -> [ ] -> SHAPES -> SAVE AS ...` opens cleanly, stays open, typed & saved `test`; remaining: `MACROS` rename, Key 61 check, layers, outside-touch swallow, 40-char tail) and update `mpc-expert`.
+- [ ] T-173 Key 61 + XL: native keyboard: MACROS rename, layers, outside-touch swallow, 40-character tail; done = all hold, then update mpc-expert.
   - megjegyzés: 
-- [ ] T-178 Verify saved `OFF` modules across XL project reload (grey visuals, stopped anim, no writes under Q/touch, byte-identical chunk, zero dirty `*`).
+- [ ] T-178 XL: save a project with OFF modules and reload it; done = grey visuals, stopped animation, no write under Q-Link or touch, byte-identical chunk, no dirty *.
   - megjegyzés: 
-- [ ] T-179 Run two-instance `Macros -> Osc -> Play` transition test on XL confirming 0 stale frames.
+- [ ] T-179 XL: run the two-instance Macros -> Osc -> Play transition; done = 0 stale frames.
   - megjegyzés: 
-- [ ] T-184 Final XL 16-knob physical Q-Link console check (OLED names, targets, `LFO SMOOTH` Q4/Q5, no stray numbers).
+- [ ] T-184 XL: turn all 16 Q-Link knobs; done = OLED names, targets and LFO SMOOTH Q4/Q5 correct, no stray numbers.
   - megjegyzés: 
-- [ ] T-188 Check physical `VOLUME` Q-Link knob behavior on Key 61 and XL.
+- [ ] T-188 Key 61 + XL: turn the physical VOLUME Q-Link; done = it moves the master volume with no jump.
   - megjegyzés: 
-- [ ] T-192 Test `2–4` simultaneous SynthyBoy tracks on Key 61 (verify multi-track Spectral start spike, 4th-track RAM, and plugin-list scroll crash).
+- [ ] T-192 Key 61: run 2-4 SynthyBoy tracks together; done = no Spectral start spike, the 4th track fits the RAM, the plugin-list scroll does not crash.
   - megjegyzés: 
-- [ ] T-189 Verify XL shared `.xpl` tile open/load, USB mouse hotspot/z-order, and Key 61 USB mouse click/wheel (`OPEN-QUESTIONS.md` A5, A6, A15).
+- [ ] T-189 XL: open and load from a shared .xpl tile; XL + Key 61: USB mouse hotspot, z-order, click and wheel; done = all work.
   - megjegyzés: 
-- [ ] T-190 Measure physical pad strike velocities (`Full Level` on/off) on XL and `MIDI 72..98` key/pad response on Key 61 (`DEVICE-CHECKLIST.md:74`).
+- [ ] T-190 XL pads (Full Level on and off) and Key 61 MIDI 72..98 key and pad: strike at several strengths; done = the measured velocities are in measurements.csv.
   - megjegyzés: 
-- [ ] T-168 Key 61: headers verified clean after `tab y 24 -> 1` move (2026-12-03); remaining: Voice header focus chain, Tuning button 2 texts, and record in `skin-host-behaviour.md`.
+- [ ] T-168 Key 61: check the Voice header focus chain by finger / data wheel, and record the tab y 24 -> 1 header move in skin-host-behaviour.md; done = focus works and the fact is written (Tuning button texts proven).
   - megjegyzés: 
-- [ ] T-170 Confirm right/bottom/top dial label placement on device against `level`/`pan` catalog (`catalog.json:59-88`).
+- [ ] T-078 Key 61: finger-test touch swallowing on the 104 non-header definitions (macroCard, oscNativeTune, ...); done = none swallows a touch meant for a control under it, then generalize the HEADER_FORMS check or document the exception in docs/dsp-knowledge/.
   - megjegyzés: 
-- [ ] T-078 Device-test touch swallowing on 104 non-header definitions (`macroCard`, `oscNativeTune`, etc.), then generalize `HEADER_FORMS` check or document exception in `docs/dsp-knowledge/`.
+- [ ] T-194 Capture the release hero screenshots on Key 61 and XL and pick them (docs/release/); done = the chosen files are committed.
   - megjegyzés: 
-- [ ] T-194 Capture final release hero screenshots on Key 61 and XL (`docs/release/`, owner selects).
-  - megjegyzés: 
-- [ ] T-301 [DEVICE] [m-120, m-121] Key 61: hold a note, then change the program to a preset with a cold wavetable (a 256-frame table nobody played since the install, so no `.sbwt` cache file) and listen to what sounds until the swap: the previous preset must go on unchanged (no silence, no click, no half-new sound), then the new preset appears at once; read `effSetProgram` total and the `program load ... content built in` perf lines in the developer log (expected: the call a few ms, the build 300..1200 ms off the host thread).
+- [ ] T-301 [DEVICE] Key 61: hold a note and change to a preset with a cold 256-frame wavetable; done = the old sound goes on clean until the swap and the new one then appears at once (effSetProgram a few ms, build 300..1200 ms in the developer log).
   - megjegyzés: 
 
 ### Fülre: a 2026-12-04-i motorváltozások
 
-- [ ] T-213 [EAR] XL (tier high): the two stage 4x decimator (`ac3de332a`, T-019) on warped oscillators (any Dist / Sync warp, held notes and chords) against the build before; a warped oscillator sounds 1.6 samples later. Done = owner accepts, or the commit is reverted.
+- [ ] T-213 [EAR] XL (tier high): listen to warped oscillators (Dist / Sync warps, held notes and chords) with the two stage 4x decimator against the build before; they sound 1.6 samples later; done = owner accepts, or the change is reverted.
   - megjegyzés: 
-- [ ] T-214 [EAR] XL (tier high): band limit 2.0 under the 15 Dist / Quantize warps (`c4d6cc4b8`, T-020): less aliasing on average, but single notes of Quantize, Linear Fold, Sine Fold and Sine Shaper measured up to +6.2 dB alias. Done = owner accepts, or the commit is reverted; the same question for Sync / Flip / Mirror / Pulse is T-212.
+- [ ] T-214 [EAR] XL (tier high): listen to the 15 Dist / Quantize warps with band limit 2.0 (less aliasing on average, up to +6.2 dB on single Quantize, Linear Fold, Sine Fold, Sine Shaper notes); done = owner accepts, or the change is reverted (Sync / Flip / Mirror / Pulse: T-212).
   - megjegyzés: 
-- [ ] T-215 [EAR] Key 61: the 38 presets re-levelled for tier low with the effects on (`045378494`): they sit with the others in level (check `Cosmic Drift Lead`, `Infinite Horizon`, `Hyper Dimension Pad`, `Metal Gong Strike`, `Glass Organ Tones`, `Bode Shifter Drone`, `EMS Squelch Bass`). Done = no preset jumps out; a jump is noted with its name and direction.
+- [ ] T-215 [EAR] Key 61: listen to the 38 presets re-levelled for tier low with the effects on (Cosmic Drift Lead, Infinite Horizon, Hyper Dimension Pad, Metal Gong Strike, Glass Organ Tones, Bode Shifter Drone, EMS Squelch Bass); done = none jumps out, a jump is noted with name and direction.
   - megjegyzés: 
-- [ ] T-216 [EAR] Key 61 + XL: the cutoff smoother on pitch (`f3a069926`, T-022): fast upward filter envelopes and cutoff knob sweeps sound right (no zipper, no slow glide). Done = owner accepts or names the preset where it is wrong.
+- [ ] T-216 [EAR] Key 61 + XL: play fast upward filter envelopes and sweep the cutoff knob; done = no zipper and no slow glide, or name the preset.
   - megjegyzés: 
-- [ ] T-217 [EAR] Key 61 + XL: the silent FX rack sleeping at every tier (`3f621afa5`, T-047): a long reverb / delay tail is never cut, and the first note after 20 s of silence starts with its effects. Done = owner accepts or names the preset and what was cut.
+- [ ] T-217 [EAR] Key 61 + XL: play long reverb / delay tails and a first note after 20 s of silence; done = no tail is cut and the effects are on at the first note, or name the preset.
   - megjegyzés: 
 
 ## Eszközmérések (eszköz és mérőeszköz kell; nem szemrevételezés)
@@ -167,7 +160,6 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van); eg
 ## Kód, dokumentáció, döntések (eszköz nélkül)
 
 - [ ] T-314 The 40 LFO pick host parameters get the names "FX Band 4 Select n" (shell-mpc/synthyboy_mpc.cpp effGetParamName: `isFxBandsOffset` in native_ui_params.h spans to kNativeText, so the band branch shadows the isLfoPickOffset branch). Done = isFxBandsOffset ends at kLfoPick, the names come from nativeui::lfopick::kNames, doc/host-parameters.md regenerated, the LFO pick write and props paths checked for the same shadowing.
-- [ ] T-262 `mpc-screen.py open "Filter 1"` from Play (and from Voice) stops on the Key 61 because the host lands on the empty LFO 9 footer tab with no plugin view (seen three times 2026-12-04, pictures in `.hw-local/mpc-perf/t219-fix-2026-12-04/pictures/`); done when the tool reaches Filter 1 from Play and Voice with every step confirmed, or the cause on the host side is written in `skin-host-behaviour.md`.
 - [ ] T-240 Rebuild the tests and checks around today's expected behaviour (owner, 2026-12-04): Phase 1 done: compat and dead-shell tests deleted, one source for the preset count and the host layout pins, orphans registered or deleted, `testing.md` has the table "Which check runs when". Phase 2 done: parallel runner (dev log path `MPCKIT_LOG_FILE`, per-arch `build-native-<arch>`, timing cases serial with label `timing`, Python tests one ctest entry per file, `accept.sh` jobs and `build-mpc.sh` gates side by side). Phase 3a done: every test that failed on develop passes or is deleted, no test carries `known_failing` any more (skin_sync passes since T-230); the unsourced pins have their source in a comment or a measurement row, four are in T-280. Remaining: phase 3b, the 16 reference-copy tests and the 12 untargeted tests one by one, each kept limit names its source (m-NNN, commit, spec); T-272 (one full native run and `accept.sh` on the owner's signal); done when each expected behaviour has one targeted test, no test is flagged, and a full run before push is part of the push step. Items T-241..T-249 come from phase 1.
 - [ ] T-092 Complete pre-public-snapshot release audit (`README.md`/`THIRD_PARTY.md`/`docs/usermanual/` clean `ee35c2e6`, `CONTRIBUTING.md` + `.github/workflows/ci.yml` added `c8e43cd7`, `docs/NAMING.md` exists, font deduplicated to single `shell-mpc/overlay/fonts/TitilliumWeb-SemiBold.ttf` + `OFL.txt` `620b4685`, `THIRD_PARTY.md` `A19` verified, `docs/PARAMETERS.md` & `REPORT-APPLY.md` removed & `schema/` merged into `schemas/`, virgin export script `scripts/export-public-repo.py` added & verified `--dry-run` 2026-12-04: 2314 kept, 29 dev-clutter files excluded): remaining: run export into fresh virgin public repo and set `main` branch protection.
 - [ ] T-093 Post-release tasks on owner go-ahead: catalog listing with release shot & tag, Open MPC PR, community post (checklist C3–C8).

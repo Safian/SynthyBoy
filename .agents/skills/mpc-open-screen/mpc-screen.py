@@ -12,6 +12,12 @@
   mpc-screen.py footer [N]        what the six footer cells show (key, active, arrow, empty) and the plugin page; with N (1..6) it
                                   first taps that cell if the screen shows a key or an arrow there (a diagnosis step for a page the
                                   plugin does not report, e.g. an empty host tab); combine with --photo
+  mpc-screen.py tap X Y --page VIEW
+                                  tap the screen point (X, Y) of the 1280x800 picture, but only while the plugin reports exactly the page VIEW
+                                  (a view id) and only inside the page body (y 110..735, never the footer or the host header); prints the page the
+                                  plugin reports afterwards. Look at a photo of VIEW first and take the point from it; combine with --photo.
+                                  --page popup: the host's list drawer is open (the screen shows its grey header and dark body at the left edge, the
+                                  plugin reports no page); the point may be anywhere (a row, or beside the drawer to close it)
   mpc-screen.py list              every screen with its tab name, footer key and sub-tab
   --device k61|xl                 the device (default: MPC_DEVICE or k61); both profiles are checked on their device
 
@@ -40,7 +46,8 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 SHOT_DIR = os.environ.get("MPC_SHOT_DIR", os.environ.get("TMPDIR", "/tmp"))
 STATUS = "/tmp/synthyboy-overlay-status.txt"
-STATUS_MAX_AGE_S = 10     # the plugin rewrites its status file about once a second while it runs; the file outlives an app restart
+BODY_Y = (110, 735)       # the page body of the 1280x800 picture: `tap` never touches the host header above or the footer below
+STATUS_MAX_AGE_S = 10    # the plugin rewrites its status file about once a second while it runs; the file outlives an app restart
 TOOLS = os.environ.get("MPC_TOOLS", "/Users/szabi/Documents/Projects/Safian/.hw-local/mpc-tools")   # holds the plane grabber binaries
 
 # Device profiles: host, verification status, rotation, footer geometry, reference image
@@ -439,15 +446,17 @@ def _wait_view(dev, sleep):
 def main(argv):
     args = list(argv)
     device_name = os.environ.get("MPC_DEVICE", "k61")
-    photo = None
+    photo = page = None
     rest = []
     i = 0
     while i < len(args):
-        if args[i] in ("--device", "--photo"):
+        if args[i] in ("--device", "--photo", "--page"):
             if i + 1 >= len(args):
                 sys.exit("mpc-screen: %s requires a value" % args[i])
             if args[i] == "--device":
                 device_name = args[i + 1]
+            elif args[i] == "--page":
+                page = args[i + 1]
             else:
                 photo = args[i + 1]
             i += 2
@@ -493,10 +502,27 @@ def main(argv):
             cells = dev.footer()
         state, view = dev.status()
         print("mpc-screen: footer %s; plugin page: %s" % (" ".join(cells), view or "none (%s)" % state))
+    elif args[0] == "tap" and len(args) == 3 and page:
+        x, y = int(args[1]), int(args[2])
+        _, view = dev.status()
+        if page == "popup":     # the host's list drawer: header grey (47,47,52) and body (12,15,24) at the left edge, and the plugin reports no page
+            frame = dev._host_frame().convert("RGB")
+            seen = (frame.getpixel((300, 30)), frame.getpixel((300, 400)))
+            near = lambda a, b: all(abs(p - q) <= 8 for p, q in zip(a, b))
+            if view or not near(seen[0], (47, 47, 52)) or not near(seen[1], (12, 15, 24)):
+                sys.exit("mpc-screen: no list drawer on screen (plugin page %s, drawer pixels %s): nothing tapped" % (view or "none", seen))
+            if not (0 <= x < 1280 and 0 <= y < 800):
+                sys.exit("mpc-screen: the point %d,%d is outside the screen: nothing tapped" % (x, y))
+        elif view != resolve(page) or not (0 <= x < 1280 and BODY_Y[0] <= y <= BODY_Y[1]):
+            sys.exit("mpc-screen: the plugin shows %s and the point is %d,%d (page body y %d..%d): nothing tapped" % (view or "no page", x, y, *BODY_Y))
+        dev.tap(x, y)
+        time.sleep(2.0)
+        _, view = dev.status()
+        print("mpc-screen: tapped %d,%d on %s; plugin page now: %s" % (x, y, page, view or "none"))
     elif args[0] == "photo" and len(args) == 2 and photo is None:
         photo = args[1]
     else:
-        sys.exit("usage: mpc-screen.py [--device k61|xl] open [<screen>] [--photo OUT] | photo OUT | footer [N] | status | list")
+        sys.exit("usage: mpc-screen.py [--device k61|xl] open [<screen>] [--photo OUT] | photo OUT | footer [N] | tap X Y --page VIEW | status | list")
     if photo is not None:
         time.sleep(1.0)      # the page settles after the last tap
         try:
