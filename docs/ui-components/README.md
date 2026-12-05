@@ -18,13 +18,13 @@ To add a size: one entry in the `dial.variants` list (`id`, `label`, `diameter` 
 
 The same entry gives the state pictures (`dial.state_images`: one picture without text per state, at the normal size) and the text variants (`dial.text`: `caption`, `value`, `state`, `diameter` and `variants`). Layout (`layout`): `right` (caption on the right, the value below it), `bottom` (only the value under the dial), `top` (caption above, value below), `name_below` (under the dial the name, below it the value, centred, with their own font sizes: `osc.font_em.dial_name` / `dial_value`; the LEVEL, PAN, DETUNE, BLEND, PHASE, RAND dials of the Osc page; the skin cell is `level.dial_below_children`). A new layout: a new item in `dial.text.variants`, and the layout added to `level.DIAL_TEXT_LAYOUTS` and to `render_dial_labelled`. The caption and the value always use the same text style: `level.DIAL_TEXT_STYLE` (`font.value`, `text.value`), changeable in one place. `render_dial_labelled(..., disabled=True)` gives the disabled variant (inactive dial, dimmed text); it is off by default.
 
-### Order, Label, On/Off label, dropdown variants
+### Order, Label, dropdown variants
 
-The order of the catalogue is the data of `components/native/catalog-order.json` (`first`: Label, On/Off label, Pan, Level, Button, Selector; `last`: empty; the rest by the `order` field of `catalog.json`). Details: [label.md](label.md), [on_off_label.md](on_off_label.md). The Selector `dropdown` entry shows three layouts side by side (`selector.render_dropdown_variant`: `placement` none|above|inside, `align` center|left); pictures: `r.render_dropdown_cards()`.
+The order of the catalogue is the data of `components/native/catalog-order.json` (`first`: Label, Pan, Level, Button, Selector; `last`: empty; the rest by the `order` field of `catalog.json`). Details: [label.md](label.md). The Selector `dropdown` entry shows three layouts side by side (`selector.render_dropdown_variant`: `placement` none|above|inside, `align` center|left); pictures: `r.render_dropdown_cards()`.
 
-### Button, RadioGrid
+### Button
 
-Text button in the gradient look at 32/40/48/56 px, with ghost and disabled states: [button.md](button.md). Button grid (the old RadioButton is deleted, the native definitions are in RadioGrid): [radio_grid.md](radio_grid.md).
+Text button in the gradient look at 32/40/48/56 px, with ghost and disabled states: [button.md](button.md).
 
 ### Selector: Filter chain button and route cell
 

@@ -105,7 +105,7 @@ def action_art(*, icon=None, text=None, width=None, colour=None, height=None, lo
             "flat"   the flat face (button.surface / button.border);
             "shaded" the old Play-panel face: the control.gradient fill and keyline (button.gradient.* colours);
             "active" the shaded gradient shape filled with the accent (accent.cyan to radio.active.bottom, keyline
-                     radio.active.border); the caller passes colour=radio.active.text (RadioGrid's selected button);
+                     radio.active.border); the caller passes colour=radio.active.text (a selected button of a group);
             "ghost"  no face at all (no fill, no keyline): the icon or text only, on a transparent picture.
     """
     if Image is None:
