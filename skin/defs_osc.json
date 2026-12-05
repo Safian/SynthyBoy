@@ -2038,7 +2038,7 @@
          "handleName": "Caption",
          "textStyle": {
           "version": 1,
-          "colour": "ffaab2d8",
+          "colour": "ff829bc4",
           "font": {
            "version": 1,
            "name": "Titillium Web",
@@ -12526,7 +12526,7 @@
            "style": "SemiBold",
            "height": 14.0
           },
-          "colour": "ffaab2d8",
+          "colour": "ff829bc4",
           "justification": "left verticallyCentred",
           "case": "Upper Case"
          },

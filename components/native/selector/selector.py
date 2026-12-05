@@ -640,7 +640,7 @@ def render_selector_face(width, height, *, name=None, value="Sine", ellipsis=Fal
 
 DROPDOWN_PLACEMENTS = ("none", "above")
 DROPDOWN_ALIGNS = ("center", "left")
-# The label above a dropdown has the dial-caption style of the Label component (font, text.caption, upper case).
+# The label above a dropdown has the dial-caption style of the Label component (font, text.muted, upper case).
 DROPDOWN_LABEL_FONT = "pan.sub_dial_definition.style.font.height"
 DROPDOWN_KEYS = {"id", "file", "alt", "caption", "width", "value", "placement", "align"}
 
@@ -674,7 +674,7 @@ def render_dropdown_variant(width, height, value, *, label=None, placement="none
     if placement == "none":
         return box
     from components.native.label.label import render_label
-    text = render_label(label, DROPDOWN_LABEL_FONT, "text.caption", case="Upper Case")
+    text = render_label(label, DROPDOWN_LABEL_FONT, "text.muted", case="Upper Case")
     gap = _style_size("gap.field")
     picture = Image.new("RGBA", (width, text.height + gap + height))
     picture.alpha_composite(text, (0, 0))   # the title is left-aligned with the box's left edge

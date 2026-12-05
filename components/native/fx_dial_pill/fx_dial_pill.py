@@ -72,7 +72,7 @@ def _passive(parts):
 
 
 def _caption(name, rect, font_token):
-    return _label_component(name, "Name", "Data", rect, _host_font_height(_size(font_token)), _argb("text.caption"), "horizontallyCentred verticallyCentred")
+    return _label_component(name, "Name", "Data", rect, _host_font_height(_size(font_token)), _argb("text.muted"), "horizontallyCentred verticallyCentred")
 
 
 def build_dial_pill_definition(polarity, skins_dir=None):
@@ -151,7 +151,7 @@ def render_dial_pill_cell(caption, value_text, norm_value, *, bipolar=False):
     val_font = semibold(_size("fx_dial_pill.value_font"))
     if cap_font is None or val_font is None:
         raise FileNotFoundError("Shared Titillium Web SemiBold font file not found")
-    draw.text((cx + c_w / 2, cy + c_h / 2), caption, font=cap_font, fill=_color("text.caption"), anchor="mm")
+    draw.text((cx + c_w / 2, cy + c_h / 2), caption, font=cap_font, fill=_color("text.muted"), anchor="mm")
     draw.text((vx + vw / 2, vy + vh / 2), value_text, font=val_font, fill=_color("text.value"), anchor="mm")
     return canvas
 
@@ -168,7 +168,7 @@ def render_toggle_pill_cell(caption, value_text, on):
     val_font = semibold(_size("fx_dial_pill.toggle_font"))
     if cap_font is None or val_font is None:
         raise FileNotFoundError("Shared Titillium Web SemiBold font file not found")
-    draw.text((cx + c_w / 2, cy + c_h / 2), caption, font=cap_font, fill=_color("text.caption"), anchor="mm")
+    draw.text((cx + c_w / 2, cy + c_h / 2), caption, font=cap_font, fill=_color("text.muted"), anchor="mm")
     text_colour = _color("radio.active.text" if on else "text.value")
     draw.text((tx + tw / 2, ty + th / 2), value_text, font=val_font, fill=text_colour, anchor="mm")
     return canvas
