@@ -177,7 +177,7 @@ def build_effect_panel_definition():
         shown = f"RangedEnabling/{max(2, index + 1)}/3/4/{h['TabCount']}"
         parts.append(_gated(_image_component(f"Tab {index + 1} off", "fx_subtab_off_%dx%d.png" % (face_w, face_h), rect), (shown,)))
         parts.append(_gated(_image_component(f"Tab {index + 1} on", "fx_subtab_on_%dx%d.png" % (face_w, face_h), rect), (shown, f"IndexedEnabling/{index}/3/{h['Page']}")))
-        label = _gated(_label_component(f"Tab {index + 1} name", "Value", "Data", rect, _size("fx_panel.subtab_font_height"),
+        label = _gated(_label_component(f"Tab {index + 1} name", "Value", "Data", rect, _size("font.snapped_height")["fx_panel.subtab"],
                                         _argb("text.value"), "horizontallyCentred verticallyCentred"), (shown,))
         label["handle remapping"]["map"] = [{"key": "Data", "value": h[f"Tab{index}Label"]}]
         parts.append(label)

@@ -160,7 +160,7 @@ def build_cell_definition(kind, width, height, *, image_name=None, skins_dir=Non
             "Value",
             (width - READOUT_WIDTH, 0, READOUT_WIDTH - _style_size("mod_row.amount.readout_inset"), height),
             justification="right verticallyCentred",
-            font_size=_style_size("mod_row.font.amount"),
+            font_size=_style_size("font.snapped_height")["mod_row.amount"],
         )
         children = [track_bg, control, readout]
         bg_unfocussed = {"version": 1, "colour": _style_native_color("transparent"), "image": panel}
