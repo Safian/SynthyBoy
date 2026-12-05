@@ -128,6 +128,62 @@ def render_connector():
     return img.resize((w, h), Image.Resampling.LANCZOS)
 
 
+def cpu_marker_name():
+    w, h = _size("fx_chain.tile")
+    return f"fx_tile_cpu_{w}x{h}.png"
+
+
+def cpu_pill_name():
+    w, h = _size("fx_chain.cpu_pill")
+    return f"fx_cpu_pill_{w}x{h}.png"
+
+
+def _cpu_text(pen, box, text, font_px, colour, scale):
+    """`text` centred in `box` (x, y, w, h in px) at `font_px` (the host font of the labels: Titillium Web SemiBold, the shared file)."""
+    font = semibold(font_px * scale)
+    x, y, w, h = box
+    pen.text(((x + w / 2) * scale, (y + h / 2) * scale), text, font=font, fill=colour, anchor="mm")
+
+
+def render_cpu_marker():
+    """The marker of a chain tile that the FX CPU budget bypasses (132x84, transparent): the outline of the tile (`fx_chain.cpu_outline` px, `fx_tile.cpu.accent`) and the CPU badge in the tile's upper
+    right corner (`fx_chain.cpu_badge`: accent chip, `fx_tile.cpu.text` letters). It lies over the four faces and under the transparent select Button of `fxChainTile`, gated by the exact 0/1 flag `CpuOn`."""
+    w, h = _size("fx_chain.tile")
+    scale = _size("sampling.standard")
+    accent = _rgb("fx_tile.cpu.accent") + (_size("fx_chain.cpu_alpha"),)
+    image = Image.new("RGBA", (w * scale, h * scale))
+    pen = ImageDraw.Draw(image)
+    stroke = round(_size("fx_chain.cpu_outline") * scale)
+    pen.rounded_rectangle((0, 0, w * scale - 1, h * scale - 1), radius=_size("fx_chain.tile_radius") * scale, outline=accent, width=stroke)
+    bx, by, bw, bh = _size("fx_chain.cpu_badge")
+    pen.rounded_rectangle((bx * scale, by * scale, (bx + bw) * scale - 1, (by + bh) * scale - 1), radius=_size("fx_chain.cpu_badge_radius") * scale, fill=accent)
+    _cpu_text(pen, (bx, by, bw, bh), "CPU", _size("fx_chain.cpu_badge_font"), _rgb("fx_tile.cpu.text") + (255,), scale)
+    return image.resize((w, h), Image.Resampling.LANCZOS)
+
+
+def render_cpu_pill():
+    """The pill under the display of the effect panel while its effect is bypassed by the FX CPU budget (`fx_chain.cpu_pill`, 240x28): ground `fx_tile.cpu.ground`, outline and text `fx_tile.cpu.accent`."""
+    w, h = _size("fx_chain.cpu_pill")
+    scale = _size("sampling.standard")
+    accent = _rgb("fx_tile.cpu.accent") + (255,)
+    image = Image.new("RGBA", (w * scale, h * scale))
+    pen = ImageDraw.Draw(image)
+    radius = _size("fx_chain.cpu_pill_radius") * scale
+    pen.rounded_rectangle((0, 0, w * scale - 1, h * scale - 1), radius=radius, fill=_rgb("fx_tile.cpu.ground") + (_size("fx_chain.cpu_pill_ground_alpha"),))
+    pen.rounded_rectangle((0, 0, w * scale - 1, h * scale - 1), radius=radius, outline=accent, width=round(_size("fx_chain.cpu_pill_outline") * scale))
+    _cpu_text(pen, (0, 0, w, h), "CPU LIMIT - BYPASSED", _size("fx_chain.cpu_pill_font"), accent, scale)
+    return image.resize((w, h), Image.Resampling.LANCZOS)
+
+
+def write_cpu_pictures(directory):
+    """Writes the two CPU marker pictures into `directory` and returns their file names (marker, pill)."""
+    out = Path(directory)
+    out.mkdir(parents=True, exist_ok=True)
+    save_png_filter0(render_cpu_marker(), out / cpu_marker_name())
+    save_png_filter0(render_cpu_pill(), out / cpu_pill_name())
+    return cpu_marker_name(), cpu_pill_name()
+
+
 def _draw_stroke(pen, pts, colour, width, scale):
     spts = [(x * scale, y * scale) for x, y in pts]
     w = max(1, round(width * scale))
@@ -257,6 +313,7 @@ def emit_skin_assets(skins_dir):
     files["icons_sel"] = "fx_tile_icons_sel_17f.png"
     save_png_filter0(render_icon_strip("fx_tile.bypassed.text"), out / "fx_tile_icons_bypassed_17f.png")
     files["icons_bypassed"] = "fx_tile_icons_bypassed_17f.png"
+    files["cpu_marker"], files["cpu_pill"] = write_cpu_pictures(out)
     return files
 
 
@@ -279,8 +336,8 @@ def _tile_name(name, colour_token, gates):
 
 def build_chain_tile_definition():
     """`fxChainTile`: the face of one chain slot. The four faces (idle, selected, bypassed, bypassed selected), the icon strip frame (`Icon`) and the name are
-    gated by the exact 0/1 aliases `SelOn` / `SelOff` (the slot is the selected one) and `PowOn` / `PowOff` (its effect power), and one transparent Button
-    over the whole tile selects it (`Data`)."""
+    gated by the exact 0/1 aliases `SelOn` / `SelOff` (the slot is the selected one) and `PowOn` / `PowOff` (its effect power); the CPU marker (`render_cpu_marker`) shows while the
+    alias `CpuOn` is 1 (the FX CPU budget bypasses the effect); one transparent Button over the whole tile, after the marker, selects it (`Data`)."""
     tw, th = _size("fx_chain.tile")
     face_rect = (0, 0, tw, th)
     icon = tuple(_size("fx_chain.icon_rect"))
@@ -294,6 +351,7 @@ def build_chain_tile_definition():
         parts.append(part)
     parts += [_tile_name("Name idle", "fx_tile.text.idle", ("SelOff", "PowOn")), _tile_name("Name selected", "fx_tile.text.selected", ("SelOn", "PowOn")),
               _tile_name("Name bypassed", "fx_tile.bypassed.text", ("PowOff",))]
+    parts.append(_gated(_image_component("Cpu marker", cpu_marker_name(), face_rect), ("CpuOn",)))   # under the select Button: the marker takes no touch
     parts.append(_button("select", face_rect, TRANSPARENT_HIT))
     return {"version": 2, "actions": [], "backgroundData": _background(), "ignoreMousePresses": False, "disableCoarseDataWheel": False, "componentsData": parts}
 
@@ -319,7 +377,7 @@ def write_skin_pictures(skins_dir):
 def build_chain_row_definition():
     """`fxChainRow`: the row of the FX editor (`fx_chain.rect`): up to eight `fxChainTile`, the cyan connector after each shown tile, and nine `+` tiles (`fxChainAddTile`),
     one for every place a tile can be added (count 0..8). The handles are `nativeui::fxchain` of shell-mpc/native_fx_chain.h on the native UI base (components/native/host_params/host_params.py):
-    the tile `i` binds `Select + i` (Data), `Icon + i`, `Selected + i` (exact 0/1: `SelOn` / `SelOff`) and `Power + i` (`PowOn` / `PowOff`); it shows while `Count` >= i + 1.
+    the tile `i` binds `Select + i` (Data), `Icon + i`, `Selected + i` (exact 0/1: `SelOn` / `SelOff`), `Power + i` (`PowOn` / `PowOff`) and `kFxCpu + i` (`CpuOn`, shell-mpc/native_fx_cpu.h); it shows while `Count` >= i + 1.
     The `+` tile at place `i` shows while the mode is `CanAdd` and `Count` == i; it opens the effect list of `Menu`."""
     margin, pitch, max_visible = _size("fx_chain.margin_x"), _size("fx_chain.pitch"), _size("fx_chain.max_visible")
     tile_w, tile_h = _size("fx_chain.tile")
@@ -328,6 +386,7 @@ def build_chain_row_definition():
     base = "kFxChain + fxchain::"
     expressions = [base + "View", base + "Count"] + [f"{base}{field} + {i}" for i in range(max_visible) for field in ("Select", "Icon", "Selected", "Power")]
     expressions.append(base + "Menu")
+    expressions += [f"kFxCpu + {i}" for i in range(max_visible)]   # nativeui::fxcpu (shell-mpc/native_fx_cpu.h): the tile `i` is bypassed by the FX CPU budget
     numbers = host_params.parameters(*expressions)
     modes = host_params.offsets("fxchain::CanAdd", "fxchain::kModes")
     view, count = numbers[base + "View"], numbers[base + "Count"]
@@ -337,6 +396,7 @@ def build_chain_row_definition():
         remaps = [("Data", numbers[f"{base}Select + {i}"]), ("Icon", numbers[f"{base}Icon + {i}"])]
         for alias, field in (("Sel", "Selected"), ("Pow", "Power")):
             remaps += [(f"{alias}On", f"IndexedEnabling/1/2/{numbers[f'{base}{field} + {i}']}"), (f"{alias}Off", f"IndexedEnabling/0/2/{numbers[f'{base}{field} + {i}']}")]
+        remaps.append(("CpuOn", f"IndexedEnabling/1/2/{numbers[f'kFxCpu + {i}']}"))
         parts.append(_entry(f"Tile {i + 1}", "fxChainTile", {"version": 1, "handleName": "Data"}, (margin + i * pitch, tile_y, tile_w, tile_h), remaps=remaps,
                             gates=(f"RangedEnabling/{i + 1}/{max_visible}/{states}/{count}",)))
     for i in range(max_visible):
@@ -505,6 +565,11 @@ __all__ = [
     "render_tile_face",
     "render_add_tile",
     "render_connector",
+    "render_cpu_marker",
+    "render_cpu_pill",
+    "write_cpu_pictures",
+    "cpu_marker_name",
+    "cpu_pill_name",
     "render_icon",
     "render_icon_strip",
     "emit_skin_assets",

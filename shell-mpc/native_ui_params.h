@@ -12,6 +12,7 @@
 #include "native_choice_list.h"
 #include "native_lfo_controls.h"
 #include "native_env_controls.h"
+#include "native_fx_cpu.h"
 #include "native_master_controls.h"
 #include "native_mod_controls.h"
 #include "native_osc_controls.h"
@@ -275,7 +276,10 @@ constexpr int kChoiceListLateSlots = choicelist::kLateBlockSlots;
 constexpr int kModLive = kChoiceListLate + kChoiceListLateSlots;
 constexpr int kPlayLfoRetrig = kModLive + mod::kRows;
 constexpr int kContentUndoRev = kPlayLfoRetrig + 1;
-constexpr int kCount = kContentUndoRev + 1;
+// Appended (FX CPU markers): kFxCpu + 0 .. 7 = the chain tile 0 .. 7 is bypassed by the FX CPU budget, kFxCpu + 8 = the open effect panel's effect is (native_fx_cpu.h); exact 0/1, read-only.
+constexpr int kFxCpu = kContentUndoRev + 1;
+constexpr int kCount = kFxCpu + fxcpu::kHandles;
+constexpr bool isFxCpuOffset (int offset) noexcept { return offset >= kFxCpu && offset < kFxCpu + fxcpu::kHandles; }
 constexpr bool isModLiveOffset (int offset) noexcept { return offset >= kModLive && offset < kPlayLfoRetrig; }
 constexpr bool isListCurrentOffset (int offset) noexcept { return offset >= kListCurrent && offset < kListMore; }
 constexpr bool isListMoreOffset (int offset) noexcept { return offset >= kListMore && offset < kModBoardMore; }

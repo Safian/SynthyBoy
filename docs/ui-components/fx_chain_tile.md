@@ -10,6 +10,7 @@ The tiles of the FX chain row: a rounded slate effect tile (132 x 84 px) with a 
 - Add tile: `fx_chain.add` 72 x 84; glyph `fx_chain.add_glyph` (half-length 12, stroke 2.5).
 - Connector: `fx_chain.connector` 16 x 6 at `fx_chain.connector_y` 45, stroke `fx_chain.connector_stroke` 2.
 - Icon: `fx_chain.icon` 48 x 32 in `fx_chain.icon_rect` (42 12 48 32); label `fx_chain.label_rect` (6 50 120 24), font `fx_chain.label_font` (= `font.label`).
+- CPU marker (`render_cpu_marker`, `fx_chain.cpu_*`, colours `fx_tile.cpu.accent|text`): the tile outline (`fx_chain.cpu_outline` px) and the `CPU` badge (`fx_chain.cpu_badge`) in one 132 x 84 picture, an `Image` of `fxChainTile` that lies under the select Button and shows while the alias `CpuOn` (the exact 0/1 handle `kFxCpu + i`, `shell-mpc/native_fx_cpu.h`) is 1: the FX CPU budget bypasses that tile's effect. The pill of the effect panel (`render_cpu_pill`, `fx_chain.cpu_pill` 240 x 28, text `CPU LIMIT - BYPASSED`) comes from the same recipe and is placed by `fx_panel` ([fx_panel.md](fx_panel.md)).
 
 ## States and colours
 

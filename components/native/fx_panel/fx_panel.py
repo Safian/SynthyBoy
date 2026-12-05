@@ -14,6 +14,7 @@ from pathlib import Path
 
 from components.native.host_params import host_params
 from components.native.button.button import TRANSPARENT_HIT, action_art, button as _button, entry as _entry, semibold, write_transparent_hit
+from components.native.fx_chain_tile.fx_chain_tile import cpu_pill_name, render_cpu_pill
 from components.native.fx_dial_pill.fx_dial_pill import render_dial_pill_cell
 from components.native.name_value.name_value import _label_component
 from components.native.panel.panel import FILL_KIND, LINE_KIND, _child as _panel_child, render_panel_preview
@@ -136,6 +137,7 @@ def emit_skin_assets(skins_dir):
     save_png_filter0(render_subtab_face(False), out / subtab_image(False))
     save_png_filter0(render_choice_dropdown_face(), out / choice_dropdown_image())
     save_png_filter0(render_rack_dropdown_face(), out / "fx_dropdown_176x40.png")
+    save_png_filter0(render_cpu_pill(), out / cpu_pill_name())
     return {
         "accent": "fx_panel_accent_4x32.png",
         "subtab_on": subtab_image(True),
@@ -229,6 +231,8 @@ def build_effect_panel_definition():
     for index, rect in enumerate(layout["choices"]):
         parts.append(dropdown(f"Choice {index + 1}", "fxChoiceDropdown", rect, h[f"Choice{index}"],
                               opener[_header(f"Choice{index}")], f"IndexedEnabling/1/2/{h[f'ChoiceGate{index}']}"))
+    cpu_flag = host_params.parameters("kFxCpu + fxcpu::kDisplay")["kFxCpu + fxcpu::kDisplay"]   # shell-mpc/native_fx_cpu.h: exact 0/1, the effect of the panel is bypassed by the FX CPU budget
+    parts.append(_gated(_image_component("Cpu limit", cpu_pill_name(), _size("fx_panel.cpu_pill_rect")), (f"IndexedEnabling/1/2/{cpu_flag}",)))   # under the controls: no touch
     controls = _entry("Controls", "fxPanelControls", {"version": 1, "handleName": "Data"}, (0, 0, width, height), focus="Children")
     controls["bounds"]["showWhenDataModelInvalid"] = "Show"
     parts.append(controls)

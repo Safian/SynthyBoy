@@ -127,6 +127,8 @@ public:
     virtual bool takeNativeFxHeader (int /*field*/, const nativeui::fxheader::State&, float& /*value*/) noexcept { return false; }
     virtual void setNativeFxChain (const nativeui::fxchain::State&) noexcept {}
     virtual bool takeNativeFxChain (int /*field*/, const nativeui::fxchain::State&, float& /*value*/) noexcept { return false; }
+    /** The FX CPU marker flags (native_fx_cpu.h): bit i = chain tile i (0 .. 7) is bypassed by the FX CPU budget, bit 8 = the effect of the open panel is; the skin gates its marker pictures on them. */
+    virtual void setNativeFxCpu (uint32_t /*bits*/) noexcept {}
     virtual void setNativeFxBands (const nativeui::fxbands::State&) noexcept {}
     virtual bool takeNativeFxBands (int /*handle*/, const nativeui::fxbands::State&, float& /*value*/) noexcept { return false; }
     /** The FX tab was left: all four FX banks + choices stay readable while writes are disarmed (page-load pattern rule 6). */

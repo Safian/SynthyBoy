@@ -491,7 +491,9 @@ private:
 
     void layout()
     {
-        displayRect_ = hasDisplay() ? ui::Rect { 16, 340, 530, 380 } : ui::Rect {};
+        // The display window (tab coordinates; components/sizes.json fx_panel.display_rect): 340 px high, so that the strip under it (fx_panel.cpu_pill_rect, 4 px below) stays free of the plugin's plane
+        // for the skin's CPU LIMIT pill Image (the plane lies over the skin picture where it draws).
+        displayRect_ = hasDisplay() ? ui::Rect { 16, 340, 530, 340 } : ui::Rect {};
         display.place (displayRect_);
     }
 

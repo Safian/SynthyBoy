@@ -1928,12 +1928,14 @@ int main()
         }
         check (checked > 0, "checked FX slot kinds (" + std::to_string (checked) + ")");
     }
-    // FX CPU budget indicators on display and chain tiles
+    // FX CPU budget markers: the page publishes the exact 0/1 flags the skin gates its pictures on and draws nothing of its own for them
     {
         struct FxBudgetFakeInstance : FakeInstance
         {
             synthyboy::FxBudgetStatus budget {};
+            uint32_t cpuBits = 0;
             bool fxBudgetStatus (synthyboy::FxBudgetStatus& out) const noexcept override { out = budget; return true; }
+            void setNativeFxCpu (uint32_t bits) noexcept override { cpuBits = bits; }
         };
         FxBudgetFakeInstance inst;
         inst.writeParam (synthyboy::findParamIndex (synthyboy::hashKey ("reverb.on")), 1.0f);
@@ -1955,8 +1957,12 @@ int main()
         drawCount (clearOps, clearText);
         inst.budget.overModules = synthyboy::kFxReverb;
         drawCount (overOps, overText);
-        check (overOps > clearOps && overText > clearText,
-               "FX over-budget emits display pill and chain-tile CPU badge");
+        check (overOps == clearOps && overText == clearText, "FX over-budget draws nothing of its own on the plane (the markers are skin Images)");
+        check ((inst.cpuBits & 1u) != 0u && (inst.cpuBits >> synthyboy_mpc::nativeui::fxcpu::kHandles) == 0u,
+               "FX over-budget raises the flag of chain tile 0 (the reverb) and no flag beyond the nine handles");
+        inst.budget.overModules = 0u;
+        fx.update (inst, stack, 1100.0, pin);
+        check (inst.cpuBits == 0u, "FX within budget publishes no CPU marker flag");
     }
     std::printf (g_fails ? "views_host: FAILED (%d)\n" : "views_host: OK\n", g_fails);
     return g_fails ? 1 : 0;
