@@ -105,6 +105,94 @@
       "target": "skin/defs_osc.json"
     },
     {
+      "name": "level_filter",
+      "module": "components.native.level.level",
+      "builders": [
+        "build_skin_definitions_filter"
+      ],
+      "target": "skin/defs_filter.json"
+    },
+    {
+      "name": "name_value_voice",
+      "module": "components.native.name_value.name_value",
+      "builders": [
+        "build_skin_definitions_voice"
+      ],
+      "target": "skin/defs_voice.json"
+    },
+    {
+      "name": "name_value_tuning",
+      "module": "components.native.name_value.name_value",
+      "builders": [
+        "build_skin_definitions_tuning"
+      ],
+      "target": "skin/defs_tuning.json"
+    },
+    {
+      "name": "name_value_osc",
+      "module": "components.native.name_value.name_value",
+      "builders": [
+        "build_skin_definitions_osc"
+      ],
+      "target": "skin/defs_osc.json"
+    },
+    {
+      "name": "name_value_mod",
+      "module": "components.native.name_value.name_value",
+      "builders": [
+        "build_skin_definitions_mod"
+      ],
+      "target": "skin/defs_mod.json"
+    },
+    {
+      "name": "name_value_master",
+      "module": "components.native.name_value.name_value",
+      "builders": [
+        "build_skin_definitions_master"
+      ],
+      "target": "skin/defs_master.json"
+    },
+    {
+      "name": "selector_play",
+      "module": "components.native.selector.selector",
+      "builders": [
+        "build_skin_definitions_play"
+      ],
+      "target": "skin/defs_play.json"
+    },
+    {
+      "name": "selector_filter",
+      "module": "components.native.selector.selector",
+      "builders": [
+        "build_skin_definitions_filter"
+      ],
+      "target": "skin/defs_filter.json"
+    },
+    {
+      "name": "selector_lfo",
+      "module": "components.native.selector.selector",
+      "builders": [
+        "build_skin_definitions_lfo"
+      ],
+      "target": "skin/defs_lfo.json"
+    },
+    {
+      "name": "level_lfo",
+      "module": "components.native.level.level",
+      "builders": [
+        "build_skin_definitions_lfo"
+      ],
+      "target": "skin/defs_lfo.json"
+    },
+    {
+      "name": "level_mixer",
+      "module": "components.native.level.level",
+      "builders": [
+        "build_skin_definitions_mixer"
+      ],
+      "target": "skin/defs_mixer.json"
+    },
+    {
       "name": "level_voice",
       "module": "components.native.level.level",
       "builders": [
@@ -189,6 +277,15 @@
         "build_skin_definitions"
       ],
       "target": "skin/defs_common.json"
+    },
+    {
+      "name": "tabs",
+      "kind": "tabs",
+      "module": "components.native.tabs.tabs",
+      "builders": [
+        "build_tabs"
+      ],
+      "target": "skin/TUI.json"
     }
   ]
 }

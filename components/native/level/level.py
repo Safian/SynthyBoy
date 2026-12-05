@@ -681,7 +681,7 @@ def compact_dial_definition(template, rects=None, polarity="UniPolar", height=No
     return definition
 
 
-def labelled_dial_definition(rects, *, polarity="UniPolar", skins_dir=None, focus=True):
+def labelled_dial_definition(rects, *, polarity="UniPolar", skins_dir=None, focus=True, justification="left verticallyCentred"):
     """A dial with its upper case caption and left aligned value beside it (the compact side-label cell): focus ring (when `focus`), knob, name, value;
     `rects` maps those names to (x, y, w, h); the knob strip is the frame size of the knob rect. The skin's compact dials are this builder with their cell rects."""
     background = {"version": 1, "colour": _style_native_color("transparent"), "image": ""}
@@ -701,7 +701,7 @@ def labelled_dial_definition(rects, *, polarity="UniPolar", skins_dir=None, focu
 
     def text_style(case):
         return {"version": 1, "font": {"version": 1, "name": _style_size('font.family'), "style": _style_size('font.style.semibold')},
-                "colour": None, "justification": "left verticallyCentred", "case": case}
+                "colour": None, "justification": justification, "case": case}
 
     parts = []
     if focus:
@@ -713,6 +713,29 @@ def labelled_dial_definition(rects, *, polarity="UniPolar", skins_dir=None, focu
     ]
     return {"version": 2, "actions": [], "backgroundData": {"version": 1, "focussed": dict(background), "unfocussed": dict(background)},
             "ignoreMousePresses": False, "disableCoarseDataWheel": False, "componentsData": parts}
+
+
+def host_template_key_order(definition):
+    """The key order of the MPC's own dial template (`ignoreMousePresses` and `disableCoarseDataWheel` before `backgroundData`, the Name label's `type` and `handleName`
+    before its `textStyle`). The skin carries the dial cells of the filter, LFO, mixer and osc pages in this order and the cells of `_dial_cell` in the order of
+    `labelled_dial_definition`; the host reads both alike. A cell row of `level.skin_labelled_dials` is built in the template order to keep the skin's bytes."""
+    ordered = {key: definition[key] for key in ("version", "actions", "ignoreMousePresses", "disableCoarseDataWheel", "backgroundData", "componentsData")}
+    for item in ordered["componentsData"]:
+        data = item["componentData"]["data"]
+        if data.get("type") == "Name":
+            item["componentData"]["data"] = {key: data[key] for key in ("version", "type", "handleName", "textStyle")}
+    return ordered
+
+
+def labelled_dial_cells(skins_dir, file):
+    """The dial cells of `level.skin_labelled_dials` that live in skin/`file`: {definition key: definition}; one row = polarity, label justification and the three rects."""
+    cells = {}
+    for key, row in _style_size("level.skin_labelled_dials").items():
+        if row["file"] == file:
+            rects = {name: tuple(row[name]) for name in ("knob", "name", "value")}
+            cells[key] = host_template_key_order(labelled_dial_definition(rects, polarity=row["polarity"], skins_dir=skins_dir, focus=False,
+                                                                          justification=row["justification"]))
+    return cells
 
 
 def inactive_dial_definition(definition):
@@ -799,6 +822,9 @@ def _skin_dials(skins_dir, family):
         for polarity, name in (("UniPolar", "level"), ("BiPolar", "pan")):
             out["oscNativeDialBelow_" + name] = dial_below_definition(skins_dir, polarity)
             out["NativeInactive oscNativeDialBelow_" + name] = inactive_dial_definition(out["oscNativeDialBelow_" + name])
+        out.update(labelled_dial_cells(skins_dir, "defs_osc.json"))
+    elif family in ("filter", "lfo", "mixer"):
+        out.update(labelled_dial_cells(skins_dir, f"defs_{family}.json"))
     elif family == "voice":
         out["voiceNativeStepLevel"] = bare_dial_definition(skins_dir, _style_size("level.skin_step_level_diameter"), polarity="BiPolar")
     if family == "common":
@@ -819,6 +845,21 @@ def build_skin_definitions_play(skins_dir):
 def build_skin_definitions_osc(skins_dir):
     """The level-owned definitions of `skin/defs_osc.json`: the compact Noise level and the dials with name and value below."""
     return _skin_dials(skins_dir, "osc")
+
+
+def build_skin_definitions_filter(skins_dir):
+    """The level-owned dial cells of `skin/defs_filter.json` (rows of `level.skin_labelled_dials`)."""
+    return _skin_dials(skins_dir, "filter")
+
+
+def build_skin_definitions_lfo(skins_dir):
+    """The level-owned dial cells of `skin/defs_lfo.json` (rows of `level.skin_labelled_dials`)."""
+    return _skin_dials(skins_dir, "lfo")
+
+
+def build_skin_definitions_mixer(skins_dir):
+    """The level-owned dial cells of `skin/defs_mixer.json` (rows of `level.skin_labelled_dials`)."""
+    return _skin_dials(skins_dir, "mixer")
 
 
 def build_skin_definitions_voice(skins_dir):
