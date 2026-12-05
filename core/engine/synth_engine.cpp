@@ -2654,7 +2654,7 @@ void SynthEngine::process (const Event* events, int numEvents, float* left, floa
         };
         int soundingBeforeMid = 0;
         bool midNoteOn = false;
-        if (pos == 0 && presetDeferredCount > 0)
+        if (pos == 0 && ! presetFading && presetDeferredCount > 0)   // (while the old output ramps down they wait: the swap would end them)
         {
             for (int k = 0; k < presetDeferredCount; ++k)   // the events of the swap window play in the new state, before the events of this block
                 handleEvent (presetDeferred[k]);

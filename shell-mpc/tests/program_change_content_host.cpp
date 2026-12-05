@@ -344,8 +344,11 @@ int main()
             std::this_thread::sleep_for (std::chrono::milliseconds (1));
         check (bg.inst->programLoadsDropped.load() == 1 && bg.inst->programLoadsApplied.load() == 1, "(d) the first change was dropped, not applied (applied " + std::to_string (bg.inst->programLoadsApplied.load()) + ", dropped " + std::to_string (bg.inst->programLoadsDropped.load()) + ")");
         ref.setProgram (r2);
+        bg.note (0x90, 64, 100);    // a preset change ends the sounding notes: the new preset is heard on a note sent after the change, also when it arrives before the swap
+        ref.note (0x90, 64, 100);
         const std::vector<float> bgFinal = bg.render (kTail), refFinal = ref.render (kTail);
         check (sameBits (bgFinal, refFinal), "(d) the final audio is the second preset's, as a synchronous load of it");
+        check (! silent (std::vector<float> (refFinal.end() - 256, refFinal.end())), "(d) a note sent right after the change sounds in the new preset");
         {
             fs::create_directories (root + "/d3");
             Rig other (root + "/d3", true);   // the first preset alone, loaded synchronously at the same point: its sound is not the second's
@@ -354,7 +357,7 @@ int main()
             other.note (0x90, 60, 100);
             (void) other.render (kLead);
             other.setProgram (o1);
-            (void) other.render (0);
+            other.note (0x90, 64, 100);
             check (! sameBits (other.render (kTail), refFinal), "(d) setup: the first preset sounds different from the second (so a late apply of the first would show)");
         }
         bg.close();
