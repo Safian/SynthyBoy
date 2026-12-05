@@ -567,6 +567,38 @@
       "target": "skin/defs_play.json"
     },
     {
+      "name": "panel_flat_master",
+      "module": "components.native.panel.panel",
+      "builders": [
+        "flat_shapes:defs_master.json"
+      ],
+      "target": "skin/defs_master.json"
+    },
+    {
+      "name": "panel_flat_macro",
+      "module": "components.native.panel.panel",
+      "builders": [
+        "flat_shapes:defs_macro.json"
+      ],
+      "target": "skin/defs_macro.json"
+    },
+    {
+      "name": "panel_pictures_mixer",
+      "module": "components.native.panel.panel",
+      "builders": [
+        "picture_frames:defs_mixer.json"
+      ],
+      "target": "skin/defs_mixer.json"
+    },
+    {
+      "name": "panel_flat_common",
+      "module": "components.native.panel.panel",
+      "builders": [
+        "flat_shapes:defs_common.json"
+      ],
+      "target": "skin/defs_common.json"
+    },
+    {
       "name": "tabs",
       "kind": "tabs",
       "module": "components.native.tabs.tabs",

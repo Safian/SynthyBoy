@@ -851,6 +851,17 @@
         "lfoEditNumber20": {"file": "defs_lfo.json", "face": "0 3 146 56", "title": "4 4 138 18", "caption": "4 22 138 30", "caption_text": "BEND ALL"},
         "lfoNativeNumber_160x56": {"file": "defs_lfo.json", "face": "0 0 160 56", "title": "4 4 152 18", "caption": "4 22 152 30", "caption_text": "AMOUNT"}
     },
+    "panel.skin_flat_shapes": {
+        "masterNativeBlockKeyline": {"file": "defs_common.json", "colour": "panel.border"},
+        "masterGlideAxis": {"file": "defs_master.json", "colour": "theme.neon.track"},
+        "macroNameLine": {"file": "defs_macro.json", "colour": "theme.neon.keylineHi"}
+    },
+    "panel.skin_picture_frames": {
+        "mixerStripSourceFrame": {"file": "defs_mixer.json", "image": "mixer_strip_source_bg.png"},
+        "mixerStripBusFrame": {"file": "defs_mixer.json", "image": "mixer_strip_bus_bg.png"},
+        "mixerStripMasterFrame": {"file": "defs_mixer.json", "image": "mixer_strip_master_bg.png"},
+        "mixerStripFilterFrame": {"file": "defs_mixer.json", "image": "mixer_strip_filter_bg.png"}
+    },
     "level.skin_strips": {"sizes": [40, 56, 60, 76, 90], "disabled": {"level": [40, 56, 60, 76], "pan": [40, 56, 60, 76]}, "inactive": {"level": [56, 60]}},
     "level.skin_dial_below_width": 130,
     "level.skin_step_level_diameter": 90,
