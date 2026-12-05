@@ -50,6 +50,7 @@ class TestSkinSync(unittest.TestCase):
     def test_every_tab_names_the_sentinel_picture_of_its_colour(self):
         import json
         import re
+        from PIL import Image
         from components.native.tabs import tabs
         colours = tabs.sentinel_colours()
         text = json.dumps(json.loads((REPO_ROOT / "skin/TUI.json").read_text(encoding="utf-8")))
