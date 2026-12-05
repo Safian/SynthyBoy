@@ -26,7 +26,7 @@ struct Setting
 const Setting kSettings[3] = { { 420.0f, 0.20f, 20.0f }, { 3100.0f, 0.45f, 20.0f }, { 12000.0f, 1.0f, 0.0f } };
 
 // Recorded [style][setting]: sum of |y| of the noise run and the peak of the impulse response in dB re DC. Source: the DIODECL-CHECKSUM / DIODECL-PEAK lines this test prints, run on
-// the engine before the Diode work and recorded by bf051acdf (2026-11-29, Apple arm64). The tolerances (0.5 % and 0.5 dB) have no measurement behind them: TODO.md T-280.
+// the engine before the Diode work and recorded by bf051acdf (2026-11-29, Apple arm64). The tolerances (0.5 % and 0.5 dB) have no measurement behind them:.
 const double kGoldSum[2][3] = { { 832.72287, 1596.93175, 6417.64938 }, { 835.147312, 1585.22591, 6381.70713 } };
 const double kGoldPeakDb[2][3] = { { -3.521, -3.836, 67.695 }, { 8.038, 17.771, 67.220 } };
 

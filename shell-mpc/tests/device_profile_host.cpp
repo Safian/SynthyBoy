@@ -81,7 +81,7 @@ int main (int argc, char** argv)
         check (describeProfile (profileLow()) == "low,voices=8,unison=3,warp=2x,morph=half,math=fast,control=economy,start=stagger,fx=low,samples=low", "the description of low names every setting");
     }
 
-    // ---- the Spectral start cache: on at tier low only (owner decision 2026-11-21), bit-identical memo ---------------------------------------------------
+    // ---- the Spectral start cache: on at tier low only, bit-identical memo ---------------------------------------------------
     {
         Profile p;
         check (parseProfile ("low", p), "start cache: 'low' parses");

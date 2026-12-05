@@ -1,18 +1,13 @@
 # DSP knowledge (SynthyBoy own engine)
 
-What we know for sure, so that a plan starts from the best known solution instead of a guess.
-Every planner and worker that designs or changes DSP, real-time code, memory use or the MPC
-display path reads the topic files below that touch its work **before** writing the plan.
+What is known for sure about the DSP, real-time code, memory use and the MPC display path of the engine, one topic per file. Read the pages that touch your work before you change it.
 
-## Rules
+## How the pages are written
 
-1. **Clean room.** Nothing here comes from the code of other synthesizers or any other product. No code
-   excerpts from third-party synths, no reading of `core/vital-import/` or
-   `/Users/szabi/Documents/Projects/Safian/.hw-local/synth-knowledge/` to write these files.
-   Published papers, books, datasheets and standards are fine, cited.
+1. **Clean room.** Nothing here comes from the code of other synthesizers or any other product: no code excerpts from third-party synths. Published papers, books, datasheets and standards are used, cited.
 2. **Every claim has its evidence**, one of:
    - `measured:` a measurement of ours: where the raw data lives (device files under
-     `.hw-local/mpc-perf/` are local to the owner's Mac; the numbers are copied here), the
+     `.hw-local/mpc-perf/` are local to the machine that measured; the numbers are copied here), the
      commit, the device, the date, the method (A/B/A, runs, spread);
    - `source:` a source that was **opened** (URL or book with chapter/section/page, read on a
      given date); a source remembered but not opened does not go in;
@@ -35,7 +30,6 @@ display path reads the topic files below that touch its work **before** writing 
 | [mpc-display.md](mpc-display.md) | The MPC host's display pipeline (DRM planes, commits), page-loading latency, metadata debounce, and our overlay |
 | [native-text-entry.md](native-text-entry.md) | Native text keyboard design, factory text keyboard, XL numeric input and verified host string-setter gate |
 | [skin-host-behaviour.md](skin-host-behaviour.md) | How the host treats our skin: list selection and closing, a skin change that froze the host, tab backgrounds, importFiles (measured on the Key 61) |
-| [community-practices.md](community-practices.md) | Ranked code/skin organisation practices from the community plugins and the SDK (skin structure, importFiles, size comparison with stock skins, plugin/UI separation, lint, release) |
 | [mpc-expert-runtime.md](mpc-expert-runtime.md) | Expert startup, background source refresh and source-cited lexical retrieval index |
 | [mpc-host-scripting.md](mpc-host-scripting.md) | The host's embedded Lua API (Q-Link Touch / Rotate / SetPosition), device scripts, control surface; fact sheet, not a release path |
 | [spectral-start.md](spectral-start.md) | Note-on spikes of the Spectral oscillator and the start ledger |
@@ -47,5 +41,4 @@ display path reads the topic files below that touch its work **before** writing 
 | [fx-budget.md](fx-budget.md) | The FX cost budget of a tier: per-instance costs on the Key 61, the budget number, the admission rule |
 | [voice-control.md](voice-control.md) | Voice sequence/random/scaling execution and target-mask scope |
 | [testing.md](testing.md) | Test recipes that catch real defects; bit-identity; checksums |
-| [test-overlap-report.md](test-overlap-report.md) | Which tests appear to check the same thing twice; mutation evidence per candidate; no test was deleted |
 | [sources.md](sources.md) | The opened literature, with what each source is used for |

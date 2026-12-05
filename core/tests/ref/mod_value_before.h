@@ -1,4 +1,4 @@
-// SynthyBoy - core tests: modulatedValue () as it was before the log2 of the base value was split off for ModValueMemo (T-051): kept verbatim (mod_matrix.cpp of develop
+// SynthyBoy - core tests: modulatedValue () as it was before the log2 of the base value was split off for ModValueMemo: kept verbatim (mod_matrix.cpp of develop
 // 9485b1a4c) for the bit comparison in test_own_voice_opt.cpp.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later

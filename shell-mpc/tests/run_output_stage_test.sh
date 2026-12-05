@@ -1,5 +1,7 @@
 #!/bin/sh
 # Builds and runs the output stage acceptance test (the stage: core/include/synthyboy/output_stage.h; the factory presets through it: core/tests/test_output_stage_presets.cpp) (no CMake needed). Exit 0 = all checks pass, no compiler warnings.
+# Copyright (C) 2026 Safian Szabolcs
+# SPDX-License-Identifier: AGPL-3.0-or-later
 set -e
 cd "$(dirname "$0")/.."
 out="${TMPDIR:-/tmp}/synthyboy_output_stage_host.$$"

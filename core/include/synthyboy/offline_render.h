@@ -22,7 +22,6 @@ struct ParamValues;
 struct StateContent;
 class IContentStore;
 class IEngine;
-enum class EngineKind;
 
 /** A new value for a parameter (plain value, constrained by the engine). */
 struct OfflineOverride
@@ -91,8 +90,8 @@ bool runOfflineRequest (IEngine& twin, const OfflineRequest& request, OfflineAud
  * The generic entry for an engine without a render of its own (engine-own on iOS): a new engine of `kind`, the parameters of `live` copied through
  * getParam (and `request.values`), `content` / `store` handed to it, then runOfflineRequest. `live` is only read.
  */
-bool renderOfflineOnTwin (const IEngine& live, EngineKind kind, const StateContent* content, const IContentStore* store, const OfflineRequest& request, OfflineAudio& out);
+bool renderOfflineOnTwin (const IEngine& live, const StateContent* content, const IContentStore* store, const OfflineRequest& request, OfflineAudio& out);
 
-/** IEngine::renderOffline of `live`; when the engine has none, renderOfflineOnTwin with `fallbackKind`. */
-bool renderOfflineAny (IEngine& live, EngineKind fallbackKind, const StateContent* content, const IContentStore* store, const OfflineRequest& request, OfflineAudio& out);
+/** IEngine::renderOffline of `live`; when the engine has none, renderOfflineOnTwin with the own engine. */
+bool renderOfflineAny (IEngine& live, const StateContent* content, const IContentStore* store, const OfflineRequest& request, OfflineAudio& out);
 } // namespace synthyboy

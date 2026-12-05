@@ -176,7 +176,7 @@ public:
 
     /** Relative stepping of STEPPED targets (a toggle, a list, an integer stepper): the proxy's absolute 0 .. 1 is the wrong control for them (a toggle needs half of the knob's travel, a short list a third), so the travel of
         the host's value since its last write is accumulated and one step of the target happens per kStepTravelDefault of travel, in the direction of the turn. Proxy units; the plugin may override it from a debug file. */
-    static constexpr float kStepTravelDefault = 6.0f / 128.0f;   // 6 host increments of 1/128 per step (owner, MPC XL, 2026-11-16: the first 3 were half of what feels right); the file /tmp/synthyboy-overlay-q-step-travel still overrides it
+    static constexpr float kStepTravelDefault = 6.0f / 128.0f;   // 6 host increments of 1/128 per step (MPC XL, 2026-11-16: the first 3 were half of what feels right); the file /tmp/synthyboy-overlay-q-step-travel still overrides it
     static constexpr int kMaxStepsPerWrite = 4;   // the most steps one host write makes (and the move, in steps, above which a write is a jump and no travel)
     static constexpr float kOneIncrement = 1.0f / 128.0f;   // what one click of a Q-Link moves the host's value (Key 61, measured: the writes of a burst are 1/128 apart)
     void setStepTravel (float t) noexcept { stepTravel_.store (t > 1.0e-4f ? t : kStepTravelDefault, std::memory_order_relaxed); }

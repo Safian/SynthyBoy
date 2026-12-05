@@ -1,4 +1,6 @@
 # Usage: cmake -DDUMP=<synthyboy_paramdump> -DDOC=<docs/params.json> -DTMP=<scratch file> -P check_params_json.cmake
+# Copyright (C) 2026 Safian Szabolcs
+# SPDX-License-Identifier: AGPL-3.0-or-later
 # Fails when the output of synthyboy_paramdump differs from the committed docs/params.json (regenerate with: synthyboy_paramdump > docs/params.json).
 execute_process(COMMAND "${DUMP}" OUTPUT_FILE "${TMP}" RESULT_VARIABLE rc)
 if(NOT rc EQUAL 0)

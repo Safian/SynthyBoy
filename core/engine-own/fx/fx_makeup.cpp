@@ -1,4 +1,4 @@
-// SynthyBoy - own engine: the loudness models of the effects that a quality tier bypasses (docs/release/TIER-LEVEL-COMPENSATION.md).
+// SynthyBoy - own engine: the loudness models of the effects that a quality tier bypasses.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "fx_makeup.h"

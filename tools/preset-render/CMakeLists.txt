@@ -26,7 +26,7 @@ endif()
 
 # The gate: every factory preset x 3 tiers passes the checks (the velocity sweep is off here, it is for the report).
 # Label `slow` like the other audio quality gates.
-# The gate runs on the OWN engine, the one every shell ships (owner decision 2026-11-20: one engine). Thresholds are unchanged.
+# The gate runs on the OWN engine, the one every shell ships (one engine). Thresholds are unchanged.
 # The files the presets of sound set batch 2 name (wavetables, samples, instruments, impulse responses: pack id + file) are read from a content store, <root>/<pack id>/<file>:
 # links to the factory packs content/factory-* named by their ids (the shell reads them from Content/packs/<pack id>, scripts/build-mpc.sh). Without a store a sample, granular,
 # spectral or multisample oscillator is silent and Convolve absent, and the gate would not check what those presets sound like.
@@ -40,7 +40,7 @@ add_test(NAME synthyboy_preset_sanity
          COMMAND synthyboy_preset_render --engine own --tier medium --presets "${PROJECT_SOURCE_DIR}/content/presets" --content-dir "${SYNTHYBOY_CONTENT_STORE}" --summary-only)
 set_tests_properties(synthyboy_preset_sanity PROPERTIES LABELS slow TIMEOUT 1500)
 
-# The velocity spread gate (T-039, owner target; measured m-090): the post stage peak of velocity 127 minus velocity 64 of every factory preset is at most 14 dB, and no chord peaks above -0.55 dBFS, on both device profiles.
+# The velocity spread gate (owner target; measured m-090): the post stage peak of velocity 127 minus velocity 64 of every factory preset is at most 14 dB, and no chord peaks above -0.55 dBFS, on both device profiles.
 find_package(Python3 COMPONENTS Interpreter QUIET)
 if(Python3_Interpreter_FOUND)
     add_test(NAME synthyboy_preset_velocity_spread

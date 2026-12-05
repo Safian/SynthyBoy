@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 #
 # Sourced (POSIX sh and bash), never run. The Safian rule: at most 2 heavy jobs on the machine at once, each with -j4, every heavy command through
-# /Users/szabi/Documents/Projects/Safian/.hw-local/tools/buildslot.sh. A script that runs its heavy steps concurrently takes one slot PER step:
+# .hw-local/tools/buildslot.sh next to the checkout. A script that runs its heavy steps concurrently takes one slot PER step:
 #
 #   . scripts/slot-lib.sh; sb_slot_init "$repo_root"
 #   sb_slot cmake --build tree -j4 --target synthyboy_mpc

@@ -7,7 +7,6 @@ Measurements for SynthyBoy, from the desktop benchmark to the MPC Key 61 and XL.
 | Page | What it covers |
 | :--- | :--- |
 | [Measurement table](measurements/README.md) | Every number as a linkable row (`m-001` …): device, condition, method, evidence |
-| [Measurement protocol](perf/README.md) | How device runs are made: workload, device, sampling limits, spread, read-only probes |
 | [Measurement rules](dsp-knowledge/measurement.md) | A/B/A runs, drift, spread, what a number is worth |
 | [Key 61 and XL platform](dsp-knowledge/platform-key61.md) | CPU, memory and cores of the two devices; what is fast and slow on the Cortex-A17 |
 | [FX cost budget](dsp-knowledge/fx-budget.md) | Per-effect cost on the Key 61 and how the budget admits effects |
@@ -39,3 +38,16 @@ build/bench/synthyboy_bench --engine own   --seconds 10          # both patches 
 ```
 
 The desktop defaults are 44.1 kHz, 128 frames per block and flush-to-zero on supported architectures.
+
+## Device measurement protocol (`synthyboy_tier_bench`, `synthyboy_pmu_probe`)
+
+The options of `bench/tier_bench.cpp` are listed by `--help` and the CSV columns are written by `--csv` (41 columns: configuration and timings, run health, hardware counters, cache coldness); both are read from the source, not repeated here. Evidence folders live under `.hw-local/mpc-perf/` next to the checkout. What a run needs:
+
+- **Read-only probe first**: kernel, online and isolated CPUs, governor, thermal zones, the RT throttle (`sched_rt_runtime_us` / `sched_rt_period_us`), `perf_event_paranoid`, `CONFIG_PERF_EVENTS` and `CONFIG_SCHEDSTATS`, and the scheduling of the host's audio threads. The measuring thread is pinned to an isolated core (`--core`), optionally under `SCHED_FIFO` (`--rt N --rt-require`), with `--rt-gap` (default 12 ms every 64 blocks) so the kernel RT throttle never stalls it. Never stop the host process on the XL while a project is open.
+- **A run is valid or it is dropped** (`valid = 0`, never averaged in, gate exit code 3 `GATE-INVALID`): `stall` (a block over 12 budget blocks), `run-delay` (run queue wait over 0.2 % from schedstat), `freq` (clock dropped by more than 2 %), `majflt` (major page faults while timed), `temp` (over 80 C). An invalid run is repeated up to `--retry-invalid` times.
+- **Noise floor**: an A/A run of two copies of one binary in ABBA order, 20 passes (10 pairs), accepted when the 97.9 % interval of the paired ratio lies inside [0.99, 1.01] for at least 11 of 12 loads; otherwise `min-gain` is raised to the measured half-width.
+- **A/B comparison**: `A B B A ...`, every pass a fresh process, K = 10 pairs, the ratios' order-statistic interval [rho(2), rho(9)] covers 97.9 %. With min-gain g (0.01 or the noise floor): `GAIN` when rho(9) < 1 - g, `REGRESSION` when rho(2) > 1 + g, otherwise `NO-CHANGE-PROVEN`. A gain is claimed only when both the milliseconds and the PMU cycles show it. The rules for what a number is worth are in [Measurement rules](dsp-knowledge/measurement.md).
+- **Hardware counters** (`--pmu compute|cache`): valid when `pmu_scaling == 1.000` (no multiplexing); the read overhead (median block with and without `--pmu`) must stay within one point. If block time drifts between days but `cycles_mean` does not, the cause is the CPU clock; if both drift, memory layout or caching changed.
+- **Regression gate**: a 3-pass run against a 5-pass baseline fails when p99 or median rise above `base * (1 + max(0.03, 2 * spread)) + 0.5` points, the max block above `base * (1 + max(0.10, 2 * spread)) + 2.0` points, blocks over 100 % above `base * 1.2 + 2`, `rss_kb` above `base * 1.05`, any major fault, or any new minor fault after warm-up.
+- **Loads**: `worst` (3 oscillators x 16 unison, morph, warp, 9 effects), `heavy` (`bench/own_heavy_patch.h`), `basic` (the table default: one saw oscillator, one digital filter, 32 voices), `dist:<type>`, `warp:<type>:<amount>`, or a factory preset by name or path; `SET12` is the 12-load suite (synthetic extremes plus factory presets of pads, basses, leads and vocal sounds), `SET6` the quick one. `--modules` measures every module's cost as `median(case) - median(basic)`.
+- **Key 61 note-on comparison**: `.hw-local/mpc-perf/noteon-burst/run-noteon-burst.sh LABEL BASELINE_BINARY CANDIDATE_BINARY` stages the content once, holds one device lock and runs baseline, candidate, baseline.

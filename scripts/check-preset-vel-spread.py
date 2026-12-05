@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""Offline factory preset velocity-spread and level probe (T-039).
+# Copyright (C) 2026 Safian Szabolcs
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Offline factory preset velocity-spread and level probe.
 
 Runs synthyboy_level_probe across host profiles and hold durations and reports
 any preset whose v127 - v64 post-stage peak spread exceeds the owner target
-(default 14.0 dB: the owner target of T-039; the 7 retuned presets measure 11.87 .. 12.63 dB, row m-090 of docs/measurements/measurements.csv), as well as chord peaks exceeding -0.55 dBFS.
+(default 14.0 dB: the 7 retuned presets measure 11.87 .. 12.63 dB, row m-090 of docs/measurements/measurements.csv), as well as chord peaks exceeding -0.55 dBFS.
 """
 
 from __future__ import annotations

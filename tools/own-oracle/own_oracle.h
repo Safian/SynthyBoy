@@ -50,9 +50,9 @@ inline void applyOverrides (synthyboy::IEngine& e, const Overrides& ov)
 }
 
 /** Renders the notes (events at the right sample) for `seconds` with `ov` applied on a fresh engine. */
-inline Stereo render (synthyboy::EngineKind kind, const Overrides& ov, const std::vector<Note>& notes, double seconds, double sr = 48000.0)
+inline Stereo render (const Overrides& ov, const std::vector<Note>& notes, double seconds, double sr = 48000.0)
 {
-    auto e = synthyboy::createEngine (kind);
+    auto e = synthyboy::createEngine();
     Stereo out;
     if (!e)
         return out;

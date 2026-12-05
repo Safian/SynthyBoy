@@ -209,7 +209,7 @@ private:
     void publishStats() noexcept;
     void publishMissing() noexcept;
     unsigned contentAskedFor() const noexcept;
-    /** Bit i: voices[i] is active (each voice keeps its bit, Voice::attachPool; CPU-REVIEW-VOICE-MOD.md (deleted, git show 1f606ba0b^:docs/release/CPU-REVIEW-VOICE-MOD.md) V10). forEachActive (f) calls f (i) for the active voices in ascending index, the
+    /** Bit i: voices[i] is active (each voice keeps its bit, Voice::attachPool). forEachActive (f) calls f (i) for the active voices in ascending index, the
         order of the loops over the pool it replaces (with kOwnSavingVoiceControl: those loops). */
     uint64_t activeMask = 0;
     template <class F> void forEachActive (F&& f) noexcept;
@@ -389,7 +389,7 @@ private:
     alignas(64) bool readoutIdle = false;  // the last block did not write the readout
     int cachedReadoutFrames = -1;
     float cachedReadoutRelease = 0.0f;
-    // the makeup of the bypassed effects of a bus (docs/release/TIER-LEVEL-COMPENSATION.md section 9): the powers of Main, of the bus input and their cross term, smoothed over 100 ms, and the gain
+    // the makeup of the bypassed effects of a bus: the powers of Main, of the bus input and their cross term, smoothed over 100 ms, and the gain
     double busStat[3][3] = {};
     double busMkAlpha32 = 0.0;
     float busMkSmooth32 = 0.0f;

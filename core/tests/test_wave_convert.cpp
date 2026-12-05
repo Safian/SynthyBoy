@@ -230,8 +230,8 @@ TEST (offline_render_on_the_own_engine_is_deterministic_and_leaves_the_live_engi
                 request.steps[0].notes.push_back (n);
                 request.tailSeconds = 0.2;
                 OfflineAudio a, c;
-                CHECK (renderOfflineAny (*live, EngineKind::own, nullptr, nullptr, request, a));
-                CHECK (renderOfflineAny (*live, EngineKind::own, nullptr, nullptr, request, c));
+                CHECK (renderOfflineAny (*live, nullptr, nullptr, request, a));
+                CHECK (renderOfflineAny (*live, nullptr, nullptr, request, c));
                 CHECK (a.left == c.left && a.right == c.right);   // repeatable
                 CHECK (a.left.size() >= 24000);
                 CHECK (sbtest::peak (a.left) > 0.01f);
@@ -252,20 +252,20 @@ TEST (offline_request_validation_and_limits)
     e->prepare (48000.0, 256, Quality {});
     OfflineAudio a;
     OfflineRequest empty;
-    CHECK (! renderOfflineAny (*e, EngineKind::own, nullptr, nullptr, empty, a));
+    CHECK (! renderOfflineAny (*e, nullptr, nullptr, empty, a));
     OfflineRequest tooLong;
     tooLong.steps.resize (1);
     tooLong.steps[0].seconds = kMaxOfflineSeconds + 1.0;
-    CHECK (! renderOfflineAny (*e, EngineKind::own, nullptr, nullptr, tooLong, a));
+    CHECK (! renderOfflineAny (*e, nullptr, nullptr, tooLong, a));
     OfflineRequest badRate;
     badRate.sampleRate = 100.0;
     badRate.steps.resize (1);
-    CHECK (! renderOfflineAny (*e, EngineKind::own, nullptr, nullptr, badRate, a));
+    CHECK (! renderOfflineAny (*e, nullptr, nullptr, badRate, a));
     OfflineRequest ok;
     ok.steps.resize (2);
     ok.steps[0].seconds = 0.1;
     ok.steps[1].seconds = 0.2;
-    CHECK (renderOfflineAny (*e, EngineKind::own, nullptr, nullptr, ok, a));
+    CHECK (renderOfflineAny (*e, nullptr, nullptr, ok, a));
     CHECK_EQ (a.stepStart.size(), static_cast<size_t> (2));
     CHECK_EQ (a.stepStart[0], static_cast<size_t> (0));
     CHECK_EQ (a.stepStart[1], static_cast<size_t> (4800));

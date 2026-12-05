@@ -177,7 +177,7 @@ TEST (fx_reverb_levels_and_tails_of_the_six_types)
                 pk = i;
         auto at = [&] (double s) { const size_t i = static_cast<size_t> ((0.1 + s) / 0.01); return i < w.size() ? static_cast<double> (w[i]) : -300.0; };
         // our dry burst against the one of the document: the table is shifted by the same amount; and the live engine-vital is 8.3 dB hotter than the absolute numbers of the table
-        // (every type, every setting; measured on the former engine with tools/own-oracle/fx_oracle.cpp, which is no longer in the tree, and recorded in the deleted QUESTIONS.md row 14: UNSOURCED-PIN, TODO.md T-280): the own engine follows the table with that offset
+        // (every type, every setting; measured on the former engine with tools/own-oracle/fx_oracle.cpp, which is no longer in the tree, and recorded in the deleted QUESTIONS.md row 14: UNSOURCED-PIN): the own engine follows the table with that offset
         const double rel = dryPeak - 11.4 + 8.3;
         const double rt = rt60 (raw, static_cast<size_t> (0.1 * kSr));
         if (verbose())
@@ -285,8 +285,8 @@ std::vector<double> fxGain (const KV& fx, const std::vector<double>& freqs, int 
     oracle::Note n;
     n.key = note;
     n.length = seconds - 0.1;
-    const auto a = oracle::render (EngineKind::own, noiseBase (fx), { n }, seconds, kSr);
-    const auto b = oracle::render (EngineKind::own, noiseBase ({}), { n }, seconds, kSr);
+    const auto a = oracle::render (noiseBase (fx), { n }, seconds, kSr);
+    const auto b = oracle::render (noiseBase ({}), { n }, seconds, kSr);
     const auto pa = bandPowers (a.l, freqs, static_cast<size_t> (0.4 * kSr)), pb = bandPowers (b.l, freqs, static_cast<size_t> (0.4 * kSr));
     std::vector<double> g;
     for (size_t i = 0; i < freqs.size(); ++i)
@@ -348,7 +348,7 @@ double sinePeakDb (const KV& fx, float level, int note = 69, double* onsetOut = 
     oracle::Note n;
     n.key = note;
     n.length = 1.9;
-    const auto o = oracle::render (EngineKind::own, ov, { n }, 2.0, kSr);
+    const auto o = oracle::render (ov, { n }, 2.0, kSr);
     if (onsetOut != nullptr)
     {
         *onsetOut = -1.0;
@@ -430,7 +430,7 @@ std::vector<double> notchesOf (const KV& fx, double lo, double hi, int count)
     oracle::Overrides ref = noiseBase ({});
     oracle::Note n;
     n.length = 3.5;
-    const auto a = oracle::render (EngineKind::own, ov, { n }, 3.6, kSr), b = oracle::render (EngineKind::own, ref, { n }, 3.6, kSr);
+    const auto a = oracle::render (ov, { n }, 3.6, kSr), b = oracle::render (ref, { n }, 3.6, kSr);
     const size_t N = 8192;
     std::vector<double> pa (N / 2, 0.0), pb (N / 2, 0.0);
     for (size_t pos = static_cast<size_t> (0.3 * kSr); pos + N <= a.l.size(); pos += N / 2)
@@ -832,7 +832,7 @@ const SvfRow kSvfRows[] = {
     { 2, 5, 0, 50, { -20.0, -13.7, -9.2, -7.3, -9.3, -14.0, -19.8, -26.4 } }, // Ladder, 5, r 0, 50 %
 };
 
-// The vectors were measured with white noise at level 100 when its sample level did not depend on the rate. Since T-022(2) white noise keeps its power per Hz, so at this
+// The vectors were measured with white noise at level 100 when its sample level did not depend on the rate. White noise keeps its power per Hz, so at this
 // test's 48 kHz it is sqrt (48000 / 44100) louder in sample terms (docs/dsp-knowledge/noise.md); 95.85 = 100 / that factor is the stimulus the vectors were measured with
 // (the deep notches sit on the distortion floor of the loud noise: Digital style 3 blend 100 reads -26.7 dB at 100 and -27.3 dB at 95.85).
 float noiseLevel() { const char* e = std::getenv ("SBFX_NOISE"); return e != nullptr ? static_cast<float> (std::atof (e)) : 95.85f; }
@@ -848,7 +848,7 @@ std::vector<double> filterGain (int model, int style, int res, int blend)
     refOv.push_back ({ "filter1.on", 0 });
     oracle::Note n;
     n.length = 3.0;
-    const auto a = oracle::render (EngineKind::own, base, { n }, 3.1, kSr), b = oracle::render (EngineKind::own, refOv, { n }, 3.1, kSr);
+    const auto a = oracle::render (base, { n }, 3.1, kSr), b = oracle::render (refOv, { n }, 3.1, kSr);
     const auto pa = bandPowers (a.l, freqs, static_cast<size_t> (0.3 * kSr)), pb = bandPowers (b.l, freqs, static_cast<size_t> (0.3 * kSr));
     std::vector<double> g;
     for (size_t i = 0; i < freqs.size(); ++i)
@@ -2135,7 +2135,7 @@ TEST (fx_t040_chorus_deterministic_reset)
 }
 
 // ------------------------------------------------------------------------------------------------------------------------------------
-// The silent rack rule at every tier (T-047, owner 2026-12-04) and the "rack asleep" read-out (LiveValues::fxAsleep). FxChain::process does not run a rack whose input
+// The silent rack rule at every tier and the "rack asleep" read-out (LiveValues::fxAsleep). FxChain::process does not run a rack whose input
 // has been exactly zero and whose output has stayed below -120 dBFS for 20 s; a skipped block advances the free running phases of the modules (FxChain::idleRack) and
 // leaves the rest of the state as it is. Before, only tier low did this and the racks ran on zeros for ever at tiers medium and high.
 namespace
@@ -2333,7 +2333,7 @@ TEST (fx_silent_rack_rule_leaves_a_module_with_mix_0_as_it_was_at_medium_and_hig
 }
 
 // The engine's read-out (LiveValues::fxAsleep, copyReadout): bit 0 Main, bit 1 Bus 1, bit 2 Bus 2. A burst through a Reverb in the Main rack, then silence: the bit
-// comes after the hold at every tier (tier low only before T-047), the output is exact zeros from then on, and until then it is the output of an engine whose racks
+// comes after the hold at every tier (tier low only before the silent rack rule), the output is exact zeros from then on, and until then it is the output of an engine whose racks
 // never sleep (kOwnSavingFxSilentRack), bit for bit. The first block with a new note clears the bit. A bypassed rack and a rack with nothing on report 0.
 TEST (fx_asleep_readout_follows_the_silent_rack_rule_at_every_tier)
 {

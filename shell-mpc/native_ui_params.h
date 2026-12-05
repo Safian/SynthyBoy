@@ -204,7 +204,7 @@ constexpr int kChoiceListSlots = choicelist::kFirstBlockSlots;
 namespace liststate
 {
 // The flags are read from ONE 32 bit set (bit = the position below): bits 0 .. 9 are the host block kListState, bits 10 .. 16 the current flags of rows 1 .. 7 (kListCurrent),
-// bits 17 .. 20 the appended tail kListMore: the current flags of rows 8 and 9, then the arrows of rows 8 and 9 (nine rows a page, owner 2026-12-01), bits 21, 22 the tail kListLate: the current flag and the arrow of
+// bits 17 .. 20 the appended tail kListMore: the current flags of rows 8 and 9, then the arrows of rows 8 and 9 (nine rows a page), bits 21, 22 the tail kListLate: the current flag and the arrow of
 // row 10 (ten rows a page; the host indices of the older cells never move).
 constexpr int kRowArrow = 0;                            // 0 .. modboard::kBaseRows - 1 (kListState + 0 .. 6): 1 when row opens a deeper level, else 0 (rows 8, 9, 10: kMoreBits / kLateBits, see arrowBit)
 constexpr int kDeeperLevel = modboard::kBaseRows;       // 7 (kListState + 7): 1 when on a deeper level (header shows the back arrow), else 0
@@ -269,8 +269,8 @@ constexpr int kOscDetailExtraMenus = kListLate + liststate::kLateHandles;
 constexpr int kOscDetailExtraMenuCount = 5;
 constexpr int kChoiceListLate = kOscDetailExtraMenus + kOscDetailExtraMenuCount;
 constexpr int kChoiceListLateSlots = choicelist::kLateBlockSlots;
-// Appended 2026-12-02 (T-052, Mod matrix live modulation dot): seven read-only 0/1 handles (kModLive + 0 .. 6 = rows 1 .. 7), one passive 16 px Indicator per matrix row.
-// Appended 2026-12-02 (T-058, Play LFO RETRIG): kPlayLfoRetrig = sync_type of the compact Play LFO view; the engine tail moves up by one, to 4082.
+// Appended 2026-12-02 (Mod matrix live modulation dot): seven read-only 0/1 handles (kModLive + 0 .. 6 = rows 1 .. 7), one passive 16 px Indicator per matrix row.
+// Appended 2026-12-02 (Play LFO RETRIG): kPlayLfoRetrig = sync_type of the compact Play LFO view; the engine tail moves up by one, to 4082.
 // Appended 2026-12-03 (Unified MPC Undo): kContentUndoRev = StateContent revision counter (0..255), automated on final curve/shape edits so physical MPC UNDO/REDO restores StateContent.
 constexpr int kModLive = kChoiceListLate + kChoiceListLateSlots;
 constexpr int kPlayLfoRetrig = kModLive + mod::kRows;

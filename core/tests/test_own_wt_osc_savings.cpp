@@ -1,4 +1,4 @@
-// SynthyBoy - own engine tests: the oscillator savings of CPU-REVIEW-OSC.md (deleted, git show 1f606ba0b^:docs/release/CPU-REVIEW-OSC.md) (the second round, 2026-11-26). Each bit identical saving is compared against the path it
+// SynthyBoy - own engine tests: the oscillator savings (the second round). Each bit identical saving is compared against the path it
 // replaced, on random input, bit for bit: the steady plain table read (renderPlain against its general form and the reference code), the held morph (no rebuild, one cycle read)
 // and the other items below. The one saving that is not bit identical (a single cycle read where the cross-fade weight is 1) is tested against a stated bound. Compiled with the NEON
 // forms on (also on Apple's arm64) and without fused multiply-add, with the morph and wavetable sources (core/tests/CMakeLists.txt); it links nothing else of the engine.
@@ -917,7 +917,7 @@ TEST (the_decimator_runs_give_the_bits_of_the_decimator_per_output_in_the_oscill
     CHECK_EQ (differing, 0);
 }
 
-/** The time of the exact 4x decimator: the kernel alone for a window of 32 outputs (the one stage filter of 128 taps of before T-019's redesign, core/tests/ref/wt_decimator_before.h,
+/** The time of the exact 4x decimator: the kernel alone for a window of 32 outputs (the one stage filter of 128 taps of before the redesign, core/tests/ref/wt_decimator_before.h,
     and the two stages, each as the sum per output and as the transposed run), and WtOsc::render of a held Sync note at 4x with a decimator per voice (1 and 2 voices: below
     the shared decimation) and with the shared sums (16 voices), the runs off and on. The forms alternate inside one process; printed, not checked (times on a shared machine).
     This binary is built with the NEON forms on (SB_TEST_NEON), which the product has on the MPC XL and not on the Mac. */
@@ -993,7 +993,7 @@ TEST (the_4x_decimator_timing_report)
     }
 }
 
-/** WtOsc::voiceInc (T-019): the increment of a voice from the pitch of the oscillator times the kept ratio of the voice, with the rounding test that sends the doubtful
+/** WtOsc::voiceInc: the increment of a voice from the pitch of the oscillator times the kept ratio of the voice, with the rounding test that sends the doubtful
     cases to the exp2 of the voice, against that exp2 for every voice (setPitchRatios (false): the code as it was). First the function alone: one pitch that needs the rounding test and 24 million pitches (notes and
     offsets of the playable range, tiny and large offsets, sums that round, the four rates, and values far outside: huge and tiny pitches, offsets that cancel the pitch,
     infinities and NaNs), the kept ratio and base hit and missed in every order. Then the oscillator: update () and render () of 1 .. 16 voices with every unison mode, a

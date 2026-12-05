@@ -1,4 +1,4 @@
-// SynthyBoy - MPC plugin layer: the PARAMETER BINDING DATA of the native controls (owner decision 2026-11-27: the C++ layer has no UI elements).
+// SynthyBoy - MPC plugin layer: the PARAMETER BINDING DATA of the native controls (the C++ layer has no UI elements).
 // A control exists only in the host skin (components/native). The plugin knows, for every control the skin shows, one plain row: which engine parameter it is, what kind of value it carries, its
 // range / step / default, how its value is written as text and which Q-Link slot it has. Pure data and pure functions: no virtuals, no drawing, no touch, no state. A page holds its rows as a
 // constexpr table; the Q-Link banks are tables of ROW INDICES (QTable). The engine parameter index is resolved by the page (uibind::indexOfKey (row.key)), so this header knows no engine.

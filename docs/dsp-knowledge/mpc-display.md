@@ -1,6 +1,12 @@
 # MPC display path
 
-The [Key 61 native control arrival study](key61-native-control-arrival.md) tracks the cold project open, first visits, revisits, graphics resources and individual visible controls.
+## Native control arrival (Key 61)
+
+- The host instantiates the TUI and renders the skin assets; the plugin publishes layout selectors, parameter values, dynamic labels and gestures. The host's own texture and font caching cannot be seen from the TUI.
+- The skin references one canvas for eleven screens and shares identical pan/level filmstrips between their users: 625 against 611 referenced PNG names, 604 distinct contents in both, with the same TUI fields and byte identical Q-Link files; the RGBA allocation estimate drops by 43.30 MiB (m-131).
+- The overlay GPU helper compiles and links five shared programs once, reuses cached layer targets of the same size, and uploads the SDF font atlas at context creation: none of it happens during native control construction.
+- One idle native UI poll costs 3.8 us before and 1.3 us after the change (m-132); that is the cost of the poll alone, not of audio, frame presentation or project loading.
+- Arrival times are an upper bound (first sample of a three-frame match on a settled reference); identical artwork across a transition cannot show when a widget was instantiated, and transparent input surfaces have no paint time. Raw captures and per-control tables: `.hw-local/mpc-perf/key61-control-audit-wpt592/`.
 
 ## Facts (XL, 2026-11-20/21)
 
@@ -39,7 +45,7 @@ The [Key 61 native control arrival study](key61-native-control-arrival.md) track
 
 - Page with 32 native Meters bound to plugin parameters (self-test 25 steps/s): the host commits **a fixed 20 frames/s** (199 commits in 10 s, 1199 in 60 s, gaps 50.0 ms median, 44.7..55.2), each commit flags 0x1 with 23 items. With the plugin page hidden: 0 commits. So the host redraws a visible page at 20 fps only while something on it changes, nothing when idle.
 - About 80 % of the 25/s steps are visible (201 distinct states in 10 s; 41 gaps of 80 ms and 9 of 90 ms); one torn frame (a bar half-updated, the host's software render read mid-draw) was seen.
-- Decision (owner / coordinator, 2026-11-21): level and gain-reduction meters may use host Meters (20 fps is enough, correct popup z-order); moving playhead dots and drawn curves stay on our plane (30 fps, no tearing).
+- Decision: level and gain-reduction meters may use host Meters (20 fps is enough, correct popup z-order); moving playhead dots and drawn curves stay on our plane (30 fps, no tearing).
 
 ## Key 61: host Meter redraw rate and the Info / Plotter handles (measured 2026-11-21)
 
@@ -658,7 +664,7 @@ Owner's tour on the Key 61 (same package, 2026-11-29): Macros → Osc A settles 
 
 ## GPU helper `mediump`, `IN_FENCE_FD`, layer split & 100 MHz floor (2026-12-03)
 
-- **Key 61 (`Mali-T760` Panfrost, `T-118`):** Replacing blocking `glFinish` with `EGL_ANDROID_native_fence_sync` (`IN_FENCE_FD` atomic commit) eliminated the fence wait on heavy `glow` scenes [m-070](../measurements/README.md#m-070). On **MPC XL (`Mali-G610`, `T-118`)**, frame times remained well within budget across both sync modes and `mediump`/`highp` [m-071](../measurements/README.md#m-071).
-- **Static-vs-animated layer split (`T-119`) & `100 MHz` GPU floor (`T-196`):** Live `lfo1` stays well below 14 ms even at `100 MHz` on Key 61, while heavy 32-curve stress (`c32`) exceeds 14 ms p99 at `100 MHz` [m-072](../measurements/README.md#m-072), confirming `GpuClock::boost` (`controller.h` threshold `meanMs >= 3.0`) should be kept.
+- **Key 61 (`Mali-T760` Panfrost):** Replacing blocking `glFinish` with `EGL_ANDROID_native_fence_sync` (`IN_FENCE_FD` atomic commit) eliminated the fence wait on heavy `glow` scenes [m-070](../measurements/README.md#m-070). On **MPC XL (`Mali-G610`)**, frame times remained well within budget across both sync modes and `mediump`/`highp` [m-071](../measurements/README.md#m-071).
+- **Static-vs-animated layer split & `100 MHz` GPU floor:** Live `lfo1` stays well below 14 ms even at `100 MHz` on Key 61, while heavy 32-curve stress (`c32`) exceeds 14 ms p99 at `100 MHz` [m-072](../measurements/README.md#m-072), confirming `GpuClock::boost` (`controller.h` threshold `meanMs >= 3.0`) should be kept.
 
-- **Live static-vs-animated layer split (`T-119`) & `EGL_KHR_partial_update` (`T-196`) A/B/A (2026-12-03):** Measured on fresh `acvs` restarts (`A1 -> nodamage -> A2`) across `macros` scroll and `filter1` touch drag: layer split cuts live `filter1` frame pixels to 18–28% of the canvas with 0 full frames on both Key 61 [m-074](../measurements/README.md#m-074) and MPC XL [m-075](../measurements/README.md#m-075); `nodamage` vs `default` shows matching CPU wall time because `IN_FENCE_FD` runs GPU tile work asynchronously [m-076](../measurements/README.md#m-076). All 16 primary views (`play1`..`voice`) verified `state=visible`, `host_background=on`, `losses=0` on both Key 61 and MPC XL.
+- **Live static-vs-animated layer split & `EGL_KHR_partial_update` A/B/A (2026-12-03):** Measured on fresh `acvs` restarts (`A1 -> nodamage -> A2`) across `macros` scroll and `filter1` touch drag: layer split cuts live `filter1` frame pixels to 18–28% of the canvas with 0 full frames on both Key 61 [m-074](../measurements/README.md#m-074) and MPC XL [m-075](../measurements/README.md#m-075); `nodamage` vs `default` shows matching CPU wall time because `IN_FENCE_FD` runs GPU tile work asynchronously [m-076](../measurements/README.md#m-076). All 16 primary views (`play1`..`voice`) verified `state=visible`, `host_background=on`, `losses=0` on both Key 61 and MPC XL.

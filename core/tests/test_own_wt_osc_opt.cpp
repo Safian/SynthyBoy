@@ -1,4 +1,4 @@
-// SynthyBoy - own engine tests: the optimised wavetable oscillator (WtOsc, CPU-REVIEW-OSC.md (deleted, git show 1f606ba0b^:docs/release/CPU-REVIEW-OSC.md)) gives the very bits of the code it replaced. Two oscillators run in step on
+// SynthyBoy - own engine tests: the optimised wavetable oscillator gives the very bits of the code it replaced. Two oscillators run in step on
 // random patches: one with setReference (true) (the old code paths), one as shipped; after every call their outputs and their whole state are compared bit by bit. Compiled with the
 // NEON forms on (also on Apple's arm64) and without fused multiply-add, with the morph and wavetable sources (core/tests/CMakeLists.txt); it links nothing else of the engine.
 // Copyright (C) 2026 Safian Szabolcs
@@ -63,7 +63,7 @@ struct WtOscOptTest
             {
                 WtOsc& x = const_cast<WtOsc&> (a);
                 WtOsc& y = const_cast<WtOsc&> (b);
-                // a held morph (CPU-REVIEW-OSC.md (deleted, git show 1f606ba0b^:docs/release/CPU-REVIEW-OSC.md), second round): the optimised oscillator leaves its old buffer stale and reads the new one alone, while the reference holds the same
+                // a held morph: the optimised oscillator leaves its old buffer stale and reads the new one alone, while the reference holds the same
                 // cycle in both: the new cycle of the held one must equal both cycles of the other
                 const bool xh = x.morphHeld[g], yh = y.morphHeld[g];
                 if (xh || yh)
@@ -588,7 +588,7 @@ TEST (own_wt_osc_silent_oscillator_early_out_is_bit_identical_when_the_level_ris
     CHECK (deferredPeriods >= silentPeriods - 3 * 2 * 4 * 2); // all but the note start (and the first periods after it) are put off
 }
 
-// ---- round 13: the stagger of the morph rebuilds (CPU-REVIEW-OSC.md (deleted, git show 1f606ba0b^:docs/release/CPU-REVIEW-OSC.md) F1, WtOsc::setMorphStagger) -------------------------------------------------------------------------------
+// ---- round 13: the stagger of the morph rebuilds (WtOsc::setMorphStagger) -------------------------------------------------------------------------------
 namespace
 {
 /** One voice's oscillator with a morph, driven period by period as Voice::tick and Voice::render do; `builds` counts the morph cycle builds (a build sets the age back). */
@@ -1454,7 +1454,7 @@ TEST (own_wt_osc_level_blend_timing_report)
     CHECK (true);
 }
 
-// ---- the noise colours at any sample rate (T-022(2), dsp/noise_coeff.h NoiseColour) -------------------------------------------------------------------------------------------------
+// ---- the noise colours at any sample rate (dsp/noise_coeff.h NoiseColour) -------------------------------------------------------------------------------------------------
 namespace
 {
 /** In place radix 2 transform (n a power of two). */

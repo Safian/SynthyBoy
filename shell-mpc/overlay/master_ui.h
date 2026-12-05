@@ -1,4 +1,4 @@
-// SynthyBoy Master page as BINDING DATA (owner decision 2026-11-27: the C++ layer has no UI elements). Every control of both sides (MAIN: OUTPUT, PITCH, VOICES, GLIDE; TUNING & MPE: SCALE, TUNING, MPE) is a native cell of the
+// SynthyBoy Master page as BINDING DATA (the C++ layer has no UI elements). Every control of both sides (MAIN: OUTPUT, PITCH, VOICES, GLIDE; TUNING & MPE: SCALE, TUNING, MPE) is a native cell of the
 // host skin (components/native, scripts/native_master); this page holds the parameter rows (id, engine key, kind, range, format, Q slot), the nine Q groups as a table of row indices, the rectangles of the native cells (master_native_layout.h),
 // the rules that hide what does not apply (BEND DOWN while LINK is on, MPE BEND / BEND TO X while MPE is off, PAD % while PAD PRESS is off), the native bridge (view, output meters, the scale root), and the live displays the
 // overlay draws itself: the glide curve. The meter is the engine's own master peak, the voice bar the number of sounding voices. Pure: no OS headers, no threads of its own.

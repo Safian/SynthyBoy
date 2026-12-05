@@ -236,7 +236,7 @@ std::unique_ptr<IEngine> burstEngine (Tier tier, float override)
     sinePatch (*e);
     set (*e, "master.polyphony", 8);
     set (*e, "master.voice_override", override);
-    CHECK (setOwnVoiceCountAlpha (*e, 0.0f)); // no voice-count gain: the energy of the voices adds up
+    setOwnVoiceCountAlpha (*e, 0.0f); // no voice-count gain: the energy of the voices adds up
     return e;
 }
 
@@ -744,8 +744,8 @@ std::vector<double> engineResponse (const oracle::Overrides& ov, const oracle::O
     oracle::Note n;
     n.key = note;
     n.length = 3.5;
-    const auto a = oracle::render (EngineKind::own, ov, { n }, 3.6, kSr);
-    const auto b = oracle::render (EngineKind::own, refOv, { n }, 3.6, kSr);
+    const auto a = oracle::render (ov, { n }, 3.6, kSr);
+    const auto b = oracle::render (refOv, { n }, 3.6, kSr);
     const size_t N = 8192;
     auto avg = [&] (const std::vector<float>& x)
     {
@@ -1181,7 +1181,7 @@ TEST (ownv_phaser_vector_p1_notches)
         ref.push_back ({ "phaser.on", 0 });
         oracle::Note n;
         n.length = 3.5;
-        const auto a = oracle::render (EngineKind::own, ov, { n }, 3.6, kSr), b = oracle::render (EngineKind::own, ref, { n }, 3.6, kSr);
+        const auto a = oracle::render (ov, { n }, 3.6, kSr), b = oracle::render (ref, { n }, 3.6, kSr);
         const size_t N = 8192;
         std::vector<double> pa (N / 2, 0.0), pb (N / 2, 0.0);
         for (size_t pos = static_cast<size_t> (0.3 * kSr); pos + N <= a.l.size(); pos += N / 2)
@@ -1954,7 +1954,7 @@ TEST (ownv_osc4_content_parity_sample_granular_spectral_multisample_missing_mask
 
 TEST (ownv_all6_env_release_and_beats_behavior)
 {
-    // T-036: Verify all 6 envelopes (env1..env6) release independently and scale with tempo in beats sync.
+    // Verify all 6 envelopes (env1..env6) release independently and scale with tempo in beats sync.
     for (int envIdx = 1; envIdx <= 6; ++envIdx)
     {
         const std::string envPrefix = "env" + std::to_string (envIdx) + ".";
@@ -1994,7 +1994,7 @@ TEST (ownv_all6_env_release_and_beats_behavior)
 
 TEST (ownv_random4_independence_and_voice_steal)
 {
-    // T-036: Verify rlfo1..rlfo4 are independent and handle voice stealing cleanly.
+    // Verify rlfo1..rlfo4 are independent and handle voice stealing cleanly.
     std::vector<sbtest::Rendered> outs;
     for (int r = 1; r <= 4; ++r)
     {
@@ -2052,7 +2052,7 @@ TEST (ownv_random4_independence_and_voice_steal)
 
 TEST (ownv_seed_steal_reset_bit_parity)
 {
-    // T-036: Verify bit-exact parity across fresh engines, voice steals, and reset().
+    // Verify bit-exact parity across fresh engines, voice steals, and reset().
     auto setupEngine = [] (IEngine& e)
     {
         set (e, "master.polyphony", 1.0f);
@@ -2095,7 +2095,7 @@ TEST (ownv_seed_steal_reset_bit_parity)
 
 TEST (ownv_voice_helpers_unit)
 {
-    // T-050: Unit tests for voice.cpp / Voice helpers and noise colours.
+    // Unit tests for voice.cpp / Voice helpers and noise colours.
     own::Voice v;
     v.prepare (48000.0);
     v.reset();
@@ -2160,7 +2160,7 @@ TEST (ownv_t048_zero_volume_voice_skip_parity)
             maxStepSkip = std::max (maxStepSkip, std::fabs (outSkip.left[i] - outSkip.left[i - 1]));
             maxStepRef = std::max (maxStepRef, std::fabs (outRef.left[i] - outRef.left[i - 1]));
         }
-        std::printf ("    T-048 delay->fadein onset maxStep skip=%.6f ref=%.6f\n", maxStepSkip, maxStepRef);
+        std::printf ("    delay->fadein onset maxStep skip=%.6f ref=%.6f\n", maxStepSkip, maxStepRef);
         CHECK (maxStepSkip < 0.05f);
         CHECK (maxStepSkip <= maxStepRef + 0.02f);
 
@@ -2261,9 +2261,9 @@ TEST (ownv_t048_zero_volume_voice_skip_parity)
 
 TEST (ownv_t044_voice_footprint_and_lazy_allocations)
 {
-    std::printf ("    T-044 sizeof(Voice)=%zu, sizeof(LibOsc)=%zu, sizeof(WtOsc)=%zu, sizeof(FilterUnit)=%zu\n",
+    std::printf ("    sizeof(Voice)=%zu, sizeof(LibOsc)=%zu, sizeof(WtOsc)=%zu, sizeof(FilterUnit)=%zu\n",
                   sizeof (own::Voice), sizeof (own::LibOsc), sizeof (own::WtOsc), sizeof (own::FilterUnit));
-    // the measured size on arm64 (2026-12-04, with the 128 bytes per oscillator of WtOsc::voiceInc, T-019; row m-125 of docs/measurements/measurements.csv): not a budget, a guard
+    // the measured size on arm64 (2026-12-04, with the 128 bytes per oscillator of WtOsc::voiceInc; row m-125 of docs/measurements/measurements.csv): not a budget, a guard
     // against growth nobody decided. A commit that grows the voice raises the number, adds the new measurement row and says why.
     CHECK (sizeof (own::Voice) <= 31448u);
 

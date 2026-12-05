@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SynthyBoy - the skin side of the Osc A / B / C page layout (owner, 2026-11-29): the cells of the page lie in their zones and do not overlap for every
+# SynthyBoy - the skin side of the Osc A / B / C page layout: the cells of the page lie in their zones and do not overlap for every
 # type and warp state, the cells sit where the C++ table (shell-mpc/overlay/osc_model.h `abcpage`, zones and overlaps checked by shell-mpc/overlay/tests/osc_layout_host.cpp) says,
 # and the Sub and Noise cells are byte for byte what they were before the layout change.
 # Copyright (C) 2026 Safian Szabolcs
@@ -275,7 +275,7 @@ class OscAbcLayoutTests(unittest.TestCase):
         self.assertTrue(hdr.get("ignoreMousePresses", False))
         entries = hdr["componentsData"]
         active = {(_data(e), e["componentData"]["type"]): _bounds(e) for e in entries if "HdrOff" not in e["bounds"].get("additionalInvalidatingHandles", [])}
-        # ONE dropdown for the type and the source (owner, 2026-12-01): the former SOURCE cell takes over the width of the former TYPE cell (131 .. 939) and shows the type name as its caption
+        # ONE dropdown for the type and the source: the former SOURCE cell takes over the width of the former TYPE cell (131 .. 939) and shows the type name as its caption
         self.assertEqual(active[("HdrSource", "oscHeaderTable")], (131, 8, 808, 40))
         self.assertEqual(active[("HdrSource", "oscHeaderSource")], (131, 8, 808, 40))
         self.assertNotIn("oscHeaderType", self.defs)

@@ -19,7 +19,7 @@
   2.29 -> 2.27 %, device pending). Use the Mac only to check that nothing got grossly slower.
 - **Bench setup on the Key 61:** `synthyboy_tier_bench` armv7 static, core 3 (kernel-isolated),
   config `low`, governor performance at 1608 MHz. 
-  `run-noteon-burst.sh`; docs: `docs/perf/README.md`.
+  `run-noteon-burst.sh`; docs: `docs/PERFORMANCE.md`.
 
 ## Decisions
 
@@ -30,7 +30,7 @@
 
 - XL (RK3588): zones package, bigcore0, bigcore2, littlecore, center, gpu, npu (step_wise). Passive trips at 85 C on bigcore0, bigcore2, littlecore and gpu; the center zone has two ACTIVE trips (75 C and 85 C: the pwm-fan, cooling device0, max state 3); every zone has a critical trip at 115 C. Cooling devices: pwm-fan, cpufreq cpu0 / cpu4 / cpu6 (max 4 / 6 / 6), devfreq gpu (max 7). Idle-ish reading 62.8-64.7 C (load average 3), fan state 0.
 - GPU devfreq (`fb000000.gpu`): simple_ondemand, 300..1000 MHz in 100 MHz steps.
-- Rule for every device run (owner, 2026-11-21): record the start and end temperature of all zones; stop the run and cool down if any zone comes within 10 C of its first passive trip point: XL 75 C (the fan's first active trip is also 75 C), Key 61 85 C (our own limit, see platform-key61.md).
+- Rule for every device run: record the start and end temperature of all zones; stop the run and cool down if any zone comes within 10 C of its first passive trip point: XL 75 C (the fan's first active trip is also 75 C), Key 61 85 C (our own limit, see platform-key61.md).
 
 ## Overlay thread split on the Key 61 (2026-11-21)
 
@@ -40,7 +40,7 @@
 
 ## Mac bold-cut overlay timings
 
-The [per-page table](../ui-map/bold-cut-mac-audit.md#overlay-work-per-update) compares the original gallery revisions with the native and opaque fallback paths of `c251bf06` on an Apple M5 Pro. The fixture uses the production Controller and times its `IView::update` and `IView::describe` calls. LFO and FX show the clearest reductions. The Play edit series overlaps and the Filter edit cost varies across runs. Draw calls to the stock host, VST report traffic and physical GPU time are outside this measurement. Raw samples and the probe are in `.hw-local/mpc-perf/mac-bold-cut/`.
+The per-page table compares the original gallery revisions with the native and opaque fallback paths of `c251bf06` on an Apple M5 Pro. The fixture uses the production Controller and times its `IView::update` and `IView::describe` calls. LFO and FX show the clearest reductions. The Play edit series overlaps and the Filter edit cost varies across runs. Draw calls to the stock host, VST report traffic and physical GPU time are outside this measurement. Raw samples and the probe are in `.hw-local/mpc-perf/mac-bold-cut/`.
 
 ## Key 61 Voice and Master page resources (2026-11-25)
 
@@ -84,7 +84,7 @@ measured: GCC 13.3 Release, 4 vCPU Xeon 2.1 GHz shared with other builds, `OwnEn
   then (at tier low `FxChain::process` skipped a rack whose input was exactly zero and whose output stayed below -120 dBFS, which is not bit identical). A skip that is bit
   identical needs a proof that the state of every module of the rack is exactly zero and stays so (a reverb or delay tail only decays towards zero, and the latency delays `IntDelay` still hold their
   last input): not available.
-- **The silent rack rule holds at every tier since 2026-12-04 (T-047; the owner's approval of that day as relayed by the coordinator).** `FxChain::process`: a rack whose input has been exactly zero and whose output has stayed below -120 dBFS (peak under 1e-6) for 20 s, with no fade or reorder in progress, is not run. Its output is its zero input; a skipped block advances the free running phases of its modules (`FxChain::idleRack`: the LFOs of Chorus, Flanger, Phaser and of the Reverb tail) and leaves the rest of the state as it is; the first block with a non zero input runs the rack again. What changes in the sound at tiers medium and high: a tail below -120 dBFS is cut to exact zero 20 s after it got there, and a rack that slept wakes with the delay line contents it fell asleep with (below -120 dBFS) instead of what 20 s more of decay would have left. Nothing changes before the rack sleeps (bit for bit) and a rack whose tail is above -120 dBFS never sleeps. `test: core/tests/test_own_fx.cpp fx_silent_rack_sleeps_after_the_hold_at_every_tier_and_wakes_as_the_idled_chain, fx_silent_rack_with_a_tail_above_minus_120_dbfs_never_sleeps, fx_silent_rack_rule_leaves_a_module_with_mix_0_as_it_was_at_medium_and_high, fx_asleep_readout_follows_the_silent_rack_rule_at_every_tier`. The per module mute (a module whose mix is exactly 0 is not processed) stays a rule of the Control economy group.
+- **The silent rack rule holds at every tier since 2026-12-04 (the owner's approval of that day as relayed by the coordinator).** `FxChain::process`: a rack whose input has been exactly zero and whose output has stayed below -120 dBFS (peak under 1e-6) for 20 s, with no fade or reorder in progress, is not run. Its output is its zero input; a skipped block advances the free running phases of its modules (`FxChain::idleRack`: the LFOs of Chorus, Flanger, Phaser and of the Reverb tail) and leaves the rest of the state as it is; the first block with a non zero input runs the rack again. What changes in the sound at tiers medium and high: a tail below -120 dBFS is cut to exact zero 20 s after it got there, and a rack that slept wakes with the delay line contents it fell asleep with (below -120 dBFS) instead of what 20 s more of decay would have left. Nothing changes before the rack sleeps (bit for bit) and a rack whose tail is above -120 dBFS never sleeps. `test: core/tests/test_own_fx.cpp fx_silent_rack_sleeps_after_the_hold_at_every_tier_and_wakes_as_the_idled_chain, fx_silent_rack_with_a_tail_above_minus_120_dbfs_never_sleeps, fx_silent_rack_rule_leaves_a_module_with_mix_0_as_it_was_at_medium_and_high, fx_asleep_readout_follows_the_silent_rack_rule_at_every_tier`. The per module mute (a module whose mix is exactly 0 is not processed) stays a rule of the Control economy group.
   - Host cost of the idle engine with and without the rule: [m-110](../measurements/README.md#m-110) (`synthyboy_bench --idle --warmup 21`, the reference by `--no-fx-silent-skip` = `kOwnSavingFxSilentRack`).
   - The display reads which racks sleep from `LiveValues::fxAsleep` (bit 0 Main, 1 Bus 1, 2 Bus 2; `IEngine::copyReadout`): one atomic written by the audio thread when a bit changes; a bypassed rack and a rack with nothing on report 0.
   - Open (device session): the idle CPU of a silent instance with effects on the XL and the Key 61 before / after (interleaved A/B/A with `--no-fx-silent-skip`).

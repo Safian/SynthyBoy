@@ -45,7 +45,7 @@ inline float clamp01 (float v) noexcept
     return v < 0.0f ? 0.0f : (v > 1.0f ? 1.0f : v);
 }
 
-/** floor of a float on its bits (CPU-REVIEW-VOICE-MOD.md (deleted, git show 1f606ba0b^:docs/release/CPU-REVIEW-VOICE-MOD.md) V12: no float compares, whose flag transfers stall the A17, and no library call): +-0 is returned as it is; |x| < 1 gives +0 or
+/** floor of a float on its bits (no float compares, whose flag transfers stall the A17, and no library call): +-0 is returned as it is; |x| < 1 gives +0 or
     -1; otherwise the fraction bits below the binary point are cleared (the truncation, exact), and a negative x that had a fraction goes one lower (exact below 2^22); |x| >= 2^22,
     infinities, NaN and denormals go to std::floor (a denormal as before: with flush-to-zero the old compare took it for 0 and called std::floor, which then decides by the mode: an
     AArch64 frintm gives -0 for a negative one, the integer path -1). Equal to std::floor and to the form before for all 2^32 bit patterns, with and without flush-to-zero

@@ -1,4 +1,6 @@
 // Acceptance test of shell-mpc/content_undo_ring.h (the revision ring behind the MPC's UNDO / REDO of curve and shape edits, kContentUndoRev).
+// Copyright (C) 2026 Safian Szabolcs
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // No CMake, no engine headers: built and run by run_content_undo_ring_test.sh, also under ThreadSanitizer. Exit 0 = all checks pass.
 #include "content_undo_ring.h"
 

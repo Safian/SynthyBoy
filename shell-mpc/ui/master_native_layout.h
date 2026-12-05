@@ -1,4 +1,6 @@
 // Edit this file directly.
+// Copyright (C) 2026 Safian Szabolcs
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // Tab coordinates (1280 x 628). The skin (skin/TUI.json) places the native controls at the same rectangles.
 #pragma once
 #include "core.h"

@@ -4,7 +4,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 #
 # Usage:
-#   scripts/package-mpc-release.py --plugin-dir "<the built folder>" --out <dir> --source-url <url> [--arch all|armv7|aarch64|combined] [--version X]
+#   scripts/package-mpc-release.py --plugin-dir "<the built folder>" --out <dir> --source-url <url> [--arch all|armv7|aarch64] [--version X]
 #
 # Validates the built folder:
 #   - plugin.json with file32 (for armv7) and/or file64 (for aarch64)
@@ -44,12 +44,6 @@ ELFCLASS64 = 2
 ARCH_ARMV7 = "armv7"
 ARCH_AARCH64 = "aarch64"
 ARCH_ALL = "all"
-ARCH_COMBINED = "combined"
-
-ARCH_ALIASES = {
-    "arm32": ARCH_ARMV7,
-    "arm64": ARCH_AARCH64,
-}
 
 ARCH_SPECS = {
     ARCH_ARMV7: {
@@ -171,9 +165,7 @@ def validate_plugin_folder(plugin_dir: Path, arch: str = ARCH_ALL) -> dict:
     if not isinstance(manifest, dict):
         raise PackageError(f"plugin.json in {plugin_dir} is not a JSON object")
 
-    arch = ARCH_ALIASES.get(arch, arch)
-
-    if arch in (ARCH_ALL, ARCH_COMBINED):
+    if arch == ARCH_ALL:
         arch_keys = [ARCH_ARMV7, ARCH_AARCH64]
     elif arch in ARCH_SPECS:
         arch_keys = [arch]
@@ -256,7 +248,6 @@ def validate_plugin_folder(plugin_dir: Path, arch: str = ARCH_ALL) -> dict:
 
 def generate_install_text(folder_name: str, source_url: str, arch: str = None) -> str:
     """Renders INSTALL.txt with the folder name, source URL, and architecture."""
-    arch = ARCH_ALIASES.get(arch, arch)
     if arch == ARCH_ARMV7:
         hw = "- 32-bit: MPC X, X SE, Live, Live II, One, One+, Key 61, Key 37, Force"
     elif arch == ARCH_AARCH64:
@@ -283,7 +274,7 @@ def package_single_arch_zip(
     manifest: dict,
     target_arch: str,
 ) -> dict:
-    """Creates a reproducible zip for a single target architecture (armv7, aarch64, or combined)."""
+    """Creates a reproducible zip for a single target architecture (armv7 or aarch64)."""
     spec = ARCH_SPECS.get(target_arch)
     if spec:
         suffix = spec["suffix"]
@@ -402,9 +393,8 @@ def package_mpc(
     except ValueError:
         pass
 
-    arch = ARCH_ALIASES.get(arch, arch)
-    if arch not in (ARCH_ARMV7, ARCH_AARCH64, ARCH_ALL, ARCH_COMBINED):
-        raise PackageError(f"invalid arch: {arch}; choices are armv7, aarch64, all, combined, arm32, arm64")
+    if arch not in (ARCH_ARMV7, ARCH_AARCH64, ARCH_ALL):
+        raise PackageError(f"invalid arch: {arch}; choices are armv7, aarch64, all")
 
     manifest = validate_plugin_folder(plugin_dir, arch=arch)
 
@@ -500,9 +490,9 @@ def main(argv=None):
     )
     parser.add_argument(
         "--arch",
-        choices=["all", "armv7", "aarch64", "combined", "arm32", "arm64"],
+        choices=["all", "armv7", "aarch64"],
         default="all",
-        help="target architecture: all (default: two zips: armv7 and aarch64), armv7 (or arm32), aarch64 (or arm64), combined (single legacy zip)",
+        help="target architecture: all (default: two zips: armv7 and aarch64), armv7, aarch64",
     )
     parser.add_argument("--version", help="release version (default: from version.xml)")
     parser.add_argument("--license", help="path to LICENSE file (default: from repo or plugin dir)")

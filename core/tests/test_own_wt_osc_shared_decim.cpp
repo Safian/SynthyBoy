@@ -1,7 +1,7 @@
 // SynthyBoy - own engine tests: the shared decimation of the oversampled (warped) oscillator path (WtOsc, voices with a constant gain are summed at the oversampled rate and decimated
 // once per channel) against the decimator per unison voice it replaced (WtOsc::setSharedDecimator (false)). The two are not bit identical (the float sums are in another order);
 // the test bounds the difference, checks that the per voice history stays bit identical, and that a render where the plan shares nothing is still bit identical.
-// Voices whose gain ramps are shared too since T-021's second step (two more sums weighted by the gain differences): from six ramping voices on in the 4x exact form.
+// Voices whose gain ramps are shared too since the second step (two more sums weighted by the gain differences): from six ramping voices on in the 4x exact form.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include <algorithm>
@@ -163,7 +163,7 @@ TEST (own_wt_osc_shared_decimation_stays_within_float_rounding_of_the_per_voice_
                     CHECK (x->maxErr <= 2.0e-6 * x->maxRef); // float rounding of the reordered sums: about 1e-7 relative per voice, measured 9e-7 of the peak at most (peak up to +7 dBFS)
                 }
                 // every gain ramps in every later period: below six voices the four decimations of the shared form are no gain and no voice is shared, the very bits of the
-                // per voice form (was: at every voice count, before the ramping voices were shared; T-021, 2026-12-04)
+                // per voice form (was: at every voice count, before the ramping voices were shared, 2026-12-04)
                 if (voices < 6 || fast)
                     CHECK_EQ (ramp.differingLater, 0L);
                 else
@@ -177,7 +177,7 @@ TEST (own_wt_osc_shared_decimation_stays_within_float_rounding_of_the_per_voice_
 }
 
 // The time of a render call per form of the decimation, on a held note (every gain steady) and with every gain ramping in every period (a level and pan modulation):
-// per voice decimators / the steady voices shared (the form before T-021's second step) / the ramping voices shared too (the product's plan) / the ramping voices
+// per voice decimators / the steady voices shared (the form before the second step) / the ramping voices shared too (the product's plan) / the ramping voices
 // shared at every voice count (where the plans cross on this machine). For the two tier low forms (2x with 32 taps, 4x
 // with the Math economy dot product) the shared forms are switched on for the measurement only (WtOsc::setSharedDecimatorAllForms): the product keeps their per voice
 // decimators, and the lines show what sharing would give there and how far its output is from the per voice form. Printed, not checked (times on a shared machine).

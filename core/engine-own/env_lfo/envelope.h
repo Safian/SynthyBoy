@@ -15,7 +15,7 @@ struct EnvSettings
 {
     float delay = 0, attack = 0, hold = 0, decay = 0, sustain = 1, release = 0; // seconds / 0 .. 1
     float attackCurve = 0, decayCurve = 0, releaseCurve = 0;
-    /** With `dens` (settings that a voice keeps for many periods, CPU-REVIEW-VOICE-MOD.md (deleted, git show 1f606ba0b^:docs/release/CPU-REVIEW-VOICE-MOD.md) V13): expm1 () of each curve, the constant denominator of powerShape (), computed once (unused for a
+    /** With `dens` (settings that a voice keeps for many periods): expm1 () of each curve, the constant denominator of powerShape (), computed once (unused for a
         curve below 1e-4 in size, which powerShape () treats as linear); and a decay to a sustain of exactly 1 is 1 without its shape. Without `dens` the stages compute as before. */
     float attackDen = 0, decayDen = 0, releaseDen = 0;
     bool dens = false;

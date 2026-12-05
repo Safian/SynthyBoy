@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Native SoloMutePair multi-state faces: the S / M / FX FilmStrips the skin's mixer definitions use, and the presentation-state helper.
 
-The compound component definitions that once wrapped these faces had no caller in the skin and were removed (owner, 2026-11-30).
+The compound component definitions that once wrapped these faces had no caller in the skin and were removed.
 Owner feedback the faces follow (Akai MPC Key 61 and XL):
 - Width 115 px supports two 56x56 px touch targets with 3 px spacing:
   Solo (S): x=0, y=0, w=56, h=56

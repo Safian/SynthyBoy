@@ -44,7 +44,7 @@ constexpr const char* kNavigationNames[] { "Back", "Delete", "Source", "Target",
 
 namespace synthyboy_mpc::nativeui::modboard
 {
-// Rows of a list page: ten rows of 62 px (owner, 2026-12-01: a flat list shows ten item rows, a list on a deeper level keeps its back arrow row as row 0 and shows nine). The cells of rows 1 .. kBaseRows keep their place
+// Rows of a list page: ten rows of 62 px (a flat list shows ten item rows, a list on a deeper level keeps its back arrow row as row 0 and shows nine). The cells of rows 1 .. kBaseRows keep their place
 // inside the host block (nativeui::kModBoardControl, kBaseHandles cells), the cells of rows 8 .. 10 sit in the appended tail (nativeui::kModBoardMore, kExtraHandles cells), so no skin Parameter N of another cell
 // renumbers. A Field is the LOGICAL number (rows contiguous); baseSlot / extraSlot map it to the host block. The tail holds rows 8 and 9 first (the nine-row page: kMidRows, choice cells then gates, the kModBoardMore handles 0 ..
 // 3) and row 10 after them (kLateRows, its choice cell and its gate, handles 4, 5).

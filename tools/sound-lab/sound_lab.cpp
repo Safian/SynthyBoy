@@ -213,7 +213,7 @@ bool doJob (const std::vector<std::string>& w)
     if (const char* dir = std::getenv ("SYNTHYBOY_CONTENT_DIR"); dir != nullptr && dir[0] != '\0')
         contentStore = std::make_unique<DirectoryContentStore> (dir);
 
-    auto engine = createEngine (EngineKind::own);
+    auto engine = createEngine();
     if (engine == nullptr)
         return false;
     Quality q = synthyboy_mpc::profileQuality (profile);

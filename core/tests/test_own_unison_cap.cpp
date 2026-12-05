@@ -20,7 +20,7 @@ namespace
 {
 std::unique_ptr<IEngine> make (int patchUnison, int cap)
 {
-    auto e = createEngine (EngineKind::own);
+    auto e = createEngine();
     bench::ownHeavyPatch (*e); // 3 oscillators with 7 unison voices, morph, warp, 2 filters, effects
     for (int i = 1; i <= 3; ++i)
         bench::ownSet (*e, ("osc" + std::to_string (i) + ".unison.voices").c_str(), static_cast<float> (patchUnison));
@@ -178,7 +178,7 @@ TEST (unison_cap_follows_a_tier_change_while_playing)
 
 TEST (unison_cap_setter_is_for_the_own_engine)
 {
-    auto e = createEngine (EngineKind::own);
+    auto e = createEngine();
     CHECK (setOwnLowTierUnisonCap (*e, 5));
 }
 

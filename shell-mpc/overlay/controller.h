@@ -2171,7 +2171,7 @@ private:
     unsigned long uiAutoCloses_ = 0;         // stacks closed because the page left the screen (under mu_)
     int viewSlot_[Detection::kMaxViews];        // the slot whose instance each view object last read (-1: none yet); overlay thread
     unsigned long viewGeneration_[Detection::kMaxViews] = {};   // ... and which holder of that slot it was (InstanceSlots::generation): a slot given to a NEW instance is not the same instance
-    std::atomic<int> activeSlot_ { -1 };   // the instance of the visible view (written by the overlay thread; activeSlot() is read by the instances' display threads, T-261)
+    std::atomic<int> activeSlot_ { -1 };   // the instance of the visible view (written by the overlay thread; activeSlot() is read by the instances' display threads)
     int seenSlot_ = kSlotUnknown;          // what the last check read (the status file)
     uint32_t instanceSeen_ = 0xffffffffu;
     unsigned long rereports_ = 0;

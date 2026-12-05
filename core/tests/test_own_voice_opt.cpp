@@ -1,4 +1,4 @@
-// SynthyBoy - own engine tests: the CPU optimisations of the voice control and the modulation matrix (CPU-REVIEW-VOICE-MOD.md (deleted, git show 1f606ba0b^:docs/release/CPU-REVIEW-VOICE-MOD.md), CPU-REVIEW-PROFILE.md (deleted, git show 1f606ba0b^:docs/release/CPU-REVIEW-PROFILE.md)) change no output
+// SynthyBoy - own engine tests: the CPU optimisations of the voice control and the modulation matrix change no output
 // sample and no display value. The code they replaced stays selectable (setOwnSavingsOff (kOwnSavingVoiceControl), TickGlobals::referenceControl, EvalContext::reference); two engines /
 // two voices run in step on random patches, one with the old code, one as shipped, and after every block / control period their outputs, their display readouts and the state of the
 // voices are compared bit for bit. The patches: random values of every voice key (silence, denormal values, signed zeros, the ends of the ranges), random modulation slots
@@ -870,8 +870,8 @@ TEST (voice_opt_voice_count_gain_cache_is_bit_identical)
         const std::vector<float> plain = randomPatch (r, &presets[i], 0.02f);
         EnginePair p (plain, i % 4 == 1 ? Tier::high : Tier::low, r, kOwnSavingVcgCache);
         const float alpha = alphas[i % 5];
-        CHECK (setOwnVoiceCountAlpha (*p.opt, alpha));
-        CHECK (setOwnVoiceCountAlpha (*p.ref, alpha));
+        setOwnVoiceCountAlpha (*p.opt, alpha);
+        setOwnVoiceCountAlpha (*p.ref, alpha);
         char what[64];
         std::snprintf (what, sizeof what, "voice count gain, preset %zu alpha %.2f", i, static_cast<double> (alpha));
         ++runs;
@@ -884,8 +884,8 @@ TEST (voice_opt_voice_count_gain_cache_is_bit_identical)
         plain[static_cast<size_t> (idxOf ("master.polyphony"))] = static_cast<float> (r.range (4, 16));
         EnginePair p (plain, s % 2 == 0 ? Tier::low : Tier::high, r, kOwnSavingVcgCache);
         const float alpha = 0.1f + 0.9f * r.uni();
-        CHECK (setOwnVoiceCountAlpha (*p.opt, alpha));
-        CHECK (setOwnVoiceCountAlpha (*p.ref, alpha));
+        setOwnVoiceCountAlpha (*p.opt, alpha);
+        setOwnVoiceCountAlpha (*p.ref, alpha);
         char what[64];
         std::snprintf (what, sizeof what, "voice count gain, random patch %d", s);
         ++runs;
@@ -1974,7 +1974,7 @@ TEST (matrix_precomputed_power_and_slew_are_bit_identical)
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
-// ModValueMemo (T-051): the voice's read of a modulated parameter keeps the log2 of an unchanged knob and the value of an unchanged modulation. Its results are the bits of
+// ModValueMemo: the voice's read of a modulated parameter keeps the log2 of an unchanged knob and the value of an unchanged modulation. Its results are the bits of
 // modulatedValue () as it was before (core/tests/ref/mod_value_before.h, verbatim), for every table entry, both forms of the maths (library / tier low polynomials), knob and
 // modulation values that repeat, move alone, move together, and special values; one memo serves all entries in a random order, so entries that share a place take turns.
 TEST (mod_value_memo_gives_the_bits_of_the_function_before)

@@ -61,7 +61,7 @@ struct TickGlobals
     bool scalarWarp = false;                 // measurements (kOwnSavingVectorWarp): no four lane form of the oversampled oscillator samples
     bool scalarContent = false;              // measurements (kOwnSavingContentKernels): the library oscillators run their reference code, not the block kernels
     bool scalarFilters = false;              // measurements (setOwnSavingsOff, kOwnSavingVectorFilters): no pair kernels in the voice filters
-    bool referenceControl = false;           // measurements (setOwnSavingsOff, kOwnSavingVoiceControl): the control code of the voice as it was before the caches of CPU-REVIEW-VOICE-MOD.md (deleted, git show 1f606ba0b^:docs/release/CPU-REVIEW-VOICE-MOD.md)
+    bool referenceControl = false;           // measurements (setOwnSavingsOff, kOwnSavingVoiceControl): the control code of the voice as it was before the caches
     bool simpleOsc = true;                   // WP-3 fast path (off when kOwnSavingOscSimple is set): renderSimple for single-voice unwarped static-frame oscillators
     bool lfoDisplaySkip = false;             // an LFO that no slot reads is evaluated (shape, smoothing) only in the newest voice, the one the display reads; the others only advance its clock (off: every voice evaluates it)
     uint32_t newestSerial = 0;               // the largest serial of the active voices (OwnEngine::controlTick), with lfoDisplaySkip
@@ -83,7 +83,7 @@ struct TickGlobals
     uint32_t mixerSoloMask = 0;
     uint32_t mixerMuteMask = 0;
     shapes::ShapeData* shapeScratch = nullptr; // engine-wide scratch for custom shapes (avoids 2 KB per voice)
-    bool zeroVoiceSkip = false;                // T-048: skip audio DSP while voice output volume is zero
+    bool zeroVoiceSkip = false;                // skip audio DSP while voice output volume is zero
     bool needSourceMeters = false;             // true while pre-amp UI source meters are active
 };
 
@@ -168,7 +168,7 @@ public:
     float noisePosition() const noexcept { return noiseUseSample ? noiseSv.playheadFraction() : -1.0f; }
 
     bool isActive() const noexcept { return active; }
-    /** The engine's bit set of the active voices of its pool (CPU-REVIEW-VOICE-MOD.md (deleted, git show 1f606ba0b^:docs/release/CPU-REVIEW-VOICE-MOD.md) V10): this voice keeps bit `index` of *mask equal to isActive (). */
+    /** The engine's bit set of the active voices of its pool: this voice keeps bit `index` of *mask equal to isActive (). */
     void attachPool (uint64_t* mask, int index) noexcept
     {
         poolMask = mask;
@@ -194,7 +194,7 @@ public:
     uint32_t serial() const noexcept { return noteSerial; }
     float velocity() const noexcept { return vel; }
     float level() const noexcept { return lastLevel; }
-    /** The voice's level for the voice-count gain (VOICE-COUNT-GAIN-SPEC.md (deleted, git show 92a7901cf^:docs/release/VOICE-COUNT-GAIN-SPEC.md)): envelope 1 times velocity factor. */
+    /** The voice's level for the voice-count gain: envelope 1 times velocity factor. */
     float countLevel() const noexcept { return ampCur * velGain; }
     float lastL() const noexcept { return outL; }
     float lastR() const noexcept { return outR; }
@@ -234,7 +234,7 @@ private:
     float P (int idx) const noexcept { return readParam (gl->base, modP, idx); }
     float PR (int idx) const noexcept { return readParam (gl->base, modRP, idx); } // the right lane (differs from P () where a slot has the stereo flag)
     /** P () / PR () with the snapshot and the deltas given (Voice::tick keeps both in locals). The delta is tested for +-0 on its bits, (bits << 1) == 0, which is d == 0.0f for every
-        float (NaN included) without a float compare and its transfer of the flags to the core (CPU-REVIEW-VOICE-MOD.md (deleted, git show 1f606ba0b^:docs/release/CPU-REVIEW-VOICE-MOD.md) V5). */
+        float (NaN included) without a float compare and its transfer of the flags to the core. */
     float readParam (const float* base, const float* delta, int idx) const noexcept
     {
         uint32_t u;
@@ -247,7 +247,7 @@ private:
         next evaluation starts the smoothing at the value instead of at the stale state). */
     float lfoValue (int l, const TickGlobals& g, float& valueRight, int steps = 1, bool advanceOnly = false) noexcept;
     float lfoValueReference (int l, const TickGlobals& g, float& valueRight, int steps = 1) noexcept;   // as before the settings cache (TickGlobals::referenceControl)
-    /** What an LFO derives from its keys, the tempo, the voice control and the sample rate (CPU-REVIEW-VOICE-MOD.md (deleted, git show 1f606ba0b^:docs/release/CPU-REVIEW-VOICE-MOD.md) V3): kept per voice and LFO while those are the same and no slot touched a
+    /** What an LFO derives from its keys, the tempo, the voice control and the sample rate: kept per voice and LFO while those are the same and no slot touched a
         key of the LFO (the key follow rate, sync 4, reads the pitch of the voice and is computed every time from the kept keys). */
     struct LfoSettings
     {
@@ -275,7 +275,7 @@ private:
     };
     RlfoSettings rlfoSet[4];
     uint32_t lastTouchedGroups = 0;   // touchedGroups () of the last period, as the envelopes and LFOs read it (before this period's matrix)
-    /** What an oscillator that is on derives from its keys alone (CPU-REVIEW-VOICE-MOD.md (deleted, git show 1f606ba0b^:docs/release/CPU-REVIEW-VOICE-MOD.md) V7): kept while the snapshot epoch is the one it was built with and no slot touched a key of the
+    /** What an oscillator that is on derives from its keys alone: kept while the snapshot epoch is the one it was built with and no slot touched a key of the
         oscillator then or in this period. Everything that reads the note, the voice control, the content, the tables, the tempo or the state is computed every period from these. */
     struct OscPart
     {
@@ -291,7 +291,7 @@ private:
         bool env1 = true, track = true, bendTrack = true, smooth = false, remapOn = false, libValid = false, ok = false;
     };
     OscPart oscPart[4];
-    /** Reads the field groups `fields` (OscField bits) of the part of oscillator o: each field is a function of the keys of its own group alone (CPU-REVIEW-VOICE-MOD.md (deleted, git show 1f606ba0b^:docs/release/CPU-REVIEW-VOICE-MOD.md) V7, refresh by group). */
+    /** Reads the field groups `fields` (OscField bits) of the part of oscillator o: each field is a function of the keys of its own group alone (refresh by group). */
     void fillOscPart (int o, OscPart& op, uint32_t fields) noexcept;
     float customShape (const CompiledShape& cs, float u) noexcept;
 
@@ -304,12 +304,12 @@ private:
         if (poolMask != nullptr)
             *poolMask = on ? (*poolMask | poolBit) : (*poolMask & ~poolBit);
     }
-    // the tables of the keys, looked up once in prepare () (CPU-REVIEW-VOICE-MOD.md (deleted, git show 1f606ba0b^:docs/release/CPU-REVIEW-VOICE-MOD.md) V11): paramIndex (), libKeys (), destLawOf () and paramTable () are function local statics whose guard
+    // the tables of the keys, looked up once in prepare (): paramIndex (), libKeys (), destLawOf () and paramTable () are function local statics whose guard
     // check (a load and a barrier on ARM) every call paid on the audio thread
     const ParamIndex* pidx = nullptr;
     const LibKeys* libk[4] = {};
     const DestLaw* laws = nullptr;       // destLawOf (i) == laws[i] for every table index
-    mutable ModValueMemo modMemo;        // modulatedSlow (): the log2 of an unchanged knob and the value of an unchanged modulation (T-051); audio thread only
+    mutable ModValueMemo modMemo;        // modulatedSlow (): the log2 of an unchanged knob and the value of an unchanged modulation; audio thread only
     const ParamInfo* infos = nullptr;
     int noiseFilterKey = -1;             // noise.filter
     const uint16_t* oscFieldMask = nullptr; // oscFieldMasks (), looked up once in prepare ()
@@ -348,7 +348,7 @@ private:
     uint32_t envCacheEpoch = 0, vcCacheEpoch = 0, vcCacheSequence = 0;
     double envCacheBpm = 0.0;
     bool envCacheValid = false, vcCacheValid = false;
-    // the same per envelope (CPU-REVIEW-VOICE-MOD.md (deleted, git show 1f606ba0b^:docs/release/CPU-REVIEW-VOICE-MOD.md) V1): envCache[e] holds the settings of the parameters alone while the snapshot epoch, the tempo and the envelope factor of the voice
+    // the same per envelope: envCache[e] holds the settings of the parameters alone while the snapshot epoch, the tempo and the envelope factor of the voice
     // control are the ones it was built with, and no slot touched a key of envelope e then or in the last period (other keys may be modulated)
     uint32_t envSetEpoch[6] = {};
     double envSetBpm[6] = {};

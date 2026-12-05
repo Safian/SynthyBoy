@@ -26,6 +26,43 @@ bool endsWith (const char* s, const char* suffix) noexcept
     return n >= m && std::strcmp (s + n - m, suffix) == 0;
 }
 
+/** The text of `key` from its first dot on (".cutoff" of "filter1.cutoff"). */
+const char* afterModule (const char* key) noexcept
+{
+    const char* dot = std::strchr (key, '.');
+    return dot != nullptr ? dot : key + std::strlen (key);
+}
+
+bool oneOf (const char* s, std::initializer_list<const char*> names) noexcept
+{
+    for (const char* name : names)
+        if (std::strcmp (s, name) == 0)
+            return true;
+    return false;
+}
+
+/** Which keys carry no capability bit is a property of the key: the keys of the first oscillators, filters, envelopes, effects and macros are in every engine, so
+    the tests below name the keys that came later (and every key they do not name needs nothing). */
+bool isBaseOscKey (const char* key) noexcept
+{
+    return key[3] >= '1' && key[3] <= '3' && oneOf (afterModule (key), { ".on", ".level", ".pan", ".transpose", ".tune", ".wavetable", ".frame", ".frame_spread", ".phase", ".random_phase", ".destination",
+                                       ".unison.voices", ".unison.detune", ".unison.detune_curve", ".unison.spread", ".unison.blend", ".unison.stack",
+                                       ".morph.type", ".morph.amount", ".morph.spread", ".warp.type", ".warp.amount", ".warp.phase", ".warp.spread" });
+}
+
+bool isBaseFilterKey (const char* key) noexcept
+{
+    return std::strcmp (key, "filter.routing") == 0
+        || oneOf (afterModule (key), { ".on", ".model", ".style", ".cutoff", ".resonance", ".drive", ".blend", ".mix", ".keytrack", ".comb_offset",
+                                       ".formant.resonance", ".formant.spread", ".formant.transpose", ".formant.x", ".formant.y" });
+}
+
+bool isBaseReverbKey (const char* key) noexcept
+{
+    return oneOf (afterModule (key), { ".on", ".mix", ".size", ".decay", ".predelay", ".pre_low_cut", ".pre_high_cut", ".low_shelf_cutoff", ".low_shelf_gain",
+                                       ".high_shelf_cutoff", ".high_shelf_gain", ".chorus_rate", ".chorus_amount" });
+}
+
 /** The number after `prefix` ("lfo10.rate" -> 10), 0 if there is none. */
 int numberAfter (const char* s, const char* prefix) noexcept
 {
@@ -60,7 +97,7 @@ EngineCapsMask classify (const char* key) noexcept
     if (endsWith (key, ".rack"))
         return kCapFxRacks; // before the module prefixes: fxfilter.rack is not a filter key
     if (startsWith (key, "macro."))
-        return kCapMacros58;
+        return numberAfter (key, "macro.") > 4 ? kCapMacros58 : kCapNone;
 
     if (startsWith (key, "lfo"))
     {
@@ -73,7 +110,7 @@ EngineCapsMask classify (const char* key) noexcept
         return caps;
     }
     if (startsWith (key, "env"))
-        return kCapEnvBeats; // envN.units, legato_inverted, *_beats: all the new env keys
+        return endsWith (key, ".units") || endsWith (key, ".legato_inverted") || endsWith (key, "_beats") ? kCapEnvBeats : kCapNone; // the new env keys; the times, levels and curves are in every engine
     if (startsWith (key, "curve."))
         return kCapCurves;
     if (startsWith (key, "mod") && std::strstr (key, ".aux_") != nullptr)
@@ -115,7 +152,9 @@ EngineCapsMask classify (const char* key) noexcept
             return kCapWarp2;
         if (endsWith (key, ".filter_blend") || endsWith (key, "_send"))
             return kCapMixerGraph;
-        return kCapSampleOsc; // oscN.type, oscN.sample.*
+        if (isBaseOscKey (key))
+            return kCapNone;
+        return kCapSampleOsc; // oscN.type, oscN.sample.*, the content keys
     }
     if (std::strcmp (key, "voice.phase_legato") == 0)
         return kCapPitchUnison;
@@ -141,13 +180,13 @@ EngineCapsMask classify (const char* key) noexcept
     {
         if (endsWith (key, ".var") || endsWith (key, ".pan") || endsWith (key, ".level"))
             return kCapFilterExtras;
-        return kCapMixerGraph; // filterN.destination, filterN.busM_send
+        return isBaseFilterKey (key) ? kCapNone : kCapMixerGraph; // filterN.destination, filterN.busM_send
     }
     if (startsWith (key, "bus") || startsWith (key, "direct.") || startsWith (key, "main."))
         return kCapMixerGraph;
 
     if (startsWith (key, "fx.order."))
-        return kCapFxRacks;
+        return numberAfter (key, "fx.order.") > kNumLegacyFxSlots ? kCapFxRacks : kCapNone;
     // block B25 (GROUPA1, WP-10), before the B17 prefixes
     if (std::strcmp (key, "delay.offset_left") == 0)
         return kCapFxDelayOffsetLeft;
@@ -163,6 +202,8 @@ EngineCapsMask classify (const char* key) noexcept
         return kCapFxDistortionExtras;
     if (std::strcmp (key, "phaser.depth2") == 0)
         return kCapFxPhaserDepth2;
+    if (isBaseReverbKey (key) && startsWith (key, "reverb."))
+        return kCapNone;
     if (std::strcmp (key, "reverb.force_enable") != 0 && startsWith (key, "reverb."))
         return kCapFxReverbAlgos;
     if (startsWith (key, "reverb."))
@@ -198,10 +239,6 @@ EngineCapsMask warpTypeCaps (int v) noexcept
     return kCapWarpPdAm;
 }
 
-/** The first 880 table positions (the base keys: oscillators, filters, envelopes, the original effects and the mod matrix) are in every engine: they need no
-    capability bit, whatever their name looks like to classify (); the keys after them are the ones that do (every_capability_bit_has_a_name_and_a_key). */
-constexpr size_t kKeysWithoutCaps = 880;
-
 /** The first 28 modulation sources (LFOs, envelopes, velocity, key, the basic controllers) are in every engine: they need no capability bit. */
 constexpr int kSourcesWithoutCaps = 28;
 
@@ -225,7 +262,7 @@ EngineCapsMask sourceCaps (int choice) noexcept
 
 EngineCapsMask requiredCaps (size_t paramIndex) noexcept
 {
-    if (paramIndex < kKeysWithoutCaps || paramIndex >= paramCount())
+    if (paramIndex >= paramCount())
         return kCapNone;
     return classify (paramTable()[paramIndex].key);
 }
@@ -301,7 +338,7 @@ EngineCapsMask requiredCapsForValue (size_t paramIndex, float plain) noexcept
 
 EngineCaps2Mask requiredCaps2 (size_t paramIndex) noexcept
 {
-    if (paramIndex < kKeysWithoutCaps || paramIndex >= paramCount())
+    if (paramIndex >= paramCount())
         return kCap2None;
     const char* key = paramTable()[paramIndex].key;
     if (startsWith (key, "mod") && std::strlen (key) > 6 && key[5] == '.')   // modNN.rise / fall / delay* (block B31)

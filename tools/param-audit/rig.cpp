@@ -371,9 +371,9 @@ float faultFor (const std::string& key, float value)
 
 // ---- rig ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
-Rig::Rig (EngineKind kind, double sampleRate, Tier tier) : fixtures_ (Fixtures::shared()), sr_ (sampleRate), tier_ (tier)
+Rig::Rig (double sampleRate, Tier tier) : fixtures_ (Fixtures::shared()), sr_ (sampleRate), tier_ (tier)
 {
-    engine_ = createEngine (kind);
+    engine_ = createEngine();
     if (engine_ == nullptr)
         return;
     Quality q = qualityForTier (tier_);

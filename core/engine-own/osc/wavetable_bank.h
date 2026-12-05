@@ -35,7 +35,7 @@ public:
     static constexpr int kCycle = 2048;
     static constexpr int kNumLevels = 18; // 1024, 512, 256 harmonics, then half octave steps (181, 128, 91 ... 1)
     static constexpr int kHarmonics = kCycle / 2; // spectrum arrays are indexed 0 .. kHarmonics - 1 (0 is DC)
-    // Owner decision 2026-11-28 + offline measurement: 70 candidate tables need 123 kept frames on average at -50 dB, 94 at -40 dB, max 256 (script: .hw-local/wavetable-lab/adapt.py).
+    // + offline measurement: 70 candidate tables need 123 kept frames on average at -50 dB, 94 at -40 dB, max 256 (script: .hw-local/wavetable-lab/adapt.py).
     static constexpr double kKeyframeErrorDb = -50.0;
     /** The memory of the whole built-in bank (all 16 tables including the 6-frame Sub table, adaptive keyframes + int16 mip data without spectra: 322 kept keys) in bytes; builtinBankBytes () must give exactly this. */
     static constexpr size_t kBankDocumentedBytes = 8952586u;

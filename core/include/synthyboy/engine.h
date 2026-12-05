@@ -164,7 +164,7 @@ public:
     virtual void readyContentFor (const float* /*plain*/, size_t /*count*/) noexcept {}
     /** Not real time. True when applying `content` together with the plain values `plain[0 .. count)` (the sequence readyContentFor, setPresetParams, setContent, readyContent) needs no decoding, table build or analysis
         on the calling thread: no sample, instrument or impulse in `content`, every file wavetable already resident (and its spectrum built where the morph needs it), every built-in table and spectrum the
-        values name built. False means the caller should prepare the state with prepareStateContent () on another thread first (T-222). An engine that builds everything in prepare () answers true. */
+        values name built. False means the caller should prepare the state with prepareStateContent () on another thread first. An engine that builds everything in prepare () answers true. */
     virtual bool contentReadyFor (const StateContent&, const float* /*plain*/, size_t /*count*/) const noexcept { return true; }
     /** Not real time, any thread but the audio thread, and without touching what the engine plays: does the heavy part of the state change on the calling thread: the built-in tables and spectra
         the values name, and the decoded content set (`store` resolves the references; the caller owns it and keeps it alive for the call), with the spectra of its tables built. The result goes to
@@ -240,7 +240,7 @@ bool setOwnLowTierKillFade (IEngine& engine, float seconds) noexcept;
     warped oscillator are made one by one also where the four lane form exists (--scalar-warp), kOwnSavingContentKernels = the Sample / Granular / Spectral / Multisample oscillators run their
     per sample (or per frame) reference code instead of the block kernels (--scalar-content; the same samples, or the stated tolerance for the spectral kernels). kOwnSavingVectorFilters also covers the
     four lane LFO refresh of the chorus. kOwnSavingVoiceControl = the control code of the voices and the modulation matrix runs as it was before the caches and skips of
-    CPU-REVIEW-VOICE-MOD.md (deleted, git show 1f606ba0b^:docs/release/CPU-REVIEW-VOICE-MOD.md) (--no-voice-savings; the same samples and the same display values). kOwnSavingParamDiff = a changed parameter rebuilds the whole block
+    (--no-voice-savings; the same samples and the same display values). kOwnSavingParamDiff = a changed parameter rebuilds the whole block
     snapshot (matrix, tuning table, voice caches) as it did before the snapshot followed only the parameters that changed (the same samples; the reference of the bit identity test).
     kOwnSavingParamDiff also makes a write of the value a parameter already holds move the parameter generation (the reference of the bit identity test of the no-op snapshot).
     kOwnSavingVcgCache = the voice count gain makes its three libm calls every control period (the same samples). kOwnSavingReadoutCadence = the display readout and the voice statistics
@@ -261,26 +261,12 @@ bool setOwnSavingsOff (IEngine& engine, uint32_t off) noexcept;
 
 constexpr float kVoiceCountAlphaDefault = 0.5f;
 
-/** Own engine only: scales the voice sum by n_eff ^ -alpha (VOICE-COUNT-GAIN-SPEC.md (deleted, git show 92a7901cf^:docs/release/VOICE-COUNT-GAIN-SPEC.md)). Clamped to 0 .. 1; default 0.5. False if `engine` is not an own engine. Any thread, lock free. */
-bool setOwnVoiceCountAlpha (IEngine& engine, float alpha) noexcept;
+/** Own engine only: scales the voice sum by n_eff ^ -alpha. Clamped to 0 .. 1; default 0.5. Any thread, lock free. */
+void setOwnVoiceCountAlpha (IEngine& engine, float alpha) noexcept;
 
-/** Own engine only: the smoothed voice-count gain of the last control period (1.0 for another engine). Any thread, lock free. */
+/** Own engine only: the smoothed voice-count gain of the last control period. Any thread, lock free. */
 float ownVoiceCountGain (const IEngine& engine) noexcept;
 
-enum class EngineKind
-{
-    own  // engine-own: the engine
-};
-
-/** True if the engine of this kind is part of this build. */
-bool isEngineAvailable (EngineKind kind) noexcept;
-
-/** Short stable name ("own"), for logs and command lines. */
-const char* engineName (EngineKind kind) noexcept;
-
-/**
- * Creates an engine of the given kind: the own engine. Returns nullptr only for a
- * kind outside the enum; if errorMessage is not null it then receives a static, human readable text (and nullptr otherwise).
- */
-std::unique_ptr<IEngine> createEngine (EngineKind kind, const char** errorMessage = nullptr);
+/** Creates the engine (the own engine; there is only one). */
+std::unique_ptr<IEngine> createEngine();
 } // namespace synthyboy

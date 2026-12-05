@@ -286,7 +286,7 @@ public:
     }
 
     /** The window after a list opens in which its cell gestures are ignored: the host sends one tap as two press events 30..140 ms apart (kDebounceMs); the first opens the list, the second
-        lands on what the list now covers (a row, the scrim, BACK). A host test that taps right after an opening sets it to 0 (T-005, from the dropped in-page list branch, patch 0010). */
+        lands on what the list now covers (a row, the scrim, BACK). A host test that taps right after an opening sets it to 0 (from the dropped in-page list branch, patch 0010). */
     static double& openGuardMs() noexcept
     {
         static double ms = kDebounceMs;
@@ -619,7 +619,7 @@ private:
         for (int field : { nb::ListBack, nb::ListPrev, nb::ListNext, nb::ListGroups, nb::ListGate, nb::ListTitle })
             fields[static_cast<size_t> (field)] = { 1, identity, kCellToggle };
         // The host reads the state flags and the cell bank separately. The header of a deeper level (Title Deeper, Back Arrow) sits where row 1 of a flat page does, so the two must never both
-        // show: entering a deeper level hides the rows first (cells, then the flag that shows the header), leaving it hides the header first (flag, then the cells that show row 1). T-004.
+        // show: entering a deeper level hides the rows first (cells, then the flag that shows the header), leaving it hides the header first (flag, then the cells that show row 1)..
         if (deeper && ! lastDeeper_)
         {
             setCells (2, fields.data());

@@ -62,7 +62,6 @@ synthyboy_add_test(synthyboy_test_fxextra_keys test_fxextra_keys.cpp)
 synthyboy_add_test(synthyboy_test_fxinstance_keys test_fxinstance_keys.cpp)
 synthyboy_add_test(synthyboy_test_fxrack test_fxrack.cpp)
 synthyboy_add_test(synthyboy_test_events     test_events.cpp)
-synthyboy_add_test(synthyboy_test_shell_features test_shell_features.cpp)
 synthyboy_add_test(synthyboy_test_preferences test_preferences.cpp)
 synthyboy_add_test(synthyboy_test_preset     test_preset.cpp)
 synthyboy_add_test(synthyboy_test_engine     test_engine.cpp)
@@ -85,7 +84,7 @@ synthyboy_add_test(synthyboy_test_own_fx test_own_fx.cpp)
 synthyboy_add_full_run(synthyboy_test_own_fx)
 target_include_directories(synthyboy_test_own_fx PRIVATE "${PROJECT_SOURCE_DIR}/core/engine-own" "${PROJECT_SOURCE_DIR}/tools/own-oracle")
 synthyboy_add_test(synthyboy_test_own_osc_options test_own_osc_options.cpp)
-synthyboy_add_test(synthyboy_test_own_content_prepare test_own_content_prepare.cpp)   # T-222: content prepared off thread (prepareStateContent) sounds bit-identical to the usual load; contentReadyFor
+synthyboy_add_test(synthyboy_test_own_content_prepare test_own_content_prepare.cpp)   # content prepared off thread (prepareStateContent) sounds bit-identical to the usual load; contentReadyFor
 target_include_directories(synthyboy_test_own_content_prepare PRIVATE "${PROJECT_SOURCE_DIR}/core/engine-own")
 synthyboy_add_test(synthyboy_test_own_content_opt test_own_content_opt.cpp)   # the CPU optimisations of the library oscillators change no output sample
 target_include_directories(synthyboy_test_own_content_opt PRIVATE "${PROJECT_SOURCE_DIR}/core/engine-own")
@@ -244,7 +243,7 @@ if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(arm64|aarch64|ARM64|arm|armv7.*)$" AND NOT 
     target_link_libraries(synthyboy_test_own_morph_transform PRIVATE Threads::Threads)
     add_test(NAME synthyboy_test_own_morph_transform COMMAND synthyboy_test_own_morph_transform)
 endif()
-# The optimised wavetable oscillator (CPU-REVIEW-OSC.md (deleted, git show 1f606ba0b^:docs/release/CPU-REVIEW-OSC.md)) against the code it replaced (WtOsc::setReference), bit for bit on random patches; the NEON forms on, no fused multiply-add.
+# The optimised wavetable oscillator against the code it replaced (WtOsc::setReference), bit for bit on random patches; the NEON forms on, no fused multiply-add.
 if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(arm64|aarch64|ARM64|arm|armv7.*)$" AND NOT MSVC)
     add_executable(synthyboy_test_own_wt_osc_opt test_own_wt_osc_opt.cpp "${PROJECT_SOURCE_DIR}/core/engine-own/osc/morph.cpp"
         "${PROJECT_SOURCE_DIR}/core/engine-own/osc/wavetable_bank.cpp" $<TARGET_OBJECTS:synthyboy_test_main>)
@@ -256,7 +255,7 @@ if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(arm64|aarch64|ARM64|arm|armv7.*)$" AND NOT 
     target_link_libraries(synthyboy_test_own_wt_osc_opt PRIVATE Threads::Threads)
     add_test(NAME synthyboy_test_own_wt_osc_opt COMMAND synthyboy_test_own_wt_osc_opt)
 endif()
-# The second round of oscillator savings (CPU-REVIEW-OSC.md (deleted, git show 1f606ba0b^:docs/release/CPU-REVIEW-OSC.md)) against the code paths they replaced: bit for bit where the saving is bit identical, within a stated bound
+# The second round of oscillator savings against the code paths they replaced: bit for bit where the saving is bit identical, within a stated bound
 # where it is not; the NEON forms on (also on Apple's arm64) and no fused multiply-add; the morph and wavetable sources only.
 add_executable(synthyboy_test_own_wt_osc_savings test_own_wt_osc_savings.cpp "${PROJECT_SOURCE_DIR}/core/engine-own/osc/morph.cpp"
     "${PROJECT_SOURCE_DIR}/core/engine-own/osc/wavetable_bank.cpp" $<TARGET_OBJECTS:synthyboy_test_main>)
@@ -297,7 +296,7 @@ target_compile_features(synthyboy_test_own_wt_osc_shared_decim PRIVATE cxx_std_1
 target_compile_options(synthyboy_test_own_wt_osc_shared_decim PRIVATE $<IF:$<BOOL:${MSVC}>,/W4,-Wall -Wextra -Wpedantic -ffp-contract=off>)
 target_link_libraries(synthyboy_test_own_wt_osc_shared_decim PRIVATE Threads::Threads)
 add_test(NAME synthyboy_test_own_wt_osc_shared_decim COMMAND synthyboy_test_own_wt_osc_shared_decim)
-# A legato note takes the envelope scaling of its voice control step also while nothing of the voice is modulated (CPU-REVIEW-VOICE-MOD.md (deleted, git show 1f606ba0b^:docs/release/CPU-REVIEW-VOICE-MOD.md) V1 side note).
+# A legato note takes the envelope scaling of its voice control step also while nothing of the voice is modulated.
 synthyboy_add_test(synthyboy_test_own_voice_legato_env test_own_voice_legato_env.cpp)
 target_include_directories(synthyboy_test_own_voice_legato_env PRIVATE "${PROJECT_SOURCE_DIR}/core/engine-own")
 synthyboy_add_test(synthyboy_test_own_voice_opt test_own_voice_opt.cpp)   # the CPU optimisations of the voice control and the matrix change no sample and no display value
@@ -323,7 +322,7 @@ target_include_directories(synthyboy_test_output_stage_presets PRIVATE "${PROJEC
 target_compile_definitions(synthyboy_test_output_stage_presets PRIVATE SYNTHYBOY_TEST_SOURCE_DIR="${PROJECT_SOURCE_DIR}" SYNTHYBOY_TEST_CONTENT_STORE="${SYNTHYBOY_OUTPUT_STAGE_STORE}")
 set_tests_properties(synthyboy_test_output_stage_presets PROPERTIES LABELS slow TIMEOUT 1800)
 synthyboy_add_test(synthyboy_test_output_stage test_output_stage.cpp)
-# The voice-count gain of the own engine (docs/dsp-knowledge/voice-control.md; the specification: git show 92a7901cf^:docs/release/VOICE-COUNT-GAIN-SPEC.md): acceptance tests on every factory preset.
+# The voice-count gain of the own engine (docs/dsp-knowledge/voice-control.md): acceptance tests on every factory preset.
 synthyboy_add_test(synthyboy_test_own_voice_count_gain test_own_voice_count_gain.cpp)
 target_include_directories(synthyboy_test_own_voice_count_gain PRIVATE "${PROJECT_SOURCE_DIR}/shell-mpc" "${PROJECT_SOURCE_DIR}/core/engine-own")
 target_compile_definitions(synthyboy_test_own_voice_count_gain PRIVATE SYNTHYBOY_TEST_SOURCE_DIR="${PROJECT_SOURCE_DIR}" SYNTHYBOY_TEST_CONTENT_STORE="${SYNTHYBOY_OUTPUT_STAGE_STORE}")
@@ -350,7 +349,7 @@ foreach(timing_test synthyboy_test_own_filter_response synthyboy_test_own_osc_di
     endif()
 endforeach()
 
-# Fuzz smoke (garbage / mutated documents into every parser, fixed seeds, bounded; most useful under ASan + UBSan, which no script or CI job runs for the core tests: docs/dsp-knowledge/testing.md, TODO.md T-241). Seeds: the factory presets
+# Fuzz smoke (garbage / mutated documents into every parser, fixed seeds, bounded; most useful under ASan + UBSan, which no script or CI job runs for the core tests: docs/dsp-knowledge/testing.md). Seeds: the factory presets
 # and the modern wavetable synth fixtures of the importer's tests. SYNTHYBOY_FUZZ_SCALE=N in the environment multiplies the iterations.
 synthyboy_add_test(synthyboy_fuzz_smoke fuzz_smoke.cpp "${PROJECT_SOURCE_DIR}/core/vital-import/tests/fixtures.cpp"
     LINK synthyboy_fx_extra_b synthyboy_sampleosc)

@@ -142,7 +142,7 @@ sb_slot_init "$repo_root"
 # others, shows its log and aborts the build before any package is produced or replaced.
 gate_dir="$(mktemp -d)"
 gate_pids=()
-container_names=()   # the Docker build containers of this run (docker_build names them): killing the process tree of a gate stops only the docker client, never the container (T-275)
+container_names=()   # the Docker build containers of this run (docker_build names them): killing the process tree of a gate stops only the docker client, never the container
 gate_start() { # name command...
     local name="$1"; shift
     ( set +e; "$@" > "$gate_dir/$name.log" 2>&1; echo $? > "$gate_dir/$name.rc" ) &   # set +e: the exit code of the gate must always reach the .rc file
@@ -406,7 +406,7 @@ fi
 gate_start skin_final python3 "$repo_root/scripts/validate_synthyboy_skin.py" ${skin_checks[@]+"${skin_checks[@]}"} "$plugin_folder"
 
 # ---- 3. the SDK's own validator on the finished folder ----------------------------------------------------------------------------------------------
-# Its schema lists both file32 and file64 as required, while docs/plugin-folder-format.md of the SDK says a 32-bit MPC uses only file32 and a 64-bit one
+# Its schema lists both file32 and file64 as required, while the SDK documentation says a 32-bit MPC uses only file32 and a 64-bit one
 # only file64. With both binaries built there is nothing to accept. A single-architecture build accepts exactly the one finding about the key of the
 # architecture that was not built; any other error fails the build.
 # Second accepted finding: the number of tabs of the skin's TUI.json is the number accepted (if > 32, any other count is an error). The Key 61

@@ -76,7 +76,7 @@ const uint32_t kLowFx = qualityForTier (Tier::low).fxMask;
     `strum` frames apart (0: all at the start of the block, where the event grid of the Control group changes nothing). */
 std::vector<float> render (Patch patch, const Quality& q, int lowCap = -1, int strum = 3)
 {
-    auto e = createEngine (EngineKind::own);
+    auto e = createEngine();
     patch (*e);
     if (lowCap >= 0)
         setOwnLowTierUnisonCap (*e, lowCap);
@@ -256,7 +256,7 @@ TEST (a_state_is_the_same_state_at_every_profile_and_sounds_within_the_bounds)
         int k = 0;
         for (const Quality& q : { low, high })
         {
-            auto e = createEngine (EngineKind::own);
+            auto e = createEngine();
             patch (*e);
             e->prepare (44100.0, 128, q);
             std::vector<float> l (128), r (128);
@@ -286,10 +286,10 @@ TEST (a_state_is_the_same_state_at_every_profile_and_sounds_within_the_bounds)
         { "heavy: control economy against full", &heavy, low, quality (8, 3, 1, kLowFx, all & ~kEconomyControl, kFxBudgetLowPct), 0.001, -250.0, 0 },
         // the approximations on the patch with everything (distortion, compressor, phaser, modulated filters): the same level, the waveform drifts (measured -26 dB)
         { "heavy: math fast against exact", &heavy, low, quality (8, 3, 1, kLowFx, all & ~kEconomyMath, kFxBudgetLowPct), 0.2, -15.0, 0 },
-        // the warp at 2x against 4x: the same level; the 4x decimator is later: its filter centre is 17.25 output samples behind the oscillator phase (m-112, T-019 ac3de332a: the two stage
+        // the warp at 2x against 4x: the same level; the 4x decimator is later: its filter centre is 17.25 output samples behind the oscillator phase (m-112 ac3de332a: the two stage
         // decimator, 15.625 before) against about 7.75 of the 2x one (32 taps, centre 15.5 samples of the 2x stream), so the best lag is 10 (measured 10); the rest is the aliasing (measured -41 dB)
         { "warped: warp 2x against 4x", &warped, quality (8, 3, 1, kLowFx, kEconomyWarp), quality (8, 3, 1, kLowFx, 0), 0.2, -15.0, 10 },
-        // the 4x warp with the Math group on keeps the one stage filter of 128 taps (summed in four partial sums), the exact form runs the two stage decimator since ac3de332a (T-019), NOT bit identical by
+        // the 4x warp with the Math group on keeps the one stage filter of 128 taps (summed in four partial sums), the exact form runs the two stage decimator since ac3de332a, NOT bit identical by
         // design: 1.625 samples (17.25 - 15.625, m-112) later, so the best lag is 2; the difference power of the two forms is at most -23.1 dB re the signal (worst of 40 renders, m-113; this render -25.2 dB)
         { "warped: 4x warp, math fast against exact", &warped, quality (8, 3, 1, kLowFx, kEconomyMath), quality (8, 3, 1, kLowFx, 0), 0.05, -23.1, 2 },
         // the morph at half rate from the half size transform: a static morph is the same cycle (measured -137 dB), a moving one lags (heavy: measured -88 dB)
@@ -321,7 +321,7 @@ TEST (the_groups_follow_a_quality_change_while_playing)
 {
     // setQuality hands the groups over at a block boundary without a crash or a non-finite sample (the MPC shell never does this: its profile is fixed for the life of
     // the process, because the switch is audible: the warp decimator's history is read at the other rate for one filter length and the warped oscillator moves by 8 samples)
-    auto e = createEngine (EngineKind::own);
+    auto e = createEngine();
     heavy (*e);
     e->prepare (44100.0, 128, quality (8, 7, 1, kFxAll, kEconomyAll));
     std::vector<float> l (128), r (128), out;

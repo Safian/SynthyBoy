@@ -162,7 +162,7 @@ struct Options
     bool idle = false; // --idle: no notes at all (the cost of an empty block)
     double warmup = 1.0; // --warmup S: seconds of audio before the measured blocks (the silent rack rule needs 20 s of quiet: --idle --warmup 21 measures sleeping racks)
     std::vector<std::pair<std::string, float>> sets; // --set KEY=VALUE (repeatable): parameters set on top of the patch, e.g. --set reverb.on=1
-    uint32_t savingsOff = 0; // --no-fx-silent-skip: kOwnSavingFxSilentRack (the racks run on zeros for ever, as at tiers medium and high before T-047)
+    uint32_t savingsOff = 0; // --no-fx-silent-skip: kOwnSavingFxSilentRack (the racks run on zeros for ever, as at tiers medium and high before the silent rack rule)
 };
 
 struct Result
@@ -208,7 +208,7 @@ bool loadPresetFile (const std::string& path, PresetData& out)
 Result run (const Options& o, int voicesIn, const Quality& quality, PatchKind patch, const PresetData* preset = nullptr)
 {
     const int voices = o.idle ? 0 : voicesIn;
-    auto engine = createEngine (EngineKind::own);
+    auto engine = createEngine();
     if (preset != nullptr)
     {
         const auto* table = paramTable();
@@ -483,14 +483,7 @@ int main (int argc, char** argv)
         std::fprintf (stderr, "bench: --sections needs a build with -DSYNTHYBOY_SECTION_TIMING=ON\n");
         return 2;
     }
-    const char* error = nullptr;
-    if (createEngine (EngineKind::own, &error) == nullptr)
-    {
-        std::fprintf (stderr, "engine %s not available: %s\n", engineName (EngineKind::own), error != nullptr ? error : "?");
-        return 1;
-    }
-
-    std::printf ("synthyboy_bench: engine %s, %.0f Hz, block %d, %.1f s per run, retrigger every %.1f s\n", engineName (EngineKind::own), o.sampleRate,
+    std::printf ("synthyboy_bench: engine %s, %.0f Hz, block %d, %.1f s per run, retrigger every %.1f s\n", "own", o.sampleRate,
                  o.block, o.seconds, o.retrigger);
     if (o.presetFile != nullptr || o.presetDir != nullptr)
     {

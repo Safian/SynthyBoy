@@ -407,9 +407,9 @@ TEST (fuzz_garbled_state_through_the_engines)
     // a loaded document is clamped into the table's ranges; the engines must render it to finite samples
     sbtest::Rng rng (0xf0220007);
     const auto& presets = presetSeeds();
-    for (EngineKind kind : { EngineKind::own })
+    do
     {
-        auto engine = createEngine (kind);
+        auto engine = createEngine();
         CHECK (engine != nullptr);
         if (engine == nullptr)
             continue;
@@ -445,5 +445,5 @@ TEST (fuzz_garbled_state_through_the_engines)
             ++rendered;
         }
         CHECK (rendered > 0);
-    }
+    } while (false);
 }

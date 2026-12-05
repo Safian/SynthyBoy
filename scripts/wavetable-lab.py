@@ -13,7 +13,7 @@
 #
 # Format of a recipe and the building blocks: scripts/wavetable_lib.py; the agent-neutral manual: .agents/skills/wavetable-lab/SKILL.md; the developer note: docs/CONTENT-PACKS.md.
 # Deterministic (every random choice comes from the seed), numpy and the standard library only, no network, no model: a local model only writes recipe text that `propose` validates.
-# Generated material goes OUTSIDE the repository (default below) until `promote` copies a recipe into content-src/.
+# Generated material goes OUTSIDE the repository (default: the environment variable SYNTHYBOY_WAVETABLE_LAB, else .hw-local/wavetable-lab next to the checkout) until `promote` copies a recipe into content-src/.
 
 import argparse
 import base64
@@ -36,7 +36,7 @@ sys.path.insert(0, HERE)
 import wavetable_lib as wl  # noqa: E402
 
 REPO = os.path.abspath(os.path.join(HERE, ".."))
-DEFAULT_OUT_ROOT = "/Users/szabi/Documents/Projects/Safian/.hw-local/wavetable-lab"
+DEFAULT_OUT_ROOT = os.environ.get("SYNTHYBOY_WAVETABLE_LAB") or os.path.join(os.path.dirname(REPO), ".hw-local", "wavetable-lab")
 SR = 44100
 N = wl.N
 

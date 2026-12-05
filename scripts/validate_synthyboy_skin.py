@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Copyright (C) 2026 Safian Szabolcs
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Check the native skin that the MPC looks up for the SynthyBoy instrument."""
 import argparse
 import json
@@ -235,8 +237,8 @@ def schema_errors(schema_path, document, findings):
 
 
 COVER_OVERLAP_PX = 4.0
-# Confirmed false-positive passive covers (and deferred REAL covers needing bounds/Button->actions changes,
-# tracked in archived-doc): (cover_source, cover_name) -> reason.
+# Confirmed false-positive passive covers (and deferred REAL covers needing bounds/Button->actions changes):
+# (cover_source, cover_name) -> reason.
 COVER_ALLOWLIST = {
     ("TUI.json:tab:Osc A", "Overlay Marker osca right"): "FALSE POSITIVE: 6x6 page-detector sentinel (shell-mpc/overlay/overlay_layout.h:27); oscDetailGrid slot 31 (col=7, row=3) is never populated (osc_spec_page.h:53,64).",
     ("TUI.json:tab:Osc B", "Overlay Marker oscb right"): "FALSE POSITIVE: 6x6 page-detector sentinel (shell-mpc/overlay/overlay_layout.h:28); oscDetailGrid slot 31 (col=7, row=3) is never populated (osc_spec_page.h:53,64).",
@@ -738,7 +740,7 @@ def check_choice_lists(page, definitions, findings):
     """The popup choice and screen lists: every list opens inside the host's MenuOverlay (`nativeListOverlay`, `Show Overlay` on `Mouse Down` and `Enter Pressed`),
     with plugin-driven rows (`ListOpen` / `kSlotTable`, `choice_list_slots.h`). Checks that:
     (1) any `MenuOverlay` opened via `Show Overlay` carries its own rows (direct or nested `Button`s, never bare host empty menu),
-    (2) every `ListOpen` control definition triggers `Show Overlay` -> `nativeListOverlay` (the ONE list popup, owner 2026-12-05) on both `Mouse Down` and `Enter Pressed` (directly or via a trigger child),
+    (2) every `ListOpen` control definition triggers `Show Overlay` -> `nativeListOverlay` (the ONE list popup) on both `Mouse Down` and `Enter Pressed` (directly or via a trigger child),
     (3) every `ListOpen` / `<name>List` remap pairs with `ResetOnGestureEnd/Parameter <slot_param>` for its `Data` handle in `choice_list_slots.h`."""
     slot_params, table = choice_list_table()
     param_to_slot = {parameter: s for s, parameter in enumerate(slot_params)}
@@ -916,7 +918,7 @@ def validate_package(package, *, check_live=False, require_theme_json=True):
     if (package.name, manifest["uid"], manifest["manufacturer"], manifest["name"]) != (
             "Safian - VST - SynthyBoy", "SfSB", "Safian", "SynthyBoy"):
         raise ValueError("package folder, vendor, instrument name or UID does not match SynthyBoy")
-    # the SDK validator (tools/validate.py) and docs/plugin-folder-format.md accept a uiversion up to 0.1.0.0 (docs/dsp-knowledge/community-practices.md, row "Manifest")
+    # the SDK validator and its documentation accept a uiversion up to 0.1.0.0
     if ET.parse(package / "version.xml").findtext("uiversion") != "0.1.0.0":
         raise ValueError("missing or unsupported MPC scripted UI version")
     if require_theme_json:

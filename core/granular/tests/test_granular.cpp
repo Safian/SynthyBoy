@@ -512,7 +512,7 @@ TEST (granular_vector_form_equals_the_scalar_form_on_plain_grains)
     CHECK_EQ (different, 0);
 }
 
-// SP1 (CPU-REVIEW-CONTENT.md (deleted, git show 1f606ba0b^:docs/release/CPU-REVIEW-CONTENT.md)): reset() skips the 48 `active` writes while no grain was spawned since the last reset. A voice that is reset and restarted again and again (live clouds,
+// SP1: reset() skips the 48 `active` writes while no grain was spawned since the last reset. A voice that is reset and restarted again and again (live clouds,
 // resets of an idle voice, jump start and plain start, manual and scanning) is bit for bit the voice with the old reset (`setLegacyReset`), and a reset leaves no grain active.
 TEST (granular_reset_that_skips_idle_voices_is_the_old_reset)
 {

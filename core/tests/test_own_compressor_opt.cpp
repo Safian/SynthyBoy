@@ -1,4 +1,4 @@
-// SynthyBoy - own engine tests: the Compressor's look-ahead limiter. CPU review item M1 (CPU-REVIEW-MEMORY.md (deleted, git show 1f606ba0b^:docs/release/CPU-REVIEW-MEMORY.md)): no `% cap` library calls; CPU review item 1 (2026-11-26): the
+// SynthyBoy - own engine tests: the Compressor's look-ahead limiter. CPU review item M1: no `% cap` library calls; CPU review item 1 (2026-11-26): the
 // minimum over the look-ahead is a monotone deque and the box filter a running sum in double. The old process () stays selectable (Limiter::reference / setReferenceLimiter); the two run in
 // step on random and special inputs, every look-ahead and capacity, block splits and parameter changes. The state of the min filter and the release (the required gain ring, the released gain
 // ring, the held input) is compared with memcmp (bit identical); the box filter gain, and with it the output, within 2e-6 relative (measured worst case printed; the sum is not bit identical).

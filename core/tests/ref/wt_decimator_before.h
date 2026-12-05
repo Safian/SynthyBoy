@@ -1,4 +1,4 @@
-// SynthyBoy - core tests: the FROZEN REFERENCE of the exact 4x decimator of the wavetable oscillator before the two stage redesign (T-019, 2026-12-04): one low pass of 128 taps
+// SynthyBoy - core tests: the FROZEN REFERENCE of the exact 4x decimator of the wavetable oscillator before the two stage redesign: one low pass of 128 taps
 // (Kaiser window, cutoff 0.105 cycles per sample of the 4x signal, beta 7.5), one sequential sum per output, and its transposed AArch64 run as it was at 7dbc11b3c. Test only; never
 // edit it (test_own_alias_decimator.cpp and test_own_wt_osc_savings.cpp compare the two stage decimator with it). Namespace synthyboy::own::decref.
 // Copyright (C) 2026 Safian Szabolcs

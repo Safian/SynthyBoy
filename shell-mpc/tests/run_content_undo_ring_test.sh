@@ -1,5 +1,7 @@
 #!/bin/sh
 # Builds and runs the acceptance test of content_undo_ring.h (no CMake needed), also under ThreadSanitizer, and checks what the header must not contain.
+# Copyright (C) 2026 Safian Szabolcs
+# SPDX-License-Identifier: AGPL-3.0-or-later
 # Exit 0 = all checks pass.
 set -e
 cd "$(dirname "$0")/.."

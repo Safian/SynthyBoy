@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Shared native ActiveText (állapotszöveg) component for Akai MPC standalone UI.
 
-Owner specification (2026-11-24):
+Specification:
 - Text element indicating on/off state via color:
   - OFF: inactive gray (token: active_text.off)
   - ON: shared active status color (token: active_text.on)

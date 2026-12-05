@@ -10,13 +10,13 @@ Read this whole file; it is self-contained. Do the job the user asked for with t
 ## Where things are
 - Find the repository root: the folder that contains `scripts/wavetable-lab.py` (try `git rev-parse --show-toplevel`; in a git worktree that is the worktree). All paths below are relative to it.
 - Script: `scripts/wavetable-lab.py`. Library and recipe format: `scripts/wavetable_lib.py`. Pack generator: `scripts/gen-content-pack.py`.
-- Factory recipes: `content-src/wavetables/<Category>/<slug>.json` (72 today). Add-on pack recipes: `content-src/addons/<dir>/` (+ `pack.json`). Generated packs: `content/factory-wavetables/`, `content-addons/<dir>/` (16-bit mono FLAC, `.flac`). Lab candidate and audition files in `DIR` remain `.wav`.
+- Factory recipes: `content-src/wavetables/<Category>/<slug>.json`. Add-on pack recipes: `content-src/addons/<dir>/` (+ `pack.json`). Generated packs: `content/factory-wavetables/`, `content-addons/<dir>/` (16-bit mono FLAC, `.flac`). Lab candidate and audition files in `DIR` remain `.wav`.
 - Run with `python3` (numpy needed; no other package). Nothing needs the network or a model.
 - Categories (exactly these six): `Analog` `Digital` `Spectral` `Vocal` `Metallic` `Noise`.
 
 ## Rules
 1. Never promote into the factory pack unless the user named the candidates (names like `ana-1-018`). Showing, scoring and previewing is always fine.
-2. Generated material stays OUTSIDE the repository (default `/Users/szabi/Documents/Projects/Safian/.hw-local/wavetable-lab/<date>-<seed>/`) until promoted. The script refuses a run folder inside the repository.
+2. Generated material stays OUTSIDE the repository (default `.hw-local/wavetable-lab/<date>-<seed>/`) until promoted. The script refuses a run folder inside the repository.
 3. No network, no model calls from the script. A model only writes recipe text; `propose` validates it.
 4. Deterministic: every random choice comes from `--seed` or the recipe's `seed`. Report the seed.
 5. CC0 only. Never copy, imitate or name a commercial synthesizer's tables or presets. Invent names that describe the sound or the scan.

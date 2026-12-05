@@ -1,4 +1,4 @@
-// SynthyBoy - MPC overlay: the PANEL PRESETS of the oscillator pages as plain DATA (owner decision 2026-11-27: the C++ layer has no UI elements): the slots of the parts, the grid cells and blocks of every full screen and detail
+// SynthyBoy - MPC overlay: the PANEL PRESETS of the oscillator pages as plain DATA (the C++ layer has no UI elements): the slots of the parts, the grid cells and blocks of every full screen and detail
 // page of an oscillator, and the Q groups (four slots each). Nothing here draws or handles a control.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later

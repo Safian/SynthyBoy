@@ -62,7 +62,6 @@ constexpr double kNotSilentDb = -60.0;
 struct Options
 {
     std::string presets;
-    EngineKind engine = EngineKind::own;
     std::string tier = "all";
     bool summaryOnly = false;
     bool velocity = false;
@@ -103,7 +102,7 @@ struct Render
 
 std::unique_ptr<IEngine> makeEngine (const Options& o, const Quality& q, const Loaded& p)
 {
-    auto engine = createEngine (o.engine);
+    auto engine = createEngine();
     if (engine == nullptr)
         return engine;
     if (o.scalarContent)
@@ -309,7 +308,7 @@ int main (int argc, char** argv)
             return 2;
         }
     }
-    if (o.presets.empty() || ! isEngineAvailable (o.engine))
+    if (o.presets.empty())
     {
         std::fprintf (stderr, "usage: synthyboy_preset_render --presets DIR [--engine own] [--tier low|medium|high|all] [--summary-only] [--velocity] "
                               "[--wav OUTDIR] [--chord-wav OUTDIR] [--float32] [--hash] [--filter TEXT] [--sr 48000] [--content-dir DIR] [--voice-gain-alpha A]  (the engine must be built in)\n");
@@ -362,7 +361,7 @@ int main (int argc, char** argv)
     // a preset may only use what the engine implements: every key that differs from its default is supported (capability bits of the
     // key and of the value, e.g. a Scream filter model, a Custom LFO shape)
     {
-        const auto probe = createEngine (o.engine);
+        const auto probe = createEngine();
         const EngineCapsMask caps = probe->capabilities();
         const EngineCaps2Mask caps2 = probe->capabilities2();
         const ParamValues defaults = ParamValues::defaults();
@@ -378,8 +377,8 @@ int main (int argc, char** argv)
                 }
             }
     }
-    std::printf ("preset-render: %zu presets, %zu tiers, engine %s, %.0f Hz\n", presets.size(), tiers.size(),
-                 engineName (o.engine), o.sampleRate);
+    std::printf ("preset-render: %zu presets, %zu tiers, engine own, %.0f Hz\n", presets.size(), tiers.size(),
+                 o.sampleRate);
 
     for (const auto& t : tiers)
     {

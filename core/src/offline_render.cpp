@@ -169,9 +169,9 @@ bool runOfflineRequest (IEngine& twin, const OfflineRequest& request, OfflineAud
     return ! out.left.empty();
 }
 
-bool renderOfflineOnTwin (const IEngine& live, EngineKind kind, const StateContent* content, const IContentStore* store, const OfflineRequest& request, OfflineAudio& out)
+bool renderOfflineOnTwin (const IEngine& live, const StateContent* content, const IContentStore* store, const OfflineRequest& request, OfflineAudio& out)
 {
-    auto twin = createEngine (kind);
+    auto twin = createEngine();
     if (twin == nullptr)
         return false;
     const auto* table = paramTable();
@@ -185,10 +185,10 @@ bool renderOfflineOnTwin (const IEngine& live, EngineKind kind, const StateConte
     });
 }
 
-bool renderOfflineAny (IEngine& live, EngineKind fallbackKind, const StateContent* content, const IContentStore* store, const OfflineRequest& request, OfflineAudio& out)
+bool renderOfflineAny (IEngine& live, const StateContent* content, const IContentStore* store, const OfflineRequest& request, OfflineAudio& out)
 {
     if (live.renderOffline (request, out))
         return true;
-    return renderOfflineOnTwin (live, fallbackKind, content, store, request, out);
+    return renderOfflineOnTwin (live, content, store, request, out);
 }
 } // namespace synthyboy

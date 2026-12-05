@@ -1,5 +1,5 @@
 // SynthyBoy - own engine tests: the loudness makeup of a bypassed Convolve (the caches of the makeup are bit for bit the per call computation, the meter weights and constants equal the old forms).
-// The tier no longer bypasses Convolve (T-046, 71f0ba924: every effect runs at tier low under the 35 % FX budget), so the test of the tier bypass (own_convolve_is_bypassed_at_tier_low) is gone;
+// The tier no longer bypasses Convolve (71f0ba924: every effect runs at tier low under the 35 % FX budget), so the test of the tier bypass (own_convolve_is_bypassed_at_tier_low) is gone;
 // the budget's own bypass is tested in test_own_fx_budget.cpp.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
@@ -51,7 +51,7 @@ bool same (const sbtest::Rendered& a, const sbtest::Rendered& b)
 }
 } // namespace
 
-// MK1 (CPU-REVIEW-CONTENT.md (deleted, git show 1f606ba0b^:docs/release/CPU-REVIEW-CONTENT.md)): the loudness makeup of the bypassed Convolve with its caches (the constants of the meter, the weights of the program, the key of the impulse, the level gains, the
+// MK1: the loudness makeup of the bypassed Convolve with its caches (the constants of the meter, the weights of the program, the key of the impulse, the level gains, the
 // smoothing constant) is bit for bit the makeup that computes everything per call (makeup::setLegacyCachesForTest). Tier low, a note, and the Convolve keys moved between the segments of the render (size,
 // decay, attack, damp, tone, pre delay, mix, IR gain, level, the law), at two sample rates.
 namespace

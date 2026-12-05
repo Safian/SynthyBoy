@@ -1,4 +1,4 @@
-// SynthyBoy - MPC overlay: the MODULATION MATRIX page of the Mod tab (the plugin owns the page logic, the controls are native cells of the host skin, owner decision 2026-11-27: the C++ layer has no UI elements): the 64 slots of
+// SynthyBoy - MPC overlay: the MODULATION MATRIX page of the Mod tab (the plugin owns the page logic, the controls are native cells of the host skin: the C++ layer has no UI elements): the 64 slots of
 // the matrix, the page of one slot and the targets page of a source wired to the engine parameters (modNN.* of the table, docs/ui-components/screens/mod.md). The plain data of the page (the slots with their filter and scroll window,
 // the rectangles of the native cells, the Q members) is mod_model.h; the binding of the native cells is publishNative*. One object per (page view, plugin instance). Pure: no OS headers, no threads of its own; the overlay
 // thread calls update () / touch () / tick () / draw (), with the instance as IInstanceView.
@@ -633,7 +633,7 @@ private:
             }
     }
 
-    /** T-052: the live modulation dot of each visible matrix row is on while the slot is routed (not bypassed) and its source, scaled by the amount, moves the destination: |source value * amount| above the dead zone. */
+    /** the live modulation dot of each visible matrix row is on while the slot is routed (not bypassed) and its source, scaled by the amount, moves the destination: |source value * amount| above the dead zone. */
     void publishNativeLive (IInstanceView& inst, const synthyboy::LiveValues* live) const
     {
         namespace n = nativeui::mod;

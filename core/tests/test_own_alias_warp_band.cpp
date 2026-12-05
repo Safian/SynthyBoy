@@ -1,4 +1,4 @@
-// SynthyBoy - own engine tests: the band limit of the table read under the warps of the 4x form (T-020, the item O5 of the oscillator anti-aliasing plan). The 4x form reads
+// SynthyBoy - own engine tests: the band limit of the table read under the warps of the 4x form (the item O5 of the oscillator anti-aliasing plan). The 4x form reads
 // the wavetable level that keeps every harmonic below 3.2 times the host rate. The stream runs at 4 times the host rate, so its Nyquist is 2.0: the harmonics between 2.0 and
 // 3.2 fold to 0.8 .. 2.0 inside the stream. Read through a phase warp that is harmless (the decimator removes everything from 0.5 up). A warp that acts on the table sample
 // (Quantize and the Dist family) is a nonlinearity after the read: it mixes the folded harmonics with the true ones, and some of the products land in the audible band. The

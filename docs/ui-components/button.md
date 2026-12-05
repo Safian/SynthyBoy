@@ -1,6 +1,6 @@
 # BUTTON (catalogue, native look)
 
-The native text button. The catalogue shows the old Play-panel look at four heights. The skin keeps its flat buttons for now (the skin switch is a separate, later round). Source: `components/native/button/button.py` (`action_art`), samples: `components/native/button/catalog.json` (`button.samples`), test: `scripts/tests/test_native_button_catalog.py`. The C++ buttons are in [buttons.md](buttons.md).
+The native text button. The catalogue shows the old Play-panel look at four heights. The skin keeps its flat buttons for now (the skin switch is a separate, later round). Source: `components/native/button/button.py` (`action_art`), samples: `components/native/button/catalog.json` (`button.samples`), test: `scripts/tests/test_native_button_catalog.py`.
 
 ## Looks (`action_art(look=...)`)
 

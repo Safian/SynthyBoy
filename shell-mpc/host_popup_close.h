@@ -6,7 +6,7 @@
 #include <atomic>
 #include <chrono>
 
-/** The host keeps a list popup (nativeListOverlay) open after a row was tapped; it closes when a tap lands beside the drawer. Owner decision 2026-12-01: every LEAF row closes the popup. The place that
+/** The host keeps a list popup (nativeListOverlay) open after a row was tapped; it closes when a tap lands beside the drawer.: every LEAF row closes the popup. The place that
     applies a leaf row calls requestClose() (any thread); the overlay controller asks takeDue() every step and, when it is due and no page of ours is on screen, injects ONE tap beside the drawer into the
     touch screen's evdev node (overlay/touch_linux.h injectTapDown / injectTapUp). Header only, one atomic: no lock, nothing allocated, never blocks the display or the audio thread. */
 namespace synthyboy_mpc { namespace hostpopup {

@@ -1,4 +1,4 @@
-// SynthyBoy - bench: the power gain of one effect module on pink noise, for the calibration of the tier level makeup (docs/release/TIER-LEVEL-COMPENSATION.md).
+// SynthyBoy - bench: the power gain of one effect module on pink noise, for the calibration of the tier level makeup.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //

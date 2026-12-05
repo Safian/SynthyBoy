@@ -1,6 +1,6 @@
 // SynthyBoy - MPC overlay: the envelope UI of the Env tab and of the compact view of the Play page: the parameter binding rows of the six envelopes (binding::Row, one table per envelope), the Q-Link banks (binding::QTable), the geometry of
 // the native cells of the host skin, the native bridge, the envelope graph (a display with its handles) and the detail pages (the targets of the envelope, the modulations of one control: ModRowsPage data). The page holds no
-// control (owner decision 2026-11-27: the C++ layer has no UI elements); one object per (page view, plugin instance). Pure: no OS headers, no threads of its own; the overlay thread calls update () / touch () / tick () / draw*,
+// control (the C++ layer has no UI elements); one object per (page view, plugin instance). Pure: no OS headers, no threads of its own; the overlay thread calls update () / touch () / tick () / draw*,
 // with the instance as IInstanceView.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later

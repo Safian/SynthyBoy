@@ -73,7 +73,7 @@
 //   --profile FILE  a sampling profile of the audio thread (a timer signal every 250 us on Linux ARM): the program counters, one per line, for scripts/bench-profile.py to map to functions
 //   --tolerance X   with --verify: a sample may differ by X times the largest sample of the load (the vector forms of the Spectral oscillator differ by rounding, 3e-6 is the stated bound)
 //   --scalar-content  the Sample / Granular / Spectral / Multisample oscillators run their per sample (per frame) reference code, not the block kernels (the same: before / after)
-//   --no-voice-savings  the control code of the voices and the modulation matrix without the caches and skips of CPU-REVIEW-VOICE-MOD.md (deleted, git show 1f606ba0b^:docs/release/CPU-REVIEW-VOICE-MOD.md) (the same: before / after)
+//   --no-voice-savings  the control code of the voices and the modulation matrix without the caches and skips (the same: before / after)
 //   --verify        no timing: every load is rendered twice under every profile, once with the savings (the pair kernels of the filters, the skipped effects with
 //                   mix 0) and once without, offline, 3 s with the chord struck twice, and the samples are compared. They must be the same values (the exit code is
 //                   1 otherwise): this is the check that the vector code of THIS CPU computes what the scalar code computes.
@@ -475,7 +475,7 @@ std::string pmuText (double v, const char* format, const char* absent)
 
 Result run (const Options& o, const synthyboy_mpc::Profile& profile, const Load& load, int notes, int cpu)
 {
-    auto engine = createEngine (EngineKind::own);
+    auto engine = createEngine();
     applyLoad (*engine, load);
     setOwnSavingsOff (*engine, o.savingsOff);
     Quality quality = synthyboy_mpc::profileQuality (profile);
@@ -688,7 +688,7 @@ Result run (const Options& o, const synthyboy_mpc::Profile& profile, const Load&
 /** --verify: the load under the profile, offline, with the savings named in `off` switched off; left then right of every block. */
 std::vector<float> renderForVerify (const Options& o, const synthyboy_mpc::Profile& profile, const Load& load, int notes, uint32_t off)
 {
-    auto engine = createEngine (EngineKind::own);
+    auto engine = createEngine();
     applyLoad (*engine, load);
     setOwnSavingsOff (*engine, off);
     Quality quality = synthyboy_mpc::profileQuality (profile);
@@ -1090,7 +1090,7 @@ namespace
     block and the minor page faults of every block (the first touch of the engine's memory, the first note). */
 void runFirstBlocks (const Options& o, const synthyboy_mpc::Profile& profile, const Load& load, int notes)
 {
-    auto engine = createEngine (EngineKind::own);
+    auto engine = createEngine();
     applyLoad (*engine, load);
     setOwnSavingsOff (*engine, o.savingsOff);
     Quality quality = synthyboy_mpc::profileQuality (profile);
@@ -1393,7 +1393,7 @@ int main (int argc, char** argv)
         (void) sched_setaffinity (0, sizeof helperSet, &helperSet);
         if (! profiles.empty())
         {
-            auto warmEngine = createEngine (EngineKind::own);
+            auto warmEngine = createEngine();
             Quality warmQuality = synthyboy_mpc::profileQuality (profiles[0]);
             warmQuality.realtime = true;
             warmQuality.spectralStartBudgetUs = o.startBudgetUs;

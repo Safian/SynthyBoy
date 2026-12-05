@@ -33,4 +33,4 @@
 
 - **Executed on Apple `arm64` (`-O2`):** `shell-mpc/tests/run_arm_denormal_check.sh` compiles and passes `arm_denormal_check.cpp` (`37/37` checks: `FPCR.FZ` 0->1->0 and 1->1, rounding-mode preservation, scalar `float`/`double` and NEON `float32x4_t` subnormal flushing, `-O2` compiler-barrier & `noinline` boundary, `flushDenormal`, `OutputStage` scalar & NEON).
 - The ARMv7 hard-float standalone check passed on QEMU Cortex-A15. The Apple arm64 VST host check passed all nine lifecycle, callback and output checks against the built plugin. Neither run measures timing or behaviour on a physical MPC.
-- Physical Key 61 and XL acceptance remains open in TODO.md.
+- Physical Key 61 and XL acceptance remains open.

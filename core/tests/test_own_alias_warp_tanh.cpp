@@ -41,7 +41,7 @@ TEST (own_alias_warp_tanh_soft_clip_unit_value)
     CHECK (!warpadaa::stepTanh (kWarpDistHardClip, s, 1.0f, 0.0f, false, out));
 }
 
-// T-020, the question whether polynomial forms should replace the per sample library calls of the exact tiers: the time of the two forms the code already has, alternating in
+// The question whether polynomial forms should replace the per sample library calls of the exact tiers: the time of the two forms the code already has, alternating in
 // one process. The tanh family's ADAA (stepTanh: one exp and one log1p per sample, or the polynomial exp2 and log2 of dsp/fastmath.h) and a phase warp with a sine and a
 // cosine (warpPhase, Bend: the library's or the table sine). Printed (WARP-LIBM-TIMING), not checked: a time on a shared machine. On the Mac the library is the faster one for
 // the tanh family (m-119); the Cortex-A76 with glibc is not measured.

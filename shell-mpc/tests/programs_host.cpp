@@ -147,7 +147,7 @@ int main (int argc, char** argv)
             return r.status == synthyboy::LoadStatus::ok || r.status == synthyboy::LoadStatus::newer_version;
         };
 
-        // selecting a program loads the preset and asks for NO display update (T-219, m-123: the host re-reads its parameters by itself; a refresh request only delayed the name)
+        // selecting a program loads the preset and asks for NO display update (m-123: the host re-reads its parameters by itself; a refresh request only delayed the name)
         bool loaded = true, silent = true, current = true, named = true;
         for (int index : { 1, count / 2, count })
         {
@@ -164,7 +164,7 @@ int main (int argc, char** argv)
             named = named && std::string (buf) == want[static_cast<size_t> (index - 1)].meta.name.substr (0, kVstMaxProgNameLen);
         }
         check (loaded, "effSetProgram loads the values of the preset file");
-        check (silent, "effSetProgram calls audioMasterUpdateDisplay never (T-219)");
+        check (silent, "effSetProgram calls audioMasterUpdateDisplay never");
         check (current, "effGetProgram returns the selected program");
         check (named, "effGetProgramName returns the current program's name");
 

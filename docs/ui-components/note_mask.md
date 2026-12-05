@@ -1,6 +1,6 @@
 # NoteMask
 
-Native component `components/native/note_mask/note_mask.py` (owner decision 2026-11-27: no C++ control; the pictures and the skin definition come from the Button recipe).
+Native component `components/native/note_mask/note_mask.py` (no C++ control; the pictures and the skin definition come from the Button recipe).
 
 A set of notes of an octave (the transpose snap of the oscillators, OPTIONS page, block TRANSPOSE SNAP): twelve toggle buttons laid out like a piano.
 

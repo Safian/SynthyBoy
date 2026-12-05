@@ -6,7 +6,7 @@ Generates the base host-popup list definitions (`nativeListTrigger`, `nativeList
 `nativeListPager_prev_213x62`, `nativeListPager_next_213x62`, `nativeListOverlay`) and their
 arrow artwork from shared style tokens (`components/colors.json`, `components/sizes.json`) and
 header-derived parameter indices (`components.native.host_params.host_params`). Every opener names the one popup
-`nativeListOverlay` (owner 2026-12-05): the host title of every list is the name of "Choice List Open".
+`nativeListOverlay`: the host title of every list is the name of "Choice List Open".
 """
 import sys
 from pathlib import Path

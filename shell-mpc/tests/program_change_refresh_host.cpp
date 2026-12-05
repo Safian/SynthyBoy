@@ -1,4 +1,4 @@
-// T-219: a program change (effSetProgram) must cause NO audioMasterUpdateDisplay: the host re-reads every parameter and the program name by itself after it (m-121, m-122), and our request would start a
+// a program change (effSetProgram) must cause NO audioMasterUpdateDisplay: the host re-reads every parameter and the program name by itself after it (m-121, m-122), and our request would start a
 // second re-read. Everything else keeps its refresh: a page / Q group switch after the program change, and an effSetChunk restore.
 // A fake audioMaster counts the opcodes; the display thread's polls run in liveLoop's order (macroNamePoll, nativeUiPoll, qPoll) on this thread, the overlay's Q binding is simulated (setGroup + the ready revision).
 // The settle waits are real time (kPageSwitchSettleMs), so the test takes about 45 s.
@@ -171,7 +171,7 @@ int main()
         check (updateDisplays == 1, "(d) an effSetChunk right after effSetProgram keeps its refresh (got " + std::to_string (updateDisplays) + ")");
     }
 
-    // (f) T-260: a Q group switch still waiting for its settle wait when effSetProgram comes is dropped (the host's re-read covers it)
+    // (f) a Q group switch still waiting for its settle wait when effSetProgram comes is dropped (the host's re-read covers it)
     {
         Rig r;
         r.bind (0);
@@ -188,7 +188,7 @@ int main()
         check (r.plugin->proxyNamesRequestedAt < 0, "(f) no request is left pending");   // (pageSwitchNamesPending alone is only the FX-tab-entered modifier of nativeUiPoll, no request)
     }
 
-    // (g) T-261: the epoch of an instance the overlay does not show ends like the no-overlay case; one that is shown but not yet bound stays open
+    // (g) the epoch of an instance the overlay does not show ends like the no-overlay case; one that is shown but not yet bound stays open
     {
         Rig r;
         r.bind (0);

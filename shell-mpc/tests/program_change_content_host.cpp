@@ -1,4 +1,4 @@
-// T-222: a program change (effSetProgram) never builds content on the host's thread in real-time use. A preset whose content is not ready (a wavetable file that is not in memory) is applied in two steps: what the host
+// a program change (effSetProgram) never builds content on the host's thread in real-time use. A preset whose content is not ready (a wavetable file that is not in memory) is applied in two steps: what the host
 // and the project see at once (effGetProgram, effGetProgramName, effGetChunk, the parameter mirror), and the audible state (the engine's parameters and content, the output stage) when a job has built the content,
 // all together; until then the previous preset sounds unchanged. A newer change replaces a pending one. Offline use (effVendorSpecific kVendorSynchronousLoads) and a preset whose content is ready stay synchronous.
 // The plugin is used in process (VSTPluginMain), a gate in the job holds the swap so that the audio before it can be rendered. The tables are 256 frames, unique per case (a table that is cold in the registry).

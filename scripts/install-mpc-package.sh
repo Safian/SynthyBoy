@@ -9,7 +9,7 @@ ssh_options=(-o BatchMode=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=
 case "${1-}" in
     key61)
         device=k61
-        host=root@192.168.0.30
+        host=${MPC_K61_HOST-}; host_var=MPC_K61_HOST
         plugin_root='/sdcard/VST2 Plugins'
         filmstrips=/var/tmp/filmstrips
         arch=arm32
@@ -17,7 +17,7 @@ case "${1-}" in
         ;;
     xl)
         device=xl
-        host=root@192.168.0.126
+        host=${MPC_XL_HOST-}; host_var=MPC_XL_HOST
         plugin_root='/nvme/VST2 Plugins'
         filmstrips=/var/volatile/tmp/filmstrips
         arch=arm64
@@ -31,11 +31,13 @@ shift
 usage() {
     printf 'Usage: %s-install.sh PACKAGE_DIR\n' "$device"
     printf 'Install the supplied SynthyBoy package and restart acvs without opening a project.\n'
+    printf 'The device address comes from MPC_K61_HOST / MPC_XL_HOST (user@address, no default).\n'
 }
 if [[ "${1-}" == --help || "${1-}" == -h ]]; then
     usage
     exit 0
 fi
+[[ -n "$host" ]] || { echo "Set $host_var to the device (user@address)." >&2; exit 2; }
 # Accept the legacy XL argument. Both installers already leave projects alone.
 if [[ "$device" == xl && "$#" == 2 && "$2" == noreopen ]]; then
     set -- "$1"
@@ -54,7 +56,7 @@ if [[ -e "$package/VST" && ! -s "$package/VST/synthyboy-$arch.so" ]]; then
     echo "Missing VST/synthyboy-$arch.so in $package." >&2
     exit 2
 fi
-# The pages are drawn by the native editor through the overlay GPU helper (no host fallback widgets, owner decision 2026-11-21):
+# The pages are drawn by the native editor through the overlay GPU helper (no host fallback widgets,):
 # a package without it would leave the pages empty and would delete the helper that is installed.
 if [[ -e "$package/VST" && ! -x "$package/VST/synthyboy-overlay-gpu-$arch" ]]; then
     echo "Missing VST/synthyboy-overlay-gpu-$arch in $package; the pages would stay empty." >&2

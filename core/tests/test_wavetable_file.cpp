@@ -645,7 +645,7 @@ TEST (wavetable_file_factory_pack_preset_refs_and_decode_timing)
         const WavetableParse pf = parseWavetableWav (flacBytes.data(), flacBytes.size());
         const auto t1 = std::chrono::steady_clock::now();
         CHECK (pf.ok);
-        // the pack is 256 frames since 6e51c8481 (owner 2026-11-29: the 56 recipes and the 14 new sweeps), the 16 legacy tables keep their own size; the limit is the engine's kMaxWavetableFileFrames
+        // the pack is 256 frames since 6e51c8481 (the 56 recipes and the 14 new sweeps), the 16 legacy tables keep their own size; the limit is the engine's kMaxWavetableFileFrames
         CHECK (pf.data.frames >= 1 && pf.data.frames <= kMaxWavetableFileFrames);
         CHECK_EQ (pf.data.samples.size(), static_cast<size_t> (pf.data.frames) * 2048u);
 

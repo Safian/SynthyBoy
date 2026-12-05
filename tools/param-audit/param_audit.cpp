@@ -35,7 +35,6 @@ namespace
 {
 struct Options
 {
-    EngineKind engine = EngineKind::own; // the only engine
     Density density = Density::full;
     std::string keysRegex, group, out = ".", wavs, listContexts, claims, repeatKey;
     int repeatContext = 0, part = 0, parts = 1;
@@ -607,16 +606,11 @@ int main (int argc, char** argv)
         std::fprintf (stderr, "bad --shard\n");
         return 2;
     }
-    if (! isEngineAvailable (o.engine))
-    {
-        std::fprintf (stderr, "the %s engine is not part of this build\n", engineName (o.engine));
-        return 3;
-    }
     if (determinism)
     {
         {
             const auto t = std::chrono::steady_clock::now();
-            Rig timing (o.engine);
+            Rig timing;
             const auto t1 = std::chrono::steady_clock::now();
             Quality q = qualityForTier (Tier::high);
             q.realtime = false;
@@ -625,7 +619,7 @@ int main (int argc, char** argv)
             const auto t2 = std::chrono::steady_clock::now();
             std::printf ("create + prepare %.1f ms, prepare again %.1f ms\n", std::chrono::duration<double, std::milli> (t1 - t).count(), std::chrono::duration<double, std::milli> (t2 - t1).count() / 5);
         }
-        Rig rig (o.engine);
+        Rig rig;
         const auto script = scriptByName ("default");
         uint64_t first = 0;
         for (int i = 0; i < 4; ++i)
@@ -723,7 +717,7 @@ int main (int argc, char** argv)
     }
     if (o.list)
     {
-        Rig rig (o.engine);
+        Rig rig;
         for (size_t i : selected)
         {
             const auto& p = paramTable()[i];
@@ -739,7 +733,7 @@ int main (int argc, char** argv)
         const auto* info = findParamByKey (o.repeatKey.c_str());
         if (info == nullptr)
             return 2;
-        Rig rig (o.engine);
+        Rig rig;
         const auto ctxs = contextsFor (*info);
         if (ctxs.empty())
             return 2;
@@ -795,7 +789,7 @@ int main (int argc, char** argv)
                 continue;
         }
         const size_t index = selected[n];
-        Rig rig (o.engine); // a fresh engine per key: the result of a key never depends on the keys before it (or on the shard it ran in)
+        Rig rig; // a fresh engine per key: the result of a key never depends on the keys before it (or on the shard it ran in)
         if (! rig.ok())
             return 3;
         const KeyResult r = auditKey (rig, index, o);

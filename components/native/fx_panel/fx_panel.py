@@ -169,7 +169,7 @@ def build_effect_panel_definition():
     notice["handle remapping"]["map"] = [{"key": "Data", "value": h["Notice"]}]
     parts += [accent, title, notice]
 
-    face_w, face_h = _size("fx_panel.subtab")   # the face pictures stay 112 x 36; the tab rect is narrower (80 x 36, T-127: clear of Choice 1..3 and the rack dropdown)
+    face_w, face_h = _size("fx_panel.subtab")   # the face pictures stay 112 x 36; the tab rect is narrower (80 x 36: clear of Choice 1..3 and the rack dropdown)
     tab_w, tab_h = _size("fx_panel.subtab_rect")
     tab_y = _size("fx_panel.subtab_y")
     for index, tab_x in enumerate(_size("fx_panel.subtab_xs")):

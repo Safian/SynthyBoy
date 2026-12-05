@@ -4,9 +4,9 @@ Fact sheet only. **Decision (owner side, 2026-11-21): we do NOT write the device
 device scripts, and the Lua API is not a release path for the plugin.** It is recorded so that
 nobody re-derives it and so that "can the plugin change the host tab / turn a Q-Link?" has an answer.
 
-Scratchpad paths below are the session scratchpad
-`/private/tmp/claude-501/-Users-szabi-Documents-Projects-Safian/9036973d-a78c-4289-9836-9c430de8deaf/scratchpad/plotter-info/`
-(short: `$SP`); they are local to the owner's Mac and may be cleaned.
+The paths below are the plotter-info folder
+`.hw-local/mpc-knowledge/plotter-info/`
+(short: `$SP`); they are local to the machine that read them and may be cleaned.
 
 ## Facts
 

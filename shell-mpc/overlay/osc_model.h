@@ -1,4 +1,4 @@
-// SynthyBoy - MPC overlay: the PLAIN DATA of the oscillator pages (owner decision 2026-11-27: the C++ layer has no UI elements). The controls of the oscillator pages are native cells of the host skin; this header holds what the plugin
+// SynthyBoy - MPC overlay: the PLAIN DATA of the oscillator pages (the C++ layer has no UI elements). The controls of the oscillator pages are native cells of the host skin; this header holds what the plugin
 // still has to know about them: the state of a cell (`Cell`: its rectangle, whether it is shown / enabled, the value and the text the owner reads from the parameter), the rectangles of the native cells of the compact view, of the full
 // screen (the top row, the bottom band with its titled blocks, the unison box, the warp slots), of the detail pages (the grid of a preset under the display) and the detail pages of the types (`SpecPage`: which controls apply, the Q groups).
 // Pure functions of rectangles and flags: no drawing, no touch, no virtuals. The skin's native cells are placed into these rectangles.
@@ -292,7 +292,7 @@ inline int pictogramCellW (int longestLabel) noexcept
 constexpr int kMaxGroups = 8, kBottomH = 220, kSideW = 120, kNativeSelectorW = 200;
 constexpr size_t kNativePanelCells = 24;
 using NativeCells = std::array<Rect, kNativePanelCells>;
-// ---- the page of an oscillator A / B / C on a tab (owner, 2026-11-29: the framed-panel design, docs/ui-components/screens/osc.md): ONE table of the places, tab coordinates (the tab body is 1280 x 628), mirrored by the
+// ---- the page of an oscillator A / B / C on a tab (the framed-panel design, docs/ui-components/screens/osc.md): ONE table of the places, tab coordinates (the tab body is 1280 x 628), mirrored by the
 // cells of the skin (defs_osc.json: oscNativePanels, oscNativeAbcSettings, oscNativePanLayer, oscNativeLevelLayer, oscNativeTune). Panels (x y w h): OUTPUT 12 64 324 150 (LEVEL, PAN), TUNE 12 226 324 168 (OCT SEM / FIN CRS),
 // the display frame 350 64 684 330 (the display itself 2 px inside it), the position panel 1048 64 220 330 (the dial at its top, then MAP / TRACK or the page buttons of the type), and the bottom row (y 406, 206 high, 14 px gaps):
 // UNISON 12 / 324 wide, PHASE 350 / 286, WARP 1 650 / 302, WARP 2 966 / 302. A dial with its name and value UNDER it is a 130 x 118 cell (dial 76 px); in a warp panel the type is a dropdown at the top and the dials stand

@@ -26,7 +26,7 @@ Every Play choice list opens inside the shared `MenuOverlay` popup (`nativeListO
 
 | Code | List (title) | Rows, names from | Applied through |
 |---|---|---|---|
-| 1 | Source (the ONE list of the oscillator: TYPE and SOURCE are one dropdown, owner 2026-12-01) | three levels: level 1 the six types (every row opens a level), level 2 the wavetable categories, the content roots / folders, or (Sub) the six waveforms, level 3 the tables of a category or the files of a folder; the title is TYPE, the type name, the category or folder | `OscUi::openCompactSourceList` / `chooseCompactSourceRow` / `compactSourceUp`: a type, category or folder row only navigates; a final row writes `oscN.type` first (only when it differs), then the table, the file request or the Sub waveform (`OscUi::selectPickedType`) |
+| 1 | Source (the ONE list of the oscillator: TYPE and SOURCE are one dropdown) | three levels: level 1 the six types (every row opens a level), level 2 the wavetable categories, the content roots / folders, or (Sub) the six waveforms, level 3 the tables of a category or the files of a folder; the title is TYPE, the type name, the category or folder | `OscUi::openCompactSourceList` / `chooseCompactSourceRow` / `compactSourceUp`: a type, category or folder row only navigates; a final row writes `oscN.type` first (only when it differs), then the table, the file request or the Sub waveform (`OscUi::selectPickedType`) |
 | 2 | LFO / RND (SELECT LFO) | LFO 1..10, RND 1..4 (fixed names) | `uibind::chooseLfo` |
 | 3 | NOISE SOUND | `noise.sample` choices | `OscUi::applyCompactNativeField` (Noise First) |
 | 4 | LFO SHAPE | the shape choices of the standard LFO | `LfoUi::applyCompactNative` (Shape) |

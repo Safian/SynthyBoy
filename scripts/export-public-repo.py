@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""Export a clean, single-commit virgin public repository snapshot (T-092).
+# Copyright (C) 2026 Safian Szabolcs
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Export a clean, single-commit virgin public repository snapshot.
 
 Copies tracked files from HEAD into a target directory (or checks with --dry-run),
 excluding internal/dev-only clutter and verifying public hygiene rules.
@@ -8,7 +10,6 @@ excluding internal/dev-only clutter and verifying public hygiene rules.
 from __future__ import annotations
 
 import argparse
-import fnmatch
 import shutil
 import subprocess
 import sys
@@ -19,29 +20,17 @@ ROOT = Path(__file__).resolve().parent.parent
 EXCLUDE_PREFIXES = (
     ".agents/",
     ".claude/",
-    ".continue/",
-    ".archive/",
-    "docs/release/",
-    "docs/perf/",
-    "docs/community/",
 )
 
 EXCLUDE_EXACT = {
     "TODO.md",
 }
 
-EXCLUDE_GLOBS = (
-    "docs/screens/*_old.jpg",
-    "docs/screens/old/*",
-)
-
 
 def is_excluded(rel: str) -> bool:
     if rel in EXCLUDE_EXACT:
         return True
     if any(rel.startswith(p) for p in EXCLUDE_PREFIXES):
-        return True
-    if any(fnmatch.fnmatch(rel, g) for g in EXCLUDE_GLOBS):
         return True
     return False
 
@@ -67,7 +56,7 @@ def main() -> int:
         else:
             kept.append(f)
 
-    print(f"T-092 public export audit: {len(kept)} kept, {len(excluded)} excluded (total tracked: {len(files)})")
+    print(f"public export audit: {len(kept)} kept, {len(excluded)} excluded (total tracked: {len(files)})")
     if args.dry_run or not args.out:
         for e in excluded:
             print(f"  EXCLUDE: {e}")

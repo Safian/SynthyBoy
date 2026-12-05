@@ -1,5 +1,5 @@
 // SynthyBoy - own engine tests: the exact 4x decimator of the wavetable oscillator in two stages (WtOsc::kPre, the half band of 19 taps from 4x to 2x, then WtOsc::kPost, 64 taps
-// from 2x to the output rate; T-019) against the one stage filter of 128 taps it replaced (the frozen core/tests/ref/wt_decimator_before.h; the product still runs that filter in
+// from 2x to the output rate) against the one stage filter of 128 taps it replaced (the frozen core/tests/ref/wt_decimator_before.h; the product still runs that filter in
 // the 4x form of the Math economy group). Not bit identical by nature (other coefficients): the tests state the difference as numbers (response, alias level and sample difference
 // of renders) and pin them at the measured values.
 // Copyright (C) 2026 Safian Szabolcs

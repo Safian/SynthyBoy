@@ -14,7 +14,7 @@ What is current for the MPC product: the tier table (what each quality tier caps
 What each tier does with the new modules (`qualityForTier`, `core/include/synthyboy/quality.h`; the tier only caps or bypasses, it never changes stored values).
 "bypassed" means the module is switched off by `Quality::fxMask` and costs nothing.
 
-| Module | low (MPC class) | medium (phone) | high (desktop) | Test |
+| Module | low (Key 61) | medium (between) | high (XL) | Test |
 |--------|-----------------|----------------|----------------|------|
 | Voices / unison per oscillator | 8 / 4 | 16 / 8 | 32 / 16 | `test_engine`, `test_own_engine` |
 | Oversampling, wavetable interpolation | 1x, linear | 2x, linear | 2x, spectral | `test_own_alias_baseline` |

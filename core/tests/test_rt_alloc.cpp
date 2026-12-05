@@ -64,7 +64,7 @@ TEST (process_does_not_allocate)
     for (const Tier tier : { Tier::low, Tier::medium, Tier::high })
     {
         sbtest::Context context (engineCase.name);
-        auto engine = createEngine (engineCase.kind);
+        auto engine = createEngine();
         const auto beforePrepare = g_allocations.load();
         engine->prepare (48000.0, 256, qualityForTier (tier)); // allocation is allowed here
         CHECK (g_allocations.load() > beforePrepare);          // ... and the hook does see the engine's allocations
@@ -126,7 +126,7 @@ TEST (process_does_not_allocate_while_patches_change)
     for (const Tier tier : { Tier::low, Tier::high })
     {
         sbtest::Context context (engineCase.name);
-        auto engine = createEngine (engineCase.kind);
+        auto engine = createEngine();
         engine->setParam (kParamMasterPolyphony, 32.0f);
         engine->prepare (48000.0, 128, qualityForTier (tier));
 
@@ -264,7 +264,7 @@ TEST (process_does_not_allocate_with_the_new_events_content_and_keys)
     for (const sbtest::EngineCase& engineCase : sbtest::engineCases())
     {
         sbtest::Context context (engineCase.name);
-        auto engine = createEngine (engineCase.kind);
+        auto engine = createEngine();
         engine->setParam (kParamMasterPolyphony, 32.0f);
         engine->prepare (48000.0, 128, qualityForTier (Tier::high));
         MovingMaster master;

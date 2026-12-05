@@ -18,7 +18,7 @@
 
 ## Filter header
 
-The Filter 1 / 2 header row (title, POWER, chain, F1 + F2, MODEL, STYLE, CLEAN) is in the skin since 2026-11-29 (`filterHeader` in `skin/defs_filter.json`). Device check open (TODO.md).
+The Filter 1 / 2 header row (title, POWER, chain, F1 + F2, MODEL, STYLE, CLEAN) is in the skin since 2026-11-29 (`filterHeader` in `skin/defs_filter.json`). Device check open.
 
 ## Note and Velo
 

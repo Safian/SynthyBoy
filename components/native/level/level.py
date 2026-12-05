@@ -182,7 +182,7 @@ def apply_dial_text_style(text_style, disabled=False):
 
 
 def dial_caption_style(text_style, disabled=False):
-    """The name of a dial: the dial text style, upper case (the caption is the same style as the value, owner 2026-11-27)."""
+    """The name of a dial: the dial text style, upper case (the caption is the same style as the value)."""
     apply_dial_text_style(text_style, disabled)
     text_style["case"] = "Upper Case"
     return text_style
@@ -622,7 +622,7 @@ def compact_side_dial_definition(template=None, skins_dir=None, *, bipolar=False
     if "value" not in controls:
         val = _value_label("value", COMPACT_48_RECTS["value"])
         apply_dial_text_style(val["componentData"]["data"]["textStyle"])
-        val["componentData"]["data"]["textStyle"]["justification"] = "left verticallyCentred"   # side-label dial: the value stands under the caption, left aligned (owner, 2026-11-29)
+        val["componentData"]["data"]["textStyle"]["justification"] = "left verticallyCentred"   # side-label dial: the value stands under the caption, left aligned
         definition["componentsData"].append(val)
     return definition
 
@@ -807,7 +807,7 @@ def _skin_dials(skins_dir, family):
 
 
 def build_skin_definitions_common(skins_dir):
-    """The level-owned part of `skin/defs_common.json`: no definition (the 90 / 60 px side-label dials `compactNativeDial*` were unreachable and are gone, T-295), but the whole strip set of the skin."""
+    """The level-owned part of `skin/defs_common.json`: no definition (the 90 / 60 px side-label dials `compactNativeDial*` were unreachable and are gone), but the whole strip set of the skin."""
     return _skin_dials(skins_dir, "common")
 
 

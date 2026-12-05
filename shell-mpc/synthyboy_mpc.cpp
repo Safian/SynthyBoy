@@ -244,7 +244,7 @@ struct PluginInstance
     // reads the whole parameter set and the program name again by itself after it (m-121, m-122), see the program epoch below.
     std::atomic<bool> programNameRefreshDue { false };
 
-    // The program epoch (T-219): from effSetProgram's load until the overlay has bound the Q group of the new state and the display thread has polled everything that binding published, every request for the
+    // The program epoch: from effSetProgram's load until the overlay has bound the Q group of the new state and the display thread has polled everything that binding published, every request for the
     // host metadata refresh (audioMasterUpdateDisplay) that the display thread raises is the load's own effect, and the host re-reads all of it by itself after effSetProgram: such a request is discarded
     // (requestProxyNames, log "refreshSuppressed"). programLoadGen is raised by the load (QBindingRestore with programLoad, after the Q binding went unready and before the group is cleared), programLoadClosedGen by the
     // display thread (programEpochPoll) or by a chunk restore, whose refresh stays. Open = closed < gen. Nothing is raised or waited for by time.
@@ -279,7 +279,7 @@ struct PluginInstance
 
     // Output stage: the make-up gain of the MPC shell (synthyboy::kMakeupGainDb, applied once in the constructor) and the look-ahead peak limiter behind it (the setting LIMIT, below).
     // Only the audio thread calls process(); prepare() runs with the engine's prepare (effMainsChanged, the host is not processing then).
-    synthyboy_mpc::SwitchableOutputStage outputStage;
+    synthyboy_mpc::OutputStage outputStage;
     // All Sound Off requests of the host side (effStopProcess, effMainsChanged (0)): the audio thread puts one event at the front of its next block (processReplacing).
     std::atomic<bool> soundOffPending { false };
     std::atomic<unsigned> soundOffRequests { 0 };
@@ -1074,7 +1074,7 @@ struct PluginInstance
     std::shared_ptr<const synthyboy_mpc::overlay::OscContentSnapshot> contentBaseline;
     std::future<ContentResult> contentJob;   // display thread only; drained before the instance can be reaped
 
-    // ---- a program change whose content is not ready (T-222, docs/dsp-knowledge/testing.md "Compiled content publication") ----
+    // ---- a program change whose content is not ready (docs/dsp-knowledge/testing.md "Compiled content publication") ----
     // effSetProgram would decode the content (a wavetable file, samples, an instrument, spectra, built-in tables that are not built yet) on the host's thread: 330 .. 1213 ms on the Key 61 (m-120, m-121).
     // Then it applies everything the host and the project can see at once (the parameter mirror, the content of the state, the program number and name: effGetProgram, effGetProgramName, effGetChunk
     // answer the new program), and gives the audible part (the engine's parameters and content, the output limiter and trim) to a job that builds the content on its own thread and applies the whole
@@ -1660,7 +1660,7 @@ struct PluginInstance
     }
     bool overlayAttached = false;
 
-    // ---- the Play page (play_params.h, docs/MPC.md "Play selectors and proxies" (as of ef9bcb8d0)): three selectors (saved in the chunk) and 24 proxy parameters (the real parameter of the selected instance) ----
+    // ---- the Play page (play_params.h): three selectors (saved in the chunk) and 24 proxy parameters (the real parameter of the selected instance) ----
     std::atomic<int> playSel[synthyboy_mpc::play::kGroups] { { 1 }, { 1 }, { 1 } };
     std::atomic<uint64_t> playOscSelectionRev {};
     /** The chunk-only view state of the merged tabs (tab_view.h "mpcTabView": rnd, waveView): no host parameter. effSetChunk restores it (a chunk without it gives 0), effSetProgram leaves it. */
@@ -1676,7 +1676,7 @@ struct PluginInstance
     int playLastTarget[synthyboy_mpc::play::kProxies] {};                                               // display thread only
     bool playLastValid = false;                                                                         // display thread only
 
-    // The restore window (docs/MPC.md "Project save and reload" (as of ef9bcb8d0)): from a successful effSetChunk until the first host write to a real parameter that is not an echo, a program that is really loaded (the protected re-selection of the saved program does not end it), or kRestoreWindowMs. The host may
+    // The restore window: from a successful effSetChunk until the first host write to a real parameter that is not an echo, a program that is really loaded (the protected re-selection of the saved program does not end it), or kRestoreWindowMs. The host may
     // write every parameter back after it restored the chunk (values the plugin reported when the project was saved): in the window a write to a real parameter that equals what the plugin reports
     // is an echo (changes nothing, disarms nothing, even when the float round trip differs in the last bit), and a write to a selector or a Play proxy is ignored (the chunk is the authority for
     // the selectors, and a proxy write could only land on an instance other than the one it was saved for).
@@ -1789,7 +1789,7 @@ struct PluginInstance
         }
     }
 
-    // ---- the Q proxies (q_router.h, docs/MPC.md "Q proxies" (as of ef9bcb8d0)): "Q 1" .. "Q 4" after the last Play proxy; what the four knobs of the plugin's own full-screen pages are mapped to ----
+    // ---- the Q proxies (q_router.h): "Q 1" .. "Q 4" after the last Play proxy; what the four knobs of the plugin's own full-screen pages are mapped to ----
     /** The sixteen proxies: the kit's bank over SynthyBoy's parameter table (kit/q_targets.h). It reads the values through the overlay view (the parameter mirror). */
     mpckit::QProxyBank qBank { mpckit::synthyboy_adapter::Params::get() };
     // Keep the revision and in-flight restore count in one atomic snapshot.
@@ -1912,7 +1912,7 @@ struct PluginInstance
     int nativeMasterReportedPolyphony = 0;  // display thread only
     std::atomic<bool> nativeMasterClearPending { false }, nativeMasterClearAck { false };
     std::array<std::atomic<int>, nativeui::mod::kRows> nativeModRows {};
-    std::array<std::atomic<int>, nativeui::mod::kRows> nativeModLive {};   // T-052: 0/1 per matrix row (kModLive + 0 .. 6), written by ModUi, read-only for the host
+    std::array<std::atomic<int>, nativeui::mod::kRows> nativeModLive {};   // 0/1 per matrix row (kModLive + 0 .. 6), written by ModUi, read-only for the host
     nativeui::NativeCellBank<nativeui::kMacroTargetCount> nativeMacroTargets;
     std::atomic<uint64_t> nativeMacroTargetPreset {};
     int nativeMacroTargetAck = -1;
@@ -3306,7 +3306,7 @@ struct PluginInstance
         programEpochPoll();
     }
     /** The first feature of the display tick: a program change drops the refresh request that was still waiting (a page switch up to the settle wait earlier): the host re-reads everything after
-        effSetProgram, so sending it would only start a second read (T-260). Only the display thread's own pending state; programNameRefreshDue / macroNamesDue are consumed (and discarded) by the polls while the epoch is open. */
+        effSetProgram, so sending it would only start a second read. Only the display thread's own pending state; programNameRefreshDue / macroNamesDue are consumed (and discarded) by the polls while the epoch is open. */
     void programEpochBegin() noexcept
     {
         const uint64_t gen = programLoadGen.load (std::memory_order_acquire);
@@ -3323,7 +3323,7 @@ struct PluginInstance
     }
     /** The end of the display tick (after every poll that raises a request): the program epoch ends when the overlay has bound the Q group of the loaded state and one whole tick after it
         has seen that, because the polls before qPoll of this tick may have run before the overlay published what it bound. An instance the overlay does not show (another slot, nothing on screen, no overlay)
-        is not rebound by it, and the host's re-read follows effSetProgram whether it is shown or not: its epoch ends like the no-overlay case, so a request raised when it is selected later reaches the host (T-261). */
+        is not rebound by it, and the host's re-read follows effSetProgram whether it is shown or not: its epoch ends like the no-overlay case, so a request raised when it is selected later reaches the host. */
     void programEpochPoll() noexcept
     {
         const uint64_t gen = programLoadGen.load (std::memory_order_acquire);
@@ -3482,7 +3482,7 @@ struct PluginInstance
             playGroupDue[group].store (true, std::memory_order_release);
         }
     }
-    /** The Play oscillator selector (re)initialisation rule (owner, 2026-11-28): show the FIRST oscillator that is ON, in the selector's order (Osc A, B, C, D, Noise), never an offline one. Called when the instance starts,
+    /** The Play oscillator selector (re)initialisation rule: show the FIRST oscillator that is ON, in the selector's order (Osc A, B, C, D, Noise), never an offline one. Called when the instance starts,
         after a preset load and after a state restore that does not carry saved selectors, NOT while the player works (switching the shown oscillator off does not move the selector). When none is on the selector stays as it is. */
     void playSelectFirstActiveOsc() noexcept
     {
@@ -3748,7 +3748,7 @@ struct PluginInstance
         applyTierTrim();
         outputStage.reset();
         applyOutputLimiter();
-        engine = synthyboy::createEngine(synthyboy::EngineKind::own);
+        engine = synthyboy::createEngine();
         updateEnginePadPressure();
         synthyboy_mpc::startupTimes().mark (synthyboy_mpc::StartupTimes::kEngineCreate);
         MPCKIT_LOG ("startup", info, "engine created at %.2f ms", mpckit::devlog::logger().elapsedMs());
@@ -3849,7 +3849,7 @@ struct PluginInstance
         return deletable;
     }
 
-    /** True when a program load of this state should not decode its content on the calling (host) thread (T-222): real-time use, an engine and a store to decode with, and content the engine says is not ready. */
+    /** True when a program load of this state should not decode its content on the calling (host) thread: real-time use, an engine and a store to decode with, and content the engine says is not ready. */
     bool backgroundLoadWanted (const synthyboy::ParamValues& values, const synthyboy::StateContent& c) const
     {
         return engine && contentStore && mainsOn && ! synchronousLoads.load (std::memory_order_relaxed)
@@ -4305,7 +4305,7 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
             synthyboy_mpc::tierTrimDbFromPreset (data.data(), data.size(), trimDb);
 
             const PluginInstance::QBindingRestore qBindingRestore (*inst, true);
-            applyProgramState (inst, values, std::move(content), limiterOn, trimDb);   // the content is built on a job's thread when it is not ready (T-222): everything the host sees is applied here, the audible part follows
+            applyProgramState (inst, values, std::move(content), limiterOn, trimDb);   // the content is built on a job's thread when it is not ready: everything the host sees is applied here, the audible part follows
             tApplyNs = synthyboy_mpc::StartupTimes::nowNs();
         }
 
@@ -6606,7 +6606,7 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
 
     case effVendorSpecific:
     {
-        // The one vendor call: offline tools (the preset and chunk dump, the load and render tools) ask for synchronous program loads (T-222): effSetProgram then applies the whole state, the content
+        // The one vendor call: offline tools (the preset and chunk dump, the load and render tools) ask for synchronous program loads: effSetProgram then applies the whole state, the content
         // included, before it returns, so the state and the audio right after it never depend on a job's timing. index = kVendorSynchronousLoads, value = 0 / 1. The MPC never sends it.
         if (inst && index == synthyboy_mpc::kVendorSynchronousLoads)
         {
@@ -7774,7 +7774,7 @@ void PluginInstance::choiceListPoll (AEffect* e, double nowMsOverride)
     const uint64_t preset = stateGeneration.load (std::memory_order_acquire);
     const int screen = nativeScreen.load (std::memory_order_acquire);
     // The tap that opens a list (and the tap on a row) is a write of the host's own button, and the host puts its "*" after the preset name for it. The plugin shows no modified mark by design:
-    // the host drops its "*" when it reads the program name again, so that is asked once at each edge of a list, after the writes of the tap are over (T-005, patch 0011).
+    // the host drops its "*" when it reads the program name again, so that is asked once at each edge of a list, after the writes of the tap are over (patch 0011).
     {
         const bool listUp = choiceListOpen.load (std::memory_order_acquire) || nativeModBoard.layout() == 2;
         if (listUp != nativeListWasUp)

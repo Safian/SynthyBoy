@@ -1,5 +1,7 @@
 #!/bin/sh
 # Acceptance for shell-mpc (native build + SDK host simulator). Needs MPC_SDK.
+# Copyright (C) 2026 Safian Szabolcs
+# SPDX-License-Identifier: AGPL-3.0-or-later
 #
 # The checks are the ones that were a single sequential script; they are now JOBS (shell functions below, every original line kept) that run side by side:
 #   - the main tree and the five trees that depend only on the sources (tsan, asan core, live tsan, live asan, nolog) are configured and built concurrently, at most 2 at
@@ -126,7 +128,7 @@ python3 shell-mpc/tests/check_param_table.py $B/dump.json docs/params.json $B/sh
 EXP=$(nm -gU "$LIB" | awk '{print $NF}' | sort | tr '\n' ' ')
 [ "$EXP" = "_VSTPluginMain " ] || { echo "exports: $EXP" | cut -c1-600; echo "ACCEPT FAIL: exported symbols must be only _VSTPluginMain"; exit 1; }
 # the shell creates the own engine
-grep -q "EngineKind::own" shell-mpc/synthyboy_mpc.cpp || { echo "ACCEPT FAIL: the source does not create the own engine"; exit 1; }
+grep -q "createEngine" shell-mpc/synthyboy_mpc.cpp || { echo "ACCEPT FAIL: the source does not create the own engine"; exit 1; }
 c++ -std=c++17 -O1 -Wall -Wextra -o $B/paths_test shell-mpc/tests/paths_test.cpp && $B/paths_test > $B/paths.log 2>&1 || { cat $B/paths.log 2>/dev/null | tail -12; echo "ACCEPT FAIL: paths_test (shell-mpc/plugin_paths.h)"; exit 1; }
 for f in scripts/build-mpc.sh scripts/mpc-container-build.sh; do [ -f $f ] && bash -n $f || { echo "ACCEPT FAIL: $f missing or not valid bash"; exit 1; }; done
 # factory presets as programs: the list header, then the library inside a plugin folder (Content/presets) and outside one

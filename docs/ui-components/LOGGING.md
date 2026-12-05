@@ -35,7 +35,7 @@ SynthyBoy: `ssh` to the MPC, `echo all=info > /tmp/synthyboy-log.conf`, load the
 
 ## How the release strips it
 
-One CMake option, `SYNTHYBOY_MPC_DEV_LOG` (default ON), maps to the macro `MPCKIT_DEV_LOG`. `scripts/build-mpc.sh --release` passes `-DSYNTHYBOY_MPC_DEV_LOG=OFF`. With the macro 0 (also the default of the header when nothing defines it):
+One CMake option, `SYNTHYBOY_MPC_DEV_LOG` (default OFF; `scripts/build-mpc.sh` passes ON for developer builds), maps to the macro `MPCKIT_DEV_LOG`. `scripts/build-mpc.sh --release` passes `-DSYNTHYBOY_MPC_DEV_LOG=OFF`. With the macro 0 (also the default of the header when nothing defines it):
 
 - `MPCKIT_LOG`, `MPCKIT_SCOPE`, `MPCKIT_LOG_START` expand to `do {} while (0)`; their arguments are not evaluated and not compiled;
 - no log string, no thread, no file, no symbol of the header is in the binary.

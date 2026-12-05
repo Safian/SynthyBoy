@@ -1,7 +1,7 @@
 // SynthyBoy - core tests: the Delay after the CPU review item 3 (2026-11-26) against the frozen reference of the code before it (ref/fx_delay_before.h).
 //  - bit identical: the read position, its split and the 8 point Lagrange weights are kept while the glide of the delay time has settled (the float no longer changes), the two
 //    LoopBand::set of a call are one; the cubic read (hq off) and the Lagrange read with the weights of the first version (Delay::divisionWeights) give the very bits (memcmp of every sample);
-//  - not bit identical (owner approved): the 8 Lagrange weights as products of (t - m) times constants 1 / prod (k - m), no division. Rounding level; the bound is printed and checked.
+//  - not bit identical: the 8 Lagrange weights as products of (t - m) times constants 1 / prod (k - m), no division. Rounding level; the bound is printed and checked.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include <cmath>

@@ -58,7 +58,7 @@ target_compile_definitions(synthyboy_mpc PRIVATE
 # ON (default, today's behaviour: the device measurements need the status file): the log exists (every category off until /tmp/synthyboy-log.conf switches it on) and the files are written as before.
 # OFF (the public release: scripts/build-mpc.sh --release): no log code, no log strings, no log thread; no report / probe / error files; the helper's output goes to /dev/null; the status file only while
 # /tmp/synthyboy-overlay-status-on exists. docs/MPC.md "Logging in the plugin".
-option(SYNTHYBOY_MPC_DEV_LOG "MPC shell: developer log and diagnostic files in /tmp (OFF for the public release)" ON)
+option(SYNTHYBOY_MPC_DEV_LOG "MPC shell: developer log and diagnostic files in /tmp (OFF for the public release)" OFF)
 if(SYNTHYBOY_MPC_DEV_LOG)
     target_compile_definitions(synthyboy_mpc PRIVATE MPCKIT_DEV_LOG=1 SYNTHYBOY_MPC_WRITE_FILES=1)
 else()
@@ -385,7 +385,7 @@ if(NOT CMAKE_CROSSCOMPILING)
     target_compile_definitions(theme_loader_host PRIVATE SYNTHYBOY_REPO_ROOT="${CMAKE_SOURCE_DIR}")
     add_test(NAME theme_loader_host COMMAND theme_loader_host)
 
-    # T-219: a program change (effSetProgram) makes no audioMasterUpdateDisplay; a page switch and a chunk restore keep theirs (real-time settle waits: about 45 s)
+    # a program change (effSetProgram) makes no audioMasterUpdateDisplay; a page switch and a chunk restore keep theirs (real-time settle waits: about 45 s)
     add_executable(program_change_refresh_host tests/program_change_refresh_host.cpp)
     target_include_directories(program_change_refresh_host PRIVATE
         "${MPC_SDK_DIR}/framework"
@@ -397,7 +397,7 @@ if(NOT CMAKE_CROSSCOMPILING)
     add_test(NAME program_change_refresh_host COMMAND program_change_refresh_host)
 
     # programs_host (factory presets as VST programs): the plugin inside staged plugin folders (stage_programs_packages.cmake), built by the default target like the other *_host tests.
-    # T-300: a program change makes no audioMasterUpdateDisplay.
+    # a program change makes no audioMasterUpdateDisplay.
     add_executable(programs_host tests/programs_host.cpp)
     target_include_directories(programs_host PRIVATE
         "${CMAKE_SOURCE_DIR}/core/include"
@@ -424,14 +424,14 @@ if(NOT CMAKE_CROSSCOMPILING)
             "MPCKIT_LOG_FILE=${CMAKE_CURRENT_BINARY_DIR}/${plugin_test}.dev.log;SYNTHYBOY_MPC_PROFILE_REPORT=${CMAKE_CURRENT_BINARY_DIR}/${plugin_test}.profile.txt")
     endforeach()
 
-    # T-111: docs/dsp-knowledge/host-parameters.md (one row per host parameter: index, name, block, users) is current, and no parameter on the host list lacks a user
+    # docs/dsp-knowledge/host-parameters.md (one row per host parameter: index, name, block, users) is current, and no parameter on the host list lacks a user
     if(Python3_EXECUTABLE)
         add_test(NAME host_parameters_doc COMMAND ${Python3_EXECUTABLE} "${CMAKE_SOURCE_DIR}/tools/host-param-map/host_param_map.py" doc --check
             --plugin "${PROGRAMS_PKG_DIR}/with-presets/${_pk}/VST/$<TARGET_FILE_NAME:synthyboy_mpc>")
         set_tests_properties(host_parameters_doc PROPERTIES ENVIRONMENT "MPC_SDK_DIR=${MPC_SDK_DIR};MPCKIT_LOG_FILE=${CMAKE_CURRENT_BINARY_DIR}/host_parameters_doc.dev.log")
     endif()
 
-    # T-222: a program change never builds content on the host's thread: the audible state follows when a job has built it (a gate in the job holds the swap)
+    # a program change never builds content on the host's thread: the audible state follows when a job has built it (a gate in the job holds the swap)
     add_executable(program_change_content_host tests/program_change_content_host.cpp)
     target_include_directories(program_change_content_host PRIVATE
         "${MPC_SDK_DIR}/framework"

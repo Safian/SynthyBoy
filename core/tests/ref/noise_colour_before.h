@@ -1,4 +1,4 @@
-// SynthyBoy - core tests: the noise colour generator as it was before the colours became independent of the sample rate (T-022(2)): the constants tuned at 44.1 kHz as
+// SynthyBoy - core tests: the noise colour generator as it was before the colours became independent of the sample rate: the constants tuned at 44.1 kHz as
 // literals. Kept verbatim (voice.cpp of develop 9485b1a4c) for the bit comparison at 44.1 kHz in test_own_wt_osc_opt.cpp.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later

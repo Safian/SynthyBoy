@@ -1,4 +1,6 @@
 # Stages the plugin packages programs_host runs against (the same layout as scripts/stage-theme-content.sh stage_mpc_plugin_package, which accept.sh uses):
+# Copyright (C) 2026 Safian Szabolcs
+# SPDX-License-Identifier: AGPL-3.0-or-later
 #   <dir>/with-presets/Safian - VST - SynthyBoy   VST/<lib>, Content/{colors,sizes}.json, Content/presets (all factory presets)
 #   <dir>/fewer-presets/...                        the same without the Bass group (a later package whose list differs)
 #   <dir>/no-presets/...                           theme tokens only: the plugin offers "Init" alone

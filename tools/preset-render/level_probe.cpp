@@ -1,5 +1,4 @@
-// SynthyBoy - level-probe: the levels of every factory preset as a shell hands them to its host, for the levelling against the stock MPC instruments (the levelling done by hand,
-// docs/release/LEVELLING-STOCK-2026-11-19.md).
+// SynthyBoy - level-probe: the levels of every factory preset as a shell hands them to its host, for the levelling against the stock MPC instruments (the levelling done by hand).
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
@@ -100,7 +99,7 @@ double momentaryMax (const std::vector<float>& L, const std::vector<float>& R, d
 
 Result run (const ParamValues& values, const StateContent& content, const Quality& q, const IContentStore* store, const Gesture& g, double sr, double hold, float gainDb, bool limiter, float voiceGainAlpha)
 {
-    auto engine = createEngine (EngineKind::own);
+    auto engine = createEngine();
     setOwnVoiceCountAlpha (*engine, voiceGainAlpha);
     engine->prepare (sr, kBlock, q);
     engine->setContentStore (store);
@@ -222,7 +221,7 @@ int main (int argc, char** argv)
             return 2;
         }
     }
-    if (presets.empty() || ! isEngineAvailable (EngineKind::own))
+    if (presets.empty())
     {
         std::fprintf (stderr, "usage: synthyboy_level_probe --presets DIR --content-dir DIR --profile TEXT [--gain DB] [--filter TEXT] [--note K] [--chord K,..] [--chord6 K,..] [--hold S] [--sr HZ] [--voice-gain-alpha A]\n");
         return 2;

@@ -73,7 +73,7 @@ class TestSkinPackageValidation(unittest.TestCase):
         self.assertIn("definition 'playOscHeaderSelectorRoutedW288' (defs_play.json) is not reachable", result.stdout + result.stderr)
 
     def test_a_definition_or_picture_nothing_reaches_is_an_error(self):
-        # reachability (T-295): the clean skin passes (test above); one added unreachable definition and one unreferenced PNG fail, each named
+        # reachability: the clean skin passes (test above); one added unreachable definition and one unreferenced PNG fail, each named
         import json
         with tempfile.TemporaryDirectory() as tmp:
             package = self.stage(tmp)

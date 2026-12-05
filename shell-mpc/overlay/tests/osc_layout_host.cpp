@@ -210,7 +210,7 @@ void testPage()
 }
 }
 
-// ---- the MORE page is gone (owner, 2026-11-29): no spec page of that name, and everything it held stands on the main page of its type (a rectangle in the layout of the type), and the OPTIONS table holds no parameter that
+// ---- the MORE page is gone: no spec page of that name, and everything it held stands on the main page of its type (a rectangle in the layout of the type), and the OPTIONS table holds no parameter that
 // the main page of the same type binds. The keys of the main page per type are those of bindFull / bindPanel / bindExtras (osc_ui.h).
 bool condApplies (oscspec::Cond) { return true; }   // OPTIONS: every control (a state of the parameters can hold)
 std::vector<std::string> mainKeys (Kind k)

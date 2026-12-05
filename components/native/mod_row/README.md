@@ -13,7 +13,7 @@ Host-native MPC compound component for modulation matrix rows.
 - `build_mod_row_definition(skins_dir=None, *, layout="normal", row_type=None)`:
   Constructs the compound row definition containing all 6 interactive controls (`AMOUNT`, `POLARITY`, `ROUTE`, `SOURCE`, `TARGET`, `MORE`) with individual 56 px touch hitboxes. A cell's `Caption` is bound to a plain alias (`caption_alias`: `CapAmount` ... `CapEdit`); the instance maps it to `WithName[...]/Parameter N`.
 - `build_mod_row_definitions(skins_dir=None)`:
-  Exports the canonical set of definitions required by ModRow compounds (`modNative_bar_*`, `modNative_toggle_*`, `modNative_list_*`, `modNative_action_*`, `modNativeRowNormal`, `modNativeRowScroll`; the unreachable `modRow` copy is gone, T-295).
+  Exports the canonical set of definitions required by ModRow compounds (`modNative_bar_*`, `modNative_toggle_*`, `modNative_list_*`, `modNative_action_*`, `modNativeRowNormal`, `modNativeRowScroll`; the unreachable `modRow` copy is gone).
 - `build_mod_row_instance(name, row_idx, rect, *, row_type="modNativeRowNormal", ...)`:
   Creates an instance entry (with the `Cap*` `WithName[...]` remaps) binding the continuous amount value, route state, polarity, source and target navigation handles, and MORE action handle.
 - `write_assets(dest_dir=IMG_DIR)`:
