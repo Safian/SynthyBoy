@@ -53,8 +53,7 @@ def main():
             continue
         body = tabs[name]["componentDefinition"]
         found = []
-        initial = tabs[name].get("initialSize") or {}
-        walk(body.get("componentsData", []), (0.0, 0.0, 1280.0, 800.0), defs, name, found)
+        walk(body.get("componentsData", []), (0.0, 110.0, 1280.0, 628.0), defs, name, found)   # a tab starts 110 px below the screen top (mpc-display.md: page y = tab y + 110)
         for (x, y, w, h), path in found:
             print(f"{name}: rect {x:.0f} {y:.0f} {w:.0f} {h:.0f} centre {x + w / 2:.0f} {y + h / 2:.0f}  {path}")
     return status
