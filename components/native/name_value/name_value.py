@@ -404,6 +404,41 @@ def number_cell_definition(image, face, value, value_height, name, name_height, 
             "ignoreMousePresses": False, "disableCoarseDataWheel": False, "componentsData": [focus, face_part, name_part, value_part]}
 
 
+def number_box_image_name(width, height, *, disabled=False):
+    """The one naming rule of the number box pictures: `name_value_box_<w>x<h>[_disabled].png`."""
+    return f"name_value_box_{width}x{height}{'_disabled' if disabled else ''}.png"
+
+
+def write_number_box(skins_dir, width, height, *, disabled=False):
+    """Draw the number box picture of the REAL size `width` x `height` (the disabled one is `style.dim_artwork` of it) into `skins_dir`; returns its file name."""
+    from components.style import dim_artwork
+    filename = number_box_image_name(width, height, disabled=disabled)
+    if skins_dir:
+        Path(skins_dir).mkdir(parents=True, exist_ok=True)
+        face = render_name_value_box_face(width, height, radius=get_height_preset(height)["radius"])
+        (dim_artwork(face) if disabled else face).save(Path(skins_dir) / filename)
+    return filename
+
+
+def disabled_cell_definition(enabled):
+    """The disabled twin of a generated cell definition (number, list or selector cell), derived from the ENABLED one: same geometry, same text sizes and bounds; no action, no touch, no data
+    wheel, no focus ring, no list-open button; every face picture is its `_disabled` twin (same name + `_disabled`, drawn by the recipe of the enabled one); every label has the disabled
+    text colour (`text.status.off`)."""
+    disabled = copy.deepcopy(enabled)
+    disabled["actions"] = []
+    disabled["ignoreMousePresses"] = True
+    disabled["disableCoarseDataWheel"] = True
+    disabled["componentsData"] = [part for part in disabled["componentsData"] if part["componentData"]["type"] not in ("Focus", "Button")]
+    for part in disabled["componentsData"]:
+        part["bounds"]["acceptsHWFocus"] = "No"
+        kind, data = part["componentData"]["type"], part["componentData"]["data"]
+        if kind == "Image":
+            data["image"] = data["image"].replace(".png", "_disabled.png")
+        elif kind == "Label":
+            data["textStyle"]["colour"] = _style_argb("text.status.off")
+    return disabled
+
+
 def number_cells(skins_dir, file):
     """The number cells of `name_value.skin_number_cells` that live in skin/`file`: {definition key: definition} (the box pictures are the component's own)."""
     return {key: number_cell_definition(row["image"], row["face"], row["value"], row["value_height"], row["name"], row["name_height"], row["name_colour"],
@@ -520,4 +555,7 @@ __all__ = [
     "caption_above_definition",
     "caption_above_inactive_definition",
     "create_name_value_entry",
+    "number_box_image_name",
+    "write_number_box",
+    "disabled_cell_definition",
 ]

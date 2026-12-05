@@ -813,23 +813,41 @@ def list_cells(skins_dir, file):
     return {key: list_cell_definition(row) for key, row in _style_size("selector.skin_list_cells").items() if row["file"] == file}
 
 
-def number_menu_cell_definition(row):
-    """One LFO number cell of `selector.skin_number_menu_cells` (components/sizes.json): the box picture `name_value_box_132x56.png` stretched over `face`, the value `title` (centred, 14 px),
-    the `caption_text` label in `caption` (centred, 22 px, caption blue); the whole cell opens the number menu (Mouse Down, Enter Pressed)."""
-    from components.native.name_value.name_value import POPUP_NUMBER_MENU
+def number_menu_cell_definition(row, *, skins_dir=None):
+    """One LFO number cell of `selector.skin_number_menu_cells` (components/sizes.json; a row = file, `width` and `height` of the cell, `caption_text`, optional `inactive` = the name of its
+    disabled twin): the number box picture of the face's REAL size (`name_value.write_number_box`) centred in the cell height, the value title above the caption label, both laid out from the
+    face rect. The look (text sizes, label boxes, padding) is the one table `selector.skin_number_menu`; the colours are the tokens `text.value` and `text.muted`.
+    The whole cell opens the number menu (Mouse Down, Enter Pressed)."""
+    from components.native.name_value.name_value import POPUP_NUMBER_MENU, write_number_box
+    look = _style_size("selector.skin_number_menu")
+    width, height, box = row["width"], row["height"], look["box_height"]
+    face_y = (height - box) // 2
+    image = write_number_box(skins_dir, width, box)
+    if row.get("inactive"):
+        write_number_box(skins_dir, width, box, disabled=True)
     clear = {"version": 1, "colour": "0", "image": ""}
     centre = "horizontallyCentred verticallyCentred"
+    pad = look["pad"]
+    title_rect = f"{pad} {face_y + pad} {width - 2 * pad} {look['title_box']}"
+    caption_rect = f"{pad} {face_y + pad + look['title_box']} {width - 2 * pad} {look['caption_box']}"
     actions = [{"version": 1, "onAction": action, "handler": "Show Overlay", "handleName": "Data", "additionalData": POPUP_NUMBER_MENU} for action in ("Mouse Down", "Enter Pressed")]
-    parts = [_list_cell_part("Selector face", "Image", {"version": 2, "imageType": "Regular", "colour": "0", "image": "name_value_box_132x56.png"}, row["face"]),
-             _list_cell_label("Title", 14.0, "ffeef1ff", centre, "Original", "Value", row["title"]),
-             _list_cell_label("Name", 22.0, "ff829bc4", centre, "Original", "Text", row["caption"], row["caption_text"])]
+    parts = [_list_cell_part("Selector face", "Image", {"version": 2, "imageType": "Regular", "colour": "0", "image": image}, f"0 {face_y} {width} {box}"),
+             _list_cell_label("Title", look["title_height"], _style_argb("text.value"), centre, "Original", "Value", title_rect),
+             _list_cell_label("Name", look["caption_height"], _style_argb("text.muted"), centre, "Original", "Text", caption_rect, row["caption_text"])]
     return {"version": 2, "actions": actions, "backgroundData": {"version": 1, "focussed": dict(clear), "unfocussed": dict(clear)},
             "ignoreMousePresses": False, "disableCoarseDataWheel": False, "componentsData": parts}
 
 
 def number_menu_cells(skins_dir, file):
-    """The LFO number cells of `selector.skin_number_menu_cells` that live in skin/`file`: {definition key: definition}."""
-    return {key: number_menu_cell_definition(row) for key, row in _style_size("selector.skin_number_menu_cells").items() if row["file"] == file}
+    """The LFO number cells of `selector.skin_number_menu_cells` that live in skin/`file`, with their disabled twins (derived by `name_value.disabled_cell_definition`): {definition key: definition}."""
+    from components.native.name_value.name_value import disabled_cell_definition
+    cells = {}
+    for key, row in _style_size("selector.skin_number_menu_cells").items():
+        if row["file"] == file:
+            cells[key] = number_menu_cell_definition(row, skins_dir=skins_dir)
+            if row.get("inactive"):
+                cells[row["inactive"]] = disabled_cell_definition(cells[key])
+    return cells
 
 
 def read_only_cell_definition(row):
