@@ -324,7 +324,7 @@ TEST (own_filter_savings_unit_booleans_and_steady_clean_match_the_reference)
 namespace
 {
 /** The classic wavetable synth branch of FilterUnit as it was (the collection's two filters with the clean gain computed per sample): the reference of the classic wavetable synth clean test. */
-struct ReferenceSerumUnit
+struct ReferenceCollectionUnit
 {
     synthyboy::filters::Filter left, right;
     float prevClean = 0.0f, curClean = 0.0f;
@@ -393,7 +393,7 @@ struct ReferenceSerumUnit
 };
 } // namespace
 
-/** Item 7 for the classic wavetable synth models (the clean gain around the collection's filter): the unit against ReferenceSerumUnit with the per sample dbToGain loops. */
+/** Item 7 for the classic wavetable synth models (the clean gain around the collection's filter): the unit against ReferenceCollectionUnit with the per sample dbToGain loops. */
 TEST (own_filter_savings_extra_clean_steady_matches_the_per_sample_gain)
 {
     const int models[] = { 8, 9, 12, 20, 26 };
@@ -401,7 +401,7 @@ TEST (own_filter_savings_extra_clean_steady_matches_the_per_sample_gain)
         for (int fastI = 0; fastI < 2; ++fastI)
         {
             FilterUnit unit;
-            ReferenceSerumUnit ref;
+            ReferenceCollectionUnit ref;
             unit.prepare (44100.0);
             ref.prepare (44100.0);
             sbtest::Rng rng (0x5e70ull + static_cast<uint64_t> (model * 3 + fastI));
@@ -985,7 +985,7 @@ TEST (own_filter_savings_extra_process_both_matches_two_process_calls)
                     compared += 64;
                 }
             }
-    std::printf ("SAVINGS-SERUM-BOTH compared %ld samples\n", compared);
+    std::printf ("SAVINGS-CLASSIC-BOTH compared %ld samples\n", compared);
 }
 
 /** The pair kernel (its reference lanes, which run on every platform) takes lane 0's tangents for lane 1 when the arguments are bit-equal: against two plain process () calls, equal

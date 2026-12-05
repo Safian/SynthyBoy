@@ -143,7 +143,7 @@ struct ExportOptions
     ExportFormat format { ExportFormat::Wav32BitFloat };
     size_t singleFrameIndex { 0 };      ///< Frame index when format == SingleCycle.
     uint32_t sampleRate { 44100 };
-    bool writeSerumClmChunk { true };   ///< Writes classic wavetable synth-compatible 'clm ' RIFF chunk with "<!>2048".
+    bool writeClmChunk { true };   ///< Writes classic wavetable synth-compatible 'clm ' RIFF chunk with "<!>2048".
 };
 
 /// Encodes wavetable into WAV byte buffer.

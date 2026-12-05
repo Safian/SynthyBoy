@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
 // Garbage and mutated documents into every parser that takes bytes from outside: loadState / loadStateWithContent, loadPreset,
-// readPresetMeta, the content pack manifest, importVitalPreset / .vitaltable / .vitallfo, the SCL / KBM / TUN parsers, the formula
+// readPresetMeta, the content pack manifest, the SCL / KBM / TUN parsers, the formula
 // compiler and renderer, and the three WAV readers (fx-extra-b, sample-osc, wavetable import). Fixed seeds, bounded iteration counts
 // (about 3 s native, under 30 s with ASan + UBSan): the point is that a build running with the sanitizers (by hand, no script or CI job does: docs/dsp-knowledge/testing.md)
 // finds memory errors and undefined behaviour in the parsers on every push. The invariants checked on every document: no crash, the
@@ -23,14 +23,12 @@
 #include <string>
 #include <vector>
 
-#include "fixtures.h"
 #include "synthyboy/content_pack.h"
 #include "synthyboy/engine.h"
 #include "synthyboy/formula.h"
 #include "synthyboy/preset.h"
 #include "synthyboy/state.h"
 #include "synthyboy/tuning.h"
-#include "synthyboy/vital_import.h"
 #include "synthyboy/sampleosc/wav_reader.h"
 #include "test_runner.h"
 #include "test_util.h"
@@ -220,46 +218,6 @@ TEST (fuzz_content_pack_manifest)
         }
     }
     CHECK (ok > 0);
-}
-
-TEST (fuzz_vital_import)
-{
-    sbtest::Rng rng (0xf0220003);
-    using namespace sbfx;
-    std::vector<std::string> seeds;
-    seeds.push_back (defaultPatch().json());
-    {
-        Fixture f = defaultPatch();
-        f.mods.emplace_back ("lfo_1", "filter_1_cutoff");
-        f.wavetables = "[" + wavetable ("T", { component ("Wave Source", "\"interpolation\":1", { waveKeyframe (0, sineWave (1)), waveKeyframe (3, sineWave (2)) }) }) + "]";
-        f.lfos = "[" + lineObject ({ { 0, 1 }, { 0.5, 0.2 }, { 1, 0 } }, { 1, -1, 0 }, true) + "]";
-        seeds.push_back (f.json());
-    }
-    const std::string table = wavetable ("T", { component ("Wave Source", "", { waveKeyframe (0, sineWave (1)), waveKeyframe (4, sineWave (3)) }) });
-    const std::string lfo = lineObject ({ { 0, 1 }, { 1, 0 } }, { 0, 0 }, false);
-
-    ImportOptions o;
-    o.limits.deadlineMs = 3000;
-    int ok = 0;
-    for (int n = 0; n < scaled (150); ++n)
-    {
-        const std::string pick = n % 3 == 0 ? table : (n % 3 == 1 ? lfo : seeds[rng.u32() % seeds.size()]);
-        const std::string doc = n % 10 == 9 ? garbage (rng, true) : mutate (pick, rng);
-        (void) looksLikeVitalPreset (doc.data(), doc.size());
-        ImportResult r;
-        switch (n % 3)
-        {
-            case 0: r = importVitalWavetableFile (doc.data(), doc.size(), o); break;
-            case 1: r = importVitalLfoFile (doc.data(), doc.size(), o); break;
-            default: r = importVitalPreset (doc.data(), doc.size(), o); break;
-        }
-        if (r.status == ImportStatus::ok)
-        {
-            ++ok;
-            CHECK (inRange (r.values));
-        }
-    }
-    CHECK (ok > 5);
 }
 
 TEST (fuzz_tuning_parsers)

@@ -10,7 +10,7 @@
 //   <root>/samples/<sha12>/<name>.wav        pack "user.samples"      24-bit PCM or the original WAV (the file name keeps the root note: "Piano Eb3.wav")
 //   <root>/impulses/<sha12>/<name>.wav       pack "user.impulses"
 //   <root>/embedded/<sha12>/<name>.wav       pack "user.embedded"     content that "Embed in Preset" saved (not listed in the library)
-//   <root>/<pack>/...                        any other pack directory (user.imported-vital of the modern wavetable synth importer, installed packs)
+//   <root>/<pack>/...                        any other pack directory (installed packs)
 #pragma once
 
 #include <cstdint>
@@ -32,7 +32,6 @@ constexpr const char* kPackSamples = "user.samples";
 constexpr const char* kPackImpulses = "user.impulses";
 constexpr const char* kPackInstruments = "user.instruments"; // GROUPC WP-13: <root>/instruments/<sha12>/<name>.sfz and the samples next to it
 constexpr const char* kPackEmbedded = "user.embedded";
-constexpr const char* kPackImportedVital = "user.imported-vital";
 
 /** A file of the library as the browser lists it. */
 struct UserContentItem
@@ -86,7 +85,7 @@ public:
         has in the SFZ. `ref` becomes the SFZ file (pack user.instruments, file `<sha12>/<stem>.sfz`). Content addressed like addFile. */
     bool addInstrument (const std::string& name, const std::string& sfzText, const std::vector<std::pair<std::string, std::vector<uint8_t>>>& samples, ContentFileRef& ref);
 
-    /** The files of one kind: the user pack and (wavetables, samples) the `user.imported-vital` pack, ascending by name. */
+    /** The files of one kind: the user pack, ascending by name. */
     std::vector<UserContentItem> list (ContentKind kind) const;
     /** Deletes the file of a user pack (never an installed pack); true if it is gone afterwards. */
     bool remove (const ContentFileRef& ref);
@@ -213,7 +212,7 @@ struct LfoShapeFile
     bool smooth = false;
     std::vector<ContentPoint> points;
 };
-/** `{"format":"synthyboy-lfo-shape","version":1,"name":..,"smooth":..,"points":[{"x","y","power"}]}` (the `.lfoshape.json` of tools/vital-import). */
+/** `{"format":"synthyboy-lfo-shape","version":1,"name":..,"smooth":..,"points":[{"x","y","power"}]}`. */
 std::string serializeLfoShapeFile (const LfoShapeFile& shape);
 /** Parses the file above (also accepts a point without "power"); false on anything else. Bounded: at most kMaxLfoShapePoints points. */
 bool parseLfoShapeFile (const std::string& text, LfoShapeFile& out);

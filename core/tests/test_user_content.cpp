@@ -1,5 +1,5 @@
 // SynthyBoy - tests of the user content library (WP-01): the content store, references with SHA-256, the Missing Files logic, root notes, WAV helpers,
-// the sample preview, the JSON item library, the library item formats and the modern wavetable synth import inside the plugin (synthetic fixtures only).
+// the sample preview, the JSON item library and the library item formats.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
@@ -12,11 +12,9 @@
 #include <string>
 #include <vector>
 
-#include "fixtures.h"
 #include "synthyboy/sampleosc/sample_data.h"
 #include "synthyboy/state.h"
 #include "synthyboy/user_content.h"
-#include "synthyboy/vital_plugin_import.h"
 #include "test_runner.h"
 
 using namespace synthyboy;
@@ -320,74 +318,6 @@ TEST (sample_preview_slices_follow_the_engine_rule_and_the_markers_snap)
     CHECK_NEAR (snapMarker (SnapMode::loop, 0.49f, nullptr, 0, 0.5f, 0.9f), 0.5, 1.0e-6);
     CHECK_NEAR (snapMarker (SnapMode::loop, 0.2f, nullptr, 0, 0.5f, 0.9f), 0.2, 1.0e-6); // too far from a loop point: untouched
     CHECK_NEAR (snapMarker (SnapMode::off, 0.2f, nullptr, 0.125f, 0.5f, 0.9f), 0.2, 1.0e-6);
-}
-
-namespace
-{
-std::vector<uint8_t> bytesOf (const std::string& s) { return std::vector<uint8_t> (s.begin(), s.end()); }
-
-std::string presetWithTableAndShape()
-{
-    sbfx::Fixture f = sbfx::defaultPatch();
-    f.name = "Fixture Pad";
-    f.set ("filter_1_cutoff", 70.0);
-    f.wavetables = "[" + sbfx::wavetable ("Fixture Table",
-        { sbfx::component ("Wave Source", "\"interpolation\":0", { sbfx::waveKeyframe (0, sbfx::sineWave (1)), sbfx::waveKeyframe (255, sbfx::sineWave (5)) }) }) + "]";
-    f.lfos = "[" + sbfx::lineObject ({ { 0.0, 1.0 }, { 0.5, 0.0 }, { 1.0, 1.0 } }, { 0.0, 0.0, 0.0 }, true) + "]";
-    return f.json();
-}
-} // namespace
-
-TEST (vital_import_inside_the_plugin_with_synthetic_fixtures)
-{
-    const std::string user = tempDir ("vital");
-    UserContentStore store (user);
-
-    // a .vital preset: the patch is returned, its table is in the library and the references resolve
-    const std::string preset = presetWithTableAndShape();
-    const auto imported = importVitalFileForPlugin ("Fixture Pad.vital", bytesOf (preset), store, user, ~0ull);
-    CHECK (imported.ok);
-    CHECK (imported.kind == VitalFileKind::preset);
-    CHECK_EQ (imported.name, std::string ("Fixture Pad"));
-    CHECK (imported.report.numImported > 100);
-    CHECK (! imported.report.toJson().empty());
-    CHECK (! imported.content.wavetables.empty());
-    CHECK (validateContent (imported.content));
-    CHECK (findMissingContent (imported.content, store).empty());
-    CHECK_EQ (imported.content.wavetables[0].ref.pack, std::string (kPackImportedVital));
-    wtedit::Wavetable table;
-    std::vector<uint8_t> tableBytes;
-    CHECK (store.readFile (imported.content.wavetables[0].ref, tableBytes));
-    CHECK (wavetableFromWav (tableBytes, "x", table));
-    CHECK (table.numFrames() > 1);
-    // the imported tables are listed in the library
-    CHECK (! store.list (ContentKind::wavetable).empty());
-
-    // the engine capabilities decide what is kept: without user tables the table is rendered / approximated, nothing dangling
-    UserContentStore store2 (tempDir ("vital2"));
-    const auto bare = importVitalFileForPlugin ("Fixture Pad.vital", bytesOf (preset), store2, tempDir ("vital2u"), kCapNone);
-    CHECK (bare.ok);
-    CHECK (bare.content.wavetables.empty());
-
-    // a stand-alone table lands in the library
-    const std::string tableOnly = sbfx::wavetable ("Alone", { sbfx::component ("Wave Source", "\"interpolation\":0", { sbfx::waveKeyframe (0, sbfx::sineWave (1)), sbfx::waveKeyframe (255, sbfx::sineWave (3)) }) });
-    const auto t = importVitalFileForPlugin ("Alone.vitaltable", bytesOf (tableOnly), store, user, ~0ull);
-    CHECK (t.ok);
-    CHECK (t.kind == VitalFileKind::wavetable);
-    CHECK (t.tableFrames > 1);
-    CHECK (store.contains (t.tableRef));
-
-    // a stand-alone LFO shape comes back as points for a slot
-    const std::string lfo = sbfx::lineObject ({ { 0.0, 1.0 }, { 0.5, 0.0 }, { 1.0, 1.0 } }, { 0.0, 0.0, 0.0 }, true);
-    const auto l = importVitalFileForPlugin ("Wave.vitallfo", bytesOf (lfo), store, user, ~0ull);
-    CHECK (l.ok);
-    CHECK (l.kind == VitalFileKind::lfo);
-    CHECK_EQ (l.lfoShape.points.size(), static_cast<size_t> (3));
-
-    // garbage and unknown files fail with a reason instead of changing anything
-    CHECK (! importVitalFileForPlugin ("x.vital", bytesOf ("{\"nothing\":1}"), store, user, ~0ull).ok);
-    CHECK (! importVitalFileForPlugin ("x.txt", bytesOf ("hello"), store, user, ~0ull).ok);
-    CHECK (! importVitalFileForPlugin ("x.vitaltable", bytesOf ("{}"), store, user, ~0ull).error.empty());
 }
 
 TEST (wavetable_from_wav_accepts_flac_stream)

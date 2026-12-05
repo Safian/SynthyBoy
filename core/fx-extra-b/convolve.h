@@ -163,11 +163,11 @@ private:
     float m_toneStateR = 0.0f;
     float m_tiltAlpha = 0.1f;
     float m_cachedTone = 0.0f;
-    bool m_cachedSerumLaw = false;
+    bool m_cachedClassicLaw = false;
     bool m_toneCacheValid = false;
     float m_cachedLowGain = 1.0f;
     float m_cachedHighGain = 1.0f;
-    float m_cachedSerumAlpha = 0.0f;
+    float m_cachedClassicAlpha = 0.0f;
 
     // Click-free IR switch crossfade state
     bool m_hasProcessed = false;

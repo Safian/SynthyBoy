@@ -355,16 +355,16 @@ EngineCaps2Mask requiredCaps2 (size_t paramIndex) noexcept
     if (startsWith (key, "eq.mid2."))   // block B34
         return kCap2EqBand2;
     if (std::strcmp (key, "eq.law") == 0)
-        return kCap2SerumEq;
+        return kCap2ClassicEq;
     if (std::strcmp (key, "convolve.law") == 0)   // block B35
-        return kCap2SerumConvolve;
+        return kCap2ClassicConvolve;
     EngineCaps2Mask c2 = kCap2None;
     if (startsWith (key, "osc4.") || endsWith (key, ".lowest_only"))
         c2 |= kCap2Osc4;
     if (! startsWith (key, "osc"))
         return c2;
     if (std::strstr (key, ".unison.law") != nullptr)   // block B33
-        return c2 | kCap2SerumUnison;
+        return c2 | kCap2ClassicUnison;
     if (std::strstr (key, ".gran.") != nullptr)
         return c2 | kCap2Granular;
     if (std::strstr (key, ".spec.flt_") != nullptr)   // block B32: a wavetable as the spectral filter
@@ -409,7 +409,7 @@ EngineCaps2Mask requiredCapsForValue2 (size_t paramIndex, float plain) noexcept
     else if (startsWith (key, "osc") && (endsWith (key, ".warp.type") || endsWith (key, ".warp2.type")) && v >= kFirstSpectralWarp)
         caps |= kCap2SpectralWarps;
     else if (std::strcmp (key, "compressor.limit") == 0 && v >= 2)   // block B34: the peak compressor of classic wavetable synth
-        caps |= kCap2SerumCompressor;
+        caps |= kCap2ClassicCompressor;
     return caps;
 }
 
@@ -424,11 +424,11 @@ const char* capName2 (EngineCaps2Mask bit) noexcept
         case kCap2ModSlew:       return "mod_slew";
         case kCap2ModDelay:      return "mod_delay";
         case kCap2SpectralFilterTable: return "spectral_filter_table";
-        case kCap2SerumUnison:   return "extra_unison";
+        case kCap2ClassicUnison:   return "extra_unison";
         case kCap2EqBand2:       return "eq_band2";
-        case kCap2SerumEq:       return "extra_eq";
-        case kCap2SerumCompressor: return "extra_compressor";
-        case kCap2SerumConvolve:   return "extra_convolve";
+        case kCap2ClassicEq:       return "extra_eq";
+        case kCap2ClassicCompressor: return "extra_compressor";
+        case kCap2ClassicConvolve:   return "extra_convolve";
         case kCap2Osc4:            return "osc4";
         case kCap2None:            break;
     }

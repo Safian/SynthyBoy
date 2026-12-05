@@ -4,7 +4,7 @@
 //
 // WP0 puts all 604 keys of state version 3 into the table at once; the DSP work packages WP1-WP8 make them audible one area at a time.
 // An engine reports which areas it implements as a bitmask (IEngine::capabilities ()); by default a new engine reports none, so
-// the new keys are stored, saved and read back but not live. The UI dims what is not live, the importer falls back,
+// the new keys are stored, saved and read back but not live. The UI dims what is not live,
 // and IEngine::supportsParam () is false for a new key until every bit it needs is set.
 #pragma once
 
@@ -117,16 +117,16 @@ enum EngineCaps2 : EngineCaps2Mask
     // block B32 (REMAINDER item 2)
     kCap2SpectralFilterTable = 1ull << 6, // REMAINDER item 2: oscN.spec.flt_use / flt_table / flt_frame (a wavetable acts as the spectral filter)
     // block B33 (REFCOMPARE)
-    kCap2SerumUnison     = 1ull << 7, // REFCOMPARE: oscN.unison.law = classic wavetable synth (the level of the centre / outer voices by blend and voice count, the stereo spread of classic wavetable synth)
+    kCap2ClassicUnison     = 1ull << 7, // REFCOMPARE: oscN.unison.law = classic wavetable synth (the level of the centre / outer voices by blend and voice count, the stereo spread of classic wavetable synth)
     // block B34 (REFCOMPARE round 3)
     kCap2EqBand2         = 1ull << 8, // REFCOMPARE round 3: eq.mid2.* (the second peak / notch band of the EQ)
-    kCap2SerumEq         = 1ull << 9, // REFCOMPARE round 3: eq.law = classic wavetable synth (the RBJ biquads of classic wavetable synth: shelf / peak / high pass / low pass with the measured Q laws, gains to +-24 dB)
-    kCap2SerumConvolve   = 1ull << 11, // REFCOMPARE round 3: convolve.law = classic wavetable synth (the impulse is normalised to the peak 1, decay is a T60 in seconds, size 0.1 .. 10x)
-    kCap2SerumCompressor = 1ull << 10, // REFCOMPARE round 3: compressor.limit = classic wavetable synth (the peak compressor of classic wavetable synth: peak detector, dB gain smoothing, thresholds to -120 dB)
+    kCap2ClassicEq         = 1ull << 9, // REFCOMPARE round 3: eq.law = classic wavetable synth (the RBJ biquads of classic wavetable synth: shelf / peak / high pass / low pass with the measured Q laws, gains to +-24 dB)
+    kCap2ClassicConvolve   = 1ull << 11, // REFCOMPARE round 3: convolve.law = classic wavetable synth (the impulse is normalised to the peak 1, decay is a T60 in seconds, size 0.1 .. 10x)
+    kCap2ClassicCompressor = 1ull << 10, // REFCOMPARE round 3: compressor.limit = classic wavetable synth (the peak compressor of classic wavetable synth: peak detector, dB gain smoothing, thresholds to -120 dB)
     kCap2Osc4            = 1ull << 12, // Osc 4 (Osc D), osc1..4.lowest_only, oscN.type = Sub, wavetable = Sub
 };
 
-constexpr EngineCaps2Mask kCap2AllKnown = kCap2Granular | kCap2Spectral | kCap2SpectralWarps | kCap2Multisample | kCap2ModSlew | kCap2ModDelay | kCap2SpectralFilterTable | kCap2SerumUnison | kCap2EqBand2 | kCap2SerumEq | kCap2SerumCompressor | kCap2SerumConvolve | kCap2Osc4;
+constexpr EngineCaps2Mask kCap2AllKnown = kCap2Granular | kCap2Spectral | kCap2SpectralWarps | kCap2Multisample | kCap2ModSlew | kCap2ModDelay | kCap2SpectralFilterTable | kCap2ClassicUnison | kCap2EqBand2 | kCap2ClassicEq | kCap2ClassicCompressor | kCap2ClassicConvolve | kCap2Osc4;
 
 /** The bits of the second word a key of the table needs (0 for every key that predates it). Total, no allocation. */
 EngineCaps2Mask requiredCaps2 (size_t paramIndex) noexcept;

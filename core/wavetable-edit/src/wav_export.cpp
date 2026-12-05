@@ -91,7 +91,7 @@ bool exportWav(const Wavetable& wt, const ExportOptions& options, std::vector<ui
     // classic wavetable synth compatibility 'clm ' chunk
     // Note: classic wavetable synth manual (pages 285-286) documents "extra header information" without publishing
     // the binary specification of the 'clm ' chunk. We write the widely supported "<!>2048" text chunk.
-    if (options.writeSerumClmChunk && !isSingleCycle)
+    if (options.writeClmChunk && !isSingleCycle)
     {
         const char clmText[] = "<!>2048 10000000 wavetable (created in SynthyBoy)";
         const uint32_t clmLen = static_cast<uint32_t>(sizeof(clmText)); // includes null terminator

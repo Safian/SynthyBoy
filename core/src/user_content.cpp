@@ -321,9 +321,6 @@ std::vector<UserContentItem> UserContentStore::list (ContentKind kind) const
     {
         const char* pack = packFor (kind);
         listDirectory (fs::path (root_) / directoryOfUserPack (pack), pack, {}, kind, false, items);
-        if (kind != ContentKind::impulse)
-            listDirectory (fs::path (root_) / kPackImportedVital / (kind == ContentKind::wavetable ? "tables" : "samples"), kPackImportedVital,
-                           kind == ContentKind::wavetable ? "tables" : "samples", kind, false, items);
         std::sort (items.begin(), items.end(), [] (const UserContentItem& a, const UserContentItem& b)
         {
             return a.ref.name != b.ref.name ? a.ref.name < b.ref.name : a.ref.file < b.ref.file;

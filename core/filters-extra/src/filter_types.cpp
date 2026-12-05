@@ -275,20 +275,20 @@ const char* getFilterVarName (int type) noexcept
 
 int extraModelStyleCount (int model) noexcept
 {
-    return model >= kFirstSerumModel && model <= kLastSerumModel ? kModels[model - kFirstSerumModel].count : 0;
+    return model >= kFirstExtraModel && model <= kLastExtraModel ? kModels[model - kFirstExtraModel].count : 0;
 }
 
 int filterModelStyleCount (int model) noexcept
 {
-    static constexpr int kClassic[kFirstSerumModel] = { 6, 6, 6, 6, 2, 3, 6, 2 }; // Analog, Dirty, Ladder, Digital, Diode, Formant, Comb, Phaser
-    if (model >= 0 && model < kFirstSerumModel)
+    static constexpr int kClassic[kFirstExtraModel] = { 6, 6, 6, 6, 2, 3, 6, 2 }; // Analog, Dirty, Ladder, Digital, Diode, Formant, Comb, Phaser
+    if (model >= 0 && model < kFirstExtraModel)
         return kClassic[model];
     return extraModelStyleCount (model);
 }
 
 const char* const* filterModelStyleNames (int model) noexcept
 {
-    if (model >= 0 && model <= kLastSerumModel)
+    if (model >= 0 && model <= kLastExtraModel)
         return kModelStyles[model];
     return nullptr;
 }
@@ -296,7 +296,7 @@ const char* const* filterModelStyleNames (int model) noexcept
 const char* filterModelStyleName (int model, int style) noexcept
 {
     const int count = filterModelStyleCount (model);
-    if (model < 0 || model > kLastSerumModel || style < 0 || style >= count)
+    if (model < 0 || model > kLastExtraModel || style < 0 || style >= count)
         return "";
     const char* const* names = filterModelStyleNames (model);
     return names != nullptr && names[style] != nullptr ? names[style] : "";
@@ -304,7 +304,7 @@ const char* filterModelStyleName (int model, int style) noexcept
 
 int extraFilterTypeOf (int model, int style) noexcept
 {
-    const int index = model < kFirstSerumModel ? 0 : (model > kLastSerumModel ? kLastSerumModel - kFirstSerumModel : model - kFirstSerumModel);
+    const int index = model < kFirstExtraModel ? 0 : (model > kLastExtraModel ? kLastExtraModel - kFirstExtraModel : model - kFirstExtraModel);
     const ModelTypes& m = kModels[index];
     const int s = style < 0 ? 0 : (style > m.count - 1 ? m.count - 1 : style);
     return static_cast<int> (m.types[s]);

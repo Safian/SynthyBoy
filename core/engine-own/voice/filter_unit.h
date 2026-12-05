@@ -45,10 +45,10 @@ public:
     }
 
     static bool modelUsesClassicComb (int model) noexcept { return model == 6; }
-    static bool modelUsesExtra (int model) noexcept { return model >= filters::kFirstSerumModel; }
+    static bool modelUsesExtra (int model) noexcept { return model >= filters::kFirstExtraModel; }
     static bool modelStyleUsesExtraDelays (int model, int style) noexcept
     {
-        if (model < filters::kFirstSerumModel)
+        if (model < filters::kFirstExtraModel)
             return false;
         float morph = -1.0f;
         return filters::Filter::needsDelays (typeFor (model, style, 0.0f, morph));
@@ -123,7 +123,7 @@ public:
     {
         using filters::FilterType;
         morph = -1.0f;
-        if (model >= filters::kFirstSerumModel)
+        if (model >= filters::kFirstExtraModel)
             return filters::extraFilterTypeOf (model, style);
         auto morphing = [&] (FilterType plain12, FilterType plain24)
         {
@@ -179,7 +179,7 @@ public:
         sameEndLR = ClassicFilter::sameParams (curP, curPR);
         steadyL = ClassicFilter::sameParams (prevP, curP);
         steadyR = sameEndLR && sameStartLR ? steadyL : ClassicFilter::sameParams (prevPR, curPR); // (equal sets on both sides: the same answer for both channels)
-        classic = s.model < filters::kFirstSerumModel;
+        classic = s.model < filters::kFirstExtraModel;
         scalarOnly = s.scalarOnly;
         cl[0].scalarLoops = cl[1].scalarLoops = s.scalarOnly;
         prevMix = curMix;

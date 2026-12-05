@@ -113,10 +113,10 @@ const char* getFilterFamilyName (int type) noexcept;
 const char* getFilterVarName (int type) noexcept;
 
 /** First and last model of the filter model list (filterN.model) that is rendered by a classic wavetable synth type: 8 .. 26 (0 .. 7 are the classic models). */
-constexpr int kFirstSerumModel = 8;
-constexpr int kLastSerumModel = 26;
+constexpr int kFirstExtraModel = 8;
+constexpr int kLastExtraModel = 26;
 
-/** Number of styles of a model (kFirstSerumModel .. kLastSerumModel); 0 for any other model. */
+/** Number of styles of a model (kFirstExtraModel .. kLastExtraModel); 0 for any other model. */
 int extraModelStyleCount (int model) noexcept;
 
 /** The number of styles that filterN.model (0 .. 26) really has: the style slots from this count up to the twelve of filterN.style repeat another style of the model (the

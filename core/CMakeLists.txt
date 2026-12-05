@@ -21,8 +21,6 @@ add_library(synthyboy_core STATIC
     src/user_content.cpp
     src/wavetable_file.cpp
     src/wavetable_catalogue.cpp
-    src/shell_features.cpp
-    src/preferences.cpp
     src/filter_response.cpp
     src/lfo_display.cpp
     src/env_display.cpp
@@ -76,9 +74,6 @@ if(SYNTHYBOY_BUILD_TESTS)
 endif()
 
 # Packages with their own CMake (after the tests: they use synthyboy_add_test)
-add_subdirectory(wavetable-render)
-add_subdirectory(vital-import)
-add_subdirectory(serum-import)
 add_subdirectory(fx-extra-a)
 add_subdirectory(fx-extra-b)
 

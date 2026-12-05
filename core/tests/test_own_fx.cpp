@@ -157,7 +157,7 @@ TEST (fx_reverb_tails_of_the_six_types)
     }
 }
 
-TEST (fx_reverb_vital_rt60_table_r1)
+TEST (fx_reverb_rt60_table_r1)
 {
     // RT60 of the modern wavetable synth type by decay and size (the shape: size 100 % -> about the decay, smaller sizes decay longer)
     struct Row { int decay; int size; double rt; };
@@ -276,7 +276,7 @@ void expectGains (const std::vector<double>& got, const std::vector<double>& wan
 }
 } // namespace
 
-TEST (fx_eq_vital_law_vectors_e1_e7)
+TEST (fx_eq_svf_law_vectors_e1_e7)
 {
     const KV on = { { "eq.on", 1 } };
     auto with = [&] (KV more) { KV k = on; for (auto& m : more) k.push_back (m); return k; };
@@ -369,7 +369,7 @@ TEST (fx_compressor_extra_mode_and_limiter)
     const double in = sinePeakDb ({}, 100);
     const double s = sinePeakDb ([&] { auto k = compSingle (-20, 75, -120, 0); k.push_back ({ "compressor.limit", 2 }); return k; }(), 100);
     if (verbose())
-        std::printf ("    serum: in %.1f out %.1f want %.1f\n", in, s, in + 0.75 * (-20 - in));
+        std::printf ("    classic: in %.1f out %.1f want %.1f\n", in, s, in + 0.75 * (-20 - in));
     CHECK (std::fabs (s - (in + 0.75 * (-20 - in))) < 1.2);
     // the limiter: the ceiling holds, the latency is the look-ahead
     double onsetPlain = 0, onsetLimit = 0;
@@ -1011,21 +1011,21 @@ TEST (fx_convolve_impulse_from_the_store_and_the_two_laws)
         return s;
     };
     const auto none = run (1, 0, 0, 0, true);                 // convolve.ir = None: no impulse, no wet signal
-    const auto vital = run (1, 1, 0, 0, true);
-    const auto serum = run (1, 1, 1, -18, true);
+    const auto standard = run (1, 1, 0, 0, true);
+    const auto classic = run (1, 1, 1, -18, true);
     CHECK (energy (none, 0.35, 0.8) < 1.0e-9);
     // the click of the impulse arrives 100 ms after the note and a tail follows
-    CHECK (energy (vital, 0.35, 0.8) > 1.0e-6);
-    CHECK (energy (vital, 0.0, 0.17) < 1.0e-12); // nothing before the Stage 1 block [8192, 10240) containing the 0.2 s onset
-    CHECK (energy (vital, 0.0, 0.2) < 1.0e-9);   // float32 2048-pt FFT quantization floor inside [8192, 9600) is ~1.8e-11 (-107 dB)
-    const double ev = energy (vital, 0.2, 0.8), es = energy (serum, 0.2, 0.8);
+    CHECK (energy (standard, 0.35, 0.8) > 1.0e-6);
+    CHECK (energy (standard, 0.0, 0.17) < 1.0e-12); // nothing before the Stage 1 block [8192, 10240) containing the 0.2 s onset
+    CHECK (energy (standard, 0.0, 0.2) < 1.0e-9);   // float32 2048-pt FFT quantization floor inside [8192, 9600) is ~1.8e-11 (-107 dB)
+    const double ev = energy (standard, 0.2, 0.8), es = energy (classic, 0.2, 0.8);
     if (verbose())
         std::printf ("    wet energy: modern wavetable synth law %.3g, classic wavetable synth law (-18 dB) %.3g\n", ev, es);
     CHECK (es > 0.0 && std::fabs (es - ev) > 1.0e-3 * ev); // the laws differ
     // the helper thread: an offline render is the same twice (the audio thread waits for the build)
     const auto again = run (1, 1, 1, -18, true);
     for (size_t i = 0; i < again.left.size(); i += 97)
-        CHECK_EQ (again.left[i], serum.left[i]);
+        CHECK_EQ (again.left[i], classic.left[i]);
     // without the content store the key has nothing to convolve with: the dry signal only
     const auto missing = run (1, 1, 0, 0, false);
     CHECK (energy (missing, 0.35, 0.8) < 1.0e-9);
@@ -1101,7 +1101,7 @@ TEST (fx_every_new_capability_bit_has_an_audible_probe)
     auto e = make();
     const EngineCapsMask need = kCapFxConvolve | kCapFxInstances | kCapFxPhaserDepth2 | kCapFxReverbAlgos | kCapReverbFeedback | kCapReverbForce | kCapFxCompressorLimit | kCapFxDistortionExtras;
     CHECK ((e->capabilities() & need) == need);
-    const EngineCaps2Mask need2 = kCap2SerumEq | kCap2SerumCompressor | kCap2SerumConvolve | kCap2EqBand2;
+    const EngineCaps2Mask need2 = kCap2ClassicEq | kCap2ClassicCompressor | kCap2ClassicConvolve | kCap2EqBand2;
     CHECK ((e->capabilities2() & need2) == need2);
 }
 

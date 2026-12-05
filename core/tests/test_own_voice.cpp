@@ -1141,7 +1141,7 @@ TEST (ownv_every_new_capability_bit_has_an_audible_probe)
                               | kCapVoiceSources | kCapFilterExtras | kCapCleanMode | kCapFxDelayExtras | kCapFxDelayOffsetLeft | kCapMixerGraph | kCapFxRacks | kCapFxBode | kCapFxSplitters
                               | kCapOscMapping | kCapPitchUnison | kCapQualityOptions;
     CHECK ((e->capabilities() & need) == need);
-    CHECK ((e->capabilities2() & (kCap2ModSlew | kCap2ModDelay | kCap2SerumUnison)) == (kCap2ModSlew | kCap2ModDelay | kCap2SerumUnison));
+    CHECK ((e->capabilities2() & (kCap2ModSlew | kCap2ModDelay | kCap2ClassicUnison)) == (kCap2ModSlew | kCap2ModDelay | kCap2ClassicUnison));
 }
 
 TEST (ownv_extra_unison_law_gains)
@@ -1158,10 +1158,10 @@ TEST (ownv_extra_unison_law_gains)
         const auto o = run (*e, { sbtest::noteOn (0, 69) }, 0.4);
         return std::make_pair (lineAt (o.left, 0.3, 440.0, 2400), lineAt (o.right, 0.3, 440.0, 2400));
     };
-    const auto serum = line (1, 100), vital = line (0, 100);
-    CHECK (std::fabs (serum.first - 0.807) < 0.03);
-    CHECK (std::fabs (serum.second - 0.807) < 0.03);
-    CHECK (std::fabs (serum.first - vital.first) > 0.05);
+    const auto classic = line (1, 100), standard = line (0, 100);
+    CHECK (std::fabs (classic.first - 0.807) < 0.03);
+    CHECK (std::fabs (classic.second - 0.807) < 0.03);
+    CHECK (std::fabs (classic.first - standard.first) > 0.05);
     // a single voice is not touched by the law
     auto e1 = make();
     sinePatch (*e1);
