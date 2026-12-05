@@ -991,46 +991,46 @@ Per block: engine 191, pad 2, overlay 1, play 27, q 16, native 1035.
 | 980 | FX Band 3 Power 6 | native | 0 | skin:fx | `kFxBandLanes + 66` |
 | 981 | FX Band 3 Power 7 | native | 0 | skin:fx | `kFxBandLanes + 67` |
 | 982 | FX Band 3 Power 8 | native | 0 | skin:fx | `kFxBandLanes + 68` |
-| 983 | FX Band 4 State | native | 0 | skin:lfo | `kLfoPick` |
-| 984 | FX Band 4 Range | native | 0 | skin:TUI,lfo | `kLfoPick + 1` |
-| 985 | FX Band 4 Info | native | 0 | skin:TUI,lfo | `kLfoPick + 2` |
-| 986 | FX Band 4 Count | native | 0 | skin:TUI,lfo | `kLfoPick + 3` |
-| 987 | FX Band 4 Open | native | 0 | skin:TUI,lfo | `kLfoPick + 4` |
-| 988 | FX Band 4 Add | native | 0 | skin:TUI,lfo | `kLfoPick + 5` |
-| 989 | FX Band 4 Add Available | native | 0 | skin:TUI,lfo | `kLfoPick + 6` |
-| 990 | FX Band 4 Select 1 | native | 0 | skin:TUI,lfo | `kLfoPick + 7` |
-| 991 | FX Band 4 Select 2 | native | 0 | skin:TUI,lfo | `kLfoPick + 8` |
-| 992 | FX Band 4 Select 3 | native | 0 | skin:TUI,lfo | `kLfoPick + 9` |
-| 993 | FX Band 4 Select 4 | native | 0 | skin:TUI,lfo | `kLfoPick + 10` |
-| 994 | FX Band 4 Select 5 | native | 0 | skin:TUI,lfo | `kLfoPick + 11` |
-| 995 | FX Band 4 Select 6 | native | 0 | skin:TUI,lfo | `kLfoPick + 12` |
-| 996 | FX Band 4 Select 7 | native | 0 | skin:TUI,lfo | `kLfoPick + 13` |
-| 997 | FX Band 4 Select 8 | native | 0 | skin:TUI,lfo | `kLfoPick + 14` |
-| 998 | FX Band 4 Power 1 | native | 0 | skin:TUI,lfo | `kLfoPick + 15` |
-| 999 | FX Band 4 Power 2 | native | 0 | skin:TUI,lfo | `kLfoPick + 16` |
-| 1000 | FX Band 4 Power 3 | native | 0 | skin:TUI,lfo | `kLfoPick + 17` |
-| 1001 | FX Band 4 Power 4 | native | 0 | skin:TUI,lfo | `kLfoPick + 18` |
-| 1002 | FX Band 4 Power 5 | native | 0 | skin:TUI,lfo | `kLfoPick + 19` |
-| 1003 | FX Band 4 Power 6 | native | 0 | skin:TUI,lfo | `kLfoPick + 20` |
-| 1004 | FX Band 4 Power 7 | native | 0 | skin:TUI,lfo | `kLfoPick + 21` |
-| 1005 | FX Band 4 Power 8 | native | 0 | skin:TUI,lfo | `kLfoPick + 22` |
-| 1006 | FX Band 5 State | native | 0 | skin:TUI,lfo | `kLfoPick + 23` |
-| 1007 | FX Band 5 Range | native | 0 | skin:TUI,lfo | `kLfoPick + 24` |
-| 1008 | FX Band 5 Info | native | 0 | skin:TUI,lfo | `kLfoPick + 25` |
-| 1009 | FX Band 5 Count | native | 0 | skin:TUI,lfo | `kLfoPick + 26` |
-| 1010 | FX Band 5 Open | native | 0 | skin:TUI,lfo | `kLfoPick + 27` |
-| 1011 | FX Band 5 Add | native | 0 | skin:TUI,lfo | `kLfoPick + 28` |
-| 1012 | FX Band 5 Add Available | native | 0 | skin:TUI,lfo | `kLfoPick + 29` |
-| 1013 | FX Band 5 Select 1 | native | 0 | skin:TUI,lfo | `kLfoPick + 30` |
-| 1014 | FX Band 5 Select 2 | native | 0 | skin:TUI,lfo | `kLfoPick + 31` |
-| 1015 | FX Band 5 Select 3 | native | 0 | skin:TUI,lfo | `kLfoPick + 32` |
-| 1016 | FX Band 5 Select 4 | native | 0 | skin:TUI,lfo | `kLfoPick + 33` |
-| 1017 | FX Band 5 Select 5 | native | 0 | skin:TUI,lfo | `kLfoPick + 34` |
-| 1018 | FX Band 5 Select 6 | native | 0 | skin:TUI,lfo | `kLfoPick + 35` |
-| 1019 | FX Band 5 Select 7 | native | 0 | skin:TUI,lfo | `kLfoPick + 36` |
-| 1020 | FX Band 5 Select 8 | native | 0 | skin:TUI,lfo | `kLfoPick + 37` |
-| 1021 | FX Band 5 Power 1 | native | 0 | skin:TUI,lfo | `kLfoPick + 38` |
-| 1022 | FX Band 5 Power 2 | native | 0 | skin:TUI,lfo | `kLfoPick + 39` |
+| 983 | LFO Choice View | native | 0 | skin:lfo | `kLfoPick` |
+| 984 | LFO Point Source | native | 0 | skin:TUI,lfo | `kLfoPick + 1` |
+| 985 | LFO Add Source | native | 0 | skin:TUI,lfo | `kLfoPick + 2` |
+| 986 | LFO Add Target Group | native | 0 | skin:TUI,lfo | `kLfoPick + 3` |
+| 987 | LFO Add Target 1 | native | 0 | skin:TUI,lfo | `kLfoPick + 4` |
+| 988 | LFO Add Target 2 | native | 0 | skin:TUI,lfo | `kLfoPick + 5` |
+| 989 | LFO Add Target 3 | native | 0 | skin:TUI,lfo | `kLfoPick + 6` |
+| 990 | LFO Add Target 4 | native | 0 | skin:TUI,lfo | `kLfoPick + 7` |
+| 991 | LFO Add Target 5 | native | 0 | skin:TUI,lfo | `kLfoPick + 8` |
+| 992 | LFO Add Target 6 | native | 0 | skin:TUI,lfo | `kLfoPick + 9` |
+| 993 | LFO Add Target 7 | native | 0 | skin:TUI,lfo | `kLfoPick + 10` |
+| 994 | LFO Add Target 8 | native | 0 | skin:TUI,lfo | `kLfoPick + 11` |
+| 995 | LFO Add Target 9 | native | 0 | skin:TUI,lfo | `kLfoPick + 12` |
+| 996 | LFO Add Target 10 | native | 0 | skin:TUI,lfo | `kLfoPick + 13` |
+| 997 | LFO Add Target 11 | native | 0 | skin:TUI,lfo | `kLfoPick + 14` |
+| 998 | LFO Add Target 12 | native | 0 | skin:TUI,lfo | `kLfoPick + 15` |
+| 999 | LFO Add Target 13 | native | 0 | skin:TUI,lfo | `kLfoPick + 16` |
+| 1000 | LFO Add Target 14 | native | 0 | skin:TUI,lfo | `kLfoPick + 17` |
+| 1001 | LFO Add Target 15 | native | 0 | skin:TUI,lfo | `kLfoPick + 18` |
+| 1002 | LFO Add Target 16 | native | 0 | skin:TUI,lfo | `kLfoPick + 19` |
+| 1003 | LFO Add Target 17 | native | 0 | skin:TUI,lfo | `kLfoPick + 20` |
+| 1004 | LFO Add Target 18 | native | 0 | skin:TUI,lfo | `kLfoPick + 21` |
+| 1005 | LFO Add Target 19 | native | 0 | skin:TUI,lfo | `kLfoPick + 22` |
+| 1006 | LFO Add Target 20 | native | 0 | skin:TUI,lfo | `kLfoPick + 23` |
+| 1007 | LFO Add Target 21 | native | 0 | skin:TUI,lfo | `kLfoPick + 24` |
+| 1008 | LFO Add Target 22 | native | 0 | skin:TUI,lfo | `kLfoPick + 25` |
+| 1009 | LFO Add Target 23 | native | 0 | skin:TUI,lfo | `kLfoPick + 26` |
+| 1010 | LFO Add Target 24 | native | 0 | skin:TUI,lfo | `kLfoPick + 27` |
+| 1011 | LFO Add Target 25 | native | 0 | skin:TUI,lfo | `kLfoPick + 28` |
+| 1012 | LFO Add Target 26 | native | 0 | skin:TUI,lfo | `kLfoPick + 29` |
+| 1013 | LFO Add Target 27 | native | 0 | skin:TUI,lfo | `kLfoPick + 30` |
+| 1014 | LFO Add Target 28 | native | 0 | skin:TUI,lfo | `kLfoPick + 31` |
+| 1015 | LFO Add Target 29 | native | 0 | skin:TUI,lfo | `kLfoPick + 32` |
+| 1016 | LFO Add Target 30 | native | 0 | skin:TUI,lfo | `kLfoPick + 33` |
+| 1017 | LFO Add Target 31 | native | 0 | skin:TUI,lfo | `kLfoPick + 34` |
+| 1018 | LFO Add Target 32 | native | 0 | skin:TUI,lfo | `kLfoPick + 35` |
+| 1019 | LFO Add Target 33 | native | 0 | skin:TUI,lfo | `kLfoPick + 36` |
+| 1020 | LFO Add Target 34 | native | 0 | skin:TUI,lfo | `kLfoPick + 37` |
+| 1021 | LFO Add Target 35 | native | 0 | skin:TUI,lfo | `kLfoPick + 38` |
+| 1022 | LFO Add Target 36 | native | 0 | skin:TUI,lfo | `kLfoPick + 39` |
 | 1023 | Mod Text 1 | native | 0 | skin:TUI | `kNativeText` |
 | 1024 | Mod Text 2 | native | 0 | skin:TUI | `kNativeText + 1` |
 | 1025 | Mod Text 3 | native | 0 | skin:TUI | `kNativeText + 2` |

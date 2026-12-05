@@ -172,7 +172,7 @@ constexpr int kNativeTextLines = nativetext::kLegacyLines;
 constexpr int kNoteMask = kNativeText + kNativeTextLines;
 constexpr int kNoteMaskHandles = 13;   // 12 notes (bit 0 = C .. bit 11 = B) and the gate (1 while the mask is on the page)
 constexpr bool isLfoPickOffset (int offset) noexcept { return offset >= kLfoPick && offset < kNativeText; }
-constexpr bool isFxBandsOffset (int offset) noexcept { return offset >= kFxBandLanes && offset < kNativeText; }
+constexpr bool isFxBandsOffset (int offset) noexcept { return offset >= kFxBandLanes && offset < kLfoPick; }
 // Appended (ng/drawvmm): read-only text lines of the Macros tab (nativetext::MacroLine: the names of the eight cards, the title, the count and the empty hint of the targets page) and the gate of its sub pages
 // (exactly 0 on the macro cards page, exactly 1 while the targets, the add-target list or the rename keyboard is open: the native cards and texts of the base page are gated by it).
 constexpr int kMacroText = kNoteMask + kNoteMaskHandles;

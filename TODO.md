@@ -161,7 +161,6 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van). Eg
 
 ## Kód, dokumentáció, döntések (eszköz nélkül)
 
-- [ ] T-314 A 40 LFO pick host paraméter neve "FX Band 4 Select n" (`shell-mpc/synthyboy_mpc.cpp` `effGetParamName`: az `isFxBandsOffset` a `native_ui_params.h`-ban a `kNativeText`-ig tart, ezért a sáv ág eltakarja az `isLfoPickOffset` ágat). Kész, ha az `isFxBandsOffset` a `kLfoPick`-nél véget ér, a nevek a `nativeui::lfopick::kNames`-ből jönnek, a `doc/host-parameters.md` újragenerálva, és az LFO pick írás- és props-útja is ellenőrizve van ugyanerre az eltakarásra.
 - [ ] T-240 Építsd újra a teszteket és ellenőrzéseket a mai elvárt viselkedés köré. Hátravan a 3b fázis: a 16 referenciamásolat-teszt és a 12 célzatlan teszt egyenként, és minden megtartott határ megnevezi a forrását (m-NNN, commit, specifikáció); a T-272 (egy teljes natív futás és `accept.sh` az owner jelére). Kész, ha minden elvárt viselkedésre van egy célzott teszt, egy teszt sincs megjelölve, és a pusholás előtti teljes futás a push lépés része.
 - [ ] T-092 Zárd le a nyilvános pillanatkép előtti kiadási auditot: hátravan a `scripts/export-public-repo.py` futtatása egy friss, tiszta nyilvános repóba, és a `main` ágvédelem beállítása. Kész, ha az export lefutott, és a védelem be van állítva.
 - [ ] T-093 Kiadás utáni feladatok az owner jelére: katalóguslista a kiadási képpel és címkével, Open MPC PR, közösségi poszt (ellenőrzőlista C3–C8).
