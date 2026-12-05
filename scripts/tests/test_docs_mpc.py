@@ -80,7 +80,7 @@ class MpcDocTests(unittest.TestCase):
     def test_tier_low_list_covers_expected_items(self):
         body = section("Sound differences at tier low") or ""
         for word in ("Unison cap", "Warps", "Spectral morph", "tanh", "sin and cos", "Moving filters", "wavetable-synth filters", "Economy modulators", "Chorus and phaser", "Noise",
-                     "Stolen voices", "Events", "Bypassed effects"):  # (effect racks on silence: every tier since 2026-12-04; the section says so below its list)
+                     "Stolen voices", "Events", "Bypassed effects"):  # (effect racks on silence: every tier; the section says so below its list)
             self.assertIn("**%s" % word, body, "the tier low list lacks %s" % word)
         self.assertIn("at most 3 unison voices", body)
         self.assertNotIn("unison at 4 voices", body)

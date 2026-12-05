@@ -101,7 +101,7 @@ Verified on the **MPC Key 61** (`armv7`, MPC OS 3.10.1+) and **MPC XL** (`aarch6
 - **Stolen voices** and **Events**: stolen voices fade smoothly; control events quantize to the decimated grid (`core/engine/voice/voice.cpp`).
 - **Bypassed effects**: all 16 effects are enabled under the chain-order FX CPU budget documented in `docs/QUALITY.md` (`reverb.force_enable` exempts Reverb), with loudness makeup applied whenever an effect is bypassed by `fxMask` or the budget (`core/engine/fx/fx_budget.cpp`).
 
-Not a difference between the tiers any more (2026-12-04): effect racks on silence. At every tier a rack whose input is silent and whose tail has faded below the silence threshold goes to sleep after the tail hold and is not processed until sound reaches it again (`core/engine/fx/fx_chain.cpp`, `docs/dsp-knowledge/measurement.md`); the engine reports the sleeping racks to the display (`LiveValues::fxAsleep`).
+Not a difference between the tiers any more: effect racks on silence. At every tier a rack whose input is silent and whose tail has faded below the silence threshold goes to sleep after the tail hold and is not processed until sound reaches it again (`core/engine/fx/fx_chain.cpp`, `docs/dsp-knowledge/measurement.md`); the engine reports the sleeping racks to the display (`LiveValues::fxAsleep`).
 
 ## Quality profile per device
 

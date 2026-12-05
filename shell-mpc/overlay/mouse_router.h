@@ -14,7 +14,7 @@
 
 namespace synthyboy_mpc { namespace overlay {
 
-// The Key 61's arrow tip in its pointer plane (rotation 90), measured on the device on 2026-11-16 from the plane's picture: the pointer plane is the application's CURSOR type plane 35, 64 x 64 AR24, the
+// The Key 61's arrow tip in its pointer plane (rotation 90), measured on the device from the plane's picture: the pointer plane is the application's CURSOR type plane 35, 64 x 64 AR24, the
 // arrow is drawn turned with the screen, its tip is the outline pixel in the bottom left corner (0, 63), the same as the corner rule gives.
 constexpr bool kKey61HotSpotMeasured = true;
 constexpr int kKey61HotSpotX = 0, kKey61HotSpotY = 63;

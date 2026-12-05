@@ -1186,7 +1186,7 @@
      "items": {
       "$ref": "#/definitions/handle"
      },
-     "description": "Array of handle STRINGS only: a nested list makes the Key 61 host drop the whole TUI (blank page, 2026-11-28)."
+     "description": "Array of handle STRINGS only: a nested list makes the Key 61 host drop the whole TUI (blank page)."
     }
    },
    "required": [

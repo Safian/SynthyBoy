@@ -152,7 +152,7 @@ class TestNativePlaySmooth(unittest.TestCase):
         n_x, n_y, n_w, n_h = PLAY_SMOOTH_RECTS["name"]
         v_x, v_y, v_w, v_h = PLAY_SMOOTH_RECTS["value"]
 
-        # Owner exception to the 56 px touch target rule (2026-12-04, shell-mpc/ui/AGENTS.md rule 3): the SMOOTH caption is the on/off button and keeps the
+        # Owner exception to the 56 px touch target rule (shell-mpc/ui/AGENTS.md rule 3): the SMOOTH caption is the on/off button and keeps the
         # look of the other dial captions (caption above the value beside the knob), so its target is 110 x 22.
         self.assertEqual((n_w, n_h), (110, 22))
 

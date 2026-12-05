@@ -22,7 +22,7 @@ index completed. Native Codex Sonnet workers can use the same role/context when
 the separate Claude CLI is not authenticated; `ask` itself requires that CLI's
 valid authentication.
 
-Integration verified 2026-11-24: canonical startup returned the XL manual page 387
+Integration verified: canonical startup returned the XL manual page 387
 immediately, launched the real refresh process, then reported eight successful
 sources and 281 documents/4243 chunks. The three current PDF metadata versions
 were 3.10.1. These are observed snapshot counts, not permanent expected totals.

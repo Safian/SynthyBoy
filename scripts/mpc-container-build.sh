@@ -13,7 +13,7 @@
 #
 # The checks are the same for both architectures (see check_elf): ELF class and machine, DT_NEEDED limited to libc / libm / libdl / libpthread / the dynamic
 # loader, VSTPluginMain as the only exported symbol before and after strip, and the highest referenced GLIBC symbol version at most the ceiling of the device of that architecture
-# (GLIBC_MAX below: read from the devices on 2026-11-14 with `/lib/libc.so.6`, MPC Key 61 arm32: 2.39, MPC XL arm64: 2.39; Debian 12 itself has 2.36). The GPU helper of the overlay
+# (GLIBC_MAX below: read from the devices with `/lib/libc.so.6`, MPC Key 61 arm32: 2.39, MPC XL arm64: 2.39; Debian 12 itself has 2.36). The GPU helper of the overlay
 # is held to the same ceiling as the plugin of its architecture.
 
 set -euo pipefail

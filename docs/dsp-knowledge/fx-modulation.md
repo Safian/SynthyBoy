@@ -1,6 +1,6 @@
 # FX modulation eligibility
 
-## Facts (source and host tests, 2026-11-24)
+## Facts (source and host tests)
 
 - Continuous FX parameters already marked `kParamModulatable` retain their existing behavior. Twelve additional fixed compressor parameters now accept modulation: LOW / MID / HIGH, each with lower and upper threshold and ratio. They alter dynamics without switching the band topology or algorithm. Source: `core/src/param_table.cpp`, `SB_COMP`; `core/engine/fx/fx_modules.cpp`, `CompressorModule::configure`.
 - The compressor reads those values through the existing control-domain `fxValue` / `pct` path once per control period. Thresholds clamp to -120..+12 dB, lower ratios to -100..+100%, upper ratios to 0..100%. Its existing detector attack/release behavior is retained; no new per-sample parameter interpolator or audio-thread allocation is introduced. This is control-rate envelope/LFO modulation, not an audio-rate smoothing guarantee. Source: `fx_modules.cpp`, `fx_compressor.h`.

@@ -11,7 +11,7 @@
     touch screen's evdev node (overlay/touch_linux.h injectTapDown / injectTapUp). Header only, one atomic: no lock, nothing allocated, never blocks the display or the audio thread. */
 namespace synthyboy_mpc { namespace hostpopup {
 
-/** The delay between the row being applied and the tap: the host has taken the row's value by then (Key 61 probe 2026-12-01: 120 ms). */
+/** The delay between the row being applied and the tap: the host has taken the row's value by then (Key 61 probe: 120 ms). */
 inline constexpr long long kDelayMs = 120;
 /** A request older than this is dropped silently (the popup was closed some other way, or the display thread did not run). */
 inline constexpr long long kExpireMs = 2000;

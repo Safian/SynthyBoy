@@ -1471,7 +1471,7 @@ TEST (spectral_start_ledger_runs_with_the_control_grid_only_at_tier_low)
 }
 
 // ---- the Spectral note start is spread over the blocks at tier low --------------------------------------------------------------------------------------
-// The numbers are those of the cost model at the budget of 1700 us a block (spectral::kStartBudgetUs, fixed by the device budget sweep of 2026-11-21; the plan's first figures were for 810 us): a voice's
+// The numbers are those of the cost model at the budget of 1700 us a block (spectral::kStartBudgetUs, fixed by the device budget sweep; the plan's first figures were for 810 us): a voice's
 // start work is 156 .. 245 us warm (mono), so 8 voices of a chord start at once (1604 us) and the others in the next quads; a tick = a control period = 32 samples = 0.7256 ms at 44.1 kHz,
 // a quad = 4 ticks = 128 samples = 2.9025 ms.
 namespace

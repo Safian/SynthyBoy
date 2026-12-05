@@ -10,6 +10,7 @@
 // of the plugin).
 #pragma once
 
+#include <cstdlib>
 #include <string>
 
 namespace mpckit {
@@ -36,8 +37,15 @@ inline const Branding& branding() noexcept { return *detail::brandingSlot(); }
 /** Sets the branding (before the first instance is attached). */
 inline void setBranding (const Branding& b) noexcept { detail::brandingSlot() = &b; }
 
-/** "/tmp/<prefix>-<name>": a file of the runtime in /tmp ("overlay-off", "overlay-status.txt" ...). */
-inline std::string tmpFile (const Branding& b, const char* name) { return std::string ("/tmp/") + b.prefix + "-" + name; }
+/** The folder of the runtime's files: /tmp, or the folder the environment variable MPCKIT_TMP_DIR names (read at every call: a test, a build or a second plugin load that runs next to others gives itself its own, like MPCKIT_LOG_FILE). */
+inline std::string tmpDir()
+{
+    const char* own = std::getenv ("MPCKIT_TMP_DIR");
+    return (own != nullptr && own[0] != '\0') ? std::string (own) : std::string ("/tmp");
+}
+
+/** "<tmpDir>/<prefix>-<name>": a file of the runtime ("overlay-off", "overlay-status.txt" ...; "/tmp/<prefix>-<name>" unless MPCKIT_TMP_DIR is set). */
+inline std::string tmpFile (const Branding& b, const char* name) { return tmpDir() + "/" + b.prefix + "-" + name; }
 inline std::string tmpFile (const char* name) { return tmpFile (branding(), name); }
 
 } // namespace mpckit

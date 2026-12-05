@@ -105,7 +105,7 @@ public:
     /** `t0`: the position of this call in the control period (the output trims and the EQ interpolate across the period). */
     void process (float* l, float* r, int n, int t0 = 0) noexcept;
     bool anyActive() const noexcept { return active; }
-    /** The silent rack rule (every tier since 2026-12-04; tier low only before): a rack whose input has been exactly zero and whose output has stayed below -120 dBFS
+    /** The silent rack rule (every tier; tier low only before): a rack whose input has been exactly zero and whose output has stayed below -120 dBFS
         for 20 s (longer than the longest gap between echoes) is not run: its output is its zero input, its free running phases keep their pace (idleRack), the rest of its
         state stays as it is. The first block with a non zero input wakes it. `on` = false (measurements, kSavingFxSilentRack): the rack runs on zeros for ever. */
     void setSilentSkip (bool on) noexcept

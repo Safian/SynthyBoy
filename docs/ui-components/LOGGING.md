@@ -31,6 +31,8 @@ The writer thread reads the file at start and about once a second: edit, create 
 
 The environment variable `MPCKIT_LOG_FILE` (read once, in `MPCKIT_LOG_START`) names another log file for that process; its control file is then `<that file>.conf`. Unset or empty: the paths above, which the device tools read. Host tests and `shell-mpc/accept.sh` set it per test and per step, so plugin loads that run side by side do not share `/tmp/synthyboy-dev.log`.
 
+The environment variable `MPCKIT_TMP_DIR` does the same for every other file of the runtime that is named `/tmp/<prefix>-<name>` (the overlay status and switch files, `synthyboy-mpc-status.txt`, the GPU helper's log and probe files; `kit/branding.h` `tmpDir()`): the folder it names replaces `/tmp`. The layer block has its own `SYNTHYBOY_LAYER_BLOCK_PATH`, the device profile `SYNTHYBOY_MPC_PROFILE_FILE` and `SYNTHYBOY_MPC_PROFILE_REPORT`. `shell-mpc/accept.sh` and `scripts/build-mpc.sh` take a lock on their trees (`scripts/tree-lock.py`): a second run in the same checkout stops with exit code 75 instead of writing the same trees.
+
 SynthyBoy: `ssh` to the MPC, `echo all=info > /tmp/synthyboy-log.conf`, load the plugin, `cat /tmp/synthyboy-dev.log`. The `startup` category carries the same numbers as the `open_ms_*` lines of the status file.
 
 ## How the release strips it

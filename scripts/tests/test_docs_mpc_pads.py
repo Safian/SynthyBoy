@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SynthyBoy - docs/MPC.md states what the MPC XL pads send to the plugin (measured facts, 2026-11-14).
+# SynthyBoy - docs/MPC.md states what the MPC XL pads send to the plugin (measured facts).
 # Copyright (C) 2026 Safian Szabolcs
 # SPDX-License-Identifier: AGPL-3.0-or-later
 import os

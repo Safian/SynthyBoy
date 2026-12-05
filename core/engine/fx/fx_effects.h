@@ -818,7 +818,7 @@ public:
         for (int i = 0; i < n; ++i)
         {
             // the 24 stage states are guarded against the decay into denormals once per control period (every kControlPeriod samples of a call, and at its start) instead of every stage and
-            // sample (CPU review item 8, 2026-11-26): the output differs from the per sample guard only by what a state below 1e-18 contributes in the rest of its period (3.1e-17 absolute at
+            // sample (CPU review item 8): the output differs from the per sample guard only by what a state below 1e-18 contributes in the rest of its period (3.1e-17 absolute at
             // most, measured, docs/MPC.md); the filters of the feedback path keep their guard
             if ((i & (kControlPeriod - 1)) == 0)
                 for (int c = 0; c < 2; ++c)

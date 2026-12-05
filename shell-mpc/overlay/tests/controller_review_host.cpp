@@ -1,4 +1,4 @@
-// Robustness review of the overlay controller (review of 2026-11-16, docs: .hw-local/mpc-ui-plans/robustness-review.md). FAILS on the current code on purpose.
+// Robustness review of the overlay controller (review, docs: .hw-local/mpc-ui-plans/robustness-review.md). FAILS on the current code on purpose.
 //   R3  the once-a-second switch files (/tmp/synthyboy-overlay-detail, -fps, -look, -rot, -pointer-hotspot, -gpuclock) are read by the overlay thread INSIDE the MPC process with `std::ifstream >> std::string` /
 //       `std::getline`: a file of one huge line (or one huge token) is read whole into memory, every second. The test makes a 8 MB sparse file the `detail` switch (a file of NUL bytes: one 8 MB token) and
 //       runs the controller across two switch intervals in a child process. A plugin that bounds what it reads from a debug file takes no noticeable memory or time.

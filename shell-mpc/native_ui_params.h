@@ -166,41 +166,41 @@ constexpr int kFxBandLanes = kLfoTargetsAction + 1;
 // The host choices of the LFO (native_lfo_pick.h): the SOURCE of a point modulation, ADD SOURCE and ADD TARGET (GROUP and one TARGET list per group); appended after the band lanes.
 constexpr int kLfoPick = kFxBandLanes + fxbands::kHandles;
 constexpr int kLfoPickHandles = 40;
-// Appended 2026-11-28 (ng/modosc): read-only dynamic text lines of the Mod page (native_text.h) and the twelve notes of the transpose snap (cells bound by osc_ui.h publishNativeNoteMask).
+// Appended (ng/modosc): read-only dynamic text lines of the Mod page (native_text.h) and the twelve notes of the transpose snap (cells bound by osc_ui.h publishNativeNoteMask).
 constexpr int kNativeText = kLfoPick + kLfoPickHandles;
 constexpr int kNativeTextLines = nativetext::kLegacyLines;
 constexpr int kNoteMask = kNativeText + kNativeTextLines;
 constexpr int kNoteMaskHandles = 13;   // 12 notes (bit 0 = C .. bit 11 = B) and the gate (1 while the mask is on the page)
 constexpr bool isLfoPickOffset (int offset) noexcept { return offset >= kLfoPick && offset < kNativeText; }
-constexpr bool isFxBandsOffset (int offset) noexcept { return offset >= kFxBandLanes && offset < kNativeText; }
-// Appended 2026-11-28 (ng/drawvmm): read-only text lines of the Macros tab (nativetext::MacroLine: the names of the eight cards, the title, the count and the empty hint of the targets page) and the gate of its sub pages
+constexpr bool isFxBandsOffset (int offset) noexcept { return offset >= kFxBandLanes && offset < kLfoPick; }
+// Appended (ng/drawvmm): read-only text lines of the Macros tab (nativetext::MacroLine: the names of the eight cards, the title, the count and the empty hint of the targets page) and the gate of its sub pages
 // (exactly 0 on the macro cards page, exactly 1 while the targets, the add-target list or the rename keyboard is open: the native cards and texts of the base page are gated by it).
 constexpr int kMacroText = kNoteMask + kNoteMaskHandles;
 constexpr int kMacroTextLines = 8;
 constexpr int kMacroSubpage = kMacroText + kMacroTextLines;
 constexpr bool isMacroTextOffset (int offset) noexcept { return offset >= kMacroText && offset < kMacroSubpage; }
-// Appended 2026-11-28 (ng/drawlfomod): the further text lines (nativetext::kLegacyLines ..): the texts the pages used to draw themselves; the handle of line `line` is nativeTextHandle (line).
+// Appended (ng/drawlfomod): the further text lines (nativetext::kLegacyLines ..): the texts the pages used to draw themselves; the handle of line `line` is nativeTextHandle (line).
 constexpr int kDrawText = kMacroSubpage + 1;
-// Appended 2026-11-28 (ng/kbd): the native text keyboard (components/native/keyboard, shell-mpc/native_text_entry.h): the context (0 closed, 1..8 the name of macro 1..8, 9 the name of a new LFO shape, 10 the new
+// Appended (ng/kbd): the native text keyboard (components/native/keyboard, shell-mpc/native_text_entry.h): the context (0 closed, 1..8 the name of macro 1..8, 9 the name of a new LFO shape, 10 the new
 // name of a saved one; the host shows its display string, the title, while the keyboard is open), the key code the skin buttons write (0 idle .. 99, ResetOnGestureEnd) and the text shown by a Label (its display string).
 constexpr int kTextEdit = kDrawText + nativetext::kDrawLines;
 constexpr int kTextEditContext = kTextEdit, kTextEditKey = kTextEdit + 1, kTextEditText = kTextEdit + 2;
 constexpr int kTextEditContexts = 11, kTextEditKeys = 100;
-// Appended 2026-11-28 (ng/keyline): the presence gates of text lines that own a native cell (the keyline under a title): exactly 0 while the line is empty, exactly 1 while it has text. The skin gates the cell
+// Appended (ng/keyline): the presence gates of text lines that own a native cell (the keyline under a title): exactly 0 while the line is empty, exactly 1 while it has text. The skin gates the cell
 // with IndexedEnabling/1/2/Parameter <gate>; the value of the text line itself is a changing fraction in (0, 1], which NonZero accepts for any text, and is not a gate.
 constexpr int kTextGate = kTextEdit + 3;
 constexpr int kTextGates = 2;   // 0: nativetext::TargetsTitle (Targets / Modulations keyline), 1: nativetext::OscDetailTitle (the oscillator detail keyline)
 constexpr int textGateLine (int gate) noexcept { return gate == 0 ? nativetext::TargetsTitle : nativetext::OscDetailTitle; }
-// Appended 2026-11-28 (play list): "Play List", the code of the Play page's own paged list the skin radio Buttons open (native_choice_list.h: 9, 11 and 12 are retired and stay unused, the skin radio buttonIds 10, 13, 14, 15 are these numbers; 0 none, 1 source, 2 LFO/RND, 3 noise sound, 4 LFO shape, 5 LFO division,
+// Appended (play list): "Play List", the code of the Play page's own paged list the skin radio Buttons open (native_choice_list.h: 9, 11 and 12 are retired and stay unused, the skin radio buttonIds 10, 13, 14, 15 are these numbers; 0 none, 1 source, 2 LFO/RND, 3 noise sound, 4 LFO shape, 5 LFO division,
 // 6 standard LFO, 7 oscillator selector, 8 envelope selector, 10 route, 13 LFO style, 14 LFO sync, 15 LFO retrig); stepped integer 0 .. 15, written by the host, never stored (getParameter is always 0). The host number of the handle is its place on the host list (hostmap::internalToHost).
 constexpr int kPlayList = kTextGate + kTextGates;
 constexpr int kPlayListLastCode = 15;   // == choicelist::ChoiceList::kLastPlayCode (native_choice_list.h; checked in synthyboy_mpc.cpp)
-// Appended 2026-11-28 (choice lists): "Choice List Open" (read-only gate of the list modal: exactly 1 while a choice list is open, else 0) and the openers "Choice List 0" .. (one per slot of
+// Appended (choice lists): "Choice List Open" (read-only gate of the list modal: exactly 1 while a choice list is open, else 0) and the openers "Choice List 0" .. (one per slot of
 // choicelist::kSlotHandles; a skin Button writes 1 through ResetOnGestureEnd, never stored, getParameter is always 0). native_choice_list.h holds the table and the plain-data model.
 constexpr int kChoiceListOpen = kPlayList + 1;
 constexpr int kChoiceList = kChoiceListOpen + 1;
 constexpr int kChoiceListSlots = choicelist::kFirstBlockSlots;
-// Appended 2026-11-28 (two-level list state): exact 0/1 facts of the open native list page (row arrows 0..6, deeper level, previous/next page).
+// Appended (two-level list state): exact 0/1 facts of the open native list page (row arrows 0..6, deeper level, previous/next page).
 namespace liststate
 {
 // The flags are read from ONE 32 bit set (bit = the position below): bits 0 .. 9 are the host block kListState, bits 10 .. 16 the current flags of rows 1 .. 7 (kListCurrent),
@@ -257,11 +257,11 @@ constexpr int kListState = kChoiceList + kChoiceListSlots;
 // Further choice-list openers appended after liststate (kChoiceListTail) so the older handles never renumber.
 constexpr int kChoiceListTail = kListState + liststate::kHandles;
 constexpr int kChoiceListTailSlots = choicelist::kTailBlockSlots;
-// Appended 2026-11-29 (popup list current choice): exact 0/1 flags per row (kListCurrent + 0 .. 6 = rows 1 .. 7), appended after kChoiceListTail so the older handles never renumber.
+// Appended (popup list current choice): exact 0/1 flags per row (kListCurrent + 0 .. 6 = rows 1 .. 7), appended after kChoiceListTail so the older handles never renumber.
 constexpr int kListCurrent = kChoiceListTail + kChoiceListTailSlots;
-// Appended 2026-12-01 (nine rows a page): the further rows keep every older index in place. kListMore (4 handles): current flags of rows 8, 9, then the arrow flags of rows 8, 9;
+// Appended (nine rows a page): the further rows keep every older index in place. kListMore (4 handles): current flags of rows 8, 9, then the arrow flags of rows 8, 9;
 // kModBoardMore (6 handles): the choice cells of rows 8, 9, then their gates, then the choice cell and the gate of row 10. Twelve new skin-bindable handles.
-// Appended 2026-12-01 (ten rows a page): kListLate (kListLate + 0, 1): the current flag and the arrow flag of row 10.
+// Appended (ten rows a page): kListLate (kListLate + 0, 1): the current flag and the arrow flag of row 10.
 constexpr int kListMore = kListCurrent + modboard::kBaseRows;
 constexpr int kModBoardMore = kListMore + liststate::kMoreHandles;
 constexpr int kListLate = kModBoardMore + modboard::kExtraHandles;
@@ -269,9 +269,9 @@ constexpr int kOscDetailExtraMenus = kListLate + liststate::kLateHandles;
 constexpr int kOscDetailExtraMenuCount = 5;
 constexpr int kChoiceListLate = kOscDetailExtraMenus + kOscDetailExtraMenuCount;
 constexpr int kChoiceListLateSlots = choicelist::kLateBlockSlots;
-// Appended 2026-12-02 (Mod matrix live modulation dot): seven read-only 0/1 handles (kModLive + 0 .. 6 = rows 1 .. 7), one passive 16 px Indicator per matrix row.
-// Appended 2026-12-02 (Play LFO RETRIG): kPlayLfoRetrig = sync_type of the compact Play LFO view.
-// Appended 2026-12-03 (Unified MPC Undo): kContentUndoRev = StateContent revision counter (0..255), automated on final curve/shape edits so physical MPC UNDO/REDO restores StateContent.
+// Appended (Mod matrix live modulation dot): seven read-only 0/1 handles (kModLive + 0 .. 6 = rows 1 .. 7), one passive 16 px Indicator per matrix row.
+// Appended (Play LFO RETRIG): kPlayLfoRetrig = sync_type of the compact Play LFO view.
+// Appended (Unified MPC Undo): kContentUndoRev = StateContent revision counter (0..255), automated on final curve/shape edits so physical MPC UNDO/REDO restores StateContent.
 constexpr int kModLive = kChoiceListLate + kChoiceListLateSlots;
 constexpr int kPlayLfoRetrig = kModLive + mod::kRows;
 constexpr int kContentUndoRev = kPlayLfoRetrig + 1;

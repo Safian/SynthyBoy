@@ -42,7 +42,7 @@ const float kGains[] = { kMakeupGainDb, 2.0f, 4.0f, 6.0f, 9.0f, 15.0f };   // ri
 static_assert (kMakeupGainDb < 2.0f, "kGains must rise");
 constexpr int kGainCount = 6;
 // A deeply limited sound reaches a plateau of loudness: more gain then moves the loudest 400 ms by a few hundredths of a LU either way (the release after the attack, the window).
-// 0.15 LU is far under what is heard (about 0.5 to 1 LU); the measured worst on 2026-11-19 was 0.12 LU (Bowed MPE Strings, single note, +12 -> +15 dB, at most 9.6 dB of reduction): row m-126 of docs/measurements/measurements.csv.
+// 0.15 LU is far under what is heard (about 0.5 to 1 LU); the measured worst was 0.12 LU (Bowed MPE Strings, single note, +12 -> +15 dB, at most 9.6 dB of reduction): row m-126 of docs/measurements/measurements.csv.
 constexpr double kLoudnessTolerance = 0.15;
 
 struct Preset
@@ -309,7 +309,7 @@ TEST (output_stage_on_every_factory_preset)
     CHECK_EQ (tailNotEnded, 0L);
 }
 
-// The owner's simple level rule (2026-11-20):
+// The owner's simple level rule:
 // Unity stage (kMakeupGainDb = 0 dB), limiter OFF.
 // (a) Single-note peak at velocity 127 targets T = -10.0 dBFS across all categories,
 //     every preset sits between -12.0 and -9.5 dBFS.
@@ -353,7 +353,7 @@ TEST (output_stage_presets_sit_at_the_stock_level)
         return r;
     };
 
-    // T = -10.0 dBFS and the window -12.0 .. -9.5 dBFS (the literals at the window check) are the owner's rule of 2026-11-20 quoted above, not a measurement; the factory presets meet it since the
+    // T = -10.0 dBFS and the window -12.0 .. -9.5 dBFS (the literals at the window check) are the owner's rule quoted above, not a measurement; the factory presets meet it since the
     // re-levelling (rows m-046 .. m-049 of docs/measurements/measurements.csv: 0 outside the window, 0 key difference over 1.0 dB, chords at most -0.72 dBFS in m-049).
     constexpr double kTargetNoteDb = -10.0;
     constexpr double kMaxChordDb = -0.5;

@@ -28,17 +28,21 @@ spec.loader.exec_module(gen_mpc_xpl)
 FIXTURES_DIR = Path(__file__).resolve().parent / "fixtures"
 DEC_PY = FIXTURES_DIR / "dec_juce_state.py"
 
+# The one file the device wrote that these tests rely on: what the MPC XL's own "save plugin preset" produced (the same file test_gen_xpl_presets.py checks).
+# It is the reference for the format the host writes; every chunk the other tests feed to the generator is made here (make_chunk).
+OBSERVED = Path(__file__).resolve().parent / "data" / "synthyboy-host-saved-Space-Wobble-Bass.xpl"
+OBSERVED_NAME = "Space Wobble Bass *"
+OBSERVED_PROGRAMS = 113      # the program count of the MPC's list when it saved OBSERVED
+OBSERVED_CHUNK_SIZE = 50193  # its chunk payload (50353 decoded bytes minus the 160 byte bank header)
 
-# The program count of the host-saved example files (prev_Acid_Saw_Reso.xpl, zz-sbtest-program.xpl): the MPC wrote them with its list of 113 programs then; a recorded fact of those files.
-EXAMPLE_PROGRAMS = 113
+
+def make_chunk(name: str, program: int = 1) -> bytes:
+    """A chunk of the plugin's JSON form made by the test: what the generator needs of it is the program name and the bytes."""
+    return json.dumps({"mpcProgram": program, "mpcProgramName": name, "params": {"osc1.level": 0.5, "filter1.cutoff": 0.25}}, separators=(",", ":")).encode("utf-8")
 
 
-def get_example_path(filename: str) -> Path:
-    """The files the device wrote, recorded in the test fixtures (the tests do not depend on anything outside the repository)."""
-    fixture_path = FIXTURES_DIR / filename
-    if fixture_path.is_file():
-        return fixture_path
-    raise FileNotFoundError(f"Cannot find example file {filename} in {FIXTURES_DIR}")
+def observed_template():
+    return gen_mpc_xpl.parse_xpl(OBSERVED.read_text(encoding="utf-8"))
 
 
 class TestJuceBase64(unittest.TestCase):
@@ -66,86 +70,72 @@ class TestJuceBase64(unittest.TestCase):
         with self.assertRaises(ValueError):
             gen_mpc_xpl.decode_juce_base64("4.AB$D")  # '$' not in alphabet
 
-    def test_host_saved_examples_decode_reencode(self):
-        for name in ["zz-sbtest-program.xpl", "prev_Acid_Saw_Reso.xpl"]:
-            path = get_example_path(name)
-            content = path.read_text(encoding="utf-8")
-            m = re.search(r"<state>(.*?)</state>", content, re.S)
-            self.assertIsNotNone(m, f"Missing <state> in {name}")
-            orig_state_str = m.group(1).strip()
+    def test_host_saved_example_decode_reencode(self):
+        content = OBSERVED.read_text(encoding="utf-8")
+        m = re.search(r"<state>(.*?)</state>", content, re.S)
+        self.assertIsNotNone(m, "Missing <state> in the host-saved file")
+        orig_state_str = m.group(1).strip()
 
-            decoded_bytes = gen_mpc_xpl.decode_juce_base64(orig_state_str)
-            re_encoded_str = gen_mpc_xpl.encode_juce_base64(decoded_bytes)
-            self.assertEqual(
-                re_encoded_str,
-                orig_state_str,
-                f"Decode -> re-encode did not produce identical string for {name}",
-            )
+        decoded_bytes = gen_mpc_xpl.decode_juce_base64(orig_state_str)
+        re_encoded_str = gen_mpc_xpl.encode_juce_base64(decoded_bytes)
+        self.assertEqual(re_encoded_str, orig_state_str, "Decode -> re-encode did not produce identical string")
 
 
 class TestBankHeader(unittest.TestCase):
     """Test VST2 160-byte fxBank header parsing and reconstruction."""
 
     def test_header_fields_named_and_explained(self):
-        for name, expected_chunk_size in [("zz-sbtest-program.xpl", 50106), ("prev_Acid_Saw_Reso.xpl", 50427)]:
-            path = get_example_path(name)
-            parsed = gen_mpc_xpl.parse_xpl(path.read_text(encoding="utf-8"))
-            hdr = parsed["header"]
+        hdr = observed_template()["header"]
 
-            self.assertEqual(hdr["chunk_magic"], b"CcnK", "chunkMagic must be 'CcnK'")
-            self.assertEqual(hdr["byte_size"], 0, "byteSize is 0 in host-saved files")
-            self.assertEqual(hdr["fx_magic"], b"FBCh", "fxMagic must be 'FBCh' (FxBankChunk)")
-            self.assertEqual(hdr["version"], 1, "format version must be 1")
-            self.assertEqual(hdr["fx_id"], b"SfSB", "fxID must be 'SfSB'")
-            self.assertEqual(hdr["fx_version"], 1000, "fxVersion must be 1000")
-            self.assertEqual(hdr["num_programs"], EXAMPLE_PROGRAMS, "numPrograms is the one of the host-saved file")
-            self.assertEqual(hdr["current_program"], 0, "currentProgram is 0")
-            self.assertEqual(hdr["future"], b"\x00" * 124, "future padding must be 124 zero bytes")
-            self.assertEqual(hdr["chunk_size"], expected_chunk_size, "chunkSize must match chunk length")
+        self.assertEqual(hdr["chunk_magic"], b"CcnK", "chunkMagic must be 'CcnK'")
+        self.assertEqual(hdr["byte_size"], 0, "byteSize is 0 in host-saved files")
+        self.assertEqual(hdr["fx_magic"], b"FBCh", "fxMagic must be 'FBCh' (FxBankChunk)")
+        self.assertEqual(hdr["version"], 1, "format version must be 1")
+        self.assertEqual(hdr["fx_id"], b"SfSB", "fxID must be 'SfSB'")
+        self.assertEqual(hdr["fx_version"], 1000, "fxVersion must be 1000")
+        self.assertEqual(hdr["num_programs"], OBSERVED_PROGRAMS, "numPrograms is the one of the host-saved file")
+        self.assertEqual(hdr["current_program"], 0, "currentProgram is 0")
+        self.assertEqual(hdr["future"], b"\x00" * 124, "future padding must be 124 zero bytes")
+        self.assertEqual(hdr["chunk_size"], OBSERVED_CHUNK_SIZE, "chunkSize must match chunk length")
 
     def test_header_rebuilt_from_chunk_size(self):
-        for name in ["zz-sbtest-program.xpl", "prev_Acid_Saw_Reso.xpl"]:
-            path = get_example_path(name)
-            parsed = gen_mpc_xpl.parse_xpl(path.read_text(encoding="utf-8"))
-            orig_header_bytes = parsed["state_bytes"][:160]
+        parsed = observed_template()
+        orig_header_bytes = parsed["state_bytes"][:160]
 
-            # Rebuild header only knowing chunk payload length
-            rebuilt_header = gen_mpc_xpl.build_bank_header(
-                chunk_size=len(parsed["chunk_bytes"]),
-                num_programs=parsed["header"]["num_programs"],
-                fx_id=parsed["header"]["fx_id"],
-                fx_version=parsed["header"]["fx_version"],
-            )
-            self.assertEqual(
-                rebuilt_header,
-                orig_header_bytes,
-                f"Rebuilt bank header does not match original byte-for-byte in {name}",
-            )
+        # Rebuild header only knowing chunk payload length
+        rebuilt_header = gen_mpc_xpl.build_bank_header(
+            chunk_size=len(parsed["chunk_bytes"]),
+            num_programs=parsed["header"]["num_programs"],
+            fx_id=parsed["header"]["fx_id"],
+            fx_version=parsed["header"]["fx_version"],
+        )
+        self.assertEqual(rebuilt_header, orig_header_bytes, "Rebuilt bank header does not match original byte-for-byte")
+
+    def test_header_of_a_generated_file_parses_back(self):
+        chunk = make_chunk("Test Bass")
+        header = gen_mpc_xpl.build_bank_header(chunk_size=len(chunk), num_programs=7, current_program=3)
+        self.assertEqual(len(header), 160)
+        parsed = gen_mpc_xpl.parse_bank_header(header)
+        self.assertEqual((parsed["chunk_magic"], parsed["fx_magic"], parsed["fx_id"]), (b"CcnK", b"FBCh", b"SfSB"))
+        self.assertEqual((parsed["num_programs"], parsed["current_program"], parsed["chunk_size"], parsed["byte_size"]), (7, 3, len(chunk), 0))
+        self.assertEqual(parsed["future"], b"\x00" * 124)
 
 
 class TestXplEnvelope(unittest.TestCase):
     """Test .xpl XML envelope parsing and byte-for-byte formatting."""
 
     def test_envelope_byte_for_byte_reproduction(self):
-        for name in ["zz-sbtest-program.xpl", "prev_Acid_Saw_Reso.xpl"]:
-            path = get_example_path(name)
-            orig_bytes = path.read_bytes()
-            orig_text = orig_bytes.decode("utf-8")
+        orig_bytes = OBSERVED.read_bytes()
 
-            parsed = gen_mpc_xpl.parse_xpl(orig_text)
-            rendered_text = gen_mpc_xpl.render_xpl(
-                version_file=parsed["version_file"],
-                version_date=parsed["version_date"],
-                plugin_attrs=parsed["plugin_attrs"],
-                preset=parsed["preset"],
-                state_b64=parsed["state_b64"],
-            )
-            rendered_bytes = rendered_text.encode("utf-8")
-            self.assertEqual(
-                rendered_bytes,
-                orig_bytes,
-                f"Rendered .xpl XML does not match original byte-for-byte in {name}",
-            )
+        parsed = gen_mpc_xpl.parse_xpl(orig_bytes.decode("utf-8"))
+        rendered_text = gen_mpc_xpl.render_xpl(
+            version_file=parsed["version_file"],
+            version_date=parsed["version_date"],
+            plugin_attrs=parsed["plugin_attrs"],
+            preset=parsed["preset"],
+            state_b64=parsed["state_b64"],
+        )
+        self.assertEqual(rendered_text.encode("utf-8"), orig_bytes, "Rendered .xpl XML does not match the host-saved file byte-for-byte")
 
 
 class TestFilenameRules(unittest.TestCase):
@@ -167,19 +157,16 @@ class TestFilenameRules(unittest.TestCase):
             out_dir = tmp_path / "out"
 
             # Create two colliding chunks (e.g. 'Lead:1' and 'Lead/1' both sanitize to 'Lead-1.xpl')
-            c1 = json.dumps({"mpcProgram": 1, "mpcProgramName": "Lead:1"}).encode("utf-8")
-            c2 = json.dumps({"mpcProgram": 2, "mpcProgramName": "Lead/1"}).encode("utf-8")
-            (chunks_dir / "prog_001.chunk").write_bytes(c1)
-            (chunks_dir / "prog_002.chunk").write_bytes(c2)
+            (chunks_dir / "prog_001.chunk").write_bytes(make_chunk("Lead:1", 1))
+            (chunks_dir / "prog_002.chunk").write_bytes(make_chunk("Lead/1", 2))
 
-            tmpl_path = get_example_path("prev_Acid_Saw_Reso.xpl")
             cmd = [
                 sys.executable,
                 str(SCRIPTS_DIR / "gen-mpc-xpl.py"),
                 "--chunks",
                 str(chunks_dir),
                 "--template",
-                str(tmpl_path),
+                str(OBSERVED),
                 "--out",
                 str(out_dir),
             ]
@@ -189,29 +176,23 @@ class TestFilenameRules(unittest.TestCase):
 
 
 class TestGeneratedFileComparison(unittest.TestCase):
-    """Test generated preset file comparison against host-saved example."""
+    """Test generated preset file comparison against the host-saved example."""
 
     def test_generated_file_diff_against_host_saved(self):
-        # We record that if native build is absent, fixture chunk is used
-        fixture_chunk_path = FIXTURES_DIR / "acid_saw_reso.chunk"
-        self.assertTrue(fixture_chunk_path.is_file(), "Fixture acid_saw_reso.chunk must exist")
-        chunk_data = fixture_chunk_path.read_bytes()
-
-        tmpl_path = get_example_path("prev_Acid_Saw_Reso.xpl")
-        orig_bytes = tmpl_path.read_bytes()
-        tmpl_info = gen_mpc_xpl.parse_xpl(orig_bytes.decode("utf-8"))
+        tmpl_info = observed_template()
+        orig_bytes = OBSERVED.read_bytes()
+        chunk_data = tmpl_info["chunk_bytes"]
 
         # 1. Exact reproduction: using identical template parameters, identical chunk
         fname, xml_text = gen_mpc_xpl.create_xpl_from_chunk(
             chunk_bytes=chunk_data,
-            preset_name="Acid Saw Reso",
+            preset_name=tmpl_info["preset"],
             template_info=tmpl_info,
             num_programs=tmpl_info["header"]["num_programs"],
         )
-        self.assertEqual(fname, "Acid Saw Reso.xpl")
-        gen_bytes = xml_text.encode("utf-8")
+        self.assertEqual(fname, "Space Wobble Bass.xpl")
         self.assertEqual(
-            gen_bytes,
+            xml_text.encode("utf-8"),
             orig_bytes,
             "Generated file with template's exact parameters must be 100% byte-for-byte identical",
         )
@@ -220,7 +201,7 @@ class TestGeneratedFileComparison(unittest.TestCase):
         custom_plugin_path = "/media/custom/VST/synthyboy-arm32.so"
         _, xml_custom_path = gen_mpc_xpl.create_xpl_from_chunk(
             chunk_bytes=chunk_data,
-            preset_name="Acid Saw Reso",
+            preset_name=tmpl_info["preset"],
             template_info=tmpl_info,
             plugin_path=custom_plugin_path,
             num_programs=tmpl_info["header"]["num_programs"],
@@ -237,10 +218,10 @@ class TestGeneratedFileComparison(unittest.TestCase):
                 self.assertEqual(parsed_custom["plugin_attrs"][k], tmpl_info["plugin_attrs"][k])
 
         # 3. Overridden date: exactly and ONLY the 'date' attribute bytes differ
-        custom_date = "2026-12-01-12-00"
+        custom_date = "2030-01-02-12-00"
         _, xml_custom_date = gen_mpc_xpl.create_xpl_from_chunk(
             chunk_bytes=chunk_data,
-            preset_name="Acid Saw Reso",
+            preset_name=tmpl_info["preset"],
             template_info=tmpl_info,
             date_override=custom_date,
             num_programs=tmpl_info["header"]["num_programs"],
@@ -251,19 +232,18 @@ class TestGeneratedFileComparison(unittest.TestCase):
         self.assertEqual(parsed_date["state_bytes"], tmpl_info["state_bytes"])
 
 
-class TestPresetGenerationWithHelperOrFixtures(unittest.TestCase):
-    """Test preset generation with native helper when available or recorded fixtures."""
+class TestPresetGenerationWithHelperOrMadeChunks(unittest.TestCase):
+    """Test preset generation with the native helper when it is built, or with chunks made by the test."""
 
     def test_cli_check_command(self):
-        tmpl_path = get_example_path("prev_Acid_Saw_Reso.xpl")
-        cmd = [sys.executable, str(SCRIPTS_DIR / "gen-mpc-xpl.py"), "--check", str(tmpl_path)]
+        cmd = [sys.executable, str(SCRIPTS_DIR / "gen-mpc-xpl.py"), "--check", str(OBSERVED)]
         res = subprocess.run(cmd, capture_output=True, text=True)
         self.assertEqual(res.returncode, 0, res.stderr)
         self.assertIn("Check: OK", res.stdout)
-        self.assertIn("Preset Name: Acid Saw Reso", res.stdout)
-        self.assertIn("numPrograms:    %d" % EXAMPLE_PROGRAMS, res.stdout)
+        self.assertIn("Preset Name: " + OBSERVED_NAME, res.stdout)
+        self.assertIn("numPrograms:    %d" % OBSERVED_PROGRAMS, res.stdout)
 
-    def test_all_factory_presets_with_helper_or_fixtures(self):
+    def test_all_factory_presets_with_helper_or_made_chunks(self):
         # Look for built native helper and plugin module
         build_dirs = [REPO_ROOT / "build-native", *sorted(REPO_ROOT.glob("build-native-*")), REPO_ROOT / "build-mpc", REPO_ROOT / "build"]   # build-native-<arch>: scripts/build-mpc.sh
         helper_bin = None
@@ -295,14 +275,13 @@ class TestPresetGenerationWithHelperOrFixtures(unittest.TestCase):
                 self.assertEqual(h_res.returncode, 0, f"Helper failed: {h_res.stderr}\n{h_res.stdout}")
 
                 # Run gen-mpc-xpl.py
-                tmpl_path = get_example_path("zz-sbtest-program.xpl")
                 gen_cmd = [
                     sys.executable,
                     str(SCRIPTS_DIR / "gen-mpc-xpl.py"),
                     "--chunks",
                     str(chunks_dir),
                     "--template",
-                    str(tmpl_path),
+                    str(OBSERVED),
                     "--plugin-path",
                     "/sdcard/VST2 Plugins/Safian - VST - SynthyBoy/VST/synthyboy-arm32.so",
                     "--out",
@@ -316,12 +295,11 @@ class TestPresetGenerationWithHelperOrFixtures(unittest.TestCase):
                 self.assertEqual(len(xpl_files), FACTORY_PRESET_COUNT, f"Expected {FACTORY_PRESET_COUNT} preset files, got {len(xpl_files)}")
 
                 # Check each file has valid envelope and header, and decodes (dec.py) to the structure of the file the device wrote
-                device_blob = TestDecodesLikeDeviceFiles._decode_with_dec_py(get_example_path("zz-sbtest-program.xpl"))
-                device_structure = TestDecodesLikeDeviceFiles._structure(device_blob)
+                device_structure = TestDecodesLikeDeviceFiles._structure(TestDecodesLikeDeviceFiles._decode_with_dec_py(OBSERVED))
                 for xf in xpl_files:
                     header, keys, param_keys = TestDecodesLikeDeviceFiles._structure(TestDecodesLikeDeviceFiles._decode_with_dec_py(xf))
-                    # The file the device wrote is older than the chunk of this build: the chunk gained members since (content, mpcOutputLimiter, mpcPlayOsc5 ...), which the build writes
-                    # between the old ones. What must hold: the same bank header, and every chunk member of the device's file is still there, in the same order (the parameter text is sparse: only keys that differ from the default are written).
+                    # The file the device wrote has the chunk members of its build; this build's chunk has gained members since, which it writes between the old ones.
+                    # What must hold: the same bank header, and every chunk member of the device's file is still there, in the same order (the parameter text is sparse: only keys that differ from the default are written).
                     def in_order(old_keys, new_keys):
                         it = iter(new_keys)
                         return all(k in it for k in old_keys)
@@ -334,86 +312,65 @@ class TestPresetGenerationWithHelperOrFixtures(unittest.TestCase):
                     self.assertEqual(parsed["header"]["fx_magic"], b"FBCh")
                     self.assertGreater(len(parsed["chunk_bytes"]), 1000)
             else:
-                # Fallback to recorded chunk fixtures in scripts/tests/fixtures/
-                print(f"[test] Native helper not built; verifying using recorded fixtures in {FIXTURES_DIR}")
-                tmpl_path = get_example_path("prev_Acid_Saw_Reso.xpl")
+                # No build: the generator works from chunks made here
+                print("[test] Native helper not built; verifying with chunks made by the test")
+                made = {"Test Bass": 1, "Test Harp": 2}
+                for name, program in made.items():
+                    (chunks_dir / f"prog_{program:03d}.chunk").write_bytes(make_chunk(name, program))
                 gen_cmd = [
                     sys.executable,
                     str(SCRIPTS_DIR / "gen-mpc-xpl.py"),
                     "--chunks",
-                    str(FIXTURES_DIR),
+                    str(chunks_dir),
                     "--template",
-                    str(tmpl_path),
+                    str(OBSERVED),
                     "--out",
                     str(out_dir),
                 ]
                 gen_res = subprocess.run(gen_cmd, capture_output=True, text=True)
                 self.assertEqual(gen_res.returncode, 0, f"Generator failed: {gen_res.stderr}\n{gen_res.stdout}")
                 xpl_files = list(out_dir.glob("*.xpl"))
-                self.assertGreaterEqual(len(xpl_files), 1)
-                self.assertTrue((out_dir / "Acid Saw Reso.xpl").is_file())
-                parsed = gen_mpc_xpl.parse_xpl((out_dir / "Acid Saw Reso.xpl").read_text(encoding="utf-8"))
-                self.assertEqual(parsed["header"]["num_programs"], len(list(FIXTURES_DIR.glob("*.chunk"))) + 1)   # the chunks of the set (the recorded fixtures: acid_saw_reso, zz_harp_drops) and Init
+                self.assertEqual(len(xpl_files), len(made))
+                for name in made:
+                    self.assertTrue((out_dir / f"{name}.xpl").is_file())
+                parsed = gen_mpc_xpl.parse_xpl((out_dir / "Test Bass.xpl").read_text(encoding="utf-8"))
+                self.assertEqual(parsed["header"]["num_programs"], len(made) + 1)   # the chunks of the set and Init
+                self.assertEqual(parsed["chunk_bytes"], make_chunk("Test Bass", 1))
 
-    def test_create_xpl_derives_137_programs_by_default(self):
-        tmpl = gen_mpc_xpl.parse_xpl(get_example_path("prev_Acid_Saw_Reso.xpl").read_text(encoding="utf-8"))
-        self.assertEqual(tmpl["header"]["num_programs"], EXAMPLE_PROGRAMS)  # the template is a host-saved file with its own count
-        chunk = (FIXTURES_DIR / "acid_saw_reso.chunk").read_bytes()
-        name = "Acid Saw Reso"
+    def test_create_xpl_derives_factory_programs_by_default(self):
+        tmpl = observed_template()
+        self.assertEqual(tmpl["header"]["num_programs"], OBSERVED_PROGRAMS)  # the template is a host-saved file with its own count
         # Without num_programs override, it derives the factory preset count + 1 (Init)
-        _, xml_text = gen_mpc_xpl.create_xpl_from_chunk(chunk, name, tmpl)
+        _, xml_text = gen_mpc_xpl.create_xpl_from_chunk(make_chunk("Test Bass"), "Test Bass", tmpl)
         parsed = gen_mpc_xpl.parse_xpl(xml_text)
         self.assertEqual(parsed["header"]["num_programs"], FACTORY_PRESET_COUNT + 1)   # the factory presets and Init
 
     def test_create_xpl_override_num_programs(self):
-        tmpl = gen_mpc_xpl.parse_xpl(get_example_path("prev_Acid_Saw_Reso.xpl").read_text(encoding="utf-8"))
-        chunk = (FIXTURES_DIR / "acid_saw_reso.chunk").read_bytes()
-        name = "Acid Saw Reso"
-        _, xml_text = gen_mpc_xpl.create_xpl_from_chunk(chunk, name, tmpl, num_programs=150)
+        _, xml_text = gen_mpc_xpl.create_xpl_from_chunk(make_chunk("Test Bass"), "Test Bass", observed_template(), num_programs=150)
         parsed = gen_mpc_xpl.parse_xpl(xml_text)
         self.assertEqual(parsed["header"]["num_programs"], 150)
 
     def test_cli_num_programs_override(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            out_dir = Path(tmp)
-            tmpl_path = get_example_path("prev_Acid_Saw_Reso.xpl")
-            cmd = [
-                sys.executable,
-                str(SCRIPTS_DIR / "gen-mpc-xpl.py"),
-                "--chunks", str(FIXTURES_DIR),
-                "--template", str(tmpl_path),
-                "--out", str(out_dir),
-                "--num-programs", "150",
-            ]
-            res = subprocess.run(cmd, capture_output=True, text=True)
-            self.assertEqual(res.returncode, 0, res.stderr)
-            gen_file = out_dir / "Acid Saw Reso.xpl"
-            self.assertTrue(gen_file.is_file())
-            parsed = gen_mpc_xpl.parse_xpl(gen_file.read_text(encoding="utf-8"))
-            self.assertEqual(parsed["header"]["num_programs"], 150)
-
-    def test_num_programs_cli_option(self):
-        with tempfile.TemporaryDirectory() as tmp_dir:
-            out_dir = Path(tmp_dir) / "out"
-            tmpl_path = get_example_path("prev_Acid_Saw_Reso.xpl")
-            gen_cmd = [
-                sys.executable,
-                str(SCRIPTS_DIR / "gen-mpc-xpl.py"),
-                "--chunks",
-                str(FIXTURES_DIR),
-                "--template",
-                str(tmpl_path),
-                "--num-programs",
-                "137",
-                "--out",
-                str(out_dir),
-            ]
-            res = subprocess.run(gen_cmd, capture_output=True, text=True)
-            self.assertEqual(res.returncode, 0, f"Generator failed: {res.stderr}\n{res.stdout}")
-            f = out_dir / "Acid Saw Reso.xpl"
-            self.assertTrue(f.is_file())
-            parsed = gen_mpc_xpl.parse_xpl(f.read_text(encoding="utf-8"))
-            self.assertEqual(parsed["header"]["num_programs"], 137)
+        for number in (150, 137):
+            with tempfile.TemporaryDirectory() as tmp:
+                chunks_dir = Path(tmp) / "chunks"
+                chunks_dir.mkdir()
+                out_dir = Path(tmp) / "out"
+                (chunks_dir / "prog_001.chunk").write_bytes(make_chunk("Test Bass"))
+                cmd = [
+                    sys.executable,
+                    str(SCRIPTS_DIR / "gen-mpc-xpl.py"),
+                    "--chunks", str(chunks_dir),
+                    "--template", str(OBSERVED),
+                    "--out", str(out_dir),
+                    "--num-programs", str(number),
+                ]
+                res = subprocess.run(cmd, capture_output=True, text=True)
+                self.assertEqual(res.returncode, 0, f"Generator failed: {res.stderr}\n{res.stdout}")
+                gen_file = out_dir / "Test Bass.xpl"
+                self.assertTrue(gen_file.is_file())
+                parsed = gen_mpc_xpl.parse_xpl(gen_file.read_text(encoding="utf-8"))
+                self.assertEqual(parsed["header"]["num_programs"], number)
 
 
 class TestDecodesLikeDeviceFiles(unittest.TestCase):
@@ -439,33 +396,41 @@ class TestDecodesLikeDeviceFiles(unittest.TestCase):
         return header, list(doc.keys()), list(doc["params"].keys())
 
     def test_generated_files_decode_to_the_structure_of_the_device_files(self):
-        pairs = [("zz-sbtest-program.xpl", "zz_harp_drops.chunk"), ("prev_Acid_Saw_Reso.xpl", "acid_saw_reso.chunk")]
-        for device_name, chunk_name in pairs:
-            device_xpl = get_example_path(device_name)
-            device_blob = self._decode_with_dec_py(device_xpl)
-            for template_name in ("zz-sbtest-program.xpl", "prev_Acid_Saw_Reso.xpl"):   # either file is a good template
-                tmpl = gen_mpc_xpl.parse_xpl(get_example_path(template_name).read_text(encoding="utf-8"))
-                chunk = (FIXTURES_DIR / chunk_name).read_bytes()
-                name = json.loads(chunk.decode("utf-8"))["mpcProgramName"]
-                _, xml_text = gen_mpc_xpl.create_xpl_from_chunk(chunk, name, tmpl, num_programs=tmpl["header"]["num_programs"])
-                with tempfile.TemporaryDirectory() as tmp:
-                    generated = Path(tmp) / "generated.xpl"
-                    generated.write_bytes(xml_text.encode("utf-8"))
-                    gen_blob = self._decode_with_dec_py(generated)
-                    self.assertEqual(self._structure(gen_blob), self._structure(device_blob), f"{chunk_name} through template {template_name}: structure differs from {device_name}")
-                    self.assertEqual(gen_blob, device_blob, f"{chunk_name} through template {template_name}: the decoded state differs from the one the device wrote in {device_name}")
-                    # the envelope: the lines of the template (date, plugin attributes, file times are the device's) but the preset name and the state
-                    gen_lines = generated.read_bytes().decode("utf-8").split("\r\n")
-                    tmpl_lines = get_example_path(template_name).read_bytes().decode("utf-8").split("\r\n")
-                    self.assertEqual(len(gen_lines), len(tmpl_lines))
-                    differing = [i for i, (a, b) in enumerate(zip(gen_lines, tmpl_lines)) if a != b]
-                    self.assertEqual([i for i in differing if not tmpl_lines[i].lstrip().startswith(("<preset>", "<state>"))], [], f"envelope lines differ from the template {template_name}")
-                    self.assertTrue(all(gen_lines[i].lstrip().startswith(("<preset>", "<state>")) for i in differing))
+        device_blob = self._decode_with_dec_py(OBSERVED)
+        tmpl = observed_template()
+        chunk = tmpl["chunk_bytes"]
+        for name in (tmpl["preset"], "Another Name"):
+            _, xml_text = gen_mpc_xpl.create_xpl_from_chunk(chunk, name, tmpl, num_programs=tmpl["header"]["num_programs"])
+            with tempfile.TemporaryDirectory() as tmp:
+                generated = Path(tmp) / "generated.xpl"
+                generated.write_bytes(xml_text.encode("utf-8"))
+                gen_blob = self._decode_with_dec_py(generated)
+                self.assertEqual(self._structure(gen_blob), self._structure(device_blob), f"{name}: structure differs from the device's file")
+                self.assertEqual(gen_blob, device_blob, f"{name}: the decoded state differs from the one the device wrote")
+                # the envelope: the lines of the template (date, plugin attributes, file times are the device's) but the preset name and the state
+                gen_lines = generated.read_bytes().decode("utf-8").split("\r\n")
+                tmpl_lines = OBSERVED.read_bytes().decode("utf-8").split("\r\n")
+                self.assertEqual(len(gen_lines), len(tmpl_lines))
+                differing = [i for i, (a, b) in enumerate(zip(gen_lines, tmpl_lines)) if a != b]
+                self.assertEqual([i for i in differing if not tmpl_lines[i].lstrip().startswith(("<preset>", "<state>"))], [], "envelope lines differ from the template")
+                self.assertTrue(all(gen_lines[i].lstrip().startswith(("<preset>", "<state>")) for i in differing))
+
+    def test_a_made_chunk_decodes_to_itself(self):
+        tmpl = observed_template()
+        chunk = make_chunk("Test Bass", 4)
+        _, xml_text = gen_mpc_xpl.create_xpl_from_chunk(chunk, "Test Bass", tmpl, num_programs=9)
+        with tempfile.TemporaryDirectory() as tmp:
+            generated = Path(tmp) / "generated.xpl"
+            generated.write_bytes(xml_text.encode("utf-8"))
+            blob = self._decode_with_dec_py(generated)
+        self.assertEqual(blob[160:], chunk)
+        device_blob = self._decode_with_dec_py(OBSERVED)
+        self.assertEqual(blob[:24] + blob[28:156], device_blob[:24] + device_blob[28:156])
+        self.assertEqual(self._structure(blob)[1], ["mpcProgram", "mpcProgramName", "params"])
 
     def test_preset_names_are_xml_escaped(self):
-        tmpl = gen_mpc_xpl.parse_xpl(get_example_path("prev_Acid_Saw_Reso.xpl").read_text(encoding="utf-8"))
-        chunk = (FIXTURES_DIR / "acid_saw_reso.chunk").read_bytes()
-        _, xml_text = gen_mpc_xpl.create_xpl_from_chunk(chunk, "Rock & <Roll> \"Bass\" 'n'", tmpl)
+        tmpl = observed_template()
+        _, xml_text = gen_mpc_xpl.create_xpl_from_chunk(tmpl["chunk_bytes"], "Rock & <Roll> \"Bass\" 'n'", tmpl)
         import xml.etree.ElementTree as ET
         root = ET.fromstring(xml_text.encode("utf-8"))
         self.assertEqual(root.find("preset").text, "Rock & <Roll> \"Bass\" 'n'", "a name with markup characters must survive as text")
@@ -474,8 +439,10 @@ class TestDecodesLikeDeviceFiles(unittest.TestCase):
 
     def test_generated_file_is_well_formed_xml_with_the_device_root(self):
         import xml.etree.ElementTree as ET
-        for name in ("zz-sbtest-program.xpl", "prev_Acid_Saw_Reso.xpl"):
-            root = ET.fromstring(get_example_path(name).read_bytes())
+        tmpl = observed_template()
+        _, xml_text = gen_mpc_xpl.create_xpl_from_chunk(make_chunk("Test Bass"), "Test Bass", tmpl)
+        for data in (OBSERVED.read_bytes(), xml_text.encode("utf-8")):
+            root = ET.fromstring(data)
             self.assertEqual(root.tag, "pluginstate")
             self.assertEqual([c.tag for c in root], ["version", "PLUGIN", "preset", "state"])
 

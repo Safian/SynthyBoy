@@ -7,19 +7,19 @@
   with the defect (a chirp's zero crossings fooled the granular loop test twice); the defect's
   effect must be at least 10x the threshold.
 - **Ratios are not proofs:** "RMS ratio < 0.97" depended on phases; prove silence with exact
-  zeros. (spectral_a_waiting_voice_is_silent, 2026-11-21)
+  zeros. (spectral_a_waiting_voice_is_silent)
 - **Read inside the render:** a test read 64 frames past its render end and was flaky with heap
   garbage; run suspicious tests with `MallocScribble=1`.
 - **Checksums:** `*-CHECKSUM` lines are compared before/after by the build worker; a change that
   must not change sound must leave every line identical; intended changes list their lines.
 - **Bit identity across compiles:** `-ffp-contract=off` (see platform file).
-- **A vector-versus-scalar test passes only for the code it was built with:** the lane tests are built with `-ffp-contract=off`, the release build is not, and the AArch64 release build fused the scalar `warpPhase` while the NEON `warpPhase4` stayed unfused (up to 23 % of the lanes differ in the last bit in the out-of-line copy, no test saw it). Read the object code (`objdump -d`: fused multiply-add and estimates per function, ARMv7 and AArch64). Inventory of the paths and their tests: [vector-paths.md](vector-paths.md). (measured 2026-11-26, qemu-user)
+- **A vector-versus-scalar test passes only for the code it was built with:** the lane tests are built with `-ffp-contract=off`, the release build is not, and the AArch64 release build fused the scalar `warpPhase` while the NEON `warpPhase4` stayed unfused (up to 23 % of the lanes differ in the last bit in the out-of-line copy, no test saw it). Read the object code (`objdump -d`: fused multiply-add and estimates per function, ARMv7 and AArch64). Inventory of the paths and their tests: [vector-paths.md](vector-paths.md). (measured qemu-user)
 - **Vector tests on ARM without a device:** cross build with `cmake/toolchains/<arch>.cmake`, run under `qemu-aarch64 -L /usr/aarch64-linux-gnu` / `qemu-arm -L /usr/arm-linux-gnueabihf` (correctness only, never timings). 32 bit ARM: the NEON flushes subnormals and makes the default NaN, so the test sets flush-to-zero (`core/tests/fp_flush_mode.h`) and compares a NaN as a NaN. 2^32 sweeps cost about 15 min of CPU per sweep on AArch64 qemu (every 257th pattern in the quick run, `SB_TEST_FULL=1` for all).
 - **Batch builds:** workers write, one build worker builds the merged tree once; phase A (old
   code, new tests must fail) and phase B (all pass).
 - **Never memcmp a struct:** padding bytes hold heap garbage (voice_opt compared `VoiceCtl` with its 3 padding bytes and was red only after an unrelated layout change); compare the fields.
-- **A test that has never been built is not a test:** the agy branches of 2026-11-21 had a wrong include (`synthyboy/param_ids.h`) and a doubly declared member (`fx_oversampler.h`); both showed only in the first build.
-- **A TSan report is a real race:** the FX builder thread read the audio thread's slot module pointer (`FxPool::typeChanged` vs `FxChain::configureSlot`); it showed in 2 of 20 `stub_host` runs but in 5 of 5 of a test that re-sets the same FX type key while the audio thread processes. Hammer the control path in the test, do not wait for the flaky run. (test: `synthyboy_test_fx_worker_race`, 2026-11-21)
+- **A test that has never been built is not a test:** the agy branches once had a wrong include (`synthyboy/param_ids.h`) and a doubly declared member (`fx_oversampler.h`); both showed only in the first build.
+- **A TSan report is a real race:** the FX builder thread read the audio thread's slot module pointer (`FxPool::typeChanged` vs `FxChain::configureSlot`); it showed in 2 of 20 `stub_host` runs but in 5 of 5 of a test that re-sets the same FX type key while the audio thread processes. Hammer the control path in the test, do not wait for the flaky run. (test: `synthyboy_test_fx_worker_race`)
 
 - **LFO loop migration:** To check continuity, compare the authored values immediately before and after the engine's jump. In the engine the phase parameter sets the return position for Loop at point and the end of the held interval for Loop and hold. The stored shape editor loop marker is independent. Envelopes have no repeated interval. Source: `core/engine/env_lfo/lfo.h` (`LfoCore::advance` and `position`). Test: `core/tests/test_lfo_seam_migration.cpp`, including the first engine wrap after loading a legacy state. With both editor links enabled, verify the full-cycle endpoints and the internal return ordinate after editing either an overlapping or an independent endpoint.
 
@@ -94,7 +94,7 @@ Test: `core/tests/test_content_announce.cpp` (`content_announce_*`). A hook betw
 completes two publications inside the window): the block makes 3 attempts and keeps its set, the set the engine holds is never marked freed, the audio thread makes no allocation
 and no free, and after the publisher stops one more publication leaves only the pinned and the current set alive. Mutations that the test fails: the publisher ignoring the two
 slots (`violations`, `live`), the attempt count raised to a million (the lose-every-attempt case no longer ends). Quick run 0.2 to 0.3 s per case, `SB_TEST_FULL=1` 3 to 5 s per case.
-A freed set is only marked and kept in a ring of 256 so that the check reads valid memory (the ring also keeps an address from being reused). measured: the same binary built with `-fsanitize=thread` (GCC 13.3, x86-64 Linux, `-O1`), quick and `SB_TEST_FULL=1` runs: 0 ThreadSanitizer reports, 0 failed cases (2026-11-26); the free running full run needed at most 2 attempts in a block.
+A freed set is only marked and kept in a ring of 256 so that the check reads valid memory (the ring also keeps an address from being reused). measured: the same binary built with `-fsanitize=thread` (GCC 13.3, x86-64 Linux, `-O1`), quick and `SB_TEST_FULL=1` runs: 0 ThreadSanitizer reports, 0 failed cases; the free running full run needed at most 2 attempts in a block.
 The reclaim of the voice rebind (a voice bound to a set that was replaced twice inside one control period, possible with host blocks below 32 frames) is the open hazard H6a, not changed here.
 
 ### Program change with content that is not ready
@@ -110,7 +110,7 @@ edit (curve, undo step) during the wait makes the swap build the current content
 never by the thread that wanted the table. A preset whose content is ready (no file content, or the same table still resident) stays synchronous. Offline tools (`dump_mpc_chunks`, `chunk_load_host`) send
 `effVendorSpecific` with `kVendorSynchronousLoads` (`shell-mpc/vendor_calls.h`) once after `effOpen`; effSetChunk is always synchronous. Tests: `shell-mpc/tests/program_change_content_host.cpp` (a gate in the job holds the swap: the call
 returns in under a tenth of the synchronous build time of an equally cold 256-frame table; the audio before the swap is bit-identical to the previous preset continued; after the swap it is bit-identical to a synchronous load from the same voice
-state; two changes in a row apply only the second), `core/tests/test_content_prepare.cpp` (prepared off thread equals the usual load, bit for bit, with the Spectral analysis; what `contentReadyFor` calls not ready). Mutations (2026-12-04): the
+state; two changes in a row apply only the second), `core/tests/test_content_prepare.cpp` (prepared off thread equals the usual load, bit for bit, with the Spectral analysis; what `contentReadyFor` calls not ready). Mutations: the
 background path forced off fails every (a) to (d) check; the serial comparison removed fails "the first change was dropped, not applied (applied 2, dropped 0)"; the spectral mask of `prepareStateContent` set to 0 fails the core test's analysis and
 bit-identity checks. What the oscillator should play until the swap is decided by ear on the device.
 
@@ -135,12 +135,12 @@ lookup outside these tables is caught by the source scan: `param_snapshot_a_key_
 that is a parameter key (86 literals in 39 files) and requires it not to be effect only. Behaviour: `param_snapshot_effect_only_keys_*` moves each of the 691 effect only keys alone (a random and an
 extreme value) under two voice heavy patches (three unison oscillators with warps, sub, noise, two filters in series, free running / keyed / mono LFOs, eight slots, effects in all racks; and a mono legato
 portamento patch) at the three tiers, with notes started and stopped in between, and requires the engine that rebuilds the whole snapshot (`kSavingParamDiff`) and the one that follows the changed keys
-to be bit identical (quick: every 8th key, `SB_TEST_FULL=1`: every key). Mutations (2026-11-26): `osc3.warp.` added to the effect prefixes and the voice read exemption removed: the heavy poly patch
+to be bit identical (quick: every 8th key, `SB_TEST_FULL=1`: every key). Mutations: `osc3.warp.` added to the effect prefixes and the voice read exemption removed: the heavy poly patch
 mismatches at `osc3.warp.type` and the source scan names the four `osc3.warp.*` keys; with the exemption kept the same prefix change passes (the voice read tables protect it).
 
 ## Test suite timing
 
-Measured on 2026-11-26, x86-64 Linux VM (4 vCPU Xeon 2.1 GHz, GCC 13.3, Release, ``, 172 tests), other
+Measured on x86-64 Linux VM (4 vCPU Xeon 2.1 GHz, GCC 13.3, Release, ``, 172 tests), other
 sessions share the machine, so every number has a few tens of percent of noise. Three runs:
 
 - **before -j2**: `ctest -j2` on the tree before the quick / full split: 1171 s real (sum of the test times 2172 s). That run included `release_scripts` (208 s, fails here) and the
@@ -228,7 +228,7 @@ Tests of 2 s or more (seconds; "alone, full" is the time of the coverage as it w
 Check counts of these binaries before the split (the printed `N check(s)`): voice_opt 2820, engine 3337, fx 9263, osc_types 4389, filter_savings 361827,
 param_snapshot 81, filter_response_rates 5359. With `SB_TEST_FULL=1` they print the same numbers after the split (see "Quick set and full set" below).
 
-## `fxopt_vintage_speed` on x86-64 (2026-11-26, same VM): not a regression of the live reverb
+## `fxopt_vintage_speed` on x86-64 (same VM): not a regression of the live reverb
 
 The test (`core/tests/test_fxopt_reverb_vintage.cpp`) asks for a CPU time ratio of the live vintage reverb (type 3) against the frozen reference (`core/tests/ref/reverb_reference.h`, the code before the
 per chunk hoist R1) of at most 0.85; its comment gives a model of 0.65 ARM / 0.72 x86. On this VM it reads 0.83 to 0.89 and the limit is not met. What the numbers say:
@@ -251,7 +251,7 @@ per chunk hoist R1) of at most 0.85; its comment gives a model of 0.65 ARM / 0.7
 - The limit is not loosened. The x86 truth (0.80 by instructions, 0.85 to 0.89 by time on a loaded VM) sits on the limit, so the test fails or passes by noise here; whether the limit becomes per platform or the
   speed check counts instructions instead of time is a decision.
 
-## Build time (report, 2026-11-26, same VM, 4 jobs)
+## Build time (report, same VM, 4 jobs)
 
 - **Full build** of everything `-DSYNTHYBOY_BUILD_TESTS=ON` (560 steps, Ninja `-j4`): 142 s. The compile steps add up to 552 s of CPU, the
   link steps to 11 s; linking is not the problem. A change of `core/tests/test_runner.h` (every test includes it) rebuilds 383 steps: 87 s.
@@ -326,7 +326,7 @@ ctest --preset full                                        # or: ctest --test-di
   Run it on the changed area (`-R`), not on the whole set, while developing; the `_full` entries of the split binaries are the ones to run there before a release (they carry the label slow).
   TSan: the same with `-fsanitize=thread`, `-R 'threads|fx_worker_race|helper_thread'`. On a Linux host with a high ASLR entropy the runtime needs `sudo sysctl vm.mmap_rnd_bits=28`.
 
-### Result after the split (2026-11-26, same VM, `ctest -j2`)
+### Result after the split (same VM, `ctest -j2`)
 
 - Quick set (`ctest -j2 -LE slow`, 153 tests): 85.4, 86.0 and 84.2 s wall, all 153 pass; the sum of the test times is 165 s. The same selection of tests before the split (166 tests,
   the 6 that carried the label then left out) added up to 967 s (under -j2, so about 480 s wall at the best).

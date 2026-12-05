@@ -10,7 +10,7 @@ trademark of Steinberg Media Technologies GmbH; only the factual compatibility s
 - Do not use "VST" in the product name; do not use the VST3 logo.
 - Avoid a Nintendo-flavoured presentation (no game-console iconography, no "Game Boy" wording) because of the `-Boy` suffix.
 
-## Search done so far (2026-11-04)
+## Search done so far
 
 This is **a first screening, not a trademark clearance**. The searches below were web searches (no access to the official
 trademark registries from the automation environment).

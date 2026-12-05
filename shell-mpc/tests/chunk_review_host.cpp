@@ -1,4 +1,4 @@
-// Robustness review of effSetChunk (review of 2026-11-16): the whole chunk path of the shell on hostile input, every case in a CHILD process so that a crash is a result and not the end of the test.
+// Robustness review of effSetChunk (review): the whole chunk path of the shell on hostile input, every case in a CHILD process so that a crash is a result and not the end of the test.
 // The chunk is what the host hands to effSetChunk (the project file of the MPC): truncated at every length, bit flips, nesting a million deep, 8 MB of garbage, a huge number of members, a newer state version.
 // Each child runs the same calls as synthyboy_mpc.cpp's effSetChunk: loadStateWithContent, programFromChunk, programNameFromChunk, playFromChunk, padPressureFromChunk.
 // Expected: no case crashes or hangs (exit code 0 in the child). A failing case would be a finding.

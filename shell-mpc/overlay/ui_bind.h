@@ -349,7 +349,7 @@ inline void cellsFromSelector (SelKind kind, const binding::SelectorSet& sel, Se
         out.names[k] = out.text[k];
     }
 }
-/** The id the selection falls back to when the tab is LEFT while an item that is neither used nor edited is selected (a `+` pick the user did not edit; decided 2026-11-21): the last used item
+/** The id the selection falls back to when the tab is LEFT while an item that is neither used nor edited is selected (a `+` pick the user did not edit; decided): the last used item
     in number order before it, else the first used one after it, else the first candidate (ENV 1, LFO 1). 0: the selection is used (or `always`): nothing changes. Pure: no parameter is written, the owner changes the view state only. */
 inline int fallbackSelection (const binding::SelectorSet& sel) noexcept
 {

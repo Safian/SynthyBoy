@@ -63,6 +63,7 @@ module="shell-mpc/synthyboy_mpc.so"; binary_base="synthyboy"
 helper_path="shell-mpc/overlay/gpu-helper/synthyboy-overlay-gpu"
 PLUGIN_NAME="Safian - VST - SynthyBoy"
 cmake_args=()
+orig_args=("$@")   # kept for the re-run under the tree lock below
 image="${MPC_BUILD_IMAGE:-${ARMV7_IMAGE:-$IMAGE_DEFAULT}}"
 docker_cmd="${MPC_DOCKER:-docker}"
 
@@ -107,7 +108,7 @@ if [[ -z "$skins_dir" ]]; then
     native_skin=ON
 fi
 
-# always explicit: the build tree is reused, so a value left in its CMake cache by an earlier --release run would otherwise stay (a "developer" package without the log, 2026-12-05)
+# always explicit: the build tree is reused, so a value left in its CMake cache by an earlier --release run would otherwise stay (a "developer" package without the log)
 if [[ "$release" == 1 ]]; then
     cmake_args+=("-DSYNTHYBOY_MPC_DEV_LOG=OFF")
 else
@@ -265,6 +266,11 @@ if [[ "$skin_only" != 1 ]]; then
         mkdir -p "$build_dir/$a" "$build_dir/$a-bench"
     done
     build_dir="$(cd "$build_dir" && pwd)"
+    if [[ -z "${SB_TREE_LOCKED:-}" ]]; then   # two runs must not write the same tree: the script runs again under one lock per architecture tree (scripts/tree-lock.py; exit 75 when a tree is taken)
+        lock_files=()
+        for a in "${archs[@]}"; do lock_files+=("$build_dir/$a.lock"); done
+        SB_TREE_LOCKED=1 exec python3 "$repo_root/scripts/tree-lock.py" "${lock_files[@]}" -- bash "$repo_root/scripts/build-mpc.sh" ${orig_args[@]+"${orig_args[@]}"}
+    fi
 fi
 
 echo "$me: image $image, architectures: ${archs[*]}"

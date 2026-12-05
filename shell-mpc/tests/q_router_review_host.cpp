@@ -1,4 +1,4 @@
-// Robustness review of shell-mpc/q_router.h (review of 2026-11-16, docs: .hw-local/mpc-ui-plans/robustness-review.md). Each test reproduces one finding of that review (both are fixed: the tests pass and guard the fix).
+// Robustness review of shell-mpc/q_router.h (review, docs: .hw-local/mpc-ui-plans/robustness-review.md). Each test reproduces one finding of that review (both are fixed: the tests pass and guard the fix).
 //   R1  after a group change the first write of a stepped Q proxy is measured from the host's last write for the OLD target (base_ is never set by a group report), so one detent jumps many steps
 //   R2  a group change (display thread) while the host writes a Q proxy (host thread): the router reads the slot's code several times, so the index of one group and the view mode of another get mixed
 //       and the write lands on a parameter the user did not mean with a value the view computed (a plain target gets a transpose-quantised value)

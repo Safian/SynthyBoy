@@ -1,4 +1,4 @@
-// SynthyBoy - engine tests: the Compressor's look-ahead limiter. CPU review item M1: no `% cap` library calls; CPU review item 1 (2026-11-26): the
+// SynthyBoy - engine tests: the Compressor's look-ahead limiter. CPU review item M1: no `% cap` library calls; CPU review item 1: the
 // minimum over the look-ahead is a monotone deque and the box filter a running sum in double. The old process () stays selectable (Limiter::reference / setReferenceLimiter); the two run in
 // step on random and special inputs, every look-ahead and capacity, block splits and parameter changes. The state of the min filter and the release (the required gain ring, the released gain
 // ring, the held input) is compared with memcmp (bit identical); the box filter gain, and with it the output, within 2e-6 relative (measured worst case printed; the sum is not bit identical).
@@ -397,7 +397,7 @@ TEST (compressor_reset_and_reprepare)
     CHECK (ok);
 }
 
-// CPU review item 2 (2026-11-26): Biquad::design computes the power of ten of the gain only for the types that use it, and the Compressor's low band (the all pass of the upper
+// CPU review item 2: Biquad::design computes the power of ten of the gain only for the types that use it, and the Compressor's low band (the all pass of the upper
 // crossover) is one all pass biquad instead of LP (f2)^2 + HP (f2)^2. The design change is bit identical (a local copy of the old design is compared); the all pass is not (bound below).
 namespace
 {

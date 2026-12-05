@@ -13,9 +13,14 @@
 set -u
 case "${1:-}" in -h|--help) sed -n '2,/^set -u/{/^set -u/!p;}' "$0"; exit 0 ;; esac
 if [ "${1:-}" = "--list" ]; then MPC_SDK=${MPC_SDK:-none}; else : "${MPC_SDK:?MPC_SDK must point at mpc-plugin-builder-sdk}"; fi
+accept_self=$(cd "$(dirname "$0")" && pwd -P)/$(basename "$0")
 cd "$(dirname "$0")/.." || exit 1
 build_root="/tmp/synthyboy-$(id -u)/$(pwd -P | cksum | cut -d' ' -f1)/accept"
 mkdir -p "$build_root" || exit 1
+# two runs in one checkout must not write the same trees: the script runs again under a lock on them (scripts/tree-lock.py; exit 75 when another run holds it); --list builds nothing
+if [ "${1:-}" != "--list" ] && [ -z "${SB_TREE_LOCKED:-}" ]; then
+    SB_TREE_LOCKED=1 exec python3 scripts/tree-lock.py "$build_root/.lock" -- sh "$accept_self" "$@"
+fi
 B=$build_root/build-mpc
 LOGD=$build_root/logs
 # the machine's heavy slots (scripts/slot-lib.sh)
@@ -268,7 +273,7 @@ for t in qlink_panel_host views_host gpu_backend_host display_host cell_plan_hos
     $B/${t}_asan > $B/$t-asan.log 2>&1 || { grep -E "^FAIL|ERROR|runtime error" $B/$t-asan.log | head; echo "ACCEPT FAIL: $t under AddressSanitizer / UBSan"; exit 1; }
     grep -qE "ERROR: AddressSanitizer|runtime error" $B/$t-asan.log && { grep -E "ERROR: AddressSanitizer|runtime error" $B/$t-asan.log | head -5; echo "ACCEPT FAIL: $t under AddressSanitizer / UBSan"; exit 1; }
 done
-# the four host tests of the pointer / pop-up work that had no sanitizer run (review of 2026-11-16): the setting file, the plane order, the key of the pop-up, the detector on the captured pictures
+# the four host tests of the pointer / pop-up work that had no sanitizer run (review): the setting file, the plane order, the key of the pop-up, the detector on the captured pictures
 for t in qlink_setting_host stacking_host panel_key_host; do
     c++ -std=c++17 -O1 -g -Wall -Wextra -Wpedantic -Werror -fsanitize=address,undefined -I shell-mpc/overlay -o $B/${t}_asan $OVSRC/$t.cpp || { echo "ACCEPT FAIL: $t asan build"; exit 1; }
     $B/${t}_asan > $B/$t-asan.log 2>&1 || { grep -E "^FAIL|ERROR|runtime error" $B/$t-asan.log | head; echo "ACCEPT FAIL: $t under AddressSanitizer / UBSan"; exit 1; }
