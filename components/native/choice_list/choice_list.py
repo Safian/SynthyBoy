@@ -503,6 +503,7 @@ def inpage_panel_instance(top=None, gated=True, gate_index=1):
         INPAGE_PANEL,
         {"version": 1, "handleName": "Data"},
         (0, -_size("choice_list.inpage_tab_top") if top is None else top, screen_w, screen_h),   # a tab starts 110 px below the screen top (page y = tab y + 110): the panel keeps the popup's screen coordinates
+        [("Data", h["open"])],   # an instance without a mapped Data stays hidden whatever its gate says (XL: the first probe skins showed no panel)
         show="Hide" if gated else "Show",
         gates=(f"IndexedEnabling/{gate_index}/2/{h['open']}",) if gated else (),
     )
