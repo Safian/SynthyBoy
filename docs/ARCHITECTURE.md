@@ -28,7 +28,7 @@ Items marked **(unverified)** are assumptions that must be checked before they a
 ```
 core/                  synthyboy_core   static lib, C++17, no OS API, no globals
   include/synthyboy/   Engine interface, ParamInfo, StateIO, Quality, events, EngineCaps, ContentStore (public API)
-  src/                 params (2637+ keys, see docs/params.json), state (JSON, versioned, v6), content section, content store, engine glue
+  src/                 params (the key table, see docs/params.json), state (JSON, versioned, v6), content section, content store, engine glue
   engine-own/          our engine (the only engine)
   tuning/              .scl / .kbm / .tun parsers, 128-key table, the MTS-ESP seam (ITuningSource; the library is not linked)
   formula/             wavetable formula compiler (bytecode) and frame renderer (grammar: formula/GRAMMAR.md)
@@ -78,7 +78,7 @@ Baseline: analog (Sallen-Key-style), dirty, ladder, digital SVF, diode, formant,
 
 A `Quality` struct (not a global) is passed to `Engine::prepare`/`setQuality`:
 
-| Parameter | High (desktop) | Medium (phone) | Low (MPC ARMv7) |
+| Parameter | High (MPC XL) | Medium (between) | Low (MPC Key 61, ARMv7) |
 |-----------|----------------|----------------|------------------|
 | Max voices | 32 | 16 | measured on device, start 8 |
 | Max unison voices per osc | 16 | 8 | 4 |
@@ -87,7 +87,7 @@ A `Quality` struct (not a global) is passed to `Engine::prepare`/`setQuality`:
 | Heavy FX (reverb, flanger) | all | all | reduced reverb quality |
 | Control rate | 1/16 sample | same | 1/32 |
 
-Numbers in the Low/Medium columns are **targets, not claims**: nothing is promised until measured on an MPC Key 61 and a mid-range phone (benchmark harness: `bench/` renders a fixed set of presets/notes for N seconds and prints real-time factor and worst block time). Presets store the *requested* settings; the tier only caps them, so a preset sounds the same shape on every device, just cheaper.
+Numbers in the Low/Medium columns are **targets, not claims**: nothing is promised until measured on an MPC Key 61 and an MPC XL (benchmark harness: `bench/` renders a fixed set of presets/notes for N seconds and prints real-time factor and worst block time). Presets store the *requested* settings; the tier only caps them, so a preset sounds the same shape on every device, just cheaper.
 
 ### 3.7 Real-time rules and tests
 
@@ -129,7 +129,7 @@ struct ParamInfo {
 };
 ```
 
-The table is our own design (`core/src/param_table.cpp`, 2637+ entries in state version 6; earlier state versions had 880 entries in v2 and 1484 in v3, unchanged in id, position and sound; constexpr, generated per group with macros; `docs/params.json` lists it). From it the build
+The table is our own design (`core/src/param_table.cpp`; constexpr, generated per group with macros; `docs/params.json` lists it). From it the build
 generates: the parameter list of the shell and the reference (`docs/params.json`, written by `synthyboy_paramdump`; CI checks that it is
 current). Display-name/value text functions live in the core, so a hardware knob
 and the plugin GUI show the same string.

@@ -14,9 +14,9 @@ constexpr int kMaxUnisonVoices = 16;
 
 enum class Tier
 {
-    low,    // MPC-class ARMv7
-    medium, // phone
-    high    // desktop
+    low,    // MPC Key 61 (ARMv7)
+    medium, // between the Key 61 and the XL
+    high    // MPC XL (AArch64)
 };
 
 enum class Interpolation : uint8_t

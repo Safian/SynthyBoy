@@ -1,7 +1,7 @@
 # engine-own
 
 The engine written for this project (original code, no earlier engine-derived content, clean-room process of `docs/ARCHITECTURE.md` 2.2): a wavetable-synth class
-subtractive wavetable synth behind `synthyboy::IEngine`. It is always built and the only engine of iOS builds. Its sources are the public
+subtractive wavetable synth behind `synthyboy::IEngine`. It is always built and is the only engine. Its sources are the public
 documents (`docs/engine-spec/*.md`, the manuals), DSP literature and black-box measurements through `IEngine`.
 
 ## Layout

@@ -6,7 +6,7 @@
 #   gen-content-pack.py [--out-root content] [--check] [--list] [--only <category>]...
 #
 # Writes two content packs (docs/ARCHITECTURE.md section 5) below the output root:
-#   factory-wavetables/   pack com.safian.synthyboy.factory-wavetables, kind "wavetables": <Category>/<slug>.flac (72 tables in the six categories Analog, Digital, Spectral, Vocal, Metallic, Noise; 16 bit
+#   factory-wavetables/   pack com.safian.synthyboy.factory-wavetables, kind "wavetables": <Category>/<slug>.flac (the tables of the six categories Analog, Digital, Spectral, Vocal, Metallic, Noise; 16 bit
 #                 mono FLAC, block size 2048, 2048 samples per frame, up to 256 frames: what core/engine-own/osc/content_set.cpp reads via parseWavetableWav: N * 2048 samples is a table of N frames;
 #                 ContentStore also reconstructs canonical 44-byte WAV bytes when a preset asks for <slug>.wav). Every table is a RECIPE
 #                 (content-src/wavetables/<Category>/<slug>.json, scripts/wavetable_lib.py); the manifest lists "category" and "title" per file. Add-on packs: content-src/addons/<dir>/ -> content-addons/<dir>/.
