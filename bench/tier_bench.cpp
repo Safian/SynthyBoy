@@ -61,8 +61,8 @@
 //   --no-aa MASK    switch the anti-aliasing changes OFF by their bits (core/include/synthyboy/aa_switch.h: 1 distortion ADAA, 2 warp ADAA, 4 BLEP, 8 BLAMP, 16 band limit,
 //                   32 library warp ADAA; 63 = all; decimal or 0x hex), before the engines are made. The cost of a stage is the median with --no-aa 0 minus the median with
 //                   --no-aa 63 in one binary.
-//   --no-sw MASK    switch engine savings OFF by their bits (core/include/synthyboy/measure_switch.h: 1 unison pitch ratios, 2 decimator runs, 4 Spectral prefetch, 8 shared decimation,
-//                   16 modulation memo, 32 mip level blend, 64 eager external spectra; 127 = all), before the engines are made: the A and B of a device A/B/A (a process per side).
+//   --no-sw MASK    switch engine savings OFF by their bits (core/include/synthyboy/measure_switch.h: 2 decimator runs, 8 shared decimation,
+//                   16 modulation memo, 32 mip level blend, 64 eager external spectra; 122 = all), before the engines are made: the A and B of a device A/B/A (a process per side).
 //   --all-presets   every .sbpreset below DIR instead of the default loads (the table of cost per preset per profile)
 //   --seconds S     measured audio per run (default 30; the first second of every run is played and not measured)
 //   --repeat N      run the whole list N times, one pass after the other (default 1). The summary then takes, per preset, the MEDIAN of the passes' 99th
@@ -1198,7 +1198,7 @@ int main (int argc, char** argv)
             const char* text = next();
             const unsigned long mask = std::strtoul (text, &end, 0);
             if (end == text || *end != '\0' || mask > static_cast<unsigned long> (synthyboy::measure::kAll))
-                usage ("--no-sw needs a mask 0 .. 127");
+                usage ("--no-sw needs a mask 0 .. 122");
             o.noSw = static_cast<uint32_t> (mask);
         }
         else if (a == "--no-aa")

@@ -12,14 +12,12 @@ namespace synthyboy::measure
 {
 enum Off : uint32_t
 {
-    kPitchRatios = 1,      // WtOsc::setPitchRatios (false): a double exp2 per unison voice instead of the kept ratios
     kDecimatorRuns = 2,    // WtOsc::setDecimatorRuns (false): the exact 4x decimator as sums per output
-    kSpectralPrefetch = 4, // SpectralVoice::setPrefetch (false): no early making of the next frame
     kSharedDecimator = 8,  // WtOsc::setSharedDecimator (false): a decimator per voice
     kModMemo = 16,         // ModValueMemo: every read of a modulated log law parameter calls modulatedValue ()
     kLevelBlend = 32,      // OscTick::blendLevels never set: the band limit levels of the table read switch instead of cross-fading
     kExtSpectra = 64,      // LibOsc: the spectrum of a Mask / Vocode source is computed at its refresh point, not when a frame reads it
-    kAll = 127
+    kAll = 122
 };
 
 inline std::atomic<uint32_t> gOff { 0 };
