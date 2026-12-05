@@ -10,7 +10,7 @@
 
 namespace sbtest
 {
-/** One engine under test. Tests that are meaningful for every engine loop over engineCases(); the numbers below are the
+/** One engine under test. engineCases() is the registry of the engines (the own engine today): the shared checks loop over it; the numbers below are the
     per-engine facts the shared checks need (measured, see docs/ARCHITECTURE.md 3.7). */
 struct EngineCase
 {

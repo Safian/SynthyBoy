@@ -79,10 +79,6 @@ struct ParamInfo
 constexpr size_t kMaxParams = 4096;
 static_assert (kMaxParams <= 65535, "table indices are stored as uint16_t");
 
-/** The table of state version 2 had 880 keys; the keys of version 3 (archived-doc) are appended after them, so the
-    first kNumKeysV2 table positions are the ones every older state, preset and engine knows. */
-constexpr size_t kNumKeysV2 = 880;
-
 /** Ids of the parameters the engines and tests address by name (== hashKey of the keys, see core/src/param_table.cpp). */
 constexpr uint32_t kParamMasterVolume   = hashKey ("master.volume");
 constexpr uint32_t kParamMasterPolyphony = hashKey ("master.polyphony");

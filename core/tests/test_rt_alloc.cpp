@@ -288,7 +288,7 @@ TEST (process_does_not_allocate_with_the_new_events_content_and_keys)
             // new keys: a few random ones per block, always the extremes of the new aux / option groups too
             for (int k = 0; k < 8; ++k)
             {
-                const size_t index = kNumKeysV2 + rng.u32() % (paramCount() - kNumKeysV2);
+                const size_t index = rng.u32() % paramCount();
                 const auto& info = paramTable()[index];
                 engine->setParam (info.id, info.min + static_cast<float> (rng.uniform()) * (info.max - info.min));
             }

@@ -198,9 +198,12 @@ EngineCapsMask warpTypeCaps (int v) noexcept
     return kCapWarpPdAm;
 }
 
+/** The first 28 modulation sources (LFOs, envelopes, velocity, key, the basic controllers) are in every engine: they need no capability bit. */
+constexpr int kSourcesWithoutCaps = 28;
+
 EngineCapsMask sourceCaps (int choice) noexcept
 {
-    if (choice <= kNumModSourcesV2)
+    if (choice <= kSourcesWithoutCaps)
         return kCapNone;
     if (choice <= 32)
         return kCapMacros58;
@@ -218,7 +221,7 @@ EngineCapsMask sourceCaps (int choice) noexcept
 
 EngineCapsMask requiredCaps (size_t paramIndex) noexcept
 {
-    if (paramIndex < kNumKeysV2 || paramIndex >= paramCount())
+    if (paramIndex >= paramCount())
         return kCapNone;
     return classify (paramTable()[paramIndex].key);
 }
@@ -294,7 +297,7 @@ EngineCapsMask requiredCapsForValue (size_t paramIndex, float plain) noexcept
 
 EngineCaps2Mask requiredCaps2 (size_t paramIndex) noexcept
 {
-    if (paramIndex < kNumKeysV2 || paramIndex >= paramCount())
+    if (paramIndex >= paramCount())
         return kCap2None;
     const char* key = paramTable()[paramIndex].key;
     if (startsWith (key, "mod") && std::strlen (key) > 6 && key[5] == '.')   // modNN.rise / fall / delay* (block B31)
