@@ -25,12 +25,6 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van). Eg
 
 ### Play
 
-- [ ] T-058 Key 61 + XL: a Playen forgasd a fizikai Q-Link 4-et (kompakt LFO RETRIG); kész, ha az érték végigmegy a hat módon mindkét eszközön.
-  - megjegyzés: 
-- [ ] T-159 Key 61 (XL jóváhagyással): ujjal próbáld ki a Playt: Osc Select, ROUTE, a 40/56 px érintési felületek, HZ|BPM|KEY, SMOOTH, SOURCE csonkolás, Q-keret/jelölő; kész, ha minden vezérlő az első érintésre reagál, és semmi más nem mozdul.
-  - megjegyzés: 
-- [ ] T-164 Key 61 + XL: forgasd a Play Q9-et, és fotózd le; kész, ha nincs odatévedt host-jelvény vagy keretátfedés.
-  - megjegyzés: 
 
 ### Osc
 
