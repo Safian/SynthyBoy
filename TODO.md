@@ -35,7 +35,6 @@ Ezt a szakaszt a 0.9-es verziótól kell elővenni.
 ### Host, gombok, Q-Linkek, szövegbevitel
 
 - [ ] T-030 A tartalom-undo változás (görbepont UNDO/REDO, a nyitott LFO / görbeszerkesztő modelljének újratöltése a Parameter 4082 után) arm32 és aarch64 fordítása és `accept.sh`-ja pusholás előtt hátravan; a viselkedést a `content_undo_curves_host` és a `content_undo_ring_host` fedi, a hoston való viselkedésére nincs forrás. Kész, ha az arm32 / aarch64 fordítás és az `accept.sh` zöld.
-- [ ] T-184 A 16 Q-Link gomb OLED neve, célja és az LFO SMOOTH Q4/Q5 az XL-en: a nevek a `Q-Links.json` és `effGetParamName` útján jönnek (SDK `ui-reference.md` 8, `host-contract.md`), a kód ezt a q_router tesztekkel követi (`q_router_host`, `q_router_review_host`); arra, mit mutat az XL OLED ismeretlen vagy odatévedt indexnél, nincs forrás (`open-mpc-qlinks.md` 5. szakasz). Kész, ha forrás vagy az owner szava eldönti, kell-e a vizsgálat.
 - [ ] T-188 A fizikai VOLUME Q-Link a master hangerőt ugrás nélkül mozgatja: a `master.volume` az 1. host paraméter (host index 0), a host a 0. paramétert minden prepare-nél 1.0-ra majd vissza állítja (SDK `host-contract.md` 7. lépés, Open MPC `NOTES.md`), amit a kód a `synthyboy_mpc.cpp` "parameter 0 toggle" ágában visszatartja; arra, hogy a VOLUME Q-Link melyik host paramétert hajtja, nincs forrás. Kész, ha forrás vagy az owner szava eldönti.
 - [ ] T-192 Key 61: futtass 2-4 SynthyBoy sávot együtt; kész, ha nincs Spectral indítási tüske, a 4. sáv belefér a RAM-ba, és a pluginlista görgetése nem omlik össze.
   - megjegyzés: 
