@@ -59,20 +59,6 @@ void burstPatch (IEngine& e, int wavetable = 1)
     set (e, "env1.release", 5);
 }
 
-std::vector<float> sq10ms (const std::vector<float>& x)
-{
-    const size_t w = static_cast<size_t> (kSr * 0.01);
-    std::vector<float> e;
-    for (size_t i = 0; i + w <= x.size(); i += w)
-    {
-        double s = 0.0;
-        for (size_t k = 0; k < w; ++k)
-            s += static_cast<double> (x[i + k]) * x[i + k];
-        e.push_back (static_cast<float> (10.0 * std::log10 (std::max (s, 1.0e-30))));
-    }
-    return e;
-}
-
 double rt60 (const std::vector<float>& x, size_t from)
 {
     // Schroeder backward integration; RT60 from the -5 .. -35 dB part (x2)
@@ -105,21 +91,21 @@ double rt60 (const std::vector<float>& x, size_t from)
 
 namespace
 {
-struct R3Row { int decay; int size; int type; double peak, w01, w025, w05, w1, w2, rt; };
-// document 06, 9.5: the highest 10 ms window, the windows 0.1 / 0.25 / 0.5 / 1 / 2 s after the note on, the RT60
+struct R3Row { int decay; int size; int type; double rt; };
+// document 06, 9.5: the RT60 of the six reverb types
 const R3Row kR3[] = {
-    { 500, 100, 0, -8.5, -20.2, -36.9, -59.9, -103, -182, 0.61 }, { 500, 100, 1, -11.6, -17.9, -18.7, -19.6, -43.2, -84.3, 1.28 },
-    { 500, 100, 2, -11.8, -89.6, -38.4, -69.1, -128, -200, 0.75 }, { 500, 100, 3, -13.4, -29.0, -21.8, -45.5, -110, -200, 0.58 },
-    { 500, 100, 4, -12.9, -21.7, -39.3, -65.5, -132, -200, 0.59 }, { 500, 100, 5, -16.9, -22.3, -44.2, -68.5, -130, -200, 0.55 },
-    { 500, 50, 0, -8.6, -20.2, -26.4, -43.4, -77.2, -130, 0.93 }, { 500, 50, 1, -8.7, -13.0, -26.9, -58.8, -86.9, -156, 0.44 },
-    { 500, 50, 2, -11.8, -16.9, -31.1, -64.7, -122, -200, 0.53 }, { 500, 50, 3, -11.6, -14.9, -34.1, -66.7, -120, -200, 0.52 },
-    { 500, 50, 4, -12.8, -21.1, -29.5, -62.6, -124, -200, 0.51 }, { 500, 50, 5, -12.6, -18.4, -33.9, -63.4, -119, -200, 0.50 },
-    { 1000, 100, 0, -8.5, -20.2, -32.9, -43.8, -64.3, -115, 1.19 }, { 1000, 100, 1, -11.6, -17.9, -18.7, -19.6, -43.2, -82.6, 1.28 },
-    { 1000, 100, 2, -11.8, -89.6, -26.5, -42.5, -72.3, -131, 1.05 }, { 1000, 100, 3, -13.6, -29.0, -22.0, -31.2, -65.0, -126, 0.99 },
-    { 1000, 100, 4, -12.9, -17.8, -27.4, -38.1, -75.0, -131, 1.00 }, { 1000, 100, 5, -15.5, -17.5, -29.5, -41.2, -72.0, -130, 1.00 },
-    { 2000, 50, 0, -8.8, -17.5, -15.6, -21.9, -34.8, -48.7, 3.19 }, { 2000, 50, 1, -8.7, -13.0, -23.9, -29.4, -40.2, -63.1, 2.17 },
-    { 2000, 50, 2, -10.5, -11.5, -12.3, -24.8, -37.1, -71.0, 2.01 }, { 2000, 50, 3, -9.9, -12.8, -17.0, -30.3, -37.1, -69.0, 1.94 },
-    { 2000, 50, 4, -7.6, -15.2, -10.8, -21.0, -40.1, -67.1, 1.99 }, { 2000, 50, 5, -7.2, -12.3, -14.5, -20.8, -37.6, -69.6, 2.01 },
+    { 500, 100, 0, 0.61 }, { 500, 100, 1, 1.28 },
+    { 500, 100, 2, 0.75 }, { 500, 100, 3, 0.58 },
+    { 500, 100, 4, 0.59 }, { 500, 100, 5, 0.55 },
+    { 500, 50, 0, 0.93 }, { 500, 50, 1, 0.44 },
+    { 500, 50, 2, 0.53 }, { 500, 50, 3, 0.52 },
+    { 500, 50, 4, 0.51 }, { 500, 50, 5, 0.50 },
+    { 1000, 100, 0, 1.19 }, { 1000, 100, 1, 1.28 },
+    { 1000, 100, 2, 1.05 }, { 1000, 100, 3, 0.99 },
+    { 1000, 100, 4, 1.00 }, { 1000, 100, 5, 1.00 },
+    { 2000, 50, 0, 3.19 }, { 2000, 50, 1, 2.17 },
+    { 2000, 50, 2, 2.01 }, { 2000, 50, 3, 1.94 },
+    { 2000, 50, 4, 1.99 }, { 2000, 50, 5, 2.01 },
 };
 
 std::vector<float> reverbBurst (int decay, int size, int type, bool on = true, std::vector<float>* rawOut = nullptr)
@@ -152,15 +138,8 @@ std::vector<float> reverbBurst (int decay, int size, int type, bool on = true, s
 }
 } // namespace
 
-TEST (fx_reverb_levels_and_tails_of_the_six_types)
+TEST (fx_reverb_tails_of_the_six_types)
 {
-    const auto dry = reverbBurst (500, 50, 0, false);
-    const auto dryW = sq10ms (dry);
-    double dryPeak = -1000;
-    for (float v : dryW)
-        dryPeak = std::max (dryPeak, static_cast<double> (v));
-    if (verbose())
-        std::printf ("    dry burst peak %.1f dB (spec +11.4)\n", dryPeak);
     // quick run: every 3rd row of the table; SB_TEST_FULL=1: all rows
     const int rowStride = sbtest::quickScaled ("own_fx reverb levels and tails, every Nth row", 1, 3, 400);
     int rowIndex = 0;
@@ -170,20 +149,9 @@ TEST (fx_reverb_levels_and_tails_of_the_six_types)
             continue;
         std::vector<float> raw;
         reverbBurst (row.decay, row.size, row.type, true, &raw);
-        const auto w = sq10ms (raw);
-        size_t pk = 0;
-        for (size_t i = 0; i < w.size(); ++i)
-            if (w[i] > w[pk])
-                pk = i;
-        auto at = [&] (double s) { const size_t i = static_cast<size_t> ((0.1 + s) / 0.01); return i < w.size() ? static_cast<double> (w[i]) : -300.0; };
-        // our dry burst against the one of the document: the table is shifted by the same amount; and the live engine-vital is 8.3 dB hotter than the absolute numbers of the table
-        // (every type, every setting; measured on the former engine with tools/own-oracle/fx_oracle.cpp, which is no longer in the tree, and recorded in the deleted QUESTIONS.md row 14: UNSOURCED-PIN): the own engine follows the table with that offset
-        const double rel = dryPeak - 11.4 + 8.3;
         const double rt = rt60 (raw, static_cast<size_t> (0.1 * kSr));
         if (verbose())
-            std::printf ("    d%4d s%3d t%d: peak %6.1f @%.2f (%6.1f)  +.1 %6.1f (%6.1f)  +.25 %6.1f (%6.1f)  +.5 %6.1f (%6.1f)  +1 %6.1f (%6.1f)  rt60 %.2f (%.2f)\n", row.decay, row.size, row.type,
-                        w[pk] - rel, pk * 0.01, row.peak, at (0.1) - rel, row.w01, at (0.25) - rel, row.w025, at (0.5) - rel, row.w05, at (1.0) - rel, row.w1, rt, row.rt);
-        CHECK (std::fabs (w[pk] - rel - row.peak) < 2.5);
+            std::printf ("    d%4d s%3d t%d: rt60 %.2f (%.2f)\n", row.decay, row.size, row.type, rt, row.rt);
         if (rt > 0.0)
             CHECK (rt > row.rt * 0.7 && rt < row.rt * 1.35);
     }

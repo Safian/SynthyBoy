@@ -186,7 +186,6 @@ Tests of 2 s or more (seconds; "alone, full" is the time of the coverage as it w
 | synthyboy_test_threads | 3.5 | 3.1 | same | Passed |
 | synthyboy_fuzz_smoke | 3.4 | 3.0 | same | Passed |
 | synthyboy_test_own_alias_baseline | 3.3 | 3.4 | same | Passed |
-| synthyboy_test_own_diode_probe | 3.2 | 3.1 | same | Passed |
 | synthyboy_test_own_profile | 3.0 | 3.1 | same | Passed |
 | synthyboy_test_own_wt_osc_shared_decim | 2.7 | 2.9 | same | Passed |
 | synthyboy_test_spectral_add_harmonics | 2.8 | 2.8 | same | Passed |
