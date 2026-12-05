@@ -148,8 +148,8 @@ public:
     void setReference (bool on) noexcept { reference_ = on; }
     /** Tests and measurements: off = tier low reads both morph cycles also where the weight of the new one is exactly 1 (the bit identical form; on, the default, is within 3 * 2^-24 of the sample, see render ()). */
     void setLowMorphSingleCycle (bool on) noexcept { lowMorphSingle_ = on; }
-    /** Tests only: off = switching tick.wt switches tables immediately at the period boundary without a control-period crossfade. */
-    void setTableCrossfade (bool on) noexcept { tableCrossfade_ = on; }
+    /** Tests only: the length of the crossfade of a table switch in samples, a multiple of kControlPeriod (default kTableSwitchFadeSamples); 0 = the tables switch at the period boundary without a crossfade. */
+    void setTableFadeSamples (int samples) noexcept { tableFadeSamples_ = std::max (0, samples / kControlPeriod) * kControlPeriod; }
     /** Tests only: off = every unison voice of the oversampled (warped) path runs its own decimator, the code before the shared decimation (docs/dsp-knowledge/antialiasing.md). */
     void setSharedDecimator (bool on) noexcept { sharedDecimator_ = on; }
     /** Tests and measurements only: 0 = a voice whose gain ramps inside the call keeps its own decimator (the form before the second step), 1 = the product (ramping
@@ -524,7 +524,9 @@ public:
     void update (const OscTick& t, double sampleRate, Rng& rng) noexcept
     {
         flushPending();
-        wtFadeOld = nullptr;
+        // a running table crossfade goes on by one control period, also when the tick is the one of the period before
+        if (wtFadeOld != nullptr && (wtFadePos += kControlPeriod) >= tableFadeSamples_)
+            wtFadeOld = nullptr;
         const Wavetable* const prevWt = tick.wt;
         const bool prevAudible = havePrev && lastT.active && lastT.level > 0.0f;
         prevCount = curCount;
@@ -548,11 +550,31 @@ public:
         haveLast = true;
         silentPitchValid = true;
         tick = t;
-        if (tableCrossfade_ && prevAudible && !t.jump && t.active && t.level > 0.0f && prevWt != nullptr && t.wt != nullptr && prevWt != t.wt)
+        if (t.jump || !t.active || !(t.level > 0.0f) || t.wt == nullptr)
+            wtFadeOld = nullptr;
+        else if (tableFadeSamples_ > 0 && prevAudible && prevWt != nullptr && prevWt != t.wt)
         {
+            // A table switch: the old table stays where each lane read it (prevFrameOf is the position at the end of the period before; a stepped table: the frame it was on) and is
+            // crossfaded into the new one over tableFadeSamples_. (A switch that comes while a crossfade runs starts a new one from the table that was coming in: SynthEngine hands the
+            // voices no second switch before the first one is over, see tableSwitchHold.)
             wtFadeOld = prevWt;
+            wtFadePos = 0;
+            const int oldFrames = prevWt->numFrames();
             for (int i = 0; i < kMaxVoices; ++i)
-                wtFadeOldFrameIdx[i] = frameIdx[i];
+            {
+                float pos = 0.0f;
+                if (oldFrames >= 2)
+                {
+                    if (t.smooth)
+                        pos = prevFrameOf[i] * static_cast<float> (oldFrames - 1);
+                    else
+                    {
+                        const int fallbackOld = std::min (static_cast<int> (prevFrameOf[i] * static_cast<float> (oldFrames - 1) + 1.0e-3f), oldFrames - 1);
+                        pos = static_cast<float> (std::clamp (frameIdx[i] < 0 ? fallbackOld : frameIdx[i], 0, oldFrames - 1));
+                    }
+                }
+                wtFadeOldPos[i] = pos;
+            }
         }
         for (int s = 0; s < 2; ++s)
         {
@@ -1476,20 +1498,13 @@ public:
                 };
                 if (wtFadeOld != nullptr && wtFadeOld->numFrames() > 0 && wtFadeOld->numKeys() > 0)
                 {
-                    // Table switch crossfade over kControlPeriod: blend old table cycle(s) -> new table cycle(s) at the same phase.
+                    // Table switch crossfade over tableFadeSamples_ (this period is the part wtFadePos .. wtFadePos + kControlPeriod of it): the old table's cycle(s), at the frame the lane
+                    // had at the switch, into the new table's cycle(s) at the same phase. The new table is read at the frame of this period's end.
                     const Wavetable& wtOld = *wtFadeOld;
                     const int oldFrames = wtOld.numFrames();
-                    float oldPos = 0.0f;
-                    if (oldFrames >= 2)
-                    {
-                        if (tick.smooth)
-                            oldPos = prevFrameOf[v] * static_cast<float> (oldFrames - 1);
-                        else
-                        {
-                            const int fallbackOld = std::min (static_cast<int> (prevFrameOf[v] * static_cast<float> (oldFrames - 1) + 1.0e-3f), oldFrames - 1);
-                            oldPos = static_cast<float> (std::clamp (wtFadeOldFrameIdx[v] < 0 ? fallbackOld : wtFadeOldFrameIdx[v], 0, oldFrames - 1));
-                        }
-                    }
+                    const float oldPos = oldFrames >= 2 ? std::clamp (wtFadeOldPos[v], 0.0f, static_cast<float> (oldFrames - 1)) : 0.0f;
+                    const float fadeScale = 1.0f / static_cast<float> (tableFadeSamples_);
+                    const float fadeW0 = static_cast<float> (wtFadePos + t0) * fadeScale, fadeW1 = static_cast<float> (wtFadePos + t0 + n) * fadeScale;
                     float newPos = 0.0f;
                     int fnewStep = 0;
                     if (frames >= 2)
@@ -1519,8 +1534,6 @@ public:
                         {
                             cA16 = wtOld.cycle (k0, level);
                             cB16 = wt.cycle (k1, level);
-                            wB0 = tStart;
-                            wB1 = tEnd;
                         }
                         else
                         {
@@ -1530,8 +1543,6 @@ public:
                             multi.scaleOld = scaleOld;
                             multi.scaleNew = scaleNew;
                             multi.scale = scaleNew;
-                            wB0 = tStart;
-                            wB1 = tEnd;
                         }
                     }
                     else if (oldExact)
@@ -1545,8 +1556,6 @@ public:
                         multi.scaleOld = scaleOld;
                         multi.scaleNew = scaleNew;
                         multi.scale = scaleNew;
-                        wB0 = tStart;
-                        wB1 = tEnd;
                     }
                     else if (newExact)
                     {
@@ -1559,8 +1568,6 @@ public:
                         multi.scaleOld = scaleOld;
                         multi.scaleNew = scaleNew;
                         multi.scale = scaleNew;
-                        wB0 = tStart;
-                        wB1 = tEnd;
                     }
                     else
                     {
@@ -1574,9 +1581,9 @@ public:
                         multi.scaleOld = scaleOld;
                         multi.scaleNew = scaleNew;
                         multi.scale = scaleNew;
-                        wB0 = tStart;
-                        wB1 = tEnd;
                     }
+                    wB0 = fadeW0;   // every form above: the weight of the new table over this chunk
+                    wB1 = fadeW1;
                     if (!tick.smooth && frames >= 2 && t0 + n >= kControlPeriod)
                         frameIdx[v] = fnewStep;
                 }
@@ -2962,10 +2969,11 @@ private:
     uint8_t sharedDecimatorRamps_ = 1;           // setSharedDecimatorRamps (): tests only
     bool decimatorRuns_ = true;                  // setDecimatorRuns (): tests and measurements only
     bool lowMorphSingle_ = true;                 // setLowMorphSingleCycle (): tier low reads one cycle where the weight of the new one is 1
-    bool tableCrossfade_ = true;                 // setTableCrossfade (): crossfades old -> new table over kControlPeriod on table switch
+    int tableFadeSamples_ = kTableSwitchFadeSamples; // setTableFadeSamples (): the length of the crossfade old -> new table of a table switch
     bool simpleFast_ = true;                     // WP-3 fast path (setSimpleFast)
-    const Wavetable* wtFadeOld = nullptr;        // previous table while crossfading over the control period of a table switch
-    int wtFadeOldFrameIdx[kMaxVoices] = {};      // frame index held on wtFadeOld before the switch
+    const Wavetable* wtFadeOld = nullptr;        // the previous table while the crossfade of a table switch runs
+    int wtFadePos = 0;                           // samples of that crossfade done at the start of the current control period
+    float wtFadeOldPos[kMaxVoices] = {};         // the frame position each lane had on wtFadeOld at the switch (it stays there for the crossfade)
     int morphAge = 0, morphGroups = 1;
     uint64_t step3Reads_ = 0, step4Reads_ = 0, simpleCalls_ = 0, nonSimpleCalls_ = 0;
     uint32_t morphStagger = 0;                   // setMorphStagger ()

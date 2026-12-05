@@ -771,6 +771,7 @@ void SynthEngine::applyPresetBoundary() noexcept
     lastControlSnapEpoch = 0xFFFFFFFFu;
     prevGTouched = false;
     controlPos = 0;
+    tableSwitchHold = 0;   // no voice is left that crossfades: the tables and the content of the new state are taken in this block
     snapMasterGain = true;
     ++baseEpoch;   // what a voice derived from the parameters (and kept after its note ended) is derived again: a note starts as on a fresh engine
     presetFading = false;
@@ -1372,6 +1373,7 @@ void SynthEngine::reset()
     for (auto& x : chokeCounter)
         x = 0;
     controlPos = 0;
+    tableSwitchHold = 0;
     numPressed = 0;
     haveLastNote = false;
     for (int m = 0; m < 8; ++m)
@@ -2413,23 +2415,34 @@ void SynthEngine::process (const Event* events, int numEvents, float* left, floa
         globals.maxUnison = mu;
     }
     // pin the content set this block reads (hazard slots: the message thread frees a set only when it is neither current nor pinned; a fixed number of steps, see announceContent)
-    globals.content = holdState ? contentHeld : announceContent();
+    // While the crossfade of a table switch may run in a voice (tableSwitchHold) the tables and the content stay as they are: the voices get the next switch when this one is over, and the
+    // set the old table belongs to stays pinned until then.
+    const bool switchOpen = tableSwitchHold > 0;
+    globals.content = holdState || switchOpen ? contentHeld : announceContent();
+    bool tablesMoved = false;
     for (int o = 0; o < 4; ++o)
         switchKeySnap[o] = switchKeyAtomic[o].load (std::memory_order_relaxed);
     globals.switchKey = switchKeySnap;
-    // The built-in table of each oscillator for this block, from the same snapshot of the parameters the voices read: the table the choice names when it is built, else the one the oscillator had
-    // (never a substitute); the finished table is handed over by the bank's atomic pointer, so a voice sees an index and a table that belong together or the previous pair.
-    for (int o = 0; o < 4; ++o)
-    {
-        const int idx = wtParamIdx[o];
-        if (idx < 0)
-            continue;
-        const int choice = std::clamp (static_cast<int> (base[static_cast<size_t> (idx)] + 0.5f), 0, kNumWavetableChoices - 1);
-        if (choice == kWavetablePresetTable)
-            continue;   // the user table of the content: the voice reads it itself
-        if (const Wavetable* w = builtinWavetableIfReady (choice))
+    // The table of each oscillator for this block, from the same snapshot of the parameters the voices read: the built-in table the choice names when it is built, else the one the oscillator had
+    // (never a substitute; the finished table is handed over by the bank's atomic pointer, so a voice sees an index and a table that belong together or the previous pair), or the user table of
+    // the content (null without one: the voice plays the saw).
+    if (! switchOpen)
+        for (int o = 0; o < 4; ++o)
+        {
+            const int idx = wtParamIdx[o];
+            if (idx < 0)
+                continue;
+            const int choice = std::clamp (static_cast<int> (base[static_cast<size_t> (idx)] + 0.5f), 0, kNumWavetableChoices - 1);
+            const Wavetable* w = wtHeld[o];
+            if (choice == kWavetablePresetTable)
+                w = contentHeld != nullptr ? contentHeld->userTable[o].get() : nullptr;
+            else if (const Wavetable* built = builtinWavetableIfReady (choice))
+                w = built;
+            tablesMoved = tablesMoved || w != wtHeld[o];
             wtHeld[o] = w;
-    }
+        }
+    if (tablesMoved && activeMask != 0)   // (no voice: nothing crossfades, a note that starts now starts on the new table)
+        tableSwitchHold = kTableSwitchFadeSamples + kControlPeriod;   // the voices take the switch at their next control period start, their crossfade ends kTableSwitchFadeSamples later
     globals.wtResolved = wtHeld;
     globals.userSpecSlot = userSpecSlot;
     globals.lazySpectra = lazyBank;
@@ -3068,8 +3081,9 @@ void SynthEngine::process (const Event* events, int numEvents, float* left, floa
             for (int i = 0; i < n; ++i)
                 left[pos + i] = 0.5f * (left[pos + i] + monoRight[i]);
         controlPos = (controlPos + n) % kControlPeriod;
-        if (controlPos == 0)
-            contentHold[contentHeldSlot ^ 1].store (nullptr, std::memory_order_release);
+        tableSwitchHold = std::max (0, tableSwitchHold - n);
+        if (controlPos == 0 && tableSwitchHold == 0)
+            contentHold[contentHeldSlot ^ 1].store (nullptr, std::memory_order_release);   // no crossfade reads the set of before any more
         pos = end;
     }
     if (blockClipped)

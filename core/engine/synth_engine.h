@@ -326,7 +326,8 @@ private:
     int filterStyleParamIdx[2] = { -1, -1 };
     int userSpecSlot[4] = { -1, -1, -1, -1 };         // background builder slots for userTable[0..3] spectra
     bool lazyBank = false;                              // prepare () took a share of the background builder (stopped in the destructor)
-    const Wavetable* wtHeld[4] = { nullptr, nullptr, nullptr, nullptr };   // audio thread: the table each oscillator plays now (the new one when it is ready, else the one it had)
+    const Wavetable* wtHeld[4] = { nullptr, nullptr, nullptr, nullptr };   // audio thread: the table each oscillator plays now (a built-in one: the new one when it is ready, else the one it had; the preset table: the user table of the content)
+    int tableSwitchHold = 0;   // audio thread: samples until the crossfade of the last table switch is over in every voice; until then wtHeld and the content set stay (one switch at a time)
     unsigned wavetableMaskOfParams() const noexcept;   // bit (1 << choice) for every built-in table the current values of those keys name
     unsigned spectralOscMask() const noexcept;         // bit (1 << o) for osc 1..4 currently set to kOscTypeSpectral
     unsigned spectralOscMaskOf (const float* plain, size_t count) const noexcept;   // the same for the plain values of a state that is not applied yet

@@ -1481,8 +1481,12 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
         else
         {
             const int wtChoice = op.wtChoice;
-            // audio thread: the engine resolved the table of this block (the chosen one when built, else the one the oscillator had: never a substitute)
-            t.wt = wtChoice == kWavetablePresetTable ? (cs != nullptr ? cs->userTable[o].get() : nullptr) : (g.wtResolved != nullptr ? g.wtResolved[o] : builtinWavetableIfReady (wtChoice));
+            // audio thread: the engine resolved the table of this block (a built-in choice: the chosen one when built, else the one the oscillator had, never a substitute; the preset table: the
+            // user table of the content) and hands over one table switch at a time (SynthEngine::tableSwitchHold); without an engine the voice looks the choice up itself
+            if (g.wtResolved != nullptr)
+                t.wt = g.wtResolved[o];
+            else
+                t.wt = wtChoice == kWavetablePresetTable ? (cs != nullptr ? cs->userTable[o].get() : nullptr) : builtinWavetableIfReady (wtChoice);
             if (t.wt == nullptr)
                 t.wt = builtinWavetableIfReady (kWavetableSaw); // the preset table needs its content (a missing file: the saw): the original meaning of the fallback
             // ---- pitch: the coarse term of the pitch mode and the Ratio source
