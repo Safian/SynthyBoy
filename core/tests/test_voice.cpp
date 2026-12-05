@@ -173,10 +173,10 @@ TEST (voice_mpe_member_channel_bend)
     CHECK (std::fabs (freqOf (o3.left, 8000) - 880.0) < 1.5);
 }
 
-TEST (voice_mpe_axes_drive_macros_and_modwheel)
+TEST (voice_mpe_axes_drive_macros_only_when_enabled)
 {
     // Y (slide) to macro 1 and the matrix macro1 -> level: the level follows the note expression
-    auto render = [&] (int mode, float y)
+    auto render = [&] (bool mpe, int mode, float y)
     {
         auto e = make();
         sinePatch (*e);
@@ -184,13 +184,39 @@ TEST (voice_mpe_axes_drive_macros_and_modwheel)
         set (*e, "mod01.source", srcChoice ("macro1"));
         set (*e, "mod01.destination", dstChoice ("osc1.level"));
         set (*e, "mod01.amount", -50);
+        set (*e, "master.mpe.on", mpe ? 1.0f : 0.0f);
         set (*e, "master.mpe.xyz_macro", static_cast<float> (mode));
         const auto o = run (*e, { sbtest::noteOn (0, 69, 1.0f, 1), expression (0.05, 69, Event::Brightness, y, 1) }, 0.5);
         return ampOf (o.left, 12000, 4800);
     };
-    const double off = render (0, 1.0f), on = render (2, 1.0f), on0 = render (2, 0.0f);
+    const double off = render (false, 2, 1.0f), on = render (true, 2, 1.0f), on0 = render (true, 2, 0.0f);
     CHECK (std::fabs (off - on0) < 0.02 * off + 1.0e-4); // the axis at 0 equals the knob at 0
     CHECK (on < 0.8 * off);                             // the axis at 1 is macro 1 = 100 %: -50 % amount lowers the level
+}
+
+TEST (voice_mpe_off_releases_axis_overrides)
+{
+    for (const char* source : { "macro1", "mod_wheel" })
+    {
+        auto e = make();
+        sinePatch (*e);
+        set (*e, "osc1.level", 50);
+        set (*e, "mod01.source", srcChoice (source));
+        set (*e, "mod01.destination", dstChoice ("osc1.level"));
+        set (*e, "mod01.amount", -40);
+        set (*e, "master.mpe.xyz_macro", 2);
+        set (*e, "master.mpe.y_modwheel", 1);
+        set (*e, "master.mpe.on", 1);
+        Event wheel = expression (0.01, 69, Event::Brightness, 0.25f, 1);
+        wheel.type = Event::ModWheel;
+        const auto initial = run (*e, { sbtest::noteOn (0, 69, 1.0f, 1), wheel }, 0.35);
+        const auto mapped = run (*e, { expression (0, 69, Event::Brightness, 1, 1) }, 0.35);
+        set (*e, "master.mpe.on", 0);
+        const auto restored = run (*e, { expression (0, 69, Event::Brightness, 1, 1) }, 0.35);
+        const double before = ampOf (initial.left, 9600, 4800);
+        CHECK (ampOf (mapped.left, 9600, 4800) < 0.8 * before);
+        CHECK (std::fabs (ampOf (restored.left, 9600, 4800) - before) < 0.02 * before + 1.0e-4);
+    }
 }
 
 // ------------------------------------------------------------------------------------------------------------------------------------

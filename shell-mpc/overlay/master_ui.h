@@ -1,6 +1,6 @@
 // SynthyBoy Master page as BINDING DATA (the C++ layer has no UI elements). Every control of both sides (MAIN: OUTPUT, PITCH, VOICES, GLIDE; TUNING & MPE: SCALE, TUNING, MPE) is a native cell of the
 // host skin (components/native, scripts/native_master); this page holds the parameter rows (id, engine key, kind, range, format, Q slot), the nine Q groups as a table of row indices, the rectangles of the native cells (master_native_layout.h),
-// the rules that hide what does not apply (BEND DOWN while LINK is on, MPE BEND / BEND TO X while MPE is off, PAD % while PAD PRESS is off), the native bridge (view, output meters, the scale root). The page draws nothing: the meter is the engine's own master peak, the voice bar the number of sounding voices, the glide curve a film strip of the skin. Pure: no OS headers, no threads of its own.
+// the rules that hide what does not apply (BEND DOWN while LINK is on, MPE-dependent Q targets while MPE is off, PAD % while PAD PRESS is off), the native bridge (view, output meters, the scale root). The page draws nothing: the meter is the engine's own master peak, the voice bar the number of sounding voices, the glide curve a film strip of the skin. Pure: no OS headers, no threads of its own.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #pragma once
@@ -145,7 +145,7 @@ public:
             if (root >= 0 && params_[kRowScaleKey] >= 0)
                 uibind::writePlain (inst, params_[kRowScaleKey], static_cast<float> (root));
         }
-        // what does not apply is hidden (not dimmed): BEND DOWN while LINK is on, MPE BEND and BEND TO X while MPE is off
+        // what does not apply is hidden (not dimmed): BEND DOWN while LINK is on, MPE-dependent Q targets while MPE is off
         bendLinked_ = readOn (inst, kRowBendLink);
         mpeOn_ = readOn (inst, kRowMpeOn);
         clip_ = inst.pollMasterClip (nowMs);
@@ -415,7 +415,8 @@ public:
     /** True if the control of row `id` does not apply now and is hidden. */
     bool hidden (int id) const noexcept
     {
-        return (id == kBendDown && bendLinked_) || ((id == kMpeBend || id == kMpeBendToX) && ! mpeOn_) || (id == kPadAmount && ! padOn_);
+        const bool requiresMpe = id >= kMpeBend && id <= kMpeYBipolar;
+        return (id == kBendDown && bendLinked_) || (requiresMpe && ! mpeOn_) || (id == kPadAmount && ! padOn_);
     }
     const int* qTargets() const noexcept { return qSlots_.data(); }
     int qSlotCount() const noexcept { return QRouter::kCount; }
