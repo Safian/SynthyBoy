@@ -1,6 +1,6 @@
 // SynthyBoy - MPC overlay: the user shapes of the LFO editor on the card. The files `<name>.lfoshape.json` in `SynthyBoy/LFO Shapes/` below each of the places the instance offers for the player's own files (the same
 // roots as the user wavetables, `IInstanceView::wavetableSources` userRoots: the SD card, the USB drives, the plugin's own `Content` folder), in the format of the core (`synthyboy::serializeLfoShapeFile`:
-// {"format":"synthyboy-lfo-shape","version":1,"name":..,"smooth":..,"points":[{"x","y","power"}]}), which the desktop and every other client of the core read. Two optional keys are added: "loop_point" (the point the loop
+// {"format":"synthyboy-lfo-shape","version":1,"name":..,"smooth":..,"points":[{"x","y","power"}]}), which every client of the core reads. Two optional keys are added: "loop_point" (the point the loop
 // marker sits on, as the content state stores it) and "point_mod" (the modulation of the points, an array of {"point":index,"target":"time"|"level"|"curve","source":"<the id of the mod matrix, e.g. lfo2>","amount":-1..1};
 // the source is the stable text key of `synthyboy::modSourceTable`, never the number). The parser of the core skips keys it does not know (it reads the root object by key), so the files stay readable there; `version`
 // stays 1 (the keys are optional: a file without them loads as it always did, a reader that does not know them ignores them). An entry with an unknown source, target or amount, or a point index outside the shape, is

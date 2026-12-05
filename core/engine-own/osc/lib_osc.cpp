@@ -59,9 +59,6 @@ const float* extHannWindow() noexcept
     return table.w;
 }
 
-std::atomic<bool> gLegacyCaches { false };
-std::atomic<uint64_t> gExternalSpectra { 0 };
-bool legacyCaches() noexcept { return gLegacyCaches.load (std::memory_order_relaxed); }
 
 /** d[k] += a[k] * lerp (g0, g1, (t0 + k + 1) * invP) for k < n (n <= kControlPeriod): the lane mix of a library player into the slot. With NEON (the ARM builds) four samples at a time, the same operations in
     every lane (simd.h: separate multiply and add), so the same bits; elsewhere the scalar loop as it always was. */
@@ -98,17 +95,12 @@ void panLaw (float p, float& l, float& r) noexcept
 }
 } // namespace
 
-void LibOsc::setLegacyCachesForTest (bool on) noexcept { gLegacyCaches.store (on, std::memory_order_relaxed); }
-uint64_t LibOsc::externalSpectraForTest() noexcept { return gExternalSpectra.load (std::memory_order_relaxed); }
-std::atomic<uint64_t> gExternalSpectraLeftBehind { 0 };
-uint64_t LibOsc::externalSpectraLeftBehindForTest() noexcept { return gExternalSpectraLeftBehind.load (std::memory_order_relaxed); }
 
 /** The magnitude spectrum of external source `e` as of its refresh point: the Hann windowed 2048 samples the ring held then. The refresh point lies extSamples[e] samples
     back; the samples the ring has lost since are the kept ones (render ()), so the window is the one a transform at the refresh point itself would have read. */
 void LibOsc::computeExternalSpectrum (int e) noexcept
 {
     extStale[e] = false;
-    gExternalSpectra.fetch_add (1, std::memory_order_relaxed);
     const float* hann = extHannWindow();
     const int kept = extSamples[e];
     const int pos0 = (ringPos - kept) & 2047;
@@ -133,7 +125,7 @@ void LibOsc::computeExternalSpectrum (int e) noexcept
 
 float LibOsc::ratioOf (Unison& un) const noexcept
 {
-    if (! (un.semis == un.ratioSemis) || legacyCaches())
+    if (! (un.semis == un.ratioSemis))
     {
         un.ratio = semitonesToRatio (un.semis);
         un.ratioSemis = un.semis;
@@ -441,7 +433,7 @@ void LibOsc::update (const OscTick& t, const LibParams& p, const ContentSet* con
             {
  auto cachedXyPow = [&] (int key, float (*fn) (float)) noexcept -> float
  {
- if (! cache_.xyPow || cache_.xyPowKey != key || ! (cache_.xyPowY == y) || legacyCaches())
+ if (! cache_.xyPow || cache_.xyPowKey != key || ! (cache_.xyPowY == y))
  {
  cache_.xyPowVal = fn (y);
  cache_.xyPowKey = key;
@@ -477,7 +469,7 @@ void LibOsc::update (const OscTick& t, const LibParams& p, const ContentSet* con
                     case 5: w[lk_pMix] = 100.0f * y; break;
  case 6: case 7:
  {
- if (! cache_.xyPow || cache_.xyPowKey != 106 || ! (cache_.xyPowY == y) || legacyCaches())
+ if (! cache_.xyPow || cache_.xyPowKey != 106 || ! (cache_.xyPowY == y))
  {
  cache_.xyPowVal = 20.0f * std::pow (1000.0f, y);
  cache_.xyPowKey = 106;
@@ -540,7 +532,7 @@ void LibOsc::update (const OscTick& t, const LibParams& p, const ContentSet* con
     // ---- unison
     const int maxU = std::min (maxUnison_, type == kOscTypeSpectral ? kSpecU : kMaxU);
     U = std::clamp (tick.voices, 1, maxU);
-    if (! cache_.pan || ! (tick.pan == cache_.panIn) || ! (tick.panRight == cache_.panRightIn) || legacyCaches())
+    if (! cache_.pan || ! (tick.pan == cache_.panIn) || ! (tick.panRight == cache_.panRightIn))
     {
         float panL2, panR2;
         panLaw (tick.pan, cache_.panL, panL2);
@@ -574,7 +566,7 @@ void LibOsc::update (const OscTick& t, const LibParams& p, const ContentSet* con
     if (type != kOscTypeMultisample && v[lk_sNormalize] >= 0.5f && haveSample)
         gNorm *= smp->data.normalizeGain();
     // (tt depends on U only: the detune curve and the spread pan of the lanes are made again only when U or their key changes)
-    if (! cache_.shape || cache_.shapeU != U || ! (cache_.shapeCurve == tick.curve) || legacyCaches())
+    if (! cache_.shape || cache_.shapeU != U || ! (cache_.shapeCurve == tick.curve))
     {
         for (int u = 0; u < U; ++u)
             cache_.shape_[u] = (tt[u] < 0.0f ? -1.0f : 1.0f) * powerShape (std::fabs (tt[u]), tick.curve);
@@ -582,7 +574,7 @@ void LibOsc::update (const OscTick& t, const LibParams& p, const ContentSet* con
         cache_.shapeCurve = tick.curve;
         cache_.shape = true;
     }
-    if (! cache_.spread || cache_.spreadU != U || ! (cache_.spreadIn == tick.spread) || legacyCaches())
+    if (! cache_.spread || cache_.spreadU != U || ! (cache_.spreadIn == tick.spread))
     {
         for (int u = 0; u < U; ++u)
             panLaw (tt[u] * clamp01 (tick.spread), cache_.spreadL[u], cache_.spreadR[u]);
@@ -682,7 +674,7 @@ void LibOsc::update (const OscTick& t, const LibParams& p, const ContentSet* con
  float scanKt = 1.0f;
  if (v[lk_gScanKeytrack] >= 0.5f)
  {
- if (! cache_.scanKey || ! (cache_.scanKeySemis == lp.noteSemis) || legacyCaches())
+ if (! cache_.scanKey || ! (cache_.scanKeySemis == lp.noteSemis))
  {
  cache_.scanKeyRatio = semitonesToRatio (lp.noteSemis - 60.0f);
  cache_.scanKeySemis = lp.noteSemis;
@@ -743,7 +735,7 @@ void LibOsc::update (const OscTick& t, const LibParams& p, const ContentSet* con
  float scanKt = 1.0f;
  if (v[lk_pScanKeytrack] >= 0.5f)
  {
- if (! cache_.scanKey || ! (cache_.scanKeySemis == lp.noteSemis) || legacyCaches())
+ if (! cache_.scanKey || ! (cache_.scanKeySemis == lp.noteSemis))
  {
  cache_.scanKeyRatio = semitonesToRatio (lp.noteSemis - 60.0f);
  cache_.scanKeySemis = lp.noteSemis;
@@ -782,8 +774,6 @@ void LibOsc::update (const OscTick& t, const LibParams& p, const ContentSet* con
                     extValid[e] = true;
                     extSamples[e] = 0;
                     extStale[e] = true;
-                    if (legacyCaches())
-                        computeExternalSpectrum (e);   // (tests: at the refresh point, as before)
                 }
             }
         s.gain = 1.0f;
@@ -1173,7 +1163,7 @@ void LibOsc::renderType (int type, int t0, int n, float* L, float* R, const floa
             }
             else if (applyPointwise && w == kWarpQuantize)
             {
-                const float levels = legacyCaches () ? std::exp2 (1.0f + 14.0f * (1.0f - a) * (1.0f - a) * (1.0f - a)) : quantizeLevels[s];
+                const float levels = quantizeLevels[s];
                 if (libWarpAa)
                     y = warpadaa::stepQuantize (postAa[u][ch][s], y, levels);
                 else
@@ -1329,7 +1319,6 @@ void LibOsc::render (int t0, int n, float* L, float* R, const float* const* cros
                     // more than kExtKeep samples back: update () was not called in between) the spectrum is computed now
                     if (extSamples[e] + n > kExtKeep)
                     {
-                        gExternalSpectraLeftBehind.fetch_add (1, std::memory_order_relaxed);
                         computeExternalSpectrum (e);
                     }
                     else

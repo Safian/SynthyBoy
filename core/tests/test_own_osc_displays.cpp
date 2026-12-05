@@ -17,7 +17,6 @@
 #include "synthyboy/osc_cycle.h"
 #include "synthyboy/state.h"
 #include "synthyboy/user_content.h"
-#include "synthyboy/wave_convert.h"
 #include "test_runner.h"
 #include "test_util.h"
 #include "../engine-own/osc/content_set.h"

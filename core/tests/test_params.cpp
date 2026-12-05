@@ -462,7 +462,6 @@ TEST (format_g9_known_values)
     }
 }
 
-#ifndef _WIN32 // older Windows C runtimes round exact ties away from zero in printf; the reference must be exact
 TEST (format_matches_printf_on_random_floats)
 {
     sbtest::Rng rng (7);
@@ -503,7 +502,6 @@ TEST (format_matches_printf_on_random_floats)
     }
     CHECK_EQ (mismatches, 0L);
 }
-#endif
 
 TEST (parse_matches_strtod)
 {

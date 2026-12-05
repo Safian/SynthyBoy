@@ -296,7 +296,6 @@ def selector_definition(
     icon=None,
     title="Data",
     name=None,
-    stepper=False,
     arrows=False,
     neutral=False,
     frame_name="Selector face",
@@ -340,7 +339,7 @@ def selector_definition(
         height = _style_size('selector.selector_definition.height')
         if slot_height == _style_size('height.medium'):
             height = slot_height
-    elif slot_height == _style_size('selector.selector_definition.geometry') and not neutral and not stepper and not arrows and not neighbors and not steps:
+    elif slot_height == _style_size('selector.selector_definition.geometry') and not neutral and not arrows and not neighbors and not steps:
         height = _style_size('selector.selector_definition.height')
     else:
         height = _style_size('selector.selector_definition.height.offset2')
@@ -352,7 +351,7 @@ def selector_definition(
 
     navigable = bool(neighbors or steps)
 
-    plain = not (frame or play_face or icon or name or caption_text or stepper or arrows or navigable or neutral)
+    plain = not (frame or play_face or icon or name or caption_text or arrows or navigable or neutral)
     if plain:
         # Keep the caller's navigation, focus and any explicit typography overrides.
         label_name = "Title" if title == "Data" else title
@@ -380,13 +379,13 @@ def selector_definition(
         arrow_col = _style_rgb("selector.neutral.border") if neutral else _style_color("text.muted")
 
         # The face is the dropdown component's box (shared gradient, control.look); only the arrows are drawn here.
-        base = render_dropdown_face(width, height, chevron=not (stepper or arrows or navigable), inset=0, neutral=neutral,
+        base = render_dropdown_face(width, height, chevron=not (arrows or navigable), inset=0, neutral=neutral,
                                     radius=_style_size('radius.control'))
         face = Image.new("RGBA", (width * scale, height * scale))
         pen = ImageDraw.Draw(face)
 
         mid_y = height * scale // 2
-        if stepper or arrows:
+        if arrows:
             # Left chevron <
             x_l = _style_size('selector.selector_definition.x.l') * scale
             pen.line(((x_l + _style_size('selector.selector_definition.line') * scale, mid_y - _style_size('selector.selector_definition.line.offset1') * scale),
@@ -399,18 +398,10 @@ def selector_definition(
                       (x_r + _style_size('selector.selector_definition.line') * scale, mid_y),
                       (x_r - _style_size('selector.selector_definition.line') * scale, mid_y + _style_size('selector.selector_definition.line.offset4') * scale)),
                      fill=arrow_col, width=_style_size('stroke.icon') * scale)
-            if stepper and not arrows:
-                x_v = (width - _style_size('selector.selector_definition.x.v')) * scale
-                pen.line(((x_v - _style_size('selector.selector_definition.line.offset5') * scale, mid_y - _style_size('selector.selector_definition.line.offset6') * scale),
-                          (x_v, mid_y + _style_size('selector.selector_definition.line') * scale),
-                          (x_v + _style_size('selector.selector_definition.line.offset7') * scale, mid_y - _style_size('selector.selector_definition.line.offset8') * scale)),
-                         fill=arrow_col, width=_style_size('stroke.icon') * scale)
 
         if filename is None:
             tag = ""
-            if stepper:
-                tag += "_stepper"
-            elif arrows:
+            if arrows:
                 tag += "_arrows"
             if neutral:
                 tag += "_neutral"
@@ -432,12 +423,12 @@ def selector_definition(
     elif icon:
         decorations.append(_image_component("Selector icon", icon, (_style_size('selector.selector_definition._image_component'), top + (height - _style_size('selector.selector_definition._image_component.offset3')) // 2, _style_size('selector.selector_definition._image_component.offset1'), _style_size('selector.selector_definition._image_component.offset2'))))
         left = _style_size('selector.selector_definition.left')
-    elif stepper or arrows:
+    elif arrows:
         left = _style_size('selector.selector_definition.left.offset3')
     else:
         left = _style_size('selector.selector_definition.left.offset4')
 
-    text_width = width - left - (left if navigable else (_style_size('selector.selector_definition.text.width') if stepper or arrows else _style_size('selector.selector_definition.text.width.offset1')))
+    text_width = width - left - (left if navigable else (_style_size('selector.selector_definition.text.width') if arrows else _style_size('selector.selector_definition.text.width.offset1')))
     title_label = "Title" if play_face or title == "Data" else title
     definition = build_choice_definition(
         template, popup, (0, 0, width, slot_height),
@@ -479,13 +470,13 @@ FILTER_CHAIN_STATES = (
     # id, Filter 1 on, Filter 2 on, picture, caption (shown in the HTML, never in the picture)
     ("f1-on-f2-off", True, False, "filter-selector-f1-on-f2-off.png", "F1 be, F2 ki"),
     ("both-on", True, True, "filter-selector-both-on.png", "F1 be, F2 be"),
-    ("both-off", False, False, "filter-selector-both-off.png", "Mindkét szűrő ki"),
+    ("both-off", False, False, "filter-selector-both-off.png", "Both filters off"),
     ("f1-off-f2-on", False, True, "filter-selector-f1-off-f2-on.png", "F1 ki, F2 be"),
 )
 
 FILTER_ROUTE_STATES = (
-    ("route-on", True, "Filter 1", "filter-selector-route-150x40.png", "Aktív útvonal (Filter 1)"),
-    ("route-off", False, "Filter 1", "filter-selector-route-150x40-off.png", "Kikapcsolt oszcillátor"),
+    ("route-on", True, "Filter 1", "filter-selector-route-150x40.png", "Active route (Filter 1)"),
+    ("route-off", False, "Filter 1", "filter-selector-route-150x40-off.png", "Oscillator off"),
 )
 
 
@@ -711,7 +702,7 @@ def render_selector_face(width, height, *, name=None, value="Sine", ellipsis=Fal
         return result
 
 
-DROPDOWN_PLACEMENTS = ("none", "above", "inside")
+DROPDOWN_PLACEMENTS = ("none", "above")
 DROPDOWN_ALIGNS = ("center", "left")
 # The label above a dropdown has the dial-caption style of the Label component (font, text.caption, upper case).
 DROPDOWN_LABEL_FONT = "pan.sub_dial_definition.style.font.height"
@@ -726,17 +717,14 @@ def render_dropdown_variant(width, height, value, *, label=None, placement="none
 
     placement: "none"   value only, no label (the old Play-panel look when align is "center");
                "above"  `label` outside and above the box, left-aligned with the box, in the Label dial-caption style;
-               "inside" `label` as the small caption in the box (the catalogue's MODEL look, value left).
-    align:     "center" or "left" value; with "inside" the recipe's own left value is kept.
+    align:     "center" or "left" value.
     The "above" picture is taller than the box by the label line and one gap.field. A value that does not fit is
     left-aligned and cut with an ellipsis; it ends selector.dropdown.chevron_gap before the chevron lane.
     """
     if placement not in DROPDOWN_PLACEMENTS or align not in DROPDOWN_ALIGNS:
         raise ValueError(f"placement must be one of {DROPDOWN_PLACEMENTS} and align one of {DROPDOWN_ALIGNS}")
     if (placement == "none") == bool(label):
-        raise ValueError("a label is given exactly when the placement is above or inside")
-    if placement == "inside":
-        return render_selector_face(width, height, name=label, value=value, label_height=_style_size("font.button"))
+        raise ValueError("a label is given exactly when the placement is above")
     justification = {"left": "left verticallyCentred", "center": "horizontallyCentred verticallyCentred"}[align]
     size = f"selector.dropdown.size.{height}"
     try:

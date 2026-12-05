@@ -319,7 +319,7 @@ def fx_panel_samples(entry):
 
 def catalog_sections(entry):
     samples = fx_panel_samples(entry)
-    return [{"heading": "FX effektpanel váz és elemek", "images": [
+    return [{"heading": "FX effect panel frame and parts", "images": [
         {"presentation": "sample", "file": s["file"], "alt": s["alt"], "caption": s["caption"]}
         for s in samples]}]
 

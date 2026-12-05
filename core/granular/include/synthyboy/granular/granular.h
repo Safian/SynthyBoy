@@ -101,13 +101,6 @@ public:
     /** Tests: false runs the kernel with its scalar form only (the vector form, four samples of a grain at a time on ARM with NEON, gives the same bits). */
     void setVectorKernels (bool on) noexcept { vectors_ = on; }
 
-    /** Tests only: reset() as it was before (the `active` flag of all grains written on every call). */
-    void setLegacyReset (bool on) noexcept { legacyReset_ = on; }
-    /** Tests only: the output stage runs the scalar form (as before SP10) instead of the NEON form. */
-    void setLegacyOutput (bool on) noexcept { legacyOutput_ = on; }
-    /** Tests only: the scanning head advances with the two divisions and the loop bounds of every sample (as before GR1) instead of constants made once per call. */
-    void setLegacyHead (bool on) noexcept { legacyHead_ = on; }
-
     bool isActive() const noexcept { return active_; }
     int activeGrains() const noexcept;
     double playhead() const noexcept { return head_; }
@@ -134,7 +127,6 @@ private:
     /** Renders the playing grains of the block into left / right (added). Returns true if any grain was playing. The kernel and the reference loop give the same bits. */
     bool renderGrains (const GrainParams& p, float* left, float* right, int numFrames, const float* rateMod) noexcept;
     bool renderGrainsReference (const GrainParams& p, float* left, float* right, int numFrames, const float* rateMod) noexcept;
-    void advanceHead (const GrainParams& p) noexcept;
     /** What advanceHead needs of `p` that does not change during a call of process (the divisions, the loop bounds, the sign of the step). */
     struct HeadStep
     {
@@ -149,9 +141,6 @@ private:
     double sampleRate_ = 44100.0;
     bool reference_ = false;
     bool vectors_ = true;
-    bool legacyReset_ = false;
-    bool legacyOutput_ = false;
-    bool legacyHead_ = false;
     bool grainsLive_ = false;   // a grain may be active (set by spawn, cleared by reset): reset has nothing to clear while it is false
     bool active_ = false, released_ = false, headDone_ = false;
     double head_ = 0.0;         // play head, fraction of the file

@@ -21,11 +21,8 @@ add_library(synthyboy_core STATIC
     src/user_content.cpp
     src/wavetable_file.cpp
     src/wavetable_catalogue.cpp
-    src/user_library.cpp
-    src/library_items.cpp
     src/shell_features.cpp
     src/preferences.cpp
-    src/offline_render.cpp
     src/filter_response.cpp
     src/lfo_display.cpp
     src/env_display.cpp
@@ -60,11 +57,7 @@ endif()
 target_compile_features(synthyboy_core PUBLIC cxx_std_17)
 set_target_properties(synthyboy_core PROPERTIES POSITION_INDEPENDENT_CODE ON CXX_EXTENSIONS OFF)
 
-if(MSVC)
-    target_compile_options(synthyboy_core PRIVATE /W4)
-else()
-    target_compile_options(synthyboy_core PRIVATE -Wall -Wextra -Wpedantic -ffp-contract=off)
-endif()
+target_compile_options(synthyboy_core PRIVATE -Wall -Wextra -Wpedantic -ffp-contract=off)
 
 if(SYNTHYBOY_BUILD_TESTS)
     include("${PROJECT_SOURCE_DIR}/core/tests/register_test.cmake")
@@ -93,7 +86,7 @@ add_subdirectory(sample-osc)
 add_subdirectory(granular)
 add_subdirectory(spectral)
 add_subdirectory(multisample)
-# the user content library decodes WAV files with the sample oscillator's reader (also in the own-engine-only build)
+# the user content library decodes WAV files with the sample oscillator's reader
 target_link_libraries(synthyboy_core PUBLIC synthyboy_sampleosc synthyboy_granular synthyboy_spectral synthyboy_multisample)
 # the own engine runs Hyper/Dimension and Utility of fx-extra-a and Bode and Convolve of fx-extra-b in its effect chain
 target_link_libraries(synthyboy_core PUBLIC synthyboy_fx_extra_a synthyboy_fx_extra_b)

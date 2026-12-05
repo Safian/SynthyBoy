@@ -42,8 +42,7 @@ DEVICE_PLUGIN_PATHS = {
 }
 
 # Our content folders, in the order the files are numbered, and the category word in the file name.
-# The names are the folder names for now; the owner may want finer groups (Reese, ...): change the
-# right-hand side only, nothing else depends on it.
+# The names are the folder names; a finer grouping changes the right-hand side only, nothing else depends on it.
 CATEGORIES = [
     ("Bass", "Bass"),
     ("FX", "FX"),

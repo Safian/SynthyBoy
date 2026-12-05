@@ -17,10 +17,6 @@ target_include_directories(synthyboy_test_shapes PRIVATE
     "${PROJECT_SOURCE_DIR}/core/tests")
 
 set_target_properties(synthyboy_test_shapes PROPERTIES CXX_EXTENSIONS OFF)
-if(MSVC)
-    target_compile_options(synthyboy_test_shapes PRIVATE /W4)
-else()
-    target_compile_options(synthyboy_test_shapes PRIVATE -Wall -Wextra -Wpedantic)
-endif()
+target_compile_options(synthyboy_test_shapes PRIVATE -Wall -Wextra -Wpedantic)
 
 add_test(NAME synthyboy_test_shapes COMMAND synthyboy_test_shapes)

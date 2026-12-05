@@ -207,7 +207,7 @@ void GranularVoice::reset() noexcept
 {
     active_ = false;
     sample_ = nullptr;
-    if (! grainsLive_ && ! legacyReset_)
+    if (! grainsLive_)
         return;   // no grain was spawned since the last reset: every `active` is false already
     for (Grain& g : grains_)
         g.active = false;
@@ -355,49 +355,6 @@ void GranularVoice::spawn (const GrainParams& p, int delay, int age, double head
     g.mip = mipFor (*sample_, std::fabs (g.inc));
     g.active = true;
     grainsLive_ = true;
-}
-
-void GranularVoice::advanceHead (const GrainParams& p) noexcept
-{
-    if (headDone_)
-        return;
-    const double fileSeconds = static_cast<double> (sample_->numFrames) / sample_->sampleRate;
-    double step = static_cast<double> (p.scanSpeed) / (fileSeconds * sampleRate_);
-    const double lo = std::min (p.regionLo, p.regionHi), hi = std::max (p.regionLo, p.regionHi);
-
-    const bool looping = p.loopMode != LoopMode::none && ! (p.loopMode == LoopMode::tailed && released_);
-    if (! looping)
-    {
-        head_ += step;
-        if (head_ >= hi && step > 0.0) { head_ = hi; headDone_ = true; }
-        else if (head_ <= lo && step < 0.0) { head_ = lo; headDone_ = true; }
-        return;
-    }
-    if (p.loopHi < p.loopLo)
-        step = -step;
-    if (p.loopMode == LoopMode::reverse)
-        step = -step;
-    if (p.loopMode == LoopMode::pingPong)
-        step *= static_cast<double> (headDirection_);
-    const double l0 = std::max (lo, std::min (static_cast<double> (p.loopLo), static_cast<double> (p.loopHi)));
-    const double l1 = std::min (hi, std::max (static_cast<double> (p.loopLo), static_cast<double> (p.loopHi)));
-    head_ += step;
-    if (l1 - l0 < 1.0e-6)
-    {
-        head_ = l0;
-        return;
-    }
-    if (p.loopMode == LoopMode::pingPong)
-    {
-        if (head_ >= l1) { head_ = l1 - (head_ - l1); headDirection_ = -headDirection_; }
-        else if (head_ <= l0) { head_ = l0 + (l0 - head_); headDirection_ = -headDirection_; }
-        head_ = std::max (l0, std::min (l1, head_));
-        return;
-    }
-    if (step > 0.0 && head_ >= l1)
-        head_ = l0 + std::fmod (head_ - l1, l1 - l0);
-    else if (step < 0.0 && head_ <= l0)
-        head_ = l1 - std::fmod (l0 - head_, l1 - l0);
 }
 
 GranularVoice::HeadStep GranularVoice::headStep (const GrainParams& p) const noexcept
@@ -1126,8 +1083,6 @@ void GranularVoice::process (const GrainParams& p, float* left, float* right, in
         {
             if (p.manual)
                 head_ = std::min (p.regionLo, p.regionHi) + std::fabs (static_cast<double> (p.regionHi) - static_cast<double> (p.regionLo)) * clamp01 (p.position);
-            else if (legacyHead_)
-                advanceHead (p);
             else
                 advanceHead (p, hs);
             if (headDone_ && ! p.manual)
@@ -1149,8 +1104,8 @@ void GranularVoice::process (const GrainParams& p, float* left, float* right, in
 
     if (any)
     {
-        clampFinite (left, numFrames, ! legacyOutput_ && SB_GRAIN_NEON != 0);
-        clampFinite (right, numFrames, ! legacyOutput_ && SB_GRAIN_NEON != 0);
+        clampFinite (left, numFrames, SB_GRAIN_NEON != 0);
+        clampFinite (right, numFrames, SB_GRAIN_NEON != 0);
     }
     if (! any && headDone_ && ! p.manual)
         active_ = false;

@@ -6,11 +6,7 @@
 add_executable(synthyboy_filter_response filter_response_tool.cpp)
 target_link_libraries(synthyboy_filter_response PRIVATE synthyboy_core)
 set_target_properties(synthyboy_filter_response PROPERTIES CXX_EXTENSIONS OFF)
-if(MSVC)
-    target_compile_options(synthyboy_filter_response PRIVATE /W4)
-else()
-    target_compile_options(synthyboy_filter_response PRIVATE -Wall -Wextra -Wpedantic)
-endif()
+target_compile_options(synthyboy_filter_response PRIVATE -Wall -Wextra -Wpedantic)
 
 # the curve of a factory preset: every line of the output is checked (point count, finite numbers, the axis from 20 Hz to 20 kHz)
 set(SB_FR_PRESET "${PROJECT_SOURCE_DIR}/content/presets/Bass/warm_analog_bass.sbpreset")

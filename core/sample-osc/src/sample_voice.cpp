@@ -931,7 +931,7 @@ void SampleVoice::renderBlockT (float* outLeft, float* outRight, int numFrames, 
     {
         if (sample_->numMipLevels > 1 && baseRatio > 1.0)
         {
-            if (! (baseRatio == cachedLogKey_) || legacyCaches_)
+            if (! (baseRatio == cachedLogKey_))
             {
                 cachedLog_ = std::log2 (baseRatio);
                 cachedLogKey_ = baseRatio;
@@ -947,7 +947,7 @@ void SampleVoice::renderBlockT (float* outLeft, float* outRight, int numFrames, 
         : 0.0;
 
     const float pan = std::max (-1.0f, std::min (1.0f, params_.pan + unisonPan_));
-    if (! (pan == cachedPanKey_) || legacyCaches_)
+    if (! (pan == cachedPanKey_))
     {
         const float theta = (pan + 1.0f) * static_cast<float> (kPi * 0.25);
         cachedGainL_ = std::cos (theta);

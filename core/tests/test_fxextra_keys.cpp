@@ -91,7 +91,7 @@ TEST (b17_choice_lists_and_names)
                                   "Zero-Square", "Asym", "Rectify", "X-Shaper", "X-Shaper (Asym)" };
     for (size_t i = 0; i < 14; ++i)
         CHECK (std::strcmp (choiceName (type, i), names[i]) == 0);
-    CHECK_EQ (kNumLegacyDistortionTypes, 6);
+    CHECK_EQ (kNumBaseDistortionTypes, 6);
     // classic wavetable synth manual p.166: the delay mode Tap->Delay is appended to the modern wavetable synth styles
     CHECK_EQ (choiceCount (byKey ("delay.style")), static_cast<size_t> (5));
     CHECK (std::strcmp (choiceName (byKey ("delay.style"), 4), "Tap->Delay") == 0);

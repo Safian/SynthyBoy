@@ -19,13 +19,9 @@ target_include_directories(synthyboy_fx_extra_a
 target_compile_features(synthyboy_fx_extra_a PUBLIC cxx_std_17)
 set_target_properties(synthyboy_fx_extra_a PROPERTIES POSITION_INDEPENDENT_CODE ON CXX_EXTENSIONS OFF)
 
-if(MSVC)
-    target_compile_options(synthyboy_fx_extra_a PRIVATE /W4)
-else()
-    target_compile_options(synthyboy_fx_extra_a PRIVATE -Wall -Wextra -Wpedantic -ffp-contract=off
-        $<$<COMPILE_LANGUAGE:CXX>:-fno-exceptions>
-        $<$<COMPILE_LANGUAGE:CXX>:-fno-rtti>)
-endif()
+target_compile_options(synthyboy_fx_extra_a PRIVATE -Wall -Wextra -Wpedantic -ffp-contract=off
+    $<$<COMPILE_LANGUAGE:CXX>:-fno-exceptions>
+    $<$<COMPILE_LANGUAGE:CXX>:-fno-rtti>)
 
 if(SYNTHYBOY_BUILD_TESTS)
     add_executable(synthyboy_test_fx_extra_a
@@ -39,10 +35,6 @@ if(SYNTHYBOY_BUILD_TESTS)
         "${CMAKE_CURRENT_SOURCE_DIR}/include"
     )
     set_target_properties(synthyboy_test_fx_extra_a PROPERTIES CXX_EXTENSIONS OFF)
-    if(MSVC)
-        target_compile_options(synthyboy_test_fx_extra_a PRIVATE /W4)
-    else()
-        target_compile_options(synthyboy_test_fx_extra_a PRIVATE -Wall -Wextra -Wpedantic -ffp-contract=off)
-    endif()
+    target_compile_options(synthyboy_test_fx_extra_a PRIVATE -Wall -Wextra -Wpedantic -ffp-contract=off)
     add_test(NAME synthyboy_test_fx_extra_a COMMAND synthyboy_test_fx_extra_a)
 endif()

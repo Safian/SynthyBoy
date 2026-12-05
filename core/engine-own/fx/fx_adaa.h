@@ -17,8 +17,6 @@
 // A law function called with a constant type (Distortion::run<T>) must fold its switches: forced inline where the compiler supports it.
 #if defined (__GNUC__) || defined (__clang__)
  #define SB_ADAA_INLINE inline __attribute__ ((always_inline))
-#elif defined (_MSC_VER)
- #define SB_ADAA_INLINE __forceinline
 #else
  #define SB_ADAA_INLINE inline
 #endif

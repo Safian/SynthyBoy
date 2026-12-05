@@ -15,10 +15,8 @@
 #include <string>
 #include <vector>
 
-#if ! defined(_WIN32)
  #include <dirent.h>
  #include <sys/resource.h>
-#endif
 
 #include "perf/perf_io.h"
 
@@ -98,7 +96,6 @@ struct Rusage
 inline Rusage readRusage()
 {
     Rusage r;
-#if ! defined(_WIN32)
  #if defined(__linux__) && defined(RUSAGE_THREAD)
     const int who = RUSAGE_THREAD;
  #else
@@ -113,7 +110,6 @@ inline Rusage readRusage()
         r.nvcsw = static_cast<long> (u.ru_nvcsw);
         r.nivcsw = static_cast<long> (u.ru_nivcsw);
     }
-#endif
     return r;
 }
 
@@ -121,7 +117,6 @@ inline Rusage readRusage()
 inline double maxThermalC()
 {
     double best = std::numeric_limits<double>::quiet_NaN();
-#if ! defined(_WIN32)
     if (DIR* d = opendir ("/sys/class/thermal"))
     {
         while (const dirent* e = readdir (d))
@@ -134,7 +129,6 @@ inline double maxThermalC()
         }
         closedir (d);
     }
-#endif
     return best;
 }
 

@@ -2,7 +2,7 @@
   "version": 1,
   "approved": true,
   "order": 60,
-  "title": "Natív név–érték mező",
+  "title": "Native name-value field",
   "sections": [
     {
       "images": [
@@ -10,13 +10,13 @@
           "presentation": "sample",
           "caption": "Sub · OCT",
           "file": "catalog-name-value-40.png",
-          "alt": "Natív név–érték mező {size:height.intermediate} px"
+          "alt": "Native name-value field {size:height.intermediate} px"
         },
         {
           "presentation": "sample",
-          "caption": "Osc · TUNE (a felirat a mező felett)",
+          "caption": "Osc · TUNE (the label above the field)",
           "file": "catalog-name-value-caption-above.png",
-          "alt": "Natív név–érték mező, a felirat a mező felett balra"
+          "alt": "Native name-value field, the label above the field on the left"
         }
       ]
     }

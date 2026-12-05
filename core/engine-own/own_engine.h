@@ -117,7 +117,6 @@ public:
     bool copyReadout (LiveValues& out) const noexcept override;
     void requestMeters() noexcept override { meterHold.store (kMeterHoldBlocks, std::memory_order_relaxed); }
     void silence() noexcept override;
-    void setUltraRender (bool on) noexcept override { ultraRender.store (on, std::memory_order_relaxed); }
     bool takeClipFlag() noexcept override { return clipFlag.exchange (false, std::memory_order_relaxed); }
     // Both masks live in ONE atomic (mute bits 0..9, solo bits 16..25): a load that replaces them (setMixerMasks) is one store, so the audio thread can never run a block on a mix of the old
     // mute and the new solo mask (with two atomics that was one 32-frame block of a wrong mix at every load that changed both).
@@ -249,7 +248,6 @@ private:
     std::atomic<bool> spectralStartCacheOn { false }; // Quality::spectralStartCache: copied to the Spectral scratch at a control period start
     std::atomic<int> spectralStartBudget { 0 };  // Quality::spectralStartBudgetUs: 0 = spectral::kStartBudgetUs; read with spectralStartOn
     std::atomic<uint32_t> economyMask { 0 }; // the economy groups in force (Quality::economy, EconomyFlags); read at the start of every block
-    std::atomic<bool> ultraRender { false };
     std::atomic<float> liveSampleHead[4];         // the read head of the sample oscillators (the voice that is heard), -1 = none
     std::atomic<float> liveVoicePos[4][LiveValues::kReadVoices];   // the read positions of the newest voices (newest first), -1 = none
     std::atomic<int> liveNumGrains[4];

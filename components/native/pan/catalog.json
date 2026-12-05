@@ -15,17 +15,17 @@
     "variants": [
       {
         "id": "normal",
-        "label": "Normál",
+        "label": "Normal",
         "diameter": "dial.diameter",
         "file": "pan-dial-normal.png",
-        "alt": "Pan, normál méret: minimum, közép, maximum"
+        "alt": "Pan, normal size: minimum, centre, maximum"
       },
       {
         "id": "compact",
         "label": "Kompakt",
         "diameter": "dial.compact.diameter",
         "file": "pan-dial-compact.png",
-        "alt": "Pan, kompakt méret: minimum, közép, maximum"
+        "alt": "Pan, compact size: minimum, centre, maximum"
       }
     ],
     "state_images": [
@@ -34,21 +34,21 @@
         "label": "Minimum",
         "state": 0.0,
         "file": "pan-dial-min.png",
-        "alt": "Pan, minimum állapot, szöveg nélkül"
+        "alt": "Pan, minimum state, without text"
       },
       {
         "id": "mid",
-        "label": "Közép",
+        "label": "Centre",
         "state": 0.5,
         "file": "pan-dial-mid.png",
-        "alt": "Pan, közép állapot, szöveg nélkül"
+        "alt": "Pan, centre state, without text"
       },
       {
         "id": "max",
         "label": "Maximum",
         "state": 1.0,
         "file": "pan-dial-max.png",
-        "alt": "Pan, maximum állapot, szöveg nélkül"
+        "alt": "Pan, maximum state, without text"
       }
     ],
     "text": {
@@ -59,31 +59,31 @@
       "variants": [
         {
           "id": "right",
-          "label": "Jobbra: felirat és alatta az érték",
+          "label": "Right: label with the value under it",
           "layout": "right",
           "file": "pan-dial-text-right.png",
-          "alt": "Pan, felirat és érték a tárcsa mellett jobbra"
+          "alt": "Pan, label and value beside the dial on the right"
         },
         {
           "id": "bottom",
-          "label": "Lent: csak az érték",
+          "label": "Below: only the value",
           "layout": "bottom",
           "file": "pan-dial-text-bottom.png",
-          "alt": "Pan, csak az érték a tárcsa alatt"
+          "alt": "Pan, only the value under the dial"
         },
         {
           "id": "top",
-          "label": "Fent: felirat, lent az érték",
+          "label": "Above: label, below: the value",
           "layout": "top",
           "file": "pan-dial-text-top.png",
-          "alt": "Pan, felirat felül, érték alul"
+          "alt": "Pan, label above, value below"
         },
         {
           "id": "name_below",
-          "label": "Lent: név és alatta az érték, középre igazítva (Osc oldal)",
+          "label": "Below: name with the value under it, centred (Osc page)",
           "layout": "name_below",
           "file": "pan-dial-text-name-below.png",
-          "alt": "Pan, a tárcsa alatt a név, alatta az érték, középre igazítva"
+          "alt": "Pan, the name under the dial, the value under it, centred"
         }
       ]
     }

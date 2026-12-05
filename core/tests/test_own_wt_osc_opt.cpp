@@ -15,7 +15,6 @@
 #include <vector>
 
 #include "dsp/noise_coeff.h"
-#include "ref/noise_colour_before.h"
 #include "alias_measure.h"
 #include "osc/wt_osc.h"
 #include "test_runner.h"
@@ -1546,37 +1545,6 @@ std::vector<float> noiseRun (int colour, double rate, size_t n, bool fast, uint3
 
 const double kNoiseRates[] = { 44100.0, 48000.0, 88200.0, 96000.0 };
 } // namespace
-
-// At 44.1 kHz every colour is the very output of the generator with the literal constants (core/tests/ref/noise_colour_before.h), with both forms of the white draw, and it leaves
-// the random generator in the same state.
-TEST (own_noise_colours_at_44k1_are_the_bits_of_the_literal_constants)
-{
-    const NoiseColour c = makeNoiseColour (44100.0);
-    int differ = 0, loud = 0;
-    for (int colour = 0; colour <= 9; ++colour) // 9: an unknown colour takes the default branch
-        for (int fast = 0; fast < 2; ++fast)
-        {
-            float sa[kNoiseStateSize] = {}, sb[4] = {};
-            Rng ra, rb;
-            ra.seed (static_cast<uint32_t> (77 + colour));
-            rb.seed (static_cast<uint32_t> (77 + colour));
-            double sum = 0.0;
-            for (int i = 0; i < 400000; ++i)
-            {
-                const float a = noiseSample (colour, sa, ra, c, fast != 0);
-                const float b = noise_before::noiseSample (colour, sb, rb, 1.0f, fast != 0);
-                differ += std::memcmp (&a, &b, 4) != 0 ? 1 : 0;
-                sum += std::fabs (static_cast<double> (a));
-            }
-            differ += ra.s != rb.s ? 1 : 0;
-            loud += sum > 100.0 ? 1 : 0;
-        }
-    CHECK_EQ (differ, 0);
-    CHECK_EQ (loud, 20);
-    // and the constants at another rate are other numbers
-    const NoiseColour d = makeNoiseColour (48000.0);
-    CHECK (d.pinkA[0] != c.pinkA[0] && d.brownA != c.brownA && d.vinylDecay != c.vinylDecay && d.hashHold != c.hashHold && d.geigerP != c.geigerP);
-}
 
 // The spectra: the power per Hz in octave bands at 48, 88.2 and 96 kHz against the same colour at 44.1 kHz, and the slope of pink (-3 dB per octave) and brown (-6 dB per octave).
 // Tolerances: the band averages of these run lengths scatter by up to 0.3 dB (the 44.1 kHz run against a second seed, checked below; the 62.5 Hz band has the fewest bins); a one pole filter moved to another rate

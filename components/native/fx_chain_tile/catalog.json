@@ -9,22 +9,22 @@
       {
         "id": "chain-row",
         "file": "fx-chain-tile-row.png",
-        "alt": "FX lánc sor 6 effekt lapkával, cián összekötőkkel és + gombbal",
-        "caption": "Soros FX lánc: 132 × 84 px lapkák, 16 × 6 px összekötők, 72 × 84 px + lapka",
+        "alt": "FX chain row of 6 effect tiles with cyan connectors and a + button",
+        "caption": "FX chain in a row: 132 × 84 px tiles, 16 × 6 px connectors, 72 × 84 px + tile",
         "kind": "chain_row"
       },
       {
         "id": "tile-states",
         "file": "fx-chain-tile-states.png",
-        "alt": "FX lapka állapotok: idle, selected, bypassed, bypassed_sel, add",
-        "caption": "Lapkák állapotai: alap, kijelölt, bypass, kijelölt bypass és +",
+        "alt": "FX tile states: idle, selected, bypassed, bypassed_sel, add",
+        "caption": "Tile states: plain, selected, bypass, selected bypass and +",
         "kind": "states"
       },
       {
         "id": "tile-icons",
         "file": "fx-chain-tile-icons.png",
-        "alt": "16 effekt- és splitter-ikon 48 × 32 px méretben",
-        "caption": "17 képes ikonfilmstrip (13 effekt + 3 splitter + üres 0. képkocka)",
+        "alt": "16 effect and splitter icons at 48 × 32 px",
+        "caption": "Icon filmstrip of 17 frames (13 effects + 3 splitters + empty frame 0)",
         "kind": "icons"
       }
     ]

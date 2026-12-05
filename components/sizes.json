@@ -405,7 +405,6 @@
     "selector.selector_definition.value.bounds.bounds.offset1": 21,
     "selector.selector_definition.caption.offset2": 4,
     "selector.selector_definition.geometry": 56,
-    "selector.selector_definition.x.v": 34,
     "selector.selector_definition.x": 18,
     "selector.selector_definition._image_component": 14,
     "selector.selector_definition._image_component.offset1": 28,
@@ -415,10 +414,6 @@
     "selector.selector_definition.line.offset2": 6,
     "selector.selector_definition.line.offset3": 6,
     "selector.selector_definition.line.offset4": 6,
-    "selector.selector_definition.line.offset5": 4,
-    "selector.selector_definition.line.offset6": 2,
-    "selector.selector_definition.line.offset7": 4,
-    "selector.selector_definition.line.offset8": 2,
     "selector.selector_definition._image_component.offset3": 24,
     "tune.standalone_osc_tune_rect": [
       994,

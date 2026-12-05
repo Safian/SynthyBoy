@@ -973,8 +973,6 @@ public:
             c.serum = sh.classicLaw;
             c.rate = sampleRate;
         }
-        if (makeup::legacyCaches())
-            return makeup::convolvePower (c.bands, program);
         makeup::updateWeights (weights, program);   // (the weights of the program are made again only when its shares change)
         return makeup::convolvePower (c.bands, weights);
     }
@@ -982,8 +980,6 @@ public:
     {
         if (!(specLive.valid && specCache.valid))
             return 1.0f;
-        if (makeup::legacyCaches())
-            return makeup::convolveCoherent (specCache.coherent, program);   // (the weighted mean of the coherent amplitudes; makeupPower has just filled the cache)
         makeup::updateWeights (weights, program);
         return makeup::convolveCoherent (specCache.coherent, weights);
     }
@@ -1033,7 +1029,7 @@ private:
         in.damp = pct (b, d, damp);
         in.irGain = V (b, d, irGain);
         in.length = static_cast<float> (f.content->impulse->frames / f.content->impulse->rate);
-        if (keyCache.valid && keyCache.in == in && !makeup::legacyCaches())
+        if (keyCache.valid && keyCache.in == in)
         {
             k = keyCache.key;
             return;

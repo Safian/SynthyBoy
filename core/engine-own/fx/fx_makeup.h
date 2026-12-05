@@ -132,12 +132,8 @@ struct WetShaping
     `mix` 0 .. 1 is the knob of the equal power law. */
 void convolveBandPowers (const BandSpectrum& spec, const WetShaping& shaping, float mix, double sampleRate, float (&out)[kBands], float (&coherent)[kBands]) noexcept;
 /** (`coherent` of convolveBandPowers is the amplitude with which the signal itself reaches the output per band, cos a + sin a Re H: what a copy of the signal on another path adds up with.)
-    The program weighted mean of the band powers: the weight of a band is the share of its meter band of `d`, spread by the standard program (the standard program when `d` is not valid). */
-float convolvePower (const float (&bandPower)[kBands], const ProgramDesc& d) noexcept;
-float convolveCoherent (const float (&coherent)[kBands], const ProgramDesc& d) noexcept;
-
-/** The weights of the means above for one program: they depend on the shares of `d` only, so the module keeps them and `updateWeights` rebuilds them only when the shares (or `valid`) change; the power and the
-    coherent mean of a period then share one set. The two overloads give the bits of the two functions above. */
+    The weights of the program weighted means of the band powers: the weight of a band is the share of its meter band of `d`, spread by the standard program (the standard program when `d` is not valid).
+    They depend on the shares of `d` only, so the module keeps them and `updateWeights` rebuilds them only when the shares (or `valid`) change; the power and the coherent mean of a period share one set. */
 struct BandWeights
 {
     bool built = false;
@@ -149,9 +145,6 @@ void updateWeights (BandWeights& weights, const ProgramDesc& d) noexcept;
 float convolvePower (const float (&bandPower)[kBands], const BandWeights& weights) noexcept;
 float convolveCoherent (const float (&coherent)[kBands], const BandWeights& weights) noexcept;
 
-/** Tests only: the models and the meter compute everything per call, as before the caches (the constants of the meter, the weights, the key of Convolve, the level gains). Process wide. */
-void setLegacyCachesForTest (bool on) noexcept;
-bool legacyCaches() noexcept;
 } // namespace makeup
 } // namespace own
 } // namespace synthyboy

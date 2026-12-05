@@ -13,11 +13,7 @@ target_link_libraries(synthyboy_param_audit PRIVATE synthyboy_param_audit_lib)
 set_target_properties(synthyboy_param_audit PROPERTIES CXX_EXTENSIONS OFF)
 
 foreach(target synthyboy_param_audit_lib synthyboy_param_audit)
-    if(MSVC)
-        target_compile_options(${target} PRIVATE /W4)
-    else()
-        target_compile_options(${target} PRIVATE -Wall -Wextra -Wpedantic)
-    endif()
+    target_compile_options(${target} PRIVATE -Wall -Wextra -Wpedantic)
 endforeach()
 
 # Stage 2: the semantic checks (own test runner of core/tests). Label `slow`: every test sweeps whole ranges (hundreds of renders).

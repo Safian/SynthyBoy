@@ -297,7 +297,7 @@ void FxChain::configureSlot (int s, const float* base, const float* delta, const
     // a slot without a type that is not running, not fading, has nothing waiting to be taken over and has no makeup state: everything below would find nothing to do (no module to
     // take over, `want` and `prevRunning` both null, no bypass, the makeup state already at rest), so the atomic exchange and the rest are left out
     if (typeKey == 0 && sl.running == nullptr && !sl.fading && sl.pending.load (std::memory_order_acquire) == nullptr && (sl.cur == nullptr || sl.curType != typeKey)
-        && !slotMakeupSeen[s] && slotMakeupNow[s] == 1.0f && slotMakeupPrev[s] == 1.0f && !makeup::legacyCaches())
+        && !slotMakeupSeen[s] && slotMakeupNow[s] == 1.0f && slotMakeupPrev[s] == 1.0f)
     {
         slotBypassed[s] = false;
         return;
@@ -385,7 +385,7 @@ void FxChain::stepMakeup (float target, bool& seen, float& prev, float& now, con
     else
     {
         // 20 ms: a knob that moves the model's inputs, the build of an impulse that comes in late (the constant is made again only when the period or the rate changes)
-        if (smoothPeriod != frame.period || smoothRate != sr || makeup::legacyCaches())
+        if (smoothPeriod != frame.period || smoothRate != sr)
         {
             smoothStep = 1.0f - std::exp (-static_cast<float> (frame.period) / (0.02f * static_cast<float> (sr)));
             smoothPeriod = frame.period;
@@ -475,7 +475,6 @@ void FxChain::update (const float* base, const float* delta, const FxFrame& fram
         configured = false; // nothing is on, nothing changed, and the bookkeeping below has already reached its fixed point
         return;
     }
-    const bool legacy = makeup::legacyCaches(); // tests: no settled path, everything derived on every period
     // The derivation below (the order, which modules are on and where, the makeup state of bypassed modules, the pool slots, the splitter settings, the plan of the racks, the latency
     // delays, the echo scan) is a function of the parameters, the modulation, the mask, the budget and a few fields of the frame, and of state that is quiet when nothing is bypassed,
     // no pool slot has a type and no splitter is on. After two periods in a row with the same inputs it has reached its fixed point (the level gains' previous value equals the current
@@ -490,7 +489,7 @@ void FxChain::update (const float* base, const float* delta, const FxFrame& fram
     key.distOs2 = frame.distOs2;
     key.rate = sr;
     const bool keySame = derivedKeyValid && key == derivedKey;
-    if (!legacy && inputsSame && keySame && derivedSettled >= 2 && !derivedBusy && (pool == nullptr || !pool->anyPending()))
+    if (inputsSame && keySame && derivedSettled >= 2 && !derivedBusy && (pool == nullptr || !pool->anyPending()))
     {
         FxFrame f = frame;
         f.sampleRate = sr;
@@ -556,7 +555,7 @@ void FxChain::update (const float* base, const float* delta, const FxFrame& fram
             {
                 // the power of ten is made again only when the dB value changed (the exact bits; a splitter that is off is looked at every period too)
                 const float db = fxValue (base, delta, f.level[m]);
-                if (!levelKeyValid[m] || std::memcmp (&db, &levelDbKey[m], 4) != 0 || makeup::legacyCaches())
+                if (!levelKeyValid[m] || std::memcmp (&db, &levelDbKey[m], 4) != 0)
                 {
                     levelGainKey[m] = dbToGain (db);
                     levelDbKey[m] = db;
@@ -759,7 +758,7 @@ void FxChain::update (const float* base, const float* delta, const FxFrame& fram
             busy = slotMine[s] && (slotType[s] > 0 || sl.running != nullptr || sl.fading || slotBypassed[s] || slotMakeupSeen[s]);
         }
     derivedBusy = busy;
-    derivedSettled = (!legacy && inputsSame && keySame && !busy) ? derivedSettled + 1 : 0;
+    derivedSettled = (inputsSame && keySame && !busy) ? derivedSettled + 1 : 0;
     derivedKey = key;
     derivedKeyValid = true;
     refreshLatencyKey();

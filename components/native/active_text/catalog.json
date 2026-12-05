@@ -2,28 +2,28 @@
   "version": 1,
   "approved": true,
   "order": 90,
-  "title": "Állapotszöveg",
+  "title": "State text",
   "sections": [
     {
-      "heading": "Állapotok · {size:active_text.default.width} × {size:active_text.default.height} px",
+      "heading": "States · {size:active_text.default.width} × {size:active_text.default.height} px",
       "images": [
         {
           "presentation": "sample",
           "caption": "Bekapcsolva (ON)",
           "file": "active-text-on.png",
-          "alt": "Állapotszöveg bekapcsolva (ON)"
+          "alt": "State text on (ON)"
         },
         {
           "presentation": "sample",
           "caption": "Kikapcsolva (OFF)",
           "file": "active-text-off.png",
-          "alt": "Állapotszöveg kikapcsolva (OFF)"
+          "alt": "State text off (OFF)"
         },
         {
           "presentation": "sample",
           "caption": "Letiltva (DISABLED)",
           "file": "active-text-disabled.png",
-          "alt": "Állapotszöveg letiltva (DISABLED)"
+          "alt": "State text disabled (DISABLED)"
         }
       ]
     }

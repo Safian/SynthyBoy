@@ -481,7 +481,7 @@ def fx_chain_tile_samples(entry):
 
 def catalog_sections(entry):
     samples = fx_chain_tile_samples(entry)
-    return [{"heading": "Lánc lapkák és ikonok", "images": [
+    return [{"heading": "Chain tiles and icons", "images": [
         {"presentation": "sample", "file": s["file"], "alt": s["alt"], "caption": s["caption"]}
         for s in samples]}]
 

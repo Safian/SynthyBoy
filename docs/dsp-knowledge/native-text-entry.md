@@ -171,7 +171,7 @@ returns 0 and logs nothing), host rename keyboards bound to host-owned names onl
 **Indirect route (the only one with measured evidence): the host's Save Plugin Preset dialog
 is the keyboard, the file name is the channel.**
 - FACT (Key 61, 3.10.x, measured 2026-11-14, `.hw-local/mpc-perf/host-presets/EREDMENY.md`
-  "Mentés a host saját funkciójával"): the disk icon (1210,52) on the plugin page opens the
+  "Save with the host's own function"): the disk icon (1210,52) on the plugin page opens the
   host "Save" window with a FILE NAME field and keyboard icon; typing a name and SAVE writes
   `<name>.xpl` into `MPC Documents/Plugin Presets/Instruments/Safian - VST - SynthyBoy/`
   (XML; `<preset>` = our `effGetProgramName`, `<state>` = our `effGetChunk`). The file-name

@@ -185,7 +185,7 @@ private:
     }
     void designSvf (int band, Kind kind, const Band& b) noexcept
     {
-        if (svfKey[band].same (kind, b) && !makeup::legacyCaches())
+        if (svfKey[band].same (kind, b))
             return;
         svfKey[band].store (kind, b);
         const float r = clamp01 (b.res);
@@ -230,7 +230,7 @@ private:
     {
         // (the key holds the type and the shelf flag: the shelf flag of the call is the mode of the band, which is not in the key of the band)
         const int kindKey = static_cast<int> (type) * 2 + (shelf ? 1 : 0);
-        if (rbjKey[band].same (kindKey, b) && !makeup::legacyCaches())
+        if (rbjKey[band].same (kindKey, b))
             return;
         rbjKey[band].store (kindKey, b);
         const float r = clamp01 (b.res);

@@ -160,17 +160,8 @@ public:
     void prepare (double hostSampleRate) noexcept;
     /** Stops the voice. Only the flags: the buffers (phases, smear, ring, finished hop) are not cleared, a note start (noteOn) clears or writes everything it reads. */
     void reset() noexcept;
-    /** Tests only: reset() as it was before (every buffer of both channels cleared), and a fill of all buffers with a pattern to start notes on dirty memory. */
-    void setLegacyReset (bool on) noexcept { legacyReset_ = on; }
-    /** Tests only: the output stage runs the scalar form (as before SP10) instead of the NEON form. */
-    void setLegacyOutput (bool on) noexcept { legacyOutput_ = on; }
-    /** Tests only: the priming frames go through the 8 KB temporary and a scalar add loop (as before SP6). */
-    void setLegacyStartOla (bool on) noexcept { legacyStartOla_ = on; }
-    /** Tests only: with Phase Lock every bin is advanced and then the lock overwrites all but bin 0 and the peaks (as before SP5), instead of advancing only the bins the lock keeps. */
-    void setLegacyPhaseLock (bool on) noexcept { legacyLock_ = on; }
     /** Tests only: the synthesis phases of channel `ch` (kBins values) of the last frame. */
     const float* synthPhaseForTest (int ch) const noexcept { return channel_[ch].synthPhase; }
-    void scribbleBuffersForTest (float value) noexcept;
     /** Tests only: how many of the lazily built tables (transform, overlap-add window, start gains, start schedule) exist. prepare() builds all of them. */
     static int tablesBuiltForTest() noexcept;
 
@@ -197,9 +188,6 @@ public:
     static StartPattern startPattern (int offset, bool smears, int channels) noexcept;
     /** Tests only: the frames and the shapings that startFrames made since noteOn (all channels). */
     void startCountersForTest (int& frames, int& shapes) const noexcept { frames = framesMadeForTest_; shapes = shapesMadeForTest_; }
-    /** Measurements and tests only: the start of a note as before round 10 (the four frames of the priming made at once, the first hop their plain sum) instead of the start with the deferred frames
-        (section 4a of docs/engine-spec/07). From the sample kHop of the voice (the first regular frame) on the two give the same samples. */
-    void setLegacyStart (bool on) noexcept { legacyStart_ = on; }
     /** Renders numFrames samples into left / right (overwritten). When the next call of the same length will make a regular frame, the call ends by asking the processor for the
         memory that frame reads and writes (prefetchNextFrame): no effect on the output. */
     void process (const SpectralParams& p, float* left, float* right, int numFrames) noexcept;
@@ -228,7 +216,6 @@ private:
     void renderChannel (const SpectralParams& p, int ch, double frame, bool transientHit) noexcept;
     /** `reuseShape`: the shaped bins (scratch.om / of / oth) and `twist` are those of the previous call for this channel, nothing has touched them since (the priming of a note). */
     void renderChannelFast (const SpectralParams& p, int ch, double frame, bool transientHit, bool reuseShape = false, float* twistState = nullptr) noexcept;
-    void primeFast (const SpectralParams& p) noexcept;
     // the start with deferred frames: frames 1 .. 3 of the priming (frame 0 is never made), the first of them in noteOn, the others when their weight in the first hop asks for them
     void startFrames (const SpectralParams& p, int mask, bool phantom) noexcept;
     void startPhases (const SpectralParams& p, int ch, int j, float* out) noexcept;
@@ -245,18 +232,12 @@ private:
     int outPos_ = kHop;          // next unread sample of the finished hop
     int ola_ = 0;                // write position of the overlap buffer (start of the hop to write)
     bool primed_ = false;
-    bool legacyStart_ = false;
-    bool legacyReset_ = false;
-    bool legacyOutput_ = false;
-    bool legacyStartOla_ = false;
-    bool legacyLock_ = false;
     bool prefetch_ = true;
     bool startActive_ = false;   // the first hop (the output samples 0 .. kHop - startSkip_) is being read from the ring, normalised by the windows of the frames made so far
     int startMask_ = 0;          // bit j - 1: frame j (1 .. 3) of the priming has been made
     int startJoin_[3] = { -1, -1, -1 };   // the sample of the first hop at which frame 1 .. 3 is made (-1: made)
     double startFrame_ = 0.0;    // the analysis frame (position) of the priming
     int phaseFrame_[2] = { 0, 0 };   // per channel: the frame whose phases synthPhase holds (0: none yet)
-    bool framePrimed_ = false;   // the frame of the first output hop was synthesised by primeFast (the first synthesizeHop only reads the hop)
     int startSkip_ = 0;          // the output starts this many samples into the first hop (noteOn's hopOffset)
     int lastTransientFrame_ = -1, drain_ = 0;
     bool phaseInit_[2] = { false, false };

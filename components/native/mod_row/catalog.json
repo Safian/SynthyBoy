@@ -14,9 +14,9 @@
         },
         {
           "presentation": "sample",
-          "caption": "Inaktív",
+          "caption": "Inactive",
           "file": "inactive.png",
-          "alt": "ModRow inaktív"
+          "alt": "ModRow inactive"
         }
       ]
     }
