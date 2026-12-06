@@ -6,9 +6,9 @@
 
 ![Numbered Oscillator Setup controls](images/osc-setup.jpg)
 
-MPC XL hardware capture · Init · AArch64 d71dae84a39f
+MPC XL hardware capture · earlier Setup layout · Init · AArch64 d71dae84a39f
 
-The visible controls depend on oscillator type and settings.
+The reference image shows the layout before the piano keys were placed inline. The visible controls depend on oscillator type and settings.
 
 ### Control 1
 
@@ -84,7 +84,7 @@ The visible controls depend on oscillator type and settings.
 
 ### Control 19
 
-**Edit Notes**. Opens the twelve-note grid for a custom scale. This control is not visible in the reference image.
+**Piano keys**. Sets or clears individual notes directly in the scale. Editing a preset scale changes it to Custom. This control is not visible in the reference image.
 
 ### Control 20
 

@@ -316,14 +316,24 @@ class OscAbcLayoutTests(unittest.TestCase):
         control_names = (
             "Mode", "Ratio source", "BEND WT", "Fixed pitch", "Memory", "LEGATO", "ENV 1 WT", "SMOOTH",
             "Key Low", "Key High", "Vel Low", "Vel High", "FOLD", "WARP", "Root", "Scale",
-            "SNAP NOTE", "Edit notes", "Detune mode", "Range", "Curve", "Stack intervals", "Stack repeat hit",
+            "SNAP NOTE", "Detune mode", "Range", "Curve", "Stack intervals", "Stack repeat hit",
             "Width", "Shape", "Law", "Frame", "Warp 1", "Warp 2", "Start", "Span",
         )
-        done = next(c for c in self.defs["oscScreenTop"]["componentsData"] if c["componentData"]["name"] == "Custom Scale Done")
         source = (ROOT / "shell-mpc/overlay/osc_ui.h").read_text(encoding="utf-8")
         table = source.split("constexpr ui::Rect cells[] {", 1)[1].split("};", 1)[0]
         cpp_bounds = [tuple(map(int, rect)) for rect in re.findall(r"\{ (\d+), (\d+), (\d+), (\d+) \}", table)]
-        self.assertEqual(cpp_bounds, [_bounds(setup[name]) for name in control_names] + [_bounds(done)])
+        self.assertEqual(cpp_bounds, [_bounds(setup[name]) for name in control_names])
+        piano = setup["Transpose Snap Piano"]
+        self.assertEqual(piano["componentData"]["type"], "oscNoteMask")
+        rect = re.search(r"setupPiano \{ ([0-9, ]+) \}", source)
+        self.assertEqual(_bounds(piano), tuple(map(int, rect[1].split(","))))
+        px, py, pw, ph = _bounds(piano)
+        x, y, w, h = _bounds(setup["Panel Snap"])
+        self.assertTrue(x < px < px + pw < x + w and y < py < py + ph < y + h)
+        for name in ("Root", "Scale", "SNAP NOTE"):
+            _, top, _, height = _bounds(setup[name])
+            self.assertLessEqual(top + height, py)
+        self.assertNotIn("Edit notes", setup)
         for name in control_names:
             self.assertGreaterEqual(_bounds(setup[name])[3], 40, name)
         for name in ("BEND WT", "LEGATO", "ENV 1 WT", "ENV 1 Other", "ENV 1 Sub", "SMOOTH", "FOLD", "WARP", "SNAP NOTE"):

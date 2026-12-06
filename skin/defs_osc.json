@@ -8208,8 +8208,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "note_mask_c_on_67x56.png",
-         "offImage": "note_mask_c_off_67x56.png",
+         "onImage": "note_mask_c_on_85x108.png",
+         "offImage": "note_mask_c_off_85x108.png",
          "buttonId": 1,
          "numButtonsInGroup": 1,
          "handleName": "Data",
@@ -8231,41 +8231,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 64 67 56"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Note C#",
-        "type": "Button",
-        "data": {
-         "version": 2,
-         "onImage": "note_mask_cs_on_67x56.png",
-         "offImage": "note_mask_cs_off_67x56.png",
-         "buttonId": 1,
-         "numButtonsInGroup": 1,
-         "handleName": "Data",
-         "gestureBehaviour": "Instant"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Note1"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "34 0 67 56"
+        "bounds": "0 0 85 108"
        }
       },
       {
@@ -8276,8 +8242,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "note_mask_d_on_68x56.png",
-         "offImage": "note_mask_d_off_68x56.png",
+         "onImage": "note_mask_d_on_86x108.png",
+         "offImage": "note_mask_d_off_86x108.png",
          "buttonId": 1,
          "numButtonsInGroup": 1,
          "handleName": "Data",
@@ -8299,41 +8265,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "67 64 68 56"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Note D#",
-        "type": "Button",
-        "data": {
-         "version": 2,
-         "onImage": "note_mask_ds_on_67x56.png",
-         "offImage": "note_mask_ds_off_67x56.png",
-         "buttonId": 1,
-         "numButtonsInGroup": 1,
-         "handleName": "Data",
-         "gestureBehaviour": "Instant"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Note3"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "102 0 67 56"
+        "bounds": "85 0 86 108"
        }
       },
       {
@@ -8344,8 +8276,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "note_mask_e_on_68x56.png",
-         "offImage": "note_mask_e_off_68x56.png",
+         "onImage": "note_mask_e_on_86x108.png",
+         "offImage": "note_mask_e_off_86x108.png",
          "buttonId": 1,
          "numButtonsInGroup": 1,
          "handleName": "Data",
@@ -8367,7 +8299,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "135 64 68 56"
+        "bounds": "171 0 86 108"
        }
       },
       {
@@ -8378,8 +8310,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "note_mask_f_on_67x56.png",
-         "offImage": "note_mask_f_off_67x56.png",
+         "onImage": "note_mask_f_on_85x108.png",
+         "offImage": "note_mask_f_off_85x108.png",
          "buttonId": 1,
          "numButtonsInGroup": 1,
          "handleName": "Data",
@@ -8401,41 +8333,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "203 64 67 56"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Note F#",
-        "type": "Button",
-        "data": {
-         "version": 2,
-         "onImage": "note_mask_fs_on_67x56.png",
-         "offImage": "note_mask_fs_off_67x56.png",
-         "buttonId": 1,
-         "numButtonsInGroup": 1,
-         "handleName": "Data",
-         "gestureBehaviour": "Instant"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Note6"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "237 0 67 56"
+        "bounds": "257 0 85 108"
        }
       },
       {
@@ -8446,8 +8344,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "note_mask_g_on_68x56.png",
-         "offImage": "note_mask_g_off_68x56.png",
+         "onImage": "note_mask_g_on_86x108.png",
+         "offImage": "note_mask_g_off_86x108.png",
          "buttonId": 1,
          "numButtonsInGroup": 1,
          "handleName": "Data",
@@ -8469,41 +8367,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "270 64 68 56"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Note G#",
-        "type": "Button",
-        "data": {
-         "version": 2,
-         "onImage": "note_mask_gs_on_67x56.png",
-         "offImage": "note_mask_gs_off_67x56.png",
-         "buttonId": 1,
-         "numButtonsInGroup": 1,
-         "handleName": "Data",
-         "gestureBehaviour": "Instant"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Note8"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "305 0 67 56"
+        "bounds": "342 0 86 108"
        }
       },
       {
@@ -8514,8 +8378,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "note_mask_a_on_68x56.png",
-         "offImage": "note_mask_a_off_68x56.png",
+         "onImage": "note_mask_a_on_86x108.png",
+         "offImage": "note_mask_a_off_86x108.png",
          "buttonId": 1,
          "numButtonsInGroup": 1,
          "handleName": "Data",
@@ -8537,41 +8401,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "338 64 68 56"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Note A#",
-        "type": "Button",
-        "data": {
-         "version": 2,
-         "onImage": "note_mask_as_on_67x56.png",
-         "offImage": "note_mask_as_off_67x56.png",
-         "buttonId": 1,
-         "numButtonsInGroup": 1,
-         "handleName": "Data",
-         "gestureBehaviour": "Instant"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Note10"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "373 0 67 56"
+        "bounds": "428 0 86 108"
        }
       },
       {
@@ -8582,8 +8412,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "note_mask_b_on_68x56.png",
-         "offImage": "note_mask_b_off_68x56.png",
+         "onImage": "note_mask_b_on_86x108.png",
+         "offImage": "note_mask_b_off_86x108.png",
          "buttonId": 1,
          "numButtonsInGroup": 1,
          "handleName": "Data",
@@ -8605,7 +8435,177 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "406 64 68 56"
+        "bounds": "514 0 86 108"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Note C#",
+        "type": "Button",
+        "data": {
+         "version": 2,
+         "onImage": "note_mask_cs_on_49x62.png",
+         "offImage": "note_mask_cs_off_49x62.png",
+         "buttonId": 1,
+         "numButtonsInGroup": 1,
+         "handleName": "Data",
+         "gestureBehaviour": "Instant"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "Note1"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "61 0 49 62"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Note D#",
+        "type": "Button",
+        "data": {
+         "version": 2,
+         "onImage": "note_mask_ds_on_49x62.png",
+         "offImage": "note_mask_ds_off_49x62.png",
+         "buttonId": 1,
+         "numButtonsInGroup": 1,
+         "handleName": "Data",
+         "gestureBehaviour": "Instant"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "Note3"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "147 0 49 62"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Note F#",
+        "type": "Button",
+        "data": {
+         "version": 2,
+         "onImage": "note_mask_fs_on_49x62.png",
+         "offImage": "note_mask_fs_off_49x62.png",
+         "buttonId": 1,
+         "numButtonsInGroup": 1,
+         "handleName": "Data",
+         "gestureBehaviour": "Instant"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "Note6"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "318 0 49 62"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Note G#",
+        "type": "Button",
+        "data": {
+         "version": 2,
+         "onImage": "note_mask_gs_on_49x62.png",
+         "offImage": "note_mask_gs_off_49x62.png",
+         "buttonId": 1,
+         "numButtonsInGroup": 1,
+         "handleName": "Data",
+         "gestureBehaviour": "Instant"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "Note8"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "404 0 49 62"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Note A#",
+        "type": "Button",
+        "data": {
+         "version": 2,
+         "onImage": "note_mask_as_on_49x62.png",
+         "offImage": "note_mask_as_off_49x62.png",
+         "buttonId": 1,
+         "numButtonsInGroup": 1,
+         "handleName": "Data",
+         "gestureBehaviour": "Instant"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "Note10"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "490 0 49 62"
        }
       }
      ]
@@ -8832,145 +8832,6 @@
      "ignoreMousePresses": true,
      "disableCoarseDataWheel": false,
      "componentsData": [
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Custom Scale Panel",
-        "type": "oscSetupPanel_custom",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "24 412 530 198",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/2/Parameter 977"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Osc Native Note Mask",
-        "type": "oscNoteMask",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 977"
-         },
-         {
-          "key": "Note0",
-          "value": "Parameter 965"
-         },
-         {
-          "key": "Note1",
-          "value": "Parameter 966"
-         },
-         {
-          "key": "Note2",
-          "value": "Parameter 967"
-         },
-         {
-          "key": "Note3",
-          "value": "Parameter 968"
-         },
-         {
-          "key": "Note4",
-          "value": "Parameter 969"
-         },
-         {
-          "key": "Note5",
-          "value": "Parameter 970"
-         },
-         {
-          "key": "Note6",
-          "value": "Parameter 971"
-         },
-         {
-          "key": "Note7",
-          "value": "Parameter 972"
-         },
-         {
-          "key": "Note8",
-          "value": "Parameter 973"
-         },
-         {
-          "key": "Note9",
-          "value": "Parameter 974"
-         },
-         {
-          "key": "Note10",
-          "value": "Parameter 975"
-         },
-         {
-          "key": "Note11",
-          "value": "Parameter 976"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Children",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "52 474 474 120",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/2/Parameter 977"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Custom Scale Done",
-        "type": "oscSetupDone_120x40",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "FromGesture/Parameter 660"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "418 420 120 40",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/2/Parameter 977"
-        ]
-       }
-      },
       {
        "version": 2,
        "componentData": {
@@ -16847,7 +16708,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "14 74 632 120",
+        "bounds": "14 74 632 94",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/5/22/Parameter 661"
         ]
@@ -16879,7 +16740,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "14 74 632 120",
+        "bounds": "14 74 632 94",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/0/22/Parameter 661",
          "IndexedEnabling/4/22/Parameter 669",
@@ -16913,7 +16774,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "14 204 310 110",
+        "bounds": "14 178 310 94",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/5/22/Parameter 661"
         ]
@@ -16945,7 +16806,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "336 204 310 110",
+        "bounds": "336 178 310 94",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/5/22/Parameter 661"
         ]
@@ -16977,7 +16838,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "14 204 310 110",
+        "bounds": "14 178 310 94",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/0/22/Parameter 661",
          "IndexedEnabling/4/22/Parameter 669"
@@ -17010,7 +16871,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "14 74 310 110",
+        "bounds": "14 74 310 94",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/0/22/Parameter 669"
         ]
@@ -17042,7 +16903,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "14 324 632 144",
+        "bounds": "14 282 632 100",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/4/22/Parameter 669"
         ]
@@ -17074,7 +16935,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "14 478 632 138",
+        "bounds": "14 392 632 224",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/5/22/Parameter 661"
         ]
@@ -17142,7 +17003,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "30 120 125 56",
+        "bounds": "30 108 125 56",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/5/22/Parameter 661"
         ]
@@ -17178,7 +17039,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "165 120 196 56",
+        "bounds": "165 108 196 56",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/5/22/Parameter 662"
         ]
@@ -17210,7 +17071,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "371 120 88 56",
+        "bounds": "371 108 88 56",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/3/22/Parameter 663"
         ]
@@ -17246,7 +17107,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "470 120 125 56",
+        "bounds": "470 108 125 56",
         "additionalInvalidatingHandles": [
          "RangedEnabling/1/21/22/Parameter 664"
         ]
@@ -17282,7 +17143,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "30 246 140 56",
+        "bounds": "30 212 140 56",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/5/22/Parameter 665"
         ]
@@ -17314,7 +17175,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "184 246 104 56",
+        "bounds": "184 212 104 56",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/3/22/Parameter 666"
         ]
@@ -17346,7 +17207,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "352 246 96 56",
+        "bounds": "352 212 96 56",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/3/22/Parameter 667",
          "IndexedEnabling/5/22/Parameter 661"
@@ -17379,7 +17240,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "30 246 96 56",
+        "bounds": "30 212 96 56",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/3/22/Parameter 667",
          "IndexedEnabling/0/22/Parameter 661",
@@ -17413,7 +17274,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "30 116 96 56",
+        "bounds": "30 108 96 56",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/3/22/Parameter 667",
          "IndexedEnabling/0/22/Parameter 669"
@@ -17446,101 +17307,9 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "462 246 104 56",
+        "bounds": "462 212 104 56",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/3/22/Parameter 668"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Zones Key",
-        "type": "Label",
-        "data": {
-         "version": 1,
-         "textStyle": {
-          "version": 1,
-          "font": {
-           "version": 1,
-           "name": "Titillium Web",
-           "style": "SemiBold",
-           "height": 21.3
-          },
-          "colour": "ff829bc4",
-          "justification": "left verticallyCentred",
-          "case": "Original"
-         },
-         "type": "Text",
-         "handleName": "Data",
-         "text": "KEY"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 4"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "30 354 100 18",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/4/22/Parameter 669"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Zones Vel",
-        "type": "Label",
-        "data": {
-         "version": 1,
-         "textStyle": {
-          "version": 1,
-          "font": {
-           "version": 1,
-           "name": "Titillium Web",
-           "style": "SemiBold",
-           "height": 21.3
-          },
-          "colour": "ff829bc4",
-          "justification": "left verticallyCentred",
-          "case": "Original"
-         },
-         "type": "Text",
-         "handleName": "Data",
-         "text": "VELOCITY"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 4"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "252 354 120 18",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/4/22/Parameter 669"
         ]
        }
       },
@@ -17574,7 +17343,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "30 382 104 56",
+        "bounds": "30 318 104 56",
         "additionalInvalidatingHandles": [
          "RangedEnabling/1/21/22/Parameter 669"
         ]
@@ -17610,7 +17379,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "140 382 104 56",
+        "bounds": "140 318 104 56",
         "additionalInvalidatingHandles": [
          "RangedEnabling/1/21/22/Parameter 670"
         ]
@@ -17646,7 +17415,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "252 382 104 56",
+        "bounds": "252 318 104 56",
         "additionalInvalidatingHandles": [
          "RangedEnabling/1/21/22/Parameter 671"
         ]
@@ -17682,7 +17451,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "362 382 104 56",
+        "bounds": "362 318 104 56",
         "additionalInvalidatingHandles": [
          "RangedEnabling/1/21/22/Parameter 672"
         ]
@@ -17714,7 +17483,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "474 382 80 56",
+        "bounds": "474 318 80 56",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/3/22/Parameter 673"
         ]
@@ -17746,7 +17515,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "558 382 80 56",
+        "bounds": "558 318 80 56",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/3/22/Parameter 674"
         ]
@@ -17782,7 +17551,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "30 526 125 56",
+        "bounds": "30 428 125 56",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/5/22/Parameter 675"
         ]
@@ -17818,7 +17587,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "165 526 196 56",
+        "bounds": "165 428 196 56",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/5/22/Parameter 676"
         ]
@@ -17850,7 +17619,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "371 526 112 56",
+        "bounds": "371 428 112 56",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/3/22/Parameter 677"
         ]
@@ -17860,8 +17629,8 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Edit notes",
-        "type": "oscSetupEditNotes_120x56",
+        "name": "Transpose Snap Piano",
+        "type": "oscNoteMask",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -17872,19 +17641,67 @@
         "map": [
          {
           "key": "Data",
-          "value": "FromGesture/Parameter 646"
+          "value": "Parameter 977"
+         },
+         {
+          "key": "Note0",
+          "value": "Parameter 965"
+         },
+         {
+          "key": "Note1",
+          "value": "Parameter 966"
+         },
+         {
+          "key": "Note2",
+          "value": "Parameter 967"
+         },
+         {
+          "key": "Note3",
+          "value": "Parameter 968"
+         },
+         {
+          "key": "Note4",
+          "value": "Parameter 969"
+         },
+         {
+          "key": "Note5",
+          "value": "Parameter 970"
+         },
+         {
+          "key": "Note6",
+          "value": "Parameter 971"
+         },
+         {
+          "key": "Note7",
+          "value": "Parameter 972"
+         },
+         {
+          "key": "Note8",
+          "value": "Parameter 973"
+         },
+         {
+          "key": "Note9",
+          "value": "Parameter 974"
+         },
+         {
+          "key": "Note10",
+          "value": "Parameter 975"
+         },
+         {
+          "key": "Note11",
+          "value": "Parameter 976"
          }
         ]
        },
        "bounds": {
         "version": 2,
-        "acceptsHWFocus": "Yes",
+        "acceptsHWFocus": "Children",
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "493 526 120 56",
+        "bounds": "30 494 600 108",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/6/22/Parameter 678"
+         "IndexedEnabling/1/2/Parameter 977"
         ]
        }
       },
@@ -22886,7 +22703,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "1 1 630 118"
+        "bounds": "1 1 630 92"
        }
       },
       {
@@ -22972,7 +22789,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "1 1 308 108"
+        "bounds": "1 1 308 92"
        }
       },
       {
@@ -23058,7 +22875,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "1 1 308 108"
+        "bounds": "1 1 308 92"
        }
       },
       {
@@ -23144,7 +22961,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "1 1 630 142"
+        "bounds": "1 1 630 98"
        }
       },
       {
@@ -23230,7 +23047,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "1 1 630 136"
+        "bounds": "1 1 630 222"
        }
       },
       {
@@ -23361,92 +23178,6 @@
     }
    },
    {
-    "key": "oscSetupPanel_custom",
-    "value": {
-     "version": 2,
-     "actions": [],
-     "backgroundData": {
-      "version": 1,
-      "focussed": {
-       "version": 1,
-       "colour": "ff1d2855",
-       "image": ""
-      },
-      "unfocussed": {
-       "version": 1,
-       "colour": "ff1d2855",
-       "image": ""
-      }
-     },
-     "ignoreMousePresses": true,
-     "disableCoarseDataWheel": false,
-     "componentsData": [
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "panel fill",
-        "type": "nativePanelFill",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "1 1 528 196"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "title",
-        "type": "Label",
-        "data": {
-         "version": 1,
-         "textStyle": {
-          "version": 1,
-          "font": {
-           "version": 1,
-           "name": "Titillium Web",
-           "style": "SemiBold",
-           "height": 27.4
-          },
-          "colour": "ffaab2d8",
-          "justification": "left verticallyCentred",
-          "case": "Original"
-         },
-         "type": "Text",
-         "handleName": "Data",
-         "text": "CUSTOM SCALE"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "14 4 502 28"
-       }
-      }
-     ]
-    }
-   },
-   {
     "key": "oscHeaderSetup",
     "value": {
      "version": 2,
@@ -23494,112 +23225,6 @@
         "whenVisible": "Always",
         "boundsType": "Absolute",
         "bounds": "0 0 83 40"
-       }
-      }
-     ]
-    }
-   },
-   {
-    "key": "oscSetupEditNotes_120x56",
-    "value": {
-     "version": 2,
-     "actions": [],
-     "backgroundData": {
-      "version": 1,
-      "focussed": {
-       "version": 1,
-       "colour": "0",
-       "image": ""
-      },
-      "unfocussed": {
-       "version": 1,
-       "colour": "0",
-       "image": ""
-      }
-     },
-     "ignoreMousePresses": false,
-     "disableCoarseDataWheel": false,
-     "componentsData": [
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "EDIT NOTES",
-        "type": "Button",
-        "data": {
-         "version": 2,
-         "onImage": "btn_header_edit_notes_120x56.png",
-         "offImage": "btn_header_edit_notes_120x56.png",
-         "buttonId": 1,
-         "numButtonsInGroup": 1,
-         "handleName": "Data",
-         "gestureBehaviour": "Instant"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 0 120 56"
-       }
-      }
-     ]
-    }
-   },
-   {
-    "key": "oscSetupDone_120x40",
-    "value": {
-     "version": 2,
-     "actions": [],
-     "backgroundData": {
-      "version": 1,
-      "focussed": {
-       "version": 1,
-       "colour": "0",
-       "image": ""
-      },
-      "unfocussed": {
-       "version": 1,
-       "colour": "0",
-       "image": ""
-      }
-     },
-     "ignoreMousePresses": false,
-     "disableCoarseDataWheel": false,
-     "componentsData": [
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "DONE",
-        "type": "Button",
-        "data": {
-         "version": 2,
-         "onImage": "btn_header_done_120x40.png",
-         "offImage": "btn_header_done_120x40.png",
-         "buttonId": 1,
-         "numButtonsInGroup": 1,
-         "handleName": "Data",
-         "gestureBehaviour": "Instant"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 0 120 40"
        }
       }
      ]

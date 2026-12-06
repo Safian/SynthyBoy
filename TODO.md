@@ -24,6 +24,8 @@ Ezt a szakaszt a 0.9-es verziótól kell elővenni.
 - [ ] T-128 [DEVICE] XL (később Key 61): hallgasd meg és vizsgáld meg azokat a gyári wavetable-öket, amelyeket a wavetable-lab ugrálónak pontozott; kész, ha mindegyik javítottnak, újrapontozottnak vagy a jelentésben felsoroltnak minősül.
   - megjegyzés: 
 
+- [ ] [DEVICE] Ellenőrizd a Setupba tett Transpose Snap zongorát XL-en. Kész, ha a fekete és fehér billentyűk érintése a megfelelő hangot kapcsolja, a skálaváltás és a Snap Note működik, és az új XL-kép leváltotta a korábbi hivatkozást.
+
 - [ ] T-353 [DEVICE] Ellenőrizd a Setup maradék választóit az XL-en és a Setup teljes választómátrixát Key 61-en. A külön MAP, SLICE, GRAIN szerkesztők választói mindkét MPC-n ellenőrzendők. Kész, ha az aktuális érték megjelenik, a lista nyílik és a kiválasztott érték visszaolvasható.
   - megjegyzés: Az XL-en a Ratio mód, a Stack Intervals, az 1x/2x/3x, a Major és Custom Scale, valamint a Snap Note kiválasztása működött.
 

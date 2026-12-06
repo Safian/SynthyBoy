@@ -66,6 +66,14 @@
       "target": "skin/defs_common.json"
     },
     {
+      "name": "note_mask_osc",
+      "module": "components.native.note_mask.note_mask",
+      "builders": [
+        "osc_piano"
+      ],
+      "target": "skin/defs_osc.json"
+    },
+    {
       "name": "level_common",
       "module": "components.native.level.level",
       "builders": [
