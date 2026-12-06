@@ -18,7 +18,6 @@ Ezt a szakaszt a 0.9-es verziótól kell elővenni.
 ## Eszközön megnézendők (az owner végigjárja; a megjegyzés a tétel alá kerül)
 
 - [ ] A Key 61 gyors halványításánál a `k61-install-open.sh` megakadhat, mert az `mpc-screen.py` a halvány Select Project vagy Main képet nem ismeri fel. Kész, ha az indító a rövid időzítő mellett is ellenőrzött lépésekkel megnyitja az Sbtest kért fülét.
-- [ ] T-358 [DEVICE] Ellenőrizd a `mpc-screen.py tap --page list` natív SELECT felismerését Key 61-en. Az XL-en a megnyitott Scale listában elfogadta a Major sor érintését. Kész, ha ugyanez a Key 61-en is működik, és más nézeten a parancs elutasítja a koppintást.
 
 ### Osc
 

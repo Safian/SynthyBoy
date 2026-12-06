@@ -279,6 +279,21 @@ class FromTheHostMainScreen(unittest.TestCase):
 
 
 class HostStandby(unittest.TestCase):
+    def test_key61_recognizes_the_dimmed_select_header(self):
+        from PIL import Image, ImageFilter
+
+        dev = ms.Device(ms.PROFILES["k61"])
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "frame.png")
+            dev.screenshot = lambda _name: path
+            with Image.open(os.path.join(HERE, "host-choice-popup-ref.png")) as ref:
+                header = ref.convert("RGB").filter(ImageFilter.BoxBlur(3)).point(lambda c: c // 2)
+            frame = Image.new("RGB", (1280, 800))
+            frame.paste(header, (50, 42))
+            frame.save(path)
+            self.assertTrue(dev.on_host_choice_popup())
+            self.assertFalse(dev.on_host_main()[0])
+
     def test_key61_matches_blurred_host_controls_but_refuses_a_blank_frame(self):
         from PIL import Image, ImageFilter
 

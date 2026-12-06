@@ -209,7 +209,7 @@ done
         return self._matches(self.profile["ref"], (0, 0, 400, 110), limit=8.0,
                              standby_factors=(0.5, 1.0))
 
-    def _matches(self, ref_name, box, limit=12.0, standby_factors=()):
+    def _matches(self, ref_name, box, limit=12.0, standby_factors=(), standby_blur=4, standby_limit=3.0):
         from PIL import Image, ImageChops, ImageFilter, ImageStat
         path = self.screenshot("mpc-screen-check")
         try:
@@ -228,10 +228,10 @@ done
         if self.profile.get("standby_host_match") and standby_factors:
             # The Key 61 softens the host image in standby. Match the shape of the
             # blurred controls with a tight tolerance at each observed brightness.
-            blurred = ref.filter(ImageFilter.BoxBlur(4))
+            blurred = ref.filter(ImageFilter.BoxBlur(standby_blur))
             for factor in standby_factors:
                 template = blurred.point(lambda value: int(value * factor))
-                if distance(template) < 3.0 * factor:
+                if distance(template) < standby_limit * factor:
                     return True, path
         return False, path
 
@@ -246,7 +246,8 @@ done
 
     def on_host_choice_popup(self):
         """Recognize the native SELECT drawer after it hides the plugin view markers."""
-        return self._matches("host-choice-popup-ref.png", (50, 42, 159, 71))[0]
+        return self._matches("host-choice-popup-ref.png", (50, 42, 159, 71),
+                             standby_factors=(0.5,), standby_blur=3, standby_limit=6.0)[0]
 
     def on_host_instruments(self):
         """The host's INSTRUMENTS screen (the plugin switcher): its header is compared with host-instruments-ref.png."""
