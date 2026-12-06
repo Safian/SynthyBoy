@@ -16,7 +16,7 @@ Match a number on a picture to the list under it. The numbers identify controls 
 | [Osc D](osc-d.md) | MPC Key 61 hardware capture · Init with Saw to Square · ARMv7 a4f6ee59c |
 | [Sub oscillator type](sub.md) | MPC Key 61 hardware capture · Init with Sub Sine · ARMv7 a4f6ee59c |
 | [Noise](noise.md) | MPC XL hardware capture · EMS Squelch Bass · AArch64 17f3e282dfeb |
-| [Oscillator Setup](osc-setup.md) | MPC XL hardware capture · Init · AArch64 aa4642095958 |
+| [Oscillator Setup](osc-setup.md) | MPC XL hardware capture · Init · AArch64 · 7ae83e4f |
 | [Envelopes](env.md) | MPC XL hardware capture · Acid Saw Reso · AArch64 3f52792b |
 | [LFO](lfo.md) | MPC Key 61 hardware capture · Acid Saw Reso · ARMv7 d7bda6a435b3 |
 | [Random LFO](rnd.md) | MPC Key 61 hardware capture · Acid Saw Reso · ARMv7 132fdb30befc |
@@ -31,7 +31,7 @@ Match a number on a picture to the list under it. The numbers identify controls 
 | [Master](master.md) | MPC XL hardware capture · Acid Saw Reso · AArch64 3f52792b |
 | [Tuning](tuning.md) | MPC XL hardware capture · Init · 2026-12-05 |
 | [Voice](voice.md) | MPC XL hardware capture · Acid Saw Reso · AArch64 3f52792b |
-| [Wavetable Frame Map](osc-wave-map.md) | MPC XL hardware capture · Init · 2026-12-05 |
+| [Wavetable Frame Map](osc-wave-map.md) | MPC XL hardware capture · Init · AArch64 · fa4b61df |
 | [Multisample Envelope](osc-multi-env.md) | Picture pending |
 | [Sample Region](osc-sample-region.md) | Picture pending |
 | [Sample Slices and Scan](osc-sample-slice.md) | Picture pending |

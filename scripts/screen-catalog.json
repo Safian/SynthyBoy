@@ -93,7 +93,7 @@
     {
       "name": "osc_setup",
       "title": "Oscillator Setup",
-      "status": "MPC XL hardware capture \u00b7 Init \u00b7 AArch64 aa4642095958",
+      "status": "MPC XL hardware capture · Init · AArch64 · 7ae83e4f",
       "show_reference": true
     },
     {
@@ -124,7 +124,7 @@
     {
       "name": "osc_wave_map",
       "title": "Wavetable Frame Map",
-      "status": "MPC XL hardware capture · Init · 2026-12-05"
+      "status": "MPC XL hardware capture · Init · AArch64 · fa4b61df"
     },
     {
       "name": "lfo_shape_editor",

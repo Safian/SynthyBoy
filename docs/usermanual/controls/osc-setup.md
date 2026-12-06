@@ -6,9 +6,9 @@
 
 ![Numbered Oscillator Setup controls](images/osc-setup.jpg)
 
-MPC XL hardware capture · Init · AArch64 aa4642095958
+MPC XL hardware capture · Init · AArch64 · 7ae83e4f
 
-The image shows Wavetable Setup with eight unison voices and Warp 1 active. The zone dials run across the left column, and the Transpose Snap piano is at the lower right. The Voice Spread card appears when a spread control applies. The visible controls depend on oscillator type and settings.
+The image shows Wavetable Setup with Ratio pitch mode, contiguous phase memory and fixed-gain unison. The zone dials run across the left column, and the Transpose Snap piano is at the lower right. The Voice Spread card appears when a spread control applies.
 
 ### Control 1
 
@@ -20,7 +20,7 @@ The image shows Wavetable Setup with eight unison voices and Warp 1 active. The 
 
 ### Control 3
 
-**Ratio Source**. Selects the pitch reference for Ratio mode. This control is not visible in the reference image.
+**Ratio Source**. Selects the pitch reference for Ratio mode.
 
 ### Control 4
 
@@ -36,7 +36,7 @@ The image shows Wavetable Setup with eight unison voices and Warp 1 active. The 
 
 ### Control 7
 
-**Legato**. Lets overlapping notes keep the previous oscillator phase in All Voices mode.
+**Legato**. Lets overlapping notes keep the previous oscillator phase in All Voices mode. This control is not visible in the reference image.
 
 ### Control 8
 
@@ -112,7 +112,7 @@ The image shows Wavetable Setup with eight unison voices and Warp 1 active. The 
 
 ### Control 26
 
-**Shape**. Shapes the relative gain of the voices in the unison blend.
+**Shape**. Shapes the relative gain of the voices in the unison blend. This control is not visible in the reference image.
 
 ### Control 27
 
@@ -124,7 +124,7 @@ The image shows Wavetable Setup with eight unison voices and Warp 1 active. The 
 
 ### Control 29
 
-**Warp 1 Spread**. Varies the first warp amount between unison voices.
+**Warp 1 Spread**. Varies the first warp amount between unison voices. This control is not visible in the reference image.
 
 ### Control 30
 

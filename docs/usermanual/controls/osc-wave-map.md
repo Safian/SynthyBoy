@@ -6,9 +6,9 @@
 
 ![Numbered Wavetable Frame Map controls](images/osc-wave-map.jpg)
 
-MPC XL hardware capture · Init · 2026-12-05
+MPC XL hardware capture · Init · AArch64 · fa4b61df
 
-This picture shows Frame Remap off. The curve and slew controls apply when remapping is enabled.
+Frame Remap is enabled and Curve 3 is selected. The rise and fall controls are visible.
 
 ### Control 1
 
@@ -20,15 +20,15 @@ This picture shows Frame Remap off. The curve and slew controls apply when remap
 
 ### Control 3
 
-**Curve**. Selects one of the four remapping curves. It appears when Remap is enabled. This control is not visible in the reference image.
+**Curve**. Selects one of the four remapping curves. It appears when Remap is enabled.
 
 ### Control 4
 
-**Rise**. Sets the smoothing time for increasing remapped frame positions. This control is not visible in the reference image.
+**Rise**. Sets the smoothing time for increasing remapped frame positions.
 
 ### Control 5
 
-**Fall**. Sets the smoothing time for decreasing remapped frame positions. This control is not visible in the reference image.
+**Fall**. Sets the smoothing time for decreasing remapped frame positions.
 
 ### Control 6
 
