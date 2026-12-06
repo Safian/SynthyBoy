@@ -6,7 +6,7 @@
 
 ![Numbered Osc A controls](images/osc-a.jpg)
 
-MPC XL hardware capture · Init · AArch64 · 49cc6d82
+MPC Key 61 hardware capture · Init · ARMv7 · 68e99086
 
 This photograph shows the Wavetable layout. Other oscillator types expose different controls.
 

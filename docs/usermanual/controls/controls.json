@@ -94,7 +94,7 @@
         ["pitch", "Coarse", "Sets coarse pitch. The oscillator Pitch mode determines how the value is interpreted.", 254, 470],
         ["unison", "Detune", "Sets how much the unison voices are detuned within the range set on the Unison section of Setup.", 93, 580],
         ["unison", "Blend", "Sets the balance between the central and detuned unison voices.", 255, 580],
-        ["unison", "Voices", "Chooses the number of unison voices. The effective count can be capped by the device and quality tier.", 230, 690],
+        ["unison", "Voices", "Chooses the number of unison voices. The effective count can be capped by the device and quality tier.", 208, 690],
         ["phase", "Phase", "Sets the oscillator starting phase for a new note.", 421, 580],
         ["phase", "Random phase", "Adds variation to the oscillator starting phase on each note.", 568, 580],
         ["warp", "Warp 1 type", "Chooses the first warp algorithm. None bypasses this stage.", 800, 569],
