@@ -667,6 +667,8 @@
         "oscNativeSetting_dial_uni_173x128": {"file": "defs_osc.json", "polarity": "UniPolar", "knob": [2, 19, 90, 90], "name": [100, 42, 73, 22], "value": [100, 64, 73, 32]},
         "oscNativeSetting_dial_bi_107x128": {"file": "defs_osc.json", "polarity": "BiPolar", "knob": [2, 44, 40, 40], "name": [48, 44, 59, 18], "value": [48, 62, 59, 22]},
         "oscNativeSetting_dial_uni_107x128": {"file": "defs_osc.json", "polarity": "UniPolar", "knob": [2, 44, 40, 40], "name": [48, 42, 59, 20], "value": [48, 64, 59, 22]},
+        "oscSetupUnisonDial_uni": {"file": "defs_osc.json", "polarity": "UniPolar", "knob": [2, 4, {"ref": "osc.dial.diameter"}, {"ref": "osc.dial.diameter"}], "name": [86, 18, 94, 22], "value": [86, 42, 94, 28]},
+        "oscSetupUnisonDial_bi": {"file": "defs_osc.json", "polarity": "BiPolar", "knob": [2, 4, {"ref": "osc.dial.diameter"}, {"ref": "osc.dial.diameter"}], "name": [86, 18, 94, 22], "value": [86, 42, 94, 28]},
         "oscSetupDial_uni_104": {"file": "defs_osc.json", "polarity": "UniPolar", "knob": [2, 8, 40, 40], "name": [48, 6, 56, 20], "value": [48, 28, 56, 22]}
     },
     "selector.skin_list_variants": {
@@ -820,7 +822,8 @@
         "oscSetupPanel_osc": {"file": "defs_osc.json", "framed": true, "size": [310, 94], "title": "OSCILLATOR"},
         "oscSetupPanel_zones": {"file": "defs_osc.json", "framed": true, "size": [632, 100], "title": "KEY & VELOCITY ZONES"},
         "oscSetupPanel_snap": {"file": "defs_osc.json", "framed": true, "size": [632, 224], "title": "TRANSPOSE SNAP"},
-        "oscSetupPanel_unison": {"file": "defs_osc.json", "framed": true, "size": [606, 542], "title": "UNISON"},
+        "oscSetupPanel_unison": {"file": "defs_osc.json", "framed": true, "size": [606, 380], "title": "UNISON"},
+        "oscSetupPanel_spread": {"file": "defs_osc.json", "framed": true, "size": [606, 150], "title": "VOICE SPREAD"},
         "drawNativeBlock_396x328": {"file": "defs_play.json", "size": [396, 328]}
     },
     "panel.page_title": {"rect": [8, 8, 1264, 40]},
@@ -1025,7 +1028,8 @@
     "panel.title": {"x": 14, "y": 4, "height": 28, "font": 16},
     "panel.keyline": 1,
     "osc.font_em": {"panel_title": 18, "dial_name": 14, "dial_value": 20, "field_caption": 13, "field_value": 22},
-    "osc.dial": {"diameter": 76, "name_height": 18, "value_height": 24, "side_gap": 6},
+    "osc.dial.diameter": 76,
+    "osc.dial": {"diameter": {"ref": "osc.dial.diameter"}, "name_height": 18, "value_height": 24, "side_gap": 6},
     "osc.panel": {"title_x": 14, "title_y": 4, "title_height": 28, "content_y": 28},
     "osc.field": {"caption_height": 20, "box_height": 40},
     "mod_row.build_cell_definition.split_threshold": 100,

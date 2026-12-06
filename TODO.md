@@ -26,7 +26,7 @@ Ezt a szakaszt a 0.9-es verziótól kell elővenni.
 
 - [ ] [DEVICE] Ellenőrizd a Setupba tett Transpose Snap zongorát XL-en. Kész, ha a fekete és fehér billentyűk érintése a megfelelő hangot kapcsolja, a skálaváltás és a Snap Note működik. A zongorás XL-referenciakép már friss.
 
-- [ ] [UX] Az OSC Setup Unison kártyáján 40 × 40 px-esek a potik, a Spread nélküli állapotban 192 px marad az utolsó kezelősor alatt. Próbáld ki az XL-en a fő OSC-oldal 76 px-es natív potiméretét három igazított oszlopban, és ellenőrizd a típusfüggő mezők, érintési célpontok és a zongora elrendezését.
+- [ ] [DEVICE] Ellenőrizd az OSC Setup 76 px-es Unison potijait és a feltételes Voice Spread kártyát XL-en. Kész, ha a potik állíthatók, az üres Spread kártya eltűnik, és az új XL-kép leváltotta a referenciát.
 
 - [ ] T-353 [DEVICE] Ellenőrizd a Setup maradék választóit az XL-en és a Setup teljes választómátrixát Key 61-en. A külön MAP, SLICE, GRAIN szerkesztők választói mindkét MPC-n ellenőrzendők. Kész, ha az aktuális érték megjelenik, a lista nyílik és a kiválasztott érték visszaolvasható.
   - megjegyzés: Az XL-en a Ratio mód, a Stack Intervals, az 1x/2x/3x, a Major és Custom Scale, valamint a Snap Note kiválasztása működött.

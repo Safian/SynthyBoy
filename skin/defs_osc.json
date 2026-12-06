@@ -16967,9 +16967,143 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "660 74 606 542",
+        "bounds": "660 74 606 380",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/4/22/Parameter 669"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Panel Spread Frame",
+        "type": "oscSetupPanel_spread",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "Parameter 4"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "660 466 606 150",
+        "additionalInvalidatingHandles": [
+         "RangedEnabling/1/21/22/Parameter 687"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Panel Spread Warp 1",
+        "type": "oscSetupPanel_spread",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "Parameter 4"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "660 466 606 150",
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/0/22/Parameter 687",
+         "RangedEnabling/1/21/22/Parameter 688"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Panel Spread Warp 2",
+        "type": "oscSetupPanel_spread",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "Parameter 4"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "660 466 606 150",
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/0/22/Parameter 687",
+         "IndexedEnabling/0/22/Parameter 688",
+         "RangedEnabling/1/21/22/Parameter 689"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Panel Spread Start",
+        "type": "oscSetupPanel_spread",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "Parameter 4"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "660 466 606 150",
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/0/22/Parameter 687",
+         "IndexedEnabling/0/22/Parameter 688",
+         "IndexedEnabling/0/22/Parameter 689",
+         "RangedEnabling/1/21/22/Parameter 690"
         ]
        }
       },
@@ -17745,7 +17879,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "676 116 140 18",
+        "bounds": "676 112 140 18",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/4/22/Parameter 669"
         ]
@@ -17781,7 +17915,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "676 142 140 56",
+        "bounds": "676 148 140 56",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/5/22/Parameter 679"
         ]
@@ -17792,7 +17926,7 @@
        "componentData": {
         "version": 1,
         "name": "Range",
-        "type": "oscNativeSetting_dial_uni",
+        "type": "oscSetupUnisonDial_uni",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -17817,7 +17951,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "832 142 125 56",
+        "bounds": "872 134 182 84",
         "additionalInvalidatingHandles": [
          "RangedEnabling/1/21/22/Parameter 680"
         ]
@@ -17828,7 +17962,7 @@
        "componentData": {
         "version": 1,
         "name": "Curve",
-        "type": "oscNativeSetting_dial_uni",
+        "type": "oscSetupUnisonDial_uni",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -17853,7 +17987,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "972 142 125 56",
+        "bounds": "1068 134 182 84",
         "additionalInvalidatingHandles": [
          "RangedEnabling/1/21/22/Parameter 681"
         ]
@@ -17899,7 +18033,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "676 226 140 18",
+        "bounds": "676 232 140 18",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/5/22/Parameter 661"
         ]
@@ -17935,7 +18069,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "676 252 196 56",
+        "bounds": "676 256 196 56",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/5/22/Parameter 682"
         ]
@@ -17967,7 +18101,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "890 252 222 32",
+        "bounds": "890 268 222 32",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/4/22/Parameter 683"
         ]
@@ -17999,7 +18133,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "890 252 222 56",
+        "bounds": "890 256 222 56",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/4/22/Parameter 683"
         ]
@@ -18045,7 +18179,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "676 340 160 18",
+        "bounds": "676 332 160 18",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/4/22/Parameter 669"
         ]
@@ -18056,7 +18190,7 @@
        "componentData": {
         "version": 1,
         "name": "Width",
-        "type": "oscNativeSetting_dial_uni",
+        "type": "oscSetupUnisonDial_uni",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -18081,7 +18215,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "676 368 125 56",
+        "bounds": "676 354 182 84",
         "additionalInvalidatingHandles": [
          "RangedEnabling/1/21/22/Parameter 684"
         ]
@@ -18092,7 +18226,7 @@
        "componentData": {
         "version": 1,
         "name": "Shape",
-        "type": "oscNativeSetting_dial_bi",
+        "type": "oscSetupUnisonDial_bi",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -18117,7 +18251,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "816 368 125 56",
+        "bounds": "872 354 182 84",
         "additionalInvalidatingHandles": [
          "RangedEnabling/1/21/22/Parameter 685"
         ]
@@ -18153,7 +18287,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "956 368 140 56",
+        "bounds": "1068 368 140 56",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/5/22/Parameter 686"
         ]
@@ -18163,198 +18297,8 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Unison Spread Frame",
-        "type": "Label",
-        "data": {
-         "version": 1,
-         "textStyle": {
-          "version": 1,
-          "font": {
-           "version": 1,
-           "name": "Titillium Web",
-           "style": "SemiBold",
-           "height": 21.3
-          },
-          "colour": "ff829bc4",
-          "justification": "left verticallyCentred",
-          "case": "Original"
-         },
-         "type": "Text",
-         "handleName": "Data",
-         "text": "VOICE SPREAD"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 4"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "676 462 180 18",
-        "additionalInvalidatingHandles": [
-         "RangedEnabling/1/21/22/Parameter 687"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Unison Spread Warp 1",
-        "type": "Label",
-        "data": {
-         "version": 1,
-         "textStyle": {
-          "version": 1,
-          "font": {
-           "version": 1,
-           "name": "Titillium Web",
-           "style": "SemiBold",
-           "height": 21.3
-          },
-          "colour": "ff829bc4",
-          "justification": "left verticallyCentred",
-          "case": "Original"
-         },
-         "type": "Text",
-         "handleName": "Data",
-         "text": "VOICE SPREAD"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 4"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "676 462 180 18",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/0/22/Parameter 687",
-         "RangedEnabling/1/21/22/Parameter 688"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Unison Spread Warp 2",
-        "type": "Label",
-        "data": {
-         "version": 1,
-         "textStyle": {
-          "version": 1,
-          "font": {
-           "version": 1,
-           "name": "Titillium Web",
-           "style": "SemiBold",
-           "height": 21.3
-          },
-          "colour": "ff829bc4",
-          "justification": "left verticallyCentred",
-          "case": "Original"
-         },
-         "type": "Text",
-         "handleName": "Data",
-         "text": "VOICE SPREAD"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 4"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "676 462 180 18",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/0/22/Parameter 687",
-         "IndexedEnabling/0/22/Parameter 688",
-         "RangedEnabling/1/21/22/Parameter 689"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Unison Spread Start",
-        "type": "Label",
-        "data": {
-         "version": 1,
-         "textStyle": {
-          "version": 1,
-          "font": {
-           "version": 1,
-           "name": "Titillium Web",
-           "style": "SemiBold",
-           "height": 21.3
-          },
-          "colour": "ff829bc4",
-          "justification": "left verticallyCentred",
-          "case": "Original"
-         },
-         "type": "Text",
-         "handleName": "Data",
-         "text": "VOICE SPREAD"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 4"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "676 462 180 18",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/0/22/Parameter 687",
-         "IndexedEnabling/0/22/Parameter 688",
-         "IndexedEnabling/0/22/Parameter 689",
-         "RangedEnabling/1/21/22/Parameter 690"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
         "name": "Frame",
-        "type": "oscNativeSetting_dial_bi",
+        "type": "oscSetupUnisonDial_bi",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -18379,7 +18323,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "676 490 125 56",
+        "bounds": "676 504 182 84",
         "additionalInvalidatingHandles": [
          "RangedEnabling/1/21/22/Parameter 687"
         ]
@@ -18390,7 +18334,7 @@
        "componentData": {
         "version": 1,
         "name": "Warp 1",
-        "type": "oscNativeSetting_dial_bi",
+        "type": "oscSetupUnisonDial_bi",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -18415,7 +18359,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "816 490 125 56",
+        "bounds": "872 504 182 84",
         "additionalInvalidatingHandles": [
          "RangedEnabling/1/21/22/Parameter 688"
         ]
@@ -18426,7 +18370,7 @@
        "componentData": {
         "version": 1,
         "name": "Warp 2",
-        "type": "oscNativeSetting_dial_bi",
+        "type": "oscSetupUnisonDial_bi",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -18451,7 +18395,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "956 490 125 56",
+        "bounds": "1068 504 182 84",
         "additionalInvalidatingHandles": [
          "RangedEnabling/1/21/22/Parameter 689"
         ]
@@ -18462,7 +18406,7 @@
        "componentData": {
         "version": 1,
         "name": "Start",
-        "type": "oscNativeSetting_dial_uni",
+        "type": "oscSetupUnisonDial_uni",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -18487,7 +18431,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "676 490 125 56",
+        "bounds": "676 504 182 84",
         "additionalInvalidatingHandles": [
          "RangedEnabling/1/21/22/Parameter 690"
         ]
@@ -18498,7 +18442,7 @@
        "componentData": {
         "version": 1,
         "name": "Span",
-        "type": "oscNativeSetting_dial_uni",
+        "type": "oscSetupUnisonDial_uni",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -18523,7 +18467,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "816 490 125 56",
+        "bounds": "872 504 182 84",
         "additionalInvalidatingHandles": [
          "RangedEnabling/1/21/22/Parameter 691"
         ]
@@ -23133,7 +23077,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "1 1 604 540"
+        "bounds": "1 1 604 378"
        }
       },
       {
@@ -23874,6 +23818,336 @@
         "whenVisible": "Always",
         "boundsType": "Absolute",
         "bounds": "0 0 112 56"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "oscSetupUnisonDial_uni",
+    "value": {
+     "version": 2,
+     "actions": [],
+     "ignoreMousePresses": false,
+     "disableCoarseDataWheel": false,
+     "backgroundData": {
+      "version": 1,
+      "focussed": {
+       "version": 1,
+       "colour": "0",
+       "image": ""
+      },
+      "unfocussed": {
+       "version": 1,
+       "colour": "0",
+       "image": ""
+      }
+     },
+     "componentsData": [
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "knob",
+        "type": "rotaryDial_uni",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "Children",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "2 4 76 76"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "name",
+        "type": "Label",
+        "data": {
+         "version": 1,
+         "textStyle": {
+          "version": 1,
+          "font": {
+           "version": 1,
+           "name": "Titillium Web",
+           "style": "SemiBold",
+           "height": 20.0
+          },
+          "colour": "ffeef1ff",
+          "justification": "left verticallyCentred",
+          "case": "Upper Case"
+         },
+         "type": "Name",
+         "handleName": "Caption"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "86 18 94 22"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "value",
+        "type": "Label",
+        "data": {
+         "version": 1,
+         "textStyle": {
+          "version": 1,
+          "font": {
+           "version": 1,
+           "name": "Titillium Web",
+           "style": "SemiBold",
+           "height": 20.0
+          },
+          "colour": "ffeef1ff",
+          "justification": "left verticallyCentred",
+          "case": "Original"
+         },
+         "type": "Value",
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "86 42 94 28"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "oscSetupUnisonDial_bi",
+    "value": {
+     "version": 2,
+     "actions": [],
+     "ignoreMousePresses": false,
+     "disableCoarseDataWheel": false,
+     "backgroundData": {
+      "version": 1,
+      "focussed": {
+       "version": 1,
+       "colour": "0",
+       "image": ""
+      },
+      "unfocussed": {
+       "version": 1,
+       "colour": "0",
+       "image": ""
+      }
+     },
+     "componentsData": [
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "knob",
+        "type": "rotaryDial_bi",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "Children",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "2 4 76 76"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "name",
+        "type": "Label",
+        "data": {
+         "version": 1,
+         "textStyle": {
+          "version": 1,
+          "font": {
+           "version": 1,
+           "name": "Titillium Web",
+           "style": "SemiBold",
+           "height": 20.0
+          },
+          "colour": "ffeef1ff",
+          "justification": "left verticallyCentred",
+          "case": "Upper Case"
+         },
+         "type": "Name",
+         "handleName": "Caption"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "86 18 94 22"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "value",
+        "type": "Label",
+        "data": {
+         "version": 1,
+         "textStyle": {
+          "version": 1,
+          "font": {
+           "version": 1,
+           "name": "Titillium Web",
+           "style": "SemiBold",
+           "height": 20.0
+          },
+          "colour": "ffeef1ff",
+          "justification": "left verticallyCentred",
+          "case": "Original"
+         },
+         "type": "Value",
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "86 42 94 28"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "oscSetupPanel_spread",
+    "value": {
+     "version": 2,
+     "actions": [],
+     "backgroundData": {
+      "version": 1,
+      "focussed": {
+       "version": 1,
+       "colour": "ff1d2855",
+       "image": ""
+      },
+      "unfocussed": {
+       "version": 1,
+       "colour": "ff1d2855",
+       "image": ""
+      }
+     },
+     "ignoreMousePresses": true,
+     "disableCoarseDataWheel": false,
+     "componentsData": [
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "panel fill",
+        "type": "nativePanelFill",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "1 1 604 148"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "title",
+        "type": "Label",
+        "data": {
+         "version": 1,
+         "textStyle": {
+          "version": 1,
+          "font": {
+           "version": 1,
+           "name": "Titillium Web",
+           "style": "SemiBold",
+           "height": 27.4
+          },
+          "colour": "ffaab2d8",
+          "justification": "left verticallyCentred",
+          "case": "Original"
+         },
+         "type": "Text",
+         "handleName": "Data",
+         "text": "VOICE SPREAD"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "14 4 578 28"
        }
       }
      ]

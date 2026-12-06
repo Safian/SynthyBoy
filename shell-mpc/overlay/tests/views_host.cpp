@@ -1401,6 +1401,22 @@ int main()
         update();
         check (inst.get ("osc1.transpose_snap") == 4096.f && inst.detail.fields[15].source == n::snap::Off && inst.shown,
                "clearing the last key turns snapping off while the keyboard stays visible");
+        const auto bound = [&] (int field) { return inst.detail.fields[field].target >= 0; };
+        inst.set ("osc1.wavetable", static_cast<float> (synthyboy::kWavetableSaw));
+        inst.set ("osc1.warp.type", 1.0f);
+        inst.set ("osc1.unison.voices", 2.0f);
+        update();
+        check (! bound (26) && ! bound (27), "a single-frame table and a single warp pair have no spread controls");
+        inst.set ("osc1.unison.voices", 3.0f);
+        update();
+        check (! bound (26) && bound (27) && ! bound (28), "only the active warp publishes its spread once there is a second pair");
+        inst.set ("osc1.type", static_cast<float> (synthyboy::kOscTypeSample));
+        inst.set ("osc1.unison.voices", 1.0f);
+        update();
+        check (bound (29) && ! bound (30), "the first sample voice keeps Start randomization");
+        inst.set ("osc1.unison.voices", 2.0f);
+        update();
+        check (bound (29) && bound (30), "Span is published when the sample has multiple voices");
         inst.set ("osc1.type", static_cast<float> (synthyboy::kOscTypeSub));
         update();
         check (! inst.shown, "the piano is hidden for a source without transpose snap");

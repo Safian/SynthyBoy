@@ -1013,10 +1013,10 @@ public:
                 { 30, 212, 140, 56 }, { 184, 212, 104, 56 }, { 352, 212, 96, 56 }, { 462, 212, 104, 56 },
                 { 30, 318, 104, 56 }, { 140, 318, 104, 56 }, { 252, 318, 104, 56 }, { 362, 318, 104, 56 },
                 { 474, 318, 80, 56 }, { 558, 318, 80, 56 }, { 30, 428, 125, 56 }, { 165, 428, 196, 56 },
-                { 371, 428, 112, 56 }, {}, { 676, 142, 140, 56 }, { 832, 142, 125, 56 },
-                { 972, 142, 125, 56 }, { 676, 252, 196, 56 }, { 890, 252, 222, 56 }, { 676, 368, 125, 56 },
-                { 816, 368, 125, 56 }, { 956, 368, 140, 56 }, { 676, 490, 125, 56 }, { 816, 490, 125, 56 },
-                { 956, 490, 125, 56 }, { 676, 490, 125, 56 }, { 816, 490, 125, 56 }, {},
+                { 371, 428, 112, 56 }, {}, { 676, 148, 140, 56 }, { 872, 134, 182, 84 },
+                { 1068, 134, 182, 84 }, { 676, 256, 196, 56 }, { 890, 256, 222, 56 }, { 676, 354, 182, 84 },
+                { 872, 354, 182, 84 }, { 1068, 368, 140, 56 }, { 676, 504, 182, 84 }, { 872, 504, 182, 84 },
+                { 1068, 504, 182, 84 }, { 676, 504, 182, 84 }, { 872, 504, 182, 84 }, {},
             };
             static_assert (std::size (cells) == n::kCells);
             ui::Rect bounds = cells[field];
@@ -2360,10 +2360,13 @@ private:
             case 22: return wave && ((stackStyle == 3 && voices >= 5) || (stackStyle == 5 && voices >= 7));
             case 24: return wave && law != 1 && voices >= 3;
             case 25: return wave;
-            case 26: return wave && multiFrame_;
-            case 27: return wave && setupCtx_.warp1On;
-            case 28: return wave && setupCtx_.warp2On;
-            case 29: case 30: return sgs;
+            // Frame spread needs separate frames for the voices. Warp spread distributes across voice pairs.
+            case 26: return wave && multiFrame_ && voices >= 2;
+            case 27: return wave && setupCtx_.warp1On && voices >= 3;
+            case 28: return wave && setupCtx_.warp2On && voices >= 3;
+            // Start randomizes the first voice too. Span distributes only across multiple voices.
+            case 29: return sgs;
+            case 30: return sgs && voices >= 2;
             default: return false;
         }
     }
