@@ -1,6 +1,7 @@
 # Copyright (C) 2026 Safian Szabolcs
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """The skin has no `NonZero/` gate (hides nothing on a device) and no picture over the documented size limits; the validator rejects both."""
+import re
 import shutil
 import subprocess
 import sys
@@ -38,9 +39,16 @@ class GateAndPictureRules(unittest.TestCase):
     def test_nonzero_gate_is_an_error(self):
         with tempfile.TemporaryDirectory() as tmp:
             target = self.copy_skin(tmp)
-            text = (target / "defs_common.json").read_text()
-            self.assertIn('"RangedEnabling/1/3/4/Parameter 766"', text)
-            (target / "defs_common.json").write_text(text.replace('"RangedEnabling/1/3/4/Parameter 766"', '"NonZero/Parameter 766"', 1))
+            definitions = target / "defs_common.json"
+            text, replacements = re.subn(
+                r'("additionalInvalidatingHandles"\s*:\s*\[\s*")'
+                r'(?:IndexedEnabling/\d+/\d+|RangedEnabling/\d+/\d+/\d+)/(Parameter \d+)"',
+                r'\1NonZero/\2"',
+                definitions.read_text(),
+                count=1,
+            )
+            self.assertEqual(replacements, 1, "Expected a parameter gate in the common skin definitions")
+            definitions.write_text(text)
             result = validate(target)
             self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
             self.assertIn("NonZero hides nothing", result.stdout + result.stderr)
