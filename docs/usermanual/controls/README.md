@@ -16,7 +16,7 @@ Match a number on a picture to the list under it. The numbers identify controls 
 | [Osc D](osc-d.md) | MPC Key 61 hardware capture · Init with Saw to Square · ARMv7 a4f6ee59c |
 | [Sub oscillator type](sub.md) | MPC Key 61 hardware capture · Init with Sub Sine · ARMv7 a4f6ee59c |
 | [Noise](noise.md) | MPC XL hardware capture · Init · AArch64 · 807c294e |
-| [Oscillator Setup](osc-setup.md) | MPC XL hardware capture · Init · AArch64 · 7ae83e4f |
+| [Oscillator Setup](osc-setup.md) | MPC XL hardware capture · Init with C selected on the Setup piano · AArch64 · b9786e93 |
 | [Envelopes](env.md) | MPC XL hardware capture · Acid Saw Reso · AArch64 3f52792b |
 | [LFO](lfo.md) | MPC Key 61 hardware capture · Acid Saw Reso · ARMv7 d7bda6a435b3 |
 | [Random LFO](rnd.md) | MPC Key 61 hardware capture · Acid Saw Reso · ARMv7 132fdb30befc |

@@ -6,9 +6,9 @@
 
 ![Numbered Oscillator Setup controls](images/osc-setup.jpg)
 
-MPC XL hardware capture · Init · AArch64 · 7ae83e4f
+MPC XL hardware capture · Init with C selected on the Setup piano · AArch64 · b9786e93
 
-The image shows Wavetable Setup with Ratio pitch mode, contiguous phase memory and fixed-gain unison. The zone dials run across the left column, and the Transpose Snap piano is at the lower right. The Voice Spread card appears when a spread control applies.
+The four key and velocity dials on Wavetable Setup have their names above and their values below. The Transpose Snap piano and From Akai Hardware switch are at the lower right. Only the applicable unison controls appear. This reference shows one unison voice.
 
 ### Control 1
 
@@ -20,7 +20,7 @@ The image shows Wavetable Setup with Ratio pitch mode, contiguous phase memory a
 
 ### Control 3
 
-**Ratio Source**. Selects the pitch reference for Ratio mode.
+**Ratio Source**. Selects the pitch reference for Ratio mode. This control is not visible in the reference image.
 
 ### Control 4
 
@@ -36,7 +36,7 @@ The image shows Wavetable Setup with Ratio pitch mode, contiguous phase memory a
 
 ### Control 7
 
-**Legato**. Lets overlapping notes keep the previous oscillator phase in All Voices mode. This control is not visible in the reference image.
+**Legato**. Lets overlapping notes keep the previous oscillator phase in All Voices mode.
 
 ### Control 8
 
@@ -80,60 +80,64 @@ The image shows Wavetable Setup with Ratio pitch mode, contiguous phase memory a
 
 ### Control 18
 
-**Snap Note**. Applies the scale to the whole played note. This control is not visible in the reference image.
+**Snap Note**. Applies the scale to the whole played note.
 
 ### Control 19
 
-**Piano keys**. Sets or clears individual notes directly in the scale. Editing a preset scale changes it to Custom.
+**From Akai Hardware**. Toggles pitch classes with notes from pads or keys routed to this track. Every octave uses the same piano key.
 
 ### Control 20
 
-**Detune Mode**. Chooses how pitch offsets are distributed across unison voices.
+**Piano keys**. Sets or clears individual notes directly in the scale. Editing a preset scale changes it to Custom.
 
 ### Control 21
 
-**Range**. Sets the maximum detune in semitones.
+**Detune Mode**. Chooses how pitch offsets are distributed across unison voices.
 
 ### Control 22
 
-**Curve**. Shapes the distribution of pitch offsets.
+**Range**. Sets the maximum detune in semitones.
 
 ### Control 23
 
-**Stack Intervals**. Selects the interval pattern for stacking unison voices.
+**Curve**. Shapes the distribution of pitch offsets.
 
 ### Control 24
 
-**Stack Repeat**. Sets how many times the selected interval pattern repeats. This control is not visible in the reference image.
+**Stack Intervals**. Selects the interval pattern for stacking unison voices.
 
 ### Control 25
 
-**Width**. Sets the stereo spread of the unison voices.
+**Stack Repeat**. Sets how many times the selected interval pattern repeats. This control is not visible in the reference image.
 
 ### Control 26
 
-**Shape**. Shapes the relative gain of the voices in the unison blend. This control is not visible in the reference image.
+**Width**. Sets the stereo spread of the unison voices.
 
 ### Control 27
 
-**Law**. Selects the gain and pan law for wavetable unison.
+**Shape**. Shapes the relative gain of the voices in the unison blend. This control is not visible in the reference image.
 
 ### Control 28
 
-**Frame Spread**. Offsets the wavetable frame position across individual voices. This control is not visible in the reference image.
+**Law**. Selects the gain and pan law for wavetable unison.
 
 ### Control 29
 
-**Warp 1 Spread**. Varies the first warp amount between unison voices. This control is not visible in the reference image.
+**Frame Spread**. Offsets the wavetable frame position across individual voices. This control is not visible in the reference image.
 
 ### Control 30
 
-**Warp 2 Spread**. Varies the second warp amount between unison voices. This control is not visible in the reference image.
+**Warp 1 Spread**. Varies the first warp amount between unison voices. This control is not visible in the reference image.
 
 ### Control 31
 
-**Start**. Randomizes the playback start position of individual sample-based unison voices. This control is not visible in the reference image.
+**Warp 2 Spread**. Varies the second warp amount between unison voices. This control is not visible in the reference image.
 
 ### Control 32
+
+**Start**. Randomizes the playback start position of individual sample-based unison voices. This control is not visible in the reference image.
+
+### Control 33
 
 **Span**. Spreads playback start positions across the sample. This control is not visible in the reference image.

@@ -93,7 +93,7 @@
     {
       "name": "osc_setup",
       "title": "Oscillator Setup",
-      "status": "MPC XL hardware capture · Init · AArch64 · 7ae83e4f",
+      "status": "MPC XL hardware capture · Init with C selected on the Setup piano · AArch64 · b9786e93",
       "show_reference": true
     },
     {
