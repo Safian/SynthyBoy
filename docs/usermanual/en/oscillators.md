@@ -31,7 +31,7 @@ The TYPE selector in the header chooses what the oscillator is:
   - To add your own wavetables, copy WAV files into `SynthyBoy/Wavetables/<Category>/` on the SD card, a USB drive or the plugin's content folder (see [Factory content](../factory-content.md)).
 - **Route.** Chooses where the oscillator goes: F1 (Filter 1, the default), F2 (Filter 2), F12 (Filter 1+2), M (Effects), DIR (Direct Out), BAL (Filter blend) or OFF (None). Tap to open the list.
 
-**Display.** One cycle of what the oscillator produces now, including warp and unison (unison voices are thin lines around the main curve). A multi-frame wavetable has a toggle in the bottom-right corner: **2D** (one cycle) or **STACK** (the frames layered with a vertical offset). Sample, grain and spectral oscillators draw their own picture: the sample with its region and loop, the grains as bars, the spectrum.
+**Display.** One cycle of what the oscillator produces now, including warp and unison (unison voices are thin lines around the main curve). A multi-frame wavetable has a toggle in the bottom-right corner: a single wave on the left for **2D** (one cycle) and three waves on the right for **STACK** (the frames layered with a vertical offset). The highlighted side is active. Sample, grain and spectral oscillators draw their own picture: the sample with its region and loop, the grains as bars, the spectrum.
 
 **Left column.** LEVEL (0 .. 100 percent, default 50) and PAN (-100 .. +100 percent, default 0) are shown here but edited in the [Mixer](mixer.md). Under TUNE:
 

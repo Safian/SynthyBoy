@@ -76,5 +76,21 @@ class OscWaveViewTests(unittest.TestCase):
             self.assertEqual(ids, [(0, 2), (1, 2)], key)
 
 
+    def test_wave_view_uses_an_icon_per_state(self):
+        row = size("button.skin_radio_rows")["oscWaveViewButtons"]
+        self.assertEqual(row["icons"], ["wave_single", "wave_stack"])
+        skin_dir = ROOT / "skin"
+        skin = json.loads((skin_dir / "defs_osc.json").read_text(encoding="utf-8"))
+        definitions = skin["componentDefinitions"]["localComponentDefinitions"]
+        faces = next(item["value"]["componentsData"] for item in definitions if item["key"] == "oscWaveViewButtons")
+        for face, icon in zip(faces, row["icons"]):
+            props = face["componentData"]["data"]
+            on = props["onImage"]
+            off = props["offImage"]
+            self.assertEqual(on, f"btn_radio_{icon}_76x32_on.png")
+            self.assertEqual(off, f"btn_radio_{icon}_76x32_off.png")
+            self.assertNotEqual((skin_dir / on).read_bytes(), (skin_dir / off).read_bytes())
+
+
 if __name__ == "__main__":
     unittest.main()
