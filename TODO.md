@@ -24,7 +24,7 @@ Ezt a szakaszt a 0.9-es verziótól kell elővenni.
 - [ ] T-128 [DEVICE] XL (később Key 61): hallgasd meg és vizsgáld meg azokat a gyári wavetable-öket, amelyeket a wavetable-lab ugrálónak pontozott; kész, ha mindegyik javítottnak, újrapontozottnak vagy a jelentésben felsoroltnak minősül.
   - megjegyzés: 
 
-- [ ] [DEVICE] Ellenőrizd a Setupba tett Transpose Snap zongorát XL-en. Kész, ha a fekete és fehér billentyűk érintése a megfelelő hangot kapcsolja, a skálaváltás és a Snap Note működik. A zongorás XL-referenciakép már friss.
+- [ ] [DEVICE] Ellenőrizd a skálaváltás és a Snap Note hanghatását az XL-en. A jobb alsó zongorán a fehér C és a fekete C# a megfelelő hangot kapcsolja. Kész, ha a kiválasztott skála és a Snap Note állapota a várt hangmagasságot adja.
 
 - [ ] [DEVICE] Ellenőrizd az OSC Setup Unison potijain a húzást XL-en. Kész, ha az aktív potik kijelzett értéke követi az érintőképernyős húzást.
 

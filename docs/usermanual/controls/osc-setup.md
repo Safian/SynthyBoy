@@ -6,9 +6,9 @@
 
 ![Numbered Oscillator Setup controls](images/osc-setup.jpg)
 
-MPC XL hardware capture · Init · AArch64 ab85263948b8
+MPC XL hardware capture · Init · AArch64 aa4642095958
 
-The image shows Wavetable Setup with eight unison voices and Warp 1 active. The Voice Spread card appears when a spread control applies. The visible controls depend on oscillator type and settings.
+The image shows Wavetable Setup with eight unison voices and Warp 1 active. The zone dials run across the left column, and the Transpose Snap piano is at the lower right. The Voice Spread card appears when a spread control applies. The visible controls depend on oscillator type and settings.
 
 ### Control 1
 
