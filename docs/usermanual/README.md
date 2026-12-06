@@ -36,6 +36,14 @@ Everything you need to install and play SynthyBoy on an Akai MPC. New here? Read
 | [Factory sounds](factory-sounds.md) | The 184 factory presets and how to play them |
 | [Factory content](factory-content.md) | Factory wavetables, samples, instruments and impulse responses; adding your own; licence |
 
+## Skin creation and customization
+
+Make the interface your own: reskin a compatible plugin, design alternative appearances for one engine, or create a focused dashboard of your most-used controls.
+
+| Page | What it covers |
+| :--- | :--- |
+| [Skin creation and customization](skin-creation.md) | Raw skin format, native components, themes, parameter bindings, dashboards, validation and the planned Skin Studio editor |
+
 ## MPC hardware
 
 | Page | What it covers |
