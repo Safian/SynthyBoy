@@ -275,7 +275,7 @@ public:
     bool setPlane (int, const Rect&, std::string&) override { return false; }
     void disablePlane() noexcept override {}
     void destroyBuffers() noexcept override {}
-    bool retainStaticGpuScanout() const noexcept override { return retainStaticScanout; }
+    bool allowsStaticHostBake() const noexcept override { return allowHostBake; }
     bool copyPlanePicture (std::vector<uint32_t>& px, int& w, int& h) override
     {
         if (! allowCopy || ! shown_ || presentedPanel_.empty())
@@ -419,7 +419,7 @@ public:
         return out;
     }
 
-    bool active_ = true, autoAck = true, allowCopy = true, delayHide = false, retainStaticScanout = false;
+    bool active_ = true, autoAck = true, allowCopy = true, delayHide = false, allowHostBake = true;
     bool shown_ = false, hiding_ = false, pendingHide_ = false, unacked_ = false, guardPending_ = false, presentedValid_ = false, planeVisible_ = false;
     int rot_ = 270, viewIdx_ = -1, presentedW_ = 0, presentedH_ = 0;
     Rect ui_ {}, panel_ {};
@@ -793,209 +793,88 @@ void runOscADimStandbyTests()
         ctl.shutdown();
     }
 
-    // ---- Key 61 Standby: darkened (0.5x) + blurred + backlight drop ----
-    {
-        TempDir dir;
-        dir.write ("backlight/panel/brightness", "220\n");
-        VirtualHostFrame host (90, 2);
-        host.paintAll (osca, 0, true, false);
-        SimPlaneAndGpu sim;
-        CpuCurveRenderer cpu;
-        FakeInstance inst;
-        inst.set ("osc1.on", 1.0f);
-        inst.set ("osc1.type", 0.0f);
-        inst.set ("osc1.wavetable", static_cast<float> (table));
-
-        SynthyBoyController ctl (sim, host, cpu, dir.paths(), testTiming(), -1.0, &sim);
-        ctl.attach (&inst);
-        double now = 0.0;
-        for (int i = 0; i < 40 && ! ctl.restKeeper().resting(); ++i)
-        {
-            now += 25.0;
-            ctl.tick (now);
-        }
-        check (ctl.restKeeper().resting(), "Key 61 dim: settled into Resting while awake");
-
-        dir.write ("backlight/panel/brightness", "105\n");
-        host.paintAll (osca, 0, true, false, true, 0.5);
-        for (int i = 0; i < 6; ++i)
-        {
-            now += 20.0;
-            ctl.tick (now);
-        }
-        check (ctl.currentIndex() == osca && ctl.visible() && sim.shown_ && ctl.restKeeper().live(),
-               "Key 61 dim wakes Osc A curve onto GPU cleanly");
-
-        dir.write ("backlight/panel/brightness", "220\n");
-        host.paintAll (osca, 0, true, false, false, 1.0);
-        for (int i = 0; i < 35 && ! ctl.restKeeper().resting(); ++i)
-        {
-            now += 25.0;
-            ctl.tick (now);
-        }
-        check (ctl.restKeeper().resting(), "Key 61 wake cleanly re-settles Osc A curve back into static host primary");
-        ctl.shutdown();
-    }
 }
 
-void runKey61RetainedStaticScanoutTest()
+void runKey61GpuOnlyTest()
 {
     const int osca = findViewIndex ("osca");
     const int filter1 = findViewIndex ("filter1");
     const int table = findMultiFrameBuiltinTable();
 
     TempDir dir;
+    dir.write ("backlight/panel/brightness", "220\n");
     VirtualHostFrame host (90, 3);
     host.paintAll (osca, 0, true, false);
     SimPlaneAndGpu sim;
-    sim.retainStaticScanout = true;
+    sim.allowHostBake = false;
     CpuCurveRenderer cpu;
     NativeSettingsInstance inst;
     inst.set ("osc1.on", 1.0f);
     inst.set ("osc1.type", 0.0f);
     inst.set ("osc1.wavetable", static_cast<float> (table));
     inst.set ("osc1.frame", 25.0f);
-    inst.setTabView (IInstanceView::kTabViewWaveView, 0);
 
     SynthyBoyController ctl (sim, host, cpu, dir.paths(), testTiming(), -1.0, &sim);
     ctl.attach (&inst);
-
     double now = 0.0;
-    for (int i = 0; i < 40 && ! ctl.restKeeper().resting(); ++i)
-    {
-        now += 25.0;
-        ctl.tick (now);
-    }
-    check (ctl.restKeeper().resting() && sim.shown_ && sim.planeVisible_ && ctl.visible() && ctl.restKeeper().bakedBufferCount() == 3,
-           "k61 retain: Osc A settles into Resting with static GPU buffer kept on scanout and all 3 host buffers baked");
-
+    auto tick = [&] (int count) {
+        for (int i = 0; i < count; ++i)
+        {
+            now += 25.0;
+            ctl.tick (now);
+        }
+    };
+    tick (40);
     StaticTransferSpec spec {};
     check (ctl.currentView() && ctl.currentView()->staticTransferSpec (spec) && spec.eligible,
-           "k61 retain: Osc A advertises StaticTransferSpec");
-    const std::vector<uint32_t> frozen2d = sim.compositeScanoutUi (host);
-    const unsigned long submitsAtRest2d = sim.submits;
+           "Key 61: the device disables host transfer on an otherwise eligible Osc A plot");
+    const auto frozen2d = sim.compositeScanoutUi (host);
+    const unsigned long submitsAtRest = sim.submits;
+    auto gpuOwnsPlot = [&] {
+        return ctl.currentIndex() == osca && ctl.visible() && sim.shown_ && sim.planeVisible_
+            && ctl.restKeeper().live() && ctl.restKeeper().bakes() == 0
+            && ctl.restKeeper().bakedBufferCount() == 0;
+    };
+    auto plotDiff = [&] (const std::vector<uint32_t>& reference) {
+        return maxDiffInRect (reference, sim.compositeScanoutUi (host), spec.region, spec.excludes, spec.numExcludes);
+    };
+    tick (8);
+    check (gpuOwnsPlot() && sim.submits == submitsAtRest, "Key 61: settled 2D keeps its GPU buffer without any new submits");
+    host.paintPage (1, osca, 0, true, false);
+    host.setFront (1);
+    tick (8);
+    check (gpuOwnsPlot() && sim.submits == submitsAtRest && plotDiff (frozen2d) == 0,
+           "Key 61: a host repaint preserves the settled 2D waveform");
+    check ((host.uiPixel (1, 500, 300) & 0x00ffffffu) == 0x121930u,
+           "Key 61: the host plot has no baked pixels");
 
-    // Idle ticks while unchanged plot is resting emit zero GPU submits.
-    for (int i = 0; i < 5; ++i)
-    {
-        now += 20.0;
-        ctl.tick (now);
-    }
-    check (ctl.restKeeper().resting() && sim.shown_ && sim.submits == submitsAtRest2d,
-           "k61 retain: zero idle GPU submits while unchanged plot is resting");
-
-    // Simulate a true host repaint of the full plot before the controller receives 2D->STACK.
-    host.repaintUiRect (host.frontIndex(), spec.region, 0xff121930u);
-    now += 20.0;
-    ctl.tick (now);
-    check (sim.submits == submitsAtRest2d, "k61 retain: host repaint before 2D->STACK causes zero idle submits");
-    check (maxDiffInRect (frozen2d, sim.compositeScanoutUi (host), spec.region, spec.excludes, spec.numExcludes) == 0,
-           "k61 retain: composite scanout stays byte-identical to frozen 2D waveform after host repaint");
-
-    // Repaint again as firmware commits the 2D->STACK primary buffer, then deliver the event with delayed bridge ack.
-    host.repaintUiRect (host.frontIndex(), spec.region, 0xff121930u);
-    sim.autoAck = false;
     inst.setTabView (IInstanceView::kTabViewWaveView, 1);
-    now += 20.0;
-    ctl.tick (now);
-    check (ctl.restKeeper().waking() && sim.unacked_ && ctl.restKeeper().restores() == 0 && sim.shown_ && sim.planeVisible_,
-           "k61 retain: 2D->STACK transitions Resting -> Waking with retained plane and submits bridge scene");
-    check (maxDiffInRect (frozen2d, sim.compositeScanoutUi (host), spec.region, spec.excludes, spec.numExcludes) == 0,
-           "k61 retain: composite scanout stays byte-identical to frozen 2D waveform on 2D->STACK wake");
-
-    for (int i = 0; i < 4; ++i)
-    {
-        now += 20.0;
-        ctl.tick (now);
-        check (ctl.restKeeper().restores() == 0, "k61 retain: host buffers stay intact during delayed 2D->STACK bridge ack");
-        check (maxDiffInRect (frozen2d, sim.compositeScanoutUi (host), spec.region, spec.excludes, spec.numExcludes) == 0,
-               "k61 retain: composite scanout stays byte-identical during delayed 2D->STACK bridge ack");
-    }
-
-    sim.deliverFrame();
-    check (maxDiffInRect (frozen2d, sim.compositeScanoutUi (host), spec.region, spec.excludes, spec.numExcludes) == 0,
-           "k61 retain: first 2D->STACK ack matches frozen 2D waveform byte-for-byte");
-
-    sim.autoAck = true;
-    for (int i = 0; i < 80 && ! ctl.restKeeper().resting(); ++i)
-    {
-        now += 25.0;
-        ctl.tick (now);
-    }
-    check (ctl.restKeeper().resting() && sim.shown_ && sim.planeVisible_ && ctl.restKeeper().bakes() == 2 && ctl.restKeeper().bakedBufferCount() == 3,
-           "k61 retain: STACK settles into Resting with retained GPU scanout and host primary bake");
-    const std::vector<uint32_t> settledStack = sim.compositeScanoutUi (host);
-    {
-        std::vector<uint32_t> hostUi (static_cast<size_t> (kUiW) * static_cast<size_t> (kUiH), 0u);
-        for (int y = 0; y < kUiH; ++y)
-            for (int x = 0; x < kUiW; ++x)
-                hostUi[static_cast<size_t> (y) * kUiW + static_cast<size_t> (x)] = host.uiPixel (host.frontIndex(), x, y);
-        check (maxDiffInRect (hostUi, settledStack, spec.region, spec.excludes, spec.numExcludes) == 0,
-               "k61 retain: host primary buffer holds the baked last STACK image");
-    }
-
-    // Reverse direction (STACK->2D): true host repaint before event, delayed bridge ack, first ack continuity, last image bake.
-    const unsigned long submitsAtRestStack = sim.submits;
-    host.repaintUiRect (host.frontIndex(), spec.region, 0xff121930u);
-    now += 20.0;
-    ctl.tick (now);
-    check (sim.submits == submitsAtRestStack, "k61 retain: host repaint before STACK->2D causes zero idle submits");
-    check (maxDiffInRect (settledStack, sim.compositeScanoutUi (host), spec.region, spec.excludes, spec.numExcludes) == 0,
-           "k61 retain: composite scanout stays byte-identical to frozen STACK waveform after host repaint");
-
-    host.repaintUiRect (host.frontIndex(), spec.region, 0xff121930u);
-    sim.autoAck = false;
+    tick (60);
+    check (gpuOwnsPlot() && plotDiff (frozen2d) > 0, "Key 61: 2D to STACK updates the GPU without baking");
     inst.setTabView (IInstanceView::kTabViewWaveView, 0);
-    now += 20.0;
-    ctl.tick (now);
-    check (ctl.restKeeper().waking() && sim.unacked_ && sim.shown_ && sim.planeVisible_,
-           "k61 retain: STACK->2D transitions Resting -> Waking and submits bridge scene");
-    check (maxDiffInRect (settledStack, sim.compositeScanoutUi (host), spec.region, spec.excludes, spec.numExcludes) == 0,
-           "k61 retain: composite scanout stays byte-identical during delayed STACK->2D bridge ack");
+    tick (60);
+    check (gpuOwnsPlot() && plotDiff (frozen2d) == 0, "Key 61: STACK to 2D restores the same plot without baking");
 
-    sim.deliverFrame();
-    check (maxDiffInRect (settledStack, sim.compositeScanoutUi (host), spec.region, spec.excludes, spec.numExcludes) == 0,
-           "k61 retain: first STACK->2D ack matches frozen STACK waveform byte-for-byte");
+    dir.write ("backlight/panel/brightness", "105\n");
+    host.paintAll (osca, 0, true, false, true, 0.5);
+    tick (8);
+    check (gpuOwnsPlot() && plotDiff (frozen2d) > 0, "Key 61: standby presents a dimmed GPU plot without baking");
+    dir.write ("backlight/panel/brightness", "220\n");
+    host.paintAll (osca, 0, true, false);
+    tick (35);
+    check (gpuOwnsPlot() && plotDiff (frozen2d) == 0, "Key 61: wake restores the awake GPU plot without baking");
 
-    sim.autoAck = true;
-    for (int i = 0; i < 80 && ! ctl.restKeeper().resting(); ++i)
-    {
-        now += 25.0;
-        ctl.tick (now);
-    }
-    check (ctl.restKeeper().resting() && sim.shown_ && sim.planeVisible_ && ctl.restKeeper().bakes() == 3,
-           "k61 retain: STACK->2D re-settles into Resting with retained GPU scanout and host primary bake");
-    const std::vector<uint32_t> settledBack2d = sim.compositeScanoutUi (host);
-    {
-        std::vector<uint32_t> hostUi (static_cast<size_t> (kUiW) * static_cast<size_t> (kUiH), 0u);
-        for (int y = 0; y < kUiH; ++y)
-            for (int x = 0; x < kUiW; ++x)
-                hostUi[static_cast<size_t> (y) * kUiW + static_cast<size_t> (x)] = host.uiPixel (host.frontIndex(), x, y);
-        check (maxDiffInRect (hostUi, settledBack2d, spec.region, spec.excludes, spec.numExcludes) == 0,
-               "k61 retain: host primary buffer holds the baked last 2D image");
-    }
-
-    // Foreign plugin page (filter1): exits Resting without scribbling on foreign buffer.
     host.paintPage (1, filter1, 0, true, false);
     host.setFront (1);
-    now += 20.0;
-    ctl.tick (now);
-    now += 20.0;
-    ctl.tick (now);
-    check (ctl.currentIndex() == filter1 && ctl.restKeeper().live()
+    tick (4);
+    check (ctl.currentIndex() == filter1 && ctl.restKeeper().bakes() == 0
                && (host.uiPixel (1, 500, 300) & 0x00ffffffu) == 0x121930u,
-           "k61 retain: switching to foreign plugin page exits Resting without scribbling");
-
-    // Foreign non-plugin page: normal hide withdraws the retained GPU plane.
+           "Key 61: switching to another plugin page leaves its host buffer intact");
     host.paintPage (2, -1, 0, false, false);
     host.setFront (2);
-    now += 20.0;
-    ctl.tick (now);
-    now += 20.0;
-    ctl.tick (now);
+    tick (4);
     check (! ctl.visible() && ! sim.shown_ && ! sim.planeVisible_,
-           "k61 retain: foreign non-plugin page hides GPU plane normally");
-
+           "Key 61: leaving the plugin withdraws the GPU plane");
     ctl.shutdown();
 }
 } // namespace
@@ -1003,9 +882,9 @@ void runKey61RetainedStaticScanoutTest()
 int main()
 {
     runHandoffSuiteForRotation (270);   // MPC XL
-    runHandoffSuiteForRotation (90);    // MPC Key 61
+    runHandoffSuiteForRotation (90);    // also verify the transfer geometry with the opposite rotation
     runOscADimStandbyTests();
-    runKey61RetainedStaticScanoutTest();
+    runKey61GpuOnlyTest();
     std::printf ("%s: %d failed\n", g_fails ? "FAIL" : "PASS", g_fails);
     return g_fails ? 1 : 0;
 }

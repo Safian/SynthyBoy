@@ -707,7 +707,7 @@ public:
     }
 
     bool displayOn() noexcept override { return display_->crtcActive(); }
-    bool retainStaticGpuScanout() const noexcept override { return display_ && display_->isKey61(); }
+    bool allowsStaticHostBake() const noexcept override { return display_ && ! display_->isKey61(); }
     uint32_t crtcId() const noexcept override { return display_->info().crtc; }
     uint32_t planeId() const noexcept override { return display_->plane(); }
     PaceParams paceParams() const noexcept override { return display_->pace(); }
