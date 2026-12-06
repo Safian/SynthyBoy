@@ -346,7 +346,7 @@ ALLOWED_ROW_KEYS = {
     "panel.skin_block_cards": {"file", "size", "title", "framed"},
     "panel.skin_page_titles": {"file", "title"},
     "active_text.skin_cells": {"file", "text", "size", "inactive"},
-    "level.skin_labelled_dials": {"file", "polarity", "knob", "name", "value", "inactive", "number_menu"},   # the three rects are the layout of the cell
+    "level.skin_labelled_dials": {"file", "variant", "polarity", "knob", "name", "value", "inactive", "number_menu"},   # the three rects are the layout of the cell
     "level.skin_card_dials": {"file", "polarity", "knob", "name", "value"},
     "level.skin_state_pairs": {"file", "active", "active_focus", "coarse", "gate", "inactive", "name"},   # which twin is which, and its gate: structure
     "level.skin_pair_panels": {"file", "size", "cells", "second_off"},

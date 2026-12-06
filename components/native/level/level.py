@@ -686,7 +686,7 @@ def compact_dial_definition(template, rects=None, polarity="UniPolar", height=No
     return definition
 
 
-def labelled_dial_definition(rects, *, polarity="UniPolar", skins_dir=None, focus=True, justification="left verticallyCentred"):
+def labelled_dial_definition(rects, *, polarity="UniPolar", skins_dir=None, focus=True, justification="left verticallyCentred", text_height=None):
     """A dial with its upper case caption and left aligned value beside it (the compact side-label cell): focus ring (when `focus`), knob, name, value;
     `rects` maps those names to (x, y, w, h); the knob strip is the frame size of the knob rect. The skin's compact dials are this builder with their cell rects."""
     background = {"version": 1, "colour": _style_native_color("transparent"), "image": ""}
@@ -702,6 +702,8 @@ def labelled_dial_definition(rects, *, polarity="UniPolar", skins_dir=None, focu
 
     def label(label_type, handle, style):
         apply_dial_text_style(style)
+        if text_height is not None:
+            style["font"]["height"] = text_height
         return {"version": 1, "textStyle": style, "type": label_type, "handleName": handle}
 
     def text_style(case):
@@ -743,16 +745,14 @@ def labelled_dial_cells(skins_dir, file):
     """The dial cells of `level.skin_labelled_dials` that live in skin/`file`: {definition key: definition}; one row = polarity and the three rects, `number_menu` when a
     double tap or Enter opens the number menu. The labels follow the layout: beside the knob left aligned, above or below it centred (`dial_label_justification`)."""
     cells = {}
+    variants = _style_size("level.skin_labelled_dial_variants")
     for key, row in _style_size("level.skin_labelled_dials").items():
         if row["file"] == file:
             rects = {name: tuple(row[name]) for name in ("knob", "name", "value")}
-            cells[key] = host_template_key_order(labelled_dial_definition(rects, polarity=row["polarity"], skins_dir=skins_dir, focus=False,
-                                                                          justification=dial_label_justification(rects)))
-            if "text_height" in row:
-                for part in cells[key]["componentsData"]:
-                    component = part["componentData"]
-                    if component["type"] == "Label":
-                        component["data"]["textStyle"]["font"]["height"] = row["text_height"]
+            style = variants[row["variant"]] if "variant" in row else {}
+            cells[key] = host_template_key_order(labelled_dial_definition(
+                rects, polarity=row["polarity"], skins_dir=skins_dir, focus=False,
+                justification=dial_label_justification(rects), **style))
             if row.get("number_menu"):
                 cells[key]["actions"] = number_actions(double_tap=True)
             if "inactive" in row:   # the disabled twin of the cell, named by the row

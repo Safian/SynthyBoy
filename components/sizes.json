@@ -674,7 +674,10 @@
         "oscNativeSetting_dial_uni_107x128": {"file": "defs_osc.json", "polarity": "UniPolar", "knob": [2, 44, 40, 40], "name": [48, 42, 59, 20], "value": [48, 64, 59, 22]},
         "oscSetupUnisonDial_uni": {"file": "defs_osc.json", "polarity": "UniPolar", "knob": [2, 4, {"ref": "osc.dial.diameter"}, {"ref": "osc.dial.diameter"}], "name": [86, 18, 94, 22], "value": [86, 42, 94, 28]},
         "oscSetupUnisonDial_bi": {"file": "defs_osc.json", "polarity": "BiPolar", "knob": [2, 4, {"ref": "osc.dial.diameter"}, {"ref": "osc.dial.diameter"}], "name": [86, 18, 94, 22], "value": [86, 42, 94, 28]},
-        "oscSetupZoneDial": {"file": "defs_osc.json", "polarity": "UniPolar", "knob": [24, 44, {"ref": "osc.dial.diameter"}, {"ref": "osc.dial.diameter"}], "name": [0, 0, 124, 42], "value": [0, 121, 124, 43], "text_height": 40.0}
+        "oscSetupZoneDial": {"file": "defs_osc.json", "polarity": "UniPolar", "knob": [24, 44, {"ref": "osc.dial.diameter"}, {"ref": "osc.dial.diameter"}], "name": [0, 0, 124, 42], "value": [0, 121, 124, 43], "variant": "large_text"}
+    },
+    "level.skin_labelled_dial_variants": {
+        "large_text": {"text_height": 40.0}
     },
     "selector.skin_list_variants": {
         "field": {"picture": "face", "height": 56, "button": {"name": "list open", "handle": "ListOpen"},
