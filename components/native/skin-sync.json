@@ -410,6 +410,14 @@
       "target": "skin/defs_tuning.json"
     },
     {
+      "name": "active_text_cells_osc",
+      "module": "components.native.active_text.active_text",
+      "builders": [
+        "active_text_cells:defs_osc.json"
+      ],
+      "target": "skin/defs_osc.json"
+    },
+    {
       "name": "active_text_cells_voice",
       "module": "components.native.active_text.active_text",
       "builders": [
@@ -659,14 +667,6 @@
       "module": "components.native.level.level",
       "builders": [
         "osc_pair_panels:defs_osc.json"
-      ],
-      "target": "skin/defs_osc.json"
-    },
-    {
-      "name": "level_osc_layers",
-      "module": "components.native.level.level",
-      "builders": [
-        "osc_layers:defs_osc.json"
       ],
       "target": "skin/defs_osc.json"
     },

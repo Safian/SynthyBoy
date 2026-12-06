@@ -8,11 +8,11 @@ Four identical oscillators (Osc A to D; Osc 1 to Osc 4 in host automation lists)
 
 <!-- numbered-control-links -->
 
-**Control reference** · [Osc A](../controls/osc-a.md) · [Osc B](../controls/osc-b.md) · [Osc C](../controls/osc-c.md) · [Osc D](../controls/osc-d.md) · [Oscillator Unison Detail](../controls/osc-detail.md)
+**Control reference** · [Osc A](../controls/osc-a.md) · [Osc B](../controls/osc-b.md) · [Osc C](../controls/osc-c.md) · [Osc D](../controls/osc-d.md)
 
 <!-- /numbered-control-links -->
 
-The TYPE selector in the header chooses what the oscillator is:
+The source selector in the header opens the browser for the oscillator type and its sound.
 
 | Header name | Type | Details |
 | :--- | :--- | :--- |
@@ -23,7 +23,7 @@ The TYPE selector in the header chooses what the oscillator is:
 | SPEC | Spectral | [SPEC](#spec-spectral) |
 | SUB | Built-in waveform | [Sub](#sub-the-sub-type) |
 
-**Header**, left to right: name, power button, TYPE, source selector, OPTIONS, DETAIL (UNISON on GRAIN) and the route button. An oscillator that is off keeps showing the picture of its content, dimmed, with a small **OFF** tag.
+The header shows the oscillator name, power, source selector, SETUP and route. An oscillator that is off keeps showing the picture of its content, dimmed, with a small **OFF** tag.
 
 - **Source selector.**
   - WAVE: a built-in wavetable (Sine, Saw, Square, Triangle, Pulse 25%, Saw to Square, Sine to Saw, Harmonic Series, Odd Harmonics, Formant Sweep, FM Sweep, PWM Sweep, Bell Partials, Preset table, Saw Down) or the title of a table from a file. Tap the field to open the **wavetable browser** (categories, their tables, the current one marked); a tap loads a table and you hear it at once while the popup stays open. The assigned Q-Link steps through the built-in tables, or through the tables of the category for a file table.
@@ -51,12 +51,6 @@ The TYPE selector in the header chooses what the oscillator is:
 | UNISON | VOICES (1 .. 16, a list), DETUNE (0 .. 100 percent, default 25), BLEND (0 .. 100 percent, default 80). More voices give a wider, thicker sound; the number you really get depends on the device (see [Quality and devices](../quality-and-devices.md)). |
 | PHASE | PHASE and RAND (wavetable), PHASE (sample, spectral) or RAND (multisample). |
 | WARP 1, WARP 2 | An amount (0 .. 100 percent, default 50), a type (99 types; "None" is off and the block is drawn dim; tap the name to open the list) and a PHASE knob (0 .. 360 degrees, default 180). Two warps in a row give far more shapes than one. |
-
-**Unison page** (DETAIL in the header).
-
-- UNISON: MODE (Linear, Super, Exp, Inv, Random), STACK (Unison, Center Drop 12, Center Drop 24, Octaves, Two Octaves, Power Chord, Two Power Chords, Major Chord, Minor Chord, Harmonic Series, Odd Harmonics), WIDTH (0 .. 100 percent) and RANGE (0 .. 48 semitones, default 2).
-- VOICE SPREAD: WT POS, WARP 1 and WARP 2, each -100 .. +100 percent: how much these differ from voice to voice.
-- SAMPLE, GRAIN and SPEC also have START and SPAN.
 
 ## The types
 
@@ -139,9 +133,9 @@ The source of MULTI, SAMPLE, GRAIN and SPEC is a file. The browser opens as a po
 
 ![Osc with the SUB type](../../screens/sub.jpg)
 
-Switch any oscillator to **SUB** in its TYPE selector. It plays one of six built-in waveforms: Sine, Rounded Rect, Triangle, Saw, Square and Pulse.
+Choose **SUB** in the source browser of any oscillator. It plays one of six built-in waveforms: Sine, Rounded Rect, Triangle, Saw, Square and Pulse.
 
-- **Header:** power switch, TYPE, **SOURCE** (the six waveforms), OPTIONS and the route button. There is no DETAIL.
+- **Header** includes power, the source selector for the six waveforms, SETUP and route.
 - **Display:** one cycle of the selected waveform.
 - **Left column:** LEVEL and PAN (read only); OCT, SEM, FIN and CRS under TUNE are active.
 - **Right column:** no position dial.
@@ -164,25 +158,22 @@ Switch any oscillator to **SUB** in its TYPE selector. It plays one of six built
 - **KIND = Noise:** the display spans the full width; under it are TUNE and NOISE (KIND, STEREO 0 .. 100 percent, ENV 1 switch).
 - **KIND = Sample:** the display is on the left with the TUNE column beside it. The bottom row holds **SOURCE** (KIND, START 0 .. 100 percent, STEREO, ENV 1) and **PLAYBACK** (RANDOM, LOOP, BOUNCE).
 
-## Options page
+## Setup
 
 <!-- numbered-control-links -->
 
-**Control reference** · [Oscillator Options](../controls/osc-options.md)
+**Control reference** · [Oscillator Setup](../controls/osc-setup.md)
 
 <!-- /numbered-control-links -->
 
-**OPTIONS** opens the oscillator setup page. It has seven blocks for a regular oscillator.
+Open **SETUP** from the oscillator header. The page shows the controls that apply to the selected oscillator and its current settings.
 
-- **OSCILLATOR:** ENV 1 (Env 1 shapes this oscillator) and SMOOTH (smooth interpolation).
-- **PITCH:** MODE selects Semitones, Harmonics, Ratio or Step. **BEND** enables pitch bend for the oscillator. With **TRACK** off, **FIXED** sets the pitch independently of the played note.
-- **TRANSPOSE SNAP:** twelve note cells (C to B). Tap a cell to allow or forbid that note; the nearest allowed note wins, a tie goes down, and with no cell lit the snap is off. SNAP NOTE snaps the whole played note instead of the transpose alone.
-- **PHASE:** MEMORY chooses whether each wavetable note uses PHASE and RAND (**All Voices**, the default), continues from the previous note's current phases (**Contiguous**) or recalls the phases saved for that voice (**Per Voice**). **LEGATO** enables phase inheritance for the oscillator in All Voices mode. **PHASE LEG** on the [Master page](master-and-voice.md) enables it globally. **RATIO** selects the base note or another oscillator as the pitch reference in Ratio mode.
-- **KEY ZONE:** LOW and HIGH note; **FOLD** (a note outside the zone plays as the note an octave or more away that lies inside; a zone narrower than an octave stays silent); **WARP** (outside its zone the oscillator still runs as the source of the other oscillators' warps, but is not heard).
-- **VELOCITY ZONE** sets the LOW and HIGH velocity limits.
-- **UNISON SHAPE** has **CURVE** for the detune distribution. Wavetable unison also uses **SHAPE** for voice blend, **LAW** for the Classic or Modern gain and pan rules, and **STACK** for repeat count. The **STACK** selector in Detail chooses the intervals.
-
-Controls that do not apply in the current state are hidden (FIXED PITCH while TRACK is on, for example).
+- **Pitch** selects how Coarse is interpreted. Ratio mode can use the base note or another oscillator as its reference. **Bend** enables pitch bend. **Fixed Pitch** appears when the wavetable oscillator runs at a fixed note.
+- **Phase** controls how a wavetable voice starts. **Memory** selects All Voices, Contiguous or Per Voice. **Legato** allows overlapping notes to inherit phase in All Voices mode. **Phase Leg** on the [Master page](master-and-voice.md) enables phase inheritance globally.
+- **Oscillator** includes **Env 1** for amplitude shaping and **Smooth** for interpolation between wavetable frames. The Sub type shows **Env 1**.
+- **Key & Velocity Zones** sets the low and high limits for incoming notes and velocities. **Fold** brings out-of-range notes into the zone by octaves. **Warp** allows an out-of-range oscillator to keep acting as a warp source.
+- **Transpose Snap** selects a scale or a custom set of notes. **Snap Note** applies the scale to the played note. Choose a **Root** in this mode for a preset scale. With Snap Note off, the scale applies to the transpose interval. **Edit Notes** opens the note grid for a custom scale.
+- **Unison** groups detune mode, range and curve, interval stack and repeat count, width, blend shape and voice law. Per-voice spread controls vary by oscillator type and include frame position, warp and sample start or span.
 
 See also: [Mixer](mixer.md) · [Filters](filters.md) · [Modulation](modulation.md) · [User manual](../README.md)
 </Content>

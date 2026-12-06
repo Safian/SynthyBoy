@@ -92,6 +92,7 @@ public:
         osc_.syncNativeModulations (inst, stack, nativeui::targets::Osc);
         marks_ = OscMarks::of (inst, sel_, osc_.topPage());
         display_.update (inst, sel_, in.targets, in.live, nowMs, counters_, holdAnimation_);
+        osc_.setMultiFrame (display_.hasFrames());
         inst.setNativeText (nativeui::nativetext::OscMessage, display_.message());
         inst.setNativeOscWaveViewShown (hasWaveViewToggle());
     }
@@ -539,9 +540,6 @@ private:
             }
             return false;
         };
-        // OPTIONS can power off its own source. Consume that first so a queued dial cannot write into a disabled oscillator.
-        if (osc_.nativeDetailPower (0) && apply (0))
-            return true;
         for (int field = n::kBindings - 1; field >= 0; --field)
         {
             if (apply (field))

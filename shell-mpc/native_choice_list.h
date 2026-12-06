@@ -37,7 +37,8 @@ namespace synthyboy_mpc::nativeui::choicelist
 constexpr int kFirstBlockSlots = 94;
 constexpr int kTailBlockSlots = 21;
 constexpr int kLateBlockSlots = 5;
-constexpr int kSlots = kFirstBlockSlots + kTailBlockSlots + kLateBlockSlots;
+constexpr int kSetupBlockSlots = 8;
+constexpr int kSlots = kFirstBlockSlots + kTailBlockSlots + kLateBlockSlots + kSetupBlockSlots;
 
 /** The host delivers one tap as two press events 30..140 ms apart with no release between (Key 61 measurement, textentry::kDebounceMs): the same opener inside this window is one request. */
 constexpr double kDebounceMs = 250.0;

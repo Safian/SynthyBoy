@@ -920,14 +920,15 @@ DETAIL_TILE_KINDS = (("Uni", "oscNativeSetting_dial_uni", ()), ("Bi", "oscNative
 DETAIL_TILE_MENU = ("oscDetailMenuFace", "oscNativeSetting_menuDetailValue")   # the face every menu kind shares (gate `KindMenu`), the value cell of one menu
 
 
-def detail_tile_definition(menus):
+def detail_tile_definition(menus, kinds=None, menu_face=True):
     """One tile of the Osc detail grid for the `menus` (indices of `oscdetail::kMenuSuffixes`) its row can show: the cell of every plain kind (`oscdetail::Kind`), the menu
     face and one value cell per menu, each over the whole tile and gated on the alias `Kind<visual kind>` (a menu's visual kind follows `oscdetail::Action`); a menu binds
     its own handle (`oscDetailMenuOffset (menu)`) and the opener of its list."""
     from components.native.host_params import host_params
-    kinds = host_params.offsets(*(f"oscdetail::{name}" for name, _, _ in DETAIL_TILE_KINDS))
+    selected_kinds = DETAIL_TILE_KINDS if kinds is None else tuple(k for k in DETAIL_TILE_KINDS if k[0] in kinds)
+    kind_names = host_params.offsets(*(f"oscdetail::{name}" for name, _, _ in DETAIL_TILE_KINDS))
     handles = [f"oscDetailMenuOffset ({menu})" for menu in menus]
-    data, opener = host_params.parameters(*handles), host_params.list_open(*handles)
+    data, opener = (host_params.parameters(*handles), host_params.list_open(*handles)) if handles else ({}, {})
     instance = {"version": 1, "handleName": "Data"}
 
     def layer(name, kind, gate, remaps=(), focus="Yes"):
@@ -936,16 +937,18 @@ def detail_tile_definition(menus):
         part["bounds"].update(version=2, additionalInvalidatingHandles=[gate])
         return part
 
-    parts = [layer(str(kinds[f"oscdetail::{name}"]), cell, f"Kind{kinds[f'oscdetail::{name}']}", remaps) for name, cell, remaps in DETAIL_TILE_KINDS]
-    parts.append(layer("Menu face", DETAIL_TILE_MENU[0], "KindMenu", focus="No"))
-    first_menu = kinds["oscdetail::Action"] + 1
+    parts = [layer(str(kind_names[f"oscdetail::{name}"]), cell, f"Kind{kind_names[f'oscdetail::{name}']}", remaps) for name, cell, remaps in selected_kinds]
+    if menu_face:
+        parts.append(layer("Menu face", DETAIL_TILE_MENU[0], "KindMenu", focus="No"))
+    first_menu = kind_names["oscdetail::Action"] + 1
     parts += [layer(str(first_menu + menu), DETAIL_TILE_MENU[1], f"Kind{first_menu + menu}", (("Data", data[handle]), ("ListOpen", opener[handle]))) for menu, handle in zip(menus, handles)]
     return passive_layer(parts)
 
 
 def detail_tiles(skins_dir, file):
     """The detail tiles of `selector.skin_detail_tiles` (key -> file, menus) that live in skin/`file`: {definition key: definition}."""
-    return {key: detail_tile_definition(row["menus"]) for key, row in _style_size("selector.skin_detail_tiles").items() if row["file"] == file}
+    return {key: detail_tile_definition(row["menus"], kinds=row.get("kinds"), menu_face=row.get("menu_face", True))
+            for key, row in _style_size("selector.skin_detail_tiles").items() if row["file"] == file}
 
 
 def header_rows(skins_dir, file):

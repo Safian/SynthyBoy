@@ -1,12 +1,10 @@
 #!/usr/bin/env python3
-# SynthyBoy - the skin side of the Osc A / B / C page layout: the cells of the page lie in their zones and do not overlap for every
-# type and warp state, the cells sit where the C++ table (shell-mpc/overlay/osc_model.h `abcpage`, zones and overlaps checked by shell-mpc/overlay/tests/osc_layout_host.cpp) says,
-# and the Sub and Noise cells are byte for byte what they were before the layout change.
+# Oscillator root and Setup skin layout, component types, hit geometry and node budget.
 # Copyright (C) 2026 Safian Szabolcs
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-import hashlib
 import json
+import re
 import sys
 import unittest
 from pathlib import Path
@@ -42,8 +40,6 @@ ZONES = {
 }
 BLOCK_Y, BLOCK_H = 406, 206
 UNI, PHASE, W1, W2 = (12, 406, 324, 206), (350, 406, 286, 206), (650, 406, 302, 206), (966, 406, 302, 206)
-# SHA-256 over the Sub and Noise cells (settings layer cells of the noise views, the PAN and LEVEL layers of the Sub and the Noise, the Sub and Noise tabs with Overlay Background Sentinel before Screen Top for list z-order)
-SUB_NOISE_SHA256 = "d6cb9a3e707499fd9e1b1f8669d0666b8e6829b3da5780c5fea90df3155265fa"
 
 
 def _definitions():
@@ -93,7 +89,7 @@ def _inside(zone, r):
     return zone[0] <= r[0] and zone[1] <= r[1] and r[0] + r[2] <= zone[0] + zone[2] and r[1] + r[3] <= zone[1] + zone[3]
 
 
-def _page_cells(defs, view, mask):
+def _page_cells(defs, view, mask, tab):
     """(name, bounds, zone) of every cell of the page of A / B / C of settings view `view`, warp mask `mask`."""
     cells = []
     for entry in defs["oscHeaderAbc"]["componentsData"]:
@@ -107,9 +103,9 @@ def _page_cells(defs, view, mask):
             b = _bounds(entry)
             zone = "right" if b[0] >= 1048 and b[1] < 406 else "rows"
             cells.append((name, b, zone))
-    for key, prefix in (("oscNativeLevelLayer", "Osc Native Level Osc A"), ("oscNativePanLayer", "Osc Native Pan Osc A")):
-        (entry,) = [c for c in defs[key]["componentsData"] if c["componentData"]["name"] == prefix]
-        cells.append((prefix, _bounds(entry), "left"))
+    for name in ("level", "pan"):
+        c = next(e for e in tab if e["componentData"]["name"] == f"Osc output {name}")
+        cells.append((name.upper(), _bounds(c), "left"))
     for entry in defs["oscNativeTune"]["componentsData"]:
         if not _visible(entry, view, mask):
             continue
@@ -118,30 +114,12 @@ def _page_cells(defs, view, mask):
     return cells
 
 
-def _sub_noise_signature(defs, tui):
-    lines = []
-    for entry in defs["oscNativeSettingsLayer"]["componentsData"]:
-        if entry["componentData"]["name"] not in ("Osc ABC", "Osc ABC Header"):
-            lines.append(json.dumps(entry, sort_keys=True))
-    origin = {e["componentData"]["name"]: _bounds(e) for e in defs["oscNativeSurface"]["componentsData"]}
-    for key, instance in (("oscNativePanLayer", "Osc Native Pan"), ("NativeInactive oscNativePanLayer", "Osc Native Pan"),
-                          ("oscNativeLevelLayer", "Osc Native Level"), ("NativeInactive oscNativeLevelLayer", "Osc Native Level")):
-        for entry in defs[key]["componentsData"]:
-            if entry["componentData"]["name"].endswith((" Sub", " Noise")):
-                b = _bounds(entry)   # the place on the tab: the origin of the layer instance plus the cell's own place
-                lines.append(json.dumps([key, entry["componentData"], entry["handle remapping"], [origin[instance][0] + b[0], origin[instance][1] + b[1], b[2], b[3]],
-                                         entry["bounds"].get("additionalInvalidatingHandles")], sort_keys=True))
-    for tab in tui["pageData"]["tabs"]:
-        if tab["tabName"] in ("Sub", "Noise"):
-            lines.append(json.dumps(tab, sort_keys=True))
-    return hashlib.sha256("\n".join(lines).encode()).hexdigest()
-
-
 class OscAbcLayoutTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.defs = _definitions()
         cls.tui = json.loads((SKIN / "TUI.json").read_text(encoding="utf-8"))
+        cls.osc_a = next(tab for tab in cls.tui["pageData"]["tabs"] if tab["tabName"] == "Osc A")["componentDefinition"]["componentsData"]
 
     def test_cells_lie_in_their_zones_and_do_not_overlap(self):
         # The display frame (350 64 684 330) fills the room between the left panels, the position panel and the bottom row; the display lies 2 px inside it.
@@ -156,7 +134,7 @@ class OscAbcLayoutTests(unittest.TestCase):
         self.assertEqual(dy + dh + 2 + 12, by)
         for view in VIEWS:
             for mask in range(4):
-                cells = _page_cells(self.defs, view, mask)
+                cells = _page_cells(self.defs, view, mask, self.osc_a)
                 for name, b, zone in cells:
                     self.assertTrue(_inside(ZONES[zone], b), f"view {view} mask {mask}: {name} {b} is outside the {zone} zone {ZONES[zone]}")
                 # a panel (oscPanel* / oscPosPanel*) holds controls placed above it: the panels do not overlap each other, the other cells do not overlap each other
@@ -253,11 +231,11 @@ class OscAbcLayoutTests(unittest.TestCase):
         for left, right_ in ((UNI, PHASE), (PHASE, W1), (W1, W2)):
             self.assertEqual(right_[0] - (left[0] + left[2]), 14)
         # left column: OUTPUT (LEVEL | PAN as dials with name and value under them), TUNE (OCT | SEM, FIN | CRS with the caption above)
-        level = {e["componentData"]["name"]: _bounds(e) for e in self.defs["oscNativeLevelLayer"]["componentsData"]}
-        pan = {e["componentData"]["name"]: _bounds(e) for e in self.defs["oscNativePanLayer"]["componentsData"]}
-        for lbl in ("Osc A", "Osc B", "Osc C", "Osc D"):
-            self.assertEqual(level[f"Osc Native Level {lbl}"], (28, 94, 130, 118))
-            self.assertEqual(pan[f"Osc Native Pan {lbl}"], (190, 94, 130, 118))
+        output = {e["componentData"]["name"]: _bounds(e) for e in self.osc_a if e["componentData"]["name"].startswith("Osc output ")}
+        self.assertEqual(output["Osc output level"], (28, 94, 130, 118))
+        self.assertEqual(output["Osc output pan"], (190, 94, 130, 118))
+        self.assertEqual(output["Osc output level disabled"], output["Osc output level"])
+        self.assertEqual(output["Osc output pan disabled"], output["Osc output pan"])
         tune_entries = self.defs["oscNativeTune"]["componentsData"]
         tune = {e["componentData"]["name"]: _bounds(e) for e in tune_entries if not e["componentData"]["name"].startswith("tune_track")}
         self.assertEqual(tune["tune_oct"], (26, 254, 138, 60))
@@ -279,39 +257,92 @@ class OscAbcLayoutTests(unittest.TestCase):
         for entry in self.defs["oscNativeAbcSettings"]["componentsData"]:
             self.assertGreaterEqual(_bounds(entry)[3], 40, entry["componentData"]["name"])
 
-    def test_header_options_detail_and_route_use_expected_components(self):
+    def test_header_setup_and_route_use_expected_components(self):
         hdr = self.defs["oscHeaderAbc"]
         self.assertTrue(hdr.get("ignoreMousePresses", False))
         entries = hdr["componentsData"]
         active = {(_data(e), e["componentData"]["type"]): _bounds(e) for e in entries if "HdrOff" not in e["bounds"].get("additionalInvalidatingHandles", [])}
-        # ONE dropdown for the type and the source: the former SOURCE cell takes over the width of the former TYPE cell (131 .. 939) and shows the type name as its caption
-        self.assertEqual(active[("HdrSource", "oscHeaderTable")], (131, 8, 808, 40))
-        self.assertEqual(active[("HdrSource", "oscHeaderSource")], (131, 8, 808, 40))
+        # ONE dropdown for the type and the source: the former SOURCE cell takes over the width of the retired DETAIL button (131 .. 1023) and shows the type name as its caption
+        self.assertEqual(active[("HdrSource", "oscHeaderTable")], (131, 8, 892, 40))
+        self.assertEqual(active[("HdrSource", "oscHeaderSource")], (131, 8, 892, 40))
         self.assertNotIn("oscHeaderType", self.defs)
         self.assertFalse([k for k in active if k[0] == "HdrType"], "no cell of its own for the type on the header")
         for key in ("oscHeaderTable", "oscHeaderSource"):
             caption = next(c for c in self.defs[key]["componentsData"] if c["componentData"]["name"] == "Type name")
             self.assertEqual((caption["componentData"]["type"], caption["componentData"]["data"]["type"], caption["componentData"]["data"]["handleName"]), ("Label", "Value", "TypeName"))
             face = next(c for c in self.defs[key]["componentsData"] if c["componentData"]["name"] == "Selector face")
-            self.assertEqual(_bounds(face), (0, 0, 808, 40))
+            self.assertEqual(_bounds(face), (0, 0, 892, 40))
         for name in ("Table", "Source"):
             entry = next(e for e in entries if e["componentData"]["name"] == name)
             self.assertIn({"key": "TypeName", "value": "HdrType"}, entry["handle remapping"]["map"])
         self.assertNotIn("oscHeaderBrowse", self.defs)
         self.assertNotIn(("HdrBrowse", "oscHeaderBrowse"), active)
-        self.assertEqual(active[("HdrOptions", "oscHeaderOptions")], (947, 8, 83, 40))
-        self.assertEqual(active[("HdrDetail", "oscHeaderDetail")], (1038, 8, 76, 40))
-        self.assertEqual(active[("HdrDetail", "oscHeaderUnison")], (1038, 8, 76, 40))
+        for retired in ("oscHeaderOptions", "oscHeaderDetail", "oscHeaderUnison"):
+            self.assertNotIn(retired, self.defs)
+        self.assertEqual(active[("HdrOptions", "oscHeaderSetup")], (1031, 8, 83, 40))
         self.assertEqual(active[("HdrRoute", "NativeActive filterSelectorRoute_150x40")], (1122, 8, 150, 40))
         # Header focus chain: wrapper children use Children, action/opener buttons inside header definitions use Yes
-        for key in ("oscHeaderOptions", "oscHeaderDetail", "oscHeaderUnison"):
-            btn = self.defs[key]["componentsData"][0]
-            self.assertEqual(btn["bounds"]["acceptsHWFocus"], "Yes", key)
-            self.assertGreaterEqual(_bounds(btn)[3], 40, key)
+        btn = self.defs["oscHeaderSetup"]["componentsData"][0]
+        self.assertEqual(btn["bounds"]["acceptsHWFocus"], "Yes")
+        self.assertGreaterEqual(_bounds(btn)[3], 40)
         route_face = next(c for c in self.defs["filterSelectorRoute_150x40"]["componentsData"] if c["componentData"]["type"] == "Image")
         self.assertEqual(route_face["componentData"]["data"]["image"], "selector_dropdown_150x40_flat.png")
         route_open = next(c for c in self.defs["filterSelectorRoute_150x40"]["componentsData"] if c["componentData"]["type"] == "Button")
         self.assertEqual(route_open["bounds"]["acceptsHWFocus"], "Yes")
+
+    def test_osc_tabs_within_node_budget_and_setup_bounds(self):
+        D = self.defs
+        def count_nodes(comp):
+            cd = comp["componentData"]
+            t = cd["type"]
+            rep = cd.get("repeats", 1)
+            if t in D:
+                return rep * (1 + D[t].get("repeats", 1) * sum(count_nodes(c) for c in D[t].get("componentsData", [])))
+            return rep
+        for tab in self.tui["pageData"]["tabs"]:
+            if tab["tabName"] in ("Osc A", "Osc B", "Osc C", "Osc D", "Noise"):
+                total = sum(count_nodes(c) for c in tab["componentDefinition"]["componentsData"])
+                self.assertLessEqual(total, 1000, f"{tab['tabName']} exceeds 1000 expanded nodes ({total})")
+        self.assertIn("oscNativeSetup", D)
+        for entry in D["oscNativeSetup"]["componentsData"]:
+            b = _bounds(entry)
+            self.assertGreaterEqual(b[0], 14)
+            self.assertLessEqual(b[0] + b[2], 1266)
+            self.assertGreaterEqual(b[1], 74)
+            self.assertLessEqual(b[1] + b[3], 616)
+
+    def test_setup_controls_and_hit_geometry(self):
+        setup = {c["componentData"]["name"]: c for c in self.defs["oscNativeSetup"]["componentsData"]}
+        control_names = (
+            "Mode", "Ratio source", "BEND WT", "Fixed pitch", "Memory", "LEGATO", "ENV 1 WT", "SMOOTH",
+            "Key Low", "Key High", "Vel Low", "Vel High", "FOLD", "WARP", "Root", "Scale",
+            "SNAP NOTE", "Edit notes", "Detune mode", "Range", "Curve", "Stack intervals", "Stack repeat hit",
+            "Width", "Shape", "Law", "Frame", "Warp 1", "Warp 2", "Start", "Span",
+        )
+        done = next(c for c in self.defs["oscScreenTop"]["componentsData"] if c["componentData"]["name"] == "Custom Scale Done")
+        source = (ROOT / "shell-mpc/overlay/osc_ui.h").read_text(encoding="utf-8")
+        table = source.split("constexpr ui::Rect cells[] {", 1)[1].split("};", 1)[0]
+        cpp_bounds = [tuple(map(int, rect)) for rect in re.findall(r"\{ (\d+), (\d+), (\d+), (\d+) \}", table)]
+        self.assertEqual(cpp_bounds, [_bounds(setup[name]) for name in control_names] + [_bounds(done)])
+        for name in control_names:
+            self.assertGreaterEqual(_bounds(setup[name])[3], 40, name)
+        for name in ("BEND WT", "LEGATO", "ENV 1 WT", "ENV 1 Other", "ENV 1 Sub", "SMOOTH", "FOLD", "WARP", "SNAP NOTE"):
+            self.assertTrue(setup[name]["componentData"]["type"].startswith("oscSetupActiveText_"), name)
+        for name in ("Mode", "Ratio source", "Memory", "Root", "Scale", "Detune mode", "Stack intervals", "Law"):
+            self.assertTrue(setup[name]["componentData"]["type"].startswith("oscSetupChoice_"), name)
+        repeat = self.defs[setup["Stack repeat"]["componentData"]["type"]]["componentsData"]
+        self.assertEqual([c["componentData"]["data"]["buttonId"] for c in repeat], [0, 1, 2])
+
+    def test_setup_fields_bind_real_engine_parameters(self):
+        source = (ROOT / "shell-mpc/overlay/osc_ui.h").read_text(encoding="utf-8")
+        table = source.split("static constexpr SlotSpec kSlots[32]", 1)[1].split("};", 1)[0]
+        suffixes = re.findall(r'\{ T::\w+, "([^"]+)", "[^"]+" \}', table)
+        self.assertEqual(len(suffixes), 30)
+        params = json.loads((ROOT / "docs/params.json").read_text(encoding="utf-8"))["params"]
+        keys = {p["key"] for p in params}
+        for oscillator in range(1, 5):
+            for suffix in suffixes:
+                self.assertIn(f"osc{oscillator}.{suffix}", keys)
 
     def test_every_value_text_belongs_to_the_control_of_its_dial(self):
         """Per view: a dial's knob handle and its value Label handle are one handle, its caption alias names the same Parameter as the Data alias, and the Parameter of a value text has no
@@ -390,10 +421,6 @@ class OscAbcLayoutTests(unittest.TestCase):
                     self.assertGreaterEqual(c["componentData"]["data"]["textStyle"]["font"]["height"] / 1.521, 12.95, f"{key} {c['componentData']['name']}")
 
     def test_noise_kept_and_osc_d_replaces_sub(self):
-        pan = {e["componentData"]["name"]: _bounds(e) for e in self.defs["oscNativePanLayer"]["componentsData"]}
-        self.assertNotIn("Osc Native Pan Sub", pan)
-        self.assertIn("Osc Native Pan Osc D", pan)
-        self.assertEqual(pan["Osc Native Pan Noise"], (864, 580, 202, 48))
         self.assertNotIn("oscHeaderSub", self.defs)
         tabs = {t["tabName"]: t for t in self.tui["pageData"]["tabs"]}
         self.assertNotIn("Sub", tabs)
@@ -401,6 +428,17 @@ class OscAbcLayoutTests(unittest.TestCase):
         osca = [c["componentData"]["type"] for c in tabs["Osc A"]["componentDefinition"]["componentsData"]]
         oscd = [c["componentData"]["type"] for c in tabs["Osc D"]["componentDefinition"]["componentsData"]]
         self.assertEqual(osca, oscd)
+        dial_handles = set()
+        for tab in ("Osc A", "Osc B", "Osc C", "Osc D", "Noise"):
+            children = tabs[tab]["componentDefinition"]["componentsData"]
+            for dial in ("pan", "level"):
+                component = next(c for c in children if c["componentData"]["name"] == f"Osc output {dial}")
+                bindings = {r["key"]: r["value"] for r in component["handle remapping"]["map"]}
+                dial_handles.add(bindings["Data"])
+                self.assertEqual(bindings["Caption"], f"WithName[{dial.upper()}]/{bindings['Data']}")
+                if tab == "Noise" and dial == "pan":
+                    self.assertEqual(_bounds(component), (864, 580, 202, 48))
+        self.assertEqual(len(dial_handles), 10)
 
 
 if __name__ == "__main__":

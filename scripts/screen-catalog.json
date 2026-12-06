@@ -91,14 +91,10 @@
       "status": "MPC XL hardware capture · Acid Saw Reso · AArch64 3f52792b"
     },
     {
-      "name": "osc_options",
-      "title": "Oscillator Options",
-      "status": "MPC XL hardware capture · Init · 2026-12-05"
-    },
-    {
-      "name": "osc_detail",
-      "title": "Oscillator Detail / Unison",
-      "status": "MPC XL hardware capture · Init · 2026-12-05"
+      "name": "osc_setup",
+      "title": "Oscillator Setup",
+      "status": "MPC XL hardware capture · Init · AArch64 d71dae84a39f",
+      "show_reference": true
     },
     {
       "name": "note",

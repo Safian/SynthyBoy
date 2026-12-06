@@ -875,7 +875,7 @@ struct PluginInstance
         {
             return (! inst.choiceListOpen.load (std::memory_order_acquire) && inst.nativeModBoard.layout() == 2)
                 || inst.screenListRequested.load (std::memory_order_acquire)
-                || (inst.choiceListKeepsLfoEditor.load (std::memory_order_acquire) && inst.choiceListHeld());
+                || (inst.choiceListKeepsEditor.load (std::memory_order_acquire) && inst.choiceListHeld());
         }
         bool nativeScreenListRequested() const noexcept override { return inst.screenListRequested.load (std::memory_order_acquire); }
         void clearNativeScreenListRequested() noexcept override { inst.screenListRequested.store (false, std::memory_order_release); }
@@ -2007,7 +2007,7 @@ struct PluginInstance
     std::atomic<int> choiceDiagCloseReason { kCloseNone };
     std::mutex choiceDiagMutex;
     char choiceDiagTitle[32] = {};                           // the title of the last choiceItems (the mutex)
-    std::atomic<bool> choiceListKeepsLfoEditor { false };   // the editor consumes a leaf while the host popup covers the page
+    std::atomic<bool> choiceListKeepsEditor { false };   // the editor consumes a leaf while the host popup covers the page
     std::atomic<bool> nativeLfoRetireDue { false };   // the LFO page withdrew its state while a list was up or requested: nativeLfoPoll withdraws it once none is
     std::atomic<bool> nativeFilterRetireDue { false };   // the Filter page withdrew its state while a list was up or requested: nativeFilterPoll withdraws it once none is
     /** A choice list is open, or its opener was written a moment ago (the display thread has not taken it yet): the state of the page that is covered by the panel must stay. */
@@ -2254,6 +2254,10 @@ struct PluginInstance
             return (synthyboy_mpc::overlay::OscUi::semOf (static_cast<int> (std::lround (plain))) + 11.0f) / 22.0f;
         if (cell.kind == n::Snap)
             return (static_cast<int> (std::lround (plain)) & 4096) != 0 ? 1.0f : 0.0f;
+        if (cell.kind == n::SnapRoot)
+            return static_cast<float> (std::clamp (cell.source, 0, 11)) / 11.0f;
+        if (cell.kind == n::SnapScale)
+            return static_cast<float> (std::clamp (cell.source, 0, n::snap::kScales - 1)) / static_cast<float> (n::snap::kScales - 1);
         return qReadNorm (cell.target);
     }
 
@@ -4977,7 +4981,7 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
                 {
                     const auto& info = synthyboy::paramTable()[cell.target];
                     const float plain = inst->paramMirror[cell.target].load (std::memory_order_relaxed);
-                    if (opcode == effGetParamLabel && cell.kind != n::Snap && cell.kind != n::Semitone)
+                    if (opcode == effGetParamLabel && cell.kind != n::Snap && cell.kind != n::Semitone && cell.kind != n::SnapRoot && cell.kind != n::SnapScale)
                         synthyboy_mpc::putBounded (buf, kCap, synthyboy::unitLabel (info.unit));
                     else if (opcode == effGetParamDisplay)
                     {
@@ -4987,6 +4991,10 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
                             std::snprintf (buf, kCap, "%.0f\xc2\xb0", static_cast<double> (plain) * 3.6);
                         else if (cell.kind == n::Snap)
                             synthyboy_mpc::putBounded (buf, kCap, inst->oscDetailValue (handle, cell) > 0.5f ? "On" : "Off");
+                        else if (cell.kind == n::SnapRoot)
+                            synthyboy_mpc::putBounded (buf, kCap, n::snap::kRootNames[std::clamp (cell.source, 0, 11)]);
+                        else if (cell.kind == n::SnapScale)
+                            synthyboy_mpc::putBounded (buf, kCap, n::snap::kScaleNames[std::clamp (cell.source, 0, n::snap::kScales - 1)]);
                         else if (info.numChoices > 0 && info.choices != nullptr)
                         {
                             const int choice = std::clamp (static_cast<int> (std::lround (plain - info.min)), 0, info.numChoices - 1);
@@ -6229,7 +6237,8 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
             const auto cell = inst->oscDetailCell (handle);
             std::memset (props, 0, sizeof (*props));
             if (((handle >= n::kValue && handle < n::kKind) || handle >= n::kMenusBase) && cell.target >= 0
-                && cell.kind != n::Action && cell.kind != n::Semitone && cell.kind != n::Snap && cell.kind != n::Phase)
+                && cell.kind != n::Action && cell.kind != n::Semitone && cell.kind != n::Snap && cell.kind != n::Phase
+                && cell.kind != n::SnapRoot && cell.kind != n::SnapScale)
                 fillParameterProperties (synthyboy::paramTable()[cell.target], props);
             else
             {
@@ -6237,7 +6246,8 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
                 props->minInteger = handle >= n::kValue && handle < n::kKind && cell.kind == n::Semitone ? -11 : 0;
                 props->maxInteger = handle == n::kView ? static_cast<int> (n::LastFrame)
                                   : handle >= n::kKind && handle < n::kNavigation ? n::kVisualKinds
-                                  : cell.kind == n::Semitone ? 11 : cell.kind == n::Phase ? 360 : 1;
+                                  : cell.kind == n::Semitone ? 11 : cell.kind == n::Phase ? 360
+                                  : cell.kind == n::SnapRoot ? 11 : cell.kind == n::SnapScale ? (n::snap::kScales - 1) : 1;
                 props->stepInteger = 1;
             }
             return 1;
@@ -6961,7 +6971,10 @@ static void setInternalParameter(AEffect* e, VstInt32 index, float parameter)
                             return;
                         inst->choiceDiagWrites.fetch_add (1, std::memory_order_relaxed);
                         inst->choiceDiagWriteSlot.store (slot, std::memory_order_relaxed);
-                        inst->choiceListKeepsLfoEditor.store (nativeui::isLfoPickOffset (handle - inst->nativeUiBase()), std::memory_order_release);
+                        const bool setup = offset >= nativeui::kChoiceListSetup
+                            && offset < nativeui::kChoiceListSetup + nativeui::kChoiceListSetupSlots;
+                        const bool keepsEditor = setup || nativeui::isLfoPickOffset (handle - inst->nativeUiBase());
+                        inst->choiceListKeepsEditor.store (keepsEditor, std::memory_order_release);
                         inst->choiceListRequestedAtMs.store (PluginInstance::steadyMs(), std::memory_order_release);
                         inst->choiceSession->post (slot);
                     }
@@ -7166,7 +7179,7 @@ static void setInternalParameter(AEffect* e, VstInt32 index, float parameter)
                         const int detField = PluginInstance::oscDetailField (handle);
                         const auto snapshot = inst->nativeOscDetail.at (detField);
                         const auto cell = snapshot.cell();
-                        const bool readOnly = handle < n::kKind && (cell.kind == n::Choice || cell.kind >= n::kFirstMenuKind);
+                        const bool readOnly = handle < n::kKind && (cell.kind == n::Choice || cell.kind == n::SnapRoot || cell.kind == n::SnapScale || cell.kind >= n::kFirstMenuKind);
                         if (! readOnly && std::fabs (parameter - inst->oscDetailValue (handle, cell)) > 1.0e-6f)
                         {
                             if (cell.kind == n::Action && detField == n::kLoad && parameter >= 0.5f)
@@ -7870,24 +7883,48 @@ bool PluginInstance::choiceItems (int hostIndex, nativeui::choicelist::Items& it
         return false;
     }
 
-    // ---- a menu of the oscillator detail page: the choices of the engine parameter bound to it (ui::shownChoice, as effGetParamDisplay)
-    if (nativeui::isOscDetailOffset (offset) && nativeui::oscDetailHandle (offset) >= nativeui::oscdetail::kMenusBase)
+    // ---- a menu or selector of the oscillator detail / setup page: the choices of the engine parameter bound to it (ui::shownChoice, as effGetParamDisplay)
+    if (nativeui::isOscDetailOffset (offset))
     {
         namespace n = nativeui::oscdetail;
-        const auto cell = oscDetailCell (nativeui::oscDetailHandle (offset));
-        if (cell.target < 0 || cell.kind == n::Action || cell.kind == n::Semitone || cell.kind == n::Snap || cell.kind == n::Phase)
-            return false;
-        if (isWarpTypeParam (cell.target))
-            return buildWarpItems (cell.target, items, current);
-        const auto& info = synthyboy::paramTable()[cell.target];
-        if (info.choices == nullptr || info.numChoices < 2)
-            return false;
-        for (int i = 0; i < static_cast<int> (info.numChoices) && info.min + static_cast<float> (i) <= info.max; ++i)
-            items.add (synthyboy_mpc::ui::shownChoice (info.key, i, info.choices[i]), synthyboy::toNormalised (info, info.min + static_cast<float> (i)));
-        current = std::clamp (static_cast<int> (std::lround (paramMirror[cell.target].load (std::memory_order_relaxed) - info.min)), 0, std::max (0, items.count - 1));
-        synthyboy_mpc::shortName (info.name, name, sizeof name, synthyboy_mpc::kParamNameChars);
-        title (name);
-        return items.count > 0;
+        const int detailHandle = nativeui::oscDetailHandle (offset);
+        if (detailHandle >= n::kMenusBase || (detailHandle >= n::kValue && detailHandle < n::kKind))
+        {
+            const auto cell = oscDetailCell (detailHandle);
+            if (detailHandle < n::kMenusBase && cell.kind != n::Choice && cell.kind != n::SnapRoot && cell.kind != n::SnapScale)
+                return false;
+            if (cell.target < 0 || cell.kind == n::Action || cell.kind == n::Semitone || cell.kind == n::Snap || cell.kind == n::Phase)
+                return false;
+            if (cell.kind == n::SnapRoot)
+            {
+                for (int i = 0; i < 12; ++i)
+                    items.add (n::snap::kRootNames[i], static_cast<float> (i) / 11.0f);
+                current = std::clamp (cell.source, 0, 11);
+                title ("ROOT");
+                return true;
+            }
+            if (cell.kind == n::SnapScale)
+            {
+                for (int i = 0; i < n::snap::kScales; ++i)
+                    items.add (n::snap::kScaleNames[i], static_cast<float> (i) / static_cast<float> (n::snap::kScales - 1));
+                current = std::clamp (cell.source, 0, n::snap::kScales - 1);
+                title ("SCALE");
+                return true;
+            }
+            if (isWarpTypeParam (cell.target))
+                return buildWarpItems (cell.target, items, current);
+            const auto& info = synthyboy::paramTable()[cell.target];
+            if (info.choices == nullptr || info.numChoices < 2)
+                return false;
+            const bool isPitchMode = info.key != nullptr && std::strstr (info.key, ".pitch_mode") != nullptr;
+            const int maxChoices = isPitchMode ? std::min (3, static_cast<int> (info.numChoices)) : static_cast<int> (info.numChoices);
+            for (int i = 0; i < maxChoices && info.min + static_cast<float> (i) <= info.max; ++i)
+                items.add (synthyboy_mpc::ui::shownChoice (info.key, i, info.choices[i]), synthyboy::toNormalised (info, info.min + static_cast<float> (i)));
+            current = std::clamp (static_cast<int> (std::lround (paramMirror[cell.target].load (std::memory_order_relaxed) - info.min)), 0, std::max (0, items.count - 1));
+            synthyboy_mpc::shortName (info.name, name, sizeof name, synthyboy_mpc::kParamNameChars);
+            title (name);
+            return items.count > 0;
+        }
     }
 
     // LFO and RND share the destination hierarchy. Group rows only navigate;
@@ -7996,14 +8033,25 @@ void PluginInstance::applyChoiceSelection (AEffect* e, int handle, float chosen)
                 return;
             }
         }
-        if (nativeui::isOscDetailOffset (offset) && nativeui::oscDetailHandle (offset) >= nativeui::oscdetail::kMenusBase)
+        if (nativeui::isOscDetailOffset (offset))
         {
-            const auto cell = oscDetailCell (nativeui::oscDetailHandle (offset));
-            if (cell.target >= 0 && cell.kind >= nativeui::oscdetail::kFirstMenuKind)
+            namespace n = nativeui::oscdetail;
+            const int detailHandle = nativeui::oscDetailHandle (offset);
+            if (detailHandle >= n::kMenusBase || (detailHandle >= n::kValue && detailHandle < n::kKind))
             {
-                uiWrite (cell.target, chosen);
-                preparedOscDetailDue.store (true, std::memory_order_release);
-                return;
+                const auto cell = oscDetailCell (detailHandle);
+                if (cell.target >= 0 && (cell.kind == n::SnapRoot || cell.kind == n::SnapScale))
+                {
+                    const int field = PluginInstance::oscDetailField (detailHandle);
+                    nativeOscDetail.post (nativeOscDetail.at (field), chosen, stateGeneration.load (std::memory_order_acquire));
+                    return;
+                }
+                if (cell.target >= 0 && (cell.kind == n::Choice || cell.kind >= n::kFirstMenuKind))
+                {
+                    uiWrite (cell.target, chosen);
+                    preparedOscDetailDue.store (true, std::memory_order_release);
+                    return;
+                }
             }
         }
     }

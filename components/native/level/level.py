@@ -809,49 +809,6 @@ def osc_position_panels(skins_dir, file):
     return panels
 
 
-OSC_LAYER_CELLS = (("Osc A", "osc1"), ("Osc B", "osc2"), ("Osc C", "osc3"), ("Osc D", "osc4"), ("Noise", "noise"))   # the Osc page's dial owners, in the page's order
-OSC_LAYER_ENABLE = "kOscBase"   # handle whose `IndexedEnabling/<owner>/<owners>` gate shows the cell of the selected owner
-
-
-def osc_layers(skins_dir, file):
-    """The Osc dial layers (`oscNativePanLayer`, `oscNativeLevelLayer` of `level.skin_osc_layers`) that live in skin/`file` and their `NativeInactive` twins: {definition key: definition}.
-    A layer holds one dial cell per oscillator and the Noise (the compact one) at the same place, each shown only while its owner is selected; one row = the
-    parameter (`level` / `pan`: engine key `<owner>.<parameter>`, dial cell `oscNativeDialBelow_<parameter>` / `oscNativeCompact<Parameter>`), the `rect` of the oscillator cells and the `noise_rect`."""
-    from components.native.host_params import host_params
-    rows = {key: row for key, row in _style_size("level.skin_osc_layers").items() if row["file"] == file}
-    keys = [f"{owner}.{row['parameter']}" for row in rows.values() for _, owner in OSC_LAYER_CELLS]
-    numbers = host_params.engine_parameters(*keys)
-    gate = host_params.parameter(OSC_LAYER_ENABLE)
-    background = {"version": 1, "colour": _style_native_color("transparent"), "image": ""}
-    layers = {}
-    for key, row in rows.items():
-        parameter, title = row["parameter"], row["parameter"].upper()
-        cells = []
-        for index, (owner_name, owner) in enumerate(OSC_LAYER_CELLS):
-            noise = owner == "noise"
-            handle = numbers[f"{owner}.{parameter}"]
-            cells.append({
-                "version": 2,
-                "componentData": {"version": 1, "name": f"Osc Native {parameter.title()} {owner_name}",
-                                  "type": f"oscNativeCompact{parameter.title()}" if noise else f"oscNativeDialBelow_{parameter}",
-                                  "data": {"version": 1, "handleName": "Data"}},
-                "handle remapping": {"version": 1, "map": [{"key": "Data", "value": handle}, {"key": "Caption", "value": f"WithName[{title}]/{handle}"}]},
-                "bounds": {"version": 2, "acceptsHWFocus": "Yes", "showWhenDataModelInvalid": "Hide", "whenVisible": "Always", "boundsType": "Absolute",
-                           "bounds": " ".join(str(v) for v in row["noise_rect" if noise else "rect"]),
-                           "additionalInvalidatingHandles": [f"IndexedEnabling/{index}/{len(OSC_LAYER_CELLS)}/{gate}"]},
-            })
-        layer = {"version": 2, "actions": [], "backgroundData": {"version": 1, "focussed": dict(background), "unfocussed": dict(background)},
-                 "ignoreMousePresses": True, "disableCoarseDataWheel": False, "componentsData": cells}
-        layers[key] = layer
-        inactive = copy.deepcopy(layer)
-        inactive["disableCoarseDataWheel"] = True
-        for cell in inactive["componentsData"]:
-            cell["componentData"]["type"] = "NativeInactive " + cell["componentData"]["type"]
-            cell["bounds"]["acceptsHWFocus"] = "No"
-        layers["NativeInactive " + key] = inactive
-    return layers
-
-
 def _dial_cell(key, polarity="UniPolar", *, skins_dir, focus=True):
     return labelled_dial_definition({name: tuple(rect) for name, rect in _style_size("level.skin_cells")[key].items()},
                                     polarity=polarity, skins_dir=skins_dir, focus=focus)

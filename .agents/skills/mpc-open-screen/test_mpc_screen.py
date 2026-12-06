@@ -10,6 +10,7 @@ import io
 import os
 import sys
 import unittest
+from unittest.mock import Mock, patch
 
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -147,6 +148,26 @@ class Profiles(unittest.TestCase):
         self.assertEqual(p["host_var"], "MPC_XL_HOST")
         self.assertEqual(p["rotation"], "ccw90")
         self.assertEqual(p["ref"], "select-project-ref-xl.png")
+
+
+class ChoicePopupTap(unittest.TestCase):
+    def test_select_popup_can_be_tapped_after_plugin_markers_hide(self):
+        device = Mock()
+        device.status.return_value = ("hidden", None)
+        device.list_state.return_value = None
+        device.on_host_choice_popup.return_value = True
+        with patch.object(ms, "Device", return_value=device), patch.object(ms.time, "sleep"):
+            self.assertEqual(ms.main(["--device", "xl", "tap", "88", "206", "--page", "list"]), 0)
+        device.tap.assert_called_once_with(88, 206)
+
+    def test_unknown_screen_is_never_tapped(self):
+        device = Mock()
+        device.status.return_value = ("hidden", None)
+        device.list_state.return_value = None
+        device.on_host_choice_popup.return_value = False
+        with patch.object(ms, "Device", return_value=device), self.assertRaises(SystemExit):
+            ms.main(["--device", "xl", "tap", "88", "206", "--page", "list"])
+        device.tap.assert_not_called()
 
 
 class Navigation(unittest.TestCase):

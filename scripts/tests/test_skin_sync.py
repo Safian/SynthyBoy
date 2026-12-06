@@ -335,15 +335,15 @@ class TestSkinSync(unittest.TestCase):
 ALLOWED_ROW_KEYS = {
     "selector.skin_list_cells": {"file", "variant", "width", "x", "y", "caption_text", "focus", "button", "button_id", "button_count", "inactive"},   # button: "cell" (the hit button covers the cell) or "self" (no hit button)
     "selector.skin_header_rows": {"file", "title_width", "title_kind", "route", "targets", "slots"},   # slots: which cell stands where, its handles and views
-    "selector.skin_detail_tiles": {"file", "menus"},
-    "button.skin_radio_rows": {"file", "texts", "icons", "joined", "size", "hit_twin"},
+    "selector.skin_detail_tiles": {"file", "menus", "kinds", "menu_face"},
+    "button.skin_radio_rows": {"file", "texts", "icons", "joined", "size", "hit_twin", "pass_through"},
     "button.skin_label_cells": {"file", "variant"},
     "fader.skin_level_faders": {"file", "height"},
     "selector.skin_number_menu_cells": {"file", "width", "height", "caption_text", "inactive"},
     "name_value.skin_number_cells": {"file", "variant", "width", "height", "y", "box_width", "box_height", "inactive", "live_caption"},   # live_caption: the caption is a handle's value text
     "mod_row.skin_cells": {"file", "kind", "width"},
     "name_value.skin_readout_lists": {"file", "height", "name", "rows", "inactive"},
-    "panel.skin_block_cards": {"file", "size", "title"},
+    "panel.skin_block_cards": {"file", "size", "title", "framed"},
     "panel.skin_page_titles": {"file", "title"},
     "active_text.skin_cells": {"file", "text", "size", "inactive"},
     "level.skin_labelled_dials": {"file", "polarity", "knob", "name", "value", "inactive", "number_menu"},   # the three rects are the layout of the cell

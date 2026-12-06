@@ -237,6 +237,10 @@ done
         """The host's "SAMPLE NOT FOUND" dialog while a project loads: its header is compared with host-sample-missing-ref.png."""
         return self._matches("host-sample-missing-ref.png", (70, 196, 470, 266))
 
+    def on_host_choice_popup(self):
+        """Recognize the native SELECT drawer after it hides the plugin view markers."""
+        return self._matches("host-choice-popup-ref.png", (50, 42, 159, 71))[0]
+
     def on_host_instruments(self):
         """The host's INSTRUMENTS screen (the plugin switcher): its header is compared with host-instruments-ref.png."""
         return self._matches("host-instruments-ref.png", (0, 0, 430, 110))
@@ -538,8 +542,9 @@ def main(argv):
         x, y = int(args[1]), int(args[2])
         _, view = dev.status()
         if page == "list":     # the list panel of the page: the plugin says whether it is up
-            if dev.list_state() != "open":
-                sys.exit("mpc-screen: no list panel on screen (the plugin says list: %s): nothing tapped" % dev.list_state())
+            list_state = dev.list_state()
+            if list_state != "open" and (view or not dev.on_host_choice_popup()):
+                sys.exit("mpc-screen: no list panel on screen (the plugin says list: %s): nothing tapped" % list_state)
             if not (0 <= x < 1280 and 0 <= y < 800):
                 sys.exit("mpc-screen: the point %d,%d is outside the screen: nothing tapped" % (x, y))
         elif view != resolve(page) or not (0 <= x < 1280 and BODY_Y[0] <= y <= BODY_Y[1]):

@@ -48,7 +48,7 @@ int main()
 {
     // ---- the table and the handle block
     {
-        check (cl::kSlots == 120, "120 slots (94 + 3 warp + 4 osc + 6 lfo + 3 filter + 1 fx add + 5 fx rack + 1 osc unison voices + 5 osc detail menus)");
+        check (cl::kSlots == 128, "the table includes the eight Osc Setup lists");
         check (cl::slotOfHandle (hostOfEngine ("osc1.destination")) == 0 && cl::slotOfHandle (hm::kNativeUiBase + nu::kOscAbcSettings + nu::osc::AbcWarp1Type) == 94
                && cl::slotOfHandle (hm::kNativeUiBase + nu::kOscAbcSettings + nu::osc::AbcWarp2Type) == 95 && cl::slotOfHandle (hm::kNativeUiBase + nu::kOscDetail + 75) == 96 && cl::slotOfHandle (hostOfEngine ("osc1.unison.voices")) == -1,
                "slotOfHandle finds existing and appended warp slots, -1 for no opener");
@@ -71,6 +71,16 @@ int main()
             fxRackOk = fxRackOk && cl::slotOfHandle (handle) == slot && cl::slotParameter (slot) == hm::kNativeUiBase + nu::kChoiceListTail + (slot - cl::kFirstBlockSlots);
         }
         check (fxRackOk, "slotOfHandle and slotParameter resolve the five FX header list handles");
+        constexpr int setupFields[] { 0, 1, 4, 14, 15, 18, 21, 25 };
+        bool setupListsBound = true;
+        for (int i = 0; i < nu::kChoiceListSetupSlots; ++i)
+        {
+            const int slot = cl::kSlots - nu::kChoiceListSetupSlots + i;
+            const int data = hm::kNativeUiBase + nu::kOscDetail + 1 + setupFields[i];
+            setupListsBound = setupListsBound && cl::slotHandle (slot) == data && cl::slotOfHandle (data) == slot
+                && cl::slotParameter (slot) == hm::kNativeUiBase + nu::kChoiceListSetup + i;
+        }
+        check (setupListsBound, "each Setup selector opens the list bound to its own displayed value");
         check (cl::slotParameter (0) == hm::kNativeUiBase + nu::kChoiceList && cl::slotParameter (cl::kFirstBlockSlots - 1) == hm::kNativeUiBase + nu::kChoiceList + cl::kFirstBlockSlots - 1
                && cl::slotParameter (cl::kFirstBlockSlots) == hm::kNativeUiBase + nu::kChoiceListTail
                && cl::slotParameter (cl::kFirstBlockSlots + cl::kTailBlockSlots - 1) == hm::kNativeUiBase + nu::kChoiceListTail + cl::kTailBlockSlots - 1

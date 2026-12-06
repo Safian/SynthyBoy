@@ -1332,7 +1332,7 @@ int main()
         pin.instance = 1;
         page.update (inst, stack, (now += 300.0), pin);
         check (page.hasWaveViewToggle() && inst.waveViewShown, "group visible again on Osc A root");
-        stack.openDetail (OscUi::kPageUnison);
+        stack.openDetail (OscUi::kPageSetup);
         page.update (inst, stack, (now += 300.0), pin);
         check (! page.hasWaveViewToggle() && ! inst.waveViewShown, "group hidden on detail pages");
     }
