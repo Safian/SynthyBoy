@@ -112,14 +112,15 @@ public:
             ui::Rect plot = osc_.plotArea();
             if (! faces.empty() && ! plot.empty())
                 plot.h = std::max (0, std::min (plot.bottom(), faces.y) - plot.y);
-            if (hostBackground() && nativeRootPower)
+            const bool hostOwnsFrame = hostBackground() && nativeRootPower;
+            if (hostOwnsFrame)
             {
                 // Both display paths meet on solid native canvas pixels, including the
                 // rounded graph edges. Native buttons still cut through both passes.
                 const std::array<ui::Rect, 3> apertures { header[0], header[1], faces };
                 ui::drawNativeCanvas (sb, r, apertures);
             }
-            display_.draw (sb, r, false, plot, nativeRootPower ? &header : nullptr, faces);
+            display_.draw (sb, r, false, plot, nativeRootPower ? &header : nullptr, faces, hostOwnsFrame);
             if (marks_.any())
                 marks_.draw (sb, r);
             display_.draw (sb, r, true, plot);

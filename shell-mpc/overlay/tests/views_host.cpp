@@ -2123,6 +2123,22 @@ int main()
         fx.update (inst, stack, 1100.0, pin);
         check (inst.cpuBits == 0u, "FX within budget publishes no CPU marker flag");
     }
+    {
+        OscDisplay osc (-1.0);
+        const synthyboy_mpc::ui::Rect r { 352, 66, 680, 326 };
+        const std::array<synthyboy_mpc::ui::Rect, 2> header { synthyboy_mpc::ui::Rect { 364, 76, 80, 40 }, synthyboy_mpc::ui::Rect { 940, 76, 80, 40 } };
+        const synthyboy_mpc::ui::Rect faces { 900, 340, 120, 44 };
+        auto opsFor = [&] (bool hostOwnsFrame) {
+            auto sc = std::make_unique<gpu::SceneData>();
+            gpu::SceneBuilder sb (*sc);
+            osc.draw (sb, r, false, {}, &header, faces, hostOwnsFrame);
+            return sc->numOps;
+        };
+        const uint32_t ownFrameOps = opsFor (false);
+        const uint32_t hostFrameOps = opsFor (true);
+        check (hostFrameOps > 0 && hostFrameOps < ownFrameOps,
+               "OscDisplay::draw skips drawNativeGraphFrame when hostOwnsFrame is true while keeping grid/data ops");
+    }
     std::printf (g_fails ? "views_host: FAILED (%d)\n" : "views_host: OK\n", g_fails);
     return g_fails ? 1 : 0;
 }
