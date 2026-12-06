@@ -71,9 +71,8 @@ public:
     virtual bool copyPlanePicture (std::vector<uint32_t>& /*px*/, int& /*w*/, int& /*h*/) { return false; }
     /** Statistics of the CPU path's presentation intervals (null: none). */
     virtual const PaceStats* paceStats() const noexcept { return nullptr; }
-    /** True when the device keeps the already-presented final static GPU buffer on scanout during RestKeeper::Resting
-        (covering host repaints of the baked primary plot without hiding/re-showing the plane). Default: false. */
-    virtual bool retainStaticGpuScanout() const noexcept { return false; }
+    /** Whether a settled overlay can be transferred into the host primary framebuffer. */
+    virtual bool allowsStaticHostBake() const noexcept { return true; }
 };
 
 /** One host framebuffer mapped read-write (or readable for page verification). */

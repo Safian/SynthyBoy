@@ -1442,10 +1442,7 @@ private:
             const bool planeShows = gpuShown_ && gpuView_ == current_ && gpuRotation_ == rotation_ && gpu_->latestPresented();
             if (rest_.tryRest (nowMs, target, planeShows, gpuScene_, [this] (const WritableFrame& wf) { return verifyFrame (wf); }))
             {
-                // Key 61 can replace the baked host image before the first GPU acknowledgement. Keep the
-                // settled framebuffer on the plane so those host repaints cannot expose a blank graph.
-                if (! backend_.retainStaticGpuScanout())
-                    hideGpu (nowMs);
+                hideGpu (nowMs);
                 setState ("visible");
                 return;
             }
@@ -1918,7 +1915,6 @@ private:
             backend_.describe (disp);
             rest_.status (disp);
             o << disp;
-            o << "rest_static_scanout: " << (backend_.retainStaticGpuScanout() && rest_.resting() && gpuShown_ ? "retained" : "off") << "\n";
             std::string note = planeNote_;
             std::string loop;
             if (gpu_ && usingGpu_)
@@ -2094,6 +2090,11 @@ private:
     RestKeeper::Target restTarget (int viewIdx, const Rect& panelPlane) const
     {
         RestKeeper::Target t;
+        if (! backend_.allowsStaticHostBake())
+        {
+            t.waitReason = "host primary writes disabled on this device";
+            return t;
+        }
         if (viewIdx < 0 || ! views_[static_cast<size_t> (viewIdx)])
             return t;
         StaticTransferSpec spec;
