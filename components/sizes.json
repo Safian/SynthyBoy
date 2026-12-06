@@ -751,16 +751,17 @@
         "playLfoRetrigTitled": {"file": "defs_play.json", "variant": "titled", "width": 194, "caption_text": "RETRIG", "focus": true, "button_id": 11, "button_count": 12},
         "playOscSourceTitled": {"file": "defs_play.json", "variant": "titled_typed", "width": 408, "button_id": 1, "button_count": 12, "inactive": "NativeInactive playOscSourceTitled"}
     },
+    "selector.detail_radio": {"caption": "4 0 150 20", "buttons": "4 20 150 70"},
     "selector.skin_detail_tiles": {
-        "oscDetailTile_r1_c0": {"file": "defs_osc.json", "kinds": ["Toggle", "Uni", "Choice"], "menus": [13]},
-        "oscDetailTile_r1_c1": {"file": "defs_osc.json", "kinds": ["Uni", "Choice"], "menus": [0]},
+        "oscDetailTile_r1_c0": {"file": "defs_osc.json", "kinds": ["Toggle", "Uni"], "menus": [13], "radios": [["RadioSliceMode", "oscDetailSliceModeButtons", "MODE"]]},
+        "oscDetailTile_r1_c1": {"file": "defs_osc.json", "kinds": ["Uni"], "menus": [0], "radios": [["RadioCurve", "oscDetailCurveButtons", "CURVE"]]},
         "oscDetailTile_r1_c2": {"file": "defs_osc.json", "kinds": ["Uni", "Bi", "Number", "Toggle"], "menus": [], "menu_face": false},
         "oscDetailTile_r1_c3": {"file": "defs_osc.json", "kinds": ["Uni", "Toggle"], "menus": [], "menu_face": false},
         "oscDetailTile_r1_c4": {"file": "defs_osc.json", "kinds": ["Uni", "Bi", "Choice"], "menus": [2, 4, 11, 12, 14]},
         "oscDetailTile_r1_c5": {"file": "defs_osc.json", "kinds": ["Uni", "Number"], "menus": [1]},
         "oscDetailTile_r1_c6": {"file": "defs_osc.json", "kinds": ["Uni", "Bi"], "menus": [], "menu_face": false},
         "oscDetailTile_uni": {"file": "defs_osc.json", "kinds": ["Uni"], "menus": [], "menu_face": false},
-        "oscDetailTile_r2_c0": {"file": "defs_osc.json", "kinds": ["Toggle", "Choice"], "menus": [9]},
+        "oscDetailTile_r2_c0": {"file": "defs_osc.json", "kinds": ["Toggle"], "menus": [9], "radios": [["RadioScanRange", "oscDetailScanRangeButtons", "RANGE"], ["RadioSpawnPattern", "oscDetailSpawnPatternButtons", "PATTERN"]]},
         "oscDetailTile_r2_c1": {"file": "defs_osc.json", "kinds": ["Toggle", "Uni", "Choice"], "menus": [6]},
         "oscDetailTile_toggle_uni": {"file": "defs_osc.json", "kinds": ["Toggle", "Uni"], "menus": [], "menu_face": false},
         "oscDetailTile_toggle": {"file": "defs_osc.json", "kinds": ["Toggle"], "menus": [], "menu_face": false},
@@ -885,6 +886,10 @@
     "button.skin_radio_rows": {
         "voiceStepButtons": {"file": "defs_voice.json", "texts": ["1", "2", "3", "4", "5", "6", "7", "8"], "size": [118, 32], "hit_twin": {"name": "voiceStepValueButtons", "height": 76}},
         "oscWaveViewButtons": {"file": "defs_osc.json", "texts": ["2D", "STACK"], "icons": ["wave_single", "wave_stack"], "joined": true, "size": [79, 32], "hit_twin": {"name": "oscWaveViewHit", "height": 56}},
+        "oscDetailCurveButtons": {"file": "defs_osc.json", "texts": ["Curve 1", "Curve 2", "Curve 3", "Curve 4"], "size": [72, 32], "columns": 2},
+        "oscDetailSliceModeButtons": {"file": "defs_osc.json", "texts": ["Off", "Auto", "Manual"], "size": [72, 32], "columns": 2},
+        "oscDetailScanRangeButtons": {"file": "defs_osc.json", "texts": ["±100%", "±200%", "±400%", "±800%"], "size": [72, 32], "columns": 2},
+        "oscDetailSpawnPatternButtons": {"file": "defs_osc.json", "texts": ["Together", "Even", "Exp", "Random"], "size": [72, 32], "columns": 2},
         "oscSetupStackRepeatButtons": {"file": "defs_osc.json", "texts": ["1x", "2x", "3x"], "size": [70, 32], "pass_through": true, "hit_twin": {"name": "oscSetupStackRepeatHit", "height": 56}}
     },
     "button.skin_action_cells": {

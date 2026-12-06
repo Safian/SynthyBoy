@@ -58,21 +58,6 @@ struct PanelPreset
 
 namespace presets
 {
-constexpr int kUnisonDisplayH = 170;   // the picture above the unison settings (the fan of the voices)
-// DetailPage presets: titled blocks (one Q group each), the same rules as the full screen. The unison settings: the MODE and STACK steppers (a row of their own, 64 px, with their names) over the WIDTH and
-// RANGE knobs, and the block of the three spreads over the voices (what WT POS and the two warps do from voice to voice). Knobs are one size on a page (a block's columns are as wide as the others').
-constexpr PanelItem kUnisonDetailItems[] = {
-    { PartKind::Choice, PanelSlot::Mode, "MODE", 0, 0, 1, 1, false, 0 },
-    { PartKind::Choice, PanelSlot::Stack, "STACK", 1, 0, 1, 1, false, 0 },
-    { PartKind::Dial, PanelSlot::Width, "WIDTH", 0, 1, 1, 1, false, 0 },
-    { PartKind::Dial, PanelSlot::Range, "RANGE", 1, 1, 1, 1, false, 0 },
-    { PartKind::Dial, PanelSlot::WtSpread, "WT POS", 0, 0, 1, 1, false, 1 },
-    { PartKind::Dial, PanelSlot::Warp1Spread, "WARP 1", 1, 0, 1, 1, false, 1 },
-    { PartKind::Dial, PanelSlot::Warp2Spread, "WARP 2", 2, 0, 1, 1, false, 1 },
-};
-constexpr PanelBlock kUnisonDetailBlocks[] = { { "UNISON", 0, 0, 2, 1, 2, 2, 64 }, { "VOICE SPREAD", 2, 0, 3, 1, 3, 1 } };
-constexpr QSpec kUnisonDetailQ[] = { { { PanelSlot::Mode, PanelSlot::Stack, PanelSlot::Width, PanelSlot::Range } },
-                                     { { PanelSlot::WtSpread, PanelSlot::Warp1Spread, PanelSlot::Warp2Spread, PanelSlot::Count } } };
 constexpr PanelItem kGrainDetailItems[] = {
     { PartKind::Choice, PanelSlot::Shape, "SHAPE", 0, 0, 4, 1, false, 0 },
     { PartKind::Dial, PanelSlot::Amount, "AMOUNT", 0, 1, 1, 1, false, 0 },
@@ -145,22 +130,6 @@ constexpr PanelPreset kNoiseSampleFull { "noise (full screen, sample)", 11, 1, k
 constexpr PanelPreset kWavetableFull { "wavetable (full screen)", 2, 1, kWavetableFullItems, 4, kWavetableFullQ, 1, 0, kWavetableBlocks, 2 };
 constexpr PanelPreset kGranularFull { "granular (full screen)", 7, 1, kGranularFullItems, 7, kGranularFullQ, 2, 0, kGranularBlocks, 2 };
 constexpr PanelPreset kMultisampleFull { "multisample (full screen)", 2, 1, kWavetableFullItems, 4, kWavetableFullQ, 1, 0, kWavetableBlocks, 2 };
-// the DetailPages of the unison settings of the three types, and the envelope of the multisample oscillator
-constexpr PanelItem kUnisonMsItems[] = {
-    { PartKind::Choice, PanelSlot::Mode, "MODE", 0, 0, 1, 1, false, 0 }, { PartKind::Choice, PanelSlot::Stack, "STACK", 1, 0, 1, 1, false, 0 },
-    { PartKind::Dial, PanelSlot::Width, "WIDTH", 0, 1, 1, 1, false, 0 }, { PartKind::Dial, PanelSlot::Range, "RANGE", 1, 1, 1, 1, false, 0 },
-    { PartKind::Dial, PanelSlot::Warp1Spread, "WARP 1", 0, 0, 1, 1, false, 1 }, { PartKind::Dial, PanelSlot::Warp2Spread, "WARP 2", 1, 0, 1, 1, false, 1 },
-};
-constexpr PanelBlock kUnisonMsBlocks[] = { { "UNISON", 0, 0, 2, 1, 2, 2, 64 }, { "VOICE SPREAD", 2, 0, 2, 1, 2, 1 } };
-constexpr QSpec kUnisonMsQ[] = { { { PanelSlot::Mode, PanelSlot::Stack, PanelSlot::Width, PanelSlot::Range } }, { { PanelSlot::Warp1Spread, PanelSlot::Warp2Spread, PanelSlot::Count, PanelSlot::Count } } };
-constexpr PanelItem kUnisonGrItems[] = {
-    { PartKind::Choice, PanelSlot::Mode, "MODE", 0, 0, 1, 1, false, 0 }, { PartKind::Choice, PanelSlot::Stack, "STACK", 1, 0, 1, 1, false, 0 },
-    { PartKind::Dial, PanelSlot::Width, "WIDTH", 0, 1, 1, 1, false, 0 }, { PartKind::Dial, PanelSlot::Range, "RANGE", 1, 1, 1, 1, false, 0 },
-    { PartKind::Dial, PanelSlot::Start, "START", 0, 0, 1, 1, false, 1 },
-    { PartKind::Dial, PanelSlot::Span, "SPAN", 1, 0, 1, 1, false, 1 },
-};
-constexpr PanelBlock kUnisonGrBlocks[] = { { "UNISON", 0, 0, 2, 1, 2, 2, 64 }, { "VOICE SPREAD", 2, 0, 2, 1, 2, 1 } };
-constexpr QSpec kUnisonGrQ[] = { { { PanelSlot::Mode, PanelSlot::Stack, PanelSlot::Width, PanelSlot::Range } }, { { PanelSlot::Start, PanelSlot::Span, PanelSlot::Count, PanelSlot::Count } } };
 constexpr PanelItem kEnvelopeItems[] = {
     { PartKind::Dial, PanelSlot::Delay, "DELAY", 0, 0, 1, 1, false, 0 }, { PartKind::Dial, PanelSlot::Attack, "ATTACK", 1, 0, 1, 1, false, 0 },
     { PartKind::Dial, PanelSlot::Hold, "HOLD", 2, 0, 1, 1, false, 0 }, { PartKind::Dial, PanelSlot::Decay, "DECAY", 3, 0, 1, 1, false, 0 },
@@ -169,12 +138,9 @@ constexpr PanelItem kEnvelopeItems[] = {
 };
 constexpr PanelBlock kEnvelopeBlocks[] = { { "TIMES", 0, 0, 1, 1, 4, 1 }, { "SUSTAIN AND RELEASE", 0, 1, 1, 1, 4, 1 } };
 constexpr QSpec kEnvelopeQ[] = { { { PanelSlot::Delay, PanelSlot::Attack, PanelSlot::Hold, PanelSlot::Decay } }, { { PanelSlot::Sustain, PanelSlot::Release, PanelSlot::Override, PanelSlot::Count } } };
-constexpr PanelPreset kUnisonDetailMultisample { "unison details (multisample)", 4, 1, kUnisonMsItems, 6, kUnisonMsQ, 2, kUnisonDisplayH, kUnisonMsBlocks, 2 };
-constexpr PanelPreset kUnisonDetailGranular { "unison details (granular)", 4, 1, kUnisonGrItems, 6, kUnisonGrQ, 2, kUnisonDisplayH, kUnisonGrBlocks, 2 };
 constexpr PanelPreset kSampleFull { "sample (full screen)", 2, 1, kWavetableFullItems, 4, kWavetableFullQ, 1, 0, kWavetableBlocks, 2 };
 constexpr PanelPreset kSpectralFull { "spectral (full screen)", 2, 1, kSpectralFullItems, 3, kSpectralFullQ, 1, 0, kSpectralBlocks, 2 };
 constexpr PanelPreset kEnvelopeDetail { "multisample envelope", 1, 2, kEnvelopeItems, 7, kEnvelopeQ, 2, 140, kEnvelopeBlocks, 2 };
-constexpr PanelPreset kUnisonDetail { "unison details", 5, 1, kUnisonDetailItems, 7, kUnisonDetailQ, 2, kUnisonDisplayH, kUnisonDetailBlocks, 2 };
 constexpr PanelPreset kGrainDetail { "grain window", 1, 1, kGrainDetailItems, 5, kGrainDetailQ, 2, 140, kGrainDetailBlocks, 1 };
 }
 

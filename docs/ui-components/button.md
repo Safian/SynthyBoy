@@ -14,6 +14,10 @@ The gradient shape is the shared `control.gradient` (`start` 1/3, `end` 2/3 of t
 
 `button.size.<px>` tokens (`height` ref to `height.small|intermediate|medium|high`, `font`, `radius`, text `padding`): 32 (font.label 14, radius.control 6, padding 16), 40 (font.body 16, radius.field 8, padding 20), 48 (font.button 18, `button.face.radius` 8, `button.text.padding` 24), 56 (font.value 20, radius.menu 10, padding 28). Width = text width + padding. The text and radius values for 32 / 40 / 56 are proposals; 48 is today's.
 
+## Radio groups
+
+A radio group uses native Button cells on one Data handle. The button identifiers follow the parameter's option order. Set the optional `columns` count in `button.skin_radio_rows` to wrap a group onto several rows.
+
 ## Disabled
 
 The disabled look is `style.dim_artwork` of the face (existing `inactive.preview.*` tokens), no new colour.

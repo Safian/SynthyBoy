@@ -311,6 +311,37 @@ class OscAbcLayoutTests(unittest.TestCase):
             self.assertGreaterEqual(b[1], 74)
             self.assertLessEqual(b[1] + b[3], 616)
 
+    def test_detail_short_choices_use_radio_groups_on_the_active_tile(self):
+        grid = {c["componentData"]["name"]: c for c in self.defs["oscDetailGrid"]["componentsData"]}
+        examples = (
+            ("c0_r1", "oscDetailSliceModeButtons", "MODE", 14, ("Off", "Auto", "Manual")),
+            ("c1_r1", "oscDetailCurveButtons", "CURVE", 5, ("Curve 1", "Curve 2", "Curve 3", "Curve 4")),
+            ("c0_r2", "oscDetailScanRangeButtons", "RANGE", 15, ("±100%", "±200%", "±400%", "±800%")),
+            ("c0_r2", "oscDetailSpawnPatternButtons", "PATTERN", 17, ("Together", "Even", "Exp", "Random")),
+        )
+        for tile, definition, caption, kind, texts in examples:
+            with self.subTest(definition=definition):
+                cell = grid[tile]
+                remaps = {m["key"]: m["value"] for m in cell["handle remapping"]["map"]}
+                gate = f"Kind{kind}"
+                kind_parameter = remaps["Kind1"].split("/")[-1]
+                self.assertEqual(remaps[gate], f"IndexedEnabling/{kind}/22/{kind_parameter}")
+                children = self.defs[cell["componentData"]["type"]]["componentsData"]
+                active = [part for part in children if gate in part["bounds"].get("additionalInvalidatingHandles", [])]
+                self.assertEqual([part["componentData"]["type"] for part in active], ["Label", definition])
+                self.assertEqual(active[0]["componentData"]["data"]["text"], caption)
+                self.assertEqual(active[1]["bounds"]["acceptsHWFocus"], "Children")
+                self.assertNotIn("KindMenu", [g for part in children for g in part["bounds"].get("additionalInvalidatingHandles", [])])
+                buttons = self.defs[definition]["componentsData"]
+                self.assertEqual(tuple(button["componentData"]["name"] for button in buttons), texts)
+                self.assertEqual([button["componentData"]["data"]["buttonId"] for button in buttons], list(range(len(texts))))
+                for button in buttons:
+                    data = button["componentData"]["data"]
+                    self.assertEqual((data["handleName"], data["numButtonsInGroup"]), ("Data", len(texts)))
+                    x, y, w, h = _bounds(button)
+                    self.assertLessEqual(x + w, _bounds(active[1])[2])
+                    self.assertLessEqual(y + h, _bounds(active[1])[3])
+
     def test_setup_controls_and_hit_geometry(self):
         setup = {c["componentData"]["name"]: c for c in self.defs["oscNativeSetup"]["componentsData"]}
         control_names = (

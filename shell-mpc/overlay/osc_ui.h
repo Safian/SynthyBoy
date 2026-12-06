@@ -1435,6 +1435,10 @@ private:
             {
                 const std::string_view key (pi.key);
                 const auto suffix = key.substr (key.find ('.') + 1);
+                if (suffix == "remap.slot") return n::RadioCurve;
+                if (suffix == "sample.slice_mode") return n::RadioSliceMode;
+                if (suffix == "sample.scan_range") return n::RadioScanRange;
+                if (suffix == "gran.spawn_pattern") return n::RadioSpawnPattern;
                 const auto end = std::end (n::kMenuSuffixes);
                 const auto menu = std::find (std::begin (n::kMenuSuffixes), end, suffix);
                 return menu != end ? n::kFirstMenuKind + static_cast<int> (menu - std::begin (n::kMenuSuffixes)) : n::Choice;

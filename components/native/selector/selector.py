@@ -920,10 +920,10 @@ DETAIL_TILE_KINDS = (("Uni", "oscNativeSetting_dial_uni", ()), ("Bi", "oscNative
 DETAIL_TILE_MENU = ("oscDetailMenuFace", "oscNativeSetting_menuDetailValue")   # the face every menu kind shares (gate `KindMenu`), the value cell of one menu
 
 
-def detail_tile_definition(menus, kinds=None, menu_face=True):
+def detail_tile_definition(menus, kinds=None, menu_face=True, radios=()):
     """One tile of the Osc detail grid for the `menus` (indices of `oscdetail::kMenuSuffixes`) its row can show: the cell of every plain kind (`oscdetail::Kind`), the menu
-    face and one value cell per menu, each over the whole tile and gated on the alias `Kind<visual kind>` (a menu's visual kind follows `oscdetail::Action`); a menu binds
-    its own handle (`oscDetailMenuOffset (menu)`) and the opener of its list."""
+    face and one value cell per menu, each gated on the alias `Kind<visual kind>` (a menu's visual kind follows `oscdetail::Action`); a menu binds
+    its own handle (`oscDetailMenuOffset (menu)`) and the opener of its list. Radio groups write the tile's Data directly."""
     from components.native.host_params import host_params
     selected_kinds = DETAIL_TILE_KINDS if kinds is None else tuple(k for k in DETAIL_TILE_KINDS if k[0] in kinds)
     kind_names = host_params.offsets(*(f"oscdetail::{name}" for name, _, _ in DETAIL_TILE_KINDS))
@@ -938,16 +938,32 @@ def detail_tile_definition(menus, kinds=None, menu_face=True):
         return part
 
     parts = [layer(str(kind_names[f"oscdetail::{name}"]), cell, f"Kind{kind_names[f'oscdetail::{name}']}", remaps) for name, cell, remaps in selected_kinds]
-    if menu_face:
+    if menu_face and not radios:
         parts.append(layer("Menu face", DETAIL_TILE_MENU[0], "KindMenu", focus="No"))
     first_menu = kind_names["oscdetail::Action"] + 1
-    parts += [layer(str(first_menu + menu), DETAIL_TILE_MENU[1], f"Kind{first_menu + menu}", (("Data", data[handle]), ("ListOpen", opener[handle]))) for menu, handle in zip(menus, handles)]
+    for menu, handle in zip(menus, handles):
+        kind = first_menu + menu
+        gate = f"Kind{kind}"
+        if menu_face and radios:
+            parts.append(layer(f"Menu face {kind}", DETAIL_TILE_MENU[0], gate, focus="No"))
+        parts.append(layer(str(kind), DETAIL_TILE_MENU[1], gate, (("Data", data[handle]), ("ListOpen", opener[handle]))))
+    if radios:
+        layout = _style_size("selector.detail_radio")
+        kinds = host_params.offsets(*(f"oscdetail::kind (oscdetail::{raw})" for raw, _, _ in radios))
+        for raw, definition, caption in radios:
+            gate = f"Kind{kinds[f'oscdetail::kind (oscdetail::{raw})']}"
+            label = _list_cell_label(caption, _style_size("font.caption"), _style_argb("text.muted"), "left verticallyCentred",
+                                     "Original", "Text", layout["caption"], caption)
+            group = _list_cell_part(definition, definition, dict(instance), layout["buttons"], hw_focus="Children", show="Hide")
+            for part in (label, group):
+                part["bounds"].update(version=2, additionalInvalidatingHandles=[gate])
+                parts.append(part)
     return passive_layer(parts)
 
 
 def detail_tiles(skins_dir, file):
     """The detail tiles of `selector.skin_detail_tiles` (key -> file, menus) that live in skin/`file`: {definition key: definition}."""
-    return {key: detail_tile_definition(row["menus"], kinds=row.get("kinds"), menu_face=row.get("menu_face", True))
+    return {key: detail_tile_definition(row["menus"], kinds=row.get("kinds"), menu_face=row.get("menu_face", True), radios=row.get("radios", ()))
             for key, row in _style_size("selector.skin_detail_tiles").items() if row["file"] == file}
 
 

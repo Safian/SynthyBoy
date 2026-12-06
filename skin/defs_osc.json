@@ -4695,8 +4695,8 @@
           "value": "IndexedEnabling/4/22/Parameter 661"
          },
          {
-          "key": "KindMenu",
-          "value": "RangedEnabling/5/21/22/Parameter 661"
+          "key": "Kind14",
+          "value": "IndexedEnabling/14/22/Parameter 661"
          },
          {
           "key": "Kind7",
@@ -4792,8 +4792,12 @@
           "value": "IndexedEnabling/4/22/Parameter 662"
          },
          {
-          "key": "KindMenu",
-          "value": "RangedEnabling/5/21/22/Parameter 662"
+          "key": "Kind15",
+          "value": "IndexedEnabling/15/22/Parameter 662"
+         },
+         {
+          "key": "Kind17",
+          "value": "IndexedEnabling/17/22/Parameter 662"
          },
          {
           "key": "Kind7",
@@ -4986,8 +4990,8 @@
           "value": "IndexedEnabling/4/22/Parameter 665"
          },
          {
-          "key": "KindMenu",
-          "value": "RangedEnabling/5/21/22/Parameter 665"
+          "key": "Kind5",
+          "value": "IndexedEnabling/5/22/Parameter 665"
          },
          {
           "key": "Kind7",
@@ -20875,7 +20879,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Menu face",
+        "name": "Menu face 20",
         "type": "oscDetailMenuFace",
         "data": {
          "version": 1,
@@ -20894,7 +20898,7 @@
         "boundsType": "Proportional",
         "bounds": "0 0 1 1",
         "additionalInvalidatingHandles": [
-         "KindMenu"
+         "Kind20"
         ]
        }
       },
@@ -20931,6 +20935,74 @@
         "bounds": "0 0 1 1",
         "additionalInvalidatingHandles": [
          "Kind20"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "MODE",
+        "type": "Label",
+        "data": {
+         "version": 1,
+         "textStyle": {
+          "version": 1,
+          "font": {
+           "version": 1,
+           "name": "Titillium Web",
+           "style": "SemiBold",
+           "height": 15
+          },
+          "colour": "ff829bc4",
+          "justification": "left verticallyCentred",
+          "case": "Original"
+         },
+         "type": "Text",
+         "handleName": "Data",
+         "text": "MODE"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "4 0 150 20",
+        "additionalInvalidatingHandles": [
+         "Kind14"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "oscDetailSliceModeButtons",
+        "type": "oscDetailSliceModeButtons",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Children",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "4 20 150 70",
+        "additionalInvalidatingHandles": [
+         "Kind14"
         ]
        }
       }
@@ -20989,7 +21061,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Menu face",
+        "name": "Menu face 7",
         "type": "oscDetailMenuFace",
         "data": {
          "version": 1,
@@ -21008,7 +21080,7 @@
         "boundsType": "Proportional",
         "bounds": "0 0 1 1",
         "additionalInvalidatingHandles": [
-         "KindMenu"
+         "Kind7"
         ]
        }
       },
@@ -21045,6 +21117,74 @@
         "bounds": "0 0 1 1",
         "additionalInvalidatingHandles": [
          "Kind7"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "CURVE",
+        "type": "Label",
+        "data": {
+         "version": 1,
+         "textStyle": {
+          "version": 1,
+          "font": {
+           "version": 1,
+           "name": "Titillium Web",
+           "style": "SemiBold",
+           "height": 15
+          },
+          "colour": "ff829bc4",
+          "justification": "left verticallyCentred",
+          "case": "Original"
+         },
+         "type": "Text",
+         "handleName": "Data",
+         "text": "CURVE"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "4 0 150 20",
+        "additionalInvalidatingHandles": [
+         "Kind5"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "oscDetailCurveButtons",
+        "type": "oscDetailCurveButtons",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Children",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "4 20 150 70",
+        "additionalInvalidatingHandles": [
+         "Kind5"
         ]
        }
       }
@@ -21868,7 +22008,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Menu face",
+        "name": "Menu face 16",
         "type": "oscDetailMenuFace",
         "data": {
          "version": 1,
@@ -21887,7 +22027,7 @@
         "boundsType": "Proportional",
         "bounds": "0 0 1 1",
         "additionalInvalidatingHandles": [
-         "KindMenu"
+         "Kind16"
         ]
        }
       },
@@ -21924,6 +22064,142 @@
         "bounds": "0 0 1 1",
         "additionalInvalidatingHandles": [
          "Kind16"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "RANGE",
+        "type": "Label",
+        "data": {
+         "version": 1,
+         "textStyle": {
+          "version": 1,
+          "font": {
+           "version": 1,
+           "name": "Titillium Web",
+           "style": "SemiBold",
+           "height": 15
+          },
+          "colour": "ff829bc4",
+          "justification": "left verticallyCentred",
+          "case": "Original"
+         },
+         "type": "Text",
+         "handleName": "Data",
+         "text": "RANGE"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "4 0 150 20",
+        "additionalInvalidatingHandles": [
+         "Kind15"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "oscDetailScanRangeButtons",
+        "type": "oscDetailScanRangeButtons",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Children",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "4 20 150 70",
+        "additionalInvalidatingHandles": [
+         "Kind15"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "PATTERN",
+        "type": "Label",
+        "data": {
+         "version": 1,
+         "textStyle": {
+          "version": 1,
+          "font": {
+           "version": 1,
+           "name": "Titillium Web",
+           "style": "SemiBold",
+           "height": 15
+          },
+          "colour": "ff829bc4",
+          "justification": "left verticallyCentred",
+          "case": "Original"
+         },
+         "type": "Text",
+         "handleName": "Data",
+         "text": "PATTERN"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "4 0 150 20",
+        "additionalInvalidatingHandles": [
+         "Kind17"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "oscDetailSpawnPatternButtons",
+        "type": "oscDetailSpawnPatternButtons",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Children",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "4 20 150 70",
+        "additionalInvalidatingHandles": [
+         "Kind17"
         ]
        }
       }
@@ -23971,6 +24247,537 @@
         "whenVisible": "Always",
         "boundsType": "Absolute",
         "bounds": "14 4 604 28"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "oscDetailCurveButtons",
+    "value": {
+     "version": 2,
+     "actions": [],
+     "backgroundData": {
+      "version": 1,
+      "focussed": {
+       "version": 1,
+       "colour": "0",
+       "image": ""
+      },
+      "unfocussed": {
+       "version": 1,
+       "colour": "0",
+       "image": ""
+      }
+     },
+     "ignoreMousePresses": false,
+     "disableCoarseDataWheel": false,
+     "componentsData": [
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Curve 1",
+        "type": "Button",
+        "data": {
+         "version": 2,
+         "onImage": "btn_radio_curve_1_72x32_on.png",
+         "offImage": "btn_radio_curve_1_72x32_off.png",
+         "buttonId": 0,
+         "numButtonsInGroup": 4,
+         "handleName": "Data",
+         "gestureBehaviour": "Instant"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "0 0 72 32"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Curve 2",
+        "type": "Button",
+        "data": {
+         "version": 2,
+         "onImage": "btn_radio_curve_2_72x32_on.png",
+         "offImage": "btn_radio_curve_2_72x32_off.png",
+         "buttonId": 1,
+         "numButtonsInGroup": 4,
+         "handleName": "Data",
+         "gestureBehaviour": "Instant"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "78 0 72 32"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Curve 3",
+        "type": "Button",
+        "data": {
+         "version": 2,
+         "onImage": "btn_radio_curve_3_72x32_on.png",
+         "offImage": "btn_radio_curve_3_72x32_off.png",
+         "buttonId": 2,
+         "numButtonsInGroup": 4,
+         "handleName": "Data",
+         "gestureBehaviour": "Instant"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "0 38 72 32"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Curve 4",
+        "type": "Button",
+        "data": {
+         "version": 2,
+         "onImage": "btn_radio_curve_4_72x32_on.png",
+         "offImage": "btn_radio_curve_4_72x32_off.png",
+         "buttonId": 3,
+         "numButtonsInGroup": 4,
+         "handleName": "Data",
+         "gestureBehaviour": "Instant"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "78 38 72 32"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "oscDetailSliceModeButtons",
+    "value": {
+     "version": 2,
+     "actions": [],
+     "backgroundData": {
+      "version": 1,
+      "focussed": {
+       "version": 1,
+       "colour": "0",
+       "image": ""
+      },
+      "unfocussed": {
+       "version": 1,
+       "colour": "0",
+       "image": ""
+      }
+     },
+     "ignoreMousePresses": false,
+     "disableCoarseDataWheel": false,
+     "componentsData": [
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Off",
+        "type": "Button",
+        "data": {
+         "version": 2,
+         "onImage": "btn_radio_off_72x32_on.png",
+         "offImage": "btn_radio_off_72x32_off.png",
+         "buttonId": 0,
+         "numButtonsInGroup": 3,
+         "handleName": "Data",
+         "gestureBehaviour": "Instant"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "0 0 72 32"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Auto",
+        "type": "Button",
+        "data": {
+         "version": 2,
+         "onImage": "btn_radio_auto_72x32_on.png",
+         "offImage": "btn_radio_auto_72x32_off.png",
+         "buttonId": 1,
+         "numButtonsInGroup": 3,
+         "handleName": "Data",
+         "gestureBehaviour": "Instant"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "78 0 72 32"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Manual",
+        "type": "Button",
+        "data": {
+         "version": 2,
+         "onImage": "btn_radio_manual_72x32_on.png",
+         "offImage": "btn_radio_manual_72x32_off.png",
+         "buttonId": 2,
+         "numButtonsInGroup": 3,
+         "handleName": "Data",
+         "gestureBehaviour": "Instant"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "0 38 72 32"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "oscDetailScanRangeButtons",
+    "value": {
+     "version": 2,
+     "actions": [],
+     "backgroundData": {
+      "version": 1,
+      "focussed": {
+       "version": 1,
+       "colour": "0",
+       "image": ""
+      },
+      "unfocussed": {
+       "version": 1,
+       "colour": "0",
+       "image": ""
+      }
+     },
+     "ignoreMousePresses": false,
+     "disableCoarseDataWheel": false,
+     "componentsData": [
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "±100%",
+        "type": "Button",
+        "data": {
+         "version": 2,
+         "onImage": "btn_radio_100_72x32_on.png",
+         "offImage": "btn_radio_100_72x32_off.png",
+         "buttonId": 0,
+         "numButtonsInGroup": 4,
+         "handleName": "Data",
+         "gestureBehaviour": "Instant"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "0 0 72 32"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "±200%",
+        "type": "Button",
+        "data": {
+         "version": 2,
+         "onImage": "btn_radio_200_72x32_on.png",
+         "offImage": "btn_radio_200_72x32_off.png",
+         "buttonId": 1,
+         "numButtonsInGroup": 4,
+         "handleName": "Data",
+         "gestureBehaviour": "Instant"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "78 0 72 32"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "±400%",
+        "type": "Button",
+        "data": {
+         "version": 2,
+         "onImage": "btn_radio_400_72x32_on.png",
+         "offImage": "btn_radio_400_72x32_off.png",
+         "buttonId": 2,
+         "numButtonsInGroup": 4,
+         "handleName": "Data",
+         "gestureBehaviour": "Instant"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "0 38 72 32"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "±800%",
+        "type": "Button",
+        "data": {
+         "version": 2,
+         "onImage": "btn_radio_800_72x32_on.png",
+         "offImage": "btn_radio_800_72x32_off.png",
+         "buttonId": 3,
+         "numButtonsInGroup": 4,
+         "handleName": "Data",
+         "gestureBehaviour": "Instant"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "78 38 72 32"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "oscDetailSpawnPatternButtons",
+    "value": {
+     "version": 2,
+     "actions": [],
+     "backgroundData": {
+      "version": 1,
+      "focussed": {
+       "version": 1,
+       "colour": "0",
+       "image": ""
+      },
+      "unfocussed": {
+       "version": 1,
+       "colour": "0",
+       "image": ""
+      }
+     },
+     "ignoreMousePresses": false,
+     "disableCoarseDataWheel": false,
+     "componentsData": [
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Together",
+        "type": "Button",
+        "data": {
+         "version": 2,
+         "onImage": "btn_radio_together_72x32_on.png",
+         "offImage": "btn_radio_together_72x32_off.png",
+         "buttonId": 0,
+         "numButtonsInGroup": 4,
+         "handleName": "Data",
+         "gestureBehaviour": "Instant"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "0 0 72 32"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Even",
+        "type": "Button",
+        "data": {
+         "version": 2,
+         "onImage": "btn_radio_even_72x32_on.png",
+         "offImage": "btn_radio_even_72x32_off.png",
+         "buttonId": 1,
+         "numButtonsInGroup": 4,
+         "handleName": "Data",
+         "gestureBehaviour": "Instant"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "78 0 72 32"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Exp",
+        "type": "Button",
+        "data": {
+         "version": 2,
+         "onImage": "btn_radio_exp_72x32_on.png",
+         "offImage": "btn_radio_exp_72x32_off.png",
+         "buttonId": 2,
+         "numButtonsInGroup": 4,
+         "handleName": "Data",
+         "gestureBehaviour": "Instant"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "0 38 72 32"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Random",
+        "type": "Button",
+        "data": {
+         "version": 2,
+         "onImage": "btn_radio_random_72x32_on.png",
+         "offImage": "btn_radio_random_72x32_off.png",
+         "buttonId": 3,
+         "numButtonsInGroup": 4,
+         "handleName": "Data",
+         "gestureBehaviour": "Instant"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "78 38 72 32"
        }
       }
      ]
