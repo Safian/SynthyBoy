@@ -561,24 +561,24 @@
    "additionalProperties": false
   },
   "dataKnob": {
-   "description": "SDK ui-reference 6.2 Knob: the film strip knob, or the rotated-image knob (the host rotates foregroundImage with the value over backgroundImage; key order version, knobType, foregroundImage, backgroundImage, imageScale, dragOrientation, handleName)",
+   "description": "SDK ui-reference 6.2: film strip, rotated-image and value-only knobs.",
+   "oneOf": [
+    {"$ref": "#/definitions/dataKnobFilmStrip"},
+    {"$ref": "#/definitions/dataKnobRotatingImage"},
+    {"$ref": "#/definitions/dataKnobValueSlider"}
+   ]
+  },
+  "dataKnobValueSlider": {
    "type": "object",
-   "required": [
-    "knobType"
-   ],
-   "if": {
-    "properties": {
-     "knobType": {
-      "const": "RotatingImage"
-     }
-    }
+   "properties": {
+    "version": {"const": 4},
+    "knobType": {"const": "ValueSlider"},
+    "textStyle": {"$ref": "#/definitions/textStyle"},
+    "dragOrientation": {"enum": ["Vertical", "None", "Horizontal", "AbsoluteRotaryKnob"]},
+    "handleName": {"$ref": "#/definitions/handle"}
    },
-   "then": {
-    "$ref": "#/definitions/dataKnobRotatingImage"
-   },
-   "else": {
-    "$ref": "#/definitions/dataKnobFilmStrip"
-   }
+   "required": ["version", "knobType", "textStyle", "dragOrientation", "handleName"],
+   "additionalProperties": false
   },
   "dataKnobRotatingImage": {
    "type": "object",
