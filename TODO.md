@@ -40,6 +40,10 @@ Ezt a szakaszt a 0.9-es verziótól kell elővenni.
 - [ ] T-355 [DEVICE] Ellenőrizd az Oscillator Setup ActiveText kapcsolóit Key 61-en. Kész, ha a kapcsolás visszajelzése és a feltételesen látható kapcsolók működése eszközön igazolt.
   - megjegyzés:
 
+- [ ] Az OSC rövid dropdownjait vizsgáld át rádiócsoporthoz: Setup MEMORY (3), LAW (2), PITCH MODE (3 látható, a Step a motorban negyedik), Sample SLICE PLAY (2), GRAIN DENSITY MODE és LENGTH MODE (3–3), Noise KIND (2). Kész, ha a rövid választók az opcióikhoz illő komponenst használják, a Pitch Step elérhetőségéről döntés születik, és az állapotok elérhetők maradnak.
+
+- [ ] Az OSC főoldali Unison VOICES dropdownja a számszerű, 1–16 közötti `unison.voices` paramétert állítja. Kész, ha az érintett négy forrástípuson natív számező vagy poti állítja ugyanazt a paramétert és a Q-Link is követi az értékét.
+
 ### Mod / Macros
 
 - [ ] T-156 Hosszú nyomás a TARGETS-en egy vezérlőn (6+ soros lapozás, ADD, X, Q-Link): a hosszú nyomás a plugin saját érintésfigyelése (`shell-mpc/overlay/env_ui.h` `kLongPressMs`, 600 ms); az SDK-ban nincs hosszú nyomás akció (`ui-reference.md` 4.2: csak `Mouse Down`, `Double Click`, `Enter Pressed`, nincs `Mouse Up`), és egy forrás sem írja le, hogy a host a lenyomás idejét a pluginnak továbbítja-e. Kész, ha forrás vagy az owner szava eldönti, marad-e a hosszú nyomás.
