@@ -24809,59 +24809,6 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "focus",
-        "type": "Focus",
-        "data": {
-         "version": 1,
-         "backgroundColour": "19ffffff",
-         "outlineColour": "ff19c6e0",
-         "backgroundInset": 2.0,
-         "outlineThickness": 1.0
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "WhenFocussed",
-        "boundsType": "Absolute",
-        "bounds": "112 0 84 40"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Face",
-        "type": "Image",
-        "data": {
-         "version": 2,
-         "imageType": "Regular",
-         "colour": "0",
-         "image": "name_value_box_84x40.png"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "112 0 84 40"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
         "name": "name",
         "type": "Label",
         "data": {
@@ -24900,10 +24847,9 @@
        "componentData": {
         "version": 1,
         "name": "value",
-        "type": "Knob",
+        "type": "Label",
         "data": {
-         "version": 4,
-         "knobType": "ValueSlider",
+         "version": 1,
          "textStyle": {
           "version": 1,
           "font": {
@@ -24916,6 +24862,63 @@
           "justification": "horizontallyCentred verticallyCentred",
           "case": "Original"
          },
+         "type": "Value",
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "152 0 44 40"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "ring",
+        "type": "Image",
+        "data": {
+         "version": 2,
+         "imageType": "FilmStrip",
+         "colour": "0",
+         "image": "rotary_ring_uni_32f.png",
+         "numFrames": 32,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "112 0 40 40"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "knob",
+        "type": "Knob",
+        "data": {
+         "version": 4,
+         "knobType": "RotatingImage",
+         "foregroundImage": "rotary_pointer.png",
+         "backgroundImage": "rotary_clear.png",
+         "imageScale": 1.0,
          "dragOrientation": "Vertical",
          "handleName": "Data"
         }
@@ -24930,7 +24933,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "112 0 84 40"
+        "bounds": "112 0 40 40"
        }
       }
      ]

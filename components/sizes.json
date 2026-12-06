@@ -792,7 +792,7 @@
         "oscNativeSetting_number_171x128": {"file": "defs_osc.json", "variant": "side", "width": 171, "height": 128, "box_width": 68, "box_height": 48},
         "oscNativeSetting_number_105x128": {"file": "defs_osc.json", "variant": "side", "width": 105, "height": 128, "box_width": 52, "box_height": 48},
         "oscNumber_196x40": {"file": "defs_osc.json", "variant": "side", "width": 196, "height": 40, "box_width": 84, "box_height": 40},
-        "oscVoiceCount_196x40": {"file": "defs_osc.json", "variant": "side", "width": 196, "height": 40, "box_width": 84, "box_height": 40, "drag_value": true},
+        "oscVoiceCount_196x40": {"file": "defs_osc.json", "variant": "side_dial", "width": 196, "height": 40, "box_width": 84, "box_height": 40},
         "masterNative_number_300x80": {"file": "defs_tuning.json", "variant": "above", "width": 300, "y": 24},
         "masterNative_number_404x80": {"file": "defs_tuning.json", "variant": "above", "width": 404, "y": 24, "inactive": "NativeInactive masterNative_number_404x80"},
         "voiceHeaderLength": {"file": "defs_voice.json", "variant": "header", "width": 200, "height": 40, "box_width": 80, "box_height": 40},

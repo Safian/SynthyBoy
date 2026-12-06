@@ -431,15 +431,16 @@ def disabled_cell_definition(enabled):
 def number_cells(skins_dir, file):
     """The number cells that live in skin/`file`: {definition key: definition}, each with its disabled twin when the row names one (derived by `disabled_cell_definition`).
     A row of `name_value.skin_number_cells` holds `file`, `variant` (a key of `name_value.skin_number_variants`, which owns every look value), the cell `width` and the placement:
-    variant "above" (caption above a box of the variant's height, box centred, at `y`) or "side" (caption left of a `box_width` x `box_height` box on the right, centred in the cell `height`);
-    `inactive` names the twin; `live_caption` shows the caption handle's value; `drag_value` uses the host's value-only knob with vertical drag. The box picture is drawn at its real size
+    variant "above" (caption above a box centred at `y`), "side" (caption beside a value box) or "side_dial" (caption, shared native dial and readout);
+    `inactive` names the twin; `live_caption` shows the caption handle's value. The box picture is drawn at its real size
     (`write_number_box`); the caption colour is `text.muted`, the value colour `field.value`. Variant "header" is the side cell with the text sizes of the 40 px header row."""
     cells = {}
     variants = _style_size("name_value.skin_number_variants")
     for key, row in _style_size("name_value.skin_number_cells").items():
         if row["file"] != file:
             continue
-        variant, width = variants[row["variant"]], row["width"]
+        side_dial = row["variant"] == "side_dial"
+        variant, width = variants["side" if side_dial else row["variant"]], row["width"]
         if row["variant"] == "above":
             box_w, box_h = min(variant["max_box_width"], width), variant["box_height"]
             face_x, face_y = (width - box_w) // 2, row["y"]
@@ -454,21 +455,19 @@ def number_cells(skins_dir, file):
             write_number_box(skins_dir, box_w, box_h, disabled=True)
         cells[key] = number_cell_definition(image, face, face, sizes["value_height"], name, sizes["name_height"], "text.muted", variant["name_justification"],
                                             "Value" if row.get("live_caption") else variant["name_type"])
-        if row.get("drag_value"):
+        if side_dial:
+            from components.native.rotary.rotary import dial_definition
+
             cell = cells[key]
             cell["actions"] = []
             cell["ignoreMousePresses"] = True
-            value = cell["componentsData"][-1]
-            data = value["componentData"]["data"]
-            value["componentData"]["type"] = "Knob"
-            value["componentData"]["data"] = {
-                "version": 4,
-                "knobType": "ValueSlider",
-                "textStyle": data["textStyle"],
-                "dragOrientation": "Vertical",
-                "handleName": data["handleName"],
-            }
-            value["bounds"]["acceptsHWFocus"] = "Yes"
+            dial_width = min(box_h, box_w // 2)
+            cell["componentsData"] = cell["componentsData"][2:]
+            cell["componentsData"][-1]["bounds"] = _bounds((face_x + dial_width, face_y, box_w - dial_width, box_h))
+            for part in dial_definition()["componentsData"]:
+                focus = part["bounds"]["acceptsHWFocus"]
+                part["bounds"] = _bounds((face_x, face_y, dial_width, box_h), focus=focus)
+                cell["componentsData"].append(part)
         if row.get("inactive"):
             cells[row["inactive"]] = disabled_cell_definition(cells[key])
     return cells

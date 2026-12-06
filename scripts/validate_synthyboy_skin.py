@@ -1292,8 +1292,7 @@ def validate_package(package, *, check_live=False, require_theme_json=True):
         if kind == "Knob":
             own_strip = data.get("knobType") == "FilmStrip" and data.get("filmStrip") and data["filmStrip"] not in {"knob_uni.png", "knob_bi.png"}
             own_layers = data.get("knobType") == "RotatingImage" and data.get("foregroundImage") and data.get("backgroundImage")
-            value_only = data.get("knobType") == "ValueSlider" and data.get("textStyle")
-            if not (own_strip or own_layers or value_only):
+            if not (own_strip or own_layers):
                 raise ValueError(f"{item['name']}: custom dial artwork required")
         if kind == "Slider":
             custom_track = data.get("sliderType") == "TrackAndThumb" and data.get("thumbImage")

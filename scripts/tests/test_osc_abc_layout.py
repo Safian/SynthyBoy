@@ -456,8 +456,6 @@ class OscAbcLayoutTests(unittest.TestCase):
             comps = self.defs[entry["componentData"]["type"]]["componentsData"]
             knobs = {c["componentData"]["data"]["handleName"] for c in comps if c["componentData"]["type"] == "Knob"}
             values = {c["componentData"]["data"]["handleName"] for c in comps if c["componentData"]["type"] == "Label" and c["componentData"]["data"].get("type") == "Value" and c["componentData"]["name"].startswith("value")}
-            values.update(c["componentData"]["data"]["handleName"] for c in comps
-                          if c["componentData"]["type"] == "Knob" and c["componentData"]["data"].get("knobType") == "ValueSlider")
             if knobs:
                 self.assertTrue(knobs <= values, entry["componentData"]["type"])
             remap = {m["key"]: m["value"] for m in entry["handle remapping"]["map"]}
@@ -509,10 +507,13 @@ class OscAbcLayoutTests(unittest.TestCase):
         self.assertFalse(any(c["componentData"]["type"] == "oscNumber_196x40" for c in D["oscPanelUnison"]["componentsData"]))
         count = D["oscVoiceCount_196x40"]
         self.assertEqual(count["actions"], [])
-        value = next(child["componentData"] for child in count["componentsData"] if child["componentData"]["name"] == "value")
-        self.assertEqual(value["type"], "Knob")
-        self.assertEqual(value["data"]["knobType"], "ValueSlider")
-        self.assertEqual(value["data"]["dragOrientation"], "Vertical")
+        knob = next(child for child in count["componentsData"] if child["componentData"]["name"] == "knob")
+        value = next(child for child in count["componentsData"] if child["componentData"]["name"] == "value")
+        self.assertEqual(knob["componentData"]["type"], "Knob")
+        self.assertEqual(knob["componentData"]["data"]["knobType"], "RotatingImage")
+        self.assertEqual(value["componentData"]["data"]["handleName"], "Data")
+        self.assertEqual(knob["componentData"]["data"]["handleName"], "Data")
+        self.assertLessEqual(_bounds(knob)[0] + _bounds(knob)[2], _bounds(value)[0])
         number = D["oscNumber_196x40"]
         self.assertTrue(any(action.get("additionalData") == "fx editor number menu" for action in number["actions"]))
         for header in ("oscHeaderNoise", "oscHeaderNoiseSample"):
