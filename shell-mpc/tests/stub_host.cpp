@@ -232,9 +232,10 @@ int main (int argc, char** argv)
         check (e->getParameter (e, muteMaster) < 0.5f, "mixer: the Init program clears the mute");
         check (getChunk (e).find ("\"mixer\"") == std::string::npos, "mixer: the Init program saves no mixer block");
         // the host is told the handle values after a load (display thread: within a moment), so its toggle Button is not stale
-        watchedIndex.store (muteMaster); watchedCount.store (0); watchedValue.store (-1.0f);
+        watchedCount.store (0); watchedValue.store (-1.0f); watchedIndex.store (muteMaster);
         load (muted);
-        for (int w = 0; w < 100 && watchedCount.load() == 0; ++w) std::this_thread::sleep_for (std::chrono::milliseconds (20));
+        // A notification from the preceding Init can still be queued. Wait for the loaded mute value.
+        for (int w = 0; w < 100 && watchedValue.load() < 0.5f; ++w) std::this_thread::sleep_for (std::chrono::milliseconds (20));
         check (watchedCount.load() > 0 && watchedValue.load() >= 0.5f, "mixer: the host is told the Master MUTE handle value after a load");
         watchedIndex.store (-1);
         load (init);
