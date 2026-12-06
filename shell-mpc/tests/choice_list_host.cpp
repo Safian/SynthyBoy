@@ -48,7 +48,7 @@ int main()
 {
     // ---- the table and the handle block
     {
-        check (cl::kSlots == 128, "the table includes the eight Osc Setup lists");
+        check (cl::kSlots == 128, "the table retains the Setup opener block");
         check (cl::slotOfHandle (hostOfEngine ("osc1.destination")) == 0 && cl::slotOfHandle (hm::kNativeUiBase + nu::kOscAbcSettings + nu::osc::AbcWarp1Type) == 94
                && cl::slotOfHandle (hm::kNativeUiBase + nu::kOscAbcSettings + nu::osc::AbcWarp2Type) == 95 && cl::slotOfHandle (hostOfEngine ("osc1.unison.voices")) == -1,
                "slotOfHandle finds existing and appended warp slots, -1 for no opener");
@@ -58,8 +58,8 @@ int main()
                && cl::slotOfHandle (hm::kNativeUiBase + nu::oscDetailMenuOffset (8)) == -1
                && cl::slotOfHandle (hm::kNativeUiBase + nu::oscDetailMenuOffset (10)) == -1,
                "retired oscillator openers reserve their slots without a Data target");
-        check (cl::slotOfHandle (hm::kNativeUiBase + nu::kOscAbcSettings) == -1 && cl::slotOfHandle (hm::kNativeUiBase + nu::kOscSettings) == -1 && cl::slotOfHandle (hm::kNativeUiBase + nu::kOscSettings + 7) == 97 && cl::slotOfHandle (hm::kNativeUiBase + nu::kOscSettings + 8) == 98,
-               "slotOfHandle resolves Osc WAVEFORM, KIND, SOUND and has no slot for the TYPE and the first settings handle (no opener in the skin)");
+        check (cl::slotOfHandle (hm::kNativeUiBase + nu::kOscAbcSettings) == -1 && cl::slotOfHandle (hm::kNativeUiBase + nu::kOscSettings) == -1 && cl::slotOfHandle (hm::kNativeUiBase + nu::kOscSettings + 7) == -1 && cl::slotOfHandle (hm::kNativeUiBase + nu::kOscSettings + 8) == 98,
+               "Noise KIND has no list opener; Noise SOUND still uses its own slot");
         check (cl::slotOfHandle (hm::kNativeUiBase + nu::kLfoBase) == 99 && cl::slotOfHandle (hm::kNativeUiBase + nu::kLfoBase + 1) == 100 && cl::slotOfHandle (hm::kNativeUiBase + nu::kLfoBase + 7) == 101
                && cl::slotOfHandle (hm::kNativeUiBase + nu::kLfoBase + 10) == 102 && cl::slotOfHandle (hm::kNativeUiBase + nu::kLfoBase + 11) == 103 && cl::slotOfHandle (hm::kNativeUiBase + nu::kLfoBase + 15) == 104,
                "slotOfHandle resolves LFO WAVEFORM, STYLE, DIVISION, MODE, DIRECTION");
@@ -83,10 +83,15 @@ int main()
         {
             const int slot = cl::kSlots - nu::kChoiceListSetupSlots + i;
             const int data = hm::kNativeUiBase + nu::kOscDetail + 1 + setupFields[i];
-            setupListsBound = setupListsBound && cl::slotHandle (slot) == data && cl::slotOfHandle (data) == slot
+            const bool radio = i == 0 || i == 2 || i == 7;
+            setupListsBound = setupListsBound && cl::slotHandle (slot) == (radio ? -1 : data)
+                && cl::slotOfHandle (data) == (radio ? -1 : slot)
                 && cl::slotParameter (slot) == hm::kNativeUiBase + nu::kChoiceListSetup + i;
         }
-        check (setupListsBound, "each Setup selector opens the list bound to its own displayed value");
+        check (setupListsBound, "Setup dropdowns retain their opener positions and radios have no opener");
+        for (const int retired : { 97, 114, 117, 118, 119, 120, 122, 127 })
+            check (cl::slotHandle (retired) == -1 && hm::internalToHost (cl::slotParameter (retired)) == -1,
+                   "retired oscillator list slots are not exported");
         check (cl::slotParameter (0) == hm::kNativeUiBase + nu::kChoiceList && cl::slotParameter (cl::kFirstBlockSlots - 1) == hm::kNativeUiBase + nu::kChoiceList + cl::kFirstBlockSlots - 1
                && cl::slotParameter (cl::kFirstBlockSlots) == hm::kNativeUiBase + nu::kChoiceListTail
                && cl::slotParameter (cl::kFirstBlockSlots + cl::kTailBlockSlots - 1) == hm::kNativeUiBase + nu::kChoiceListTail + cl::kTailBlockSlots - 1
@@ -343,25 +348,24 @@ int main()
         check (session->open (warpSlot, 85) && ! session->deeperLevel() && session->first() == 0,
                "reopen at unavailable spectral warp on spectral-less oscillator falls back to Level 1 page 1");
     }
+    // ---- saved Pitch Step is displayed as Semitones without changing the engine value
+    {
+        namespace n = nu::oscdetail;
+        auto plugin = std::make_unique<PluginInstance>();
+        const int pitch = synthyboy::findParamIndex (synthyboy::hashKey ("osc1.pitch_mode"));
+        plugin->paramMirror[pitch].store (3.0f);
+        const nu::FxCell radio { pitch, 0, n::RadioPitchMode };
+        check (plugin->oscDetailValue (n::kValue, radio) == 0.0f && plugin->paramMirror[pitch].load() == 3.0f,
+               "the retired Step choice displays as Semitones without rewriting the preset");
+        plugin->paramMirror[pitch].store (2.0f);
+        check (plugin->oscDetailValue (n::kValue, radio) == 1.0f, "the Ratio button is the last of the three exposed pitch modes");
+    }
     // ---- migrated flat choice lists (Osc TYPE/WAVEFORM/KIND/SOUND, LFO, Filter CHAIN, FX RACK/ADD)
     {
         auto session = std::make_unique<cl::ChoiceList>();
         float val = -1.0f;
 
-        // Osc TYPE list rows (opened on the slot of the first Osc settings menu): match kTypeChoices { 0, 4, 1, 2, 3, 5 }
-        static constexpr const char* kOscTypes[6] = { "Wavetable", "Sample", "Granular", "Spectral", "Multisample", "Sub" };
-        session->items().clear();
-        session->items().setTitle ("TYPE");
-        for (int i = 0; i < 6; ++i)
-            session->items().add (kOscTypes[nu::osc::kTypeChoices[i]], static_cast<float> (i) / 5.0f);
-        check (session->open (cl::slotOfHandle (hm::kNativeUiBase + nu::kOscSettings + 7), 1) && std::strcmp (session->rowName (1), "Multisample") == 0,
-               "Osc TYPE lists Multisample at index 1 in order");
-        check (session->choose (1, val) && std::fabs (val - 0.2f) < 1.0e-6f && session->isOpen() && session->rowIsCurrent (1),
-               "choosing Osc TYPE Multisample yields 0.2 and keeps popup open");
-        check (session->choose (5, val) && std::fabs (val - 1.0f) < 1.0e-6f && std::strcmp (session->rowName (5), "Sub") == 0 && session->rowIsCurrent (5),
-               "choosing Osc TYPE Sub yields 1.0 and marks row 5 current");
-
-        // Sub WAVEFORM (2947), Noise KIND (2954), Noise SOUND (2955)
+        // Noise SOUND remains a nine-option dropdown.
         session->items().clear();
         session->items().setTitle ("SOUND");
         static constexpr const char* kNoiseSounds[9] = {

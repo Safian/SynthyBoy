@@ -2258,6 +2258,12 @@ struct PluginInstance
             return static_cast<float> (std::clamp (cell.source, 0, 11)) / 11.0f;
         if (cell.kind == n::SnapScale)
             return static_cast<float> (std::clamp (cell.source, 0, n::snap::kScales - 1)) / static_cast<float> (n::snap::kScales - 1);
+        if (cell.kind == n::RadioPitchMode)
+        {
+            // The retired Step mode has no button. Its saved engine value stays intact until edited.
+            const int mode = static_cast<int> (std::lround (plain));
+            return static_cast<float> (n::pitchRadioIndex (mode)) / 2.0f;
+        }
         return qReadNorm (cell.target);
     }
 
@@ -4997,7 +5003,8 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
                             synthyboy_mpc::putBounded (buf, kCap, n::snap::kScaleNames[std::clamp (cell.source, 0, n::snap::kScales - 1)]);
                         else if (info.numChoices > 0 && info.choices != nullptr)
                         {
-                            const int choice = std::clamp (static_cast<int> (std::lround (plain - info.min)), 0, info.numChoices - 1);
+                            const int plainChoice = std::clamp (static_cast<int> (std::lround (plain - info.min)), 0, info.numChoices - 1);
+                            const int choice = cell.kind == n::RadioPitchMode ? n::pitchRadioIndex (plainChoice) : plainChoice;
                             synthyboy_mpc::putBounded (buf, kCap, synthyboy_mpc::ui::shownChoice (info.key, choice, info.choices[choice]));
                         }
                         else
@@ -5029,7 +5036,9 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
                 buf[0] = '\0';
                 if (opcode == effGetParamName)
                 {
-                    if (cell.target >= 0 && cell.kind != n::SettingsAction)
+                    if (field == n::kSettings + n::AbcUnisonCount)
+                        synthyboy_mpc::putBounded (buf, kCap, "VOICES");
+                    else if (cell.target >= 0 && cell.kind != n::SettingsAction)
                         synthyboy_mpc::putBounded (buf, kCap, synthyboy::paramTable()[cell.target].name);
                     else if (field == n::kSettings + 1)
                         synthyboy_mpc::putBounded (buf, kCap, "SOURCE");
@@ -6239,7 +6248,11 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
             if (((handle >= n::kValue && handle < n::kKind) || handle >= n::kMenusBase) && cell.target >= 0
                 && cell.kind != n::Action && cell.kind != n::Semitone && cell.kind != n::Snap && cell.kind != n::Phase
                 && cell.kind != n::SnapRoot && cell.kind != n::SnapScale)
+            {
                 fillParameterProperties (synthyboy::paramTable()[cell.target], props);
+                if (cell.kind == n::RadioPitchMode)
+                    props->maxInteger = 2;
+            }
             else
             {
                 props->flags = kVstParameterUsesIntegerMinMax;
@@ -6285,7 +6298,7 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
                 {
                     const auto& info = synthyboy::paramTable()[cell.target];
                     fillParameterProperties (info, props);
-                    if (cell.kind != n::SettingsNumber && cell.kind != n::SettingsVoices)
+                    if (cell.kind != n::SettingsNumber)
                         return 1;
                     props->minInteger = static_cast<int> (info.min);
                     props->maxInteger = static_cast<int> (info.max);
@@ -7180,7 +7193,9 @@ static void setInternalParameter(AEffect* e, VstInt32 index, float parameter)
                         const auto snapshot = inst->nativeOscDetail.at (detField);
                         const auto cell = snapshot.cell();
                         const bool readOnly = handle < n::kKind && (cell.kind == n::Choice || cell.kind == n::SnapRoot || cell.kind == n::SnapScale || cell.kind >= n::kFirstMenuKind);
-                        if (! readOnly && std::fabs (parameter - inst->oscDetailValue (handle, cell)) > 1.0e-6f)
+                        const bool legacyPitch = cell.target >= 0 && cell.kind == n::RadioPitchMode
+                            && inst->paramMirror[cell.target].load (std::memory_order_relaxed) > 2.0f;
+                        if (! readOnly && (legacyPitch || std::fabs (parameter - inst->oscDetailValue (handle, cell)) > 1.0e-6f))
                         {
                             if (cell.kind == n::Action && detField == n::kLoad && parameter >= 0.5f)
                                 inst->screenListRequested.store (true, std::memory_order_release);
@@ -7836,19 +7851,6 @@ bool PluginInstance::choiceItems (int hostIndex, nativeui::choicelist::Items& it
         {
             if (isWarpTypeParam (cell.target))
                 return buildWarpItems (cell.target, items, current);
-            if (cell.kind == nativeui::osc::SettingsVoices)   // the UNISON block of the page of A / B / C: the voices text opens the list 1 .. 16 (each row writes the same normalised value as the host's own write of the handle)
-            {
-                const auto& info = synthyboy::paramTable()[cell.target];
-                PluginInstance* self = const_cast<PluginInstance*> (this);   // engineParamDisplay only reads the mirror
-                for (int v = static_cast<int> (info.min); v <= static_cast<int> (info.max); ++v)
-                {
-                    engineParamDisplay (self, cell.target, static_cast<float> (v), name, synthyboy_mpc::kParamStrBytes);
-                    items.add (name, synthyboy::toNormalised (info, static_cast<float> (v)));
-                }
-                current = std::clamp (static_cast<int> (std::lround (paramMirror[cell.target].load (std::memory_order_relaxed) - info.min)), 0, std::max (0, items.count - 1));
-                title ("VOICES");
-                return items.count > 0;
-            }
             if (field == nativeui::osc::kSettings + nativeui::osc::AbcType && cell.kind == nativeui::osc::SettingsType)
             {
                 const auto& info = synthyboy::paramTable()[cell.target];
@@ -7868,8 +7870,7 @@ bool PluginInstance::choiceItems (int hostIndex, nativeui::choicelist::Items& it
             }
             return false;
         }
-        if (((layout == nativeui::osc::SettingsNoise || layout == nativeui::osc::SettingsNoiseSample) && field == nativeui::osc::kSubSettings)
-            || (layout == nativeui::osc::SettingsNoise && field == nativeui::osc::kSubSettings + 1))
+        if (layout == nativeui::osc::SettingsNoise && field == nativeui::osc::kSubSettings + 1)
         {
             const auto& info = synthyboy::paramTable()[cell.target];
             if (info.choices == nullptr || info.numChoices < 2)
@@ -7877,7 +7878,7 @@ bool PluginInstance::choiceItems (int hostIndex, nativeui::choicelist::Items& it
             for (int i = 0; i < static_cast<int> (info.numChoices) && info.min + static_cast<float> (i) <= info.max; ++i)
                 items.add (synthyboy_mpc::ui::shownChoice (info.key, i, info.choices[i]), synthyboy::toNormalised (info, info.min + static_cast<float> (i)));
             current = std::clamp (static_cast<int> (std::lround (paramMirror[cell.target].load (std::memory_order_relaxed) - info.min)), 0, std::max (0, items.count - 1));
-            title (field == nativeui::osc::kSubSettings ? "KIND" : "SOUND");
+            title ("SOUND");
             return items.count > 0;
         }
         return false;
@@ -7916,9 +7917,7 @@ bool PluginInstance::choiceItems (int hostIndex, nativeui::choicelist::Items& it
             const auto& info = synthyboy::paramTable()[cell.target];
             if (info.choices == nullptr || info.numChoices < 2)
                 return false;
-            const bool isPitchMode = info.key != nullptr && std::strstr (info.key, ".pitch_mode") != nullptr;
-            const int maxChoices = isPitchMode ? std::min (3, static_cast<int> (info.numChoices)) : static_cast<int> (info.numChoices);
-            for (int i = 0; i < maxChoices && info.min + static_cast<float> (i) <= info.max; ++i)
+            for (int i = 0; i < static_cast<int> (info.numChoices) && info.min + static_cast<float> (i) <= info.max; ++i)
                 items.add (synthyboy_mpc::ui::shownChoice (info.key, i, info.choices[i]), synthyboy::toNormalised (info, info.min + static_cast<float> (i)));
             current = std::clamp (static_cast<int> (std::lround (paramMirror[cell.target].load (std::memory_order_relaxed) - info.min)), 0, std::max (0, items.count - 1));
             synthyboy_mpc::shortName (info.name, name, sizeof name, synthyboy_mpc::kParamNameChars);

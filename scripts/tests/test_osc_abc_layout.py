@@ -182,7 +182,7 @@ class OscAbcLayoutTests(unittest.TestCase):
         for view in (WAVETABLE, SAMPLE, SPECTRAL, MULTISAMPLE):
             for mask in range(4):
                 cells = self._blocks(view, mask)
-                self.assertEqual(cells[abc("AbcUnisonCount")], (uni, UNI))                                  # UNISON: DETUNE, BLEND, voices dropdown
+                self.assertEqual(cells[abc("AbcUnisonCount")], (uni, UNI))                                  # UNISON: DETUNE, BLEND, voice count
                 self.assertEqual(cells[abc("AbcWarp1Type")], (warp, W1))                                  # WARP 1 panel with its type dropdown
                 self.assertEqual(cells[abc("AbcWarp2Type")], (warp, W2))                                 # WARP 2
                 self.assertEqual(cells[abc("AbcWarp1Amount")], (dials if mask & 1 else off, (W1[0] + 10, W1[1] + 88, 284 if mask & 1 else 142, 76)))
@@ -393,8 +393,21 @@ class OscAbcLayoutTests(unittest.TestCase):
             self.assertGreaterEqual(_bounds(setup[name])[3], 40, name)
         for name in ("BEND WT", "LEGATO", "ENV 1 WT", "ENV 1 Other", "ENV 1 Sub", "SMOOTH", "FOLD", "WARP", "SNAP NOTE"):
             self.assertTrue(setup[name]["componentData"]["type"].startswith("oscSetupActiveText_"), name)
-        for name in ("Mode", "Ratio source", "Memory", "Root", "Scale", "Detune mode", "Stack intervals", "Law"):
+        for name in ("Ratio source", "Root", "Scale", "Detune mode", "Stack intervals"):
             self.assertTrue(setup[name]["componentData"]["type"].startswith("oscSetupChoice_"), name)
+        for name, options in (("Mode", ["Semitones", "Harmonics", "Ratio"]), ("Memory", ["All", "Contig.", "Per voice"]),
+                              ("Law", ["Equal power", "Fixed gain"])):
+            radio = setup[name]
+            self.assertEqual([m["key"] for m in radio["handle remapping"]["map"]], ["Data"])
+            definition = self.defs[radio["componentData"]["type"]]
+            self.assertTrue(definition["ignoreMousePresses"])
+            buttons = definition["componentsData"]
+            self.assertEqual([b["componentData"]["name"] for b in buttons], options)
+            self.assertEqual([b["componentData"]["data"]["buttonId"] for b in buttons], list(range(len(options))))
+            self.assertLessEqual(max(_bounds(b)[0] + _bounds(b)[2] for b in buttons), _bounds(radio)[2])
+        for before, after in (("Mode", "Ratio source"), ("Ratio source", "Fixed pitch"), ("Memory", "LEGATO")):
+            x, _, w, _ = _bounds(setup[before])
+            self.assertLessEqual(x + w, _bounds(setup[after])[0])
         repeat = self.defs[setup["Stack repeat"]["componentData"]["type"]]["componentsData"]
         self.assertEqual([c["componentData"]["data"]["buttonId"] for c in repeat], [0, 1, 2])
 
@@ -477,7 +490,7 @@ class OscAbcLayoutTests(unittest.TestCase):
         off = {c["componentData"]["name"]: c for c in D["oscWarpDial_off"]["componentsData"]}
         self.assertEqual(off["knob"]["componentData"]["type"], "rotaryDial_uni_disabled")   # the disabled dial type: no drag
         # the dropdowns: the opener is the LAST child (no Label above it takes its touch), covers the face, >= 40 px, and the value text keeps clear of the chevron
-        for key in ("oscPanelUnison", "oscPanelWarp_302", "oscPanelWarp_302_one"):
+        for key in ("oscPanelWarp_302", "oscPanelWarp_302_one"):
             comps = D[key]["componentsData"]
             self.assertEqual(comps[-1]["componentData"]["name"], "list open")
             opener = _bounds(comps[-1])
@@ -486,6 +499,16 @@ class OscAbcLayoutTests(unittest.TestCase):
             cb = _bounds(choice)
             self.assertLessEqual(cb[0] + cb[2], opener[0] + opener[2] - 28)
             self.assertEqual(choice["componentData"]["data"]["textStyle"]["justification"], "horizontallyCentred verticallyCentred")
+        voices = D["oscPanelUnison"]["componentsData"][-1]
+        self.assertEqual(voices["componentData"]["type"], "oscNumber_196x40")
+        self.assertEqual(voices["bounds"]["acceptsHWFocus"], "Yes")
+        number = D["oscNumber_196x40"]
+        self.assertTrue(any(action.get("additionalData") == "fx editor number menu" for action in number["actions"]))
+        for header in ("oscHeaderNoise", "oscHeaderNoiseSample"):
+            kind = next(c for c in D[header]["componentsData"] if c["componentData"]["name"] == "Kind")
+            self.assertEqual(kind["componentData"]["type"], "oscHeaderKindButtons")
+            self.assertEqual(kind["handle remapping"]["map"], [{"key": "Data", "value": "HdrKind"}])
+            self.assertEqual([b["componentData"]["name"] for b in D["oscHeaderKindButtons"]["componentsData"]], ["Noise", "Sample"])
         # a panel is its own ground: the border colour as the definition's ground, the fill inset by 1 px, the title
         for key in ("oscPanelUnison", "oscPanelPair_286", "oscPanelWarp_302", "oscPosPanel_uni", "oscPanelTriple_302"):
             first = D[key]["componentsData"][0]
@@ -494,7 +517,7 @@ class OscAbcLayoutTests(unittest.TestCase):
         # font sizes: the em size is height / 1.521; panel titles 18, names 14, values 20, dropdown text 22, nothing under 13
         def em(comp):
             return comp["componentData"]["data"]["textStyle"]["font"]["height"] / 1.521
-        for key, name, want in (("oscNativeDialBelow_level", "name", 14), ("oscNativeDialBelow_level", "value", 20), ("oscPanelUnison", "title", 18), ("oscPanelUnison", "choice", 22)):
+        for key, name, want in (("oscNativeDialBelow_level", "name", 14), ("oscNativeDialBelow_level", "value", 20), ("oscPanelUnison", "title", 18), ("oscPanelWarp_302", "choice", 22)):
             comp = [c for c in D[key]["componentsData"] if c["componentData"]["name"] == name][0]
             self.assertAlmostEqual(em(comp), want, delta=0.1, msg=f"{key} {name}")
 

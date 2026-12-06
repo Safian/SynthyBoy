@@ -20,7 +20,7 @@ enum SettingsView { SettingsHidden, SettingsNoise, SettingsNoiseSample,
                     SettingsWavetable, SettingsSample, SettingsSpectral, SettingsMultisample, SettingsGranular,
                     SettingsSubType, kLastSettings = SettingsSubType };
 enum SettingsKind { SettingsDial = 1, SettingsToggle, SettingsMenu, SettingsNumber, SettingsPhase,
-                    SettingsSource, SettingsAction, SettingsOctave, SettingsType, SettingsVoices };
+                    SettingsSource, SettingsAction, SettingsOctave, SettingsType };
 enum AbcSetting { AbcType, AbcSource, AbcOctave, AbcFine, AbcUnisonDetail, AbcUnisonCount, AbcDetune,
                   AbcWarp1Type, AbcWarp1Amount, AbcWarp2Type, AbcWarp2Amount, AbcPosition,
                   AbcDensity, AbcLength, AbcOffset, AbcDirection, AbcPitch,

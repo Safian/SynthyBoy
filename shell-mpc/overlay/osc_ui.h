@@ -911,7 +911,6 @@ public:
             case T::Toggle: kind = n::SettingsToggle; break;
             case T::Picto: kind = n::SettingsType; break;
             case T::Choice: case T::PictoPlain: kind = n::SettingsMenu; break;
-            case T::UpDown: kind = n::SettingsVoices; break;
             case T::Table: case T::Source: kind = n::SettingsSource; break;
             case T::Inert: kind = item.param >= 0 ? n::SettingsMenu : n::SettingsAction; break;
             default: kind = n::SettingsDial; break;
@@ -1009,13 +1008,13 @@ public:
         if (pageTop_ == kPageSetup && field < n::kCells)
         {
             constexpr ui::Rect cells[] {
-                { 30, 108, 125, 56 }, { 165, 108, 196, 56 }, { 371, 108, 88, 56 }, { 470, 108, 125, 56 },
-                { 30, 212, 140, 56 }, { 184, 212, 104, 56 }, { 352, 212, 96, 56 }, { 462, 212, 104, 56 },
+                { 30, 116, 288, 40 }, { 324, 108, 196, 56 }, { 540, 108, 88, 56 }, { 520, 108, 125, 56 },
+                { 30, 220, 228, 40 }, { 264, 212, 104, 56 }, { 402, 212, 96, 56 }, { 512, 212, 104, 56 },
                 { 30, 316, 104, 126 }, { 148, 316, 104, 126 }, { 276, 316, 104, 126 }, { 394, 316, 104, 126 },
                 { 544, 318, 80, 56 }, { 544, 378, 80, 56 }, { 670, 428, 125, 56 }, { 805, 428, 196, 56 },
                 { 1011, 428, 112, 56 }, {}, { 676, 134, 140, 56 }, { 872, 120, 182, 84 },
                 { 1068, 120, 182, 84 }, { 676, 221, 196, 56 }, { 890, 221, 222, 56 }, { 676, 296, 182, 84 },
-                { 872, 296, 182, 84 }, { 1068, 310, 140, 56 }, { 30, 504, 182, 84 }, { 238, 504, 182, 84 },
+                { 872, 296, 182, 84 }, { 1068, 318, 190, 40 }, { 30, 504, 182, 84 }, { 238, 504, 182, 84 },
                 { 446, 504, 182, 84 }, { 30, 504, 182, 84 }, { 238, 504, 182, 84 }, {},
             };
             static_assert (std::size (cells) == n::kCells);
@@ -1317,6 +1316,9 @@ public:
                                                           : std::clamp (index + delta, 0, length - 1));
                 break;
             }
+            case n::RadioPitchMode:
+                plain = std::round (2.0f * value);
+                break;
             case n::Semitone:
                 plain = static_cast<float> (transposeFrom (octOf (static_cast<int> (std::lround (old))), static_cast<int> (std::lround (22.0f * value)) - 11));
                 break;
@@ -1441,6 +1443,9 @@ private:
                 if (suffix == "sample.slice_mode") return n::RadioSliceMode;
                 if (suffix == "sample.scan_range") return n::RadioScanRange;
                 if (suffix == "gran.spawn_pattern") return n::RadioSpawnPattern;
+                if (suffix == "sample.slice_play") return n::RadioSlicePlay;
+                if (suffix == "gran.density_mode") return n::RadioDensityMode;
+                if (suffix == "gran.length_mode") return n::RadioLengthMode;
                 const auto end = std::end (n::kMenuSuffixes);
                 const auto menu = std::find (std::begin (n::kMenuSuffixes), end, suffix);
                 return menu != end ? n::kFirstMenuKind + static_cast<int> (menu - std::begin (n::kMenuSuffixes)) : n::Choice;
@@ -1765,7 +1770,7 @@ private:
                 case oscmodel::PartKind::Toggle: bind (list, id, T::Toggle, k, it.label); break;
                 case oscmodel::PartKind::Menu: bind (list, id, T::Inert, k, it.label); break;   // the WARP menu of the granular oscillator: a tap steps through the warp types
                 case oscmodel::PartKind::Unison:
-                    bind (list, kUnisonCount, T::UpDown, "unison.voices", "VOICES");
+                    bind (list, kUnisonCount, T::Number, "unison.voices", "VOICES");
                     break;
                 case oscmodel::PartKind::WarpPair:
                     bind (list, kWarp1Type, T::Choice, "warp.type");
@@ -2423,7 +2428,11 @@ private:
             if (it == nullptr || ! it->hasCell)
                 continue;
             nativeDetailItems_[i] = it;
-            if (i == 14)
+            if (i == 0)
+                state.fields[i] = { it->param, it->id, n::RadioPitchMode };
+            else if (i == 4 || i == 25)
+                state.fields[i] = { it->param, it->id, n::RadioSetup };
+            else if (i == 14)
                 state.fields[i] = { it->param, snapRoot, n::SnapRoot };
             else if (i == 15)
                 state.fields[i] = { it->param, snapScale, n::SnapScale };

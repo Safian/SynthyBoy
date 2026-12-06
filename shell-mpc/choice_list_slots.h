@@ -115,7 +115,7 @@ inline constexpr SlotHandle kSlotTable[] = {
     { nullptr, kOscAbcSettings + osc::AbcWarp1Type },
     { nullptr, kOscAbcSettings + osc::AbcWarp2Type },
     { nullptr, -1 }, // Reserved: WARP 2 uses the oscillator's main-page opener.
-    { nullptr, kOscSettings + 7 },
+    { nullptr, -1 }, // Reserved: Noise Kind radio.
     { nullptr, kOscSettings + 8 },
     { nullptr, kLfoBase },
     { nullptr, kLfoBase + 1 },
@@ -132,20 +132,20 @@ inline constexpr SlotHandle kSlotTable[] = {
     { nullptr, kFxHeader + 11 },
     { nullptr, kFxHeader + 15 },
     { nullptr, kFxHeader + 19 },
-    { nullptr, kOscAbcSettings + osc::AbcUnisonCount },
+    { nullptr, -1 }, // Reserved: Unison Voices number.
     { nullptr, -1 }, // Reserved: OSC Setup Detune Mode uses its Setup opener.
     { nullptr, kOscDetailExtraMenus + 1 },
-    { nullptr, kOscDetailExtraMenus + 2 },
-    { nullptr, kOscDetailExtraMenus + 3 },
-    { nullptr, kOscDetailExtraMenus + 4 },
-    { nullptr, kOscDetail + 1 },
+    { nullptr, -1 }, // Reserved: Sample Slice Play radio.
+    { nullptr, -1 }, // Reserved: Grain Density Mode radio.
+    { nullptr, -1 }, // Reserved: Grain Length Mode radio.
+    { nullptr, -1 }, // Reserved: Setup Pitch Mode radio.
     { nullptr, kOscDetail + 2 },
-    { nullptr, kOscDetail + 5 },
+    { nullptr, -1 }, // Reserved: Setup Memory radio.
     { nullptr, kOscDetail + 15 },
     { nullptr, kOscDetail + 16 },
     { nullptr, kOscDetail + 19 },
     { nullptr, kOscDetail + 22 },
-    { nullptr, kOscDetail + 26 }
+    { nullptr, -1 }, // Reserved: Setup Law radio.
 };
 static_assert (sizeof (kSlotTable) / sizeof (kSlotTable[0]) == kSlots, "the slot table and the slot blocks of native_choice_list.h list the same slots");
 

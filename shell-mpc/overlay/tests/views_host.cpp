@@ -2,6 +2,7 @@
 // the readout targets, the counters, no redraw when nothing changes).
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
+#include <algorithm>
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
@@ -1367,8 +1368,24 @@ int main()
             bool shown = false;
             int pressedNote = -1;
             int pressedField = -1;
+            int pressedSetting = -1;
+            std::array<synthyboy_mpc::nativeui::FxCell, synthyboy_mpc::nativeui::osc::kSettingsAll> settings {};
             float pressedValue = 0.0f;
             n::State detail;
+            bool nativeOscSettingsSupported() const noexcept override { return true; }
+            void setNativeOscSettings (int, int, const synthyboy_mpc::nativeui::FxCell* fields) noexcept override
+            {
+                if (fields != nullptr)
+                    std::copy_n (fields, settings.size(), settings.begin());
+            }
+            bool takeNativeOscSetting (int field, const synthyboy_mpc::nativeui::FxCell&, float& value) noexcept override
+            {
+                if (field != pressedSetting)
+                    return false;
+                pressedSetting = -1;
+                value = pressedValue;
+                return true;
+            }
             bool nativeOscDetailSupported() const noexcept override { return true; }
             void setNativeOscDetail (const n::State& state) noexcept override { detail = state; }
             void setNativeNoteMask (bool visible, const synthyboy_mpc::nativeui::FxCell*) noexcept override { shown = visible; }
@@ -1402,9 +1419,32 @@ int main()
         const auto update = [&] { page.update (inst, stack, now += 20.0, input); };
         update();
         check (! inst.shown, "the Setup piano is hidden on the oscillator root");
+        namespace os = synthyboy_mpc::nativeui::osc;
+        constexpr int voicesField = os::kSettings + os::AbcUnisonCount;
+        check (inst.settings[voicesField].kind == os::SettingsNumber, "root Unison Voices is an integer field");
+        inst.pressedSetting = voicesField;
+        inst.pressedValue = 1.0f;
+        update();
+        check (inst.get ("osc1.unison.voices") == 16.0f, "the native number field writes the upper voice-count limit");
+        inst.pressedSetting = voicesField;
+        inst.pressedValue = 0.0f;
+        update();
+        check (inst.get ("osc1.unison.voices") == 1.0f, "the native number field writes the lower voice-count limit");
         stack.openDetail (OscUi::kPageSetup);
         update();
         check (inst.shown && inst.detail.fields[15].source == n::snap::Off, "the inline piano is available with snapping off");
+        check (inst.detail.fields[0].kind == n::RadioPitchMode && inst.detail.fields[4].kind == n::RadioSetup
+               && inst.detail.fields[25].kind == n::RadioSetup, "pitch, phase memory and unison law use live Setup radio fields");
+        inst.set ("osc1.pitch_mode", 3.0f);
+        update();
+        check (inst.get ("osc1.pitch_mode") == 3.0f, "visiting Setup preserves saved Step");
+        inst.pressedField = 0;
+        inst.pressedValue = 1.0f;
+        update();
+        check (inst.get ("osc1.pitch_mode") == 2.0f, "the last pitch button writes Ratio, not the retired Step value");
+        inst.pressedField = 0;
+        inst.pressedValue = 0.0f;
+        update();
         inst.pressedNote = 1;
         inst.pressedValue = 1.0f;
         update();
@@ -1460,6 +1500,8 @@ int main()
             update();
             check (inst.get (key) == expected, "native radio gesture writes the selected value directly");
         };
+        checkRadio (n::slot (0, 1), n::RadioDensityMode, "osc1.gran.density_mode", 0.5f, 1.0f);
+        checkRadio (n::slot (4, 1), n::RadioLengthMode, "osc1.gran.length_mode", 0.0f, 0.0f);
         checkRadio (n::slot (0, 2), n::RadioSpawnPattern, "osc1.gran.spawn_pattern", 2.0f / 3.0f, 2.0f);
 
         inst.set ("osc1.type", static_cast<float> (synthyboy::kOscTypeSample));
@@ -1467,6 +1509,8 @@ int main()
         update();
         checkRadio (n::slot (0, 1), n::RadioSliceMode, "osc1.sample.slice_mode", 0.5f, 1.0f);
         checkRadio (n::slot (0, 2), n::RadioScanRange, "osc1.sample.scan_range", 1.0f, 3.0f);
+        update();
+        checkRadio (n::slot (4, 1), n::RadioSlicePlay, "osc1.sample.slice_play", 1.0f, 1.0f);
 
         inst.set ("osc1.type", static_cast<float> (synthyboy::kOscTypeWavetable));
         inst.set ("osc1.remap.on", 0.0f);

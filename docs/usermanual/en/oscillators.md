@@ -52,7 +52,7 @@ The waveform remains visible on the MPC touchscreen when the display dims, insid
 
 | Block | Controls |
 | :--- | :--- |
-| UNISON | VOICES (1 .. 16, a list), DETUNE (0 .. 100 percent, default 25), BLEND (0 .. 100 percent, default 80). More voices give a wider, thicker sound; the number you really get depends on the device (see [Quality and devices](../quality-and-devices.md)). |
+| UNISON | VOICES (1 .. 16, a number field), DETUNE (0 .. 100 percent, default 25), BLEND (0 .. 100 percent, default 80). More voices give a wider, thicker sound; the number you really get depends on the device (see [Quality and devices](../quality-and-devices.md)). |
 | PHASE | PHASE and RAND (wavetable), PHASE (sample, spectral) or RAND (multisample). |
 | WARP 1, WARP 2 | An amount (0 .. 100 percent, default 50), a type (99 types; "None" is off and the block is drawn dim; tap the name to open the list) and a PHASE knob (0 .. 360 degrees, default 180). Two warps in a row give far more shapes than one. |
 
@@ -96,7 +96,7 @@ The source is an instrument file (SFZ, or a WAV that becomes one zone). With no 
 The display shows the sample with the START and END marks of the region. The right column has SCAN, TRACK, **REGION** and **SLICE**. With no file loaded a **LOAD SAMPLE** button opens the content browser.
 
 - **SAMPLE REGION:** REGION (START, END, ROOT note, KEY TRACK); LOOP (MODE: One-shot, Forward loop, Reverse loop, Forward/reverse loop, Tailed; loop START, END and XFADE while a loop mode is on); LOOP OPTIONS (RELATIVE, EXIT); EDIT (FADE edges None to 128 ms, NORMALIZE, REVERSE).
-- **SAMPLE SLICES AND SCAN:** SLICE (MODE buttons Off, Auto, Manual; THRESHOLD in Auto; slice select in Manual); PLAYBACK (play the slice to the end or the single slice; the slice ROOT); SCAN (RANGE buttons ±100%, ±200%, ±400%, ±800%, and REVERSE); TEMPO (LOCK to tempo, TO BPM, BEATS).
+- **SAMPLE SLICES AND SCAN:** SLICE (MODE buttons Off, Auto, Manual; THRESHOLD in Auto; slice select in Manual); PLAYBACK (buttons To End and One Slice; the slice ROOT); SCAN (RANGE buttons ±100%, ±200%, ±400%, ±800%, and REVERSE); TEMPO (LOCK to tempo, TO BPM, BEATS).
 
 ### GRAIN (granular)
 
@@ -108,7 +108,7 @@ The display shows the sample with the START and END marks of the region. The rig
 
 The source is a sample played as a cloud of short grains; a frame on the display marks where the grains read. The right column has SCAN, TRACK, **GRAIN**, WINDOW, VOICES, LOOP and the spread dials LEN RAND, PAN RAND and LVL RAND. The bottom row holds GRAIN (DENS, LENGTH), RANDOM (OFFSET, DIR), the WARP type and PITCH (0 .. 24 semitones). With no file loaded a **LOAD SAMPLE** button opens the content browser.
 
-- **GRAIN ENGINE page:** DENSITY (MODE Free, BPM Sync, Grains); LENGTH (MODE Free, BPM Sync, Percent; choose DIVISION in BPM Sync); SPAWN (PATTERN buttons Together, Even, Exp, Random; MAX grains; JUMP; REVERSE); RANDOM WARP (WARP 1 and WARP 2 random amount per grain); POSITION (MANUAL, KEY TRACK, XFADE); Y AXIS.
+- **GRAIN ENGINE page:** DENSITY (MODE buttons Free, BPM, Grains); LENGTH (MODE buttons Free, BPM, Percent; choose DIVISION in BPM mode); SPAWN (PATTERN buttons Together, Even, Exp, Random; MAX grains; JUMP; REVERSE); RANDOM WARP (WARP 1 and WARP 2 random amount per grain); POSITION (MANUAL, KEY TRACK, XFADE); Y AXIS.
 
 ### SPEC (spectral)
 
@@ -158,9 +158,9 @@ Choose **SUB** in the source browser of any oscillator. It plays one of six buil
 **Header:** power button, **SOUND** stepper (White Noise, Pink Noise, Brown Noise, Geiger, Tape Hiss, Vinyl Clicks, Digital Hash, Velvet Noise, Atmosphere), **FILTER** (-100 .. +100 percent), **PAN**, **LEVEL** (0 .. 100 percent, default 25) and the route button. The display draws the colour of the noise, faint while the noise is off.
 
 - **TUNE:** PITCH (-48 .. +48 semitones), FINE (-100 .. +100 cents) and **KEY TRACK** (LED switch).
-- **KIND** (Noise / Sample, in the bottom block): whether the sound is the generated noise chosen with SOUND, or a sample file from the plugin's content. With no sample file loaded, the generated noise plays.
-- **KIND = Noise:** the display spans the full width; under it are TUNE and NOISE (KIND, STEREO 0 .. 100 percent, ENV 1 switch).
-- **KIND = Sample:** the display is on the left with the TUNE column beside it. The bottom row holds **SOURCE** (KIND, START 0 .. 100 percent, STEREO, ENV 1) and **PLAYBACK** (RANDOM, LOOP, BOUNCE).
+- **KIND** uses the Noise and Sample buttons in the header to choose whether the sound is the generated noise chosen with SOUND, or a sample file from the plugin's content. With no sample file loaded, the generated noise plays.
+- **KIND = Noise:** the display spans the full width; under it are TUNE and NOISE (STEREO 0 .. 100 percent, ENV 1 switch).
+- **KIND = Sample:** the display is on the left with the TUNE column beside it. The bottom row holds **SOURCE** (START 0 .. 100 percent, STEREO, ENV 1) and **PLAYBACK** (RANDOM, LOOP, BOUNCE).
 
 ## Setup
 
@@ -172,11 +172,11 @@ Choose **SUB** in the source browser of any oscillator. It plays one of six buil
 
 Open **SETUP** from the oscillator header for pitch, phase, zones, Transpose Snap and unison settings. Setup shows the controls that apply to the selected oscillator and its current settings. Tap **BACK** to return to the waveform.
 
-- **Pitch** selects how Coarse is interpreted. Ratio mode can use the base note or another oscillator as its reference. **Bend** enables pitch bend. **Fixed Pitch** appears when the wavetable oscillator runs at a fixed note.
-- **Phase** controls how a wavetable voice starts. **Memory** selects All Voices, Contiguous or Per Voice. **Legato** allows overlapping notes to inherit phase in All Voices mode. **Phase Leg** on the [Master page](master-and-voice.md) enables phase inheritance globally.
+- **Pitch** selects how Coarse is interpreted with the Semitones, Harmonics and Ratio buttons. Ratio mode can use the base note or another oscillator as its reference. **Bend** enables pitch bend. **Fixed Pitch** appears when the wavetable oscillator runs at a fixed note.
+- **Phase** controls how a wavetable voice starts. **Memory** uses the All, Contig. and Per Voice buttons. **Legato** allows overlapping notes to inherit phase in All Voices mode. **Phase Leg** on the [Master page](master-and-voice.md) enables phase inheritance globally.
 - **Oscillator** includes **Env 1** for amplitude shaping and **Smooth** for interpolation between wavetable frames. The Sub type shows **Env 1**.
 - **Key & Velocity Zones** sets the low and high limits for incoming notes and velocities. The four limits are in one row, followed by the Fold and Warp switches. **Fold** brings out-of-range notes into the zone by octaves. **Warp** allows an out-of-range oscillator to keep acting as a warp source.
 - **Transpose Snap** selects a scale or a custom set of notes. **Snap Note** applies the scale to the played note. Choose a **Root** in this mode for a preset scale. With Snap Note off, the scale applies to the transpose interval. The piano at the lower right shows which notes are in the scale. Tap a key to edit the set directly. Editing a preset scale changes it to **Custom**. Clearing all twelve keys turns snapping off.
-- **Unison** groups detune mode, range and curve, interval stack and repeat count, width, blend shape and voice law. The **Voice Spread** card appears when a spread control applies. Frame spread requires a multi-frame wavetable and at least two unison voices. Warp spread requires an active warp and at least three voices. Sample, Granular and Spectral show Start for playback randomization and add Span from two voices.
+- **Unison** groups detune mode, range and curve, interval stack and repeat count, width, blend shape and the LAW buttons Equal Power and Fixed Gain. The **Voice Spread** card appears when a spread control applies. Frame spread requires a multi-frame wavetable and at least two unison voices. Warp spread requires an active warp and at least three voices. Sample, Granular and Spectral show Start for playback randomization and add Span from two voices.
 
 See also: [Mixer](mixer.md) · [Filters](filters.md) · [Modulation](modulation.md) · [User manual](../README.md)

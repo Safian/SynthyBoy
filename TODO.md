@@ -38,10 +38,6 @@ Ezt a szakaszt a 0.9-es verziótól kell elővenni.
 - [ ] T-355 [DEVICE] Ellenőrizd az Oscillator Setup ActiveText kapcsolóit Key 61-en. Kész, ha a kapcsolás visszajelzése és a feltételesen látható kapcsolók működése eszközön igazolt.
   - megjegyzés:
 
-- [ ] Az OSC rövid dropdownjait vizsgáld át rádiócsoporthoz: Setup MEMORY (3), LAW (2), PITCH MODE (3 látható, a Step a motorban negyedik), Sample SLICE PLAY (2), GRAIN DENSITY MODE és LENGTH MODE (3–3), Noise KIND (2). Kész, ha a rövid választók az opcióikhoz illő komponenst használják, a Pitch Step elérhetőségéről döntés születik, és az állapotok elérhetők maradnak.
-
-- [ ] Az OSC főoldali Unison VOICES dropdownja a számszerű, 1–16 közötti `unison.voices` paramétert állítja. Kész, ha az érintett négy forrástípuson natív számező vagy poti állítja ugyanazt a paramétert és a Q-Link is követi az értékét.
-
 - [ ] Az OSC részletrácsból hiányzik a Sample SLICE kézi szeletválasztójának bipoláris poti-változata, a Spectral SCAN KEY TRACK és a Multisample ENV OVERRIDE kapcsolója. Kész, ha a megfelelő nézetekben a natív mezők láthatók, kezelhetők és a fülek beleférnek az elemszámkapuba.
 
 ### Mod / Macros

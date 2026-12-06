@@ -12,10 +12,11 @@ namespace synthyboy_mpc::nativeui::oscdetail
 {
 enum Frame { Hidden, Root, RootSmall, Setup, Graph, GraphWithLoad, LastFrame = GraphWithLoad };
 enum Kind { Empty, Uni, Bi, Toggle, Number, Choice, Action, Semitone, Snap, Phase, SnapRoot, SnapScale,
-            RadioCurve, RadioSliceMode, RadioScanRange, RadioSpawnPattern, LastKind = RadioSpawnPattern };
+            RadioCurve, RadioSliceMode, RadioScanRange, RadioSpawnPattern, RadioSlicePlay, RadioDensityMode, RadioLengthMode,
+            RadioSetup, RadioPitchMode, LastKind = RadioPitchMode };
 constexpr std::string_view kMenuSuffixes[] { "gran.density_sync", "gran.length_sync", "gran.window_shape", "gran.y_axis",
     "morph.type", "sample.fade_edges", "spec.flt_table", {}, {}, "spec.y_axis",
-    {}, "sample.loop_mode", "sample.slice_play", "gran.density_mode", "gran.length_mode" };
+    {}, "sample.loop_mode", {}, {}, {} };
 constexpr int kBaseMenus = 10, kExtraMenus = 5;
 constexpr int kMenus = static_cast<int> (std::size (kMenuSuffixes)), kFirstMenuKind = LastKind + 1, kVisualKinds = Action + kMenus;
 static_assert (kMenus == kBaseMenus + kExtraMenus);
@@ -33,17 +34,21 @@ constexpr int kGraphY = 68, kGraphHeight = 200;
 constexpr int kBackX = 4, kBackY = 4, kBackW = 120, kBackH = 56;
 constexpr int kLoadX = 490, kLoadY = 196, kLoadW = 300, kLoadH = 64;
 
+constexpr int pitchRadioIndex (int mode) noexcept { return mode >= 0 && mode <= 2 ? mode : 0; }
 constexpr int slot (int column, int row) noexcept { return column * kRows + row; }
 constexpr int kind (int code) noexcept
 {
     if (code == Semitone || code == Phase) return Number;
     if (code == Snap) return Toggle;
     if (code == SnapRoot || code == SnapScale) return Choice;
-    // The kinds sent to the skin use the Choice gate and the three vacant menu gates.
-    if (code == RadioCurve) return Choice;
+    // The kinds sent to the skin use the Choice gate and the vacant menu gates.
+    if (code == RadioCurve || code == RadioSetup || code == RadioPitchMode) return Choice;
     if (code == RadioSliceMode) return 14;
     if (code == RadioScanRange) return 15;
     if (code == RadioSpawnPattern) return 17;
+    if (code == RadioSlicePlay) return 19;
+    if (code == RadioDensityMode) return 20;
+    if (code == RadioLengthMode) return 21;
     if (code >= kFirstMenuKind) return 1 + Action + code - kFirstMenuKind;
     return code;
 }

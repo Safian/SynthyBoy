@@ -334,8 +334,8 @@ class TestSkinSync(unittest.TestCase):
 # label boxes) comes from the builder, read from the tokens; a look that differs by design is a NAMED VARIANT in a `*_variants` table. The allowed row keys are listed here once per table.
 ALLOWED_ROW_KEYS = {
     "selector.skin_list_cells": {"file", "variant", "width", "x", "y", "caption_text", "focus", "button", "button_id", "button_count", "inactive"},   # button: "cell" (the hit button covers the cell) or "self" (no hit button)
-    "selector.skin_header_rows": {"file", "title_width", "title_kind", "route", "targets", "slots"},   # slots: which cell stands where, its handles and views
-    "selector.skin_detail_tiles": {"file", "menus", "kinds", "menu_face", "radios"},
+    "selector.skin_header_rows": {"file", "title_width", "title_kind", "route", "route_x", "targets", "slots"},   # slots: which cell stands where, its handles and views
+    "selector.skin_detail_tiles": {"file", "menus", "kinds", "menu_face", "radios", "shared_menu_face"},
     "button.skin_radio_rows": {"file", "texts", "icons", "joined", "size", "hit_twin", "pass_through", "columns"},
     "button.skin_label_cells": {"file", "variant"},
     "fader.skin_level_faders": {"file", "height"},

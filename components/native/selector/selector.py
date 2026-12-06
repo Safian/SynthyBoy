@@ -816,10 +816,21 @@ def _header_part(name, kind, data, rect, *, remaps=(), gates=(), focus="No", sho
 
 def header_member(cell, skins_dir=None, *, off=True):
     """A cell a header row holds, by its definition name: ((width, height), [the parts of its Off look]). The cell is a row of `selector.skin_list_cells` or of
-    `button.skin_action_cells`; the Off look is DERIVED from the enabled definition (`name_value.disabled_cell_definition` / `button.disabled_button_cell`: the disabled face
+    `button.skin_action_cells` or `button.skin_radio_rows`; the Off look is DERIVED from the enabled definition (`name_value.disabled_cell_definition` / `button.disabled_button_cell`: the disabled face
     picture, every label in the disabled colour; a Button becomes its disabled picture), and its pictures are drawn here (`off`)."""
     from components.native.button.button import action_cell_definition, action_pictures, disabled_button_cell, write_pictures
     from components.native.name_value.name_value import disabled_cell_definition
+    from components.native.button.button import radio_row_definition, radio_row_pictures
+    radios = _style_size("button.skin_radio_rows")
+    if cell in radios:
+        row = radios[cell]
+        width, height = row["size"]
+        count = len(row["texts"])
+        gap = _style_size("button.skin_radio_row")["gap"]
+        if off:
+            for _, pictures in radio_row_pictures(row):
+                write_pictures(skins_dir, pictures, disabled=True)
+        return (count * width + (count - 1) * gap, height), disabled_button_cell(radio_row_definition(row))["componentsData"]
     lists, buttons = _style_size("selector.skin_list_cells"), _style_size("button.skin_action_cells")
     if cell in lists:
         row = lists[cell]
@@ -904,7 +915,7 @@ def header_row_definition(row, *, skins_dir=None):
         x += width + gap
     if powered:
         route = _style_size("selector.skin_list_cells")[row["route"]]
-        parts.append(_header_part("Route", f"NativeActive {row['route']}", dict(instance), (x, margin, route["width"], height), remaps=alias["route"], gates=page,
+        parts.append(_header_part("Route", f"NativeActive {row['route']}", dict(instance), (row.get("route_x", x), margin, route["width"], height), remaps=alias["route"], gates=page,
                                   focus="Children", show="Hide"))
     if row.get("targets"):
         (width, cell_height), _ = header_member(HEADER_TARGETS, skins_dir, off=False)
@@ -920,7 +931,7 @@ DETAIL_TILE_KINDS = (("Uni", "oscNativeSetting_dial_uni", ()), ("Bi", "oscNative
 DETAIL_TILE_MENU = ("oscDetailMenuFace", "oscNativeSetting_menuDetailValue")   # the face every menu kind shares (gate `KindMenu`), the value cell of one menu
 
 
-def detail_tile_definition(menus, kinds=None, menu_face=True, radios=()):
+def detail_tile_definition(menus, kinds=None, menu_face=True, radios=(), shared_menu_face=False):
     """One tile of the Osc detail grid for the `menus` (indices of `oscdetail::kMenuSuffixes`) its row can show: the cell of every plain kind (`oscdetail::Kind`), the menu
     face and one value cell per menu, each gated on the alias `Kind<visual kind>` (a menu's visual kind follows `oscdetail::Action`); a menu binds
     its own handle (`oscDetailMenuOffset (menu)`) and the opener of its list. Radio groups write the tile's Data directly."""
@@ -938,13 +949,13 @@ def detail_tile_definition(menus, kinds=None, menu_face=True, radios=()):
         return part
 
     parts = [layer(str(kind_names[f"oscdetail::{name}"]), cell, f"Kind{kind_names[f'oscdetail::{name}']}", remaps) for name, cell, remaps in selected_kinds]
-    if menu_face and not radios:
+    if menu_face and (not radios or shared_menu_face):
         parts.append(layer("Menu face", DETAIL_TILE_MENU[0], "KindMenu", focus="No"))
     first_menu = kind_names["oscdetail::Action"] + 1
     for menu, handle in zip(menus, handles):
         kind = first_menu + menu
         gate = f"Kind{kind}"
-        if menu_face and radios:
+        if menu_face and radios and not shared_menu_face:
             parts.append(layer(f"Menu face {kind}", DETAIL_TILE_MENU[0], gate, focus="No"))
         parts.append(layer(str(kind), DETAIL_TILE_MENU[1], gate, (("Data", data[handle]), ("ListOpen", opener[handle]))))
     if radios:
@@ -963,7 +974,8 @@ def detail_tile_definition(menus, kinds=None, menu_face=True, radios=()):
 
 def detail_tiles(skins_dir, file):
     """The detail tiles of `selector.skin_detail_tiles` (key -> file, menus) that live in skin/`file`: {definition key: definition}."""
-    return {key: detail_tile_definition(row["menus"], kinds=row.get("kinds"), menu_face=row.get("menu_face", True), radios=row.get("radios", ()))
+    return {key: detail_tile_definition(row["menus"], kinds=row.get("kinds"), menu_face=row.get("menu_face", True), radios=row.get("radios", ()),
+                                        shared_menu_face=row.get("shared_menu_face", False))
             for key, row in _style_size("selector.skin_detail_tiles").items() if row["file"] == file}
 
 
