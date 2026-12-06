@@ -41,9 +41,9 @@ def _tabs(node):
 
 class OscWaveViewTests(unittest.TestCase):
     def test_slot_equals_the_cpp_slot(self):
-        face_w, gap, slot_h, views, inset = (constant(n) for n in ("kWaveViewFaceW", "kWaveViewGap", "kWaveViewSlotH", "kWaveViews", "kWaveViewInset"))
+        face_w, slot_h, views, inset = (constant(n) for n in ("kWaveViewFaceW", "kWaveViewSlotH", "kWaveViews", "kWaveViewInset"))
         x, y, w, h = tabs.WAVE_VIEW_DISPLAY
-        width = views * face_w + (views - 1) * gap
+        width = views * face_w
         self.assertEqual(tabs.wave_view_slot(), (x + w - inset - width, y + h - inset - slot_h, width, slot_h))
         self.assertEqual(constant("kWaveViewFaceH"), size("button.skin_radio_rows")["oscWaveViewButtons"]["size"][1])
         self.assertGreater(inset, 0)
@@ -61,7 +61,8 @@ class OscWaveViewTests(unittest.TestCase):
                 self.assertIn(f"IndexedEnabling/1/2/Parameter {shown}", component["bounds"]["additionalInvalidatingHandles"], name)
                 self.assertEqual(component["bounds"]["showWhenDataModelInvalid"], "Hide", name)
             self.assertEqual(parts["oscWaveViewHit"]["bounds"]["bounds"], f"{x} {y} {w} {h}", name)
-            self.assertTrue(parts["oscWaveViewButtons"]["bounds"]["bounds"].startswith(f"{x} {y} {w} "), name)
+            face = size("button.skin_radio_rows")["oscWaveViewButtons"]["size"][1]
+            self.assertEqual(parts["oscWaveViewButtons"]["bounds"]["bounds"], f"{x} {y + h - face} {w} {face}", name)
         self.assertLess(max(value, shown), 4096)
 
     def test_noise_tab_has_none(self):
@@ -75,20 +76,22 @@ class OscWaveViewTests(unittest.TestCase):
             ids = [(p["componentData"]["data"]["buttonId"], p["componentData"]["data"]["numButtonsInGroup"]) for p in parts]
             self.assertEqual(ids, [(0, 2), (1, 2)], key)
 
-
-    def test_wave_view_uses_an_icon_per_state(self):
+    def test_joined_wave_view_uses_an_icon_per_state(self):
         row = size("button.skin_radio_rows")["oscWaveViewButtons"]
+        self.assertTrue(row["joined"])
         self.assertEqual(row["icons"], ["wave_single", "wave_stack"])
+        width, height = row["size"]
         skin_dir = ROOT / "skin"
         skin = json.loads((skin_dir / "defs_osc.json").read_text(encoding="utf-8"))
         definitions = skin["componentDefinitions"]["localComponentDefinitions"]
         faces = next(item["value"]["componentsData"] for item in definitions if item["key"] == "oscWaveViewButtons")
+        self.assertEqual([face["bounds"]["bounds"] for face in faces], [f"0 0 {width} {height}", f"{width} 0 {width} {height}"])
         for face, icon in zip(faces, row["icons"]):
             props = face["componentData"]["data"]
             on = props["onImage"]
             off = props["offImage"]
-            self.assertEqual(on, f"btn_radio_{icon}_76x32_on.png")
-            self.assertEqual(off, f"btn_radio_{icon}_76x32_off.png")
+            self.assertEqual(on, f"btn_radio_joined_{icon}_{width}x{height}_on.png")
+            self.assertEqual(off, f"btn_radio_joined_{icon}_{width}x{height}_off.png")
             self.assertNotEqual((skin_dir / on).read_bytes(), (skin_dir / off).read_bytes())
 
 

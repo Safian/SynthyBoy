@@ -107,11 +107,10 @@ public:
         {
             const bool nativeRootPower = osc_.topPage() == 0 && osc_.full().hasNativePower();
             const std::array<ui::Rect, 2> header { powerArea(), osc_.full().isNativeRoutingActive() ? routingArea() : ui::Rect {} };
-            const ui::Rect slot = waveViewSlot();   // the host's radio buttons stand there: the picture ends above the slot, only the two faces are cut out of the ground (inside the frame)
-            const ui::Rect faces = slot.empty() ? ui::Rect {} : oscmodel::abcpage::waveViewFaces (osc_.displayRect());
+            const ui::Rect faces = waveViewFaces();   // the host's radio buttons stand there: the picture ends above the faces, only the two faces are cut out of the ground (inside the frame)
             ui::Rect plot = osc_.plotArea();
-            if (! slot.empty() && ! plot.empty())
-                plot.h = std::max (0, std::min (plot.bottom(), slot.y) - plot.y);
+            if (! faces.empty() && ! plot.empty())
+                plot.h = std::max (0, std::min (plot.bottom(), faces.y) - plot.y);
             if (hostBackground() && nativeRootPower)
             {
                 // Both display paths meet on solid native canvas pixels, including the
@@ -284,6 +283,11 @@ public:
     {
         return hasWaveViewToggle() ? oscmodel::abcpage::waveViewSlot (osc_.displayRect()) : ui::Rect {};
     }
+    /** The two 32 px faces at the bottom of the slot (oscmodel::abcpage::waveViewFaces); empty while the group is not shown. */
+    ui::Rect waveViewFaces() const noexcept
+    {
+        return hasWaveViewToggle() ? oscmodel::abcpage::waveViewFaces (osc_.displayRect()) : ui::Rect {};
+    }
 
     // ---- standalone native instance choice and OFF navigation
     void setSelection (int sel)
@@ -392,7 +396,7 @@ public:
             addExclude (powerArea());
         if (osc_.full().isNativeRoutingActive())
             addExclude (routingArea());
-        addExclude (waveViewSlot());
+        addExclude (waveViewFaces());
         uint32_t k = 2166136261u;
         k = fnv (k, sel_);
         k = fnv (k, display_.view());
