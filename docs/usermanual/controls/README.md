@@ -10,7 +10,7 @@ Match a number on a picture to the list under it. The numbers identify controls 
 | --- | --- |
 | [Play](play.md) | MPC Key 61 hardware capture · Acid Saw Reso · ARMv7 bf85b9a28009 |
 | [Macros](macros.md) | MPC XL hardware capture · EMS Squelch Bass · AArch64 fa67fe74 |
-| [Osc A](osc-a.md) | MPC Key 61 hardware capture · Init · ARMv7 a4f6ee59c |
+| [Osc A](osc-a.md) | MPC XL hardware capture · Init · AArch64 · 49cc6d82 |
 | [Osc B](osc-b.md) | MPC Key 61 hardware capture · Init · ARMv7 a4f6ee59c |
 | [Osc C](osc-c.md) | MPC Key 61 hardware capture · Init · ARMv7 a4f6ee59c |
 | [Osc D](osc-d.md) | MPC Key 61 hardware capture · Init with Saw to Square · ARMv7 a4f6ee59c |

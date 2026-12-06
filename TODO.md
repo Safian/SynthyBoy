@@ -30,6 +30,8 @@ Ezt a szakaszt a 0.9-es verziótól kell elővenni.
 - [ ] T-353 [DEVICE] Ellenőrizd a Setup, MAP, SLICE és GRAIN hátralévő választóit mindkét MPC-n. Kész, ha az aktuális érték megjelenik, a legördülő mező listája nyílik, és a választott listaelem vagy rádiógomb értéke visszaolvasható.
   - megjegyzés: XL-en ellenőrizve a Ratio és Ratio Source megjelenése, a Contig. fázismemória, a Fixed gain, a Stack Intervals, az 1x/2x/3x, a Major és Custom Scale, a Snap Note, a MAP Curve 3, a NOISE KIND Noise és Sample állása, a SLICE Auto, One slice és ±400%, valamint a GRAIN Density BPM, Length BPM és Random visszajelzése. A Key 61-en a Setup Pitch, Memory és Law, a MAP Curve, a Sample Slice Mode, Play és Scan Range, a Grain Density Mode, Length Mode és Spawn Pattern, valamint a Noise Kind minden állása visszaolvasható volt.
 
+- [ ] [DEVICE] XL OSC A VOICES: a mező 1-et mutat, a natív számbillentyűzet 0-ról nyílik, és a beírt 8 jóváhagyása után a mező 1 marad. Kész, ha a billentyűzet a tényleges értéket nyitja meg, az 1–16 közötti egész érték beírható és visszaolvasható.
+
 - [ ] [DEVICE] Noise Sample módban az XL-en nincs mintaválasztó a fejlécben vagy a hullámnézetben. Kész, ha a Sample állásban a Noise oldalról kiválasztható és visszaolvasható a minta.
 
 - [ ] [DEVICE] Az XL-en az OSC A és C forrásválasztója időnként üres SELECT fiókot nyit. Kész, ha az OSC forráslistája tabváltás és a számbillentyűzet bezárása után is az első megnyitásra megtelik.
