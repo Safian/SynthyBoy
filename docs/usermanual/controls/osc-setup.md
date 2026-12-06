@@ -8,7 +8,7 @@
 
 MPC XL hardware capture · Init · supplied by the owner
 
-The image shows Wavetable Setup with the inline Transpose Snap piano and the scale set to Off. The visible controls depend on oscillator type and settings.
+The image shows the inline Transpose Snap piano with the scale set to Off and the earlier Unison layout. The visible controls depend on oscillator type and settings.
 
 ### Control 1
 
