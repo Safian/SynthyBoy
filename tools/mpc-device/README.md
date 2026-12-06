@@ -18,3 +18,17 @@ tools/mpc-device/build.sh [--out DIR]
 ```
 
 Needs Docker; cross-compiles with a Debian 12 toolchain, static, `-Werror`. `DIR` defaults to `$MPC_TOOLS`, else `.hw-local/mpc-tools` in the folder that holds the checkout; this is where `mpc-screen.py` looks for the binaries.
+
+## Key 61 live browser view
+
+With SSH access configured in `scripts/device-env.sh`, run this from the checkout:
+
+```sh
+python3 scripts/k61-live-screen.py
+```
+
+Open [the live screen](http://127.0.0.1:8765/). Use `--port` to choose another local port or `--fps` to limit capture requests. Close the browser tab to pause capture. Press Ctrl-C to stop the server. The viewer carries the screen image and uses read-only capture over SSH.
+
+Python needs Pillow. The Key 61 needs the existing `/tmp/drmgrab` and `/tmp/pgrab` helpers. If they are missing, build the device tools above and run `python3 .agents/skills/mpc-open-screen/mpc-screen.py photo /tmp/key61.png` once to copy them over. From an isolated worktree, set `MPC_TOOLS` to the shared device tools folder if the default path does not contain its `devices.env`.
+
+The capture keeps the host and SynthyBoy planes only if their framebuffer IDs agree before and after the read. It uses the same composition as `mpc-screen.py`, including for the dimmed standby picture. It uses Zstandard when the CLI is available at both ends and gzip otherwise. For scripts, `/frame.jpg` returns the next complete frame, `/stream.mjpg` streams the frames, and `/status` reports the latest capture state.
