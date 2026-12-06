@@ -77,6 +77,8 @@ PROFILES = {
         "recent_project": (187, 640),
         "host_menu": (60, 545),
         "host_main_ref": "host-main-ref.png",
+        "standby_host_match": True,
+        "standby_factor": 1.0,
         "edit_button": (1172, 770),
         "ref": "select-project-ref-xl.png",
         "numeric_ref": "host-numeric-overlay-xl-ref.png",
@@ -228,8 +230,8 @@ done
         if distance(ref) < limit:
             return True, path
         if self.profile.get("standby_host_match") and standby_factors:
-            # The Key 61 softens the host image in standby. Match the shape of the
-            # blurred controls with a tight tolerance at each observed brightness.
+            # Both hosts soften the image in standby. Match the blurred controls
+            # with a tight tolerance at the observed brightness.
             blurred = ref.filter(ImageFilter.BoxBlur(standby_blur))
             for factor in standby_factors:
                 template = blurred.point(lambda value: int(value * factor))
@@ -240,11 +242,12 @@ done
     def on_host_main(self):
         """The host's main screen (project name on top, the menu icons on the left): the left menu is compared with host-main-ref.png."""
         return self._matches(self.profile.get("host_main_ref", "host-main-ref.png"), (10, 130, 110, 700),
-                             standby_factors=(0.5,))
+                             standby_factors=(self.profile.get("standby_factor", 0.5),))
 
     def on_missing_samples(self):
         """The host's "SAMPLE NOT FOUND" dialog while a project loads: its header is compared with host-sample-missing-ref.png."""
-        return self._matches("host-sample-missing-ref.png", (70, 196, 470, 266))
+        return self._matches("host-sample-missing-ref.png", (70, 196, 470, 266),
+                             standby_factors=(self.profile.get("standby_factor", 0.5),))
 
     def on_host_numeric_overlay(self):
         """Recognize the XL numeric keypad from the fixed digit grid, independent of the value being edited."""
@@ -399,7 +402,10 @@ def navigate(dev, target, sleep=time.sleep):
             view = _wait_view(dev, sleep)
         if not view and dev.on_missing_samples()[0]:
             dev.tap(*MISSING_SAMPLES_RESOLVE)    # the test project names samples that are gone: RESOLVE drops the references and the project loads
-            sleep(4)
+            sleep(1)
+            if dev.on_missing_samples()[0]:
+                dev.tap(*MISSING_SAMPLES_RESOLVE)    # the first tap may only wake the dialog
+            sleep(3)
             view = _wait_view(dev, sleep)
         if not view:
             view = open_editor_from_host(dev, sleep)

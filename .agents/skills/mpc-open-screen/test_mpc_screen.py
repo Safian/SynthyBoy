@@ -190,8 +190,29 @@ class ChoicePopupTap(unittest.TestCase):
 
 
 class Navigation(unittest.TestCase):
-    def test_key61_rechecks_the_selector_after_a_wake_tap(self):
-        dev = FakeDevice(ms.PROFILES["k61"])
+    def test_rechecks_the_selector_after_a_wake_tap(self):
+        for name in ("k61", "xl"):
+            with self.subTest(device=name):
+                dev = FakeDevice(ms.PROFILES[name], style=name)
+                tap = dev.tap
+
+                def wake_then_tap(x, y):
+                    if not dev.taps:
+                        dev.taps.append((x, y))
+                    else:
+                        tap(x, y)
+
+                dev.tap = wake_then_tap
+                self.assertEqual(ms.navigate(dev, None, sleep=no_sleep), "play1")
+                self.assertEqual(dev.taps, [dev.profile["recent_project"]] * 2)
+
+    def test_missing_samples_dialog_is_resolved(self):
+        dev = FakeDevice(ms.PROFILES["xl"], host="missing-samples", view="play1", style="xl")
+        self.assertEqual(ms.navigate(dev, None, sleep=no_sleep), "play1")
+        self.assertEqual(dev.taps, [ms.MISSING_SAMPLES_RESOLVE])
+
+    def test_dimmed_missing_samples_dialog_is_rechecked_after_wake(self):
+        dev = FakeDevice(ms.PROFILES["xl"], host="missing-samples", style="xl")
         tap = dev.tap
 
         def wake_then_tap(x, y):
@@ -202,12 +223,7 @@ class Navigation(unittest.TestCase):
 
         dev.tap = wake_then_tap
         self.assertEqual(ms.navigate(dev, None, sleep=no_sleep), "play1")
-        self.assertEqual(dev.taps, [dev.profile["recent_project"]] * 2)
-
-    def test_missing_samples_dialog_is_resolved(self):
-        dev = FakeDevice(ms.PROFILES["xl"], host="missing-samples", view="play1", style="xl")
-        self.assertEqual(ms.navigate(dev, None, sleep=no_sleep), "play1")
-        self.assertEqual(dev.taps, [ms.MISSING_SAMPLES_RESOLVE])
+        self.assertEqual(dev.taps, [ms.MISSING_SAMPLES_RESOLVE] * 2)
 
     def reach(self, profile, target, **kw):
         dev = FakeDevice(profile, **kw)
@@ -262,19 +278,21 @@ class Navigation(unittest.TestCase):
 
 
 class FromTheHostMainScreen(unittest.TestCase):
-    def test_key61_rechecks_main_after_a_wake_tap(self):
-        dev = FakeDevice(ms.PROFILES["k61"], host="main")
-        tap = dev.tap
+    def test_rechecks_main_after_a_wake_tap(self):
+        for name in ("k61", "xl"):
+            with self.subTest(device=name):
+                dev = FakeDevice(ms.PROFILES[name], style=name, host="main")
+                tap = dev.tap
 
-        def wake_then_tap(x, y):
-            if not dev.taps:
-                dev.taps.append((x, y))
-            else:
-                tap(x, y)
+                def wake_then_tap(x, y):
+                    if not dev.taps:
+                        dev.taps.append((x, y))
+                    else:
+                        tap(x, y)
 
-        dev.tap = wake_then_tap
-        self.assertEqual(ms.navigate(dev, None, sleep=no_sleep), "play1")
-        self.assertEqual(dev.taps, [dev.profile["host_menu"]] * 2 + [dev.profile["edit_button"]])
+                dev.tap = wake_then_tap
+                self.assertEqual(ms.navigate(dev, None, sleep=no_sleep), "play1")
+                self.assertEqual(dev.taps, [dev.profile["host_menu"]] * 2 + [dev.profile["edit_button"]])
 
     def test_the_editor_is_opened_through_the_instruments_screen(self):
         for name in ("k61", "xl"):
@@ -312,28 +330,31 @@ class HostStandby(unittest.TestCase):
             self.assertTrue(dev.on_host_choice_popup())
             self.assertFalse(dev.on_host_main()[0])
 
-    def test_key61_matches_blurred_host_controls_but_refuses_a_blank_frame(self):
+    def test_matches_blurred_host_controls_but_refuses_a_blank_frame(self):
         from PIL import Image, ImageFilter
 
-        profile = ms.PROFILES["k61"]
-        dev = ms.Device(profile)
-        with tempfile.TemporaryDirectory() as tmp:
-            path = os.path.join(tmp, "frame.png")
-            dev.screenshot = lambda _name: path
-            for ref_name, origin, check, factors in (
-                (profile["ref"], (0, 0), dev.on_project_selector, (0.5, 1.0)),
-                (profile["host_main_ref"], (10, 130), dev.on_host_main, (0.5,)),
-            ):
-                with Image.open(os.path.join(HERE, ref_name)) as ref:
-                    blurred = ref.convert("RGB").filter(ImageFilter.BoxBlur(4))
-                for factor in factors:
-                    frame = Image.new("RGB", (1280, 800))
-                    frame.paste(blurred.point(lambda value: int(value * factor)), origin)
-                    frame.save(path)
-                    self.assertTrue(check()[0], (ref_name, factor))
-                frame.paste(blurred.getpixel((0, 0)), (*origin, origin[0] + blurred.width, origin[1] + blurred.height))
-                frame.save(path)
-                self.assertFalse(check()[0], ref_name)
+        for name, standby_factor in (("k61", 0.5), ("xl", 1.0)):
+            with self.subTest(device=name):
+                profile = ms.PROFILES[name]
+                dev = ms.Device(profile)
+                with tempfile.TemporaryDirectory() as tmp:
+                    path = os.path.join(tmp, "frame.png")
+                    dev.screenshot = lambda _name: path
+                    for ref_name, origin, check, factors in (
+                        (profile["ref"], (0, 0), dev.on_project_selector, (0.5, 1.0)),
+                        (profile["host_main_ref"], (10, 130), dev.on_host_main, (standby_factor,)),
+                        ("host-sample-missing-ref.png", (70, 196), dev.on_missing_samples, (standby_factor,)),
+                    ):
+                        with Image.open(os.path.join(HERE, ref_name)) as ref:
+                            blurred = ref.convert("RGB").filter(ImageFilter.BoxBlur(4))
+                        for factor in factors:
+                            frame = Image.new("RGB", (1280, 800))
+                            frame.paste(blurred.point(lambda value: int(value * factor)), origin)
+                            frame.save(path)
+                            self.assertTrue(check()[0], (ref_name, factor))
+                        frame.paste(blurred.getpixel((0, 0)), (*origin, origin[0] + blurred.width, origin[1] + blurred.height))
+                        frame.save(path)
+                        self.assertFalse(check()[0], ref_name)
 
 
 class Footer(unittest.TestCase):
