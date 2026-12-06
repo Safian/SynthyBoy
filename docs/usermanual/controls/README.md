@@ -10,11 +10,11 @@ Match a number on a picture to the list under it. The numbers identify controls 
 | --- | --- |
 | [Play](play.md) | MPC Key 61 hardware capture · Acid Saw Reso · ARMv7 bf85b9a28009 |
 | [Macros](macros.md) | MPC XL hardware capture · EMS Squelch Bass · AArch64 fa67fe74 |
-| [Osc A](osc-a.md) | MPC XL hardware capture · EMS Squelch Bass · AArch64 17f3e282dfeb |
-| [Osc B](osc-b.md) | MPC XL hardware capture · EMS Squelch Bass · AArch64 17f3e282dfeb |
-| [Osc C](osc-c.md) | MPC XL hardware capture · EMS Squelch Bass · AArch64 17f3e282dfeb |
-| [Osc D](osc-d.md) | MPC XL hardware capture · EMS Squelch Bass · AArch64 17f3e282dfeb |
-| [Sub oscillator type](sub.md) | MPC XL hardware capture · EMS Squelch Bass · AArch64 17f3e282dfeb |
+| [Osc A](osc-a.md) | MPC Key 61 hardware capture · Init · ARMv7 a4f6ee59c |
+| [Osc B](osc-b.md) | MPC Key 61 hardware capture · Init · ARMv7 a4f6ee59c |
+| [Osc C](osc-c.md) | MPC Key 61 hardware capture · Init · ARMv7 a4f6ee59c |
+| [Osc D](osc-d.md) | MPC Key 61 hardware capture · Init with Saw to Square · ARMv7 a4f6ee59c |
+| [Sub oscillator type](sub.md) | MPC Key 61 hardware capture · Init with Sub Sine · ARMv7 a4f6ee59c |
 | [Noise](noise.md) | MPC XL hardware capture · EMS Squelch Bass · AArch64 17f3e282dfeb |
 | [Oscillator Setup](osc-setup.md) | MPC XL hardware capture · Init · AArch64 ab85263948b8 |
 | [Envelopes](env.md) | MPC XL hardware capture · Acid Saw Reso · AArch64 3f52792b |

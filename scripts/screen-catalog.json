@@ -14,27 +14,27 @@
     {
       "name": "osc_a",
       "title": "Osc A",
-      "status": "MPC XL hardware capture · EMS Squelch Bass · AArch64 17f3e282dfeb"
+      "status": "MPC Key 61 hardware capture · Init · ARMv7 a4f6ee59c"
     },
     {
       "name": "osc_b",
       "title": "Osc B",
-      "status": "MPC XL hardware capture · EMS Squelch Bass · AArch64 17f3e282dfeb"
+      "status": "MPC Key 61 hardware capture · Init · ARMv7 a4f6ee59c"
     },
     {
       "name": "osc_c",
       "title": "Osc C",
-      "status": "MPC XL hardware capture · EMS Squelch Bass · AArch64 17f3e282dfeb"
+      "status": "MPC Key 61 hardware capture · Init · ARMv7 a4f6ee59c"
     },
     {
       "name": "osc_d",
       "title": "Osc D",
-      "status": "MPC XL hardware capture · EMS Squelch Bass · AArch64 17f3e282dfeb"
+      "status": "MPC Key 61 hardware capture · Init with Saw to Square · ARMv7 a4f6ee59c"
     },
     {
       "name": "sub",
       "title": "Sub",
-      "status": "MPC XL hardware capture · EMS Squelch Bass · AArch64 17f3e282dfeb"
+      "status": "MPC Key 61 hardware capture · Init with Sub Sine · ARMv7 a4f6ee59c"
     },
     {
       "name": "noise",

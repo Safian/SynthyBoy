@@ -16,92 +16,88 @@ A numbered photograph of this source type is pending.
 
 ### Control 3
 
-**Options**. Opens the oscillator settings for pitch, note and velocity ranges, phase and unison behavior.
+**Setup**. Opens Setup for the selected oscillator. The available pitch, phase, zone, Transpose Snap and unison settings depend on its type.
 
 ### Control 4
 
-**Detail**. Opens the Unison page for the selected oscillator.
+**Route**. Chooses where the oscillator output goes, such as a filter, the effects path or Direct Out.
 
 ### Control 5
 
-**Route**. Chooses where the oscillator output goes, such as a filter, the effects path or Direct Out.
+**Level**. Shows the oscillator output level. Adjust it in the Mixer.
 
 ### Control 6
 
-**Level**. Shows the oscillator output level. Adjust it in the Mixer.
+**Pan**. Shows the oscillator stereo position. Adjust it in the Mixer.
 
 ### Control 7
 
-**Pan**. Shows the oscillator stereo position. Adjust it in the Mixer.
+**Track**. Lets the oscillator pitch follow played notes. When Track is off, the Fixed pitch option applies where supported.
 
 ### Control 8
 
-**Track**. Lets the oscillator pitch follow played notes. When Track is off, the Fixed pitch option applies where supported.
+**Octave**. Transposes this oscillator by octaves.
 
 ### Control 9
 
-**Octave**. Transposes this oscillator by octaves.
+**Semitone**. Sets the semitone part of the oscillator transposition.
 
 ### Control 10
 
-**Semitone**. Sets the semitone part of the oscillator transposition.
+**Fine**. Adjusts oscillator tuning in cents.
 
 ### Control 11
 
-**Fine**. Adjusts oscillator tuning in cents.
+**Coarse**. Sets coarse pitch. The oscillator Pitch mode determines how the value is interpreted.
 
 ### Control 12
 
-**Coarse**. Sets coarse pitch. The oscillator Pitch mode determines how the value is interpreted.
+**Detune**. Sets how much the unison voices are detuned within the range set on the Unison section of Setup.
 
 ### Control 13
 
-**Detune**. Sets how much the unison voices are detuned within the range set on the Unison page.
+**Blend**. Sets the balance between the central and detuned unison voices.
 
 ### Control 14
 
-**Blend**. Sets the balance between the central and detuned unison voices.
+**Voices**. Chooses the number of unison voices. The effective count can be capped by the device and quality tier.
 
 ### Control 15
 
-**Voices**. Chooses the number of unison voices. The effective count can be capped by the device and quality tier.
+**Random phase**. Adds variation to the oscillator starting phase on each note.
 
 ### Control 16
 
-**Random phase**. Adds variation to the oscillator starting phase on each note.
+**Warp 1 type**. Chooses the first warp algorithm. None bypasses this stage.
 
 ### Control 17
 
-**Warp 1 type**. Chooses the first warp algorithm. None bypasses this stage.
+**Warp 1 amount**. Sets the base strength of the first warp. This control is dimmed when the algorithm is None.
 
 ### Control 18
 
-**Warp 1 amount**. Sets the base strength of the first warp. This control is dimmed when the algorithm is None.
+**Warp 2 type**. Chooses the second warp algorithm. None bypasses this stage.
 
 ### Control 19
 
-**Warp 2 type**. Chooses the second warp algorithm. None bypasses this stage.
+**Warp 2 amount**. Sets the base strength of the second warp. This control is dimmed when the algorithm is None.
 
 ### Control 20
 
-**Warp 2 amount**. Sets the base strength of the second warp. This control is dimmed when the algorithm is None.
+**Load Instrument**. Browses for the multisample instrument when one has not been loaded.
 
 ### Control 21
 
-**Load Instrument**. Browses for the multisample instrument when one has not been loaded.
+**Timbre**. Adjusts the instrument timbre.
 
 ### Control 22
 
-**Timbre**. Adjusts the instrument timbre.
+**Env**. Opens the instrument envelope controls.
 
 ### Control 23
 
-**Env**. Opens the instrument envelope controls.
-
-### Control 24
-
 **Override**. Allows the SynthyBoy velocity response to override the instrument response.
 
-### Control 25
+### Control 24
 
 **Vel Track**. Sets how strongly input velocity affects the instrument.

@@ -29,7 +29,7 @@ The warp dials are their own small cells next to the panel (their gate is the wa
 
 ## One component, two forms
 
-The four oscillator tabs share a layout. Noise keeps a separate layout. The plugin binds the oscillator by the view index (1 Osc A, 2 Osc B, 3 Osc C, 4 Osc D, 5 Noise; the source id of the layers is 0 .. 4) and publishes which settings layout is live; the layouts in `oscNativeSettingsLayer` are gated by `kOscSettingsView` (`IndexedEnabling/<k>/10/`, views `4 .. 9` for `oscNativeAbcSettings`, `9` = type Sub) and the source power handle (`kOscPower`) using disabled control variants when off.
+The four oscillator tabs share a layout. Noise keeps a separate layout. The plugin binds the oscillator by the view index (1 Osc A, 2 Osc B, 3 Osc C, 4 Osc D, 5 Noise; the source id of the layers is 0 .. 4) and publishes which settings layout is live; the layouts in `oscNativeSettingsLayer` are gated by `kOscSettingsView` (views `3 .. 8` for `oscNativeAbcSettings`, `8` = type Sub) and the source power handle (`kOscPower`) using disabled control variants when off.
 
 Osc A..D share ONE `oscNativeAbcSettings` instance, ONE `oscHeaderAbc` instance, and ONE `oscNativeTune` hierarchy (retargeted via the aliases `OscAbc0..16` = the handles `kOscAbcSettings + N`, N the ordinal of `osc::AbcSetting`; the four after them are Tune SEM/FIN/CRS/TRACK, then the title `kOscAbcTitle`; power is `kOscPower + (source - 1)`, routing `kOscRoutingBySource + (source - 1)`, MONO `kOscSettings + osc::kAbcExtraSlot[osc::ExtraMono]`; `SettingsBank::publish` bumps revisions on source switch so in-flight gestures from the previous oscillator are rejected). The skin number of a handle: `python3 scripts/host-param.py "<symbol expression>"`. OscUi id `115` is reserved (`shell-mpc/overlay/osc_ui.h`).
 
@@ -37,7 +37,7 @@ Setup uses dedicated native control cells. Graph pages share `oscDetailGrid`, en
 
 | Part | Osc A .. D | Noise |
 |---|---|---|
-| Settings / blocks | `oscNativeAbcSettings` (TYPE, SOURCE, position panel, MAP, UNISON or MONO, PHASE/RAND, WARP/GRAIN/RANDOM blocks, right-column type buttons & controls; views `4 .. 9`) | `noise.*`: KIND (417 beside SOUND, or 838 alone), SOUND, PITCH, FINE, KEY TRACK, FILTER, STEREO, ENV 1; sample variants add START, RANDOM, LOOP, BOUNCE (107 px cells) |
+| Settings / blocks | `oscNativeAbcSettings` (TYPE, SOURCE, position panel, MAP, UNISON or MONO, PHASE/RAND, WARP/GRAIN/RANDOM blocks, right-column type buttons & controls; views `3 .. 8`) | `noise.*`: KIND (417 beside SOUND, or 838 alone), SOUND, PITCH, FINE, KEY TRACK, FILTER, STEREO, ENV 1; sample variants add START, RANDOM, LOOP, BOUNCE (107 px cells) |
 | Tune area | `oscNativeTune` (`12 226 324 168`: OCT, SEM, FIN, CRS; TRACK in the position panel) | none |
 | Missing Page / Message bounds | 352 66 680 48 / 352 252 680 40 (inside the display) | 84 116 1112 48 / 8 234 1264 40 |
 | Detail blend dial | `BLEND` in the UNISON panel (not on Sub) | `noise_blend`, `noise_sample_blend` |
