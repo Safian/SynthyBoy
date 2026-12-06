@@ -2255,6 +2255,14 @@ int main()
             for (int page = 0; page < ed.numPages(); ++page)
             {
                 ed.setPage (page);
+                if (ed.hasDisplay())
+                {
+                    bool graphIsClear = true;
+                    ed.visitNativeControls ([&] (const synthyboy_mpc::ui::Rect& area) {
+                        graphIsClear = graphIsClear && ! area.overlaps (ed.displayRect());
+                    });
+                    check (graphIsClear, "FX native control apertures leave the graph intact in standby");
+                }
                 for (int slot = 0; slot < nu::kFxSlotCount; ++slot)
                 {
                     const int p = ed.slotControl (slot);

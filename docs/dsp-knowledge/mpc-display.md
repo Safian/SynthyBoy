@@ -443,6 +443,9 @@ The page detector refreshes its awake marker and instance patches from the last 
 
 On the Key 61, the native ENV 1 controls stayed on screen without the overlay in the failing build. The fresh-marker path kept the GPU layer through dimming on ENV 1, Osc A, LFO 1, Filter 1, Note, Velo, RND 1, FX and Play. Evidence: `../.hw-local/mpc-perf/k61-launcher-live.5KeplU/curve-audit-fixed.jsonl`.
 
+
+The FX renderer keeps drawing through standby. Its opaque fallback leaves room for the native header, parameter grid and splitter lanes. The choice dropdowns are part of the header, so the apertures stay outside the FX graph. `views_host` checks this for every effect page with a graph.
+
 ## Oscillator waveform static-in-host-primary and GPU handoff
 
 - **Scoped transfer (`OscPageUi` root only):** `IView::staticTransferSpec` defaults to `false`; only `OscPageUi::staticTransferSpec` opts in when the standalone root oscillator page uses `hostBackground()` (`kLook1`, `topPage == 0`), shows a valid waveform display (`displayRect()`), and has no open list panel, native modal, tune keypad, load overlay, or placeholder message (`message()[0] == '\0'`). The baked region is clipped left of `panelEdgeX_` and explicitly excludes native control apertures (`powerArea()`, `routingArea()`, `waveViewFaces()`), host labels, and page markers. On the native OSC root, `OscPageUi::draw` keeps the opaque `drawNativeCanvas` fill around those apertures and leaves the outer frame to `oscNativePanels` (`350 64 684 330`). When standby obscures the sentinel but retains the same page and instance, the controller passes the verified native background separately from the live sentinel state. This keeps the dimmed GPU curve and its canvas visible without the fallback graph frame. Static transfer still requires the live native-background gate.

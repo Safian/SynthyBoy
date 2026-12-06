@@ -61,12 +61,6 @@ public:
     ui::Rect editorRect() const noexcept { return { kMargin, kEditorY, std::max (100, w_ - 2 * kMargin), 452 }; }
     ui::Rect panelHeaderRect() const noexcept { const auto ed = editorRect(); return { ed.x, ed.y, ed.w, kHeaderH }; }
     ui::Rect displayRect() const noexcept { return displayRect_; }
-    static constexpr ui::Rect choiceRect (int index) noexcept
-    {
-        return index >= 0 && index < nativeui::kFxChoices
-            ? ui::Rect { 24, kTabY + 240 + index * 80, 204, 64 }
-            : ui::Rect {};
-    }
     static constexpr ui::Rect slotRect (int slot) noexcept
     {
         return slot >= 0 && slot < nativeui::kFxSlotCount
@@ -86,17 +80,11 @@ public:
     {
         if (nativeLayout() == 0)
             return;
-        visit (panelHeaderRect());
+        visit (panelHeaderRect());   // the native choice dropdowns are also in the header
         if (hasBands())
         {
             for (int l = 0; l < bands.numBands; ++l)
                 visit (bandLaneRect (l));
-        }
-        else
-        {
-            for (int c = 0; c < nativeui::kFxChoices; ++c)
-                if (choiceControl (c) >= 0)
-                    visit (choiceRect (c));
         }
         for (int s = 0; s < nativeui::kFxSlotCount; ++s)
             if (slotControl (s) >= 0)
