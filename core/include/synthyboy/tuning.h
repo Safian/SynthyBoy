@@ -5,6 +5,7 @@
 
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -32,6 +33,12 @@ constexpr int kMaxMappingSize = 1024;
 
 /** Sentinel value for unmapped MIDI keys in keyboard mapping. */
 constexpr int kUnmappedKey = -1;
+
+/** Pitch classes above the root for each Master Scale Type choice, in parameter order. */
+inline constexpr std::array<uint16_t, 20> kScalePitchMasks {
+    0xfffu, 0xab5u, 0x5adu, 0x9adu, 0xaadu, 0x6adu, 0x5abu, 0xad5u, 0x6b5u, 0x56bu,
+    0x295u, 0x4a9u, 0x4e9u, 0x555u, 0x6dbu, 0xb6du, 0x5b3u, 0x9cdu, 0x9b3u, 0x18du
+};
 
 /** 128-entry table of frequencies in Hz for MIDI keys 0..127. */
 using Table = std::array<double, kNumKeys>;

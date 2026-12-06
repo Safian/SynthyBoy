@@ -77,7 +77,6 @@ std::vector<Named> cellsOf (const OscFullView& v)
         if (! r.empty())
             c.push_back ({ n, { r.x - kTab.x, r.y - kTab.y, r.w, r.h }, zone });
     };
-    add ("TYPE", L.tSelector, kHeader);
     add ("SOURCE", L.tSource, kHeader);
     add ("ROUTE", L.routingArea, kHeader);
     add ("power", v.powerRect(), kAnywhere);
@@ -95,10 +94,9 @@ std::vector<Named> cellsOf (const OscFullView& v)
         add ("PHASE", L.tStartPhase, kRows);
     if (v.kind() == Kind::Wavetable || v.kind() == Kind::Multisample)
         add ("RAND", L.tRandomPhase, kRows);
-    static const char* const kExtraNames[a::kExtras] = { "ENV", "REGION", "SLICE", "FILTER", "SCAN", "GRAIN", "WINDOW", "OPTIONS", "OVERRIDE", "VEL TRACK", "VOICES", "LEN RAND", "PAN RAND", "LVL RAND", "LOOP", "MONO" };
+    static const char* const kExtraNames[a::kExtras] = { "ENV", "REGION", "SLICE", "FILTER", "SCAN", "GRAIN", "WINDOW", "SETUP", "OVERRIDE", "VEL TRACK", "VOICES", "LEN RAND", "PAN RAND", "LVL RAND", "LOOP", "MONO" };
     for (int e = 0; e < a::kExtras; ++e)
         add (kExtraNames[e], L.extra[e], e == a::ExOptions ? kHeader : (e == a::ExLenRand || e == a::ExPanRand || e == a::ExLvlRand || e == a::ExMono) ? kRows : kRight);
-    add ("DETAIL", L.cells.unisonGear, kHeader);
     if (v.kind() != Kind::Sub)
     {
         add ("BLEND", v.kind() == Kind::Granular ? Rect {} : L.cells.blend, kRows);
@@ -178,9 +176,9 @@ void testPage()
     check (rel (L.display) == Rect { 352, 66, 680, 326 }, "table: display");
     check (rel (v.levelArea()) == Rect { 28, 94, 130, 118 } && rel (v.panArea()) == Rect { 190, 94, 130, 118 } && rel (v.tuneArea()) == Rect { 12, 226, 324, 168 }, "table: LEVEL, PAN, tune card");
     check (rel (L.tPos) == Rect { 1060, 100, 196, 76 } && rel (L.tWaveMap) == Rect { 1060, 190, 196, 56 }, "table: FRAME, MAP");
-    check (rel (L.tSource) == Rect { 359, 8, 580, 40 }
-           && rel (L.extra[a::ExOptions]) == Rect { 947, 8, 83, 40 } && rel (L.cells.unisonGear) == Rect { 1038, 8, 76, 40 }
-           && rel (L.routingArea) == Rect { 1122, 8, 150, 40 }, "table: header cells including OPTIONS, DETAIL, ROUTE");
+    check (rel (L.tSource) == Rect { 131, 8, 892, 40 }
+           && rel (L.extra[a::ExOptions]) == Rect { 1031, 8, 83, 40 } && L.cells.unisonGear.empty()
+           && rel (L.routingArea) == Rect { 1122, 8, 150, 40 }, "table: source, SETUP and ROUTE");
     check (rel (L.cells.unisonCount) == Rect { 48, 560, 252, 40 } && rel (L.cells.item[1]) == Rect { 28, 434, 130, 118 } && rel (L.cells.blend) == Rect { 190, 434, 130, 118 }, "table: UNISON voices dropdown, DETUNE and BLEND dials");
     check (rel (L.tStartPhase) == Rect { 356, 434, 130, 118 } && rel (L.tRandomPhase) == Rect { 499, 434, 130, 118 }, "table: PHASE, RAND");
     check (rel (L.cells.warpType[0]) == Rect { 660, 440, 282, 40 } && rel (L.cells.warpAmount[0]) == Rect { 660, 494, 142, 76 } && rel (L.cells.warpPhase[0]) == Rect { 802, 494, 142, 76 }, "table: warp 1");
@@ -249,7 +247,7 @@ void testExtraSlots()
     for (const Rect& t : { a::voicesOf (a::blockAt (0)), a::warpChoiceOf (a::blockAt (2)), a::warpChoiceOf (a::blockAt (3)) })
         check (t.h >= 40, "a dropdown is a touch target of at least 40 px");
     check (a::blockAt (0).contains (a::voicesOf (a::blockAt (0))) && a::blockAt (2).contains (a::warpChoiceOf (a::blockAt (2))) && a::blockAt (3).contains (a::warpChoiceOf (a::blockAt (3))), "the dropdowns stay inside their block");
-    check (a::kTuneOct.h >= 40 && a::kSetup.h >= 40 && a::kDetail.empty(), "touch targets in the tune grid and header SETUP are at least 40 px high, retired DETAIL is empty");
+    check (a::kTuneOct.h >= 40 && a::kSetup.h >= 40, "touch targets in the tune grid and header SETUP are at least 40 px high");
 }
 
 void testNoMore()
@@ -259,8 +257,6 @@ void testNoMore()
         check (std::string (sp.title) != "MORE", "no detail page is called MORE");
     check (oscspec::specOf (17) == nullptr, "no detail page has the id of the removed page");
     check (oscspec::specOf (23) == nullptr, "no generic grid spec has the id of unified Setup");
-    check (OscUi::pageOfToken ("options") == OscUi::kPageSetup && OscUi::pageOfToken ("unison") == OscUi::kPageSetup
-        && OscUi::pageOfToken ("setup") == OscUi::kPageSetup, "old Options/Unison tokens reach unified Setup");
     // every control and page button of the removed page has a place on the page of every type that had it
     for (Instance inst : { Instance::A, Instance::B, Instance::C, Instance::D })
         for (int kk = 0; kk < 6; ++kk)

@@ -21,7 +21,7 @@ NATIVE_HANDLES = {   # name -> offset expression of shell-mpc/native_ui_params.h
     "lfo_title": "kLfoBase + lfo::kShape", "lfo_layout": "kLfoBase + lfo::kLayout", "lfo_targets": "kLfoTargetsAction",
     "env_view": "kEnvView", "env_targets": "kEnvFields + env::Targets",
     "mod_view": "kModTargets + targets::kView",
-    "osc_base": "kOscBase", "osc_detail": "kOscDetail", "osc_root_load_view": "kOscRootLoadView",
+    "osc_base": "kOscBase", "osc_visibility": "kOscBase + osc::kVisibility", "osc_detail": "kOscDetail", "osc_root_load_view": "kOscRootLoadView",
     "osc_wave_view": "kOscWaveView", "osc_wave_view_shown": "kOscWaveViewShown",
     "osc_missing": "nativeTextHandle (nativetext::OscMissingPage)", "osc_message": "nativeTextHandle (nativetext::OscMessage)",
     "filter_base": "kFilterBase", "filter_action": "kFilterValueBase + FilterAction",
@@ -220,6 +220,25 @@ def _wave_view_radio(view):
             _component(f"Osc Wave View Hit {view}", "oscWaveViewHit", {"version": 1, "handleName": "Data"}, remap, _bounds(f"{x} {y} {w} {h}", "No", "Hide", gates))]
 
 
+def _osc_output_dials(row):
+    from components.native.host_params import host_params
+    from components.style import size
+
+    noise = row.get("noise")
+    owner = "noise" if noise else f"osc{row['sub'] + 1}"
+    numbers = host_params.engine_parameters(f"{owner}.pan", f"{owner}.level")
+    for geometry in size("level.skin_osc_layers").values():
+        parameter = geometry["parameter"]
+        binding = numbers[f"{owner}.{parameter}"]
+        caption = f"WithName[{parameter.upper()}]/{binding}"
+        dial = f"oscNativeCompact{parameter.title()}" if noise else f"oscNativeDialBelow_{parameter}"
+        rect = " ".join(map(str, geometry["noise_rect" if noise else "rect"]))
+        for state, prefix, hw in ((1, "NativeInactive ", "No"), (2, "", "Yes")):
+            gates = [f"IndexedEnabling/{state}/3/{handle('osc_visibility')}", *osc_gates()]
+            name = f"Osc output {parameter}" + (" disabled" if prefix else "")
+            yield _layer(name, prefix + dial, [("Data", binding), ("Caption", caption)], hw, "Hide", gates, rect)
+
+
 def build_osc_tab(row):
     view = row["view"]
     if row.get("noise"):
@@ -231,6 +250,7 @@ def build_osc_tab(row):
         message = {"rect": "352 252 680 40", "gates": osc_gates()}
     return _tab(row, [
         _layer("Screen", "oscNoiseScreen" if row.get("noise") else "oscScreen"),
+        *_osc_output_dials(row),
         _marker_left(view, "12 616 6 6"), _marker_right(view, "1250 616 6 6"), _marker_instance(view, "24 616 6 6"),
         _label("Native Osc Missing Page", 22.0, "ffff5a7a", "horizontallyCentred verticallyCentred", "Value", handle("osc_missing"), missing["rect"], missing["gates"], "Show"),
         _label("Native Osc Message", 24.3, TEXT_COLOUR, "horizontallyCentred verticallyCentred", "Value", handle("osc_message"), message["rect"], message["gates"], "Show"),

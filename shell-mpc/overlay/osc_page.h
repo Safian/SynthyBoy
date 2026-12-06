@@ -536,9 +536,6 @@ private:
             }
             return false;
         };
-        // OPTIONS can power off its own source. Consume that first so a queued dial cannot write into a disabled oscillator.
-        if (osc_.nativeDetailPower (0) && apply (0))
-            return true;
         for (int field = n::kBindings - 1; field >= 0; --field)
         {
             if (apply (field))

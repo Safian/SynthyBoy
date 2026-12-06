@@ -17,20 +17,22 @@ Ezt a szakaszt a 0.9-es verziótól kell elővenni.
 
 ## Eszközön megnézendők (az owner végigjárja; a megjegyzés a tétel alá kerül)
 
-- [ ] T-358 [DEVICE] Az `mpc-screen.py tap --page list` a látható SELECT popupot elutasítja mindkét MPC-n, mert a popup eltakarja az oldaljelölőket, az aktív slot nélküli státuszból pedig hiányzik a `list:` sor. Kész, ha az eszközpróba igazolja, hogy a nyitott popupot felismeri, és más host nézeten továbbra sem koppint.
+- [ ] T-358 [DEVICE] Ellenőrizd a `mpc-screen.py tap --page list` natív SELECT felismerését Key 61-en. Az XL-en a megnyitott Scale listában elfogadta a Major sor érintését. Kész, ha ugyanez a Key 61-en is működik, és más nézeten a parancs elutasítja a koppintást.
 
 ### Osc
 
 - [ ] T-128 [DEVICE] XL (később Key 61): hallgasd meg és vizsgáld meg azokat a gyári wavetable-öket, amelyeket a wavetable-lab ugrálónak pontozott; kész, ha mindegyik javítottnak, újrapontozottnak vagy a jelentésben felsoroltnak minősül.
   - megjegyzés: 
 
-- [ ] T-353 [DEVICE] Javítsd az [OSC review](.agents/REVIEW.md#osc-ad--options-és-detail-funkcióaudit) választóhibáit. Az XL-en az Options PITCH MODE, RATIO, MEMORY, LAW és STACK repeat mezője hiányzik, a Detail UNISON MODE látszik, de érték nélkül. Az általános `Choice` típushoz az OSC gridben hiányzik a választó, ezért a MAP CURVE, SLICE MODE/SCAN RANGE és GRAIN PATTERN is érintett. A sorkiosztásban az UNISON MODE és a SLICE PLAY menük nyitója másik sorban van. Kész, ha a teljes választómátrix minden használt sorában megjelenik az aktuális érték, nyitható a lista és a kiválasztott érték visszaolvasható XL-en és Key 61-en.
+- [ ] T-353 [DEVICE] Ellenőrizd az Oscillator Setup választóit Key 61-en és a külön MAP, SLICE, GRAIN szerkesztők választóit mindkét MPC-n. Kész, ha az aktuális érték megjelenik, a lista nyílik és a kiválasztott érték visszaolvasható.
   - megjegyzés:
 
-- [ ] T-354 [DEVICE] Ellenőrizd az [OSC review](.agents/REVIEW.md#osc-ad--options-és-detail-funkcióaudit) megállapítását az aktuális verzión. Több OSC Options/Detail mező csak WAVE útvonalon hatott, miközben más forrástípusok is megjelenítették. Kész, ha a review típusmátrixa szerint minden látható mezőnek igazolt hanghatása van, vagy feltételesen rejtett; a Step/Ratio és a fájlalapú KEY FOLD eltérését célzott hangtesztek zárják.
+- [ ] Az Oscillator Setup a régi OSC menünyitók átkötése után három használaton kívüli választóhelyet jelez a skin validátorban (47, 53, 96). Kész, ha a foglalt indexeket a táblázat név szerint jelöli, és a validátor a ténylegesen nyitható listákat ellenőrzi.
+
+- [ ] T-354 [DEVICE] Ellenőrizd az Oscillator Setup típusfüggő mezőinek hanghatását az [OSC review](.agents/REVIEW.md#osc-ad--options-és-detail-funkcióaudit) alapján. Kész, ha a látható mezők mérhetően hatnak, és célzott hangteszt lefedi a Step/Ratio és a fájlalapú KEY FOLD útvonalát.
   - megjegyzés:
 
-- [ ] T-355 [DEVICE] Ellenőrizd az [OSC review](.agents/REVIEW.md#osc-ad--options-és-detail-funkcióaudit) megállapítását az aktuális verzión. Az OSC Options natív kapcsolóin az ON/OFF állapotot az XL-en főleg a szín különböztette meg. Kész, ha bekapcsolt, kikapcsolt és inaktív állapotuk egyértelmű a képernyőn.
+- [ ] T-355 [DEVICE] Ellenőrizd az Oscillator Setup ActiveText kapcsolóit Key 61-en. Kész, ha a kapcsolás visszajelzése és a feltételesen látható kapcsolók működése eszközön igazolt.
   - megjegyzés:
 
 ### Mod / Macros
@@ -77,7 +79,7 @@ Ezt a szakaszt a 0.9-es verziótól kell elővenni.
 
 ## Kód, dokumentáció, döntések (eszköz nélkül)
 
-- [ ] T-356 Az OSC főoldal, Options és Detail szétszórja a WARP, UNISON, frame-, fázis- és pitch-funkciókat. Kész, ha a review funkciótáblája alapján rögzített az alapérték és eltérés helye, a közös paraméterek szerepe és a hatástalan vezérlők állapota.
+- [ ] Takarítsd ki az OSC régi típusoldalainak nem olvasott `specVisible_` és `groupBlock_` állapotmezőit és a régi Choice-léptető maradványait. Kész, ha a típusoldalak natív választói és navigációja továbbra is működnek.
 - [ ] T-349 Key 61 hardveres ellenőrzés: válts Mod, LFO, RND és Filter között. Ellenőrizd a Mod lista zárását és a késői írások eldobását, az ADD TARGET helyes forrását, a Filter STYLE kijelzését és a Q-Link célpontját. Kész, ha az élő ellenőrzés sikerült, a képek frissültek, és egy külön A/B/A mérés igazolja a fülváltás idejét.
 - [ ] T-346 Az Osc A nyugvó görbéje az XL-en a host képében marad halványítás és ébresztés közben. A 2D–STACK–2D és a POWER-próbában az overlay átveszi a rajzolást, majd a görbe visszakerül a host képébe (`../.hw-local/mpc-perf/xl-t346-wave-handoff/`). A Key 61-en a megtartott overlay áthidalja a host újrarajzolását. Mindkét irány eszközpróbáján látszott a görbe minden mintában, és megállás után egyezett a statikus host-képpel (m-176). Nyitott: a statikus képben látható kis oldaljelölők eltakarása anélkül, hogy az oldalazonosítás sérülne. A gyári MPC Remote Screen Viewerben az Osc A görbéje üres. Az XL nyers primary-plane mentésében látható görbe sem jelent meg a Viewerben (`d3a53e633`). Kész, ha a gyári Viewer az aktuális görbét nyugalomban, 2D–STACK váltás közben és standby alatt is mutatja, és a fizikai kijelző átadása továbbra is villanásmentes.
 - [ ] T-334 A panel konténer listanyitói Enterre a `ListOpen` Button fogantyúján `Toggle Switch`-et írnak (`components/style.py` `list_open_actions (button=...)`); arra, hogy a `ResetOnGestureEnd/Parameter <slot>` leképezésen át a `Toggle Switch` újra élesít-e (a nyitó írás > 0.5 nyitási kérés, soha nem tárolt), nincs forrás (SDK `ui-reference.md` 4.2, 7.2 csak a modifier nevét és a `Toggle Switch` handlert írja). A kód: a plugin oldali újraélesítés lehetősége `shell-mpc/choice_list_slots.h`. Kész, ha forrás vagy az owner szava dönt a plugin oldali újraélesítésről.

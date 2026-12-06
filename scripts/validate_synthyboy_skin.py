@@ -43,7 +43,7 @@ OTHER_STRIP_MAX_PX = 12288
 SURFACES = {
     "Play": "playOscHeaderSelectorRoutedW288", "Macros": "macroCard", "Osc A": "oscNativeSurface",
     "Osc B": "oscNativeSurface", "Osc C": "oscNativeSurface", "Osc D": "oscNativeSurface",
-    "Noise": "oscNativeSurface", **dict.fromkeys(("Env 1", "Env 2", "Env 3", "Env 4", "Env 5", "Env 6"), "envNativeFullFields"), **{f"LFO {i}": "lfoNativeFullEditor" for i in range(1, 11)},
+    "Noise": "oscNoiseSurface", **dict.fromkeys(("Env 1", "Env 2", "Env 3", "Env 4", "Env 5", "Env 6"), "envNativeFullFields"), **{f"LFO {i}": "lfoNativeFullEditor" for i in range(1, 11)},
     **{f"RND {i}": "rndNativeControls" for i in range(1, 5)},
     "FX": "fxNativeEditorSurface", "Mix": "mixerStripSourceFrame", "Filter 1": "filterNativeEditorSurface", "Filter 2": "filterNativeEditorSurface", "Note": "filterNativeCurveSurface", "Velo": "filterNativeCurveSurface",
     "Mod": "modNativeRowNormal", "Master": "masterNativeOutputMeters", "Tuning": "masterNativeBlock_scale", "Voice": "voiceNativeStepLevel",
@@ -56,7 +56,8 @@ SDK_TEMPLATES = {"knobUni", "knobBi", "knob overlay", "menu overlay", "toggle", 
 # Repeating screens: the items shared by every tab of a family live in '<family>Screen' definitions (skin/defs_<family>.json), one per run of shared
 # items between the per-tab items (<family>Screen, <family>ScreenTop, ...). Every tab of the family holds those instances, in that order (z-order).
 SCREEN_FAMILIES = {
-    ("oscScreen", "oscScreenTop"): ["Osc A", "Osc B", "Osc C", "Osc D", "Noise"],
+    ("oscScreen", "oscScreenTop"): ["Osc A", "Osc B", "Osc C", "Osc D"],
+    ("oscNoiseScreen",): ["Noise"],
     ("envScreen", "envScreenTop"): [f"Env {i}" for i in range(1, 7)],
     ("lfoScreen", "lfoScreenTop", "lfoScreenTop2", "lfoScreenTop3"): [f"LFO {i}" for i in range(1, 11)],
     ("lfoScreen", "rndNativeControls", "rndScreenTop3"): [f"RND {i}" for i in range(1, 5)],

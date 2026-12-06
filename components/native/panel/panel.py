@@ -127,8 +127,17 @@ def panel_definitions(panels, *, keyline=LINE_KIND):
 def block_cards(skins_dir, file):
     """The block cards (`masterNativeBlock_*`, `voiceNativeBlock_*`, `drawNativeBlock_*`) of `panel.skin_block_cards` (components/sizes.json) that live in skin/`file`:
     {definition key: definition}; one row = size and the title (none: a plain card); the four edges use the keyline kind `nativePanelKeyline` (`defs_common.json`)."""
-    return {key: panel_definition(row["size"], row.get("title"))
-            for key, row in _style_size("panel.skin_block_cards").items() if row["file"] == file}
+    definitions = {}
+    for key, row in _style_size("panel.skin_block_cards").items():
+        if row["file"] != file:
+            continue
+        if row.get("framed"):
+            definition = framed_definition(row["size"], title=row.get("title"))
+            definition["ignoreMousePresses"] = True
+        else:
+            definition = panel_definition(row["size"], row.get("title"))
+        definitions[key] = definition
+    return definitions
 
 
 def page_title_definition(title):

@@ -875,7 +875,7 @@ struct PluginInstance
         {
             return (! inst.choiceListOpen.load (std::memory_order_acquire) && inst.nativeModBoard.layout() == 2)
                 || inst.screenListRequested.load (std::memory_order_acquire)
-                || (inst.choiceListKeepsLfoEditor.load (std::memory_order_acquire) && inst.choiceListHeld());
+                || (inst.choiceListKeepsEditor.load (std::memory_order_acquire) && inst.choiceListHeld());
         }
         bool nativeScreenListRequested() const noexcept override { return inst.screenListRequested.load (std::memory_order_acquire); }
         void clearNativeScreenListRequested() noexcept override { inst.screenListRequested.store (false, std::memory_order_release); }
@@ -2007,7 +2007,7 @@ struct PluginInstance
     std::atomic<int> choiceDiagCloseReason { kCloseNone };
     std::mutex choiceDiagMutex;
     char choiceDiagTitle[32] = {};                           // the title of the last choiceItems (the mutex)
-    std::atomic<bool> choiceListKeepsLfoEditor { false };   // the editor consumes a leaf while the host popup covers the page
+    std::atomic<bool> choiceListKeepsEditor { false };   // the editor consumes a leaf while the host popup covers the page
     std::atomic<bool> nativeLfoRetireDue { false };   // the LFO page withdrew its state while a list was up or requested: nativeLfoPoll withdraws it once none is
     std::atomic<bool> nativeFilterRetireDue { false };   // the Filter page withdrew its state while a list was up or requested: nativeFilterPoll withdraws it once none is
     /** A choice list is open, or its opener was written a moment ago (the display thread has not taken it yet): the state of the page that is covered by the panel must stay. */
@@ -2255,9 +2255,9 @@ struct PluginInstance
         if (cell.kind == n::Snap)
             return (static_cast<int> (std::lround (plain)) & 4096) != 0 ? 1.0f : 0.0f;
         if (cell.kind == n::SnapRoot)
-            return static_cast<float> (std::clamp (cell.id, 0, 11)) / 11.0f;
+            return static_cast<float> (std::clamp (cell.source, 0, 11)) / 11.0f;
         if (cell.kind == n::SnapScale)
-            return static_cast<float> (std::clamp (cell.id, 0, n::snap::kScales - 1)) / static_cast<float> (n::snap::kScales - 1);
+            return static_cast<float> (std::clamp (cell.source, 0, n::snap::kScales - 1)) / static_cast<float> (n::snap::kScales - 1);
         return qReadNorm (cell.target);
     }
 
@@ -4992,9 +4992,9 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
                         else if (cell.kind == n::Snap)
                             synthyboy_mpc::putBounded (buf, kCap, inst->oscDetailValue (handle, cell) > 0.5f ? "On" : "Off");
                         else if (cell.kind == n::SnapRoot)
-                            synthyboy_mpc::putBounded (buf, kCap, n::snap::kRootNames[std::clamp (cell.id, 0, 11)]);
+                            synthyboy_mpc::putBounded (buf, kCap, n::snap::kRootNames[std::clamp (cell.source, 0, 11)]);
                         else if (cell.kind == n::SnapScale)
-                            synthyboy_mpc::putBounded (buf, kCap, n::snap::kScaleNames[std::clamp (cell.id, 0, n::snap::kScales - 1)]);
+                            synthyboy_mpc::putBounded (buf, kCap, n::snap::kScaleNames[std::clamp (cell.source, 0, n::snap::kScales - 1)]);
                         else if (info.numChoices > 0 && info.choices != nullptr)
                         {
                             const int choice = std::clamp (static_cast<int> (std::lround (plain - info.min)), 0, info.numChoices - 1);
@@ -6971,7 +6971,10 @@ static void setInternalParameter(AEffect* e, VstInt32 index, float parameter)
                             return;
                         inst->choiceDiagWrites.fetch_add (1, std::memory_order_relaxed);
                         inst->choiceDiagWriteSlot.store (slot, std::memory_order_relaxed);
-                        inst->choiceListKeepsLfoEditor.store (nativeui::isLfoPickOffset (handle - inst->nativeUiBase()), std::memory_order_release);
+                        const bool setup = offset >= nativeui::kChoiceListSetup
+                            && offset < nativeui::kChoiceListSetup + nativeui::kChoiceListSetupSlots;
+                        const bool keepsEditor = setup || nativeui::isLfoPickOffset (handle - inst->nativeUiBase());
+                        inst->choiceListKeepsEditor.store (keepsEditor, std::memory_order_release);
                         inst->choiceListRequestedAtMs.store (PluginInstance::steadyMs(), std::memory_order_release);
                         inst->choiceSession->post (slot);
                     }
@@ -7896,7 +7899,7 @@ bool PluginInstance::choiceItems (int hostIndex, nativeui::choicelist::Items& it
             {
                 for (int i = 0; i < 12; ++i)
                     items.add (n::snap::kRootNames[i], static_cast<float> (i) / 11.0f);
-                current = std::clamp (cell.id, 0, 11);
+                current = std::clamp (cell.source, 0, 11);
                 title ("ROOT");
                 return true;
             }
@@ -7904,7 +7907,7 @@ bool PluginInstance::choiceItems (int hostIndex, nativeui::choicelist::Items& it
             {
                 for (int i = 0; i < n::snap::kScales; ++i)
                     items.add (n::snap::kScaleNames[i], static_cast<float> (i) / static_cast<float> (n::snap::kScales - 1));
-                current = std::clamp (cell.id, 0, n::snap::kScales - 1);
+                current = std::clamp (cell.source, 0, n::snap::kScales - 1);
                 title ("SCALE");
                 return true;
             }

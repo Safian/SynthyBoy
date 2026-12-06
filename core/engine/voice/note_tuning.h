@@ -21,14 +21,9 @@ namespace synth
 /** `master.scale.*`: the notes of the scale (semitones above the key) of every scale type 1 .. 19, in the order of the choice list. */
 inline int conformKey (int key, int rootKey, int scaleType) noexcept
 {
-    // 12-bit pitch-class masks for scaleType 0 .. 19 (exact bitmask equivalent of kSteps/kLen).
-    static constexpr uint16_t kScaleMask[20] = {
-        0xfffu, 0xab5u, 0x5adu, 0x9adu, 0xaadu, 0x6adu, 0x5abu, 0xad5u, 0x6b5u, 0x56bu,
-        0x295u, 0x4a9u, 0x4e9u, 0x555u, 0x6dbu, 0xb6du, 0x5b3u, 0x9cdu, 0x9b3u, 0x18du
-    };
-    if (scaleType <= 0 || scaleType > 19)
+    if (scaleType <= 0 || scaleType >= static_cast<int> (tuning::kScalePitchMasks.size()))
         return key;
-    const uint16_t mask = kScaleMask[scaleType];
+    const uint16_t mask = tuning::kScalePitchMasks[static_cast<size_t> (scaleType)];
     auto inScale = [mask, rootKey] (int k) noexcept
     {
         const int pc = ((k - rootKey) % 12 + 12) % 12;

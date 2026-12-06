@@ -324,7 +324,7 @@ constexpr Rect kTune { 12, 226, 324, 168 };                 // TUNE panel: capti
 constexpr Rect kTuneOct { 26, 254, 138, 60 };
 constexpr Rect kFrame { 1060, 100, 196, 76 }, kScan { 1060, 100, 196, 76 }, kMap { 1060, 190, 196, 56 };   // the position dial with its value at its side; MAP
 constexpr Rect kTrackOther { 1060, 338, 196, 40 };
-constexpr Rect kSetup { 1031, 8, 83, 40 }, kOptions = kSetup, kDetail {};   // SETUP in oscHeaderAbc before Route
+constexpr Rect kSetup { 1031, 8, 83, 40 };   // SETUP in oscHeaderAbc before Route
 /** The block in the bottom row (col 0..3: UNISON, PHASE/RAND, WARP 1, WARP 2). */
 constexpr Rect blockAt (int col) noexcept { return { kBlockX[col], kRows.y, kBlockW[col], kBlockH }; }
 /** Compatibility overload mapping the old 2x2 (col, row) to the single 4-block row (0..3). */
@@ -364,7 +364,7 @@ constexpr Rect extraRect (int kindIndex, int which) noexcept   // kindIndex: Kin
         case ExLenRand: return gran ? tripleOf (blockAt (3), 0) : Rect {};
         case ExPanRand: return gran ? tripleOf (blockAt (3), 1) : Rect {};
         case ExLvlRand: return gran ? tripleOf (blockAt (3), 2) : Rect {};
-        case ExOptions: return kOptions;
+        case ExOptions: return kSetup;
         case ExMono: return sub ? blockAt (0) : Rect {};
         default: return {};
     }
@@ -496,9 +496,9 @@ inline FullLayout layoutFull (const Rect& rect, const FullState& s, const bool* 
     if (column)
     {
         const int x = L.top.x, y = L.top.y, right = L.top.right() - 286;
-        // the cells of the header (skin: oscHeaderAbc): content row 40 px at y + 8, TYPE 220, SOURCE 580, OPTIONS 83, DETAIL 76, ROUTE 150, 8 px gaps
+        // The ABC header combines the source and type display in one selector, followed by SETUP and ROUTE.
         L.tSelector = { x + 131, y + 8, 220, 40 };
-        L.tSource = page ? Rect { x + 359, y + 8, 580, 40 } : Rect { x + 359, y + 8, 755, 40 };
+        L.tSource = page ? Rect { x + 131, y + 8, 892, 40 } : Rect { x + 359, y + 8, 755, 40 };
         if (page)
         {
             // the right column and the bottom row (abcpage): position dial + MAP in the right column, PHASE / RAND in block 1 of the bottom row

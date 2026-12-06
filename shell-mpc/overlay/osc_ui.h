@@ -150,7 +150,7 @@ class OscUi
 public:
     // ---- the pages (UiStack ids)
     static constexpr int kElementOsc = 1;                                     // the page of an Osc tab
-    enum Page { kPageGrain = 11, kPageEnvelope = 12, kPageMods = 14, kPageList = 15, kPageSetup = 23, kPageUnison = kPageSetup };   // 16 .. 22: the detail pages of osc_spec_page.h (oscspec::PageId)
+    enum Page { kPageGrain = 11, kPageEnvelope = 12, kPageMods = 14, kPageList = 15, kPageSetup = 23 };   // 16 .. 22: the detail pages of osc_spec_page.h (oscspec::PageId)
 
     // ---- the id spaces of the controls (a Change comes out with the id the owner gave)
     enum Id : int
@@ -1001,6 +1001,29 @@ public:
         if (field == n::kBack) return { n::kBackX, kTabY + n::kBackY, n::kBackW, n::kBackH };
         if (field == n::kLoad) return { n::kLoadX, kTabY + n::kLoadY, n::kLoadW, n::kLoadH };
         if (field >= n::kRootLoad) return loadRect_;
+        if (pageTop_ == kPageSetup && field < n::kCells)
+        {
+            constexpr ui::Rect cells[] {
+                { 30, 120, 125, 56 }, { 165, 120, 196, 56 }, { 371, 120, 88, 56 }, { 470, 120, 125, 56 },
+                { 30, 246, 140, 56 }, { 184, 246, 104, 56 }, { 352, 246, 96, 56 }, { 462, 246, 104, 56 },
+                { 30, 382, 104, 56 }, { 140, 382, 104, 56 }, { 252, 382, 104, 56 }, { 362, 382, 104, 56 },
+                { 474, 382, 80, 56 }, { 558, 382, 80, 56 }, { 30, 526, 125, 56 }, { 165, 526, 196, 56 },
+                { 371, 526, 112, 56 }, { 493, 526, 120, 56 }, { 676, 142, 140, 56 }, { 832, 142, 125, 56 },
+                { 972, 142, 125, 56 }, { 676, 252, 196, 56 }, { 890, 252, 222, 56 }, { 676, 368, 125, 56 },
+                { 816, 368, 125, 56 }, { 956, 368, 140, 56 }, { 676, 490, 125, 56 }, { 816, 490, 125, 56 },
+                { 956, 490, 125, 56 }, { 676, 490, 125, 56 }, { 816, 490, 125, 56 }, { 418, 420, 120, 40 },
+            };
+            static_assert (std::size (cells) == n::kCells);
+            ui::Rect bounds = cells[field];
+            if (field == 6 && typeRaw_ != synthyboy::kOscTypeWavetable)
+            {
+                bounds.x = 30;
+                if (typeRaw_ == synthyboy::kOscTypeSub)
+                    bounds.y = 116;
+            }
+            bounds.y += kTabY;
+            return bounds;
+        }
         return nativeDetailCell (field % n::kCells);
     }
 
@@ -1163,11 +1186,6 @@ public:
             return false;
         const int kind = n::kind (nativeDetailState_.fields[field].kind);
         return kind == n::Uni || kind == n::Bi || kind == n::Number;
-    }
-
-    bool nativeDetailPower (int) const noexcept
-    {
-        return false;
     }
 
     std::pair<int, int> nativeModTarget (int x, int y) const noexcept
@@ -1469,7 +1487,7 @@ private:
     {
         namespace t = nativeui::nativetext;
         namespace n = nativeui::oscdetail;
-        const bool detailUp = nativeDetail_ >= n::Plain;
+        const bool detailUp = nativeDetail_ >= n::Setup;
         v.setNativeText (t::OscDetailTitle, detailUp ? nativeDetailTitle_ : "");
         for (int b = 0; b < static_cast<int> (nativeDetailBlocks_.size()); ++b)
         {
@@ -2114,8 +2132,6 @@ private:
         pageLoaded_ = pageTop_;
         detailPreset_ = nullptr;
         nDetailGroups_ = 0;
-        const oscmodel::Kind kind = kindOfRaw (typeRaw_);
-        const bool wt = kind == oscmodel::Kind::Wavetable;
         switch (pageTop_)
         {
             case kPageSetup: bindSetup (inst); break;
@@ -2232,6 +2248,12 @@ private:
             const int i = indexOfKey (prefix_ + suffix);
             return i >= 0 ? static_cast<double> (v.param (i)) : def;
         };
+        setupCtx_.pitchMode = static_cast<int> (std::lround (pval ("pitch_mode")));
+        setupCtx_.ratioSource = static_cast<int> (std::lround (pval ("ratio_src")));
+        setupCtx_.phaseMemory = static_cast<int> (std::lround (pval ("phase_memory")));
+        setupCtx_.snap = static_cast<int> (std::lround (pval ("transpose_snap")));
+        setupCtx_.stack = static_cast<int> (std::lround (pval ("unison.stack")));
+        setupCtx_.law = static_cast<int> (std::lround (pval ("unison.law")));
         setupCtx_.pitchTrack = pval ("pitch_track", 1.0) >= 0.5;
         setupCtx_.sampleKeytrack = pval ("sample.keytrack", 1.0) >= 0.5;
         setupCtx_.sampleSliced = static_cast<int> (std::lround (pval ("sample.slice_mode", 0.0))) != 0;
@@ -2275,11 +2297,11 @@ private:
             { T::Dial, "unison.spread", "WIDTH" },
             { T::Dial, "unison.blend_shape", "SHAPE" },
             { T::Choice, "unison.law", "LAW" },
-            { T::Dial, "unison.frame_spread", "FRAME" },
-            { T::Dial, "unison.warp_spread", "WARP 1" },
-            { T::Dial, "unison.warp2_spread", "WARP 2" },
-            { T::Dial, "sample.start_spread", "START" },
-            { T::Dial, "sample.span_spread", "SPAN" },
+            { T::Dial, "frame_spread", "FRAME" },
+            { T::Dial, "warp.spread", "WARP 1" },
+            { T::Dial, "warp2.spread", "WARP 2" },
+            { T::Dial, "sample.uni_start", "START" },
+            { T::Dial, "sample.uni_span", "SPAN" },
             { T::Inert, "", "DONE" },
         };
         for (int i = 0; i < 32; ++i)
@@ -2290,30 +2312,23 @@ private:
 
     bool setupSlotVisible (int slot, int& snapRootOut, int& snapScaleOut) const noexcept
     {
-        auto pval = [&] (int s) -> double
-        {
-            const auto* it = item (kSetup + s);
-            if (it == nullptr || it->param < 0) return 0.0;
-            const auto& pi = info (it->param);
-            return static_cast<double> (synthyboy::fromNormalised (pi, static_cast<float> (it->cell.value)));
-        };
         const bool wave = typeRaw_ == synthyboy::kOscTypeWavetable;
         const bool sub = typeRaw_ == synthyboy::kOscTypeSub;
         const bool sample = typeRaw_ == synthyboy::kOscTypeSample;
         const bool multi = typeRaw_ == synthyboy::kOscTypeMultisample;
         const bool sgs = sample || typeRaw_ == synthyboy::kOscTypeGranular || typeRaw_ == synthyboy::kOscTypeSpectral;
-        const int pmode = static_cast<int> (std::lround (pval (0)));
-        const int ratioSrc = static_cast<int> (std::lround (pval (1)));
+        const int pmode = setupCtx_.pitchMode;
+        const int ratioSrc = setupCtx_.ratioSource;
         const bool hasRatio = wave && pmode == 2;
         const bool externalRatio = hasRatio && ratioSrc != 0;
         const bool tracking = setupCtx_.pitchTrack;
         const bool fileTracks = tracking && (multi || setupCtx_.sampleKeytrack);
-        const int mem = static_cast<int> (std::lround (pval (4)));
-        const int stackStyle = static_cast<int> (std::lround (pval (21)));
-        const int law = static_cast<int> (std::lround (pval (25)));
+        const int mem = setupCtx_.phaseMemory;
+        const int stackStyle = setupCtx_.stack;
+        const int law = setupCtx_.law;
         const int voices = setupCtx_.unisonVoices;
         const int oscIdx = std::clamp (sel_ - 1, 0, playosc::kInstances - 1);
-        const int snapRaw = static_cast<int> (std::lround (pval (16)));
+        const int snapRaw = setupCtx_.snap;
         const uint16_t snapMask = static_cast<uint16_t> (snapRaw & 0xfff);
         const bool snapNote = (snapRaw & 4096) != 0;
         snapRootOut = snapRoot_[oscIdx];
@@ -2327,7 +2342,7 @@ private:
             case 2: return ! sub && (wave ? (tracking && ! externalRatio) : (! fileTracks && ! (sample && setupCtx_.sampleSliced)));
             case 3: return wave && ! tracking && ! externalRatio;
             case 4: return wave;
-            case 5: return wave && mem == 0;
+            case 5: return wave && mem == 0 && ! setupCtx_.masterPhaseLegato;
             case 6: return true;
             case 7: return wave && multiFrame_;
             case 8: case 9: case 10: case 11: return ! sub;
@@ -2406,14 +2421,15 @@ private:
                 state.fields[i] = { it->param, snapRoot, n::SnapRoot };
             else if (i == 15)
                 state.fields[i] = { it->param, snapScale, n::SnapScale };
-            else if (i == 5 && setupCtx_.masterPhaseLegato)
-                state.fields[i] = { it->param, it->id, n::Number };
             else if (it->param >= 0)
-                state.fields[i] = { it->param, it->id, nativeDetailKind (*it, info (it->param)) };
-            state.labels[i] = it->label;
+                state.fields[i] = { it->param, it->id, it->type == T::Choice ? n::Choice : nativeDetailKind (*it, info (it->param)) };
+            state.labels[i] = it->cell.label;
         }
         if (typeRaw_ == synthyboy::kOscTypeWavetable && snapScale == n::snap::Custom && snapCustomOpen_)
+        {
             maskItem_ = const_cast<Item*> (item (kSetup + 32));
+            maskArea_ = { 52, kTabY + 474, 474, 120 };
+        }
         else
             snapCustomOpen_ = false;
         return state;
@@ -3846,6 +3862,7 @@ private:
         bool sampleKeytrack = true;
         bool sampleSliced = false;
         int unisonVoices = 1;
+        int pitchMode = 0, ratioSource = 0, phaseMemory = 0, snap = 0, stack = 0, law = 0;
         bool warp1On = false;
         bool warp2On = false;
         bool masterPhaseLegato = false;

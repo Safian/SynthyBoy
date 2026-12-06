@@ -375,7 +375,7 @@ def radio_row_definition(row, *, hit_height=None):
         on, off = (TRANSPARENT_HIT, TRANSPARENT_HIT) if hit_height else (pictures["on"][0], pictures["off"][0])
         parts.append(button(text, (index * pitch, 0, width, hit_height or height), on, off, index, count))
     return {"version": 2, "actions": action_button_actions(), "backgroundData": {"version": 1, "focussed": dict(clear), "unfocussed": dict(clear)},
-            "ignoreMousePresses": False, "disableCoarseDataWheel": False, "componentsData": parts}
+            "ignoreMousePresses": row.get("pass_through", False), "disableCoarseDataWheel": False, "componentsData": parts}
 
 
 def radio_rows(skins_dir, file):

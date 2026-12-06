@@ -4,6 +4,7 @@
 #pragma once
 
 #include "native_fx_cells.h"
+#include "synthyboy/tuning.h"
 
 #include <string_view>
 
@@ -45,8 +46,10 @@ namespace snap
 enum Scale { Off = 0, Major = 1, NaturalMinor = 2, MajorPentatonic = 3, MinorPentatonic = 4, Custom = 5, kScales = 6 };
 constexpr const char* kScaleNames[kScales] = { "Off", "Major", "Natural minor", "Major pentatonic", "Minor pentatonic", "Custom" };
 constexpr const char* kRootNames[12] = { "C", "Db", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B" };
-// 12-bit pitch-class masks matching core/engine/voice/note_tuning.h kScaleMask (Off=0, Major=1, NaturalMinor=2, MajorPentatonic=10, MinorPentatonic=11).
-constexpr uint16_t kPresetMasks[5] = { 0x000u, 0xab5u, 0x5adu, 0x295u, 0x4a9u };
+constexpr uint16_t kPresetMasks[] {
+    0, synthyboy::tuning::kScalePitchMasks[1], synthyboy::tuning::kScalePitchMasks[2],
+    synthyboy::tuning::kScalePitchMasks[10], synthyboy::tuning::kScalePitchMasks[11]
+};
 
 constexpr uint16_t rotateMask (uint16_t mask, int root) noexcept
 {
