@@ -1106,7 +1106,7 @@ TEST (voice_every_added_area_has_an_audible_probe)
         { "key_scale", { { "master.scale.type", 1 } }, "master.scale.mode", 1, 0, 61 },
         { "tuning", {}, "master.tuning.a4", 440, 432, 69 },
         { "mpe_bend_range", { { "master.mpe.on", 1 } }, "master.mpe.bend_range", 2, 48, -2 },
-        { "mpe_routing", { { "master.mpe.xyz_macro", 1 }, { "mod01.source", srcChoice ("macro1") }, { "mod01.destination", dstChoice ("osc1.level") }, { "mod01.amount", -80 } }, "master.mpe.xyz_macro", 0, 2, -3 },
+        { "mpe_routing", { { "master.mpe.on", 1 }, { "mod01.source", srcChoice ("macro1") }, { "mod01.destination", dstChoice ("osc1.level") }, { "mod01.amount", -80 } }, "master.mpe.xyz_macro", 0, 2, -3 },
         { "poly_legato", { { "env1.attack", 1000 } }, "master.poly_legato", 0, 1, -4 },
         { "env_beats", { { "env1.attack_beats", 0.5f }, { "env1.attack", 2 } }, "env1.units", 0, 1, 69 },
         { "lfo_options", { { "mod01.source", srcChoice ("lfo1") }, { "mod01.destination", dstChoice ("osc1.pan") }, { "mod01.amount", 50 }, { "lfo1.shape", 2 }, { "lfo1.rate", 2 } }, "lfo1.direction", 0, 1, 69 },
