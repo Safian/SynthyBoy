@@ -669,7 +669,7 @@
         "oscNativeSetting_dial_uni_107x128": {"file": "defs_osc.json", "polarity": "UniPolar", "knob": [2, 44, 40, 40], "name": [48, 42, 59, 20], "value": [48, 64, 59, 22]},
         "oscSetupUnisonDial_uni": {"file": "defs_osc.json", "polarity": "UniPolar", "knob": [2, 4, {"ref": "osc.dial.diameter"}, {"ref": "osc.dial.diameter"}], "name": [86, 18, 94, 22], "value": [86, 42, 94, 28]},
         "oscSetupUnisonDial_bi": {"file": "defs_osc.json", "polarity": "BiPolar", "knob": [2, 4, {"ref": "osc.dial.diameter"}, {"ref": "osc.dial.diameter"}], "name": [86, 18, 94, 22], "value": [86, 42, 94, 28]},
-        "oscSetupDial_uni_104": {"file": "defs_osc.json", "polarity": "UniPolar", "knob": [2, 8, 40, 40], "name": [48, 6, 56, 20], "value": [48, 28, 56, 22]}
+        "oscSetupZoneDial": {"file": "defs_osc.json", "polarity": "UniPolar", "knob": [14, 25, {"ref": "osc.dial.diameter"}, {"ref": "osc.dial.diameter"}], "name": [0, 0, 104, 22], "value": [0, 102, 104, 24]}
     },
     "selector.skin_list_variants": {
         "field": {"picture": "face", "height": 56, "button": {"name": "list open", "handle": "ListOpen"},
@@ -820,10 +820,10 @@
         "oscSetupPanel_pitch": {"file": "defs_osc.json", "framed": true, "size": [632, 94], "title": "PITCH"},
         "oscSetupPanel_phase": {"file": "defs_osc.json", "framed": true, "size": [310, 94], "title": "PHASE"},
         "oscSetupPanel_osc": {"file": "defs_osc.json", "framed": true, "size": [310, 94], "title": "OSCILLATOR"},
-        "oscSetupPanel_zones": {"file": "defs_osc.json", "framed": true, "size": [632, 100], "title": "KEY & VELOCITY ZONES"},
-        "oscSetupPanel_snap": {"file": "defs_osc.json", "framed": true, "size": [632, 224], "title": "TRANSPOSE SNAP"},
-        "oscSetupPanel_unison": {"file": "defs_osc.json", "framed": true, "size": [606, 380], "title": "UNISON"},
-        "oscSetupPanel_spread": {"file": "defs_osc.json", "framed": true, "size": [606, 150], "title": "VOICE SPREAD"},
+        "oscSetupPanel_zones": {"file": "defs_osc.json", "framed": true, "size": [632, 174], "title": "KEY & VELOCITY ZONES"},
+        "oscSetupPanel_snap": {"file": "defs_osc.json", "framed": true, "size": [612, 224], "title": "TRANSPOSE SNAP"},
+        "oscSetupPanel_unison": {"file": "defs_osc.json", "framed": true, "size": [612, 308], "title": "UNISON"},
+        "oscSetupPanel_spread": {"file": "defs_osc.json", "framed": true, "size": [632, 150], "title": "VOICE SPREAD"},
         "drawNativeBlock_396x328": {"file": "defs_play.json", "size": [396, 328]}
     },
     "panel.page_title": {"rect": [8, 8, 1264, 40]},

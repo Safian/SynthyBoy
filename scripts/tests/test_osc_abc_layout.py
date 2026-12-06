@@ -333,6 +333,30 @@ class OscAbcLayoutTests(unittest.TestCase):
         for name in ("Root", "Scale", "SNAP NOTE"):
             _, top, _, height = _bounds(setup[name])
             self.assertLessEqual(top + height, py)
+        self.assertGreaterEqual(px, 640)
+        self.assertEqual(y + h, 616)
+        zx, zy, zw, zh = _bounds(setup["Panel Zones"])
+        previous_right = zx
+        row = None
+        for name in ("Key Low", "Key High", "Vel Low", "Vel High"):
+            zone = setup[name]
+            dx, dy, dw, dh = _bounds(zone)
+            self.assertGreaterEqual(dx, previous_right)
+            self.assertTrue(zy < dy < dy + dh <= zy + zh)
+            row = (dy, dh) if row is None else row
+            self.assertEqual((dy, dh), row)
+            previous_right = dx + dw
+            dial, title, value = self.defs[zone["componentData"]["type"]]["componentsData"]
+            _, knob_y, knob_w, knob_h = _bounds(dial)
+            self.assertEqual((knob_w, knob_h), (76, 76))
+            self.assertLessEqual(_bounds(title)[1] + _bounds(title)[3], knob_y)
+            self.assertLessEqual(knob_y + knob_h, _bounds(value)[1])
+        fold, warp = (_bounds(setup[name]) for name in ("FOLD", "WARP"))
+        self.assertGreaterEqual(fold[0], previous_right)
+        self.assertEqual((fold[0], fold[2]), (warp[0], warp[2]))
+        self.assertLessEqual(fold[1] + fold[3], warp[1])
+        self.assertLessEqual(warp[0] + warp[2], zx + zw)
+        self.assertLessEqual(warp[1] + warp[3], zy + zh)
         self.assertNotIn("Edit notes", setup)
         for name in control_names:
             self.assertGreaterEqual(_bounds(setup[name])[3], 40, name)
@@ -357,7 +381,7 @@ class OscAbcLayoutTests(unittest.TestCase):
             self.assertLessEqual(_bounds(value)[0] + _bounds(value)[2], _bounds(entry)[2])
         spread = [entry for name, entry in setup.items() if name.startswith("Panel Spread ")]
         self.assertEqual(len(spread), 4)
-        self.assertEqual({_bounds(card) for card in spread}, {(660, 466, 606, 150)})
+        self.assertEqual({_bounds(card) for card in spread}, {(14, 466, 632, 150)})
         self.assertEqual({card["componentData"]["type"] for card in spread}, {"oscSetupPanel_spread"})
         fields = ("Frame", "Warp 1", "Warp 2", "Start")
         handles = [setup[name]["bounds"]["additionalInvalidatingHandles"][0].split("/")[-1] for name in fields]
