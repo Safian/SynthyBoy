@@ -202,7 +202,7 @@ def wave_view_slot():
     """The 56 px slot of the wave view radio group (`osc.wave_view`: oscmodel::abcpage::waveViewSlot, inside the bottom right corner of the display, WAVE_VIEW_INSET px from its frame): (x, y, w, h)."""
     from components.style import size
     row = size("button.skin_radio_rows")["oscWaveViewButtons"]
-    width = len(row["texts"]) * row["size"][0] + (len(row["texts"]) - 1) * size("button.skin_radio_row")["gap"]
+    width = len(row["texts"]) * row["size"][0]
     x, y, w, h = WAVE_VIEW_DISPLAY
     height = row["hit_twin"]["height"]
     return (x + w - WAVE_VIEW_INSET - width, y + h - WAVE_VIEW_INSET - height, width, height)

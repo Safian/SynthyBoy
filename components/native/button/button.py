@@ -382,11 +382,44 @@ def label_cells(skins_dir, file):
     return {key: label_cell_definition(row["variant"], skins_dir) for key, row in _style_size("button.skin_label_cells").items() if row["file"] == file}
 
 
+def joined_radio_pictures(row, icons):
+    """Two icon segments share one rounded button frame and a centre rule."""
+    if len(icons) != 2 or not all(icons):
+        raise ValueError("A joined radio needs two icons")
+    width, height = row["size"]
+    art = _style_size("button.art")
+    scale = art["scale"]
+    metrics = _style_size(f"button.size.{height}")
+    size = (2 * width * scale, height * scale)
+    radius = metrics["radius"] * scale
+    frame = art["outline"] * scale
+    base, _ = shaded_box(size, radius=radius, frame=frame)
+    selected, _ = shaded_box(size, radius=radius, frame=frame, active=True)
+    plates = [face.resize((2 * width, height), Image.Resampling.LANCZOS) for face in (base, selected)]
+    items = []
+    for index, (label, icon) in enumerate(zip(row["texts"], icons)):
+        x = index * width
+        images = {}
+        for active, plate in enumerate(plates):
+            face = plate.crop((x, 0, x + width, height))
+            if index:
+                ImageDraw.Draw(face).line((0, art["outline"], 0, height - 1 - art["outline"]),
+                                          fill=_style_color("button.border"), width=art["outline"])
+            colour = _style_color("radio.active.text") if active else _style_color("text.icon")
+            face.alpha_composite(action_art(icon=icon, width=width, height=height, colour=colour, look="ghost"))
+            state = "on" if active else "off"
+            images[state] = (f"btn_radio_joined_{icon}_{width}x{height}_{state}.png", face)
+        items.append((label, images))
+    return items
+
+
 def radio_row_pictures(row):
     """Pairs each native button label with its art, optionally using an icon for the face."""
     icons = row.get("icons", [None] * len(row["texts"]))
     if len(icons) != len(row["texts"]):
         raise ValueError("Radio row needs one icon per label")
+    if row.get("joined"):
+        return joined_radio_pictures(row, icons)
     return [(label, action_pictures({"variant": "radio", "text": label, "size": row["size"], "icon": icon}))
             for label, icon in zip(row["texts"], icons)]
 
@@ -397,9 +430,11 @@ def radio_row_definition(row, *, hit_height=None):
     transparent hit picture (a tap on the column under a radio button selects it)."""
     clear = {"version": 1, "colour": "0", "image": ""}
     width, height = row["size"]
-    pitch, count = width + _style_size("button.skin_radio_row")["gap"], len(row["texts"])
+    gap = 0 if row.get("joined") else _style_size("button.skin_radio_row")["gap"]
+    pictures_by_option = radio_row_pictures(row)
+    pitch, count = width + gap, len(pictures_by_option)
     parts = []
-    for index, (text, pictures) in enumerate(radio_row_pictures(row)):
+    for index, (text, pictures) in enumerate(pictures_by_option):
         on, off = (TRANSPARENT_HIT, TRANSPARENT_HIT) if hit_height else (pictures["on"][0], pictures["off"][0])
         parts.append(button(text, (index * pitch, 0, width, hit_height or height), on, off, index, count))
     return {"version": 2, "actions": action_button_actions(), "backgroundData": {"version": 1, "focussed": dict(clear), "unfocussed": dict(clear)},
@@ -511,13 +546,14 @@ def catalog_sections(entry):
 def render_radio_sample(row):
     """Show the two states of an icon radio row using the package faces."""
     items = radio_row_pictures(row)
-    width, height = row["size"]
+    width, height = items[0][1]["on"][1].size
     gap = _style_size("button.skin_radio_row")["gap"]
-    sample = Image.new("RGBA", (len(items) * (width + gap) - gap, len(items) * (height + gap) - gap))
+    pitch = width if row.get("joined") else width + gap
+    sample = Image.new("RGBA", ((len(items) - 1) * pitch + width, len(items) * (height + gap) - gap))
     for active in range(len(items)):
         for index, (_, pictures) in enumerate(items):
             face = pictures["on" if index == active else "off"][1]
-            sample.alpha_composite(face, (index * (width + gap), active * (height + gap)))
+            sample.alpha_composite(face, (index * pitch, active * (height + gap)))
     return sample
 
 

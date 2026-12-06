@@ -301,14 +301,14 @@ using NativeCells = std::array<Rect, kNativePanelCells>;
 namespace abcpage
 {
 constexpr Rect kLeft { 12, 64, 324, 330 }, kDisplay { 352, 66, 680, 326 }, kRows { 12, 406, 1256, 206 }, kRight { 1048, 64, 220, 330 };
-/** The wave view radio group of the wavetable display (skin: oscWaveViewButtons, hit twin oscWaveViewHit; `osc.wave_view` in components/sizes.json): two 76 x 32 faces (2D, STACK) 6 px apart, their 56 px touch slot
+/** The wave view radio group of the wavetable display (skin: oscWaveViewButtons, hit twin oscWaveViewHit; `osc.wave_view` in components/sizes.json): two adjacent 79 x 32 segments (2D, STACK) in one face, their 56 px touch slot
     inside the bottom right corner of the display, kWaveViewInset px from its frame so the frame line runs unbroken past the group. The plugin's picture keeps out of the faces (OscPageUi::draw shortens the plot area to the faces'
     top and cuts only the two faces out of the ground). */
-constexpr int kWaveViewFaceW = 76, kWaveViewFaceH = 32, kWaveViewGap = 6, kWaveViewSlotH = 56, kWaveViews = 2, kWaveViewInset = 12;
+constexpr int kWaveViewFaceW = 79, kWaveViewFaceH = 32, kWaveViewSlotH = 56, kWaveViews = 2, kWaveViewInset = 12;
 constexpr Rect waveViewSlot (const Rect& display) noexcept
 {
-    return { display.right() - kWaveViewInset - (kWaveViews * kWaveViewFaceW + (kWaveViews - 1) * kWaveViewGap), display.bottom() - kWaveViewInset - kWaveViewSlotH,
-             kWaveViews * kWaveViewFaceW + (kWaveViews - 1) * kWaveViewGap, kWaveViewSlotH };
+    return { display.right() - kWaveViewInset - kWaveViews * kWaveViewFaceW, display.bottom() - kWaveViewInset - kWaveViewSlotH,
+             kWaveViews * kWaveViewFaceW, kWaveViewSlotH };
 }
 /** The two faces of the group (the bottom of the slot): the only part of the display the host paints itself. */
 constexpr Rect waveViewFaces (const Rect& display) noexcept
