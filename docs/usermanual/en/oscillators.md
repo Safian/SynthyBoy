@@ -12,7 +12,7 @@ Four identical oscillators (Osc A to D; Osc 1 to Osc 4 in host automation lists)
 
 <!-- /numbered-control-links -->
 
-The source selector in the header opens the browser for the oscillator type and its sound.
+The header has a single picker for the oscillator type and its sound. It opens near the current source. Use the back arrow to go up to the type list, then choose a type and a wavetable, file, instrument or built-in waveform.
 
 | Header name | Type | Details |
 | :--- | :--- | :--- |
@@ -23,17 +23,17 @@ The source selector in the header opens the browser for the oscillator type and 
 | SPEC | Spectral | [SPEC](#spec-spectral) |
 | SUB | Built-in waveform | [Sub](#sub-the-sub-type) |
 
-The header shows the oscillator name, power, source selector, SETUP and route. An oscillator that is off keeps showing the picture of its content, dimmed, with a small **OFF** tag.
+The header shows the oscillator name, power, source selector, SETUP and route. An oscillator that is off keeps showing a dimmed picture of its content.
 
 - **Source selector.**
-  - WAVE: a built-in wavetable (Sine, Saw, Square, Triangle, Pulse 25%, Saw to Square, Sine to Saw, Harmonic Series, Odd Harmonics, Formant Sweep, FM Sweep, PWM Sweep, Bell Partials, Preset table, Saw Down) or the title of a table from a file. Tap the field to open the **wavetable browser** (categories, their tables, the current one marked); a tap loads a table and you hear it at once while the popup stays open. The assigned Q-Link steps through the built-in tables, or through the tables of the category for a file table.
+  - WAVE: a built-in wavetable (Sine, Saw, Square, Triangle, Pulse 25%, Saw to Square, Sine to Saw, Harmonic Series, Odd Harmonics, Formant Sweep, FM Sweep, PWM Sweep, Bell Partials, Preset table, Saw Down) or the title of a table from a file. Tap the field to open the **wavetable browser** (categories, their tables, the current one marked); a tap on a table loads it and closes the picker. The assigned Q-Link steps through the built-in tables, or through the tables of the category for a file table.
   - Other types: the loaded file or instrument. Tap the field to open the [content browser](#the-content-browser).
   - To add your own wavetables, copy WAV files into `SynthyBoy/Wavetables/<Category>/` on the SD card, a USB drive or the plugin's content folder (see [Factory content](../factory-content.md)).
 - **Route.** Chooses where the oscillator goes: F1 (Filter 1, the default), F2 (Filter 2), F12 (Filter 1+2), M (Effects), DIR (Direct Out), BAL (Filter blend) or OFF (None). Tap to open the list.
 
 **Display.** One cycle of what the oscillator produces now, including warp and unison (unison voices are thin lines around the main curve). A multi-frame wavetable has a toggle in the bottom-right corner with a centre divider: a single wave on the left for **2D** (one cycle) and three waves on the right for **STACK** (the frames layered with a vertical offset). The highlighted side is active. Sample, grain and spectral oscillators draw their own picture: the sample with its region and loop, the grains as bars, the spectrum.
 
-**Known issue in the MPC Remote Screen Viewer.** The oscillator waveform can be blank in the remote view. You can see the waveform on the MPC touchscreen. If your Key 61 has SSH access, the separate [local browser view](../../../tools/mpc-device/README.md#key-61-live-browser-view) also shows the waveform.
+**Known issue in the MPC Remote Screen Viewer.** The oscillator waveform can be blank in the remote view. The waveform remains visible on the MPC touchscreen when the display dims. If your Key 61 has SSH access, the separate [local browser view](../../../tools/mpc-device/README.md#key-61-live-browser-view) also shows the waveform.
 
 **Left column.** LEVEL (0 .. 100 percent, default 50) and PAN (-100 .. +100 percent, default 0) are shown here but edited in the [Mixer](mixer.md). Under TUNE:
 
@@ -123,7 +123,7 @@ The oscillator plays the spectrum of a sample or table and lets you filter and s
 
 ### The content browser
 
-The source of MULTI, SAMPLE, GRAIN and SPEC is a file. The browser opens as a popup drawer: the back arrow goes one folder up; folders come first, then files, sorted by name. The roots are SD CARD, USB drives and PLUGIN CONTENT, and it opens in the folder of the file loaded last. Only WAV and SFZ files are offered; an SFZ instrument must lie in its own folder with its samples below it. A tap on a file loads it at once and keeps the popup open. If loading fails, "LOAD FAILED" stays for four seconds.
+The source of MULTI, SAMPLE, GRAIN and SPEC is a file. The browser opens as a popup drawer: the back arrow goes one folder up; folders come first, then files, sorted by name. The roots are SD CARD, USB drives and PLUGIN CONTENT, and it opens in the folder of the file loaded last. Only WAV and SFZ files are offered; an SFZ instrument must lie in its own folder with its samples below it. A tap on a supported file loads it and closes the picker. If loading fails, "LOAD FAILED" stays for four seconds.
 
 ## Sub (the SUB type)
 
@@ -168,7 +168,7 @@ Choose **SUB** in the source browser of any oscillator. It plays one of six buil
 
 <!-- /numbered-control-links -->
 
-Open **SETUP** from the oscillator header. The page shows the controls that apply to the selected oscillator and its current settings.
+Open **SETUP** from the oscillator header for pitch, phase, zones, Transpose Snap and unison settings. Setup shows the controls that apply to the selected oscillator and its current settings. Tap **BACK** to return to the waveform.
 
 - **Pitch** selects how Coarse is interpreted. Ratio mode can use the base note or another oscillator as its reference. **Bend** enables pitch bend. **Fixed Pitch** appears when the wavetable oscillator runs at a fixed note.
 - **Phase** controls how a wavetable voice starts. **Memory** selects All Voices, Contiguous or Per Voice. **Legato** allows overlapping notes to inherit phase in All Voices mode. **Phase Leg** on the [Master page](master-and-voice.md) enables phase inheritance globally.
@@ -178,4 +178,3 @@ Open **SETUP** from the oscillator header. The page shows the controls that appl
 - **Unison** groups detune mode, range and curve, interval stack and repeat count, width, blend shape and voice law. The **Voice Spread** card appears when a spread control applies. Frame spread requires a multi-frame wavetable and at least two unison voices. Warp spread requires an active warp and at least three voices. Sample, Granular and Spectral show Start for playback randomization and add Span from two voices.
 
 See also: [Mixer](mixer.md) · [Filters](filters.md) · [Modulation](modulation.md) · [User manual](../README.md)
-</Content>

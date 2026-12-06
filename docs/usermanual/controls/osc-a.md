@@ -6,7 +6,7 @@
 
 ![Numbered Osc A controls](images/osc-a.jpg)
 
-MPC XL hardware capture · EMS Squelch Bass · AArch64 17f3e282dfeb
+MPC Key 61 hardware capture · Init · ARMv7 a4f6ee59c
 
 This photograph shows the Wavetable layout. Other oscillator types expose different controls.
 
@@ -16,92 +16,88 @@ This photograph shows the Wavetable layout. Other oscillator types expose differ
 
 ### Control 2
 
-**Type**. Chooses the synthesis type, which determines the available sources and controls.
+**Type and source**. Opens the shared picker. Use the back arrow to reach the type list, then choose a wavetable, sample, instrument or built-in waveform.
 
 ### Control 3
 
-**Source**. Opens the source picker for this oscillator. Choose a wavetable, sample, instrument or waveform as supported by the selected type.
+**Setup**. Opens Setup for the selected oscillator. The available pitch, phase, zone, Transpose Snap and unison settings depend on its type.
 
 ### Control 4
 
-**Options**. Opens the oscillator settings for pitch, note and velocity ranges, phase and unison behavior.
+**Route**. Chooses where the oscillator output goes, such as a filter, the effects path or Direct Out.
 
 ### Control 5
 
-**Detail**. Opens the Unison page for the selected oscillator.
+**Level**. Shows the oscillator output level. Adjust it in the Mixer.
 
 ### Control 6
 
-**Route**. Chooses where the oscillator output goes, such as a filter, the effects path or Direct Out.
+**Pan**. Shows the oscillator stereo position. Adjust it in the Mixer.
 
 ### Control 7
 
-**Level**. Shows the oscillator output level. Adjust it in the Mixer.
+**Frame**. Sets the base position within the wavetable.
 
 ### Control 8
 
-**Pan**. Shows the oscillator stereo position. Adjust it in the Mixer.
+**Map**. Opens the frame remapping and spectral morph controls.
 
 ### Control 9
 
-**Frame**. Sets the base position within the wavetable.
+**2D / Stack**. For a multi-frame wavetable, tap the single wave for one cycle or the three waves for stacked frames. The highlighted side is active. This control is not visible in the reference image.
 
 ### Control 10
 
-**Map**. Opens the frame remapping and spectral morph controls.
+**Track**. Lets the oscillator pitch follow played notes. When Track is off, the Fixed pitch option applies where supported.
 
 ### Control 11
 
-**Track**. Lets the oscillator pitch follow played notes. When Track is off, the Fixed pitch option applies where supported.
+**Octave**. Transposes this oscillator by octaves.
 
 ### Control 12
 
-**Octave**. Transposes this oscillator by octaves.
+**Semitone**. Sets the semitone part of the oscillator transposition.
 
 ### Control 13
 
-**Semitone**. Sets the semitone part of the oscillator transposition.
+**Fine**. Adjusts oscillator tuning in cents.
 
 ### Control 14
 
-**Fine**. Adjusts oscillator tuning in cents.
+**Coarse**. Sets coarse pitch. The oscillator Pitch mode determines how the value is interpreted.
 
 ### Control 15
 
-**Coarse**. Sets coarse pitch. The oscillator Pitch mode determines how the value is interpreted.
+**Detune**. Sets how much the unison voices are detuned within the range set on the Unison section of Setup.
 
 ### Control 16
 
-**Detune**. Sets how much the unison voices are detuned within the range set on the Unison page.
+**Blend**. Sets the balance between the central and detuned unison voices.
 
 ### Control 17
 
-**Blend**. Sets the balance between the central and detuned unison voices.
+**Voices**. Chooses the number of unison voices. The effective count can be capped by the device and quality tier.
 
 ### Control 18
 
-**Voices**. Chooses the number of unison voices. The effective count can be capped by the device and quality tier.
+**Phase**. Sets the oscillator starting phase for a new note.
 
 ### Control 19
 
-**Phase**. Sets the oscillator starting phase for a new note.
+**Random phase**. Adds variation to the oscillator starting phase on each note.
 
 ### Control 20
 
-**Random phase**. Adds variation to the oscillator starting phase on each note.
+**Warp 1 type**. Chooses the first warp algorithm. None bypasses this stage.
 
 ### Control 21
 
-**Warp 1 type**. Chooses the first warp algorithm. None bypasses this stage.
+**Warp 1 amount**. Sets the base strength of the first warp. This control is dimmed when the algorithm is None.
 
 ### Control 22
 
-**Warp 1 amount**. Sets the base strength of the first warp. This control is dimmed when the algorithm is None.
-
-### Control 23
-
 **Warp 2 type**. Chooses the second warp algorithm. None bypasses this stage.
 
-### Control 24
+### Control 23
 
 **Warp 2 amount**. Sets the base strength of the second warp. This control is dimmed when the algorithm is None.

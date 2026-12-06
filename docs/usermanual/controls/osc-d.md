@@ -6,9 +6,9 @@
 
 ![Numbered Osc D controls](images/osc-d.jpg)
 
-MPC XL hardware capture · EMS Squelch Bass · AArch64 17f3e282dfeb
+MPC Key 61 hardware capture · Init with Saw to Square · ARMv7 a4f6ee59c
 
-This photograph shows the Wavetable layout. Other oscillator types expose different controls. The oscillator is off in this photograph. Switch it on to edit the dimmed controls.
+This photograph uses the multi-frame Saw to Square wavetable. Its 2D and STACK switch is visible in the waveform panel.
 
 ### Control 1
 
@@ -16,35 +16,35 @@ This photograph shows the Wavetable layout. Other oscillator types expose differ
 
 ### Control 2
 
-**Type and source**. Opens the shared oscillator picker. Choose a type and then its wavetable, sample, instrument or waveform.
+**Type and source**. Opens the shared picker. Use the back arrow to reach the type list, then choose a wavetable, sample, instrument or built-in waveform.
 
 ### Control 3
 
-**Options**. Opens the oscillator settings for pitch, note and velocity ranges, phase and unison behavior.
+**Setup**. Opens Setup for the selected oscillator. The available pitch, phase, zone, Transpose Snap and unison settings depend on its type.
 
 ### Control 4
 
-**Detail**. Opens the Unison page for the selected oscillator.
+**Route**. Chooses where the oscillator output goes, such as a filter, the effects path or Direct Out.
 
 ### Control 5
 
-**Route**. Chooses where the oscillator output goes, such as a filter, the effects path or Direct Out.
+**Level**. Shows the oscillator output level. Adjust it in the Mixer.
 
 ### Control 6
 
-**Level**. Shows the oscillator output level. Adjust it in the Mixer.
+**Pan**. Shows the oscillator stereo position. Adjust it in the Mixer.
 
 ### Control 7
 
-**Pan**. Shows the oscillator stereo position. Adjust it in the Mixer.
+**Frame**. Sets the base position within the wavetable.
 
 ### Control 8
 
-**Frame**. Sets the base position within the wavetable.
+**Map**. Opens the frame remapping and spectral morph controls.
 
 ### Control 9
 
-**Map**. Opens the frame remapping and spectral morph controls.
+**2D / Stack**. For a multi-frame wavetable, tap the single wave for one cycle or the three waves for stacked frames. The highlighted side is active.
 
 ### Control 10
 
@@ -68,7 +68,7 @@ This photograph shows the Wavetable layout. Other oscillator types expose differ
 
 ### Control 15
 
-**Detune**. Sets how much the unison voices are detuned within the range set on the Unison page.
+**Detune**. Sets how much the unison voices are detuned within the range set on the Unison section of Setup.
 
 ### Control 16
 

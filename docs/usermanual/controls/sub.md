@@ -6,7 +6,7 @@
 
 ![Numbered Sub oscillator type controls](images/sub.jpg)
 
-MPC XL hardware capture · EMS Squelch Bass · AArch64 17f3e282dfeb
+MPC Key 61 hardware capture · Init with Sub Sine · ARMv7 a4f6ee59c
 
 This photograph shows Osc D set to the Sub type. Dimmed Wavetable-only fields are unavailable for this source.
 
@@ -16,40 +16,36 @@ This photograph shows Osc D set to the Sub type. Dimmed Wavetable-only fields ar
 
 ### Control 2
 
-**Type**. Chooses the synthesis type, which determines the available sources and controls.
+**Type and source**. Opens the shared picker. Choose Sub and then one of its built-in waveforms.
 
 ### Control 3
 
-**Sub waveform**. Selects one of the built-in Sub waveforms.
+**Setup**. Opens Setup for the selected oscillator. The available pitch, phase, zone, Transpose Snap and unison settings depend on its type.
 
 ### Control 4
 
-**Options**. Opens the oscillator settings for pitch, note and velocity ranges, phase and unison behavior.
+**Route**. Chooses where the oscillator output goes, such as a filter, the effects path or Direct Out.
 
 ### Control 5
 
-**Route**. Chooses where the oscillator output goes, such as a filter, the effects path or Direct Out.
+**Level**. Shows the oscillator output level. Adjust it in the Mixer.
 
 ### Control 6
 
-**Level**. Shows the oscillator output level. Adjust it in the Mixer.
+**Pan**. Shows the oscillator stereo position. Adjust it in the Mixer.
 
 ### Control 7
 
-**Pan**. Shows the oscillator stereo position. Adjust it in the Mixer.
+**Octave**. Transposes this oscillator by octaves.
 
 ### Control 8
 
-**Octave**. Transposes this oscillator by octaves.
+**Coarse**. Sets coarse pitch. The oscillator Pitch mode determines how the value is interpreted.
 
 ### Control 9
 
-**Coarse**. Sets coarse pitch. The oscillator Pitch mode determines how the value is interpreted.
-
-### Control 10
-
 **Mono**. Plays only the lowest held note when enabled.
 
-### Control 11
+### Control 10
 
 **Phase**. Sets the oscillator starting phase for a new note.

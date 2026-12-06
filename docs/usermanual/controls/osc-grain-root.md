@@ -16,100 +16,96 @@ A numbered photograph of this source type is pending.
 
 ### Control 3
 
-**Options**. Opens the oscillator settings for pitch, note and velocity ranges, phase and unison behavior.
+**Setup**. Opens Setup for the selected oscillator. The available pitch, phase, zone, Transpose Snap and unison settings depend on its type.
 
 ### Control 4
 
-**Unison**. Opens the Unison page for the selected oscillator.
+**Route**. Chooses where the oscillator output goes, such as a filter, the effects path or Direct Out.
 
 ### Control 5
 
-**Route**. Chooses where the oscillator output goes, such as a filter, the effects path or Direct Out.
+**Level**. Shows the oscillator output level. Adjust it in the Mixer.
 
 ### Control 6
 
-**Level**. Shows the oscillator output level. Adjust it in the Mixer.
+**Pan**. Shows the oscillator stereo position. Adjust it in the Mixer.
 
 ### Control 7
 
-**Pan**. Shows the oscillator stereo position. Adjust it in the Mixer.
+**Track**. Lets the oscillator pitch follow played notes. When Track is off, the Fixed pitch option applies where supported.
 
 ### Control 8
 
-**Track**. Lets the oscillator pitch follow played notes. When Track is off, the Fixed pitch option applies where supported.
+**Octave**. Transposes this oscillator by octaves.
 
 ### Control 9
 
-**Octave**. Transposes this oscillator by octaves.
+**Semitone**. Sets the semitone part of the oscillator transposition.
 
 ### Control 10
 
-**Semitone**. Sets the semitone part of the oscillator transposition.
+**Fine**. Adjusts oscillator tuning in cents.
 
 ### Control 11
 
-**Fine**. Adjusts oscillator tuning in cents.
+**Coarse**. Sets coarse pitch. The oscillator Pitch mode determines how the value is interpreted.
 
 ### Control 12
 
-**Coarse**. Sets coarse pitch. The oscillator Pitch mode determines how the value is interpreted.
+**Voices**. Sets the number of granular unison voices.
 
 ### Control 13
 
-**Voices**. Sets the number of granular unison voices.
+**Load Sample**. Browses for the source sample.
 
 ### Control 14
 
-**Load Sample**. Browses for the source sample.
+**Scan**. Sets the grain scan position.
 
 ### Control 15
 
-**Scan**. Sets the grain scan position.
+**Dens**. Sets the grain spawn rate in the selected density mode.
 
 ### Control 16
 
-**Dens**. Sets the grain spawn rate in the selected density mode.
+**Length**. Sets grain duration in the selected length mode.
 
 ### Control 17
 
-**Length**. Sets grain duration in the selected length mode.
+**Offset**. Randomizes the position of individual grains.
 
 ### Control 18
 
-**Offset**. Randomizes the position of individual grains.
+**Dir**. Sets the chance of reverse grains.
 
 ### Control 19
 
-**Dir**. Sets the chance of reverse grains.
+**Pitch**. Randomizes the pitch of individual grains.
 
 ### Control 20
 
-**Pitch**. Randomizes the pitch of individual grains.
+**Len Rand**. Randomizes grain duration.
 
 ### Control 21
 
-**Len Rand**. Randomizes grain duration.
+**Pan Rand**. Randomizes grain pan.
 
 ### Control 22
 
-**Pan Rand**. Randomizes grain pan.
+**Lvl Rand**. Randomizes grain level.
 
 ### Control 23
 
-**Lvl Rand**. Randomizes grain level.
+**Loop**. Loops grain playback through the sound.
 
 ### Control 24
 
-**Loop**. Loops grain playback through the sound.
+**Window**. Opens the grain window shape controls.
 
 ### Control 25
 
-**Window**. Opens the grain window shape controls.
-
-### Control 26
-
 **Grain**. Opens grain timing, spawn, random warp and position controls.
 
-### Control 27
+### Control 26
 
 **Warp**. Selects the grain warp type.
