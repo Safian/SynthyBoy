@@ -25,10 +25,14 @@
 # silent / absent.
 
 import argparse
+from functools import lru_cache
 import hashlib
+from itertools import combinations
 import json
 import math
 import os
+from pathlib import Path
+import re
 import sys
 
 import numpy as np
@@ -368,18 +372,42 @@ def load_recipes(root, *, factory=False):
     return out
 
 
-def wavetable_flac_bytes(data, rate=SR):
+@lru_cache(maxsize=1)
+def stack_criteria():
+    header = (Path(REPO_ROOT) / "shell-mpc/ui/display.h").read_text(encoding="utf-8")
+    probes = re.search(r"kStackProbeFrames = ([0-9]+);", header)
+    threshold = re.search(r"kStackMeanSquareThreshold = ([0-9.]+);", header)
+    if not probes or not threshold:
+        raise ValueError("could not read STACK criteria from shell-mpc/ui/display.h")
+    return int(probes[1]), float(threshold[1])
+
+
+def wavetable_pcm(data, label, *, factory=False):
+    if len(data) % N or not 1 <= len(data) // N <= 256 or not np.all(np.isfinite(data)):
+        raise ValueError(f"{label}: invalid wavetable samples")
     pcm = np.clip(np.rint(np.asarray(data, dtype=np.float64) * 32767.0), -32768, 32767).astype(np.int16)
-    return flac_enc.encode_flac(pcm, sample_rate=rate, block_size=N)
+    if factory:
+        # Check the shipped PCM at neutral settings. The live display applies its own
+        # oscillator processing before testing the same fixed positions.
+        count, threshold = stack_criteria()
+        frames = pcm.reshape(-1, N).astype(np.float64) / 32768.0
+        frames -= frames.mean(axis=1, keepdims=True)
+        pos = np.linspace(0, len(frames) - 1, count)
+        lo = pos.astype(int)
+        blend = (pos - lo)[:, None]
+        probes = frames[lo] * (1 - blend) + frames[np.minimum(lo + 1, len(frames) - 1)] * blend
+        if not any(np.mean((a - b) ** 2) > threshold for a, b in combinations(probes, 2)):
+            raise ValueError(f"{label}: factory wavetable has no sufficiently different STACK frames")
+    return pcm
 
 
-def render_entry(e):
+def render_entry(e, *, factory=False):
     data = wl.table_samples(e["recipe"], e["slug"])
-    assert len(data) % N == 0 and 1 <= len(data) // N <= 256, e["slug"]
-    return wavetable_flac_bytes(data * 1.0)
+    pcm = wavetable_pcm(data, f"{e['category']}/{e['slug']}", factory=factory)
+    return flac_enc.encode_flac(pcm, sample_rate=SR, block_size=N)
 
 
-def wavetable_files(entries, only, disk_dir):
+def wavetable_files(entries, only, disk_dir, *, factory=False):
     """({path: bytes}, {path: (category, title)}, selected paths). Categories outside `only` are read from disk (for the manifest), not rendered."""
     files, meta, selected = {}, {}, set()
     for e in entries:
@@ -389,7 +417,7 @@ def wavetable_files(entries, only, disk_dir):
             with open(os.path.join(disk_dir, path), "rb") as f:
                 files[path] = f.read()
         else:
-            files[path] = render_entry(e)
+            files[path] = render_entry(e, factory=factory)
             selected.add(path)
     return files, meta, selected
 
@@ -459,7 +487,7 @@ def main():
     entries = load_recipes(RECIPES_ROOT, factory=True)
     targets = []      # (directory, {relative path: bytes}, selected paths or None)
     wt_dir = os.path.join(root, "factory-wavetables")
-    files, meta, selected = wavetable_files(entries, a.only, wt_dir) if not a.addon else ({}, {}, set())
+    files, meta, selected = wavetable_files(entries, a.only, wt_dir, factory=True) if not a.addon else ({}, {}, set())
     if a.list:
         print_catalogue(entries, files)
         for d, m, ents in addon_packs():
@@ -533,4 +561,7 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        sys.exit(main())
+    except ValueError as error:
+        sys.exit(str(error))

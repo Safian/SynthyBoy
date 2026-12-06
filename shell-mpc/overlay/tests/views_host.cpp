@@ -704,6 +704,48 @@ int main()
         OscDisplay dRedStack (-1.0);
         dRedStack.update (p.inst, sel, nullptr, nullptr, 3400.0, cRed);
         check (pictureOf (dRedStack).curves == dth::kDetailReduced.stackFrames + 1, "STACK reduced detail draws 3 stack curves + 1 main curve");
+
+        // Bit Reduced Sine's current wave near 89% is close to every probe even
+        // though the probes differ from one another. Keep the toggle and background.
+#ifdef SYNTHYBOY_REPO_ROOT
+        const std::string repoRoot = SYNTHYBOY_REPO_ROOT;
+#else
+        const std::string repoRoot = ".";
+#endif
+        std::ifstream bitFile (repoRoot + "/content/factory-wavetables/Digital/bit_reduced_sine.flac", std::ios::binary);
+        std::vector<uint8_t> bitBytes ((std::istreambuf_iterator<char> (bitFile)), std::istreambuf_iterator<char>());
+        check (! bitBytes.empty(), "the Bit Reduced Sine factory FLAC fixture is readable");
+        synthyboy::MemoryContentStore bitStore;
+        bitStore.add ("test", "bit_reduced_sine.flac", std::move (bitBytes));
+        auto bitContent = std::make_shared<synthyboy::StateContent>();
+        synthyboy::ContentWavetable bitTable;
+        bitTable.osc = 1;
+        bitTable.ref.pack = "test";
+        bitTable.ref.file = "bit_reduced_sine.flac";
+        bitContent->wavetables.push_back (bitTable);
+        auto bitEngine = synthyboy::createEngine();
+        bitEngine->setContentStore (&bitStore);
+        bitEngine->setContent (*bitContent);
+        FakeInstance bitInst;
+        bitInst.setContent (bitContent);
+        bitInst.preparedOsc = bitEngine->preparedOscContent();
+        bitInst.set ("osc1.on", 1.0f);
+        bitInst.set ("osc1.type", static_cast<float> (synthyboy::kOscTypeWavetable));
+        bitInst.set ("osc1.wavetable", static_cast<float> (synthyboy::kWavetablePresetTable));
+        bitInst.set ("osc1.frame", 100.0f * 227.0f / 255.0f);
+        OscPageUi bitPage;
+        bitPage.setHostBackground (true);
+        UiStack bitStack;
+        bitStack.openFull (OscPageUi::kElementPage);
+        page::Input bitInput;
+        bitInput.instance = 1;
+        bitPage.update (bitInst, bitStack, 100.0, bitInput);
+        check (bitPage.hasWaveViewToggle(), "Bit Reduced Sine shows STACK when the page first opens near 89%");
+        bitInst.setTabView (IInstanceView::kTabViewWaveView, 1);
+        bitPage.update (bitInst, bitStack, 200.0, bitInput);
+        bitPage.update (bitInst, bitStack, 500.0, bitInput);
+        check (bitPage.hasWaveViewToggle() && pictureOf (bitPage.display()).curves == dth::D().stackFrames + 1,
+               "Bit Reduced Sine keeps the toggle and draws its background at the same WT POS");
         dth::setDetail (1);
         p.inst.setTabView (IInstanceView::kTabViewWaveView, 0);
     }

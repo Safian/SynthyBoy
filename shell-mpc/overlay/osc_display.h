@@ -36,7 +36,7 @@ public:
     static constexpr int kOscs = 4;                 // the oscillators of the engine (their readout targets: 4 each)
     static constexpr int kDisplayPoints = 256;      // the points of a min / max overview (two polylines of this many vertices)
     static constexpr double kStaleMs = 500.0;       // an update after a longer gap means the page was not on screen: a changed view is adopted at once, not animated
-    static constexpr int kProbeFrames = 5;          // frames of the table (0, 25, 50, 75, 100 %) that tell whether it has frames that differ while no view computes frames (2D)
+    static constexpr int kProbeFrames = ui::display::kStackProbeFrames;
     /** The wave views (the values of `tabView (kTabViewWaveView)`): 0 = 2D (the current wave only), 1 = STACK. The OSC page shows one button for each. */
     static constexpr int kWaveViews = 2;
 
@@ -97,6 +97,7 @@ public:
             have_ = false;
             changed = true;
         }
+        const bool forceShape = forced_;
         const int view = std::clamp (inst.tabView (IInstanceView::kTabViewWaveView), 0, kWaveViews - 1);
         if (view != view_)
         {
@@ -176,31 +177,22 @@ public:
                 // the frames the shown blend needs: a view's frames while its weight is above 0 or it is the view; none in 2D (the compute is saved)
                 const int wantStack = framesKind && (view_ == 1 || wStack_ > 0.0f) && ui::theme::D().stackFrames >= 2
                     ? std::min (ui::theme::D().stackFrames, ui::display::kMaxStack) : 0;
-                const bool shapeChanged = forced_ || newContent || stackN_ != wantStack
+                const bool shapeChanged = forceShape || newContent
                     || group_->changedExcept (frameIndex_) || std::memcmp (t + 1, lastTargets_ + 1, 3 * sizeof (float)) != 0;
-                if (shapeChanged)
-                {
-                    computeFrames (stack_, wantStack, *stackValues, req);
-                    if (framesKind && wantStack == 0)
-                    {
-                        // no view shows frames (2D): a few frames of the table only to know whether it has any that differ (the toggle is shown for those), on a change of the table, not of the position
-                        computeFrames (probe_, kProbeFrames, *stackValues, req);
-                        const float* ptrs[kProbeFrames] {};
-                        for (int k = 0; k < kProbeFrames; ++k)
-                            ptrs[k] = probe_[static_cast<size_t> (k)].data();
-                        hasMultiFrame_ = ui::display::framesDiffer (cycle_.data(), ptrs, kProbeFrames, std::min (displayPoints_, ui::display::kMaxPoints));
-                    }
-                }
-                stackN_ = wantStack;
                 if (! framesKind)
                     hasMultiFrame_ = false;
-                else if (stackN_ >= 2)
+                else if (shapeChanged)
                 {
-                    const float* ptrs[ui::display::kMaxStack] {};
-                    for (int k = 0; k < stackN_; ++k)
-                        ptrs[k] = stack_[static_cast<size_t> (k)].data();
-                    hasMultiFrame_ = ui::display::framesDiffer (cycle_.data(), ptrs, stackN_, std::min (displayPoints_, ui::display::kMaxPoints));
+                    computeFrames (probe_, kProbeFrames, *stackValues, req);
+                    const float* ptrs[kProbeFrames] {};
+                    for (int k = 0; k < kProbeFrames; ++k)
+                        ptrs[k] = probe_[static_cast<size_t> (k)].data();
+                    hasMultiFrame_ = ui::display::framesDiffer (ptrs, kProbeFrames, std::min (displayPoints_, ui::display::kMaxPoints));
                 }
+                const int nextStack = hasMultiFrame_ ? wantStack : 0;
+                if (shapeChanged || stackN_ != nextStack)
+                    computeFrames (stack_, nextStack, *stackValues, req);
+                stackN_ = nextStack;
                 if (snapshot.prepared)
                     oc_->setPreparedContent (nullptr);   // hidden oscillator pages retain the plotted points, not a previous preset's decoded samples and analysis
                 if (wt)

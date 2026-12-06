@@ -16,6 +16,8 @@
 namespace synthyboy_mpc { namespace ui { namespace display {
 
 constexpr int kMaxStack = 32, kMaxSpectrum = 64, kMaxPoints = 1024;
+constexpr int kStackProbeFrames = 5;
+constexpr double kStackMeanSquareThreshold = 0.004;
 
 struct Data
 {
@@ -111,22 +113,28 @@ inline int smoothCycle (const float* src, float* dst, int n) noexcept
     return m;
 }
 
-/** Do the frames of the stack really differ from the current one? A single cycle table (a saw, a sine) has the same frame everywhere: a stack of identical copies is no information. true when the mean
-    square difference of any frame to `cycle` is above 0.004 (a tenth of the amplitude). */
-inline bool framesDiffer (const float* cycle, const float* const* stack, int numStack, int n) noexcept
+/** Qualify a wavetable from fixed frame pairs, independently of the played position. */
+inline bool framesDiffer (const float* const* frames, int count, int n) noexcept
 {
-    for (int k = 0; k < numStack; ++k)
+    if (n < 1)
+        return false;
+    for (int a = 0; a < count; ++a)
     {
-        if (stack[k] == nullptr || n < 1)
+        if (frames[a] == nullptr)
             continue;
-        double acc = 0.0;
-        for (int i = 0; i < n; ++i)
+        for (int b = a + 1; b < count; ++b)
         {
-            const double d = static_cast<double> (stack[k][i]) - static_cast<double> (cycle[i]);
-            acc += d * d;
+            if (frames[b] == nullptr)
+                continue;
+            double acc = 0.0;
+            for (int i = 0; i < n; ++i)
+            {
+                const double difference = static_cast<double> (frames[a][i]) - frames[b][i];
+                acc += difference * difference;
+            }
+            if (acc / n > kStackMeanSquareThreshold)
+                return true;
         }
-        if (acc / n > 0.004)
-            return true;
     }
     return false;
 }
@@ -266,13 +274,13 @@ inline void draw (gpu::SceneBuilder& sb, const Rect& r, const Data& d, bool cach
         const float targetAmp = static_cast<float> (refHeight (r, d)) * 0.42f;
         const float waveScale = targetAmp / peak;
 
-        // The frames of the table, only when they differ from the current one (a single cycle table has none to show). The picture is a blend of the two views by the weight of Data (stackWeight):
+        // The caller supplies the background frames when the table qualifies for STACK. The picture blends the two views by the weight of Data (stackWeight):
         // 0 = 2D = the current wave alone (no frames, nothing computed for them), 1 = STACK = the frames of the table stacked behind the current wave with a vertical offset and a fade, same x range.
         // The animation of a view switch moves the weight; while it is between 0 and 1 the frames are drawn between the 2D place of the current wave (weight 0: collapsed onto it, invisible) and their
         // own place (weight 1), their alpha following the weight.
         const float wS = std::clamp (d.stackWeight, 0.0f, 1.0f);
         const int nStack = std::min (d.numStack, static_cast<int> (kMaxStack));
-        const bool stackOn = wS > 0.0f && nStack >= 2 && framesDiffer (d.cycle, d.stack, nStack, n);
+        const bool stackOn = wS > 0.0f && nStack >= 2;
         const float kS = stackOn ? wS : 0.0f;
         const auto lr = [] (float a, float b, float t) { return a * (1.0f - t) + b * t; };   // exact at t = 0 and t = 1
         constexpr int kMaxLit = kMaxStack;

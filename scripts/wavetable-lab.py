@@ -826,6 +826,11 @@ def cmd_promote(a):
         dest = os.path.join(gcp.RECIPES_ROOT, a.category, slug, "recipe.json")
     if os.path.exists(dest) and not a.force:
         sys.exit(f"{dest} exists (use --force to replace it)")
+    if not a.pack:
+        try:
+            gcp.wavetable_pcm(wl.table_samples(r, slug), f"{a.category}/{slug}", factory=True)
+        except ValueError as error:
+            sys.exit(str(error))
     os.makedirs(os.path.dirname(dest), exist_ok=True)
     with open(dest, "w", encoding="utf-8") as f:
         json.dump(r, f, indent=1, ensure_ascii=False)
@@ -869,10 +874,10 @@ def cmd_check(a):
     roots = [(gcp.RECIPES_ROOT, True)]
     if os.path.isdir(gcp.ADDON_RECIPES):
         roots.extend((os.path.join(gcp.ADDON_RECIPES, name), False) for name in sorted(os.listdir(gcp.ADDON_RECIPES)))
-    paths = [(slug, path) for root, factory in roots for _, slug, path in gcp.recipe_paths(root, factory=factory)]
+    paths = [(slug, path, factory) for root, factory in roots for _, slug, path in gcp.recipe_paths(root, factory=factory)]
     if a.run:
-        paths += [(n, p) for n, _, p in list_candidates(os.path.abspath(a.run))]
-    for slug, p in paths:
+        paths += [(n, p, False) for n, _, p in list_candidates(os.path.abspath(a.run))]
+    for slug, p, factory in paths:
         r, errors, warnings = load_recipe(p)
         if r is not None and not errors:
             try:
@@ -881,6 +886,8 @@ def cmd_check(a):
                     errors.append("renders to a wrong length")
                 if not np.all(np.isfinite(data)):
                     errors.append("renders non-finite samples")
+                if factory and not errors:
+                    gcp.wavetable_pcm(data, slug, factory=True)
             except Exception as e:
                 errors.append(f"render failed: {e}")
         for e in errors + ["warning: " + w for w in warnings]:

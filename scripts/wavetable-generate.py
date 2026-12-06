@@ -32,7 +32,10 @@ def main():
 
     pack_generator = SCRIPT_DIR / "gen-content-pack.py"
     render = runpy.run_path(str(pack_generator))["render_entry"]
-    audio = render({"recipe": recipe, "slug": folder.name})
+    try:
+        audio = render({"recipe": recipe, "slug": folder.name, "category": folder.parent.name}, factory=True)
+    except ValueError as error:
+        parser.exit(1, f"{error}\n")
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_bytes(audio)
 
