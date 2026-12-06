@@ -17,7 +17,6 @@ Ezt a szakaszt a 0.9-es verziótól kell elővenni.
 
 ## Eszközön megnézendők (az owner végigjárja; a megjegyzés a tétel alá kerül)
 
-- [ ] A Key 61 gyors halványításánál a `k61-install-open.sh` megakadhat, mert az `mpc-screen.py` a halvány Select Project vagy Main képet nem ismeri fel. Kész, ha az indító a rövid időzítő mellett is ellenőrzött lépésekkel megnyitja az Sbtest kért fülét.
 
 ### Osc
 
