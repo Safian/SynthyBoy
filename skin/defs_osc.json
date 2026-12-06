@@ -21083,8 +21083,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "btn_radio_2d_76x32_on.png",
-         "offImage": "btn_radio_2d_76x32_off.png",
+         "onImage": "btn_radio_wave_single_76x32_on.png",
+         "offImage": "btn_radio_wave_single_76x32_off.png",
          "buttonId": 0,
          "numButtonsInGroup": 2,
          "handleName": "Data",
@@ -21112,8 +21112,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "btn_radio_stack_76x32_on.png",
-         "offImage": "btn_radio_stack_76x32_off.png",
+         "onImage": "btn_radio_wave_stack_76x32_on.png",
+         "offImage": "btn_radio_wave_stack_76x32_off.png",
          "buttonId": 1,
          "numButtonsInGroup": 2,
          "handleName": "Data",
