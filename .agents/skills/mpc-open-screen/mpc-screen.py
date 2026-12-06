@@ -60,6 +60,7 @@ PROFILES = {
         "recent_project": (187, 640),
         "host_menu": (60, 420),          # the main screen's left menu, the second icon from the bottom (the Key 61's menu has four icons, the XL's five): the INSTRUMENTS screen (the plugin switcher)
         "host_main_ref": "host-main-ref-k61.png",
+        "standby_host_match": True,
         "edit_button": (1172, 770),      # EDIT INSTRUMENT at the bottom right of the INSTRUMENTS screen: opens the plugin's editor
         "ref": "select-project-ref.png",
         "touch": ("/tmp/mtouch", "mtouch"),  # the touch injector on the device (path, local binary to copy when missing)
@@ -205,20 +206,11 @@ done
         return read_footer(self._host_frame(), self.profile)
 
     def on_project_selector(self):
-        from PIL import Image, ImageChops, ImageStat
-        path = self.screenshot("mpc-screen-check")
-        try:
-            ref_path = os.path.join(HERE, self.profile["ref"])
-            got = Image.open(path).convert("RGB").crop((0, 0, 400, 110))
-            ref = Image.open(ref_path).convert("RGB")
-        except OSError:
-            return False, path
-        diff = sum(ImageStat.Stat(ImageChops.difference(got, ref)).mean) / 3.0
-        return diff < 10.0, path
+        return self._matches(self.profile["ref"], (0, 0, 400, 110), limit=8.0,
+                             standby_factors=(0.5, 1.0))
 
-
-    def _matches(self, ref_name, box):
-        from PIL import Image, ImageChops, ImageStat
+    def _matches(self, ref_name, box, limit=12.0, standby_factors=()):
+        from PIL import Image, ImageChops, ImageFilter, ImageStat
         path = self.screenshot("mpc-screen-check")
         try:
             got = Image.open(path).convert("RGB").crop(box)
@@ -227,11 +219,26 @@ done
             return False, path
         if got.size != ref.size:
             return False, path
-        return sum(ImageStat.Stat(ImageChops.difference(got, ref)).mean) / 3.0 < 12.0, path
+
+        def distance(template):
+            return sum(ImageStat.Stat(ImageChops.difference(got, template)).mean) / 3.0
+
+        if distance(ref) < limit:
+            return True, path
+        if self.profile.get("standby_host_match") and standby_factors:
+            # The Key 61 softens the host image in standby. Match the shape of the
+            # blurred controls with a tight tolerance at each observed brightness.
+            blurred = ref.filter(ImageFilter.BoxBlur(4))
+            for factor in standby_factors:
+                template = blurred.point(lambda value: int(value * factor))
+                if distance(template) < 3.0 * factor:
+                    return True, path
+        return False, path
 
     def on_host_main(self):
         """The host's main screen (project name on top, the menu icons on the left): the left menu is compared with host-main-ref.png."""
-        return self._matches(self.profile.get("host_main_ref", "host-main-ref.png"), (10, 130, 110, 700))
+        return self._matches(self.profile.get("host_main_ref", "host-main-ref.png"), (10, 130, 110, 700),
+                             standby_factors=(0.5,))
 
     def on_missing_samples(self):
         """The host's "SAMPLE NOT FOUND" dialog while a project loads: its header is compared with host-sample-missing-ref.png."""
@@ -374,7 +381,13 @@ def navigate(dev, target, sleep=time.sleep):
         selector, path = dev.on_project_selector()
         if selector:
             dev.tap(*profile["recent_project"])
-            sleep(8)
+            if profile.get("standby_host_match"):
+                sleep(1)
+                if dev.on_project_selector()[0]:
+                    dev.tap(*profile["recent_project"])   # the first tap may only wake the selector
+                sleep(7)
+            else:
+                sleep(8)
             view = _wait_view(dev, sleep)
         if not view and dev.on_missing_samples()[0]:
             dev.tap(*MISSING_SAMPLES_RESOLVE)    # the test project names samples that are gone: RESOLVE drops the references and the project loads
@@ -443,11 +456,13 @@ def open_editor_from_host(dev, sleep):
     if not main:
         sys.exit("mpc-screen: the screen is neither a plugin page, the project selector nor the host's main screen; nothing tapped. Screenshot: " + path)
     dev.tap(*profile["host_menu"])
-    for _ in range(8):
+    for attempt in range(8):
         sleep(1.0)
         instruments, path = dev.on_host_instruments()
         if instruments:
             break
+        if attempt == 0 and profile.get("standby_host_match") and dev.on_host_main()[0]:
+            dev.tap(*profile["host_menu"])   # the first tap may only wake Main
     else:
         sys.exit("mpc-screen: the main screen's menu icon did not open the INSTRUMENTS screen; nothing more tapped. Screenshot: " + path)
     dev.tap(*profile["edit_button"])

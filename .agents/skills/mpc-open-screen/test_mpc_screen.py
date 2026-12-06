@@ -9,6 +9,7 @@ import importlib.util
 import io
 import os
 import sys
+import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
@@ -171,6 +172,20 @@ class ChoicePopupTap(unittest.TestCase):
 
 
 class Navigation(unittest.TestCase):
+    def test_key61_rechecks_the_selector_after_a_wake_tap(self):
+        dev = FakeDevice(ms.PROFILES["k61"])
+        tap = dev.tap
+
+        def wake_then_tap(x, y):
+            if not dev.taps:
+                dev.taps.append((x, y))
+            else:
+                tap(x, y)
+
+        dev.tap = wake_then_tap
+        self.assertEqual(ms.navigate(dev, None, sleep=no_sleep), "play1")
+        self.assertEqual(dev.taps, [dev.profile["recent_project"]] * 2)
+
     def test_missing_samples_dialog_is_resolved(self):
         dev = FakeDevice(ms.PROFILES["xl"], host="missing-samples", view="play1", style="xl")
         self.assertEqual(ms.navigate(dev, None, sleep=no_sleep), "play1")
@@ -229,6 +244,20 @@ class Navigation(unittest.TestCase):
 
 
 class FromTheHostMainScreen(unittest.TestCase):
+    def test_key61_rechecks_main_after_a_wake_tap(self):
+        dev = FakeDevice(ms.PROFILES["k61"], host="main")
+        tap = dev.tap
+
+        def wake_then_tap(x, y):
+            if not dev.taps:
+                dev.taps.append((x, y))
+            else:
+                tap(x, y)
+
+        dev.tap = wake_then_tap
+        self.assertEqual(ms.navigate(dev, None, sleep=no_sleep), "play1")
+        self.assertEqual(dev.taps, [dev.profile["host_menu"]] * 2 + [dev.profile["edit_button"]])
+
     def test_the_editor_is_opened_through_the_instruments_screen(self):
         for name in ("k61", "xl"):
             profile = ms.PROFILES[name]
@@ -246,7 +275,32 @@ class FromTheHostMainScreen(unittest.TestCase):
         dev.tap = lambda x, y: dev.taps.append((x, y))      # the icon does nothing
         with self.assertRaises(SystemExit):
             ms.navigate(dev, "play", sleep=no_sleep)
-        self.assertEqual(len(dev.taps), 1)
+        self.assertEqual(dev.taps, [dev.profile["host_menu"]] * 2)
+
+
+class HostStandby(unittest.TestCase):
+    def test_key61_matches_blurred_host_controls_but_refuses_a_blank_frame(self):
+        from PIL import Image, ImageFilter
+
+        profile = ms.PROFILES["k61"]
+        dev = ms.Device(profile)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "frame.png")
+            dev.screenshot = lambda _name: path
+            for ref_name, origin, check, factors in (
+                (profile["ref"], (0, 0), dev.on_project_selector, (0.5, 1.0)),
+                (profile["host_main_ref"], (10, 130), dev.on_host_main, (0.5,)),
+            ):
+                with Image.open(os.path.join(HERE, ref_name)) as ref:
+                    blurred = ref.convert("RGB").filter(ImageFilter.BoxBlur(4))
+                for factor in factors:
+                    frame = Image.new("RGB", (1280, 800))
+                    frame.paste(blurred.point(lambda value: int(value * factor)), origin)
+                    frame.save(path)
+                    self.assertTrue(check()[0], (ref_name, factor))
+                frame.paste(blurred.getpixel((0, 0)), (*origin, origin[0] + blurred.width, origin[1] + blurred.height))
+                frame.save(path)
+                self.assertFalse(check()[0], ref_name)
 
 
 class Footer(unittest.TestCase):
