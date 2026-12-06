@@ -382,6 +382,10 @@ def stack_criteria():
     return int(probes[1]), float(threshold[1])
 
 
+class StackFramesTooSimilar(ValueError):
+    """A factory table has insufficient variation for STACK."""
+
+
 def wavetable_pcm(data, label, *, factory=False):
     if len(data) % N or not 1 <= len(data) // N <= 256 or not np.all(np.isfinite(data)):
         raise ValueError(f"{label}: invalid wavetable samples")
@@ -397,7 +401,7 @@ def wavetable_pcm(data, label, *, factory=False):
         blend = (pos - lo)[:, None]
         probes = frames[lo] * (1 - blend) + frames[np.minimum(lo + 1, len(frames) - 1)] * blend
         if not any(np.mean((a - b) ** 2) > threshold for a, b in combinations(probes, 2)):
-            raise ValueError(f"{label}: factory wavetable has no sufficiently different STACK frames")
+            raise StackFramesTooSimilar(f"{label}: factory wavetable has no sufficiently different STACK frames")
     return pcm
 
 
@@ -408,18 +412,40 @@ def render_entry(e, *, factory=False):
 
 
 def wavetable_files(entries, only, disk_dir, *, factory=False):
-    """({path: bytes}, {path: (category, title)}, selected paths). Categories outside `only` are read from disk (for the manifest), not rendered."""
+    """Return packaged bytes, metadata and the paths rebuilt or omitted by this run."""
     files, meta, selected = {}, {}, set()
+    existing_manifest = Path(disk_dir) / "contentpack.json"
+    previous_paths = None
+    if only and existing_manifest.is_file():
+        manifest = json.loads(existing_manifest.read_text(encoding="utf-8"))
+        previous_paths = {entry["path"] for entry in manifest["files"]}
     for e in entries:
         path = f"{e['category']}/{e['slug']}.flac"
-        meta[path] = (e["category"], e["recipe"]["title"])
         if only and e["category"] not in only:
+            if previous_paths is not None and path not in previous_paths:
+                continue
             with open(os.path.join(disk_dir, path), "rb") as f:
                 files[path] = f.read()
         else:
-            files[path] = render_entry(e, factory=factory)
             selected.add(path)
+            try:
+                files[path] = render_entry(e, factory=factory)
+            except StackFramesTooSimilar as error:
+                print(f"Skipping {error}", file=sys.stderr)
+                continue
+        meta[path] = (e["category"], e["recipe"]["title"])
     return files, meta, selected
+
+
+def unlisted_files(directory, files, selected):
+    for folder, _, filenames in os.walk(directory):
+        for name in filenames:
+            if name == ".DS_Store":
+                continue
+            path = Path(folder) / name
+            relative = path.relative_to(directory).as_posix()
+            if relative not in files and (selected is None or relative in selected):
+                yield path
 
 
 def manifest_text(meta, files, extra=None):
@@ -436,10 +462,10 @@ def manifest_text(meta, files, extra=None):
     return json.dumps(doc, indent=2, ensure_ascii=False) + "\n"   # byte for byte what tools/contentpack/contentpack.py manifest writes
 
 
-def factory_wavetable_meta(entries):
-    cats = sorted({e["category"] for e in entries}, key=wl.CATEGORIES.index)
+def factory_wavetable_meta(meta):
+    cats = sorted({category for category, _ in meta.values()}, key=wl.CATEGORIES.index)
     m = dict(PACKS["factory-wavetables"])
-    m["description"] = (f"{len(entries)} wavetables in {len(cats)} categories ({', '.join(cats)}) made by script/gen-content-pack.py from the recipes in script/src/wavetables under CC0-1.0; "
+    m["description"] = (f"{len(meta)} wavetables in {len(cats)} categories ({', '.join(cats)}) made by script/gen-content-pack.py from the recipes in script/src/wavetables under CC0-1.0; "
                         "2048 samples per frame, up to 256 frames.")
     return m
 
@@ -469,9 +495,11 @@ def print_catalogue(entries, files):
     print(f"{'category':9s} {'file':32s} {'frames':>6s} {'bytes':>8s}  title")
     for e in entries:
         path = f"{e['category']}/{e['slug']}.flac"
+        if path not in files:
+            continue
         b = files[path]
         print(f"{e['category']:9s} {e['slug']:32s} {_flac_frames(b):6d} {len(b):8d}  {e['recipe']['title']}")
-    print(f"{len(entries)} wavetables, {sum(len(b) for b in files.values())} bytes")
+    print(f"{len(files)} wavetables, {sum(len(b) for b in files.values())} bytes")
 
 
 def main():
@@ -496,7 +524,7 @@ def main():
             print_catalogue(ents, f2)
         return 0
     sel = selected | {"contentpack.json"}
-    pack_meta = factory_wavetable_meta(entries)
+    pack_meta = factory_wavetable_meta(meta)
     if not a.addon:
         targets.append((wt_dir, dict(files, **{"contentpack.json": manifest_text(pack_meta, files, meta).encode("utf-8")}), sel if a.only else None))
     if not a.only:
@@ -529,12 +557,8 @@ def main():
                         flac_enc.decode_flac(disk_bytes)
                     except Exception as exc:
                         bad.append(f"{os.path.relpath(path, os.path.dirname(root))} (FLAC check failed: {exc})")
-            if selpaths is None and os.path.isdir(d):
-                for dp, _, fns in os.walk(d):
-                    for fn in fns:
-                        rel = os.path.relpath(os.path.join(dp, fn), d).replace(os.sep, "/")
-                        if rel not in fs and fn != ".DS_Store":
-                            bad.append(os.path.relpath(os.path.join(d, rel), os.path.dirname(root)) + " (not generated)")
+            for path in unlisted_files(d, fs, selpaths):
+                bad.append(os.path.relpath(path, os.path.dirname(root)) + " (not generated)")
         if bad:
             print("content differs from the generator:", *sorted(bad), sep="\n  ")
             return 1
@@ -548,14 +572,8 @@ def main():
             os.makedirs(os.path.dirname(path), exist_ok=True)
             with open(path, "wb") as f:
                 f.write(b)
-    if not a.only:     # a table that left the recipes leaves the folder: stale wavetable files go
-        for d, fs, selpaths in targets:
-            if os.path.isdir(d):
-                for dp, _, fns in os.walk(d):
-                    for fn in fns:
-                        rel = os.path.relpath(os.path.join(dp, fn), d).replace(os.sep, "/")
-                        if rel not in fs and fn != ".DS_Store":
-                            os.remove(os.path.join(d, rel))
+        for path in unlisted_files(d, fs, selpaths):
+            path.unlink()
     print(f"wrote {nfiles} files, {total} bytes below {root}")
     return 0
 
