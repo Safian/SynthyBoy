@@ -45,6 +45,7 @@ public:
 
     void update (IInstanceView& inst, UiStack& stack, double nowMs, const page::Input& in)
     {
+        standbyNativeBackground_ = in.standbyNativeBackground;
         const auto generation = inst.stateGeneration();
         const int tabSelection = std::clamp (in.instance, 1, playosc::kInstances);
         if (tabSelection != tabSelection_ || generation != preset_)
@@ -112,11 +113,12 @@ public:
             ui::Rect plot = osc_.plotArea();
             if (! faces.empty() && ! plot.empty())
                 plot.h = std::max (0, std::min (plot.bottom(), faces.y) - plot.y);
-            const bool hostOwnsFrame = hostBackground() && nativeRootPower;
+            const bool hostOwnsFrame = nativeRootPower && (hostBackground()
+                || (standbyNativeBackground_ && &ui::theme::L() == &ui::theme::kLook1));
             if (hostOwnsFrame)
             {
-                // Keep the baked and animated views on the same opaque plot canvas.
-                // The host frame surrounds it and the native controls cut through it.
+                // The host frame surrounds the opaque plot canvas, even when standby hides the sentinel.
+                // Keep the same native control cutouts in the baked and GPU pictures.
                 const std::array<ui::Rect, 3> apertures { header[0], header[1], faces };
                 ui::drawNativeCanvas (sb, r, apertures);
             }
@@ -596,6 +598,7 @@ private:
     int pressX_ = 0, pressY_ = 0, nativeMenu_ = -1;
     double pressAt_ = 0.0;
     bool nativeSelector_ = false, nativeRouting_ = false, nativePublished_ = false, nativeGroundReady_ = false;
+    bool standbyNativeBackground_ = false;
     bool nativeSettingsPublished_ = false, nativeSettingsPowered_ = false, holdAnimation_ = false;
 };
 

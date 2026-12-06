@@ -780,6 +780,8 @@ private:
                 needFrame_ = true;
             }
         }
+        // The blurred sentinel is unreadable, but standby still recognizes this page and slot.
+        standbyNativeBackground_ = v.hold && ! awake && (hostBgOn_ || standbyNativeBackground_);
         if (v.hold && ! awake)
         {
             d.view = current_;
@@ -1332,6 +1334,7 @@ private:
         in.io = v;
         in.ui = &ui_[activeSlot_];   // under mu_ (held here): the view reads it during update ()
         in.holdAnimation = rest_.waking();
+        in.standbyNativeBackground = standbyNativeBackground_ && dimFactor_.load() < kNoDarkening;
         changed = view.update (in);
         if (refreshQ)
             v->finishQBindingUpdate (qRevision);
@@ -2194,6 +2197,7 @@ private:
     std::unique_ptr<PageDetector> detector_;
     HostBackgroundGate hostBg_;      // overlay thread: the view with a background in the host's skin draws transparent only while its sentinel is on the host's framebuffer
     bool hostBgOn_ = false, hostBgCapable_ = false;
+    bool standbyNativeBackground_ = false;
     int nativeTabSource_ = -1, nativeTabPressedView_ = -1, nativeTabSlot_ = -1;
     bool nativeTabFinger_ = false, nativeTabPlaneHidden_ = false;
     double nativeTabUntilMs_ = 0.0;
