@@ -44,13 +44,14 @@ static void runPlace (bool play)
     AEffect effect {};
     effect.object = plugin.get();
     effect.numParams = synthyboy_mpc::hostmap::hostParamCount();
+    const int voices = synthyboy_mpc::hostmap::internalToHost (
+        PluginInstance::nativeUiBase() + synthyboy_mpc::nativeui::kOscAbcSettings + n::AbcUnisonCount);
     if (! play)
     {
-        const int voices = synthyboy_mpc::hostmap::internalToHost (
-            PluginInstance::nativeUiBase() + synthyboy_mpc::nativeui::kOscAbcSettings + n::AbcUnisonCount);
         VstParameterProperties props {};
         check (voices >= 0 && pluginDispatcher (&effect, effGetParameterProperties, voices, 0, &props, 0.0f) == 1
-                && (props.flags & kVstParameterUsesIntegerMinMax) != 0 && props.minInteger == 1
+                && (props.flags & kVstParameterUsesIntegerMinMax) != 0 && (props.flags & kVstParameterUsesIntStep) != 0
+                && props.minInteger == 1
                 && props.maxInteger == 16 && props.stepInteger == 1 && props.stepFloat == 1.0f / 15.0f,
                "Unison Voices exposes its keypad range and step before the OSC page opens");
     }
@@ -148,6 +149,15 @@ static void runPlace (bool play)
     // the page is up on a wavetable oscillator: its first name is published and the start-up refresh is over
     tick();
     tick();
+    if (! play)
+    {
+        char entry[] = "8";
+        check (pluginDispatcher (&effect, effString2Parameter, voices, 0, entry, 0.0f) == 1, "the native keypad accepts a voice count");
+        tick();
+        char readback[128] {};
+        pluginDispatcher (&effect, effGetParamDisplay, voices, 0, readback, 0.0f);
+        check (std::strcmp (readback, "8") == 0, "the voice count is reported as the plain number entered");
+    }
     std::string label = shownLabel();
     check (! label.empty(), where + ": a source name for the wavetable oscillator");
 

@@ -4359,6 +4359,7 @@ static void engineParamDisplay (PluginInstance* inst, int index, float plain, ch
 }
 
 static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index, VstIntPtr value, void* ptr, float opt);
+static void setInternalParameter(AEffect* e, VstInt32 index, float parameter);
 
 // The entry the host calls. The plugin runs inside the MPC's own process (no sandbox) and the VST2 interface is a C ABI:
 // no exception may leave it. Whatever fails inside (allocation, file access, a parser) ends the call with 0.
@@ -5059,7 +5060,8 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
                     {
                         if (cell.kind == n::SettingsPhase)
                             synthyboy_mpc::putBounded (buf, kCap, "\xc2\xb0");
-                        else if (cell.kind != n::SettingsSource && cell.kind != n::SettingsOctave)
+                        else if (cell.kind != n::SettingsSource && cell.kind != n::SettingsOctave
+                                 && field != n::kSettings + n::AbcUnisonCount)
                             synthyboy_mpc::putBounded (buf, kCap, synthyboy::unitLabel (info.unit));
                     }
                     else
@@ -5069,6 +5071,8 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
                             std::snprintf (buf, kCap, "%.0f\xc2\xb0", static_cast<double> (plain) * 3.6);
                         else if (cell.kind == n::SettingsOctave)
                             std::snprintf (buf, kCap, "%+d", static_cast<int> (std::lround (inst->nativeOscSettingValue (cell) * 8)) - 4);
+                        else if (field == n::kSettings + n::AbcUnisonCount)
+                            std::snprintf (buf, kCap, "%d", static_cast<int> (std::lround (plain)));
                         else
                             synthyboy_mpc::overlay::uibind::formatValue (info, plain, buf, kCap);
                     }
@@ -5906,6 +5910,24 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
         return 1;
     }
 
+    case effString2Parameter:
+    {
+        namespace n = nativeui::osc;
+        const int field = n::kSettings + n::AbcUnisonCount;
+        if (ptr == nullptr || PluginInstance::nativeOscSettingField (index - PluginInstance::nativeUiBase()) != field)
+            return 0;
+        const auto cell = inst->nativeOscSettings.at (field).cell();
+        if (cell.kind != n::SettingsNumber || cell.target < 0 || ! inst->nativeOsc.snapshot().powered())
+            return 0;
+        const auto* text = static_cast<const char*> (ptr);
+        char* end = nullptr;
+        const float plain = std::strtof (text, &end);
+        if (end == text || *end != '\0' || ! std::isfinite (plain))
+            return 0;
+        setInternalParameter (e, index, synthyboy::toNormalised (synthyboy::paramTable()[cell.target], plain));
+        return 1;
+    }
+
     case effCanBeAutomated:
     {
         if (PluginInstance::isNativeUiParam (index) && (index - PluginInstance::nativeUiBase()) == nativeui::kContentUndoRev)
@@ -6283,8 +6305,8 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
                 {
                     // The host can cache the keypad's properties before any oscillator publishes its bindings.
                     const auto& info = *synthyboy::findParamByKey ("osc1.unison.voices");
-                    fillParameterProperties (info, props);
-                    props->flags |= kVstParameterUsesIntegerMinMax;
+                    std::memset (props, 0, sizeof (*props));
+                    props->flags = kVstParameterUsesIntegerMinMax | kVstParameterUsesIntStep;
                     props->minInteger = static_cast<int> (info.min);
                     props->maxInteger = static_cast<int> (info.max);
                     props->stepInteger = props->largeStepInteger = 1;
