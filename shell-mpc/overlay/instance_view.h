@@ -209,6 +209,9 @@ public:
     virtual void setNativeListState (const nativeui::liststate::State& /*state*/) noexcept {}
     /** The twelve notes of the transpose snap as native toggle cells: `fields` the 13 cells of nativeui::kNoteMask (the gate last), `shown` false hides them. */
     virtual void setNativeNoteMask (bool /*shown*/, const nativeui::FxCell* /*fields*/) noexcept {}
+    virtual void bindOscSnapInput (int /*target*/) noexcept {}
+    virtual void armOscSnapInput (int /*target*/, bool /*armed*/) noexcept {}
+    virtual uint16_t takeOscSnapInput (int /*target*/) noexcept { return 0; }
     virtual bool takeNativeNoteMask (int /*field*/, const nativeui::FxCell& /*expected*/, float& /*value*/) noexcept { return false; }
     /** true while a wavetable the current program names is still being built (the sound is the table the oscillator had until then): the overlay pages show a thin amber bar at the top of the tab. */
     virtual bool tablesLoading() const noexcept { return false; }

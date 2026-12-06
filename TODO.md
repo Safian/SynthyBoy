@@ -25,6 +25,8 @@ Ezt a szakaszt a 0.9-es verziótól kell elővenni.
 
 - [ ] [DEVICE] Ellenőrizd a skálaváltás és a Snap Note hanghatását az XL-en. A jobb alsó zongorán a fehér C és a fekete C# a megfelelő hangot kapcsolja. Kész, ha a kiválasztott skála és a Snap Note állapota a várt hangmagasságot adja.
 
+- [ ] [DEVICE] Ellenőrizd a Setup From Akai Hardware MIDI-billentyűzetes bemenetét az XL-en. Az XL padjairól a két oktáv G♯-ja ugyanazt a zongorabillentyűt kapcsolta be, majd ki, a referenciakép friss. Kész, ha az XL-re kötött és a SynthyBoy sávra irányított MIDI-billentyűzeten két oktáv azonos hangja is így vált, kikapcsolt kapcsolónál pedig a kijelölés érintetlen marad.
+
 - [ ] [DEVICE] Ellenőrizd az OSC Setup Unison potijain a húzást XL-en. Kész, ha az aktív potik kijelzett értéke követi az érintőképernyős húzást.
 
 - [ ] T-353 [DEVICE] Ellenőrizd a Setup, MAP, SLICE és GRAIN hátralévő választóit mindkét MPC-n. Kész, ha az aktuális érték megjelenik, a legördülő mező listája nyílik, és a választott listaelem vagy rádiógomb értéke visszaolvasható.

@@ -650,6 +650,7 @@ struct PluginInstance
             inst.nativeOsc.suspend();
             inst.nativeOscSettings.suspend();
             inst.nativeOscDetail.suspend();
+            inst.oscSnapInput.bind (-1);
         }
         void suspendNativeOscRoot (const nativeui::osc::ViewState& view, nativeui::osc::SettingsView settingsView,
                                    const nativeui::FxCell* settingsFields, int warpMask, const char* sourceLabel,
@@ -915,6 +916,9 @@ struct PluginInstance
             inst.nativeNoteMaskPreset.store (preset, std::memory_order_release);
             inst.nativeNoteMaskDue.store (true, std::memory_order_release);
         }
+        void bindOscSnapInput (int target) noexcept override { inst.oscSnapInput.bind (target); }
+        void armOscSnapInput (int target, bool armed) noexcept override { inst.oscSnapInput.arm (target, armed); }
+        uint16_t takeOscSnapInput (int target) noexcept override { return inst.oscSnapInput.take (target); }
         bool takeNativeNoteMask (int field, const nativeui::FxCell& expected, float& value) noexcept override
         {
             return inst.nativeNoteMaskPreset.load (std::memory_order_acquire) == stateGeneration()
@@ -1960,6 +1964,7 @@ struct PluginInstance
     // One atomic mailbox per instrument. A new capture replaces the previous pending root.
     enum { ScaleInputHidden = -3, ScaleInputOff = -2, ScaleInputArmed = -1 };
     std::atomic<int> scaleInput { ScaleInputHidden };
+    nativeui::oscdetail::SnapInput oscSnapInput;
     // MIDI delivery may use multiple threads. Preserve releases for notes played before arming.
     enum { Released, Sounding, Captured };
     std::array<std::atomic<uint8_t>, 16 * 128> scaleInputKeys {};
@@ -2249,6 +2254,8 @@ struct PluginInstance
             return static_cast<float> (n::kind (cell.kind)) / n::kVisualKinds;
         if (cell.target < 0 || (handle >= n::kNavigation && handle < n::kMenusBase) || cell.kind == n::Action)
             return 0.0f;
+        if (cell.kind == n::SnapHardware)
+            return oscSnapInput.armed (cell.target) ? 1.0f : 0.0f;
         const float plain = paramMirror[cell.target].load (std::memory_order_relaxed);
         if (cell.kind == n::Semitone)
             return (synthyboy_mpc::overlay::OscUi::semOf (static_cast<int> (std::lround (plain))) + 11.0f) / 22.0f;
@@ -4258,6 +4265,7 @@ static std::pair<uint64_t, uint64_t> applyStateImpl (PluginInstance* inst, const
         inst->engine->beginPreset();    // the whole audible state is applied: the audio thread fades the old output out and swaps (IEngine::beginPreset)
     }
     inst->scaleInput.store (PluginInstance::ScaleInputHidden);
+    inst->oscSnapInput.bind (-1);
     if (audible)
         inst->publishOverlayContent();
     if (namesChanged)
@@ -4977,7 +4985,11 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
                 if (opcode == effGetParamName)
                 {
                     const char* name = "OSC Detail View";
-                    if (handle >= n::kMenusBase)
+                    if (handle == n::kValue + n::kSetupHardwareSlot)
+                        name = "From Akai Hardware";
+                    else if (handle == n::kKind + n::kSetupHardwareSlot)
+                        name = "OSC Snap Hardware Gate";
+                    else if (handle >= n::kMenusBase)
                         name = parameterValue ? synthyboy::paramTable()[cell.target].name : "OSC Detail Menu";
                     else if (handle != n::kView)
                         name = inst->nativeOscDetail.name (PluginInstance::oscDetailField (handle));
@@ -4995,7 +5007,7 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
                             std::snprintf (buf, kCap, "%+d", synthyboy_mpc::overlay::OscUi::semOf (static_cast<int> (std::lround (plain))));
                         else if (cell.kind == n::Phase)
                             std::snprintf (buf, kCap, "%.0f\xc2\xb0", static_cast<double> (plain) * 3.6);
-                        else if (cell.kind == n::Snap)
+                        else if (cell.kind == n::Snap || cell.kind == n::SnapHardware)
                             synthyboy_mpc::putBounded (buf, kCap, inst->oscDetailValue (handle, cell) > 0.5f ? "On" : "Off");
                         else if (cell.kind == n::SnapRoot)
                             synthyboy_mpc::putBounded (buf, kCap, n::snap::kRootNames[std::clamp (cell.source, 0, 11)]);
@@ -5867,7 +5879,8 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
                 if (isNoteOn)
                 {
                     int mode = inst->scaleInput.load();
-                    if (mode >= PluginInstance::ScaleInputArmed)
+                    const auto snapTicket = inst->oscSnapInput.ticket();
+                    if (mode >= PluginInstance::ScaleInputArmed || snapTicket != 0)
                     {
                         const bool live = (midiEv->flags & kVstMidiEventIsRealtime) != 0;
                         if (!live && transportPlaying < 0)
@@ -5878,6 +5891,7 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
                         }
                         if (live || transportPlaying == 0)
                         {
+                            inst->oscSnapInput.noteOn (snapTicket, note);
                             while (mode >= PluginInstance::ScaleInputArmed
                                    && !inst->scaleInput.compare_exchange_weak (mode, note % 12)) {}
                             if (mode >= PluginInstance::ScaleInputArmed)
@@ -6249,7 +6263,7 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
             const auto cell = inst->oscDetailCell (handle);
             std::memset (props, 0, sizeof (*props));
             if (((handle >= n::kValue && handle < n::kKind) || handle >= n::kMenusBase) && cell.target >= 0
-                && cell.kind != n::Action && cell.kind != n::Semitone && cell.kind != n::Snap && cell.kind != n::Phase
+                && cell.kind != n::Action && cell.kind != n::Semitone && cell.kind != n::Snap && cell.kind != n::SnapHardware && cell.kind != n::Phase
                 && cell.kind != n::SnapRoot && cell.kind != n::SnapScale)
             {
                 fillParameterProperties (synthyboy::paramTable()[cell.target], props);

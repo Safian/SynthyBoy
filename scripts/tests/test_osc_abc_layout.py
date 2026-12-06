@@ -349,12 +349,17 @@ class OscAbcLayoutTests(unittest.TestCase):
             "Mode", "Ratio source", "BEND WT", "Fixed pitch", "Memory", "LEGATO", "ENV 1 WT", "SMOOTH",
             "Key Low", "Key High", "Vel Low", "Vel High", "FOLD", "WARP", "Root", "Scale",
             "SNAP NOTE", "Detune mode", "Range", "Curve", "Stack intervals", "Stack repeat hit",
-            "Width", "Shape", "Law", "Frame", "Warp 1", "Warp 2", "Start", "Span",
+            "Width", "Shape", "Law", "Frame", "Warp 1", "Warp 2", "Start", "Span", "From Akai Hardware",
         )
         source = (ROOT / "shell-mpc/overlay/osc_ui.h").read_text(encoding="utf-8")
         table = source.split("constexpr ui::Rect cells[] {", 1)[1].split("};", 1)[0]
         cpp_bounds = [tuple(map(int, rect)) for rect in re.findall(r"\{ (\d+), (\d+), (\d+), (\d+) \}", table)]
         self.assertEqual(cpp_bounds, [_bounds(setup[name]) for name in control_names])
+        hardware = setup["From Akai Hardware"]
+        value = host_params.parameter("kOscDetail + 32")
+        kind = host_params.parameter("kOscDetail + 64")
+        self.assertEqual(hardware["handle remapping"]["map"], [{"key": "Data", "value": value}])
+        self.assertEqual(hardware["bounds"]["additionalInvalidatingHandles"], [f"IndexedEnabling/3/22/{kind}"])
         piano = setup["Transpose Snap Piano"]
         self.assertEqual(piano["componentData"]["type"], "oscNoteMask")
         rect = re.search(r"setupPiano \{ ([0-9, ]+) \}", source)
@@ -383,6 +388,9 @@ class OscAbcLayoutTests(unittest.TestCase):
             self.assertEqual((knob_w, knob_h), (76, 76))
             self.assertLessEqual(_bounds(title)[1] + _bounds(title)[3], knob_y)
             self.assertLessEqual(knob_y + knob_h, _bounds(value)[1])
+            for label in (title, value):
+                self.assertEqual(label["componentData"]["data"]["textStyle"]["font"]["height"], 40.0)
+        self.assertFalse(any(c["componentData"]["type"] == "Label" for c in self.defs["oscSetupPanel_zones"]["componentsData"]))
         fold, warp = (_bounds(setup[name]) for name in ("FOLD", "WARP"))
         self.assertGreaterEqual(fold[0], previous_right)
         self.assertEqual((fold[0], fold[2]), (warp[0], warp[2]))

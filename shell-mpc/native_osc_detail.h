@@ -13,7 +13,7 @@ namespace synthyboy_mpc::nativeui::oscdetail
 enum Frame { Hidden, Root, RootSmall, Setup, Graph, GraphWithLoad, LastFrame = GraphWithLoad };
 enum Kind { Empty, Uni, Bi, Toggle, Number, Choice, Action, Semitone, Snap, Phase, SnapRoot, SnapScale,
             RadioCurve, RadioSliceMode, RadioScanRange, RadioSpawnPattern, RadioSlicePlay, RadioDensityMode, RadioLengthMode,
-            RadioSetup, RadioPitchMode, LastKind = RadioPitchMode };
+            RadioSetup, RadioPitchMode, SnapHardware, LastKind = SnapHardware };
 constexpr std::string_view kMenuSuffixes[] { "gran.density_sync", "gran.length_sync", "gran.window_shape", "gran.y_axis",
     "morph.type", "sample.fade_edges", "spec.flt_table", {}, {}, "spec.y_axis",
     {}, "sample.loop_mode", {}, {}, {} };
@@ -21,6 +21,7 @@ constexpr int kBaseMenus = 10, kExtraMenus = 5;
 constexpr int kMenus = static_cast<int> (std::size (kMenuSuffixes)), kFirstMenuKind = LastKind + 1, kVisualKinds = Action + kMenus;
 static_assert (kMenus == kBaseMenus + kExtraMenus);
 constexpr int kColumns = 8, kRows = 4, kCells = kColumns * kRows;
+constexpr int kSetupHardwareSlot = 31;
 constexpr int kSetupSpreadPanelSlot = 17;   // Setup publishes the Voice Spread card gate in this grid slot.
 constexpr int kNavFirst = kCells * 2, kBack = kNavFirst + 1, kLoad = kBack + 1;   // kNavFirst: the removed MORE button (a field of the cell bank, no handle)
 constexpr int kRootLoad = kLoad + 1, kRootLoads = 3, kBindings = kRootLoad + kRootLoads;
@@ -39,7 +40,7 @@ constexpr int slot (int column, int row) noexcept { return column * kRows + row;
 constexpr int kind (int code) noexcept
 {
     if (code == Semitone || code == Phase) return Number;
-    if (code == Snap) return Toggle;
+    if (code == Snap || code == SnapHardware) return Toggle;
     if (code == SnapRoot || code == SnapScale) return Choice;
     // The kinds sent to the skin use the Choice gate and the vacant menu gates.
     if (code == RadioCurve || code == RadioSetup || code == RadioPitchMode) return Choice;
@@ -87,6 +88,75 @@ constexpr Scale matchScale (uint16_t bits, int& rootOut) noexcept
     return Custom;
 }
 }
+
+/** The MIDI thread accumulates pitch-class parity, and Setup consumes it as one edit.
+    Session changes invalidate in-flight MIDI events before they can affect another oscillator. */
+class SnapInput
+{
+    static_assert (std::atomic<uint64_t>::is_always_lock_free, "MIDI note capture requires a lock-free session");
+
+public:
+    using Ticket = uint64_t;
+
+    void bind (int target) noexcept
+    {
+        auto state = state_.load (std::memory_order_relaxed);
+        while (targetOf (state) != target
+               && ! state_.compare_exchange_weak (state, nextSession (state, target, false))) {}
+    }
+
+    bool armed (int target) const noexcept
+    {
+        const auto state = state_.load (std::memory_order_relaxed);
+        return (state & kArmed) != 0 && targetOf (state) == target;
+    }
+
+    void arm (int target, bool on) noexcept
+    {
+        auto state = state_.load (std::memory_order_relaxed);
+        while (target >= 0 && targetOf (state) == target && ((state & kArmed) != 0) != on
+               && ! state_.compare_exchange_weak (state, nextSession (state, target, on))) {}
+    }
+
+    Ticket ticket() const noexcept
+    {
+        const auto state = state_.load (std::memory_order_relaxed);
+        return (state & kArmed) != 0 ? state & ~kNotes : 0;
+    }
+
+    void noteOn (Ticket ticket, int note) noexcept
+    {
+        if (ticket == 0)
+            return;
+        auto state = state_.load (std::memory_order_relaxed);
+        const uint64_t bit = uint64_t { 1 } << (note % 12);
+        while ((state & ~kNotes) == ticket
+               && ! state_.compare_exchange_weak (state, state ^ bit)) {}
+    }
+
+    uint16_t take (int target) noexcept
+    {
+        auto state = state_.load (std::memory_order_relaxed);
+        while (targetOf (state) == target && (state & kNotes) != 0)
+            if (state_.compare_exchange_weak (state, state & ~kNotes))
+                return static_cast<uint16_t> (state & kNotes);
+        return 0;
+    }
+
+private:
+    static constexpr uint64_t kNotes = 0xfff, kArmed = 1u << 12;
+    static constexpr int kTargetShift = 13, kEpochShift = 32;
+    static constexpr int targetOf (uint64_t state) noexcept
+    {
+        return static_cast<int> (static_cast<uint32_t> (state) >> kTargetShift) - 1;
+    }
+    static constexpr uint64_t nextSession (uint64_t state, int target, bool on) noexcept
+    {
+        const auto epoch = ((state >> kEpochShift) + 1) << kEpochShift;
+        return epoch | (static_cast<uint64_t> (target + 1) << kTargetShift) | (on ? kArmed : 0);
+    }
+    std::atomic<uint64_t> state_ { 0 };
+};
 
 struct State
 {

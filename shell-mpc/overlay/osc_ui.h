@@ -541,6 +541,7 @@ public:
     void hideNativeNoteMask (IInstanceView& inst)
     {
         maskItem_ = nullptr;
+        inst.bindOscSnapInput (-1);
         if (! maskPublished_)
             return;
         inst.setNativeNoteMask (false, nullptr);
@@ -551,6 +552,7 @@ public:
     {
         if (maskItem_ == nullptr || ! maskItem_->hasCell || maskItem_->param < 0)
         {
+            inst.bindOscSnapInput (-1);
             if (maskPublished_)
             {
                 inst.setNativeNoteMask (false, nullptr);
@@ -562,23 +564,28 @@ public:
         fields.fill ({ maskItem_->param, maskItem_->id, nativeui::kFxToggle });
         inst.setNativeNoteMask (true, fields.data());
         maskPublished_ = true;
+        const bool setup = pageTop_ == kPageSetup;
+        const int target = maskItem_->param;
+        inst.bindOscSnapInput (setup ? target : -1);
         if (! consume)
             return;
+        const int current = static_cast<int> (std::lround (inst.param (target)));
+        int mask = current ^ (setup ? inst.takeOscSnapInput (target) : 0);
         for (int note = 0; note < 12; ++note)
         {
             float value = 0.0f;
             if (! inst.takeNativeNoteMask (note, fields[note], value))
                 continue;
             focusNativeDetail (*maskItem_, inst);
-            const int current = static_cast<int> (std::lround (inst.param (maskItem_->param)));
-            const int bit = 1 << note, mask = value >= 0.5f ? (current | bit) : (current & ~bit);
-            if (mask != current)
-            {
-                if (pageTop_ == kPageSetup)
-                    snapCustom_[std::clamp (sel_ - 1, 0, playosc::kInstances - 1)] = (mask & 4095) != 0;
-                writePlain (inst, maskItem_->param, mask);
-            }
-            return;
+            const int bit = 1 << note;
+            mask = value >= 0.5f ? (mask | bit) : (mask & ~bit);
+            break;
+        }
+        if (mask != current)
+        {
+            if (setup)
+                snapCustom_[std::clamp (sel_ - 1, 0, playosc::kInstances - 1)] = (mask & 4095) != 0;
+            writePlain (inst, target, mask);
         }
     }
     const std::vector<Item>& items() const noexcept { return main_; }
@@ -1010,12 +1017,12 @@ public:
             constexpr ui::Rect cells[] {
                 { 30, 116, 288, 40 }, { 324, 108, 196, 56 }, { 540, 108, 88, 56 }, { 520, 108, 125, 56 },
                 { 30, 220, 228, 40 }, { 264, 212, 104, 56 }, { 402, 212, 96, 56 }, { 512, 212, 104, 56 },
-                { 30, 316, 104, 126 }, { 148, 316, 104, 126 }, { 276, 316, 104, 126 }, { 394, 316, 104, 126 },
+                { 20, 288, 124, 164 }, { 148, 288, 124, 164 }, { 276, 288, 124, 164 }, { 404, 288, 124, 164 },
                 { 544, 318, 80, 56 }, { 544, 378, 80, 56 }, { 670, 428, 125, 56 }, { 805, 428, 196, 56 },
-                { 1011, 428, 112, 56 }, {}, { 676, 134, 140, 56 }, { 872, 120, 182, 84 },
+                { 1011, 436, 112, 48 }, {}, { 676, 134, 140, 56 }, { 872, 120, 182, 84 },
                 { 1068, 120, 182, 84 }, { 676, 221, 196, 56 }, { 890, 221, 222, 56 }, { 676, 296, 182, 84 },
                 { 872, 296, 182, 84 }, { 1068, 318, 190, 40 }, { 30, 504, 182, 84 }, { 238, 504, 182, 84 },
-                { 446, 504, 182, 84 }, { 30, 504, 182, 84 }, { 238, 504, 182, 84 }, {},
+                { 446, 504, 182, 84 }, { 30, 504, 182, 84 }, { 238, 504, 182, 84 }, { 1036, 396, 220, 40 },
             };
             static_assert (std::size (cells) == n::kCells);
             ui::Rect bounds = cells[field];
@@ -1245,6 +1252,11 @@ public:
         const auto cell = nativeDetailState_.fields[field];
         if (cell.target < 0 || full_.inactive())
             return false;
+        if (cell.kind == n::SnapHardware)
+        {
+            v.armOscSnapInput (cell.target, value >= 0.5f);
+            return false;
+        }
         if (cell.kind == n::Action)
         {
             if (value < 0.5f)
@@ -2449,6 +2461,11 @@ private:
         if (setupSlotVisible (32, snapRoot, snapScale))
         {
             maskItem_ = const_cast<Item*> (item (kSetup + 32));
+            if (maskItem_ != nullptr && maskItem_->param >= 0)
+            {
+                state.fields[n::kSetupHardwareSlot] = { maskItem_->param, maskItem_->id, n::SnapHardware };
+                state.labels[n::kSetupHardwareSlot] = "From Akai Hardware";
+            }
             constexpr ui::Rect setupPiano { 660, 494, 600, 108 };
             maskArea_ = { setupPiano.x, kTabY + setupPiano.y, setupPiano.w, setupPiano.h };
         }

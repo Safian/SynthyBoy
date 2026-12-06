@@ -200,10 +200,92 @@ static void runPlace (bool play)
     }
 }
 
+static void runOscHardwareInput()
+{
+    namespace ov = synthyboy_mpc::overlay;
+    namespace n = synthyboy_mpc::nativeui::oscdetail;
+    namespace hm = synthyboy_mpc::hostmap;
+    auto plugin = std::make_unique<PluginInstance>();
+    AEffect effect {};
+    effect.object = plugin.get();
+    effect.numParams = hm::hostParamCount();
+    plugin->audioMaster = [](AEffect*, VstInt32 opcode, VstInt32, VstIntPtr, void*, float) -> VstIntPtr {
+        static VstTimeInfo playing {};
+        playing.flags = kVstTransportPlaying;
+        return opcode == audioMasterGetTime ? reinterpret_cast<VstIntPtr> (&playing) : 0;
+    };
+    const int snap = static_cast<int> (synthyboy::findParamByKey ("osc1.transpose_snap") - synthyboy::paramTable());
+    const int toggle = hm::internalToHost (PluginInstance::nativeUiBase() + synthyboy_mpc::nativeui::kOscDetail + n::kValue + n::kSetupHardwareSlot);
+    check (toggle >= 0, "the native OSC hardware input toggle has a host handle");
+    auto& view = plugin->overlayView;
+    view.writeParam (snap, synthyboy::toNormalised (synthyboy::paramTable()[snap], 4096.0f));
+    ov::UiStack stack;
+    stack.openFull (ov::OscPageUi::kElementPage);
+    ov::OscPageUi page;
+    page.setHostBackground (true);
+    ov::page::Input pin;
+    pin.instance = 1;
+    double now = 0.0;
+    const auto tick = [&] {
+        page.update (view, stack, now += 20.0, pin);
+        plugin->nativeOscDetailPoll (&effect);
+    };
+    const auto send = [&](int note, int velocity, bool live = true) {
+        VstMidiEvent input {};
+        input.type = kVstMidiType;
+        input.byteSize = sizeof input;
+        input.flags = live ? kVstMidiEventIsRealtime : 0;
+        input.midiData[0] = static_cast<char> (0x90);
+        input.midiData[1] = static_cast<char> (note);
+        input.midiData[2] = static_cast<char> (velocity);
+        VstEvents events {};
+        events.numEvents = 1;
+        events.events[0] = reinterpret_cast<VstEvent*> (&input);
+        pluginDispatcher (&effect, effProcessEvents, 0, 0, &events, 0.0f);
+    };
+
+    tick();
+    stack.openDetail (ov::OscUi::kPageSetup);
+    tick();
+    send (60, 100);
+    tick();
+    check (view.param (snap) == 4096.0f, "a live note leaves Transpose Snap alone while its hardware switch is off");
+
+    pluginSetParameter (&effect, toggle, 1.0f);
+    tick();
+    check (pluginGetParameter (&effect, toggle) == 1.0f, "the hardware switch reports armed");
+    send (60, 100);
+    tick();
+    check (view.param (snap) == 4097.0f, "MIDI note C turns on pitch class C and keeps Snap Note");
+    synthyboy::Event sounded {};
+    check (plugin->eventInbox.pop (sounded) && plugin->eventInbox.pop (sounded) && sounded.type == synthyboy::Event::NoteOn,
+           "the armed note still reaches the instrument");
+    send (72, 0);
+    send (61, 100, false);
+    tick();
+    check (view.param (snap) == 4097.0f, "a note-off and a playing sequence note leave the mask unchanged");
+    send (72, 100);
+    send (64, 100);
+    send (76, 100);
+    tick();
+    check (view.param (snap) == 4096.0f, "a higher C turns C off and two batched E notes cancel");
+
+    const auto ticket = plugin->oscSnapInput.ticket();
+    stack.back();
+    tick();
+    plugin->oscSnapInput.noteOn (ticket, 62);
+    send (62, 100);
+    stack.openDetail (ov::OscUi::kPageSetup);
+    tick();
+    check (pluginGetParameter (&effect, toggle) == 0.0f && view.param (snap) == 4096.0f,
+           "leaving Setup disarms the switch and drops MIDI events from the old session");
+}
+
 int main()
 {
     runPlace (false);
     runPlace (true);
+    runOscHardwareInput();
     if (fails == 0)
         std::printf ("osc_source_label_host: all checks passed\n");
     return fails == 0 ? 0 : 1;

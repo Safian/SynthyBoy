@@ -67,6 +67,8 @@ Everything a VST2 plugin on the host can read, checked against the sources:
 
 So no read path exists for a plugin that stays inside the VST2 contract, and none is built. What the plugin does today (`shell-mpc/synthyboy_mpc.cpp`, the note-on handling of `processEvents`, `scaleInput`): while the scale-input button of the Tuning page is armed, the first note-on that is live (or any note-on while the transport is stopped) sets the scale root to `note % 12`. The note is the one the host already resolved from the pad through Pad Perform (scale, chord, base note), so the root is right for every assignment without knowing it beforehand; the note-off of that key is swallowed, and the key does not sound. Nothing in the plugin needs the assignment before the strike.
 
+Oscillator Setup also uses the note values the host resolves. With From Akai Hardware on, real-time Note On events, or Note On events while transport is stopped, toggle the current oscillator’s Transpose Snap pitch class. The events continue through the sound path. The note bits are combined on the MIDI thread and applied on the UI thread, preserving Snap Note and cancelling the input session when the oscillator or editor changes.
+
 ## Not tried
 
 - Writing scripts or files under `/usr/share/Akai` (rootfs): agent recommendation, not tried; not ruled out.

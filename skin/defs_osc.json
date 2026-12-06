@@ -16916,7 +16916,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "30 316 104 126",
+        "bounds": "20 288 124 164",
         "additionalInvalidatingHandles": [
          "RangedEnabling/1/21/22/Parameter 668"
         ]
@@ -16952,7 +16952,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "148 316 104 126",
+        "bounds": "148 288 124 164",
         "additionalInvalidatingHandles": [
          "RangedEnabling/1/21/22/Parameter 669"
         ]
@@ -16988,7 +16988,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "276 316 104 126",
+        "bounds": "276 288 124 164",
         "additionalInvalidatingHandles": [
          "RangedEnabling/1/21/22/Parameter 670"
         ]
@@ -17024,7 +17024,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "394 316 104 126",
+        "bounds": "404 288 124 164",
         "additionalInvalidatingHandles": [
          "RangedEnabling/1/21/22/Parameter 671"
         ]
@@ -17192,9 +17192,41 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "1011 428 112 56",
+        "bounds": "1011 436 112 48",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/3/22/Parameter 676"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "From Akai Hardware",
+        "type": "oscSnapHardwareButton",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "Parameter 1165"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Children",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "1036 396 220 40",
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/3/22/Parameter 1166"
         ]
        }
       },
@@ -19031,7 +19063,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "14 25 76 76"
+        "bounds": "24 44 76 76"
        }
       },
       {
@@ -19048,7 +19080,7 @@
            "version": 1,
            "name": "Titillium Web",
            "style": "SemiBold",
-           "height": 20.0
+           "height": 40.0
           },
           "colour": "ffeef1ff",
           "justification": "horizontallyCentred verticallyCentred",
@@ -19068,7 +19100,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 0 104 22"
+        "bounds": "0 0 124 42"
        }
       },
       {
@@ -19085,7 +19117,7 @@
            "version": 1,
            "name": "Titillium Web",
            "style": "SemiBold",
-           "height": 20.0
+           "height": 40.0
           },
           "colour": "ffeef1ff",
           "justification": "horizontallyCentred verticallyCentred",
@@ -19105,7 +19137,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 102 104 24"
+        "bounds": "0 121 124 43"
        }
       }
      ]
@@ -21667,44 +21699,6 @@
         "whenVisible": "Always",
         "boundsType": "Absolute",
         "bounds": "1 1 630 172"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "title",
-        "type": "Label",
-        "data": {
-         "version": 1,
-         "textStyle": {
-          "version": 1,
-          "font": {
-           "version": 1,
-           "name": "Titillium Web",
-           "style": "SemiBold",
-           "height": 27.4
-          },
-          "colour": "ffaab2d8",
-          "justification": "left verticallyCentred",
-          "case": "Original"
-         },
-         "type": "Text",
-         "handleName": "Data",
-         "text": "KEY & VELOCITY ZONES"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "14 4 604 28"
        }
       }
      ]
@@ -24934,6 +24928,59 @@
         "whenVisible": "Always",
         "boundsType": "Absolute",
         "bounds": "112 0 40 40"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "oscSnapHardwareButton",
+    "value": {
+     "version": 2,
+     "actions": [],
+     "backgroundData": {
+      "version": 1,
+      "focussed": {
+       "version": 1,
+       "colour": "0",
+       "image": ""
+      },
+      "unfocussed": {
+       "version": 1,
+       "colour": "0",
+       "image": ""
+      }
+     },
+     "ignoreMousePresses": false,
+     "disableCoarseDataWheel": true,
+     "componentsData": [
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "From Akai Hardware",
+        "type": "Button",
+        "data": {
+         "version": 2,
+         "onImage": "btn_header_toggle_from_akai_hardware_220x40_on.png",
+         "offImage": "btn_header_toggle_from_akai_hardware_220x40_off.png",
+         "buttonId": 1,
+         "numButtonsInGroup": 1,
+         "handleName": "Data",
+         "gestureBehaviour": "Instant"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "0 0 220 40"
        }
       }
      ]

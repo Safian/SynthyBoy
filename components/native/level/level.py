@@ -748,6 +748,11 @@ def labelled_dial_cells(skins_dir, file):
             rects = {name: tuple(row[name]) for name in ("knob", "name", "value")}
             cells[key] = host_template_key_order(labelled_dial_definition(rects, polarity=row["polarity"], skins_dir=skins_dir, focus=False,
                                                                           justification=dial_label_justification(rects)))
+            if "text_height" in row:
+                for part in cells[key]["componentsData"]:
+                    component = part["componentData"]
+                    if component["type"] == "Label":
+                        component["data"]["textStyle"]["font"]["height"] = row["text_height"]
             if row.get("number_menu"):
                 cells[key]["actions"] = number_actions(double_tap=True)
             if "inactive" in row:   # the disabled twin of the cell, named by the row
