@@ -84,6 +84,71 @@ private:
     const Picture& p_;
 };
 
+static void checkStandbyAfterHostRepaint()
+{
+    const MarkerSpec markers[] = { { { 33, 111, 6, 6 }, 0x4f3a2cu }, { { 1241, 111, 6, 6 }, 0x3a4f64u } };
+    const Rect instance[] = { { 45, 111, 6, 6 } };
+    auto contains = [] (const Rect& rect, int x, int y)
+    {
+        return x >= rect.x && x < rect.x + rect.w && y >= rect.y && y < rect.y + rect.h;
+    };
+    auto host = [&] (bool settled)
+    {
+        Picture pic { { { 0, 88, 78, 50, {} }, { 1205, 88, 75, 50, {} } } };
+        for (auto& crop : pic.crop)
+            for (int y = crop.y; y < crop.y + crop.h; ++y)
+                for (int x = crop.x; x < crop.x + crop.w; ++x)
+                {
+                    uint32_t value = settled ? (y < 110 ? 0x171717u : 0x090d19u) : 0x302a33u;
+                    if (y == 108 && x < 42 && settled)
+                        value = 0xd31145u;
+                    if (contains (instance[0], x, y))
+                        value = defaultInstanceColours().slot[0];
+                    for (const auto& m : markers)
+                        if (contains (m.rect, x, y))
+                            value = m.rgb;
+                    crop.rgb.push_back (value);
+                }
+        return pic;
+    };
+    Picture frame = host (false);
+    PictureSource source (frame);
+    PageDetector detector (source, markers, 1, instance);
+    check (detector.check (90).slot == 0, "the native controls can appear after the page markers");
+    frame = host (true);
+    check (detector.check (90).view == 0, "the same awake page is recognized after the repaint");
+    const auto settled = frame;
+    for (int c = 0; c < 2; ++c)
+    {
+        const auto& src = settled.crop[c];
+        for (int y = 0; y < src.h; ++y)
+            for (int x = 0; x < src.w; ++x)
+            {
+                uint32_t rgb = 0;
+                for (int ch = 0; ch < 3; ++ch)
+                {
+                    double pixel = 0.0;
+                    for (int v = -4; v <= 4; ++v)
+                        for (int u = -4; u <= 4; ++u)
+                        {
+                            const int col = std::clamp (x + u, 0, src.w - 1);
+                            const int row = std::clamp (y + v, 0, src.h - 1);
+                            const auto colour = src.rgb[static_cast<size_t> (row * src.w + col)];
+                            pixel += standby::detail::boxCover (0, u, 1) * standby::detail::boxCover (0, v, 1)
+                                * standby::detail::channelOf (colour, ch);
+                        }
+                    rgb = (rgb << 8) | static_cast<uint32_t> (std::lround (pixel * standby::kDimFactor));
+                }
+                frame.crop[c].rgb[static_cast<size_t> (y * src.w + x)] = rgb;
+            }
+    }
+    const auto dim = detector.blurLook (0, 90, 0, false);
+    check (dim.ok && dim.factor == standby::kDimFactor, "standby fits the last awake native backdrop");
+    for (auto& crop : frame.crop)
+        std::fill (crop.rgb.begin(), crop.rgb.end(), 0x0f0e0fu);
+    check (! detector.blurLook (0, 90, 0, false).ok, "a dark frame without the page and instance markers is rejected");
+}
+
 int main()
 {
     const auto pics = load();
@@ -156,6 +221,7 @@ int main()
         PageDetector detM (srcM, markers, layout::kNumViews, instances);
         check (detM.check (90).partialView < 0, "another tab: no partial view");
     }
+    checkStandbyAfterHostRepaint();
     std::printf (g_fails ? "page_detector_host: FAILED (%d)\n" : "page_detector_host: OK\n", g_fails);
     return g_fails ? 1 : 0;
 }

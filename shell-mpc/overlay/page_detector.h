@@ -333,16 +333,14 @@ private:
                 continue;
             if (m == 2 && ! (instances_ && instances_[view].w > 0))
                 continue;
-            if (awake_[m].valid())
-                continue;
+            // The marker can appear before the native controls and backdrop have finished painting.
+            // Keep the latest confirmed awake picture for the standby fit, with the same patch storage.
             const Rect q = m == 2 ? instances_[view] : markers_[view * 2 + m].rect;
-            standby::Patch p;
+            auto& p = awake_[m];
             const int x0 = std::max (0, q.x - standby::kPatchMargin), y0 = std::max (0, q.y - standby::kPatchMargin);
             const int x1 = std::min (uiW, q.x + q.w + standby::kPatchMargin), y1 = std::min (uiH, q.y + q.h + standby::kPatchMargin);
             p.x = x0; p.y = y0; p.w = x1 - x0; p.h = y1 - y0;
-            if (! standby::readPatch (source_, p, rotation, w, h))
-                p = standby::Patch();
-            awake_[m] = std::move (p);
+            standby::readPatch (source_, p, rotation, w, h);
         }
     }
 
