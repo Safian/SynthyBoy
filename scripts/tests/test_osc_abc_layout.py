@@ -279,39 +279,59 @@ class OscAbcLayoutTests(unittest.TestCase):
         for entry in self.defs["oscNativeAbcSettings"]["componentsData"]:
             self.assertGreaterEqual(_bounds(entry)[3], 40, entry["componentData"]["name"])
 
-    def test_header_options_detail_and_route_use_expected_components(self):
+    def test_header_setup_and_route_use_expected_components(self):
         hdr = self.defs["oscHeaderAbc"]
         self.assertTrue(hdr.get("ignoreMousePresses", False))
         entries = hdr["componentsData"]
         active = {(_data(e), e["componentData"]["type"]): _bounds(e) for e in entries if "HdrOff" not in e["bounds"].get("additionalInvalidatingHandles", [])}
-        # ONE dropdown for the type and the source: the former SOURCE cell takes over the width of the former TYPE cell (131 .. 939) and shows the type name as its caption
-        self.assertEqual(active[("HdrSource", "oscHeaderTable")], (131, 8, 808, 40))
-        self.assertEqual(active[("HdrSource", "oscHeaderSource")], (131, 8, 808, 40))
+        # ONE dropdown for the type and the source: the former SOURCE cell takes over the width of the retired DETAIL button (131 .. 1023) and shows the type name as its caption
+        self.assertEqual(active[("HdrSource", "oscHeaderTable")], (131, 8, 892, 40))
+        self.assertEqual(active[("HdrSource", "oscHeaderSource")], (131, 8, 892, 40))
         self.assertNotIn("oscHeaderType", self.defs)
         self.assertFalse([k for k in active if k[0] == "HdrType"], "no cell of its own for the type on the header")
         for key in ("oscHeaderTable", "oscHeaderSource"):
             caption = next(c for c in self.defs[key]["componentsData"] if c["componentData"]["name"] == "Type name")
             self.assertEqual((caption["componentData"]["type"], caption["componentData"]["data"]["type"], caption["componentData"]["data"]["handleName"]), ("Label", "Value", "TypeName"))
             face = next(c for c in self.defs[key]["componentsData"] if c["componentData"]["name"] == "Selector face")
-            self.assertEqual(_bounds(face), (0, 0, 808, 40))
+            self.assertEqual(_bounds(face), (0, 0, 892, 40))
         for name in ("Table", "Source"):
             entry = next(e for e in entries if e["componentData"]["name"] == name)
             self.assertIn({"key": "TypeName", "value": "HdrType"}, entry["handle remapping"]["map"])
         self.assertNotIn("oscHeaderBrowse", self.defs)
         self.assertNotIn(("HdrBrowse", "oscHeaderBrowse"), active)
-        self.assertEqual(active[("HdrOptions", "oscHeaderOptions")], (947, 8, 83, 40))
-        self.assertEqual(active[("HdrDetail", "oscHeaderDetail")], (1038, 8, 76, 40))
-        self.assertEqual(active[("HdrDetail", "oscHeaderUnison")], (1038, 8, 76, 40))
+        for retired in ("oscHeaderOptions", "oscHeaderDetail", "oscHeaderUnison"):
+            self.assertNotIn(retired, self.defs)
+        self.assertEqual(active[("HdrOptions", "oscHeaderSetup")], (1031, 8, 83, 40))
         self.assertEqual(active[("HdrRoute", "NativeActive filterSelectorRoute_150x40")], (1122, 8, 150, 40))
         # Header focus chain: wrapper children use Children, action/opener buttons inside header definitions use Yes
-        for key in ("oscHeaderOptions", "oscHeaderDetail", "oscHeaderUnison"):
-            btn = self.defs[key]["componentsData"][0]
-            self.assertEqual(btn["bounds"]["acceptsHWFocus"], "Yes", key)
-            self.assertGreaterEqual(_bounds(btn)[3], 40, key)
+        btn = self.defs["oscHeaderSetup"]["componentsData"][0]
+        self.assertEqual(btn["bounds"]["acceptsHWFocus"], "Yes")
+        self.assertGreaterEqual(_bounds(btn)[3], 40)
         route_face = next(c for c in self.defs["filterSelectorRoute_150x40"]["componentsData"] if c["componentData"]["type"] == "Image")
         self.assertEqual(route_face["componentData"]["data"]["image"], "selector_dropdown_150x40_flat.png")
         route_open = next(c for c in self.defs["filterSelectorRoute_150x40"]["componentsData"] if c["componentData"]["type"] == "Button")
         self.assertEqual(route_open["bounds"]["acceptsHWFocus"], "Yes")
+
+    def test_osc_tabs_within_node_budget_and_setup_bounds(self):
+        D = self.defs
+        def count_nodes(comp):
+            cd = comp["componentData"]
+            t = cd["type"]
+            rep = cd.get("repeats", 1)
+            if t in D:
+                return rep * (1 + sum(count_nodes(c) for c in D[t].get("componentsData", [])))
+            return rep
+        for tab in self.tui["pageData"]["tabs"]:
+            if tab["tabName"] in ("Osc A", "Osc B", "Osc C", "Osc D", "Noise"):
+                total = sum(count_nodes(c) for c in tab["componentDefinition"]["componentsData"])
+                self.assertLessEqual(total, 1000, f"{tab['tabName']} exceeds 1000 expanded nodes ({total})")
+        self.assertIn("oscNativeSetup", D)
+        for entry in D["oscNativeSetup"]["componentsData"]:
+            b = _bounds(entry)
+            self.assertGreaterEqual(b[0], 14)
+            self.assertLessEqual(b[0] + b[2], 1266)
+            self.assertGreaterEqual(b[1], 74)
+            self.assertLessEqual(b[1] + b[3], 616)
 
     def test_every_value_text_belongs_to_the_control_of_its_dial(self):
         """Per view: a dial's knob handle and its value Label handle are one handle, its caption alias names the same Parameter as the Data alias, and the Parameter of a value text has no
@@ -391,9 +411,10 @@ class OscAbcLayoutTests(unittest.TestCase):
 
     def test_noise_kept_and_osc_d_replaces_sub(self):
         pan = {e["componentData"]["name"]: _bounds(e) for e in self.defs["oscNativePanLayer"]["componentsData"]}
+        noise_pan = {e["componentData"]["name"]: _bounds(e) for e in self.defs["oscNoisePanLayer"]["componentsData"]}
         self.assertNotIn("Osc Native Pan Sub", pan)
         self.assertIn("Osc Native Pan Osc D", pan)
-        self.assertEqual(pan["Osc Native Pan Noise"], (864, 580, 202, 48))
+        self.assertEqual(noise_pan["Osc Native Pan Noise"], (864, 580, 202, 48))
         self.assertNotIn("oscHeaderSub", self.defs)
         tabs = {t["tabName"]: t for t in self.tui["pageData"]["tabs"]}
         self.assertNotIn("Sub", tabs)

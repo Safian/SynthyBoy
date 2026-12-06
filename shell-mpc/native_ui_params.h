@@ -291,7 +291,10 @@ constexpr int kOscWaveViewShown = kOscWaveView + 1;
 // the value changes with every new title).
 constexpr int kListClose = kOscWaveViewShown + 1;
 constexpr int kListTitle = kListClose + 1;
-constexpr int kCount = kListTitle + 1;
+// Appended (Setup selectors): 8 choice-list openers for unified Osc Setup selectors.
+constexpr int kChoiceListSetup = kListTitle + 1;
+constexpr int kChoiceListSetupSlots = choicelist::kSetupBlockSlots;
+constexpr int kCount = kChoiceListSetup + kChoiceListSetupSlots;
 constexpr bool isFxCpuOffset (int offset) noexcept { return offset >= kFxCpu && offset < kFxCpu + fxcpu::kHandles; }
 constexpr bool isModLiveOffset (int offset) noexcept { return offset >= kModLive && offset < kPlayLfoRetrig; }
 constexpr bool isListCurrentOffset (int offset) noexcept { return offset >= kListCurrent && offset < kListMore; }
@@ -325,13 +328,15 @@ constexpr bool isChoiceListOffset (int offset) noexcept
 {
     return (offset >= kChoiceList && offset < kChoiceList + kChoiceListSlots)
         || (offset >= kChoiceListTail && offset < kChoiceListTail + kChoiceListTailSlots)
-        || (offset >= kChoiceListLate && offset < kChoiceListLate + kChoiceListLateSlots);
+        || (offset >= kChoiceListLate && offset < kChoiceListLate + kChoiceListLateSlots)
+        || (offset >= kChoiceListSetup && offset < kChoiceListSetup + kChoiceListSetupSlots);
 }
 constexpr int choiceListSlotOfOffset (int offset) noexcept
 {
     if (offset < kChoiceList + kChoiceListSlots) return offset - kChoiceList;
     if (offset < kChoiceListLate) return kChoiceListSlots + (offset - kChoiceListTail);
-    return kChoiceListSlots + kChoiceListTailSlots + (offset - kChoiceListLate);
+    if (offset < kChoiceListSetup) return kChoiceListSlots + kChoiceListTailSlots + (offset - kChoiceListLate);
+    return kChoiceListSlots + kChoiceListTailSlots + kChoiceListLateSlots + (offset - kChoiceListSetup);
 }
 constexpr int nativeTextHandle (int line) noexcept { return line < nativetext::kLegacyLines ? kNativeText + line : kDrawText + (line - nativetext::kLegacyLines); }
 constexpr bool isDrawTextOffset (int offset) noexcept { return offset >= kDrawText && offset < kTextEdit; }

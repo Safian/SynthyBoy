@@ -17,7 +17,7 @@ constexpr int kLastSource = 5, kLastRoute = 6;
 constexpr int kSubSettings = 7, kNoiseSettings = 12, kSettings = kSubSettings + kNoiseSettings;
 // The view value is the number the skin gates the Osc Settings panels on (1 noise, 2 noise sample, 3 wavetable .. 7 multisample, 8 sub; scripts/tests/test_osc_abc_layout.py).
 enum SettingsView { SettingsHidden, SettingsNoise, SettingsNoiseSample,
-                    SettingsWavetable, SettingsSample, SettingsGranular, SettingsSpectral, SettingsMultisample,
+                    SettingsWavetable, SettingsSample, SettingsSpectral, SettingsMultisample, SettingsGranular,
                     SettingsSubType, kLastSettings = SettingsSubType };
 enum SettingsKind { SettingsDial = 1, SettingsToggle, SettingsMenu, SettingsNumber, SettingsPhase,
                     SettingsSource, SettingsAction, SettingsOctave, SettingsType, SettingsVoices };

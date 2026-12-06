@@ -249,7 +249,7 @@ void testExtraSlots()
     for (const Rect& t : { a::voicesOf (a::blockAt (0)), a::warpChoiceOf (a::blockAt (2)), a::warpChoiceOf (a::blockAt (3)) })
         check (t.h >= 40, "a dropdown is a touch target of at least 40 px");
     check (a::blockAt (0).contains (a::voicesOf (a::blockAt (0))) && a::blockAt (2).contains (a::warpChoiceOf (a::blockAt (2))) && a::blockAt (3).contains (a::warpChoiceOf (a::blockAt (3))), "the dropdowns stay inside their block");
-    check (a::kTuneOct.h >= 40 && a::kOptions.h >= 40 && a::kDetail.h >= 40, "touch targets in the tune grid and header are at least 40 px high");
+    check (a::kTuneOct.h >= 40 && a::kSetup.h >= 40 && a::kDetail.empty(), "touch targets in the tune grid and header SETUP are at least 40 px high, retired DETAIL is empty");
 }
 
 void testNoMore()
@@ -258,41 +258,21 @@ void testNoMore()
     for (const oscspec::Spec& sp : oscspec::kSpecs)
         check (std::string (sp.title) != "MORE", "no detail page is called MORE");
     check (oscspec::specOf (17) == nullptr, "no detail page has the id of the removed page");
-    int pairs = 0;
-    for (int kk = 0; kk < 5; ++kk)
-    {
-        const Kind kind = static_cast<Kind> (kk);
-        const auto main = mainKeys (kind);
-        const oscspec::Spec* sp = oscspec::specOf (oscspec::kOptions);
-        for (int i = 0; i < sp->numCtls; ++i)
-        {
-            const oscspec::Ctl& c = sp->ctls[i];
-            if (! condApplies (c.cond))
-                continue;
-            ++pairs;
-            for (const std::string& m : main)
-                check (std::string (c.key) != m, std::string ("kind ") + std::to_string (kk) + ": OPTIONS " + c.label + " (" + c.key + ") is also on the main page");
-        }
-    }
-    check (pairs > 80, "the duplicate check looked at the controls of the OPTIONS table for the five types");
-    // OPTIONS keeps both controls of transpose_snap: the mask writes bits 0 .. 11, SNAP NOTE bit 12 (osc_ui.h n::Snap), they are not duplicates
-    int snap = 0;
-    const oscspec::Spec* options = oscspec::specOf (oscspec::kOptions);
-    for (int i = 0; i < options->numCtls; ++i)
-        snap += std::string (options->ctls[i].key) == "transpose_snap";
-    check (snap == 2, "OPTIONS: the NOTES mask and the SNAP NOTE bit both stay");
+    check (oscspec::specOf (23) == nullptr, "no generic grid spec has the id of unified Setup");
+    check (OscUi::pageOfToken ("options") == OscUi::kPageSetup && OscUi::pageOfToken ("unison") == OscUi::kPageSetup
+        && OscUi::pageOfToken ("setup") == OscUi::kPageSetup, "old Options/Unison tokens reach unified Setup");
     // every control and page button of the removed page has a place on the page of every type that had it
     for (Instance inst : { Instance::A, Instance::B, Instance::C, Instance::D })
-        for (int kk = 0; kk < 5; ++kk)
+        for (int kk = 0; kk < 6; ++kk)
         {
             const Kind kind = static_cast<Kind> (kk);
             const OscFullView v = pageOf (inst, kind, true, true);
             const auto& L = v.layout();
             const std::string tag = std::string ("kind ") + std::to_string (kk) + ": ";
             const auto placed = [&] (const Rect& r, const char* what) { check (! r.empty(), tag + what + " has a place on the main page"); };
-            placed (L.extra[a::ExOptions], "OPTIONS");
-            placed (L.cells.unisonGear, kind == Kind::Granular ? "UNISON" : "DETAIL");
-            if (kind != Kind::Granular)
+            placed (L.extra[a::ExOptions], "SETUP");
+            check (L.cells.unisonGear.empty(), tag + "retired root DETAIL/UNISON button is empty");
+            if (kind != Kind::Granular && kind != Kind::Sub)
             {
                 placed (L.cells.blend, "BLEND");
                 placed (L.cells.warpPhase[0], "W1 PHASE");

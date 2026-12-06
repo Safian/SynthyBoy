@@ -92,6 +92,7 @@ public:
         osc_.syncNativeModulations (inst, stack, nativeui::targets::Osc);
         marks_ = OscMarks::of (inst, sel_, osc_.topPage());
         display_.update (inst, sel_, in.targets, in.live, nowMs, counters_, holdAnimation_);
+        osc_.setMultiFrame (display_.hasFrames());
         inst.setNativeText (nativeui::nativetext::OscMessage, display_.message());
         inst.setNativeOscWaveViewShown (hasWaveViewToggle());
     }

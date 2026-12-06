@@ -9,8 +9,8 @@
 
 namespace synthyboy_mpc::nativeui::oscdetail
 {
-enum Frame { Hidden, Root, RootSmall, Plain, Graph, GraphWithLoad, LastFrame = GraphWithLoad };
-enum Kind { Empty, Uni, Bi, Toggle, Number, Choice, Action, Semitone, Snap, Phase, LastKind = Phase };
+enum Frame { Hidden, Root, RootSmall, Setup, Graph, GraphWithLoad, LastFrame = GraphWithLoad };
+enum Kind { Empty, Uni, Bi, Toggle, Number, Choice, Action, Semitone, Snap, Phase, SnapRoot, SnapScale, LastKind = SnapScale };
 constexpr std::string_view kMenuSuffixes[] { "gran.density_sync", "gran.length_sync", "gran.window_shape", "gran.y_axis",
     "morph.type", "sample.fade_edges", "spec.flt_table", "unison.stack", "warp2.type", "spec.y_axis",
     "unison.mode", "sample.loop_mode", "sample.slice_play", "gran.density_mode", "gran.length_mode" };
@@ -35,8 +35,42 @@ constexpr int kind (int code) noexcept
 {
     if (code == Semitone || code == Phase) return Number;
     if (code == Snap) return Toggle;
+    if (code == SnapRoot || code == SnapScale) return Choice;
     if (code >= kFirstMenuKind) return 1 + Action + code - kFirstMenuKind;
     return code;
+}
+
+namespace snap
+{
+enum Scale { Off = 0, Major = 1, NaturalMinor = 2, MajorPentatonic = 3, MinorPentatonic = 4, Custom = 5, kScales = 6 };
+constexpr const char* kScaleNames[kScales] = { "Off", "Major", "Natural minor", "Major pentatonic", "Minor pentatonic", "Custom" };
+constexpr const char* kRootNames[12] = { "C", "Db", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B" };
+// 12-bit pitch-class masks matching core/engine/voice/note_tuning.h kScaleMask (Off=0, Major=1, NaturalMinor=2, MajorPentatonic=10, MinorPentatonic=11).
+constexpr uint16_t kPresetMasks[5] = { 0x000u, 0xab5u, 0x5adu, 0x295u, 0x4a9u };
+
+constexpr uint16_t rotateMask (uint16_t mask, int root) noexcept
+{
+    const int r = ((root % 12) + 12) % 12;
+    return static_cast<uint16_t> (((mask << r) | (mask >> (12 - r))) & 0xfffu);
+}
+
+constexpr Scale matchScale (uint16_t bits, int& rootOut) noexcept
+{
+    const uint16_t m = bits & 0xfffu;
+    if (m == 0)
+        return Off;
+    for (int pass = 0; pass < 13; ++pass)
+    {
+        const int r = pass == 0 ? (((rootOut % 12) + 12) % 12) : (pass - 1);
+        for (int s = 1; s <= 4; ++s)
+            if (rotateMask (kPresetMasks[s], r) == m)
+            {
+                rootOut = r;
+                return static_cast<Scale> (s);
+            }
+    }
+    return Custom;
+}
 }
 
 struct State

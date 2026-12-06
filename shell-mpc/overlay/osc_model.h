@@ -324,7 +324,7 @@ constexpr Rect kTune { 12, 226, 324, 168 };                 // TUNE panel: capti
 constexpr Rect kTuneOct { 26, 254, 138, 60 };
 constexpr Rect kFrame { 1060, 100, 196, 76 }, kScan { 1060, 100, 196, 76 }, kMap { 1060, 190, 196, 56 };   // the position dial with its value at its side; MAP
 constexpr Rect kTrackOther { 1060, 338, 196, 40 };
-constexpr Rect kOptions { 947, 8, 83, 40 }, kDetail { 1038, 8, 76, 40 };   // OPTIONS and DETAIL in oscHeaderAbc before Route
+constexpr Rect kSetup { 1031, 8, 83, 40 }, kOptions = kSetup, kDetail {};   // SETUP in oscHeaderAbc before Route
 /** The block in the bottom row (col 0..3: UNISON, PHASE/RAND, WARP 1, WARP 2). */
 constexpr Rect blockAt (int col) noexcept { return { kBlockX[col], kRows.y, kBlockW[col], kBlockH }; }
 /** Compatibility overload mapping the old 2x2 (col, row) to the single 4-block row (0..3). */
@@ -436,7 +436,7 @@ inline PanelCells layoutAbcCells (const PanelPreset& p, Kind kind, const Rect& r
     (void) kind;
     PanelCells c;
     const auto move = [&] (const Rect& r) { return Rect { r.x + rect.x, r.y + rect.y, r.w, r.h }; };
-    c.unisonGear = move (a::kDetail);   // DETAIL (the unison page); the granular page shows it as UNISON
+    c.unisonGear = Rect {};   // retired from root; SETUP in header opens unified Setup
     c.blend = move (a::pairOf (a::blockAt (0), 1));
     for (int i = 0; i < p.numItems && i < kMaxItems; ++i)
     {

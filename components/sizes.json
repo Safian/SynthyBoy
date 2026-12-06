@@ -648,7 +648,8 @@
         "oscNativeSetting_dial_bi_173x128": {"file": "defs_osc.json", "polarity": "BiPolar", "knob": [2, 19, 90, 90], "name": [100, 42, 73, 22], "value": [100, 64, 73, 32]},
         "oscNativeSetting_dial_uni_173x128": {"file": "defs_osc.json", "polarity": "UniPolar", "knob": [2, 19, 90, 90], "name": [100, 42, 73, 22], "value": [100, 64, 73, 32]},
         "oscNativeSetting_dial_bi_107x128": {"file": "defs_osc.json", "polarity": "BiPolar", "knob": [2, 44, 40, 40], "name": [48, 44, 59, 18], "value": [48, 62, 59, 22]},
-        "oscNativeSetting_dial_uni_107x128": {"file": "defs_osc.json", "polarity": "UniPolar", "knob": [2, 44, 40, 40], "name": [48, 42, 59, 20], "value": [48, 64, 59, 22]}
+        "oscNativeSetting_dial_uni_107x128": {"file": "defs_osc.json", "polarity": "UniPolar", "knob": [2, 44, 40, 40], "name": [48, 42, 59, 20], "value": [48, 64, 59, 22]},
+        "oscSetupDial_uni_104": {"file": "defs_osc.json", "polarity": "UniPolar", "knob": [2, 8, 40, 40], "name": [48, 6, 56, 20], "value": [48, 28, 56, 22]}
     },
     "selector.skin_list_variants": {
         "field": {"picture": "face", "height": 56, "button": {"name": "list open", "handle": "ListOpen"},
@@ -695,8 +696,16 @@
         "masterNative_selector_150x80": {"file": "defs_master.json", "variant": "master", "width": 150, "button_id": 1, "button_count": 2},
         "masterNative_selector_268x80": {"file": "defs_master.json", "variant": "master", "width": 268, "button_id": 1, "button_count": 2},
         "masterNative_selector_272x80": {"file": "defs_master.json", "variant": "master", "width": 272, "button_id": 1, "button_count": 2},
-        "oscHeaderTable": {"file": "defs_osc.json", "variant": "header_type", "width": 808, "button_id": 2, "button_count": 4},
-        "oscHeaderSource": {"file": "defs_osc.json", "variant": "header_type", "width": 808, "button": "self"},
+        "oscHeaderTable": {"file": "defs_osc.json", "variant": "header_type", "width": 892, "button_id": 2, "button_count": 4},
+        "oscHeaderSource": {"file": "defs_osc.json", "variant": "header_type", "width": 892, "button": "self"},
+        "oscSetupChoice_Mode_125": {"file": "defs_osc.json", "variant": "field", "width": 125, "caption_text": "MODE", "button_id": 1, "button_count": 2},
+        "oscSetupChoice_Ratio_196": {"file": "defs_osc.json", "variant": "field", "width": 196, "caption_text": "RATIO SOURCE", "button_id": 1, "button_count": 2},
+        "oscSetupChoice_Memory_140": {"file": "defs_osc.json", "variant": "field", "width": 140, "caption_text": "MEMORY", "button_id": 1, "button_count": 2},
+        "oscSetupChoice_Root_125": {"file": "defs_osc.json", "variant": "field", "width": 125, "caption_text": "ROOT", "button_id": 1, "button_count": 2},
+        "oscSetupChoice_Scale_196": {"file": "defs_osc.json", "variant": "field", "width": 196, "caption_text": "SCALE", "button_id": 1, "button_count": 2},
+        "oscSetupChoice_Detune_140": {"file": "defs_osc.json", "variant": "field", "width": 140, "caption_text": "DETUNE MODE", "button_id": 1, "button_count": 2},
+        "oscSetupChoice_Stack_196": {"file": "defs_osc.json", "variant": "field", "width": 196, "caption_text": "STACK INTERVALS", "button_id": 1, "button_count": 2},
+        "oscSetupChoice_Law_140": {"file": "defs_osc.json", "variant": "field", "width": 140, "caption_text": "LAW", "button_id": 1, "button_count": 2},
         "mixerDestination56LabelStyle": {"file": "defs_mixer.json", "variant": "ground", "width": 115, "button_id": 1, "button_count": 2},
         "oscNativeSetting_menuDetailValue": {"file": "defs_osc.json", "variant": "on_face", "width": 125, "button_id": 1, "button_count": 2},
         "masterNative_selector_500x80": {"file": "defs_tuning.json", "variant": "master", "width": 500, "button_id": 1, "button_count": 2},
@@ -723,21 +732,27 @@
         "playOscSourceTitled": {"file": "defs_play.json", "variant": "titled_typed", "width": 408, "button_id": 1, "button_count": 12, "inactive": "NativeInactive playOscSourceTitled"}
     },
     "selector.skin_detail_tiles": {
-        "oscDetailTileNoMenu": {"file": "defs_osc.json", "menus": [10]},
-        "oscDetailTilem0m1m2m4m7m8": {"file": "defs_osc.json", "menus": [0, 1, 2, 4, 7, 8, 11, 13, 14]},
-        "oscDetailTilem5m6m9": {"file": "defs_osc.json", "menus": [5, 6, 9, 12]},
-        "oscDetailTilem3": {"file": "defs_osc.json", "menus": [3]}
+        "oscDetailTile_r1_c0": {"file": "defs_osc.json", "kinds": ["Toggle", "Uni", "Choice"], "menus": [13]},
+        "oscDetailTile_r1_c1": {"file": "defs_osc.json", "kinds": ["Uni", "Choice"], "menus": [0]},
+        "oscDetailTile_r1_c2": {"file": "defs_osc.json", "kinds": ["Uni", "Bi", "Number", "Toggle"], "menus": [], "menu_face": false},
+        "oscDetailTile_r1_c3": {"file": "defs_osc.json", "kinds": ["Uni", "Toggle"], "menus": [], "menu_face": false},
+        "oscDetailTile_r1_c4": {"file": "defs_osc.json", "kinds": ["Uni", "Bi", "Choice"], "menus": [2, 4, 11, 12, 14]},
+        "oscDetailTile_r1_c5": {"file": "defs_osc.json", "kinds": ["Uni", "Number"], "menus": [], "menu_face": false},
+        "oscDetailTile_r1_c6": {"file": "defs_osc.json", "kinds": ["Uni", "Bi"], "menus": [], "menu_face": false},
+        "oscDetailTile_uni": {"file": "defs_osc.json", "kinds": ["Uni"], "menus": [], "menu_face": false},
+        "oscDetailTile_r2_c0": {"file": "defs_osc.json", "kinds": ["Toggle", "Choice"], "menus": [9]},
+        "oscDetailTile_r2_c1": {"file": "defs_osc.json", "kinds": ["Toggle", "Uni", "Choice"], "menus": [6]},
+        "oscDetailTile_toggle_uni": {"file": "defs_osc.json", "kinds": ["Toggle", "Uni"], "menus": [], "menu_face": false},
+        "oscDetailTile_toggle": {"file": "defs_osc.json", "kinds": ["Toggle"], "menus": [], "menu_face": false},
+        "oscDetailTile_r2_c4": {"file": "defs_osc.json", "kinds": ["Toggle", "Uni", "Choice"], "menus": [5]},
+        "oscDetailTile_r3_c4": {"file": "defs_osc.json", "kinds": ["Choice"], "menus": [3]}
     },
     "selector.skin_header_row": {"margin": 8, "gap": 8, "height": 40, "power": 40, "title_height": 39.5},
     "selector.skin_header_rows": {
         "oscHeaderAbc": {"file": "defs_osc.json", "title_width": 67, "title_kind": "Value", "route": "filterSelectorRoute_150x40", "slots": [
             [{"name": "Table", "cell": "oscHeaderTable", "handles": {"Data": "HdrSource", "TypeName": "HdrType"}, "views": ["SettingsWavetable"], "focus": "Children"},
              {"name": "Source", "cell": "oscHeaderSource", "handles": {"Data": "HdrSource", "TypeName": "HdrType"}, "views": ["SettingsSample", "SettingsSubType"]}],
-            [{"name": "Options", "cell": "oscHeaderOptions", "handles": {"Data": "HdrOptions"}, "views": ["SettingsWavetable", "SettingsSubType"], "focus": "Children"}],
-            [{"name": "Detail", "cell": "oscHeaderDetail", "handles": {"Data": "HdrDetail"}, "views": ["SettingsWavetable", "SettingsSample"], "focus": "Children"},
-             {"name": "Detail 1", "cell": "oscHeaderDetail", "handles": {"Data": "HdrDetail"}, "views": ["SettingsSpectral", "SettingsMultisample"], "focus": "Children"},
-             {"name": "Detail Sub", "cell": "oscHeaderDetail", "state": "off", "views": ["SettingsSubType"]},
-             {"name": "Unison", "cell": "oscHeaderUnison", "handles": {"Data": "HdrDetail"}, "views": ["SettingsGranular"], "focus": "Children"}]]},
+            [{"name": "Setup", "cell": "oscHeaderSetup", "handles": {"Data": "HdrOptions"}, "views": ["SettingsWavetable", "SettingsSubType"], "focus": "Children"}]]},
         "oscHeaderNoise": {"file": "defs_osc.json", "title_width": 70, "title_kind": "Name", "route": "oscHeaderRoute", "slots": [
             [{"name": "Kind", "cell": "oscHeaderKind", "handles": {"Data": "HdrKind", "ListOpen": "HdrKindList"}}],
             [{"name": "Sound", "cell": "oscHeaderSound", "handles": {"Data": "HdrSound", "ListOpen": "HdrSoundList"}}]]},
@@ -782,6 +797,13 @@
         "voiceNativeBlock_scaling": {"file": "defs_voice.json", "size": [372, 252], "title": "SCALING"},
         "voiceNativeBlock_targets": {"file": "defs_voice.json", "size": [376, 252], "title": "TARGETS"},
         "drawNativeBlock_1272x200": {"file": "defs_osc.json", "size": [1272, 200]},
+        "oscSetupPanel_pitch": {"file": "defs_osc.json", "size": [632, 120], "title": "PITCH"},
+        "oscSetupPanel_phase": {"file": "defs_osc.json", "size": [310, 110], "title": "PHASE"},
+        "oscSetupPanel_osc": {"file": "defs_osc.json", "size": [310, 110], "title": "OSCILLATOR"},
+        "oscSetupPanel_zones": {"file": "defs_osc.json", "size": [632, 144], "title": "KEY & VELOCITY ZONES"},
+        "oscSetupPanel_snap": {"file": "defs_osc.json", "size": [632, 138], "title": "TRANSPOSE SNAP"},
+        "oscSetupPanel_unison": {"file": "defs_osc.json", "size": [606, 542], "title": "UNISON"},
+        "oscSetupPanel_custom": {"file": "defs_osc.json", "size": [530, 198], "title": "CUSTOM SCALE"},
         "drawNativeBlock_396x328": {"file": "defs_play.json", "size": [396, 328]}
     },
     "panel.page_title": {"rect": [8, 8, 1264, 40]},
@@ -809,7 +831,14 @@
         "masterNativeActiveText_Y_TO_WHEEL_404x56": {"file": "defs_tuning.json", "text": "Y TO WHEEL", "size": [404, 56], "inactive": "NativeInactive masterNativeActiveText_Y_TO_WHEEL_404x56"},
         "masterNativeActiveText_BEND_TO_X_404x56": {"file": "defs_tuning.json", "text": "BEND TO X", "size": [404, 56], "inactive": "NativeInactive masterNativeActiveText_BEND_TO_X_404x56"},
         "masterNativeActiveText_Y_BIPOLAR_416x56": {"file": "defs_tuning.json", "text": "Y BIPOLAR", "size": [416, 56], "inactive": "NativeInactive masterNativeActiveText_Y_BIPOLAR_416x56"},
-        "voiceActive_detune10x": {"file": "defs_voice.json", "text": "10x DETUNE", "size": [236, 56]}
+        "voiceActive_detune10x": {"file": "defs_voice.json", "text": "10x DETUNE", "size": [236, 56]},
+        "oscSetupActiveText_BEND_88x56": {"file": "defs_osc.json", "text": "BEND", "size": [88, 56]},
+        "oscSetupActiveText_LEGATO_104x56": {"file": "defs_osc.json", "text": "LEGATO", "size": [104, 56], "inactive": "NativeInactive oscSetupActiveText_LEGATO_104x56"},
+        "oscSetupActiveText_ENV1_96x56": {"file": "defs_osc.json", "text": "ENV 1", "size": [96, 56]},
+        "oscSetupActiveText_SMOOTH_104x56": {"file": "defs_osc.json", "text": "SMOOTH", "size": [104, 56]},
+        "oscSetupActiveText_FOLD_80x56": {"file": "defs_osc.json", "text": "FOLD", "size": [80, 56]},
+        "oscSetupActiveText_WARP_80x56": {"file": "defs_osc.json", "text": "WARP", "size": [80, 56]},
+        "oscSetupActiveText_SNAP_112x56": {"file": "defs_osc.json", "text": "SNAP NOTE", "size": [112, 56]}
     },
     "button.skin_action_variants": {
         "slot": {"recipe": "box", "height": null, "slot": true},
@@ -835,7 +864,8 @@
     "button.skin_radio_row": {"gap": 6},
     "button.skin_radio_rows": {
         "voiceStepButtons": {"file": "defs_voice.json", "texts": ["1", "2", "3", "4", "5", "6", "7", "8"], "size": [118, 32], "hit_twin": {"name": "voiceStepValueButtons", "height": 76}},
-        "oscWaveViewButtons": {"file": "defs_osc.json", "texts": ["2D", "STACK"], "size": [76, 32], "hit_twin": {"name": "oscWaveViewHit", "height": 56}}
+        "oscWaveViewButtons": {"file": "defs_osc.json", "texts": ["2D", "STACK"], "size": [76, 32], "hit_twin": {"name": "oscWaveViewHit", "height": 56}},
+        "oscSetupStackRepeatButtons": {"file": "defs_osc.json", "texts": ["1x", "2x", "3x"], "size": [70, 32], "hit_twin": {"name": "oscSetupStackRepeatHit", "height": 56}}
     },
     "button.skin_action_cells": {
         "lfoEditAction0": {"file": "defs_lfo.json", "variant": "slot", "text": "BACK", "size": [96, 56], "name": "BACK"},
@@ -852,9 +882,9 @@
         "modHeaderModeSource": {"file": "defs_mod.json", "variant": "header_toggle", "text": "BY SOURCE", "size": [100, 40], "name": "BY SOURCE", "focus": "No", "button_id": 2, "button_count": 4},
         "modHeaderModeDest": {"file": "defs_mod.json", "variant": "header_toggle", "text": "BY DEST", "size": [79, 40], "name": "BY DEST", "focus": "No", "button_id": 3, "button_count": 4},
         "modHeaderAdd": {"file": "defs_mod.json", "variant": "header", "text": "ADD", "size": [51, 40], "name": "ADD"},
-        "oscHeaderOptions": {"file": "defs_osc.json", "variant": "header", "text": "OPTIONS", "size": [83, 40], "name": "OPTIONS"},
-        "oscHeaderDetail": {"file": "defs_osc.json", "variant": "header", "text": "DETAIL", "size": [76, 40], "name": "DETAIL"},
-        "oscHeaderUnison": {"file": "defs_osc.json", "variant": "header", "text": "UNISON", "size": [76, 40], "name": "UNISON"},
+        "oscHeaderSetup": {"file": "defs_osc.json", "variant": "header", "text": "SETUP", "size": [83, 40], "name": "SETUP"},
+        "oscSetupEditNotes_120x56": {"file": "defs_osc.json", "variant": "box", "text": "EDIT NOTES", "size": [120, 56], "name": "EDIT NOTES"},
+        "oscSetupDone_120x40": {"file": "defs_osc.json", "variant": "header", "text": "DONE", "size": [120, 40], "name": "DONE"},
         "oscActionMap_196x56": {"file": "defs_osc.json", "variant": "box", "text": "MAP", "size": [196, 56], "name": "MAP", "inactive": "oscActionMap_196x56_off"},
         "oscToggle_override_96x40": {"file": "defs_osc.json", "variant": "header_toggle", "text": "OVERRIDE", "size": [96, 40], "name": "button", "show": "Show"},
         "oscToggle_loop_196x40": {"file": "defs_osc.json", "variant": "header_toggle", "text": "LOOP", "size": [196, 40], "name": "button", "show": "Show"},

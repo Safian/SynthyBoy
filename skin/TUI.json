@@ -7046,7 +7046,7 @@
        "componentData": {
         "version": 1,
         "name": "Screen",
-        "type": "oscScreen",
+        "type": "oscNoiseScreen",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -7270,31 +7270,6 @@
         "whenVisible": "Always",
         "boundsType": "Absolute",
         "bounds": "1180 2 5 5"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Screen Top",
-        "type": "oscScreenTop",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 0 1280 628",
-        "additionalInvalidatingHandles": []
        }
       }
      ]

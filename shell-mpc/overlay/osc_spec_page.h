@@ -27,7 +27,7 @@ struct Spec
     int rows;               // rows of blocks
 };
 
-enum PageId { kWtMap = 16, /* 17: the id of the removed page that held the leftovers of the main page (reserved) */ kSampleRegion = 18, kSampleSlice = 19, kGrain = 20, kSpecFilter = 21, kSpecScan = 22, kOptions = 23, kFirstPage = 16, kLastPage = 23 };
+enum PageId { kWtMap = 16, /* 17: reserved */ kSampleRegion = 18, kSampleSlice = 19, kGrain = 20, kSpecFilter = 21, kSpecScan = 22, kFirstPage = 16, kLastPage = 22 };
 
 // ---- Wavetable: MAP (the remap curve of the frame position and the spectral morph)
 constexpr Ctl kWtMapCtls[] = {
@@ -35,17 +35,6 @@ constexpr Ctl kWtMapCtls[] = {
     { K::Choice, "TYPE", "morph.type", Cond::Always, 2 }, { K::Dial, "AMOUNT", "morph.amount", Cond::Always, 1 }, { K::Dial, "SPREAD", "morph.spread", Cond::Always, 1 },
 };
 constexpr Block kWtMapBlocks[] = { { "FRAME REMAP", 0, 0, 4 }, { "SPECTRAL MORPH", 1, 4, 3 } };
-// ---- every type: OPTIONS (switches, pitch mode, phase, the key and velocity zone, the unison law); reached from the OPTIONS button of the page
-constexpr Ctl kOptionsCtls[] = {
-    { K::Toggle, "ENV 1", "env1", Cond::Always, 1 }, { K::Toggle, "SMOOTH", "smooth_interp", Cond::NotSub, 1 },
-    { K::List, "MODE", "pitch_mode", Cond::NotSub, 3 }, { K::Toggle, "BEND", "pitch_bend_track", Cond::NotSub, 1 }, { K::Dial, "FIXED", "fixed_pitch", Cond::TrackOffNotSub, 1 },
-    { K::List, "MEMORY", "phase_memory", Cond::Always, 3 }, { K::Toggle, "LEGATO", "phase_legato", Cond::Always, 1 }, { K::List, "RATIO", "ratio_src", Cond::NotSub, 4 },
-    { K::Number, "LOW", "map.key_low", Cond::NotSub, 1 }, { K::Number, "HIGH", "map.key_high", Cond::NotSub, 1 }, { K::Toggle, "FOLD", "map.key_fold", Cond::NotSub, 1 }, { K::Toggle, "WARP", "map.key_warp", Cond::NotSub, 1 },
-    { K::Number, "LOW", "map.vel_low", Cond::NotSub, 1 }, { K::Number, "HIGH", "map.vel_high", Cond::NotSub, 1 },
-    { K::Mask, "NOTES", "transpose_snap", Cond::NotSub, 7 }, { K::Toggle, "SNAP NOTE", "transpose_snap", Cond::NotSub, 2 },
-    { K::Dial, "CURVE", "unison.detune_curve", Cond::NotSub, 2 }, { K::Dial, "SHAPE", "unison.blend_shape", Cond::NotSub, 2 }, { K::List, "LAW", "unison.law", Cond::NotSub, 3 }, { K::List, "STACK", "unison.stack_repeat", Cond::NotSub, 3 },
-};
-constexpr Block kOptionsBlocks[] = { { "OSCILLATOR", 0, 0, 2 }, { "PITCH", 0, 2, 3 }, { "PHASE", 1, 5, 3 }, { "KEY ZONE", 1, 8, 4 }, { "VELOCITY ZONE", 1, 12, 2 }, { "TRANSPOSE SNAP", 2, 14, 2 }, { "UNISON SHAPE", 2, 16, 4 } };
 // ---- Sample: REGION (region, loop, edit) and SLICE (slices, playback, scan, tempo)
 constexpr Ctl kSampleRegionCtls[] = {
     { K::Dial, "START", "sample.start", Cond::Always, 1 }, { K::Dial, "END", "sample.end", Cond::Always, 1 }, { K::Number, "ROOT", "sample.root", Cond::KeytrackOn, 1 }, { K::Toggle, "KEY TRACK", "sample.keytrack", Cond::Always, 1 },
@@ -93,7 +82,6 @@ constexpr Spec kSpecs[] = {
     { kGrain, "GRAIN ENGINE", true, SB_SPEC (kGrainBlocks), SB_SPEC (kGrainCtls), 2 },
     { kSpecFilter, "SPECTRAL FILTER", true, SB_SPEC (kSpecFilterBlocks), SB_SPEC (kSpecFilterCtls), 2 },
     { kSpecScan, "SPECTRAL SCAN", true, SB_SPEC (kSpecScanBlocks), SB_SPEC (kSpecScanCtls), 2 },
-    { kOptions, "OSCILLATOR OPTIONS", false, SB_SPEC (kOptionsBlocks), SB_SPEC (kOptionsCtls), 3 },
 };
 #undef SB_SPEC
 inline const Spec* specOf (int page) noexcept { for (const Spec& s : kSpecs) if (s.page == page) return &s; return nullptr; }

@@ -137,7 +137,15 @@ inline constexpr SlotHandle kSlotTable[] = {
     { nullptr, kOscDetailExtraMenus + 1 },
     { nullptr, kOscDetailExtraMenus + 2 },
     { nullptr, kOscDetailExtraMenus + 3 },
-    { nullptr, kOscDetailExtraMenus + 4 }
+    { nullptr, kOscDetailExtraMenus + 4 },
+    { nullptr, kOscDetail + 1 },
+    { nullptr, kOscDetail + 2 },
+    { nullptr, kOscDetail + 5 },
+    { nullptr, kOscDetail + 15 },
+    { nullptr, kOscDetail + 16 },
+    { nullptr, kOscDetail + 19 },
+    { nullptr, kOscDetail + 22 },
+    { nullptr, kOscDetail + 26 }
 };
 static_assert (sizeof (kSlotTable) / sizeof (kSlotTable[0]) == kSlots, "the slot table and the slot blocks of native_choice_list.h list the same slots");
 
@@ -156,7 +164,8 @@ constexpr int slotParameter (int slot) noexcept
 {
     if (slot < kFirstBlockSlots) return hostmap::kNativeUiBase + kChoiceList + slot;
     if (slot < kFirstBlockSlots + kTailBlockSlots) return hostmap::kNativeUiBase + kChoiceListTail + (slot - kFirstBlockSlots);
-    return hostmap::kNativeUiBase + kChoiceListLate + (slot - kFirstBlockSlots - kTailBlockSlots);
+    if (slot < kFirstBlockSlots + kTailBlockSlots + kLateBlockSlots) return hostmap::kNativeUiBase + kChoiceListLate + (slot - kFirstBlockSlots - kTailBlockSlots);
+    return hostmap::kNativeUiBase + kChoiceListSetup + (slot - kFirstBlockSlots - kTailBlockSlots - kLateBlockSlots);
 }
 
 /** The slot of host index `handle`, -1 when no opener lists it. */
