@@ -16,7 +16,7 @@ Match a number on a picture to the list under it. The numbers identify controls 
 | [Osc D](osc-d.md) | MPC XL hardware capture · EMS Squelch Bass · AArch64 17f3e282dfeb |
 | [Sub oscillator type](sub.md) | MPC XL hardware capture · EMS Squelch Bass · AArch64 17f3e282dfeb |
 | [Noise](noise.md) | MPC XL hardware capture · EMS Squelch Bass · AArch64 17f3e282dfeb |
-| [Oscillator Setup](osc-setup.md) | MPC XL hardware capture · Init · supplied by the owner |
+| [Oscillator Setup](osc-setup.md) | MPC XL hardware capture · earlier Unison layout · Init · supplied by the owner |
 | [Envelopes](env.md) | MPC XL hardware capture · Acid Saw Reso · AArch64 3f52792b |
 | [LFO](lfo.md) | MPC Key 61 hardware capture · Acid Saw Reso · ARMv7 d7bda6a435b3 |
 | [Random LFO](rnd.md) | MPC Key 61 hardware capture · Acid Saw Reso · ARMv7 132fdb30befc |
