@@ -343,6 +343,37 @@ class OscAbcLayoutTests(unittest.TestCase):
         repeat = self.defs[setup["Stack repeat"]["componentData"]["type"]]["componentsData"]
         self.assertEqual([c["componentData"]["data"]["buttonId"] for c in repeat], [0, 1, 2])
 
+    def test_setup_unison_uses_full_size_native_dials_and_conditional_spread_card(self):
+        setup = {c["componentData"]["name"]: c for c in self.defs["oscNativeSetup"]["componentsData"]}
+        main_diameter = _bounds(self.defs["oscNativeDialBelow_level"]["componentsData"][0])[2]
+        self.assertEqual(main_diameter, 76)
+        for name in ("Range", "Curve", "Width", "Shape", "Frame", "Warp 1", "Warp 2", "Start", "Span"):
+            entry = setup[name]
+            dial, caption, value = self.defs[entry["componentData"]["type"]]["componentsData"]
+            self.assertIn(dial["componentData"]["type"], ("rotaryDial_uni", "rotaryDial_bi"))
+            self.assertEqual(_bounds(dial)[2:], (main_diameter, main_diameter), name)
+            self.assertEqual(_bounds(caption)[0], _bounds(value)[0])
+            self.assertLessEqual(_bounds(dial)[0] + main_diameter, _bounds(caption)[0])
+            self.assertLessEqual(_bounds(value)[0] + _bounds(value)[2], _bounds(entry)[2])
+        spread = [entry for name, entry in setup.items() if name.startswith("Panel Spread ")]
+        self.assertEqual(len(spread), 4)
+        self.assertEqual({_bounds(card) for card in spread}, {(660, 466, 606, 150)})
+        self.assertEqual({card["componentData"]["type"] for card in spread}, {"oscSetupPanel_spread"})
+        fields = ("Frame", "Warp 1", "Warp 2", "Start")
+        handles = [setup[name]["bounds"]["additionalInvalidatingHandles"][0].split("/")[-1] for name in fields]
+        for mask in range(1 << len(handles)):
+            def visible(card):
+                for gate in card["bounds"]["additionalInvalidatingHandles"]:
+                    predicate, target, *_, handle = gate.split("/")
+                    self.assertIn(handle, handles)
+                    active = bool(mask & (1 << handles.index(handle)))
+                    if (predicate == "RangedEnabling") != active:
+                        return False
+                    if predicate == "IndexedEnabling":
+                        self.assertEqual(target, "0")
+                return True
+            self.assertEqual(sum(map(visible, spread)), int(mask != 0))
+
     def test_setup_fields_bind_real_engine_parameters(self):
         source = (ROOT / "shell-mpc/overlay/osc_ui.h").read_text(encoding="utf-8")
         table = source.split("static constexpr SlotSpec kSlots[32]", 1)[1].split("};", 1)[0]

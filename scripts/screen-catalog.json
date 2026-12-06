@@ -93,7 +93,7 @@
     {
       "name": "osc_setup",
       "title": "Oscillator Setup",
-      "status": "MPC XL hardware capture \u00b7 Init \u00b7 supplied by the owner",
+      "status": "MPC XL hardware capture \u00b7 Init \u00b7 AArch64 ab85263948b8",
       "show_reference": true
     },
     {
