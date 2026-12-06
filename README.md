@@ -4,6 +4,7 @@
 
 <p align="center">
   <a href="docs/usermanual/README.md"><b>User Manual</b></a> ·
+  <a href="docs/usermanual/skin-creation.md"><b>Make your own skin</b></a> ·
   <a href="docs/usermanual/INSTALL.md">Install</a> ·
   <a href="docs/usermanual/factory-sounds.md">Factory sounds</a> ·
   <a href="docs/usermanual/en/support.md">Help</a> ·
@@ -26,6 +27,12 @@ SynthyBoy is a free, open-source wavetable synthesizer for standalone Akai MPC h
 - **Made for the MPC:** MPC XL and MPC Key 61, with pad pressure on the XL's expressive pads.
 
 **Release status** · 0.1.0 is an experimental alpha. Read the [release stages and project compatibility notice](docs/VERSIONS.md) before trying it on your MPC.
+
+## Make the interface your own
+
+Don't let a plugin's original look dictate the way you create. Design a new skin for SynthyBoy or another compatible standalone MPC plugin, offer multiple visual identities for the same sound engine, or build a focused dashboard with the controls you use most on a track.
+
+**[Create your own skin →](docs/usermanual/skin-creation.md)** — the manual skin workflow is available now. **Skin Studio: coming soon**, with tutorials for reskinning, alternative designs and personalized dashboards. Compatibility depends on the target plugin's exposed parameters and display capabilities.
 
 ## Get started
 
