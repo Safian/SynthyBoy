@@ -16741,7 +16741,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Panel Spread Frame",
+        "name": "Panel Spread",
         "type": "oscSetupPanel_spread",
         "data": {
          "version": 1,
@@ -16765,109 +16765,7 @@
         "boundsType": "Absolute",
         "bounds": "14 466 632 150",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/1/21/22/Parameter 686"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Panel Spread Warp 1",
-        "type": "oscSetupPanel_spread",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 4"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "14 466 632 150",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/0/22/Parameter 686",
-         "RangedEnabling/1/21/22/Parameter 687"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Panel Spread Warp 2",
-        "type": "oscSetupPanel_spread",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 4"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "14 466 632 150",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/0/22/Parameter 686",
-         "IndexedEnabling/0/22/Parameter 687",
-         "RangedEnabling/1/21/22/Parameter 688"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Panel Spread Start",
-        "type": "oscSetupPanel_spread",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 4"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "14 466 632 150",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/0/22/Parameter 686",
-         "IndexedEnabling/0/22/Parameter 687",
-         "IndexedEnabling/0/22/Parameter 688",
-         "RangedEnabling/1/21/22/Parameter 689"
+         "IndexedEnabling/6/22/Parameter 677"
         ]
        }
       },
@@ -24270,7 +24168,7 @@
        "image": ""
       }
      },
-     "ignoreMousePresses": false,
+     "ignoreMousePresses": true,
      "disableCoarseDataWheel": false,
      "componentsData": [
       {
@@ -24410,7 +24308,7 @@
        "image": ""
       }
      },
-     "ignoreMousePresses": false,
+     "ignoreMousePresses": true,
      "disableCoarseDataWheel": false,
      "componentsData": [
       {
@@ -24521,7 +24419,7 @@
        "image": ""
       }
      },
-     "ignoreMousePresses": false,
+     "ignoreMousePresses": true,
      "disableCoarseDataWheel": false,
      "componentsData": [
       {
@@ -24661,7 +24559,7 @@
        "image": ""
       }
      },
-     "ignoreMousePresses": false,
+     "ignoreMousePresses": true,
      "disableCoarseDataWheel": false,
      "componentsData": [
       {

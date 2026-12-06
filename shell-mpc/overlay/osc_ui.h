@@ -1241,6 +1241,8 @@ public:
     bool applyNativeDetail (int field, float value, IInstanceView& v, UiStack& stack)
     {
         namespace n = nativeui::oscdetail;
+        if (pageTop_ == kPageSetup && field == n::kSetupSpreadPanelSlot)
+            return false;
         const auto cell = nativeDetailState_.fields[field];
         if (cell.target < 0 || full_.inactive())
             return false;
@@ -2429,6 +2431,12 @@ private:
                 state.fields[i] = { it->param, it->id, it->type == T::Choice ? n::Choice : nativeDetailKind (*it, info (it->param)) };
             state.labels[i] = it->cell.label;
         }
+        for (int i = 26; i <= 30; ++i)
+            if (state.fields[i].target >= 0)
+            {
+                state.fields[n::kSetupSpreadPanelSlot] = { state.fields[i].target, kSetup + n::kSetupSpreadPanelSlot, n::Action };
+                break;
+            }
         if (setupSlotVisible (32, snapRoot, snapScale))
         {
             maskItem_ = const_cast<Item*> (item (kSetup + 32));

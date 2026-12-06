@@ -886,10 +886,10 @@
     "button.skin_radio_rows": {
         "voiceStepButtons": {"file": "defs_voice.json", "texts": ["1", "2", "3", "4", "5", "6", "7", "8"], "size": [118, 32], "hit_twin": {"name": "voiceStepValueButtons", "height": 76}},
         "oscWaveViewButtons": {"file": "defs_osc.json", "texts": ["2D", "STACK"], "icons": ["wave_single", "wave_stack"], "joined": true, "size": [79, 32], "hit_twin": {"name": "oscWaveViewHit", "height": 56}},
-        "oscDetailCurveButtons": {"file": "defs_osc.json", "texts": ["Curve 1", "Curve 2", "Curve 3", "Curve 4"], "size": [72, 32], "columns": 2},
-        "oscDetailSliceModeButtons": {"file": "defs_osc.json", "texts": ["Off", "Auto", "Manual"], "size": [72, 32], "columns": 2},
-        "oscDetailScanRangeButtons": {"file": "defs_osc.json", "texts": ["±100%", "±200%", "±400%", "±800%"], "size": [72, 32], "columns": 2},
-        "oscDetailSpawnPatternButtons": {"file": "defs_osc.json", "texts": ["Together", "Even", "Exp", "Random"], "size": [72, 32], "columns": 2},
+        "oscDetailCurveButtons": {"file": "defs_osc.json", "texts": ["Curve 1", "Curve 2", "Curve 3", "Curve 4"], "size": [72, 32], "columns": 2, "pass_through": true},
+        "oscDetailSliceModeButtons": {"file": "defs_osc.json", "texts": ["Off", "Auto", "Manual"], "size": [72, 32], "columns": 2, "pass_through": true},
+        "oscDetailScanRangeButtons": {"file": "defs_osc.json", "texts": ["±100%", "±200%", "±400%", "±800%"], "size": [72, 32], "columns": 2, "pass_through": true},
+        "oscDetailSpawnPatternButtons": {"file": "defs_osc.json", "texts": ["Together", "Even", "Exp", "Random"], "size": [72, 32], "columns": 2, "pass_through": true},
         "oscSetupStackRepeatButtons": {"file": "defs_osc.json", "texts": ["1x", "2x", "3x"], "size": [70, 32], "pass_through": true, "hit_twin": {"name": "oscSetupStackRepeatHit", "height": 56}}
     },
     "button.skin_action_cells": {

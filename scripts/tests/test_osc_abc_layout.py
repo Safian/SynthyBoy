@@ -410,24 +410,12 @@ class OscAbcLayoutTests(unittest.TestCase):
             self.assertEqual(_bounds(caption)[0], _bounds(value)[0])
             self.assertLessEqual(_bounds(dial)[0] + main_diameter, _bounds(caption)[0])
             self.assertLessEqual(_bounds(value)[0] + _bounds(value)[2], _bounds(entry)[2])
-        spread = [entry for name, entry in setup.items() if name.startswith("Panel Spread ")]
-        self.assertEqual(len(spread), 4)
-        self.assertEqual({_bounds(card) for card in spread}, {(14, 466, 632, 150)})
-        self.assertEqual({card["componentData"]["type"] for card in spread}, {"oscSetupPanel_spread"})
-        fields = ("Frame", "Warp 1", "Warp 2", "Start")
-        handles = [setup[name]["bounds"]["additionalInvalidatingHandles"][0].split("/")[-1] for name in fields]
-        for mask in range(1 << len(handles)):
-            def visible(card):
-                for gate in card["bounds"]["additionalInvalidatingHandles"]:
-                    predicate, target, *_, handle = gate.split("/")
-                    self.assertIn(handle, handles)
-                    active = bool(mask & (1 << handles.index(handle)))
-                    if (predicate == "RangedEnabling") != active:
-                        return False
-                    if predicate == "IndexedEnabling":
-                        self.assertEqual(target, "0")
-                return True
-            self.assertEqual(sum(map(visible, spread)), int(mask != 0))
+        spread = setup["Panel Spread"]
+        self.assertEqual(_bounds(spread), (14, 466, 632, 150))
+        self.assertEqual(spread["componentData"]["type"], "oscSetupPanel_spread")
+        self.assertEqual(sum(name.startswith("Panel Spread") for name in setup), 1)
+        handle = host_params.parameter("kOscDetail + oscdetail::kKind + oscdetail::kSetupSpreadPanelSlot")
+        self.assertEqual(spread["bounds"]["additionalInvalidatingHandles"], [f"IndexedEnabling/6/22/{handle}"])
 
     def test_setup_fields_bind_real_engine_parameters(self):
         source = (ROOT / "shell-mpc/overlay/osc_ui.h").read_text(encoding="utf-8")

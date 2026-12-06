@@ -42,6 +42,8 @@ Ezt a szakaszt a 0.9-es verziótól kell elővenni.
 
 - [ ] Az OSC főoldali Unison VOICES dropdownja a számszerű, 1–16 közötti `unison.voices` paramétert állítja. Kész, ha az érintett négy forrástípuson natív számező vagy poti állítja ugyanazt a paramétert és a Q-Link is követi az értékét.
 
+- [ ] Az OSC részletrácsból hiányzik a Sample SLICE kézi szeletválasztójának bipoláris poti-változata, a Spectral SCAN KEY TRACK és a Multisample ENV OVERRIDE kapcsolója. Kész, ha a megfelelő nézetekben a natív mezők láthatók, kezelhetők és a fülek beleférnek az elemszámkapuba.
+
 ### Mod / Macros
 
 - [ ] T-156 Hosszú nyomás a TARGETS-en egy vezérlőn (6+ soros lapozás, ADD, X, Q-Link): a hosszú nyomás a plugin saját érintésfigyelése (`shell-mpc/overlay/env_ui.h` `kLongPressMs`, 600 ms); az SDK-ban nincs hosszú nyomás akció (`ui-reference.md` 4.2: csak `Mouse Down`, `Double Click`, `Enter Pressed`, nincs `Mouse Up`), és egy forrás sem írja le, hogy a host a lenyomás idejét a pluginnak továbbítja-e. Kész, ha forrás vagy az owner szava eldönti, marad-e a hosszú nyomás.

@@ -1422,14 +1422,16 @@ int main()
         inst.set ("osc1.warp.type", 1.0f);
         inst.set ("osc1.unison.voices", 2.0f);
         update();
-        check (! bound (26) && ! bound (27), "a single-frame table and a single warp pair have no spread controls");
+        check (! bound (26) && ! bound (27) && ! bound (n::kSetupSpreadPanelSlot), "a single-frame table and a single warp pair have no spread controls");
         inst.set ("osc1.unison.voices", 3.0f);
         update();
-        check (! bound (26) && bound (27) && ! bound (28), "only the active warp publishes its spread once there is a second pair");
+        check (! bound (26) && bound (27) && ! bound (28) && inst.detail.fields[n::kSetupSpreadPanelSlot].kind == n::Action,
+               "only the active warp publishes its spread and shows the shared card once there is a second pair");
         inst.set ("osc1.type", static_cast<float> (synthyboy::kOscTypeSample));
         inst.set ("osc1.unison.voices", 1.0f);
         update();
-        check (bound (29) && ! bound (30), "the first sample voice keeps Start randomization");
+        check (bound (29) && ! bound (30) && inst.detail.fields[n::kSetupSpreadPanelSlot].kind == n::Action,
+               "the first sample voice keeps Start randomization and shows the shared card");
         inst.set ("osc1.unison.voices", 2.0f);
         update();
         check (bound (29) && bound (30), "Span is published when the sample has multiple voices");

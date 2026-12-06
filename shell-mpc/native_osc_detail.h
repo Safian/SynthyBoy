@@ -20,6 +20,7 @@ constexpr int kBaseMenus = 10, kExtraMenus = 5;
 constexpr int kMenus = static_cast<int> (std::size (kMenuSuffixes)), kFirstMenuKind = LastKind + 1, kVisualKinds = Action + kMenus;
 static_assert (kMenus == kBaseMenus + kExtraMenus);
 constexpr int kColumns = 8, kRows = 4, kCells = kColumns * kRows;
+constexpr int kSetupSpreadPanelSlot = 17;   // Setup publishes the Voice Spread card gate in this grid slot.
 constexpr int kNavFirst = kCells * 2, kBack = kNavFirst + 1, kLoad = kBack + 1;   // kNavFirst: the removed MORE button (a field of the cell bank, no handle)
 constexpr int kRootLoad = kLoad + 1, kRootLoads = 3, kBindings = kRootLoad + kRootLoads;
 // The handles: the view, the values, the kinds, the two navigation handles (back, load), the menus. The step fields (field kCells ..) and kNavFirst have no handle: they live in the cell bank only.
