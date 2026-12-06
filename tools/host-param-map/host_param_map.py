@@ -158,8 +158,12 @@ def main():
         print(f"total\t\t{sum(r[2] for r in runs)}")
         return
     if args.command == "slots":
-        entries = re.findall(r"^    \{ (.*?) \},$", (ROOT / "shell-mpc/choice_list_slots.h").read_text(encoding="utf-8"), re.M)
+        header = (ROOT / "shell-mpc/choice_list_slots.h").read_text(encoding="utf-8")
+        table_source = header.split("kSlotTable[] = {", 1)[1].split("};", 1)[0]
+        entries = re.findall(r"^[ \t]*\{ (.*?) \},?[ \t]*(?://[^\n]*)?$", table_source, re.M)
         data, opener = host_params.slot_handles(), host_params.slot_parameters()
+        if len(entries) != len(data) or len(entries) != len(opener):
+            sys.exit("choice list slot source does not match the compiled slot table")
         for slot, (entry, d, o) in enumerate(zip(entries, data, opener)):
             print(f"{slot}\t{entry}\tdata {d}\topener {o}")
         return
