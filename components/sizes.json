@@ -527,6 +527,24 @@
         "center": [32, 28],
         "points": [[27.5, 18], [37.5, 28], [27.5, 38]],
         "stroke": 2.6
+      },
+      "wave": {
+        "center": [32, 28],
+        "cycles": 1.0,
+        "samples": 49,
+        "single": {
+          "width": 54,
+          "amplitude": 12,
+          "stroke": 3
+        },
+        "stack": {
+          "width": 45,
+          "amplitude": 6.0,
+          "dx": 3.0,
+          "dy": 7.8,
+          "count": 3,
+          "stroke": 2.4
+        }
       }
     },
     "origin": 0,
@@ -864,7 +882,7 @@
     "button.skin_radio_row": {"gap": 6},
     "button.skin_radio_rows": {
         "voiceStepButtons": {"file": "defs_voice.json", "texts": ["1", "2", "3", "4", "5", "6", "7", "8"], "size": [118, 32], "hit_twin": {"name": "voiceStepValueButtons", "height": 76}},
-        "oscWaveViewButtons": {"file": "defs_osc.json", "texts": ["2D", "STACK"], "size": [76, 32], "hit_twin": {"name": "oscWaveViewHit", "height": 56}},
+        "oscWaveViewButtons": {"file": "defs_osc.json", "texts": ["2D", "STACK"], "icons": ["wave_single", "wave_stack"], "joined": true, "size": [79, 32], "hit_twin": {"name": "oscWaveViewHit", "height": 56}},
         "oscSetupStackRepeatButtons": {"file": "defs_osc.json", "texts": ["1x", "2x", "3x"], "size": [70, 32], "pass_through": true, "hit_twin": {"name": "oscSetupStackRepeatHit", "height": 56}}
     },
     "button.skin_action_cells": {

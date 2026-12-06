@@ -16665,8 +16665,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "btn_radio_2d_76x32_on.png",
-         "offImage": "btn_radio_2d_76x32_off.png",
+         "onImage": "btn_radio_joined_wave_single_79x32_on.png",
+         "offImage": "btn_radio_joined_wave_single_79x32_off.png",
          "buttonId": 0,
          "numButtonsInGroup": 2,
          "handleName": "Data",
@@ -16683,7 +16683,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 0 76 32"
+        "bounds": "0 0 79 32"
        }
       },
       {
@@ -16694,8 +16694,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "btn_radio_stack_76x32_on.png",
-         "offImage": "btn_radio_stack_76x32_off.png",
+         "onImage": "btn_radio_joined_wave_stack_79x32_on.png",
+         "offImage": "btn_radio_joined_wave_stack_79x32_off.png",
          "buttonId": 1,
          "numButtonsInGroup": 2,
          "handleName": "Data",
@@ -16712,7 +16712,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "82 0 76 32"
+        "bounds": "79 0 79 32"
        }
       }
      ]
@@ -16765,7 +16765,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 0 76 56"
+        "bounds": "0 0 79 56"
        }
       },
       {
@@ -16794,7 +16794,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "82 0 76 56"
+        "bounds": "79 0 79 56"
        }
       }
      ]

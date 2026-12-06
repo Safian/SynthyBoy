@@ -134,7 +134,8 @@ def action_art(*, icon=None, text=None, width=None, colour=None, height=None, lo
             raise FileNotFoundError(f"Font file not found: {FONT_FILE}")
         minimum = math.ceil(font.getlength(text) / scale) + measures['padding']
     width = minimum if width is None else width
-    if width < minimum or (icon and width != box_height):
+    wave_icon = icon in ("wave_single", "wave_stack")
+    if width < minimum or (icon and not wave_icon and width != box_height):
         raise ValueError("Button width does not fit its content")
     size = (width * scale, box_height * scale)
     if look in ("shaded", "active"):
@@ -160,6 +161,9 @@ def action_art(*, icon=None, text=None, width=None, colour=None, height=None, lo
             points = [(round(((x - ox - half) * factor + centre) * scale), round(((y - oy - half) * factor + centre) * scale))
                       for x, y in points]
             stroke_width = stroke_width * factor
+        if wave_icon:
+            inset = round((width - box_height) * scale / 2)
+            points = [(x + inset, y) for x, y in points]
         pen.line(points, fill=colour, width=round(stroke_width * scale), joint="curve")
         radius = stroke_width * scale / 2
         for x, y in (points[0], points[-1]):
@@ -190,6 +194,20 @@ def action_art(*, icon=None, text=None, width=None, colour=None, height=None, lo
     elif icon in ("move_left", "move_right"):
         geometry = art[icon]
         stroke(geometry['points'], geometry['stroke'])
+    elif wave_icon:
+        geometry = art["wave"]
+        cx, cy = geometry["center"]
+        stack = icon == "wave_stack"
+        shape = geometry["stack" if stack else "single"]
+        samples = geometry["samples"]
+        profile = [(shape["width"] * (i / (samples - 1) - 0.5),
+                    -shape["amplitude"] * math.sin(math.tau * geometry["cycles"] * i / (samples - 1)))
+                   for i in range(samples)]
+        offsets = (i - (shape["count"] - 1) / 2 for i in range(shape["count"])) if stack else (0,)
+        for offset in offsets:
+            x = cx + offset * shape.get("dx", 0)
+            y = cy + offset * shape.get("dy", 0)
+            stroke([(x + u, y + v) for u, v in profile], shape["stroke"])
     elif text:
         pen.text((image.width / 2, image.height / 2), text, font=font, fill=colour, anchor="mm")
     else:
@@ -246,7 +264,7 @@ def button(name, rect, on, off=None, index=1, count=1, remaps=(), gates=()):
     )
 
 
-def action_face(variant, text, size, *, on=False):
+def action_face(variant, text, size, *, on=False, icon=None):
     """The face picture of an action cell of `size` (w, h): the look is the named variant of `button.skin_action_variants`.
     recipe "box": the button box of `height` (null: the 48 px face) with the text, as wide as the cell, or (`slot`) as wide as its text and centred in the cell; with
     `on_look` "active" the on picture is the accent-filled box. recipe "text": the text alone at `font` in the state colour (`active_text.on` / `.off`), centred or by `anchor`."""
@@ -257,7 +275,8 @@ def action_face(variant, text, size, *, on=False):
         return render_active_text_art(text, on, width, height, font_size=look["font"], anchor=look.get("anchor", "mm"), dot=False)
     active = on and look.get("on_look") == "active"
     ink = {"look": "active", "colour": _style_color("radio.active.text")} if active else {}
-    face = action_art(text=text, height=look.get("height"), width=None if look.get("slot") else width, **ink)
+    face = action_art(icon=icon, text=None if icon else text, height=look.get("height"),
+                      width=None if look.get("slot") else width, **ink)
     return in_slot(face, (width, height)) if look.get("slot") else face
 
 
@@ -267,12 +286,13 @@ def action_pictures(row):
     look = _style_size("button.skin_action_variants")[row["variant"]]
     size = tuple(row["size"][-2:])
     slug = lambda text: re.sub(r"[^a-z0-9]+", "_", text.lower()).strip("_")
-    stem = f"btn_{row['variant']}_{slug(row['text'])}_{size[0]}x{size[1]}"
+    icon = row.get("icon")
+    stem = f"btn_{row['variant']}_{slug(icon or row['text'])}_{size[0]}x{size[1]}"
     if look["recipe"] != "text" and "on_look" not in look and "on_text" not in row:
-        one = (f"{stem}.png", action_face(row["variant"], row["text"], size))
+        one = (f"{stem}.png", action_face(row["variant"], row["text"], size, icon=icon))
         return {"on": one, "off": one}
-    return {"on": (f"{stem}_on.png", action_face(row["variant"], row.get("on_text", row["text"]), size, on=True)),
-            "off": (f"{stem}_off.png", action_face(row["variant"], row["text"], size))}
+    return {"on": (f"{stem}_on.png", action_face(row["variant"], row.get("on_text", row["text"]), size, on=True, icon=icon)),
+            "off": (f"{stem}_off.png", action_face(row["variant"], row["text"], size, icon=icon))}
 
 
 def disabled_button_cell(enabled):
@@ -362,16 +382,59 @@ def label_cells(skins_dir, file):
     return {key: label_cell_definition(row["variant"], skins_dir) for key, row in _style_size("button.skin_label_cells").items() if row["file"] == file}
 
 
+def joined_radio_pictures(row, icons):
+    """Two icon segments share one rounded button frame and a centre rule."""
+    if len(icons) != 2 or not all(icons):
+        raise ValueError("A joined radio needs two icons")
+    width, height = row["size"]
+    art = _style_size("button.art")
+    scale = art["scale"]
+    metrics = _style_size(f"button.size.{height}")
+    size = (2 * width * scale, height * scale)
+    radius = metrics["radius"] * scale
+    frame = art["outline"] * scale
+    base, _ = shaded_box(size, radius=radius, frame=frame)
+    selected, _ = shaded_box(size, radius=radius, frame=frame, active=True)
+    plates = [face.resize((2 * width, height), Image.Resampling.LANCZOS) for face in (base, selected)]
+    items = []
+    for index, (label, icon) in enumerate(zip(row["texts"], icons)):
+        x = index * width
+        images = {}
+        for active, plate in enumerate(plates):
+            face = plate.crop((x, 0, x + width, height))
+            if index:
+                ImageDraw.Draw(face).line((0, art["outline"], 0, height - 1 - art["outline"]),
+                                          fill=_style_color("button.border"), width=art["outline"])
+            colour = _style_color("radio.active.text") if active else _style_color("text.icon")
+            face.alpha_composite(action_art(icon=icon, width=width, height=height, colour=colour, look="ghost"))
+            state = "on" if active else "off"
+            images[state] = (f"btn_radio_joined_{icon}_{width}x{height}_{state}.png", face)
+        items.append((label, images))
+    return items
+
+
+def radio_row_pictures(row):
+    """Pairs each native button label with its art, optionally using an icon for the face."""
+    icons = row.get("icons", [None] * len(row["texts"]))
+    if len(icons) != len(row["texts"]):
+        raise ValueError("Radio row needs one icon per label")
+    if row.get("joined"):
+        return joined_radio_pictures(row, icons)
+    return [(label, action_pictures({"variant": "radio", "text": label, "size": row["size"], "icon": icon}))
+            for label, icon in zip(row["texts"], icons)]
+
+
 def radio_row_definition(row, *, hit_height=None):
     """One radio row of `button.skin_radio_rows`: a Button per text of `texts`, side by side (`button.skin_radio_row` gap), each `size`, button id = its index in the group, all
     on handle Data; the pictures are the `radio` variant faces of `action_pictures`. `hit_height`: the hit twin instead: the same places and ids, `hit_height` high, with the
     transparent hit picture (a tap on the column under a radio button selects it)."""
     clear = {"version": 1, "colour": "0", "image": ""}
     width, height = row["size"]
-    pitch, count = width + _style_size("button.skin_radio_row")["gap"], len(row["texts"])
+    gap = 0 if row.get("joined") else _style_size("button.skin_radio_row")["gap"]
+    pictures_by_option = radio_row_pictures(row)
+    pitch, count = width + gap, len(pictures_by_option)
     parts = []
-    for index, text in enumerate(row["texts"]):
-        pictures = action_pictures({"variant": "radio", "text": text, "size": row["size"]})
+    for index, (text, pictures) in enumerate(pictures_by_option):
         on, off = (TRANSPARENT_HIT, TRANSPARENT_HIT) if hit_height else (pictures["on"][0], pictures["off"][0])
         parts.append(button(text, (index * pitch, 0, width, hit_height or height), on, off, index, count))
     return {"version": 2, "actions": action_button_actions(), "backgroundData": {"version": 1, "focussed": dict(clear), "unfocussed": dict(clear)},
@@ -386,8 +449,8 @@ def radio_rows(skins_dir, file):
         if row["file"] != file:
             continue
         cells[key] = radio_row_definition(row)
-        for text in row["texts"]:
-            write_pictures(skins_dir, action_pictures({"variant": "radio", "text": text, "size": row["size"]}))
+        for _, pictures in radio_row_pictures(row):
+            write_pictures(skins_dir, pictures)
         if row.get("hit_twin"):
             write_transparent_hit(skins_dir)
             cells[row["hit_twin"]["name"]] = radio_row_definition(row, hit_height=row["hit_twin"]["height"])
@@ -480,6 +543,20 @@ def catalog_sections(entry):
         for i in button_samples(entry)]}]
 
 
+def render_radio_sample(row):
+    """Show the two states of an icon radio row using the package faces."""
+    items = radio_row_pictures(row)
+    width, height = items[0][1]["on"][1].size
+    gap = _style_size("button.skin_radio_row")["gap"]
+    pitch = width if row.get("joined") else width + gap
+    sample = Image.new("RGBA", ((len(items) - 1) * pitch + width, len(items) * (height + gap) - gap))
+    for active in range(len(items)):
+        for index, (_, pictures) in enumerate(items):
+            face = pictures["on" if index == active else "off"][1]
+            sample.alpha_composite(face, (index * pitch, active * (height + gap)))
+    return sample
+
+
 def render_button_catalog(catalog_path=COMPONENT_DIR / "catalog.json", output_dir=IMG_DIR):
     """Render every sample declared in button/catalog.json directly into button/img/."""
     metadata = json.loads(Path(catalog_path).read_text(encoding="utf-8"))
@@ -492,6 +569,11 @@ def render_button_catalog(catalog_path=COMPONENT_DIR / "catalog.json", output_di
         target = out / sample["file"]
         render_sample(sample).save(target)
         written.append(target)
+    for name, row in _style_size("button.skin_radio_rows").items():
+        if row.get("icons"):
+            target = out / f"{name}.png"
+            render_radio_sample(row).save(target)
+            written.append(target)
     return tuple(written)
 
 

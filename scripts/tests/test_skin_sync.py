@@ -336,7 +336,7 @@ ALLOWED_ROW_KEYS = {
     "selector.skin_list_cells": {"file", "variant", "width", "x", "y", "caption_text", "focus", "button", "button_id", "button_count", "inactive"},   # button: "cell" (the hit button covers the cell) or "self" (no hit button)
     "selector.skin_header_rows": {"file", "title_width", "title_kind", "route", "targets", "slots"},   # slots: which cell stands where, its handles and views
     "selector.skin_detail_tiles": {"file", "menus", "kinds", "menu_face"},
-    "button.skin_radio_rows": {"file", "texts", "size", "hit_twin", "pass_through"},
+    "button.skin_radio_rows": {"file", "texts", "icons", "joined", "size", "hit_twin", "pass_through"},
     "button.skin_label_cells": {"file", "variant"},
     "fader.skin_level_faders": {"file", "height"},
     "selector.skin_number_menu_cells": {"file", "width", "height", "caption_text", "inactive"},
