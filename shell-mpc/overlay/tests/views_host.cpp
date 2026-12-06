@@ -1293,6 +1293,23 @@ int main()
         const synthyboy_mpc::ui::Rect faces = ab::waveViewFaces (dr);
         check (faces.x == slot.x && faces.bottom() == slot.bottom() && faces.w == slot.w && faces.h == ab::kWaveViewFaceH && dr.inset (4).contains (faces),
                "the ground cut-out is the two faces only at the bottom of the slot and lies inside the display frame (the frame line is drawn whole around the group)");
+        auto graphOps = [&] (bool nativeGround) {
+            page.setHostBackground (nativeGround);
+            auto scene = std::make_unique<gpu::SceneData>();
+            gpu::SceneBuilder builder (*scene);
+            page.draw (builder);
+            bool frame = false, curve = false;
+            for (uint32_t i = 0; i < scene->numOps; ++i)
+            {
+                const auto& op = scene->ops[i];
+                frame |= op.op == gpu::kOpRRect && op.rgba2 != 0
+                    && op.f[0] == dr.x && op.f[1] == dr.y && op.f[2] == dr.right() && op.f[3] == dr.bottom();
+                curve |= op.op == gpu::kOpCurve;
+            }
+            return std::pair<bool, bool> { frame, curve };
+        };
+        check (graphOps (false) == std::make_pair (true, true), "Osc root fallback draws its frame and curve");
+        check (graphOps (true) == std::make_pair (false, true), "Osc root leaves the frame to the native host and draws the curve");
         const int cx = slot.x + slot.w - 10, cy = slot.y + slot.h / 2;
         check (! page.covers (cx, cy), "the plugin's plane covers nothing of the radio slot (the host takes the touch)");
         TouchEvent down { TouchEvent::Down, cx, cy, static_cast<uint64_t> (now * 1000.0) };
@@ -2122,22 +2139,6 @@ int main()
         inst.budget.overModules = 0u;
         fx.update (inst, stack, 1100.0, pin);
         check (inst.cpuBits == 0u, "FX within budget publishes no CPU marker flag");
-    }
-    {
-        OscDisplay osc (-1.0);
-        const synthyboy_mpc::ui::Rect r { 352, 66, 680, 326 };
-        const std::array<synthyboy_mpc::ui::Rect, 2> header { synthyboy_mpc::ui::Rect { 364, 76, 80, 40 }, synthyboy_mpc::ui::Rect { 940, 76, 80, 40 } };
-        const synthyboy_mpc::ui::Rect faces { 900, 340, 120, 44 };
-        auto opsFor = [&] (bool hostOwnsFrame) {
-            auto sc = std::make_unique<gpu::SceneData>();
-            gpu::SceneBuilder sb (*sc);
-            osc.draw (sb, r, false, {}, &header, faces, hostOwnsFrame);
-            return sc->numOps;
-        };
-        const uint32_t ownFrameOps = opsFor (false);
-        const uint32_t hostFrameOps = opsFor (true);
-        check (hostFrameOps > 0 && hostFrameOps < ownFrameOps,
-               "OscDisplay::draw skips drawNativeGraphFrame when hostOwnsFrame is true while keeping grid/data ops");
     }
     std::printf (g_fails ? "views_host: FAILED (%d)\n" : "views_host: OK\n", g_fails);
     return g_fails ? 1 : 0;

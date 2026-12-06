@@ -115,8 +115,8 @@ public:
             const bool hostOwnsFrame = hostBackground() && nativeRootPower;
             if (hostOwnsFrame)
             {
-                // Both display paths meet on solid native canvas pixels, including the
-                // rounded graph edges. Native buttons still cut through both passes.
+                // Keep the baked and animated views on the same opaque plot canvas.
+                // The host frame surrounds it and the native controls cut through it.
                 const std::array<ui::Rect, 3> apertures { header[0], header[1], faces };
                 ui::drawNativeCanvas (sb, r, apertures);
             }
