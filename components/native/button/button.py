@@ -425,25 +425,28 @@ def radio_row_pictures(row):
 
 
 def radio_row_definition(row, *, hit_height=None):
-    """One radio row of `button.skin_radio_rows`: a Button per text of `texts`, side by side (`button.skin_radio_row` gap), each `size`, button id = its index in the group, all
+    """A radio group of `button.skin_radio_rows`: a Button per text of `texts`, side by side or wrapped at `columns` (`button.skin_radio_row` gap), each `size`, button id = its index in the group, all
     on handle Data; the pictures are the `radio` variant faces of `action_pictures`. `hit_height`: the hit twin instead: the same places and ids, `hit_height` high, with the
     transparent hit picture (a tap on the column under a radio button selects it)."""
     clear = {"version": 1, "colour": "0", "image": ""}
     width, height = row["size"]
     gap = 0 if row.get("joined") else _style_size("button.skin_radio_row")["gap"]
     pictures_by_option = radio_row_pictures(row)
-    pitch, count = width + gap, len(pictures_by_option)
+    count = len(pictures_by_option)
+    columns = row.get("columns", count)
+    pitch_x, pitch_y = width + gap, (hit_height or height) + gap
     parts = []
     for index, (text, pictures) in enumerate(pictures_by_option):
         on, off = (TRANSPARENT_HIT, TRANSPARENT_HIT) if hit_height else (pictures["on"][0], pictures["off"][0])
-        parts.append(button(text, (index * pitch, 0, width, hit_height or height), on, off, index, count))
+        line, column = divmod(index, columns)
+        parts.append(button(text, (column * pitch_x, line * pitch_y, width, hit_height or height), on, off, index, count))
     return {"version": 2, "actions": action_button_actions(), "backgroundData": {"version": 1, "focussed": dict(clear), "unfocussed": dict(clear)},
             "ignoreMousePresses": row.get("pass_through", False), "disableCoarseDataWheel": False, "componentsData": parts}
 
 
 def radio_rows(skins_dir, file):
     """The radio rows of `button.skin_radio_rows` that live in skin/`file`: {definition key: definition}, the pictures drawn into `skins_dir`. A row holds `file`, the `texts`,
-    the `size` of one button and optionally `hit_twin` = {name, height}: the derived twin of transparent hit buttons over the same places."""
+    the `size` of one button, optionally `columns` to wrap the group and `hit_twin` = {name, height} to derive transparent hit buttons over the same positions."""
     cells = {}
     for key, row in _style_size("button.skin_radio_rows").items():
         if row["file"] != file:

@@ -68,7 +68,7 @@ The waveform remains visible on the MPC touchscreen when the display dims, insid
 
 The right column has FRAME and MAP. MAP opens the FRAME MAP page:
 
-- **FRAME REMAP:** REMAP switch, CURVE 1 .. 4, RISE and FALL in ms. It changes how the frame position runs through the table.
+- **FRAME REMAP:** REMAP switch, CURVE buttons 1 .. 4, RISE and FALL in ms. It changes how the frame position runs through the table.
 - **SPECTRAL MORPH:** TYPE (None, Vocode, Formant Scale, Harmonic Stretch, Inharmonic Stretch, Smear, Random Amplitudes, Low Pass, High Pass, Phase Disperse, Shepard Tone, Time Skew), AMOUNT and SPREAD. It reshapes the harmonics of every frame.
 
 ### MULTI (multisample instrument)
@@ -96,7 +96,7 @@ The source is an instrument file (SFZ, or a WAV that becomes one zone). With no 
 The display shows the sample with the START and END marks of the region. The right column has SCAN, TRACK, **REGION** and **SLICE**. With no file loaded a **LOAD SAMPLE** button opens the content browser.
 
 - **SAMPLE REGION:** REGION (START, END, ROOT note, KEY TRACK); LOOP (MODE: One-shot, Forward loop, Reverse loop, Forward/reverse loop, Tailed; loop START, END and XFADE while a loop mode is on); LOOP OPTIONS (RELATIVE, EXIT); EDIT (FADE edges None to 128 ms, NORMALIZE, REVERSE).
-- **SAMPLE SLICES AND SCAN:** SLICE (MODE Off, Auto, Manual; THRESHOLD in Auto; slice select in Manual); PLAYBACK (play the slice to the end or the single slice; the slice ROOT); SCAN (RANGE +-100, +-200, +-400, +-800 percent, and REVERSE); TEMPO (LOCK to tempo, TO BPM, BEATS).
+- **SAMPLE SLICES AND SCAN:** SLICE (MODE buttons Off, Auto, Manual; THRESHOLD in Auto; slice select in Manual); PLAYBACK (play the slice to the end or the single slice; the slice ROOT); SCAN (RANGE buttons ±100%, ±200%, ±400%, ±800%, and REVERSE); TEMPO (LOCK to tempo, TO BPM, BEATS).
 
 ### GRAIN (granular)
 
@@ -108,7 +108,7 @@ The display shows the sample with the START and END marks of the region. The rig
 
 The source is a sample played as a cloud of short grains; a frame on the display marks where the grains read. The right column has SCAN, TRACK, **GRAIN**, WINDOW, VOICES, LOOP and the spread dials LEN RAND, PAN RAND and LVL RAND. The bottom row holds GRAIN (DENS, LENGTH), RANDOM (OFFSET, DIR), the WARP type and PITCH (0 .. 24 semitones). With no file loaded a **LOAD SAMPLE** button opens the content browser.
 
-- **GRAIN ENGINE page:** DENSITY (MODE Free, BPM Sync, Grains); LENGTH (MODE Free, BPM Sync, Percent; choose DIVISION in BPM Sync); SPAWN (PATTERN Together, Even, Exp, Random; MAX grains; JUMP; REVERSE); RANDOM WARP (WARP 1 and WARP 2 random amount per grain); POSITION (MANUAL, KEY TRACK, XFADE); Y AXIS.
+- **GRAIN ENGINE page:** DENSITY (MODE Free, BPM Sync, Grains); LENGTH (MODE Free, BPM Sync, Percent; choose DIVISION in BPM Sync); SPAWN (PATTERN buttons Together, Even, Exp, Random; MAX grains; JUMP; REVERSE); RANDOM WARP (WARP 1 and WARP 2 random amount per grain); POSITION (MANUAL, KEY TRACK, XFADE); Y AXIS.
 
 ### SPEC (spectral)
 

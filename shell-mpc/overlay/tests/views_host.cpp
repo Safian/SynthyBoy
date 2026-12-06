@@ -1366,11 +1366,20 @@ int main()
         {
             bool shown = false;
             int pressedNote = -1;
+            int pressedField = -1;
             float pressedValue = 0.0f;
             n::State detail;
             bool nativeOscDetailSupported() const noexcept override { return true; }
             void setNativeOscDetail (const n::State& state) noexcept override { detail = state; }
             void setNativeNoteMask (bool visible, const synthyboy_mpc::nativeui::FxCell*) noexcept override { shown = visible; }
+            bool takeNativeOscDetail (const n::State&, int field, float& value) noexcept override
+            {
+                if (field != pressedField)
+                    return false;
+                pressedField = -1;
+                value = pressedValue;
+                return true;
+            }
             bool takeNativeNoteMask (int note, const synthyboy_mpc::nativeui::FxCell&, float& value) noexcept override
             {
                 if (note != pressedNote)
@@ -1440,6 +1449,31 @@ int main()
         update();
         check (inst.detail.fields[lengthField].target == synthyboy::findParamIndex (synthyboy::hashKey ("osc1.gran.length_percent")),
                "Grain Length Percent reuses the same tile");
+        const auto checkRadio = [&] (int field, int kind, const char* key, float gesture, float expected)
+        {
+            check (inst.detail.fields[field].target == synthyboy::findParamIndex (synthyboy::hashKey (key))
+                   && inst.detail.fields[field].kind == kind, "detail radio publishes its own native kind and engine target");
+            inst.pressedField = field;
+            inst.pressedValue = gesture;
+            update();
+            check (inst.get (key) == expected, "native radio gesture writes the selected value directly");
+        };
+        checkRadio (n::slot (0, 2), n::RadioSpawnPattern, "osc1.gran.spawn_pattern", 2.0f / 3.0f, 2.0f);
+
+        inst.set ("osc1.type", static_cast<float> (synthyboy::kOscTypeSample));
+        stack.openDetail (oscspec::kSampleSlice);
+        update();
+        checkRadio (n::slot (0, 1), n::RadioSliceMode, "osc1.sample.slice_mode", 0.5f, 1.0f);
+        checkRadio (n::slot (0, 2), n::RadioScanRange, "osc1.sample.scan_range", 1.0f, 3.0f);
+
+        inst.set ("osc1.type", static_cast<float> (synthyboy::kOscTypeWavetable));
+        inst.set ("osc1.remap.on", 0.0f);
+        stack.openDetail (oscspec::kWtMap);
+        update();
+        check (! bound (n::slot (1, 1)), "the curve selector is hidden when remap is off");
+        inst.set ("osc1.remap.on", 1.0f);
+        update();
+        checkRadio (n::slot (1, 1), n::RadioCurve, "osc1.remap.slot", 2.0f / 3.0f, 2.0f);
     }
     // ---- native two-level lists: row arrows, deeper level flag, pager flags, and returning to the left row's page
     {
