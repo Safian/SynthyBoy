@@ -52,7 +52,7 @@ The waveform remains visible on the MPC touchscreen when the display dims, insid
 
 | Block | Controls |
 | :--- | :--- |
-| UNISON | VOICES (1 .. 16, a number field), DETUNE (0 .. 100 percent, default 25), BLEND (0 .. 100 percent, default 80). More voices give a wider, thicker sound; the number you really get depends on the device (see [Quality and devices](../quality-and-devices.md)). |
+| UNISON | VOICES (1 .. 16, drag the number up or down), DETUNE (0 .. 100 percent, default 25), BLEND (0 .. 100 percent, default 80). More voices give a wider, thicker sound; the number you really get depends on the device (see [Quality and devices](../quality-and-devices.md)). |
 | PHASE | PHASE and RAND (wavetable), PHASE (sample, spectral) or RAND (multisample). |
 | WARP 1, WARP 2 | An amount (0 .. 100 percent, default 50), a type (99 types; "None" is off and the block is drawn dim; tap the name to open the list) and a PHASE knob (0 .. 360 degrees, default 180). Two warps in a row give far more shapes than one. |
 

@@ -53,7 +53,7 @@ static void runPlace (bool play)
                 && (props.flags & kVstParameterUsesIntegerMinMax) != 0 && (props.flags & kVstParameterUsesIntStep) != 0
                 && props.minInteger == 1
                 && props.maxInteger == 16 && props.stepInteger == 1 && props.stepFloat == 1.0f / 15.0f,
-               "Unison Voices exposes its keypad range and step before the OSC page opens");
+               "Unison Voices exposes its integer range and step before the OSC page opens");
     }
     plugin->audioMaster = countingMaster;
     plugin->hostKnows.store (true, std::memory_order_release);
@@ -151,12 +151,11 @@ static void runPlace (bool play)
     tick();
     if (! play)
     {
-        char entry[] = "8";
-        check (pluginDispatcher (&effect, effString2Parameter, voices, 0, entry, 0.0f) == 1, "the native keypad accepts a voice count");
+        pluginSetParameter (&effect, voices, 7.0f / 15.0f);
         tick();
         char readback[128] {};
         pluginDispatcher (&effect, effGetParamDisplay, voices, 0, readback, 0.0f);
-        check (std::strcmp (readback, "8") == 0, "the voice count is reported as the plain number entered");
+        check (std::strcmp (readback, "8") == 0, "the voice count is reported as the integer set by the native field");
     }
     std::string label = shownLabel();
     check (! label.empty(), where + ": a source name for the wavetable oscillator");

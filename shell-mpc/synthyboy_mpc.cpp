@@ -4359,7 +4359,6 @@ static void engineParamDisplay (PluginInstance* inst, int index, float plain, ch
 }
 
 static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index, VstIntPtr value, void* ptr, float opt);
-static void setInternalParameter(AEffect* e, VstInt32 index, float parameter);
 
 // The entry the host calls. The plugin runs inside the MPC's own process (no sandbox) and the VST2 interface is a C ABI:
 // no exception may leave it. Whatever fails inside (allocation, file access, a parser) ends the call with 0.
@@ -5910,24 +5909,6 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
         return 1;
     }
 
-    case effString2Parameter:
-    {
-        namespace n = nativeui::osc;
-        const int field = n::kSettings + n::AbcUnisonCount;
-        if (ptr == nullptr || PluginInstance::nativeOscSettingField (index - PluginInstance::nativeUiBase()) != field)
-            return 0;
-        const auto cell = inst->nativeOscSettings.at (field).cell();
-        if (cell.kind != n::SettingsNumber || cell.target < 0 || ! inst->nativeOsc.snapshot().powered())
-            return 0;
-        const auto* text = static_cast<const char*> (ptr);
-        char* end = nullptr;
-        const float plain = std::strtof (text, &end);
-        if (end == text || *end != '\0' || ! std::isfinite (plain))
-            return 0;
-        setInternalParameter (e, index, synthyboy::toNormalised (synthyboy::paramTable()[cell.target], plain));
-        return 1;
-    }
-
     case effCanBeAutomated:
     {
         if (PluginInstance::isNativeUiParam (index) && (index - PluginInstance::nativeUiBase()) == nativeui::kContentUndoRev)
@@ -6303,7 +6284,7 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
                 std::memset (props, 0, sizeof (*props));
                 if (field == n::kSettings + n::AbcUnisonCount)
                 {
-                    // The host can cache the keypad's properties before any oscillator publishes its bindings.
+                    // The host can cache the voice field's range before any oscillator publishes its bindings.
                     const auto& info = *synthyboy::findParamByKey ("osc1.unison.voices");
                     std::memset (props, 0, sizeof (*props));
                     props->flags = kVstParameterUsesIntegerMinMax | kVstParameterUsesIntStep;

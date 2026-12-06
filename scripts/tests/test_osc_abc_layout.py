@@ -183,7 +183,7 @@ class OscAbcLayoutTests(unittest.TestCase):
             for mask in range(4):
                 cells = self._blocks(view, mask)
                 self.assertEqual(cells[abc("AbcDetune")], (uni, UNI))                                      # UNISON: DETUNE, BLEND
-                self.assertEqual(cells[abc("AbcUnisonCount")], ("oscNumber_196x40", (76, 560, 196, 40)))
+                self.assertEqual(cells[abc("AbcUnisonCount")], ("oscVoiceCount_196x40", (76, 560, 196, 40)))
                 self.assertEqual(cells[abc("AbcWarp1Type")], (warp, W1))                                  # WARP 1 panel with its type dropdown
                 self.assertEqual(cells[abc("AbcWarp2Type")], (warp, W2))                                 # WARP 2
                 self.assertEqual(cells[abc("AbcWarp1Amount")], (dials if mask & 1 else off, (W1[0] + 10, W1[1] + 88, 284 if mask & 1 else 142, 76)))
@@ -456,6 +456,8 @@ class OscAbcLayoutTests(unittest.TestCase):
             comps = self.defs[entry["componentData"]["type"]]["componentsData"]
             knobs = {c["componentData"]["data"]["handleName"] for c in comps if c["componentData"]["type"] == "Knob"}
             values = {c["componentData"]["data"]["handleName"] for c in comps if c["componentData"]["type"] == "Label" and c["componentData"]["data"].get("type") == "Value" and c["componentData"]["name"].startswith("value")}
+            values.update(c["componentData"]["data"]["handleName"] for c in comps
+                          if c["componentData"]["type"] == "Knob" and c["componentData"]["data"].get("knobType") == "ValueSlider")
             if knobs:
                 self.assertTrue(knobs <= values, entry["componentData"]["type"])
             remap = {m["key"]: m["value"] for m in entry["handle remapping"]["map"]}
@@ -501,10 +503,16 @@ class OscAbcLayoutTests(unittest.TestCase):
             self.assertLessEqual(cb[0] + cb[2], opener[0] + opener[2] - 28)
             self.assertEqual(choice["componentData"]["data"]["textStyle"]["justification"], "horizontallyCentred verticallyCentred")
         voices = next(c for c in D["oscNativeAbcSettings"]["componentsData"] if c["componentData"]["name"] == "Unison Voices number")
-        self.assertEqual(voices["componentData"]["type"], "oscNumber_196x40")
+        self.assertEqual(voices["componentData"]["type"], "oscVoiceCount_196x40")
         self.assertEqual(voices["bounds"]["acceptsHWFocus"], "Yes")
         self.assertIn({"key": "Data", "value": abc("AbcUnisonCount")}, voices["handle remapping"]["map"])
         self.assertFalse(any(c["componentData"]["type"] == "oscNumber_196x40" for c in D["oscPanelUnison"]["componentsData"]))
+        count = D["oscVoiceCount_196x40"]
+        self.assertEqual(count["actions"], [])
+        value = next(child["componentData"] for child in count["componentsData"] if child["componentData"]["name"] == "value")
+        self.assertEqual(value["type"], "Knob")
+        self.assertEqual(value["data"]["knobType"], "ValueSlider")
+        self.assertEqual(value["data"]["dragOrientation"], "Vertical")
         number = D["oscNumber_196x40"]
         self.assertTrue(any(action.get("additionalData") == "fx editor number menu" for action in number["actions"]))
         for header in ("oscHeaderNoise", "oscHeaderNoiseSample"):

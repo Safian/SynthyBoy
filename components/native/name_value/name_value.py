@@ -432,7 +432,7 @@ def number_cells(skins_dir, file):
     """The number cells that live in skin/`file`: {definition key: definition}, each with its disabled twin when the row names one (derived by `disabled_cell_definition`).
     A row of `name_value.skin_number_cells` holds `file`, `variant` (a key of `name_value.skin_number_variants`, which owns every look value), the cell `width` and the placement:
     variant "above" (caption above a box of the variant's height, box centred, at `y`) or "side" (caption left of a `box_width` x `box_height` box on the right, centred in the cell `height`);
-    `inactive` names the twin; `live_caption` makes the caption the value text of its handle instead of the handle's name. The box picture is drawn at its real size
+    `inactive` names the twin; `live_caption` shows the caption handle's value; `drag_value` uses the host's value-only knob with vertical drag. The box picture is drawn at its real size
     (`write_number_box`); the caption colour is `text.muted`, the value colour `field.value`. Variant "header" is the side cell with the text sizes of the 40 px header row."""
     cells = {}
     variants = _style_size("name_value.skin_number_variants")
@@ -454,6 +454,21 @@ def number_cells(skins_dir, file):
             write_number_box(skins_dir, box_w, box_h, disabled=True)
         cells[key] = number_cell_definition(image, face, face, sizes["value_height"], name, sizes["name_height"], "text.muted", variant["name_justification"],
                                             "Value" if row.get("live_caption") else variant["name_type"])
+        if row.get("drag_value"):
+            cell = cells[key]
+            cell["actions"] = []
+            cell["ignoreMousePresses"] = True
+            value = cell["componentsData"][-1]
+            data = value["componentData"]["data"]
+            value["componentData"]["type"] = "Knob"
+            value["componentData"]["data"] = {
+                "version": 4,
+                "knobType": "ValueSlider",
+                "textStyle": data["textStyle"],
+                "dragOrientation": "Vertical",
+                "handleName": data["handleName"],
+            }
+            value["bounds"]["acceptsHWFocus"] = "Yes"
         if row.get("inactive"):
             cells[row["inactive"]] = disabled_cell_definition(cells[key])
     return cells
