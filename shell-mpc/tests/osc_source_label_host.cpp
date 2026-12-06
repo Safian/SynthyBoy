@@ -44,6 +44,16 @@ static void runPlace (bool play)
     AEffect effect {};
     effect.object = plugin.get();
     effect.numParams = synthyboy_mpc::hostmap::hostParamCount();
+    if (! play)
+    {
+        const int voices = synthyboy_mpc::hostmap::internalToHost (
+            PluginInstance::nativeUiBase() + synthyboy_mpc::nativeui::kOscAbcSettings + n::AbcUnisonCount);
+        VstParameterProperties props {};
+        check (voices >= 0 && pluginDispatcher (&effect, effGetParameterProperties, voices, 0, &props, 0.0f) == 1
+                && (props.flags & kVstParameterUsesIntegerMinMax) != 0 && props.minInteger == 1
+                && props.maxInteger == 16 && props.stepInteger == 1 && props.stepFloat == 1.0f / 15.0f,
+               "Unison Voices exposes its keypad range and step before the OSC page opens");
+    }
     plugin->audioMaster = countingMaster;
     plugin->hostKnows.store (true, std::memory_order_release);
     plugin->overlaySlot.store (0, std::memory_order_relaxed);

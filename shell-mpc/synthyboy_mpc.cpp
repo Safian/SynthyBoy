@@ -6279,6 +6279,18 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
             {
                 const auto cell = inst->nativeOscSettings.at (field).cell();
                 std::memset (props, 0, sizeof (*props));
+                if (field == n::kSettings + n::AbcUnisonCount)
+                {
+                    // The host can cache the keypad's properties before any oscillator publishes its bindings.
+                    const auto& info = *synthyboy::findParamByKey ("osc1.unison.voices");
+                    fillParameterProperties (info, props);
+                    props->flags |= kVstParameterUsesIntegerMinMax;
+                    props->minInteger = static_cast<int> (info.min);
+                    props->maxInteger = static_cast<int> (info.max);
+                    props->stepInteger = props->largeStepInteger = 1;
+                    props->stepFloat = props->smallStepFloat = props->largeStepFloat = 1.0f / (info.max - info.min);
+                    return 1;
+                }
                 if (field < 0)
                     props->maxInteger = offset == nativeui::kOscSettingsView ? n::kLastSettings : n::kLastWarpMask;
                 else if (cell.target < 0)
