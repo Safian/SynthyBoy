@@ -6,9 +6,9 @@
 
 ![Numbered Oscillator Setup controls](images/osc-setup.jpg)
 
-MPC XL hardware capture · earlier Setup layout · Init · AArch64 d71dae84a39f
+MPC XL hardware capture · Init · supplied by the owner
 
-The reference image shows the layout before the piano keys were placed inline. The visible controls depend on oscillator type and settings.
+The image shows Wavetable Setup with the inline Transpose Snap piano and the scale set to Off. The visible controls depend on oscillator type and settings.
 
 ### Control 1
 
@@ -20,7 +20,7 @@ The reference image shows the layout before the piano keys were placed inline. T
 
 ### Control 3
 
-**Ratio Source**. Selects the pitch reference for Ratio mode.
+**Ratio Source**. Selects the pitch reference for Ratio mode. This control is not visible in the reference image.
 
 ### Control 4
 
@@ -72,7 +72,7 @@ The reference image shows the layout before the piano keys were placed inline. T
 
 ### Control 16
 
-**Root**. Sets the root of a preset scale for whole-note snapping.
+**Root**. Sets the root of a preset scale for whole-note snapping. This control is not visible in the reference image.
 
 ### Control 17
 
@@ -80,11 +80,11 @@ The reference image shows the layout before the piano keys were placed inline. T
 
 ### Control 18
 
-**Snap Note**. Applies the scale to the whole played note.
+**Snap Note**. Applies the scale to the whole played note. This control is not visible in the reference image.
 
 ### Control 19
 
-**Piano keys**. Sets or clears individual notes directly in the scale. Editing a preset scale changes it to Custom. This control is not visible in the reference image.
+**Piano keys**. Sets or clears individual notes directly in the scale. Editing a preset scale changes it to Custom.
 
 ### Control 20
 
@@ -104,7 +104,7 @@ The reference image shows the layout before the piano keys were placed inline. T
 
 ### Control 24
 
-**Stack Repeat**. Sets how many times the selected interval pattern repeats.
+**Stack Repeat**. Sets how many times the selected interval pattern repeats. This control is not visible in the reference image.
 
 ### Control 25
 
@@ -112,7 +112,7 @@ The reference image shows the layout before the piano keys were placed inline. T
 
 ### Control 26
 
-**Shape**. Shapes the relative gain of the voices in the unison blend.
+**Shape**. Shapes the relative gain of the voices in the unison blend. This control is not visible in the reference image.
 
 ### Control 27
 
