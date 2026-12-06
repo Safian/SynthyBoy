@@ -254,7 +254,7 @@
       "chapter": "oscillators",
       "section": "setup",
       "image": "osc_setup",
-      "note": "The visible controls depend on oscillator type and settings.",
+      "note": "The reference image shows the layout before the piano keys were placed inline. The visible controls depend on oscillator type and settings.",
       "controls": [
         ["oscillator-navigation", "Back", "Returns to the main oscillator page.", 64, 138],
         ["pitch", "Mode", "Chooses how Coarse is interpreted for a wavetable oscillator.", 91, 257],
@@ -274,7 +274,7 @@
         ["transpose-snap", "Root", "Sets the root of a preset scale for whole-note snapping.", 91, 666],
         ["transpose-snap", "Scale", "Selects the notes used for transpose snapping.", 251, 666],
         ["transpose-snap", "Snap Note", "Applies the scale to the whole played note.", 423, 666],
-        ["transpose-snap", "Edit Notes", "Opens the twelve-note grid for a custom scale.", null, null],
+        ["transpose-snap", "Piano keys", "Sets or clears individual notes directly in the scale. Editing a preset scale changes it to Custom.", null, null],
         ["unison", "Detune Mode", "Chooses how pitch offsets are distributed across unison voices.", 740, 278],
         ["unison", "Range", "Sets the maximum detune in semitones.", 853, 278],
         ["unison", "Curve", "Shapes the distribution of pitch offsets.", 994, 278],

@@ -164,7 +164,7 @@ public:
         kPageBtn = 320,                     // 320 + AbcExtra (0 .. 7): the page buttons of the page of A / B / C (ENV, REGION, SLICE, FILTER, SCAN, GRAIN, WINDOW, SETUP)
         kBlend = 330, kVelOverride, kVelTrack, kGranVoices, kLenRand, kPanRand, kLvlRand, kLoopGrains, kSubMono,   // the controls of the right column and the bottom row blocks that the removed page / Sub type hold
         kDetailBack = 399, kDetail = 400,   // 400 + PanelSlot: the parts of a detail page
-        kSetup = 450, kSetupSnapEdit = 490, kSetupSnapDone = 491,   // 450 + 0..32: unified Setup page controls
+        kSetup = 450,   // 450 + 0..32: unified Setup page controls
         kList = 700, kListBackdrop, kListHeader,   // the native list (source, warp types, the content browser: its header is the way up)
         kModsBack = 600, kModsRow = 610,    // 610 + 4 * row + (0 depth, 1 polarity, 2 bypass, 3 remove)
         kModsAddStep = 660, kModsAdd, kModsPage
@@ -546,7 +546,7 @@ public:
         inst.setNativeNoteMask (false, nullptr);
         maskPublished_ = false;
     }
-    /** The twelve notes of the transpose snap as native toggle cells over the mask area of the OPTIONS page (nativeui::kNoteMask, the skin of 72_osc_lists.py): a tap sets or clears one bit of the parameter (bit 12, SNAP NOTE, is kept). */
+    /** The native piano keys edit the twelve note bits and preserve the Snap Note bit. */
     void publishNativeNoteMask (IInstanceView& inst, bool consume)
     {
         if (maskItem_ == nullptr || ! maskItem_->hasCell || maskItem_->param < 0)
@@ -572,7 +572,12 @@ public:
             focusNativeDetail (*maskItem_, inst);
             const int current = static_cast<int> (std::lround (inst.param (maskItem_->param)));
             const int bit = 1 << note, mask = value >= 0.5f ? (current | bit) : (current & ~bit);
-            writePlain (inst, maskItem_->param, (current & 4096) | (mask & 4095));
+            if (mask != current)
+            {
+                if (pageTop_ == kPageSetup)
+                    snapCustom_[std::clamp (sel_ - 1, 0, playosc::kInstances - 1)] = (mask & 4095) != 0;
+                writePlain (inst, maskItem_->param, mask);
+            }
             return;
         }
     }
@@ -1004,14 +1009,14 @@ public:
         if (pageTop_ == kPageSetup && field < n::kCells)
         {
             constexpr ui::Rect cells[] {
-                { 30, 120, 125, 56 }, { 165, 120, 196, 56 }, { 371, 120, 88, 56 }, { 470, 120, 125, 56 },
-                { 30, 246, 140, 56 }, { 184, 246, 104, 56 }, { 352, 246, 96, 56 }, { 462, 246, 104, 56 },
-                { 30, 382, 104, 56 }, { 140, 382, 104, 56 }, { 252, 382, 104, 56 }, { 362, 382, 104, 56 },
-                { 474, 382, 80, 56 }, { 558, 382, 80, 56 }, { 30, 526, 125, 56 }, { 165, 526, 196, 56 },
-                { 371, 526, 112, 56 }, { 493, 526, 120, 56 }, { 676, 142, 140, 56 }, { 832, 142, 125, 56 },
+                { 30, 108, 125, 56 }, { 165, 108, 196, 56 }, { 371, 108, 88, 56 }, { 470, 108, 125, 56 },
+                { 30, 212, 140, 56 }, { 184, 212, 104, 56 }, { 352, 212, 96, 56 }, { 462, 212, 104, 56 },
+                { 30, 318, 104, 56 }, { 140, 318, 104, 56 }, { 252, 318, 104, 56 }, { 362, 318, 104, 56 },
+                { 474, 318, 80, 56 }, { 558, 318, 80, 56 }, { 30, 428, 125, 56 }, { 165, 428, 196, 56 },
+                { 371, 428, 112, 56 }, {}, { 676, 142, 140, 56 }, { 832, 142, 125, 56 },
                 { 972, 142, 125, 56 }, { 676, 252, 196, 56 }, { 890, 252, 222, 56 }, { 676, 368, 125, 56 },
                 { 816, 368, 125, 56 }, { 956, 368, 140, 56 }, { 676, 490, 125, 56 }, { 816, 490, 125, 56 },
-                { 956, 490, 125, 56 }, { 676, 490, 125, 56 }, { 816, 490, 125, 56 }, { 418, 420, 120, 40 },
+                { 956, 490, 125, 56 }, { 676, 490, 125, 56 }, { 816, 490, 125, 56 }, {},
             };
             static_assert (std::size (cells) == n::kCells);
             ui::Rect bounds = cells[field];
@@ -1019,7 +1024,7 @@ public:
             {
                 bounds.x = 30;
                 if (typeRaw_ == synthyboy::kOscTypeSub)
-                    bounds.y = 116;
+                    bounds.y = 108;
             }
             bounds.y += kTabY;
             return bounds;
@@ -1280,20 +1285,17 @@ public:
             if (sc == n::snap::Off)
             {
                 snapCustom_[oscIdx] = false;
-                snapCustomOpen_ = false;
                 writePlain (v, cell.target, static_cast<float> (cur & 4096));
             }
             else if (sc == n::snap::Custom)
             {
                 snapCustom_[oscIdx] = true;
-                snapCustomOpen_ = true;
                 if ((cur & 0xfff) == 0)
                     writePlain (v, cell.target, static_cast<float> ((cur & 4096) | 0xfff));
             }
             else
             {
                 snapCustom_[oscIdx] = false;
-                snapCustomOpen_ = false;
                 const int root = snapNote ? snapRoot_[oscIdx] : 0;
                 const uint16_t mask = n::snap::rotateMask (n::snap::kPresetMasks[sc], root);
                 writePlain (v, cell.target, static_cast<float> ((cur & 4096) | mask));
@@ -2268,7 +2270,6 @@ private:
 
     void bindSetup (const IInstanceView& v)
     {
-        snapCustomOpen_ = false;
         struct SlotSpec { T type; const char* key; const char* label; };
         static constexpr SlotSpec kSlots[32] = {
             { T::Choice, "pitch_mode", "MODE" },
@@ -2288,7 +2289,7 @@ private:
             { T::Choice, "transpose_snap", "ROOT" },
             { T::Choice, "transpose_snap", "SCALE" },
             { T::SnapBit, "transpose_snap", "SNAP NOTE" },
-            { T::Inert, "", "EDIT NOTES" },
+            {},
             { T::Choice, "unison.mode", "DETUNE MODE" },
             { T::Dial, "unison.range", "RANGE" },
             { T::Dial, "unison.detune_curve", "CURVE" },
@@ -2302,10 +2303,11 @@ private:
             { T::Dial, "warp2.spread", "WARP 2" },
             { T::Dial, "sample.uni_start", "START" },
             { T::Dial, "sample.uni_span", "SPAN" },
-            { T::Inert, "", "DONE" },
+            {},
         };
         for (int i = 0; i < 32; ++i)
-            bind (page_, kSetup + i, kSlots[i].type, kSlots[i].key, kSlots[i].label);
+            if (kSlots[i].key != nullptr)
+                bind (page_, kSetup + i, kSlots[i].type, kSlots[i].key, kSlots[i].label);
         bind (page_, kSetup + 32, T::Mask, "transpose_snap", "NOTES");
         updateSetupContext (v);
     }
@@ -2351,7 +2353,7 @@ private:
             case 14: return wave && snapScaleOut != nativeui::oscdetail::snap::Off && snapScaleOut != nativeui::oscdetail::snap::Custom && snapNote;
             case 15: return wave;
             case 16: return wave && snapScaleOut != nativeui::oscdetail::snap::Off;
-            case 17: return wave && snapScaleOut == nativeui::oscdetail::snap::Custom;
+            case 32: return wave;
             case 18: return wave;
             case 19: case 20: case 23: return ! sub;
             case 21: return wave;
@@ -2362,7 +2364,6 @@ private:
             case 27: return wave && setupCtx_.warp1On;
             case 28: return wave && setupCtx_.warp2On;
             case 29: case 30: return sgs;
-            case 31: return wave && snapScaleOut == nativeui::oscdetail::snap::Custom && snapCustomOpen_;
             default: return false;
         }
     }
@@ -2413,11 +2414,7 @@ private:
             if (it == nullptr || ! it->hasCell)
                 continue;
             nativeDetailItems_[i] = it;
-            if (i == 17)
-                state.fields[i] = { kSetupSnapEdit, kSetupSnapEdit, n::Action };
-            else if (i == 31)
-                state.fields[i] = { kSetupSnapDone, kSetupSnapDone, n::Action };
-            else if (i == 14)
+            if (i == 14)
                 state.fields[i] = { it->param, snapRoot, n::SnapRoot };
             else if (i == 15)
                 state.fields[i] = { it->param, snapScale, n::SnapScale };
@@ -2425,13 +2422,12 @@ private:
                 state.fields[i] = { it->param, it->id, it->type == T::Choice ? n::Choice : nativeDetailKind (*it, info (it->param)) };
             state.labels[i] = it->cell.label;
         }
-        if (typeRaw_ == synthyboy::kOscTypeWavetable && snapScale == n::snap::Custom && snapCustomOpen_)
+        if (setupSlotVisible (32, snapRoot, snapScale))
         {
             maskItem_ = const_cast<Item*> (item (kSetup + 32));
-            maskArea_ = { 52, kTabY + 474, 474, 120 };
+            constexpr ui::Rect setupPiano { 30, 494, 600, 108 };
+            maskArea_ = { setupPiano.x, kTabY + setupPiano.y, setupPiano.w, setupPiano.h };
         }
-        else
-            snapCustomOpen_ = false;
         return state;
     }
     // ---- the modulations page
@@ -2804,9 +2800,7 @@ private:
                         fillModsSources();
                     }
                     return;
-                case kDetailBack: snapCustomOpen_ = false; stack.back(); return;
-                case kSetupSnapEdit: snapCustomOpen_ = true; return;
-                case kSetupSnapDone: snapCustomOpen_ = false; return;
+                case kDetailBack: stack.back(); return;
                 case kWaveMap: stack.openDetail (oscspec::kWtMap); return;
                 case kListBackdrop:
                     if (pageTop_ == kPageMods && modsPicking_ && mods_.numRows() > 0)
@@ -3869,7 +3863,6 @@ private:
     } setupCtx_;
     int snapRoot_[playosc::kInstances] = {};
     bool snapCustom_[playosc::kInstances] = {};
-    bool snapCustomOpen_ = false;
     std::array<QGroupIds, 6> setupGroups_ {};
     int nSetupGroups_ = 0;
     ContentBrowser browser_;

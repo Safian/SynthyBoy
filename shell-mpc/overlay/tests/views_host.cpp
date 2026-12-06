@@ -1336,6 +1336,58 @@ int main()
         page.update (inst, stack, (now += 300.0), pin);
         check (! page.hasWaveViewToggle() && ! inst.waveViewShown, "group hidden on detail pages");
     }
+    {
+        namespace n = synthyboy_mpc::nativeui::oscdetail;
+        struct PianoInstance : FakeInstance
+        {
+            bool shown = false;
+            int pressedNote = -1;
+            float pressedValue = 0.0f;
+            n::State detail;
+            bool nativeOscDetailSupported() const noexcept override { return true; }
+            void setNativeOscDetail (const n::State& state) noexcept override { detail = state; }
+            void setNativeNoteMask (bool visible, const synthyboy_mpc::nativeui::FxCell*) noexcept override { shown = visible; }
+            bool takeNativeNoteMask (int note, const synthyboy_mpc::nativeui::FxCell&, float& value) noexcept override
+            {
+                if (note != pressedNote)
+                    return false;
+                pressedNote = -1;
+                value = pressedValue;
+                return true;
+            }
+        } inst;
+        inst.set ("osc1.on", 1.0f);
+        inst.set ("osc1.type", static_cast<float> (synthyboy::kOscTypeWavetable));
+        inst.set ("osc1.transpose_snap", 4096.f);  // empty set, with the whole-note flag set
+        OscPageUi page;
+        page.setHostBackground (true);
+        UiStack stack;
+        stack.openFull (OscPageUi::kElementPage);
+        page::Input input;
+        input.instance = 1;
+        double now = 100.0;
+        const auto update = [&] { page.update (inst, stack, now += 20.0, input); };
+        update();
+        check (! inst.shown, "the Setup piano is hidden on the oscillator root");
+        stack.openDetail (OscUi::kPageSetup);
+        update();
+        check (inst.shown && inst.detail.fields[15].source == n::snap::Off, "the inline piano is available with snapping off");
+        inst.pressedNote = 1;
+        inst.pressedValue = 1.0f;
+        update();
+        update();
+        check (inst.get ("osc1.transpose_snap") == 4098.f && inst.detail.fields[15].source == n::snap::Custom,
+               "pressing C sharp selects it in a custom scale and preserves Snap Note");
+        inst.pressedNote = 1;
+        inst.pressedValue = 0.0f;
+        update();
+        update();
+        check (inst.get ("osc1.transpose_snap") == 4096.f && inst.detail.fields[15].source == n::snap::Off && inst.shown,
+               "clearing the last key turns snapping off while the keyboard stays visible");
+        inst.set ("osc1.type", static_cast<float> (synthyboy::kOscTypeSub));
+        update();
+        check (! inst.shown, "the piano is hidden for a source without transpose snap");
+    }
     // ---- native two-level lists: row arrows, deeper level flag, pager flags, and returning to the left row's page
     {
         namespace nb = synthyboy_mpc::nativeui::modboard;

@@ -174,7 +174,7 @@ Open **SETUP** from the oscillator header. The page shows the controls that appl
 - **Phase** controls how a wavetable voice starts. **Memory** selects All Voices, Contiguous or Per Voice. **Legato** allows overlapping notes to inherit phase in All Voices mode. **Phase Leg** on the [Master page](master-and-voice.md) enables phase inheritance globally.
 - **Oscillator** includes **Env 1** for amplitude shaping and **Smooth** for interpolation between wavetable frames. The Sub type shows **Env 1**.
 - **Key & Velocity Zones** sets the low and high limits for incoming notes and velocities. **Fold** brings out-of-range notes into the zone by octaves. **Warp** allows an out-of-range oscillator to keep acting as a warp source.
-- **Transpose Snap** selects a scale or a custom set of notes. **Snap Note** applies the scale to the played note. Choose a **Root** in this mode for a preset scale. With Snap Note off, the scale applies to the transpose interval. **Edit Notes** opens the note grid for a custom scale.
+- **Transpose Snap** selects a scale or a custom set of notes. **Snap Note** applies the scale to the played note. Choose a **Root** in this mode for a preset scale. With Snap Note off, the scale applies to the transpose interval. The piano keys show which notes are in the scale. Tap a key to edit the set directly. Editing a preset scale changes it to **Custom**. Clearing all twelve keys turns snapping off.
 - **Unison** groups detune mode, range and curve, interval stack and repeat count, width, blend shape and voice law. Per-voice spread controls vary by oscillator type and include frame position, warp and sample start or span.
 
 See also: [Mixer](mixer.md) · [Filters](filters.md) · [Modulation](modulation.md) · [User manual](../README.md)
