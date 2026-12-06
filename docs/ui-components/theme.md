@@ -8,7 +8,61 @@ The shared table (`struct Look`) supplies graph colours, gradients, line widths,
 
 ## Token source and loading
 
-The tokens live only in `components/colors.json` and `components/sizes.json`. `components/colors.json` owns `surface.canvas` and the `theme.<look>.<field>[.<index>]` RGB values; `components/sizes.json` owns `font.page_title` and the `theme.<look>` metric tables. Both files are shipped in `Content/` of the MPC package and read once when the plugin starts (on the instance-creating thread, before any drawing). A package without them or missing any required token is rejected by `scripts/validate_synthyboy_skin.py`, and missing or incomplete files fail plugin instance creation without fallback defaults. Fixed background PNG assets are never regenerated.
+The tokens live only in `components/colors.json` and `components/sizes.json`. `components/colors.json` owns `surface.canvas` and the `theme.<look>.<field>[.<index>]` RGB values; `components/sizes.json` owns `font.page_title` and the `theme.<look>` metric tables. Both files are shipped in `Content/` of the MPC package and read once when the plugin starts (on the instance-creating thread, before any drawing). A package without them or missing any required token is rejected by `scripts/validate_synthyboy_skin.py`, and missing or incomplete files fail plugin instance creation without fallback defaults. Fixed background PNG assets are not rewritten in the reference skin.
+
+## Neon and Studio skin packages
+
+The editable reference layout lives in `skin/`. The Neon archive renders it
+as a graphite digital instrument with bright cyan/violet signal rings,
+bevelled encoders, recessed numeric fields, shaded buttons, metallic fader
+caps and dark LED meters. Neon Light uses the same mechanical artwork on a
+silver aluminium ground, with dark-readable captions and saturated signal colours.
+Ebony uses dark walnut/ebony-inspired colours and procedural wood grain on
+the rotary faces. Porcelain uses ivory glazed ceramic faces and cobalt accents.
+Both reuse the existing hardware control geometry; their palette overrides
+inherit from Studio and Neon Light respectively.
+Studio is a separate warm metal look, not a second
+layout. The colour overrides live in `components/colors.json` under
+`variants.neon`, `variants.neon-light` and
+`variants.studio`; `components/style.py` resolves them before the native
+recipes run. Its stationary metal rotary face is drawn by the shared Level
+recipe; the host's rotating pointer and the original control geometry stay
+unchanged. The meter recipe uses Studio phosphor colours.
+
+The distributable ZIPs (`Neon.zip`, `Neon-Light.zip`, `Studio.zip`,
+`Ebony.zip`, `Porcelain.zip`) live in `mpc-package/skins/`.
+`active-skin.txt` in that directory selects the default archive for MPC builds;
+the selected skin is Studio. Only that archive's native skin files and palette
+are staged on the MPC, never the ZIPs or selection file.
+
+Generate all archives into a new output directory:
+
+```sh
+python3 scripts/build-studio-skin.py --all --zip build/skin-archives
+```
+
+Omit `--zip` for the `.skin` extension (the archive format is identical).
+Replace the distributable ZIPs only after all new archives pass.
+For a single archive use `--variant neon` or
+`--variant neon-light`, `--variant studio`, `--variant ebony` or
+`--variant porcelain` and an output filename.
+
+The script regenerates registered components in a temporary copy, checks the
+generator result, retints Studio's remaining artwork, and removes unreferenced
+staged pictures. It validates layouts, palette roles, the functional UI contract,
+the Q-Link map, hardware detector pictures and archive checksums. An unresolved
+functional change fails the build rather than being silently repaired.
+All archives must pass before the output directory is published; the checkout
+and existing archives are not modified. The Studio palette supplies the default
+GPU look through the existing `theme.neon` token slots in the package.
+
+Build or stage the selected skin with `scripts/build-mpc.sh --arch arm64`
+(use `arm32` for Key 61). Override the selection with
+`--skin-archive mpc-package/skins/Neon.zip`, or use `--skins skin`
+to build the editable reference directly.
+Add `--skin-only --xpl-presets off` to validate skin packaging without compiling.
+The archive is palette v1 and uses the current runtime loader, not the separate
+Studio application's palette-v2 switch path.
 
 ## State fields (struct Look)
 | Group | Fields |

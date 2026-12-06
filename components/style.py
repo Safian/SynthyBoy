@@ -9,6 +9,16 @@ import re
 DIRECTORY = Path(__file__).resolve().parent
 
 
+_color_variant = None
+
+
+def set_color_variant(name):
+    """Choose a package palette before importing any native builders; None is the reference."""
+    global _color_variant
+    _color_variant = name
+    _data.cache_clear()
+
+
 @lru_cache(maxsize=2)
 def _data(filename):
     path = DIRECTORY / filename
@@ -18,7 +28,35 @@ def _data(filename):
         raise ValueError(f"Cannot load native style data {path}: {error}") from error
     if not isinstance(data, dict) or type(data.get("version")) is not int or data["version"] != 1:
         raise ValueError(f"Expected native style data version 1 in {path}")
+    if filename == "colors.json" and _color_variant is not None:
+        def resolve(name, seen):
+            if name in seen:
+                raise ValueError("Cyclic palette inheritance")
+            overrides = dict(data["variants"][name])
+            parent = overrides.pop("extends", None)
+            if not overrides.keys() <= data["colors"].keys():
+                raise ValueError("Unknown variant color token")
+            return {**(resolve(parent, seen | {name}) if parent else {}), **overrides}
+        data["colors"].update(resolve(_color_variant, set()))
     return data
+
+
+def color_variant():
+    return _color_variant
+
+
+def neon_hardware():
+    """The shaped encoder and control-face recipes shared by instrument themes."""
+    return color_variant() in ("neon", "neon-light", "ebony", "porcelain")
+
+
+def light_hardware():
+    return color_variant() in ("neon-light", "porcelain")
+
+
+def color_document():
+    """The fully resolved palette shipped in a package."""
+    return {key: value for key, value in _data("colors.json").items() if key != "variants"}
 
 
 def _token(filename, group, name):

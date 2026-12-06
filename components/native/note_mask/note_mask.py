@@ -61,6 +61,14 @@ def cell_art(note, lit, rect, enabled=True):
         top, bottom, border, ink = (
             ("text.white", "accent.cyan", "radio.active.border", "radio.active.text") if lit
             else ("text.white", "text.caption", "text.value", "surface.canvas"))
+    from components.style import light_hardware
+    if light_hardware():
+        if is_black(note):
+            top, bottom, border, ink = (
+                ("radio.active.bottom", "ink.black", "radio.active.border", "text.white") if lit
+                else ("fader.thumb.line", "ink.black", "button.border", "text.white"))
+        elif not lit:
+            top, bottom, border, ink = "text.white", "fader.thumb.edge", "button.border", "text.value"
     scale = _style_size("sampling.standard")
     image, pen = gradient_face((w * scale, h * scale), inset=tokens["key_gap"] * scale,
                                radius=tokens["radius"] * scale, frame=scale,

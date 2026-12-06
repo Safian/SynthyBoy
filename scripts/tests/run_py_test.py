@@ -19,12 +19,14 @@ SKIP = 77
 
 
 def main(argv):
-    if len(argv) != 2 or not argv[1].startswith("test_") or not argv[1].endswith(".py"):
+    if len(argv) != 2 or not Path(argv[1]).name.startswith("test_") or not argv[1].endswith(".py"):
         print(__doc__)
         return 2
     here = Path(__file__).resolve().parent
     sys.path.insert(0, str(here.parent.parent))
-    suite = unittest.defaultTestLoader.discover(str(here), pattern=argv[1])
+    test = Path(argv[1])
+    directory = here if test.parent == Path('.') else test.resolve().parent
+    suite = unittest.defaultTestLoader.discover(str(directory), pattern=test.name)
     result = unittest.TextTestRunner(verbosity=2).run(suite)
     problems = [text for _, text in result.errors + result.failures]
     if not problems and result.testsRun > 0:

@@ -29,10 +29,18 @@ def thumb_face(width, height, index, *, radius, edge, line, line_inset):
     if index not in ("horizontal", "vertical"):
         raise ValueError(f"index must be horizontal or vertical: {index!r}")
     ss = _style_size("knob.supersample")
-    big = Image.new("RGBA", (width * ss, height * ss))
-    pen = ImageDraw.Draw(big)
-    pen.rounded_rectangle((0, 0, big.width - 1, big.height - 1), radius=radius * ss, fill=_rgb("fader.thumb.fill"),
-                          outline=_rgb("fader.thumb.edge"), width=edge * ss)
+    from components.style import neon_hardware
+    if neon_hardware():
+        from components.native.button.button import gradient_face
+        big, pen = gradient_face((width * ss, height * ss), inset=0, radius=radius * ss,
+                                 frame=edge * ss, span=_style_size("control.gradient"),
+                                 fill=(_rgb("fader.thumb.edge"), _rgb("fader.thumb.fill")),
+                                 line=(_rgb("fader.thumb.edge"), _rgb("button.gradient.border.bottom")))
+    else:
+        big = Image.new("RGBA", (width * ss, height * ss))
+        pen = ImageDraw.Draw(big)
+        pen.rounded_rectangle((0, 0, big.width - 1, big.height - 1), radius=radius * ss, fill=_rgb("fader.thumb.fill"),
+                              outline=_rgb("fader.thumb.edge"), width=edge * ss)
     inset, half = line_inset * ss, line * ss / 2
     if index == "horizontal":
         mid = big.height / 2

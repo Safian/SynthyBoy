@@ -3,7 +3,7 @@
 # Copyright (C) 2026 Safian Szabolcs
 # SPDX-License-Identifier: AGPL-3.0-or-later
 #
-# usage: scripts/release-candidate.sh --source-url URL [--out DIR] [--jobs N] [--sequential] [--skip-check] [--allow-dirty]
+# usage: scripts/release-candidate.sh --source-url URL [--out DIR] [--jobs N] [--sequential] [--skip-check] [--allow-dirty] [--skin-archive FILE]
 #   Runs side by side (two heavy slots): the full check of the tree (scripts/check-merged.sh --full) and the release build of both
 #   architectures (scripts/build-mpc.sh --release --arch all, in its own build tree). When both pass it packs the two archives
 #   (scripts/package-mpc-release.py: SynthyBoy-MPC-<version>-armv7.zip and -aarch64.zip, each with its .sha256).
@@ -13,6 +13,7 @@
 #   --sequential      the check first, the build only when it passed (one heavy slot)
 #   --skip-check      build and pack only (for a tree whose full check already passed at this commit)
 #   --allow-dirty     accept uncommitted tracked changes (the archives then do not match a commit)
+#   --skin-archive FILE  select one verified skin for both release architectures
 # The version comes from mpc-package/version.xml. Nothing is installed, pushed or tagged.
 # Prints one line per step and the archive paths with their checksums; exit 0 all passed, 1 a step failed, 2 usage.
 # A failed check leaves no archives: the build output stays in DIR/plugin for inspection. Safe to run again (DIR is reused).
@@ -20,13 +21,14 @@ set -u
 here=$(cd "$(dirname "$0")" && pwd)
 repo=$(cd "$here/.." && pwd)
 cd "$repo"
-url=""; out=""; jobs=4; sequential=0; skip_check=0; allow_dirty=0
+url=""; out=""; skin_archive=""; jobs=4; sequential=0; skip_check=0; allow_dirty=0
 while [ $# -gt 0 ]; do
     case "$1" in
         -h|--help) sed -n '6,19p' "$0"; exit 0 ;;
         --source-url) url=${2-}; shift 2 ;;
         --out) out=${2-}; shift 2 ;;
         --jobs) jobs=${2-}; shift 2 ;;
+        --skin-archive) [ "$#" -ge 2 ] && [ -n "$2" ] || { echo "release-candidate.sh: --skin-archive requires a file" >&2; exit 2; }; skin_archive=$2; shift 2 ;;
         --sequential) sequential=1; shift ;;
         --skip-check) skip_check=1; shift ;;
         --allow-dirty) allow_dirty=1; shift ;;
@@ -50,7 +52,9 @@ run_check() {   # check-merged.sh takes its own build slots
 }
 run_build() {
     rm -rf "$out/plugin"
-    heavy bash "$here/build-mpc.sh" --arch all --release --out "$out/plugin" --build-dir "$repo/build-mpc/release-tree" --jobs "$jobs" > "$out/build.log" 2>&1
+    local args=()
+    if [ -n "$skin_archive" ]; then args+=(--skin-archive "$skin_archive"); fi
+    heavy bash "$here/build-mpc.sh" --arch all --release --out "$out/plugin" --build-dir "$repo/build-mpc/release-tree" --jobs "$jobs" "${args[@]}" > "$out/build.log" 2>&1
 }
 check_status=0; build_status=0
 if [ "$skip_check" = 1 ]; then

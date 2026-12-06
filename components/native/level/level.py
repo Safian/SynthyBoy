@@ -224,7 +224,7 @@ def render_dial_frame(diameter, value, *, bipolar=False, active=True, value_arc=
     bipolar centre tick, the pointer and the white thumb on the arc. Supersampled, then reduced.
     """
     import numpy as np
-    from components.style import theme_colors
+    from components.style import color_variant, neon_hardware, theme_colors
 
     palette = theme_colors(DIAL_LOOK)
     to_rgb = (lambda name: _inactive_grey(tuple(int(name[i:i + 2], 16) for i in (1, 3, 5)))) if not active \
@@ -271,6 +271,41 @@ def render_dial_frame(diameter, value, *, bipolar=False, active=True, value_arc=
         return (np.hypot(xs - (ax + u * vx), ys - (ay + u * vy)) <= width / 2).astype(np.float64)
 
     # drawStatic: the track over the whole sweep, the centre tick of a bipolar dial
+    if "track" in parts and neon_hardware():
+        # Graphite encoder: directional light on the machined bevel, a
+        # recessed dark rim, and a satin face. Static pixels, not extra UI nodes.
+        face_radius = radius - stroke - radius * _style_size("knob.neon.gap")
+        rim = face_radius * _style_size("knob.neon.rim")
+        bevel = face_radius * _style_size("knob.neon.bevel")
+        upper, lower = np.array(to_rgb(palette["keylineHi"])), np.array(to_rgb(palette["bg1"]))
+        light = np.clip((1 - dy / face_radius) / 2, 0, 1)
+        edge_colour = lower + (upper - lower) * light[..., None]
+        over((dist <= face_radius).astype(np.float64), edge_colour)
+        over((dist <= face_radius - bevel).astype(np.float64), lower)
+        face_light = np.clip((1 - (dx + dy) / (2 * face_radius)) / 2, 0, 1)
+        top, bottom = np.array(to_rgb(palette["panel0"])), np.array(to_rgb(palette["panel1"]))
+        if color_variant() == "ebony":
+            # Deterministic curved wood grain, restrained so the index remains legible.
+            x, y = dx / face_radius, dy / face_radius
+            grain = np.sin(42 * y + 4 * np.sin(5 * x) + 2 * x)
+            face_light = np.clip(face_light * .72 + .14 * (grain + 1), 0, 1)
+        elif color_variant() == "porcelain":
+            # Glazed ceramic: broad soft highlight and a rounded shaded edge.
+            x, y = dx / face_radius, dy / face_radius
+            gloss = np.exp(-((x + .28)**2 / .34 + (y + .38)**2 / .12))
+            face_light = np.clip(face_light * .65 + gloss * .35, 0, 1)
+        shade = bottom + (top - bottom) * face_light[..., None]
+        over((dist <= face_radius - rim).astype(np.float64), shade)
+    if "track" in parts and color_variant() == "studio":
+        # Stationary machined metal face; the independent pointer still rotates
+        # using the host's original geometry and filmstrip contract.
+        face_radius = radius - stroke - radius * _style_size("knob.studio.gap")
+        rim = face_radius * _style_size("knob.studio.rim")
+        angle = np.arctan2(dy, dx)
+        light = (np.cos(2 * angle + math.pi / 4) + 1) / 2
+        shade = np.array(track_rgb) + (np.array(dim_rgb) - track_rgb) * light[..., None]
+        over((dist <= face_radius).astype(np.float64), dim_rgb)
+        over((dist <= face_radius - rim).astype(np.float64), shade)
     if "track" in parts:
         over(arc_mask(0.0, sweep, track), track_rgb)
     mid = sweep / 2

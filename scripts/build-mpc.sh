@@ -7,14 +7,16 @@
 # The plugin is ALWAYS built with the overlay (on ARM with the GPU helper next to it): the overlay-only skin has no host widgets, the native pages are the base
 # and the helper only adds the live curves. There is no switch to turn it off.
 #
-# Usage: scripts/build-mpc.sh [--arch arm32|arm64|all] [--out DIR] [--jobs N] [--build-dir DIR] [--skins DIR] [--list-container panel|popup] [--cmake-arg ARG]... [--bench] [--release] [--skin-only] [--no-validate] [--xpl-presets xl|k61|both|off] [--dump-tool FILE] [--dump-plugin FILE] [--chunks DIR]
+# Usage: scripts/build-mpc.sh [--arch arm32|arm64|all] [--out DIR] [--jobs N] [--build-dir DIR] [--skins DIR] [--skin-archive FILE] [--list-container panel|popup] [--cmake-arg ARG]... [--bench] [--release] [--skin-only] [--no-validate] [--xpl-presets xl|k61|both|off] [--dump-tool FILE] [--dump-plugin FILE] [--chunks DIR]
 #
 #   --arch A         arm32 (VST/synthyboy-arm32.so, "file32"), arm64 (VST/synthyboy-arm64.so, "file64") or all (default: both)
 #   --out DIR        where the finished plugin folder is assembled (default: per-checkout temporary MPC package)
 #   --jobs N         parallel compile jobs inside the container (default 2)
 #   --build-dir DIR  root of the CMake trees on the host; one sub directory per architecture (default: per-checkout temporary MPC tree)
-#   --skins DIR      copy this directory verbatim into Plugin Skins/ in the output folder (default: skin/ of the repository: the skin is edited
-#                    directly there, nothing is generated)
+#   --skins DIR      copy this directory verbatim into Plugin Skins/ in the output folder (use --skins skin for the editable reference).
+#   --skin-archive FILE  use a verified SynthyBoy skin archive with the current functional UI contract; stage both Plugin Skins/ and Content/colors.json.
+#                    Default: the archive selected in mpc-package/skins/active-skin.txt (unless --skins or --list-container is supplied).
+#                    Not combinable with --skins or --list-container.
 #   --list-container C  panel or popup: the list container of THIS package only (default: the token list.container of components/sizes.json, committed: popup). The skin is generated
 #                    from components/ into a copy under the package's scratch folder (the repository's skin/ is never touched) and Content/sizes.json carries the same token;
 #                    the validator checks the pair. Through build-k61.sh / build-xl.sh: `-- --list-container popup`. Not combinable with --skins.
@@ -54,6 +56,7 @@ out_dir="$scratch/package"
 build_dir="$scratch/tree"
 jobs=2
 skins_dir=""
+skin_archive=""
 list_container=""
 skin_only=0
 with_bench=0
@@ -75,7 +78,7 @@ usage() { sed -n '/^# Usage/,/^$/p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; 
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
-        --arch|--out|--jobs|--build-dir|--skins|--list-container|--cmake-arg|--xpl-presets|--dump-tool|--dump-plugin|--chunks)
+        --arch|--out|--jobs|--build-dir|--skins|--skin-archive|--list-container|--cmake-arg|--xpl-presets|--dump-tool|--dump-plugin|--chunks)
             [[ $# -ge 2 ]] || { echo "$me: $1 needs a value" >&2; exit 2; }
             case "$1" in
                 --arch) arch="$2" ;;
@@ -83,6 +86,7 @@ while [[ $# -gt 0 ]]; do
                 --jobs) jobs="$2" ;;
                 --build-dir) build_dir="$2" ;;
                 --skins) skins_dir="$2" ;;
+                --skin-archive) skin_archive="$2" ;;
                 --list-container) list_container="$2" ;;
                 --xpl-presets) xpl_presets="$2" ;;
                 --dump-tool) dump_tool="$2" ;;
@@ -107,6 +111,24 @@ while [[ $# -gt 0 ]]; do
         *) echo "$me: unknown option: $1 (see --help)" >&2; exit 2 ;;
     esac
 done
+
+if [[ -n "$skin_archive" && ( -n "$skins_dir" || -n "$list_container" ) ]]; then
+    echo "$me: --skin-archive cannot be combined with --skins or --list-container" >&2
+    exit 2
+fi
+
+if [[ -z "$skin_archive" && -z "$skins_dir" && -z "$list_container" ]]; then
+    active_skin="$(cat "$repo_root/mpc-package/skins/active-skin.txt")"
+    case "$active_skin" in
+        Neon.zip|Neon-Light.zip|Studio.zip|Ebony.zip|Porcelain.zip) ;;
+        *) echo "$me: invalid default skin selection: $active_skin" >&2; exit 2 ;;
+    esac
+    skin_archive="$repo_root/mpc-package/skins/$active_skin"
+fi
+if [[ -n "$skin_archive" && ! -f "$skin_archive" ]]; then
+    echo "$me: skin archive does not exist: $skin_archive" >&2
+    exit 2
+fi
 
 native_skin=OFF
 if [[ -z "$skins_dir" ]]; then
@@ -295,6 +317,13 @@ if [[ "$skin_only" != 1 ]]; then
     fi
 fi
 
+if [[ -n "$skin_archive" ]]; then
+    # Skin Studio and release use the same archive identity and extraction gate.
+    echo "$me: selected skin archive $skin_archive"
+    python3 "$repo_root/util/skine_editor/skin_package.py" stage "$skin_archive" "$gate_dir/skin-archive" || exit 1
+    skin_source="$gate_dir/skin-archive/Plugin Skins"
+fi
+
 echo "$me: image $image, architectures: ${archs[*]}"
 echo "$me: source $repo_root (read-only), build trees $build_dir/<arch>, jobs $jobs"
 
@@ -390,6 +419,14 @@ if [[ "$skin_only" != 1 ]]; then
         mkdir -p "$plugin_folder/Content/packs"
         cp -R "$repo_root/content/$pack_dir" "$plugin_folder/Content/packs/$pack_id"
     done
+fi
+
+if [[ -n "$skin_archive" ]]; then
+    mkdir -p "$plugin_folder/Content"
+    cp "$gate_dir/skin-archive/colors.json" "$plugin_folder/Content/colors.json"
+    if [[ "$skin_only" == 1 ]]; then
+        cp "$repo_root/components/sizes.json" "$plugin_folder/Content/sizes.json"
+    fi
 fi
 
 # Plugin Skins/: the committed skin (skin/ in the repository, hand-maintained, never generated) or the directory given with --skins

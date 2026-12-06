@@ -10,15 +10,15 @@ if(Python3_Interpreter_FOUND)
     # (`unittest discover -s <dir> -p <file>`). Every file works in its own temporary
     # directory (tempfile) or only reads the repository; none needs a device.
     # More than about 5 s alone (measured on the Mac): label `slow` (`ctest -LE slow` is the quick set, docs/dsp-knowledge/testing.md).
-    set(SYNTHYBOY_PY_SLOW_TESTS skin_sync skin_package_validation native_component_isolation package_mpc_release mpc_developer_install)
-    file(GLOB SYNTHYBOY_PY_TESTS CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/test_*.py")
+    set(SYNTHYBOY_PY_SLOW_TESTS skin_sync skin_package_validation native_component_isolation package_mpc_release mpc_developer_install skin_studio_package skin_studio_palette studio_skin_variant)
+    file(GLOB SYNTHYBOY_PY_TESTS CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/test_*.py" "${PROJECT_SOURCE_DIR}/util/skine_editor/tests/test_*.py")
     foreach(py_test ${SYNTHYBOY_PY_TESTS})
         get_filename_component(py_file "${py_test}" NAME)
         get_filename_component(py_stem "${py_test}" NAME_WE)
         string(REGEX REPLACE "^test_" "" py_short "${py_stem}")
         # run_py_test.py: the same discovery, the repository root on sys.path; exit 77 (shown as "Not Run") when only Pillow / numpy / pypdf are missing in this Python
         add_test(NAME synthyboy_py_${py_short}
-                 COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/run_py_test.py" "${py_file}")
+                 COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/run_py_test.py" "${py_test}")
         set_tests_properties(synthyboy_py_${py_short} PROPERTIES SKIP_RETURN_CODE 77)
         if(py_short IN_LIST SYNTHYBOY_PY_SLOW_TESTS)
             set_property(TEST synthyboy_py_${py_short} APPEND PROPERTY LABELS slow)

@@ -17,6 +17,20 @@ class Obj(list):
     """A JSON object as a list of (key, value) pairs: keeps duplicate keys and order."""
 
 
+class RawInt(int):
+    def __new__(cls, token):
+        value = super().__new__(cls, token)
+        value.raw = token
+        return value
+
+
+class RawFloat(float):
+    def __new__(cls, token):
+        value = super().__new__(cls, token)
+        value.raw = token
+        return value
+
+
 class Raw(str):
     """A JSON string that remembers its source token (quotes and escapes as read: `\\u2713`, `\\/`, a raw UTF-8 character), so a rewrite writes it back verbatim."""
     raw = ""
@@ -32,9 +46,17 @@ def _parse_string(text, end, strict=True):
     return result, new_end
 
 
-def loads(text):
+def loads(text, *, preserve_numbers=False):
     """json.loads into Obj / list / Raw strings / numbers (objects as ordered pair lists, strings keeping their token)."""
-    decoder = json.JSONDecoder(object_pairs_hook=lambda pairs: Obj(tuple(pair) for pair in pairs))
+    def invalid_constant(token):
+        raise ValueError(f"Invalid JSON constant: {token}")
+
+    decoder = json.JSONDecoder(
+        object_pairs_hook=lambda pairs: Obj(tuple(pair) for pair in pairs),
+        parse_int=RawInt if preserve_numbers else int,
+        parse_float=RawFloat if preserve_numbers else float,
+        parse_constant=invalid_constant,
+    )
     decoder.parse_string = _parse_string
     decoder.scan_once = json.scanner.py_make_scanner(decoder)
     # object keys are read by json.decoder.scanstring itself, not by decoder.parse_string: swap it for the duration of the parse
@@ -46,7 +68,7 @@ def loads(text):
 
 
 def _string(value):
-    return value.raw if isinstance(value, Raw) else json.dumps(value, ensure_ascii=False)
+    return value.raw if isinstance(value, (Raw, RawInt, RawFloat)) else json.dumps(value, ensure_ascii=False, allow_nan=False)
 
 
 def dump(o, ind, out):
@@ -96,7 +118,7 @@ def strip(text):
 
 def format_file(path):
     raw = path.read_text(encoding='utf-8')
-    data = loads(raw)
+    data = loads(raw, preserve_numbers=True)
     out = []
     dump(data, 0, out)
     text = ''.join(out) + '\n'

@@ -75,6 +75,14 @@ def render_name_value_box_face(width=DEFAULT_BOX_WIDTH, height=DEFAULT_HEIGHT, *
     if radius is None:
         radius = get_height_preset(height)["radius"]
     w, h = width * scale, height * scale
+    from components.style import neon_hardware, rgb
+    if neon_hardware():
+        from components.native.button.button import gradient_face
+        face, _ = gradient_face((w, h), inset=scale // 2, radius=radius * scale,
+                                frame=scale, span=_style_size("control.gradient"),
+                                fill=(rgb("surface.control"), rgb("field.surface")),
+                                line=(rgb("field.border"), rgb("selector.dropdown.border.bottom")))
+        return face.resize((width, height), Image.Resampling.LANCZOS)
     im = Image.new("RGBA", (w, h), _style_rgba("ink.black", _style_opacity("transparent")))
     draw = ImageDraw.Draw(im)
 
