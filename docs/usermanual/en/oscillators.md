@@ -33,6 +33,8 @@ The header shows the oscillator name, power, source selector, SETUP and route. A
 
 **Display.** One cycle of what the oscillator produces now, including warp and unison (unison voices are thin lines around the main curve). A multi-frame wavetable has a toggle in the bottom-right corner with a centre divider: a single wave on the left for **2D** (one cycle) and three waves on the right for **STACK** (the frames layered with a vertical offset). The highlighted side is active. Sample, grain and spectral oscillators draw their own picture: the sample with its region and loop, the grains as bars, the spectrum.
 
+**Known issue in the MPC Remote Screen Viewer.** The oscillator waveform can be blank in the remote view. You can see the waveform on the MPC touchscreen. If your Key 61 has SSH access, the separate [local browser view](../../../tools/mpc-device/README.md#key-61-live-browser-view) also shows the waveform.
+
 **Left column.** LEVEL (0 .. 100 percent, default 50) and PAN (-100 .. +100 percent, default 0) are shown here but edited in the [Mixer](mixer.md). Under TUNE:
 
 | Control | Range |
