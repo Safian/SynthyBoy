@@ -228,10 +228,10 @@
       "chapter": "oscillators",
       "section": "noise",
       "image": "noise",
-      "note": "This photograph shows the generated Noise layout with the source off. Sample mode also offers sample playback controls.",
+      "note": "Noise is on and the Noise radio button is selected. Sample mode exposes different playback controls.",
       "controls": [
         ["oscillator-power", "Power", "Turns the Noise source on or off.", 105, 138],
-        ["oscillator-source", "Kind", "Switches the source between generated noise and sample playback.", 242, 138],
+        ["oscillator-source", "Kind", "Switches the source between generated noise and sample playback.", 187, 138],
         ["oscillator-source", "Sound", "Chooses the noise color or the sample source for the selected kind.", 730, 138],
         ["output-route", "Route", "Selects the Noise output destination.", 1195, 138],
         ["pitch", "Pitch", "Transposes the Noise source in semitones.", 151, 620],

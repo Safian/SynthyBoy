@@ -39,7 +39,7 @@
     {
       "name": "noise",
       "title": "Noise",
-      "status": "MPC XL hardware capture · EMS Squelch Bass · AArch64 17f3e282dfeb"
+      "status": "MPC XL hardware capture · Init · AArch64 · 807c294e"
     },
     {
       "name": "env",

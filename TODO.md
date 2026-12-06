@@ -27,8 +27,10 @@ Ezt a szakaszt a 0.9-es verziótól kell elővenni.
 
 - [ ] [DEVICE] Ellenőrizd az OSC Setup Unison potijain a húzást XL-en. Kész, ha az aktív potik kijelzett értéke követi az érintőképernyős húzást.
 
-- [ ] T-353 [DEVICE] Ellenőrizd a Setup maradék választóit az XL-en és a Setup teljes választómátrixát Key 61-en. A MAP még nem ellenőrzött választói, valamint a SLICE, GRAIN és NOISE választói is ellenőrzendők mindkét MPC-n. Kész, ha az aktuális érték megjelenik, a legördülő mező listája nyílik, és a választott listaelem vagy rádiógomb értéke visszaolvasható.
-  - megjegyzés: XL-en ellenőrizve a Ratio és Ratio Source megjelenése, a Contig. fázismemória, a Fixed gain, a Stack Intervals, az 1x/2x/3x, a Major és Custom Scale, a Snap Note és a MAP Curve 3 visszajelzése. A Key 61-en a Setup Pitch, Memory és Law, a MAP Curve, a Sample Slice Mode, Play és Scan Range, a Grain Density Mode, Length Mode és Spawn Pattern, valamint a Noise Kind minden állása visszaolvasható volt.
+- [ ] T-353 [DEVICE] Ellenőrizd a Setup maradék választóit az XL-en és a Setup teljes választómátrixát Key 61-en. A MAP még nem ellenőrzött választói, valamint a SLICE és GRAIN választói is ellenőrzendők mindkét MPC-n, a NOISE KIND pedig Key 61-en. Kész, ha az aktuális érték megjelenik, a legördülő mező listája nyílik, és a választott listaelem vagy rádiógomb értéke visszaolvasható.
+  - megjegyzés: XL-en ellenőrizve a Ratio és Ratio Source megjelenése, a Contig. fázismemória, a Fixed gain, a Stack Intervals, az 1x/2x/3x, a Major és Custom Scale, a Snap Note, a MAP Curve 3, valamint a NOISE KIND Noise és Sample állapotának visszajelzése. A Key 61-en a Setup Pitch, Memory és Law, a MAP Curve, a Sample Slice Mode, Play és Scan Range, a Grain Density Mode, Length Mode és Spawn Pattern, valamint a Noise Kind minden állása visszaolvasható volt.
+
+- [ ] [DEVICE] Noise Sample módban az XL-en nincs mintaválasztó a fejlécben vagy a hullámnézetben. Kész, ha a Sample állásban a Noise oldalról kiválasztható és visszaolvasható a minta.
 
 - [ ] T-354 [DEVICE] Ellenőrizd az Oscillator Setup típusfüggő mezőinek hanghatását az [OSC review](.agents/REVIEW.md#osc-ad--options-és-detail-funkcióaudit) alapján. Kész, ha a látható mezők mérhetően hatnak, és célzott hangteszt lefedi a Semitones és Ratio módot, valamint a fájlalapú KEY FOLD útvonalát.
   - megjegyzés:

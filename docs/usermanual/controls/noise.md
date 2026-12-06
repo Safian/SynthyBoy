@@ -6,9 +6,9 @@
 
 ![Numbered Noise controls](images/noise.jpg)
 
-MPC XL hardware capture · EMS Squelch Bass · AArch64 17f3e282dfeb
+MPC XL hardware capture · Init · AArch64 · 807c294e
 
-This photograph shows the generated Noise layout with the source off. Sample mode also offers sample playback controls.
+Noise is on and the Noise radio button is selected. Sample mode exposes different playback controls.
 
 ### Control 1
 
