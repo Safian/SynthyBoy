@@ -1310,6 +1310,13 @@ int main()
         };
         check (graphOps (false) == std::make_pair (true, true), "Osc root fallback draws its frame and curve");
         check (graphOps (true) == std::make_pair (false, true), "Osc root leaves the frame to the native host and draws the curve");
+        pin.standbyNativeBackground = true;
+        page.setHostBackground (false);
+        page.update (inst, stack, now, pin);
+        check (graphOps (false) == std::make_pair (false, true), "Osc root standby leaves the frame to the dimmed host and draws the curve");
+        pin.standbyNativeBackground = false;
+        page.setHostBackground (true);
+        page.update (inst, stack, now, pin);
         const int cx = slot.x + slot.w - 10, cy = slot.y + slot.h / 2;
         check (! page.covers (cx, cy), "the plugin's plane covers nothing of the radio slot (the host takes the touch)");
         TouchEvent down { TouchEvent::Down, cx, cy, static_cast<uint64_t> (now * 1000.0) };

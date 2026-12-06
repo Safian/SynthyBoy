@@ -28,6 +28,7 @@ struct ViewInput
     mpckit::IInstance* io = nullptr;               // the same instance, writable: the overlay pages write parameters through it (null in a test that has none)
     UiStack* ui = nullptr;                         // the instance's page stack, guarded by the controller. Native page actions use the same stack as overlay touch.
     bool holdAnimation = false;                    // true while waking from static rest: freeze view switch timers so first GPU frame matches static frame
+    bool standbyNativeBackground = false;         // confirmed native background on the same page before the host dimmed it
 };
 
 /** Scoped static region on a page that can safely rest inside the host's primary framebuffers while settled. */

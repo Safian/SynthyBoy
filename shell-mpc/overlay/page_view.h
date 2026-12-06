@@ -20,6 +20,7 @@ namespace page
 struct Input : mpckit::PageInput
 {
     const synthyboy::LiveValues* live = nullptr;
+    bool standbyNativeBackground = false;
 };
 } // namespace page
 
@@ -42,7 +43,11 @@ public:
     /** A wavetable of the program is still being built (the bar at the top of the tab). */
     bool loading (const mpckit::IInstance& inst) const noexcept { return static_cast<const IInstanceView&> (inst).tablesLoading(); }
     /** The live values of the update. */
-    void fill (Input& pi, const ViewInput& in) const noexcept { pi.live = liveOf (in); }
+    void fill (Input& pi, const ViewInput& in) const noexcept
+    {
+        pi.live = liveOf (in);
+        pi.standbyNativeBackground = in.standbyNativeBackground;
+    }
 
 private:
     MacroNames names_;
