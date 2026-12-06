@@ -757,7 +757,7 @@
         "oscDetailTile_r1_c2": {"file": "defs_osc.json", "kinds": ["Uni", "Bi", "Number", "Toggle"], "menus": [], "menu_face": false},
         "oscDetailTile_r1_c3": {"file": "defs_osc.json", "kinds": ["Uni", "Toggle"], "menus": [], "menu_face": false},
         "oscDetailTile_r1_c4": {"file": "defs_osc.json", "kinds": ["Uni", "Bi", "Choice"], "menus": [2, 4, 11, 12, 14]},
-        "oscDetailTile_r1_c5": {"file": "defs_osc.json", "kinds": ["Uni", "Number"], "menus": [], "menu_face": false},
+        "oscDetailTile_r1_c5": {"file": "defs_osc.json", "kinds": ["Uni", "Number"], "menus": [1]},
         "oscDetailTile_r1_c6": {"file": "defs_osc.json", "kinds": ["Uni", "Bi"], "menus": [], "menu_face": false},
         "oscDetailTile_uni": {"file": "defs_osc.json", "kinds": ["Uni"], "menus": [], "menu_face": false},
         "oscDetailTile_r2_c0": {"file": "defs_osc.json", "kinds": ["Toggle", "Choice"], "menus": [9]},

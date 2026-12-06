@@ -50,8 +50,14 @@ int main()
     {
         check (cl::kSlots == 128, "the table includes the eight Osc Setup lists");
         check (cl::slotOfHandle (hostOfEngine ("osc1.destination")) == 0 && cl::slotOfHandle (hm::kNativeUiBase + nu::kOscAbcSettings + nu::osc::AbcWarp1Type) == 94
-               && cl::slotOfHandle (hm::kNativeUiBase + nu::kOscAbcSettings + nu::osc::AbcWarp2Type) == 95 && cl::slotOfHandle (hm::kNativeUiBase + nu::kOscDetail + 75) == 96 && cl::slotOfHandle (hostOfEngine ("osc1.unison.voices")) == -1,
+               && cl::slotOfHandle (hm::kNativeUiBase + nu::kOscAbcSettings + nu::osc::AbcWarp2Type) == 95 && cl::slotOfHandle (hostOfEngine ("osc1.unison.voices")) == -1,
                "slotOfHandle finds existing and appended warp slots, -1 for no opener");
+        check (cl::slotHandle (47) == hm::kNativeUiBase + nu::oscDetailMenuOffset (1), "Granular LENGTH / DIVISION keeps its detail opener");
+        check (cl::slotHandle (53) == -1 && cl::slotHandle (96) == -1 && cl::slotHandle (115) == -1
+               && cl::slotOfHandle (hm::kNativeUiBase + nu::oscDetailMenuOffset (7)) == -1
+               && cl::slotOfHandle (hm::kNativeUiBase + nu::oscDetailMenuOffset (8)) == -1
+               && cl::slotOfHandle (hm::kNativeUiBase + nu::oscDetailMenuOffset (10)) == -1,
+               "retired oscillator openers reserve their slots without a Data target");
         check (cl::slotOfHandle (hm::kNativeUiBase + nu::kOscAbcSettings) == -1 && cl::slotOfHandle (hm::kNativeUiBase + nu::kOscSettings) == -1 && cl::slotOfHandle (hm::kNativeUiBase + nu::kOscSettings + 7) == 97 && cl::slotOfHandle (hm::kNativeUiBase + nu::kOscSettings + 8) == 98,
                "slotOfHandle resolves Osc WAVEFORM, KIND, SOUND and has no slot for the TYPE and the first settings handle (no opener in the skin)");
         check (cl::slotOfHandle (hm::kNativeUiBase + nu::kLfoBase) == 99 && cl::slotOfHandle (hm::kNativeUiBase + nu::kLfoBase + 1) == 100 && cl::slotOfHandle (hm::kNativeUiBase + nu::kLfoBase + 7) == 101
@@ -576,14 +582,6 @@ int main()
         settingsFields[nu::osc::kSettings + nu::osc::AbcWarp2Type] = { osc1Warp2, osc1Warp2, nu::osc::SettingsMenu };
         plugin->nativeOscSettings.publish (oscView.source, nu::osc::SettingsWavetable, settingsFields.data(), false);
 
-        nu::oscdetail::State detState {};
-        detState.frame = nu::oscdetail::Root;
-        detState.source = oscView.source;
-        detState.preset = 1;
-        constexpr int kWarp2DetailMenu = nu::kOscDetail + 75 - nu::kOscDetail - nu::oscdetail::kMenusBase;
-        detState.fields[0] = { osc1Warp2, osc1Warp2, nu::oscdetail::kFirstMenuKind + kWarp2DetailMenu };
-        plugin->nativeOscDetail.publish (detState, false);
-
         // Simulate Play List Backdrop hiding the page markers (OscPageUi::leftTab -> suspendNativeOsc) or the overlay off.
         plugin->nativeOsc.suspend();
         plugin->nativeOscSettings.suspend();
@@ -593,7 +591,8 @@ int main()
         // the cell rows of the popup: Level 1 and flat lists start at row 0, a deeper level keeps the back arrow row as row 0 and its items sit in rows 1 ..
         auto currentFlag = [&] (int cellRow) { return plugin->nativeUiValue (cellRow < nu::modboard::kBaseRows ? nu::kListCurrent + cellRow : cellRow < nu::modboard::kNineRows ? nu::kListMore + (cellRow - nu::modboard::kBaseRows) : nu::kListLate); };
         const int warp1Slot = cl::slotOfHandle (hm::kNativeUiBase + nu::kOscAbcSettings + nu::osc::AbcWarp1Type);
-        const int warp2DetailSlot = cl::slotOfHandle (hm::kNativeUiBase + nu::kOscDetail + 75);
+        const int warp2Handle = hm::kNativeUiBase + nu::kOscAbcSettings + nu::osc::AbcWarp2Type;
+        const int warp2Slot = cl::slotOfHandle (warp2Handle);
 
         double fakeNow = 5.0e6;   // a clock the test moves by 400 ms a tick: a gesture inside the opening guard (kDebounceMs) of the opening is the opening tap's second press and is ignored
         auto runDisplayTick = [&]
@@ -705,22 +704,22 @@ int main()
 
         check (plugin->programNameRefreshDue.exchange (false), "after a list opened or closed the host is asked once to read the program name again (it drops its own modified star)");
 
-        // Reset overlay reporting for headless 3410 oscDetail test
+        // Return to the headless list path.
         plugin->nativeOverlayReporting.store (false, std::memory_order_release);
 
-        // Verify osc1.warp2.type through nativeOscDetail menu 3410 while suspended (row 1 "Sync").
+        // Verify osc1.warp2.type through the main oscillator WARP 2 opener while suspended.
         setInternalParameter (&effect, osc1Warp2, 0.0f);
         runDisplayTick();
         automated.clear();
 
-        plugin->choiceSession->post (warp2DetailSlot, 3.5e9);
+        fastTap (cl::slotParameter (warp2Slot));
         runDisplayTick();
         fastTap (modRow (1));   // Sync + Shape
         fastTap (modRow (1));   // item 1: Sync (index 1), below the back arrow row
         check (! plugin->choiceSession->isOpen()
                && std::fabs (plugin->paramMirror[osc1Warp2].load() - 1.0f) < 1.0e-4f
-               && hostHeard (osc1Warp2) && hostHeard (hm::kNativeUiBase + nu::kOscDetail + 75),
-               "3410 oscDetail warp2.type applies row 1 while nativeOscDetail is suspended and ends the list");
+               && hostHeard (osc1Warp2) && hostHeard (warp2Handle),
+               "the main WARP 2 opener applies Sync while nativeOscSettings is suspended and ends the list");
 
         // a command list marks nothing: the ADD EFFECT list publishes no current flag (every row stays in the regular weight), a value list does
         plugin->choiceListClose();

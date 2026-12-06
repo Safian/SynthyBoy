@@ -1073,7 +1073,7 @@
          },
          {
           "key": "CpuOn",
-          "value": "IndexedEnabling/1/2/Parameter 1153"
+          "value": "IndexedEnabling/1/2/Parameter 1145"
          }
         ]
        },
@@ -1129,7 +1129,7 @@
          },
          {
           "key": "CpuOn",
-          "value": "IndexedEnabling/1/2/Parameter 1154"
+          "value": "IndexedEnabling/1/2/Parameter 1146"
          }
         ]
        },
@@ -1185,7 +1185,7 @@
          },
          {
           "key": "CpuOn",
-          "value": "IndexedEnabling/1/2/Parameter 1155"
+          "value": "IndexedEnabling/1/2/Parameter 1147"
          }
         ]
        },
@@ -1241,7 +1241,7 @@
          },
          {
           "key": "CpuOn",
-          "value": "IndexedEnabling/1/2/Parameter 1156"
+          "value": "IndexedEnabling/1/2/Parameter 1148"
          }
         ]
        },
@@ -1297,7 +1297,7 @@
          },
          {
           "key": "CpuOn",
-          "value": "IndexedEnabling/1/2/Parameter 1157"
+          "value": "IndexedEnabling/1/2/Parameter 1149"
          }
         ]
        },
@@ -1353,7 +1353,7 @@
          },
          {
           "key": "CpuOn",
-          "value": "IndexedEnabling/1/2/Parameter 1158"
+          "value": "IndexedEnabling/1/2/Parameter 1150"
          }
         ]
        },
@@ -1409,7 +1409,7 @@
          },
          {
           "key": "CpuOn",
-          "value": "IndexedEnabling/1/2/Parameter 1159"
+          "value": "IndexedEnabling/1/2/Parameter 1151"
          }
         ]
        },
@@ -1465,7 +1465,7 @@
          },
          {
           "key": "CpuOn",
-          "value": "IndexedEnabling/1/2/Parameter 1160"
+          "value": "IndexedEnabling/1/2/Parameter 1152"
          }
         ]
        },
@@ -1734,7 +1734,7 @@
          },
          {
           "key": "ListOpen",
-          "value": "ResetOnGestureEnd/Parameter 1108"
+          "value": "ResetOnGestureEnd/Parameter 1102"
          }
         ]
        },
@@ -1771,7 +1771,7 @@
          },
          {
           "key": "ListOpen",
-          "value": "ResetOnGestureEnd/Parameter 1108"
+          "value": "ResetOnGestureEnd/Parameter 1102"
          }
         ]
        },
@@ -1808,7 +1808,7 @@
          },
          {
           "key": "ListOpen",
-          "value": "ResetOnGestureEnd/Parameter 1108"
+          "value": "ResetOnGestureEnd/Parameter 1102"
          }
         ]
        },
@@ -1845,7 +1845,7 @@
          },
          {
           "key": "ListOpen",
-          "value": "ResetOnGestureEnd/Parameter 1108"
+          "value": "ResetOnGestureEnd/Parameter 1102"
          }
         ]
        },
@@ -1882,7 +1882,7 @@
          },
          {
           "key": "ListOpen",
-          "value": "ResetOnGestureEnd/Parameter 1108"
+          "value": "ResetOnGestureEnd/Parameter 1102"
          }
         ]
        },
@@ -1919,7 +1919,7 @@
          },
          {
           "key": "ListOpen",
-          "value": "ResetOnGestureEnd/Parameter 1108"
+          "value": "ResetOnGestureEnd/Parameter 1102"
          }
         ]
        },
@@ -1956,7 +1956,7 @@
          },
          {
           "key": "ListOpen",
-          "value": "ResetOnGestureEnd/Parameter 1108"
+          "value": "ResetOnGestureEnd/Parameter 1102"
          }
         ]
        },
@@ -1993,7 +1993,7 @@
          },
          {
           "key": "ListOpen",
-          "value": "ResetOnGestureEnd/Parameter 1108"
+          "value": "ResetOnGestureEnd/Parameter 1102"
          }
         ]
        },
@@ -2030,7 +2030,7 @@
          },
          {
           "key": "ListOpen",
-          "value": "ResetOnGestureEnd/Parameter 1108"
+          "value": "ResetOnGestureEnd/Parameter 1102"
          }
         ]
        },
@@ -4057,7 +4057,7 @@
          },
          {
           "key": "ListOpen",
-          "value": "ResetOnGestureEnd/Parameter 1109"
+          "value": "ResetOnGestureEnd/Parameter 1103"
          }
         ]
        },
@@ -4093,7 +4093,7 @@
          },
          {
           "key": "ListOpen",
-          "value": "ResetOnGestureEnd/Parameter 1110"
+          "value": "ResetOnGestureEnd/Parameter 1104"
          }
         ]
        },
@@ -4129,7 +4129,7 @@
          },
          {
           "key": "ListOpen",
-          "value": "ResetOnGestureEnd/Parameter 1111"
+          "value": "ResetOnGestureEnd/Parameter 1105"
          }
         ]
        },
@@ -4165,7 +4165,7 @@
          },
          {
           "key": "ListOpen",
-          "value": "ResetOnGestureEnd/Parameter 1112"
+          "value": "ResetOnGestureEnd/Parameter 1106"
          }
         ]
        },
@@ -4201,7 +4201,7 @@
          },
          {
           "key": "ListOpen",
-          "value": "ResetOnGestureEnd/Parameter 1113"
+          "value": "ResetOnGestureEnd/Parameter 1107"
          }
         ]
        },
@@ -4242,7 +4242,7 @@
         "boundsType": "Absolute",
         "bounds": "153 406 240 28",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/2/Parameter 1161"
+         "IndexedEnabling/1/2/Parameter 1153"
         ]
        }
       },
@@ -5446,163 +5446,163 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 888"
+          "value": "Parameter 884"
          },
          {
           "key": "State",
-          "value": "Parameter 888"
+          "value": "Parameter 884"
          },
          {
           "key": "Open",
-          "value": "Parameter 892"
+          "value": "Parameter 888"
          },
          {
           "key": "Add",
-          "value": "Parameter 893"
-         },
-         {
-          "key": "AddAvail",
-          "value": "IndexedEnabling/1/2/Parameter 894"
-         },
-         {
-          "key": "Shown",
-          "value": "RangedEnabling/1/8/9/Parameter 888"
-         },
-         {
-          "key": "Present0",
-          "value": "RangedEnabling/1/8/9/Parameter 891"
-         },
-         {
-          "key": "Select0",
-          "value": "Parameter 895"
-         },
-         {
-          "key": "Power0",
-          "value": "Parameter 903"
-         },
-         {
-          "key": "Powered0",
-          "value": "IndexedEnabling/1/2/Parameter 903"
-         },
-         {
-          "key": "Present1",
-          "value": "RangedEnabling/2/8/9/Parameter 891"
-         },
-         {
-          "key": "Select1",
-          "value": "Parameter 896"
-         },
-         {
-          "key": "Power1",
-          "value": "Parameter 904"
-         },
-         {
-          "key": "Powered1",
-          "value": "IndexedEnabling/1/2/Parameter 904"
-         },
-         {
-          "key": "Present2",
-          "value": "RangedEnabling/3/8/9/Parameter 891"
-         },
-         {
-          "key": "Select2",
-          "value": "Parameter 897"
-         },
-         {
-          "key": "Power2",
-          "value": "Parameter 905"
-         },
-         {
-          "key": "Powered2",
-          "value": "IndexedEnabling/1/2/Parameter 905"
-         },
-         {
-          "key": "Present3",
-          "value": "RangedEnabling/4/8/9/Parameter 891"
-         },
-         {
-          "key": "Select3",
-          "value": "Parameter 898"
-         },
-         {
-          "key": "Power3",
-          "value": "Parameter 906"
-         },
-         {
-          "key": "Powered3",
-          "value": "IndexedEnabling/1/2/Parameter 906"
-         },
-         {
-          "key": "Present4",
-          "value": "RangedEnabling/5/8/9/Parameter 891"
-         },
-         {
-          "key": "Select4",
-          "value": "Parameter 899"
-         },
-         {
-          "key": "Power4",
-          "value": "Parameter 907"
-         },
-         {
-          "key": "Powered4",
-          "value": "IndexedEnabling/1/2/Parameter 907"
-         },
-         {
-          "key": "Present5",
-          "value": "RangedEnabling/6/8/9/Parameter 891"
-         },
-         {
-          "key": "Select5",
-          "value": "Parameter 900"
-         },
-         {
-          "key": "Power5",
-          "value": "Parameter 908"
-         },
-         {
-          "key": "Powered5",
-          "value": "IndexedEnabling/1/2/Parameter 908"
-         },
-         {
-          "key": "Present6",
-          "value": "RangedEnabling/7/8/9/Parameter 891"
-         },
-         {
-          "key": "Select6",
-          "value": "Parameter 901"
-         },
-         {
-          "key": "Power6",
-          "value": "Parameter 909"
-         },
-         {
-          "key": "Powered6",
-          "value": "IndexedEnabling/1/2/Parameter 909"
-         },
-         {
-          "key": "Present7",
-          "value": "RangedEnabling/8/8/9/Parameter 891"
-         },
-         {
-          "key": "Select7",
-          "value": "Parameter 902"
-         },
-         {
-          "key": "Power7",
-          "value": "Parameter 910"
-         },
-         {
-          "key": "Powered7",
-          "value": "IndexedEnabling/1/2/Parameter 910"
-         },
-         {
-          "key": "Range",
           "value": "Parameter 889"
          },
          {
+          "key": "AddAvail",
+          "value": "IndexedEnabling/1/2/Parameter 890"
+         },
+         {
+          "key": "Shown",
+          "value": "RangedEnabling/1/8/9/Parameter 884"
+         },
+         {
+          "key": "Present0",
+          "value": "RangedEnabling/1/8/9/Parameter 887"
+         },
+         {
+          "key": "Select0",
+          "value": "Parameter 891"
+         },
+         {
+          "key": "Power0",
+          "value": "Parameter 899"
+         },
+         {
+          "key": "Powered0",
+          "value": "IndexedEnabling/1/2/Parameter 899"
+         },
+         {
+          "key": "Present1",
+          "value": "RangedEnabling/2/8/9/Parameter 887"
+         },
+         {
+          "key": "Select1",
+          "value": "Parameter 892"
+         },
+         {
+          "key": "Power1",
+          "value": "Parameter 900"
+         },
+         {
+          "key": "Powered1",
+          "value": "IndexedEnabling/1/2/Parameter 900"
+         },
+         {
+          "key": "Present2",
+          "value": "RangedEnabling/3/8/9/Parameter 887"
+         },
+         {
+          "key": "Select2",
+          "value": "Parameter 893"
+         },
+         {
+          "key": "Power2",
+          "value": "Parameter 901"
+         },
+         {
+          "key": "Powered2",
+          "value": "IndexedEnabling/1/2/Parameter 901"
+         },
+         {
+          "key": "Present3",
+          "value": "RangedEnabling/4/8/9/Parameter 887"
+         },
+         {
+          "key": "Select3",
+          "value": "Parameter 894"
+         },
+         {
+          "key": "Power3",
+          "value": "Parameter 902"
+         },
+         {
+          "key": "Powered3",
+          "value": "IndexedEnabling/1/2/Parameter 902"
+         },
+         {
+          "key": "Present4",
+          "value": "RangedEnabling/5/8/9/Parameter 887"
+         },
+         {
+          "key": "Select4",
+          "value": "Parameter 895"
+         },
+         {
+          "key": "Power4",
+          "value": "Parameter 903"
+         },
+         {
+          "key": "Powered4",
+          "value": "IndexedEnabling/1/2/Parameter 903"
+         },
+         {
+          "key": "Present5",
+          "value": "RangedEnabling/6/8/9/Parameter 887"
+         },
+         {
+          "key": "Select5",
+          "value": "Parameter 896"
+         },
+         {
+          "key": "Power5",
+          "value": "Parameter 904"
+         },
+         {
+          "key": "Powered5",
+          "value": "IndexedEnabling/1/2/Parameter 904"
+         },
+         {
+          "key": "Present6",
+          "value": "RangedEnabling/7/8/9/Parameter 887"
+         },
+         {
+          "key": "Select6",
+          "value": "Parameter 897"
+         },
+         {
+          "key": "Power6",
+          "value": "Parameter 905"
+         },
+         {
+          "key": "Powered6",
+          "value": "IndexedEnabling/1/2/Parameter 905"
+         },
+         {
+          "key": "Present7",
+          "value": "RangedEnabling/8/8/9/Parameter 887"
+         },
+         {
+          "key": "Select7",
+          "value": "Parameter 898"
+         },
+         {
+          "key": "Power7",
+          "value": "Parameter 906"
+         },
+         {
+          "key": "Powered7",
+          "value": "IndexedEnabling/1/2/Parameter 906"
+         },
+         {
+          "key": "Range",
+          "value": "Parameter 885"
+         },
+         {
           "key": "Info",
-          "value": "Parameter 890"
+          "value": "Parameter 886"
          }
         ]
        },
@@ -5614,7 +5614,7 @@
         "boundsType": "Absolute",
         "bounds": "16 232 1248 64",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/1/8/9/Parameter 888"
+         "RangedEnabling/1/8/9/Parameter 884"
         ]
        }
       },
@@ -5634,163 +5634,163 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 911"
+          "value": "Parameter 907"
          },
          {
           "key": "State",
-          "value": "Parameter 911"
+          "value": "Parameter 907"
          },
          {
           "key": "Open",
-          "value": "Parameter 915"
+          "value": "Parameter 911"
          },
          {
           "key": "Add",
-          "value": "Parameter 916"
-         },
-         {
-          "key": "AddAvail",
-          "value": "IndexedEnabling/1/2/Parameter 917"
-         },
-         {
-          "key": "Shown",
-          "value": "RangedEnabling/1/8/9/Parameter 911"
-         },
-         {
-          "key": "Present0",
-          "value": "RangedEnabling/1/8/9/Parameter 914"
-         },
-         {
-          "key": "Select0",
-          "value": "Parameter 918"
-         },
-         {
-          "key": "Power0",
-          "value": "Parameter 926"
-         },
-         {
-          "key": "Powered0",
-          "value": "IndexedEnabling/1/2/Parameter 926"
-         },
-         {
-          "key": "Present1",
-          "value": "RangedEnabling/2/8/9/Parameter 914"
-         },
-         {
-          "key": "Select1",
-          "value": "Parameter 919"
-         },
-         {
-          "key": "Power1",
-          "value": "Parameter 927"
-         },
-         {
-          "key": "Powered1",
-          "value": "IndexedEnabling/1/2/Parameter 927"
-         },
-         {
-          "key": "Present2",
-          "value": "RangedEnabling/3/8/9/Parameter 914"
-         },
-         {
-          "key": "Select2",
-          "value": "Parameter 920"
-         },
-         {
-          "key": "Power2",
-          "value": "Parameter 928"
-         },
-         {
-          "key": "Powered2",
-          "value": "IndexedEnabling/1/2/Parameter 928"
-         },
-         {
-          "key": "Present3",
-          "value": "RangedEnabling/4/8/9/Parameter 914"
-         },
-         {
-          "key": "Select3",
-          "value": "Parameter 921"
-         },
-         {
-          "key": "Power3",
-          "value": "Parameter 929"
-         },
-         {
-          "key": "Powered3",
-          "value": "IndexedEnabling/1/2/Parameter 929"
-         },
-         {
-          "key": "Present4",
-          "value": "RangedEnabling/5/8/9/Parameter 914"
-         },
-         {
-          "key": "Select4",
-          "value": "Parameter 922"
-         },
-         {
-          "key": "Power4",
-          "value": "Parameter 930"
-         },
-         {
-          "key": "Powered4",
-          "value": "IndexedEnabling/1/2/Parameter 930"
-         },
-         {
-          "key": "Present5",
-          "value": "RangedEnabling/6/8/9/Parameter 914"
-         },
-         {
-          "key": "Select5",
-          "value": "Parameter 923"
-         },
-         {
-          "key": "Power5",
-          "value": "Parameter 931"
-         },
-         {
-          "key": "Powered5",
-          "value": "IndexedEnabling/1/2/Parameter 931"
-         },
-         {
-          "key": "Present6",
-          "value": "RangedEnabling/7/8/9/Parameter 914"
-         },
-         {
-          "key": "Select6",
-          "value": "Parameter 924"
-         },
-         {
-          "key": "Power6",
-          "value": "Parameter 932"
-         },
-         {
-          "key": "Powered6",
-          "value": "IndexedEnabling/1/2/Parameter 932"
-         },
-         {
-          "key": "Present7",
-          "value": "RangedEnabling/8/8/9/Parameter 914"
-         },
-         {
-          "key": "Select7",
-          "value": "Parameter 925"
-         },
-         {
-          "key": "Power7",
-          "value": "Parameter 933"
-         },
-         {
-          "key": "Powered7",
-          "value": "IndexedEnabling/1/2/Parameter 933"
-         },
-         {
-          "key": "Range",
           "value": "Parameter 912"
          },
          {
+          "key": "AddAvail",
+          "value": "IndexedEnabling/1/2/Parameter 913"
+         },
+         {
+          "key": "Shown",
+          "value": "RangedEnabling/1/8/9/Parameter 907"
+         },
+         {
+          "key": "Present0",
+          "value": "RangedEnabling/1/8/9/Parameter 910"
+         },
+         {
+          "key": "Select0",
+          "value": "Parameter 914"
+         },
+         {
+          "key": "Power0",
+          "value": "Parameter 922"
+         },
+         {
+          "key": "Powered0",
+          "value": "IndexedEnabling/1/2/Parameter 922"
+         },
+         {
+          "key": "Present1",
+          "value": "RangedEnabling/2/8/9/Parameter 910"
+         },
+         {
+          "key": "Select1",
+          "value": "Parameter 915"
+         },
+         {
+          "key": "Power1",
+          "value": "Parameter 923"
+         },
+         {
+          "key": "Powered1",
+          "value": "IndexedEnabling/1/2/Parameter 923"
+         },
+         {
+          "key": "Present2",
+          "value": "RangedEnabling/3/8/9/Parameter 910"
+         },
+         {
+          "key": "Select2",
+          "value": "Parameter 916"
+         },
+         {
+          "key": "Power2",
+          "value": "Parameter 924"
+         },
+         {
+          "key": "Powered2",
+          "value": "IndexedEnabling/1/2/Parameter 924"
+         },
+         {
+          "key": "Present3",
+          "value": "RangedEnabling/4/8/9/Parameter 910"
+         },
+         {
+          "key": "Select3",
+          "value": "Parameter 917"
+         },
+         {
+          "key": "Power3",
+          "value": "Parameter 925"
+         },
+         {
+          "key": "Powered3",
+          "value": "IndexedEnabling/1/2/Parameter 925"
+         },
+         {
+          "key": "Present4",
+          "value": "RangedEnabling/5/8/9/Parameter 910"
+         },
+         {
+          "key": "Select4",
+          "value": "Parameter 918"
+         },
+         {
+          "key": "Power4",
+          "value": "Parameter 926"
+         },
+         {
+          "key": "Powered4",
+          "value": "IndexedEnabling/1/2/Parameter 926"
+         },
+         {
+          "key": "Present5",
+          "value": "RangedEnabling/6/8/9/Parameter 910"
+         },
+         {
+          "key": "Select5",
+          "value": "Parameter 919"
+         },
+         {
+          "key": "Power5",
+          "value": "Parameter 927"
+         },
+         {
+          "key": "Powered5",
+          "value": "IndexedEnabling/1/2/Parameter 927"
+         },
+         {
+          "key": "Present6",
+          "value": "RangedEnabling/7/8/9/Parameter 910"
+         },
+         {
+          "key": "Select6",
+          "value": "Parameter 920"
+         },
+         {
+          "key": "Power6",
+          "value": "Parameter 928"
+         },
+         {
+          "key": "Powered6",
+          "value": "IndexedEnabling/1/2/Parameter 928"
+         },
+         {
+          "key": "Present7",
+          "value": "RangedEnabling/8/8/9/Parameter 910"
+         },
+         {
+          "key": "Select7",
+          "value": "Parameter 921"
+         },
+         {
+          "key": "Power7",
+          "value": "Parameter 929"
+         },
+         {
+          "key": "Powered7",
+          "value": "IndexedEnabling/1/2/Parameter 929"
+         },
+         {
+          "key": "Range",
+          "value": "Parameter 908"
+         },
+         {
           "key": "Info",
-          "value": "Parameter 913"
+          "value": "Parameter 909"
          }
         ]
        },
@@ -5802,7 +5802,7 @@
         "boundsType": "Absolute",
         "bounds": "16 302 1248 64",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/1/8/9/Parameter 911"
+         "RangedEnabling/1/8/9/Parameter 907"
         ]
        }
       },
@@ -5822,163 +5822,163 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 934"
+          "value": "Parameter 930"
          },
          {
           "key": "State",
-          "value": "Parameter 934"
+          "value": "Parameter 930"
          },
          {
           "key": "Open",
-          "value": "Parameter 938"
+          "value": "Parameter 934"
          },
          {
           "key": "Add",
-          "value": "Parameter 939"
-         },
-         {
-          "key": "AddAvail",
-          "value": "IndexedEnabling/1/2/Parameter 940"
-         },
-         {
-          "key": "Shown",
-          "value": "RangedEnabling/1/8/9/Parameter 934"
-         },
-         {
-          "key": "Present0",
-          "value": "RangedEnabling/1/8/9/Parameter 937"
-         },
-         {
-          "key": "Select0",
-          "value": "Parameter 941"
-         },
-         {
-          "key": "Power0",
-          "value": "Parameter 949"
-         },
-         {
-          "key": "Powered0",
-          "value": "IndexedEnabling/1/2/Parameter 949"
-         },
-         {
-          "key": "Present1",
-          "value": "RangedEnabling/2/8/9/Parameter 937"
-         },
-         {
-          "key": "Select1",
-          "value": "Parameter 942"
-         },
-         {
-          "key": "Power1",
-          "value": "Parameter 950"
-         },
-         {
-          "key": "Powered1",
-          "value": "IndexedEnabling/1/2/Parameter 950"
-         },
-         {
-          "key": "Present2",
-          "value": "RangedEnabling/3/8/9/Parameter 937"
-         },
-         {
-          "key": "Select2",
-          "value": "Parameter 943"
-         },
-         {
-          "key": "Power2",
-          "value": "Parameter 951"
-         },
-         {
-          "key": "Powered2",
-          "value": "IndexedEnabling/1/2/Parameter 951"
-         },
-         {
-          "key": "Present3",
-          "value": "RangedEnabling/4/8/9/Parameter 937"
-         },
-         {
-          "key": "Select3",
-          "value": "Parameter 944"
-         },
-         {
-          "key": "Power3",
-          "value": "Parameter 952"
-         },
-         {
-          "key": "Powered3",
-          "value": "IndexedEnabling/1/2/Parameter 952"
-         },
-         {
-          "key": "Present4",
-          "value": "RangedEnabling/5/8/9/Parameter 937"
-         },
-         {
-          "key": "Select4",
-          "value": "Parameter 945"
-         },
-         {
-          "key": "Power4",
-          "value": "Parameter 953"
-         },
-         {
-          "key": "Powered4",
-          "value": "IndexedEnabling/1/2/Parameter 953"
-         },
-         {
-          "key": "Present5",
-          "value": "RangedEnabling/6/8/9/Parameter 937"
-         },
-         {
-          "key": "Select5",
-          "value": "Parameter 946"
-         },
-         {
-          "key": "Power5",
-          "value": "Parameter 954"
-         },
-         {
-          "key": "Powered5",
-          "value": "IndexedEnabling/1/2/Parameter 954"
-         },
-         {
-          "key": "Present6",
-          "value": "RangedEnabling/7/8/9/Parameter 937"
-         },
-         {
-          "key": "Select6",
-          "value": "Parameter 947"
-         },
-         {
-          "key": "Power6",
-          "value": "Parameter 955"
-         },
-         {
-          "key": "Powered6",
-          "value": "IndexedEnabling/1/2/Parameter 955"
-         },
-         {
-          "key": "Present7",
-          "value": "RangedEnabling/8/8/9/Parameter 937"
-         },
-         {
-          "key": "Select7",
-          "value": "Parameter 948"
-         },
-         {
-          "key": "Power7",
-          "value": "Parameter 956"
-         },
-         {
-          "key": "Powered7",
-          "value": "IndexedEnabling/1/2/Parameter 956"
-         },
-         {
-          "key": "Range",
           "value": "Parameter 935"
          },
          {
+          "key": "AddAvail",
+          "value": "IndexedEnabling/1/2/Parameter 936"
+         },
+         {
+          "key": "Shown",
+          "value": "RangedEnabling/1/8/9/Parameter 930"
+         },
+         {
+          "key": "Present0",
+          "value": "RangedEnabling/1/8/9/Parameter 933"
+         },
+         {
+          "key": "Select0",
+          "value": "Parameter 937"
+         },
+         {
+          "key": "Power0",
+          "value": "Parameter 945"
+         },
+         {
+          "key": "Powered0",
+          "value": "IndexedEnabling/1/2/Parameter 945"
+         },
+         {
+          "key": "Present1",
+          "value": "RangedEnabling/2/8/9/Parameter 933"
+         },
+         {
+          "key": "Select1",
+          "value": "Parameter 938"
+         },
+         {
+          "key": "Power1",
+          "value": "Parameter 946"
+         },
+         {
+          "key": "Powered1",
+          "value": "IndexedEnabling/1/2/Parameter 946"
+         },
+         {
+          "key": "Present2",
+          "value": "RangedEnabling/3/8/9/Parameter 933"
+         },
+         {
+          "key": "Select2",
+          "value": "Parameter 939"
+         },
+         {
+          "key": "Power2",
+          "value": "Parameter 947"
+         },
+         {
+          "key": "Powered2",
+          "value": "IndexedEnabling/1/2/Parameter 947"
+         },
+         {
+          "key": "Present3",
+          "value": "RangedEnabling/4/8/9/Parameter 933"
+         },
+         {
+          "key": "Select3",
+          "value": "Parameter 940"
+         },
+         {
+          "key": "Power3",
+          "value": "Parameter 948"
+         },
+         {
+          "key": "Powered3",
+          "value": "IndexedEnabling/1/2/Parameter 948"
+         },
+         {
+          "key": "Present4",
+          "value": "RangedEnabling/5/8/9/Parameter 933"
+         },
+         {
+          "key": "Select4",
+          "value": "Parameter 941"
+         },
+         {
+          "key": "Power4",
+          "value": "Parameter 949"
+         },
+         {
+          "key": "Powered4",
+          "value": "IndexedEnabling/1/2/Parameter 949"
+         },
+         {
+          "key": "Present5",
+          "value": "RangedEnabling/6/8/9/Parameter 933"
+         },
+         {
+          "key": "Select5",
+          "value": "Parameter 942"
+         },
+         {
+          "key": "Power5",
+          "value": "Parameter 950"
+         },
+         {
+          "key": "Powered5",
+          "value": "IndexedEnabling/1/2/Parameter 950"
+         },
+         {
+          "key": "Present6",
+          "value": "RangedEnabling/7/8/9/Parameter 933"
+         },
+         {
+          "key": "Select6",
+          "value": "Parameter 943"
+         },
+         {
+          "key": "Power6",
+          "value": "Parameter 951"
+         },
+         {
+          "key": "Powered6",
+          "value": "IndexedEnabling/1/2/Parameter 951"
+         },
+         {
+          "key": "Present7",
+          "value": "RangedEnabling/8/8/9/Parameter 933"
+         },
+         {
+          "key": "Select7",
+          "value": "Parameter 944"
+         },
+         {
+          "key": "Power7",
+          "value": "Parameter 952"
+         },
+         {
+          "key": "Powered7",
+          "value": "IndexedEnabling/1/2/Parameter 952"
+         },
+         {
+          "key": "Range",
+          "value": "Parameter 931"
+         },
+         {
           "key": "Info",
-          "value": "Parameter 936"
+          "value": "Parameter 932"
          }
         ]
        },
@@ -5990,7 +5990,7 @@
         "boundsType": "Absolute",
         "bounds": "16 372 1248 64",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/1/8/9/Parameter 934"
+         "RangedEnabling/1/8/9/Parameter 930"
         ]
        }
       },
@@ -6019,7 +6019,7 @@
         "boundsType": "Absolute",
         "bounds": "8 224 1264 396",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/0/2/Parameter 886",
+         "IndexedEnabling/0/2/Parameter 882",
          "IndexedEnabling/1/2/Parameter 497"
         ]
        }

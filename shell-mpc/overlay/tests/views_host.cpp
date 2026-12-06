@@ -1420,6 +1420,19 @@ int main()
         inst.set ("osc1.type", static_cast<float> (synthyboy::kOscTypeSub));
         update();
         check (! inst.shown, "the piano is hidden for a source without transpose snap");
+        inst.set ("osc1.type", static_cast<float> (synthyboy::kOscTypeGranular));
+        inst.set ("osc1.gran.length_mode", 1.0f);
+        stack.openDetail (oscspec::kGrain);
+        update();
+        constexpr int lengthField = n::slot (5, 1);
+        const int lengthSync = synthyboy::findParamIndex (synthyboy::hashKey ("osc1.gran.length_sync"));
+        check (inst.detail.fields[lengthField].target == lengthSync
+               && inst.detail.fields[lengthField].kind == n::kFirstMenuKind + 1,
+               "tempo-synced Grain Length publishes its Division menu in the second LENGTH tile");
+        inst.set ("osc1.gran.length_mode", 2.0f);
+        update();
+        check (inst.detail.fields[lengthField].target == synthyboy::findParamIndex (synthyboy::hashKey ("osc1.gran.length_percent")),
+               "Grain Length Percent reuses the same tile");
     }
     // ---- native two-level lists: row arrows, deeper level flag, pager flags, and returning to the left row's page
     {

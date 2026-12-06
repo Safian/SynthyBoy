@@ -106,7 +106,7 @@ The display shows the sample with the START and END marks of the region. The rig
 
 The source is a sample played as a cloud of short grains; a frame on the display marks where the grains read. The right column has SCAN, TRACK, **GRAIN**, WINDOW, VOICES, LOOP and the spread dials LEN RAND, PAN RAND and LVL RAND. The bottom row holds GRAIN (DENS, LENGTH), RANDOM (OFFSET, DIR), the WARP type and PITCH (0 .. 24 semitones). With no file loaded a **LOAD SAMPLE** button opens the content browser.
 
-- **GRAIN ENGINE page:** DENSITY (MODE Free, BPM Sync, Grains); LENGTH (MODE Free, BPM Sync, Percent); SPAWN (PATTERN Together, Even, Exp, Random; MAX grains; JUMP; REVERSE); RANDOM WARP (WARP 1 and WARP 2 random amount per grain); POSITION (MANUAL, KEY TRACK, XFADE); Y AXIS.
+- **GRAIN ENGINE page:** DENSITY (MODE Free, BPM Sync, Grains); LENGTH (MODE Free, BPM Sync, Percent; choose DIVISION in BPM Sync); SPAWN (PATTERN Together, Even, Exp, Random; MAX grains; JUMP; REVERSE); RANDOM WARP (WARP 1 and WARP 2 random amount per grain); POSITION (MANUAL, KEY TRACK, XFADE); Y AXIS.
 
 ### SPEC (spectral)
 

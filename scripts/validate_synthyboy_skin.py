@@ -1029,8 +1029,8 @@ def check_list_panel(page, definitions, findings):
 def check_choice_lists(page, definitions, findings):
     """The choice and screen lists: every opener is a `ListOpen` Button (or a Toggle Switch cell) that writes its handle; the plugin fills the rows and the list panel (`check_list_panel`) shows them.
     Checks that:
-    (1) no definition opens a host popup for a list (`check_list_panel`),
-    (2) every `ListOpen` / `<name>List` remap pairs with `ResetOnGestureEnd/Parameter <slot_param>` for its `Data` handle in `choice_list_slots.h`,."""
+    (1) the skin matches the selected popup or in-page list container,
+    (2) each active slot has a skin opener with the matching Data handle, and retired slots are unbound."""
     slot_params, table = choice_list_table()
     param_to_slot = {parameter: s for s, parameter in enumerate(slot_params)}
     if len({t for t in table if t >= 0}) != len([t for t in table if t >= 0]):
@@ -1051,6 +1051,9 @@ def check_choice_lists(page, definitions, findings):
                 name = entry.get("componentData", {}).get("name")
                 if slot and int(slot[1]) in param_to_slot:
                     s = param_to_slot[int(slot[1])]
+                    if table[s] < 0:
+                        findings.error(where, f"{owner} / {name}: {key} opens reserved choice list slot {s}")
+                        continue
                     used.add(s)
                     if mapping.get(data) != f"Parameter {table[s]}":
                         findings.error(where, f"{owner} / {name}: {key} opens slot {s} (Parameter {table[s]}) but {data} is {mapping.get(data)!r}")
@@ -1065,11 +1068,9 @@ def check_choice_lists(page, definitions, findings):
         names = re.findall(r'"([^"]*)"', found[1]) if found else None
         if names != replacements.get(handle):
             findings.error("$.pageData.replacementStrings", f"shell-mpc/native_choice_list.h {name} {names} differs from the replacementStrings of {handle} {replacements.get(handle)}")
-    bound = {int(m[1]) for value in walk(page) if isinstance(value, str) for m in re.finditer(r"\bParameter (\d+)\b", value)}
-    for s in sorted(set(range(len(table))) - used):
-        if table[s] not in bound:
-            continue   # a slot whose Data handle no definition of the skin binds needs no opener (the table is append only: a retired opener keeps its slot)
-        findings.warn("$", f"choice list slot {s} (Parameter {table[s]}) has no opener in the skin")
+    for s, handle in enumerate(table):
+        if handle >= 0 and s not in used:
+            findings.error("$", f"choice list slot {s} (Parameter {handle}) has no opener in the skin")
 
 
 def check_skin_schema(skins, label="skin"):

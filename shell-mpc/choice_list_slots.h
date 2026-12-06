@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
 // A slot is the index of an opener of the skin: its `ListOpen` Button writes the handle `Choice List <slot>` (slotParameter), the plugin opens the list of the Data handle the
-// slot names (slotHandle) and applies a final tap to it. A new opener takes the next slot (and the late block grows). A slot whose opener no skin definition binds is deleted: nothing can write its opener (scripts/validate_synthyboy_skin.py warns).
+// slot names (slotHandle) and applies a final tap to it. A new opener takes the next slot (and the late block grows). A retired opener reserves its numbered slot with a negative offset; active slots must have a skin opener.
 // A handle is named, never counted: an engine parameter by its key, a native UI handle by a constant of shell-mpc/native_ui_params.h plus its place in that bank.
 #pragma once
 
@@ -71,7 +71,7 @@ inline constexpr SlotHandle kSlotTable[] = {
     { nullptr, kOscDetail + 71 },
     { nullptr, kOscDetail + 72 },
     { nullptr, kOscDetail + 73 },
-    { nullptr, kOscDetail + 74 },
+    { nullptr, -1 }, // Reserved: OSC Setup Stack Intervals uses its Setup opener.
     { nullptr, kOscDetail + 76 },
     { nullptr, kLfoPick + 1 },
     { nullptr, kLfoPick + 2 },
@@ -114,7 +114,7 @@ inline constexpr SlotHandle kSlotTable[] = {
     { nullptr, -1 },
     { nullptr, kOscAbcSettings + osc::AbcWarp1Type },
     { nullptr, kOscAbcSettings + osc::AbcWarp2Type },
-    { nullptr, kOscDetail + 75 },
+    { nullptr, -1 }, // Reserved: WARP 2 uses the oscillator's main-page opener.
     { nullptr, kOscSettings + 7 },
     { nullptr, kOscSettings + 8 },
     { nullptr, kLfoBase },
@@ -133,7 +133,7 @@ inline constexpr SlotHandle kSlotTable[] = {
     { nullptr, kFxHeader + 15 },
     { nullptr, kFxHeader + 19 },
     { nullptr, kOscAbcSettings + osc::AbcUnisonCount },
-    { nullptr, kOscDetailExtraMenus },
+    { nullptr, -1 }, // Reserved: OSC Setup Detune Mode uses its Setup opener.
     { nullptr, kOscDetailExtraMenus + 1 },
     { nullptr, kOscDetailExtraMenus + 2 },
     { nullptr, kOscDetailExtraMenus + 3 },

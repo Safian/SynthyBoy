@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -363,6 +364,38 @@ class TestSkinLabelOverlap(unittest.TestCase):
         definitions = page["pageData"]["componentDefinitions"]["localComponentDefinitions"]
         validator.check_choice_lists(page["pageData"], definitions, findings)
         return [msg for _, msg in findings.errors]
+
+    def test_validator_requires_a_grain_length_division_opener(self):
+        opener = host_params.list_open("oscDetailMenuOffset (1)")["oscDetailMenuOffset (1)"]
+
+        def remove_opener(pd):
+            definitions = pd["componentDefinitions"]["localComponentDefinitions"]
+            tile = next(d["value"] for d in definitions if d["key"] == "oscDetailTile_r1_c5")
+            tile["componentsData"] = [
+                part for part in tile["componentsData"]
+                if {"key": "ListOpen", "value": opener} not in part["handle remapping"]["map"]
+            ]
+
+        self.assertIn("has no opener in the skin", "\n".join(self._panel_findings(remove_opener)))
+
+    def test_validator_rejects_an_opener_bound_to_a_reserved_slot(self):
+        params, handles = validator.choice_list_table()
+        self.assertEqual(params[53], -1)
+        self.assertEqual(handles[53], -1)
+        # Model a reserved opener that was mistakenly exported on the host list.
+        reserved = params[53] = max(params) + 1
+        old = host_params.list_open("kOscDetail + 22")["kOscDetail + 22"]
+
+        def reuse_slot(pd):
+            definitions = pd["componentDefinitions"]["localComponentDefinitions"]
+            setup = next(d["value"] for d in definitions if d["key"] == "oscNativeSetup")
+            stack = next(part for part in setup["componentsData"] if part["componentData"]["name"] == "Stack intervals")
+            entry = next(m for m in stack["handle remapping"]["map"] if m["key"] == "ListOpen")
+            self.assertEqual(entry["value"], old)
+            entry["value"] = f"ResetOnGestureEnd/Parameter {reserved}"
+
+        with patch.object(validator, "choice_list_table", return_value=(params, handles)):
+            self.assertIn("opens reserved choice list slot 53", "\n".join(self._panel_findings(reuse_slot)))
 
     def test_validator_rejects_a_host_popup_opener(self):
         def mutate(pd):

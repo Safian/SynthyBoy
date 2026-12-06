@@ -25,7 +25,7 @@ The warp dials are their own small cells next to the panel (their gate is the wa
 
 **Remaining pages and how they are reached:** `SETUP` (`oscNativeSetup`, header button `SETUP`, retargeted `OSC A..D Setup` title, two columns `632` / `612` with an `8 px` gutter: left `PITCH`, `PHASE` + `OSCILLATOR`, `KEY & VELOCITY ZONES` with four title–dial–value cells in one row followed by vertically stacked Fold and Warp, and `VOICE SPREAD` when a spread control applies. Right `UNISON` with `DETUNE`, `STACK` + `1x/2x/3x` radio row, `MIX & WIDTH`, and `TRANSPOSE SNAP` with `Root`, `Scale`, `SNAP NOTE` and the inline `oscNoteMask` piano. The Unison and zone dials use the 76 px rotary component from the root page; non-Wavetable types reflow visible cards and Sub shows only `ENV 1`), `MAP` (Wavetable right column), `ENV` (Multisample right column), `REGION` / `SLICE` (Sample right column), `FILTER` / `SCAN` (Spectral right column), `GRAIN` / `WINDOW` (Granular right column), per-control Modulations (long press), and choice/browser lists (the list panel).
 
-**Lists:** Setup selectors use the shared list opener and its bound value cell. The source and WARP browsers add navigation levels. The active skin selects the host popup or the in-page list panel. The host popup keeps the selected row visible and closes on an outside tap.
+**Lists:** Setup selectors use the shared list opener and its bound value cell. Granular LENGTH / DIVISION uses its own opener when LENGTH is tempo-synced. The source and WARP browsers add navigation levels. The active skin selects the host popup or the in-page list panel. The host popup keeps the selected row visible and closes on an outside tap.
 
 ## One component, two forms
 

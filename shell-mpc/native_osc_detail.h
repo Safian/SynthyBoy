@@ -13,8 +13,8 @@ namespace synthyboy_mpc::nativeui::oscdetail
 enum Frame { Hidden, Root, RootSmall, Setup, Graph, GraphWithLoad, LastFrame = GraphWithLoad };
 enum Kind { Empty, Uni, Bi, Toggle, Number, Choice, Action, Semitone, Snap, Phase, SnapRoot, SnapScale, LastKind = SnapScale };
 constexpr std::string_view kMenuSuffixes[] { "gran.density_sync", "gran.length_sync", "gran.window_shape", "gran.y_axis",
-    "morph.type", "sample.fade_edges", "spec.flt_table", "unison.stack", "warp2.type", "spec.y_axis",
-    "unison.mode", "sample.loop_mode", "sample.slice_play", "gran.density_mode", "gran.length_mode" };
+    "morph.type", "sample.fade_edges", "spec.flt_table", {}, {}, "spec.y_axis",
+    {}, "sample.loop_mode", "sample.slice_play", "gran.density_mode", "gran.length_mode" };
 constexpr int kBaseMenus = 10, kExtraMenus = 5;
 constexpr int kMenus = static_cast<int> (std::size (kMenuSuffixes)), kFirstMenuKind = LastKind + 1, kVisualKinds = Action + kMenus;
 static_assert (kMenus == kBaseMenus + kExtraMenus);

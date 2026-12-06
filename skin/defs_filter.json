@@ -178,7 +178,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 708"
+          "value": "Parameter 704"
          }
         ]
        },
@@ -292,7 +292,7 @@
         "boundsType": "Absolute",
         "bounds": "1006 12 160 56",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/1/2/4/Parameter 708"
+         "RangedEnabling/1/2/4/Parameter 704"
         ]
        }
       },
@@ -329,7 +329,7 @@
         "boundsType": "Absolute",
         "bounds": "1174 12 98 56",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/2/3/4/Parameter 708"
+         "RangedEnabling/2/3/4/Parameter 704"
         ]
        }
       }
@@ -4987,7 +4987,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 1014"
+          "value": "Parameter 1010"
          }
         ]
        },
@@ -5032,7 +5032,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 1015"
+          "value": "Parameter 1011"
          }
         ]
        },
@@ -5101,7 +5101,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 883"
+          "value": "Parameter 879"
          },
          {
           "key": "Power1",
@@ -5113,7 +5113,7 @@
          },
          {
           "key": "ListOpen",
-          "value": "ResetOnGestureEnd/Parameter 1105"
+          "value": "ResetOnGestureEnd/Parameter 1099"
          }
         ]
        },
@@ -5146,7 +5146,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 884"
+          "value": "Parameter 880"
          },
          {
           "key": "Power1",
@@ -5158,7 +5158,7 @@
          },
          {
           "key": "ListOpen",
-          "value": "ResetOnGestureEnd/Parameter 1106"
+          "value": "ResetOnGestureEnd/Parameter 1100"
          }
         ]
        },
@@ -5191,7 +5191,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 885"
+          "value": "Parameter 881"
          },
          {
           "key": "Power1",
@@ -5203,7 +5203,7 @@
          },
          {
           "key": "ListOpen",
-          "value": "ResetOnGestureEnd/Parameter 1107"
+          "value": "ResetOnGestureEnd/Parameter 1101"
          }
         ]
        },
@@ -5313,7 +5313,7 @@
          },
          {
           "key": "ListOpen",
-          "value": "ResetOnGestureEnd/Parameter 1063"
+          "value": "ResetOnGestureEnd/Parameter 1059"
          }
         ]
        },
@@ -5415,7 +5415,7 @@
          },
          {
           "key": "ListOpen",
-          "value": "ResetOnGestureEnd/Parameter 1064"
+          "value": "ResetOnGestureEnd/Parameter 1060"
          }
         ]
        },
@@ -5786,7 +5786,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 740"
+          "value": "Parameter 736"
          }
         ]
        },
@@ -5798,7 +5798,7 @@
         "boundsType": "Absolute",
         "bounds": "0 0 1280 628",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/4/8/Parameter 740"
+         "IndexedEnabling/4/8/Parameter 736"
         ]
        }
       },
@@ -5882,23 +5882,23 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 705"
+          "value": "Parameter 701"
          },
          {
           "key": "Back",
-          "value": "WithName[Back]/FromGesture/Parameter 705"
+          "value": "WithName[Back]/FromGesture/Parameter 701"
          },
          {
           "key": "Reset",
-          "value": "WithName[Reset]/FromGesture/Parameter 705"
+          "value": "WithName[Reset]/FromGesture/Parameter 701"
          },
          {
           "key": "Delete",
-          "value": "WithName[Delete Point]/FromGesture/Parameter 705"
+          "value": "WithName[Delete Point]/FromGesture/Parameter 701"
          },
          {
           "key": "Apply",
-          "value": "WithName[Apply]/FromGesture/Parameter 705"
+          "value": "WithName[Apply]/FromGesture/Parameter 701"
          }
         ]
        },
@@ -5910,7 +5910,7 @@
         "boundsType": "Absolute",
         "bounds": "0 0 1280 72",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/3/Parameter 707"
+         "IndexedEnabling/1/3/Parameter 703"
         ]
        }
       },
@@ -5930,23 +5930,23 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 706"
+          "value": "Parameter 702"
          },
          {
           "key": "Back",
-          "value": "WithName[Back]/FromGesture/Parameter 706"
+          "value": "WithName[Back]/FromGesture/Parameter 702"
          },
          {
           "key": "Reset",
-          "value": "WithName[Reset]/FromGesture/Parameter 706"
+          "value": "WithName[Reset]/FromGesture/Parameter 702"
          },
          {
           "key": "Delete",
-          "value": "WithName[Delete Point]/FromGesture/Parameter 706"
+          "value": "WithName[Delete Point]/FromGesture/Parameter 702"
          },
          {
           "key": "Apply",
-          "value": "WithName[Apply]/FromGesture/Parameter 706"
+          "value": "WithName[Apply]/FromGesture/Parameter 702"
          }
         ]
        },
@@ -5958,7 +5958,7 @@
         "boundsType": "Absolute",
         "bounds": "0 0 1280 72",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/2/3/Parameter 707"
+         "IndexedEnabling/2/3/Parameter 703"
         ]
        }
       },
@@ -6054,7 +6054,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 1016"
+          "value": "Parameter 1012"
          }
         ]
        },
@@ -6099,7 +6099,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 1020"
+          "value": "Parameter 1016"
          }
         ]
        },
@@ -6144,7 +6144,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 1017"
+          "value": "Parameter 1013"
          }
         ]
        },
@@ -6189,7 +6189,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 1021"
+          "value": "Parameter 1017"
          }
         ]
        },
@@ -6234,7 +6234,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 1018"
+          "value": "Parameter 1014"
          }
         ]
        },
@@ -6279,7 +6279,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 1022"
+          "value": "Parameter 1018"
          }
         ]
        },
@@ -6324,7 +6324,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 1019"
+          "value": "Parameter 1015"
          }
         ]
        },
@@ -6370,7 +6370,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 1023"
+          "value": "Parameter 1019"
          }
         ]
        },
@@ -6429,7 +6429,7 @@
         "boundsType": "Absolute",
         "bounds": "116 8 290 31",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/3/Parameter 707"
+         "IndexedEnabling/1/3/Parameter 703"
         ]
        }
       },
@@ -6475,7 +6475,7 @@
         "boundsType": "Absolute",
         "bounds": "116 8 290 31",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/2/3/Parameter 707"
+         "IndexedEnabling/2/3/Parameter 703"
         ]
        }
       },
@@ -6521,7 +6521,7 @@
         "boundsType": "Absolute",
         "bounds": "116 43 310 22",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/1/2/3/Parameter 707"
+         "RangedEnabling/1/2/3/Parameter 703"
         ]
        }
       }

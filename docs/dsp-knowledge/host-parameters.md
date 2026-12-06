@@ -12,7 +12,7 @@ Per block: engine 191, pad 2, overlay 1, play 27, q 16, native 939.
 | 1 | Master Polyphony | engine | 1 | skin:TUI;qlinks | `master.polyphony` |
 | 2 | Master Pitch Bend Range | engine | 1 | skin:TUI;qlinks | `master.bend_range` |
 | 3 | Master Velocity Tracking | engine | 1 | skin:TUI;qlinks | `master.velocity_track` |
-| 4 | Master Transpose | engine | 1 | skin:TUI;qlinks | `master.transpose` |
+| 4 | Master Transpose | engine | 1 | skin:TUI,osc;qlinks | `master.transpose` |
 | 5 | Master Tune | engine | 1 | skin:TUI;qlinks | `master.tune` |
 | 6 | Master Legato | engine | 1 | skin:TUI;qlinks | `master.legato` |
 | 7 | Portamento Time | engine | 1 | skin:TUI;qlinks | `master.portamento.time` |
@@ -20,22 +20,22 @@ Per block: engine 191, pad 2, overlay 1, play 27, q 16, native 939.
 | 9 | Portamento Always | engine | 1 | skin:TUI;qlinks | `master.portamento.always` |
 | 10 | Portamento Scaled By Interval | engine | 1 | skin:TUI;qlinks | `master.portamento.scaled` |
 | 11 | Osc 1 On | engine | 1 | skin:TUI;qlinks | `osc1.on` |
-| 12 | Osc 1 Level | engine | 1 | skin:TUI,osc;qlinks | `osc1.level` |
-| 13 | Osc 1 Pan | engine | 1 | skin:TUI,osc;qlinks | `osc1.pan` |
+| 12 | Osc 1 Level | engine | 1 | skin:TUI;qlinks | `osc1.level` |
+| 13 | Osc 1 Pan | engine | 1 | skin:TUI;qlinks | `osc1.pan` |
 | 14 | Osc 1 Transpose | engine | 1 | qlinks | `osc1.transpose` |
 | 15 | Osc 1 Tune | engine | 1 | qlinks | `osc1.tune` |
 | 16 | Osc 1 Destination | engine | 1 | skin:TUI | `osc1.destination` |
 | 17 | Osc 2 On | engine | 1 | skin:TUI | `osc2.on` |
-| 18 | Osc 2 Level | engine | 1 | skin:TUI,osc | `osc2.level` |
-| 19 | Osc 2 Pan | engine | 1 | skin:TUI,osc | `osc2.pan` |
+| 18 | Osc 2 Level | engine | 1 | skin:TUI | `osc2.level` |
+| 19 | Osc 2 Pan | engine | 1 | skin:TUI | `osc2.pan` |
 | 20 | Osc 2 Destination | engine | 1 | skin:TUI | `osc2.destination` |
 | 21 | Osc 3 On | engine | 1 | skin:TUI | `osc3.on` |
-| 22 | Osc 3 Level | engine | 1 | skin:TUI,osc | `osc3.level` |
-| 23 | Osc 3 Pan | engine | 1 | skin:TUI,osc | `osc3.pan` |
+| 22 | Osc 3 Level | engine | 1 | skin:TUI | `osc3.level` |
+| 23 | Osc 3 Pan | engine | 1 | skin:TUI | `osc3.pan` |
 | 24 | Osc 3 Destination | engine | 1 | skin:TUI | `osc3.destination` |
 | 25 | Noise On | engine | 1 | skin:TUI | `noise.on` |
-| 26 | Noise Level | engine | 1 | skin:TUI,osc | `noise.level` |
-| 27 | Noise Pan | engine | 1 | skin:TUI,osc | `noise.pan` |
+| 26 | Noise Level | engine | 1 | skin:TUI | `noise.level` |
+| 27 | Noise Pan | engine | 1 | skin:TUI | `noise.pan` |
 | 28 | Noise Destination | engine | 1 | skin:TUI | `noise.destination` |
 | 29 | Filter 1 On | engine | 1 | skin:TUI,filter | `filter1.on` |
 | 30 | Filter 1 Model | engine | 1 | skin:TUI,filter | `filter1.model` |
@@ -116,8 +116,8 @@ Per block: engine 191, pad 2, overlay 1, play 27, q 16, native 939.
 | 105 | Filter 2 Clean Mode | engine | 1 | skin:filter | `filter2.clean_mode` |
 | 106 | Voice Phase Legato | engine | 1 | skin:TUI | `voice.phase_legato` |
 | 107 | Osc 4 On | engine | 1 | skin:TUI | `osc4.on` |
-| 108 | Osc 4 Level | engine | 1 | skin:TUI,osc | `osc4.level` |
-| 109 | Osc 4 Pan | engine | 1 | skin:TUI,osc | `osc4.pan` |
+| 108 | Osc 4 Level | engine | 1 | skin:TUI | `osc4.level` |
+| 109 | Osc 4 Pan | engine | 1 | skin:TUI | `osc4.pan` |
 | 110 | Osc 4 Destination | engine | 1 | skin:TUI | `osc4.destination` |
 | 111 | Osc 4 Bus 1 Send | engine | 1 | skin:TUI | `osc4.bus1_send` |
 | 112 | Osc 4 Bus 2 Send | engine | 1 | skin:TUI | `osc4.bus2_send` |
@@ -339,7 +339,7 @@ Per block: engine 191, pad 2, overlay 1, play 27, q 16, native 939.
 | 328 | Filter Native Action | native | 0 | skin:TUI,filter,mod | `kFilterValueBase + 27` |
 | 329 | Filter Indicator 1 | native | 0 | skin:filter | `kFilterIndicatorBase` |
 | 330 | Osc Source | native | 0 | skin:TUI,osc | `kOscBase` |
-| 331 | Osc Native View | native | 0 | skin:osc | `kOscBase + 2` |
+| 331 | Osc Native View | native | 0 | skin:TUI,osc | `kOscBase + 2` |
 | 332 | Mod Matrix View | native | 0 | skin:TUI | `kModView` |
 | 333 | Mod Row 1 Slot | native | 0 | skin:TUI | `kModRows` |
 | 334 | Mod Row 2 Slot | native | 0 | skin:TUI | `kModRows + 1` |
@@ -668,519 +668,519 @@ Per block: engine 191, pad 2, overlay 1, play 27, q 16, native 939.
 | 657 |  | native | 0 | skin:osc | `kOscDetail + 29` |
 | 658 |  | native | 0 | skin:osc | `kOscDetail + 30` |
 | 659 |  | native | 0 | skin:osc | `kOscDetail + 31` |
-| 660 |  | native | 0 | skin:osc | `kOscDetail + 32` |
-| 661 |  | native | 0 | skin:osc | `kOscDetail + 33` |
-| 662 |  | native | 0 | skin:osc | `kOscDetail + 34` |
-| 663 |  | native | 0 | skin:osc | `kOscDetail + 35` |
-| 664 |  | native | 0 | skin:osc | `kOscDetail + 36` |
-| 665 |  | native | 0 | skin:osc | `kOscDetail + 37` |
-| 666 |  | native | 0 | skin:osc | `kOscDetail + 38` |
-| 667 |  | native | 0 | skin:osc | `kOscDetail + 39` |
-| 668 |  | native | 0 | skin:osc | `kOscDetail + 40` |
-| 669 |  | native | 0 | skin:osc | `kOscDetail + 41` |
-| 670 |  | native | 0 | skin:osc | `kOscDetail + 42` |
-| 671 |  | native | 0 | skin:osc | `kOscDetail + 43` |
-| 672 |  | native | 0 | skin:osc | `kOscDetail + 44` |
-| 673 |  | native | 0 | skin:osc | `kOscDetail + 45` |
-| 674 |  | native | 0 | skin:osc | `kOscDetail + 46` |
-| 675 |  | native | 0 | skin:osc | `kOscDetail + 47` |
-| 676 |  | native | 0 | skin:osc | `kOscDetail + 48` |
-| 677 |  | native | 0 | skin:osc | `kOscDetail + 49` |
-| 678 |  | native | 0 | skin:osc | `kOscDetail + 50` |
-| 679 |  | native | 0 | skin:osc | `kOscDetail + 51` |
-| 680 |  | native | 0 | skin:osc | `kOscDetail + 52` |
-| 681 |  | native | 0 | skin:osc | `kOscDetail + 53` |
-| 682 |  | native | 0 | skin:osc | `kOscDetail + 54` |
-| 683 |  | native | 0 | skin:osc | `kOscDetail + 55` |
-| 684 |  | native | 0 | skin:osc | `kOscDetail + 56` |
-| 685 |  | native | 0 | skin:osc | `kOscDetail + 57` |
-| 686 |  | native | 0 | skin:osc | `kOscDetail + 58` |
-| 687 |  | native | 0 | skin:osc | `kOscDetail + 59` |
-| 688 |  | native | 0 | skin:osc | `kOscDetail + 60` |
-| 689 |  | native | 0 | skin:osc | `kOscDetail + 61` |
-| 690 |  | native | 0 | skin:osc | `kOscDetail + 62` |
-| 691 |  | native | 0 | skin:osc | `kOscDetail + 63` |
-| 692 |  | native | 0 | skin:osc | `kOscDetail + 64` |
-| 693 |  | native | 0 | skin:osc | `kOscDetail + 65` |
-| 694 |  | native | 0 | skin:osc | `kOscDetail + 66` |
-| 695 | OSC Detail Menu | native | 0 | skin:TUI,osc | `kOscDetail + 67` |
-| 696 | OSC Detail Menu | native | 0 | skin:TUI,osc | `kOscDetail + 68` |
-| 697 | OSC Detail Menu | native | 0 | skin:TUI,osc | `kOscDetail + 69` |
-| 698 | OSC Detail Menu | native | 0 | skin:TUI,osc | `kOscDetail + 70` |
-| 699 | OSC Detail Menu | native | 0 | skin:TUI,osc | `kOscDetail + 71` |
-| 700 | OSC Detail Menu | native | 0 | skin:TUI,osc | `kOscDetail + 72` |
-| 701 | OSC Detail Menu | native | 0 | skin:TUI,osc | `kOscDetail + 73` |
-| 702 | OSC Detail Menu | native | 0 | skin:TUI,osc | `kOscDetail + 74` |
-| 703 | OSC Detail Menu | native | 0 | skin:TUI,osc | `kOscDetail + 75` |
-| 704 | OSC Detail Menu | native | 0 | skin:TUI,osc | `kOscDetail + 76` |
-| 705 | F1 PZ Curve Action | native | 0 | skin:filter | `kPzAction` |
-| 706 | F2 PZ Curve Action | native | 0 | skin:filter | `kPzAction + 1` |
-| 707 | PZ Curve Source | native | 0 | skin:filter | `kPzSource` |
-| 708 | PZ Curve Tools | native | 0 | skin:filter | `kPzAvailability` |
-| 709 | OSC Root Load | native | 0 | skin:osc | `kOscRootLoad` |
-| 710 | OSC Root Load | native | 0 | skin:osc | `kOscRootLoad + 1` |
-| 711 | OSC Root Load | native | 0 | skin:osc | `kOscRootLoad + 2` |
-| 712 | OSC Root Load Source | native | 0 | skin:TUI,osc | `kOscRootLoadView` |
-| 713 | Back | native | 0 | skin:common | `kModTargets` |
-| 714 | ADD TARGET | native | 0 | skin:common | `kModTargets + 1` |
-| 715 | Target Page | native | 0 | skin:common | `kModTargets + 2` |
-| 716 | Amount | native | 0 | skin:common | `kModTargets + 3` |
-| 717 | Polarity | native | 0 | skin:common | `kModTargets + 4` |
-| 718 | Active | native | 0 | skin:common | `kModTargets + 5` |
-| 719 | Remove | native | 0 | skin:common | `kModTargets + 6` |
-| 720 | Amount | native | 0 | skin:common | `kModTargets + 7` |
-| 721 | Polarity | native | 0 | skin:common | `kModTargets + 8` |
-| 722 | Active | native | 0 | skin:common | `kModTargets + 9` |
-| 723 | Remove | native | 0 | skin:common | `kModTargets + 10` |
-| 724 | Amount | native | 0 | skin:common | `kModTargets + 11` |
-| 725 | Polarity | native | 0 | skin:common | `kModTargets + 12` |
-| 726 | Active | native | 0 | skin:common | `kModTargets + 13` |
-| 727 | Remove | native | 0 | skin:common | `kModTargets + 14` |
-| 728 | Amount | native | 0 | skin:common | `kModTargets + 15` |
-| 729 | Polarity | native | 0 | skin:common | `kModTargets + 16` |
-| 730 | Active | native | 0 | skin:common | `kModTargets + 17` |
-| 731 | Remove | native | 0 | skin:common | `kModTargets + 18` |
-| 732 | Amount | native | 0 | skin:common | `kModTargets + 19` |
-| 733 | Polarity | native | 0 | skin:common | `kModTargets + 20` |
-| 734 | Active | native | 0 | skin:common | `kModTargets + 21` |
-| 735 | Remove | native | 0 | skin:common | `kModTargets + 22` |
-| 736 | Amount | native | 0 | skin:common | `kModTargets + 23` |
-| 737 | Polarity | native | 0 | skin:common | `kModTargets + 24` |
-| 738 | Active | native | 0 | skin:common | `kModTargets + 25` |
-| 739 | Remove | native | 0 | skin:common | `kModTargets + 26` |
-| 740 | Target Editor View | native | 0 | skin:TUI,env,filter,lfo,osc | `kModTargets + 27` |
-| 741 | Target Page Arrows | native | 0 | skin:common | `kModTargets + 28` |
-| 742 | Target Row Visibility | native | 0 | skin:common | `kModTargets + 29` |
-| 743 | Target Row Visibility | native | 0 | skin:common | `kModTargets + 30` |
-| 744 | Target Row Visibility | native | 0 | skin:common | `kModTargets + 31` |
-| 745 | Target Row Visibility | native | 0 | skin:common | `kModTargets + 32` |
-| 746 | Target Row Visibility | native | 0 | skin:common | `kModTargets + 33` |
-| 747 | Target Row Visibility | native | 0 | skin:common | `kModTargets + 34` |
-| 748 | Macro 1 Targets | native | 0 | skin:TUI | `kMacroTarget` |
-| 749 | Macro 2 Targets | native | 0 | skin:TUI | `kMacroTarget + 1` |
-| 750 | Macro 3 Targets | native | 0 | skin:TUI | `kMacroTarget + 2` |
-| 751 | Macro 4 Targets | native | 0 | skin:TUI | `kMacroTarget + 3` |
-| 752 | Macro 5 Targets | native | 0 | skin:TUI | `kMacroTarget + 4` |
-| 753 | Macro 6 Targets | native | 0 | skin:TUI | `kMacroTarget + 5` |
-| 754 | Macro 7 Targets | native | 0 | skin:TUI | `kMacroTarget + 6` |
-| 755 | Macro 8 Targets | native | 0 | skin:TUI | `kMacroTarget + 7` |
-| 756 | Mixer Solo Osc A | native | 0 | skin:TUI | `kMixerControl` |
-| 757 | Mixer Solo Osc B | native | 0 | skin:TUI | `kMixerControl + 1` |
-| 758 | Mixer Solo Osc C | native | 0 | skin:TUI | `kMixerControl + 2` |
-| 759 | Mixer Solo Osc D | native | 0 | skin:TUI | `kMixerControl + 3` |
-| 760 | Mixer Solo Noise | native | 0 | skin:TUI | `kMixerControl + 4` |
-| 761 | Mixer Solo Filter 1 | native | 0 | skin:TUI | `kMixerControl + 5` |
-| 762 | Mixer Solo Filter 2 | native | 0 | skin:TUI | `kMixerControl + 6` |
-| 763 | Mixer Solo Bus 1 | native | 0 | skin:TUI | `kMixerControl + 7` |
-| 764 | Mixer Solo Bus 2 | native | 0 | skin:TUI | `kMixerControl + 8` |
-| 765 | Mixer Mute Osc A | native | 0 | skin:TUI | `kMixerControl + 10` |
-| 766 | Mixer Mute Osc B | native | 0 | skin:TUI | `kMixerControl + 11` |
-| 767 | Mixer Mute Osc C | native | 0 | skin:TUI | `kMixerControl + 12` |
-| 768 | Mixer Mute Osc D | native | 0 | skin:TUI | `kMixerControl + 13` |
-| 769 | Mixer Mute Noise | native | 0 | skin:TUI | `kMixerControl + 14` |
-| 770 | Mixer Mute Filter 1 | native | 0 | skin:TUI | `kMixerControl + 15` |
-| 771 | Mixer Mute Filter 2 | native | 0 | skin:TUI | `kMixerControl + 16` |
-| 772 | Mixer Mute Bus 1 | native | 0 | skin:TUI | `kMixerControl + 17` |
-| 773 | Mixer Mute Bus 2 | native | 0 | skin:TUI | `kMixerControl + 18` |
-| 774 | Mixer Mute Master | native | 0 | skin:TUI | `kMixerControl + 19` |
-| 775 | Back | native | 0 | skin:TUI | `kModDetailControl` |
-| 776 | Delete | native | 0 | skin:TUI | `kModDetailControl + 1` |
-| 777 | Source | native | 0 | skin:TUI | `kModDetailControl + 2` |
-| 778 | Target | native | 0 | skin:TUI | `kModDetailControl + 3` |
-| 779 | Aux Source | native | 0 | skin:TUI | `kModDetailControl + 4` |
-| 780 | Confirm | native | 0 | skin:TUI | `kModDetailControl + 5` |
-| 781 | Mixer Solo Visual Osc A | native | 0 | skin:TUI | `kMixerSoloVisual` |
-| 782 | Mixer Solo Visual Osc B | native | 0 | skin:TUI | `kMixerSoloVisual + 1` |
-| 783 | Mixer Solo Visual Osc C | native | 0 | skin:TUI | `kMixerSoloVisual + 2` |
-| 784 | Mixer Solo Visual Osc D | native | 0 | skin:TUI | `kMixerSoloVisual + 3` |
-| 785 | Mixer Solo Visual Noise | native | 0 | skin:TUI | `kMixerSoloVisual + 4` |
-| 786 | Mixer Solo Visual Filter 1 | native | 0 | skin:TUI | `kMixerSoloVisual + 5` |
-| 787 | Mixer Solo Visual Filter 2 | native | 0 | skin:TUI | `kMixerSoloVisual + 6` |
-| 788 | Mixer Solo Visual Bus 1 | native | 0 | skin:TUI | `kMixerSoloVisual + 7` |
-| 789 | Mixer Solo Visual Bus 2 | native | 0 | skin:TUI | `kMixerSoloVisual + 8` |
-| 790 | Mixer FX Visual Master | native | 0 | skin:TUI | `kMixerSoloVisual + 9` |
-| 791 | Mixer Mute Visual Osc A | native | 0 | skin:TUI | `kMixerMuteVisual` |
-| 792 | Mixer Mute Visual Osc B | native | 0 | skin:TUI | `kMixerMuteVisual + 1` |
-| 793 | Mixer Mute Visual Osc C | native | 0 | skin:TUI | `kMixerMuteVisual + 2` |
-| 794 | Mixer Mute Visual Osc D | native | 0 | skin:TUI | `kMixerMuteVisual + 3` |
-| 795 | Mixer Mute Visual Noise | native | 0 | skin:TUI | `kMixerMuteVisual + 4` |
-| 796 | Mixer Mute Visual Filter 1 | native | 0 | skin:TUI | `kMixerMuteVisual + 5` |
-| 797 | Mixer Mute Visual Filter 2 | native | 0 | skin:TUI | `kMixerMuteVisual + 6` |
-| 798 | Mixer Mute Visual Bus 1 | native | 0 | skin:TUI | `kMixerMuteVisual + 7` |
-| 799 | Mixer Mute Visual Bus 2 | native | 0 | skin:TUI | `kMixerMuteVisual + 8` |
-| 800 | Mixer Mute Visual Master | native | 0 | skin:TUI | `kMixerMuteVisual + 9` |
-| 801 | Source | native | 0 | skin:TUI | `kModBoardControl` |
-| 802 | All Sources | native | 0 | skin:TUI | `kModBoardControl + 1` |
-| 803 | Gate | native | 0 | skin:TUI | `kModBoardControl + 2` |
-| 804 | Choice | native | 0 | skin:common | `kModBoardControl + 3` |
-| 805 | Choice | native | 0 | skin:common | `kModBoardControl + 4` |
-| 806 | Choice | native | 0 | skin:common | `kModBoardControl + 5` |
-| 807 | Choice | native | 0 | skin:common | `kModBoardControl + 6` |
-| 808 | Choice | native | 0 | skin:common | `kModBoardControl + 7` |
-| 809 | Choice | native | 0 | skin:common | `kModBoardControl + 8` |
-| 810 | Choice | native | 0 | skin:common | `kModBoardControl + 9` |
-| 811 | Previous | native | 0 | skin:common | `kModBoardControl + 11` |
-| 812 | Next | native | 0 | skin:common | `kModBoardControl + 12` |
-| 813 | Groups | native | 0 | skin:common | `kModBoardControl + 13` |
-| 814 | Select | native | 0 | skin:common | `kModBoardControl + 15` |
-| 815 | Visible | native | 0 | skin:common | `kModBoardControl + 16` |
-| 816 | Visible | native | 0 | skin:common | `kModBoardControl + 17` |
-| 817 | Visible | native | 0 | skin:common | `kModBoardControl + 18` |
-| 818 | Visible | native | 0 | skin:common | `kModBoardControl + 19` |
-| 819 | Visible | native | 0 | skin:common | `kModBoardControl + 20` |
-| 820 | Visible | native | 0 | skin:common | `kModBoardControl + 21` |
-| 821 | Visible | native | 0 | skin:common | `kModBoardControl + 22` |
-| 822 | Mixer Peak L 1 | native | 0 | skin:TUI | `kMixerStereoBase` |
-| 823 | Mixer Peak L 2 | native | 0 | skin:TUI | `kMixerStereoBase + 1` |
-| 824 | Mixer Peak L 3 | native | 0 | skin:TUI | `kMixerStereoBase + 2` |
-| 825 | Mixer Peak L 4 | native | 0 | skin:TUI | `kMixerStereoBase + 3` |
-| 826 | Mixer Peak L 5 | native | 0 | skin:TUI | `kMixerStereoBase + 4` |
-| 827 | Mixer Peak L 6 | native | 0 | skin:TUI | `kMixerStereoBase + 5` |
-| 828 | Mixer Peak L 7 | native | 0 | skin:TUI | `kMixerStereoBase + 6` |
-| 829 | Mixer Peak L 8 | native | 0 | skin:TUI | `kMixerStereoBase + 7` |
-| 830 | Mixer Peak L 9 | native | 0 | skin:TUI | `kMixerStereoBase + 8` |
-| 831 | Mixer Peak L 10 | native | 0 | skin:TUI | `kMixerStereoBase + 9` |
-| 832 | Mixer Peak R 1 | native | 0 | skin:TUI | `kMixerStereoBase + 10` |
-| 833 | Mixer Peak R 2 | native | 0 | skin:TUI | `kMixerStereoBase + 11` |
-| 834 | Mixer Peak R 3 | native | 0 | skin:TUI | `kMixerStereoBase + 12` |
-| 835 | Mixer Peak R 4 | native | 0 | skin:TUI | `kMixerStereoBase + 13` |
-| 836 | Mixer Peak R 5 | native | 0 | skin:TUI | `kMixerStereoBase + 14` |
-| 837 | Mixer Peak R 6 | native | 0 | skin:TUI | `kMixerStereoBase + 15` |
-| 838 | Mixer Peak R 7 | native | 0 | skin:TUI | `kMixerStereoBase + 16` |
-| 839 | Mixer Peak R 8 | native | 0 | skin:TUI | `kMixerStereoBase + 17` |
-| 840 | Mixer Peak R 9 | native | 0 | skin:TUI | `kMixerStereoBase + 18` |
-| 841 | Mixer Peak R 10 | native | 0 | skin:TUI | `kMixerStereoBase + 19` |
-| 842 | Mixer Hold L 1 | native | 0 | skin:TUI | `kMixerStereoBase + 20` |
-| 843 | Mixer Hold L 2 | native | 0 | skin:TUI | `kMixerStereoBase + 21` |
-| 844 | Mixer Hold L 3 | native | 0 | skin:TUI | `kMixerStereoBase + 22` |
-| 845 | Mixer Hold L 4 | native | 0 | skin:TUI | `kMixerStereoBase + 23` |
-| 846 | Mixer Hold L 5 | native | 0 | skin:TUI | `kMixerStereoBase + 24` |
-| 847 | Mixer Hold L 6 | native | 0 | skin:TUI | `kMixerStereoBase + 25` |
-| 848 | Mixer Hold L 7 | native | 0 | skin:TUI | `kMixerStereoBase + 26` |
-| 849 | Mixer Hold L 8 | native | 0 | skin:TUI | `kMixerStereoBase + 27` |
-| 850 | Mixer Hold L 9 | native | 0 | skin:TUI | `kMixerStereoBase + 28` |
-| 851 | Mixer Hold L 10 | native | 0 | skin:TUI | `kMixerStereoBase + 29` |
-| 852 | Mixer Hold R 1 | native | 0 | skin:TUI | `kMixerStereoBase + 30` |
-| 853 | Mixer Hold R 2 | native | 0 | skin:TUI | `kMixerStereoBase + 31` |
-| 854 | Mixer Hold R 3 | native | 0 | skin:TUI | `kMixerStereoBase + 32` |
-| 855 | Mixer Hold R 4 | native | 0 | skin:TUI | `kMixerStereoBase + 33` |
-| 856 | Mixer Hold R 5 | native | 0 | skin:TUI | `kMixerStereoBase + 34` |
-| 857 | Mixer Hold R 6 | native | 0 | skin:TUI | `kMixerStereoBase + 35` |
-| 858 | Mixer Hold R 7 | native | 0 | skin:TUI | `kMixerStereoBase + 36` |
-| 859 | Mixer Hold R 8 | native | 0 | skin:TUI | `kMixerStereoBase + 37` |
-| 860 | Mixer Hold R 9 | native | 0 | skin:TUI | `kMixerStereoBase + 38` |
-| 861 | Mixer Hold R 10 | native | 0 | skin:TUI | `kMixerStereoBase + 39` |
-| 862 | Mixer Clip L 1 | native | 0 | skin:TUI | `kMixerStereoBase + 40` |
-| 863 | Mixer Clip L 2 | native | 0 | skin:TUI | `kMixerStereoBase + 41` |
-| 864 | Mixer Clip L 3 | native | 0 | skin:TUI | `kMixerStereoBase + 42` |
-| 865 | Mixer Clip L 4 | native | 0 | skin:TUI | `kMixerStereoBase + 43` |
-| 866 | Mixer Clip L 5 | native | 0 | skin:TUI | `kMixerStereoBase + 44` |
-| 867 | Mixer Clip L 6 | native | 0 | skin:TUI | `kMixerStereoBase + 45` |
-| 868 | Mixer Clip L 7 | native | 0 | skin:TUI | `kMixerStereoBase + 46` |
-| 869 | Mixer Clip L 8 | native | 0 | skin:TUI | `kMixerStereoBase + 47` |
-| 870 | Mixer Clip L 9 | native | 0 | skin:TUI | `kMixerStereoBase + 48` |
-| 871 | Mixer Clip L 10 | native | 0 | skin:TUI | `kMixerStereoBase + 49` |
-| 872 | Mixer Clip R 1 | native | 0 | skin:TUI | `kMixerStereoBase + 50` |
-| 873 | Mixer Clip R 2 | native | 0 | skin:TUI | `kMixerStereoBase + 51` |
-| 874 | Mixer Clip R 3 | native | 0 | skin:TUI | `kMixerStereoBase + 52` |
-| 875 | Mixer Clip R 4 | native | 0 | skin:TUI | `kMixerStereoBase + 53` |
-| 876 | Mixer Clip R 5 | native | 0 | skin:TUI | `kMixerStereoBase + 54` |
-| 877 | Mixer Clip R 6 | native | 0 | skin:TUI | `kMixerStereoBase + 55` |
-| 878 | Mixer Clip R 7 | native | 0 | skin:TUI | `kMixerStereoBase + 56` |
-| 879 | Mixer Clip R 8 | native | 0 | skin:TUI | `kMixerStereoBase + 57` |
-| 880 | Mixer Clip R 9 | native | 0 | skin:TUI | `kMixerStereoBase + 58` |
-| 881 | Mixer Clip R 10 | native | 0 | skin:TUI | `kMixerStereoBase + 59` |
-| 882 | Scale Root Input | native | 0 | skin:TUI | `kMasterScaleInput` |
-| 883 | Filter chain | native | 0 | skin:TUI,filter | `kFilterChainMenu` |
-| 884 | Filter chain | native | 0 | skin:TUI,filter | `kFilterChainMenu + 1` |
-| 885 | Filter chain | native | 0 | skin:TUI,filter | `kFilterChainMenu + 2` |
-| 886 | FX Editor Power | native | 0 | skin:fx | `kFxEditorPower` |
-| 887 | LFO Targets | native | 0 | skin:TUI | `kLfoTargetsAction` |
-| 888 | FX Band 1 State | native | 0 | skin:fx | `kFxBandLanes` |
-| 889 | FX Band 1 Range | native | 0 | skin:fx | `kFxBandLanes + 1` |
-| 890 | FX Band 1 Info | native | 0 | skin:fx | `kFxBandLanes + 2` |
-| 891 | FX Band 1 Count | native | 0 | skin:fx | `kFxBandLanes + 3` |
-| 892 | FX Band 1 Open | native | 0 | skin:fx | `kFxBandLanes + 4` |
-| 893 | FX Band 1 Add | native | 0 | skin:fx | `kFxBandLanes + 5` |
-| 894 | FX Band 1 Add Available | native | 0 | skin:fx | `kFxBandLanes + 6` |
-| 895 | FX Band 1 Select 1 | native | 0 | skin:fx | `kFxBandLanes + 7` |
-| 896 | FX Band 1 Select 2 | native | 0 | skin:fx | `kFxBandLanes + 8` |
-| 897 | FX Band 1 Select 3 | native | 0 | skin:fx | `kFxBandLanes + 9` |
-| 898 | FX Band 1 Select 4 | native | 0 | skin:fx | `kFxBandLanes + 10` |
-| 899 | FX Band 1 Select 5 | native | 0 | skin:fx | `kFxBandLanes + 11` |
-| 900 | FX Band 1 Select 6 | native | 0 | skin:fx | `kFxBandLanes + 12` |
-| 901 | FX Band 1 Select 7 | native | 0 | skin:fx | `kFxBandLanes + 13` |
-| 902 | FX Band 1 Select 8 | native | 0 | skin:fx | `kFxBandLanes + 14` |
-| 903 | FX Band 1 Power 1 | native | 0 | skin:fx | `kFxBandLanes + 15` |
-| 904 | FX Band 1 Power 2 | native | 0 | skin:fx | `kFxBandLanes + 16` |
-| 905 | FX Band 1 Power 3 | native | 0 | skin:fx | `kFxBandLanes + 17` |
-| 906 | FX Band 1 Power 4 | native | 0 | skin:fx | `kFxBandLanes + 18` |
-| 907 | FX Band 1 Power 5 | native | 0 | skin:fx | `kFxBandLanes + 19` |
-| 908 | FX Band 1 Power 6 | native | 0 | skin:fx | `kFxBandLanes + 20` |
-| 909 | FX Band 1 Power 7 | native | 0 | skin:fx | `kFxBandLanes + 21` |
-| 910 | FX Band 1 Power 8 | native | 0 | skin:fx | `kFxBandLanes + 22` |
-| 911 | FX Band 2 State | native | 0 | skin:fx | `kFxBandLanes + 23` |
-| 912 | FX Band 2 Range | native | 0 | skin:fx | `kFxBandLanes + 24` |
-| 913 | FX Band 2 Info | native | 0 | skin:fx | `kFxBandLanes + 25` |
-| 914 | FX Band 2 Count | native | 0 | skin:fx | `kFxBandLanes + 26` |
-| 915 | FX Band 2 Open | native | 0 | skin:fx | `kFxBandLanes + 27` |
-| 916 | FX Band 2 Add | native | 0 | skin:fx | `kFxBandLanes + 28` |
-| 917 | FX Band 2 Add Available | native | 0 | skin:fx | `kFxBandLanes + 29` |
-| 918 | FX Band 2 Select 1 | native | 0 | skin:fx | `kFxBandLanes + 30` |
-| 919 | FX Band 2 Select 2 | native | 0 | skin:fx | `kFxBandLanes + 31` |
-| 920 | FX Band 2 Select 3 | native | 0 | skin:fx | `kFxBandLanes + 32` |
-| 921 | FX Band 2 Select 4 | native | 0 | skin:fx | `kFxBandLanes + 33` |
-| 922 | FX Band 2 Select 5 | native | 0 | skin:fx | `kFxBandLanes + 34` |
-| 923 | FX Band 2 Select 6 | native | 0 | skin:fx | `kFxBandLanes + 35` |
-| 924 | FX Band 2 Select 7 | native | 0 | skin:fx | `kFxBandLanes + 36` |
-| 925 | FX Band 2 Select 8 | native | 0 | skin:fx | `kFxBandLanes + 37` |
-| 926 | FX Band 2 Power 1 | native | 0 | skin:fx | `kFxBandLanes + 38` |
-| 927 | FX Band 2 Power 2 | native | 0 | skin:fx | `kFxBandLanes + 39` |
-| 928 | FX Band 2 Power 3 | native | 0 | skin:fx | `kFxBandLanes + 40` |
-| 929 | FX Band 2 Power 4 | native | 0 | skin:fx | `kFxBandLanes + 41` |
-| 930 | FX Band 2 Power 5 | native | 0 | skin:fx | `kFxBandLanes + 42` |
-| 931 | FX Band 2 Power 6 | native | 0 | skin:fx | `kFxBandLanes + 43` |
-| 932 | FX Band 2 Power 7 | native | 0 | skin:fx | `kFxBandLanes + 44` |
-| 933 | FX Band 2 Power 8 | native | 0 | skin:fx | `kFxBandLanes + 45` |
-| 934 | FX Band 3 State | native | 0 | skin:fx | `kFxBandLanes + 46` |
-| 935 | FX Band 3 Range | native | 0 | skin:fx | `kFxBandLanes + 47` |
-| 936 | FX Band 3 Info | native | 0 | skin:fx | `kFxBandLanes + 48` |
-| 937 | FX Band 3 Count | native | 0 | skin:fx | `kFxBandLanes + 49` |
-| 938 | FX Band 3 Open | native | 0 | skin:fx | `kFxBandLanes + 50` |
-| 939 | FX Band 3 Add | native | 0 | skin:fx | `kFxBandLanes + 51` |
-| 940 | FX Band 3 Add Available | native | 0 | skin:fx | `kFxBandLanes + 52` |
-| 941 | FX Band 3 Select 1 | native | 0 | skin:fx | `kFxBandLanes + 53` |
-| 942 | FX Band 3 Select 2 | native | 0 | skin:fx | `kFxBandLanes + 54` |
-| 943 | FX Band 3 Select 3 | native | 0 | skin:fx | `kFxBandLanes + 55` |
-| 944 | FX Band 3 Select 4 | native | 0 | skin:fx | `kFxBandLanes + 56` |
-| 945 | FX Band 3 Select 5 | native | 0 | skin:fx | `kFxBandLanes + 57` |
-| 946 | FX Band 3 Select 6 | native | 0 | skin:fx | `kFxBandLanes + 58` |
-| 947 | FX Band 3 Select 7 | native | 0 | skin:fx | `kFxBandLanes + 59` |
-| 948 | FX Band 3 Select 8 | native | 0 | skin:fx | `kFxBandLanes + 60` |
-| 949 | FX Band 3 Power 1 | native | 0 | skin:fx | `kFxBandLanes + 61` |
-| 950 | FX Band 3 Power 2 | native | 0 | skin:fx | `kFxBandLanes + 62` |
-| 951 | FX Band 3 Power 3 | native | 0 | skin:fx | `kFxBandLanes + 63` |
-| 952 | FX Band 3 Power 4 | native | 0 | skin:fx | `kFxBandLanes + 64` |
-| 953 | FX Band 3 Power 5 | native | 0 | skin:fx | `kFxBandLanes + 65` |
-| 954 | FX Band 3 Power 6 | native | 0 | skin:fx | `kFxBandLanes + 66` |
-| 955 | FX Band 3 Power 7 | native | 0 | skin:fx | `kFxBandLanes + 67` |
-| 956 | FX Band 3 Power 8 | native | 0 | skin:fx | `kFxBandLanes + 68` |
-| 957 | LFO Choice View | native | 0 | skin:lfo | `kLfoPick` |
-| 958 | LFO Point Source | native | 0 | skin:TUI,lfo | `kLfoPick + 1` |
-| 959 | LFO Add Source | native | 0 | skin:TUI,lfo | `kLfoPick + 2` |
-| 960 | LFO Add Target | native | 0 | skin:lfo | `kLfoPick + 4` |
-| 961 | Mod Text 2 | native | 0 | skin:TUI | `kNativeText + 1` |
-| 962 | Mod Text 3 | native | 0 | skin:TUI | `kNativeText + 2` |
-| 963 | Mod Text 4 | native | 0 | skin:TUI | `kNativeText + 3` |
-| 964 | Mod Text 5 | native | 0 | skin:TUI | `kNativeText + 4` |
-| 965 | Snap Note C | native | 0 | skin:osc | `kNoteMask` |
-| 966 | Snap Note C# | native | 0 | skin:osc | `kNoteMask + 1` |
-| 967 | Snap Note D | native | 0 | skin:osc | `kNoteMask + 2` |
-| 968 | Snap Note D# | native | 0 | skin:osc | `kNoteMask + 3` |
-| 969 | Snap Note E | native | 0 | skin:osc | `kNoteMask + 4` |
-| 970 | Snap Note F | native | 0 | skin:osc | `kNoteMask + 5` |
-| 971 | Snap Note F# | native | 0 | skin:osc | `kNoteMask + 6` |
-| 972 | Snap Note G | native | 0 | skin:osc | `kNoteMask + 7` |
-| 973 | Snap Note G# | native | 0 | skin:osc | `kNoteMask + 8` |
-| 974 | Snap Note A | native | 0 | skin:osc | `kNoteMask + 9` |
-| 975 | Snap Note A# | native | 0 | skin:osc | `kNoteMask + 10` |
-| 976 | Snap Note B | native | 0 | skin:osc | `kNoteMask + 11` |
-| 977 | Snap Notes | native | 0 | skin:osc | `kNoteMask + 12` |
-| 978 | Macro Text 1 | native | 0 | skin:TUI | `kMacroText` |
-| 979 | Macro Text 2 | native | 0 | skin:TUI | `kMacroText + 1` |
-| 980 | Macro Text 3 | native | 0 | skin:TUI | `kMacroText + 2` |
-| 981 | Macro Text 4 | native | 0 | skin:TUI | `kMacroText + 3` |
-| 982 | Macro Text 5 | native | 0 | skin:TUI | `kMacroText + 4` |
-| 983 | Macro Text 6 | native | 0 | skin:TUI | `kMacroText + 5` |
-| 984 | Macro Text 7 | native | 0 | skin:TUI | `kMacroText + 6` |
-| 985 | Macro Text 8 | native | 0 | skin:TUI | `kMacroText + 7` |
-| 986 | Macro Subpage | native | 0 | skin:TUI | `kMacroSubpage` |
-| 987 | Mod Text 6 | native | 0 | skin:common | `kDrawText` |
-| 988 | Mod Text 7 | native | 0 | skin:common | `kDrawText + 1` |
-| 989 | Mod Text 8 | native | 0 | skin:common | `kDrawText + 2` |
-| 990 | Mod Text 9 | native | 0 | skin:lfo | `kDrawText + 3` |
-| 991 | Mod Text 10 | native | 0 | skin:lfo | `kDrawText + 4` |
-| 992 | Mod Text 11 | native | 0 | skin:lfo | `kDrawText + 5` |
-| 993 | Mod Text 12 | native | 0 | skin:lfo | `kDrawText + 6` |
-| 994 | Mod Text 13 | native | 0 | skin:lfo | `kDrawText + 7` |
-| 995 | Mod Text 14 | native | 0 | skin:lfo | `kDrawText + 8` |
-| 996 | Mod Text 15 | native | 0 | skin:lfo | `kDrawText + 9` |
-| 997 | Mod Text 16 | native | 0 | skin:lfo | `kDrawText + 10` |
-| 998 | Mod Text 17 | native | 0 | skin:osc | `kDrawText + 11` |
-| 999 | Mod Text 18 | native | 0 | skin:osc | `kDrawText + 12` |
-| 1000 | Mod Text 19 | native | 0 | skin:osc | `kDrawText + 13` |
-| 1001 | Mod Text 20 | native | 0 | skin:osc | `kDrawText + 14` |
-| 1002 | Mod Text 21 | native | 0 | skin:osc | `kDrawText + 15` |
-| 1003 | Mod Text 22 | native | 0 | skin:osc | `kDrawText + 16` |
-| 1004 | Mod Text 23 | native | 0 | skin:osc | `kDrawText + 17` |
-| 1005 | Mod Text 24 | native | 0 | skin:osc | `kDrawText + 18` |
-| 1006 | Mod Text 25 | native | 0 | skin:osc | `kDrawText + 19` |
-| 1007 | Mod Text 26 | native | 0 | skin:TUI | `kDrawText + 20` |
-| 1008 | Mod Text 27 | native | 0 | skin:TUI | `kDrawText + 21` |
-| 1009 | Mod Text 28 | native | 0 | skin:TUI | `kDrawText + 22` |
-| 1010 | Mod Text 30 | native | 0 | skin:env | `kDrawText + 24` |
-| 1011 | Mod Text 31 | native | 0 | skin:env | `kDrawText + 25` |
-| 1012 | Mod Text 32 | native | 0 | skin:env | `kDrawText + 26` |
-| 1013 | Mod Text 33 | native | 0 | skin:env | `kDrawText + 27` |
-| 1014 | Mod Text 34 | native | 0 | skin:filter | `kDrawText + 28` |
-| 1015 | Mod Text 35 | native | 0 | skin:filter | `kDrawText + 29` |
-| 1016 | Mod Text 36 | native | 0 | skin:filter | `kDrawText + 30` |
-| 1017 | Mod Text 37 | native | 0 | skin:filter | `kDrawText + 31` |
-| 1018 | Mod Text 38 | native | 0 | skin:filter | `kDrawText + 32` |
-| 1019 | Mod Text 39 | native | 0 | skin:filter | `kDrawText + 33` |
-| 1020 | Mod Text 40 | native | 0 | skin:filter | `kDrawText + 34` |
-| 1021 | Mod Text 41 | native | 0 | skin:filter | `kDrawText + 35` |
-| 1022 | Mod Text 42 | native | 0 | skin:filter | `kDrawText + 36` |
-| 1023 | Mod Text 43 | native | 0 | skin:filter | `kDrawText + 37` |
-| 1024 | Mod Text 44 | native | 0 | skin:TUI | `kDrawText + 38` |
-| 1025 | Mod Text 45 | native | 0 | skin:TUI | `kDrawText + 39` |
-| 1026 | Mod Text 46 | native | 0 | skin:TUI | `kDrawText + 40` |
-| 1027 | Mod Text 47 | native | 0 | skin:TUI | `kDrawText + 41` |
-| 1028 | Mod Text 48 | native | 0 | skin:TUI | `kDrawText + 42` |
-| 1029 | Mod Text 49 | native | 0 | skin:TUI | `kDrawText + 43` |
-| 1030 | Mod Text 50 | native | 0 | skin:TUI | `kDrawText + 44` |
-| 1031 | Mod Text 51 | native | 0 | skin:TUI | `kDrawText + 45` |
-| 1032 | Mod Text 52 | native | 0 | skin:TUI | `kDrawText + 46` |
-| 1033 | Mod Text 53 | native | 0 | skin:TUI | `kDrawText + 47` |
-| 1034 | Mod Text 54 | native | 0 | skin:TUI | `kDrawText + 48` |
-| 1035 | Mod Text 55 | native | 0 | skin:TUI | `kDrawText + 49` |
-| 1036 | Mod Text 56 | native | 0 | skin:TUI | `kDrawText + 50` |
-| 1037 | Mod Text 57 | native | 0 | skin:TUI | `kDrawText + 51` |
-| 1038 | TextEdit Context | native | 0 | skin:TUI,common,lfo | `kTextEditContext` |
-| 1039 | TextEdit Key | native | 0 | skin:common | `kTextEditContext + 1` |
-| 1040 | TextEdit Text | native | 0 | skin:common | `kTextEditContext + 2` |
-| 1041 | Text Present 1 | native | 0 | skin:common | `kTextGate` |
-| 1042 | Text Present 2 | native | 0 | skin:osc | `kTextGate + 1` |
-| 1043 | Play List | native | 0 | skin:TUI | `kPlayList` |
-| 1044 | Select | native | 0 | skin:TUI,common | `kChoiceListOpen` |
-| 1045 | Choice List 0 | native | 0 | skin:TUI | `kChoiceList` |
-| 1046 | Choice List 1 | native | 0 | skin:TUI | `kChoiceList + 1` |
-| 1047 | Choice List 2 | native | 0 | skin:TUI | `kChoiceList + 2` |
-| 1048 | Choice List 3 | native | 0 | skin:TUI | `kChoiceList + 3` |
-| 1049 | Choice List 4 | native | 0 | skin:TUI | `kChoiceList + 4` |
-| 1050 | Choice List 5 | native | 0 | skin:TUI | `kChoiceList + 5` |
-| 1051 | Choice List 6 | native | 0 | skin:TUI | `kChoiceList + 6` |
-| 1052 | Choice List 7 | native | 0 | skin:TUI | `kChoiceList + 7` |
-| 1053 | Choice List 8 | native | 0 | skin:TUI | `kChoiceList + 8` |
-| 1054 | Choice List 9 | native | 0 | skin:TUI | `kChoiceList + 9` |
-| 1055 | Choice List 10 | native | 0 | skin:TUI | `kChoiceList + 10` |
-| 1056 | Choice List 11 | native | 0 | skin:TUI | `kChoiceList + 11` |
-| 1057 | Choice List 12 | native | 0 | skin:TUI | `kChoiceList + 12` |
-| 1058 | Choice List 13 | native | 0 | skin:TUI | `kChoiceList + 13` |
-| 1059 | Choice List 14 | native | 0 | skin:TUI | `kChoiceList + 14` |
-| 1060 | Choice List 15 | native | 0 | skin:TUI | `kChoiceList + 15` |
-| 1061 | Choice List 16 | native | 0 | skin:TUI | `kChoiceList + 16` |
-| 1062 | Choice List 17 | native | 0 | skin:TUI | `kChoiceList + 17` |
-| 1063 | Choice List 18 | native | 0 | skin:filter | `kChoiceList + 18` |
-| 1064 | Choice List 19 | native | 0 | skin:filter | `kChoiceList + 19` |
-| 1065 | Choice List 39 | native | 0 | skin:TUI | `kChoiceList + 39` |
-| 1066 | Choice List 40 | native | 0 | skin:TUI | `kChoiceList + 40` |
-| 1067 | Choice List 41 | native | 0 | skin:TUI | `kChoiceList + 41` |
-| 1068 | Choice List 42 | native | 0 | skin:osc | `kChoiceList + 42` |
-| 1069 | Choice List 43 | native | 0 | skin:osc | `kChoiceList + 43` |
-| 1070 | Choice List 44 | native | 0 | skin:lfo | `kChoiceList + 44` |
-| 1071 | Choice List 45 | native | 0 | skin:lfo | `kChoiceList + 45` |
-| 1072 | Choice List 46 | native | 0 | skin:osc | `kChoiceList + 46` |
-| 1073 | Choice List 47 | native | 0 | skin:osc | `kChoiceList + 47` |
-| 1074 | Choice List 48 | native | 0 | skin:osc | `kChoiceList + 48` |
-| 1075 | Choice List 49 | native | 0 | skin:osc | `kChoiceList + 49` |
-| 1076 | Choice List 50 | native | 0 | skin:osc | `kChoiceList + 50` |
-| 1077 | Choice List 51 | native | 0 | skin:osc | `kChoiceList + 51` |
-| 1078 | Choice List 52 | native | 0 | skin:osc | `kChoiceList + 52` |
-| 1079 | Choice List 53 | native | 0 | skin:osc | `kChoiceList + 53` |
-| 1080 | Choice List 54 | native | 0 | skin:osc | `kChoiceList + 54` |
-| 1081 | Choice List 55 | native | 0 | skin:lfo | `kChoiceList + 55` |
-| 1082 | Choice List 56 | native | 0 | skin:lfo | `kChoiceList + 56` |
-| 1083 | Choice List 58 | native | 0 | skin:lfo | `kChoiceList + 58` |
-| 1084 | List Row Arrow 1 | native | 0 | skin:common | `kListState` |
-| 1085 | List Row Arrow 2 | native | 0 | skin:common | `kListState + 1` |
-| 1086 | List Row Arrow 3 | native | 0 | skin:common | `kListState + 2` |
-| 1087 | List Row Arrow 4 | native | 0 | skin:common | `kListState + 3` |
-| 1088 | List Row Arrow 5 | native | 0 | skin:common | `kListState + 4` |
-| 1089 | List Row Arrow 6 | native | 0 | skin:common | `kListState + 5` |
-| 1090 | List Row Arrow 7 | native | 0 | skin:common | `kListState + 6` |
-| 1091 | List Deeper Level | native | 0 | skin:common | `kListState + 7` |
-| 1092 | List Has Previous | native | 0 | skin:common | `kListState + 8` |
-| 1093 | List Has Next | native | 0 | skin:common | `kListState + 9` |
-| 1094 | Choice List 94 | native | 0 | skin:osc | `kChoiceListTail` |
-| 1095 | Choice List 95 | native | 0 | skin:osc | `kChoiceListTail + 1` |
-| 1096 | Choice List 96 | native | 0 | skin:osc | `kChoiceListTail + 2` |
-| 1097 | Choice List 97 | native | 0 | skin:osc | `kChoiceListTail + 3` |
-| 1098 | Choice List 98 | native | 0 | skin:osc | `kChoiceListTail + 4` |
-| 1099 | Choice List 99 | native | 0 | skin:lfo | `kChoiceListTail + 5` |
-| 1100 | Choice List 100 | native | 0 | skin:lfo | `kChoiceListTail + 6` |
-| 1101 | Choice List 101 | native | 0 | skin:lfo | `kChoiceListTail + 7` |
-| 1102 | Choice List 102 | native | 0 | skin:lfo | `kChoiceListTail + 8` |
-| 1103 | Choice List 103 | native | 0 | skin:lfo | `kChoiceListTail + 9` |
-| 1104 | Choice List 104 | native | 0 | skin:lfo | `kChoiceListTail + 10` |
-| 1105 | Choice List 105 | native | 0 | skin:filter | `kChoiceListTail + 11` |
-| 1106 | Choice List 106 | native | 0 | skin:filter | `kChoiceListTail + 12` |
-| 1107 | Choice List 107 | native | 0 | skin:filter | `kChoiceListTail + 13` |
-| 1108 | Choice List 108 | native | 0 | skin:fx | `kChoiceListTail + 14` |
-| 1109 | Choice List 109 | native | 0 | skin:fx | `kChoiceListTail + 15` |
-| 1110 | Choice List 110 | native | 0 | skin:fx | `kChoiceListTail + 16` |
-| 1111 | Choice List 111 | native | 0 | skin:fx | `kChoiceListTail + 17` |
-| 1112 | Choice List 112 | native | 0 | skin:fx | `kChoiceListTail + 18` |
-| 1113 | Choice List 113 | native | 0 | skin:fx | `kChoiceListTail + 19` |
-| 1114 | Choice List 114 | native | 0 | skin:osc | `kChoiceListTail + 20` |
-| 1115 | List Row Current 1 | native | 0 | skin:common | `kListCurrent` |
-| 1116 | List Row Current 2 | native | 0 | skin:common | `kListCurrent + 1` |
-| 1117 | List Row Current 3 | native | 0 | skin:common | `kListCurrent + 2` |
-| 1118 | List Row Current 4 | native | 0 | skin:common | `kListCurrent + 3` |
-| 1119 | List Row Current 5 | native | 0 | skin:common | `kListCurrent + 4` |
-| 1120 | List Row Current 6 | native | 0 | skin:common | `kListCurrent + 5` |
-| 1121 | List Row Current 7 | native | 0 | skin:common | `kListCurrent + 6` |
-| 1122 | List Row Current 8 | native | 0 | skin:common | `kListMore` |
-| 1123 | List Row Current 9 | native | 0 | skin:common | `kListMore + 1` |
-| 1124 | List Row Arrow 8 | native | 0 | skin:common | `kListMore + 2` |
-| 1125 | List Row Arrow 9 | native | 0 | skin:common | `kListMore + 3` |
-| 1126 | Choice | native | 0 | skin:common | `kModBoardMore` |
-| 1127 | Choice | native | 0 | skin:common | `kModBoardMore + 1` |
-| 1128 | Visible | native | 0 | skin:common | `kModBoardMore + 2` |
-| 1129 | Visible | native | 0 | skin:common | `kModBoardMore + 3` |
-| 1130 | Choice | native | 0 | skin:common | `kModBoardMore + 4` |
-| 1131 | Visible | native | 0 | skin:common | `kModBoardMore + 5` |
-| 1132 | List Row Current 10 | native | 0 | skin:common | `kListLate` |
-| 1133 | List Row Arrow 10 | native | 0 | skin:common | `kListLate + 1` |
-| 1134 | OSC Detail Menu | native | 0 | skin:osc | `kOscDetailExtraMenus` |
-| 1135 | OSC Detail Menu | native | 0 | skin:osc | `kOscDetailExtraMenus + 1` |
-| 1136 | OSC Detail Menu | native | 0 | skin:osc | `kOscDetailExtraMenus + 2` |
-| 1137 | OSC Detail Menu | native | 0 | skin:osc | `kOscDetailExtraMenus + 3` |
-| 1138 | OSC Detail Menu | native | 0 | skin:osc | `kOscDetailExtraMenus + 4` |
-| 1139 | Choice List 115 | native | 0 | skin:osc | `kChoiceListLate` |
-| 1140 | Choice List 116 | native | 0 | skin:osc | `kChoiceListLate + 1` |
-| 1141 | Choice List 117 | native | 0 | skin:osc | `kChoiceListLate + 2` |
-| 1142 | Choice List 118 | native | 0 | skin:osc | `kChoiceListLate + 3` |
-| 1143 | Choice List 119 | native | 0 | skin:osc | `kChoiceListLate + 4` |
-| 1144 |  | native | 0 | skin:TUI | `kModLive` |
-| 1145 |  | native | 0 | skin:TUI | `kModLive + 1` |
-| 1146 |  | native | 0 | skin:TUI | `kModLive + 2` |
-| 1147 |  | native | 0 | skin:TUI | `kModLive + 3` |
-| 1148 |  | native | 0 | skin:TUI | `kModLive + 4` |
-| 1149 |  | native | 0 | skin:TUI | `kModLive + 5` |
-| 1150 |  | native | 0 | skin:TUI | `kModLive + 6` |
-| 1151 | RETRIG | native | 0 | skin:TUI | `kPlayLfoRetrig` |
-| 1152 | Curve Edit | native | 1 | plugin:content undo revision | `kContentUndoRev` |
-| 1153 |  | native | 0 | skin:fx | `kFxCpu` |
-| 1154 |  | native | 0 | skin:fx | `kFxCpu + 1` |
-| 1155 |  | native | 0 | skin:fx | `kFxCpu + 2` |
-| 1156 |  | native | 0 | skin:fx | `kFxCpu + 3` |
-| 1157 |  | native | 0 | skin:fx | `kFxCpu + 4` |
-| 1158 |  | native | 0 | skin:fx | `kFxCpu + 5` |
-| 1159 |  | native | 0 | skin:fx | `kFxCpu + 6` |
-| 1160 |  | native | 0 | skin:fx | `kFxCpu + 7` |
-| 1161 |  | native | 0 | skin:fx | `kFxCpu + 8` |
-| 1162 |  | native | 0 | skin:TUI | `kOscWaveView` |
-| 1163 |  | native | 0 | skin:TUI | `kOscWaveViewShown` |
-| 1164 | List Close | native | 0 | skin:nativeListPanel (generated) | `kListClose` |
-| 1165 | List Title | native | 0 | skin:nativeListPanel (generated) | `kListTitle` |
-| 1166 | Text Present 3 | native | 0 | skin:TUI | `kTextGate + 2` |
-| 1167 | Text Present 4 | native | 0 | skin:osc | `kTextGate + 3` |
-| 1168 | Text Present 5 | native | 0 | skin:TUI | `kTextGate + 4` |
-| 1169 | Text Present 6 | native | 0 | skin:TUI | `kTextGate + 5` |
-| 1170 | Text Present 7 | native | 0 | skin:TUI | `kTextGate + 6` |
-| 1171 | Text Present 8 | native | 0 | skin:TUI | `kTextGate + 7` |
-| 1172 | Text Present 9 | native | 0 | skin:TUI | `kTextGate + 8` |
-| 1173 | Text Present 10 | native | 0 | skin:TUI | `kTextGate + 9` |
-| 1174 | Text Present 11 | native | 0 | skin:TUI | `kTextGate + 10` |
-| 1175 | Text Present 12 | native | 0 | skin:TUI | `kTextGate + 11` |
+| 660 |  | native | 0 | skin:osc | `kOscDetail + 33` |
+| 661 |  | native | 0 | skin:osc | `kOscDetail + 34` |
+| 662 |  | native | 0 | skin:osc | `kOscDetail + 35` |
+| 663 |  | native | 0 | skin:osc | `kOscDetail + 36` |
+| 664 |  | native | 0 | skin:osc | `kOscDetail + 37` |
+| 665 |  | native | 0 | skin:osc | `kOscDetail + 38` |
+| 666 |  | native | 0 | skin:osc | `kOscDetail + 39` |
+| 667 |  | native | 0 | skin:osc | `kOscDetail + 40` |
+| 668 |  | native | 0 | skin:osc | `kOscDetail + 41` |
+| 669 |  | native | 0 | skin:osc | `kOscDetail + 42` |
+| 670 |  | native | 0 | skin:osc | `kOscDetail + 43` |
+| 671 |  | native | 0 | skin:osc | `kOscDetail + 44` |
+| 672 |  | native | 0 | skin:osc | `kOscDetail + 45` |
+| 673 |  | native | 0 | skin:osc | `kOscDetail + 46` |
+| 674 |  | native | 0 | skin:osc | `kOscDetail + 47` |
+| 675 |  | native | 0 | skin:osc | `kOscDetail + 48` |
+| 676 |  | native | 0 | skin:osc | `kOscDetail + 49` |
+| 677 |  | native | 0 | skin:osc | `kOscDetail + 50` |
+| 678 |  | native | 0 | skin:osc | `kOscDetail + 51` |
+| 679 |  | native | 0 | skin:osc | `kOscDetail + 52` |
+| 680 |  | native | 0 | skin:osc | `kOscDetail + 53` |
+| 681 |  | native | 0 | skin:osc | `kOscDetail + 54` |
+| 682 |  | native | 0 | skin:osc | `kOscDetail + 55` |
+| 683 |  | native | 0 | skin:osc | `kOscDetail + 56` |
+| 684 |  | native | 0 | skin:osc | `kOscDetail + 57` |
+| 685 |  | native | 0 | skin:osc | `kOscDetail + 58` |
+| 686 |  | native | 0 | skin:osc | `kOscDetail + 59` |
+| 687 |  | native | 0 | skin:osc | `kOscDetail + 60` |
+| 688 |  | native | 0 | skin:osc | `kOscDetail + 61` |
+| 689 |  | native | 0 | skin:osc | `kOscDetail + 62` |
+| 690 |  | native | 0 | skin:osc | `kOscDetail + 63` |
+| 691 |  | native | 0 | skin:osc | `kOscDetail + 65` |
+| 692 |  | native | 0 | skin:osc | `kOscDetail + 66` |
+| 693 | OSC Detail Menu | native | 0 | skin:TUI,osc | `kOscDetail + 67` |
+| 694 | OSC Detail Menu | native | 0 | skin:TUI,osc | `kOscDetail + 68` |
+| 695 | OSC Detail Menu | native | 0 | skin:TUI,osc | `kOscDetail + 69` |
+| 696 | OSC Detail Menu | native | 0 | skin:TUI,osc | `kOscDetail + 70` |
+| 697 | OSC Detail Menu | native | 0 | skin:TUI,osc | `kOscDetail + 71` |
+| 698 | OSC Detail Menu | native | 0 | skin:TUI,osc | `kOscDetail + 72` |
+| 699 | OSC Detail Menu | native | 0 | skin:TUI,osc | `kOscDetail + 73` |
+| 700 | OSC Detail Menu | native | 0 | skin:TUI,osc | `kOscDetail + 76` |
+| 701 | F1 PZ Curve Action | native | 0 | skin:filter | `kPzAction` |
+| 702 | F2 PZ Curve Action | native | 0 | skin:filter | `kPzAction + 1` |
+| 703 | PZ Curve Source | native | 0 | skin:filter | `kPzSource` |
+| 704 | PZ Curve Tools | native | 0 | skin:filter | `kPzAvailability` |
+| 705 | OSC Root Load | native | 0 | skin:osc | `kOscRootLoad` |
+| 706 | OSC Root Load | native | 0 | skin:osc | `kOscRootLoad + 1` |
+| 707 | OSC Root Load | native | 0 | skin:osc | `kOscRootLoad + 2` |
+| 708 | OSC Root Load Source | native | 0 | skin:TUI,osc | `kOscRootLoadView` |
+| 709 | Back | native | 0 | skin:common | `kModTargets` |
+| 710 | ADD TARGET | native | 0 | skin:common | `kModTargets + 1` |
+| 711 | Target Page | native | 0 | skin:common | `kModTargets + 2` |
+| 712 | Amount | native | 0 | skin:common | `kModTargets + 3` |
+| 713 | Polarity | native | 0 | skin:common | `kModTargets + 4` |
+| 714 | Active | native | 0 | skin:common | `kModTargets + 5` |
+| 715 | Remove | native | 0 | skin:common | `kModTargets + 6` |
+| 716 | Amount | native | 0 | skin:common | `kModTargets + 7` |
+| 717 | Polarity | native | 0 | skin:common | `kModTargets + 8` |
+| 718 | Active | native | 0 | skin:common | `kModTargets + 9` |
+| 719 | Remove | native | 0 | skin:common | `kModTargets + 10` |
+| 720 | Amount | native | 0 | skin:common | `kModTargets + 11` |
+| 721 | Polarity | native | 0 | skin:common | `kModTargets + 12` |
+| 722 | Active | native | 0 | skin:common | `kModTargets + 13` |
+| 723 | Remove | native | 0 | skin:common | `kModTargets + 14` |
+| 724 | Amount | native | 0 | skin:common | `kModTargets + 15` |
+| 725 | Polarity | native | 0 | skin:common | `kModTargets + 16` |
+| 726 | Active | native | 0 | skin:common | `kModTargets + 17` |
+| 727 | Remove | native | 0 | skin:common | `kModTargets + 18` |
+| 728 | Amount | native | 0 | skin:common | `kModTargets + 19` |
+| 729 | Polarity | native | 0 | skin:common | `kModTargets + 20` |
+| 730 | Active | native | 0 | skin:common | `kModTargets + 21` |
+| 731 | Remove | native | 0 | skin:common | `kModTargets + 22` |
+| 732 | Amount | native | 0 | skin:common | `kModTargets + 23` |
+| 733 | Polarity | native | 0 | skin:common | `kModTargets + 24` |
+| 734 | Active | native | 0 | skin:common | `kModTargets + 25` |
+| 735 | Remove | native | 0 | skin:common | `kModTargets + 26` |
+| 736 | Target Editor View | native | 0 | skin:TUI,env,filter,lfo,osc | `kModTargets + 27` |
+| 737 | Target Page Arrows | native | 0 | skin:common | `kModTargets + 28` |
+| 738 | Target Row Visibility | native | 0 | skin:common | `kModTargets + 29` |
+| 739 | Target Row Visibility | native | 0 | skin:common | `kModTargets + 30` |
+| 740 | Target Row Visibility | native | 0 | skin:common | `kModTargets + 31` |
+| 741 | Target Row Visibility | native | 0 | skin:common | `kModTargets + 32` |
+| 742 | Target Row Visibility | native | 0 | skin:common | `kModTargets + 33` |
+| 743 | Target Row Visibility | native | 0 | skin:common | `kModTargets + 34` |
+| 744 | Macro 1 Targets | native | 0 | skin:TUI | `kMacroTarget` |
+| 745 | Macro 2 Targets | native | 0 | skin:TUI | `kMacroTarget + 1` |
+| 746 | Macro 3 Targets | native | 0 | skin:TUI | `kMacroTarget + 2` |
+| 747 | Macro 4 Targets | native | 0 | skin:TUI | `kMacroTarget + 3` |
+| 748 | Macro 5 Targets | native | 0 | skin:TUI | `kMacroTarget + 4` |
+| 749 | Macro 6 Targets | native | 0 | skin:TUI | `kMacroTarget + 5` |
+| 750 | Macro 7 Targets | native | 0 | skin:TUI | `kMacroTarget + 6` |
+| 751 | Macro 8 Targets | native | 0 | skin:TUI | `kMacroTarget + 7` |
+| 752 | Mixer Solo Osc A | native | 0 | skin:TUI | `kMixerControl` |
+| 753 | Mixer Solo Osc B | native | 0 | skin:TUI | `kMixerControl + 1` |
+| 754 | Mixer Solo Osc C | native | 0 | skin:TUI | `kMixerControl + 2` |
+| 755 | Mixer Solo Osc D | native | 0 | skin:TUI | `kMixerControl + 3` |
+| 756 | Mixer Solo Noise | native | 0 | skin:TUI | `kMixerControl + 4` |
+| 757 | Mixer Solo Filter 1 | native | 0 | skin:TUI | `kMixerControl + 5` |
+| 758 | Mixer Solo Filter 2 | native | 0 | skin:TUI | `kMixerControl + 6` |
+| 759 | Mixer Solo Bus 1 | native | 0 | skin:TUI | `kMixerControl + 7` |
+| 760 | Mixer Solo Bus 2 | native | 0 | skin:TUI | `kMixerControl + 8` |
+| 761 | Mixer Mute Osc A | native | 0 | skin:TUI | `kMixerControl + 10` |
+| 762 | Mixer Mute Osc B | native | 0 | skin:TUI | `kMixerControl + 11` |
+| 763 | Mixer Mute Osc C | native | 0 | skin:TUI | `kMixerControl + 12` |
+| 764 | Mixer Mute Osc D | native | 0 | skin:TUI | `kMixerControl + 13` |
+| 765 | Mixer Mute Noise | native | 0 | skin:TUI | `kMixerControl + 14` |
+| 766 | Mixer Mute Filter 1 | native | 0 | skin:TUI | `kMixerControl + 15` |
+| 767 | Mixer Mute Filter 2 | native | 0 | skin:TUI | `kMixerControl + 16` |
+| 768 | Mixer Mute Bus 1 | native | 0 | skin:TUI | `kMixerControl + 17` |
+| 769 | Mixer Mute Bus 2 | native | 0 | skin:TUI | `kMixerControl + 18` |
+| 770 | Mixer Mute Master | native | 0 | skin:TUI | `kMixerControl + 19` |
+| 771 | Back | native | 0 | skin:TUI | `kModDetailControl` |
+| 772 | Delete | native | 0 | skin:TUI | `kModDetailControl + 1` |
+| 773 | Source | native | 0 | skin:TUI | `kModDetailControl + 2` |
+| 774 | Target | native | 0 | skin:TUI | `kModDetailControl + 3` |
+| 775 | Aux Source | native | 0 | skin:TUI | `kModDetailControl + 4` |
+| 776 | Confirm | native | 0 | skin:TUI | `kModDetailControl + 5` |
+| 777 | Mixer Solo Visual Osc A | native | 0 | skin:TUI | `kMixerSoloVisual` |
+| 778 | Mixer Solo Visual Osc B | native | 0 | skin:TUI | `kMixerSoloVisual + 1` |
+| 779 | Mixer Solo Visual Osc C | native | 0 | skin:TUI | `kMixerSoloVisual + 2` |
+| 780 | Mixer Solo Visual Osc D | native | 0 | skin:TUI | `kMixerSoloVisual + 3` |
+| 781 | Mixer Solo Visual Noise | native | 0 | skin:TUI | `kMixerSoloVisual + 4` |
+| 782 | Mixer Solo Visual Filter 1 | native | 0 | skin:TUI | `kMixerSoloVisual + 5` |
+| 783 | Mixer Solo Visual Filter 2 | native | 0 | skin:TUI | `kMixerSoloVisual + 6` |
+| 784 | Mixer Solo Visual Bus 1 | native | 0 | skin:TUI | `kMixerSoloVisual + 7` |
+| 785 | Mixer Solo Visual Bus 2 | native | 0 | skin:TUI | `kMixerSoloVisual + 8` |
+| 786 | Mixer FX Visual Master | native | 0 | skin:TUI | `kMixerSoloVisual + 9` |
+| 787 | Mixer Mute Visual Osc A | native | 0 | skin:TUI | `kMixerMuteVisual` |
+| 788 | Mixer Mute Visual Osc B | native | 0 | skin:TUI | `kMixerMuteVisual + 1` |
+| 789 | Mixer Mute Visual Osc C | native | 0 | skin:TUI | `kMixerMuteVisual + 2` |
+| 790 | Mixer Mute Visual Osc D | native | 0 | skin:TUI | `kMixerMuteVisual + 3` |
+| 791 | Mixer Mute Visual Noise | native | 0 | skin:TUI | `kMixerMuteVisual + 4` |
+| 792 | Mixer Mute Visual Filter 1 | native | 0 | skin:TUI | `kMixerMuteVisual + 5` |
+| 793 | Mixer Mute Visual Filter 2 | native | 0 | skin:TUI | `kMixerMuteVisual + 6` |
+| 794 | Mixer Mute Visual Bus 1 | native | 0 | skin:TUI | `kMixerMuteVisual + 7` |
+| 795 | Mixer Mute Visual Bus 2 | native | 0 | skin:TUI | `kMixerMuteVisual + 8` |
+| 796 | Mixer Mute Visual Master | native | 0 | skin:TUI | `kMixerMuteVisual + 9` |
+| 797 | Source | native | 0 | skin:TUI | `kModBoardControl` |
+| 798 | All Sources | native | 0 | skin:TUI | `kModBoardControl + 1` |
+| 799 | Gate | native | 0 | skin:TUI | `kModBoardControl + 2` |
+| 800 | Choice | native | 0 | skin:common | `kModBoardControl + 3` |
+| 801 | Choice | native | 0 | skin:common | `kModBoardControl + 4` |
+| 802 | Choice | native | 0 | skin:common | `kModBoardControl + 5` |
+| 803 | Choice | native | 0 | skin:common | `kModBoardControl + 6` |
+| 804 | Choice | native | 0 | skin:common | `kModBoardControl + 7` |
+| 805 | Choice | native | 0 | skin:common | `kModBoardControl + 8` |
+| 806 | Choice | native | 0 | skin:common | `kModBoardControl + 9` |
+| 807 | Previous | native | 0 | skin:common | `kModBoardControl + 11` |
+| 808 | Next | native | 0 | skin:common | `kModBoardControl + 12` |
+| 809 | Groups | native | 0 | skin:common | `kModBoardControl + 13` |
+| 810 | Select | native | 0 | skin:common | `kModBoardControl + 15` |
+| 811 | Visible | native | 0 | skin:common | `kModBoardControl + 16` |
+| 812 | Visible | native | 0 | skin:common | `kModBoardControl + 17` |
+| 813 | Visible | native | 0 | skin:common | `kModBoardControl + 18` |
+| 814 | Visible | native | 0 | skin:common | `kModBoardControl + 19` |
+| 815 | Visible | native | 0 | skin:common | `kModBoardControl + 20` |
+| 816 | Visible | native | 0 | skin:common | `kModBoardControl + 21` |
+| 817 | Visible | native | 0 | skin:common | `kModBoardControl + 22` |
+| 818 | Mixer Peak L 1 | native | 0 | skin:TUI | `kMixerStereoBase` |
+| 819 | Mixer Peak L 2 | native | 0 | skin:TUI | `kMixerStereoBase + 1` |
+| 820 | Mixer Peak L 3 | native | 0 | skin:TUI | `kMixerStereoBase + 2` |
+| 821 | Mixer Peak L 4 | native | 0 | skin:TUI | `kMixerStereoBase + 3` |
+| 822 | Mixer Peak L 5 | native | 0 | skin:TUI | `kMixerStereoBase + 4` |
+| 823 | Mixer Peak L 6 | native | 0 | skin:TUI | `kMixerStereoBase + 5` |
+| 824 | Mixer Peak L 7 | native | 0 | skin:TUI | `kMixerStereoBase + 6` |
+| 825 | Mixer Peak L 8 | native | 0 | skin:TUI | `kMixerStereoBase + 7` |
+| 826 | Mixer Peak L 9 | native | 0 | skin:TUI | `kMixerStereoBase + 8` |
+| 827 | Mixer Peak L 10 | native | 0 | skin:TUI | `kMixerStereoBase + 9` |
+| 828 | Mixer Peak R 1 | native | 0 | skin:TUI | `kMixerStereoBase + 10` |
+| 829 | Mixer Peak R 2 | native | 0 | skin:TUI | `kMixerStereoBase + 11` |
+| 830 | Mixer Peak R 3 | native | 0 | skin:TUI | `kMixerStereoBase + 12` |
+| 831 | Mixer Peak R 4 | native | 0 | skin:TUI | `kMixerStereoBase + 13` |
+| 832 | Mixer Peak R 5 | native | 0 | skin:TUI | `kMixerStereoBase + 14` |
+| 833 | Mixer Peak R 6 | native | 0 | skin:TUI | `kMixerStereoBase + 15` |
+| 834 | Mixer Peak R 7 | native | 0 | skin:TUI | `kMixerStereoBase + 16` |
+| 835 | Mixer Peak R 8 | native | 0 | skin:TUI | `kMixerStereoBase + 17` |
+| 836 | Mixer Peak R 9 | native | 0 | skin:TUI | `kMixerStereoBase + 18` |
+| 837 | Mixer Peak R 10 | native | 0 | skin:TUI | `kMixerStereoBase + 19` |
+| 838 | Mixer Hold L 1 | native | 0 | skin:TUI | `kMixerStereoBase + 20` |
+| 839 | Mixer Hold L 2 | native | 0 | skin:TUI | `kMixerStereoBase + 21` |
+| 840 | Mixer Hold L 3 | native | 0 | skin:TUI | `kMixerStereoBase + 22` |
+| 841 | Mixer Hold L 4 | native | 0 | skin:TUI | `kMixerStereoBase + 23` |
+| 842 | Mixer Hold L 5 | native | 0 | skin:TUI | `kMixerStereoBase + 24` |
+| 843 | Mixer Hold L 6 | native | 0 | skin:TUI | `kMixerStereoBase + 25` |
+| 844 | Mixer Hold L 7 | native | 0 | skin:TUI | `kMixerStereoBase + 26` |
+| 845 | Mixer Hold L 8 | native | 0 | skin:TUI | `kMixerStereoBase + 27` |
+| 846 | Mixer Hold L 9 | native | 0 | skin:TUI | `kMixerStereoBase + 28` |
+| 847 | Mixer Hold L 10 | native | 0 | skin:TUI | `kMixerStereoBase + 29` |
+| 848 | Mixer Hold R 1 | native | 0 | skin:TUI | `kMixerStereoBase + 30` |
+| 849 | Mixer Hold R 2 | native | 0 | skin:TUI | `kMixerStereoBase + 31` |
+| 850 | Mixer Hold R 3 | native | 0 | skin:TUI | `kMixerStereoBase + 32` |
+| 851 | Mixer Hold R 4 | native | 0 | skin:TUI | `kMixerStereoBase + 33` |
+| 852 | Mixer Hold R 5 | native | 0 | skin:TUI | `kMixerStereoBase + 34` |
+| 853 | Mixer Hold R 6 | native | 0 | skin:TUI | `kMixerStereoBase + 35` |
+| 854 | Mixer Hold R 7 | native | 0 | skin:TUI | `kMixerStereoBase + 36` |
+| 855 | Mixer Hold R 8 | native | 0 | skin:TUI | `kMixerStereoBase + 37` |
+| 856 | Mixer Hold R 9 | native | 0 | skin:TUI | `kMixerStereoBase + 38` |
+| 857 | Mixer Hold R 10 | native | 0 | skin:TUI | `kMixerStereoBase + 39` |
+| 858 | Mixer Clip L 1 | native | 0 | skin:TUI | `kMixerStereoBase + 40` |
+| 859 | Mixer Clip L 2 | native | 0 | skin:TUI | `kMixerStereoBase + 41` |
+| 860 | Mixer Clip L 3 | native | 0 | skin:TUI | `kMixerStereoBase + 42` |
+| 861 | Mixer Clip L 4 | native | 0 | skin:TUI | `kMixerStereoBase + 43` |
+| 862 | Mixer Clip L 5 | native | 0 | skin:TUI | `kMixerStereoBase + 44` |
+| 863 | Mixer Clip L 6 | native | 0 | skin:TUI | `kMixerStereoBase + 45` |
+| 864 | Mixer Clip L 7 | native | 0 | skin:TUI | `kMixerStereoBase + 46` |
+| 865 | Mixer Clip L 8 | native | 0 | skin:TUI | `kMixerStereoBase + 47` |
+| 866 | Mixer Clip L 9 | native | 0 | skin:TUI | `kMixerStereoBase + 48` |
+| 867 | Mixer Clip L 10 | native | 0 | skin:TUI | `kMixerStereoBase + 49` |
+| 868 | Mixer Clip R 1 | native | 0 | skin:TUI | `kMixerStereoBase + 50` |
+| 869 | Mixer Clip R 2 | native | 0 | skin:TUI | `kMixerStereoBase + 51` |
+| 870 | Mixer Clip R 3 | native | 0 | skin:TUI | `kMixerStereoBase + 52` |
+| 871 | Mixer Clip R 4 | native | 0 | skin:TUI | `kMixerStereoBase + 53` |
+| 872 | Mixer Clip R 5 | native | 0 | skin:TUI | `kMixerStereoBase + 54` |
+| 873 | Mixer Clip R 6 | native | 0 | skin:TUI | `kMixerStereoBase + 55` |
+| 874 | Mixer Clip R 7 | native | 0 | skin:TUI | `kMixerStereoBase + 56` |
+| 875 | Mixer Clip R 8 | native | 0 | skin:TUI | `kMixerStereoBase + 57` |
+| 876 | Mixer Clip R 9 | native | 0 | skin:TUI | `kMixerStereoBase + 58` |
+| 877 | Mixer Clip R 10 | native | 0 | skin:TUI | `kMixerStereoBase + 59` |
+| 878 | Scale Root Input | native | 0 | skin:TUI | `kMasterScaleInput` |
+| 879 | Filter chain | native | 0 | skin:TUI,filter | `kFilterChainMenu` |
+| 880 | Filter chain | native | 0 | skin:TUI,filter | `kFilterChainMenu + 1` |
+| 881 | Filter chain | native | 0 | skin:TUI,filter | `kFilterChainMenu + 2` |
+| 882 | FX Editor Power | native | 0 | skin:fx | `kFxEditorPower` |
+| 883 | LFO Targets | native | 0 | skin:TUI | `kLfoTargetsAction` |
+| 884 | FX Band 1 State | native | 0 | skin:fx | `kFxBandLanes` |
+| 885 | FX Band 1 Range | native | 0 | skin:fx | `kFxBandLanes + 1` |
+| 886 | FX Band 1 Info | native | 0 | skin:fx | `kFxBandLanes + 2` |
+| 887 | FX Band 1 Count | native | 0 | skin:fx | `kFxBandLanes + 3` |
+| 888 | FX Band 1 Open | native | 0 | skin:fx | `kFxBandLanes + 4` |
+| 889 | FX Band 1 Add | native | 0 | skin:fx | `kFxBandLanes + 5` |
+| 890 | FX Band 1 Add Available | native | 0 | skin:fx | `kFxBandLanes + 6` |
+| 891 | FX Band 1 Select 1 | native | 0 | skin:fx | `kFxBandLanes + 7` |
+| 892 | FX Band 1 Select 2 | native | 0 | skin:fx | `kFxBandLanes + 8` |
+| 893 | FX Band 1 Select 3 | native | 0 | skin:fx | `kFxBandLanes + 9` |
+| 894 | FX Band 1 Select 4 | native | 0 | skin:fx | `kFxBandLanes + 10` |
+| 895 | FX Band 1 Select 5 | native | 0 | skin:fx | `kFxBandLanes + 11` |
+| 896 | FX Band 1 Select 6 | native | 0 | skin:fx | `kFxBandLanes + 12` |
+| 897 | FX Band 1 Select 7 | native | 0 | skin:fx | `kFxBandLanes + 13` |
+| 898 | FX Band 1 Select 8 | native | 0 | skin:fx | `kFxBandLanes + 14` |
+| 899 | FX Band 1 Power 1 | native | 0 | skin:fx | `kFxBandLanes + 15` |
+| 900 | FX Band 1 Power 2 | native | 0 | skin:fx | `kFxBandLanes + 16` |
+| 901 | FX Band 1 Power 3 | native | 0 | skin:fx | `kFxBandLanes + 17` |
+| 902 | FX Band 1 Power 4 | native | 0 | skin:fx | `kFxBandLanes + 18` |
+| 903 | FX Band 1 Power 5 | native | 0 | skin:fx | `kFxBandLanes + 19` |
+| 904 | FX Band 1 Power 6 | native | 0 | skin:fx | `kFxBandLanes + 20` |
+| 905 | FX Band 1 Power 7 | native | 0 | skin:fx | `kFxBandLanes + 21` |
+| 906 | FX Band 1 Power 8 | native | 0 | skin:fx | `kFxBandLanes + 22` |
+| 907 | FX Band 2 State | native | 0 | skin:fx | `kFxBandLanes + 23` |
+| 908 | FX Band 2 Range | native | 0 | skin:fx | `kFxBandLanes + 24` |
+| 909 | FX Band 2 Info | native | 0 | skin:fx | `kFxBandLanes + 25` |
+| 910 | FX Band 2 Count | native | 0 | skin:fx | `kFxBandLanes + 26` |
+| 911 | FX Band 2 Open | native | 0 | skin:fx | `kFxBandLanes + 27` |
+| 912 | FX Band 2 Add | native | 0 | skin:fx | `kFxBandLanes + 28` |
+| 913 | FX Band 2 Add Available | native | 0 | skin:fx | `kFxBandLanes + 29` |
+| 914 | FX Band 2 Select 1 | native | 0 | skin:fx | `kFxBandLanes + 30` |
+| 915 | FX Band 2 Select 2 | native | 0 | skin:fx | `kFxBandLanes + 31` |
+| 916 | FX Band 2 Select 3 | native | 0 | skin:fx | `kFxBandLanes + 32` |
+| 917 | FX Band 2 Select 4 | native | 0 | skin:fx | `kFxBandLanes + 33` |
+| 918 | FX Band 2 Select 5 | native | 0 | skin:fx | `kFxBandLanes + 34` |
+| 919 | FX Band 2 Select 6 | native | 0 | skin:fx | `kFxBandLanes + 35` |
+| 920 | FX Band 2 Select 7 | native | 0 | skin:fx | `kFxBandLanes + 36` |
+| 921 | FX Band 2 Select 8 | native | 0 | skin:fx | `kFxBandLanes + 37` |
+| 922 | FX Band 2 Power 1 | native | 0 | skin:fx | `kFxBandLanes + 38` |
+| 923 | FX Band 2 Power 2 | native | 0 | skin:fx | `kFxBandLanes + 39` |
+| 924 | FX Band 2 Power 3 | native | 0 | skin:fx | `kFxBandLanes + 40` |
+| 925 | FX Band 2 Power 4 | native | 0 | skin:fx | `kFxBandLanes + 41` |
+| 926 | FX Band 2 Power 5 | native | 0 | skin:fx | `kFxBandLanes + 42` |
+| 927 | FX Band 2 Power 6 | native | 0 | skin:fx | `kFxBandLanes + 43` |
+| 928 | FX Band 2 Power 7 | native | 0 | skin:fx | `kFxBandLanes + 44` |
+| 929 | FX Band 2 Power 8 | native | 0 | skin:fx | `kFxBandLanes + 45` |
+| 930 | FX Band 3 State | native | 0 | skin:fx | `kFxBandLanes + 46` |
+| 931 | FX Band 3 Range | native | 0 | skin:fx | `kFxBandLanes + 47` |
+| 932 | FX Band 3 Info | native | 0 | skin:fx | `kFxBandLanes + 48` |
+| 933 | FX Band 3 Count | native | 0 | skin:fx | `kFxBandLanes + 49` |
+| 934 | FX Band 3 Open | native | 0 | skin:fx | `kFxBandLanes + 50` |
+| 935 | FX Band 3 Add | native | 0 | skin:fx | `kFxBandLanes + 51` |
+| 936 | FX Band 3 Add Available | native | 0 | skin:fx | `kFxBandLanes + 52` |
+| 937 | FX Band 3 Select 1 | native | 0 | skin:fx | `kFxBandLanes + 53` |
+| 938 | FX Band 3 Select 2 | native | 0 | skin:fx | `kFxBandLanes + 54` |
+| 939 | FX Band 3 Select 3 | native | 0 | skin:fx | `kFxBandLanes + 55` |
+| 940 | FX Band 3 Select 4 | native | 0 | skin:fx | `kFxBandLanes + 56` |
+| 941 | FX Band 3 Select 5 | native | 0 | skin:fx | `kFxBandLanes + 57` |
+| 942 | FX Band 3 Select 6 | native | 0 | skin:fx | `kFxBandLanes + 58` |
+| 943 | FX Band 3 Select 7 | native | 0 | skin:fx | `kFxBandLanes + 59` |
+| 944 | FX Band 3 Select 8 | native | 0 | skin:fx | `kFxBandLanes + 60` |
+| 945 | FX Band 3 Power 1 | native | 0 | skin:fx | `kFxBandLanes + 61` |
+| 946 | FX Band 3 Power 2 | native | 0 | skin:fx | `kFxBandLanes + 62` |
+| 947 | FX Band 3 Power 3 | native | 0 | skin:fx | `kFxBandLanes + 63` |
+| 948 | FX Band 3 Power 4 | native | 0 | skin:fx | `kFxBandLanes + 64` |
+| 949 | FX Band 3 Power 5 | native | 0 | skin:fx | `kFxBandLanes + 65` |
+| 950 | FX Band 3 Power 6 | native | 0 | skin:fx | `kFxBandLanes + 66` |
+| 951 | FX Band 3 Power 7 | native | 0 | skin:fx | `kFxBandLanes + 67` |
+| 952 | FX Band 3 Power 8 | native | 0 | skin:fx | `kFxBandLanes + 68` |
+| 953 | LFO Choice View | native | 0 | skin:lfo | `kLfoPick` |
+| 954 | LFO Point Source | native | 0 | skin:TUI,lfo | `kLfoPick + 1` |
+| 955 | LFO Add Source | native | 0 | skin:TUI,lfo | `kLfoPick + 2` |
+| 956 | LFO Add Target | native | 0 | skin:lfo | `kLfoPick + 4` |
+| 957 | Mod Text 2 | native | 0 | skin:TUI | `kNativeText + 1` |
+| 958 | Mod Text 3 | native | 0 | skin:TUI | `kNativeText + 2` |
+| 959 | Mod Text 4 | native | 0 | skin:TUI | `kNativeText + 3` |
+| 960 | Mod Text 5 | native | 0 | skin:TUI | `kNativeText + 4` |
+| 961 | Snap Note C | native | 0 | skin:osc | `kNoteMask` |
+| 962 | Snap Note C# | native | 0 | skin:osc | `kNoteMask + 1` |
+| 963 | Snap Note D | native | 0 | skin:osc | `kNoteMask + 2` |
+| 964 | Snap Note D# | native | 0 | skin:osc | `kNoteMask + 3` |
+| 965 | Snap Note E | native | 0 | skin:osc | `kNoteMask + 4` |
+| 966 | Snap Note F | native | 0 | skin:osc | `kNoteMask + 5` |
+| 967 | Snap Note F# | native | 0 | skin:osc | `kNoteMask + 6` |
+| 968 | Snap Note G | native | 0 | skin:osc | `kNoteMask + 7` |
+| 969 | Snap Note G# | native | 0 | skin:osc | `kNoteMask + 8` |
+| 970 | Snap Note A | native | 0 | skin:osc | `kNoteMask + 9` |
+| 971 | Snap Note A# | native | 0 | skin:osc | `kNoteMask + 10` |
+| 972 | Snap Note B | native | 0 | skin:osc | `kNoteMask + 11` |
+| 973 | Snap Notes | native | 0 | skin:osc | `kNoteMask + 12` |
+| 974 | Macro Text 1 | native | 0 | skin:TUI | `kMacroText` |
+| 975 | Macro Text 2 | native | 0 | skin:TUI | `kMacroText + 1` |
+| 976 | Macro Text 3 | native | 0 | skin:TUI | `kMacroText + 2` |
+| 977 | Macro Text 4 | native | 0 | skin:TUI | `kMacroText + 3` |
+| 978 | Macro Text 5 | native | 0 | skin:TUI | `kMacroText + 4` |
+| 979 | Macro Text 6 | native | 0 | skin:TUI | `kMacroText + 5` |
+| 980 | Macro Text 7 | native | 0 | skin:TUI | `kMacroText + 6` |
+| 981 | Macro Text 8 | native | 0 | skin:TUI | `kMacroText + 7` |
+| 982 | Macro Subpage | native | 0 | skin:TUI | `kMacroSubpage` |
+| 983 | Mod Text 6 | native | 0 | skin:common | `kDrawText` |
+| 984 | Mod Text 7 | native | 0 | skin:common | `kDrawText + 1` |
+| 985 | Mod Text 8 | native | 0 | skin:common | `kDrawText + 2` |
+| 986 | Mod Text 9 | native | 0 | skin:lfo | `kDrawText + 3` |
+| 987 | Mod Text 10 | native | 0 | skin:lfo | `kDrawText + 4` |
+| 988 | Mod Text 11 | native | 0 | skin:lfo | `kDrawText + 5` |
+| 989 | Mod Text 12 | native | 0 | skin:lfo | `kDrawText + 6` |
+| 990 | Mod Text 13 | native | 0 | skin:lfo | `kDrawText + 7` |
+| 991 | Mod Text 14 | native | 0 | skin:lfo | `kDrawText + 8` |
+| 992 | Mod Text 15 | native | 0 | skin:lfo | `kDrawText + 9` |
+| 993 | Mod Text 16 | native | 0 | skin:lfo | `kDrawText + 10` |
+| 994 | Mod Text 17 | native | 0 | skin:osc | `kDrawText + 11` |
+| 995 | Mod Text 18 | native | 0 | skin:osc | `kDrawText + 12` |
+| 996 | Mod Text 19 | native | 0 | skin:osc | `kDrawText + 13` |
+| 997 | Mod Text 20 | native | 0 | skin:osc | `kDrawText + 14` |
+| 998 | Mod Text 21 | native | 0 | skin:osc | `kDrawText + 15` |
+| 999 | Mod Text 22 | native | 0 | skin:osc | `kDrawText + 16` |
+| 1000 | Mod Text 23 | native | 0 | skin:osc | `kDrawText + 17` |
+| 1001 | Mod Text 24 | native | 0 | skin:osc | `kDrawText + 18` |
+| 1002 | Mod Text 25 | native | 0 | skin:osc | `kDrawText + 19` |
+| 1003 | Mod Text 26 | native | 0 | skin:TUI | `kDrawText + 20` |
+| 1004 | Mod Text 27 | native | 0 | skin:TUI | `kDrawText + 21` |
+| 1005 | Mod Text 28 | native | 0 | skin:TUI | `kDrawText + 22` |
+| 1006 | Mod Text 30 | native | 0 | skin:env | `kDrawText + 24` |
+| 1007 | Mod Text 31 | native | 0 | skin:env | `kDrawText + 25` |
+| 1008 | Mod Text 32 | native | 0 | skin:env | `kDrawText + 26` |
+| 1009 | Mod Text 33 | native | 0 | skin:env | `kDrawText + 27` |
+| 1010 | Mod Text 34 | native | 0 | skin:filter | `kDrawText + 28` |
+| 1011 | Mod Text 35 | native | 0 | skin:filter | `kDrawText + 29` |
+| 1012 | Mod Text 36 | native | 0 | skin:filter | `kDrawText + 30` |
+| 1013 | Mod Text 37 | native | 0 | skin:filter | `kDrawText + 31` |
+| 1014 | Mod Text 38 | native | 0 | skin:filter | `kDrawText + 32` |
+| 1015 | Mod Text 39 | native | 0 | skin:filter | `kDrawText + 33` |
+| 1016 | Mod Text 40 | native | 0 | skin:filter | `kDrawText + 34` |
+| 1017 | Mod Text 41 | native | 0 | skin:filter | `kDrawText + 35` |
+| 1018 | Mod Text 42 | native | 0 | skin:filter | `kDrawText + 36` |
+| 1019 | Mod Text 43 | native | 0 | skin:filter | `kDrawText + 37` |
+| 1020 | Mod Text 44 | native | 0 | skin:TUI | `kDrawText + 38` |
+| 1021 | Mod Text 45 | native | 0 | skin:TUI | `kDrawText + 39` |
+| 1022 | Mod Text 46 | native | 0 | skin:TUI | `kDrawText + 40` |
+| 1023 | Mod Text 47 | native | 0 | skin:TUI | `kDrawText + 41` |
+| 1024 | Mod Text 48 | native | 0 | skin:TUI | `kDrawText + 42` |
+| 1025 | Mod Text 49 | native | 0 | skin:TUI | `kDrawText + 43` |
+| 1026 | Mod Text 50 | native | 0 | skin:TUI | `kDrawText + 44` |
+| 1027 | Mod Text 51 | native | 0 | skin:TUI | `kDrawText + 45` |
+| 1028 | Mod Text 52 | native | 0 | skin:TUI | `kDrawText + 46` |
+| 1029 | Mod Text 53 | native | 0 | skin:TUI | `kDrawText + 47` |
+| 1030 | Mod Text 54 | native | 0 | skin:TUI | `kDrawText + 48` |
+| 1031 | Mod Text 55 | native | 0 | skin:TUI | `kDrawText + 49` |
+| 1032 | Mod Text 56 | native | 0 | skin:TUI | `kDrawText + 50` |
+| 1033 | Mod Text 57 | native | 0 | skin:TUI | `kDrawText + 51` |
+| 1034 | TextEdit Context | native | 0 | skin:TUI,common,lfo | `kTextEditContext` |
+| 1035 | TextEdit Key | native | 0 | skin:common | `kTextEditContext + 1` |
+| 1036 | TextEdit Text | native | 0 | skin:common | `kTextEditContext + 2` |
+| 1037 | Text Present 1 | native | 0 | skin:common | `kTextGate` |
+| 1038 | Text Present 2 | native | 0 | skin:osc | `kTextGate + 1` |
+| 1039 | Play List | native | 0 | skin:TUI | `kPlayList` |
+| 1040 | Select | native | 0 | skin:TUI,common | `kChoiceListOpen` |
+| 1041 | Choice List 0 | native | 0 | skin:TUI | `kChoiceList` |
+| 1042 | Choice List 1 | native | 0 | skin:TUI | `kChoiceList + 1` |
+| 1043 | Choice List 2 | native | 0 | skin:TUI | `kChoiceList + 2` |
+| 1044 | Choice List 3 | native | 0 | skin:TUI | `kChoiceList + 3` |
+| 1045 | Choice List 4 | native | 0 | skin:TUI | `kChoiceList + 4` |
+| 1046 | Choice List 5 | native | 0 | skin:TUI | `kChoiceList + 5` |
+| 1047 | Choice List 6 | native | 0 | skin:TUI | `kChoiceList + 6` |
+| 1048 | Choice List 7 | native | 0 | skin:TUI | `kChoiceList + 7` |
+| 1049 | Choice List 8 | native | 0 | skin:TUI | `kChoiceList + 8` |
+| 1050 | Choice List 9 | native | 0 | skin:TUI | `kChoiceList + 9` |
+| 1051 | Choice List 10 | native | 0 | skin:TUI | `kChoiceList + 10` |
+| 1052 | Choice List 11 | native | 0 | skin:TUI | `kChoiceList + 11` |
+| 1053 | Choice List 12 | native | 0 | skin:TUI | `kChoiceList + 12` |
+| 1054 | Choice List 13 | native | 0 | skin:TUI | `kChoiceList + 13` |
+| 1055 | Choice List 14 | native | 0 | skin:TUI | `kChoiceList + 14` |
+| 1056 | Choice List 15 | native | 0 | skin:TUI | `kChoiceList + 15` |
+| 1057 | Choice List 16 | native | 0 | skin:TUI | `kChoiceList + 16` |
+| 1058 | Choice List 17 | native | 0 | skin:TUI | `kChoiceList + 17` |
+| 1059 | Choice List 18 | native | 0 | skin:filter | `kChoiceList + 18` |
+| 1060 | Choice List 19 | native | 0 | skin:filter | `kChoiceList + 19` |
+| 1061 | Choice List 39 | native | 0 | skin:TUI | `kChoiceList + 39` |
+| 1062 | Choice List 40 | native | 0 | skin:TUI | `kChoiceList + 40` |
+| 1063 | Choice List 41 | native | 0 | skin:TUI | `kChoiceList + 41` |
+| 1064 | Choice List 42 | native | 0 | skin:osc | `kChoiceList + 42` |
+| 1065 | Choice List 43 | native | 0 | skin:osc | `kChoiceList + 43` |
+| 1066 | Choice List 44 | native | 0 | skin:lfo | `kChoiceList + 44` |
+| 1067 | Choice List 45 | native | 0 | skin:lfo | `kChoiceList + 45` |
+| 1068 | Choice List 46 | native | 0 | skin:osc | `kChoiceList + 46` |
+| 1069 | Choice List 47 | native | 0 | skin:osc | `kChoiceList + 47` |
+| 1070 | Choice List 48 | native | 0 | skin:osc | `kChoiceList + 48` |
+| 1071 | Choice List 49 | native | 0 | skin:osc | `kChoiceList + 49` |
+| 1072 | Choice List 50 | native | 0 | skin:osc | `kChoiceList + 50` |
+| 1073 | Choice List 51 | native | 0 | skin:osc | `kChoiceList + 51` |
+| 1074 | Choice List 52 | native | 0 | skin:osc | `kChoiceList + 52` |
+| 1075 | Choice List 54 | native | 0 | skin:osc | `kChoiceList + 54` |
+| 1076 | Choice List 55 | native | 0 | skin:lfo | `kChoiceList + 55` |
+| 1077 | Choice List 56 | native | 0 | skin:lfo | `kChoiceList + 56` |
+| 1078 | Choice List 58 | native | 0 | skin:lfo | `kChoiceList + 58` |
+| 1079 | List Row Arrow 1 | native | 0 | skin:common | `kListState` |
+| 1080 | List Row Arrow 2 | native | 0 | skin:common | `kListState + 1` |
+| 1081 | List Row Arrow 3 | native | 0 | skin:common | `kListState + 2` |
+| 1082 | List Row Arrow 4 | native | 0 | skin:common | `kListState + 3` |
+| 1083 | List Row Arrow 5 | native | 0 | skin:common | `kListState + 4` |
+| 1084 | List Row Arrow 6 | native | 0 | skin:common | `kListState + 5` |
+| 1085 | List Row Arrow 7 | native | 0 | skin:common | `kListState + 6` |
+| 1086 | List Deeper Level | native | 0 | skin:common | `kListState + 7` |
+| 1087 | List Has Previous | native | 0 | skin:common | `kListState + 8` |
+| 1088 | List Has Next | native | 0 | skin:common | `kListState + 9` |
+| 1089 | Choice List 94 | native | 0 | skin:osc | `kChoiceListTail` |
+| 1090 | Choice List 95 | native | 0 | skin:osc | `kChoiceListTail + 1` |
+| 1091 | Choice List 97 | native | 0 | skin:osc | `kChoiceListTail + 3` |
+| 1092 | Choice List 98 | native | 0 | skin:osc | `kChoiceListTail + 4` |
+| 1093 | Choice List 99 | native | 0 | skin:lfo | `kChoiceListTail + 5` |
+| 1094 | Choice List 100 | native | 0 | skin:lfo | `kChoiceListTail + 6` |
+| 1095 | Choice List 101 | native | 0 | skin:lfo | `kChoiceListTail + 7` |
+| 1096 | Choice List 102 | native | 0 | skin:lfo | `kChoiceListTail + 8` |
+| 1097 | Choice List 103 | native | 0 | skin:lfo | `kChoiceListTail + 9` |
+| 1098 | Choice List 104 | native | 0 | skin:lfo | `kChoiceListTail + 10` |
+| 1099 | Choice List 105 | native | 0 | skin:filter | `kChoiceListTail + 11` |
+| 1100 | Choice List 106 | native | 0 | skin:filter | `kChoiceListTail + 12` |
+| 1101 | Choice List 107 | native | 0 | skin:filter | `kChoiceListTail + 13` |
+| 1102 | Choice List 108 | native | 0 | skin:fx | `kChoiceListTail + 14` |
+| 1103 | Choice List 109 | native | 0 | skin:fx | `kChoiceListTail + 15` |
+| 1104 | Choice List 110 | native | 0 | skin:fx | `kChoiceListTail + 16` |
+| 1105 | Choice List 111 | native | 0 | skin:fx | `kChoiceListTail + 17` |
+| 1106 | Choice List 112 | native | 0 | skin:fx | `kChoiceListTail + 18` |
+| 1107 | Choice List 113 | native | 0 | skin:fx | `kChoiceListTail + 19` |
+| 1108 | Choice List 114 | native | 0 | skin:osc | `kChoiceListTail + 20` |
+| 1109 | List Row Current 1 | native | 0 | skin:common | `kListCurrent` |
+| 1110 | List Row Current 2 | native | 0 | skin:common | `kListCurrent + 1` |
+| 1111 | List Row Current 3 | native | 0 | skin:common | `kListCurrent + 2` |
+| 1112 | List Row Current 4 | native | 0 | skin:common | `kListCurrent + 3` |
+| 1113 | List Row Current 5 | native | 0 | skin:common | `kListCurrent + 4` |
+| 1114 | List Row Current 6 | native | 0 | skin:common | `kListCurrent + 5` |
+| 1115 | List Row Current 7 | native | 0 | skin:common | `kListCurrent + 6` |
+| 1116 | List Row Current 8 | native | 0 | skin:common | `kListMore` |
+| 1117 | List Row Current 9 | native | 0 | skin:common | `kListMore + 1` |
+| 1118 | List Row Arrow 8 | native | 0 | skin:common | `kListMore + 2` |
+| 1119 | List Row Arrow 9 | native | 0 | skin:common | `kListMore + 3` |
+| 1120 | Choice | native | 0 | skin:common | `kModBoardMore` |
+| 1121 | Choice | native | 0 | skin:common | `kModBoardMore + 1` |
+| 1122 | Visible | native | 0 | skin:common | `kModBoardMore + 2` |
+| 1123 | Visible | native | 0 | skin:common | `kModBoardMore + 3` |
+| 1124 | Choice | native | 0 | skin:common | `kModBoardMore + 4` |
+| 1125 | Visible | native | 0 | skin:common | `kModBoardMore + 5` |
+| 1126 | List Row Current 10 | native | 0 | skin:common | `kListLate` |
+| 1127 | List Row Arrow 10 | native | 0 | skin:common | `kListLate + 1` |
+| 1128 | OSC Detail Menu | native | 0 | skin:osc | `kOscDetailExtraMenus + 1` |
+| 1129 | OSC Detail Menu | native | 0 | skin:osc | `kOscDetailExtraMenus + 2` |
+| 1130 | OSC Detail Menu | native | 0 | skin:osc | `kOscDetailExtraMenus + 3` |
+| 1131 | OSC Detail Menu | native | 0 | skin:osc | `kOscDetailExtraMenus + 4` |
+| 1132 | Choice List 116 | native | 0 | skin:osc | `kChoiceListLate + 1` |
+| 1133 | Choice List 117 | native | 0 | skin:osc | `kChoiceListLate + 2` |
+| 1134 | Choice List 118 | native | 0 | skin:osc | `kChoiceListLate + 3` |
+| 1135 | Choice List 119 | native | 0 | skin:osc | `kChoiceListLate + 4` |
+| 1136 |  | native | 0 | skin:TUI | `kModLive` |
+| 1137 |  | native | 0 | skin:TUI | `kModLive + 1` |
+| 1138 |  | native | 0 | skin:TUI | `kModLive + 2` |
+| 1139 |  | native | 0 | skin:TUI | `kModLive + 3` |
+| 1140 |  | native | 0 | skin:TUI | `kModLive + 4` |
+| 1141 |  | native | 0 | skin:TUI | `kModLive + 5` |
+| 1142 |  | native | 0 | skin:TUI | `kModLive + 6` |
+| 1143 | RETRIG | native | 0 | skin:TUI | `kPlayLfoRetrig` |
+| 1144 | Curve Edit | native | 1 | plugin:content undo revision | `kContentUndoRev` |
+| 1145 |  | native | 0 | skin:fx | `kFxCpu` |
+| 1146 |  | native | 0 | skin:fx | `kFxCpu + 1` |
+| 1147 |  | native | 0 | skin:fx | `kFxCpu + 2` |
+| 1148 |  | native | 0 | skin:fx | `kFxCpu + 3` |
+| 1149 |  | native | 0 | skin:fx | `kFxCpu + 4` |
+| 1150 |  | native | 0 | skin:fx | `kFxCpu + 5` |
+| 1151 |  | native | 0 | skin:fx | `kFxCpu + 6` |
+| 1152 |  | native | 0 | skin:fx | `kFxCpu + 7` |
+| 1153 |  | native | 0 | skin:fx | `kFxCpu + 8` |
+| 1154 |  | native | 0 | skin:TUI | `kOscWaveView` |
+| 1155 |  | native | 0 | skin:TUI | `kOscWaveViewShown` |
+| 1156 | List Close | native | 0 | skin:nativeListPanel (generated) | `kListClose` |
+| 1157 | List Title | native | 0 | skin:nativeListPanel (generated) | `kListTitle` |
+| 1158 | Text Present 3 | native | 0 | skin:TUI | `kTextGate + 2` |
+| 1159 | Text Present 4 | native | 0 | skin:osc | `kTextGate + 3` |
+| 1160 | Text Present 5 | native | 0 | skin:TUI | `kTextGate + 4` |
+| 1161 | Text Present 6 | native | 0 | skin:TUI | `kTextGate + 5` |
+| 1162 | Text Present 7 | native | 0 | skin:TUI | `kTextGate + 6` |
+| 1163 | Text Present 8 | native | 0 | skin:TUI | `kTextGate + 7` |
+| 1164 | Text Present 9 | native | 0 | skin:TUI | `kTextGate + 8` |
+| 1165 | Text Present 10 | native | 0 | skin:TUI | `kTextGate + 9` |
+| 1166 | Text Present 11 | native | 0 | skin:TUI | `kTextGate + 10` |
+| 1167 | Text Present 12 | native | 0 | skin:TUI | `kTextGate + 11` |
+| 1168 | Choice List 120 | native | 0 | skin:osc | `kChoiceListSetup` |
+| 1169 | Choice List 121 | native | 0 | skin:osc | `kChoiceListSetup + 1` |
+| 1170 | Choice List 122 | native | 0 | skin:osc | `kChoiceListSetup + 2` |
+| 1171 | Choice List 123 | native | 0 | skin:osc | `kChoiceListSetup + 3` |
+| 1172 | Choice List 124 | native | 0 | skin:osc | `kChoiceListSetup + 4` |
+| 1173 | Choice List 125 | native | 0 | skin:osc | `kChoiceListSetup + 5` |
+| 1174 | Choice List 126 | native | 0 | skin:osc | `kChoiceListSetup + 6` |
+| 1175 | Choice List 127 | native | 0 | skin:osc | `kChoiceListSetup + 7` |

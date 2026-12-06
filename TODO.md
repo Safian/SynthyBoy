@@ -32,8 +32,6 @@ Ezt a szakaszt a 0.9-es verziótól kell elővenni.
 - [ ] T-353 [DEVICE] Ellenőrizd a Setup maradék választóit az XL-en és a Setup teljes választómátrixát Key 61-en. A külön MAP, SLICE, GRAIN szerkesztők választói mindkét MPC-n ellenőrzendők. Kész, ha az aktuális érték megjelenik, a lista nyílik és a kiválasztott érték visszaolvasható.
   - megjegyzés: Az XL-en a Ratio mód, a Stack Intervals, az 1x/2x/3x, a Major és Custom Scale, valamint a Snap Note kiválasztása működött.
 
-- [ ] Az Oscillator Setup a régi OSC menünyitók átkötése után három használaton kívüli választóhelyet jelez a skin validátorban (47, 53, 96). Kész, ha a foglalt indexeket a táblázat név szerint jelöli, és a validátor a ténylegesen nyitható listákat ellenőrzi.
-
 - [ ] T-354 [DEVICE] Ellenőrizd az Oscillator Setup típusfüggő mezőinek hanghatását az [OSC review](.agents/REVIEW.md#osc-ad--options-és-detail-funkcióaudit) alapján. Kész, ha a látható mezők mérhetően hatnak, és célzott hangteszt lefedi a Step/Ratio és a fájlalapú KEY FOLD útvonalát.
   - megjegyzés:
 
