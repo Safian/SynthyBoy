@@ -2593,7 +2593,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "OscAbc5"
+          "value": "OscAbc6"
          },
          {
           "key": "Dial",
@@ -2624,6 +2624,42 @@
         "whenVisible": "Always",
         "boundsType": "Absolute",
         "bounds": "12 406 324 206",
+        "additionalInvalidatingHandles": [
+         "RangedEnabling/3/6/9/Parameter 427"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Unison Voices number",
+        "type": "oscNumber_196x40",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "OscAbc5"
+         },
+         {
+          "key": "Caption",
+          "value": "OscAbc5"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "76 560 196 40",
         "additionalInvalidatingHandles": [
          "RangedEnabling/3/6/9/Parameter 427"
         ]
@@ -12363,39 +12399,6 @@
         "whenVisible": "Always",
         "boundsType": "Absolute",
         "bounds": "178 122 130 24"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "number",
-        "type": "oscNumber_196x40",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Data"
-         },
-         {
-          "key": "Caption",
-          "value": "Data"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "64 154 196 40"
        }
       }
      ]

@@ -21,7 +21,7 @@ ROOT_LOAD_HANDLES = tuple(f"FromGesture/Parameter {_LOAD + i}" for i in range(3)
 VIEW_HANDLE, MASK_HANDLE = f"Parameter {_HANDLES['kOscSettingsView']}", f"Parameter {_HANDLES['kOscWarpLayout']}"
 
 # the settings view (kOscSettingsView) values and the ordinals of the OscAbc<N> aliases are read from shell-mpc/native_osc_controls.h (`osc::SettingsView`, `osc::AbcSetting`); the warp mask (kOscWarpLayout): bit 0 warp 1 applies, bit 1 warp 2
-_ABC = ("AbcUnisonDetail", "AbcUnisonCount", "AbcWarp1Type", "AbcWarp1Amount", "AbcWarp2Type", "AbcWarp2Amount", "AbcPosition", "AbcDensity", "AbcLength", "AbcOffset")
+_ABC = ("AbcUnisonDetail", "AbcUnisonCount", "AbcDetune", "AbcWarp1Type", "AbcWarp1Amount", "AbcWarp2Type", "AbcWarp2Amount", "AbcPosition", "AbcDensity", "AbcLength", "AbcOffset")
 _VIEW_NAMES = ("SettingsWavetable", "SettingsSample", "SettingsGranular", "SettingsSpectral", "SettingsMultisample", "SettingsSubType")
 _OSC = host_params.offsets(*(f"osc::{name}" for name in _VIEW_NAMES + _ABC))
 VIEWS = WAVETABLE, SAMPLE, GRANULAR, SPECTRAL, MULTISAMPLE, SUB = tuple(_OSC[f"osc::{name}"] for name in _VIEW_NAMES)
@@ -182,7 +182,8 @@ class OscAbcLayoutTests(unittest.TestCase):
         for view in (WAVETABLE, SAMPLE, SPECTRAL, MULTISAMPLE):
             for mask in range(4):
                 cells = self._blocks(view, mask)
-                self.assertEqual(cells[abc("AbcUnisonCount")], (uni, UNI))                                  # UNISON: DETUNE, BLEND, voice count
+                self.assertEqual(cells[abc("AbcDetune")], (uni, UNI))                                      # UNISON: DETUNE, BLEND
+                self.assertEqual(cells[abc("AbcUnisonCount")], ("oscNumber_196x40", (76, 560, 196, 40)))
                 self.assertEqual(cells[abc("AbcWarp1Type")], (warp, W1))                                  # WARP 1 panel with its type dropdown
                 self.assertEqual(cells[abc("AbcWarp2Type")], (warp, W2))                                 # WARP 2
                 self.assertEqual(cells[abc("AbcWarp1Amount")], (dials if mask & 1 else off, (W1[0] + 10, W1[1] + 88, 284 if mask & 1 else 142, 76)))
@@ -499,9 +500,11 @@ class OscAbcLayoutTests(unittest.TestCase):
             cb = _bounds(choice)
             self.assertLessEqual(cb[0] + cb[2], opener[0] + opener[2] - 28)
             self.assertEqual(choice["componentData"]["data"]["textStyle"]["justification"], "horizontallyCentred verticallyCentred")
-        voices = D["oscPanelUnison"]["componentsData"][-1]
+        voices = next(c for c in D["oscNativeAbcSettings"]["componentsData"] if c["componentData"]["name"] == "Unison Voices number")
         self.assertEqual(voices["componentData"]["type"], "oscNumber_196x40")
         self.assertEqual(voices["bounds"]["acceptsHWFocus"], "Yes")
+        self.assertIn({"key": "Data", "value": abc("AbcUnisonCount")}, voices["handle remapping"]["map"])
+        self.assertFalse(any(c["componentData"]["type"] == "oscNumber_196x40" for c in D["oscPanelUnison"]["componentsData"]))
         number = D["oscNumber_196x40"]
         self.assertTrue(any(action.get("additionalData") == "fx editor number menu" for action in number["actions"]))
         for header in ("oscHeaderNoise", "oscHeaderNoiseSample"):

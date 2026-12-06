@@ -25,6 +25,7 @@ python3 .agents/skills/mpc-open-screen/mpc-screen.py [--device xl] open "Osc A"
 - `status`: the plugin screen, the project selector, or an unknown screen (a screenshot is saved and its path printed).
 - `footer [N]`: what the six footer cells show and the plugin page; with N taps that cell if the screen shows a key or an arrow there. The footer is a sliding window: cell N is not always function key N.
 - `tap X Y --page VIEW`: taps one point of the 1280x800 picture, only while the plugin reports exactly the page VIEW and only inside the page body (y 110..735). `--page list` confirms the list panel from plugin status or the native SELECT drawer from the host image, including a dimmed drawer on the Key 61. It accepts any point (a row, the back arrow, the pager, or beside the drawer to end the list). Take the point from a photo first. `scripts/k61-list-probe.sh VIEW X Y PHOTO` opens one list, photographs it and closes it without choosing.
+- `tap X Y --page numeric` accepts taps after recognizing the XL native numeric keypad from its fixed digits. Take the digit and confirmation positions from a photo first.
 - `list`: every screen with its tab name, footer key and sub-tab.
 
 ## Rules

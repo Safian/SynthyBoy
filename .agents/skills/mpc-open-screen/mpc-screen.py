@@ -20,6 +20,7 @@
                                   plugin reports afterwards. Look at a photo of VIEW first and take the point from it; combine with --photo.
                                   --page list: the plugin's list panel is open (its status file says `list: open`); the point may be anywhere
                                   (a row, or beside the drawer to close it)
+    --page numeric confirms the XL numeric keypad; take digit and confirmation coordinates from a photo.
   mpc-screen.py list              every screen with its tab name, footer key and sub-tab
   --device k61|xl                 the device (default: MPC_DEVICE or k61); both profiles are checked on their device
 
@@ -78,6 +79,7 @@ PROFILES = {
         "host_main_ref": "host-main-ref.png",
         "edit_button": (1172, 770),
         "ref": "select-project-ref-xl.png",
+        "numeric_ref": "host-numeric-overlay-xl-ref.png",
         "touch": ("/tmp/xtouch", "xtouch-arm64"),   # the XL touch panel is turned 180 degrees against the Key 61: its own injector
         "drmgrab": "arm64/drmgrab",
         "pgrab": "pgrab-arm64",
@@ -243,6 +245,11 @@ done
     def on_missing_samples(self):
         """The host's "SAMPLE NOT FOUND" dialog while a project loads: its header is compared with host-sample-missing-ref.png."""
         return self._matches("host-sample-missing-ref.png", (70, 196, 470, 266))
+
+    def on_host_numeric_overlay(self):
+        """Recognize the XL numeric keypad from the fixed digit grid, independent of the value being edited."""
+        reference = self.profile.get("numeric_ref")
+        return bool(reference and self._matches(reference, (875, 42, 1205, 395), limit=2.0)[0])
 
     def on_host_choice_popup(self):
         """Recognize the native SELECT drawer after it hides the plugin view markers."""
@@ -561,6 +568,11 @@ def main(argv):
             list_state = dev.list_state()
             if list_state != "open" and (view or not dev.on_host_choice_popup()):
                 sys.exit("mpc-screen: no list panel on screen (the plugin says list: %s): nothing tapped" % list_state)
+            if not (0 <= x < 1280 and 0 <= y < 800):
+                sys.exit("mpc-screen: the point %d,%d is outside the screen: nothing tapped" % (x, y))
+        elif page == "numeric":
+            if view or not dev.on_host_numeric_overlay():
+                sys.exit("mpc-screen: no XL numeric keypad on screen: nothing tapped")
             if not (0 <= x < 1280 and 0 <= y < 800):
                 sys.exit("mpc-screen: the point %d,%d is outside the screen: nothing tapped" % (x, y))
         elif view != resolve(page) or not (0 <= x < 1280 and BODY_Y[0] <= y <= BODY_Y[1]):

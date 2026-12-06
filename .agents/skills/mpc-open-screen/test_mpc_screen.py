@@ -151,6 +151,24 @@ class Profiles(unittest.TestCase):
         self.assertEqual(p["ref"], "select-project-ref-xl.png")
 
 
+class NumericOverlayTap(unittest.TestCase):
+    def test_numeric_tap_requires_the_confirmed_keypad(self):
+        for recognized in (False, True):
+            with self.subTest(recognized=recognized):
+                device = Mock()
+                device.status.return_value = ("hidden", None)
+                device.on_host_numeric_overlay.return_value = recognized
+                args = ["--device", "xl", "tap", "1142", "742", "--page", "numeric"]
+                with patch.object(ms, "Device", return_value=device), patch.object(ms.time, "sleep"):
+                    if recognized:
+                        self.assertEqual(ms.main(args), 0)
+                        device.tap.assert_called_once_with(1142, 742)
+                    else:
+                        with self.assertRaises(SystemExit):
+                            ms.main(args)
+                        device.tap.assert_not_called()
+
+
 class ChoicePopupTap(unittest.TestCase):
     def test_select_popup_can_be_tapped_after_plugin_markers_hide(self):
         device = Mock()
