@@ -61,7 +61,8 @@ class OscWaveViewTests(unittest.TestCase):
                 self.assertIn(f"IndexedEnabling/1/2/Parameter {shown}", component["bounds"]["additionalInvalidatingHandles"], name)
                 self.assertEqual(component["bounds"]["showWhenDataModelInvalid"], "Hide", name)
             self.assertEqual(parts["oscWaveViewHit"]["bounds"]["bounds"], f"{x} {y} {w} {h}", name)
-            self.assertTrue(parts["oscWaveViewButtons"]["bounds"]["bounds"].startswith(f"{x} {y} {w} "), name)
+            face = size("button.skin_radio_rows")["oscWaveViewButtons"]["size"][1]
+            self.assertEqual(parts["oscWaveViewButtons"]["bounds"]["bounds"], f"{x} {y + h - face} {w} {face}", name)
         self.assertLess(max(value, shown), 4096)
 
     def test_noise_tab_has_none(self):

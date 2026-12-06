@@ -1291,8 +1291,8 @@ int main()
         check (page.hasWaveViewToggle() && inst.waveViewShown && slot.h == ab::kWaveViewSlotH && slot.h >= 56 && slot.right() == dr.right() - ab::kWaveViewInset && slot.bottom() == dr.bottom() - ab::kWaveViewInset && dr.contains (slot),
                "OscPageUi gates the host's wave view radio group on (kOscWaveViewShown) and keeps its 56 px slot in the bottom-right of the display rect, kWaveViewInset inside the frame, for a multi-frame wavetable");
         const synthyboy_mpc::ui::Rect faces = ab::waveViewFaces (dr);
-        check (faces.x == slot.x && faces.y == slot.y && faces.w == slot.w && faces.h == ab::kWaveViewFaceH && dr.inset (4).contains (faces),
-               "the ground cut-out is the two faces only and lies inside the display frame (the frame line is drawn whole around the group)");
+        check (faces.x == slot.x && faces.bottom() == slot.bottom() && faces.w == slot.w && faces.h == ab::kWaveViewFaceH && dr.inset (4).contains (faces),
+               "the ground cut-out is the two faces only at the bottom of the slot and lies inside the display frame (the frame line is drawn whole around the group)");
         const int cx = slot.x + slot.w - 10, cy = slot.y + slot.h / 2;
         check (! page.covers (cx, cy), "the plugin's plane covers nothing of the radio slot (the host takes the touch)");
         TouchEvent down { TouchEvent::Down, cx, cy, static_cast<uint64_t> (now * 1000.0) };

@@ -302,7 +302,7 @@ namespace abcpage
 {
 constexpr Rect kLeft { 12, 64, 324, 330 }, kDisplay { 352, 66, 680, 326 }, kRows { 12, 406, 1256, 206 }, kRight { 1048, 64, 220, 330 };
 /** The wave view radio group of the wavetable display (skin: oscWaveViewButtons, hit twin oscWaveViewHit; `osc.wave_view` in components/sizes.json): two 76 x 32 faces (2D, STACK) 6 px apart, their 56 px touch slot
-    inside the bottom right corner of the display, kWaveViewInset px from its frame so the frame line runs unbroken past the group. The plugin's picture keeps out of it (OscPageUi::draw shortens the plot area to the slot's
+    inside the bottom right corner of the display, kWaveViewInset px from its frame so the frame line runs unbroken past the group. The plugin's picture keeps out of the faces (OscPageUi::draw shortens the plot area to the faces'
     top and cuts only the two faces out of the ground). */
 constexpr int kWaveViewFaceW = 76, kWaveViewFaceH = 32, kWaveViewGap = 6, kWaveViewSlotH = 56, kWaveViews = 2, kWaveViewInset = 12;
 constexpr Rect waveViewSlot (const Rect& display) noexcept
@@ -310,11 +310,11 @@ constexpr Rect waveViewSlot (const Rect& display) noexcept
     return { display.right() - kWaveViewInset - (kWaveViews * kWaveViewFaceW + (kWaveViews - 1) * kWaveViewGap), display.bottom() - kWaveViewInset - kWaveViewSlotH,
              kWaveViews * kWaveViewFaceW + (kWaveViews - 1) * kWaveViewGap, kWaveViewSlotH };
 }
-/** The two faces of the group (the top of the slot): the only part of the display the host paints itself. */
+/** The two faces of the group (the bottom of the slot): the only part of the display the host paints itself. */
 constexpr Rect waveViewFaces (const Rect& display) noexcept
 {
     const Rect slot = waveViewSlot (display);
-    return { slot.x, slot.y, slot.w, kWaveViewFaceH };
+    return { slot.x, slot.bottom() - kWaveViewFaceH, slot.w, kWaveViewFaceH };
 }
 constexpr int kBlockH = 206, kCellW = 130, kCellH = 118, kCellY = 28;   // a block (panel) of the bottom row; a dial with its name and value under it: the cell and where it stands in a panel (under the title strip)
 constexpr int kBlockX[4] = { 12, 350, 650, 966 }, kBlockW[4] = { 324, 286, 302, 302 };

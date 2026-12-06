@@ -209,14 +209,14 @@ def wave_view_slot():
 
 
 def _wave_view_radio(view):
-    """The 2D / STACK radio group (`oscWaveViewButtons`, 32 px faces at the top of the slot) and its hit twin over the whole slot, both on the handle `kOscWaveView` (exact 0 / 1),
+    """The 2D / STACK radio group (`oscWaveViewButtons`, 32 px faces at the bottom of the slot) and its hit twin over the whole slot, both on the handle `kOscWaveView` (exact 0 / 1),
     shown while the plugin publishes `kOscWaveViewShown` = 1 (the root page of a wavetable display) on the root page of the tab."""
     x, y, w, h = wave_view_slot()
     gates = [f"IndexedEnabling/1/2/{handle('osc_wave_view_shown')}", *osc_gates()]
     remap = [("Data", handle("osc_wave_view"))]
     from components.style import size
     face = size("button.skin_radio_rows")["oscWaveViewButtons"]["size"][1]
-    return [_component(f"Osc Wave View Buttons {view}", "oscWaveViewButtons", {"version": 1, "handleName": "Data"}, remap, _bounds(f"{x} {y} {w} {face}", "Yes", "Hide", gates)),
+    return [_component(f"Osc Wave View Buttons {view}", "oscWaveViewButtons", {"version": 1, "handleName": "Data"}, remap, _bounds(f"{x} {y + h - face} {w} {face}", "Yes", "Hide", gates)),
             _component(f"Osc Wave View Hit {view}", "oscWaveViewHit", {"version": 1, "handleName": "Data"}, remap, _bounds(f"{x} {y} {w} {h}", "No", "Hide", gates))]
 
 
