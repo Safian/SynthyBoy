@@ -30,6 +30,7 @@ EXCLUDE_PREFIXES = (
 )
 
 EXCLUDE_EXACT = {
+    ".agents/REVIEW.md",
     "TODO.md",
     "docs/ui-components/kepes-katalogus.html",
     "scripts/mpc_expert_knowledge.py",
