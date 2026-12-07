@@ -1,0 +1,145 @@
+{
+  "version": 1,
+  "screens": [
+    {
+      "name": "play",
+      "title": "Play",
+      "status": "MPC Key 61 hardware capture · Acid Saw Reso · ARMv7 bf85b9a28009"
+    },
+    {
+      "name": "macros",
+      "title": "Macros",
+      "status": "MPC XL hardware capture · EMS Squelch Bass · AArch64 fa67fe74"
+    },
+    {
+      "name": "osc_a",
+      "title": "Osc A",
+      "status": "MPC Key 61 hardware capture \u00b7 Init \u00b7 ARMv7 \u00b7 68e99086"
+    },
+    {
+      "name": "osc_b",
+      "title": "Osc B",
+      "status": "MPC Key 61 hardware capture · Init · ARMv7 a4f6ee59c"
+    },
+    {
+      "name": "osc_c",
+      "title": "Osc C",
+      "status": "MPC Key 61 hardware capture · Init · ARMv7 a4f6ee59c"
+    },
+    {
+      "name": "osc_d",
+      "title": "Osc D",
+      "status": "MPC Key 61 hardware capture · Init with Saw to Square · ARMv7 a4f6ee59c"
+    },
+    {
+      "name": "sub",
+      "title": "Sub",
+      "status": "MPC Key 61 hardware capture · Init with Sub Sine · ARMv7 a4f6ee59c"
+    },
+    {
+      "name": "noise",
+      "title": "Noise",
+      "status": "MPC XL hardware capture · Init · AArch64 · 807c294e"
+    },
+    {
+      "name": "env",
+      "title": "Env",
+      "status": "MPC XL hardware capture · Acid Saw Reso · AArch64 3f52792b"
+    },
+    {
+      "name": "lfo",
+      "title": "LFO",
+      "status": "MPC Key 61 hardware capture · Acid Saw Reso · ARMv7 d7bda6a435b3"
+    },
+    {
+      "name": "rnd",
+      "title": "RND",
+      "status": "MPC Key 61 hardware capture · Acid Saw Reso · ARMv7 132fdb30befc"
+    },
+    {
+      "name": "fx",
+      "title": "FX",
+      "status": "Synthetic preview (not a hardware photo) · Distortion, display left / controls right"
+    },
+    {
+      "name": "mixer",
+      "title": "Mixer",
+      "status": "MPC XL hardware capture · Acid Saw Reso · AArch64 3f52792b",
+      "show_reference": true
+    },
+    {
+      "name": "filter",
+      "title": "Filter",
+      "status": "MPC XL hardware capture · Acid Saw Reso · AArch64 3f52792b",
+      "show_reference": true
+    },
+    {
+      "name": "mod",
+      "title": "Mod",
+      "status": "MPC XL hardware capture · Acid Saw Reso · AArch64 3f52792b",
+      "show_reference": true
+    },
+    {
+      "name": "master",
+      "title": "Master",
+      "status": "MPC XL hardware capture · Acid Saw Reso · AArch64 3f52792b",
+      "show_reference": true
+    },
+    {
+      "name": "voice",
+      "title": "Voice",
+      "status": "MPC XL hardware capture · Acid Saw Reso · AArch64 3f52792b"
+    },
+    {
+      "name": "osc_setup",
+      "title": "Oscillator Setup",
+      "status": "MPC XL hardware capture · Init with C selected on the Setup piano · AArch64 · b9786e93",
+      "show_reference": true
+    },
+    {
+      "name": "note",
+      "title": "Note curve",
+      "status": "MPC XL hardware capture · Init · 2026-12-05"
+    },
+    {
+      "name": "velo",
+      "title": "Velocity curve",
+      "status": "MPC XL hardware capture · Init · 2026-12-05"
+    },
+    {
+      "name": "tuning",
+      "title": "Tuning and MPE",
+      "status": "MPC XL hardware capture · Init · 2026-12-05"
+    },
+    {
+      "name": "fx_splitter_lmh",
+      "title": "FX Splitter L/M/H",
+      "status": "Synthetic preview of the splitter controls"
+    },
+    {
+      "name": "fx_rack",
+      "title": "FX rack",
+      "status": "MPC XL hardware capture · Init · 2026-12-05"
+    },
+    {
+      "name": "osc_wave_map",
+      "title": "Wavetable Frame Map",
+      "status": "MPC XL hardware capture · Init · AArch64 · fa4b61df"
+    },
+    {
+      "name": "lfo_shape_editor",
+      "title": "LFO shape editor",
+      "status": "MPC XL hardware capture · Init · 2026-12-05"
+    },
+    {
+      "name": "lfo_point_modulation",
+      "title": "LFO point modulation",
+      "status": "MPC XL hardware capture · Init · 2026-12-05"
+    },
+    {
+      "name": "mod_targets",
+      "title": "Modulation targets",
+      "status": "MPC XL hardware capture · LFO 1 · Init · 2026-12-05"
+    }
+  ]
+}

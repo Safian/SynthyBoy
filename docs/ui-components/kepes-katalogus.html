@@ -1,0 +1,246 @@
+<!-- Edit this file directly. -->
+<!doctype html>
+<html lang="hu">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SynthyBoy · UI-komponenstár</title>
+<style>*{box-sizing:border-box}
+body{margin:auto;max-width:1380px;padding:4vw;background:#10131a;color:#f0f2fa;font:16px/1.5 system-ui}
+a{color:#a9cafe}
+h1{font-size:clamp(32px,5vw,62px);margin-bottom:0.2em}
+h2{margin:2em 0 0.7em;border-top:1px solid #465064;padding-top:0.6em}
+h3{margin:0.65em 0 0.2em}
+h4{margin:0.5em 0 0.2em}
+p{margin:0.3em 0 0.8em}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px}
+article{padding:16px;background:#1b202b;border-radius:10px;display:flex;flex-direction:column}
+article.wide{grid-column:1/-1}
+article img{width:100%;height:178px;object-fit:contain;background:#10131a;border-radius:6px}
+footer{font-size:13px;color:#bac2d0;margin-top:auto;padding-top:0.6em}
+li{break-inside:avoid}
+ul{columns:2}
+.swatches{display:flex;flex-direction:column;align-items:flex-start;gap:0.5em;margin:0.5em 0}
+.swatch{display:inline-flex;align-items:center;gap:0.4em}
+.swatch i{width:1.4em;height:1.4em;border:1px solid #768299;border-radius:3px}
+.swatch code{color:#bec8d9}
+#meretek table{border-collapse:collapse;width:100%;max-width:640px}
+#meretek th,#meretek td{text-align:left;padding:0.4em 1em 0.4em 0;border-bottom:1px solid #465064}
+.size-samples{display:flex;align-items:flex-start;gap:20px;flex-wrap:wrap}
+article table{border-collapse:collapse;margin:0.3em 0 0.8em;width:100%;font-size:0.85em}
+article th,article td{border:1px solid #465064;padding:0.2em 0.4em;text-align:left;overflow-wrap:anywhere;word-break:break-word}
+.size-sample{margin:0}
+.size-sample img{width:auto;height:auto;max-width:100%;border-radius:0}
+.size-sample figcaption{margin-bottom:8px}
+</style>
+<main>
+<h1>SynthyBoy UI-komponenstár</h1>
+<nav aria-label="Katalógusok">
+<a href="native-katalogus.html">SynthyBoy-fülek a natív átépítés előtt és után</a>
+</nav>
+<section id="meretek">
+<h2>Méretek</h2>
+<p>Small = 32 px<br>Medium = 48 px<br>High = 56 px</p>
+</section>
+<section id="szinpaletta">
+<h2>Színpaletta</h2>
+<div class="swatches">
+<span class="swatch"><i aria-hidden="true" style="background:#151a2d"></i>Gombfelület – <code>#151A2D</code></span>
+<span class="swatch"><i aria-hidden="true" style="background:#26304b"></i>Gombkeret – <code>#26304B</code></span>
+<span class="swatch"><i aria-hidden="true" style="background:#5cff9d"></i>Bekapcsolva – <code>#5CFF9D</code></span>
+<span class="swatch"><i aria-hidden="true" style="background:#ff4f4f"></i>Kikapcsolva – <code>#FF4F4F</code></span>
+<span class="swatch"><i aria-hidden="true" style="background:#e6e6e6"></i>Ikon – <code>#E6E6E6</code></span>
+<span class="swatch"><i aria-hidden="true" style="background:#2ee6f0"></i>Aktív háttér – <code>#2EE6F0</code></span>
+<span class="swatch"><i aria-hidden="true" style="background:#06101e"></i>Aktív szöveg – <code>#06101E</code></span>
+<span class="swatch"><i aria-hidden="true" style="background:#1a2238"></i>Inaktív felület – <code>#1A2238</code></span>
+<span class="swatch"><i aria-hidden="true" style="background:#d4e0f2"></i>Inaktív szöveg – <code>#D4E0F2</code></span>
+</div>
+</section>
+<section id="sajat-nativ-komponensek">
+  <h2>Komponensek</h2>
+  <div class="grid">
+    <article>
+      <h3>Label</h3>
+      <div class="size-samples">
+        <figure class="size-sample"><figcaption>screenTitle (lapcím) · font.page_title = 26 (EM) · text.value</figcaption><a href="../../components/native/label/img/label-screen-title.png?v=a7836905da9b"><img src="../../components/native/label/img/label-screen-title.png?v=a7836905da9b" width="67" height="41" alt="screenTitle: lapcím, font.page_title"></a></figure>
+        <figure class="size-sample"><figcaption>Blokkcím (panel) · panel.title:font = 16 (TUI) · text.caption</figcaption><a href="../../components/native/label/img/label-block-title.png?v=242db0b48230"><img src="../../components/native/label/img/label-block-title.png?v=242db0b48230" width="39" height="18" alt="Blokkcím a panel címsorának stílusában"></a></figure>
+        <figure class="size-sample"><figcaption>Blokkcím (TUNE-fejléc) · font.small = 12 (TUI) · text.label</figcaption><a href="../../components/native/label/img/label-block-title-tune.png?v=834e639e4a1f"><img src="../../components/native/label/img/label-block-title-tune.png?v=834e639e4a1f" width="19" height="14" alt="Blokkcím a Tune-fejléc stílusában"></a></figure>
+        <figure class="size-sample"><figcaption>Tárcsa-felirat · pan.sub_dial_definition.style.font.height = 15.0 (TUI) · text.caption · nagybetű</figcaption><a href="../../components/native/label/img/label-dial-caption.png?v=c29289871d62"><img src="../../components/native/label/img/label-dial-caption.png?v=c29289871d62" width="28" height="16" alt="Tárcsa-felirat (PAN/LEVEL)"></a></figure>
+        <figure class="size-sample"><figcaption>Tárcsa-érték · pan.sub_dial_definition.value = 24 (TUI) · text.value</figcaption><a href="../../components/native/label/img/label-dial-value.png?v=309e193bda0c"><img src="../../components/native/label/img/label-dial-value.png?v=309e193bda0c" width="27" height="26" alt="Tárcsa-érték: 50%"></a></figure>
+        <figure class="size-sample"><figcaption>Tárcsa-érték (Pan) · pan.sub_dial_definition.value = 24 (TUI) · text.value</figcaption><a href="../../components/native/label/img/label-dial-value-pan.png?v=9a2bebe6f9f0"><img src="../../components/native/label/img/label-dial-value-pan.png?v=9a2bebe6f9f0" width="39" height="26" alt="Tárcsa-érték: L 100"></a></figure>
+      </div>
+      <h4>Felirat- és értékméret a tárcsa mellett (jelölve: javaslat)</h4>
+      <table>
+        <tr><th>Tárcsa (px)</th><th>Token</th><th>Felirat (TUI)</th><th>Érték (TUI)</th><th>Állapot</th></tr>
+        <tr><td>36</td><td>label.dial.36</td><td>11</td><td>12</td><td>JAVASLAT</td></tr>
+        <tr><td>40</td><td>label.dial.40</td><td>14</td><td>16</td><td>ma használt</td></tr>
+        <tr><td>48</td><td>label.dial.48</td><td>15</td><td>20</td><td>JAVASLAT</td></tr>
+        <tr><td>56</td><td>label.dial.56</td><td>15</td><td>22</td><td>JAVASLAT</td></tr>
+        <tr><td>90</td><td>label.dial.90</td><td>15.0</td><td>24</td><td>ma használt</td></tr>
+      </table>
+      <h4>48 px-es tárcsa: három elrendezés, engedélyezve és letiltva</h4>
+      <div class="size-samples">
+        <figure class="size-sample"><figcaption>Lent: csak az érték a tárcsa alatt · engedélyezve</figcaption><a href="../../components/native/label/img/label-dial-48-lent-enabled.png?v=fea52c5f7b2b"><img src="../../components/native/label/img/label-dial-48-lent-enabled.png?v=fea52c5f7b2b" width="48" height="66" alt="48 px tárcsa, lent, engedélyezve"></a></figure>
+        <figure class="size-sample"><figcaption>Lent: csak az érték a tárcsa alatt · letiltva</figcaption><a href="../../components/native/label/img/label-dial-48-lent-disabled.png?v=aa06ec6927b8"><img src="../../components/native/label/img/label-dial-48-lent-disabled.png?v=aa06ec6927b8" width="48" height="66" alt="48 px tárcsa, lent, letiltva"></a></figure>
+        <figure class="size-sample"><figcaption>Fent és lent: felirat a tárcsa fölött, érték alatta · engedélyezve</figcaption><a href="../../components/native/label/img/label-dial-48-fent-lent-enabled.png?v=4c3dc47940c8"><img src="../../components/native/label/img/label-dial-48-fent-lent-enabled.png?v=4c3dc47940c8" width="48" height="83" alt="48 px tárcsa, fent és lent, engedélyezve"></a></figure>
+        <figure class="size-sample"><figcaption>Fent és lent: felirat a tárcsa fölött, érték alatta · letiltva</figcaption><a href="../../components/native/label/img/label-dial-48-fent-lent-disabled.png?v=339947efc158"><img src="../../components/native/label/img/label-dial-48-fent-lent-disabled.png?v=339947efc158" width="48" height="83" alt="48 px tárcsa, fent és lent, letiltva"></a></figure>
+        <figure class="size-sample"><figcaption>Jobbra: felirat és alatta az érték a tárcsa mellett · engedélyezve</figcaption><a href="../../components/native/label/img/label-dial-48-jobbra-enabled.png?v=fa0fb81abd4a"><img src="../../components/native/label/img/label-dial-48-jobbra-enabled.png?v=fa0fb81abd4a" width="86" height="48" alt="48 px tárcsa, jobbra, engedélyezve"></a></figure>
+        <figure class="size-sample"><figcaption>Jobbra: felirat és alatta az érték a tárcsa mellett · letiltva</figcaption><a href="../../components/native/label/img/label-dial-48-jobbra-disabled.png?v=31c8fdc91ff8"><img src="../../components/native/label/img/label-dial-48-jobbra-disabled.png?v=31c8fdc91ff8" width="86" height="48" alt="48 px tárcsa, jobbra, letiltva"></a></figure>
+      </div>
+    </article>
+    <article>
+      <h3>Pan</h3>
+      <div class="size-samples">
+        <figure class="size-sample"><figcaption>Normal · 90 × 90 px</figcaption><a href="../../components/native/pan/img/pan-dial-normal.png?v=204ff2bd357c"><img src="../../components/native/pan/img/pan-dial-normal.png?v=204ff2bd357c" width="280" height="90" alt="Pan, normál méret: minimum, közép, maximum"></a></figure>
+        <figure class="size-sample"><figcaption>Compact · 40 × 40 px</figcaption><a href="../../components/native/pan/img/pan-dial-compact.png?v=87e510fc5751"><img src="../../components/native/pan/img/pan-dial-compact.png?v=87e510fc5751" width="130" height="40" alt="Pan, kompakt méret: minimum, közép, maximum"></a></figure>
+      </div>
+      <h4>Állapotok, szöveg nélkül</h4>
+      <div class="size-samples">
+        <figure class="size-sample"><figcaption>Minimum · 90 × 90 px</figcaption><a href="../../components/native/pan/img/pan-dial-min.png?v=097fc64eb4ed"><img src="../../components/native/pan/img/pan-dial-min.png?v=097fc64eb4ed" width="90" height="90" alt="Pan, minimum állapot, szöveg nélkül"></a></figure>
+        <figure class="size-sample"><figcaption>Közép · 90 × 90 px</figcaption><a href="../../components/native/pan/img/pan-dial-mid.png?v=3a2d8254504b"><img src="../../components/native/pan/img/pan-dial-mid.png?v=3a2d8254504b" width="90" height="90" alt="Pan, közép állapot, szöveg nélkül"></a></figure>
+        <figure class="size-sample"><figcaption>Maximum · 90 × 90 px</figcaption><a href="../../components/native/pan/img/pan-dial-max.png?v=7a5054cd235a"><img src="../../components/native/pan/img/pan-dial-max.png?v=7a5054cd235a" width="90" height="90" alt="Pan, maximum állapot, szöveg nélkül"></a></figure>
+      </div>
+      <h4>Szöveges változatok</h4>
+      <div class="size-samples">
+        <figure class="size-sample"><figcaption>Jobbra: felirat és alatta az érték · tárcsa 90 × 90 px</figcaption><a href="../../components/native/pan/img/pan-dial-text-right.png?v=d205d6b37efe"><img src="../../components/native/pan/img/pan-dial-text-right.png?v=d205d6b37efe" width="125" height="90" alt="Pan, felirat és érték a tárcsa mellett jobbra"></a></figure>
+        <figure class="size-sample"><figcaption>Lent: csak az érték · tárcsa 90 × 90 px</figcaption><a href="../../components/native/pan/img/pan-dial-text-bottom.png?v=ecc440bf29ca"><img src="../../components/native/pan/img/pan-dial-text-bottom.png?v=ecc440bf29ca" width="90" height="105" alt="Pan, csak az érték a tárcsa alatt"></a></figure>
+        <figure class="size-sample"><figcaption>Fent: felirat, lent az érték · tárcsa 90 × 90 px</figcaption><a href="../../components/native/pan/img/pan-dial-text-top.png?v=b21e0b2ec651"><img src="../../components/native/pan/img/pan-dial-text-top.png?v=b21e0b2ec651" width="90" height="119" alt="Pan, felirat felül, érték alul"></a></figure>
+        <figure class="size-sample"><figcaption>Lent: név és alatta az érték, középre · tárcsa 90 × 90 px (az Osc oldalon 76 px)</figcaption><a href="../../components/native/pan/img/pan-dial-text-name-below.png"><img src="../../components/native/pan/img/pan-dial-text-name-below.png" width="90" height="132" alt="Pan, a tárcsa alatt a név, alatta az érték, középre igazítva"></a></figure>
+      </div>
+    </article>
+    <article>
+      <h3>Level</h3>
+      <div class="size-samples">
+        <figure class="size-sample"><figcaption>Normal · 90 × 90 px</figcaption><a href="../../components/native/level/img/level-dial-normal.png?v=2804ae3b3acd"><img src="../../components/native/level/img/level-dial-normal.png?v=2804ae3b3acd" width="280" height="90" alt="Level, normál méret: minimum, közép, maximum"></a></figure>
+        <figure class="size-sample"><figcaption>Compact · 40 × 40 px</figcaption><a href="../../components/native/level/img/level-dial-compact.png?v=214f2ba43dc4"><img src="../../components/native/level/img/level-dial-compact.png?v=214f2ba43dc4" width="130" height="40" alt="Level, kompakt méret: minimum, közép, maximum"></a></figure>
+      </div>
+      <h4>Állapotok, szöveg nélkül</h4>
+      <div class="size-samples">
+        <figure class="size-sample"><figcaption>Minimum · 90 × 90 px</figcaption><a href="../../components/native/level/img/level-dial-min.png?v=83fef62b791b"><img src="../../components/native/level/img/level-dial-min.png?v=83fef62b791b" width="90" height="90" alt="Level, minimum állapot, szöveg nélkül"></a></figure>
+        <figure class="size-sample"><figcaption>Közép · 90 × 90 px</figcaption><a href="../../components/native/level/img/level-dial-mid.png?v=b2879e794dc3"><img src="../../components/native/level/img/level-dial-mid.png?v=b2879e794dc3" width="90" height="90" alt="Level, közép állapot, szöveg nélkül"></a></figure>
+        <figure class="size-sample"><figcaption>Maximum · 90 × 90 px</figcaption><a href="../../components/native/level/img/level-dial-max.png?v=5e47dd873a67"><img src="../../components/native/level/img/level-dial-max.png?v=5e47dd873a67" width="90" height="90" alt="Level, maximum állapot, szöveg nélkül"></a></figure>
+      </div>
+      <h4>Szöveges változatok</h4>
+      <div class="size-samples">
+        <figure class="size-sample"><figcaption>Jobbra: felirat és alatta az érték · tárcsa 90 × 90 px</figcaption><a href="../../components/native/level/img/level-dial-text-right.png?v=24a5c18b4d67"><img src="../../components/native/level/img/level-dial-text-right.png?v=24a5c18b4d67" width="130" height="90" alt="Level, felirat és érték a tárcsa mellett jobbra"></a></figure>
+        <figure class="size-sample"><figcaption>Lent: csak az érték · tárcsa 90 × 90 px</figcaption><a href="../../components/native/level/img/level-dial-text-bottom.png?v=1e9d37856680"><img src="../../components/native/level/img/level-dial-text-bottom.png?v=1e9d37856680" width="90" height="105" alt="Level, csak az érték a tárcsa alatt"></a></figure>
+        <figure class="size-sample"><figcaption>Fent: felirat, lent az érték · tárcsa 90 × 90 px</figcaption><a href="../../components/native/level/img/level-dial-text-top.png?v=7d14a914874f"><img src="../../components/native/level/img/level-dial-text-top.png?v=7d14a914874f" width="90" height="119" alt="Level, felirat felül, érték alul"></a></figure>
+        <figure class="size-sample"><figcaption>Lent: név és alatta az érték, középre · tárcsa 90 × 90 px (az Osc oldalon 76 px)</figcaption><a href="../../components/native/level/img/level-dial-text-name-below.png"><img src="../../components/native/level/img/level-dial-text-name-below.png" width="90" height="132" alt="Level, a tárcsa alatt a név, alatta az érték, középre igazítva"></a></figure>
+      </div>
+    </article>
+    <article>
+      <h3>Button</h3>
+      <h4>Méret szerint egy-egy minta (régi külső: átmenetes kitöltés, világosabb kék keret)</h4>
+      <div class="size-samples">
+        <figure class="size-sample"><figcaption>32 px · + ADD</figcaption><a href="../../components/native/button/img/button-32.png?v=ee561fa883ce"><img src="../../components/native/button/img/button-32.png?v=ee561fa883ce" width="54" height="32" alt="Button 32 px, + ADD"></a></figure>
+        <figure class="size-sample"><figcaption>40 px · + ADD</figcaption><a href="../../components/native/button/img/button-40.png?v=1bec61146487"><img src="../../components/native/button/img/button-40.png?v=1bec61146487" width="63" height="40" alt="Button 40 px, + ADD"></a></figure>
+        <figure class="size-sample"><figcaption>48 px · + ADD</figcaption><a href="../../components/native/button/img/button-48.png?v=7b6fcad1c932"><img src="../../components/native/button/img/button-48.png?v=7b6fcad1c932" width="72" height="48" alt="Button 48 px, + ADD"></a></figure>
+        <figure class="size-sample"><figcaption>56 px · + ADD</figcaption><a href="../../components/native/button/img/button-56.png?v=0bb20201755c"><img src="../../components/native/button/img/button-56.png?v=0bb20201755c" width="82" height="56" alt="Button 56 px, + ADD"></a></figure>
+        <figure class="size-sample"><figcaption>48 px · disabled (a meglévő inaktív tokenekkel)</figcaption><a href="../../components/native/button/img/button-48-disabled.png?v=5ff0ae509675"><img src="../../components/native/button/img/button-48-disabled.png?v=5ff0ae509675" width="72" height="48" alt="Button 48 px, disabled"></a></figure>
+      </div>
+    </article>
+    <article>
+      <h3>Selector</h3>
+      <h4>Legördülő: felirat és érték elrendezése</h4>
+      <div class="size-samples">
+        <figure class="size-sample"><figcaption>1 · Érték középen, felirat nélkül, 32 px magas (a régi Play-panel külső; a Header a 40 px-est használja: javaslat, az owner innen választ)</figcaption><a href="../../components/native/selector/img/dropdown-center-none-32.png?v=b02dd414b111"><img src="../../components/native/selector/img/dropdown-center-none-32.png?v=b02dd414b111" width="220" height="32" alt="Legördülő: érték középen, felirat nélkül, 32 px"></a></figure>
+        <figure class="size-sample"><figcaption>1 · Érték középen, felirat nélkül, 40 px magas (a régi Play-panel külső; a Header a 40 px-est használja: javaslat, az owner innen választ)</figcaption><a href="../../components/native/selector/img/dropdown-center-none-40.png?v=4e74ff15ca3d"><img src="../../components/native/selector/img/dropdown-center-none-40.png?v=4e74ff15ca3d" width="220" height="40" alt="Legördülő: érték középen, felirat nélkül, 40 px"></a></figure>
+        <figure class="size-sample"><figcaption>1 · Érték középen, felirat nélkül, 48 px magas (a régi Play-panel külső; a Header a 40 px-est használja: javaslat, az owner innen választ)</figcaption><a href="../../components/native/selector/img/dropdown-center-none-48.png?v=06687a8c4204"><img src="../../components/native/selector/img/dropdown-center-none-48.png?v=06687a8c4204" width="220" height="48" alt="Legördülő: érték középen, felirat nélkül, 48 px"></a></figure>
+        <figure class="size-sample"><figcaption>1 · hosszú érték, 40 px: balra igazítva, a végén &#x27;…&#x27;-tal levágva; a szöveg a nyíltól legalább selector.dropdown.chevron_gap (4 px) távolságra ér véget</figcaption><a href="../../components/native/selector/img/dropdown-center-none-40-long.png?v=eea1607d4cf8"><img src="../../components/native/selector/img/dropdown-center-none-40-long.png?v=eea1607d4cf8" width="220" height="40" alt="Legördülő: hosszú érték levágva"></a></figure>
+        <figure class="size-sample"><figcaption>2 · Felirat a doboz fölött, a doboz bal szélével egy vonalban (Label tárcsa-felirat stílus); az érték a dobozban középen, 40 px magas</figcaption><a href="../../components/native/selector/img/dropdown-above-center.png?v=b8d53e0fa6d8"><img src="../../components/native/selector/img/dropdown-above-center.png?v=b8d53e0fa6d8" width="220" height="60" alt="Legördülő: felirat felül balra, érték középen"></a></figure>
+        <figure class="size-sample"><figcaption>2 · felirat felül + hosszú érték: balra igazítva, &#x27;…&#x27;-tal levágva, a nyíltól legalább chevron_gap (4 px) távolságra</figcaption><a href="../../components/native/selector/img/dropdown-above-center-long.png?v=20d2e6e68e9c"><img src="../../components/native/selector/img/dropdown-above-center-long.png?v=20d2e6e68e9c" width="220" height="60" alt="Legördülő: felirat felül, hosszú érték levágva"></a></figure>
+        <figure class="size-sample"><figcaption>KIVEZETÉSRE · 3 · Kis felirat a dobozban + balra igazított érték (jelenlegi katalógus)</figcaption><a href="../../components/native/selector/img/dropdown-inside-left.png?v=7afc882523ab"><img src="../../components/native/selector/img/dropdown-inside-left.png?v=7afc882523ab" width="220" height="48" alt="Legördülő: kis felirat a dobozban"></a></figure>
+      </div>
+      <h4>Állapotok: a gomb arca a láncot jelzi, a felső kétszegmenses lámpasáv a két szűrő be/ki állapotát (cián = be, halvány = ki)</h4>
+      <div class="size-samples">
+        <figure class="size-sample"><figcaption>F1 be, F2 ki · 56 × 48 px</figcaption><a href="../../components/native/selector/img/filter-selector-f1-on-f2-off.png?v=d66434241b0e"><img src="../../components/native/selector/img/filter-selector-f1-on-f2-off.png?v=d66434241b0e" width="56" height="48" alt="Selector: F1 be, F2 ki"></a></figure>
+        <figure class="size-sample"><figcaption>F1 be, F2 be · 56 × 48 px</figcaption><a href="../../components/native/selector/img/filter-selector-both-on.png?v=e51bf51a9e68"><img src="../../components/native/selector/img/filter-selector-both-on.png?v=e51bf51a9e68" width="56" height="48" alt="Selector: F1 be, F2 be"></a></figure>
+        <figure class="size-sample"><figcaption>Mindkét szűrő ki · 56 × 48 px</figcaption><a href="../../components/native/selector/img/filter-selector-both-off.png?v=cf484027b17c"><img src="../../components/native/selector/img/filter-selector-both-off.png?v=cf484027b17c" width="56" height="48" alt="Selector: Mindkét szűrő ki"></a></figure>
+        <figure class="size-sample"><figcaption>F1 ki, F2 be · 56 × 48 px</figcaption><a href="../../components/native/selector/img/filter-selector-f1-off-f2-on.png?v=3fe3c83a37a7"><img src="../../components/native/selector/img/filter-selector-f1-off-f2-on.png?v=3fe3c83a37a7" width="56" height="48" alt="Selector: F1 ki, F2 be"></a></figure>
+      </div>
+      <h4>Útvonalválasztó fejléc-változat (150 × 40 px, nyíl nélkül, középre zárt értékkel)</h4>
+      <div class="size-samples">
+        <figure class="size-sample"><figcaption>Aktív útvonal (Filter 1) · 150 × 40 px</figcaption><a href="../../components/native/selector/img/filter-selector-route-150x40.png?v=d7de01dc5999"><img src="../../components/native/selector/img/filter-selector-route-150x40.png?v=d7de01dc5999" width="150" height="40" alt="Selector útvonal: Aktív útvonal (Filter 1)"></a></figure>
+        <figure class="size-sample"><figcaption>Kikapcsolt oszcillátor · 150 × 40 px</figcaption><a href="../../components/native/selector/img/filter-selector-route-150x40-off.png?v=6990354fc83e"><img src="../../components/native/selector/img/filter-selector-route-150x40-off.png?v=6990354fc83e" width="150" height="40" alt="Selector útvonal: Kikapcsolt oszcillátor"></a></figure>
+      </div>
+    </article>
+    <article>
+      <h3>HSlider</h3>
+      <h4>Példák (a fader kontrasztos húzogatójával, 144 px széles)</h4>
+      <div class="size-samples">
+        <figure class="size-sample"><figcaption>1 · PAN középen: kétpólusú, középjel a pálya felénél, érték C</figcaption><a href="../../components/native/hslider/img/hslider-pan-centre.png?v=260c1cf09c2f"><img src="../../components/native/hslider/img/hslider-pan-centre.png?v=260c1cf09c2f" width="144" height="40" alt="PAN vízszintes csúszka középen"></a></figure>
+        <figure class="size-sample"><figcaption>2 · PAN L50: a húzogató a bal oldali negyedben</figcaption><a href="../../components/native/hslider/img/hslider-pan-left-50.png?v=ef8dd0b49b13"><img src="../../components/native/hslider/img/hslider-pan-left-50.png?v=ef8dd0b49b13" width="144" height="40" alt="PAN vízszintes csúszka L50"></a></figure>
+        <figure class="size-sample"><figcaption>3 · B1 60%: egypólusú 0..100%, középjel nincs</figcaption><a href="../../components/native/hslider/img/hslider-send-60.png?v=35dff2ea7a60"><img src="../../components/native/hslider/img/hslider-send-60.png?v=35dff2ea7a60" width="144" height="40" alt="B1 vízszintes csúszka 60%"></a></figure>
+        <figure class="size-sample"><figcaption>4 · Tiltott (disabled) állapot: a közös tiltott kinézet</figcaption><a href="../../components/native/hslider/img/hslider-send-disabled.png?v=e40625405378"><img src="../../components/native/hslider/img/hslider-send-disabled.png?v=e40625405378" width="144" height="40" alt="B2 vízszintes csúszka tiltva"></a></figure>
+      </div>
+    </article>
+    <article>
+      <h3>Natív név–érték mező</h3>
+      <div class="size-samples">
+        <figure class="size-sample"><figcaption>Sub · OCT</figcaption><a href="../../components/native/name_value/img/catalog-name-value-40.png?v=c4fd639c286e"><img src="../../components/native/name_value/img/catalog-name-value-40.png?v=c4fd639c286e" width="112" height="40" alt="Natív név–érték mező 40 px"></a></figure>
+        <figure class="size-sample"><figcaption>Osc · TUNE (felirat a mező felett)</figcaption><a href="../../components/native/name_value/img/catalog-name-value-caption-above.png"><img src="../../components/native/name_value/img/catalog-name-value-caption-above.png" width="138" height="60" alt="Natív név–érték mező, a felirat a mező felett balra"></a></figure>
+      </div>
+    </article>
+    <article>
+      <h3>MacroCard</h3>
+      <div class="size-samples">
+        <figure class="size-sample"><figcaption>152 × 238 px</figcaption><a href="../../components/native/macro_card/img/catalog-macro-card.png?v=c5e1d557d865"><img src="../../components/native/macro_card/img/catalog-macro-card.png?v=c5e1d557d865" width="152" height="238" alt="MacroCard 152 × 238 px"></a></figure>
+      </div>
+    </article>
+    <article>
+      <h3>Keyboard</h3>
+      <div class="size-samples">
+        <figure class="size-sample"><figcaption>Native on-screen touch keyboard · 40 px keys, 8 px gaps · QWERTY layout</figcaption><a href="../../components/native/keyboard/img/keyboard-preview.png"><img src="../../components/native/keyboard/img/keyboard-preview.png" width="952" height="340" alt="Native keyboard overlay, 40 px keys"></a></figure>
+      </div>
+    </article>
+    <article>
+      <h3>BandLane</h3>
+      <div class="size-samples">
+        <figure class="size-sample"><figcaption>Splitter L/M/H: sávcsík (3 soros lap, sávszín), FX kártyák (power, név, MOVE fogantyú), + ADD (64 px magas sávok)</figcaption><a href="../../components/native/band_lane/img/catalog-band-lane.png?v=5bb719407876"><img src="../../components/native/band_lane/img/catalog-band-lane.png?v=5bb719407876" width="1272" height="226" alt="BandLane, három sáv"></a></figure>
+      </div>
+    </article>
+    <article class="wide">
+      <h3>FxChainTile</h3>
+      <div class="size-samples">
+        <figure class="size-sample"><figcaption>Soros FX lánc: 132 × 84 px lapkák, 16 × 6 px összekötők, 72 × 84 px + lapka</figcaption><a href="../../components/native/fx_chain_tile/img/fx-chain-tile-row.png"><img src="../../components/native/fx_chain_tile/img/fx-chain-tile-row.png" width="984" height="108" alt="FX lánc sor 6 effekt lapkával"></a></figure>
+        <figure class="size-sample"><figcaption>Lapkák állapotai: alap, kijelölt, bypass, kijelölt bypass és +</figcaption><a href="../../components/native/fx_chain_tile/img/fx-chain-tile-states.png"><img src="../../components/native/fx_chain_tile/img/fx-chain-tile-states.png" width="672" height="108" alt="FX lapka állapotok"></a></figure>
+        <figure class="size-sample"><figcaption>17 képes ikonfilmstrip (13 effekt + 3 splitter + üres 0. képkocka)</figcaption><a href="../../components/native/fx_chain_tile/img/fx-chain-tile-icons.png"><img src="../../components/native/fx_chain_tile/img/fx-chain-tile-icons.png" width="280" height="216" alt="FX lapka ikonok"></a></figure>
+      </div>
+    </article>
+    <article class="wide">
+      <h3>FxDialPill</h3>
+      <div class="size-samples">
+        <figure class="size-sample"><figcaption>76 px potméter + középre igazított név + 112 × 36 px érték-kapszula (Reverb sor)</figcaption><a href="../../components/native/fx_dial_pill/img/fx-dial-pill-reverb-row.png"><img src="../../components/native/fx_dial_pill/img/fx-dial-pill-reverb-row.png" width="728" height="190" alt="Reverb potméterek érték-kapszulával"></a></figure>
+        <figure class="size-sample"><figcaption>Változatok: unipoláris, bipoláris, 112 × 44 px kapcsoló BE / KI</figcaption><a href="../../components/native/fx_dial_pill/img/fx-dial-pill-variants.png"><img src="../../components/native/fx_dial_pill/img/fx-dial-pill-variants.png" width="604" height="190" alt="Potméter és kapcsoló kapszulák"></a></figure>
+      </div>
+    </article>
+    <article class="wide">
+      <h3>FxPanel</h3>
+      <div class="size-samples">
+        <figure class="size-sample"><figcaption>Effektpanel: sík panelkeret, cián címsáv, 3 fül, RACK és bal választók, kijelzőablak (a kijelző itt vázlat), potméterek</figcaption><a href="../../components/native/fx_panel/img/fx-panel-reverb.png"><img src="../../components/native/fx_panel/img/fx-panel-reverb.png" width="1264" height="452" alt="FX effektpanel Reverb elrendezéssel"></a></figure>
+        <figure class="size-sample"><figcaption>Fejlécsáv (1264 × 56 px): cián csík, cím, MAIN / TONE / MOD fülek, RACK legördülő</figcaption><a href="../../components/native/fx_panel/img/fx-panel-header.png"><img src="../../components/native/fx_panel/img/fx-panel-header.png" width="1264" height="56" alt="FX effektpanel fejléc"></a></figure>
+      </div>
+    </article>
+    <article>
+      <h3>Állapotszöveg</h3>
+      <h4>Állapotok · 50 × 24 px</h4>
+      <div class="size-samples">
+        <figure class="size-sample"><figcaption>Bekapcsolva (ON)</figcaption><a href="../../components/native/active_text/img/active-text-on.png?v=11f59557623c"><img src="../../components/native/active_text/img/active-text-on.png?v=11f59557623c" width="50" height="24" alt="Állapotszöveg bekapcsolva (ON)"></a></figure>
+        <figure class="size-sample"><figcaption>Kikapcsolva (OFF)</figcaption><a href="../../components/native/active_text/img/active-text-off.png?v=02708d64cc86"><img src="../../components/native/active_text/img/active-text-off.png?v=02708d64cc86" width="50" height="24" alt="Állapotszöveg kikapcsolva (OFF)"></a></figure>
+      </div>
+    </article>
+    <article>
+      <h3>Tune</h3>
+      <div class="size-samples">
+        <figure class="size-sample"><figcaption>278 × 154 px</figcaption><a href="../../components/native/tune/img/osc-tune-compact-card.png?v=1119d2f44871"><img src="../../components/native/tune/img/osc-tune-compact-card.png?v=1119d2f44871" width="278" height="154" alt="Tune 278 × 154 px"></a></figure>
+      </div>
+    </article>
+    <article>
+      <h3>Meter</h3>
+      <div class="size-samples">
+        <figure class="size-sample"><figcaption>8 × 64 px</figcaption><a href="../../components/native/meter/img/catalog-active.png?v=babb50ebacbd"><img src="../../components/native/meter/img/catalog-active.png?v=babb50ebacbd" width="8" height="64" alt="Meter"></a></figure>
+      </div>
+    </article>
+  </div>
+</section>
+</main>
+</html>

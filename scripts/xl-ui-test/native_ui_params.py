@@ -1,0 +1,30 @@
+# SynthyBoy - the native parameter HOST numbers the XL UI tests use, read from the headers (shell-mpc/native_ui_params.h + shell-mpc/host_list.inc) through
+# components/native/host_params (the single source): the number is the N of the skin's `Parameter N`, the host index on the host parameter list.
+# Copyright (C) 2026 Safian Szabolcs
+# SPDX-License-Identifier: AGPL-3.0-or-later
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+from components.native.host_params import host_params  # noqa: E402
+
+_NAMES = {
+    "FILTER_STATE": "kFilterBase", "FX_CHAIN": "kFxChain", "MOD_DETAIL_CONFIRM": "kModDetailControl + moddetail::Confirm",
+    "MOD_NAVIGATION": "kModNavigation", "ENV_TAG_COUNT": "kEnvFields + env::TagCount", "LFO_SELECTION": "kLfoBase",
+}
+
+
+def _load():
+    numbers = host_params.parameter_numbers(*_NAMES.values())
+    return {key: numbers[expression] for key, expression in _NAMES.items()}
+
+
+globals().update(_load())
+
+
+def mod_row(index):
+    """The host number of the slot handle of Mod matrix row `index` (0 ..)."""
+    expression = f"kModRows + {index}"
+    return host_params.parameter_numbers(expression)[expression]

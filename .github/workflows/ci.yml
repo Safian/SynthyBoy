@@ -1,0 +1,31 @@
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure
+        run: cmake -B build -S . -DSYNTHYBOY_BUILD_TESTS=ON
+
+      - name: Build
+        run: cmake --build build --parallel
+
+      - name: Run C++ tests
+        run: ctest --test-dir build -LE slow -E "^synthyboy_py_" --parallel 4 --output-on-failure
+
+      # every scripts/tests file (one ctest entry each, synthyboy_py_*) that needs no device and no absent tool
+      # the slow ones run here too: the label only keeps them out of the quick developer set
+      - name: Install Python test dependencies
+        run: python3 -m pip install --break-system-packages pillow numpy pypdf
+
+      - name: Run Python script tests
+        run: ctest --test-dir build -R "^synthyboy_py_" --parallel 4 --output-on-failure

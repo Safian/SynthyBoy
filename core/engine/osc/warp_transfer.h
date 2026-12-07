@@ -1,0 +1,40 @@
+// SynthyBoy - oscillator transfer curves used for imported wavetable patches.
+// Copyright (C) 2026 Safian Szabolcs
+// SPDX-License-Identifier: AGPL-3.0-or-later
+#pragma once
+
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+
+namespace synthyboy::synth
+{
+inline float classicTubeTransfer (float x, float amount) noexcept
+{
+    const float drive = 0.989f * amount;
+    return x / (1.0f - drive * (1.0f - std::fabs (x)));
+}
+
+inline float classicSineTransfer (float x, float amount) noexcept
+{
+    if (!std::isfinite (x) || !std::isfinite (amount))
+        return 0.0f;
+
+    // The transfer is odd. Bilinear interpolation covers the full input and amount ranges.
+    static constexpr int kInputSteps = 256, kAmountSteps = 256;
+    static constexpr int16_t table[kAmountSteps + 1][kInputSteps + 1] = {
+#include "warp_sine_transfer.inc"
+    };
+    const float input = std::min (std::fabs (x), 1.0f) * kInputSteps;
+    const float setting = std::clamp (amount, 0.0f, 1.0f) * kAmountSteps;
+    const int col = std::min (static_cast<int> (input), kInputSteps - 1);
+    const int row = std::min (static_cast<int> (setting), kAmountSteps - 1);
+    const float partial = input - col;
+    const auto at = [col, partial] (int r) noexcept
+    {
+        return table[r][col] + (table[r][col + 1] - table[r][col]) * partial;
+    };
+    const float low = at (row), high = at (row + 1);
+    return (x < 0.0f ? -1.0f : 1.0f) * (low + (high - low) * (setting - row)) * (1.0f / 32767.0f);
+}
+} // namespace synthyboy::synth

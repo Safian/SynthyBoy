@@ -1,0 +1,96 @@
+{
+ "schema": "synthyboy-wavetable-recipe/1",
+ "title": "Sine Shape Walk",
+ "category": "Analog",
+ "description": "Sine, triangle, saw and square in turn, cross faded smoothly.",
+ "frames": 256,
+ "seed": "si-walk",
+ "source": {
+  "type": "classic",
+  "params": {
+   "sine": {
+    "law": "keys",
+    "points": [
+     [
+      0.0,
+      1
+     ],
+     [
+      0.33,
+      0
+     ],
+     [
+      1.0,
+      0
+     ]
+    ],
+    "ease": "smooth"
+   },
+   "tri": {
+    "law": "keys",
+    "points": [
+     [
+      0.0,
+      0
+     ],
+     [
+      0.33,
+      1
+     ],
+     [
+      0.66,
+      0
+     ],
+     [
+      1.0,
+      0
+     ]
+    ],
+    "ease": "smooth"
+   },
+   "saw": {
+    "law": "keys",
+    "points": [
+     [
+      0.0,
+      0
+     ],
+     [
+      0.33,
+      0
+     ],
+     [
+      0.66,
+      1
+     ],
+     [
+      1.0,
+      0
+     ]
+    ],
+    "ease": "smooth"
+   },
+   "square": {
+    "law": "keys",
+    "points": [
+     [
+      0.0,
+      0
+     ],
+     [
+      0.66,
+      0
+     ],
+     [
+      1.0,
+      1
+     ]
+    ],
+    "ease": "smooth"
+   }
+  }
+ },
+ "post": {
+  "limit": 360
+ }
+}

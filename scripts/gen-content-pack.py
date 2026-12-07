@@ -1,0 +1,1 @@
+../script/gen-content-pack.py

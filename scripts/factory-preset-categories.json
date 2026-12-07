@@ -1,0 +1,575 @@
+{
+  "format": "synthyboy-factory-preset-categories",
+  "version": 1,
+  "groups": [
+    "Bass Sub+808",
+    "Bass Reese",
+    "Bass Acid",
+    "Bass Synth",
+    "Lead Synth",
+    "Lead Sync+FM",
+    "Pad Warm",
+    "Pad Evolving",
+    "Keys",
+    "Pluck",
+    "Bells+Mallets",
+    "Strings+Brass",
+    "Sequence",
+    "Texture",
+    "FX"
+  ],
+  "presets": {
+    "808 Boom": {
+      "group": "Bass Sub+808"
+    },
+    "Accordion Reed": {
+      "group": "Strings+Brass"
+    },
+    "Acid Saw Reso": {
+      "group": "Bass Acid"
+    },
+    "Acoustic Bore Reed": {
+      "group": "Lead Synth"
+    },
+    "Acoustic Style Pluck": {
+      "group": "Pluck"
+    },
+    "Air Chiff Flute": {
+      "group": "Lead Synth"
+    },
+    "Alien Communication": {
+      "group": "Texture"
+    },
+    "Analog Sweep Bass": {
+      "group": "Bass Synth"
+    },
+    "Aux Keyscale Pluck": {
+      "group": "Pluck"
+    },
+    "B3 Drawbar Organ": {
+      "group": "Keys"
+    },
+    "Bell Chime Lead": {
+      "group": "Bells+Mallets"
+    },
+    "Bell FM Ripple Lead": {
+      "group": "Lead Sync+FM"
+    },
+    "Bell Mallet Pluck": {
+      "group": "Bells+Mallets"
+    },
+    "Bend Formant Growl": {
+      "group": "Bass Acid"
+    },
+    "Bode Barber Riser": {
+      "group": "FX"
+    },
+    "Bode Shifter Drone": {
+      "group": "Texture"
+    },
+    "Bowed MPE Strings": {
+      "group": "Strings+Brass"
+    },
+    "Bowed Pressure Strings": {
+      "group": "Strings+Brass"
+    },
+    "Brass Swell Ensemble": {
+      "group": "Strings+Brass"
+    },
+    "Breakbeat Slice Keys": {
+      "group": "Keys"
+    },
+    "Breath Flute Lead": {
+      "group": "Lead Synth"
+    },
+    "Breath of Machines": {
+      "group": "Texture"
+    },
+    "Cathedral Bell Ring": {
+      "group": "Bells+Mallets"
+    },
+    "Cathedral Choir": {
+      "group": "Pad Warm"
+    },
+    "Celesta Bells": {
+      "group": "Bells+Mallets"
+    },
+    "Chime Drop": {
+      "group": "Bells+Mallets"
+    },
+    "Choir Swell Ensemble": {
+      "group": "Pad Warm"
+    },
+    "Chord Cloud Pad": {
+      "group": "Pad Evolving"
+    },
+    "Chorused Saw Solo": {
+      "group": "Lead Synth"
+    },
+    "Clavinet Funk": {
+      "group": "Keys"
+    },
+    "Click Attack Bass": {
+      "group": "Bass Synth"
+    },
+    "Comb Metal Bass": {
+      "group": "Bass Synth"
+    },
+    "Comb Reso Swell": {
+      "group": "Pad Evolving"
+    },
+    "Comb Zither": {
+      "group": "Pluck"
+    },
+    "Cosmic Drift Lead": {
+      "group": "Lead Synth"
+    },
+    "Cosmic Teleport": {
+      "group": "FX"
+    },
+    "Custom Shape Wobble": {
+      "group": "Bass Reese"
+    },
+    "Cymbal Cloud Riser": {
+      "group": "FX"
+    },
+    "Dark Cinema Drone": {
+      "group": "Texture"
+    },
+    "Deep Sea Ambient": {
+      "group": "Pad Evolving"
+    },
+    "Detonation Tail": {
+      "group": "FX"
+    },
+    "Diffusor Cloud Pad": {
+      "group": "Pad Evolving"
+    },
+    "Digital Glass Tap": {
+      "group": "Pluck"
+    },
+    "Diode Bite Lead": {
+      "group": "Lead Synth"
+    },
+    "Diode Saturated Bass": {
+      "group": "Bass Acid"
+    },
+    "Diphthong Morph Vox": {
+      "group": "Lead Synth"
+    },
+    "Dirty Distortion Bass": {
+      "group": "Bass Acid"
+    },
+    "Dirty Peak Lead": {
+      "group": "Lead Synth"
+    },
+    "Dispersion Phase Pad": {
+      "group": "Pad Evolving"
+    },
+    "Drawbar Organ Keys": {
+      "group": "Keys"
+    },
+    "Dream Grand Piano": {
+      "group": "Keys"
+    },
+    "Dual Octave Hero": {
+      "group": "Lead Synth"
+    },
+    "Dusty Rhodes Keys": {
+      "group": "Keys"
+    },
+    "Dyno Electric Piano": {
+      "group": "Keys"
+    },
+    "EMS Squelch Bass": {
+      "group": "Bass Acid"
+    },
+    "Electric Mute Pluck": {
+      "group": "Pluck"
+    },
+    "Ethereal Glass": {
+      "group": "Pad Evolving"
+    },
+    "FM Chain Tine Keys": {
+      "group": "Keys"
+    },
+    "FM Digital Lead": {
+      "group": "Lead Sync+FM"
+    },
+    "FM Soft Organ": {
+      "group": "Keys"
+    },
+    "Fast Arp Bass": {
+      "group": "Sequence"
+    },
+    "Fat Reese": {
+      "group": "Bass Reese"
+    },
+    "Formant Pop Pluck": {
+      "group": "Pluck"
+    },
+    "Formant Vowel Bass": {
+      "group": "Bass Synth"
+    },
+    "Free Bar Vibraphone": {
+      "group": "Bells+Mallets"
+    },
+    "Frozen Aurora": {
+      "group": "Pad Evolving"
+    },
+    "Frozen Pluck Drone": {
+      "group": "Pad Evolving"
+    },
+    "Game Over Zap": {
+      "group": "FX"
+    },
+    "Gentle Flute Pad": {
+      "group": "Pad Warm"
+    },
+    "Glass Organ Tones": {
+      "group": "Keys"
+    },
+    "Glass Ping Pluck": {
+      "group": "Pluck"
+    },
+    "Glass Zone Bells": {
+      "group": "Bells+Mallets"
+    },
+    "Golden Dawn Pad": {
+      "group": "Pad Warm"
+    },
+    "Gong Bloom Pad": {
+      "group": "Pad Evolving"
+    },
+    "Gong Grain Swarm": {
+      "group": "FX"
+    },
+    "Gritty Square Bass": {
+      "group": "Bass Synth"
+    },
+    "Harmonic Cloud": {
+      "group": "Pad Evolving"
+    },
+    "Harmonic Shimmer Lead": {
+      "group": "Lead Synth"
+    },
+    "Harmonic Sine Bass": {
+      "group": "Bass Sub+808"
+    },
+    "Harmonic Tine Pluck": {
+      "group": "Pluck"
+    },
+    "Harmonic Wah Bass": {
+      "group": "Bass Synth"
+    },
+    "Harp Drops": {
+      "group": "Pluck"
+    },
+    "Harpsichord Bar": {
+      "group": "Strings+Brass"
+    },
+    "Hyper Dimension Pad": {
+      "group": "Pad Warm"
+    },
+    "Hyper Saw Lead": {
+      "group": "Lead Synth"
+    },
+    "Infinite Horizon": {
+      "group": "Pad Evolving"
+    },
+    "Just Intonation Keys": {
+      "group": "Keys"
+    },
+    "Kalimba Tines": {
+      "group": "Bells+Mallets"
+    },
+    "Karplus Harp": {
+      "group": "Pluck"
+    },
+    "Ladder FM Bass": {
+      "group": "Bass Synth"
+    },
+    "Laser Beam Lead": {
+      "group": "Lead Sync+FM"
+    },
+    "Lo-Fi Rhodes": {
+      "group": "Keys"
+    },
+    "Lorenz Garden": {
+      "group": "Pad Evolving"
+    },
+    "Lush Analog Pad": {
+      "group": "Pad Warm"
+    },
+    "MPE Pressure Lead": {
+      "group": "Lead Synth"
+    },
+    "Marimba Layer Keys": {
+      "group": "Bells+Mallets"
+    },
+    "Marimba Synth": {
+      "group": "Bells+Mallets"
+    },
+    "Classic Organ": {
+      "group": "Keys"
+    },
+    "Metallic Edge Lead": {
+      "group": "Lead Synth"
+    },
+    "Mid Side Halo": {
+      "group": "Pad Warm"
+    },
+    "Moog Ladder Bass": {
+      "group": "Bass Synth"
+    },
+    "Muted Honky Tonk": {
+      "group": "Keys"
+    },
+    "Noise Riser": {
+      "group": "FX"
+    },
+    "Nylon Zone Pluck": {
+      "group": "Pluck"
+    },
+    "Odd Harmonics Bass": {
+      "group": "Bass Synth"
+    },
+    "Odd Harmonics Pad": {
+      "group": "Pad Warm"
+    },
+    "PD Reso Acid Bass": {
+      "group": "Bass Acid"
+    },
+    "Parallel Dusk Pad": {
+      "group": "Pad Evolving"
+    },
+    "Pentatonic Step Pluck": {
+      "group": "Sequence"
+    },
+    "Phaser Sweep Lead": {
+      "group": "Lead Synth"
+    },
+    "Pink Noise Sub": {
+      "group": "Bass Sub+808"
+    },
+    "Pitch Drop 808": {
+      "group": "Bass Sub+808"
+    },
+    "Pizzicato Strings": {
+      "group": "Strings+Brass"
+    },
+    "Plucked Lead Tone": {
+      "group": "Lead Synth"
+    },
+    "Pulse Width Bass": {
+      "group": "Bass Synth"
+    },
+    "Pulse Width Mod Lead": {
+      "group": "Lead Synth"
+    },
+    "Punchy Pluck Bass": {
+      "group": "Bass Synth"
+    },
+    "Radiant Pulse Pad": {
+      "group": "Sequence"
+    },
+    "Reese Dual Phase Bass": {
+      "group": "Bass Reese"
+    },
+    "Reverse Gong Swell": {
+      "group": "FX"
+    },
+    "Ring Mod Gamelan": {
+      "group": "Bells+Mallets"
+    },
+    "Rising Grain Riser": {
+      "group": "FX"
+    },
+    "Rotary Rock Organ": {
+      "group": "Keys"
+    },
+    "Rubber Bass Pluck": {
+      "group": "Pluck"
+    },
+    "Sci-Fi Laser Sweep": {
+      "group": "FX"
+    },
+    "Scream Filter Bass": {
+      "group": "Bass Reese"
+    },
+    "Screaming Sync Lead": {
+      "group": "Lead Sync+FM"
+    },
+    "Shepard Ascent": {
+      "group": "Texture"
+    },
+    "Shimmer Bell Walk": {
+      "group": "Bells+Mallets"
+    },
+    "Slow Motion Waves": {
+      "group": "Pad Evolving"
+    },
+    "Solid Sub": {
+      "group": "Bass Sub+808"
+    },
+    "Solo Square Lead": {
+      "group": "Lead Synth"
+    },
+    "Sonar Ping": {
+      "group": "FX"
+    },
+    "Soprano Vowel Pad": {
+      "group": "Pad Warm"
+    },
+    "Space Odyssey Pad": {
+      "group": "Pad Evolving"
+    },
+    "Space Wind Storm": {
+      "group": "Texture"
+    },
+    "Space Wobble Bass": {
+      "group": "Bass Reese"
+    },
+    "Spectral Bowed Glass": {
+      "group": "Lead Synth"
+    },
+    "Spectral Chord Morph": {
+      "group": "FX"
+    },
+    "Spectral Gong Pad": {
+      "group": "Pad Evolving"
+    },
+    "Spectral Vowel Freeze": {
+      "group": "Pad Evolving"
+    },
+    "Spruce Guitar": {
+      "group": "Pluck"
+    },
+    "Staccato Bleep Lead": {
+      "group": "Lead Synth"
+    },
+    "Starlight Shimmer": {
+      "group": "Pad Warm"
+    },
+    "Step Morph Pluck": {
+      "group": "Sequence"
+    },
+    "Stretched Glass Choir": {
+      "group": "Pad Evolving"
+    },
+    "Stutter Grain Kit": {
+      "group": "Pluck"
+    },
+    "Sub Drop Boom": {
+      "group": "FX"
+    },
+    "Sub Duo Octave": {
+      "group": "Bass Sub+808"
+    },
+    "Subterranean Duo": {
+      "group": "Bass Sub+808"
+    },
+    "Subtle Tape Drift": {
+      "group": "Pad Warm"
+    },
+    "Sync Cry Lead": {
+      "group": "Lead Sync+FM"
+    },
+    "Sync Growl Bass": {
+      "group": "Bass Acid"
+    },
+    "Sync Saw Raw Bass": {
+      "group": "Bass Synth"
+    },
+    "Sync Sine Screamer": {
+      "group": "Lead Sync+FM"
+    },
+    "Talk Box Baritone": {
+      "group": "Lead Synth"
+    },
+    "Tempo Gate Chords": {
+      "group": "Sequence"
+    },
+    "Throat Singer Drone": {
+      "group": "Pad Evolving"
+    },
+    "Tine Glass Keys": {
+      "group": "Keys"
+    },
+    "Trance Short Pluck": {
+      "group": "Sequence"
+    },
+    "Trance Stack Lead": {
+      "group": "Lead Synth"
+    },
+    "Tri Soft Solo": {
+      "group": "Lead Synth"
+    },
+    "Tri-Band Split Texture": {
+      "group": "Texture"
+    },
+    "Triple Fifth Lead": {
+      "group": "Lead Synth"
+    },
+    "Triple Fold Reese": {
+      "group": "Bass Reese"
+    },
+    "Twin Warp Lead": {
+      "group": "Lead Sync+FM"
+    },
+    "Utility Width Keys": {
+      "group": "Keys"
+    },
+    "Velvet Strings": {
+      "group": "Strings+Brass"
+    },
+    "Vibraphone Bars": {
+      "group": "Bells+Mallets"
+    },
+    "Vintage Brass Pad": {
+      "group": "Strings+Brass"
+    },
+    "Vintage Electric Tine": {
+      "group": "Keys"
+    },
+    "Vinyl Crackle Bed": {
+      "group": "Texture"
+    },
+    "Vinyl Dust Crackle": {
+      "group": "Texture"
+    },
+    "Vocaloid Lead": {
+      "group": "Lead Synth"
+    },
+    "Vowel Choir Pad": {
+      "group": "Pad Warm"
+    },
+    "Vowel Scrub Choir": {
+      "group": "Lead Synth"
+    },
+    "Vowel Table Lead": {
+      "group": "Lead Synth"
+    },
+    "Vowel Whistle Lead": {
+      "group": "Lead Synth"
+    },
+    "Wah Pressure Clav": {
+      "group": "Keys"
+    },
+    "Warm Analog Bass": {
+      "group": "Bass Synth"
+    },
+    "Warm Toy Piano": {
+      "group": "Bells+Mallets"
+    },
+    "Warm Vintage Lead": {
+      "group": "Lead Synth"
+    },
+    "West Coast Wavefold": {
+      "group": "Lead Sync+FM"
+    },
+    "Wind Sweep Riser": {
+      "group": "FX"
+    }
+  }
+}

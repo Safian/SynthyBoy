@@ -1,0 +1,615 @@
+{
+  "schemaVersion": 1,
+  "id": "com.safian.synthyboy.factory-wavetables",
+  "name": "Factory Wavetables",
+  "version": "0.1.0",
+  "license": "CC0-1.0",
+  "attribution": "Safian Szabolcs",
+  "kind": "wavetables",
+  "requires_plugin": ">=0.1.0",
+  "description": "86 wavetables in 6 categories (Analog, Digital, Spectral, Vocal, Metallic, Noise) made by script/gen-content-pack.py from the recipes in script/src/wavetables under CC0-1.0; 2048 samples per frame, up to 256 frames.",
+  "files": [
+    {
+      "path": "Analog/octave_saw_stack.flac",
+      "category": "Analog",
+      "title": "Octave Saw Stack",
+      "sha256": "a7860ee81ce6fb3c62d85e96c684f906045c32bec42012947c43885f53a95c0b",
+      "size": 185858
+    },
+    {
+      "path": "Analog/pulse_hard_sync.flac",
+      "category": "Analog",
+      "title": "Pulse Hard Sync",
+      "sha256": "cae03cb3d2513c976960bd6771acc08bf2bb30c6e37e21023face07bfc816a93",
+      "size": 280919
+    },
+    {
+      "path": "Analog/pulse_stack_spread.flac",
+      "category": "Analog",
+      "title": "Pulse Stack Spread",
+      "sha256": "e3aadc79754f8cfeb3d37bfd87e0bfe00074c402415e9b268a66ff22a176ac96",
+      "size": 131893
+    },
+    {
+      "path": "Analog/pulse_width_narrow.flac",
+      "category": "Analog",
+      "title": "Pulse Width Narrow",
+      "sha256": "e21b5df99ede187234aae8520a609f22103ca2fae2feaf169f38cff4017902fe",
+      "size": 105517
+    },
+    {
+      "path": "Analog/pulse_width_sweep.flac",
+      "category": "Analog",
+      "title": "Pulse Width Sweep",
+      "sha256": "b41677ee887a9f2e772cfc7d77191f764e5c224da76564a29b1a62d654142631",
+      "size": 101002
+    },
+    {
+      "path": "Analog/pwm_dual_phase.flac",
+      "category": "Analog",
+      "title": "PWM Dual Phase",
+      "sha256": "a7cc4e381bd0cd37a70c70bf5fbc004ec379ea292805e7d8498028969f0c89d7",
+      "size": 119428
+    },
+    {
+      "path": "Analog/pwm_saw_blend.flac",
+      "category": "Analog",
+      "title": "PWM Saw Blend",
+      "sha256": "8dac246e49295d19aff0c3a0b6a6dfcb8bfa0f27b4cf700d49f009cf5b4918c9",
+      "size": 123468
+    },
+    {
+      "path": "Analog/pwm_triple_stack.flac",
+      "category": "Analog",
+      "title": "PWM Triple Stack",
+      "sha256": "fed4b0e4313c18d7bb47f2e7cf233daad529759224e48362b099998bc8082eaa",
+      "size": 125458
+    },
+    {
+      "path": "Analog/saw_filter_sweep.flac",
+      "category": "Analog",
+      "title": "Saw Filter Sweep",
+      "sha256": "002b95ba9d15dc26fb6c16f74b69a570504f4e29459b0460656aeffce46be7a6",
+      "size": 165770
+    },
+    {
+      "path": "Analog/saw_hard_sync.flac",
+      "category": "Analog",
+      "title": "Saw Hard Sync",
+      "sha256": "11bcba301ee00a74f0edbfff8a692e8e04c158249e901d072e9445b0aa98dee6",
+      "size": 234188
+    },
+    {
+      "path": "Analog/saw_harmonic_build.flac",
+      "category": "Analog",
+      "title": "Saw Harmonic Build",
+      "sha256": "534b7dc0b21bbb52cab1768bcfea7a0d8002eff9ae39f53106a1ebadcd122c6e",
+      "size": 216681
+    },
+    {
+      "path": "Analog/saw_lowpass_sweep.flac",
+      "category": "Analog",
+      "title": "Saw Lowpass Sweep",
+      "sha256": "d6d35c15c67ab2df175b9eb53d9df2d08f7f084e2a4207ea6a983302c0ae4b69",
+      "size": 161915
+    },
+    {
+      "path": "Analog/saw_soft_clip.flac",
+      "category": "Analog",
+      "title": "Saw Soft Clip",
+      "sha256": "454bbbfd85c09c1e9cae025553960ed7db9db1be25f7cd50e97dfeb24104c532",
+      "size": 135143
+    },
+    {
+      "path": "Analog/saw_stack_spread.flac",
+      "category": "Analog",
+      "title": "Saw Stack Spread",
+      "sha256": "7a94e42b703abcc526f77d4943d7a7f08899068177f085a8d92e2b5d60867d4d",
+      "size": 198417
+    },
+    {
+      "path": "Analog/saw_to_square.flac",
+      "category": "Analog",
+      "title": "Saw To Square",
+      "sha256": "7bb3363db35b22d98e48da2ed44ee10e7c8b9fd00b39ebd4794e77a6286b5dca",
+      "size": 149578
+    },
+    {
+      "path": "Analog/sine_hard_sync.flac",
+      "category": "Analog",
+      "title": "Sine Hard Sync",
+      "sha256": "32d911667af63a9e81870a34af03f4dfc3368fc1495bbe35791f5eaebef327c6",
+      "size": 168553
+    },
+    {
+      "path": "Analog/sine_shape_walk.flac",
+      "category": "Analog",
+      "title": "Sine Shape Walk",
+      "sha256": "614d2767b02164e67c49e448d4bd537cd3c86e636a003f5f6c185c62254d91fb",
+      "size": 136531
+    },
+    {
+      "path": "Analog/sine_wavefolder.flac",
+      "category": "Analog",
+      "title": "Sine Wavefolder",
+      "sha256": "4cdb02a22cc49be0edfc9d3e9866a77d1afa46f6c984e7d2547bfc7080b91af9",
+      "size": 175601
+    },
+    {
+      "path": "Analog/square_hard_sync.flac",
+      "category": "Analog",
+      "title": "Square Hard Sync",
+      "sha256": "535520e2b6091c926a54ca0825ef23686b52ede2b7cc1303e8001ce1228930cc",
+      "size": 304975
+    },
+    {
+      "path": "Analog/square_odd_build.flac",
+      "category": "Analog",
+      "title": "Square Odd Build",
+      "sha256": "a8355af36ab76b061ca950b65198ee8b4e1ab3775640e4cbbe25a6ecb3eeeb54",
+      "size": 205954
+    },
+    {
+      "path": "Analog/sync_saw_sweep.flac",
+      "category": "Analog",
+      "title": "Sync Saw Sweep",
+      "sha256": "ec7af7330d24a6ff01846f448d978d50d8696d821b07d691644adfe483fc7f4f",
+      "size": 229930
+    },
+    {
+      "path": "Analog/sync_sine_sweep.flac",
+      "category": "Analog",
+      "title": "Sync Sine Sweep",
+      "sha256": "e6e1f6507b7f080ea5d35f0b7361e0f5fc8c9613012a9d2b3b37722e1c8ccaea",
+      "size": 180860
+    },
+    {
+      "path": "Analog/triangle_fold.flac",
+      "category": "Analog",
+      "title": "Triangle Fold",
+      "sha256": "e5b243b02765a7203983078f30cf14e44359e9121697ad14bb89c72be642e4f8",
+      "size": 168498
+    },
+    {
+      "path": "Analog/triangle_skew.flac",
+      "category": "Analog",
+      "title": "Triangle Skew",
+      "sha256": "44934df2e8c43dcee52a6b7816628bd7124faa4fe32c47df11c236a6ccc9b12b",
+      "size": 124767
+    },
+    {
+      "path": "Analog/triangle_to_saw.flac",
+      "category": "Analog",
+      "title": "Triangle To Saw",
+      "sha256": "01553770376ec159851c52bd6daea5e745f4e9fb20cabb939a0890c91e983560",
+      "size": 141665
+    },
+    {
+      "path": "Analog/triangle_wavefolder.flac",
+      "category": "Analog",
+      "title": "Triangle Wavefolder",
+      "sha256": "c4c7878a3fdacd77ab8a0743bf990c5b7b72c40a77f90391b1cfc240d55619b5",
+      "size": 159919
+    },
+    {
+      "path": "Digital/bit_reduced_sine.flac",
+      "category": "Digital",
+      "title": "Bit Reduced Sine",
+      "sha256": "470c47e51891820391fffb4bae48ae946bda677a6702519e14db3ec3b26a80b7",
+      "size": 225118
+    },
+    {
+      "path": "Digital/fm_chain_123.flac",
+      "category": "Digital",
+      "title": "FM Chain 1-2-3",
+      "sha256": "484ec8caff7883f5f2b09feaeb3dfbe1d6aaddf8f86caea9faab6974bc5bdfaa",
+      "size": 158896
+    },
+    {
+      "path": "Digital/fm_feedback_saw.flac",
+      "category": "Digital",
+      "title": "FM Feedback Saw",
+      "sha256": "26ad8c09d40472b28478da628ee7e16145ace3500d9633f60797602f63cb438e",
+      "size": 51376
+    },
+    {
+      "path": "Digital/fm_index_sweep.flac",
+      "category": "Digital",
+      "title": "FM Index Sweep",
+      "sha256": "c5565989aaea4a8a11fb25978e228121f52494fc3e6908daa864a93b5dd0be3a",
+      "size": 41902
+    },
+    {
+      "path": "Digital/fm_ratio_ladder.flac",
+      "category": "Digital",
+      "title": "FM Ratio Ladder",
+      "sha256": "81f8cf8b35848f5fa7b709ada0c5d061ec5e71aac5637c404e998f1337c152b1",
+      "size": 48293
+    },
+    {
+      "path": "Digital/fm_triple_index.flac",
+      "category": "Digital",
+      "title": "FM 3 To 1 Index",
+      "sha256": "d512809f89c407f1e03d877ebf21a9c60ad7520c8893f4e63972636956f85738",
+      "size": 168688
+    },
+    {
+      "path": "Digital/gauss_formant_sweep.flac",
+      "category": "Digital",
+      "title": "Gauss Formant Sweep",
+      "sha256": "28457c54423665e74c6ed8c64b43af62a4163fcf20d66236a7743ec71eabfc47",
+      "size": 194012
+    },
+    {
+      "path": "Digital/pd_knee.flac",
+      "category": "Digital",
+      "title": "Phase Distortion Knee",
+      "sha256": "7d5c177c48cba6dd24385520504ff56e85413c059f31a395ab4b869493004a9d",
+      "size": 124526
+    },
+    {
+      "path": "Digital/pd_resonance.flac",
+      "category": "Digital",
+      "title": "Phase Distortion Resonance",
+      "sha256": "c7889c91318692c31a11b3bc1be68ca16ee19d18b9fdee59e9faf1ea61d24ce2",
+      "size": 182479
+    },
+    {
+      "path": "Digital/sine_fold_sweep.flac",
+      "category": "Digital",
+      "title": "Sine Fold Sweep",
+      "sha256": "af680f606797116718f027613c8cb7d132a50947824a2bcafb7ae261da504db9",
+      "size": 39918
+    },
+    {
+      "path": "Digital/sine_to_square_shaper.flac",
+      "category": "Digital",
+      "title": "Sine To Square Shaper",
+      "sha256": "4669b33433b4d6702ac72d636f0ff99ca8857b6632a439aa17c8892029aefbac",
+      "size": 138480
+    },
+    {
+      "path": "Digital/step_sequence_morph.flac",
+      "category": "Digital",
+      "title": "Step Sequence Morph",
+      "sha256": "860dc866c9c0a2f179cce0defcb68dad5fd1f4c67563118418b56f232f91da06",
+      "size": 173824
+    },
+    {
+      "path": "Metallic/bell_pitch_walk.flac",
+      "category": "Metallic",
+      "title": "Bell Pitch Walk",
+      "sha256": "11f118f8281b4915a6d2d95e0a00ba54d8115fb540e8f59eb36ec535457da9a3",
+      "size": 203387
+    },
+    {
+      "path": "Metallic/bowl_beating_pairs.flac",
+      "category": "Metallic",
+      "title": "Bowl Beating Pairs",
+      "sha256": "460274ab16184ef3ac92e061b5ec2f18bca2cb8932194eac7733a483b05def79",
+      "size": 218716
+    },
+    {
+      "path": "Metallic/cymbal_cloud.flac",
+      "category": "Metallic",
+      "title": "Cymbal Cloud",
+      "sha256": "694e8c21a4a78fd52824a3f3ae387fd5454e5b7380110e4650d8ea466141578a",
+      "size": 340278
+    },
+    {
+      "path": "Metallic/drum_membrane_modes.flac",
+      "category": "Metallic",
+      "title": "Drum Membrane Modes",
+      "sha256": "b75d49788c80eee2193ec9fe6f44d159f40fa00368850dbf7792a7356eda315b",
+      "size": 187723
+    },
+    {
+      "path": "Metallic/free_bar_modes.flac",
+      "category": "Metallic",
+      "title": "Free Bar Modes",
+      "sha256": "1ca9528fe71a14f0fea33e64dc1ed7799ad47d8fb9105d32222a6bc5a1946c92",
+      "size": 305683
+    },
+    {
+      "path": "Metallic/gong_modes_swell.flac",
+      "category": "Metallic",
+      "title": "Gong Modes Swell",
+      "sha256": "0776b58b0e6f17ea065f53e86e55505e2986619ba5ac40ee869accedb8945378",
+      "size": 177560
+    },
+    {
+      "path": "Metallic/metal_comb_sweep.flac",
+      "category": "Metallic",
+      "title": "Metal Comb Sweep",
+      "sha256": "9caba2d720382252b64bb2c93c648a8a88f404c73fdb5742baca331b1305df71",
+      "size": 131454
+    },
+    {
+      "path": "Metallic/random_metal_morph.flac",
+      "category": "Metallic",
+      "title": "Random Metal Morph",
+      "sha256": "a9d15ac08008e6ed4e28391738298a3a611c254fdffee701b0ea3f6ea322c3b6",
+      "size": 373271
+    },
+    {
+      "path": "Metallic/resonant_comb_metal.flac",
+      "category": "Metallic",
+      "title": "Resonant Comb Metal",
+      "sha256": "e8f931b021bfb185dfab772cc2c36b1580ef7310473d7df793845dcc1f1fa472",
+      "size": 424728
+    },
+    {
+      "path": "Metallic/ring_mod_glide.flac",
+      "category": "Metallic",
+      "title": "Ring Mod Glide",
+      "sha256": "b1b2a61302a1a5c55d16c7f84db1e14f88b987f28b5ec1af4388e3d167fd6f46",
+      "size": 169876
+    },
+    {
+      "path": "Metallic/ring_mod_ladder.flac",
+      "category": "Metallic",
+      "title": "Ring Mod Ladder",
+      "sha256": "545f64b54abe35357da405d8e10107408e0afa611adf10635b9c07c4944313cc",
+      "size": 43606
+    },
+    {
+      "path": "Metallic/ring_mod_saw_glide.flac",
+      "category": "Metallic",
+      "title": "Ring Mod Saw Glide",
+      "sha256": "b817aec386d92a8a96ffc27e3e3d3b4713591e87b53fb38ecb74e8ccfd9fb6c3",
+      "size": 180526
+    },
+    {
+      "path": "Noise/breath_air_bumps.flac",
+      "category": "Noise",
+      "title": "Breath Air Bumps",
+      "sha256": "f89232baac4c570ffc277f3011fce366ca92982b1ee0c078f40e607ff8d777ef",
+      "size": 469662
+    },
+    {
+      "path": "Noise/colour_tilt_sweep.flac",
+      "category": "Noise",
+      "title": "Colour Tilt Sweep",
+      "sha256": "6e55dc82af103a07383ef5d40d1135c700b29d2b1d141b75ba96e27769fb486e",
+      "size": 400158
+    },
+    {
+      "path": "Noise/crackle_pulses.flac",
+      "category": "Noise",
+      "title": "Crackle Pulses",
+      "sha256": "e5c1c26ba7ec28a266fcd32d135f1bbe27f464821c7c3b785d754c0920f16c20",
+      "size": 340357
+    },
+    {
+      "path": "Noise/frozen_noise_variations.flac",
+      "category": "Noise",
+      "title": "Frozen Noise Variations",
+      "sha256": "bb9c538490a3d800dff35162d4bb84b93bce46585c77e507c2467ba559e73088",
+      "size": 448406
+    },
+    {
+      "path": "Noise/noise_band_sweep.flac",
+      "category": "Noise",
+      "title": "Noise Band Sweep",
+      "sha256": "be9132e98839bc82600377ac620e7493b257798f5e62311705f9e48f44732e2c",
+      "size": 471590
+    },
+    {
+      "path": "Noise/noise_burst_widening.flac",
+      "category": "Noise",
+      "title": "Noise Burst Widening",
+      "sha256": "22f5742d264b1f8839174dec796d7c54ac7ea98bab9fb77ccc5d0c30162acf56",
+      "size": 357685
+    },
+    {
+      "path": "Noise/noise_notch_sweep.flac",
+      "category": "Noise",
+      "title": "Noise Notch Sweep",
+      "sha256": "8a184029a5cfaa26f83b4cae483d2ccfe005ea8cba967e24a2b29bfb9c317925",
+      "size": 443421
+    },
+    {
+      "path": "Noise/noise_to_saw.flac",
+      "category": "Noise",
+      "title": "Noise To Saw",
+      "sha256": "34020a0d866cf33ab9792a02538c15f3fc8db1d8120ef68bcf70e60b9516d397",
+      "size": 425406
+    },
+    {
+      "path": "Noise/noise_to_sine.flac",
+      "category": "Noise",
+      "title": "Noise To Sine",
+      "sha256": "e9c9c1c0c48ae094408f4578a1d8c4a93e8e5ba539b98a24a13c1ff41cc155ed",
+      "size": 428302
+    },
+    {
+      "path": "Noise/pink_lowpass_sweep.flac",
+      "category": "Noise",
+      "title": "Pink Lowpass Sweep",
+      "sha256": "4b5086d7787975f12b36481daca47251380b1269e010c10dddd76f82ec42152c",
+      "size": 249611
+    },
+    {
+      "path": "Noise/rumble_to_hiss.flac",
+      "category": "Noise",
+      "title": "Rumble To Hiss",
+      "sha256": "57cbc92dbb2afb7fb6bfe0144b6bd00916f35ff11aac89ee9e0d648adad12134",
+      "size": 484719
+    },
+    {
+      "path": "Noise/sparse_spectrum_fill.flac",
+      "category": "Noise",
+      "title": "Sparse Spectrum Fill",
+      "sha256": "c0d31b9c1fdb027de66ced605bd91c68feb84da5d72d71ef0c0463b9cf029412",
+      "size": 494615
+    },
+    {
+      "path": "Spectral/additive_bell_strike.flac",
+      "category": "Spectral",
+      "title": "Bell Strike",
+      "sha256": "9366a7e1f0ab36aef19d4256f9e56dce1d0eed65b2d19f8991442f41aa4823f8",
+      "size": 42173
+    },
+    {
+      "path": "Spectral/additive_glass_harmonica.flac",
+      "category": "Spectral",
+      "title": "Glass Harmonica",
+      "sha256": "7af0fc49443882855d710d6f0617cad8def09c77a3cda0e84184b309178440a8",
+      "size": 29788
+    },
+    {
+      "path": "Spectral/bore_odd_to_even.flac",
+      "category": "Spectral",
+      "title": "Bore Odd To Even",
+      "sha256": "60b13f88cccd0b39ebacd986a6ccd99d4ff2aef07e0a75adea52a27983c4031b",
+      "size": 189328
+    },
+    {
+      "path": "Spectral/comb_spectrum_slide.flac",
+      "category": "Spectral",
+      "title": "Comb Spectrum Slide",
+      "sha256": "5742bd3c1f4d98c40d1e310b75ecb5c07ea63a80b0ef023f08cfb9460d20b8d0",
+      "size": 292927
+    },
+    {
+      "path": "Spectral/dispersion_sweep.flac",
+      "category": "Spectral",
+      "title": "Dispersion Sweep",
+      "sha256": "f0f4d7420299dfffb7070b24a06c3189eb64249a730330ff331da65b68f9d33c",
+      "size": 222737
+    },
+    {
+      "path": "Spectral/even_harmonic_ladder.flac",
+      "category": "Spectral",
+      "title": "Even Harmonic Ladder",
+      "sha256": "5b24002b5b4888ba10aa3b5d58be3414b74ba8090f96ce38f051c15006d02656",
+      "size": 168911
+    },
+    {
+      "path": "Spectral/harmonic_band_sweep.flac",
+      "category": "Spectral",
+      "title": "Harmonic Band Sweep",
+      "sha256": "4a25e5b6714940adcd45876aee2f6126acb557717c215d89b67b4422983a6c10",
+      "size": 314713
+    },
+    {
+      "path": "Spectral/harmonic_sieve.flac",
+      "category": "Spectral",
+      "title": "Harmonic Sieve",
+      "sha256": "0174c0e3b3fe9c1258d024a917c5486f496c9d437e7ec0c812904acedee29988",
+      "size": 55994
+    },
+    {
+      "path": "Spectral/odd_harmonic_ladder.flac",
+      "category": "Spectral",
+      "title": "Odd Harmonic Ladder",
+      "sha256": "a4934970fd82383f477e0c10a105790d65a2c5b48610a851c1b4c89918259d14",
+      "size": 173315
+    },
+    {
+      "path": "Spectral/organ_drawbars_16.flac",
+      "category": "Spectral",
+      "title": "Organ Drawbars",
+      "sha256": "f486fe67fbe726ea7a08d464bcb9f1ab446399b277835154530876112f37118a",
+      "size": 20206
+    },
+    {
+      "path": "Spectral/prime_harmonics.flac",
+      "category": "Spectral",
+      "title": "Prime Harmonics",
+      "sha256": "2aa7598eb7da8e45d9d3fed9897853d64c18f6a45b990a126173dc414aad2782",
+      "size": 199008
+    },
+    {
+      "path": "Spectral/spectral_tilt_sweep.flac",
+      "category": "Spectral",
+      "title": "Spectral Tilt Sweep",
+      "sha256": "8c9d7e0ccc62097086daf8929c3a9587c92091e28e733c1c029627b53d06e38f",
+      "size": 246953
+    },
+    {
+      "path": "Vocal/breathy_to_pressed.flac",
+      "category": "Vocal",
+      "title": "Breathy To Pressed",
+      "sha256": "b21021ce1873dee5d44d397e5667b71702d122258595def4ad2fea52b817416e",
+      "size": 147648
+    },
+    {
+      "path": "Vocal/choir_blend.flac",
+      "category": "Vocal",
+      "title": "Choir Blend",
+      "sha256": "3b32a33aad7436f2e216469649bc3b27b8cc7946b0eaf0e0f4d32fc85fb4a67c",
+      "size": 176789
+    },
+    {
+      "path": "Vocal/choir_singers_shift.flac",
+      "category": "Vocal",
+      "title": "Choir Singers Shift",
+      "sha256": "25ce7b5c502ed991bd05118ff83f3a426fa5203c11205fc539fda4a64d2e4149",
+      "size": 33738
+    },
+    {
+      "path": "Vocal/diphthong_series.flac",
+      "category": "Vocal",
+      "title": "Diphthong Series",
+      "sha256": "8c344c4e09c0b610b83d110c3a3c8f2f71658bb004e19de53dcf89b50e7e1b0d",
+      "size": 175959
+    },
+    {
+      "path": "Vocal/formant_sweep_aeiou.flac",
+      "category": "Vocal",
+      "title": "Vowel Sweep AEIOU",
+      "sha256": "ef1c4668cb6f09e84b841f7ce4c16a2c110bd396da49c7cc8b777ef1adeaea28",
+      "size": 43065
+    },
+    {
+      "path": "Vocal/overtone_duet.flac",
+      "category": "Vocal",
+      "title": "Overtone Duet",
+      "sha256": "a1bb94df7ec983a2bdafbea29e7662e4dad5e3e1a0f43bbd3481bf44abeb9baf",
+      "size": 228236
+    },
+    {
+      "path": "Vocal/overtone_throat_sweep.flac",
+      "category": "Vocal",
+      "title": "Overtone Throat Sweep",
+      "sha256": "0620fb66cb4c803135e7d9a4079eb183aeca5cc833cc05579a03e70f420be7ff",
+      "size": 56580
+    },
+    {
+      "path": "Vocal/tract_length_sweep.flac",
+      "category": "Vocal",
+      "title": "Tract Length Sweep",
+      "sha256": "748a8314bc2da941fe9b582fbe535e40ac565e0960f422e1000e920ecc8ebbc8",
+      "size": 176874
+    },
+    {
+      "path": "Vocal/vowel_cycle_children.flac",
+      "category": "Vocal",
+      "title": "Vowel Cycle Children",
+      "sha256": "93ff4c24c00df9521e2aeb50f12f56847ce53e2cba6c005abedda25880057850",
+      "size": 177454
+    },
+    {
+      "path": "Vocal/vowel_cycle_men.flac",
+      "category": "Vocal",
+      "title": "Vowel Cycle Men",
+      "sha256": "11809c40d968eeaf99c555e54d15a7b92c236de0d1c07560d38fb242bbed5812",
+      "size": 176616
+    },
+    {
+      "path": "Vocal/vowel_cycle_women.flac",
+      "category": "Vocal",
+      "title": "Vowel Cycle Women",
+      "sha256": "6c608c64be089d07334b1cc8317fb2c40ee46259d9b6e52c3176cd926532311a",
+      "size": 175815
+    },
+    {
+      "path": "Vocal/whisper_to_voiced.flac",
+      "category": "Vocal",
+      "title": "Whisper To Voiced",
+      "sha256": "051bed152fa9a7a363b023e109c815542cad27eb884fa4db9848bc003d16a19b",
+      "size": 174892
+    }
+  ]
+}
