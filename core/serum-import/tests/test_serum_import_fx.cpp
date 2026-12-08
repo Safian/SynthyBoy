@@ -358,3 +358,24 @@ TEST (serum_fx_ladder_mg_filter_level_follows_the_measured_drive_gain)
     CHECK_NEAR (levelFor (30.0), -5.31, 0.4);
     CHECK_NEAR (levelFor (100.0), 1.83, 0.4);
 }
+
+// The import report lists the units that the FX budget of tier low bypasses (Hyper 20 + Reverb 20 percent against 35): the engine's own admission evaluates the imported keys (m-335).
+TEST (serum_fx_import_report_lists_the_units_the_low_tier_budget_bypasses)
+{
+    const auto bypassed = [] (const SerumImportResult& r) -> std::string
+    {
+        for (const auto& e : r.report.entries)
+            if (e.detail == "fx_budget_tier_low_bypasses")
+                return e.ourValue;
+        return "";
+    };
+    const auto heavy = run (wrapFxRack ({
+        fxModule ("FXHyperD", 11.0, { { "kParamEnable", num (1.0) }, { "kParamWet", num (50.0) } }),
+        fxModule ("FXReverb", 6.0, { { "kParamEnable", num (1.0) }, { "kParamType", text ("kHall") }, { "kParamWet", num (30.0) } })
+    }));
+    CHECK_EQ (heavy.status, ImportStatus::ok);
+    CHECK (bypassed (heavy).find ("Reverb") != std::string::npos);
+    const auto light = run (wrapFxRack ({ fxModule ("FXUtils", 11.0, { { "kParamEnable", num (1.0) }, { "kParamWidth", num (150.0) } }) }));
+    CHECK_EQ (light.status, ImportStatus::ok);
+    CHECK_EQ (bypassed (light), std::string());
+}

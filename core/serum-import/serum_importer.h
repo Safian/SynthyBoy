@@ -132,6 +132,7 @@ public:
     void curves();
     void unmappedTopLevel();
     void fxRack (int rack, bool fileIsRack);
+    void fxBudgetNote();
     void fxEntry (int rack, int entry, int node, const std::string& path);
     void convolveImpulse (int fxMap, const std::string& path);
     void lfoShapeOf (int lfoIndex, int lfoNode);

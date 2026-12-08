@@ -11,7 +11,10 @@
 
 #include "serum_importer.h"
 #include "sha256.h"
+#include "../engine/fx/fx_budget.h"
 #include "synthyboy/filters/filter_types.h"
+#include "synthyboy/params.h"
+#include "synthyboy/quality.h"
 #include "synthyboy/fx_rack.h"
 #include "synthyboy/fx_types.h"
 #include "synthyboy/modulation.h"
@@ -81,8 +84,35 @@ std::string modPrefix (int slot0)
 // ---------------------------------------------------------------------------------------------------------------------------------------
 // effects
 // ---------------------------------------------------------------------------------------------------------------------------------------
+// The FX budget of the tiers that have one (tier low, quality.h): the units of this preset that the budget bypasses in that tier, evaluated on the imported keys with the engine's
+// own admission (FxBudget::evaluate), so the import report shows what the tier drops instead of hiding it (m-335).
+void Importer::fxBudgetNote()
+{
+    const int budgetPct = qualityForTier (Tier::low).fxBudgetPct;
+    if (budgetPct <= 0) return;
+    const bool force = [&]
+    {
+        const ParamInfo* info = findParamByKey ("reverb.force_enable");
+        const int idx = info != nullptr ? findParamIndex (info->id) : -1;
+        return idx >= 0 && R.values.plain[idx] >= 0.5f;
+    }();
+    const synth::FxBudgetResult res = synth::FxBudget::evaluate (R.values.plain, kFxAll, budgetPct, force);
+    std::string names;
+    for (int m = 0; m < 16; ++m)
+        if (res.overModules & (1u << m))
+            names += (names.empty() ? "" : ", ") + std::string (fxItemName (R.values.plain, FxRackItem { false, m }));
+    for (int s = 0; s < 16; ++s)
+        if (res.overSlots & (1u << s))
+            names += (names.empty() ? "" : ", ") + std::string (fxItemName (R.values.plain, FxRackItem { true, s })) + " (slot " + std::to_string (s + 1) + ")";
+    if (names.empty()) return;
+    char cost[64];
+    std::snprintf (cost, sizeof cost, "%.1f of %d percent", res.requestedCenti * 0.01, budgetPct);
+    entry (ItemKind::approximated, Reason::tierNote, "fx", "fx.budget.low", cost, "", names, "fx_budget_tier_low_bypasses");
+}
+
 void Importer::fxRack (int rack, bool fileIsRack)
 {
+    struct BudgetNote { Importer* self; bool on; ~BudgetNote() { if (on) self->fxBudgetNote(); } } budgetNote { this, fileIsRack || rack == 2 }; // after the last rack, also when it is absent
     const std::string rname = fileIsRack ? "FXRack" : "FXRack" + std::to_string (rack);
     const int RK = get (0, rname.c_str());
     if (RK < 0) return;
