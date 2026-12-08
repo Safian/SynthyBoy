@@ -1457,7 +1457,11 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
         {
             const OscIdx& oi = pi.osc[o];
             const int type = static_cast<int> (P (oi.type) + 0.5f);
-            const float startPhase = P (oi.phase) * (1.0f / 360.0f);
+            // Measured Serum Sub kSine (frame 0) has inverted polarity (-sin) relative to kWavetableSine (+sin).
+            const int subWf = (type == kOscTypeSub && o == 3 && oi.frame >= 0 && pi.classicSub >= 0 && g.base[pi.classicSub] >= 0.5f)
+                ? std::clamp (static_cast<int> (std::round (clamp01 (g.base[static_cast<size_t> (oi.frame)] * 0.01f) * 5.0f)), 0, 5)
+                : -1;
+            const float startPhase = P (oi.phase) * (1.0f / 360.0f) + (subWf == 0 ? 0.5f : 0.0f);
             const float randomPhase = type == kOscTypeSub ? 0.0f : clamp01 (P (oi.randomPhase) * 0.01f);
             if (type == kOscTypeWavetable && g.base[oi.uniLaw] >= 0.5f && randomPhase > 0.0f)
             {
