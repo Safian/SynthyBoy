@@ -56,6 +56,10 @@ The imported Downsample distortion has no level offset on clean probes (mean |le
 
 The first note after the load of a source capture is quieter and settles within about 0.5 s (-0.33 dB at 0.1 s, -0.13 at 0.2 s, -0.04 at 0.3 s, time constant about 0.1 s, m-333). The same ramp occurs with a velocity route, an LFO-type route, no route and no FX at all, so it is not a smoother of a modulation route and the FX importer does not model it; scored probes start a sacrificial note before 0.5 s or score from 0.6 s.
 
+## Imported chorus sweep phase offset
+
+The stored `lfophasor` (0.2638, 94.97 degrees) fits the earlyfactory click train within 1 to 2 degrees (first tap rms 0.09 ms L), while the default probe prefers 92 degrees; the 4 degree offset is a property of that capture, not a constant of the source (m-334), so the importer keeps the stored phase.
+
 ## Decisions
 
 - Keep structural choices excluded as fixed FX destinations: power, effect model/type, room/IR selection, rack/order, sync/division, band count, quality and latency switches. Chorus voices and Hyper unison remain excluded because they change discrete voice/lane counts.
