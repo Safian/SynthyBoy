@@ -106,10 +106,15 @@ inline void fillFilterSettings (FilterSettings& s, const FilterIdx& fi, GetL&& P
     s.style = static_cast<int> (P (fi.style) + 0.5f);
     s.phaserStages = fi.phaserStages >= 0 ? static_cast<int> (P (fi.phaserStages) + 0.5f) : 0;
     s.phaserNegative = fi.phaserNegative >= 0 && P (fi.phaserNegative) >= 0.5f;
-    // The imported Key switch is on from 50 percent: the cutoff then follows the note one octave per octave from the origin key kClassicKeyTrackOriginKey (measured).
+    // The imported Key switch is on from 50 percent: the cutoff then follows the note one octave per octave from the origin key (32 for FlangeHL / Phaser, kClassicKeyTrackOriginKey otherwise).
     const bool importedKeyTrack = fi.sourceDrive >= 0 && P (fi.sourceDrive) >= 0.0f;
-    const bool isImportedFlgHL = importedKeyTrack && filters::extraFilterTypeOf (s.model, s.style) == static_cast<int> (filters::FilterType::FlgHL);
-    const float ktOrigin = isImportedFlgHL ? 32.0f : kClassicKeyTrackOriginKey;
+    const int extraType = filters::extraFilterTypeOf (s.model, s.style);
+    const bool isImportedFlgHL = importedKeyTrack && extraType == static_cast<int> (filters::FilterType::FlgHL);
+    const bool isImportedPhaser = importedKeyTrack && s.phaserStages > 0
+                                  && (extraType == static_cast<int> (filters::FilterType::PhsL)
+                                      || extraType == static_cast<int> (filters::FilterType::PhsH)
+                                      || extraType == static_cast<int> (filters::FilterType::PhsHL));
+    const float ktOrigin = (isImportedFlgHL || isImportedPhaser) ? 32.0f : kClassicKeyTrackOriginKey;
     const float ktArg = importedKeyTrack ? (P (fi.keytrack) >= 50.0f ? static_cast<float> (keyNum) - ktOrigin : 0.0f)
                                          : (static_cast<float> (keyNum) - 60.0f) * P (fi.keytrack) * 0.01f;
     const float pan = fi.pan >= 0 ? P (fi.pan) * 0.01f : 0.0f;
@@ -148,6 +153,7 @@ inline void fillFilterSettings (FilterSettings& s, const FilterIdx& fi, GetL&& P
     const float baseCutR = isImportedFlgHL ? classicFlangeCutoffHz (PR (fi.cutoff)) : PR (fi.cutoff);
     s.cutoffHz = baseCutL * kt * vcCut * panMinus;
     s.cutoffHzR = baseCutR * kt * vcCut * panPlus;
+    s.phaserBaseCutoffHz = isImportedPhaser ? baseCutL : -1.0f;
     s.clean = cleanMode;
     s.resonance = P (fi.resonance) * 0.01f;
     s.drive = P (fi.drive) * (1.0f / 20.0f);

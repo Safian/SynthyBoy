@@ -2602,6 +2602,10 @@ TEST (serum_h6_drive_law_adds_the_measured_level)
     CHECK_NEAR (serumimport::filterDriveLevelDb ("H6", 50.0, 0.0), 1.4, 1.0e-5);
     CHECK_NEAR (serumimport::filterDriveLevelDb ("H6", 75.0, 60.0), 3.9, 1.0e-5);
     CHECK_NEAR (serumimport::filterDriveLevelDb ("H6", 100.0, 100.0), 5.0, 1.0e-5);
+    CHECK_NEAR (serumimport::filterDriveLevelDb ("FlangeHL6P", 0.0, 55.0), 0.0, 1.0e-5);
+    CHECK_NEAR (serumimport::filterDriveLevelDb ("FlangeHL6P", 50.0, 0.0), 1.45, 1.0e-5);
+    CHECK_NEAR (serumimport::filterDriveLevelDb ("FlangeHL6P", 75.0, 100.0), -2.96, 1.0e-5);
+    CHECK_NEAR (serumimport::filterDriveLevelDb ("FlangeHL6N", 100.0, 0.0), 5.90, 1.0e-5);
 }
 
 TEST (serum_phase_filter_types_import_stage_count_polarity_and_the_gain_beyond_the_level_knob)
@@ -2630,6 +2634,12 @@ TEST (serum_phase_filter_types_import_stage_count_polarity_and_the_gain_beyond_t
     CHECK_EQ (value (phase ("MgL12", 0.0), "filter1.phaser_stages"), 0.0f);
     CHECK_EQ (value (phase ("FlangeHL6P", 0.0), "filter1.phaser_negative"), 0.0f);
     CHECK_EQ (value (phase ("FlangeHL6N", 0.0), "filter1.phaser_negative"), 1.0f);
+    CHECK_EQ (value (phase ("Phase48HL6P", 0.0), "filter1.phaser_stages"), 8.0f);
+    CHECK_EQ (value (phase ("Phase48HL6P", 0.0), "filter1.phaser_negative"), 0.0f);
+    CHECK_EQ (value (phase ("Phase48HL6N", 0.0), "filter1.phaser_stages"), 8.0f);
+    CHECK_EQ (value (phase ("Phase48HL6N", 0.0), "filter1.phaser_negative"), 1.0f);
+    CHECK_EQ (value (phase ("Phase48L6N", 0.0), "filter1.phaser_stages"), 8.0f);
+    CHECK_EQ (value (phase ("Phase48L6N", 0.0), "filter1.phaser_negative"), 1.0f);
 }
 
 TEST (serum_import_sets_immediate_voice_steal_override)

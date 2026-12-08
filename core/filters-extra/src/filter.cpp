@@ -1047,7 +1047,8 @@ private:
 
     static float effectiveMinCutoff (FilterType t, const FilterParams& p) noexcept
     {
-        if (p.classicImported && ((t == FilterType::PhsL && p.phaserStages > 0) || t == FilterType::FlgHL))
+        if (p.classicImported
+            && (((t == FilterType::PhsL || t == FilterType::PhsH || t == FilterType::PhsHL) && p.phaserStages > 0) || t == FilterType::FlgHL))
             return 4.0f;   // imported phaser and FlangeHL follow the source knob law down to ~8.2 Hz
         return (p.classicImported && t == FilterType::EMSLadder) ? kMGLow12MinCutoffHz : minCutoffHz (t);
     }
@@ -1354,8 +1355,10 @@ float FilterImpl::processInternal (float in, float cutoff, float res, float g, c
     const float blend = k.blend;
     const float mix = k.mix;
 
-    // Input drive (imported FlangeHL is linear at zero drive)
-    const float drivenIn = (type_ == FilterType::FlgHL && params_.classicImported && drive == 0.0f) ? in : softClip (k.driveGain * in);
+    // Input drive (imported FlangeHL and imported Phaser are linear at zero drive and use tanh saturation when driven)
+    const bool isImportedPhaser = (type_ == FilterType::PhsL || type_ == FilterType::PhsH || type_ == FilterType::PhsHL) && params_.phaserStages > 0;
+    const bool classicTanhDrive = params_.classicImported && (type_ == FilterType::FlgHL || isImportedPhaser);
+    const float drivenIn = classicTanhDrive ? (drive == 0.0f ? in : std::tanh (k.driveGain * in)) : softClip (k.driveGain * in);
 
     float rawOut = 0.0f;
 

@@ -278,6 +278,13 @@ float Voice::modulatedSlow (int idx, float b, float d) const noexcept
         for (int o = 0; o < 4; ++o)
             if (idx == pidx->osc[o].tune)
                 return std::clamp (modMemo.value (idx, infos[idx], laws[idx], b, d, (gl->economy & kEconomyMath) != 0), infos[idx].min, infos[idx].max);
+        // Serum unison detune sums modulation in sqrt(d_knob) space before applying the 1.25 curve: detune_pct = 100 * clamp01((base_pct / 100)^0.4 + mod)^2.5.
+        for (int o = 0; o < 4; ++o)
+            if (idx == pidx->osc[o].uniDetune)
+            {
+                const float c = std::clamp (std::pow (std::max (b * 0.01f, 0.0f), 0.4f) + d * 0.1f, 0.0f, 1.0f);
+                return 100.0f * std::pow (c, 2.5f);
+            }
     }
     if (idx == filters[0].drive || idx == filters[1].drive)
     {
@@ -1525,6 +1532,8 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
             missingBits &= ~missBit;
         const bool isSub = (type == kOscTypeSub);
         const bool classicSub = isSub && o == 3 && g.base[pi.classicSub] >= 0.5f;
+        if (o == 3)
+            classicSubPulseCross = false;
         const int targetLibType = isSub ? kOscTypeWavetable : type;
         if (lib[o])
             lib[o]->setType (targetLibType, fresh);
@@ -1604,6 +1613,8 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
             pitchTap[tapIdx] = t.semis;
             pitchTapOn[tapIdx] = true;
             const int subWf = oi.frame >= 0 ? std::clamp (static_cast<int> (std::round (clamp01 (g.base[static_cast<size_t> (oi.frame)] * 0.01f) * 5.0f)), 0, 5) : 0;
+            if (o == 3)
+                classicSubPulseCross = classicSub && oscCrossPreFader[3] && subWf == 5;
             t.frame = static_cast<float> (subWf) * 0.2f;
             t.frameSpread = 0.0f;
             const float lowestGate = (oi.lowestOnly >= 0 && g.base[static_cast<size_t> (oi.lowestOnly)] >= 0.5f && tunedKey > g.lowestNote + 0.5f) ? 0.0f : 1.0f;
@@ -1774,8 +1785,10 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
         oscOutScalePrev[o] = oscOutScale[o];
         if (oscCrossPreFader[o])
         {
-            oscOutScale[o] = t.level;
-            t.level = 1.0f;
+            // Sub (law == 0, U == 1, spread == 0) has WtOsc gain sa + sb = sqrt(2); scale by 1/sqrt(2) so oscMono carries unit peak.
+            const float crossUnity = (isSub && op.law == 0) ? 0.7071067811865475f : 1.0f;
+            oscOutScale[o] = t.level / crossUnity;
+            t.level = crossUnity;
         }
         else
         {
@@ -2295,8 +2308,13 @@ void Voice::render (const MixOut& out, int n, int t0) noexcept
     };
 
     // ---- sources
-    for (int o = 0; o < 4; ++o)
+    // Under classicMatrixTransfer, render an unwarped Sub (osc 4) before oscillators 1..3 so kPD_SUB/kFM_SUB read zero-lag oscMono[3].
+    const bool subFirst = gl != nullptr && gl->base != nullptr && pidx != nullptr
+                          && gl->base[pidx->classicMatrixTransfer] >= 0.5f
+                          && oscOn[3] && oscPart[3].warp[0] == 0 && oscPart[3].warp[1] == 0;
+    for (int step = 0; step < 4; ++step)
     {
+        const int o = subFirst ? ((step + 3) & 3) : step;
         if (!oscOn[o])
             continue; // nothing reads oscL / oscR of an oscillator that is off (route () is not reached)
         const float* cross[6];
@@ -2340,6 +2358,12 @@ void Voice::render (const MixOut& out, int n, int t0) noexcept
             simd::addTo (oscR[o], tr, n);
         }
         simd::halfSum (oscMono[o] + t0, oscL[o], oscR[o], n);
+        if (o == 3 && classicSubPulseCross)
+        {
+            // Measured Serum Sub kPulse has inverted polarity (+0.745 for 73-75% / -0.745 for 25-27% with DC mean) vs zero-mean 25% kWavetableSub frame 5 (+1.0 / -0.333).
+            for (int k = 0; k < n; ++k)
+                oscMono[3][t0 + k] = 0.3725f - 1.1175f * oscMono[3][t0 + k];
+        }
         srcLevel[o] = oscMono[o][t0 + n - 1];
         if (oscOutScale[o] != 1.0f || oscOutScalePrev[o] != 1.0f)
         {

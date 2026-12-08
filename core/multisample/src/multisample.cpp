@@ -686,7 +686,7 @@ void LayerVoice::enter (Stage stage, double seconds) noexcept
 }
 
 void LayerVoice::noteOn (const Instrument& instrument, int zoneIndex, int key, int velocity, const EnvelopeSettings* envelope, float velTrackPercent, uint32_t startSequence,
-                         sampleosc::QualityTier quality, float fallbackReleaseSec, bool classicVelocityCurve, float velocity01) noexcept
+                         sampleosc::QualityTier quality, float fallbackReleaseSec, bool classicVelocityCurve, float velocity01, bool classicRelease) noexcept
 {
     if (zoneIndex < 0 || zoneIndex >= instrument.numZones())
     {
@@ -718,6 +718,7 @@ void LayerVoice::noteOn (const Instrument& instrument, int zoneIndex, int key, i
     oneShot_ = z.loopType == 1;
     sustainLoop_ = z.loopType == 3;
     released_ = false;
+    classicRelease_ = classicRelease;
     group_ = r.group;
     offBy_ = r.offBy;
     offMode_ = r.offMode;
@@ -848,7 +849,7 @@ void LayerVoice::noteOff (bool fast) noexcept
     enter (Stage::release, fast ? std::min (static_cast<double> (env_.release), 0.01) : static_cast<double> (env_.release));
 }
 
-void LayerVoice::processAdd (float* left, float* right, float* tmpLeft, float* tmpRight, int numFrames, float semitones, const float* rateMod, float gainLeft, float gainRight) noexcept
+void LayerVoice::processDry (float* tmpLeft, float* tmpRight, int numFrames, float semitones, const float* rateMod) noexcept
 {
     if (! active_ || numFrames <= 0)
         return;
@@ -914,7 +915,12 @@ void LayerVoice::processAdd (float* left, float* right, float* tmpLeft, float* t
         fzr_[0] = flushDenormal (zr0);
         fzr_[1] = flushDenormal (zr1);
     }
+}
 
+void LayerVoice::finishAdd (float* left, float* right, const float* tmpLeft, const float* tmpRight, int numFrames, float gainLeft, float gainRight) noexcept
+{
+    if (! active_ || numFrames <= 0)
+        return;
     const float scaleL = gain_ * panL_ * gainLeft;
     const float scaleR = gain_ * panR_ * gainRight;
     if (stage_ == Stage::sustain)
@@ -963,9 +969,15 @@ void LayerVoice::processAdd (float* left, float* right, float* tmpLeft, float* t
                     level_ = env_.sustain;
                     break;
                 case Stage::release:
-                    level_ = releaseFrom_ * static_cast<float> (std::max (0.0, 1.0 - ++stageSamples_ * invStageLength_));
+                {
+                    const double t = ++stageSamples_ * invStageLength_;
+                    if (classicRelease_)
+                        level_ = t >= 1.0 ? 0.0f : releaseFrom_ * static_cast<float> (std::exp (-10.0 * t));
+                    else
+                        level_ = releaseFrom_ * static_cast<float> (std::max (0.0, 1.0 - t));
                     if (stageSamples_ >= stageLength_) { level_ = 0.0f; stage_ = Stage::done; }
                     break;
+                }
                 case Stage::done:
                     level_ = 0.0f;
                     break;
@@ -981,6 +993,14 @@ void LayerVoice::processAdd (float* left, float* right, float* tmpLeft, float* t
     }
     if (stage_ == Stage::done || ! voice_.isActive())
         active_ = false;
+}
+
+void LayerVoice::processAdd (float* left, float* right, float* tmpLeft, float* tmpRight, int numFrames, float semitones, const float* rateMod, float gainLeft, float gainRight) noexcept
+{
+    if (! active_ || numFrames <= 0)
+        return;
+    processDry (tmpLeft, tmpRight, numFrames, semitones, rateMod);
+    finishAdd (left, right, tmpLeft, tmpRight, numFrames, gainLeft, gainRight);
 }
 } // namespace multisample
 } // namespace synthyboy

@@ -1052,7 +1052,7 @@ void LibOsc::beginType (int type) noexcept
         // the source picks the zone by the key after the oscillator octave and transposition (an octave of +1 at key 48 plays the zone of key 60)
         zoneKey_ = tick.law == 1 ? std::clamp (lp.key + static_cast<int> (std::lround (lp.transposeTune)), 0, 127) : lp.key;
         const int key = tick.law == 1
-            ? std::clamp (zoneKey_ + static_cast<int> (std::lround (v[lk_mTimbre] * 0.01f)), 0, 127)
+            ? std::clamp (zoneKey_ - static_cast<int> (std::lround (v[lk_mTimbre] * 0.01f)), 0, 127)
             : multisample::Instrument::timbreKey (zoneKey_, std::clamp (v[lk_mTimbre] * 0.01f, -1.0f, 1.0f));
         int zones[multisample::kMaxLayers];
         numHeld = inst.selectZones (key, noteVelocity127, rng.uni(), lp.serial, lp.switchKey >= 0 ? lp.switchKey : inst.switchDefault(), zones, multisample::kMaxLayers);
@@ -1064,7 +1064,7 @@ void LibOsc::beginType (int type) noexcept
         env.decay = v[lk_mDecay] * 0.001f;
         env.sustain = clamp01 (v[lk_mSustain] * 0.01f);
         env.release = v[lk_mRelease] * 0.001f;
-        const float fallbackRel = tick.law == 1 && !over ? env.release : -1.0f;
+        const float fallbackRel = tick.law == 1 && !over ? 0.5f : -1.0f;
         const bool classicVel = tick.law == 1;
         const float velTrack = v[lk_mVelOverride] >= 0.5f ? v[lk_mVelTrack] : -1.0f;
         if (numHeld > 0)
@@ -1091,7 +1091,7 @@ void LibOsc::beginType (int type) noexcept
             layerCount[h] = lim;
             for (int u = 0; u < lim; ++u)
                 layers[static_cast<size_t> (h * maxUnison_ + u)].voice.noteOn (inst, zones[h], zoneKey_, noteVelocity127, over ? &env : nullptr, velTrack, seq,
-                                                                               static_cast<sampleosc::QualityTier> (std::clamp (lp.quality, 0, 2)), fallbackRel, classicVel, noteVelocity01);
+                                                                               static_cast<sampleosc::QualityTier> (std::clamp (lp.quality, 0, 2)), fallbackRel, classicVel, noteVelocity01, classicVel);
         }
     }
 }
@@ -1231,7 +1231,7 @@ void LibOsc::renderType (int type, int t0, int n, float* L, float* R, const floa
             granFilterG[s] = x / (1.0f + x);
         }
     }
-    const bool libWarpAa = (aa::off () & aa::kLibWarp) == 0;
+    const bool libWarpAa = tick.law != 1 && (aa::off () & aa::kLibWarp) == 0;
     auto postWarp = [&] (float y, int k, int u, int ch, bool applyPointwise) noexcept
     {
         for (int s = 0; s < 2; ++s)
@@ -1240,17 +1240,16 @@ void LibOsc::renderType (int type, int t0, int n, float* L, float* R, const floa
             if (w == kWarpNone)
                 continue;
             const float a = tick.warpAmount[s];
-            if (w == kWarpRmA || w == kWarpRmB)
+            if (w == kWarpRmA || w == kWarpRmB || w == kWarpAmA || w == kWarpAmB)
             {
                 float m;
                 modulator (w, s, cross, k, m);
-                y *= 1.0f + a * (m - 1.0f);
-            }
-            else if (w == kWarpAmA || w == kWarpAmB)
-            {
-                float m;
-                modulator (w, s, cross, k, m);
-                y *= (1.0f - a) + a * (0.5f + 0.5f * m);
+                if (tick.law == 1)
+                    y = classicAmRmSample (w, s, tick.warpSrc[s], y, a, m);
+                else if (w == kWarpRmA || w == kWarpRmB)
+                    y *= 1.0f + a * (m - 1.0f);
+                else
+                    y *= (1.0f - a) + a * (0.5f + 0.5f * m);
             }
             else if (type == kOscTypeGranular && (w == kWarpFilterLpf || w == kWarpFilterHpf))
             {
@@ -1282,13 +1281,49 @@ void LibOsc::renderType (int type, int t0, int n, float* L, float* R, const floa
     if (type == kOscTypeSample && ! sampleVoices.empty())
     {
         double selfPdFrames = 0.0;
+        double extPd[kControlPeriod] = {};
+        const double* extPdPtr = nullptr;
         if (tick.law == 1)
+        {
             for (int s = 0; s < 2; ++s)
                 if (tick.warp[s] == kWarpPdSelf)
                 {
                     const float aw = tick.warpAmount[s];
                     selfPdFrames += 64.0 * static_cast<double> (aw);
                 }
+            if (boundSet != nullptr && oscIdx >= 0 && oscIdx < 4 && boundSet->sample[oscIdx].valid)
+            {
+                bool anyPd = false;
+                const auto& sd = boundSet->sample[oscIdx].data;
+                const int rk = lp.pitchTrack ? sparams.rootKey : 60;
+                const double baseHz = 440.0 * std::exp2 ((static_cast<double> (rk) - 69.0) / 12.0);
+                const double srate = sd.sampleRate();
+                const double cycleFrames = (srate > 0.0 && baseHz > 0.0) ? (srate / baseHz) : 183.46;
+                for (int s = 0; s < 2; ++s)
+                {
+                    const int w = tick.warp[s];
+                    if (w == kWarpPdA || w == kWarpPdB || w == kWarpPdAClassic || w == kWarpPdBClassic || (w >= kWarpPdNoiseClassic && w <= kWarpPdF2Classic))
+                    {
+                        const float a = tick.warpAmount[s];
+                        const double a2 = static_cast<double> (a) * static_cast<double> (a);
+                        const double kSrc = (tick.warpSrc[s] == 3) ? (2.0 / 3.0) : 0.70710678;
+                        const double amp = 10.55 * kSrc * (a2 * a2) * cycleFrames;
+                        if (amp != 0.0)
+                        {
+                            anyPd = true;
+                            for (int k = 0; k < n; ++k)
+                            {
+                                float m = 0.0f;
+                                modulator (w, s, cross, k, m);
+                                extPd[k] -= amp * static_cast<double> (m);
+                            }
+                        }
+                    }
+                }
+                if (anyPd)
+                    extPdPtr = extPd;
+            }
+        }
         const int lim = std::min (U, static_cast<int> (sampleVoices.size()));
         for (int u = 0; u < lim; ++u)
         {
@@ -1301,7 +1336,7 @@ void LibOsc::renderType (int type, int t0, int n, float* L, float* R, const floa
             }
             sv.setReferenceKernels (lp.referenceKernels);
             sv.setSelfPdFrames (selfPdFrames);
-            sv.processModulated (a, b, n, rm);
+            sv.processModulated (a, b, n, rm, extPdPtr);
             if (u == 0)
                 headFrac_ = sampleFrames_ > 1.0 ? static_cast<float> (std::min (1.0, std::max (0.0, sv.getPlayheadPosition() / sampleFrames_))) : -1.0f;
             if (! (anyPost && pointwiseOnVoice))
@@ -1310,12 +1345,13 @@ void LibOsc::renderType (int type, int t0, int n, float* L, float* R, const floa
                 mixLane (R, b, uni[u].gPrevR, uni[u].gR, t0, n, invP);
                 continue;
             }
+            const float preScale = tick.law == 1 ? 1.41421356f : 1.0f;
+            const float postScale = tick.law == 1 ? 0.70710678f : 1.0f;
             for (int k = 0; k < n; ++k)
             {
                 const float t = static_cast<float> (t0 + k + 1) * invP;
-                float sl = a[k], sr2 = b[k];
-                sl = postWarp (sl, k, u, 0, true);
-                sr2 = postWarp (sr2, k, u, 1, true);
+                const float sl = postWarp (a[k] * preScale, k, u, 0, true) * postScale;
+                const float sr2 = postWarp (b[k] * preScale, k, u, 1, true) * postScale;
                 L[k] += sl * lerp (uni[u].gPrevL, uni[u].gL, t);
                 R[k] += sr2 * lerp (uni[u].gPrevR, uni[u].gR, t);
             }
@@ -1378,6 +1414,7 @@ void LibOsc::renderType (int type, int t0, int n, float* L, float* R, const floa
         {
             float vL[kControlPeriod] = {}, vR[kControlPeriod] = {};
             bool any = false;
+            const bool classicPreGainWarp = tick.law == 1 && anyPost && pointwiseOnVoice;
             for (int slot = 0; slot < kSlots; ++slot)
             {
                 Layer& l = layers[static_cast<size_t> (slot * maxUnison_ + u)];
@@ -1392,27 +1429,37 @@ void LibOsc::renderType (int type, int t0, int n, float* L, float* R, const floa
                     st += (lp.bendTrack ? lp.noteSemis - lp.noteRaw : 0.0f);
                 st += uni[u].det;
                 l.voice.setReferenceKernels (lp.referenceKernels);
-                l.voice.processAdd (vL, vR, a, b, n, st, nullptr, 1.0f, 1.0f);
+                if (classicPreGainWarp)
+                {
+                    // In classic mode, Sample/MultiSample waveshapers run on the raw SFZ sample amplitude (undoing SampleVoice's 1/sqrt(2) center pan) before region volume, velocity and ampeg.
+                    l.voice.processDry (a, b, n, st, nullptr);
+                    for (int k = 0; k < n; ++k)
+                    {
+                        a[k] = postWarp (a[k] * 1.41421356f, k, u, 0, true) * 0.70710678f;
+                        b[k] = postWarp (b[k] * 1.41421356f, k, u, 1, true) * 0.70710678f;
+                    }
+                    l.voice.finishAdd (vL, vR, a, b, n, 1.0f, 1.0f);
+                }
+                else
+                {
+                    l.voice.processAdd (vL, vR, a, b, n, st, nullptr, 1.0f, 1.0f);
+                }
                 any = true;
             }
             if (any)
             {
-                if (! (anyPost && pointwiseOnVoice))
+                if (! (anyPost && pointwiseOnVoice) || classicPreGainWarp)
                 {
                     mixLane (L, vL, uni[u].gPrevL, uni[u].gL, t0, n, invP);
                     mixLane (R, vR, uni[u].gPrevR, uni[u].gR, t0, n, invP);
                 }
                 else
                 {
-                    // serum_content applies kMultisampleTrimDb (+12.15 dB) to SFZ regions; temporarily strip it around postWarp so waveshapers see SFZ levels.
-                    constexpr float kMsTrim = 4.0504195f;
-                    const float invTrim = tick.law == 1 ? (1.0f / kMsTrim) : 1.0f;
-                    const float trim = tick.law == 1 ? kMsTrim : 1.0f;
                     for (int k = 0; k < n; ++k)
                     {
                         const float t = static_cast<float> (t0 + k + 1) * invP;
-                        const float sl = postWarp (vL[k] * invTrim, k, u, 0, true) * trim;
-                        const float sr2 = postWarp (vR[k] * invTrim, k, u, 1, true) * trim;
+                        const float sl = postWarp (vL[k], k, u, 0, true);
+                        const float sr2 = postWarp (vR[k], k, u, 1, true);
                         L[k] += sl * lerp (uni[u].gPrevL, uni[u].gL, t);
                         R[k] += sr2 * lerp (uni[u].gPrevR, uni[u].gR, t);
                     }

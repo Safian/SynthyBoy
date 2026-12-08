@@ -520,3 +520,39 @@ TEST (multisample_attack_only_sfz_keeps_has_release_false_and_uses_fallback_rele
     CHECK (tailRms (-1.0f) < 1.0e-4f);
     CHECK (tailRms (0.5f) > 0.05f);
 }
+
+TEST (multisample_classic_release_decays_exponentially_and_cuts_off_at_duration)
+{
+    Files files;
+    files.bytes["a.wav"] = wav16 (sine (440.0, 2.0));
+    const auto parsed = parseSfz ("<region> sample=a.wav pitch_keycenter=60 loop_mode=loop_continuous\n");
+    Instrument inst;
+    inst.build (parsed, files.reader());
+
+    auto measureDb = [&] (bool classicRel, int i0, int i1)
+    {
+        LayerVoice v;
+        v.prepare (kSr);
+        v.noteOn (inst, 0, 60, 127, nullptr, -1.0f, 1, synthyboy::sampleosc::QualityTier::high, 0.5f, true, 1.0f, classicRel);
+        const auto sustain = play (v, 4800, 0.0f);
+        v.noteOff (false);
+        const auto rel = play (v, 28800, 0.0f);
+        auto rmsRange = [] (const std::vector<float>& b, int a, int z)
+        {
+            double s = 0.0;
+            for (int i = a; i < z; ++i)
+                s += static_cast<double> (b[static_cast<size_t> (i)]) * static_cast<double> (b[static_cast<size_t> (i)]);
+            return std::sqrt (s / static_cast<double> (z - a));
+        };
+        return 20.0 * std::log10 (std::max (rmsRange (rel, i0, i1), 1.0e-12) / std::max (rmsRange (sustain, 1200, 3600), 1.0e-12));
+    };
+
+    const double db50 = measureDb (true, 2400, 3600);
+    const double db150 = measureDb (true, 7200, 8400);
+    const double db250 = measureDb (true, 12000, 13200);
+    CHECK_NEAR (db150 - db50, -17.37, 0.2); // 0.1 s in 0.5 s exp(-10*t/rel): -17.37 dB
+    CHECK_NEAR (db250 - db150, -17.37, 0.2);
+    CHECK (measureDb (true, 24100, 28000) < -100.0); // hard cutoff at rel = 0.50 s (24000 samples)
+    // linear (classicRelease = false) decays much less over [50..150 ms] (~-1.9 dB vs -17.37 dB)
+    CHECK (measureDb (false, 7200, 8400) - measureDb (false, 2400, 3600) > -3.0);
+}

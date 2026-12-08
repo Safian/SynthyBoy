@@ -431,6 +431,7 @@ private:
     bool filtOn[2] = { true, false };
     bool filtStale[2] = { false, false };
     bool filtEnv1[2] = { true, true };
+    bool classicSubPulseCross = false;
     uint32_t missingBits = 0;   // bits 0..2 = osc 1..3 missing sample/inst, bit 8 = osc 4 missing sample/inst
     FilterUnit filt[2];
     FilterSettings filtSet[2];

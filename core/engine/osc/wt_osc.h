@@ -1823,13 +1823,17 @@ private:
                 if (classicWarpPair && !probe)
                     return warpadaa::stepClassicPair (tick.warp[0], tick.warp[1], warpAa[v][0], y, a0, a1, tick.fastMath);
                 if (tick.warp[0] != 0)
-                    y = (!probe && aaOn && warpIsSampleDomain (tick.warp[0]))
-                            ? warpadaa::step (tick.warp[0], warpAa[v][0], y, a0, tick.fastMath)
-                            : warpSample (tick.warp[0], y, a0, m0, tick.fastMath);
+                    y = (!probe && tick.law == 1 && (tick.warp[0] == kWarpAmA || tick.warp[0] == kWarpAmB || tick.warp[0] == kWarpRmA || tick.warp[0] == kWarpRmB))
+                            ? classicAmRmSample (tick.warp[0], 0, tick.warpSrc[0], y, a0, m0)
+                            : ((!probe && aaOn && warpIsSampleDomain (tick.warp[0]))
+                                   ? warpadaa::step (tick.warp[0], warpAa[v][0], y, a0, tick.fastMath)
+                                   : warpSample (tick.warp[0], y, a0, m0, tick.fastMath));
                 if (tick.warp[1] != 0)
-                    y = (!probe && aaOn && warpIsSampleDomain (tick.warp[1]))
-                            ? warpadaa::step (tick.warp[1], warpAa[v][1], y, a1, tick.fastMath)
-                            : warpSample (tick.warp[1], y, a1, m1, tick.fastMath);
+                    y = (!probe && tick.law == 1 && (tick.warp[1] == kWarpAmA || tick.warp[1] == kWarpAmB || tick.warp[1] == kWarpRmA || tick.warp[1] == kWarpRmB))
+                            ? classicAmRmSample (tick.warp[1], 1, tick.warpSrc[1], y, a1, m1)
+                            : ((!probe && aaOn && warpIsSampleDomain (tick.warp[1]))
+                                   ? warpadaa::step (tick.warp[1], warpAa[v][1], y, a1, tick.fastMath)
+                                   : warpSample (tick.warp[1], y, a1, m1, tick.fastMath));
                 if (!probe && filt0)
                     y = filterStage (0, tick.warp[0], a0, y);
                 if (!probe && filt1)

@@ -1476,17 +1476,19 @@ TEST (key_clip_player_follows_the_last_key_and_returns_to_the_held_one)
 }
 TEST (key_clip_player_launches_on_the_next_point_of_the_quantise_grid)
 {
-    // a 1/16 grid at 120 BPM (6000 samples) with the phase 39.7 ms (1905.6 samples): a key at 0.1 s launches at sample 7906, a key at 0.5 s at sample 25906
+    // a 1/16 grid at 120 BPM (6000 samples) with the phase 39.7 ms (1905.6 samples):
+    // 0.1 s launches at sample 7906 and its 0.3 s off snaps to 19906; 0.5 s launches at 25906 and 0.7 s off snaps to 37906
     auto clip = make();
     setClip (*clip, 48, { 60, 64 });
     set (*clip, "clip.quantize", 0.25f);
     set (*clip, "clip.quantize_phase", 39.7f);
     const auto played = renderKeys (*clip, { { 0.1, 48, true }, { 0.3, 48, false }, { 0.5, 48, true }, { 0.7, 48, false } }, 0.9);
     auto plain = make();
-    const auto expected = renderKeys (*plain, { { 7906.5 / 48000.0, 60, true }, { 7906.5 / 48000.0, 64, true }, { 0.3, 60, false }, { 0.3, 64, false },
-                                                { 25906.5 / 48000.0, 60, true }, { 25906.5 / 48000.0, 64, true }, { 0.7, 60, false }, { 0.7, 64, false } }, 0.9);
+    const auto expected = renderKeys (*plain, { { 7906.5 / 48000.0, 60, true }, { 7906.5 / 48000.0, 64, true }, { 19906.5 / 48000.0, 60, false }, { 19906.5 / 48000.0, 64, false },
+                                                { 25906.5 / 48000.0, 60, true }, { 25906.5 / 48000.0, 64, true }, { 37906.5 / 48000.0, 60, false }, { 37906.5 / 48000.0, 64, false } }, 0.9);
     CHECK (rmsOf (expected.l, 8000, 14000) > 0.001);
     CHECK (rmsOf (played.l, 4800, 7900) < 1.0e-7);
+    CHECK (rmsOf (played.l, 14500, 19800) > 0.001); // held across the unquantised 0.3 s key-up until the 19906 grid point
     // the launch starts the note at its own sample: the first 200 samples differ in the attack of a note that starts inside a control period, the body is equal
     for (size_t i = 8200; i < 14000; i += 53)
         CHECK_NEAR (played.l[i], expected.l[i], 1.0e-5);

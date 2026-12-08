@@ -640,19 +640,19 @@ bool SampleVoice::continueLoop (const LoopPlayback& playback) noexcept
     return true;
 }
 
-void SampleVoice::processModulated (float* outLeft, float* outRight, int numFrames, const float* rateMod) noexcept
+void SampleVoice::processModulated (float* outLeft, float* outRight, int numFrames, const float* rateMod, const double* extPdFrames) noexcept
 {
     if (outLeft == nullptr || numFrames <= 0)
         return;
     if (useKernel())
     {
-        renderBlock (outLeft, outRight, numFrames, rateMod, false);
+        renderBlock (outLeft, outRight, numFrames, rateMod, false, extPdFrames);
         return;
     }
     for (int i = 0; i < numFrames; ++i)
     {
         float l = 0.0f, r = 0.0f;
-        renderFrame (l, r, rateMod != nullptr ? static_cast<double> (rateMod[i]) : 1.0);
+        renderFrame (l, r, rateMod != nullptr ? static_cast<double> (rateMod[i]) : 1.0, extPdFrames != nullptr ? extPdFrames[i] : 0.0);
         outLeft[i] = l;
         if (outRight != nullptr)
             outRight[i] = r;
@@ -712,7 +712,7 @@ void SampleVoice::renderFrame (float& outL, float& outR) noexcept
     renderFrame (outL, outR, 1.0);
 }
 
-void SampleVoice::renderFrame (float& outL, float& outR, double rateMult) noexcept
+void SampleVoice::renderFrame (float& outL, float& outR, double rateMult, double extPd) noexcept
 {
     if (! active_ || sample_ == nullptr || ! sample_->isValid())
     {
@@ -752,7 +752,7 @@ void SampleVoice::renderFrame (float& outL, float& outR, double rateMult) noexce
     const double stepDir = pitchRatio_ * speed_ * rateMult * direction_;
     const double effRatio = std::fabs (pitchRatio_ * speed_ * rateMult);
 
-    const double readHead = selfPdReadHead (boundLo, boundHi);
+    const double readHead = selfPdReadHead (boundLo, boundHi, extPd);
     double ppWrap = 0.0, ppT = 0.0;
     if (mode == LoopMode::forward && xLen > 1.0 && readHead >= lEnd - xLen && readHead < lEnd)
     {
@@ -934,7 +934,7 @@ void SampleVoice::processAdd (float* outLeft, float* outRight, int numFrames) no
     }
 }
 
-void SampleVoice::renderBlock (float* outLeft, float* outRight, int numFrames, const float* rateMod, bool add) noexcept
+void SampleVoice::renderBlock (float* outLeft, float* outRight, int numFrames, const float* rateMod, bool add, const double* extPdFrames) noexcept
 {
     if (! active_ || sample_ == nullptr || ! sample_->isValid())
     {
@@ -950,19 +950,19 @@ void SampleVoice::renderBlock (float* outLeft, float* outRight, int numFrames, c
     switch (params_.quality)
     {
         case QualityTier::low:
-            if (add) renderBlockT<QualityTier::low, true> (outLeft, outRight, numFrames, rateMod); else renderBlockT<QualityTier::low, false> (outLeft, outRight, numFrames, rateMod);
+            if (add) renderBlockT<QualityTier::low, true> (outLeft, outRight, numFrames, rateMod, extPdFrames); else renderBlockT<QualityTier::low, false> (outLeft, outRight, numFrames, rateMod, extPdFrames);
             break;
         case QualityTier::medium:
-            if (add) renderBlockT<QualityTier::medium, true> (outLeft, outRight, numFrames, rateMod); else renderBlockT<QualityTier::medium, false> (outLeft, outRight, numFrames, rateMod);
+            if (add) renderBlockT<QualityTier::medium, true> (outLeft, outRight, numFrames, rateMod, extPdFrames); else renderBlockT<QualityTier::medium, false> (outLeft, outRight, numFrames, rateMod, extPdFrames);
             break;
         default:
-            if (add) renderBlockT<QualityTier::high, true> (outLeft, outRight, numFrames, rateMod); else renderBlockT<QualityTier::high, false> (outLeft, outRight, numFrames, rateMod);
+            if (add) renderBlockT<QualityTier::high, true> (outLeft, outRight, numFrames, rateMod, extPdFrames); else renderBlockT<QualityTier::high, false> (outLeft, outRight, numFrames, rateMod, extPdFrames);
             break;
     }
 }
 
 template <QualityTier Tier, bool Add>
-void SampleVoice::renderBlockT (float* outLeft, float* outRight, int numFrames, const float* rateMod) noexcept
+void SampleVoice::renderBlockT (float* outLeft, float* outRight, int numFrames, const float* rateMod, const double* extPdFrames) noexcept
 {
     const auto numFramesD = static_cast<double> (sample_->numFrames);
     const double fStart = std::max (0.0, std::min (1.0, static_cast<double> (params_.startOffset))) * (numFramesD - 1.0);
@@ -1031,7 +1031,7 @@ void SampleVoice::renderBlockT (float* outLeft, float* outRight, int numFrames, 
 #if SB_SAMPLE_NEON
     // a run of samples in which nothing but the plain read happens (no fade, no release, no rate modulation, no loop event, no crossfade, no mip blend): four at a time
     constexpr int kTaps = Tier == QualityTier::low ? 4 : (Tier == QualityTier::medium ? 8 : 16);
-    const bool runOk = vectors_ && rateMod == nullptr && selfPdFrames_ == 0.0 && ! fadeEdges && plan.kind != ReadPlan::blend && ! plan.useUpper;
+    const bool runOk = vectors_ && rateMod == nullptr && selfPdFrames_ == 0.0 && extPdFrames == nullptr && ! fadeEdges && plan.kind != ReadPlan::blend && ! plan.useUpper;
     // The positions (of the playhead) a run may visit: where no event can happen and every tap of the read lies inside the data. An event bound only matters in the direction the playhead
     // moves towards it: a head moving up meets the end bound (the loop or region end, or the start of the crossfade zone), a head moving down the start bound.
     double evLo = boundLo, evHi = boundHi;
@@ -1195,7 +1195,7 @@ void SampleVoice::renderBlockT (float* outLeft, float* outRight, int numFrames, 
 #endif
         float sL = 0.0f;
         float sR = 0.0f;
-        const double readHead = selfPdReadHead (boundLo, boundHi);
+        const double readHead = selfPdReadHead (boundLo, boundHi, extPdFrames != nullptr ? extPdFrames[i] : 0.0);
         const double blockStepDir = stepBase * (rateMod != nullptr ? static_cast<double> (rateMod[i]) : 1.0) * direction_;
         double ppWrap = 0.0, ppT = 0.0;
         if (mode == LoopMode::forward && xLen > 1.0 && readHead >= lEnd - xLen && readHead < lEnd)
