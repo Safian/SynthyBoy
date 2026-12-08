@@ -28,6 +28,20 @@ double clampd (double v, double lo, double hi) { return std::max (lo, std::min (
 constexpr double kSerumEqFreq1 = 209.6, kSerumEqFreq2 = 2040.7, kSerumEqReso = 60.0; // the Serum 2.1.5 defaults of the equalizer bands (measured: tools/ref-compare/eqdef.py)
 constexpr double kSerumLimitRatio = 1.0e5; // a Serum compressor RATIO from here on is the LIMIT detent (the file stores 1,000,000)
 
+// IR GAIN of our convolver (dB) that gives the level of the source convolution for the stored IpTrim knob: the source level follows the knob with 1 dB per dB between -34 and -8,
+// then saturates softly at +10.7 dB over the level of knob -13.3 (the knob reaches its top near -2.6 dB), measured on one impulse response (m-299).
+double convolveIrGainDb (double ipTrim)
+{
+    static const double knots[][2] = { { -34.0, -33.60 }, { -32.0, -31.60 }, { -30.0, -29.60 }, { -26.0, -25.60 }, { -22.0, -22.07 }, { -18.0, -17.60 }, { -13.33, -12.93 }, { -8.0, -7.62 },
+                                       { -4.0, -4.62 }, { -2.0, -3.83 }, { 0.0, -3.27 }, { 2.0, -2.52 }, { 5.0, -2.34 }, { 10.0, -2.20 } };
+    const int count = static_cast<int> (sizeof knots / sizeof knots[0]);
+    if (ipTrim <= knots[0][0]) return knots[0][1];
+    for (int i = 1; i < count; ++i)
+        if (ipTrim <= knots[i][0])
+            return knots[i - 1][1] + (knots[i][1] - knots[i - 1][1]) * (ipTrim - knots[i - 1][0]) / (knots[i][0] - knots[i - 1][0]);
+    return knots[count - 1][1];
+}
+
 // Hall decay (ms) of our module for the Hall Delay knob (0 .. 100 %): the decay at which the envelope of the imported tail is closest to the source tail of
 // a clean burst through the Hall alone (m-298), linear in the logarithm of the decay between the knots.
 double hallDecayMs (double delayKnob)
@@ -758,7 +772,11 @@ void Importer::fxEntry (int rack, int index, int node, const std::string& path)
     // A518: the convolution of Serum 2.1.5 (measured on the real plug-in with the impulse files of the library): the impulse is normalised to the peak 1 and then multiplied by
     // IR GAIN (the knob is -34 .. +6 dB, default -18 dB), the DECAY is the T60 of an exponential envelope, the SIZE stretches the impulse by SIZE / 100: the engine runs the law convolve.law = Serum
     if (type == kFxTypeConvolve)
+    {
         put ("convolve.law", 1, nullptr);
+        const int trimNumber = find ("kParamIpTrim");
+        put ("convolve.ir_gain", convolveIrGainDb (trimNumber >= 0 && isNumber (trimNumber) ? num (trimNumber) : -18.0), nullptr);
+    }
     // The three-band detector smooths stereo power. The threshold span and attenuation
     // are measured with the other bands disabled. The band ratio scales the global strength linearly.
     if (type == kFxTypeCompressor && fileOrZero ("kParamMultiband") >= 0.5)

@@ -157,7 +157,35 @@ TEST (serum_fx_lead_cal_delay_and_convolve_have_no_dropped_fx_fields)
     CHECK_NEAR (slotPlain (r, 0, "delay.division2"), 5.0, 1e-4);
     CHECK_EQ (value (r, "convolve.on"), 1.0f);
     CHECK_EQ (value (r, "convolve.law"), 1.0f);
-    CHECK_NEAR (value (r, "convolve.ir_gain"), -14.369, 0.05);
+    CHECK_NEAR (value (r, "convolve.ir_gain"), -13.97, 0.05);
+}
+
+// Convolution on one impulse response (Woody, bass case): source level by the IpTrim knob (m-299, dB over the level at -13.33: -34 and below -20.7, -26 -12.7, -8 +5.3, 0 +9.6, 5 +10.6, 10 +10.7)
+// and the source Wet law E = sin^2(pi w / 200), D = 1 - E^2 against our equal power module (Wet 19.12 -> convolve.mix 5.6, level -0.03 dB).
+TEST (serum_fx_convolve_ir_gain_follows_the_measured_knob_and_wet_uses_the_source_law)
+{
+    MemResolver res;
+    std::vector<float> ir (4410, 0.0f);
+    ir[0] = 1.0f;
+    res.files["Impulses/Hall.wav"] = wavFloat (ir);
+    const struct { double trim, ourGain; } knots[] = { { -40.0, -33.60 }, { -26.0, -25.60 }, { -13.33, -12.93 }, { -8.0, -7.62 }, { 0.0, -3.27 }, { 10.0, -2.20 } };
+    for (const auto& k : knots)
+    {
+        const auto conv = map ({
+            { "type", num (9.0) },
+            { "FXConv", map ({
+                { "relativePathToIR", text ("Hall.wav") }, { "numChannels", num (1) }, { "numFrames", num (4410) },
+                { "plainParams", map ({ { "kParamEnable", num (1.0) }, { "kParamIpTrim", num (k.trim) }, { "kParamWet", num (19.12) } }) }
+            }) }
+        });
+        Preset p;
+        p.set ("FXRack0", map ({ { "FX", arr ({ conv }) } }));
+        const auto r = run (p.file ("ConvTrim"), &res);
+        CHECK_EQ (r.status, ImportStatus::ok);
+        CHECK_NEAR (value (r, "convolve.ir_gain"), k.ourGain, 0.05);
+        CHECK_NEAR (value (r, "convolve.mix"), 5.6, 0.25);
+        CHECK_NEAR (value (r, "convolve.level"), -0.03, 0.1);
+    }
 }
 
 TEST (serum_fx_hall_and_plate_reverb_cuts_decay_and_unused_fields)
