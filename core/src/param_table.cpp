@@ -1045,6 +1045,7 @@ constexpr ParamInfo kRaw[] = {
     onOff ("reverb.classic_mix", "Classic Reverb Mix", "FX / Reverb", false),
     onOff ("osc4.classic_sub", "Classic Sub Oscillator", "Osc 4", false),
     cont ("chorus.classic_phase", "Classic Chorus Start Phase", "FX / Chorus", -1.0f, 360.0f, -1.0f, Unit::degrees, kAuto, 1),
+    onOff ("hyperdim.classic_mode", "Classic Hyper Dimension", "FX / Hyper Dimension", false),
 };
 
 constexpr size_t kCount = sizeof (kRaw) / sizeof (kRaw[0]);

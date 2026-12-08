@@ -319,6 +319,15 @@ void Importer::fxEntry (int rack, int index, int node, const std::string& path)
             put (g + "mode", eqGroup[b] == "mid2" ? 1.0 : eqGroup[b] == "mid" ? 0.0 : (eqType[b] == 2 ? 1.0 : 0.0), nullptr);   // low: Shelf | High pass, high: Shelf | Low pass, mid: Peak, mid2: Peak (1)
         }
     }
+    if (type == kFxTypeHyperDimension && isMap (pp))
+    {
+        if (const int dlv = find ("kParamDimELevelOut"); dlv >= 0 && isNumber (dlv))
+        {
+            const double v = std::max (num (dlv), 1.0e-4);
+            const double lvDb = 33.6 * std::log10 (2.0 * v);
+            derived ("kParamDimELevelOut", "hyperdim.level", lvDb, "hyper_dim_level_out");
+        }
+    }
     // Measured Vintage, Hall, and Plate reverb mappings run before the generic parameter loop so kParamDelay never overwrites predelay.
     if (type == kFxTypeReverb && isMap (pp))
     {
@@ -567,10 +576,14 @@ void Importer::fxEntry (int rack, int index, int node, const std::string& path)
         const Rule& rule = rows[r];
         if (! std::isfinite (rule.serumDefault) || rule.conv == Conv::enumName || find (rule.param) >= 0)
             continue;
-        bool keyGivenByTheFile = false;   // another parameter of the file writes the same key (reverb: PreDelay and Delay): the default of the absent one must not overwrite it
+        const bool keyGivenByTheFile = false;
+        (void) keyGivenByTheFile;
+        bool alreadyGiven = false;   // another parameter of the file writes the same key (reverb: PreDelay and Delay; hyper: DimELevelOut and LevelOut)
         for (size_t q = 0; q < count; ++q)
-            if (q != r && std::strcmp (rows[q].key, rule.key) == 0 && find (rows[q].param) >= 0) keyGivenByTheFile = true;
-        if (keyGivenByTheFile)
+            if (q != r && std::strcmp (rows[q].key, rule.key) == 0 && find (rows[q].param) >= 0) alreadyGiven = true;
+        if (type == kFxTypeHyperDimension && std::strcmp (rule.key, "hyperdim.level") == 0 && find ("kParamDimELevelOut") >= 0)
+            alreadyGiven = true;
+        if (alreadyGiven)
             continue;
         const std::string reverbType = type == kFxTypeReverb && find ("kParamType") >= 0 && isText (find ("kParamType")) ? str (find ("kParamType")) : std::string();
         if (type == kFxTypeReverb && std::strcmp (rule.key, "reverb.decay") == 0
@@ -663,8 +676,8 @@ void Importer::fxEntry (int rack, int index, int node, const std::string& path)
         }
         else if (type == kFxTypeHyperDimension)
         {
+            put ("hyperdim.classic_mode", 1.0, nullptr);
             const double unison = fileOrDefault ("kParamUnison", 4.0);
-            wetGain = hyperWetGainDb (unison);
             if (unison < 0.5) put ("hyperdim.mix", 0.0, nullptr);   // no voices: the module passes the dry signal
         }
         else if (type == kFxTypeReverb || type == kFxTypeDelay)
@@ -687,7 +700,7 @@ void Importer::fxEntry (int rack, int index, int node, const std::string& path)
             put ("fxfilter.classic_mix", 1.0, nullptr);
         double probeWet = 0.0, probeLevel = 0.0;
         const bool haveLaw = fxMixRemap (type, 0.5, 0.0, probeWet, probeLevel);
-        const bool runtimeMix = type == kFxTypeChorus || tape || type == kFxTypeFilter || type == kFxTypeReverb || type == kFxTypeDelay;
+        const bool runtimeMix = type == kFxTypeChorus || tape || type == kFxTypeFilter || type == kFxTypeReverb || type == kFxTypeDelay || type == kFxTypeHyperDimension;
         if (!runtimeMix && (std::fabs (wetGain) > 0.05 || haveLaw) && wetRule != nullptr && levelRule != nullptr && ! (type == kFxTypeHyperDimension && fileOrDefault ("kParamUnison", 4.0) < 0.5))
         {
             const double w = std::max (0.0, std::min (1.0, fileOrDefault ("kParamWet", wetRule->serumDefault) * 0.01));

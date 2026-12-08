@@ -11,6 +11,7 @@
 #include <cstdio>
 
 #include "fx_effects.h"
+#include "fx_hyper.h"
 #include "fx_module.h"
 #include "synthyboy/fx/hyper_dimension.h"
 #include "synthyboy/fx/utility.h"
@@ -768,11 +769,21 @@ public:
     HyperModule() : FxModule (K ("hyperdim.level"))
     {
         rate = K ("hyperdim.rate"); unison = K ("hyperdim.unison"); detune = K ("hyperdim.detune"); mix = K ("hyperdim.mix");
-        dimSize = K ("hyperdim.dim_size"); dimMix = K ("hyperdim.dim_mix"); retrig = K ("hyperdim.retrig");
+        dimSize = K ("hyperdim.dim_size"); dimMix = K ("hyperdim.dim_mix"); retrig = K ("hyperdim.retrig"); classicMode = K ("hyperdim.classic_mode");
     }
     int moduleIndex() const noexcept override { return 9; }
-    void prepare (double sr) override { fx.prepare (sr, kControlPeriod); }
-    void reset() noexcept override { fx.reset(); notesSeen = false; lastNoteOns = 0; }
+    void prepare (double sr) override
+    {
+        fx.prepare (sr, kControlPeriod);
+        classic.prepare (sr);
+    }
+    void reset() noexcept override
+    {
+        fx.reset();
+        classic.reset();
+        notesSeen = false;
+        lastNoteOns = 0;
+    }
     void configure (const FxFrame& f, const float* b, const float* d) noexcept override
     {
         // hyperdim.retrig: every note-on restarts the hyper voices' LFO offsets; the notes before the module's first block do not count
@@ -785,8 +796,12 @@ public:
         {
             lastNoteOns = f.noteOns;
             if (retrig >= 0 && b[retrig] >= 0.5f)
+            {
                 fx.retrigger();
+                classic.retrigger();
+            }
         }
+        useClassic = classicMode >= 0 && choice (b, classicMode) != 0;
         fx::HyperDimension::Params p;
         p.enabled = true;
         p.hyperRate = V (b, d, rate);
@@ -797,12 +812,29 @@ public:
         const float dm = clamp01 (pct (b, d, dimMix));
         const float wm = wetMix (std::max (hm, dm));
         const bool forceProbe = (wm == 1.0f && hm == 0.0f && dm == 0.0f);
-        p.hyperMix = forceProbe ? 1.0f : hm;
-        p.dimMix = forceProbe ? 1.0f : dm;
+        const float resolvedHm = forceProbe ? 1.0f : hm;
+        const float resolvedDm = forceProbe ? 1.0f : dm;
+        if (useClassic)
+        {
+            classic.set (resolvedHm, p.hyperUnison, p.hyperDetune, p.hyperRate, resolvedDm, p.dimSize);
+            p.hyperMix = 0.0f;
+            p.dimMix = 0.0f;
+        }
+        else
+        {
+            p.hyperMix = resolvedHm;
+            p.dimMix = resolvedDm;
+        }
         p.levelDb = 0.0f; // the module applies the level
         fx.setParams (p);
     }
-    void run (float* l, float* r, int n) noexcept override { fx.process (l, r, n); }
+    void run (float* l, float* r, int n) noexcept override
+    {
+        if (useClassic)
+            classic.process (l, r, n, callPeriod());
+        else
+            fx.process (l, r, n);
+    }
     bool hasMakeup() const noexcept override { return true; }
     float makeupPower (const FxFrame&, const float* b, const float* d, const makeup::ProgramDesc& program) noexcept override
     {
@@ -820,9 +852,11 @@ private:
     MakeupCache<3> cache;
     makeup::BandGains gains {};
     fx::HyperDimension fx;
-    int rate, unison, detune, mix, dimSize, dimMix, retrig;
+    ClassicHyper classic;
+    int rate, unison, detune, mix, dimSize, dimMix, retrig, classicMode;
     uint32_t lastNoteOns = 0;
     bool notesSeen = false;
+    bool useClassic = false;
 };
 
 // ---------------------------------------------------------------------------------------------------------------------------------- Utility

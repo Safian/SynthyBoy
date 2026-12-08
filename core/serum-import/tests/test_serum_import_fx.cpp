@@ -210,3 +210,27 @@ TEST (serum_fx_hall_and_plate_reverb_cuts_decay_and_unused_fields)
     CHECK (slotPlain (rPlate, 0, "reverb.pre_high_cut") >= 11999.0);
     CHECK_NEAR (slotPlain (rPlate, 0, "reverb.high_shelf_gain"), 0.0, 1e-4);
 }
+
+TEST (serum_fx_hyper_dimension_classic_mode_and_level_law)
+{
+    const auto bytes = wrapFxRack ({
+        fxModule ("FXHyperD", 10.0, {
+            { "kParamEnable", num (1.0) },
+            { "kParamUnison", num (5.0) },
+            { "kParamDetune", num (53.85) },
+            { "kParamRate", num (44.35) },
+            { "kParamWet", num (29.59) },
+            { "kParamDimESize", num (60.52) },
+            { "kParamDimEWet", num (0.74) },
+            { "kParamDimELevelOut", num (0.3) }
+        })
+    });
+    const auto r = run (bytes);
+    CHECK_EQ (r.status, ImportStatus::ok);
+    CHECK (! hasReportItem (r, ItemKind::dropped, "FXHyperD"));
+    CHECK_EQ (slotPlain (r, 0, "hyperdim.classic_mode"), 1.0f);
+    CHECK_NEAR (slotPlain (r, 0, "hyperdim.mix"), 29.59, 0.05);
+    CHECK_NEAR (slotPlain (r, 0, "hyperdim.dim_size"), 60.52, 0.05);
+    CHECK_NEAR (slotPlain (r, 0, "hyperdim.dim_mix"), 0.74, 0.05);
+    CHECK_NEAR (slotPlain (r, 0, "hyperdim.level"), 33.6 * std::log10 (0.6), 0.1);
+}

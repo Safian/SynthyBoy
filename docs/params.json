@@ -1,4 +1,4 @@
-{"format":"synthyboy-params","version":1,"stateVersion":6,"count":2785,
+{"format":"synthyboy-params","version":1,"stateVersion":6,"count":2787,
 "modSources":[
   {"choice":1,"key":"env1","name":"Env 1","bipolar":false},
   {"choice":2,"key":"env2","name":"Env 2","bipolar":false},
@@ -4156,5 +4156,7 @@
   {"key":"distortion.tape_mode","id":1176503951,"name":"Tape Saturation","group":"FX / Distortion","min":0,"max":1,"default":0,"scale":"stepped","skew":1,"interval":1,"decimals":0,"unit":"none","flags":["automatable","stepped"],"choices":["Off","On"],"modulatable":0,"supported":true},
   {"key":"delay.classic_mix","id":337033540,"name":"Classic Delay Mix","group":"FX / Delay","min":0,"max":1,"default":0,"scale":"stepped","skew":1,"interval":1,"decimals":0,"unit":"none","flags":["automatable","stepped"],"choices":["Off","On"],"modulatable":0,"supported":false},
   {"key":"reverb.classic_mix","id":89910035,"name":"Classic Reverb Mix","group":"FX / Reverb","min":0,"max":1,"default":0,"scale":"stepped","skew":1,"interval":1,"decimals":0,"unit":"none","flags":["automatable","stepped"],"choices":["Off","On"],"modulatable":0,"supported":false},
-  {"key":"osc4.classic_sub","id":1356430778,"name":"Classic Sub Oscillator","group":"Osc 4","min":0,"max":1,"default":0,"scale":"stepped","skew":1,"interval":1,"decimals":0,"unit":"none","flags":["automatable","stepped"],"choices":["Off","On"],"modulatable":0,"supported":true}
+  {"key":"osc4.classic_sub","id":1356430778,"name":"Classic Sub Oscillator","group":"Osc 4","min":0,"max":1,"default":0,"scale":"stepped","skew":1,"interval":1,"decimals":0,"unit":"none","flags":["automatable","stepped"],"choices":["Off","On"],"modulatable":0,"supported":true},
+  {"key":"chorus.classic_phase","id":1235571014,"name":"Classic Chorus Start Phase","group":"FX / Chorus","min":-1,"max":360,"default":-1,"scale":"linear","skew":1,"interval":0,"decimals":1,"unit":"degrees","flags":["automatable"],"modulatable":0,"supported":true},
+  {"key":"hyperdim.classic_mode","id":201748290,"name":"Classic Hyper Dimension","group":"FX / Hyper Dimension","min":0,"max":1,"default":0,"scale":"stepped","skew":1,"interval":1,"decimals":0,"unit":"none","flags":["automatable","stepped"],"choices":["Off","On"],"modulatable":0,"supported":false}
 ]}

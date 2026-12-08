@@ -389,6 +389,7 @@ def cmd_make_clean(args):
     for k, v in mod.items():
         if k.startswith("ModSlot") and isinstance(v, dict) and v.get("source"):
             ensure_pp(v)["kParamBypass"] = 1.0
+            ensure_pp(v)["kParamAmount"] = 0.0
     for osc in ("Oscillator1", "Oscillator2", "Oscillator3", "Oscillator4"):
         if osc in mod and isinstance(mod[osc], dict):
             ensure_pp(mod[osc])["kParamEnable"] = 0.0
@@ -410,7 +411,10 @@ def cmd_make_clean(args):
         osc0["WTOsc0"]["plainParams"] = {"kParamInitialPhase": 0.0, "kParamRandomPhase": 0.0, "kParamWarpMenu": "kNoWarp"}
         osc0["WTOsc0"].pop("relativePathToWT", None)
     if "RoutingSlot0" in mod and isinstance(mod["RoutingSlot0"], dict):
-        ensure_pp(mod["RoutingSlot0"])["kParamRoutingDest"] = "kRoutingDestMaster"
+        rpp = ensure_pp(mod["RoutingSlot0"])
+        rpp["kParamRoutingDest"] = "kRoutingDestMaster"
+        rpp["kParamFXBus1Level"] = 0.0
+        rpp["kParamFXBus2Level"] = 0.0
     mod.setdefault("Global0", {})["plainParams"] = {"kParamMasterVolume": 0.5}
     if "Env0" in mod and isinstance(mod["Env0"], dict):
         if args.sustain:
@@ -424,7 +428,7 @@ def cmd_make_clean(args):
                 if name:
                     en = 1.0 if (rk == args.rack and args.only_slot is not None and i == args.only_slot) else 0.0
                     ensure_pp(entry[name])["kParamEnable"] = en
-    if args.only_slot is not None and args.set_fx_param:
+    if args.only_slot is not None:
         slot = mod[args.rack]["FX"][args.only_slot]
         name, _, _ = fx_slot_info(slot)
         for kv in args.set_fx_param:
@@ -436,6 +440,11 @@ def cmd_make_clean(args):
             else:
                 val = float(val_str)
             ensure_pp(slot[name])[param_name] = val
+        if args.rack != "FXRack0":
+            moved = copy.deepcopy(slot)
+            ensure_pp(slot[name])["kParamEnable"] = 0.0
+            ensure_pp(moved[name])["kParamEnable"] = 1.0
+            mod.setdefault("FXRack0", {"FX": []})["FX"] = [moved]
     write_serum_cbor(args.out, raw, header_len, payload, data, fields, mod)
     print(f"wrote {args.out}")
 
@@ -496,6 +505,29 @@ def cmd_echo_tf(args):
         d_rms = np.sqrt(np.mean(ds[:, ch_i] ** 2))
         w_rms = np.sqrt(np.mean(ws[:, ch_i] ** 2))
         print(f"{ch_name}: dry={20*np.log10(max(d_rms,1e-12)):+.3f} dBFS  wet={20*np.log10(max(w_rms,1e-12)):+.3f} dBFS  delta={20*np.log10(max(w_rms,1e-12)/max(d_rms,1e-12)):+.3f} dB  lag_corr_peak={int(np.argmax(np.correlate(ws[:, ch_i], ds[:, ch_i], mode='full')) - (n - 1))}")
+    if args.find_taps:
+        n_full = min(len(dry), len(wet))
+        d_ref = dry[:n_full, args.dry_ch]
+        d_pow = max(float(np.dot(d_ref, d_ref)), 1e-12)
+        max_lag = int(sr * args.len_ms * 0.001)
+        for ch_i, ch_name in enumerate(["L", "R"]):
+            sig = wet[:n_full, ch_i] - (dry[:n_full, ch_i] if args.sub_dry else 0.0)
+            cc = np.correlate(sig, d_ref, mode="full")
+            mid = n_full - 1
+            seg = cc[mid : mid + max_lag] / d_pow
+            mag = np.abs(seg)
+            peaks = []
+            idx_sorted = np.argsort(mag)[::-1]
+            for lag in idx_sorted:
+                if mag[lag] < 0.03:
+                    break
+                if any(abs(lag - prev) < int(sr * 0.0004) for prev, _ in peaks):
+                    continue
+                peaks.append((int(lag), float(seg[lag])))
+                if len(peaks) >= 12:
+                    break
+            peaks.sort()
+            print(f"taps {ch_name} (ms:gain):", ", ".join(f"{1000.0*l/sr:.2f}ms:{g:+.3f}" for l, g in peaks))
     f = np.fft.rfftfreq(n, 1.0 / sr)
     fd = np.abs(np.fft.rfft(ds[:, args.dry_ch]))
     fw = np.abs(np.fft.rfft(ws[:, args.wet_ch]))
@@ -633,6 +665,7 @@ def cmd_score_rack(args):
                 is_mod = f"fxi{slot:02d}" in mod_targets
 
             out_wav = out_dir / f"{label}.wav"
+            out_wav.unlink(missing_ok=True)
             cmd = [replay_bin, str(sb_path), str(slot), str(prev_wav), str(out_wav), "--bpm", str(args.bpm)]
             if content_dir.exists():
                 cmd += ["--content-dir", str(content_dir)]
@@ -758,6 +791,8 @@ def main():
     p_etf.add_argument("--len-ms", type=float, default=250.0)
     p_etf.add_argument("--dry-ch", type=int, default=0)
     p_etf.add_argument("--wet-ch", type=int, default=0)
+    p_etf.add_argument("--find-taps", action="store_true")
+    p_etf.add_argument("--sub-dry", action="store_true")
     p_etf.set_defaults(func=cmd_echo_tf)
 
     p_rq = sub.add_parser("report-query", help="Query entries in report.json files matching a substring")

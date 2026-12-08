@@ -321,6 +321,12 @@ static std::vector<Context> contextsForBase (const ParamInfo& info)
         return out;
     }
 
+    if (k == "hyperdim.classic_mode")
+    {
+        add ("classic-hyper-stereo", { { "hyperdim.on", 1.0f }, { "hyperdim.mix", 60.0f }, { "hyperdim.dim_mix", 50.0f }, { "hyperdim.detune", 50.0f } });
+        return out;
+    }
+
     if (k == "warp.classic_transfer")
     {
         add ("stacked-wavetable-warps", { { "osc1.warp.type", 27.0f }, { "osc1.warp.amount", 45.0f }, { "osc1.warp2.type", 37.0f }, { "osc1.warp2.amount", 30.0f } });

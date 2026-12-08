@@ -13,6 +13,7 @@
 
 #include "fx/fx_chain.h"
 #include "fx/fx_effects.h"
+#include "fx/fx_hyper.h"
 #include "fx/fx_latency.h"
 #include "oracle.h"
 #include "synthyboy/content_state.h"
@@ -2904,4 +2905,48 @@ TEST (fx_imported_reverb_hall_and_plate_width_er_and_decay)
     runType (1, -1.0f, 1.0f, 1.6f, pmBase, psBase);
     runType (1, 1.90f, 1.0f, 1.6f, pmClassic, psClassic);
     CHECK (pmClassic > pmBase);
+}
+
+TEST (fx_classic_hyper_preserves_stereo_and_dimension_taps)
+{
+    synth::ClassicHyper ch;
+    ch.prepare (kSr);
+    ch.set (1.0f, 4, 0.5f, 4.0f, 0.0f, 0.0f);
+
+    const int n = static_cast<int> (kSr * 0.25);
+    std::vector<float> l (n, 0.0f), r (n, 0.0f);
+    for (int i = 0; i < n; ++i)
+        l[i] = 0.3f * std::sin (2.0f * synth::kPif * 440.0f * i / static_cast<float> (kSr));
+    ch.process (l.data(), r.data(), n, n);
+
+    double rSq = 0.0, lSq = 0.0;
+    for (int i = 0; i < n; ++i)
+    {
+        lSq += l[i] * l[i];
+        rSq += r[i] * r[i];
+    }
+    CHECK (lSq > 1e-3);
+    CHECK (rSq == 0.0);
+
+    // Classic Dimension produces pure-Side delayed taps (~93 ms / ~131 ms at dimSize=0.645) with M=0 added.
+    ch.reset();
+    ch.set (0.0f, 4, 0.6f, 4.0f, 1.0f, 0.645f);
+    std::vector<float> dl (n, 0.0f), dr (n, 0.0f);
+    dl[0] = dr[0] = 1.0f;
+    ch.process (dl.data(), dr.data(), n, n);
+    CHECK_NEAR (dl[0] + dr[0], 2.0f, 1e-5f);
+    CHECK_NEAR (dl[0] - dr[0], 0.0f, 1e-5f);
+
+    int peak1 = 0, peak2 = 0;
+    float negMin = 0.0f, posMax = 0.0f;
+    for (int i = 100; i < n; ++i)
+    {
+        if (dl[i] < negMin) { negMin = dl[i]; peak1 = i; }
+        if (dl[i] > posMax) { posMax = dl[i]; peak2 = i; }
+        CHECK_NEAR (dl[i] + dr[i], 0.0f, 1e-5f);
+    }
+    const double ms1 = 1000.0 * peak1 / kSr;
+    const double ms2 = 1000.0 * peak2 / kSr;
+    CHECK (ms1 > 91.0 && ms1 < 95.0);
+    CHECK (ms2 > 129.0 && ms2 < 133.0);
 }
