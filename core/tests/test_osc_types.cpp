@@ -2529,3 +2529,94 @@ TEST (libosc_granular_filter_warps_are_fixed_hz_one_pole)
     CHECK_NEAR (lpf19_48, -11.1, 1.0); // 600 Hz through same fixed 174 Hz (~6 dB brighter than 1200 Hz)
     CHECK_NEAR (hpf50_60, -3.5, 0.8);  // 1200 Hz through 1-pole HPF fc = 1344 Hz
 }
+
+// Under classic unison law == 1, SampleOsc and MultiSampleOsc waveshapers (kDistTube) act on the raw sample amplitude
+// (undoing SampleVoice's 1/sqrt(2) center pan, and for MultiSample running before SFZ volume=, velocity gain, and ampeg).
+TEST (imported_sample_and_multisample_dist_tube_sees_raw_sample_amplitude)
+{
+    MemoryContentStore store;
+    store.add ("o", "s/sin05.wav", sineWav (220.0, 0.5, 48000, 1.5));
+    store.add ("o", "inst/sin05.wav", sineWav (220.0, 0.5, 48000, 1.5));
+    const std::string sfz =
+        "<region> sample=sin05.wav lokey=0 hikey=127 pitch_keycenter=60 volume=3.0 loop_mode=loop_continuous\n";
+    store.add ("o", "inst/ms.sfz", std::vector<uint8_t> (sfz.begin(), sfz.end()));
+
+    // 1. SampleOsc: a 0.5-peak sine at kDistTube 50% / 100% gains +2.96 dB / +8.60 dB (classicTubeTransfer(0.5*sin, a)),
+    // while native (law=0) keeps the unscaled postWarp path (non-classic kDistTube).
+    auto runSample = [&] (float law, float tubePct)
+    {
+        auto e = createSynthEngine();
+        e->prepare (kSr, 256, qualityForTier (Tier::high));
+        set (*e, "filter1.on", 0.0f);
+        set (*e, "master.velocity_track", 0.0f);
+        set (*e, "osc1.on", 1.0f);
+        set (*e, "osc1.level", 100.0f);
+        set (*e, "osc1.type", 1.0f); // Sample
+        set (*e, "osc1.unison.law", law);
+        set (*e, "osc1.sample.loop_mode", 1.0f);
+        set (*e, "osc1.warp.type", 27.0f); // kDistTube
+        set (*e, "osc1.warp.amount", tubePct);
+        StateContent cs;
+        ContentFileRef ref;
+        ref.pack = "o";
+        ref.file = "s/sin05.wav";
+        attachSample (cs, 1, ref, 48000, 72000, 1);
+        e->setContentStore (&store);
+        e->setContent (cs);
+        std::vector<float> l (24000), r (24000);
+        for (int b = 0; b < 93; ++b)
+        {
+            Event ev[1];
+            const int ne = b == 0 ? 1 : 0;
+            if (ne) ev[0] = sbtest::noteOn (0, 60, 1.0f);
+            e->process (ev, ne, l.data() + b * 256, r.data() + b * 256, 256);
+        }
+        return rmsOfRange (l, 4800, 20000);
+    };
+    const double s0 = runSample (1.0f, 0.0f);
+    const double s50 = runSample (1.0f, 50.0f);
+    const double s100 = runSample (1.0f, 100.0f);
+    // Analytic RMS ratio of classicTubeTransfer(0.5 * sin(t), a) / (0.5 * sin(t)): +2.96 dB at a=0.5, +8.60 dB at a=1.0.
+    CHECK_NEAR (20.0 * std::log10 (s50 / s0), 2.96, 0.20);
+    CHECK_NEAR (20.0 * std::log10 (s100 / s0), 8.60, 0.20);
+    const double sNat100 = runSample (0.0f, 100.0f);
+    CHECK (sNat100 < s100 * 0.9);
+
+    // 2. MultiSampleOsc: kDistTube dB boost is identical at vel=32 and vel=127 (before velocityGain and SFZ volume=3.0 dB),
+    // matching the SampleOsc raw-sample curve (+2.96 dB at 50%, +8.60 dB at 100%).
+    auto runMs = [&] (int vel, float tubePct)
+    {
+        auto e = createSynthEngine();
+        e->prepare (kSr, 256, qualityForTier (Tier::high));
+        set (*e, "filter1.on", 0.0f);
+        set (*e, "master.velocity_track", 0.0f);
+        set (*e, "osc1.on", 1.0f);
+        set (*e, "osc1.level", 100.0f);
+        set (*e, "osc1.type", 4.0f); // MultiSample
+        set (*e, "osc1.unison.law", 1.0f);
+        set (*e, "osc1.warp.type", 27.0f);
+        set (*e, "osc1.warp.amount", tubePct);
+        StateContent cs;
+        ContentFileRef ref;
+        ref.pack = "o";
+        ref.file = "inst/ms.sfz";
+        attachInstrument (cs, 1, ref, 1);
+        e->setContentStore (&store);
+        e->setContent (cs);
+        std::vector<float> l (24000), r (24000);
+        for (int b = 0; b < 93; ++b)
+        {
+            Event ev[1];
+            const int ne = b == 0 ? 1 : 0;
+            if (ne) ev[0] = sbtest::noteOn (0, 60, static_cast<float> (vel) / 127.0f);
+            e->process (ev, ne, l.data() + b * 256, r.data() + b * 256, 256);
+        }
+        return rmsOfRange (l, 4800, 20000);
+    };
+    const double m127_0 = runMs (127, 0.0f), m127_50 = runMs (127, 50.0f), m127_100 = runMs (127, 100.0f);
+    const double m32_0 = runMs (32, 0.0f), m32_50 = runMs (32, 50.0f), m32_100 = runMs (32, 100.0f);
+    CHECK_NEAR (20.0 * std::log10 (m127_50 / m127_0), 2.96, 0.20);
+    CHECK_NEAR (20.0 * std::log10 (m127_100 / m127_0), 8.60, 0.20);
+    CHECK_NEAR (20.0 * std::log10 (m32_50 / m32_0), 20.0 * std::log10 (m127_50 / m127_0), 0.02);
+    CHECK_NEAR (20.0 * std::log10 (m32_100 / m32_0), 20.0 * std::log10 (m127_100 / m127_0), 0.02);
+}

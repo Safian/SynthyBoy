@@ -158,6 +158,10 @@ public:
     /** Renders numFrames and ADDS them to left / right (tmpLeft / tmpRight are the work buffers of the caller, numFrames long). `semitones` = the pitch relative to the recorded pitch
         of the zone (note - key centre + tune + transpose + unison detune); `gain` an extra linear gain (the unison weight). */
     void processAdd (float* left, float* right, float* tmpLeft, float* tmpRight, int numFrames, float semitones, const float* rateMod, float gainLeft, float gainRight) noexcept;
+    /** Renders the raw zone sample + zone filter into tmpLeft / tmpRight before region volume, velocity gain, pan and ampeg envelope. */
+    void processDry (float* tmpLeft, float* tmpRight, int numFrames, float semitones, const float* rateMod) noexcept;
+    /** Applies region gain, pan, ampeg envelope and adds tmpLeft / tmpRight into left / right. */
+    void finishAdd (float* left, float* right, const float* tmpLeft, const float* tmpRight, int numFrames, float gainLeft, float gainRight) noexcept;
 
 private:
     enum class Stage : uint8_t { delay, attack, hold, decay, sustain, release, done };

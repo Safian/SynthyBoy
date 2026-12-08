@@ -1310,12 +1310,13 @@ void LibOsc::renderType (int type, int t0, int n, float* L, float* R, const floa
                 mixLane (R, b, uni[u].gPrevR, uni[u].gR, t0, n, invP);
                 continue;
             }
+            const float preScale = tick.law == 1 ? 1.41421356f : 1.0f;
+            const float postScale = tick.law == 1 ? 0.70710678f : 1.0f;
             for (int k = 0; k < n; ++k)
             {
                 const float t = static_cast<float> (t0 + k + 1) * invP;
-                float sl = a[k], sr2 = b[k];
-                sl = postWarp (sl, k, u, 0, true);
-                sr2 = postWarp (sr2, k, u, 1, true);
+                const float sl = postWarp (a[k] * preScale, k, u, 0, true) * postScale;
+                const float sr2 = postWarp (b[k] * preScale, k, u, 1, true) * postScale;
                 L[k] += sl * lerp (uni[u].gPrevL, uni[u].gL, t);
                 R[k] += sr2 * lerp (uni[u].gPrevR, uni[u].gR, t);
             }
@@ -1378,6 +1379,7 @@ void LibOsc::renderType (int type, int t0, int n, float* L, float* R, const floa
         {
             float vL[kControlPeriod] = {}, vR[kControlPeriod] = {};
             bool any = false;
+            const bool classicPreGainWarp = tick.law == 1 && anyPost && pointwiseOnVoice;
             for (int slot = 0; slot < kSlots; ++slot)
             {
                 Layer& l = layers[static_cast<size_t> (slot * maxUnison_ + u)];
@@ -1392,27 +1394,37 @@ void LibOsc::renderType (int type, int t0, int n, float* L, float* R, const floa
                     st += (lp.bendTrack ? lp.noteSemis - lp.noteRaw : 0.0f);
                 st += uni[u].det;
                 l.voice.setReferenceKernels (lp.referenceKernels);
-                l.voice.processAdd (vL, vR, a, b, n, st, nullptr, 1.0f, 1.0f);
+                if (classicPreGainWarp)
+                {
+                    // In classic mode, Sample/MultiSample waveshapers run on the raw SFZ sample amplitude (undoing SampleVoice's 1/sqrt(2) center pan) before region volume, velocity and ampeg.
+                    l.voice.processDry (a, b, n, st, nullptr);
+                    for (int k = 0; k < n; ++k)
+                    {
+                        a[k] = postWarp (a[k] * 1.41421356f, k, u, 0, true) * 0.70710678f;
+                        b[k] = postWarp (b[k] * 1.41421356f, k, u, 1, true) * 0.70710678f;
+                    }
+                    l.voice.finishAdd (vL, vR, a, b, n, 1.0f, 1.0f);
+                }
+                else
+                {
+                    l.voice.processAdd (vL, vR, a, b, n, st, nullptr, 1.0f, 1.0f);
+                }
                 any = true;
             }
             if (any)
             {
-                if (! (anyPost && pointwiseOnVoice))
+                if (! (anyPost && pointwiseOnVoice) || classicPreGainWarp)
                 {
                     mixLane (L, vL, uni[u].gPrevL, uni[u].gL, t0, n, invP);
                     mixLane (R, vR, uni[u].gPrevR, uni[u].gR, t0, n, invP);
                 }
                 else
                 {
-                    // serum_content applies kMultisampleTrimDb (+12.15 dB) to SFZ regions; temporarily strip it around postWarp so waveshapers see SFZ levels.
-                    constexpr float kMsTrim = 4.0504195f;
-                    const float invTrim = tick.law == 1 ? (1.0f / kMsTrim) : 1.0f;
-                    const float trim = tick.law == 1 ? kMsTrim : 1.0f;
                     for (int k = 0; k < n; ++k)
                     {
                         const float t = static_cast<float> (t0 + k + 1) * invP;
-                        const float sl = postWarp (vL[k] * invTrim, k, u, 0, true) * trim;
-                        const float sr2 = postWarp (vR[k] * invTrim, k, u, 1, true) * trim;
+                        const float sl = postWarp (vL[k], k, u, 0, true);
+                        const float sr2 = postWarp (vR[k], k, u, 1, true);
                         L[k] += sl * lerp (uni[u].gPrevL, uni[u].gL, t);
                         R[k] += sr2 * lerp (uni[u].gPrevR, uni[u].gR, t);
                     }

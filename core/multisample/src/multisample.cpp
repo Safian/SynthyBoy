@@ -848,7 +848,7 @@ void LayerVoice::noteOff (bool fast) noexcept
     enter (Stage::release, fast ? std::min (static_cast<double> (env_.release), 0.01) : static_cast<double> (env_.release));
 }
 
-void LayerVoice::processAdd (float* left, float* right, float* tmpLeft, float* tmpRight, int numFrames, float semitones, const float* rateMod, float gainLeft, float gainRight) noexcept
+void LayerVoice::processDry (float* tmpLeft, float* tmpRight, int numFrames, float semitones, const float* rateMod) noexcept
 {
     if (! active_ || numFrames <= 0)
         return;
@@ -914,7 +914,12 @@ void LayerVoice::processAdd (float* left, float* right, float* tmpLeft, float* t
         fzr_[0] = flushDenormal (zr0);
         fzr_[1] = flushDenormal (zr1);
     }
+}
 
+void LayerVoice::finishAdd (float* left, float* right, const float* tmpLeft, const float* tmpRight, int numFrames, float gainLeft, float gainRight) noexcept
+{
+    if (! active_ || numFrames <= 0)
+        return;
     const float scaleL = gain_ * panL_ * gainLeft;
     const float scaleR = gain_ * panR_ * gainRight;
     if (stage_ == Stage::sustain)
@@ -981,6 +986,14 @@ void LayerVoice::processAdd (float* left, float* right, float* tmpLeft, float* t
     }
     if (stage_ == Stage::done || ! voice_.isActive())
         active_ = false;
+}
+
+void LayerVoice::processAdd (float* left, float* right, float* tmpLeft, float* tmpRight, int numFrames, float semitones, const float* rateMod, float gainLeft, float gainRight) noexcept
+{
+    if (! active_ || numFrames <= 0)
+        return;
+    processDry (tmpLeft, tmpRight, numFrames, semitones, rateMod);
+    finishAdd (left, right, tmpLeft, tmpRight, numFrames, gainLeft, gainRight);
 }
 } // namespace multisample
 } // namespace synthyboy
