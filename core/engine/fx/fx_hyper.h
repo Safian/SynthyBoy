@@ -15,7 +15,7 @@ namespace synthyboy::synth
 /** Stereo-independent multi-voice chorus and wide Dimension delay stage used for classic Hyper/Dimension imports.
     Unlike native HyperDimension (which sums input to mono and pans voices across channels), each
     Hyper channel processes through its own DelayLine so a hard-panned input stays on its side, and
-    the Dimension stage sums mono post-Hyper signal into four alternating-polarity pure-Side delay taps (`L = -R`).
+    the Dimension stage sums the mono post-Hyper signal into two alternating-polarity pure-Side tap pairs (`L = -R`) whose gains rotate as cos and sin of a 0.455 Hz LFO that starts on the first audio sample.
     The Hyper voices follow the measured source law (m-296, m-343): delay is `20.4 ms * detune * triangle(phase)` (0 .. 20.4 ms at detune 100 %),
     advancing at `rate` Hz (per-voice L/R multipliers around `x^2` Hz from knob `x`) only once audio starts, from measured per-voice start
     phases (`kInitPhasesL/R`); the wet signal is `0.45 * input + 0.93 * sum of the voices` (1-pole 180 Hz HPF), crossfaded with `sin^2 / (1 - sin^2)`. */
@@ -46,6 +46,7 @@ public:
         voiceHp[1].reset();
         wetHpX[0] = wetHpX[1] = 0.0f;
         wetHpY[0] = wetHpY[1] = 0.0f;
+        dimPhase = 0.75;
         retrigger();
         primed = false;
         started = false;
@@ -69,6 +70,13 @@ public:
     static constexpr float kDryTap = 0.45f;
     static constexpr float kVoiceGain = 1.00f;
     static constexpr float kVoiceHighPassHz = 240.0f;
+    // Dimension: two tap pairs (P, Q) of alternating polarity whose gains rotate as cos / sin of an LFO that starts at -90 degrees on the first audio sample (m-439)
+    static constexpr float kDimLfoHz = 0.4550f;
+    static constexpr float kDimTapGain = 0.4765f;
+    static constexpr float kDimP1Ms = 15.020f, kDimP1PerSize = 100.00f;
+    static constexpr float kDimP2Ms = 20.9075f, kDimP2PerSize = 139.24f;
+    static constexpr float kDimQ1Ms = 17.7225f, kDimQ1PerSize = 118.00f;
+    static constexpr float kDimQ2Ms = 24.6675f, kDimQ2PerSize = 164.30f;
 
     void retrigger() noexcept
     {
@@ -110,11 +118,12 @@ public:
         const float baseInc = rate * invFs;
         auto tri = [] (float ph) { ph -= std::floor (ph); return 1.0f - std::fabs (2.0f * ph - 1.0f); };
 
-        // Dimension wide pure-Side 4-tap delay fitted against Serum 2 DimESize 0..100%:
-        const float dTap1a = (0.01502f + 0.1000f * dimSize) * sr;
-        const float dTap2a = (0.02092f + 0.1392f * dimSize) * sr;
-        const float dTap1b = dTap1a - 0.04604f * sr;
-        const float dTap2b = dTap2a - 0.04604f * sr;
+        // Dimension pure-Side tap pairs P (dTap1, dTap2) and Q (dTap3, dTap4), measured on Serum 2 DimESize 0..100 %
+        const float dTap1 = 0.001f * (kDimP1Ms + kDimP1PerSize * dimSize) * sr;
+        const float dTap2 = 0.001f * (kDimP2Ms + kDimP2PerSize * dimSize) * sr;
+        const float dTap3 = 0.001f * (kDimQ1Ms + kDimQ1PerSize * dimSize) * sr;
+        const float dTap4 = 0.001f * (kDimQ2Ms + kDimQ2PerSize * dimSize) * sr;
+        const double dimInc = kDimLfoHz / sampleRate;
 
         for (int i = 0; i < n; ++i)
         {
@@ -167,17 +176,18 @@ public:
             dimLine.push (0.5f * (outL + outR));
             if (dimActive)
             {
-                const float t1a = dimLine.readCubic (std::max (dTap1a, 1.0f));
-                const float t2a = dimLine.readCubic (std::max (dTap2a, 1.0f));
-                const float t1b = dTap1b >= 1.0f ? dimLine.readCubic (dTap1b) : 0.0f;
-                const float t2b = dTap2b >= 1.0f ? dimLine.readCubic (dTap2b) : 0.0f;
-                const float dim = 0.40f * (t1a - t2a + t1b - t2b) * dimMixCur;
+                const float pairP = dimLine.readCubic (std::max (dTap1, 1.0f)) - dimLine.readCubic (std::max (dTap2, 1.0f));
+                const float pairQ = dimLine.readCubic (std::max (dTap3, 1.0f)) - dimLine.readCubic (std::max (dTap4, 1.0f));
+                const double ang = 2.0 * 3.14159265358979323846 * dimPhase;
+                const float dim = kDimTapGain * (static_cast<float> (std::cos (ang)) * pairP + static_cast<float> (std::sin (ang)) * pairQ) * dimMixCur;
                 outL += dim;
                 outR -= dim;
             }
 
             l[i] = outL;
             r[i] = outR;
+            dimPhase += dimInc;
+            if (dimPhase >= 1.0) dimPhase -= 1.0;
             mixCur += mixStep;
             dimMixCur += dimStep;
         }
@@ -199,6 +209,7 @@ private:
     float dimMixTarget = 0.0f;
     float dimMixCur = 0.0f;
     float dimSize = 0.0f;
+    double dimPhase = 0.75;   // cycles; 0.75 = -90 degrees
     float detune = 0.25f;
     float rate = 4.0f;
     int unison = 4;

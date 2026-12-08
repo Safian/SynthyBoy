@@ -3551,34 +3551,52 @@ TEST (fx_classic_hyper_preserves_stereo_and_dimension_taps)
     CHECK (lSq > 1e-3);
     CHECK (rSq == 0.0);
 
-    // Classic Dimension produces 4 pure-Side delayed taps (~33.5+, 64.7-, 79.5+, 110.7- ms at dimSize=0.645) with M=0 added.
+    // Classic Dimension (m-439): pure-Side tap pairs P (15.02 + 100 s, 20.9075 + 139.24 s ms, polarity +, -) and Q (17.7225 + 118 s, 24.6675 + 164.30 s ms, polarity +, -)
+    // whose gains are 0.4765 * cos and 0.4765 * sin of an LFO at 0.455 Hz that starts at -90 degrees on the first audio sample (dimSize s = 0.645).
     ch.reset();
     ch.set (0.0f, 4, 0.6f, 4.0f, 1.0f, 0.645f);
-    std::vector<float> dl (n, 0.0f), dr (n, 0.0f);
+    const int nd = static_cast<int> (kSr * 0.25);
+    std::vector<float> dl (nd, 0.0f), dr (nd, 0.0f);
     dl[0] = dr[0] = 1.0f;
-    ch.process (dl.data(), dr.data(), n, n);
+    ch.process (dl.data(), dr.data(), nd, nd);
     CHECK_NEAR (dl[0] + dr[0], 2.0f, 1e-5f);
     CHECK_NEAR (dl[0] - dr[0], 0.0f, 1e-5f);
 
-    for (int i = 100; i < n; ++i)
+    for (int i = 100; i < nd; ++i)
         CHECK_NEAR (dl[i] + dr[i], 0.0f, 1e-5f);
-    auto peakMs = [&] (int loMs, int hiMs, float sign) {
-        const int a = static_cast<int> (loMs * 0.001 * kSr);
-        const int b = static_cast<int> (hiMs * 0.001 * kSr);
-        int best = a;
-        for (int i = a; i < b; ++i)
-            if (sign * dl[i] > sign * dl[best]) best = i;
-        CHECK (sign * dl[best] > 0.30f);
-        return 1000.0 * best / kSr;
+    // the gain of the echo around a tap: the sum of the interpolated pulse (+- 3 samples; the interpolation kernel sums to 1)
+    const auto echo = [&] (double ms) {
+        const int c = static_cast<int> (std::lround (ms * 0.001 * kSr));
+        double e = 0.0;
+        for (int i = c - 3; i <= c + 3; ++i)
+            e += static_cast<double> (dl[i]);
+        return e;
     };
-    const double ms1b = peakMs (30, 38, +1.0f);
-    const double ms2b = peakMs (60, 70, -1.0f);
-    const double ms1a = peakMs (75, 84, +1.0f);
-    const double ms2a = peakMs (106, 116, -1.0f);
-    CHECK (ms1b > 32.0 && ms1b < 35.0);
-    CHECK (ms2b > 63.0 && ms2b < 66.5);
-    CHECK (ms1a > 78.0 && ms1a < 81.5);
-    CHECK (ms2a > 109.0 && ms2a < 112.5);
+    const auto expectedGain = [] (double ms, bool qPair, bool positive) {
+        const double ang = 2.0 * 3.14159265358979323846 * (-0.25 + 0.4550 * ms * 0.001);
+        return 0.4765 * (qPair ? std::sin (ang) : std::cos (ang)) * (positive ? 1.0 : -1.0);
+    };
+    const double s = 0.645;
+    const double p1 = 15.020 + 100.0 * s, p2 = 20.9075 + 139.24 * s, q1 = 17.7225 + 118.0 * s, q2 = 24.6675 + 164.30 * s;
+    CHECK_NEAR (echo (p1), expectedGain (p1, false, true), 0.03);
+    CHECK_NEAR (echo (p2), expectedGain (p2, false, false), 0.03);
+    CHECK_NEAR (echo (q1), expectedGain (q1, true, true), 0.03);
+    CHECK_NEAR (echo (q2), expectedGain (q2, true, false), 0.03);
+    // a quarter of the LFO period (0.5495 s) after the start the P pair carries the full gain
+    ch.reset();
+    ch.set (0.0f, 4, 0.6f, 4.0f, 1.0f, 0.0f);
+    const int late = static_cast<int> (kSr * 0.5495);
+    std::vector<float> el (late + nd, 0.0f), er (late + nd, 0.0f);
+    el[0] = er[0] = 1.0e-4f;
+    el[late] = er[late] = 1.0f;
+    for (int pos = 0; pos < late + nd; pos += 512)
+        ch.process (el.data() + pos, er.data() + pos, std::min (512, late + nd - pos), 512);
+    const double t0 = 0.5495;
+    const double angP = 2.0 * 3.14159265358979323846 * (-0.25 + 0.4550 * (t0 + 0.01502));
+    const int pAt = late + static_cast<int> (std::lround (15.02 * 0.001 * kSr));
+    double pe = 0.0;
+    for (int i = pAt - 3; i <= pAt + 3; ++i) pe += static_cast<double> (el[i]);
+    CHECK_NEAR (pe, 0.4765 * std::cos (angP), 0.03);
 }
 
 // Source Hyper voice starts on first non-zero sample with per-voice L/R phases and rate spreads (m-343, m-392):

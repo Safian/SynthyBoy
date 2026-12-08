@@ -389,7 +389,7 @@ void Importer::fxEntry (int rack, int index, int node, const std::string& path)
         if (const int dlv = find ("kParamDimELevelOut"); dlv >= 0 && isNumber (dlv))
         {
             const double v = std::max (num (dlv), 1.0e-4);
-            const double lvDb = 33.6 * std::log10 (2.0 * v);
+            const double lvDb = 40.0 * std::log10 (2.0 * v);   // amplitude = (2 v)^2, measured at ten values of 0.02 .. 1.0 (m-439)
             derived ("kParamDimELevelOut", "hyperdim.level", lvDb, "hyper_dim_level_out");
         }
     }
