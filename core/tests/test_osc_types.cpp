@@ -2286,3 +2286,139 @@ TEST (imported_multisample_picks_the_velocity_layer_by_the_curved_velocity)
     CHECK_NEAR (frequency (64, false), 220.0, 6.0);
     CHECK_NEAR (frequency (64, true), 330.0, 8.0);
 }
+
+// Item 1 (m-329): Imported Granular uses kGranularGain without the spurious +4.90 dB trim (matches Sample at 0% window within < 0.3 dB);
+// LFO smooth initializes at the LFO start value under classicMatrixTransfer, Smooth > 800 ms stretches for 90..100%, and LFO rate mod follows fourth-root / 42-step laws.
+TEST (imported_granular_unity_gain_and_classic_lfo_smooth_and_rate_modulation)
+{
+    MemoryContentStore store;
+    store.add ("o", "g/tone.wav", sineWav (220.0, 0.5, 48000, 2.0));
+    StateContent cSample, cGran;
+    ContentFileRef ref;
+    ref.pack = "o";
+    ref.file = "g/tone.wav";
+    attachSample (cSample, 1, ref, 48000, 96000, 1);
+    attachSample (cGran, 1, ref, 48000, 96000, 1);
+
+    auto renderRms = [&] (const StateContent& cs, float oscType, float law)
+    {
+        auto e = createSynthEngine();
+        e->prepare (kSr, 256, qualityForTier (Tier::high));
+        set (*e, "filter1.on", 0.0f);
+        set (*e, "master.velocity_track", 0.0f);
+        set (*e, "env1.attack", 0.0f);
+        set (*e, "osc1.level", 25.0f);
+        set (*e, "osc1.type", oscType);
+        set (*e, "osc1.unison.law", law);
+        set (*e, "osc1.gran.density_mode", 0.0f);
+        set (*e, "osc1.gran.density", 8.0f);
+        set (*e, "osc1.gran.length_mode", 0.0f);
+        set (*e, "osc1.gran.length", 125.0f);
+        set (*e, "osc1.gran.window_amount", 0.0f);
+        e->setContentStore (&store);
+        e->setContent (cs);
+        std::vector<float> l (48000), r (48000);
+        for (int b = 0; b < 187; ++b)
+        {
+            Event ev[1];
+            const int ne = b == 0 ? 1 : 0;
+            if (ne) ev[0] = sbtest::noteOn (0, 60, 1.0f);
+            e->process (ev, ne, l.data() + b * 256, r.data() + b * 256, 256);
+        }
+        return rmsOfRange (l, 9600, 43200);
+    };
+    const double rSample = renderRms (cSample, 1.0f, 1.0f);
+    const double rGran = renderRms (cGran, 2.0f, 1.0f);
+    CHECK_NEAR (20.0 * std::log10 (rGran / rSample), 0.0, 0.35);
+
+    auto pIdx = [] (const char* k)
+    {
+        const ParamInfo* t = paramTable();
+        for (size_t i = 0; i < paramCount(); ++i)
+            if (std::strcmp (t[i].key, k) == 0) return static_cast<int> (i);
+        return -1;
+    };
+    const auto modDestVal = [&] (const char* k) { return static_cast<float> (modDestinationChoiceOf (static_cast<size_t> (pIdx (k)))); };
+    const auto modSrcVal = [] (const char* k)
+    {
+        const ModSourceInfo* s = modSourceTable();
+        for (size_t i = 0; i < modSourceCount(); ++i)
+            if (std::strcmp (s[i].key, k) == 0) return static_cast<float> (i + 1);
+        return 0.0f;
+    };
+    const float srcLfo1 = modSrcVal ("lfo1");
+    const float srcMacro1 = modSrcVal ("macro1");
+    CHECK (srcLfo1 > 0.0f && srcMacro1 > 0.0f);
+
+    // LFO Smooth start & > 800 ms stretch + BeatSync / Free-Hz rate modulation under matrix.classic_transfer == 1.
+    auto runLfo = [&] (float classic, float smoothTime, float sync, float rateHz, float macroModAmt)
+    {
+        auto e = createSynthEngine();
+        e->prepare (kSr, 256, qualityForTier (Tier::high));
+        set (*e, "filter1.on", 0.0f);
+        set (*e, "master.velocity_track", 0.0f);
+        set (*e, "env1.attack", 0.0f);
+        set (*e, "matrix.classic_transfer", classic);
+        set (*e, "osc1.level", 0.0f);
+        set (*e, "osc1.type", 0.0f);
+        set (*e, "lfo1.shape", 1.0f); // triangle starting at -1 (unipolar 0)
+        set (*e, "lfo1.sync", sync);
+        set (*e, "lfo1.division", 8.0f); // 1/4 = 2 Hz at 120 BPM
+        set (*e, "lfo1.rate", rateHz);
+        set (*e, "lfo1.smooth", smoothTime > 0.0f ? 1.0f : 0.0f);
+        if (smoothTime > 0.0f) set (*e, "lfo1.smooth_time", smoothTime);
+        set (*e, "macro.1", 100.0f);
+        set (*e, "mod01.source", srcLfo1);
+        set (*e, "mod01.destination", modDestVal ("osc1.level"));
+        set (*e, "mod01.amount", 100.0f);
+        if (macroModAmt != 0.0f)
+        {
+            set (*e, "mod02.source", srcMacro1);
+            set (*e, "mod02.destination", modDestVal ("lfo1.rate"));
+            set (*e, "mod02.amount", macroModAmt);
+        }
+        std::vector<float> l (static_cast<size_t> (kSr * 2.0)), r (static_cast<size_t> (kSr * 2.0));
+        for (int b = 0; b < 375; ++b)
+        {
+            Event ev[1];
+            const int ne = b == 0 ? 1 : 0;
+            if (ne) ev[0] = sbtest::noteOn (0, 60, 1.0f);
+            e->process (ev, ne, l.data() + b * 256, r.data() + b * 256, 256);
+        }
+        return l;
+    };
+    // 1. Classic mode seeds smooth at the LFO's start value (0 -> silent at onset), while native smooths from midpoint 0.5 (> 0.05 at onset).
+    const auto sNat = runLfo (0.0f, 800.0f, 0.0f, 1.0f, 0.0f);
+    const auto sCls90 = runLfo (1.0f, 800.0f, 0.0f, 1.0f, 0.0f);
+    const auto sCls100 = runLfo (1.0f, 1000.0f, 0.0f, 1.0f, 0.0f);
+    CHECK (rmsOfRange (sNat, 0, 512) > 0.02);
+    CHECK (rmsOfRange (sCls90, 0, 512) < 0.005);
+    // 2. Smooth 100% (1000 ms) stretches further than 90% (800 ms) under classic mode.
+    CHECK (rmsOfRange (sCls100, 12000, 36000) < 0.5 * rmsOfRange (sCls90, 12000, 36000));
+    // 3. BeatSync modulation (+15% snaps 1/4 -> 1/16 = 8 Hz) modulates BeatSync LFOs (native ignores lfo1.rate when sync != 0).
+    auto countPeaks = [] (const std::vector<float>& x)
+    {
+        int peaks = 0;
+        double mx = 0.0;
+        for (size_t i = 0; i + 240 <= x.size(); i += 240)
+            mx = std::max (mx, rmsOfRange (x, i, i + 240));
+        bool high = false;
+        for (size_t i = 0; i + 240 <= x.size(); i += 240)
+        {
+            const double cur = rmsOfRange (x, i, i + 240);
+            if (! high && cur > 0.7 * mx) { high = true; ++peaks; }
+            else if (high && cur < 0.35 * mx) high = false;
+        }
+        return peaks;
+    };
+    const int pBase = countPeaks (runLfo (1.0f, 0.0f, 1.0f, 1.0f, 0.0f));
+    const int pFast = countPeaks (runLfo (1.0f, 0.0f, 1.0f, 1.0f, 15.0f));
+    // 4. Free-Hz rate modulation follows fourth-root dial (1 Hz + 40% -> ~26.2 Hz = 52 cycles/2s) vs native log2Hz (~52.5 Hz = 105 cycles/2s).
+    const int pHzClassic = countPeaks (runLfo (1.0f, 0.0f, 0.0f, 1.0f, 40.0f));
+    const int pHzNative = countPeaks (runLfo (0.0f, 0.0f, 0.0f, 1.0f, 40.0f));
+    std::printf ("    lfo rate mod peaks: bs_base=%d bs_p15=%d hz_classic_p40=%d hz_native_p40=%d\n", pBase, pFast, pHzClassic, pHzNative);
+    CHECK (pBase >= 3 && pBase <= 5);
+    CHECK (pFast >= 14 && pFast <= 18);
+    CHECK (pHzClassic >= 48 && pHzClassic <= 56);
+    CHECK (pHzNative > 80);
+}

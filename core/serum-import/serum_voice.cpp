@@ -137,7 +137,8 @@ void Importer::granularRates (int n, int plain, const std::string& area, const s
         const double v = num (ln);
         bool cl = false;
         const char* target = lMode == 1 ? "gran.length_sync" : (lMode == 3 ? "gran.length_percent" : "gran.length");
-        const double raw = lMode == 1 ? nearestDivision (v) : (lMode == 3 ? v * 100.0 : v * 1000.0);
+        // Serum kLengthBPM stores grain length in seconds at 120 BPM (2 beats per stored unit), measured against the reference runner on 0.125 .. 1.0.
+        const double raw = lMode == 1 ? nearestDivision (2.0 * v) : (lMode == 3 ? v * 100.0 : v * 1000.0);
         const double st = store (key (target), raw, &cl);
         setByFile[static_cast<size_t> (indexOf (key (target)))] = 1;
         entry (cl || lMode == 1 || lMode == 3 ? ItemKind::approximated : ItemKind::imported, cl ? Reason::clamped : (lMode == 1 || lMode == 3 ? Reason::enumRemapped : Reason::exact), area,
@@ -334,7 +335,12 @@ void Importer::oscillator (int i)
                          bplain, n, area, bp + "/plainParams", bum, true,
                          { "kParamTablePos", "kParamDensity", "kParamDensityMode", "kParamGrainLength", "kParamLengthMode" });
         if (kind == 3)
+        {
             granularRates (n, bplain, area, bp + "/plainParams");
+            // Serum's granular window defaults to 100 % depth when kParamWindowParam is omitted (m-329; engine default is 50 %).
+            if (get (bplain, "kParamWindowParam") < 0)
+                store (key ("gran.window_amount"), 100.0);
+        }
         if (kind == 4)
         {
             // the drawn mask of the spectral filter (flex): x = position on the log frequency axis, y = 0 .. 1 with 0.5 unity (A422); a flat 0.5 curve is not stored

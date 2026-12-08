@@ -1822,7 +1822,7 @@ TEST (serum_granular_oscillator_has_a_type_and_keys)
     CHECK_EQ (value (r, "osc2.gran.density_mode"), 1.0f);
     CHECK_EQ (value (r, "osc2.gran.density_sync"), 3.0f);          // 2 beats = a 1/2 note: entry 3 of the divisions (1/1, 1/1T, 1/1., 1/2, ...)
     CHECK_EQ (value (r, "osc2.gran.length_mode"), 1.0f);
-    CHECK_EQ (value (r, "osc2.gran.length_sync"), 12.0f);          // a quarter of a beat = a 1/16 note: entry 12
+    CHECK_EQ (value (r, "osc2.gran.length_sync"), 9.0f);           // kLengthBPM stores seconds at 120 BPM (0.25 = 0.5 beats = 1/8 note: entry 9)
     CHECK_EQ (value (r, "osc3.gran.density_mode"), 2.0f);
     CHECK_EQ (value (r, "osc3.gran.density_grains"), 6.0f);
     CHECK_NEAR (value (r, "osc3.gran.length_percent"), 5.0, 1.0e-3);   // 0 x 100 % clamps to the 5 % minimum
@@ -1841,6 +1841,7 @@ TEST (serum_granular_oscillator_has_a_type_and_keys)
                                       { "GranularOsc0", granularBlock ({ { "kParamDensity", 182.659881 } }, { { "kParamDensityMode", "kDensityBPM" } }) } }));
     const SerumImportResult rb = run (bpmEnc.file());
     CHECK_EQ (value (rb, "osc1.gran.density_sync"), 12.0f);
+    CHECK_NEAR (value (rb, "osc1.gran.window_amount"), 100.0, 1.0e-3);
 }
 
 TEST (serum_sample_and_granular_preserve_raw_oscillator_level)

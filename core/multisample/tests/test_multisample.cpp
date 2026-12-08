@@ -492,3 +492,31 @@ TEST (multisample_classic_velocity_law_follows_the_given_amp_veltrack)
     const std::string tracked = instrument ("amp_veltrack=50");
     CHECK_NEAR (level (tracked.c_str(), 64, false) / level (tracked.c_str(), 127, false), 0.5f + 0.5f * 64.0f / 127.0f, 0.02f);
 }
+
+TEST (multisample_attack_only_sfz_keeps_has_release_false_and_uses_fallback_release)
+{
+    Files files;
+    files.bytes["a.wav"] = wav16 (sine (440.0, 2.0));
+    const auto parsed = parseSfz ("<group> ampeg_attack=0.001\n<region> sample=a.wav loop_mode=loop_continuous\n");
+    CHECK_EQ (parsed.regions.size(), size_t { 1 });
+    CHECK (parsed.regions[0].hasEnvelope);
+    CHECK (! parsed.regions[0].hasRelease);
+    const auto roundTripped = parseSfz (writeSfz (parsed));
+    CHECK (roundTripped.regions[0].hasEnvelope);
+    CHECK (! roundTripped.regions[0].hasRelease);
+
+    Instrument inst;
+    inst.build (roundTripped, files.reader());
+    const auto tailRms = [&] (float fallbackSec)
+    {
+        LayerVoice v;
+        v.prepare (kSr);
+        v.noteOn (inst, 0, 60, 127, nullptr, -1.0f, 1, synthyboy::sampleosc::QualityTier::high, fallbackSec);
+        play (v, 2400, 0.0f);
+        v.noteOff (false);
+        const auto tail = play (v, 14400, 0.0f);
+        return peakOf (tail, 4800, 14400);
+    };
+    CHECK (tailRms (-1.0f) < 1.0e-4f);
+    CHECK (tailRms (0.5f) > 0.05f);
+}

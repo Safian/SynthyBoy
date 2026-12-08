@@ -537,6 +537,7 @@ float Voice::lfoValue (int l, const TickGlobals& g, float& valueRight, int steps
           && st.concertABits == concertABits && st.sampleRate == g.sampleRate && st.content == g.lfoContent && st.monoCore == g.monoCore))
     {
         const LfoIdx& li = pidx->lfo[l];
+        const bool classic = g.base[pidx->classicMatrixTransfer] >= 0.5f;
         st.shape = static_cast<int> (P (li.shape) + 0.5f);
         st.sync = static_cast<int> (P (li.sync) + 0.5f);
         st.syncType = std::clamp (static_cast<int> (P (li.syncType) + 0.5f), 0, 5);
@@ -544,7 +545,10 @@ float Voice::lfoValue (int l, const TickGlobals& g, float& valueRight, int steps
         st.division = static_cast<int> (P (li.division) + 0.5f);
         st.keyTranspose = P (li.keyTranspose);
         st.keyTune = P (li.keyTune);
-        st.rate = vc.lfoFactor * lfoRateHz (st.sync, st.rateKnob, st.division, g.bpm, g.concertA, lastSemis, st.keyTranspose, st.keyTune);
+        const float rateModNorm = (classic && li.rate >= 0 && modP[li.rate] != 0.0f && laws[li.rate].width > 0.0f) ? modP[li.rate] / laws[li.rate].width : 0.0f;
+        st.rate = vc.lfoFactor * (classic
+                    ? lfoRateHzClassic (st.sync, st.rateKnob, st.division, g.base[li.rate], rateModNorm, g.bpm, g.concertA, lastSemis, st.keyTranspose, st.keyTune)
+                    : lfoRateHz (st.sync, st.rateKnob, st.division, g.bpm, g.concertA, lastSemis, st.keyTranspose, st.keyTune));
         st.knob = P (li.phase) * (1.0f / 360.0f);
         st.delay = P (li.delay) * 0.001f;
         st.fade = P (li.fadeIn) * 0.001f;
@@ -555,7 +559,9 @@ float Voice::lfoValue (int l, const TickGlobals& g, float& valueRight, int steps
         st.swing = li.swing >= 0 ? clamp01 (P (li.swing) * 0.01f) : 0.0f;
         st.dir = static_cast<int> (P (li.direction) + 0.5f);
         st.custom = (st.shape == 12 && g.lfoContent != nullptr && g.lfoContent->lfo[static_cast<size_t> (l)].present) ? &g.lfoContent->lfo[static_cast<size_t> (l)] : nullptr;
-        st.half = st.smooth ? 0.2f * P (li.smoothTime) * 0.001f : 0.0f; // half life of the one pole
+        const float rawSmoothMs = P (li.smoothTime);
+        const float effSmoothMs = (classic && rawSmoothMs > 800.0f) ? 800.0f * std::exp2 (3.20f * clamp01 ((rawSmoothMs - 800.0f) * 0.005f)) : rawSmoothMs;
+        st.half = st.smooth ? 0.2f * effSmoothMs * 0.001f : 0.0f; // half life of the one pole
         for (int k = 0; k < 2; ++k)
         {
             st.dt[k] = static_cast<float> ((k == 0 ? 1 : 4) * kControlPeriod / g.sampleRate);
@@ -618,13 +624,15 @@ float Voice::lfoValue (int l, const TickGlobals& g, float& valueRight, int steps
         pos0 = syncType == 0 ? knob - ffloor (knob) : (syncType == 2 ? std::min (knob, 1.0f) : 0.0f);
         lfoReadPos[l] = mono ? g.monoCore[l].offset : lfoCore[l].offset; // display only
     }
+    const bool firstEval = (lfoAge[l] == 0.0f);
     lfoAge[l] += dt;
     if (advanceOnly)
     {
         lfoSkipped = static_cast<uint16_t> (lfoSkipped | (1u << l));
         return 0.0f;
     }
-    const bool seedSmooth = ((lfoSkipped >> l) & 1u) != 0; // the smoothing state is the one of an earlier period: it starts at this value
+    const bool classic = g.base[pidx->classicMatrixTransfer] >= 0.5f;
+    const bool seedSmooth = ((lfoSkipped >> l) & 1u) != 0 || (firstEval && classic); // first evaluation starts smoothing at v in imported mode (instead of midpoint 0)
     lfoSkipped = static_cast<uint16_t> (lfoSkipped & ~(1u << l));
     const bool smooth = st.smooth;
     float fadeAmount = 1.0f;
@@ -684,11 +692,16 @@ float Voice::lfoValue (int l, const TickGlobals& g, float& valueRight, int steps
 float Voice::lfoValueReference (int l, const TickGlobals& g, float& valueRight, int steps) noexcept
 {
     const LfoIdx& li = paramIndex().lfo[l];
+    const bool classic = g.base[pidx->classicMatrixTransfer] >= 0.5f;
     const float dt = static_cast<float> (steps * kControlPeriod / g.sampleRate);
     const int shape = static_cast<int> (P (li.shape) + 0.5f);
     const int sync = static_cast<int> (P (li.sync) + 0.5f);
     const int syncType = std::clamp (static_cast<int> (P (li.syncType) + 0.5f), 0, 5);
-    const float rate = vc.lfoFactor * lfoRateHz (sync, P (li.rate), static_cast<int> (P (li.division) + 0.5f), g.bpm, g.concertA, lastSemis, P (li.keyTranspose), P (li.keyTune));
+    const int division = static_cast<int> (P (li.division) + 0.5f);
+    const float rateModNorm = (classic && li.rate >= 0 && modP[li.rate] != 0.0f && laws[li.rate].width > 0.0f) ? modP[li.rate] / laws[li.rate].width : 0.0f;
+    const float rate = vc.lfoFactor * (classic
+                ? lfoRateHzClassic (sync, P (li.rate), division, g.base[li.rate], rateModNorm, g.bpm, g.concertA, lastSemis, P (li.keyTranspose), P (li.keyTune))
+                : lfoRateHz (sync, P (li.rate), division, g.bpm, g.concertA, lastSemis, P (li.keyTranspose), P (li.keyTune)));
     const float knob = P (li.phase) * (1.0f / 360.0f);
     const float delay = P (li.delay) * 0.001f, fade = P (li.fadeIn) * 0.001f;
     const float stereo = P (li.stereo) * (1.0f / 720.0f);
@@ -731,7 +744,9 @@ float Voice::lfoValueReference (int l, const TickGlobals& g, float& valueRight, 
         pos0 = syncType == 0 ? knob - ffloor (knob) : (syncType == 2 ? std::min (knob, 1.0f) : 0.0f);
         lfoReadPos[l] = mono ? g.monoCore[l].offset : lfoCore[l].offset; // display only
     }
+    const bool firstEval = (lfoAge[l] == 0.0f);
     lfoAge[l] += dt;
+    const bool seedSmooth = firstEval && classic;
     const bool smooth = P (li.smooth) >= 0.5f;
     float fadeAmount = 1.0f;
     if (!smooth)
@@ -768,8 +783,10 @@ float Voice::lfoValueReference (int l, const TickGlobals& g, float& valueRight, 
         float v = 2.0f * out - 1.0f;
         if (smooth)
         {
-            const float half = 0.2f * P (li.smoothTime) * 0.001f; // half life of the one pole
-            if (half >= 0.0002f)
+            const float rawSmoothMs = P (li.smoothTime);
+            const float effSmoothMs = (classic && rawSmoothMs > 800.0f) ? 800.0f * std::exp2 (3.20f * clamp01 ((rawSmoothMs - 800.0f) * 0.005f)) : rawSmoothMs;
+            const float half = 0.2f * effSmoothMs * 0.001f; // half life of the one pole
+            if (half >= 0.0002f && !seedSmooth)
                 smoothed += (v - smoothed) * (1.0f - std::exp2 (-dt / half));
             else
                 smoothed = v;

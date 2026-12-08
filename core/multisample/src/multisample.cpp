@@ -146,6 +146,8 @@ Region regionFrom (const std::vector<const Opcodes*>& layers, const std::string&
         {
             *e.target = static_cast<float> (std::max (0.0, number (get (e.name), *e.target)));
             r.hasEnvelope = true;
+            if (std::strcmp (e.name, "ampeg_release") == 0)
+                r.hasRelease = true;
         }
     r.sustain = std::min (100.0f, r.sustain);
     if (has ("amp_veltrack"))
@@ -427,8 +429,13 @@ std::string writeSfz (const SfzInstrument& instrument)
         if (r.loopEnd >= 0) out += "loop_end=" + std::to_string (r.loopEnd) + "\n";
         if (r.loopCrossfadeSec > 0.0f) out += "loop_crossfade=" + num (r.loopCrossfadeSec) + "\n";
         if (r.hasEnvelope)
+        {
             out += "ampeg_delay=" + num (r.delay) + " ampeg_attack=" + num (r.attack) + " ampeg_hold=" + num (r.hold) + " ampeg_decay=" + num (r.decay)
-                 + " ampeg_sustain=" + num (r.sustain) + " ampeg_release=" + num (r.release) + "\n";
+                 + " ampeg_sustain=" + num (r.sustain);
+            if (r.hasRelease)
+                out += " ampeg_release=" + num (r.release);
+            out += "\n";
+        }
         // an amp_veltrack the SFZ did not give stays absent: the imported mode treats an instrument without one differently (LayerVoice::noteOn)
         if (r.velTrackGiven || r.velTrack != 100.0f)
             out += "amp_veltrack=" + num (r.velTrack) + " ";
@@ -774,7 +781,7 @@ void LayerVoice::noteOn (const Instrument& instrument, int zoneIndex, int key, i
         env_.hold = r.hold;
         env_.decay = r.decay;
         env_.sustain = r.sustain * 0.01f;
-        env_.release = r.hasEnvelope ? r.release : std::max (fallbackReleaseSec >= 0.0f ? fallbackReleaseSec : r.release, 0.003f);
+        env_.release = r.hasRelease ? r.release : std::max (fallbackReleaseSec >= 0.0f ? fallbackReleaseSec : r.release, 0.003f);
     }
     env_.release = std::max (env_.release, 0.002f);
     level_ = 0.0f;

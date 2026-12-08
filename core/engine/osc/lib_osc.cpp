@@ -568,7 +568,7 @@ void LibOsc::update (const OscTick& t, const LibParams& p, const ContentSet* con
     // the spectral voice's raw level depends on the rate it runs at; the factor 5.3703 is for 96 kHz, the level target is the 2x value:
     // 0.2601 RMS at 48 kHz and 0.0948 at 96 kHz fit raw ~ rate^-1.457, so the factor for the host rate is kSpectralGain * (rate / 48 kHz)^1.457
     const float spectralGain = spectralGain_;   // (made in prepare (): a power per control period and oscillator was a library call each)
-    const float typeGain = type == kOscTypeGranular ? (tick.law == 1 ? kGranularGain * 1.7579236f : kGranularGain)
+    const float typeGain = type == kOscTypeGranular ? kGranularGain
                          : (type == kOscTypeSample ? (tick.law == 1 ? 1.41421356f : 1.0f)
                          : (type == kOscTypeSpectral ? spectralGain : 1.0f));
     float gNorm = yLevel;

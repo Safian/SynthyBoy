@@ -402,9 +402,17 @@ void GranularVoice::advanceHead (const GrainParams&, const HeadStep& h) noexcept
     }
     if (h.pingPong)
     {
-        if (head_ >= l1) { head_ = l1 - (head_ - l1); headDirection_ = -headDirection_; }
-        else if (head_ <= l0) { head_ = l0 + (l0 - head_); headDirection_ = -headDirection_; }
-        head_ = std::max (l0, std::min (l1, head_));
+        // Only bounce off the wall toward which the playhead is moving, so a head starting before l0 scans forward until it enters [l0, l1].
+        if (step > 0.0 && head_ >= l1)
+        {
+            head_ = std::max (l0, l1 - (head_ - l1));
+            headDirection_ = -headDirection_;
+        }
+        else if (step < 0.0 && head_ <= l0)
+        {
+            head_ = std::min (l1, l0 + (l0 - head_));
+            headDirection_ = -headDirection_;
+        }
         return;
     }
     if (step > 0.0 && head_ >= l1)

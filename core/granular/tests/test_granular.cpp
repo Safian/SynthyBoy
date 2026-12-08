@@ -775,3 +775,28 @@ TEST (granular_pitch_change_across_a_mip_boundary_enters_with_new_grains_only)
     CHECK (early < 0.01 * peak);  // the first grain of the new level starts under its window (Hann, 4410 samples: 0.002 after 64 samples)
     CHECK (late > 0.2 * peak);    // and the two clouds do become different sounds
 }
+
+TEST (granular_ping_pong_scans_forward_into_loop_when_start_is_below_loop_start)
+{
+    Tone tone (440.0, 2.0);
+    const auto view = tone.data.view();
+    GrainParams q;
+    q.loopMode = synthyboy::sampleosc::LoopMode::pingPong;
+    q.loopLo = 0.25f;
+    q.loopHi = 0.75f;
+    q.scanSpeed = 1.0f;
+    GranularVoice v;
+    v.prepare (44100.0);
+    v.noteOn (&view, q, 3u, 0.0f, false, 0.0f);
+    std::vector<float> l (512), r (512);
+    v.process (q, l.data(), r.data(), 512, nullptr);
+    // Head started at 0.0 and must move gradually forward toward 0.25 rather than reflecting to 0.50 on block 0.
+    CHECK (v.playhead() < 0.05);
+    double maxHead = 0.0;
+    for (int b = 0; b < 140; ++b)
+    {
+        v.process (q, l.data(), r.data(), 512, nullptr);
+        maxHead = std::max (maxHead, v.playhead());
+    }
+    CHECK (maxHead > 0.70 && maxHead <= 0.75 + 1.0e-5);
+}
