@@ -198,6 +198,17 @@ TEST (serum_wavetable_phase_defaults_to_half_a_cycle_and_preserves_explicit_zero
     CHECK_EQ (norm (r, "osc2.phase"), 0.0f);
 }
 
+TEST (serum_omitted_warp_amount_and_var_default_to_zero)
+{
+    Preset p;
+    p.set ("Oscillator0", map ({ { "WTOsc0", map ({ { "plainParams", map (withText ({}, { { "kParamWarpMenu", "kSync" }, { "kParamWarpMenu2", "kRM_OSC" } })) } }) } }));
+    const auto r = run (p.file());
+    CHECK_EQ (norm (r, "osc1.warp.amount"), 0.0f);
+    CHECK_EQ (norm (r, "osc1.warp2.amount"), 0.0f);
+    CHECK_EQ (norm (r, "osc1.warp.phase"), 0.0f);
+    CHECK_EQ (norm (r, "osc1.warp2.phase"), 0.0f);
+}
+
 TEST (serum_defaults_of_an_empty_patch)
 {
     Preset p;

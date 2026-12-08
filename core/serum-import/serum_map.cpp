@@ -135,10 +135,10 @@ const Rule kOscZone[] = {
 
 // The warp block is the same for every type; `Warp` is the amount 0..1, `WarpVar` the second fader (our phase), `WarpMenu` the mode.
 const Rule kWarp[] = {
-    { "Warp", "kParamWarp", "osc#.warp.amount", Conv::lin, 100, 0, X, kNaN, nullptr, "" },
-    { "Warp", "kParamWarp2", "osc#.warp2.amount", Conv::lin, 100, 0, X, kNaN, nullptr, "" },
-    { "Warp", "kParamWarpVar", "osc#.warp.phase", Conv::lin, 360, 0, C, kNaN, nullptr, "warp_var_as_phase" },
-    { "Warp", "kParamWarpVar2", "osc#.warp2.phase", Conv::lin, 360, 0, C, kNaN, nullptr, "warp_var_as_phase" },
+    { "Warp", "kParamWarp", "osc#.warp.amount", Conv::lin, 100, 0, X, 0, nullptr, "" },
+    { "Warp", "kParamWarp2", "osc#.warp2.amount", Conv::lin, 100, 0, X, 0, nullptr, "" },
+    { "Warp", "kParamWarpVar", "osc#.warp.phase", Conv::lin, 360, 0, C, 0, nullptr, "warp_var_as_phase" },
+    { "Warp", "kParamWarpVar2", "osc#.warp2.phase", Conv::lin, 360, 0, C, 0, nullptr, "warp_var_as_phase" },
     { "Warp", "kParamWarpMenu", "osc#.warp.type", Conv::enumName, 1, 0, X, kNaN, &kWarpEnum, "" },
     { "Warp", "kParamWarpMenu2", "osc#.warp2.type", Conv::enumName, 1, 0, X, kNaN, &kWarpEnum, "" },
 };
