@@ -2687,9 +2687,9 @@ TEST (imported_am_rm_slot_scaling_sub_kpulse_and_sample_pd)
         return 20.0 * std::log10 (rmsOfRange (mod, 4800, 20000) / rmsOfRange (base, 4800, 20000));
     };
 
-    // 1. Sample kAM_SUB (type 69) with Sub Sine (frame 0): Slot 1 gives +2.77 dB (1 + 1.319*sin), Slot 2 gives +4.76 dB (1 + 1.978*sin); native (law=0) attenuates.
-    CHECK_NEAR (runSampleSub (1, true, 0, 0, 69, 100.0f), 2.77, 0.25);
-    CHECK_NEAR (runSampleSub (1, true, 0, 1, 69, 100.0f), 4.76, 0.25);
+    // 1. Sample kAM_SUB (type 69) with Sub Sine (frame 0): Slot 1 gives +3.08 dB (1 + 1.4375*sin), Slot 2 gives +5.22 dB (1 + 2.156*sin; the Sub source factor 0.7267, m-411); native (law=0) attenuates.
+    CHECK_NEAR (runSampleSub (1, true, 0, 0, 69, 100.0f), 3.08, 0.25);
+    CHECK_NEAR (runSampleSub (1, true, 0, 1, 69, 100.0f), 5.22, 0.25);
     CHECK (runSampleSub (0, false, 0, 0, 69, 100.0f) < -1.0);
 
     // 2. Sub kPulse (frame 5) with classic_sub = 1 boosts kAM_SUB on Warp2 (+1.60 dB at 25%) via 75% positive-DC pulse polarity, >1 dB above zero-mean native frame 5.

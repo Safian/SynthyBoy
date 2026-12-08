@@ -2031,7 +2031,14 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
                 s.mix = 1.0f; // Blend after applying the two different drive and trim laws.
                 if (dryAmount > 0.0f)
                 {
-                    const float level = dbToGain (outputDb - pBase[fi.sourceWetTrim]);
+                    float level = dbToGain (outputDb - pBase[fi.sourceWetTrim]);
+                    // The source phaser divides its whole output, the dry branch of the Mix included, by 1 + k (k the resonance): the dry branch of the imported phaser is attenuated the same way (m-410)
+                    if (s.phaserStages > 0)
+                    {
+                        const int phaserType = filters::extraFilterTypeOf (s.model, s.style);
+                        if (phaserType == static_cast<int> (filters::FilterType::PhsL) || phaserType == static_cast<int> (filters::FilterType::PhsH) || phaserType == static_cast<int> (filters::FilterType::PhsHL))
+                            level /= 1.0f + std::clamp (s.resonance, 0.0f, 0.99f);
+                    }
                     if (usesClassicFilterDryDrive (s))
                         filtDry[f] = { dryAmount, level * drive.gain / drive.knee, drive.knee };
                     else
