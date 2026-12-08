@@ -970,8 +970,8 @@ void Importer::voiceFilter (int i)
         if (trim > -59.99)
         {
             store (area + ".source_gain_law", synth::classicFilterGainId (typeName));
-            // The MG Low 12 and EMS Ladder models apply drive and resonance gain directly in their signal path.
-            if (typeName != "MgL12" && typeName != "LadderEMS")
+            // The MG Low 12, EMS Ladder, and MG Ladder models apply drive and resonance gain directly in their signal path.
+            if (typeName != "MgL12" && typeName != "LadderEMS" && typeName != "LadderMg")
             {
                 const double makeup = std::max (0.0, filterDriveMakeupDb (drive));
                 const double transfer = filterResoLevelDb (typeName, cutoff, resonance) + filterDriveLevelDb (typeName, drive, resonance);

@@ -255,7 +255,7 @@ TEST (serum_bypassed_voice_filter_does_not_add_transfer_makeup)
         Preset preset;
         preset.set ("VoiceFilter0", map ({ { "plainParams", map (withText ({ { "kParamEnable", enabled ? 1 : 0 }, { "kParamDrive", 32.5 },
                                                                                   { "kParamReso", 35.7 }, { "kParamFreq", 0.642 } },
-                                                                                { { "kParamType", "LadderMg" } })) } }));
+                                                                                { { "kParamType", "MgL24" } })) } }));
         const auto result = run (preset.file());
         const float trim = value (result, "filter1.level");
         if (enabled) CHECK (std::fabs (trim) > 1.0f);
@@ -322,7 +322,7 @@ TEST (serum_filter_envelope_lfo_macro_values)
     CHECK_NEAR (norm (r, "filter1.mix"), 80.0, 1e-3);
     CHECK_NEAR (norm (r, "filter1.keytrack"), 100.0, 1e-3);
     CHECK (norm (r, "filter1.source_gain_law") > 0.0f);
-    CHECK_NEAR (norm (r, "filter1.level"), std::min (12.0, 40.0 * std::log10 (2.0 * 0.5) + serumimport::filterDriveMakeupDb (50.0) + serumimport::filterResoLevelDb ("LadderMg", 0.5, 40.0) + serumimport::filterDriveLevelDb ("LadderMg", 50.0, 40.0)), 1e-2);   // the drive makeup and the resonance / drive levels of the filter type (measured against Serum 2.1.5)
+    CHECK_NEAR (norm (r, "filter1.level"), 0.0, 1e-2);   // LadderMg applies drive and passband gain directly in its classic signal path (m-353)
     CHECK (serumimport::filterResoLevelDb ("LadderMg", 0.5, 40.0) > 5.0);   // a Serum ladder keeps its level with the resonance, ours loses it
     CHECK (serumimport::filterResoLevelDb ("H12", 0.5, 60.0) < -3.0);   // a Serum state variable filter takes level with the resonance
     CHECK_EQ (serumimport::filterResoLevelDb ("NoSuchType", 0.5, 60.0), 0.0);

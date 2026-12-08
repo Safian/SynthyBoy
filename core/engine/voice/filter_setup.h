@@ -29,6 +29,11 @@ inline bool usesClassicEmsLadder (const FilterSettings& s, float sourceDrive) no
     return sourceDrive >= 0.0f && filters::extraFilterTypeOf (s.model, s.style) == static_cast<int> (filters::FilterType::EMSLadder);
 }
 
+inline bool usesClassicMgLadder (const FilterSettings& s, float sourceDrive) noexcept
+{
+    return sourceDrive >= 0.0f && filters::extraFilterTypeOf (s.model, s.style) == static_cast<int> (filters::FilterType::MGLadder);
+}
+
 inline bool usesClassicFilterDryDrive (const FilterSettings& s) noexcept
 {
     const int ft = filters::extraFilterTypeOf (s.model, s.style);
@@ -51,6 +56,13 @@ inline void applyClassicMgLow12 (FilterSettings& s, ClassicFilterDryDrive drive)
     s.inputHeadroomDb = kClassicMgLow12WetHeadroomDb;
     s.inputDriveScale = drive.gain / drive.knee;
     s.inputDriveKnee = drive.knee;
+}
+
+inline void applyClassicMgLadder (FilterSettings& s, ClassicFilterDryDrive drive) noexcept
+{
+    s.cutoffHz = classicMgLow12CutoffHz (s.cutoffHz);
+    s.cutoffHzR = classicMgLow12CutoffHz (s.cutoffHzR);
+    s.inputDriveScale = drive.gain;
 }
 
 /** The last results of the exp2 calls of fillFilterSettings () with the bit patterns of their arguments (a voice keeps one per filter): the key track, the voice control cutoff and the pan

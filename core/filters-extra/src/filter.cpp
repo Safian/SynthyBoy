@@ -336,9 +336,13 @@ public:
         int holdCount = 0; // i % hold without the integer division, which 32 bit ARM makes through a library call, once per sample
         // what processInternal () took from the parameters every sample is the same for the whole call (CPU review F7): clamped once here, the targets too
         const CallParams k = callParams();
-        const float fixedTargetCutoff = std::max (effectiveMinCutoff (type_, params_), std::min (params_.cutoff, srFloat * 0.49f));
+        const float minCut = effectiveMinCutoff (type_, params_);
+        const float fixedTargetCutoff = std::max (minCut, std::min (params_.cutoff, srFloat * 0.49f));
         const float fixedTargetRes = std::max (0.0f, std::min (params_.resonance, 1.0f));
         const float fixedTargetLog = targetLog (fixedTargetCutoff);
+        const bool rampCutoff = params_.cutoffRampFrom > 0.0f && !params_.jump;
+        const float rampStartLog = rampCutoff ? targetLog (std::max (minCut, std::min (params_.cutoffRampFrom, srFloat * 0.49f))) : fixedTargetLog;
+        const float rampInvN = rampCutoff ? (1.0f / static_cast<float> (numSamples)) : 0.0f;
         const float cutoffCoeff = cutoffSmoothingCoefficient (srFloat, smoothCoeff, params_.fastCutoff);
         const float snap = smoothSnap (cutoffCoeff);
         // g = tanM (pi cutoff / sr) of processInternal (): skipped for the 22 types that never read g, and redone only when cutoff changes (bit for bit).
@@ -353,7 +357,10 @@ public:
 
             // the cutoff moves as a pitch; its frequency is made where it is read: on the first sample of a hold (every sample without a hold) and on the last sample of the
             // call (the state the next call starts from)
-            smoothLogStep (smoothedLog_, targetLogHz, cutoffCoeff, snap);
+            if (rampCutoff)
+                smoothedLog_ = rampStartLog + (fixedTargetLog - rampStartLog) * (static_cast<float> (i + 1) * rampInvN);
+            else
+                smoothLogStep (smoothedLog_, targetLogHz, cutoffCoeff, snap);
             smoothedRes_ += smoothCoeff * (targetRes - smoothedRes_);
             if (hold <= 1 || holdCount == 0 || i == numSamples - 1)
                 smoothedCutoff_ = logToHz (smoothedLog_, targetLogHz, targetCutoff);
@@ -445,7 +452,7 @@ public:
     {
         FilterImpl* const f[2] = { &fa, &fb };
         const FilterType type = fa.type_;
-        if (type == FilterType::EMSLadder && (fa.params_.classicImported || fb.params_.classicImported))
+        if ((type == FilterType::EMSLadder || type == FilterType::MGLadder) && (fa.params_.classicImported || fb.params_.classicImported))
             return false;
         const bool scream = type == FilterType::ScreamLP || type == FilterType::ScreamBP;
         const bool ladder = type == FilterType::EMSLadder || type == FilterType::MGLadder;
@@ -502,6 +509,12 @@ public:
         const V vTargetRes = V::set (targetRes[0], targetRes[1]);
         const float targetLogHz[2] = { fa.targetLog (targetCutoff[0]), fb.targetLog (targetCutoff[1]) };
         float smoothedLog[2] = { fa.smoothedLog_, fb.smoothedLog_ };
+        const bool rampCutoff[2] = { fa.params_.cutoffRampFrom > 0.0f && !fa.params_.jump, fb.params_.cutoffRampFrom > 0.0f && !fb.params_.jump };
+        const float rampStartLog[2] = {
+            rampCutoff[0] ? fa.targetLog (std::max (effectiveMinCutoff (type, fa.params_), std::min (fa.params_.cutoffRampFrom, srFloat * 0.49f))) : targetLogHz[0],
+            rampCutoff[1] ? fb.targetLog (std::max (effectiveMinCutoff (type, fb.params_), std::min (fb.params_.cutoffRampFrom, srFloat * 0.49f))) : targetLogHz[1],
+        };
+        const float rampInvN = 1.0f / static_cast<float> (numSamples);
         const float cutoffCoeff = cutoffSmoothingCoefficient (srFloat, smoothCoeff, fa.params_.fastCutoff);
         const float snap = smoothSnap (cutoffCoeff);
         const V vSmooth = V::all (smoothCoeff);
@@ -609,8 +622,14 @@ public:
         for (int i = 0; i < numSamples; ++i)
         {
             // the cutoff smoother of processBlock (), lane by lane: the same calls, so the same bits
-            smoothLogStep (smoothedLog[0], targetLogHz[0], cutoffCoeff, snap);
-            smoothLogStep (smoothedLog[1], targetLogHz[1], cutoffCoeff, snap);
+            if (rampCutoff[0])
+                smoothedLog[0] = rampStartLog[0] + (targetLogHz[0] - rampStartLog[0]) * (static_cast<float> (i + 1) * rampInvN);
+            else
+                smoothLogStep (smoothedLog[0], targetLogHz[0], cutoffCoeff, snap);
+            if (rampCutoff[1])
+                smoothedLog[1] = rampStartLog[1] + (targetLogHz[1] - rampStartLog[1]) * (static_cast<float> (i + 1) * rampInvN);
+            else
+                smoothLogStep (smoothedLog[1], targetLogHz[1], cutoffCoeff, snap);
             smoothedRes = smoothedRes + vSmooth * (vTargetRes - smoothedRes);
             // the held cutoff and resonance are new only on the first sample of a hold (every sample without a hold): only there can the coefficients that follow
             // them change, so only there are the lanes' values compared with the last ones (the other samples would find them equal and skip the same work)
@@ -2068,6 +2087,17 @@ float FilterImpl::processInternal (float in, float cutoff, float res, float g, c
     }
     case FilterType::MGLadder:
     {
+        if (params_.classicImported)
+        {
+            // Serum LadderMg: -1.95 dB passband (0.79891), (1 + kFb) DC compensation across res = 0..1,
+            // and classicFilterDryDrive gain with linear saturation headroom up to +-4 (+12 dBFS).
+            const float kFb = 3.99f * res;
+            const float driveIn = 0.79891f * k.emsDriveGain * sanitize (in);
+            float y1 = 0.0f, y2 = 0.0f, y3 = 0.0f, y4 = 0.0f;
+            ladder_.process ((1.0f + kFb) * 0.25f * driveIn, g, res, 0.0f, 0.0f, y1, y2, y3, y4, true);
+            rawOut = 4.0f * y4;
+            break;
+        }
         // Moog transistor ladder with clean ZDF modeling
         float y1 = 0.0f, y2 = 0.0f, y3 = 0.0f, y4 = 0.0f;
         ladder_.process (drivenIn, g, res, 0.0f, drive, y1, y2, y3, y4);

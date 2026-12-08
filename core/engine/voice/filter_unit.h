@@ -210,8 +210,10 @@ public:
         }
         filters::FilterParams p;
         const bool isImportedEms = s.classicImported && type == static_cast<int> (filters::FilterType::EMSLadder);
+        const bool isImportedMgLadder = s.classicImported && type == static_cast<int> (filters::FilterType::MGLadder);
         const bool isImportedDirtyMg = s.classicImported && type == static_cast<int> (filters::FilterType::MGDirty);
-        const float cutoffFloor = isImportedEms ? filters::kMGLow12MinCutoffHz : filters::minCutoffHz (static_cast<filters::FilterType> (type));
+        const float cutoffFloor = isImportedEms ? filters::kMGLow12MinCutoffHz
+            : isImportedMgLadder ? 30.0f : filters::minCutoffHz (static_cast<filters::FilterType> (type));
         const float cutoffScale = isImportedDirtyMg ? 0.835f : 1.0f;
         p.cutoff = std::clamp (s.cutoffHz * cutoffScale, cutoffFloor, 20000.0f);
         const float res01 = clamp01 (s.resonance);
@@ -225,11 +227,23 @@ public:
         p.linearLadderFeedback = s.inputDriveKnee > 0.0f && type == static_cast<int> (filters::FilterType::MGLow12);
         p.fastCutoff = fastCutoff || p.linearLadderFeedback;
         p.classicImported = s.classicImported;
-        p.classicDriveGain = isImportedEms ? s.inputDriveScale : 1.0f;
+        p.classicDriveGain = (isImportedEms || isImportedMgLadder) ? s.inputDriveScale : 1.0f;
         p.coefHold = s.fast ? 4 : 1; // tier low: the coefficients follow the smoothed cutoff every fourth sample (the memo of the transcendental functions then hits)
+        auto continuousRampFrom = [&] (float prevHz, float curHz) noexcept -> float
+        {
+            if (!p.linearLadderFeedback || s.noSmoothing || prevHz <= 0.0f || curHz <= 0.0f || prevHz == curHz)
+                return 0.0f;
+            if (std::fabs (std::log2 (curHz / prevHz)) > 1.0f)
+                return 0.0f;
+            return std::clamp (prevHz * cutoffScale, cutoffFloor, 20000.0f);
+        };
+        p.cutoffRampFrom = continuousRampFrom (prevP.cutoffHz, curP.cutoffHz);
         left->setParams (p);
         if (s.cutoffHzR > 0.0f)
+        {
             p.cutoff = std::clamp (s.cutoffHzR * cutoffScale, cutoffFloor, 20000.0f);
+            p.cutoffRampFrom = continuousRampFrom (prevPR.cutoffHz, curPR.cutoffHz);
+        }
         right->setParams (p);
         trim = 1.0f;
     }

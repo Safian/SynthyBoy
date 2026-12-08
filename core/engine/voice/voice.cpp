@@ -1954,12 +1954,15 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
             s.classicImported = initialDrive >= 0.0f;
             importedMgLow12 = filtOn[f] && usesClassicMgLow12 (s, initialDrive, pBase[fi.sourceGainLaw]);
             const bool importedEmsLadder = filtOn[f] && usesClassicEmsLadder (s, initialDrive);
+            const bool importedMgLadder = filtOn[f] && usesClassicMgLadder (s, initialDrive);
             if (importedMix)
             {
                 const float sourceDrive = initialDrive + pMod[fi.drive];
                 const auto drive = classicFilterDryDrive (sourceDrive);
                 if (importedMgLow12)
                     applyClassicMgLow12 (s, drive);
+                else if (importedMgLadder)
+                    applyClassicMgLadder (s, drive);
                 else if (importedEmsLadder)
                     s.inputDriveScale = drive.gain;
                 const float dryAmount = 1.0f - clamp01 (s.mix);
@@ -2002,13 +2005,13 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
                 const float resonanceGain = classicMgLow12ResonanceGain (filtSet[f].resonance, filtSet[f].var);
                 levelDb += 20.0f * std::log10 (resonanceGain) - pBase[fi.sourceWetTrim];
             }
-            else if (importedMix && ! usesClassicEmsLadder (filtSet[f], initialDrive) && pMod[fi.drive] != 0.0f)
+            else if (importedMix && ! usesClassicEmsLadder (filtSet[f], initialDrive) && ! usesClassicMgLadder (filtSet[f], initialDrive) && pMod[fi.drive] != 0.0f)
             {
                 const double shift = classicFilterDrive (initialDrive + pMod[fi.drive]).makeupDb - classicFilterDrive (initialDrive).makeupDb;
                 levelDb += static_cast<float> (shift);
             }
             const int gainLaw = static_cast<int> (pBase[fi.sourceGainLaw] + 0.5f);
-            if (filtOn[f] && ! importedMgLow12 && gainLaw > 0 && (pMod[fi.cutoff] != 0.0f || pMod[fi.resonance] != 0.0f))
+            if (filtOn[f] && ! importedMgLow12 && ! usesClassicMgLadder (filtSet[f], initialDrive) && gainLaw > 0 && (pMod[fi.cutoff] != 0.0f || pMod[fi.resonance] != 0.0f))
             {
                 const double baseCutoff = (12.0 * std::log2 (pBase[fi.cutoff] / 440.0) + 67.0) / kClassicFilterCutoffSpan;
                 const double cutoff = baseCutoff + pMod[fi.cutoff] / kClassicFilterCutoffSpan;

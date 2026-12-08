@@ -347,6 +347,24 @@ TEST (imported_zero_detune_poly_detached_phases_and_super_detune_curve)
     CHECK_EQ (static_cast<int> (poly.start (3, false, false, false)), static_cast<int> (Opening::detached));
     CHECK_EQ (static_cast<int> (poly.start (4, false, true, false)), static_cast<int> (Opening::unknown));
 
+    // Measured double-legato (serial 3..6), polyphonic overlap (serial 2..5), and detached serials 16..18.
+    classicwt::OpeningState dleg;
+    dleg.start (0, true, false, false);
+    dleg.legato (1);
+    dleg.legato (2);
+    CHECK_EQ (static_cast<int> (dleg.start (3, true, false, false)), static_cast<int> (Opening::doubleLegato));
+    CHECK (classicwt::openingDraws (Opening::doubleLegato, 0, 3) != nullptr);
+    CHECK_NEAR (static_cast<double> (classicwt::openingDraws (Opening::doubleLegato, 0, 3)[1]) / 65536.0, 49692.0 / 65536.0, 1.0e-5);
+
+    classicwt::OpeningState pov;
+    pov.start (0, false, false, false);
+    CHECK_EQ (static_cast<int> (pov.start (1, false, true, false)), static_cast<int> (Opening::unknown));
+    CHECK_EQ (static_cast<int> (pov.start (2, false, false, false)), static_cast<int> (Opening::polyOverlap));
+    CHECK (classicwt::openingDraws (Opening::polyOverlap, 0, 2) != nullptr);
+    CHECK_NEAR (static_cast<double> (classicwt::openingDraws (Opening::polyOverlap, 0, 2)[1]) / 65536.0, 15106.0 / 65536.0, 1.0e-5);
+    CHECK (classicwt::openingDraws (Opening::detached, 0, 16) != nullptr);
+    CHECK (classicwt::openingDraws (Opening::detached, 0, 18) != nullptr);
+
     WtOsc osc;
     Rng rng;
     uint32_t ph[WtOsc::kMaxVoices];
