@@ -255,7 +255,8 @@ public:
             trigStepKey = phaseInc;
             trigStepValid = true;
         }
-        const float cHi = coefs.cHi, cLo = coefs.cLo;
+        const float cHi = (p.classicWetGain >= 0.0f && p.highCut >= 11999.0f) ? 1.0f : coefs.cHi;
+        const float cLo = (p.classicWetGain >= 0.0f && p.lowCut <= 20.1f) ? 0.0f : coefs.cLo;
         const float erHalf = 0.5f * cfg.erLevel;
         const bool hasEr = cfg.erLevel > 0.0f;
 
@@ -338,7 +339,9 @@ private:
                                                     int t0, int i, float invP, MixGains mg, DelayLine::CubicTap pdTap) noexcept
     {
         float m = 0.5f * (wl + wr), sd = 0.5f * (wl - wr);
-        if (useWidth)
+        if (p.classicWetGain >= 0.0f && p.type == 3)
+            sd *= (0.68f + 0.09f * std::clamp (p.width, 0.0f, 2.0f));
+        else if (useWidth)
             sd *= p.width;
         const float xl = m + sd, xr = m - sd;
         pre[0].push (xl);
@@ -873,7 +876,7 @@ private:
         c.erScale = std::exp2 ((p.erSize - 0.5f) * 3.0f);
         static const float kEr[6] = { 0.30f, 0.30f, 0.45f, 0.25f, 0.0f, 0.25f }; // by type (Nitrous by room below)
         static const float kErRoom[5] = { 0.15f, 0.60f, 0.40f, 0.40f, 0.45f };
-        c.erLevel = type == 4 ? kErRoom[std::clamp (p.room, 0, 4)] : kEr[type];
+        c.erLevel = (p.classicWetGain >= 0.0f && type == 3) ? 0.0f : (type == 4 ? kErRoom[std::clamp (p.room, 0, 4)] : kEr[type]);
         {
             static constexpr float kL[6] = { 7.3f, 13.1f, 19.7f, 29.3f, 37.9f, 47.1f };
             static constexpr float kR[6] = { 9.1f, 15.7f, 23.3f, 31.9f, 41.3f, 53.3f };
@@ -934,7 +937,7 @@ private:
             c.vInDelay = 142.0f * c.vRatio;
             c.vInC = 0.3f + 0.4f * p.diffA;
             c.vApC = 0.3f + 0.4f * p.diffB;
-            c.vLpCoef = OnePole::coefficient (7000.0f, sampleRate);
+            c.vLpCoef = p.classicWetGain >= 0.0f ? 1.0f : OnePole::coefficient (7000.0f, sampleRate);
             for (int k = 0; k < 4; ++k)
             {
                 c.vApDelay[k] = static_cast<float> (kAp[k]) * c.vRatio;

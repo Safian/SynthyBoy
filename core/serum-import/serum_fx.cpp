@@ -319,6 +319,59 @@ void Importer::fxEntry (int rack, int index, int node, const std::string& path)
             put (g + "mode", eqGroup[b] == "mid2" ? 1.0 : eqGroup[b] == "mid" ? 0.0 : (eqType[b] == 2 ? 1.0 : 0.0), nullptr);   // low: Shelf | High pass, high: Shelf | Low pass, mid: Peak, mid2: Peak (1)
         }
     }
+    // Measured Vintage and Reverb cut/delay mappings run before the generic parameter loop so kParamDelay never overwrites predelay
+    // (kPlate ignores kParamDelay; kVintage maps Scale/Size/ScaleB/Mode/FreqC/Freq/FreqB from measured captures).
+    if (type == kFxTypeReverb && isMap (pp))
+    {
+        const int tn = find ("kParamType");
+        const std::string typeName = tn >= 0 && isText (tn) ? str (tn) : std::string ("kPlate");
+        const auto position = [&] (const char* param, double fallback) { const int n = find (param); return n >= 0 && isNumber (n) ? num (n) : fallback; };
+        if (const int delNode = find ("kParamDelay"); delNode >= 0 && isNumber (delNode))
+        {
+            if (typeName == "kPlate")
+            {
+                entry (ItemKind::ignored, Reason::exact, area, mp + "/plainParams/kParamDelay", valueText (delNode), "", "", "reverb_plate_ignores_delay");
+                consume (delNode);
+            }
+            else if (typeName == "kVintage")
+            {
+                const double del = num (delNode);
+                const double hsDb = std::clamp (-1.0 * (1.0 - std::min (del, 150.0) / 150.0), -6.0, 0.0);
+                derived ("kParamDelay", "reverb.high_shelf_gain", hsDb, "vintage_delay_damping");
+            }
+        }
+        if (typeName == "kVintage")
+        {
+            const double del = position ("kParamDelay", 30.0);
+            const double vs = position ("kParamVintageScale", 0.0);
+            const double size = position ("kParamSize", 35.0);
+            const double vsb = position ("kParamVintageScaleB", 50.0);
+            const double mode = position ("kParamMode", 0.0);
+            const double fb = position ("kParamFeedback", 25.0);
+            const double t60 = del <= 0.0 ? 0.02 : std::max (8.0 * (vs / 100.0) * (size / 100.0) * (0.94 + 0.08 * (vsb / 100.0)) * (1.0 - 0.05 * (mode / 100.0)) * (1.0 - 0.02 * (fb / 100.0)), 0.05);
+            derived ("kParamVintageScale", "reverb.decay", t60 * 1000.0, "vintage_decay_from_scale");
+            if (const int fbn = find ("kParamFeedback"); fbn >= 0 && isNumber (fbn))
+            {
+                entry (ItemKind::approximated, Reason::tierNote, area, mp + "/plainParams/kParamFeedback", valueText (fbn), "reverb.decay", fmt (t60 * 1000.0), "vintage_decay_from_scale");
+                consume (fbn);
+            }
+            derived ("kParamVintageScaleB", "reverb.diff_a", 30.0 + 0.5 * vsb, "vintage_diffusion_from_scale_b");
+            derived ("kParamMode", "reverb.diff_b", std::clamp (75.0 - 0.35 * mode, 0.0, 100.0), "vintage_mode_diffusion_balance");
+            derived ("kParamFreqC", "reverb.chorus_rate", std::clamp (0.15 + 0.04 * position ("kParamFreqC", 20.0), 0.01, 8.0), "vintage_mod_rate_from_freq_c");
+            if (const int fn = find ("kParamFreq"); fn >= 0 && isNumber (fn))
+            {
+                const double x = std::clamp (num (fn) / 100.0, 0.0, 1.0);
+                derived ("kParamFreq", "reverb.pre_low_cut", 20.0 * std::pow (600.0, x * x), "reverb_cut_scale_fitted");
+            }
+            else put ("reverb.pre_low_cut", 20.0, nullptr);
+            if (const int fbn = find ("kParamFreqB"); fbn >= 0 && isNumber (fbn))
+            {
+                const double x = std::clamp (num (fbn) / 100.0, 0.0, 1.0);
+                derived ("kParamFreqB", "reverb.pre_high_cut", std::min (12000.0, 16000.0 / std::pow (100.0, x * x)), "reverb_cut_scale_fitted");
+            }
+            else put ("reverb.pre_high_cut", 12000.0, nullptr);
+        }
+    }
     if (isMap (pp))
         forMap (pp, [&] (const std::string& nm, int v, int)
         {
@@ -441,8 +494,11 @@ void Importer::fxEntry (int rack, int index, int node, const std::string& path)
             if (q != r && std::strcmp (rows[q].key, rule.key) == 0 && find (rows[q].param) >= 0) keyGivenByTheFile = true;
         if (keyGivenByTheFile)
             continue;
-        const bool networkFeedback = type == kFxTypeReverb && rule.conv == Conv::logPercent && std::strcmp (rule.key, "reverb.decay") == 0 && find ("kParamType") >= 0
-                                     && isText (find ("kParamType")) && (str (find ("kParamType")) == "kSpace" || str (find ("kParamType")) == "kAbyss");
+        const std::string reverbType = type == kFxTypeReverb && find ("kParamType") >= 0 && isText (find ("kParamType")) ? str (find ("kParamType")) : std::string();
+        if (type == kFxTypeReverb && std::strcmp (rule.key, "reverb.decay") == 0 && reverbType == "kVintage")
+            continue;
+        const bool networkFeedback = type == kFxTypeReverb && rule.conv == Conv::logPercent && std::strcmp (rule.key, "reverb.decay") == 0
+                                     && (reverbType == "kSpace" || reverbType == "kAbyss");
         put (networkFeedback ? "reverb.feedback" : rule.key, networkFeedback ? rule.serumDefault : convertFx (rule, rule.serumDefault), nullptr);
     }
     // A510: the delay time of Serum with BeatSync on (the default of the module): the file value 0 .. 0.34 is a position on a scale of note values, not a time (measured on the
@@ -496,15 +552,7 @@ void Importer::fxEntry (int rack, int index, int node, const std::string& path)
             seconds = lerp (kSize, kT60, 15, position ("kParamSize", 35.0));
         }
         else if (typeName == "kHall") seconds = 3.2;
-        else if (typeName == "kVintage")
-        {
-            static const double kScale[] = { 0, 50, 100 };
-            static const double kT60[] = { 0.93, 2.04, 3.9 };
-            seconds = lerp (kScale, kT60, 3, position ("kParamVintageScale", 0.0));
-        }
-        if (typeName == "kVintage")
-            derived ("kParamVintageScale", "reverb.decay", seconds * 1000.0, "vintage_decay_from_scale");
-        else if (seconds > 0.0)
+        if (seconds > 0.0)
             put ("reverb.decay", seconds * 1000.0, nullptr);
     }
     // A509: the wet signal of a Serum module has another level than ours (measured, tools/ref-compare: a C3 saw at 100 % wet, Serum minus ours); the dry signal

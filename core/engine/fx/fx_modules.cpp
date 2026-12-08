@@ -726,7 +726,7 @@ public:
         if (choice (b, classicMix) != 0)
         {
             // Full-wet amplitude relative to each native network at its default settings.
-            static constexpr float kNetworkGain[] = { 1.0f, 1.0964782f, 0.4623810f, 0.5623413f, 0.2238721f, 1.6788040f };
+            static constexpr float kNetworkGain[] = { 1.0f, 1.0964782f, 0.4623810f, 2.038f, 0.2238721f, 1.6788040f };
             p.classicWetGain = kNetworkGain[std::clamp (p.type, 0, 5)];
         }
         p.room = choice (b, room);
