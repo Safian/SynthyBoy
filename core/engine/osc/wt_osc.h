@@ -1704,9 +1704,13 @@ private:
                 // the other oscillator is interpolated between its samples (fk = position inside the sample k, 1 = at k)
                 const float m0 = cs0 >= 0 && cross != nullptr && cross[cs0] ? lerp (k > 0 ? cross[cs0][k - 1] : lastCross[cs0], cross[cs0][k], fk) : 0.0f;
                 const float m1 = cs1 >= 0 && cross != nullptr && cross[cs1] ? lerp (k > 0 ? cross[cs1][k - 1] : lastCross[cs1], cross[cs1][k], fk) : 0.0f;
-                if (tick.warp[0] != 0)
+                if (tick.warp[0] == kWarpPdSelfClassic)
+                    pp = frac (pp + 0.60f * a0 * a0 * (probe ? 0.0f : fz[0]));
+                else if (tick.warp[0] != 0)
                     pp = warpPhase (tick.warp[0], pp, a0, tick.warpPhase[0], m0, window, tick.remap, tick.fastMath);
-                if (tick.warp[1] != 0)
+                if (tick.warp[1] == kWarpPdSelfClassic)
+                    pp = frac (pp + 0.60f * a1 * a1 * (probe ? 0.0f : fz[2]));
+                else if (tick.warp[1] != 0)
                 {
                     pp = warpPhase (tick.warp[1], pp, a1, tick.warpPhase[1], m1, w2, tick.remap, tick.fastMath);
                     window *= w2;
@@ -1753,6 +1757,13 @@ private:
                     return readTable (idx, fr, wB);
                 };
                 float y = read (pp);
+                if (!probe)
+                {
+                    if (tick.warp[0] == kWarpPdSelfClassic)
+                        fz[0] = y;
+                    if (tick.warp[1] == kWarpPdSelfClassic)
+                        fz[2] = y;
+                }
                 // Odd/Even: the table read at the phase and half a cycle later, mixed as even / odd harmonics
                 for (int sl = 0; sl < 2; ++sl)
                     if (tick.warp[sl] == kWarpOddEven)

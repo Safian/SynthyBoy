@@ -129,6 +129,7 @@ public:
     void global();
     void voicePanel (bool resetAll);   // GROUPA2 WP-07: VoicePanel0 -> voicectl.* (resetAll: a style is a complete panel, absent values are the defaults)
     void modSlots();
+    void adjustVoiceModSlots();
     void curves();
     void unmappedTopLevel();
     void fxRack (int rack, bool fileIsRack);

@@ -1309,6 +1309,8 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
         const float track = g.base[mi.velocityTrack] * 0.01f;
         const float v2 = vel * vel;
         velGain = track >= 0.0f ? lerp (1.0f, v2, track) : lerp (1.0f, 1.0f - v2, -track);
+        if (g.base[pi.classicMatrixTransfer] >= 0.5f && mi.volume >= 0)
+            velGain *= std::clamp (1.0f + mod[static_cast<size_t> (mi.volume)], 0.0f, 2.0f);
     }
     if (fresh)
     {

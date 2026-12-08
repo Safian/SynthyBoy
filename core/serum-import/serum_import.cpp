@@ -514,10 +514,61 @@ void Importer::runPreset()
     voicePanel (false);
     for (int r = 0; r < 3 && ! cancelled(); ++r) fxRack (r, false);
     modSlots();
+    adjustVoiceModSlots();
     curves();
     midiMapSection (get (0, "midiMap"), "midiMap");
     exportMidiClips();
     unmappedTopLevel();
+}
+
+void Importer::adjustVoiceModSlots()
+{
+    for (int k = 0; k < 64 && ! cancelled(); ++k)
+    {
+        const std::string name = "ModSlot" + std::to_string (k);
+        const int S = get (0, name.c_str());
+        if (S < 0)
+            continue;
+        const int src = get (S, "source");
+        if (src < 0 || N (src).type != cbor::Type::array || N (src).count < 1 || d.arrayNumber (static_cast<uint32_t> (src), 0) == 0.0)
+            continue;
+        const int typeNode = get (S, "destModuleTypeString"), idNode = get (S, "destModuleID"), paramNode = get (S, "destModuleParamName");
+        const std::string destType = isText (typeNode) ? str (typeNode) : "";
+        const std::string destParam = isText (paramNode) ? str (paramNode) : "";
+        const int destId = idNode >= 0 ? static_cast<int> (num (idNode)) : 0;
+        const int pp = get (S, "plainParams");
+        const int amountNode = get (pp, "kParamAmount");
+        if (amountNode < 0)
+            continue;
+        const std::string area = "mod" + std::to_string (k + 1), amtKey = area + ".amount";
+        if (destType == "Oscillator" && destId >= 0 && destId <= 2 && destParam == "kParamPitch")
+        {
+            // Pitch modulation depth is +-12 semitones at 100%, mapped onto osc#.transpose (+-48 st).
+            const double st = store (amtKey, clampd (num (amountNode) * 0.125, -100.0, 100.0));
+            for (auto& e : R.report.entries)
+                if (e.area == area && e.ourKey == amtKey)
+                    e.ourValue = fmt (st);
+        }
+        else if (destType == "Global" && destParam == "kParamVoiceAmp")
+        {
+            // VoiceAmp modulates per-voice linear gain [0, 2]; undo the dB-destination clamp applied by modSlots().
+            const double st = store (amtKey, clampd (num (amountNode), -100.0, 100.0));
+            for (auto& e : R.report.entries)
+                if (e.area == area && e.ourKey == amtKey && e.kind == ItemKind::approximated && e.detail == "db_destination_depth_limited")
+                {
+                    R.report.numApproximated = std::max (0, R.report.numApproximated - e.count);
+                    R.report.numImported += e.count;
+                    auto& loss = R.report.losses[static_cast<size_t> (e.impact)];
+                    loss.approximatedIssues = std::max (0, loss.approximatedIssues - 1);
+                    loss.approximatedLeaves = std::max (0, loss.approximatedLeaves - e.count);
+                    e.kind = ItemKind::imported;
+                    e.reason = Reason::exact;
+                    e.ourValue = fmt (st);
+                    e.detail.clear();
+                    break;
+                }
+        }
+    }
 }
 
 // GROUPA2 (WP-02): the CC map of a preset or of a .SerumMIDIMap file. The ids are `module * 1,000,000 + index * 1,000 + parameter`; only the macros are decoded

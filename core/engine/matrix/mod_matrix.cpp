@@ -388,6 +388,11 @@ void ModMatrix::compile (const float* base) noexcept
             c.width = 100.0f;
         else if ((dest == pi.filter[0].level && sourceDrive1 >= 0) || (dest == pi.filter[1].level && sourceDrive2 >= 0))
             c.width = 1.0f; // Signed sum in the imported output knob's normalized coordinate.
+        else if (c.classicTransfer && dest == pi.master.volume)
+        {
+            c.global = false; // Classic VoiceAmp modulation scales each voice linearly in [0, 2].
+            c.width = 1.0f;
+        }
         c.riseMs = sp.rise >= 0 ? base[sp.rise] : 0.0f;
         c.fallMs = sp.fall >= 0 ? base[sp.fall] : 0.0f;
         c.hasSlew = c.riseMs > 0.0f || c.fallMs > 0.0f;
