@@ -1076,6 +1076,8 @@ constexpr ParamInfo kRaw[] = {
     cont ("hyperdim.classic_rate", "Classic Hyper Rate", "FX / Hyper Dimension", -1.0f, 10.0f, -1.0f, Unit::Hz, kAuto, 4),
     onOff ("compressor.classic_limit", "Classic Limiter", "FX / Compressor", false),
     SB_RANDOM_FADE (1), SB_RANDOM_FADE (2), SB_RANDOM_FADE (3), SB_RANDOM_FADE (4),
+    onOff ("bode.classic", "Classic Bode", "FX / Bode", false),
+    cont ("utility.classic_hpf", "Classic Utility High Pass", "FX / Utility", -1.0f, 20.0f, -1.0f, Unit::Hz, kAuto, 1),
 };
 
 constexpr size_t kCount = sizeof (kRaw) / sizeof (kRaw[0]);

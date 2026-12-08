@@ -395,3 +395,67 @@ TEST (bode_hilbert_low_frequency_response)
     }
 }
 
+
+TEST (bode_classic_allpass_pair_reference)
+{
+    // reference (docs/measurements/measurements.csv, the classic Bode on the h-bass rack, identical input): the dry path is delayed 11 samples, the shifted path has unit gain
+    // and the image of a 100 Hz shift is far below the wanted sideband
+    const double sr = 48000.0;
+    {
+        Bode bode;
+        bode.prepare (sr, 512);
+        bode.params.classic = true;
+        bode.params.mix = 0.0f;
+        bode.params.range = 1000.0f;
+        std::vector<float> l (256, 0.0f), r (256, 0.0f);
+        l[0] = r[0] = 1.0f;
+        bode.process (l.data(), r.data(), 256);
+        int peak = 0;
+        for (int i = 0; i < 256; ++i)
+            if (std::fabs (l[static_cast<size_t> (i)]) > std::fabs (l[static_cast<size_t> (peak)]))
+                peak = i;
+        CHECK (peak == 11);
+        CHECK (bode.latency() == 11);
+    }
+    const double freqs[] = { 100.0, 300.0, 1000.0, 4000.0, 12000.0 };
+    for (double f : freqs)
+    {
+        Bode bode;
+        bode.prepare (sr, 512);
+        bode.params.classic = true;
+        bode.params.shift = 0.1f;
+        bode.params.range = 1000.0f; // +100 Hz
+        bode.params.dir = 1.0f;
+        bode.params.width = 1.0f;
+        bode.params.mix = 1.0f;
+        const int totalFrames = 96000;
+        auto sigL = makeSine (totalFrames, f, sr);
+        auto sigR = sigL;
+        for (int start = 0; start < totalFrames; start += 240)
+            bode.process (sigL.data() + start, sigR.data() + start, 240);
+        auto dftMag = [&] (const std::vector<float>& s, double targetHz) -> double
+        {
+            double re = 0.0, im = 0.0;
+            const size_t from = 48000, len = 48000;
+            for (size_t i = 0; i < len; ++i)
+            {
+                const double ph = 2.0 * kPi * targetHz * static_cast<double> (from + i) / sr;
+                re += static_cast<double> (s[from + i]) * std::cos (ph);
+                im -= static_cast<double> (s[from + i]) * std::sin (ph);
+            }
+            return 2.0 * std::sqrt (re * re + im * im) / static_cast<double> (len);
+        };
+        // width 1: the left channel carries the lower sideband for a positive shift and the right channel the upper one (the source law)
+        const double magUp = dftMag (sigR, f + 100.0), magDown = dftMag (sigL, f - 100.0);
+        const double magImgR = dftMag (sigR, f - 100.0), magImgL = dftMag (sigL, f + 100.0);
+        std::printf ("BODE-CLASSIC f=%6.0f: up %.4f down %.4f image R %.1f dB image L %.1f dB\n", f, magUp, magDown,
+                     20.0 * std::log10 (std::max (magImgR, 1e-12) / magUp), 20.0 * std::log10 (std::max (magImgL, 1e-12) / magDown));
+        CHECK (std::fabs (20.0 * std::log10 (magUp)) < 0.05);
+        CHECK (20.0 * std::log10 (std::max (magImgR, 1e-12) / magUp) < -45.0);
+        if (f > 100.0)
+        {
+            CHECK (std::fabs (20.0 * std::log10 (magDown)) < 0.05);
+            CHECK (20.0 * std::log10 (std::max (magImgL, 1e-12) / magDown) < -45.0);
+        }
+    }
+}

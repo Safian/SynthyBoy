@@ -809,7 +809,7 @@ TEST (serum_absent_effect_parameters_take_the_serum_defaults)
     const OneFx comp = importOne ("FXComp", 5, kFxTypeCompressor, plain ({ { "kParamWet", 100 } }));
     CHECK_NEAR (comp ("compressor.bands"), 3.0, 1e-4);              // single band: the Multiband switch is off by default
     CHECK_NEAR (comp ("compressor.high.upper_ratio"), 75.0, 0.05);   // 4:1
-    CHECK_NEAR (comp ("compressor.high.upper_threshold"), serumimport::convert (*[] { size_t n = 0; const serumimport::Rule* rows = serumimport::fxRulesOf (kFxTypeCompressor, n); for (size_t i = 0; i < n; ++i) if (std::strcmp (rows[i].param, "kParamThresh") == 0) return rows + i; return rows; }(), 0.5) + 2.47, 0.01);   // plus the single-band shift at the default knob (m-430)
+    CHECK_NEAR (comp ("compressor.high.upper_threshold"), serumimport::convert (*[] { size_t n = 0; const serumimport::Rule* rows = serumimport::fxRulesOf (kFxTypeCompressor, n); for (size_t i = 0; i < n; ++i) if (std::strcmp (rows[i].param, "kParamThresh") == 0) return rows + i; return rows; }(), 0.5) + 2.23, 0.01);   // plus the single-band shift at the default knob (m-435)
     CHECK_NEAR (comp ("compressor.limit"), 2.0, 1e-4);               // the peak compressor of Serum
 }
 

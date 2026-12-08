@@ -7,6 +7,8 @@
 #include <cstddef>
 #include <vector>
 
+#include "bode_classic.h"
+
 namespace synthyboy::fx
 {
 /** Hilbert-based single-sideband frequency shifter matching the classic wavetable synth Bode FX module.
@@ -47,6 +49,7 @@ public:
         float blur = 0.0f;        // 0.0 .. 1.0
         float mix = 1.0f;         // 0.0 .. 1.0
         float level = 0.0f;       // dB
+        bool classic = false;     // the imported (classic) form: the allpass pair of bode_classic.h instead of the FIR Hilbert transformer, the sidebands as the source weights them
     };
 
     Params params;
@@ -67,7 +70,7 @@ public:
     void process (float* l, float* r, int n) noexcept;
 
     /** Constant latency of the linear-phase Hilbert FIR filter in frames. */
-    int latency() const noexcept { return kHilbertLatency; }
+    int latency() const noexcept { return params.classic ? classicDryDelay : kHilbertLatency; }
 
 private:
     double m_sampleRate = 48000.0;
@@ -93,6 +96,12 @@ private:
     std::vector<float> m_delayBufR;
     int m_delayCapacity = 0;
     int m_delayWritePos = 0;
+
+    // the classic form: the allpass pair per channel and the dry delay
+    bode_classic::Channel m_classicL, m_classicR;
+    std::array<float, 64> m_classicDryL {}, m_classicDryR {};
+    int m_classicDryPos = 0;
+    int classicDryDelay = 11;
 
     // Carrier oscillator phase
     double m_carrierPhase = 0.0;

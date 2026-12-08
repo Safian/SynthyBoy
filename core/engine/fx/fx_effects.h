@@ -1607,6 +1607,35 @@ private:
     ControlRamp mixRamp;
 };
 
+/** A high pass biquad with double precision coefficients and state: the classic Utility high pass reaches down to 1 Hz, where the float coefficients of Biquad (and its 10 Hz floor)
+    put the poles on the wrong radius. */
+struct BiquadD
+{
+    double b0 = 1, b1 = 0, b2 = 0, a1 = 0, a2 = 0, z1 = 0, z2 = 0;
+    void reset() noexcept { z1 = z2 = 0.0; }
+    void copyCoefficients (const BiquadD& o) noexcept { b0 = o.b0; b1 = o.b1; b2 = o.b2; a1 = o.a1; a2 = o.a2; }
+    void designHighpass (double hz, double q, double sr) noexcept
+    {
+        const double w0 = 6.283185307179586 * std::clamp (hz, 0.1, sr * 0.45) / sr;
+        const double cs = std::cos (w0), alpha = std::sin (w0) / (2.0 * std::max (q, 0.05));
+        const double na0 = 1.0 + alpha;
+        b0 = (1.0 + cs) * 0.5 / na0;
+        b1 = -(1.0 + cs) / na0;
+        b2 = b0;
+        a1 = -2.0 * cs / na0;
+        a2 = (1.0 - alpha) / na0;
+    }
+    float process (float x) noexcept
+    {
+        const double y = b0 * x + z1;
+        z1 = b1 * x - a1 * y + z2;
+        z2 = b2 * x - a2 * y;
+        if (std::fabs (z1) < 1.0e-30) z1 = 0.0;
+        if (std::fabs (z2) < 1.0e-30) z2 = 0.0;
+        return static_cast<float> (y);
+    }
+};
+
 /** Classic Utility DSP path for Serum 2 FXUtils imports: 24 dB/oct Butterworth HPF, 12 dB/oct
     Butterworth LPF, LR4 mono bass crossover, pre-Width Balance, Polarity, and 0..500% Width. */
 class ClassicUtility
@@ -1653,7 +1682,7 @@ public:
         if (p.hpfEnabled && p.hpfFreq != lastHpf)
         {
             lastHpf = p.hpfFreq;
-            hpf[0][0].design (Biquad::highpass, lastHpf, kButterQ, 0.0f, sampleRate);
+            hpf[0][0].designHighpass (lastHpf, kButterQ, sampleRate);
             hpf[0][1].copyCoefficients (hpf[0][0]);
             hpf[1][0].copyCoefficients (hpf[0][0]);
             hpf[1][1].copyCoefficients (hpf[0][0]);
@@ -1738,7 +1767,8 @@ public:
 private:
     Params p;
     double sampleRate = 44100.0;
-    Biquad hpf[2][2], lpf[2], mbLp[2][2], mbHp[2][2];
+    BiquadD hpf[2][2];
+    Biquad lpf[2], mbLp[2][2], mbHp[2][2];
     float lastHpf = -1.0f, lastLpf = -1.0f, lastMb = -1.0f;
     float curWidth = 1.0f, curPan = 0.0f, curMix = 1.0f;
     bool primed = false;
