@@ -2,7 +2,7 @@
 # SynthyBoy - inspect Serum 2 FX racks, build isolated stage probes and compare WAV outputs.
 # Copyright (C) 2026 Safian Szabolcs
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Usage: serum-fx-probe.py {inspect,stages,compare,isolate} ...
+"""Usage: serum-fx-probe.py {inspect,stages,compare,isolate,rescore} ...
 
 Inspect Serum 2 FX racks and import reports across the factory holdout manifest,
 generate stage-by-stage or isolated-FX modified .SerumPreset files, and score
@@ -744,6 +744,64 @@ def cmd_compare(args):
     print(json.dumps(out, indent=2))
 
 
+def cmd_rescore(args):
+    """Import every *.SerumPreset of a probe directory, render it with the imported engine and score it against DIR/ref/<id>.wav."""
+    import tempfile
+    rows = []
+    for preset in sorted(args.dir.glob("*.SerumPreset")):
+        if args.only and args.only not in preset.stem:
+            continue
+        ref = args.dir / "ref" / f"{preset.stem}.wav"
+        if not ref.is_file():
+            continue
+        imp = args.dir / "imp" / preset.stem
+        (imp / "presets").mkdir(parents=True, exist_ok=True)
+        cmd = [str(args.importer), "--in", str(preset), "--out", str(imp / "presets"), "--content-dir", str(imp / "content"),
+               "--report", "--serum-root", str(args.serum_root)]
+        res = subprocess.run(cmd, capture_output=True, text=True)
+        if res.returncode != 0:
+            sys.stderr.write(f"import failed for {preset}:\n{res.stderr}\n")
+            continue
+        out = args.dir / f"rep-{args.tier}" / f"{preset.stem}.wav"
+        out.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.NamedTemporaryFile("w", suffix=".tsv", delete=False) as tsv:
+            tsv.write("\t".join([preset.stem, str(imp / "presets" / f"{preset.stem}.sbpreset"), args.notes, str(args.duration), str(out)]) + "\n")
+        res = subprocess.run([str(args.render), "--manifest", tsv.name, "--user-dir", str(imp), "--tier", args.tier,
+                              "--sr", "48000", "--bpm", str(args.bpm)], capture_output=True, text=True)
+        os.unlink(tsv.name)
+        if res.returncode != 0 or not out.is_file():
+            sys.stderr.write(f"render failed for {preset.stem}:\n{res.stderr}\n")
+            continue
+        parity = load_parity_module()
+        rate, a = wavfile.read(ref)
+        _, b = wavfile.read(out)
+        to_f = lambda x: x.astype(float) / (1 << (x.dtype.itemsize * 8 - 1)) if np.issubdtype(x.dtype, np.integer) else x.astype(float)
+        n = min(len(a), len(b))
+        m = parity.metrics(to_f(a)[:n], to_f(b)[:n], rate)
+        rows.append((preset.stem, m["spectrum_db"], m["envelope_db"], m["level_delta_db"], m["stereo"]["side_mid_delta_db"]))
+        print(f"{preset.stem:24s} spec {m['spectrum_db']:6.3f} env {m['envelope_db']:6.3f} level {m['level_delta_db']:+7.3f} s/m {m['stereo']['side_mid_delta_db']:+7.3f}")
+
+
+def cmd_replay_slots(args):
+    """Replay item3-<case>/ref/prefx.wav through an imported slot and score it against DIR/ref/<name>.wav (SPEC = name:case:slot)."""
+    parity = load_parity_module()
+    for spec in args.specs:
+        name, case, slot = spec.split(":")
+        imp = args.work_dir / "baseline-imports" / case
+        sb = next(imp.glob("*.sbpreset"))
+        out = args.dir / "rep" / f"{name}.wav"
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.unlink(missing_ok=True)
+        cmd = [str(args.replay), str(sb), slot, str(args.work_dir / f"item3-{case}" / "ref" / "prefx.wav"), str(out), "--bpm", str(args.bpm)]
+        if (imp / "content").exists():
+            cmd += ["--content-dir", str(imp / "content")]
+        subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        rate, ref = _read_wav_float(args.dir / "ref" / f"{name}.wav")
+        _, tst = _read_wav_float(out)
+        m = parity.metrics(ref, tst, rate)
+        print(f"{name:14s} slot {slot:>2s} spec {m['spectrum_db']:6.3f} env {m['envelope_db']:6.3f} level {m['level_delta_db']:+7.3f} s/m {m['stereo']['side_mid_delta_db']:+7.3f} rms {m['relative_rms_percent']:6.1f}%")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -852,6 +910,26 @@ def main():
     p_sr.add_argument("--replay", type=Path, default=Path("build-dev/tools/preset-render/synthyboy_fx_replay"))
     p_sr.add_argument("--bpm", type=float, default=120.0)
     p_sr.set_defaults(func=cmd_score_rack)
+
+    p_rs2 = sub.add_parser("rescore", help="Import, render and score every probe preset of a directory against its ref/ captures")
+    p_rs2.add_argument("dir", type=Path)
+    p_rs2.add_argument("--only", default="")
+    p_rs2.add_argument("--tier", default="high", choices=["low", "medium", "high"])
+    p_rs2.add_argument("--notes", default=FACTORY_NOTES)
+    p_rs2.add_argument("--duration", type=float, default=4.0)
+    p_rs2.add_argument("--bpm", type=float, default=120.0)
+    p_rs2.add_argument("--importer", type=Path, default=IMPORTER_DEFAULT)
+    p_rs2.add_argument("--render", type=Path, default=Path("build-dev/tools/preset-render/synthyboy_ref_render"))
+    p_rs2.add_argument("--serum-root", type=Path, default=SERUM_ROOT_DEFAULT)
+    p_rs2.set_defaults(func=cmd_rescore)
+
+    p_rp = sub.add_parser("replay-slots", help="Replay a case prefx capture through imported slots and score against DIR/ref captures")
+    p_rp.add_argument("dir", type=Path)
+    p_rp.add_argument("specs", nargs="+", help="name:case:slot")
+    p_rp.add_argument("--work-dir", type=Path, default=Path("/Users/szabi/Documents/Projects/Safian/.hw-local/preset-ab/serum-fx-stages"))
+    p_rp.add_argument("--replay", type=Path, default=Path("build-dev/tools/preset-render/synthyboy_fx_replay"))
+    p_rp.add_argument("--bpm", type=float, default=120.0)
+    p_rp.set_defaults(func=cmd_replay_slots)
 
     args = parser.parse_args()
     args.func(args)

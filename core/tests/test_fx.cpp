@@ -15,6 +15,8 @@
 #include "fx/fx_effects.h"
 #include "fx/fx_hyper.h"
 #include "fx/fx_latency.h"
+#include "voice/classic_filter_drive.h"
+#include "voice/filter_unit.h"
 #include "oracle.h"
 #include "synthyboy/content_state.h"
 #include "synthyboy/content_store.h"
@@ -512,6 +514,68 @@ TEST (fx_imported_filter_applies_mix_law_after_modulation)
     const auto mixed = render (25.0f, 0.25f);
     for (int i = 0; i < frames; ++i)
         CHECK_NEAR (mixed[i], dry[i] * 0.75f + wet[i] * 0.5f, 1.0e-6);
+}
+
+TEST (fx_imported_filter_drive_uses_the_measured_classic_input_stage)
+{
+    using namespace synthyboy::synth;
+    constexpr int frames = 2048;
+    constexpr float driveDb = 12.0f;
+    std::vector<float> input (frames);
+    for (int i = 0; i < frames; ++i)
+        input[i] = 0.4f * std::sin (i * 0.043f) + 0.3f * std::sin (i * 0.171f);
+    const auto render = [&] (bool classic)
+    {
+        ParamValues values = ParamValues::defaults();
+        const auto key = [] (const char* name) { return static_cast<size_t> (findParamIndex (hashKey (name))); };
+        values.plain[key ("fxfilter.classic_mix")] = classic ? 1.0f : 0.0f;
+        values.plain[key ("fxfilter.model")] = 22.0f;
+        values.plain[key ("fxfilter.style")] = 0.0f;
+        values.plain[key ("fxfilter.cutoff")] = 1366.0f;
+        values.plain[key ("fxfilter.resonance")] = 36.0f;
+        values.plain[key ("fxfilter.var")] = 50.0f;
+        values.plain[key ("fxfilter.blend")] = 0.0f;
+        values.plain[key ("fxfilter.drive")] = driveDb;
+        values.plain[key ("fxfilter.mix")] = 100.0f;
+        auto module = makeFxModule (5);
+        module->prepare (48000.0);
+        FxFrame f;
+        f.sampleRate = 48000.0;
+        module->update (f, values.plain, nullptr);
+        std::vector<float> left (input), right (input);
+        module->process (left.data(), right.data(), frames, 0, frames);
+        return left;
+    };
+    // The imported unit runs the voice filter's measured input stage: the cubic knee and small-signal gain of the source drive setting (5 % per dB).
+    FilterUnit unit;
+    unit.prepare (48000.0);
+    FilterSettings s;
+    s.model = 22;
+    s.style = 0;
+    s.cutoffHz = 1366.0f;
+    s.resonance = 0.36f;
+    s.var = 0.5f;
+    s.blend = 0.0f;
+    const auto drive = classicFilterDryDrive (driveDb * 5.0f);
+    s.drive = 0.0f;
+    s.inputHeadroomDb = kClassicMgLow12WetHeadroomDb;
+    s.inputDriveScale = drive.gain / drive.knee;
+    s.inputDriveKnee = drive.knee;
+    unit.set (s);
+    std::vector<float> outL (frames), outR (frames);
+    for (int pos = 0; pos < frames; pos += 32)
+        unit.process (input.data() + pos, input.data() + pos, outL.data() + pos, outR.data() + pos, 32, pos % kControlPeriod);
+    const auto classic = render (true);
+    const auto native = render (false);
+    double diffClassic = 0.0, diffNative = 0.0;
+    for (int i = 0; i < frames; ++i)
+    {
+        CHECK (std::isfinite (classic[i]));
+        diffClassic = std::max (diffClassic, static_cast<double> (std::fabs (classic[i] - outL[i])));
+        diffNative = std::max (diffNative, static_cast<double> (std::fabs (native[i] - classic[i])));
+    }
+    CHECK (diffClassic < 0.02);
+    CHECK (diffNative > 0.02);
 }
 
 TEST (fx_imported_undriven_l6_matches_the_measured_impulse_onset)
