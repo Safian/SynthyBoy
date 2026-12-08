@@ -2429,6 +2429,47 @@ TEST (serum_path_lfo_imports_the_x_coordinate_over_equal_segments)
     CHECK_NEAR (open[2].y, 0.3, 1e-6);
 }
 
+// Bent Path LFO segments (curveVals != 0.5) trace circular arcs of central angle pi*(2*cv - 1) in 2D XY (m-352).
+TEST (serum_path_lfo_bent_segments_follow_circular_arc_x)
+{
+    auto evalAt = [] (const std::vector<ContentPoint>& pts, float x) -> double
+    {
+        for (size_t i = 1; i < pts.size(); ++i)
+        {
+            if (x <= pts[i].x)
+            {
+                const double t = (x - pts[i - 1].x) / std::max (1.0e-7f, pts[i].x - pts[i - 1].x);
+                return pts[i - 1].y + t * (pts[i].y - pts[i - 1].y);
+            }
+        }
+        return pts.back().y;
+    };
+
+    Preset p;
+    // LFO0: diagonal (0,0)->(1,1) with cv=0.15 bows upward in X (~0.803 at t=0.5).
+    p.set ("LFO0", map ({ { "pathData", map ({ { "isOpen", boolean (true) }, { "xVals", nums ({ 0, 1 }) }, { "yVals", nums ({ 0, 1 }) }, { "curveVals", nums ({ 0.15, 0.5 }) }, { "numPoints", num (2) } }) },
+                          { "plainParams", map (withText ({}, { { "kParamType", "Path" } })) } }));
+    // LFO1: diagonal (0,0)->(1,1) with cv=0.85 bows negative and clamps to 0.0 for t<=0.3.
+    p.set ("LFO1", map ({ { "pathData", map ({ { "isOpen", boolean (true) }, { "xVals", nums ({ 0, 1 }) }, { "yVals", nums ({ 0, 1 }) }, { "curveVals", nums ({ 0.85, 0.5 }) }, { "numPoints", num (2) } }) },
+                          { "plainParams", map (withText ({}, { { "kParamType", "Path" } })) } }));
+    // LFO2: closed 8-segment bent loop fits within kMaxLfoShapePoints (128).
+    p.set ("LFO2", map ({ { "pathData", map ({ { "isOpen", boolean (false) },
+                                               { "xVals", nums ({ 0.5, 0.75, 0.72, 0.625, 0.5, 0.375, 0.29, 0.25 }) },
+                                               { "yVals", nums ({ 0.0, 0.5,  0.80, 0.875, 0.65, 0.875, 0.79, 0.5 }) },
+                                               { "curveVals", nums ({ 0.41, 0.46, 0.29, 0.34, 0.30, 0.42, 0.42, 0.42 }) },
+                                               { "numPoints", num (8) } }) },
+                          { "plainParams", map (withText ({}, { { "kParamType", "Path" } })) } }));
+    const SerumImportResult r = run (p.file());
+    CHECK_EQ (r.report.unaccounted, 0);
+    CHECK_EQ (r.lfoShapes.size(), size_t { 3 });
+    CHECK_NEAR (evalAt (r.lfoShapes[0].points, 0.5f), 0.8064, 1.0e-3);
+    CHECK_NEAR (evalAt (r.lfoShapes[0].points, 0.25f), 0.4305, 1.0e-3);
+    CHECK_NEAR (evalAt (r.lfoShapes[1].points, 0.25f), 0.0, 1.0e-5);
+    CHECK_NEAR (evalAt (r.lfoShapes[1].points, 0.5f), 0.1936, 1.0e-3);
+    CHECK (r.lfoShapes[2].points.size() <= static_cast<size_t> (kMaxLfoShapePoints));
+    CHECK_NEAR (r.lfoShapes[2].points.front().y, r.lfoShapes[2].points.back().y, 1.0e-5);
+}
+
 // The LFO Smooth percent maps to a smoothing time through the knots fitted against the source (m-328); the source ignores the LFO direction.
 TEST (serum_lfo_smooth_time_follows_the_fitted_knots_and_the_direction_is_ignored)
 {

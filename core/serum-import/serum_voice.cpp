@@ -1252,24 +1252,86 @@ bool Importer::pointsFromCurve (int curve, std::vector<ContentPoint>& out, bool,
 
 bool Importer::pathShape (int path, std::vector<ContentPoint>& out)
 {
-    // A Path LFO runs along a drawn XY path with equal time per segment; its single output is the X coordinate.
+    // A Path LFO traverses its 2D XY segments at equal time per segment; each bent segment (curveVals != 0.5)
+    // is a circular arc of central angle pi * (2 * cv - 1) in XY, and the output is its X coordinate.
     out.clear();
     if (! isMap (path)) return false;
     const int xv = get (path, "xVals");
     if (xv < 0 || N (xv).type != cbor::Type::array || N (xv).count < 2) return false;
+    const int yv = get (path, "yVals"), cvNode = get (path, "curveVals");
+    const bool hasY = yv >= 0 && N (yv).type == cbor::Type::array;
+    const bool hasCv = cvNode >= 0 && N (cvNode).type == cbor::Type::array;
     const int ov = get (path, "isOpen");
     const bool open = ov >= 0 && num (ov) >= 0.5;
     const uint32_t cnt = N (xv).count;
-    const double segments = open ? static_cast<double> (cnt - 1) : static_cast<double> (cnt);
+    const size_t segCount = open ? static_cast<size_t> (cnt - 1) : static_cast<size_t> (cnt);
+    const double segments = static_cast<double> (segCount);
+
+    std::vector<double> xs (cnt), ys (cnt, 0.5), cvs (segCount, 0.5);
     for (uint32_t k = 0; k < cnt; ++k)
     {
-        ContentPoint p;
-        p.x = static_cast<float> (static_cast<double> (k) / segments);
-        p.y = static_cast<float> (clampd (d.arrayNumber (static_cast<uint32_t> (xv), k), 0.0, 1.0));
-        p.power = 0.0f; // the bends curve the path in XY; a time power of either sign fits worse than none
-        out.push_back (p);
+        xs[k] = clampd (d.arrayNumber (static_cast<uint32_t> (xv), k), 0.0, 1.0);
+        if (hasY && k < N (yv).count)
+            ys[k] = d.arrayNumber (static_cast<uint32_t> (yv), k);
     }
-    if (! open) { ContentPoint e = out.front(); e.x = 1.0f; out.push_back (e); }
+    size_t bentCount = 0;
+    for (size_t k = 0; k < segCount; ++k)
+    {
+        if (hasCv && k < N (cvNode).count)
+            cvs[k] = clampd (d.arrayNumber (static_cast<uint32_t> (cvNode), static_cast<uint32_t> (k)), 0.0, 1.0);
+        if (std::abs (cvs[k] - 0.5) > 1.0e-4)
+            ++bentCount;
+    }
+
+    size_t bentSteps = 1;
+    if (bentCount > 0)
+    {
+        const size_t straightSegs = segCount - bentCount;
+        const size_t avail = kMaxLfoShapePoints > static_cast<int> (1 + straightSegs)
+            ? static_cast<size_t> (kMaxLfoShapePoints - 1) - straightSegs : bentCount;
+        bentSteps = std::max<size_t> (1, std::min<size_t> (16, avail / bentCount));
+    }
+
+    static constexpr double kPi = 3.14159265358979323846;
+    for (size_t k = 0; k < segCount; ++k)
+    {
+        const double x0 = xs[k], y0 = ys[k];
+        const size_t next = (k + 1) % cnt;
+        const double x1 = xs[next], y1 = ys[next];
+        const double cv = cvs[k];
+        if (bentSteps <= 1 || std::abs (cv - 0.5) <= 1.0e-4)
+        {
+            ContentPoint p;
+            p.x = static_cast<float> (static_cast<double> (k) / segments);
+            p.y = static_cast<float> (x0);
+            p.power = 0.0f;
+            out.push_back (p);
+            continue;
+        }
+        const double dx = x1 - x0, dy = y1 - y0;
+        const double da = kPi * (2.0 * cv - 1.0);
+        const double alpha = 0.5 * da;
+        const double sinAlpha = std::sin (alpha);
+        const double cosAlpha = std::cos (alpha);
+        for (size_t s = 0; s < bentSteps; ++s)
+        {
+            const double u = static_cast<double> (s) / static_cast<double> (bentSteps);
+            const double phi = da * (u - 0.5);
+            const double xArc = 0.5 * (x0 + x1)
+                + 0.5 * dx * (std::sin (phi) / sinAlpha)
+                - 0.5 * dy * ((std::cos (phi) - cosAlpha) / sinAlpha);
+            ContentPoint p;
+            p.x = static_cast<float> ((static_cast<double> (k) + u) / segments);
+            p.y = static_cast<float> (clampd (xArc, 0.0, 1.0));
+            p.power = 0.0f;
+            out.push_back (p);
+        }
+    }
+    ContentPoint tail;
+    tail.x = 1.0f;
+    tail.y = static_cast<float> (open ? xs[cnt - 1] : xs[0]);
+    tail.power = 0.0f;
+    out.push_back (tail);
     return true;
 }
 
