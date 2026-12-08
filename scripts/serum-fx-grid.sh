@@ -22,7 +22,9 @@ for v in "${list[@]}"; do
     IFS='+' read -r -a vals <<< "$v"
     over=()
     for i in "${!keys[@]}"; do over+=("${keys[$i]}=${vals[$i]}"); done
-    "$root/build-dev/tools/preset-render/synthyboy_fx_replay" "$sb" "$slot" "$dry" "$f" --bpm 120 "${over[@]}" > /dev/null
+    content=()
+    [ -d "$(dirname "$sb")/content" ] && content=(--content-dir "$(dirname "$sb")/content")
+    "$root/build-dev/tools/preset-render/synthyboy_fx_replay" "$sb" "$slot" "$dry" "$f" --bpm 120 "${content[@]}" "${over[@]}" > /dev/null
     files+=("$f")
 done
 if [ "${1:-}" = "compare" ]; then
