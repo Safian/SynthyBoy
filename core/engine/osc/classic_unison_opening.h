@@ -16,7 +16,9 @@ enum class Opening : uint8_t { unknown, detached, legato, tail, legatoThenTail, 
 // A generated noise source (also a disabled one) draws from the same stream at every note start, so the draws of the later notes sit further on in it:
 // noiseGen is a note that starts on silence, noiseGenSounding one that starts while another note still sounds (polyphonic).
 enum class PrngProfile : uint8_t { standard = 0, hyperFree = 1, hyperRandomSh = 2, hyperFreePolyOverlap = 3, hyperRandomShPolyOverlap = 4, hyperFreePolyHeld = 5,
-                                   noiseGen = 6, noiseGenSounding = 7 };
+                                   noiseGen = 6, noiseGenSounding = 7,
+                                   monoLfo0 = 8 /* .. monoLfo8 = 16: a monophonic note, by the number of modulation LFOs in use */ };
+inline constexpr int kMonoLfoProfiles = 9;
 
 struct OpeningState
 {
@@ -365,9 +367,42 @@ inline bool standardDraws (PrngProfile profile, int osc, uint32_t serial, int un
     return true;
 }
 
+// Measured start draws of a monophonic note of the standard profile, Q0.16 turns, by the number of LFOs routed in the modulation matrix (each routed LFO moves the shared
+// cursor before the first note, whatever its type, amount or destination; two routes of one LFO count once). A monophonic voice draws the same values at every note, so
+// there is no serial: the right lane carries `common` (the draw of one voice, of the right voice of two, of every oscillator), the left lane `lane[oscillator]`. The
+// captures are the same isolated sine oscillators as the table above; the rows of two LFOs are the first oscillator opening of the earlier captures.
+struct MonoDraws
+{
+    uint16_t common;
+    uint16_t lane[3];
+};
+inline constexpr MonoDraws kMonoDraws[kMonoLfoProfiles] = {
+    { 3339, { 34915, 14715, 19745 } },
+    { 45680, { 51800, 31883, 62235 } },
+    { 7462, { 57555, 7755, 60950 } },
+    { 4153, { 16340, 43015, 19150 } },
+    { 23340, { 6728, 38640, 752 } },
+    { 34798, { 26300, 14855, 40262 } },
+    { 13005, { 39100, 3926, 55640 } },
+    { 41720, { 3298, 32555, 49370 } },
+    { 19225, { 27825, 13109, 52890 } },
+};
+
+/** The measured draws of one or two unison voices of a monophonic note: out[0] is rank 0 (the right lane), out[1] rank 1 (the left lane). False for another profile. */
+inline bool monoDraws (PrngProfile profile, int osc, int unison, uint16_t (&out)[2]) noexcept
+{
+    const int index = static_cast<int> (profile) - static_cast<int> (PrngProfile::monoLfo0);
+    if (index < 0 || index >= kMonoLfoProfiles || unison < 1 || unison > 2 || osc < 0 || osc > 2)
+        return false;
+    out[0] = kMonoDraws[index].common;
+    out[1] = kMonoDraws[index].lane[osc];
+    return true;
+}
+
 inline bool isStandardFamily (PrngProfile profile) noexcept
 {
-    return profile == PrngProfile::standard || profile == PrngProfile::noiseGen || profile == PrngProfile::noiseGenSounding;
+    return profile == PrngProfile::standard || profile == PrngProfile::noiseGen || profile == PrngProfile::noiseGenSounding
+           || static_cast<int> (profile) >= static_cast<int> (PrngProfile::monoLfo0);
 }
 
 inline const uint16_t* hyperOpeningDraws (PrngProfile profile, int osc, uint32_t serial, int unison) noexcept

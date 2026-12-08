@@ -435,7 +435,8 @@ public:
         lanes.seed ((noteSerial * 31u + static_cast<uint32_t> (oscillator + 1)) ^ profileShift);
         const bool hasOpening = oscillator >= 0 && oscillator < 3;
         uint16_t standardRow[2] = {};
-        const bool standardTable = classicwt::standardDraws (prngProfile, oscillator, noteSerial, count, standardRow);
+        const bool standardTable = classicwt::monoDraws (prngProfile, oscillator, count, standardRow)
+                                   || classicwt::standardDraws (prngProfile, oscillator, noteSerial, count, standardRow);
         const auto* hyperCaptured = classicwt::hyperOpeningDraws (prngProfile, oscillator, noteSerial, count);
         const bool stdFamily = classicwt::isStandardFamily (prngProfile);
         const bool cold = stdFamily && noteSerial == 0 && hasOpening;

@@ -330,6 +330,39 @@ TEST (imported_standard_profile_start_draws_come_from_the_measured_table)
     CHECK (! classicwt::isStandardFamily (PrngProfile::hyperFree));
 }
 
+// The start draws of a monophonic note by the number of routed LFOs (isolated sine, zero detune, hard-panned lanes; m-408): the same values at every note, no serial.
+TEST (imported_monophonic_start_draws_follow_the_routed_lfo_count)
+{
+    using classicwt::PrngProfile;
+    const auto profile = [] (int lfos) { return static_cast<PrngProfile> (static_cast<int> (PrngProfile::monoLfo0) + lfos); };
+    uint16_t row[2] = {};
+    CHECK (classicwt::monoDraws (profile (0), 0, 2, row));
+    CHECK_EQ (row[0], uint16_t { 3339 });
+    CHECK_EQ (row[1], uint16_t { 34915 });
+    CHECK (classicwt::monoDraws (profile (1), 0, 1, row));
+    CHECK_EQ (row[0], uint16_t { 45680 });
+    CHECK (classicwt::monoDraws (profile (2), 1, 2, row));
+    CHECK_EQ (row[0], uint16_t { 7462 });
+    CHECK_EQ (row[1], uint16_t { 7755 });
+    CHECK (classicwt::monoDraws (profile (3), 2, 2, row));
+    CHECK_EQ (row[1], uint16_t { 19150 });
+    CHECK (classicwt::monoDraws (profile (8), 2, 2, row));
+    CHECK_EQ (row[1], uint16_t { 52890 });
+    CHECK (! classicwt::monoDraws (profile (9), 0, 2, row));
+    CHECK (! classicwt::monoDraws (profile (0), 0, 3, row));
+    CHECK (! classicwt::monoDraws (PrngProfile::standard, 0, 2, row));
+    CHECK (classicwt::isStandardFamily (profile (4)));
+    // One oscillator voice starts on the right lane draw, whatever the note serial.
+    synthyboy::synth::WtOsc osc0, osc1;
+    synthyboy::synth::Rng rng;
+    osc0.startClassicPhase (0.0f, 1.0f, rng, 0, 0, 1, classicwt::Opening::unknown, profile (1));
+    osc1.startClassicPhase (0.0f, 1.0f, rng, 3, 0, 1, classicwt::Opening::unknown, profile (1));
+    uint32_t a[synthyboy::synth::WtOsc::kMaxVoices] = {}, b[synthyboy::synth::WtOsc::kMaxVoices] = {};
+    osc0.getPhases (a);
+    osc1.getPhases (b);
+    CHECK_EQ (a[0], b[0]);
+}
+
 TEST (imported_unison_restarts_with_its_legato_opening_after_silence)
 {
     using namespace synthyboy::synth;
