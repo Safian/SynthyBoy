@@ -938,6 +938,34 @@ TEST (imported_voice_filter_stereo_uses_cubic_cutoff_offsets)
     CHECK_NEAR (12.0f * std::log2 (native.cutoffHzR / native.cutoffHz), 12.0f, 0.0002f);
 }
 
+// Key switch of the imported filter, measured on a saw through MG Low 12, MG Ladder, EMS Ladder, DirtyMg and H6: below 50 percent the cutoff stays, from 50 percent it follows the note
+// one octave per octave from key 31.5 (the cutoff knob value 477 Hz sounds as 5.2 times that at key 60 and 10.4 times at key 72); the native control tracks key 60 by its percentage.
+TEST (imported_voice_filter_key_track_is_a_switch_with_origin_key_31_5)
+{
+    const FilterIdx& fi = paramIndex().filter[0];
+    std::vector<float> v (kMaxParams, 0.0f);
+    for (size_t i = 0; i < paramCount(); ++i)
+        v[i] = paramTable()[i].def;
+    v[fi.cutoff] = 477.243f;
+    v[fi.sourceDrive] = 0.0f;
+    auto read = [&] (int idx) { return v[static_cast<size_t> (idx)]; };
+    auto cutoffAt = [&] (float keyTrack, int key)
+    {
+        v[fi.keytrack] = keyTrack;
+        FilterSettings s;
+        fillFilterSettings (s, fi, read, read, false, key, 0.0f, false, nullptr);
+        return s.cutoffHz;
+    };
+    CHECK_NEAR (cutoffAt (0.0f, 72), 477.243f, 0.001f);
+    CHECK_NEAR (cutoffAt (49.0f, 72), 477.243f, 0.001f);
+    CHECK_NEAR (cutoffAt (50.0f, 60) / 477.243f, std::exp2 (28.5f / 12.0f), 0.0005f);
+    CHECK_NEAR (cutoffAt (100.0f, 72) / 477.243f, std::exp2 (40.5f / 12.0f), 0.001f);
+    CHECK_NEAR (cutoffAt (100.0f, 36) / 477.243f, std::exp2 (4.5f / 12.0f), 0.0005f);
+    v[fi.sourceDrive] = -1.0f;
+    CHECK_NEAR (cutoffAt (100.0f, 72), 477.243f * 2.0f, 0.01f);
+    CHECK_NEAR (cutoffAt (50.0f, 72), 477.243f * std::exp2 (0.5f), 0.01f);
+}
+
 TEST (filter_setup_memo_gives_the_settings_the_calls_give_for_every_kind_of_argument)
 {
     const FilterIdx& fi = paramIndex().filter[0];

@@ -151,6 +151,28 @@ TEST (engine_linear_filter_blend_sums_at_unity_with_bypassed_filters)
     CHECK (rms (equalPower) > rms (halfway) * 1.5);
 }
 
+// An imported voice lives on until the releases of envelopes 2 and 3 are done too (envelope 4 does not count); the native voice ends with the amplitude envelope.
+TEST (imported_voice_lives_until_the_releases_of_envelopes_2_and_3_are_done)
+{
+    const auto activeAfter = [] (bool classic, int env, double seconds)
+    {
+        auto e = make();
+        set (*e, "matrix.classic_transfer", classic ? 1.0f : 0.0f);
+        set (*e, "env1.release", 50.0f);
+        set (*e, "env2.release", 10.0f);
+        set (*e, "env3.release", 10.0f);
+        set (*e, "env4.release", 10.0f);
+        set (*e, ("env" + std::to_string (env) + ".release").c_str(), 400.0f);
+        renderNote (*e, 69, 1.0f, 0.3, seconds);
+        return e->activeVoices();
+    };
+    CHECK_EQ (activeAfter (true, 2, 0.5), 1);
+    CHECK_EQ (activeAfter (true, 3, 0.5), 1);
+    CHECK_EQ (activeAfter (true, 4, 0.5), 0);
+    CHECK_EQ (activeAfter (false, 2, 0.5), 0);
+    CHECK_EQ (activeAfter (true, 2, 0.9), 0);
+}
+
 TEST (imported_oscillator_level_modulation_clamps_at_full_scale)
 {
     const auto render = [] (bool classic, float depth)

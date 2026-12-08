@@ -1357,8 +1357,10 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
     }
     if (env[0].finished() || killFading)
     {
-        // the voice ends when the amplitude envelope is done (the last period still fades to zero)
-        if ((ampCur <= 0.0f && ampPrev <= 0.0f) || (killFading && killGain <= 0.0f && ampPrev <= 0.0f))
+        // the voice ends when the amplitude envelope is done (the last period still fades to zero); an imported voice also waits for the releases of envelopes 2 and 3, which keep
+        // the source voice alive and gate what the amplitude envelope does not reach (a Sample oscillator, an envelope driven level)
+        const bool otherEnvelopesDone = g.base[pi.classicMatrixTransfer] < 0.5f || (env[1].finished() && env[2].finished());
+        if ((ampCur <= 0.0f && ampPrev <= 0.0f && otherEnvelopesDone) || (killFading && killGain <= 0.0f && ampPrev <= 0.0f))
         {
             setActive (false);
             voiceZeroOutput = false;

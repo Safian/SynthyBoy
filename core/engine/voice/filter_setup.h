@@ -18,6 +18,9 @@ namespace synthyboy
 {
 namespace synth
 {
+/** Key of the imported Key switch at which the key tracked cutoff equals the cutoff knob (one octave per octave above it; measured). */
+inline constexpr float kClassicKeyTrackOriginKey = 31.5f;
+
 inline bool usesClassicMgLow12 (const FilterSettings& s, float sourceDrive, float gainLaw) noexcept
 {
     return sourceDrive >= 0.0f && gainLaw == static_cast<float> (classicFilterGainId ("MgL12"))
@@ -101,7 +104,10 @@ inline void fillFilterSettings (FilterSettings& s, const FilterIdx& fi, GetL&& P
     s.fast = fast;
     s.model = static_cast<int> (P (fi.model) + 0.5f);
     s.style = static_cast<int> (P (fi.style) + 0.5f);
-    const float ktArg = (static_cast<float> (keyNum) - 60.0f) * P (fi.keytrack) * 0.01f;
+    // The imported Key switch is on from 50 percent: the cutoff then follows the note one octave per octave from the origin key kClassicKeyTrackOriginKey (measured).
+    const bool importedKeyTrack = fi.sourceDrive >= 0 && P (fi.sourceDrive) >= 0.0f;
+    const float ktArg = importedKeyTrack ? (P (fi.keytrack) >= 50.0f ? static_cast<float> (keyNum) - kClassicKeyTrackOriginKey : 0.0f)
+                                         : (static_cast<float> (keyNum) - 60.0f) * P (fi.keytrack) * 0.01f;
     const float pan = fi.pan >= 0 ? P (fi.pan) * 0.01f : 0.0f;
     // The imported Stereo control is cubic and spans 31.579 semitones on each side.
     const bool importedStereo = pan != 0.0f && fi.sourceDrive >= 0 && P (fi.sourceDrive) >= 0.0f;

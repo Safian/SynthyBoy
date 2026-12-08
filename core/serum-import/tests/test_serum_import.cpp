@@ -2549,3 +2549,13 @@ TEST (serum_clip_player_extended_modes)
         CHECK_EQ (r.clip.notes.size(), size_t { 2 });
     }
 }
+
+// The H6 drive law: with no stored row the level of a driven H6 stayed 1.4 / 3.9 / 5.0 dB (drive 50 / 75 / 100) below the source; measured on a saw at three oscillator levels, the same for every resonance.
+TEST (serum_h6_drive_law_adds_the_measured_level)
+{
+    CHECK_NEAR (serumimport::filterDriveLevelDb ("H6", 0.0, 0.0), 0.0, 1.0e-5);
+    CHECK_NEAR (serumimport::filterDriveLevelDb ("H6", 25.0, 50.0), 0.0, 1.0e-5);
+    CHECK_NEAR (serumimport::filterDriveLevelDb ("H6", 50.0, 0.0), 1.4, 1.0e-5);
+    CHECK_NEAR (serumimport::filterDriveLevelDb ("H6", 75.0, 60.0), 3.9, 1.0e-5);
+    CHECK_NEAR (serumimport::filterDriveLevelDb ("H6", 100.0, 100.0), 5.0, 1.0e-5);
+}
