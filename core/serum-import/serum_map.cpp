@@ -427,6 +427,33 @@ double filterDriveMakeupDb (double v) noexcept
     return synth::classicFilterDrive (v).makeupDb;
 }
 
+double compressorThresholdDb (double v) noexcept
+{
+    // measured against Serum 2.1.5 (tools/ref-compare/compthr2.py, REFCOMPARE-REPORT.md section 10; the output peak minus the 2.98 dB of the master volume 1.0 of the experiment): the peak ceiling in dB of the compressor threshold 0 .. 1 (the output peak of the limiter,
+    // ratio 1e6, of a saw; the same threshold is the knee of the peak detector of the compressor). Below 0.275 the ceiling is above the peak of the test signal: the law
+    // 10.60 + 59.73 log10 (1 - t) of the table, at most +12 dB; at 1 the threshold is -120 dB.
+    static const double kT[] = { 0.275, 0.3, 0.325, 0.35, 0.375, 0.4, 0.425, 0.45, 0.475, 0.5, 0.525, 0.55, 0.575, 0.6, 0.625, 0.65, 0.675, 0.7, 0.725, 0.75, 0.775, 0.8, 0.825, 0.85, 0.875, 0.9, 0.9125, 0.925, 0.9375, 0.95, 0.96, 0.9625, 0.97, 0.975, 0.98, 0.9875, 0.99, 0.995 };
+    static const double kDb[] = { 2.33, 1.42, 0.47, -0.51, -1.53, -2.59, -3.7, -4.86, -6.07, -7.34, -8.68, -10.09, -11.57, -13.15, -14.84, -16.63, -18.56, -20.65, -22.92, -25.4, -28.15, -31.22, -34.69, -38.71, -43.46, -49.27, -52.74, -56.75, -61.49, -67.27, -73.02, -74.67, -80.33, -84.86, -90.19, -99.87, -103.26, -108.25 };
+    constexpr int n = static_cast<int> (sizeof kT / sizeof kT[0]);
+    if (v >= 1.0) return -120.0;
+    if (v <= kT[0]) return std::min (12.0, 10.60 + 59.73 * std::log10 (std::max (1.0e-6, 1.0 - std::max (0.0, v))));
+    if (v >= kT[n - 1]) return std::max (-120.0, kDb[n - 1] + (-120.0 - kDb[n - 1]) * (v - kT[n - 1]) / (1.0 - kT[n - 1]));
+    int i = 0;
+    while (i + 2 < n && v > kT[i + 1]) ++i;
+    return kDb[i] + (kDb[i + 1] - kDb[i]) * (v - kT[i]) / (kT[i + 1] - kT[i]);
+}
+
+double singleBandThresholdShiftDb (double knob) noexcept
+{
+    // the finite-ratio single-band compressor of Serum 2.1.5 reduces the saw less than the limiter ceiling of the table says: measured on a sustained saw at ratio 8 (round 11, the cmpk sweep of
+    // knob 0.3 .. 0.9), the peak compressor of the engine needed its threshold raised by this much to give the same reduction (zero where the knob has no reduction and where the engine saturates)
+    static const double kKnob[] = { 0.30, 0.35, 0.40, 0.45, 0.50, 0.55, 0.60, 0.65, 0.70, 0.75, 0.80, 0.85 };
+    static const double kShift[] = { 0.0, 1.0, 1.65, 2.05, 2.47, 3.03, 3.5, 3.85, 4.0, 3.6, 1.4, 0.0 };
+    constexpr int n = static_cast<int> (sizeof kKnob / sizeof kKnob[0]);
+    if (knob <= kKnob[0] || knob >= kKnob[n - 1]) return 0.0;
+    return interp (kKnob, kShift, n, knob);
+}
+
 double convert (const Rule& r, double v) noexcept
 {
     switch (r.conv)
@@ -438,21 +465,7 @@ double convert (const Rule& r, double v) noexcept
         case Conv::curveAttack: return envCurveOurs (true, v);
         case Conv::curveDecay: return envCurveOurs (false, v);
         case Conv::sizeLog: return std::max (0.0, std::min (100.0, 50.0 + 50.0 * std::log10 (std::max (1.0e-6, v) / 100.0)));
-        case Conv::compThresh:
-        {
-            // measured against Serum 2.1.5 (tools/ref-compare/compthr2.py, REFCOMPARE-REPORT.md section 10; the output peak minus the 2.98 dB of the master volume 1.0 of the experiment): the peak ceiling in dB of the compressor threshold 0 .. 1 (the output peak of the limiter,
-            // ratio 1e6, of a saw; the same threshold is the knee of the peak detector of the compressor). Below 0.275 the ceiling is above the peak of the test signal: the law
-            // 10.60 + 59.73 log10 (1 - t) of the table, at most +12 dB; at 1 the threshold is -120 dB.
-            static const double kT[] = { 0.275, 0.3, 0.325, 0.35, 0.375, 0.4, 0.425, 0.45, 0.475, 0.5, 0.525, 0.55, 0.575, 0.6, 0.625, 0.65, 0.675, 0.7, 0.725, 0.75, 0.775, 0.8, 0.825, 0.85, 0.875, 0.9, 0.9125, 0.925, 0.9375, 0.95, 0.96, 0.9625, 0.97, 0.975, 0.98, 0.9875, 0.99, 0.995 };
-            static const double kDb[] = { 2.33, 1.42, 0.47, -0.51, -1.53, -2.59, -3.7, -4.86, -6.07, -7.34, -8.68, -10.09, -11.57, -13.15, -14.84, -16.63, -18.56, -20.65, -22.92, -25.4, -28.15, -31.22, -34.69, -38.71, -43.46, -49.27, -52.74, -56.75, -61.49, -67.27, -73.02, -74.67, -80.33, -84.86, -90.19, -99.87, -103.26, -108.25 };
-            constexpr int n = static_cast<int> (sizeof kT / sizeof kT[0]);
-            if (v >= 1.0) return -120.0;
-            if (v <= kT[0]) return std::min (12.0, 10.60 + 59.73 * std::log10 (std::max (1.0e-6, 1.0 - std::max (0.0, v))));
-            if (v >= kT[n - 1]) return std::max (-120.0, kDb[n - 1] + (-120.0 - kDb[n - 1]) * (v - kT[n - 1]) / (1.0 - kT[n - 1]));
-            int i = 0;
-            while (i + 2 < n && v > kT[i + 1]) ++i;
-            return kDb[i] + (kDb[i + 1] - kDb[i]) * (v - kT[i]) / (kT[i + 1] - kT[i]);
-        }
+        case Conv::compThresh: return compressorThresholdDb (v);
         case Conv::detuneLaw: return 100.0 * std::pow (std::max (0.0, v), 1.25);
         case Conv::cubicPercent: { const double x = v / 100.0; return 100.0 * x * x * x; }
         case Conv::noteHz: return 440.0 * std::pow (2.0, (synth::kClassicFilterCutoffSpan * v - 69.0 + r.b) / 12.0);   // b = offset in semitones

@@ -890,6 +890,15 @@ void Importer::fxEntry (int rack, int index, int node, const std::string& path)
         put ("compressor.limit", classicLimiter ? 1 : 2, nullptr);   // in the multiband mode the ratio at the limit detent is the ceiling of the band ratios
         if (classicLimiter)
             store ("compressor.classic_limit", 1, nullptr);
+        else if (fileOrZero ("kParamMultiband") < 0.5)
+        {
+            // a finite-ratio single band: the threshold knob puts the peak compressor of the engine where the source reduces the same (singleBandThresholdShiftDb); the file's default is 0.5
+            const int tn = find ("kParamThresh");
+            const double knob = std::clamp (tn >= 0 && isNumber (tn) ? num (tn) : 0.5, 0.0, 1.0);
+            const double db = std::min (12.0, compressorThresholdDb (knob) + singleBandThresholdShiftDb (knob));
+            for (const char* band : { "low", "mid", "high" })
+                put (std::string ("compressor.") + band + ".upper_threshold", db, nullptr);
+        }
     }
     if (type == kFxTypeEq)
     {

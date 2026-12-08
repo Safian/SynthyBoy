@@ -86,6 +86,12 @@ bool fxMixRemap (int fxType, double serumWet, double wetGainDb, double& oursWet,
 double envCurveOurs (bool attack, double v) noexcept;
 
 /** Value of `rule` applied to the number `v`. */
+/** Peak ceiling in dB of the source compressor threshold knob 0 .. 1 (the limiter law). */
+double compressorThresholdDb (double knob) noexcept;
+
+/** What the peak compressor of the engine needs added to that threshold for a finite-ratio single-band source compressor (dB). */
+double singleBandThresholdShiftDb (double knob) noexcept;
+
 double convert (const Rule& rule, double v) noexcept;
 
 extern const EnumTable kGrainWindowEnum, kSpawnPatternEnum, kYAxisEnum, kWarpEnum, kOscTypeEnum, kLoopEnum, kUnisonStackEnum, kDetuneModeEnum, kPhaseMemoryEnum, kSubShapeEnum, kNoiseTypeEnum, kFilterRoutingEnum,
