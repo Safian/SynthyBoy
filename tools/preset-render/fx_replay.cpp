@@ -17,7 +17,10 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <sstream>
 #include <thread>
+#include <utility>
+#include <vector>
 
 using namespace synthyboy;
 
@@ -25,7 +28,7 @@ int main (int argc, char** argv)
 {
     if (argc < 5)
     {
-        std::fprintf (stderr, "usage: synthyboy_fx_replay PRESET SLOT_0_TO_16 INPUT.wav OUTPUT.wav [--bpm BPM] [--content-dir DIR] [module.key=plain_value ...]\n");
+        std::fprintf (stderr, "usage: synthyboy_fx_replay PRESET SLOT_0_TO_16 INPUT.wav OUTPUT.wav [--bpm BPM] [--content-dir DIR] [--script module.key=FILE ...] [module.key=plain_value ...]\n");
         return 2;
     }
     const std::string slotText = argv[2];
@@ -66,6 +69,9 @@ int main (int argc, char** argv)
     }
     const auto& desc = fxTypeDescriptor (type);
 
+    // --script KEY=FILE: the plain value of a module key over time, one "seconds value" pair per line (linear between the lines, held outside), applied once per control period
+    struct Script { int key; std::vector<std::pair<double, double>> points; };
+    std::vector<Script> scripts;
     synth::FxFrame frame;
     std::string contentDir = (std::filesystem::path (argv[1]).parent_path() / "content").string();
     for (int i = 5; i < argc; ++i)
@@ -73,11 +79,30 @@ int main (int argc, char** argv)
         const std::string field = argv[i];
         const bool tempo = field == "--bpm";
         const bool cdir = field == "--content-dir";
+        const bool scr = field == "--script";
         const size_t eq = field.find ('=');
         if (cdir)
         {
             if (++i == argc) return 2;
             contentDir = argv[i];
+            continue;
+        }
+        if (scr)
+        {
+            if (++i == argc) return 2;
+            const std::string spec = argv[i];
+            const size_t at = spec.find ('=');
+            if (at == std::string::npos) return 2;
+            const auto* param = findParamByKey (spec.substr (0, at).c_str());
+            if (!param) return 2;
+            const int key = findParamIndex (param->id);
+            if (std::find (desc.source, desc.source + desc.count, key) == desc.source + desc.count) return 2;
+            std::ifstream file (spec.substr (at + 1));
+            Script s { key, {} };
+            double t = 0.0, v = 0.0;
+            while (file >> t >> v) s.points.emplace_back (t, constrainValue (*param, static_cast<float> (v)));
+            if (s.points.empty()) return 2;
+            scripts.push_back (std::move (s));
             continue;
         }
         if ((tempo && ++i == argc) || (!tempo && eq == std::string::npos)) return 2;
@@ -135,6 +160,21 @@ int main (int argc, char** argv)
     {
         const int n = std::min (period, audio.totalFrames - pos);
         for (int i = 0; i < n; ++i) { l[i] = audio.samples[2 * (pos + i)] / master; r[i] = audio.samples[2 * (pos + i) + 1] / master; }
+        if (!scripts.empty())
+        {
+            const double now = static_cast<double> (pos) / audio.sampleRate;
+            for (const auto& s : scripts)
+            {
+                const auto& p = s.points;
+                double v = p.front().second;
+                if (now >= p.back().first) v = p.back().second;
+                else if (now > p.front().first)
+                    for (size_t k = 1; k < p.size(); ++k)
+                        if (now <= p[k].first) { const double u = (now - p[k - 1].first) / std::max (1e-9, p[k].first - p[k - 1].first); v = p[k - 1].second + u * (p[k].second - p[k - 1].second); break; }
+                values.plain[s.key] = static_cast<float> (v);
+            }
+            effect->update (frame, values.plain, nullptr);
+        }
         effect->process (l, r, n, 0, period);
         for (int i = 0; i < n; ++i) { audio.samples[2 * (pos + i)] = l[i] * master; audio.samples[2 * (pos + i) + 1] = r[i] * master; }
     }
