@@ -511,3 +511,30 @@ TEST (serum_fx_report_marks_a_route_to_a_disabled_fx_unit_as_inactive)
     for (const auto impact : enabled) CHECK (impact != SerumLossImpact::inactive);
     for (const auto impact : otherUnit) CHECK (impact != SerumLossImpact::inactive);
 }
+
+// Convolution level by impulse file (m-382): the library file L90 Hall - DeepBlue is 1.44 dB louder in the source than the peak normalised law, Woody 0.10 dB quieter, an unknown file follows the plain law.
+TEST (serum_fx_convolve_ir_gain_carries_the_measured_level_offset_of_the_library_file)
+{
+    MemResolver res;
+    std::vector<float> ir (4410, 0.0f);
+    ir[0] = 1.0f;
+    res.files["Impulses/L90 Hall - DeepBlue.flac"] = wavFloat (ir);
+    res.files["Impulses/Woody.flac"] = wavFloat (ir);
+    res.files["Impulses/Other.flac"] = wavFloat (ir);
+    const struct { const char* file; double offset; } cases[] = { { "L90 Hall - DeepBlue.flac", 1.44 }, { "Woody.flac", -0.10 }, { "Other.flac", 0.0 } };
+    for (const auto& c : cases)
+    {
+        const auto conv = map ({
+            { "type", num (9.0) },
+            { "FXConv", map ({
+                { "relativePathToIR", text (c.file) }, { "numChannels", num (1) }, { "numFrames", num (4410) },
+                { "plainParams", map ({ { "kParamEnable", num (1.0) }, { "kParamIpTrim", num (-14.37) }, { "kParamWet", num (8.92) } }) }
+            }) }
+        });
+        Preset p;
+        p.set ("FXRack0", map ({ { "FX", arr ({ conv }) } }));
+        const auto r = run (p.file ("ConvOffset"), &res);
+        CHECK_EQ (r.status, ImportStatus::ok);
+        CHECK_NEAR (value (r, "convolve.ir_gain"), -14.37 + 0.40 + c.offset, 0.02);
+    }
+}
