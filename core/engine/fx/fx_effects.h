@@ -50,8 +50,8 @@ struct LoopBand
         static constexpr float widths[] = { 1.9f, 3.0f, 4.587f, 6.0f, 8.25f };
         static constexpr float radii[] = { 0.87f, 2.23f, 3.6f, 4.95f, 7.2f };
         static constexpr float narrowWidths[] = { 0.5f, 1.0f, 1.9f };
-        static constexpr float narrowQ[] = { 1.28f, 0.93f, 0.42f };
-        static constexpr float narrowExtraDb[] = { 0.8f, 0.8f, 0.7f }; // the narrow band passes of the source peak above the wide ones
+        static constexpr float narrowQ[] = { 1.10f, 0.80f, 0.36f };
+        static constexpr float narrowExtraDb[] = { 0.0f, 0.0f, 0.0f }; // unit peak: the first echo peak of the source is the flat echo gain
         const float centre = freqHz * 1.06f;
         const float w = std::clamp (bwOctaves, 0.5f, 8.25f);
         if (w <= 1.9f)

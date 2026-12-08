@@ -2817,9 +2817,9 @@ TEST (fx_imported_delay_first_echo_follows_the_measured_band)
             eout += static_cast<double> (l[i + static_cast<int> (kSr * 0.2)]) * l[i + static_cast<int> (kSr * 0.2)];
         }
         const double gainDb = 10.0 * std::log10 (eout / ein);
-        if (std::fabs (gainDb - probe.wantDb) > 1.5)
+        if (std::getenv ("SB_VERBOSE") != nullptr || std::fabs (gainDb - probe.wantDb) > 0.8)
             std::printf ("    bw %.3f at %.0f Hz: %.2f dB, want %.2f dB\n", probe.bwKnob, probe.hz, gainDb, probe.wantDb);
-        CHECK_NEAR (gainDb, probe.wantDb, 1.5);
+        CHECK_NEAR (gainDb, probe.wantDb, 0.8);
     }
 }
 
