@@ -2,7 +2,7 @@
 # SynthyBoy - table of the decay of the tail after the last note of probe captures, source against ours.
 # Copyright (C) 2026 Safian Szabolcs
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Usage: serum-tail-table.py DIR [--ref-sub ref] [--ours-sub rep-high] [--release S] [--match REGEX] [--drops 10,20,30]
+"""Usage: serum-tail-table.py DIR [--ref-sub ref] [--ours-sub rep-high] [--release S] [--match REGEX] [--drops 10,20,30] [--band LO,HI]
 
 For every NAME.wav that exists in DIR/<ref-sub> and DIR/<ours-sub> (the layout of scripts/serum-fx-probe.py rescore) the level of the tail
 (mean of the two channels, 50 ms energy windows, dB) is taken at the last note-off (--release, default 2.2 s) and the time it takes the
@@ -60,9 +60,15 @@ def main():
     ap.add_argument("--release", type=float, default=2.2)
     ap.add_argument("--match", default=".*")
     ap.add_argument("--drops", default="10,20,30")
+    ap.add_argument("--band", help="LO,HI Hz band-pass applied to both captures before the envelope")
     args = ap.parse_args()
     root = Path(args.dir)
     drops = [float(x) for x in args.drops.split(",")]
+    sos = None
+    if args.band:
+        from scipy.signal import butter
+        lo, hi = [float(v) for v in args.band.split(",")]
+        sos = (lo, hi, butter)
     names = sorted(p.stem for p in (root / args.ref_sub).glob("*.wav") if re.search(args.match, p.stem) and (root / args.ours_sub / p.name).is_file())
     if not names:
         print("no probe in both directories", file=sys.stderr)
@@ -71,7 +77,11 @@ def main():
     for name in names:
         rate, ref = load(root / args.ref_sub / f"{name}.wav")
         _, ours = load(root / args.ours_sub / f"{name}.wav")
-        _, step = None, None
+        if sos is not None:
+            from scipy.signal import sosfilt
+            filt = sos[2](4, [sos[0], sos[1]], btype="bandpass", fs=rate, output="sos")
+            ref = sosfilt(filt, ref, axis=0)
+            ours = sosfilt(filt, ours, axis=0)
         er, win = envelope_db(ref, rate)
         eo, _ = envelope_db(ours, rate)
         _, fr = fall_times(er, win, args.release, drops)
