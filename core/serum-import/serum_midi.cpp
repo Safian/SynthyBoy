@@ -123,4 +123,63 @@ void Importer::exportMidiClips()
         R.midiClips.push_back ({ slot, makeMidi (events, lastTick) });
     });
 }
+/** The clip player of the source plays the notes of the selected clip (kParamSpanKeyboardClip) when a key goes down, transposed by the distance of the key from C3 (48), at the
+    velocity of the clip notes, until the key is up; the last key held plays and the one before returns when it is released (m-319). Only that measured configuration is imported:
+    a static clip of simultaneous notes (all at time 0, at most 16), a Static / Mono clip and no arpeggiator. Anything else stays reported as not modelled. */
+void Importer::clipPlayer()
+{
+    const int plain = get (get (0, "ClipPlayer0"), "plainParams");
+    if (! isMap (plain)) return;
+    const int enabled = get (plain, "kParamEnabled");
+    if (! isNumber (enabled) || num (enabled) < 0.5) return;
+    bool measured = true;
+    forMap (plain, [&] (const std::string& name, int, int)
+    {
+        if (name != "kParamEnabled" && name != "kParamSpanKeyboardClip" && name != "kParamMetronomeEnabled") measured = false;
+    });
+    const int arp = get (get (get (0, "Arp0"), "plainParams"), "kParamEnabled");
+    if (isNumber (arp) && num (arp) >= 0.5) measured = false;
+    const int select = get (plain, "kParamSpanKeyboardClip");
+    const int slot = select >= 0 ? static_cast<int> (num (select)) : 0;
+    const int clipNode = get (0, ("MidiClip" + std::to_string (slot)).c_str());
+    const int modes = get (clipNode, "plainParams");
+    const int playback = get (modes, "kParamPlaybackMode"), span = get (modes, "kParamSpanKeyboardMode");
+    if (! isMap (modes) || ! isText (playback) || str (playback) != "Static" || ! isText (span) || str (span) != "Mono") measured = false;
+    forMap (modes, [&] (const std::string& name, int, int) { if (name != "kParamPlaybackMode" && name != "kParamSpanKeyboardMode") measured = false; });
+    const int notes = get (get (clipNode, "clip"), "notes");
+    if (! measured || notes < 0 || N (notes).type != cbor::Type::array || N (notes).floatArray || N (notes).count < 1 || N (notes).count > 16) return;
+    struct ClipNote { int key, velocity; };
+    std::vector<ClipNote> list;
+    for (uint32_t i = 0; i < N (notes).count; ++i)
+    {
+        const int note = static_cast<int> (d.kids[N (notes).first + i]);
+        const int stamp = get (note, "timeStamp"), key = get (note, "noteNum"), attrs = get (note, "attributes");
+        if (! isNumber (stamp) || num (stamp) != 0.0 || ! isNumber (key) || num (key) < 0 || num (key) > 127 || num (key) != std::floor (num (key)) ||
+            attrs < 0 || N (attrs).type != cbor::Type::array || N (attrs).count == 0) return;
+        const double vel = d.arrayNumber (static_cast<uint32_t> (attrs), 0);
+        if (! (vel > 0.0 && vel <= 1.0)) return;
+        list.push_back ({ static_cast<int> (num (key)), static_cast<int> (std::max (1L, std::lround (vel * 127.0))) });
+    }
+    store ("clip.on", 1);
+    store ("clip.root", 60);
+    store ("clip.count", static_cast<double> (list.size()));
+    for (size_t i = 0; i < list.size(); ++i)
+    {
+        store (keyOf ("clip.n#.note", static_cast<int> (i) + 1), list[i].key);
+        store (keyOf ("clip.n#.velocity", static_cast<int> (i) + 1), list[i].velocity);
+    }
+    entry (ItemKind::imported, Reason::exact, "clip", "ClipPlayer0/plainParams/kParamEnabled", "1", "clip.on", "1", "key_clip_player");
+    consume (enabled);
+    if (select >= 0)
+    {
+        entry (ItemKind::imported, Reason::exact, "clip", "ClipPlayer0/plainParams/kParamSpanKeyboardClip", fmt (num (select)), "clip.count", fmt (static_cast<double> (list.size())), "key_clip_player_notes");
+        consume (select);
+    }
+    const int metronome = get (plain, "kParamMetronomeEnabled");
+    if (metronome >= 0)
+    {
+        entry (ItemKind::ignored, Reason::exact, "clip", "ClipPlayer0/plainParams/kParamMetronomeEnabled", "", "", "", "interface_state");
+        consume (metronome);
+    }
+}
 } // namespace synthyboy::serumimport

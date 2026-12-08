@@ -517,6 +517,7 @@ void Importer::runPreset()
     adjustVoiceModSlots();
     curves();
     midiMapSection (get (0, "midiMap"), "midiMap");
+    clipPlayer();
     exportMidiClips();
     unmappedTopLevel();
 }

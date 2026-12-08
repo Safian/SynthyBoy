@@ -760,6 +760,7 @@ void SynthEngine::applyPresetBoundary() noexcept
         v->reset();   // kill () keeps the last bus levels a new note on the voice would declick from
     }
     noteCounter = 0;
+    numClipHeld = numClipPlaying = 0;
     classicOpening = {};
     voiceCtlCounter = 0;
     lastNoteSemis = 60.0f;
@@ -1388,6 +1389,7 @@ void SynthEngine::reset()
     }
     sustainPendingMask = 0;
     noteCounter = 0;
+    numClipHeld = numClipPlaying = 0;
     classicOpening = {};
     voiceCtlCounter = 0;
     spectralScratch->start.reset();
@@ -1858,6 +1860,79 @@ void SynthEngine::noteOn (const Event& e) noexcept
     startNote (n, false, nullptr);
 }
 
+bool SynthEngine::clipActive() const noexcept
+{
+    const ClipIdx& c = paramIndex().clip;
+    return base[static_cast<size_t> (c.on)] >= 0.5f && base[static_cast<size_t> (c.count)] >= 0.5f;
+}
+
+void SynthEngine::clipStop (int channel) noexcept
+{
+    for (int i = 0; i < numClipPlaying; ++i)
+    {
+        Event off;
+        off.type = Event::NoteOff;
+        off.channel = static_cast<int16_t> (channel);
+        off.key = static_cast<int16_t> (clipPlaying[i]);
+        noteOff (off);
+    }
+    numClipPlaying = 0;
+}
+
+/** The notes of the clip at the key of the event: the clip note plus the distance of the key from the root key, at the velocity of the clip note. */
+void SynthEngine::clipStart (const Event& e) noexcept
+{
+    const ClipIdx& c = paramIndex().clip;
+    clipStop (clipPlayChannel);
+    clipPlayChannel = e.channel;
+    const int count = std::clamp (static_cast<int> (base[static_cast<size_t> (c.count)] + 0.5f), 0, 16);
+    const int shift = e.key - static_cast<int> (base[static_cast<size_t> (c.root)] + 0.5f);
+    for (int i = 0; i < count; ++i)
+    {
+        Event on = e;
+        on.key = static_cast<int16_t> (std::clamp (static_cast<int> (base[static_cast<size_t> (c.note[i])] + 0.5f) + shift, 0, 127));
+        on.value = std::clamp (base[static_cast<size_t> (c.velocity[i])], 1.0f, 127.0f) / 127.0f;
+        on.noteId = -1;
+        noteOn (on);
+        clipPlaying[numClipPlaying++] = on.key;
+    }
+}
+
+void SynthEngine::clipKeyOn (const Event& e) noexcept
+{
+    int out = 0;
+    for (int i = 0; i < numClipHeld; ++i)
+        if (! (clipHeld[i].on.key == e.key && clipHeld[i].on.channel == e.channel))
+            clipHeld[out++] = clipHeld[i];
+    numClipHeld = out;
+    if (numClipHeld < 64)
+        clipHeld[numClipHeld++].on = e;
+    clipStart (e);
+}
+
+void SynthEngine::clipKeyOff (const Event& e) noexcept
+{
+    int found = -1;
+    for (int i = 0; i < numClipHeld; ++i)
+        if (clipHeld[i].on.key == e.key && clipHeld[i].on.channel == e.channel)
+            found = i;
+    if (found < 0)
+    {
+        if (! clipActive() && numClipHeld == 0)
+            clipStop (clipPlayChannel);
+        return;
+    }
+    const bool top = found == numClipHeld - 1;
+    for (int i = found; i + 1 < numClipHeld; ++i)
+        clipHeld[i] = clipHeld[i + 1];
+    --numClipHeld;
+    if (! top)
+        return;
+    clipStop (clipPlayChannel);
+    if (numClipHeld > 0 && clipActive())
+        clipStart (clipHeld[numClipHeld - 1].on);
+}
+
 void SynthEngine::noteOff (const Event& e) noexcept
 {
     const int channel = std::clamp<int> (e.channel, 0, numChannels - 1);
@@ -1976,10 +2051,16 @@ void SynthEngine::handleEvent (const Event& e) noexcept
     switch (e.type)
     {
         case Event::NoteOn:
-            noteOn (e);
+            if (clipActive())
+                clipKeyOn (e);
+            else
+                noteOn (e);
             break;
         case Event::NoteOff:
-            noteOff (e);
+            if (clipActive() || numClipHeld > 0 || numClipPlaying > 0)
+                clipKeyOff (e);
+            else
+                noteOff (e);
             break;
         case Event::PitchBend:
         {
@@ -2019,6 +2100,7 @@ void SynthEngine::handleEvent (const Event& e) noexcept
                     std::fill (std::begin (sustainDown), std::end (sustainDown), false);
                 sustainPendingMask = 0;
                 numPressed = 0;
+                numClipHeld = numClipPlaying = 0;
             }
             else
             {

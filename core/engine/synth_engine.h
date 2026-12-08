@@ -180,6 +180,12 @@ private:
     void handleEvent (const Event& e) noexcept;
     void noteOn (const Event& e) noexcept;
     void noteOff (const Event& e) noexcept;
+    // the key clip player (params clip.*): a key plays the notes of one clip transposed to it; the last key held plays, the one before returns when it is released
+    bool clipActive() const noexcept;
+    void clipKeyOn (const Event& e) noexcept;
+    void clipKeyOff (const Event& e) noexcept;
+    void clipStart (const Event& e) noexcept;
+    void clipStop (int channel) noexcept;
     void setSustain (int channel, bool down) noexcept;
     struct Pressed { int playedKey = 0, key = 0, channel = 0; float velocity = 0.0f; int32_t noteId = -1; uint32_t order = 0; };
     void startNote (const Pressed& n, bool fromRecall, const Voice* releasing) noexcept;
@@ -280,6 +286,10 @@ private:
     std::vector<std::unique_ptr<Voice>> voices;
     float heldSrc[kNumSourceIds] = {};   // the source values of the voice the global modulation read last
     bool heldSrcValid = false;
+    struct ClipHeld { Event on; };
+    ClipHeld clipHeld[64];
+    int numClipHeld = 0;
+    int clipPlaying[16] = {}, numClipPlaying = 0, clipPlayChannel = 0;
     uint64_t sustainPendingMask = 0;
     std::vector<float> base;       // snapshot of all parameters for the block
     // The audio thread rebuilds the parameter snapshot, matrix and tuning table when the parameter or content generation changes.

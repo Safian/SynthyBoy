@@ -90,6 +90,12 @@ ParamIndex build()
     p.filterRouting = find ("filter.routing");
     p.filterLinearBlend = find ("filter.linear_blend");
     p.classicMatrixTransfer = find ("matrix.classic_transfer");
+    p.clip = { find ("clip.on"), find ("clip.root"), find ("clip.count"), {}, {} };
+    for (int n = 1; n <= 16; ++n)
+    {
+        p.clip.note[n - 1] = find ("clip.n%d.note", n);
+        p.clip.velocity[n - 1] = find ("clip.n%d.velocity", n);
+    }
     p.classicSub = find ("osc4.classic_sub");
     p.classicWarpTransfer = find ("warp.classic_transfer");
     p.classicCutoffDepth = find ("filter.classic_cutoff_depth");

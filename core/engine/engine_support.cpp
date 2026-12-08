@@ -58,6 +58,8 @@ bool implementedKey (const std::string& k)
                                "pitch_coarse", "pitch_track", "pitch_bend_track", "type", "pitch_mode", "ratio_src", "smooth_interp", "remap.on", "remap.slot", "remap.rise", "remap.fall", "filter_blend", "bus1_send", "bus2_send",
                                "fixed_pitch", "transpose_snap", "phase_legato", "phase_memory", "lowest_only" });
     }
+    if (head == "clip")
+        return true; // the key clip player, read by SynthEngine::handleEvent
     if (head == "matrix")
         return rest == "classic_transfer";
     if (head == "warp")

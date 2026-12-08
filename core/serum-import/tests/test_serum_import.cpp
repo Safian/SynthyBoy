@@ -2333,3 +2333,41 @@ TEST (serum_env1_curve_and_lfo_beatsync_delay)
     }
 }
 
+
+TEST (serum_clip_player_imports_the_selected_static_clip_as_key_clip_notes)
+{
+    const auto clipNote = [] (int key, double velocity, double at)
+    { return map ({ { "timeStamp", num (at) }, { "length", num (0.25) }, { "noteNum", num (key) }, { "channel", num (0) }, { "attributes", nums ({ velocity, 1.0, 0.0, 0.5 }) } }); };
+    const auto clip = [&] (std::vector<Bytes> notes, bool measuredModes)
+    {
+        Map m { { "clip", map ({ { "notes", arr (notes) }, { "regionEndBeats", num (1) } }) } };
+        m.push_back ({ "plainParams", measuredModes ? map (withText ({}, { { "kParamPlaybackMode", "Static" }, { "kParamSpanKeyboardMode", "Mono" } })) : dflt() });
+        return map (m);
+    };
+    const auto build = [&] (double enabled, bool measuredModes, double at, bool arp)
+    {
+        Preset p;
+        p.set ("ClipPlayer0", map ({ { "plainParams", plain ({ { "kParamEnabled", enabled }, { "kParamSpanKeyboardClip", 1 } }) } }));
+        p.set ("MidiClip0", clip ({ clipNote (30, 0.5, 0) }, true));
+        p.set ("MidiClip1", clip ({ clipNote (52, 0.787401556968689, 0), clipNote (59, 0.787401556968689, 0), clipNote (64, 0.5, at) }, measuredModes));
+        if (arp) p.set ("Arp0", map ({ { "plainParams", plain ({ { "kParamEnabled", 1 } }) } }));
+        return run (p.file());
+    };
+    const SerumImportResult r = build (1, true, 0.0, false);
+    CHECK (r.status == ImportStatus::ok);
+    CHECK_EQ (r.report.unaccounted, 0);
+    CHECK_EQ (norm (r, "clip.on"), 1.0f);
+    CHECK_EQ (norm (r, "clip.root"), 60.0f);
+    CHECK_EQ (norm (r, "clip.count"), 3.0f);
+    CHECK_EQ (norm (r, "clip.n1.note"), 52.0f);
+    CHECK_EQ (norm (r, "clip.n2.note"), 59.0f);
+    CHECK_EQ (norm (r, "clip.n3.note"), 64.0f);
+    CHECK_EQ (norm (r, "clip.n1.velocity"), 100.0f);
+    CHECK_EQ (norm (r, "clip.n3.velocity"), 64.0f);
+    // what the measurements do not cover is not imported, and stays reported: a disabled player, other clip modes, a note after the start, an arpeggiator
+    for (const SerumImportResult& other : { build (0, true, 0.0, false), build (1, false, 0.0, false), build (1, true, 0.5, false), build (1, true, 0.0, true) })
+    {
+        CHECK_EQ (other.report.unaccounted, 0);
+        CHECK_EQ (norm (other, "clip.on"), 0.0f);
+    }
+}

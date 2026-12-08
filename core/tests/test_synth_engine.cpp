@@ -1328,3 +1328,80 @@ TEST (engine_pz_svf_filter_curves_audible_and_flat_regression)
     CHECK (beforeRms > 1.0e-3);
     CHECK (afterRms < beforeRms * 0.25);
 }
+
+namespace
+{
+/** Renders `seconds` with the events at their absolute times (seconds, key, on / off). */
+struct TimedKey { double at; int key; bool on; };
+
+Out renderKeys (IEngine& e, const std::vector<TimedKey>& keys, double seconds, double velocity = 100.0 / 127.0)
+{
+    const size_t total = static_cast<size_t> (seconds * 48000.0);
+    Out o;
+    o.l.assign (total, 0.0f);
+    o.r.assign (total, 0.0f);
+    for (size_t pos = 0; pos < total; pos += 256)
+    {
+        const size_t n = std::min<size_t> (256, total - pos);
+        std::vector<Event> ev;
+        for (const auto& k : keys)
+        {
+            const size_t at = static_cast<size_t> (k.at * 48000.0);
+            if (at >= pos && at < pos + n)
+                ev.push_back (k.on ? sbtest::noteOn (static_cast<int> (at - pos), k.key, static_cast<float> (velocity)) : sbtest::noteOff (static_cast<int> (at - pos), k.key));
+        }
+        e.process (ev.data(), static_cast<int> (ev.size()), o.l.data() + pos, o.r.data() + pos, static_cast<int> (n));
+    }
+    return o;
+}
+
+void setClip (IEngine& e, int root, std::initializer_list<int> notes)
+{
+    set (e, "clip.on", 1.0f);
+    set (e, "clip.root", static_cast<float> (root));
+    set (e, "clip.count", static_cast<float> (notes.size()));
+    int i = 1;
+    for (int n : notes)
+    {
+        set (e, (std::string ("clip.n") + std::to_string (i) + ".note").c_str(), static_cast<float> (n));
+        set (e, (std::string ("clip.n") + std::to_string (i) + ".velocity").c_str(), 100.0f);
+        ++i;
+    }
+}
+} // namespace
+
+TEST (key_clip_player_plays_the_clip_notes_transposed_to_the_key)
+{
+    // key 55 is 7 semitones above the root 48: the clip notes 60, 64, 67 sound as the keys 67, 71, 74, at the velocity of the clip notes
+    auto clip = make();
+    setClip (*clip, 48, { 60, 64, 67 });
+    const auto played = renderKeys (*clip, { { 0.0, 55, true }, { 0.3, 55, false } }, 0.5, 0.2);
+    auto plain = make();
+    const auto expected = renderKeys (*plain, { { 0.0, 67, true }, { 0.0, 71, true }, { 0.0, 74, true }, { 0.3, 67, false }, { 0.3, 71, false }, { 0.3, 74, false } }, 0.5);
+    CHECK (rmsOf (expected.l, 2400, 12000) > 0.001);
+    for (size_t i = 0; i < expected.l.size(); i += 97)
+        CHECK_NEAR (played.l[i], expected.l[i], 1.0e-5);
+    // the same clip off: the key plays itself, at the played velocity
+    auto off = make();
+    setClip (*off, 48, { 60, 64, 67 });
+    set (*off, "clip.on", 0.0f);
+    const auto direct = renderKeys (*off, { { 0.0, 55, true }, { 0.3, 55, false } }, 0.5);
+    CHECK (std::fabs (rmsOf (direct.l, 2400, 12000) - rmsOf (played.l, 2400, 12000)) > 1.0e-4);
+}
+
+TEST (key_clip_player_follows_the_last_key_and_returns_to_the_held_one)
+{
+    auto clip = make();
+    setClip (*clip, 48, { 60, 64 });
+    // 48 held 0 .. 1.0 s, 55 held 0.3 .. 0.6 s: the chord of 55 replaces the one of 48 and the chord of 48 comes back at 0.6 s
+    const auto played = renderKeys (*clip, { { 0.0, 48, true }, { 0.3, 55, true }, { 0.6, 55, false }, { 1.0, 48, false } }, 1.4);
+    auto plain = make();
+    const auto expected = renderKeys (*plain, { { 0.0, 60, true }, { 0.0, 64, true }, { 0.3, 60, false }, { 0.3, 64, false },
+                                                { 0.3, 67, true }, { 0.3, 71, true }, { 0.6, 67, false }, { 0.6, 71, false },
+                                                { 0.6, 60, true }, { 0.6, 64, true }, { 1.0, 60, false }, { 1.0, 64, false } }, 1.4);
+    CHECK (rmsOf (expected.l, 33600, 46000) > 0.001);
+    for (size_t i = 0; i < expected.l.size(); i += 61)
+        CHECK_NEAR (played.l[i], expected.l[i], 1.0e-5);
+    // after the last key is up nothing keeps sounding
+    CHECK (rmsOf (played.l, 62000, 67000) < 1.0e-3);
+}
