@@ -447,9 +447,9 @@ void Importer::fxEntry (int rack, int index, int node, const std::string& path)
             if (const int fbn = find ("kParamFreqB"); fbn >= 0 && isNumber (fbn))
             {
                 const double x = std::clamp (num (fbn) / 100.0, 0.0, 1.0);
-                derived ("kParamFreqB", "reverb.high_shelf_gain", -3.0 * x * x, "hall_damping_from_freq_b");
+                derived ("kParamFreqB", "reverb.high_shelf_gain", -6.0 * x * x, "hall_damping_from_freq_b");
                 put ("reverb.high_shelf_cutoff", 3000.0, nullptr);
-                put ("reverb.pre_high_cut", x >= 0.70 ? std::min (12000.0, 16000.0 / std::pow (100.0, x * x)) : 12000.0, nullptr);
+                put ("reverb.pre_high_cut", 12000.0, nullptr);
             }
             else
             {

@@ -3442,3 +3442,96 @@ TEST (fx_classic_flanger_triangle_linear_depth_and_start_phase)
     for (int i = 0; i < n; ++i)
         CHECK_EQ (nl1[i], nl2[i]);
 }
+
+TEST (fx_imported_reverb_hall_shelves_cuts_size_and_decay)
+{
+    auto bandRmsDb = [] (const std::vector<float>& buf, int i0, int i1, double fLo, double fHi) -> double
+    {
+        double powSum = 0.0;
+        const int n = i1 - i0;
+        for (int k = 1; k < n / 2; ++k)
+        {
+            const double freq = static_cast<double> (k) * kSr / static_cast<double> (n);
+            if (freq < fLo || freq > fHi)
+                continue;
+            double re = 0.0, im = 0.0;
+            const double w0 = 2.0 * 3.14159265358979323846 * static_cast<double> (k) / static_cast<double> (n);
+            for (int i = 0; i < n; ++i)
+            {
+                const double x = static_cast<double> (buf[static_cast<size_t> (i0 + i)]);
+                re += x * std::cos (w0 * i);
+                im -= x * std::sin (w0 * i);
+            }
+            powSum += re * re + im * im;
+        }
+        return 10.0 * std::log10 (std::max (powSum / static_cast<double> (n * n), 1e-24));
+    };
+
+    auto runImpulse = [] (float lowCut, float highShelfDb, float decaySec, float sizeNorm, bool classic)
+    {
+        synth::Reverb rv;
+        rv.prepare (kSr);
+        CHECK_EQ (rv.bufferAllocCount(), 1);
+        synth::Reverb::Params p;
+        p.type = 2;
+        p.classicWetGain = classic ? 0.98f : -1.0f;
+        p.mix = 1.0f;
+        p.size = sizeNorm;
+        p.decay = decaySec;
+        p.lowCut = lowCut;
+        p.highCut = 12000.0f;
+        p.highShelfDb = highShelfDb;
+        p.highShelfHz = 3000.0f;
+        p.chorusAmount = 0.2f;
+        p.chorusRate = 0.25f;
+        p.width = 0.0f;
+        rv.set (p);
+        const int total = static_cast<int> (kSr * 2.5);
+        std::vector<float> l (total, 0.0f), r (total, 0.0f);
+        l[0] = r[0] = 1.0f;
+        for (int off = 0; off < total; off += 64)
+            rv.process (l.data() + off, r.data() + off, std::min (64, total - off));
+        return l;
+    };
+
+    // Immediate ~3.2 ms early component (-12.2 dB = 0.246x) appears before the 37+ ms tank arrivals in imported Hall.
+    const auto base = runImpulse (20.0f, 0.0f, 4.45f, 0.547f, true);
+    double earlyAbs = 0.0;
+    for (int i = 100; i < 300; ++i)
+        earlyAbs = std::max (earlyAbs, static_cast<double> (std::fabs (base[static_cast<size_t> (i)])));
+    CHECK (earlyAbs > 0.15 && earlyAbs < 0.35);
+
+    // Pre-low-cut uses a soft RBJ low-shelf (fc=290 Hz, -28.5 dB at 12 kHz): LF drops >16 dB while 2..4 kHz stays within 2.5 dB.
+    const auto lcHi = runImpulse (12000.0f, 0.0f, 4.45f, 0.547f, true);
+    const double lfDrop = bandRmsDb (base, 0, 8192, 60.0, 220.0) - bandRmsDb (lcHi, 0, 8192, 60.0, 220.0);
+    const double hfShift = bandRmsDb (base, 0, 8192, 2000.0, 4500.0) - bandRmsDb (lcHi, 0, 8192, 2000.0, 4500.0);
+    CHECK (lfDrop > 16.0);
+    CHECK (std::fabs (hfShift) < 2.5);
+
+    // FreqB damping (-6.0 encoded -> -24.5 dB RBJ high-shelf at 2091 Hz) cuts >16 dB at 4..12 kHz while keeping 100..400 Hz within 3 dB.
+    const auto damped = runImpulse (20.0f, -6.0f, 4.45f, 0.547f, true);
+    const double hfDrop = bandRmsDb (base, 0, 8192, 4000.0, 12000.0) - bandRmsDb (damped, 0, 8192, 4000.0, 12000.0);
+    const double lfHold = bandRmsDb (base, 0, 8192, 100.0, 400.0) - bandRmsDb (damped, 0, 8192, 100.0, 400.0);
+    CHECK (hfDrop > 16.0);
+    CHECK (std::fabs (lfHold) < 3.0);
+
+    // Delay-dependent decay keeps HF T60 capped when raw Delay=12.2 s stretches LF T60; positive highShelfDb can brighten loop decay without touching native mode.
+    const auto longDec = runImpulse (20.0f, 0.0f, 12.2f, 0.547f, true);
+    const double tailLowDiff = bandRmsDb (longDec, static_cast<int> (kSr * 1.2), static_cast<int> (kSr * 2.2), 100.0, 500.0)
+                             - bandRmsDb (base, static_cast<int> (kSr * 1.2), static_cast<int> (kSr * 2.2), 100.0, 500.0);
+    const double tailHighDiff = bandRmsDb (longDec, static_cast<int> (kSr * 1.2), static_cast<int> (kSr * 2.2), 5000.0, 12000.0)
+                              - bandRmsDb (base, static_cast<int> (kSr * 1.2), static_cast<int> (kSr * 2.2), 5000.0, 12000.0);
+    CHECK (tailLowDiff > tailHighDiff + 2.5);
+
+    // Size sweep keeps energy calibrated across 10 % .. 80 % instead of exploding, and native Hall output remains sample-identical across runs.
+    const auto sz10 = runImpulse (20.0f, -1.5f, 4.45f, 0.10f, true);
+    const auto sz80 = runImpulse (20.0f, -1.5f, 4.45f, 0.80f, true);
+    const double rms10 = bandRmsDb (sz10, 0, static_cast<int> (kSr * 2.0), 80.0, 8000.0);
+    const double rms80 = bandRmsDb (sz80, 0, static_cast<int> (kSr * 2.0), 80.0, 8000.0);
+    CHECK (std::fabs (rms10 - rms80) < 5.0);
+
+    const auto natA = runImpulse (100.0f, -2.0f, 3.0f, 0.50f, false);
+    const auto natB = runImpulse (100.0f, -2.0f, 3.0f, 0.50f, false);
+    for (size_t i = 0; i < natA.size(); ++i)
+        CHECK_EQ (natA[i], natB[i]);
+}

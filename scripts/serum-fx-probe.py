@@ -797,6 +797,34 @@ def cmd_compare(args):
         "test_dbfs": parity.rms_db(nat),
     }
     print(json.dumps(out, indent=2))
+    if args.detail:
+        from scipy.signal import stft
+        from scipy.ndimage import uniform_filter1d
+        normalized = [a / max(float(np.sqrt(np.mean(a ** 2))), 1e-12) for a in (ref, nat)]
+        nfft = round(rate_ref * .064)
+        spectra = []
+        for a in normalized:
+            f, _, transform = stft(a.T, fs=rate_ref, nperseg=nfft, noverlap=round(nfft * .8125))
+            power = np.mean(abs(transform) ** 2, axis=0)
+            bands = np.array([power[(f >= lo) & (f < hi)].sum(axis=0) for lo, hi in zip(parity.BAND_EDGES, parity.BAND_EDGES[1:])])
+            spectra.append(10 * np.log10(np.maximum(uniform_filter1d(bands, 5, axis=1), 1e-9)))
+        weight = np.clip((spectra[0] + 55) / 38, 0, 1) ** 1.5
+        err = np.minimum(abs(spectra[1] - spectra[0]), 38)
+        wsum = float(np.sum(weight))
+        signed = spectra[1] - spectra[0]
+        print("Band (Hz)     weight%  wMeanErr  signedMean")
+        for b, (lo, hi) in enumerate(zip(parity.BAND_EDGES, parity.BAND_EDGES[1:])):
+            bw = float(np.sum(weight[b]))
+            if bw <= 0:
+                continue
+            print(f"{lo:5.0f}-{hi:5.0f}   {100.0 * bw / wsum:6.2f}%    {float(np.sum(err[b] * weight[b]) / bw):5.2f}     {float(np.sum(signed[b] * weight[b]) / bw):+6.2f}")
+        block = round(rate_ref * .05)
+        env = [10 * np.log10(np.maximum(np.mean(a[:len(a) // block * block].reshape(-1, block, 2) ** 2, axis=(1, 2)), 1e-12)) for a in normalized]
+        active = np.where(env[0] > -37)[0]
+        diffs = [(abs(float(env[1][k] - env[0][k])), k, float(env[1][k] - env[0][k])) for k in active]
+        print("Worst 8 active 50ms env blocks:")
+        for _, k, d in sorted(diffs, reverse=True)[:8]:
+            print(f"  t={k*0.05:4.2f}s  ref={env[0][k]:+6.2f}  test={env[1][k]:+6.2f}  diff={d:+6.2f}")
 
 
 def cmd_rescore(args):
@@ -1027,6 +1055,106 @@ def cmd_deconv(args):
         t += args.step_ms
 
 
+def cmd_tf(args):
+    """Print smoothed octave/third-octave transfer function dB (b relative to a) across 60 Hz .. 18 kHz."""
+    sr, a = _read_wav_float(args.a)
+    _, b = _read_wav_float(args.b)
+    if a.ndim == 1: a = np.stack([a, a], 1)
+    if b.ndim == 1: b = np.stack([b, b], 1)
+    i0 = int(round(args.start * sr))
+    i1 = min(len(a), len(b)) if args.end <= 0 else min(len(a), len(b), int(round(args.end * sr)))
+    seg_a = 0.5 * (a[i0:i1, 0] + a[i0:i1, 1]) if args.mid else a[i0:i1, 0]
+    seg_b = 0.5 * (b[i0:i1, 0] + b[i0:i1, 1]) if args.mid else b[i0:i1, 0]
+    win = np.hanning(len(seg_a))
+    A = np.abs(np.fft.rfft(seg_a * win)) ** 2
+    B = np.abs(np.fft.rfft(seg_b * win)) ** 2
+    f = np.fft.rfftfreq(len(seg_a), 1.0 / sr)
+    freqs = [50, 71, 100, 141, 200, 283, 400, 566, 800, 1131, 1600, 2263, 3200, 4525, 6400, 9051, 12800, 16000, 18000]
+    out = []
+    for fc in freqs:
+        m = (f >= fc / 1.1892) & (f < fc * 1.1892)
+        ea = float(np.sum(A[m])) + 1e-24
+        eb = float(np.sum(B[m])) + 1e-24
+        out.append(f"{fc:5d}:{10 * math.log10(eb / ea):+6.2f}")
+    print("  ".join(out))
+
+
+def cmd_hall_fit(args):
+    """Fit RBJ shelf curves for Hall Freq (low shelf) and FreqB (high shelf) against ref WAVs."""
+    from scipy.optimize import minimize
+
+    freqs = np.array([50, 71, 100, 141, 200, 283, 400, 566, 800, 1131, 1600, 2263, 3200, 4525, 6400, 9051, 12800, 16000, 18000], dtype=float)
+    def tf_curve(p_a, p_b):
+        sr, a = _read_wav_float(p_a)
+        _, b = _read_wav_float(p_b)
+        i0, i1 = int(0.3 * sr), int(3.0 * sr)
+        sa = 0.5 * (a[i0:i1, 0] + a[i0:i1, 1]) if a.ndim > 1 else a[i0:i1]
+        sb = 0.5 * (b[i0:i1, 0] + b[i0:i1, 1]) if b.ndim > 1 else b[i0:i1]
+        win = np.hanning(len(sa))
+        A = np.abs(np.fft.rfft(sa * win)) ** 2
+        B = np.abs(np.fft.rfft(sb * win)) ** 2
+        f = np.fft.rfftfreq(len(sa), 1.0 / sr)
+        vals = []
+        for fc in freqs:
+            m = (f >= fc / 1.1892) & (f < fc * 1.1892)
+            vals.append(10.0 * math.log10((float(np.sum(B[m])) + 1e-24) / (float(np.sum(A[m])) + 1e-24)))
+        return sr, np.array(vals)
+
+    def rbj_mag_db(sr, fc, S, gain_db, high=False):
+        A = 10.0 ** (gain_db / 40.0)
+        w0 = 2.0 * math.pi * fc / sr
+        cw, sw = math.cos(w0), math.sin(w0)
+        alpha = sw * 0.5 * math.sqrt(max(1e-6, (A + 1.0 / A) * (1.0 / S - 1.0) + 2.0))
+        sqA2 = 2.0 * math.sqrt(A) * alpha
+        if not high:
+            b0 = A * ((A + 1) - (A - 1) * cw + sqA2)
+            b1 = 2 * A * ((A - 1) - (A + 1) * cw)
+            b2 = A * ((A + 1) - (A - 1) * cw - sqA2)
+            a0 = (A + 1) + (A - 1) * cw + sqA2
+            a1 = -2 * ((A - 1) + (A + 1) * cw)
+            a2 = (A + 1) + (A - 1) * cw - sqA2
+        else:
+            b0 = A * ((A + 1) + (A - 1) * cw + sqA2)
+            b1 = -2 * A * ((A - 1) + (A + 1) * cw)
+            b2 = A * ((A + 1) + (A - 1) * cw - sqA2)
+            a0 = (A + 1) - (A - 1) * cw + sqA2
+            a1 = 2 * ((A - 1) - (A + 1) * cw)
+            a2 = (A + 1) - (A - 1) * cw - sqA2
+        z = np.exp(-1j * 2.0 * math.pi * freqs / sr)
+        h = (b0 + b1 * z + b2 * z * z) / (a0 + a1 * z + a2 * z * z)
+        return 20.0 * np.log10(np.maximum(np.abs(h), 1e-9))
+
+    d = args.dir / "ref"
+    sr, _ = _read_wav_float(d / "fq0.wav")
+    fq_cases = [(0.15, "fq15"), (0.30, "fq30"), (0.45, "fq45"), (0.60, "fq60"), (0.80, "fq80"), (1.00, "fq100")]
+    fq_ref = [(x, tf_curve(d / "fq0.wav", d / f"{n}.wav")[1]) for x, n in fq_cases]
+    res_lo = minimize(lambda p: sum(float(np.mean((rbj_mag_db(sr, p[0], p[1], p[2] * (x ** p[3]), False) - y) ** 2)) for x, y in fq_ref), [350.0, 0.55, -25.0, 2.0], bounds=[(50, 2000), (0.1, 2.0), (-40, -5), (1.0, 4.0)])
+    print(f"FQ RBJ lowShelf: fc={res_lo.x[0]:.2f} Hz  S={res_lo.x[1]:.4f}  G={res_lo.x[2]:.3f} dB  pow={res_lo.x[3]:.3f}  rms_err={math.sqrt(res_lo.fun / len(fq_ref)):.3f} dB")
+
+    fb_cases = [(0.25, "fb25"), (0.35, "fb35"), (0.50, "fb50"), (0.75, "fb75"), (1.00, "fb100")]
+    fb_ref = [(x, tf_curve(d / "fb0.wav", d / f"{n}.wav")[1]) for x, n in fb_cases]
+    res_hi = minimize(lambda p: sum(float(np.mean((rbj_mag_db(sr, p[0], p[1], p[2] * (x ** p[3]), True) - y) ** 2)) for x, y in fb_ref), [1600.0, 0.5, -24.0, 2.0], bounds=[(200, 8000), (0.1, 2.0), (-40, -5), (1.0, 4.0)])
+    print(f"FB RBJ highShelf: fc={res_hi.x[0]:.2f} Hz  S={res_hi.x[1]:.4f}  G={res_hi.x[2]:.3f} dB  pow={res_hi.x[3]:.3f}  rms_err={math.sqrt(res_hi.fun / len(fb_ref)):.3f} dB")
+
+    def fo_mag_db(sr, fc, gain_db, high=False):
+        r = 10.0 ** (gain_db / 40.0)
+        t0 = math.tan(math.pi * fc / sr)
+        if high:
+            b0, b1 = t0 + r, t0 - r
+            a0, a1 = t0 + 1.0 / r, t0 - 1.0 / r
+        else:
+            b0, b1 = r * t0 + 1.0, r * t0 - 1.0
+            a0, a1 = t0 / r + 1.0, t0 / r - 1.0
+        z = np.exp(-1j * 2.0 * math.pi * freqs / sr)
+        h = (b0 + b1 * z) / (a0 + a1 * z)
+        return 20.0 * np.log10(np.maximum(np.abs(h), 1e-9))
+
+    res_lo1 = minimize(lambda p: sum(float(np.mean((fo_mag_db(sr, p[0], p[1] * (x ** p[2]), False) - y) ** 2)) for x, y in fq_ref), [350.0, -25.0, 2.0], bounds=[(50, 2000), (-40, -5), (1.0, 4.0)])
+    print(f"FQ 1st-order LS:  fc={res_lo1.x[0]:.2f} Hz  G={res_lo1.x[1]:.3f} dB  pow={res_lo1.x[2]:.3f}  rms_err={math.sqrt(res_lo1.fun / len(fq_ref)):.3f} dB")
+    res_hi1 = minimize(lambda p: sum(float(np.mean((fo_mag_db(sr, p[0], p[1] * (x ** p[2]), True) - y) ** 2)) for x, y in fb_ref), [1600.0, -24.0, 2.0], bounds=[(200, 8000), (-40, -5), (1.0, 4.0)])
+    print(f"FB 1st-order HS:  fc={res_hi1.x[0]:.2f} Hz  G={res_hi1.x[1]:.3f} dB  pow={res_hi1.x[2]:.3f}  rms_err={math.sqrt(res_hi1.fun / len(fb_ref)):.3f} dB")
+
+
 def cmd_nl_curve(args):
     """Compare a saturated wet capture against a scaled linear reference sample-by-sample and fit common saturators."""
     sr_r, lin = _read_wav_float(args.lin)
@@ -1148,6 +1276,7 @@ def main():
     p_cmp.add_argument("ref", type=Path)
     p_cmp.add_argument("test", type=Path)
     p_cmp.add_argument("--shift-ms", type=float, default=0.0, help="compare ref from 0 with test from this offset (the test is the same material played later)")
+    p_cmp.add_argument("--detail", action="store_true", help="print per-band weighted spectrum_db and worst 50ms envelope errors")
     p_cmp.set_defaults(func=cmd_compare)
 
     p_etf = sub.add_parser("echo-tf", help="Measure gain and frequency response of one delayed window vs dry")
@@ -1279,6 +1408,18 @@ def main():
     p_nl.add_argument("--end", type=float, default=0.0)
     p_nl.add_argument("--bins", type=int, default=16)
     p_nl.set_defaults(func=cmd_nl_curve)
+
+    p_tf = sub.add_parser("tf", help="Third-octave transfer function dB (wav b minus wav a) across 50 Hz .. 18 kHz")
+    p_tf.add_argument("a", type=Path)
+    p_tf.add_argument("b", type=Path)
+    p_tf.add_argument("--start", type=float, default=0.0)
+    p_tf.add_argument("--end", type=float, default=0.0)
+    p_tf.add_argument("--mid", action="store_true", help="use 0.5*(L+R) instead of L only")
+    p_tf.set_defaults(func=cmd_tf)
+
+    p_hf = sub.add_parser("hall-fit", help="Fit RBJ and 1st-order shelf curves for Hall fq/fb sweeps in DIR/ref")
+    p_hf.add_argument("dir", type=Path)
+    p_hf.set_defaults(func=cmd_hall_fit)
 
     args = parser.parse_args()
     args.func(args)

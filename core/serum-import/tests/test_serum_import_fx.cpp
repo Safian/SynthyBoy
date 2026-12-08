@@ -451,3 +451,37 @@ TEST (serum_fx_flanger_lfophasor_maps_to_classic_phase)
     CHECK_EQ (r0.status, ImportStatus::ok);
     CHECK_NEAR (slotPlain (r0, 0, "flanger.classic_phase"), -1.0, 1.0e-5);
 }
+
+TEST (serum_fx_hall_reverb_freq_and_freq_b_curves)
+{
+    const auto hallAt = [&] (double freqPct, double freqBPct)
+    {
+        return run (wrapFxRack ({
+            fxModule ("FXReverb", 6.0, {
+                { "kParamEnable", num (1.0) },
+                { "kParamType", text ("kHall") },
+                { "kParamDelay", num (36.47) },
+                { "kParamSize", num (54.7) },
+                { "kParamFreq", num (freqPct) },
+                { "kParamFreqB", num (freqBPct) },
+                { "kParamWet", num (100.0) }
+            })
+        }));
+    };
+
+    const auto low0 = hallAt (0.0, 0.0);
+    const auto mid50 = hallAt (50.0, 50.0);
+    const auto hi100 = hallAt (100.0, 100.0);
+
+    // kParamFreq maps to 20 * 600^(x^2); imported Hall inverts x^2 to drive its soft RBJ low-shelf.
+    CHECK_NEAR (slotPlain (low0, 0, "reverb.pre_low_cut"), 20.0, 1e-4);
+    CHECK_NEAR (slotPlain (mid50, 0, "reverb.pre_low_cut"), 20.0 * std::pow (600.0, 0.25), 0.5);
+    CHECK_NEAR (slotPlain (hi100, 0, "reverb.pre_low_cut"), 12000.0, 0.5);
+
+    // kParamFreqB encodes -6 * x^2 in reverb.high_shelf_gain while leaving pre_high_cut open at 12 kHz so Nyquist compensation stays inside imported Hall.
+    CHECK_NEAR (slotPlain (low0, 0, "reverb.high_shelf_gain"), 0.0, 1e-4);
+    CHECK_NEAR (slotPlain (mid50, 0, "reverb.high_shelf_gain"), -1.5, 1e-3);
+    CHECK_NEAR (slotPlain (hi100, 0, "reverb.high_shelf_gain"), -6.0, 1e-3);
+    CHECK_NEAR (slotPlain (hi100, 0, "reverb.high_shelf_cutoff"), 3000.0, 1e-3);
+    CHECK_NEAR (slotPlain (hi100, 0, "reverb.pre_high_cut"), 12000.0, 1e-3);
+}

@@ -69,9 +69,14 @@ In tier low the FX budget (35 percent of a block) admits only one of two 20 perc
 
 Enabling any rack 1 module of the Lead changes the source output by a module dependent constant (Utility passthrough -0.86 dB, Delay -0.90, H12 filter -0.10, Utility LevelOut 1.0 +0.38), independent of each source, of the bus destination, of the master volume and of the polyphony (m-336); it is not a send of one source, and the cause is not yet found.
 
-## Imported Hall level and damping limits
+## Imported Hall level, shelves, decay and size law
 
-The imported Hall is +1 .. +5 dB high in the mid bands and -0.4 .. -3.3 dB low at 50 .. 100 Hz from Delay 50 percent up, depending on Delay and Size, and cannot follow the source above 6 kHz because the high shelf cannot boost and the pre high cut ends at 12 kHz (m-338).
+In imported Hall (`reverb.type == 2`, `classicWetGain >= 0`), the native 1-pole input band-pass, high-cut ceiling (12 kHz), and arithmetic tank lengths caused `-2.1 dB` level loss on Pad (`3.57 dB` spectrum) and `+2.4 dB` / `4.0 dB` spectrum error on Bell (`FXReverb`). Measuring noise, burst, and stage sweeps established six laws behind imported Hall (`fx_reverb.h` / `serum_fx.cpp`, [m-345](../measurements/README.md#m-345)):
+
+- **Soft input shelves**: `kParamFreq` (`reverb.pre_low_cut` `20 * 600^(x^2)`) drives an RBJ low-shelf (`290.14 Hz`, `S = 0.3185`, `-28.47 * x^2.106 dB`) instead of a hard 1-pole HPF; `kParamFreqB` is encoded as `reverb.high_shelf_gain = -6 * x^2` with `pre_high_cut = 12000 Hz` so `hallHi` applies the measured pre-tank high-shelf (`2091.05 Hz`, `S = 0.3026`, `-24.53 * x^2.056 dB`) plus `22%` loop HF trim, leaving `pre_high_cut` open above 12 kHz (`hallNyq`, `+4.2 dB` @ `13 kHz`, `S = 0.65` when `chorusAmount > 0`) to compensate modulated cubic-interpolation droop outside the feedback loop.
+- **Immediate early tap**: even at 100% Wet and 0 ms pre-delay, the source outputs a `~3.2 ms` filtered direct tap at `-12.2 dB` (`-0.246x`) tapped after the pre-tank shelves and before `hallNyq`.
+- **Frequency-dependent Delay and Size laws**: LF `T60` follows `raw` (softened `2.52 + (raw - 2.52) * 0.97` above `2.52 s`) scaled gently by `sizeTimeScale` (`0.66..0.93..1.00` up to 54.7% Size, `exp2((size - 0.54695) * 1.95)` above) while fixed per-pass loop air damping caps HF `T60` near `2.6..3.3 s` as `Delay` reaches 100%, with logarithmic-prime tank lengths `{37.3 .. 127.7 ms}` and integer-sample tank all-passes (`{11.3 .. 37.9 ms}` scaled by `sizeDelayScale^0.8`), calibrated via `sqrt(sizeDelayScale / sizeTimeScale)` + `-2.6 * (size - 0.54695) dB` instead of `erLevel` taps.
+- **Residual**: `Brass R0-2` reaches `0.81 / 1.03 dB` (`-0.06 dB` level), `round4/hall base` `1.83 / 1.27 dB`, `sus_dl36` continuous noise `1.40 / 0.86 dB`, `Pad R0-1` `2.66 / 2.05 dB` (`+0.36 dB` level), and `Bell R0-0` `2.40 / 2.44 dB` (`-0.09 dB` level); the remaining `~2.4-2.7 dB` spectrum variance on sustained chord/bell stages reflects uncorrelated random FDN modal structure rather than systematic tonal or level tilt (native `Reverb` stays bit-identical).
 
 ## Decisions
 
