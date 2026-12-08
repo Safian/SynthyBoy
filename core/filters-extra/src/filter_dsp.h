@@ -177,7 +177,7 @@ struct Ladder4Pole
     }
 
     void process (float in, float g, float res, float fat, float drive,
-                  float& y1, float& y2, float& y3, float& y4, bool linearFeedback = false) noexcept
+                  float& y1, float& y2, float& y3, float& y4, bool linearFeedback = false, bool clipInput = true) noexcept
     {
         for (int i = 0; i < 4; ++i)
             s[i] = sanitize (s[i]);
@@ -208,7 +208,8 @@ struct Ladder4Pole
         if (fat > 0.001f)
             fb = fb / (1.0f + 2.0f * fat * (S * S));
 
-        const float u = softClip ((driveGain * in - k * fb) / (1.0f + k * G4));
+        const float rawU = (driveGain * in - k * fb) / (1.0f + k * G4);
+        const float u = clipInput ? softClip (rawU) : rawU;
 
         // Stage 1
         float v0 = G * (u - s[0]);

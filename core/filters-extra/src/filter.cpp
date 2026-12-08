@@ -1398,7 +1398,10 @@ float FilterImpl::processInternal (float in, float cutoff, float res, float g, c
     // Input drive (imported FlangeHL and imported Phaser are linear at zero drive and use tanh saturation when driven)
     const bool isImportedPhaser = (type_ == FilterType::PhsL || type_ == FilterType::PhsH || type_ == FilterType::PhsHL) && params_.phaserStages > 0;
     const bool classicTanhDrive = params_.classicImported && (type_ == FilterType::FlgHL || isImportedPhaser);
-    const float drivenIn = classicTanhDrive ? (drive == 0.0f ? in : std::tanh (k.driveGain * in)) : softClip (k.driveGain * in);
+    const bool classicLinearZeroMg24 = params_.classicImported && type_ == FilterType::MGLow24 && drive == 0.0f;
+    const float drivenIn = classicLinearZeroMg24 ? (k.driveGain * sanitize (in))
+        : classicTanhDrive ? (drive == 0.0f ? in : std::tanh (k.driveGain * in))
+        : softClip (k.driveGain * in);
 
     float rawOut = 0.0f;
 
@@ -1413,7 +1416,7 @@ float FilterImpl::processInternal (float in, float cutoff, float res, float g, c
     case FilterType::MGLow24:
     {
         float y1 = 0.0f, y2 = 0.0f, y3 = 0.0f, y4 = 0.0f;
-        ladder_.process (drivenIn, g, res, var, drive, y1, y2, y3, y4, params_.linearLadderFeedback);
+        ladder_.process (drivenIn, g, res, var, drive, y1, y2, y3, y4, params_.linearLadderFeedback, !classicLinearZeroMg24);
         if (type_ == FilterType::MGLow6)
             rawOut = y1;
         else if (type_ == FilterType::MGLow12)
