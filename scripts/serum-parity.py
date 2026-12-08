@@ -458,6 +458,13 @@ def prepare_patch(case, preset, fmt, root, args):
     return folder / f"{preset.stem}.sbpreset", root, load_import_report(folder, preset.stem, log)
 
 
+def drop_import_content(fmt, root, args):
+    """Delete the content copy an import wrote (samples, tables) once every render of the case is done; the import
+    log and the imported preset stay. A probe series otherwise keeps one copy of the source samples per case."""
+    if fmt != "native" and not args.keep_content:
+        shutil.rmtree(root / "content", ignore_errors=True)
+
+
 def compare(case, base, out, args, default_thresholds=None, prepared=None, tier=None):
     tier = tier or args.tier
     stem = case["id"]
@@ -501,7 +508,8 @@ def compare(case, base, out, args, default_thresholds=None, prepared=None, tier=
     note_spec = ",".join(f"{key}:{velocity}:{start / sr:.15g}:{(end - start) / sr:.15g}"
                          for key, velocity, start, end in render_notes)
 
-    if prepared is None:
+    own_import = prepared is None
+    if own_import:
         prepared = prepare_patch(case, preset, fmt, root, args)
     native_preset, user_dir, import_report = prepared
     if case.get("embedded_midi"):
@@ -569,6 +577,8 @@ def compare(case, base, out, args, default_thresholds=None, prepared=None, tier=
         gap = np.zeros((sr, 2))
         wavfile.write(root / "ab.wav", sr, np.concatenate((reference, gap, native)).astype(np.float32))
     (root / "result.json").write_text(json.dumps(result, indent=2, allow_nan=False) + "\n")
+    if own_import:
+        drop_import_content(fmt, root, args)
     return result
 
 
@@ -653,7 +663,8 @@ def compare_experiment(cases, base, args, repeats, defaults, lead_ins=None, fide
         if args.cohort and args.cohort != case["cohort"]:
             continue
         preset = ((args.preset_root or base) / case["preset"]).resolve()
-        prepared = prepare_patch(case, preset, case_format(case, preset), args.out.resolve() / "imports" / case["id"], args)
+        import_root = args.out.resolve() / "imports" / case["id"]
+        prepared = prepare_patch(case, preset, case_format(case, preset), import_root, args)
         by_tier = {tier: [] for tier in tiers}
         for take in range(1, repeats + 1):
             entry = dict(case)
@@ -669,6 +680,7 @@ def compare_experiment(cases, base, args, repeats, defaults, lead_ins=None, fide
                 result.update(cohort=case["cohort"], phase=case["phase"], take=take)
                 by_tier[tier].append(result)
                 results.append(result)
+        drop_import_content(case_format(case, preset), import_root, args)
         for tier, takes in by_tier.items():
             summary = summarize_takes(takes)
             if fidelity_targets is not None:
@@ -724,6 +736,8 @@ def main():
     parser.add_argument("--vital-importer", type=Path, help="External Vital import adapter (same CLI flags without --serum-root)")
     parser.add_argument("--tier", choices=("low", "medium", "high", "both"), default="high")
     parser.add_argument("--rate", type=int, default=48000, help="The reference runner/WAV must use the same rate")
+    parser.add_argument("--keep-content", action="store_true",
+                        help="Keep the content copy (samples, tables) of each import; by default it is deleted after the case's renders")
     args = parser.parse_args()
     base = args.manifest.resolve().parent
     try:
