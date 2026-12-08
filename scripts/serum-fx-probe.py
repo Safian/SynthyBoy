@@ -431,7 +431,13 @@ def cmd_make_clean(args):
         rpp["kParamRoutingDest"] = "kRoutingDestMaster"
         rpp["kParamFXBus1Level"] = 0.0
         rpp["kParamFXBus2Level"] = 0.0
+        for kv in args.set_route:
+            param_name, val_str = kv.split("=", 1)
+            rpp[param_name] = val_str if val_str.startswith("k") else float(val_str)
     mod.setdefault("Global0", {})["plainParams"] = {"kParamMasterVolume": 0.5}
+    for kv in args.set_global:
+        param_name, val_str = kv.split("=", 1)
+        mod["Global0"]["plainParams"][param_name] = val_str if val_str.startswith("k") else float(val_str)
     if "Env0" in mod and isinstance(mod["Env0"], dict):
         if args.sustain:
             mod["Env0"]["plainParams"] = {"kParamAttack": 0.0, "kParamHold": 0.0, "kParamDecay": 0.0, "kParamSustain": 1.0, "kParamRelease": 0.01}
@@ -456,7 +462,7 @@ def cmd_make_clean(args):
             else:
                 val = float(val_str)
             ensure_pp(slot[name])[param_name] = val
-        if args.rack != "FXRack0":
+        if args.rack != "FXRack0" and not args.in_place:
             moved = copy.deepcopy(slot)
             ensure_pp(slot[name])["kParamEnable"] = 0.0
             ensure_pp(moved[name])["kParamEnable"] = 1.0
@@ -885,6 +891,9 @@ def main():
     p_mc.add_argument("--keep-fx-mod", action="store_true", help="keep the ModSlots that target the isolated FX slot")
     p_mc.add_argument("--sustain", action="store_true", help="Full sustain Env0 instead of 40ms burst")
     p_mc.add_argument("--set", dest="set_fx_param", action="append", default=[], help="kParamName=value")
+    p_mc.add_argument("--in-place", action="store_true", help="keep the isolated slot in its own rack (default: move a rack 1 / 2 slot to rack 0)")
+    p_mc.add_argument("--route", dest="set_route", action="append", default=[], help="oscillator 1 routing slot parameter, kParamName=value (e.g. kParamFXBus1Level=50)")
+    p_mc.add_argument("--global", dest="set_global", action="append", default=[], help="global parameter, kParamName=value (e.g. kParamFXBus1Vol=0.5)")
     p_mc.add_argument("--out", type=Path, required=True)
     p_mc.set_defaults(func=cmd_make_clean)
 
