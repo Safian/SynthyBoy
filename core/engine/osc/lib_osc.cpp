@@ -1277,53 +1277,59 @@ void LibOsc::renderType (int type, int t0, int n, float* L, float* R, const floa
         return y;
     };
     const bool anyPost = tick.warp[0] != 0 || tick.warp[1] != 0;
- float a[kControlPeriod], b[kControlPeriod];
-    if (type == kOscTypeSample && ! sampleVoices.empty())
+    float a[kControlPeriod], b[kControlPeriod];
+    // Sample: +64 * a frames (measured on pd_025_k48); MultiSample: -64 * a^2 frames (measured on the brass osc1 self PD sweep)
+    auto computeSelfPdFrames = [&] (bool multiSample) noexcept -> double
     {
-        double selfPdFrames = 0.0;
-        double extPd[kControlPeriod] = {};
-        const double* extPdPtr = nullptr;
-        if (tick.law == 1)
-        {
-            for (int s = 0; s < 2; ++s)
-                if (tick.warp[s] == kWarpPdSelf)
-                {
-                    const float aw = tick.warpAmount[s];
-                    selfPdFrames += 64.0 * static_cast<double> (aw);
-                }
-            if (boundSet != nullptr && oscIdx >= 0 && oscIdx < 4 && boundSet->sample[oscIdx].valid)
+        if (tick.law != 1)
+            return 0.0;
+        double frames = 0.0;
+        for (int s = 0; s < 2; ++s)
+            if (tick.warp[s] == kWarpPdSelf)
             {
-                bool anyPd = false;
-                const auto& sd = boundSet->sample[oscIdx].data;
-                const int rk = lp.pitchTrack ? sparams.rootKey : 60;
-                const double baseHz = 440.0 * std::exp2 ((static_cast<double> (rk) - 69.0) / 12.0);
-                const double srate = sd.sampleRate();
-                const double cycleFrames = (srate > 0.0 && baseHz > 0.0) ? (srate / baseHz) : 183.46;
-                for (int s = 0; s < 2; ++s)
+                const double a = static_cast<double> (tick.warpAmount[s]);
+                frames += multiSample ? -64.0 * a * a : 64.0 * a;
+            }
+        return frames;
+    };
+    auto computeExtPd = [&] (double srate, int rootKey, double* extPd) noexcept -> const double*
+    {
+        if (tick.law != 1)
+            return nullptr;
+        bool anyPd = false;
+        std::fill_n (extPd, n, 0.0);
+        const double baseHz = 440.0 * std::exp2 ((static_cast<double> (rootKey) - 69.0) / 12.0);
+        const double cycleFrames = (srate > 0.0 && baseHz > 0.0) ? (srate / baseHz) : 183.46;
+        for (int s = 0; s < 2; ++s)
+        {
+            const int w = tick.warp[s];
+            if (w == kWarpPdA || w == kWarpPdB || w == kWarpPdAClassic || w == kWarpPdBClassic || (w >= kWarpPdNoiseClassic && w <= kWarpPdF2Classic))
+            {
+                const float wa = tick.warpAmount[s];
+                const double a2 = static_cast<double> (wa) * static_cast<double> (wa);
+                const double kSrc = (tick.warpSrc[s] == 3) ? (2.0 / 3.0) : 0.70710678;
+                const double amp = 10.55 * kSrc * (a2 * a2) * cycleFrames;
+                if (amp != 0.0)
                 {
-                    const int w = tick.warp[s];
-                    if (w == kWarpPdA || w == kWarpPdB || w == kWarpPdAClassic || w == kWarpPdBClassic || (w >= kWarpPdNoiseClassic && w <= kWarpPdF2Classic))
+                    anyPd = true;
+                    for (int k = 0; k < n; ++k)
                     {
-                        const float a = tick.warpAmount[s];
-                        const double a2 = static_cast<double> (a) * static_cast<double> (a);
-                        const double kSrc = (tick.warpSrc[s] == 3) ? (2.0 / 3.0) : 0.70710678;
-                        const double amp = 10.55 * kSrc * (a2 * a2) * cycleFrames;
-                        if (amp != 0.0)
-                        {
-                            anyPd = true;
-                            for (int k = 0; k < n; ++k)
-                            {
-                                float m = 0.0f;
-                                modulator (w, s, cross, k, m);
-                                extPd[k] -= amp * static_cast<double> (m);
-                            }
-                        }
+                        float m = 0.0f;
+                        modulator (w, s, cross, k, m);
+                        extPd[k] -= amp * static_cast<double> (m);
                     }
                 }
-                if (anyPd)
-                    extPdPtr = extPd;
             }
         }
+        return anyPd ? extPd : nullptr;
+    };
+    if (type == kOscTypeSample && ! sampleVoices.empty())
+    {
+        const double selfPdFrames = computeSelfPdFrames (false);
+        double extPd[kControlPeriod] = {};
+        const double* extPdPtr = (boundSet != nullptr && oscIdx >= 0 && oscIdx < 4 && boundSet->sample[oscIdx].valid)
+            ? computeExtPd (boundSet->sample[oscIdx].data.sampleRate(), lp.pitchTrack ? sparams.rootKey : 60, extPd)
+            : nullptr;
         const int lim = std::min (U, static_cast<int> (sampleVoices.size()));
         for (int u = 0; u < lim; ++u)
         {
@@ -1409,6 +1415,7 @@ void LibOsc::renderType (int type, int t0, int n, float* L, float* R, const floa
     else if (type == kOscTypeMultisample && ! layers.empty() && boundSet != nullptr && oscIdx >= 0 && oscIdx < 4 && boundSet->instrument[oscIdx] != nullptr)
     {
         const multisample::Instrument& inst = *boundSet->instrument[oscIdx];
+        const double selfPdFrames = computeSelfPdFrames (true);
         const int lim = std::min (U, maxUnison_);
         for (int u = 0; u < lim; ++u)
         {
@@ -1429,10 +1436,14 @@ void LibOsc::renderType (int type, int t0, int n, float* L, float* R, const floa
                     st += (lp.bendTrack ? lp.noteSemis - lp.noteRaw : 0.0f);
                 st += uni[u].det;
                 l.voice.setReferenceKernels (lp.referenceKernels);
+                l.voice.setSelfPdFrames (selfPdFrames);
+                double extPd[kControlPeriod] = {};
+                const auto* zdata = inst.data (zi);
+                const double* extPdPtr = computeExtPd (zdata != nullptr ? zdata->sampleRate() : sr, lp.pitchTrack ? inst.zone (zi).region.center : 60, extPd);
                 if (classicPreGainWarp)
                 {
                     // In classic mode, Sample/MultiSample waveshapers run on the raw SFZ sample amplitude (undoing SampleVoice's 1/sqrt(2) center pan) before region volume, velocity and ampeg.
-                    l.voice.processDry (a, b, n, st, nullptr);
+                    l.voice.processDry (a, b, n, st, nullptr, extPdPtr);
                     for (int k = 0; k < n; ++k)
                     {
                         a[k] = postWarp (a[k] * 1.41421356f, k, u, 0, true) * 0.70710678f;
@@ -1442,7 +1453,7 @@ void LibOsc::renderType (int type, int t0, int n, float* L, float* R, const floa
                 }
                 else
                 {
-                    l.voice.processAdd (vL, vR, a, b, n, st, nullptr, 1.0f, 1.0f);
+                    l.voice.processAdd (vL, vR, a, b, n, st, nullptr, 1.0f, 1.0f, extPdPtr);
                 }
                 any = true;
             }

@@ -146,6 +146,8 @@ public:
     void seekFraction (double fraction) noexcept { voice_.seekFraction (fraction); }
     /** Measurements only: the sample voice renders with its per sample reference (the same bits). */
     void setReferenceKernels (bool on) noexcept { voice_.setReferenceKernels (on); }
+    /** Phase-distortion self-modulation delay in sample frames. */
+    void setSelfPdFrames (double frames) noexcept { voice_.setSelfPdFrames (frames); }
     /** Note off: a one shot zone plays on, loop_sustain leaves its loop, every zone releases (`fast`: the 10 ms of off_mode=fast). */
     void noteOff (bool fast) noexcept;
     bool isActive() const noexcept { return active_; }
@@ -158,9 +160,9 @@ public:
     uint32_t startSequence() const noexcept { return startSequence_; }
     /** Renders numFrames and ADDS them to left / right (tmpLeft / tmpRight are the work buffers of the caller, numFrames long). `semitones` = the pitch relative to the recorded pitch
         of the zone (note - key centre + tune + transpose + unison detune); `gain` an extra linear gain (the unison weight). */
-    void processAdd (float* left, float* right, float* tmpLeft, float* tmpRight, int numFrames, float semitones, const float* rateMod, float gainLeft, float gainRight) noexcept;
+    void processAdd (float* left, float* right, float* tmpLeft, float* tmpRight, int numFrames, float semitones, const float* rateMod, float gainLeft, float gainRight, const double* extPdFrames = nullptr) noexcept;
     /** Renders the raw zone sample + zone filter into tmpLeft / tmpRight before region volume, velocity gain, pan and ampeg envelope. */
-    void processDry (float* tmpLeft, float* tmpRight, int numFrames, float semitones, const float* rateMod) noexcept;
+    void processDry (float* tmpLeft, float* tmpRight, int numFrames, float semitones, const float* rateMod, const double* extPdFrames = nullptr) noexcept;
     /** Applies region gain, pan, ampeg envelope and adds tmpLeft / tmpRight into left / right. */
     void finishAdd (float* left, float* right, const float* tmpLeft, const float* tmpRight, int numFrames, float gainLeft, float gainRight) noexcept;
 

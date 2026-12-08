@@ -2702,3 +2702,60 @@ TEST (imported_am_rm_slot_scaling_sub_kpulse_and_sample_pd)
     CHECK (runSampleSub (1, true, 0, 0, 65, 10.0f, 48.0f, true) < 0.01);
     CHECK_NEAR (runSampleSub (1, true, 0, 0, 65, 25.0f, 48.0f, true), 0.122, 0.03);
 }
+
+// Imported MultiSample zone lookup follows the played key plus the STATIC transpose (rounded semitones); the fine tune (here +60 cents) does not move
+// the zone. Imported MultiSample self phase distortion displaces the read head by -64 * a^2 frames (a = 0.8 changes the signal, a = 0 does not).
+TEST (imported_multisample_zone_uses_static_transpose_and_self_pd_displaces_the_read_head)
+{
+    MemoryContentStore store;
+    store.add ("o", "inst/lo.wav", sineWav (261.6256, 0.2, 48000, 1.5));
+    store.add ("o", "inst/hi.wav", sineWav (261.6256, 0.8, 48000, 1.5));
+    const std::string sfz =
+        "<region> sample=lo.wav lokey=0 hikey=60 pitch_keycenter=60 loop_mode=loop_continuous\n"
+        "<region> sample=hi.wav lokey=61 hikey=127 pitch_keycenter=60 loop_mode=loop_continuous\n";
+    store.add ("o", "inst/zones.sfz", std::vector<uint8_t> (sfz.begin(), sfz.end()));
+
+    auto render = [&] (float transpose, float tuneCents, float selfPdPct)
+    {
+        auto e = createSynthEngine();
+        e->prepare (kSr, 256, qualityForTier (Tier::high));
+        set (*e, "filter1.on", 0.0f);
+        set (*e, "master.velocity_track", 0.0f);
+        set (*e, "osc1.on", 1.0f);
+        set (*e, "osc1.level", 100.0f);
+        set (*e, "osc1.type", 4.0f); // MultiSample
+        set (*e, "osc1.unison.law", 1.0f);
+        set (*e, "osc1.transpose", transpose);
+        set (*e, "osc1.tune", tuneCents);
+        set (*e, "osc1.warp.type", 49.0f); // kWarpPdSelf
+        set (*e, "osc1.warp.amount", selfPdPct);
+        StateContent cs;
+        ContentFileRef ref;
+        ref.pack = "o";
+        ref.file = "inst/zones.sfz";
+        attachInstrument (cs, 1, ref, 1);
+        e->setContentStore (&store);
+        e->setContent (cs);
+        std::vector<float> l (24000), r (24000);
+        for (int b = 0; b < 93; ++b)
+        {
+            Event ev[1];
+            const int ne = b == 0 ? 1 : 0;
+            if (ne) ev[0] = sbtest::noteOn (0, 60, 1.0f);
+            e->process (ev, ne, l.data() + b * 256, r.data() + b * 256, 256);
+        }
+        return l;
+    };
+    const auto zoneLo = render (0.0f, 0.0f, 0.0f);
+    const auto zoneLoTuned = render (0.0f, 60.0f, 0.0f);
+    const auto zoneHi = render (1.0f, 0.0f, 0.0f);
+    const double rLo = rmsOfRange (zoneLo, 4800, 20000), rLoTuned = rmsOfRange (zoneLoTuned, 4800, 20000), rHi = rmsOfRange (zoneHi, 4800, 20000);
+    CHECK_NEAR (20.0 * std::log10 (rHi / rLo), 20.0 * std::log10 (0.8 / 0.2), 0.5); // transpose +1 plays the zone of key 61
+    CHECK_NEAR (20.0 * std::log10 (rLoTuned / rLo), 0.0, 0.3);                      // +60 cents stays in the zone of key 60
+
+    const auto pd80 = render (1.0f, 0.0f, 80.0f);
+    double diff = 0.0;
+    for (size_t i = 4800; i < 20000; ++i)
+        diff += std::fabs (static_cast<double> (pd80[i]) - static_cast<double> (zoneHi[i]));
+    CHECK (diff / 15200.0 > 0.003);
+}
