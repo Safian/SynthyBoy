@@ -3016,6 +3016,63 @@ TEST (fx_imported_reverb_hall_and_plate_width_er_and_decay)
     CHECK (pmClassic > pmBase);
 }
 
+// The imported chorus: the first and second tap delay of an impulse train follow the source sweep (m-293). The reference positions are the
+// first peaks of the taps of the source's isolated FX Chorus (Rate 0.5 Hz, Delay 5 and 12 ms, Wet 100 %, Filt 6000, no feedback) on clicks 125 ms apart
+// from 50 ms, left channel, clicks 2 to 5 (the source treats its first click differently and is not modelled).
+TEST (fx_imported_chorus_taps_follow_the_measured_source_sweep)
+{
+    struct Case { float depthKnob; float tap1[4]; float tap2[4]; };
+    const Case cases[] = {
+        { 12.0f, { 9.02f, 11.15f, 13.21f, 15.21f }, { 36.35f, 34.33f, 32.40f, 30.48f } },
+        { 4.0f, { 6.08f, 6.60f, 7.15f, 7.69f }, { 20.69f, 20.17f, 19.65f, 19.12f } },
+    };
+    for (const auto& c : cases)
+    {
+        // The imported mapping of the source knobs: depth 3.125 x knob, delays 0.95 x knob + 1 ms, sweep phase 0 degrees.
+        ParamValues values = ParamValues::defaults();
+        const auto key = [] (const char* name) { return static_cast<size_t> (findParamIndex (hashKey (name))); };
+        values.plain[key ("chorus.mix")] = 100.0f;
+        values.plain[key ("chorus.rate")] = 0.5f;
+        values.plain[key ("chorus.sync")] = 0.0f;
+        values.plain[key ("chorus.depth")] = 3.125f * c.depthKnob;
+        values.plain[key ("chorus.feedback")] = 0.0f;
+        values.plain[key ("chorus.delay1")] = 0.95f * 5.0f + 1.0f;
+        values.plain[key ("chorus.delay2")] = 0.95f * 12.0f + 1.0f;
+        values.plain[key ("chorus.voices")] = 1.0f;
+        values.plain[key ("chorus.filter_cutoff")] = 6000.0f;
+        values.plain[key ("chorus.classic_phase")] = 0.0f;
+        auto module = synth::makeFxModule (0);
+        module->prepare (kSr);
+        synth::FxFrame frame;
+        frame.sampleRate = kSr;
+        module->update (frame, values.plain, nullptr);
+        const int n = static_cast<int> (kSr * 0.9);
+        std::vector<float> l (n, 0.0f), r (n, 0.0f);
+        for (int k = 0; k < 7; ++k)
+        {
+            const size_t at = static_cast<size_t> (kSr * (0.05 + 0.125 * k));
+            l[at] = r[at] = 1.0f;
+        }
+        module->process (l.data(), r.data(), n, 0, n);
+        for (int k = 0; k < 4; ++k)
+        {
+            const int click = static_cast<int> (kSr * (0.05 + 0.125 * (k + 2)));
+            for (int tap = 0; tap < 2; ++tap)
+            {
+                const float want = tap == 0 ? c.tap1[k] : c.tap2[k];
+                int best = 0;
+                float peak = 0.0f;
+                for (int j = static_cast<int> ((want - 0.9f) * 0.001f * kSr); j <= static_cast<int> ((want + 0.9f) * 0.001f * kSr); ++j)
+                    if (std::fabs (l[static_cast<size_t> (click + j)]) > peak) { peak = std::fabs (l[static_cast<size_t> (click + j)]); best = j; }
+                const float got = 1000.0f * best / static_cast<float> (kSr);
+                if (std::fabs (got - want) > 0.13f)
+                    std::printf ("    depth %.0f click %d tap %d: want %.2f ms got %.2f ms\n", c.depthKnob, k + 2, tap + 1, want, got);
+                CHECK (std::fabs (got - want) < 0.13f);
+            }
+        }
+    }
+}
+
 TEST (fx_classic_hyper_preserves_stereo_and_dimension_taps)
 {
     synth::ClassicHyper ch;
