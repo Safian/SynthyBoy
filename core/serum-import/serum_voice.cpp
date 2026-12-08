@@ -1033,7 +1033,8 @@ void Importer::voiceFilter (int i)
             if (typeName != "MgL12" && typeName != "LadderEMS" && typeName != "LadderMg")
             {
                 const double makeup = std::max (0.0, filterDriveMakeupDb (drive));
-                const double transfer = filterResoLevelDb (typeName, cutoff, resonance) + filterDriveLevelDb (typeName, drive, resonance);
+                const double transfer = (typeName == "MgL24" ? 0.0 : filterResoLevelDb (typeName, cutoff, resonance))
+                                        + filterDriveLevelDb (typeName, drive, resonance);
                 // Bound the intermediate value too, as the destination's normal trim setter does.
                 const double drivenTrim = makeup > 0.0 ? store (area + ".level", trim + makeup) : trim;
                 const double wetTrim = transfer != 0.0 ? store (area + ".level", drivenTrim + transfer) : drivenTrim;

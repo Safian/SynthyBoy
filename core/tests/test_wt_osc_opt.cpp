@@ -1869,3 +1869,22 @@ TEST (imported_hyper_randomsh_poly_overlap_assigns_measured_turns)
     CHECK_NEAR (static_cast<double> (ph[0]) / 4294967296.0, 6580.0 / 65536.0, 1.0e-5);
     CHECK_NEAR (static_cast<double> (ph[1]) / 4294967296.0, 29295.0 / 65536.0, 1.0e-5);
 }
+
+TEST (imported_classic_kpwm_and_hyper_u1_prng_turns)
+{
+    using namespace synthyboy::synth;
+    float win = 1.0f;
+    // Classic kPWM compresses active cycle width to 1 - a (clamping above p = 0.5 at a = 0.5), while native keeps 1 - 0.7a.
+    CHECK_NEAR (warpPhase (kWarpPulse, 0.55f, 0.5f, 0.0f, 0.0f, win, nullptr, false, true), 1.0f, 1.0e-6);
+    CHECK_NEAR (warpPhase (kWarpPulse, 0.55f, 0.5f, 0.0f, 0.0f, win, nullptr, false, false), 0.55f / 0.65f, 1.0e-6);
+    WarpEvent e[2];
+    CHECK_EQ (warpEvents (kWarpPulse, 0.5f, e, true), 2);
+    CHECK_EQ (e[0].phase, 2147483648u);
+    CHECK_EQ (warpEvents (kWarpPulse, 0.5f, e, false), 2);
+    CHECK (e[0].phase >= 2791728741u && e[0].phase <= 2791728743u);
+
+    // HyperD U=1 uses measured 25867/65536 draw for both Osc0 and Osc1 while keeping Osc0 U=3 at 38666.
+    CHECK_EQ (classicwt::hyperOpeningDraws (classicwt::PrngProfile::hyperFree, 0, 0, 1)[0], uint16_t { 25867 });
+    CHECK_EQ (classicwt::hyperOpeningDraws (classicwt::PrngProfile::hyperFree, 1, 0, 1)[0], uint16_t { 25867 });
+    CHECK_EQ (classicwt::hyperOpeningDraws (classicwt::PrngProfile::hyperFree, 0, 0, 3)[0], uint16_t { 38666 });
+}

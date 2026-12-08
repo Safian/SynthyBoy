@@ -1752,12 +1752,12 @@ private:
                 if (tick.warp[0] == kWarpPdSelfClassic)
                     pp = frac (pp + 0.60f * a0 * a0 * (probe ? 0.0f : fz[0]));
                 else if (tick.warp[0] != 0)
-                    pp = warpPhase (tick.warp[0], pp, a0, tick.warpPhase[0], m0, window, tick.remap, tick.fastMath);
+                    pp = warpPhase (tick.warp[0], pp, a0, tick.warpPhase[0], m0, window, tick.remap, tick.fastMath, tick.law == 1);
                 if (tick.warp[1] == kWarpPdSelfClassic)
                     pp = frac (pp + 0.60f * a1 * a1 * (probe ? 0.0f : fz[2]));
                 else if (tick.warp[1] != 0)
                 {
-                    pp = warpPhase (tick.warp[1], pp, a1, tick.warpPhase[1], m1, w2, tick.remap, tick.fastMath);
+                    pp = warpPhase (tick.warp[1], pp, a1, tick.warpPhase[1], m1, w2, tick.remap, tick.fastMath, tick.law == 1);
                     window *= w2;
                 }
                 auto readTable = [&] (int idx, float fr, float wB) noexcept -> float
@@ -2068,11 +2068,12 @@ private:
                     int numEvents = 0;
                     if (cs0 < 0 && cs1 < 0 && !filt0 && !filt1)
                     {
-                        auto slotEvents = [] (int type, float amount, WarpEvent* out) noexcept -> int
+                        const bool classicWarp = tick.law == 1;
+                        auto slotEvents = [classicWarp] (int type, float amount, WarpEvent* out) noexcept -> int
                         {
                             if (amount == 0.0f && type != kWarpMirror)
                                 return 0;
-                            return warpEvents (type, amount, out);
+                            return warpEvents (type, amount, out, classicWarp);
                         };
                         if (tick.warp[0] != kWarpNone)
                         {

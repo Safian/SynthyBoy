@@ -2921,3 +2921,101 @@ TEST (voice_imported_phaser_tracks_one_oct_per_oct_from_key_32_on_pre_keytrack_w
                                                 / std::max (measureHzGain (72, static_cast<float> (f72)), 1.0e-9));
     CHECK_NEAR (dbRatio48, dbRatio72, 1.0);
 }
+
+TEST (voice_classic_audio_source_mod_matrix_unclamped_prefader_and_audio_rate_filter_cutoff)
+{
+    int mgModel = 22, mgStyle = 1;
+    for (int m = filters::kFirstExtraModel; m <= filters::kLastExtraModel; ++m)
+        for (int s = 0; s < filters::extraModelStyleCount (m); ++s)
+            if (filters::extraFilterTypeOf (m, s) == static_cast<int> (filters::FilterType::MGLow24))
+                mgModel = m, mgStyle = s;
+    auto renderWith = [&] (bool classic, bool enableFm, float osc1Level, int osc1Dest, const char* modSrc)
+    {
+        auto e = make();
+        e->prepare (kSr, 256, qualityForTier (Tier::high));
+        set (*e, "master.volume", 0.0f);
+        set (*e, "matrix.classic_transfer", classic ? 1.0f : 0.0f);
+        set (*e, "osc1.level", osc1Level);
+        set (*e, "osc1.destination", static_cast<float> (osc1Dest));
+        set (*e, "osc2.on", 1.0f);
+        set (*e, "osc2.level", 50.0f);
+        set (*e, "osc2.destination", 0.0f); // to Filter 1
+        set (*e, "osc4.on", 1.0f);
+        set (*e, "osc4.type", static_cast<float> (kOscTypeSub));
+        set (*e, "osc4.level", 0.0f);
+        set (*e, "osc4.destination", 6.0f); // None
+        set (*e, "filter1.on", 1.0f);
+        set (*e, "filter1.model", static_cast<float> (mgModel));
+        set (*e, "filter1.style", static_cast<float> (mgStyle));
+        set (*e, "filter1.cutoff", 220.0f);
+        set (*e, "filter1.resonance", 5.0f);
+        set (*e, "filter1.mix", 100.0f);
+        if (enableFm)
+        {
+            set (*e, "mod01.source", srcChoice (modSrc));
+            set (*e, "mod01.destination", dstChoice ("filter1.cutoff"));
+            set (*e, "mod01.amount", 60.0f);
+            set (*e, "mod01.bipolar", 1.0f);
+        }
+        return sbtest::render (*e, { sbtest::noteOn (0, 48) }, 24000, 256);
+    };
+    // osc_a modulates filter1.cutoff at audio rate even when osc1.level == 0 and osc1.destination == None (6) (prefader).
+    const auto base = renderWith (true, false, 0.0f, 6, "osc_a");
+    const auto fmMute = renderWith (true, true, 0.0f, 6, "osc_a");
+    const auto fmLoud = renderWith (true, true, 100.0f, 6, "osc_a");
+    auto diffRms = [] (const std::vector<float>& a, const std::vector<float>& b)
+    {
+        double s = 0.0;
+        for (size_t i = 4800; i < a.size(); ++i)
+        {
+            const double d = static_cast<double> (a[i]) - static_cast<double> (b[i]);
+            s += d * d;
+        }
+        return std::sqrt (s / static_cast<double> (a.size() - 4800));
+    };
+    CHECK (diffRms (fmMute.left, base.left) > 0.01);
+    CHECK (diffRms (fmMute.left, fmLoud.left) < 1.0e-5);
+    // Negative bipolar audio-rate sidebands differ from clamped control-rate native transfer.
+    const auto fmNative = renderWith (false, true, 50.0f, 6, "osc_a");
+    CHECK (diffRms (fmMute.left, fmNative.left) > 0.01);
+    // Sub (osc_d) applies 2/3 classic source scaling in ModMatrix even with osc4 muted and unrouted.
+    CHECK (diffRms (renderWith (true, true, 0.0f, 6, "osc_d").left, base.left) > 0.005);
+}
+
+TEST (voice_imported_mgl24_applies_cutoff_curve_and_var_resonance_gain)
+{
+    int mgModel = 22, mgStyle = 1;
+    for (int m = filters::kFirstExtraModel; m <= filters::kLastExtraModel; ++m)
+        for (int s = 0; s < filters::extraModelStyleCount (m); ++s)
+            if (filters::extraFilterTypeOf (m, s) == static_cast<int> (filters::FilterType::MGLow24))
+                mgModel = m, mgStyle = s;
+    auto measureRmsDb = [&] (float sourceDrive, int gainLaw, float varPct)
+    {
+        auto e = make();
+        e->prepare (kSr, 256, qualityForTier (Tier::high));
+        set (*e, "master.volume", 0.0f);
+        set (*e, "osc1.level", 100.0f);
+        set (*e, "osc1.destination", 0.0f); // Filter 1
+        set (*e, "filter1.on", 1.0f);
+        set (*e, "filter1.model", static_cast<float> (mgModel));
+        set (*e, "filter1.style", static_cast<float> (mgStyle));
+        set (*e, "filter1.cutoff", 220.0f);
+        set (*e, "filter1.resonance", 5.17f);
+        set (*e, "filter1.var", varPct);
+        set (*e, "filter1.source_drive", sourceDrive);
+        set (*e, "filter1.source_gain_law", static_cast<float> (gainLaw));
+        const auto out = sbtest::render (*e, { sbtest::noteOn (0, 36) }, 24000, 256);
+        double s = 0.0;
+        for (size_t i = 4800; i < 24000; ++i)
+            s += static_cast<double> (out.left[i]) * static_cast<double> (out.left[i]);
+        return 10.0 * std::log10 (s / 19200.0 + 1.0e-18);
+    };
+    const int lawId = synth::classicFilterGainId ("MgL24");
+    const double dbV0 = measureRmsDb (0.0f, lawId, 0.0f);
+    const double dbV31 = measureRmsDb (0.0f, lawId, 30.77f);
+    const double dbV100 = measureRmsDb (0.0f, lawId, 100.0f);
+    CHECK_NEAR (dbV31 - dbV0, 0.536, 0.08);
+    CHECK_NEAR (dbV100 - dbV0, 1.633, 0.08);
+    // Native mode (source_drive = -1) remains unchanged regardless of var at low resonance.
+    CHECK_NEAR (measureRmsDb (-1.0f, 0, 100.0f) - measureRmsDb (-1.0f, 0, 0.0f), 0.0, 0.15);
+}

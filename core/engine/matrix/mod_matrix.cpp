@@ -327,7 +327,10 @@ void ModMatrix::compile (const float* base) noexcept
     srcMask = globalSrcMask = amountTargetMask = 0;
     hasSyncDelay = false;
     hasPolyAftertouchToCutoff = false;
+    hasAudioCutoff = false;
     const int cutIdx = pi.filter[0].cutoff;
+    audioFilterCutIdx[0] = pi.filter[0].cutoff;
+    audioFilterCutIdx[1] = pi.filter[1].cutoff;
     const bool classicCutoff = base[pi.classicCutoffDepth] >= 0.5f;
     const int sourceDrive1 = base[pi.filter[0].sourceDrive] >= 0.0f ? pi.filter[0].drive : -1;
     const int sourceDrive2 = base[pi.filter[1].sourceDrive] >= 0.0f ? pi.filter[1].drive : -1;
@@ -429,7 +432,10 @@ void ModMatrix::compile (const float* base) noexcept
         // is finite for a finite |auxPower| <= 80 (expm1 (p v) <= expm1 (80) for v <= 1, and the denominator is not 0), 1 - v is finite, and so is v * auxOut for a finite auxOut. The
         // output +-0 of both lanes is then skipped by the tests after one () anyway (dl == 0 && dr == 0; in the amount loop a +-0 added to a sum that started at +0 changes nothing).
         c.zeroSkip = c.curve == nullptr && !c.bipolar && !c.hasSlew && std::isfinite (c.power) && std::isfinite (c.width)
+                     && !(c.classicTransfer && isAudioSource (c.source))
                      && (aux == 0 || (std::isfinite (c.auxPower) && std::fabs (c.auxPower) <= 80.0f && std::isfinite (c.auxOut)));
+        if (c.classicTransfer && isAudioSource (c.source) && (dest == audioFilterCutIdx[0] || dest == audioFilterCutIdx[1]))
+            hasAudioCutoff = true;
         const uint64_t bits = (uint64_t (1) << src) | (aux != 0 ? uint64_t (1) << aux : uint64_t (0));
         c.sourceBits = bits;
         srcMask |= bits;
@@ -449,8 +455,21 @@ void ModMatrix::compile (const float* base) noexcept
                 }
 }
 
+float ModMatrix::evalAudioSource (int slotPos, float rawSample) const noexcept
+{
+    const CompiledSlot& c = slots[slotPos];
+    const float raw = (c.classicTransfer && c.source == kSrcOscD) ? rawSample * (2.0f / 3.0f) : rawSample;
+    float x = clamp01 (0.5f * (1.0f + raw));
+    if (c.curve != nullptr)
+        x = std::clamp (shapes::ShapeData::evaluateTable (c.curve->table.data(), c.curve->table.size(), x), -1.0f, 1.0f);
+    const float shaped = c.hasPower ? std::expm1 (-c.power * x) / c.powerDen : x;
+    return c.bipolar ? shaped - 0.5f : shaped;
+}
+
 void ModMatrix::evaluate (const EvalContext& ctx) const noexcept
 {
+    if (ctx.audioCut != nullptr)
+        ctx.audioCut->count = 0;
     const uint8_t* const scopeIdx = ctx.global ? globalIdx : voiceIdx;
     const int scopeCount = ctx.global ? globalCount : voiceCount;
     if (scopeCount == 0 && (ctx.global || amountCount == 0 || ctx.state == nullptr))
@@ -500,7 +519,9 @@ void ModMatrix::evaluate (const EvalContext& ctx) const noexcept
             outL = outR = 0.0f;
             return;
         }
-        float xl = clamp01 (ctx.src[c.source]), xr = clamp01 (srcR[c.source]);
+        const float audioScale = (c.classicTransfer && c.source == kSrcOscD) ? (2.0f / 3.0f) : 1.0f;
+        float xl = (c.classicTransfer && isAudioSource (c.source)) ? clamp01 (0.5f * (1.0f + ctx.src[c.source] * audioScale)) : clamp01 (ctx.src[c.source]);
+        float xr = (c.classicTransfer && isAudioSource (c.source)) ? clamp01 (0.5f * (1.0f + srcR[c.source] * audioScale)) : clamp01 (srcR[c.source]);
         // V9: a lane whose inputs have the same bits as the left one's gives the same bits (the same expressions); the reference computes it all the same
         const bool sameSource = !ctx.reference && bitsOf (xl) == bitsOf (xr);
         if (c.curve != nullptr)
@@ -665,6 +686,44 @@ void ModMatrix::evaluate (const EvalContext& ctx) const noexcept
         }
         if ((amL == 0.0f && amR == 0.0f) || zeroOut (c, amL, amR))
             continue;
+        if (ctx.audioCut != nullptr && c.classicTransfer && isAudioSource (c.source)
+            && (c.dest == audioFilterCutIdx[0] || c.dest == audioFilterCutIdx[1]))
+        {
+            float gate = 1.0f;
+            if (ctx.state != nullptr && c.hasDelay)
+            {
+                const float delay = c.delaySync ? c.delayBeats * secPerBeat : c.delaySec;
+                if (ctx.voiceAge < delay)
+                    gate = 0.0f;
+            }
+            if (gate > 0.0f)
+            {
+                auto auxFactor = [&] (const float* s)
+                {
+                    float v = clamp01 (s[c.aux]);
+                    if (c.auxCurve != nullptr)
+                        v = clamp01 (shapes::ShapeData::evaluateTable (c.auxCurve->table.data(), c.auxCurve->table.size(), v));
+                    else if (c.hasAuxPower)
+                        v = std::expm1 (-c.auxPower * v) / c.auxPowerDen;
+                    if (c.auxInv)
+                        v = 1.0f - v;
+                    return v * c.auxOut;
+                };
+                const float auxL = c.aux != 0 ? auxFactor (ctx.src) : c.auxOut;
+                const float auxR = c.aux != 0 ? auxFactor (srcR) : c.auxOut;
+                const float sL = amL * c.width * auxL * gate;
+                const float sR = (c.stereo ? -1.0f : 1.0f) * amR * c.width * auxR * gate;
+                if ((sL != 0.0f || sR != 0.0f) && ctx.audioCut->count < kNumModSlots)
+                {
+                    ctx.audioCut->mods[ctx.audioCut->count++] = {
+                        static_cast<uint8_t> (c.dest == audioFilterCutIdx[1] ? 1 : 0),
+                        scopeIdx[j],
+                        sL, sR
+                    };
+                }
+            }
+            continue;
+        }
         float dl, dr;
         one (c, amL, amR, dl, dr);
         if (dl == 0.0f && dr == 0.0f)

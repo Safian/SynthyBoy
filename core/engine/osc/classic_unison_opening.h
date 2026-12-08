@@ -286,6 +286,9 @@ inline const uint16_t* openingDraws (Opening opening, int osc, uint32_t serial) 
 }
 
 // Measured rank-ordered Q0.16 turns for presets whose init-time FXHyperD (+ RandomSH LFO) shifts the PRNG offset on Osc0 (U <= 3).
+inline constexpr uint16_t kHyperFreeU1[5] = {
+    25867, 25930, 48477, 54052, 39878, // FXHyperD present, U=1 (serial 0..4: 0.3947, 0.3957, 0.7397, 0.8248, 0.6085)
+};
 inline constexpr uint16_t kHyperFree0[2][3] = {
     { 38666, 60581, 25854 }, // serial 0: R=0.5900, C=0.9244, L=0.3945 (U=1/2/3 prefix)
     { 27335, 20900, 36923 }, // serial 1: R=0.4171, C=0.3189, L=0.5634
@@ -313,12 +316,17 @@ inline constexpr uint16_t kHyperRandomSh0Poly[4][3] = {
 
 inline const uint16_t* hyperOpeningDraws (PrngProfile profile, int osc, uint32_t serial, int unison) noexcept
 {
-    if ((profile == PrngProfile::hyperFree || profile == PrngProfile::hyperFreePolyOverlap) && serial < 2)
+    if ((profile == PrngProfile::hyperFree || profile == PrngProfile::hyperFreePolyOverlap))
     {
-        if (osc == 0 && unison <= 3)
-            return kHyperFree0[serial];
-        if (osc == 1 && unison == 7)
-            return (profile == PrngProfile::hyperFreePolyOverlap && serial == 1) ? kHyperFree1Poly1 : kHyperFree1[serial];
+        if (unison == 1 && (osc == 0 || osc == 1) && serial < 5)
+            return &kHyperFreeU1[serial];
+        if (serial < 2)
+        {
+            if (osc == 0 && (unison == 2 || unison == 3))
+                return kHyperFree0[serial];
+            if (osc == 1 && unison == 7)
+                return (profile == PrngProfile::hyperFreePolyOverlap && serial == 1) ? kHyperFree1Poly1 : kHyperFree1[serial];
+        }
     }
     if ((profile == PrngProfile::hyperRandomSh || profile == PrngProfile::hyperRandomShPolyOverlap) && osc == 0 && serial < 5 && unison <= 3)
         return (profile == PrngProfile::hyperRandomShPolyOverlap && serial >= 1) ? kHyperRandomSh0Poly[serial - 1] : kHyperRandomSh0[serial];

@@ -2680,3 +2680,16 @@ TEST (serum_import_decodes_link_loop_length_and_granular_jump_start_off)
     // Imported granular spawns from age 0 (jump_start = off).
     CHECK_EQ (value (r, "osc3.gran.jump_start"), 0.0f);
 }
+
+TEST (serum_mgl24_keeps_drive_makeup_without_static_reso_trim)
+{
+    Preset p;
+    p.set ("VoiceFilter0", map ({ { "plainParams", map (withText ({ { "kParamEnable", 1 }, { "kParamDrive", 0.0 },
+                                                                      { "kParamReso", 5.17 }, { "kParamFreq", 0.3624 },
+                                                                      { "kParamVar", 30.77 } },
+                                                                    { { "kParamType", "MgL24" } })) } }));
+    const auto r = run (p.file());
+    CHECK_EQ (r.status, ImportStatus::ok);
+    CHECK_NEAR (value (r, "filter1.level"), 0.0f, 1.0e-4);
+    CHECK_NEAR (value (r, "filter1.var"), 30.77f, 1.0e-3);
+}

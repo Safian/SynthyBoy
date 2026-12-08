@@ -27,6 +27,12 @@ inline bool usesClassicMgLow12 (const FilterSettings& s, float sourceDrive, floa
         && filters::extraFilterTypeOf (s.model, s.style) == static_cast<int> (filters::FilterType::MGLow12);
 }
 
+inline bool usesClassicMgLow24 (const FilterSettings& s, float sourceDrive, float gainLaw) noexcept
+{
+    return sourceDrive >= 0.0f && gainLaw == static_cast<float> (classicFilterGainId ("MgL24"))
+        && filters::extraFilterTypeOf (s.model, s.style) == static_cast<int> (filters::FilterType::MGLow24);
+}
+
 inline bool usesClassicEmsLadder (const FilterSettings& s, float sourceDrive) noexcept
 {
     return sourceDrive >= 0.0f && filters::extraFilterTypeOf (s.model, s.style) == static_cast<int> (filters::FilterType::EMSLadder);
