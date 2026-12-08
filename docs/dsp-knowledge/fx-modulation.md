@@ -48,6 +48,10 @@ The imported multiband compressor sets every band's lower (upward) ratio to `100
 
 The source Ladder Mg FX filter gains 0 / 4.03 / 9.12 / 16.33 / 24.09 dB over drive 0 at Drive 0 / 12.28 / 30 / 60 / 100, independent of the cutoff (m-331). Our classic drive stage saturates and was 5.4 dB high at drive 0, so the importer writes `fxfilter.level` as the stored level plus a knot law of the drive (`ladderMgFxLevelDb`: -5.62 / -5.62 / -5.31 / -3.64 / +1.83 dB). Open: the spectrum at drive 60 and 100 (1.6 .. 4.6 dB) and at Freq 0.15 (3.2 dB), the Freq, velocity and macro routes of the bell filter are not part of the stage replay.
 
+## Imported Distortion level and Flanger depth
+
+The imported Downsample distortion has no level offset on clean probes (mean |level| 0.17 dB, m-332); the constant -1.1 dB of the bell stage replay is independent of the Wet and the drive and comes from the routed Wet (velocity and a second source), so it is not a unit law. The Flanger depth of the source reaches a given sweep at a lower knob than ours on clean probes, but the bell stage replay prefers the stored depth, so the importer keeps the identity (m-332).
+
 ## Decisions
 
 - Keep structural choices excluded as fixed FX destinations: power, effect model/type, room/IR selection, rack/order, sync/division, band count, quality and latency switches. Chorus voices and Hyper unison remain excluded because they change discrete voice/lane counts.

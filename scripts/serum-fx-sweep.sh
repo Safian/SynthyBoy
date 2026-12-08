@@ -29,5 +29,5 @@ while IFS= read -r line; do
     python3 "$root/scripts/serum-fx-probe.py" make-clean $rest --out "$out/$name.SerumPreset" > /dev/null
     presets+=("$out/$name.SerumPreset"); n=$((n + 1))
 done < "$spec"
-python3 "$root/scripts/serum-fx-probe.py" capture "${presets[@]}" --out "$out/ref" "${cap[@]}" > /dev/null
+python3 "$root/scripts/serum-fx-probe.py" capture "${presets[@]}" --out "$out/ref" ${cap[@]+"${cap[@]}"} > /dev/null
 echo "captured $n probes in $out/ref"
