@@ -40,6 +40,8 @@ struct FilterParams
     bool classicImported = false; // Imported classic wavetable preset models use measured Serum filter transfer laws.
     float classicDriveGain = 1.0f; // Precomputed drive scale for imported models that apply linear gain before feedback clipping.
     float cutoffRampFrom = 0.0f; // When > 0, ramp log2(cutoff) linearly from this Hz across the call (imported continuous modulation).
+    int phaserStages = 0;   // Imported phaser (Phs types): the number of all-pass sections of the source type (2, 4, 6, 8); 0 = the native phaser
+    bool phaserNegative = false; // Imported phaser: the output is the input minus the all-pass output (the N types of the source), else plus (P)
     int coefHold = 1;       // Tier low (engine): the smoothed cutoff and resonance that the filter runs on are updated every coefHold samples (1 = every sample)
 };
 

@@ -462,6 +462,8 @@ public:
         const bool multi = type >= FilterType::LH && type <= FilterType::NN; // Multi SVF: two state variable filters in series, the second at a cutoff shifted by var
         const bool flanges = type >= FilterType::CmbL && type <= FilterType::PhsHL;
         const bool phaser = type == FilterType::PhsL || type == FilterType::PhsH || type == FilterType::PhsHL;
+        if (phaser && (fa.params_.phaserStages > 0 || fb.params_.phaserStages > 0))   // the imported phaser (all-pass count and sign of the source) runs in processInternal ()
+            return false;
         const bool flg = type == FilterType::FlgL || type == FilterType::FlgH || type == FilterType::FlgHL;
         const bool comb = flanges && !phaser;                                  // Cmb and Flg: a delay line with a filtered feedback
         const bool fbLow = type == FilterType::CmbL || type == FilterType::FlgL || type == FilterType::PhsL;   // the feedback filter of a Flanges type: L, H or HL
@@ -1041,6 +1043,8 @@ private:
 
     static float effectiveMinCutoff (FilterType t, const FilterParams& p) noexcept
     {
+        if (p.classicImported && t == FilterType::PhsL && p.phaserStages > 0)
+            return 4.0f;   // the imported phaser follows the source knob law down to about 9 Hz
         return (p.classicImported && t == FilterType::EMSLadder) ? kMGLow12MinCutoffHz : minCutoffHz (t);
     }
 
@@ -1264,7 +1268,7 @@ private:
     SVFTPT waspSVF_;
     OnePoleTPT combFeedbackLP_[4];
     OnePoleTPT combFeedbackHP_;
-    OnePoleTPT phaserAP_[6];
+    OnePoleTPT phaserAP_[8];
 
     static constexpr int kMaxPZCurvePoints = 16;
     static constexpr int kPZCurveBands = 6;
@@ -1628,6 +1632,33 @@ float FilterImpl::processInternal (float in, float cutoff, float res, float g, c
         }
         else // Phaser (Phs L, Phs H, Phs HL)
         {
+            if (params_.classicImported && params_.phaserStages > 0)
+            {
+                // The source phaser: `stages` identical all-pass sections, the output is half of the input plus (P) or minus (N) the all-pass output, and the feedback
+                // (the resonance, with the sign of the output) goes from the all-pass output back to the input; the loop through the chain is solved exactly (the chain is
+                // a x + b s per section), the output is normalised by 1 / (1 + k).
+                const int stages = std::min (8, params_.phaserStages);
+                                const float gain = g / (1.0f + g);
+                const float a = 2.0f * gain - 1.0f, b = 2.0f * (1.0f - gain);
+                float chain = 0.0f, direct = 1.0f;
+                for (int i = 0; i < stages; ++i)
+                {
+                    chain = a * chain + b * phaserAP_[i].s;
+                    direct *= a;
+                }
+                const float k = std::min (0.99f, std::max (0.0f, res));
+                const float sgn = params_.phaserNegative ? -1.0f : 1.0f;   // the feedback has the sign of the output (P: positive, N: negative)
+                const float s = (drivenIn + sgn * k * chain) / (1.0f - sgn * k * direct);
+                float ap = s;
+                for (int i = 0; i < stages; ++i)
+                {
+                    float lp = 0.0f, hp = 0.0f;
+                    phaserAP_[i].processLP (ap, g, lp, hp);
+                    ap = lp - hp;
+                }
+                rawOut = 0.5f * (s + (params_.phaserNegative ? -ap : ap)) / (1.0f + k);
+                break;
+            }
             // 6-stage TPT APF phaser
             float ap = drivenIn;
             for (int i = 0; i < 6; ++i)

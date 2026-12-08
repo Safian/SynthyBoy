@@ -1895,3 +1895,53 @@ TEST (imported_mg_ladder_follows_measured_passband_and_drive)
     // Native MGLadder keeps its existing 1/(1+4R) droop unchanged.
     CHECK (measureGainDb (false, 2154.33f, 0.60f, 1.0f) < -7.0);
 }
+
+TEST (imported_phaser_follows_measured_notches_feedback_and_polarity)
+{
+    // the all-pass cutoff of the Phase48N at the knob 0.5 is 214.1 Hz; the gains are the reference captures (m-361) against the bypass
+    auto gainDb = [] (float hz, float reso, int stages, bool negative, float fc)
+    {
+        Filter f;
+        f.prepare (48000.0);
+        f.setType (static_cast<int> (FilterType::PhsL));
+        FilterParams p;
+        p.jump = true;
+        p.cutoff = fc;
+        p.resonance = reso;
+        p.classicImported = true;
+        p.phaserStages = stages;
+        p.phaserNegative = negative;
+        f.setParams (p);
+        f.reset();
+        double inSum = 0.0, outSum = 0.0;
+        for (int i = 0; i < 48000; ++i)
+        {
+            const float in = 0.01f * std::sin (6.28318530718f * hz * static_cast<float> (i) / 48000.0f);
+            const float y = f.process (in);
+            if (i >= 24000)
+            {
+                inSum += static_cast<double> (in) * static_cast<double> (in);
+                outSum += static_cast<double> (y) * static_cast<double> (y);
+            }
+        }
+        return 10.0 * std::log10 (std::max (outSum, 1.0e-18) / std::max (inSum, 1.0e-18));
+    };
+    // N: half of the input minus the all-pass output: the notches at 0.414, 1 and 2.414 of the cutoff, no gain at DC
+    CHECK_NEAR (gainDb (41.2f, 0.0f, 8, true, 214.1f), -0.04, 0.3);
+    CHECK_NEAR (gainDb (146.8f, 0.0f, 8, true, 214.1f), -0.04, 0.3);
+    CHECK_NEAR (gainDb (329.6f, 0.0f, 8, true, 214.1f), -0.05, 0.3);
+    CHECK (gainDb (88.6f, 0.0f, 8, true, 214.1f) < -20.0);
+    CHECK (gainDb (214.1f, 0.0f, 8, true, 214.1f) < -20.0);
+    // the feedback (resonance 55 percent, divided by 1 + k): the measured peaks and the measured dip
+    CHECK_NEAR (gainDb (41.2f, 0.55f, 8, true, 214.1f), 2.63, 0.5);
+    CHECK_NEAR (gainDb (146.8f, 0.55f, 8, true, 214.1f), 2.61, 0.5);
+    CHECK_NEAR (gainDb (58.27f, 0.55f, 8, true, 214.1f), -4.30, 0.8);
+    // P adds the all-pass output: full gain at DC, the notch where N peaks
+    CHECK_NEAR (gainDb (2.0f, 0.0f, 8, false, 214.1f), 0.0, 0.3);
+    CHECK (gainDb (41.2f, 0.0f, 8, false, 214.1f) < -15.0);
+    // 2, 4, 6 stages: the all-pass is a half turn at the cutoff for 2 and 6 (unity gain), a full turn for 4 (notch); 6 stages notch at 0.577 of the cutoff
+    CHECK_NEAR (gainDb (214.1f, 0.0f, 2, true, 214.1f), 0.0, 0.3);
+    CHECK (gainDb (214.1f, 0.0f, 4, true, 214.1f) < -20.0);
+    CHECK_NEAR (gainDb (214.1f, 0.0f, 6, true, 214.1f), 0.0, 0.3);
+    CHECK (gainDb (123.6f, 0.0f, 6, true, 214.1f) < -20.0);
+}

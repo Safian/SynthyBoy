@@ -1064,6 +1064,12 @@ constexpr ParamInfo kRaw[] = {
     SB_CLIP_NOTE (9), SB_CLIP_NOTE (10), SB_CLIP_NOTE (11), SB_CLIP_NOTE (12), SB_CLIP_NOTE (13), SB_CLIP_NOTE (14), SB_CLIP_NOTE (15), SB_CLIP_NOTE (16),
     cont ("clip.quantize", "Key Clip Launch Quantize", "Clip Player", 0.0f, 4.0f, 0.0f, Unit::none, kAuto),
     cont ("clip.quantize_phase", "Key Clip Launch Grid Phase", "Clip Player", 0.0f, 1000.0f, 0.0f, Unit::ms, kAuto),
+    whole ("filter1.phaser_stages", "Filter 1 Classic Phaser Stages", "Filter 1", 0.0f, 8.0f, 0.0f, Unit::none, kAuto),
+    onOff ("filter1.phaser_negative", "Filter 1 Classic Phaser Negative", "Filter 1", false),
+    whole ("filter2.phaser_stages", "Filter 2 Classic Phaser Stages", "Filter 2", 0.0f, 8.0f, 0.0f, Unit::none, kAuto),
+    onOff ("filter2.phaser_negative", "Filter 2 Classic Phaser Negative", "Filter 2", false),
+    cont ("filter1.source_extra_gain", "Filter 1 Source Extra Gain", "Filter 1", 0.0f, 24.0f, 0.0f, Unit::dB, kAuto),
+    cont ("filter2.source_extra_gain", "Filter 2 Source Extra Gain", "Filter 2", 0.0f, 24.0f, 0.0f, Unit::dB, kAuto),
 };
 
 constexpr size_t kCount = sizeof (kRaw) / sizeof (kRaw[0]);

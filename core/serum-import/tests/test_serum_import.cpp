@@ -2561,3 +2561,29 @@ TEST (serum_h6_drive_law_adds_the_measured_level)
     CHECK_NEAR (serumimport::filterDriveLevelDb ("H6", 75.0, 60.0), 3.9, 1.0e-5);
     CHECK_NEAR (serumimport::filterDriveLevelDb ("H6", 100.0, 100.0), 5.0, 1.0e-5);
 }
+
+TEST (serum_phase_filter_types_import_stage_count_polarity_and_the_gain_beyond_the_level_knob)
+{
+    auto phase = [] (const char* type, double drive)
+    {
+        Preset p;
+        p.set ("VoiceFilter0", map ({ { "plainParams", map (withText ({ { "kParamEnable", 1 }, { "kParamDrive", drive }, { "kParamFreq", 0.5 }, { "kParamReso", 55.0 } },
+                                                                     { { "kParamType", type } })) } }));
+        return run (p.file());
+    };
+    const auto n48 = phase ("Phase48N", 0.0);
+    CHECK_EQ (n48.status, ImportStatus::ok);
+    CHECK_EQ (value (n48, "filter1.phaser_stages"), 8.0f);
+    CHECK_EQ (value (n48, "filter1.phaser_negative"), 1.0f);
+    CHECK_EQ (value (n48, "filter1.source_extra_gain"), 0.0f);
+    CHECK_EQ (value (phase ("Phase12P", 0.0), "filter1.phaser_stages"), 2.0f);
+    CHECK_EQ (value (phase ("Phase12P", 0.0), "filter1.phaser_negative"), 0.0f);
+    CHECK_EQ (value (phase ("Phase24N", 0.0), "filter1.phaser_stages"), 4.0f);
+    CHECK_EQ (value (phase ("Phase36P", 0.0), "filter1.phaser_stages"), 6.0f);
+    // drive 100 needs more than the +12 dB end of the level knob: the rest goes to the extra gain
+    const auto driven = phase ("Phase48N", 100.0);
+    CHECK_NEAR (value (driven, "filter1.level"), 12.0f, 1.0e-4f);
+    CHECK (value (driven, "filter1.source_extra_gain") > 1.0f);
+    // another type has none of it
+    CHECK_EQ (value (phase ("MgL12", 0.0), "filter1.phaser_stages"), 0.0f);
+}

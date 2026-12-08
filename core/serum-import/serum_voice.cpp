@@ -956,6 +956,12 @@ void Importer::voiceFilter (int i)
         }
     }
     const std::string typeName = isText (tp) ? str (tp) : std::string ("MgL12");
+    if (typeName.size() == 8 && typeName.compare (0, 5, "Phase") == 0 && (typeName[7] == 'P' || typeName[7] == 'N'))
+    {
+        // Phase12 .. Phase48 P / N: 2, 4, 6, 8 all-pass sections, output input plus (P) or minus (N) the all-pass output (m-361)
+        store (area + ".phaser_stages", ((typeName[5] - '0') * 10 + (typeName[6] - '0')) / 6);   // 12, 24, 36, 48 dB per octave
+        store (area + ".phaser_negative", typeName[7] == 'N' ? 1 : 0);
+    }
     if ((typeName == "MgL12" || typeName == "DirtyMg") && get (pp, "kParamVar") < 0)
         store (area + ".var", 0.0);
     const int enabled = indexOf (area + ".on");
@@ -978,6 +984,7 @@ void Importer::voiceFilter (int i)
                 // Bound the intermediate value too, as the destination's normal trim setter does.
                 const double drivenTrim = makeup > 0.0 ? store (area + ".level", trim + makeup) : trim;
                 const double wetTrim = transfer != 0.0 ? store (area + ".level", drivenTrim + transfer) : drivenTrim;
+                store (area + ".source_extra_gain", std::max (0.0, trim + makeup + transfer - wetTrim));   // the part of the wanted gain beyond the end of the level knob
                 store (area + ".source_wet_trim", wetTrim - trim);
             }
         }

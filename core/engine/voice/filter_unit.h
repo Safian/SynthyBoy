@@ -17,6 +17,23 @@ namespace synthyboy
 {
 namespace synth
 {
+/** The source phaser cutoff is 13 semitones below the generic voice filter law (measured: 215 Hz at the knob 0.5, the law gives 453 Hz). */
+inline constexpr float kClassicPhaserCutoffScale = 0.47287f;   // 2 ^ (-13 / 12)
+
+/** The cutoff of the source phaser sounds this factor higher than that law (notch positions of Phase48N at knobs 0.5 .. 0.9: 1.00 at 215 Hz, 1.02 at 470 Hz, 1.06 at 1.0 kHz,
+    1.12 at 2.2 kHz and above); piecewise linear in the logarithm of the cutoff. */
+inline float classicPhaserCutoffWarp (float hz) noexcept
+{
+    static constexpr float kHz[] = { 250.0f, 466.0f, 1017.0f, 2218.0f, 4840.0f };
+    static constexpr float kFactor[] = { 1.0f, 1.021f, 1.060f, 1.116f, 1.12f };
+    if (hz <= kHz[0])
+        return 1.0f;
+    for (int i = 1; i < 5; ++i)
+        if (hz < kHz[i])
+            return kFactor[i - 1] + (kFactor[i] - kFactor[i - 1]) * std::log2 (hz / kHz[i - 1]) / std::log2 (kHz[i] / kHz[i - 1]);
+    return kFactor[4];
+}
+
 struct FilterSettings
 {
     int model = 3, style = 0;
@@ -25,6 +42,8 @@ struct FilterSettings
     float inputDriveScale = 1.0f, inputDriveKnee = 0.0f; // optional input stage before the wet filter
     bool clean = false;
     bool classicImported = false;
+    int phaserStages = 0;                 // imported phaser: all-pass sections (2, 4, 6, 8), 0 = the native phaser
+    bool phaserNegative = false;
     bool noSmoothing = false;             // quality.no_smoothing: the classic wavetable synth models' cutoff / resonance smoothing is skipped
     bool fast = false;                    // tier low: cheaper tanh in the classic models
     bool scalarOnly = false;              // measurements (setSavingsOff): the two sides of a classic wavetable synth model run one after the other also where a pair kernel exists
@@ -212,9 +231,12 @@ public:
         const bool isImportedEms = s.classicImported && type == static_cast<int> (filters::FilterType::EMSLadder);
         const bool isImportedMgLadder = s.classicImported && type == static_cast<int> (filters::FilterType::MGLadder);
         const bool isImportedDirtyMg = s.classicImported && type == static_cast<int> (filters::FilterType::MGDirty);
+        const bool isImportedPhaser = s.classicImported && s.phaserStages > 0 && (type == static_cast<int> (filters::FilterType::PhsL));
         const float cutoffFloor = isImportedEms ? filters::kMGLow12MinCutoffHz
-            : isImportedMgLadder ? 30.0f : filters::minCutoffHz (static_cast<filters::FilterType> (type));
-        const float cutoffScale = isImportedDirtyMg ? 0.835f : 1.0f;
+            : isImportedMgLadder ? 30.0f : isImportedPhaser ? 4.0f : filters::minCutoffHz (static_cast<filters::FilterType> (type));
+        // the cutoff of the source phaser sounds up to 12 percent higher than its knob law above 1 kHz (measured notch positions)
+        const float phaserWarp = isImportedPhaser ? kClassicPhaserCutoffScale * classicPhaserCutoffWarp (s.cutoffHz * kClassicPhaserCutoffScale) : 1.0f;
+        const float cutoffScale = isImportedDirtyMg ? 0.835f : phaserWarp;
         p.cutoff = std::clamp (s.cutoffHz * cutoffScale, cutoffFloor, 20000.0f);
         const float res01 = clamp01 (s.resonance);
         p.resonance = isImportedDirtyMg ? res01 * res01 : res01;
@@ -227,6 +249,8 @@ public:
         p.linearLadderFeedback = s.inputDriveKnee > 0.0f && type == static_cast<int> (filters::FilterType::MGLow12);
         p.fastCutoff = fastCutoff || p.linearLadderFeedback;
         p.classicImported = s.classicImported;
+        p.phaserStages = isImportedPhaser ? s.phaserStages : 0;
+        p.phaserNegative = isImportedPhaser && s.phaserNegative;
         p.classicDriveGain = (isImportedEms || isImportedMgLadder) ? s.inputDriveScale : 1.0f;
         p.coefHold = s.fast ? 4 : 1; // tier low: the coefficients follow the smoothed cutoff every fourth sample (the memo of the transcendental functions then hits)
         auto continuousRampFrom = [&] (float prevHz, float curHz) noexcept -> float
