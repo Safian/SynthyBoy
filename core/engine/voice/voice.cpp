@@ -1922,7 +1922,9 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
         // noise.type = Sample: a content sample is the source (a missing file plays the generator)
         const ContentSet* ncs = g.content;
         noiseUseSample = noiseCh.on && ni.type >= 0 && P (ni.type) >= 0.5f && ncs != nullptr && ncs->sample[4].valid;
-        const bool nextClassicPlayback = noiseUseSample && g.base[ni.classicPlayback] >= 0.5f;
+        const bool classicNoise = ni.classicPlayback >= 0 && g.base[ni.classicPlayback] >= 0.5f;
+        const bool nextClassicPlayback = noiseUseSample && classicNoise;
+        classicNoiseGenerator = !noiseUseSample && classicNoise;
         if (nextClassicPlayback && (!classicNoisePlayback || fresh || noiseBound != ncs))
             for (auto& channel : noiseOutputHistory)
                 std::fill_n (channel, classicwt::kPlainHistory, 0.0f);
@@ -2420,9 +2422,11 @@ void Voice::render (const MixOut& out, int n, int t0) noexcept
     {
         SB_SECTION (sections::noise);
         // noise.pitch: the generator played at another rate (down: the band shrinks, up: white but quieter) and noise.filter
-        const NoiseCoeffs& nc = noiseCoeffs.get (noisePitchSemis, noiseFilterAmount, gl->sampleRate);
+        const NoiseCoeffs& nc = noiseCoeffs.get (noisePitchSemis, noiseFilterAmount, gl->sampleRate, classicNoiseGenerator);
         const float pitchGain = nc.pitchGain, lpC = nc.lpC, fC = nc.fC;
         const float fa = noiseFilterAmount;
+        const bool classicBq = classicNoiseGenerator;
+        const float nb0 = nc.b0, nb1 = nc.b1, nb2 = nc.b2, na1 = nc.a1, na2 = nc.a2;
         auto shapeNoiseCh = [&] (int ch, float x) noexcept
         {
             float* lp = noiseLp[ch];
@@ -2431,6 +2435,15 @@ void Voice::render (const MixOut& out, int n, int t0) noexcept
                     x = (lp[i] += lpC * (x - lp[i]));
             x *= pitchGain;
             float* f = noiseFilt[ch];
+            if (classicBq)
+            {
+                if (std::fabs (fa) <= 1.0e-4f)
+                    return x;
+                const float y = nb0 * x + f[0];
+                f[0] = flushDenormal (nb1 * x - na1 * y + f[1]);
+                f[1] = flushDenormal (nb2 * x - na2 * y);
+                return y;
+            }
             f[0] += fC * (x - f[0]);
             f[1] += fC * (f[0] - f[1]);
             if (fa < -1.0e-4f)
@@ -2465,8 +2478,9 @@ void Voice::render (const MixOut& out, int n, int t0) noexcept
         else
         {
             const bool fastNoise = (gl->economy & kEconomyMath) != 0;
-            const float lScale = 1.41421356f * gl2;
-            const float rScale = 1.41421356f * gr2;
+            const float genTrim = classicNoiseGenerator ? 0.47643f : 1.0f; // -6.44 dB generator trim matching Serum noise output
+            const float lScale = 1.41421356f * gl2 * genTrim;
+            const float rScale = 1.41421356f * gr2 * genTrim;
             for (int k = 0; k < n; ++k)
             {
                 const float t = static_cast<float> (t0 + k + 1) * invP;

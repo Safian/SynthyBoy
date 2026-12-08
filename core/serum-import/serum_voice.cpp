@@ -682,7 +682,7 @@ void Importer::noiseOsc()
                 consume (rel);
             }
         }
-        if (sampleStored)
+        if (sampleStored || type >= 0 || get (B, "relativePathToNoiseSample") >= 0)
             store ("noise.classic_playback", 1);
         if (isText (rel) && ! used[static_cast<size_t> (rel)])
         {

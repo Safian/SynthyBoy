@@ -411,6 +411,7 @@ private:
     const ContentSet* noiseBound = nullptr;
     bool noiseUseSample = false;
     bool classicNoisePlayback = false;
+    bool classicNoiseGenerator = false;
     float noiseOutputHistory[2][classicwt::kPlainHistory] = {};
     float noiseFilt[2][2] = {}, noiseLp[2][4] = {}; // noise.filter poles, generator pitch low pass
     float noiseFilterAmount = 0.0f, noisePitchSemis = 0.0f;

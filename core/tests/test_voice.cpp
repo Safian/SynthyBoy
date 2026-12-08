@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include <cmath>
+#include <complex>
 #include <cstdio>
 #include <string>
 #include <vector>
@@ -2322,8 +2323,8 @@ TEST (voice_t044_voice_footprint_and_lazy_allocations)
 {
     std::printf ("    sizeof(Voice)=%zu, sizeof(LibOsc)=%zu, sizeof(WtOsc)=%zu, sizeof(FilterUnit)=%zu\n",
                   sizeof (synth::Voice), sizeof (synth::LibOsc), sizeof (synth::WtOsc), sizeof (synth::FilterUnit));
-    // Arm64 size guard. The integrated imported voice layout is measured in m-263.
-    CHECK (sizeof (synth::Voice) <= 30704u);
+    // Arm64 size guard. The integrated imported voice layout is measured in m-263; the five biquad coefficients of the imported noise filter add 16 bytes (m-400).
+    CHECK (sizeof (synth::Voice) <= 30720u);
 
     synth::MorphScratch sharedMorph;
     synth::Voice v;
@@ -3018,4 +3019,79 @@ TEST (voice_imported_mgl24_applies_cutoff_curve_and_var_resonance_gain)
     CHECK_NEAR (dbV100 - dbV0, 1.633, 0.08);
     // Native mode (source_drive = -1) remains unchanged regardless of var at low resonance.
     CHECK_NEAR (measureRmsDb (-1.0f, 0, 100.0f) - measureRmsDb (-1.0f, 0, 0.0f), 0.0, 0.15);
+}
+
+// Imported (classic) noise generator: -6.44 dB level trim (measured noise_White c025..c075 +5.1..+6.7 dB without it, 0.0..+0.4 dB with it) and the 2-pole
+// Butterworth colour filter (low pass below the dial middle, high pass above), both reached only through noise.classic_playback.
+TEST (voice_imported_noise_generator_has_the_measured_trim_and_butterworth_filter)
+{
+    auto rmsOf = [] (bool classic)
+    {
+        auto e = make();
+        sinePatch (*e);
+        set (*e, "osc1.on", 0);
+        set (*e, "noise.on", 1);
+        set (*e, "noise.type", 0);
+        set (*e, "noise.level", 100);
+        set (*e, "noise.classic_playback", classic ? 1.0f : 0.0f);
+        const auto out = run (*e, { sbtest::noteOn (0, 60) }, 0.5);
+        double acc = 0.0;
+        for (size_t i = 12000; i < 22000; ++i)
+            acc += static_cast<double> (out.left[i]) * static_cast<double> (out.left[i]);
+        return std::sqrt (acc / 10000.0);
+    };
+    CHECK_NEAR (20.0 * std::log10 (rmsOf (true) / rmsOf (false)), -6.44, 0.35);
+
+    // The classic biquads: low pass has unit gain at DC and -3.01 dB at its corner, the high pass unit gain at Nyquist and -3.01 dB at its corner.
+    auto gainDb = [] (const synth::NoiseCoeffs& c, double hz)
+    {
+        const double w = 2.0 * kTestPi * hz / kSr;
+        const std::complex<double> z1 = std::polar (1.0, -w), z2 = std::polar (1.0, -2.0 * w);
+        const std::complex<double> h = (double (c.b0) + double (c.b1) * z1 + double (c.b2) * z2) / (1.0 + double (c.a1) * z1 + double (c.a2) * z2);
+        return 20.0 * std::log10 (std::abs (h));
+    };
+    const synth::NoiseCoeffs lp = synth::computeNoiseCoeffs (0.0f, -0.5f, kSr, true);
+    const double lpCorner = 20.1 * std::exp2 (22.15 * 0.25);
+    CHECK_NEAR (gainDb (lp, 20.0), 0.0, 0.05);
+    CHECK_NEAR (gainDb (lp, lpCorner), -3.01, 0.4);
+    CHECK (gainDb (lp, 4.0 * lpCorner) < -20.0);
+    const synth::NoiseCoeffs hp = synth::computeNoiseCoeffs (0.0f, 0.5f, kSr, true);
+    const double hpCorner = 20.0 * std::exp2 (22.05 * 0.25);
+    CHECK_NEAR (gainDb (hp, 23900.0), 0.0, 0.1);
+    CHECK_NEAR (gainDb (hp, hpCorner), -3.01, 0.15);
+    CHECK (gainDb (hp, hpCorner * 0.25) < -20.0);
+    // The native path keeps the 1-pole coefficient and no biquad.
+    const synth::NoiseCoeffs nat = synth::computeNoiseCoeffs (0.0f, -0.5f, kSr, false);
+    CHECK_EQ (nat.b0, 1.0f);
+    CHECK_EQ (nat.a1, 0.0f);
+}
+
+// Imported Sub kSine (frame 0) has the reference polarity -sin: the first half cycle after the start is negative, the non-classic Sub starts positive.
+TEST (voice_imported_sub_sine_starts_inverted)
+{
+    auto firstHalfSum = [] (bool classic)
+    {
+        auto e = make();
+        set (*e, "master.volume", 0.0f);
+        set (*e, "master.velocity_track", 0.0f);
+        set (*e, "osc1.on", 0.0f);
+        set (*e, "filter1.on", 0.0f);
+        set (*e, "osc4.on", 1.0f);
+        set (*e, "osc4.type", static_cast<float> (kOscTypeSub));
+        set (*e, "osc4.wavetable", static_cast<float> (kWavetableSub));
+        set (*e, "osc4.frame", 0.0f);
+        set (*e, "osc4.phase", 0.0f);
+        set (*e, "osc4.level", 100.0f);
+        set (*e, "osc4.classic_sub", classic ? 1.0f : 0.0f);
+        set (*e, "env1.attack", 1.0f);
+        set (*e, "env1.sustain", 100.0f);
+        // C2 (65.4 Hz): half a cycle is 367 samples
+        const auto out = run (*e, { sbtest::noteOn (0, 36) }, 0.1);
+        double acc = 0.0;
+        for (size_t i = 8; i < 340; ++i)
+            acc += static_cast<double> (out.left[i]);
+        return acc;
+    };
+    CHECK (firstHalfSum (false) > 0.5);
+    CHECK (firstHalfSum (true) < -0.5);
 }
