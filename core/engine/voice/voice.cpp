@@ -1735,6 +1735,9 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
             t.spread = op.spread;
             t.blend = op.uniBlend;
             t.law = op.law;
+            // A tier cap below the voice count of the preset: the capped oscillator takes the gain of the uncapped law (the power ratio of its voice gains, m-413)
+            if (op.law == 1 && op.voicesRaw > t.voices)
+                t.level *= classicunison::capGain (op.voicesRaw, t.voices, op.uniBlend, op.spread);
             t.warp[0] = op.warp[0];
             t.warpAmount[0] = op.warpAmount[0];
             t.warpPhase[0] = op.warpPhase[0];
