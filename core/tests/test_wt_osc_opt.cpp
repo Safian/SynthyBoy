@@ -303,6 +303,33 @@ TEST (imported_unison_phase_uses_the_measured_rank_and_squared_random_range)
     CHECK (full[lowestLane] != other[lowestLane]);
 }
 
+// The standard-profile start draws of serial 0..4 (isolated sine, zero detune, hard-panned lanes; m-407): the first value is the common draw, the second the oscillator lane draw.
+TEST (imported_standard_profile_start_draws_come_from_the_measured_table)
+{
+    using classicwt::PrngProfile;
+    uint16_t row[2] = {};
+    CHECK (classicwt::standardDraws (PrngProfile::standard, 0, 0, 2, row));
+    CHECK_EQ (row[0], uint16_t { 3322 });
+    CHECK_EQ (row[1], uint16_t { 34923 });
+    CHECK (classicwt::standardDraws (PrngProfile::standard, 1, 0, 2, row));
+    CHECK_EQ (row[1], uint16_t { 14699 });
+    CHECK (classicwt::standardDraws (PrngProfile::standard, 2, 0, 1, row));
+    CHECK_EQ (row[1], uint16_t { 19726 });
+    CHECK (classicwt::standardDraws (PrngProfile::standard, 0, 1, 2, row));
+    CHECK_EQ (row[0], uint16_t { 1131 });
+    CHECK_EQ (row[1], uint16_t { 9107 });
+    CHECK (classicwt::standardDraws (PrngProfile::noiseGen, 0, 1, 2, row));
+    CHECK_EQ (row[0], uint16_t { 64277 });
+    CHECK_EQ (row[1], uint16_t { 56240 });
+    CHECK (classicwt::standardDraws (PrngProfile::noiseGenSounding, 2, 4, 2, row));
+    CHECK_EQ (row[1], uint16_t { 2969 });
+    CHECK (! classicwt::standardDraws (PrngProfile::standard, 0, 5, 2, row));
+    CHECK (! classicwt::standardDraws (PrngProfile::standard, 0, 0, 3, row));
+    CHECK (! classicwt::standardDraws (PrngProfile::hyperFree, 0, 0, 2, row));
+    CHECK (classicwt::isStandardFamily (PrngProfile::noiseGen));
+    CHECK (! classicwt::isStandardFamily (PrngProfile::hyperFree));
+}
+
 TEST (imported_unison_restarts_with_its_legato_opening_after_silence)
 {
     using namespace synthyboy::synth;

@@ -1754,6 +1754,7 @@ void SynthEngine::startNote (const Pressed& n, bool fromRecall, const Voice* rel
         : (classicPrngProfile == 1 && !mono && havePrev && ns.serial == 1) ? classicwt::PrngProfile::hyperFreePolyOverlap
         : (classicPrngProfile == 2 && !mono && (havePrev || classicOpening.sequence == classicwt::Opening::polyOverlap) && ns.serial >= 1 && ns.serial < 5)
             ? classicwt::PrngProfile::hyperRandomShPolyOverlap
+        : (classicPrngProfile == 0 && !mono && classicNoiseGenContext) ? (havePrev ? classicwt::PrngProfile::noiseGenSounding : classicwt::PrngProfile::noiseGen)
         : static_cast<classicwt::PrngProfile> (classicPrngProfile);
     chosen->start (ns, chosen->lastL(), chosen->lastR());
     if (heldVoice != nullptr)
@@ -3205,6 +3206,8 @@ void SynthEngine::process (const Event* events, int numEvents, float* left, floa
                     hasHyper = true;
                     break;
                 }
+        classicNoiseGenContext = base[static_cast<size_t> (pi.classicMatrixTransfer)] >= 0.5f && pi.noise.classicPlayback >= 0 && pi.noise.type >= 0
+                                 && base[static_cast<size_t> (pi.noise.classicPlayback)] >= 0.5f && base[static_cast<size_t> (pi.noise.type)] < 0.5f;
         if (!hasHyper)
             classicPrngProfile = 0;
         else

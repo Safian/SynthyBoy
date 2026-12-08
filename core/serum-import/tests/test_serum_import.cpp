@@ -198,6 +198,16 @@ TEST (serum_wavetable_phase_defaults_to_half_a_cycle_and_preserves_explicit_zero
     CHECK_EQ (norm (r, "osc2.phase"), 0.0f);
 }
 
+// A default wavetable block still carries the source defaults of its rows: phase 180 and random phase 100 (m-407).
+TEST (serum_default_wavetable_block_keeps_the_phase_and_random_phase_defaults)
+{
+    Preset p;
+    p.set ("Oscillator0", map ({ { "WTOsc0", map ({ { "plainParams", map ({}) } }) } }));
+    const auto r = run (p.file());
+    CHECK_EQ (norm (r, "osc1.phase"), 180.0f);
+    CHECK_EQ (norm (r, "osc1.random_phase"), 100.0f);
+}
+
 // A wavetable oscillator whose file names no table plays the default table of the source, 1.53 dB louder than our saw (m-364).
 TEST (serum_wavetable_oscillator_without_a_table_gets_the_default_table_gain)
 {
