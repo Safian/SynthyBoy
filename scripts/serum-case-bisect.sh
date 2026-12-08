@@ -25,7 +25,7 @@ trap restore EXIT
 for c in "${commits[@]}"; do
     sha="$(git rev-parse --short "$c")"
     git checkout "$c" -- core tools
-    bash /Users/szabi/Documents/Projects/Safian/.hw-local/tools/buildslot.sh cmake --build --preset dev -j4 --target synthyboy_serum_import synthyboy_ref_render > "$out.build-$sha.log" 2>&1 || { echo "build failed at $sha, see $out.build-$sha.log" >&2; exit 1; }
+    bash "${BUILDSLOT:-$root/../.hw-local/tools/buildslot.sh}" cmake --build --preset dev -j4 --target synthyboy_serum_import synthyboy_ref_render > "$out.build-$sha.log" 2>&1 || { echo "build failed at $sha, see $out.build-$sha.log" >&2; exit 1; }
     echo "== $sha"
     if [ -n "$runcmd" ]; then SHA="$sha" bash -c "$runcmd" 2>&1 | tail -n 40; continue; fi
     python3 scripts/serum-parity.py "$manifest" --out "$out/$sha" --importer build-dev/tools/serum-import/synthyboy_serum_import \
