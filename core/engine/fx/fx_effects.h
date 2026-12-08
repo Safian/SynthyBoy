@@ -98,8 +98,8 @@ struct LoopBand
     }
 };
 
-/** Gain of the first echo of an imported delay (flat band): the source echo is 1.08 dB above the input. */
-inline constexpr float kImportedEchoGain = 1.1323f;
+/** Gain of the first echo of an imported delay (flat band): settled notes (after the 0.1 s load transient) match 0.00 dB. */
+inline constexpr float kImportedEchoGain = 1.0f;
 
 /** Every effect: prepare once, setParams once per control period, process in place. `mix` is 0 .. 1; the level (dB) is applied by the chain. */
 class Delay
@@ -109,7 +109,7 @@ public:
     {
         float mix = 0.3f, feedback = 0.4f, timeL = 0.3f, timeR = 0.3f, cutoff = 260.0f, spread = 1.0f, offsetL = 1.0f, offsetR = 1.0f;
         int style = 1;
-        bool hq = false, classicMix = false;
+        bool hq = false, classicMix = false, classicFreeTime = false;
     };
     void prepare (double sr)
     {
@@ -147,9 +147,16 @@ public:
         const float sr = static_cast<float> (sampleRate);
         // the target periods (seconds) of the two sides; Mid ping pong adds the right time to the left side
         float tL = p.timeL * p.offsetL, tR = (p.style == 0 ? p.timeL : p.timeR) * p.offsetR;
+        if (p.classicFreeTime)
+        {
+            const float freeOffset = 0.001f + 2.0f / sr;
+            tL -= freeOffset;
+            tR -= freeOffset;
+        }
         if (p.style == 3 && !p.classicMix)
             tL = tL + tR;
-        const float fTarget[2] = { 1.0f / std::clamp (tL, 3.0f / sr, 4.0f), 1.0f / std::clamp (tR, 3.0f / sr, 4.0f) };
+        const float minSec = (p.classicFreeTime ? 8.0f : 3.0f) / sr;
+        const float fTarget[2] = { 1.0f / std::clamp (tL, minSec, 4.0f), 1.0f / std::clamp (tR, minSec, 4.0f) };
         if (!primed)
         {
             fLast[0] = fTarget[0];

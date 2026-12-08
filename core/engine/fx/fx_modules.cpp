@@ -287,6 +287,7 @@ public:
         p.mix = wetMix (clamp01 (pct (b, d, mix)));
         p.feedback = pct (b, d, feedback);
         const int s = choice (b, sync);
+        p.classicFreeTime = s == 0 && p.classicMix;
         if (s == 0)
         {
             p.timeL = V (b, d, time) * 0.001f;

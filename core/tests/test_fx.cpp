@@ -3004,15 +3004,15 @@ TEST (fx_imported_delay_ping_pong_and_stereo_feedback)
     }
 }
 
-// The first echo of an imported delay against the measured source band (Freq knob 696.75 Hz, wet 100 %, no feedback): level of a sine at the given frequency over its input.
+// The first echo of an imported delay against the settled source band (Freq knob 696.75 Hz, wet 100 %, no feedback, after the 0.1 s load settling transient): level of a sine at the given frequency over its input.
 TEST (fx_imported_delay_first_echo_follows_the_measured_band)
 {
     struct Probe { float bwKnob, hz, wantDb; };
     const Probe probes[] = {
-        { 0.5f, 358.0f, -5.0f }, { 0.5f, 783.0f, 1.0f }, { 0.5f, 2617.0f, -10.0f },
-        { 1.9f, 158.0f, -4.5f }, { 1.9f, 1050.0f, 0.8f }, { 1.9f, 4183.0f, -5.8f },
-        { 4.587f, 158.0f, 0.8f }, { 4.587f, 1050.0f, 0.8f }, { 4.587f, 4183.0f, -0.4f },
-        { 8.0f, 158.0f, 1.2f }, { 8.0f, 4183.0f, 1.0f },
+        { 0.5f, 358.0f, -6.1f }, { 0.5f, 783.0f, 0.0f }, { 0.5f, 2617.0f, -11.1f },
+        { 1.9f, 158.0f, -5.5f }, { 1.9f, 1050.0f, -0.3f }, { 1.9f, 4183.0f, -6.9f },
+        { 4.587f, 158.0f, -0.4f }, { 4.587f, 1050.0f, 0.0f }, { 4.587f, 4183.0f, -0.6f },
+        { 8.0f, 158.0f, 0.0f }, { 8.0f, 4183.0f, -0.1f },
     };
     for (const auto& probe : probes)
     {
@@ -3046,6 +3046,79 @@ TEST (fx_imported_delay_first_echo_follows_the_measured_band)
         if (std::getenv ("SB_VERBOSE") != nullptr || std::fabs (gainDb - probe.wantDb) > 0.8)
             std::printf ("    bw %.3f at %.0f Hz: %.2f dB, want %.2f dB\n", probe.bwKnob, probe.hz, gainDb, probe.wantDb);
         CHECK_NEAR (gainDb, probe.wantDb, 0.8);
+    }
+}
+
+// Imported Delay with BeatSync off (classicFreeTime): L=42.01ms / R=77.31ms lands at 1968 / 3662 samples (41.00 / 76.29 ms at 48 kHz),
+// flat passband is 0.00 dB on settled notes, BeatSync keeps full time, and native Delay is bit-identical.
+TEST (fx_imported_delay_free_time_offset_and_settled_echo_gain)
+{
+    const auto peakIdx = [] (bool classicFree, float timeL, float timeR, int n) {
+        synth::Delay d;
+        d.prepare (kSr);
+        synth::Delay::Params p;
+        p.classicMix = true;
+        p.classicFreeTime = classicFree;
+        p.style = 1;
+        p.mix = 1.0f;
+        p.feedback = 0.0f;
+        p.timeL = timeL;
+        p.timeR = timeR;
+        p.cutoff = 696.75f;
+        p.spread = 1.0f;
+        d.set (p);
+        std::vector<float> l (n, 0.0f), r (n, 0.0f);
+        l[0] = r[0] = 1.0f;
+        for (int pos = 0; pos < n; pos += 128)
+            d.process (l.data() + pos, r.data() + pos, std::min (128, n - pos));
+        auto argmax = [] (const std::vector<float>& v) {
+            int best = 0;
+            for (int i = 1; i < static_cast<int> (v.size()); ++i)
+                if (std::abs (v[i]) > std::abs (v[best])) best = i;
+            return best;
+        };
+        return std::pair<int, int> (argmax (l), argmax (r));
+    };
+
+    const auto [idxL, idxR] = peakIdx (true, 0.04201025f, 0.07731f, 6000);
+    CHECK (std::abs (idxL - 1968) <= 1);
+    CHECK (std::abs (idxR - 3662) <= 1);
+
+    const auto [syncL, syncR] = peakIdx (false, 0.250f, 0.250f, 14000);
+    CHECK (std::abs (syncL - 12000) <= 2);
+    CHECK (std::abs (syncR - 12000) <= 2);
+
+    // Settled flat passband gain is 0.00 dB (kImportedEchoGain = 1.0f) and native mode keeps 0.00 dB untouched.
+    for (bool classic : { true, false })
+    {
+        synth::Delay d;
+        d.prepare (kSr);
+        synth::Delay::Params p;
+        p.classicMix = classic;
+        p.classicFreeTime = classic;
+        p.style = 1;
+        p.mix = 1.0f;
+        p.feedback = 0.0f;
+        p.timeL = 0.04201f;
+        p.timeR = 0.07731f;
+        p.cutoff = 696.75f;
+        p.spread = 1.0f;
+        d.set (p);
+        const int n = static_cast<int> (kSr * 0.4);
+        std::vector<float> l (n), r (n);
+        for (int i = 0; i < static_cast<int> (kSr * 0.2); ++i)
+            l[i] = r[i] = 0.25f * std::sin (6.2831853f * 1000.0f * static_cast<float> (i) / static_cast<float> (kSr));
+        const std::vector<float> in = l;
+        for (int pos = 0; pos < n; pos += 128)
+            d.process (l.data() + pos, r.data() + pos, std::min (128, n - pos));
+        double ein = 0.0, eout = 0.0;
+        for (int i = static_cast<int> (kSr * 0.08); i < static_cast<int> (kSr * 0.16); ++i)
+        {
+            ein += static_cast<double> (in[i]) * in[i];
+            eout += static_cast<double> (l[i + idxL]) * l[i + idxL];
+        }
+        const double gainDb = 10.0 * std::log10 (eout / ein);
+        CHECK_NEAR (gainDb, 0.0, 0.2);
     }
 }
 

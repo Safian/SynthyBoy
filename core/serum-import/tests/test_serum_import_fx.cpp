@@ -158,6 +158,22 @@ TEST (serum_fx_lead_cal_delay_and_convolve_have_no_dropped_fx_fields)
     CHECK_EQ (value (r, "convolve.on"), 1.0f);
     CHECK_EQ (value (r, "convolve.law"), 1.0f);
     CHECK_NEAR (value (r, "convolve.ir_gain"), -14.37, 0.05);
+
+    // BeatSync off (free ms) with omitted kParamTimeR uses 77.31 ms (landing at 76.29 ms after the 1.04 ms free-time offset).
+    Preset freeDelay;
+    freeDelay.set ("FXRack1", map ({ { "FX", arr ({
+        fxModule ("FXDelay", 3.0, {
+            { "kParamEnable", num (1.0) },
+            { "kParamBeatSync", num (0.0) },
+            { "kParamTimeL", num (0.04201025) },
+            { "kParamWet", num (26.754) },
+        })
+    }) } }));
+    const auto rf = run (freeDelay.file ("BrassDelayFree"), &res);
+    CHECK_EQ (rf.status, ImportStatus::ok);
+    CHECK_NEAR (slotPlain (rf, 0, "delay.sync"), 0.0, 1e-4);
+    CHECK_NEAR (slotPlain (rf, 0, "delay.time"), 42.01, 0.05);
+    CHECK_NEAR (slotPlain (rf, 0, "delay.time2"), 77.31, 0.05);
 }
 
 // Convolution: IpTrim follows 1 dB/dB linearly across [-34, +6] dB (the peak of the played impulse is the knob, m-387; m-344 corrected the clipped Woody table of m-299)

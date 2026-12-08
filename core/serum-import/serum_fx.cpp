@@ -681,7 +681,12 @@ void Importer::fxEntry (int rack, int index, int node, const std::string& path)
             return n >= 0 && isNumber (n) ? num (n) : fallback;
         };
         const bool beatSync = position ("kParamBeatSync", 1.0) >= 0.5;
-        if (! beatSync) put ("delay.sync", 0, nullptr);
+        if (! beatSync)
+        {
+            put ("delay.sync", 0, nullptr);
+            if (find ("kParamTimeR") < 0)
+                put ("delay.time2", 77.31, nullptr);
+        }
         else
         {
             struct Step { double upTo, ms; int division; };   // division: index in the list of delay.division, -1 = none
