@@ -26,7 +26,9 @@ public:
     /** mode 0 Compress, 1 Limit (look-ahead brickwall at the upper threshold), 2 classic wavetable synth (peak compressor). */
     struct Params { float mix = 1.0f, attack = 0.5f, release = 0.5f, crossLow = 120.0f, crossHigh = 2500.0f; int bands = 0, mode = 0; Band band[3]; bool classicLimit = false; };
     static constexpr float kLookAheadSeconds = 0.0015f;
-    static constexpr float kClassicLimitCeiling = 3.3244f; // +10.434 dBFS pre-master (+7.394 dBFS = 2.3425 post-master) post-makeup hard ceiling in the imported classic limiter before its 12 Hz HPF (m-396)
+    static constexpr float kClassicAttackTau = 0.492f;  // single band peak compressor: gain reduction attack time constant / Attack knob (m-438)
+    static constexpr float kClassicReleaseTau = 0.949f; // and the release time constant / Release knob
+    static constexpr float kClassicLimitCeiling =3.3244f; // +10.434 dBFS pre-master (+7.394 dBFS = 2.3425 post-master) post-makeup hard ceiling in the imported classic limiter before its 12 Hz HPF (m-396)
 
     /** The look-ahead in samples (the latency of the limit mode). */
     static int lookAheadFor (double sr) noexcept { return std::max (1, static_cast<int> (std::lround (kLookAheadSeconds * sr))); }
@@ -548,10 +550,12 @@ private:
             }
             else
             {
-                const float compAtkTau = 0.37f * compAtkMs * compAtkMs / (compAtkMs + 4.0f);
+                // single band: the gain reduction in dB follows the instantaneous stereo peak through two one pole smoothers, the time constants are proportional to the Attack and Release knobs
+                // (kClassicAttackTau, kClassicReleaseTau); the settled depth then depends on both because the target falls to zero between the waveform peaks (m-438)
+                const float compAtkTau = kClassicAttackTau * compAtkMs;
                 pre.compAtkCo = 1.0f - std::exp (-1.0f / std::max (compAtkTau * 0.001f * sr, 1.0e-3f));
-                pre.compRelCo = 1.0f - std::exp (-1.0f / releaseSamples);
-                pre.peakDecay = std::exp (-1.0f / (0.001f * sr));
+                pre.compRelCo = 1.0f - std::exp (-1.0f / std::max (kClassicReleaseTau * releaseSamples, 1.0f));
+                pre.peakDecay = 0.0f;
             }
         }
         for (int b = 0; b < 3; ++b)

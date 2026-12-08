@@ -33,6 +33,7 @@ def main():
     ap.add_argument("--win-ms", type=float, default=4.0)
     ap.add_argument("--settle", default="1.0:1.8")
     ap.add_argument("--search", type=float, default=0.6)
+    ap.add_argument("--ref", help="a source capture of the same stage: every line then also gives its settled gain, the difference and the rms difference of the gain curve within --search")
     a = ap.parse_args()
     try:
         rate, xin = mono(a.inp)
@@ -56,7 +57,17 @@ def main():
         for frac in (0.5, 0.632, 0.9):
             hit = np.nonzero(gain[onset:end] <= frac * settled)[0] if settled < 0 else np.nonzero(gain[onset:end] >= frac * settled)[0]
             cells.append(f"{frac * 100:4.1f}% {(hit[0] * a.win_ms if len(hit) else float('nan')):6.1f} ms")
-        print(f"{os.path.splitext(os.path.basename(path))[0]:14s} settled {settled:7.2f} dB  " + "  ".join(cells))
+        extra = ""
+        if a.ref:
+            try:
+                _, yr = mono(a.ref)
+            except (OSError, ValueError) as e:
+                print(e, file=sys.stderr)
+                return 1
+            gr = levels(yr, win) - lin
+            sr = float(np.mean(gr[s0:s1]))
+            extra = f"  | ref {sr:7.2f} dB  settled diff {settled - sr:+6.2f} dB  curve rms {float(np.sqrt(np.mean((gain[onset:end] - gr[onset:end]) ** 2))):5.2f} dB"
+        print(f"{os.path.splitext(os.path.basename(path))[0]:14s} settled {settled:7.2f} dB  " + "  ".join(cells) + extra)
     return 0
 
 
