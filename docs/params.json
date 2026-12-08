@@ -1,4 +1,4 @@
-{"format":"synthyboy-params","version":1,"stateVersion":6,"count":2838,
+{"format":"synthyboy-params","version":1,"stateVersion":6,"count":2839,
 "modSources":[
   {"choice":1,"key":"env1","name":"Env 1","bipolar":false},
   {"choice":2,"key":"env2","name":"Env 2","bipolar":false},
@@ -4209,5 +4209,6 @@
   {"key":"filter2.phaser_negative","id":2731677417,"name":"Filter 2 Classic Phaser Negative","group":"Filter 2","min":0,"max":1,"default":0,"scale":"stepped","skew":1,"interval":1,"decimals":0,"unit":"none","flags":["automatable","stepped"],"choices":["Off","On"],"modulatable":0,"supported":false},
   {"key":"filter1.source_extra_gain","id":2070675965,"name":"Filter 1 Source Extra Gain","group":"Filter 1","min":0,"max":24,"default":0,"scale":"linear","skew":1,"interval":0,"decimals":1,"unit":"dB","flags":["automatable"],"modulatable":0,"supported":false},
   {"key":"filter2.source_extra_gain","id":1226204094,"name":"Filter 2 Source Extra Gain","group":"Filter 2","min":0,"max":24,"default":0,"scale":"linear","skew":1,"interval":0,"decimals":1,"unit":"dB","flags":["automatable"],"modulatable":0,"supported":false},
-  {"key":"hyperdim.classic_rate","id":201884287,"name":"Classic Hyper Rate","group":"FX / Hyper Dimension","min":-1,"max":10,"default":-1,"scale":"linear","skew":1,"interval":0,"decimals":4,"unit":"Hz","flags":["automatable"],"modulatable":0,"supported":false}
+  {"key":"hyperdim.classic_rate","id":201884287,"name":"Classic Hyper Rate","group":"FX / Hyper Dimension","min":-1,"max":10,"default":-1,"scale":"linear","skew":1,"interval":0,"decimals":4,"unit":"Hz","flags":["automatable"],"modulatable":0,"supported":false},
+  {"key":"compressor.classic_limit","id":2626443365,"name":"Classic Limiter","group":"FX / Compressor","min":0,"max":1,"default":0,"scale":"stepped","skew":1,"interval":1,"decimals":0,"unit":"none","flags":["automatable","stepped"],"choices":["Off","On"],"modulatable":0,"supported":false}
 ]}

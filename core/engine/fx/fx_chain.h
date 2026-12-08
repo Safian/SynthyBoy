@@ -35,7 +35,7 @@ struct FxIndex
     int rack[16];
     int on[16]; // by module (the fx.order choices 0 .. 15)
     int level[16];
-    int classicCutoffDepth, filterCutoff;
+    int classicCutoffDepth, filterCutoff, classicLimit;
     int lhFreq, lhLow, lhHigh, lmhFreqLow, lmhFreqHigh, lmhLow, lmhMid, lmhHigh, msMid, msSide;
 };
 const FxIndex& fxIndex() noexcept;

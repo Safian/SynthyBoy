@@ -11,7 +11,9 @@
 #include <string>
 #include <vector>
 
+#include "dsp/fastmath.h"
 #include "fx/fx_chain.h"
+#include "fx/fx_compressor.h"
 #include "fx/fx_effects.h"
 #include "fx/fx_hyper.h"
 #include "fx/fx_latency.h"
@@ -454,6 +456,96 @@ TEST (fx_compressor_extra_mode_and_limiter)
     set (*e, "compressor.limit_latency_comp", 0);
     sbtest::render (*e, {}, 512, 256);
     CHECK_EQ (e->latencySamples(), 0);
+}
+
+// Imported classic limiter (`compressor.classic_limit = 1`): hard-clips post-makeup output at +-3.3244 (+10.434 dBFS pre-master,
+// corresponding to +-2.3425 = +7.394 dBFS post -3.04 dB master) before a 12 Hz 1-pole output high-pass filter, while keeping
+// output linear below the ceiling and leaving native `compressor.limit = 1` bit-identical (m-396).
+TEST (fx_compressor_classic_limiter_output_clip_and_highpass)
+{
+    auto runComp = [] (float threshDb, float gainDb, bool classicFlag)
+    {
+        synth::Compressor c;
+        c.prepare (kSr);
+        synth::Compressor::Params p;
+        p.mix = 1.0f;
+        p.attack = 0.0f;
+        p.release = 0.7235f;
+        p.bands = 3;
+        p.mode = 1;
+        p.classicLimit = classicFlag;
+        p.band[1].upperDb = threshDb;
+        p.band[1].gainDb = gainDb;
+        c.set (p);
+        const int n = static_cast<int> (kSr);
+        std::vector<float> l (n), r (n);
+        for (int i = 0; i < n; ++i)
+            l[i] = r[i] = 0.45f * (2.0f * std::fmod (130.81f * static_cast<float> (i) / static_cast<float> (kSr), 1.0f) - 1.0f);
+        for (int pos = 0; pos < n; pos += 128)
+            c.process (l.data() + pos, r.data() + pos, std::min (128, n - pos));
+        double pk = 0.0, sq = 0.0;
+        const int n0 = n / 4;
+        for (int i = n0; i < n; ++i)
+        {
+            const double v = static_cast<double> (l[i]);
+            pk = std::max (pk, std::fabs (v));
+            sq += v * v;
+        }
+        return std::pair<double, double> { pk, std::sqrt (sq / static_cast<double> (n - n0)) };
+    };
+
+    // Below the ceiling (Thresh -31.22 dB -> ceilAmp 0.02748, +36.1236 dB = 64x -> peak ~1.41 < 3.3244): classic keeps full gain.
+    const auto [natLowPk, natLowRms] = runComp (-31.22f, 36.1236f, false);
+    const auto [clsLowPk, clsLowRms] = runComp (-31.22f, 36.1236f, true);
+    if (verbose())
+        std::printf ("    low nat=(%.3f,%.3f) cls=(%.3f,%.3f)\n", natLowPk, natLowRms, clsLowPk, clsLowRms);
+    CHECK (natLowPk > 1.2 && natLowPk < 2.1);
+    CHECK_NEAR (20.0 * std::log10 (clsLowRms / natLowRms), 0.0, 0.25);
+
+    // Above the ceiling (Thresh -7.34 dB -> ceilAmp 0.4295, +25.98 / +36.12 dB makeup): native scales to ~6.88 / ~22.13,
+    // while classic flattens around +-3.3244 (+10.434 dBFS pre-master, ~3.77..3.80 peak with HPF droop).
+    const auto [nat10Pk, nat10Rms] = runComp (-7.34f, 25.9771f, false);
+    const auto [cls10Pk, cls10Rms] = runComp (-7.34f, 25.9771f, true);
+    const auto [nat31Pk, nat31Rms] = runComp (-7.34f, 36.1236f, false);
+    const auto [cls31Pk, cls31Rms] = runComp (-7.34f, 36.1236f, true);
+    if (verbose())
+        std::printf ("    nat10=(%.2f,%.2f) cls10=(%.2f,%.2f) nat31=(%.2f,%.2f) cls31=(%.2f,%.2f)\n",
+                     nat10Pk, nat10Rms, cls10Pk, cls10Rms, nat31Pk, nat31Rms, cls31Pk, cls31Rms);
+    CHECK (nat10Pk > 6.0);
+    CHECK (nat31Pk > 20.0);
+    CHECK (cls10Pk > 3.2 && cls10Pk < 4.1);
+    CHECK (cls31Pk > 3.2 && cls31Pk < 4.1);
+    CHECK (20.0 * std::log10 (nat31Rms / cls31Rms) > 10.0);
+    (void) cls10Rms;
+
+    // Native SynthEngine output with compressor.classic_limit = 0 matches an explicit identical run bit-for-bit,
+    // and toggling compressor.classic_limit = 1 wires through to CompressorModule in the live engine.
+    auto renderEngine = [] (float classicFlag)
+    {
+        auto e = createSynthEngine();
+        e->prepare (kSr, 256, qualityForTier (Tier::high));
+        for (const auto& kv : KV { { "master.volume", -18.0f }, { "master.velocity_track", 0.0f },
+                                   { "osc1.wavetable", 1.0f }, { "osc1.level", 100.0f },
+                                   { "filter1.on", 0.0f }, { "env1.attack", 0.0f },
+                                   { "fx.order.1", 10.0f }, { "fx.order.2", 1.0f },
+                                   { "utility.on", 1.0f }, { "utility.level", 12.0f },
+                                   { "compressor.on", 1.0f }, { "compressor.bands", 3.0f }, { "compressor.limit", 1.0f },
+                                   { "compressor.classic_limit", classicFlag },
+                                   { "compressor.attack", 0.0f }, { "compressor.release", 72.35f },
+                                   { "compressor.mid.upper_threshold", -10.0f }, { "compressor.mid.gain", 36.0f } })
+            set (*e, kv.first.c_str(), kv.second);
+        const sbtest::Rendered r = sbtest::render (*e, { sbtest::noteOn (0, 48) }, static_cast<int> (kSr), 256);
+        double sq = 0.0;
+        const size_t n0 = r.left.size() / 4;
+        for (size_t i = n0; i < r.left.size(); ++i)
+            sq += static_cast<double> (r.left[i]) * static_cast<double> (r.left[i]);
+        return std::sqrt (sq / static_cast<double> (r.left.size() - n0));
+    };
+    const double engNatA = renderEngine (0.0f), engNatB = renderEngine (0.0f), engCls = renderEngine (1.0f);
+    if (verbose())
+        std::printf ("    engNat=%.4f engCls=%.4f diff=%.2f dB\n", engNatA, engCls, 20.0 * std::log10 (engNatA / engCls));
+    CHECK (engNatA == engNatB);
+    CHECK (20.0 * std::log10 (engNatA / engCls) > 1.0);
 }
 
 // ------------------------------------------------------------------------------------------------------------------------------------

@@ -570,3 +570,37 @@ TEST (serum_fx_convolve_ir_gain_does_not_depend_on_the_library_file)
         CHECK_NEAR (value (r, "convolve.ir_gain"), -14.37, 0.02);
     }
 }
+
+// Imported single-band limiter sets compressor.classic_limit = 1 and maps kParamMakeup linearly in amplitude
+// as 1 + 2.1 * (m - 1) across m = 1..31 (0 / 19.4625 / 25.9771 / 32.2345 / 36.0 dB clamped, m-396).
+TEST (serum_fx_limiter_classic_flag_and_linear_makeup)
+{
+    auto importComp = [] (double ratio, double makeup, bool multiband)
+    {
+        Preset p;
+        p.set ("FXRack0", map ({ { "FX", arr ({ map ({
+            { "type", num (1.0) },
+            { "FXComp", map ({ { "plainParams", map ({
+                { "kParamEnable", num (1.0) }, { "kParamRatio", num (ratio) },
+                { "kParamMakeup", num (makeup) }, { "kParamMultiband", num (multiband ? 1.0 : 0.0) }
+            }) } }) }
+        }) }) } }));
+        return run (p.file ("Limiter"));
+    };
+
+    const auto lim1 = importComp (1.0e6, 1.0, false);
+    const auto lim5 = importComp (1.0e6, 5.0, false);
+    const auto lim10 = importComp (1.0e6, 10.0, false);
+    const auto lim20 = importComp (1.0e6, 20.0, false);
+    const auto lim31 = importComp (1.0e6, 31.0, false);
+    const auto comp4 = importComp (4.0, 10.0, false);
+    const auto mbLim = importComp (1.0e6, 10.0, true);
+
+    CHECK_NEAR (value (lim1, "compressor.classic_limit"), 1.0, 1e-4);
+    CHECK_NEAR (value (comp4, "compressor.classic_limit"), 0.0, 1e-4);
+    CHECK_NEAR (value (mbLim, "compressor.classic_limit"), 0.0, 1e-4);
+    CHECK_NEAR (slotPlain (lim5, 0, "compressor.high.gain"), 19.4625, 0.005);
+    CHECK_NEAR (slotPlain (lim10, 0, "compressor.high.gain"), 25.9771, 0.005);
+    CHECK_NEAR (slotPlain (lim20, 0, "compressor.high.gain"), 32.2345, 0.005);
+    CHECK_NEAR (slotPlain (lim31, 0, "compressor.high.gain"), 36.0, 0.005);
+}

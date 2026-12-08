@@ -327,6 +327,15 @@ static std::vector<Context> contextsForBase (const ParamInfo& info)
         return out;
     }
 
+    if (k == "compressor.classic_limit")
+    {
+        add ("classic-compressor-limiter", { { "master.volume", -18.0f }, { "osc1.wavetable", 1.0f }, { "filter1.on", 0.0f },
+                                             { "fx.order.1", 10.0f }, { "fx.order.2", 1.0f }, { "utility.on", 1.0f }, { "utility.level", 12.0f },
+                                             { "compressor.on", 1.0f }, { "compressor.bands", 3.0f }, { "compressor.limit", 1.0f },
+                                             { "compressor.mid.upper_threshold", -10.0f }, { "compressor.mid.gain", 36.0f } });
+        return out;
+    }
+
     if (k == "flanger.classic_mode" || k == "flanger.classic_phase")
     {
         add ("classic-flanger", { { "flanger.on", 1.0f }, { "flanger.mix", 75.0f }, { "flanger.depth", 55.0f }, { "flanger.feedback", 50.0f } });

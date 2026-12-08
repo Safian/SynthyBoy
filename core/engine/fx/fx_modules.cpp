@@ -219,6 +219,7 @@ public:
     {
         mix = K ("compressor.mix"); attack = K ("compressor.attack"); release = K ("compressor.release"); bands = K ("compressor.bands");
         xLow = K ("compressor.crossover_low"); xHigh = K ("compressor.crossover_high"); limit = K ("compressor.limit"); limitComp = K ("compressor.limit_latency_comp");
+        classicLimit = K ("compressor.classic_limit");
         static const char* names[3] = { "low", "mid", "high" };
         for (int b = 0; b < 3; ++b)
         {
@@ -242,6 +243,7 @@ public:
         p.release = clamp01 (pct (b, d, release));
         p.bands = choice (b, bands);
         p.mode = std::clamp (choice (b, limit), 0, 2);
+        p.classicLimit = classicLimit >= 0 && b[classicLimit] >= 0.5f;
         p.crossLow = V (b, d, xLow);
         p.crossHigh = std::max (V (b, d, xHigh), p.crossLow * 1.25f);
         for (int i = 0; i < 3; ++i)
@@ -262,7 +264,7 @@ public:
 
 private:
     Compressor fx;
-    int mix, attack, release, bands, xLow, xHigh, limit, limitComp, band[3][5];
+    int mix, attack, release, bands, xLow, xHigh, limit, limitComp, classicLimit, band[3][5];
     bool reported = true;
 };
 

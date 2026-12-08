@@ -534,16 +534,14 @@ void Importer::fxEntry (int rack, int index, int node, const std::string& path)
                 const Rule& rule = rows[r];
                 if (nm != rule.param) continue;
                 const bool limitedModule = type == kFxTypeCompressor && find ("kParamRatio") >= 0 && isNumber (find ("kParamRatio")) && num (find ("kParamRatio")) >= kSerumLimitRatio;
-                // A512: the makeup of the limiter of Serum is 36 ln (2 m - 1) / ln 61 dB (the knob range 1 .. 31 is 0 .. 36 dB; the compressor has 20 log10 m), applied after the limiter;
-                // measured on the source with the makeup 1.5 .. 5 it is 0.17 .. 0.22 dB above that law (m-388: 0.21 (1 - exp (-4 (m - 1))) added).
-                // The limiter releases to unity gain with the time constant 0.27 R of the Release knob R in ms (m-388: the best fit of our limiter release over R = 100, 300, 620, 1000 ms; the generic
-                // knob scale of the compressor gives 1.0 s for R = 620 ms where the source recovers in 0.17 s), so the knob of the module is the value that gives that time constant.
+                // Source limiter makeup scales output linearly by 1 + 2.1 * (m - 1) across m = 1..31 (0 dB at m = 1, +17.27 dB at m = 4, +36.12 dB = 64.0x at m = 31; m-396).
+                // The limiter releases to unity gain with the time constant 0.27 R of the Release knob R in ms (m-388), so the knob of the module is the value that gives that time constant.
                 const auto makeupLaw = [&] (const Rule& r, double value)
                 {
                     if (limitedModule && nm == "kParamMakeup")
                     {
                         const double m = std::max (1.0, value);
-                        return 36.0 * std::log (std::max (1.0, 2.0 * m - 1.0)) / std::log (61.0) + 0.21 * (1.0 - std::exp (-4.0 * (m - 1.0)));
+                        return 20.0 * std::log10 (1.0 + 2.1 * (m - 1.0));
                     }
                     if (limitedModule && nm == "kParamRelease")
                         return std::clamp (100.0 * (std::log (0.27 * std::max (value, 0.1) / 28.0) + 4.0) / 8.0, 0.0, 100.0);
@@ -890,7 +888,10 @@ void Importer::fxEntry (int rack, int index, int node, const std::string& path)
     {
         // the compressor of Serum 2.1.5 is the peak compressor of the engine (compressor.limit = Serum); a ratio at the LIMIT detent is the look-ahead limiter
         const int rn = find ("kParamRatio");
-        put ("compressor.limit", rn >= 0 && isNumber (rn) && num (rn) >= kSerumLimitRatio && fileOrZero ("kParamMultiband") < 0.5 ? 1 : 2, nullptr);   // in the multiband mode the ratio at the limit detent is the ceiling of the band ratios
+        const bool classicLimiter = rn >= 0 && isNumber (rn) && num (rn) >= kSerumLimitRatio && fileOrZero ("kParamMultiband") < 0.5;
+        put ("compressor.limit", classicLimiter ? 1 : 2, nullptr);   // in the multiband mode the ratio at the limit detent is the ceiling of the band ratios
+        if (classicLimiter)
+            store ("compressor.classic_limit", 1, nullptr);
     }
     if (type == kFxTypeEq)
     {

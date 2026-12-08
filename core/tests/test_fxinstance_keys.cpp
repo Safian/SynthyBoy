@@ -118,7 +118,7 @@ TEST (fxi_descriptor_maps_every_type_to_its_own_keys)
             const std::string key = paramTable()[source].key;
             CHECK (key.compare (0, std::strlen (d.prefix) + 1, std::string (d.prefix) + ".") == 0);
             CHECK (key != std::string (d.prefix) + ".on" && key != std::string (d.prefix) + ".rack");
-            CHECK (key != "reverb.force_enable");                // a switch of the whole engine
+            CHECK (key != "reverb.force_enable" && key != "compressor.classic_limit"); // switches of the whole engine
             CHECK (fxInstanceSource (t, k) == &paramTable()[source]);
         }
         for (int k = d.count; k < kFxInstanceParams; ++k)
@@ -140,7 +140,7 @@ TEST (fxi_descriptor_maps_every_type_to_its_own_keys)
         for (size_t i = 0; i < paramCount(); ++i)
         {
             const std::string key = paramTable()[i].key;
-            if (key.compare (0, prefix.size(), prefix) != 0 || key == prefix + "on" || key == prefix + "rack" || key == "reverb.force_enable")
+            if (key.compare (0, prefix.size(), prefix) != 0 || key == prefix + "on" || key == prefix + "rack" || key == "reverb.force_enable" || key == "compressor.classic_limit")
                 continue;
             if (! CHECK (covered.count (static_cast<int> (i)) == 1))
                 std::printf ("    %s is not mapped\n", key.c_str());
