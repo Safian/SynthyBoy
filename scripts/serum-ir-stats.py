@@ -38,10 +38,12 @@ def main():
         rms = db(np.sqrt(np.mean(d ** 2)))
         absum = db(np.sum(np.abs(d)) / d.shape[1])
         gp = np.max(np.abs(d))
+        tpeak = float(np.argmax(np.max(np.abs(d), axis=1))) / rate
+        within = " ".join(f"first{t:g}s {db(gp) - db(np.max(np.abs(d[: int(t * rate)]))):+.2f}" for t in (0.5, 1.0, 2.0, 3.0, 4.0))
         vec = np.max(np.sqrt(np.sum(d ** 2, axis=1)))
         half = np.max(np.abs(d).sum(axis=1)) / 2.0
         cand = f"peak-vs-global: mean-of-peaks {db(gp) - db(np.mean([np.max(np.abs(d[:, c])) for c in range(d.shape[1])])):+.2f} dB, rms-of-peaks {db(gp) - db(np.sqrt(np.mean([np.max(np.abs(d[:, c])) ** 2 for c in range(d.shape[1])]))):+.2f} dB, vector {db(gp) - db(vec):+.2f} dB, half-sum {db(gp) - db(half):+.2f} dB"
-        print(f"{os.path.basename(path)}: {rate} Hz, {len(d)} frames, {d.shape[1]} ch, peak L/R {' '.join(f'{p:.2f}' for p in peaks)} mid {db(np.max(np.abs(mid))):.2f} side {db(np.max(np.abs(side))):.2f} dBFS, energy {energy:.2f} dB, rms {rms:.2f} dB, sum|x| {absum:.2f} dB; {cand}")
+        print(f"{os.path.basename(path)}: {rate} Hz, {len(d)} frames, {d.shape[1]} ch, peak L/R {' '.join(f'{p:.2f}' for p in peaks)} mid {db(np.max(np.abs(mid))):.2f} side {db(np.max(np.abs(side))):.2f} dBFS, energy {energy:.2f} dB, rms {rms:.2f} dB, sum|x| {absum:.2f} dB; peak at {tpeak:.3f} s, global peak over peak within the window (dB): {within}; {cand}")
     return status
 
 

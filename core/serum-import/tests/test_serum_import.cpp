@@ -1036,10 +1036,9 @@ TEST (serum_content_tables_samples_multisamples_impulses)
     CHECK_EQ (r.impulses[0].numFrames, 3000);
     CHECK_EQ (norm (r, "convolve.ir"), 1.0f);
     CHECK_EQ (norm (r, "convolve.on"), 1.0f);
-    // the Wet knob 40 % goes through the measured mix law of the convolution (A518: dry 0.88 / wet 0.35 at 40 %), not 1:1
-    double lawWet = 0.0, lawLevel = 0.0;
-    CHECK (serumimport::fxMixRemap (kFxTypeConvolve, 0.4, 0.0, lawWet, lawLevel));
-    CHECK_NEAR (norm (r, "convolve.mix"), 100.0 * lawWet, 1e-2);
+    // the Wet knob 40 % stays the source knob: the module evaluates the measured mix law of the convolution (A518: dry 0.88 / wet 0.35 at 40 %) after modulation (convolve.classic_mix)
+    CHECK_NEAR (norm (r, "convolve.mix"), 40.0, 1e-2);
+    CHECK_EQ (norm (r, "convolve.classic_mix"), 1.0f);
     CHECK_EQ (norm (r, "convolve.law"), 1.0f);
 }
 
