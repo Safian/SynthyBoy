@@ -15,6 +15,24 @@ inline float classicTubeTransfer (float x, float amount) noexcept
     return x / (1.0f - drive * (1.0f - std::fabs (x)));
 }
 
+inline float classicSoftSatTransfer (float x, float amount) noexcept
+{
+    if (!std::isfinite (x) || !std::isfinite (amount))
+        return 0.0f;
+
+    const float gain = 1.0f + 16.0f * amount * amount;
+    const float v = std::fabs (x) * gain;
+    float out = v;
+    if (v >= 1.5f)
+        out = 1.0f;
+    else if (v > 0.5f)
+    {
+        const float u = v - 0.5f;
+        out = 0.5f + u - 0.5f * u * u;
+    }
+    return x < 0.0f ? -out : out;
+}
+
 inline float classicSineTransfer (float x, float amount) noexcept
 {
     if (!std::isfinite (x) || !std::isfinite (amount))

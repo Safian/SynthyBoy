@@ -26,7 +26,7 @@ enum WarpType : int
     kWarpDistZeroSquare, kWarpDistAsym, kWarpDistRectify, kWarpDistSineShaper, kWarpDistStomp, kWarpDistTape, kWarpDistSoftSat,
     kWarpFmTzA = 41, kWarpFmTzB, kWarpFmExpA, kWarpFmExpB, kWarpFmLinA, kWarpFmLinB, kWarpPdA, kWarpPdB, kWarpPdSelf, kWarpAmA, kWarpAmB,
     // Internal variants selected by the wavetable transfer setting.
-    kWarpDistTubeClassic = 100, kWarpDistSineShaperClassic
+    kWarpDistTubeClassic = 100, kWarpDistSineShaperClassic, kWarpDistSoftSatClassic
 };
 
 inline int classicWavetableWarp (int type) noexcept
@@ -35,6 +35,7 @@ inline int classicWavetableWarp (int type) noexcept
     {
         case kWarpDistTube: return kWarpDistTubeClassic;
         case kWarpDistSineShaper: return kWarpDistSineShaperClassic;
+        case kWarpDistSoftSat: return kWarpDistSoftSatClassic;
         default: return type;
     }
 }
@@ -247,6 +248,8 @@ inline float warpSample (int type, float y, float a, float m, bool fast = false)
         }
         case kWarpDistSoftSat:
             return std::atan (y * (1.0f + 6.0f * a)) * (2.0f / kPif);
+        case kWarpDistSoftSatClassic:
+            return classicSoftSatTransfer (y, a);
         default:
             return y;
     }
@@ -256,7 +259,8 @@ inline float warpSample (int type, float y, float a, float m, bool fast = false)
     the sample-domain anti-aliasing (ADAA) and the band limit factor of warpBandLimitFactor () concern. Ring and amplitude modulation are not (they multiply by another oscillator). */
 inline bool warpIsSampleDomain (int type) noexcept
 {
-    return type == kWarpQuantize || (type >= kWarpDistTube && type <= kWarpDistSoftSat) || type == kWarpDistTubeClassic || type == kWarpDistSineShaperClassic;
+    return type == kWarpQuantize || (type >= kWarpDistTube && type <= kWarpDistSoftSat)
+        || type == kWarpDistTubeClassic || type == kWarpDistSineShaperClassic || type == kWarpDistSoftSatClassic;
 }
 
 /** A point of the phase map where the warped phase (and so the output) has a jump (kind 1: a step and a slope jump) or only a slope jump (kind 2), at the master phase `phase`
