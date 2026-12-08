@@ -104,7 +104,7 @@ public:
         const float sr = static_cast<float> (sampleRate);
         // the target periods (seconds) of the two sides; Mid ping pong adds the right time to the left side
         float tL = p.timeL * p.offsetL, tR = (p.style == 0 ? p.timeL : p.timeR) * p.offsetR;
-        if (p.style == 3)
+        if (p.style == 3 && !p.classicMix)
             tL = tL + tR;
         const float fTarget[2] = { 1.0f / std::clamp (tL, 3.0f / sr, 4.0f), 1.0f / std::clamp (tR, 3.0f / sr, 4.0f) };
         if (!primed)
@@ -207,7 +207,18 @@ public:
                         line[1].push (band[1].process (wl));
                     }
                     break;
-                case 3: // mid ping pong: the mono sum on the left
+                case 3: // mid ping pong; classic Tap->Delay series chains mono sum through tL into feedback loop tR and outputs tR only
+                    if (p.classicMix)
+                    {
+                        wl = loopLimit (xl + xr);
+                        wr = loopLimit (rd[0] + fbNow * rd[1]);
+                        outL = outR = rd[1];
+                        line[0].push (wl);
+                        line[1].push (band[1].process (wr));
+                        l[i] = xl * dryG + outL * wetG;
+                        r[i] = xr * dryG + outR * wetG;
+                        continue;
+                    }
                     wl = loopLimit (0.70710678f * (xl + xr) + fbNow * rd[0]);
                     wr = loopLimit (rd[1]);
                     line[0].push (band[0].process (wr));

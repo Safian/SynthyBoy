@@ -2776,3 +2776,83 @@ TEST (fx_imported_reverb_vintage_width_cuts_and_level)
     // Classic Vintage bypasses the 7 kHz LPF and 12 kHz pre-high-cut cap when highCut == 12000 Hz.
     CHECK (h0 > hNat * 2.5);
 }
+
+TEST (fx_imported_delay_tap_delay_topology)
+{
+    auto rmsWindow = [] (const std::vector<float>& buf, int start, int count) {
+        double s = 0.0;
+        for (int i = 0; i < count; ++i)
+        {
+            const double v = buf[start + i];
+            s += v * v;
+        }
+        return std::sqrt (s / count);
+    };
+    const int n = static_cast<int> (kSr * 1.4);
+    const int w = static_cast<int> (kSr * 0.08);
+    auto makeBurst = [&] (float ampL, float ampR) {
+        std::vector<float> l (n, 0.0f), r (n, 0.0f);
+        const int len = static_cast<int> (kSr * 0.05);
+        for (int i = 0; i < len; ++i)
+        {
+            const float v = std::sin (2.0f * 3.14159265f * 440.0f * i / static_cast<float> (kSr));
+            l[i] = ampL * v;
+            r[i] = ampR * v;
+        }
+        return std::pair<std::vector<float>, std::vector<float>> { std::move (l), std::move (r) };
+    };
+
+    // Classic Tap->Delay (style=3, classicMix=true): first echo at tL + tR on both L & R equal,
+    // zero output at tL alone, subsequent echoes every tR with feedback^k decay.
+    {
+        synth::Delay d;
+        d.prepare (kSr);
+        synth::Delay::Params p;
+        p.classicMix = true;
+        p.style = 3;
+        p.mix = 1.0f;
+        p.feedback = 0.4f;
+        p.timeL = 0.20f;
+        p.timeR = 0.30f;
+        p.cutoff = 1000.0f;
+        p.spread = 0.50f;
+        d.set (p);
+        auto [l, r] = makeBurst (0.8f, 0.4f);
+        for (int pos = 0; pos < n; pos += 128)
+            d.process (l.data() + pos, r.data() + pos, std::min (128, n - pos));
+        // At tL (200 ms): silent before initial tL+tR arrival.
+        CHECK (rmsWindow (l, static_cast<int> (kSr * 0.20), w) < 1e-5);
+        CHECK (rmsWindow (r, static_cast<int> (kSr * 0.20), w) < 1e-5);
+        // At tL + tR (500 ms): equal L & R output.
+        const double l500 = rmsWindow (l, static_cast<int> (kSr * 0.50), w);
+        const double r500 = rmsWindow (r, static_cast<int> (kSr * 0.50), w);
+        CHECK (l500 > 0.3);
+        CHECK_NEAR (l500, r500, 1e-6);
+        // Second echo at tL + 2*tR (800 ms): scaled by ~feedback (0.4).
+        const double l800 = rmsWindow (l, static_cast<int> (kSr * 0.80), w);
+        CHECK_NEAR (l800 / l500, 0.4, 0.06);
+    }
+
+    // Native style=3 (classicMix=false): mid ping pong keeps distinct asymmetric L/R behavior.
+    {
+        synth::Delay d;
+        d.prepare (kSr);
+        synth::Delay::Params p;
+        p.classicMix = false;
+        p.style = 3;
+        p.mix = 1.0f;
+        p.feedback = 0.4f;
+        p.timeL = 0.20f;
+        p.timeR = 0.30f;
+        p.cutoff = 1000.0f;
+        p.spread = 0.50f;
+        d.set (p);
+        auto [l, r] = makeBurst (0.8f, 0.4f);
+        for (int pos = 0; pos < n; pos += 128)
+            d.process (l.data() + pos, r.data() + pos, std::min (128, n - pos));
+        const double r300 = rmsWindow (r, static_cast<int> (kSr * 0.30), w);
+        const double l300 = rmsWindow (l, static_cast<int> (kSr * 0.30), w);
+        CHECK (r300 > 0.3);
+        CHECK (l300 < 1e-5);
+    }
+}

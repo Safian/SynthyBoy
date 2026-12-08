@@ -249,18 +249,29 @@ def cmd_inspect(args):
 
 def cmd_stages(args):
     raw, header_len, payload, data, fields = decode_serum_cbor(args.preset)
-    rack = data.get(args.rack, {})
-    fx_list = rack.get("FX", [])
     args.out.mkdir(parents=True, exist_ok=True)
-    # Emit prefx (all FXRack0 slots disabled), and up to each enabled slot
-    indices = [i for i, e in enumerate(fx_list) if fx_slot_info(e)[1]]
-    targets = [("prefx", -1)] + [(f"up-to-{i}-{fx_slot_info(fx_list[i])[0]}", i) for i in indices]
-    for label, max_idx in targets:
+    racks = ("FXRack0", "FXRack1", "FXRack2") if args.all_racks else (args.rack,)
+    steps = []
+    for rk in racks:
+        fx_list = data.get(rk, {}).get("FX", []) if isinstance(data.get(rk), dict) else []
+        for i, e in enumerate(fx_list):
+            name, on, _ = fx_slot_info(e)
+            if name and on:
+                steps.append((rk, i, name))
+    targets = [("prefx", None)] + [(f"up-to-{'R' + rk[-1] + '-' if args.all_racks else ''}{i}-{name}", (rk, i)) for (rk, i, name) in steps]
+    for label, stop in targets:
         mod = copy.deepcopy(data)
-        for i, entry in enumerate(mod[args.rack]["FX"]):
-            name, _, _ = fx_slot_info(entry)
-            if name and i > max_idx:
-                entry[name].setdefault("plainParams", {})["kParamEnable"] = 0.0
+        reached_stop = stop is None
+        for rk in racks:
+            fx_list = mod.get(rk, {}).get("FX", []) if isinstance(mod.get(rk), dict) else []
+            for i, entry in enumerate(fx_list):
+                name, _, _ = fx_slot_info(entry)
+                if not name:
+                    continue
+                if reached_stop or stop is None:
+                    entry[name].setdefault("plainParams", {})["kParamEnable"] = 0.0
+                elif (rk, i) == stop:
+                    reached_stop = True
         write_serum_cbor(args.out / f"{label}.SerumPreset", raw, header_len, payload, data, fields, mod)
         print(f"wrote {args.out / f'{label}.SerumPreset'}")
 
@@ -268,10 +279,12 @@ def cmd_stages(args):
 def cmd_isolate(args):
     raw, header_len, payload, data, fields = decode_serum_cbor(args.preset)
     mod = copy.deepcopy(data)
-    if args.no_mod:
+    if args.no_mod or args.no_fx_mod:
         for k, v in mod.items():
             if k.startswith("ModSlot") and isinstance(v, dict) and v.get("source"):
-                v.setdefault("plainParams", {})["kParamBypass"] = 1.0
+                dm = v.get("destModuleTypeString", "")
+                if args.no_mod or (isinstance(dm, str) and dm.startswith("FX")):
+                    v.setdefault("plainParams", {})["kParamAmount"] = 0.0
     if args.only_slot is not None:
         for rk in ("FXRack0", "FXRack1", "FXRack2"):
             if rk not in mod or not isinstance(mod[rk], dict):
@@ -509,6 +522,132 @@ def cmd_report_query(args):
             print(f"  {e.get('kind',''):12s} {e.get('impact',''):8s} {e.get('path',''):52s} val={str(e.get('value','')):12s} -> {e.get('key',''):22s} = {str(e.get('ours','')):12s} ({e.get('detail','')})")
 
 
+def cmd_dump_fx(args):
+    _, _, _, data, _ = decode_serum_cbor(args.preset)
+    for rack_name in ["FXRack0", "FXRack1", "FXRack2"]:
+        if rack_name not in data:
+            continue
+        slots = data[rack_name].get("FX", [])
+        for i, sl in enumerate(slots):
+            for k, v in sl.items():
+                if k.startswith("FX") and isinstance(v, dict):
+                    pp = v.get("plainParams", {})
+                    if pp.get("kParamEnable", 1.0) > 0.5 or args.all:
+                        print(f"{rack_name}[{i}] {k}: {json.dumps(pp, sort_keys=True)}")
+
+
+def cmd_reverb_stats(args):
+    for p in args.wavs:
+        sr, raw = wavfile.read(p)
+        d = raw.astype(float) / (1 << (raw.dtype.itemsize * 8 - 1)) if np.issubdtype(raw.dtype, np.integer) else raw.astype(float)
+        if d.ndim == 1:
+            d = np.stack([d, d], 1)
+        def rms(a, b):
+            s = d[int(a * sr) : int(b * sr)]
+            return 20 * np.log10(max(np.sqrt(np.mean(s ** 2)), 1e-12)) if len(s) else -240.0
+        m = 0.5 * (d[:, 0] + d[:, 1])
+        s = 0.5 * (d[:, 0] - d[:, 1])
+        sm = 20 * np.log10(max(np.sqrt(np.mean(s ** 2)), 1e-12)) - 20 * np.log10(max(np.sqrt(np.mean(m ** 2)), 1e-12))
+        e05 = rms(0.05, 0.25)
+        e51 = rms(0.5, 1.0)
+        e115 = rms(1.0, 1.5)
+        e152 = rms(1.5, 2.0)
+        slope = (e152 - e51)  # dB per 1.0s
+        t60 = -60.0 / slope if slope < -1.0 else 0.0
+        print(f"{p.stem:14s} tot={rms(0, len(d)/sr):+6.2f} S/M={sm:+5.2f} [0.05-0.25]={e05:+6.2f} [0.5-1]={e51:+6.2f} [1-1.5]={e115:+6.2f} [1.5-2]={e152:+6.2f} T60={t60:5.2f}s")
+
+
+def _read_wav_float(path: Path):
+    rate, raw = wavfile.read(path)
+    arr = raw.astype(float) / (1 << (raw.dtype.itemsize * 8 - 1)) if np.issubdtype(raw.dtype, np.integer) else raw.astype(float)
+    return rate, arr
+
+
+def cmd_score_rack(args):
+    import re
+    parity = load_parity_module()
+    replay_bin = str(args.replay)
+    cases = [c.strip() for c in args.cases.split(",") if c.strip()]
+    for case in cases:
+        imp_dir = args.work_dir / "baseline-imports" / case
+        ref_dir = args.work_dir / f"item3-{case}" / "ref"
+        out_dir = args.work_dir / f"item3-{case}" / "replay"
+        out_dir.mkdir(parents=True, exist_ok=True)
+        sbpresets = list(imp_dir.glob("*.sbpreset"))
+        if not sbpresets:
+            print(f"{case}: missing .sbpreset in {imp_dir}")
+            continue
+        sb_path = sbpresets[0]
+        sb = json.loads(sb_path.read_text())
+        params = sb["state"]["params"]
+        content_dir = imp_dir / "content"
+        pool = []
+        for s in range(1, 17):
+            t = int(round(params.get(f"fxi{s:02d}.type", 0)))
+            on = params.get(f"fxi{s:02d}.on", 0) > 0.5
+            if t > 0 and on:
+                pool.append((int(round(params.get(f"fxi{s:02d}.rack", 0))), int(round(params.get(f"fxi{s:02d}.order", 0))), s, t))
+        pool.sort()
+
+        # Check which slots have mod matrix routes in the imported sbpreset
+        mod_targets = set()
+        for k, v in params.items():
+            if isinstance(k, str) and k.endswith(".destination") and isinstance(v, str) and v:
+                mod_targets.add(v.split(".")[0])
+
+        stages = []
+        for p in ref_dir.glob("up-to-*.wav"):
+            m = re.match(r"up-to-(?:R(\d+)-)?(\d+)-(.+)\.wav$", p.name)
+            if m:
+                stages.append((int(m.group(1) or 0), int(m.group(2)), m.group(3), p))
+        stages.sort()
+
+        print(f"=== {case} ({sb_path.name}, pool={len(pool)}, stages={len(stages)}) ===")
+        prev_wav = ref_dir / "prefx.wav"
+        pool_idx = 0
+        for rack, pos, fx_type, ref_wav in stages:
+            label = f"R{rack}-{pos}-{fx_type}"
+            if fx_type == "FXSplitMS":
+                rate_r, ref = _read_wav_float(ref_wav)
+                rate_t, tst = _read_wav_float(prev_wav)
+                met = parity.metrics(ref, tst, rate_r)
+                ch = met["stereo"]
+                ok = (met["spectrum_db"] <= 1.0 and met["envelope_db"] <= 1.0 and abs(met["level_delta_db"]) <= 1.0 and abs(ch["side_mid_delta_db"]) <= 2.0)
+                tag = "PASS" if ok else "FAIL"
+                print(f"  [{tag}] {label:22s} slot=-- t=MS spec={met['spectrum_db']:5.2f} env={met['envelope_db']:5.2f} lvl={met['level_delta_db']:+5.2f} sm={ch['side_mid_delta_db']:+6.2f} rms={met['relative_rms_percent']:6.1f}% (passthrough)")
+                prev_wav = ref_wav
+                continue
+            if fx_type == "FXConv":
+                slot = 0
+                ftype = 0
+                is_mod = "convolve" in mod_targets
+            else:
+                if pool_idx >= len(pool):
+                    print(f"  [ERR ] {label:22s} pool exhausted!")
+                    prev_wav = ref_wav
+                    continue
+                prack, _, slot, ftype = pool[pool_idx]
+                pool_idx += 1
+                if prack != rack:
+                    print(f"  [WARN] {label:22s} rack mismatch pool rack={prack} vs R{rack}")
+                is_mod = f"fxi{slot:02d}" in mod_targets
+
+            out_wav = out_dir / f"{label}.wav"
+            cmd = [replay_bin, str(sb_path), str(slot), str(prev_wav), str(out_wav), "--bpm", str(args.bpm)]
+            if content_dir.exists():
+                cmd += ["--content-dir", str(content_dir)]
+            subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            rate_r, ref = _read_wav_float(ref_wav)
+            rate_t, tst = _read_wav_float(out_wav)
+            met = parity.metrics(ref, tst, rate_r)
+            ch = met["stereo"]
+            ok = (met["spectrum_db"] <= 1.0 and met["envelope_db"] <= 1.0 and abs(met["level_delta_db"]) <= 1.0 and abs(ch["side_mid_delta_db"]) <= 2.0)
+            tag = "PASS" if ok else "FAIL"
+            mod_s = " MOD" if is_mod else ""
+            print(f"  [{tag}] {label:22s} slot={slot:2d} t={ftype:2d} spec={met['spectrum_db']:5.2f} env={met['envelope_db']:5.2f} lvl={met['level_delta_db']:+5.2f} sm={ch['side_mid_delta_db']:+6.2f} rms={met['relative_rms_percent']:6.1f}%{mod_s}")
+            prev_wav = ref_wav
+
+
 def cmd_compare(args):
     parity = load_parity_module()
     rate_ref, ref_raw = wavfile.read(args.ref)
@@ -554,6 +693,7 @@ def main():
     p_stg = sub.add_parser("stages", help="Generate cumulative stage .SerumPreset files for an FX rack")
     p_stg.add_argument("--preset", type=Path, required=True)
     p_stg.add_argument("--rack", default="FXRack0")
+    p_stg.add_argument("--all-racks", action="store_true")
     p_stg.add_argument("--out", type=Path, required=True)
     p_stg.set_defaults(func=cmd_stages)
 
@@ -562,6 +702,7 @@ def main():
     p_iso.add_argument("--rack", default="FXRack0")
     p_iso.add_argument("--only-slot", type=int, required=True)
     p_iso.add_argument("--no-mod", action="store_true")
+    p_iso.add_argument("--no-fx-mod", action="store_true")
     p_iso.add_argument("--set", dest="set_fx_param", action="append", default=[], help="kParamName=value")
     p_iso.add_argument("--out", type=Path, required=True)
     p_iso.set_defaults(func=cmd_isolate)
@@ -624,6 +765,22 @@ def main():
     p_rq.add_argument("pattern")
     p_rq.add_argument("--all", action="store_true")
     p_rq.set_defaults(func=cmd_report_query)
+
+    p_dfx = sub.add_parser("dump-fx", help="Print enabled FX plainParams of a .SerumPreset")
+    p_dfx.add_argument("preset", type=Path)
+    p_dfx.add_argument("--all", action="store_true")
+    p_dfx.set_defaults(func=cmd_dump_fx)
+
+    p_rs = sub.add_parser("reverb-stats", help="Print total RMS, S/M, windowed decay and T60 for WAVs")
+    p_rs.add_argument("wavs", nargs="+", type=Path)
+    p_rs.set_defaults(func=cmd_reverb_stats)
+
+    p_sr = sub.add_parser("score-rack", help="Replay and score all captured stages for cases")
+    p_sr.add_argument("--work-dir", type=Path, default=Path("/Users/szabi/Documents/Projects/Safian/.hw-local/preset-ab/serum-fx-stages"))
+    p_sr.add_argument("--cases", default="pad,keys,bass,bell,chord,pluck,lead,brass")
+    p_sr.add_argument("--replay", type=Path, default=Path("build-dev/tools/preset-render/synthyboy_fx_replay"))
+    p_sr.add_argument("--bpm", type=float, default=120.0)
+    p_sr.set_defaults(func=cmd_score_rack)
 
     args = parser.parse_args()
     args.func(args)
