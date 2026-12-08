@@ -1009,6 +1009,10 @@ void Importer::voiceFilter (int i)
         store (area + ".phaser_stages", ((typeName[5] - '0') * 10 + (typeName[6] - '0')) / 6);   // 12, 24, 36, 48 dB per octave
         store (area + ".phaser_negative", typeName[7] == 'N' ? 1 : 0);
     }
+    else if (typeName.compare (0, 6, "Flange") == 0 && !typeName.empty() && (typeName.back() == 'P' || typeName.back() == 'N'))
+    {
+        store (area + ".phaser_negative", typeName.back() == 'N' ? 1 : 0);
+    }
     if ((typeName == "MgL12" || typeName == "DirtyMg") && get (pp, "kParamVar") < 0)
         store (area + ".var", 0.0);
     const int enabled = indexOf (area + ".on");

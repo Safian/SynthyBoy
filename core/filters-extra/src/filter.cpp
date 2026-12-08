@@ -40,7 +40,7 @@ public:
         d.sampleRate = std::max (22050.0, std::min (sampleRate, 192000.0));
         const auto srFloat = static_cast<float> (d.sampleRate);
 
-        const size_t maxDelaySamples = static_cast<size_t> (d.sampleRate * 0.06) + 64; // ~11500 samples
+        const size_t maxDelaySamples = static_cast<size_t> (d.sampleRate * 0.25) + 64; // ~48000 samples (covers 2x oversampled imported FlangeHL down to 8 Hz)
         d.combLen = maxDelaySamples + 4;
 
         static constexpr float kDiffuserMs[8] = { 1.2f, 2.5f, 4.1f, 6.7f, 9.3f, 13.1f, 17.5f, 23.3f };
@@ -173,6 +173,7 @@ public:
         ringModPhase2_ = 0.0f;
         shPhase_ = 1.0f;
         shHeld_ = 0.0f;
+        flgX_[0] = flgX_[1] = flgX_[2] = 0.0f;
 
         smoothedCutoff_ = std::max (effectiveMinCutoff (type_, params_), std::min (params_.cutoff, static_cast<float> (sampleRate_ * 0.49)));
         smoothedLog_ = std::log2 (smoothedCutoff_);
@@ -207,6 +208,7 @@ public:
                 combFeedbackHP_.reset();
                 for (auto& ap : phaserAP_)
                     ap.reset();
+                flgX_[0] = flgX_[1] = flgX_[2] = 0.0f;
                 delayGroup_ = newGroup;
             }
         }
@@ -463,6 +465,8 @@ public:
         const bool flanges = type >= FilterType::CmbL && type <= FilterType::PhsHL;
         const bool phaser = type == FilterType::PhsL || type == FilterType::PhsH || type == FilterType::PhsHL;
         if (phaser && (fa.params_.phaserStages > 0 || fb.params_.phaserStages > 0))   // the imported phaser (all-pass count and sign of the source) runs in processInternal ()
+            return false;
+        if (type == FilterType::FlgHL && (fa.params_.classicImported || fb.params_.classicImported))
             return false;
         const bool flg = type == FilterType::FlgL || type == FilterType::FlgH || type == FilterType::FlgHL;
         const bool comb = flanges && !phaser;                                  // Cmb and Flg: a delay line with a filtered feedback
@@ -1043,8 +1047,8 @@ private:
 
     static float effectiveMinCutoff (FilterType t, const FilterParams& p) noexcept
     {
-        if (p.classicImported && t == FilterType::PhsL && p.phaserStages > 0)
-            return 4.0f;   // the imported phaser follows the source knob law down to about 9 Hz
+        if (p.classicImported && ((t == FilterType::PhsL && p.phaserStages > 0) || t == FilterType::FlgHL))
+            return 4.0f;   // imported phaser and FlangeHL follow the source knob law down to ~8.2 Hz
         return (p.classicImported && t == FilterType::EMSLadder) ? kMGLow12MinCutoffHz : minCutoffHz (t);
     }
 
@@ -1333,6 +1337,7 @@ private:
     float ringModPhase2_ = 0.0f;
     float shPhase_ = 0.0f;
     float shHeld_ = 0.0f;
+    float flgX_[3] = { 0.0f, 0.0f, 0.0f };
 
     std::array<PZCurvePoint, kMaxPZCurvePoints> pzCurvePts_ {};
     int pzCurveCount_ = 0;
@@ -1349,8 +1354,8 @@ float FilterImpl::processInternal (float in, float cutoff, float res, float g, c
     const float blend = k.blend;
     const float mix = k.mix;
 
-    // Input drive
-    const float drivenIn = softClip (k.driveGain * in);
+    // Input drive (imported FlangeHL is linear at zero drive)
+    const float drivenIn = (type_ == FilterType::FlgHL && params_.classicImported && drive == 0.0f) ? in : softClip (k.driveGain * in);
 
     float rawOut = 0.0f;
 
@@ -1591,6 +1596,36 @@ float FilterImpl::processInternal (float in, float cutoff, float res, float g, c
     {
         const bool isComb = (type_ == FilterType::CmbL || type_ == FilterType::CmbH || type_ == FilterType::CmbHL);
         const bool isFlg  = (type_ == FilterType::FlgL || type_ == FilterType::FlgH || type_ == FilterType::FlgHL);
+
+        if (type_ == FilterType::FlgHL && params_.classicImported)
+        {
+            // Measured Serum FlangeHL6P / FlangeHL6N: 2x oversampled fractional delay D = 2*sr/cutoff with 1-pole LP+HP bandpass
+            // (cutoff * bw, cutoff / bw, bw = 2^(10.8*var)) in the feedback & output branch and 1/(1+res) dry normalization.
+            const float sr2 = 2.0f * srFloat;
+            const float d2 = sr2 / std::max (4.0f, cutoff);
+            const float bw = pow2M (10.8f * var);
+            const float fLP = std::min (18500.0f, cutoff * bw);
+            const float fHP = std::max (0.05f, cutoff / bw);
+            const float gLP = tanM (kPi * std::min (fLP, sr2 * 0.49f) / sr2);
+            const float gHP = tanM (kPi * std::min (fHP, sr2 * 0.49f) / sr2);
+            const float kFb = std::min (0.99f, res);
+            const float inv1pk = 1.0f / (1.0f + kFb);
+            const float sgn = params_.phaserNegative ? -1.0f : 1.0f;
+            const float x3 = drivenIn;
+            const float mid = (-flgX_[0] + 9.0f * (flgX_[1] + flgX_[2]) - x3) * 0.0625f;
+            const float subs[2] = { mid, flgX_[2] };
+            for (float sub : subs)
+            {
+                const float d = combDelay1_.readCubic (d2);
+                const float fb = combFeedbackHP_.processHPOnly (combFeedbackLP_[0].processLPOnly (d, gLP), gHP);
+                combDelay1_.write (sub + sgn * kFb * fb);
+                rawOut = 0.5f * (sub * inv1pk + sgn * fb);
+            }
+            flgX_[0] = flgX_[1];
+            flgX_[1] = flgX_[2];
+            flgX_[2] = x3;
+            break;
+        }
 
         if (isComb || isFlg)
         {

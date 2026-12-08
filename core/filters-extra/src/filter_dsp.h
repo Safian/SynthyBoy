@@ -575,6 +575,30 @@ public:
         return data_[i1] * (1.0f - frac) + data_[i2] * frac;
     }
 
+    /** Four-point Catmull-Rom cubic interpolation at delaySamples in [2, size - 3]. */
+    float readCubic (float delaySamples) const noexcept
+    {
+        if (size_ < 6)
+            return read (delaySamples);
+        const float maxD = static_cast<float> (size_ - 3);
+        const float d = std::max (2.0f, std::min (delaySamples, maxD));
+        const auto intD = static_cast<size_t> (d);
+        const float frac = d - static_cast<float> (intD);
+        const size_t size = size_;
+        size_t i1 = writeIndex_ + size - intD;
+        if (i1 >= size)
+            i1 -= size;
+        const size_t i0 = (i1 + 1 == size) ? 0 : (i1 + 1);
+        const size_t i2 = (i1 == 0 ? size : i1) - 1;
+        const size_t i3 = (i2 == 0 ? size : i2) - 1;
+        const float y0 = data_[i0], y1 = data_[i1], y2 = data_[i2], y3 = data_[i3];
+        const float c0 = y1;
+        const float c1 = 0.5f * (y2 - y0);
+        const float c2 = y0 - 2.5f * y1 + 2.0f * y2 - 0.5f * y3;
+        const float c3 = 0.5f * (y3 - y0) + 1.5f * (y1 - y2);
+        return ((c3 * frac + c2) * frac + c1) * frac + c0;
+    }
+
 private:
     std::vector<float> owned_;
     float* data_ = nullptr;

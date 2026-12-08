@@ -108,7 +108,9 @@ inline void fillFilterSettings (FilterSettings& s, const FilterIdx& fi, GetL&& P
     s.phaserNegative = fi.phaserNegative >= 0 && P (fi.phaserNegative) >= 0.5f;
     // The imported Key switch is on from 50 percent: the cutoff then follows the note one octave per octave from the origin key kClassicKeyTrackOriginKey (measured).
     const bool importedKeyTrack = fi.sourceDrive >= 0 && P (fi.sourceDrive) >= 0.0f;
-    const float ktArg = importedKeyTrack ? (P (fi.keytrack) >= 50.0f ? static_cast<float> (keyNum) - kClassicKeyTrackOriginKey : 0.0f)
+    const bool isImportedFlgHL = importedKeyTrack && filters::extraFilterTypeOf (s.model, s.style) == static_cast<int> (filters::FilterType::FlgHL);
+    const float ktOrigin = isImportedFlgHL ? 32.0f : kClassicKeyTrackOriginKey;
+    const float ktArg = importedKeyTrack ? (P (fi.keytrack) >= 50.0f ? static_cast<float> (keyNum) - ktOrigin : 0.0f)
                                          : (static_cast<float> (keyNum) - 60.0f) * P (fi.keytrack) * 0.01f;
     const float pan = fi.pan >= 0 ? P (fi.pan) * 0.01f : 0.0f;
     // The imported Stereo control is cubic and spans 31.579 semitones on each side.
@@ -142,8 +144,10 @@ inline void fillFilterSettings (FilterSettings& s, const FilterIdx& fi, GetL&& P
         panMinus = (panShift == 0.0f) ? 1.0f : std::exp2 (-panShift);
         panPlus = (panShift == 0.0f) ? 1.0f : std::exp2 (panShift);
     }
-    s.cutoffHz = P (fi.cutoff) * kt * vcCut * panMinus;
-    s.cutoffHzR = PR (fi.cutoff) * kt * vcCut * panPlus;
+    const float baseCutL = isImportedFlgHL ? classicFlangeCutoffHz (P (fi.cutoff)) : P (fi.cutoff);
+    const float baseCutR = isImportedFlgHL ? classicFlangeCutoffHz (PR (fi.cutoff)) : PR (fi.cutoff);
+    s.cutoffHz = baseCutL * kt * vcCut * panMinus;
+    s.cutoffHzR = baseCutR * kt * vcCut * panPlus;
     s.clean = cleanMode;
     s.resonance = P (fi.resonance) * 0.01f;
     s.drive = P (fi.drive) * (1.0f / 20.0f);
