@@ -1849,19 +1849,26 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
             s.inputHeadroomDb = 0.0f;
             s.inputDriveScale = 1.0f;
             s.inputDriveKnee = 0.0f;
+            s.classicImported = initialDrive >= 0.0f;
             importedMgLow12 = filtOn[f] && usesClassicMgLow12 (s, initialDrive, pBase[fi.sourceGainLaw]);
+            const bool importedEmsLadder = filtOn[f] && usesClassicEmsLadder (s, initialDrive);
             if (importedMix)
             {
                 const float sourceDrive = initialDrive + pMod[fi.drive];
                 const auto drive = classicFilterDryDrive (sourceDrive);
                 if (importedMgLow12)
                     applyClassicMgLow12 (s, drive);
+                else if (importedEmsLadder)
+                    s.inputDriveScale = drive.gain;
                 const float dryAmount = 1.0f - clamp01 (s.mix);
                 s.mix = 1.0f; // Blend after applying the two different drive and trim laws.
                 if (dryAmount > 0.0f)
                 {
                     const float level = dbToGain (outputDb - pBase[fi.sourceWetTrim]);
-                    filtDry[f] = { dryAmount, level * drive.gain / drive.knee, drive.knee };
+                    if (usesClassicFilterDryDrive (s))
+                        filtDry[f] = { dryAmount, level * drive.gain / drive.knee, drive.knee };
+                    else
+                        filtDry[f] = { dryAmount, level, 0.0f };
                 }
             }
             s.scalarOnly = g.scalarFilters;
@@ -1893,7 +1900,7 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
                 const float resonanceGain = classicMgLow12ResonanceGain (filtSet[f].resonance, filtSet[f].var);
                 levelDb += 20.0f * std::log10 (resonanceGain) - pBase[fi.sourceWetTrim];
             }
-            else if (importedMix && pMod[fi.drive] != 0.0f)
+            else if (importedMix && ! usesClassicEmsLadder (filtSet[f], initialDrive) && pMod[fi.drive] != 0.0f)
             {
                 const double shift = classicFilterDrive (initialDrive + pMod[fi.drive]).makeupDb - classicFilterDrive (initialDrive).makeupDb;
                 levelDb += static_cast<float> (shift);
@@ -2332,8 +2339,16 @@ void Voice::render (const MixOut& out, int n, int t0) noexcept
                 const float wet = (1.0f - mix) * lerp (filtLevelPrev[f], filtLevel[f], t);
                 const float dry = mix * lerp (previous.scale, next.scale, t);
                 const float knee = lerp (previous.knee, next.knee, t);
-                fout_L[f][k] = wet * fout_L[f][k] + dry * classicFilterDriveSample (fin_L[f][k], knee);
-                fout_R[f][k] = wet * fout_R[f][k] + dry * classicFilterDriveSample (fin_R[f][k], knee);
+                if (knee > 0.0f)
+                {
+                    fout_L[f][k] = wet * fout_L[f][k] + dry * classicFilterDriveSample (fin_L[f][k], knee);
+                    fout_R[f][k] = wet * fout_R[f][k] + dry * classicFilterDriveSample (fin_R[f][k], knee);
+                }
+                else
+                {
+                    fout_L[f][k] = wet * fout_L[f][k] + dry * fin_L[f][k];
+                    fout_R[f][k] = wet * fout_R[f][k] + dry * fin_R[f][k];
+                }
             }
         }
         // a level of exactly 1 in both periods: the ramp a + (b - a) * t is 1 + 0 * t = 1 for every sample and x * 1 is x (only a denormal x would differ, and every reader below

@@ -277,6 +277,27 @@ TEST (serum_mg_low_12_keeps_sub_20_hz_cutoff_and_the_source_level)
     CHECK_EQ (result.report.unaccounted, 0);
 }
 
+TEST (serum_dirty_mg_var_defaults_to_zero_and_ems_skips_makeup)
+{
+    Preset dirty;
+    dirty.set ("VoiceFilter0", map ({ { "plainParams", map (withText ({ { "kParamEnable", 1 }, { "kParamDrive", 12.5 },
+                                                                      { "kParamFreq", 0.2833 }, { "kParamReso", 12.48 } },
+                                                                    { { "kParamType", "DirtyMg" } })) } }));
+    const auto dirtyRes = run (dirty.file());
+    CHECK_EQ (dirtyRes.status, ImportStatus::ok);
+    CHECK_EQ (value (dirtyRes, "filter1.var"), 0.0f);
+
+    Preset ems;
+    ems.set ("VoiceFilter0", map ({ { "plainParams", map (withText ({ { "kParamEnable", 1 }, { "kParamDrive", 50.0 },
+                                                                    { "kParamFreq", 0.5 }, { "kParamReso", 20.0 } },
+                                                                  { { "kParamType", "LadderEMS" } })) } }));
+    const auto emsRes = run (ems.file());
+    CHECK_EQ (emsRes.status, ImportStatus::ok);
+    CHECK_NEAR (value (emsRes, "filter1.source_drive"), 50.0f, 1.0e-5);
+    CHECK_NEAR (value (emsRes, "filter1.level"), 0.0f, 1.0e-5);
+    CHECK_NEAR (value (emsRes, "filter1.source_wet_trim"), 0.0f, 1.0e-5);
+}
+
 TEST (serum_filter_envelope_lfo_macro_values)
 {
     Preset p;

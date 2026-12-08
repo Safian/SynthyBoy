@@ -24,6 +24,25 @@ inline bool usesClassicMgLow12 (const FilterSettings& s, float sourceDrive, floa
         && filters::extraFilterTypeOf (s.model, s.style) == static_cast<int> (filters::FilterType::MGLow12);
 }
 
+inline bool usesClassicEmsLadder (const FilterSettings& s, float sourceDrive) noexcept
+{
+    return sourceDrive >= 0.0f && filters::extraFilterTypeOf (s.model, s.style) == static_cast<int> (filters::FilterType::EMSLadder);
+}
+
+inline bool usesClassicFilterDryDrive (const FilterSettings& s) noexcept
+{
+    const int ft = filters::extraFilterTypeOf (s.model, s.style);
+    using filters::FilterType;
+    return ft != static_cast<int> (FilterType::NewWsp)
+        && ft != static_cast<int> (FilterType::DJMixerXfer)
+        && ft != static_cast<int> (FilterType::MGLadder)
+        && ft != static_cast<int> (FilterType::AcidLadder)
+        && ft != static_cast<int> (FilterType::EMSLadder)
+        && ft != static_cast<int> (FilterType::MGDirty)
+        && ft != static_cast<int> (FilterType::PZSVF)
+        && ft != static_cast<int> (FilterType::ExpBPF);
+}
+
 inline void applyClassicMgLow12 (FilterSettings& s, ClassicFilterDryDrive drive) noexcept
 {
     s.drive = 0.0f;

@@ -946,7 +946,7 @@ void Importer::voiceFilter (int i)
         }
     }
     const std::string typeName = isText (tp) ? str (tp) : std::string ("MgL12");
-    if (typeName == "MgL12" && get (pp, "kParamVar") < 0)
+    if ((typeName == "MgL12" || typeName == "DirtyMg") && get (pp, "kParamVar") < 0)
         store (area + ".var", 0.0);
     const int enabled = indexOf (area + ".on");
     const int level = indexOf (area + ".level");
@@ -960,8 +960,8 @@ void Importer::voiceFilter (int i)
         if (trim > -59.99)
         {
             store (area + ".source_gain_law", synth::classicFilterGainId (typeName));
-            // The MG Low 12 model applies drive and resonance gain in its signal path.
-            if (typeName != "MgL12")
+            // The MG Low 12 and EMS Ladder models apply drive and resonance gain directly in their signal path.
+            if (typeName != "MgL12" && typeName != "LadderEMS")
             {
                 const double makeup = std::max (0.0, filterDriveMakeupDb (drive));
                 const double transfer = filterResoLevelDb (typeName, cutoff, resonance) + filterDriveLevelDb (typeName, drive, resonance);

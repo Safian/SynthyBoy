@@ -24,6 +24,7 @@ struct FilterSettings
     float inputHeadroomDb = 0.0f;          // input trim with reciprocal gain after the wet filter
     float inputDriveScale = 1.0f, inputDriveKnee = 0.0f; // optional input stage before the wet filter
     bool clean = false;
+    bool classicImported = false;
     bool noSmoothing = false;             // quality.no_smoothing: the classic wavetable synth models' cutoff / resonance smoothing is skipped
     bool fast = false;                    // tier low: cheaper tanh in the classic models
     bool scalarOnly = false;              // measurements (setSavingsOff): the two sides of a classic wavetable synth model run one after the other also where a pair kernel exists
@@ -208,20 +209,27 @@ public:
             right->setType (type);
         }
         filters::FilterParams p;
-        const float cutoffFloor = filters::minCutoffHz (static_cast<filters::FilterType> (type));
-        p.cutoff = std::clamp (s.cutoffHz, cutoffFloor, 20000.0f);
-        p.resonance = clamp01 (s.resonance);
+        const bool isImportedEms = s.classicImported && type == static_cast<int> (filters::FilterType::EMSLadder);
+        const bool isImportedDirtyMg = s.classicImported && type == static_cast<int> (filters::FilterType::MGDirty);
+        const float cutoffFloor = isImportedEms ? filters::kMGLow12MinCutoffHz : filters::minCutoffHz (static_cast<filters::FilterType> (type));
+        const float cutoffScale = isImportedDirtyMg ? 0.835f : 1.0f;
+        p.cutoff = std::clamp (s.cutoffHz * cutoffScale, cutoffFloor, 20000.0f);
+        const float res01 = clamp01 (s.resonance);
+        p.resonance = isImportedDirtyMg ? res01 * res01 : res01;
         p.drive = clamp01 (s.drive);
-        p.var = clamp01 (morph >= 0.0f ? morph : s.var);
+        const float var01 = clamp01 (morph >= 0.0f ? morph : s.var);
+        p.var = isImportedDirtyMg ? std::max (0.0f, (var01 - 0.5f) * 2.0f) : var01;
         p.blend = clamp01 (s.blend);
         p.mix = clamp01 (s.mix);
         p.jump = s.noSmoothing;
         p.linearLadderFeedback = s.inputDriveKnee > 0.0f && type == static_cast<int> (filters::FilterType::MGLow12);
         p.fastCutoff = fastCutoff || p.linearLadderFeedback;
+        p.classicImported = s.classicImported;
+        p.classicDriveGain = isImportedEms ? s.inputDriveScale : 1.0f;
         p.coefHold = s.fast ? 4 : 1; // tier low: the coefficients follow the smoothed cutoff every fourth sample (the memo of the transcendental functions then hits)
         left->setParams (p);
         if (s.cutoffHzR > 0.0f)
-            p.cutoff = std::clamp (s.cutoffHzR, cutoffFloor, 20000.0f);
+            p.cutoff = std::clamp (s.cutoffHzR * cutoffScale, cutoffFloor, 20000.0f);
         right->setParams (p);
         trim = 1.0f;
     }

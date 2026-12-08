@@ -323,6 +323,54 @@ TEST (imported_mg_low_12_wet_headroom_keeps_the_dry_and_small_signal_levels)
     CHECK (dry.r == dryCalibrated.r);
 }
 
+TEST (imported_linear_dry_filters_and_dirty_mg_var_keep_clean_paths)
+{
+    auto renderDry = [] (int model, int style, float drive)
+    {
+        auto e = make();
+        set (*e, "osc1.destination", 0.0f);
+        set (*e, "osc1.level", 10.0f);
+        set (*e, "filter1.on", 1.0f);
+        set (*e, "filter1.model", static_cast<float> (model));
+        set (*e, "filter1.style", static_cast<float> (style));
+        set (*e, "filter1.mix", 0.0f);
+        set (*e, "filter1.source_drive", drive);
+        return renderNote (*e, 60, 1.0f, 0.12, 0.12);
+    };
+    const auto base = renderDry (26, 5, 0.0f);
+    const auto expBpfDriven = renderDry (26, 5, 41.55f); // ExpBPF
+    const auto dirtyDriven = renderDry (26, 2, 50.0f);  // DirtyMg
+    const auto emsDriven = renderDry (20, 0, 50.0f);    // LadderEMS
+    const auto normalDriven = renderDry (22, 2, 41.55f); // Low 12
+    const double baseRms = rmsOf (base.l, 1440, 4800);
+    CHECK_NEAR (rmsOf (expBpfDriven.l, 1440, 4800) / baseRms, 1.0, 0.01);
+    CHECK_NEAR (rmsOf (dirtyDriven.l, 1440, 4800) / baseRms, 1.0, 0.01);
+    CHECK_NEAR (rmsOf (emsDriven.l, 1440, 4800) / baseRms, 1.0, 0.01);
+    CHECK (rmsOf (normalDriven.l, 1440, 4800) / baseRms > 3.5);
+
+    auto renderDirtyMgVar = [] (float varPct)
+    {
+        auto e = make();
+        set (*e, "osc1.destination", 0.0f);
+        set (*e, "osc1.level", 50.0f);
+        set (*e, "filter1.on", 1.0f);
+        set (*e, "filter1.model", 26.0f);
+        set (*e, "filter1.style", 2.0f);
+        set (*e, "filter1.cutoff", 85.0f);
+        set (*e, "filter1.var", varPct);
+        set (*e, "filter1.source_drive", 12.5f);
+        return renderNote (*e, 48, 1.0f, 0.15, 0.15);
+    };
+    const auto v0 = renderDirtyMgVar (0.0f);
+    const auto v50 = renderDirtyMgVar (50.0f);
+    double dc50 = 0.0;
+    for (size_t i = 2400; i < 6000; ++i)
+        dc50 += v50.l[i];
+    dc50 /= 3600.0;
+    CHECK (std::fabs (dc50) < 1.0e-3);
+    CHECK_NEAR (rmsOf (v50.l, 2400, 6000) / rmsOf (v0.l, 2400, 6000), 1.0, 0.002);
+}
+
 TEST (imported_filter_gain_tracks_the_modulated_cutoff_and_resonance)
 {
     using synth::classicFilterGainDb;
