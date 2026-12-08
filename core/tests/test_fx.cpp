@@ -2950,3 +2950,104 @@ TEST (fx_classic_hyper_preserves_stereo_and_dimension_taps)
     CHECK (ms1 > 91.0 && ms1 < 95.0);
     CHECK (ms2 > 129.0 && ms2 < 133.0);
 }
+
+TEST (fx_classic_flanger_r_offset_and_delay_sweep)
+{
+    auto runDc = [] (float mix, float feedback, float depth, float phaseOff, double& outGainL, double& outGainR) {
+        synth::Flanger fl;
+        fl.prepare (kSr);
+        synth::Flanger::Params p;
+        p.classicMode = true;
+        p.mix = mix;
+        p.feedback = feedback;
+        p.rate = 0.07f;
+        p.depth = depth;
+        p.phaseOffset = phaseOff;
+        fl.set (p);
+        const int n = static_cast<int> (kSr * 0.25);
+        std::vector<float> l (n, 1.0f), r (n, 1.0f);
+        for (int pos = 0; pos < n; pos += 128)
+            fl.process (l.data() + pos, r.data() + pos, std::min (128, n - pos));
+        outGainL = l.back();
+        outGainR = r.back();
+    };
+
+    // Unipolar feedback clamps negative feedback to zero; SB_MIX_TABLES[7] mix=0.5 gives ~1.26x DC gain at feedback=0.
+    double gL0 = 0.0, gR0 = 0.0, gLNeg = 0.0, gRNeg = 0.0, gL50 = 0.0, gR50 = 0.0;
+    runDc (1.0f, 0.0f, 0.0f, 0.0f, gL0, gR0);
+    runDc (1.0f, -0.5f, 0.0f, 0.0f, gLNeg, gRNeg);
+    CHECK_NEAR (gL0, 1.25, 1e-3);
+    CHECK_NEAR (gLNeg, gL0, 1e-6);
+    CHECK_NEAR (gRNeg, gR0, 1e-6);
+
+    runDc (0.5f, 0.0f, 0.0f, 0.0f, gL50, gR50);
+    CHECK_NEAR (gL50, 0.7589 + 1.25 * 0.2929, 2e-3);
+
+    // Phase offset shifts only R ahead of L; L remains bit-identical regardless of phaseOffset.
+    auto runSweep = [] (float phaseOff, std::vector<float>& outL, std::vector<float>& outR) {
+        synth::Flanger fl;
+        fl.prepare (kSr);
+        synth::Flanger::Params p;
+        p.classicMode = true;
+        p.mix = 1.0f;
+        p.feedback = 0.5f;
+        p.rate = 0.0707f;
+        p.depth = 0.6617f;
+        p.phaseOffset = phaseOff;
+        fl.set (p);
+        const int n = static_cast<int> (kSr * 0.2);
+        outL.resize (n);
+        outR.resize (n);
+        for (int i = 0; i < n; ++i)
+            outL[i] = outR[i] = 0.3f * std::sin (2.0f * synth::kPif * 650.0f * i / static_cast<float> (kSr));
+        for (int pos = 0; pos < n; pos += 128)
+            fl.process (outL.data() + pos, outR.data() + pos, std::min (128, n - pos));
+    };
+    std::vector<float> l0, r0, lOff, rOff;
+    runSweep (0.0f, l0, r0);
+    runSweep (0.24f, lOff, rOff);
+    double maxDiffL = 0.0, maxDiffR = 0.0;
+    for (size_t i = 0; i < l0.size(); ++i)
+    {
+        maxDiffL = std::max (maxDiffL, static_cast<double> (std::fabs (l0[i] - lOff[i])));
+        maxDiffR = std::max (maxDiffR, static_cast<double> (std::fabs (r0[i] - rOff[i])));
+    }
+    CHECK_NEAR (maxDiffL, 0.0, 1e-6);
+    CHECK (maxDiffR > 0.02);
+}
+
+TEST (fx_classic_utility_order_hpf24_and_width500)
+{
+    // Pre-polarity balance + PolarityR + 500% Width.
+    synth::ClassicUtility cu;
+    cu.prepare (kSr);
+    synth::ClassicUtility::Params p;
+    p.pan = 0.5f; // attenuate L by 0.5, keep R at 1.0 before polarity and width
+    p.invertR = true;
+    p.width = 5.0f;
+    cu.set (p);
+
+    std::vector<float> l (128, 1.0f), r (128, 1.0f);
+    cu.process (l.data(), r.data(), 128);
+    // After balance: L=0.5, R=1.0; after invertR: L=0.5, R=-1.0; Mid=-0.25, Side=0.75*5=3.75 -> L=3.5, R=-4.0.
+    CHECK_NEAR (l.back(), 3.5f, 1e-4f);
+    CHECK_NEAR (r.back(), -4.0f, 1e-4f);
+
+    // 24 dB/oct 2-stage Butterworth HPF (2 cascaded Q=1/sqrt(2) biquads -> 1/17 = -24.61 dB at fc/2).
+    cu.reset();
+    synth::ClassicUtility::Params hp;
+    hp.hpfEnabled = true;
+    hp.hpfFreq = 400.0f;
+    cu.set (hp);
+    const int n = static_cast<int> (kSr * 0.5);
+    std::vector<float> hl (n), hr (n);
+    for (int i = 0; i < n; ++i)
+        hl[i] = hr[i] = std::sin (2.0f * synth::kPif * 200.0f * i / static_cast<float> (kSr));
+    cu.process (hl.data(), hr.data(), n);
+    double sumSq = 0.0;
+    const int half = n / 2;
+    for (int i = half; i < n; ++i)
+        sumSq += hl[i] * hl[i];
+    const double outDb = 10.0 * std::log10 ((sumSq / (n - half)) / 0.5);
+    CHECK_NEAR (outDb, -24.61, 0.3);
+}

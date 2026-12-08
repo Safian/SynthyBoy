@@ -234,3 +234,59 @@ TEST (serum_fx_hyper_dimension_classic_mode_and_level_law)
     CHECK_NEAR (slotPlain (r, 0, "hyperdim.dim_mix"), 0.74, 0.05);
     CHECK_NEAR (slotPlain (r, 0, "hyperdim.level"), 33.6 * std::log10 (0.6), 0.1);
 }
+
+TEST (serum_fx_flanger_and_utility_classic_modes_and_width)
+{
+    const auto flangerDefaultBytes = wrapFxRack ({
+        fxModule ("FXFlanger", 7.0, {
+            { "kParamEnable", num (1.0) },
+            { "kParamDepth", num (53.07) },
+            { "kParamFeedback", num (59.21) },
+            { "kParamWet", num (77.63) }
+        })
+    });
+    const auto rf0 = run (flangerDefaultBytes);
+    CHECK_EQ (rf0.status, ImportStatus::ok);
+    CHECK_EQ (slotPlain (rf0, 0, "flanger.classic_mode"), 1.0f);
+    CHECK_NEAR (slotPlain (rf0, 0, "flanger.phase_offset"), 32.0, 1e-4);
+
+    const auto flangerWideBytes = wrapFxRack ({
+        fxModule ("FXFlanger", 7.0, {
+            { "kParamEnable", num (1.0) },
+            { "kParamWidth", num (50.0) }
+        })
+    });
+    const auto rf50 = run (flangerWideBytes);
+    CHECK_EQ (rf50.status, ImportStatus::ok);
+    CHECK_EQ (slotPlain (rf50, 0, "flanger.classic_mode"), 1.0f);
+    CHECK_NEAR (slotPlain (rf50, 0, "flanger.phase_offset"), 50.0, 1e-4);
+
+    // FXUtils >200% Width routes to utility.classic_width while <=200% keeps utility.width, with zero dropped FX fields.
+    const auto utilsWideBytes = wrapFxRack ({
+        fxModule ("FXUtils", 11.0, {
+            { "kParamEnable", num (1.0) },
+            { "kParamWidth", num (423.18) },
+            { "kParamBalance", num (38.08) },
+            { "kParamPolarityR", num (1.0) },
+            { "kParamLFMono", num (1.0) },
+            { "kParamLFXover", num (151.9) }
+        })
+    });
+    const auto ruWide = run (utilsWideBytes);
+    CHECK_EQ (ruWide.status, ImportStatus::ok);
+    CHECK (! hasReportItem (ruWide, ItemKind::dropped, "FXUtils"));
+    CHECK_EQ (slotPlain (ruWide, 0, "utility.classic_mode"), 1.0f);
+    CHECK_NEAR (slotPlain (ruWide, 0, "utility.classic_width"), 423.18, 0.05);
+
+    const auto utilsNarrowBytes = wrapFxRack ({
+        fxModule ("FXUtils", 11.0, {
+            { "kParamEnable", num (1.0) },
+            { "kParamWidth", num (150.0) }
+        })
+    });
+    const auto ruNarrow = run (utilsNarrowBytes);
+    CHECK_EQ (ruNarrow.status, ImportStatus::ok);
+    CHECK_EQ (slotPlain (ruNarrow, 0, "utility.classic_mode"), 1.0f);
+    CHECK_NEAR (slotPlain (ruNarrow, 0, "utility.width"), 150.0, 0.05);
+    CHECK (slotPlain (ruNarrow, 0, "utility.classic_width") < 0.0f);
+}

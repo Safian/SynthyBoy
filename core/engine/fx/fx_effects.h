@@ -747,7 +747,7 @@ private:
 class Flanger
 {
 public:
-    struct Params { float mix = 0.5f, feedback = 0.5f, rate = 0.25f, depth = 0.5f, centerHz = 330.0f, phaseOffset = 120.0f / 360.0f; };
+    struct Params { float mix = 0.5f, feedback = 0.5f, rate = 0.25f, depth = 0.5f, centerHz = 330.0f, phaseOffset = 120.0f / 360.0f; bool classicMode = false; };
     void prepare (double sr)
     {
         sampleRate = sr;
@@ -778,18 +778,13 @@ public:
     }
     void set (const Params& np) noexcept
     {
+        const bool modeChanged = mixValid && p.classicMode != np.classicMode;
         p = np;
-        if (!mixValid || std::memcmp (&p.mix, &mixKey, 4) != 0)
-        {
-            const float m = 0.5f * clamp01 (p.mix); // the mix knob runs over half of the equal power law
-            wetGain = std::sin (m * kPif * 0.5f);
-            dryGain = std::cos (m * kPif * 0.5f);
-            mixKey = p.mix;
-            mixValid = true;
-        }
+        if (!mixValid || modeChanged || std::memcmp (&p.mix, &mixKey, 4) != 0)
+            updateMixGains();
         mixDryRamp.set (dryGain);
         mixWetRamp.set (wetGain);
-        fbRamp.set (std::clamp (p.feedback, -1.0f, 1.0f));
+        fbRamp.set (p.classicMode ? clamp01 (p.feedback) : std::clamp (p.feedback, -1.0f, 1.0f));
         depthRamp.set (p.depth);
         dcRamp.set (1.0f / std::clamp (p.centerHz, 20.0f, 16000.0f));
     }
@@ -798,16 +793,10 @@ public:
     {
         const float sr = static_cast<float> (sampleRate);
         const float inc = p.rate / sr;
-        const float f = std::clamp (p.feedback, -1.0f, 1.0f);
+        const float f = p.classicMode ? clamp01 (p.feedback) : std::clamp (p.feedback, -1.0f, 1.0f);
         const float dc = 1.0f / std::clamp (p.centerHz, 20.0f, 16000.0f);
         if (!mixValid || std::memcmp (&p.mix, &mixKey, 4) != 0)
-        {
-            const float m = 0.5f * clamp01 (p.mix); // the mix knob runs over half of the equal power law
-            wetGain = std::sin (m * kPif * 0.5f);
-            dryGain = std::cos (m * kPif * 0.5f);
-            mixKey = p.mix;
-            mixValid = true;
-        }
+            updateMixGains();
         const bool rampMix = mixDryRamp.active (period) || mixWetRamp.active (period);
         const bool rampFb = fbRamp.active (period);
         const bool rampDepth = depthRamp.active (period);
@@ -816,6 +805,7 @@ public:
         const float wetG = wetGain, dryG = dryGain;
         const float phaseOff = p.phaseOffset, halfOff = 0.5f * phaseOff, depth = p.depth;
         const float dcSpan = dc - 0.0005f, maxPeriod = 0.1f * sr;
+        const bool classic = p.classicMode;
         float* io[2] = { l, r };
         for (int i = 0; i < n; ++i)
         {
@@ -828,11 +818,15 @@ public:
             const float wetNow = rampMix ? mixWetRamp.at (t0, i, invP) : wetG;
             for (int c = 0; c < 2; ++c)
             {
-                const float ph = phase - halfOff + (c == 1 ? phaseOff : 0.0f);
+                const float ph = classic
+                                 ? phase + (c == 1 ? phaseOff : 0.0f)
+                                 : phase - halfOff + (c == 1 ? phaseOff : 0.0f);
                 const float x = ph + 0.75f;
                 const float tri = std::fabs (2.0f * (x - ffloor (x)) - 1.0f);
-                const float mod = depthNow * (2.0f * tri - 1.0f) + 1.0f;
-                const float delay = std::max (dcSpanNow * mod + 0.0005f, 1.0f / 20000.0f);
+                const float classicLfo = 0.5f * (1.0f + std::cos (kTwoPif * ph));
+                const float delay = classic
+                                    ? 0.000134f * std::exp (3.76f * depthNow * classicLfo) - 1.0f / sr
+                                    : std::max (dcSpanNow * (depthNow * (2.0f * tri - 1.0f) + 1.0f) + 0.0005f, 1.0f / 20000.0f);
                 const float rdPeriod = std::clamp (delay * sr, 2.0f, maxPeriod);
                 const float rd = line[c].readCubic (rdPeriod);
                 const float in = io[c][i];
@@ -843,6 +837,34 @@ public:
     }
 
 private:
+    void updateMixGains () noexcept
+    {
+        if (p.classicMode)
+        {
+            static constexpr float kDryTable[21] = {
+                1.0000f, 0.9977f, 0.9907f, 0.9791f, 0.9627f, 0.9415f, 0.9153f,
+                0.8841f, 0.8477f, 0.8060f, 0.7589f, 0.7064f, 0.6484f, 0.5849f,
+                0.5160f, 0.4418f, 0.3624f, 0.2782f, 0.1894f, 0.0965f, 0.0000f
+            };
+            const float m = clamp01 (p.mix);
+            const float pos = m * 20.0f;
+            const int idx = std::min (static_cast<int> (pos), 19);
+            const float frac = pos - static_cast<float> (idx);
+            const float dOut = kDryTable[idx] + (kDryTable[idx + 1] - kDryTable[idx]) * frac;
+            const float wOut = 1.0f - std::cos (0.5f * kPif * m);
+            wetGain = 0.50f * wOut;
+            dryGain = dOut + 0.75f * wOut;
+        }
+        else
+        {
+            const float m = 0.5f * clamp01 (p.mix); // the mix knob runs over half of the equal power law
+            wetGain = std::sin (m * kPif * 0.5f);
+            dryGain = std::cos (m * kPif * 0.5f);
+        }
+        mixKey = p.mix;
+        mixValid = true;
+    }
+
     Params p;
     double sampleRate = 48000.0;
     std::array<DelayLine, 2> line;
@@ -1492,6 +1514,143 @@ private:
     bool driveLawValid = false, driveLawFast = false;
     int periodNow = 0;
     ControlRamp mixRamp;
+};
+
+/** Classic Utility DSP path for Serum 2 FXUtils imports: 24 dB/oct Butterworth HPF, 12 dB/oct
+    Butterworth LPF, LR4 mono bass crossover, pre-Width Balance, Polarity, and 0..500% Width. */
+class ClassicUtility
+{
+public:
+    struct Params
+    {
+        bool invertL = false, invertR = false;
+        bool hpfEnabled = false, lpfEnabled = false, monoBassEnabled = false;
+        float hpfFreq = 20.0f, lpfFreq = 20000.0f, monoBassFreq = 120.0f;
+        float width = 1.0f, pan = 0.0f, mix = 1.0f;
+    };
+
+    void prepare (double sr)
+    {
+        sampleRate = sr > 8000.0 ? sr : 44100.0;
+        reset();
+    }
+
+    void reset() noexcept
+    {
+        for (int c = 0; c < 2; ++c)
+        {
+            hpf[c][0].reset(); hpf[c][1].reset();
+            lpf[c].reset();
+            mbLp[c][0].reset(); mbLp[c][1].reset();
+            mbHp[c][0].reset(); mbHp[c][1].reset();
+        }
+        lastHpf = lastLpf = lastMb = -1.0f;
+        primed = false;
+    }
+
+    void set (const Params& np) noexcept
+    {
+        p = np;
+        if (!primed)
+        {
+            curWidth = std::clamp (p.width, 0.0f, 5.0f);
+            curPan = std::clamp (p.pan, -1.0f, 1.0f);
+            curMix = clamp01 (p.mix);
+            primed = true;
+        }
+        constexpr float kButterQ = 0.70710678f;
+        if (p.hpfEnabled && p.hpfFreq != lastHpf)
+        {
+            lastHpf = p.hpfFreq;
+            hpf[0][0].design (Biquad::highpass, lastHpf, kButterQ, 0.0f, sampleRate);
+            hpf[0][1].copyCoefficients (hpf[0][0]);
+            hpf[1][0].copyCoefficients (hpf[0][0]);
+            hpf[1][1].copyCoefficients (hpf[0][0]);
+        }
+        if (p.lpfEnabled && p.lpfFreq != lastLpf)
+        {
+            lastLpf = p.lpfFreq;
+            lpf[0].design (Biquad::lowpass, lastLpf, kButterQ, 0.0f, sampleRate);
+            lpf[1].copyCoefficients (lpf[0]);
+        }
+        if (p.monoBassEnabled && p.monoBassFreq != lastMb)
+        {
+            lastMb = p.monoBassFreq;
+            mbLp[0][0].design (Biquad::lowpass, lastMb, kButterQ, 0.0f, sampleRate);
+            mbLp[0][1].copyCoefficients (mbLp[0][0]);
+            mbLp[1][0].copyCoefficients (mbLp[0][0]);
+            mbLp[1][1].copyCoefficients (mbLp[0][0]);
+            mbHp[0][0].design (Biquad::highpass, lastMb, kButterQ, 0.0f, sampleRate);
+            mbHp[0][1].copyCoefficients (mbHp[0][0]);
+            mbHp[1][0].copyCoefficients (mbHp[0][0]);
+            mbHp[1][1].copyCoefficients (mbHp[0][0]);
+        }
+    }
+
+    void process (float* l, float* r, int n) noexcept
+    {
+        if (n <= 0) return;
+        const float targetW = std::clamp (p.width, 0.0f, 5.0f);
+        const float targetP = std::clamp (p.pan, -1.0f, 1.0f);
+        const float targetM = clamp01 (p.mix);
+        const float invN = 1.0f / static_cast<float> (n);
+        const float stepW = (targetW - curWidth) * invN;
+        const float stepP = (targetP - curPan) * invN;
+        const float stepM = (targetM - curMix) * invN;
+
+        for (int i = 0; i < n; ++i)
+        {
+            curWidth += stepW;
+            curPan += stepP;
+            curMix += stepM;
+            const float inL = l[i], inR = r[i];
+            float sL = inL, sR = inR;
+
+            if (p.hpfEnabled)
+            {
+                sL = hpf[0][1].process (hpf[0][0].process (sL));
+                sR = hpf[1][1].process (hpf[1][0].process (sR));
+            }
+            if (p.lpfEnabled)
+            {
+                sL = lpf[0].process (sL);
+                sR = lpf[1].process (sR);
+            }
+            if (p.monoBassEnabled)
+            {
+                const float loL = mbLp[0][1].process (mbLp[0][0].process (sL));
+                const float loR = mbLp[1][1].process (mbLp[1][0].process (sR));
+                const float hiL = mbHp[0][1].process (mbHp[0][0].process (sL));
+                const float hiR = mbHp[1][1].process (mbHp[1][0].process (sR));
+                const float monoLo = 0.5f * (loL + loR);
+                sL = monoLo + hiL;
+                sR = monoLo + hiR;
+            }
+            // Pan/Balance runs before Polarity and Width in Serum FXUtils.
+            if (curPan < 0.0f)      sR *= 1.0f + curPan;
+            else if (curPan > 0.0f) sL *= 1.0f - curPan;
+            if (p.invertL) sL = -sL;
+            if (p.invertR) sR = -sR;
+            if (curWidth != 1.0f)
+            {
+                const float mid = 0.5f * (sL + sR);
+                const float side = 0.5f * (sL - sR) * curWidth;
+                sL = mid + side;
+                sR = mid - side;
+            }
+            l[i] = flushDenormal (inL + (sL - inL) * curMix);
+            r[i] = flushDenormal (inR + (sR - inR) * curMix);
+        }
+        curWidth = targetW; curPan = targetP; curMix = targetM;
+    }
+
+private:
+    Params p;
+    double sampleRate = 44100.0;
+    Biquad hpf[2][2], lpf[2], mbLp[2][2], mbHp[2][2];
+    float lastHpf = -1.0f, lastLpf = -1.0f, lastMb = -1.0f;
+    float curWidth = 1.0f, curPan = 0.0f, curMix = 1.0f;
+    bool primed = false;
 };
 
 } // namespace synth

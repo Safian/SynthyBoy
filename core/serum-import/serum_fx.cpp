@@ -328,6 +328,15 @@ void Importer::fxEntry (int rack, int index, int node, const std::string& path)
             derived ("kParamDimELevelOut", "hyperdim.level", lvDb, "hyper_dim_level_out");
         }
     }
+    if (type == kFxTypeUtility && isMap (pp))
+    {
+        if (const int wn = find ("kParamWidth"); wn >= 0 && isNumber (wn) && num (wn) > 200.0)
+        {
+            const double st = put ("utility.classic_width", num (wn), nullptr);
+            entry (ItemKind::imported, Reason::exact, area, mp + "/plainParams/kParamWidth", valueText (wn), "utility.classic_width", fmt (st), "");
+            consume (wn);
+        }
+    }
     // Measured Vintage, Hall, and Plate reverb mappings run before the generic parameter loop so kParamDelay never overwrites predelay.
     if (type == kFxTypeReverb && isMap (pp))
     {
@@ -695,12 +704,22 @@ void Importer::fxEntry (int rack, int index, int node, const std::string& path)
             // The classic phaser evaluates the source Mix curve after modulation.
             put ("phaser.classic_response", 1.0, nullptr);
         }
+        else if (type == kFxTypeFlanger)
+        {
+            put ("flanger.classic_mode", 1.0, nullptr);
+            if (find ("kParamWidth") < 0)
+                put ("flanger.phase_offset", 32.0, nullptr);
+        }
+        else if (type == kFxTypeUtility)
+        {
+            put ("utility.classic_mode", 1.0, nullptr);
+        }
         else wetGain = fxWetGainDb (type);
         if (type == kFxTypeFilter)
             put ("fxfilter.classic_mix", 1.0, nullptr);
         double probeWet = 0.0, probeLevel = 0.0;
         const bool haveLaw = fxMixRemap (type, 0.5, 0.0, probeWet, probeLevel);
-        const bool runtimeMix = type == kFxTypeChorus || tape || type == kFxTypeFilter || type == kFxTypeReverb || type == kFxTypeDelay || type == kFxTypeHyperDimension;
+        const bool runtimeMix = type == kFxTypeChorus || tape || type == kFxTypeFilter || type == kFxTypeReverb || type == kFxTypeDelay || type == kFxTypeHyperDimension || type == kFxTypeFlanger;
         if (!runtimeMix && (std::fabs (wetGain) > 0.05 || haveLaw) && wetRule != nullptr && levelRule != nullptr && ! (type == kFxTypeHyperDimension && fileOrDefault ("kParamUnison", 4.0) < 0.5))
         {
             const double w = std::max (0.0, std::min (1.0, fileOrDefault ("kParamWet", wetRule->serumDefault) * 0.01));

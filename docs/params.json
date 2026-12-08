@@ -1,4 +1,4 @@
-{"format":"synthyboy-params","version":1,"stateVersion":6,"count":2787,
+{"format":"synthyboy-params","version":1,"stateVersion":6,"count":2790,
 "modSources":[
   {"choice":1,"key":"env1","name":"Env 1","bipolar":false},
   {"choice":2,"key":"env2","name":"Env 2","bipolar":false},
@@ -4158,5 +4158,8 @@
   {"key":"reverb.classic_mix","id":89910035,"name":"Classic Reverb Mix","group":"FX / Reverb","min":0,"max":1,"default":0,"scale":"stepped","skew":1,"interval":1,"decimals":0,"unit":"none","flags":["automatable","stepped"],"choices":["Off","On"],"modulatable":0,"supported":false},
   {"key":"osc4.classic_sub","id":1356430778,"name":"Classic Sub Oscillator","group":"Osc 4","min":0,"max":1,"default":0,"scale":"stepped","skew":1,"interval":1,"decimals":0,"unit":"none","flags":["automatable","stepped"],"choices":["Off","On"],"modulatable":0,"supported":true},
   {"key":"chorus.classic_phase","id":1235571014,"name":"Classic Chorus Start Phase","group":"FX / Chorus","min":-1,"max":360,"default":-1,"scale":"linear","skew":1,"interval":0,"decimals":1,"unit":"degrees","flags":["automatable"],"modulatable":0,"supported":true},
-  {"key":"hyperdim.classic_mode","id":201748290,"name":"Classic Hyper Dimension","group":"FX / Hyper Dimension","min":0,"max":1,"default":0,"scale":"stepped","skew":1,"interval":1,"decimals":0,"unit":"none","flags":["automatable","stepped"],"choices":["Off","On"],"modulatable":0,"supported":false}
+  {"key":"hyperdim.classic_mode","id":201748290,"name":"Classic Hyper Dimension","group":"FX / Hyper Dimension","min":0,"max":1,"default":0,"scale":"stepped","skew":1,"interval":1,"decimals":0,"unit":"none","flags":["automatable","stepped"],"choices":["Off","On"],"modulatable":0,"supported":false},
+  {"key":"flanger.classic_mode","id":3622052605,"name":"Classic Flanger","group":"FX / Flanger","min":0,"max":1,"default":0,"scale":"stepped","skew":1,"interval":1,"decimals":0,"unit":"none","flags":["automatable","stepped"],"choices":["Off","On"],"modulatable":0,"supported":false},
+  {"key":"utility.classic_mode","id":2398981746,"name":"Classic Utility","group":"FX / Utility","min":0,"max":1,"default":0,"scale":"stepped","skew":1,"interval":1,"decimals":0,"unit":"none","flags":["automatable","stepped"],"choices":["Off","On"],"modulatable":0,"supported":false},
+  {"key":"utility.classic_width","id":1363047127,"name":"Classic Utility Width","group":"FX / Utility","min":-1,"max":500,"default":-1,"scale":"linear","skew":1,"interval":0,"decimals":1,"unit":"percent","flags":["automatable"],"modulatable":0,"supported":false}
 ]}

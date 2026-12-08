@@ -606,7 +606,7 @@ public:
     FlangerModule() : FxModule (K ("flanger.level"))
     {
         mix = K ("flanger.mix"); feedback = K ("flanger.feedback"); rate = K ("flanger.rate"); sync = K ("flanger.sync"); division = K ("flanger.division");
-        depth = K ("flanger.depth"); center = K ("flanger.center"); phase = K ("flanger.phase_offset");
+        depth = K ("flanger.depth"); center = K ("flanger.center"); phase = K ("flanger.phase_offset"); classicMode = K ("flanger.classic_mode");
     }
     int moduleIndex() const noexcept override { return 6; }
     void prepare (double sr) override { fx.prepare (sr); }
@@ -614,13 +614,14 @@ public:
     void configure (const FxFrame& f, const float* b, const float* d) noexcept override
     {
         Flanger::Params p;
-        p.mix = wetMix (clamp01 (pct (b, d, mix)));
+        p.classicMode = classicMode >= 0 && choice (b, classicMode) != 0;
+        p.mix = p.classicMode ? clamp01 (pct (b, d, mix)) : wetMix (clamp01 (pct (b, d, mix)));
         p.feedback = pct (b, d, feedback);
         p.rate = lfoRate (b, d, rate, sync, division, f.bpm);
         syncAlign.apply (fx, b, sync, division, f.songBeats);
         p.depth = clamp01 (pct (b, d, depth));
         p.centerHz = V (b, d, center);
-        p.phaseOffset = V (b, d, phase) / 360.0f;
+        p.phaseOffset = p.classicMode ? std::clamp (V (b, d, phase), 0.0f, 100.0f) * 0.01f * 0.24f : V (b, d, phase) / 360.0f;
         fx.set (p);
     }
     void idleAdvance (int n) noexcept override { fx.idle (n); }
@@ -643,7 +644,7 @@ private:
     LfoSyncAlign syncAlign;
     MakeupCache<2> cache;
     makeup::BandGains gains {};
-    int mix, feedback, rate, sync, division, depth, center, phase;
+    int mix, feedback, rate, sync, division, depth, center, phase, classicMode;
 };
 
 // ---------------------------------------------------------------------------------------------------------------------------------- phaser
@@ -867,33 +868,67 @@ public:
     {
         polL = K ("utility.polarity_l"); polR = K ("utility.polarity_r"); lpf = K ("utility.lpf"); hpf = K ("utility.hpf"); monoBass = K ("utility.mono_bass");
         monoFreq = K ("utility.mono_freq"); width = K ("utility.width"); pan = K ("utility.pan"); mix = K ("utility.mix");
+        classicMode = K ("utility.classic_mode"); classicWidth = K ("utility.classic_width");
     }
     int moduleIndex() const noexcept override { return 10; }
-    void prepare (double sr) override { fx.prepare (sr, kControlPeriod); }
-    void reset() noexcept override { fx.reset(); }
+    void prepare (double sr) override { fx.prepare (sr, kControlPeriod); classic.prepare (sr); }
+    void reset() noexcept override { fx.reset(); classic.reset(); }
     void configure (const FxFrame&, const float* b, const float* d) noexcept override
     {
+        useClassic = classicMode >= 0 && choice (b, classicMode) != 0;
+        const float lpfHz = V (b, d, lpf);
+        const float hpfHz = V (b, d, hpf);
+        const float mbHz = V (b, d, monoFreq);
+        const float cw = classicWidth >= 0 ? b[classicWidth] : -1.0f;
+        const float w = (useClassic && cw >= 0.0f) ? 0.01f * cw : pct (b, d, width);
+        const float pn = pct (b, d, pan);
+        const float mx = wetMix (clamp01 (pct (b, d, mix)));
+        if (useClassic)
+        {
+            ClassicUtility::Params cp;
+            cp.invertL = b[polL] >= 0.5f;
+            cp.invertR = b[polR] >= 0.5f;
+            cp.lpfFreq = lpfHz;
+            cp.lpfEnabled = lpfHz < 19990.0f;
+            cp.hpfFreq = hpfHz;
+            cp.hpfEnabled = hpfHz > 20.5f;
+            cp.monoBassEnabled = b[monoBass] >= 0.5f;
+            cp.monoBassFreq = mbHz;
+            cp.width = w;
+            cp.pan = pn;
+            cp.mix = mx;
+            classic.set (cp);
+            return;
+        }
         fx::Utility::Params p;
         p.enabled = true;
         p.invertL = b[polL] >= 0.5f;
         p.invertR = b[polR] >= 0.5f;
-        p.lpfFreq = V (b, d, lpf);
-        p.lpfEnabled = p.lpfFreq < 19990.0f;
-        p.hpfFreq = V (b, d, hpf);
-        p.hpfEnabled = p.hpfFreq > 20.5f;
+        p.lpfFreq = lpfHz;
+        p.lpfEnabled = lpfHz < 19990.0f;
+        p.hpfFreq = hpfHz;
+        p.hpfEnabled = hpfHz > 20.5f;
         p.monoBassEnabled = b[monoBass] >= 0.5f;
-        p.monoBassFreq = V (b, d, monoFreq);
-        p.width = pct (b, d, width);
-        p.pan = pct (b, d, pan);
-        p.mix = wetMix (clamp01 (pct (b, d, mix)));
+        p.monoBassFreq = mbHz;
+        p.width = w;
+        p.pan = pn;
+        p.mix = mx;
         p.levelDb = 0.0f;
         fx.setParams (p);
     }
-    void run (float* l, float* r, int n) noexcept override { fx.process (l, r, n); }
+    void run (float* l, float* r, int n) noexcept override
+    {
+        if (useClassic)
+            classic.process (l, r, n);
+        else
+            fx.process (l, r, n);
+    }
 
 private:
     fx::Utility fx;
-    int polL, polR, lpf, hpf, monoBass, monoFreq, width, pan, mix;
+    ClassicUtility classic;
+    int polL, polR, lpf, hpf, monoBass, monoFreq, width, pan, mix, classicMode, classicWidth;
+    bool useClassic = false;
 };
 
 // ---------------------------------------------------------------------------------------------------------------------------------- Bode

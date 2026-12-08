@@ -444,7 +444,11 @@ def cmd_make_clean(args):
             moved = copy.deepcopy(slot)
             ensure_pp(slot[name])["kParamEnable"] = 0.0
             ensure_pp(moved[name])["kParamEnable"] = 1.0
-            mod.setdefault("FXRack0", {"FX": []})["FX"] = [moved]
+            fx0 = mod.setdefault("FXRack0", {"FX": []}).setdefault("FX", [])
+            if fx0:
+                fx0[0] = moved
+            else:
+                fx0.append(moved)
     write_serum_cbor(args.out, raw, header_len, payload, data, fields, mod)
     print(f"wrote {args.out}")
 
@@ -537,6 +541,26 @@ def cmd_echo_tf(args):
         ed = 10 * np.log10(max(np.sum(fd[m] ** 2), 1e-20))
         ew = 10 * np.log10(max(np.sum(fw[m] ** 2), 1e-20))
         print(f"{lo:5d}-{hi:5d} {ed:+7.2f}   {ew:+7.2f}   {ew-ed:+7.2f}")
+    if getattr(args, "harmonics", False):
+        zd = np.fft.rfft(ds[:, args.dry_ch])
+        zw = np.fft.rfft(ws[:, args.wet_ch])
+        mags = np.abs(zd)
+        df = f[1] - f[0]
+        min_step = max(int(100.0 / df), 1)
+        peaks = []
+        order = np.argsort(mags)[::-1]
+        for k in order:
+            if f[k] < 100.0 or mags[k] < np.max(mags) * 0.008:
+                continue
+            if any(abs(int(k) - p) < min_step for p in peaks):
+                continue
+            peaks.append(int(k))
+            if len(peaks) >= 40:
+                break
+        for k in sorted(peaks):
+            gain = float(np.abs(zw[k]) / mags[k])
+            ang = float(np.angle(zw[k] / zd[k], deg=True))
+            print(f"  f={f[k]:7.1f} Hz  |H|={20*np.log10(max(gain,1e-6)):+6.2f} dB ({gain:5.2f}x)  ang={ang:+6.1f} deg")
 
 
 def cmd_report_query(args):
@@ -793,6 +817,7 @@ def main():
     p_etf.add_argument("--wet-ch", type=int, default=0)
     p_etf.add_argument("--find-taps", action="store_true")
     p_etf.add_argument("--sub-dry", action="store_true")
+    p_etf.add_argument("--harmonics", action="store_true")
     p_etf.set_defaults(func=cmd_echo_tf)
 
     p_rq = sub.add_parser("report-query", help="Query entries in report.json files matching a substring")
