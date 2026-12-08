@@ -54,7 +54,7 @@ struct FilterSettings
     bool noSmoothing = false;             // quality.no_smoothing: the classic wavetable synth models' cutoff / resonance smoothing is skipped
     bool fast = false;                    // tier low: cheaper tanh in the classic models
     bool scalarOnly = false;              // measurements (setSavingsOff): the two sides of a classic wavetable synth model run one after the other also where a pair kernel exists
-    float cutoffHzR = -1.0f, level = 1.0f, driveDb = 0.0f, combOffset = 42.0f, formantX = 0.5f, formantY = 0.5f, formantRes = 0.85f, formantSpread = 0.0f, formantTranspose = 0.0f;
+    float cutoffHzR = -1.0f, phaserBaseCutoffHz = -1.0f, level = 1.0f, driveDb = 0.0f, combOffset = 42.0f, formantX = 0.5f, formantY = 0.5f, formantRes = 0.85f, formantSpread = 0.0f, formantTranspose = 0.0f;
 };
 
 class FilterUnit
@@ -245,8 +245,9 @@ public:
         const bool isImportedFlgHL = s.classicImported && type == static_cast<int> (filters::FilterType::FlgHL);
         const float cutoffFloor = isImportedEms ? filters::kMGLow12MinCutoffHz
             : isImportedMgLadder ? 30.0f : (isImportedPhaser || isImportedFlgHL) ? 4.0f : filters::minCutoffHz (static_cast<filters::FilterType> (type));
-        // the cutoff of the source phaser sounds up to 12 percent higher than its knob law above 1 kHz (measured notch positions)
-        const float phaserWarp = isImportedPhaser ? kClassicPhaserCutoffScale * classicPhaserCutoffWarp (s.cutoffHz * kClassicPhaserCutoffScale) : 1.0f;
+        // the cutoff of the source phaser sounds up to 12 percent higher than its knob law above 1 kHz (measured notch positions; follows base cutoff before keytrack)
+        const float warpRefHz = s.phaserBaseCutoffHz > 0.0f ? s.phaserBaseCutoffHz : s.cutoffHz;
+        const float phaserWarp = isImportedPhaser ? kClassicPhaserCutoffScale * classicPhaserCutoffWarp (warpRefHz * kClassicPhaserCutoffScale) : 1.0f;
         const float cutoffScale = isImportedDirtyMg ? 0.835f : phaserWarp;
         auto scaleCutoff = [&] (float hz) noexcept -> float
         {

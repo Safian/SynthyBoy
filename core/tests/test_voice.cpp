@@ -2824,3 +2824,100 @@ TEST (voice_classic_sub_prefader_crossmod_unit_level_and_zero_lag)
     CHECK (h2Nat < 1.0e-3);
     CHECK (h1Nat > 0.5);
 }
+
+TEST (voice_classic_unison_detune_mod_follows_power_25_curve)
+{
+    // Source ModSlot -> kParamDetune sums linearly on the 0..1 knob ((b/100)^0.4 + d*0.1)^2.5.
+    auto makeUnison = [] (float baseDetunePct, float modAmount)
+    {
+        auto e = make();
+        e->prepare (kSr, 256, qualityForTier (Tier::high));
+        set (*e, "filter1.on", 0.0f);
+        set (*e, "master.volume", 0.0f);
+        set (*e, "env1.attack", 0.0f);
+        set (*e, "osc1.level", 100.0f);
+        set (*e, "osc1.unison.voices", 2.0f);
+        set (*e, "osc1.unison.detune", baseDetunePct);
+        set (*e, "osc1.unison.spread", 0.0f);
+        set (*e, "osc1.unison.law", 1.0f);
+        set (*e, "osc1.random_phase", 0.0f);
+        set (*e, "matrix.classic_transfer", 1.0f);
+        if (modAmount != 0.0f)
+        {
+            set (*e, "macro.1", 100.0f);
+            set (*e, "mod01.source", srcChoice ("macro1"));
+            set (*e, "mod01.destination", dstChoice ("osc1.unison.detune"));
+            set (*e, "mod01.amount", modAmount);
+            set (*e, "mod01.bipolar", 0.0f);
+        }
+        return sbtest::render (*e, { sbtest::noteOn (0, 60) }, 24000, 256);
+    };
+    // base=100%, mod=-30% -> 100 * (1.0 - 0.30)^2.5 = 40.996% detune parameter -> beat rate matches direct 40.996%
+    const auto outMod = makeUnison (100.0f, -30.0f);
+    const auto outDirect = makeUnison (40.996f, 0.0f);
+    const auto outLinDirect = makeUnison (70.0f, 0.0f);
+    auto rmsDiff = [] (const std::vector<float>& a, const std::vector<float>& b)
+    {
+        double s = 0.0;
+        for (size_t i = 4800; i < a.size(); ++i)
+        {
+            const double d = static_cast<double> (a[i]) - static_cast<double> (b[i]);
+            s += d * d;
+        }
+        return std::sqrt (s / static_cast<double> (a.size() - 4800));
+    };
+    CHECK (rmsDiff (outMod.left, outDirect.left) < 1.0e-3);
+    CHECK (rmsDiff (outMod.left, outLinDirect.left) > 0.05);
+}
+
+TEST (voice_imported_phaser_tracks_one_oct_per_oct_from_key_32_on_pre_keytrack_warp)
+{
+    int phsModel = 5, phsStyle = 2;
+    for (int m = filters::kFirstExtraModel; m <= filters::kLastExtraModel; ++m)
+        for (int s = 0; s < filters::extraModelStyleCount (m); ++s)
+            if (filters::extraFilterTypeOf (m, s) == static_cast<int> (filters::FilterType::PhsL))
+            {
+                phsModel = m;
+                phsStyle = s;
+            }
+    auto measureHzGain = [&] (int note, float testHz)
+    {
+        auto e = make();
+        e->prepare (kSr, 256, qualityForTier (Tier::high));
+        set (*e, "master.volume", 0.0f);
+        set (*e, "osc1.level", 100.0f);
+        set (*e, "osc1.unison.voices", 1.0f);
+        set (*e, "osc1.unison.law", 1.0f);
+        set (*e, "filter1.on", 1.0f);
+        set (*e, "filter1.model", static_cast<float> (phsModel));
+        set (*e, "filter1.style", static_cast<float> (phsStyle));
+        set (*e, "filter1.phaser_stages", 8.0f);
+        set (*e, "filter1.phaser_negative", 1.0f);
+        set (*e, "filter1.source_drive", 0.0f);
+        set (*e, "filter1.keytrack", 100.0f);
+        set (*e, "filter1.cutoff", 420.0f);
+        set (*e, "filter1.resonance", 55.0f);
+        set (*e, "filter1.blend", 0.0f);
+        set (*e, "filter1.mix", 100.0f);
+        set (*e, "osc1.destination", 0.0f);
+        set (*e, "matrix.classic_transfer", 1.0f);
+        const auto out = sbtest::render (*e, { sbtest::noteOn (0, note) }, 24000, 256);
+        const double w = 2.0 * kTestPi * testHz / kSr;
+        double re = 0.0, im = 0.0;
+        for (size_t i = 4800; i < 24000; ++i)
+        {
+            const double x = out.left[i];
+            re += x * std::cos (w * static_cast<double> (i));
+            im -= x * std::sin (w * static_cast<double> (i));
+        }
+        return std::hypot (re, im) / 9600.0;
+    };
+    // Pre-keytrack warp + ktOrigin = 32 keeps the harmonic response ratio h2/h1 invariant across octaves (note 48 vs note 72).
+    const double f48 = 440.0 * std::pow (2.0, (48 - 69) / 12.0);
+    const double f72 = f48 * 4.0;
+    const double dbRatio48 = 20.0 * std::log10 (std::max (measureHzGain (48, static_cast<float> (2.0 * f48)), 1.0e-9)
+                                                / std::max (measureHzGain (48, static_cast<float> (f48)), 1.0e-9));
+    const double dbRatio72 = 20.0 * std::log10 (std::max (measureHzGain (72, static_cast<float> (2.0 * f72)), 1.0e-9)
+                                                / std::max (measureHzGain (72, static_cast<float> (f72)), 1.0e-9));
+    CHECK_NEAR (dbRatio48, dbRatio72, 1.0);
+}

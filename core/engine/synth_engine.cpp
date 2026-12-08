@@ -1916,6 +1916,27 @@ void SynthEngine::clipStart (const Event& e) noexcept
     }
 }
 
+double SynthEngine::clipGridNextSample() const noexcept
+{
+    const ClipIdx& c = paramIndex().clip;
+    const double quantizeBeats = static_cast<double> (base[static_cast<size_t> (c.quantize)]);
+    if (quantizeBeats <= 0.0)
+        return seqSampleClock;
+    // The source launches and releases a clip on the next point of its launch grid (default 1/16 note) of the host transport.
+    const double sr = std::max (8000.0, globals.sampleRate);
+    const double grid = std::max (1.0, quantizeBeats * (60.0 / std::max (20.0, globals.bpm)) * sr);
+    const double phase = static_cast<double> (base[static_cast<size_t> (c.quantizePhase)]) * 0.001 * sr;
+    return phase + std::ceil ((seqSampleClock - phase) / grid - 1e-6) * grid;
+}
+
+void SynthEngine::finishClipOff() noexcept
+{
+    clipStopPending = false;
+    clipStop (clipPlayChannel);
+    if (numClipHeld > 0 && clipActive())
+        clipStart (clipHeld[numClipHeld - 1].on);
+}
+
 void SynthEngine::clipKeyOn (const Event& e) noexcept
 {
     int out = 0;
@@ -1926,22 +1947,14 @@ void SynthEngine::clipKeyOn (const Event& e) noexcept
     if (numClipHeld < 64)
         clipHeld[numClipHeld++].on = e;
     clipLaunchPending = false;
-    const ClipIdx& c = paramIndex().clip;
-    const double quantizeBeats = static_cast<double> (base[static_cast<size_t> (c.quantize)]);
-    if (quantizeBeats > 0.0)
+    clipStopPending = false;
+    const double at = clipGridNextSample();
+    if (at > seqSampleClock + 1e-6)
     {
-        // The source launches a clip on the next point of its launch grid (default 1/16 note) of the host transport; a free running clock stands in for a host without one.
-        const double sr = std::max (8000.0, globals.sampleRate);
-        const double grid = std::max (1.0, quantizeBeats * (60.0 / std::max (20.0, globals.bpm)) * sr);
-        const double phase = static_cast<double> (base[static_cast<size_t> (c.quantizePhase)]) * 0.001 * sr;
-        const double at = phase + std::ceil ((seqSampleClock - phase) / grid - 1e-6) * grid;
-        if (at > seqSampleClock + 1e-6)
-        {
-            clipLaunchEvent = e;
-            clipLaunchPending = true;
-            clipLaunchSample = at;
-            return;
-        }
+        clipLaunchEvent = e;
+        clipLaunchPending = true;
+        clipLaunchSample = at;
+        return;
     }
     clipStart (e);
 }
@@ -1967,9 +1980,14 @@ void SynthEngine::clipKeyOff (const Event& e) noexcept
     --numClipHeld;
     if (! top || cancelled)   // a cancelled launch never stopped the clip that was playing before it
         return;
-    clipStop (clipPlayChannel);
-    if (numClipHeld > 0 && clipActive())
-        clipStart (clipHeld[numClipHeld - 1].on);
+    const double at = clipGridNextSample();
+    if (at > seqSampleClock + 1e-6)
+    {
+        clipStopPending = true;
+        clipStopSample = at;
+        return;
+    }
+    finishClipOff();
 }
 
 uint32_t SynthEngine::nextSeqRng() noexcept
@@ -1985,6 +2003,7 @@ uint32_t SynthEngine::nextSeqRng() noexcept
 void SynthEngine::resetSequencers() noexcept
 {
     clipLaunchPending = false;
+    clipStopPending = false;
     numArpHeld = 0;
     arpOrderCounter = 0;
     arpChordLen = 0;
@@ -2413,6 +2432,8 @@ int SynthEngine::nextSequencerFrames (int pos, int maxFrames) const noexcept
     double minSample = 1e30;
     if (clipLaunchPending && clipLaunchSample > seqSampleClock)
         minSample = std::min (minSample, clipLaunchSample);
+    if (clipStopPending && clipStopSample > seqSampleClock)
+        minSample = std::min (minSample, clipStopSample);
     if (arpRunning && numArpHeld > 0 && arpNextStepSample > seqSampleClock)
         minSample = std::min (minSample, arpNextStepSample);
     for (const auto& an : arpActiveNotes)
@@ -2435,6 +2456,8 @@ int SynthEngine::nextSequencerFrames (int pos, int maxFrames) const noexcept
 void SynthEngine::advanceSequencers (int frames) noexcept
 {
     seqSampleClock += static_cast<double> (frames);
+    if (clipStopPending && clipStopSample <= seqSampleClock + 1e-6)
+        finishClipOff();
     if (clipLaunchPending && clipLaunchSample <= seqSampleClock + 1e-6)
     {
         clipLaunchPending = false;

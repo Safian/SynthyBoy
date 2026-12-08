@@ -139,9 +139,10 @@ public:
     void prepare (double hostSampleRate) noexcept;
     void reset() noexcept;
     /** `velocity` 1 .. 127. `velTrackPercent` < 0: the zone's amp_veltrack. `envelope` null: the zone's ampeg_* (a zone without any plays at once and releases in 3 ms, or
-        `fallbackReleaseSec` when >= 0). `classicVelocityCurve`: the imported gain law (power 2t of the velocity) instead of linear velocity. `velocity01` >= 0: the velocity the gain reads (else velocity / 127). */
+        `fallbackReleaseSec` when >= 0). `classicVelocityCurve`: the imported gain law (power 2t of the velocity) instead of linear velocity. `velocity01` >= 0: the velocity the gain reads (else velocity / 127).
+        `classicRelease`: exponential release curve (`exp(-10 * t / rel)`, zeroed at `t >= rel`) when true, linear when false. */
     void noteOn (const Instrument& instrument, int zoneIndex, int key, int velocity, const EnvelopeSettings* envelope, float velTrackPercent, uint32_t startSequence,
-                 sampleosc::QualityTier quality, float fallbackReleaseSec = -1.0f, bool classicVelocityCurve = false, float velocity01 = -1.0f) noexcept;
+                 sampleosc::QualityTier quality, float fallbackReleaseSec = -1.0f, bool classicVelocityCurve = false, float velocity01 = -1.0f, bool classicRelease = false) noexcept;
     void seekFraction (double fraction) noexcept { voice_.seekFraction (fraction); }
     /** Measurements only: the sample voice renders with its per sample reference (the same bits). */
     void setReferenceKernels (bool on) noexcept { voice_.setReferenceKernels (on); }
@@ -167,7 +168,7 @@ private:
     enum class Stage : uint8_t { delay, attack, hold, decay, sustain, release, done };
     sampleosc::SampleVoice voice_;
     double rate_ = 48000.0;
-    bool active_ = false, oneShot_ = false, sustainLoop_ = false, released_ = false;
+    bool active_ = false, oneShot_ = false, sustainLoop_ = false, released_ = false, classicRelease_ = false;
     Stage stage_ = Stage::done;
     EnvelopeSettings env_;
     float level_ = 0.0f, gain_ = 1.0f, pan_ = 0.0f, panL_ = 1.0f, panR_ = 1.0f;

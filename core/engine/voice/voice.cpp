@@ -278,6 +278,13 @@ float Voice::modulatedSlow (int idx, float b, float d) const noexcept
         for (int o = 0; o < 4; ++o)
             if (idx == pidx->osc[o].tune)
                 return std::clamp (modMemo.value (idx, infos[idx], laws[idx], b, d, (gl->economy & kEconomyMath) != 0), infos[idx].min, infos[idx].max);
+        // Serum unison detune sums modulation in sqrt(d_knob) space before applying the 1.25 curve: detune_pct = 100 * clamp01((base_pct / 100)^0.4 + mod)^2.5.
+        for (int o = 0; o < 4; ++o)
+            if (idx == pidx->osc[o].uniDetune)
+            {
+                const float c = std::clamp (std::pow (std::max (b * 0.01f, 0.0f), 0.4f) + d * 0.1f, 0.0f, 1.0f);
+                return 100.0f * std::pow (c, 2.5f);
+            }
     }
     if (idx == filters[0].drive || idx == filters[1].drive)
     {

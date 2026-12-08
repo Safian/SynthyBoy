@@ -1052,7 +1052,7 @@ void LibOsc::beginType (int type) noexcept
         // the source picks the zone by the key after the oscillator octave and transposition (an octave of +1 at key 48 plays the zone of key 60)
         zoneKey_ = tick.law == 1 ? std::clamp (lp.key + static_cast<int> (std::lround (lp.transposeTune)), 0, 127) : lp.key;
         const int key = tick.law == 1
-            ? std::clamp (zoneKey_ + static_cast<int> (std::lround (v[lk_mTimbre] * 0.01f)), 0, 127)
+            ? std::clamp (zoneKey_ - static_cast<int> (std::lround (v[lk_mTimbre] * 0.01f)), 0, 127)
             : multisample::Instrument::timbreKey (zoneKey_, std::clamp (v[lk_mTimbre] * 0.01f, -1.0f, 1.0f));
         int zones[multisample::kMaxLayers];
         numHeld = inst.selectZones (key, noteVelocity127, rng.uni(), lp.serial, lp.switchKey >= 0 ? lp.switchKey : inst.switchDefault(), zones, multisample::kMaxLayers);
@@ -1064,7 +1064,7 @@ void LibOsc::beginType (int type) noexcept
         env.decay = v[lk_mDecay] * 0.001f;
         env.sustain = clamp01 (v[lk_mSustain] * 0.01f);
         env.release = v[lk_mRelease] * 0.001f;
-        const float fallbackRel = tick.law == 1 && !over ? env.release : -1.0f;
+        const float fallbackRel = tick.law == 1 && !over ? 0.5f : -1.0f;
         const bool classicVel = tick.law == 1;
         const float velTrack = v[lk_mVelOverride] >= 0.5f ? v[lk_mVelTrack] : -1.0f;
         if (numHeld > 0)
@@ -1091,7 +1091,7 @@ void LibOsc::beginType (int type) noexcept
             layerCount[h] = lim;
             for (int u = 0; u < lim; ++u)
                 layers[static_cast<size_t> (h * maxUnison_ + u)].voice.noteOn (inst, zones[h], zoneKey_, noteVelocity127, over ? &env : nullptr, velTrack, seq,
-                                                                               static_cast<sampleosc::QualityTier> (std::clamp (lp.quality, 0, 2)), fallbackRel, classicVel, noteVelocity01);
+                                                                               static_cast<sampleosc::QualityTier> (std::clamp (lp.quality, 0, 2)), fallbackRel, classicVel, noteVelocity01, classicVel);
         }
     }
 }
@@ -1231,7 +1231,7 @@ void LibOsc::renderType (int type, int t0, int n, float* L, float* R, const floa
             granFilterG[s] = x / (1.0f + x);
         }
     }
-    const bool libWarpAa = (aa::off () & aa::kLibWarp) == 0;
+    const bool libWarpAa = tick.law != 1 && (aa::off () & aa::kLibWarp) == 0;
     auto postWarp = [&] (float y, int k, int u, int ch, bool applyPointwise) noexcept
     {
         for (int s = 0; s < 2; ++s)

@@ -2599,6 +2599,10 @@ TEST (serum_h6_drive_law_adds_the_measured_level)
     CHECK_NEAR (serumimport::filterDriveLevelDb ("H6", 50.0, 0.0), 1.4, 1.0e-5);
     CHECK_NEAR (serumimport::filterDriveLevelDb ("H6", 75.0, 60.0), 3.9, 1.0e-5);
     CHECK_NEAR (serumimport::filterDriveLevelDb ("H6", 100.0, 100.0), 5.0, 1.0e-5);
+    CHECK_NEAR (serumimport::filterDriveLevelDb ("FlangeHL6P", 0.0, 55.0), 0.0, 1.0e-5);
+    CHECK_NEAR (serumimport::filterDriveLevelDb ("FlangeHL6P", 50.0, 0.0), 1.45, 1.0e-5);
+    CHECK_NEAR (serumimport::filterDriveLevelDb ("FlangeHL6P", 75.0, 100.0), -2.96, 1.0e-5);
+    CHECK_NEAR (serumimport::filterDriveLevelDb ("FlangeHL6N", 100.0, 0.0), 5.90, 1.0e-5);
 }
 
 TEST (serum_phase_filter_types_import_stage_count_polarity_and_the_gain_beyond_the_level_knob)

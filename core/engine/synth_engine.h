@@ -182,6 +182,8 @@ private:
     void noteOff (const Event& e) noexcept;
     // the key clip player (params clip.*): a key plays the notes of one clip transposed to it; the last key held plays, the one before returns when it is released
     bool clipActive() const noexcept;
+    double clipGridNextSample() const noexcept;
+    void finishClipOff() noexcept;
     void clipKeyOn (const Event& e) noexcept;
     void clipKeyOff (const Event& e) noexcept;
     void clipStart (const Event& e) noexcept;
@@ -308,7 +310,9 @@ private:
     int clipPlaying[16] = {}, numClipPlaying = 0, clipPlayChannel = 0;
     Event clipLaunchEvent {};   // a key clip launch waiting for the next grid point of the launch quantise (clip.quantize > 0)
     bool clipLaunchPending = false;
+    bool clipStopPending = false;
     double clipLaunchSample = 0.0;
+    double clipStopSample = 0.0;
 
     // imported Arp0 runtime state (audio thread only, zero heap allocations)
     struct SeqHeldKey { int key = 0, channel = 0; float velocity = 0.0f; uint32_t order = 0; };

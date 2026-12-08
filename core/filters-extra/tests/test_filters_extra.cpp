@@ -2026,6 +2026,41 @@ TEST (imported_flange_hl_follows_measured_notches_and_bandpass)
     // Native FlgHL retains its own delay law (176.6 Hz fundamental when fc=424.58 Hz; imported half-fc 212.29 Hz is not a notch)
     CHECK (gainDb (212.29f, 0.0f, 0.66f, false, 424.58f, true) < -20.0);
     CHECK (gainDb (212.29f, 0.0f, 0.66f, false, 424.58f, false) > -5.0);
+
+    // Imported FlgHL stays linear at drive == 0 and saturates via tanh(driveGain * in) only when drive > 0
+    auto peakHarmRatio = [] (float driveVal)
+    {
+        Filter f;
+        f.prepare (48000.0);
+        f.setType (static_cast<int> (FilterType::FlgHL));
+        FilterParams p;
+        p.jump = true;
+        p.cutoff = 424.58f;
+        p.resonance = 0.0f;
+        p.drive = driveVal;
+        p.var = 0.5f;
+        p.classicImported = true;
+        f.setParams (p);
+        f.reset();
+        double re1 = 0.0, im1 = 0.0, re3 = 0.0, im3 = 0.0;
+        const double w1 = 6.283185307179586 * 424.58 / 48000.0;
+        for (int i = 0; i < 24000; ++i)
+        {
+            const float in = 0.8f * std::sin (static_cast<float> (w1 * i));
+            const float y = f.process (in);
+            if (i >= 12000)
+            {
+                const double win = 0.5 - 0.5 * std::cos (6.283185307179586 * static_cast<double> (i - 12000) / 12000.0);
+                re1 += y * win * std::cos (w1 * i);
+                im1 -= y * win * std::sin (w1 * i);
+                re3 += y * win * std::cos (3.0 * w1 * i);
+                im3 -= y * win * std::sin (3.0 * w1 * i);
+            }
+        }
+        return std::hypot (re3, im3) / std::max (std::hypot (re1, im1), 1.0e-12);
+    };
+    CHECK (peakHarmRatio (0.0f) < 1.0e-5);
+    CHECK (peakHarmRatio (1.0f) > 0.02);
 }
 
 TEST (imported_phaser_hl6_variants_follow_phaser_stages_and_cutoff)

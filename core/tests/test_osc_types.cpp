@@ -2108,7 +2108,8 @@ TEST (imported_multisample_classic_unison_velocity_release_timbre_and_warp)
         set (*e, "master.volume", 0.0f);
         set (*e, "master.velocity_track", 0.0f);
         set (*e, "env1.attack", 0.0f);
-        set (*e, "env1.release", 1500.0f);
+        set (*e, "env1.release", 10000.0f);
+        set (*e, "env1.release_curve", 0.0f);
         set (*e, "osc1.level", 100.0f);
         set (*e, "osc1.type", 4.0f);
         set (*e, "osc1.unison.law", law);
@@ -2145,13 +2146,17 @@ TEST (imported_multisample_classic_unison_velocity_release_timbre_and_warp)
         return o;
     };
 
-    // 1. Without ampeg_* in SFZ, law == 1 uses osc1.multi.release (400 ms) instead of 3 ms fallback.
+    // 1. Without ampeg_* in SFZ, law == 1 uses fixed 0.50 s exponential release (exp(-10*t/0.5)) instead of 3 ms linear fallback or osc1.multi.release.
     auto eNativeRel = makeMsEngine (0.0f, 0.0f, 0.0f, 1, 0.0f, 0, 0.0f);
     auto eClassicRel = makeMsEngine (1.0f, 0.0f, 0.0f, 1, 0.0f, 0, 0.0f);
-    const Out outNat = renderNote (*eNativeRel, 60, 1.0f, 0.10, 0.50);
-    const Out outCls = renderNote (*eClassicRel, 60, 1.0f, 0.10, 0.50);
+    const Out outNat = renderNote (*eNativeRel, 60, 1.0f, 0.10, 0.70);
+    const Out outCls = renderNote (*eClassicRel, 60, 1.0f, 0.10, 0.70);
     CHECK (rmsOfRange (outNat.l, 9600, 16800) < 1.0e-4);
-    CHECK (rmsOfRange (outCls.l, 9600, 16800) > 0.05);
+    CHECK (rmsOfRange (outCls.l, 9600, 16800) > 0.005);
+    const double dbEarly = 20.0 * std::log10 (rmsOfRange (outCls.l, 5760, 8160) / rmsOfRange (outCls.l, 2400, 4608));
+    const double dbMid = 20.0 * std::log10 (rmsOfRange (outCls.l, 10560, 12960) / rmsOfRange (outCls.l, 2400, 4608));
+    CHECK_NEAR (dbMid - dbEarly, -17.37, 0.5); // 100 ms in 0.50 s exp(-10*t/rel): exp(-2) = -17.37 dB
+    CHECK (rmsOfRange (outCls.l, 29000, 33000) < 1.0e-4); // cuts off at 0.10 + 0.50 = 0.60 s
 
     // 2. The classic velocity law of an instrument without amp_veltrack is the power 2 of the velocity (-11.90 dB at 64/127; source m-322) vs native linear (-5.95 dB).
     auto eVel127 = makeMsEngine (1.0f, 1.0f, 0.0f, 1, 0.0f, 0, 0.0f);
@@ -2161,9 +2166,9 @@ TEST (imported_multisample_classic_unison_velocity_release_timbre_and_warp)
     const double velDiffDb = 20.0 * std::log10 (rmsOfRange (ov64.l, 1200, 16000) / rmsOfRange (ov127.l, 1200, 16000));
     CHECK_NEAR (velDiffDb, -11.90, 0.2);
 
-    // 3. Classic timbre shifts zone selection by lround(timbre * 0.01) semitones (key 75 + 100% -> 76 -> hi zone), instead of native 127 - 2*key mirror.
-    const Out oT0 = renderNote (*makeMsEngine (1.0f, 0.0f, 0.0f, 1, 0.0f, 0, 0.0f), 75, 1.0f, 0.4, 0.45);
-    const Out oT1 = renderNote (*makeMsEngine (1.0f, 0.0f, 100.0f, 1, 0.0f, 0, 0.0f), 75, 1.0f, 0.4, 0.45);
+    // 3. Classic timbre subtracts lround(timbre * 0.01) semitones for zone selection (key 76 + 100% -> 75 -> lo zone), instead of native 127 - 2*key mirror.
+    const Out oT0 = renderNote (*makeMsEngine (1.0f, 0.0f, 0.0f, 1, 0.0f, 0, 0.0f), 76, 1.0f, 0.4, 0.45);
+    const Out oT1 = renderNote (*makeMsEngine (1.0f, 0.0f, 100.0f, 1, 0.0f, 0, 0.0f), 76, 1.0f, 0.4, 0.45);
     double maxDiff = 0.0;
     for (size_t i = 1000; i < 4000; ++i)
         maxDiff = std::max (maxDiff, std::fabs (static_cast<double> (oT0.l[i] - oT1.l[i])));
