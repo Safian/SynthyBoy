@@ -758,7 +758,10 @@ void Importer::fxEntry (int rack, int index, int node, const std::string& path)
             put ("hyperdim.classic_mode", 1.0, nullptr);
             // the source Rate knob (0 .. 100 %) moves the voice delay triangle at x^2 Hz, x = knob / 100 (m-296)
             const double rateKnob = std::clamp (fileOrDefault ("kParamRate", 40.0) / 100.0, 0.0, 1.0);
-            put ("hyperdim.rate", rateKnob * rateKnob, nullptr);
+            const double rateHz = rateKnob * rateKnob;
+            put ("hyperdim.rate", rateHz, nullptr);
+            if (rateHz < 0.05)
+                put ("hyperdim.classic_rate", rateHz, nullptr);
             const double unison = fileOrDefault ("kParamUnison", 4.0);
             if (unison < 0.5) put ("hyperdim.mix", 0.0, nullptr);   // no voices: the module passes the dry signal
         }

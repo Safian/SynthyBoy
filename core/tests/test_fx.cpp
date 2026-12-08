@@ -3350,8 +3350,8 @@ TEST (fx_classic_hyper_preserves_stereo_and_dimension_taps)
     CHECK (ms2a > 109.0 && ms2a < 112.5);
 }
 
-// Source Hyper voice starts on first non-zero sample with per-voice L/R phases and rate spreads (m-343):
-// Voice 0 starts at L=0.140 (~3.42 ms at detune 59.76%), R=0.131 (~3.20 ms), dry tap 0.45 and voice gain 0.93 with 180 Hz 1-pole HPF.
+// Source Hyper voice starts on first non-zero sample with per-voice L/R phases and rate spreads (m-343, m-392):
+// Voice 0 starts at L=0.1408 (~3.44 ms at detune 59.76%), R=0.1314 (~3.21 ms), dry tap 0.45 and voice gain 1.00 with 240 Hz 2-pole HPF.
 TEST (fx_classic_hyper_voice_follows_the_measured_delay_triangle)
 {
     auto tapMsAt = [] (int channel, double clickSec, double dryPreSec) {
@@ -3372,7 +3372,7 @@ TEST (fx_classic_hyper_voice_follows_the_measured_delay_triangle)
         for (int i = peak; i < n; ++i)
             if (std::fabs (out[i]) > std::fabs (out[peak])) peak = i;
         CHECK_NEAR (out[clickAt], 0.45f, 0.05f);
-        CHECK (std::fabs (out[peak]) > 0.45f && std::fabs (out[peak]) < 1.0f);
+        CHECK (std::fabs (out[peak]) > 0.45f && std::fabs (out[peak]) < 1.02f);
         return 1000.0 * (peak - clickAt) / kSr;
     };
 
@@ -3384,10 +3384,94 @@ TEST (fx_classic_hyper_voice_follows_the_measured_delay_triangle)
     CHECK (zeroStartL > 3.2 && zeroStartL < 3.6);
     CHECK (zeroStartR > 3.0 && zeroStartR < 3.4);
 
-    // After continuous excitation at t=0, Voice 0 advances along the triangle at 0.0964 Hz (R 1.043x).
+    // After continuous excitation at t=0, Voice 0 advances along the triangle at 0.0964 Hz (L 0.980x, R 1.018x).
     const double t1L = tapMsAt (0, 1.15, 0.0);
     const double t2L = tapMsAt (0, 2.15, 0.0);
     CHECK (t2L > t1L + 2.0 && t2L < t1L + 2.6);
+}
+
+// Per-voice start phases and rate multipliers measured across unison 1..7 on continuous noise (m-392),
+// plus hyperdim.classic_rate allowing rates below 0.05 Hz while keeping native HyperDimension bit-identical.
+TEST (fx_classic_hyper_unison_phases_and_classic_rate)
+{
+    using namespace synthyboy::synth;
+    const auto tapAt = [] (int channel, int unisonCount, float rateHz, double clickSec) {
+        ParamValues values = ParamValues::defaults();
+        const auto setKey = [&] (const char* name, float value) {
+            const int idx = findParamIndex (hashKey (name));
+            CHECK (idx >= 0);
+            if (idx >= 0) values.plain[idx] = value;
+        };
+        setKey ("hyperdim.on", 1.0f);
+        setKey ("hyperdim.classic_mode", 1.0f);
+        setKey ("hyperdim.unison", static_cast<float> (unisonCount));
+        setKey ("hyperdim.detune", 60.0f);
+        setKey ("hyperdim.rate", std::max (0.05f, rateHz));
+        setKey ("hyperdim.classic_rate", rateHz < 0.05f ? rateHz : -1.0f);
+        setKey ("hyperdim.mix", 100.0f);
+        setKey ("hyperdim.dim_mix", 0.0f);
+        auto module = makeFxModule (9); // HyperModule
+        module->prepare (kSr);
+        FxFrame f;
+        f.sampleRate = kSr;
+        f.noSmoothing = true;
+        module->update (f, values.plain, nullptr);
+        const int clickAt = static_cast<int> (clickSec * kSr);
+        const int n = clickAt + static_cast<int> (0.015 * kSr);
+        std::vector<float> l (n, 0.0f), r (n, 0.0f);
+        if (clickAt > 0) l[0] = r[0] = 1e-4f;
+        (channel == 0 ? l : r)[clickAt] = 1.0f;
+        for (int pos = 0; pos < n; pos += 128)
+            module->process (l.data() + pos, r.data() + pos, std::min (128, n - pos), 0, 128);
+        const std::vector<float>& out = channel == 0 ? l : r;
+        // Return the newest voice tap peak in [loMs, hiMs] by isolating the added voice vs (unisonCount - 1).
+        return out;
+    };
+    const auto addedTapMs = [&] (int channel, int unisonCount, float rateHz, double clickSec) {
+        const auto a = tapAt (channel, unisonCount, rateHz, clickSec);
+        const auto b = tapAt (channel, unisonCount - 1, rateHz, clickSec);
+        const int clickAt = static_cast<int> (clickSec * kSr);
+        int best = clickAt + 1;
+        float peak = 0.0f;
+        for (size_t i = static_cast<size_t> (clickAt + 1); i < a.size(); ++i)
+        {
+            const float diff = std::fabs (a[i] - b[i]);
+            if (diff > peak) { peak = diff; best = static_cast<int> (i); }
+        }
+        CHECK (peak > 0.3f);
+        return 1000.0 * (best - clickAt) / kSr;
+    };
+    // Measured at detune 60 % (max 12.24 ms), t=0: v1 R starts at 5.21 ms (ascending), v3 R at 2.84 ms (descending), v5 L at 9.17 ms, v6 L at 4.29 ms.
+    const double v1R0 = addedTapMs (1, 2, 0.0225f, 0.0);
+    const double v1R2 = addedTapMs (1, 2, 0.0225f, 2.0);
+    CHECK_NEAR (v1R0, 5.21, 0.12);
+    CHECK_NEAR (v1R2 - v1R0, +1.03, 0.12); // classic_rate = 0.0225 Hz (if clamped to 0.05 Hz this would be +2.29 ms)
+    CHECK_NEAR (addedTapMs (1, 4, 0.0225f, 0.0), 2.84, 0.12);
+    CHECK_NEAR (addedTapMs (0, 6, 0.0225f, 0.0), 9.17, 0.12);
+    CHECK_NEAR (addedTapMs (0, 7, 0.0225f, 0.0), 4.29, 0.12);
+
+    // Native HyperDimension (classic_mode = 0) ignores classic_rate and stays bit-identical across runs.
+    auto runNative = [] (float classicRate) {
+        ParamValues values = ParamValues::defaults();
+        values.plain[findParamIndex (hashKey ("hyperdim.on"))] = 1.0f;
+        values.plain[findParamIndex (hashKey ("hyperdim.classic_mode"))] = 0.0f;
+        values.plain[findParamIndex (hashKey ("hyperdim.classic_rate"))] = classicRate;
+        values.plain[findParamIndex (hashKey ("hyperdim.mix"))] = 60.0f;
+        auto m = makeFxModule (9);
+        m->prepare (kSr);
+        FxFrame f;
+        f.sampleRate = kSr;
+        f.noSmoothing = true;
+        m->update (f, values.plain, nullptr);
+        std::vector<float> l (1024, 0.0f), r (1024, 0.0f);
+        for (int i = 0; i < 1024; ++i) l[i] = r[i] = 0.25f * std::sin (2.0f * kPif * 220.0f * i / static_cast<float> (kSr));
+        m->process (l.data(), r.data(), 1024, 0, 1024);
+        return l;
+    };
+    const auto natA = runNative (-1.0f);
+    const auto natB = runNative (0.0225f);
+    for (size_t i = 0; i < natA.size(); ++i)
+        CHECK_EQ (natA[i], natB[i]);
 }
 
 TEST (fx_classic_flanger_r_offset_and_delay_sweep)

@@ -321,9 +321,9 @@ static std::vector<Context> contextsForBase (const ParamInfo& info)
         return out;
     }
 
-    if (k == "hyperdim.classic_mode")
+    if (k == "hyperdim.classic_mode" || k == "hyperdim.classic_rate")
     {
-        add ("classic-hyper-stereo", { { "hyperdim.on", 1.0f }, { "hyperdim.mix", 60.0f }, { "hyperdim.dim_mix", 50.0f }, { "hyperdim.detune", 50.0f } });
+        add ("classic-hyper-stereo", { { "hyperdim.on", 1.0f }, { "hyperdim.mix", 60.0f }, { "hyperdim.dim_mix", 50.0f }, { "hyperdim.detune", 50.0f }, { "hyperdim.classic_mode", 1.0f }, { "hyperdim.classic_rate", 0.0225f } });
         return out;
     }
 

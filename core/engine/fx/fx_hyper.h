@@ -32,6 +32,8 @@ public:
         line[1].prepare (capSamples);
         const int dimCap = static_cast<int> (0.250 * sampleRate) + 16;
         dimLine.prepare (dimCap);
+        voiceHp[0].design (Biquad::highpass, kVoiceHighPassHz, 0.70710678f, 0.0f, sampleRate);
+        voiceHp[1].copyCoefficients (voiceHp[0]);
         reset();
     }
 
@@ -40,6 +42,8 @@ public:
         line[0].reset();
         line[1].reset();
         dimLine.reset();
+        voiceHp[0].reset();
+        voiceHp[1].reset();
         wetHpX[0] = wetHpX[1] = 0.0f;
         wetHpY[0] = wetHpY[1] = 0.0f;
         retrigger();
@@ -48,23 +52,23 @@ public:
     }
 
     // Measured L/R triangle start phases (0..1) and per-voice relative LFO rate multipliers
-    // from Serum 2 FXHyperD click deconvolutions (u1, u4, u7).
+    // from Serum 2 FXHyperD continuous white-noise deconvolutions across unison 1..7.
     static constexpr std::array<float, kMaxUnison> kInitPhasesL = {
-        0.140f, 0.733f, 0.308f, 0.328f, 0.809f, 0.174f, 0.374f
+        0.1408f, 0.7298f, 0.3296f, 0.3081f, 0.8068f, 0.3745f, 0.1753f
     };
     static constexpr std::array<float, kMaxUnison> kInitPhasesR = {
-        0.131f, 0.885f, 0.213f, 0.291f, 0.355f, 0.441f, 0.828f
+        0.1314f, 0.2131f, 0.2919f, 0.8840f, 0.3558f, 0.4433f, 0.8246f
     };
     static constexpr std::array<float, kMaxUnison> kRateMultL = {
-        1.00f, 1.13f, 1.40f, 0.95f, 0.76f, 0.64f, 1.66f
+        0.980f, 1.063f, 0.880f, 1.296f, 0.706f, 1.545f, 0.591f
     };
     static constexpr std::array<float, kMaxUnison> kRateMultR = {
-        1.043f, 0.82f, 1.00f, 1.19f, 1.52f, 0.70f, 1.04f
+        1.018f, 0.934f, 1.106f, 0.770f, 1.405f, 0.648f, 1.681f
     };
     static constexpr float kDelayPerDetuneMs = 20.4f;
     static constexpr float kDryTap = 0.45f;
-    static constexpr float kVoiceGain = 0.93f;
-    static constexpr float kVoiceHighPassHz = 180.0f;
+    static constexpr float kVoiceGain = 1.00f;
+    static constexpr float kVoiceHighPassHz = 240.0f;
 
     void retrigger() noexcept
     {
@@ -104,7 +108,6 @@ public:
 
         const float ppSamples = 0.001f * kDelayPerDetuneMs * detune * sr;
         const float baseInc = rate * invFs;
-        const float hpAlpha = 1.0f / (1.0f + kTwoPif * kVoiceHighPassHz * invFs);
         auto tri = [] (float ph) { ph -= std::floor (ph); return 1.0f - std::fabs (2.0f * ph - 1.0f); };
 
         // Dimension wide pure-Side 4-tap delay fitted against Serum 2 DimESize 0..100%:
@@ -135,8 +138,8 @@ public:
                     const size_t uv = static_cast<size_t> (v);
                     if (hypActive)
                     {
-                        hypL += line[0].readCubic (std::max (ppSamples * tri (phases[uv]), 1.0f));
-                        hypR += line[1].readCubic (std::max (ppSamples * tri (phasesR[uv]), 1.0f));
+                        hypL += line[0].read (std::max (ppSamples * tri (phases[uv]), 0.0f));
+                        hypR += line[1].read (std::max (ppSamples * tri (phasesR[uv]), 0.0f));
                     }
                     phases[uv] += baseInc * kRateMultL[uv];
                     phasesR[uv] += baseInc * kRateMultR[uv];
@@ -145,12 +148,8 @@ public:
                 }
                 if (hypActive)
                 {
-                    wetHpY[0] = hpAlpha * (wetHpY[0] + hypL - wetHpX[0]);
-                    wetHpX[0] = hypL;
-                    wetHpY[1] = hpAlpha * (wetHpY[1] + hypR - wetHpX[1]);
-                    wetHpX[1] = hypR;
-                    hypL = kDryTap * inL + kVoiceGain * wetHpY[0];
-                    hypR = kDryTap * inR + kVoiceGain * wetHpY[1];
+                    hypL = kDryTap * inL + kVoiceGain * voiceHp[0].process (hypL);
+                    hypR = kDryTap * inR + kVoiceGain * voiceHp[1].process (hypR);
                 }
             }
 
@@ -189,6 +188,7 @@ public:
 private:
     DelayLine line[2];
     DelayLine dimLine;
+    Biquad voiceHp[2];
     std::array<float, 2> wetHpX {};
     std::array<float, 2> wetHpY {};
     std::array<float, kMaxUnison> phases {};

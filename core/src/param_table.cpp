@@ -1071,6 +1071,7 @@ constexpr ParamInfo kRaw[] = {
     onOff ("filter2.phaser_negative", "Filter 2 Classic Phaser Negative", "Filter 2", false),
     cont ("filter1.source_extra_gain", "Filter 1 Source Extra Gain", "Filter 1", 0.0f, 24.0f, 0.0f, Unit::dB, kAuto),
     cont ("filter2.source_extra_gain", "Filter 2 Source Extra Gain", "Filter 2", 0.0f, 24.0f, 0.0f, Unit::dB, kAuto),
+    cont ("hyperdim.classic_rate", "Classic Hyper Rate", "FX / Hyper Dimension", -1.0f, 10.0f, -1.0f, Unit::Hz, kAuto, 4),
 };
 
 constexpr size_t kCount = sizeof (kRaw) / sizeof (kRaw[0]);

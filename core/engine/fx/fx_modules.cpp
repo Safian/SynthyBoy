@@ -891,6 +891,7 @@ public:
     {
         rate = K ("hyperdim.rate"); unison = K ("hyperdim.unison"); detune = K ("hyperdim.detune"); mix = K ("hyperdim.mix");
         dimSize = K ("hyperdim.dim_size"); dimMix = K ("hyperdim.dim_mix"); retrig = K ("hyperdim.retrig"); classicMode = K ("hyperdim.classic_mode");
+        classicRate = K ("hyperdim.classic_rate");
     }
     int moduleIndex() const noexcept override { return 9; }
     void prepare (double sr) override
@@ -937,7 +938,9 @@ public:
         const float resolvedDm = forceProbe ? 1.0f : dm;
         if (useClassic)
         {
-            classic.set (resolvedHm, p.hyperUnison, p.hyperDetune, p.hyperRate, resolvedDm, p.dimSize);
+            const float cRate = classicRate >= 0 ? V (b, d, classicRate) : -1.0f;
+            const float resolvedRate = cRate >= 0.0f ? cRate : p.hyperRate;
+            classic.set (resolvedHm, p.hyperUnison, p.hyperDetune, resolvedRate, resolvedDm, p.dimSize);
             p.hyperMix = 0.0f;
             p.dimMix = 0.0f;
         }
@@ -974,7 +977,7 @@ private:
     makeup::BandGains gains {};
     fx::HyperDimension fx;
     ClassicHyper classic;
-    int rate, unison, detune, mix, dimSize, dimMix, retrig, classicMode;
+    int rate, unison, detune, mix, dimSize, dimMix, retrig, classicMode, classicRate;
     uint32_t lastNoteOns = 0;
     bool notesSeen = false;
     bool useClassic = false;
