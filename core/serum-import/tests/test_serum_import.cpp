@@ -2636,3 +2636,32 @@ TEST (serum_import_sets_immediate_voice_steal_override)
     CHECK_EQ (value (r, "master.polyphony"), 2.0f);
     CHECK_EQ (value (r, "master.voice_override"), 1.0f);
 }
+
+TEST (serum_import_decodes_link_loop_length_and_granular_jump_start_off)
+{
+    Preset p;
+    p.set ("Oscillator0", map ({ { "plainParams", map (withText ({ { "kParamEnable", 1.0 },
+                                                                   { "kParamLoopStart", 32.073617 },
+                                                                   { "kParamLoopEnd", 43.085662 },
+                                                                   { "kParamLinkLoopLength", 1.0 },
+                                                                   { "kParamLoopStartLink", 1.0 } },
+                                                                 { { "kParamType", "kOsc_Sample" }, { "kParamLoopMode", "kPingPong" } })) } }));
+    p.set ("Oscillator1", map ({ { "plainParams", map (withText ({ { "kParamEnable", 1.0 },
+                                                                   { "kParamLoopStart", 30.0 },
+                                                                   { "kParamLoopEnd", 50.0 },
+                                                                   { "kParamLinkLoopLength", 1.0 } },
+                                                                 { { "kParamType", "kOsc_Sample" }, { "kParamLoopMode", "kPingPong" } })) } }));
+    p.set ("Oscillator2", map ({ { "plainParams", map (withText ({ { "kParamEnable", 1.0 } },
+                                                                 { { "kParamType", "kOsc_Granular" } })) },
+                                 { "GranularOsc2", map ({ { "plainParams", map ({}) } }) } }));
+    const SerumImportResult r = run (p.file());
+    CHECK_EQ (r.status, ImportStatus::ok);
+    CHECK_EQ (r.report.unaccounted, 0);
+    // Linked loop length 43.085662 (< 50) computes other bound 32.073617 + 2 * (43.085662 - 50) = 18.244941.
+    CHECK_NEAR (norm (r, "osc1.sample.loop_start"), 18.245, 0.02);
+    CHECK_NEAR (norm (r, "osc1.sample.loop_end"), 32.074, 0.02);
+    // Degenerate zero-length linked loop (kParamLoopEnd == 50) turns off looping.
+    CHECK_EQ (value (r, "osc2.sample.loop_mode"), 0.0f);
+    // Imported granular spawns from age 0 (jump_start = off).
+    CHECK_EQ (value (r, "osc3.gran.jump_start"), 0.0f);
+}

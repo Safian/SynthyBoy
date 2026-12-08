@@ -1073,3 +1073,54 @@ TEST (sample_voice_self_pd_dc_blocker_preserves_mean)
     CHECK (std::sqrt (diffSq / 4384.0) < 0.005);
 }
 
+TEST (sample_voice_classic_ping_pong_xfade_blends_preroll_smoothly)
+{
+    constexpr double sampleRate = 48000.0;
+    constexpr int bufFrames = 4800;
+    std::vector<float> bufL (bufFrames, 0.0f);
+    for (int i = 0; i < bufFrames; ++i)
+        bufL[i] = static_cast<float> (std::sin (2.0 * 3.14159265358979323846 * 220.0 * static_cast<double> (i) / sampleRate));
+    SampleData sd;
+    CHECK (sd.loadFromFrames (bufL.data(), nullptr, bufFrames, sampleRate, 60));
+    const SampleView view = sd.view();
+
+    SampleOscParams p;
+    p.rootKey = 60;
+    p.quality = QualityTier::high;
+    p.loopMode = LoopMode::pingPong;
+    p.loopStart = 0.2f;
+    p.loopEnd = 0.4f;
+    p.loopCrossfade = 0.5f;
+    p.classicPingPongXfade = true;
+
+    SampleVoice kernel, reference, noXfade;
+    kernel.prepare (sampleRate, 128);
+    reference.prepare (sampleRate, 128);
+    reference.setReferenceKernels (true);
+    noXfade.prepare (sampleRate, 128);
+
+    SampleOscParams pNo = p;
+    pNo.classicPingPongXfade = false;
+    kernel.noteOn (60, 1.0f, &view, p);
+    reference.noteOn (60, 1.0f, &view, p);
+    noXfade.noteOn (60, 1.0f, &view, pNo);
+
+    std::vector<float> kL (2560, 0.0f), kR (2560, 0.0f), rL (2560, 0.0f), rR (2560, 0.0f), nL (2560, 0.0f), nR (2560, 0.0f);
+    for (int off = 0; off < 2560; off += 128)
+    {
+        kernel.process (kL.data() + off, kR.data() + off, 128);
+        reference.process (rL.data() + off, rR.data() + off, 128);
+        noXfade.process (nL.data() + off, nR.data() + off, 128);
+    }
+    double maxKR = 0.0, diffNoXf = 0.0;
+    for (size_t i = 0; i < 2560; ++i)
+    {
+        maxKR = std::max (maxKR, static_cast<double> (std::fabs (kL[i] - rL[i])));
+        // Inside [0.3*4800 .. 0.4*4800) = [1440..1920), classicPingPongXfade crossfades against post-end pre-roll unlike native noXfade.
+        if (i >= 1500 && i < 1900)
+            diffNoXf += std::fabs (static_cast<double> (kL[i]) - static_cast<double> (nL[i]));
+    }
+    CHECK (maxKR < 1.0e-6);
+    CHECK (diffNoXf > 1.0);
+}
+

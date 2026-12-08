@@ -269,6 +269,42 @@ void Importer::oscillator (int i)
         if (used[static_cast<size_t> (u.node)]) continue;
         const std::string p = on + "/plainParams/" + u.name;
         if (u.name == "kParamLoopCrossfade") continue; // after the sample is known
+        if (u.name == "kParamLoopStartLink")
+        {
+            entry (ItemKind::ignored, Reason::exact, area, p, valueText (u.node), "", "", "loop_start_link_editor_only");
+            consume (u.node);
+            continue;
+        }
+        if (u.name == "kParamLinkLoopLength")
+        {
+            const double v = num (u.node);
+            if (v >= 0.5 && sampleLike)
+            {
+                const int iLs = indexOf (key ("sample.loop_start")), iLe = indexOf (key ("sample.loop_end"));
+                const double ls = R.values.plain[static_cast<size_t> (iLs)], le = R.values.plain[static_cast<size_t> (iLe)];
+                const double other = clampd (ls + 2.0 * (le - 50.0), 0.0, 100.0);
+                if (std::fabs (le - 50.0) < 1.0e-4)
+                {
+                    store (key ("sample.loop_mode"), 0);
+                    entry (ItemKind::imported, Reason::exact, area, p, valueText (u.node), key ("sample.loop_mode"), "Off", "linked_zero_length_loop_disabled");
+                }
+                else
+                {
+                    const double lo = std::min (ls, other), hi = std::max (ls, other);
+                    store (key ("sample.loop_start"), lo);
+                    store (key ("sample.loop_end"), hi);
+                    setByFile[static_cast<size_t> (iLs)] = 1;
+                    setByFile[static_cast<size_t> (iLe)] = 1;
+                    entry (ItemKind::imported, Reason::exact, area, p, valueText (u.node), key ("sample.loop_end"), fmt (hi), "linked_loop_length_decoded");
+                }
+            }
+            else
+            {
+                entry (ItemKind::ignored, Reason::exact, area, p, valueText (u.node), "", "", "linked_loop_length_disabled_or_inactive");
+            }
+            consume (u.node);
+            continue;
+        }
         if (u.name == "kParamPitchSource")
         {
             // GROUPB WP-05 (A398): the ratio source of the Ratio pitch mode: 0 .. 2 = Osc A .. C, 3 = Noise, 4 = Sub (the enumeration is read from the two
@@ -341,6 +377,8 @@ void Importer::oscillator (int i)
             // Serum's granular window defaults to 100 % depth when kParamWindowParam is omitted (m-329; engine default is 50 %).
             if (get (bplain, "kParamWindowParam") < 0)
                 store (key ("gran.window_amount"), 100.0);
+            // Serum spawns the first grain at age 0 without pre-aged jump-start grains (m-367).
+            store (key ("gran.jump_start"), 0);
         }
         if (kind == 4)
         {

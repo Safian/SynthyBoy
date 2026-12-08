@@ -58,6 +58,7 @@ struct SampleOscParams
     bool reverse = false;            // Reverse playback direction
 
     bool fullFileLoop = false;       // Forward loop wraps after the final PCM frame.
+    bool classicPingPongXfade = false; // Imported mode: linear pre-roll crossfade at ping-pong turnarounds.
     float edgeFadeMs = 0.0f;         // linear fade in/out over this many milliseconds (of the file) at both ends of the playback region
 
     QualityTier quality = QualityTier::high;

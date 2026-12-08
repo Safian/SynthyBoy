@@ -31,6 +31,25 @@ namespace
 {
 constexpr double kPi = 3.14159265358979323846;
 
+inline bool pingPongXfadeParams (double dir, double readHead, double lStart, double lEnd, double xLen, double boundLo, double boundHi, double& wrapPos, double& t) noexcept
+{
+    if (xLen <= 1.0)
+        return false;
+    if (dir >= 0.0 && readHead >= lEnd - xLen && readHead < lEnd)
+    {
+        t = (readHead - (lEnd - xLen)) / xLen;
+        wrapPos = std::min (boundHi, lEnd + (lEnd - readHead));
+        return true;
+    }
+    if (dir < 0.0 && readHead > lStart && readHead <= lStart + xLen)
+    {
+        t = (lStart + xLen - readHead) / xLen;
+        wrapPos = std::max (boundLo, lStart - (readHead - lStart));
+        return true;
+    }
+    return false;
+}
+
 inline float interpolateChannel (const float* buf, int64_t numFrames, double pos, QualityTier tier,
                                 const SincTables& tables) noexcept
 {
@@ -725,15 +744,17 @@ void SampleVoice::renderFrame (float& outL, float& outR, double rateMult) noexce
     float sR = 0.0f;
 
     const LoopMode mode = params_.loopMode == LoopMode::tailed ? LoopMode::forward : params_.loopMode;
-    const double xLen = (mode == LoopMode::forward && lLen > 2.0)
+    const bool ppXfade = params_.classicPingPongXfade && mode == LoopMode::pingPong;
+    const double xLen = ((mode == LoopMode::forward || ppXfade) && lLen > 2.0)
         ? std::max (0.0, std::min (0.49 * lLen, static_cast<double> (params_.loopCrossfade) * lLen))
         : 0.0;
 
+    const double stepDir = pitchRatio_ * speed_ * rateMult * direction_;
     const double effRatio = std::fabs (pitchRatio_ * speed_ * rateMult);
 
     const double readHead = selfPdReadHead (boundLo, boundHi);
-
-    if (xLen > 1.0 && readHead >= lEnd - xLen && readHead < lEnd)
+    double ppWrap = 0.0, ppT = 0.0;
+    if (mode == LoopMode::forward && xLen > 1.0 && readHead >= lEnd - xLen && readHead < lEnd)
     {
         const double t = (readHead - (lEnd - xLen)) / xLen;
         const double wrapPos = lStart + t * xLen;
@@ -747,6 +768,15 @@ void SampleVoice::renderFrame (float& outL, float& outR, double rateMult) noexce
         const double wIn = std::sin (t * 0.5 * kPi);
         sL = static_cast<float> (wOut * outL1 + wIn * outL2);
         sR = static_cast<float> (wOut * outR1 + wIn * outR2);
+    }
+    else if (ppXfade && pingPongXfadeParams (stepDir, readHead, lStart, lEnd, xLen, boundLo, boundHi, ppWrap, ppT))
+    {
+        float outL1 = 0.0f, outR1 = 0.0f;
+        float outL2 = 0.0f, outR2 = 0.0f;
+        readSampleStereo (*sample_, readHead, effRatio, params_.quality, tables, outL1, outR1);
+        readSampleStereo (*sample_, ppWrap, effRatio, params_.quality, tables, outL2, outR2);
+        sL = static_cast<float> ((1.0 - ppT) * outL1 + ppT * outL2);
+        sR = static_cast<float> ((1.0 - ppT) * outR1 + ppT * outR2);
     }
     else
     {
@@ -979,7 +1009,8 @@ void SampleVoice::renderBlockT (float* outLeft, float* outRight, int numFrames, 
     }
 
     const LoopMode mode = params_.loopMode == LoopMode::tailed ? LoopMode::forward : params_.loopMode;
-    const double xLen = (mode == LoopMode::forward && lLen > 2.0)
+    const bool ppXfade = params_.classicPingPongXfade && mode == LoopMode::pingPong;
+    const double xLen = ((mode == LoopMode::forward || ppXfade) && lLen > 2.0)
         ? std::max (0.0, std::min (0.49 * lLen, static_cast<double> (params_.loopCrossfade) * lLen))
         : 0.0;
 
@@ -1007,10 +1038,11 @@ void SampleVoice::renderBlockT (float* outLeft, float* outRight, int numFrames, 
     bool xfadeRunOk = false;
     double xfadeLo = 0.0, xfadeHi = 0.0;
     const bool zoneCap = mode == LoopMode::forward && xLen > 1.0;   // the crossfade zone changes how the playhead reads, whichever way it moves
+    const bool ppZoneCap = ppXfade && xLen > 1.0;
     if (mode == LoopMode::forward || mode == LoopMode::pingPong || mode == LoopMode::reverse)
     {
-        evLo = lStart;
-        evHi = zoneCap ? lEnd - xLen : lEnd;
+        evLo = ppZoneCap ? lStart + xLen : lStart;
+        evHi = (zoneCap || ppZoneCap) ? lEnd - xLen : lEnd;
     }
     double safeLo, safeHi;
     {
@@ -1164,7 +1196,9 @@ void SampleVoice::renderBlockT (float* outLeft, float* outRight, int numFrames, 
         float sL = 0.0f;
         float sR = 0.0f;
         const double readHead = selfPdReadHead (boundLo, boundHi);
-        if (xLen > 1.0 && readHead >= lEnd - xLen && readHead < lEnd)
+        const double blockStepDir = stepBase * (rateMod != nullptr ? static_cast<double> (rateMod[i]) : 1.0) * direction_;
+        double ppWrap = 0.0, ppT = 0.0;
+        if (mode == LoopMode::forward && xLen > 1.0 && readHead >= lEnd - xLen && readHead < lEnd)
         {
             const double t = (readHead - (lEnd - xLen)) / xLen;
             const double wrapPos = lStart + t * xLen;
@@ -1185,6 +1219,24 @@ void SampleVoice::renderBlockT (float* outLeft, float* outRight, int numFrames, 
             const double wIn = std::sin (t * 0.5 * kPi);
             sL = static_cast<float> (wOut * outL1 + wIn * outL2);
             sR = static_cast<float> (wOut * outR1 + wIn * outR2);
+        }
+        else if (ppXfade && pingPongXfadeParams (blockStepDir, readHead, lStart, lEnd, xLen, boundLo, boundHi, ppWrap, ppT))
+        {
+            float outL1 = 0.0f, outR1 = 0.0f;
+            float outL2 = 0.0f, outR2 = 0.0f;
+            if (rateMod != nullptr)
+            {
+                const double effRatio = std::fabs (pitchRatio_ * speed_ * static_cast<double> (rateMod[i]));
+                readSampleStereo (*sample_, readHead, effRatio, Tier, tables, outL1, outR1);
+                readSampleStereo (*sample_, ppWrap, effRatio, Tier, tables, outL2, outR2);
+            }
+            else
+            {
+                readPlanned<Tier> (plan, table, readHead, outL1, outR1);
+                readPlanned<Tier> (plan, table, ppWrap, outL2, outR2);
+            }
+            sL = static_cast<float> ((1.0 - ppT) * outL1 + ppT * outL2);
+            sR = static_cast<float> ((1.0 - ppT) * outR1 + ppT * outR2);
         }
         else
         {
