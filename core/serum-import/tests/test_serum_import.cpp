@@ -1988,6 +1988,22 @@ TEST (serum_slot_delay_and_modulation_of_other_slots_smooth_and_delay)
 
 // tools/ref-compare against the real Serum 2.1.5: the values of the parameters a file does not mention are the Serum defaults, not ours, and the gain staging is the measured one
 // (REFCOMPARE-REPORT.md). The numbers are the ones measured with tools/ref-compare/experiment.py (levels of the same crafted preset in Serum and in our engine).
+// A beat synced envelope keeps its times as beats (a decay of 4.274 lasts 2.137 s at 120 BPM in the source), an unsynced one as seconds.
+TEST (serum_beat_synced_envelope_times_are_beats)
+{
+    Preset p;
+    p.set ("Env2", map ({ { "plainParams", plain ({ { "kParamBeatSync", 1 }, { "kParamDecay", 4.274 }, { "kParamRelease", 1.517 }, { "kParamAttack", 0.0 } }) } }));
+    p.set ("Env0", map ({ { "plainParams", plain ({ { "kParamDecay", 2.0 } }) } }));
+    const SerumImportResult r = run (p.file());
+    CHECK_EQ (r.report.unaccounted, 0);
+    CHECK_EQ (norm (r, "env3.units"), 1.0f);
+    CHECK_NEAR (norm (r, "env3.decay_beats"), 4.274, 1e-3);
+    CHECK_NEAR (norm (r, "env3.release_beats"), 1.517, 1e-3);
+    CHECK_NEAR (norm (r, "env3.attack_beats"), 0.0, 1e-3);
+    CHECK_EQ (norm (r, "env1.units"), 0.0f);
+    CHECK_NEAR (norm (r, "env1.decay"), 2000.0, 1e-3);
+}
+
 TEST (serum_absent_parameters_take_the_serum_defaults_and_the_gain_staging_is_the_measured_one)
 {
     Preset p;

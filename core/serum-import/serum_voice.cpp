@@ -1176,13 +1176,24 @@ void Importer::envelope (int i)
         const int a = indexOf (keyOf ("env#.attack", n));
         if (n > 1 && a >= 0 && ! setByFile[static_cast<size_t> (a)]) store (keyOf ("env#.attack", n), 0.5);
     }
+    // BeatSync: the times of the file are beats of the host tempo (a decay of 4.274 lasts 2.137 s at 120 BPM)
+    const int beatSync = get (pp, "kParamBeatSync");
+    if (beatSync >= 0 && num (beatSync) >= 0.5)
+    {
+        store (keyOf ("env#.units", n), 1.0);
+        const std::pair<const char*, const char*> times[] = { { "kParamAttack", "env#.attack_beats" }, { "kParamHold", "env#.hold_beats" },
+                                                              { "kParamDecay", "env#.decay_beats" }, { "kParamRelease", "env#.release_beats" } };
+        for (const auto& t : times)
+            if (const int tn = get (pp, t.first); tn >= 0)
+                store (keyOf (t.second, n), num (tn));
+    }
     for (const Unmapped& u : um)
     {
         if (used[static_cast<size_t> (u.node)]) continue;
         const std::string p = name + "/plainParams/" + u.name;
         if (u.name == "kParamBeatSync")
         {
-            entry (ItemKind::approximated, Reason::tierNote, area, p, valueText (u.node), "", "", "env_beat_sync_kept_as_seconds");
+            entry (ItemKind::imported, Reason::exact, area, p, valueText (u.node), keyOf ("env#.units", n), "", "env_beat_sync_as_beat_units");
             consume (u.node);
             continue;
         }
