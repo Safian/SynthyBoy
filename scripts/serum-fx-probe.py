@@ -298,6 +298,10 @@ def cmd_isolate(args):
                 if name:
                     en = 1.0 if (rk == args.rack and i == args.only_slot) else 0.0
                     entry[name].setdefault("plainParams", {})["kParamEnable"] = en
+    for kv in args.set_top:
+        path, val_str = kv.split("=", 1)
+        top, param_name = path.split(".", 1)
+        ensure_pp(mod[top])[param_name] = val_str if val_str.startswith("k") else float(val_str)
     for kv in args.set_fx_param:
         param_name, val_str = kv.split("=", 1)
         val = float(val_str) if val_str not in ("true", "false") and not val_str.startswith("k") else val_str
@@ -984,6 +988,7 @@ def main():
     p_iso.add_argument("--in-place", action="store_true", help="keep a rack 1 / 2 slot in its own rack instead of moving it to rack 0")
     p_iso.add_argument("--no-mod", action="store_true")
     p_iso.add_argument("--no-fx-mod", action="store_true")
+    p_iso.add_argument("--set-top", action="append", default=[], help="TopKey.kParamName=value on a top-level module of the preset (for example Global0.kParamFXBus1Dest=0 or Oscillator1.kParamEnable=0)")
     p_iso.add_argument("--set", dest="set_fx_param", action="append", default=[], help="kParamName=value")
     p_iso.add_argument("--out", type=Path, required=True)
     p_iso.set_defaults(func=cmd_isolate)

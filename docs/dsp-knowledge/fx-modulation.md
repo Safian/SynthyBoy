@@ -64,6 +64,10 @@ The stored `lfophasor` (0.2638, 94.97 degrees) fits the earlyfactory click train
 
 In tier low the FX budget (35 percent of a block) admits only one of two 20 percent modules, so a Hyper or Convolution followed by a Reverb loses the Reverb (the tail ends early, level -5 dB, envelope error 30 dB and more); with `reverb.force_enable` the low tier renders the high-tier result (m-335). The 20 percent of the Reverb, Hyper and Convolution are placeholders that were not measured on the device.
 
+## Lead rack 1 level change
+
+Enabling any rack 1 module of the Lead changes the source output by a module dependent constant (Utility passthrough -0.86 dB, Delay -0.90, H12 filter -0.10, Utility LevelOut 1.0 +0.38), independent of each source, of the bus destination, of the master volume and of the polyphony (m-336); it is not a send of one source, and the cause is not yet found.
+
 ## Decisions
 
 - Keep structural choices excluded as fixed FX destinations: power, effect model/type, room/IR selection, rack/order, sync/division, band count, quality and latency switches. Chorus voices and Hyper unison remain excluded because they change discrete voice/lane counts.
