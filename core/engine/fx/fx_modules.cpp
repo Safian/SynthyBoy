@@ -435,10 +435,12 @@ public:
         classicMix = K ("fxfilter.classic_mix");
     }
     int moduleIndex() const noexcept override { return 5; }
-    void prepare (double sr) override { fx.prepare (sr); }
+    void prepare (double sr) override { fx.prepare (sr); allpasses.prepare (sr); }
     void reset() noexcept override
     {
         fx.reset();
+        allpasses.reset();
+        useClassicAllpasses = false;
         wetGainRamp.reset();
         dryGainRamp.reset();
         low6Left = {};
@@ -524,6 +526,17 @@ public:
                 fx.reset();
             useClassicLadderMg = nextClassicLadderMg;
         }
+        const bool nextClassicAllpasses = useClassicMix
+            && filters::extraFilterTypeOf (s.model, s.style) == static_cast<int> (filters::FilterType::Allpasses);
+        if (nextClassicAllpasses != useClassicAllpasses)
+        {
+            allpasses.reset();
+            if (!nextClassicAllpasses && !useClassicLow6 && !useClassicLadderMg)
+                fx.reset();
+            useClassicAllpasses = nextClassicAllpasses;
+        }
+        if (useClassicAllpasses)
+            allpasses.set (s.cutoffHz, s.cutoffHzR > 0.0f ? s.cutoffHzR : s.cutoffHz, f.sampleRate);
         if (useClassicLow6)
         {
             low6Left.set (s.cutoffHz, f.sampleRate);
@@ -553,7 +566,9 @@ public:
         for (int pos = 0; pos < n;)
         {
             const int chunk = std::min (n - pos, kControlPeriod);
-            if (useClassicLow6)
+            if (useClassicAllpasses)
+                allpasses.process (l + pos, r + pos, wl, wr, chunk, t0Base + pos, invP, period);
+            else if (useClassicLow6)
             {
                 low6Left.process (l + pos, wl, chunk, t0Base + pos, invP, period);
                 low6Right.process (r + pos, wr, chunk, t0Base + pos, invP, period);
@@ -707,9 +722,89 @@ private:
         }
     };
 
+    // The imported Allpasses FX filter: the source renders it as a pure delay of 1.1 / cutoff seconds with a 147 Hz, Q 0.63 high pass behind it (not a dispersive allpass
+    // chain): the impulse response of the Lead R0-4 Allpasses at Wet 100 % has one tap of +0.946 at an integer number of samples that follows the Freq knob (373 samples at
+    // 141 Hz, 3022 at 17.8 Hz, 6 at 9.1 kHz) and a low cut of -20 dB at 50 Hz, -7.7 at 100 Hz, -3.5 at 159 Hz, -0.5 at 400 Hz, flat above (m-398).
+    struct ClassicAllpasses
+    {
+        struct Knot { float hz, samples; };
+        static constexpr Knot kKnots[13] = {
+            { 17.832f, 3022.0f }, { 26.334f, 2036.0f }, { 38.891f, 1372.0f }, { 57.436f, 925.0f }, { 84.823f, 624.0f }, { 141.061f, 373.0f }, { 185.002f, 284.0f },
+            { 403.497f, 129.0f }, { 880.041f, 60.0f }, { 1919.401f, 28.0f }, { 4186.284f, 14.0f }, { 6182.442f, 9.0f }, { 9130.435f, 6.0f } };
+        static constexpr double kRefRate = 48000.0;
+        static constexpr float kHighPassHz = 147.0f, kHighPassQ = 0.63f;
+
+        DelayLine line[2];
+        Biquad highPass[2];
+        ControlRamp delayRamp[2];
+        double rate = 48000.0;
+
+        /** The delay in seconds the source gives for a Freq knob that the importer maps to `hz`: log-log between the measured knots, 1 / hz beyond them. */
+        static float delaySeconds (float hz) noexcept
+        {
+            const float f = std::max (hz, 1.0f);
+            float samples;
+            if (f <= kKnots[0].hz)
+                samples = kKnots[0].samples * kKnots[0].hz / f;
+            else if (f >= kKnots[12].hz)
+                samples = kKnots[12].samples * kKnots[12].hz / f;
+            else
+            {
+                int k = 0;
+                while (f > kKnots[k + 1].hz)
+                    ++k;
+                const float u = std::log (f / kKnots[k].hz) / std::log (kKnots[k + 1].hz / kKnots[k].hz);
+                samples = std::exp (std::log (kKnots[k].samples) + u * (std::log (kKnots[k + 1].samples) - std::log (kKnots[k].samples)));
+            }
+            return samples / static_cast<float> (kRefRate);
+        }
+        void prepare (double sr)
+        {
+            rate = sr;
+            const int cap = static_cast<int> (0.25 * sr) + 8;
+            line[0].prepare (cap);
+            line[1].prepare (cap);
+            reset();
+        }
+        void reset() noexcept
+        {
+            line[0].reset();
+            line[1].reset();
+            highPass[0].reset();
+            highPass[1].reset();
+            delayRamp[0].reset();
+            delayRamp[1].reset();
+        }
+        void set (float hzL, float hzR, double sr) noexcept
+        {
+            if (sr != rate || highPass[0].b0 == 1.0f)
+            {
+                rate = sr;
+                highPass[0].design (Biquad::highpass, kHighPassHz, kHighPassQ, 0.0f, sr);
+                highPass[1].copyCoefficients (highPass[0]);
+            }
+            delayRamp[0].set (delaySeconds (hzL) * static_cast<float> (sr));
+            delayRamp[1].set (delaySeconds (hzR) * static_cast<float> (sr));
+        }
+        void process (const float* inL, const float* inR, float* outL, float* outR, int n, int t0, float invP, int period) noexcept
+        {
+            const bool changing = delayRamp[0].active (period) || delayRamp[1].active (period);
+            for (int i = 0; i < n; ++i)
+            {
+                line[0].push (inL[i]);
+                line[1].push (inR[i]);
+                const float dl = changing ? delayRamp[0].at (t0, i, invP) : delayRamp[0].cur;
+                const float dr = changing ? delayRamp[1].at (t0, i, invP) : delayRamp[1].cur;
+                outL[i] = highPass[0].process (line[0].readCubic (dl));
+                outR[i] = highPass[1].process (line[1].readCubic (dr));
+            }
+        }
+    };
+
     FilterUnit fx;
     float wetGain = 1.0f, dryGain = 0.0f;
-    bool useClassicMix = false, useClassicLow6 = false, useClassicLadderMg = false;
+    bool useClassicMix = false, useClassicLow6 = false, useClassicLadderMg = false, useClassicAllpasses = false;
+    ClassicAllpasses allpasses;
     ClassicLow6 low6Left, low6Right;
     ClassicLadderMg ladderLeft, ladderRight;
     ControlRamp wetGainRamp, dryGainRamp;

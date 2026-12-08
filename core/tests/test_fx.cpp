@@ -4076,3 +4076,87 @@ TEST (fx_imported_utility_keeps_the_filters_in_the_path_at_the_knob_ends)
     CHECK_NEAR (gainDb (false, 50.0f), -0.049, 0.002);
     CHECK_NEAR (gainDb (false, 18000.0f), 0.0, 1.0e-4);
 }
+
+// Imported Allpasses FX filter (fxfilter.classic_mix = 1): a pure delay that follows the Freq knob with a second order low cut behind it, not a dispersive allpass chain
+// (m-398: source impulse response of the Lead R0-4 filter at Wet 100 %, one tap of +0.946 at 373 samples for 141 Hz, -3.5 dB at 159 Hz, -0.5 dB at 400 Hz).
+TEST (fx_imported_allpasses_is_a_delay_with_a_low_cut)
+{
+    using namespace synthyboy::synth;
+    int model = -1, style = -1;
+    for (int m = 0; m < 80 && model < 0; ++m)
+        for (int s = 0; s < 12; ++s)
+            if (filters::extraFilterTypeOf (m, s) == static_cast<int> (filters::FilterType::Allpasses))
+            {
+                model = m;
+                style = s;
+                break;
+            }
+    CHECK (model >= 0);
+    const auto render = [&] (bool classicMix, float cutoffHz, const std::vector<float>& input)
+    {
+        ParamValues values = ParamValues::defaults();
+        const auto setKey = [&] (const char* name, float value)
+        {
+            const int idx = findParamIndex (hashKey (name));
+            CHECK (idx >= 0);
+            if (idx >= 0) values.plain[idx] = value;
+        };
+        setKey ("fxfilter.classic_mix", classicMix ? 1.0f : 0.0f);
+        setKey ("fxfilter.model", static_cast<float> (model));
+        setKey ("fxfilter.style", static_cast<float> (style));
+        setKey ("fxfilter.cutoff", cutoffHz);
+        setKey ("fxfilter.mix", 100.0f);
+        auto module = makeFxModule (5);
+        module->prepare (48000.0);
+        FxFrame f;
+        f.sampleRate = 48000.0;
+        f.noSmoothing = true;
+        module->update (f, values.plain, nullptr);
+        std::vector<float> l = input, r = input;
+        module->process (l.data(), r.data(), static_cast<int> (l.size()), 0, static_cast<int> (l.size()));
+        CHECK_EQ (l[100], r[100]);
+        return l;
+    };
+    // the delay: 373 samples at 141.061 Hz, 129 at 403.5 Hz, 3022 at 17.83 Hz, one tap (the second order low cut leaves 0.985 of it)
+    const auto tapOf = [&] (float hz, int frames)
+    {
+        std::vector<float> impulse (static_cast<size_t> (frames), 0.0f);
+        impulse[0] = 1.0f;
+        const auto out = render (true, hz, impulse);
+        int best = 0;
+        for (int i = 1; i < frames; ++i)
+            if (std::fabs (out[static_cast<size_t> (i)]) > std::fabs (out[static_cast<size_t> (best)]))
+                best = i;
+        return std::make_pair (best, out[static_cast<size_t> (best)]);
+    };
+    const auto t141 = tapOf (141.061f, 1024);
+    CHECK_EQ (t141.first, 373);
+    CHECK_NEAR (t141.second, 0.985f, 0.02f); // the source tap is +0.946 with a second tap of -0.021 half a millisecond later, which are not modelled
+    CHECK_EQ (tapOf (403.497f, 1024).first, 129);
+    CHECK_EQ (tapOf (17.832f, 4096).first, 3022);
+    // the low cut: sine RMS relative to the input, -7.7 dB at 100 Hz, -3.5 at 159, -0.5 at 400, flat at 2 kHz
+    const auto gainDb = [&] (float freqHz)
+    {
+        constexpr int frames = 16384;
+        std::vector<float> in (frames);
+        for (int i = 0; i < frames; ++i)
+            in[static_cast<size_t> (i)] = 0.45f * std::sin (2.0f * 3.14159265f * freqHz * static_cast<float> (i) / 48000.0f);
+        const auto out = render (true, 9130.0f, in);
+        double a = 0.0, b = 0.0;
+        for (int i = 8192; i < frames; ++i)
+        {
+            a += static_cast<double> (in[static_cast<size_t> (i)]) * in[static_cast<size_t> (i)];
+            b += static_cast<double> (out[static_cast<size_t> (i)]) * out[static_cast<size_t> (i)];
+        }
+        return 10.0 * std::log10 (b / a);
+    };
+    CHECK_NEAR (gainDb (100.0f), -7.7, 1.0);
+    CHECK_NEAR (gainDb (159.0f), -3.5, 0.6);
+    CHECK_NEAR (gainDb (400.0f), -0.5, 0.4);
+    CHECK_NEAR (gainDb (2000.0f), 0.0, 0.3);
+    // the native path keeps its own dispersive chain: its impulse response is not one tap at the delay
+    std::vector<float> impulse (1024, 0.0f);
+    impulse[0] = 1.0f;
+    const auto native = render (false, 141.061f, impulse);
+    CHECK (std::fabs (native[373]) < 0.5f);
+}
