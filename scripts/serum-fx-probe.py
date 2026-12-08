@@ -306,11 +306,14 @@ def cmd_isolate(args):
         ensure_pp(mod[top])[param_name] = val_str if val_str.startswith("k") else float(val_str)
     for kv in args.set_fx_param:
         param_name, val_str = kv.split("=", 1)
-        val = float(val_str) if val_str not in ("true", "false") and not val_str.startswith("k") else val_str
+        val = float(val_str) if val_str not in ("true", "false") and not val_str.startswith("k") and not val_str.startswith("str:") else val_str
         if val_str in ("true", "false"):
             val = val_str == "true"
         slot = mod[args.rack]["FX"][args.only_slot]
         name, _, _ = fx_slot_info(slot)
+        if val_str.startswith("str:"):   # a text member of the module itself (for example relativePathToIR=str:Factory/Medium/Maze.flac), not a plain parameter
+            slot[name][param_name] = val_str[4:]
+            continue
         slot[name].setdefault("plainParams", {})[param_name] = val
     if args.only_slot is not None and args.rack != "FXRack0" and not args.in_place:
         slot = mod[args.rack]["FX"][args.only_slot]

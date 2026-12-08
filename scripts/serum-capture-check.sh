@@ -8,7 +8,7 @@
 #   the plug-in state before it prepares the plug-in, so the convolution impulse is sometimes made at the wrong rate (two outputs exist, in about half of the runs under machine
 #   load). Prints per preset the number of distinct outputs and whether the stored capture equals the most frequent one. --model DIR names rendered WAVs NAME.wav of our engine for
 #   the same input: with several outputs the one with the lowest spectrum error against it is chosen as the right one (the instrument resamples the impulse to the host rate),
-#   without --model the most frequent one. --fix replaces a differing stored capture (WAV and JSON) by the chosen output. Needs SERUM_REFERENCE_RUNNER and, for --model,
+#   without --model the most frequent one. --fix replaces a differing stored capture (WAV and JSON) by the chosen output and stores one for a preset that has none. Needs SERUM_REFERENCE_RUNNER and, for --model,
 #   scripts/serum-fx-probe.py compare. Exit 0 when every stored capture equals the chosen output, 1 otherwise.
 set -u
 if [ "${1:-}" = "--help" ] || [ $# -lt 2 ]; then sed -n '2,13p' "$0"; exit 0; fi
@@ -34,7 +34,7 @@ same=0; diff=0
 for p in "$pdir"/*.SerumPreset; do
     name="$(basename "$p" .SerumPreset)"
     case "$name" in *"$only"*) ;; *) continue ;; esac
-    [ -f "$rdir/$name.wav" ] || continue
+    [ -f "$rdir/$name.wav" ] || [ "$fix" = 1 ] || continue   # with --fix a preset without a stored capture is captured and stored
     n="$notes"; l="$dur"
     if [ -f "$rdir/$name.json" ]; then
         n="$(jq -r '[.noteScript[] | "\(.note):\(.velocity):\(.start):\(.hold)"] | join(",")' "$rdir/$name.json")"
@@ -67,7 +67,7 @@ for p in "$pdir"/*.SerumPreset; do
     else
         for i in "${!counts[@]}"; do [ "${counts[$i]}" -gt "${counts[$best]}" ] && best=$i; done
     fi
-    if cmp -s "${variants[$best]}" "$rdir/$name.wav"; then
+    if [ -f "$rdir/$name.wav" ] && cmp -s "${variants[$best]}" "$rdir/$name.wav"; then
         same=$((same + 1)); echo "same       $name (outputs ${#variants[@]}, counts ${counts[*]})"
     else
         diff=$((diff + 1)); echo "DIFFERENT  $name (outputs ${#variants[@]}, counts ${counts[*]}, chosen $best)"
