@@ -60,6 +60,10 @@ The first note after the load of a source capture is quieter and settles within 
 
 The stored `lfophasor` (0.2638, 94.97 degrees) fits the earlyfactory click train within 1 to 2 degrees (first tap rms 0.09 ms L), while the default probe prefers 92 degrees; the 4 degree offset is a property of that capture, not a constant of the source (m-334), so the importer keeps the stored phase.
 
+## Low tier budget and the imported Reverb
+
+In tier low the FX budget (35 percent of a block) admits only one of two 20 percent modules, so a Hyper or Convolution followed by a Reverb loses the Reverb (the tail ends early, level -5 dB, envelope error 30 dB and more); with `reverb.force_enable` the low tier renders the high-tier result (m-335). The 20 percent of the Reverb, Hyper and Convolution are placeholders that were not measured on the device.
+
 ## Decisions
 
 - Keep structural choices excluded as fixed FX destinations: power, effect model/type, room/IR selection, rack/order, sync/division, band count, quality and latency switches. Chorus voices and Hyper unison remain excluded because they change discrete voice/lane counts.
