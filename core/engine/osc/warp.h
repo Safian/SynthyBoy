@@ -136,7 +136,7 @@ inline float remapParts (const float* curve, float p, float a, int parts) noexce
 
 /** Phase domain stage. p = cycle phase 0 .. 1, a = amount 0 .. 1, ph = the phase knob 0 .. 1, m = signal of the other oscillator (-1 .. 1).
     Returns the phase to read the table at (0 .. 1) and sets `window` to a factor applied to the sample. */
-inline float warpPhase (int type, float p, float a, float ph, float m, float& window, const float* remap = nullptr, bool fast = false) noexcept
+inline float warpPhase (int type, float p, float a, float ph, float m, float& window, const float* remap = nullptr, bool fast = false, bool classic = false) noexcept
 {
     // sine, cosine of a phase in cycles and tanh: the library functions, or at tier low (fast) the cheaper forms of dsp/fastmath.h
     auto sn = [fast] (float cycles) noexcept { return fast ? fastmath::sinCycles (cycles) : std::sin (kTwoPif * cycles); };
@@ -180,7 +180,7 @@ inline float warpPhase (int type, float p, float a, float ph, float m, float& wi
             return 0.5f + 0.5f * u * (35.0f - u2 * (35.0f - u2 * (21.0f - 5.0f * u2))) * (1.0f / 16.0f); // three derivatives are zero at the ends
         }
         case kWarpPulse:
-            return std::min (p / (1.0f - 0.7f * a), 1.0f);
+            return std::min (p / (classic ? std::max (1.0f - a, 1.0e-3f) : (1.0f - 0.7f * a)), 1.0f);
         case kWarpFmA: case kWarpFmB: case kWarpFmTzA: case kWarpFmTzB:
             return frac (p + m * a * 0.3f);
         case kWarpFmExpA: case kWarpFmExpB:
@@ -310,7 +310,7 @@ struct WarpEvent
 };
 
 /** The events of the phase map of slot 1 for the amount a (at most 2 into out; Pulse has both its slope jumps). Smooth maps (Formant, Bend family, Squeeze, Asym family, PD) and the modulation warps have none. */
-inline int warpEvents (int type, float a, WarpEvent* out) noexcept
+inline int warpEvents (int type, float a, WarpEvent* out, bool classic = false) noexcept
 {
     switch (type)
     {
@@ -333,7 +333,8 @@ inline int warpEvents (int type, float a, WarpEvent* out) noexcept
             if (ca <= 0.0)
                 return 0;
             // Guard against a == 0 overflowing uint32_t (4294967296.0 is UB).
-            out[0] = { static_cast<uint32_t> ((1.0 - 0.7 * ca) * 4294967296.0), 2 }; // the slope drops from 1 / (1 - 0.7 a) to 0 where the map clamps
+            const double w = classic ? std::max (1.0 - ca, 1.0e-3) : (1.0 - 0.7 * ca);
+            out[0] = { static_cast<uint32_t> (w * 4294967296.0), 2 }; // the slope drops from 1 / w to 0 where the map clamps
             out[1] = { 0u, 2 }; // and at the wrap it rises from 0 back to that slope; the value is continuous (the table is periodic), so a slope jump only
             return 2;
         }

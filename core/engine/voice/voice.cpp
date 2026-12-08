@@ -1305,6 +1305,11 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
         ctx.numTouched = &numTouched;
         ctx.maxTouched = kNumModSlots;
         ctx.state = slotState;
+        if (g.matrix->hasAudioToFilterCutoff() && !audioCut)
+            audioCut = std::make_unique<AudioCutoffState>();
+        if (audioCut != nullptr)
+            audioCut->count = 0;
+        ctx.audioCut = (g.matrix->hasAudioToFilterCutoff() && audioCut != nullptr) ? audioCut.get() : nullptr;
         ctx.dt = fdt;
         ctx.bpm = g.bpm;
         ctx.voiceAge = voiceAge;
@@ -1486,11 +1491,14 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
     bool oscCrossPreFader[4] = {};
     if (g.base[pi.classicMatrixTransfer] >= 0.5f)
     {
+        const uint64_t mSrc = g.matrix != nullptr ? g.matrix->sourceMask() : 0u;
         for (int srcOsc = 0; srcOsc < 4; ++srcOsc)
         {
             const OscIdx& soi = pi.osc[srcOsc];
             if (P (soi.on) < 0.5f)
                 continue;
+            if ((mSrc & (uint64_t (1) << (kSrcOscA + srcOsc))) != 0u)
+                oscCrossPreFader[srcOsc] = true;
             const int w[2] = { soi.warpType >= 0 ? static_cast<int> (P (soi.warpType) + 0.5f) : 0,
                                soi.warp2Type >= 0 ? static_cast<int> (P (soi.warp2Type) + 0.5f) : 0 };
             for (int k = 0; k < 2; ++k)
@@ -1977,8 +1985,14 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
             s.inputDriveKnee = 0.0f;
             s.classicImported = initialDrive >= 0.0f;
             importedMgLow12 = filtOn[f] && usesClassicMgLow12 (s, initialDrive, pBase[fi.sourceGainLaw]);
+            const bool importedMgLow24 = filtOn[f] && usesClassicMgLow24 (s, initialDrive, pBase[fi.sourceGainLaw]);
             const bool importedEmsLadder = filtOn[f] && usesClassicEmsLadder (s, initialDrive);
             const bool importedMgLadder = filtOn[f] && usesClassicMgLadder (s, initialDrive);
+            if (importedMgLow24)
+            {
+                s.cutoffHz = classicMgLow12CutoffHz (s.cutoffHz);
+                s.cutoffHzR = classicMgLow12CutoffHz (s.cutoffHzR);
+            }
             if (importedMix)
             {
                 const float sourceDrive = initialDrive + pMod[fi.drive];
@@ -2024,10 +2038,21 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
         {
             // Linear routing bypasses the filter trim together with the filter. Cache the gain for the resulting level.
             float levelDb = outputDb;
+            const bool importedMgLow24 = filtOn[f] && usesClassicMgLow24 (filtSet[f], initialDrive, pBase[fi.sourceGainLaw]);
             if (importedMgLow12)
             {
                 const float resonanceGain = classicMgLow12ResonanceGain (filtSet[f].resonance, filtSet[f].var);
                 levelDb += 20.0f * std::log10 (resonanceGain) - pBase[fi.sourceWetTrim];
+            }
+            else if (importedMgLow24)
+            {
+                const float resonanceGain = classicMgLow12ResonanceGain (filtSet[f].resonance, filtSet[f].var);
+                levelDb += 20.0f * std::log10 (resonanceGain);
+                if (importedMix && pMod[fi.drive] != 0.0f)
+                {
+                    const double shift = classicFilterDrive (initialDrive + pMod[fi.drive]).makeupDb - classicFilterDrive (initialDrive).makeupDb;
+                    levelDb += static_cast<float> (shift);
+                }
             }
             else if (importedMix && ! usesClassicEmsLadder (filtSet[f], initialDrive) && ! usesClassicMgLadder (filtSet[f], initialDrive) && pMod[fi.drive] != 0.0f)
             {
@@ -2035,7 +2060,7 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
                 levelDb += static_cast<float> (shift);
             }
             const int gainLaw = static_cast<int> (pBase[fi.sourceGainLaw] + 0.5f);
-            if (filtOn[f] && ! importedMgLow12 && ! usesClassicMgLadder (filtSet[f], initialDrive) && gainLaw > 0 && (pMod[fi.cutoff] != 0.0f || pMod[fi.resonance] != 0.0f))
+            if (filtOn[f] && ! importedMgLow12 && ! importedMgLow24 && ! usesClassicMgLadder (filtSet[f], initialDrive) && gainLaw > 0 && (pMod[fi.cutoff] != 0.0f || pMod[fi.resonance] != 0.0f))
             {
                 const double baseCutoff = (12.0 * std::log2 (pBase[fi.cutoff] / 440.0) + 67.0) / kClassicFilterCutoffSpan;
                 const double cutoff = baseCutoff + pMod[fi.cutoff] / kClassicFilterCutoffSpan;
@@ -2474,7 +2499,45 @@ void Voice::render (const MixOut& out, int n, int t0) noexcept
         if (filtOn[f])
         {
             SB_SECTION (f == 0 ? sections::filter1 : sections::filter2);
-            filt[f].process (fin_L[f], fin_R[f], fout_L[f], fout_R[f], n, t0);
+            bool hasAudioCut = false;
+            if (audioCut != nullptr && audioCut->count > 0 && gl != nullptr && gl->matrix != nullptr)
+            {
+                for (int m = 0; m < audioCut->count; ++m)
+                    if (audioCut->mods[m].filter == f) { hasAudioCut = true; break; }
+            }
+            if (hasAudioCut)
+            {
+                float cutL[kControlPeriod], cutR[kControlPeriod];
+                const float baseL = filtSet[f].cutoffHz;
+                const float baseR = filtSet[f].cutoffHzR > 0.0f ? filtSet[f].cutoffHzR : baseL;
+                for (int k = 0; k < n; ++k)
+                {
+                    float dL = 0.0f, dR = 0.0f;
+                    for (int m = 0; m < audioCut->count; ++m)
+                    {
+                        const AudioCutoffMod& am = audioCut->mods[m];
+                        if (am.filter != f) continue;
+                        const int s = gl->matrix->slotSource (am.slot);
+                        float raw = 0.0f;
+                        if (s >= kSrcOscA && s <= kSrcOscD)
+                            raw = oscMono[s - kSrcOscA][t0 + k];
+                        else if (s == kSrcNoise)
+                            raw = extNoiseWritten ? extNext[0][t0 + k] : 0.0f;
+                        else if (s == kSrcFilter1)
+                            raw = extNext[1][t0 + k];
+                        else if (s == kSrcFilter2)
+                            raw = extNext[2][t0 + k];
+                        const float shaped = gl->matrix->evalAudioSource (am.slot, raw);
+                        dL += shaped * am.scaleL;
+                        dR += shaped * am.scaleR;
+                    }
+                    cutL[k] = std::clamp (baseL * std::exp2 (dL * (1.0f / 12.0f)), 4.0f, 20000.0f);
+                    cutR[k] = std::clamp (baseR * std::exp2 (dR * (1.0f / 12.0f)), 4.0f, 20000.0f);
+                }
+                filt[f].processWithCutoffs (fin_L[f], fin_R[f], fout_L[f], fout_R[f], cutL, cutR, n, t0);
+            }
+            else
+                filt[f].process (fin_L[f], fin_R[f], fout_L[f], fout_R[f], n, t0);
         }
         else
         {

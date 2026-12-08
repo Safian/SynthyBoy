@@ -324,11 +324,14 @@ private:
     const uint16_t* oscFieldMask = nullptr; // oscFieldMasks (), looked up once in prepare ()
     double sr = 48000.0;
     uint32_t sequence = 1;
-    int16_t keyNum = 60, chan = 0, played = 60;
+    int16_t keyNum = 60, chan = 0, played = 60, declickPos = 0;
     float tunedKey = 60.0f, tuneTrack = 60.0f;
     float killElapsed = 0.0f;
     bool active = false, released = false, killFading = false;
     bool legatoInv[6] = {};
+    bool fresh = true;
+    bool voiceZeroOutput = false;
+    bool curveFresh = true;                       // the next tick starts the curved sources at their targets (a new note)
     float vcRand[4] = {};  // the draws of the voice control: pan, cutoff, env, detune (-1 .. 1), fixed per note
     // the values of the voice control for this note (evaluated in every tick: edits reach sounding notes)
     struct VoiceCtl { float pan = 0, detuneSemis = 0, cutoffSemis = 0, envFactor = 1, lfoFactor = 1, mod1 = 0, mod2 = 0, index = 0; bool mask[5] = { true, true, true, true, true }; } vc;
@@ -338,7 +341,6 @@ private:
     classicwt::Opening classicOpening = classicwt::Opening::unknown;
     classicwt::PrngProfile classicPrngProfile = classicwt::PrngProfile::standard;
     float velCurved = 0.0f, noteCurved = 0.0f;   // the velocity and note sources after their curves (content.curves), gliding on a legato transition when curve.*.legato is On
-    bool curveFresh = true;                       // the next tick starts the curved sources at their targets (a new note)
     float curvedSource (float x, const CompiledModCurve* curve, float& state, bool glide, float dt, float portSeconds) noexcept;
     float curveCoefDt = 0.0f, curveCoefPort = 0.0f, curveCoef = 1.0f;
     float vel = 1.0f, releaseVel = 0.0f, tuneExpr = 0.0f, polyPressure = 0.0f, smoothedPressure = 0.0f, padCoefDt = 0.0f, padCoef = 0.0f, slide = 0.0f, exprX = 0.0f;
@@ -348,6 +350,7 @@ private:
     Rng rng;
     float randomPerNote = 0.0f, rand2 = 0.0f, randDiscrete = 0.0f;
     int16_t altParity = 0;
+    int16_t vcStep = 0;
     int index = 0;
 
     Envelope env[6];
@@ -438,19 +441,16 @@ private:
     float filtLevel[2] = { 1.0f, 1.0f }, filtLevelPrev[2] = { 1.0f, 1.0f };
     struct FilterDryMix { float amount = 0.0f, scale = 0.0f, knee = 0.0f; };
     FilterDryMix filtDry[2], filtDryPrev[2];
+    std::unique_ptr<AudioCutoffState> audioCut;
     FilterSetupMemo filtMemo[2];        // the exp2 results of fillFilterSettings () of each filter (the reference calls them every period)
     uint32_t lvlKey[2] = { 0, 0 };      // the bit pattern of filterN.level (dB) that lvlGain belongs to: dbToGain (+0) = 1
     float lvlGain[2] = { 1.0f, 1.0f };
     float envStart = 0.0f;
     float ampPrev = 0.0f, ampCur = 0.0f, velGain = 1.0f, velGainPrev = 1.0f;
     float srcLevel[7] = {};
-    int16_t vcStep = 0;
     float outL = 0.0f, outR = 0.0f, lastLevel = 0.0f;
     float lastBusL[4] = {}, lastBusR[4] = {};
     float declickL[4] = {}, declickR[4] = {};
-    int16_t declickPos = 0;
-    bool fresh = true;
-    bool voiceZeroOutput = false;
     float glideStart = 0.0f;
 };
 } // namespace synth

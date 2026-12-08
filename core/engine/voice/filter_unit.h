@@ -301,8 +301,35 @@ public:
         runaway (non finite, or beyond 200) resets the filter and plays silence for that block, everything else is limited to +-16 (+24 dB). */
     void process (const float* inL, const float* inR, float* outL, float* outR, int n, int t0 = 0) noexcept
     {
+        processImpl (inL, inR, outL, outR, n, t0, nullptr, nullptr);
+    }
+
+    /** Filters a stereo block with instantaneous per-sample cutoff frequencies (Hz) for audio-rate cutoff modulation. */
+    void processWithCutoffs (const float* inL, const float* inR, float* outL, float* outR, const float* cutL, const float* cutR, int n, int t0 = 0) noexcept
+    {
+        processImpl (inL, inR, outL, outR, n, t0, cutL, cutR);
+    }
+
+private:
+    void processImpl (const float* inL, const float* inR, float* outL, float* outR, int n, int t0, const float* cutL, const float* cutR) noexcept
+    {
         if (classic)
         {
+            if (cutL != nullptr && cutR != nullptr)
+            {
+                for (int k = 0; k < n; ++k)
+                {
+                    ClassicParams pL = curP;
+                    ClassicParams pR = curPR;
+                    pL.cutoffHz = cutL[k];
+                    pR.cutoffHz = cutR[k];
+                    cl[0].process (inL + k, outL + k, 1, pL, pL, t0 + k);
+                    cl[1].process (inR + k, outR + k, 1, pR, pR, t0 + k);
+                }
+                simd::clampTo (outL, -16.0f, 16.0f, n);
+                simd::clampTo (outR, -16.0f, 16.0f, n);
+                return;
+            }
             // clean mode: the model sees its input at -24 dB and the +24 dB follow it (the drive saturates less), ramped across the block
             const float invP = 1.0f / static_cast<float> (kControlPeriod);
             float tmpL[kControlPeriod], tmpR[kControlPeriod];
@@ -435,7 +462,17 @@ public:
                         tmpR[k] = inR[k] * g;
                     }
                 }
-                if (scalarOnly || !filters::Filter::processPair (*left, *right, tmpL, outL, tmpR, outR, n))
+                if (cutL != nullptr && cutR != nullptr)
+                {
+                    if (scalarOnly)
+                    {
+                        left->processWithCutoffs (tmpL, outL, cutL, n);
+                        right->processWithCutoffs (tmpR, outR, cutR, n);
+                    }
+                    else
+                        filters::Filter::processBothWithCutoffs (*left, *right, tmpL, outL, cutL, tmpR, outR, cutR, n);
+                }
+                else if (scalarOnly || !filters::Filter::processPair (*left, *right, tmpL, outL, tmpR, outR, n))
                 {
                     if (scalarOnly)
                     {
@@ -467,7 +504,17 @@ public:
             else
             {
                 // the two sides in one pass where the collection has a pair kernel for the type (the same samples), else one after the other
-                if (scalarOnly || !filters::Filter::processPair (*left, *right, inL, outL, inR, outR, n))
+                if (cutL != nullptr && cutR != nullptr)
+                {
+                    if (scalarOnly)
+                    {
+                        left->processWithCutoffs (inL, outL, cutL, n);
+                        right->processWithCutoffs (inR, outR, cutR, n);
+                    }
+                    else
+                        filters::Filter::processBothWithCutoffs (*left, *right, inL, outL, cutL, inR, outR, cutR, n);
+                }
+                else if (scalarOnly || !filters::Filter::processPair (*left, *right, inL, outL, inR, outR, n))
                 {
                     if (scalarOnly)
                     {

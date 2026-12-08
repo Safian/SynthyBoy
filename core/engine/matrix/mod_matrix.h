@@ -31,6 +31,8 @@ enum Source : int
     kNumSourceIds = 58
 };
 
+inline bool isAudioSource (int src) noexcept { return src >= kSrcOscA && src <= kSrcFilter2; }
+
 inline int srcEnv (int i) noexcept { return kSrcEnv1 + i; }
 inline int srcLfo (int i) noexcept { return i < 8 ? kSrcLfo1 + i : kSrcLfo9 + (i - 8); }
 inline int srcRlfo (int i) noexcept { return kSrcRlfo1 + i; }
@@ -144,6 +146,20 @@ struct SlotState
     bool init = false;
 };
 
+struct AudioCutoffMod
+{
+    uint8_t filter = 0; // 0 = filter1.cutoff, 1 = filter2.cutoff
+    uint8_t slot = 0;   // ModMatrix slot index (0 .. kNumModSlots - 1)
+    float scaleL = 0.0f;
+    float scaleR = 0.0f;
+};
+
+struct AudioCutoffState
+{
+    int count = 0;
+    AudioCutoffMod mods[kNumModSlots];
+};
+
 struct EvalContext
 {
     const float* src = nullptr;       // source values, left lane (index = source id)
@@ -155,6 +171,7 @@ struct EvalContext
     int* numTouched = nullptr;
     int maxTouched = 0;
     SlotState* state = nullptr;       // per voice slot state or nullptr
+    AudioCutoffState* audioCut = nullptr; // per-sample audio-rate filter cutoff slots (or nullptr to skip)
     float dt = 0.0f;                  // the control period in seconds
     double bpm = 120.0;
     float voiceAge = 0.0f;            // seconds since the note start
@@ -178,6 +195,11 @@ public:
     void setContent (const VoiceContent* c) noexcept { content = c; }
     /** True when a compiled slot routes Poly Aftertouch (source or aux) to Filter 1 Cutoff. */
     bool hasPolyAftertouchToFilter1Cutoff() const noexcept { return hasPolyAftertouchToCutoff; }
+    /** True when a compiled classic-transfer slot routes an audio source to Filter 1 or 2 Cutoff. */
+    bool hasAudioToFilterCutoff() const noexcept { return hasAudioCutoff; }
+    /** Evaluates one audio-rate slot's shaped source value for sample `rawSample` (in [-1, +1]). */
+    float evalAudioSource (int slotPos, float rawSample) const noexcept;
+    int slotSource (int slotPos) const noexcept { return slots[slotPos].source; }
 
     /** Adds the modulation of every slot of the requested scope to delta[] (table index) and records the touched entries. */
     void evaluate (const EvalContext& ctx) const noexcept;
@@ -188,9 +210,11 @@ private:
     uint8_t globalIdx[kNumModSlots] = {};
     uint8_t amountIdx[kNumModSlots] = {};
     int count = 0, voiceCount = 0, globalCount = 0, amountCount = 0;
+    int audioFilterCutIdx[2] = { -1, -1 };
     uint64_t srcMask = 0, globalSrcMask = 0, amountTargetMask = 0;
     bool hasSyncDelay = false;
     bool hasPolyAftertouchToCutoff = false;
+    bool hasAudioCutoff = false;
     const VoiceContent* content = nullptr;
 };
 } // namespace synth

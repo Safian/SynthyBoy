@@ -391,6 +391,46 @@ public:
         }
     }
 
+    void processBlockWithCutoffs (const float* in, float* out, const float* cutoffs, int numSamples) noexcept
+    {
+        if (numSamples <= 0 || in == nullptr || out == nullptr || cutoffs == nullptr)
+            return;
+        const auto srFloat = static_cast<float> (sampleRate_);
+        const float smoothCoeff = std::min (0.05f, 180.0f / srFloat);
+        const CallParams k = callParams();
+        const float minCut = effectiveMinCutoff (type_, params_);
+        const float maxCut = srFloat * 0.49f;
+        const float targetRes = std::max (0.0f, std::min (params_.resonance, 1.0f));
+        const bool useG = needsPrimaryG (type_);
+        uint32_t gCutoffBits = 0;
+        bool haveG = false;
+        float g = 0.0f;
+        float lastCutoff = smoothedCutoff_;
+
+        for (int i = 0; i < numSamples; ++i)
+        {
+            const float cutoff = std::max (minCut, std::min (cutoffs[i], maxCut));
+            smoothedRes_ += smoothCoeff * (targetRes - smoothedRes_);
+            if (useG)
+            {
+                uint32_t cutoffBits;
+                std::memcpy (&cutoffBits, &cutoff, 4);
+                if (!haveG || cutoffBits != gCutoffBits)
+                {
+                    g = tanM (kPi * cutoff / srFloat);
+                    gCutoffBits = cutoffBits;
+                    haveG = true;
+                }
+            }
+            lastCutoff = cutoff;
+            out[i] = sanitize (processInternal (sanitize (in[i]), cutoff, smoothedRes_, g, k));
+        }
+        smoothedCutoff_ = lastCutoff;
+        smoothedLog_ = targetLog (lastCutoff);
+        heldCutoff_ = lastCutoff;
+        heldRes_ = smoothedRes_;
+    }
+
     /** The values lane 0 of the pair kernel computed at the numbered sites of the code (`have` bit set), for lane 1 to take when it asks for the same argument. */
     struct LaneShare
     {
@@ -2427,6 +2467,20 @@ float Filter::process (float in) noexcept
 void Filter::process (const float* in, float* out, int numSamples) noexcept
 {
     impl_->processBlock (in, out, numSamples);
+}
+
+void Filter::processWithCutoffs (const float* in, float* out, const float* cutoffs, int numSamples) noexcept
+{
+    impl_->processBlockWithCutoffs (in, out, cutoffs, numSamples);
+}
+
+void Filter::processBothWithCutoffs (Filter& a, Filter& b, const float* inA, float* outA, const float* cutA,
+                                     const float* inB, float* outB, const float* cutB, int numSamples) noexcept
+{
+    a.impl_->processBlockWithCutoffs (inA, outA, cutA, numSamples);
+    b.impl_->borrowMemoOf (*a.impl_);
+    b.impl_->processBlockWithCutoffs (inB, outB, cutB, numSamples);
+    b.impl_->returnMemo();
 }
 
 void Filter::processBoth (Filter& a, Filter& b, const float* inA, float* outA, const float* inB, float* outB, int numSamples) noexcept

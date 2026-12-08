@@ -11,6 +11,7 @@
 #include "voice/filter_unit.h"
 #include "voice/classic_filter_gain.h"
 #include "synthyboy/engine.h"
+#include "synthyboy/fx_types.h"
 #include "synthyboy/state.h"
 #include "synthyboy/modulation.h"
 #include "test_runner.h"
@@ -1867,4 +1868,74 @@ TEST (imported_poly_steal_continues_phase_and_kpervoice_stays_unlatched)
     };
     CHECK (detachedPerVoiceDiff (false) > 0.99);
     CHECK (detachedPerVoiceDiff (true) < 0.8);
+}
+
+TEST (imported_hyper_fx_unit_prng_rule_only_advances_for_hyperd)
+{
+    auto note0Turn = [&] (bool withChorusDelayConv, bool withHyper)
+    {
+        auto e = make (48000.0);
+        set (*e, "master.polyphony", 8.0f);
+        set (*e, "master.velocity_track", 0.0f);
+        set (*e, "matrix.classic_transfer", 1.0f);
+        set (*e, "osc1.on", 1.0f);
+        set (*e, "osc1.level", 100.0f);
+        set (*e, "osc1.wavetable", static_cast<float> (kWavetableSub));
+        set (*e, "osc1.frame", 0.0f);
+        set (*e, "osc1.destination", 3.0f);
+        set (*e, "osc1.random_phase", 100.0f);
+        set (*e, "osc1.unison.law", 1.0f);
+        set (*e, "env1.attack", 0.0f);
+        set (*e, "env1.release", 1000.0f);
+        if (withChorusDelayConv)
+        {
+            set (*e, "fxi01.type", static_cast<float> (kFxTypeChorus));
+            set (*e, "fxi02.type", static_cast<float> (kFxTypeDelay));
+            set (*e, "fxi03.type", static_cast<float> (kFxTypeConvolve));
+        }
+        if (withHyper)
+            set (*e, "fxi04.type", static_cast<float> (kFxTypeHyperDimension));
+
+        const Out o = renderKeys (*e, { { 0.0, 60, true }, { 0.05, 60, false } }, 0.06);
+        auto ref = make (48000.0);
+        set (*ref, "master.polyphony", 8.0f);
+        set (*ref, "master.velocity_track", 0.0f);
+        set (*ref, "matrix.classic_transfer", 1.0f);
+        set (*ref, "osc1.on", 1.0f);
+        set (*ref, "osc1.level", 100.0f);
+        set (*ref, "osc1.wavetable", static_cast<float> (kWavetableSub));
+        set (*ref, "osc1.frame", 0.0f);
+        set (*ref, "osc1.destination", 3.0f);
+        set (*ref, "osc1.random_phase", 0.0f);
+        set (*ref, "osc1.unison.law", 1.0f);
+        set (*ref, "env1.attack", 0.0f);
+        set (*ref, "env1.release", 1000.0f);
+        const Out r = renderKeys (*ref, { { 0.0, 60, true }, { 0.05, 60, false } }, 0.06);
+
+        const double hz = 440.0 * std::pow (2.0, (60 - 69) / 12.0);
+        const size_t winLen = static_cast<size_t> (std::llround (10.0 * 48000.0 / hz));
+        auto ph = [&] (const std::vector<float>& x)
+        {
+            const double w = 2.0 * 3.14159265358979323846 * hz / 48000.0;
+            double re = 0.0, im = 0.0;
+            for (size_t i = 0; i < winLen && 256 + i < x.size(); ++i)
+            {
+                const double a = w * static_cast<double> (i);
+                re += static_cast<double> (x[256 + i]) * std::cos (a);
+                im -= static_cast<double> (x[256 + i]) * std::sin (a);
+            }
+            return std::atan2 (im, re);
+        };
+        double turn = (ph (o.l) - ph (r.l)) / (2.0 * 3.14159265358979323846);
+        turn -= std::floor (turn);
+        return turn;
+    };
+
+    // Chorus + Delay + Convolution advance the init PRNG cursor by 0; adding HyperD sets it to kHyperFreeU2[0][0] regardless of those units.
+    CHECK_NEAR (note0Turn (false, false), 0.114007, 5.0e-4);
+    CHECK_NEAR (note0Turn (true, false), 0.114007, 5.0e-4);
+    CHECK_NEAR (note0Turn (false, true), 25867.0 / 65536.0, 5.0e-4);
+    CHECK_NEAR (note0Turn (true, true), 25867.0 / 65536.0, 5.0e-4);
+    CHECK_NEAR (note0Turn (true, false), note0Turn (false, false), 1.0e-6);
+    CHECK_NEAR (note0Turn (true, true), note0Turn (false, true), 1.0e-6);
 }

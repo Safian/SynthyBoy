@@ -120,6 +120,10 @@ public:
      * Cutoff and resonance come from setParams (); both are smoothed inside (the cutoff as a pitch).
      */
     void process (const float* in, float* out, int numSamples) noexcept;
+    /** Processes a block of samples with instantaneous per-sample cutoff frequencies (Hz) for audio-rate cutoff modulation. */
+    void processWithCutoffs (const float* in, float* out, const float* cutoffs, int numSamples) noexcept;
+    static void processBothWithCutoffs (Filter& a, Filter& b, const float* inA, float* outA, const float* cutA,
+                                        const float* inB, float* outB, const float* cutB, int numSamples) noexcept;
 
     /**
      * The two filters of a stereo pair in one pass: the same samples as `a.process (inA, outA, n); b.process (inB, outB, n);` to the last bit, with the arithmetic
