@@ -927,7 +927,7 @@ def header_row_definition(row, *, skins_dir=None):
 
 # ---- The tiles of the Osc detail grid: one definition per row of the grid, every cell kind of that row stacked over the whole tile, shown by its kind gate ----
 DETAIL_TILE_KINDS = (("Uni", "oscNativeSetting_dial_uni", ()), ("Bi", "oscNativeSetting_dial_bi", ()), ("Toggle", "oscNativeSetting_toggle", ()),
-                     ("Number", "oscNativeSetting_dial_uni", ()), ("Action", "oscNativeSetting_action", (("Data", "DataAct"),)))
+                     ("Action", "oscNativeSetting_action", (("Data", "DataAct"),)))
 DETAIL_TILE_MENU = ("oscDetailMenuFace", "oscNativeSetting_menuDetailValue")   # the face every menu kind shares (gate `KindMenu`), the value cell of one menu
 
 

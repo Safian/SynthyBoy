@@ -93,5 +93,6 @@ Host numbers: the skin's `Parameter N` is the HOST INDEX, the position in `shell
 | `skin-def.py` | `KEY... [--full]` | Outline of local definitions: actions, flags, one line per child part; `--full`: every value. |
 | `skin-clone-node.py` | `FILE DEFKEY SOURCE [--new NAME] [--after NAME] [--bounds "X Y W H"] [--handle ENTRY]...` | Edits one child part of a hand-kept definition, or inserts a copy of it. |
 | `skin-table-keys.py` | `[--table NAME [--values KEY...]]` | Row count and key use of the `*.skin_*` tables of `components/sizes.json`. |
+| `skin-tab-nodes.py` | `[--skin-dir DIR] [--tabs NAME...] [--defs KEY...] [--children KEY...]` | Expanded component count per tab (page-loading rule 1) and per definition or child part. |
 | `skin-colour-uses.py` | `COLOUR\|any [--by-definition] [--keys REGEX]` | Where a colour literal appears in the skin JSON. |
 | `skin-recolour.py` | `FROM TO FILE TARGET...` | Changes a Label text colour in hand-kept definitions. |

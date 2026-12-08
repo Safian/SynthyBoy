@@ -3029,12 +3029,10 @@ struct PluginInstance
             const bool rebound = nativeOscDetail.needsReport (snapshot);
             const auto cell = snapshot.cell();
             const bool rootLoad = field >= n::kRootLoad;
-            const bool hasHandle = field < n::kCells || field >= n::kBack;   // the step fields and the removed MORE button live in the cell bank only
             const int handle = field < n::kCells ? n::kValue + field : n::kNavigation + field - n::kBack;
             const int offset = rootLoad ? nativeui::kOscRootLoad + field - n::kRootLoad : base + handle;
-            if (hasHandle)
-                reportNativeValue (e, offset, rootLoad ? 0.0f : oscDetailValue (handle, cell),
-                                   (rebound && cell.target >= 0) || nativeOscDetailAcks[field]);
+            reportNativeValue (e, offset, rootLoad ? 0.0f : oscDetailValue (handle, cell),
+                               (rebound && cell.target >= 0) || nativeOscDetailAcks[field]);
             if (field < n::kCells)
             {
                 reportNativeValue (e, base + n::kKind + field, oscDetailValue (n::kKind + field, cell));

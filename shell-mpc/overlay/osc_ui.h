@@ -1036,7 +1036,7 @@ public:
             bounds.y += kTabY;
             return bounds;
         }
-        return nativeDetailCell (field % n::kCells);
+        return nativeDetailCell (field);
     }
 
     static int rootLoadSlot (int osc) noexcept { return osc >= 1 && osc <= 3 ? osc - 1 : (osc == 4 ? 0 : -1); }
@@ -1126,9 +1126,8 @@ public:
             {
                 const auto& pi = info (target);
                 const int kind = nativeDetailKind (*item, pi);
-                state.fields[field] = { target, item->id, kind };
-                if (kind == n::Choice)
-                    state.fields[field + n::kCells] = { target, item->id, kind };
+                const int shown = kind == n::Number ? n::GridNumber : kind;   // the graph pages show a number field with the Uni dial
+                state.fields[field] = { target, item->id, shown };
                 state.labels[field] = label != nullptr ? label : pi.name;
             }
         };
@@ -1171,8 +1170,7 @@ public:
     {
         namespace n = nativeui::oscdetail;
         for (int field = 0; field < n::kBindings; ++field)
-            if ((field < n::kCells || field >= n::kNavFirst) && nativeDetailState_.fields[field].target >= 0
-                && nativeDetailRect (field).contains (x, y))
+            if (nativeDetailState_.fields[field].target >= 0 && nativeDetailRect (field).contains (x, y))
                 return field;
         return -1;
     }
@@ -1268,7 +1266,7 @@ public:
                 handle (ui::Change::request (cell.source), stack, v);
             return true;
         }
-        auto* item = nativeDetailItems_[field % n::kCells];
+        auto* item = field < n::kCells ? nativeDetailItems_[field] : nullptr;
         if (! item)
             return false;
         const auto& pi = info (cell.target);
@@ -1319,16 +1317,7 @@ public:
         switch (cell.kind)
         {
             case n::Choice:
-            {
-                if (field < n::kCells || value < 0.2f)
-                    return false;
-                const int length = std::max (1, static_cast<int> (pi.numChoices));
-                const int index = static_cast<int> (std::lround (old - pi.min));
-                const int delta = value < 0.65f ? -1 : 1;
-                plain = pi.min + (item->type == T::Choice ? (index + delta + length) % length
-                                                          : std::clamp (index + delta, 0, length - 1));
-                break;
-            }
+                return false;
             case n::RadioPitchMode:
                 plain = std::round (2.0f * value);
                 break;
@@ -1351,7 +1340,7 @@ public:
                 plain = static_cast<float> (newMask | (nextSnapNote ? 4096 : 0));
                 break;
             }
-            case n::Number:
+            case n::Number: case n::GridNumber:
             {
                 const auto& range = item->cell;
                 plain = static_cast<float> (range.min + std::round ((plain - range.min) / range.step) * range.step);
@@ -2218,7 +2207,6 @@ private:
             }
         }
         spec_.relayoutNow();
-        specVisible_ = true;
     }
     bool condHolds (oscspec::Cond c, const IInstanceView& v) const
     {
@@ -3911,7 +3899,7 @@ private:
     oscspec::OscSpecPage spec_;
     ui::Rect loadRect_;
     ui::Rect marksRect_;
-    bool loadShown_ = false, specVisible_ = false;
+    bool loadShown_ = false;
     bool multiFrame_ = false;
     struct SetupContext
     {

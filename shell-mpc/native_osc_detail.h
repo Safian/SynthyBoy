@@ -13,7 +13,7 @@ namespace synthyboy_mpc::nativeui::oscdetail
 enum Frame { Hidden, Root, RootSmall, Setup, Graph, GraphWithLoad, LastFrame = GraphWithLoad };
 enum Kind { Empty, Uni, Bi, Toggle, Number, Choice, Action, Semitone, Snap, Phase, SnapRoot, SnapScale,
             RadioCurve, RadioSliceMode, RadioScanRange, RadioSpawnPattern, RadioSlicePlay, RadioDensityMode, RadioLengthMode,
-            RadioSetup, RadioPitchMode, SnapHardware, LastKind = SnapHardware };
+            RadioSetup, RadioPitchMode, SnapHardware, GridNumber, LastKind = GridNumber };   // GridNumber: a Number field of a graph page; the skin shows it with the Uni dial
 constexpr std::string_view kMenuSuffixes[] { "gran.density_sync", "gran.length_sync", "gran.window_shape", "gran.y_axis",
     "morph.type", "sample.fade_edges", "spec.flt_table", {}, {}, "spec.y_axis",
     {}, "sample.loop_mode", {}, {}, {} };
@@ -23,9 +23,9 @@ static_assert (kMenus == kBaseMenus + kExtraMenus);
 constexpr int kColumns = 8, kRows = 4, kCells = kColumns * kRows;
 constexpr int kSetupHardwareSlot = 31;
 constexpr int kSetupSpreadPanelSlot = 17;   // Setup publishes the Voice Spread card gate in this grid slot.
-constexpr int kNavFirst = kCells * 2, kBack = kNavFirst + 1, kLoad = kBack + 1;   // kNavFirst: the removed MORE button (a field of the cell bank, no handle)
+constexpr int kBack = kCells, kLoad = kBack + 1;   // the fields after the grid cells: BACK and LOAD
 constexpr int kRootLoad = kLoad + 1, kRootLoads = 3, kBindings = kRootLoad + kRootLoads;
-// The handles: the view, the values, the kinds, the two navigation handles (back, load), the menus. The step fields (field kCells ..) and kNavFirst have no handle: they live in the cell bank only.
+// The handles: the view, the values, the kinds, the two navigation handles (back, load), the menus.
 constexpr int kView = 0, kValue = 1, kKind = kValue + kCells;
 constexpr int kNavigation = kKind + kCells, kMenusBase = kNavigation + 2, kHandles = kMenusBase + kBaseMenus;
 static_assert (kHandles == kOscDetailHandles && kOscRootLoad + kRootLoads == kOscRootLoadView);
@@ -41,6 +41,7 @@ constexpr int kind (int code) noexcept
 {
     if (code == Semitone || code == Phase) return Number;
     if (code == Snap || code == SnapHardware) return Toggle;
+    if (code == GridNumber) return Uni;
     if (code == SnapRoot || code == SnapScale) return Choice;
     // The kinds sent to the skin use the Choice gate and the vacant menu gates.
     if (code == RadioCurve || code == RadioSetup || code == RadioPitchMode) return Choice;

@@ -1511,6 +1511,22 @@ int main()
         checkRadio (n::slot (0, 2), n::RadioScanRange, "osc1.sample.scan_range", 1.0f, 3.0f);
         update();
         checkRadio (n::slot (4, 1), n::RadioSlicePlay, "osc1.sample.slice_play", 1.0f, 1.0f);
+        const auto checkField = [&] (int field, int kind, const char* key, const char* what)
+        {
+            check (inst.detail.fields[field].target == synthyboy::findParamIndex (synthyboy::hashKey (key)) && inst.detail.fields[field].kind == kind, what);
+        };
+        inst.set ("osc1.sample.slice_mode", 2.0f);
+        update();
+        checkField (n::slot (1, 1), n::Bi, "osc1.sample.slice", "the manual slice select is a bipolar dial in the tile after MODE");
+        inst.set ("osc1.type", static_cast<float> (synthyboy::kOscTypeSpectral));
+        stack.openDetail (oscspec::kSpecScan);
+        update();
+        checkField (n::slot (1, 1), n::Toggle, "osc1.spec.scan_keytrack", "Spectral SCAN publishes KEY TRACK as a switch");
+        inst.set ("osc1.type", static_cast<float> (synthyboy::kOscTypeMultisample));
+        stack.openDetail (OscUi::kPageEnvelope);
+        update();
+        checkField (n::slot (6, 1), n::Toggle, "osc1.multi.override", "the Multisample envelope page publishes OVERRIDE as a switch");
+        inst.set ("osc1.type", static_cast<float> (synthyboy::kOscTypeSample));
 
         inst.set ("osc1.type", static_cast<float> (synthyboy::kOscTypeWavetable));
         inst.set ("osc1.remap.on", 0.0f);
