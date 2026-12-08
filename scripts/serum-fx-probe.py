@@ -7,6 +7,10 @@
 Inspect Serum 2 FX racks and import reports across the factory holdout manifest,
 generate stage-by-stage or isolated-FX modified .SerumPreset files, and score
 identical-input stage replays against reference captures.
+
+Machine paths come from the environment: SERUM_ROOT (content root of the reference instrument), SERUM_REFERENCE_RUNNER (its note-list
+runner), SERUM_FX_WORK_DIR (the evidence directory with item3-<case>/ and baseline-imports/<case>/). Further subcommands: rescore (import,
+render and score probe presets against DIR/ref), replay-slots (replay a case's pre-FX capture through imported slots), dump-mod, dump-key.
 """
 
 import argparse
@@ -22,12 +26,10 @@ from pathlib import Path
 import numpy as np
 from scipy.io import wavfile
 
-SERUM_ROOT_DEFAULT = Path("/Library/Audio/Presets/Xfer Records/Serum 2 Presets")
+SERUM_ROOT_DEFAULT = Path(os.environ.get("SERUM_ROOT", "Serum2Presets"))
 IMPORTER_DEFAULT = Path("build-dev/tools/serum-import/synthyboy_serum_import")
-RUNNER_DEFAULT = Path(
-    "/Users/szabi/Documents/Projects/Safian/.hw-local/branch-archive/"
-    "2026-11-21-xl-accepted/hullamgeneralas_funkcio_vizsgalat-build/tools/serum-reference/synthyboy_serum_reference"
-)
+RUNNER_DEFAULT = Path(os.environ.get("SERUM_REFERENCE_RUNNER", "synthyboy_serum_reference"))
+WORK_DIR_DEFAULT = Path(os.environ.get("SERUM_FX_WORK_DIR", "serum-fx-stages"))
 FACTORY_NOTES = "48:64:0.1:0.5,60:96:0.7:0.65,64:84:0.7:0.65,67:112:1.2:0.45,72:76:1.9:0.3"
 
 
@@ -942,7 +944,7 @@ def main():
     p_rs.set_defaults(func=cmd_reverb_stats)
 
     p_sr = sub.add_parser("score-rack", help="Replay and score all captured stages for cases")
-    p_sr.add_argument("--work-dir", type=Path, default=Path("/Users/szabi/Documents/Projects/Safian/.hw-local/preset-ab/serum-fx-stages"))
+    p_sr.add_argument("--work-dir", type=Path, default=WORK_DIR_DEFAULT)
     p_sr.add_argument("--cases", default="pad,keys,bass,bell,chord,pluck,lead,brass")
     p_sr.add_argument("--replay", type=Path, default=Path("build-dev/tools/preset-render/synthyboy_fx_replay"))
     p_sr.add_argument("--bpm", type=float, default=120.0)
@@ -963,7 +965,7 @@ def main():
     p_rp = sub.add_parser("replay-slots", help="Replay a case prefx capture through imported slots and score against DIR/ref captures")
     p_rp.add_argument("dir", type=Path)
     p_rp.add_argument("specs", nargs="+", help="name:case:slot")
-    p_rp.add_argument("--work-dir", type=Path, default=Path("/Users/szabi/Documents/Projects/Safian/.hw-local/preset-ab/serum-fx-stages"))
+    p_rp.add_argument("--work-dir", type=Path, default=WORK_DIR_DEFAULT)
     p_rp.add_argument("--replay", type=Path, default=Path("build-dev/tools/preset-render/synthyboy_fx_replay"))
     p_rp.add_argument("--bpm", type=float, default=120.0)
     p_rp.set_defaults(func=cmd_replay_slots)
