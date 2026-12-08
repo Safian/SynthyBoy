@@ -11,8 +11,9 @@ namespace synthyboy::synth::classicwt
 enum class Opening : uint8_t { unknown, detached, legato, tail, legatoThenTail, doubleLegato, polyOverlap };
 
 // FXHyperD and active Random/Free LFOs draw from Serum's shared PRNG during preset init,
-// shifting the start cursor used by Osc0 RandomPhase before Note 0 arrives.
-enum class PrngProfile : uint8_t { standard = 0, hyperFree = 1, hyperRandomSh = 2, hyperFreePolyOverlap = 3, hyperRandomShPolyOverlap = 4 };
+// shifting the start cursor used by Osc0/Osc1 RandomPhase before Note 0 arrives.
+// Other FX unit types (Chorus, EQ, Delay, Conv, Reverb, Filter, Comp, Dist, Flanger, Bode, Utils) advance the cursor by 0.
+enum class PrngProfile : uint8_t { standard = 0, hyperFree = 1, hyperRandomSh = 2, hyperFreePolyOverlap = 3, hyperRandomShPolyOverlap = 4, hyperFreePolyHeld = 5 };
 
 struct OpeningState
 {
@@ -285,13 +286,23 @@ inline const uint16_t* openingDraws (Opening opening, int osc, uint32_t serial) 
     return index < kReopenedNotes ? kReopened[history][osc][index] : nullptr;
 }
 
-// Measured rank-ordered Q0.16 turns for presets whose init-time FXHyperD (+ RandomSH LFO) shifts the PRNG offset on Osc0 (U <= 3).
-inline constexpr uint16_t kHyperFreeU1[5] = {
-    25867, 25930, 48477, 54052, 39878, // FXHyperD present, U=1 (serial 0..4: 0.3947, 0.3957, 0.7397, 0.8248, 0.6085)
+// Measured rank-ordered Q0.16 turns for presets with 1 init-time FXHyperD instance (rank 0 shared across U=1 and U=2).
+inline constexpr uint16_t kHyperFreeU2[5][2] = {
+    { 25867, 27824 }, // serial 0 detached: rank0=0.3947, rank1=0.4246
+    { 25930, 25838 }, // serial 1 detached: rank0=0.3957, rank1=0.3943
+    { 48477,  3373 }, // serial 2 detached: rank0=0.7397, rank1=0.0515
+    { 54052, 50311 }, // serial 3 detached: rank0=0.8248, rank1=0.7677
+    { 39878, 30831 }, // serial 4 detached: rank0=0.6085, rank1=0.4704
+};
+inline constexpr uint16_t kHyperFreeU2Held[4][2] = {
+    {  3222, 44482 }, // serial 1 held poly-overlap: rank0=0.0492, rank1=0.6787
+    { 24412, 30279 }, // serial 2 held poly-overlap: rank0=0.3725, rank1=0.4620
+    { 58178, 25792 }, // serial 3 held poly-overlap: rank0=0.8877, rank1=0.3936
+    { 39878, 30831 }, // serial 4 after overlap:    rank0=0.6085, rank1=0.4704
 };
 inline constexpr uint16_t kHyperFree0[2][3] = {
-    { 38666, 60581, 25854 }, // serial 0: R=0.5900, C=0.9244, L=0.3945 (U=1/2/3 prefix)
-    { 27335, 20900, 36923 }, // serial 1: R=0.4171, C=0.3189, L=0.5634
+    { 38666, 60581, 25854 }, // serial 0 (U=3): R=0.5900, C=0.9244, L=0.3945
+    { 27335, 20900, 36923 }, // serial 1 (U=3): R=0.4171, C=0.3189, L=0.5634
 };
 inline constexpr uint16_t kHyperFree1[2][7] = {
     { 38673, 40501, 12911,  6337, 14326, 45187, 33744 }, // serial 0: R3=0.5901, L2=0.6180, R1=0.1970, C=0.0967, L1=0.2186, R2=0.6895, L3=0.5149
@@ -316,16 +327,17 @@ inline constexpr uint16_t kHyperRandomSh0Poly[4][3] = {
 
 inline const uint16_t* hyperOpeningDraws (PrngProfile profile, int osc, uint32_t serial, int unison) noexcept
 {
-    if ((profile == PrngProfile::hyperFree || profile == PrngProfile::hyperFreePolyOverlap))
+    if (profile == PrngProfile::hyperFree || profile == PrngProfile::hyperFreePolyOverlap || profile == PrngProfile::hyperFreePolyHeld)
     {
-        if (unison == 1 && (osc == 0 || osc == 1) && serial < 5)
-            return &kHyperFreeU1[serial];
+        const bool held = (profile == PrngProfile::hyperFreePolyHeld) && serial >= 1 && serial < 5;
+        if ((unison == 1 && (osc == 0 || osc == 1) && serial < 5) || (unison == 2 && osc == 0 && serial < 5))
+            return held ? kHyperFreeU2Held[serial - 1] : kHyperFreeU2[serial];
         if (serial < 2)
         {
-            if (osc == 0 && (unison == 2 || unison == 3))
+            if (osc == 0 && unison == 3)
                 return kHyperFree0[serial];
             if (osc == 1 && unison == 7)
-                return (profile == PrngProfile::hyperFreePolyOverlap && serial == 1) ? kHyperFree1Poly1 : kHyperFree1[serial];
+                return ((profile == PrngProfile::hyperFreePolyOverlap || held) && serial == 1) ? kHyperFree1Poly1 : kHyperFree1[serial];
         }
     }
     if ((profile == PrngProfile::hyperRandomSh || profile == PrngProfile::hyperRandomShPolyOverlap) && osc == 0 && serial < 5 && unison <= 3)

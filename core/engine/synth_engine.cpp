@@ -1750,6 +1750,7 @@ void SynthEngine::startNote (const Pressed& n, bool fromRecall, const Voice* rel
             chosen->oscPhases (o, stolenPhase[o]);
     ns.classicOpening = classicOpening.start (ns.serial, mono, havePrev, fromRecall);
     ns.classicPrngProfile = !classicMode ? classicwt::PrngProfile::standard
+        : (classicPrngProfile == 1 && !mono && prevHeld && ns.serial >= 1 && ns.serial < 5) ? classicwt::PrngProfile::hyperFreePolyHeld
         : (classicPrngProfile == 1 && !mono && havePrev && ns.serial == 1) ? classicwt::PrngProfile::hyperFreePolyOverlap
         : (classicPrngProfile == 2 && !mono && (havePrev || classicOpening.sequence == classicwt::Opening::polyOverlap) && ns.serial >= 1 && ns.serial < 5)
             ? classicwt::PrngProfile::hyperRandomShPolyOverlap
@@ -3194,6 +3195,8 @@ void SynthEngine::process (const Event* events, int numEvents, float* left, floa
                                && noteTuning.mtsConnected();
     if (blockDirty)
     {
+        // Only FXHyperD (among all FX unit types, regardless of enable state or voice count) advances Serum's shared init PRNG cursor;
+        // Chorus, Delay, Conv, Reverb, EQ, Filter, Comp, Dist, Flanger, Bode, and Utils advance by 0.
         bool hasHyper = false;
         if (base[static_cast<size_t> (pi.classicMatrixTransfer)] >= 0.5f)
             for (int slot = 0; slot < kNumFxInstances; ++slot)
