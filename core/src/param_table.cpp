@@ -1062,6 +1062,8 @@ constexpr ParamInfo kRaw[] = {
     whole ("clip.count", "Key Clip Notes", "Clip Player", 0.0f, 16.0f, 0.0f, Unit::none, kAuto),
     SB_CLIP_NOTE (1), SB_CLIP_NOTE (2), SB_CLIP_NOTE (3), SB_CLIP_NOTE (4), SB_CLIP_NOTE (5), SB_CLIP_NOTE (6), SB_CLIP_NOTE (7), SB_CLIP_NOTE (8),
     SB_CLIP_NOTE (9), SB_CLIP_NOTE (10), SB_CLIP_NOTE (11), SB_CLIP_NOTE (12), SB_CLIP_NOTE (13), SB_CLIP_NOTE (14), SB_CLIP_NOTE (15), SB_CLIP_NOTE (16),
+    cont ("clip.quantize", "Key Clip Launch Quantize", "Clip Player", 0.0f, 4.0f, 0.0f, Unit::none, kAuto),
+    cont ("clip.quantize_phase", "Key Clip Launch Grid Phase", "Clip Player", 0.0f, 1000.0f, 0.0f, Unit::ms, kAuto),
 };
 
 constexpr size_t kCount = sizeof (kRaw) / sizeof (kRaw[0]);

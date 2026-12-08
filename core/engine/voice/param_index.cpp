@@ -90,7 +90,7 @@ ParamIndex build()
     p.filterRouting = find ("filter.routing");
     p.filterLinearBlend = find ("filter.linear_blend");
     p.classicMatrixTransfer = find ("matrix.classic_transfer");
-    p.clip = { find ("clip.on"), find ("clip.root"), find ("clip.count"), {}, {} };
+    p.clip = { find ("clip.on"), find ("clip.root"), find ("clip.count"), find ("clip.quantize"), find ("clip.quantize_phase"), {}, {} };
     for (int n = 1; n <= 16; ++n)
     {
         p.clip.note[n - 1] = find ("clip.n%d.note", n);

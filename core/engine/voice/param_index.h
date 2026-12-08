@@ -71,7 +71,7 @@ struct VoiceCtlIdx
 /** The key clip player: a note on plays the notes of one clip, transposed to the key. */
 struct ClipIdx
 {
-    int on, root, count;
+    int on, root, count, quantize, quantizePhase;
     int note[16], velocity[16];
 };
 

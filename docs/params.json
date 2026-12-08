@@ -1,4 +1,4 @@
-{"format":"synthyboy-params","version":1,"stateVersion":6,"count":2828,
+{"format":"synthyboy-params","version":1,"stateVersion":6,"count":2830,
 "modSources":[
   {"choice":1,"key":"env1","name":"Env 1","bipolar":false},
   {"choice":2,"key":"env2","name":"Env 2","bipolar":false},
@@ -4199,5 +4199,7 @@
   {"key":"clip.n15.note","id":836201004,"name":"Key Clip Note 15","group":"Clip Player","min":0,"max":127,"default":60,"scale":"linear","skew":1,"interval":1,"decimals":0,"unit":"none","flags":["automatable"],"modulatable":0,"supported":true},
   {"key":"clip.n15.velocity","id":1738426903,"name":"Key Clip Velocity 15","group":"Clip Player","min":1,"max":127,"default":100,"scale":"linear","skew":1,"interval":1,"decimals":0,"unit":"none","flags":["automatable"],"modulatable":0,"supported":true},
   {"key":"clip.n16.note","id":864830155,"name":"Key Clip Note 16","group":"Clip Player","min":0,"max":127,"default":60,"scale":"linear","skew":1,"interval":1,"decimals":0,"unit":"none","flags":["automatable"],"modulatable":0,"supported":true},
-  {"key":"clip.n16.velocity","id":1541913398,"name":"Key Clip Velocity 16","group":"Clip Player","min":1,"max":127,"default":100,"scale":"linear","skew":1,"interval":1,"decimals":0,"unit":"none","flags":["automatable"],"modulatable":0,"supported":true}
+  {"key":"clip.n16.velocity","id":1541913398,"name":"Key Clip Velocity 16","group":"Clip Player","min":1,"max":127,"default":100,"scale":"linear","skew":1,"interval":1,"decimals":0,"unit":"none","flags":["automatable"],"modulatable":0,"supported":true},
+  {"key":"clip.quantize","id":3309334031,"name":"Key Clip Launch Quantize","group":"Clip Player","min":0,"max":4,"default":0,"scale":"linear","skew":1,"interval":0,"decimals":1,"unit":"none","flags":["automatable"],"modulatable":0,"supported":true},
+  {"key":"clip.quantize_phase","id":2225787723,"name":"Key Clip Launch Grid Phase","group":"Clip Player","min":0,"max":1000,"default":0,"scale":"linear","skew":1,"interval":0,"decimals":1,"unit":"ms","flags":["automatable"],"modulatable":0,"supported":true}
 ]}

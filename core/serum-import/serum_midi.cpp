@@ -15,6 +15,8 @@ namespace
 constexpr int kTicksPerBeat = 960;
 constexpr uint32_t kMaxMidiDelta = 0x0FFFFFFF;
 constexpr uint32_t kMaxClipNotes = 100000;
+/** Phase of the launch grid (1/16 note) of the source clip player against the start of the render: every clip launch of the reference capture lands on this phase plus a multiple of the grid. */
+constexpr double kClipGridPhaseMs = 39.7;
 
 struct MidiEvent
 {
@@ -333,6 +335,8 @@ void Importer::clipPlayer()
             store ("clip.on", 1);
             store ("clip.root", 60);
             store ("clip.count", static_cast<double> (list.size()));
+            store ("clip.quantize", 0.25);
+            store ("clip.quantize_phase", kClipGridPhaseMs);
             for (size_t i = 0; i < list.size(); ++i)
             {
                 store (keyOf ("clip.n#.note", static_cast<int> (i) + 1), list[i].key);

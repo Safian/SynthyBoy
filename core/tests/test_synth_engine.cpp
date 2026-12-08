@@ -1474,6 +1474,38 @@ TEST (key_clip_player_follows_the_last_key_and_returns_to_the_held_one)
     // after the last key is up nothing keeps sounding
     CHECK (rmsOf (played.l, 62000, 67000) < 1.0e-3);
 }
+TEST (key_clip_player_launches_on_the_next_point_of_the_quantise_grid)
+{
+    // a 1/16 grid at 120 BPM (6000 samples) with the phase 39.7 ms (1905.6 samples): a key at 0.1 s launches at sample 7906, a key at 0.5 s at sample 25906
+    auto clip = make();
+    setClip (*clip, 48, { 60, 64 });
+    set (*clip, "clip.quantize", 0.25f);
+    set (*clip, "clip.quantize_phase", 39.7f);
+    const auto played = renderKeys (*clip, { { 0.1, 48, true }, { 0.3, 48, false }, { 0.5, 48, true }, { 0.7, 48, false } }, 0.9);
+    auto plain = make();
+    const auto expected = renderKeys (*plain, { { 7906.5 / 48000.0, 60, true }, { 7906.5 / 48000.0, 64, true }, { 0.3, 60, false }, { 0.3, 64, false },
+                                                { 25906.5 / 48000.0, 60, true }, { 25906.5 / 48000.0, 64, true }, { 0.7, 60, false }, { 0.7, 64, false } }, 0.9);
+    CHECK (rmsOf (expected.l, 8000, 14000) > 0.001);
+    CHECK (rmsOf (played.l, 4800, 7900) < 1.0e-7);
+    // the launch starts the note at its own sample: the first 200 samples differ in the attack of a note that starts inside a control period, the body is equal
+    for (size_t i = 8200; i < 14000; i += 53)
+        CHECK_NEAR (played.l[i], expected.l[i], 1.0e-5);
+    for (size_t i = 26200; i < 32000; i += 53)
+        CHECK_NEAR (played.l[i], expected.l[i], 1.0e-5);
+    CHECK (std::fabs (rmsOf (played.l, 7906, 8106) - rmsOf (expected.l, 7906, 8106)) < 0.2 * rmsOf (expected.l, 7906, 8106));
+    // a key released before its launch point never sounds
+    auto early = make();
+    setClip (*early, 48, { 60, 64 });
+    set (*early, "clip.quantize", 0.25f);
+    set (*early, "clip.quantize_phase", 39.7f);
+    const auto none = renderKeys (*early, { { 0.1, 48, true }, { 0.13, 48, false } }, 0.5);
+    CHECK (rmsOf (none.l, 0, 24000) < 1.0e-7);
+    // quantise 0 (the native default) starts at once
+    auto direct = make();
+    setClip (*direct, 48, { 60, 64 });
+    const auto at = renderKeys (*direct, { { 0.1, 48, true }, { 0.3, 48, false } }, 0.5);
+    CHECK (rmsOf (at.l, 4800, 7900) > 0.001);
+}
 
 namespace
 {

@@ -2361,6 +2361,8 @@ TEST (serum_clip_player_imports_the_selected_static_clip_as_key_clip_notes)
     CHECK_EQ (norm (r, "clip.on"), 1.0f);
     CHECK_EQ (norm (r, "clip.root"), 60.0f);
     CHECK_EQ (norm (r, "clip.count"), 3.0f);
+    CHECK_EQ (norm (r, "clip.quantize"), 0.25f);
+    CHECK_NEAR (norm (r, "clip.quantize_phase"), 39.7f, 1.0e-4f);
     CHECK_EQ (norm (r, "clip.n1.note"), 52.0f);
     CHECK_EQ (norm (r, "clip.n2.note"), 59.0f);
     CHECK_EQ (norm (r, "clip.n3.note"), 64.0f);
