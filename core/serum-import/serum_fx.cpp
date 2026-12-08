@@ -32,14 +32,15 @@ constexpr double kSerumEqFreq1 = 209.6, kSerumEqFreq2 = 2040.7, kSerumEqReso = 6
 constexpr double kSerumLimitRatio = 1.0e5; // a Serum compressor RATIO from here on is the LIMIT detent (the file stores 1,000,000)
 
 // Threshold shift (dB) of the finite-ratio single-band compressor on top of the limiter ceiling of the table (`convert` of kParamThresh): the source reduces a sustained saw by (1 - 1 / ratio) of an
-// amount that depends on the knob only and is smaller than the peak compressor of the engine reduces at the table value; measured at ratio 8 over the knob 0.3 .. 0.9 (m-430), zero where the knob
-// gives no reduction and above 0.85, where the engine's reduction saturates.
+// amount that depends on the knob only and is smaller than the peak compressor of the engine reduces at the table value; measured at ratio 8 over the knob 0.3 .. 1.0 on the steady level of the held
+// note (m-430, m-435): the shift grows to 4.8 dB at knob 0.85 and stays there up to 0.99; the knob 1.0 (threshold -120 dB) needs 15.6 dB because the source stops reducing near -97 dB.
 double singleBandThresholdShiftDb (double knob)
 {
-    static const double kKnob[] = { 0.30, 0.35, 0.40, 0.45, 0.50, 0.55, 0.60, 0.65, 0.70, 0.75, 0.80, 0.85 };
-    static const double kShift[] = { 0.0, 1.0, 1.65, 2.05, 2.47, 3.03, 3.5, 3.85, 4.0, 3.6, 1.4, 0.0 };
+    static const double kKnob[] = { 0.30, 0.35, 0.40, 0.45, 0.50, 0.55, 0.60, 0.65, 0.70, 0.75, 0.775, 0.80, 0.825, 0.85, 0.875, 0.90, 0.925, 0.95, 0.99, 1.0 };
+    static const double kShift[] = { 0.21, 1.09, 1.57, 1.87, 2.23, 2.69, 3.21, 3.77, 4.17, 4.47, 4.58, 4.67, 4.72, 4.78, 4.81, 4.83, 4.85, 4.84, 4.85, 15.6 };
     constexpr int n = static_cast<int> (sizeof kKnob / sizeof kKnob[0]);
-    if (knob <= kKnob[0] || knob >= kKnob[n - 1]) return 0.0;
+    if (knob <= kKnob[0]) return 0.0;
+    if (knob >= kKnob[n - 1]) return kShift[n - 1];
     int i = 0;
     while (i + 2 < n && knob > kKnob[i + 1]) ++i;
     return kShift[i] + (kShift[i + 1] - kShift[i]) * (knob - kKnob[i]) / (kKnob[i + 1] - kKnob[i]);
