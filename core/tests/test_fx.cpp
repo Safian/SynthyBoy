@@ -3372,6 +3372,72 @@ TEST (fx_imported_chorus_taps_follow_the_measured_source_sweep)
     }
 }
 
+// Imported Chorus clamps depth above knob 26.0 (p.depth <= 0.8125 -> 61.75 ms max extent, equal on L and R),
+// follows classicRate = rate * (0.308 + 0.0166 * depthMs + 4.4 * delay2), and leaves native Chorus untouched.
+TEST (fx_imported_chorus_depth_clamp_and_rate_law)
+{
+    auto renderImpulse = [] (bool classic, float depthPct, float delay2Ms, float rateHz) {
+        synth::Chorus ch;
+        ch.prepare (kSr);
+        synth::Chorus::Params p;
+        p.classic = classic;
+        p.mix = 1.0f;
+        p.rate = rateHz;
+        p.depth = depthPct * 0.01f;
+        p.feedback = 0.0f;
+        p.delay1 = classic ? (0.95f * 5.0f + 1.0f) * 0.001f : 0.005f;
+        p.delay2 = classic ? (0.95f * delay2Ms + 1.0f) * 0.001f : delay2Ms * 0.001f;
+        p.voices = 1;
+        p.cutoff = 6000.0f;
+        p.spread = 1.0f;
+        ch.set (p);
+        ch.setPhase (0.0f);
+        const int n = static_cast<int> (kSr * 2.2);
+        std::vector<float> l (n, 0.0f), r (n, 0.0f);
+        // Click at t = 0.05s, 0.55s, 1.05s, 1.55s
+        for (int k = 0; k < 4; ++k)
+        {
+            const size_t at = static_cast<size_t> (kSr * (0.05 + 0.5 * k));
+            l[at] = r[at] = 1.0f;
+        }
+        for (int pos = 0; pos < n; pos += 128)
+            ch.process (l.data() + pos, r.data() + pos, std::min (128, n - pos));
+        return std::pair<std::vector<float>, std::vector<float>> (std::move (l), std::move (r));
+    };
+
+    // Depth 81.25% (knob 26.0) and 100.0% (knob 32.0) produce identical classic output, whereas native Chorus differs.
+    const auto [c26L, c26R] = renderImpulse (true, 81.25f, 12.0f, 0.5f);
+    const auto [c32L, c32R] = renderImpulse (true, 100.0f, 12.0f, 0.5f);
+    double maxDiffClassic = 0.0;
+    for (size_t i = 0; i < c26L.size(); ++i)
+        maxDiffClassic = std::max (maxDiffClassic, static_cast<double> (std::max (std::abs (c26L[i] - c32L[i]), std::abs (c26R[i] - c32R[i]))));
+    CHECK (maxDiffClassic < 1e-6);
+
+    const auto [n81L, n81R] = renderImpulse (false, 81.25f, 12.0f, 0.5f);
+    const auto [n100L, n100R] = renderImpulse (false, 100.0f, 12.0f, 0.5f);
+    double maxDiffNative = 0.0;
+    for (size_t i = 0; i < n81L.size(); ++i)
+        maxDiffNative = std::max (maxDiffNative, static_cast<double> (std::abs (n81L[i] - n100L[i])));
+    CHECK (maxDiffNative > 0.05);
+
+    // Rate law across delay2 = 2 ms vs 20 ms at d = 12 (37.5%): L and R tap 1 peaks reflect higher classicRate at delay2 = 20 ms.
+    const auto firstPeakMs = [] (const std::vector<float>& buf, double tClickSec) {
+        const int base = static_cast<int> (kSr * tClickSec);
+        int best = 100;
+        float bestAmp = 0.0f;
+        for (int j = static_cast<int> (0.002 * kSr); j < static_cast<int> (0.038 * kSr); ++j)
+            if (std::abs (buf[static_cast<size_t> (base + j)]) > bestAmp) { bestAmp = std::abs (buf[static_cast<size_t> (base + j)]); best = j; }
+        return 1000.0 * best / kSr;
+    };
+    const auto [d2L, d2R] = renderImpulse (true, 37.5f, 2.0f, 0.5f);
+    const auto [d20L, d20R] = renderImpulse (true, 37.5f, 20.0f, 0.5f);
+    const double shift2 = firstPeakMs (d2L, 0.55) - firstPeakMs (d2L, 0.05);
+    const double shift20 = firstPeakMs (d20L, 0.55) - firstPeakMs (d20L, 0.05);
+    CHECK (shift20 > shift2 + 1.0);
+    // Equal L and R extent: at t=0.05s vs t=0.55s, R sweep is symmetric within classic quadrature (~14 ms move over 0.5s).
+    CHECK (firstPeakMs (d2R, 0.55) < firstPeakMs (d2R, 0.05));
+}
+
 TEST (fx_classic_hyper_preserves_stereo_and_dimension_taps)
 {
     synth::ClassicHyper ch;
