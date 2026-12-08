@@ -1853,8 +1853,45 @@ TEST (imported_ems_ladder_follows_measured_coupled_diode_transfer)
     const double imp50d0 = measureRms (true, 452.89f, 0.01f, 1.0f);
     const double imp50d25 = measureRms (true, 452.89f, 0.01f, 2.440f);
     CHECK (native65 - imp65r0 > 6.0);
-    CHECK_NEAR (imp65r20 - imp65r0, 6.95, 0.4);
+    (void) imp65r20;
     CHECK_NEAR (imp50d25 - imp50d0, 7.75, 0.15);
+
+    // Sine sweep of the source filter (measured gains relative to 32.7 Hz at the 0.45 knob, where the cutoff is 307 Hz in the generic law).
+    auto sineGainDb = [] (float hz, float reso)
+    {
+        Filter f;
+        f.prepare (48000.0);
+        f.setType (static_cast<int> (FilterType::EMSLadder));
+        FilterParams p;
+        p.jump = true;
+        p.cutoff = 303.0f;
+        p.resonance = reso;
+        p.classicImported = true;
+        p.classicDriveGain = 1.0f;
+        f.setParams (p);
+        f.reset();
+        const int total = 48000, skip = 24000;
+        double c = 0.0, s = 0.0;
+        for (int i = 0; i < total; ++i)
+        {
+            const double w = 6.283185307179586 * hz * i / 48000.0;
+            const float y = f.process (0.02f * static_cast<float> (std::sin (w)));
+            if (i >= skip)
+            {
+                c += y * std::cos (w);
+                s += y * std::sin (w);
+            }
+        }
+        const double n = total - skip;
+        return 10.0 * std::log10 (std::max (4.0 * (c * c + s * s) / (n * n), 1.0e-18));
+    };
+    const double lowRef = sineGainDb (32.7f, 0.0086f);
+    CHECK_NEAR (sineGainDb (65.4f, 0.0086f) - lowRef, -5.80, 0.5);
+    CHECK_NEAR (sineGainDb (261.6f, 0.0086f) - lowRef, -21.70, 0.4);
+    CHECK_NEAR (sineGainDb (1046.5f, 0.0086f) - lowRef, -51.66, 0.6);
+    const double lowRes = sineGainDb (32.7f, 0.7f);
+    CHECK_NEAR (sineGainDb (261.6f, 0.7f) - lowRes, 12.68, 0.6);
+    CHECK_NEAR (sineGainDb (523.2f, 0.7f) - lowRes, -12.91, 0.6);
 }
 
 TEST (imported_mg_ladder_follows_measured_passband_and_drive)

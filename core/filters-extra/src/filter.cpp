@@ -2147,7 +2147,7 @@ float FilterImpl::processInternal (float in, float cutoff, float res, float g, c
         if (params_.classicImported)
         {
             static constexpr float kEmsPoles[4] = { 0.07016f, 1.04656f, 2.89665f, 4.74896f };
-            const float effCutoff = std::clamp (0.8085f * cutoff * std::pow (cutoff * (1.0f / 452.893f), 0.0124f), 2.0f, srFloat * 0.49f);
+            const float effCutoff = std::clamp (0.7075f * cutoff * std::pow (cutoff * (1.0f / 452.893f), 0.0124f), 2.0f, srFloat * 0.49f);
             const float maxPoleHz = srFloat * 0.49f;
             float G[4];
             float S[4];
