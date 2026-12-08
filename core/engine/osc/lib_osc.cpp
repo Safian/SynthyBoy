@@ -653,7 +653,7 @@ void LibOsc::update (const OscTick& t, const LibParams& p, const ContentSet* con
                 }
                 else
                 {
-                    const bool inner = (!odd) ? (u == U / 2 - 1 || u == U / 2) : (u == (U - 1) / 2 - 1 || u == (U - 1) / 2 + 1);
+                    const bool inner = (!odd) && (u == U / 2 - 1 || u == U / 2);
                     amp = gBase * (inner ? centreG : outerG) * total;
                     const bool leftLane = u < (U / 2);
                     wl = leftLane ? sa : sb;
@@ -726,6 +726,7 @@ void LibOsc::update (const OscTick& t, const LibParams& p, const ContentSet* con
         static const float kFadeMs[9] = { 0.0f, 1.0f, 2.0f, 4.0f, 8.0f, 16.0f, 32.0f, 64.0f, 128.0f };
         sparams.edgeFadeMs = kFadeMs[std::clamp (static_cast<int> (v[lk_sFadeEdges] + 0.5f), 0, 8)];
         sparams.quality = static_cast<sampleosc::QualityTier> (std::clamp (lp.quality, 0, 2));
+        sparams.classicPingPongXfade = tick.law == 1;
         sparams.level = 1.0f;
         sparams.pan = 0.0f;
     }
@@ -774,6 +775,7 @@ void LibOsc::update (const OscTick& t, const LibParams& p, const ContentSet* con
         g.randOffset = clamp01 (v[lk_gRandOffset] * 0.01f);
         g.randDir = clamp01 (v[lk_gRandDir] * 0.01f);
         g.reverseGrains = v[lk_gReverseGrains] >= 0.5f;
+        g.classicOverlapNorm = tick.law == 1;
         g.randPitch = v[lk_gRandPitch];
         g.randLength = clamp01 (v[lk_gRandLength] * 0.01f);
         g.randPan = clamp01 (v[lk_gRandPan] * 0.01f);
@@ -1212,14 +1214,23 @@ void LibOsc::renderType (int type, int t0, int n, float* L, float* R, const floa
         }
  rm = rateBuf;
     }
-    // the Quantize level count depends on the warp amount only, so it is made once per call (the same exp2 of the same float as the per sample call it replaces)
+    // precompute per-block constants for Quantize and Granular 1-pole LPF/HPF warps.
     float quantizeLevels[2] = { 0.0f, 0.0f };
+    float granFilterG[2] = { 0.0f, 0.0f };
     for (int s = 0; s < 2; ++s)
-        if (tick.warp[s] == kWarpQuantize)
-        {
-            const float a = tick.warpAmount[s];
+    {
+        const int w = tick.warp[s];
+        const float a = tick.warpAmount[s];
+        if (w == kWarpQuantize)
             quantizeLevels[s] = std::exp2 (1.0f + 14.0f * (1.0f - a) * (1.0f - a) * (1.0f - a));
+        else if (type == kOscTypeGranular && (w == kWarpFilterLpf || w == kWarpFilterHpf))
+        {
+            // Measured Granular kFilterLPF / kFilterHPF: fixed-Hz 1-pole filter (~45.6 / 42.0 * 2^(10*a)).
+            const float fc = (w == kWarpFilterLpf ? 45.6f : 42.0f) * std::exp2 (10.0f * clamp01 (a));
+            const float x = std::min (6.2831853f * fc / static_cast<float> (std::max (8000.0, sr)), 8.0f);
+            granFilterG[s] = x / (1.0f + x);
         }
+    }
     const bool libWarpAa = (aa::off () & aa::kLibWarp) == 0;
     auto postWarp = [&] (float y, int k, int u, int ch, bool applyPointwise) noexcept
     {
@@ -1240,6 +1251,12 @@ void LibOsc::renderType (int type, int t0, int n, float* L, float* R, const floa
                 float m;
                 modulator (w, s, cross, k, m);
                 y *= (1.0f - a) + a * (0.5f + 0.5f * m);
+            }
+            else if (type == kOscTypeGranular && (w == kWarpFilterLpf || w == kWarpFilterHpf))
+            {
+                float& z = postAa[u][ch][s].y;
+                z += granFilterG[s] * (y - z);
+                y = (w == kWarpFilterLpf) ? z : (y - z);
             }
             else if (applyPointwise && w == kWarpQuantize)
             {
@@ -1270,7 +1287,7 @@ void LibOsc::renderType (int type, int t0, int n, float* L, float* R, const floa
                 if (tick.warp[s] == kWarpPdSelf)
                 {
                     const float aw = tick.warpAmount[s];
-                    selfPdFrames += 64.0 * static_cast<double> (aw * aw);
+                    selfPdFrames += 64.0 * static_cast<double> (aw);
                 }
         const int lim = std::min (U, static_cast<int> (sampleVoices.size()));
         for (int u = 0; u < lim; ++u)
@@ -1316,8 +1333,10 @@ void LibOsc::renderType (int type, int t0, int n, float* L, float* R, const floa
             gp.pitchRatio = ratioOf (uni[u]);
             gv.setReferenceKernels (lp.referenceKernels);
             gv.process (gp, a, b, n, rm);
-            const bool postWarped = tick.warp[0] == kWarpRmA || tick.warp[0] == kWarpRmB || tick.warp[0] == kWarpAmA || tick.warp[0] == kWarpAmB || tick.warp[1] == kWarpRmA
-                                    || tick.warp[1] == kWarpRmB || tick.warp[1] == kWarpAmA || tick.warp[1] == kWarpAmB;
+            const bool postWarped = tick.warp[0] == kWarpRmA || tick.warp[0] == kWarpRmB || tick.warp[0] == kWarpAmA || tick.warp[0] == kWarpAmB
+                                    || tick.warp[0] == kWarpFilterLpf || tick.warp[0] == kWarpFilterHpf
+                                    || tick.warp[1] == kWarpRmA || tick.warp[1] == kWarpRmB || tick.warp[1] == kWarpAmA || tick.warp[1] == kWarpAmB
+                                    || tick.warp[1] == kWarpFilterLpf || tick.warp[1] == kWarpFilterHpf;
             if (! postWarped)
             {
                 mixLane (L, a, uni[u].gPrevL, uni[u].gL, t0, n, invP);

@@ -2597,3 +2597,134 @@ TEST (voice_classic_free_lfo_fade_in_and_sample_self_pd)
     // Native Free mode keeps pos0 = pos (no-op fade) so note-on at clock=0.5 (+1.0 bipolar) plays right.
     CHECK (lrRatioAtOnset (false) < 0.25);
 }
+
+TEST (voice_classic_voice_amp_prefilter_and_continuous_phase_mod)
+{
+    auto harmonicRatio = [] (double freqHz, const std::vector<float>& x, size_t a, size_t b, int h)
+    {
+        auto mag = [&] (double hz)
+        {
+            const double w = 2.0 * 3.14159265358979323846 * hz / 48000.0;
+            double re = 0.0, im = 0.0;
+            for (size_t i = a; i < b; ++i)
+            {
+                const double ang = w * static_cast<double> (i - a);
+                re += static_cast<double> (x[i]) * std::cos (ang);
+                im -= static_cast<double> (x[i]) * std::sin (ang);
+            }
+            return std::sqrt (re * re + im * im);
+        };
+        return mag (freqHz * h) / std::max (1e-12, mag (freqHz));
+    };
+
+    // 1. Imported VoiceAmp scales signal before the voice filter so high VoiceAmp increases filter saturation.
+    auto thdAtVel = [&] (int velocity)
+    {
+        auto e = make();
+        set (*e, "master.volume", 0.0f);
+        set (*e, "master.velocity_track", 0.0f);
+        set (*e, "matrix.classic_transfer", 1.0f);
+        set (*e, "osc1.on", 1.0f);
+        set (*e, "osc1.level", 100.0f);
+        set (*e, "osc1.wavetable", static_cast<float> (kWavetableSub));
+        set (*e, "osc1.frame", 0.0f);
+        set (*e, "osc1.destination", 0.0f); // Filter 1
+        set (*e, "filter1.on", 1.0f);
+        set (*e, "filter1.model", 3.0f); // Ladder
+        set (*e, "filter1.cutoff", 2500.0f);
+        set (*e, "filter1.drive", 0.0f);
+        set (*e, "mod01.source", srcChoice ("velocity"));
+        set (*e, "mod01.destination", dstChoice ("master.volume"));
+        set (*e, "mod01.amount", 100.0f);
+        set (*e, "mod01.bipolar", 1.0f);
+        const auto out = sbtest::render (*e, { sbtest::noteOn (0, 60, static_cast<float> (velocity) / 127.0f) }, 8000, 256);
+        const double f0 = 440.0 * std::pow (2.0, (60 - 69) / 12.0);
+        return harmonicRatio (f0, out.left, 2000, 7500, 3);
+    };
+    const double h3Low = thdAtVel (32);   // ~0.5x pre-filter gain
+    const double h3High = thdAtVel (127); // ~2.0x pre-filter gain
+    CHECK (h3High > h3Low * 1.5);
+
+    // 2. Imported continuous osc1.phase modulation shifts active oscillator phase (+90 deg) while native ignores mid-note phase mods.
+    auto phaseAtMacro = [] (bool classic, float macroVal)
+    {
+        auto e = make();
+        set (*e, "master.volume", 0.0f);
+        set (*e, "master.velocity_track", 0.0f);
+        set (*e, "matrix.classic_transfer", classic ? 1.0f : 0.0f);
+        set (*e, "osc1.unison.law", classic ? 1.0f : 0.0f);
+        set (*e, "osc1.on", 1.0f);
+        set (*e, "osc1.level", 100.0f);
+        set (*e, "osc1.wavetable", static_cast<float> (kWavetableSub));
+        set (*e, "osc1.frame", 0.0f);
+        set (*e, "osc1.destination", 3.0f);
+        set (*e, "osc1.phase", 0.0f);
+        set (*e, "osc1.random_phase", 0.0f);
+        set (*e, "macro.1", macroVal);
+        set (*e, "mod01.source", srcChoice ("macro1"));
+        set (*e, "mod01.destination", dstChoice ("osc1.phase"));
+        set (*e, "mod01.amount", 25.0f); // +90 deg at macro1 = 100
+        const double f0 = 440.0 * std::pow (2.0, (60 - 69) / 12.0);
+        // Set macroVal at note start for steady phase reference after settling
+        const auto out = sbtest::render (*e, { sbtest::noteOn (0, 60) }, 6000, 256);
+        const double w = 2.0 * 3.14159265358979323846 * f0 / 48000.0;
+        double re = 0.0, im = 0.0;
+        for (size_t i = 2000; i < 5500; ++i)
+        {
+            const double ang = w * static_cast<double> (i - 2000);
+            re += static_cast<double> (out.left[i]) * std::cos (ang);
+            im -= static_cast<double> (out.left[i]) * std::sin (ang);
+        }
+        return std::atan2 (im, re);
+    };
+    const double pC0 = phaseAtMacro (true, 0.0f);
+    const double pC90 = phaseAtMacro (true, 100.0f);
+    // Mid-note test: trigger at macro1=0, switch macro1=100 at sample 2000, compare against steady macro1=0
+    auto midNoteShift = [] (bool classic)
+    {
+        auto renderMid = [&] (bool stepMacro)
+        {
+            auto e = make();
+            set (*e, "master.volume", 0.0f);
+            set (*e, "master.velocity_track", 0.0f);
+            set (*e, "matrix.classic_transfer", classic ? 1.0f : 0.0f);
+            set (*e, "osc1.unison.law", classic ? 1.0f : 0.0f);
+            set (*e, "osc1.on", 1.0f);
+            set (*e, "osc1.level", 100.0f);
+            set (*e, "osc1.wavetable", static_cast<float> (kWavetableSub));
+            set (*e, "osc1.frame", 0.0f);
+            set (*e, "osc1.destination", 3.0f);
+            set (*e, "osc1.phase", 0.0f);
+            set (*e, "osc1.random_phase", 0.0f);
+            set (*e, "macro.1", 0.0f);
+            set (*e, "mod01.source", srcChoice ("macro1"));
+            set (*e, "mod01.destination", dstChoice ("osc1.phase"));
+            set (*e, "mod01.amount", 25.0f);
+            std::vector<float> qL (256), qR (256);
+            for (int b = 0; b < 8; ++b)
+                e->process (nullptr, 0, qL.data(), qR.data(), 256);
+            std::vector<float> l (8192), r (8192);
+            const auto ev = sbtest::noteOn (0, 60);
+            e->process (&ev, 1, l.data(), r.data(), 256);
+            for (int s = 256; s < 2048; s += 256)
+                e->process (nullptr, 0, l.data() + s, r.data() + s, 256);
+            if (stepMacro)
+                set (*e, "macro.1", 100.0f);
+            for (int s = 2048; s < 8192; s += 256)
+                e->process (nullptr, 0, l.data() + s, r.data() + s, 256);
+            const double w = 2.0 * 3.14159265358979323846 * (440.0 * std::pow (2.0, (60 - 69) / 12.0)) / 48000.0;
+            double re = 0.0, im = 0.0;
+            for (size_t i = 4096; i < 8000; ++i)
+            {
+                const double ang = w * static_cast<double> (i - 4096);
+                re += static_cast<double> (l[i]) * std::cos (ang);
+                im -= static_cast<double> (l[i]) * std::sin (ang);
+            }
+            return std::atan2 (im, re);
+        };
+        return std::cos (renderMid (true) - renderMid (false));
+    };
+    CHECK_NEAR (std::cos (pC0 - pC90), 0.0, 0.05); // 90 deg apart at note start
+    CHECK_NEAR (midNoteShift (true), 0.0, 0.05);   // imported mode shifts running phase by 90 deg
+    CHECK_NEAR (midNoteShift (false), 1.0, 0.01);  // native mode ignores mid-note phase changes
+}

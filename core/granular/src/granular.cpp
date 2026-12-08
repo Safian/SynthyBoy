@@ -323,7 +323,18 @@ void GranularVoice::spawn (const GrainParams& p, int delay, int age, double head
     const float panRand = random01();
     const float level = p.gain * (1.0f - p.randGain * random01());
     const double overlap = std::max (1.0, lengthSec * static_cast<double> (p.densityHz));
-    const float norm = (overlap == 1.0) ? 1.0f : static_cast<float> (1.0 / std::sqrt (overlap));
+    float norm = 1.0f;
+    if (p.classicOverlapNorm)
+    {
+        if (overlap > 1.0 && overlap < 2.0)
+            norm = 1.0f + (0.59566214f - 1.0f) * static_cast<float> (overlap - 1.0);
+        else if (overlap >= 2.0)
+            norm = std::max (0.50118723f, 0.59566214f * static_cast<float> (std::exp2 (-0.125 * std::log2 (overlap * 0.5))));
+    }
+    else
+    {
+        norm = (overlap == 1.0) ? 1.0f : static_cast<float> (1.0 / std::sqrt (overlap));
+    }
     lastNorm_ = norm;
     static const float kCenterCos = std::cos (0.78539816f) * 1.41421356f;
     static const float kCenterSin = std::sin (0.78539816f) * 1.41421356f;

@@ -10,6 +10,10 @@ namespace synthyboy::synth::classicwt
 // and on a retrigger while the preceding release still sounds.
 enum class Opening : uint8_t { unknown, detached, legato, tail, legatoThenTail, doubleLegato, polyOverlap };
 
+// FXHyperD and active Random/Free LFOs draw from Serum's shared PRNG during preset init,
+// shifting the start cursor used by Osc0 RandomPhase before Note 0 arrives.
+enum class PrngProfile : uint8_t { standard = 0, hyperFree = 1, hyperRandomSh = 2, hyperFreePolyOverlap = 3, hyperRandomShPolyOverlap = 4 };
+
 struct OpeningState
 {
     Opening sequence = Opening::detached;
@@ -279,5 +283,45 @@ inline const uint16_t* openingDraws (Opening opening, int osc, uint32_t serial) 
     const uint32_t index = serial - first;
     const auto history = static_cast<unsigned> (opening) - static_cast<unsigned> (Opening::legato);
     return index < kReopenedNotes ? kReopened[history][osc][index] : nullptr;
+}
+
+// Measured rank-ordered Q0.16 turns for presets whose init-time FXHyperD (+ RandomSH LFO) shifts the PRNG offset on Osc0 (U <= 3).
+inline constexpr uint16_t kHyperFree0[2][3] = {
+    { 38666, 60581, 25854 }, // serial 0: R=0.5900, C=0.9244, L=0.3945 (U=1/2/3 prefix)
+    { 27335, 20900, 36923 }, // serial 1: R=0.4171, C=0.3189, L=0.5634
+};
+inline constexpr uint16_t kHyperFree1[2][7] = {
+    { 38673, 40501, 12911,  6337, 14326, 45187, 33744 }, // serial 0: R3=0.5901, L2=0.6180, R1=0.1970, C=0.0967, L1=0.2186, R2=0.6895, L3=0.5149
+    {  8520, 11724, 43935, 24019, 56132, 62194, 43313 }, // serial 1 detached: R3=0.1300, L2=0.1789, R1=0.6704, C=0.3665, L1=0.8565, R2=0.9490, L3=0.6609
+};
+inline constexpr uint16_t kHyperFree1Poly1[7] = {
+    27610, 43962, 23953, 56204, 62194, 43307, 48909, // serial 1 poly-overlap: R3=0.4213, L2=0.6708, R1=0.3655, C=0.8576, L1=0.9490, R2=0.6608, L3=0.7463
+};
+inline constexpr uint16_t kHyperRandomSh0[5][3] = {
+    { 25913, 27820, 19490 }, // serial 0: R=0.3954, C=0.4245, L=0.2974
+    { 16987, 23482, 29216 }, // serial 1 detached: R=0.2592, C=0.3583, L=0.4458
+    { 58307, 55443, 33961 }, // serial 2 detached: R=0.8897, C=0.8460, L=0.5182
+    { 28554, 57855, 35750 }, // serial 3 detached: R=0.4357, C=0.8828, L=0.5455
+    {  2104, 53615, 33771 }, // serial 4 detached: R=0.0321, C=0.8181, L=0.5153
+};
+inline constexpr uint16_t kHyperRandomSh0Poly[4][3] = {
+    { 16568,  6580, 29295 }, // serial 1 poly-overlap: R=0.2528, C=0.1004, L=0.4470
+    { 62810, 22839,  6252 }, // serial 2 poly-overlap: R=0.9584, C=0.3485, L=0.0954
+    {   177, 13992, 13337 }, // serial 3 poly-overlap: R=0.0027, C=0.2135, L=0.2035
+    {  9601,  1553, 53012 }, // serial 4 poly-overlap: R=0.1465, C=0.0237, L=0.8089
+};
+
+inline const uint16_t* hyperOpeningDraws (PrngProfile profile, int osc, uint32_t serial, int unison) noexcept
+{
+    if ((profile == PrngProfile::hyperFree || profile == PrngProfile::hyperFreePolyOverlap) && serial < 2)
+    {
+        if (osc == 0 && unison <= 3)
+            return kHyperFree0[serial];
+        if (osc == 1 && unison == 7)
+            return (profile == PrngProfile::hyperFreePolyOverlap && serial == 1) ? kHyperFree1Poly1 : kHyperFree1[serial];
+    }
+    if ((profile == PrngProfile::hyperRandomSh || profile == PrngProfile::hyperRandomShPolyOverlap) && osc == 0 && serial < 5 && unison <= 3)
+        return (profile == PrngProfile::hyperRandomShPolyOverlap && serial >= 1) ? kHyperRandomSh0Poly[serial - 1] : kHyperRandomSh0[serial];
+    return nullptr;
 }
 } // namespace synthyboy::synth::classicwt

@@ -99,6 +99,7 @@ struct NoteStart
     bool glide = false;
     bool retrigger = true;
     classicwt::Opening classicOpening = classicwt::Opening::unknown;
+    classicwt::PrngProfile classicPrngProfile = classicwt::PrngProfile::standard;
     uint32_t serial = 0;         // note counter (random seeds, alternation)
 };
 
@@ -335,6 +336,7 @@ private:
     int32_t id = -1;
     uint32_t noteSerial = 0;
     classicwt::Opening classicOpening = classicwt::Opening::unknown;
+    classicwt::PrngProfile classicPrngProfile = classicwt::PrngProfile::standard;
     float velCurved = 0.0f, noteCurved = 0.0f;   // the velocity and note sources after their curves (content.curves), gliding on a legato transition when curve.*.legato is On
     bool curveFresh = true;                       // the next tick starts the curved sources at their targets (a new note)
     float curvedSource (float x, const CompiledModCurve* curve, float& state, bool glide, float dt, float portSeconds) noexcept;

@@ -31,6 +31,25 @@ namespace
 {
 constexpr double kPi = 3.14159265358979323846;
 
+inline bool pingPongXfadeParams (double dir, double readHead, double lStart, double lEnd, double xLen, double boundLo, double boundHi, double& wrapPos, double& t) noexcept
+{
+    if (xLen <= 1.0)
+        return false;
+    if (dir >= 0.0 && readHead >= lEnd - xLen && readHead < lEnd)
+    {
+        t = (readHead - (lEnd - xLen)) / xLen;
+        wrapPos = std::min (boundHi, lEnd + (lEnd - readHead));
+        return true;
+    }
+    if (dir < 0.0 && readHead > lStart && readHead <= lStart + xLen)
+    {
+        t = (lStart + xLen - readHead) / xLen;
+        wrapPos = std::max (boundLo, lStart - (readHead - lStart));
+        return true;
+    }
+    return false;
+}
+
 inline float interpolateChannel (const float* buf, int64_t numFrames, double pos, QualityTier tier,
                                 const SincTables& tables) noexcept
 {
@@ -477,8 +496,8 @@ void SampleVoice::reset() noexcept
     antiClickGain_ = 0.0f;
     antiClickStep_ = 0.0f;
     selfPdFrames_ = 0.0;
-    selfPdPrevL_ = 0.0f;
-    selfPdPrevR_ = 0.0f;
+    selfPdHp_ = 0.0f;
+    selfPdHpX_ = 0.0f;
     unisonPitchRatio_ = 1.0f;
     unisonStartOffset_ = 0.0f;
     unisonPan_ = 0.0f;
@@ -525,8 +544,8 @@ void SampleVoice::noteOn (int midiKey, float velocity, const SampleView* sample,
     const double rampFrames = std::max (16.0, 0.0015 * hostSampleRate_);
     antiClickGain_ = 0.0f;
     antiClickStep_ = static_cast<float> (1.0 / rampFrames);
-    selfPdPrevL_ = 0.0f;
-    selfPdPrevR_ = 0.0f;
+    selfPdHp_ = 0.0f;
+    selfPdHpX_ = 0.0f;
     active_ = true;
 }
 
@@ -725,17 +744,17 @@ void SampleVoice::renderFrame (float& outL, float& outR, double rateMult) noexce
     float sR = 0.0f;
 
     const LoopMode mode = params_.loopMode == LoopMode::tailed ? LoopMode::forward : params_.loopMode;
-    const double xLen = (mode == LoopMode::forward && lLen > 2.0)
+    const bool ppXfade = params_.classicPingPongXfade && mode == LoopMode::pingPong;
+    const double xLen = ((mode == LoopMode::forward || ppXfade) && lLen > 2.0)
         ? std::max (0.0, std::min (0.49 * lLen, static_cast<double> (params_.loopCrossfade) * lLen))
         : 0.0;
 
+    const double stepDir = pitchRatio_ * speed_ * rateMult * direction_;
     const double effRatio = std::fabs (pitchRatio_ * speed_ * rateMult);
 
-    const double readHead = selfPdFrames_ != 0.0
-        ? std::clamp (playhead_ + selfPdFrames_ * static_cast<double> (0.5f * (selfPdPrevL_ + selfPdPrevR_)), boundLo, boundHi)
-        : playhead_;
-
-    if (xLen > 1.0 && readHead >= lEnd - xLen && readHead < lEnd)
+    const double readHead = selfPdReadHead (boundLo, boundHi);
+    double ppWrap = 0.0, ppT = 0.0;
+    if (mode == LoopMode::forward && xLen > 1.0 && readHead >= lEnd - xLen && readHead < lEnd)
     {
         const double t = (readHead - (lEnd - xLen)) / xLen;
         const double wrapPos = lStart + t * xLen;
@@ -750,12 +769,20 @@ void SampleVoice::renderFrame (float& outL, float& outR, double rateMult) noexce
         sL = static_cast<float> (wOut * outL1 + wIn * outL2);
         sR = static_cast<float> (wOut * outR1 + wIn * outR2);
     }
+    else if (ppXfade && pingPongXfadeParams (stepDir, readHead, lStart, lEnd, xLen, boundLo, boundHi, ppWrap, ppT))
+    {
+        float outL1 = 0.0f, outR1 = 0.0f;
+        float outL2 = 0.0f, outR2 = 0.0f;
+        readSampleStereo (*sample_, readHead, effRatio, params_.quality, tables, outL1, outR1);
+        readSampleStereo (*sample_, ppWrap, effRatio, params_.quality, tables, outL2, outR2);
+        sL = static_cast<float> ((1.0 - ppT) * outL1 + ppT * outL2);
+        sR = static_cast<float> ((1.0 - ppT) * outR1 + ppT * outR2);
+    }
     else
     {
         readSampleStereo (*sample_, readHead, effRatio, params_.quality, tables, sL, sR);
     }
-    selfPdPrevL_ = sL;
-    selfPdPrevR_ = sR;
+    recordSelfPd (sL, sR, selfPdFrames_ != 0.0 ? static_cast<float> (std::exp (-2.0 * kPi * 70.0 / std::max (8000.0, hostSampleRate_))) : 0.0f);
 
     // Panning (equal-power)
     const float pan = std::max (-1.0f, std::min (1.0f, params_.pan + unisonPan_));
@@ -982,7 +1009,8 @@ void SampleVoice::renderBlockT (float* outLeft, float* outRight, int numFrames, 
     }
 
     const LoopMode mode = params_.loopMode == LoopMode::tailed ? LoopMode::forward : params_.loopMode;
-    const double xLen = (mode == LoopMode::forward && lLen > 2.0)
+    const bool ppXfade = params_.classicPingPongXfade && mode == LoopMode::pingPong;
+    const double xLen = ((mode == LoopMode::forward || ppXfade) && lLen > 2.0)
         ? std::max (0.0, std::min (0.49 * lLen, static_cast<double> (params_.loopCrossfade) * lLen))
         : 0.0;
 
@@ -1010,10 +1038,11 @@ void SampleVoice::renderBlockT (float* outLeft, float* outRight, int numFrames, 
     bool xfadeRunOk = false;
     double xfadeLo = 0.0, xfadeHi = 0.0;
     const bool zoneCap = mode == LoopMode::forward && xLen > 1.0;   // the crossfade zone changes how the playhead reads, whichever way it moves
+    const bool ppZoneCap = ppXfade && xLen > 1.0;
     if (mode == LoopMode::forward || mode == LoopMode::pingPong || mode == LoopMode::reverse)
     {
-        evLo = lStart;
-        evHi = zoneCap ? lEnd - xLen : lEnd;
+        evLo = ppZoneCap ? lStart + xLen : lStart;
+        evHi = (zoneCap || ppZoneCap) ? lEnd - xLen : lEnd;
     }
     double safeLo, safeHi;
     {
@@ -1166,10 +1195,10 @@ void SampleVoice::renderBlockT (float* outLeft, float* outRight, int numFrames, 
 #endif
         float sL = 0.0f;
         float sR = 0.0f;
-        const double readHead = selfPdFrames_ != 0.0
-            ? std::clamp (playhead_ + selfPdFrames_ * static_cast<double> (0.5f * (selfPdPrevL_ + selfPdPrevR_)), boundLo, boundHi)
-            : playhead_;
-        if (xLen > 1.0 && readHead >= lEnd - xLen && readHead < lEnd)
+        const double readHead = selfPdReadHead (boundLo, boundHi);
+        const double blockStepDir = stepBase * (rateMod != nullptr ? static_cast<double> (rateMod[i]) : 1.0) * direction_;
+        double ppWrap = 0.0, ppT = 0.0;
+        if (mode == LoopMode::forward && xLen > 1.0 && readHead >= lEnd - xLen && readHead < lEnd)
         {
             const double t = (readHead - (lEnd - xLen)) / xLen;
             const double wrapPos = lStart + t * xLen;
@@ -1191,6 +1220,24 @@ void SampleVoice::renderBlockT (float* outLeft, float* outRight, int numFrames, 
             sL = static_cast<float> (wOut * outL1 + wIn * outL2);
             sR = static_cast<float> (wOut * outR1 + wIn * outR2);
         }
+        else if (ppXfade && pingPongXfadeParams (blockStepDir, readHead, lStart, lEnd, xLen, boundLo, boundHi, ppWrap, ppT))
+        {
+            float outL1 = 0.0f, outR1 = 0.0f;
+            float outL2 = 0.0f, outR2 = 0.0f;
+            if (rateMod != nullptr)
+            {
+                const double effRatio = std::fabs (pitchRatio_ * speed_ * static_cast<double> (rateMod[i]));
+                readSampleStereo (*sample_, readHead, effRatio, Tier, tables, outL1, outR1);
+                readSampleStereo (*sample_, ppWrap, effRatio, Tier, tables, outL2, outR2);
+            }
+            else
+            {
+                readPlanned<Tier> (plan, table, readHead, outL1, outR1);
+                readPlanned<Tier> (plan, table, ppWrap, outL2, outR2);
+            }
+            sL = static_cast<float> ((1.0 - ppT) * outL1 + ppT * outL2);
+            sR = static_cast<float> ((1.0 - ppT) * outR1 + ppT * outR2);
+        }
         else
         {
             if (rateMod != nullptr)
@@ -1203,8 +1250,7 @@ void SampleVoice::renderBlockT (float* outLeft, float* outRight, int numFrames, 
                 readPlanned<Tier> (plan, table, readHead, sL, sR);
             }
         }
-        selfPdPrevL_ = sL;
-        selfPdPrevR_ = sR;
+        recordSelfPd (sL, sR, selfPdFrames_ != 0.0 ? static_cast<float> (std::exp (-2.0 * kPi * 70.0 / std::max (8000.0, hostSampleRate_))) : 0.0f);
 
         float edge = 1.0f;
         if (fadeEdges)

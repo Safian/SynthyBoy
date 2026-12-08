@@ -2422,3 +2422,110 @@ TEST (imported_granular_unity_gain_and_classic_lfo_smooth_and_rate_modulation)
     CHECK (pHzClassic >= 48 && pHzClassic <= 56);
     CHECK (pHzNative > 80);
 }
+
+TEST (libosc_classic_unison_u3_uses_outer_blend_weight_and_linear_self_pd)
+{
+    // 1. Odd U = 3 under classic unison gives outer voices outerG (0.0445 at blend = 0), not centreG (1.0).
+    // With outerG = 0.0445 and stereo spread = 100%, Side RMS stays << Mid RMS (~0.11 vs >0.6 when outer = centreG).
+    {
+        Rig r (true, "osc1.type", 1.0f);
+        set (*r.e, "osc1.unison.law", 1.0f);
+        set (*r.e, "osc1.unison.voices", 3.0f);
+        set (*r.e, "osc1.unison.blend", 0.0f);
+        set (*r.e, "osc1.unison.spread", 100.0f);
+        set (*r.e, "osc1.unison.detune", 2.0f);
+        const Out o = r.render (69, 1.0, 0.8);
+        double midSq = 0.0, sideSq = 0.0;
+        for (size_t i = 10000; i < 30000; ++i)
+        {
+            const double m = 0.5 * (o.l[i] + o.r[i]);
+            const double s = 0.5 * (o.l[i] - o.r[i]);
+            midSq += m * m;
+            sideSq += s * s;
+        }
+        const double sideMidRatio = std::sqrt ((sideSq + 1e-18) / (midSq + 1e-18));
+        CHECK (sideMidRatio < 0.25);
+    }
+
+    // 2. SampleOsc kWarpPdSelf under osc1.unison.law = 1 uses linear 64*aw displacement (stronger HF harmonics at 25% than quadratic 64*aw^2).
+    {
+        auto hfEnergy = [] (float warpAmt, bool classic)
+        {
+            Rig r (true, "osc1.type", 1.0f);
+            set (*r.e, "osc1.unison.law", classic ? 1.0f : 0.0f);
+            set (*r.e, "osc1.warp.type", static_cast<float> (synth::kWarpPdSelf));
+            set (*r.e, "osc1.warp.amount", warpAmt);
+            const Out o = r.render (69, 1.0, 0.8);
+            double diffSq = 0.0, totSq = 0.0;
+            for (size_t i = 10001; i < 30000; ++i)
+            {
+                const double d = static_cast<double> (o.l[i]) - static_cast<double> (o.l[i - 1]);
+                diffSq += d * d;
+                totSq += static_cast<double> (o.l[i]) * o.l[i];
+            }
+            return std::sqrt (diffSq / std::max (1e-18, totSq));
+        };
+        const double r0 = hfEnergy (0.0f, true);
+        const double r25 = hfEnergy (25.0f, true);
+        const double r50 = hfEnergy (50.0f, true);
+        const double r25Native = hfEnergy (25.0f, false);
+        CHECK (r25 > r0 * 1.15);
+        CHECK (r25 > r25Native * 1.10);
+        CHECK (r50 > r25);
+    }
+}
+
+TEST (libosc_granular_filter_warps_are_fixed_hz_one_pole)
+{
+    // Pure 1200 Hz sine so attenuation at key 60 (1200 Hz) and key 48 (600 Hz) matches exact fixed-Hz 1-pole fc = 45.6 * 2^(10*a) / 42.0 * 2^(10*a).
+    MemoryContentStore store;
+    store.add ("o", "g/sine1200.wav", sineWav (1200.0, 0.5, 48000, 2.0));
+    StateContent cs;
+    ContentFileRef ref;
+    ref.pack = "o";
+    ref.file = "g/sine1200.wav";
+    attachSample (cs, 1, ref, 48000, 96000, 1);
+
+    auto measureRmsDb = [&] (int key, int warpType, float warpAmt)
+    {
+        auto e = createSynthEngine();
+        e->prepare (kSr, 256, qualityForTier (Tier::high));
+        set (*e, "filter1.on", 0.0f);
+        set (*e, "master.velocity_track", 0.0f);
+        set (*e, "osc1.level", 50.0f);
+        set (*e, "osc1.type", 2.0f);
+        set (*e, "osc1.unison.law", 1.0f);
+        set (*e, "osc1.gran.density_mode", 0.0f);
+        set (*e, "osc1.gran.density", 8.0f);
+        set (*e, "osc1.gran.length_mode", 0.0f);
+        set (*e, "osc1.gran.length", 250.0f);
+        set (*e, "osc1.gran.window_amount", 100.0f);
+        set (*e, "osc1.gran.jump_start", 0.0f);
+        set (*e, "osc1.warp.type", static_cast<float> (warpType));
+        set (*e, "osc1.warp.amount", warpAmt);
+        e->setContentStore (&store);
+        e->setContent (cs);
+        std::vector<float> l (48000), r (48000);
+        for (int b = 0; b < 187; ++b)
+        {
+            Event ev[1];
+            const int ne = b == 0 ? 1 : 0;
+            if (ne) ev[0] = sbtest::noteOn (0, key, 1.0f);
+            e->process (ev, ne, l.data() + b * 256, r.data() + b * 256, 256);
+        }
+        return 20.0 * std::log10 (rmsOfRange (l, 12000, 44000) + 1.0e-12);
+    };
+
+    const double base60 = measureRmsDb (60, synth::kWarpNone, 0.0f);
+    const double lpf19_60 = measureRmsDb (60, synth::kWarpFilterLpf, 19.3616f) - base60;
+    const double lpf50_60 = measureRmsDb (60, synth::kWarpFilterLpf, 50.0f) - base60;
+    const double lpf80_60 = measureRmsDb (60, synth::kWarpFilterLpf, 80.0f) - base60;
+    const double base48 = measureRmsDb (48, synth::kWarpNone, 0.0f);
+    const double lpf19_48 = measureRmsDb (48, synth::kWarpFilterLpf, 19.3616f) - base48;
+    const double hpf50_60 = measureRmsDb (60, synth::kWarpFilterHpf, 50.0f) - base60;
+    CHECK_NEAR (lpf19_60, -16.9, 1.0); // 1200 Hz through 1-pole fc = 174 Hz
+    CHECK_NEAR (lpf50_60, -2.2, 0.6);  // 1200 Hz through 1-pole fc = 1472 Hz
+    CHECK_NEAR (lpf80_60, 0.0, 0.3);   // 1200 Hz through 1-pole fc = 11.7 kHz
+    CHECK_NEAR (lpf19_48, -11.1, 1.0); // 600 Hz through same fixed 174 Hz (~6 dB brighter than 1200 Hz)
+    CHECK_NEAR (hpf50_60, -3.5, 0.8);  // 1200 Hz through 1-pole HPF fc = 1344 Hz
+}

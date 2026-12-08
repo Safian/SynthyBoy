@@ -1028,3 +1028,99 @@ TEST (sample_voice_self_pd_frames_displaces_readhead)
     CHECK (std::sqrt (diffSq / 1536.0) > 0.05);
 }
 
+TEST (sample_voice_self_pd_dc_blocker_preserves_mean)
+{
+    constexpr double sampleRate = 48000.0;
+    constexpr int bufFrames = 2048;
+    auto runWithDc = [&] (float dc)
+    {
+        std::vector<float> bufL (bufFrames, 0.0f);
+        for (int i = 0; i < bufFrames; ++i)
+        {
+            const double th = 2.0 * 3.14159265358979323846 * static_cast<double> (i) / 64.0;
+            bufL[i] = dc + static_cast<float> (0.3 * std::sin (th));
+        }
+        SampleData sd;
+        CHECK (sd.loadFromFrames (bufL.data(), nullptr, bufFrames, sampleRate, 60));
+        const SampleView view = sd.view();
+
+        SampleOscParams params;
+        params.rootKey = 60;
+        params.quality = QualityTier::high;
+        params.loopMode = LoopMode::forward;
+        params.loopStart = 0.0f;
+        params.loopEnd = 1.0f;
+
+        SampleVoice v;
+        v.prepare (sampleRate, 256);
+        v.noteOn (60, 1.0f, &view, params);
+        v.setSelfPdFrames (16.0);
+        std::vector<float> out (16384, 0.0f);
+        for (int s = 0; s < 16384; s += 256)
+            v.process (out.data() + s, nullptr, 256);
+        return out;
+    };
+    const auto a0 = runWithDc (0.0f);
+    const auto a6 = runWithDc (0.6f);
+    const double dcGain = 0.6 * std::sqrt (0.5); // equal-power centre pan gain cos(pi/4)
+    double diffSq = 0.0;
+    for (size_t i = 12000; i < 16384; ++i)
+    {
+        const double d = static_cast<double> (a6[i]) - dcGain - static_cast<double> (a0[i]);
+        diffSq += d * d;
+    }
+    // 70 Hz feedback HP removes static +0.6 DC from the modulation signal after transient settling.
+    CHECK (std::sqrt (diffSq / 4384.0) < 0.005);
+}
+
+TEST (sample_voice_classic_ping_pong_xfade_blends_preroll_smoothly)
+{
+    constexpr double sampleRate = 48000.0;
+    constexpr int bufFrames = 4800;
+    std::vector<float> bufL (bufFrames, 0.0f);
+    for (int i = 0; i < bufFrames; ++i)
+        bufL[i] = static_cast<float> (std::sin (2.0 * 3.14159265358979323846 * 220.0 * static_cast<double> (i) / sampleRate));
+    SampleData sd;
+    CHECK (sd.loadFromFrames (bufL.data(), nullptr, bufFrames, sampleRate, 60));
+    const SampleView view = sd.view();
+
+    SampleOscParams p;
+    p.rootKey = 60;
+    p.quality = QualityTier::high;
+    p.loopMode = LoopMode::pingPong;
+    p.loopStart = 0.2f;
+    p.loopEnd = 0.4f;
+    p.loopCrossfade = 0.5f;
+    p.classicPingPongXfade = true;
+
+    SampleVoice kernel, reference, noXfade;
+    kernel.prepare (sampleRate, 128);
+    reference.prepare (sampleRate, 128);
+    reference.setReferenceKernels (true);
+    noXfade.prepare (sampleRate, 128);
+
+    SampleOscParams pNo = p;
+    pNo.classicPingPongXfade = false;
+    kernel.noteOn (60, 1.0f, &view, p);
+    reference.noteOn (60, 1.0f, &view, p);
+    noXfade.noteOn (60, 1.0f, &view, pNo);
+
+    std::vector<float> kL (2560, 0.0f), kR (2560, 0.0f), rL (2560, 0.0f), rR (2560, 0.0f), nL (2560, 0.0f), nR (2560, 0.0f);
+    for (int off = 0; off < 2560; off += 128)
+    {
+        kernel.process (kL.data() + off, kR.data() + off, 128);
+        reference.process (rL.data() + off, rR.data() + off, 128);
+        noXfade.process (nL.data() + off, nR.data() + off, 128);
+    }
+    double maxKR = 0.0, diffNoXf = 0.0;
+    for (size_t i = 0; i < 2560; ++i)
+    {
+        maxKR = std::max (maxKR, static_cast<double> (std::fabs (kL[i] - rL[i])));
+        // Inside [0.3*4800 .. 0.4*4800) = [1440..1920), classicPingPongXfade crossfades against post-end pre-roll unlike native noXfade.
+        if (i >= 1500 && i < 1900)
+            diffNoXf += std::fabs (static_cast<double> (kL[i]) - static_cast<double> (nL[i]));
+    }
+    CHECK (maxKR < 1.0e-6);
+    CHECK (diffNoXf > 1.0);
+}
+

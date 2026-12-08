@@ -800,3 +800,39 @@ TEST (granular_ping_pong_scans_forward_into_loop_when_start_is_below_loop_start)
     }
     CHECK (maxHead > 0.70 && maxHead <= 0.75 + 1.0e-5);
 }
+
+TEST (granular_classic_overlap_norm_follows_measured_attenuation_curve)
+{
+    std::vector<float> buf (48000, 0.0f);
+    for (int i = 0; i < 48000; ++i)
+        buf[i] = static_cast<float> (std::sin (2.0 * 3.14159265358979323846 * 220.0 * static_cast<double> (i) / 48000.0));
+    SampleData sd;
+    CHECK (sd.loadFromFrames (buf.data(), nullptr, 48000, 48000.0, 60));
+    const SampleView view = sd.view();
+
+    auto singleGrainPeakDb = [&] (float densityHz)
+    {
+        GranularVoice gv;
+        gv.prepare (48000.0);
+        GrainParams p;
+        p.densityHz = densityHz;
+        p.lengthSec = 0.25f;
+        p.windowAmount = 1.0f;
+        p.shape = WindowShape::hann;
+        p.classicOverlapNorm = true;
+        gv.noteOn (&view, p, 1u, 0.0f, false, 0.0f);
+        std::vector<float> l (1024, 0.0f), r (1024, 0.0f);
+        gv.process (p, l.data(), r.data(), 1024, nullptr);
+        double sq = 0.0;
+        for (int i = 200; i < 1024; ++i)
+            sq += static_cast<double> (l[i]) * l[i];
+        return 10.0 * std::log10 (sq / 824.0 + 1.0e-18);
+    };
+    const double dbOv1 = singleGrainPeakDb (4.0f);   // overlap = 1.0 -> 0.00 dB
+    const double dbOv2 = singleGrainPeakDb (8.0f);   // overlap = 2.0 -> -4.50 dB
+    const double dbOv4 = singleGrainPeakDb (16.0f);  // overlap = 4.0 -> ~ -5.25 dB
+    const double dbOv8 = singleGrainPeakDb (32.0f);  // overlap = 8.0 -> -6.00 dB
+    CHECK_NEAR (dbOv2 - dbOv1, -4.50, 0.05);
+    CHECK_NEAR (dbOv4 - dbOv1, -5.25, 0.15);
+    CHECK_NEAR (dbOv8 - dbOv1, -6.00, 0.05);
+}

@@ -34,6 +34,13 @@ inline float classicPhaserCutoffWarp (float hz) noexcept
     return kFactor[4];
 }
 
+/** Serum FlangeHL delay frequency (1/D) follows MIDI 0 (8.1758 Hz) .. 22050 Hz across knob 0..1 while imported filter#.cutoff uses the 135-semitone + 2 note law. */
+inline float classicFlangeCutoffHz (float importedHz) noexcept
+{
+    const float oct = std::log2 (std::max (1.0f, importedHz) / 9.177406f) * (136.7655f / 135.0f);
+    return 8.175799f * std::exp2 (oct);
+}
+
 struct FilterSettings
 {
     int model = 3, style = 0;
@@ -232,12 +239,17 @@ public:
         const bool isImportedMgLadder = s.classicImported && type == static_cast<int> (filters::FilterType::MGLadder);
         const bool isImportedDirtyMg = s.classicImported && type == static_cast<int> (filters::FilterType::MGDirty);
         const bool isImportedPhaser = s.classicImported && s.phaserStages > 0 && (type == static_cast<int> (filters::FilterType::PhsL));
+        const bool isImportedFlgHL = s.classicImported && type == static_cast<int> (filters::FilterType::FlgHL);
         const float cutoffFloor = isImportedEms ? filters::kMGLow12MinCutoffHz
-            : isImportedMgLadder ? 30.0f : isImportedPhaser ? 4.0f : filters::minCutoffHz (static_cast<filters::FilterType> (type));
+            : isImportedMgLadder ? 30.0f : (isImportedPhaser || isImportedFlgHL) ? 4.0f : filters::minCutoffHz (static_cast<filters::FilterType> (type));
         // the cutoff of the source phaser sounds up to 12 percent higher than its knob law above 1 kHz (measured notch positions)
         const float phaserWarp = isImportedPhaser ? kClassicPhaserCutoffScale * classicPhaserCutoffWarp (s.cutoffHz * kClassicPhaserCutoffScale) : 1.0f;
         const float cutoffScale = isImportedDirtyMg ? 0.835f : phaserWarp;
-        p.cutoff = std::clamp (s.cutoffHz * cutoffScale, cutoffFloor, 20000.0f);
+        auto scaleCutoff = [&] (float hz) noexcept -> float
+        {
+            return std::clamp (hz * cutoffScale, cutoffFloor, 20000.0f);
+        };
+        p.cutoff = scaleCutoff (s.cutoffHz);
         const float res01 = clamp01 (s.resonance);
         p.resonance = isImportedDirtyMg ? res01 * res01 : res01;
         p.drive = clamp01 (s.drive);
@@ -250,7 +262,7 @@ public:
         p.fastCutoff = fastCutoff || p.linearLadderFeedback;
         p.classicImported = s.classicImported;
         p.phaserStages = isImportedPhaser ? s.phaserStages : 0;
-        p.phaserNegative = isImportedPhaser && s.phaserNegative;
+        p.phaserNegative = (isImportedPhaser || isImportedFlgHL) && s.phaserNegative;
         p.classicDriveGain = (isImportedEms || isImportedMgLadder) ? s.inputDriveScale : 1.0f;
         p.coefHold = s.fast ? 4 : 1; // tier low: the coefficients follow the smoothed cutoff every fourth sample (the memo of the transcendental functions then hits)
         auto continuousRampFrom = [&] (float prevHz, float curHz) noexcept -> float
@@ -259,13 +271,13 @@ public:
                 return 0.0f;
             if (std::fabs (std::log2 (curHz / prevHz)) > 1.0f)
                 return 0.0f;
-            return std::clamp (prevHz * cutoffScale, cutoffFloor, 20000.0f);
+            return scaleCutoff (prevHz);
         };
         p.cutoffRampFrom = continuousRampFrom (prevP.cutoffHz, curP.cutoffHz);
         left->setParams (p);
         if (s.cutoffHzR > 0.0f)
         {
-            p.cutoff = std::clamp (s.cutoffHzR * cutoffScale, cutoffFloor, 20000.0f);
+            p.cutoff = scaleCutoff (s.cutoffHzR);
             p.cutoffRampFrom = continuousRampFrom (prevPR.cutoffHz, curPR.cutoffHz);
         }
         right->setParams (p);

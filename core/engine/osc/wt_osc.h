@@ -412,7 +412,8 @@ public:
     static const float* decimatorTaps2() noexcept { return kDecimator2.c; }
 
     void startClassicPhase (float startPhase, float randomPhase, Rng& voiceRng, uint32_t noteSerial,
-                            int oscillator, int unison, classicwt::Opening openingSequence = classicwt::Opening::unknown) noexcept
+                            int oscillator, int unison, classicwt::Opening openingSequence = classicwt::Opening::unknown,
+                            classicwt::PrngProfile prngProfile = classicwt::PrngProfile::standard) noexcept
     {
         const int count = std::clamp (unison, 1, kMaxVoices);
         const int odd = count & 1;
@@ -429,14 +430,17 @@ public:
               .495562f, .849084f, .426120f, .753470f, .725418f, .807114f, .482054f, .818771f },
         };
         Rng common, lanes;
-        common.seed (noteSerial);
-        lanes.seed (noteSerial * 31u + static_cast<uint32_t> (oscillator + 1));
+        const uint32_t profileShift = static_cast<uint32_t> (prngProfile) * 0x9E3779B9u;
+        common.seed (noteSerial ^ profileShift);
+        lanes.seed ((noteSerial * 31u + static_cast<uint32_t> (oscillator + 1)) ^ profileShift);
         const bool hasOpening = oscillator >= 0 && oscillator < 3;
-        const bool cold = noteSerial == 0 && hasOpening;
-        const auto* captured = hasOpening ? classicwt::openingDraws (openingSequence, oscillator, noteSerial) : nullptr;
+        const auto* hyperCaptured = classicwt::hyperOpeningDraws (prngProfile, oscillator, noteSerial, count);
+        const bool cold = prngProfile == classicwt::PrngProfile::standard && noteSerial == 0 && hasOpening;
+        const auto* captured = (prngProfile == classicwt::PrngProfile::standard && hasOpening) ? classicwt::openingDraws (openingSequence, oscillator, noteSerial) : nullptr;
         for (int rank = 0; rank < count; ++rank)
         {
-            const float draw = cold ? opening[oscillator][rank]
+            const float draw = hyperCaptured != nullptr ? hyperCaptured[rank] * (1.0f / 65536.0f)
+                : cold ? opening[oscillator][rank]
                 : captured != nullptr ? captured[rank] * (1.0f / 65536.0f)
                 : (rank == 0 ? common.uni() : lanes.uni());
             // Rendering stores the centre pairs first.
@@ -464,6 +468,7 @@ public:
         }
         havePrev = false;
         haveLast = false;
+        phaseModAppliedInc = 0.0f;
         wtFadeOld = nullptr;
         for (auto& m : mipLevel)
             m = -1;
@@ -519,7 +524,7 @@ public:
         prevCount = curCount;
         for (int i = 0; i < kMaxVoices; ++i)
         {
-            prevInc[i] = curInc[i];
+            prevInc[i] = curInc[i] - phaseModAppliedInc;
             prevGainL[i] = curGainL[i];
             prevGainR[i] = curGainR[i];
             prevFrameOf[i] = curFrameOf[i];
@@ -527,10 +532,18 @@ public:
         prevFrame = curFrame;
         // the same inputs as the previous period (the usual case of a held note): the voices below would be computed again to the same values
         // (equal bytes are the common case and cost one compare; ticks that differ in bytes only by the sign of a zero still take the field by field compare, as before)
-        if (haveLast && lastRate == sampleRate && ((!reference_ && std::memcmp (&t, &lastT, sizeof (OscTick)) == 0) || sameOscTick (t, lastT)))
+        if (phaseModAppliedInc == 0.0f
+            && haveLast && lastRate == sampleRate && ((!reference_ && std::memcmp (&t, &lastT, sizeof (OscTick)) == 0) || sameOscTick (t, lastT)))
         {
             silentPitchValid = true;
             return;
+        }
+        float pmInc = 0.0f;
+        double pmDeltaTurns = 0.0;
+        if (t.law == 1 && haveLast && !sameBits (t.startPhase, lastT.startPhase))
+        {
+            pmDeltaTurns = static_cast<double> (t.startPhase) - static_cast<double> (lastT.startPhase);
+            pmInc = static_cast<float> (pmDeltaTurns * (1.0 / static_cast<double> (kControlPeriod)));
         }
         lastT = t;
         lastRate = sampleRate;
@@ -739,6 +752,34 @@ public:
             curWarpA[0][i] = curWarpA[0][0];
             curWarpA[1][i] = curWarpA[1][0];
         }
+        phaseModAppliedInc = 0.0f;
+        if (pmInc != 0.0f)
+        {
+            bool incSafe = true;
+            for (int i = 0; i < curCount && incSafe; ++i)
+                if (curInc[i] + pmInc < 0.0f)
+                    incSafe = false;
+            if (incSafe && havePrev && !t.jump)
+                for (int i = 0; i < prevCount && incSafe; ++i)
+                    if (prevInc[i] + pmInc < 0.0f)
+                        incSafe = false;
+            if (incSafe)
+            {
+                for (int i = 0; i < kMaxVoices; ++i)
+                    curInc[i] += pmInc;
+                if (havePrev && !t.jump)
+                    for (int i = 0; i < prevCount; ++i)
+                        prevInc[i] += pmInc;
+                phaseModAppliedInc = pmInc;
+            }
+            else
+            {
+                const double w = pmDeltaTurns - std::floor (pmDeltaTurns);
+                const uint32_t shift = static_cast<uint32_t> (w * 4294967296.0);
+                for (int i = 0; i < curCount; ++i)
+                    phase[i] += shift;
+            }
+        }
         curFrame = t.frame;
         if (t.jump)
             prevFrame = curFrame;
@@ -799,6 +840,8 @@ public:
     bool deferSilentVoice (const OscTick& t, double sampleRate, bool withMorph) noexcept
     {
         if (reference_ || !t.active || t.wt == nullptr || t.level <= 0.0f)
+            return false;
+        if (t.law == 1 && (phaseModAppliedInc != 0.0f || (haveLast && !sameBits (t.startPhase, lastT.startPhase))))
             return false;
         const bool refOk = pending || haveLast;
         const OscTick& refT = pending ? pendingTick : lastT;
@@ -3128,6 +3171,7 @@ private:
     }
     bool haveFreq[kMaxVoices] = {};
     bool haveLast = false;      // lastT / lastRate describe the inputs of the last full update ()
+    float phaseModAppliedInc = 0.0f;
     OscTick lastT;
     double lastRate = 0.0;
 };

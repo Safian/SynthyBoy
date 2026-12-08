@@ -22,6 +22,7 @@
 #include <cstring>
 
 #include "engine_support.h"
+#include "synthyboy/fx_rack.h"
 #include "osc/wavetable_bank.h"
 #include "osc/wavetable_registry.h"
 
@@ -1741,13 +1742,27 @@ void SynthEngine::startNote (const Pressed& n, bool fromRecall, const Voice* rel
             }
     if (!classicMono)
         readPreviousPhases();
+    const bool classicMode = base[static_cast<size_t> (indices.classicMatrixTransfer)] >= 0.5f;
+    const bool stolen = chosen->isActive();
+    uint32_t stolenPhase[4][Voice::kPhaseCount] = {};
+    if (stolen && classicMode)
+        for (int o = 0; o < 4; ++o)
+            chosen->oscPhases (o, stolenPhase[o]);
     ns.classicOpening = classicOpening.start (ns.serial, mono, havePrev, fromRecall);
+    ns.classicPrngProfile = !classicMode ? classicwt::PrngProfile::standard
+        : (classicPrngProfile == 1 && !mono && havePrev && ns.serial == 1) ? classicwt::PrngProfile::hyperFreePolyOverlap
+        : (classicPrngProfile == 2 && !mono && (havePrev || classicOpening.sequence == classicwt::Opening::polyOverlap) && ns.serial >= 1 && ns.serial < 5)
+            ? classicwt::PrngProfile::hyperRandomShPolyOverlap
+        : static_cast<classicwt::PrngProfile> (classicPrngProfile);
     chosen->start (ns, chosen->lastL(), chosen->lastR());
     if (heldVoice != nullptr)
         chosen->inheritEnvelopes (*heldVoice);
     updateLowestNote();
     chosen->tick (globals, static_cast<int> (std::find_if (voices.begin(), voices.end(), [&] (const auto& p) { return p.get() == chosen; }) - voices.begin()));
     applyPhaseOptions (*chosen, havePrev ? prevPhase : nullptr, prevHeld);
+    if (stolen && classicMode)
+        for (int o = 0; o < 4; ++o)
+            chosen->setOscPhases (o, stolenPhase[o]);
     if (prevNoise.loop.sample != nullptr)
         chosen->continueNoisePlayback (prevNoise);
     for (int o = 0; o < 4; ++o)
@@ -1777,7 +1792,7 @@ void SynthEngine::applyPhaseOptions (Voice& v, const uint32_t (*prev)[Voice::kPh
             continue;
         if (mode == 1 && prev != nullptr)
             v.setOscPhases (o, prev[o]);
-        else if (mode == 2)
+        else if (mode == 2 && base[static_cast<size_t> (paramIndex().classicMatrixTransfer)] < 0.5f)
         {
             if (!memValid[o])
             {
@@ -3154,6 +3169,27 @@ void SynthEngine::process (const Event* events, int numEvents, float* left, floa
     globals.tunedNotes = tunedNotes;
     globals.tuningNoteOnOnly = base[static_cast<size_t> (pi.master.tuningMts)] >= 0.5f && pi.master.tuningMtsNoteOnOnly >= 0 && base[static_cast<size_t> (pi.master.tuningMtsNoteOnOnly)] >= 0.5f
                                && noteTuning.mtsConnected();
+    if (blockDirty)
+    {
+        bool hasHyper = false;
+        if (base[static_cast<size_t> (pi.classicMatrixTransfer)] >= 0.5f)
+            for (int slot = 0; slot < kNumFxInstances; ++slot)
+                if (fxItemType (base.data(), FxRackItem{ true, slot }) == kFxTypeHyperDimension)
+                {
+                    hasHyper = true;
+                    break;
+                }
+        if (!hasHyper)
+            classicPrngProfile = 0;
+        else
+        {
+            bool hasRandomSh = false;
+            for (int r = 0; r < 4; ++r)
+                if (pi.rlfo[r].style >= 0 && static_cast<int> (base[static_cast<size_t> (pi.rlfo[r].style)] + 0.5f) == 1)
+                    hasRandomSh = true;
+            classicPrngProfile = hasRandomSh ? 2 : 1;
+        }
+    }
     globals.channelBendSemis = effBend;
     globals.channelModWheel = modWheel;
     globals.channelAftertouch = aftertouch;

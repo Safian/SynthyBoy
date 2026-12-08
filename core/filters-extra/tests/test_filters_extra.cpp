@@ -1982,3 +1982,48 @@ TEST (imported_phaser_follows_measured_notches_feedback_and_polarity)
     CHECK_NEAR (gainDb (214.1f, 0.0f, 6, true, 214.1f), 0.0, 0.3);
     CHECK (gainDb (123.6f, 0.0f, 6, true, 214.1f) < -20.0);
 }
+
+TEST (imported_flange_hl_follows_measured_notches_and_bandpass)
+{
+    auto gainDb = [] (float hz, float reso, float var, bool negative, float fc, bool imported = true)
+    {
+        Filter f;
+        f.prepare (48000.0);
+        f.setType (static_cast<int> (FilterType::FlgHL));
+        FilterParams p;
+        p.jump = true;
+        p.cutoff = fc;
+        p.resonance = reso;
+        p.var = var;
+        p.classicImported = imported;
+        p.phaserNegative = negative;
+        f.setParams (p);
+        f.reset();
+        double inSum = 0.0, outSum = 0.0;
+        for (int i = 0; i < 24000; ++i)
+        {
+            const float in = 0.01f * std::sin (6.28318530718f * hz * static_cast<float> (i) / 48000.0f);
+            const float y = f.process (in);
+            if (i >= 12000)
+            {
+                inSum += static_cast<double> (in) * static_cast<double> (in);
+                outSum += static_cast<double> (y) * static_cast<double> (y);
+            }
+        }
+        return 10.0 * std::log10 (std::max (outSum, 1.0e-18) / std::max (inSum, 1.0e-18));
+    };
+    // Knob 0.5 -> delay frequency 424.58 Hz (2.355 ms): notches at odd multiples of fc/2, peaks at multiples of fc
+    CHECK_NEAR (gainDb (424.58f, 0.0f, 0.66f, false, 424.58f), 0.0, 0.4);
+    CHECK (gainDb (636.87f, 0.0f, 0.66f, false, 424.58f) < -20.0);
+    // Resonance feeds bandpass-filtered delay back with 1/(1+k) dry normalization: peaks rise, notches remain deep
+    CHECK_NEAR (gainDb (424.58f, 0.50f, 0.66f, false, 424.58f), 2.5, 0.7);
+    CHECK (gainDb (636.87f, 0.50f, 0.66f, false, 424.58f) < -20.0);
+    // Var = 0 narrows HL6 around fc: 10th peak (4245.8 Hz) drops from >+1 dB toward dry -9.54 dB at 16 kHz
+    CHECK (gainDb (4245.8f, 0.50f, 0.66f, false, 424.58f) > gainDb (4245.8f, 0.50f, 0.0f, false, 424.58f) + 6.0);
+    CHECK_NEAR (gainDb (16000.0f, 0.50f, 0.0f, false, 424.58f), -9.54, 0.4);
+    // Negative polarity (FlangeHL6N) inverts delayed branch: harmonics notch, half-harmonics peak
+    CHECK (gainDb (424.58f, 0.50f, 0.66f, true, 424.58f) < -20.0);
+    // Native FlgHL retains its own delay law (176.6 Hz fundamental when fc=424.58 Hz; imported half-fc 212.29 Hz is not a notch)
+    CHECK (gainDb (212.29f, 0.0f, 0.66f, false, 424.58f, true) < -20.0);
+    CHECK (gainDb (212.29f, 0.0f, 0.66f, false, 424.58f, false) > -5.0);
+}

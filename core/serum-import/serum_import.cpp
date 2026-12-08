@@ -797,8 +797,9 @@ void Importer::global()
     if (isDefaultBlock (pp)) noteDefault (pp);
     {
         // the velocity of a note does not scale the level in Serum (the level is the same at velocity 10 and 127, measured against Serum 2.1.5); a preset that wants it routes the velocity
-        // source through its matrix
+        // source through its matrix. Polyphony overflow steals immediately rather than fading over 50 ms.
         store ("master.velocity_track", 0);
+        store ("master.voice_override", 1);
         applyScope ({ "Global" }, pp, 1, "voice", path, um, true);
         // the specials
         for (const Unmapped& u : um)
