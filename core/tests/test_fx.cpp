@@ -2606,3 +2606,109 @@ TEST (fx_asleep_readout_follows_the_silent_rack_rule_at_every_tier)
         CHECK_EQ (lv.fxAsleep, 0u); // nothing on in the rack
     }
 }
+
+TEST (fx_imported_delay_ping_pong_and_stereo_feedback)
+{
+    auto rmsWindow = [] (const std::vector<float>& buf, int start, int count) {
+        double s = 0.0;
+        for (int i = 0; i < count; ++i)
+        {
+            const double v = buf[start + i];
+            s += v * v;
+        }
+        return std::sqrt (s / count);
+    };
+    const int n = static_cast<int> (kSr * 2.5);
+    auto makeBurst = [&] (float gL, float gR) {
+        std::vector<float> l (n, 0.0f), r (n, 0.0f);
+        const int len = static_cast<int> (kSr * 0.05);
+        for (int i = 0; i < len; ++i)
+        {
+            const float x = 0.5f * std::sin (2.0f * 3.14159265f * 440.0f * i / static_cast<float> (kSr));
+            l[i] = x * gL;
+            r[i] = x * gR;
+        }
+        return std::pair<std::vector<float>, std::vector<float>> (std::move (l), std::move (r));
+    };
+
+    // Classic Ping-Pong: mono sum 0.5*(xl+xr) -> L (tL) -> R (tL+tR) with feedback on R->L only.
+    {
+        synth::Delay::Params p;
+        p.classicMix = true;
+        p.style = 2;
+        p.mix = 1.0f;
+        p.feedback = 0.4f;
+        p.timeL = 0.25f;
+        p.timeR = 0.50f;
+        p.cutoff = 685.67f;
+        p.spread = 0.50f;
+
+        auto runClassic = [&] (float gL, float gR) {
+            synth::Delay d;
+            d.prepare (kSr);
+            d.set (p);
+            auto [l, r] = makeBurst (gL, gR);
+            for (int pos = 0; pos < n; pos += 128)
+                d.process (l.data() + pos, r.data() + pos, std::min (128, n - pos));
+            return std::pair<std::vector<float>, std::vector<float>> (std::move (l), std::move (r));
+        };
+
+        auto [lC, rC] = runClassic (1.0f, 1.0f);
+        auto [lL, rL] = runClassic (1.0f, 0.0f);
+        const int w = static_cast<int> (kSr * 0.1);
+        const int t250 = static_cast<int> (kSr * 0.25);
+        const int t500 = static_cast<int> (kSr * 0.50);
+        const int t750 = static_cast<int> (kSr * 0.75);
+        const int t1000 = static_cast<int> (kSr * 1.00);
+        // 1st echo on L only at 250ms; 500ms silent on both; 2nd echo on R only at 750ms; 3rd echo on L at 1000ms.
+        CHECK (rmsWindow (lC, t250, w) > 0.1);
+        CHECK (rmsWindow (rC, t250, w) < 1e-6);
+        CHECK (rmsWindow (lC, t500, w) < 1e-6 && rmsWindow (rC, t500, w) < 1e-6);
+        CHECK (rmsWindow (lC, t750, w) < 1e-6);
+        CHECK (rmsWindow (rC, t750, w) > 0.1);
+        const double l1 = rmsWindow (lC, t250, w), r2 = rmsWindow (rC, t750, w), l3 = rmsWindow (lC, t1000, w);
+        CHECK_NEAR (r2 / l1, 1.0, 0.05);
+        CHECK_NEAR (l3 / l1, 0.4, 0.05);
+        // Mono sum: L-only burst gives exact half amplitude of center burst.
+        CHECK_NEAR (rmsWindow (lL, t250, w) / l1, 0.5, 1e-5);
+        CHECK (rmsWindow (rL, t250, w) < 1e-6);
+
+        // Native Ping-Pong (classicMix = false) retains its original un-summed cross-feed behaviour.
+        p.classicMix = false;
+        synth::Delay dNat;
+        dNat.prepare (kSr);
+        dNat.set (p);
+        auto [lN, rN] = makeBurst (1.0f, 0.0f);
+        for (int pos = 0; pos < n; pos += 128)
+            dNat.process (lN.data() + pos, rN.data() + pos, std::min (128, n - pos));
+        CHECK (rmsWindow (lN, t250, w) < 1e-6);
+        CHECK (rmsWindow (rN, t500, w) > 0.1);
+    }
+
+    // Classic Normal stereo mode scales slower channel feedback to match faster channel dB/s rate.
+    {
+        synth::Delay d;
+        d.prepare (kSr);
+        synth::Delay::Params p;
+        p.classicMix = true;
+        p.style = 1;
+        p.mix = 1.0f;
+        p.feedback = 0.4f;
+        p.timeL = 0.25f;
+        p.timeR = 0.50f;
+        p.cutoff = 685.67f;
+        p.spread = 0.50f;
+        d.set (p);
+        auto [l, r] = makeBurst (1.0f, 1.0f);
+        for (int pos = 0; pos < n; pos += 128)
+            d.process (l.data() + pos, r.data() + pos, std::min (128, n - pos));
+        const int w = static_cast<int> (kSr * 0.1);
+        const double l250 = rmsWindow (l, static_cast<int> (kSr * 0.25), w);
+        const double l500 = rmsWindow (l, static_cast<int> (kSr * 0.50), w);
+        const double r500 = rmsWindow (r, static_cast<int> (kSr * 0.50), w);
+        const double r1000 = rmsWindow (r, static_cast<int> (kSr * 1.00), w);
+        CHECK_NEAR (l500 / l250, 0.4, 0.05);
+        // R delay is 2 * L delay, so R feedback is 0.4^2 = 0.16 per echo.
+        CHECK_NEAR (r1000 / r500, 0.16, 0.05);
+    }
+}

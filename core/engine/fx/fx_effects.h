@@ -131,6 +131,15 @@ public:
             bandValid = true;
         }
         const float fb = std::clamp (p.feedback, -1.0f, 1.0f);
+        // Classic Normal mode scales the longer lane's feedback to match the shorter lane's decay rate per second.
+        const float fbExpL = (p.classicMix && p.style == 1 && tL > tR && tR > 0.0f) ? (tL / tR) : 1.0f;
+        const float fbExpR = (p.classicMix && p.style == 1 && tR > tL && tL > 0.0f) ? (tR / tL) : 1.0f;
+        const auto scaleFb = [] (float f, float exp) noexcept {
+            if (exp == 1.0f) return f;
+            const float a = std::abs (f);
+            return a > 0.0f ? std::copysign (std::pow (a, exp), f) : 0.0f;
+        };
+        const float fbLStatic = scaleFb (fb, fbExpL), fbRStatic = scaleFb (fb, fbExpR);
         const float glideNow = glide; // (a member: copied, the stores to l and r may alias it as far as the compiler knows)
         for (int i = 0; i < n; ++i)
         {
@@ -183,11 +192,20 @@ public:
                     r[i] = xr * dryG + outR * wetG;
                     continue;
                 }
-                case 2: // ping pong: the written values change the channel (the right lane feedback is 1, the left one the knob)
-                    wl = loopLimit (xl + fbNow * rd[0]);
-                    wr = loopLimit (xr + rd[1]);
-                    line[0].push (band[0].process (wr));
-                    line[1].push (band[1].process (wl));
+                case 2: // ping pong: classic mode mono-sums input (0.5*(L+R)) -> L -> R with feedback on R->L only
+                    if (p.classicMix)
+                    {
+                        wl = loopLimit (0.5f * (xl + xr) + fbNow * rd[1]);
+                        line[0].push (band[0].process (wl));
+                        line[1].push (loopLimit (rd[0]));
+                    }
+                    else
+                    {
+                        wl = loopLimit (xl + fbNow * rd[0]);
+                        wr = loopLimit (xr + rd[1]);
+                        line[0].push (band[0].process (wr));
+                        line[1].push (band[1].process (wl));
+                    }
                     break;
                 case 3: // mid ping pong: the mono sum on the left
                     wl = loopLimit (0.70710678f * (xl + xr) + fbNow * rd[0]);
@@ -196,11 +214,15 @@ public:
                     line[1].push (band[1].process (wl));
                     break;
                 default: // mono, stereo
-                    wl = loopLimit (xl + fbNow * rd[0]);
-                    wr = loopLimit (xr + fbNow * rd[1]);
+                {
+                    const float fbL = rampFb ? scaleFb (fbNow, fbExpL) : fbLStatic;
+                    const float fbR = rampFb ? scaleFb (fbNow, fbExpR) : fbRStatic;
+                    wl = loopLimit (xl + fbL * rd[0]);
+                    wr = loopLimit (xr + fbR * rd[1]);
                     line[0].push (band[0].process (wl));
                     line[1].push (band[1].process (wr));
                     break;
+                }
             }
             l[i] = xl * dryG + rd[0] * wetG;
             r[i] = xr * dryG + rd[1] * wetG;

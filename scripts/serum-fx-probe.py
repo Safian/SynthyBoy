@@ -1,0 +1,633 @@
+#!/usr/bin/env python3
+# SynthyBoy - inspect Serum 2 FX racks, build isolated stage probes and compare WAV outputs.
+# Copyright (C) 2026 Safian Szabolcs
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Usage: serum-fx-probe.py {inspect,stages,compare,isolate} ...
+
+Inspect Serum 2 FX racks and import reports across the factory holdout manifest,
+generate stage-by-stage or isolated-FX modified .SerumPreset files, and score
+identical-input stage replays against reference captures.
+"""
+
+import argparse
+import copy
+import importlib.util
+import json
+import os
+import struct
+import subprocess
+import sys
+from pathlib import Path
+
+import numpy as np
+from scipy.io import wavfile
+
+SERUM_ROOT_DEFAULT = Path("/Library/Audio/Presets/Xfer Records/Serum 2 Presets")
+IMPORTER_DEFAULT = Path("build-dev/tools/serum-import/synthyboy_serum_import")
+RUNNER_DEFAULT = Path(
+    "/Users/szabi/Documents/Projects/Safian/.hw-local/branch-archive/"
+    "2026-11-21-xl-accepted/hullamgeneralas_funkcio_vizsgalat-build/tools/serum-reference/synthyboy_serum_reference"
+)
+FACTORY_NOTES = "48:64:0.1:0.5,60:96:0.7:0.65,64:84:0.7:0.65,67:112:1.2:0.45,72:76:1.9:0.3"
+
+
+def load_parity_module():
+    path = Path(__file__).resolve().parent / "serum-parity.py"
+    spec = importlib.util.spec_from_file_location("serum_parity", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def decode_serum_cbor(preset_path: Path):
+    raw = preset_path.read_bytes()
+    header_len = 17 + int.from_bytes(raw[9:17], "little")
+    payload = subprocess.run(
+        ["zstd", "-dc"], input=raw[header_len + 8 :], check=True, capture_output=True
+    ).stdout
+    offset = 0
+
+    def read(n):
+        nonlocal offset
+        val = payload[offset : offset + n]
+        offset += n
+        return val
+
+    def read_head():
+        first = read(1)[0]
+        major = first >> 5
+        n = first & 31
+        if major != 7 and 24 <= n <= 27:
+            n = int.from_bytes(read(1 << (n - 24)), "big")
+        return first, major, n
+
+    top_first, top_major, top_count = read_head()
+    assert top_major == 5, f"expected top-level CBOR map, got major={top_major} ({top_first:#x})"
+    top_header_len = offset
+
+    def get():
+        first = read(1)[0]
+        major = first >> 5
+        n = first & 31
+        if major == 7:
+            if n in (25, 26, 27):
+                fmt = {25: "e", 26: "f", 27: "d"}[n]
+                return struct.unpack(">" + fmt, read(struct.calcsize(fmt)))[0]
+            return {20: False, 21: True, 22: None}[n]
+        if 24 <= n <= 27:
+            n = int.from_bytes(read(1 << (n - 24)), "big")
+        if major == 0:
+            return n
+        if major == 1:
+            return -1 - n
+        if major == 2:
+            return read(n)
+        if major == 3:
+            return read(n).decode()
+        if major == 4:
+            return [get() for _ in range(n)]
+        if major == 5:
+            return {get(): get() for _ in range(n)}
+        if major == 6:
+            return (n, get())
+        raise ValueError(f"unsupported CBOR byte {first}")
+
+    fields = {}
+    data = {}
+    for _ in range(top_count):
+        start = offset
+        k = get()
+        data[k] = get()
+        fields[k] = payload[start:offset]
+    return raw, header_len, payload[:top_header_len], data, fields
+
+
+def head_cbor(major: int, n: int) -> bytes:
+    if n < 24:
+        return bytes(((major << 5) | n,))
+    if n < 256:
+        return bytes(((major << 5) | 24, n))
+    if n < 65536:
+        return bytes(((major << 5) | 25,)) + struct.pack(">H", n)
+    if n < 4294967296:
+        return bytes(((major << 5) | 26,)) + struct.pack(">I", n)
+    return bytes(((major << 5) | 27,)) + struct.pack(">Q", n)
+
+
+def enc_cbor(x) -> bytes:
+    if x is None:
+        return b"\xf6"
+    if isinstance(x, bool):
+        return b"\xf5" if x else b"\xf4"
+    if isinstance(x, int):
+        return head_cbor(0, x) if x >= 0 else head_cbor(1, -1 - x)
+    if isinstance(x, float):
+        return b"\xfb" + struct.pack(">d", x)
+    if isinstance(x, str):
+        raw = x.encode()
+        return head_cbor(3, len(raw)) + raw
+    if isinstance(x, bytes):
+        return head_cbor(2, len(x)) + x
+    if isinstance(x, list):
+        return head_cbor(4, len(x)) + b"".join(enc_cbor(v) for v in x)
+    if isinstance(x, dict):
+        return head_cbor(5, len(x)) + b"".join(enc_cbor(k) + enc_cbor(v) for k, v in x.items())
+    if isinstance(x, tuple):
+        return head_cbor(6, x[0]) + enc_cbor(x[1])
+    raise ValueError(type(x))
+
+
+def write_serum_cbor(out_path: Path, raw: bytes, header_len: int, top_header: bytes, data: dict, fields: dict, modified: dict):
+    chunks = [
+        fields[k] if modified[k] == data[k] else enc_cbor(k) + enc_cbor(modified[k]) for k in fields
+    ]
+    for k in modified:
+        if k not in fields:
+            chunks.append(enc_cbor(k) + enc_cbor(modified[k]))
+    body = head_cbor(5, len(modified)) + b"".join(chunks)
+    packed = subprocess.run(["zstd", "-qc"], input=body, check=True, capture_output=True).stdout
+    out_bytes = raw[:header_len] + len(body).to_bytes(4, "little") + raw[header_len + 4 : header_len + 8] + packed
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out_path.write_bytes(out_bytes)
+
+
+def fx_slot_info(slot: dict):
+    name = next((k for k in slot if k.startswith("FX") and isinstance(slot[k], dict)), None)
+    if name is None:
+        return None, False, {}
+    pp = slot[name].get("plainParams", {})
+    en = pp.get("kParamEnable", 1.0)
+    on = en >= 0.5 if isinstance(en, (int, float)) else True
+    return name, on, pp
+
+
+def run_import(importer: Path, preset: Path, out_dir: Path, serum_root: Path):
+    out_dir.mkdir(parents=True, exist_ok=True)
+    subprocess.run(
+        [str(importer), "--in", str(preset), "--out", str(out_dir), "--content-dir", str(out_dir / "content"),
+         "--serum-root", str(serum_root), "--report"],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    report = json.loads((out_dir / f"{preset.stem}.report.json").read_text())
+    sbpreset = json.loads((out_dir / f"{preset.stem}.sbpreset").read_text())
+    return report, sbpreset
+
+
+def cmd_inspect(args):
+    manifest = json.loads(args.manifest.read_text())
+    for case in manifest["cases"]:
+        if args.case and case["id"] != args.case:
+            continue
+        preset = args.preset_root / case["preset"]
+        _, _, _, data, _ = decode_serum_cbor(preset)
+        case_out = args.out / case["id"]
+        report, sbpreset = run_import(args.importer, preset, case_out, args.serum_root)
+        print(f"=== {case['id']} ({case['cohort']}): {preset.name} ===")
+        for rk in ("FXRack0", "FXRack1", "FXRack2"):
+            rack = data.get(rk, {})
+            fx_list = rack.get("FX", []) if isinstance(rack, dict) else []
+            if not fx_list:
+                continue
+            print(f"  {rk} ({len(fx_list)} slots):")
+            for idx, entry in enumerate(fx_list):
+                name, on, pp = fx_slot_info(entry)
+                extra = ""
+                if name == "FXDistortion":
+                    extra = f" mode={pp.get('kParamMode', 'default')} drive={pp.get('kParamDrive', 'def')} wet={pp.get('kParamWet', 'def')}"
+                elif name == "FXReverb":
+                    extra = f" type={pp.get('kParamType', 'default')} wet={pp.get('kParamWet', 'def')}"
+                elif name == "FXFilter":
+                    extra = f" type={pp.get('kParamType', 'default')} wet={pp.get('kParamWet', 'def')}"
+                elif name == "FXComp":
+                    extra = f" mb={pp.get('kParamMultiband', 0)} wet={pp.get('kParamWet', 'def')}"
+                elif name == "FXDelay":
+                    extra = f" sync={pp.get('kParamBeatSync', 1)} mode={pp.get('kParamMode', 0)} wet={pp.get('kParamWet', 'def')}"
+                elif name == "FXEQ":
+                    extra = f" t1={pp.get('kParamType1', 0)} t2={pp.get('kParamType2', 0)}"
+                print(f"    [{idx}] {name:14s} {'ON ' if on else 'OFF'}{extra}")
+                if args.verbose:
+                    print(f"         plainParams={json.dumps(pp, sort_keys=True)}")
+        # Check mod slots targeting FX
+        fx_mods = []
+        for k, v in data.items():
+            if k.startswith("ModSlot") and isinstance(v, dict) and v.get("source"):
+                dt = v.get("destModuleTypeString", "")
+                if dt.startswith("FX"):
+                    pp = v.get("plainParams", {})
+                    if pp.get("kParamBypass", 0) < 0.5:
+                        fx_mods.append((k, v.get("source"), dt, v.get("destModuleID"), v.get("destModuleParamName"), pp.get("kParamAmount")))
+        if fx_mods:
+            print(f"  FX ModSlots ({len(fx_mods)}):")
+            for m in fx_mods:
+                print(f"    {m[0]}: src={m[1]} -> {m[2]}#{m[3]} {m[4]} amt={m[5]}")
+        # Report entries for fx
+        fx_issues = [
+            e for e in report["entries"]
+            if (e["area"].startswith("fx") or "FX" in e["value"] or "FX" in e["path"])
+            and e["kind"] in ("dropped", "approximated")
+        ]
+        if fx_issues:
+            print(f"  Report FX issues ({len(fx_issues)}):")
+            for e in fx_issues:
+                imp = e.get("impact", "")
+                print(f"    [{e['kind']:12s} {e['reason']:18s} {imp:11s}] {e['path']} = {e['value']} -> {e['key']} ({e['ours']}) [{e['detail']}]")
+        # Print enabled pool slots in sbpreset
+        params = sbpreset["state"]["params"]
+        enabled_pool = []
+        for s in range(1, 17):
+            tk = f"fxi{s:02d}.type"
+            ok = f"fxi{s:02d}.on"
+            rk = f"fxi{s:02d}.rack"
+            ordk = f"fxi{s:02d}.order"
+            if params.get(tk, 0) > 0:
+                enabled_pool.append((s, int(params[tk]), int(params.get(ok, 0)), int(params.get(rk, 0)), int(params.get(ordk, 1023))))
+        print(f"  Pool slots: {enabled_pool} convolve.on={params.get('convolve.on', 0)}")
+        print()
+
+
+def cmd_stages(args):
+    raw, header_len, payload, data, fields = decode_serum_cbor(args.preset)
+    rack = data.get(args.rack, {})
+    fx_list = rack.get("FX", [])
+    args.out.mkdir(parents=True, exist_ok=True)
+    # Emit prefx (all FXRack0 slots disabled), and up to each enabled slot
+    indices = [i for i, e in enumerate(fx_list) if fx_slot_info(e)[1]]
+    targets = [("prefx", -1)] + [(f"up-to-{i}-{fx_slot_info(fx_list[i])[0]}", i) for i in indices]
+    for label, max_idx in targets:
+        mod = copy.deepcopy(data)
+        for i, entry in enumerate(mod[args.rack]["FX"]):
+            name, _, _ = fx_slot_info(entry)
+            if name and i > max_idx:
+                entry[name].setdefault("plainParams", {})["kParamEnable"] = 0.0
+        write_serum_cbor(args.out / f"{label}.SerumPreset", raw, header_len, payload, data, fields, mod)
+        print(f"wrote {args.out / f'{label}.SerumPreset'}")
+
+
+def cmd_isolate(args):
+    raw, header_len, payload, data, fields = decode_serum_cbor(args.preset)
+    mod = copy.deepcopy(data)
+    if args.no_mod:
+        for k, v in mod.items():
+            if k.startswith("ModSlot") and isinstance(v, dict) and v.get("source"):
+                v.setdefault("plainParams", {})["kParamBypass"] = 1.0
+    if args.only_slot is not None:
+        for rk in ("FXRack0", "FXRack1", "FXRack2"):
+            if rk not in mod or not isinstance(mod[rk], dict):
+                continue
+            for i, entry in enumerate(mod[rk].get("FX", [])):
+                name, _, _ = fx_slot_info(entry)
+                if name:
+                    en = 1.0 if (rk == args.rack and i == args.only_slot) else 0.0
+                    entry[name].setdefault("plainParams", {})["kParamEnable"] = en
+    for kv in args.set_fx_param:
+        param_name, val_str = kv.split("=", 1)
+        val = float(val_str) if val_str not in ("true", "false") and not val_str.startswith("k") else val_str
+        if val_str in ("true", "false"):
+            val = val_str == "true"
+        slot = mod[args.rack]["FX"][args.only_slot]
+        name, _, _ = fx_slot_info(slot)
+        slot[name].setdefault("plainParams", {})[param_name] = val
+    write_serum_cbor(args.out, raw, header_len, payload, data, fields, mod)
+    print(f"wrote {args.out}")
+
+
+def cmd_capture(args):
+    args.out.mkdir(parents=True, exist_ok=True)
+    for preset in args.presets:
+        wav_path = args.out / f"{preset.stem}.wav"
+        if wav_path.is_file() and not args.force:
+            print(f"exists: {wav_path}")
+            continue
+        env = {
+            **os.environ,
+            "AB_SAMPLE_RATE": str(args.rate),
+            "AB_FORMAT": "serum",
+            "AB_BPM": str(args.bpm),
+            "AB_TRANSPORT_PLAYING": "1" if args.playing else "0",
+        }
+        cmd = [
+            str(args.runner),
+            "--preset", str(preset),
+            "--out", str(wav_path),
+            "--id", preset.stem,
+            "--notes", args.notes,
+            "--length", str(args.duration),
+            "--timeout", "45",
+        ]
+        res = subprocess.run(cmd, env=env, capture_output=True, text=True)
+        if res.returncode != 0:
+            sys.stderr.write(f"runner failed for {preset} (rc={res.returncode}):\n{res.stderr}\n{res.stdout}\n")
+            raise SystemExit(res.returncode)
+        print(f"captured {wav_path}")
+
+
+def cmd_residual(args):
+    _, ref_raw = wavfile.read(args.ref)
+    _, nat_raw = wavfile.read(args.test)
+    _, dry_raw = wavfile.read(args.dry) if args.dry else (48000, None)
+    def to_f(a):
+        return a.astype(float) / (1 << (a.dtype.itemsize * 8 - 1)) if np.issubdtype(a.dtype, np.integer) else a.astype(float)
+    ref, nat = to_f(ref_raw), to_f(nat_raw)
+    dry = to_f(dry_raw) if dry_raw is not None else None
+    diff = nat - ref
+    for ch, name in ((0, "L"), (1, "R")):
+        r_rms = np.sqrt(np.mean(ref[:, ch] ** 2))
+        n_rms = np.sqrt(np.mean(nat[:, ch] ** 2))
+        d_rms = np.sqrt(np.mean(diff[:, ch] ** 2))
+        print(f"ch {name}: ref={20*np.log10(max(r_rms,1e-12)):+.2f} dBFS, test={20*np.log10(max(n_rms,1e-12)):+.2f} dBFS, diff/ref={100*d_rms/max(r_rms,1e-12):.2f}%")
+        if dry is not None:
+            from scipy.signal import correlate as sp_correlate
+            # Estimate wet only by subtracting dry scaled to best fit 0.1s..0.3s (note 1 active, before delay/reverb onset > 240ms)
+            a0, a1 = min(4800, len(dry)), min(14000, len(dry))
+            g_ref = np.dot(ref[a0:a1, ch], dry[a0:a1, ch]) / max(np.dot(dry[a0:a1, ch], dry[a0:a1, ch]), 1e-12)
+            g_nat = np.dot(nat[a0:a1, ch], dry[a0:a1, ch]) / max(np.dot(dry[a0:a1, ch], dry[a0:a1, ch]), 1e-12)
+            w_ref = ref[:, ch] - g_ref * dry[:, ch]
+            w_nat = nat[:, ch] - g_nat * dry[:, ch]
+            wr_rms = np.sqrt(np.mean(w_ref ** 2))
+            wn_rms = np.sqrt(np.mean(w_nat ** 2))
+            wd_rms = np.sqrt(np.mean((w_nat - w_ref) ** 2))
+            corr = np.corrcoef(w_ref, w_nat)[0, 1] if wr_rms > 1e-9 and wn_rms > 1e-9 else 0.0
+            # Find peak lag of dry -> w_ref and dry -> w_nat (positive lag = wet is delayed)
+            nxc = min(96000, len(dry))
+            xc_ref_l = sp_correlate(w_ref[:nxc], dry[:nxc, 0], mode="full", method="fft")
+            xc_ref_r = sp_correlate(w_ref[:nxc], dry[:nxc, 1], mode="full", method="fft")
+            lag_ref_l = int(np.argmax(np.abs(xc_ref_l[nxc - 1 : nxc + 48000])))
+            lag_ref_r = int(np.argmax(np.abs(xc_ref_r[nxc - 1 : nxc + 48000])))
+            xc_nat_l = sp_correlate(w_nat[:nxc], dry[:nxc, 0], mode="full", method="fft")
+            xc_nat_r = sp_correlate(w_nat[:nxc], dry[:nxc, 1], mode="full", method="fft")
+            lag_nat_l = int(np.argmax(np.abs(xc_nat_l[nxc - 1 : nxc + 48000])))
+            lag_nat_r = int(np.argmax(np.abs(xc_nat_r[nxc - 1 : nxc + 48000])))
+            print(f"  dry_gain ref={g_ref:.5f} nat={g_nat:.5f} | wet_ref={20*np.log10(max(wr_rms,1e-12)):+.2f} wet_nat={20*np.log10(max(wn_rms,1e-12)):+.2f} wet_diff/wet_ref={100*wd_rms/max(wr_rms,1e-12):.2f}% corr={corr:.4f}")
+            print(f"  peak lag (samples, ms) from dry L/R: ref=({lag_ref_l} [{lag_ref_l/48:.1f}ms], {lag_ref_r} [{lag_ref_r/48:.1f}ms]), nat=({lag_nat_l} [{lag_nat_l/48:.1f}ms], {lag_nat_r} [{lag_nat_r/48:.1f}ms])")
+
+
+def ensure_pp(d: dict) -> dict:
+    if not isinstance(d.get("plainParams"), dict):
+        d["plainParams"] = {}
+    return d["plainParams"]
+
+
+def cmd_make_clean(args):
+    raw, header_len, payload, data, fields = decode_serum_cbor(args.template)
+    mod = copy.deepcopy(data)
+    # Keep only Oscillator0 as clean mono saw (or sine), disable Osc1/2/3/4, VoiceFilter0/1, all ModSlots, all FX
+    for k, v in mod.items():
+        if k.startswith("ModSlot") and isinstance(v, dict) and v.get("source"):
+            ensure_pp(v)["kParamBypass"] = 1.0
+    for osc in ("Oscillator1", "Oscillator2", "Oscillator3", "Oscillator4"):
+        if osc in mod and isinstance(mod[osc], dict):
+            ensure_pp(mod[osc])["kParamEnable"] = 0.0
+    for flt in ("VoiceFilter0", "VoiceFilter1"):
+        if flt in mod and isinstance(mod[flt], dict):
+            ensure_pp(mod[flt])["kParamEnable"] = 0.0
+    osc0 = mod["Oscillator0"]
+    osc0["plainParams"] = {
+        "kParamEnable": 1.0,
+        "kParamVolume": 0.5,
+        "kParamUnison": 1.0,
+        "kParamPan": args.pan,
+        "kParamOctave": 0.0,
+        "kParamCoarsePit": 0.0,
+        "kParamFine": 0.0,
+        "kParamRandomStart": 0.0,
+    }
+    if "WTOsc0" in osc0 and isinstance(osc0["WTOsc0"], dict):
+        osc0["WTOsc0"]["plainParams"] = {"kParamInitialPhase": 0.0, "kParamRandomPhase": 0.0, "kParamWarpMenu": "kNoWarp"}
+        osc0["WTOsc0"].pop("relativePathToWT", None)
+    if "RoutingSlot0" in mod and isinstance(mod["RoutingSlot0"], dict):
+        ensure_pp(mod["RoutingSlot0"])["kParamRoutingDest"] = "kRoutingDestMaster"
+    mod.setdefault("Global0", {})["plainParams"] = {"kParamMasterVolume": 0.5}
+    if "Env0" in mod and isinstance(mod["Env0"], dict):
+        if args.sustain:
+            mod["Env0"]["plainParams"] = {"kParamAttack": 0.0, "kParamHold": 0.0, "kParamDecay": 0.0, "kParamSustain": 1.0, "kParamRelease": 0.01}
+        else:
+            mod["Env0"]["plainParams"] = {"kParamAttack": 0.0, "kParamHold": 0.0, "kParamDecay": 0.04, "kParamSustain": 0.0, "kParamRelease": 0.01}
+    for rk in ("FXRack0", "FXRack1", "FXRack2"):
+        if rk in mod and isinstance(mod[rk], dict):
+            for i, entry in enumerate(mod[rk].get("FX", [])):
+                name, _, _ = fx_slot_info(entry)
+                if name:
+                    en = 1.0 if (rk == args.rack and args.only_slot is not None and i == args.only_slot) else 0.0
+                    ensure_pp(entry[name])["kParamEnable"] = en
+    if args.only_slot is not None and args.set_fx_param:
+        slot = mod[args.rack]["FX"][args.only_slot]
+        name, _, _ = fx_slot_info(slot)
+        for kv in args.set_fx_param:
+            param_name, val_str = kv.split("=", 1)
+            if val_str in ("true", "false"):
+                val = val_str == "true"
+            elif val_str.startswith("k"):
+                val = val_str
+            else:
+                val = float(val_str)
+            ensure_pp(slot[name])[param_name] = val
+    write_serum_cbor(args.out, raw, header_len, payload, data, fields, mod)
+    print(f"wrote {args.out}")
+
+
+def cmd_windows(args):
+    sr, raw = wavfile.read(args.wav)
+    data = raw.astype(float) / (1 << (raw.dtype.itemsize * 8 - 1)) if np.issubdtype(raw.dtype, np.integer) else raw.astype(float)
+    step = int(sr * args.step_ms * 0.001)
+    for start in range(0, len(data), step):
+        seg = data[start : start + step]
+        if len(seg) < step // 2:
+            break
+        l_db = 20 * np.log10(max(np.sqrt(np.mean(seg[:, 0] ** 2)), 1e-12))
+        r_db = 20 * np.log10(max(np.sqrt(np.mean(seg[:, 1] ** 2)), 1e-12))
+        if max(l_db, r_db) > -90.0:
+            print(f"{start/sr:6.3f}s..{(start+len(seg))/sr:6.3f}s: L={l_db:+6.2f} dBFS  R={r_db:+6.2f} dBFS")
+
+
+def cmd_bands(args):
+    parity = load_parity_module()
+    sr, ref_raw = wavfile.read(args.ref)
+    sr2, test_raw = wavfile.read(args.test)
+    assert sr == sr2
+    def to_f(a):
+        return a.astype(float) / (1 << (a.dtype.itemsize * 8 - 1)) if np.issubdtype(a.dtype, np.integer) else a.astype(float)
+    ref, test = to_f(ref_raw), to_f(test_raw)
+    edges = [(50, 100), (100, 200), (200, 400), (400, 800), (800, 1600), (1600, 3200), (3200, 6400), (6400, 12800), (12800, 20000)]
+    def band_db(sig):
+        f = np.fft.rfftfreq(len(sig), 1.0 / sr)
+        p_m = np.abs(np.fft.rfft(0.5 * (sig[:, 0] + sig[:, 1]))) ** 2
+        p_s = np.abs(np.fft.rfft(0.5 * (sig[:, 0] - sig[:, 1]))) ** 2
+        out = []
+        for lo, hi in edges:
+            mask = (f >= lo) & (f < hi)
+            out.append((10 * np.log10(max(np.sum(p_m[mask]), 1e-20)), 10 * np.log10(max(np.sum(p_s[mask]), 1e-20))))
+        return out
+    br, bt = band_db(ref), band_db(test)
+    print(f"Total RMS: ref={parity.rms_db(ref):+.2f} dBFS  test={parity.rms_db(test):+.2f} dBFS  delta={parity.rms_db(test)-parity.rms_db(ref):+.2f} dB")
+    print("Band (Hz)     ref_M     test_M    diff_M  |   ref_S     test_S    diff_S")
+    for (lo, hi), (rm, rs), (tm, ts) in zip(edges, br, bt):
+        print(f"{lo:5d}-{hi:5d}  {rm:+7.2f}   {tm:+7.2f}   {tm-rm:+7.2f}  |  {rs:+7.2f}   {ts:+7.2f}   {ts-rs:+7.2f}")
+
+
+def cmd_echo_tf(args):
+    sr, ref_raw = wavfile.read(args.dry)
+    sr2, wet_raw = wavfile.read(args.wet)
+    assert sr == sr2
+    def to_f(a):
+        return a.astype(float) / (1 << (a.dtype.itemsize * 8 - 1)) if np.issubdtype(a.dtype, np.integer) else a.astype(float)
+    dry = to_f(ref_raw)
+    wet = to_f(wet_raw)
+    d0 = int(sr * args.dry_start_ms * 0.001)
+    w0 = int(sr * args.wet_start_ms * 0.001)
+    n = int(sr * args.len_ms * 0.001)
+    ds = dry[d0 : d0 + n]
+    ws = wet[w0 : w0 + n]
+    for ch_i, ch_name in enumerate(["L", "R"]):
+        d_rms = np.sqrt(np.mean(ds[:, ch_i] ** 2))
+        w_rms = np.sqrt(np.mean(ws[:, ch_i] ** 2))
+        print(f"{ch_name}: dry={20*np.log10(max(d_rms,1e-12)):+.3f} dBFS  wet={20*np.log10(max(w_rms,1e-12)):+.3f} dBFS  delta={20*np.log10(max(w_rms,1e-12)/max(d_rms,1e-12)):+.3f} dB  lag_corr_peak={int(np.argmax(np.correlate(ws[:, ch_i], ds[:, ch_i], mode='full')) - (n - 1))}")
+    f = np.fft.rfftfreq(n, 1.0 / sr)
+    fd = np.abs(np.fft.rfft(ds[:, args.dry_ch]))
+    fw = np.abs(np.fft.rfft(ws[:, args.wet_ch]))
+    print(f"Freq (Hz)   dry_{'LR'[args.dry_ch]}     wet_{'LR'[args.wet_ch]}     gain_dB")
+    for lo, hi in [(60, 120), (120, 250), (250, 500), (500, 1000), (1000, 2000), (2000, 4000), (4000, 8000), (8000, 16000)]:
+        m = (f >= lo) & (f < hi)
+        ed = 10 * np.log10(max(np.sum(fd[m] ** 2), 1e-20))
+        ew = 10 * np.log10(max(np.sum(fw[m] ** 2), 1e-20))
+        print(f"{lo:5d}-{hi:5d} {ed:+7.2f}   {ew:+7.2f}   {ew-ed:+7.2f}")
+
+
+def cmd_report_query(args):
+    files = sorted(args.dir.rglob("*.report.json"))
+    for p in files:
+        r = json.load(p.open())
+        matches = [
+            e for e in r.get("entries", [])
+            if args.pattern in e.get("path", "") and (args.all or e.get("kind") != "ignored")
+        ]
+        if not matches:
+            continue
+        print(f"=== {p.parent.name}/{p.stem.replace('.report', '')} ===")
+        for e in matches:
+            print(f"  {e.get('kind',''):12s} {e.get('impact',''):8s} {e.get('path',''):52s} val={str(e.get('value','')):12s} -> {e.get('key',''):22s} = {str(e.get('ours','')):12s} ({e.get('detail','')})")
+
+
+def cmd_compare(args):
+    parity = load_parity_module()
+    rate_ref, ref_raw = wavfile.read(args.ref)
+    rate_nat, nat_raw = wavfile.read(args.test)
+    if rate_ref != rate_nat:
+        raise SystemExit(f"sample rate mismatch: {rate_ref} vs {rate_nat}")
+    if ref_raw.shape != nat_raw.shape:
+        raise SystemExit(f"shape mismatch: {ref_raw.shape} vs {nat_raw.shape}")
+    ref = ref_raw.astype(float) / (1 << (ref_raw.dtype.itemsize * 8 - 1)) if np.issubdtype(ref_raw.dtype, np.integer) else ref_raw.astype(float)
+    nat = nat_raw.astype(float) / (1 << (nat_raw.dtype.itemsize * 8 - 1)) if np.issubdtype(nat_raw.dtype, np.integer) else nat_raw.astype(float)
+    m = parity.metrics(ref, nat, rate_ref)
+    al = parity.aligned_waveform(ref, nat, rate_ref)
+    ch = m["stereo"]
+    out = {
+        "spectrum_db": m["spectrum_db"],
+        "envelope_db": m["envelope_db"],
+        "level_delta_db": m["level_delta_db"],
+        "side_mid_delta_db": ch["side_mid_delta_db"],
+        "relative_rms_percent": m["relative_rms_percent"],
+        "aligned_lag_samples": al["lag_samples"],
+        "aligned_rms_percent": al["relative_rms_percent"],
+        "lr_correlation": ch["lr_correlation"],
+        "ref_dbfs": parity.rms_db(ref),
+        "test_dbfs": parity.rms_db(nat),
+    }
+    print(json.dumps(out, indent=2))
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    sub = parser.add_subparsers(dest="cmd", required=True)
+
+    p_ins = sub.add_parser("inspect", help="Inspect FX racks and import reports for manifest cases")
+    p_ins.add_argument("--manifest", type=Path, default=Path("tools/preset-render/serum-factory-holdout.json"))
+    p_ins.add_argument("--preset-root", type=Path, default=SERUM_ROOT_DEFAULT / "Presets/Factory")
+    p_ins.add_argument("--serum-root", type=Path, default=SERUM_ROOT_DEFAULT)
+    p_ins.add_argument("--importer", type=Path, default=IMPORTER_DEFAULT)
+    p_ins.add_argument("--out", type=Path, required=True)
+    p_ins.add_argument("--case", help="Single case id")
+    p_ins.add_argument("--verbose", "-v", action="store_true")
+    p_ins.set_defaults(func=cmd_inspect)
+
+    p_stg = sub.add_parser("stages", help="Generate cumulative stage .SerumPreset files for an FX rack")
+    p_stg.add_argument("--preset", type=Path, required=True)
+    p_stg.add_argument("--rack", default="FXRack0")
+    p_stg.add_argument("--out", type=Path, required=True)
+    p_stg.set_defaults(func=cmd_stages)
+
+    p_iso = sub.add_parser("isolate", help="Isolate one FX slot and optionally override plainParams")
+    p_iso.add_argument("--preset", type=Path, required=True)
+    p_iso.add_argument("--rack", default="FXRack0")
+    p_iso.add_argument("--only-slot", type=int, required=True)
+    p_iso.add_argument("--no-mod", action="store_true")
+    p_iso.add_argument("--set", dest="set_fx_param", action="append", default=[], help="kParamName=value")
+    p_iso.add_argument("--out", type=Path, required=True)
+    p_iso.set_defaults(func=cmd_isolate)
+
+    p_cap = sub.add_parser("capture", help="Capture reference WAVs for one or more .SerumPreset files")
+    p_cap.add_argument("presets", nargs="+", type=Path)
+    p_cap.add_argument("--out", type=Path, required=True)
+    p_cap.add_argument("--runner", type=Path, default=RUNNER_DEFAULT)
+    p_cap.add_argument("--notes", default=FACTORY_NOTES)
+    p_cap.add_argument("--duration", type=float, default=4.0)
+    p_cap.add_argument("--rate", type=int, default=48000)
+    p_cap.add_argument("--bpm", type=float, default=120.0)
+    p_cap.add_argument("--playing", action="store_true")
+    p_cap.add_argument("--force", action="store_true")
+    p_cap.set_defaults(func=cmd_capture)
+
+    p_res = sub.add_parser("residual", help="Analyze channel-wise dry/wet residual and lags")
+    p_res.add_argument("ref", type=Path)
+    p_res.add_argument("test", type=Path)
+    p_res.add_argument("--dry", type=Path)
+    p_res.set_defaults(func=cmd_residual)
+
+    p_mc = sub.add_parser("make-clean", help="Build a clean deterministic single-oscillator probe preset")
+    p_mc.add_argument("--template", type=Path, required=True)
+    p_mc.add_argument("--rack", default="FXRack0")
+    p_mc.add_argument("--only-slot", type=int, default=None)
+    p_mc.add_argument("--pan", type=float, default=0.0, help="-50 L, 0 center, +50 R")
+    p_mc.add_argument("--sustain", action="store_true", help="Full sustain Env0 instead of 40ms burst")
+    p_mc.add_argument("--set", dest="set_fx_param", action="append", default=[], help="kParamName=value")
+    p_mc.add_argument("--out", type=Path, required=True)
+    p_mc.set_defaults(func=cmd_make_clean)
+
+    p_win = sub.add_parser("windows", help="Print L/R RMS dBFS in time windows")
+    p_win.add_argument("wav", type=Path)
+    p_win.add_argument("--step-ms", type=float, default=250.0)
+    p_win.set_defaults(func=cmd_windows)
+
+    p_bnd = sub.add_parser("bands", help="Compare mid/side octave-band energy between two WAVs")
+    p_bnd.add_argument("ref", type=Path)
+    p_bnd.add_argument("test", type=Path)
+    p_bnd.set_defaults(func=cmd_bands)
+
+    p_cmp = sub.add_parser("compare", help="Compare reference and test stereo WAVs")
+    p_cmp.add_argument("ref", type=Path)
+    p_cmp.add_argument("test", type=Path)
+    p_cmp.set_defaults(func=cmd_compare)
+
+    p_etf = sub.add_parser("echo-tf", help="Measure gain and frequency response of one delayed window vs dry")
+    p_etf.add_argument("dry", type=Path)
+    p_etf.add_argument("wet", type=Path)
+    p_etf.add_argument("--dry-start-ms", type=float, default=0.0)
+    p_etf.add_argument("--wet-start-ms", type=float, default=250.0)
+    p_etf.add_argument("--len-ms", type=float, default=250.0)
+    p_etf.add_argument("--dry-ch", type=int, default=0)
+    p_etf.add_argument("--wet-ch", type=int, default=0)
+    p_etf.set_defaults(func=cmd_echo_tf)
+
+    p_rq = sub.add_parser("report-query", help="Query entries in report.json files matching a substring")
+    p_rq.add_argument("dir", type=Path)
+    p_rq.add_argument("pattern")
+    p_rq.add_argument("--all", action="store_true")
+    p_rq.set_defaults(func=cmd_report_query)
+
+    args = parser.parse_args()
+    args.func(args)
+
+
+if __name__ == "__main__":
+    main()
