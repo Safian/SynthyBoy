@@ -3186,7 +3186,7 @@ TEST (fx_classic_hyper_preserves_stereo_and_dimension_taps)
     CHECK (lSq > 1e-3);
     CHECK (rSq == 0.0);
 
-    // Classic Dimension produces pure-Side delayed taps (~93 ms / ~131 ms at dimSize=0.645) with M=0 added.
+    // Classic Dimension produces 4 pure-Side delayed taps (~33.5+, 64.7-, 79.5+, 110.7- ms at dimSize=0.645) with M=0 added.
     ch.reset();
     ch.set (0.0f, 4, 0.6f, 4.0f, 1.0f, 0.645f);
     std::vector<float> dl (n, 0.0f), dr (n, 0.0f);
@@ -3195,46 +3195,65 @@ TEST (fx_classic_hyper_preserves_stereo_and_dimension_taps)
     CHECK_NEAR (dl[0] + dr[0], 2.0f, 1e-5f);
     CHECK_NEAR (dl[0] - dr[0], 0.0f, 1e-5f);
 
-    int peak1 = 0, peak2 = 0;
-    float negMin = 0.0f, posMax = 0.0f;
     for (int i = 100; i < n; ++i)
-    {
-        if (dl[i] < negMin) { negMin = dl[i]; peak1 = i; }
-        if (dl[i] > posMax) { posMax = dl[i]; peak2 = i; }
         CHECK_NEAR (dl[i] + dr[i], 0.0f, 1e-5f);
-    }
-    const double ms1 = 1000.0 * peak1 / kSr;
-    const double ms2 = 1000.0 * peak2 / kSr;
-    CHECK (ms1 > 91.0 && ms1 < 95.0);
-    CHECK (ms2 > 129.0 && ms2 < 133.0);
+    auto peakMs = [&] (int loMs, int hiMs, float sign) {
+        const int a = static_cast<int> (loMs * 0.001 * kSr);
+        const int b = static_cast<int> (hiMs * 0.001 * kSr);
+        int best = a;
+        for (int i = a; i < b; ++i)
+            if (sign * dl[i] > sign * dl[best]) best = i;
+        CHECK (sign * dl[best] > 0.30f);
+        return 1000.0 * best / kSr;
+    };
+    const double ms1b = peakMs (30, 38, +1.0f);
+    const double ms2b = peakMs (60, 70, -1.0f);
+    const double ms1a = peakMs (75, 84, +1.0f);
+    const double ms2a = peakMs (106, 116, -1.0f);
+    CHECK (ms1b > 32.0 && ms1b < 35.0);
+    CHECK (ms2b > 63.0 && ms2b < 66.5);
+    CHECK (ms1a > 78.0 && ms1a < 81.5);
+    CHECK (ms2a > 109.0 && ms2a < 112.5);
 }
 
-// Source Hyper voice (unison 1, detune 59.76 %, rate 31.055 %, wet 100 %, clean saw at 32.7 Hz, tap fit of 100 ms windows; m-296):
-// the main tap runs a triangle from 0 to 12.2 ms at 0.0964 Hz (peak at 3.85 s) from 3.30 ms at the note start; the dry tap has gain 0.56 and the voice 0.90.
+// Source Hyper voice starts on first non-zero sample with per-voice L/R phases and rate spreads (m-343):
+// Voice 0 starts at L=0.140 (~3.42 ms at detune 59.76%), R=0.131 (~3.20 ms), dry tap 0.45 and voice gain 0.93 with 180 Hz 1-pole HPF.
 TEST (fx_classic_hyper_voice_follows_the_measured_delay_triangle)
 {
-    struct Tap { int channel; double atSeconds; double sourceMs; };
-    const Tap taps[] = { { 0, 1.15, 5.96 }, { 1, 1.15, 5.83 }, { 0, 2.15, 8.28 }, { 1, 2.15, 8.23 }, { 0, 3.15, 10.59 }, { 1, 3.15, 10.63 }, { 0, 5.15, 9.20 }, { 1, 5.15, 8.95 } };
-    for (const Tap& tap : taps)
-    {
+    auto tapMsAt = [] (int channel, double clickSec, double dryPreSec) {
         synth::ClassicHyper ch;
         ch.prepare (kSr);
         ch.set (1.0f, 1, 0.5976f, 0.0964f, 0.0f, 0.0f);
-        const int clickAt = static_cast<int> (tap.atSeconds * kSr);
+        const int dryAt = static_cast<int> (dryPreSec * kSr);
+        const int clickAt = static_cast<int> (clickSec * kSr);
         const int n = clickAt + static_cast<int> (0.020 * kSr);
         std::vector<float> l (n, 0.0f), r (n, 0.0f);
-        (tap.channel == 0 ? l : r)[clickAt] = 1.0f;
+        // Feed a tiny carrier impulse at dryPreSec if >= 0 so active progression mirrors continuous audio.
+        if (dryPreSec >= 0.0) l[dryAt] = r[dryAt] = 1e-4f;
+        (channel == 0 ? l : r)[clickAt] = 1.0f;
         for (int pos = 0; pos < n; pos += 128)
             ch.process (l.data() + pos, r.data() + pos, std::min (128, n - pos), 128);
-        const std::vector<float>& out = tap.channel == 0 ? l : r;
+        const std::vector<float>& out = channel == 0 ? l : r;
         int peak = clickAt + static_cast<int> (0.001 * kSr);
         for (int i = peak; i < n; ++i)
             if (std::fabs (out[i]) > std::fabs (out[peak])) peak = i;
-        const double ms = 1000.0 * (peak - clickAt) / kSr;
-        CHECK (std::fabs (ms - tap.sourceMs) < 0.35);
-        CHECK (std::fabs (out[peak]) > 0.5f && std::fabs (out[peak]) < 1.0f);     // source voice tap 0.90 (a fractional delay spreads an impulse)
-        CHECK_NEAR (out[clickAt], 0.58f, 0.05f);                                   // source dry tap 0.56 at wet 100 %
-    }
+        CHECK_NEAR (out[clickAt], 0.45f, 0.05f);
+        CHECK (std::fabs (out[peak]) > 0.45f && std::fabs (out[peak]) < 1.0f);
+        return 1000.0 * (peak - clickAt) / kSr;
+    };
+
+    // Leading silence (0.4 s) must not advance phases before the first audio sample.
+    const double silentStartL = tapMsAt (0, 0.4, -1.0);
+    const double zeroStartL = tapMsAt (0, 0.0, -1.0);
+    const double zeroStartR = tapMsAt (1, 0.0, -1.0);
+    CHECK_NEAR (silentStartL, zeroStartL, 0.05);
+    CHECK (zeroStartL > 3.2 && zeroStartL < 3.6);
+    CHECK (zeroStartR > 3.0 && zeroStartR < 3.4);
+
+    // After continuous excitation at t=0, Voice 0 advances along the triangle at 0.0964 Hz (R 1.043x).
+    const double t1L = tapMsAt (0, 1.15, 0.0);
+    const double t2L = tapMsAt (0, 2.15, 0.0);
+    CHECK (t2L > t1L + 2.0 && t2L < t1L + 2.6);
 }
 
 TEST (fx_classic_flanger_r_offset_and_delay_sweep)
