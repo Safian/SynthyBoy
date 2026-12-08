@@ -946,7 +946,7 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
     const float* const pModR = modRP;
     const auto P = [this, pBase, pMod] (int idx) noexcept { return readParam (pBase, pMod, idx); };
     const auto PR = [this, pBase, pModR] (int idx) noexcept { return readParam (pBase, pModR, idx); };
-    // the Fade In of a random LFO (an imported Rise): its output grows linearly from the centre over the fade time, counted from the start of the note
+    // the Fade In of a random LFO (an imported Rise): its output grows linearly from the bottom of its range (the unipolar value is scaled by the fade) over the fade time, counted from the start of the note
     const auto rlfoFade = [this, &pi, &P] (int r) noexcept -> float
     {
         const int fi = pi.rlfo[r].fadeIn;
@@ -1257,7 +1257,7 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
     for (int l = 0; l < 10; ++l)
         src[srcLfo (l)] = 0.5f + 0.5f * lfoOut[l];
     for (int r = 0; r < 4; ++r)
-        src[srcRlfo (r)] = 0.5f + 0.5f * rlfoOut[r] * rlfoFade (r);
+        src[srcRlfo (r)] = (0.5f + 0.5f * rlfoOut[r]) * rlfoFade (r);
     for (int m = 0; m < 8; ++m)
         src[srcMacro (m)] = g.macro[m];
     src[kSrcVelocity] = curvedSource (vel, velCurve, velCurved, velGlide, fdt, portSeconds);
@@ -1299,7 +1299,7 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
         for (int l = 0; l < 10; ++l)
             srcR[srcLfo (l)] = 0.5f + 0.5f * lfoOutR[l];
         for (int r = 0; r < 4; ++r)
-            srcR[srcRlfo (r)] = 0.5f + 0.5f * rlfoOutR[r] * rlfoFade (r);
+            srcR[srcRlfo (r)] = (0.5f + 0.5f * rlfoOutR[r]) * rlfoFade (r);
         srcR[kSrcStereo] = 0.0f;
         voiceAge += fdt;
         EvalContext ctx;

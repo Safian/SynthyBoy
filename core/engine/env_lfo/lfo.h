@@ -193,11 +193,18 @@ public:
     }
 
     /** Advances `cycles` (rate * time) and returns -1 .. 1. */
-    float advance (int style, float cycles) noexcept
+    float advance (int style, float cycles, bool classic = false) noexcept
     {
         if (style == 3 || style == 4)
         {
-            const float totalT = std::clamp (cycles, 0.0f, 0.25f) * 8.0f;
+            // The Lorenz attractor of the imported random LFO (m-409): with the classic transfer the system runs 2 time units per cycle of the LFO rate (the Rossler one keeps 8), from a fixed start state: the instrument's
+            // free-running Lorenz LFO starts at (2.4, 4.75, 0.95) at the first sample of the render, whatever its rate.
+            if (classic && style == 3 && phase == 0.0f)
+            {
+                lx = 2.4f; ly = 4.75f; lz = 0.95f;
+            }
+            phase = 1.0f; // the phase is unused by the attractors: 0 marks a fresh start
+            const float totalT = (classic && style == 3) ? std::clamp (cycles, 0.0f, 1.0f) * 2.0f : std::clamp (cycles, 0.0f, 0.25f) * 8.0f;
             const float hMax = (style == 3) ? 0.01f : 0.05f;
             const int steps = totalT > 0.0f ? std::clamp (static_cast<int> (std::ceil (totalT / hMax)), 1, 64) : 0;
             const float h = steps > 0 ? totalT / static_cast<float> (steps) : 0.0f;

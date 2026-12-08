@@ -2859,7 +2859,7 @@ void SynthEngine::controlTick() noexcept
         const int sync = static_cast<int> (base[static_cast<size_t> (ri.sync)] + 0.5f);
         const float rate = voiceLfoFactor * lfoRateHz (sync, base[static_cast<size_t> (ri.rate)], static_cast<int> (base[static_cast<size_t> (ri.division)] + 0.5f), globals.bpm, 440.0f, lastNoteSemis,
                                       base[static_cast<size_t> (ri.keyTranspose)], base[static_cast<size_t> (ri.keyTune)]);
-        rlfoValue[r] = rlfo[r].advance (static_cast<int> (base[static_cast<size_t> (ri.style)] + 0.5f), rate * fdt);
+        rlfoValue[r] = rlfo[r].advance (static_cast<int> (base[static_cast<size_t> (ri.style)] + 0.5f), rate * fdt, base[static_cast<size_t> (pi.classicMatrixTransfer)] >= 0.5f);
     }
     // the macros are destinations too: the modulation of the last period moves their control (an MPE axis that drives a macro wins)
     for (int m = 0; m < 8; ++m)

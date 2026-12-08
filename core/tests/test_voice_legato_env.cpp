@@ -226,3 +226,25 @@ TEST (rlfo_attractors_scale_rate_and_stay_stable)
     }
 }
 
+
+TEST (rlfo_classic_lorenz_starts_from_the_fixed_state_and_runs_two_system_units_per_cycle)
+{
+    // the imported Lorenz LFO (m-409): the same trajectory for every seed, starting at x = 2.4 (output 0.05 x) and running 2 system time units per cycle of the rate
+    RandomLfo a;
+    RandomLfo b;
+    a.seed (1u);
+    b.seed (999u);
+    const float first = a.advance (3, 1.0e-6f, true);
+    CHECK_NEAR (first, 0.05f * 2.4f, 2.0e-3f);
+    CHECK_EQ (b.advance (3, 1.0e-6f, true), first);
+    // one cycle at rate 1 Hz in 5 ms steps equals 2 system units: the single big step of the same total gives the same state
+    RandomLfo c;
+    RandomLfo d;
+    c.seed (5u);
+    d.seed (6u);
+    float lastC = 0.0f;
+    for (int i = 0; i < 200; ++i)
+        lastC = c.advance (3, 0.005f, true);
+    const float lastD = d.advance (3, 1.0f, true);
+    CHECK_NEAR (lastC, lastD, 0.02f);
+}
