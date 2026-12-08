@@ -253,11 +253,8 @@ public:
                     out[1] += sig[b][1] * totalGain;
                 }
             }
-            // the three band peak mode of the source (Modern, three bands) blends the wet path with the input itself: the band sum has the all pass phase of the crossovers (180 degrees at each crossover frequency),
-            // so a Mix below 100 percent dips the output there by 20 log10 (1 - 2 mix) dB (m-390); the other modes blend with the band sum
-            const bool dryIsInput = p.bands == 3 || multibandPeak;
-            float d[2] = { dryIsInput ? in[0] : sig[0][0] + sig[1][0] + sig[2][0],
-                           dryIsInput ? in[1] : sig[0][1] + sig[1][1] + sig[2][1] };
+            float d[2] = { p.bands == 3 ? in[0] : sig[0][0] + sig[1][0] + sig[2][0],
+                           p.bands == 3 ? in[1] : sig[0][1] + sig[1][1] + sig[2][1] };
             if (limitMode)
                 for (int c = 0; c < 2; ++c)
                 {

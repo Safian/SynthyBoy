@@ -401,34 +401,6 @@ TEST (fx_compressor_static_laws_c1_c2)
     }
 }
 
-// The three band peak mode of the source blends its wet path with the input itself (m-390): the band sum is an all pass with 180 degrees at each crossover, so a Mix below 100 percent dips the output
-// there by 20 log10 (1 - 2 mix) dB while a sine far from the crossovers stays within 1 dB.
-TEST (fx_compressor_multiband_peak_mix_blends_with_the_input)
-{
-    const auto multiband = [] (float mix)
-    {
-        KV k = { { "compressor.on", 1 }, { "compressor.bands", 0 }, { "compressor.limit", 2 }, { "compressor.attack", 0 }, { "compressor.release", 50 }, { "compressor.mix", mix } };
-        for (const char* band : { "low", "mid", "high" })
-        {
-            k.push_back ({ std::string ("compressor.") + band + ".upper_threshold", 12 });
-            k.push_back ({ std::string ("compressor.") + band + ".upper_ratio", 0 });
-            k.push_back ({ std::string ("compressor.") + band + ".lower_ratio", 0 });
-            k.push_back ({ std::string ("compressor.") + band + ".gain", 0 });
-        }
-        return k;
-    };
-    for (const int note : { 48, 69 }) // 130.8 Hz (the crossover is 128.3 Hz) and 440 Hz
-    {
-        const double full = sinePeakDb (multiband (100), 100, note);
-        const double blend = sinePeakDb (multiband (80), 100, note);
-        std::printf ("    note %d: mix 100 %.2f dB, mix 80 %.2f dB, change %.2f dB\n", note, full, blend, blend - full);
-        if (note == 48)
-            CHECK (blend - full < -3.0);
-        else
-            CHECK (blend - full > -1.0);
-    }
-}
-
 TEST (fx_compressor_extra_mode_and_limiter)
 {
     // classic wavetable synth mode: a hard knee at the threshold, the slope above it is 1 - rho
