@@ -225,6 +225,28 @@ void Importer::prepareReportPaths()
         if (target == "kParamEnable" || target == "kParamBypass") switchesModulated = true;
         if (target == "kParamWarpMenu" || target == "kParamWarpMenu2" || target == "kParamPitchMode") voiceSourcesUsed = true;
     }
+    // An FX unit with a stored kParamEnable of 0 that nothing modulates is inactive: the key `<unit type><destModuleID>` (the id is 100 * rack + position in the rack, e.g. "FXReverb1" or
+    // "FXDistortion204") lets the route mapping of serum_fx.cpp mark a modulation route whose destination is that unit as inactive (the same lookup it does for an
+    // Oscillator or a VoiceFilter destination).
+    if (! switchesModulated)
+    {
+        for (int rack = 0; rack < 3; ++rack)
+        {
+            const int list = get (get (0, ("FXRack" + std::to_string (rack)).c_str()), "FX");
+            if (list < 0 || N (list).type != cbor::Type::array || N (list).floatArray) continue;
+            for (uint32_t i = 0; i < N (list).count; ++i)
+            {
+                const int unitId = rack * 100 + static_cast<int> (i);
+                const int unit = static_cast<int> (d.kids[N (list).first + i]);
+                std::string name;
+                int body = -1;
+                forMap (unit, [&] (const std::string& nm, int v, int) { if (nm.rfind ("FX", 0) == 0 && isMap (v)) { name = nm; body = v; } });
+                const int enable = get (get (body, "plainParams"), "kParamEnable");
+                if (body >= 0 && isNumber (enable) && num (enable, 1.0) == 0.0 && name.rfind ("FXSplit", 0) != 0)
+                    reportPaths[name + std::to_string (unitId)] = SerumLossImpact::inactive;
+            }
+        }
+    }
     if (switchesModulated || voiceSourcesUsed) return;
     for (const char* kind : { "Oscillator", "VoiceFilter" })
     {
@@ -514,10 +536,84 @@ void Importer::runPreset()
     voicePanel (false);
     for (int r = 0; r < 3 && ! cancelled(); ++r) fxRack (r, false);
     modSlots();
+    adjustVoiceModSlots();
     curves();
     midiMapSection (get (0, "midiMap"), "midiMap");
+    arp();
+    clipPlayer();
     exportMidiClips();
     unmappedTopLevel();
+}
+
+void Importer::adjustVoiceModSlots()
+{
+    for (int k = 0; k < 64 && ! cancelled(); ++k)
+    {
+        const std::string name = "ModSlot" + std::to_string (k);
+        const int S = get (0, name.c_str());
+        if (S < 0)
+            continue;
+        const int src = get (S, "source");
+        if (src < 0 || N (src).type != cbor::Type::array || N (src).count < 1 || d.arrayNumber (static_cast<uint32_t> (src), 0) == 0.0)
+            continue;
+        const int typeNode = get (S, "destModuleTypeString"), idNode = get (S, "destModuleID"), paramNode = get (S, "destModuleParamName");
+        const std::string destType = isText (typeNode) ? str (typeNode) : "";
+        const std::string destParam = isText (paramNode) ? str (paramNode) : "";
+        const int destId = idNode >= 0 ? static_cast<int> (num (idNode)) : 0;
+        const int pp = get (S, "plainParams");
+        const int amountNode = get (pp, "kParamAmount");
+        if (amountNode < 0)
+            continue;
+        char pfxBuf[16];
+        std::snprintf (pfxBuf, sizeof pfxBuf, "mod%02d", k + 1);
+        const std::string area = "mod" + std::to_string (k + 1), amtKey = std::string (pfxBuf) + ".amount";
+        if (destType == "Oscillator" && destId >= 0 && destId <= 2 && destParam == "kParamPitch")
+        {
+            // The source pitch knob spans -12 .. +12 st and the modulation is summed in that knob domain: a bipolar source moves it +-12 st at 100%,
+            // a unipolar one 24 st at 100%. osc#.transpose spans -48 .. +48 st and a bipolar source moves it by half the width, so the depth is x0.25.
+            const double st = store (amtKey, std::clamp (num (amountNode) * 0.25, -100.0, 100.0));
+            for (auto& e : R.report.entries)
+                if (e.area == area && e.ourKey == amtKey)
+                    e.ourValue = fmt (st);
+        }
+        else if (destType == "Global" && destParam == "kParamVoiceAmp")
+        {
+            // VoiceAmp modulates per-voice linear gain [0, 2]; undo the dB-destination clamp applied by modSlots().
+            const double st = store (amtKey, std::clamp (num (amountNode), -100.0, 100.0));
+            for (auto& e : R.report.entries)
+                if (e.area == area && e.ourKey == amtKey && e.kind == ItemKind::approximated && e.detail == "db_destination_depth_limited")
+                {
+                    R.report.numApproximated = std::max (0, R.report.numApproximated - e.count);
+                    R.report.numImported += e.count;
+                    auto& loss = R.report.losses[static_cast<size_t> (e.impact)];
+                    loss.approximatedIssues = std::max (0, loss.approximatedIssues - 1);
+                    loss.approximatedLeaves = std::max (0, loss.approximatedLeaves - e.count);
+                    e.kind = ItemKind::imported;
+                    e.reason = Reason::exact;
+                    e.ourValue = fmt (st);
+                    e.detail.clear();
+                    break;
+                }
+        }
+        else if (destType == "NoiseOsc" && destParam == "kParamColor" && R.values.plain[static_cast<size_t> (indexOf ("noise.type"))] >= 0.5)
+        {
+            // A noise file plays at the rate of its colour dial: the modulation moves the playback rate, not the colour filter. The dial is 384 st per unit
+            // below its middle and 96 st per unit above it; noise.pitch spans 96 st at a depth of 1, so the depth follows the side of the stored dial.
+            const int pitchIdx = indexOf ("noise.pitch");
+            const int colorNode = get (get (get (0, "Oscillator3"), "NoiseOsc3"), "plainParams");
+            const double color = num (get (colorNode, "kParamColor"), 0.5);
+            const double st = store (amtKey, std::clamp (num (amountNode) * (color < 0.5 ? 4.0 : 1.0), -100.0, 100.0));
+            store (std::string (pfxBuf) + ".destination", static_cast<double> (modDestinationChoiceOf (static_cast<size_t> (pitchIdx))));
+            for (auto& e : R.report.entries)
+                if (e.area == area && e.ourKey == amtKey)
+                    e.ourValue = fmt (st);
+                else if (e.area == area && e.ourKey == std::string (pfxBuf) + ".destination")
+                {
+                    e.ourValue = "noise.pitch";
+                    e.detail = "noise_sample_color_modulates_playback_rate";
+                }
+        }
+    }
 }
 
 // GROUPA2 (WP-02): the CC map of a preset or of a .SerumMIDIMap file. The ids are `module * 1,000,000 + index * 1,000 + parameter`; only the macros are decoded

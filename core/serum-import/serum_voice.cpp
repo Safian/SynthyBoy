@@ -48,6 +48,20 @@ int nearestDivision (double beats)
     }
     return best;
 }
+
+int bpmDensityDivision (double v)
+{
+    // Synthetic tests pass beats (<= 16), while saved Serum kDensityBPM files store the 0.1..1000 knob encoding.
+    if (v <= 16.0)
+        return nearestDivision (v);
+    const double t = std::pow (std::clamp (v / 1000.0, 0.0, 1.0), 0.25);
+    if (t < 0.491) return 3;   // 1/2
+    if (t < 0.560) return 6;   // 1/4
+    if (t < 0.630) return 9;   // 1/8
+    if (t < 0.698) return 12;  // 1/16
+    if (t < 0.769) return 15;  // 1/32
+    return 18;                 // 1/64
+}
 } // namespace
 
 void Importer::granularRates (int n, int plain, const std::string& area, const std::string& path)
@@ -92,7 +106,7 @@ void Importer::granularRates (int n, int plain, const std::string& area, const s
         const double v = num (dn);
         bool cl = false;
         const char* target = dMode == 1 ? "gran.density_sync" : (dMode == 2 ? "gran.density_grains" : "gran.density");
-        const double st = store (key (target), dMode == 1 ? nearestDivision (v) : (dMode == 2 ? std::round (v) : v), &cl);
+        const double st = store (key (target), dMode == 1 ? bpmDensityDivision (v) : (dMode == 2 ? std::round (v) : v), &cl);
         setByFile[static_cast<size_t> (indexOf (key (target)))] = 1;
         entry (cl || dMode == 1 ? ItemKind::approximated : ItemKind::imported, cl ? Reason::clamped : (dMode == 1 ? Reason::enumRemapped : Reason::exact), area, path + "/kParamDensity", valueText (dn),
                key (target), fmt (st), dMode == 1 ? "granular_density_beats_to_the_nearest_division" : (dMode == 2 ? "granular_density_grains" : "granular_density_in_hz_assumed"));
@@ -123,7 +137,8 @@ void Importer::granularRates (int n, int plain, const std::string& area, const s
         const double v = num (ln);
         bool cl = false;
         const char* target = lMode == 1 ? "gran.length_sync" : (lMode == 3 ? "gran.length_percent" : "gran.length");
-        const double raw = lMode == 1 ? nearestDivision (v) : (lMode == 3 ? v * 100.0 : v * 1000.0);
+        // Serum kLengthBPM stores grain length in seconds at 120 BPM (2 beats per stored unit), measured against the reference runner on 0.125 .. 1.0.
+        const double raw = lMode == 1 ? nearestDivision (2.0 * v) : (lMode == 3 ? v * 100.0 : v * 1000.0);
         const double st = store (key (target), raw, &cl);
         setByFile[static_cast<size_t> (indexOf (key (target)))] = 1;
         entry (cl || lMode == 1 || lMode == 3 ? ItemKind::approximated : ItemKind::imported, cl ? Reason::clamped : (lMode == 1 || lMode == 3 ? Reason::enumRemapped : Reason::exact), area,
@@ -187,17 +202,7 @@ void Importer::oscillator (int i)
         store (key ("unison.detune_curve"), 0);
     }
 
-    {
-        // A517: a sample, a granular and a spectral oscillator of ours plays quieter than the Serum one at the same volume (controlled experiments: the same sample in both, C3, the
-        // default volume: -3.0 dB for 8 of 8 samples of the sample oscillator, -4.9 dB median for the granular one (-4.6 .. -5.2 for 6 of 8), -14.6 dB median for the spectral one (-12.0 .. -18.3, a constant of the engine: it does not fit the
-        // range of the level); the multisample instrument has its own trim in the zones). The level of the oscillator is raised by it as far as its range goes (100 %)
-        if (kind >= 2)
-        {
-            const double trimDb = kind == 2 ? 3.0 : (kind == 3 ? 4.9 : 0.0);   // the spectral oscillator carries its 14.6 dB in the engine
-            const int li = indexOf (key ("level"));
-            if (li >= 0) store (key ("level"), std::min (100.0, static_cast<double> (R.values.plain[static_cast<size_t> (li)]) * std::pow (10.0, trimDb / 20.0)));
-        }
-    }
+    // Sample and Granular trims are applied in LibOsc when unison.law == 1 so zero-level modulated oscillators receive them too.
 
     // on / off (OSC A is on in the init state)
     {
@@ -330,7 +335,12 @@ void Importer::oscillator (int i)
                          bplain, n, area, bp + "/plainParams", bum, true,
                          { "kParamTablePos", "kParamDensity", "kParamDensityMode", "kParamGrainLength", "kParamLengthMode" });
         if (kind == 3)
+        {
             granularRates (n, bplain, area, bp + "/plainParams");
+            // Serum's granular window defaults to 100 % depth when kParamWindowParam is omitted (m-329; engine default is 50 %).
+            if (get (bplain, "kParamWindowParam") < 0)
+                store (key ("gran.window_amount"), 100.0);
+        }
         if (kind == 4)
         {
             // the drawn mask of the spectral filter (flex): x = position on the log frequency axis, y = 0 .. 1 with 0.5 unity (A422); a flat 0.5 curve is not stored
@@ -946,7 +956,7 @@ void Importer::voiceFilter (int i)
         }
     }
     const std::string typeName = isText (tp) ? str (tp) : std::string ("MgL12");
-    if (typeName == "MgL12" && get (pp, "kParamVar") < 0)
+    if ((typeName == "MgL12" || typeName == "DirtyMg") && get (pp, "kParamVar") < 0)
         store (area + ".var", 0.0);
     const int enabled = indexOf (area + ".on");
     const int level = indexOf (area + ".level");
@@ -960,8 +970,8 @@ void Importer::voiceFilter (int i)
         if (trim > -59.99)
         {
             store (area + ".source_gain_law", synth::classicFilterGainId (typeName));
-            // The MG Low 12 model applies drive and resonance gain in its signal path.
-            if (typeName != "MgL12")
+            // The MG Low 12, EMS Ladder, and MG Ladder models apply drive and resonance gain directly in their signal path.
+            if (typeName != "MgL12" && typeName != "LadderEMS" && typeName != "LadderMg")
             {
                 const double makeup = std::max (0.0, filterDriveMakeupDb (drive));
                 const double transfer = filterResoLevelDb (typeName, cutoff, resonance) + filterDriveLevelDb (typeName, drive, resonance);
@@ -1154,19 +1164,6 @@ void Importer::envelope (int i)
     std::vector<Unmapped> um;
     if (isDefaultBlock (pp)) noteDefault (pp);
     applyScope ({ "Env" }, pp, n, area, name + "/plainParams", um);   // also for "default": the Serum defaults of the rows apply
-    if (n > 1)
-    {
-        // envelopes 2 .. 4 modulate: their curve knobs map through the table measured on a swept filter, not the one of the amplitude envelope (the rows hold that one)
-        const char* names[3] = { "kParamCurve1", "kParamCurve2", "kParamCurve3" };
-        const char* keys[3] = { "env#.attack_curve", "env#.decay_curve", "env#.release_curve" };
-        const double defaults[3] = { 50.0, 66.6, 66.6 };
-        for (int c = 0; c < 3; ++c)
-        {
-            const int node = get (pp, names[c]);
-            const double v = node >= 0 && isNumber (node) ? num (node) : defaults[c];
-            store (keyOf (keys[c], n), envCurveOurs (c == 0, true, v));
-        }
-    }
     {
         // Serum 2.1.5: the attack of envelope 1 is 1 ms, of envelopes 2 .. 4 0.5 ms (the row default is the first)
         const int a = indexOf (keyOf ("env#.attack", n));
@@ -1240,7 +1237,104 @@ bool Importer::pointsFromCurve (int curve, std::vector<ContentPoint>& out, bool,
     return out.size() >= 2;
 }
 
-void Importer::lfoShapeOf (int i, int L)
+bool Importer::pathShape (int path, std::vector<ContentPoint>& out)
+{
+    // A Path LFO traverses its 2D XY segments at equal time per segment; each bent segment (curveVals != 0.5)
+    // is a circular arc of central angle pi * (2 * cv - 1) in XY, and the output is its X coordinate.
+    out.clear();
+    if (! isMap (path)) return false;
+    const int xv = get (path, "xVals");
+    if (xv < 0 || N (xv).type != cbor::Type::array || N (xv).count < 2) return false;
+    const int yv = get (path, "yVals"), cvNode = get (path, "curveVals");
+    const bool hasY = yv >= 0 && N (yv).type == cbor::Type::array;
+    const bool hasCv = cvNode >= 0 && N (cvNode).type == cbor::Type::array;
+    const int ov = get (path, "isOpen");
+    const bool open = ov >= 0 && num (ov) >= 0.5;
+    const uint32_t cnt = N (xv).count;
+    const size_t segCount = open ? static_cast<size_t> (cnt - 1) : static_cast<size_t> (cnt);
+    const double segments = static_cast<double> (segCount);
+
+    std::vector<double> xs (cnt), ys (cnt, 0.5), cvs (segCount, 0.5);
+    for (uint32_t k = 0; k < cnt; ++k)
+    {
+        xs[k] = clampd (d.arrayNumber (static_cast<uint32_t> (xv), k), 0.0, 1.0);
+        if (hasY && k < N (yv).count)
+            ys[k] = d.arrayNumber (static_cast<uint32_t> (yv), k);
+    }
+    size_t bentCount = 0;
+    for (size_t k = 0; k < segCount; ++k)
+    {
+        if (hasCv && k < N (cvNode).count)
+            cvs[k] = clampd (d.arrayNumber (static_cast<uint32_t> (cvNode), static_cast<uint32_t> (k)), 0.0, 1.0);
+        if (std::abs (cvs[k] - 0.5) > 1.0e-4)
+            ++bentCount;
+    }
+
+    size_t bentSteps = 1;
+    if (bentCount > 0)
+    {
+        const size_t straightSegs = segCount - bentCount;
+        const size_t avail = kMaxLfoShapePoints > static_cast<int> (1 + straightSegs)
+            ? static_cast<size_t> (kMaxLfoShapePoints - 1) - straightSegs : bentCount;
+        bentSteps = std::max<size_t> (1, std::min<size_t> (16, avail / bentCount));
+    }
+
+    static constexpr double kPi = 3.14159265358979323846;
+    for (size_t k = 0; k < segCount; ++k)
+    {
+        const double x0 = xs[k], y0 = ys[k];
+        const size_t next = (k + 1) % cnt;
+        const double x1 = xs[next], y1 = ys[next];
+        const double cv = cvs[k];
+        if (bentSteps <= 1 || std::abs (cv - 0.5) <= 1.0e-4)
+        {
+            ContentPoint p;
+            p.x = static_cast<float> (static_cast<double> (k) / segments);
+            p.y = static_cast<float> (x0);
+            p.power = 0.0f;
+            out.push_back (p);
+            continue;
+        }
+        const double dx = x1 - x0, dy = y1 - y0;
+        const double da = kPi * (2.0 * cv - 1.0);
+        const double alpha = 0.5 * da;
+        const double sinAlpha = std::sin (alpha);
+        const double cosAlpha = std::cos (alpha);
+        for (size_t s = 0; s < bentSteps; ++s)
+        {
+            const double u = static_cast<double> (s) / static_cast<double> (bentSteps);
+            const double phi = da * (u - 0.5);
+            const double xArc = 0.5 * (x0 + x1)
+                + 0.5 * dx * (std::sin (phi) / sinAlpha)
+                - 0.5 * dy * ((std::cos (phi) - cosAlpha) / sinAlpha);
+            ContentPoint p;
+            p.x = static_cast<float> ((static_cast<double> (k) + u) / segments);
+            p.y = static_cast<float> (clampd (xArc, 0.0, 1.0));
+            p.power = 0.0f;
+            out.push_back (p);
+        }
+    }
+    ContentPoint tail;
+    tail.x = 1.0f;
+    tail.y = static_cast<float> (open ? xs[cnt - 1] : xs[0]);
+    tail.power = 0.0f;
+    out.push_back (tail);
+    return true;
+}
+
+// Smooth percent -> smoothing time, fitted per value against a source ramp LFO routed to a level (m-328): log-linear between the measured knots.
+static double lfoSmoothMs (double percent)
+{
+    static const double kPercent[] = { 0, 10, 20, 30, 40, 50, 60, 71, 80, 90, 100 };
+    static const double kMs[] = { 10, 10, 14, 18, 27, 35, 50, 100, 200, 800, 1000 };
+    const double p = std::min (100.0, std::max (0.0, percent));
+    size_t k = 0;
+    while (k + 2 < sizeof (kPercent) / sizeof (kPercent[0]) && p > kPercent[k + 1]) ++k;
+    const double f = (p - kPercent[k]) / (kPercent[k + 1] - kPercent[k]);
+    return std::exp (std::log (kMs[k]) + f * (std::log (kMs[k + 1]) - std::log (kMs[k])));
+}
+
+void Importer::lfoShapeOf (int i, int L, bool path)
 {
     const int n = i + 1;
     const std::string name = "LFO" + std::to_string (i), area = "lfo" + std::to_string (n);
@@ -1250,23 +1344,31 @@ void Importer::lfoShapeOf (int i, int L)
     if (isText (cn)) { shapeName = serumhelpers::cleanText (str (cn), 64, true); entry (ItemKind::ignored, Reason::exact, area, name + "/curveDisplayName", shapeName, "", "", "display_name"); consume (cn); }
     std::vector<ContentPoint> pts;
     int loop = -1;
-    if (isMap (cd) && N (cd).count > 0 && pointsFromCurve (cd, pts, true, &loop))
+    const int pathNode = path ? get (L, "pathData") : -1;
+    const bool fromPath = path && pathShape (pathNode, pts);
+    if (fromPath || (isMap (cd) && N (cd).count > 0 && pointsFromCurve (cd, pts, true, &loop)))
     {
         // The source LFO links the endpoint to its first value in every playback mode.
-        pts.back().y = pts.front().y;
+        if (! fromPath) pts.back().y = pts.front().y;
         ContentLfoShape shape;
         shape.lfo = n;
         shape.linkCycleEnds = true;
         shape.envelopeEndPhase = 0.999f;
         shape.name = shapeName.empty() || shapeName == "Custom" ? "Serum LFO " + std::to_string (n) : shapeName;
         const bool tooMany = pts.size() > static_cast<size_t> (kMaxLfoShapePoints);
-        lfoOrigPoints[i] = tooMany ? 0 : static_cast<int> (std::min<size_t> (pts.size(), N (get (cd, "xVals")).count));
+        lfoOrigPoints[i] = tooMany ? 0 : static_cast<int> (fromPath ? pts.size() : std::min<size_t> (pts.size(), N (get (cd, "xVals")).count));
         shape.points = reduce (pts, kMaxLfoShapePoints);
         shape.loopPoint = loop > 0 && loop < static_cast<int> (shape.points.size()) && ! tooMany ? loop : -1;
         const bool match = false;
         (void) match;
         store ("lfo" + std::to_string (n) + ".shape", kLfoShapeCustom);
         R.lfoShapes.push_back (std::move (shape));
+        if (fromPath)
+        {
+            acctRest (pathNode, ItemKind::approximated, Reason::exact, area, name + "/pathData", "lfo" + std::to_string (n) + ".shape", "Custom", "path_lfo_x_coordinate_over_equal_segments");
+            if (cd >= 0) acctRest (cd, ItemKind::ignored, Reason::exact, area, name + "/curveData", "", "", "path_lfo_has_no_drawn_shape");
+        }
+        else
         acctRest (cd, tooMany ? ItemKind::approximated : ItemKind::imported, tooMany ? Reason::truncated : Reason::exact, area, name + "/curveData", "lfo" + std::to_string (n) + ".shape", "Custom",
                   tooMany ? "lfo_shape_resampled_to_128_points" : "lfo_shape_points_and_curves");
     }
@@ -1313,12 +1415,6 @@ void Importer::lfo (int i)
     const double rate = haveRate ? num (rateNode) : 0.0;
     auto setKey = [&] (const std::string& k, double v, bool* cl = nullptr) { return store (prefix + "." + k, v, cl); };
 
-    if (type == "Path")
-    {
-        entry (ItemKind::dropped, Reason::noEngineEquivalent, area, name + "/plainParams/kParamType", type, "", "", "path_lfo_not_modelled");
-        if (field ("kParamType") >= 0) consume (field ("kParamType"));
-        randomLfoOf[i] = -1;
-    }
     if (! random || rj > 0)
     {
         if (random)
@@ -1329,9 +1425,9 @@ void Importer::lfo (int i)
                    "random_lfo_slot_allocated");
             consume (field ("kParamType"));
         }
-        else if (field ("kParamType") >= 0 && type != "Path")
+        else if (field ("kParamType") >= 0)
         {
-            entry (ItemKind::imported, Reason::exact, area, base + "kParamType", type, "", "", "shape_lfo");
+            entry (ItemKind::imported, Reason::exact, area, base + "kParamType", type, "", "", type == "Path" ? "path_lfo" : "shape_lfo");
             consume (field ("kParamType"));
         }
         // rate
@@ -1393,17 +1489,43 @@ void Importer::lfo (int i)
         {
             numeric ("kParamPhase", "phase", 1.0, std::nan (""), "");
             numeric ("kParamRise", "fade_in", 1000.0, std::nan (""), "");
-            numeric ("kParamDelay", "delay", 1000.0, std::nan (""), "");
+            const int delayNode = field ("kParamDelay");
+            if (delayNode >= 0)
+            {
+                if (tempo)
+                {
+                    // Measured BeatSync delay step thresholds on Serum 2.1.5 at 120 BPM (4 beats = 2000 ms/bar):
+                    // 1/512, 1/256, 1/128, 1/64, 1/32, 1/16, 1/8, 1/4, 1/2, 1/1 bars.
+                    static constexpr double kBounds[] = { 0.25, 0.50, 0.82, 1.07, 1.33, 1.62, 1.90, 2.30, 2.75 };
+                    static constexpr double kBars[] = {
+                        1.0 / 512.0, 1.0 / 256.0, 1.0 / 128.0, 1.0 / 64.0, 1.0 / 32.0,
+                        1.0 / 16.0, 1.0 / 8.0, 1.0 / 4.0, 1.0 / 2.0, 1.0
+                    };
+                    const double raw = num (delayNode);
+                    size_t idx = 0;
+                    while (idx < 9 && raw >= kBounds[idx])
+                        ++idx;
+                    bool cl = false;
+                    const double st = setKey ("delay", kBars[idx] * 2000.0, &cl);
+                    entry (ItemKind::approximated, cl ? Reason::clamped : Reason::tierNote, area, base + "kParamDelay", valueText (delayNode), prefix + ".delay", fmt (st),
+                           "lfo_delay_sync_flattened");
+                    consume (delayNode);
+                }
+                else
+                {
+                    numeric ("kParamDelay", "delay", 1000.0, std::nan (""), "");
+                }
+            }
             numeric ("kParamMono", "mono", 1.0, std::nan (""), "");
             const int dr = field ("kParamDirection");
-            if (dr >= 0) { setKey ("direction", std::min (2.0, std::max (0.0, num (dr)))); entry (ItemKind::approximated, Reason::enumRemapped, area, base + "kParamDirection", valueText (dr), prefix + ".direction", "", "direction_index_assumed"); consume (dr); }
+            if (dr >= 0) { entry (ItemKind::ignored, Reason::exact, area, base + "kParamDirection", valueText (dr), "", "", "lfo_direction_has_no_effect_in_the_source"); consume (dr); } // values 0 to 3 render identically in the source capture (m-328)
             const int sm = field ("kParamSmooth");
             if (sm >= 0)
             {
                 setKey ("smooth", 1);
-                const double ms = std::max (1.0, 1000.0 * std::pow (num (sm) / 100.0, 2.0));
+                const double ms = lfoSmoothMs (num (sm));
                 const double st = setKey ("smooth_time", ms);
-                entry (ItemKind::approximated, Reason::tierNote, area, base + "kParamSmooth", valueText (sm), prefix + ".smooth_time", fmt (st), "lfo_smooth_percent_to_time_assumed");
+                entry (ItemKind::approximated, Reason::tierNote, area, base + "kParamSmooth", valueText (sm), prefix + ".smooth_time", fmt (st), "lfo_smooth_percent_to_time_fitted");
                 consume (sm);
             }
             else setKey ("smooth", 0);
@@ -1434,7 +1556,7 @@ void Importer::lfo (int i)
                 consume (field ("kParamMode"));
             }
         }
-        if (! random) lfoShapeOf (i, L);
+        if (! random) lfoShapeOf (i, L, type == "Path");
         else
         {
             // a random LFO has no drawn shape

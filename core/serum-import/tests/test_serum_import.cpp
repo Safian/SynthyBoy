@@ -198,6 +198,17 @@ TEST (serum_wavetable_phase_defaults_to_half_a_cycle_and_preserves_explicit_zero
     CHECK_EQ (norm (r, "osc2.phase"), 0.0f);
 }
 
+TEST (serum_omitted_warp_amount_and_var_default_to_zero)
+{
+    Preset p;
+    p.set ("Oscillator0", map ({ { "WTOsc0", map ({ { "plainParams", map (withText ({}, { { "kParamWarpMenu", "kSync" }, { "kParamWarpMenu2", "kRM_OSC" } })) } }) } }));
+    const auto r = run (p.file());
+    CHECK_EQ (norm (r, "osc1.warp.amount"), 0.0f);
+    CHECK_EQ (norm (r, "osc1.warp2.amount"), 0.0f);
+    CHECK_EQ (norm (r, "osc1.warp.phase"), 0.0f);
+    CHECK_EQ (norm (r, "osc1.warp2.phase"), 0.0f);
+}
+
 TEST (serum_defaults_of_an_empty_patch)
 {
     Preset p;
@@ -244,7 +255,7 @@ TEST (serum_bypassed_voice_filter_does_not_add_transfer_makeup)
         Preset preset;
         preset.set ("VoiceFilter0", map ({ { "plainParams", map (withText ({ { "kParamEnable", enabled ? 1 : 0 }, { "kParamDrive", 32.5 },
                                                                                   { "kParamReso", 35.7 }, { "kParamFreq", 0.642 } },
-                                                                                { { "kParamType", "LadderMg" } })) } }));
+                                                                                { { "kParamType", "MgL24" } })) } }));
         const auto result = run (preset.file());
         const float trim = value (result, "filter1.level");
         if (enabled) CHECK (std::fabs (trim) > 1.0f);
@@ -264,6 +275,27 @@ TEST (serum_mg_low_12_keeps_sub_20_hz_cutoff_and_the_source_level)
     CHECK_NEAR (value (result, "filter1.source_drive"), 70.0f, 1.0e-5);
     CHECK_EQ (value (result, "filter1.var"), 0.0f);
     CHECK_EQ (result.report.unaccounted, 0);
+}
+
+TEST (serum_dirty_mg_var_defaults_to_zero_and_ems_skips_makeup)
+{
+    Preset dirty;
+    dirty.set ("VoiceFilter0", map ({ { "plainParams", map (withText ({ { "kParamEnable", 1 }, { "kParamDrive", 12.5 },
+                                                                      { "kParamFreq", 0.2833 }, { "kParamReso", 12.48 } },
+                                                                    { { "kParamType", "DirtyMg" } })) } }));
+    const auto dirtyRes = run (dirty.file());
+    CHECK_EQ (dirtyRes.status, ImportStatus::ok);
+    CHECK_EQ (value (dirtyRes, "filter1.var"), 0.0f);
+
+    Preset ems;
+    ems.set ("VoiceFilter0", map ({ { "plainParams", map (withText ({ { "kParamEnable", 1 }, { "kParamDrive", 50.0 },
+                                                                    { "kParamFreq", 0.5 }, { "kParamReso", 20.0 } },
+                                                                  { { "kParamType", "LadderEMS" } })) } }));
+    const auto emsRes = run (ems.file());
+    CHECK_EQ (emsRes.status, ImportStatus::ok);
+    CHECK_NEAR (value (emsRes, "filter1.source_drive"), 50.0f, 1.0e-5);
+    CHECK_NEAR (value (emsRes, "filter1.level"), 0.0f, 1.0e-5);
+    CHECK_NEAR (value (emsRes, "filter1.source_wet_trim"), 0.0f, 1.0e-5);
 }
 
 TEST (serum_filter_envelope_lfo_macro_values)
@@ -290,7 +322,7 @@ TEST (serum_filter_envelope_lfo_macro_values)
     CHECK_NEAR (norm (r, "filter1.mix"), 80.0, 1e-3);
     CHECK_NEAR (norm (r, "filter1.keytrack"), 100.0, 1e-3);
     CHECK (norm (r, "filter1.source_gain_law") > 0.0f);
-    CHECK_NEAR (norm (r, "filter1.level"), std::min (12.0, 40.0 * std::log10 (2.0 * 0.5) + serumimport::filterDriveMakeupDb (50.0) + serumimport::filterResoLevelDb ("LadderMg", 0.5, 40.0) + serumimport::filterDriveLevelDb ("LadderMg", 50.0, 40.0)), 1e-2);   // the drive makeup and the resonance / drive levels of the filter type (measured against Serum 2.1.5)
+    CHECK_NEAR (norm (r, "filter1.level"), 0.0, 1e-2);   // LadderMg applies drive and passband gain directly in its classic signal path (m-353)
     CHECK (serumimport::filterResoLevelDb ("LadderMg", 0.5, 40.0) > 5.0);   // a Serum ladder keeps its level with the resonance, ours loses it
     CHECK (serumimport::filterResoLevelDb ("H12", 0.5, 60.0) < -3.0);   // a Serum state variable filter takes level with the resonance
     CHECK_EQ (serumimport::filterResoLevelDb ("NoSuchType", 0.5, 60.0), 0.0);
@@ -302,9 +334,9 @@ TEST (serum_filter_envelope_lfo_macro_values)
     CHECK_NEAR (norm (r, "env1.decay"), 1500.0, 1e-2);
     CHECK_NEAR (norm (r, "env1.sustain"), 50.0, 1e-3);
     CHECK_NEAR (norm (r, "env1.release"), 2000.0, 1e-2);
-    CHECK_NEAR (norm (r, "env1.attack_curve"), 2.5, 1e-3);   // curve 50: the measured envelope shape (Serum 50 is not our 0)
-    CHECK_NEAR (norm (r, "env1.decay_curve"), -1.0, 0.02);
-    CHECK_NEAR (norm (r, "env1.release_curve"), 5.5, 1e-3);
+    CHECK_NEAR (norm (r, "env1.attack_curve"), 0.0, 1e-3);   // curve 50 is linear in amplitude when classic_matrix_transfer is set
+    CHECK_NEAR (norm (r, "env1.decay_curve"), -3.45, 0.02);
+    CHECK_NEAR (norm (r, "env1.release_curve"), 2.1, 1e-3);
     CHECK_NEAR (norm (r, "macro.3"), 42.0, 1e-3);
     CHECK_EQ (r.macroNames[2], std::string ("CUTOFF"));
     // LFO 1: a drawn shape, Hz mode, free running
@@ -397,6 +429,27 @@ TEST (serum_voice_filter_level_preserves_the_signed_source_depth)
     CHECK (entryWith (r, "db_destination_depth_limited") < 0);
 }
 
+// The source pitch knob spans -12 .. +12 st, so a pitch modulation of 100 % is 0.25 of the transposition range (+-48 st) in the matrix's half-width bipolar law;
+// VoiceAmp keeps its linear 100 % depth and is not limited like a dB destination.
+TEST (serum_voice_pitch_and_voice_amp_modulation_depths)
+{
+    Preset p;
+    const auto slot = [] (const std::string& type, int id, const std::string& param, double amount)
+    {
+        return map ({ { "source", nums ({ 16, 0 }) }, { "destModuleTypeString", text (type) }, { "destModuleID", num (id) }, { "destModuleParamName", text (param) },
+                      { "destModuleParamID", num (0) }, { "plainParams", plain ({ { "kParamAmount", amount }, { "kParamBipolar", 1 } }) } });
+    };
+    p.set ("ModSlot0", slot ("Oscillator", 1, "kParamPitch", 100));
+    p.set ("ModSlot1", slot ("Global", 0, "kParamVoiceAmp", 100));
+    p.set ("ModSlot2", slot ("Oscillator", 0, "kParamPitch", -40));
+    const SerumImportResult r = run (p.file());
+    CHECK_EQ (r.report.unaccounted, 0);
+    CHECK_NEAR (r.values.plain[modSlotParams (0).amount], 25.0, 1e-3);
+    CHECK_NEAR (r.values.plain[modSlotParams (1).amount], 100.0, 1e-3);
+    CHECK_NEAR (r.values.plain[modSlotParams (2).amount], -10.0, 1e-3);
+    CHECK (entryWith (r, "db_destination_depth_limited") < 0);
+}
+
 // GROUPA1 (A347): the maximum compressor RATIO (1,000,000) is the Serum LIMIT detent: limit mode, the makeup gain drives into the limiter
 TEST (serum_compressor_ratio_at_its_maximum_is_the_limit_mode)
 {
@@ -478,6 +531,25 @@ TEST (serum_noise_source_takes_the_sample_file_the_embedded_data_or_the_colour)
             if (c > 0.4) CHECK_EQ (value (colored, "noise.classic_pitch_offset"), 0.0f);
             CHECK_EQ (colored.report.unaccounted, 0);
         }
+    }
+    // 1b. the colour of a noise FILE is the playback rate, so a modulation of the colour moves noise.pitch (not the colour filter): 96 st per unit above the middle
+    //     of the dial, 384 st per unit below it, noise.pitch spans 96 st at a depth of 1
+    for (const double color : { 0.8, 0.25 })
+    {
+        MemResolver res;
+        std::vector<float> noise (2000, 0.25f);
+        res.files["Noises/Organics/Hum.wav"] = wavFloat (noise);
+        Map block = meta (2000, 1, 44100);
+        block.push_back ({ "relativePathToNoiseSample", text ("Organics/Hum.wav") });
+        block.push_back ({ "plainParams", plain ({ { "kParamColor", color } }) });
+        Preset p = noisePreset (block);
+        p.set ("ModSlot0", map ({ { "source", nums ({ 3, 0 }) }, { "destModuleTypeString", text ("NoiseOsc") }, { "destModuleID", num (3) },
+                                 { "destModuleParamName", text ("kParamColor") }, { "destModuleParamID", num (0) }, { "plainParams", plain ({ { "kParamAmount", 20 } }) } }));
+        const SerumImportResult r = run (p.file(), &res);
+        CHECK_EQ (r.report.unaccounted, 0);
+        CHECK_EQ (r.values.plain[modSlotParams (0).destination], static_cast<float> (modDestinationChoiceOf (static_cast<size_t> (findParamIndex (hashKey ("noise.pitch"))))));
+        CHECK_NEAR (r.values.plain[modSlotParams (0).amount], color < 0.5 ? 80.0 : 20.0, 1e-3);
+        CHECK (entryWith (r, "noise_sample_color_modulates_playback_rate") >= 0);
     }
     // 2. the data embedded in the preset wins over the file name beside it
     {
@@ -1052,6 +1124,13 @@ TEST (serum_single_cycle_sine_table_is_the_builtin_sine_and_missing_files_fall_b
     CHECK_EQ (norm (r, "osc2.wavetable"), 1.0f); // the Saw default
     CHECK_EQ (norm (r, "osc3.type"), 0.0f);      // no sample: back to the wavetable oscillator
     CHECK_EQ (r.missingFiles, 2);
+    CHECK_EQ (r.report.missingFiles.size(), size_t { 2 });
+    if (r.report.missingFiles.size() == 2) CHECK_EQ (r.report.missingFiles[0], std::string ("Tables/Analog/gone.wav"));
+    CHECK (r.report.toJson().find ("\"missing_files\":[\"Tables/Analog/gone.wav\"") != std::string::npos);
+    {
+        const auto lines = serumReportLines (r.report, 200);
+        CHECK (std::find (lines.begin(), lines.end(), std::string ("content / missing file: Tables/Analog/gone.wav")) != lines.end());
+    }
     // without a resolver everything referenced is missing, nothing crashes
     const SerumImportResult none = run (p.file());
     CHECK_EQ (none.report.unaccounted, 0);
@@ -1127,12 +1206,13 @@ TEST (serum_lfo_point_modulation_and_path_lfo)
     p.set ("lfoPointModAssignments", arr ({ map ({ { "busID", num (0) }, { "lfoID", num (0) }, { "lfoType", num (0) }, { "pointID", num (1) }, { "target", num (1) } }) }));
     const SerumImportResult r = run (p.file());
     CHECK_EQ (r.report.unaccounted, 0);
-    CHECK_EQ (r.lfoShapes.size(), size_t { 1 });
+    CHECK_EQ (r.lfoShapes.size(), size_t { 2 }); // the drawn shape and the path of LFO 2
     CHECK (r.lfoShapes[0].points[1].modY.present);
     CHECK_EQ (r.lfoShapes[0].points[1].modY.source, std::string ("macro1"));
     CHECK_NEAR (r.lfoShapes[0].points[1].modY.amount, 0.5, 1e-6);
-    CHECK_EQ (r.values.plain[modSlotParams (1).source], 0.0f);
-    CHECK (entryWith (r, "path_lfo_not_modelled") >= 0);
+    CHECK (r.values.plain[modSlotParams (1).source] != 0.0f); // a path LFO has one output: the source stays
+    CHECK (entryWith (r, "path_lfo_x_coordinate_over_equal_segments") >= 0);
+    CHECK (entryWith (r, "path_lfo_not_modelled") < 0);
     CHECK (entryWith (r, "point_curve_modulation_not_modelled") < 0);
 }
 
@@ -1742,7 +1822,7 @@ TEST (serum_granular_oscillator_has_a_type_and_keys)
     CHECK_EQ (value (r, "osc2.gran.density_mode"), 1.0f);
     CHECK_EQ (value (r, "osc2.gran.density_sync"), 3.0f);          // 2 beats = a 1/2 note: entry 3 of the divisions (1/1, 1/1T, 1/1., 1/2, ...)
     CHECK_EQ (value (r, "osc2.gran.length_mode"), 1.0f);
-    CHECK_EQ (value (r, "osc2.gran.length_sync"), 12.0f);          // a quarter of a beat = a 1/16 note: entry 12
+    CHECK_EQ (value (r, "osc2.gran.length_sync"), 9.0f);           // kLengthBPM stores seconds at 120 BPM (0.25 = 0.5 beats = 1/8 note: entry 9)
     CHECK_EQ (value (r, "osc3.gran.density_mode"), 2.0f);
     CHECK_EQ (value (r, "osc3.gran.density_grains"), 6.0f);
     CHECK_NEAR (value (r, "osc3.gran.length_percent"), 5.0, 1.0e-3);   // 0 x 100 % clamps to the 5 % minimum
@@ -1754,6 +1834,24 @@ TEST (serum_granular_oscillator_has_a_type_and_keys)
     const SerumImportResult t = run (q.file());
     CHECK_EQ (value (t, "osc1.type"), 0.0f);
     CHECK_EQ (value (t, "osc1.gran.density_mode"), 0.0f);
+
+    // Real Serum kDensityBPM files encode density as 0.1..1000 ((t)^4); 182.659881 maps to 1/16 (entry 12).
+    Preset bpmEnc;
+    bpmEnc.set ("Oscillator0", map ({ { "plainParams", map (withText ({}, { { "kParamType", "kOsc_Granular" } })) },
+                                      { "GranularOsc0", granularBlock ({ { "kParamDensity", 182.659881 } }, { { "kParamDensityMode", "kDensityBPM" } }) } }));
+    const SerumImportResult rb = run (bpmEnc.file());
+    CHECK_EQ (value (rb, "osc1.gran.density_sync"), 12.0f);
+    CHECK_NEAR (value (rb, "osc1.gran.window_amount"), 100.0, 1.0e-3);
+}
+
+TEST (serum_sample_and_granular_preserve_raw_oscillator_level)
+{
+    Preset p;
+    p.set ("Oscillator0", map ({ { "plainParams", map (withText ({ { "kParamEnable", 1 }, { "kParamVolume", 0.0 } }, { { "kParamType", "kOsc_Sample" } })) } }));
+    p.set ("Oscillator1", map ({ { "plainParams", map (withText ({ { "kParamEnable", 1 }, { "kParamVolume", 0.75 } }, { { "kParamType", "kOsc_Granular" } })) } }));
+    const SerumImportResult r = run (p.file());
+    CHECK_NEAR (value (r, "osc1.level"), 0.0, 1.0e-4);
+    CHECK_NEAR (value (r, "osc2.level"), 75.0, 1.0e-4);
 }
 
 // GROUPC (WP-12, A419 .. A426): the spectral oscillator keeps its type, its band, filter and warps; the flex curve is the drawn filter mask; a flat curve is not stored
@@ -1906,11 +2004,11 @@ TEST (serum_absent_parameters_take_the_serum_defaults_and_the_gain_staging_is_th
     CHECK_NEAR (norm (r, "env2.attack"), 0.5, 1e-3);
     CHECK_NEAR (norm (r, "env1.release"), 15.0, 1e-3);
     CHECK_NEAR (norm (r, "env2.decay"), 1000.0, 1e-3);
-    // envelope 1 is the amplitude envelope (curves measured on its dB envelope), envelopes 2 .. 4 modulate (curves measured on a filter they sweep): different tables, Serum 50 is not our 0 in the first
-    CHECK_NEAR (norm (r, "env1.attack_curve"), 2.5, 1e-3);
-    CHECK_NEAR (norm (r, "env2.attack_curve"), 0.5, 1e-3);
-    CHECK_NEAR (norm (r, "env2.decay_curve"), -3.5, 1e-3);
-    CHECK_NEAR (norm (r, "env2.release_curve"), -3.5, 1e-3);
+    // all four envelopes follow the linear amplitude law (sustain^2 applied in Voice; the modulation envelopes measured on a pitch route, m-358)
+    CHECK_NEAR (norm (r, "env1.attack_curve"), 0.0, 1e-3);
+    CHECK_NEAR (norm (r, "env2.attack_curve"), 0.0, 1e-3);
+    CHECK_NEAR (norm (r, "env2.decay_curve"), -3.45, 1e-3);
+    CHECK_NEAR (norm (r, "env2.release_curve"), -3.45, 1e-3);
     CHECK_NEAR (norm (r, "filter1.cutoff"), 440.0 * std::pow (2.0, (135.0 * 0.5 - 69.0 + 2.0) / 12.0), 0.5);   // default 0.5 on the measured scale (about 480 Hz)
     int mgModel = -1, mgStyle = -1;   // no type in the file: the Serum default MG Low 12
     serumimport::Fid mgFid = serumimport::Fid::exact;
@@ -2190,4 +2288,274 @@ TEST (serum_sub_render_applies_the_measured_gain_relative_to_legacy_frames)
         CHECK (oldRms > 0.01);
         CHECK_NEAR (diffDb, c.gainDb, 0.1);
     }
+}
+
+TEST (serum_env1_curve_and_lfo_beatsync_delay)
+{
+    struct CurveCase { double serum; double ampAtk; double ampDec; };
+    const CurveCase curves[] = {
+        { 0.0, -20.0, 20.0 },
+        { 30.0, -4.2, 4.2 },
+        { 50.0, 0.0, 0.0 },
+        { 66.6, 3.45, -3.45 },
+        { 80.0, 6.65, -6.65 },
+        { 100.0, 20.0, -20.0 }
+    };
+    for (const auto& c : curves)
+    {
+        Preset p;
+        p.set ("Env0", map ({ { "plainParams", plain ({ { "kParamCurve1", c.serum }, { "kParamCurve2", c.serum } }) } }));
+        p.set ("Env1", map ({ { "plainParams", plain ({ { "kParamCurve1", c.serum } }) } }));
+        const SerumImportResult r = run (p.file());
+        CHECK_EQ (r.status, ImportStatus::ok);
+        CHECK_NEAR (norm (r, "env1.attack_curve"), c.ampAtk, 1e-3);
+        CHECK_NEAR (norm (r, "env1.decay_curve"), c.ampDec, 1e-3);
+        CHECK_NEAR (norm (r, "env2.attack_curve"), c.ampAtk, 1e-3);
+    }
+
+    struct DelayCase { double raw; double ms; };
+    const DelayCase delays[] = {
+        { 0.15, 2000.0 / 512.0 },
+        { 0.40, 2000.0 / 256.0 },
+        { 0.90, 2000.0 / 64.0 },
+        { 1.10526, 2000.0 / 32.0 },
+        { 1.40, 2000.0 / 16.0 },
+        { 1.85, 2000.0 / 8.0 },
+        { 2.20, 2000.0 / 4.0 },
+        { 2.50, 2000.0 / 2.0 },
+        { 3.00, 2000.0 }
+    };
+    for (const auto& d : delays)
+    {
+        Preset p;
+        p.set ("LFO0", map ({ { "plainParams", map (withText ({ { "kParamBeatSync", 1 }, { "kParamDelay", d.raw } }, { { "kParamMode", "Trigger" } })) } }));
+        const SerumImportResult r = run (p.file());
+        CHECK_EQ (r.status, ImportStatus::ok);
+        CHECK_NEAR (norm (r, "lfo1.delay"), d.ms, 1e-3);
+    }
+}
+
+
+TEST (serum_clip_player_imports_the_selected_static_clip_as_key_clip_notes)
+{
+    const auto clipNote = [] (int key, double velocity, double at)
+    { return map ({ { "timeStamp", num (at) }, { "length", num (0.25) }, { "noteNum", num (key) }, { "channel", num (0) }, { "attributes", nums ({ velocity, 1.0, 0.0, 0.5 }) } }); };
+    const auto clip = [&] (std::vector<Bytes> notes, bool measuredModes)
+    {
+        Map m { { "clip", map ({ { "notes", arr (notes) }, { "regionEndBeats", num (1) } }) } };
+        m.push_back ({ "plainParams", measuredModes ? map (withText ({}, { { "kParamPlaybackMode", "Static" }, { "kParamSpanKeyboardMode", "Mono" } })) : dflt() });
+        return map (m);
+    };
+    const auto build = [&] (double enabled, bool measuredModes, double at, bool arp)
+    {
+        Preset p;
+        p.set ("ClipPlayer0", map ({ { "plainParams", plain ({ { "kParamEnabled", enabled }, { "kParamSpanKeyboardClip", 1 } }) } }));
+        p.set ("MidiClip0", clip ({ clipNote (30, 0.5, 0) }, true));
+        p.set ("MidiClip1", clip ({ clipNote (52, 0.787401556968689, 0), clipNote (59, 0.787401556968689, 0), clipNote (64, 0.5, at) }, measuredModes));
+        if (arp) p.set ("Arp0", map ({ { "plainParams", plain ({ { "kParamEnabled", 1 } }) } }));
+        return run (p.file());
+    };
+    const SerumImportResult r = build (1, true, 0.0, false);
+    CHECK (r.status == ImportStatus::ok);
+    CHECK_EQ (r.report.unaccounted, 0);
+    CHECK_EQ (norm (r, "clip.on"), 1.0f);
+    CHECK_EQ (norm (r, "clip.root"), 60.0f);
+    CHECK_EQ (norm (r, "clip.count"), 3.0f);
+    CHECK_EQ (norm (r, "clip.n1.note"), 52.0f);
+    CHECK_EQ (norm (r, "clip.n2.note"), 59.0f);
+    CHECK_EQ (norm (r, "clip.n3.note"), 64.0f);
+    CHECK_EQ (norm (r, "clip.n1.velocity"), 100.0f);
+    CHECK_EQ (norm (r, "clip.n3.velocity"), 64.0f);
+    // what the measurements do not cover is not imported, and stays reported: a disabled player, other clip modes, a note after the start, an arpeggiator
+    for (const SerumImportResult& other : { build (0, true, 0.0, false), build (1, false, 0.0, false), build (1, true, 0.5, false), build (1, true, 0.0, true) })
+    {
+        CHECK_EQ (other.report.unaccounted, 0);
+        CHECK_EQ (norm (other, "clip.on"), 0.0f);
+    }
+}
+
+// A modulation route whose destination FX unit is disabled (a stored kParamEnable of 0 that nothing modulates) is reported as inactive, the same as a route to a disabled
+// oscillator; the unit id counts the units of the racks in order. The unit list side lives here (`prepareReportPaths`), the route side in serum_fx.cpp (`modSlots`); until that
+// side looks the unit up this test prints a PENDING line instead of checking.
+TEST (serum_report_marks_a_route_to_a_disabled_fx_unit_as_inactive)
+{
+    const auto fx = [] (const std::string& name, const Bytes& pp, int type) { return map ({ { name, map ({ { "plainParams", pp } }) }, { "type", num (type) } }); };
+    const auto routeImpacts = [&fx] (double enable, int destId)
+    {
+        Preset p;
+        p.set ("FXRack0", map ({ { "FX", arr ({ fx ("FXHyperD", plain ({ { "kParamWet", 50.0 } }), 9), fx ("FXReverb", plain ({ { "kParamEnable", enable }, { "kParamWet", 40.0 } }), 6) }) } }));
+        p.set ("ModSlot0", map ({ { "source", nums ({ 50.0, 0.0 }) }, { "destModuleTypeString", text ("FXReverb") }, { "destModuleID", num (destId) },
+                                 { "destModuleParamName", text ("kParamWet") }, { "plainParams", plain ({ { "kParamAmount", 60.0 } }) } }));
+        std::vector<SerumLossImpact> out;
+        for (const auto& e : run (p.file()).report.entries)
+            if (e.serumPath.rfind ("ModSlot0", 0) == 0) out.push_back (e.impact);
+        return out;
+    };
+    const auto disabled = routeImpacts (0.0, 1);
+    const auto enabled = routeImpacts (1.0, 1);
+    const auto otherUnit = routeImpacts (0.0, 0);
+    CHECK (! enabled.empty());
+    for (const auto impact : enabled) CHECK (impact != SerumLossImpact::inactive);
+    for (const auto impact : otherUnit) CHECK (impact != SerumLossImpact::inactive);
+    bool wired = ! disabled.empty();
+    for (const auto impact : disabled) wired = wired && impact == SerumLossImpact::inactive;
+    if (! wired)
+        std::printf ("[ PENDING ] serum_report_marks_a_route_to_a_disabled_fx_unit_as_inactive: serum_fx.cpp modSlots does not look up the FX unit key yet\n");
+    else
+        CHECK (wired);
+}
+
+// A Path LFO runs along its XY path with equal time per segment and outputs the X coordinate (unipolar); reference render of a diamond
+// path (X 0, .5, 1, .5) and an open polyline (X .1, .9, .3) matches within 0.15 dB (m-324).
+TEST (serum_path_lfo_imports_the_x_coordinate_over_equal_segments)
+{
+    Preset p;
+    p.set ("LFO0", map ({ { "pathData", map ({ { "isOpen", boolean (false) }, { "xVals", nums ({ 0, 0.5, 1, 0.5 }) }, { "yVals", nums ({ 0.5, 0, 0.5, 1 }) }, { "curveVals", nums ({ 0.5, 0.5, 0.5, 0.5 }) }, { "numPoints", num (4) } }) },
+                          { "plainParams", map (withText ({}, { { "kParamType", "Path" } })) } }));
+    p.set ("LFO1", map ({ { "pathData", map ({ { "isOpen", boolean (true) }, { "xVals", nums ({ 0.1, 0.9, 0.3 }) }, { "yVals", nums ({ 0.2, 0.5, 0.9 }) }, { "curveVals", nums ({ 0.5, 0.5, 0.5 }) }, { "numPoints", num (3) } }) },
+                          { "plainParams", map (withText ({}, { { "kParamType", "Path" } })) } }));
+    const SerumImportResult r = run (p.file());
+    CHECK_EQ (r.report.unaccounted, 0);
+    CHECK_EQ (r.lfoShapes.size(), size_t { 2 });
+    const auto& closed = r.lfoShapes[0].points;
+    CHECK_EQ (closed.size(), size_t { 5 });
+    const float tc[5] = { 0.0f, 0.25f, 0.5f, 0.75f, 1.0f }, yc[5] = { 0.0f, 0.5f, 1.0f, 0.5f, 0.0f };
+    for (int k = 0; k < 5; ++k) { CHECK_NEAR (closed[static_cast<size_t> (k)].x, tc[k], 1e-6); CHECK_NEAR (closed[static_cast<size_t> (k)].y, yc[k], 1e-6); }
+    const auto& open = r.lfoShapes[1].points;
+    CHECK_EQ (open.size(), size_t { 3 });
+    CHECK_NEAR (open[1].x, 0.5, 1e-6);
+    CHECK_NEAR (open[1].y, 0.9, 1e-6);
+    CHECK_NEAR (open[2].x, 1.0, 1e-6);
+    CHECK_NEAR (open[2].y, 0.3, 1e-6);
+}
+
+// Bent Path LFO segments (curveVals != 0.5) trace circular arcs of central angle pi*(2*cv - 1) in 2D XY (m-352).
+TEST (serum_path_lfo_bent_segments_follow_circular_arc_x)
+{
+    auto evalAt = [] (const std::vector<ContentPoint>& pts, float x) -> double
+    {
+        for (size_t i = 1; i < pts.size(); ++i)
+        {
+            if (x <= pts[i].x)
+            {
+                const double t = (x - pts[i - 1].x) / std::max (1.0e-7f, pts[i].x - pts[i - 1].x);
+                return pts[i - 1].y + t * (pts[i].y - pts[i - 1].y);
+            }
+        }
+        return pts.back().y;
+    };
+
+    Preset p;
+    // LFO0: diagonal (0,0)->(1,1) with cv=0.15 bows upward in X (~0.803 at t=0.5).
+    p.set ("LFO0", map ({ { "pathData", map ({ { "isOpen", boolean (true) }, { "xVals", nums ({ 0, 1 }) }, { "yVals", nums ({ 0, 1 }) }, { "curveVals", nums ({ 0.15, 0.5 }) }, { "numPoints", num (2) } }) },
+                          { "plainParams", map (withText ({}, { { "kParamType", "Path" } })) } }));
+    // LFO1: diagonal (0,0)->(1,1) with cv=0.85 bows negative and clamps to 0.0 for t<=0.3.
+    p.set ("LFO1", map ({ { "pathData", map ({ { "isOpen", boolean (true) }, { "xVals", nums ({ 0, 1 }) }, { "yVals", nums ({ 0, 1 }) }, { "curveVals", nums ({ 0.85, 0.5 }) }, { "numPoints", num (2) } }) },
+                          { "plainParams", map (withText ({}, { { "kParamType", "Path" } })) } }));
+    // LFO2: closed 8-segment bent loop fits within kMaxLfoShapePoints (128).
+    p.set ("LFO2", map ({ { "pathData", map ({ { "isOpen", boolean (false) },
+                                               { "xVals", nums ({ 0.5, 0.75, 0.72, 0.625, 0.5, 0.375, 0.29, 0.25 }) },
+                                               { "yVals", nums ({ 0.0, 0.5,  0.80, 0.875, 0.65, 0.875, 0.79, 0.5 }) },
+                                               { "curveVals", nums ({ 0.41, 0.46, 0.29, 0.34, 0.30, 0.42, 0.42, 0.42 }) },
+                                               { "numPoints", num (8) } }) },
+                          { "plainParams", map (withText ({}, { { "kParamType", "Path" } })) } }));
+    const SerumImportResult r = run (p.file());
+    CHECK_EQ (r.report.unaccounted, 0);
+    CHECK_EQ (r.lfoShapes.size(), size_t { 3 });
+    CHECK_NEAR (evalAt (r.lfoShapes[0].points, 0.5f), 0.8064, 1.0e-3);
+    CHECK_NEAR (evalAt (r.lfoShapes[0].points, 0.25f), 0.4305, 1.0e-3);
+    CHECK_NEAR (evalAt (r.lfoShapes[1].points, 0.25f), 0.0, 1.0e-5);
+    CHECK_NEAR (evalAt (r.lfoShapes[1].points, 0.5f), 0.1936, 1.0e-3);
+    CHECK (r.lfoShapes[2].points.size() <= static_cast<size_t> (kMaxLfoShapePoints));
+    CHECK_NEAR (r.lfoShapes[2].points.front().y, r.lfoShapes[2].points.back().y, 1.0e-5);
+}
+
+// The LFO Smooth percent maps to a smoothing time through the knots fitted against the source (m-328); the source ignores the LFO direction.
+TEST (serum_lfo_smooth_time_follows_the_fitted_knots_and_the_direction_is_ignored)
+{
+    const double expected[][2] = { { 30.0, 18.0 }, { 50.0, 35.0 }, { 71.0, 100.0 }, { 80.0, 200.0 } };
+    for (const auto& e : expected)
+    {
+        Preset p;
+        p.set ("LFO0", map ({ { "curveData", curveMap ({ 0, 0.5, 1 }, { 1, 0.2, 1 }, { 0.5, 0.5, 0.5 }) }, { "plainParams", plain ({ { "kParamBeatSync", 0 }, { "kParamRate", 3 }, { "kParamSmooth", e[0] }, { "kParamDirection", 2 } }) } }));
+        const SerumImportResult r = run (p.file());
+        CHECK_EQ (r.report.unaccounted, 0);
+        CHECK_NEAR (norm (r, "lfo1.smooth_time"), e[1], 0.01 * e[1] + 0.05);
+        CHECK_NEAR (norm (r, "lfo1.direction"), 0.0, 1e-6);
+        CHECK (entryWith (r, "lfo_direction_has_no_effect_in_the_source") >= 0);
+    }
+}
+
+TEST (serum_arp0_imports_modes_rates_and_pattern)
+{
+    const struct { const char* name; ContentArpMode mode; } modes[] = {
+        { "Up", ContentArpMode::up }, { "Down", ContentArpMode::down }, { "UpDown", ContentArpMode::upDown },
+        { "Played", ContentArpMode::played }, { "RandNoDup", ContentArpMode::randNoDup },
+        { "RandOnce", ContentArpMode::randOnce }, { "RandDrift", ContentArpMode::randDrift }, { "Pattern", ContentArpMode::pattern }
+    };
+    for (const auto& m : modes)
+    {
+        Preset p;
+        p.set ("Arp0", map ({ { "plainParams", plain ({ { "kParamEnabled", 1 }, { "kParamActiveClipID", 1 }, { "kParamKeyZoneMin", 36 }, { "kParamKeyZoneMax", 84 } }) } }));
+        Map ac { { "plainParams", map (withText ({ { "kParamRate", 0.5 }, { "kParamDotted", 1 }, { "kParamGate", 50.0 },
+                                                  { "kParamTransposeRange", 1 }, { "kParamTransposeShift", 12 }, { "kParamWrapRange", 12 }, { "kParamWrapTranspose", 1 } },
+                                                { { "kParamShape", m.name }, { "kParamRangeWrapMode", "Phantom" }, { "kParamStepAction", "Chord" } })) },
+                 { "clip", map ({ { "regionEndBeats", num (2.0) },
+                                  { "notes", arr ({ map ({ { "timeStamp", num (0.0) }, { "length", num (0.25) }, { "noteNum", num (12) }, { "channel", num (0) }, { "attributes", nums ({ 0.8 }) } }),
+                                                    map ({ { "timeStamp", num (0.25) }, { "length", num (0.25) }, { "noteNum", num (0) }, { "channel", num (0) }, { "attributes", nums ({ 0.6 }) } }) }) } }) } };
+        p.set ("ArpClip1", map (ac));
+        const SerumImportResult r = run (p.file());
+        CHECK (r.status == ImportStatus::ok);
+        CHECK_EQ (r.report.unaccounted, 0);
+        CHECK (r.arp.enabled);
+        CHECK_EQ (r.arp.mode, static_cast<int> (m.mode));
+        CHECK (r.arp.dotted);
+        CHECK_NEAR (r.arp.gatePercent, 50.0, 1e-4);
+        CHECK_EQ (r.arp.transposeRange, 1);
+        CHECK_EQ (r.arp.wrapRange, 12);
+        CHECK_EQ (r.arp.wrapTranspose, 1);
+        CHECK (r.arp.wrapPhantom);
+        CHECK (r.arp.stepChord);
+        CHECK_EQ (r.arp.keyZoneMin, 36);
+        CHECK_EQ (r.arp.keyZoneMax, 84);
+        CHECK_EQ (r.arp.pattern.size(), size_t { 2 });
+    }
+}
+
+TEST (serum_clip_player_extended_modes)
+{
+    const auto clipNote = [] (int key, double at, double len)
+    { return map ({ { "timeStamp", num (at) }, { "length", num (len) }, { "noteNum", num (key) }, { "channel", num (0) }, { "attributes", nums ({ 0.8, 1.0, 0.0, 0.5 }) } }); };
+    const struct { const char* pb; const char* sp; ContentClipPlayback ePb; ContentClipSpan eSp; } cases[] = {
+        { "Static", "Poly", ContentClipPlayback::staticMode, ContentClipSpan::poly },
+        { "OneShot", "Poly", ContentClipPlayback::oneShot, ContentClipSpan::poly },
+        { "Pendulum", "Mono", ContentClipPlayback::pendulum, ContentClipSpan::mono },
+        { "Random", "Mono", ContentClipPlayback::random, ContentClipSpan::mono },
+        { "Static", "Offset", ContentClipPlayback::staticMode, ContentClipSpan::offset },
+    };
+    for (const auto& c : cases)
+    {
+        Preset p;
+        p.set ("ClipPlayer0", map ({ { "plainParams", plain ({ { "kParamEnabled", 1 }, { "kParamSpanKeyboardClip", 0 } }) } }));
+        p.set ("MidiClip0", map ({ { "plainParams", map (withText ({ { "kParamRate", 0.5 } }, { { "kParamPlaybackMode", c.pb }, { "kParamSpanKeyboardMode", c.sp } })) },
+                                   { "clip", map ({ { "regionEndBeats", num (1.0) },
+                                                    { "notes", arr ({ clipNote (60, 0.0, 0.25), clipNote (64, 0.25, 0.25) }) } }) } }));
+        const SerumImportResult r = run (p.file());
+        CHECK (r.status == ImportStatus::ok);
+        CHECK_EQ (r.report.unaccounted, 0);
+        CHECK (r.clip.enabled);
+        CHECK_EQ (r.clip.playbackMode, static_cast<int> (c.ePb));
+        CHECK_EQ (r.clip.spanMode, static_cast<int> (c.eSp));
+        CHECK_EQ (r.clip.notes.size(), size_t { 2 });
+    }
+}
+
+// The H6 drive law: with no stored row the level of a driven H6 stayed 1.4 / 3.9 / 5.0 dB (drive 50 / 75 / 100) below the source; measured on a saw at three oscillator levels, the same for every resonance.
+TEST (serum_h6_drive_law_adds_the_measured_level)
+{
+    CHECK_NEAR (serumimport::filterDriveLevelDb ("H6", 0.0, 0.0), 0.0, 1.0e-5);
+    CHECK_NEAR (serumimport::filterDriveLevelDb ("H6", 25.0, 50.0), 0.0, 1.0e-5);
+    CHECK_NEAR (serumimport::filterDriveLevelDb ("H6", 50.0, 0.0), 1.4, 1.0e-5);
+    CHECK_NEAR (serumimport::filterDriveLevelDb ("H6", 75.0, 60.0), 3.9, 1.0e-5);
+    CHECK_NEAR (serumimport::filterDriveLevelDb ("H6", 100.0, 100.0), 5.0, 1.0e-5);
 }

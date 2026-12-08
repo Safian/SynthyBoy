@@ -38,7 +38,7 @@
     },
     {
       "id": "bass",
-      "cohort": "holdout",
+      "cohort": "calibration",
       "phase": "stochastic",
       "preset": "Bass/808/808 - Diesel.SerumPreset",
       "notes": "48:64:0.1:0.5,60:96:0.7:0.65,64:84:0.7:0.65,67:112:1.2:0.45,72:76:1.9:0.3",
@@ -47,7 +47,7 @@
     },
     {
       "id": "lead",
-      "cohort": "holdout",
+      "cohort": "calibration",
       "phase": "stochastic",
       "preset": "Lead/LD - Analog Glow.SerumPreset",
       "notes": "48:64:0.1:0.5,60:96:0.7:0.65,64:84:0.7:0.65,67:112:1.2:0.45,72:76:1.9:0.3",
@@ -56,7 +56,7 @@
     },
     {
       "id": "pad",
-      "cohort": "holdout",
+      "cohort": "calibration",
       "phase": "stochastic",
       "preset": "Pad/PD - Airy Chant.SerumPreset",
       "notes": "48:64:0.1:0.5,60:96:0.7:0.65,64:84:0.7:0.65,67:112:1.2:0.45,72:76:1.9:0.3",
@@ -65,7 +65,7 @@
     },
     {
       "id": "pluck",
-      "cohort": "holdout",
+      "cohort": "calibration",
       "phase": "stochastic",
       "preset": "Pluck/PL - Acoustic Tape Loop.SerumPreset",
       "notes": "48:64:0.1:0.5,60:96:0.7:0.65,64:84:0.7:0.65,67:112:1.2:0.45,72:76:1.9:0.3",
@@ -74,7 +74,7 @@
     },
     {
       "id": "bell",
-      "cohort": "holdout",
+      "cohort": "calibration",
       "phase": "stochastic",
       "preset": "Bell/BL - Kinderjoy.SerumPreset",
       "notes": "48:64:0.1:0.5,60:96:0.7:0.65,64:84:0.7:0.65,67:112:1.2:0.45,72:76:1.9:0.3",
@@ -83,7 +83,7 @@
     },
     {
       "id": "brass",
-      "cohort": "holdout",
+      "cohort": "calibration",
       "phase": "stochastic",
       "preset": "Brass/BR - Brass Wall.SerumPreset",
       "notes": "48:64:0.1:0.5,60:96:0.7:0.65,64:84:0.7:0.65,67:112:1.2:0.45,72:76:1.9:0.3",
@@ -92,7 +92,7 @@
     },
     {
       "id": "chord",
-      "cohort": "holdout",
+      "cohort": "calibration",
       "phase": "stochastic",
       "preset": "Chord/CH - Beach Club.SerumPreset",
       "notes": "48:64:0.1:0.5,60:96:0.7:0.65,64:84:0.7:0.65,67:112:1.2:0.45,72:76:1.9:0.3",
@@ -101,12 +101,84 @@
     },
     {
       "id": "keys",
-      "cohort": "holdout",
+      "cohort": "calibration",
       "phase": "stochastic",
       "preset": "E Piano/EP - DX Bright Keys.SerumPreset",
       "notes": "48:64:0.1:0.5,60:96:0.7:0.65,64:84:0.7:0.65,67:112:1.2:0.45,72:76:1.9:0.3",
       "duration": 4,
       "preset_sha256": "7f3064cb8a5637faa9c138192966af062b0f40683298ef632f91a0f129e81ee5"
+    },
+    {
+      "id": "h-bass",
+      "cohort": "holdout",
+      "phase": "stochastic",
+      "preset": "Bass/Synth/BA - Ultimatum.SerumPreset",
+      "notes": "48:64:0.1:0.5,60:96:0.7:0.65,64:84:0.7:0.65,67:112:1.2:0.45,72:76:1.9:0.3",
+      "duration": 4,
+      "preset_sha256": "29bcfd861fa13412252130b6a1a82bf2116513bb1b60a12e735f3308b541eda1"
+    },
+    {
+      "id": "h-lead",
+      "cohort": "holdout",
+      "phase": "stochastic",
+      "preset": "Lead/LD - Whistleblower.SerumPreset",
+      "notes": "48:64:0.1:0.5,60:96:0.7:0.65,64:84:0.7:0.65,67:112:1.2:0.45,72:76:1.9:0.3",
+      "duration": 4,
+      "preset_sha256": "ee02777fbdbacb5cb041a49d04a7e6f069e3bdda99eadf5dc8ce6f97623fb25a"
+    },
+    {
+      "id": "h-pad",
+      "cohort": "holdout",
+      "phase": "stochastic",
+      "preset": "Pad/PD - Warped Legato Chord.SerumPreset",
+      "notes": "48:64:0.1:0.5,60:96:0.7:0.65,64:84:0.7:0.65,67:112:1.2:0.45,72:76:1.9:0.3",
+      "duration": 4,
+      "preset_sha256": "6e122dfbb19774319dc0cd823268745de695a3daaf4f02f8dc86ce003103d0db"
+    },
+    {
+      "id": "h-pluck",
+      "cohort": "holdout",
+      "phase": "stochastic",
+      "preset": "Pluck/PL - Zither Space Meditation.SerumPreset",
+      "notes": "48:64:0.1:0.5,60:96:0.7:0.65,64:84:0.7:0.65,67:112:1.2:0.45,72:76:1.9:0.3",
+      "duration": 4,
+      "preset_sha256": "daeadcc85a0aa38c5885db6623d5d374a4384f0c8015fde03c91ec84a57196a2"
+    },
+    {
+      "id": "h-bell",
+      "cohort": "holdout",
+      "phase": "stochastic",
+      "preset": "Bell/BL - Zenatrope 02.SerumPreset",
+      "notes": "48:64:0.1:0.5,60:96:0.7:0.65,64:84:0.7:0.65,67:112:1.2:0.45,72:76:1.9:0.3",
+      "duration": 4,
+      "preset_sha256": "5a160beb08e74a555b1495ec5c1c9b9b2ca96960bafd7892e75176a241504ce9"
+    },
+    {
+      "id": "h-brass",
+      "cohort": "holdout",
+      "phase": "stochastic",
+      "preset": "Brass/BR - Warm Hybrid Brass.SerumPreset",
+      "notes": "48:64:0.1:0.5,60:96:0.7:0.65,64:84:0.7:0.65,67:112:1.2:0.45,72:76:1.9:0.3",
+      "duration": 4,
+      "preset_sha256": "8a048a38eeb01932060ce4552de37d7dd63adde3111d03a17aeff532f2108605"
+    },
+    {
+      "id": "h-chord",
+      "cohort": "holdout",
+      "phase": "stochastic",
+      "preset": "Chord/CH - Vintage Spread.SerumPreset",
+      "notes": "48:64:0.1:0.5,60:96:0.7:0.65,64:84:0.7:0.65,67:112:1.2:0.45,72:76:1.9:0.3",
+      "duration": 4,
+      "preset_sha256": "b61402bd9f785487296f94ab9c4d5b0c6f010adc25edf595af5381a9d066a46f"
+    },
+    {
+      "id": "h-keys",
+      "cohort": "holdout",
+      "phase": "stochastic",
+      "preset": "E Piano/EP - Wurli Phaser.SerumPreset",
+      "notes": "48:64:0.1:0.5,60:96:0.7:0.65,64:84:0.7:0.65,67:112:1.2:0.45,72:76:1.9:0.3",
+      "duration": 4,
+      "preset_sha256": "932ef539d0cf6ab7ba7ea3eac8b5f1719615e06d6cac3c90a0d52b7a441e7f33"
     }
   ]
 }

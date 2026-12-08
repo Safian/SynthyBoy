@@ -161,6 +161,7 @@ struct SerumImportReport
 {
     std::vector<SerumReportEntry> entries; // in file order, at most SerumImportLimits::maxReportEntries (counts stay exact)
     int numImported = 0, numApproximated = 0, numDropped = 0, numIgnored = 0, numDefaulted = 0;
+    std::vector<std::string> missingFiles; // "<area>/<path>" of every referenced file the resolver could not give (each once, in file order)
     int leaves = 0;           // leaves of the value tree: numImported + numApproximated + numDropped + numIgnored, exactly
     int unaccounted = 0;      // leaves - that sum: 0 for every file (the tests check it)
     SerumLossCounts losses[static_cast<size_t> (SerumLossImpact::metadata) + 1]; // indexed by SerumLossImpact, includes entries beyond the report limit
@@ -252,6 +253,8 @@ struct SerumImportResult
     ContentTuning tuning;
     std::vector<std::pair<int, std::string>> midiMap; // the MIDI CC map of a preset (`midiMap`) or of a .SerumMIDIMap file: (CC, our parameter key), ascending by CC (GROUPA2 WP-02)
     std::vector<SerumMidiClip> midiClips;
+    ContentArp arp;
+    ContentClip clip;
     LfoShapeFile shape;                        // kind shape: the one shape / curve of the file
     SerumImportReport report;
     std::string macroNames[8];

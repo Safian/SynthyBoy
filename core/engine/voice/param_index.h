@@ -68,6 +68,13 @@ struct VoiceCtlIdx
 };
 
 /** Positions in paramTable() of every key the engine reads (-1 when a key does not exist). Built once, immutable. */
+/** The key clip player: a note on plays the notes of one clip, transposed to the key. */
+struct ClipIdx
+{
+    int on, root, count;
+    int note[16], velocity[16];
+};
+
 struct ParamIndex
 {
     OscIdx osc[4];
@@ -78,6 +85,7 @@ struct ParamIndex
     RlfoIdx rlfo[4];
     int macro[8];
     int classicSub, filterRouting, filterLinearBlend, classicWarpTransfer, classicCutoffDepth, classicMatrixTransfer;
+    ClipIdx clip;
     MasterIdx master;
     int bus1Level, bus2Level, directLevel, bus1Dest, bus2Dest, bus1Bypass, bus2Bypass, mainBypass;
     VoiceCtlIdx vctl;

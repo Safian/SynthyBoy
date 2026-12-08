@@ -36,6 +36,8 @@ public:
     // ---- entry points (serum_import.cpp) ----
     void runPreset();
     void exportMidiClips();
+    void clipPlayer();   // the key clip player: Static/Mono simultaneous notes become clip.*; other modes become content.clip
+    void arp();          // Arp0 + active ArpClip<id> -> content.arp
     void runFxFile();    // .SerumFX / .SerumFXRack
     void runShape();     // .XferShape
     void runStyle();     // .SerumStyle (GROUPA2, WP-07): a voice control configuration
@@ -129,13 +131,15 @@ public:
     void global();
     void voicePanel (bool resetAll);   // GROUPA2 WP-07: VoicePanel0 -> voicectl.* (resetAll: a style is a complete panel, absent values are the defaults)
     void modSlots();
+    void adjustVoiceModSlots();
     void curves();
     void unmappedTopLevel();
     void fxRack (int rack, bool fileIsRack);
     void fxBudgetNote();
     void fxEntry (int rack, int entry, int node, const std::string& path);
     void convolveImpulse (int fxMap, const std::string& path);
-    void lfoShapeOf (int lfoIndex, int lfoNode);
+    void lfoShapeOf (int lfoIndex, int lfoNode, bool path = false);
+    bool pathShape (int pathNode, std::vector<ContentPoint>& out);
 
     // ---- content (serum_content.cpp) ----
     struct Table { std::vector<float> frames; int numFrames = 0; std::string name; };

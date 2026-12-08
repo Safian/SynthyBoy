@@ -194,6 +194,9 @@ std::string SerumImportReport::toJson() const
             s += ",\"impact\":\"" + std::string (impactName (e.impact)) + "\"";
         s += ",\"detail\":" + serumimport::jsonEscapeString (e.detail) + ",\"count\":" + std::to_string (e.count) + "}";
     }
+    s += "],\"missing_files\":[";
+    for (size_t i = 0; i < missingFiles.size(); ++i)
+        s += (i != 0 ? "," : "") + serumimport::jsonEscapeString (missingFiles[i]);
     s += "]}";
     return s;
 }
@@ -224,6 +227,11 @@ std::vector<std::string> serumReportLines (const SerumImportReport& report, size
             if (report.truncated && total > shown && lines.size() < maxLines)
                 lines.push_back (label + ": " + std::to_string (total - shown) + " additional issues beyond report limit");
         }
+    }
+    for (const std::string& file : report.missingFiles)
+    {
+        if (lines.size() >= maxLines) break;
+        lines.push_back ("content / missing file: " + file);
     }
     return lines;
 }
@@ -275,6 +283,8 @@ std::string serializeSerumPreset (const SerumImportResult& result, const PresetM
     content.shaperA = result.shaperA;
     content.shaperB = result.shaperB;
     if (result.tuning.present) content.tuning = result.tuning;
+    content.arp = result.arp;
+    content.clip = result.clip;
     if (impulseRef && ! result.impulses.empty()) content.impulses.push_back (*impulseRef);
     // keep only the parts that validate (a part the engine would reject must not take the other parts with it)
     if (! validateContent (content))
@@ -294,6 +304,8 @@ std::string serializeSerumPreset (const SerumImportResult& result, const PresetM
         { StateContent t; t.shaperA = content.shaperA; if (ok (t)) keep.shaperA = content.shaperA; }
         { StateContent t; t.shaperB = content.shaperB; if (ok (t)) keep.shaperB = content.shaperB; }
         keep.tuning = content.tuning;
+        { StateContent t; t.arp = content.arp; if (ok (t)) keep.arp = content.arp; }
+        { StateContent t; t.clip = content.clip; if (ok (t)) keep.clip = content.clip; }
         keep.impulses = content.impulses;
         content = std::move (keep);
     }

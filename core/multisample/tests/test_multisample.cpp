@@ -462,3 +462,61 @@ TEST (multisample_layer_voice_one_pole_filter_slope_is_6_db_per_octave)
     CHECK_NEAR (diffHpDb, 6.0, 1.0);
 }
 
+
+// Imported mode (classic velocity flag): the gain is the power 2t of the velocity, t = amp_veltrack / 100 of the zone (1 without one), absolute over the whole velocity range;
+// the native mode keeps the linear mix of the track. Reference values (dB against velocity 127, source 2.1.5, m-322): t 0.35 at 64 -4.16; t 0.8 at 20 / 64 -25.69 / -9.52;
+// t 0.25 at 64 -2.98; no amp_veltrack at 20 / 64 -32.11 / -11.90; t 0 flat.
+TEST (multisample_classic_velocity_law_follows_the_given_amp_veltrack)
+{
+    Files files;
+    files.bytes["a.wav"] = wav16 (sine (440.0, 0.5));
+    const auto level = [&] (const char* sfz, int velocity, bool classic)
+    {
+        Instrument inst;
+        inst.build (parseSfz (sfz), files.reader());
+        LayerVoice v;
+        v.prepare (kSr);
+        v.noteOn (inst, 0, 60, velocity, nullptr, -1.0f, 1, synthyboy::sampleosc::QualityTier::high, -1.0f, classic);
+        const auto audio = play (v, 9600, 0.0f);
+        return peakOf (audio, 4800, 9600);
+    };
+    const auto db = [&] (const char* sfz, int velocity) { return 20.0f * std::log10 (level (sfz, velocity, true) / level (sfz, 127, true)); };
+    const auto instrument = [] (const char* veltrack) { return std::string ("<region> sample=a.wav ") + veltrack + " ampeg_attack=0 ampeg_release=0.1 loop_mode=loop_continuous"; };
+    CHECK_NEAR (db (instrument ("amp_veltrack=35").c_str(), 64), -4.16f, 0.1f);
+    CHECK_NEAR (db (instrument ("amp_veltrack=80").c_str(), 20), -25.69f, 0.15f);
+    CHECK_NEAR (db (instrument ("amp_veltrack=80").c_str(), 64), -9.52f, 0.1f);
+    CHECK_NEAR (db (instrument ("amp_veltrack=25").c_str(), 64), -2.98f, 0.1f);
+    CHECK_NEAR (db (instrument ("").c_str(), 20), -32.11f, 0.2f);
+    CHECK_NEAR (db (instrument ("").c_str(), 64), -11.90f, 0.1f);
+    CHECK_NEAR (db (instrument ("amp_veltrack=0").c_str(), 20), 0.0f, 0.05f);
+    const std::string tracked = instrument ("amp_veltrack=50");
+    CHECK_NEAR (level (tracked.c_str(), 64, false) / level (tracked.c_str(), 127, false), 0.5f + 0.5f * 64.0f / 127.0f, 0.02f);
+}
+
+TEST (multisample_attack_only_sfz_keeps_has_release_false_and_uses_fallback_release)
+{
+    Files files;
+    files.bytes["a.wav"] = wav16 (sine (440.0, 2.0));
+    const auto parsed = parseSfz ("<group> ampeg_attack=0.001\n<region> sample=a.wav loop_mode=loop_continuous\n");
+    CHECK_EQ (parsed.regions.size(), size_t { 1 });
+    CHECK (parsed.regions[0].hasEnvelope);
+    CHECK (! parsed.regions[0].hasRelease);
+    const auto roundTripped = parseSfz (writeSfz (parsed));
+    CHECK (roundTripped.regions[0].hasEnvelope);
+    CHECK (! roundTripped.regions[0].hasRelease);
+
+    Instrument inst;
+    inst.build (roundTripped, files.reader());
+    const auto tailRms = [&] (float fallbackSec)
+    {
+        LayerVoice v;
+        v.prepare (kSr);
+        v.noteOn (inst, 0, 60, 127, nullptr, -1.0f, 1, synthyboy::sampleosc::QualityTier::high, fallbackSec);
+        play (v, 2400, 0.0f);
+        v.noteOff (false);
+        const auto tail = play (v, 14400, 0.0f);
+        return peakOf (tail, 4800, 14400);
+    };
+    CHECK (tailRms (-1.0f) < 1.0e-4f);
+    CHECK (tailRms (0.5f) > 0.05f);
+}

@@ -8,7 +8,7 @@ namespace synthyboy::synth::classicwt
 {
 // The observed opening phase sequences diverge on a held legato transition
 // and on a retrigger while the preceding release still sounds.
-enum class Opening : uint8_t { unknown, detached, legato, tail, legatoThenTail };
+enum class Opening : uint8_t { unknown, detached, legato, tail, legatoThenTail, doubleLegato, polyOverlap };
 
 struct OpeningState
 {
@@ -16,13 +16,20 @@ struct OpeningState
 
     void legato (uint32_t serial) noexcept
     {
-        sequence = serial == 1 && sequence == Opening::detached ? Opening::legato : Opening::unknown;
+        if (serial == 1 && sequence == Opening::detached)
+            sequence = Opening::legato;
+        else if (serial == 2 && sequence == Opening::legato)
+            sequence = Opening::doubleLegato;
+        else
+            sequence = Opening::unknown;
     }
 
     Opening start (uint32_t serial, bool mono, bool sounding, bool recalled) noexcept
     {
-        if (!mono || recalled)
+        if (recalled)
             sequence = Opening::unknown;
+        else if (sounding && !mono)
+            sequence = (serial == 1 && sequence == Opening::detached) ? Opening::polyOverlap : Opening::unknown;
         else if (sounding)
         {
             if (serial == 1 && sequence == Opening::detached)
@@ -232,10 +239,40 @@ inline constexpr uint16_t kReopened[3][3][kReopenedNotes][16] = {
     },
 };
 
+// Extra measured Osc 0 turns for detached serials 16..18, two-legato openings (serial 3..6),
+// and polyphonic overlap openings (serial 2..5) (m-354).
+inline constexpr uint16_t kExtraDetached0[3][16] = {
+    { 59267, 42542, 27420, 23536, 28944, 36584, 43116, 61740, 4470, 38824, 33854, 62944, 17195, 62766, 40828, 12781 },
+    { 43199, 23364, 17974, 50843, 40833, 45242, 16210, 42190, 29687, 34630, 15741, 10797, 38177, 20105, 41013, 5031 },
+    { 62499, 27489, 6113, 11477, 18900, 1020, 46079, 25079, 58753, 10110, 39033, 51409, 38132, 33393, 48308, 23084 },
+};
+inline constexpr uint16_t kDoubleLegato0[4][16] = {
+    { 1340, 49692, 17738, 25805, 18474, 32193, 51160, 20409, 36567, 6115, 59100, 41413, 13166, 46573, 56072, 58798 },
+    { 13939, 3421, 63010, 35675, 48340, 46546, 13421, 25060, 48782, 24654, 28218, 63135, 5983, 12820, 11853, 25812 },
+    { 54129, 28190, 9690, 36360, 39349, 9329, 37520, 19441, 33005, 432, 63695, 61594, 25869, 3429, 26323, 46045 },
+    { 47184, 90, 63092, 17464, 60072, 41972, 1573, 1294, 6213, 2192, 18107, 3990, 50165, 45775, 55382, 57907 },
+};
+inline constexpr uint16_t kPolyOverlap0[4][16] = {
+    { 45306, 15106, 64817, 64105, 30232, 33707, 44757, 3421, 63009, 35674, 48340, 46545, 13420, 25061, 48783, 24654 },
+    { 57980, 64391, 45708, 55442, 43903, 50311, 44057, 28190, 9689, 36360, 39348, 9330, 37520, 19440, 33005, 432 },
+    { 11147, 37249, 224, 30900, 9600, 42507, 47206, 91, 63092, 17464, 60072, 41971, 1573, 1295, 6213, 2191 },
+    { 27406, 15922, 31123, 50889, 41691, 4176, 40251, 65314, 10775, 7849, 21490, 58913, 4634, 64399, 57564, 24 },
+};
+
 inline const uint16_t* openingDraws (Opening opening, int osc, uint32_t serial) noexcept
 {
     if (opening == Opening::detached)
-        return serial > 0 && serial < kDetachedOpeningNotes ? kDetachedOpening[osc][serial - 1] : nullptr;
+    {
+        if (serial > 0 && serial < kDetachedOpeningNotes)
+            return kDetachedOpening[osc][serial - 1];
+        if (osc == 0 && serial >= kDetachedOpeningNotes && serial < kDetachedOpeningNotes + 3)
+            return kExtraDetached0[serial - kDetachedOpeningNotes];
+        return nullptr;
+    }
+    if (opening == Opening::doubleLegato)
+        return (osc == 0 && serial >= 3 && serial <= 6) ? kDoubleLegato0[serial - 3] : nullptr;
+    if (opening == Opening::polyOverlap)
+        return (osc == 0 && serial >= 2 && serial <= 5) ? kPolyOverlap0[serial - 2] : nullptr;
     if (opening == Opening::unknown)
         return nullptr;
     const int first = opening == Opening::legatoThenTail ? 3 : 2;

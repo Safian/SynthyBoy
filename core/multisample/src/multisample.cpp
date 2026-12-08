@@ -146,9 +146,15 @@ Region regionFrom (const std::vector<const Opcodes*>& layers, const std::string&
         {
             *e.target = static_cast<float> (std::max (0.0, number (get (e.name), *e.target)));
             r.hasEnvelope = true;
+            if (std::strcmp (e.name, "ampeg_release") == 0)
+                r.hasRelease = true;
         }
     r.sustain = std::min (100.0f, r.sustain);
-    if (has ("amp_veltrack")) r.velTrack = static_cast<float> (std::max (-100.0, std::min (100.0, number (get ("amp_veltrack"), 100.0))));
+    if (has ("amp_veltrack"))
+    {
+        r.velTrack = static_cast<float> (std::max (-100.0, std::min (100.0, number (get ("amp_veltrack"), 100.0))));
+        r.velTrackGiven = true;
+    }
     if (has ("amp_keytrack")) r.keyTrackDb = static_cast<float> (number (get ("amp_keytrack"), 0.0));
     for (const auto& e : v)
         if (e.first.rfind ("amp_velcurve_", 0) == 0)
@@ -423,9 +429,17 @@ std::string writeSfz (const SfzInstrument& instrument)
         if (r.loopEnd >= 0) out += "loop_end=" + std::to_string (r.loopEnd) + "\n";
         if (r.loopCrossfadeSec > 0.0f) out += "loop_crossfade=" + num (r.loopCrossfadeSec) + "\n";
         if (r.hasEnvelope)
+        {
             out += "ampeg_delay=" + num (r.delay) + " ampeg_attack=" + num (r.attack) + " ampeg_hold=" + num (r.hold) + " ampeg_decay=" + num (r.decay)
-                 + " ampeg_sustain=" + num (r.sustain) + " ampeg_release=" + num (r.release) + "\n";
-        out += "amp_veltrack=" + num (r.velTrack) + " amp_keytrack=" + num (r.keyTrackDb) + "\n";
+                 + " ampeg_sustain=" + num (r.sustain);
+            if (r.hasRelease)
+                out += " ampeg_release=" + num (r.release);
+            out += "\n";
+        }
+        // an amp_veltrack the SFZ did not give stays absent: the imported mode treats an instrument without one differently (LayerVoice::noteOn)
+        if (r.velTrackGiven || r.velTrack != 100.0f)
+            out += "amp_veltrack=" + num (r.velTrack) + " ";
+        out += "amp_keytrack=" + num (r.keyTrackDb) + "\n";
         for (const auto& pt : r.velCurve)
             out += "amp_velcurve_" + std::to_string (pt.first) + "=" + num (pt.second) + "\n";
         if (r.group > 0 || r.offBy > 0)
@@ -672,7 +686,7 @@ void LayerVoice::enter (Stage stage, double seconds) noexcept
 }
 
 void LayerVoice::noteOn (const Instrument& instrument, int zoneIndex, int key, int velocity, const EnvelopeSettings* envelope, float velTrackPercent, uint32_t startSequence,
-                         sampleosc::QualityTier quality) noexcept
+                         sampleosc::QualityTier quality, float fallbackReleaseSec, bool classicVelocityCurve, float velocity01) noexcept
 {
     if (zoneIndex < 0 || zoneIndex >= instrument.numZones())
     {
@@ -712,8 +726,8 @@ void LayerVoice::noteOn (const Instrument& instrument, int zoneIndex, int key, i
     tuneSemitones_ = r.tuneCents * 0.01f + static_cast<float>(r.transpose);
 
     // the gains: volume, key tracking, velocity (curve and tracking)
-    const float vel01 = static_cast<float> (velocity) / 127.0f;
-    float curve = vel01;
+    const float vel01 = velocity01 >= 0.0f ? velocity01 : static_cast<float> (velocity) / 127.0f;
+    float curve = classicVelocityCurve ? std::sin (1.57079633f * vel01) : vel01;
     if (! r.velCurve.empty())
     {
         // piece wise linear through the given points (0 gain at velocity 0, the last point continues flat)
@@ -733,7 +747,11 @@ void LayerVoice::noteOn (const Instrument& instrument, int zoneIndex, int key, i
         }
     }
     const float track = (velTrackPercent >= 0.0f ? velTrackPercent : r.velTrack) * 0.01f;
-    const float velocityGain = 1.0f - track + track * curve;
+    float velocityGain = 1.0f - track + track * curve;
+    // Imported mode: the gain is the power 2t of the velocity (t = amp_veltrack / 100 of the zone or the oscillator's Vel Track override, 1 without one: t 0 flat,
+    // 0.35 -> v^0.7, 0.8 -> v^1.6, 1 -> v^2), absolute over the whole range and not relative to the zone's velocity layer; `velocity` is the one after the preset's velocity curve
+    if (classicVelocityCurve && r.velCurve.empty())
+        velocityGain = std::pow (std::max (vel01, 1.0e-4f), 2.0f * std::max (track, 0.0f));
     const float gainDb = r.volumeDb + r.keyTrackDb * static_cast<float> (key - r.center);
     const float dbGain = (gainDb == 0.0f) ? 1.0f : std::pow (10.0f, gainDb * 0.05f);
     gain_ = dbGain * std::max (0.0f, velocityGain) * instrument.crossfadeGain (zoneIndex, key, velocity);
@@ -763,7 +781,7 @@ void LayerVoice::noteOn (const Instrument& instrument, int zoneIndex, int key, i
         env_.hold = r.hold;
         env_.decay = r.decay;
         env_.sustain = r.sustain * 0.01f;
-        env_.release = r.hasEnvelope ? r.release : std::max (r.release, 0.003f);
+        env_.release = r.hasRelease ? r.release : std::max (fallbackReleaseSec >= 0.0f ? fallbackReleaseSec : r.release, 0.003f);
     }
     env_.release = std::max (env_.release, 0.002f);
     level_ = 0.0f;

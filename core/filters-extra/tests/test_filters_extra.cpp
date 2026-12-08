@@ -1813,3 +1813,85 @@ TEST (extra_filters_fast_cutoff_settles_within_a_millisecond)
         CHECK_EQ (down.endHz, 200.0);
     }
 }
+
+TEST (imported_ems_ladder_follows_measured_coupled_diode_transfer)
+{
+    auto measureRms = [] (bool imported, float cutoffHz, float reso, float driveGain)
+    {
+        Filter f;
+        f.prepare (48000.0);
+        f.setType (static_cast<int> (FilterType::EMSLadder));
+        FilterParams p;
+        p.jump = true;
+        p.cutoff = cutoffHz;
+        p.resonance = reso;
+        p.classicImported = imported;
+        p.classicDriveGain = driveGain;
+        f.setParams (p);
+        f.reset();
+
+        double sum = 0.0;
+        int count = 0;
+        for (int i = 0; i < 4800; ++i)
+        {
+            const float phase = std::fmod (static_cast<float> (i) * (130.81278f / 48000.0f), 1.0f);
+            const float in = 0.25f * (2.0f * phase - 1.0f);
+            const float y = f.process (in);
+            if (i >= 1440)
+            {
+                sum += static_cast<double> (y) * static_cast<double> (y);
+                ++count;
+            }
+        }
+        return 10.0 * std::log10 (std::max (sum / count, 1.0e-18));
+    };
+
+    // Native EMSLadder keeps its existing response unchanged.
+    const double native65 = measureRms (false, 1458.76f, 0.0f, 1.0f);
+    const double imp65r0 = measureRms (true, 1458.76f, 0.0f, 1.0f);
+    const double imp65r20 = measureRms (true, 1458.76f, 0.2f, 1.0f);
+    const double imp50d0 = measureRms (true, 452.89f, 0.01f, 1.0f);
+    const double imp50d25 = measureRms (true, 452.89f, 0.01f, 2.440f);
+    CHECK (native65 - imp65r0 > 6.0);
+    CHECK_NEAR (imp65r20 - imp65r0, 6.95, 0.4);
+    CHECK_NEAR (imp50d25 - imp50d0, 7.75, 0.15);
+}
+
+TEST (imported_mg_ladder_follows_measured_passband_and_drive)
+{
+    auto measureGainDb = [] (bool imported, float cutoffHz, float reso, float driveGain)
+    {
+        Filter f;
+        f.prepare (48000.0);
+        f.setType (static_cast<int> (FilterType::MGLadder));
+        FilterParams p;
+        p.jump = true;
+        p.cutoff = cutoffHz;
+        p.resonance = reso;
+        p.classicImported = imported;
+        p.classicDriveGain = driveGain;
+        f.setParams (p);
+        f.reset();
+
+        double inSum = 0.0, outSum = 0.0;
+        for (int i = 0; i < 4800; ++i)
+        {
+            const float in = 0.08f * std::sin (6.28318530718f * 65.40639f * static_cast<float> (i) / 48000.0f);
+            const float y = f.process (in);
+            if (i >= 1440)
+            {
+                inSum += static_cast<double> (in) * static_cast<double> (in);
+                outSum += static_cast<double> (y) * static_cast<double> (y);
+            }
+        }
+        return 10.0 * std::log10 (std::max (outSum, 1.0e-18) / std::max (inSum, 1.0e-18));
+    };
+
+    // Passband stays at -1.95 dB across resonance 0..90 % without native DC droop, while drive follows classicFilterDryDrive.
+    CHECK_NEAR (measureGainDb (true, 4698.64f, 0.0f, 1.0f), -1.95, 0.05);
+    CHECK_NEAR (measureGainDb (true, 2154.33f, 0.29f, 1.0f), -1.95, 0.05);
+    CHECK_NEAR (measureGainDb (true, 2154.33f, 0.60f, 1.0f), -1.95, 0.05);
+    CHECK_NEAR (measureGainDb (true, 2154.33f, 0.90f, 5.057f) - measureGainDb (true, 2154.33f, 0.90f, 1.0f), 14.08, 0.05);
+    // Native MGLadder keeps its existing 1/(1+4R) droop unchanged.
+    CHECK (measureGainDb (false, 2154.33f, 0.60f, 1.0f) < -7.0);
+}

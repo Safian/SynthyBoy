@@ -2082,3 +2082,343 @@ TEST (spectral_start_cache_repeated_chord_is_bit_identical_and_second_strike_hit
     std::printf ("start cache: strike 1 misses %llu hits %llu, strike 2 misses %llu hits %llu\n", static_cast<unsigned long long> (m1), static_cast<unsigned long long> (h1),
                  static_cast<unsigned long long> (m2), static_cast<unsigned long long> (h2));
 }
+
+TEST (imported_multisample_classic_unison_velocity_release_timbre_and_warp)
+{
+    MemoryContentStore store;
+    store.add ("o", "inst/lo.wav", sineWav (220.0, 0.5, 48000, 1.5));
+    store.add ("o", "inst/hi.wav", sineWav (330.0, 0.5, 48000, 1.5));
+    const std::string sfz =
+        "<region> sample=lo.wav lokey=0 hikey=75 pitch_keycenter=60 loop_mode=loop_continuous\n"
+        "<region> sample=hi.wav lokey=76 hikey=127 pitch_keycenter=84 loop_mode=loop_continuous\n";
+    store.add ("o", "inst/two.sfz", std::vector<uint8_t> (sfz.begin(), sfz.end()));
+
+    StateContent c;
+    ContentFileRef ref;
+    ref.pack = "o";
+    ref.file = "inst/two.sfz";
+    attachInstrument (c, 1, ref, 2);
+
+    auto makeMsEngine = [&] (float law, float velOverride, float timbre, int uniVoices, float spread, int warpType, float warpAmt)
+    {
+        auto e = createSynthEngine();
+        e->setParam (kParamMasterPolyphony, 8.0f);
+        e->prepare (kSr, 256, qualityForTier (Tier::high));
+        set (*e, "filter1.on", 0.0f);
+        set (*e, "master.volume", 0.0f);
+        set (*e, "master.velocity_track", 0.0f);
+        set (*e, "env1.attack", 0.0f);
+        set (*e, "env1.release", 1500.0f);
+        set (*e, "osc1.level", 100.0f);
+        set (*e, "osc1.type", 4.0f);
+        set (*e, "osc1.unison.law", law);
+        set (*e, "osc1.unison.voices", static_cast<float> (uniVoices));
+        set (*e, "osc1.unison.detune", 10.0f);
+        set (*e, "osc1.unison.spread", spread);
+        set (*e, "osc1.multi.release", 400.0f);
+        set (*e, "osc1.multi.override", 0.0f);
+        set (*e, "osc1.multi.vel_override", velOverride);
+        set (*e, "osc1.multi.vel_track", 100.0f);
+        set (*e, "osc1.multi.timbre", timbre);
+        set (*e, "osc1.warp.type", static_cast<float> (warpType));
+        set (*e, "osc1.warp.amount", warpAmt);
+        e->setContentStore (&store);
+        e->setContent (c);
+        return e;
+    };
+
+    auto renderNote = [] (IEngine& e, int key, float vel, double offSec, double totalSec)
+    {
+        const int offBlock = static_cast<int> (offSec * kSr / 256.0);
+        const int totalBlocks = static_cast<int> (totalSec * kSr / 256.0);
+        Out o;
+        o.l.assign (static_cast<size_t> (totalBlocks * 256), 0.0f);
+        o.r.assign (o.l.size(), 0.0f);
+        for (int b = 0; b < totalBlocks; ++b)
+        {
+            Event ev[2];
+            int ne = 0;
+            if (b == 0) ev[ne++] = sbtest::noteOn (0, key, vel);
+            if (b == offBlock) ev[ne++] = sbtest::noteOff (0, key);
+            e.process (ev, ne, o.l.data() + b * 256, o.r.data() + b * 256, 256);
+        }
+        return o;
+    };
+
+    // 1. Without ampeg_* in SFZ, law == 1 uses osc1.multi.release (400 ms) instead of 3 ms fallback.
+    auto eNativeRel = makeMsEngine (0.0f, 0.0f, 0.0f, 1, 0.0f, 0, 0.0f);
+    auto eClassicRel = makeMsEngine (1.0f, 0.0f, 0.0f, 1, 0.0f, 0, 0.0f);
+    const Out outNat = renderNote (*eNativeRel, 60, 1.0f, 0.10, 0.50);
+    const Out outCls = renderNote (*eClassicRel, 60, 1.0f, 0.10, 0.50);
+    CHECK (rmsOfRange (outNat.l, 9600, 16800) < 1.0e-4);
+    CHECK (rmsOfRange (outCls.l, 9600, 16800) > 0.05);
+
+    // 2. The classic velocity law of an instrument without amp_veltrack is the power 2 of the velocity (-11.90 dB at 64/127; source m-322) vs native linear (-5.95 dB).
+    auto eVel127 = makeMsEngine (1.0f, 1.0f, 0.0f, 1, 0.0f, 0, 0.0f);
+    auto eVel64 = makeMsEngine (1.0f, 1.0f, 0.0f, 1, 0.0f, 0, 0.0f);
+    const Out ov127 = renderNote (*eVel127, 60, 1.0f, 0.45, 0.50);
+    const Out ov64 = renderNote (*eVel64, 60, 64.0f / 127.0f, 0.45, 0.50);
+    const double velDiffDb = 20.0 * std::log10 (rmsOfRange (ov64.l, 1200, 16000) / rmsOfRange (ov127.l, 1200, 16000));
+    CHECK_NEAR (velDiffDb, -11.90, 0.2);
+
+    // 3. Classic timbre shifts zone selection by lround(timbre * 0.01) semitones (key 75 + 100% -> 76 -> hi zone), instead of native 127 - 2*key mirror.
+    const Out oT0 = renderNote (*makeMsEngine (1.0f, 0.0f, 0.0f, 1, 0.0f, 0, 0.0f), 75, 1.0f, 0.4, 0.45);
+    const Out oT1 = renderNote (*makeMsEngine (1.0f, 0.0f, 100.0f, 1, 0.0f, 0, 0.0f), 75, 1.0f, 0.4, 0.45);
+    double maxDiff = 0.0;
+    for (size_t i = 1000; i < 4000; ++i)
+        maxDiff = std::max (maxDiff, std::fabs (static_cast<double> (oT0.l[i] - oT1.l[i])));
+    CHECK (maxDiff > 0.05);
+
+    // 4. Classic u=2 st=100 vs u=1 left-lane RMS follows 2.12 * kG[2] * 2.5217 (+4.66 dB).
+    const Out oU2 = renderNote (*makeMsEngine (1.0f, 0.0f, 0.0f, 2, 100.0f, 0, 0.0f), 60, 1.0f, 0.45, 0.50);
+    const double u2L = rmsOfRange (oU2.l, 1200, 16000);
+    const double u1L = rmsOfRange (ov127.l, 1200, 16000);
+    CHECK_NEAR (20.0 * std::log10 (u2L / u1L), 20.0 * std::log10 (2.12 * 0.3200 * 2.5217), 0.15);
+
+    // 5. Pointwise postWarp (kDistTube = 27) engages on MultiSample when classic mode is active.
+    const Out oTube = renderNote (*makeMsEngine (1.0f, 0.0f, 0.0f, 1, 0.0f, 27, 50.0f), 60, 1.0f, 0.45, 0.50);
+    CHECK (rmsOfRange (oTube.l, 1200, 16000) > rmsOfRange (ov127.l, 1200, 16000) + 0.01);
+}
+
+TEST (imported_multisample_picks_the_zone_by_the_key_after_the_oscillator_transposition)
+{
+    MemoryContentStore store;
+    store.add ("o", "inst/lo.wav", sineWav (220.0, 0.5, 48000, 1.5));
+    store.add ("o", "inst/hi.wav", sineWav (330.0, 0.5, 48000, 1.5));
+    const std::string sfz =
+        "<region> sample=lo.wav lokey=0 hikey=75 pitch_keycenter=60 loop_mode=loop_continuous\n"
+        "<region> sample=hi.wav lokey=76 hikey=127 pitch_keycenter=84 loop_mode=loop_continuous\n";
+    store.add ("o", "inst/two.sfz", std::vector<uint8_t> (sfz.begin(), sfz.end()));
+    StateContent c;
+    ContentFileRef ref;
+    ref.pack = "o";
+    ref.file = "inst/two.sfz";
+    attachInstrument (c, 1, ref, 2);
+
+    // key 66 with an octave up: the imported mode takes the zone of key 78 (the high one, 330 Hz at key 84 -> 233 Hz), the native mode keeps the zone of key 66 (220 Hz at key 60 -> 622 Hz)
+    const auto frequency = [&] (float law)
+    {
+        auto e = createSynthEngine();
+        e->setParam (kParamMasterPolyphony, 8.0f);
+        e->prepare (kSr, 256, qualityForTier (Tier::high));
+        set (*e, "filter1.on", 0.0f);
+        set (*e, "master.velocity_track", 0.0f);
+        set (*e, "env1.attack", 0.0f);
+        set (*e, "osc1.level", 100.0f);
+        set (*e, "osc1.type", 4.0f);
+        set (*e, "osc1.unison.law", law);
+        set (*e, "osc1.transpose", 12.0f);
+        e->setContentStore (&store);
+        e->setContent (c);
+        std::vector<float> out (24000);
+        std::vector<float> right (24000);
+        for (int b = 0; b < 93; ++b)
+        {
+            Event ev[1];
+            const int ne = b == 0 ? 1 : 0;
+            if (ne) ev[0] = sbtest::noteOn (0, 66, 1.0f);
+            e->process (ev, ne, out.data() + b * 256, right.data() + b * 256, 256);
+        }
+        int crossings = 0;
+        for (size_t i = 8001; i < 24000; ++i)
+            if (out[i - 1] < 0.0f && out[i] >= 0.0f) ++crossings;
+        return crossings / (16000.0 / kSr);
+    };
+    CHECK_NEAR (frequency (1.0f), 233.0, 6.0);
+    CHECK_NEAR (frequency (0.0f), 622.0, 15.0);
+}
+
+// The imported velocity layer: the source picks it by round (v * 127 / 128) of the velocity after the preset's velocity curve, so the velocity above 64 that equals a layer's
+// hivel + 1 still plays that layer (reference: velocity 101 of a layer 1-100 / 101-127 instrument plays the lower layer, 102 the upper, 64 of a 0-63 / 64-127 instrument the upper;
+// m-322); a velocity curve that lifts velocity 64 to the top plays the upper layer.
+TEST (imported_multisample_picks_the_velocity_layer_by_the_curved_velocity)
+{
+    MemoryContentStore store;
+    store.add ("o", "inst/lo.wav", sineWav (220.0, 0.5, 48000, 1.5));
+    store.add ("o", "inst/hi.wav", sineWav (330.0, 0.5, 48000, 1.5));
+    const std::string sfz =
+        "<region> sample=lo.wav pitch_keycenter=60 lovel=1 hivel=100 loop_mode=loop_continuous\n"
+        "<region> sample=hi.wav pitch_keycenter=60 lovel=101 hivel=127 loop_mode=loop_continuous\n";
+    store.add ("o", "inst/layers.sfz", std::vector<uint8_t> (sfz.begin(), sfz.end()));
+    const auto frequency = [&] (int velocity, bool lifted)
+    {
+        StateContent c;
+        ContentFileRef ref;
+        ref.pack = "o";
+        ref.file = "inst/layers.sfz";
+        attachInstrument (c, 1, ref, 2);
+        if (lifted)
+        {
+            ContentPoint a, b, d;
+            a.x = 0.0f; a.y = 0.0f;
+            b.x = 0.5f; b.y = 1.0f;
+            d.x = 1.0f; d.y = 1.0f;
+            c.velocityCurve = { a, b, d };
+        }
+        auto e = createSynthEngine();
+        e->setParam (kParamMasterPolyphony, 8.0f);
+        e->prepare (kSr, 256, qualityForTier (Tier::high));
+        set (*e, "filter1.on", 0.0f);
+        set (*e, "master.velocity_track", 0.0f);
+        set (*e, "env1.attack", 0.0f);
+        set (*e, "osc1.level", 100.0f);
+        set (*e, "osc1.type", 4.0f);
+        set (*e, "osc1.unison.law", 1.0f);
+        e->setContentStore (&store);
+        e->setContent (c);
+        std::vector<float> out (24000);
+        std::vector<float> right (24000);
+        for (int b = 0; b < 93; ++b)
+        {
+            Event ev[1];
+            const int ne = b == 0 ? 1 : 0;
+            if (ne) ev[0] = sbtest::noteOn (0, 60, static_cast<float> (velocity) / 127.0f);
+            e->process (ev, ne, out.data() + b * 256, right.data() + b * 256, 256);
+        }
+        int crossings = 0;
+        for (size_t i = 8001; i < 24000; ++i)
+            if (out[i - 1] < 0.0f && out[i] >= 0.0f) ++crossings;
+        return crossings / (16000.0 / kSr);
+    };
+    CHECK_NEAR (frequency (100, false), 220.0, 6.0);
+    CHECK_NEAR (frequency (101, false), 220.0, 6.0);
+    CHECK_NEAR (frequency (102, false), 330.0, 8.0);
+    CHECK_NEAR (frequency (64, false), 220.0, 6.0);
+    CHECK_NEAR (frequency (64, true), 330.0, 8.0);
+}
+
+// Item 1 (m-329): Imported Granular uses kGranularGain without the spurious +4.90 dB trim (matches Sample at 0% window within < 0.3 dB);
+// LFO smooth initializes at the LFO start value under classicMatrixTransfer, Smooth > 800 ms stretches for 90..100%, and LFO rate mod follows fourth-root / 42-step laws.
+TEST (imported_granular_unity_gain_and_classic_lfo_smooth_and_rate_modulation)
+{
+    MemoryContentStore store;
+    store.add ("o", "g/tone.wav", sineWav (220.0, 0.5, 48000, 2.0));
+    StateContent cSample, cGran;
+    ContentFileRef ref;
+    ref.pack = "o";
+    ref.file = "g/tone.wav";
+    attachSample (cSample, 1, ref, 48000, 96000, 1);
+    attachSample (cGran, 1, ref, 48000, 96000, 1);
+
+    auto renderRms = [&] (const StateContent& cs, float oscType, float law)
+    {
+        auto e = createSynthEngine();
+        e->prepare (kSr, 256, qualityForTier (Tier::high));
+        set (*e, "filter1.on", 0.0f);
+        set (*e, "master.velocity_track", 0.0f);
+        set (*e, "env1.attack", 0.0f);
+        set (*e, "osc1.level", 25.0f);
+        set (*e, "osc1.type", oscType);
+        set (*e, "osc1.unison.law", law);
+        set (*e, "osc1.gran.density_mode", 0.0f);
+        set (*e, "osc1.gran.density", 8.0f);
+        set (*e, "osc1.gran.length_mode", 0.0f);
+        set (*e, "osc1.gran.length", 125.0f);
+        set (*e, "osc1.gran.window_amount", 0.0f);
+        e->setContentStore (&store);
+        e->setContent (cs);
+        std::vector<float> l (48000), r (48000);
+        for (int b = 0; b < 187; ++b)
+        {
+            Event ev[1];
+            const int ne = b == 0 ? 1 : 0;
+            if (ne) ev[0] = sbtest::noteOn (0, 60, 1.0f);
+            e->process (ev, ne, l.data() + b * 256, r.data() + b * 256, 256);
+        }
+        return rmsOfRange (l, 9600, 43200);
+    };
+    const double rSample = renderRms (cSample, 1.0f, 1.0f);
+    const double rGran = renderRms (cGran, 2.0f, 1.0f);
+    CHECK_NEAR (20.0 * std::log10 (rGran / rSample), 0.0, 0.35);
+
+    auto pIdx = [] (const char* k)
+    {
+        const ParamInfo* t = paramTable();
+        for (size_t i = 0; i < paramCount(); ++i)
+            if (std::strcmp (t[i].key, k) == 0) return static_cast<int> (i);
+        return -1;
+    };
+    const auto modDestVal = [&] (const char* k) { return static_cast<float> (modDestinationChoiceOf (static_cast<size_t> (pIdx (k)))); };
+    const auto modSrcVal = [] (const char* k)
+    {
+        const ModSourceInfo* s = modSourceTable();
+        for (size_t i = 0; i < modSourceCount(); ++i)
+            if (std::strcmp (s[i].key, k) == 0) return static_cast<float> (i + 1);
+        return 0.0f;
+    };
+    const float srcLfo1 = modSrcVal ("lfo1");
+    const float srcMacro1 = modSrcVal ("macro1");
+    CHECK (srcLfo1 > 0.0f && srcMacro1 > 0.0f);
+
+    // LFO Smooth start & > 800 ms stretch + BeatSync / Free-Hz rate modulation under matrix.classic_transfer == 1.
+    auto runLfo = [&] (float classic, float smoothTime, float sync, float rateHz, float macroModAmt)
+    {
+        auto e = createSynthEngine();
+        e->prepare (kSr, 256, qualityForTier (Tier::high));
+        set (*e, "filter1.on", 0.0f);
+        set (*e, "master.velocity_track", 0.0f);
+        set (*e, "env1.attack", 0.0f);
+        set (*e, "matrix.classic_transfer", classic);
+        set (*e, "osc1.level", 0.0f);
+        set (*e, "osc1.type", 0.0f);
+        set (*e, "lfo1.shape", 1.0f); // triangle starting at -1 (unipolar 0)
+        set (*e, "lfo1.sync", sync);
+        set (*e, "lfo1.division", 8.0f); // 1/4 = 2 Hz at 120 BPM
+        set (*e, "lfo1.rate", rateHz);
+        set (*e, "lfo1.smooth", smoothTime > 0.0f ? 1.0f : 0.0f);
+        if (smoothTime > 0.0f) set (*e, "lfo1.smooth_time", smoothTime);
+        set (*e, "macro.1", 100.0f);
+        set (*e, "mod01.source", srcLfo1);
+        set (*e, "mod01.destination", modDestVal ("osc1.level"));
+        set (*e, "mod01.amount", 100.0f);
+        if (macroModAmt != 0.0f)
+        {
+            set (*e, "mod02.source", srcMacro1);
+            set (*e, "mod02.destination", modDestVal ("lfo1.rate"));
+            set (*e, "mod02.amount", macroModAmt);
+        }
+        std::vector<float> l (static_cast<size_t> (kSr * 2.0)), r (static_cast<size_t> (kSr * 2.0));
+        for (int b = 0; b < 375; ++b)
+        {
+            Event ev[1];
+            const int ne = b == 0 ? 1 : 0;
+            if (ne) ev[0] = sbtest::noteOn (0, 60, 1.0f);
+            e->process (ev, ne, l.data() + b * 256, r.data() + b * 256, 256);
+        }
+        return l;
+    };
+    // 1. Classic mode seeds smooth at the LFO's start value (0 -> silent at onset), while native smooths from midpoint 0.5 (> 0.05 at onset).
+    const auto sNat = runLfo (0.0f, 800.0f, 0.0f, 1.0f, 0.0f);
+    const auto sCls90 = runLfo (1.0f, 800.0f, 0.0f, 1.0f, 0.0f);
+    const auto sCls100 = runLfo (1.0f, 1000.0f, 0.0f, 1.0f, 0.0f);
+    CHECK (rmsOfRange (sNat, 0, 512) > 0.02);
+    CHECK (rmsOfRange (sCls90, 0, 512) < 0.005);
+    // 2. Smooth 100% (1000 ms) stretches further than 90% (800 ms) under classic mode.
+    CHECK (rmsOfRange (sCls100, 12000, 36000) < 0.5 * rmsOfRange (sCls90, 12000, 36000));
+    // 3. BeatSync modulation (+15% snaps 1/4 -> 1/16 = 8 Hz) modulates BeatSync LFOs (native ignores lfo1.rate when sync != 0).
+    auto countPeaks = [] (const std::vector<float>& x)
+    {
+        int peaks = 0;
+        double mx = 0.0;
+        for (size_t i = 0; i + 240 <= x.size(); i += 240)
+            mx = std::max (mx, rmsOfRange (x, i, i + 240));
+        bool high = false;
+        for (size_t i = 0; i + 240 <= x.size(); i += 240)
+        {
+            const double cur = rmsOfRange (x, i, i + 240);
+            if (! high && cur > 0.7 * mx) { high = true; ++peaks; }
+            else if (high && cur < 0.35 * mx) high = false;
+        }
+        return peaks;
+    };
+    const int pBase = countPeaks (runLfo (1.0f, 0.0f, 1.0f, 1.0f, 0.0f));
+    const int pFast = countPeaks (runLfo (1.0f, 0.0f, 1.0f, 1.0f, 15.0f));
+    // 4. Free-Hz rate modulation follows fourth-root dial (1 Hz + 40% -> ~26.2 Hz = 52 cycles/2s) vs native log2Hz (~52.5 Hz = 105 cycles/2s).
+    const int pHzClassic = countPeaks (runLfo (1.0f, 0.0f, 0.0f, 1.0f, 40.0f));
+    const int pHzNative = countPeaks (runLfo (0.0f, 0.0f, 0.0f, 1.0f, 40.0f));
+    std::printf ("    lfo rate mod peaks: bs_base=%d bs_p15=%d hz_classic_p40=%d hz_native_p40=%d\n", pBase, pFast, pHzClassic, pHzNative);
+    CHECK (pBase >= 3 && pBase <= 5);
+    CHECK (pFast >= 14 && pFast <= 18);
+    CHECK (pHzClassic >= 48 && pHzClassic <= 56);
+    CHECK (pHzNative > 80);
+}

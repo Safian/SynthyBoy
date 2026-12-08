@@ -58,6 +58,39 @@ inline float lfoRateHz (int sync, float rateHz, int division, double bpm, float 
     return (bps * invB) * (sync == 2 ? 1.0f / 1.5f : (sync == 3 ? 1.5f : 1.0f));
 }
 
+/** Imported rate modulation (m-329): Free Hz adds normalized modulation along the fourth-root dial (pos^4 * 100 Hz);
+    BeatSync shifts along the 42-step division table across tempo, dotted and triplet entries. */
+inline float lfoRateHzClassic (int sync, float rateHz, int division, float baseRateHz, float modNorm,
+                               double bpm, float concertA, float keyNote, float keyTranspose, float keyTuneCents) noexcept
+{
+    if (modNorm == 0.0f)
+        return lfoRateHz (sync, rateHz, division, bpm, concertA, keyNote, keyTranspose, keyTuneCents);
+    if (sync == 0)
+    {
+        const float maxHz = baseRateHz > 100.0f ? 1000.0f : 100.0f;
+        const float basePos = std::pow (std::max (0.0f, std::min (1.0f, baseRateHz / maxHz)), 0.25f);
+        const float pos = std::max (0.0f, std::min (1.0f, basePos + modNorm));
+        const float p2 = pos * pos;
+        return std::max (0.005f, maxHz * p2 * p2);
+    }
+    if (sync >= 1 && sync <= 3)
+    {
+        static constexpr float kInvBeats[13] = { 0.0f, 1.0f / 128.0f, 1.0f / 64.0f, 1.0f / 32.0f, 1.0f / 16.0f, 0.125f, 0.25f, 0.5f, 1.0f, 2.0f, 4.0f, 8.0f, 16.0f };
+        const int baseStep = sync == 2 ? std::max (0, 3 * (division - 2) + 1) : (sync == 3 ? 3 * (division - 1) + 2 : 3 * (division - 1));
+        const int step = std::clamp (static_cast<int> (std::lround ((static_cast<float> (baseStep) * (1.0f / 42.0f) + modNorm) * 42.0f)), 0, 42);
+        int effDiv = 1 + step / 3;
+        int effSync = 1;
+        if (sync == 3 && step % 3 == 2) effSync = 3;
+        else if (sync == 2 && step % 3 != 0) { effSync = 2; ++effDiv; }
+        const float invB = effDiv <= 0 ? 0.0f : (effDiv <= 12 ? kInvBeats[effDiv] : 16.0f * std::exp2 (static_cast<float> (effDiv - 12)));
+        if (invB == 0.0f)
+            return 0.0f;
+        const float bps = static_cast<float> (std::max (bpm, 0.0) / 60.0);
+        return (bps * invB) * (effSync == 2 ? 1.0f / 1.5f : (effSync == 3 ? 1.5f : 1.0f));
+    }
+    return lfoRateHz (sync, rateHz, division, bpm, concertA, keyNote, keyTranspose, keyTuneCents);
+}
+
 /** Swing: the cycle is four pairs of slots; inside a pair the boundary between the two halves moves from 1/2 to 1/2 + sw / 4. */
 inline float lfoSwing (float u, float sw) noexcept
 {

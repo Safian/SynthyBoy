@@ -92,7 +92,19 @@ struct VoiceOptTest
             if (a.oscOn[o] != b.oscOn[o] || a.oscWarpOnly[o] != b.oscWarpOnly[o] || (a.oscOn[o] && !same (&a.oscTick[o], &b.oscTick[o], sizeof (OscTick)))) return 17;
         if (!same (a.pitchTap, b.pitchTap, sizeof a.pitchTap) || !same (a.pitchTapOn, b.pitchTapOn, sizeof a.pitchTapOn)) return 19;
         for (int f = 0; f < 2; ++f)
-            if (a.filtOn[f] != b.filtOn[f] || (a.filtOn[f] && !same (&a.filtSet[f], &b.filtSet[f], sizeof (FilterSettings)))) return 20;
+        {
+            if (a.filtOn[f] != b.filtOn[f])
+                return 20;
+            if (a.filtOn[f])
+            {
+                const FilterSettings& x = a.filtSet[f];
+                const FilterSettings& y = b.filtSet[f];
+                if (x.model != y.model || x.style != y.style || !same (&x.cutoffHz, &y.cutoffHz, 36)
+                    || x.clean != y.clean || x.classicImported != y.classicImported || x.noSmoothing != y.noSmoothing || x.fast != y.fast || x.scalarOnly != y.scalarOnly
+                    || !same (&x.cutoffHzR, &y.cutoffHzR, 36))
+                    return 20;
+            }
+        }
         if (!same (a.filtLevel, b.filtLevel, sizeof a.filtLevel) || !same (a.filtLevelPrev, b.filtLevelPrev, sizeof a.filtLevelPrev)) return 21;
         if (!same (&a.ampCur, &b.ampCur, 4) || !same (&a.ampPrev, &b.ampPrev, 4) || !same (&a.velGain, &b.velGain, 4)) return 22;
         if (!same (&a.noiseGain, &b.noiseGain, 4) || a.noiseCh.on != b.noiseCh.on) return 23;
@@ -924,6 +936,34 @@ TEST (imported_voice_filter_stereo_uses_cubic_cutoff_offsets)
     FilterSettings native;
     fillFilterSettings (native, fi, read, read, false, 60, 0.0f, false, &memo);
     CHECK_NEAR (12.0f * std::log2 (native.cutoffHzR / native.cutoffHz), 12.0f, 0.0002f);
+}
+
+// Key switch of the imported filter, measured on a saw through MG Low 12, MG Ladder, EMS Ladder, DirtyMg and H6: below 50 percent the cutoff stays, from 50 percent it follows the note
+// one octave per octave from key 31.5 (the cutoff knob value 477 Hz sounds as 5.2 times that at key 60 and 10.4 times at key 72); the native control tracks key 60 by its percentage.
+TEST (imported_voice_filter_key_track_is_a_switch_with_origin_key_31_5)
+{
+    const FilterIdx& fi = paramIndex().filter[0];
+    std::vector<float> v (kMaxParams, 0.0f);
+    for (size_t i = 0; i < paramCount(); ++i)
+        v[i] = paramTable()[i].def;
+    v[fi.cutoff] = 477.243f;
+    v[fi.sourceDrive] = 0.0f;
+    auto read = [&] (int idx) { return v[static_cast<size_t> (idx)]; };
+    auto cutoffAt = [&] (float keyTrack, int key)
+    {
+        v[fi.keytrack] = keyTrack;
+        FilterSettings s;
+        fillFilterSettings (s, fi, read, read, false, key, 0.0f, false, nullptr);
+        return s.cutoffHz;
+    };
+    CHECK_NEAR (cutoffAt (0.0f, 72), 477.243f, 0.001f);
+    CHECK_NEAR (cutoffAt (49.0f, 72), 477.243f, 0.001f);
+    CHECK_NEAR (cutoffAt (50.0f, 60) / 477.243f, std::exp2 (28.5f / 12.0f), 0.0005f);
+    CHECK_NEAR (cutoffAt (100.0f, 72) / 477.243f, std::exp2 (40.5f / 12.0f), 0.001f);
+    CHECK_NEAR (cutoffAt (100.0f, 36) / 477.243f, std::exp2 (4.5f / 12.0f), 0.0005f);
+    v[fi.sourceDrive] = -1.0f;
+    CHECK_NEAR (cutoffAt (100.0f, 72), 477.243f * 2.0f, 0.01f);
+    CHECK_NEAR (cutoffAt (50.0f, 72), 477.243f * std::exp2 (0.5f), 0.01f);
 }
 
 TEST (filter_setup_memo_gives_the_settings_the_calls_give_for_every_kind_of_argument)

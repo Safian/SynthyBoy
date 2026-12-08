@@ -18,10 +18,37 @@ namespace synthyboy
 {
 namespace synth
 {
+/** Key of the imported Key switch at which the key tracked cutoff equals the cutoff knob (one octave per octave above it; measured). */
+inline constexpr float kClassicKeyTrackOriginKey = 31.5f;
+
 inline bool usesClassicMgLow12 (const FilterSettings& s, float sourceDrive, float gainLaw) noexcept
 {
     return sourceDrive >= 0.0f && gainLaw == static_cast<float> (classicFilterGainId ("MgL12"))
         && filters::extraFilterTypeOf (s.model, s.style) == static_cast<int> (filters::FilterType::MGLow12);
+}
+
+inline bool usesClassicEmsLadder (const FilterSettings& s, float sourceDrive) noexcept
+{
+    return sourceDrive >= 0.0f && filters::extraFilterTypeOf (s.model, s.style) == static_cast<int> (filters::FilterType::EMSLadder);
+}
+
+inline bool usesClassicMgLadder (const FilterSettings& s, float sourceDrive) noexcept
+{
+    return sourceDrive >= 0.0f && filters::extraFilterTypeOf (s.model, s.style) == static_cast<int> (filters::FilterType::MGLadder);
+}
+
+inline bool usesClassicFilterDryDrive (const FilterSettings& s) noexcept
+{
+    const int ft = filters::extraFilterTypeOf (s.model, s.style);
+    using filters::FilterType;
+    return ft != static_cast<int> (FilterType::NewWsp)
+        && ft != static_cast<int> (FilterType::DJMixerXfer)
+        && ft != static_cast<int> (FilterType::MGLadder)
+        && ft != static_cast<int> (FilterType::AcidLadder)
+        && ft != static_cast<int> (FilterType::EMSLadder)
+        && ft != static_cast<int> (FilterType::MGDirty)
+        && ft != static_cast<int> (FilterType::PZSVF)
+        && ft != static_cast<int> (FilterType::ExpBPF);
 }
 
 inline void applyClassicMgLow12 (FilterSettings& s, ClassicFilterDryDrive drive) noexcept
@@ -32,6 +59,13 @@ inline void applyClassicMgLow12 (FilterSettings& s, ClassicFilterDryDrive drive)
     s.inputHeadroomDb = kClassicMgLow12WetHeadroomDb;
     s.inputDriveScale = drive.gain / drive.knee;
     s.inputDriveKnee = drive.knee;
+}
+
+inline void applyClassicMgLadder (FilterSettings& s, ClassicFilterDryDrive drive) noexcept
+{
+    s.cutoffHz = classicMgLow12CutoffHz (s.cutoffHz);
+    s.cutoffHzR = classicMgLow12CutoffHz (s.cutoffHzR);
+    s.inputDriveScale = drive.gain;
 }
 
 /** The last results of the exp2 calls of fillFilterSettings () with the bit patterns of their arguments (a voice keeps one per filter): the key track, the voice control cutoff and the pan
@@ -70,7 +104,10 @@ inline void fillFilterSettings (FilterSettings& s, const FilterIdx& fi, GetL&& P
     s.fast = fast;
     s.model = static_cast<int> (P (fi.model) + 0.5f);
     s.style = static_cast<int> (P (fi.style) + 0.5f);
-    const float ktArg = (static_cast<float> (keyNum) - 60.0f) * P (fi.keytrack) * 0.01f;
+    // The imported Key switch is on from 50 percent: the cutoff then follows the note one octave per octave from the origin key kClassicKeyTrackOriginKey (measured).
+    const bool importedKeyTrack = fi.sourceDrive >= 0 && P (fi.sourceDrive) >= 0.0f;
+    const float ktArg = importedKeyTrack ? (P (fi.keytrack) >= 50.0f ? static_cast<float> (keyNum) - kClassicKeyTrackOriginKey : 0.0f)
+                                         : (static_cast<float> (keyNum) - 60.0f) * P (fi.keytrack) * 0.01f;
     const float pan = fi.pan >= 0 ? P (fi.pan) * 0.01f : 0.0f;
     // The imported Stereo control is cubic and spans 31.579 semitones on each side.
     const bool importedStereo = pan != 0.0f && fi.sourceDrive >= 0 && P (fi.sourceDrive) >= 0.0f;

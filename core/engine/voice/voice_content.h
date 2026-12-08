@@ -6,9 +6,11 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <cmath>
 #include <cstdint>
 #include <memory>
 #include <mutex>
+#include <vector>
 
 #include "synthyboy/content_state.h"
 #include "synthyboy/modulation.h"
@@ -46,6 +48,44 @@ struct CompiledModCurve
     std::array<float, 2048> table {};
 };
 
+inline double computeSerumStepBeats (float normRate, bool dotted) noexcept
+{
+    const int k = std::clamp (static_cast<int> (std::llround (9.0 * static_cast<double> (normRate) + 0.5)), 0, 9);
+    const double beats = 4.0 * std::exp2 (1 - k);
+    return dotted ? beats * 0.75 : beats;
+}
+
+inline double computeSerumFreeHz (float normRate) noexcept
+{
+    return std::pow (10.0, 2.0 * std::clamp (static_cast<double> (normRate), 0.0, 1.0));
+}
+
+struct CompiledArp
+{
+    bool enabled = false;
+    int mode = 0;
+    bool beatSync = true, dotted = false;
+    float gatePercent = 100.0f, chancePercent = 100.0f;
+    int transposeRange = 0, transposeShift = 12, transpose = 0;
+    int keyZoneMin = 0, keyZoneMax = 127;
+    int wrapRange = 0, wrapTranspose = 12, wrapPhantomNote = 60;
+    bool wrapPhantom = false, stepChord = false;
+    double stepBeats = 0.25, freeHz = 10.0;
+    double regionEndBeats = 0.0;
+    std::vector<ContentClipNote> pattern;
+};
+
+struct CompiledClip
+{
+    bool enabled = false;
+    int playbackMode = 0, spanMode = 0;
+    int root = 60, transpose = 0;
+    bool beatSync = true, noteGate = true;
+    double stepBeats = 0.25, freeHz = 10.0;
+    double regionEndBeats = 0.0;
+    std::vector<ContentClipNote> notes;
+};
+
 /** What the audio thread reads: built on the message thread, never changed after it was published. */
 struct VoiceContent
 {
@@ -53,6 +93,8 @@ struct VoiceContent
     std::array<CompiledModCurve, 64> modCurve {};
     std::array<std::unique_ptr<CompiledModCurve>, 64> auxCurve {};
     CompiledModCurve velocityCurve, noteCurve;   // content.curves.velocity / .note (the curves the sources `velocity` and `note` read through); absent = identity
+    CompiledArp arp;
+    CompiledClip clip;
 };
 
 /** A serialized publisher and one audio consumer exchange ownership of three slots.
@@ -104,6 +146,62 @@ public:
             }
         compileCurve (c.velocityCurve, o->velocityCurve);
         compileCurve (c.noteCurve, o->noteCurve);
+
+        {
+            const auto& a = c.arp;
+            CompiledArp& ca = o->arp;
+            ca.enabled = a.enabled;
+            ca.mode = a.mode;
+            ca.beatSync = a.beatSync;
+            ca.dotted = a.dotted;
+            ca.gatePercent = a.gatePercent;
+            ca.chancePercent = a.chancePercent;
+            ca.transposeRange = a.transposeRange;
+            ca.transposeShift = a.transposeShift;
+            ca.transpose = a.transpose;
+            ca.keyZoneMin = a.keyZoneMin;
+            ca.keyZoneMax = a.keyZoneMax;
+            ca.wrapRange = a.wrapRange;
+            ca.wrapTranspose = a.wrapTranspose;
+            ca.wrapPhantom = a.wrapPhantom;
+            ca.wrapPhantomNote = a.wrapPhantomNote;
+            ca.stepChord = a.stepChord;
+            ca.stepBeats = computeSerumStepBeats (a.rate, a.dotted);
+            ca.freeHz = computeSerumFreeHz (a.rate);
+            ca.pattern = a.pattern;
+            if (a.regionEndBeats > 0.0f)
+                ca.regionEndBeats = static_cast<double> (a.regionEndBeats);
+            else if (! a.pattern.empty())
+            {
+                double maxBeat = 0.0;
+                for (const auto& n : a.pattern)
+                    maxBeat = std::max (maxBeat, static_cast<double> (n.beat) + ca.stepBeats);
+                ca.regionEndBeats = std::max (ca.stepBeats, maxBeat);
+            }
+        }
+        {
+            const auto& cl = c.clip;
+            CompiledClip& cc = o->clip;
+            cc.enabled = cl.enabled;
+            cc.playbackMode = cl.playbackMode;
+            cc.spanMode = cl.spanMode;
+            cc.root = cl.root;
+            cc.transpose = cl.transpose;
+            cc.beatSync = cl.beatSync;
+            cc.noteGate = cl.noteGate;
+            cc.stepBeats = computeSerumStepBeats (cl.rate, false);
+            cc.freeHz = computeSerumFreeHz (cl.rate);
+            cc.notes = cl.notes;
+            if (cl.regionEndBeats > 0.0f)
+                cc.regionEndBeats = static_cast<double> (cl.regionEndBeats);
+            else if (! cl.notes.empty())
+            {
+                double maxBeat = 0.0;
+                for (const auto& n : cl.notes)
+                    maxBeat = std::max (maxBeat, static_cast<double> (n.beat + n.length));
+                cc.regionEndBeats = std::max (0.25, maxBeat);
+            }
+        }
 
         std::lock_guard<std::mutex> lock (publishMutex);
         slots[writerSlot] = { std::move (o), ++publishedGeneration };

@@ -37,6 +37,9 @@ struct FilterParams
     bool jump = false;      // quality.no_smoothing (engine): the smoothed cutoff and resonance are set to their targets at once
     bool fastCutoff = false;  // Rapid pitch tracking for the imported MG Low 12 model.
     bool linearLadderFeedback = false; // Imported MG Low 12 resonance follows the measured linear feedback law.
+    bool classicImported = false; // Imported classic wavetable preset models use measured Serum filter transfer laws.
+    float classicDriveGain = 1.0f; // Precomputed drive scale for imported models that apply linear gain before feedback clipping.
+    float cutoffRampFrom = 0.0f; // When > 0, ramp log2(cutoff) linearly from this Hz across the call (imported continuous modulation).
     int coefHold = 1;       // Tier low (engine): the smoothed cutoff and resonance that the filter runs on are updated every coefHold samples (1 = every sample)
 };
 

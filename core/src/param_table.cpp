@@ -223,6 +223,11 @@ constexpr ParamInfo modDestination (const char* key, const char* name, const cha
              kParamAutomatable | kParamStepped, nullptr, 0, ChoiceSet::modDestination, 0, 0 };
 }
 
+// one note of the key clip player: the key it plays at the root key and its velocity
+#define SB_CLIP_NOTE(N)                                                                                                                          \
+    whole ("clip.n" #N ".note", "Key Clip Note " #N, "Clip Player", 0.0f, 127.0f, 60.0f, Unit::none, kAuto),                                    \
+    whole ("clip.n" #N ".velocity", "Key Clip Velocity " #N, "Clip Player", 1.0f, 127.0f, 100.0f, Unit::none, kAuto)
+
 // percent shorthand: 0..100 unless stated
 #define SB_PCT(key, name, group, def, flags) cont (key, name, group, 0.0f, 100.0f, def, Unit::percent, flags)
 #define SB_PCT_RANGE(key, name, group, mn, mx, def, flags) cont (key, name, group, mn, mx, def, Unit::percent, flags)
@@ -1052,6 +1057,11 @@ constexpr ParamInfo kRaw[] = {
     onOff ("distortion.classic_mix", "Classic Distortion Mix", "FX / Distortion", false),
     cont ("distortion.classic_wet_trim", "Classic Distortion Wet Trim", "FX / Distortion", -60.0f, 24.0f, 0.0f, Unit::dB, kAuto),
     cont ("flanger.classic_phase", "Classic Flanger Start Phase", "FX / Flanger", -1.0f, 360.0f, -1.0f, Unit::degrees, kAuto, 1),
+    onOff ("clip.on", "Key Clip Player", "Clip Player", false),
+    whole ("clip.root", "Key Clip Root Key", "Clip Player", 0.0f, 127.0f, 48.0f, Unit::none, kAuto),
+    whole ("clip.count", "Key Clip Notes", "Clip Player", 0.0f, 16.0f, 0.0f, Unit::none, kAuto),
+    SB_CLIP_NOTE (1), SB_CLIP_NOTE (2), SB_CLIP_NOTE (3), SB_CLIP_NOTE (4), SB_CLIP_NOTE (5), SB_CLIP_NOTE (6), SB_CLIP_NOTE (7), SB_CLIP_NOTE (8),
+    SB_CLIP_NOTE (9), SB_CLIP_NOTE (10), SB_CLIP_NOTE (11), SB_CLIP_NOTE (12), SB_CLIP_NOTE (13), SB_CLIP_NOTE (14), SB_CLIP_NOTE (15), SB_CLIP_NOTE (16),
 };
 
 constexpr size_t kCount = sizeof (kRaw) / sizeof (kRaw[0]);

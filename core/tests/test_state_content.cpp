@@ -125,6 +125,36 @@ StateContent fullContent()
     mc.slot = 64;
     mc.points = { point (0.0f, 1.0f), point (1.0f, 0.0f) };
     c.modCurves.push_back (mc);
+    c.arp.enabled = true;
+    c.arp.mode = static_cast<int> (ContentArpMode::pattern);
+    c.arp.beatSync = true;
+    c.arp.dotted = true;
+    c.arp.rate = 0.5f;
+    c.arp.gatePercent = 75.0f;
+    c.arp.transposeRange = 1;
+    c.arp.transposeShift = 12;
+    c.arp.transpose = 2;
+    c.arp.keyZoneMin = 36;
+    c.arp.keyZoneMax = 84;
+    c.arp.chancePercent = 80.0f;
+    c.arp.wrapRange = 12;
+    c.arp.wrapTranspose = 1;
+    c.arp.wrapPhantom = true;
+    c.arp.wrapPhantomNote = 64;
+    c.arp.stepChord = true;
+    c.arp.regionEndBeats = 2.0f;
+    c.arp.pattern.push_back ({ 0.0f, 0.25f, 0.8f, 12 });
+    c.arp.pattern.push_back ({ 0.25f, 0.25f, 0.6f, -12 });
+    c.clip.enabled = true;
+    c.clip.playbackMode = static_cast<int> (ContentClipPlayback::pendulum);
+    c.clip.spanMode = static_cast<int> (ContentClipSpan::poly);
+    c.clip.root = 48;
+    c.clip.transpose = 12;
+    c.clip.beatSync = false;
+    c.clip.rate = 0.25f;
+    c.clip.noteGate = false;
+    c.clip.regionEndBeats = 4.0f;
+    c.clip.notes.push_back ({ 0.0f, 0.5f, 0.75f, 60 });
     return c;
 }
 

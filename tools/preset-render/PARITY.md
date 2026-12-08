@@ -64,7 +64,7 @@ Run `python3 scripts/serum-reverb-parity.py CAPTURE_DIR` on the stereo chain-pro
 
 ## Frozen Serum factory experiment
 
-The manifest [serum-factory-holdout.json](serum-factory-holdout.json) names two previously measured calibration patches and eight separately chosen factory patches (bass, lead, pad, pluck, bell, brass, chord and electric piano). It pins each source by SHA-256. Use the calibration cohort while fitting a parameter law. Run the holdout cohort after freezing the change. A holdout used for further tuning becomes a regression case and calls for a fresh holdout before another claim of generalization.
+The manifest [serum-factory-holdout.json](serum-factory-holdout.json) names ten calibration patches (two measured first, eight diagnosed holdouts that became regression cases) and eight fresh holdout patches: the alphabetically last factory preset of the categories Bass, Lead, Pad, Pluck, Bell, Brass, Chord and E Piano (`scripts/serum-manifest-holdout.py`). It pins each source by SHA-256. Use the calibration cohort while fitting a parameter law. Run the holdout cohort after freezing the change. A holdout used for further tuning becomes a regression case and calls for a fresh holdout before another claim of generalization.
 
 ```sh
 python3 scripts/serum-parity.py tools/preset-render/serum-factory-holdout.json \
@@ -99,3 +99,7 @@ synthyboy_fx_replay ladder.sbpreset 5 before-delay.wav native-delay.wav --bpm 12
 ```
 
 Slot numbers follow the imported pool (1–16). The input is a stereo PCM or float WAV at the capture sample rate. The output is a new float WAV. The tool compensates for the imported master gain on entry and restores it on exit. Convolution requires content loading and is outside this isolated algorithmic-FX replay.
+
+## First note after load (agent recommendation)
+
+The source capture is quieter at the start of the first note after the plug-in loads: -0.33 / -0.13 / -0.04 / 0 dB at a note start of 0.1 / 0.2 / 0.3 / 0.5 s (time constant about 0.1 s), also with every FX unit off, and not at later notes (m-333). The native render has no such ramp (m-337). It is not modelled: it is a property of the reference capture, not of a preset parameter, and at most 0.33 dB on the first note of a case. Where a level has to be compared to better than 0.3 dB, start the first note at 0.5 s or later (a `lead_in` history note works too); the frozen cohort keeps its note starts.

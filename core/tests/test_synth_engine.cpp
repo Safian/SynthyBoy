@@ -151,6 +151,75 @@ TEST (engine_linear_filter_blend_sums_at_unity_with_bypassed_filters)
     CHECK (rms (equalPower) > rms (halfway) * 1.5);
 }
 
+// An imported voice lives on until the releases of envelopes 2 and 3 are done too (envelope 4 does not count); the native voice ends with the amplitude envelope.
+TEST (imported_voice_lives_until_the_releases_of_envelopes_2_and_3_are_done)
+{
+    const auto activeAfter = [] (bool classic, int env, double seconds)
+    {
+        auto e = make();
+        set (*e, "matrix.classic_transfer", classic ? 1.0f : 0.0f);
+        set (*e, "env1.release", 50.0f);
+        set (*e, "env2.release", 10.0f);
+        set (*e, "env3.release", 10.0f);
+        set (*e, "env4.release", 10.0f);
+        set (*e, ("env" + std::to_string (env) + ".release").c_str(), 400.0f);
+        renderNote (*e, 69, 1.0f, 0.3, seconds);
+        return e->activeVoices();
+    };
+    CHECK_EQ (activeAfter (true, 2, 0.5), 1);
+    CHECK_EQ (activeAfter (true, 3, 0.5), 1);
+    CHECK_EQ (activeAfter (true, 4, 0.5), 0);
+    CHECK_EQ (activeAfter (false, 2, 0.5), 0);
+    CHECK_EQ (activeAfter (true, 2, 0.9), 0);
+}
+
+// The Fine knob of an imported oscillator is a +-100 cent knob and the sum with its modulation stops at the knob end: 50 and 100 percent of a constant unipolar source both give +100 cents.
+TEST (imported_oscillator_tune_modulation_stops_at_the_knob_end)
+{
+    const auto render = [] (bool classic, float depth)
+    {
+        auto e = make();
+        set (*e, "matrix.classic_transfer", classic ? 1.0f : 0.0f);
+        set (*e, "mod01.source", srcChoice ("fixed"));
+        set (*e, "mod01.destination", dstChoice ("osc1.tune"));
+        set (*e, "mod01.amount", depth);
+        return renderNote (*e, 60, 1.0f, 0.12, 0.12);
+    };
+    const auto half = render (true, 50.0f);
+    const auto full = render (true, 100.0f);
+    CHECK (rmsOf (half.l, 1440, 4800) > 0.001);
+    for (size_t i = 1440; i < 4800; i += 31)
+        CHECK_NEAR (half.l[i], full.l[i], 1.0e-6);
+    const auto nativeHalf = render (false, 50.0f), nativeFull = render (false, 100.0f);
+    double diff = 0.0;
+    for (size_t i = 1440; i < 4800; i += 31)
+        diff += std::fabs (nativeHalf.l[i] - nativeFull.l[i]);
+    CHECK (diff > 0.01);
+}
+
+// An imported modulation envelope has the linear amplitude shape of the amplitude envelope: its output is the envelope value (sustain 50 percent gives 0.25, the sustain squared), not
+// the square of it; measured on a pitch route against the source (m-358).
+TEST (imported_modulation_envelope_output_is_linear_with_squared_sustain)
+{
+    const auto render = [] (const char* source, float depth)
+    {
+        auto e = make();
+        set (*e, "matrix.classic_transfer", 1.0f);
+        set (*e, "env2.attack", 0.0f);
+        set (*e, "env2.decay", 0.0f);
+        set (*e, "env2.sustain", 50.0f);
+        set (*e, "mod01.source", srcChoice (source));
+        set (*e, "mod01.destination", dstChoice ("osc1.tune"));
+        set (*e, "mod01.amount", depth);
+        return renderNote (*e, 60, 1.0f, 0.2, 0.2);
+    };
+    const auto env = render ("env2", 40.0f);
+    const auto fixed = render ("fixed", 10.0f);   // 0.25 of the depth
+    CHECK (rmsOf (env.l, 4800, 9000) > 0.001);
+    for (size_t i = 4800; i < 9000; i += 29)
+        CHECK_NEAR (env.l[i], fixed.l[i], 5.0e-3);
+}
+
 TEST (imported_oscillator_level_modulation_clamps_at_full_scale)
 {
     const auto render = [] (bool classic, float depth)
@@ -321,6 +390,54 @@ TEST (imported_mg_low_12_wet_headroom_keeps_the_dry_and_small_signal_levels)
     CHECK (rms (loudCalibrated) > rms (loudWet) * 1.03);
     CHECK (dry.l == dryCalibrated.l);
     CHECK (dry.r == dryCalibrated.r);
+}
+
+TEST (imported_linear_dry_filters_and_dirty_mg_var_keep_clean_paths)
+{
+    auto renderDry = [] (int model, int style, float drive)
+    {
+        auto e = make();
+        set (*e, "osc1.destination", 0.0f);
+        set (*e, "osc1.level", 10.0f);
+        set (*e, "filter1.on", 1.0f);
+        set (*e, "filter1.model", static_cast<float> (model));
+        set (*e, "filter1.style", static_cast<float> (style));
+        set (*e, "filter1.mix", 0.0f);
+        set (*e, "filter1.source_drive", drive);
+        return renderNote (*e, 60, 1.0f, 0.12, 0.12);
+    };
+    const auto base = renderDry (26, 5, 0.0f);
+    const auto expBpfDriven = renderDry (26, 5, 41.55f); // ExpBPF
+    const auto dirtyDriven = renderDry (26, 2, 50.0f);  // DirtyMg
+    const auto emsDriven = renderDry (20, 0, 50.0f);    // LadderEMS
+    const auto normalDriven = renderDry (22, 2, 41.55f); // Low 12
+    const double baseRms = rmsOf (base.l, 1440, 4800);
+    CHECK_NEAR (rmsOf (expBpfDriven.l, 1440, 4800) / baseRms, 1.0, 0.01);
+    CHECK_NEAR (rmsOf (dirtyDriven.l, 1440, 4800) / baseRms, 1.0, 0.01);
+    CHECK_NEAR (rmsOf (emsDriven.l, 1440, 4800) / baseRms, 1.0, 0.01);
+    CHECK (rmsOf (normalDriven.l, 1440, 4800) / baseRms > 3.5);
+
+    auto renderDirtyMgVar = [] (float varPct)
+    {
+        auto e = make();
+        set (*e, "osc1.destination", 0.0f);
+        set (*e, "osc1.level", 50.0f);
+        set (*e, "filter1.on", 1.0f);
+        set (*e, "filter1.model", 26.0f);
+        set (*e, "filter1.style", 2.0f);
+        set (*e, "filter1.cutoff", 85.0f);
+        set (*e, "filter1.var", varPct);
+        set (*e, "filter1.source_drive", 12.5f);
+        return renderNote (*e, 48, 1.0f, 0.15, 0.15);
+    };
+    const auto v0 = renderDirtyMgVar (0.0f);
+    const auto v50 = renderDirtyMgVar (50.0f);
+    double dc50 = 0.0;
+    for (size_t i = 2400; i < 6000; ++i)
+        dc50 += v50.l[i];
+    dc50 /= 3600.0;
+    CHECK (std::fabs (dc50) < 1.0e-3);
+    CHECK_NEAR (rmsOf (v50.l, 2400, 6000) / rmsOf (v0.l, 2400, 6000), 1.0, 0.002);
 }
 
 TEST (imported_filter_gain_tracks_the_modulated_cutoff_and_resonance)
@@ -1279,4 +1396,364 @@ TEST (engine_pz_svf_filter_curves_audible_and_flat_regression)
         std::fprintf (stderr, "liveEng beforeRms=%g afterRms=%g\n", beforeRms, afterRms);
     CHECK (beforeRms > 1.0e-3);
     CHECK (afterRms < beforeRms * 0.25);
+}
+
+namespace
+{
+/** Renders `seconds` with the events at their absolute times (seconds, key, on / off). */
+struct TimedKey { double at; int key; bool on; };
+
+Out renderKeys (IEngine& e, const std::vector<TimedKey>& keys, double seconds, double velocity = 100.0 / 127.0)
+{
+    const size_t total = static_cast<size_t> (seconds * 48000.0);
+    Out o;
+    o.l.assign (total, 0.0f);
+    o.r.assign (total, 0.0f);
+    for (size_t pos = 0; pos < total; pos += 256)
+    {
+        const size_t n = std::min<size_t> (256, total - pos);
+        std::vector<Event> ev;
+        for (const auto& k : keys)
+        {
+            const size_t at = static_cast<size_t> (k.at * 48000.0);
+            if (at >= pos && at < pos + n)
+                ev.push_back (k.on ? sbtest::noteOn (static_cast<int> (at - pos), k.key, static_cast<float> (velocity)) : sbtest::noteOff (static_cast<int> (at - pos), k.key));
+        }
+        e.process (ev.data(), static_cast<int> (ev.size()), o.l.data() + pos, o.r.data() + pos, static_cast<int> (n));
+    }
+    return o;
+}
+
+void setClip (IEngine& e, int root, std::initializer_list<int> notes)
+{
+    set (e, "clip.on", 1.0f);
+    set (e, "clip.root", static_cast<float> (root));
+    set (e, "clip.count", static_cast<float> (notes.size()));
+    int i = 1;
+    for (int n : notes)
+    {
+        set (e, (std::string ("clip.n") + std::to_string (i) + ".note").c_str(), static_cast<float> (n));
+        set (e, (std::string ("clip.n") + std::to_string (i) + ".velocity").c_str(), 100.0f);
+        ++i;
+    }
+}
+} // namespace
+
+TEST (key_clip_player_plays_the_clip_notes_transposed_to_the_key)
+{
+    // key 55 is 7 semitones above the root 48: the clip notes 60, 64, 67 sound as the keys 67, 71, 74, at the velocity of the clip notes
+    auto clip = make();
+    setClip (*clip, 48, { 60, 64, 67 });
+    const auto played = renderKeys (*clip, { { 0.0, 55, true }, { 0.3, 55, false } }, 0.5, 0.2);
+    auto plain = make();
+    const auto expected = renderKeys (*plain, { { 0.0, 67, true }, { 0.0, 71, true }, { 0.0, 74, true }, { 0.3, 67, false }, { 0.3, 71, false }, { 0.3, 74, false } }, 0.5);
+    CHECK (rmsOf (expected.l, 2400, 12000) > 0.001);
+    for (size_t i = 0; i < expected.l.size(); i += 97)
+        CHECK_NEAR (played.l[i], expected.l[i], 1.0e-5);
+    // the same clip off: the key plays itself, at the played velocity
+    auto off = make();
+    setClip (*off, 48, { 60, 64, 67 });
+    set (*off, "clip.on", 0.0f);
+    const auto direct = renderKeys (*off, { { 0.0, 55, true }, { 0.3, 55, false } }, 0.5);
+    CHECK (std::fabs (rmsOf (direct.l, 2400, 12000) - rmsOf (played.l, 2400, 12000)) > 1.0e-4);
+}
+
+TEST (key_clip_player_follows_the_last_key_and_returns_to_the_held_one)
+{
+    auto clip = make();
+    setClip (*clip, 48, { 60, 64 });
+    // 48 held 0 .. 1.0 s, 55 held 0.3 .. 0.6 s: the chord of 55 replaces the one of 48 and the chord of 48 comes back at 0.6 s
+    const auto played = renderKeys (*clip, { { 0.0, 48, true }, { 0.3, 55, true }, { 0.6, 55, false }, { 1.0, 48, false } }, 1.4);
+    auto plain = make();
+    const auto expected = renderKeys (*plain, { { 0.0, 60, true }, { 0.0, 64, true }, { 0.3, 60, false }, { 0.3, 64, false },
+                                                { 0.3, 67, true }, { 0.3, 71, true }, { 0.6, 67, false }, { 0.6, 71, false },
+                                                { 0.6, 60, true }, { 0.6, 64, true }, { 1.0, 60, false }, { 1.0, 64, false } }, 1.4);
+    CHECK (rmsOf (expected.l, 33600, 46000) > 0.001);
+    for (size_t i = 0; i < expected.l.size(); i += 61)
+        CHECK_NEAR (played.l[i], expected.l[i], 1.0e-5);
+    // after the last key is up nothing keeps sounding
+    CHECK (rmsOf (played.l, 62000, 67000) < 1.0e-3);
+}
+
+namespace
+{
+std::unique_ptr<IEngine> makeArpEngine (const StateContent& c)
+{
+    auto e = make();
+    set (*e, "env1.attack", 0.0f);
+    set (*e, "env1.sustain", 100.0f);
+    set (*e, "env1.release", 5.0f);
+    set (*e, "osc1.unison.voices", 1.0f);
+    set (*e, "osc1.random_phase", 0.0f);
+    e->setContent (c);
+    return e;
+}
+
+int detectStepMidi (const std::vector<float>& mono, double tStartSec, double winSec = 0.040, double sr = 48000.0)
+{
+    const size_t i0 = static_cast<size_t> ((tStartSec + 0.012) * sr);
+    const size_t n = static_cast<size_t> (winSec * sr);
+    if (i0 + n > mono.size() || rmsOf (mono, i0, i0 + n) < 1.0e-4)
+        return -1;
+    int bestMidi = -1;
+    double bestMag = -1.0;
+    for (int midi = 36; midi <= 84; ++midi)
+    {
+        const double f = 440.0 * std::pow (2.0, (midi - 69) / 12.0);
+        const double w = 2.0 * 3.14159265358979323846 * f / sr;
+        double cr = 0.0, ci = 0.0;
+        for (size_t k = 0; k < n; ++k)
+        {
+            const double ang = w * static_cast<double> (k);
+            cr += static_cast<double> (mono[i0 + k]) * std::cos (ang);
+            ci -= static_cast<double> (mono[i0 + k]) * std::sin (ang);
+        }
+        const double mag = cr * cr + ci * ci;
+        if (mag > bestMag)
+        {
+            bestMag = mag;
+            bestMidi = midi;
+        }
+    }
+    return bestMidi;
+}
+
+StateContent makeBasicArp (ContentArpMode mode)
+{
+    StateContent c;
+    c.arp.enabled = true;
+    c.arp.mode = static_cast<int> (mode);
+    c.arp.beatSync = true;
+    c.arp.rate = 0.5f;         // 1/16 = 0.125 s at 120 BPM
+    c.arp.gatePercent = 50.0f; // 0.0625 s note duration
+    return c;
+}
+} // namespace
+
+TEST (arp_mode_up)
+{
+    auto e = makeArpEngine (makeBasicArp (ContentArpMode::up));
+    const auto o = renderKeys (*e, { { 0.0, 48, true }, { 0.0, 52, true }, { 0.0, 55, true },
+                                     { 0.9, 48, false }, { 0.9, 52, false }, { 0.9, 55, false } }, 1.1);
+    const int expected[6] = { 48, 52, 55, 48, 52, 55 };
+    for (int s = 0; s < 6; ++s)
+        CHECK_EQ (detectStepMidi (o.l, s * 0.125), expected[s]);
+    CHECK_EQ (detectStepMidi (o.l, 0.075, 0.025), -1); // gated off cleanly before next step at 0.125s
+    CHECK (rmsOf (o.l, 48000, 52000) < 1.0e-3);
+}
+
+TEST (arp_mode_down)
+{
+    auto e = makeArpEngine (makeBasicArp (ContentArpMode::down));
+    const auto o = renderKeys (*e, { { 0.0, 48, true }, { 0.0, 52, true }, { 0.0, 55, true },
+                                     { 0.9, 48, false }, { 0.9, 52, false }, { 0.9, 55, false } }, 1.1);
+    const int expected[6] = { 55, 52, 48, 55, 52, 48 };
+    for (int s = 0; s < 6; ++s)
+        CHECK_EQ (detectStepMidi (o.l, s * 0.125), expected[s]);
+}
+
+TEST (arp_mode_up_down)
+{
+    auto e = makeArpEngine (makeBasicArp (ContentArpMode::upDown));
+    const auto o = renderKeys (*e, { { 0.0, 48, true }, { 0.0, 52, true }, { 0.0, 55, true },
+                                     { 1.1, 48, false }, { 1.1, 52, false }, { 1.1, 55, false } }, 1.2);
+    // UpDown non-exclusive turnarounds: 48, 52, 55, 52, 48, 52, 55, 52 (measured in probe-r6-arp-sine)
+    const int expected[8] = { 48, 52, 55, 52, 48, 52, 55, 52 };
+    for (int s = 0; s < 8; ++s)
+        CHECK_EQ (detectStepMidi (o.l, s * 0.125), expected[s]);
+}
+
+TEST (arp_mode_played)
+{
+    auto e = makeArpEngine (makeBasicArp (ContentArpMode::played));
+    const auto o = renderKeys (*e, { { 0.0, 55, true }, { 0.03, 48, true }, { 0.06, 52, true },
+                                     { 0.9, 55, false }, { 0.9, 48, false }, { 0.9, 52, false } }, 1.1);
+    const int expected[6] = { 55, 48, 52, 55, 48, 52 };
+    for (int s = 0; s < 6; ++s)
+        CHECK_EQ (detectStepMidi (o.l, s * 0.125), expected[s]);
+}
+
+TEST (arp_mode_rand_no_dup)
+{
+    auto e = makeArpEngine (makeBasicArp (ContentArpMode::randNoDup));
+    const auto o = renderKeys (*e, { { 0.0, 48, true }, { 0.0, 52, true }, { 0.0, 55, true },
+                                     { 1.3, 48, false }, { 1.3, 52, false }, { 1.3, 55, false } }, 1.4);
+    int prev = -1;
+    for (int s = 0; s < 10; ++s)
+    {
+        const int m = detectStepMidi (o.l, s * 0.125);
+        CHECK (m == 48 || m == 52 || m == 55);
+        CHECK (m != prev);
+        prev = m;
+    }
+}
+
+TEST (arp_mode_rand_once)
+{
+    auto e = makeArpEngine (makeBasicArp (ContentArpMode::randOnce));
+    const auto o = renderKeys (*e, { { 0.0, 48, true }, { 0.0, 52, true }, { 0.0, 55, true },
+                                     { 1.1, 48, false }, { 1.1, 52, false }, { 1.1, 55, false } }, 1.2);
+    int cyc[3] = {};
+    for (int s = 0; s < 3; ++s)
+    {
+        cyc[s] = detectStepMidi (o.l, s * 0.125);
+        CHECK (cyc[s] == 48 || cyc[s] == 52 || cyc[s] == 55);
+        CHECK_EQ (detectStepMidi (o.l, (s + 3) * 0.125), cyc[s]);
+    }
+    CHECK (cyc[0] != cyc[1] && cyc[1] != cyc[2] && cyc[0] != cyc[2]);
+}
+
+TEST (arp_mode_rand_drift)
+{
+    auto e = makeArpEngine (makeBasicArp (ContentArpMode::randDrift));
+    const auto o = renderKeys (*e, { { 0.0, 48, true }, { 0.0, 52, true }, { 0.0, 55, true },
+                                     { 1.5, 48, false }, { 1.5, 52, false }, { 1.5, 55, false } }, 1.6);
+    int distinct = 0;
+    for (int s = 0; s < 9; ++s)
+    {
+        const int m = detectStepMidi (o.l, s * 0.125);
+        CHECK (m == 48 || m == 52 || m == 55);
+        distinct += (m != detectStepMidi (o.l, ((s + 1) % 9) * 0.125)) ? 1 : 0;
+    }
+    CHECK (distinct >= 2);
+}
+
+TEST (arp_mode_pattern_with_wrap)
+{
+    // Measured wrap rule (Acid101, probe-r6-arp-sine): WrapRange=12, WrapTranspose=1 -> chord[n % N] + (n / N) * 1
+    StateContent c = makeBasicArp (ContentArpMode::pattern);
+    c.arp.wrapRange = 12;
+    c.arp.wrapTranspose = 1;
+    c.arp.regionEndBeats = 1.5f;
+    c.arp.pattern = {
+        { 0.00f, 0.25f, 0.8f, 12 },
+        { 0.25f, 0.25f, 0.8f, 0 },
+        { 0.50f, 0.25f, 0.8f, 10 },
+        { 0.75f, 0.25f, 0.8f, 1 },
+        { 1.00f, 0.25f, 0.8f, 6 },
+        { 1.25f, 0.25f, 0.8f, 3 },
+    };
+    auto e = makeArpEngine (c);
+    const auto o = renderKeys (*e, { { 0.0, 48, true }, { 0.0, 52, true }, { 0.0, 55, true },
+                                     { 0.9, 48, false }, { 0.9, 52, false }, { 0.9, 55, false } }, 1.0);
+    // n = [12, 0, 10, 1, 6, 3] on [48, 52, 55] -> [52, 48, 55, 52, 50, 49]
+    const int expected[6] = { 52, 48, 55, 52, 50, 49 };
+    for (int s = 0; s < 6; ++s)
+        CHECK_EQ (detectStepMidi (o.l, s * 0.125), expected[s]);
+}
+
+TEST (arp_octaves_rate_dotted_hz_and_keyzone)
+{
+    StateContent c = makeBasicArp (ContentArpMode::up);
+    c.arp.transposeRange = 1;
+    c.arp.transposeShift = 7;
+    c.arp.keyZoneMin = 50;
+    c.arp.keyZoneMax = 60;
+    auto e = makeArpEngine (c);
+    // Key 64 outside [50, 60] passes directly; 52, 55 inside arp with shift +7 -> 52, 55, 59, 62
+    const auto o = renderKeys (*e, { { 0.0, 52, true }, { 0.0, 55, true }, { 0.0, 64, true },
+                                     { 0.6, 52, false }, { 0.6, 55, false }, { 0.6, 64, false } }, 0.8);
+    CHECK (rmsOf (o.l, 3600, 5500) > 1.0e-3); // key 64 stays sounding between arp gates
+
+    // Dotted 1/16 at r=0.5 -> 0.09375 s step (measured dot_50)
+    StateContent cd = makeBasicArp (ContentArpMode::up);
+    cd.arp.dotted = true;
+    auto ed = makeArpEngine (cd);
+    const auto od = renderKeys (*ed, { { 0.0, 48, true }, { 0.0, 52, true }, { 0.5, 48, false }, { 0.5, 52, false } }, 0.6);
+    CHECK_EQ (detectStepMidi (od.l, 0.0, 0.03), 48);
+    CHECK_EQ (detectStepMidi (od.l, 0.09375, 0.03), 52);
+
+    // Free Hz r=0.5 -> 10 Hz (0.100 s step, measured hz_0.50)
+    StateContent ch = makeBasicArp (ContentArpMode::up);
+    ch.arp.beatSync = false;
+    ch.arp.rate = 0.5f;
+    auto eh = makeArpEngine (ch);
+    const auto oh = renderKeys (*eh, { { 0.0, 48, true }, { 0.0, 52, true }, { 0.5, 48, false }, { 0.5, 52, false } }, 0.6);
+    CHECK_EQ (detectStepMidi (oh.l, 0.0, 0.03), 48);
+    CHECK_EQ (detectStepMidi (oh.l, 0.100, 0.03), 52);
+}
+
+TEST (clip_player_extended_poly_oneshot_pendulum_random_offset)
+{
+    // Poly Static: second held key adds transposed voices while first continues sounding
+    {
+        StateContent c;
+        c.clip.enabled = true;
+        c.clip.playbackMode = static_cast<int> (ContentClipPlayback::staticMode);
+        c.clip.spanMode = static_cast<int> (ContentClipSpan::poly);
+        c.clip.root = 60;
+        c.clip.notes = { { 0.0f, 1.0f, 0.8f, 60 } };
+        auto e = makeArpEngine (c);
+        const auto o = renderKeys (*e, { { 0.0, 60, true }, { 0.2, 67, true }, { 0.5, 60, false }, { 0.5, 67, false } }, 0.6);
+        CHECK_EQ (detectStepMidi (o.l, 0.05), 60);
+        // After key 67 enters, both fundamentals (60 and 67) sound simultaneously (harmonic + fifth > 0)
+        auto toneEnergy = [&] (int midi)
+        {
+            const double w = 2.0 * 3.14159265358979323846 * 440.0 * std::pow (2.0, (midi - 69) / 12.0) / 48000.0;
+            double cr = 0.0, ci = 0.0;
+            for (size_t k = 12000; k < 16800; ++k)
+            {
+                const double ang = w * static_cast<double> (k - 12000);
+                cr += static_cast<double> (o.l[k]) * std::cos (ang);
+                ci -= static_cast<double> (o.l[k]) * std::sin (ang);
+            }
+            return std::sqrt (cr * cr + ci * ci) / 4800.0;
+        };
+        CHECK (toneEnergy (60) > 1.0e-3);
+        CHECK (toneEnergy (67) > 1.0e-3);
+    }
+    // OneShot Poly: short key press still completes note length (0.5 beat = 0.25 s at 120 BPM)
+    {
+        StateContent c;
+        c.clip.enabled = true;
+        c.clip.playbackMode = static_cast<int> (ContentClipPlayback::oneShot);
+        c.clip.spanMode = static_cast<int> (ContentClipSpan::poly);
+        c.clip.noteGate = false;
+        c.clip.root = 60;
+        c.clip.notes = { { 0.0f, 0.5f, 0.8f, 60 } };
+        auto e = makeArpEngine (c);
+        const auto o = renderKeys (*e, { { 0.0, 60, true }, { 0.05, 60, false } }, 0.4);
+        CHECK (rmsOf (o.l, 6000, 9000) > 1.0e-3); // still sounding past 0.05 s key-up
+        CHECK (rmsOf (o.l, 15000, 18000) < 1.0e-3);
+    }
+    // Pendulum Mono: bounces [0, 1, 2, 2, 1, 0]
+    {
+        StateContent c;
+        c.clip.enabled = true;
+        c.clip.playbackMode = static_cast<int> (ContentClipPlayback::pendulum);
+        c.clip.spanMode = static_cast<int> (ContentClipSpan::mono);
+        c.clip.root = 60;
+        c.clip.notes = { { 0.0f, 0.25f, 0.8f, 60 }, { 0.25f, 0.25f, 0.8f, 64 }, { 0.50f, 0.25f, 0.8f, 67 } };
+        auto e = makeArpEngine (c);
+        const auto o = renderKeys (*e, { { 0.0, 60, true }, { 0.9, 60, false } }, 1.0);
+        const int expected[6] = { 60, 64, 67, 67, 64, 60 };
+        for (int s = 0; s < 6; ++s)
+            CHECK_EQ (detectStepMidi (o.l, s * 0.125), expected[s]);
+    }
+    // Random Mono & Offset Static
+    {
+        StateContent cr;
+        cr.clip.enabled = true;
+        cr.clip.playbackMode = static_cast<int> (ContentClipPlayback::random);
+        cr.clip.spanMode = static_cast<int> (ContentClipSpan::mono);
+        cr.clip.root = 60;
+        cr.clip.notes = { { 0.0f, 0.25f, 0.8f, 60 }, { 0.25f, 0.25f, 0.8f, 64 }, { 0.50f, 0.25f, 0.8f, 67 } };
+        auto er = makeArpEngine (cr);
+        const auto orand = renderKeys (*er, { { 0.0, 60, true }, { 0.6, 60, false } }, 0.7);
+        for (int s = 0; s < 4; ++s)
+        {
+            const int m = detectStepMidi (orand.l, s * 0.125);
+            CHECK (m == 60 || m == 64 || m == 67);
+        }
+
+        StateContent co;
+        co.clip.enabled = true;
+        co.clip.playbackMode = static_cast<int> (ContentClipPlayback::staticMode);
+        co.clip.spanMode = static_cast<int> (ContentClipSpan::offset);
+        co.clip.root = 60;
+        co.clip.notes = { { 0.0f, 0.5f, 0.8f, 60 }, { 0.25f, 0.5f, 0.8f, 64 }, { 0.50f, 0.5f, 0.8f, 67 } };
+        auto eo = makeArpEngine (co);
+        const auto ooff = renderKeys (*eo, { { 0.0, 62, true }, { 0.2, 62, false } }, 0.3);
+        CHECK_EQ (detectStepMidi (ooff.l, 0.05), 67); // 62 - 60 = 2 -> notes[2] = 67
+    }
 }

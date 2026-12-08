@@ -667,11 +667,12 @@ public:
         const int bump = odd ? 0 : 1;
         const float divisor = static_cast<float> (std::max (1, U - 1));
         // the detune offset of each pair depends on the voice count, the mode, the curve and the range only (not on pitch, frame, level or pan)
-        const bool offHit = !reference_ && offOk && offU == U && offMode == t.mode && sameBits (offCurve, t.curve) && sameBits (offRange, t.detuneSemis);
+        const bool offHit = !reference_ && offOk && offU == U && offMode == t.mode && offLaw == t.law && sameBits (offCurve, t.curve) && sameBits (offRange, t.detuneSemis);
         if (!offHit)
         {
-            offU = U;
-            offMode = t.mode;
+            offU = static_cast<uint8_t> (U);
+            offMode = static_cast<uint8_t> (t.mode);
+            offLaw = static_cast<uint8_t> (t.law);
             offCurve = t.curve;
             offRange = t.detuneSemis;
             offOk = !reference_;
@@ -703,7 +704,7 @@ public:
             tt = std::clamp (tt, 0.0f, 1.0f);
             switch (t.mode)
             {
-                case 1: tt = tt * tt * tt; break;
+                case 1: tt = t.law == 1 ? (0.65f * tt + 0.35f * (tt * tt * tt * tt)) : (tt * tt * tt); break;
                 case 2: { static constexpr float kInvExp2m1 = 1.0f / (7.38905609893065f - 1.0f); tt = (std::exp (2.0f * tt) - 1.0f) * kInvExp2m1; break; }
                 case 3: tt = 1.0f - (1.0f - tt) * (1.0f - tt) * (1.0f - tt); break;
                 case 4:
@@ -825,11 +826,12 @@ public:
             const int pairs = (U + 1) / 2;
             const int bump = odd ? 0 : 1;
             const float divisor = static_cast<float> (std::max (1, U - 1));
-            const bool offHit = offOk && offU == U && offMode == t.mode && sameBits (offCurve, t.curve) && sameBits (offRange, t.detuneSemis);
+            const bool offHit = offOk && offU == U && offMode == t.mode && offLaw == t.law && sameBits (offCurve, t.curve) && sameBits (offRange, t.detuneSemis);
             if (!offHit)
             {
-                offU = U;
-                offMode = t.mode;
+                offU = static_cast<uint8_t> (U);
+                offMode = static_cast<uint8_t> (t.mode);
+                offLaw = static_cast<uint8_t> (t.law);
                 offCurve = t.curve;
                 offRange = t.detuneSemis;
                 offOk = true;
@@ -852,7 +854,7 @@ public:
                 tt = std::clamp (tt, 0.0f, 1.0f);
                 switch (t.mode)
                 {
-                    case 1: tt = tt * tt * tt; break;
+                    case 1: tt = t.law == 1 ? (0.65f * tt + 0.35f * (tt * tt * tt * tt)) : (tt * tt * tt); break;
                     case 2: { static constexpr float kInvExp2m1 = 1.0f / (7.38905609893065f - 1.0f); tt = (std::exp (2.0f * tt) - 1.0f) * kInvExp2m1; break; }
                     case 3: tt = 1.0f - (1.0f - tt) * (1.0f - tt) * (1.0f - tt); break;
                     case 4:
@@ -1704,9 +1706,13 @@ private:
                 // the other oscillator is interpolated between its samples (fk = position inside the sample k, 1 = at k)
                 const float m0 = cs0 >= 0 && cross != nullptr && cross[cs0] ? lerp (k > 0 ? cross[cs0][k - 1] : lastCross[cs0], cross[cs0][k], fk) : 0.0f;
                 const float m1 = cs1 >= 0 && cross != nullptr && cross[cs1] ? lerp (k > 0 ? cross[cs1][k - 1] : lastCross[cs1], cross[cs1][k], fk) : 0.0f;
-                if (tick.warp[0] != 0)
+                if (tick.warp[0] == kWarpPdSelfClassic)
+                    pp = frac (pp + 0.60f * a0 * a0 * (probe ? 0.0f : fz[0]));
+                else if (tick.warp[0] != 0)
                     pp = warpPhase (tick.warp[0], pp, a0, tick.warpPhase[0], m0, window, tick.remap, tick.fastMath);
-                if (tick.warp[1] != 0)
+                if (tick.warp[1] == kWarpPdSelfClassic)
+                    pp = frac (pp + 0.60f * a1 * a1 * (probe ? 0.0f : fz[2]));
+                else if (tick.warp[1] != 0)
                 {
                     pp = warpPhase (tick.warp[1], pp, a1, tick.warpPhase[1], m1, w2, tick.remap, tick.fastMath);
                     window *= w2;
@@ -1753,6 +1759,13 @@ private:
                     return readTable (idx, fr, wB);
                 };
                 float y = read (pp);
+                if (!probe)
+                {
+                    if (tick.warp[0] == kWarpPdSelfClassic)
+                        fz[0] = y;
+                    if (tick.warp[1] == kWarpPdSelfClassic)
+                        fz[2] = y;
+                }
                 // Odd/Even: the table read at the phase and half a cycle later, mixed as even / odd harmonics
                 for (int sl = 0; sl < 2; ++sl)
                     if (tick.warp[sl] == kWarpOddEven)
@@ -2989,6 +3002,7 @@ public:
     /** The 32 bit phases of all the voices (the phase memory and the phase legato carry them from one note to the next). */
     void getPhases (uint32_t* out) const noexcept { for (int i = 0; i < kMaxVoices; ++i) out[i] = phase[i]; }
     void setPhases (const uint32_t* in) noexcept { for (int i = 0; i < kMaxVoices; ++i) phase[i] = in[i]; }
+    float laneInc (int lane) const noexcept { return lane >= 0 && lane < kMaxVoices ? curInc[lane] : 0.0f; }
 
 private:
     static constexpr int kMorphGroups = 2, kMorphStride = Wavetable::kCycle + 4, kMorphRebuild = 256;
@@ -3065,7 +3079,7 @@ private:
     static bool sameBits (float a, float b) noexcept { uint32_t x, y; std::memcpy (&x, &a, 4); std::memcpy (&y, &b, 4); return x == y; }
     bool spreadOk = false, panLOk = false, panROk = false, offOk = false;
     float spreadW = 0.0f, spreadSa = 0.0f, spreadSb = 0.0f, panKeyL = 0.0f, panLValue = 0.0f, panKeyR = 0.0f, panRValue = 0.0f;
-    int offU = 0, offMode = 0;
+    uint8_t offU = 0, offMode = 0, offLaw = 0;
     float offCurve = 0.0f, offRange = 0.0f, offValue[kMaxVoices] = {};
     float freqInc[kMaxVoices] = {};
     // The mip level blend of tier high (OscTick::blendLevels): the level each lane read at the end of its last period (-1: none yet) and the weight of that level there.

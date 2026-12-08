@@ -26,7 +26,9 @@ enum WarpType : int
     kWarpDistZeroSquare, kWarpDistAsym, kWarpDistRectify, kWarpDistSineShaper, kWarpDistStomp, kWarpDistTape, kWarpDistSoftSat,
     kWarpFmTzA = 41, kWarpFmTzB, kWarpFmExpA, kWarpFmExpB, kWarpFmLinA, kWarpFmLinB, kWarpPdA, kWarpPdB, kWarpPdSelf, kWarpAmA, kWarpAmB,
     // Internal variants selected by the wavetable transfer setting.
-    kWarpDistTubeClassic = 100, kWarpDistSineShaperClassic
+    kWarpDistTubeClassic = 100, kWarpDistSineShaperClassic, kWarpDistSoftSatClassic,
+    kWarpPdAClassic, kWarpPdBClassic, kWarpPdSelfClassic, kWarpPdNoiseClassic, kWarpPdZClassic, kWarpPdF1Classic, kWarpPdF2Classic,
+    kWarpDistSoftClipClassic
 };
 
 inline int classicWavetableWarp (int type) noexcept
@@ -35,6 +37,15 @@ inline int classicWavetableWarp (int type) noexcept
     {
         case kWarpDistTube: return kWarpDistTubeClassic;
         case kWarpDistSineShaper: return kWarpDistSineShaperClassic;
+        case kWarpDistSoftSat: return kWarpDistSoftSatClassic;
+        case kWarpDistSoftClip: return kWarpDistSoftClipClassic;
+        case kWarpPdA: return kWarpPdAClassic;
+        case kWarpPdB: return kWarpPdBClassic;
+        case kWarpPdSelf: return kWarpPdSelfClassic;
+        case 64: return kWarpPdNoiseClassic;
+        case 65: return kWarpPdZClassic;
+        case 66: return kWarpPdF1Classic;
+        case 67: return kWarpPdF2Classic;
         default: return type;
     }
 }
@@ -43,6 +54,8 @@ inline int classicWavetableWarp (int type) noexcept
     with another modulator: group = (type - 52) / 4, source = (type - 52) % 4. */
 inline int warpFamily (int type) noexcept
 {
+    if (type >= kWarpPdNoiseClassic && type <= kWarpPdF2Classic)
+        return kWarpPdAClassic;
     if (type >= 52 && type <= 75)
     {
         static const int kFamily[6] = { kWarpFmTzA, kWarpFmExpA, kWarpFmLinA, kWarpPdA, kWarpAmA, kWarpRmA };
@@ -54,12 +67,16 @@ inline int warpFamily (int type) noexcept
 /** The modulator of a warp in the cross list: 0 = first other oscillator, 1 = second, 2 = Noise, 3 = third other oscillator Z, 4 = Filter 1, 5 = Filter 2; -1 = none. */
 inline int warpCrossSource (int type) noexcept
 {
+    if (type >= kWarpPdNoiseClassic && type <= kWarpPdF2Classic)
+        return 2 + (type - kWarpPdNoiseClassic);
     if (type >= 52 && type <= 75)
         return 2 + (type - 52) % 4;
     switch (type)
     {
-        case kWarpFmA: case kWarpRmA: case kWarpFmTzA: case kWarpFmExpA: case kWarpFmLinA: case kWarpPdA: case kWarpAmA: return 0;
-        case kWarpFmB: case kWarpRmB: case kWarpFmTzB: case kWarpFmExpB: case kWarpFmLinB: case kWarpPdB: case kWarpAmB: return 1;
+        case kWarpFmA: case kWarpRmA: case kWarpFmTzA: case kWarpFmExpA: case kWarpFmLinA: case kWarpPdA: case kWarpAmA:
+        case kWarpPdAClassic: return 0;
+        case kWarpFmB: case kWarpRmB: case kWarpFmTzB: case kWarpFmExpB: case kWarpFmLinB: case kWarpPdB: case kWarpAmB:
+        case kWarpPdBClassic: return 1;
         default: return -1;
     }
 }
@@ -78,7 +95,8 @@ inline float warpBandwidthFactor (int type, float a) noexcept
         case kWarpMirror: return 2.0f - a;
         case kWarpFmA: case kWarpFmB: case kWarpFmTzA: case kWarpFmTzB: case kWarpFmExpA: case kWarpFmExpB: case kWarpFmLinA: case kWarpFmLinB:
             return 1.0f + 7.0f * a;
-        case kWarpPdA: case kWarpPdB: case kWarpPdSelf: return 1.0f + 3.0f * a;
+        case kWarpPdA: case kWarpPdB: case kWarpPdSelf: case kWarpPdSelfClassic: return 1.0f + 3.0f * a;
+        case kWarpPdAClassic: case kWarpPdBClassic: return 1.0f + 7.0f * a;
         case kWarpRemap1: case kWarpRemap2: case kWarpRemap4: return 1.0f + 3.0f * a;
         case kWarpRemap3: return 1.0f + 0.5f * a;
         default: return 1.0f;
@@ -171,6 +189,11 @@ inline float warpPhase (int type, float p, float a, float ph, float m, float& wi
             return frac (p + m * a * 0.3f);
         case kWarpPdA: case kWarpPdB:
             return frac (p + m * a * 0.25f * (1.0f - p));
+        case kWarpPdAClassic: case kWarpPdBClassic:
+        {
+            const float a2 = a * a;
+            return frac (p + m * (5.275f * a2 * a2));
+        }
         case kWarpPdSelf:
             return frac (p + a * 0.25f * sn (p));
         default:
@@ -247,6 +270,10 @@ inline float warpSample (int type, float y, float a, float m, bool fast = false)
         }
         case kWarpDistSoftSat:
             return std::atan (y * (1.0f + 6.0f * a)) * (2.0f / kPif);
+        case kWarpDistSoftSatClassic:
+            return classicSoftSatTransfer (y, a);
+        case kWarpDistSoftClipClassic:
+            return th (y * (1.0f + 3.0f * a * a * a)); // the small-signal gain of the source Soft Clip is 1 + 3 a^3 (m-320)
         default:
             return y;
     }
@@ -256,7 +283,8 @@ inline float warpSample (int type, float y, float a, float m, bool fast = false)
     the sample-domain anti-aliasing (ADAA) and the band limit factor of warpBandLimitFactor () concern. Ring and amplitude modulation are not (they multiply by another oscillator). */
 inline bool warpIsSampleDomain (int type) noexcept
 {
-    return type == kWarpQuantize || (type >= kWarpDistTube && type <= kWarpDistSoftSat) || type == kWarpDistTubeClassic || type == kWarpDistSineShaperClassic;
+    return type == kWarpQuantize || (type >= kWarpDistTube && type <= kWarpDistSoftSat)
+        || type == kWarpDistTubeClassic || type == kWarpDistSineShaperClassic || type == kWarpDistSoftSatClassic || type == kWarpDistSoftClipClassic;
 }
 
 /** A point of the phase map where the warped phase (and so the output) has a jump (kind 1: a step and a slope jump) or only a slope jump (kind 2), at the master phase `phase`

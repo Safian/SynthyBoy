@@ -40,6 +40,8 @@ constexpr size_t kMaxTuningSclBytes = 64 * 1024;
 constexpr size_t kMaxTuningKbmBytes = 4 * 1024;
 constexpr double kMaxPointModAmount = 1.0;       // |amount| of the point modulation of a custom LFO point
 constexpr double kMaxPointPower = 20.0;          // |power| of a curve segment
+constexpr int kMaxArpPatternNotes = 128;         // max pattern steps in content.arp.notes
+constexpr int kMaxClipContentNotes = 512;        // max notes in content.clip.notes
 
 /** Reference to a file of a ContentPack: pack id, relative path, SHA-256 (64 lower case hex digits, or empty = unknown). */
 struct ContentFileRef
@@ -146,6 +148,55 @@ struct ContentTuning
     std::string kbm;
 };
 
+enum class ContentArpMode { up = 0, down = 1, upDown = 2, played = 3, randNoDup = 4, randOnce = 5, randDrift = 6, pattern = 7 };
+enum class ContentClipPlayback { staticMode = 0, oneShot = 1, pendulum = 2, random = 3, loop = 4 };
+enum class ContentClipSpan { mono = 0, poly = 1, offset = 2 };
+
+struct ContentClipNote
+{
+    float beat = 0.0f, length = 0.25f, velocity = 0.8f;
+    int note = 0;
+};
+
+/** Imported arpeggiator configuration (Arp0 + ArpClip<id>, kept on the engine note path so native params stay untouched). */
+struct ContentArp
+{
+    bool enabled = false;
+    int mode = 0;                 // ContentArpMode
+    bool beatSync = true;
+    bool dotted = false;
+    float rate = 0.5f;            // 0..1 normalized rate
+    float gatePercent = 100.0f;   // 0..400 %
+    int transposeRange = 0;       // 0..8
+    int transposeShift = 12;      // -48..48 semitones
+    int transpose = 0;            // -48..48 semitones
+    int keyZoneMin = 0;           // 0..127
+    int keyZoneMax = 127;         // 0..127
+    float chancePercent = 100.0f; // 0..100 %
+    int wrapRange = 0;            // 0..24
+    int wrapTranspose = 12;       // -48..48
+    bool wrapPhantom = false;
+    int wrapPhantomNote = 60;     // 0..127
+    bool stepChord = false;
+    float regionEndBeats = 0.0f;  // 0 = auto from pattern end
+    std::vector<ContentClipNote> pattern;
+};
+
+/** Extended clip player configuration beyond the 16-note simultaneous Static/Mono clip.* params. */
+struct ContentClip
+{
+    bool enabled = false;
+    int playbackMode = 0;         // ContentClipPlayback
+    int spanMode = 0;             // ContentClipSpan
+    int root = 60;                // transposition root key (C3 = 60)
+    int transpose = 0;            // -48..48 semitones
+    bool beatSync = true;
+    float rate = 0.5f;            // 0..1 normalized rate
+    bool noteGate = true;         // release notes on key-up (false in OneShot unless overridden)
+    float regionEndBeats = 0.0f;  // 0 = auto from notes end
+    std::vector<ContentClipNote> notes;
+};
+
 struct StateContent
 {
     std::vector<ContentWavetable> wavetables;
@@ -166,11 +217,14 @@ struct StateContent
     /** The names of the eight macros: "" = the default name "Macro n". A stored name is always in the form sanitizeMacroName makes of it
         (the loader and the writer both clean it), never equal to the default of its own macro. The member of the document is `content.macro_names`. */
     std::string macroNames[kNumMacros];
+    ContentArp arp;
+    ContentClip clip;
 
     bool empty() const noexcept
     {
         return wavetables.empty() && samples.empty() && lfoShapes.empty() && velocityCurve.empty() && noteCurve.empty() && shaperA.empty() && shaperB.empty()
-            && ! tuning.present && impulses.empty() && filterCurves.empty() && remaps.empty() && spectralFilters.empty() && instruments.empty() && modCurves.empty() && noMacroNames();
+            && ! tuning.present && impulses.empty() && filterCurves.empty() && remaps.empty() && spectralFilters.empty() && instruments.empty() && modCurves.empty() && noMacroNames()
+            && ! arp.enabled && arp.pattern.empty() && ! clip.enabled && clip.notes.empty();
     }
     bool noMacroNames() const noexcept
     {

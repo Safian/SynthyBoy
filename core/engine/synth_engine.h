@@ -163,7 +163,7 @@ public:
     {
         mixerMasks.store ((mute & kMixerMuteBits) | ((solo & kMixerMuteBits) << kMixerSoloShift), std::memory_order_relaxed);
     }
-    void setVoiceCountAlpha (float a) noexcept { voiceCountAlpha.store (std::clamp (a, 0.0f, 1.0f), std::memory_order_relaxed); }
+    void setVoiceCountAlpha (float a) noexcept { voiceCountAlphaExplicit.store (true, std::memory_order_relaxed); voiceCountAlpha.store (std::clamp (a, 0.0f, 1.0f), std::memory_order_relaxed); }
     float voiceCountGain() const noexcept { return lastVoiceCountGain.load (std::memory_order_relaxed); }
     std::shared_ptr<const ContentSet> preparedOscContent() override;
     void setContent (const StateContent& content) override;
@@ -180,6 +180,28 @@ private:
     void handleEvent (const Event& e) noexcept;
     void noteOn (const Event& e) noexcept;
     void noteOff (const Event& e) noexcept;
+    // the key clip player (params clip.*): a key plays the notes of one clip transposed to it; the last key held plays, the one before returns when it is released
+    bool clipActive() const noexcept;
+    void clipKeyOn (const Event& e) noexcept;
+    void clipKeyOff (const Event& e) noexcept;
+    void clipStart (const Event& e) noexcept;
+    void clipStop (int channel) noexcept;
+    // imported arpeggiator (content.arp) & extended clip player (content.clip) on the note path
+    bool arpActive() const noexcept;
+    bool extClipActive() const noexcept;
+    void arpKeyOn (const Event& e) noexcept;
+    void arpKeyOff (const Event& e) noexcept;
+    void arpStopAll() noexcept;
+    void arpTriggerStep() noexcept;
+    void arpBuildOrder (bool resetRandOnce) noexcept;
+    void extClipKeyOn (const Event& e) noexcept;
+    void extClipKeyOff (const Event& e) noexcept;
+    void extClipStopAll (int filterKey = -1, int filterChannel = -1) noexcept;
+    void extClipTriggerForKey (const Event& e) noexcept;
+    int nextSequencerFrames (int pos, int maxFrames) const noexcept;
+    void advanceSequencers (int frames) noexcept;
+    void resetSequencers() noexcept;
+    uint32_t nextSeqRng() noexcept;
     void setSustain (int channel, bool down) noexcept;
     struct Pressed { int playedKey = 0, key = 0, channel = 0; float velocity = 0.0f; int32_t noteId = -1; uint32_t order = 0; };
     void startNote (const Pressed& n, bool fromRecall, const Voice* releasing) noexcept;
@@ -280,6 +302,37 @@ private:
     std::vector<std::unique_ptr<Voice>> voices;
     float heldSrc[kNumSourceIds] = {};   // the source values of the voice the global modulation read last
     bool heldSrcValid = false;
+    struct ClipHeld { Event on; };
+    ClipHeld clipHeld[64];
+    int numClipHeld = 0;
+    int clipPlaying[16] = {}, numClipPlaying = 0, clipPlayChannel = 0;
+
+    // imported Arp0 runtime state (audio thread only, zero heap allocations)
+    struct SeqHeldKey { int key = 0, channel = 0; float velocity = 0.0f; uint32_t order = 0; };
+    struct SeqActiveNote { int key = 0, channel = 0, sourceKey = -1; int32_t noteId = -1; double offSample = 0.0; bool gated = true; bool active = false; };
+    SeqHeldKey arpHeld[64] = {};
+    int numArpHeld = 0;
+    uint32_t arpOrderCounter = 0;
+    SeqActiveNote arpActiveNotes[64] = {};
+    int arpChordNotes[256] = {};
+    float arpChordVel[256] = {};
+    int arpChordLen = 0, arpPerm[256] = {}, arpLastIdx = -1;
+    int arpStepIdx = 0;
+    double seqSampleClock = 0.0, arpNextStepSample = 0.0, arpPatBeat = 0.0;
+    bool arpRunning = false;
+    uint32_t seqRngState = 0x9E3779B9u;
+
+    // imported extended ContentClip runtime state (audio thread only)
+    SeqHeldKey extHeld[64] = {};
+    int numExtHeld = 0;
+    SeqActiveNote extActiveNotes[128] = {};
+    int32_t extNextNoteId = 10000;
+    double extNextStepSample = 0.0;
+    int extStepIdx = 0, extPendDir = 1, extLastIdx = -1;
+    bool extStepRunning = false;
+    Event extStepOwner {};
+    struct ExtPendingNote { int note = 0, channel = 0, sourceKey = -1; float velocity = 0.0f; double onSample = 0.0, durSamples = 0.0; bool gated = true; bool active = false; };
+    ExtPendingNote extPending[512] = {};
     uint64_t sustainPendingMask = 0;
     std::vector<float> base;       // snapshot of all parameters for the block
     // The audio thread rebuilds the parameter snapshot, matrix and tuning table when the parameter or content generation changes.
@@ -407,6 +460,7 @@ private:
     bool busMkSeen[3] = {};
     float busGain[3] = { 1.0f, 1.0f, 1.0f }, busGainPrev[3] = { 1.0f, 1.0f, 1.0f }, directGain = 1.0f, directGainPrev = 1.0f;
     std::atomic<float> voiceCountAlpha { kVoiceCountAlphaDefault };
+    std::atomic<bool> voiceCountAlphaExplicit { false };
     std::atomic<float> lastVoiceCountGain { 1.0f };
     float voiceCountGainCur = 1.0f;
     float voiceCountGainPrev = 1.0f;

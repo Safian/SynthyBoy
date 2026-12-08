@@ -548,22 +548,29 @@ void LibOsc::update (const OscTick& t, const LibParams& p, const ContentSet* con
     }
     const float panL = cache_.panL, panR = cache_.panR;
     const float blend = clamp01 (tick.blend);
-    const float centreW = 1.0f - 0.5f * blend, detunedW = std::max (0.25f, 1.0f - (1.0f - blend) * (1.0f - blend));
+    const bool classicUnison = tick.law == 1 && (type == kOscTypeSample || type == kOscTypeGranular || type == kOscTypeMultisample);
     float sumSq = 0.0f;
     float w[kMaxU];
     float tt[kMaxU];
     for (int u = 0; u < U; ++u)
-    {
         tt[u] = U > 1 ? 2.0f * static_cast<float> (u) / static_cast<float> (U - 1) - 1.0f : 0.0f;
-        const bool centre = U == 1 || ((U & 1) != 0 && u == (U - 1) / 2);
-        w[u] = centre ? centreW : detunedW;
-        sumSq += w[u] * w[u];
+    if (!classicUnison)
+    {
+        const float centreW = 1.0f - 0.5f * blend, detunedW = std::max (0.25f, 1.0f - (1.0f - blend) * (1.0f - blend));
+        for (int u = 0; u < U; ++u)
+        {
+            const bool centre = U == 1 || ((U & 1) != 0 && u == (U - 1) / 2);
+            w[u] = centre ? centreW : detunedW;
+            sumSq += w[u] * w[u];
+        }
     }
-    const float norm = 1.0f / std::sqrt (std::max (sumSq, 1.0e-9f));
+    const float norm = !classicUnison ? 1.0f / std::sqrt (std::max (sumSq, 1.0e-9f)) : 1.0f;
     // the spectral voice's raw level depends on the rate it runs at; the factor 5.3703 is for 96 kHz, the level target is the 2x value:
     // 0.2601 RMS at 48 kHz and 0.0948 at 96 kHz fit raw ~ rate^-1.457, so the factor for the host rate is kSpectralGain * (rate / 48 kHz)^1.457
     const float spectralGain = spectralGain_;   // (made in prepare (): a power per control period and oscillator was a library call each)
-    const float typeGain = type == kOscTypeGranular ? kGranularGain : (type == kOscTypeSpectral ? spectralGain : 1.0f);
+    const float typeGain = type == kOscTypeGranular ? kGranularGain
+                         : (type == kOscTypeSample ? (tick.law == 1 ? 1.41421356f : 1.0f)
+                         : (type == kOscTypeSpectral ? spectralGain : 1.0f));
     float gNorm = yLevel;
     if (type != kOscTypeMultisample && v[lk_sNormalize] >= 0.5f && haveSample)
         gNorm *= smp->data.normalizeGain();
@@ -576,29 +583,90 @@ void LibOsc::update (const OscTick& t, const LibParams& p, const ContentSet* con
         cache_.shapeCurve = tick.curve;
         cache_.shape = true;
     }
-    if (! cache_.spread || cache_.spreadU != U || ! (cache_.spreadIn == tick.spread))
+    if (!classicUnison)
     {
-        for (int u = 0; u < U; ++u)
-            panLaw (tt[u] * clamp01 (tick.spread), cache_.spreadL[u], cache_.spreadR[u]);
-        cache_.spreadU = U;
-        cache_.spreadIn = tick.spread;
-        cache_.spread = true;
-    }
-    for (int u = 0; u < U; ++u)
-    {
-        Unison& un = uni[u];
-        un.gPrevL = un.gL;
-        un.gPrevR = un.gR;
-        const float sh = cache_.shape_[u];
-        un.det = sh * tick.detuneSemis;
-        un.semis = semis + un.det;
-        const float pl = cache_.spreadL[u], pr = cache_.spreadR[u];
-        un.gL = w[u] * norm * pl * panL * tick.level * typeGain * gNorm;
-        un.gR = w[u] * norm * pr * panR * tick.level * typeGain * gNorm;
-        if (!anyPlaying)
+        if (! cache_.spread || cache_.spreadU != U || ! (cache_.spreadIn == tick.spread))
         {
+            for (int u = 0; u < U; ++u)
+                panLaw (tt[u] * clamp01 (tick.spread), cache_.spreadL[u], cache_.spreadR[u]);
+            cache_.spreadU = U;
+            cache_.spreadIn = tick.spread;
+            cache_.spread = true;
+        }
+        for (int u = 0; u < U; ++u)
+        {
+            Unison& un = uni[u];
             un.gPrevL = un.gL;
             un.gPrevR = un.gR;
+            const float sh = cache_.shape_[u];
+            un.det = sh * tick.detuneSemis;
+            un.semis = semis + un.det;
+            const float pl = cache_.spreadL[u], pr = cache_.spreadR[u];
+            un.gL = w[u] * norm * pl * panL * tick.level * typeGain * gNorm;
+            un.gR = w[u] * norm * pr * panR * tick.level * typeGain * gNorm;
+            if (!anyPlaying)
+            {
+                un.gPrevL = un.gL;
+                un.gPrevR = un.gR;
+            }
+        }
+    }
+    else
+    {
+        // Classic unison law matching wt_osc.h for Sample/Granular and measured MultiSample scaling.
+        static const float kG[17] = { 1.0f, 1.0f, 0.3200f, 0.4384f, 0.4260f, 0.4139f, 0.4021f, 0.3907f, 0.3796f, 0.3689f, 0.3584f, 0.3482f, 0.3384f, 0.3288f, 0.3194f, 0.3104f, 0.3016f };
+        static const float kCentre[11] = { 1.0000f, 0.9945f, 0.9778f, 0.9501f, 0.9112f, 0.8613f, 0.8003f, 0.7281f, 0.6449f, 0.5506f, 0.4451f };
+        static const float kOuter[11] = { 0.0445f, 0.0573f, 0.0948f, 0.1543f, 0.2314f, 0.3200f, 0.4119f, 0.4975f, 0.5653f, 0.6018f, 0.5921f };
+        static const float kSpreadAt[7] = { 0.0f, 0.1f, 0.25f, 0.5f, 0.75f, 0.9f, 1.0f };
+        static const float kOwn[7] = { 1.0000f, 1.1286f, 1.3315f, 1.6955f, 2.0925f, 2.3461f, 2.5217f };
+        static const float kOther[7] = { 1.0000f, 0.8766f, 0.7010f, 0.4346f, 0.2011f, 0.0764f, 0.0000f };
+        static const float kBlendAt[11] = { 0.0f, 0.1f, 0.2f, 0.3f, 0.4f, 0.5f, 0.6f, 0.7f, 0.8f, 0.9f, 1.0f };
+        auto interp = [] (const float* tab, const float* xs, int n, float x) noexcept
+        {
+            int idx = 0;
+            while (idx + 2 < n && x > xs[idx + 1])
+                ++idx;
+            const float f = clamp01 ((x - xs[idx]) / (xs[idx + 1] - xs[idx]));
+            return tab[idx] + (tab[idx + 1] - tab[idx]) * f;
+        };
+        const float own = interp (kOwn, kSpreadAt, 7, clamp01 (tick.spread));
+        const float other = interp (kOther, kSpreadAt, 7, clamp01 (tick.spread));
+        const float total = own + other;
+        const float sa = own / total, sb = other / total;
+        const float centreG = U == 2 ? 1.0f : interp (kCentre, kBlendAt, 11, blend);
+        const float outerG = interp (kOuter, kBlendAt, 11, blend);
+        const bool odd = (U & 1) != 0;
+        const float gBase = (U <= 1) ? 1.0f : (type == kOscTypeMultisample ? 2.12f * kG[std::min (U, 16)] : kG[std::min (U, 16)]);
+        for (int u = 0; u < U; ++u)
+        {
+            Unison& un = uni[u];
+            un.gPrevL = un.gL;
+            un.gPrevR = un.gR;
+            un.det = cache_.shape_[u] * tick.detuneSemis;
+            un.semis = semis + un.det;
+            float wl = 1.0f, wr = 1.0f, amp = 1.0f;
+            if (U > 1)
+            {
+                if (odd && u == (U - 1) / 2)
+                {
+                    amp = gBase * centreG;
+                }
+                else
+                {
+                    const bool inner = (!odd) ? (u == U / 2 - 1 || u == U / 2) : (u == (U - 1) / 2 - 1 || u == (U - 1) / 2 + 1);
+                    amp = gBase * (inner ? centreG : outerG) * total;
+                    const bool leftLane = u < (U / 2);
+                    wl = leftLane ? sa : sb;
+                    wr = leftLane ? sb : sa;
+                }
+            }
+            un.gL = amp * wl * panL * tick.level * typeGain * gNorm;
+            un.gR = amp * wr * panR * tick.level * typeGain * gNorm;
+            if (!anyPlaying)
+            {
+                un.gPrevL = un.gL;
+                un.gPrevR = un.gR;
+            }
         }
     }
     for (int u = U; u < kMaxU; ++u)
@@ -976,8 +1044,14 @@ void LibOsc::beginType (int type) noexcept
         const multisample::Instrument& inst = *cs->instrument[oi];
         for (auto& l : layers)
             l.voice.reset();
-        noteVelocity127 = std::clamp (static_cast<int> (lp.velocity * 127.0f + 0.5f), 1, 127);
-        const int key = multisample::Instrument::timbreKey (lp.key, std::clamp (v[lk_mTimbre] * 0.01f, -1.0f, 1.0f));
+        // imported mode: the source picks the velocity layer by round (v * 127 / 128) (the layer boundary velocity above 64 still plays the lower layer) and the gain reads the velocity itself
+        noteVelocity127 = std::clamp (static_cast<int> (tick.law == 1 ? std::lround (lp.velocity * 127.0f * (127.0f / 128.0f)) : static_cast<long> (lp.velocity * 127.0f + 0.5f)), 1, 127);
+        noteVelocity01 = tick.law == 1 ? lp.velocity : -1.0f;
+        // the source picks the zone by the key after the oscillator octave and transposition (an octave of +1 at key 48 plays the zone of key 60)
+        zoneKey_ = tick.law == 1 ? std::clamp (lp.key + static_cast<int> (std::lround (lp.transposeTune)), 0, 127) : lp.key;
+        const int key = tick.law == 1
+            ? std::clamp (zoneKey_ + static_cast<int> (std::lround (v[lk_mTimbre] * 0.01f)), 0, 127)
+            : multisample::Instrument::timbreKey (zoneKey_, std::clamp (v[lk_mTimbre] * 0.01f, -1.0f, 1.0f));
         int zones[multisample::kMaxLayers];
         numHeld = inst.selectZones (key, noteVelocity127, rng.uni(), lp.serial, lp.switchKey >= 0 ? lp.switchKey : inst.switchDefault(), zones, multisample::kMaxLayers);
         multisample::EnvelopeSettings env;
@@ -988,6 +1062,8 @@ void LibOsc::beginType (int type) noexcept
         env.decay = v[lk_mDecay] * 0.001f;
         env.sustain = clamp01 (v[lk_mSustain] * 0.01f);
         env.release = v[lk_mRelease] * 0.001f;
+        const float fallbackRel = tick.law == 1 && !over ? env.release : -1.0f;
+        const bool classicVel = tick.law == 1;
         const float velTrack = v[lk_mVelOverride] >= 0.5f ? v[lk_mVelTrack] : -1.0f;
         if (numHeld > 0)
         {
@@ -1012,8 +1088,8 @@ void LibOsc::beginType (int type) noexcept
             heldZones[h] = zones[h];
             layerCount[h] = lim;
             for (int u = 0; u < lim; ++u)
-                layers[static_cast<size_t> (h * maxUnison_ + u)].voice.noteOn (inst, zones[h], lp.key, noteVelocity127, over ? &env : nullptr, velTrack, seq,
-                                                                               static_cast<sampleosc::QualityTier> (std::clamp (lp.quality, 0, 2)));
+                layers[static_cast<size_t> (h * maxUnison_ + u)].voice.noteOn (inst, zones[h], zoneKey_, noteVelocity127, over ? &env : nullptr, velTrack, seq,
+                                                                               static_cast<sampleosc::QualityTier> (std::clamp (lp.quality, 0, 2)), fallbackRel, classicVel, noteVelocity01);
         }
     }
 }
@@ -1081,12 +1157,12 @@ void LibOsc::noteOff (bool loopExit) noexcept
             if (l.voice.isActive())
                 l.voice.noteOff (false);
         int zones[multisample::kMaxLayers];
-        const int n = inst.selectReleaseZones (lp.key, noteVelocity127, rng.uni(), lp.serial, lp.switchKey >= 0 ? lp.switchKey : inst.switchDefault(), zones,
+        const int n = inst.selectReleaseZones (zoneKey_, noteVelocity127, rng.uni(), lp.serial, lp.switchKey >= 0 ? lp.switchKey : inst.switchDefault(), zones,
                                                multisample::kMaxLayers);
         const int lim = std::min (U, maxUnison_);
         for (int h = 0; h < n; ++h)
             for (int u = 0; u < lim; ++u)
-                layers[static_cast<size_t> ((multisample::kMaxLayers + h) * maxUnison_ + u)].voice.noteOn (inst, zones[h], lp.key, noteVelocity127, nullptr, -1.0f, lp.chokeCounter != nullptr ? ++*lp.chokeCounter : lp.serial,
+                layers[static_cast<size_t> ((multisample::kMaxLayers + h) * maxUnison_ + u)].voice.noteOn (inst, zones[h], zoneKey_, noteVelocity127, nullptr, -1.0f, lp.chokeCounter != nullptr ? ++*lp.chokeCounter : lp.serial,
                                                                                                          static_cast<sampleosc::QualityTier> (std::clamp (lp.quality, 0, 2)));
     }
 }
@@ -1101,7 +1177,7 @@ float LibOsc::modulator (int /*warpType*/, int slot, const float* const* cross, 
 void LibOsc::renderType (int type, int t0, int n, float* L, float* R, const float* const* cross) noexcept
 {
     const float invP = 1.0f / static_cast<float> (kControlPeriod);
-    const bool pointwiseOnVoice = type == kOscTypeSample;
+    const bool pointwiseOnVoice = type == kOscTypeSample || type == kOscTypeMultisample;
     // frequency modulation of the read speed (sample and granular types) and the sample domain warps
     bool fm = false;
     float modA[2] = { 0, 0 };
@@ -1175,10 +1251,11 @@ void LibOsc::renderType (int type, int t0, int n, float* L, float* R, const floa
             }
             else if (applyPointwise && w >= kWarpDistTube && w <= kWarpDistSoftSat)
             {
+                const int effW = tick.law == 1 ? classicWavetableWarp (w) : w;
                 if (libWarpAa)
-                    y = warpadaa::step (w, postAa[u][ch][s], y, a, false);
+                    y = warpadaa::step (effW, postAa[u][ch][s], y, a, false);
                 else
-                    y = warpSample (w, y, a, 0.0f);
+                    y = warpSample (effW, y, a, 0.0f);
             }
         }
         return y;
@@ -1187,6 +1264,14 @@ void LibOsc::renderType (int type, int t0, int n, float* L, float* R, const floa
  float a[kControlPeriod], b[kControlPeriod];
     if (type == kOscTypeSample && ! sampleVoices.empty())
     {
+        double selfPdFrames = 0.0;
+        if (tick.law == 1)
+            for (int s = 0; s < 2; ++s)
+                if (tick.warp[s] == kWarpPdSelf)
+                {
+                    const float aw = tick.warpAmount[s];
+                    selfPdFrames += 64.0 * static_cast<double> (aw * aw);
+                }
         const int lim = std::min (U, static_cast<int> (sampleVoices.size()));
         for (int u = 0; u < lim; ++u)
         {
@@ -1198,6 +1283,7 @@ void LibOsc::renderType (int type, int t0, int n, float* L, float* R, const floa
                 continue;
             }
             sv.setReferenceKernels (lp.referenceKernels);
+            sv.setSelfPdFrames (selfPdFrames);
             sv.processModulated (a, b, n, rm);
             if (u == 0)
                 headFrac_ = sampleFrames_ > 1.0 ? static_cast<float> (std::min (1.0, std::max (0.0, sv.getPlayheadPosition() / sampleFrames_))) : -1.0f;
@@ -1292,8 +1378,26 @@ void LibOsc::renderType (int type, int t0, int n, float* L, float* R, const floa
             }
             if (any)
             {
-                mixLane (L, vL, uni[u].gPrevL, uni[u].gL, t0, n, invP);
-                mixLane (R, vR, uni[u].gPrevR, uni[u].gR, t0, n, invP);
+                if (! (anyPost && pointwiseOnVoice))
+                {
+                    mixLane (L, vL, uni[u].gPrevL, uni[u].gL, t0, n, invP);
+                    mixLane (R, vR, uni[u].gPrevR, uni[u].gR, t0, n, invP);
+                }
+                else
+                {
+                    // serum_content applies kMultisampleTrimDb (+12.15 dB) to SFZ regions; temporarily strip it around postWarp so waveshapers see SFZ levels.
+                    constexpr float kMsTrim = 4.0504195f;
+                    const float invTrim = tick.law == 1 ? (1.0f / kMsTrim) : 1.0f;
+                    const float trim = tick.law == 1 ? kMsTrim : 1.0f;
+                    for (int k = 0; k < n; ++k)
+                    {
+                        const float t = static_cast<float> (t0 + k + 1) * invP;
+                        const float sl = postWarp (vL[k] * invTrim, k, u, 0, true) * trim;
+                        const float sr2 = postWarp (vR[k] * invTrim, k, u, 1, true) * trim;
+                        L[k] += sl * lerp (uni[u].gPrevL, uni[u].gL, t);
+                        R[k] += sr2 * lerp (uni[u].gPrevR, uni[u].gR, t);
+                    }
+                }
             }
         }
     }

@@ -135,10 +135,10 @@ const Rule kOscZone[] = {
 
 // The warp block is the same for every type; `Warp` is the amount 0..1, `WarpVar` the second fader (our phase), `WarpMenu` the mode.
 const Rule kWarp[] = {
-    { "Warp", "kParamWarp", "osc#.warp.amount", Conv::lin, 100, 0, X, kNaN, nullptr, "" },
-    { "Warp", "kParamWarp2", "osc#.warp2.amount", Conv::lin, 100, 0, X, kNaN, nullptr, "" },
-    { "Warp", "kParamWarpVar", "osc#.warp.phase", Conv::lin, 360, 0, C, kNaN, nullptr, "warp_var_as_phase" },
-    { "Warp", "kParamWarpVar2", "osc#.warp2.phase", Conv::lin, 360, 0, C, kNaN, nullptr, "warp_var_as_phase" },
+    { "Warp", "kParamWarp", "osc#.warp.amount", Conv::lin, 100, 0, X, 0, nullptr, "" },
+    { "Warp", "kParamWarp2", "osc#.warp2.amount", Conv::lin, 100, 0, X, 0, nullptr, "" },
+    { "Warp", "kParamWarpVar", "osc#.warp.phase", Conv::lin, 360, 0, C, 0, nullptr, "warp_var_as_phase" },
+    { "Warp", "kParamWarpVar2", "osc#.warp2.phase", Conv::lin, 360, 0, C, 0, nullptr, "warp_var_as_phase" },
     { "Warp", "kParamWarpMenu", "osc#.warp.type", Conv::enumName, 1, 0, X, kNaN, &kWarpEnum, "" },
     { "Warp", "kParamWarpMenu2", "osc#.warp2.type", Conv::enumName, 1, 0, X, kNaN, &kWarpEnum, "" },
 };
@@ -309,16 +309,14 @@ double interp (const double* xs, const double* ys, int n, double v) noexcept
 }
 } // namespace
 
-double envCurveOurs (bool attack, bool modulation, double v) noexcept
+double envCurveOurs (bool attack, double v) noexcept
 {
-    // the curve value of our envelope that gives the same shape as the Serum curve knob v; amplitude = the dB envelope of envelope 1 (crafted presets, env time constants), modulation = the
-    // centroid trajectory of a filter swept by envelope 2 (tools/ref-compare/experiment.py); Serum 50 is not our 0 in the amplitude path, it is in the modulation path
+    // the curve value of our envelope that gives the same shape as the Serum curve knob v, for all four envelopes: the linear amplitude shaping (-5 * ln(v / (100 - v)) matching linear pow(x, p)
+    // in Voice::envSettings + Voice::tick with sustain^2); a modulation envelope follows the same law as the amplitude envelope (isolated routes, m-358)
     static const double kV[] = { 0, 10, 30, 50, 66.6, 80, 95, 100 };
-    static const double kAmpAttack[] = { -7.0, -5.0, -1.5, 2.5, 7.8, 12.0, 14.0, 14.5 };
-    static const double kAmpDecay[] = { 13.0, 12.0, 8.5, 2.5, -1.0, -3.0, -8.0, -9.5 };
-    static const double kModAttack[] = { -11.0, -9.0, -4.5, 0.5, 4.0, 8.0, 12.0, 13.0 };
-    static const double kModDecay[] = { 12.0, 9.0, 5.0, 0.0, -3.5, -9.5, -15.0, -17.0 };
-    const double* k = attack ? (modulation ? kModAttack : kAmpAttack) : (modulation ? kModDecay : kAmpDecay);
+    static const double kAmpAttack[] = { -35.0, -11.0, -4.2, 0.0, 3.45, 6.65, 14.7, 35.0 };
+    static const double kAmpDecay[] = { 35.0, 11.0, 4.2, 0.0, -3.45, -6.65, -14.7, -35.0 };
+    const double* k = attack ? kAmpAttack : kAmpDecay;
     return interp (kV, k, 8, v);
 }
 
@@ -437,8 +435,8 @@ double convert (const Rule& r, double v) noexcept
         case Conv::dbFromLin: return v <= 1e-6 ? -120.0 : 20.0 * std::log10 (v) * r.a + r.b;
         case Conv::ms: return v * 1000.0;
         case Conv::filterDrive: return synth::classicFilterDrive (v).driveDb;
-        case Conv::curveAttack: return envCurveOurs (true, false, v);
-        case Conv::curveDecay: return envCurveOurs (false, false, v);
+        case Conv::curveAttack: return envCurveOurs (true, v);
+        case Conv::curveDecay: return envCurveOurs (false, v);
         case Conv::sizeLog: return std::max (0.0, std::min (100.0, 50.0 + 50.0 * std::log10 (std::max (1.0e-6, v) / 100.0)));
         case Conv::compThresh:
         {

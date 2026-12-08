@@ -174,7 +174,7 @@ public:
         shPhase_ = 1.0f;
         shHeld_ = 0.0f;
 
-        smoothedCutoff_ = std::max (minCutoffHz (type_), std::min (params_.cutoff, static_cast<float> (sampleRate_ * 0.49)));
+        smoothedCutoff_ = std::max (effectiveMinCutoff (type_, params_), std::min (params_.cutoff, static_cast<float> (sampleRate_ * 0.49)));
         smoothedLog_ = std::log2 (smoothedCutoff_);
         smoothedRes_ = std::max (0.0f, std::min (params_.resonance, 1.0f));
         heldCutoff_ = smoothedCutoff_;
@@ -267,7 +267,7 @@ public:
         params_ = params;
         if (params.jump)
         {
-            smoothedCutoff_ = std::max (minCutoffHz (type_), std::min (params.cutoff, static_cast<float> (sampleRate_ * 0.49)));
+            smoothedCutoff_ = std::max (effectiveMinCutoff (type_, params), std::min (params.cutoff, static_cast<float> (sampleRate_ * 0.49)));
             smoothedLog_ = targetLog (smoothedCutoff_);
             smoothedRes_ = std::max (0.0f, std::min (params.resonance, 1.0f));
             heldCutoff_ = smoothedCutoff_;
@@ -309,7 +309,7 @@ public:
 
         // Smooth cutoff and resonance towards target
         const auto srFloat = static_cast<float> (sampleRate_);
-        const float targetCutoff = std::max (minCutoffHz (type_), std::min (params_.cutoff, srFloat * 0.49f));
+        const float targetCutoff = std::max (effectiveMinCutoff (type_, params_), std::min (params_.cutoff, srFloat * 0.49f));
         const float targetRes = std::max (0.0f, std::min (params_.resonance, 1.0f));
 
         // One pole smoothers with the time constant 1 / 180 s (5.6 ms, a corner of 28.6 Hz); the coefficient is capped at 0.05 (rates below 3.6 kHz). The cutoff is smoothed
@@ -336,9 +336,13 @@ public:
         int holdCount = 0; // i % hold without the integer division, which 32 bit ARM makes through a library call, once per sample
         // what processInternal () took from the parameters every sample is the same for the whole call (CPU review F7): clamped once here, the targets too
         const CallParams k = callParams();
-        const float fixedTargetCutoff = std::max (minCutoffHz (type_), std::min (params_.cutoff, srFloat * 0.49f));
+        const float minCut = effectiveMinCutoff (type_, params_);
+        const float fixedTargetCutoff = std::max (minCut, std::min (params_.cutoff, srFloat * 0.49f));
         const float fixedTargetRes = std::max (0.0f, std::min (params_.resonance, 1.0f));
         const float fixedTargetLog = targetLog (fixedTargetCutoff);
+        const bool rampCutoff = params_.cutoffRampFrom > 0.0f && !params_.jump;
+        const float rampStartLog = rampCutoff ? targetLog (std::max (minCut, std::min (params_.cutoffRampFrom, srFloat * 0.49f))) : fixedTargetLog;
+        const float rampInvN = rampCutoff ? (1.0f / static_cast<float> (numSamples)) : 0.0f;
         const float cutoffCoeff = cutoffSmoothingCoefficient (srFloat, smoothCoeff, params_.fastCutoff);
         const float snap = smoothSnap (cutoffCoeff);
         // g = tanM (pi cutoff / sr) of processInternal (): skipped for the 22 types that never read g, and redone only when cutoff changes (bit for bit).
@@ -353,7 +357,10 @@ public:
 
             // the cutoff moves as a pitch; its frequency is made where it is read: on the first sample of a hold (every sample without a hold) and on the last sample of the
             // call (the state the next call starts from)
-            smoothLogStep (smoothedLog_, targetLogHz, cutoffCoeff, snap);
+            if (rampCutoff)
+                smoothedLog_ = rampStartLog + (fixedTargetLog - rampStartLog) * (static_cast<float> (i + 1) * rampInvN);
+            else
+                smoothLogStep (smoothedLog_, targetLogHz, cutoffCoeff, snap);
             smoothedRes_ += smoothCoeff * (targetRes - smoothedRes_);
             if (hold <= 1 || holdCount == 0 || i == numSamples - 1)
                 smoothedCutoff_ = logToHz (smoothedLog_, targetLogHz, targetCutoff);
@@ -445,6 +452,8 @@ public:
     {
         FilterImpl* const f[2] = { &fa, &fb };
         const FilterType type = fa.type_;
+        if ((type == FilterType::EMSLadder || type == FilterType::MGLadder) && (fa.params_.classicImported || fb.params_.classicImported))
+            return false;
         const bool scream = type == FilterType::ScreamLP || type == FilterType::ScreamBP;
         const bool ladder = type == FilterType::EMSLadder || type == FilterType::MGLadder;
         const bool diffusor = type == FilterType::Diffusor;
@@ -475,7 +484,7 @@ public:
         for (int l = 0; l < 2; ++l)
         {
             const FilterParams& p = f[l]->params_;
-            targetCutoff[l] = std::max (minCutoffHz (f[l]->type_), std::min (p.cutoff, srFloat * 0.49f));
+            targetCutoff[l] = std::max (effectiveMinCutoff (f[l]->type_, p), std::min (p.cutoff, srFloat * 0.49f));
             targetRes[l] = std::max (0.0f, std::min (p.resonance, 1.0f));
             drive[l] = std::max (0.0f, std::min (p.drive, 1.0f));
             var[l] = std::max (0.0f, std::min (p.var, 1.0f));
@@ -500,6 +509,12 @@ public:
         const V vTargetRes = V::set (targetRes[0], targetRes[1]);
         const float targetLogHz[2] = { fa.targetLog (targetCutoff[0]), fb.targetLog (targetCutoff[1]) };
         float smoothedLog[2] = { fa.smoothedLog_, fb.smoothedLog_ };
+        const bool rampCutoff[2] = { fa.params_.cutoffRampFrom > 0.0f && !fa.params_.jump, fb.params_.cutoffRampFrom > 0.0f && !fb.params_.jump };
+        const float rampStartLog[2] = {
+            rampCutoff[0] ? fa.targetLog (std::max (effectiveMinCutoff (type, fa.params_), std::min (fa.params_.cutoffRampFrom, srFloat * 0.49f))) : targetLogHz[0],
+            rampCutoff[1] ? fb.targetLog (std::max (effectiveMinCutoff (type, fb.params_), std::min (fb.params_.cutoffRampFrom, srFloat * 0.49f))) : targetLogHz[1],
+        };
+        const float rampInvN = 1.0f / static_cast<float> (numSamples);
         const float cutoffCoeff = cutoffSmoothingCoefficient (srFloat, smoothCoeff, fa.params_.fastCutoff);
         const float snap = smoothSnap (cutoffCoeff);
         const V vSmooth = V::all (smoothCoeff);
@@ -607,8 +622,14 @@ public:
         for (int i = 0; i < numSamples; ++i)
         {
             // the cutoff smoother of processBlock (), lane by lane: the same calls, so the same bits
-            smoothLogStep (smoothedLog[0], targetLogHz[0], cutoffCoeff, snap);
-            smoothLogStep (smoothedLog[1], targetLogHz[1], cutoffCoeff, snap);
+            if (rampCutoff[0])
+                smoothedLog[0] = rampStartLog[0] + (targetLogHz[0] - rampStartLog[0]) * (static_cast<float> (i + 1) * rampInvN);
+            else
+                smoothLogStep (smoothedLog[0], targetLogHz[0], cutoffCoeff, snap);
+            if (rampCutoff[1])
+                smoothedLog[1] = rampStartLog[1] + (targetLogHz[1] - rampStartLog[1]) * (static_cast<float> (i + 1) * rampInvN);
+            else
+                smoothLogStep (smoothedLog[1], targetLogHz[1], cutoffCoeff, snap);
             smoothedRes = smoothedRes + vSmooth * (vTargetRes - smoothedRes);
             // the held cutoff and resonance are new only on the first sample of a hold (every sample without a hold): only there can the coefficients that follow
             // them change, so only there are the lanes' values compared with the last ones (the other samples would find them equal and skip the same work)
@@ -1018,10 +1039,15 @@ private:
         }
     }
 
+    static float effectiveMinCutoff (FilterType t, const FilterParams& p) noexcept
+    {
+        return (p.classicImported && t == FilterType::EMSLadder) ? kMGLow12MinCutoffHz : minCutoffHz (t);
+    }
+
     /** The parameters processInternal () uses besides cutoff and resonance, clamped as it clamped them every sample: the same for a whole call. */
     struct CallParams
     {
-        float drive, driveGain, var, blend, mix, oneMinusMix;
+        float drive, driveGain, var, blend, mix, oneMinusMix, emsDriveGain;
     };
     CallParams callParams() const noexcept
     {
@@ -1032,6 +1058,7 @@ private:
         k.blend = std::max (0.0f, std::min (params_.blend, 1.0f));
         k.mix = std::max (0.0f, std::min (params_.mix, 1.0f));
         k.oneMinusMix = 1.0f - k.mix;
+        k.emsDriveGain = std::max (0.0f, params_.classicDriveGain);
         return k;
     }
     /** One sample of the type; g = tanM (pi cutoff / sr) and the clamped parameters are given by the caller (computed once per cutoff and once per call). */
@@ -2060,6 +2087,17 @@ float FilterImpl::processInternal (float in, float cutoff, float res, float g, c
     }
     case FilterType::MGLadder:
     {
+        if (params_.classicImported)
+        {
+            // Serum LadderMg: -1.95 dB passband (0.79891), (1 + kFb) DC compensation across res = 0..1,
+            // and classicFilterDryDrive gain with linear saturation headroom up to +-4 (+12 dBFS).
+            const float kFb = 3.99f * res;
+            const float driveIn = 0.79891f * k.emsDriveGain * sanitize (in);
+            float y1 = 0.0f, y2 = 0.0f, y3 = 0.0f, y4 = 0.0f;
+            ladder_.process ((1.0f + kFb) * 0.25f * driveIn, g, res, 0.0f, 0.0f, y1, y2, y3, y4, true);
+            rawOut = 4.0f * y4;
+            break;
+        }
         // Moog transistor ladder with clean ZDF modeling
         float y1 = 0.0f, y2 = 0.0f, y3 = 0.0f, y4 = 0.0f;
         ladder_.process (drivenIn, g, res, 0.0f, drive, y1, y2, y3, y4);
@@ -2075,6 +2113,49 @@ float FilterImpl::processInternal (float in, float cutoff, float res, float g, c
     case FilterType::EMSLadder:
     {
         // EMS VCS3 diode matrix ladder
+        if (params_.classicImported)
+        {
+            static constexpr float kEmsPoles[4] = { 0.07016f, 1.04656f, 2.89665f, 4.74896f };
+            const float effCutoff = std::clamp (0.8085f * cutoff * std::pow (cutoff * (1.0f / 452.893f), 0.0124f), 2.0f, srFloat * 0.49f);
+            const float maxPoleHz = srFloat * 0.49f;
+            float G[4];
+            float S[4];
+            float P = 1.0f;
+            for (int st = 0; st < 4; ++st)
+            {
+                const float fc = std::min (effCutoff * kEmsPoles[st], maxPoleHz);
+                const float gst = tanM (kPi * fc / srFloat);
+                const float gstSafe = std::max (1.0e-5f, gst);
+                G[st] = gstSafe / (1.0f + gstSafe);
+                S[st] = sanitize (ladder_.s[st]) / (1.0f + gstSafe);
+                P *= G[st];
+            }
+            const float Z = G[3] * (G[2] * (G[1] * S[0] + S[1]) + S[2]) + S[3];
+            const float kFb = 35.9037f * res;
+            // +1.00 dB passband gain and classicFilterDryDrive gain for the source drive knob (0 .. 100).
+            const float dryDriveIn = 1.12202f * k.emsDriveGain * sanitize (in);
+            const float D = (1.0f + kFb) * dryDriveIn;
+            float u = D;
+            if (kFb > 0.0f)
+            {
+                float d0 = 0.0f, d1 = 0.0f;
+                const float sc0 = softClipAndSlope (0.125f * Z, d0);
+                u = (D - kFb * (8.0f * sc0)) / (1.0f + kFb * P * d0);
+                const float sc1 = softClipAndSlope (0.125f * (Z + P * u), d1);
+                const float err = u - (D - kFb * (8.0f * sc1));
+                u -= err / (1.0f + kFb * P * d1);
+            }
+            float y = u;
+            for (int st = 0; st < 4; ++st)
+            {
+                const float stPrev = sanitize (ladder_.s[st]);
+                const float v = G[st] * (y - stPrev);
+                y = v + stPrev;
+                ladder_.s[st] = sanitize (v + y);
+            }
+            rawOut = std::clamp (y, -4.0f, 4.0f);
+            break;
+        }
         float y1 = 0.0f, y2 = 0.0f, y3 = 0.0f, y4 = 0.0f;
         ladder_.process (drivenIn, g, res, 0.3f, drive + 0.2f, y1, y2, y3, y4);
         rawOut = y4;
