@@ -36,7 +36,8 @@ public:
     // ---- entry points (serum_import.cpp) ----
     void runPreset();
     void exportMidiClips();
-    void clipPlayer();   // the key clip player: the measured configuration (static clip of simultaneous notes, mono trigger) becomes clip.*
+    void clipPlayer();   // the key clip player: Static/Mono simultaneous notes become clip.*; other modes become content.clip
+    void arp();          // Arp0 + active ArpClip<id> -> content.arp
     void runFxFile();    // .SerumFX / .SerumFXRack
     void runShape();     // .XferShape
     void runStyle();     // .SerumStyle (GROUPA2, WP-07): a voice control configuration

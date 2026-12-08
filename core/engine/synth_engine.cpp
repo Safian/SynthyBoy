@@ -761,6 +761,7 @@ void SynthEngine::applyPresetBoundary() noexcept
     }
     noteCounter = 0;
     numClipHeld = numClipPlaying = 0;
+    resetSequencers();
     classicOpening = {};
     voiceCtlCounter = 0;
     lastNoteSemis = 60.0f;
@@ -1339,6 +1340,7 @@ void SynthEngine::silence() noexcept
     clearLatencyDelays();
     sustainPendingMask = 0;
     numPressed = 0;
+    resetSequencers();
 }
 
 void SynthEngine::clearLatencyDelays() noexcept
@@ -1390,6 +1392,7 @@ void SynthEngine::reset()
     sustainPendingMask = 0;
     noteCounter = 0;
     numClipHeld = numClipPlaying = 0;
+    resetSequencers();
     classicOpening = {};
     voiceCtlCounter = 0;
     spectralScratch->start.reset();
@@ -1933,6 +1936,576 @@ void SynthEngine::clipKeyOff (const Event& e) noexcept
         clipStart (clipHeld[numClipHeld - 1].on);
 }
 
+uint32_t SynthEngine::nextSeqRng() noexcept
+{
+    uint32_t x = seqRngState;
+    x ^= x << 13;
+    x ^= x >> 17;
+    x ^= x << 5;
+    seqRngState = x != 0 ? x : 0x9E3779B9u;
+    return seqRngState;
+}
+
+void SynthEngine::resetSequencers() noexcept
+{
+    numArpHeld = 0;
+    arpOrderCounter = 0;
+    arpChordLen = 0;
+    arpLastIdx = -1;
+    arpStepIdx = 0;
+    arpPatBeat = 0.0;
+    arpRunning = false;
+    numExtHeld = 0;
+    extStepIdx = 0;
+    extPendDir = 1;
+    extLastIdx = -1;
+    extStepRunning = false;
+    seqSampleClock = 0.0;
+    arpNextStepSample = 0.0;
+    extNextStepSample = 0.0;
+    seqRngState = 0x9E3779B9u;
+    for (auto& a : arpActiveNotes) a = {};
+    for (auto& a : extActiveNotes) a = {};
+    for (auto& p : extPending) p = {};
+}
+
+bool SynthEngine::arpActive() const noexcept
+{
+    return globals.lfoContent != nullptr && globals.lfoContent->arp.enabled;
+}
+
+bool SynthEngine::extClipActive() const noexcept
+{
+    return globals.lfoContent != nullptr && globals.lfoContent->clip.enabled;
+}
+
+void SynthEngine::arpStopAll() noexcept
+{
+    for (auto& an : arpActiveNotes)
+    {
+        if (! an.active) continue;
+        Event off;
+        off.type = Event::NoteOff;
+        off.channel = static_cast<int16_t> (an.channel);
+        off.key = static_cast<int16_t> (an.key);
+        off.noteId = an.noteId;
+        noteOff (off);
+        an.active = false;
+    }
+}
+
+void SynthEngine::arpBuildOrder (bool resetRandOnce) noexcept
+{
+    const synth::CompiledArp& a = globals.lfoContent->arp;
+    int baseKeys[64] = {};
+    float baseVel[64] = {};
+    const int nHeld = numArpHeld;
+    for (int i = 0; i < nHeld; ++i)
+    {
+        baseKeys[i] = arpHeld[i].key;
+        baseVel[i] = arpHeld[i].velocity;
+    }
+    if (a.mode != static_cast<int> (ContentArpMode::played))
+    {
+        for (int i = 0; i + 1 < nHeld; ++i)
+            for (int j = i + 1; j < nHeld; ++j)
+                if (baseKeys[j] < baseKeys[i])
+                {
+                    std::swap (baseKeys[i], baseKeys[j]);
+                    std::swap (baseVel[i], baseVel[j]);
+                }
+    }
+    arpChordLen = 0;
+    const int shifts = (a.mode == static_cast<int> (ContentArpMode::pattern)) ? 0 : std::clamp (a.transposeRange, 0, 8);
+    for (int s = 0; s <= shifts; ++s)
+    {
+        const int off = s * a.transposeShift + a.transpose;
+        for (int i = 0; i < nHeld && arpChordLen < 256; ++i)
+        {
+            arpChordNotes[arpChordLen] = std::clamp (baseKeys[i] + off, 0, 127);
+            arpChordVel[arpChordLen] = baseVel[i];
+            ++arpChordLen;
+        }
+    }
+    if (a.mode == static_cast<int> (ContentArpMode::down) && arpChordLen > 1)
+    {
+        std::reverse (arpChordNotes, arpChordNotes + arpChordLen);
+        std::reverse (arpChordVel, arpChordVel + arpChordLen);
+    }
+    if (resetRandOnce || arpChordLen <= 1)
+    {
+        for (int i = 0; i < arpChordLen; ++i) arpPerm[i] = i;
+        if (arpChordLen > 1 && (a.mode == static_cast<int> (ContentArpMode::randOnce) || a.mode == static_cast<int> (ContentArpMode::randDrift)))
+        {
+            for (int i = arpChordLen - 1; i > 0; --i)
+            {
+                const int j = static_cast<int> (nextSeqRng() % static_cast<uint32_t> (i + 1));
+                std::swap (arpPerm[i], arpPerm[j]);
+            }
+        }
+    }
+}
+
+void SynthEngine::arpTriggerStep() noexcept
+{
+    if (! arpActive() || numArpHeld <= 0 || arpChordLen <= 0) return;
+    const synth::CompiledArp& a = globals.lfoContent->arp;
+    const double sr = std::max (8000.0, globals.sampleRate);
+    const double bpm = std::max (20.0, globals.bpm);
+    const double stepSamples = std::max (16.0, a.beatSync ? (a.stepBeats * (60.0 / bpm) * sr) : (sr / std::max (0.1, a.freeHz)));
+    const double gateSamples = std::max (8.0, stepSamples * (static_cast<double> (a.gatePercent) * 0.01));
+
+    const auto emitNote = [&] (int key, float vel, double durSamples, int channel)
+    {
+        if (a.chancePercent < 100.0f)
+        {
+            const float r = static_cast<float> (nextSeqRng() & 0xFFFFFFu) * (100.0f / 16777216.0f);
+            if (r >= a.chancePercent) return;
+        }
+        const int clampedKey = std::clamp (key, 0, 127);
+        for (auto& slot : arpActiveNotes)
+        {
+            if (! slot.active)
+            {
+                Event on;
+                on.type = Event::NoteOn;
+                on.channel = static_cast<int16_t> (channel);
+                on.key = static_cast<int16_t> (clampedKey);
+                on.value = std::clamp (vel, 1.0f / 127.0f, 1.0f);
+                on.noteId = extNextNoteId++;
+                noteOn (on);
+                slot = { clampedKey, channel, clampedKey, on.noteId, seqSampleClock + durSamples, true, true };
+                break;
+            }
+        }
+    };
+
+    if (a.mode == static_cast<int> (ContentArpMode::pattern) && ! a.pattern.empty())
+    {
+        const double curBeat = arpPatBeat;
+        bool hasRegularAtBeat = false;
+        for (const auto& pn : a.pattern)
+            if (pn.beat >= curBeat - 1e-4 && pn.beat < curBeat + a.stepBeats - 1e-4 && pn.note != -26)
+                hasRegularAtBeat = true;
+        for (const auto& pn : a.pattern)
+        {
+            if (pn.beat < curBeat - 1e-4 || pn.beat >= curBeat + a.stepBeats - 1e-4)
+                continue;
+            if (pn.note == -26 && hasRegularAtBeat && ! a.stepChord)
+                continue;
+            const double lenScale = std::max (1.0, static_cast<double> (pn.length) / std::max (1e-4, a.stepBeats));
+            const double dur = gateSamples * lenScale;
+            if (a.stepChord || pn.note == -26)
+            {
+                const int semi = (pn.note == -26 ? 0 : pn.note) + a.transpose;
+                for (int i = 0; i < arpChordLen; ++i)
+                    emitNote (arpChordNotes[i] + semi, pn.velocity, dur, arpHeld[0].channel);
+            }
+            else if (pn.note < 0)
+            {
+                if (a.wrapPhantom)
+                    emitNote (a.wrapPhantomNote + a.transpose, pn.velocity, dur, arpHeld[0].channel);
+            }
+            else
+            {
+                const int N = arpChordLen;
+                const int idx = pn.note % N;
+                const int wraps = pn.note / N;
+                const int shift = a.wrapRange > 0 ? wraps * a.wrapTranspose : (wraps > 0 ? wraps * a.wrapTranspose : 0);
+                emitNote (arpChordNotes[idx] + shift + a.transpose, pn.velocity, dur, arpHeld[0].channel);
+            }
+        }
+        arpPatBeat += a.stepBeats;
+        if (arpPatBeat + 1e-4 >= std::max (a.stepBeats, a.regionEndBeats))
+            arpPatBeat = 0.0;
+        ++arpStepIdx;
+        return;
+    }
+
+    int idx = 0;
+    const int M = arpChordLen;
+    if (a.mode == static_cast<int> (ContentArpMode::upDown))
+    {
+        const int period = std::max (1, 2 * M - 2);
+        const int pos = arpStepIdx % period;
+        idx = pos < M ? pos : (2 * M - 2 - pos);
+    }
+    else if (a.mode == static_cast<int> (ContentArpMode::randNoDup))
+    {
+        if (M <= 1) idx = 0;
+        else if (arpLastIdx < 0 || arpLastIdx >= M) idx = static_cast<int> (nextSeqRng() % static_cast<uint32_t> (M));
+        else idx = (arpLastIdx + 1 + static_cast<int> (nextSeqRng() % static_cast<uint32_t> (M - 1))) % M;
+        arpLastIdx = idx;
+    }
+    else if (a.mode == static_cast<int> (ContentArpMode::randOnce))
+    {
+        idx = arpPerm[arpStepIdx % M];
+    }
+    else if (a.mode == static_cast<int> (ContentArpMode::randDrift))
+    {
+        if (M > 1 && arpStepIdx > 0 && (arpStepIdx % M) == 0)
+        {
+            const int s = static_cast<int> (nextSeqRng() % static_cast<uint32_t> (M - 1));
+            std::swap (arpPerm[s], arpPerm[s + 1]);
+        }
+        idx = arpPerm[arpStepIdx % M];
+    }
+    else
+    {
+        idx = arpStepIdx % M;
+    }
+    emitNote (arpChordNotes[idx], arpChordVel[idx], gateSamples, arpHeld[0].channel);
+    ++arpStepIdx;
+}
+
+void SynthEngine::arpKeyOn (const Event& e) noexcept
+{
+    const synth::CompiledArp& a = globals.lfoContent->arp;
+    if (e.key < a.keyZoneMin || e.key > a.keyZoneMax)
+    {
+        noteOn (e);
+        return;
+    }
+    int out = 0;
+    for (int i = 0; i < numArpHeld; ++i)
+        if (! (arpHeld[i].key == e.key && arpHeld[i].channel == e.channel))
+            arpHeld[out++] = arpHeld[i];
+    numArpHeld = out;
+    if (numArpHeld < 64)
+        arpHeld[numArpHeld++] = { e.key, e.channel, e.value, ++arpOrderCounter };
+    const bool firstKey = (numArpHeld == 1 && ! arpRunning);
+    const bool atZero = (! arpRunning || arpStepIdx == 0);
+    arpBuildOrder (atZero);
+    if (firstKey)
+    {
+        arpStepIdx = 0;
+        arpLastIdx = -1;
+        arpPatBeat = 0.0;
+        arpRunning = true;
+        arpNextStepSample = seqSampleClock;
+    }
+}
+
+void SynthEngine::arpKeyOff (const Event& e) noexcept
+{
+    const synth::CompiledArp* a = globals.lfoContent != nullptr ? &globals.lfoContent->arp : nullptr;
+    if (a != nullptr && a->enabled && (e.key < a->keyZoneMin || e.key > a->keyZoneMax))
+    {
+        noteOff (e);
+        return;
+    }
+    int found = -1;
+    for (int i = 0; i < numArpHeld; ++i)
+        if (arpHeld[i].key == e.key && arpHeld[i].channel == e.channel)
+            found = i;
+    if (found < 0)
+    {
+        noteOff (e);
+        return;
+    }
+    for (int i = found; i + 1 < numArpHeld; ++i)
+        arpHeld[i] = arpHeld[i + 1];
+    --numArpHeld;
+    if (numArpHeld == 0)
+    {
+        arpRunning = false;
+        arpChordLen = 0;
+        arpStopAll();
+    }
+    else if (a != nullptr && a->enabled)
+    {
+        arpBuildOrder (false);
+    }
+}
+
+void SynthEngine::extClipStopAll (int filterKey, int filterChannel) noexcept
+{
+    for (auto& an : extActiveNotes)
+    {
+        if (! an.active) continue;
+        if (filterKey >= 0 && (an.sourceKey != filterKey || an.channel != filterChannel)) continue;
+        if (! an.gated && filterKey >= 0) continue; // OneShot plays out note durations on key release
+        Event off;
+        off.type = Event::NoteOff;
+        off.channel = static_cast<int16_t> (an.channel);
+        off.key = static_cast<int16_t> (an.key);
+        off.noteId = an.noteId;
+        noteOff (off);
+        an.active = false;
+    }
+    for (auto& pn : extPending)
+        if (pn.active && (filterKey < 0 || (pn.gated && pn.sourceKey == filterKey && pn.channel == filterChannel)))
+            pn.active = false;
+}
+
+void SynthEngine::extClipTriggerForKey (const Event& e) noexcept
+{
+    if (! extClipActive()) return;
+    const synth::CompiledClip& cl = globals.lfoContent->clip;
+    if (cl.notes.empty()) return;
+    const double sr = std::max (8000.0, globals.sampleRate);
+    const double bpm = std::max (20.0, globals.bpm);
+    const double secPerBeat = 60.0 / bpm;
+    const int shift = (e.key - cl.root) + cl.transpose;
+    const bool poly = (cl.spanMode == static_cast<int> (ContentClipSpan::poly));
+    const bool isOffset = (cl.spanMode == static_cast<int> (ContentClipSpan::offset));
+    const bool stepped = (cl.playbackMode == static_cast<int> (ContentClipPlayback::pendulum)
+                       || cl.playbackMode == static_cast<int> (ContentClipPlayback::random)
+                       || cl.playbackMode == static_cast<int> (ContentClipPlayback::loop));
+    if (! poly && ! isOffset && cl.noteGate)
+        extClipStopAll();
+
+    const auto startClipNote = [&] (const ContentClipNote& cn, int pitchOverride, double durSamples)
+    {
+        const int key = std::clamp (pitchOverride, 0, 127);
+        for (auto& slot : extActiveNotes)
+        {
+            if (! slot.active)
+            {
+                Event on;
+                on.type = Event::NoteOn;
+                on.channel = e.channel;
+                on.key = static_cast<int16_t> (key);
+                on.value = std::clamp (cn.velocity, 1.0f / 127.0f, 1.0f);
+                on.noteId = extNextNoteId++;
+                noteOn (on);
+                slot = { key, e.channel, e.key, on.noteId, seqSampleClock + durSamples, cl.noteGate, true };
+                break;
+            }
+        }
+    };
+
+    if (stepped)
+    {
+        extStepOwner = e;
+        extStepIdx = 0;
+        extPendDir = 1;
+        extLastIdx = -1;
+        extStepRunning = true;
+        const double stepSamples = std::max (16.0, cl.beatSync ? (cl.stepBeats * secPerBeat * sr) : (sr / std::max (0.1, cl.freeHz)));
+        const ContentClipNote& cn = cl.notes[0];
+        startClipNote (cn, cn.note + shift, std::max (16.0, stepSamples * 0.9));
+        extNextStepSample = seqSampleClock + stepSamples;
+        return;
+    }
+
+    if (isOffset)
+    {
+        const int N = static_cast<int> (cl.notes.size());
+        const int idx = ((e.key - cl.root) % N + N) % N;
+        const ContentClipNote& cn = cl.notes[static_cast<size_t> (idx)];
+        const double dur = std::max (16.0, static_cast<double> (cn.length) * secPerBeat * sr);
+        startClipNote (cn, cn.note, dur);
+        return;
+    }
+
+    // Static or OneShot (Mono or Poly): schedule all notes by beat offset
+    for (const auto& cn : cl.notes)
+    {
+        const double onOff = static_cast<double> (cn.beat) * secPerBeat * sr;
+        const double dur = std::max (16.0, static_cast<double> (cn.length) * secPerBeat * sr);
+        if (onOff <= 1.0)
+        {
+            startClipNote (cn, cn.note + shift, dur);
+        }
+        else
+        {
+            for (auto& pn : extPending)
+            {
+                if (! pn.active)
+                {
+                    pn = { std::clamp (cn.note + shift, 0, 127), e.channel, e.key, cn.velocity, seqSampleClock + onOff, dur, cl.noteGate, true };
+                    break;
+                }
+            }
+        }
+    }
+}
+
+void SynthEngine::extClipKeyOn (const Event& e) noexcept
+{
+    int out = 0;
+    for (int i = 0; i < numExtHeld; ++i)
+        if (! (extHeld[i].key == e.key && extHeld[i].channel == e.channel))
+            extHeld[out++] = extHeld[i];
+    numExtHeld = out;
+    if (numExtHeld < 64)
+        extHeld[numExtHeld++] = { e.key, e.channel, e.value, ++arpOrderCounter };
+    extClipTriggerForKey (e);
+}
+
+void SynthEngine::extClipKeyOff (const Event& e) noexcept
+{
+    int found = -1;
+    for (int i = 0; i < numExtHeld; ++i)
+        if (extHeld[i].key == e.key && extHeld[i].channel == e.channel)
+            found = i;
+    if (found < 0)
+    {
+        if (! extClipActive() && numExtHeld == 0)
+            extClipStopAll();
+        return;
+    }
+    const bool top = found == numExtHeld - 1;
+    for (int i = found; i + 1 < numExtHeld; ++i)
+        extHeld[i] = extHeld[i + 1];
+    --numExtHeld;
+    const synth::CompiledClip* cl = globals.lfoContent != nullptr ? &globals.lfoContent->clip : nullptr;
+    const bool poly = cl != nullptr && cl->spanMode == static_cast<int> (ContentClipSpan::poly);
+    if (poly)
+    {
+        extClipStopAll (e.key, e.channel);
+        return;
+    }
+    if (! top) return;
+    extStepRunning = false;
+    extClipStopAll (e.key, e.channel);
+    if (numExtHeld > 0 && extClipActive())
+    {
+        Event back;
+        back.type = Event::NoteOn;
+        back.key = static_cast<int16_t> (extHeld[numExtHeld - 1].key);
+        back.channel = static_cast<int16_t> (extHeld[numExtHeld - 1].channel);
+        back.value = extHeld[numExtHeld - 1].velocity;
+        extClipTriggerForKey (back);
+    }
+}
+
+int SynthEngine::nextSequencerFrames (int pos, int maxFrames) const noexcept
+{
+    double minSample = 1e30;
+    if (arpRunning && numArpHeld > 0 && arpNextStepSample > seqSampleClock)
+        minSample = std::min (minSample, arpNextStepSample);
+    for (const auto& an : arpActiveNotes)
+        if (an.active && an.gated && an.offSample > seqSampleClock)
+            minSample = std::min (minSample, an.offSample);
+    if (extStepRunning && numExtHeld > 0 && extNextStepSample > seqSampleClock)
+        minSample = std::min (minSample, extNextStepSample);
+    for (const auto& an : extActiveNotes)
+        if (an.active && (! an.gated || extStepRunning) && an.offSample > seqSampleClock)
+            minSample = std::min (minSample, an.offSample);
+    for (const auto& pn : extPending)
+        if (pn.active && pn.onSample > seqSampleClock)
+            minSample = std::min (minSample, pn.onSample);
+    if (minSample >= 1e29)
+        return maxFrames;
+    const int delta = std::max (1, static_cast<int> (std::ceil (minSample - seqSampleClock)));
+    return std::min (maxFrames, pos + delta);
+}
+
+void SynthEngine::advanceSequencers (int frames) noexcept
+{
+    seqSampleClock += static_cast<double> (frames);
+    for (auto& an : arpActiveNotes)
+    {
+        if (an.active && an.gated && an.offSample <= seqSampleClock + 1e-6)
+        {
+            Event off;
+            off.type = Event::NoteOff;
+            off.channel = static_cast<int16_t> (an.channel);
+            off.key = static_cast<int16_t> (an.key);
+            off.noteId = an.noteId;
+            noteOff (off);
+            an.active = false;
+        }
+    }
+    if (arpRunning && numArpHeld > 0 && arpActive())
+    {
+        const synth::CompiledArp& a = globals.lfoContent->arp;
+        const double sr = std::max (8000.0, globals.sampleRate);
+        const double bpm = std::max (20.0, globals.bpm);
+        const double stepSamples = std::max (16.0, a.beatSync ? (a.stepBeats * (60.0 / bpm) * sr) : (sr / std::max (0.1, a.freeHz)));
+        int guard = 0;
+        while (arpRunning && numArpHeld > 0 && arpNextStepSample <= seqSampleClock + 1e-6 && guard++ < 16)
+        {
+            arpTriggerStep();
+            arpNextStepSample += stepSamples;
+        }
+    }
+    for (auto& an : extActiveNotes)
+    {
+        if (an.active && (! an.gated || extStepRunning) && an.offSample <= seqSampleClock + 1e-6)
+        {
+            Event off;
+            off.type = Event::NoteOff;
+            off.channel = static_cast<int16_t> (an.channel);
+            off.key = static_cast<int16_t> (an.key);
+            off.noteId = an.noteId;
+            noteOff (off);
+            an.active = false;
+        }
+    }
+    for (auto& pn : extPending)
+    {
+        if (pn.active && pn.onSample <= seqSampleClock + 1e-6)
+        {
+            pn.active = false;
+            for (auto& slot : extActiveNotes)
+            {
+                if (! slot.active)
+                {
+                    Event on;
+                    on.type = Event::NoteOn;
+                    on.channel = static_cast<int16_t> (pn.channel);
+                    on.key = static_cast<int16_t> (pn.note);
+                    on.value = std::clamp (pn.velocity, 1.0f / 127.0f, 1.0f);
+                    on.noteId = extNextNoteId++;
+                    noteOn (on);
+                    slot = { pn.note, pn.channel, pn.sourceKey, on.noteId, seqSampleClock + pn.durSamples, pn.gated, true };
+                    break;
+                }
+            }
+        }
+    }
+    if (extStepRunning && numExtHeld > 0 && extClipActive())
+    {
+        const synth::CompiledClip& cl = globals.lfoContent->clip;
+        if (! cl.notes.empty())
+        {
+            const double sr = std::max (8000.0, globals.sampleRate);
+            const double bpm = std::max (20.0, globals.bpm);
+            const double stepSamples = std::max (16.0, cl.beatSync ? (cl.stepBeats * (60.0 / bpm) * sr) : (sr / std::max (0.1, cl.freeHz)));
+            const int N = static_cast<int> (cl.notes.size());
+            int guard = 0;
+            while (extStepRunning && numExtHeld > 0 && extNextStepSample <= seqSampleClock + 1e-6 && guard++ < 16)
+            {
+                if (cl.playbackMode == static_cast<int> (ContentClipPlayback::pendulum) && N > 1)
+                {
+                    if (extStepIdx == N - 1 && extPendDir > 0) extPendDir = -1;
+                    else if (extStepIdx == 0 && extPendDir < 0) extPendDir = 1;
+                    else extStepIdx += extPendDir;
+                }
+                else if (cl.playbackMode == static_cast<int> (ContentClipPlayback::random))
+                {
+                    extStepIdx = N <= 1 ? 0 : static_cast<int> (nextSeqRng() % static_cast<uint32_t> (N));
+                }
+                else
+                {
+                    extStepIdx = (extStepIdx + 1) % N;
+                }
+                const ContentClipNote& cn = cl.notes[static_cast<size_t> (extStepIdx)];
+                const int key = std::clamp (cn.note + (extStepOwner.key - cl.root) + cl.transpose, 0, 127);
+                for (auto& slot : extActiveNotes)
+                {
+                    if (! slot.active)
+                    {
+                        Event on;
+                        on.type = Event::NoteOn;
+                        on.channel = extStepOwner.channel;
+                        on.key = static_cast<int16_t> (key);
+                        on.value = std::clamp (cn.velocity, 1.0f / 127.0f, 1.0f);
+                        on.noteId = extNextNoteId++;
+                        noteOn (on);
+                        slot = { key, extStepOwner.channel, extStepOwner.key, on.noteId, seqSampleClock + stepSamples * 0.9, cl.noteGate, true };
+                        break;
+                    }
+                }
+                extNextStepSample += stepSamples;
+            }
+        }
+    }
+}
+
 void SynthEngine::noteOff (const Event& e) noexcept
 {
     const int channel = std::clamp<int> (e.channel, 0, numChannels - 1);
@@ -2051,13 +2624,21 @@ void SynthEngine::handleEvent (const Event& e) noexcept
     switch (e.type)
     {
         case Event::NoteOn:
-            if (clipActive())
+            if (arpActive())
+                arpKeyOn (e);
+            else if (extClipActive())
+                extClipKeyOn (e);
+            else if (clipActive())
                 clipKeyOn (e);
             else
                 noteOn (e);
             break;
         case Event::NoteOff:
-            if (clipActive() || numClipHeld > 0 || numClipPlaying > 0)
+            if (arpActive() || numArpHeld > 0)
+                arpKeyOff (e);
+            else if (extClipActive() || numExtHeld > 0)
+                extClipKeyOff (e);
+            else if (clipActive() || numClipHeld > 0 || numClipPlaying > 0)
                 clipKeyOff (e);
             else
                 noteOff (e);
@@ -2101,6 +2682,7 @@ void SynthEngine::handleEvent (const Event& e) noexcept
                 sustainPendingMask = 0;
                 numPressed = 0;
                 numClipHeld = numClipPlaying = 0;
+                resetSequencers();
             }
             else
             {
@@ -2801,7 +3383,10 @@ void SynthEngine::process (const Event* events, int numEvents, float* left, floa
             }
             if (ei < numEvents)
                 end = std::min (end, std::max (events[ei].frame, pos + 1));
+            end = nextSequencerFrames (pos, end);
         }
+        if (arpRunning && numArpHeld > 0 && arpNextStepSample <= seqSampleClock + 1e-6)
+            advanceSequencers (0);
         const int n = end - pos;
         auto updateVcg = [&] (int soundingBefore, int stepSamples)
         {
@@ -3225,6 +3810,7 @@ void SynthEngine::process (const Event* events, int numEvents, float* left, floa
                 left[pos + i] = 0.5f * (left[pos + i] + monoRight[i]);
         controlPos = (controlPos + n) % kControlPeriod;
         tableSwitchHold = std::max (0, tableSwitchHold - n);
+        advanceSequencers (n);
         if (controlPos == 0 && tableSwitchHold == 0)
             contentHold[contentHeldSlot ^ 1].store (nullptr, std::memory_order_release);   // no crossfade reads the set of before any more
         pos = end;
@@ -3234,6 +3820,8 @@ void SynthEngine::process (const Event* events, int numEvents, float* left, floa
     lastOutputPeak = std::max (masterBlockPeakL, masterBlockPeakR);
     while (ei < numEvents)
         handleEvent (events[ei++]);
+    if (arpRunning && numArpHeld > 0 && arpNextStepSample <= seqSampleClock + 1e-6)
+        advanceSequencers (0);
 
     killExcess(); // the overflow of the Kill mode is resolved before the count is reported
     int count = 0;

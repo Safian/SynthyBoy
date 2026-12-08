@@ -253,6 +253,8 @@ struct SerumImportResult
     ContentTuning tuning;
     std::vector<std::pair<int, std::string>> midiMap; // the MIDI CC map of a preset (`midiMap`) or of a .SerumMIDIMap file: (CC, our parameter key), ascending by CC (GROUPA2 WP-02)
     std::vector<SerumMidiClip> midiClips;
+    ContentArp arp;
+    ContentClip clip;
     LfoShapeFile shape;                        // kind shape: the one shape / curve of the file
     SerumImportReport report;
     std::string macroNames[8];

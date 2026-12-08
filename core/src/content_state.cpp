@@ -163,7 +163,20 @@ bool operator== (const StateContent& a, const StateContent& b) noexcept
         && sameVector (a.modCurves, b.modCurves, [] (const ContentModCurve& x, const ContentModCurve& y)
                        { return x.slot == y.slot && x.auxPoints == y.auxPoints
                              && sameVector (x.points, y.points, [] (const ContentPoint& p, const ContentPoint& q) { return p == q; }); })
-        && std::equal (std::begin (a.macroNames), std::end (a.macroNames), std::begin (b.macroNames));
+        && std::equal (std::begin (a.macroNames), std::end (a.macroNames), std::begin (b.macroNames))
+        && a.arp.enabled == b.arp.enabled && a.arp.mode == b.arp.mode && a.arp.beatSync == b.arp.beatSync && a.arp.dotted == b.arp.dotted
+        && a.arp.rate == b.arp.rate && a.arp.gatePercent == b.arp.gatePercent && a.arp.transposeRange == b.arp.transposeRange
+        && a.arp.transposeShift == b.arp.transposeShift && a.arp.transpose == b.arp.transpose && a.arp.keyZoneMin == b.arp.keyZoneMin
+        && a.arp.keyZoneMax == b.arp.keyZoneMax && a.arp.chancePercent == b.arp.chancePercent && a.arp.wrapRange == b.arp.wrapRange
+        && a.arp.wrapTranspose == b.arp.wrapTranspose && a.arp.wrapPhantom == b.arp.wrapPhantom && a.arp.wrapPhantomNote == b.arp.wrapPhantomNote
+        && a.arp.stepChord == b.arp.stepChord && a.arp.regionEndBeats == b.arp.regionEndBeats
+        && sameVector (a.arp.pattern, b.arp.pattern, [] (const ContentClipNote& x, const ContentClipNote& y)
+                       { return x.beat == y.beat && x.length == y.length && x.velocity == y.velocity && x.note == y.note; })
+        && a.clip.enabled == b.clip.enabled && a.clip.playbackMode == b.clip.playbackMode && a.clip.spanMode == b.clip.spanMode
+        && a.clip.root == b.clip.root && a.clip.transpose == b.clip.transpose && a.clip.beatSync == b.clip.beatSync
+        && a.clip.rate == b.clip.rate && a.clip.noteGate == b.clip.noteGate && a.clip.regionEndBeats == b.clip.regionEndBeats
+        && sameVector (a.clip.notes, b.clip.notes, [] (const ContentClipNote& x, const ContentClipNote& y)
+                       { return x.beat == y.beat && x.length == y.length && x.velocity == y.velocity && x.note == y.note; });
 }
 
 bool validateContent (const StateContent& c) noexcept
@@ -293,6 +306,37 @@ bool validateContent (const StateContent& c) noexcept
             || (mc.points.empty() && mc.auxPoints.empty()) || ! pointsOk (mc.points, kMaxModCurvePoints, false, false)
             || ! pointsOk (mc.auxPoints, kMaxModCurvePoints, false, false))
             return false;
+
+    const auto clipNotesOk = [] (const std::vector<ContentClipNote>& notes, int maxCount, int minNote, int maxNote) noexcept
+    {
+        if (notes.size() > static_cast<size_t> (maxCount))
+            return false;
+        for (const auto& n : notes)
+            if (! inRange (n.beat, 0.0, 1024.0) || ! inRange (n.length, 1e-4, 1024.0)
+                || ! inRange (n.velocity, 0.0, 1.0) || n.note < minNote || n.note > maxNote)
+                return false;
+        return true;
+    };
+    const auto& a = c.arp;
+    if (a.mode < 0 || a.mode > static_cast<int> (ContentArpMode::pattern)
+        || ! inRange (a.rate, 0.0, 1.0) || ! inRange (a.gatePercent, 0.0, 400.0)
+        || a.transposeRange < 0 || a.transposeRange > 8 || a.transposeShift < -48 || a.transposeShift > 48
+        || a.transpose < -48 || a.transpose > 48 || a.keyZoneMin < 0 || a.keyZoneMin > 127
+        || a.keyZoneMax < 0 || a.keyZoneMax > 127 || a.keyZoneMin > a.keyZoneMax
+        || ! inRange (a.chancePercent, 0.0, 100.0) || a.wrapRange < 0 || a.wrapRange > 48
+        || a.wrapTranspose < -48 || a.wrapTranspose > 48 || a.wrapPhantomNote < 0 || a.wrapPhantomNote > 127
+        || ! inRange (a.regionEndBeats, 0.0, 1024.0)
+        || ! clipNotesOk (a.pattern, kMaxArpPatternNotes, -128, 127))
+        return false;
+
+    const auto& cl = c.clip;
+    if (cl.playbackMode < 0 || cl.playbackMode > static_cast<int> (ContentClipPlayback::loop)
+        || cl.spanMode < 0 || cl.spanMode > static_cast<int> (ContentClipSpan::offset)
+        || cl.root < 0 || cl.root > 127 || cl.transpose < -48 || cl.transpose > 48
+        || ! inRange (cl.rate, 0.0, 1.0) || ! inRange (cl.regionEndBeats, 0.0, 1024.0)
+        || ! clipNotesOk (cl.notes, kMaxClipContentNotes, 0, 127))
+        return false;
+
     return true;
 }
 

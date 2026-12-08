@@ -583,6 +583,25 @@ private:
         });
     }
 
+    bool readClipNotes (std::vector<ContentClipNote>& notes, size_t maxCount, int depth)
+    {
+        return readArray (depth, maxCount, [&] (size_t, int d)
+        {
+            notes.emplace_back();
+            auto& n = notes.back();
+            return readObject (d, [&] (const char* k, int vd, bool& h)
+            {
+                h = true;
+                if (std::strcmp (k, "beat") == 0) return readFloat (n.beat, vd);
+                if (std::strcmp (k, "length") == 0) return readFloat (n.length, vd);
+                if (std::strcmp (k, "velocity") == 0) return readFloat (n.velocity, vd);
+                if (std::strcmp (k, "note") == 0) return readInt (n.note, vd);
+                h = false;
+                return true;
+            });
+        });
+    }
+
     bool readContent (StateContent& c)
     {
         return readObject (1, [&] (const char* key, int d, bool& handled)
@@ -780,6 +799,51 @@ private:
                 });
             if (std::strcmp (key, "macro_names") == 0)
                 return readMacroNames (c, d);
+            if (std::strcmp (key, "arp") == 0)
+                return readObject (d, [&] (const char* k, int vd, bool& h)
+                {
+                    h = true;
+                    auto& a = c.arp;
+                    if (std::strcmp (k, "enabled") == 0) return readBool (a.enabled, vd);
+                    if (std::strcmp (k, "mode") == 0) return readInt (a.mode, vd);
+                    if (std::strcmp (k, "beat_sync") == 0) return readBool (a.beatSync, vd);
+                    if (std::strcmp (k, "dotted") == 0) return readBool (a.dotted, vd);
+                    if (std::strcmp (k, "rate") == 0) return readFloat (a.rate, vd);
+                    if (std::strcmp (k, "gate_pct") == 0) return readFloat (a.gatePercent, vd);
+                    if (std::strcmp (k, "transpose_range") == 0) return readInt (a.transposeRange, vd);
+                    if (std::strcmp (k, "transpose_shift") == 0) return readInt (a.transposeShift, vd);
+                    if (std::strcmp (k, "transpose") == 0) return readInt (a.transpose, vd);
+                    if (std::strcmp (k, "key_zone_min") == 0) return readInt (a.keyZoneMin, vd);
+                    if (std::strcmp (k, "key_zone_max") == 0) return readInt (a.keyZoneMax, vd);
+                    if (std::strcmp (k, "chance_pct") == 0) return readFloat (a.chancePercent, vd);
+                    if (std::strcmp (k, "wrap_range") == 0) return readInt (a.wrapRange, vd);
+                    if (std::strcmp (k, "wrap_transpose") == 0) return readInt (a.wrapTranspose, vd);
+                    if (std::strcmp (k, "wrap_phantom") == 0) return readBool (a.wrapPhantom, vd);
+                    if (std::strcmp (k, "wrap_phantom_note") == 0) return readInt (a.wrapPhantomNote, vd);
+                    if (std::strcmp (k, "step_chord") == 0) return readBool (a.stepChord, vd);
+                    if (std::strcmp (k, "region_end_beats") == 0) return readFloat (a.regionEndBeats, vd);
+                    if (std::strcmp (k, "notes") == 0) return readClipNotes (a.pattern, static_cast<size_t> (kMaxArpPatternNotes), vd);
+                    h = false;
+                    return true;
+                });
+            if (std::strcmp (key, "clip") == 0)
+                return readObject (d, [&] (const char* k, int vd, bool& h)
+                {
+                    h = true;
+                    auto& cl = c.clip;
+                    if (std::strcmp (k, "enabled") == 0) return readBool (cl.enabled, vd);
+                    if (std::strcmp (k, "playback_mode") == 0) return readInt (cl.playbackMode, vd);
+                    if (std::strcmp (k, "span_mode") == 0) return readInt (cl.spanMode, vd);
+                    if (std::strcmp (k, "root") == 0) return readInt (cl.root, vd);
+                    if (std::strcmp (k, "transpose") == 0) return readInt (cl.transpose, vd);
+                    if (std::strcmp (k, "beat_sync") == 0) return readBool (cl.beatSync, vd);
+                    if (std::strcmp (k, "rate") == 0) return readFloat (cl.rate, vd);
+                    if (std::strcmp (k, "note_gate") == 0) return readBool (cl.noteGate, vd);
+                    if (std::strcmp (k, "region_end_beats") == 0) return readFloat (cl.regionEndBeats, vd);
+                    if (std::strcmp (k, "notes") == 0) return readClipNotes (cl.notes, static_cast<size_t> (kMaxClipContentNotes), vd);
+                    h = false;
+                    return true;
+                });
             handled = false;
             return true;
         });
@@ -1338,6 +1402,64 @@ void putContent (std::string& s, const StateContent& c)
             putJsonString (s, sanitizeMacroName (c.macroNames[i], i));
         }
         s += ']';
+    }
+    const auto putClipNotes = [&] (const std::vector<ContentClipNote>& notes)
+    {
+        s += '[';
+        for (size_t i = 0; i < notes.size(); ++i)
+        {
+            const auto& n = notes[i];
+            s += i > 0 ? ",{" : "{";
+            putKey (s, "beat"); putJsonFloat (s, n.beat); s += ',';
+            putKey (s, "length"); putJsonFloat (s, n.length); s += ',';
+            putKey (s, "velocity"); putJsonFloat (s, n.velocity); s += ',';
+            putKey (s, "note"); putJsonInt (s, n.note);
+            s += '}';
+        }
+        s += ']';
+    };
+    if (c.arp.enabled || ! c.arp.pattern.empty())
+    {
+        section ("arp");
+        const auto& a = c.arp;
+        s += '{';
+        putKey (s, "enabled"); s += a.enabled ? "true" : "false"; s += ',';
+        putKey (s, "mode"); putJsonInt (s, a.mode); s += ',';
+        putKey (s, "beat_sync"); s += a.beatSync ? "true" : "false"; s += ',';
+        if (a.dotted) { s += "\"dotted\":true,"; }
+        putKey (s, "rate"); putJsonFloat (s, a.rate); s += ',';
+        putKey (s, "gate_pct"); putJsonFloat (s, a.gatePercent); s += ',';
+        putKey (s, "transpose_range"); putJsonInt (s, a.transposeRange); s += ',';
+        putKey (s, "transpose_shift"); putJsonInt (s, a.transposeShift); s += ',';
+        if (a.transpose != 0) { putKey (s, "transpose"); putJsonInt (s, a.transpose); s += ','; }
+        putKey (s, "key_zone_min"); putJsonInt (s, a.keyZoneMin); s += ',';
+        putKey (s, "key_zone_max"); putJsonInt (s, a.keyZoneMax); s += ',';
+        if (a.chancePercent != 100.0f) { putKey (s, "chance_pct"); putJsonFloat (s, a.chancePercent); s += ','; }
+        if (a.wrapRange != 0) { putKey (s, "wrap_range"); putJsonInt (s, a.wrapRange); s += ','; }
+        if (a.wrapTranspose != 12) { putKey (s, "wrap_transpose"); putJsonInt (s, a.wrapTranspose); s += ','; }
+        if (a.wrapPhantom) { s += "\"wrap_phantom\":true,"; }
+        if (a.wrapPhantomNote != 60) { putKey (s, "wrap_phantom_note"); putJsonInt (s, a.wrapPhantomNote); s += ','; }
+        if (a.stepChord) { s += "\"step_chord\":true,"; }
+        if (a.regionEndBeats > 0.0f) { putKey (s, "region_end_beats"); putJsonFloat (s, a.regionEndBeats); s += ','; }
+        putKey (s, "notes"); putClipNotes (a.pattern);
+        s += '}';
+    }
+    if (c.clip.enabled || ! c.clip.notes.empty())
+    {
+        section ("clip");
+        const auto& cl = c.clip;
+        s += '{';
+        putKey (s, "enabled"); s += cl.enabled ? "true" : "false"; s += ',';
+        putKey (s, "playback_mode"); putJsonInt (s, cl.playbackMode); s += ',';
+        putKey (s, "span_mode"); putJsonInt (s, cl.spanMode); s += ',';
+        putKey (s, "root"); putJsonInt (s, cl.root); s += ',';
+        if (cl.transpose != 0) { putKey (s, "transpose"); putJsonInt (s, cl.transpose); s += ','; }
+        putKey (s, "beat_sync"); s += cl.beatSync ? "true" : "false"; s += ',';
+        putKey (s, "rate"); putJsonFloat (s, cl.rate); s += ',';
+        putKey (s, "note_gate"); s += cl.noteGate ? "true" : "false"; s += ',';
+        if (cl.regionEndBeats > 0.0f) { putKey (s, "region_end_beats"); putJsonFloat (s, cl.regionEndBeats); s += ','; }
+        putKey (s, "notes"); putClipNotes (cl.notes);
+        s += '}';
     }
     s += '}';
 }

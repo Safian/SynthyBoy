@@ -2444,3 +2444,67 @@ TEST (serum_lfo_smooth_time_follows_the_fitted_knots_and_the_direction_is_ignore
         CHECK (entryWith (r, "lfo_direction_has_no_effect_in_the_source") >= 0);
     }
 }
+
+TEST (serum_arp0_imports_modes_rates_and_pattern)
+{
+    const struct { const char* name; ContentArpMode mode; } modes[] = {
+        { "Up", ContentArpMode::up }, { "Down", ContentArpMode::down }, { "UpDown", ContentArpMode::upDown },
+        { "Played", ContentArpMode::played }, { "RandNoDup", ContentArpMode::randNoDup },
+        { "RandOnce", ContentArpMode::randOnce }, { "RandDrift", ContentArpMode::randDrift }, { "Pattern", ContentArpMode::pattern }
+    };
+    for (const auto& m : modes)
+    {
+        Preset p;
+        p.set ("Arp0", map ({ { "plainParams", plain ({ { "kParamEnabled", 1 }, { "kParamActiveClipID", 1 }, { "kParamKeyZoneMin", 36 }, { "kParamKeyZoneMax", 84 } }) } }));
+        Map ac { { "plainParams", map (withText ({ { "kParamRate", 0.5 }, { "kParamDotted", 1 }, { "kParamGate", 50.0 },
+                                                  { "kParamTransposeRange", 1 }, { "kParamTransposeShift", 12 }, { "kParamWrapRange", 12 }, { "kParamWrapTranspose", 1 } },
+                                                { { "kParamShape", m.name }, { "kParamRangeWrapMode", "Phantom" }, { "kParamStepAction", "Chord" } })) },
+                 { "clip", map ({ { "regionEndBeats", num (2.0) },
+                                  { "notes", arr ({ map ({ { "timeStamp", num (0.0) }, { "length", num (0.25) }, { "noteNum", num (12) }, { "channel", num (0) }, { "attributes", nums ({ 0.8 }) } }),
+                                                    map ({ { "timeStamp", num (0.25) }, { "length", num (0.25) }, { "noteNum", num (0) }, { "channel", num (0) }, { "attributes", nums ({ 0.6 }) } }) }) } }) } };
+        p.set ("ArpClip1", map (ac));
+        const SerumImportResult r = run (p.file());
+        CHECK (r.status == ImportStatus::ok);
+        CHECK_EQ (r.report.unaccounted, 0);
+        CHECK (r.arp.enabled);
+        CHECK_EQ (r.arp.mode, static_cast<int> (m.mode));
+        CHECK (r.arp.dotted);
+        CHECK_NEAR (r.arp.gatePercent, 50.0, 1e-4);
+        CHECK_EQ (r.arp.transposeRange, 1);
+        CHECK_EQ (r.arp.wrapRange, 12);
+        CHECK_EQ (r.arp.wrapTranspose, 1);
+        CHECK (r.arp.wrapPhantom);
+        CHECK (r.arp.stepChord);
+        CHECK_EQ (r.arp.keyZoneMin, 36);
+        CHECK_EQ (r.arp.keyZoneMax, 84);
+        CHECK_EQ (r.arp.pattern.size(), size_t { 2 });
+    }
+}
+
+TEST (serum_clip_player_extended_modes)
+{
+    const auto clipNote = [] (int key, double at, double len)
+    { return map ({ { "timeStamp", num (at) }, { "length", num (len) }, { "noteNum", num (key) }, { "channel", num (0) }, { "attributes", nums ({ 0.8, 1.0, 0.0, 0.5 }) } }); };
+    const struct { const char* pb; const char* sp; ContentClipPlayback ePb; ContentClipSpan eSp; } cases[] = {
+        { "Static", "Poly", ContentClipPlayback::staticMode, ContentClipSpan::poly },
+        { "OneShot", "Poly", ContentClipPlayback::oneShot, ContentClipSpan::poly },
+        { "Pendulum", "Mono", ContentClipPlayback::pendulum, ContentClipSpan::mono },
+        { "Random", "Mono", ContentClipPlayback::random, ContentClipSpan::mono },
+        { "Static", "Offset", ContentClipPlayback::staticMode, ContentClipSpan::offset },
+    };
+    for (const auto& c : cases)
+    {
+        Preset p;
+        p.set ("ClipPlayer0", map ({ { "plainParams", plain ({ { "kParamEnabled", 1 }, { "kParamSpanKeyboardClip", 0 } }) } }));
+        p.set ("MidiClip0", map ({ { "plainParams", map (withText ({ { "kParamRate", 0.5 } }, { { "kParamPlaybackMode", c.pb }, { "kParamSpanKeyboardMode", c.sp } })) },
+                                   { "clip", map ({ { "regionEndBeats", num (1.0) },
+                                                    { "notes", arr ({ clipNote (60, 0.0, 0.25), clipNote (64, 0.25, 0.25) }) } }) } }));
+        const SerumImportResult r = run (p.file());
+        CHECK (r.status == ImportStatus::ok);
+        CHECK_EQ (r.report.unaccounted, 0);
+        CHECK (r.clip.enabled);
+        CHECK_EQ (r.clip.playbackMode, static_cast<int> (c.ePb));
+        CHECK_EQ (r.clip.spanMode, static_cast<int> (c.eSp));
+        CHECK_EQ (r.clip.notes.size(), size_t { 2 });
+    }
+}
