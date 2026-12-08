@@ -302,6 +302,17 @@ def cmd_isolate(args):
         slot = mod[args.rack]["FX"][args.only_slot]
         name, _, _ = fx_slot_info(slot)
         slot[name].setdefault("plainParams", {})[param_name] = val
+    if args.only_slot is not None and args.rack != "FXRack0":
+        slot = mod[args.rack]["FX"][args.only_slot]
+        name, _, _ = fx_slot_info(slot)
+        moved = copy.deepcopy(slot)
+        ensure_pp(slot[name])["kParamEnable"] = 0.0
+        ensure_pp(moved[name])["kParamEnable"] = 1.0
+        fx0 = mod.setdefault("FXRack0", {"FX": []}).setdefault("FX", [])
+        if fx0:
+            fx0[0] = moved
+        else:
+            fx0.append(moved)
     write_serum_cbor(args.out, raw, header_len, payload, data, fields, mod)
     print(f"wrote {args.out}")
 

@@ -10,6 +10,7 @@
 #include <cstdarg>
 #include <cstdio>
 
+#include "../voice/classic_filter_drive.h"
 #include "fx_effects.h"
 #include "fx_hyper.h"
 #include "fx_module.h"
@@ -466,9 +467,22 @@ public:
         s.formantSpread = pct (b, d, formantSpread);
         s.formantTranspose = V (b, d, formantTranspose);
         s.resonance = pct (b, d, res);
+        useClassicMix = classicMix >= 0 && b[classicMix] >= 0.5f;
         const float drvDb = V (b, d, drive);
-        s.drive = drvDb * (1.0f / 20.0f);
-        s.driveDb = drvDb; // the classic models (0 .. 7) read the drive in dB (the voice filters set both)
+        if (useClassicMix && !s.clean)
+        {
+            const auto classicDrive = classicFilterDryDrive (drvDb * 5.0f);
+            s.drive = 0.0f;
+            s.driveDb = 0.0f;
+            s.inputHeadroomDb = kClassicMgLow12WetHeadroomDb;
+            s.inputDriveScale = classicDrive.gain / classicDrive.knee;
+            s.inputDriveKnee = classicDrive.knee;
+        }
+        else
+        {
+            s.drive = drvDb * (1.0f / 20.0f);
+            s.driveDb = drvDb; // the classic models (0 .. 7) read the drive in dB (the voice filters set both)
+        }
         s.blend = pct (b, d, blend);
         s.mix = 1.0f;
         s.var = pct (b, d, var);
@@ -481,7 +495,6 @@ public:
             fx.setPZCurve (nullptr, 0);
         fx.set (s);
         wetGain = wetMix (clamp01 (pct (b, d, mix)));
-        useClassicMix = classicMix >= 0 && b[classicMix] >= 0.5f;
         const bool nextClassicLow6 = useClassicMix && s.clean && drvDb == 0.0f
             && filters::extraFilterTypeOf (s.model, s.style) == static_cast<int> (filters::FilterType::Low6);
         if (nextClassicLow6 != useClassicLow6)
