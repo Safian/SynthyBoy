@@ -225,6 +225,28 @@ void Importer::prepareReportPaths()
         if (target == "kParamEnable" || target == "kParamBypass") switchesModulated = true;
         if (target == "kParamWarpMenu" || target == "kParamWarpMenu2" || target == "kParamPitchMode") voiceSourcesUsed = true;
     }
+    // An FX unit with a stored kParamEnable of 0 that nothing modulates is inactive: the key `<unit type><destModuleID>` (the id counts the units of FXRack0, FXRack1, FXRack2 in
+    // that order, e.g. "FXReverb1") lets the route mapping of serum_fx.cpp mark a modulation route whose destination is that unit as inactive (the same lookup it does for an
+    // Oscillator or a VoiceFilter destination).
+    if (! switchesModulated)
+    {
+        int unitId = 0;
+        for (int rack = 0; rack < 3; ++rack)
+        {
+            const int list = get (get (0, ("FXRack" + std::to_string (rack)).c_str()), "FX");
+            if (list < 0 || N (list).type != cbor::Type::array || N (list).floatArray) continue;
+            for (uint32_t i = 0; i < N (list).count; ++i, ++unitId)
+            {
+                const int unit = static_cast<int> (d.kids[N (list).first + i]);
+                std::string name;
+                int body = -1;
+                forMap (unit, [&] (const std::string& nm, int v, int) { if (nm.rfind ("FX", 0) == 0 && isMap (v)) { name = nm; body = v; } });
+                const int enable = get (get (body, "plainParams"), "kParamEnable");
+                if (body >= 0 && isNumber (enable) && num (enable, 1.0) == 0.0 && name.rfind ("FXSplit", 0) != 0)
+                    reportPaths[name + std::to_string (unitId)] = SerumLossImpact::inactive;
+            }
+        }
+    }
     if (switchesModulated || voiceSourcesUsed) return;
     for (const char* kind : { "Oscillator", "VoiceFilter" })
     {

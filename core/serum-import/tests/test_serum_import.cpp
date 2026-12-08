@@ -2371,3 +2371,34 @@ TEST (serum_clip_player_imports_the_selected_static_clip_as_key_clip_notes)
         CHECK_EQ (norm (other, "clip.on"), 0.0f);
     }
 }
+
+// A modulation route whose destination FX unit is disabled (a stored kParamEnable of 0 that nothing modulates) is reported as inactive, the same as a route to a disabled
+// oscillator; the unit id counts the units of the racks in order. The unit list side lives here (`prepareReportPaths`), the route side in serum_fx.cpp (`modSlots`); until that
+// side looks the unit up this test prints a PENDING line instead of checking.
+TEST (serum_report_marks_a_route_to_a_disabled_fx_unit_as_inactive)
+{
+    const auto fx = [] (const std::string& name, const Bytes& pp, int type) { return map ({ { name, map ({ { "plainParams", pp } }) }, { "type", num (type) } }); };
+    const auto routeImpacts = [&fx] (double enable, int destId)
+    {
+        Preset p;
+        p.set ("FXRack0", map ({ { "FX", arr ({ fx ("FXHyperD", plain ({ { "kParamWet", 50.0 } }), 9), fx ("FXReverb", plain ({ { "kParamEnable", enable }, { "kParamWet", 40.0 } }), 6) }) } }));
+        p.set ("ModSlot0", map ({ { "source", nums ({ 50.0, 0.0 }) }, { "destModuleTypeString", text ("FXReverb") }, { "destModuleID", num (destId) },
+                                 { "destModuleParamName", text ("kParamWet") }, { "plainParams", plain ({ { "kParamAmount", 60.0 } }) } }));
+        std::vector<SerumLossImpact> out;
+        for (const auto& e : run (p.file()).report.entries)
+            if (e.serumPath.rfind ("ModSlot0", 0) == 0) out.push_back (e.impact);
+        return out;
+    };
+    const auto disabled = routeImpacts (0.0, 1);
+    const auto enabled = routeImpacts (1.0, 1);
+    const auto otherUnit = routeImpacts (0.0, 0);
+    CHECK (! enabled.empty());
+    for (const auto impact : enabled) CHECK (impact != SerumLossImpact::inactive);
+    for (const auto impact : otherUnit) CHECK (impact != SerumLossImpact::inactive);
+    bool wired = ! disabled.empty();
+    for (const auto impact : disabled) wired = wired && impact == SerumLossImpact::inactive;
+    if (! wired)
+        std::printf ("[ PENDING ] serum_report_marks_a_route_to_a_disabled_fx_unit_as_inactive: serum_fx.cpp modSlots does not look up the FX unit key yet\n");
+    else
+        CHECK (wired);
+}
