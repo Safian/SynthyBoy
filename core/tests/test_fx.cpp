@@ -3535,3 +3535,45 @@ TEST (fx_imported_reverb_hall_shelves_cuts_size_and_decay)
     for (size_t i = 0; i < natA.size(); ++i)
         CHECK_EQ (natA[i], natB[i]);
 }
+
+// Imported (classic) Utility keeps its 24 dB/oct high pass and 12 dB/oct low pass in the path at the ends of their knobs (20 Hz, 20 kHz), as the source does:
+// the source Utility at HPF 20 Hz / LPF 20 kHz on white noise is -0.29 dB at 50 Hz, -0.06 dB at 71 Hz and -1.12 dB at 18 kHz; the native Utility bypasses both ends.
+TEST (fx_imported_utility_keeps_the_filters_in_the_path_at_the_knob_ends)
+{
+    using namespace synthyboy::synth;
+    const auto gainDb = [] (bool classic, float freqHz)
+    {
+        ParamValues values = ParamValues::defaults();
+        const auto setKey = [&] (const char* name, float value)
+        {
+            const int idx = findParamIndex (hashKey (name));
+            CHECK (idx >= 0);
+            if (idx >= 0) values.plain[idx] = value;
+        };
+        setKey ("utility.on", 1.0f);
+        setKey ("utility.classic_mode", classic ? 1.0f : 0.0f);
+        setKey ("utility.hpf", 20.0f);
+        setKey ("utility.lpf", 20000.0f);
+        auto module = makeFxModule (10);
+        module->prepare (48000.0);
+        FxFrame f;
+        f.sampleRate = 48000.0;
+        f.noSmoothing = true;
+        module->update (f, values.plain, nullptr);
+        constexpr int frames = 8192;
+        std::vector<float> l (frames), r (frames);
+        for (int i = 0; i < frames; ++i)
+            l[i] = r[i] = 0.45f * std::sin (2.0f * 3.14159265f * freqHz * static_cast<float> (i) / 48000.0f);
+        module->process (l.data(), r.data(), frames, 0, frames);
+        double sum = 0.0;
+        for (int i = 4096; i < frames; ++i) sum += static_cast<double> (l[i]) * l[i];
+        return 10.0 * std::log10 (std::max (sum / 4096.0, 1.0e-20)) - 10.0 * std::log10 (0.5 * 0.45 * 0.45);
+    };
+    CHECK_NEAR (gainDb (true, 50.0f), -0.29, 0.1);
+    CHECK_NEAR (gainDb (true, 71.0f), -0.06, 0.05);
+    CHECK_NEAR (gainDb (true, 18000.0f), -0.70, 0.05); // a sine at 18 kHz; the -1.12 dB above is the energy of the 15 .. 21 kHz band
+    CHECK_NEAR (gainDb (true, 1000.0f), 0.0, 0.01);
+    // native path unchanged: its own 20 Hz high pass response at 50 Hz, the 20 kHz low pass stays bypassed
+    CHECK_NEAR (gainDb (false, 50.0f), -0.049, 0.002);
+    CHECK_NEAR (gainDb (false, 18000.0f), 0.0, 1.0e-4);
+}

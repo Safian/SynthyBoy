@@ -1009,9 +1009,9 @@ public:
             cp.invertL = b[polL] >= 0.5f;
             cp.invertR = b[polR] >= 0.5f;
             cp.lpfFreq = lpfHz;
-            cp.lpfEnabled = lpfHz < 19990.0f;
+            cp.lpfEnabled = true; // the source filters never leave the path, also at the ends of their knobs (20 Hz, 20 kHz)
             cp.hpfFreq = hpfHz;
-            cp.hpfEnabled = hpfHz > 20.5f;
+            cp.hpfEnabled = true;
             cp.monoBassEnabled = b[monoBass] >= 0.5f;
             cp.monoBassFreq = mbHz;
             cp.width = w;
