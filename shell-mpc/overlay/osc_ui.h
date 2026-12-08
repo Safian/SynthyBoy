@@ -1126,7 +1126,8 @@ public:
             {
                 const auto& pi = info (target);
                 const int kind = nativeDetailKind (*item, pi);
-                state.fields[field] = { target, item->id, kind };
+                const int shown = kind == n::Number ? n::GridNumber : kind;   // the graph pages show a number field with the Uni dial
+                state.fields[field] = { target, item->id, shown };
                 if (kind == n::Choice)
                     state.fields[field + n::kCells] = { target, item->id, kind };
                 state.labels[field] = label != nullptr ? label : pi.name;
@@ -1351,7 +1352,7 @@ public:
                 plain = static_cast<float> (newMask | (nextSnapNote ? 4096 : 0));
                 break;
             }
-            case n::Number:
+            case n::Number: case n::GridNumber:
             {
                 const auto& range = item->cell;
                 plain = static_cast<float> (range.min + std::round ((plain - range.min) / range.step) * range.step);
