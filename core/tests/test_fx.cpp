@@ -3985,17 +3985,20 @@ TEST (fx_imported_reverb_hall_shelves_cuts_size_and_decay)
 }
 
 // Imported Hall fall time (m-397): the tail of noise through the source Hall needs t30 = sqrt (ts^2 + td^2) seconds to fall by 30 dB below its level at the note-off,
-// ts = 0.206 s * 2^(5 Size) from the Size knob, td the Delay-knob term (Reverb::Params::decay in seconds). Reference fall times of the source on white noise held 2.2 s
+// ts = 0.190 s * 2^(5 Size) from the Size knob, td the Delay-knob term (Reverb::Params::decay in seconds). Reference fall times of the source on white noise held 2.2 s
 // (Size 37, Delay 0 / 45 / 90: 0.80 / 1.85 / 5.15 s; Size 15, Delay 45: 1.70 s; Size 60, Delay 60: 3.05 s); native Hall stays bit-identical.
 TEST (fx_imported_hall_fall_time_follows_the_size_and_delay_terms)
 {
-    auto fallSeconds = [] (float size, float tdSec, float drop)
+    auto fallSeconds = [] (float size, float tdSec, float drop, float freqB = 0.35f, float freq = 0.0f)
     {
         synth::Reverb rv;
         rv.prepare (kSr);
         synth::Reverb::Params p;
         p.type = 2;
         p.classicWetGain = 0.98f;
+        p.highShelfDb = -6.0f * freqB * freqB;
+        p.highShelfHz = 3000.0f;
+        p.lowCut = 20.0f * std::pow (600.0f, freq * freq);
         p.mix = 1.0f;
         p.size = size;
         p.decay = tdSec;
@@ -4033,6 +4036,11 @@ TEST (fx_imported_hall_fall_time_follows_the_size_and_delay_terms)
     // The Delay term lengthens the tail at a small Size and leaves it at a large Size (the Size term dominates there).
     CHECK (fallSeconds (0.15f, 5.4f, 30.0f) > 6.0 * fallSeconds (0.15f, 0.05f, 30.0f));
     CHECK (fallSeconds (0.85f, 0.56f, 30.0f) < 1.15 * fallSeconds (0.85f, 0.05f, 30.0f));
+    // The two filter knobs shorten the tail (m-399, source at the pad Size 54.7 / Delay 36.5 (td 1.27 s): 1.95 s at FreqB 0, 1.80 at 35, 1.65 at 100, 1.55 at Freq 100 with FreqB 50).
+    CHECK_NEAR (fallSeconds (0.547f, 1.27f, 30.0f, 0.0f), 1.95, 0.16);
+    CHECK_NEAR (fallSeconds (0.547f, 1.27f, 30.0f, 1.0f), 1.65, 0.14);
+    CHECK_NEAR (fallSeconds (0.547f, 1.27f, 30.0f, 0.5f, 1.0f), 1.55, 0.14);
+    CHECK (fallSeconds (0.547f, 1.27f, 30.0f, 0.0f) > 1.12 * fallSeconds (0.547f, 1.27f, 30.0f, 1.0f));
 }
 
 // Imported (classic) Utility keeps its 24 dB/oct high pass and 12 dB/oct low pass in the path at the ends of their knobs (20 Hz, 20 kHz), as the source does:

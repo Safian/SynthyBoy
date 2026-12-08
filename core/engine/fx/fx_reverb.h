@@ -1011,12 +1011,25 @@ private:
             c.hallFbTap[0] = DelayLine::cubicTap (std::max (c.hallFbDelay[0], 2.0f));
             c.hallFbTap[1] = DelayLine::cubicTap (std::max (c.hallFbDelay[1], 2.0f));
             // Time the tail needs to fall by 30 dB below its level at the note-off (source, noise through the Hall, Size 15..85 x Delay 0..100):
-            // t30^2 = ts^2 + td^2, ts = 0.206 s * 2^(5 Size) (the Size term, the whole tail at Delay 0), td = p.decay (the Delay term, seconds).
+            // t30^2 = ts^2 + td^2, ts = 0.190 s * 2^(5 Size) (the Size term, the whole tail at Delay 0), td = p.decay (the Delay term, seconds).
             // The feedback gain that gives this fall time in the figure-8 loop (loop time tLoop): amplitude gain exp(-kappa tLoop / t30)
             // with kappa = 2 + 1 / (t30 / tLoop - 2), fitted on the fall times of this network over the same grid.
-            const float tsSec = 0.206f * sizeMul;
+            const float tsSec = 0.190f * sizeMul;
             const float tdSec = std::clamp (p.decay, 0.0f, 30.0f);
-            const float t30 = std::sqrt (tsSec * tsSec + tdSec * tdSec);
+            // The source tail also falls faster with the two filter knobs (m-399): t30 at the pad Size 54.7 / Delay 36.5 is 1.95 s at FreqB 0, 1.80 at 35, 1.65 at 100 (Freq 0) and 1.75 / 1.70 / 1.55 s
+            // at Freq 0 / 30 / 100 (FreqB 50). Relative to the grid of the fit (FreqB 35, Freq 0): a factor per knob, piecewise linear in FreqB and linear in Freq.
+            static constexpr float kDampX[] = { 0.0f, 0.2f, 0.35f, 0.5f, 0.7f, 1.0f };
+            static constexpr float kDampY[] = { 1.083f, 1.056f, 1.0f, 0.972f, 0.944f, 0.86f };
+            const float freqKnob = p.lowCut > 20.1f ? std::sqrt (std::clamp (std::log (p.lowCut / 20.0f) / std::log (600.0f), 0.0f, 1.0f)) : 0.0f;
+            const float freqBKnob = std::sqrt (fbX2);
+            float dampFactor = kDampY[5];
+            for (int k = 0; k < 5; ++k)
+                if (freqBKnob <= kDampX[k + 1])
+                {
+                    dampFactor = kDampY[k] + (kDampY[k + 1] - kDampY[k]) * (freqBKnob - kDampX[k]) / (kDampX[k + 1] - kDampX[k]);
+                    break;
+                }
+            const float t30 = std::sqrt (tsSec * tsSec + tdSec * tdSec) * dampFactor * (1.0f - 0.114f * freqKnob);
             const float tLoopSec = 0.08568f * sizeMul;
             const float ratio = std::max (t30 / tLoopSec, 2.25f);
             const float kappa = 2.0f + 1.0f / (ratio - 2.0f);
