@@ -10,13 +10,15 @@ identical-input stage replays against reference captures.
 
 Machine paths come from the environment: SERUM_ROOT (content root of the reference instrument), SERUM_REFERENCE_RUNNER (its note-list
 runner), SERUM_FX_WORK_DIR (the evidence directory with item3-<case>/ and baseline-imports/<case>/). Further subcommands: rescore (import,
-render and score probe presets against DIR/ref), replay-slots (replay a case's pre-FX capture through imported slots), dump-mod, dump-key.
+render and score probe presets against DIR/ref), replay-slots (replay a case's pre-FX capture through imported slots), dump-mod, dump-key, and route-script (write the --script file of
+synthyboy_fx_replay for a velocity, envelope or LFO route over the note script, so a stage replay applies the source route).
 """
 
 import argparse
 import copy
 import importlib.util
 import json
+import math
 import os
 import struct
 import subprocess
@@ -855,6 +857,56 @@ def cmd_score_set(args):
         print(f"mean of {len(rows)}: spec {mean(1):6.2f} env {mean(2):6.2f} |level| {mean(3):6.2f} |s/m| {mean(4):6.2f}")
 
 
+def _route_notes(spec):
+    notes = []
+    for part in spec.split(","):
+        n, v, start, length = part.split(":")
+        notes.append((int(n), int(v), float(start), float(length)))
+    return sorted(notes, key=lambda x: x[2])
+
+
+def _route_env(t, note, args):
+    # attack / decay / sustain / release envelope of a note, 0 .. 1; t is seconds since the note start
+    on = note[3]
+    if t < 0.0:
+        return 0.0
+    if t >= on:
+        base = _route_env(on - 1e-9, note, args) if on > 0 else 0.0
+        return max(0.0, base * (1.0 - (t - on) / args.release)) if args.release > 0 else 0.0
+    if t < args.attack:
+        return t / args.attack if args.attack > 0 else 1.0
+    if t < args.attack + args.decay:
+        return 1.0 + (args.sustain - 1.0) * (t - args.attack) / args.decay
+    return args.sustain
+
+
+def cmd_route_script(args):
+    notes = _route_notes(args.notes)
+    end = args.end if args.end > 0 else max(n[2] + n[3] for n in notes) + (args.release if args.source == "env" else 0.0) + 0.5
+    times = []
+    t = 0.0
+    while t <= end + 1e-9:
+        times.append(round(t, 6))
+        t += args.step
+    lines = []
+    for t in times:
+        started = [n for n in notes if n[2] <= t]
+        last = started[-1] if started else None
+        if args.source == "velocity":
+            src = (last[1] / 127.0) if last else 0.0
+        elif args.source == "env":
+            src = _route_env(t - last[2], last, args) if last else 0.0
+            src = src if last is not None else 0.0
+        else:
+            src = 0.5 + 0.5 * math.sin(2.0 * math.pi * (args.rate * t + args.phase)) if args.shape == "sine" else 1.0 - abs(2.0 * ((args.rate * t + args.phase) % 1.0) - 1.0)
+        value = args.base + args.amount * src
+        lines.append((t, min(args.max, max(args.min, value))))
+    with open(args.out, "w") as f:
+        for t, v in lines:
+            f.write(f"{t:.6f} {v:.6f}\n")
+    print(f"wrote {len(lines)} lines to {args.out} (replay with: synthyboy_fx_replay ... --script MODULE.KEY={args.out})")
+
+
 def cmd_band_decay(args):
     """Per octave band: energy (dB) in consecutive windows and the decay time T60 (s) from the slope between --from and the point where the band has fallen --drop dB."""
     edges = [(50, 100), (100, 200), (200, 400), (400, 800), (800, 1600), (1600, 3200), (3200, 6400), (6400, 12800), (12800, 20000)]
@@ -1073,6 +1125,25 @@ def main():
     p_bd.add_argument("--win", type=float, default=0.1)
     p_bd.add_argument("--drop", type=float, default=30.0, help="fit until the band energy has fallen this many dB below its peak")
     p_bd.set_defaults(func=cmd_band_decay)
+
+    p_rt = sub.add_parser("route-script", help="Write the --script file of synthyboy_fx_replay for a modulation route (velocity, env or lfo) over the note script of the probe")
+    p_rt.add_argument("--source", choices=["velocity", "env", "lfo"], required=True)
+    p_rt.add_argument("--notes", default=FACTORY_NOTES, help="note:velocity:start:length,... as in capture --notes")
+    p_rt.add_argument("--base", type=float, required=True, help="plain value of the module key when the source is 0")
+    p_rt.add_argument("--amount", type=float, required=True, help="plain value added when the source is 1 (negative lowers it)")
+    p_rt.add_argument("--min", type=float, default=-1e9)
+    p_rt.add_argument("--max", type=float, default=1e9)
+    p_rt.add_argument("--step", type=float, default=0.01, help="seconds between the lines")
+    p_rt.add_argument("--end", type=float, default=0.0, help="last time in seconds (0 = after the last note off plus the release)")
+    p_rt.add_argument("--attack", type=float, default=0.0, help="env: seconds")
+    p_rt.add_argument("--decay", type=float, default=0.0, help="env: seconds")
+    p_rt.add_argument("--sustain", type=float, default=1.0, help="env: level 0 .. 1")
+    p_rt.add_argument("--release", type=float, default=0.1, help="env: seconds")
+    p_rt.add_argument("--rate", type=float, default=1.0, help="lfo: Hz")
+    p_rt.add_argument("--phase", type=float, default=0.0, help="lfo: start phase in periods")
+    p_rt.add_argument("--shape", choices=["sine", "tri"], default="sine")
+    p_rt.add_argument("--out", type=Path, required=True)
+    p_rt.set_defaults(func=cmd_route_script)
 
     args = parser.parse_args()
     args.func(args)
