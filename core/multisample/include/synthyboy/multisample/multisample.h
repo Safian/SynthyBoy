@@ -138,9 +138,9 @@ public:
     void prepare (double hostSampleRate) noexcept;
     void reset() noexcept;
     /** `velocity` 1 .. 127. `velTrackPercent` < 0: the zone's amp_veltrack. `envelope` null: the zone's ampeg_* (a zone without any plays at once and releases in 3 ms, or
-        `fallbackReleaseSec` when >= 0). `classicVelocityCurve`: sine quarter-cycle curve instead of linear velocity. */
+        `fallbackReleaseSec` when >= 0). `classicVelocityCurve`: the imported gain law (power 2t of the velocity) instead of linear velocity. `velocity01` >= 0: the velocity the gain reads (else velocity / 127). */
     void noteOn (const Instrument& instrument, int zoneIndex, int key, int velocity, const EnvelopeSettings* envelope, float velTrackPercent, uint32_t startSequence,
-                 sampleosc::QualityTier quality, float fallbackReleaseSec = -1.0f, bool classicVelocityCurve = false) noexcept;
+                 sampleosc::QualityTier quality, float fallbackReleaseSec = -1.0f, bool classicVelocityCurve = false, float velocity01 = -1.0f) noexcept;
     void seekFraction (double fraction) noexcept { voice_.seekFraction (fraction); }
     /** Measurements only: the sample voice renders with its per sample reference (the same bits). */
     void setReferenceKernels (bool on) noexcept { voice_.setReferenceKernels (on); }

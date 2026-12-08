@@ -1803,6 +1803,9 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
             lp.pitchTrack = op.track;
             lp.bendTrack = op.bendTrack;
             lp.velocity = vel;
+            // imported mode: the source plays a sample at the velocity after the preset's velocity curve (scalars/velo), the same value the Velocity modulation source reads
+            if (t.law == 1 && g.lfoContent != nullptr && g.lfoContent->velocityCurve.present)
+                lp.velocity = std::clamp (shapes::ShapeData::evaluateTable (g.lfoContent->velocityCurve.table.data(), g.lfoContent->velocityCurve.table.size(), clamp01 (vel)), 0.0f, 1.0f);
             lp.bpm = static_cast<float> (g.bpm);
             lp.hostRate = g.sampleRate;
             lp.quality = g.quality;

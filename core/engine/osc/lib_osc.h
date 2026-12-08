@@ -261,6 +261,7 @@ private:
     double sampleFrames_ = 0.0;      // the length of the file under the sample players (set when the parameters are applied)
     float headFrac_ = -1.0f;
     int noteVelocity127 = 100;
+    float noteVelocity01 = -1.0f;   // imported mode: the velocity (after the velocity curve) the gain law reads, negative: the integer velocity
 
     // Mask / Vocode warps: the last 2048 samples of the other oscillators and the noise, and their magnitude spectra. A spectrum is the one of the ring at its refresh point
     // (update (): every kStartStep samples at most), but it is computed only when a frame of a voice reads it (docs/dsp-knowledge/spectral-start.md "External

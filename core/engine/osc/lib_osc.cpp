@@ -1044,7 +1044,9 @@ void LibOsc::beginType (int type) noexcept
         const multisample::Instrument& inst = *cs->instrument[oi];
         for (auto& l : layers)
             l.voice.reset();
-        noteVelocity127 = std::clamp (static_cast<int> (lp.velocity * 127.0f + 0.5f), 1, 127);
+        // imported mode: the source picks the velocity layer by round (v * 127 / 128) (the layer boundary velocity above 64 still plays the lower layer) and the gain reads the velocity itself
+        noteVelocity127 = std::clamp (static_cast<int> (tick.law == 1 ? std::lround (lp.velocity * 127.0f * (127.0f / 128.0f)) : static_cast<long> (lp.velocity * 127.0f + 0.5f)), 1, 127);
+        noteVelocity01 = tick.law == 1 ? lp.velocity : -1.0f;
         // the source picks the zone by the key after the oscillator octave and transposition (an octave of +1 at key 48 plays the zone of key 60)
         zoneKey_ = tick.law == 1 ? std::clamp (lp.key + static_cast<int> (std::lround (lp.transposeTune)), 0, 127) : lp.key;
         const int key = tick.law == 1
@@ -1087,7 +1089,7 @@ void LibOsc::beginType (int type) noexcept
             layerCount[h] = lim;
             for (int u = 0; u < lim; ++u)
                 layers[static_cast<size_t> (h * maxUnison_ + u)].voice.noteOn (inst, zones[h], zoneKey_, noteVelocity127, over ? &env : nullptr, velTrack, seq,
-                                                                               static_cast<sampleosc::QualityTier> (std::clamp (lp.quality, 0, 2)), fallbackRel, classicVel);
+                                                                               static_cast<sampleosc::QualityTier> (std::clamp (lp.quality, 0, 2)), fallbackRel, classicVel, noteVelocity01);
         }
     }
 }
@@ -1374,8 +1376,8 @@ void LibOsc::renderType (int type, int t0, int n, float* L, float* R, const floa
                 }
                 else
                 {
-                    // serum_content applies kMultisampleTrimDb (+10.9 dB) to SFZ regions; temporarily strip it around postWarp so waveshapers see SFZ levels.
-                    constexpr float kMsTrim = 3.5075187f;
+                    // serum_content applies kMultisampleTrimDb (+12.15 dB) to SFZ regions; temporarily strip it around postWarp so waveshapers see SFZ levels.
+                    constexpr float kMsTrim = 4.0504195f;
                     const float invTrim = tick.law == 1 ? (1.0f / kMsTrim) : 1.0f;
                     const float trim = tick.law == 1 ? kMsTrim : 1.0f;
                     for (int k = 0; k < n; ++k)

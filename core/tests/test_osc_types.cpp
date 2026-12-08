@@ -2153,13 +2153,13 @@ TEST (imported_multisample_classic_unison_velocity_release_timbre_and_warp)
     CHECK (rmsOfRange (outNat.l, 9600, 16800) < 1.0e-4);
     CHECK (rmsOfRange (outCls.l, 9600, 16800) > 0.05);
 
-    // 2. Classic velocity curve uses sin(pi/2 * vel) (~ -2.96 dB at 64/127) vs native linear (-5.95 dB).
+    // 2. The classic velocity law of an instrument without amp_veltrack is the power 2 of the velocity (-11.90 dB at 64/127; source m-322) vs native linear (-5.95 dB).
     auto eVel127 = makeMsEngine (1.0f, 1.0f, 0.0f, 1, 0.0f, 0, 0.0f);
     auto eVel64 = makeMsEngine (1.0f, 1.0f, 0.0f, 1, 0.0f, 0, 0.0f);
     const Out ov127 = renderNote (*eVel127, 60, 1.0f, 0.45, 0.50);
     const Out ov64 = renderNote (*eVel64, 60, 64.0f / 127.0f, 0.45, 0.50);
     const double velDiffDb = 20.0 * std::log10 (rmsOfRange (ov64.l, 1200, 16000) / rmsOfRange (ov127.l, 1200, 16000));
-    CHECK_NEAR (velDiffDb, -2.96, 0.15);
+    CHECK_NEAR (velDiffDb, -11.90, 0.2);
 
     // 3. Classic timbre shifts zone selection by lround(timbre * 0.01) semitones (key 75 + 100% -> 76 -> hi zone), instead of native 127 - 2*key mirror.
     const Out oT0 = renderNote (*makeMsEngine (1.0f, 0.0f, 0.0f, 1, 0.0f, 0, 0.0f), 75, 1.0f, 0.4, 0.45);
@@ -2226,4 +2226,63 @@ TEST (imported_multisample_picks_the_zone_by_the_key_after_the_oscillator_transp
     };
     CHECK_NEAR (frequency (1.0f), 233.0, 6.0);
     CHECK_NEAR (frequency (0.0f), 622.0, 15.0);
+}
+
+// The imported velocity layer: the source picks it by round (v * 127 / 128) of the velocity after the preset's velocity curve, so the velocity above 64 that equals a layer's
+// hivel + 1 still plays that layer (reference: velocity 101 of a layer 1-100 / 101-127 instrument plays the lower layer, 102 the upper, 64 of a 0-63 / 64-127 instrument the upper;
+// m-322); a velocity curve that lifts velocity 64 to the top plays the upper layer.
+TEST (imported_multisample_picks_the_velocity_layer_by_the_curved_velocity)
+{
+    MemoryContentStore store;
+    store.add ("o", "inst/lo.wav", sineWav (220.0, 0.5, 48000, 1.5));
+    store.add ("o", "inst/hi.wav", sineWav (330.0, 0.5, 48000, 1.5));
+    const std::string sfz =
+        "<region> sample=lo.wav pitch_keycenter=60 lovel=1 hivel=100 loop_mode=loop_continuous\n"
+        "<region> sample=hi.wav pitch_keycenter=60 lovel=101 hivel=127 loop_mode=loop_continuous\n";
+    store.add ("o", "inst/layers.sfz", std::vector<uint8_t> (sfz.begin(), sfz.end()));
+    const auto frequency = [&] (int velocity, bool lifted)
+    {
+        StateContent c;
+        ContentFileRef ref;
+        ref.pack = "o";
+        ref.file = "inst/layers.sfz";
+        attachInstrument (c, 1, ref, 2);
+        if (lifted)
+        {
+            ContentPoint a, b, d;
+            a.x = 0.0f; a.y = 0.0f;
+            b.x = 0.5f; b.y = 1.0f;
+            d.x = 1.0f; d.y = 1.0f;
+            c.velocityCurve = { a, b, d };
+        }
+        auto e = createSynthEngine();
+        e->setParam (kParamMasterPolyphony, 8.0f);
+        e->prepare (kSr, 256, qualityForTier (Tier::high));
+        set (*e, "filter1.on", 0.0f);
+        set (*e, "master.velocity_track", 0.0f);
+        set (*e, "env1.attack", 0.0f);
+        set (*e, "osc1.level", 100.0f);
+        set (*e, "osc1.type", 4.0f);
+        set (*e, "osc1.unison.law", 1.0f);
+        e->setContentStore (&store);
+        e->setContent (c);
+        std::vector<float> out (24000);
+        std::vector<float> right (24000);
+        for (int b = 0; b < 93; ++b)
+        {
+            Event ev[1];
+            const int ne = b == 0 ? 1 : 0;
+            if (ne) ev[0] = sbtest::noteOn (0, 60, static_cast<float> (velocity) / 127.0f);
+            e->process (ev, ne, out.data() + b * 256, right.data() + b * 256, 256);
+        }
+        int crossings = 0;
+        for (size_t i = 8001; i < 24000; ++i)
+            if (out[i - 1] < 0.0f && out[i] >= 0.0f) ++crossings;
+        return crossings / (16000.0 / kSr);
+    };
+    CHECK_NEAR (frequency (100, false), 220.0, 6.0);
+    CHECK_NEAR (frequency (101, false), 220.0, 6.0);
+    CHECK_NEAR (frequency (102, false), 330.0, 8.0);
+    CHECK_NEAR (frequency (64, false), 220.0, 6.0);
+    CHECK_NEAR (frequency (64, true), 330.0, 8.0);
 }

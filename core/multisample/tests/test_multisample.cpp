@@ -463,8 +463,9 @@ TEST (multisample_layer_voice_one_pole_filter_slope_is_6_db_per_octave)
 }
 
 
-// Imported mode (classic velocity flag), zone value of the instrument: an explicit amp_veltrack t is the power 2t of the velocity; an instrument without one keeps the
-// sine curve at full tracking; the native mode keeps the linear mix of the track.
+// Imported mode (classic velocity flag): the gain is the power 2t of the velocity, t = amp_veltrack / 100 of the zone (1 without one), absolute over the whole velocity range;
+// the native mode keeps the linear mix of the track. Reference values (dB against velocity 127, source 2.1.5, m-322): t 0.35 at 64 -4.16; t 0.8 at 20 / 64 -25.69 / -9.52;
+// t 0.25 at 64 -2.98; no amp_veltrack at 20 / 64 -32.11 / -11.90; t 0 flat.
 TEST (multisample_classic_velocity_law_follows_the_given_amp_veltrack)
 {
     Files files;
@@ -479,9 +480,15 @@ TEST (multisample_classic_velocity_law_follows_the_given_amp_veltrack)
         const auto audio = play (v, 9600, 0.0f);
         return peakOf (audio, 4800, 9600);
     };
-    const char* tracked = "<region> sample=a.wav amp_veltrack=50 ampeg_attack=0 ampeg_release=0.1 loop_mode=loop_continuous";
-    const char* plain = "<region> sample=a.wav ampeg_attack=0 ampeg_release=0.1 loop_mode=loop_continuous";
-    CHECK_NEAR (level (tracked, 64, true) / level (tracked, 127, true), std::pow (64.0f / 127.0f, 1.0f), 0.02f);
-    CHECK_NEAR (level (plain, 64, true) / level (plain, 127, true), std::sin (1.57079633f * 64.0f / 127.0f), 0.02f);
-    CHECK_NEAR (level (tracked, 64, false) / level (tracked, 127, false), 0.5f + 0.5f * 64.0f / 127.0f, 0.02f);
+    const auto db = [&] (const char* sfz, int velocity) { return 20.0f * std::log10 (level (sfz, velocity, true) / level (sfz, 127, true)); };
+    const auto instrument = [] (const char* veltrack) { return std::string ("<region> sample=a.wav ") + veltrack + " ampeg_attack=0 ampeg_release=0.1 loop_mode=loop_continuous"; };
+    CHECK_NEAR (db (instrument ("amp_veltrack=35").c_str(), 64), -4.16f, 0.1f);
+    CHECK_NEAR (db (instrument ("amp_veltrack=80").c_str(), 20), -25.69f, 0.15f);
+    CHECK_NEAR (db (instrument ("amp_veltrack=80").c_str(), 64), -9.52f, 0.1f);
+    CHECK_NEAR (db (instrument ("amp_veltrack=25").c_str(), 64), -2.98f, 0.1f);
+    CHECK_NEAR (db (instrument ("").c_str(), 20), -32.11f, 0.2f);
+    CHECK_NEAR (db (instrument ("").c_str(), 64), -11.90f, 0.1f);
+    CHECK_NEAR (db (instrument ("amp_veltrack=0").c_str(), 20), 0.0f, 0.05f);
+    const std::string tracked = instrument ("amp_veltrack=50");
+    CHECK_NEAR (level (tracked.c_str(), 64, false) / level (tracked.c_str(), 127, false), 0.5f + 0.5f * 64.0f / 127.0f, 0.02f);
 }

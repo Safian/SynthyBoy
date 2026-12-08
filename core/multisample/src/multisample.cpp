@@ -679,7 +679,7 @@ void LayerVoice::enter (Stage stage, double seconds) noexcept
 }
 
 void LayerVoice::noteOn (const Instrument& instrument, int zoneIndex, int key, int velocity, const EnvelopeSettings* envelope, float velTrackPercent, uint32_t startSequence,
-                         sampleosc::QualityTier quality, float fallbackReleaseSec, bool classicVelocityCurve) noexcept
+                         sampleosc::QualityTier quality, float fallbackReleaseSec, bool classicVelocityCurve, float velocity01) noexcept
 {
     if (zoneIndex < 0 || zoneIndex >= instrument.numZones())
     {
@@ -719,7 +719,7 @@ void LayerVoice::noteOn (const Instrument& instrument, int zoneIndex, int key, i
     tuneSemitones_ = r.tuneCents * 0.01f + static_cast<float>(r.transpose);
 
     // the gains: volume, key tracking, velocity (curve and tracking)
-    const float vel01 = static_cast<float> (velocity) / 127.0f;
+    const float vel01 = velocity01 >= 0.0f ? velocity01 : static_cast<float> (velocity) / 127.0f;
     float curve = classicVelocityCurve ? std::sin (1.57079633f * vel01) : vel01;
     if (! r.velCurve.empty())
     {
@@ -741,9 +741,9 @@ void LayerVoice::noteOn (const Instrument& instrument, int zoneIndex, int key, i
     }
     const float track = (velTrackPercent >= 0.0f ? velTrackPercent : r.velTrack) * 0.01f;
     float velocityGain = 1.0f - track + track * curve;
-    // Imported mode, zone value of the instrument: an explicit amp_veltrack t is the power 2t of the velocity (t 0 flat, 0.35 -> v^0.7, 0.8 -> v^1.6); an instrument
-    // without one keeps the sine curve at full tracking
-    if (classicVelocityCurve && velTrackPercent < 0.0f && r.velTrackGiven && r.velCurve.empty())
+    // Imported mode: the gain is the power 2t of the velocity (t = amp_veltrack / 100 of the zone or the oscillator's Vel Track override, 1 without one: t 0 flat,
+    // 0.35 -> v^0.7, 0.8 -> v^1.6, 1 -> v^2), absolute over the whole range and not relative to the zone's velocity layer; `velocity` is the one after the preset's velocity curve
+    if (classicVelocityCurve && r.velCurve.empty())
         velocityGain = std::pow (std::max (vel01, 1.0e-4f), 2.0f * std::max (track, 0.0f));
     const float gainDb = r.volumeDb + r.keyTrackDb * static_cast<float> (key - r.center);
     const float dbGain = (gainDb == 0.0f) ? 1.0f : std::pow (10.0f, gainDb * 0.05f);
