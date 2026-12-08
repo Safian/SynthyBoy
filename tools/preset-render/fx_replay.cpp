@@ -2,18 +2,22 @@
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "fx/fx_module.h"
+#include "synthyboy/user_content.h"
+#include "synthyboy/engine.h"
 #include "synthyboy/fx_types.h"
 #include "synthyboy/preset.h"
 #include "wav_reader.h"
 
 #include <algorithm>
 #include <charconv>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <thread>
 
 using namespace synthyboy;
 
@@ -21,37 +25,61 @@ int main (int argc, char** argv)
 {
     if (argc < 5)
     {
-        std::fprintf (stderr, "usage: synthyboy_fx_replay PRESET SLOT_1_TO_16 INPUT.wav OUTPUT.wav [--bpm BPM] [module.key=plain_value ...]\n");
+        std::fprintf (stderr, "usage: synthyboy_fx_replay PRESET SLOT_0_TO_16 INPUT.wav OUTPUT.wav [--bpm BPM] [--content-dir DIR] [module.key=plain_value ...]\n");
         return 2;
     }
     const std::string slotText = argv[2];
     int slot = 0;
     const auto parsed = std::from_chars (slotText.data(), slotText.data() + slotText.size(), slot);
-    if (parsed.ec != std::errc() || parsed.ptr != slotText.data() + slotText.size() || slot < 1 || slot > kNumFxInstances)
+    if (parsed.ec != std::errc() || parsed.ptr != slotText.data() + slotText.size() || slot < 0 || slot > kNumFxInstances)
         return 2;
 
     std::ifstream input (argv[1], std::ios::binary);
     const std::string text ((std::istreambuf_iterator<char> (input)), {});
     PresetMeta meta;
     auto values = ParamValues::defaults();
-    if (loadPreset (text.data(), text.size(), meta, values).status != LoadStatus::ok) return 1;
-    const auto& keys = fxInstanceKeys (slot - 1);
-    const int type = static_cast<int> (values.plain[keys.type]);
-    if (type <= 0 || type >= kNumFxInstanceTypes || type == kFxTypeConvolve || values.plain[keys.on] < 0.5f)
+    StateContent content;
+    if (loadPreset (text.data(), text.size(), meta, values, content).status != LoadStatus::ok) return 1;
+    int type = 0;
+    if (slot == 0)
     {
-        std::fprintf (stderr, "select an enabled algorithmic effect slot\n");
-        return 2;
+        const int convOn = findParamIndex (hashKey ("convolve.on"));
+        if (convOn < 0 || values.plain[convOn] < 0.5f)
+        {
+            std::fprintf (stderr, "convolve instance zero is not enabled\n");
+            return 2;
+        }
+        type = kFxTypeConvolve;
+    }
+    else
+    {
+        const auto& keys = fxInstanceKeys (slot - 1);
+        type = static_cast<int> (values.plain[keys.type]);
+        if (type <= 0 || type >= kNumFxInstanceTypes || values.plain[keys.on] < 0.5f)
+        {
+            std::fprintf (stderr, "select an enabled effect slot\n");
+            return 2;
+        }
+        const auto& desc = fxTypeDescriptor (type);
+        for (int j = 0; j < desc.count; ++j)
+            values.plain[desc.source[j]] = fxInstancePlain (type, j, values.plain[keys.p[j]]);
     }
     const auto& desc = fxTypeDescriptor (type);
-    for (int j = 0; j < desc.count; ++j)
-        values.plain[desc.source[j]] = fxInstancePlain (type, j, values.plain[keys.p[j]]);
 
     synth::FxFrame frame;
+    std::string contentDir = (std::filesystem::path (argv[1]).parent_path() / "content").string();
     for (int i = 5; i < argc; ++i)
     {
         const std::string field = argv[i];
         const bool tempo = field == "--bpm";
+        const bool cdir = field == "--content-dir";
         const size_t eq = field.find ('=');
+        if (cdir)
+        {
+            if (++i == argc) return 2;
+            contentDir = argv[i];
+            continue;
+        }
         if ((tempo && ++i == argc) || (!tempo && eq == std::string::npos)) return 2;
         const char* number = tempo ? argv[i] : field.c_str() + eq + 1;
         char* end = nullptr;
@@ -75,6 +103,18 @@ int main (int argc, char** argv)
     fx::WavAudio audio;
     if (!fx::readWavFile (argv[3], audio) || audio.channels != 2 || audio.totalFrames == 0
         || audio.sampleRate < 8000 || audio.sampleRate > 192000 || std::filesystem::exists (argv[4])) return 1;
+    std::unique_ptr<IEngine> helperEngine;
+    std::shared_ptr<const synth::ContentSet> preparedContent;
+    if (type == kFxTypeConvolve)
+    {
+        const auto cpath = std::filesystem::path (contentDir);
+        const auto userDir = cpath.filename() == "content" ? cpath.parent_path() : cpath;
+        UserContentStore store (userDir.string());
+        store.addPackRoot (cpath.string());
+        helperEngine = createEngine();
+        preparedContent = helperEngine->prepareStateContent (content, values.plain, kMaxParams, &store);
+        frame.content = preparedContent.get();
+    }
     auto effect = synth::makeFxModule (type - 1);
     if (!effect) return 1;
     frame.sampleRate = audio.sampleRate;
@@ -82,6 +122,11 @@ int main (int argc, char** argv)
     effect->prepare (audio.sampleRate);
     effect->reset();
     effect->update (frame, values.plain, nullptr);
+    if (type == kFxTypeConvolve)
+    {
+        std::this_thread::sleep_for (std::chrono::milliseconds (50));
+        effect->update (frame, values.plain, nullptr);
+    }
     // Source stems are captured after Master. Return to the internal rack level before nonlinear DSP.
     const float master = std::pow (10.0f, values.plain[findParamIndex (hashKey ("master.volume"))] * 0.05f);
     constexpr int period = synth::kControlPeriod;

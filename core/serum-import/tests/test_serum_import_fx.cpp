@@ -112,3 +112,50 @@ TEST (serum_fx_plate_reverb_ignores_kParamDelay_for_predelay)
     CHECK_NEAR (slotPlain (r, 0, "reverb.predelay"), 0.0, 1e-4);
     CHECK_NEAR (slotPlain (r, 0, "reverb.decay"), 3500.0, 10.0);
 }
+
+TEST (serum_fx_lead_cal_delay_and_convolve_have_no_dropped_fx_fields)
+{
+    MemResolver res;
+    std::vector<float> ir (4410, 0.0f);
+    ir[0] = 1.0f;
+    ir[441] = 0.25f;
+    res.files["Impulses/Hall.wav"] = wavFloat (ir);
+
+    const auto conv = map ({
+        { "type", num (9.0) },
+        { "FXConv", map ({
+            { "relativePathToIR", text ("Hall.wav") },
+            { "numChannels", num (1) },
+            { "numFrames", num (4410) },
+            { "plainParams", map ({
+                { "kParamEnable", num (1.0) },
+                { "kParamIpTrim", num (-14.369) },
+                { "kParamWet", num (8.924) }
+            }) }
+        }) }
+    });
+    const auto del = fxModule ("FXDelay", 4.0, {
+        { "kParamEnable", num (1.0) },
+        { "kParamMode", num (0.0) },
+        { "kParamBeatSync", num (1.0) },
+        { "kParamTimeL", num (0.072629) },
+        { "kParamTimeR", num (0.059344) },
+        { "kParamOffsetR", num (1.5) },
+        { "kParamFreq", num (603.552) },
+        { "kParamBW", num (3.263) },
+        { "kParamWet", num (0.0) }
+    });
+    Preset p;
+    p.set ("FXRack0", map ({ { "FX", arr ({ del, conv }) } }));
+    const auto r = run (p.file ("LeadCalFX"), &res);
+    CHECK_EQ (r.status, ImportStatus::ok);
+    CHECK (! hasReportItem (r, ItemKind::dropped, "FXDelay"));
+    CHECK (! hasReportItem (r, ItemKind::dropped, "FXConv"));
+    CHECK_NEAR (slotPlain (r, 0, "delay.style"), 1.0, 1e-4);
+    CHECK_NEAR (slotPlain (r, 0, "delay.offset"), 1.5, 1e-4);
+    CHECK_NEAR (slotPlain (r, 0, "delay.division"), 4.0, 1e-4);
+    CHECK_NEAR (slotPlain (r, 0, "delay.division2"), 5.0, 1e-4);
+    CHECK_EQ (value (r, "convolve.on"), 1.0f);
+    CHECK_EQ (value (r, "convolve.law"), 1.0f);
+    CHECK_NEAR (value (r, "convolve.ir_gain"), -14.369, 0.05);
+}
