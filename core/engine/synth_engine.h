@@ -506,6 +506,7 @@ private:
     uint32_t noteCounter = 0, voiceCtlCounter = 0;
     classicwt::OpeningState classicOpening;
     uint8_t classicPrngProfile = 0;
+    bool classicNoiseGenContext = false; // an imported generated noise source is present (it draws from the shared stream at every note start)
     // ---- the preset change (beginPreset): setPresetParams counts a stage, beginPreset counts a request; the audio thread keeps the parameters and the content of the block before until the swap
     std::atomic<uint32_t> presetStaged { 0 };      // setPresetParams calls
     std::atomic<uint32_t> presetRequest { 0 };     // beginPreset calls

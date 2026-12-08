@@ -365,7 +365,8 @@ void Importer::oscillator (int i)
         }
         const int bplain = get (B, "plainParams");
         std::vector<Unmapped> bum;
-        if (isDefaultBlock (bplain)) noteDefault (bplain);
+        // A default wavetable block still carries the source defaults of its rows (the phase at half a cycle, RAND at 100 %): they apply like those of the filter and envelope blocks.
+        if (isDefaultBlock (bplain) && kind != 0) noteDefault (bplain);
         else applyScope (kind == 0 ? std::initializer_list<const char*> { "Warp", "WT" } : kind == 1 ? std::initializer_list<const char*> { "Warp", "Multi" }
                                                                                    : kind == 3 ? std::initializer_list<const char*> { "Warp", "Granular" }
                                                                                    : kind == 4 ? std::initializer_list<const char*> { "Warp", "Spectral" } : std::initializer_list<const char*> { "Warp" },

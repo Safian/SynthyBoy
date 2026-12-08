@@ -13,7 +13,10 @@ enum class Opening : uint8_t { unknown, detached, legato, tail, legatoThenTail, 
 // FXHyperD and active Random/Free LFOs draw from Serum's shared PRNG during preset init,
 // shifting the start cursor used by Osc0/Osc1 RandomPhase before Note 0 arrives.
 // Other FX unit types (Chorus, EQ, Delay, Conv, Reverb, Filter, Comp, Dist, Flanger, Bode, Utils) advance the cursor by 0.
-enum class PrngProfile : uint8_t { standard = 0, hyperFree = 1, hyperRandomSh = 2, hyperFreePolyOverlap = 3, hyperRandomShPolyOverlap = 4, hyperFreePolyHeld = 5 };
+// A generated noise source (also a disabled one) draws from the same stream at every note start, so the draws of the later notes sit further on in it:
+// noiseGen is a note that starts on silence, noiseGenSounding one that starts while another note still sounds (polyphonic).
+enum class PrngProfile : uint8_t { standard = 0, hyperFree = 1, hyperRandomSh = 2, hyperFreePolyOverlap = 3, hyperRandomShPolyOverlap = 4, hyperFreePolyHeld = 5,
+                                   noiseGen = 6, noiseGenSounding = 7 };
 
 struct OpeningState
 {
@@ -324,6 +327,48 @@ inline constexpr uint16_t kHyperRandomSh0Poly[4][3] = {
     {   177, 13992, 13337 }, // serial 3 poly-overlap: R=0.0027, C=0.2135, L=0.2035
     {  9601,  1553, 53012 }, // serial 4 poly-overlap: R=0.1465, C=0.0237, L=0.8089
 };
+
+// Measured start draws of the standard profile (no FXHyperD) for one and two unison voices, Q0.16 turns, by note serial 0..4. One isolated sine oscillator per
+// capture at zero detune with the stereo spread at 100 %, so each lane sits in its own channel: the right lane carries `common` (the same draw for one voice, for
+// the right voice of two, and for every oscillator), the left lane the draw `lane[oscillator]` of the oscillator. The second oscillator and the third one
+// get their own left draws; the first note starts every context from the same cursor.
+struct StandardDraws
+{
+    uint16_t common[5];
+    uint16_t lane[3][5];
+};
+inline constexpr StandardDraws kStandardClean = {
+    { 3322, 1131, 332, 545, 51244 },
+    { { 34923, 9107, 23860, 37861, 6369 }, { 14699, 9431, 18559, 39169, 64124 }, { 19726, 57051, 15248, 37332, 30743 } },
+};
+inline constexpr StandardDraws kStandardNoiseGen = {
+    { 3322, 64277, 1512, 55230, 55183 },
+    { { 34923, 56240, 28823, 29575, 50411 }, { 14699, 18519, 29828, 32298, 59863 }, { 19726, 45985, 19264, 25113, 2996 } },
+};
+inline constexpr StandardDraws kStandardNoiseGenSounding = {
+    { 3357, 63876, 64996, 27021, 55207 },
+    { { 34885, 55760, 51122, 57725, 50459 }, { 14693, 18226, 48391, 58220, 59880 }, { 19719, 46282, 30701, 22699, 2969 } },
+};
+
+/** The measured draws of one or two unison voices of a standard-family profile: out[0] is rank 0 (the right lane), out[1] rank 1 (the left lane). False without a measurement. */
+inline bool standardDraws (PrngProfile profile, int osc, uint32_t serial, int unison, uint16_t (&out)[2]) noexcept
+{
+    if (unison < 1 || unison > 2 || osc < 0 || osc > 2 || serial >= 5)
+        return false;
+    const StandardDraws* t = profile == PrngProfile::standard ? &kStandardClean
+                           : profile == PrngProfile::noiseGen ? &kStandardNoiseGen
+                           : profile == PrngProfile::noiseGenSounding ? &kStandardNoiseGenSounding : nullptr;
+    if (t == nullptr)
+        return false;
+    out[0] = t->common[serial];
+    out[1] = t->lane[osc][serial];
+    return true;
+}
+
+inline bool isStandardFamily (PrngProfile profile) noexcept
+{
+    return profile == PrngProfile::standard || profile == PrngProfile::noiseGen || profile == PrngProfile::noiseGenSounding;
+}
 
 inline const uint16_t* hyperOpeningDraws (PrngProfile profile, int osc, uint32_t serial, int unison) noexcept
 {
