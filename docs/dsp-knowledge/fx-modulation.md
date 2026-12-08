@@ -59,7 +59,7 @@ The first note after the load of a source capture is quieter and settles within 
 
 ## Imported chorus sweep phase offset
 
-The stored `lfophasor` (0.2638, 94.97 degrees) fits the earlyfactory click train within 1 to 2 degrees (first tap rms 0.09 ms L), while the default probe prefers 92 degrees; the 4 degree offset is a property of that capture, not a constant of the source (m-334), so the importer keeps the stored phase. Re-importing `d4`, `d12`, `default0` (`lfophasor = 0`), and `d4-phase` (`lfophasor = 0.25`) with current `3.125 * kParamDepth` scaling confirms click taps stay aligned once past click 0 ([m-342](../measurements/README.md#m-342)).
+The stored `lfophasor` (0.2638, 94.97 degrees) fits the earlyfactory click train within 1 to 2 degrees (first tap rms 0.09 ms L), while the default probe prefers 92 degrees; the 4 degree offset is not a constant of the source (m-334): the default probe reproduces bit for bit on three new captures, its best phase leaves an opposite signed L and R mean (+0.43 / -0.36 ms), a 0.4 ms symmetric stereo tap offset of a 5.6 ms sweep, so the first click and the residual belong to the instrument and the importer keeps the stored phase ([m-383](../measurements/README.md#m-383)). Re-importing `d4`, `d12`, `default0` (`lfophasor = 0`), and `d4-phase` (`lfophasor = 0.25`) with current `3.125 * kParamDepth` scaling confirms click taps stay aligned once past click 0 ([m-342](../measurements/README.md#m-342)).
 
 ## Low tier budget and the imported Reverb
 
