@@ -653,7 +653,7 @@ void LibOsc::update (const OscTick& t, const LibParams& p, const ContentSet* con
                 }
                 else
                 {
-                    const bool inner = (!odd) ? (u == U / 2 - 1 || u == U / 2) : (u == (U - 1) / 2 - 1 || u == (U - 1) / 2 + 1);
+                    const bool inner = (!odd) && (u == U / 2 - 1 || u == U / 2);
                     amp = gBase * (inner ? centreG : outerG) * total;
                     const bool leftLane = u < (U / 2);
                     wl = leftLane ? sa : sb;
@@ -1270,7 +1270,7 @@ void LibOsc::renderType (int type, int t0, int n, float* L, float* R, const floa
                 if (tick.warp[s] == kWarpPdSelf)
                 {
                     const float aw = tick.warpAmount[s];
-                    selfPdFrames += 64.0 * static_cast<double> (aw * aw);
+                    selfPdFrames += 64.0 * static_cast<double> (aw);
                 }
         const int lim = std::min (U, static_cast<int> (sampleVoices.size()));
         for (int u = 0; u < lim; ++u)

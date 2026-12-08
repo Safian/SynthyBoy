@@ -2422,3 +2422,55 @@ TEST (imported_granular_unity_gain_and_classic_lfo_smooth_and_rate_modulation)
     CHECK (pHzClassic >= 48 && pHzClassic <= 56);
     CHECK (pHzNative > 80);
 }
+
+TEST (libosc_classic_unison_u3_uses_outer_blend_weight_and_linear_self_pd)
+{
+    // 1. Odd U = 3 under classic unison gives outer voices outerG (0.0445 at blend = 0), not centreG (1.0).
+    // With outerG = 0.0445 and stereo spread = 100%, Side RMS stays << Mid RMS (~0.11 vs >0.6 when outer = centreG).
+    {
+        Rig r (true, "osc1.type", 1.0f);
+        set (*r.e, "osc1.unison.law", 1.0f);
+        set (*r.e, "osc1.unison.voices", 3.0f);
+        set (*r.e, "osc1.unison.blend", 0.0f);
+        set (*r.e, "osc1.unison.spread", 100.0f);
+        set (*r.e, "osc1.unison.detune", 2.0f);
+        const Out o = r.render (69, 1.0, 0.8);
+        double midSq = 0.0, sideSq = 0.0;
+        for (size_t i = 10000; i < 30000; ++i)
+        {
+            const double m = 0.5 * (o.l[i] + o.r[i]);
+            const double s = 0.5 * (o.l[i] - o.r[i]);
+            midSq += m * m;
+            sideSq += s * s;
+        }
+        const double sideMidRatio = std::sqrt ((sideSq + 1e-18) / (midSq + 1e-18));
+        CHECK (sideMidRatio < 0.25);
+    }
+
+    // 2. SampleOsc kWarpPdSelf under osc1.unison.law = 1 uses linear 64*aw displacement (stronger HF harmonics at 25% than quadratic 64*aw^2).
+    {
+        auto hfEnergy = [] (float warpAmt, bool classic)
+        {
+            Rig r (true, "osc1.type", 1.0f);
+            set (*r.e, "osc1.unison.law", classic ? 1.0f : 0.0f);
+            set (*r.e, "osc1.warp.type", static_cast<float> (synth::kWarpPdSelf));
+            set (*r.e, "osc1.warp.amount", warpAmt);
+            const Out o = r.render (69, 1.0, 0.8);
+            double diffSq = 0.0, totSq = 0.0;
+            for (size_t i = 10001; i < 30000; ++i)
+            {
+                const double d = static_cast<double> (o.l[i]) - static_cast<double> (o.l[i - 1]);
+                diffSq += d * d;
+                totSq += static_cast<double> (o.l[i]) * o.l[i];
+            }
+            return std::sqrt (diffSq / std::max (1e-18, totSq));
+        };
+        const double r0 = hfEnergy (0.0f, true);
+        const double r25 = hfEnergy (25.0f, true);
+        const double r50 = hfEnergy (50.0f, true);
+        const double r25Native = hfEnergy (25.0f, false);
+        CHECK (r25 > r0 * 1.15);
+        CHECK (r25 > r25Native * 1.10);
+        CHECK (r50 > r25);
+    }
+}

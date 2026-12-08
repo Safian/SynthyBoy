@@ -477,8 +477,8 @@ void SampleVoice::reset() noexcept
     antiClickGain_ = 0.0f;
     antiClickStep_ = 0.0f;
     selfPdFrames_ = 0.0;
-    selfPdPrevL_ = 0.0f;
-    selfPdPrevR_ = 0.0f;
+    selfPdHp_ = 0.0f;
+    selfPdHpX_ = 0.0f;
     unisonPitchRatio_ = 1.0f;
     unisonStartOffset_ = 0.0f;
     unisonPan_ = 0.0f;
@@ -525,8 +525,8 @@ void SampleVoice::noteOn (int midiKey, float velocity, const SampleView* sample,
     const double rampFrames = std::max (16.0, 0.0015 * hostSampleRate_);
     antiClickGain_ = 0.0f;
     antiClickStep_ = static_cast<float> (1.0 / rampFrames);
-    selfPdPrevL_ = 0.0f;
-    selfPdPrevR_ = 0.0f;
+    selfPdHp_ = 0.0f;
+    selfPdHpX_ = 0.0f;
     active_ = true;
 }
 
@@ -731,9 +731,7 @@ void SampleVoice::renderFrame (float& outL, float& outR, double rateMult) noexce
 
     const double effRatio = std::fabs (pitchRatio_ * speed_ * rateMult);
 
-    const double readHead = selfPdFrames_ != 0.0
-        ? std::clamp (playhead_ + selfPdFrames_ * static_cast<double> (0.5f * (selfPdPrevL_ + selfPdPrevR_)), boundLo, boundHi)
-        : playhead_;
+    const double readHead = selfPdReadHead (boundLo, boundHi);
 
     if (xLen > 1.0 && readHead >= lEnd - xLen && readHead < lEnd)
     {
@@ -754,8 +752,7 @@ void SampleVoice::renderFrame (float& outL, float& outR, double rateMult) noexce
     {
         readSampleStereo (*sample_, readHead, effRatio, params_.quality, tables, sL, sR);
     }
-    selfPdPrevL_ = sL;
-    selfPdPrevR_ = sR;
+    recordSelfPd (sL, sR, selfPdFrames_ != 0.0 ? static_cast<float> (std::exp (-2.0 * kPi * 70.0 / std::max (8000.0, hostSampleRate_))) : 0.0f);
 
     // Panning (equal-power)
     const float pan = std::max (-1.0f, std::min (1.0f, params_.pan + unisonPan_));
@@ -1166,9 +1163,7 @@ void SampleVoice::renderBlockT (float* outLeft, float* outRight, int numFrames, 
 #endif
         float sL = 0.0f;
         float sR = 0.0f;
-        const double readHead = selfPdFrames_ != 0.0
-            ? std::clamp (playhead_ + selfPdFrames_ * static_cast<double> (0.5f * (selfPdPrevL_ + selfPdPrevR_)), boundLo, boundHi)
-            : playhead_;
+        const double readHead = selfPdReadHead (boundLo, boundHi);
         if (xLen > 1.0 && readHead >= lEnd - xLen && readHead < lEnd)
         {
             const double t = (readHead - (lEnd - xLen)) / xLen;
@@ -1203,8 +1198,7 @@ void SampleVoice::renderBlockT (float* outLeft, float* outRight, int numFrames, 
                 readPlanned<Tier> (plan, table, readHead, sL, sR);
             }
         }
-        selfPdPrevL_ = sL;
-        selfPdPrevR_ = sR;
+        recordSelfPd (sL, sR, selfPdFrames_ != 0.0 ? static_cast<float> (std::exp (-2.0 * kPi * 70.0 / std::max (8000.0, hostSampleRate_))) : 0.0f);
 
         float edge = 1.0f;
         if (fadeEdges)

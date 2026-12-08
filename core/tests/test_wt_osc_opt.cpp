@@ -1844,3 +1844,28 @@ TEST (imported_hyper_prng_profiles_assign_measured_turns)
     // Count=7, rank 0 assigns voice 6 (R3): verify non-zero measured turn 27610/65536 = 0.421295
     CHECK_NEAR (static_cast<double> (ph[6]) / 4294967296.0, 27610.0 / 65536.0, 1.0e-5);
 }
+
+TEST (imported_hyper_randomsh_poly_overlap_assigns_measured_turns)
+{
+    using namespace synthyboy::synth;
+    using classicwt::PrngProfile;
+
+    CHECK (classicwt::hyperOpeningDraws (PrngProfile::hyperRandomSh, 0, 1, 3) != nullptr);
+    CHECK_EQ (classicwt::hyperOpeningDraws (PrngProfile::hyperRandomSh, 0, 1, 3)[0], uint16_t { 16987 });
+    const uint16_t expectedFirst[4] = { 16568, 62810, 177, 9601 };
+    for (uint32_t serial = 1; serial <= 4; ++serial)
+    {
+        const uint16_t* row = classicwt::hyperOpeningDraws (PrngProfile::hyperRandomShPolyOverlap, 0, serial, 3);
+        CHECK (row != nullptr);
+        CHECK_EQ (row[0], expectedFirst[serial - 1]);
+    }
+    WtOsc osc;
+    Rng rng;
+    uint32_t ph[WtOsc::kMaxVoices] = {};
+    osc.startClassicPhase (0.0f, 1.0f, rng, 1, 0, 3, classicwt::Opening::unknown, PrngProfile::hyperRandomShPolyOverlap);
+    osc.getPhases (ph);
+    // Count=3, rank 0 assigns voice 2 (R1), rank 1 assigns voice 0 (C), rank 2 assigns voice 1 (L1).
+    CHECK_NEAR (static_cast<double> (ph[2]) / 4294967296.0, 16568.0 / 65536.0, 1.0e-5);
+    CHECK_NEAR (static_cast<double> (ph[0]) / 4294967296.0, 6580.0 / 65536.0, 1.0e-5);
+    CHECK_NEAR (static_cast<double> (ph[1]) / 4294967296.0, 29295.0 / 65536.0, 1.0e-5);
+}

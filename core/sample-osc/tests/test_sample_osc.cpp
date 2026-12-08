@@ -1028,3 +1028,48 @@ TEST (sample_voice_self_pd_frames_displaces_readhead)
     CHECK (std::sqrt (diffSq / 1536.0) > 0.05);
 }
 
+TEST (sample_voice_self_pd_dc_blocker_preserves_mean)
+{
+    constexpr double sampleRate = 48000.0;
+    constexpr int bufFrames = 2048;
+    auto runWithDc = [&] (float dc)
+    {
+        std::vector<float> bufL (bufFrames, 0.0f);
+        for (int i = 0; i < bufFrames; ++i)
+        {
+            const double th = 2.0 * 3.14159265358979323846 * static_cast<double> (i) / 64.0;
+            bufL[i] = dc + static_cast<float> (0.3 * std::sin (th));
+        }
+        SampleData sd;
+        CHECK (sd.loadFromFrames (bufL.data(), nullptr, bufFrames, sampleRate, 60));
+        const SampleView view = sd.view();
+
+        SampleOscParams params;
+        params.rootKey = 60;
+        params.quality = QualityTier::high;
+        params.loopMode = LoopMode::forward;
+        params.loopStart = 0.0f;
+        params.loopEnd = 1.0f;
+
+        SampleVoice v;
+        v.prepare (sampleRate, 256);
+        v.noteOn (60, 1.0f, &view, params);
+        v.setSelfPdFrames (16.0);
+        std::vector<float> out (16384, 0.0f);
+        for (int s = 0; s < 16384; s += 256)
+            v.process (out.data() + s, nullptr, 256);
+        return out;
+    };
+    const auto a0 = runWithDc (0.0f);
+    const auto a6 = runWithDc (0.6f);
+    const double dcGain = 0.6 * std::sqrt (0.5); // equal-power centre pan gain cos(pi/4)
+    double diffSq = 0.0;
+    for (size_t i = 12000; i < 16384; ++i)
+    {
+        const double d = static_cast<double> (a6[i]) - dcGain - static_cast<double> (a0[i]);
+        diffSq += d * d;
+    }
+    // 70 Hz feedback HP removes static +0.6 DC from the modulation signal after transient settling.
+    CHECK (std::sqrt (diffSq / 4384.0) < 0.005);
+}
+

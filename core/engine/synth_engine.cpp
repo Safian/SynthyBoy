@@ -1751,6 +1751,8 @@ void SynthEngine::startNote (const Pressed& n, bool fromRecall, const Voice* rel
     ns.classicOpening = classicOpening.start (ns.serial, mono, havePrev, fromRecall);
     ns.classicPrngProfile = !classicMode ? classicwt::PrngProfile::standard
         : (classicPrngProfile == 1 && !mono && havePrev && ns.serial == 1) ? classicwt::PrngProfile::hyperFreePolyOverlap
+        : (classicPrngProfile == 2 && !mono && (havePrev || classicOpening.sequence == classicwt::Opening::polyOverlap) && ns.serial >= 1 && ns.serial < 5)
+            ? classicwt::PrngProfile::hyperRandomShPolyOverlap
         : static_cast<classicwt::PrngProfile> (classicPrngProfile);
     chosen->start (ns, chosen->lastL(), chosen->lastR());
     if (heldVoice != nullptr)

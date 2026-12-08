@@ -182,9 +182,23 @@ private:
     // Anti-click envelope
     float antiClickGain_ = 0.0f;
     float antiClickStep_ = 0.0f;
+    double selfPdReadHead (double boundLo, double boundHi) const noexcept
+    {
+        if (selfPdFrames_ == 0.0)
+            return playhead_;
+        return std::clamp (playhead_ + selfPdFrames_ * static_cast<double> (selfPdHp_), boundLo, boundHi);
+    }
+
+    void recordSelfPd (float sL, float sR, float alpha) noexcept
+    {
+        const float raw = 0.5f * (sL + sR);
+        selfPdHp_ = alpha * (selfPdHp_ + raw - selfPdHpX_);
+        selfPdHpX_ = raw;
+    }
+
     double selfPdFrames_ = 0.0;
-    float selfPdPrevL_ = 0.0f;
-    float selfPdPrevR_ = 0.0f;
+    float selfPdHp_ = 0.0f;
+    float selfPdHpX_ = 0.0f;
 };
 
 } // namespace sampleosc
