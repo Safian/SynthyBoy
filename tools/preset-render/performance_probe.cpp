@@ -44,6 +44,7 @@ void writeFixture (const char* path)
                               { "numFrames", num (18432) }, { "sampleRate", num (44100) },
                               { "plainParams", plain ({ { "kParamInitialPhase", 0 }, { "kParamRandomPhase", 0 } }) } });
     patch.set ("Oscillator0", map ({ { "plainParams", plain ({ { "kParamVolume", 0.25 } }) }, { "WTOsc0", table } }));
+    patch.set ("Env0", map ({ { "plainParams", plain ({}) } })); // a real file always carries the amplitude envelope: its defaults, not the engine's
     int slot = 0;
     for (int source : { 1, 18, 25 }) // wheel, channel pressure, macro 1
         patch.set ("ModSlot" + std::to_string (slot++),
@@ -63,7 +64,11 @@ void run (char** args)
     if ((tier != "high" && tier != "low") || std::find (gestures.begin(), gestures.end(), gesture) == gestures.end())
         throw std::runtime_error ("unknown tier or gesture");
     juce::AudioPluginFormatManager manager;
+   #if JUCE_MAJOR_VERSION >= 8
     manager.addFormat (std::make_unique<juce::VST3PluginFormat>());
+   #else
+    manager.addFormat (new juce::VST3PluginFormat());
+   #endif
     juce::OwnedArray<juce::PluginDescription> found;
     manager.getFormats()[0]->findAllTypesForFile (found, std::filesystem::absolute (args[1]).string());
     auto description = std::find_if (found.begin(), found.end(), [] (auto* p) { return p->isInstrument; });
