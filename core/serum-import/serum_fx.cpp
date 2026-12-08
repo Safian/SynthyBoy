@@ -31,6 +31,20 @@ double clampd (double v, double lo, double hi) { return std::max (lo, std::min (
 constexpr double kSerumEqFreq1 = 209.6, kSerumEqFreq2 = 2040.7, kSerumEqReso = 60.0; // the Serum 2.1.5 defaults of the equalizer bands (measured: tools/ref-compare/eqdef.py)
 constexpr double kSerumLimitRatio = 1.0e5; // a Serum compressor RATIO from here on is the LIMIT detent (the file stores 1,000,000)
 
+// Threshold shift (dB) of the finite-ratio single-band compressor on top of the limiter ceiling of the table (`convert` of kParamThresh): the source reduces a sustained saw by (1 - 1 / ratio) of an
+// amount that depends on the knob only and is smaller than the peak compressor of the engine reduces at the table value; measured at ratio 8 over the knob 0.3 .. 0.9 (m-430), zero where the knob
+// gives no reduction and above 0.85, where the engine's reduction saturates.
+double singleBandThresholdShiftDb (double knob)
+{
+    static const double kKnob[] = { 0.30, 0.35, 0.40, 0.45, 0.50, 0.55, 0.60, 0.65, 0.70, 0.75, 0.80, 0.85 };
+    static const double kShift[] = { 0.0, 1.0, 1.65, 2.05, 2.47, 3.03, 3.5, 3.85, 4.0, 3.6, 1.4, 0.0 };
+    constexpr int n = static_cast<int> (sizeof kKnob / sizeof kKnob[0]);
+    if (knob <= kKnob[0] || knob >= kKnob[n - 1]) return 0.0;
+    int i = 0;
+    while (i + 2 < n && knob > kKnob[i + 1]) ++i;
+    return kShift[i] + (kShift[i + 1] - kShift[i]) * (knob - kKnob[i]) / (kKnob[i + 1] - kKnob[i]);
+}
+
 // IR GAIN of our convolver (dB) for the stored IpTrim knob: the knob spans -34 .. +6 dB linearly at 1 dB per dB and is the peak of the played impulse (the impulse is peak normalised after its resampling, so the
 // level follows from the knob alone, for every library file: m-387); earlier knots compressed above -8 dB only because the test preset clipped the +-4.0 host output rail (m-344).
 double convolveIrGainDb (double ipTrim)
@@ -890,14 +904,20 @@ void Importer::fxEntry (int rack, int index, int node, const std::string& path)
         put ("compressor.limit", classicLimiter ? 1 : 2, nullptr);   // in the multiband mode the ratio at the limit detent is the ceiling of the band ratios
         if (classicLimiter)
             store ("compressor.classic_limit", 1, nullptr);
-        else if (fileOrZero ("kParamMultiband") < 0.5)
+        else if (fileOrZero ("kParamMultiband") < 0.5 && find ("kParamThresh") >= 0 && isNumber (find ("kParamThresh")))
         {
-            // a finite-ratio single band: the threshold knob puts the peak compressor of the engine where the source reduces the same (singleBandThresholdShiftDb); the file's default is 0.5
-            const int tn = find ("kParamThresh");
-            const double knob = std::clamp (tn >= 0 && isNumber (tn) ? num (tn) : 0.5, 0.0, 1.0);
-            const double db = std::min (12.0, compressorThresholdDb (knob) + singleBandThresholdShiftDb (knob));
-            for (const char* band : { "low", "mid", "high" })
-                put (std::string ("compressor.") + band + ".upper_threshold", db, nullptr);
+            // a finite-ratio single band: the threshold knob puts the peak compressor of the engine where the source reduces the same (singleBandThresholdShiftDb, m-430)
+            const Rule* thresholdRule = nullptr;
+            for (size_t i = 0; i < count; ++i)
+                if (std::strcmp (rows[i].param, "kParamThresh") == 0)
+                    thresholdRule = rows + i;
+            const double knob = std::clamp (num (find ("kParamThresh")), 0.0, 1.0);
+            if (thresholdRule != nullptr)
+            {
+                const double db = std::min (12.0, convert (*thresholdRule, knob) + singleBandThresholdShiftDb (knob));
+                for (const char* band : { "low", "mid", "high" })
+                    put (std::string ("compressor.") + band + ".upper_threshold", db, nullptr);
+            }
         }
     }
     if (type == kFxTypeEq)
