@@ -1889,6 +1889,19 @@ TEST (imported_classic_kpwm_and_hyper_u1_prng_turns)
     CHECK_EQ (classicwt::hyperOpeningDraws (classicwt::PrngProfile::hyperFree, 0, 0, 3)[0], uint16_t { 38666 });
 }
 
+// Imported kFM_TZ (A and B) does not offset the phase: the modulator moves the oscillator frequency (115000 * a^4.18 Hz per unit of modulator), which the
+// scalar oscillator loop accumulates on the phase. The native warp keeps the 0.3 * m * a phase offset.
+TEST (imported_classic_kfm_tz_leaves_the_phase_to_the_frequency_accumulator)
+{
+    using namespace synthyboy::synth;
+    float win = 1.0f;
+    for (int type : { static_cast<int> (kWarpFmTzA), static_cast<int> (kWarpFmTzB) })
+    {
+        CHECK_NEAR (warpPhase (type, 0.3f, 0.5f, 0.0f, 0.8f, win, nullptr, false, true), 0.3f, 1.0e-6);
+        CHECK_NEAR (warpPhase (type, 0.3f, 0.5f, 0.0f, 0.8f, win, nullptr, false, false), 0.3f + 0.8f * 0.5f * 0.3f, 1.0e-6);
+    }
+}
+
 TEST (imported_hyper_u2_and_poly_held_prng_turns)
 {
     using namespace synthyboy::synth;

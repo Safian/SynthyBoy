@@ -1939,8 +1939,10 @@ private:
                     return readWarpSample (idx, fr, wBk);
                 };
                 // FM A / B, Thru-Zero and Linear alone (no second warp, no filter stage): the phase is p + m * a * 0.3, wrapped; no window, and the sample stage of these warps does
-                // nothing. The same arithmetic as sampleAt () for this case, read in place; m is the other oscillator's signal interpolated as in sampleAt ()
-                const bool fmOnly = !reference_ && tick.warp[1] == 0
+                // nothing. Classic thru-zero FM accumulates frequency deviation directly on `ph` in the scalar oversampled loop.
+                const bool classicTz0 = tick.law == 1 && (tick.warp[0] == kWarpFmTzA || tick.warp[0] == kWarpFmTzB);
+                const bool classicTz1 = tick.law == 1 && (tick.warp[1] == kWarpFmTzA || tick.warp[1] == kWarpFmTzB);
+                const bool fmOnly = !reference_ && !classicTz0 && !classicTz1 && tick.warp[1] == 0
                                     && (tick.warp[0] == kWarpFmA || tick.warp[0] == kWarpFmB || tick.warp[0] == kWarpFmTzA || tick.warp[0] == kWarpFmTzB || tick.warp[0] == kWarpFmLinA
                                         || tick.warp[0] == kWarpFmLinB);
                 const float* fmCross = cs0 >= 0 && cross != nullptr ? cross[cs0] : nullptr;
@@ -1964,7 +1966,7 @@ private:
                 // the weights of the second cycle are laid out first, by the integer steps of the scalar loop. FM alone has its own lane form (fmGroup4) with the modulator terms
                 // t = (m * a0) * 0.3 made one by one first. Not in the reference mode (the code before these forms).
                 const bool sd0 = !reference_ && warpIsSampleDomain (tick.warp[0]), sd1 = !reference_ && warpIsSampleDomain (tick.warp[1]);
-                const bool lanes = !tick.scalarWarp && !filt0 && !filt1 && (lanePhaseWarp (tick.warp[0]) || sd0) && (lanePhaseWarp (tick.warp[1]) || sd1)
+                const bool lanes = !tick.scalarWarp && !classicTz0 && !classicTz1 && !filt0 && !filt1 && (lanePhaseWarp (tick.warp[0]) || sd0) && (lanePhaseWarp (tick.warp[1]) || sd1)
                                    && std::fabs (tick.warpPhase[0]) < 1000.0f && std::fabs (tick.warpPhase[1]) < 1000.0f;
                 const bool fmLanes = fmOnly && !tick.scalarWarp;
 #else
@@ -2040,17 +2042,36 @@ private:
 #endif
                 }
                 else
-                for (int k = 0; k < n; ++k)
                 {
-                    const float t = static_cast<float> (t0 + k + 1) * invP;
-                    const uint32_t incO = static_cast<uint32_t> (lerp (prevInc[v], curInc[v], t) * (4294967296.0f / static_cast<float> (os)));
-                    const float wBk = hasBlend ? lerp (wB0, wB1, stepFrac (k + 1)) : 0.0f; // only a second cycle has a weight
-                    for (int j = 0; j < os; ++j)
+                    const double tzScale0 = (classicTz0 && cs0 >= 0 && cross != nullptr && cross[cs0] != nullptr)
+                        ? 115000.0 * std::pow (static_cast<double> (std::max (0.0f, a0)), 4.18) * (4294967296.0 / rateI) : 0.0;
+                    const double tzScale1 = (classicTz1 && cs1 >= 0 && cross != nullptr && cross[cs1] != nullptr)
+                        ? 115000.0 * std::pow (static_cast<double> (std::max (0.0f, a1)), 4.18) * (4294967296.0 / rateI) : 0.0;
+                    for (int k = 0; k < n; ++k)
                     {
-                        buf[nt - 1 + k * os + j] = syncOnly ? syncSample (ph, wBk)
-                                                            : (fmOnly ? fmSample (ph, k, static_cast<float> (j + 1) * (1.0f / static_cast<float> (os)), wBk)
-                                                                      : sampleAt (ph, k, static_cast<float> (j + 1) * (1.0f / static_cast<float> (os)), wBk));
-                        ph += incO;
+                        const float t = static_cast<float> (t0 + k + 1) * invP;
+                        const uint32_t incO = static_cast<uint32_t> (lerp (prevInc[v], curInc[v], t) * (4294967296.0f / static_cast<float> (os)));
+                        const float wBk = hasBlend ? lerp (wB0, wB1, stepFrac (k + 1)) : 0.0f; // only a second cycle has a weight
+                        for (int j = 0; j < os; ++j)
+                        {
+                            const float fk = static_cast<float> (j + 1) * (1.0f / static_cast<float> (os));
+                            buf[nt - 1 + k * os + j] = syncOnly ? syncSample (ph, wBk)
+                                                                : (fmOnly ? fmSample (ph, k, fk, wBk)
+                                                                          : sampleAt (ph, k, fk, wBk));
+                            if (classicTz0 || classicTz1)
+                            {
+                                double dph = static_cast<double> (incO);
+                                if (tzScale0 != 0.0)
+                                    dph += tzScale0 * static_cast<double> (lerp (k > 0 ? cross[cs0][k - 1] : lastCross[cs0], cross[cs0][k], fk));
+                                if (tzScale1 != 0.0)
+                                    dph += tzScale1 * static_cast<double> (lerp (k > 0 ? cross[cs1][k - 1] : lastCross[cs1], cross[cs1][k], fk));
+                                ph += static_cast<uint32_t> (static_cast<int32_t> (std::llround (dph)));
+                            }
+                            else
+                            {
+                                ph += incO;
+                            }
+                        }
                     }
                 }
                 if (blepOn || blampOn)

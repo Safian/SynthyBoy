@@ -181,8 +181,10 @@ inline float warpPhase (int type, float p, float a, float ph, float m, float& wi
         }
         case kWarpPulse:
             return std::min (p / (classic ? std::max (1.0f - a, 1.0e-3f) : (1.0f - 0.7f * a)), 1.0f);
-        case kWarpFmA: case kWarpFmB: case kWarpFmTzA: case kWarpFmTzB:
+        case kWarpFmA: case kWarpFmB:
             return frac (p + m * a * 0.3f);
+        case kWarpFmTzA: case kWarpFmTzB:
+            return classic ? p : frac (p + m * a * 0.3f);
         case kWarpFmExpA: case kWarpFmExpB:
             return frac (p + std::copysign (std::expm1 (std::fabs (m) * 2.0f) * (1.0f / 6.389f), m) * a * 0.3f);
         case kWarpFmLinA: case kWarpFmLinB:
