@@ -2728,3 +2728,99 @@ TEST (voice_classic_voice_amp_prefilter_and_continuous_phase_mod)
     CHECK_NEAR (midNoteShift (true), 0.0, 0.05);   // imported mode shifts running phase by 90 deg
     CHECK_NEAR (midNoteShift (false), 1.0, 0.01);  // native mode ignores mid-note phase changes
 }
+
+// Under classic_transfer, pre-fader Sub cross-modulation (kPD_SUB) delivers unit-peak oscMono[3] without 1/sqrt(2) excess
+// and renders Sub before Osc 1..3 so carrier/modulator have zero control-period lag (matching Serum sin(x + b*sin(x))).
+TEST (voice_classic_sub_prefader_crossmod_unit_level_and_zero_lag)
+{
+    auto renderCase = [] (bool classic, float osc4Level, float warpPct)
+    {
+        auto e = make();
+        set (*e, "master.volume", 0.0f);
+        set (*e, "master.velocity_track", 0.0f);
+        set (*e, "matrix.classic_transfer", classic ? 1.0f : 0.0f);
+        set (*e, "warp.classic_transfer", classic ? 1.0f : 0.0f);
+        set (*e, "osc1.on", 0.0f);
+        set (*e, "filter1.on", 0.0f);
+        set (*e, "osc2.on", 1.0f);
+        set (*e, "osc2.level", 100.0f);
+        set (*e, "osc2.wavetable", static_cast<float> (kWavetableSine));
+        set (*e, "osc2.phase", 0.0f);
+        set (*e, "osc2.random_phase", 0.0f);
+        set (*e, "osc2.unison.law", classic ? 1.0f : 0.0f);
+        set (*e, "osc2.destination", 3.0f);
+        set (*e, "osc2.warp.type", 65.0f); // kPD_SUB
+        set (*e, "osc2.warp.amount", warpPct);
+        set (*e, "osc4.on", 1.0f);
+        set (*e, "osc4.type", static_cast<float> (kOscTypeSub));
+        set (*e, "osc4.wavetable", static_cast<float> (kWavetableSub));
+        set (*e, "osc4.frame", 0.0f);
+        set (*e, "osc4.phase", 0.0f);
+        set (*e, "osc4.unison.law", 0.0f);
+        set (*e, "osc4.classic_sub", classic ? 1.0f : 0.0f);
+        set (*e, "osc4.destination", 6.0f); // None
+        set (*e, "osc4.level", osc4Level);
+        set (*e, "env1.attack", 1.0f);
+        set (*e, "env1.decay", 1.0f);
+        set (*e, "env1.sustain", 100.0f);
+        set (*e, "env1.release", 50.0f);
+        return sbtest::render (*e, { sbtest::noteOn (0, 48) }, 24000, 256);
+    };
+    auto harmonics = [] (const std::vector<float>& buf)
+    {
+        const double f0 = 440.0 * std::pow (2.0, (48 - 69) / 12.0);
+        const int i0 = 4800, i1 = 21600;
+        double dc = 0.0, dcW = 0.0;
+        for (int i = i0; i < i1; ++i)
+        {
+            const double u = static_cast<double> (i - i0) / static_cast<double> (i1 - i0);
+            const double win = 0.5 - 0.5 * std::cos (2.0 * 3.14159265358979323846 * u);
+            dc += buf[static_cast<size_t> (i)] * win;
+            dcW += win;
+        }
+        dc /= dcW;
+        auto magAt = [&] (int h)
+        {
+            double re = 0.0, im = 0.0, wsum = 0.0;
+            const double w = 2.0 * 3.14159265358979323846 * (h * f0) / 48000.0;
+            for (int i = i0; i < i1; ++i)
+            {
+                const double u = static_cast<double> (i - i0) / static_cast<double> (i1 - i0);
+                const double win = 0.5 - 0.5 * std::cos (2.0 * 3.14159265358979323846 * u);
+                const double x = buf[static_cast<size_t> (i)] * win;
+                const double ang = w * static_cast<double> (i - i0);
+                re += x * std::cos (ang);
+                im -= x * std::sin (ang);
+                wsum += win;
+            }
+            return 2.0 * std::hypot (re, im) / wsum;
+        };
+        return std::tuple<double, double, double, double> (dc, magAt (1), magAt (2), magAt (12));
+    };
+
+    // 1. At amount 50% (beta = 5.275 * 0.5^4 * 2*pi = 2.071 rad): zero-lag sin(x + b*sin(x)) has |dc| < 2e-3 and h2 > h1 (Serum sin_pd_0500 h1=0.056, h2=0.214).
+    const auto out50Mute = renderCase (true, 0.0f, 50.0f);
+    const auto out50Full = renderCase (true, 100.0f, 50.0f);
+    const auto [dc50, h1_50, h2_50, h12_50] = harmonics (out50Mute.left);
+    (void) h12_50;
+    CHECK (std::fabs (dc50) < 0.015);
+    CHECK (h2_50 > h1_50 * 2.5);
+    double maxDiff50 = 0.0;
+    for (size_t i = 0; i < out50Mute.left.size(); ++i)
+        maxDiff50 = std::max (maxDiff50, static_cast<double> (std::fabs (out50Mute.left[i] - out50Full.left[i])));
+    CHECK (maxDiff50 < 1.0e-5);
+
+    // 2. At Keys amount 80.7086% (beta = 2.238 cycles): h12 peaks above h1 (Serum sin_pd_0807 h1=0.091, h12=0.146).
+    const auto out807 = renderCase (true, 0.0f, 80.708605f);
+    const auto [dc807, h1_807, h2_807, h12_807] = harmonics (out807.left);
+    (void) h2_807;
+    CHECK (std::fabs (dc807) < 0.005);
+    CHECK (h12_807 > h1_807 * 1.2);
+
+    // 3. Native mode (classic_transfer = 0) stays silent from muted Sub (pre-fader crossmod off).
+    const auto natMute = renderCase (false, 0.0f, 50.0f);
+    const auto [dcNat, h1Nat, h2Nat, h12Nat] = harmonics (natMute.left);
+    (void) dcNat; (void) h12Nat;
+    CHECK (h2Nat < 1.0e-3);
+    CHECK (h1Nat > 0.5);
+}

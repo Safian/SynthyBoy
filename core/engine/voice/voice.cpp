@@ -1774,8 +1774,10 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
         oscOutScalePrev[o] = oscOutScale[o];
         if (oscCrossPreFader[o])
         {
-            oscOutScale[o] = t.level;
-            t.level = 1.0f;
+            // Sub (law == 0, U == 1, spread == 0) has WtOsc gain sa + sb = sqrt(2); scale by 1/sqrt(2) so oscMono carries unit peak.
+            const float crossUnity = (isSub && op.law == 0) ? 0.7071067811865475f : 1.0f;
+            oscOutScale[o] = t.level / crossUnity;
+            t.level = crossUnity;
         }
         else
         {
@@ -2295,8 +2297,13 @@ void Voice::render (const MixOut& out, int n, int t0) noexcept
     };
 
     // ---- sources
-    for (int o = 0; o < 4; ++o)
+    // Under classicMatrixTransfer, render an unwarped Sub (osc 4) before oscillators 1..3 so kPD_SUB/kFM_SUB read zero-lag oscMono[3].
+    const bool subFirst = gl != nullptr && gl->base != nullptr && pidx != nullptr
+                          && gl->base[pidx->classicMatrixTransfer] >= 0.5f
+                          && oscOn[3] && oscPart[3].warp[0] == 0 && oscPart[3].warp[1] == 0;
+    for (int step = 0; step < 4; ++step)
     {
+        const int o = subFirst ? ((step + 3) & 3) : step;
         if (!oscOn[o])
             continue; // nothing reads oscL / oscR of an oscillator that is off (route () is not reached)
         const float* cross[6];
