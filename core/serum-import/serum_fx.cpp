@@ -107,7 +107,7 @@ void Importer::fxBudgetNote()
     if (names.empty()) return;
     char cost[64];
     std::snprintf (cost, sizeof cost, "%.1f of %d percent", res.requestedCenti * 0.01, budgetPct);
-    entry (ItemKind::approximated, Reason::tierNote, "fx", "fx.budget.low", cost, "", names, "fx_budget_tier_low_bypasses");
+    entry (ItemKind::approximated, Reason::tierNote, "fx", "fx.budget.low", cost, "", names, "fx_budget_tier_low_bypasses", 0);
 }
 
 void Importer::fxRack (int rack, bool fileIsRack)
