@@ -161,7 +161,7 @@ TEST (serum_fx_lead_cal_delay_and_convolve_have_no_dropped_fx_fields)
 }
 
 // Convolution: IpTrim follows 1 dB/dB linearly across [-34, +6] dB (+0.40 dB peak-norm offset; m-344, correcting the clipped Woody table in m-299)
-// and the source Wet law E = sin^2(pi w / 200), D = 1 - E^2 against our equal power module (Wet 19.12 -> convolve.mix 5.6, level -0.03 dB).
+// and the source Wet law E = sin^2(pi w / 200), D = 1 - E^2 evaluated by the module after modulation (the Wet knob 19.12 stays convolve.mix 19.12 with convolve.classic_mix 1).
 TEST (serum_fx_convolve_ir_gain_follows_the_measured_knob_and_wet_uses_the_source_law)
 {
     MemResolver res;
@@ -183,8 +183,9 @@ TEST (serum_fx_convolve_ir_gain_follows_the_measured_knob_and_wet_uses_the_sourc
         const auto r = run (p.file ("ConvTrim"), &res);
         CHECK_EQ (r.status, ImportStatus::ok);
         CHECK_NEAR (value (r, "convolve.ir_gain"), k.ourGain, 0.05);
-        CHECK_NEAR (value (r, "convolve.mix"), 5.6, 0.25);
-        CHECK_NEAR (value (r, "convolve.level"), -0.03, 0.1);
+        CHECK_NEAR (value (r, "convolve.mix"), 19.12, 0.01);
+        CHECK_EQ (value (r, "convolve.classic_mix"), 1.0);
+        CHECK_NEAR (value (r, "convolve.level"), 0.0, 0.3);
     }
 }
 

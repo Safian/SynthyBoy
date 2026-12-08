@@ -1133,7 +1133,7 @@ public:
     {
         ir = K ("convolve.ir"); size = K ("convolve.size"); tone = K ("convolve.tone"); phiMin = K ("convolve.phi_min"); predelay = K ("convolve.predelay");
         sync = K ("convolve.sync"); division = K ("convolve.division"); attack = K ("convolve.attack"); decay = K ("convolve.decay"); damp = K ("convolve.damp");
-        irGain = K ("convolve.ir_gain"); mix = K ("convolve.mix"); law = K ("convolve.law");
+        irGain = K ("convolve.ir_gain"); mix = K ("convolve.mix"); law = K ("convolve.law"); classicMix = K ("convolve.classic_mix");
     }
     ~ConvolveModule() override
     {
@@ -1184,6 +1184,7 @@ public:
         // live parameters
         live.tone = std::clamp (pct (b, d, tone), -1.0f, 1.0f);
         live.mix = wetMix (clamp01 (pct (b, d, mix)));
+        liveClassicMix = classicMix >= 0 && b[classicMix] >= 0.5f;
         const int s = choice (b, sync);
         live.bpm = s != 0;
         live.tempoBpm = f.bpm;
@@ -1251,6 +1252,7 @@ public:
         makeup::WetShaping sh;
         sh.tone = std::clamp (pct (b, d, tone), -1.0f, 1.0f);
         sh.classicLaw = choice (b, law) == 1;
+        sh.classicMix = classicMix >= 0 && b[classicMix] >= 0.5f;
         sh.makeupCornerHz = sh.classicLaw && sh.tone != 0.0f ? static_cast<float> (fx::Convolve::toneCornerHz (static_cast<double> (sh.tone) * 100.0)) : 0.0f;
         const int s = choice (b, sync);
         double delay = V (b, d, predelay) * 0.001;
@@ -1259,7 +1261,7 @@ public:
         sh.delaySeconds = static_cast<float> (std::clamp (delay, 0.0, 2.0));
         const float mixNow = clamp01 (pct (b, d, mix));
         SpecCache& c = specCache;
-        if (!(c.valid && c.generation == specGeneration && c.mix == mixNow && c.tone == sh.tone && c.delay == sh.delaySeconds && c.corner == sh.makeupCornerHz && c.classic == sh.classicLaw && c.rate == sampleRate))
+        if (!(c.valid && c.generation == specGeneration && c.mix == mixNow && c.tone == sh.tone && c.delay == sh.delaySeconds && c.corner == sh.makeupCornerHz && c.classic == sh.classicLaw && c.classicMix == sh.classicMix && c.rate == sampleRate))
         {
             makeup::convolveBandPowers (specLive, sh, mixNow, sampleRate, c.bands, c.coherent);
             c.valid = true;
@@ -1268,6 +1270,7 @@ public:
             c.tone = sh.tone;
             c.delay = sh.delaySeconds;
             c.corner = sh.makeupCornerHz;
+            c.classicMix = sh.classicMix;
             c.classic = sh.classicLaw;
             c.rate = sampleRate;
         }
@@ -1285,7 +1288,7 @@ public:
     {
         if (!present || active == nullptr)
             return;
-        const MixGains mg (live.mix);
+        const MixGains mg (live.mix, liveClassicMix ? 1.0f : -1.0f);
         float wl[kControlPeriod], wr[kControlPeriod];
         for (int pos = 0; pos < n;)
         {
@@ -1489,7 +1492,7 @@ private:
     };
     struct SpecCache
     {
-        bool valid = false, classic = false;
+        bool valid = false, classic = false, classicMix = false;
         unsigned generation = 0;
         float mix = 0, tone = 0, delay = 0, corner = 0;
         float bands[makeup::kBands] = {}, coherent[makeup::kBands] = {};
@@ -1504,7 +1507,7 @@ private:
     SpecCache specCache;
     unsigned specGeneration = 0;
 
-    int ir, size, tone, phiMin, predelay, sync, division, attack, decay, damp, irGain, mix, law;
+    int ir, size, tone, phiMin, predelay, sync, division, attack, decay, damp, irGain, mix, law, classicMix;
     double sampleRate = 48000.0;
     int block = 512;
     bool present = false;
@@ -1514,6 +1517,7 @@ private:
     Job job;
     Key builtKey;
     struct { float tone = 0.0f, mix = 0.3f, preDelay = 0.0f; bool bpm = false; double tempoBpm = 120.0, preDelayBeats = 0.25; } live;
+    bool liveClassicMix = false;   // convolve.classic_mix: the imported Wet law (dry 1 - sin^4, wet sin^2 of the Wet knob after modulation)
 };
 } // namespace
 

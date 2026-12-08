@@ -437,7 +437,12 @@ void convolveBandPowers (const BandSpectrum& spec, const WetShaping& sh, float m
         return;
     }
     const float a = clamp01 (mix) * (kPif * 0.5f);
-    const float c = std::cos (a), s = std::sin (a);
+    float c = std::cos (a), s = std::sin (a);
+    if (sh.classicMix)
+    {
+        s *= s;
+        c = 1.0f - s * s;
+    }
     const bool tone = sh.tone != 0.0f;
     float lowGain = 1.0f, highGain = 1.0f;
     double alpha = 0.0;

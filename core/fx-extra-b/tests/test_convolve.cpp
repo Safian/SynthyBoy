@@ -300,3 +300,30 @@ TEST (convolve_ir_switch_crossfade_is_click_free)
     CHECK_NEAR (l2[64], -1.0f, 1.0e-5f);
     CHECK_NEAR (l2[127], -1.0f, 1.0e-5f);
 }
+
+// The impulse is resampled to the rate the effect runs at, so its time scale is the same at every rate (the reference instrument does the same: its runner loads
+// the state before it prepares the plug-in, and only when the rate is not known at that moment the impulse is played frame for frame, which is not what a host gives).
+// A 44.1 kHz file with a click 10 ms in puts the first echo at 10 ms for 44.1, 48, 88.2 and 96 kHz, with and without the classic law.
+TEST (convolve_impulse_time_scale_follows_the_rate_the_effect_runs_at)
+{
+    const double irSr = 44100.0;
+    std::vector<float> ir (500, 0.0f);
+    ir[441] = 1.0f;
+
+    for (const bool classic : { false, true })
+        for (const double sr : { 44100.0, 48000.0, 88200.0, 96000.0 })
+        {
+            Convolve convolve;
+            convolve.prepare (sr, 512);
+            convolve.params.classicLaw = classic;
+            convolve.params.hostRate = classic ? sr : 0.0;
+            std::vector<float> irL, irR;
+            const int frames = convolve.shapedIr (ir.data(), static_cast<int> (ir.size()), 1, irSr, irL, irR);
+            CHECK (frames > 0);
+            int peak = 0;
+            for (int i = 0; i < frames; ++i)
+                if (std::fabs (irL[static_cast<size_t> (i)]) > std::fabs (irL[static_cast<size_t> (peak)]))
+                    peak = i;
+            CHECK (std::abs (peak - static_cast<int> (std::lround (0.010 * sr))) <= 1);
+        }
+}

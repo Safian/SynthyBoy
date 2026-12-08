@@ -772,6 +772,11 @@ void Importer::fxEntry (int rack, int index, int node, const std::string& path)
         {
             put ("utility.classic_mode", 1.0, nullptr);
         }
+        else if (type == kFxTypeConvolve)
+        {
+            // The Wet knob stays the source knob: the module evaluates dry 1 - sin^4 and wet sin^2 after modulation (a route into Wet moves the knob before the law, m-380).
+            put ("convolve.classic_mix", 1.0, nullptr);
+        }
         else wetGain = fxWetGainDb (type);
         if (type == kFxTypeFilter)
         {
@@ -779,7 +784,7 @@ void Importer::fxEntry (int rack, int index, int node, const std::string& path)
         }
         double probeWet = 0.0, probeLevel = 0.0;
         const bool haveLaw = fxMixRemap (type, 0.5, 0.0, probeWet, probeLevel);
-        const bool runtimeMix = type == kFxTypeChorus || type == kFxTypeDistortion || type == kFxTypeFilter || type == kFxTypeReverb || type == kFxTypeDelay || type == kFxTypeHyperDimension || type == kFxTypeFlanger;
+        const bool runtimeMix = type == kFxTypeChorus || type == kFxTypeDistortion || type == kFxTypeFilter || type == kFxTypeReverb || type == kFxTypeDelay || type == kFxTypeHyperDimension || type == kFxTypeFlanger || type == kFxTypeConvolve;
         if (!runtimeMix && (std::fabs (wetGain) > 0.05 || haveLaw) && wetRule != nullptr && levelRule != nullptr && ! (type == kFxTypeHyperDimension && fileOrDefault ("kParamUnison", 4.0) < 0.5))
         {
             const double w = std::max (0.0, std::min (1.0, fileOrDefault ("kParamWet", wetRule->serumDefault) * 0.01));
