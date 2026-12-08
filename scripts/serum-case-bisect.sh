@@ -26,5 +26,5 @@ for c in "${commits[@]}"; do
     bash /Users/szabi/Documents/Projects/Safian/.hw-local/tools/buildslot.sh cmake --build --preset dev -j4 --target synthyboy_serum_import synthyboy_ref_render > "$out.build-$sha.log" 2>&1 || { echo "build failed at $sha, see $out.build-$sha.log" >&2; exit 1; }
     echo "== $sha"
     python3 scripts/serum-parity.py "$manifest" --out "$out/$sha" --importer build-dev/tools/serum-import/synthyboy_serum_import \
-        --native build-dev/tools/preset-render/synthyboy_ref_render --reference-runner "$SERUM_REFERENCE_RUNNER" --serum-root "$SERUM_ROOT" "${extra[@]}" 2>&1 | grep -E "CONTINUITY" || true
+        --native build-dev/tools/preset-render/synthyboy_ref_render --reference-runner "$SERUM_REFERENCE_RUNNER" --serum-root "$SERUM_ROOT" --preset-root "$SERUM_ROOT/Presets/Factory" "${extra[@]}" 2>&1 | grep -E "CONTINUITY" || true
 done
