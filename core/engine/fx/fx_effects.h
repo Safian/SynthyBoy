@@ -39,10 +39,48 @@ inline float loopLimit (float v) noexcept
 struct LoopBand
 {
     OnePole hi, lo;
+    Biquad narrow;
     float aHi = 1.0f, aLo = 1.0f, gain = 1.0f;
-    void reset() noexcept { hi.reset(); lo.reset(); }
+    bool useNarrow = false;
+    void reset() noexcept { hi.reset(); lo.reset(); narrow.reset(); }
+    /** Imported delays: the band measured on the source (first echo of a clean saw, one capture per BW knob value, in octaves). Centre 1.06 x the Freq knob. Above BW 1.9
+        two real poles at +-radius octaves around the centre (the structure of `set`), below it the equivalent second order band pass with its measured Q (complex poles). */
+    void setImported (float freqHz, float bwOctaves, double sr) noexcept
+    {
+        static constexpr float widths[] = { 1.9f, 3.0f, 4.587f, 6.0f, 8.25f };
+        static constexpr float radii[] = { 0.87f, 2.23f, 3.6f, 4.95f, 7.2f };
+        static constexpr float narrowWidths[] = { 0.5f, 1.0f, 1.9f };
+        static constexpr float narrowQ[] = { 1.28f, 0.93f, 0.42f };
+        static constexpr float narrowExtraDb[] = { 0.8f, 0.8f, 0.7f }; // the narrow band passes of the source peak above the wide ones
+        const float centre = freqHz * 1.06f;
+        const float w = std::clamp (bwOctaves, 0.5f, 8.25f);
+        if (w <= 1.9f)
+        {
+            const int i = w < 1.0f ? 0 : 1;
+            const float t = (w - narrowWidths[i]) / (narrowWidths[i + 1] - narrowWidths[i]);
+            const float q = std::exp (std::log (narrowQ[i]) + t * (std::log (narrowQ[i + 1]) - std::log (narrowQ[i])));
+            const float w0 = kTwoPif * std::clamp (centre, 10.0f, static_cast<float> (sr) * 0.45f) / static_cast<float> (sr);
+            const float alpha = std::sin (w0) / (2.0f * q);
+            const float extra = std::pow (10.0f, (narrowExtraDb[i] + t * (narrowExtraDb[i + 1] - narrowExtraDb[i])) * 0.05f);
+            narrow.set (alpha * extra, 0.0f, -alpha * extra, 1.0f + alpha, -2.0f * std::cos (w0), 1.0f - alpha);
+            useNarrow = true;
+            return;
+        }
+        useNarrow = false;
+        int i = 0;
+        while (i < 3 && w > widths[i + 1])
+            ++i;
+        const float t = (w - widths[i]) / (widths[i + 1] - widths[i]);
+        const float radius = radii[i] + t * (radii[i + 1] - radii[i]);
+        const float nyq = static_cast<float> (sr) * 0.4535f;
+        const float fHi = std::clamp (centre * std::exp2 (radius), 1.0f, nyq), fLo = std::clamp (centre * std::exp2 (-radius), 1.0f, nyq);
+        aHi = OnePole::coefficient (fHi, sr);
+        aLo = OnePole::coefficient (fLo, sr);
+        gain = (fLo / fHi + 1.0f) * (w < 3.0f ? std::pow (10.0f, 0.7f * (3.0f - w) / 1.1f * 0.05f) : 1.0f);
+    }
     void set (float cutoffHz, float spread, double sr) noexcept
     {
+        useNarrow = false;
         const float radius = spread * 96.0f;
         const float nyq = static_cast<float> (sr) * 0.4535f;
         const float fHi = std::clamp (cutoffHz * std::exp2 ((radius) / 12.0f), 1.0f, nyq), fLo = std::clamp (cutoffHz * std::exp2 (-radius / 12.0f), 1.0f, nyq);
@@ -50,13 +88,18 @@ struct LoopBand
         aLo = OnePole::coefficient (fLo, sr);
         gain = fLo / fHi + 1.0f;
     }
-    void copyCoefficients (const LoopBand& o) noexcept { aHi = o.aHi; aLo = o.aLo; gain = o.gain; }
+    void copyCoefficients (const LoopBand& o) noexcept { aHi = o.aHi; aLo = o.aLo; gain = o.gain; useNarrow = o.useNarrow; narrow.copyCoefficients (o.narrow); }
     float process (float x) noexcept
     {
+        if (useNarrow)
+            return narrow.process (x);
         const float l = hi.process (x * gain, aHi);
         return l - lo.process (l, aLo);
     }
 };
+
+/** Gain of the first echo of an imported delay (flat band): the source echo is 1.08 dB above the input. */
+inline constexpr float kImportedEchoGain = 1.1323f;
 
 /** Every effect: prepare once, setParams once per control period, process in place. `mix` is 0 .. 1; the level (dB) is applied by the chain. */
 class Delay
@@ -121,15 +164,20 @@ public:
             glideSr = sr;
             glideValid = true;
         }
-        if (!bandValid || !sameBits (p.cutoff, bandCutoff) || !sameBits (p.spread, bandSpread) || !sameBits (sr, bandSr))
+        if (!bandValid || !sameBits (p.cutoff, bandCutoff) || !sameBits (p.spread, bandSpread) || !sameBits (sr, bandSr) || p.classicMix != bandClassic)
         {
-            band[0].set (p.cutoff, p.spread, sampleRate);
+            if (p.classicMix) // the imported spread is the source BW knob in octaves over 8.25
+                band[0].setImported (p.cutoff, p.spread * 8.25f, sampleRate);
+            else
+                band[0].set (p.cutoff, p.spread, sampleRate);
+            bandClassic = p.classicMix;
             band[1].copyCoefficients (band[0]);
             bandCutoff = p.cutoff;
             bandSpread = p.spread;
             bandSr = sr;
             bandValid = true;
         }
+        const float echoGain = p.classicMix ? kImportedEchoGain : 1.0f;
         const float fb = std::clamp (p.feedback, -1.0f, 1.0f);
         // Classic Normal mode scales the longer lane's feedback to match the shorter lane's decay rate per second.
         const float fbExpL = (p.classicMix && p.style == 1 && tL > tR && tR > 0.0f) ? (tL / tR) : 1.0f;
@@ -174,6 +222,7 @@ public:
                     rd[c] = line[c].readCubicAt (k.cubic);
             }
             const float xl = l[i], xr = r[i];
+            const float gl = xl * echoGain, gr = xr * echoGain; // what feeds the delay lines (the dry path keeps xl, xr)
             const float fbNow = rampFb ? fbRamp.at (t0, i, invP) : fb;
             const float dryG = rampMix ? mixDryRamp.at (t0, i, invP) : mg.dry;
             const float wetG = rampMix ? mixWetRamp.at (t0, i, invP) : mg.wet;
@@ -182,7 +231,7 @@ public:
             {
                 case 4: // tap -> delay: the left side is a tap of the mono input, the right side is a delay fed by the tap and by itself
                 {
-                    const float mono = 0.70710678f * (xl + xr);
+                    const float mono = 0.70710678f * (gl + gr);
                     wl = mono;
                     wr = loopLimit (rd[0] + fbNow * rd[1]);
                     outL = outR = rd[0] + rd[1];
@@ -195,14 +244,14 @@ public:
                 case 2: // ping pong: classic mode mono-sums input (0.5*(L+R)) -> L -> R with feedback on R->L only
                     if (p.classicMix)
                     {
-                        wl = loopLimit (0.5f * (xl + xr) + fbNow * rd[1]);
+                        wl = loopLimit (0.5f * (gl + gr) + fbNow * rd[1]);
                         line[0].push (band[0].process (wl));
                         line[1].push (loopLimit (rd[0]));
                     }
                     else
                     {
-                        wl = loopLimit (xl + fbNow * rd[0]);
-                        wr = loopLimit (xr + rd[1]);
+                        wl = loopLimit (gl + fbNow * rd[0]);
+                        wr = loopLimit (gr + rd[1]);
                         line[0].push (band[0].process (wr));
                         line[1].push (band[1].process (wl));
                     }
@@ -210,7 +259,7 @@ public:
                 case 3: // mid ping pong; classic Tap->Delay series chains mono sum through tL into feedback loop tR and outputs tR only
                     if (p.classicMix)
                     {
-                        wl = loopLimit (xl + xr);
+                        wl = loopLimit (gl + gr);
                         wr = loopLimit (rd[0] + fbNow * rd[1]);
                         outL = outR = rd[1];
                         line[0].push (wl);
@@ -219,7 +268,7 @@ public:
                         r[i] = xr * dryG + outR * wetG;
                         continue;
                     }
-                    wl = loopLimit (0.70710678f * (xl + xr) + fbNow * rd[0]);
+                    wl = loopLimit (0.70710678f * (gl + gr) + fbNow * rd[0]);
                     wr = loopLimit (rd[1]);
                     line[0].push (band[0].process (wr));
                     line[1].push (band[1].process (wl));
@@ -228,8 +277,8 @@ public:
                 {
                     const float fbL = rampFb ? scaleFb (fbNow, fbExpL) : fbLStatic;
                     const float fbR = rampFb ? scaleFb (fbNow, fbExpR) : fbRStatic;
-                    wl = loopLimit (xl + fbL * rd[0]);
-                    wr = loopLimit (xr + fbR * rd[1]);
+                    wl = loopLimit (gl + fbL * rd[0]);
+                    wr = loopLimit (gr + fbR * rd[1]);
                     line[0].push (band[0].process (wl));
                     line[1].push (band[1].process (wr));
                     break;
@@ -258,7 +307,7 @@ private:
     bool primed = false;
     TapCache tapCache[2];
     float glide = 0.0f, glideSr = 0.0f, bandCutoff = 0.0f, bandSpread = 0.0f, bandSr = 0.0f;
-    bool glideValid = false, bandValid = false;
+    bool glideValid = false, bandValid = false, bandClassic = false;
     ControlRamp mixDryRamp, mixWetRamp, fbRamp;
     static bool sameBits (float a, float b) noexcept { return std::memcmp (&a, &b, 4) == 0; }
 

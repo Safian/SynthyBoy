@@ -2778,6 +2778,51 @@ TEST (fx_imported_delay_ping_pong_and_stereo_feedback)
     }
 }
 
+// The first echo of an imported delay against the measured source band (Freq knob 696.75 Hz, wet 100 %, no feedback): level of a sine at the given frequency over its input.
+TEST (fx_imported_delay_first_echo_follows_the_measured_band)
+{
+    struct Probe { float bwKnob, hz, wantDb; };
+    const Probe probes[] = {
+        { 0.5f, 358.0f, -5.0f }, { 0.5f, 783.0f, 1.0f }, { 0.5f, 2617.0f, -10.0f },
+        { 1.9f, 158.0f, -4.5f }, { 1.9f, 1050.0f, 0.8f }, { 1.9f, 4183.0f, -5.8f },
+        { 4.587f, 158.0f, 0.8f }, { 4.587f, 1050.0f, 0.8f }, { 4.587f, 4183.0f, -0.4f },
+        { 8.0f, 158.0f, 1.2f }, { 8.0f, 4183.0f, 1.0f },
+    };
+    for (const auto& probe : probes)
+    {
+        synth::Delay d;
+        d.prepare (kSr);
+        synth::Delay::Params p;
+        p.classicMix = true;
+        p.style = 2;
+        p.mix = 1.0f;
+        p.feedback = 0.0f;
+        p.timeL = 0.2f;
+        p.timeR = 0.2f;
+        p.cutoff = 696.75f;
+        p.spread = probe.bwKnob / 8.25f;
+        d.set (p);
+        const int n = static_cast<int> (kSr * 0.6);
+        std::vector<float> l (n), r (n);
+        for (int i = 0; i < static_cast<int> (kSr * 0.25); ++i)
+            l[i] = r[i] = 0.25f * std::sin (6.2831853f * probe.hz * static_cast<float> (i) / static_cast<float> (kSr));
+        const std::vector<float> input = l;
+        for (int pos = 0; pos < n; pos += 128)
+            d.process (l.data() + pos, r.data() + pos, std::min (128, n - pos));
+        // the echo of the steady part of the input: input window 0.10 .. 0.20 s, echo 0.2 s later
+        double ein = 0.0, eout = 0.0;
+        for (int i = static_cast<int> (kSr * 0.10); i < static_cast<int> (kSr * 0.20); ++i)
+        {
+            ein += static_cast<double> (input[i]) * input[i];
+            eout += static_cast<double> (l[i + static_cast<int> (kSr * 0.2)]) * l[i + static_cast<int> (kSr * 0.2)];
+        }
+        const double gainDb = 10.0 * std::log10 (eout / ein);
+        if (std::fabs (gainDb - probe.wantDb) > 1.5)
+            std::printf ("    bw %.3f at %.0f Hz: %.2f dB, want %.2f dB\n", probe.bwKnob, probe.hz, gainDb, probe.wantDb);
+        CHECK_NEAR (gainDb, probe.wantDb, 1.5);
+    }
+}
+
 TEST (fx_imported_reverb_vintage_width_cuts_and_level)
 {
     auto runVintage = [] (float classicWetGain, float width, float highCut, float lowCut, double& outMidRms, double& outSideRms, double& outHighMid) {
