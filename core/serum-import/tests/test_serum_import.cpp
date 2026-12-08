@@ -429,6 +429,27 @@ TEST (serum_voice_filter_level_preserves_the_signed_source_depth)
     CHECK (entryWith (r, "db_destination_depth_limited") < 0);
 }
 
+// The source pitch knob spans -12 .. +12 st, so a pitch modulation of 100 % is 0.25 of the transposition range (+-48 st) in the matrix's half-width bipolar law;
+// VoiceAmp keeps its linear 100 % depth and is not limited like a dB destination.
+TEST (serum_voice_pitch_and_voice_amp_modulation_depths)
+{
+    Preset p;
+    const auto slot = [] (const std::string& type, int id, const std::string& param, double amount)
+    {
+        return map ({ { "source", nums ({ 16, 0 }) }, { "destModuleTypeString", text (type) }, { "destModuleID", num (id) }, { "destModuleParamName", text (param) },
+                      { "destModuleParamID", num (0) }, { "plainParams", plain ({ { "kParamAmount", amount }, { "kParamBipolar", 1 } }) } });
+    };
+    p.set ("ModSlot0", slot ("Oscillator", 1, "kParamPitch", 100));
+    p.set ("ModSlot1", slot ("Global", 0, "kParamVoiceAmp", 100));
+    p.set ("ModSlot2", slot ("Oscillator", 0, "kParamPitch", -40));
+    const SerumImportResult r = run (p.file());
+    CHECK_EQ (r.report.unaccounted, 0);
+    CHECK_NEAR (r.values.plain[modSlotParams (0).amount], 25.0, 1e-3);
+    CHECK_NEAR (r.values.plain[modSlotParams (1).amount], 100.0, 1e-3);
+    CHECK_NEAR (r.values.plain[modSlotParams (2).amount], -10.0, 1e-3);
+    CHECK (entryWith (r, "db_destination_depth_limited") < 0);
+}
+
 // GROUPA1 (A347): the maximum compressor RATIO (1,000,000) is the Serum LIMIT detent: limit mode, the makeup gain drives into the limiter
 TEST (serum_compressor_ratio_at_its_maximum_is_the_limit_mode)
 {
@@ -1084,6 +1105,13 @@ TEST (serum_single_cycle_sine_table_is_the_builtin_sine_and_missing_files_fall_b
     CHECK_EQ (norm (r, "osc2.wavetable"), 1.0f); // the Saw default
     CHECK_EQ (norm (r, "osc3.type"), 0.0f);      // no sample: back to the wavetable oscillator
     CHECK_EQ (r.missingFiles, 2);
+    CHECK_EQ (r.report.missingFiles.size(), size_t { 2 });
+    if (r.report.missingFiles.size() == 2) CHECK_EQ (r.report.missingFiles[0], std::string ("Tables/Analog/gone.wav"));
+    CHECK (r.report.toJson().find ("\"missing_files\":[\"Tables/Analog/gone.wav\"") != std::string::npos);
+    {
+        const auto lines = serumReportLines (r.report, 200);
+        CHECK (std::find (lines.begin(), lines.end(), std::string ("content / missing file: Tables/Analog/gone.wav")) != lines.end());
+    }
     // without a resolver everything referenced is missing, nothing crashes
     const SerumImportResult none = run (p.file());
     CHECK_EQ (none.report.unaccounted, 0);

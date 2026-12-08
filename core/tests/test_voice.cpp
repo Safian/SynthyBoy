@@ -2474,3 +2474,42 @@ TEST (voice_classic_env1_lfo_delay_hold_and_prefader_crossmod)
 }
 
 
+
+// An imported VoiceAmp modulation scales every voice linearly (gain 1 + modulation, knob domain [0, 2]); a bipolar velocity at 100 % gives gain 2 at
+// velocity 127, 1 near velocity 64 and about 0 at velocity 1. The native path keeps the dB law of master.volume.
+TEST (voice_classic_voice_amp_linear_gain_and_pd_phase)
+{
+    auto level = [] (bool classic, int velocity)
+    {
+        auto e = make();
+        set (*e, "master.volume", 0.0f);
+        set (*e, "master.velocity_track", 0.0f);
+        set (*e, "osc1.on", 1.0f);
+        set (*e, "osc1.level", 50.0f);
+        set (*e, "osc1.wavetable", static_cast<float> (kWavetableSub));
+        set (*e, "osc1.frame", 0.0f);
+        set (*e, "osc1.destination", 3.0f);
+        set (*e, "matrix.classic_transfer", classic ? 1.0f : 0.0f);
+        set (*e, "mod01.source", srcChoice ("velocity"));
+        set (*e, "mod01.destination", dstChoice ("master.volume"));
+        set (*e, "mod01.amount", 100.0f);
+        set (*e, "mod01.bipolar", 1.0f);
+        const auto out = sbtest::render (*e, { sbtest::noteOn (0, 60, static_cast<float> (velocity) / 127.0f) }, 12000, 256);
+        double sq = 0.0;
+        for (size_t i = 6000; i < 12000; ++i)
+            sq += static_cast<double> (out.left[i]) * out.left[i];
+        return std::sqrt (sq / 6000.0);
+    };
+    const double v127 = level (true, 127), v64 = level (true, 64), v1 = level (true, 1);
+    CHECK_NEAR (v127 / v64, 2.0, 0.08);
+    CHECK_NEAR (v64 / level (true, 65), 1.0, 0.05);
+    CHECK (v1 / v64 < 0.05);
+    CHECK (level (false, 127) / level (false, 64) < 1.9 || level (false, 127) / level (false, 64) > 2.1);
+
+    // Classic phase distortion A: phase moves by modulator * 5.275 * amount^4.
+    float window = 0.0f;
+    const float p0 = synth::warpPhase (synth::kWarpPdAClassic, 0.25f, 0.5f, 0.0f, 0.0f, window);
+    const float p1 = synth::warpPhase (synth::kWarpPdAClassic, 0.25f, 0.5f, 0.0f, 0.1f, window);
+    CHECK_NEAR (p0, 0.25f, 1e-6f);
+    CHECK_NEAR (p1, 0.25f + 0.1f * 5.275f * 0.0625f, 1e-5f);
+}

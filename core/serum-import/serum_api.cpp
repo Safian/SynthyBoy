@@ -194,6 +194,9 @@ std::string SerumImportReport::toJson() const
             s += ",\"impact\":\"" + std::string (impactName (e.impact)) + "\"";
         s += ",\"detail\":" + serumimport::jsonEscapeString (e.detail) + ",\"count\":" + std::to_string (e.count) + "}";
     }
+    s += "],\"missing_files\":[";
+    for (size_t i = 0; i < missingFiles.size(); ++i)
+        s += (i != 0 ? "," : "") + serumimport::jsonEscapeString (missingFiles[i]);
     s += "]}";
     return s;
 }
@@ -224,6 +227,11 @@ std::vector<std::string> serumReportLines (const SerumImportReport& report, size
             if (report.truncated && total > shown && lines.size() < maxLines)
                 lines.push_back (label + ": " + std::to_string (total - shown) + " additional issues beyond report limit");
         }
+    }
+    for (const std::string& file : report.missingFiles)
+    {
+        if (lines.size() >= maxLines) break;
+        lines.push_back ("content / missing file: " + file);
     }
     return lines;
 }

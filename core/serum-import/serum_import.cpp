@@ -540,11 +540,14 @@ void Importer::adjustVoiceModSlots()
         const int amountNode = get (pp, "kParamAmount");
         if (amountNode < 0)
             continue;
-        const std::string area = "mod" + std::to_string (k + 1), amtKey = area + ".amount";
+        char pfxBuf[16];
+        std::snprintf (pfxBuf, sizeof pfxBuf, "mod%02d", k + 1);
+        const std::string area = "mod" + std::to_string (k + 1), amtKey = std::string (pfxBuf) + ".amount";
         if (destType == "Oscillator" && destId >= 0 && destId <= 2 && destParam == "kParamPitch")
         {
-            // Pitch modulation depth is +-12 semitones at 100%, mapped onto osc#.transpose (+-48 st).
-            const double st = store (amtKey, clampd (num (amountNode) * 0.125, -100.0, 100.0));
+            // The source pitch knob spans -12 .. +12 st and the modulation is summed in that knob domain: a bipolar source moves it +-12 st at 100%,
+            // a unipolar one 24 st at 100%. osc#.transpose spans -48 .. +48 st and a bipolar source moves it by half the width, so the depth is x0.25.
+            const double st = store (amtKey, std::clamp (num (amountNode) * 0.25, -100.0, 100.0));
             for (auto& e : R.report.entries)
                 if (e.area == area && e.ourKey == amtKey)
                     e.ourValue = fmt (st);
@@ -552,7 +555,7 @@ void Importer::adjustVoiceModSlots()
         else if (destType == "Global" && destParam == "kParamVoiceAmp")
         {
             // VoiceAmp modulates per-voice linear gain [0, 2]; undo the dB-destination clamp applied by modSlots().
-            const double st = store (amtKey, clampd (num (amountNode), -100.0, 100.0));
+            const double st = store (amtKey, std::clamp (num (amountNode), -100.0, 100.0));
             for (auto& e : R.report.entries)
                 if (e.area == area && e.ourKey == amtKey && e.kind == ItemKind::approximated && e.detail == "db_destination_depth_limited")
                 {

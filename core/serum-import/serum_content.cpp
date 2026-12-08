@@ -62,9 +62,15 @@ void resampleCycle (const std::vector<float>& in, std::vector<float>& out)
 
 bool Importer::readContent (const char* area, const std::string& rel, std::vector<uint8_t>& bytes)
 {
-    if (! opt.resolver) return false;
+    const std::string path = normalisePath (rel);
     bytes.clear();
-    return opt.resolver->read (area, normalisePath (rel), bytes) && ! bytes.empty();
+    if (opt.resolver && opt.resolver->read (area, path, bytes) && ! bytes.empty())
+        return true;
+    const std::string name = std::string (area) + "/" + path;
+    auto& missing = R.report.missingFiles;
+    if (std::find (missing.begin(), missing.end(), name) == missing.end())
+        missing.push_back (name);
+    return false;
 }
 
 bool Importer::loadTableFile (const std::string& relPath, Table& out)

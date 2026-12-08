@@ -390,8 +390,8 @@ void ModMatrix::compile (const float* base) noexcept
             c.width = 1.0f; // Signed sum in the imported output knob's normalized coordinate.
         else if (c.classicTransfer && dest == pi.master.volume)
         {
-            c.global = false; // Classic VoiceAmp modulation scales each voice linearly in [0, 2].
-            c.width = 1.0f;
+            c.global = false; // Classic VoiceAmp modulation scales each voice linearly: gain 1 + modulation, the knob domain is [0, 2].
+            c.width = 2.0f;
         }
         c.riseMs = sp.rise >= 0 ? base[sp.rise] : 0.0f;
         c.fallMs = sp.fall >= 0 ? base[sp.fall] : 0.0f;
