@@ -1407,6 +1407,57 @@ TEST (fx_convolve_classic_mix_evaluates_the_source_wet_law_on_the_modulated_knob
     CHECK_NEAR (db (n40, n20), 20.0 * std::log10 (std::sin (3.14159265358979 * 0.2) / std::sin (3.14159265358979 * 0.1)), 0.05);
 }
 
+// The Size knob of the source law stretches the impulse by 5 ^ ((knob - 50) / 50) (m-386: the duration of the source impulse against ours stayed within 2e-5 for the source Size 30 .. 150 percent), and the
+// source impulse starts one sample after the resampled file. A click 0.1 s into the file arrives at 0.1 s x factor + 1 sample after the note; 10 ^ (0.7 (knob - 50) / 50) would be 34 samples later at the knob 90.
+TEST (fx_convolve_size_follows_five_to_the_knob_law)
+{
+    std::vector<float> ir (static_cast<size_t> (0.15 * kSr), 0.0f);
+    ir[static_cast<size_t> (0.1 * kSr)] = 0.8f;
+    MemoryContentStore store;
+    store.add ("user.impulses", "ir.wav", wavBytes (ir, static_cast<int> (kSr)));
+    StateContent content;
+    ContentFileRef ref;
+    ref.pack = "user.impulses";
+    ref.file = "ir.wav";
+    ref.name = "test";
+    content.impulses.push_back (ref);
+
+    const auto onset = [&] (float sizeKnob)
+    {
+        auto e = make();
+        e->setContentStore (&store);
+        e->setContent (content);
+        burstPatch (*e, 0);
+        set (*e, "master.volume", -30.0f);
+        set (*e, "convolve.on", 1);
+        set (*e, "convolve.ir", 1);
+        set (*e, "convolve.law", 1);
+        set (*e, "convolve.ir_gain", -18.0f);
+        set (*e, "convolve.mix", 100);
+        set (*e, "convolve.classic_mix", 0);
+        set (*e, "convolve.size", sizeKnob);
+        const int noteAt = static_cast<int> (0.1 * kSr);
+        const auto r = sbtest::render (*e, { sbtest::noteOn (noteAt, 69), sbtest::noteOff (noteAt + 48, 69) }, static_cast<int> (1.6 * kSr), 256);
+        float peak = 0.0f;
+        for (const float v : r.left)
+            peak = std::max (peak, std::fabs (v));
+        for (size_t i = static_cast<size_t> (noteAt); i < r.left.size(); ++i)
+            if (std::fabs (r.left[i]) > 0.5f * peak)
+                return static_cast<double> (i) - noteAt;
+        return -1.0;
+    };
+    // the onset at the knob 50 (factor 1) is the reference: the burst of the note rises over a few samples, so only the differences are exact
+    const double base = onset (50.0f);
+    for (const float knob : { 90.0f, 25.0f })
+    {
+        const double expected = 0.1 * kSr * (std::pow (5.0, (knob - 50.0) / 50.0) - 1.0);
+        const double got = onset (knob) - base;
+        if (verbose())
+            std::printf ("    Size %.0f: onset %.0f samples after the factor 1 onset, expected %.1f\n", static_cast<double> (knob), got, expected);
+        CHECK (std::fabs (got - expected) < 4.0);
+    }
+}
+
 // ------------------------------------------------------------------------------------------------------------------------------------
 // every area this branch adds has an audible off / on probe
 

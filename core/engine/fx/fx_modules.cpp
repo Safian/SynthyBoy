@@ -1347,7 +1347,8 @@ private:
         k.classic = classic;
         k.phiMin = phiMin >= 0 && b[phiMin] >= 0.5f;
         const float sizeKnob = clamp01 (V (b, d, size) * 0.01f);
-        k.size = classic ? std::pow (10.0f, 0.7f * (sizeKnob * 100.0f - 50.0f) / 50.0f) : 0.25f * std::pow (16.0f, sizeKnob);
+        // the factor of the source law is 5 ^ ((knob - 50) / 50), measured on the impulse of the source convolution (the duration against ours was within 2e-5 for the knob 30 .. 150 percent of the source Size, m-386)
+        k.size = classic ? std::pow (5.0f, (sizeKnob * 100.0f - 50.0f) / 50.0f) : 0.25f * std::pow (16.0f, sizeKnob);
         k.attack = V (b, d, attack) * 0.001f;
         const float decayKnob = clamp01 (V (b, d, decay) * 0.01f);
         if (classic)
@@ -1357,7 +1358,8 @@ private:
         k.damp = clamp01 (pct (b, d, damp));
         k.irGain = V (b, d, irGain);
         // the keys that shape the impulse are quantised a little so that a smooth modulation does not rebuild at every period
-        k.size = std::round (k.size * 200.0f) / 200.0f;
+        // the impulse of the source law is stretched by an exact factor (a resonance of the impulse sits at a frequency that moves with it): relative steps of 0.005 percent; the native law keeps its steps of 1/200
+        k.size = classic ? std::exp (std::round (std::log (k.size) / 0.00005f) * 0.00005f) : std::round (k.size * 200.0f) / 200.0f;
         k.attack = std::round (k.attack * 1000.0f) / 1000.0f;
         k.decay = std::round (k.decay * 100.0f) / 100.0f;
         k.damp = std::round (k.damp * 100.0f) / 100.0f;

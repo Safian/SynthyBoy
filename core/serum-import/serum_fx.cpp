@@ -31,24 +31,11 @@ double clampd (double v, double lo, double hi) { return std::max (lo, std::min (
 constexpr double kSerumEqFreq1 = 209.6, kSerumEqFreq2 = 2040.7, kSerumEqReso = 60.0; // the Serum 2.1.5 defaults of the equalizer bands (measured: tools/ref-compare/eqdef.py)
 constexpr double kSerumLimitRatio = 1.0e5; // a Serum compressor RATIO from here on is the LIMIT detent (the file stores 1,000,000)
 
-// IR GAIN of our convolver (dB) that gives the level of the source convolution for the stored IpTrim knob: the knob spans -34 .. +6 dB linearly at 1 dB per dB
-// (+0.40 dB over nominal for the peak-normalised IR); earlier knots compressed above -8 dB only because the test preset clipped the +-4.0 host output rail (m-344).
+// IR GAIN of our convolver (dB) for the stored IpTrim knob: the knob spans -34 .. +6 dB linearly at 1 dB per dB and is the peak of the played impulse (the impulse is peak normalised after its resampling, so the
+// level follows from the knob alone, for every library file: m-387); earlier knots compressed above -8 dB only because the test preset clipped the +-4.0 host output rail (m-344).
 double convolveIrGainDb (double ipTrim)
 {
-    return std::clamp (ipTrim, -34.0, 6.0) + 0.40;
-}
-
-// The level of the source convolution differs from the peak normalised law by a constant per impulse file (m-382: Wet 100 percent, IpTrim -12, the lead voice, level of ours minus source
-// -0.10 / +0.12 / -1.44 / +0.38 / +0.38 dB for the five library files below; no peak, RMS or energy statistic of the files explains it): the correction in dB, by the file name; any other impulse keeps the plain law.
-double convolveIrOffsetDb (const std::string& file)
-{
-    static const struct { const char* name; double db; } kFiles[] = { { "Woody.flac", -0.10 }, { "Crisp.flac", 0.12 }, { "L90 Hall - DeepBlue.flac", 1.44 }, { "Maze.flac", -0.38 }, { "L90 Plate - Big Drums.flac", -0.38 } };
-    const size_t slash = file.find_last_of ('/');
-    const std::string base = slash == std::string::npos ? file : file.substr (slash + 1);
-    for (const auto& f : kFiles)
-        if (base == f.name)
-            return f.db;
-    return 0.0;
+    return std::clamp (ipTrim, -34.0, 6.0);
 }
 
 // Hall decay (ms) of our module for the Hall Delay knob (0 .. 100 %): the decay at which the envelope of the imported tail is closest to the source tail of
@@ -547,8 +534,21 @@ void Importer::fxEntry (int rack, int index, int node, const std::string& path)
                 const Rule& rule = rows[r];
                 if (nm != rule.param) continue;
                 const bool limitedModule = type == kFxTypeCompressor && find ("kParamRatio") >= 0 && isNumber (find ("kParamRatio")) && num (find ("kParamRatio")) >= kSerumLimitRatio;
-                // A512: the makeup of the limiter of Serum is 36 ln (2 m - 1) / ln 61 dB (the knob range 1 .. 31 is 0 .. 36 dB; the compressor has 20 log10 m), applied after the limiter
-                const auto makeupLaw = [&] (const Rule& r, double value) { return limitedModule && nm == "kParamMakeup" ? 36.0 * std::log (std::max (1.0, 2.0 * value - 1.0)) / std::log (61.0) : convertFx (r, value); };
+                // A512: the makeup of the limiter of Serum is 36 ln (2 m - 1) / ln 61 dB (the knob range 1 .. 31 is 0 .. 36 dB; the compressor has 20 log10 m), applied after the limiter;
+                // measured on the source with the makeup 1.5 .. 5 it is 0.17 .. 0.22 dB above that law (m-388: 0.21 (1 - exp (-4 (m - 1))) added).
+                // The limiter releases to unity gain with the time constant 0.27 R of the Release knob R in ms (m-388: the best fit of our limiter release over R = 100, 300, 620, 1000 ms; the generic
+                // knob scale of the compressor gives 1.0 s for R = 620 ms where the source recovers in 0.17 s), so the knob of the module is the value that gives that time constant.
+                const auto makeupLaw = [&] (const Rule& r, double value)
+                {
+                    if (limitedModule && nm == "kParamMakeup")
+                    {
+                        const double m = std::max (1.0, value);
+                        return 36.0 * std::log (std::max (1.0, 2.0 * m - 1.0)) / std::log (61.0) + 0.21 * (1.0 - std::exp (-4.0 * (m - 1.0)));
+                    }
+                    if (limitedModule && nm == "kParamRelease")
+                        return std::clamp (100.0 * (std::log (0.27 * std::max (value, 0.1) / 28.0) + 4.0) / 8.0, 0.0, 100.0);
+                    return convertFx (r, value);
+                };
                 if (handled) { if (rule.conv != Conv::enumName && isNumber (v)) put (rule.key, makeupLaw (rule, num (v)), nullptr); continue; }
                 // A347: a Serum compressor RATIO at its maximum (1,000,000) is the LIMIT detent, a true peak limiter (manual p.163): limit mode, the
                 // makeup gain drives into the limiter
@@ -820,8 +820,7 @@ void Importer::fxEntry (int rack, int index, int node, const std::string& path)
     {
         put ("convolve.law", 1, nullptr);
         const int trimNumber = find ("kParamIpTrim");
-        const int relNode = get (fxMap, "relativePathToIR");
-        put ("convolve.ir_gain", convolveIrGainDb (trimNumber >= 0 && isNumber (trimNumber) ? num (trimNumber) : -18.0) + (relNode >= 0 && isText (relNode) ? convolveIrOffsetDb (str (relNode)) : 0.0), nullptr);
+        put ("convolve.ir_gain", convolveIrGainDb (trimNumber >= 0 && isNumber (trimNumber) ? num (trimNumber) : -18.0), nullptr);
     }
     // The three-band detector smooths stereo power. The threshold span and attenuation
     // are measured with the other bands disabled. The band ratio scales the global strength linearly.

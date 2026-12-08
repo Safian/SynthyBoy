@@ -3,7 +3,7 @@
 # Copyright (C) 2026 Safian Szabolcs
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Usage: serum-chorus-taps.py DRY.wav WET.wav [--window-ms 40] [--threshold 0.1] [--first 12]
-       serum-chorus-taps.py DRY.wav REF.wav --vs OTHER.wav [--skip 1] [--first 40]
+       serum-chorus-taps.py DRY.wav REF.wav --vs OTHER.wav [--skip 1] [--first 40] [--fit]
 
 DRY holds the impulse train (one click per note), WET the chorus output for the same notes. For every click of DRY the peaks of WET
 within the window after it are printed per channel as (delay ms : height relative to the click), so the sweep of the tap delays
@@ -52,6 +52,7 @@ def main():
     ap.add_argument("--threshold", type=float, default=0.1, help="peak height relative to the click height")
     ap.add_argument("--first", type=int, default=12, help="number of clicks to print / compare")
     ap.add_argument("--vs", help="second wet capture: print the first tap difference of WET and this file")
+    ap.add_argument("--fit", action="store_true", help="with --vs: fit the difference as a constant plus a time shift of the sweep (difference = a + b * slope of REF per click): the constant is a tap offset, b x the click spacing the sweep shift")
     ap.add_argument("--skip", type=int, default=1, help="with --vs: leave out this many first clicks (the source treats the first one differently)")
     args = ap.parse_args()
     rate, dry = wavfile.read(args.dry)
@@ -70,6 +71,14 @@ def main():
             ok = ~np.isnan(d)
             sa, sb = np.diff(a), np.diff(b)
             print(f"{name}: {ok.sum()} clicks, rms {np.sqrt(np.mean(d[ok] ** 2)):.3f} ms, mean {np.mean(d[ok]):+.3f} ms, step rms ref {np.sqrt(np.nanmean(sa ** 2)):.3f} other {np.sqrt(np.nanmean(sb ** 2)):.3f}")
+            if args.fit and ok.sum() > 3:
+                slope = np.gradient(a)
+                good = ok & ~np.isnan(slope)
+                mat = np.stack([np.ones(good.sum()), slope[good]], axis=1)
+                coef, *_ = np.linalg.lstsq(mat, d[good], rcond=None)
+                res = d[good] - mat @ coef
+                spacing = 1000.0 * float(np.mean(np.diff(clicks))) / rate
+                print(f"   fit: constant {coef[0]:+.3f} ms, sweep shift {coef[1] * spacing:+.2f} ms (OTHER later when positive), residual rms {np.sqrt(np.mean(res ** 2)):.3f} ms")
         return
     for n, c in enumerate(merged[: args.first]):
         parts = []

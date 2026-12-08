@@ -942,9 +942,12 @@ TEST (serum_multiband_compressor_maps_the_bands_and_the_limiter_makeup)
             ++converted;
         }
     CHECK_EQ (converted, 4);
-    // the makeup of the limiter is 36 ln (2 m - 1) / ln 61 dB, after the limiter
-    const OneFx lim = importOne ("FXComp", 5, kFxTypeCompressor, plain ({ { "kParamRatio", 1.0e6 }, { "kParamMakeup", 4.0 } }));
-    CHECK_NEAR (lim ("compressor.high.gain"), 36.0 * std::log (7.0) / std::log (61.0), 0.05);   // 17.0 dB (20 log10 4 = 12 dB for the compressor)
+    // the makeup of the limiter is 36 ln (2 m - 1) / ln 61 dB (+ 0.21 dB above m = 1.5, measured on the source, m-388), after the limiter; the release knob R ms gives the time constant 0.27 R ms (the knob 100 (ln (0.27 R / 28) + 4) / 8)
+    const OneFx lim = importOne ("FXComp", 5, kFxTypeCompressor, plain ({ { "kParamRatio", 1.0e6 }, { "kParamMakeup", 4.0 }, { "kParamRelease", 620.0 } }));
+    CHECK_NEAR (lim ("compressor.high.gain"), 36.0 * std::log (7.0) / std::log (61.0) + 0.21, 0.05);   // 17.2 dB (20 log10 4 = 12 dB for the compressor)
+    CHECK_NEAR (lim ("compressor.release"), 72.35, 0.05);
+    const OneFx plainComp = importOne ("FXComp", 5, kFxTypeCompressor, plain ({ { "kParamRatio", 4.0 }, { "kParamRelease", 620.0 } }));
+    CHECK_NEAR (plainComp ("compressor.release"), 100.0 * std::log10 (620.0 / 0.1) / 4.0, 0.1);   // the compressor keeps the generic knob scale
     CHECK_NEAR (lim ("compressor.limit"), 1.0, 1e-4);
 }
 
