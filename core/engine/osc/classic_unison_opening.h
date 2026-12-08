@@ -21,7 +21,7 @@ struct OpeningState
 
     Opening start (uint32_t serial, bool mono, bool sounding, bool recalled) noexcept
     {
-        if (!mono || recalled)
+        if (recalled || (sounding && !mono))
             sequence = Opening::unknown;
         else if (sounding)
         {

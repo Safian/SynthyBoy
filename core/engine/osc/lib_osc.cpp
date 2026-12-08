@@ -1264,6 +1264,14 @@ void LibOsc::renderType (int type, int t0, int n, float* L, float* R, const floa
  float a[kControlPeriod], b[kControlPeriod];
     if (type == kOscTypeSample && ! sampleVoices.empty())
     {
+        double selfPdFrames = 0.0;
+        if (tick.law == 1)
+            for (int s = 0; s < 2; ++s)
+                if (tick.warp[s] == kWarpPdSelf)
+                {
+                    const float aw = tick.warpAmount[s];
+                    selfPdFrames += 64.0 * static_cast<double> (aw * aw);
+                }
         const int lim = std::min (U, static_cast<int> (sampleVoices.size()));
         for (int u = 0; u < lim; ++u)
         {
@@ -1275,6 +1283,7 @@ void LibOsc::renderType (int type, int t0, int n, float* L, float* R, const floa
                 continue;
             }
             sv.setReferenceKernels (lp.referenceKernels);
+            sv.setSelfPdFrames (selfPdFrames);
             sv.processModulated (a, b, n, rm);
             if (u == 0)
                 headFrac_ = sampleFrames_ > 1.0 ? static_cast<float> (std::min (1.0, std::max (0.0, sv.getPlayheadPosition() / sampleFrames_))) : -1.0f;

@@ -607,7 +607,7 @@ float Voice::lfoValue (int l, const TickGlobals& g, float& valueRight, int steps
             clock = g.lfoPhase != nullptr ? g.lfoPhase[l] : lfoCore[l].offset;
         pos = clock + knob;
         pos -= ffloor (pos);
-        pos0 = pos;
+        pos0 = g.base[pidx->classicMatrixTransfer] >= 0.5f ? knob - ffloor (knob) : pos;
         lfoReadPos[l] = clock; // display only: the free-running clock (the offset of the core does not move for it)
     }
     else
@@ -727,7 +727,7 @@ float Voice::lfoValueReference (int l, const TickGlobals& g, float& valueRight, 
             clock = g.lfoPhase != nullptr ? g.lfoPhase[l] : lfoCore[l].offset;
         pos = clock + knob;
         pos -= ffloor (pos);
-        pos0 = pos;
+        pos0 = classic ? knob - ffloor (knob) : pos;
         lfoReadPos[l] = clock; // display only: the free-running clock (the offset of the core does not move for it)
     }
     else

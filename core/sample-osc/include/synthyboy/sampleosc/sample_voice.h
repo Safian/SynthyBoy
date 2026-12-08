@@ -98,6 +98,9 @@ public:
     /** Sets the read head to a fraction (0..1) of the playback region right now (uni start / start phase of the host oscillator). */
     void seekFraction (double fraction) noexcept;
 
+    /** Self phase-distortion feedback displacement in sample buffer frames (classic kSelfPD warp). */
+    void setSelfPdFrames (double frames) noexcept { selfPdFrames_ = frames; }
+
     struct LoopPlayback
     {
         const SampleView* sample = nullptr;
@@ -179,6 +182,9 @@ private:
     // Anti-click envelope
     float antiClickGain_ = 0.0f;
     float antiClickStep_ = 0.0f;
+    double selfPdFrames_ = 0.0;
+    float selfPdPrevL_ = 0.0f;
+    float selfPdPrevR_ = 0.0f;
 };
 
 } // namespace sampleosc

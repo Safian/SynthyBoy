@@ -333,6 +333,73 @@ TEST (imported_unison_restarts_with_its_legato_opening_after_silence)
     CHECK (classicwt::openingDraws (Opening::legato, 1, 100) == nullptr);
 }
 
+TEST (imported_zero_detune_poly_detached_phases_and_super_detune_curve)
+{
+    using namespace synthyboy::synth;
+    using classicwt::Opening;
+
+    // Polyphonic notes after silence retain detached opening draws for U = 2..8 at zero detune;
+    // overlapping poly notes drop to Opening::unknown.
+    classicwt::OpeningState poly;
+    CHECK_EQ (static_cast<int> (poly.start (0, false, false, false)), static_cast<int> (Opening::detached));
+    CHECK_EQ (static_cast<int> (poly.start (1, false, false, false)), static_cast<int> (Opening::detached));
+    CHECK_EQ (static_cast<int> (poly.start (2, false, false, false)), static_cast<int> (Opening::detached));
+    CHECK_EQ (static_cast<int> (poly.start (3, false, false, false)), static_cast<int> (Opening::detached));
+    CHECK_EQ (static_cast<int> (poly.start (4, false, true, false)), static_cast<int> (Opening::unknown));
+
+    WtOsc osc;
+    Rng rng;
+    uint32_t ph[WtOsc::kMaxVoices];
+    // Measured note 0..3 prefix at U=3, InitialPhase=90 deg, RandomPhase=50%: frac(0.25 + 0.25 * draw).
+    osc.startClassicPhase (0.25f, 0.5f, rng, 0, 0, 3, Opening::detached);
+    osc.getPhases (ph);
+    CHECK_NEAR (static_cast<double> (ph[0]) / 4294967296.0, 0.25 + 0.25 * 0.878026, 1.0e-5);
+    CHECK_NEAR (static_cast<double> (ph[1]) / 4294967296.0, 0.25 + 0.25 * 0.581417, 1.0e-5);
+    CHECK_NEAR (static_cast<double> (ph[2]) / 4294967296.0, 0.25 + 0.25 * 0.114007, 1.0e-5);
+
+    // Classic Super detune (mode = 1, law = 1) follows 0.65*t + 0.35*t^4 rather than t^3 (native law = 0).
+    std::vector<std::vector<float>> cosine (1, std::vector<float> (Wavetable::kCycle / 2 + 1));
+    auto sine = cosine;
+    cosine[0][1] = 1.0f;
+    Wavetable table;
+    table.build (cosine, sine, true);
+
+    auto measureSuperPairs = [&] (int law, double outSemis[3])
+    {
+        WtOsc o;
+        OscTick t;
+        t.wt = &table;
+        t.active = true;
+        t.level = 1.0f;
+        t.semis = 48.0f;
+        t.voices = 7;
+        t.detuneSemis = 1.0f;
+        t.mode = 1;
+        t.law = law;
+        t.spread = 1.0f;
+        Rng r;
+        o.start (0.0f, 0.0f, r);
+        o.update (t, 48000.0, r);
+        const double f0 = 440.0 * std::exp2 ((48.0 - 69.0) / 12.0);
+        auto semisOf = [&] (int lane)
+        {
+            const double freq = static_cast<double> (o.laneInc (lane)) * 48000.0;
+            return std::abs (12.0 * std::log2 (freq / f0));
+        };
+        outSemis[0] = semisOf (1); // tt = 1/3 (lanes 1,2 = innermost pair)
+        outSemis[1] = semisOf (3); // tt = 2/3
+        outSemis[2] = semisOf (5); // tt = 3/3
+    };
+    double classicSemis[3] = {}, nativeSemis[3] = {};
+    measureSuperPairs (1, classicSemis);
+    measureSuperPairs (0, nativeSemis);
+    CHECK_NEAR (classicSemis[0], 0.65 / 3.0 + 0.35 / 81.0, 1.0e-4);
+    CHECK_NEAR (classicSemis[1], 0.65 * (2.0 / 3.0) + 0.35 * (16.0 / 81.0), 1.0e-4);
+    CHECK_NEAR (classicSemis[2], 1.0, 1.0e-4);
+    CHECK_NEAR (nativeSemis[0], 1.0 / 27.0, 1.0e-4);
+    CHECK_NEAR (nativeSemis[1], 8.0 / 27.0, 1.0e-4);
+}
+
 TEST (imported_wavetable_output_reproduces_the_short_onset_across_warp_qualities)
 {
     std::vector<std::vector<float>> cosine (1, std::vector<float> (Wavetable::kCycle / 2 + 1));

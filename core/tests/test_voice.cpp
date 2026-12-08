@@ -2558,3 +2558,42 @@ TEST (voice_classic_level_modulation_stops_at_the_knob_end)
     const double b = base();
     CHECK_NEAR (rms (true) / b, 4.0, 0.15);
 }
+
+// Imported Free-mode LFO with fade_in > 0 fades from its phase-knob start value (-1 bipolar for Triangle 0)
+// rather than collapsing pos0 == pos (Bell LFO4 side/mid parity), while native mode stays unchanged.
+TEST (voice_classic_free_lfo_fade_in_and_sample_self_pd)
+{
+    auto lrRatioAtOnset = [] (bool classic)
+    {
+        auto e = make();
+        set (*e, "master.volume", 0.0f);
+        set (*e, "master.velocity_track", 0.0f);
+        set (*e, "osc1.on", 1.0f);
+        set (*e, "osc1.level", 100.0f);
+        set (*e, "osc1.wavetable", static_cast<float> (kWavetableSub));
+        set (*e, "osc1.frame", 0.0f);
+        set (*e, "osc1.destination", 3.0f);
+        set (*e, "lfo1.shape", 1.0f); // Triangle
+        set (*e, "lfo1.sync_type", 1.0f); // Free
+        set (*e, "lfo1.smooth", 0.0f);
+        set (*e, "lfo1.rate", 8.0f);
+        set (*e, "lfo1.fade_in", 2000.0f);
+        set (*e, "matrix.classic_transfer", classic ? 1.0f : 0.0f);
+        set (*e, "mod01.source", srcChoice ("lfo1"));
+        set (*e, "mod01.destination", dstChoice ("osc1.pan"));
+        set (*e, "mod01.amount", 100.0f);
+        set (*e, "mod01.bipolar", 1.0f);
+        const auto out = sbtest::render (*e, { sbtest::noteOn (3000, 60) }, 3800, 256);
+        double l2 = 0.0, r2 = 0.0;
+        for (size_t i = 3100; i < 3600; ++i)
+        {
+            l2 += static_cast<double> (out.left[i]) * out.left[i];
+            r2 += static_cast<double> (out.right[i]) * out.right[i];
+        }
+        return std::sqrt ((l2 + 1e-18) / (r2 + 1e-18));
+    };
+    // Triangle at phase=0 starts at 0.0 unipolar = -1.0 bipolar -> full left while fade_in holds near s0.
+    CHECK (lrRatioAtOnset (true) > 8.0);
+    // Native Free mode keeps pos0 = pos (no-op fade) so note-on at clock=0.5 (+1.0 bipolar) plays right.
+    CHECK (lrRatioAtOnset (false) < 0.25);
+}

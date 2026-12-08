@@ -986,3 +986,45 @@ TEST (sampleosc_mip_selection_blocks_fractional_octave_and_scan_aliasing)
     }
 }
 
+TEST (sample_voice_self_pd_frames_displaces_readhead)
+{
+    constexpr double sampleRate = 48000.0;
+    constexpr int kLen = 4096;
+    std::vector<float> sineData (kLen, 0.0f);
+    for (int i = 0; i < kLen; ++i)
+        sineData[static_cast<size_t> (i)] = std::sin (2.0 * 3.14159265358979323846 * static_cast<double> (i) / 64.0);
+
+    SampleData sd;
+    CHECK (sd.loadFromFrames (sineData.data(), nullptr, kLen, sampleRate, 60));
+    const SampleView view = sd.view();
+
+    SampleOscParams params;
+    params.rootKey = 60;
+    params.quality = QualityTier::high;
+    params.loopMode = LoopMode::forward;
+    params.loopStart = 0.0f;
+    params.loopEnd = 1.0f;
+
+    auto run = [&] (double selfPd)
+    {
+        SampleVoice v;
+        v.prepare (sampleRate, 256);
+        v.noteOn (60, 1.0f, &view, params);
+        v.setSelfPdFrames (selfPd);
+        std::vector<float> out (2048, 0.0f);
+        for (int s = 0; s < 2048; s += 256)
+            v.process (out.data() + s, nullptr, 256);
+        return out;
+    };
+
+    const auto plain = run (0.0);
+    const auto pd = run (16.0);
+    double diffSq = 0.0;
+    for (size_t i = 512; i < 2048; ++i)
+    {
+        const double d = static_cast<double> (plain[i]) - static_cast<double> (pd[i]);
+        diffSq += d * d;
+    }
+    CHECK (std::sqrt (diffSq / 1536.0) > 0.05);
+}
+

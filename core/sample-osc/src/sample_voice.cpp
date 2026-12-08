@@ -476,6 +476,9 @@ void SampleVoice::reset() noexcept
     direction_ = 1.0;
     antiClickGain_ = 0.0f;
     antiClickStep_ = 0.0f;
+    selfPdFrames_ = 0.0;
+    selfPdPrevL_ = 0.0f;
+    selfPdPrevR_ = 0.0f;
     unisonPitchRatio_ = 1.0f;
     unisonStartOffset_ = 0.0f;
     unisonPan_ = 0.0f;
@@ -522,6 +525,8 @@ void SampleVoice::noteOn (int midiKey, float velocity, const SampleView* sample,
     const double rampFrames = std::max (16.0, 0.0015 * hostSampleRate_);
     antiClickGain_ = 0.0f;
     antiClickStep_ = static_cast<float> (1.0 / rampFrames);
+    selfPdPrevL_ = 0.0f;
+    selfPdPrevR_ = 0.0f;
     active_ = true;
 }
 
@@ -726,14 +731,18 @@ void SampleVoice::renderFrame (float& outL, float& outR, double rateMult) noexce
 
     const double effRatio = std::fabs (pitchRatio_ * speed_ * rateMult);
 
-    if (xLen > 1.0 && playhead_ >= lEnd - xLen && playhead_ < lEnd)
+    const double readHead = selfPdFrames_ != 0.0
+        ? std::clamp (playhead_ + selfPdFrames_ * static_cast<double> (0.5f * (selfPdPrevL_ + selfPdPrevR_)), boundLo, boundHi)
+        : playhead_;
+
+    if (xLen > 1.0 && readHead >= lEnd - xLen && readHead < lEnd)
     {
-        const double t = (playhead_ - (lEnd - xLen)) / xLen;
+        const double t = (readHead - (lEnd - xLen)) / xLen;
         const double wrapPos = lStart + t * xLen;
 
         float outL1 = 0.0f, outR1 = 0.0f;
         float outL2 = 0.0f, outR2 = 0.0f;
-        readSampleStereo (*sample_, playhead_, effRatio, params_.quality, tables, outL1, outR1);
+        readSampleStereo (*sample_, readHead, effRatio, params_.quality, tables, outL1, outR1);
         readSampleStereo (*sample_, wrapPos, effRatio, params_.quality, tables, outL2, outR2);
 
         const double wOut = std::cos (t * 0.5 * kPi);
@@ -743,8 +752,10 @@ void SampleVoice::renderFrame (float& outL, float& outR, double rateMult) noexce
     }
     else
     {
-        readSampleStereo (*sample_, playhead_, effRatio, params_.quality, tables, sL, sR);
+        readSampleStereo (*sample_, readHead, effRatio, params_.quality, tables, sL, sR);
     }
+    selfPdPrevL_ = sL;
+    selfPdPrevR_ = sR;
 
     // Panning (equal-power)
     const float pan = std::max (-1.0f, std::min (1.0f, params_.pan + unisonPan_));
@@ -992,7 +1003,7 @@ void SampleVoice::renderBlockT (float* outLeft, float* outRight, int numFrames, 
 #if SB_SAMPLE_NEON
     // a run of samples in which nothing but the plain read happens (no fade, no release, no rate modulation, no loop event, no crossfade, no mip blend): four at a time
     constexpr int kTaps = Tier == QualityTier::low ? 4 : (Tier == QualityTier::medium ? 8 : 16);
-    const bool runOk = vectors_ && rateMod == nullptr && ! fadeEdges && plan.kind != ReadPlan::blend && ! plan.useUpper;
+    const bool runOk = vectors_ && rateMod == nullptr && selfPdFrames_ == 0.0 && ! fadeEdges && plan.kind != ReadPlan::blend && ! plan.useUpper;
     // The positions (of the playhead) a run may visit: where no event can happen and every tap of the read lies inside the data. An event bound only matters in the direction the playhead
     // moves towards it: a head moving up meets the end bound (the loop or region end, or the start of the crossfade zone), a head moving down the start bound.
     double evLo = boundLo, evHi = boundHi;
@@ -1155,21 +1166,24 @@ void SampleVoice::renderBlockT (float* outLeft, float* outRight, int numFrames, 
 #endif
         float sL = 0.0f;
         float sR = 0.0f;
-        if (xLen > 1.0 && playhead_ >= lEnd - xLen && playhead_ < lEnd)
+        const double readHead = selfPdFrames_ != 0.0
+            ? std::clamp (playhead_ + selfPdFrames_ * static_cast<double> (0.5f * (selfPdPrevL_ + selfPdPrevR_)), boundLo, boundHi)
+            : playhead_;
+        if (xLen > 1.0 && readHead >= lEnd - xLen && readHead < lEnd)
         {
-            const double t = (playhead_ - (lEnd - xLen)) / xLen;
+            const double t = (readHead - (lEnd - xLen)) / xLen;
             const double wrapPos = lStart + t * xLen;
             float outL1 = 0.0f, outR1 = 0.0f;
             float outL2 = 0.0f, outR2 = 0.0f;
             if (rateMod != nullptr)
             {
                 const double effRatio = std::fabs (pitchRatio_ * speed_ * static_cast<double> (rateMod[i]));
-                readSampleStereo (*sample_, playhead_, effRatio, Tier, tables, outL1, outR1);
+                readSampleStereo (*sample_, readHead, effRatio, Tier, tables, outL1, outR1);
                 readSampleStereo (*sample_, wrapPos, effRatio, Tier, tables, outL2, outR2);
             }
             else
             {
-                readPlanned<Tier> (plan, table, playhead_, outL1, outR1);
+                readPlanned<Tier> (plan, table, readHead, outL1, outR1);
                 readPlanned<Tier> (plan, table, wrapPos, outL2, outR2);
             }
             const double wOut = std::cos (t * 0.5 * kPi);
@@ -1182,13 +1196,15 @@ void SampleVoice::renderBlockT (float* outLeft, float* outRight, int numFrames, 
             if (rateMod != nullptr)
             {
                 const double effRatio = std::fabs (pitchRatio_ * speed_ * static_cast<double> (rateMod[i]));
-                readSampleStereo (*sample_, playhead_, effRatio, Tier, tables, sL, sR);
+                readSampleStereo (*sample_, readHead, effRatio, Tier, tables, sL, sR);
             }
             else
             {
-                readPlanned<Tier> (plan, table, playhead_, sL, sR);
+                readPlanned<Tier> (plan, table, readHead, sL, sR);
             }
         }
+        selfPdPrevL_ = sL;
+        selfPdPrevR_ = sR;
 
         float edge = 1.0f;
         if (fadeEdges)
