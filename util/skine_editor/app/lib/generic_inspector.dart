@@ -1,6 +1,6 @@
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'tool_bridge.dart';
 
 /// Generic import is intentionally separate from the SynthyBoy edit session.

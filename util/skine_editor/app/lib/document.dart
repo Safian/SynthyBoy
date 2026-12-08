@@ -218,15 +218,19 @@ class StudioDocument extends ChangeNotifier {
 
   Future<void> duplicate(Json template, Rect rect, String revision) async {
     if (template['editable'] != true || revision != inspection?['revision'] ||
-        !nodes.any((n) => identical(n, template))) return;
+        !nodes.any((n) => identical(n, template))) {
+      return;
+    }
     final index = template['topIndex'] as int;
     await _apply([{'op': 'duplicateInstance', 'index': index, 'rect': integerRect(rect)}],
-        selection: {'root/' + (index+1).toString()});
+        selection: {'root/${index+1}'});
   }
 
   Future<void> insertVariant(Json variant, Rect rect) async {
     if (busy || variant['revision'] != inspection?['revision'] ||
-        !variants.any((v) => identical(v, variant)) || projection?['editablePage'] != true) return;
+        !variants.any((v) => identical(v, variant)) || projection?['editablePage'] != true) {
+      return;
+    }
     await _apply([{'op': 'insertInstance',
       'template': {'tab': variant['tab'], 'screen': variant['screen'], 'index': variant['index']},
       'rect': integerRect(rect)}], selection: {});
@@ -353,9 +357,7 @@ class StudioDocument extends ChangeNotifier {
     final result = await bridge.call('renderPalette', {'source':source,'output':output,
       'revision':inspection!['revision']}) as Json;
     final report = result['report'] as Json;
-    notice = 'Generated artwork exported to $output. ' +
-      (report['legacyImages'] as List).length.toString() +
-      ' hand-kept images unchanged; not hardware approval.';
+    notice = 'Generated artwork exported to $output. ${(report['legacyImages'] as List).length} hand-kept images unchanged; not hardware approval.';
   });
 
   Future<Json?> inspectArchive(String archive) async {
@@ -375,7 +377,7 @@ class StudioDocument extends ChangeNotifier {
   Future<void> openArchive(String archive, String format) => _run(() async {
     if (generic) throw const BridgeException('This operation requires a SynthyBoy document.');
     _temp ??= await Directory.systemTemp.createTemp('synthyboy-studio-');
-    final output = p.join(_temp!.path, 'import-' + (++_snapshotSequence).toString());
+    final output = p.join(_temp!.path, 'import-${++_snapshotSequence}');
     final imported = await bridge.call('importArchive', {
       'archive':archive, 'output':output, 'format':format,
     }) as Json;
@@ -401,9 +403,7 @@ class StudioDocument extends ChangeNotifier {
       'source':path, 'output':output, 'revision': materializedRoot == null ? inspection!['revision'] : null,
       'name':name, 'id':id, 'materialized':materializedRoot != null,
     }) as Json;
-    notice = 'Archive exported to $output. ' +
-      (result['referenceCompatible'] == true ? 'Reference UI matches.' : 'Different functional layout; desktop only.') +
-      ' Not hardware approval.';
+    notice = 'Archive exported to $output. ${result['referenceCompatible'] == true ? 'Reference UI matches.' : 'Different functional layout; desktop only.'} Not hardware approval.';
   });
 
   Future<void> removeSelected() async {
@@ -435,7 +435,7 @@ class StudioDocument extends ChangeNotifier {
     if (path == null || current == null) return;
     final keepSelection = selection ?? Set<String>.of(selectedIds);
     _temp ??= await Directory.systemTemp.createTemp('synthyboy-studio-');
-    final output = p.join(_temp!.path, 'snapshot-' + (++_snapshotSequence).toString());
+    final output = p.join(_temp!.path, 'snapshot-${++_snapshotSequence}');
     final result = await bridge.call('applyEdits', {
       'source': path, 'output': output, 'revision': inspection!['revision'],
       'tab': current['tab'], 'screen': current['screen'], 'edits': edits,

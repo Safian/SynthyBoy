@@ -1,7 +1,7 @@
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import 'dart:convert';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'tool_bridge.dart';
 
 class ArchiveBrowser extends StatelessWidget {
@@ -19,7 +19,7 @@ class ArchiveBrowser extends StatelessWidget {
         return ListTile(
           leading: Icon(valid ? Icons.inventory_2_outlined : Icons.error_outline),
           title: Text(row['name'].toString()),
-          subtitle: Text(valid ? 'Version ' + row['version'].toString() + ' • Integrity verified' :
+          subtitle: Text(valid ? 'Version ${row['version']} • Integrity verified' :
             (row['error']?.toString() ?? 'Invalid archive'), maxLines: 3,
             overflow: TextOverflow.ellipsis),
           onTap: valid ? () => Navigator.pop(context, row['path'] as String) : null,
@@ -42,11 +42,11 @@ class ArchiveDetails extends StatelessWidget {
       content: SizedBox(width: 620, height: 470, child: ListView(children: [
         if (preview is String) Image.memory(base64Decode(preview), height: 130, fit: BoxFit.contain,
           errorBuilder: (_, __, ___) => const Text('Preview unavailable')),
-        Text('ID: ' + report['id'].toString()),
-        Text('Version: ' + report['version'].toString()),
-        Text('Files: ' + report['fileCount'].toString()),
-        Text('List container: ' + report['listContainer'].toString()),
-        Text('Palette version: ' + report['paletteVersion'].toString()),
+        Text('ID: ${report['id']}'),
+        Text('Version: ${report['version']}'),
+        Text('Files: ${report['fileCount']}'),
+        Text('List container: ${report['listContainer']}'),
+        Text('Palette version: ${report['paletteVersion']}'),
         const SizedBox(height: 12),
         const Text('Archive integrity and native schema verified.'),
         Text(report['referenceCompatible'] == true
@@ -56,11 +56,11 @@ class ArchiveDetails extends StatelessWidget {
         for (final issue in issues) Text(issue.toString()),
         const Text('This is not hardware installation approval.'),
         const Divider(),
-        Text('Validation warnings: ' + warnings.length.toString()),
+        Text('Validation warnings: ${warnings.length}'),
         for (final warning in warnings.cast<Json>()) ListTile(dense:true,
           title:Text(warning['message'].toString()), subtitle:Text(warning['path'].toString())),
         const Divider(),
-        SelectableText('UI fingerprint: ' + report['uiContractSha256'].toString()),
+        SelectableText('UI fingerprint: ${report['uiContractSha256']}'),
       ])),
       actions: [
         TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
@@ -94,7 +94,7 @@ class _ArchiveMetadataDialogState extends State<ArchiveMetadataDialog> {
           decoration:const InputDecoration(labelText:'Skin name')),
         TextField(controller:id, maxLength:64, onChanged: (_) => setState(() {}),
           decoration:const InputDecoration(labelText:'Package ID / filename')),
-        Text(id.text + '.skin'),
+        Text('${id.text}.skin'),
       ]), actions: [
         TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
         FilledButton(onPressed: valid ? () => Navigator.pop(context, <String,String>{

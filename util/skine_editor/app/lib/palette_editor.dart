@@ -1,6 +1,6 @@
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'canvas.dart';
 import 'tool_bridge.dart';
 
@@ -61,13 +61,13 @@ class _PaletteEditorState extends State<PaletteEditor> {
       actions: [
         TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
         FilledButton(onPressed: edits.isEmpty ? null : () => Navigator.pop(context, edits),
-          child: Text('Apply (' + edits.length.toString() + ')')),
+          child: Text('Apply (${edits.length})')),
       ],
     );
   }
 
   Widget _swatch(String hex) => Container(width: 24, height: 24,
-    decoration: BoxDecoration(color: skinColor('ff' + hex.replaceFirst('#','')),
+    decoration: BoxDecoration(color: skinColor('ff${hex.replaceFirst('#','')}'),
       border: Border.all(color: Colors.white24), borderRadius: BorderRadius.circular(4)));
 }
 
@@ -88,7 +88,7 @@ class _PaletteHexDialogState extends State<PaletteHexDialog> {
     final valid = RegExp(r'^#[0-9a-fA-F]{6}$').hasMatch(controller.text);
     return AlertDialog(title: Text(widget.role), content: Column(mainAxisSize: MainAxisSize.min, children: [
       Container(width: 100, height: 65, color: valid
-        ? skinColor('ff' + controller.text.substring(1)) : Colors.transparent),
+        ? skinColor('ff${controller.text.substring(1)}') : Colors.transparent),
       TextField(controller: controller, autofocus: true, onChanged: (_) => setState(() {}),
         decoration: const InputDecoration(labelText: '#RRGGBB')),
     ]), actions: [

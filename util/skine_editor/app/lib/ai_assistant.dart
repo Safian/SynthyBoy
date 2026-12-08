@@ -5,7 +5,7 @@ import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'ai_provider.dart';
 import 'tool_bridge.dart';
 import 'document.dart';
@@ -72,10 +72,12 @@ class _AiAssistantState extends State<AiAssistant> {
             final frame = await codec.getNextFrame();
             try {
               final png = await frame.image.toByteData(format: ui.ImageByteFormat.png);
-              if (mounted && id == generation) setState(() {
+              if (mounted && id == generation) {
+                setState(() {
                 candidate = png!.buffer.asUint8List(png.offsetInBytes, png.lengthInBytes);
                 status = 'Concept image ready. Not a native component or an approved skin asset.';
               });
+              }
             } finally { frame.image.dispose(); }
           } finally { codec.dispose(); }
         } finally { descriptor?.dispose(); buffer.dispose(); }
