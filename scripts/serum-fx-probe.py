@@ -782,6 +782,62 @@ def cmd_score_rack(args):
             prev_wav = ref_wav
 
 
+def cmd_chain_check(args):
+    """Replay our own render of stage N-1 through the unit that stage N adds and compare with our render of stage N (render path against replay path)."""
+    import re
+    parity = load_parity_module()
+    stages = []
+    for p in (args.dir / args.render_sub).glob("up-to-*.wav"):
+        m = re.match(r"up-to-(?:R(\d+)-)?(\d+)-(.+)\.wav$", p.name)
+        if m:
+            stages.append((int(m.group(1) or 0), int(m.group(2)), m.group(3), p))
+    stages.sort()
+    if not stages:
+        raise SystemExit(f"no up-to-*.wav in {args.dir / args.render_sub}")
+    last = stages[-1][3].stem
+    sb_path = next((args.dir / "imp" / last / "presets").glob("*.sbpreset"))
+    content_dir = args.dir / "imp" / last / "content"
+    params = json.loads(sb_path.read_text())["state"]["params"]
+    pool = []
+    for s in range(1, 17):
+        t = int(round(params.get(f"fxi{s:02d}.type", 0)))
+        if t > 0 and params.get(f"fxi{s:02d}.on", 0) > 0.5:
+            pool.append((int(round(params.get(f"fxi{s:02d}.rack", 0))), int(round(params.get(f"fxi{s:02d}.order", 0))), s, t))
+    pool.sort()
+    prev = args.dir / args.render_sub / "prefx.wav"
+    idx = 0
+    out_dir = args.dir / "chain-check"
+    out_dir.mkdir(exist_ok=True)
+    print("stage                    slot  render-vs-replay (spec env level s/m)   source-vs-ours (spec env level)")
+    for rack, pos, fx_type, wav in stages:
+        label = f"R{rack}-{pos}-{fx_type}"
+        if fx_type == "FXSplitMS" or (fx_type != "FXConv" and idx >= len(pool)):
+            prev = wav
+            continue
+        slot = 0 if fx_type == "FXConv" else pool[idx][2]
+        if fx_type != "FXConv":
+            idx += 1
+        out = out_dir / f"{label}.wav"
+        out.unlink(missing_ok=True)
+        cmd = [str(args.replay), str(sb_path), str(slot), str(prev), str(out), "--bpm", str(args.bpm)]
+        if content_dir.exists():
+            cmd += ["--content-dir", str(content_dir)]
+        subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        rate, mine = _read_wav_float(wav)
+        _, replayed = _read_wav_float(out)
+        n = min(len(mine), len(replayed))
+        start = int(args.start * rate)
+        met = parity.metrics(mine[start:n], replayed[start:n], rate)
+        line = f"{label:24s} {slot:3d}   {met['spectrum_db']:5.2f} {met['envelope_db']:5.2f} {met['level_delta_db']:+6.2f} {met['stereo']['side_mid_delta_db']:+6.2f}"
+        ref = args.dir / args.ref_sub / wav.name
+        if ref.is_file():
+            _, src = _read_wav_float(ref)
+            m2 = parity.metrics(src[start:n], mine[start:n], rate)
+            line += f"        {m2['spectrum_db']:5.2f} {m2['envelope_db']:5.2f} {m2['level_delta_db']:+6.2f}"
+        print(line)
+        prev = wav
+
+
 def cmd_compare(args):
     parity = load_parity_module()
     rate_ref, ref_raw = wavfile.read(args.ref)
@@ -860,6 +916,10 @@ def cmd_rescore(args):
         if res.returncode != 0:
             sys.stderr.write(f"import failed for {preset}:\n{res.stderr}\n")
             continue
+        sbp = imp / "presets" / f"{preset.stem}.sbpreset"
+        for rule in args.patch:
+            old, _, new = rule.partition("=>")
+            sbp.write_text(sbp.read_text().replace(old, new))
         out = args.dir / f"rep-{args.tier}" / f"{preset.stem}.wav"
         out.parent.mkdir(parents=True, exist_ok=True)
         with tempfile.NamedTemporaryFile("w", suffix=".tsv", delete=False) as tsv:
@@ -1416,6 +1476,15 @@ def main():
     p_sr.add_argument("--bpm", type=float, default=120.0)
     p_sr.set_defaults(func=cmd_score_rack)
 
+    p_cc = sub.add_parser("chain-check", help="Replay our render of stage N-1 through the unit stage N adds and compare with our render of stage N (after rescore of a stages directory)")
+    p_cc.add_argument("dir", type=Path)
+    p_cc.add_argument("--render-sub", default="rep-high")
+    p_cc.add_argument("--ref-sub", default="ref")
+    p_cc.add_argument("--start", type=float, default=3.0, help="skip the first seconds (the lead-in)")
+    p_cc.add_argument("--replay", type=Path, default=Path("build-dev/tools/preset-render/synthyboy_fx_replay"))
+    p_cc.add_argument("--bpm", type=float, default=120.0)
+    p_cc.set_defaults(func=cmd_chain_check)
+
     p_rs2 = sub.add_parser("rescore", help="Import, render and score every probe preset of a directory against its ref/ captures")
     p_rs2.add_argument("dir", type=Path)
     p_rs2.add_argument("--only", default="")
@@ -1427,6 +1496,7 @@ def main():
     p_rs2.add_argument("--importer", type=Path, default=IMPORTER_DEFAULT)
     p_rs2.add_argument("--render", type=Path, default=Path("build-dev/tools/preset-render/synthyboy_ref_render"))
     p_rs2.add_argument("--serum-root", type=Path, default=SERUM_ROOT_DEFAULT)
+    p_rs2.add_argument("--patch", action="append", default=[], help="FROM=>TO text replaced in every imported .sbpreset before it is rendered (a measurement of a changed value, for example \"bus1.destination\":1=>\"bus1.destination\":0)")
     p_rs2.set_defaults(func=cmd_rescore)
 
     p_rp = sub.add_parser("replay-slots", help="Replay a case prefx capture through imported slots and score against DIR/ref captures")

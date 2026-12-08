@@ -31,6 +31,20 @@ double clampd (double v, double lo, double hi) { return std::max (lo, std::min (
 constexpr double kSerumEqFreq1 = 209.6, kSerumEqFreq2 = 2040.7, kSerumEqReso = 60.0; // the Serum 2.1.5 defaults of the equalizer bands (measured: tools/ref-compare/eqdef.py)
 constexpr double kSerumLimitRatio = 1.0e5; // a Serum compressor RATIO from here on is the LIMIT detent (the file stores 1,000,000)
 
+// Threshold shift (dB) of the finite-ratio single-band compressor on top of the limiter ceiling of the table (`convert` of kParamThresh): the source reduces a sustained saw by (1 - 1 / ratio) of an
+// amount that depends on the knob only and is smaller than the peak compressor of the engine reduces at the table value; measured at ratio 8 over the knob 0.3 .. 0.9 (m-430), zero where the knob
+// gives no reduction and above 0.85, where the engine's reduction saturates.
+double singleBandThresholdShiftDb (double knob)
+{
+    static const double kKnob[] = { 0.30, 0.35, 0.40, 0.45, 0.50, 0.55, 0.60, 0.65, 0.70, 0.75, 0.80, 0.85 };
+    static const double kShift[] = { 0.0, 1.0, 1.65, 2.05, 2.47, 3.03, 3.5, 3.85, 4.0, 3.6, 1.4, 0.0 };
+    constexpr int n = static_cast<int> (sizeof kKnob / sizeof kKnob[0]);
+    if (knob <= kKnob[0] || knob >= kKnob[n - 1]) return 0.0;
+    int i = 0;
+    while (i + 2 < n && knob > kKnob[i + 1]) ++i;
+    return kShift[i] + (kShift[i + 1] - kShift[i]) * (knob - kKnob[i]) / (kKnob[i + 1] - kKnob[i]);
+}
+
 // IR GAIN of our convolver (dB) for the stored IpTrim knob: the knob spans -34 .. +6 dB linearly at 1 dB per dB and is the peak of the played impulse (the impulse is peak normalised after its resampling, so the
 // level follows from the knob alone, for every library file: m-387); earlier knots compressed above -8 dB only because the test preset clipped the +-4.0 host output rail (m-344).
 double convolveIrGainDb (double ipTrim)
@@ -38,11 +52,12 @@ double convolveIrGainDb (double ipTrim)
     return std::clamp (ipTrim, -34.0, 6.0);
 }
 
-// Hall decay (ms) of our module for the Hall Delay knob (0 .. 100 %): the decay at which the envelope of the imported tail is closest to the source tail of
-// a clean burst through the Hall alone (m-298), linear in the logarithm of the decay between the knots.
+// Delay term (ms) of the imported Hall fall time for the Hall Delay knob (0 .. 100 %): the source tail needs t30 = sqrt (ts^2 + td^2) to fall by 30 dB after the last note, ts the Size term
+// (fx_reverb.h), td this table (noise captures, Size 15 .. 85 x Delay 0 .. 100, whose squared fall times minus the Size term agree within 10 percent across the sizes), linear in the
+// logarithm of td between the knots.
 double hallDecayMs (double delayKnob)
 {
-    static const double knots[][2] = { { 0.0, 2500.0 }, { 10.0, 2520.0 }, { 25.0, 3300.0 }, { 50.0, 6080.0 }, { 65.0, 8250.0 }, { 80.0, 9800.0 }, { 88.0, 11200.0 }, { 95.0, 11900.0 }, { 100.0, 12200.0 } };
+    static const double knots[][2] = { { 0.0, 50.0 }, { 15.0, 560.0 }, { 30.0, 1030.0 }, { 45.0, 1670.0 }, { 60.0, 2500.0 }, { 75.0, 3800.0 }, { 90.0, 5400.0 }, { 100.0, 6400.0 } };
     const double x = clampd (delayKnob, 0.0, 100.0);
     const int count = static_cast<int> (sizeof knots / sizeof knots[0]);
     for (int i = 1; i < count; ++i)
@@ -444,16 +459,11 @@ void Importer::fxEntry (int rack, int index, int node, const std::string& path)
                 derived ("kParamFreq", "reverb.pre_low_cut", 20.0 * std::pow (600.0, x * x), "reverb_cut_scale_fitted");
             }
             else put ("reverb.pre_low_cut", 20.0, nullptr);
-            if (const int fbn = find ("kParamFreqB"); fbn >= 0 && isNumber (fbn))
+            // A parameter that is not in the file has the source default: FreqB 35 (the source render with FreqB absent is bit-identical to FreqB = 35)
             {
-                const double x = std::clamp (num (fbn) / 100.0, 0.0, 1.0);
+                const double x = std::clamp (position ("kParamFreqB", 35.0) / 100.0, 0.0, 1.0);
                 derived ("kParamFreqB", "reverb.high_shelf_gain", -6.0 * x * x, "hall_damping_from_freq_b");
                 put ("reverb.high_shelf_cutoff", 3000.0, nullptr);
-                put ("reverb.pre_high_cut", 12000.0, nullptr);
-            }
-            else
-            {
-                put ("reverb.high_shelf_gain", 0.0, nullptr);
                 put ("reverb.pre_high_cut", 12000.0, nullptr);
             }
         }
@@ -661,6 +671,8 @@ void Importer::fxEntry (int rack, int index, int node, const std::string& path)
         if (alreadyGiven)
             continue;
         const std::string reverbType = type == kFxTypeReverb && find ("kParamType") >= 0 && isText (find ("kParamType")) ? str (find ("kParamType")) : std::string();
+        if (type == kFxTypeReverb && reverbType == "kHall" && (std::strcmp (rule.key, "reverb.pre_high_cut") == 0 || std::strcmp (rule.key, "reverb.pre_low_cut") == 0))
+            continue; // the Hall mapping above writes both cuts, with the source default for an absent Freq / FreqB
         if (type == kFxTypeReverb && std::strcmp (rule.key, "reverb.decay") == 0
             && (reverbType.empty() || reverbType == "kPlate" || reverbType == "kHall" || reverbType == "kVintage"))
             continue;
@@ -892,6 +904,21 @@ void Importer::fxEntry (int rack, int index, int node, const std::string& path)
         put ("compressor.limit", classicLimiter ? 1 : 2, nullptr);   // in the multiband mode the ratio at the limit detent is the ceiling of the band ratios
         if (classicLimiter)
             store ("compressor.classic_limit", 1, nullptr);
+        else if (fileOrZero ("kParamMultiband") < 0.5 && find ("kParamThresh") >= 0 && isNumber (find ("kParamThresh")))
+        {
+            // a finite-ratio single band: the threshold knob puts the peak compressor of the engine where the source reduces the same (singleBandThresholdShiftDb, m-430)
+            const Rule* thresholdRule = nullptr;
+            for (size_t i = 0; i < count; ++i)
+                if (std::strcmp (rows[i].param, "kParamThresh") == 0)
+                    thresholdRule = rows + i;
+            const double knob = std::clamp (num (find ("kParamThresh")), 0.0, 1.0);
+            if (thresholdRule != nullptr)
+            {
+                const double db = std::min (12.0, convert (*thresholdRule, knob) + singleBandThresholdShiftDb (knob));
+                for (const char* band : { "low", "mid", "high" })
+                    put (std::string ("compressor.") + band + ".upper_threshold", db, nullptr);
+            }
+        }
     }
     if (type == kFxTypeEq)
     {

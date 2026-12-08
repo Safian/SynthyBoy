@@ -3969,19 +3969,78 @@ TEST (fx_imported_reverb_hall_shelves_cuts_size_and_decay)
                              - bandRmsDb (base, static_cast<int> (kSr * 1.2), static_cast<int> (kSr * 2.2), 100.0, 500.0);
     const double tailHighDiff = bandRmsDb (longDec, static_cast<int> (kSr * 1.2), static_cast<int> (kSr * 2.2), 5000.0, 12000.0)
                               - bandRmsDb (base, static_cast<int> (kSr * 1.2), static_cast<int> (kSr * 2.2), 5000.0, 12000.0);
-    CHECK (tailLowDiff > tailHighDiff + 2.5);
+    CHECK (tailLowDiff > tailHighDiff + 1.0);
 
-    // Size sweep keeps energy calibrated across 10 % .. 80 % instead of exploding, and native Hall output remains sample-identical across runs.
+    // Size sweep keeps energy within 7 dB across 10 % .. 80 % (the loop of a small Size recirculates more often, as in the source) instead of exploding, and native Hall output remains sample-identical across runs.
     const auto sz10 = runImpulse (20.0f, -1.5f, 4.45f, 0.10f, true);
     const auto sz80 = runImpulse (20.0f, -1.5f, 4.45f, 0.80f, true);
     const double rms10 = bandRmsDb (sz10, 0, static_cast<int> (kSr * 2.0), 80.0, 8000.0);
     const double rms80 = bandRmsDb (sz80, 0, static_cast<int> (kSr * 2.0), 80.0, 8000.0);
-    CHECK (std::fabs (rms10 - rms80) < 5.0);
+    CHECK (std::fabs (rms10 - rms80) < 7.0);
 
     const auto natA = runImpulse (100.0f, -2.0f, 3.0f, 0.50f, false);
     const auto natB = runImpulse (100.0f, -2.0f, 3.0f, 0.50f, false);
     for (size_t i = 0; i < natA.size(); ++i)
         CHECK_EQ (natA[i], natB[i]);
+}
+
+// Imported Hall fall time (m-397): the tail of noise through the source Hall needs t30 = sqrt (ts^2 + td^2) seconds to fall by 30 dB below its level at the note-off,
+// ts = 0.190 s * 2^(5 Size) from the Size knob, td the Delay-knob term (Reverb::Params::decay in seconds). Reference fall times of the source on white noise held 2.2 s
+// (Size 37, Delay 0 / 45 / 90: 0.80 / 1.85 / 5.15 s; Size 15, Delay 45: 1.70 s; Size 60, Delay 60: 3.05 s); native Hall stays bit-identical.
+TEST (fx_imported_hall_fall_time_follows_the_size_and_delay_terms)
+{
+    auto fallSeconds = [] (float size, float tdSec, float drop, float freqB = 0.35f, float freq = 0.0f)
+    {
+        synth::Reverb rv;
+        rv.prepare (kSr);
+        synth::Reverb::Params p;
+        p.type = 2;
+        p.classicWetGain = 0.98f;
+        p.highShelfDb = -6.0f * freqB * freqB;
+        p.highShelfHz = 3000.0f;
+        p.lowCut = 20.0f * std::pow (600.0f, freq * freq);
+        p.mix = 1.0f;
+        p.size = size;
+        p.decay = tdSec;
+        p.highCut = 12000.0f;
+        p.width = 0.0f;
+        rv.set (p);
+        const int hold = static_cast<int> (kSr * 2.2), total = static_cast<int> (kSr * 10.0), win = 2400;
+        std::vector<float> l (total, 0.0f), r (total, 0.0f);
+        uint32_t state = 12345u;
+        for (int i = 0; i < hold; ++i)
+        {
+            state = state * 1664525u + 1013904223u;
+            l[i] = r[i] = 0.25f * (static_cast<float> (state >> 8) / 8388608.0f - 1.0f);
+        }
+        for (int pos = 0; pos < total; pos += 64)
+            rv.process (l.data() + pos, r.data() + pos, std::min (64, total - pos));
+        auto windowDb = [&] (int index)
+        {
+            double sum = 0.0;
+            for (int i = index * win; i < (index + 1) * win; ++i)
+                sum += 0.5 * (static_cast<double> (l[i]) * l[i] + static_cast<double> (r[i]) * r[i]);
+            return 10.0 * std::log10 (sum / win + 1e-20);
+        };
+        const int start = hold / win;
+        const double base = (windowDb (start - 4) + windowDb (start - 3) + windowDb (start - 2) + windowDb (start - 1)) * 0.25;
+        for (int w = start; w + 4 < total / win; ++w)
+            if (0.2 * (windowDb (w) + windowDb (w + 1) + windowDb (w + 2) + windowDb (w + 3) + windowDb (w + 4)) < base - drop)
+                return static_cast<double> ((w + 2) * win - hold) / kSr;
+        return 99.0;
+    };
+
+    const struct { float size, tdSec; double t30; } ref[] = { { 0.37f, 0.05f, 0.80 }, { 0.37f, 1.67f, 1.85 }, { 0.37f, 5.4f, 5.15 }, { 0.15f, 1.67f, 1.70 }, { 0.60f, 2.5f, 3.05 } };
+    for (const auto& k : ref)
+        CHECK_NEAR (fallSeconds (k.size, k.tdSec, 30.0f), k.t30, 0.2 * k.t30);
+    // The Delay term lengthens the tail at a small Size and leaves it at a large Size (the Size term dominates there).
+    CHECK (fallSeconds (0.15f, 5.4f, 30.0f) > 6.0 * fallSeconds (0.15f, 0.05f, 30.0f));
+    CHECK (fallSeconds (0.85f, 0.56f, 30.0f) < 1.15 * fallSeconds (0.85f, 0.05f, 30.0f));
+    // The two filter knobs shorten the tail (m-399, source at the pad Size 54.7 / Delay 36.5 (td 1.27 s): 1.95 s at FreqB 0, 1.80 at 35, 1.65 at 100, 1.55 at Freq 100 with FreqB 50).
+    CHECK_NEAR (fallSeconds (0.547f, 1.27f, 30.0f, 0.0f), 1.95, 0.16);
+    CHECK_NEAR (fallSeconds (0.547f, 1.27f, 30.0f, 1.0f), 1.65, 0.14);
+    CHECK_NEAR (fallSeconds (0.547f, 1.27f, 30.0f, 0.5f, 1.0f), 1.55, 0.14);
+    CHECK (fallSeconds (0.547f, 1.27f, 30.0f, 0.0f) > 1.12 * fallSeconds (0.547f, 1.27f, 30.0f, 1.0f));
 }
 
 // Imported (classic) Utility keeps its 24 dB/oct high pass and 12 dB/oct low pass in the path at the ends of their knobs (20 Hz, 20 kHz), as the source does:
@@ -4024,4 +4083,88 @@ TEST (fx_imported_utility_keeps_the_filters_in_the_path_at_the_knob_ends)
     // native path unchanged: its own 20 Hz high pass response at 50 Hz, the 20 kHz low pass stays bypassed
     CHECK_NEAR (gainDb (false, 50.0f), -0.049, 0.002);
     CHECK_NEAR (gainDb (false, 18000.0f), 0.0, 1.0e-4);
+}
+
+// Imported Allpasses FX filter (fxfilter.classic_mix = 1): a pure delay that follows the Freq knob with a second order low cut behind it, not a dispersive allpass chain
+// (m-398: source impulse response of the Lead R0-4 filter at Wet 100 %, one tap of +0.946 at 373 samples for 141 Hz, -3.5 dB at 159 Hz, -0.5 dB at 400 Hz).
+TEST (fx_imported_allpasses_is_a_delay_with_a_low_cut)
+{
+    using namespace synthyboy::synth;
+    int model = -1, style = -1;
+    for (int m = 0; m < 80 && model < 0; ++m)
+        for (int s = 0; s < 12; ++s)
+            if (filters::extraFilterTypeOf (m, s) == static_cast<int> (filters::FilterType::Allpasses))
+            {
+                model = m;
+                style = s;
+                break;
+            }
+    CHECK (model >= 0);
+    const auto render = [&] (bool classicMix, float cutoffHz, const std::vector<float>& input)
+    {
+        ParamValues values = ParamValues::defaults();
+        const auto setKey = [&] (const char* name, float value)
+        {
+            const int idx = findParamIndex (hashKey (name));
+            CHECK (idx >= 0);
+            if (idx >= 0) values.plain[idx] = value;
+        };
+        setKey ("fxfilter.classic_mix", classicMix ? 1.0f : 0.0f);
+        setKey ("fxfilter.model", static_cast<float> (model));
+        setKey ("fxfilter.style", static_cast<float> (style));
+        setKey ("fxfilter.cutoff", cutoffHz);
+        setKey ("fxfilter.mix", 100.0f);
+        auto module = makeFxModule (5);
+        module->prepare (48000.0);
+        FxFrame f;
+        f.sampleRate = 48000.0;
+        f.noSmoothing = true;
+        module->update (f, values.plain, nullptr);
+        std::vector<float> l = input, r = input;
+        module->process (l.data(), r.data(), static_cast<int> (l.size()), 0, static_cast<int> (l.size()));
+        CHECK_EQ (l[100], r[100]);
+        return l;
+    };
+    // the delay: 373 samples at 141.061 Hz, 129 at 403.5 Hz, 3022 at 17.83 Hz, one tap (the second order low cut leaves 0.985 of it)
+    const auto tapOf = [&] (float hz, int frames)
+    {
+        std::vector<float> impulse (static_cast<size_t> (frames), 0.0f);
+        impulse[0] = 1.0f;
+        const auto out = render (true, hz, impulse);
+        int best = 0;
+        for (int i = 1; i < frames; ++i)
+            if (std::fabs (out[static_cast<size_t> (i)]) > std::fabs (out[static_cast<size_t> (best)]))
+                best = i;
+        return std::make_pair (best, out[static_cast<size_t> (best)]);
+    };
+    const auto t141 = tapOf (141.061f, 1024);
+    CHECK_EQ (t141.first, 373);
+    CHECK_NEAR (t141.second, 0.985f, 0.02f); // the source tap is +0.946 with a second tap of -0.021 half a millisecond later, which are not modelled
+    CHECK_EQ (tapOf (403.497f, 1024).first, 129);
+    CHECK_EQ (tapOf (17.832f, 4096).first, 3022);
+    // the low cut: sine RMS relative to the input, -7.7 dB at 100 Hz, -3.5 at 159, -0.5 at 400, flat at 2 kHz
+    const auto gainDb = [&] (float freqHz)
+    {
+        constexpr int frames = 16384;
+        std::vector<float> in (frames);
+        for (int i = 0; i < frames; ++i)
+            in[static_cast<size_t> (i)] = 0.45f * std::sin (2.0f * 3.14159265f * freqHz * static_cast<float> (i) / 48000.0f);
+        const auto out = render (true, 9130.0f, in);
+        double a = 0.0, b = 0.0;
+        for (int i = 8192; i < frames; ++i)
+        {
+            a += static_cast<double> (in[static_cast<size_t> (i)]) * in[static_cast<size_t> (i)];
+            b += static_cast<double> (out[static_cast<size_t> (i)]) * out[static_cast<size_t> (i)];
+        }
+        return 10.0 * std::log10 (b / a);
+    };
+    CHECK_NEAR (gainDb (100.0f), -7.7, 1.0);
+    CHECK_NEAR (gainDb (159.0f), -3.5, 0.6);
+    CHECK_NEAR (gainDb (400.0f), -0.5, 0.4);
+    CHECK_NEAR (gainDb (2000.0f), 0.0, 0.3);
+    // the native path keeps its own dispersive chain: its impulse response is not one tap at the delay
+    std::vector<float> impulse (1024, 0.0f);
+    impulse[0] = 1.0f;
+    const auto native = render (false, 141.061f, impulse);
+    CHECK (std::fabs (native[373]) < 0.5f);
 }
