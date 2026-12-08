@@ -69,7 +69,7 @@ Wall time on the same VM (not a device, a shared Xeon at 2.1 GHz; across process
 
 ## Imported Sub output level
 
-The six Sub waveforms have different levels at the same knob position. The imported Sub mode applies a per-frame gain after the level control. On MIDI notes 36 and 72, at source volume 0.25 and 0.8 respectively, the original native Sine, Round Rect, Triangle, Saw, Square and Pulse exceeded the reference by 2.95, 4.87, 1.24, 0.35, 4.85 and 0.75 dB. A separate MIDI 54 capture at volume 0.55 verified all six gains through the regular importer and high-tier renderer. The largest steady RMS difference on that note was 0.011 dB. The measurement addresses level, leaving harmonic and phase agreement unverified. [m-274](../measurements/README.md#m-274)
+The six Sub waveforms have different levels at the same knob position. The imported Sub mode applies a per-frame gain after the level control. On MIDI notes 36 and 72, at source volume 0.25 and 0.8 respectively, the original native Sine, Round Rect, Triangle, Saw, Square and Pulse exceeded the reference by 2.95, 4.87, 1.24, 0.35, 4.85 and 0.75 dB. A separate MIDI 54 capture at volume 0.55 verified all six gains through the regular importer and high-tier renderer. The largest steady RMS difference on that note was 0.011 dB. The measurement addresses level, leaving harmonic and phase agreement unverified. [m-274](../measurements/README.md#m-274) The Sub level against its volume knob is exact (reference minus native 0.00 dB from volume 0.1 to 1.0, Ladder preset Sub, [m-323](../measurements/README.md#m-323)); the +1.2 dB of the Ladder case is the Ladder filter pass band.
 
 ## Imported Sample, MultiSample, Granular, and Polyphony scaling
 
