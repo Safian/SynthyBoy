@@ -28,6 +28,22 @@ double clampd (double v, double lo, double hi) { return std::max (lo, std::min (
 constexpr double kSerumEqFreq1 = 209.6, kSerumEqFreq2 = 2040.7, kSerumEqReso = 60.0; // the Serum 2.1.5 defaults of the equalizer bands (measured: tools/ref-compare/eqdef.py)
 constexpr double kSerumLimitRatio = 1.0e5; // a Serum compressor RATIO from here on is the LIMIT detent (the file stores 1,000,000)
 
+// Hall decay (ms) of our module for the Hall Delay knob (0 .. 100 %): the decay at which the envelope of the imported tail is closest to the source tail of
+// a clean burst through the Hall alone (m-298), linear in the logarithm of the decay between the knots.
+double hallDecayMs (double delayKnob)
+{
+    static const double knots[][2] = { { 0.0, 2500.0 }, { 10.0, 2520.0 }, { 25.0, 3300.0 }, { 50.0, 6080.0 }, { 65.0, 8250.0 }, { 80.0, 9800.0 }, { 88.0, 11200.0 }, { 95.0, 11900.0 }, { 100.0, 12200.0 } };
+    const double x = clampd (delayKnob, 0.0, 100.0);
+    const int count = static_cast<int> (sizeof knots / sizeof knots[0]);
+    for (int i = 1; i < count; ++i)
+        if (x <= knots[i][0])
+        {
+            const double t = (x - knots[i - 1][0]) / (knots[i][0] - knots[i - 1][0]);
+            return std::exp (std::log (knots[i - 1][1]) + t * (std::log (knots[i][1]) - std::log (knots[i - 1][1])));
+        }
+    return knots[count - 1][1];
+}
+
 std::string modPrefix (int slot0)
 {
     char b[16];
@@ -373,7 +389,7 @@ void Importer::fxEntry (int rack, int index, int node, const std::string& path)
         else if (typeName == "kHall")
         {
             const double del = std::clamp (position ("kParamDelay", 35.0), 0.0, 100.0);
-            const double decayMs = 1472.0 * std::pow (9.2, del / 100.0);
+            const double decayMs = hallDecayMs (del);
             if (const int dn = find ("kParamDelay"); dn >= 0 && isNumber (dn))
                 derived ("kParamDelay", "reverb.decay", decayMs, "hall_decay_from_delay");
             else

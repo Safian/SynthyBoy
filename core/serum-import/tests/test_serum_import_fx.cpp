@@ -184,7 +184,14 @@ TEST (serum_fx_hall_and_plate_reverb_cuts_decay_and_unused_fields)
     CHECK_EQ (rHall.status, ImportStatus::ok);
     CHECK (! hasReportItem (rHall, ItemKind::dropped, "FXReverb"));
     CHECK_NEAR (slotPlain (rHall, 0, "reverb.predelay"), 0.0, 1e-4);
-    CHECK_NEAR (slotPlain (rHall, 0, "reverb.decay"), 3303.0, 40.0);
+    CHECK_NEAR (slotPlain (rHall, 0, "reverb.decay"), 4367.0, 40.0);
+    // the Hall decay knots of the source tail fit (m-298): Delay 10 / 25 / 50 / 80 / 100 % -> 2.52 / 3.30 / 6.08 / 9.80 / 12.2 s
+    const struct { double knob, decayMs; } hallKnots[] = { { 10.0, 2520.0 }, { 25.0, 3300.0 }, { 50.0, 6080.0 }, { 80.0, 9800.0 }, { 100.0, 12200.0 } };
+    for (const auto& k : hallKnots)
+    {
+        const auto kb = wrapFxRack ({ fxModule ("FXReverb", 6.0, { { "kParamEnable", num (1.0) }, { "kParamType", text ("kHall") }, { "kParamDelay", num (k.knob) }, { "kParamWet", num (100.0) } }) });
+        CHECK_NEAR (slotPlain (run (kb), 0, "reverb.decay"), k.decayMs, 0.01 * k.decayMs);
+    }
     CHECK (slotPlain (rHall, 0, "reverb.pre_low_cut") < 50.0);
     CHECK (slotPlain (rHall, 0, "reverb.pre_high_cut") >= 11999.0);
     CHECK (slotPlain (rHall, 0, "reverb.high_shelf_gain") < -0.5);

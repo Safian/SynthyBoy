@@ -842,14 +842,46 @@ def cmd_score_set(args):
         rate, a = _read_wav_float(ref)
         _, b = _read_wav_float(rep)
         lo = int(args.start * rate)
-        n = min(len(a), len(b))
-        m = parity.metrics(a[lo:n], b[lo:n], rate)
+        n = min(len(a), len(b)) if args.end <= 0 else min(len(a), len(b), int(args.end * rate))
+        try:
+            m = parity.metrics(a[lo:n], b[lo:n], rate)
+        except ValueError:
+            continue   # a silent reference window cannot be scored
         rows.append((rep.stem, m["spectrum_db"], m["envelope_db"], m["level_delta_db"], m["stereo"]["side_mid_delta_db"]))
         if not args.quiet:
             print(f"{rep.stem:20s} spec {rows[-1][1]:6.2f} env {rows[-1][2]:6.2f} level {rows[-1][3]:+7.2f} s/m {rows[-1][4]:+7.2f}")
     if rows:
         mean = lambda i: sum(abs(r[i]) for r in rows) / len(rows)
         print(f"mean of {len(rows)}: spec {mean(1):6.2f} env {mean(2):6.2f} |level| {mean(3):6.2f} |s/m| {mean(4):6.2f}")
+
+
+def cmd_band_decay(args):
+    """Per octave band: energy (dB) in consecutive windows and the decay time T60 (s) from the slope between --from and the point where the band has fallen --drop dB."""
+    edges = [(50, 100), (100, 200), (200, 400), (400, 800), (800, 1600), (1600, 3200), (3200, 6400), (6400, 12800), (12800, 20000)]
+    print("band Hz       " + "".join(f"{p.stem[:12]:>14s}" for p in args.wavs))
+    cols = []
+    for p in args.wavs:
+        rate, d = _read_wav_float(p)
+        m = 0.5 * (d[:, 0] + d[:, 1])
+        n = int(args.win * rate)
+        frames = [m[i : i + n] * np.hanning(n) for i in range(int(args.start * rate), len(m) - n, n)]
+        spec = np.array([np.abs(np.fft.rfft(f)) ** 2 for f in frames])
+        f = np.fft.rfftfreq(n, 1.0 / rate)
+        col = []
+        for lo, hi in edges:
+            e = 10 * np.log10(np.maximum(spec[:, (f >= lo) & (f < hi)].sum(axis=1), 1e-20))
+            top = int(np.argmax(e))
+            end = top
+            while end + 1 < len(e) and e[end + 1] > e[top] - args.drop:
+                end += 1
+            if end - top >= 2:
+                slope = np.polyfit(np.arange(top, end + 1) * args.win, e[top : end + 1], 1)[0]
+                col.append(-60.0 / slope if slope < -0.5 else 99.0)
+            else:
+                col.append(0.0)
+        cols.append(col)
+    for i, (lo, hi) in enumerate(edges):
+        print(f"{lo:5d}-{hi:5d}   " + "".join(f"{c[i]:14.2f}" for c in cols))
 
 
 def cmd_replay_slots(args):
@@ -1031,8 +1063,16 @@ def main():
     p_sc.add_argument("repdir", type=Path)
     p_sc.add_argument("--glob", default="*.wav")
     p_sc.add_argument("--start", type=float, default=0.25, help="skip the first seconds")
+    p_sc.add_argument("--end", type=float, default=0.0, help="score only up to this time in seconds (0 = the whole file)")
     p_sc.add_argument("--quiet", action="store_true", help="print only the mean line")
     p_sc.set_defaults(func=cmd_score_set)
+
+    p_bd = sub.add_parser("band-decay", help="Per octave band decay time T60 of the mid signal of WAVs (tail of a burst)")
+    p_bd.add_argument("wavs", nargs="+", type=Path)
+    p_bd.add_argument("--start", type=float, default=0.2)
+    p_bd.add_argument("--win", type=float, default=0.1)
+    p_bd.add_argument("--drop", type=float, default=30.0, help="fit until the band energy has fallen this many dB below its peak")
+    p_bd.set_defaults(func=cmd_band_decay)
 
     args = parser.parse_args()
     args.func(args)
