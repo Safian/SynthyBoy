@@ -855,7 +855,7 @@ def cmd_rescore(args):
         with tempfile.NamedTemporaryFile("w", suffix=".tsv", delete=False) as tsv:
             tsv.write("\t".join([preset.stem, str(imp / "presets" / f"{preset.stem}.sbpreset"), args.notes, str(args.duration), str(out)]) + "\n")
         res = subprocess.run([str(args.render), "--manifest", tsv.name, "--user-dir", str(imp), "--tier", args.tier,
-                              "--sr", "48000", "--bpm", str(args.bpm)], capture_output=True, text=True)
+                              "--sr", "48000", "--bpm", str(args.bpm)] + (["--fx-budget", str(args.fx_budget)] if args.fx_budget >= 0 else []), capture_output=True, text=True)
         os.unlink(tsv.name)
         if res.returncode != 0 or not out.is_file():
             sys.stderr.write(f"render failed for {preset.stem}:\n{res.stderr}\n")
@@ -1345,6 +1345,7 @@ def main():
     p_rs2.add_argument("dir", type=Path)
     p_rs2.add_argument("--only", default="")
     p_rs2.add_argument("--tier", default="high", choices=["low", "medium", "high"])
+    p_rs2.add_argument("--fx-budget", type=int, default=-1, help="replace the FX budget of the tier (percent of a block, 0 = unlimited); a measurement option, the budget table is not changed")
     p_rs2.add_argument("--notes", default=FACTORY_NOTES)
     p_rs2.add_argument("--duration", type=float, default=4.0)
     p_rs2.add_argument("--bpm", type=float, default=120.0)

@@ -84,6 +84,7 @@ int main (int argc, char** argv)
     int sr = 48000;
     double bpm = 120.0;
     bool playing = false;
+    int fxBudgetOverride = -1;   // --fx-budget PCT: the FX budget of the tier replaced (0 = unlimited), a measurement option; the table of the tier is not changed
     for (int i = 1; i < argc; ++i)
     {
         const std::string a = argv[i];
@@ -94,15 +95,17 @@ int main (int argc, char** argv)
         else if (a == "--sr") sr = std::atoi (next().c_str());
         else if (a == "--bpm") bpm = std::atof (next().c_str());
         else if (a == "--playing") playing = true;
+        else if (a == "--fx-budget") fxBudgetOverride = std::atoi (next().c_str());
         else manifest.clear();
     }
     if (manifest.empty() || sr < 8000 || sr > 192000 || ! std::isfinite (bpm) || bpm <= 0.0 || (tierName != "low" && tierName != "medium" && tierName != "high"))
     {
-        std::fprintf (stderr, "usage: synthyboy_ref_render --manifest FILE [--user-dir DIR] [--tier low|medium|high] [--sr 48000] [--bpm 120] [--playing]\n");
+        std::fprintf (stderr, "usage: synthyboy_ref_render --manifest FILE [--user-dir DIR] [--tier low|medium|high] [--sr 48000] [--bpm 120] [--playing] [--fx-budget PCT]\n");
         return 2;
     }
     const Tier tier = tierName == "low" ? Tier::low : tierName == "medium" ? Tier::medium : Tier::high;
-    const Quality q = qualityForTier (tier);
+    Quality q = qualityForTier (tier);
+    if (fxBudgetOverride >= 0) q.fxBudgetPct = fxBudgetOverride;
     std::unique_ptr<UserContentStore> store;   // the tables, samples and instruments the importer stored below <DIR>/content
     if (! contentDir.empty() && std::filesystem::is_directory (contentDir)) store = std::make_unique<UserContentStore> (contentDir);
 
