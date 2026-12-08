@@ -341,6 +341,8 @@ private:
         float m = 0.5f * (wl + wr), sd = 0.5f * (wl - wr);
         if (p.classicWetGain >= 0.0f && p.type == 3)
             sd *= (0.68f + 0.09f * std::clamp (p.width, 0.0f, 2.0f));
+        else if (p.classicWetGain >= 0.0f && p.type == 2)
+            sd *= (0.92f + 0.08f * std::clamp (p.width, 0.0f, 2.0f));
         else if (useWidth)
             sd *= p.width;
         const float xl = m + sd, xr = m - sd;
@@ -909,7 +911,7 @@ private:
             c.plApFix = 0.75f * (0.4f + 0.45f * p.diffB);
             const float p0 = (672.0f + 4453.0f + 1800.0f + 3720.0f) / 29761.0f * c.sizeScale;
             const float p1 = (908.0f + 4217.0f + 2656.0f + 3163.0f) / 29761.0f * c.sizeScale;
-            c.plGain = gainFor (0.5f * (p0 + p1), c.T);
+            c.plGain = gainFor (0.5f * (p0 + p1), p.classicWetGain >= 0.0f ? c.T * 0.75f : c.T);
             static constexpr float kInD[4] = { 142, 107, 379, 277 };
             for (int i = 0; i < 4; ++i)
                 c.plInTap[i] = DelayLine::cubicTap (std::max (S (kInD[i]) - 1.0f, 1.0f));

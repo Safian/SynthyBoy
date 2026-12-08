@@ -319,36 +319,114 @@ void Importer::fxEntry (int rack, int index, int node, const std::string& path)
             put (g + "mode", eqGroup[b] == "mid2" ? 1.0 : eqGroup[b] == "mid" ? 0.0 : (eqType[b] == 2 ? 1.0 : 0.0), nullptr);   // low: Shelf | High pass, high: Shelf | Low pass, mid: Peak, mid2: Peak (1)
         }
     }
-    // Measured Vintage and Reverb cut/delay mappings run before the generic parameter loop so kParamDelay never overwrites predelay
-    // (kPlate ignores kParamDelay; kVintage maps Scale/Size/ScaleB/Mode/FreqC/Freq/FreqB from measured captures).
+    // Measured Vintage, Hall, and Plate reverb mappings run before the generic parameter loop so kParamDelay never overwrites predelay.
     if (type == kFxTypeReverb && isMap (pp))
     {
         const int tn = find ("kParamType");
         const std::string typeName = tn >= 0 && isText (tn) ? str (tn) : std::string ("kPlate");
         const auto position = [&] (const char* param, double fallback) { const int n = find (param); return n >= 0 && isNumber (n) ? num (n) : fallback; };
-        if (const int delNode = find ("kParamDelay"); delNode >= 0 && isNumber (delNode))
-        {
-            if (typeName == "kPlate")
+        const auto consumeZeroEffect = [&] (const char* param, const char* detail) {
+            if (const int n = find (param); n >= 0 && isNumber (n))
             {
-                entry (ItemKind::ignored, Reason::exact, area, mp + "/plainParams/kParamDelay", valueText (delNode), "", "", "reverb_plate_ignores_delay");
-                consume (delNode);
+                entry (ItemKind::ignored, Reason::exact, area, mp + "/plainParams/" + param, valueText (n), "", "", detail);
+                consume (n);
             }
-            else if (typeName == "kVintage")
+        };
+        if (typeName == "kPlate")
+        {
+            consumeZeroEffect ("kParamDelay", "reverb_plate_ignores_delay");
+            consumeZeroEffect ("kParamFeedback", "reverb_plate_ignores_feedback");
+            consumeZeroEffect ("kParamFreqC", "reverb_plate_ignores_freq_c");
+            consumeZeroEffect ("kParamMode", "reverb_plate_ignores_mode");
+            if (const int fn = find ("kParamFreq"); fn >= 0 && isNumber (fn))
+            {
+                const double x = std::clamp (num (fn) / 100.0, 0.0, 1.0);
+                derived ("kParamFreq", "reverb.pre_low_cut", std::min (12000.0, 20.0 + 24000.0 * x * x * x), "reverb_cut_scale_fitted");
+            }
+            else put ("reverb.pre_low_cut", 20.0, nullptr);
+            if (const int fbn = find ("kParamFreqB"); fbn >= 0 && isNumber (fbn))
+            {
+                const double x = std::clamp (num (fbn) / 100.0, 0.0, 1.0);
+                derived ("kParamFreqB", "reverb.pre_high_cut", std::min (12000.0, 16000.0 / std::pow (100.0, x * x)), "reverb_cut_scale_fitted");
+            }
+            else put ("reverb.pre_high_cut", 12000.0, nullptr);
+            put ("reverb.high_shelf_gain", 0.0, nullptr);
+        }
+        else if (typeName == "kHall")
+        {
+            const double del = std::clamp (position ("kParamDelay", 35.0), 0.0, 100.0);
+            const double decayMs = 1472.0 * std::pow (9.2, del / 100.0);
+            if (const int dn = find ("kParamDelay"); dn >= 0 && isNumber (dn))
+                derived ("kParamDelay", "reverb.decay", decayMs, "hall_decay_from_delay");
+            else
+                put ("reverb.decay", decayMs, nullptr);
+            consumeZeroEffect ("kParamFeedback", "reverb_hall_ignores_feedback");
+            consumeZeroEffect ("kParamMode", "reverb_hall_ignores_mode");
+            consumeZeroEffect ("kParamFreqC", "reverb_hall_ignores_freq_c");
+            consumeZeroEffect ("kParamVintageScale", "reverb_hall_ignores_vintage_scale");
+            consumeZeroEffect ("kParamVintageScaleB", "reverb_hall_ignores_vintage_scale_b");
+            if (const int fn = find ("kParamFreq"); fn >= 0 && isNumber (fn))
+            {
+                const double x = std::clamp (num (fn) / 100.0, 0.0, 1.0);
+                derived ("kParamFreq", "reverb.pre_low_cut", 20.0 * std::pow (600.0, x * x), "reverb_cut_scale_fitted");
+            }
+            else put ("reverb.pre_low_cut", 20.0, nullptr);
+            if (const int fbn = find ("kParamFreqB"); fbn >= 0 && isNumber (fbn))
+            {
+                const double x = std::clamp (num (fbn) / 100.0, 0.0, 1.0);
+                derived ("kParamFreqB", "reverb.high_shelf_gain", -3.0 * x * x, "hall_damping_from_freq_b");
+                put ("reverb.high_shelf_cutoff", 3000.0, nullptr);
+                put ("reverb.pre_high_cut", x >= 0.70 ? std::min (12000.0, 16000.0 / std::pow (100.0, x * x)) : 12000.0, nullptr);
+            }
+            else
+            {
+                put ("reverb.high_shelf_gain", 0.0, nullptr);
+                put ("reverb.pre_high_cut", 12000.0, nullptr);
+            }
+        }
+        else if (typeName == "kSpace")
+        {
+            if (const int fn = find ("kParamFreq"); fn >= 0 && isNumber (fn))
+            {
+                const double x = std::clamp (num (fn) / 100.0, 0.0, 1.0);
+                derived ("kParamFreq", "reverb.pre_low_cut", std::min (12000.0, 20.0 * std::pow (600.0, x * x)), "reverb_cut_scale_fitted");
+            }
+            if (const int fbn = find ("kParamFreqB"); fbn >= 0 && isNumber (fbn))
+            {
+                const double x = std::clamp (num (fbn) / 100.0, 0.0, 1.0);
+                derived ("kParamFreqB", "reverb.pre_high_cut", std::min (12000.0, 16000.0 / std::pow (100.0, x * x)), "reverb_cut_scale_fitted");
+            }
+        }
+        else if (typeName == "kVintage")
+        {
+            if (const int delNode = find ("kParamDelay"); delNode >= 0 && isNumber (delNode))
             {
                 const double del = num (delNode);
                 const double hsDb = std::clamp (-1.0 * (1.0 - std::min (del, 150.0) / 150.0), -6.0, 0.0);
                 derived ("kParamDelay", "reverb.high_shelf_gain", hsDb, "vintage_delay_damping");
             }
-        }
-        if (typeName == "kVintage")
-        {
             const double del = position ("kParamDelay", 30.0);
             const double vs = position ("kParamVintageScale", 0.0);
             const double size = position ("kParamSize", 35.0);
             const double vsb = position ("kParamVintageScaleB", 50.0);
             const double mode = position ("kParamMode", 0.0);
             const double fb = position ("kParamFeedback", 25.0);
-            const double t60 = del <= 0.0 ? 0.02 : std::max (8.0 * (vs / 100.0) * (size / 100.0) * (0.94 + 0.08 * (vsb / 100.0)) * (1.0 - 0.05 * (mode / 100.0)) * (1.0 - 0.02 * (fb / 100.0)), 0.05);
+            double t60 = 0.0;
+            if (find ("kParamSize") < 0 && find ("kParamDelay") < 0)
+            {
+                static const double kScale[] = { 0, 50, 100 };
+                static const double kT60[] = { 0.93, 2.04, 3.9 };
+                const auto lerp = [] (const double* xs, const double* ys, int n, double v) {
+                    int i = 0; while (i + 2 < n && v > xs[i + 1]) ++i;
+                    const double t = std::clamp ((v - xs[i]) / (xs[i + 1] - xs[i]), 0.0, 1.0);
+                    return ys[i] + (ys[i + 1] - ys[i]) * t;
+                };
+                t60 = lerp (kScale, kT60, 3, vs);
+            }
+            else
+            {
+                t60 = del <= 0.0 ? 0.02 : std::max (8.0 * (vs / 100.0) * (size / 100.0) * (0.94 + 0.08 * (vsb / 100.0)) * (1.0 - 0.05 * (mode / 100.0)) * (1.0 - 0.02 * (fb / 100.0)), 0.05);
+            }
             derived ("kParamVintageScale", "reverb.decay", t60 * 1000.0, "vintage_decay_from_scale");
             if (const int fbn = find ("kParamFeedback"); fbn >= 0 && isNumber (fbn))
             {
@@ -495,7 +573,8 @@ void Importer::fxEntry (int rack, int index, int node, const std::string& path)
         if (keyGivenByTheFile)
             continue;
         const std::string reverbType = type == kFxTypeReverb && find ("kParamType") >= 0 && isText (find ("kParamType")) ? str (find ("kParamType")) : std::string();
-        if (type == kFxTypeReverb && std::strcmp (rule.key, "reverb.decay") == 0 && reverbType == "kVintage")
+        if (type == kFxTypeReverb && std::strcmp (rule.key, "reverb.decay") == 0
+            && (reverbType.empty() || reverbType == "kPlate" || reverbType == "kHall" || reverbType == "kVintage"))
             continue;
         const bool networkFeedback = type == kFxTypeReverb && rule.conv == Conv::logPercent && std::strcmp (rule.key, "reverb.decay") == 0
                                      && (reverbType == "kSpace" || reverbType == "kAbyss");
@@ -551,7 +630,6 @@ void Importer::fxEntry (int rack, int index, int node, const std::string& path)
             static const double kT60[] = { 0.36, 0.30, 0.48, 0.46, 0.77, 1.0, 1.6, 2.1, 2.2, 3.5, 4.6, 8.4, 10.6, 11.1, 12.0 };
             seconds = lerp (kSize, kT60, 15, position ("kParamSize", 35.0));
         }
-        else if (typeName == "kHall") seconds = 3.2;
         if (seconds > 0.0)
             put ("reverb.decay", seconds * 1000.0, nullptr);
     }

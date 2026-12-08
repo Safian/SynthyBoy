@@ -159,3 +159,54 @@ TEST (serum_fx_lead_cal_delay_and_convolve_have_no_dropped_fx_fields)
     CHECK_EQ (value (r, "convolve.law"), 1.0f);
     CHECK_NEAR (value (r, "convolve.ir_gain"), -14.369, 0.05);
 }
+
+TEST (serum_fx_hall_and_plate_reverb_cuts_decay_and_unused_fields)
+{
+    // pad kHall: Delay=36.47 -> decay (~3.4 s), Feedback ignored, FreqB=50 -> shelf damp + open high cut.
+    const auto hallBytes = wrapFxRack ({
+        fxModule ("FXReverb", 6.0, {
+            { "kParamEnable", num (1.0) },
+            { "kParamType", text ("kHall") },
+            { "kParamSize", num (54.695) },
+            { "kParamDelay", num (36.47) },
+            { "kParamFeedback", num (28.0) },
+            { "kParamFreq", num (29.578) },
+            { "kParamFreqB", num (50.0) },
+            { "kParamFreqC", num (42.4) },
+            { "kParamMode", num (58.6) },
+            { "kParamVintageScale", num (59.6) },
+            { "kParamVintageScaleB", num (24.4) },
+            { "kParamWidth", num (0.0) },
+            { "kParamWet", num (100.0) }
+        })
+    });
+    const auto rHall = run (hallBytes);
+    CHECK_EQ (rHall.status, ImportStatus::ok);
+    CHECK (! hasReportItem (rHall, ItemKind::dropped, "FXReverb"));
+    CHECK_NEAR (slotPlain (rHall, 0, "reverb.predelay"), 0.0, 1e-4);
+    CHECK_NEAR (slotPlain (rHall, 0, "reverb.decay"), 3303.0, 40.0);
+    CHECK (slotPlain (rHall, 0, "reverb.pre_low_cut") < 50.0);
+    CHECK (slotPlain (rHall, 0, "reverb.pre_high_cut") >= 11999.0);
+    CHECK (slotPlain (rHall, 0, "reverb.high_shelf_gain") < -0.5);
+
+    // chord kPlate: Mode & FreqC ignored (zero audio effect), Freq=64.36 -> high lowcut, FreqB=10.75 -> open high cut.
+    const auto plateBytes = wrapFxRack ({
+        fxModule ("FXReverb", 6.0, {
+            { "kParamEnable", num (1.0) },
+            { "kParamType", text ("kPlate") },
+            { "kParamSize", num (25.84) },
+            { "kParamFeedback", num (69.29) },
+            { "kParamFreq", num (64.36) },
+            { "kParamFreqB", num (10.75) },
+            { "kParamFreqC", num (3.61) },
+            { "kParamMode", num (65.32) },
+            { "kParamWet", num (51.3) }
+        })
+    });
+    const auto rPlate = run (plateBytes);
+    CHECK_EQ (rPlate.status, ImportStatus::ok);
+    CHECK (! hasReportItem (rPlate, ItemKind::dropped, "FXReverb"));
+    CHECK (slotPlain (rPlate, 0, "reverb.pre_low_cut") > 5000.0);
+    CHECK (slotPlain (rPlate, 0, "reverb.pre_high_cut") >= 11999.0);
+    CHECK_NEAR (slotPlain (rPlate, 0, "reverb.high_shelf_gain"), 0.0, 1e-4);
+}

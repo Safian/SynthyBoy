@@ -2856,3 +2856,52 @@ TEST (fx_imported_delay_tap_delay_topology)
         CHECK (l300 < 1e-5);
     }
 }
+
+TEST (fx_imported_reverb_hall_and_plate_width_er_and_decay)
+{
+    auto runType = [] (int type, float classicWetGain, float width, float decaySec, double& outMidRms, double& outSideRms) {
+        synth::Reverb rv;
+        rv.prepare (kSr);
+        synth::Reverb::Params p;
+        p.type = type;
+        p.mix = 1.0f;
+        p.size = 0.547f;
+        p.decay = decaySec;
+        p.predelay = 0.0f;
+        p.lowCut = 20.0f;
+        p.highCut = 12000.0f;
+        p.highShelfDb = 0.0f;
+        p.lowShelfDb = 0.0f;
+        p.width = width;
+        p.classicWetGain = classicWetGain;
+        rv.set (p);
+        const int n = static_cast<int> (kSr * 1.0);
+        std::vector<float> l (n, 0.0f), r (n, 0.0f);
+        const int len = static_cast<int> (kSr * 0.05);
+        for (int i = 0; i < len; ++i)
+            l[i] = r[i] = 0.3f * (2.0f * std::fmod (440.0f * i / static_cast<float> (kSr), 1.0f) - 1.0f);
+        for (int pos = 0; pos < n; pos += 128)
+            rv.process (l.data() + pos, r.data() + pos, std::min (128, n - pos));
+        double sm = 0.0, ss = 0.0;
+        for (int i = 0; i < n; ++i)
+        {
+            const double m = 0.5 * (l[i] + r[i]), s = 0.5 * (l[i] - r[i]);
+            sm += m * m;
+            ss += s * s;
+        }
+        outMidRms = std::sqrt (sm / n);
+        outSideRms = std::sqrt (ss / n);
+    };
+
+    double hm0, hs0, hmNat, hsNat;
+    runType (2, 0.98f, 0.0f, 3.6f, hm0, hs0);
+    runType (2, -1.0f, 0.0f, 3.6f, hmNat, hsNat);
+    // Classic Hall keeps full stereo even at width=0%, whereas native Hall collapses Side to zero.
+    CHECK (hs0 / hm0 > 0.70 && hs0 / hm0 < 1.25);
+    CHECK (hsNat < 1e-6);
+
+    double pmBase, psBase, pmClassic, psClassic;
+    runType (1, -1.0f, 1.0f, 1.6f, pmBase, psBase);
+    runType (1, 1.90f, 1.0f, 1.6f, pmClassic, psClassic);
+    CHECK (pmClassic > pmBase);
+}
