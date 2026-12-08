@@ -483,3 +483,46 @@ TEST (voice_count_gain_neon_and_scalar_ramp_multiply_are_bit_identical)
     std::printf ("  no NEON in this build\n");
 #endif
 }
+
+TEST (voice_count_gain_defaults_to_zero_for_imported_classic_presets_unless_overridden)
+{
+    DirectoryContentStore store (SYNTHYBOY_TEST_CONTENT_STORE);
+    const Quality q = profileQuality ("low");
+    ParamValues nativePv = testPatch();
+    ParamValues importedPv = testPatch();
+    const ParamInfo* cmt = findParamByKey ("matrix.classic_transfer");
+    CHECK (cmt != nullptr);
+    if (cmt != nullptr)
+        importedPv.plain[static_cast<size_t> (cmt - paramTable())] = 1.0f;
+
+    auto createUnconfigured = [&] (const ParamValues& pv)
+    {
+        auto e = createEngine();
+        e->prepare (kSr, 128, q);
+        e->setContentStore (&store);
+        for (size_t i = 0; i < paramCount(); ++i)
+            e->setParam (paramTable()[i].id, pv.plain[i]);
+        std::vector<float> zl (128), zr (128);
+        for (int b = 0; b < static_cast<int> (0.3 * kSr) / 128; ++b)
+            e->process (nullptr, 0, zl.data(), zr.data(), 128);
+        return e;
+    };
+
+    std::vector<float> l1, r1, l2, r2, l3, r3;
+    auto eNative = createUnconfigured (nativePv);
+    render (*eNative, { 48, 55, 60 }, 1.0, 0.3, l1, r1);
+    const double nativeVcgDb = 20.0 * std::log10 (static_cast<double> (voiceCountGain (*eNative)));
+    CHECK_NEAR (nativeVcgDb, -4.7712, 0.05);
+
+    auto eImported = createUnconfigured (importedPv);
+    render (*eImported, { 48, 55, 60 }, 1.0, 0.3, l2, r2);
+    CHECK_NEAR (static_cast<double> (voiceCountGain (*eImported)), 1.0, 1.0e-6);
+
+    // Explicit setVoiceCountAlpha(0.5) restores VCG even on imported classic presets.
+    auto eExplicit = makeEngine (importedPv, StateContent {}, q, &store, 0.5f, 128);
+    render (*eExplicit, { 48, 55, 60 }, 1.0, 0.3, l3, r3);
+    const double explicitVcgDb = 20.0 * std::log10 (static_cast<double> (voiceCountGain (*eExplicit)));
+    CHECK_NEAR (explicitVcgDb, -4.7712, 0.05);
+    const double deltaDb = rmsDb (l2, r2, 0.05, 0.25) - rmsDb (l3, r3, 0.05, 0.25);
+    CHECK_NEAR (deltaDb, 4.7712, 0.15);
+}

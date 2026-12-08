@@ -2724,7 +2724,9 @@ void SynthEngine::process (const Event* events, int numEvents, float* left, floa
         auto updateVcg = [&] (int soundingBefore, int stepSamples)
         {
             voiceCountGainPrev = voiceCountGainCur;
-            const float alpha = voiceCountAlpha.load (std::memory_order_relaxed);
+            const bool importedNoVcg = !voiceCountAlphaExplicit.load (std::memory_order_relaxed)
+                && base[static_cast<size_t> (pi.classicMatrixTransfer)] >= 0.5f;
+            const float alpha = importedNoVcg ? 0.0f : voiceCountAlpha.load (std::memory_order_relaxed);
             if (alpha <= 0.0f)
             {
                 voiceCountGainCur = 1.0f;

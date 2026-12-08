@@ -672,7 +672,7 @@ void LayerVoice::enter (Stage stage, double seconds) noexcept
 }
 
 void LayerVoice::noteOn (const Instrument& instrument, int zoneIndex, int key, int velocity, const EnvelopeSettings* envelope, float velTrackPercent, uint32_t startSequence,
-                         sampleosc::QualityTier quality) noexcept
+                         sampleosc::QualityTier quality, float fallbackReleaseSec, bool classicVelocityCurve) noexcept
 {
     if (zoneIndex < 0 || zoneIndex >= instrument.numZones())
     {
@@ -713,7 +713,7 @@ void LayerVoice::noteOn (const Instrument& instrument, int zoneIndex, int key, i
 
     // the gains: volume, key tracking, velocity (curve and tracking)
     const float vel01 = static_cast<float> (velocity) / 127.0f;
-    float curve = vel01;
+    float curve = classicVelocityCurve ? std::sin (1.57079633f * vel01) : vel01;
     if (! r.velCurve.empty())
     {
         // piece wise linear through the given points (0 gain at velocity 0, the last point continues flat)
@@ -763,7 +763,7 @@ void LayerVoice::noteOn (const Instrument& instrument, int zoneIndex, int key, i
         env_.hold = r.hold;
         env_.decay = r.decay;
         env_.sustain = r.sustain * 0.01f;
-        env_.release = r.hasEnvelope ? r.release : std::max (r.release, 0.003f);
+        env_.release = r.hasEnvelope ? r.release : std::max (fallbackReleaseSec >= 0.0f ? fallbackReleaseSec : r.release, 0.003f);
     }
     env_.release = std::max (env_.release, 0.002f);
     level_ = 0.0f;

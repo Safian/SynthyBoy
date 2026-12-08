@@ -163,7 +163,7 @@ public:
     {
         mixerMasks.store ((mute & kMixerMuteBits) | ((solo & kMixerMuteBits) << kMixerSoloShift), std::memory_order_relaxed);
     }
-    void setVoiceCountAlpha (float a) noexcept { voiceCountAlpha.store (std::clamp (a, 0.0f, 1.0f), std::memory_order_relaxed); }
+    void setVoiceCountAlpha (float a) noexcept { voiceCountAlphaExplicit.store (true, std::memory_order_relaxed); voiceCountAlpha.store (std::clamp (a, 0.0f, 1.0f), std::memory_order_relaxed); }
     float voiceCountGain() const noexcept { return lastVoiceCountGain.load (std::memory_order_relaxed); }
     std::shared_ptr<const ContentSet> preparedOscContent() override;
     void setContent (const StateContent& content) override;
@@ -407,6 +407,7 @@ private:
     bool busMkSeen[3] = {};
     float busGain[3] = { 1.0f, 1.0f, 1.0f }, busGainPrev[3] = { 1.0f, 1.0f, 1.0f }, directGain = 1.0f, directGainPrev = 1.0f;
     std::atomic<float> voiceCountAlpha { kVoiceCountAlphaDefault };
+    std::atomic<bool> voiceCountAlphaExplicit { false };
     std::atomic<float> lastVoiceCountGain { 1.0f };
     float voiceCountGainCur = 1.0f;
     float voiceCountGainPrev = 1.0f;

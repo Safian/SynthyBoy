@@ -1786,6 +1786,23 @@ TEST (serum_granular_oscillator_has_a_type_and_keys)
     const SerumImportResult t = run (q.file());
     CHECK_EQ (value (t, "osc1.type"), 0.0f);
     CHECK_EQ (value (t, "osc1.gran.density_mode"), 0.0f);
+
+    // Real Serum kDensityBPM files encode density as 0.1..1000 ((t)^4); 182.659881 maps to 1/16 (entry 12).
+    Preset bpmEnc;
+    bpmEnc.set ("Oscillator0", map ({ { "plainParams", map (withText ({}, { { "kParamType", "kOsc_Granular" } })) },
+                                      { "GranularOsc0", granularBlock ({ { "kParamDensity", 182.659881 } }, { { "kParamDensityMode", "kDensityBPM" } }) } }));
+    const SerumImportResult rb = run (bpmEnc.file());
+    CHECK_EQ (value (rb, "osc1.gran.density_sync"), 12.0f);
+}
+
+TEST (serum_sample_and_granular_preserve_raw_oscillator_level)
+{
+    Preset p;
+    p.set ("Oscillator0", map ({ { "plainParams", map (withText ({ { "kParamEnable", 1 }, { "kParamVolume", 0.0 } }, { { "kParamType", "kOsc_Sample" } })) } }));
+    p.set ("Oscillator1", map ({ { "plainParams", map (withText ({ { "kParamEnable", 1 }, { "kParamVolume", 0.75 } }, { { "kParamType", "kOsc_Granular" } })) } }));
+    const SerumImportResult r = run (p.file());
+    CHECK_NEAR (value (r, "osc1.level"), 0.0, 1.0e-4);
+    CHECK_NEAR (value (r, "osc2.level"), 75.0, 1.0e-4);
 }
 
 // GROUPC (WP-12, A419 .. A426): the spectral oscillator keeps its type, its band, filter and warps; the flex curve is the drawn filter mask; a flat curve is not stored

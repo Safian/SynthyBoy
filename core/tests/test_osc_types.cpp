@@ -2082,3 +2082,100 @@ TEST (spectral_start_cache_repeated_chord_is_bit_identical_and_second_strike_hit
     std::printf ("start cache: strike 1 misses %llu hits %llu, strike 2 misses %llu hits %llu\n", static_cast<unsigned long long> (m1), static_cast<unsigned long long> (h1),
                  static_cast<unsigned long long> (m2), static_cast<unsigned long long> (h2));
 }
+
+TEST (imported_multisample_classic_unison_velocity_release_timbre_and_warp)
+{
+    MemoryContentStore store;
+    store.add ("o", "inst/lo.wav", sineWav (220.0, 0.5, 48000, 1.5));
+    store.add ("o", "inst/hi.wav", sineWav (330.0, 0.5, 48000, 1.5));
+    const std::string sfz =
+        "<region> sample=lo.wav lokey=0 hikey=75 pitch_keycenter=60 loop_mode=loop_continuous\n"
+        "<region> sample=hi.wav lokey=76 hikey=127 pitch_keycenter=84 loop_mode=loop_continuous\n";
+    store.add ("o", "inst/two.sfz", std::vector<uint8_t> (sfz.begin(), sfz.end()));
+
+    StateContent c;
+    ContentFileRef ref;
+    ref.pack = "o";
+    ref.file = "inst/two.sfz";
+    attachInstrument (c, 1, ref, 2);
+
+    auto makeMsEngine = [&] (float law, float velOverride, float timbre, int uniVoices, float spread, int warpType, float warpAmt)
+    {
+        auto e = createSynthEngine();
+        e->setParam (kParamMasterPolyphony, 8.0f);
+        e->prepare (kSr, 256, qualityForTier (Tier::high));
+        set (*e, "filter1.on", 0.0f);
+        set (*e, "master.volume", 0.0f);
+        set (*e, "master.velocity_track", 0.0f);
+        set (*e, "env1.attack", 0.0f);
+        set (*e, "env1.release", 1500.0f);
+        set (*e, "osc1.level", 100.0f);
+        set (*e, "osc1.type", 4.0f);
+        set (*e, "osc1.unison.law", law);
+        set (*e, "osc1.unison.voices", static_cast<float> (uniVoices));
+        set (*e, "osc1.unison.detune", 10.0f);
+        set (*e, "osc1.unison.spread", spread);
+        set (*e, "osc1.multi.release", 400.0f);
+        set (*e, "osc1.multi.override", 0.0f);
+        set (*e, "osc1.multi.vel_override", velOverride);
+        set (*e, "osc1.multi.vel_track", 100.0f);
+        set (*e, "osc1.multi.timbre", timbre);
+        set (*e, "osc1.warp.type", static_cast<float> (warpType));
+        set (*e, "osc1.warp.amount", warpAmt);
+        e->setContentStore (&store);
+        e->setContent (c);
+        return e;
+    };
+
+    auto renderNote = [] (IEngine& e, int key, float vel, double offSec, double totalSec)
+    {
+        const int offBlock = static_cast<int> (offSec * kSr / 256.0);
+        const int totalBlocks = static_cast<int> (totalSec * kSr / 256.0);
+        Out o;
+        o.l.assign (static_cast<size_t> (totalBlocks * 256), 0.0f);
+        o.r.assign (o.l.size(), 0.0f);
+        for (int b = 0; b < totalBlocks; ++b)
+        {
+            Event ev[2];
+            int ne = 0;
+            if (b == 0) ev[ne++] = sbtest::noteOn (0, key, vel);
+            if (b == offBlock) ev[ne++] = sbtest::noteOff (0, key);
+            e.process (ev, ne, o.l.data() + b * 256, o.r.data() + b * 256, 256);
+        }
+        return o;
+    };
+
+    // 1. Without ampeg_* in SFZ, law == 1 uses osc1.multi.release (400 ms) instead of 3 ms fallback.
+    auto eNativeRel = makeMsEngine (0.0f, 0.0f, 0.0f, 1, 0.0f, 0, 0.0f);
+    auto eClassicRel = makeMsEngine (1.0f, 0.0f, 0.0f, 1, 0.0f, 0, 0.0f);
+    const Out outNat = renderNote (*eNativeRel, 60, 1.0f, 0.10, 0.50);
+    const Out outCls = renderNote (*eClassicRel, 60, 1.0f, 0.10, 0.50);
+    CHECK (rmsOfRange (outNat.l, 9600, 16800) < 1.0e-4);
+    CHECK (rmsOfRange (outCls.l, 9600, 16800) > 0.05);
+
+    // 2. Classic velocity curve uses sin(pi/2 * vel) (~ -2.96 dB at 64/127) vs native linear (-5.95 dB).
+    auto eVel127 = makeMsEngine (1.0f, 1.0f, 0.0f, 1, 0.0f, 0, 0.0f);
+    auto eVel64 = makeMsEngine (1.0f, 1.0f, 0.0f, 1, 0.0f, 0, 0.0f);
+    const Out ov127 = renderNote (*eVel127, 60, 1.0f, 0.45, 0.50);
+    const Out ov64 = renderNote (*eVel64, 60, 64.0f / 127.0f, 0.45, 0.50);
+    const double velDiffDb = 20.0 * std::log10 (rmsOfRange (ov64.l, 1200, 16000) / rmsOfRange (ov127.l, 1200, 16000));
+    CHECK_NEAR (velDiffDb, -2.96, 0.15);
+
+    // 3. Classic timbre shifts zone selection by lround(timbre * 0.01) semitones (key 75 + 100% -> 76 -> hi zone), instead of native 127 - 2*key mirror.
+    const Out oT0 = renderNote (*makeMsEngine (1.0f, 0.0f, 0.0f, 1, 0.0f, 0, 0.0f), 75, 1.0f, 0.4, 0.45);
+    const Out oT1 = renderNote (*makeMsEngine (1.0f, 0.0f, 100.0f, 1, 0.0f, 0, 0.0f), 75, 1.0f, 0.4, 0.45);
+    double maxDiff = 0.0;
+    for (size_t i = 1000; i < 4000; ++i)
+        maxDiff = std::max (maxDiff, std::fabs (static_cast<double> (oT0.l[i] - oT1.l[i])));
+    CHECK (maxDiff > 0.05);
+
+    // 4. Classic u=2 st=100 vs u=1 left-lane RMS follows 2.12 * kG[2] * 2.5217 (+4.66 dB).
+    const Out oU2 = renderNote (*makeMsEngine (1.0f, 0.0f, 0.0f, 2, 100.0f, 0, 0.0f), 60, 1.0f, 0.45, 0.50);
+    const double u2L = rmsOfRange (oU2.l, 1200, 16000);
+    const double u1L = rmsOfRange (ov127.l, 1200, 16000);
+    CHECK_NEAR (20.0 * std::log10 (u2L / u1L), 20.0 * std::log10 (2.12 * 0.3200 * 2.5217), 0.15);
+
+    // 5. Pointwise postWarp (kDistTube = 27) engages on MultiSample when classic mode is active.
+    const Out oTube = renderNote (*makeMsEngine (1.0f, 0.0f, 0.0f, 1, 0.0f, 27, 50.0f), 60, 1.0f, 0.45, 0.50);
+    CHECK (rmsOfRange (oTube.l, 1200, 16000) > rmsOfRange (ov127.l, 1200, 16000) + 0.01);
+}

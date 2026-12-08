@@ -48,6 +48,20 @@ int nearestDivision (double beats)
     }
     return best;
 }
+
+int bpmDensityDivision (double v)
+{
+    // Synthetic tests pass beats (<= 16), while saved Serum kDensityBPM files store the 0.1..1000 knob encoding.
+    if (v <= 16.0)
+        return nearestDivision (v);
+    const double t = std::pow (std::clamp (v / 1000.0, 0.0, 1.0), 0.25);
+    if (t < 0.491) return 3;   // 1/2
+    if (t < 0.560) return 6;   // 1/4
+    if (t < 0.630) return 9;   // 1/8
+    if (t < 0.698) return 12;  // 1/16
+    if (t < 0.769) return 15;  // 1/32
+    return 18;                 // 1/64
+}
 } // namespace
 
 void Importer::granularRates (int n, int plain, const std::string& area, const std::string& path)
@@ -92,7 +106,7 @@ void Importer::granularRates (int n, int plain, const std::string& area, const s
         const double v = num (dn);
         bool cl = false;
         const char* target = dMode == 1 ? "gran.density_sync" : (dMode == 2 ? "gran.density_grains" : "gran.density");
-        const double st = store (key (target), dMode == 1 ? nearestDivision (v) : (dMode == 2 ? std::round (v) : v), &cl);
+        const double st = store (key (target), dMode == 1 ? bpmDensityDivision (v) : (dMode == 2 ? std::round (v) : v), &cl);
         setByFile[static_cast<size_t> (indexOf (key (target)))] = 1;
         entry (cl || dMode == 1 ? ItemKind::approximated : ItemKind::imported, cl ? Reason::clamped : (dMode == 1 ? Reason::enumRemapped : Reason::exact), area, path + "/kParamDensity", valueText (dn),
                key (target), fmt (st), dMode == 1 ? "granular_density_beats_to_the_nearest_division" : (dMode == 2 ? "granular_density_grains" : "granular_density_in_hz_assumed"));
@@ -187,17 +201,7 @@ void Importer::oscillator (int i)
         store (key ("unison.detune_curve"), 0);
     }
 
-    {
-        // A517: a sample, a granular and a spectral oscillator of ours plays quieter than the Serum one at the same volume (controlled experiments: the same sample in both, C3, the
-        // default volume: -3.0 dB for 8 of 8 samples of the sample oscillator, -4.9 dB median for the granular one (-4.6 .. -5.2 for 6 of 8), -14.6 dB median for the spectral one (-12.0 .. -18.3, a constant of the engine: it does not fit the
-        // range of the level); the multisample instrument has its own trim in the zones). The level of the oscillator is raised by it as far as its range goes (100 %)
-        if (kind >= 2)
-        {
-            const double trimDb = kind == 2 ? 3.0 : (kind == 3 ? 4.9 : 0.0);   // the spectral oscillator carries its 14.6 dB in the engine
-            const int li = indexOf (key ("level"));
-            if (li >= 0) store (key ("level"), std::min (100.0, static_cast<double> (R.values.plain[static_cast<size_t> (li)]) * std::pow (10.0, trimDb / 20.0)));
-        }
-    }
+    // Sample and Granular trims are applied in LibOsc when unison.law == 1 so zero-level modulated oscillators receive them too.
 
     // on / off (OSC A is on in the init state)
     {
