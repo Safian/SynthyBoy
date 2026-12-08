@@ -31,19 +31,13 @@ double clampd (double v, double lo, double hi) { return std::max (lo, std::min (
 constexpr double kSerumEqFreq1 = 209.6, kSerumEqFreq2 = 2040.7, kSerumEqReso = 60.0; // the Serum 2.1.5 defaults of the equalizer bands (measured: tools/ref-compare/eqdef.py)
 constexpr double kSerumLimitRatio = 1.0e5; // a Serum compressor RATIO from here on is the LIMIT detent (the file stores 1,000,000)
 
-// Threshold shift (dB) of the finite-ratio single-band compressor on top of the limiter ceiling of the table (`convert` of kParamThresh): the source reduces a sustained saw by (1 - 1 / ratio) of an
-// amount that depends on the knob only and is smaller than the peak compressor of the engine reduces at the table value; measured at ratio 8 over the knob 0.3 .. 1.0 on the steady level of the held
-// note (m-430, m-435): the shift grows to 4.8 dB at knob 0.85 and stays there up to 0.99; the knob 1.0 (threshold -120 dB) needs 15.6 dB because the source stops reducing near -97 dB.
-double singleBandThresholdShiftDb (double knob)
+// Threshold (dB) of the finite-ratio single-band compressor: the source reduces the held note by (1 - 1 / ratio) of the level of the instantaneous stereo peak above a threshold that depends
+// on the Thresh knob only (the same values at ratio 8 and 16, fitted on 53 held-note captures, m-438). It lies kSingleBandThresholdBelowCeilingDb under the peak ceiling of the limiter
+// (`convert` of kParamThresh); the source stops reducing near -97 dB, which the threshold floor -112.9 dB reproduces (knob 1.0).
+constexpr double kSingleBandThresholdBelowCeilingDb = 0.40, kSingleBandThresholdFloorDb = -109.66;
+double singleBandThresholdDb (double ceilingDb)
 {
-    static const double kKnob[] = { 0.30, 0.35, 0.40, 0.45, 0.50, 0.55, 0.60, 0.65, 0.70, 0.75, 0.775, 0.80, 0.825, 0.85, 0.875, 0.90, 0.925, 0.95, 0.99, 1.0 };
-    static const double kShift[] = { 0.21, 1.09, 1.57, 1.87, 2.23, 2.69, 3.21, 3.77, 4.17, 4.47, 4.58, 4.67, 4.72, 4.78, 4.81, 4.83, 4.85, 4.84, 4.85, 15.6 };
-    constexpr int n = static_cast<int> (sizeof kKnob / sizeof kKnob[0]);
-    if (knob <= kKnob[0]) return 0.0;
-    if (knob >= kKnob[n - 1]) return kShift[n - 1];
-    int i = 0;
-    while (i + 2 < n && knob > kKnob[i + 1]) ++i;
-    return kShift[i] + (kShift[i + 1] - kShift[i]) * (knob - kKnob[i]) / (kKnob[i + 1] - kKnob[i]);
+    return std::max (kSingleBandThresholdFloorDb, ceilingDb - kSingleBandThresholdBelowCeilingDb);
 }
 
 // IR GAIN of our convolver (dB) for the stored IpTrim knob: the knob spans -34 .. +6 dB linearly at 1 dB per dB and is the peak of the played impulse (the impulse is peak normalised after its resampling, so the
@@ -921,7 +915,7 @@ void Importer::fxEntry (int rack, int index, int node, const std::string& path)
             store ("compressor.classic_limit", 1, nullptr);
         else if (fileOrZero ("kParamMultiband") < 0.5)
         {
-            // a finite-ratio single band: the threshold knob puts the peak compressor of the engine where the source reduces the same (singleBandThresholdShiftDb, m-430)
+            // a finite-ratio single band: the threshold knob puts the peak compressor of the engine where the source reduces the same (singleBandThresholdDb, m-438)
             const Rule* thresholdRule = nullptr;
             for (size_t i = 0; i < count; ++i)
                 if (std::strcmp (rows[i].param, "kParamThresh") == 0)
@@ -930,7 +924,7 @@ void Importer::fxEntry (int rack, int index, int node, const std::string& path)
             const double knob = std::clamp (tn >= 0 && isNumber (tn) ? num (tn) : 0.5, 0.0, 1.0);   // an absent knob is the source default 0.5
             if (thresholdRule != nullptr)
             {
-                const double db = std::min (12.0, convert (*thresholdRule, knob) + singleBandThresholdShiftDb (knob));
+                const double db = std::min (12.0, singleBandThresholdDb (convert (*thresholdRule, knob)));
                 for (const char* band : { "low", "mid", "high" })
                     put (std::string ("compressor.") + band + ".upper_threshold", db, nullptr);
             }
