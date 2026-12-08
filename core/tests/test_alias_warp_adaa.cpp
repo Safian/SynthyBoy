@@ -118,6 +118,7 @@ TEST (classic_wavetable_warps_match_measured_reference_points)
     CHECK_EQ (classicWavetableWarp (kWarpDistTube), kWarpDistTubeClassic);
     CHECK_EQ (classicWavetableWarp (kWarpDistSineShaper), kWarpDistSineShaperClassic);
     CHECK_EQ (classicWavetableWarp (kWarpDistSoftSat), kWarpDistSoftSatClassic);
+    CHECK_EQ (classicWavetableWarp (kWarpDistSoftClip), kWarpDistSoftClipClassic);
     CHECK_EQ (classicWavetableWarp (kWarpSync), kWarpSync);
     const auto sample = [] (int type, float x, float amount)
     {
@@ -130,7 +131,10 @@ TEST (classic_wavetable_warps_match_measured_reference_points)
     CHECK_EQ (sample (kWarpDistSoftSatClassic, 0.4f, 0.0f), 0.4f);
     CHECK_NEAR (sample (kWarpDistSoftSatClassic, 0.5f, 0.25f), 0.875f, 0.003f);
     CHECK_EQ (sample (kWarpDistSoftSatClassic, 0.3f, 0.5f), 1.0f);
-    for (const int type : { kWarpDistTubeClassic, kWarpDistSineShaperClassic, kWarpDistSoftSatClassic })
+    CHECK_EQ (sample (kWarpDistSoftClipClassic, 0.3f, 0.0f), std::tanh (0.3f));
+    CHECK_NEAR (sample (kWarpDistSoftClipClassic, 0.1f, 0.5f), std::tanh (0.1375f), 1.0e-6f);
+    CHECK_NEAR (sample (kWarpDistSoftClipClassic, 0.1f, 1.0f), std::tanh (0.4f), 1.0e-6f);
+    for (const int type : { kWarpDistTubeClassic, kWarpDistSineShaperClassic, kWarpDistSoftSatClassic, kWarpDistSoftClipClassic })
     {
         CHECK (warpIsSampleDomain (type));
         CHECK_EQ (sample (type, -0.25f, 0.3f), -sample (type, 0.25f, 0.3f));

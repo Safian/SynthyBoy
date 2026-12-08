@@ -2179,3 +2179,51 @@ TEST (imported_multisample_classic_unison_velocity_release_timbre_and_warp)
     const Out oTube = renderNote (*makeMsEngine (1.0f, 0.0f, 0.0f, 1, 0.0f, 27, 50.0f), 60, 1.0f, 0.45, 0.50);
     CHECK (rmsOfRange (oTube.l, 1200, 16000) > rmsOfRange (ov127.l, 1200, 16000) + 0.01);
 }
+
+TEST (imported_multisample_picks_the_zone_by_the_key_after_the_oscillator_transposition)
+{
+    MemoryContentStore store;
+    store.add ("o", "inst/lo.wav", sineWav (220.0, 0.5, 48000, 1.5));
+    store.add ("o", "inst/hi.wav", sineWav (330.0, 0.5, 48000, 1.5));
+    const std::string sfz =
+        "<region> sample=lo.wav lokey=0 hikey=75 pitch_keycenter=60 loop_mode=loop_continuous\n"
+        "<region> sample=hi.wav lokey=76 hikey=127 pitch_keycenter=84 loop_mode=loop_continuous\n";
+    store.add ("o", "inst/two.sfz", std::vector<uint8_t> (sfz.begin(), sfz.end()));
+    StateContent c;
+    ContentFileRef ref;
+    ref.pack = "o";
+    ref.file = "inst/two.sfz";
+    attachInstrument (c, 1, ref, 2);
+
+    // key 66 with an octave up: the imported mode takes the zone of key 78 (the high one, 330 Hz at key 84 -> 233 Hz), the native mode keeps the zone of key 66 (220 Hz at key 60 -> 622 Hz)
+    const auto frequency = [&] (float law)
+    {
+        auto e = createSynthEngine();
+        e->setParam (kParamMasterPolyphony, 8.0f);
+        e->prepare (kSr, 256, qualityForTier (Tier::high));
+        set (*e, "filter1.on", 0.0f);
+        set (*e, "master.velocity_track", 0.0f);
+        set (*e, "env1.attack", 0.0f);
+        set (*e, "osc1.level", 100.0f);
+        set (*e, "osc1.type", 4.0f);
+        set (*e, "osc1.unison.law", law);
+        set (*e, "osc1.transpose", 12.0f);
+        e->setContentStore (&store);
+        e->setContent (c);
+        std::vector<float> out (24000);
+        std::vector<float> right (24000);
+        for (int b = 0; b < 93; ++b)
+        {
+            Event ev[1];
+            const int ne = b == 0 ? 1 : 0;
+            if (ne) ev[0] = sbtest::noteOn (0, 66, 1.0f);
+            e->process (ev, ne, out.data() + b * 256, right.data() + b * 256, 256);
+        }
+        int crossings = 0;
+        for (size_t i = 8001; i < 24000; ++i)
+            if (out[i - 1] < 0.0f && out[i] >= 0.0f) ++crossings;
+        return crossings / (16000.0 / kSr);
+    };
+    CHECK_NEAR (frequency (1.0f), 233.0, 6.0);
+    CHECK_NEAR (frequency (0.0f), 622.0, 15.0);
+}

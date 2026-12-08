@@ -1045,9 +1045,11 @@ void LibOsc::beginType (int type) noexcept
         for (auto& l : layers)
             l.voice.reset();
         noteVelocity127 = std::clamp (static_cast<int> (lp.velocity * 127.0f + 0.5f), 1, 127);
+        // the source picks the zone by the key after the oscillator octave and transposition (an octave of +1 at key 48 plays the zone of key 60)
+        zoneKey_ = tick.law == 1 ? std::clamp (lp.key + static_cast<int> (std::lround (lp.transposeTune)), 0, 127) : lp.key;
         const int key = tick.law == 1
-            ? std::clamp (lp.key + static_cast<int> (std::lround (v[lk_mTimbre] * 0.01f)), 0, 127)
-            : multisample::Instrument::timbreKey (lp.key, std::clamp (v[lk_mTimbre] * 0.01f, -1.0f, 1.0f));
+            ? std::clamp (zoneKey_ + static_cast<int> (std::lround (v[lk_mTimbre] * 0.01f)), 0, 127)
+            : multisample::Instrument::timbreKey (zoneKey_, std::clamp (v[lk_mTimbre] * 0.01f, -1.0f, 1.0f));
         int zones[multisample::kMaxLayers];
         numHeld = inst.selectZones (key, noteVelocity127, rng.uni(), lp.serial, lp.switchKey >= 0 ? lp.switchKey : inst.switchDefault(), zones, multisample::kMaxLayers);
         multisample::EnvelopeSettings env;
@@ -1084,7 +1086,7 @@ void LibOsc::beginType (int type) noexcept
             heldZones[h] = zones[h];
             layerCount[h] = lim;
             for (int u = 0; u < lim; ++u)
-                layers[static_cast<size_t> (h * maxUnison_ + u)].voice.noteOn (inst, zones[h], lp.key, noteVelocity127, over ? &env : nullptr, velTrack, seq,
+                layers[static_cast<size_t> (h * maxUnison_ + u)].voice.noteOn (inst, zones[h], zoneKey_, noteVelocity127, over ? &env : nullptr, velTrack, seq,
                                                                                static_cast<sampleosc::QualityTier> (std::clamp (lp.quality, 0, 2)), fallbackRel, classicVel);
         }
     }
@@ -1153,12 +1155,12 @@ void LibOsc::noteOff (bool loopExit) noexcept
             if (l.voice.isActive())
                 l.voice.noteOff (false);
         int zones[multisample::kMaxLayers];
-        const int n = inst.selectReleaseZones (lp.key, noteVelocity127, rng.uni(), lp.serial, lp.switchKey >= 0 ? lp.switchKey : inst.switchDefault(), zones,
+        const int n = inst.selectReleaseZones (zoneKey_, noteVelocity127, rng.uni(), lp.serial, lp.switchKey >= 0 ? lp.switchKey : inst.switchDefault(), zones,
                                                multisample::kMaxLayers);
         const int lim = std::min (U, maxUnison_);
         for (int h = 0; h < n; ++h)
             for (int u = 0; u < lim; ++u)
-                layers[static_cast<size_t> ((multisample::kMaxLayers + h) * maxUnison_ + u)].voice.noteOn (inst, zones[h], lp.key, noteVelocity127, nullptr, -1.0f, lp.chokeCounter != nullptr ? ++*lp.chokeCounter : lp.serial,
+                layers[static_cast<size_t> ((multisample::kMaxLayers + h) * maxUnison_ + u)].voice.noteOn (inst, zones[h], zoneKey_, noteVelocity127, nullptr, -1.0f, lp.chokeCounter != nullptr ? ++*lp.chokeCounter : lp.serial,
                                                                                                          static_cast<sampleosc::QualityTier> (std::clamp (lp.quality, 0, 2)));
     }
 }

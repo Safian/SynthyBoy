@@ -78,6 +78,9 @@ The six Sub waveforms have different levels at the same knob position. The impor
 - **Granular `kDensityBPM` decoding.** Values in `0.1..1000` (above 16 beats) decode via `(v / 1000)^0.25` into straight dotted-free divisions (`1/2..1/64`) ([m-305](../measurements/README.md#m-305)).
 - **MultiSample classic behaviour.** When `unison.law == 1`, `LibOsc` and `LayerVoice` apply the `2.12 * kG[U]` classic unison law, shift zone lookup by `lround(timbre * 0.01)` semitones, fall back to `osc#.multi.release` when an SFZ region lacks `ampeg_*`, use `sin(pi/2 * vel)` velocity gain with compressed `vel^1.5` layer selection, and temporarily strip `+10.9 dB` `kMultisampleTrimDb` around pointwise `postWarp` (`kDistTube`..`kDistSoftClip` translated via `classicWavetableWarp`) ([m-306](../measurements/README.md#m-306)).
 
+- **MultiSample zone key.** With `unison.law == 1` the zone is chosen by the played key plus the oscillator octave and semitone transposition, not by the played key ([m-321](../measurements/README.md#m-321)). `test: core/tests/test_osc_types.cpp (imported_multisample_picks_the_zone_by_the_key_after_the_oscillator_transposition)`
+- **Classic Dist Soft Clip.** The imported Soft Clip is `tanh(y * (1 + 3a^3))` with `a` the drive amount ([m-320](../measurements/README.md#m-320)). `test: core/tests/test_alias_warp_adaa.cpp`
+
 ## Imported Env0 curve, BeatSync LFO delay, and pre-fader cross-modulation
 
 - **Env1 linear amplitude shaping.** When `matrix.classic_transfer >= 0.5`, `Voice::envSettings` and `Voice::tick` square `env1.sustain` internally and apply `envOut[0] = v` unsquared so `kAmpAttack`/`kAmpDecay` follow `-5 * ln(c / (100 - c))` directly in linear amplitude (Serum `c = 50` maps to `0`), while `env2..env4` retain `v * v` modulation curves ([m-309](../measurements/README.md#m-309)).
