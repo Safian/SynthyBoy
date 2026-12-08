@@ -534,8 +534,21 @@ void Importer::fxEntry (int rack, int index, int node, const std::string& path)
                 const Rule& rule = rows[r];
                 if (nm != rule.param) continue;
                 const bool limitedModule = type == kFxTypeCompressor && find ("kParamRatio") >= 0 && isNumber (find ("kParamRatio")) && num (find ("kParamRatio")) >= kSerumLimitRatio;
-                // A512: the makeup of the limiter of Serum is 36 ln (2 m - 1) / ln 61 dB (the knob range 1 .. 31 is 0 .. 36 dB; the compressor has 20 log10 m), applied after the limiter
-                const auto makeupLaw = [&] (const Rule& r, double value) { return limitedModule && nm == "kParamMakeup" ? 36.0 * std::log (std::max (1.0, 2.0 * value - 1.0)) / std::log (61.0) : convertFx (r, value); };
+                // A512: the makeup of the limiter of Serum is 36 ln (2 m - 1) / ln 61 dB (the knob range 1 .. 31 is 0 .. 36 dB; the compressor has 20 log10 m), applied after the limiter;
+                // measured on the source with the makeup 1.5 .. 5 it is 0.17 .. 0.22 dB above that law (m-388: 0.21 (1 - exp (-4 (m - 1))) added).
+                // The limiter releases to unity gain with the time constant 0.27 R of the Release knob R in ms (m-388: the best fit of our limiter release over R = 100, 300, 620, 1000 ms; the generic
+                // knob scale of the compressor gives 1.0 s for R = 620 ms where the source recovers in 0.17 s), so the knob of the module is the value that gives that time constant.
+                const auto makeupLaw = [&] (const Rule& r, double value)
+                {
+                    if (limitedModule && nm == "kParamMakeup")
+                    {
+                        const double m = std::max (1.0, value);
+                        return 36.0 * std::log (std::max (1.0, 2.0 * m - 1.0)) / std::log (61.0) + 0.21 * (1.0 - std::exp (-4.0 * (m - 1.0)));
+                    }
+                    if (limitedModule && nm == "kParamRelease")
+                        return std::clamp (100.0 * (std::log (0.27 * std::max (value, 0.1) / 28.0) + 4.0) / 8.0, 0.0, 100.0);
+                    return convertFx (r, value);
+                };
                 if (handled) { if (rule.conv != Conv::enumName && isNumber (v)) put (rule.key, makeupLaw (rule, num (v)), nullptr); continue; }
                 // A347: a Serum compressor RATIO at its maximum (1,000,000) is the LIMIT detent, a true peak limiter (manual p.163): limit mode, the
                 // makeup gain drives into the limiter
