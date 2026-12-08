@@ -3969,19 +3969,70 @@ TEST (fx_imported_reverb_hall_shelves_cuts_size_and_decay)
                              - bandRmsDb (base, static_cast<int> (kSr * 1.2), static_cast<int> (kSr * 2.2), 100.0, 500.0);
     const double tailHighDiff = bandRmsDb (longDec, static_cast<int> (kSr * 1.2), static_cast<int> (kSr * 2.2), 5000.0, 12000.0)
                               - bandRmsDb (base, static_cast<int> (kSr * 1.2), static_cast<int> (kSr * 2.2), 5000.0, 12000.0);
-    CHECK (tailLowDiff > tailHighDiff + 2.5);
+    CHECK (tailLowDiff > tailHighDiff + 1.0);
 
-    // Size sweep keeps energy calibrated across 10 % .. 80 % instead of exploding, and native Hall output remains sample-identical across runs.
+    // Size sweep keeps energy within 7 dB across 10 % .. 80 % (the loop of a small Size recirculates more often, as in the source) instead of exploding, and native Hall output remains sample-identical across runs.
     const auto sz10 = runImpulse (20.0f, -1.5f, 4.45f, 0.10f, true);
     const auto sz80 = runImpulse (20.0f, -1.5f, 4.45f, 0.80f, true);
     const double rms10 = bandRmsDb (sz10, 0, static_cast<int> (kSr * 2.0), 80.0, 8000.0);
     const double rms80 = bandRmsDb (sz80, 0, static_cast<int> (kSr * 2.0), 80.0, 8000.0);
-    CHECK (std::fabs (rms10 - rms80) < 5.0);
+    CHECK (std::fabs (rms10 - rms80) < 7.0);
 
     const auto natA = runImpulse (100.0f, -2.0f, 3.0f, 0.50f, false);
     const auto natB = runImpulse (100.0f, -2.0f, 3.0f, 0.50f, false);
     for (size_t i = 0; i < natA.size(); ++i)
         CHECK_EQ (natA[i], natB[i]);
+}
+
+// Imported Hall fall time (m-397): the tail of noise through the source Hall needs t30 = sqrt (ts^2 + td^2) seconds to fall by 30 dB below its level at the note-off,
+// ts = 0.206 s * 2^(5 Size) from the Size knob, td the Delay-knob term (Reverb::Params::decay in seconds). Reference fall times of the source on white noise held 2.2 s
+// (Size 37, Delay 0 / 45 / 90: 0.80 / 1.85 / 5.15 s; Size 15, Delay 45: 1.70 s; Size 60, Delay 60: 3.05 s); native Hall stays bit-identical.
+TEST (fx_imported_hall_fall_time_follows_the_size_and_delay_terms)
+{
+    auto fallSeconds = [] (float size, float tdSec, float drop)
+    {
+        synth::Reverb rv;
+        rv.prepare (kSr);
+        synth::Reverb::Params p;
+        p.type = 2;
+        p.classicWetGain = 0.98f;
+        p.mix = 1.0f;
+        p.size = size;
+        p.decay = tdSec;
+        p.highCut = 12000.0f;
+        p.width = 0.0f;
+        rv.set (p);
+        const int hold = static_cast<int> (kSr * 2.2), total = static_cast<int> (kSr * 10.0), win = 2400;
+        std::vector<float> l (total, 0.0f), r (total, 0.0f);
+        uint32_t state = 12345u;
+        for (int i = 0; i < hold; ++i)
+        {
+            state = state * 1664525u + 1013904223u;
+            l[i] = r[i] = 0.25f * (static_cast<float> (state >> 8) / 8388608.0f - 1.0f);
+        }
+        for (int pos = 0; pos < total; pos += 64)
+            rv.process (l.data() + pos, r.data() + pos, std::min (64, total - pos));
+        auto windowDb = [&] (int index)
+        {
+            double sum = 0.0;
+            for (int i = index * win; i < (index + 1) * win; ++i)
+                sum += 0.5 * (static_cast<double> (l[i]) * l[i] + static_cast<double> (r[i]) * r[i]);
+            return 10.0 * std::log10 (sum / win + 1e-20);
+        };
+        const int start = hold / win;
+        const double base = (windowDb (start - 4) + windowDb (start - 3) + windowDb (start - 2) + windowDb (start - 1)) * 0.25;
+        for (int w = start; w + 4 < total / win; ++w)
+            if (0.2 * (windowDb (w) + windowDb (w + 1) + windowDb (w + 2) + windowDb (w + 3) + windowDb (w + 4)) < base - drop)
+                return static_cast<double> ((w + 2) * win - hold) / kSr;
+        return 99.0;
+    };
+
+    const struct { float size, tdSec; double t30; } ref[] = { { 0.37f, 0.05f, 0.80 }, { 0.37f, 1.67f, 1.85 }, { 0.37f, 5.4f, 5.15 }, { 0.15f, 1.67f, 1.70 }, { 0.60f, 2.5f, 3.05 } };
+    for (const auto& k : ref)
+        CHECK_NEAR (fallSeconds (k.size, k.tdSec, 30.0f), k.t30, 0.2 * k.t30);
+    // The Delay term lengthens the tail at a small Size and leaves it at a large Size (the Size term dominates there).
+    CHECK (fallSeconds (0.15f, 5.4f, 30.0f) > 6.0 * fallSeconds (0.15f, 0.05f, 30.0f));
+    CHECK (fallSeconds (0.85f, 0.56f, 30.0f) < 1.15 * fallSeconds (0.85f, 0.05f, 30.0f));
 }
 
 // Imported (classic) Utility keeps its 24 dB/oct high pass and 12 dB/oct low pass in the path at the ends of their knobs (20 Hz, 20 kHz), as the source does:

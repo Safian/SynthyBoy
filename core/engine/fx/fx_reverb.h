@@ -1010,27 +1010,24 @@ private:
             c.hallFbDelay[1] = kHallFb[1] * sr * sizeMul;
             c.hallFbTap[0] = DelayLine::cubicTap (std::max (c.hallFbDelay[0], 2.0f));
             c.hallFbTap[1] = DelayLine::cubicTap (std::max (c.hallFbDelay[1], 2.0f));
-            // Effective loop T60 from p.decay (hallDecayMs) calibrated against measured cross-feedback + tail band-decay across Size 0..100:
-            static constexpr float kDecX[] = { 2.50f, 2.52f, 3.30f, 4.45f, 6.08f, 9.80f, 12.20f };
-            static constexpr float kDecY[] = { 0.55f, 1.50f, 3.20f, 4.50f, 7.80f, 13.50f, 20.00f };
-            const float dSec = std::clamp (p.decay, 0.1f, 30.0f);
-            float tEff = kDecY[0];
-            if (dSec >= kDecX[6])
-                tEff = kDecY[6] * (dSec / kDecX[6]);
-            else if (dSec > kDecX[0])
-            {
-                int idx = 0;
-                while (idx + 2 < 7 && dSec > kDecX[idx + 1]) ++idx;
-                const float frac = (dSec - kDecX[idx]) / std::max (kDecX[idx + 1] - kDecX[idx], 1e-4f);
-                tEff = kDecY[idx] + frac * (kDecY[idx + 1] - kDecY[idx]);
-            }
+            // Time the tail needs to fall by 30 dB below its level at the note-off (source, noise through the Hall, Size 15..85 x Delay 0..100):
+            // t30^2 = ts^2 + td^2, ts = 0.206 s * 2^(5 Size) (the Size term, the whole tail at Delay 0), td = p.decay (the Delay term, seconds).
+            // The feedback gain that gives this fall time in the figure-8 loop (loop time tLoop): amplitude gain exp(-kappa tLoop / t30)
+            // with kappa = 2 + 1 / (t30 / tLoop - 2), fitted on the fall times of this network over the same grid.
+            const float tsSec = 0.206f * sizeMul;
+            const float tdSec = std::clamp (p.decay, 0.0f, 30.0f);
+            const float t30 = std::sqrt (tsSec * tsSec + tdSec * tdSec);
             const float tLoopSec = 0.08568f * sizeMul;
-            c.hallFbGain = std::clamp (0.84f * std::exp (-kLn1000 * tLoopSec / std::max (tEff, 0.2f)), 0.0f, 0.992f);
+            const float ratio = std::max (t30 / tLoopSec, 2.25f);
+            const float kappa = 2.0f + 1.0f / (ratio - 2.0f);
+            c.hallFbGain = std::clamp (std::exp (-kappa * tLoopSec / t30), 0.0f, 0.992f);
             c.hallLpCoef = OnePole::coefficient (8800.0, sampleRate);
             c.hallModDepth = clamp01 (p.width) * 0.0011f * sr;
-            c.T = tEff;
+            c.T = t30;
             c.erLevel = 0.0f;
-            c.outScale = 1.075f;
+            // The source keeps the level of its steady tail nearly constant when the loop gain rises: the sum of the loop (1 / (1 - g^2)) is followed at 0.18 of its dB above 4 dB.
+            const float loopDb = -10.0f * std::log10 (std::max (1.0f - c.hallFbGain * c.hallFbGain, 1.0e-4f));
+            c.outScale = 1.075f * std::pow (10.0f, -0.18f * std::max (loopDb - 4.0f, 0.0f) * 0.05f);
             return;
         }
         else

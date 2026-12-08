@@ -207,7 +207,7 @@ TEST (serum_fx_convolve_ir_gain_follows_the_measured_knob_and_wet_uses_the_sourc
 
 TEST (serum_fx_hall_and_plate_reverb_cuts_decay_and_unused_fields)
 {
-    // pad kHall: Delay=36.47 -> decay (~3.4 s), Feedback ignored, FreqB=50 -> shelf damp + open high cut.
+    // pad kHall: Delay=36.47 -> the Delay term of the fall time (1.27 s), Feedback ignored, FreqB=50 -> shelf damp + open high cut.
     const auto hallBytes = wrapFxRack ({
         fxModule ("FXReverb", 6.0, {
             { "kParamEnable", num (1.0) },
@@ -229,9 +229,9 @@ TEST (serum_fx_hall_and_plate_reverb_cuts_decay_and_unused_fields)
     CHECK_EQ (rHall.status, ImportStatus::ok);
     CHECK (! hasReportItem (rHall, ItemKind::dropped, "FXReverb"));
     CHECK_NEAR (slotPlain (rHall, 0, "reverb.predelay"), 0.0, 1e-4);
-    CHECK_NEAR (slotPlain (rHall, 0, "reverb.decay"), 4367.0, 40.0);
-    // the Hall decay knots of the source tail fit (m-298): Delay 10 / 25 / 50 / 80 / 100 % -> 2.52 / 3.30 / 6.08 / 9.80 / 12.2 s
-    const struct { double knob, decayMs; } hallKnots[] = { { 10.0, 2520.0 }, { 25.0, 3300.0 }, { 50.0, 6080.0 }, { 80.0, 9800.0 }, { 100.0, 12200.0 } };
+    CHECK_NEAR (slotPlain (rHall, 0, "reverb.decay"), 1270.0, 15.0);
+    // the Delay term of the fall time of the source tail (m-397): Delay 15 / 30 / 45 / 60 / 75 / 90 / 100 % -> 0.56 / 1.03 / 1.67 / 2.5 / 3.8 / 5.4 / 6.4 s
+    const struct { double knob, decayMs; } hallKnots[] = { { 15.0, 560.0 }, { 30.0, 1030.0 }, { 45.0, 1670.0 }, { 60.0, 2500.0 }, { 75.0, 3800.0 }, { 90.0, 5400.0 }, { 100.0, 6400.0 } };
     for (const auto& k : hallKnots)
     {
         const auto kb = wrapFxRack ({ fxModule ("FXReverb", 6.0, { { "kParamEnable", num (1.0) }, { "kParamType", text ("kHall") }, { "kParamDelay", num (k.knob) }, { "kParamWet", num (100.0) } }) });
@@ -240,6 +240,12 @@ TEST (serum_fx_hall_and_plate_reverb_cuts_decay_and_unused_fields)
     CHECK (slotPlain (rHall, 0, "reverb.pre_low_cut") < 50.0);
     CHECK (slotPlain (rHall, 0, "reverb.pre_high_cut") >= 11999.0);
     CHECK (slotPlain (rHall, 0, "reverb.high_shelf_gain") < -0.5);
+    // FreqB and Freq absent: the source default FreqB 35 applies (shelf -6 x^2 dB, open high cut), Freq 0 (no low cut), as for an explicit FreqB of 35
+    const auto absentBytes = wrapFxRack ({ fxModule ("FXReverb", 6.0, { { "kParamEnable", num (1.0) }, { "kParamType", text ("kHall") }, { "kParamSize", num (37.09) }, { "kParamDelay", num (45.5) }, { "kParamWet", num (100.0) } }) });
+    const auto rAbsent = run (absentBytes);
+    CHECK_NEAR (slotPlain (rAbsent, 0, "reverb.high_shelf_gain"), -0.735, 0.02);
+    CHECK (slotPlain (rAbsent, 0, "reverb.pre_high_cut") >= 11999.0);
+    CHECK (slotPlain (rAbsent, 0, "reverb.pre_low_cut") < 21.0);
 
     // chord kPlate: Mode & FreqC ignored (zero audio effect), Freq=64.36 -> high lowcut, FreqB=10.75 -> open high cut.
     const auto plateBytes = wrapFxRack ({
