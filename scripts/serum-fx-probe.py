@@ -2,7 +2,7 @@
 # SynthyBoy - inspect Serum 2 FX racks, build isolated stage probes and compare WAV outputs.
 # Copyright (C) 2026 Safian Szabolcs
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Usage: serum-fx-probe.py {inspect,stages,compare,isolate,rescore} ...
+"""Usage: serum-fx-probe.py {inspect,stages,compare,isolate,rescore,dump-mod} ...
 
 Inspect Serum 2 FX racks and import reports across the factory holdout manifest,
 generate stage-by-stage or isolated-FX modified .SerumPreset files, and score
@@ -397,8 +397,11 @@ def cmd_make_clean(args):
     raw, header_len, payload, data, fields = decode_serum_cbor(args.template)
     mod = copy.deepcopy(data)
     # Keep only Oscillator0 as clean mono saw (or sine), disable Osc1/2/3/4, VoiceFilter0/1, all ModSlots, all FX
+    keep_id = int(args.rack[-1]) * 100 + args.only_slot if (args.keep_fx_mod and args.only_slot is not None) else None
     for k, v in mod.items():
         if k.startswith("ModSlot") and isinstance(v, dict) and v.get("source"):
+            if keep_id is not None and str(v.get("destModuleTypeString", "")).startswith("FX") and v.get("destModuleID") == keep_id:
+                continue
             ensure_pp(v)["kParamBypass"] = 1.0
             ensure_pp(v)["kParamAmount"] = 0.0
     for osc in ("Oscillator1", "Oscillator2", "Oscillator3", "Oscillator4"):
@@ -603,6 +606,23 @@ def cmd_dump_fx(args):
                         print(f"{rack_name}[{i}] {k}: {json.dumps(pp, sort_keys=True)}")
 
 
+def cmd_dump_mod(args):
+    """Print every ModSlot that has a source: its fields and plainParams."""
+    _, _, _, data, _ = decode_serum_cbor(args.preset)
+    for k in sorted((k for k in data if k.startswith("ModSlot")), key=lambda s: int(s[7:])):
+        v = data[k]
+        if isinstance(v, dict) and v.get("source") and (not args.only or args.only in json.dumps(v)):
+            print(k, json.dumps(v, sort_keys=True, default=str))
+
+
+def cmd_dump_key(args):
+    """Print the top-level keys that start with PREFIX as JSON."""
+    _, _, _, data, _ = decode_serum_cbor(args.preset)
+    for k, v in data.items():
+        if k.startswith(args.prefix):
+            print(k, json.dumps(v, sort_keys=True, default=str)[: args.width])
+
+
 def cmd_reverb_stats(args):
     for p in args.wavs:
         sr, raw = wavfile.read(p)
@@ -726,6 +746,10 @@ def cmd_compare(args):
         raise SystemExit(f"shape mismatch: {ref_raw.shape} vs {nat_raw.shape}")
     ref = ref_raw.astype(float) / (1 << (ref_raw.dtype.itemsize * 8 - 1)) if np.issubdtype(ref_raw.dtype, np.integer) else ref_raw.astype(float)
     nat = nat_raw.astype(float) / (1 << (nat_raw.dtype.itemsize * 8 - 1)) if np.issubdtype(nat_raw.dtype, np.integer) else nat_raw.astype(float)
+    if args.shift_ms:
+        shift = int(rate_ref * args.shift_ms * 0.001)
+        n = len(ref) - shift
+        ref, nat = ref[:n], nat[shift : shift + n]
     m = parity.metrics(ref, nat, rate_ref)
     al = parity.aligned_waveform(ref, nat, rate_ref)
     ch = m["stereo"]
@@ -856,6 +880,7 @@ def main():
     p_mc.add_argument("--rack", default="FXRack0")
     p_mc.add_argument("--only-slot", type=int, default=None)
     p_mc.add_argument("--pan", type=float, default=0.0, help="-50 L, 0 center, +50 R")
+    p_mc.add_argument("--keep-fx-mod", action="store_true", help="keep the ModSlots that target the isolated FX slot")
     p_mc.add_argument("--sustain", action="store_true", help="Full sustain Env0 instead of 40ms burst")
     p_mc.add_argument("--set", dest="set_fx_param", action="append", default=[], help="kParamName=value")
     p_mc.add_argument("--out", type=Path, required=True)
@@ -874,6 +899,7 @@ def main():
     p_cmp = sub.add_parser("compare", help="Compare reference and test stereo WAVs")
     p_cmp.add_argument("ref", type=Path)
     p_cmp.add_argument("test", type=Path)
+    p_cmp.add_argument("--shift-ms", type=float, default=0.0, help="compare ref from 0 with test from this offset (the test is the same material played later)")
     p_cmp.set_defaults(func=cmd_compare)
 
     p_etf = sub.add_parser("echo-tf", help="Measure gain and frequency response of one delayed window vs dry")
@@ -894,6 +920,17 @@ def main():
     p_rq.add_argument("pattern")
     p_rq.add_argument("--all", action="store_true")
     p_rq.set_defaults(func=cmd_report_query)
+
+    p_dk = sub.add_parser("dump-key", help="Print the top-level keys with a prefix (Macro, Env, LFO, ...)")
+    p_dk.add_argument("preset", type=Path)
+    p_dk.add_argument("prefix")
+    p_dk.add_argument("--width", type=int, default=400)
+    p_dk.set_defaults(func=cmd_dump_key)
+
+    p_dm = sub.add_parser("dump-mod", help="Print the ModSlots that have a source")
+    p_dm.add_argument("preset", type=Path)
+    p_dm.add_argument("--only", default="", help="substring filter, e.g. FXDelay")
+    p_dm.set_defaults(func=cmd_dump_mod)
 
     p_dfx = sub.add_parser("dump-fx", help="Print enabled FX plainParams of a .SerumPreset")
     p_dfx.add_argument("preset", type=Path)

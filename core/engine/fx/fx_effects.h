@@ -758,8 +758,8 @@ private:
                 ph -= ffloor (ph);
                 const float tri = 1.0f - std::fabs (2.0f * ph - 1.0f);
                 const float limit = static_cast<float> (lineSize - 3);
-                delays[c] = std::min (limit, (0.000117f + d1 + extent * tri) * sr - 1.0f);
-                delays[2 + c] = std::min (limit, (0.000117f + d2 + extent * (1.0f - tri)) * sr - 1.0f);
+                delays[c] = std::min (limit, (-0.00005f + d1 + extent * tri) * sr - 1.0f);
+                delays[2 + c] = std::min (limit, (0.00045f + d2 + extent * (1.0f - tri)) * sr - 1.0f);
             }
             float taps[4], writes[4];
             readGroup (0, delays, taps);
