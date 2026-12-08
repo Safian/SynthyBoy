@@ -462,3 +462,26 @@ TEST (multisample_layer_voice_one_pole_filter_slope_is_6_db_per_octave)
     CHECK_NEAR (diffHpDb, 6.0, 1.0);
 }
 
+
+// Imported mode (classic velocity flag), zone value of the instrument: an explicit amp_veltrack t is the power 2t of the velocity; an instrument without one keeps the
+// sine curve at full tracking; the native mode keeps the linear mix of the track.
+TEST (multisample_classic_velocity_law_follows_the_given_amp_veltrack)
+{
+    Files files;
+    files.bytes["a.wav"] = wav16 (sine (440.0, 0.5));
+    const auto level = [&] (const char* sfz, int velocity, bool classic)
+    {
+        Instrument inst;
+        inst.build (parseSfz (sfz), files.reader());
+        LayerVoice v;
+        v.prepare (kSr);
+        v.noteOn (inst, 0, 60, velocity, nullptr, -1.0f, 1, synthyboy::sampleosc::QualityTier::high, -1.0f, classic);
+        const auto audio = play (v, 9600, 0.0f);
+        return peakOf (audio, 4800, 9600);
+    };
+    const char* tracked = "<region> sample=a.wav amp_veltrack=50 ampeg_attack=0 ampeg_release=0.1 loop_mode=loop_continuous";
+    const char* plain = "<region> sample=a.wav ampeg_attack=0 ampeg_release=0.1 loop_mode=loop_continuous";
+    CHECK_NEAR (level (tracked, 64, true) / level (tracked, 127, true), std::pow (64.0f / 127.0f, 1.0f), 0.02f);
+    CHECK_NEAR (level (plain, 64, true) / level (plain, 127, true), std::sin (1.57079633f * 64.0f / 127.0f), 0.02f);
+    CHECK_NEAR (level (tracked, 64, false) / level (tracked, 127, false), 0.5f + 0.5f * 64.0f / 127.0f, 0.02f);
+}

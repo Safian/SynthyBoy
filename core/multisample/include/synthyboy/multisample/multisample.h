@@ -42,6 +42,7 @@ struct Region
     float delay = 0.0f, attack = 0.0f, hold = 0.0f, decay = 0.0f, sustain = 100.0f, release = 0.0f; // ampeg_*: seconds, sustain in percent
     bool hasEnvelope = false;                 // the SFZ gave at least one ampeg_ opcode
     float velTrack = 100.0f;                  // amp_veltrack, percent
+    bool velTrackGiven = false;               // the SFZ gave amp_veltrack (the imported mode applies it as a power of the velocity, see LayerVoice::noteOn)
     float keyTrackDb = 0.0f;                  // amp_keytrack, dB per key from the key centre
     std::vector<std::pair<int, float>> velCurve; // amp_velcurve_N = gain
     int group = 0, offBy = 0, offMode = 0;    // choke groups; offMode 0 fast, 1 normal

@@ -148,7 +148,11 @@ Region regionFrom (const std::vector<const Opcodes*>& layers, const std::string&
             r.hasEnvelope = true;
         }
     r.sustain = std::min (100.0f, r.sustain);
-    if (has ("amp_veltrack")) r.velTrack = static_cast<float> (std::max (-100.0, std::min (100.0, number (get ("amp_veltrack"), 100.0))));
+    if (has ("amp_veltrack"))
+    {
+        r.velTrack = static_cast<float> (std::max (-100.0, std::min (100.0, number (get ("amp_veltrack"), 100.0))));
+        r.velTrackGiven = true;
+    }
     if (has ("amp_keytrack")) r.keyTrackDb = static_cast<float> (number (get ("amp_keytrack"), 0.0));
     for (const auto& e : v)
         if (e.first.rfind ("amp_velcurve_", 0) == 0)
@@ -425,7 +429,10 @@ std::string writeSfz (const SfzInstrument& instrument)
         if (r.hasEnvelope)
             out += "ampeg_delay=" + num (r.delay) + " ampeg_attack=" + num (r.attack) + " ampeg_hold=" + num (r.hold) + " ampeg_decay=" + num (r.decay)
                  + " ampeg_sustain=" + num (r.sustain) + " ampeg_release=" + num (r.release) + "\n";
-        out += "amp_veltrack=" + num (r.velTrack) + " amp_keytrack=" + num (r.keyTrackDb) + "\n";
+        // an amp_veltrack the SFZ did not give stays absent: the imported mode treats an instrument without one differently (LayerVoice::noteOn)
+        if (r.velTrackGiven || r.velTrack != 100.0f)
+            out += "amp_veltrack=" + num (r.velTrack) + " ";
+        out += "amp_keytrack=" + num (r.keyTrackDb) + "\n";
         for (const auto& pt : r.velCurve)
             out += "amp_velcurve_" + std::to_string (pt.first) + "=" + num (pt.second) + "\n";
         if (r.group > 0 || r.offBy > 0)
@@ -733,7 +740,11 @@ void LayerVoice::noteOn (const Instrument& instrument, int zoneIndex, int key, i
         }
     }
     const float track = (velTrackPercent >= 0.0f ? velTrackPercent : r.velTrack) * 0.01f;
-    const float velocityGain = 1.0f - track + track * curve;
+    float velocityGain = 1.0f - track + track * curve;
+    // Imported mode, zone value of the instrument: an explicit amp_veltrack t is the power 2t of the velocity (t 0 flat, 0.35 -> v^0.7, 0.8 -> v^1.6); an instrument
+    // without one keeps the sine curve at full tracking
+    if (classicVelocityCurve && velTrackPercent < 0.0f && r.velTrackGiven && r.velCurve.empty())
+        velocityGain = std::pow (std::max (vel01, 1.0e-4f), 2.0f * std::max (track, 0.0f));
     const float gainDb = r.volumeDb + r.keyTrackDb * static_cast<float> (key - r.center);
     const float dbGain = (gainDb == 0.0f) ? 1.0f : std::pow (10.0f, gainDb * 0.05f);
     gain_ = dbGain * std::max (0.0f, velocityGain) * instrument.crossfadeGain (zoneIndex, key, velocity);
