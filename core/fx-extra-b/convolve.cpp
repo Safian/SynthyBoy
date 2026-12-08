@@ -78,13 +78,13 @@ inline float dotProduct (const float* a, const float* b, int count) noexcept
     return acc;
 }
 
-/** 8-tap windowed-sinc resampler for high quality IR rate conversion and time stretching. */
-void resampleSignal (const float* in, int inFrames, float* out, int outFrames, double ratio)
+/** 8-tap windowed-sinc resampler for high quality IR rate conversion and time stretching. `delay` shifts the result later by that many output samples. */
+void resampleSignal (const float* in, int inFrames, float* out, int outFrames, double ratio, double delay = 0.0)
 {
     if (in == nullptr || out == nullptr || inFrames <= 0 || outFrames <= 0)
         return;
 
-    if (std::abs (ratio - 1.0) < 1.0e-9 && inFrames == outFrames)
+    if (std::abs (ratio - 1.0) < 1.0e-9 && inFrames == outFrames && delay == 0.0)
     {
         std::copy (in, in + inFrames, out);
         return;
@@ -95,7 +95,7 @@ void resampleSignal (const float* in, int inFrames, float* out, int outFrames, d
 
     for (int i = 0; i < outFrames; ++i)
     {
-        const double srcPos = static_cast<double> (i) * ratio;
+        const double srcPos = (static_cast<double> (i) - delay) * ratio;
         const int center = static_cast<int> (std::floor (srcPos));
         double val = 0.0;
         double weightSum = 0.0;
@@ -423,6 +423,8 @@ int Convolve::shapeIr (std::vector<float>& irL, std::vector<float>& irR) const
     }
 
     // 1. Resample raw IR to engine sample rate and stretch/contract by params.size
+    // the classic wavetable synth law: the impulse of the source starts one sample (of the host) later than the resampled file (measured on the noise response of the source convolution, m-387)
+    const double irDelay = params.classicLaw ? (params.hostRate > 0.0 ? m_sampleRate / params.hostRate : 1.0) : 0.0;   // one sample of the host
     const float sizeParam = params.classicLaw ? std::clamp (params.size, 0.1f, 10.0f) : std::clamp (params.size, 0.25f, 4.0f);
     const double resampleRatio = (m_rawIrRate / m_sampleRate) / static_cast<double> (sizeParam);
     const int targetFrames = std::clamp (static_cast<int> (std::round (static_cast<double> (m_rawFrames) / resampleRatio)),
@@ -434,7 +436,7 @@ int Convolve::shapeIr (std::vector<float>& irL, std::vector<float>& irR) const
 
     if (m_rawChannels == 1)
     {
-        resampleSignal (m_rawIr.data(), m_rawFrames, irL.data(), targetFrames, resampleRatio);
+        resampleSignal (m_rawIr.data(), m_rawFrames, irL.data(), targetFrames, resampleRatio, irDelay);
         irR = irL;
     }
     else
@@ -447,8 +449,8 @@ int Convolve::shapeIr (std::vector<float>& irL, std::vector<float>& irR) const
             srcL[static_cast<size_t> (i)] = m_rawIr[static_cast<size_t> (i * 2)];
             srcR[static_cast<size_t> (i)] = m_rawIr[static_cast<size_t> (i * 2 + 1)];
         }
-        resampleSignal (srcL.data(), m_rawFrames, irL.data(), targetFrames, resampleRatio);
-        resampleSignal (srcR.data(), m_rawFrames, irR.data(), targetFrames, resampleRatio);
+        resampleSignal (srcL.data(), m_rawFrames, irL.data(), targetFrames, resampleRatio, irDelay);
+        resampleSignal (srcR.data(), m_rawFrames, irR.data(), targetFrames, resampleRatio, irDelay);
     }
 
     // 2. Attack fade-in (the classic wavetable synth law: an amplitude ramp (t / attack) ^ 0.6, measured)

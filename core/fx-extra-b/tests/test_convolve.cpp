@@ -324,6 +324,6 @@ TEST (convolve_impulse_time_scale_follows_the_rate_the_effect_runs_at)
             for (int i = 0; i < frames; ++i)
                 if (std::fabs (irL[static_cast<size_t> (i)]) > std::fabs (irL[static_cast<size_t> (peak)]))
                     peak = i;
-            CHECK (std::abs (peak - static_cast<int> (std::lround (0.010 * sr))) <= 1);
+            CHECK (std::abs (peak - static_cast<int> (std::lround (0.010 * sr)) - (classic ? 1 : 0)) <= 1);   // the classic law starts the impulse one sample (of the host) later
         }
 }
