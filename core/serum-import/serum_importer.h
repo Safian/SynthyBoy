@@ -136,7 +136,8 @@ public:
     void fxRack (int rack, bool fileIsRack);
     void fxEntry (int rack, int entry, int node, const std::string& path);
     void convolveImpulse (int fxMap, const std::string& path);
-    void lfoShapeOf (int lfoIndex, int lfoNode);
+    void lfoShapeOf (int lfoIndex, int lfoNode, bool path = false);
+    bool pathShape (int pathNode, std::vector<ContentPoint>& out);
 
     // ---- content (serum_content.cpp) ----
     struct Table { std::vector<float> frames; int numFrames = 0; std::string name; };

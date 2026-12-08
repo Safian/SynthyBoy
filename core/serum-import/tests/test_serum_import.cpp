@@ -1206,12 +1206,13 @@ TEST (serum_lfo_point_modulation_and_path_lfo)
     p.set ("lfoPointModAssignments", arr ({ map ({ { "busID", num (0) }, { "lfoID", num (0) }, { "lfoType", num (0) }, { "pointID", num (1) }, { "target", num (1) } }) }));
     const SerumImportResult r = run (p.file());
     CHECK_EQ (r.report.unaccounted, 0);
-    CHECK_EQ (r.lfoShapes.size(), size_t { 1 });
+    CHECK_EQ (r.lfoShapes.size(), size_t { 2 }); // the drawn shape and the path of LFO 2
     CHECK (r.lfoShapes[0].points[1].modY.present);
     CHECK_EQ (r.lfoShapes[0].points[1].modY.source, std::string ("macro1"));
     CHECK_NEAR (r.lfoShapes[0].points[1].modY.amount, 0.5, 1e-6);
-    CHECK_EQ (r.values.plain[modSlotParams (1).source], 0.0f);
-    CHECK (entryWith (r, "path_lfo_not_modelled") >= 0);
+    CHECK (r.values.plain[modSlotParams (1).source] != 0.0f); // a path LFO has one output: the source stays
+    CHECK (entryWith (r, "path_lfo_x_coordinate_over_equal_segments") >= 0);
+    CHECK (entryWith (r, "path_lfo_not_modelled") < 0);
     CHECK (entryWith (r, "point_curve_modulation_not_modelled") < 0);
 }
 
@@ -2401,4 +2402,28 @@ TEST (serum_report_marks_a_route_to_a_disabled_fx_unit_as_inactive)
         std::printf ("[ PENDING ] serum_report_marks_a_route_to_a_disabled_fx_unit_as_inactive: serum_fx.cpp modSlots does not look up the FX unit key yet\n");
     else
         CHECK (wired);
+}
+
+// A Path LFO runs along its XY path with equal time per segment and outputs the X coordinate (unipolar); reference render of a diamond
+// path (X 0, .5, 1, .5) and an open polyline (X .1, .9, .3) matches within 0.15 dB (m-324).
+TEST (serum_path_lfo_imports_the_x_coordinate_over_equal_segments)
+{
+    Preset p;
+    p.set ("LFO0", map ({ { "pathData", map ({ { "isOpen", boolean (false) }, { "xVals", nums ({ 0, 0.5, 1, 0.5 }) }, { "yVals", nums ({ 0.5, 0, 0.5, 1 }) }, { "curveVals", nums ({ 0.5, 0.5, 0.5, 0.5 }) }, { "numPoints", num (4) } }) },
+                          { "plainParams", map (withText ({}, { { "kParamType", "Path" } })) } }));
+    p.set ("LFO1", map ({ { "pathData", map ({ { "isOpen", boolean (true) }, { "xVals", nums ({ 0.1, 0.9, 0.3 }) }, { "yVals", nums ({ 0.2, 0.5, 0.9 }) }, { "curveVals", nums ({ 0.5, 0.5, 0.5 }) }, { "numPoints", num (3) } }) },
+                          { "plainParams", map (withText ({}, { { "kParamType", "Path" } })) } }));
+    const SerumImportResult r = run (p.file());
+    CHECK_EQ (r.report.unaccounted, 0);
+    CHECK_EQ (r.lfoShapes.size(), size_t { 2 });
+    const auto& closed = r.lfoShapes[0].points;
+    CHECK_EQ (closed.size(), size_t { 5 });
+    const float tc[5] = { 0.0f, 0.25f, 0.5f, 0.75f, 1.0f }, yc[5] = { 0.0f, 0.5f, 1.0f, 0.5f, 0.0f };
+    for (int k = 0; k < 5; ++k) { CHECK_NEAR (closed[static_cast<size_t> (k)].x, tc[k], 1e-6); CHECK_NEAR (closed[static_cast<size_t> (k)].y, yc[k], 1e-6); }
+    const auto& open = r.lfoShapes[1].points;
+    CHECK_EQ (open.size(), size_t { 3 });
+    CHECK_NEAR (open[1].x, 0.5, 1e-6);
+    CHECK_NEAR (open[1].y, 0.9, 1e-6);
+    CHECK_NEAR (open[2].x, 1.0, 1e-6);
+    CHECK_NEAR (open[2].y, 0.3, 1e-6);
 }

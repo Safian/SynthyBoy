@@ -1244,7 +1244,30 @@ bool Importer::pointsFromCurve (int curve, std::vector<ContentPoint>& out, bool,
     return out.size() >= 2;
 }
 
-void Importer::lfoShapeOf (int i, int L)
+bool Importer::pathShape (int path, std::vector<ContentPoint>& out)
+{
+    // A Path LFO runs along a drawn XY path with equal time per segment; its single output is the X coordinate.
+    out.clear();
+    if (! isMap (path)) return false;
+    const int xv = get (path, "xVals");
+    if (xv < 0 || N (xv).type != cbor::Type::array || N (xv).count < 2) return false;
+    const int ov = get (path, "isOpen");
+    const bool open = ov >= 0 && num (ov) >= 0.5;
+    const uint32_t cnt = N (xv).count;
+    const double segments = open ? static_cast<double> (cnt - 1) : static_cast<double> (cnt);
+    for (uint32_t k = 0; k < cnt; ++k)
+    {
+        ContentPoint p;
+        p.x = static_cast<float> (static_cast<double> (k) / segments);
+        p.y = static_cast<float> (clampd (d.arrayNumber (static_cast<uint32_t> (xv), k), 0.0, 1.0));
+        p.power = 0.0f; // the bends curve the path in XY; a time power of either sign fits worse than none
+        out.push_back (p);
+    }
+    if (! open) { ContentPoint e = out.front(); e.x = 1.0f; out.push_back (e); }
+    return true;
+}
+
+void Importer::lfoShapeOf (int i, int L, bool path)
 {
     const int n = i + 1;
     const std::string name = "LFO" + std::to_string (i), area = "lfo" + std::to_string (n);
@@ -1254,23 +1277,31 @@ void Importer::lfoShapeOf (int i, int L)
     if (isText (cn)) { shapeName = serumhelpers::cleanText (str (cn), 64, true); entry (ItemKind::ignored, Reason::exact, area, name + "/curveDisplayName", shapeName, "", "", "display_name"); consume (cn); }
     std::vector<ContentPoint> pts;
     int loop = -1;
-    if (isMap (cd) && N (cd).count > 0 && pointsFromCurve (cd, pts, true, &loop))
+    const int pathNode = path ? get (L, "pathData") : -1;
+    const bool fromPath = path && pathShape (pathNode, pts);
+    if (fromPath || (isMap (cd) && N (cd).count > 0 && pointsFromCurve (cd, pts, true, &loop)))
     {
         // The source LFO links the endpoint to its first value in every playback mode.
-        pts.back().y = pts.front().y;
+        if (! fromPath) pts.back().y = pts.front().y;
         ContentLfoShape shape;
         shape.lfo = n;
         shape.linkCycleEnds = true;
         shape.envelopeEndPhase = 0.999f;
         shape.name = shapeName.empty() || shapeName == "Custom" ? "Serum LFO " + std::to_string (n) : shapeName;
         const bool tooMany = pts.size() > static_cast<size_t> (kMaxLfoShapePoints);
-        lfoOrigPoints[i] = tooMany ? 0 : static_cast<int> (std::min<size_t> (pts.size(), N (get (cd, "xVals")).count));
+        lfoOrigPoints[i] = tooMany ? 0 : static_cast<int> (fromPath ? pts.size() : std::min<size_t> (pts.size(), N (get (cd, "xVals")).count));
         shape.points = reduce (pts, kMaxLfoShapePoints);
         shape.loopPoint = loop > 0 && loop < static_cast<int> (shape.points.size()) && ! tooMany ? loop : -1;
         const bool match = false;
         (void) match;
         store ("lfo" + std::to_string (n) + ".shape", kLfoShapeCustom);
         R.lfoShapes.push_back (std::move (shape));
+        if (fromPath)
+        {
+            acctRest (pathNode, ItemKind::approximated, Reason::exact, area, name + "/pathData", "lfo" + std::to_string (n) + ".shape", "Custom", "path_lfo_x_coordinate_over_equal_segments");
+            if (cd >= 0) acctRest (cd, ItemKind::ignored, Reason::exact, area, name + "/curveData", "", "", "path_lfo_has_no_drawn_shape");
+        }
+        else
         acctRest (cd, tooMany ? ItemKind::approximated : ItemKind::imported, tooMany ? Reason::truncated : Reason::exact, area, name + "/curveData", "lfo" + std::to_string (n) + ".shape", "Custom",
                   tooMany ? "lfo_shape_resampled_to_128_points" : "lfo_shape_points_and_curves");
     }
@@ -1317,12 +1348,6 @@ void Importer::lfo (int i)
     const double rate = haveRate ? num (rateNode) : 0.0;
     auto setKey = [&] (const std::string& k, double v, bool* cl = nullptr) { return store (prefix + "." + k, v, cl); };
 
-    if (type == "Path")
-    {
-        entry (ItemKind::dropped, Reason::noEngineEquivalent, area, name + "/plainParams/kParamType", type, "", "", "path_lfo_not_modelled");
-        if (field ("kParamType") >= 0) consume (field ("kParamType"));
-        randomLfoOf[i] = -1;
-    }
     if (! random || rj > 0)
     {
         if (random)
@@ -1333,9 +1358,9 @@ void Importer::lfo (int i)
                    "random_lfo_slot_allocated");
             consume (field ("kParamType"));
         }
-        else if (field ("kParamType") >= 0 && type != "Path")
+        else if (field ("kParamType") >= 0)
         {
-            entry (ItemKind::imported, Reason::exact, area, base + "kParamType", type, "", "", "shape_lfo");
+            entry (ItemKind::imported, Reason::exact, area, base + "kParamType", type, "", "", type == "Path" ? "path_lfo" : "shape_lfo");
             consume (field ("kParamType"));
         }
         // rate
@@ -1464,7 +1489,7 @@ void Importer::lfo (int i)
                 consume (field ("kParamMode"));
             }
         }
-        if (! random) lfoShapeOf (i, L);
+        if (! random) lfoShapeOf (i, L, type == "Path");
         else
         {
             // a random LFO has no drawn shape
