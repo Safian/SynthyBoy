@@ -808,7 +808,7 @@ TEST (serum_absent_effect_parameters_take_the_serum_defaults)
     const OneFx comp = importOne ("FXComp", 5, kFxTypeCompressor, plain ({ { "kParamWet", 100 } }));
     CHECK_NEAR (comp ("compressor.bands"), 3.0, 1e-4);              // single band: the Multiband switch is off by default
     CHECK_NEAR (comp ("compressor.high.upper_ratio"), 75.0, 0.05);   // 4:1
-    CHECK_NEAR (comp ("compressor.high.upper_threshold"), serumimport::convert (*[] { size_t n = 0; const serumimport::Rule* rows = serumimport::fxRulesOf (kFxTypeCompressor, n); for (size_t i = 0; i < n; ++i) if (std::strcmp (rows[i].param, "kParamThresh") == 0) return rows + i; return rows; }(), 0.5), 0.01);
+    CHECK_NEAR (comp ("compressor.high.upper_threshold"), serumimport::singleBandThresholdShiftDb (0.5) + serumimport::convert (*[] { size_t n = 0; const serumimport::Rule* rows = serumimport::fxRulesOf (kFxTypeCompressor, n); for (size_t i = 0; i < n; ++i) if (std::strcmp (rows[i].param, "kParamThresh") == 0) return rows + i; return rows; }(), 0.5), 0.01);
     CHECK_NEAR (comp ("compressor.limit"), 2.0, 1e-4);               // the peak compressor of Serum
 }
 
@@ -871,7 +871,7 @@ TEST (serum_reverb_decay_follows_size_vintage_scale_and_type)
     const OneFx vintage = importOne ("FXReverb", 6, kFxTypeReverb, map ({ { "kParamType", text ("kVintage") }, { "kParamVintageScale", num (50) } }));
     CHECK_NEAR (vintage ("reverb.decay"), 2040.0, 5.0);
     const OneFx hall = importOne ("FXReverb", 6, kFxTypeReverb, map ({ { "kParamType", text ("kHall") }, { "kParamSize", num (10) } }));
-    CHECK_NEAR (hall ("reverb.decay"), 4210.0, 20.0);   // the Hall decay follows the Delay knob (default 35 %: 4.2 s), whatever the size
+    CHECK_NEAR (hall ("reverb.decay"), 1210.0, 10.0);   // the Hall decay follows the Delay knob (default 35 %: td 1.21 s, the Delay term of the fall time), whatever the size
 }
 
 TEST (serum_phaser_selects_the_measured_response_and_preserves_controls)
