@@ -657,6 +657,48 @@ TEST (fx_imported_ladder_mg_linear_drive_and_resonance_passband)
     CHECK (nat0 - nat75 > 9.0);
 }
 
+// Imported non-tape Distortion (distortion.classic_mix = 1): evaluates (1 - sin^4) dry + sin^2 * trim wet at runtime after mix modulation while leaving native Distortion unchanged.
+TEST (fx_imported_distortion_classic_mix_applies_at_runtime)
+{
+    using namespace synthyboy::synth;
+    const auto renderRmsDb = [] (bool classicMix, float mixPct, float wetTrimDb)
+    {
+        ParamValues values = ParamValues::defaults();
+        const auto setKey = [&] (const char* name, float value)
+        {
+            const int idx = findParamIndex (hashKey (name));
+            CHECK (idx >= 0);
+            if (idx >= 0) values.plain[idx] = value;
+        };
+        setKey ("distortion.classic_mix", classicMix ? 1.0f : 0.0f);
+        setKey ("distortion.classic_wet_trim", wetTrimDb);
+        setKey ("distortion.type", 1.0f); // HardClip (unity for |x| <= 1 at 0 dB drive)
+        setKey ("distortion.drive", 0.0f);
+        setKey ("distortion.mix", mixPct);
+        auto module = makeFxModule (3);
+        module->prepare (48000.0);
+        FxFrame f;
+        f.sampleRate = 48000.0;
+        f.noSmoothing = true;
+        module->update (f, values.plain, nullptr);
+        constexpr int frames = 1920; // 4 full cycles of 100 Hz at 48 kHz
+        std::vector<float> l (frames), r (frames);
+        for (int i = 0; i < frames; ++i)
+            l[i] = r[i] = 0.25f * std::sin (2.0f * 3.14159265f * 100.0f * static_cast<float> (i) / 48000.0f);
+        module->process (l.data(), r.data(), frames, 0, frames);
+        double sum = 0.0;
+        for (int i = 960; i < frames; ++i) sum += static_cast<double> (l[i]) * l[i];
+        return 10.0 * std::log10 (std::max (sum / 960.0, 1.0e-20));
+    };
+    const double dryDb = 10.0 * std::log10 (0.5 * 0.25 * 0.25);
+    // At mix = 0%, classic_wet_trim does not alter the dry signal; at 50% mix, (1 - 0.5^2) + 0.5 = 1.25 -> +1.94 dB.
+    CHECK_NEAR (renderRmsDb (true, 0.0f, -6.0f) - dryDb, 0.0, 0.02);
+    CHECK_NEAR (renderRmsDb (true, 50.0f, 0.0f) - dryDb, 1.94, 0.05);
+    CHECK_NEAR (renderRmsDb (true, 100.0f, -4.8f) - dryDb, -4.8, 0.05);
+    // Native Distortion stays linear at mix = 50% (0.0 dB sum) and ignores classic_wet_trim.
+    CHECK_NEAR (renderRmsDb (false, 50.0f, -6.0f) - dryDb, 0.0, 0.05);
+}
+
 TEST (fx_imported_fixed_phaser_matches_the_measured_complex_response)
 {
     using namespace synthyboy::synth;

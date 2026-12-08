@@ -407,3 +407,19 @@ TEST (serum_fx_multiband_comp_deadband_sets_lower_threshold_with_floor)
     CHECK_NEAR (slotPlain (varied, 0, "compressor.high.lower_threshold"), -30.92, 0.05);
     CHECK (! hasReportItem (varied, ItemKind::dropped, "kParamDeadband"));
 }
+
+// Non-tape FXDistortion sets distortion.classic_mix = 1 and keeps distortion.mix in source percentage so runtime modulation of Wet follows Serum's dry/wet curve.
+TEST (serum_fx_distortion_uses_runtime_classic_mix_and_wet_trim)
+{
+    const auto r = run (wrapFxRack ({
+        fxModule ("FXDistortion", 4.0, {
+            { "kParamEnable", num (1.0) }, { "kParamMode", text ("kDownsample") },
+            { "kParamDrive", num (13.6) }, { "kParamWet", num (0.0) }
+        })
+    }));
+    CHECK_EQ (r.status, ImportStatus::ok);
+    CHECK_EQ (slotPlain (r, 0, "distortion.classic_mix"), 1.0f);
+    CHECK_NEAR (slotPlain (r, 0, "distortion.mix"), 0.0, 1.0e-4);
+    CHECK_NEAR (slotPlain (r, 0, "distortion.level"), 0.0, 1.0e-4);
+    CHECK_NEAR (slotPlain (r, 0, "distortion.classic_wet_trim"), 0.1, 0.02);
+}

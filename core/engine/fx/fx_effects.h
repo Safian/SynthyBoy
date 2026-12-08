@@ -1229,9 +1229,9 @@ public:
     static constexpr int kTape = 14;
     static constexpr int kLatency = HalfBand2x::kLatency;
     bool fast = false; // tier low: tanh, sin, exp, exp2 and pow by the cheaper forms of dsp/fastmath.h
-    struct Params { int type = 0; float driveDb = 0.0f, mix = 1.0f, cutoff = 4000.0f, resonance = 0.5f, blend = 0.0f; int order = 0; bool os2 = false; };
+    struct Params { int type = 0; float driveDb = 0.0f, mix = 1.0f, cutoff = 4000.0f, resonance = 0.5f, blend = 0.0f; int order = 0; bool os2 = false, classicMix = false; float classicWetDb = 0.0f; };
     int latencySamples() const noexcept { return p.os2 ? kLatency : 0; }
-    void prepare (double sr) { sampleRate = sr; dcValid = false; filtKeyValid = false; driveLawValid = false; reset(); }
+    void prepare (double sr) { sampleRate = sr; dcValid = false; filtKeyValid = false; driveLawValid = false; wetTrimValid = false; reset(); }
     void reset() noexcept
     {
         for (auto& s : svf) s.reset();
@@ -1274,10 +1274,23 @@ public:
             now.u = clamp01 ((p.driveDb + 30.0f) / 60.0f);
             now.g = 0.5f + 1.5f * now.u;
             now.d = 3.025f / (1.0f + 9.0f * now.u);
+        }
+        else now = driveLaw (p.driveDb);
+        if (p.type == kTape || p.classicMix)
+        {
             const float m = std::sin (clamp01 (p.mix) * 0.5f * kPif);
             p.mix = m * m;
         }
-        else now = driveLaw (p.driveDb);
+        if (p.classicMix && p.classicWetDb != 0.0f)
+        {
+            if (!wetTrimValid || std::memcmp (&p.classicWetDb, &wetTrimDbKey, 4) != 0)
+            {
+                wetTrimGain = std::pow (10.0f, p.classicWetDb * 0.05f);
+                wetTrimDbKey = p.classicWetDb;
+                wetTrimValid = true;
+            }
+        }
+        else wetTrimGain = 1.0f;
         prevLaw = primed ? curLaw : now;
         curLaw = now;
         mixRamp.set (p.mix);
@@ -1357,6 +1370,8 @@ private:
     {
         const int order = p.order;
         const float mixV = p.mix; // (members: copied, the stores to the output may alias them as far as the compiler knows)
+        const bool quadMix = T == kTape || p.classicMix;
+        const float wetScale = p.classicMix ? wetTrimGain : 1.0f;
         const bool rampMix = mixRamp.active (periodNow);
         if (!p.os2)
         {
@@ -1377,7 +1392,7 @@ private:
                     x = applyDc<T> (c, shape<T> (c, x, g, u, d), dcA);
                     if (order == 2) x = filt (c, x, co, k, blend);
                     const float mNow = rampMix ? mixRamp.at (t0, i, invP) : mixV;
-                    io[c][i] = dry * (1.0f - (T == kTape ? mNow * mNow : mNow)) + x * mNow;
+                    io[c][i] = dry * (1.0f - (quadMix ? mNow * mNow : mNow)) + (p.classicMix ? x * (mNow * wetScale) : x * mNow);
                 }
             return;
         }
@@ -1424,7 +1439,7 @@ private:
                 }
                 if (order == 2) x = filt (c, x, co, k, blend);
                 const float mNow = rampMix ? mixRamp.at (t0, i, invP) : mixV;
-                io[c][i] = dryDelayed * (1.0f - (T == kTape ? mNow * mNow : mNow)) + x * mNow;
+                io[c][i] = dryDelayed * (1.0f - (quadMix ? mNow * mNow : mNow)) + (p.classicMix ? x * (mNow * wetScale) : x * mNow);
             }
     }
 
@@ -1561,6 +1576,8 @@ private:
     DriveLaw driveLawCached;
     float driveLawDbKey = 0.0f;
     bool driveLawValid = false, driveLawFast = false;
+    float wetTrimDbKey = 0.0f, wetTrimGain = 1.0f;
+    bool wetTrimValid = false;
     int periodNow = 0;
     ControlRamp mixRamp;
 };

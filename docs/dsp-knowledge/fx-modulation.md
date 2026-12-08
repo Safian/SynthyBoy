@@ -50,7 +50,8 @@ Under `fxfilter.classic_mix = 1` for `LadderMg` (`FilterType::MGLadder` in `core
 
 ## Imported Distortion level and Flanger depth
 
-The imported Downsample distortion has no level offset on clean probes (mean |level| 0.17 dB, m-332); the constant -1.1 dB of the bell stage replay is independent of the Wet and the drive and comes from the routed Wet (velocity and a second source), so it is not a unit law. The Flanger depth of the source reaches a given sweep at a lower knob than ours on clean probes, but the bell stage replay prefers the stored depth, so the importer keeps the identity (m-332).
+- Under `distortion.classic_mix = 1` (`Distortion` in `core/engine/fx/fx_effects.h`), non-tape imported distortions evaluate Serum's dry/wet crossfade `dry = 1 - sin^4(pi * m / 2)` and `wet = sin^2(pi * m / 2)` at runtime after modulation (`m` from `distortion.mix`) and scale the wet signal alone by `distortion.classic_wet_trim` (dB from `SB_DIST_ROWS`) instead of baking `fxMixRemap` statically at import time (`distortion.mix` and `distortion.level` stay editable source values). On Bell `R0-4-FXDistortion` (stored `kParamWet = 0`, modulated by Macro 1 `34.21%` + Velocity `55.26%` over `kDownsample` Drive `13.6%`), replaying with `route-script` drops the residual from `3.11 dB` spectrum / `0.37 dB` env / `-1.08 dB` level (`m-332`) to `0.18 dB` spectrum / `0.01 dB` env / `+0.06 dB` level while preserving `round4/dist` (`0.68 / 0.10 / 0.17 dB`, `m-341`). Regressions: `fx_imported_distortion_classic_mix_applies_at_runtime`, `serum_fx_distortion_uses_runtime_classic_mix_and_wet_trim`.
+- Flanger depth of the source reaches a given sweep at a lower knob than ours on clean probes, but the bell stage replay prefers the stored depth, so the importer keeps the identity (`m-332`).
 
 ## Load settling of the source capture
 

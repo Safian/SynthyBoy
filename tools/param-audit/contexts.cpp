@@ -339,6 +339,12 @@ static std::vector<Context> contextsForBase (const ParamInfo& info)
         return out;
     }
 
+    if (k == "distortion.classic_mix" || k == "distortion.classic_wet_trim")
+    {
+        add ("classic-distortion", { { "distortion.on", 1.0f }, { "distortion.type", 5.0f }, { "distortion.drive", 4.1f }, { "distortion.mix", 62.0f }, { "distortion.classic_mix", 1.0f }, { "distortion.classic_wet_trim", 0.1f } });
+        return out;
+    }
+
     if (k == "warp.classic_transfer")
     {
         add ("stacked-wavetable-warps", { { "osc1.warp.type", 27.0f }, { "osc1.warp.amount", 45.0f }, { "osc1.warp2.type", 37.0f }, { "osc1.warp2.amount", 30.0f } });

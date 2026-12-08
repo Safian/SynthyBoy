@@ -736,13 +736,15 @@ void Importer::fxEntry (int rack, int index, int node, const std::string& path)
         double wetGain = 0.0;
         if (type == kFxTypeDistortion)
         {
+            if (! tape) put ("distortion.classic_mix", 1.0, nullptr);
             const int mn = find ("kParamMode");
             const std::string mode = mn >= 0 && isText (mn) ? str (mn) : std::string ("kTube");
             double ourDrive = 0.0, gain = 0.0;
             if (fxDistortionLaw (mode, fileOrDefault ("kParamDrive", 25.0), ourDrive, gain))
             {
                 put ("distortion.drive", ourDrive, nullptr);
-                wetGain = gain;
+                if (tape) wetGain = gain;
+                else if (gain != 0.0) put ("distortion.classic_wet_trim", gain, nullptr);
             }
         }
         else if (type == kFxTypeHyperDimension)
@@ -786,7 +788,7 @@ void Importer::fxEntry (int rack, int index, int node, const std::string& path)
         }
         double probeWet = 0.0, probeLevel = 0.0;
         const bool haveLaw = fxMixRemap (type, 0.5, 0.0, probeWet, probeLevel);
-        const bool runtimeMix = type == kFxTypeChorus || tape || type == kFxTypeFilter || type == kFxTypeReverb || type == kFxTypeDelay || type == kFxTypeHyperDimension || type == kFxTypeFlanger;
+        const bool runtimeMix = type == kFxTypeChorus || type == kFxTypeDistortion || type == kFxTypeFilter || type == kFxTypeReverb || type == kFxTypeDelay || type == kFxTypeHyperDimension || type == kFxTypeFlanger;
         if (!runtimeMix && (std::fabs (wetGain) > 0.05 || haveLaw) && wetRule != nullptr && levelRule != nullptr && ! (type == kFxTypeHyperDimension && fileOrDefault ("kParamUnison", 4.0) < 0.5))
         {
             const double w = std::max (0.0, std::min (1.0, fileOrDefault ("kParamWet", wetRule->serumDefault) * 0.01));
