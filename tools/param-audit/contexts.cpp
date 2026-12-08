@@ -327,7 +327,7 @@ static std::vector<Context> contextsForBase (const ParamInfo& info)
         return out;
     }
 
-    if (k == "flanger.classic_mode")
+    if (k == "flanger.classic_mode" || k == "flanger.classic_phase")
     {
         add ("classic-flanger", { { "flanger.on", 1.0f }, { "flanger.mix", 75.0f }, { "flanger.depth", 55.0f }, { "flanger.feedback", 50.0f } });
         return out;

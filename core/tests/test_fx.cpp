@@ -3337,3 +3337,82 @@ TEST (fx_classic_utility_order_hpf24_and_width500)
     const double outDb = 10.0 * std::log10 ((sumSq / (n - half)) / 0.5);
     CHECK_NEAR (outDb, -24.61, 0.3);
 }
+
+TEST (fx_classic_flanger_triangle_linear_depth_and_start_phase)
+{
+    auto tapMs = [] (float depth, float classicPhase) {
+        synth::Flanger fl;
+        fl.prepare (kSr);
+        synth::Flanger::Params p;
+        p.classicMode = true;
+        p.mix = 1.0f;
+        p.feedback = 0.0f;
+        p.rate = 0.0f;
+        p.depth = depth;
+        p.phaseOffset = 0.5f;
+        fl.set (p);
+        fl.setPhase (classicPhase);
+        std::vector<float> l (512, 0.0f), r (512, 0.0f);
+        l[0] = r[0] = 1.0f;
+        fl.process (l.data(), r.data(), 512);
+        int peakIdx = 1;
+        for (int i = 2; i < 512; ++i)
+            if (l[i] > l[peakIdx]) peakIdx = i;
+        return static_cast<double> (peakIdx) * 1000.0 / kSr;
+    };
+
+    // Triangle peak (phase=0.5) follows linear depth 0.14 + 3.50 * depth ms (48 kHz -> nearest sample).
+    CHECK_NEAR (tapMs (0.0f, 0.5f), 0.14, 0.03);
+    CHECK_NEAR (tapMs (0.5f, 0.5f), 1.89, 0.03);
+    CHECK_NEAR (tapMs (1.0f, 0.5f), 3.64, 0.03);
+
+    // Leading silence must not advance classic LFO phase before the first non-zero sample.
+    synth::Flanger flA, flB;
+    flA.prepare (kSr);
+    flB.prepare (kSr);
+    synth::Flanger::Params p;
+    p.classicMode = true;
+    p.mix = 1.0f;
+    p.feedback = 0.5921f;
+    p.rate = 0.5f;
+    p.depth = 0.5307f;
+    p.phaseOffset = 0.5f;
+    flA.set (p);
+    flB.set (p);
+    flA.setPhase (0.709737f);
+    flB.setPhase (0.709737f);
+
+    const int silence = 4800;
+    const int n = 1024;
+    std::vector<float> lZero (silence, 0.0f), rZero (silence, 0.0f);
+    flB.process (lZero.data(), rZero.data(), silence);
+
+    std::vector<float> lA (n), rA (n), lB (n), rB (n);
+    for (int i = 0; i < n; ++i)
+        lA[i] = rA[i] = lB[i] = rB[i] = 0.25f * std::sin (2.0f * synth::kPif * 261.6f * i / static_cast<float> (kSr));
+    flA.process (lA.data(), rA.data(), n);
+    flB.process (lB.data(), rB.data(), n);
+    double maxDiff = 0.0;
+    for (int i = 0; i < n; ++i)
+        maxDiff = std::max (maxDiff, static_cast<double> (std::max (std::fabs (lA[i] - lB[i]), std::fabs (rA[i] - rB[i]))));
+    CHECK_NEAR (maxDiff, 0.0, 1e-6);
+
+    // Native mode (classicMode=false, classicPhase=-1) stays unaffected and sample-identical across runs.
+    synth::Flanger nat1, nat2;
+    nat1.prepare (kSr);
+    nat2.prepare (kSr);
+    synth::Flanger::Params np;
+    np.classicMode = false;
+    np.mix = 0.5f;
+    np.feedback = 0.4f;
+    np.rate = 0.5f;
+    np.depth = 0.6f;
+    np.centerHz = 500.0f;
+    nat1.set (np);
+    nat2.set (np);
+    std::vector<float> nl1 (n, 0.2f), nr1 (n, 0.2f), nl2 (n, 0.2f), nr2 (n, 0.2f);
+    nat1.process (nl1.data(), nr1.data(), n);
+    nat2.process (nl2.data(), nr2.data(), n);
+    for (int i = 0; i < n; ++i)
+        CHECK_EQ (nl1[i], nl2[i]);
+}

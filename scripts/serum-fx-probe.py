@@ -963,6 +963,52 @@ def cmd_replay_slots(args):
         print(f"{name:14s} slot {slot:>2s} spec {m['spectrum_db']:6.3f} env {m['envelope_db']:6.3f} level {m['level_delta_db']:+7.3f} s/m {m['stereo']['side_mid_delta_db']:+7.3f} rms {m['relative_rms_percent']:6.1f}%")
 
 
+def cmd_deconv(args):
+    """Print deconvolved L/R impulse tap delays (ms:amp) across sliding time windows."""
+    sr_d, dry = _read_wav_float(args.dry)
+    _, wet = _read_wav_float(args.wet)
+    if dry.ndim == 1:
+        dry = np.stack([dry, dry], 1)
+    if wet.ndim == 1:
+        wet = np.stack([wet, wet], 1)
+    win = int(round(args.len_ms * 1e-3 * sr_d))
+    max_lag = int(round(args.max_ms * 1e-3 * sr_d))
+    hann = np.hanning(win)
+    t = args.start_ms
+    while t <= args.end_ms + 1e-6:
+        i0 = int(round(t * 1e-3 * sr_d))
+        if i0 + win > min(len(dry), len(wet)):
+            break
+        parts = []
+        for ch, cname in ((0, "L"), (1, "R")):
+            x = dry[i0 : i0 + win, ch] * hann
+            y = wet[i0 : i0 + win, ch] * hann
+            X = np.fft.rfft(x)
+            Y = np.fft.rfft(y)
+            pwr = np.abs(X) ** 2
+            eps = 1e-3 * float(np.mean(pwr) + 1e-24)
+            h = np.fft.irfft(Y * np.conj(X) / (pwr + eps), n=win)
+            seg = h[:max_lag]
+            # Find top 3 peaks (excluding lag 0) and print lag 0 separately
+            idx_sort = np.argsort(np.abs(seg[2 : max_lag - 1]))[::-1] + 2
+            chosen = []
+            for k in idx_sort:
+                if all(abs(k - c) > 3 for c in chosen):
+                    chosen.append(int(k))
+                    if len(chosen) >= args.peaks:
+                        break
+            pstrs = []
+            for k in chosen:
+                a, b, c = seg[k - 1], seg[k], seg[k + 1]
+                denom = a - 2.0 * b + c
+                delta = 0.5 * (a - c) / denom if abs(denom) > 1e-12 else 0.0
+                ms = (k + max(-0.5, min(0.5, delta))) * 1000.0 / sr_d
+                pstrs.append(f"{ms:5.2f}:{b:+.3f}")
+            parts.append(f"{cname}[0:{seg[0]:+.3f} " + " ".join(pstrs) + "]")
+        print(f"t={t:6.1f}ms  " + "  ".join(parts))
+        t += args.step_ms
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -1153,6 +1199,17 @@ def main():
     p_rt.add_argument("--shape", choices=["sine", "tri"], default="sine")
     p_rt.add_argument("--out", type=Path, required=True)
     p_rt.set_defaults(func=cmd_route_script)
+
+    p_dc = sub.add_parser("deconv", help="Deconvolve impulse taps (lag ms : gain) across time windows")
+    p_dc.add_argument("dry", type=Path)
+    p_dc.add_argument("wet", type=Path)
+    p_dc.add_argument("--start-ms", type=float, default=150.0)
+    p_dc.add_argument("--step-ms", type=float, default=100.0)
+    p_dc.add_argument("--end-ms", type=float, default=1900.0)
+    p_dc.add_argument("--len-ms", type=float, default=80.0)
+    p_dc.add_argument("--max-ms", type=float, default=12.0)
+    p_dc.add_argument("--peaks", type=int, default=3)
+    p_dc.set_defaults(func=cmd_deconv)
 
     args = parser.parse_args()
     args.func(args)

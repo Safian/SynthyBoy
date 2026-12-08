@@ -1051,6 +1051,7 @@ constexpr ParamInfo kRaw[] = {
     cont ("utility.classic_width", "Classic Utility Width", "FX / Utility", -1.0f, 500.0f, -1.0f, Unit::percent, kAuto, 1),
     onOff ("distortion.classic_mix", "Classic Distortion Mix", "FX / Distortion", false),
     cont ("distortion.classic_wet_trim", "Classic Distortion Wet Trim", "FX / Distortion", -60.0f, 24.0f, 0.0f, Unit::dB, kAuto),
+    cont ("flanger.classic_phase", "Classic Flanger Start Phase", "FX / Flanger", -1.0f, 360.0f, -1.0f, Unit::degrees, kAuto, 1),
 };
 
 constexpr size_t kCount = sizeof (kRaw) / sizeof (kRaw[0]);

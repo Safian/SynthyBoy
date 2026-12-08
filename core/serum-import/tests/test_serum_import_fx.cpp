@@ -285,7 +285,7 @@ TEST (serum_fx_flanger_and_utility_classic_modes_and_width)
     const auto rf0 = run (flangerDefaultBytes);
     CHECK_EQ (rf0.status, ImportStatus::ok);
     CHECK_EQ (slotPlain (rf0, 0, "flanger.classic_mode"), 1.0f);
-    CHECK_NEAR (slotPlain (rf0, 0, "flanger.phase_offset"), 32.0, 1e-4);
+    CHECK_NEAR (slotPlain (rf0, 0, "flanger.phase_offset"), 180.0, 1e-4);
 
     const auto flangerWideBytes = wrapFxRack ({
         fxModule ("FXFlanger", 7.0, {
@@ -422,4 +422,32 @@ TEST (serum_fx_distortion_uses_runtime_classic_mix_and_wet_trim)
     CHECK_NEAR (slotPlain (r, 0, "distortion.mix"), 0.0, 1.0e-4);
     CHECK_NEAR (slotPlain (r, 0, "distortion.level"), 0.0, 1.0e-4);
     CHECK_NEAR (slotPlain (r, 0, "distortion.classic_wet_trim"), 0.1, 0.02);
+}
+
+TEST (serum_fx_flanger_lfophasor_maps_to_classic_phase)
+{
+    const auto withPhasor = wrapFxRack ({
+        map ({
+            { "type", num (1.0) },
+            { "FXFlanger", map ({
+                { "lfophasor", num (0.709737) },
+                { "plainParams", map ({ { "kParamEnable", num (1.0) },
+                                        { "kParamDepth", num (53.07) },
+                                        { "kParamFeedback", num (59.21) },
+                                        { "kParamWet", num (77.63) } }) }
+            }) }
+        })
+    });
+    const auto r = run (withPhasor);
+    CHECK_EQ (r.status, ImportStatus::ok);
+    CHECK_NEAR (slotPlain (r, 0, "flanger.classic_phase"), 360.0 * 0.709737, 1.0e-3);
+    CHECK_NEAR (slotPlain (r, 0, "flanger.phase_offset"), 180.0, 1.0e-4);
+
+    // Omitting lfophasor leaves flanger.classic_phase at its inactive default (-1.0).
+    const auto omitted = wrapFxRack ({
+        fxModule ("FXFlanger", 1.0, { { "kParamEnable", num (1.0) } })
+    });
+    const auto r0 = run (omitted);
+    CHECK_EQ (r0.status, ImportStatus::ok);
+    CHECK_NEAR (slotPlain (r0, 0, "flanger.classic_phase"), -1.0, 1.0e-5);
 }

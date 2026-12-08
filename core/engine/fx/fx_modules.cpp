@@ -721,21 +721,26 @@ public:
     {
         mix = K ("flanger.mix"); feedback = K ("flanger.feedback"); rate = K ("flanger.rate"); sync = K ("flanger.sync"); division = K ("flanger.division");
         depth = K ("flanger.depth"); center = K ("flanger.center"); phase = K ("flanger.phase_offset"); classicMode = K ("flanger.classic_mode");
+        classicPhase = K ("flanger.classic_phase");
     }
     int moduleIndex() const noexcept override { return 6; }
     void prepare (double sr) override { fx.prepare (sr); }
-    void reset() noexcept override { fx.reset(); syncAlign.reset(); }
+    void reset() noexcept override { fx.reset(); syncAlign.reset(); lastPhase = -1.0f; }
     void configure (const FxFrame& f, const float* b, const float* d) noexcept override
     {
         Flanger::Params p;
         p.classicMode = classicMode >= 0 && choice (b, classicMode) != 0;
+        const float initial = (p.classicMode && classicPhase >= 0) ? b[classicPhase] : -1.0f;
+        if (initial >= 0.0f && initial != lastPhase)
+            fx.setPhase (initial / 360.0f);
+        lastPhase = initial;
         p.mix = p.classicMode ? clamp01 (pct (b, d, mix)) : wetMix (clamp01 (pct (b, d, mix)));
         p.feedback = pct (b, d, feedback);
         p.rate = lfoRate (b, d, rate, sync, division, f.bpm);
         syncAlign.apply (fx, b, sync, division, f.songBeats);
         p.depth = clamp01 (pct (b, d, depth));
         p.centerHz = V (b, d, center);
-        p.phaseOffset = p.classicMode ? std::clamp (V (b, d, phase), 0.0f, 100.0f) * 0.01f * 0.24f : V (b, d, phase) / 360.0f;
+        p.phaseOffset = V (b, d, phase) / 360.0f;
         fx.set (p);
     }
     void idleAdvance (int n) noexcept override { fx.idle (n); }
@@ -758,7 +763,8 @@ private:
     LfoSyncAlign syncAlign;
     MakeupCache<2> cache;
     makeup::BandGains gains {};
-    int mix, feedback, rate, sync, division, depth, center, phase, classicMode;
+    int mix, feedback, rate, sync, division, depth, center, phase, classicMode, classicPhase;
+    float lastPhase = -1.0f;
 };
 
 // ---------------------------------------------------------------------------------------------------------------------------------- phaser

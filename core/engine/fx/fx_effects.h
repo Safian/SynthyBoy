@@ -807,6 +807,7 @@ public:
     void reset() noexcept
     {
         for (auto& d : line) d.reset();
+        classicStarted = false;
         phase = 0.0f;
         mixDryRamp.reset();
         mixWetRamp.reset();
@@ -817,6 +818,7 @@ public:
     /** The LFO runs on while the module is skipped on silence (FxChain, tier low): the same per sample steps as process (). */
     void idle (int n) noexcept
     {
+        if (p.classicMode && !classicStarted) return;
         const float sr = static_cast<float> (sampleRate);
         const float inc = p.rate / sr;
         for (int s = 0; s < n; ++s)
@@ -858,8 +860,16 @@ public:
         float* io[2] = { l, r };
         for (int i = 0; i < n; ++i)
         {
-            phase += inc;
-            phase -= ffloor (phase);
+            if (classic && !classicStarted)
+            {
+                if (l[i] == 0.0f && r[i] == 0.0f) continue;
+                classicStarted = true;
+            }
+            if (!classic)
+            {
+                phase += inc;
+                phase -= ffloor (phase);
+            }
             const float fNow = rampFb ? fbRamp.at (t0, i, invP) : f;
             const float depthNow = rampDepth ? depthRamp.at (t0, i, invP) : depth;
             const float dcSpanNow = rampDc ? (dcRamp.at (t0, i, invP) - 0.0005f) : dcSpan;
@@ -872,15 +882,21 @@ public:
                                  : phase - halfOff + (c == 1 ? phaseOff : 0.0f);
                 const float x = ph + 0.75f;
                 const float tri = std::fabs (2.0f * (x - ffloor (x)) - 1.0f);
-                const float classicLfo = 0.5f * (1.0f + std::cos (kTwoPif * ph));
+                const float phFrac = ph - ffloor (ph);
+                const float classicLfo = 1.0f - std::fabs (2.0f * phFrac - 1.0f);
                 const float delay = classic
-                                    ? 0.000134f * std::exp (3.76f * depthNow * classicLfo) - 1.0f / sr
+                                    ? (0.000120f + 0.00350f * depthNow * classicLfo)
                                     : std::max (dcSpanNow * (depthNow * (2.0f * tri - 1.0f) + 1.0f) + 0.0005f, 1.0f / 20000.0f);
                 const float rdPeriod = std::clamp (delay * sr, 2.0f, maxPeriod);
                 const float rd = line[c].readCubic (rdPeriod);
                 const float in = io[c][i];
                 line[c].push (loopLimit (in + fNow * rd));
                 io[c][i] = dryNow * in + wetNow * rd;
+            }
+            if (classic)
+            {
+                phase += inc;
+                phase -= ffloor (phase);
             }
         }
     }
@@ -920,6 +936,7 @@ private:
     float phase = 0.0f;
     float mixKey = 0.0f, wetGain = 0.0f, dryGain = 1.0f; // sin and cos of the mix law for the mix they were made for (the exact bits)
     bool mixValid = false;
+    bool classicStarted = false;
     ControlRamp mixDryRamp, mixWetRamp, fbRamp, depthRamp, dcRamp;
 };
 

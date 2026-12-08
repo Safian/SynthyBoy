@@ -774,8 +774,6 @@ void Importer::fxEntry (int rack, int index, int node, const std::string& path)
         else if (type == kFxTypeFlanger)
         {
             put ("flanger.classic_mode", 1.0, nullptr);
-            if (find ("kParamWidth") < 0)
-                put ("flanger.phase_offset", 32.0, nullptr);
         }
         else if (type == kFxTypeUtility)
         {
@@ -897,13 +895,13 @@ void Importer::fxEntry (int rack, int index, int node, const std::string& path)
             });
             consume (v);
         }
-        else if ((type == kFxTypePhaser || type == kFxTypeChorus) && nm == "lfophasor" && isNumber (v))
+        else if ((type == kFxTypePhaser || type == kFxTypeChorus || type == kFxTypeFlanger) && nm == "lfophasor" && isNumber (v))
         {
             const double phase = num (v);
-            const bool chorus = type == kFxTypeChorus;
-            const char* key = chorus ? "chorus.classic_phase" : "phaser.start_phase";
+            const char* key = type == kFxTypeChorus ? "chorus.classic_phase" : (type == kFxTypeFlanger ? "flanger.classic_phase" : "phaser.start_phase");
             const double degrees = put (key, 360.0 * (phase - std::floor (phase)), nullptr);
-            entry (ItemKind::approximated, Reason::exact, area, p, valueText (v), key, fmt (degrees), chorus ? "chorus_sweep_phase" : "phaser_sweep_phase");
+            const char* detail = type == kFxTypeChorus ? "chorus_sweep_phase" : (type == kFxTypeFlanger ? "flanger_sweep_phase" : "phaser_sweep_phase");
+            entry (ItemKind::approximated, Reason::exact, area, p, valueText (v), key, fmt (degrees), detail);
             consume (v);
         }
         else if (nm == "lfophasor" || nm == "lfo") acctRest (v, ItemKind::ignored, Reason::exact, area, p, "", "", "effect_lfo_runtime_state");
