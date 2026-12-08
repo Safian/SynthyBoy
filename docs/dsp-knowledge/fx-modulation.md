@@ -67,7 +67,7 @@ In tier low the FX budget (35 percent of a block) admits only one of two 20 perc
 
 ## Lead rack 1 level change
 
-Enabling any rack 1 module of the Lead changes the source output by a module dependent constant (Utility passthrough -0.86 dB, Delay -0.90, H12 filter -0.10, Utility LevelOut 1.0 +0.38), independent of each source, of the bus destination, of the master volume and of the polyphony (m-336); it is not a send of one source, and the cause is not yet found.
+The Lead sends 11.4 percent of filter 1 into bus 1 (`ModSlot27`, macro to the send), so its rack 1 modules change the output level ([m-336](../measurements/README.md#m-336), [m-347](../measurements/README.md#m-347)): a send into an empty rack returns the dry copy (+6.02 dB at 100 percent, source and ours identical), and a Utility with HPF 20 Hz removes the strong content of the source voice below about 25 Hz (-3.19 dB), which the imported Utility reproduces once its filters stay in the path at the knob ends. Our Lead voice carries about 2 dB less content below 25 Hz than the source voice (voice path, not the FX rack).
 
 ## Imported Hall level, shelves, decay and size law
 
