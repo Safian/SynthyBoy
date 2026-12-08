@@ -2351,4 +2351,126 @@ TEST (voice_t044_voice_footprint_and_lazy_allocations)
     CHECK (!v.hasFilterExtra (0));
 }
 
+TEST (voice_classic_env1_lfo_delay_hold_and_prefader_crossmod)
+{
+    auto setup = [] (bool classic)
+    {
+        auto e = make();
+        set (*e, "master.volume", 0.0f);
+        set (*e, "master.velocity_track", 0.0f);
+        set (*e, "osc1.on", 1.0f);
+        set (*e, "osc1.level", 100.0f);
+        set (*e, "osc1.wavetable", static_cast<float> (kWavetableSub));
+        set (*e, "osc1.frame", 0.0f);
+        set (*e, "osc1.destination", 3.0f);
+        set (*e, "osc1.env1", 1.0f);
+        set (*e, "matrix.classic_transfer", classic ? 1.0f : 0.0f);
+        return e;
+    };
+    auto rmsWindow = [] (const std::vector<float>& buf, int start, int end)
+    {
+        double sq = 0.0;
+        for (int i = start; i < end; ++i)
+            sq += static_cast<double> (buf[static_cast<size_t> (i)]) * buf[static_cast<size_t> (i)];
+        return std::sqrt (sq / static_cast<double> (end - start));
+    };
+
+    // 1. Env1 classic curve=0 (Serum 50) is linear amplitude and sustain=50 is 0.25 (-12.04 dB), whereas native stays squared.
+    {
+        auto eClassic = setup (true);
+        auto eNative = setup (false);
+        for (IEngine* e : { eClassic.get(), eNative.get() })
+        {
+            set (*e, "env1.attack", 100.0f);
+            set (*e, "env1.attack_curve", 0.0f);
+            set (*e, "env1.hold", 10.0f);
+            set (*e, "env1.decay", 100.0f);
+            set (*e, "env1.sustain", 50.0f);
+            set (*e, "env1.release", 50.0f);
+        }
+        const auto outC = sbtest::render (*eClassic, { sbtest::noteOn (0, 60) }, 19200, 256);
+        const auto outN = sbtest::render (*eNative, { sbtest::noteOn (0, 60) }, 19200, 256);
+        // Peak inside 10 ms hold plateau (4800..5280 at 48 kHz) and steady sustain (15000..19000).
+        const double pkC = rmsWindow (outC.left, 4850, 5250);
+        const double midAtkC = rmsWindow (outC.left, 2200, 2600); // ~50% attack -> ~0.50 linear amplitude
+        const double midAtkN = rmsWindow (outN.left, 2200, 2600); // ~50% attack -> ~0.25 squared amplitude
+        const double susC = rmsWindow (outC.left, 15000, 19000);
+        const double susN = rmsWindow (outN.left, 15000, 19000);
+        CHECK_NEAR (midAtkC / pkC, 0.50, 0.05);
+        CHECK_NEAR (midAtkN / pkC, 0.25, 0.05);
+        CHECK_NEAR (susC / pkC, 0.25, 0.02);
+        CHECK_NEAR (susN / pkC, 0.25, 0.02);
+    }
+
+    // 2. Classic custom LFO pre-delay holds point[0].y across zero-width vertical jump [(0,0), (0,1), (1,0)].
+    {
+        auto e = setup (true);
+        set (*e, "env1.attack", 0.0f);
+        set (*e, "osc1.level", 0.0f);
+        set (*e, "lfo1.shape", static_cast<float> (kLfoShapeCustom));
+        set (*e, "lfo1.smooth", 0.0f);
+        set (*e, "lfo1.sync", 0.0f);
+        set (*e, "lfo1.rate", 2.0f);
+        set (*e, "lfo1.sync_type", 2.0f);
+        set (*e, "lfo1.delay", 100.0f);
+        set (*e, "lfo1.fade_in", 0.0f);
+        set (*e, "lfo1.direction", 0.0f);
+        set (*e, "mod01.source", srcChoice ("lfo1"));
+        set (*e, "mod01.destination", dstChoice ("osc1.level"));
+        set (*e, "mod01.amount", 100.0f);
+        StateContent content;
+        ContentLfoShape sh;
+        sh.lfo = 1;
+        sh.name = "step0";
+        sh.points = { { 0.0f, 0.0f, 0.0f }, { 0.0f, 1.0f, 0.0f }, { 1.0f, 0.0f, 0.0f } };
+        content.lfoShapes.push_back (sh);
+        e->setContent (content);
+        const auto out = sbtest::render (*e, { sbtest::noteOn (0, 60) }, 12000, 256);
+        const double preRms = rmsWindow (out.left, 0, 3500);
+        const double postRms = rmsWindow (out.left, 5000, 8000);
+        std::printf ("    [delay_hold] preRms=%.6g postRms=%.6g\n", preRms, postRms);
+        CHECK (preRms < 1e-6);
+        CHECK (postRms > 0.2);
+    }
+
+    // 3. Classic pre-fader cross-modulation feeds muted enabled Osc1/Sub into Osc2 warp while silent at mixer.
+    {
+        auto renderPd = [&] (bool classic, bool osc1On, bool muteSub, bool enableWarp)
+        {
+            auto e = make();
+            set (*e, "master.volume", 0.0f);
+            set (*e, "master.velocity_track", 0.0f);
+            set (*e, "matrix.classic_transfer", classic ? 1.0f : 0.0f);
+            set (*e, "osc2.on", 1.0f);
+            set (*e, "osc2.level", 100.0f);
+            set (*e, "osc2.wavetable", static_cast<float> (kWavetableSub));
+            set (*e, "osc2.frame", 0.0f);
+            set (*e, "osc2.destination", 3.0f);
+            set (*e, "osc2.warp.type", static_cast<float> (enableWarp ? synth::kWarpFmA : 0));
+            set (*e, "osc2.warp.amount", enableWarp ? 80.0f : 0.0f);
+            set (*e, "osc1.on", osc1On ? 1.0f : 0.0f);
+            set (*e, "osc1.level", muteSub ? 0.0f : 100.0f);
+            set (*e, "osc1.wavetable", static_cast<float> (kWavetableSub));
+            set (*e, "osc1.frame", 0.0f);
+            set (*e, "osc1.transpose", 12.0f);
+            set (*e, "osc1.destination", 3.0f);
+            return sbtest::render (*e, { sbtest::noteOn (0, 60) }, 8192, 256);
+        };
+        const auto dryC = renderPd (true, false, true, true);
+        const auto dryN = renderPd (false, false, true, true);
+        const auto modC = renderPd (true, true, true, true);
+        const auto natMuted = renderPd (false, true, true, true);
+        double diffClassic = 0.0, diffNative = 0.0;
+        for (size_t i = 2048; i < modC.left.size(); ++i)
+        {
+            const double dc = modC.left[i] - dryC.left[i];
+            const double dn = natMuted.left[i] - dryN.left[i];
+            diffClassic += dc * dc;
+            diffNative += dn * dn;
+        }
+        CHECK (diffClassic > 1.0);
+        CHECK (diffNative < 1e-6);
+    }
+}
+
 

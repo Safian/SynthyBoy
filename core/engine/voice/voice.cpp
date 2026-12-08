@@ -415,7 +415,10 @@ void Voice::start (const NoteStart& n, float lastOutL, float lastOutR) noexcept
             anyDeclick = true;
     declickPos = anyDeclick ? 64 : 0;
     for (int o = 0; o < 4; ++o)
+    {
+        oscOutScalePrev[o] = oscOutScale[o] = 1.0f;
         std::fill (std::begin (oscMono[o]), std::end (oscMono[o]), 0.0f);
+    }
     for (auto& mono : extMono)
         std::fill (std::begin (mono), std::end (mono), 0.0f);
     filt[0].reset();
@@ -623,6 +626,7 @@ float Voice::lfoValue (int l, const TickGlobals& g, float& valueRight, int steps
             return lfoShapeAt (shape, u, wrap, swing, dir, custom, src, *g.shapeScratch, noteSerial + static_cast<uint32_t> (l));
         return evalLfoShapeFallback (shape, u, wrap, swing, dir, custom, src, noteSerial + static_cast<uint32_t> (l));
     };
+    const bool holdPoint0 = g.base[pidx->classicMatrixTransfer] >= 0.5f && custom != nullptr && dir == 0;
     const bool wrap = syncType <= 1;
     const bool smoothStep = smooth && st.half >= 0.0002f;
     const float coef = steps == 1 || steps == 4 ? st.coef[ki] : (smoothStep ? 1.0f - std::exp2 (-dt / st.half) : 0.0f);
@@ -631,7 +635,12 @@ float Voice::lfoValue (int l, const TickGlobals& g, float& valueRight, int steps
         const float s = shapeAt (pos + sign * stereo, wrap);
         float out = s;
         if (fadeAmount < 1.0f)
-            out = lerp (shapeAt (pos0 + sign * stereo, wrap), s, fadeAmount);
+        {
+            const float u0Raw = pos0 + sign * stereo;
+            const float u0Phase = lfoShapePhase (wrap ? u0Raw - ffloor (u0Raw) : clamp01 (u0Raw), swing, dir);
+            const float s0 = (holdPoint0 && u0Phase <= 0.0f) ? evaluateCustomStartY (*custom, src) : shapeAt (u0Raw, wrap);
+            out = lerp (s0, s, fadeAmount);
+        }
         float v = 2.0f * out - 1.0f;
         if (smooth)
         {
@@ -723,13 +732,19 @@ float Voice::lfoValueReference (int l, const TickGlobals& g, float& valueRight, 
             return lfoShapeAt (shape, u, wrap, swing, dir, custom, src, *g.shapeScratch, noteSerial + static_cast<uint32_t> (l));
         return evalLfoShapeFallback (shape, u, wrap, swing, dir, custom, src, noteSerial + static_cast<uint32_t> (l));
     };
+    const bool holdPoint0 = g.base[pidx->classicMatrixTransfer] >= 0.5f && custom != nullptr && dir == 0;
     const bool wrap = syncType <= 1;
     auto lane = [&] (float sign, float& smoothed) -> float
     {
         const float s = shapeAt (pos + sign * stereo, wrap);
         float out = s;
         if (fadeAmount < 1.0f)
-            out = lerp (shapeAt (pos0 + sign * stereo, wrap), s, fadeAmount);
+        {
+            const float u0Raw = pos0 + sign * stereo;
+            const float u0Phase = lfoShapePhase (wrap ? u0Raw - ffloor (u0Raw) : clamp01 (u0Raw), swing, dir);
+            const float s0 = (holdPoint0 && u0Phase <= 0.0f) ? evaluateCustomStartY (*custom, src) : shapeAt (u0Raw, wrap);
+            out = lerp (s0, s, fadeAmount);
+        }
         float v = 2.0f * out - 1.0f;
         if (smooth)
         {
@@ -954,6 +969,8 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
             s.release = P (ei.release) * 0.001f;
         }
         s.sustain = clamp01 (P (ei.sustain) * 0.01f);
+        if (e == 0 && g.base[pi.classicMatrixTransfer] >= 0.5f)
+            s.sustain *= s.sustain;
         s.attackCurve = -P (ei.attackCurve);
         s.decayCurve = P (ei.decayCurve);
         s.releaseCurve = P (ei.releaseCurve);
@@ -1070,14 +1087,15 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
                     continue;
             }
         }
+        const bool linearAmpEnv = (e == 0 && g.base[pi.classicMatrixTransfer] >= 0.5f);
         if (fresh && e == 0)
         {
             const float v0 = env[0].advance (s, 0.0); // the level at the note's first sample
-            envStart = v0 * v0;
+            envStart = linearAmpEnv ? v0 : v0 * v0;
         }
         const double stepDt = decimated ? 4.0 * dt : dt;
         const float v = env[e].advance (s, stepDt);
-        envOut[e] = v * v;
+        envOut[e] = linearAmpEnv ? v : v * v;
     }
     if (!envFromCache)
     {
@@ -1410,6 +1428,36 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
     }
     linearFilterBlend = g.base[pi.filterLinearBlend] >= 0.5f;
     const bool classicWarpTransfer = g.base[pi.classicWarpTransfer] >= 0.5f;
+    bool oscCrossPreFader[4] = {};
+    if (g.base[pi.classicMatrixTransfer] >= 0.5f)
+    {
+        for (int srcOsc = 0; srcOsc < 4; ++srcOsc)
+        {
+            const OscIdx& soi = pi.osc[srcOsc];
+            if (P (soi.on) < 0.5f)
+                continue;
+            const int w[2] = { soi.warpType >= 0 ? static_cast<int> (P (soi.warpType) + 0.5f) : 0,
+                               soi.warp2Type >= 0 ? static_cast<int> (P (soi.warp2Type) + 0.5f) : 0 };
+            for (int k = 0; k < 2; ++k)
+            {
+                const int cs = warpCrossSource (w[k]);
+                if (cs == 0 || cs == 1)
+                {
+                    int c = 0;
+                    for (int j = 0; j < 4; ++j)
+                        if (j != srcOsc && c++ == cs)
+                        {
+                            oscCrossPreFader[j] = true;
+                            break;
+                        }
+                }
+                else if (cs == 3)
+                {
+                    oscCrossPreFader[srcOsc == 3 ? 2 : 3] = true;
+                }
+            }
+        }
+    }
     // a content set that replaced the one a sample-type player reads stops that player
     for (int o = 0; o < 4; ++o)
     {
@@ -1488,7 +1536,7 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
             op.ok = !g.referenceControl;
             op.epoch = g.baseEpoch;
         }
-        oscDest[o] = op.dest;
+        oscDest[o] = static_cast<int8_t> (op.dest);
         oscBlend[o] = op.blend;
         oscBlendCos[o] = op.blendCos;
         oscBlendSin[o] = op.blendSin;
@@ -1674,6 +1722,18 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
                     t.remap = cs->remap[o][slot].data();
             }
         }
+        oscOutScalePrev[o] = oscOutScale[o];
+        if (oscCrossPreFader[o])
+        {
+            oscOutScale[o] = t.level;
+            t.level = 1.0f;
+        }
+        else
+        {
+            oscOutScale[o] = 1.0f;
+        }
+        if (fresh)
+            oscOutScalePrev[o] = oscOutScale[o];
         const bool wtRuns = type == kOscTypeWavetable || isSub || fadingFromWt;
         if (wtRuns)
         {
@@ -1816,7 +1876,7 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
     if (wakingFromZero)
         noiseGainPrev = noiseGain;
     // ---- filters
-    routing = static_cast<int> (g.base[pi.filterRouting] + 0.5f);
+    routing = static_cast<int8_t> (g.base[pi.filterRouting] + 0.5f);
     for (int f = 0; f < 2; ++f)
     {
         if (voiceZeroOutput)
@@ -1828,7 +1888,7 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
         const FilterIdx& fi = pi.filter[f];
         filtOn[f] = P (fi.on) >= 0.5f;
         filtEnv1[f] = P (fi.env1) >= 0.5f;
-        filtDest[f] = static_cast<int> (P (fi.destination) + 0.5f);
+        filtDest[f] = static_cast<int8_t> (P (fi.destination) + 0.5f);
         filtSend[f][0] = fi.bus1Send >= 0 ? std::max (0.0f, P (fi.bus1Send) * 0.01f) : 0.0f;
         filtSend[f][1] = fi.bus2Send >= 0 ? std::max (0.0f, P (fi.bus2Send) * 0.01f) : 0.0f;
         const float initialDrive = pBase[fi.sourceDrive];
@@ -2223,6 +2283,17 @@ void Voice::render (const MixOut& out, int n, int t0) noexcept
         }
         simd::halfSum (oscMono[o] + t0, oscL[o], oscR[o], n);
         srcLevel[o] = oscMono[o][t0 + n - 1];
+        if (oscOutScale[o] != 1.0f || oscOutScalePrev[o] != 1.0f)
+        {
+            const bool nPow2 = (n & (n - 1)) == 0;
+            const float invN = 1.0f / static_cast<float> (n);
+            for (int k = 0; k < n; ++k)
+            {
+                const float gScale = lerp (oscOutScalePrev[o], oscOutScale[o], nPow2 ? static_cast<float> (k + 1) * invN : static_cast<float> (k + 1) / static_cast<float> (n));
+                oscL[o][k] *= gScale;
+                oscR[o][k] *= gScale;
+            }
+        }
         if (oscWarpOnly[o])
             continue;   // Key Warp: out of its key range the oscillator only warps the others (its signal is in oscMono), it is not routed and not in the mixer strips
         if (out.srcSq != nullptr)
@@ -2481,7 +2552,7 @@ void Voice::render (const MixOut& out, int n, int t0) noexcept
         mixLane (mr, tE_R[tg], tN_R[tg]);
         if (hasDeclick)
         {
-            const int dcN = std::min (n, declickPos);
+            const int dcN = std::min (n, static_cast<int> (declickPos));
             for (int k = 0; k < dcN; ++k)
             {
                 const float w = static_cast<float> (declickPos - k) * (1.0f / 64.0f);
@@ -2507,7 +2578,7 @@ void Voice::render (const MixOut& out, int n, int t0) noexcept
             simd::addTo (out.r[tg], mr, n);
         }
     }
-    declickPos = std::max (0, declickPos - n);
+    declickPos = static_cast<int16_t> (std::max (0, static_cast<int> (declickPos) - n));
     outL = lastL;
     outR = lastR;
     lastLevel = std::max (std::fabs (lastL), std::fabs (lastR));

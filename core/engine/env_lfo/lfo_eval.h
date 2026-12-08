@@ -65,6 +65,26 @@ inline float lfoEnvelopeHoldPosition (float position, int syncType, const Compil
     return syncType == 2 && position >= 1.0f && custom != nullptr ? custom->envelopeEndPhase : position;
 }
 
+/** First point's y value of a compiled custom shape (before any vertical dx == 0 jump at u = 0). */
+inline float evaluateCustomStartY (const CompiledShape& cs, const float* src) noexcept
+{
+    if (!cs.anyMod || src == nullptr)
+        return cs.fixed.numPoints > 0 ? clamp01 (cs.fixed.points[0].y) : 0.0f;
+    if (cs.num <= 0)
+        return 0.0f;
+    static constexpr uint64_t kBipolarLfoMask = 0x60007ff80ull;
+    const CompiledPoint& p = cs.points[0];
+    float y = p.point.y;
+    if (p.y.source != 0)
+    {
+        const int idx = std::clamp (p.y.source, 0, kNumSourceIds - 1);
+        const float raw = src[idx];
+        const bool bipolar = ((kBipolarLfoMask >> idx) & 1ull) != 0ull;
+        y += p.y.amount * (bipolar ? 2.0f * raw - 1.0f : raw);
+    }
+    return clamp01 (y);
+}
+
 /** The shape of an LFO at the position u (0 .. 1 after the wrap) as lane value 0 .. 1: swing, direction (0 forward, 1 backward, 2 ping-pong), then the built-in shape or
     the custom one. `wrap` wraps u into the cycle (the free types), otherwise it is clamped to 0 .. 1 (the envelope types). */
 inline float lfoShapeAt (int shape, float u, bool wrap, float swing, int dir, const CompiledShape* custom, const float* src, shapes::ShapeData& scratch, uint32_t seed) noexcept

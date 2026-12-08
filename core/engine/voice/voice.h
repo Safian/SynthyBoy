@@ -323,7 +323,7 @@ private:
     const uint16_t* oscFieldMask = nullptr; // oscFieldMasks (), looked up once in prepare ()
     double sr = 48000.0;
     uint32_t sequence = 1;
-    int keyNum = 60, chan = 0, played = 60;
+    int16_t keyNum = 60, chan = 0, played = 60;
     float tunedKey = 60.0f, tuneTrack = 60.0f;
     float killElapsed = 0.0f;
     bool active = false, released = false, killFading = false;
@@ -345,7 +345,7 @@ private:
     float tuneCoefDt = 0.0f, tuneCoef = 0.0f; // 1 - exp (-period / 20 ms) for the period tuneCoefDt
     Rng rng;
     float randomPerNote = 0.0f, rand2 = 0.0f, randDiscrete = 0.0f;
-    int altParity = 0;
+    int16_t altParity = 0;
     int index = 0;
 
     Envelope env[6];
@@ -396,6 +396,7 @@ private:
     float pitchTap[4] = {};   // pitch of oscillators 1 .. 4 (0..3) of the last period (Ratio SRC)
     bool pitchTapOn[4] = {};
     OscTick oscTick[4];
+    float oscOutScale[4] = { 1.0f, 1.0f, 1.0f, 1.0f }, oscOutScalePrev[4] = { 1.0f, 1.0f, 1.0f, 1.0f };
     float oscMono[4][kControlPeriod] = {};
     float extMono[3][kControlPeriod] = {};   // Noise, Filter 1, Filter 2 of the last chunk: the modulators of the warps from those sources
     float noiseState[2][kNoiseStateSize] = {}; // left and right generator
@@ -412,39 +413,39 @@ private:
     float noiseGain = 0.0f, noiseGainPrev = 0.0f, noisePan = 0.0f, noiseStereo = 0.0f;
     uint32_t noisePanKey = 0xFFFFFFFFu;
     float noisePanL = 0.70710678f, noisePanR = 0.70710678f;
-    int noiseColour = 0;
+    int16_t noiseColour = 0;
     struct Chan { float level = 0, levelPrev = 0, gl = 0, gr = 0, glPrev = 0, grPrev = 0; int dest = 3; bool env1 = true, on = false; };
     Chan noiseCh;
-    int oscDest[4] = { 0, 0, 0, 0 };
     float oscBlend[4] = {}, oscBlendCos[4] = { 1.0f, 1.0f, 1.0f, 1.0f }, oscBlendSin[4] = {}, oscSend[4][2] = {};
     float noiseBlend = 0.0f, noiseBlendCos = 1.0f, noiseBlendSin = 0.0f, noiseSend[2] = {}, filtSend[2][2] = {};
     uint32_t noiseBlendKey = 0u;
+    int8_t oscDest[4] = { 0, 0, 0, 0 };
+    int8_t filtDest[2] = { 0, 0 };
+    int8_t routing = 0;
+    bool linearFilterBlend = false;
     bool oscEnv1[4] = { true, true, true, true };
     bool oscOn[4] = { true, false, false, false };
-    uint32_t missingBits = 0;   // bits 0..2 = osc 1..3 missing sample/inst, bit 8 = osc 4 missing sample/inst
     bool oscWarpOnly[4] = {};   // out of its key range with Key Warp on: the oscillator runs (its signal warps the others) but is not heard
-    FilterUnit filt[2];
-    FilterSettings filtSet[2];
     bool filtOn[2] = { true, false };
     bool filtStale[2] = { false, false };
     bool filtEnv1[2] = { true, true };
-    int filtDest[2] = { 0, 0 };
+    uint32_t missingBits = 0;   // bits 0..2 = osc 1..3 missing sample/inst, bit 8 = osc 4 missing sample/inst
+    FilterUnit filt[2];
+    FilterSettings filtSet[2];
     float filtLevel[2] = { 1.0f, 1.0f }, filtLevelPrev[2] = { 1.0f, 1.0f };
     struct FilterDryMix { float amount = 0.0f, scale = 0.0f, knee = 0.0f; };
     FilterDryMix filtDry[2], filtDryPrev[2];
     FilterSetupMemo filtMemo[2];        // the exp2 results of fillFilterSettings () of each filter (the reference calls them every period)
     uint32_t lvlKey[2] = { 0, 0 };      // the bit pattern of filterN.level (dB) that lvlGain belongs to: dbToGain (+0) = 1
     float lvlGain[2] = { 1.0f, 1.0f };
-    int routing = 0;
-    bool linearFilterBlend = false;
     float envStart = 0.0f;
     float ampPrev = 0.0f, ampCur = 0.0f, velGain = 1.0f, velGainPrev = 1.0f;
     float srcLevel[7] = {};
-    int vcStep = 0;
+    int16_t vcStep = 0;
     float outL = 0.0f, outR = 0.0f, lastLevel = 0.0f;
     float lastBusL[4] = {}, lastBusR[4] = {};
     float declickL[4] = {}, declickR[4] = {};
-    int declickPos = 0;
+    int16_t declickPos = 0;
     bool fresh = true;
     bool voiceZeroOutput = false;
     float glideStart = 0.0f;

@@ -311,11 +311,11 @@ double interp (const double* xs, const double* ys, int n, double v) noexcept
 
 double envCurveOurs (bool attack, bool modulation, double v) noexcept
 {
-    // the curve value of our envelope that gives the same shape as the Serum curve knob v; amplitude = the dB envelope of envelope 1 (crafted presets, env time constants), modulation = the
-    // centroid trajectory of a filter swept by envelope 2 (tools/ref-compare/experiment.py); Serum 50 is not our 0 in the amplitude path, it is in the modulation path
+    // the curve value of our envelope that gives the same shape as the Serum curve knob v; amplitude = linear amplitude shaping of envelope 1 (-5 * ln(v / (100 - v)) matching linear pow(x, p)
+    // in Voice::envSettings + Voice::tick with sustain^2), modulation = the centroid trajectory of a filter swept by envelope 2
     static const double kV[] = { 0, 10, 30, 50, 66.6, 80, 95, 100 };
-    static const double kAmpAttack[] = { -7.0, -5.0, -1.5, 2.5, 7.8, 12.0, 14.0, 14.5 };
-    static const double kAmpDecay[] = { 13.0, 12.0, 8.5, 2.5, -1.0, -3.0, -8.0, -9.5 };
+    static const double kAmpAttack[] = { -35.0, -11.0, -4.2, 0.0, 3.45, 6.65, 14.7, 35.0 };
+    static const double kAmpDecay[] = { 35.0, 11.0, 4.2, 0.0, -3.45, -6.65, -14.7, -35.0 };
     static const double kModAttack[] = { -11.0, -9.0, -4.5, 0.5, 4.0, 8.0, 12.0, 13.0 };
     static const double kModDecay[] = { 12.0, 9.0, 5.0, 0.0, -3.5, -9.5, -15.0, -17.0 };
     const double* k = attack ? (modulation ? kModAttack : kAmpAttack) : (modulation ? kModDecay : kAmpDecay);

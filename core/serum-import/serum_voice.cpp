@@ -1397,7 +1397,33 @@ void Importer::lfo (int i)
         {
             numeric ("kParamPhase", "phase", 1.0, std::nan (""), "");
             numeric ("kParamRise", "fade_in", 1000.0, std::nan (""), "");
-            numeric ("kParamDelay", "delay", 1000.0, std::nan (""), "");
+            const int delayNode = field ("kParamDelay");
+            if (delayNode >= 0)
+            {
+                if (tempo)
+                {
+                    // Measured BeatSync delay step thresholds on Serum 2.1.5 at 120 BPM (4 beats = 2000 ms/bar):
+                    // 1/512, 1/256, 1/128, 1/64, 1/32, 1/16, 1/8, 1/4, 1/2, 1/1 bars.
+                    static constexpr double kBounds[] = { 0.25, 0.50, 0.82, 1.07, 1.33, 1.62, 1.90, 2.30, 2.75 };
+                    static constexpr double kBars[] = {
+                        1.0 / 512.0, 1.0 / 256.0, 1.0 / 128.0, 1.0 / 64.0, 1.0 / 32.0,
+                        1.0 / 16.0, 1.0 / 8.0, 1.0 / 4.0, 1.0 / 2.0, 1.0
+                    };
+                    const double raw = num (delayNode);
+                    size_t idx = 0;
+                    while (idx < 9 && raw >= kBounds[idx])
+                        ++idx;
+                    bool cl = false;
+                    const double st = setKey ("delay", kBars[idx] * 2000.0, &cl);
+                    entry (ItemKind::approximated, cl ? Reason::clamped : Reason::tierNote, area, base + "kParamDelay", valueText (delayNode), prefix + ".delay", fmt (st),
+                           "lfo_delay_sync_flattened");
+                    consume (delayNode);
+                }
+                else
+                {
+                    numeric ("kParamDelay", "delay", 1000.0, std::nan (""), "");
+                }
+            }
             numeric ("kParamMono", "mono", 1.0, std::nan (""), "");
             const int dr = field ("kParamDirection");
             if (dr >= 0) { setKey ("direction", std::min (2.0, std::max (0.0, num (dr)))); entry (ItemKind::approximated, Reason::enumRemapped, area, base + "kParamDirection", valueText (dr), prefix + ".direction", "", "direction_index_assumed"); consume (dr); }

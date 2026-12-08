@@ -334,9 +334,9 @@ TEST (serum_filter_envelope_lfo_macro_values)
     CHECK_NEAR (norm (r, "env1.decay"), 1500.0, 1e-2);
     CHECK_NEAR (norm (r, "env1.sustain"), 50.0, 1e-3);
     CHECK_NEAR (norm (r, "env1.release"), 2000.0, 1e-2);
-    CHECK_NEAR (norm (r, "env1.attack_curve"), 2.5, 1e-3);   // curve 50: the measured envelope shape (Serum 50 is not our 0)
-    CHECK_NEAR (norm (r, "env1.decay_curve"), -1.0, 0.02);
-    CHECK_NEAR (norm (r, "env1.release_curve"), 5.5, 1e-3);
+    CHECK_NEAR (norm (r, "env1.attack_curve"), 0.0, 1e-3);   // curve 50 is linear in amplitude when classic_matrix_transfer is set
+    CHECK_NEAR (norm (r, "env1.decay_curve"), -3.45, 0.02);
+    CHECK_NEAR (norm (r, "env1.release_curve"), 2.1, 1e-3);
     CHECK_NEAR (norm (r, "macro.3"), 42.0, 1e-3);
     CHECK_EQ (r.macroNames[2], std::string ("CUTOFF"));
     // LFO 1: a drawn shape, Hz mode, free running
@@ -1955,8 +1955,8 @@ TEST (serum_absent_parameters_take_the_serum_defaults_and_the_gain_staging_is_th
     CHECK_NEAR (norm (r, "env2.attack"), 0.5, 1e-3);
     CHECK_NEAR (norm (r, "env1.release"), 15.0, 1e-3);
     CHECK_NEAR (norm (r, "env2.decay"), 1000.0, 1e-3);
-    // envelope 1 is the amplitude envelope (curves measured on its dB envelope), envelopes 2 .. 4 modulate (curves measured on a filter they sweep): different tables, Serum 50 is not our 0 in the first
-    CHECK_NEAR (norm (r, "env1.attack_curve"), 2.5, 1e-3);
+    // envelope 1 is the linear amplitude envelope (sustain^2 applied in Voice), envelopes 2 .. 4 modulate (curves measured on a filter they sweep)
+    CHECK_NEAR (norm (r, "env1.attack_curve"), 0.0, 1e-3);
     CHECK_NEAR (norm (r, "env2.attack_curve"), 0.5, 1e-3);
     CHECK_NEAR (norm (r, "env2.decay_curve"), -3.5, 1e-3);
     CHECK_NEAR (norm (r, "env2.release_curve"), -3.5, 1e-3);
@@ -2240,3 +2240,49 @@ TEST (serum_sub_render_applies_the_measured_gain_relative_to_legacy_frames)
         CHECK_NEAR (diffDb, c.gainDb, 0.1);
     }
 }
+
+TEST (serum_env1_curve_and_lfo_beatsync_delay)
+{
+    struct CurveCase { double serum; double ampAtk; double ampDec; double modAtk; };
+    const CurveCase curves[] = {
+        { 0.0, -20.0, 20.0, -11.0 },
+        { 30.0, -4.2, 4.2, -4.5 },
+        { 50.0, 0.0, 0.0, 0.5 },
+        { 66.6, 3.45, -3.45, 4.0 },
+        { 80.0, 6.65, -6.65, 8.0 },
+        { 100.0, 20.0, -20.0, 13.0 }
+    };
+    for (const auto& c : curves)
+    {
+        Preset p;
+        p.set ("Env0", map ({ { "plainParams", plain ({ { "kParamCurve1", c.serum }, { "kParamCurve2", c.serum } }) } }));
+        p.set ("Env1", map ({ { "plainParams", plain ({ { "kParamCurve1", c.serum } }) } }));
+        const SerumImportResult r = run (p.file());
+        CHECK_EQ (r.status, ImportStatus::ok);
+        CHECK_NEAR (norm (r, "env1.attack_curve"), c.ampAtk, 1e-3);
+        CHECK_NEAR (norm (r, "env1.decay_curve"), c.ampDec, 1e-3);
+        CHECK_NEAR (norm (r, "env2.attack_curve"), c.modAtk, 1e-3);
+    }
+
+    struct DelayCase { double raw; double ms; };
+    const DelayCase delays[] = {
+        { 0.15, 2000.0 / 512.0 },
+        { 0.40, 2000.0 / 256.0 },
+        { 0.90, 2000.0 / 64.0 },
+        { 1.10526, 2000.0 / 32.0 },
+        { 1.40, 2000.0 / 16.0 },
+        { 1.85, 2000.0 / 8.0 },
+        { 2.20, 2000.0 / 4.0 },
+        { 2.50, 2000.0 / 2.0 },
+        { 3.00, 2000.0 }
+    };
+    for (const auto& d : delays)
+    {
+        Preset p;
+        p.set ("LFO0", map ({ { "plainParams", map (withText ({ { "kParamBeatSync", 1 }, { "kParamDelay", d.raw } }, { { "kParamMode", "Trigger" } })) } }));
+        const SerumImportResult r = run (p.file());
+        CHECK_EQ (r.status, ImportStatus::ok);
+        CHECK_NEAR (norm (r, "lfo1.delay"), d.ms, 1e-3);
+    }
+}
+

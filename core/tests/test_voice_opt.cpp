@@ -92,7 +92,19 @@ struct VoiceOptTest
             if (a.oscOn[o] != b.oscOn[o] || a.oscWarpOnly[o] != b.oscWarpOnly[o] || (a.oscOn[o] && !same (&a.oscTick[o], &b.oscTick[o], sizeof (OscTick)))) return 17;
         if (!same (a.pitchTap, b.pitchTap, sizeof a.pitchTap) || !same (a.pitchTapOn, b.pitchTapOn, sizeof a.pitchTapOn)) return 19;
         for (int f = 0; f < 2; ++f)
-            if (a.filtOn[f] != b.filtOn[f] || (a.filtOn[f] && !same (&a.filtSet[f], &b.filtSet[f], sizeof (FilterSettings)))) return 20;
+        {
+            if (a.filtOn[f] != b.filtOn[f])
+                return 20;
+            if (a.filtOn[f])
+            {
+                const FilterSettings& x = a.filtSet[f];
+                const FilterSettings& y = b.filtSet[f];
+                if (x.model != y.model || x.style != y.style || !same (&x.cutoffHz, &y.cutoffHz, 36)
+                    || x.clean != y.clean || x.classicImported != y.classicImported || x.noSmoothing != y.noSmoothing || x.fast != y.fast || x.scalarOnly != y.scalarOnly
+                    || !same (&x.cutoffHzR, &y.cutoffHzR, 36))
+                    return 20;
+            }
+        }
         if (!same (a.filtLevel, b.filtLevel, sizeof a.filtLevel) || !same (a.filtLevelPrev, b.filtLevelPrev, sizeof a.filtLevelPrev)) return 21;
         if (!same (&a.ampCur, &b.ampCur, 4) || !same (&a.ampPrev, &b.ampPrev, 4) || !same (&a.velGain, &b.velGain, 4)) return 22;
         if (!same (&a.noiseGain, &b.noiseGain, 4) || a.noiseCh.on != b.noiseCh.on) return 23;
