@@ -836,7 +836,7 @@ public:
         depthRamp.reset();
         dcRamp.reset();
     }
-    /** The native LFO runs on while the module is skipped on silence (FxChain, tier low): the same per sample steps as process (); the imported sweep pauses on silence. */
+    /** The LFO runs on while the module is skipped on silence (FxChain, tier low): the same per sample steps as process (). */
     void idle (int n) noexcept
     {
         if (p.classicMode && !classicStarted) return;
@@ -982,7 +982,7 @@ public:
         blendRamp.reset();
         depthRamp.reset();
     }
-    /** The native LFO runs on while the module is skipped on silence (FxChain, tier low): the same per sample steps as process (); the imported sweep pauses on silence. */
+    /** The LFO runs on while the module is skipped on silence (FxChain, tier low): the same per sample steps as process (). */
     void idle (int n) noexcept
     {
         if (p.classicResponse)
