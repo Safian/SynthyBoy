@@ -379,3 +379,29 @@ TEST (serum_fx_import_report_lists_the_units_the_low_tier_budget_bypasses)
     CHECK_EQ (light.status, ImportStatus::ok);
     CHECK_EQ (bypassed (light), std::string());
 }
+
+// Multiband compressor Deadband0..2 shifts each band's upward lower threshold by -1 dB per unit with a 3 dB floor, leaving upper thresholds and omitted defaults unchanged (m-339).
+TEST (serum_fx_multiband_comp_deadband_sets_lower_threshold_with_floor)
+{
+    const auto def = run (wrapFxRack ({
+        fxModule ("FXComp", 5.0, { { "kParamEnable", num (1.0) }, { "kParamMultiband", num (1.0) }, { "kParamRatioBelow", num (0.8) } })
+    }));
+    CHECK_EQ (def.status, ImportStatus::ok);
+    CHECK_NEAR (slotPlain (def, 0, "compressor.low.lower_threshold"), -33.28, 0.05);
+    CHECK_NEAR (slotPlain (def, 0, "compressor.mid.lower_threshold"), -34.30, 0.05);
+    CHECK_NEAR (slotPlain (def, 0, "compressor.high.lower_threshold"), -33.22, 0.05);
+
+    const auto varied = run (wrapFxRack ({
+        fxModule ("FXComp", 5.0, {
+            { "kParamEnable", num (1.0) }, { "kParamMultiband", num (1.0) }, { "kParamRatioBelow", num (0.8) },
+            { "kParamDeadband0", num (0.0) }, { "kParamDeadband1", num (24.0) }, { "kParamDeadband2", num (3.0) }
+        })
+    }));
+    CHECK_EQ (varied.status, ImportStatus::ok);
+    CHECK_NEAR (slotPlain (varied, 0, "compressor.low.upper_threshold"), -26.40, 0.05);
+    CHECK_NEAR (slotPlain (varied, 0, "compressor.mid.upper_threshold"), -22.78, 0.05);
+    CHECK_NEAR (slotPlain (varied, 0, "compressor.low.lower_threshold"), -29.28, 0.05);
+    CHECK_NEAR (slotPlain (varied, 0, "compressor.mid.lower_threshold"), -46.70, 0.05);
+    CHECK_NEAR (slotPlain (varied, 0, "compressor.high.lower_threshold"), -30.92, 0.05);
+    CHECK (! hasReportItem (varied, ItemKind::dropped, "kParamDeadband"));
+}

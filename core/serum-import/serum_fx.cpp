@@ -833,6 +833,7 @@ void Importer::fxEntry (int rack, int index, int node, const std::string& path)
             put ("compressor.release", 25.0 * std::log10 (90.0 / 0.1), nullptr);
         static const double kBandKneeDb[] = { -26.4, -22.78, -28.08 };
         static const double kLowerKneeDb[] = { -33.28, -34.30, -33.22 };  // measured from isolated bands (m-265)
+        static const double kDefaultDeadbandDb[] = { 7.0, 11.6, 5.3 };    // Serum default Deadband0..2 (3 dB floor, m-339)
         static const double kShiftScale[] = { 1.12, 1.0, 1.175 };
         static const double kThreshAt[] = { 0.0, 0.3, 0.42, 0.5, 0.6, 0.7, 0.8, 1.0 };
         static const double kShiftDb[] = { 30.0, 22.0, 8.89, 0.0, -13.29, -28.99, -41.0, -70.0 };
@@ -855,10 +856,12 @@ void Importer::fxEntry (int rack, int index, int node, const std::string& path)
             const std::string n = std::to_string (b);
             const double ud = std::clamp (fileOr (("kParamThreshUD" + n).c_str(), 100.0), 0.0, 200.0);
             const double offset = 0.24 * (ud - 100.0) + shift * kShiftScale[b];
+            const double deadband = std::max (3.0, fileOr (("kParamDeadband" + n).c_str(), kDefaultDeadbandDb[b]));
+            const double lowerDb = kLowerKneeDb[b] + offset - (deadband - kDefaultDeadbandDb[b]);
             const double ratio = std::clamp (fileOr (("kParamRatio" + n).c_str(), 1.0), 0.0, 1.0);
             const std::string g = std::string ("compressor.") + kBand[b] + ".";
             derived ("kParamThreshUD" + n, g + "upper_threshold", kBandKneeDb[b] + offset, "multiband_upper_and_lower_knees");
-            put (g + "lower_threshold", kLowerKneeDb[b] + offset, nullptr);
+            derived ("kParamDeadband" + n, g + "lower_threshold", lowerDb, "multiband_deadband_sets_lower_threshold");
             // a per-band RatioBelow scales the global one (bass 808 Diesel: 0.318 global with bands 0.45 / 0 / 0.84; the product 14 / 0 / 27 % brings the stage from 1.23 / 1.13 to 0.55 / 0.53 dB, m-330)
             const double lowerRatio = 100.0 * below * std::clamp (fileOr (("kParamRatioBelow" + n).c_str(), 1.0), 0.0, 1.0);
             derived ("kParamRatioBelow", g + "lower_ratio", lowerRatio, "multiband_upward_ratio_all_bands");
