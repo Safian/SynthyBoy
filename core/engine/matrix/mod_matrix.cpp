@@ -11,6 +11,7 @@
 
 #include "../dsp/util.h"
 #include "synthyboy/shapes/shape.h"
+#include "synthyboy/filters/filter_types.h"
 
 namespace synthyboy
 {
@@ -332,6 +333,13 @@ void ModMatrix::compile (const float* base) noexcept
     audioFilterCutIdx[0] = pi.filter[0].cutoff;
     audioFilterCutIdx[1] = pi.filter[1].cutoff;
     const bool classicCutoff = base[pi.classicCutoffDepth] >= 0.5f;
+    const auto importedEms = [&] (int f) noexcept
+    {
+        return base[pi.filter[f].sourceDrive] >= 0.0f
+            && filters::extraFilterTypeOf (static_cast<int> (base[pi.filter[f].model] + 0.5f), static_cast<int> (base[pi.filter[f].style] + 0.5f)) == static_cast<int> (filters::FilterType::EMSLadder);
+    };
+    const float cutoffWidth[2] = { importedEms (0) ? kClassicFilterCutoffSpan * kClassicEmsCutoffModScale : kClassicFilterCutoffSpan,
+                                   importedEms (1) ? kClassicFilterCutoffSpan * kClassicEmsCutoffModScale : kClassicFilterCutoffSpan };
     const int sourceDrive1 = base[pi.filter[0].sourceDrive] >= 0.0f ? pi.filter[0].drive : -1;
     const int sourceDrive2 = base[pi.filter[1].sourceDrive] >= 0.0f ? pi.filter[1].drive : -1;
     EdgeList adj;
@@ -386,7 +394,7 @@ void ModMatrix::compile (const float* base) noexcept
         c.global = pmt.isVoice[static_cast<size_t> (dest)] == 0u;
         c.width = pmt.laws[static_cast<size_t> (dest)].width;
         if (classicCutoff && (dest == cutIdx || dest == pi.filter[1].cutoff))
-            c.width = kClassicFilterCutoffSpan;
+            c.width = dest == cutIdx ? cutoffWidth[0] : cutoffWidth[1];
         else if (dest == sourceDrive1 || dest == sourceDrive2)
             c.width = 100.0f;
         else if ((dest == pi.filter[0].level && sourceDrive1 >= 0) || (dest == pi.filter[1].level && sourceDrive2 >= 0))

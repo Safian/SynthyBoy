@@ -2923,6 +2923,48 @@ TEST (voice_imported_phaser_tracks_one_oct_per_oct_from_key_32_on_pre_keytrack_w
     CHECK_NEAR (dbRatio48, dbRatio72, 1.0);
 }
 
+TEST (voice_imported_phaser_dry_branch_is_divided_by_one_plus_resonance)
+{
+    // The source phaser divides its whole output by 1 + k, the dry branch of Mix included (m-410): at Mix 0 the level falls to 1 / (1 + k) with the resonance k.
+    int phsModel = 5, phsStyle = 2;
+    for (int m = filters::kFirstExtraModel; m <= filters::kLastExtraModel; ++m)
+        for (int s = 0; s < filters::extraModelStyleCount (m); ++s)
+            if (filters::extraFilterTypeOf (m, s) == static_cast<int> (filters::FilterType::PhsHL))
+            {
+                phsModel = m;
+                phsStyle = s;
+            }
+    auto dryRms = [&] (float resonance)
+    {
+        auto e = make();
+        e->prepare (kSr, 256, qualityForTier (Tier::high));
+        set (*e, "master.volume", 0.0f);
+        set (*e, "osc1.level", 100.0f);
+        set (*e, "osc1.unison.voices", 1.0f);
+        set (*e, "osc1.unison.law", 1.0f);
+        set (*e, "filter1.on", 1.0f);
+        set (*e, "filter1.model", static_cast<float> (phsModel));
+        set (*e, "filter1.style", static_cast<float> (phsStyle));
+        set (*e, "filter1.phaser_stages", 8.0f);
+        set (*e, "filter1.source_drive", 0.0f);
+        set (*e, "filter1.cutoff", 420.0f);
+        set (*e, "filter1.resonance", resonance);
+        set (*e, "filter1.blend", 0.0f);
+        set (*e, "filter1.mix", 0.0f);
+        set (*e, "osc1.destination", 0.0f);
+        set (*e, "matrix.classic_transfer", 1.0f);
+        const auto out = sbtest::render (*e, { sbtest::noteOn (0, 60) }, 24000, 256);
+        double acc = 0.0;
+        for (size_t i = 4800; i < 24000; ++i)
+            acc += static_cast<double> (out.left[i]) * static_cast<double> (out.left[i]);
+        return std::sqrt (acc / 19200.0);
+    };
+    const double base = dryRms (0.0f);
+    CHECK (base > 1.0e-4);
+    CHECK_NEAR (dryRms (50.0f) / base, 1.0 / 1.5, 0.02);
+    CHECK_NEAR (dryRms (100.0f) / base, 0.5, 0.02);
+}
+
 TEST (voice_classic_audio_source_mod_matrix_unclamped_prefader_and_audio_rate_filter_cutoff)
 {
     int mgModel = 22, mgStyle = 1;
@@ -3098,7 +3140,7 @@ TEST (voice_imported_noise_generator_notes_that_start_together_carry_the_same_no
 
 TEST (voice_random_lfo_fade_in_starts_the_modulation_at_the_centre)
 {
-    // A random LFO with a Fade In (an imported Rise) starts at its centre: in the first period it moves the target far less than the same LFO without the fade.
+    // A random LFO with a Fade In (an imported Rise) starts from the bottom of its range (a constant value): in the first period it moves the target far less than the same LFO without the fade.
     auto render = [&] (float fadeMs, float amount)
     {
         auto e = make();

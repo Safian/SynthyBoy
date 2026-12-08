@@ -204,10 +204,10 @@ inline float warpPhase (int type, float p, float a, float ph, float m, float& wi
 }
 
 /** Imported classic AM / RM cross-modulation depth and formula: slot 1 (s == 0) scales modulator by 2 * 0.989 and slot 2 (s == 1) by 3 * 0.989 (1.5x);
-    Sub (crossSrc == 3) has unit oscMono vs sqrt(2) on WT oscillators and carries a measured 2/3 source factor. */
+    Sub (crossSrc == 3) has unit oscMono vs sqrt(2) on WT oscillators and carries a measured source factor of 0.7267 (2/3 x 1.09: the level of kAM_SUB at amounts 50 and 100 on Sample and MultiSample within 0.1 dB). */
 inline float classicAmRmSample (int warp, int slot, int crossSrc, float y, float a, float m) noexcept
 {
-    const float kSrc = crossSrc == 3 ? (2.0f / 3.0f) : 0.70710678f;
+    const float kSrc = crossSrc == 3 ? 0.7267f : 0.70710678f;
     const float kSlot = (slot == 0) ? 2.0f : 3.0f;
     const float mod = kSlot * 0.989f * kSrc * a * m;
     if (warp == kWarpAmA || warp == kWarpAmB)

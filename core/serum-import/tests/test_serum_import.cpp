@@ -319,6 +319,23 @@ TEST (serum_dirty_mg_var_defaults_to_zero_and_ems_skips_makeup)
     CHECK_NEAR (value (emsRes, "filter1.source_wet_trim"), 0.0f, 1.0e-5);
 }
 
+TEST (serum_tempo_synced_rise_steps_in_powers_of_two_seconds)
+{
+    // measured against the reference (m-409): a tempo-synced Rise is 2^m seconds with m = floor((dial - 0.23) / 0.287) - 7, at most 64 s, 0 for a dial of 0
+    auto riseMs = [&] (double dial, int beatSync)
+    {
+        Preset p;
+        p.set ("LFO1", map ({ { "plainParams", map (withText ({ { "kParamBeatSync", beatSync }, { "kParamRate", 2 }, { "kParamRise", dial } }, { { "kParamType", "Lorenz" } })) } }));
+        const SerumImportResult r = run (p.file());
+        CHECK (r.status == ImportStatus::ok);
+        return static_cast<double> (norm (r, "rlfo1.fade_in"));
+    };
+    CHECK_NEAR (riseMs (2.4, 1), 1000.0, 1e-2);
+    CHECK_NEAR (riseMs (3.0, 1), 4000.0, 1e-2);
+    CHECK_NEAR (riseMs (0.0, 1), 0.0, 1e-2);
+    CHECK_NEAR (riseMs (3.0, 0), 3000.0, 1e-2);
+}
+
 TEST (serum_filter_envelope_lfo_macro_values)
 {
     Preset p;

@@ -34,6 +34,18 @@ double divisionBeatsOf (int index)
     return index % 3 == 0 ? beats : (index % 3 == 1 ? beats * 2.0 / 3.0 : beats * 1.5);
 }
 
+/** The Rise time of an LFO in seconds, from the dial value (m-409): a free LFO reads the dial as seconds; a tempo-synced one snaps to powers of two seconds, one octave per 0.287 of the dial
+    (2^-8 s at 0.1, 1 s at 2.25, 2^6 s from 4.0), whatever the host tempo; a dial of 0 has no fade. */
+double lfoRiseSeconds (double dial, bool synced)
+{
+    if (dial <= 0.0)
+        return 0.0;
+    if (!synced)
+        return dial;
+    const double step = std::floor ((dial - 0.23) / 0.287) - 7.0;
+    return std::exp2 (std::min (step, 6.0));
+}
+
 int nearestDivision (double beats)
 {
     int best = 12;
@@ -1558,10 +1570,19 @@ void Importer::lfo (int i)
             entry (cl ? ItemKind::approximated : ItemKind::imported, cl ? Reason::clamped : Reason::exact, area, base + nm, valueText (f), prefix + "." + key, fmt (st), detail);
             consume (f);
         };
+        const auto rise = [&]
+        {
+            const int f = field ("kParamRise");
+            if (f < 0) return;
+            bool cl = false;
+            const double st = setKey ("fade_in", lfoRiseSeconds (num (f), tempo) * 1000.0, &cl);
+            entry (cl ? ItemKind::approximated : ItemKind::imported, cl ? Reason::clamped : Reason::exact, area, base + "kParamRise", valueText (f), prefix + ".fade_in", fmt (st), tempo ? "lfo_rise_tempo_steps" : "");
+            consume (f);
+        };
         if (! random)
         {
             numeric ("kParamPhase", "phase", 1.0, std::nan (""), "");
-            numeric ("kParamRise", "fade_in", 1000.0, std::nan (""), "");
+            rise();
             const int delayNode = field ("kParamDelay");
             if (delayNode >= 0)
             {
@@ -1618,7 +1639,7 @@ void Importer::lfo (int i)
         }
         else
         {
-            numeric ("kParamRise", "fade_in", 1000.0, std::nan (""), "");
+            rise();
             const int phaseIdx = 0;
             (void) phaseIdx;
             int sync = mode == "Free" ? 1 : 0;

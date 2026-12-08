@@ -8,6 +8,8 @@
 
 #include "oracle.h"
 #include "osc/wavetable_bank.h"
+#include "osc/classic_unison_law.h"
+#include "synth_engine.h"
 #include "voice/filter_unit.h"
 #include "voice/classic_filter_gain.h"
 #include "synthyboy/engine.h"
@@ -477,6 +479,73 @@ TEST (imported_filter_gain_tracks_the_modulated_cutoff_and_resonance)
         CHECK_NEAR (modulated.l[i], reference.l[i], 1.0e-5f);
         CHECK_NEAR (modulated.r[i], reference.r[i], 1.0e-5f);
     }
+}
+
+TEST (imported_ems_ladder_cutoff_modulation_spans_097_of_the_classic_range)
+{
+    // m-412: a cutoff slot of an imported EMS Ladder moves the cutoff 0.97 of the 135 semitones of the classic depth (level +0.59 / +0.49 dB at the full range, 0.0 at 0.97)
+    int emsModel = 22, emsStyle = 0;
+    for (int m = filters::kFirstExtraModel; m <= filters::kLastExtraModel; ++m)
+        for (int s = 0; s < filters::extraModelStyleCount (m); ++s)
+            if (filters::extraFilterTypeOf (m, s) == static_cast<int> (filters::FilterType::EMSLadder))
+                emsModel = m, emsStyle = s;
+    const auto cutoffHz = [] (double position) { return static_cast<float> (440.0 * std::exp2 ((135.0 * position - 67.0) / 12.0)); };
+    auto render = [&] (double position, bool modulated)
+    {
+        auto e = make();
+        set (*e, "osc1.destination", 0.0f);
+        set (*e, "filter1.on", 1.0f);
+        set (*e, "filter1.model", static_cast<float> (emsModel));
+        set (*e, "filter1.style", static_cast<float> (emsStyle));
+        set (*e, "filter1.source_drive", 12.5f);
+        set (*e, "filter.classic_cutoff_depth", 1.0f);
+        set (*e, "filter1.cutoff", cutoffHz (position));
+        if (modulated)
+        {
+            set (*e, "mod01.source", srcChoice ("fixed"));
+            set (*e, "mod01.destination", dstChoice ("filter1.cutoff"));
+            set (*e, "mod01.amount", -26.0f);
+        }
+        return renderNote (*e, 60, 1.0f, 0.12, 0.12);
+    };
+    const auto modulated = render (0.64, true);
+    const auto reference = render (0.64 - 0.26 * 0.97, false);
+    CHECK (rmsOf (reference.l, 1440, 4800) > 0.001);
+    for (size_t i = 1440; i < 4800; ++i)
+        CHECK_NEAR (modulated.l[i], reference.l[i], 1.0e-4f);
+}
+
+TEST (imported_unison_at_the_tier_low_cap_takes_the_gain_of_the_uncapped_law)
+{
+    // m-413: an imported oscillator with 7 unison voices at the tier low cap of 3 is as loud as the uncapped one (the lead osc2: -1.25 dB before, within 0.4 dB after, at 3 / 4 / 5 / 6 / 7 voices)
+    auto level = [&] (int voices, Tier tier, int cap)
+    {
+        auto e = createSynthEngine();
+        e->setParam (kParamMasterPolyphony, 32.0f);
+        e->prepare (48000.0, 256, qualityForTier (tier));
+        static_cast<synth::SynthEngine*> (e.get())->setLowTierUnisonCap (cap);
+        set (*e, "osc1.destination", 0.0f);
+        set (*e, "osc1.level", 60.0f);
+        set (*e, "osc1.unison.law", 1.0f);
+        set (*e, "osc1.unison.voices", static_cast<float> (voices));
+        set (*e, "osc1.unison.detune", 15.0f);
+        set (*e, "osc1.unison.blend", 75.0f);
+        set (*e, "osc1.unison.spread", 100.0f);
+        set (*e, "filter1.on", 0.0f);
+        const auto out = renderNote (*e, 48, 1.0f, 0.3, 0.3);
+        return 20.0 * std::log10 (std::max (rmsOf (out.l, 4800, 14400), 1.0e-9));
+    };
+    for (const int voices : { 3, 4, 5, 6, 7 })
+    {
+        const double uncapped = level (voices, Tier::high, 0);
+        const double capped = level (voices, Tier::low, 3);
+        std::printf ("    %d voices: uncapped %.2f dB, capped at 3 %.2f dB\n", voices, uncapped, capped);
+        CHECK_NEAR (capped, uncapped, 0.6);
+    }
+    // the gain itself: the power ratio of the law
+    CHECK_NEAR (20.0 * std::log10 (synth::classicunison::capGain (7, 3, 0.75f, 1.0f)), 3.12, 0.05);
+    CHECK_NEAR (20.0 * std::log10 (synth::classicunison::capGain (5, 3, 0.75f, 1.0f)), 2.03, 0.05);
+    CHECK_EQ (synth::classicunison::capGain (3, 3, 0.75f, 1.0f), 1.0f);
 }
 
 // The source ids of the engine are the choice values of modNN.source: the order of the table must not change under it.

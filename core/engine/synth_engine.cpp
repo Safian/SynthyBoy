@@ -1659,6 +1659,22 @@ bool SynthEngine::hasVoice (const Pressed& n) const noexcept
     return false;
 }
 
+/** Every LFO the modulation matrix routes moves the shared start cursor of the source instrument before the first note, whatever its type, amount or destination (measured:
+    m-408): the number of routed LFOs picks the start draws of a monophonic note. A free-running LFO does not move it, nor does an LFO that is routed twice count twice. */
+int SynthEngine::routedLfoCount() const noexcept
+{
+    const ParamIndex& pi = paramIndex();
+    const uint64_t routed = matrix.sourceMask();
+    int count = 0;
+    for (int l = 0; l < 10; ++l)
+        if ((routed >> srcLfo (l) & 1) != 0 && static_cast<int> (base[static_cast<size_t> (pi.lfo[l].syncType)] + 0.5f) != 1)
+            ++count;
+    for (int r = 0; r < 4; ++r)
+        if ((routed >> srcRlfo (r) & 1) != 0 && static_cast<int> (base[static_cast<size_t> (pi.rlfo[r].syncType)] + 0.5f) != 1)
+            ++count;
+    return count;
+}
+
 void SynthEngine::startNote (const Pressed& n, bool fromRecall, const Voice* releasing) noexcept
 {
     const auto& indices = paramIndex();
@@ -1754,6 +1770,7 @@ void SynthEngine::startNote (const Pressed& n, bool fromRecall, const Voice* rel
         : (classicPrngProfile == 1 && !mono && havePrev && ns.serial == 1) ? classicwt::PrngProfile::hyperFreePolyOverlap
         : (classicPrngProfile == 2 && !mono && (havePrev || classicOpening.sequence == classicwt::Opening::polyOverlap) && ns.serial >= 1 && ns.serial < 5)
             ? classicwt::PrngProfile::hyperRandomShPolyOverlap
+        : (classicPrngProfile == 0 && mono) ? static_cast<classicwt::PrngProfile> (static_cast<int> (classicwt::PrngProfile::monoLfo0) + std::min (routedLfoCount(), classicwt::kMonoLfoProfiles - 1))
         : (classicPrngProfile == 0 && !mono && classicNoiseGenContext) ? (havePrev ? classicwt::PrngProfile::noiseGenSounding : classicwt::PrngProfile::noiseGen)
         : static_cast<classicwt::PrngProfile> (classicPrngProfile);
     chosen->start (ns, chosen->lastL(), chosen->lastR());
@@ -2842,7 +2859,7 @@ void SynthEngine::controlTick() noexcept
         const int sync = static_cast<int> (base[static_cast<size_t> (ri.sync)] + 0.5f);
         const float rate = voiceLfoFactor * lfoRateHz (sync, base[static_cast<size_t> (ri.rate)], static_cast<int> (base[static_cast<size_t> (ri.division)] + 0.5f), globals.bpm, 440.0f, lastNoteSemis,
                                       base[static_cast<size_t> (ri.keyTranspose)], base[static_cast<size_t> (ri.keyTune)]);
-        rlfoValue[r] = rlfo[r].advance (static_cast<int> (base[static_cast<size_t> (ri.style)] + 0.5f), rate * fdt);
+        rlfoValue[r] = rlfo[r].advance (static_cast<int> (base[static_cast<size_t> (ri.style)] + 0.5f), rate * fdt, base[static_cast<size_t> (pi.classicMatrixTransfer)] >= 0.5f);
     }
     // the macros are destinations too: the modulation of the last period moves their control (an MPE axis that drives a macro wins)
     for (int m = 0; m < 8; ++m)
