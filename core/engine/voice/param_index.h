@@ -47,7 +47,7 @@ struct LfoIdx
 
 struct RlfoIdx
 {
-    int style, rate, sync, division, syncType, stereo, keyTranspose, keyTune;
+    int style, rate, sync, division, syncType, stereo, keyTranspose, keyTune, fadeIn;
 };
 
 struct MasterIdx

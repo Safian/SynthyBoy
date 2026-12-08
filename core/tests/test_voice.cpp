@@ -3096,6 +3096,42 @@ TEST (voice_imported_noise_generator_notes_that_start_together_carry_the_same_no
     CHECK_NEAR (gainClassic - gainNative, 3.0, 0.6);
 }
 
+TEST (voice_random_lfo_fade_in_starts_the_modulation_at_the_centre)
+{
+    // A random LFO with a Fade In (an imported Rise) starts at its centre: in the first period it moves the target far less than the same LFO without the fade.
+    auto render = [&] (float fadeMs, float amount)
+    {
+        auto e = make();
+        sinePatch (*e);
+        set (*e, "osc1.level", 40);
+        set (*e, "rlfo1.rate", 20.0f);
+        set (*e, "rlfo1.fade_in", fadeMs);
+        set (*e, "mod01.source", srcChoice ("rlfo1"));
+        set (*e, "mod01.destination", dstChoice ("osc1.level"));
+        set (*e, "mod01.amount", amount);
+        return run (*e, { sbtest::noteOn (0, 69) }, 0.3);
+    };
+    // the spread of the peak level over 1000 sample windows of the first 0.12 s: the fade holds the target at the centre, the plain LFO swings it
+    auto spread = [&] (const sbtest::Rendered& r)
+    {
+        double lo = 1.0e9, hi = 0.0;
+        for (size_t w = 1500; w + 1000 <= 6500; w += 1000)
+        {
+            double peak = 0.0;
+            for (size_t i = w; i < w + 1000; ++i)
+                peak = std::max (peak, static_cast<double> (std::fabs (r.left[i])));
+            lo = std::min (lo, peak);
+            hi = std::max (hi, peak);
+        }
+        return hi - lo;
+    };
+    const double plain = spread (render (0.0f, 80.0f));
+    const double faded = spread (render (2000.0f, 80.0f));
+    std::printf ("    peak spread without fade %.4f, with a 2 s fade %.4f\n", plain, faded);
+    CHECK (plain > 0.02);
+    CHECK (faded < 0.25 * plain);
+}
+
 // Imported Sub kSine (frame 0) has the reference polarity -sin: the first half cycle after the start is negative, the non-classic Sub starts positive.
 TEST (voice_imported_sub_sine_starts_inverted)
 {

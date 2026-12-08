@@ -305,6 +305,8 @@ constexpr ParamInfo modDestination (const char* key, const char* name, const cha
            kMod),                                                                                                                                \
     cont ("lfo" #N ".keytrack_tune", "LFO " #N " Key Follow Tune", "LFO " #N " / Key Follow", -100.0f, 100.0f, 0.0f, Unit::cents, kMod)
 
+#define SB_RANDOM_FADE(N) cont ("rlfo" #N ".fade_in", "Random LFO " #N " Fade In", "Random LFO " #N, 0.0f, 8000.0f, 0.0f, Unit::ms, kAuto)
+
 #define SB_RANDOM(N)                                                                                                                             \
     pick ("rlfo" #N ".style", "Random LFO " #N " Style", "Random LFO " #N, kRandomStyles, 0),                                                    \
     cont ("rlfo" #N ".rate", "Random LFO " #N " Rate", "Random LFO " #N, 0.01f, 200.0f, 2.0f, Unit::Hz, kMod, 2, 0.25f),                         \
@@ -1073,6 +1075,7 @@ constexpr ParamInfo kRaw[] = {
     cont ("filter2.source_extra_gain", "Filter 2 Source Extra Gain", "Filter 2", 0.0f, 24.0f, 0.0f, Unit::dB, kAuto),
     cont ("hyperdim.classic_rate", "Classic Hyper Rate", "FX / Hyper Dimension", -1.0f, 10.0f, -1.0f, Unit::Hz, kAuto, 4),
     onOff ("compressor.classic_limit", "Classic Limiter", "FX / Compressor", false),
+    SB_RANDOM_FADE (1), SB_RANDOM_FADE (2), SB_RANDOM_FADE (3), SB_RANDOM_FADE (4),
 };
 
 constexpr size_t kCount = sizeof (kRaw) / sizeof (kRaw[0]);

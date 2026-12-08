@@ -1617,6 +1617,7 @@ void Importer::lfo (int i)
         }
         else
         {
+            numeric ("kParamRise", "fade_in", 1000.0, std::nan (""), "");
             const int phaseIdx = 0;
             (void) phaseIdx;
             int sync = mode == "Free" ? 1 : 0;
@@ -1666,7 +1667,7 @@ void Importer::lfo (int i)
                 else entry (ItemKind::ignored, Reason::exact, area, base + nm, valueText (v), "", "", "lfo_swing_flag_off");
             }
             else if (nm == "kParamSwing") entry (ItemKind::dropped, Reason::noEngineEquivalent, area, base + nm, valueText (v), "", "", "random_lfo_parameter_without_key");
-            else if (nm == "kParamSmooth" || nm == "kParamPhase" || nm == "kParamRise" || nm == "kParamDelay" || nm == "kParamMono" || nm == "kParamAnchored" || nm == "kParamDirection")
+            else if (nm == "kParamSmooth" || nm == "kParamPhase" || nm == "kParamDelay" || nm == "kParamMono" || nm == "kParamAnchored" || nm == "kParamDirection")
                 entry (ItemKind::dropped, Reason::limitExceeded, area, base + nm, valueText (v), "", "", "random_lfo_parameter_without_key");
             else entry (ItemKind::dropped, Reason::noEngineEquivalent, area, base + nm, valueText (v), "", "", "serum_feature_not_modelled");
             consume (v);

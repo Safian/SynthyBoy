@@ -320,7 +320,7 @@ TEST (serum_filter_envelope_lfo_macro_values)
     p.set ("LFO0", map ({ { "curveData", curveMap ({ 0, 0.5, 1 }, { 1, 0, 1 }, { 0.5, 0.5, 0.5 }) }, { "curveDisplayName", text ("mytri") },
                          { "plainParams", map (withText ({ { "kParamBeatSync", 0 }, { "kParamRate", 4 }, { "kParamRise", 0.5 }, { "kParamDelay", 0.2 }, { "kParamPhase", 90 }, { "kParamMono", 1 },
                                                          { "kParamSmooth", 50 } }, { { "kParamMode", "Free" } })) } }));
-    p.set ("LFO1", map ({ { "plainParams", map (withText ({ { "kParamBeatSync", 0 }, { "kParamRate", 2 } }, { { "kParamType", "Lorenz" } })) } }));
+    p.set ("LFO1", map ({ { "plainParams", map (withText ({ { "kParamBeatSync", 0 }, { "kParamRate", 2 }, { "kParamRise", 0.25 } }, { { "kParamType", "Lorenz" } })) } }));
     p.set ("LFO2", map ({ { "plainParams", plain ({ { "kParamRate", 2 } }) } })); // the source sync dial displays one bar at this position
     const SerumImportResult r = run (p.file());
     CHECK (r.status == ImportStatus::ok);
@@ -369,6 +369,7 @@ TEST (serum_filter_envelope_lfo_macro_values)
     // LFO 2 is a Lorenz attractor: the first random LFO
     CHECK_EQ (norm (r, "rlfo1.style"), 3.0f);
     CHECK_NEAR (norm (r, "rlfo1.rate"), 2.0, 1e-3);
+    CHECK_NEAR (norm (r, "rlfo1.fade_in"), 250.0, 1e-2);   // Rise of a random LFO: the same 1000 ms scale as a plain LFO, now a key of its own
     // LFO 3: tempo mode, one bar
     CHECK_EQ (norm (r, "lfo3.sync"), 1.0f);
     CHECK_EQ (norm (r, "lfo3.division"), 6.0f);
