@@ -156,7 +156,7 @@ private:
                     continue;   // a block of page buttons only, or with nothing to show: no Q group
                 for (int k = 0; k < 4; ++k)
                     members_[nGroups_][k] = m[k];
-                groupBlock_[nGroups_++] = b;
+                ++nGroups_;
             }
         const int keep = active_ >= 0 && active_ < nGroups_ ? active_ : (nGroups_ > 0 ? 0 : -1);
         active_ = keep;
@@ -166,7 +166,6 @@ private:
     const Spec* spec_ = nullptr;
     bool vis_[kMaxCtl] = {};
     int members_[kMaxBlocks][4] = {};
-    int groupBlock_[kMaxBlocks] = {};
     int nGroups_ = 0, active_ = -1;
 };
 
