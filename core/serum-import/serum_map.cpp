@@ -309,16 +309,14 @@ double interp (const double* xs, const double* ys, int n, double v) noexcept
 }
 } // namespace
 
-double envCurveOurs (bool attack, bool modulation, double v) noexcept
+double envCurveOurs (bool attack, double v) noexcept
 {
-    // the curve value of our envelope that gives the same shape as the Serum curve knob v; amplitude = linear amplitude shaping of envelope 1 (-5 * ln(v / (100 - v)) matching linear pow(x, p)
-    // in Voice::envSettings + Voice::tick with sustain^2), modulation = the centroid trajectory of a filter swept by envelope 2
+    // the curve value of our envelope that gives the same shape as the Serum curve knob v, for all four envelopes: the linear amplitude shaping (-5 * ln(v / (100 - v)) matching linear pow(x, p)
+    // in Voice::envSettings + Voice::tick with sustain^2); a modulation envelope follows the same law as the amplitude envelope (isolated routes, m-358)
     static const double kV[] = { 0, 10, 30, 50, 66.6, 80, 95, 100 };
     static const double kAmpAttack[] = { -35.0, -11.0, -4.2, 0.0, 3.45, 6.65, 14.7, 35.0 };
     static const double kAmpDecay[] = { 35.0, 11.0, 4.2, 0.0, -3.45, -6.65, -14.7, -35.0 };
-    static const double kModAttack[] = { -11.0, -9.0, -4.5, 0.5, 4.0, 8.0, 12.0, 13.0 };
-    static const double kModDecay[] = { 12.0, 9.0, 5.0, 0.0, -3.5, -9.5, -15.0, -17.0 };
-    const double* k = attack ? (modulation ? kModAttack : kAmpAttack) : (modulation ? kModDecay : kAmpDecay);
+    const double* k = attack ? kAmpAttack : kAmpDecay;
     return interp (kV, k, 8, v);
 }
 
@@ -437,8 +435,8 @@ double convert (const Rule& r, double v) noexcept
         case Conv::dbFromLin: return v <= 1e-6 ? -120.0 : 20.0 * std::log10 (v) * r.a + r.b;
         case Conv::ms: return v * 1000.0;
         case Conv::filterDrive: return synth::classicFilterDrive (v).driveDb;
-        case Conv::curveAttack: return envCurveOurs (true, false, v);
-        case Conv::curveDecay: return envCurveOurs (false, false, v);
+        case Conv::curveAttack: return envCurveOurs (true, v);
+        case Conv::curveDecay: return envCurveOurs (false, v);
         case Conv::sizeLog: return std::max (0.0, std::min (100.0, 50.0 + 50.0 * std::log10 (std::max (1.0e-6, v) / 100.0)));
         case Conv::compThresh:
         {

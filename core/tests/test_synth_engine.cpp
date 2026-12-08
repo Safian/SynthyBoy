@@ -173,6 +173,53 @@ TEST (imported_voice_lives_until_the_releases_of_envelopes_2_and_3_are_done)
     CHECK_EQ (activeAfter (true, 2, 0.9), 0);
 }
 
+// The Fine knob of an imported oscillator is a +-100 cent knob and the sum with its modulation stops at the knob end: 50 and 100 percent of a constant unipolar source both give +100 cents.
+TEST (imported_oscillator_tune_modulation_stops_at_the_knob_end)
+{
+    const auto render = [] (bool classic, float depth)
+    {
+        auto e = make();
+        set (*e, "matrix.classic_transfer", classic ? 1.0f : 0.0f);
+        set (*e, "mod01.source", srcChoice ("fixed"));
+        set (*e, "mod01.destination", dstChoice ("osc1.tune"));
+        set (*e, "mod01.amount", depth);
+        return renderNote (*e, 60, 1.0f, 0.12, 0.12);
+    };
+    const auto half = render (true, 50.0f);
+    const auto full = render (true, 100.0f);
+    CHECK (rmsOf (half.l, 1440, 4800) > 0.001);
+    for (size_t i = 1440; i < 4800; i += 31)
+        CHECK_NEAR (half.l[i], full.l[i], 1.0e-6);
+    const auto nativeHalf = render (false, 50.0f), nativeFull = render (false, 100.0f);
+    double diff = 0.0;
+    for (size_t i = 1440; i < 4800; i += 31)
+        diff += std::fabs (nativeHalf.l[i] - nativeFull.l[i]);
+    CHECK (diff > 0.01);
+}
+
+// An imported modulation envelope has the linear amplitude shape of the amplitude envelope: its output is the envelope value (sustain 50 percent gives 0.25, the sustain squared), not
+// the square of it; measured on a pitch route against the source (m-358).
+TEST (imported_modulation_envelope_output_is_linear_with_squared_sustain)
+{
+    const auto render = [] (const char* source, float depth)
+    {
+        auto e = make();
+        set (*e, "matrix.classic_transfer", 1.0f);
+        set (*e, "env2.attack", 0.0f);
+        set (*e, "env2.decay", 0.0f);
+        set (*e, "env2.sustain", 50.0f);
+        set (*e, "mod01.source", srcChoice (source));
+        set (*e, "mod01.destination", dstChoice ("osc1.tune"));
+        set (*e, "mod01.amount", depth);
+        return renderNote (*e, 60, 1.0f, 0.2, 0.2);
+    };
+    const auto env = render ("env2", 40.0f);
+    const auto fixed = render ("fixed", 10.0f);   // 0.25 of the depth
+    CHECK (rmsOf (env.l, 4800, 9000) > 0.001);
+    for (size_t i = 4800; i < 9000; i += 29)
+        CHECK_NEAR (env.l[i], fixed.l[i], 5.0e-3);
+}
+
 TEST (imported_oscillator_level_modulation_clamps_at_full_scale)
 {
     const auto render = [] (bool classic, float depth)

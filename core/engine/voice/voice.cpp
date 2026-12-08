@@ -274,6 +274,10 @@ float Voice::modulatedSlow (int idx, float b, float d) const noexcept
             const float moved = std::max (0.0f, std::min (knob + d, std::max (knob, 1.0f)));
             return 100.0f * (squareKnob ? moved * moved : moved * moved * moved);
         }
+        // the Fine knob of an oscillator is a +-100 cent knob: the sum of the knob and its modulation stops at the knob end (unipolar 100 percent of a half scale source reaches +100 cents)
+        for (int o = 0; o < 4; ++o)
+            if (idx == pidx->osc[o].tune)
+                return std::clamp (modMemo.value (idx, infos[idx], laws[idx], b, d, (gl->economy & kEconomyMath) != 0), infos[idx].min, infos[idx].max);
     }
     if (idx == filters[0].drive || idx == filters[1].drive)
     {
@@ -1006,7 +1010,7 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
             s.release = P (ei.release) * 0.001f;
         }
         s.sustain = clamp01 (P (ei.sustain) * 0.01f);
-        if (e == 0 && g.base[pi.classicMatrixTransfer] >= 0.5f)
+        if (g.base[pi.classicMatrixTransfer] >= 0.5f)
             s.sustain *= s.sustain;
         s.attackCurve = -P (ei.attackCurve);
         s.decayCurve = P (ei.decayCurve);
@@ -1124,7 +1128,7 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
                     continue;
             }
         }
-        const bool linearAmpEnv = (e == 0 && g.base[pi.classicMatrixTransfer] >= 0.5f);
+        const bool linearAmpEnv = (g.base[pi.classicMatrixTransfer] >= 0.5f);
         if (fresh && e == 0)
         {
             const float v0 = env[0].advance (s, 0.0); // the level at the note's first sample

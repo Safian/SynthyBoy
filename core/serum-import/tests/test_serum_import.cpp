@@ -2004,11 +2004,11 @@ TEST (serum_absent_parameters_take_the_serum_defaults_and_the_gain_staging_is_th
     CHECK_NEAR (norm (r, "env2.attack"), 0.5, 1e-3);
     CHECK_NEAR (norm (r, "env1.release"), 15.0, 1e-3);
     CHECK_NEAR (norm (r, "env2.decay"), 1000.0, 1e-3);
-    // envelope 1 is the linear amplitude envelope (sustain^2 applied in Voice), envelopes 2 .. 4 modulate (curves measured on a filter they sweep)
+    // all four envelopes follow the linear amplitude law (sustain^2 applied in Voice; the modulation envelopes measured on a pitch route, m-358)
     CHECK_NEAR (norm (r, "env1.attack_curve"), 0.0, 1e-3);
-    CHECK_NEAR (norm (r, "env2.attack_curve"), 0.5, 1e-3);
-    CHECK_NEAR (norm (r, "env2.decay_curve"), -3.5, 1e-3);
-    CHECK_NEAR (norm (r, "env2.release_curve"), -3.5, 1e-3);
+    CHECK_NEAR (norm (r, "env2.attack_curve"), 0.0, 1e-3);
+    CHECK_NEAR (norm (r, "env2.decay_curve"), -3.45, 1e-3);
+    CHECK_NEAR (norm (r, "env2.release_curve"), -3.45, 1e-3);
     CHECK_NEAR (norm (r, "filter1.cutoff"), 440.0 * std::pow (2.0, (135.0 * 0.5 - 69.0 + 2.0) / 12.0), 0.5);   // default 0.5 on the measured scale (about 480 Hz)
     int mgModel = -1, mgStyle = -1;   // no type in the file: the Serum default MG Low 12
     serumimport::Fid mgFid = serumimport::Fid::exact;
@@ -2292,14 +2292,14 @@ TEST (serum_sub_render_applies_the_measured_gain_relative_to_legacy_frames)
 
 TEST (serum_env1_curve_and_lfo_beatsync_delay)
 {
-    struct CurveCase { double serum; double ampAtk; double ampDec; double modAtk; };
+    struct CurveCase { double serum; double ampAtk; double ampDec; };
     const CurveCase curves[] = {
-        { 0.0, -20.0, 20.0, -11.0 },
-        { 30.0, -4.2, 4.2, -4.5 },
-        { 50.0, 0.0, 0.0, 0.5 },
-        { 66.6, 3.45, -3.45, 4.0 },
-        { 80.0, 6.65, -6.65, 8.0 },
-        { 100.0, 20.0, -20.0, 13.0 }
+        { 0.0, -20.0, 20.0 },
+        { 30.0, -4.2, 4.2 },
+        { 50.0, 0.0, 0.0 },
+        { 66.6, 3.45, -3.45 },
+        { 80.0, 6.65, -6.65 },
+        { 100.0, 20.0, -20.0 }
     };
     for (const auto& c : curves)
     {
@@ -2310,7 +2310,7 @@ TEST (serum_env1_curve_and_lfo_beatsync_delay)
         CHECK_EQ (r.status, ImportStatus::ok);
         CHECK_NEAR (norm (r, "env1.attack_curve"), c.ampAtk, 1e-3);
         CHECK_NEAR (norm (r, "env1.decay_curve"), c.ampDec, 1e-3);
-        CHECK_NEAR (norm (r, "env2.attack_curve"), c.modAtk, 1e-3);
+        CHECK_NEAR (norm (r, "env2.attack_curve"), c.ampAtk, 1e-3);
     }
 
     struct DelayCase { double raw; double ms; };

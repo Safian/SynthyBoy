@@ -83,7 +83,7 @@ bool fxMixRemap (int fxType, double serumWet, double wetGainDb, double& oursWet,
 
 /** The curve of our envelope that gives the Serum envelope curve `v` (0 .. 100): the amplitude envelope (envelope 1) and the envelopes that modulate (2 .. 4) need different tables, both
     measured against Serum 2.1.5. `attack` selects the attack curve, else the decay / release curve. */
-double envCurveOurs (bool attack, bool modulation, double v) noexcept;
+double envCurveOurs (bool attack, double v) noexcept;
 
 /** Value of `rule` applied to the number `v`. */
 double convert (const Rule& rule, double v) noexcept;
