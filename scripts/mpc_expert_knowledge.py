@@ -25,7 +25,7 @@ import urllib.parse
 import zipfile
 
 REPO = Path(__file__).resolve().parents[1]
-DEFAULT_ROOT = Path('/Users/szabi/Documents/Projects/Safian/.hw-local/mpc-knowledge')
+DEFAULT_ROOT = REPO.parent / '.hw-local' / 'mpc-knowledge'
 EXCLUDED = {'private-do-not-publish', '.runtime', '.git', '.claude', '.agents', 'node_modules', 'thirdparty', 'third_party', 'vendor', 'userxpl', 'assets', 'vital', 'serum', 'synth-knowledge'}
 TOPICS = {'README.md', 'mpc-display.md', 'mpc-host-scripting.md', 'native-text-entry.md', 'platform-key61.md', 'sources.md', 'mpc-expert-runtime.md', 'skin-host-behaviour.md'}
 
