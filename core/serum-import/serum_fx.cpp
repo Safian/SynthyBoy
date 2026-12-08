@@ -802,13 +802,27 @@ void Importer::fxEntry (int rack, int index, int node, const std::string& path)
         else if (type == kFxTypeUtility)
         {
             put ("utility.classic_mode", 1.0, nullptr);
+            // the source high pass reaches down to 1 Hz and sits there when the file does not store it (measured, 4th order Butterworth at the knob value); the table knob stops at 20 Hz
+            const double hpfHz = std::max (1.0, fileOrDefault ("kParamHPF", 1.0));
+            if (hpfHz < 20.0)
+                put ("utility.classic_hpf", hpfHz, nullptr);
         }
         else if (type == kFxTypeConvolve)
         {
             // The Wet knob stays the source knob: the module evaluates dry 1 - sin^4 and wet sin^2 after modulation (a route into Wet moves the knob before the law, m-380).
             put ("convolve.classic_mix", 1.0, nullptr);
         }
-        else wetGain = fxWetGainDb (type);
+        else
+        {
+            wetGain = fxWetGainDb (type);
+            if (type == kFxTypeBode)
+            {
+                // the allpass pair of the source (fx-extra-b/bode_classic.h); the source Range knob has no stored default in our table: Shift 50 % moves 11.18 Hz, so the range is 22.36 Hz
+                put ("bode.classic", 1.0, nullptr);
+                if (find ("kParamRange") < 0)
+                    put ("bode.range", 22.36, nullptr);
+            }
+        }
         if (type == kFxTypeFilter)
         {
             put ("fxfilter.classic_mix", 1.0, nullptr);

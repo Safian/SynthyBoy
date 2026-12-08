@@ -354,6 +354,18 @@ static std::vector<Context> contextsForBase (const ParamInfo& info)
         return out;
     }
 
+    if (k == "utility.classic_hpf")
+    {
+        add ("classic-utility-low-hpf", { { "utility.on", 1.0f }, { "utility.classic_mode", 1.0f }, { "utility.classic_hpf", 5.0f } });
+        return out;
+    }
+
+    if (k == "bode.classic")
+    {
+        add ("classic-bode", { { "bode.on", 1.0f }, { "bode.classic", 1.0f }, { "bode.mix", 100.0f }, { "bode.shift", 30.0f }, { "bode.range", 40.0f } });
+        return out;
+    }
+
     if (k == "convolve.classic_mix")
     {
         add ("classic-convolve-mix", { { "convolve.on", 1.0f }, { "convolve.ir", 1.0f }, { "convolve.mix", 40.0f }, { "convolve.classic_mix", 1.0f } });

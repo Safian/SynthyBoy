@@ -1089,7 +1089,7 @@ public:
     {
         polL = K ("utility.polarity_l"); polR = K ("utility.polarity_r"); lpf = K ("utility.lpf"); hpf = K ("utility.hpf"); monoBass = K ("utility.mono_bass");
         monoFreq = K ("utility.mono_freq"); width = K ("utility.width"); pan = K ("utility.pan"); mix = K ("utility.mix");
-        classicMode = K ("utility.classic_mode"); classicWidth = K ("utility.classic_width");
+        classicMode = K ("utility.classic_mode"); classicWidth = K ("utility.classic_width"); classicHpf = K ("utility.classic_hpf");
     }
     int moduleIndex() const noexcept override { return 10; }
     void prepare (double sr) override { fx.prepare (sr, kControlPeriod); classic.prepare (sr); }
@@ -1111,7 +1111,9 @@ public:
             cp.invertR = b[polR] >= 0.5f;
             cp.lpfFreq = lpfHz;
             cp.lpfEnabled = true; // the source filters never leave the path, also at the ends of their knobs (20 Hz, 20 kHz)
-            cp.hpfFreq = hpfHz;
+            // the source high pass knob reaches down to 1 Hz (its default); the table knob stops at 20 Hz, utility.classic_hpf (Hz, -1 = unused) carries the corner below it
+            const float ch = classicHpf >= 0 ? b[classicHpf] : -1.0f;
+            cp.hpfFreq = ch > 0.0f ? ch : hpfHz;
             cp.hpfEnabled = true;
             cp.monoBassEnabled = b[monoBass] >= 0.5f;
             cp.monoBassFreq = mbHz;
@@ -1148,7 +1150,7 @@ public:
 private:
     fx::Utility fx;
     ClassicUtility classic;
-    int polL, polR, lpf, hpf, monoBass, monoFreq, width, pan, mix, classicMode, classicWidth;
+    int polL, polR, lpf, hpf, monoBass, monoFreq, width, pan, mix, classicMode, classicWidth, classicHpf;
     bool useClassic = false;
 };
 
@@ -1160,7 +1162,7 @@ public:
     {
         mono = K ("bode.mono_input"); shift = K ("bode.shift"); range = K ("bode.range"); dir = K ("bode.dir"); width = K ("bode.width"); delay = K ("bode.delay");
         sync = K ("bode.sync"); division = K ("bode.division"); feed = K ("bode.feed"); balance = K ("bode.balance"); blur = K ("bode.blur"); mix = K ("bode.mix");
-        retrig = K ("bode.retrig");
+        retrig = K ("bode.retrig"); classicKey = K ("bode.classic");
     }
     int moduleIndex() const noexcept override { return 11; }
     void prepare (double sr) override { fx.prepare (sr, kControlPeriod); }
@@ -1195,6 +1197,7 @@ public:
         p.blur = clamp01 (pct (b, d, blur));
         p.mix = wetMix (clamp01 (pct (b, d, mix)));
         p.level = 0.0f;
+        p.classic = classicKey >= 0 && b[classicKey] >= 0.5f;
         fx.params = p;
     }
     void run (float* l, float* r, int n) noexcept override { fx.process (l, r, n); }
@@ -1218,7 +1221,7 @@ private:
     MakeupCache<3> cache;
     makeup::BandGains gains {};
     fx::Bode fx;
-    int mono, shift, range, dir, width, delay, sync, division, feed, balance, blur, mix, retrig;
+    int mono, shift, range, dir, width, delay, sync, division, feed, balance, blur, mix, retrig, classicKey;
     uint32_t lastNoteOns = 0;
     bool notesSeen = false;
 };

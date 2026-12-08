@@ -99,6 +99,10 @@ void Bode::prepare (double sampleRate, int maxBlock)
     m_delayBufR.assign (static_cast<size_t> (m_delayCapacity), 0.0f);
     m_delayWritePos = 0;
 
+    m_classicL.prepare (m_sampleRate);
+    m_classicR.prepare (m_sampleRate);
+    classicDryDelay = std::clamp (static_cast<int> (std::lround (bode_classic::kDryDelay * m_sampleRate / 48000.0)), 1, 63);
+
     reset();
 }
 
@@ -116,6 +120,12 @@ void Bode::reset() noexcept
     std::fill (m_delayBufR.begin(), m_delayBufR.end(), 0.0f);
     m_delayWritePos = 0;
 
+    m_classicL.reset();
+    m_classicR.reset();
+    m_classicDryL.fill (0.0f);
+    m_classicDryR.fill (0.0f);
+    m_classicDryPos = 0;
+
     m_carrierPhase = 0.0;
     m_blurPhaseL = 0.0;
     m_blurPhaseR = 0.0;
@@ -131,7 +141,9 @@ void Bode::process (float* l, float* r, int n) noexcept
     if (l == nullptr || r == nullptr || n <= 0)
         return;
 
-    const float shiftNorm = std::clamp (params.shift, -1.0f, 1.0f);
+    const bool classic = params.classic;
+    // classic: Direction carries the sign of the source Shift, the Shift knob is 0 .. 1
+    const float shiftNorm = classic ? std::clamp (params.shift, 0.0f, 1.0f) * (params.dir < 0.0f ? -1.0f : 1.0f) : std::clamp (params.shift, -1.0f, 1.0f);
     const float rangeHz = std::clamp (params.range, 0.0f, 5000.0f);
     const double deltaFreq = static_cast<double> (shiftNorm * rangeHz);
     const double phaseInc = kTwoPi * deltaFreq / m_sampleRate;
@@ -141,8 +153,9 @@ void Bode::process (float* l, float* r, int n) noexcept
     const float width = std::clamp (params.width, 0.0f, 1.0f);
     const float u = 0.5f * (dir + 1.0f);
     const float w = 0.5f * width * (1.0f - std::abs (dir));
-    const float wUpL = std::clamp (u + w, 0.0f, 1.0f);
-    const float wUpR = std::clamp (u - w, 0.0f, 1.0f);
+    // classic: Width alone weighs the sidebands, the left channel takes the lower one (Width 1: left down, right up; Width 0: both sidebands in both channels)
+    const float wUpL = classic ? 0.5f * (1.0f - width) : std::clamp (u + w, 0.0f, 1.0f);
+    const float wUpR = classic ? 0.5f * (1.0f + width) : std::clamp (u - w, 0.0f, 1.0f);
 
     // Feedback and balance
     const float feedback = std::clamp (params.feedback, -0.95f, 0.95f);
@@ -246,7 +259,16 @@ void Bode::process (float* l, float* r, int n) noexcept
         // Align dry signal with Hilbert filter latency
         float dryL = inL;
         float dryR = inR;
-        if (dryDelayL != nullptr)
+        if (classic)
+        {
+            const int rp = (m_classicDryPos - classicDryDelay) & 63;
+            m_classicDryL[static_cast<size_t> (m_classicDryPos)] = inL;
+            m_classicDryR[static_cast<size_t> (m_classicDryPos)] = inR;
+            dryL = m_classicDryL[static_cast<size_t> (rp)];
+            dryR = m_classicDryR[static_cast<size_t> (rp)];
+            m_classicDryPos = (m_classicDryPos + 1) & 63;
+        }
+        else if (dryDelayL != nullptr)
         {
             dryL = dryDelayL[dryPos];
             dryR = dryDelayR[dryPos];
@@ -310,32 +332,50 @@ void Bode::process (float* l, float* r, int n) noexcept
         const float shiftInL = hasFeedback ? softLimit (inL + feedback * delOutL) : softLimit (inL);
         const float shiftInR = hasFeedback ? softLimit (inR + feedback * delOutR) : softLimit (inR);
 
-        // Store into Hilbert history ring buffers (mirrored: write at pos and pos + kHilbertTaps)
-        histL[histPos] = shiftInL;
-        histR[histPos] = shiftInR;
-        histL[histPos + kHilbertTaps] = shiftInL;
-        histR[histPos + kHilbertTaps] = shiftInR;
-
-        // In-phase signal is the center tap (delayed by M)
-        const int centerIdx = histPos - M + kHilbertTaps;
-        const float* const cL = histL + centerIdx;
-        const float* const cR = histR + centerIdx;
-        const float iL = cL[0];
-        const float iR = cR[0];
-
-        // Quadrature signal is the anti-symmetric odd-tap FIR convolution (32 taps)
-        float qL = 0.0f;
-        float qR = 0.0f;
-        for (int j = 0; j < M / 2; ++j)
+        float iL, iR, qL = 0.0f, qR = 0.0f;
+        if (classic)
         {
-            const int k = 2 * j + 1;
-            const float c = hOdd[j];
-            qL += c * (cL[-k] - cL[k]);
-            qR += c * (cR[-k] - cR[k]);
+            // the allpass pair of the source: the in-phase and the quadrature path of both channels
+            double ia, qa, ib, qb;
+            m_classicL.process (static_cast<double> (shiftInL), ia, qa);
+            m_classicR.process (static_cast<double> (shiftInR), ib, qb);
+            iL = static_cast<float> (ia);
+            qL = static_cast<float> (qa);
+            iR = static_cast<float> (ib);
+            qR = static_cast<float> (qb);
+            if ((i & 1023) == 1023)
+            {
+                m_classicL.flushTiny();
+                m_classicR.flushTiny();
+            }
         }
+        else
+        {
+            // Store into Hilbert history ring buffers (mirrored: write at pos and pos + kHilbertTaps)
+            histL[histPos] = shiftInL;
+            histR[histPos] = shiftInR;
+            histL[histPos + kHilbertTaps] = shiftInL;
+            histR[histPos + kHilbertTaps] = shiftInR;
 
-        if (++histPos == kHilbertTaps)
-            histPos = 0;
+            // In-phase signal is the center tap (delayed by M)
+            const int centerIdx = histPos - M + kHilbertTaps;
+            const float* const cL = histL + centerIdx;
+            const float* const cR = histR + centerIdx;
+            iL = cL[0];
+            iR = cR[0];
+
+            // Quadrature signal is the anti-symmetric odd-tap FIR convolution (32 taps)
+            for (int j = 0; j < M / 2; ++j)
+            {
+                const int k = 2 * j + 1;
+                const float c = hOdd[j];
+                qL += c * (cL[-k] - cL[k]);
+                qR += c * (cR[-k] - cR[k]);
+            }
+
+            if (++histPos == kHilbertTaps)
+                histPos = 0;
+        }
 
         // Single-sideband modulation
         const float cosOsc = static_cast<float> (oscCos);
