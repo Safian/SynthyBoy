@@ -345,6 +345,12 @@ static std::vector<Context> contextsForBase (const ParamInfo& info)
         return out;
     }
 
+    if (k == "convolve.classic_mix")
+    {
+        add ("classic-convolve-mix", { { "convolve.on", 1.0f }, { "convolve.ir", 1.0f }, { "convolve.mix", 40.0f }, { "convolve.classic_mix", 1.0f } });
+        return out;
+    }
+
     if (k == "warp.classic_transfer")
     {
         add ("stacked-wavetable-warps", { { "osc1.warp.type", 27.0f }, { "osc1.warp.amount", 45.0f }, { "osc1.warp2.type", 37.0f }, { "osc1.warp2.amount", 30.0f } });

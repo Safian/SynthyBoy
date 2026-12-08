@@ -1360,6 +1360,53 @@ TEST (fx_convolve_impulse_from_the_store_and_the_two_laws)
     CHECK_NEAR (10.0 * std::log10 (eLoud / eRefLow), 24.0, 0.05);
 }
 
+// The imported Convolve Wet law is evaluated on the knob after modulation (convolve.classic_mix): wet gain sin^2 (pi w / 200), dry 1 - sin^4; the native law (classic_mix 0) is untouched.
+// m-380: the lead-cal Wet knob 8.92 + route 20.07 x Macro 39.7 % = 16.89 gives the source output at the law of 16.89, not at the law of 8.92 plus the route in the mix domain.
+TEST (fx_convolve_classic_mix_evaluates_the_source_wet_law_on_the_modulated_knob)
+{
+    std::vector<float> ir (static_cast<size_t> (0.4 * kSr), 0.0f);
+    sbtest::Rng rng (11);
+    for (size_t i = static_cast<size_t> (0.1 * kSr); i < ir.size(); ++i)
+        ir[i] = static_cast<float> (rng.uniform() * 2.0 - 1.0) * 0.3f * std::exp (-static_cast<float> (i - 0.1 * kSr) / 4000.0f);
+    ir[static_cast<size_t> (0.1 * kSr)] = 0.8f;
+    MemoryContentStore store;
+    store.add ("user.impulses", "ir.wav", wavBytes (ir, static_cast<int> (kSr)));
+    StateContent content;
+    ContentFileRef ref;
+    ref.pack = "user.impulses";
+    ref.file = "ir.wav";
+    ref.name = "test";
+    content.impulses.push_back (ref);
+
+    auto wetEnergy = [&] (float classic, float mixKnob)
+    {
+        auto e = make();
+        e->setContentStore (&store);
+        e->setContent (content);
+        burstPatch (*e, 0);
+        set (*e, "master.volume", -30.0f);
+        set (*e, "convolve.on", 1);
+        set (*e, "convolve.ir", 1);
+        set (*e, "convolve.law", 1);
+        set (*e, "convolve.ir_gain", -18.0f);
+        set (*e, "convolve.mix", mixKnob);
+        set (*e, "convolve.classic_mix", classic);
+        const auto r = sbtest::render (*e, { sbtest::noteOn (static_cast<int> (0.1 * kSr), 69), sbtest::noteOff (static_cast<int> (0.13 * kSr), 69) }, static_cast<int> (1.0 * kSr), 256);
+        double s = 0;
+        for (size_t i = static_cast<size_t> (0.35 * kSr); i < static_cast<size_t> (0.9 * kSr); ++i)
+            s += static_cast<double> (r.left[i]) * r.left[i];   // the dry burst has ended: only the wet tail is left
+        return s;
+    };
+    const auto db = [] (double a, double b) { return 10.0 * std::log10 (a / b); };
+    const double e16 = wetEnergy (1, 16.89f), e9 = wetEnergy (1, 8.92f), e40 = wetEnergy (1, 40.0f), e20 = wetEnergy (1, 20.0f);
+    const auto wetGain = [] (double w) { const double s = std::sin (3.14159265358979 * w / 200.0); return s * s; };
+    CHECK_NEAR (db (e16, e9), 20.0 * std::log10 (wetGain (16.89) / wetGain (8.92)), 0.05);
+    CHECK_NEAR (db (e40, e20), 20.0 * std::log10 (wetGain (40.0) / wetGain (20.0)), 0.05);
+    // the native law is the equal power one: sin (pi w / 200)
+    const double n40 = wetEnergy (0, 40.0f), n20 = wetEnergy (0, 20.0f);
+    CHECK_NEAR (db (n40, n20), 20.0 * std::log10 (std::sin (3.14159265358979 * 0.2) / std::sin (3.14159265358979 * 0.1)), 0.05);
+}
+
 // ------------------------------------------------------------------------------------------------------------------------------------
 // every area this branch adds has an audible off / on probe
 

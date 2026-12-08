@@ -124,6 +124,7 @@ struct WetShaping
 {
     float tone = 0.0f;           // -1 .. 1
     bool classicLaw = false;
+    bool classicMix = false;     // the imported Wet law: dry 1 - sin^4 a, wet sin^2 a instead of cos a and sin a
     float makeupCornerHz = 0.0f;
     float delaySeconds = 0.0f;
 };

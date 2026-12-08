@@ -161,7 +161,7 @@ TEST (serum_fx_lead_cal_delay_and_convolve_have_no_dropped_fx_fields)
 }
 
 // Convolution: IpTrim follows 1 dB/dB linearly across [-34, +6] dB (+0.40 dB peak-norm offset; m-344, correcting the clipped Woody table in m-299)
-// and the source Wet law E = sin^2(pi w / 200), D = 1 - E^2 against our equal power module (Wet 19.12 -> convolve.mix 5.6, level -0.03 dB).
+// and the source Wet law E = sin^2(pi w / 200), D = 1 - E^2 evaluated by the module after modulation (the Wet knob 19.12 stays convolve.mix 19.12 with convolve.classic_mix 1).
 TEST (serum_fx_convolve_ir_gain_follows_the_measured_knob_and_wet_uses_the_source_law)
 {
     MemResolver res;
@@ -183,8 +183,9 @@ TEST (serum_fx_convolve_ir_gain_follows_the_measured_knob_and_wet_uses_the_sourc
         const auto r = run (p.file ("ConvTrim"), &res);
         CHECK_EQ (r.status, ImportStatus::ok);
         CHECK_NEAR (value (r, "convolve.ir_gain"), k.ourGain, 0.05);
-        CHECK_NEAR (value (r, "convolve.mix"), 5.6, 0.25);
-        CHECK_NEAR (value (r, "convolve.level"), -0.03, 0.1);
+        CHECK_NEAR (value (r, "convolve.mix"), 19.12, 0.01);
+        CHECK_EQ (value (r, "convolve.classic_mix"), 1.0);
+        CHECK_NEAR (value (r, "convolve.level"), 0.0, 0.3);
     }
 }
 
@@ -509,4 +510,31 @@ TEST (serum_fx_report_marks_a_route_to_a_disabled_fx_unit_as_inactive)
     for (const auto impact : disabled) CHECK (impact == SerumLossImpact::inactive);
     for (const auto impact : enabled) CHECK (impact != SerumLossImpact::inactive);
     for (const auto impact : otherUnit) CHECK (impact != SerumLossImpact::inactive);
+}
+
+// Convolution level by impulse file (m-382): the library file L90 Hall - DeepBlue is 1.44 dB louder in the source than the peak normalised law, Woody 0.10 dB quieter, an unknown file follows the plain law.
+TEST (serum_fx_convolve_ir_gain_carries_the_measured_level_offset_of_the_library_file)
+{
+    MemResolver res;
+    std::vector<float> ir (4410, 0.0f);
+    ir[0] = 1.0f;
+    res.files["Impulses/L90 Hall - DeepBlue.flac"] = wavFloat (ir);
+    res.files["Impulses/Woody.flac"] = wavFloat (ir);
+    res.files["Impulses/Other.flac"] = wavFloat (ir);
+    const struct { const char* file; double offset; } cases[] = { { "L90 Hall - DeepBlue.flac", 1.44 }, { "Woody.flac", -0.10 }, { "Other.flac", 0.0 } };
+    for (const auto& c : cases)
+    {
+        const auto conv = map ({
+            { "type", num (9.0) },
+            { "FXConv", map ({
+                { "relativePathToIR", text (c.file) }, { "numChannels", num (1) }, { "numFrames", num (4410) },
+                { "plainParams", map ({ { "kParamEnable", num (1.0) }, { "kParamIpTrim", num (-14.37) }, { "kParamWet", num (8.92) } }) }
+            }) }
+        });
+        Preset p;
+        p.set ("FXRack0", map ({ { "FX", arr ({ conv }) } }));
+        const auto r = run (p.file ("ConvOffset"), &res);
+        CHECK_EQ (r.status, ImportStatus::ok);
+        CHECK_NEAR (value (r, "convolve.ir_gain"), -14.37 + 0.40 + c.offset, 0.02);
+    }
 }

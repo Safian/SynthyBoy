@@ -38,6 +38,19 @@ double convolveIrGainDb (double ipTrim)
     return std::clamp (ipTrim, -34.0, 6.0) + 0.40;
 }
 
+// The level of the source convolution differs from the peak normalised law by a constant per impulse file (m-382: Wet 100 percent, IpTrim -12, the lead voice, level of ours minus source
+// -0.10 / +0.12 / -1.44 / +0.38 / +0.38 dB for the five library files below; no peak, RMS or energy statistic of the files explains it): the correction in dB, by the file name; any other impulse keeps the plain law.
+double convolveIrOffsetDb (const std::string& file)
+{
+    static const struct { const char* name; double db; } kFiles[] = { { "Woody.flac", -0.10 }, { "Crisp.flac", 0.12 }, { "L90 Hall - DeepBlue.flac", 1.44 }, { "Maze.flac", -0.38 }, { "L90 Plate - Big Drums.flac", -0.38 } };
+    const size_t slash = file.find_last_of ('/');
+    const std::string base = slash == std::string::npos ? file : file.substr (slash + 1);
+    for (const auto& f : kFiles)
+        if (base == f.name)
+            return f.db;
+    return 0.0;
+}
+
 // Hall decay (ms) of our module for the Hall Delay knob (0 .. 100 %): the decay at which the envelope of the imported tail is closest to the source tail of
 // a clean burst through the Hall alone (m-298), linear in the logarithm of the decay between the knots.
 double hallDecayMs (double delayKnob)
@@ -772,6 +785,11 @@ void Importer::fxEntry (int rack, int index, int node, const std::string& path)
         {
             put ("utility.classic_mode", 1.0, nullptr);
         }
+        else if (type == kFxTypeConvolve)
+        {
+            // The Wet knob stays the source knob: the module evaluates dry 1 - sin^4 and wet sin^2 after modulation (a route into Wet moves the knob before the law, m-380).
+            put ("convolve.classic_mix", 1.0, nullptr);
+        }
         else wetGain = fxWetGainDb (type);
         if (type == kFxTypeFilter)
         {
@@ -779,7 +797,7 @@ void Importer::fxEntry (int rack, int index, int node, const std::string& path)
         }
         double probeWet = 0.0, probeLevel = 0.0;
         const bool haveLaw = fxMixRemap (type, 0.5, 0.0, probeWet, probeLevel);
-        const bool runtimeMix = type == kFxTypeChorus || type == kFxTypeDistortion || type == kFxTypeFilter || type == kFxTypeReverb || type == kFxTypeDelay || type == kFxTypeHyperDimension || type == kFxTypeFlanger;
+        const bool runtimeMix = type == kFxTypeChorus || type == kFxTypeDistortion || type == kFxTypeFilter || type == kFxTypeReverb || type == kFxTypeDelay || type == kFxTypeHyperDimension || type == kFxTypeFlanger || type == kFxTypeConvolve;
         if (!runtimeMix && (std::fabs (wetGain) > 0.05 || haveLaw) && wetRule != nullptr && levelRule != nullptr && ! (type == kFxTypeHyperDimension && fileOrDefault ("kParamUnison", 4.0) < 0.5))
         {
             const double w = std::max (0.0, std::min (1.0, fileOrDefault ("kParamWet", wetRule->serumDefault) * 0.01));
@@ -802,7 +820,8 @@ void Importer::fxEntry (int rack, int index, int node, const std::string& path)
     {
         put ("convolve.law", 1, nullptr);
         const int trimNumber = find ("kParamIpTrim");
-        put ("convolve.ir_gain", convolveIrGainDb (trimNumber >= 0 && isNumber (trimNumber) ? num (trimNumber) : -18.0), nullptr);
+        const int relNode = get (fxMap, "relativePathToIR");
+        put ("convolve.ir_gain", convolveIrGainDb (trimNumber >= 0 && isNumber (trimNumber) ? num (trimNumber) : -18.0) + (relNode >= 0 && isText (relNode) ? convolveIrOffsetDb (str (relNode)) : 0.0), nullptr);
     }
     // The three-band detector smooths stereo power. The threshold span and attenuation
     // are measured with the other bands disabled. The band ratio scales the global strength linearly.
