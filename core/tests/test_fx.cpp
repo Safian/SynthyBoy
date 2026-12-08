@@ -607,6 +607,56 @@ TEST (fx_imported_undriven_l6_matches_the_measured_impulse_onset)
     CHECK_EQ (left[2], right[2]);
 }
 
+// Imported Ladder Mg FX filter (fxfilter.classic_mix = 1, model 26 style 0): linear drive gain (+24.01 dB at drive 100), (1 + k) resonance passband
+// compensation, and 2x oversampling without touching the native MGLadder path (m-340).
+TEST (fx_imported_ladder_mg_linear_drive_and_resonance_passband)
+{
+    using namespace synthyboy::synth;
+    const auto renderRmsDb = [] (bool classicMix, float driveVal, float resPct, float cutoffHz, float freqHz)
+    {
+        ParamValues values = ParamValues::defaults();
+        const auto setKey = [&] (const char* name, float value)
+        {
+            const int idx = findParamIndex (hashKey (name));
+            CHECK (idx >= 0);
+            if (idx >= 0) values.plain[idx] = value;
+        };
+        setKey ("fxfilter.classic_mix", classicMix ? 1.0f : 0.0f);
+        setKey ("fxfilter.model", 26.0f);
+        setKey ("fxfilter.style", 0.0f);
+        setKey ("fxfilter.cutoff", cutoffHz);
+        setKey ("fxfilter.resonance", resPct);
+        setKey ("fxfilter.drive", driveVal);
+        auto module = makeFxModule (5);
+        module->prepare (48000.0);
+        FxFrame f;
+        f.sampleRate = 48000.0;
+        f.noSmoothing = true;
+        module->update (f, values.plain, nullptr);
+        constexpr int frames = 4096;
+        std::vector<float> l (frames), r (frames);
+        for (int i = 0; i < frames; ++i)
+            l[i] = r[i] = 0.45f * std::sin (2.0f * 3.14159265f * freqHz * static_cast<float> (i) / 48000.0f);
+        module->process (l.data(), r.data(), frames, 0, frames);
+        double sum = 0.0;
+        for (int i = 2048; i < frames; ++i) sum += static_cast<double> (l[i]) * l[i];
+        return 10.0 * std::log10 (std::max (sum / 2048.0, 1.0e-20));
+    };
+    const double dryDb = 10.0 * std::log10 (0.5 * 0.45 * 0.45);
+    // Drive 0 .. 100% (fxfilter.drive 0 .. 20 dB) scales linearly from -1.95 dB to +22.06 dB (+24.01 dB delta).
+    const double d0 = renderRmsDb (true, 0.0f, 0.0f, 9135.0f, 100.0f);
+    const double d100 = renderRmsDb (true, 20.0f, 0.0f, 9135.0f, 100.0f);
+    CHECK_NEAR (d0 - dryDb, -1.95, 0.15);
+    CHECK_NEAR (d100 - d0, 24.01, 0.15);
+    // Passband stays within 0.1 dB from resonance 0% to 75%, whereas native MGLadder drops by >10 dB.
+    const double r0 = renderRmsDb (true, 0.0f, 0.0f, 1000.0f, 50.0f);
+    const double r75 = renderRmsDb (true, 0.0f, 75.0f, 1000.0f, 50.0f);
+    CHECK_NEAR (r75 - r0, 0.0, 0.15);
+    const double nat0 = renderRmsDb (false, 0.0f, 0.0f, 1000.0f, 50.0f);
+    const double nat75 = renderRmsDb (false, 0.0f, 75.0f, 1000.0f, 50.0f);
+    CHECK (nat0 - nat75 > 9.0);
+}
+
 TEST (fx_imported_fixed_phaser_matches_the_measured_complex_response)
 {
     using namespace synthyboy::synth;

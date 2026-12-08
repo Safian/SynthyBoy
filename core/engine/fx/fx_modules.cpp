@@ -437,7 +437,10 @@ public:
         dryGainRamp.reset();
         low6Left = {};
         low6Right = {};
+        ladderLeft = {};
+        ladderRight = {};
         useClassicLow6 = false;
+        useClassicLadderMg = false;
     }
     void configure (const FxFrame& f, const float* b, const float* d) noexcept override
     {
@@ -497,18 +500,33 @@ public:
         wetGain = wetMix (clamp01 (pct (b, d, mix)));
         const bool nextClassicLow6 = useClassicMix && s.clean && drvDb == 0.0f
             && filters::extraFilterTypeOf (s.model, s.style) == static_cast<int> (filters::FilterType::Low6);
+        const bool nextClassicLadderMg = useClassicMix
+            && filters::extraFilterTypeOf (s.model, s.style) == static_cast<int> (filters::FilterType::MGLadder);
         if (nextClassicLow6 != useClassicLow6)
         {
             low6Left = {};
             low6Right = {};
-            if (!nextClassicLow6)
+            if (!nextClassicLow6 && !nextClassicLadderMg)
                 fx.reset();
             useClassicLow6 = nextClassicLow6;
+        }
+        if (nextClassicLadderMg != useClassicLadderMg)
+        {
+            ladderLeft = {};
+            ladderRight = {};
+            if (!nextClassicLadderMg && !nextClassicLow6)
+                fx.reset();
+            useClassicLadderMg = nextClassicLadderMg;
         }
         if (useClassicLow6)
         {
             low6Left.set (s.cutoffHz, f.sampleRate);
             low6Right.set (s.cutoffHzR > 0.0f ? s.cutoffHzR : s.cutoffHz, f.sampleRate);
+        }
+        if (useClassicLadderMg)
+        {
+            ladderLeft.set (s.cutoffHz, s.resonance, drvDb, f.sampleRate, s.noSmoothing);
+            ladderRight.set (s.cutoffHzR > 0.0f ? s.cutoffHzR : s.cutoffHz, s.resonance, drvDb, f.sampleRate, s.noSmoothing);
         }
         if (useClassicMix)
         {
@@ -533,6 +551,11 @@ public:
             {
                 low6Left.process (l + pos, wl, chunk, t0Base + pos, invP, period);
                 low6Right.process (r + pos, wr, chunk, t0Base + pos, invP, period);
+            }
+            else if (useClassicLadderMg)
+            {
+                ladderLeft.process (l + pos, wl, chunk, t0Base + pos, invP, period);
+                ladderRight.process (r + pos, wr, chunk, t0Base + pos, invP, period);
             }
             else
                 fx.process (l + pos, r + pos, wl, wr, chunk, (t0Base + pos) % kControlPeriod);
@@ -604,10 +627,85 @@ private:
         }
     };
 
+    // 2x-oversampled 4-pole ladder for the imported LadderMg FX filter: linear drive gain (no pre-filter cubic clip),
+    // source 136.782-st cutoff scale, and (1 + k) passband compensation (m-340).
+    struct ClassicLadderMg
+    {
+        float s[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
+        float lastCutoff = 0.0f, lastRes = -1.0f, lastDrv = -1.0f;
+        double lastRate = 0.0;
+        ControlRamp gRamp, kRamp, gainRamp;
+
+        void set (float hz, float res, float drvDb, double rate, bool jump) noexcept
+        {
+            if (jump)
+            {
+                gRamp.reset();
+                kRamp.reset();
+                gainRamp.reset();
+            }
+            float nextG = gRamp.cur;
+            if (hz != lastCutoff || rate != lastRate)
+            {
+                const float sourcePosition = std::max (0.0f, (12.0f * std::log2 (std::max (hz, 1.0f) / 440.0f) + 69.0f) / 135.0f);
+                const float sourceHz = 440.0f * std::exp2 ((136.782f * sourcePosition - 69.0f) / 12.0f);
+                const float overRate = 2.0f * static_cast<float> (std::max (rate, 1.0));
+                nextG = std::tan (kPif * std::min (sourceHz, 0.49f * overRate) / overRate);
+                lastCutoff = hz;
+                lastRate = rate;
+            }
+            float nextK = kRamp.cur;
+            if (res != lastRes)
+            {
+                const float r = clamp01 (res);
+                nextK = 3.92f * r;
+                lastRes = res;
+            }
+            float nextGain = gainRamp.cur;
+            if (drvDb != lastDrv)
+            {
+                nextGain = 0.799f * classicFilterDryDrive (drvDb * 5.0f).gain;
+                lastDrv = drvDb;
+            }
+            gRamp.set (nextG);
+            kRamp.set (nextK);
+            gainRamp.set (nextGain);
+        }
+
+        void process (const float* input, float* output, int n, int t0, float invP, int period) noexcept
+        {
+            const bool changing = gRamp.active (period) || kRamp.active (period) || gainRamp.active (period);
+            for (int i = 0; i < n; ++i)
+            {
+                const float g = changing ? gRamp.at (t0, i, invP) : gRamp.cur;
+                const float k = changing ? kRamp.at (t0, i, invP) : kRamp.cur;
+                const float gain = changing ? gainRamp.at (t0, i, invP) : gainRamp.cur;
+                const float G = g / (1.0f + g);
+                const float G0 = 1.0f / (1.0f + g);
+                const float G2 = G * G, G3 = G2 * G, G4 = G3 * G;
+                const float inScaled = input[i] * gain;
+                const float denom = 1.0f + k * G4;
+                float y4 = 0.0f;
+                for (int sub = 0; sub < 2; ++sub)
+                {
+                    const float S = G0 * (G3 * s[0] + G2 * s[1] + G * s[2] + s[3]);
+                    const float fb = std::tanh (S * 0.1f) * 10.0f;
+                    const float u = (inScaled - k * fb) / denom;
+                    const float v0 = G * (u - s[0]); const float y1 = v0 + s[0]; s[0] = flushDenormal (v0 + y1);
+                    const float v1 = G * (y1 - s[1]); const float y2 = v1 + s[1]; s[1] = flushDenormal (v1 + y2);
+                    const float v2 = G * (y2 - s[2]); const float y3 = v2 + s[2]; s[2] = flushDenormal (v2 + y3);
+                    const float v3 = G * (y3 - s[3]); y4 = v3 + s[3]; s[3] = flushDenormal (v3 + y4);
+                }
+                output[i] = y4 * (1.0f + k);
+            }
+        }
+    };
+
     FilterUnit fx;
     float wetGain = 1.0f, dryGain = 0.0f;
-    bool useClassicMix = false, useClassicLow6 = false;
+    bool useClassicMix = false, useClassicLow6 = false, useClassicLadderMg = false;
     ClassicLow6 low6Left, low6Right;
+    ClassicLadderMg ladderLeft, ladderRight;
     ControlRamp wetGainRamp, dryGainRamp;
     int model, style, cutoff, res, drive, blend, mix, var, keytrack, pan, combOffset, formantX, formantY, formantRes, formantSpread, formantTranspose, cleanMode, classicMix;
 };

@@ -345,18 +345,20 @@ TEST (serum_fx_multiband_comp_scales_the_global_ratio_below_by_the_band_value)
     CHECK (! hasReportItem (r, ItemKind::dropped, "kParamRatioBelow"));
 }
 
-// Bell Ladder Mg FX filter: the output level follows the measured drive gain law (level error +5.4 .. -1.5 dB -> within 0.4 dB on a clean saw, m-331).
+// Bell Ladder Mg FX filter: ClassicLadderMg in fx_modules.cpp applies the -1.95 dB base gain and linear drive gain directly, leaving fxfilter.level at the stored output level (m-340).
 TEST (serum_fx_ladder_mg_filter_level_follows_the_measured_drive_gain)
 {
-    const auto levelFor = [] (double drive)
+    const auto importFilter = [] (double drive, double levelOut)
     {
-        const auto r = run (wrapFxRack ({ fxModule ("FXFilter", 7.0, { { "kParamEnable", num (1.0) }, { "kParamType", text ("LadderMg") }, { "kParamFreq", num (0.52) },
-                                                                      { "kParamDrive", num (drive) }, { "kParamWet", num (100.0) } }) }));
-        return slotPlain (r, 0, "fxfilter.level");
+        return run (wrapFxRack ({ fxModule ("FXFilter", 7.0, { { "kParamEnable", num (1.0) }, { "kParamType", text ("LadderMg") }, { "kParamFreq", num (0.52) },
+                                                              { "kParamDrive", num (drive) }, { "kParamLevelOut", num (levelOut) }, { "kParamWet", num (100.0) } }) }));
     };
-    CHECK_NEAR (levelFor (0.0), -5.62 + 0.0, 0.4);
-    CHECK_NEAR (levelFor (30.0), -5.31, 0.4);
-    CHECK_NEAR (levelFor (100.0), 1.83, 0.4);
+    const auto r0 = importFilter (0.0, 0.5);
+    const auto r100 = importFilter (100.0, 0.5);
+    CHECK_EQ (slotPlain (r0, 0, "fxfilter.classic_mix"), 1.0f);
+    CHECK_NEAR (slotPlain (r0, 0, "fxfilter.level"), 0.0, 1.0e-4);
+    CHECK_NEAR (slotPlain (r100, 0, "fxfilter.level"), 0.0, 1.0e-4);
+    CHECK_NEAR (slotPlain (r100, 0, "fxfilter.drive"), 20.0, 1.0e-4);
 }
 
 // The import report lists the units that the FX budget of tier low bypasses (Hyper 20 + Reverb 20 percent against 35): the engine's own admission evaluates the imported keys (m-335).
