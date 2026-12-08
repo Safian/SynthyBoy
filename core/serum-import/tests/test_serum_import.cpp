@@ -2432,6 +2432,21 @@ TEST (serum_report_marks_a_route_to_a_disabled_fx_unit_as_inactive)
     for (const auto impact : enabled) CHECK (impact == SerumLossImpact::signal);
 }
 
+// The loop crossfade of an oscillator that is not a sample has nothing to act on: an ignored entry, not a dropped one.
+TEST (serum_loop_crossfade_of_a_wavetable_oscillator_is_ignored_not_dropped)
+{
+    Preset p;
+    p.set ("Oscillator0", map ({ { "plainParams", plain ({ { "kParamLoopCrossfade", 50.0 } }) }, { "WTOsc0", map ({ { "plainParams", map ({}) } }) } }));
+    int found = 0;
+    for (const auto& e : run (p.file()).report.entries)
+        if (e.serumPath.find ("kParamLoopCrossfade") != std::string::npos)
+        {
+            ++found;
+            CHECK (e.kind == ItemKind::ignored);
+        }
+    CHECK_EQ (found, 1);
+}
+
 // A Path LFO runs along its XY path with equal time per segment and outputs the X coordinate (unipolar); reference render of a diamond
 // path (X 0, .5, 1, .5) and an open polyline (X .1, .9, .3) matches within 0.15 dB (m-324).
 TEST (serum_path_lfo_imports_the_x_coordinate_over_equal_segments)

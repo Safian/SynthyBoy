@@ -563,6 +563,8 @@ void Importer::oscillator (int i)
                 setByFile[static_cast<size_t> (indexOf (key ("sample.loop_xfade")))] = 1;
                 entry (ItemKind::approximated, cl ? Reason::clamped : Reason::tierNote, area, on + "/plainParams/kParamLoopCrossfade", valueText (lx), key ("sample.loop_xfade"), fmt (st), "loop_crossfade_percent_of_loop_to_ms");
             }
+            else if (! sampleLike)
+                entry (ItemKind::ignored, Reason::exact, area, on + "/plainParams/kParamLoopCrossfade", valueText (lx), "", "", "loop_crossfade_inactive_oscillator_type");   // only a sample loops
             else
                 entry (ItemKind::dropped, Reason::noEngineEquivalent, area, on + "/plainParams/kParamLoopCrossfade", valueText (lx), "", "", "loop_crossfade_without_sample");
             consume (lx);
