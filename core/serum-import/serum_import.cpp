@@ -571,6 +571,24 @@ void Importer::adjustVoiceModSlots()
                     break;
                 }
         }
+        else if (destType == "NoiseOsc" && destParam == "kParamColor" && R.values.plain[static_cast<size_t> (indexOf ("noise.type"))] >= 0.5)
+        {
+            // A noise file plays at the rate of its colour dial: the modulation moves the playback rate, not the colour filter. The dial is 384 st per unit
+            // below its middle and 96 st per unit above it; noise.pitch spans 96 st at a depth of 1, so the depth follows the side of the stored dial.
+            const int pitchIdx = indexOf ("noise.pitch");
+            const int colorNode = get (get (get (0, "Oscillator3"), "NoiseOsc3"), "plainParams");
+            const double color = num (get (colorNode, "kParamColor"), 0.5);
+            const double st = store (amtKey, std::clamp (num (amountNode) * (color < 0.5 ? 4.0 : 1.0), -100.0, 100.0));
+            store (std::string (pfxBuf) + ".destination", static_cast<double> (modDestinationChoiceOf (static_cast<size_t> (pitchIdx))));
+            for (auto& e : R.report.entries)
+                if (e.area == area && e.ourKey == amtKey)
+                    e.ourValue = fmt (st);
+                else if (e.area == area && e.ourKey == std::string (pfxBuf) + ".destination")
+                {
+                    e.ourValue = "noise.pitch";
+                    e.detail = "noise_sample_color_modulates_playback_rate";
+                }
+        }
     }
 }
 

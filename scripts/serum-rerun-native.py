@@ -6,7 +6,7 @@
 Usage: scripts/serum-rerun-native.py MANIFEST RUN_DIR OUT_DIR [--ids a,b,...] [--tier high|low]
                                        [--importer EXE] [--native EXE] [--serum-root DIR]
   MANIFEST is the probe manifest of the earlier run (preset paths relative to its directory), RUN_DIR its `run/<tier>/take-1`
-  directory (or the `run` directory of a probe without tiers) that holds `<case>/reference.wav`. The reference runner is not started.
+  directory (or the `run` directory of a probe without tiers) that holds `<case>/reference.wav`; a case that names its own `reference` uses that file. The reference runner is not started.
   OUT_DIR gets a manifest copy with `reference` per case and the serum-parity.py output; one line per case is printed
   (level, spectrum, envelope, side/mid). Exit 1 when a reference WAV is missing.
 """
@@ -40,6 +40,8 @@ def main() -> int:
         if wanted and case["id"] not in wanted:
             continue
         ref = args.run_dir / case["id"] / "reference.wav"
+        if not ref.is_file() and "reference" in case:  # a manifest that names its own reference (relative to the manifest)
+            ref = (args.manifest.resolve().parent / case["reference"])
         if not ref.is_file():
             print(f"missing reference WAV: {ref}", file=sys.stderr)
             return 1

@@ -2513,3 +2513,48 @@ TEST (voice_classic_voice_amp_linear_gain_and_pd_phase)
     CHECK_NEAR (p0, 0.25f, 1e-6f);
     CHECK_NEAR (p1, 0.25f + 0.1f * 5.275f * 0.0625f, 1e-5f);
 }
+
+// An imported level destination sums the modulation in the amplitude-squared knob domain and stops at the knob end: a 25 % oscillator level (knob 0.5) with a
+// constant +100 % modulation reaches the full level (amplitude x4) and stops there.
+TEST (voice_classic_level_modulation_stops_at_the_knob_end)
+{
+    auto rms = [] (bool classic)
+    {
+        auto e = make();
+        set (*e, "master.volume", 0.0f);
+        set (*e, "master.velocity_track", 0.0f);
+        set (*e, "osc1.on", 1.0f);
+        set (*e, "osc1.level", 25.0f);
+        set (*e, "osc1.wavetable", static_cast<float> (kWavetableSub));
+        set (*e, "osc1.frame", 0.0f);
+        set (*e, "osc1.destination", 3.0f);
+        set (*e, "matrix.classic_transfer", classic ? 1.0f : 0.0f);
+        set (*e, "macro.1", 100.0f);
+        set (*e, "mod01.source", srcChoice ("macro1"));
+        set (*e, "mod01.destination", dstChoice ("osc1.level"));
+        set (*e, "mod01.amount", 100.0f);
+        const auto out = sbtest::render (*e, { sbtest::noteOn (0, 60) }, 12000, 256);
+        double sq = 0.0;
+        for (size_t i = 6000; i < 12000; ++i)
+            sq += static_cast<double> (out.left[i]) * out.left[i];
+        return std::sqrt (sq / 6000.0);
+    };
+    auto base = [] ()
+    {
+        auto e = make();
+        set (*e, "master.volume", 0.0f);
+        set (*e, "master.velocity_track", 0.0f);
+        set (*e, "osc1.on", 1.0f);
+        set (*e, "osc1.level", 25.0f);
+        set (*e, "osc1.wavetable", static_cast<float> (kWavetableSub));
+        set (*e, "osc1.frame", 0.0f);
+        set (*e, "osc1.destination", 3.0f);
+        const auto out = sbtest::render (*e, { sbtest::noteOn (0, 60) }, 12000, 256);
+        double sq = 0.0;
+        for (size_t i = 6000; i < 12000; ++i)
+            sq += static_cast<double> (out.left[i]) * out.left[i];
+        return std::sqrt (sq / 6000.0);
+    };
+    const double b = base();
+    CHECK_NEAR (rms (true) / b, 4.0, 0.15);
+}

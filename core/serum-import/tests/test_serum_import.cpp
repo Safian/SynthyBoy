@@ -532,6 +532,25 @@ TEST (serum_noise_source_takes_the_sample_file_the_embedded_data_or_the_colour)
             CHECK_EQ (colored.report.unaccounted, 0);
         }
     }
+    // 1b. the colour of a noise FILE is the playback rate, so a modulation of the colour moves noise.pitch (not the colour filter): 96 st per unit above the middle
+    //     of the dial, 384 st per unit below it, noise.pitch spans 96 st at a depth of 1
+    for (const double color : { 0.8, 0.25 })
+    {
+        MemResolver res;
+        std::vector<float> noise (2000, 0.25f);
+        res.files["Noises/Organics/Hum.wav"] = wavFloat (noise);
+        Map block = meta (2000, 1, 44100);
+        block.push_back ({ "relativePathToNoiseSample", text ("Organics/Hum.wav") });
+        block.push_back ({ "plainParams", plain ({ { "kParamColor", color } }) });
+        Preset p = noisePreset (block);
+        p.set ("ModSlot0", map ({ { "source", nums ({ 3, 0 }) }, { "destModuleTypeString", text ("NoiseOsc") }, { "destModuleID", num (3) },
+                                 { "destModuleParamName", text ("kParamColor") }, { "destModuleParamID", num (0) }, { "plainParams", plain ({ { "kParamAmount", 20 } }) } }));
+        const SerumImportResult r = run (p.file(), &res);
+        CHECK_EQ (r.report.unaccounted, 0);
+        CHECK_EQ (r.values.plain[modSlotParams (0).destination], static_cast<float> (modDestinationChoiceOf (static_cast<size_t> (findParamIndex (hashKey ("noise.pitch"))))));
+        CHECK_NEAR (r.values.plain[modSlotParams (0).amount], color < 0.5 ? 80.0 : 20.0, 1e-3);
+        CHECK (entryWith (r, "noise_sample_color_modulates_playback_rate") >= 0);
+    }
     // 2. the data embedded in the preset wins over the file name beside it
     {
         MemResolver res;

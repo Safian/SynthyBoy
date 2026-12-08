@@ -255,6 +255,26 @@ void Voice::clearMod() noexcept
 float Voice::modulatedSlow (int idx, float b, float d) const noexcept
 {
     const auto& filters = pidx->filter;
+    if (gl->base[pidx->classicMatrixTransfer] >= 0.5f)
+    {
+        // Imported presets sum the modulation in the knob domain of a level and stop at the knob end: the oscillator and noise levels are an amplitude
+        // squared knob, a bus send is a cubed knob (both 0 .. 1).
+        bool squareKnob = idx == pidx->noise.level, cubeKnob = idx == pidx->noise.bus1Send || idx == pidx->noise.bus2Send;
+        for (int o = 0; o < 4 && !squareKnob && !cubeKnob; ++o)
+        {
+            squareKnob = idx == pidx->osc[o].level;
+            cubeKnob = idx == pidx->osc[o].bus1Send || idx == pidx->osc[o].bus2Send;
+        }
+        for (int f = 0; f < 2 && !cubeKnob; ++f)
+            cubeKnob = idx == filters[f].bus1Send || idx == filters[f].bus2Send;
+        if (squareKnob || cubeKnob)
+        {
+            const float v = std::max (b * 0.01f, 0.0f);
+            const float knob = squareKnob ? std::sqrt (v) : std::cbrt (v);
+            const float moved = std::max (0.0f, std::min (knob + d, std::max (knob, 1.0f)));
+            return 100.0f * (squareKnob ? moved * moved : moved * moved * moved);
+        }
+    }
     if (idx == filters[0].drive || idx == filters[1].drive)
     {
         const float initial = gl->base[filters[idx == filters[0].drive ? 0 : 1].sourceDrive];
