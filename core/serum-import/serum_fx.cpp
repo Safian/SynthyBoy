@@ -1135,6 +1135,28 @@ void Importer::modSlots()
             auto target = reportPaths.find (destType + std::to_string (destId));
             if (target != reportPaths.end()) reportPaths[name] = target->second;
         }
+        else if (isNumber (idNode) && destType.rfind ("FX", 0) == 0 && destType.rfind ("FXSplit", 0) != 0 && destType != "FXRack")
+        {
+            // a route into an FX unit that is stored disabled and that nothing switches on is inactive: the unit id is 100 * rack + position in the rack. The key
+            // `<unit type><id>` of an earlier pass is used when present, else the unit is read from the rack list here, so the answer does not depend on the order of the passes
+            const std::string key = destType + std::to_string (destId);
+            const auto target = reportPaths.find (key);
+            if (target != reportPaths.end())
+                reportPaths[name] = target->second;
+            else if (! switchesModulated && destId >= 0 && destId / 100 < 3)
+            {
+                const int list = get (get (0, ("FXRack" + std::to_string (destId / 100)).c_str()), "FX");
+                const uint32_t pos = static_cast<uint32_t> (destId % 100);
+                if (list >= 0 && N (list).type == cbor::Type::array && ! N (list).floatArray && pos < N (list).count)
+                {
+                    int body = -1;
+                    forMap (static_cast<int> (d.kids[N (list).first + pos]), [&] (const std::string& nm, int v, int) { if (nm == destType && isMap (v)) body = v; });
+                    const int enable = get (get (body, "plainParams"), "kParamEnable");
+                    if (body >= 0 && isNumber (enable) && num (enable, 1.0) == 0.0)
+                        reportPaths[name] = SerumLossImpact::inactive;
+                }
+            }
+        }
         // the main source
         const char* sname = "";
         Fid sfid = Fid::exact;

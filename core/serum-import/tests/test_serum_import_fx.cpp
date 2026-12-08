@@ -485,3 +485,28 @@ TEST (serum_fx_hall_reverb_freq_and_freq_b_curves)
     CHECK_NEAR (slotPlain (hi100, 0, "reverb.high_shelf_cutoff"), 3000.0, 1e-3);
     CHECK_NEAR (slotPlain (hi100, 0, "reverb.pre_high_cut"), 12000.0, 1e-3);
 }
+
+// A dropped route (here an unmodelled source) whose destination FX unit is stored disabled (kParamEnable 0, nothing switches it) is reported inactive; the unit id of the route is 100 * rack + position in the rack.
+TEST (serum_fx_report_marks_a_route_to_a_disabled_fx_unit_as_inactive)
+{
+    const auto routeImpacts = [] (double enable, int destId)
+    {
+        Preset p;
+        p.set ("FXRack0", map ({ { "FX", arr ({ fxModule ("FXHyperD", 9.0, { { "kParamWet", num (50.0) } }),
+                                                 fxModule ("FXReverb", 6.0, { { "kParamEnable", num (enable) }, { "kParamWet", num (40.0) } }) }) } }));
+        p.set ("ModSlot0", map ({ { "source", nums ({ 999.0, 0.0 }) }, { "destModuleTypeString", text ("FXReverb") }, { "destModuleID", num (destId) },
+                                 { "destModuleParamName", text ("kParamWet") }, { "plainParams", plain ({ { "kParamAmount", 60.0 } }) } }));
+        std::vector<SerumLossImpact> out;
+        for (const auto& e : run (p.file()).report.entries)
+            if (e.serumPath.rfind ("ModSlot0", 0) == 0 && e.kind == ItemKind::dropped) out.push_back (e.impact);
+        return out;
+    };
+    const auto disabled = routeImpacts (0.0, 1);
+    const auto enabled = routeImpacts (1.0, 1);
+    const auto otherUnit = routeImpacts (0.0, 0);
+    CHECK (! disabled.empty());
+    CHECK (! enabled.empty());
+    for (const auto impact : disabled) CHECK (impact == SerumLossImpact::inactive);
+    for (const auto impact : enabled) CHECK (impact != SerumLossImpact::inactive);
+    for (const auto impact : otherUnit) CHECK (impact != SerumLossImpact::inactive);
+}

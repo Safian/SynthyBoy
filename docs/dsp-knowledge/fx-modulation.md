@@ -78,6 +78,10 @@ In imported Hall (`reverb.type == 2`, `classicWetGain >= 0`), the native 1-pole 
 - **Frequency-dependent Delay and Size laws**: LF `T60` follows `raw` (softened `2.52 + (raw - 2.52) * 0.97` above `2.52 s`) scaled gently by `sizeTimeScale` (`0.66..0.93..1.00` up to 54.7% Size, `exp2((size - 0.54695) * 1.95)` above) while fixed per-pass loop air damping caps HF `T60` near `2.6..3.3 s` as `Delay` reaches 100%, with logarithmic-prime tank lengths `{37.3 .. 127.7 ms}` and integer-sample tank all-passes (`{11.3 .. 37.9 ms}` scaled by `sizeDelayScale^0.8`), calibrated via `sqrt(sizeDelayScale / sizeTimeScale)` + `-2.6 * (size - 0.54695) dB` instead of `erLevel` taps.
 - **Residual**: `Brass R0-2` reaches `0.81 / 1.03 dB` (`-0.06 dB` level), `round4/hall base` `1.83 / 1.27 dB`, `sus_dl36` continuous noise `1.40 / 0.86 dB`, `Pad R0-1` `2.66 / 2.05 dB` (`+0.36 dB` level), and `Bell R0-0` `2.40 / 2.44 dB` (`-0.09 dB` level); the remaining `~2.4-2.7 dB` spectrum variance on sustained chord/bell stages is the modal-structure floor: the source Hall against itself with Size moved by one to three points scores `2.0-3.3 dB` spectrum and `2.1-2.8 dB` envelope on the pad phrase ([m-346](../measurements/README.md#m-346)); Size 80 and 100 (outside the factory Hall range 35-55) and Size 0 and 10 stay `3.4-7.9 dB` off (native `Reverb` stays bit-identical).
 
+## Routes into a disabled FX unit
+
+The import report marks a modulation route (`ModSlotN`) whose destination FX unit is stored disabled (`kParamEnable` 0, nothing modulates the switch) as inactive: its dropped and approximated entries do not count as signal loss. The unit is found by `destModuleTypeString` and `destModuleID` = 100 * rack + position in the rack (`Importer::modSlots`). None of the ten factory cases stores a disabled FX unit.
+
 ## Decisions
 
 - Keep structural choices excluded as fixed FX destinations: power, effect model/type, room/IR selection, rack/order, sync/division, band count, quality and latency switches. Chorus voices and Hyper unison remain excluded because they change discrete voice/lane counts.
