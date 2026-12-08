@@ -813,7 +813,10 @@ void Importer::fxEntry (int rack, int index, int node, const std::string& path)
             const std::string g = std::string ("compressor.") + kBand[b] + ".";
             derived ("kParamThreshUD" + n, g + "upper_threshold", kBandKneeDb[b] + offset, "multiband_upper_and_lower_knees");
             put (g + "lower_threshold", kLowerKneeDb[b] + offset, nullptr);
-            derived ("kParamRatioBelow", g + "lower_ratio", 100.0 * below, "multiband_upward_ratio_all_bands");
+            // a per-band RatioBelow scales the global one (bass 808 Diesel: 0.318 global with bands 0.45 / 0 / 0.84; the product 14 / 0 / 27 % brings the stage from 1.23 / 1.13 to 0.55 / 0.53 dB, m-330)
+            const double lowerRatio = 100.0 * below * std::clamp (fileOr (("kParamRatioBelow" + n).c_str(), 1.0), 0.0, 1.0);
+            derived ("kParamRatioBelow", g + "lower_ratio", lowerRatio, "multiband_upward_ratio_all_bands");
+            derived ("kParamRatioBelow" + n, g + "lower_ratio", lowerRatio, "multiband_per_band_upward_ratio");
             derived ("kParamRatio" + n, g + "upper_ratio", 100.0 * strength * ratio, "multiband_downward_ratio");
             derived ("kParamGain" + n, g + "gain", makeupDb + fileOr (("kParamGain" + n).c_str(), 0.0), "multiband_gain_including_makeup");
         }
