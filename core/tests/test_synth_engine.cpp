@@ -151,6 +151,27 @@ TEST (engine_linear_filter_blend_sums_at_unity_with_bypassed_filters)
     CHECK (rms (equalPower) > rms (halfway) * 1.5);
 }
 
+TEST (imported_oscillator_level_modulation_clamps_at_full_scale)
+{
+    const auto render = [] (bool classic, float depth)
+    {
+        auto e = make();
+        set (*e, "matrix.classic_transfer", classic ? 1.0f : 0.0f);
+        set (*e, "osc1.level", 100.0f);
+        set (*e, "mod01.source", srcChoice ("fixed"));
+        set (*e, "mod01.destination", dstChoice ("osc1.level"));
+        set (*e, "mod01.amount", depth);
+        return renderNote (*e, 60, 1.0f, 0.12, 0.12);
+    };
+    const auto base = render (true, 0.0f);
+    const auto limited = render (true, 25.0f);
+    const auto native = render (false, 25.0f);
+    const double rms = rmsOf (base.l, 1440, 4800);
+    CHECK (rms > 0.001);
+    CHECK_NEAR (rmsOf (limited.l, 1440, 4800), rms, 1.0e-5);
+    CHECK (rmsOf (native.l, 1440, 4800) > 1.2 * rms);
+}
+
 TEST (imported_filter_drive_uses_the_source_curve_and_its_output_gain)
 {
     auto render = [] (bool modulated)
@@ -182,6 +203,52 @@ TEST (imported_filter_drive_uses_the_source_curve_and_its_output_gain)
         CHECK_NEAR (modulated.l[i], reference.l[i], 1.0e-5f);
         CHECK_NEAR (modulated.r[i], reference.r[i], 1.0e-5f);
     }
+}
+
+TEST (filter_output_modulation_matches_the_static_level_after_summing_slots)
+{
+    const auto render = [] (bool imported, bool modulate, float mix, float knob, float amount)
+    {
+        auto e = make();
+        set (*e, "osc1.destination", 0.0f);
+        set (*e, "filter1.on", 1.0f);
+        set (*e, "filter1.mix", mix);
+        const float base = 40.0f * std::log10 (2.0f * knob);
+        const float moved = std::clamp (knob + amount, 0.0f, 1.0f);
+        const float target = imported ? (moved > 0.0f ? 40.0f * std::log10 (2.0f * moved) : -60.0f)
+                                      : base + amount * 72.0f;
+        const float trim = imported ? 3.0f : 0.0f;
+        set (*e, "filter1.level", (modulate ? base : std::clamp (target, -60.0f, 12.0f)) + trim);
+        if (imported)
+        {
+            set (*e, "filter1.source_drive", 0.0f);
+            set (*e, "filter1.source_wet_trim", trim);
+        }
+        if (modulate)
+        {
+            for (const char* slot : { "mod01", "mod02" })
+            {
+                const std::string prefix = slot;
+                set (*e, (prefix + ".source").c_str(), srcChoice ("fixed"));
+                set (*e, (prefix + ".destination").c_str(), dstChoice ("filter1.level"));
+                set (*e, (prefix + ".amount").c_str(), 50.0f * amount);
+            }
+        }
+        return renderNote (*e, 60, 1.0f, 0.12, 0.12);
+    };
+    for (bool imported : { false, true })
+        for (float mix : { 0.0f, 50.0f, 100.0f })
+            for (float amount : { -0.2f, 0.3f })
+            {
+                const auto mod = render (imported, true, mix, 0.1f, amount);
+                const auto fixed = render (imported, false, mix, 0.1f, amount);
+                CHECK (rmsOf (fixed.l, 1440, 4800) > 0.0);
+                for (size_t i = 1440; i < 4800; ++i)
+                {
+                    CHECK_NEAR (mod.l[i], fixed.l[i], 1.0e-5f);
+                    CHECK_NEAR (mod.r[i], fixed.r[i], 1.0e-5f);
+                }
+            }
 }
 
 TEST (imported_filter_dry_drive_has_its_own_gain_and_blends_linearly)

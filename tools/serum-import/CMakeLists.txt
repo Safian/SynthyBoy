@@ -11,3 +11,14 @@ if(MSVC)
 else()
     target_compile_options(synthyboy_serum_import PRIVATE -Wall -Wextra -Wpedantic)
 endif()
+
+# Workstation-only packaging helper for scripts/serum-capture.py.
+add_executable(synthyboy_capture_pack capture_pack.cpp)
+target_link_libraries(synthyboy_capture_pack PRIVATE synthyboy_core)
+set_target_properties(synthyboy_capture_pack PROPERTIES CXX_EXTENSIONS OFF)
+
+find_package(Python3 COMPONENTS Interpreter QUIET)
+if(Python3_Interpreter_FOUND)
+    add_test(NAME synthyboy_serum_capture COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/test_capture.py"
+             $<TARGET_FILE:synthyboy_capture_pack> $<TARGET_FILE:synthyboy_ref_render>)
+endif()

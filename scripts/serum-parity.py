@@ -15,6 +15,7 @@ import json
 import math
 import os
 import re
+import shutil
 import struct
 import subprocess
 from collections import defaultdict, deque
@@ -25,6 +26,9 @@ import numpy as np
 from scipy.io import wavfile
 from scipy.ndimage import uniform_filter1d
 from scipy.signal import correlate, find_peaks, stft
+
+
+BAND_EDGES = (0, 125, 250, 450, 750, 1200, 1850, 2850, 4500, 7200, 11700, np.inf)
 
 
 def midi_tracks(data):
@@ -261,20 +265,18 @@ def pitch_metrics(reference, native, sample_rate, key):
 
 
 def metrics(reference, native, sample_rate, notes=None):
-    if not np.any(reference) or not np.any(native):
-        raise ValueError("silent reference or native audio")
-    normalized = [a / np.sqrt(np.mean(a ** 2)) for a in (reference, native)]
+    if not np.any(reference):
+        raise ValueError("silent reference audio")
+    normalized = [a / max(np.sqrt(np.mean(a ** 2)), 1e-12) for a in (reference, native)]
     block = round(sample_rate * .05)
     env = [10 * np.log10(np.maximum(np.mean(a[:len(a) // block * block].reshape(-1, block, 2) ** 2,
                                             axis=(1, 2)), 1e-12)) for a in normalized]
     nfft = round(sample_rate * .064)
     spectra = []
-    pairs = list(zip((0, 125, 250, 450, 750, 1200, 1850, 2850, 4500, 7200, 11700),
-                     (125, 250, 450, 750, 1200, 1850, 2850, 4500, 7200, 11700, np.inf)))
     for a in normalized:
         f, _, transform = stft(a.T, fs=sample_rate, nperseg=nfft, noverlap=round(nfft * .8125))
         power = np.mean(abs(transform) ** 2, axis=0)
-        bands = np.array([power[(f >= lo) & (f < hi)].sum(axis=0) for lo, hi in pairs])
+        bands = np.array([power[(f >= lo) & (f < hi)].sum(axis=0) for lo, hi in zip(BAND_EDGES, BAND_EDGES[1:])])
         spectra.append(10 * np.log10(np.maximum(uniform_filter1d(bands, 5, axis=1), 1e-9)))
     active = env[0] > -37
     if not np.any(active):
@@ -306,6 +308,13 @@ def metrics(reference, native, sample_rate, notes=None):
         "stereo": channel_metrics(reference, native),
     }
     if notes:
+        held = np.zeros(len(raw_ref), dtype=bool)
+        for _, _, start, end in notes:
+            held[start // window:(end + window - 1) // window] = True
+        missing = present_ref & (raw_native < -70.0)
+        out["dropout_windows"] = {name: {"reference_active": int(np.sum(present_ref & mask)),
+                                         "missing": int(np.sum(missing & mask))}
+                                  for name, mask in (("held", held), ("released", ~held))}
         last_off = max(end for _, _, _, end in notes)
         if last_off < len(reference):
             rel_ref_env, rel_nat_env = (window_db(signal[last_off:]) for signal in (reference, native))
@@ -366,6 +375,7 @@ def evaluate_thresholds(scores, thresholds):
         ("max_envelope_p95_db", scores.get("envelope_p95_db")),
         ("max_abs_level_delta_db", scores.get("abs_level_delta_db")),
         ("max_relative_rms_percent", scores.get("relative_rms_percent")),
+        ("max_aligned_rms_percent", scores.get("aligned_waveform", {}).get("relative_rms_percent")),
         ("max_dropout_ratio", scores.get("dropout_ratio")),
         ("max_spurious_ratio", scores.get("spurious_ratio")),
         ("max_release_envelope_db", scores.get("release_envelope_db")),
@@ -397,13 +407,65 @@ def evaluate_thresholds(scores, thresholds):
     return not failures, failures
 
 
-def compare(case, base, out, args, default_thresholds=None):
+def aligned_waveform(reference, native, rate):
+    """Report one shared integer lag for stereo. Positive means native is late."""
+    limit = min(round(rate * .005), (len(reference) - 1) // 2)
+    center = len(reference) - 1
+    corr = sum(correlate(native[:, ch], reference[:, ch], method="fft")[center - limit:center + limit + 1]
+               for ch in range(2))
+    lag = int(np.argmax(corr)) - limit if np.any(native) else 0
+    before = reference[max(0, -lag):len(reference) - max(0, lag)]
+    after = native[max(0, lag):len(native) - max(0, -lag)]
+    norm = np.linalg.norm(before)
+    return {"lag_samples": lag, "relative_rms_percent": float(100 * np.linalg.norm(after - before) / norm)
+            if norm else None}
+
+
+def capture_features(signal, rate):
+    """Raw (unmatched gain) level, spectrum, envelope and stereo width per capture."""
+    block = round(rate * .05)
+    env = signal[:len(signal) // block * block].reshape(-1, block, 2)
+    envelope = 10 * np.log10(np.maximum(np.mean(env ** 2, axis=(1, 2)), 1e-12))
+    size = round(rate * .064)
+    f, _, transform = stft(signal.T, fs=rate, nperseg=size, noverlap=size // 2)
+    power = np.mean(abs(transform) ** 2, axis=(0, 2))
+    band_db = [float(10 * np.log10(max(power[(f >= lo) & (f < hi)].sum(), 1e-12)))
+               for lo, hi in zip(BAND_EDGES, BAND_EDGES[1:]) if lo < rate / 2]
+    return {"level_dbfs": rms_db(signal), "envelope_dbfs": envelope.tolist(), "band_power_db": band_db,
+            "side_mid_db": rms_db((signal[:, 0] - signal[:, 1]) / 2) - rms_db(signal.mean(axis=1))}
+
+
+def prepare_patch(case, preset, fmt, root, args):
+    if fmt == "native":
+        if case.get("embedded_midi"):
+            raise ValueError("embedded_midi requires an imported source preset")
+        # A standalone package has its content next to the preset. The desktop
+        # import layout keeps presets/ and content/ under the same directory.
+        user_dir = preset.parent
+        if not (user_dir / "content").is_dir() and user_dir.name == "presets":
+            user_dir = user_dir.parent
+        return preset, user_dir, None
+    importer = args.vital_importer if fmt == "vital" else args.importer
+    if importer is None:
+        raise ValueError(f"{fmt} case requires " + ("--vital-importer" if fmt == "vital" else "--importer"))
+    folder = root / "presets"
+    folder.mkdir(parents=True, exist_ok=True)
+    command = [importer, "--in", preset, "--out", folder, "--content-dir", root / "content", "--report"]
+    if fmt == "serum" and args.serum_root:
+        command += ["--serum-root", args.serum_root]
+    log = root / "import.log"
+    run(command, log)
+    return folder / f"{preset.stem}.sbpreset", root, load_import_report(folder, preset.stem, log)
+
+
+def compare(case, base, out, args, default_thresholds=None, prepared=None, tier=None):
+    tier = tier or args.tier
     stem = case["id"]
     if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_-]*", stem):
         raise ValueError(f"invalid case id {stem!r}")
     root = out / stem
     root.mkdir(parents=True, exist_ok=False)
-    preset = (base / case["preset"]).resolve()
+    preset = ((args.preset_root or base) / case["preset"]).resolve()
     fmt = case_format(case, preset)
     sr = args.rate
     if not math.isfinite(case["duration"]) or not .1 <= case["duration"] <= 600:
@@ -423,41 +485,39 @@ def compare(case, base, out, args, default_thresholds=None):
         bpm = bpm or 120.0
     if max(end for _, _, _, end in notes) > frames:
         raise ValueError(f"note-off beyond duration for {stem}")
+    render_notes = notes
+    preroll = 0
+    if "lead_in" in case:
+        duration, script = case["lead_in"]
+        preroll = round(duration * sr)
+        history = literal_notes(script, sr) if script else []
+        if any(end > preroll for _, _, _, end in history):
+            raise ValueError(f"{stem}: lead-in exceeds preroll duration")
+        render_notes = history + [[key, velocity, start + preroll, end + preroll]
+                                  for key, velocity, start, end in notes]
+    render_frames = frames + preroll
+    if render_frames > 600 * sr:
+        raise ValueError(f"{stem}: rendered duration including preroll exceeds 600 seconds")
     note_spec = ",".join(f"{key}:{velocity}:{start / sr:.15g}:{(end - start) / sr:.15g}"
-                         for key, velocity, start, end in notes)
+                         for key, velocity, start, end in render_notes)
 
-    import_report = None
-    if fmt == "native":
-        native_preset = preset
-        if case.get("embedded_midi"):
-            raise ValueError("embedded_midi requires an imported source preset")
-    else:
-        imported_presets = root / "presets"
-        imported_presets.mkdir(exist_ok=True)
-        importer = args.vital_importer if fmt == "vital" else args.importer
-        if importer is None:
-            raise ValueError(f"{fmt} case requires " + ("--vital-importer" if fmt == "vital" else "--importer"))
-        import_command = [importer, "--in", preset, "--out", imported_presets,
-                          "--content-dir", root / "content", "--report"]
-        if fmt == "serum" and args.serum_root:
-            import_command += ["--serum-root", args.serum_root]
-        import_log = root / "import.log"
-        run(import_command, import_log)
-        import_report = load_import_report(imported_presets, preset.stem, import_log)
-        native_preset = imported_presets / f"{preset.stem}.sbpreset"
-        extracted_midi = imported_presets / f"{preset.stem}.clip-1.mid"
-        if case.get("embedded_midi") and (not midi or not extracted_midi.is_file() or digest(midi) != digest(extracted_midi)):
+    if prepared is None:
+        prepared = prepare_patch(case, preset, fmt, root, args)
+    native_preset, user_dir, import_report = prepared
+    if case.get("embedded_midi"):
+        extracted = native_preset.parent / f"{preset.stem}.clip-1.mid"
+        if not midi or not extracted.is_file() or digest(midi) != digest(extracted):
             raise ValueError(f"imported embedded MIDI differs from manifest MIDI for {stem}")
 
     native_path = root / "native.wav"
-    row = [stem, native_preset, note_spec, frames / sr, native_path]
+    row = [stem, native_preset, note_spec, render_frames / sr, native_path]
     if case.get("native_overrides"):
         row.append(case["native_overrides"])
     if any("\t" in str(field) or "\n" in str(field) for field in row):
         raise ValueError("tab/newline in render manifest field")
     native_manifest = root / "native.tsv"
     native_manifest.write_text("\t".join(map(str, row)) + "\n")
-    native_cmd = [args.native, "--manifest", native_manifest, "--user-dir", root, "--tier", args.tier,
+    native_cmd = [args.native, "--manifest", native_manifest, "--user-dir", user_dir, "--tier", tier,
                   "--sr", str(sr)]
     if bpm != 120 or "bpm" in case:
         native_cmd += ["--bpm", str(bpm)]
@@ -470,12 +530,14 @@ def compare(case, base, out, args, default_thresholds=None):
         if not args.reference_runner:
             raise ValueError("provide --reference-runner or a reference WAV for each case")
         run([args.reference_runner, "--preset", preset, "--out", reference_path, "--id", stem,
-             "--notes", note_spec, "--length", str(frames / sr), "--timeout", "45"], root / "reference.log",
+             "--notes", note_spec, "--length", str(render_frames / sr), "--timeout", "45"], root / "reference.log",
             env={**os.environ, "AB_SAMPLE_RATE": str(sr), "AB_FORMAT": fmt, "AB_BPM": str(bpm),
                  "AB_TRANSPORT_PLAYING": "1" if case.get("transport_playing") else "0"})
-    reference = wav(reference_path, sr, frames)
-    native = wav(native_path, sr, frames)
+    reference = wav(reference_path, sr, render_frames)[preroll:]
+    native = wav(native_path, sr, render_frames)[preroll:]
     scores = metrics(reference, native, sr, notes=notes)
+    if case.get("phase") == "fixed":
+        scores["aligned_waveform"] = aligned_waveform(reference, native, sr)
     if case.get("single_note_probe") or case.get("pitch_check"):
         if len(notes) != 1:
             raise ValueError(f"single_note_probe requires exactly one note for {stem}")
@@ -485,11 +547,21 @@ def compare(case, base, out, args, default_thresholds=None):
     passed, failures = evaluate_thresholds(scores, thresholds)
     result = {"id": stem, "format": fmt, "preset_sha256": digest(preset), "midi_sha256": digest(midi) if midi else None,
               "reference_sha256": digest(reference_path), "native_sha256": digest(native_path),
-              "sample_rate": sr, "tier": args.tier, "frames": frames, "notes": notes,
+              "sample_rate": sr, "tier": tier, "frames": frames, "notes": notes,
               "bpm": bpm, "transport_playing": bool(case.get("transport_playing")),
               "import_report": import_report, "scores": scores,
               "thresholds": thresholds, "passed": passed if thresholds else None,
               "failures": failures, "per_note": []}
+    if not np.any(native):
+        result["passed"] = False
+        result["failures"].append("silent native audio")
+    if "lead_in" in case:
+        result.update(preroll_frames=preroll, render_notes=render_notes)
+    if "phase" in case:
+        result["reference_file"] = os.path.relpath(reference_path, root)
+        result["captures"] = {name: {"features": capture_features(audio, sr),
+                                     "pcm_sha256": hashlib.sha256(audio.astype("<f8", copy=False)).hexdigest()}
+                              for name, audio in (("reference", reference), ("native", native))}
     for key, _, first, end in notes:
         note_scores = channel_metrics(reference[first:end], native[first:end])
         result["per_note"].append({"key": key, "start": first, "end": end, "stereo": note_scores})
@@ -500,6 +572,145 @@ def compare(case, base, out, args, default_thresholds=None):
     return result
 
 
+def validate_experiment(cases, repeats, preset_base, defaults, manifest_base=None):
+    if type(repeats) is not int or not 2 <= repeats <= 32:
+        raise ValueError("experiment repeats must be an integer in 2..32")
+    cohorts = {}
+    manifest_base = manifest_base or preset_base
+    for case in cases:
+        if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_-]*", case["id"]):
+            raise ValueError(f"invalid case id {case['id']!r}")
+        cohort, phase = case.get("cohort"), case.get("phase")
+        if cohort not in ("calibration", "holdout") or phase not in ("fixed", "stochastic"):
+            raise ValueError("each experiment case needs a calibration/holdout cohort and fixed/stochastic phase")
+        sha = digest(preset_base / case["preset"])
+        if "preset_sha256" in case and sha != case["preset_sha256"]:
+            raise ValueError(f"{case['id']}: preset differs from the frozen source hash")
+        if cohorts.setdefault(sha, cohort) != cohort:
+            raise ValueError(f"{case['id']}: identical preset content in calibration and holdout")
+        references = case.get("references")
+        if "reference" in case or (references is not None and
+                (not isinstance(references, list) or len(references) != repeats)):
+            raise ValueError("provide one separate reference capture per take in references, or use a runner")
+        if references is not None:
+            files = [(manifest_base / ref).stat() for ref in references]
+            if len({(stat.st_dev, stat.st_ino) for stat in files}) != repeats:
+                raise ValueError(f"{case['id']}: reference paths reuse the same capture")
+        thresholds = {**defaults, **case.get("thresholds", {})}
+        if phase == "stochastic" and ({"max_relative_rms_percent", "max_aligned_rms_percent"} & thresholds.keys() or
+                                      thresholds.get("forbid_lr_swap")):
+            raise ValueError("sample-wise thresholds require fixed phase")
+    if set(cohorts.values()) != {"calibration", "holdout"}:
+        raise ValueError("experiment requires independent calibration and holdout cohorts")
+
+
+def ensemble_fidelity(takes, targets):
+    """Gate the empirical 90th percentile of each matched take's phase-independent error."""
+    values = {"spectrum": [], "envelope": [], "level": [], "side_mid": []}
+    for take in takes:
+        s = take["scores"]
+        values["spectrum"].append(s["spectrum_db"])
+        values["envelope"].append(s["envelope_db"])
+        values["level"].append(s["abs_level_delta_db"])
+        values["side_mid"].append(abs(s["stereo"]["side_mid_delta_db"]))
+    p90 = {name: float(np.quantile(samples, .90)) for name, samples in values.items()}
+    failed = [name for name in p90 if p90[name] > targets[name]]
+    return {"p90_error_db": p90, "targets_db": targets, "failed_metrics": failed, "passed": not failed}
+
+
+def summarize_takes(takes):
+    first = takes[0]
+    summary = {"id": first["id"], "cohort": first["cohort"], "phase": first["phase"],
+               "tier": first["tier"], "takes": len(takes)}
+    for side in ("reference", "native"):
+        captures = [take["captures"][side] for take in takes]
+        quantiles = {}
+        for name in captures[0]["features"]:
+            values = [capture["features"][name] for capture in captures]
+            quantiles[name] = dict(zip(("min", "median", "max"),
+                                       (v.tolist() for v in np.quantile(values, [0, .5, 1], axis=0))))
+        summary[side] = {"distinct_pcm": len({c["pcm_sha256"] for c in captures}), "features": quantiles}
+    names = ("spectrum_db", "envelope_db", "abs_level_delta_db", "dropout_ratio", "spurious_ratio")
+    summary["median_errors"] = {k: float(np.median([r["scores"][k] for r in takes])) for k in names}
+    return summary
+
+
+def compare_experiment(cases, base, args, repeats, defaults, lead_ins=None, fidelity_targets=None):
+    validate_experiment(cases, repeats, args.preset_root or base, defaults, base)
+    if fidelity_targets is not None:
+        required = {"spectrum", "envelope", "level", "side_mid"}
+        if not isinstance(fidelity_targets, dict) or set(fidelity_targets) != required or any(
+                type(v) not in (int, float) or not math.isfinite(v) or v < 0 for v in fidelity_targets.values()):
+            raise ValueError("fidelity_targets_db needs nonnegative spectrum, envelope, level and side_mid limits")
+    if lead_ins is not None:
+        duration, scripts = lead_ins["duration"], lead_ins["notes"]
+        if (type(duration) not in (float, int) or not math.isfinite(duration) or not 0 < duration <= 60 or
+                not isinstance(scripts, list) or len(scripts) != repeats or any(not isinstance(s, str) for s in scripts)):
+            raise ValueError("lead_ins needs a positive duration up to 60s and one note script per take")
+    tiers = ("high", "low") if args.tier == "both" else (args.tier,)
+    results, summaries = [], []
+    for case in cases:
+        if args.cohort and args.cohort != case["cohort"]:
+            continue
+        preset = ((args.preset_root or base) / case["preset"]).resolve()
+        prepared = prepare_patch(case, preset, case_format(case, preset), args.out.resolve() / "imports" / case["id"], args)
+        by_tier = {tier: [] for tier in tiers}
+        for take in range(1, repeats + 1):
+            entry = dict(case)
+            if lead_ins is not None and case["phase"] == "stochastic":
+                entry["lead_in"] = (duration, scripts[take - 1])
+            if "references" in case:
+                entry["reference"] = case["references"][take - 1]
+            for tier in tiers:
+                root = args.out.resolve() / tier / f"take-{take}"
+                result = compare(entry, base, root, args, defaults, prepared, tier)
+                # Reuse this exact source take for the other quality profile.
+                entry.setdefault("reference", str(root / case["id"] / "reference.wav"))
+                result.update(cohort=case["cohort"], phase=case["phase"], take=take)
+                by_tier[tier].append(result)
+                results.append(result)
+        for tier, takes in by_tier.items():
+            summary = summarize_takes(takes)
+            if fidelity_targets is not None:
+                summary["fidelity"] = ensemble_fidelity(takes, fidelity_targets)
+            if case["phase"] == "fixed":
+                for side in ("reference", "native"):
+                    if summary[side]["distinct_pcm"] > 1:
+                        for result in takes:
+                            result["passed"] = False
+                            result["failures"].append(f"fixed-phase {side} PCM changed between takes")
+            summaries.append(summary)
+            for result in takes:
+                path = args.out / tier / f"take-{result['take']}" / case["id"] / "result.json"
+                path.write_text(json.dumps(result, indent=2, allow_nan=False) + "\n")
+    groups = []
+    for tier in tiers:
+        for cohort in ("calibration", "holdout"):
+            group = [s for s in summaries if (s["tier"], s["cohort"]) == (tier, cohort)]
+            if group:
+                rows = [r for r in results if (r["tier"], r["cohort"]) == (tier, cohort)]
+                groups.append({
+                    "tier": tier, "cohort": cohort, "presets": len(group), "renders": len(rows),
+                    "passed": sum(r["passed"] is True for r in rows),
+                    "failed": sum(r["passed"] is False for r in rows),
+                    "baseline_only": sum(r["passed"] is None for r in rows),
+                    "fidelity_passed_cases": (sum(case["fidelity"]["passed"] for case in group)
+                                               if fidelity_targets is not None else None),
+                    "dropout_windows": {period: {name: sum(r["scores"]["dropout_windows"][period][name] for r in rows)
+                                                 for name in ("reference_active", "missing")}
+                                        for period in ("held", "released")},
+                    "median_case_errors": {name: float(np.median([s["median_errors"][name] for s in group]))
+                                           for name in group[0]["median_errors"]},
+                })
+    binaries = {"native": args.native, "importer": args.importer, "vital_importer": args.vital_importer,
+                "reference_runner": args.reference_runner}
+    stamps = {name: digest(Path(shutil.which(str(path)) or path)) for name, path in binaries.items() if path}
+    report = {"manifest_sha256": digest(args.manifest), "executables_sha256": stamps,
+              "groups": groups, "cases": summaries}
+    (args.out / "ensemble.json").write_text(json.dumps(report, indent=2, allow_nan=False) + "\n")
+    return results, report
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("manifest", type=Path)
@@ -508,8 +719,10 @@ def main():
     parser.add_argument("--native", required=True, type=Path)
     parser.add_argument("--reference-runner", type=Path, help="Local reference renderer using the common note-list CLI")
     parser.add_argument("--serum-root", type=Path)
+    parser.add_argument("--cohort", choices=("calibration", "holdout"), help="Render one frozen experiment cohort")
+    parser.add_argument("--preset-root", type=Path, help="Base directory for relative preset paths")
     parser.add_argument("--vital-importer", type=Path, help="External Vital import adapter (same CLI flags without --serum-root)")
-    parser.add_argument("--tier", choices=("low", "medium", "high"), default="high")
+    parser.add_argument("--tier", choices=("low", "medium", "high", "both"), default="high")
     parser.add_argument("--rate", type=int, default=48000, help="The reference runner/WAV must use the same rate")
     args = parser.parse_args()
     base = args.manifest.resolve().parent
@@ -524,17 +737,34 @@ def main():
         args.out.mkdir(parents=True, exist_ok=True)
         if any(args.out.iterdir()):
             raise ValueError(f"refusing to reuse non-empty output directory {args.out}")
-        results = [compare(case, base, args.out.resolve(), args, default_thresholds=default_thresholds) for case in cases]
+        report = None
+        if "repeats" in manifest_data:
+            results, report = compare_experiment(cases, base, args, manifest_data["repeats"], default_thresholds,
+                                                 manifest_data.get("lead_ins"), manifest_data.get("fidelity_targets_db"))
+        elif args.tier == "both" or args.cohort:
+            raise ValueError("--tier both and --cohort require an experiment manifest with repeats and cohorts")
+        else:
+            results = [compare(case, base, args.out.resolve(), args, default_thresholds) for case in cases]
         (args.out / "results.json").write_text(json.dumps(results, indent=2, allow_nan=False) + "\n")
         failed = False
         for result in results:
             m = result["scores"]
             status = {True: "PASS", False: "FAIL", None: "BASELINE"}[result["passed"]]
-            print(f"{status} {result['id']}  spectrum {m['spectrum_db']:.4f} dB  envelope {m['envelope_db']:.4f} dB  level {m['level_delta_db']:+.4f} dB")
+            if report and result["thresholds"] and set(result["thresholds"]) <= {"max_dropout_ratio", "max_spurious_ratio"}:
+                status = "CONTINUITY " + status
+            label = (f"{result['cohort']} {result['tier']} take {result['take']} " if "take" in result else "")
+            print(f"{status} {label}{result['id']}  spectrum {m['spectrum_db']:.4f} dB  envelope {m['envelope_db']:.4f} dB  level {m['level_delta_db']:+.4f} dB")
             if result["passed"] is False:
                 failed = True
                 for failure in result["failures"]:
                     print(f"  threshold failed: {failure}")
+        for case in report["cases"] if report else ():
+            fidelity = case.get("fidelity")
+            if fidelity is not None:
+                status = "PASS" if fidelity["passed"] else "FAIL"
+                values = "  ".join(f"{key} {value:.3f}" for key, value in fidelity["p90_error_db"].items())
+                print(f"FIDELITY {status} {case['cohort']} {case['tier']} {case['id']}  p90 dB  {values}")
+                failed |= not fidelity["passed"]
         if failed:
             parser.exit(1)
     except (ValueError, KeyError, TypeError, OSError, subprocess.SubprocessError) as error:

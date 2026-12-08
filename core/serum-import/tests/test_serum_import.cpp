@@ -348,6 +348,8 @@ TEST (serum_modulation_matrix_sources_destinations_curves)
     p.set ("ModSlot3", slot (1, 0, "Arp", 0, "kParamGate", plain ({ { "kParamAmount", 10 } })));                                         // an arpeggiator target: none
     p.set ("ModSlot4", slot (16, 0, "WTOsc", 1, "kParamTablePos", plain ({ { "kParamAmount", 20 }, { "kParamMainCurveData", 1 }, { "kParamCurveIn", 40 } }),
                              arr ({ curveMap ({ 0, 1 }, { 1, 0.2 }, { 0.5, 0.5 }), map ({}) })));                                          // Velo -> table position of osc B with a drawn curve
+    const auto drawn = curveMap ({ 0, 1 }, { 0.75, 0.75 }, { 0.5, 0.5 });
+    p.set ("ModSlot5", slot (16, 25, "Oscillator", 0, "kParamVolume", plain ({ { "kParamAmount", -50 }, { "kParamAuxCurveData", 1 } }), arr ({ drawn, drawn })));
     const SerumImportResult r = run (p.file());
     CHECK (r.status == ImportStatus::ok);
     CHECK_EQ (r.report.unaccounted, 0);
@@ -358,6 +360,7 @@ TEST (serum_modulation_matrix_sources_destinations_curves)
     CHECK_NEAR (r.values.plain[s0.amount], 50.0, 1e-3);
     CHECK_EQ (r.values.plain[s0.bipolar], 1.0f);
     CHECK_EQ (r.values.plain[s0.auxOutput], 100.0f);
+    CHECK_EQ (norm (r, "matrix.classic_transfer"), 1.0f);
     CHECK_EQ (r.values.plain[s1.source], 15.0f);                     // rlfo1 is choice 15
     CHECK_NEAR (r.values.plain[s1.amount], -30.0, 1e-3);
     CHECK_EQ (r.values.plain[s2.source], 45.0f);                     // the output of oscillator C (GROUPB WP-06)
@@ -366,12 +369,15 @@ TEST (serum_modulation_matrix_sources_destinations_curves)
     CHECK_EQ (r.values.plain[s4.source], 23.0f);                     // velocity
     CHECK_EQ (r.values.plain[s4.destination], static_cast<float> (modDestinationChoiceOf (static_cast<size_t> (findParamIndex (hashKey ("osc2.frame"))))));
     CHECK_NEAR (r.values.plain[s4.power], 4.0, 1e-3);
-    CHECK_EQ (r.modCurves.size(), size_t { 1 });
+    CHECK_EQ (r.modCurves.size(), size_t { 2 });
     CHECK_EQ (r.modCurves[0].slot, 5);
+    CHECK_EQ (r.modCurves[1].slot, 6);
+    CHECK (r.modCurves[1].points.empty());
+    CHECK_NEAR (r.modCurves[1].auxPoints.back().y, 0.25, 1e-6);
     CHECK_NEAR (r.modCurves[0].points.back().y, 0.8, 1e-6);
 }
 
-TEST (serum_linear_gain_destinations_get_their_modulation_depth_limited)
+TEST (serum_voice_filter_level_preserves_the_signed_source_depth)
 {
     Preset p;
     const auto slot = [] (const std::string& type, int id, const std::string& param, double amount)
@@ -379,16 +385,16 @@ TEST (serum_linear_gain_destinations_get_their_modulation_depth_limited)
         return map ({ { "source", nums ({ 16, 0 }) }, { "destModuleTypeString", text (type) }, { "destModuleID", num (id) }, { "destModuleParamName", text (param) },
                       { "destModuleParamID", num (0) }, { "plainParams", plain ({ { "kParamAmount", amount } }) } });
     };
-    p.set ("ModSlot0", slot ("VoiceFilter", 0, "kParamLevelOut", 75));  // filter level -60 .. +12 dB: +75 % would be +54 dB; limited to +12 dB of 72 -> 12.5 %
-    p.set ("ModSlot1", slot ("VoiceFilter", 0, "kParamLevelOut", -100)); // -24 dB of 72 -> -33.3 %
+    p.set ("ModSlot0", slot ("VoiceFilter", 0, "kParamLevelOut", 75));
+    p.set ("ModSlot1", slot ("VoiceFilter", 1, "kParamLevelOut", -100));
     p.set ("ModSlot2", slot ("VoiceFilter", 0, "kParamFreq", 100));       // not a gain: preserve the cutoff depth in semitones
     const SerumImportResult r = run (p.file());
     CHECK_EQ (r.report.unaccounted, 0);
-    CHECK_NEAR (r.values.plain[modSlotParams (0).amount], 75.0 * 12.0 / 72.0, 1e-3);
-    CHECK_NEAR (r.values.plain[modSlotParams (1).amount], -100.0 * 24.0 / 72.0, 1e-3);
+    CHECK_NEAR (r.values.plain[modSlotParams (0).amount], 75.0, 1e-3);
+    CHECK_NEAR (r.values.plain[modSlotParams (1).amount], -100.0, 1e-3);
     CHECK_EQ (norm (r, "filter.classic_cutoff_depth"), 1.0f);
     CHECK_NEAR (r.values.plain[modSlotParams (2).amount], 100.0, 1e-3);
-    CHECK (entryWith (r, "db_destination_depth_limited") >= 0);
+    CHECK (entryWith (r, "db_destination_depth_limited") < 0);
 }
 
 // GROUPA1 (A347): the maximum compressor RATIO (1,000,000) is the Serum LIMIT detent: limit mode, the makeup gain drives into the limiter
@@ -594,6 +600,37 @@ TEST (serum_delay_offsets_and_reverb_feedback_have_keys)
     }
 }
 
+TEST (serum_tape_sat_preserves_drive_and_wet_knob_positions_per_instance)
+{
+    Preset p;
+    const auto dist = [] (const Map& params)
+    {
+        return map ({ { "FXDistortion", map ({ { "plainParams", map (params) } }) }, { "type", num (0) } });
+    };
+    p.set ("FXRack0", map ({ { "FX", arr ({
+        dist (withText ({ { "kParamDrive", 18.2749 }, { "kParamWet", 30.9942 } }, { { "kParamMode", "kTapeSat" } })),
+        dist (withText ({}, { { "kParamMode", "kTapeSat" } })),
+        dist (withText ({}, { { "kParamMode", "kSoftClip" } })) }) } }));
+    const auto result = run (p.file());
+    CHECK_EQ (result.report.unaccounted, 0);
+    const auto& desc = fxTypeDescriptor (kFxTypeDistortion);
+    const auto plain = [&] (int slot, const char* key)
+    {
+        const int index = findParamIndex (hashKey (key));
+        for (int q = 0; q < desc.count; ++q)
+            if (desc.source[q] == index)
+                return fxInstancePlain (kFxTypeDistortion, q, result.values.plain[fxInstanceKeys (slot).p[q]]);
+        return -1000.0f;
+    };
+    CHECK_EQ (plain (0, "distortion.tape_mode"), 1.0f);
+    CHECK_NEAR (plain (0, "distortion.drive"), -19.03506, 0.001);
+    CHECK_NEAR (plain (0, "distortion.mix"), 30.9942, 0.001);
+    CHECK_NEAR (plain (0, "distortion.level"), 0.0, 0.001);
+    CHECK_EQ (plain (1, "distortion.tape_mode"), 1.0f);
+    CHECK_NEAR (plain (1, "distortion.drive"), -15.0, 0.001);
+    CHECK_EQ (plain (2, "distortion.tape_mode"), 0.0f);
+}
+
 TEST (serum_effect_racks_become_pool_slots_in_order)
 {
     Preset p;
@@ -628,10 +665,8 @@ TEST (serum_effect_racks_become_pool_slots_in_order)
         if (rd.source[q] == findParamIndex (hashKey ("reverb.type"))) typeNumber = q;
     }
     CHECK (mixNumber >= 0 && typeNumber >= 0);
-    // A509: the mix knob of the module is the one that gives the dry and wet gain of the Serum law at 40 % (Hall: the wet signal 6.7 dB under ours)
-    double expectedMix = 0.0, expectedLevel = 0.0;
-    CHECK (serumimport::fxMixRemap (kFxTypeReverb, 0.4, -6.7, expectedMix, expectedLevel));
-    CHECK_NEAR (fxInstancePlain (kFxTypeReverb, mixNumber, r.values.plain[k0.p[mixNumber]]), 100.0 * expectedMix, 0.05);
+    // The source wet knob remains editable; modulation enters before the mix law.
+    CHECK_NEAR (fxInstancePlain (kFxTypeReverb, mixNumber, r.values.plain[k0.p[mixNumber]]), 40.0, 0.05);
     CHECK_NEAR (fxInstancePlain (kFxTypeReverb, typeNumber, r.values.plain[k0.p[typeNumber]]), 2.0, 1e-4); // Hall
     // the delay time 0.25 s is 250 ms
     const FxTypeDescriptor& dd = fxTypeDescriptor (kFxTypeDelay);
@@ -736,10 +771,12 @@ TEST (serum_wet_dry_law_and_wet_gain_of_the_modules)
     CHECK_NEAR (gain, -4.8, 0.05);
     CHECK (! serumimport::fxDistortionLaw ("kNoSuchMode", 10.0, drive, gain));
     CHECK_NEAR (serumimport::hyperWetGainDb (4.0), 9.2, 1e-9);        // four unison voices: the wet signal is sqrt (4) = 6 dB over the dry one in Serum, ours is normalised
-    // end to end: a Chorus at 100 % wet has the wet gain of the table in its level (the dry part is gone, only the level moves)
+    // The captured two-tap chorus processes the source mix law directly (m-270).
     const OneFx chorus = importOne ("FXChorus", 3, kFxTypeChorus, plain ({ { "kParamWet", 100 } }));
     CHECK_NEAR (chorus ("chorus.mix"), 100.0, 0.05);
-    CHECK_NEAR (chorus ("chorus.level"), serumimport::fxWetGainDb (kFxTypeChorus), 0.2);
+    CHECK_NEAR (chorus ("chorus.level"), 0.0, 0.01);
+    CHECK_NEAR (chorus ("chorus.voices"), 1.0, 1e-4);
+    CHECK_NEAR (chorus ("chorus.classic_phase"), 0.0, 1e-4);
 }
 
 TEST (serum_reverb_decay_follows_size_vintage_scale_and_type)
@@ -798,7 +835,7 @@ TEST (serum_fx_filter_keeps_mix_on_the_source_scale)
 
 TEST (serum_multiband_compressor_maps_the_bands_and_the_limiter_makeup)
 {
-    const OneFx mb = importOne ("FXComp", 5, kFxTypeCompressor, plain ({ { "kParamMultiband", 1 }, { "kParamThreshUD1", 50 }, { "kParamRatio1", 0.5 }, { "kParamGain1", 6 }, { "kParamMakeup", 2.0 } }));
+    const OneFx mb = importOne ("FXComp", 5, kFxTypeCompressor, plain ({ { "kParamMultiband", 1 }, { "kParamThreshUD1", 50 }, { "kParamRatio1", 0.5 }, { "kParamGain1", 6 }, { "kParamRatioBelow", 0.75 }, { "kParamMakeup", 2.0 } }));
     CHECK_NEAR (mb ("compressor.bands"), 0.0, 1e-4);                 // Multiband
     CHECK_NEAR (mb ("compressor.attack"), 25.0 * std::log10 (50.0), 1e-4);
     CHECK_NEAR (mb ("compressor.release"), 25.0 * std::log10 (900.0), 1e-4);
@@ -810,6 +847,18 @@ TEST (serum_multiband_compressor_maps_the_bands_and_the_limiter_makeup)
     CHECK_NEAR (mb ("compressor.low.upper_threshold"), -26.4, 0.05);
     CHECK_NEAR (mb ("compressor.high.upper_threshold"), -28.08, 0.05);
     CHECK_NEAR (mb ("compressor.low.upper_ratio"), 75.0, 0.05);
+    CHECK_NEAR (mb ("compressor.mid.lower_threshold"), -46.30, 0.05);
+    for (const char* key : { "compressor.low.lower_ratio", "compressor.mid.lower_ratio", "compressor.high.lower_ratio" })
+        CHECK_NEAR (mb (key), 75.0, 0.01);
+    int converted = 0;
+    for (const auto& e : mb.r.report.entries)
+        if (e.detail == "multiband_upper_and_lower_knees" || e.detail == "multiband_gain_including_makeup"
+            || e.detail == "multiband_downward_ratio" || e.detail == "multiband_upward_ratio_all_bands")
+        {
+            CHECK (e.kind == ItemKind::approximated);
+            ++converted;
+        }
+    CHECK_EQ (converted, 4);
     // the makeup of the limiter is 36 ln (2 m - 1) / ln 61 dB, after the limiter
     const OneFx lim = importOne ("FXComp", 5, kFxTypeCompressor, plain ({ { "kParamRatio", 1.0e6 }, { "kParamMakeup", 4.0 } }));
     CHECK_NEAR (lim ("compressor.high.gain"), 36.0 * std::log (7.0) / std::log (61.0), 0.05);   // 17.0 dB (20 log10 4 = 12 dB for the compressor)
@@ -1157,6 +1206,91 @@ TEST (serum_pz_svf_poles_and_zeros_become_the_response_curve)
     for (const auto& pt : single.pzCurve.points)
         low = std::min (low, pt.y);
     CHECK (low < -10.0f);   // a notch pair (zero Q above the pole Q)
+}
+
+TEST (serum_report_prioritizes_direct_note_losses_and_preserves_totals_when_capped)
+{
+    Preset p;
+    p.set ("Oscillator1", map ({ { "plainParams", plain ({ { "kParamEnable", 0 }, { "kParamFuture", 42 } }) } }));
+    p.set ("Arp0", map ({ { "futureGate", nums ({ 1, 2, 3 }) } }));
+    p.set ("FXRack0", map ({ { "FX", arr ({ map ({ { "FXFuture", map ({ { "plainParams", plain ({ { "kParamEnable", 0 }, { "future", 4 } }) } }) } }) }) } }));
+    auto inactive = run (p.file (std::string (300, 'x'))).report;
+    CHECK (inactive.fidelity == Fidelity::exact);
+    CHECK_EQ (inactive.losses[static_cast<size_t> (SerumLossImpact::inactive)].droppedIssues, 2);
+    CHECK_EQ (inactive.losses[static_cast<size_t> (SerumLossImpact::inactive)].droppedLeaves, 3);
+    CHECK_EQ (inactive.losses[static_cast<size_t> (SerumLossImpact::performance)].droppedLeaves, 3);
+    CHECK_EQ (inactive.losses[static_cast<size_t> (SerumLossImpact::metadata)].approximatedIssues, 1);
+    CHECK_EQ (inactive.unaccounted, 0);
+
+    p.set ("UnknownAudioFeature", nums ({ 11, 12 }));
+    const auto bytes = p.file();
+    const auto full = run (bytes).report;
+    const auto lines = serumReportLines (full, 1);
+    CHECK_EQ (lines.size(), size_t { 1 });
+    if (! lines.empty()) CHECK (lines.front().find ("UnknownAudioFeature") != std::string::npos);
+    CHECK (full.toJson().find ("\"impact\":\"signal\"") != std::string::npos);
+    for (int cap : { 0, 1, 3 })
+    {
+        SerumImportOptions options;
+        options.limits.maxReportEntries = cap;
+        const auto report = importSerumFile (bytes.data(), bytes.size(), options).report;
+        CHECK (report.truncated);
+        CHECK (report.fidelity == Fidelity::degraded);
+        CHECK_EQ (report.unaccounted, 0);
+        CHECK_EQ (report.numDropped, full.numDropped);
+        const auto& signal = report.losses[static_cast<size_t> (SerumLossImpact::signal)];
+        CHECK_EQ (signal.droppedIssues, 1);
+        CHECK_EQ (signal.droppedLeaves, 2);
+        const auto preview = serumReportLines (report, 1);
+        CHECK_EQ (preview.size(), size_t { 1 });
+        if (! preview.empty()) CHECK (preview.front().find ("signal / dropped") != std::string::npos);
+    }
+}
+
+TEST (serum_report_leaves_potential_modulation_sources_and_switches_in_the_signal_category)
+{
+    for (const auto& dest : { "kParamVolume", "kParamEnable" })
+    {
+        Preset p;
+        p.set ("Oscillator1", map ({ { "plainParams", plain ({ { "kParamFuture", 42 } }) } }));
+        const int source = std::string (dest) == "kParamVolume" ? 50 : 25;
+        p.set ("ModSlot0", map ({ { "source", nums ({ static_cast<double> (source), 0 }) }, { "destModuleTypeString", text ("Oscillator") },
+                                 { "destModuleID", num (1) }, { "destModuleParamName", text (dest) } }));
+        const auto report = run (p.file()).report;
+        CHECK (report.fidelity == Fidelity::degraded);
+        CHECK_EQ (report.losses[static_cast<size_t> (SerumLossImpact::inactive)].droppedIssues, 0);
+    }
+}
+
+TEST (serum_report_records_engine_capability_fallbacks_as_approximations)
+{
+    for (const char* type : { "kOsc_Granular", "kOsc_Spectral", "kOsc_MultiSample" })
+    {
+        Preset p;
+        p.set ("Oscillator0", map ({ { "plainParams", map ({ { "kParamType", text (type) } }) } }));
+        const auto bytes = p.file();
+        SerumImportOptions options;
+        options.granularOsc = options.spectralOsc = options.multisampleOsc = false;
+        const auto result = importSerumFile (bytes.data(), bytes.size(), options);
+        CHECK_EQ (value (result, "osc1.type"), static_cast<float> (kOscTypeSample));
+        CHECK_EQ (countKind (result, ItemKind::approximated, "Oscillator0/plainParams/kParamType"), 1);
+    }
+}
+
+TEST (serum_report_counts_missing_sample_diagnostic_without_inventing_a_source_leaf)
+{
+    Preset p;
+    p.set ("Oscillator0", map ({ { "plainParams", map ({ { "kParamType", text ("kOsc_Sample") } }) },
+                                 { "SampleOsc0", map ({ { "samplePathRelative", text ("missing.wav") } }) } }));
+    const auto result = run (p.file());
+    CHECK_EQ (result.missingFiles, 1);
+    const int row = entryWith (result, "sample_file_not_found_wavetable_oscillator_used");
+    CHECK (row >= 0);
+    if (row >= 0) CHECK_EQ (result.report.entries[static_cast<size_t> (row)].count, 0);
+    const auto& sound = result.report.losses[static_cast<size_t> (SerumLossImpact::signal)];
+    CHECK (sound.droppedIssues >= 1);
+    CHECK (result.report.fidelity == Fidelity::degraded);
+    CHECK_EQ (result.report.unaccounted, 0);
 }
 
 TEST (serum_report_json_lines_and_serialized_preset)
@@ -1793,7 +1927,7 @@ TEST (serum_absent_parameters_take_the_serum_defaults_and_the_gain_staging_is_th
     CHECK_EQ (norm (r2, "osc4.on"), 1.0f);
     CHECK_EQ (norm (r2, "osc4.wavetable"), static_cast<float> (kWavetableSub));
     CHECK_EQ (norm (r2, "osc4.unison.spread"), 0.0f);
-    CHECK_EQ (norm (r2, "osc4.transpose"), -12.0f);
+    CHECK_EQ (norm (r2, "osc4.transpose"), 0.0f);
     CHECK_NEAR (norm (r2, "osc4.level"), 65.7, 1e-2);
 }
 
@@ -1862,6 +1996,30 @@ TEST (serum_wavetable_257_frames_kept_and_258_truncated)
         CHECK_EQ (r258.wavetables[0].numFrames, 257);
 }
 
+TEST (serum_imported_sub_renders_at_both_zone_endpoints_and_rejects_notes_outside)
+{
+    Preset p;
+    p.set ("Oscillator0", map ({ { "plainParams", plain ({ { "kParamEnable", 0 } }) } }));
+    p.set ("Oscillator4", map ({ { "plainParams", plain ({ { "kParamEnable", 1 }, { "kParamKeyZoneMin", 59 }, { "kParamKeyZoneMax", 61 },
+                                                            { "kParamVelocityZoneMin", 70 }, { "kParamVelocityZoneMax", 72 } }) } }));
+    const auto result = run (p.file());
+    CHECK_EQ (result.report.unaccounted, 0);
+    CHECK_EQ (value (result, "osc4.classic_sub"), 1.0f);
+    CHECK_EQ (value (result, "osc4.transpose"), 0.0f);
+    auto render = [&] (int key, int velocity)
+    {
+        auto engine = createEngine();
+        engine->setPresetParams (result.values);
+        engine->prepare (48000, 256, qualityForTier (Tier::high));
+        const auto audio = sbtest::render (*engine, { sbtest::noteOn (0, key, static_cast<float> (velocity) / 127.0f) }, 8192, 256);
+        return *std::max_element (audio.left.begin(), audio.left.end());
+    };
+    for (int key : { 58, 59, 61, 62 })
+        CHECK ((render (key, 71) > 1e-4f) == (key >= 59 && key <= 61));
+    for (int velocity : { 69, 70, 72, 73 })
+        CHECK ((render (60, velocity) > 1e-4f) == (velocity >= 70 && velocity <= 72));
+}
+
 TEST (serum_sub_oscillator_maps_to_osc4_frames_pitch_routing_and_modulation)
 {
     // (a) Each of the six Serum sub shapes lands on kWavetableSub frame 0..5 (osc4.frame = 0, 20, 40, 60, 80, 100),
@@ -1882,7 +2040,7 @@ TEST (serum_sub_oscillator_maps_to_osc4_frames_pitch_routing_and_modulation)
         CHECK_NEAR (norm (r, "osc4.pan"), -30.0, 1e-3);
         CHECK_NEAR (norm (r, "osc4.phase"), 90.0, 1e-3);
         CHECK_EQ (norm (r, "osc4.phase_memory"), 1.0f); // Contiguous
-        CHECK_EQ (norm (r, "osc4.transpose"), -12.0f);   // Serum Sub default octave -1
+        CHECK_EQ (norm (r, "osc4.transpose"), 0.0f);     // omitted octave matches explicit zero
         CHECK_EQ (norm (r, "osc4.pitch_coarse"), 0.0f);
         for (int idx : r.touched)
             CHECK (std::strncmp (paramTable()[static_cast<size_t> (idx)].key, "sub.", 4) != 0);
@@ -1964,10 +2122,10 @@ TEST (serum_sub_oscillator_maps_to_osc4_frames_pitch_routing_and_modulation)
     }
 }
 
-TEST (serum_sub_render_matches_legacy_sub_within_tenth_db)
+TEST (serum_sub_render_applies_the_measured_gain_relative_to_legacy_frames)
 {
-    // (b) Render comparison for Sine (frame 0) and Saw (frame 3): imported osc4.* vs old sub.* set by hand.
-    const struct { const char* serumShape; int subWaveform; } cases[2] = { { "kSine", 0 }, { "kSaw", 3 } };
+    // Compare the imported Sub to the native table at the same settings. m-274 gives the shape-specific gain.
+    const struct { const char* serumShape; int subWaveform; double gainDb; } cases[2] = { { "kSine", 0, -2.947 }, { "kSaw", 3, -0.353 } };
     for (const auto& c : cases)
     {
         Preset p;
@@ -2030,6 +2188,6 @@ TEST (serum_sub_render_matches_legacy_sub_within_tenth_db)
         std::printf ("    [serum_sub_render] shape=%-5s oldRms=%.6f newRms=%.6f deltaDb=%+.5f diffRms=%.6g maxAbsDiff=%.6g\n",
                      c.serumShape, oldRms, newRms, diffDb, diffRms, maxAbsDiff);
         CHECK (oldRms > 0.01);
-        CHECK (std::fabs (diffDb) < 0.1);
+        CHECK_NEAR (diffDb, c.gainDb, 0.1);
     }
 }

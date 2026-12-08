@@ -58,7 +58,7 @@ TEST (sub_table_matches_sub_oscillator_per_frame_within_half_db)
     std::printf ("    -- osc4.type=Sub vs osc4.type=Wavetable (kWavetableSub, spread=0):\n");
     std::printf ("    frame | waveform     | sub peak | osc4 peak |  sub RMS | osc4 RMS | delta dB\n");
     std::printf ("    ------+--------------+----------+-----------+----------+----------+---------\n");
-    auto renderOne = [] (bool useWavetableMode, int wf, float spread)
+    auto renderOne = [] (bool useWavetableMode, int wf, float spread, bool classicSub = false)
     {
         auto e = createSynthEngine();
         set (*e, "osc1.on", 0.0f);
@@ -67,6 +67,7 @@ TEST (sub_table_matches_sub_oscillator_per_frame_within_half_db)
         set (*e, "env1.attack", 0.0f);
         set (*e, "env1.release", 50.0f);
         set (*e, "osc4.on", 1.0f);
+        set (*e, "osc4.classic_sub", classicSub ? 1.0f : 0.0f);
         set (*e, "osc4.frame", static_cast<float> (wf) * 20.0f);
         set (*e, "osc4.transpose", -12.0f);
         set (*e, "osc4.level", 50.0f);
@@ -97,6 +98,11 @@ TEST (sub_table_matches_sub_oscillator_per_frame_within_half_db)
 
         std::printf ("      %d   | %-12s | %8.5f |  %8.5f | %8.5f | %8.5f | %+7.4f\n",
                      frame, kFrameNames[frame], subSt.peak, osc4St.peak, subSt.rms, osc4St.rms, diffDb);
+        // The imported Sub has a distinct measured gain per shape (m-274).
+        const auto classicOut = renderOne (false, frame, 0.0f, true);
+        const Stats classicSt = measureStats (classicOut.left, classicOut.right, kSteadyStart);
+        constexpr double expectedDb[] = { -2.947, -4.870, -1.237, -0.353, -4.854, -0.752 };
+        CHECK_NEAR (20.0 * std::log10 (classicSt.rms / subSt.rms), expectedDb[frame], 0.02);
         CHECK (subSt.rms > 0.01);
         CHECK (osc4St.rms > 0.01);
         CHECK (std::fabs (diffDb) <= 0.5);

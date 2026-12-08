@@ -14,7 +14,7 @@ namespace synthyboy
 {
 namespace
 {
-constexpr size_t kMaxPresetFileBytes = 1u << 20; // 1 MiB
+constexpr size_t kMaxPresetFileBytes = kMaxStateBytes;
 
 void escapeJsonString (const std::string& in, std::string& out)
 {

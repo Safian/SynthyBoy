@@ -1,4 +1,4 @@
-{"format":"synthyboy-params","version":1,"stateVersion":6,"count":2780,
+{"format":"synthyboy-params","version":1,"stateVersion":6,"count":2785,
 "modSources":[
   {"choice":1,"key":"env1","name":"Env 1","bipolar":false},
   {"choice":2,"key":"env2","name":"Env 2","bipolar":false},
@@ -4151,5 +4151,10 @@
   {"key":"noise.classic_playback","id":118417276,"name":"Classic Noise Sample Playback","group":"Noise","min":0,"max":1,"default":0,"scale":"stepped","skew":1,"interval":1,"decimals":0,"unit":"none","flags":["automatable","stepped"],"choices":["Off","On"],"modulatable":0,"supported":false},
   {"key":"phaser.classic_response","id":3915442181,"name":"Classic Phaser Response","group":"FX / Phaser","min":0,"max":1,"default":0,"scale":"stepped","skew":1,"interval":1,"decimals":0,"unit":"none","flags":["automatable","stepped"],"choices":["Off","On"],"modulatable":0,"supported":false},
   {"key":"noise.classic_pitch_offset","id":1289285459,"name":"Classic Noise Pitch Offset","group":"Noise","min":-240,"max":240,"default":0,"scale":"linear","skew":1,"interval":0,"decimals":1,"unit":"semitone","flags":["automatable"],"modulatable":0,"supported":false},
-  {"key":"fxfilter.classic_mix","id":2812002315,"name":"Classic FX Filter Mix","group":"FX Filter","min":0,"max":1,"default":0,"scale":"stepped","skew":1,"interval":1,"decimals":0,"unit":"none","flags":["automatable","stepped"],"choices":["Off","On"],"modulatable":0,"supported":false}
+  {"key":"fxfilter.classic_mix","id":2812002315,"name":"Classic FX Filter Mix","group":"FX Filter","min":0,"max":1,"default":0,"scale":"stepped","skew":1,"interval":1,"decimals":0,"unit":"none","flags":["automatable","stepped"],"choices":["Off","On"],"modulatable":0,"supported":false},
+  {"key":"matrix.classic_transfer","id":2542984069,"name":"Classic Modulation Slot Transfer","group":"Mod Matrix","min":0,"max":1,"default":0,"scale":"stepped","skew":1,"interval":1,"decimals":0,"unit":"none","flags":["automatable","stepped"],"choices":["Off","On"],"modulatable":0,"supported":true},
+  {"key":"distortion.tape_mode","id":1176503951,"name":"Tape Saturation","group":"FX / Distortion","min":0,"max":1,"default":0,"scale":"stepped","skew":1,"interval":1,"decimals":0,"unit":"none","flags":["automatable","stepped"],"choices":["Off","On"],"modulatable":0,"supported":true},
+  {"key":"delay.classic_mix","id":337033540,"name":"Classic Delay Mix","group":"FX / Delay","min":0,"max":1,"default":0,"scale":"stepped","skew":1,"interval":1,"decimals":0,"unit":"none","flags":["automatable","stepped"],"choices":["Off","On"],"modulatable":0,"supported":false},
+  {"key":"reverb.classic_mix","id":89910035,"name":"Classic Reverb Mix","group":"FX / Reverb","min":0,"max":1,"default":0,"scale":"stepped","skew":1,"interval":1,"decimals":0,"unit":"none","flags":["automatable","stepped"],"choices":["Off","On"],"modulatable":0,"supported":false},
+  {"key":"osc4.classic_sub","id":1356430778,"name":"Classic Sub Oscillator","group":"Osc 4","min":0,"max":1,"default":0,"scale":"stepped","skew":1,"interval":1,"decimals":0,"unit":"none","flags":["automatable","stepped"],"choices":["Off","On"],"modulatable":0,"supported":true}
 ]}

@@ -138,6 +138,64 @@ struct VoiceOptTest
 using namespace synthyboy;
 using namespace synthyboy::synth;
 
+TEST (imported_modulation_matrix_matches_reference_curves_polarity_and_output)
+{
+    auto base = ParamValues::defaults();
+    const auto& indices = paramIndex();
+    const auto& slot = indices.slot[0];
+    const int dest = indices.filter[0].cutoff;
+    base.plain[slot.source] = static_cast<float> (kSrcMacro1);
+    base.plain[slot.destination] = static_cast<float> (modDestinationChoiceOf (dest));
+    base.plain[slot.amount] = 100.0f;
+
+    ModMatrix matrix;
+    std::array<float, kNumSourceIds> source = {};
+    std::vector<float> delta (paramCount(), 0.0f);
+    int touched[kNumModSlots] = {}, count = 0;
+    EvalContext context;
+    context.src = source.data();
+    context.delta = delta.data();
+    context.touched = touched;
+    context.numTouched = &count;
+    context.maxTouched = kNumModSlots;
+    auto read = [&] (const VoiceContent* content = nullptr)
+    {
+        matrix.setContent (content);
+        matrix.compile (base.plain);
+        delta[dest] = 0.0f;
+        count = 0;
+        matrix.evaluate (context);
+        return delta[dest] / 128.0f;
+    };
+
+    source[kSrcMacro1] = 64.0f / 127.0f;
+    base.plain[slot.auxOutput] = 25.0f;
+    CHECK_NEAR (read(), source[kSrcMacro1], 1.0e-6f);
+    base.plain[indices.classicMatrixTransfer] = 1.0f;
+    CHECK_NEAR (read(), source[kSrcMacro1] * 0.25f, 1.0e-6f);
+    base.plain[slot.auxOutput] = 150.0f;
+    base.plain[slot.power] = 5.0f;
+    CHECK_NEAR (read(), 0.94122f, 0.002f);
+    base.plain[slot.bipolar] = 1.0f;
+    CHECK_NEAR (read(), 0.44122f, 0.002f);
+    base.plain[slot.bipolar] = 0.0f;
+    base.plain[slot.auxSource] = kSrcMacro1 + 1;
+    source[kSrcMacro1 + 1] = 32.0f / 127.0f;
+    base.plain[slot.auxPower] = -5.0f;
+    CHECK_NEAR (read(), 0.94122f * 0.01327f, 0.002f);
+    base.plain[slot.auxInv] = 1.0f;
+    CHECK_NEAR (read(), 0.94122f * (1.0f - 0.01327f), 0.002f);
+
+    StateContent content;
+    auto& curve = content.modCurves.emplace_back();
+    curve.slot = 1;
+    curve.points = { { 0, 0.1f }, { 1, 0.1f } };
+    curve.auxPoints = { { 0, 0.8f }, { 1, 0.8f } };
+    ContentHub hub;
+    hub.publish (content);
+    CHECK_NEAR (read (hub.acquire().content), 0.1f * (1.0f - 0.8f), 1.0e-5f);
+}
+
 TEST (imported_voice_filter_cutoff_keeps_the_full_bipolar_span)
 {
     auto base = ParamValues::defaults();

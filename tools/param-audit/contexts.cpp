@@ -313,6 +313,14 @@ static std::vector<Context> contextsForBase (const ParamInfo& info)
         return out;
     }
 
+    if (k == "matrix.classic_transfer")
+    {
+        add ("matrix-output-without-aux", { { "mod01.source", static_cast<float> (sourceChoice ("velocity")) },
+                                          { "mod01.destination", static_cast<float> (destinationChoice ("osc1.level")) },
+                                          { "mod01.amount", -100.0f }, { "mod01.aux_output", 25.0f } });
+        return out;
+    }
+
     if (k == "warp.classic_transfer")
     {
         add ("stacked-wavetable-warps", { { "osc1.warp.type", 27.0f }, { "osc1.warp.amount", 45.0f }, { "osc1.warp2.type", 37.0f }, { "osc1.warp2.amount", 30.0f } });

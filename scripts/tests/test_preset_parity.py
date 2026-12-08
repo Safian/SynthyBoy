@@ -73,6 +73,8 @@ class TestPresetParity(unittest.TestCase):
         scores = PARITY.metrics(ref, nat, sr, notes=[[57, 100, 0, int(0.8 * sr)]])
         self.assertGreater(scores["dropout_ratio"], 0.2)
         self.assertIn("release_envelope_db", scores)
+        self.assertGreater(scores["dropout_windows"]["held"]["missing"], 0)
+        self.assertEqual(scores["dropout_windows"]["released"]["missing"], 0)
 
     def test_tempo_changing_midi_refused_with_constant_bpm(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -95,6 +97,100 @@ class TestPresetParity(unittest.TestCase):
     def test_unknown_threshold_rejected(self):
         with self.assertRaisesRegex(ValueError, "unknown threshold"):
             PARITY.evaluate_thresholds({}, {"max_leevl_delta_db": 0.1})
+
+    def test_stereo_lag_and_native_silence(self):
+        sr = 8000
+        reference = np.zeros((1600, 2))
+        reference[140:160] = (1, -1)  # Mono summation would erase the timing signal.
+        native = np.roll(reference, 9, axis=0)
+        aligned = PARITY.aligned_waveform(reference, native, sr)
+        self.assertEqual(aligned, {"lag_samples": 9, "relative_rms_percent": 0.0})
+        dropped = PARITY.metrics(reference, np.zeros_like(native), sr)
+        self.assertEqual(dropped["dropout_ratio"], 1.0)
+
+    def test_fidelity_gate_checks_variation_separately_from_silent_windows(self):
+        def take(width):
+            return {"scores": {"spectrum_db": .1, "envelope_db": .1, "abs_level_delta_db": .1,
+                               "dropout_ratio": 0, "stereo": {"side_mid_delta_db": width}}}
+        targets = {"spectrum": 1, "envelope": 1, "level": 1, "side_mid": 2}
+        report = PARITY.ensemble_fidelity([take(0), take(0), take(-4)], targets)
+        self.assertAlmostEqual(report["p90_error_db"]["side_mid"], 3.2)
+        self.assertEqual(report["failed_metrics"], ["side_mid"])
+        self.assertFalse(report["passed"])
+
+    def test_cohorts_cannot_share_content_or_waveform_gate(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            cases = [dict(id=group, cohort=group, preset=group, phase="stochastic")
+                     for group in ("calibration", "holdout")]
+            for case in cases:
+                (root / case["preset"]).write_bytes(b"copied patch")
+            with self.assertRaisesRegex(ValueError, "identical preset"):
+                PARITY.validate_experiment(cases, 3, root, {})
+            (root / "holdout").write_bytes(b"a different patch")
+            with self.assertRaisesRegex(ValueError, "fixed phase"):
+                PARITY.validate_experiment(cases, 3, root, {"max_aligned_rms_percent": 10})
+            cases[1]["preset_sha256"] = "changed"
+            with self.assertRaisesRegex(ValueError, "frozen source hash"):
+                PARITY.validate_experiment(cases, 3, root, {})
+
+    def test_tiers_share_reference_and_only_score_post_preroll(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            assets = root / "assets"
+            assets.mkdir()
+            (assets / "content").mkdir()
+            sr = 8000
+            wave = _sine_stereo(220, sr, .2)
+            for name in ("cal", "held"):
+                (assets / (name + ".sbpreset")).write_text(name)
+            # Histories differ only in the discarded prefix.
+            wavfile.write(root / "fixed.wav", sr, wave)
+            for take in (1, 2):
+                prefix = np.full_like(wave, take / 10)
+                wavfile.write(root / f"full{take}.wav", sr, np.concatenate((prefix, wave)))
+            runner = root / "runner"
+            runner.write_text(
+                "#!/usr/bin/env python3\n"
+                "import sys, shutil\nfrom pathlib import Path\n"
+                "def arg(name): return sys.argv[sys.argv.index(name)+1]\n"
+                "base=Path(__file__).parent\n"
+                "take=2 if arg('--notes').startswith('48:') else 1\n"
+                "wav='fixed.wav' if arg('--id')=='cal' else f'full{take}.wav'\n"
+                "shutil.copyfile(base/wav,arg('--out'))\n")
+            native = root / "native"
+            native.write_text(
+                "#!/usr/bin/env python3\n"
+                "import sys, shutil\nfrom pathlib import Path\n"
+                "row=Path(sys.argv[sys.argv.index('--manifest')+1]).read_text().strip().split('\\t')\n"
+                "assert (Path(sys.argv[sys.argv.index('--user-dir')+1])/'content').is_dir()\n"
+                "wav='fixed.wav' if row[0]=='cal' else 'full1.wav'\n"
+                "shutil.copyfile(Path(__file__).parent/wav,row[4])\n")
+            for tool in (native, runner):
+                tool.chmod(0o755)
+            manifest = root / "cases.json"
+            cases = [dict(id=i, preset=i + ".sbpreset", cohort=g, phase=p, duration=.2,
+                          notes="60:96:0.02:0.1") for i, g, p in
+                     (("cal", "calibration", "fixed"), ("held", "holdout", "stochastic"))]
+            manifest.write_text(json.dumps({"repeats": 2, "cases": cases,
+                                            "fidelity_targets_db": {"spectrum": 1, "envelope": 1, "level": 1, "side_mid": 2},
+                                            "lead_ins": {"duration": .2, "notes": ["", "48:32:0:0.05"]}}))
+            out = root / "out"
+            subprocess.run([sys.executable, str(ROOT / "scripts/serum-parity.py"), str(manifest),
+                            "--out", str(out), "--native", str(native), "--reference-runner", str(runner),
+                            "--tier", "both", "--rate", str(sr), "--preset-root", str(assets)],
+                           capture_output=True, text=True, check=True)
+            rows = json.loads((out / "results.json").read_text())
+            self.assertEqual(len(rows), 8)
+            for i in range(0, len(rows), 2):
+                self.assertEqual(rows[i]["reference_sha256"], rows[i+1]["reference_sha256"])
+                self.assertEqual(rows[i]["scores"]["relative_rms_percent"], 0)
+            report = json.loads((out / "ensemble.json").read_text())
+            self.assertEqual(len(report["groups"]), 4)
+            self.assertTrue(all(g["fidelity_passed_cases"] == 1 for g in report["groups"]))
+            held = next(case for case in report["cases"] if case["id"] == "held")
+            self.assertEqual(held["reference"]["distinct_pcm"], 1)
+            self.assertNotEqual(rows[4]["reference_sha256"], rows[6]["reference_sha256"])
 
     def test_existing_outputs_are_preserved(self):
         with tempfile.TemporaryDirectory() as tmp:

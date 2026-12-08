@@ -38,6 +38,20 @@ const char* kindName (ItemKind k)
     return "ignored";
 }
 
+constexpr SerumLossImpact impactOrder[] = { SerumLossImpact::signal, SerumLossImpact::performance, SerumLossImpact::inactive, SerumLossImpact::metadata };
+
+const char* impactName (SerumLossImpact impact)
+{
+    switch (impact)
+    {
+        case SerumLossImpact::signal: return "signal";
+        case SerumLossImpact::performance: return "performance";
+        case SerumLossImpact::inactive: return "inactive";
+        case SerumLossImpact::metadata: return "metadata";
+    }
+    return "signal";
+}
+
 const char* reasonName (Reason r)
 {
     static const char* const names[] = { "exact", "clamped", "rounded", "enumRemapped", "legacyMigration", "defaulted", "typeMismatch", "truncated", "nearestWavetable", "nearestLfoShape",
@@ -157,6 +171,16 @@ std::string SerumImportReport::toJson() const
     s += ",\"leaves\":" + std::to_string (leaves) + ",\"unaccounted\":" + std::to_string (unaccounted);
     s += std::string (",\"truncated\":") + (truncated ? "true" : "false");
     s += ",\"fidelity\":\"" + std::string (fidelity == Fidelity::exact ? "exact" : fidelity == Fidelity::close ? "close" : "degraded") + "\"";
+    s += ",\"losses\":{";
+    for (auto impact : impactOrder)
+    {
+        if (impact != impactOrder[0]) s += ',';
+        const auto& group = losses[static_cast<size_t> (impact)];
+        s += "\"" + std::string (impactName (impact)) + "\":{\"dropped_issues\":" + std::to_string (group.droppedIssues)
+            + ",\"approximated_issues\":" + std::to_string (group.approximatedIssues) + ",\"dropped_leaves\":" + std::to_string (group.droppedLeaves)
+            + ",\"approximated_leaves\":" + std::to_string (group.approximatedLeaves) + "}";
+    }
+    s += "}";
     s += ",\"entries\":[";
     bool first = true;
     for (const SerumReportEntry& e : entries)
@@ -166,6 +190,8 @@ std::string SerumImportReport::toJson() const
         s += "{\"kind\":\"" + std::string (kindName (e.kind)) + "\",\"reason\":\"" + reasonName (e.reason) + "\",\"area\":" + serumimport::jsonEscapeString (e.area);
         s += ",\"path\":" + serumimport::jsonEscapeString (e.serumPath) + ",\"value\":" + serumimport::jsonEscapeString (e.serumValue);
         s += ",\"key\":" + serumimport::jsonEscapeString (e.ourKey) + ",\"ours\":" + serumimport::jsonEscapeString (e.ourValue);
+        if (e.kind == ItemKind::dropped || e.kind == ItemKind::approximated)
+            s += ",\"impact\":\"" + std::string (impactName (e.impact)) + "\"";
         s += ",\"detail\":" + serumimport::jsonEscapeString (e.detail) + ",\"count\":" + std::to_string (e.count) + "}";
     }
     s += "]}";
@@ -174,19 +200,30 @@ std::string SerumImportReport::toJson() const
 
 std::vector<std::string> serumReportLines (const SerumImportReport& report, size_t maxLines)
 {
-    static const char* const kinds[] = { "imported", "approximated", "dropped", "ignored" };
     std::vector<std::string> lines;
-    for (const SerumReportEntry& e : report.entries)
+    for (auto impact : impactOrder)
     {
-        if (lines.size() >= maxLines) break;
-        if (e.kind == ItemKind::imported || e.kind == ItemKind::ignored) continue; // the sheet lists what was not taken over as is
-        std::string line = kinds[std::min<size_t> (static_cast<size_t> (e.kind), 3)];
-        line += ": ";
-        line += e.ourKey.empty() ? e.serumPath : e.ourKey;
-        if (! e.serumValue.empty()) line += " (" + e.serumValue + (e.ourValue.empty() ? "" : " -> " + e.ourValue) + ")";
-        if (! e.detail.empty()) line += "  " + e.detail;
-        if (e.count > 1) line += "  [" + std::to_string (e.count) + " values]";
-        lines.push_back (std::move (line));
+        const auto& group = report.losses[static_cast<size_t> (impact)];
+        for (auto kind : { ItemKind::dropped, ItemKind::approximated })
+        {
+            int shown = 0;
+            const std::string label = std::string (impactName (impact)) + " / " + kindName (kind);
+            for (const SerumReportEntry& e : report.entries)
+            {
+                if (lines.size() >= maxLines) return lines;
+                if (e.kind != kind || e.impact != impact) continue;
+                std::string line = label + ": " + e.serumPath;
+                if (! e.ourKey.empty()) line += " -> " + e.ourKey;
+                if (! e.serumValue.empty()) line += " (" + e.serumValue + (e.ourValue.empty() ? "" : " -> " + e.ourValue) + ")";
+                if (! e.detail.empty()) line += "  " + e.detail;
+                if (e.count > 1) line += "  [" + std::to_string (e.count) + " values]";
+                lines.push_back (std::move (line));
+                ++shown;
+            }
+            const int total = kind == ItemKind::dropped ? group.droppedIssues : group.approximatedIssues;
+            if (report.truncated && total > shown && lines.size() < maxLines)
+                lines.push_back (label + ": " + std::to_string (total - shown) + " additional issues beyond report limit");
+        }
     }
     return lines;
 }
@@ -280,7 +317,7 @@ std::string serializeSerumPreset (const SerumImportResult& result, const PresetM
 size_t serumRuleCount() noexcept
 {
     size_t total = 0;
-    for (const char* scope : { "Osc", "Warp", "WT", "Multi", "Noise", "Sub", "Filter", "Env", "Macro", "Global", "Routing" })
+    for (const char* scope : { "Osc", "OscZone", "Warp", "WT", "Multi", "Noise", "Sub", "Filter", "Env", "Macro", "Global", "Routing" })
     {
         size_t n = 0;
         serumimport::rulesOf (scope, n);
@@ -297,7 +334,7 @@ size_t serumRuleCount() noexcept
 
 std::string serumRuleDescription (size_t row)
 {
-    for (const char* scope : { "Osc", "Warp", "WT", "Multi", "Noise", "Sub", "Filter", "Env", "Macro", "Global", "Routing" })
+    for (const char* scope : { "Osc", "OscZone", "Warp", "WT", "Multi", "Noise", "Sub", "Filter", "Env", "Macro", "Global", "Routing" })
     {
         size_t n = 0;
         const serumimport::Rule* r = serumimport::rulesOf (scope, n);

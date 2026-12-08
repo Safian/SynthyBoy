@@ -37,6 +37,7 @@ bool implementedKey (const std::string& k)
                                "mpe.y_modwheel", "mpe.bend_to_x", "mpe.y_bipolar" });
     if (head == "osc1" || head == "osc2" || head == "osc3" || head == "osc4")
     {
+        if (rest == "classic_sub") return head == "osc4";
         if (rest.rfind ("unison.", 0) == 0)
             return inList (rest.substr (7), { "voices", "detune", "detune_curve", "spread", "blend", "mode", "range", "law", "blend_shape", "stack", "stack_repeat" });
         if (rest.rfind ("warp.", 0) == 0 || rest.rfind ("warp2.", 0) == 0)
@@ -57,6 +58,8 @@ bool implementedKey (const std::string& k)
                                "pitch_coarse", "pitch_track", "pitch_bend_track", "type", "pitch_mode", "ratio_src", "smooth_interp", "remap.on", "remap.slot", "remap.rise", "remap.fall", "filter_blend", "bus1_send", "bus2_send",
                                "fixed_pitch", "transpose_snap", "phase_legato", "phase_memory", "lowest_only" });
     }
+    if (head == "matrix")
+        return rest == "classic_transfer";
     if (head == "warp")
         return rest == "classic_transfer";
     if (head == "noise")
@@ -103,13 +106,13 @@ bool implementedKey (const std::string& k)
                            || head == "phaser" || head == "reverb" || head == "hyperdim" || head == "utility"))
         return true;
     if (head == "chorus")
-        return inList (rest, { "on", "mix", "rate", "sync", "division", "depth", "feedback", "delay1", "delay2", "voices", "filter_cutoff", "filter_spread", "level" });
+        return inList (rest, { "on", "mix", "rate", "sync", "division", "depth", "feedback", "delay1", "delay2", "voices", "filter_cutoff", "filter_spread", "level", "classic_phase" });
     if (head == "compressor")
         return rest.rfind ("low.", 0) == 0 || rest.rfind ("mid.", 0) == 0 || rest.rfind ("high.", 0) == 0 || inList (rest, { "on", "mix", "attack", "release", "bands", "level", "crossover_low", "crossover_high", "limit", "limit_latency_comp" });
     if (head == "delay")
         return inList (rest, { "on", "mix", "feedback", "time", "time2", "sync", "division", "division2", "style", "filter_cutoff", "filter_spread", "level", "hq", "offset", "offset_left" });
     if (head == "distortion")
-        return inList (rest, { "on", "type", "drive", "mix", "filter_order", "filter_cutoff", "filter_resonance", "filter_blend", "filter_keytrack", "level" });
+        return inList (rest, { "on", "type", "tape_mode", "drive", "mix", "filter_order", "filter_cutoff", "filter_resonance", "filter_blend", "filter_keytrack", "level" });
     if (head == "eq")
         return rest.rfind ("low.", 0) == 0 || rest.rfind ("mid.", 0) == 0 || rest.rfind ("high.", 0) == 0 || rest.rfind ("mid2.", 0) == 0 || inList (rest, { "on", "level", "law" });
     if (head == "flanger" || head == "phaser")

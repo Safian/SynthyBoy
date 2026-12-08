@@ -33,6 +33,15 @@ enum class Reason : uint8_t
 
 enum class Fidelity : uint8_t { exact, close, degraded };
 
+// Classification of a mapping loss for a directly played preset. Signal includes unknown or unproven paths.
+enum class SerumLossImpact : uint8_t { signal, performance, inactive, metadata };
+
+struct SerumLossCounts
+{
+    int droppedIssues = 0, approximatedIssues = 0;
+    int droppedLeaves = 0, approximatedLeaves = 0; // a missing referenced asset may have zero additional source leaves
+};
+
 enum class ImportStatus : uint8_t { ok, notSerum, malformed, tooLarge, cancelled, budgetExceeded };
 
 struct ImportedWavetable
@@ -145,6 +154,7 @@ struct SerumReportEntry
     std::string ourValue;    // value after the import (display text of the plain value) or ""
     std::string detail;      // short English sentence, stable id: "multisample_reduced_to_one_zone"
     int count = 1;
+    SerumLossImpact impact = SerumLossImpact::signal; // applies to dropped / approximated entries
 };
 
 struct SerumImportReport
@@ -153,6 +163,7 @@ struct SerumImportReport
     int numImported = 0, numApproximated = 0, numDropped = 0, numIgnored = 0, numDefaulted = 0;
     int leaves = 0;           // leaves of the value tree: numImported + numApproximated + numDropped + numIgnored, exactly
     int unaccounted = 0;      // leaves - that sum: 0 for every file (the tests check it)
+    SerumLossCounts losses[static_cast<size_t> (SerumLossImpact::metadata) + 1]; // indexed by SerumLossImpact, includes entries beyond the report limit
     bool truncated = false;
     Fidelity fidelity = Fidelity::exact;
     std::string serumVersion; // productVersion of the header
@@ -262,7 +273,7 @@ SerumImportResult importSerumImpulse (const void* data, size_t size, const std::
     tables and samples the host stored (ContentWavetableRef / ContentSampleRef), `impulseRef` the impulse. */
 std::string serializeSerumPreset (const SerumImportResult& result, const PresetMeta& finalMeta, const ContentRefs& contentRefs, const ContentFileRef* impulseRef);
 
-/** The text of the report sheet: one line per entry that is not plain imported ("approximated: osc1.warp.type ... detail"), at most `maxLines`. */
+/** Report sheet lines in impact order, with dropped mappings first in each group and a count for details beyond the entry limit. */
 std::vector<std::string> serumReportLines (const SerumImportReport& report, size_t maxLines = 200);
 
 /** Table of the one-to-one rules for the tests / the audit: number of rows and a text description of row k ("Oscillator#/WTOsc#/kParamTablePos -> osc#.frame"). */

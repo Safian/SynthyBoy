@@ -377,6 +377,37 @@ TEST (three_band_peak_compressor_combines_stereo_power)
     CHECK_NEAR (CompressorOptTest::heldPeakPower (stereo, 1) / monoPower, 2.0f, 1e-4f);
 }
 
+TEST (three_band_peak_compressor_applies_the_upward_slope_below_its_knee)
+{
+    const auto energy = [] (float amplitude, float ratio, bool fast)
+    {
+        Compressor c;
+        c.fast = fast;
+        c.prepare (48000.0);
+        Compressor::Params p;
+        p.mode = 2;
+        for (auto& band : p.band) { band.upperRatio = 0.0f; band.gainDb = -120.0f; }
+        p.band[1].gainDb = 0.0f;
+        p.band[1].lowerDb = -30.0f;
+        p.band[1].lowerRatio = ratio;
+        c.set (p);
+        double sum = 0.0;
+        for (int i = 0; i < 24000; ++i)
+        {
+            float l = amplitude * std::sin (2.0f * kPif * 500.0f * i / 48000.0f), r = l;
+            c.process (&l, &r, 1);
+            if (i >= 12000) sum += l * l;
+        }
+        return sum;
+    };
+    for (bool fast : { false, true })
+    {
+        CHECK_NEAR (energy (0.008f, 0.5f, fast) / energy (0.002f, 0.5f, fast), 4.0, 0.01);
+        CHECK_NEAR (energy (0.008f, 0.0f, fast) / energy (0.002f, 0.0f, fast), 16.0, 0.01);
+        CHECK_NEAR (energy (0.25f, 0.5f, fast) / energy (0.25f, 0.0f, fast), 1.0, 0.001);
+    }
+}
+
 TEST (three_band_peak_compressor_detects_before_dc_removal)
 {
     Compressor c;

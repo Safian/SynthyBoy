@@ -1240,9 +1240,11 @@ private:
             return;
         }
         const bool morphing = morphActive;
+        // A table-switch crossfade uses a common mip for both tables.
+        const bool plainTable = !tick.oversample && tick.warp[0] == 0 && tick.warp[1] == 0 && !morphing && wtFadeOld == nullptr;
+        const bool classicPlain = tick.law == 1 && plainTable;
         const float invP = 1.0f / static_cast<float> (kControlPeriod);
-        if (!reference_ && simpleFast_ && curCount == 1 && prevCount == 1 && !tick.oversample && tick.warp[0] == 0 && tick.warp[1] == 0
-            && !morphing && wtFadeOld == nullptr)
+        if (!reference_ && simpleFast_ && curCount == 1 && prevCount == 1 && plainTable)
         {
             if (curGainL[0] == 0.0f && curGainR[0] == 0.0f && prevGainL[0] == 0.0f && prevGainR[0] == 0.0f)
             {
@@ -1261,21 +1263,8 @@ private:
             const float nyq = static_cast<float> (0.5 * sampleRate);
             const float fmax = std::max (curInc[0], prevInc[0]) * static_cast<float> (sampleRate);
             const float ratio = nyq / std::max (fmax, 1.0f);
-            int level, N;
-            if (laneRatioOk[0] && sameBits (laneRatio[0], ratio))
-            {
-                level = laneLevel[0];
-                N = laneSize[0];
-            }
-            else
-            {
-                level = Wavetable::levelFor (ratio);
-                N = Wavetable::size (level);
-                laneRatio[0] = ratio;
-                laneLevel[0] = level;
-                laneSize[0] = N;
-                laneRatioOk[0] = true;
-            }
+            int N;
+            const int level = playbackLevel (0, ratio, classicPlain, N);
             const int16_t* simpleCycle = nullptr;
             if (frames < 2)
             {
@@ -1309,7 +1298,7 @@ private:
             {
                 SB_SECTION (sections::oscTable);
                 float mw0 = 1.0f, mw1 = 1.0f;
-                if (tick.blendLevels && mipBlend (0, level, ratio, t0 + n >= kControlPeriod, mw0, mw1))
+                if (tick.blendLevels && mipBlend (0, level, ratio, classicPlain, t0 + n >= kControlPeriod, mw0, mw1))
                 {
                     // the two levels of the blend: this one written, the coarser one added (the sums of the general path: 0 + fine + coarse)
                     const int Nc = Wavetable::size (level + 1);
@@ -1457,21 +1446,8 @@ private:
             // band limit: the coarsest level that keeps the highest harmonic below Nyquist (of the rate the oscillator runs at); levelFor () and size () are functions of this one
             // number, so the lane keeps the last answer for it
             const float ratio = static_cast<float> (warped ? warpBandLimit() * sampleRate : nyq) / std::max (fmax, 1.0f);
-            int level, N;
-            if (!reference_ && laneRatioOk[v] && sameBits (laneRatio[v], ratio))
-            {
-                level = laneLevel[v];
-                N = laneSize[v];
-            }
-            else
-            {
-                level = Wavetable::levelFor (ratio);
-                N = Wavetable::size (level);
-                laneRatio[v] = ratio;
-                laneLevel[v] = level;
-                laneSize[v] = N;
-                laneRatioOk[v] = true;
-            }
+            int N;
+            const int level = playbackLevel (v, ratio, classicPlain, N);
             // two cycles (float* for morphing, int16_t* for plain wavetable) or 3/4 cycles for cross-segment step/jump crossfades
             const float* cA = nullptr;
             const float* cB = nullptr;
@@ -1674,7 +1650,7 @@ private:
             // same keys one level on (Wavetable::levelStep), read at their own size. The oversampled path needs none of it: its level changes happen above the output band
             // (band limit 3.2, 2.0 or 1.0 times the host rate, warpBandLimitFactor ()) and the decimator removes them; a morph cycle is built to the harmonic count of the pitch, not from the levels.
             float mw0 = 1.0f, mw1 = 1.0f;
-            const bool mip = tick.blendLevels && !warped && !morphing && mipBlend (v, level, ratio, t0 + n >= kControlPeriod, mw0, mw1);
+            const bool mip = tick.blendLevels && !warped && !morphing && mipBlend (v, level, ratio, classicPlain, t0 + n >= kControlPeriod, mw0, mw1);
             const int Nc = mip ? Wavetable::size (level + 1) : N;
             const float fscaleC = static_cast<float> (Nc);
             const int16_t* cA16c = nullptr;
@@ -3099,9 +3075,9 @@ private:
         is Wavetable::levelBlend () of the period's ratio; the start weight is where the last period ended: its end weight in the same level, 0 when it read a coarser level
         (that one is this period's level + 1) and 1 when it read a finer one (its level + 1 is this period's level), so the weights are continuous across a level change up to
         what the last period still held of its second level (bounded by the change of the ratio in one period). `lastChunk`: the call ends the period, the state moves on. */
-    bool mipBlend (int v, int level, float ratio, bool lastChunk, float& w0, float& w1) noexcept
+    bool mipBlend (int v, int level, float ratio, bool classicPlain, bool lastChunk, float& w0, float& w1) noexcept
     {
-        w1 = Wavetable::levelBlend (level, ratio);
+        w1 = classicPlain ? tick.wt->classicLevelBlend (level, ratio) : Wavetable::levelBlend (level, ratio);
         w0 = mipLevel[v] < 0 ? w1 : (mipLevel[v] == level ? mipW[v] : (mipLevel[v] > level ? 0.0f : 1.0f));
         if (lastChunk)
         {
@@ -3109,6 +3085,21 @@ private:
             mipW[v] = w1;
         }
         return (w0 < 1.0f || w1 < 1.0f) && level + 1 < Wavetable::kNumLevels;
+    }
+    int playbackLevel (int lane, float ratio, bool classicPlain, int& size) noexcept
+    {
+        if (reference_ || !laneRatioOk[lane] || !sameBits (laneRatio[lane], ratio))
+        {
+            laneRatio[lane] = ratio;
+            laneLevel[lane] = Wavetable::levelFor (ratio);
+            laneSize[lane] = Wavetable::size (laneLevel[lane]);
+            laneRatioOk[lane] = true;
+        }
+        // Only the nominal level depends on pitch alone. Two tables at the same pitch can need different levels.
+        const int nominal = laneLevel[lane];
+        const int level = classicPlain ? tick.wt->classicLevel (nominal, ratio) : nominal;
+        size = level == nominal ? laneSize[lane] : Wavetable::size (level);
+        return level;
     }
     float laneRatio[kMaxVoices] = {};      // the argument of Wavetable::levelFor () of each lane at its last render and the answers
     int laneLevel[kMaxVoices] = {}, laneSize[kMaxVoices] = {};

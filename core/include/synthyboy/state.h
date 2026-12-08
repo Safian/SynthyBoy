@@ -16,7 +16,7 @@ namespace synthyboy
 constexpr int kStateVersion = 6;
 
 /** Largest accepted state document. */
-constexpr size_t kMaxStateBytes = 1u << 20;
+constexpr size_t kMaxStateBytes = 2u << 20;
 
 /** Strips of the Mixer page: the mute / solo masks have this many bits, higher bits are masked off on save and load. */
 constexpr int kMixerStripCount = 10;

@@ -570,7 +570,52 @@ bool Wavetable::buildCancellable (const std::vector<std::vector<float>>& cosCoef
             }
         }
     }
+    measureClassicLevels();
     return true;
+}
+
+void Wavetable::measureClassicLevels()
+{
+    // Use the same stored PCM on a fresh build and a disk-cache hit. Only the loader runs these FFTs.
+    classicTop.fill (1);
+    std::vector<std::complex<double>> bins (kCycle);
+    std::array<double, kHarmonics> power;
+    for (int k = 0; k < keys; ++k)
+    {
+        const int16_t* samples = cycle (k, 0);
+        for (int i = 0; i < kCycle; ++i)
+            bins[i] = samples[i];
+        fft (bins, -1);
+        double total = 0.0;
+        for (int h = 1; h < kHarmonics; ++h)
+        {
+            power[h] = std::norm (bins[h]);
+            total += power[h];
+        }
+        for (int m = 0; m + 1 < kNumLevels; ++m)
+        {
+            // At most one extra mip, with combined above-limit energy below -100 dB of this key's AC power.
+            const int floor = std::max<int> (classicTop[m], maxHarmonics (m + 1));
+            int h = std::min (maxHarmonics (m), kHarmonics - 1);
+            double tail = 0.0;
+            while (h > floor && (tail += power[h]) <= total * 1.0e-10)
+                --h;
+            classicTop[m] = static_cast<uint16_t> (std::max (floor, h));
+        }
+    }
+    // Distinct thresholds preserve the ordering of the crossfades even if an entire mip band is silent.
+    for (int m = kNumLevels - 2; m >= 0; --m)
+        classicTop[m] = std::max<uint16_t> (classicTop[m], classicTop[m + 1] + 1);
+}
+
+float Wavetable::classicLevelBlend (int level, float ratio) const noexcept
+{
+    if (level + 1 >= kNumLevels)
+        return 1.0f;
+    const int top = classicTop[level];
+    const int finer = level > 0 ? classicTop[level - 1] : 2 * top;
+    const int nominalSpan = level > 0 ? maxHarmonics (level - 1) - maxHarmonics (level) : maxHarmonics (0);
+    return std::clamp ((ratio - top) / (kLevelBlendZone * std::min (finer - top, nominalSpan)), 0.0f, 1.0f);
 }
 
 void Wavetable::buildSpectrum() const

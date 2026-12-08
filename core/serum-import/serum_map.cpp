@@ -82,7 +82,7 @@ ENUM (kSlicingEnum, 0, "slicing", { "Off", 0, X }, { "Auto", 1, X }, { "Manual",
 // distortion types of the FX module (our list: 0 Soft clip, 1 Hard clip, 2 Linear fold, 3 Sine fold, 4 Bit crush, 5 Down sample, 6 Tube, 7 Diode 1, 8 Diode 2, 9 Zero-Square, 10 Asym, 11 Rectify, 12 X-Shaper, 13 X-Shaper (Asym))
 ENUM (kFxDistortionEnum, 6, "fx.distortion", { "kTube", 6, X }, { "kSoftClip", 0, X }, { "kHardClip", 1, X }, { "kDiode1", 7, X }, { "kDiode2", 8, X }, { "kLinFold", 2, X },
       { "kSinFold", 3, X }, { "kZeroSquare", 9, X }, { "kDownsample", 5, X }, { "kAsym", 10, X }, { "kRectify", 11, X }, { "kXShaper", 12, X }, { "kXShaperAsym", 13, X },
-      { "kSineShaper", 3, A }, { "kStompBox", 6, A }, { "kTapeSat", 0, A }, { "kOverdrive", 0, A }, { "kSoftSat", 0, A });
+      { "kSineShaper", 3, A }, { "kStompBox", 6, A }, { "kOverdrive", 0, A }, { "kSoftSat", 0, A });
 // reverb types (our list: 0 Vital, 1 Plate, 2 Hall, 3 Vintage, 4 Nitrous, 5 Basin)
 ENUM (kReverbTypeEnum, 1, "fx.reverb", { "kPlate", 1, X }, { "kHall", 2, X }, { "kVintage", 3, X }, { "kSpace", 4, C }, { "kAbyss", 5, C });
 // RoutingSlot destinations -> osc#.destination (0 Filter 1, 1 Filter 2, 2 Filter 1+2, 3 Effects, 4 Direct Out, 5 Filter blend, 6 None)
@@ -106,12 +106,6 @@ const Rule kOsc[] = {
     { "Osc", "kParamPitchMode", "osc#.pitch_mode", Conv::enumName, 1, 0, X, kNaN, &kPitchModeEnum, "" },
     { "Osc", "kParamPitchTrack", "osc#.pitch_track", Conv::boolean, 1, 0, X, 1, nullptr, "" },
     { "Osc", "kParamPitchBendTrack", "osc#.pitch_bend_track", Conv::boolean, 1, 0, X, 1, nullptr, "" },
-    { "Osc", "kParamKeyZoneMin", "osc#.map.key_low", Conv::lin, 1, 0, X, 0, nullptr, "" },
-    { "Osc", "kParamKeyZoneMax", "osc#.map.key_high", Conv::lin, 1, 0, X, 127, nullptr, "" },
-    { "Osc", "kParamVelocityZoneMin", "osc#.map.vel_low", Conv::lin, 1, 0, X, 1, nullptr, "" },
-    { "Osc", "kParamVelocityZoneMax", "osc#.map.vel_high", Conv::lin, 1, 0, X, 127, nullptr, "" },
-    { "Osc", "kParamKeyZoneWarp", "osc#.map.key_warp", Conv::boolean, 1, 0, X, 0, nullptr, "" },
-    { "Osc", "kParamKeyZoneFold", "osc#.map.key_fold", Conv::boolean, 1, 0, X, 0, nullptr, "" },
     { "Osc", "kParamUnisonWarp", "osc#.warp.spread", Conv::lin, 1, 0, X, 0, nullptr, "" },
     { "Osc", "kParamUnisonWarp2", "osc#.warp2.spread", Conv::lin, 1, 0, X, 0, nullptr, "" },
     // the sample player parameters (they live in the common block of the oscillator in the file)
@@ -128,6 +122,15 @@ const Rule kOsc[] = {
     { "Osc", "kParamAutoSliceThreshold", "osc#.sample.slice_threshold", Conv::lin, 100, 0, X, 0.5, nullptr, "" },
     { "Osc", "kParamSlicingRootNote", "osc#.sample.slice_root", Conv::lin, 1, 0, X, 36, nullptr, "" },
     { "Osc", "kParamScanTempoLock", "osc#.sample.scan_lock_tempo", Conv::boolean, 1, 0, X, 0, nullptr, "" },
+};
+
+const Rule kOscZone[] = {
+    { "OscZone", "kParamKeyZoneMin", "osc#.map.key_low", Conv::lin, 1, 0, X, 0, nullptr, "" },
+    { "OscZone", "kParamKeyZoneMax", "osc#.map.key_high", Conv::lin, 1, 0, X, 127, nullptr, "" },
+    { "OscZone", "kParamVelocityZoneMin", "osc#.map.vel_low", Conv::lin, 1, 0, X, 1, nullptr, "" },
+    { "OscZone", "kParamVelocityZoneMax", "osc#.map.vel_high", Conv::lin, 1, 0, X, 127, nullptr, "" },
+    { "OscZone", "kParamKeyZoneWarp", "osc#.map.key_warp", Conv::boolean, 1, 0, X, 0, nullptr, "" },
+    { "OscZone", "kParamKeyZoneFold", "osc#.map.key_fold", Conv::boolean, 1, 0, X, 0, nullptr, "" },
 };
 
 // The warp block is the same for every type; `Warp` is the amount 0..1, `WarpVar` the second fader (our phase), `WarpMenu` the mode.
@@ -278,6 +281,7 @@ const Rule* rulesOf (const char* scope, size_t& count) noexcept
 {
     count = 0;
     if (! std::strcmp (scope, "Osc")) { count = sizeof (kOsc) / sizeof (Rule); return kOsc; }
+    if (! std::strcmp (scope, "OscZone")) { count = sizeof (kOscZone) / sizeof (Rule); return kOscZone; }
     if (! std::strcmp (scope, "Warp")) { count = sizeof (kWarp) / sizeof (Rule); return kWarp; }
     if (! std::strcmp (scope, "WT")) { count = sizeof (kWt) / sizeof (Rule); return kWt; }
     if (! std::strcmp (scope, "Granular")) { count = sizeof (kGranular) / sizeof (Rule); return kGranular; }
@@ -603,9 +607,9 @@ namespace
 const Rule kChorus[] = {
     { "FX", "kParamWet", "chorus.mix", Conv::lin, 1, 0, X, 50, nullptr, "" },
     { "FX", "kParamRate", "chorus.rate", Conv::lin, 1, 0, C, 0.078125, nullptr, "" },
-    { "FX", "kParamDelay", "chorus.delay1", Conv::lin, 1, 0, C, 5, nullptr, "" },
-    { "FX", "kParamDelay2", "chorus.delay2", Conv::lin, 1, 0, C, 0, nullptr, "" },
-    { "FX", "kParamDepth", "chorus.depth", Conv::lin, 4, 0, A, 26.458, nullptr, "chorus_depth_scale_assumed" },
+    { "FX", "kParamDelay", "chorus.delay1", Conv::lin, 0.95, 1, C, 5, nullptr, "" },
+    { "FX", "kParamDelay2", "chorus.delay2", Conv::lin, 0.95, 1, C, 0, nullptr, "" },
+    { "FX", "kParamDepth", "chorus.depth", Conv::lin, 3.125, 0, A, 26.458, nullptr, "chorus_sweep_extent_measured" },
     { "FX", "kParamFeedback", "chorus.feedback", Conv::lin, 1, 0, X, 9.5, nullptr, "" },
     { "FX", "kParamFilt", "chorus.filter_cutoff", Conv::lin, 1, 0, X, 1000, nullptr, "" },
     { "FX", "kParamLevelOut", "chorus.level", Conv::dbFromLin, 2, kLevelOutDb, X, 0.5, nullptr, "" },

@@ -635,6 +635,7 @@ std::unique_ptr<Wavetable> WavetableRegistry::Impl::tryReadCache (const std::str
 #endif
 #endif
 
+        wt->measureClassicLevels();
         touchFileMtime (path);
         cacheHits.fetch_add (1u, std::memory_order_relaxed);
         return wt;

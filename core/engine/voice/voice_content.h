@@ -51,6 +51,7 @@ struct VoiceContent
 {
     std::array<CompiledShape, 10> lfo {};
     std::array<CompiledModCurve, 64> modCurve {};
+    std::array<std::unique_ptr<CompiledModCurve>, 64> auxCurve {};
     CompiledModCurve velocityCurve, noteCurve;   // content.curves.velocity / .note (the curves the sources `velocity` and `note` read through); absent = identity
 };
 
@@ -92,7 +93,15 @@ public:
         };
         for (const auto& m : c.modCurves)
             if (m.slot >= 1 && m.slot <= 64)
-                compileCurve (m.points, o->modCurve[static_cast<size_t> (m.slot - 1)]);
+            {
+                const auto slot = static_cast<size_t> (m.slot - 1);
+                compileCurve (m.points, o->modCurve[slot]);
+                if (!m.auxPoints.empty())
+                {
+                    o->auxCurve[slot] = std::make_unique<CompiledModCurve>();
+                    compileCurve (m.auxPoints, *o->auxCurve[slot]);
+                }
+            }
         compileCurve (c.velocityCurve, o->velocityCurve);
         compileCurve (c.noteCurve, o->noteCurve);
 

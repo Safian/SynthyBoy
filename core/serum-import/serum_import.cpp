@@ -192,6 +192,72 @@ void Importer::noteDefault (int node)
 
 bool Importer::isDefaultBlock (int plain) const { return plain >= 0 && N (plain).type == cbor::Type::text && d.isText (static_cast<uint32_t> (plain), "default"); }
 
+void Importer::prepareReportPaths()
+{
+    // A silent oscillator can still supply a warp or another oscillator's pitch. Leave voice sources
+    // unclassified in these patches. Level, mix and routing alone never prove a module is inactive.
+    bool voiceSourcesUsed = false;
+    for (int i = 0; i < 3; ++i)
+    {
+        const int module = get (0, ("Oscillator" + std::to_string (i)).c_str());
+        const int pitch = get (get (module, "plainParams"), "kParamPitchMode");
+        if (pitch >= 0 && str (pitch) != "Semitones") voiceSourcesUsed = true;
+        forMap (module, [&] (const std::string&, int block, int)
+        {
+            for (const char* knob : { "kParamWarpMenu", "kParamWarpMenu2" })
+            {
+                const int mode = get (get (block, "plainParams"), knob);
+                if (mode >= 0 && str (mode) != "kNoWarp") voiceSourcesUsed = true;
+            }
+        });
+    }
+    for (int k = 0; k < 64; ++k)
+    {
+        const int slot = get (0, ("ModSlot" + std::to_string (k)).c_str());
+        const int source = get (slot, "source");
+        if (source >= 0)
+            for (uint32_t lane = 0; lane < std::min (2u, d.arraySize (static_cast<uint32_t> (source))); ++lane)
+            {
+                const double id = d.arrayNumber (static_cast<uint32_t> (source), lane);
+                if (id == 20 || (id >= 49 && id <= 54)) voiceSourcesUsed = true; // noise, oscillator or filter output
+            }
+        const std::string target = str (get (slot, "destModuleParamName"));
+        if (target == "kParamEnable" || target == "kParamBypass") switchesModulated = true;
+        if (target == "kParamWarpMenu" || target == "kParamWarpMenu2" || target == "kParamPitchMode") voiceSourcesUsed = true;
+    }
+    if (switchesModulated || voiceSourcesUsed) return;
+    for (const char* kind : { "Oscillator", "VoiceFilter" })
+    {
+        const bool osc = std::string (kind) == "Oscillator";
+        for (int i = 0; i < (osc ? 5 : 2); ++i)
+        {
+            const std::string path = kind + std::to_string (i);
+            const int module = get (0, path.c_str());
+            const int pp = get (module, "plainParams"), sw = get (pp, "kParamEnable");
+            if (! isMap (module) || (pp >= 0 && ! isMap (pp) && ! isDefaultBlock (pp))) continue;
+            if ((sw < 0 && ! (osc && i == 0)) || (isNumber (sw) && num (sw, 1.0) == 0.0))
+                reportPaths[path] = SerumLossImpact::inactive;
+        }
+    }
+}
+
+SerumLossImpact Importer::lossImpact (const std::string& path, const std::string& detail) const
+{
+    for (std::string prefix = path; ! prefix.empty();)
+    {
+        auto found = reportPaths.find (prefix);
+        if (found != reportPaths.end()) return found->second;
+        const size_t slash = prefix.rfind ('/');
+        if (slash == std::string::npos) break;
+        prefix.resize (slash);
+    }
+    if (detail == "text_truncated") return SerumLossImpact::metadata;
+    if (path == "mpeConfig" || detail == "clip_player_not_modelled" || detail == "arpeggiator_not_modelled"
+        || detail == "midi_cc_map_not_imported" || detail == "midi_map_parameter_not_decoded" || detail == "midi_map_cc_not_learnable")
+        return SerumLossImpact::performance;
+    return SerumLossImpact::signal;
+}
+
 void Importer::entry (ItemKind kind, Reason reason, const std::string& area, const std::string& path, const std::string& value, const std::string& key, const std::string& ours,
                       const std::string& detail, int count)
 {
@@ -203,6 +269,14 @@ void Importer::entry (ItemKind kind, Reason reason, const std::string& area, con
         case ItemKind::dropped: rep.numDropped += count; break;
         case ItemKind::ignored: rep.numIgnored += count; break;
     }
+    SerumLossImpact impact = SerumLossImpact::signal;
+    if (kind == ItemKind::dropped || kind == ItemKind::approximated)
+    {
+        impact = lossImpact (path, detail);
+        auto& loss = rep.losses[static_cast<size_t> (impact)];
+        if (kind == ItemKind::dropped) { ++loss.droppedIssues; loss.droppedLeaves += count; }
+        else { ++loss.approximatedIssues; loss.approximatedLeaves += count; }
+    }
     if (static_cast<int> (rep.entries.size()) >= opt.limits.maxReportEntries)
     {
         rep.truncated = true;
@@ -210,6 +284,7 @@ void Importer::entry (ItemKind kind, Reason reason, const std::string& area, con
     }
     SerumReportEntry e;
     e.kind = kind;
+    e.impact = impact;
     e.reason = reason;
     e.area = area;
     e.serumPath = path;
@@ -422,8 +497,10 @@ void Importer::runPreset()
 {
     meta();
     if (! isMap (0)) return;
+    prepareReportPaths();
     store ("warp.classic_transfer", 1);
     store ("filter.classic_cutoff_depth", 1);
+    store ("matrix.classic_transfer", 1);
     // the performance parameters of the init state are Serum's, not ours: start from our defaults and overwrite what the file (and the Serum defaults) say
     for (int i = 0; i < 3 && ! cancelled(); ++i) oscillator (i);
     noiseOsc();

@@ -2,6 +2,8 @@
 
 ## Facts
 
+- Imported modulation slots shape main and auxiliary sources independently. Output scales the entire slot, including a slot with only a main source. The measured output coefficient saturates at unity. Bipolar mode subtracts one half after the main remap, and auxiliary inversion follows the auxiliary remap. A drawn curve overrides the corresponding knob only when its saved enable flag is set. The importer keeps both shapes in the preset. The oscillator level saturates at its maximum after summing modulation. The stepped knob fit and independent velocity sweep are recorded in [m-266](../measurements/README.md#m-266).
+
 - A wavetable imported with no stored initial phase starts at half a cycle. Explicit phase values are copied in degrees. The default and the full-preset A/B are recorded in [m-221](../measurements/README.md#m-221) and [m-222](../measurements/README.md#m-222).
 - For stepped playback with the classic wavetable law, the stored knob value denotes a one-based position across a series of equally wide frame intervals. The native stepped law and the smooth playback path use their own frame mappings. Source frame transitions are recorded in [m-223](../measurements/README.md#m-223).
 - Imported custom LFOs link the final node's value to the first node, including Envelope mode. The former independent endpoint changed the last segment and held value. Isolated playback is measured in [m-228](../measurements/README.md#m-228). In Envelope mode, the completed cycle holds the value read slightly before the endpoint. The measured position and sustained gain comparison are in [m-233](../measurements/README.md#m-233).
@@ -62,3 +64,8 @@ Wall time on the same VM (not a device, a shared Xeon at 2.1 GHz; across process
 
 - Tests are Mac offline source/audio checks, not MPC performance/device measurement.
 - Dedicated all-envelope release/beats, random-lane independence and voice-steal audio regressions remain outside the focused fixes above; existing sequence/ENV-cache behavior is preserved.
+
+
+## Imported Sub output level
+
+The six Sub waveforms have different levels at the same knob position. The imported Sub mode applies a per-frame gain after the level control. On MIDI notes 36 and 72, at source volume 0.25 and 0.8 respectively, the original native Sine, Round Rect, Triangle, Saw, Square and Pulse exceeded the reference by 2.95, 4.87, 1.24, 0.35, 4.85 and 0.75 dB. A separate MIDI 54 capture at volume 0.55 verified all six gains through the regular importer and high-tier renderer. The largest steady RMS difference on that note was 0.011 dB. The measurement addresses level, leaving harmonic and phase agreement unverified. [m-274](../measurements/README.md#m-274)

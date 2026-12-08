@@ -89,6 +89,8 @@ ParamIndex build()
         p.macro[n - 1] = find ("macro.%d", n);
     p.filterRouting = find ("filter.routing");
     p.filterLinearBlend = find ("filter.linear_blend");
+    p.classicMatrixTransfer = find ("matrix.classic_transfer");
+    p.classicSub = find ("osc4.classic_sub");
     p.classicWarpTransfer = find ("warp.classic_transfer");
     p.classicCutoffDepth = find ("filter.classic_cutoff_depth");
     p.master = { find ("master.volume"), find ("master.polyphony"), find ("master.bend_range"), find ("master.velocity_track"), find ("master.transpose"),

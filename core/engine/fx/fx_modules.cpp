@@ -172,14 +172,19 @@ public:
     {
         mix = K ("chorus.mix"); rate = K ("chorus.rate"); sync = K ("chorus.sync"); division = K ("chorus.division"); depth = K ("chorus.depth");
         feedback = K ("chorus.feedback"); d1 = K ("chorus.delay1"); d2 = K ("chorus.delay2"); voices = K ("chorus.voices");
-        cutoff = K ("chorus.filter_cutoff"); spread = K ("chorus.filter_spread");
+        cutoff = K ("chorus.filter_cutoff"); spread = K ("chorus.filter_spread"); classicPhase = K ("chorus.classic_phase");
     }
     int moduleIndex() const noexcept override { return 0; }
     void prepare (double sr) override { fx.prepare (sr); }
-    void reset() noexcept override { fx.reset(); syncAlign.reset(); }
+    void reset() noexcept override { fx.reset(); syncAlign.reset(); lastPhase = -1.0f; }
     void configure (const FxFrame& f, const float* b, const float* d) noexcept override
     {
         Chorus::Params p;
+        const float initial = b[classicPhase];
+        p.classic = initial >= 0.0f;
+        if (p.classic && initial != lastPhase)
+            fx.setPhase (initial / 360.0f);
+        lastPhase = initial;
         p.mix = wetMix (clamp01 (pct (b, d, mix)));
         p.rate = lfoRate (b, d, rate, sync, division, f.bpm);
         syncAlign.apply (fx, b, sync, division, f.songBeats);
@@ -200,7 +205,8 @@ public:
 private:
     Chorus fx;
     LfoSyncAlign syncAlign;
-    int mix, rate, sync, division, depth, feedback, d1, d2, voices, cutoff, spread;
+    int mix, rate, sync, division, depth, feedback, d1, d2, voices, cutoff, spread, classicPhase;
+    float lastPhase = -1.0f;
 };
 
 // ---------------------------------------------------------------------------------------------------------------------------------- compressor
@@ -264,7 +270,7 @@ class DelayModule final : public FxModule
 public:
     DelayModule() : FxModule (K ("delay.level"))
     {
-        mix = K ("delay.mix"); feedback = K ("delay.feedback"); time = K ("delay.time"); time2 = K ("delay.time2"); sync = K ("delay.sync");
+        classicMix = K ("delay.classic_mix"); mix = K ("delay.mix"); feedback = K ("delay.feedback"); time = K ("delay.time"); time2 = K ("delay.time2"); sync = K ("delay.sync");
         division = K ("delay.division"); division2 = K ("delay.division2"); style = K ("delay.style"); cutoff = K ("delay.filter_cutoff");
         spread = K ("delay.filter_spread"); offset = K ("delay.offset"); offsetLeft = K ("delay.offset_left"); hq = K ("delay.hq");
     }
@@ -275,6 +281,7 @@ public:
     void configure (const FxFrame& f, const float* b, const float* d) noexcept override
     {
         Delay::Params p;
+        p.classicMix = choice (b, classicMix) != 0;
         p.mix = wetMix (clamp01 (pct (b, d, mix)));
         p.feedback = pct (b, d, feedback);
         const int s = choice (b, sync);
@@ -303,7 +310,7 @@ public:
 
 private:
     Delay fx;
-    int mix, feedback, time, time2, sync, division, division2, style, cutoff, spread, offset, offsetLeft, hq;
+    int classicMix, mix, feedback, time, time2, sync, division, division2, style, cutoff, spread, offset, offsetLeft, hq;
 };
 
 // ---------------------------------------------------------------------------------------------------------------------------------- distortion
@@ -312,7 +319,7 @@ class DistortionModule final : public FxModule
 public:
     DistortionModule() : FxModule (K ("distortion.level"))
     {
-        type = K ("distortion.type"); drive = K ("distortion.drive"); mix = K ("distortion.mix"); order = K ("distortion.filter_order");
+        tape = K ("distortion.tape_mode"); type = K ("distortion.type"); drive = K ("distortion.drive"); mix = K ("distortion.mix"); order = K ("distortion.filter_order");
         cutoff = K ("distortion.filter_cutoff"); res = K ("distortion.filter_resonance"); blend = K ("distortion.filter_blend"); keytrack = K ("distortion.filter_keytrack");
     }
     int moduleIndex() const noexcept override { return 3; }
@@ -322,6 +329,7 @@ public:
     {
         Distortion::Params p;
         p.type = choice (b, type);
+        if (p.type == 0 && b[tape] >= 0.5f) p.type = Distortion::kTape;
         p.driveDb = V (b, d, drive);
         p.mix = wetMix (clamp01 (pct (b, d, mix)));
         p.order = choice (b, order);
@@ -353,7 +361,7 @@ public:
 
 private:
     Distortion fx;
-    int type, drive, mix, order, cutoff, res, blend, keytrack;
+    int type, tape, drive, mix, order, cutoff, res, blend, keytrack;
     bool os2 = false;
 };
 
@@ -689,7 +697,7 @@ class ReverbModule final : public FxModule
 public:
     ReverbModule() : FxModule (K ("reverb.level"))
     {
-        mix = K ("reverb.mix"); size = K ("reverb.size"); decay = K ("reverb.decay"); pre = K ("reverb.predelay"); lowCut = K ("reverb.pre_low_cut");
+        classicMix = K ("reverb.classic_mix"); mix = K ("reverb.mix"); size = K ("reverb.size"); decay = K ("reverb.decay"); pre = K ("reverb.predelay"); lowCut = K ("reverb.pre_low_cut");
         highCut = K ("reverb.pre_high_cut"); hsCut = K ("reverb.high_shelf_cutoff"); hsGain = K ("reverb.high_shelf_gain"); lsCut = K ("reverb.low_shelf_cutoff");
         lsGain = K ("reverb.low_shelf_gain"); chAmount = K ("reverb.chorus_amount"); chRate = K ("reverb.chorus_rate"); type = K ("reverb.type");
         width = K ("reverb.width"); diffA = K ("reverb.diff_a"); diffB = K ("reverb.diff_b"); room = K ("reverb.room"); er = K ("reverb.er_size"); feedback = K ("reverb.feedback");
@@ -715,6 +723,12 @@ public:
         p.chorusAmount = clamp01 (pct (b, d, chAmount));
         p.chorusRate = V (b, d, chRate);
         p.type = choice (b, type);
+        if (choice (b, classicMix) != 0)
+        {
+            // Full-wet amplitude relative to each native network at its default settings.
+            static constexpr float kNetworkGain[] = { 1.0f, 1.0964782f, 0.4623810f, 0.5623413f, 0.2238721f, 1.6788040f };
+            p.classicWetGain = kNetworkGain[std::clamp (p.type, 0, 5)];
+        }
         p.room = choice (b, room);
         p.width = pct (b, d, width);
         p.diffA = clamp01 (pct (b, d, diffA));
@@ -744,7 +758,7 @@ private:
     Reverb fx;
     MakeupCache<13> cache;
     float wetDb = 0.0f;
-    int mix, size, decay, pre, lowCut, highCut, hsCut, hsGain, lsCut, lsGain, chAmount, chRate, type, width, diffA, diffB, room, er, feedback;
+    int classicMix, mix, size, decay, pre, lowCut, highCut, hsCut, hsGain, lsCut, lsGain, chAmount, chRate, type, width, diffA, diffB, room, er, feedback;
 };
 
 // ---------------------------------------------------------------------------------------------------------------------------------- Hyper / Dimension

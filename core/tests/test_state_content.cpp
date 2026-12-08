@@ -121,6 +121,7 @@ StateContent fullContent()
     mc.slot = 7;
     mc.points = { point (0.0f, 0.0f), point (0.3f, 0.9f, -2.5f), point (1.0f, 0.2f) };
     c.modCurves.push_back (mc);
+    mc.auxPoints = mc.points;
     mc.slot = 64;
     mc.points = { point (0.0f, 1.0f), point (1.0f, 0.0f) };
     c.modCurves.push_back (mc);
@@ -398,6 +399,7 @@ TEST (the_largest_legal_state_stays_below_the_limit)
         mc.slot = slot;
         for (int i = 0; i < kMaxModCurvePoints; ++i)
             mc.points.push_back (point (static_cast<float> (i) / 99.0f, 0.123456789f, -19.987654f));
+        mc.auxPoints = mc.points;
         c.modCurves.push_back (mc);
     }
     for (int osc = 1; osc <= 3; ++osc) // B16: every remap slot with the most points
@@ -419,14 +421,17 @@ TEST (the_largest_legal_state_stays_below_the_limit)
     sbtest::Rng rng (3);
     const auto text = stateText (c, randomValues (rng));
     std::printf ("    largest legal state: %zu bytes (limit %zu)\n", text.size(), kMaxStateBytes);
-    CHECK (text.size() < kMaxStateBytes * 4 / 5); // with 64 mod curves of 100 points and 12 remaps of 64 points (B20 / B16) the worst case is ~76 %
+    CHECK (text.size() < kMaxStateBytes * 4 / 5); // Includes maximum main and auxiliary slot curves.
     auto v = ParamValues::defaults();
     StateContent back;
     CHECK (loadStateWithContent (text.data(), text.size(), v, back).content == ContentStatus::ok && back == c);
 
     // the same inside a preset file
     const auto preset = savePreset (PresetMeta::initDefault(), v, c);
-    CHECK (preset.size() < (1u << 20)); // the preset file limit
+    CHECK (preset.size() < kMaxStateBytes);
+    PresetMeta meta;
+    StateContent loaded;
+    CHECK (loadPreset (preset.data(), preset.size(), meta, v, loaded).status == LoadStatus::ok && loaded == c);
 }
 
 TEST (content_fuzz_500_mutated_documents_never_crash)

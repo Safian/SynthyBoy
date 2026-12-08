@@ -161,7 +161,7 @@ bool operator== (const StateContent& a, const StateContent& b) noexcept
                              && sameVector (x.points, y.points, [] (const ContentPoint& p, const ContentPoint& q) { return p == q; }); })
         && sameVector (a.instruments, b.instruments, [] (const ContentInstrument& x, const ContentInstrument& y) { return x.osc == y.osc && same (x.ref, y.ref) && x.zones == y.zones; })
         && sameVector (a.modCurves, b.modCurves, [] (const ContentModCurve& x, const ContentModCurve& y)
-                       { return x.slot == y.slot
+                       { return x.slot == y.slot && x.auxPoints == y.auxPoints
                              && sameVector (x.points, y.points, [] (const ContentPoint& p, const ContentPoint& q) { return p == q; }); })
         && std::equal (std::begin (a.macroNames), std::end (a.macroNames), std::begin (b.macroNames));
 }
@@ -290,7 +290,8 @@ bool validateContent (const StateContent& c) noexcept
     uint64_t modCurveMask = 0;
     for (const auto& mc : c.modCurves)
         if (mc.slot < 1 || mc.slot > kMaxContentModCurves || ! markBit (modCurveMask, mc.slot - 1)
-            || mc.points.empty() || ! pointsOk (mc.points, kMaxModCurvePoints, false, true))
+            || (mc.points.empty() && mc.auxPoints.empty()) || ! pointsOk (mc.points, kMaxModCurvePoints, false, false)
+            || ! pointsOk (mc.auxPoints, kMaxModCurvePoints, false, false))
             return false;
     return true;
 }

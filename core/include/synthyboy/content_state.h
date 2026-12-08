@@ -123,7 +123,7 @@ struct ContentRemap
 struct ContentModCurve
 {
     int slot = 0; // 1..64
-    std::vector<ContentPoint> points; // 2 .. kMaxModCurvePoints, ascending x in 0..1
+    std::vector<ContentPoint> points, auxPoints; // Either input can carry a curve of 2 .. kMaxModCurvePoints.
 };
 
 struct ContentFilterCurvePoint

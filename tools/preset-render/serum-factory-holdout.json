@@ -1,0 +1,112 @@
+{
+  "repeats": 3,
+  "lead_ins": {
+    "duration": 3,
+    "notes": [
+      "",
+      "48:48:0.05:0.1",
+      "48:48:0.05:0.15,55:64:0.12:0.15"
+    ]
+  },
+  "default_thresholds": {
+    "max_dropout_ratio": 0
+  },
+  "fidelity_targets_db": {
+    "spectrum": 1.0,
+    "envelope": 1.0,
+    "level": 1.0,
+    "side_mid": 2.0
+  },
+  "cases": [
+    {
+      "id": "ladder",
+      "cohort": "calibration",
+      "phase": "stochastic",
+      "preset": "Keyboard/KY - That sweet Ladder.SerumPreset",
+      "notes": "48:64:0.1:0.5,60:96:0.7:0.65,64:84:0.7:0.65,67:112:1.2:0.45,72:76:1.9:0.3",
+      "duration": 4,
+      "preset_sha256": "c60995a3d3ec4110c3e5f814b1b335e81c80c6c319679a592660ced5c1ea625d"
+    },
+    {
+      "id": "lead-cal",
+      "cohort": "calibration",
+      "phase": "stochastic",
+      "preset": "Lead/LD - Analog Crispy Cotton.SerumPreset",
+      "notes": "48:64:0.1:0.5,60:96:0.7:0.65,64:84:0.7:0.65,67:112:1.2:0.45,72:76:1.9:0.3",
+      "duration": 4,
+      "preset_sha256": "8c4698c31189b5e951fcbf41c8fbcab2ba56c62425737cb84ece28f8981a60c5"
+    },
+    {
+      "id": "bass",
+      "cohort": "holdout",
+      "phase": "stochastic",
+      "preset": "Bass/808/808 - Diesel.SerumPreset",
+      "notes": "48:64:0.1:0.5,60:96:0.7:0.65,64:84:0.7:0.65,67:112:1.2:0.45,72:76:1.9:0.3",
+      "duration": 4,
+      "preset_sha256": "6e4ea460e48aef1e3c9fca3609d9bf227409b434f8627b7ab4b43de8b1ebeae2"
+    },
+    {
+      "id": "lead",
+      "cohort": "holdout",
+      "phase": "stochastic",
+      "preset": "Lead/LD - Analog Glow.SerumPreset",
+      "notes": "48:64:0.1:0.5,60:96:0.7:0.65,64:84:0.7:0.65,67:112:1.2:0.45,72:76:1.9:0.3",
+      "duration": 4,
+      "preset_sha256": "19b222e70da86d803fc14e4ce648fc47ddda1420c1f15f9147173b6e2f5fd343"
+    },
+    {
+      "id": "pad",
+      "cohort": "holdout",
+      "phase": "stochastic",
+      "preset": "Pad/PD - Airy Chant.SerumPreset",
+      "notes": "48:64:0.1:0.5,60:96:0.7:0.65,64:84:0.7:0.65,67:112:1.2:0.45,72:76:1.9:0.3",
+      "duration": 4,
+      "preset_sha256": "6b23cbbb9b780a98a8127ca94cfdfa77839ac9857d6e0622fb79ceb91f7df2bd"
+    },
+    {
+      "id": "pluck",
+      "cohort": "holdout",
+      "phase": "stochastic",
+      "preset": "Pluck/PL - Acoustic Tape Loop.SerumPreset",
+      "notes": "48:64:0.1:0.5,60:96:0.7:0.65,64:84:0.7:0.65,67:112:1.2:0.45,72:76:1.9:0.3",
+      "duration": 4,
+      "preset_sha256": "9eef603ac513c5108ee2e0e70a05b6192d3a4b435a336f98928e5a05f0efe280"
+    },
+    {
+      "id": "bell",
+      "cohort": "holdout",
+      "phase": "stochastic",
+      "preset": "Bell/BL - Kinderjoy.SerumPreset",
+      "notes": "48:64:0.1:0.5,60:96:0.7:0.65,64:84:0.7:0.65,67:112:1.2:0.45,72:76:1.9:0.3",
+      "duration": 4,
+      "preset_sha256": "3dd2d37599f03f590420e9bfc4c18e1fccb3425d84298953915ea34ad94bdb15"
+    },
+    {
+      "id": "brass",
+      "cohort": "holdout",
+      "phase": "stochastic",
+      "preset": "Brass/BR - Brass Wall.SerumPreset",
+      "notes": "48:64:0.1:0.5,60:96:0.7:0.65,64:84:0.7:0.65,67:112:1.2:0.45,72:76:1.9:0.3",
+      "duration": 4,
+      "preset_sha256": "5f17645e25b53027511282720f1f8dc3beb11fee17fa4f8c4d393dfd30e768e6"
+    },
+    {
+      "id": "chord",
+      "cohort": "holdout",
+      "phase": "stochastic",
+      "preset": "Chord/CH - Beach Club.SerumPreset",
+      "notes": "48:64:0.1:0.5,60:96:0.7:0.65,64:84:0.7:0.65,67:112:1.2:0.45,72:76:1.9:0.3",
+      "duration": 4,
+      "preset_sha256": "349f92a2502df3f69a4090cf53e2cc83340d396b737c69000c357dc79c7a0ebd"
+    },
+    {
+      "id": "keys",
+      "cohort": "holdout",
+      "phase": "stochastic",
+      "preset": "E Piano/EP - DX Bright Keys.SerumPreset",
+      "notes": "48:64:0.1:0.5,60:96:0.7:0.65,64:84:0.7:0.65,67:112:1.2:0.45,72:76:1.9:0.3",
+      "duration": 4,
+      "preset_sha256": "7f3064cb8a5637faa9c138192966af062b0f40683298ef632f91a0f129e81ee5"
+    }
+  ]
+}

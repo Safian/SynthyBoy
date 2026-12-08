@@ -95,6 +95,13 @@ bool tablesBitIdentical (const Wavetable& a, const Wavetable& b)
     const float sa = a.scale(), sb = b.scale();
     if (std::memcmp (&sa, &sb, sizeof (float)) != 0)
         return false;
+    for (float ratio = 1.0f; ratio <= Wavetable::kHarmonics; ratio += 0.5f)
+    {
+        const int nominal = Wavetable::levelFor (ratio);
+        const int level = a.classicLevel (nominal, ratio);
+        if (level != b.classicLevel (nominal, ratio) || a.classicLevelBlend (level, ratio) != b.classicLevelBlend (level, ratio))
+            return false;
+    }
     for (int k = 0; k < a.numKeys(); ++k)
     {
         if (a.keyFrame (k) != b.keyFrame (k))

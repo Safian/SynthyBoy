@@ -1245,6 +1245,55 @@ uint64_t fnv (uint64_t h, const float* x, int n)
 }
 } // namespace
 
+TEST (imported_plain_wavetable_preserves_safe_partials_without_folding_the_next_band)
+{
+    constexpr double rate = 48000.0;
+    constexpr int frames = 4096;
+    constexpr int bin = 90; // 1054.69 Hz: harmonic 17 is in band, 23 and 31 would fold
+    const double ratio = static_cast<double> (frames) / (2 * bin);
+    for (bool denseBand : { false, true })
+    {
+        const auto wt = harmonicTable ({ { 1, 0.5f }, { 17, 0.06f }, { 23, denseBand ? 0.15f : 0.0f }, { 31, 0.025f } });
+        for (bool classic : { false, true })
+        for (bool blend : { false, true })
+        for (bool simple : { false, true })
+        {
+            OscTick tick = plainTick (wt.get(), semisOfRatio (ratio, rate), blend);
+            tick.law = classic ? 1 : 0;
+            WtOsc osc;
+            osc.setSimpleFast (simple);
+            osc.prepareMorph();
+            Rng rng;
+            osc.start (0.0f, 0.0f, rng);
+            std::vector<float> signal (frames);
+            float left[kControlPeriod], right[kControlPeriod];
+            for (int i = -kControlPeriod; i < frames; i += kControlPeriod)
+            {
+                osc.update (tick, rate, rng);
+                osc.render (0, kControlPeriod, left, right, nullptr, rate);
+                if (i >= 0)
+                    std::copy_n (left, kControlPeriod, signal.data() + i);
+            }
+            auto amplitude = [&] (int harmonic)
+            {
+                std::complex<double> sum {};
+                for (int i = 0; i < frames; ++i)
+                    sum += static_cast<double> (signal[i]) * std::polar (1.0, -6.283185307179586 * harmonic * bin * i / frames);
+                return std::abs (sum);
+            };
+            const double fundamental = amplitude (1);
+            CHECK (fundamental > 1.0);
+            const double h17 = amplitude (17) / fundamental;
+            if (classic && !denseBand)
+                CHECK (h17 > 0.08 && h17 < 0.14);
+            else
+                CHECK (h17 < 0.0001);
+            CHECK (amplitude (23) / fundamental < 0.0001);
+            CHECK (amplitude (31) / fundamental < 0.0001);
+        }
+    }
+}
+
 // The blend is the same bits in the reference oscillator, in the shipped one and with the single voice fast path off; a tick without the flag (tiers low and medium) never reads a
 // second level: its checksum line is the one of the code before the blend (compare the line across builds), and the flag does change the output.
 TEST (wt_osc_level_blend_equals_the_reference_and_off_is_untouched)

@@ -15,6 +15,11 @@ target_link_libraries(synthyboy_ref_render PRIVATE synthyboy_core)
 set_target_properties(synthyboy_ref_render PROPERTIES CXX_EXTENSIONS OFF)
 target_compile_options(synthyboy_ref_render PRIVATE -Wall -Wextra -Wpedantic)
 
+add_executable(synthyboy_fx_replay fx_replay.cpp)
+target_link_libraries(synthyboy_fx_replay PRIVATE synthyboy_core synthyboy_fx_extra_b)
+target_include_directories(synthyboy_fx_replay PRIVATE "${PROJECT_SOURCE_DIR}/core/engine" "${PROJECT_SOURCE_DIR}/core/fx-extra-b")
+target_compile_options(synthyboy_fx_replay PRIVATE -Wall -Wextra -Wpedantic)
+
 # level-probe: the levels of every factory preset after the shells' output stage, for the levelling against the stock MPC instruments (the levelling done by hand).
 add_executable(synthyboy_level_probe level_probe.cpp)
 target_link_libraries(synthyboy_level_probe PRIVATE synthyboy_core)
@@ -44,4 +49,14 @@ if(Python3_Interpreter_FOUND)
              COMMAND "${Python3_EXECUTABLE}" -I "${PROJECT_SOURCE_DIR}/scripts/check-preset-vel-spread.py"
                      --probe "$<TARGET_FILE:synthyboy_level_probe>" --presets "${PROJECT_SOURCE_DIR}/content/presets" --content-dir "${SYNTHYBOY_CONTENT_STORE}")
     set_tests_properties(synthyboy_preset_velocity_spread PROPERTIES LABELS slow TIMEOUT 1500)
+endif()
+
+# Optional workstation-only A/B probe. The user supplies a JUCE checkout and the reference plug-in.
+set(SYNTHYBOY_PROBE_JUCE "" CACHE PATH "Local JUCE checkout for the MIDI performance probe")
+if(SYNTHYBOY_PROBE_JUCE AND NOT CMAKE_CROSSCOMPILING)
+    add_subdirectory("${SYNTHYBOY_PROBE_JUCE}" "${CMAKE_CURRENT_BINARY_DIR}/juce" EXCLUDE_FROM_ALL)
+    add_executable(synthyboy_performance_probe performance_probe.cpp)
+    target_include_directories(synthyboy_performance_probe PRIVATE "${PROJECT_SOURCE_DIR}/core/serum-import/tests")
+    target_compile_definitions(synthyboy_performance_probe PRIVATE JUCE_PLUGINHOST_VST3=1 JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_MODAL_LOOPS_PERMITTED=1)
+    target_link_libraries(synthyboy_performance_probe PRIVATE synthyboy_core juce::juce_audio_processors)
 endif()

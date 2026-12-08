@@ -190,7 +190,7 @@ public:
                 const float Na = k.Na, Nr = k.Nr;
                 // the lower (upward) envelope: the same in all the modes (skip div + pow when ratio is 0 or envelope is at thrL)
                 float gLo = 1.0f;
-                if (k.lowerExp != 0.0f)
+                if (! multibandPeak && k.lowerExp != 0.0f)
                 {
                     float& el = envLo[b];
                     const bool rising = x2 > el;
@@ -216,6 +216,9 @@ public:
                     power = flushDenormal (power + (x2 - power) * pre.powerCo);
                     float& peak = compPeak[b];
                     peak = flushDenormal (std::max (power, peak * pre.powerDecay[b]));
+                    // Both knees follow the same held stereo power in this mode.
+                    if (k.lowerExp != 0.0f && peak < thrL)
+                        gLo = powG (thrL / std::max (peak, 1.0e-20f), k.lowerExp);
                     gHi = k.upperRatio > 0.0f && peak > thrU ? powG (thrU / peak, k.upperExp) : 1.0f;
                 }
                 else if (compMode && ! multibandPeak)

@@ -142,6 +142,9 @@ void Importer::fxEntry (int rack, int index, int node, const std::string& path)
     const int enable = get (get (fxMap, "plainParams"), "kParamEnable");
     const bool on = enable < 0 || num (enable) >= 0.5;
 
+    if (! switchesModulated && isNumber (enable) && num (enable, 1.0) == 0.0 && ! path.empty() && fxName.rfind ("FXSplit", 0) != 0)
+        reportPaths[path] = SerumLossImpact::inactive;
+
     // splitters: instance 0 modules, the bands are flattened into the rack (the pool cannot sit in a band)
     if (fxName == "FXSplit" || fxName == "FXSplit3" || fxName == "FXSplitMS")
     {
@@ -262,16 +265,35 @@ void Importer::fxEntry (int rack, int index, int node, const std::string& path)
     std::map<std::string, int> seen;
     const auto find = [&] (const char* name) { return get (pp, name); };
     const auto fileOrZero = [&] (const char* name) { const int n = find (name); return n >= 0 && isNumber (n) ? num (n) : 0.0; };
+    // Record a source coordinate converted outside the general rule table.
+    const auto derived = [&] (const std::string& source, const std::string& key, double plain, const char* detail)
+    {
+        bool clamped = false;
+        const double stored = put (key, plain, &clamped);
+        const int node = find (source.c_str());
+        if (node < 0 || ! isNumber (node) || used[static_cast<size_t> (node)]) return;
+        entry (ItemKind::approximated, clamped ? Reason::clamped : Reason::tierNote, area,
+               mp + "/plainParams/" + source, valueText (node), key, fmt (stored), detail);
+        consume (node);
+    };
     const int filterType = find ("kParamType");
     const bool linearLow6 = type == kFxTypeFilter && isText (filterType) && str (filterType) == "L6" && fileOrZero ("kParamDrive") == 0.0;
-    const auto convertFx = [linearLow6] (const Rule& rule, double value)
+    const int modeNode = find ("kParamMode");
+    const bool tape = type == kFxTypeDistortion && isText (modeNode) && str (modeNode) == "kTapeSat";
+    const auto convertFx = [linearLow6, tape] (const Rule& rule, double value)
     {
+        if (tape && std::strcmp (rule.param, "kParamDrive") == 0) return 0.6 * value - 30.0;
         const double plain = convert (rule, value);
         return linearLow6 && std::strcmp (rule.param, "kParamFreq") == 0 ? plain * std::exp2 (2.0 / 12.0) : plain;
     };
     // the bands of the Serum EQ (A508): the left band (Shelf | Peak | High pass) is our low band, the right band (Shelf | Peak | Low pass) our high band; a band set to Peak
     // takes the mid band (the first peak) or the second peak band eq.mid2 (the second). The engine runs the EQ law of Serum (eq.law = Serum): RBJ biquads, the Q laws of the plug-in.
     std::string eqGroup[2];
+    if (type == kFxTypeChorus)
+    {
+        put ("chorus.voices", 1.0, nullptr); // Two taps per channel in the isolated reference impulse.
+        put ("chorus.classic_phase", 0.0, nullptr);
+    }
     int eqType[2] = { 0, 0 };
     if (type == kFxTypeEq)
     {
@@ -318,6 +340,15 @@ void Importer::fxEntry (int rack, int index, int node, const std::string& path)
                 {
                     if (! isText (v)) continue;
                     const std::string en = str (v);
+                    if (tape && nm == "kParamMode")
+                    {
+                        put ("distortion.type", 0.0, nullptr);
+                        put ("distortion.tape_mode", 1.0, nullptr);
+                        entry (ItemKind::imported, Reason::exact, area, p, en, "distortion.tape_mode", "On", "");
+                        consume (v);
+                        handled = true;
+                        continue;
+                    }
                     const EnumEntry* hit = nullptr;
                     for (int q = 0; q < rule.en->count; ++q) if (en == rule.en->entries[q].name) hit = &rule.en->entries[q];
                     if (! hit) { entry (ItemKind::dropped, Reason::enumRemapped, area, p, en, rule.key, "", "enum_value_unknown"); consume (v); handled = true; continue; }
@@ -340,6 +371,7 @@ void Importer::fxEntry (int rack, int index, int node, const std::string& path)
                 ItemKind kind = rule.fid == Fid::approx || networkFeedback ? ItemKind::approximated : ItemKind::imported;
                 Reason reason = Reason::exact;
                 std::string detail = networkFeedback ? std::string ("reverb_feedback_of_nitrous_and_basin") : rule.note;
+                if (tape && nm == "kParamDrive") { kind = ItemKind::imported; detail.clear(); }
                 if (cl) { kind = ItemKind::approximated; reason = Reason::clamped; if (detail.empty()) detail = "clamped_to_range"; }
                 if (limitDetent) { put ("compressor.limit", 1, nullptr); kind = ItemKind::approximated; detail = "compressor_ratio_max_is_limit_mode"; }
                 entry (kind, reason, area, p, valueText (v), targetKey, fmt (ours), detail);
@@ -470,7 +502,10 @@ void Importer::fxEntry (int rack, int index, int node, const std::string& path)
             static const double kT60[] = { 0.93, 2.04, 3.9 };
             seconds = lerp (kScale, kT60, 3, position ("kParamVintageScale", 0.0));
         }
-        if (seconds > 0.0) put ("reverb.decay", seconds * 1000.0, nullptr);
+        if (typeName == "kVintage")
+            derived ("kParamVintageScale", "reverb.decay", seconds * 1000.0, "vintage_decay_from_scale");
+        else if (seconds > 0.0)
+            put ("reverb.decay", seconds * 1000.0, nullptr);
     }
     // A509: the wet signal of a Serum module has another level than ours (measured, tools/ref-compare: a C3 saw at 100 % wet, Serum minus ours); the dry signal
     // stays at unity: the mix and the level of our module are remapped so that dry * (1 - w) + wet * w * r comes out of it (L = (1 - w) + w r, mix = w r / L, level + 20 log10 L). The distortion
@@ -506,12 +541,10 @@ void Importer::fxEntry (int rack, int index, int node, const std::string& path)
             wetGain = hyperWetGainDb (unison);
             if (unison < 0.5) put ("hyperdim.mix", 0.0, nullptr);   // no voices: the module passes the dry signal
         }
-        else if (type == kFxTypeReverb)
+        else if (type == kFxTypeReverb || type == kFxTypeDelay)
         {
-            // the level of the wet signal by reverb type, measured on the default parameters of each type (Serum minus ours; the Vintage level varies with VintageScale by 4 dB around this)
-            const int tn = find ("kParamType");
-            const std::string typeName = tn >= 0 && isText (tn) ? str (tn) : std::string ("kPlate");
-            wetGain = typeName == "kHall" ? -6.7 : typeName == "kVintage" ? -5.0 : typeName == "kSpace" ? -13.0 : typeName == "kAbyss" ? 4.5 : 0.8;
+            // Keep the source knob editable: the module computes both gains after wet modulation.
+            put (type == kFxTypeReverb ? "reverb.classic_mix" : "delay.classic_mix", 1.0, nullptr);
         }
         else if (linearLow6)
         {
@@ -528,7 +561,8 @@ void Importer::fxEntry (int rack, int index, int node, const std::string& path)
             put ("fxfilter.classic_mix", 1.0, nullptr);
         double probeWet = 0.0, probeLevel = 0.0;
         const bool haveLaw = fxMixRemap (type, 0.5, 0.0, probeWet, probeLevel);
-        if (type != kFxTypeFilter && (std::fabs (wetGain) > 0.05 || haveLaw) && wetRule != nullptr && levelRule != nullptr && ! (type == kFxTypeHyperDimension && fileOrDefault ("kParamUnison", 4.0) < 0.5))
+        const bool runtimeMix = type == kFxTypeChorus || tape || type == kFxTypeFilter || type == kFxTypeReverb || type == kFxTypeDelay;
+        if (!runtimeMix && (std::fabs (wetGain) > 0.05 || haveLaw) && wetRule != nullptr && levelRule != nullptr && ! (type == kFxTypeHyperDimension && fileOrDefault ("kParamUnison", 4.0) < 0.5))
         {
             const double w = std::max (0.0, std::min (1.0, fileOrDefault ("kParamWet", wetRule->serumDefault) * 0.01));
             const double levelDb = convert (*levelRule, fileOrDefault ("kParamLevelOut", levelRule->serumDefault));
@@ -557,6 +591,7 @@ void Importer::fxEntry (int rack, int index, int node, const std::string& path)
         if (find ("kParamRelease") < 0)
             put ("compressor.release", 25.0 * std::log10 (90.0 / 0.1), nullptr);
         static const double kBandKneeDb[] = { -26.4, -22.78, -28.08 };
+        static const double kLowerKneeDb[] = { -33.28, -34.30, -33.22 };  // measured from isolated bands (m-265)
         static const double kShiftScale[] = { 1.12, 1.0, 1.175 };
         static const double kThreshAt[] = { 0.0, 0.3, 0.42, 0.5, 0.6, 0.7, 0.8, 1.0 };
         static const double kShiftDb[] = { 30.0, 22.0, 8.89, 0.0, -13.29, -28.99, -41.0, -70.0 };
@@ -572,17 +607,20 @@ void Importer::fxEntry (int rack, int index, int node, const std::string& path)
         while (ti + 2 < 8 && thresh > kThreshAt[ti + 1]) ++ti;
         const double shift = kShiftDb[ti] + (kShiftDb[ti + 1] - kShiftDb[ti]) * (thresh - kThreshAt[ti]) / (kThreshAt[ti + 1] - kThreshAt[ti]);
         const double globalRatio = std::max (1.0, fileOr ("kParamRatio", 4.0));
+        const double below = std::clamp (fileOr ("kParamRatioBelow", 0.0), 0.0, 1.0);
         const double strength = globalRatio >= 1.0e5 ? 0.78 : std::min (0.8, (1.0 - 1.0 / globalRatio) * 1.0);
         for (int b = 0; b < 3; ++b)
         {
             const std::string n = std::to_string (b);
             const double ud = std::clamp (fileOr (("kParamThreshUD" + n).c_str(), 100.0), 0.0, 200.0);
-            const double knee = kBandKneeDb[b] + 0.24 * (ud - 100.0) + shift * kShiftScale[b];
+            const double offset = 0.24 * (ud - 100.0) + shift * kShiftScale[b];
             const double ratio = std::clamp (fileOr (("kParamRatio" + n).c_str(), 1.0), 0.0, 1.0);
             const std::string g = std::string ("compressor.") + kBand[b] + ".";
-            put (g + "upper_threshold", knee, nullptr);
-            put (g + "upper_ratio", 100.0 * strength * ratio, nullptr);
-            put (g + "gain", makeupDb + fileOr (("kParamGain" + n).c_str(), 0.0), nullptr);
+            derived ("kParamThreshUD" + n, g + "upper_threshold", kBandKneeDb[b] + offset, "multiband_upper_and_lower_knees");
+            put (g + "lower_threshold", kLowerKneeDb[b] + offset, nullptr);
+            derived ("kParamRatioBelow", g + "lower_ratio", 100.0 * below, "multiband_upward_ratio_all_bands");
+            derived ("kParamRatio" + n, g + "upper_ratio", 100.0 * strength * ratio, "multiband_downward_ratio");
+            derived ("kParamGain" + n, g + "gain", makeupDb + fileOr (("kParamGain" + n).c_str(), 0.0), "multiband_gain_including_makeup");
         }
     }
     // Serum defaults of enumerations the file leaves out
@@ -622,11 +660,13 @@ void Importer::fxEntry (int rack, int index, int node, const std::string& path)
             });
             consume (v);
         }
-        else if (type == kFxTypePhaser && nm == "lfophasor" && isNumber (v))
+        else if ((type == kFxTypePhaser || type == kFxTypeChorus) && nm == "lfophasor" && isNumber (v))
         {
             const double phase = num (v);
-            const double degrees = put ("phaser.start_phase", 360.0 * (phase - std::floor (phase)), nullptr);
-            entry (ItemKind::approximated, Reason::exact, area, p, valueText (v), "phaser.start_phase", fmt (degrees), "phaser_sweep_phase");
+            const bool chorus = type == kFxTypeChorus;
+            const char* key = chorus ? "chorus.classic_phase" : "phaser.start_phase";
+            const double degrees = put (key, 360.0 * (phase - std::floor (phase)), nullptr);
+            entry (ItemKind::approximated, Reason::exact, area, p, valueText (v), key, fmt (degrees), chorus ? "chorus_sweep_phase" : "phaser_sweep_phase");
             consume (v);
         }
         else if (nm == "lfophasor" || nm == "lfo") acctRest (v, ItemKind::ignored, Reason::exact, area, p, "", "", "effect_lfo_runtime_state");
@@ -702,14 +742,14 @@ Importer::Dest Importer::destOf (const std::string& type, int id, const std::str
             // GROUPB WP-05 (A399): the single slice destination: the depth is a share of the slice list (+-100 % = every slice)
             if (param == "kParamSlicingSingleSlice") { out.key = keyOf ("osc#.sample.slice", n); out.ok = true; out.fid = Fid::approx; out.note = "single_slice_depth_is_a_share_of_the_slice_list"; return out; }
             if (param == "kParamPitchRatio") { out.key = keyOf ("osc#.pitch_coarse", n); out.ok = true; out.fid = Fid::approx; return out; }
-            if (fromRules ({ "Osc" }, n)) return out;
+            if (fromRules ({ "Osc", "OscZone" }, n)) return out;
         }
         else if (id == 3) { if (param == "kParamPitch") { out.key = "noise.pitch"; out.ok = true; return out; } if (fromRules ({ "Noise" }, 1)) return out; }
         else if (id == 4)
         {
             if (param == "kParamOctave") { out.key = "osc4.transpose"; out.ok = true; out.fid = Fid::close; out.note = "octave_times_12_in_transpose"; return out; }
             if (param == "kParamPitch") { out.key = "osc4.pitch_coarse"; out.ok = true; out.fid = Fid::close; out.note = "semitones_in_pitch_coarse"; return out; }
-            if (fromRules ({ "Sub" }, 1)) return out;
+            if (fromRules ({ "Sub", "OscZone" }, 4)) return out;
         }
     }
     else if (type == "WTOsc" || type == "SampleOsc" || type == "MultiSampleOsc" || type == "GranularOsc" || type == "SpectralOsc")
@@ -857,6 +897,16 @@ void Importer::modSlots()
         const int typeNode = get (S, "destModuleTypeString"), idNode = get (S, "destModuleID"), paramNode = get (S, "destModuleParamName");
         const std::string destType = isText (typeNode) ? str (typeNode) : "", destParam = isText (paramNode) ? str (paramNode) : "";
         const int destId = idNode >= 0 ? static_cast<int> (num (idNode)) : 0;
+        const int bypass = get (pp, "kParamBypass");
+        if (! switchesModulated && isNumber (bypass) && num (bypass) == 1.0)
+            reportPaths[name] = SerumLossImpact::inactive;
+        else if (destType == "Arp" || destType == "ClipPlayer")
+            reportPaths[name] = SerumLossImpact::performance;
+        else if (isNumber (idNode) && (destType == "Oscillator" || destType == "VoiceFilter"))
+        {
+            auto target = reportPaths.find (destType + std::to_string (destId));
+            if (target != reportPaths.end()) reportPaths[name] = target->second;
+        }
         // the main source
         const char* sname = "";
         Fid sfid = Fid::exact;
@@ -882,8 +932,9 @@ void Importer::modSlots()
         }
         if (mainChoice < 0)
         {
+            const size_t before = R.report.entries.size();
             acctRest (S, ItemKind::dropped, Reason::modSourceUnsupported, area, name, "", "", "modulation_source_not_modelled");
-            if (! R.report.entries.empty()) R.report.entries.back().serumValue = destType + "#" + std::to_string (destId) + " " + destParam + " src=" + std::to_string (a) + "," + std::to_string (b);
+            if (R.report.entries.size() > before) R.report.entries.back().serumValue = destType + "#" + std::to_string (destId) + " " + destParam + " src=" + std::to_string (a) + "," + std::to_string (b);
             continue;
         }
         const Dest dest = destOf (destType, destId, destParam);
@@ -896,8 +947,9 @@ void Importer::modSlots()
         }
         if (choice <= 0)
         {
+            const size_t before = R.report.entries.size();
             acctRest (S, ItemKind::dropped, Reason::modDestinationUnsupported, area, name, "", "", dest.ok ? "destination_is_not_modulatable" : dest.whyText);
-            if (! R.report.entries.empty()) R.report.entries.back().serumValue = desc;
+            if (R.report.entries.size() > before) R.report.entries.back().serumValue = desc;
             continue;
         }
         ++slotsUsed;
@@ -939,6 +991,34 @@ void Importer::modSlots()
             }
         }
         forMap (S, [&] (const std::string& q, int, int kn) { if (q.rfind ("destModule", 0) == 0) used[static_cast<size_t> (kn)] = 1; });
+        // drawn curves
+        const int flex = get (S, "flex");
+        const int mainFlag = get (pp, "kParamMainCurveData"), auxFlag = get (pp, "kParamAuxCurveData");
+        ContentModCurve curves;
+        curves.slot = k + 1;
+        if (flex >= 0 && N (flex).type == cbor::Type::array && ! N (flex).floatArray)
+        {
+            for (uint32_t q = 0; q < N (flex).count; ++q)
+            {
+                const int c = static_cast<int> (d.kids[N (flex).first + q]);
+                if (isMap (c) && N (c).count == 0) { consume (c); continue; }
+                const std::string path = name + "/flex/" + std::to_string (q);
+                const int flag = q == 0 ? mainFlag : auxFlag;
+                std::vector<ContentPoint> pts;
+                if (q < 2 && (flag < 0 || num (flag) < 0.5))
+                    acctRest (c, ItemKind::ignored, Reason::exact, area, path, "", "", "inactive_modulation_curve");
+                else if (q < 2 && pointsFromCurve (c, pts, true))
+                {
+                    const bool simplified = pts.size() > kMaxModCurvePoints;
+                    auto& target = q == 0 ? curves.points : curves.auxPoints;
+                    target = reduce (pts, kMaxModCurvePoints);
+                    acctRest (c, simplified ? ItemKind::approximated : ItemKind::imported, simplified ? Reason::tierNote : Reason::exact, area, path,
+                              pfx + (q == 0 ? ".source" : ".aux_source"), "curve", simplified ? "modulation_curve_reduced" : "modulation_curve_stored");
+                }
+                else acctRest (c, ItemKind::dropped, Reason::noEngineEquivalent, area, path, "", "", "modulation_curve_unreadable");
+            }
+            consume (flex);
+        }
         // the parameters of the slot
         if (isMap (pp))
         {
@@ -959,8 +1039,9 @@ void Importer::modSlots()
                 // depth is limited to 24 dB down / 12 dB up (A346)
                 double scale = 1.0;
                 const int amountNode = get (pp, "kParamAmount");
-                const bool voiceDrive = destType == "VoiceFilter" && destId >= 0 && destId < 2 && destParam == "kParamDrive";
-                if (!voiceDrive && dest.dbLaw && amountNode >= 0)
+                const bool sourceFilterLaw = destType == "VoiceFilter" && destId >= 0 && destId < 2
+                                             && (destParam == "kParamDrive" || destParam == "kParamLevelOut");
+                if (!sourceFilterLaw && dest.dbLaw && amountNode >= 0)
                 {
                     const int diIdx = indexOf (dest.srcKey.empty() ? dest.key : dest.srcKey);
                     if (diIdx >= 0)
@@ -989,33 +1070,19 @@ void Importer::modSlots()
             number ("kParamBipolar", "bipolar", 1.0, 0, 1, "");
             number ("kParamBypass", "bypass", 1.0, 0, 1, "");
             number ("kParamAuxInverted", "aux_inv", 1.0, 0, 1, "");
-            number ("kParamCurveIn", "power", 0.1, -10, 10, "mod_curve_knob_scale_assumed", ItemKind::approximated);
-            number ("kParamAuxCurve", "aux_power", 0.1, -10, 10, "mod_curve_knob_scale_assumed", ItemKind::approximated);
-            number ("kParamOut", "aux_output", 1.0, 0, 100, "");
-        }
-        // drawn curves
-        const int flex = get (S, "flex");
-        const int mainFlag = get (pp, "kParamMainCurveData"), auxFlag = get (pp, "kParamAuxCurveData");
-        if (flex >= 0 && N (flex).type == cbor::Type::array && ! N (flex).floatArray)
-        {
-            for (uint32_t q = 0; q < N (flex).count; ++q)
+            const auto bend = [&] (const char* nm, const char* tail, bool inactive)
             {
-                const int c = static_cast<int> (d.kids[N (flex).first + q]);
-                if (! isMap (c) || N (c).count == 0) { consume (c); continue; }
-                std::vector<ContentPoint> pts;
-                if (q == 0 && pointsFromCurve (c, pts, true))
-                {
-                    ContentModCurve mc;
-                    mc.slot = k + 1;
-                    mc.points = reduce (pts, kMaxModCurvePoints);
-                    for (auto& p : mc.points) { p.modX = {}; p.modY = {}; p.modCurve = {}; }
-                    R.modCurves.push_back (std::move (mc));
-                    acctRest (c, ItemKind::imported, Reason::exact, area, name + "/flex/0", pfx + ".source", "curve", "modulation_curve_stored");
-                }
-                else acctRest (c, ItemKind::dropped, Reason::noEngineEquivalent, area, name + "/flex/" + std::to_string (q), "", "", q == 1 ? "aux_curve_not_modelled" : "modulation_curve_unreadable");
-            }
-            consume (flex);
+                const int v = get (pp, nm);
+                const bool fitted = v >= 0 && std::abs (num (v)) >= 0.5 && !inactive;
+                number (nm, tail, 0.1, -10, 10, fitted ? "measured_matrix_curve_fit" : "",
+                        fitted ? ItemKind::approximated : ItemKind::imported);
+            };
+            bend ("kParamCurveIn", "power", !curves.points.empty());
+            bend ("kParamAuxCurve", "aux_power", b == 0 || !curves.auxPoints.empty());
+            number ("kParamOut", "aux_output", 1.0, 0, 100, "measured_slot_output_scale");
         }
+        if (!curves.points.empty() || !curves.auxPoints.empty())
+            R.modCurves.push_back (std::move (curves));
         // RISE / FALL of the slot (GROUPB WP-08, A408; the keys modNN.rise / fall since REMAINDER item 1, A449): kParamSmoothRise / Fall are 0 .. 100 of the knob, read as
         // 2000 ms x (v / 100)^2; kParamSmoothLink (absent: linked) makes a missing one follow the stored one
         {
@@ -1068,8 +1135,8 @@ void Importer::modSlots()
                 consume (syncNode);
             }
         }
-        if (mainFlag >= 0) { entry (ItemKind::ignored, Reason::exact, area, name + "/plainParams/kParamMainCurveData", valueText (mainFlag), "", "", "curve_flag"); consume (mainFlag); }
-        if (auxFlag >= 0) { entry (ItemKind::ignored, Reason::exact, area, name + "/plainParams/kParamAuxCurveData", valueText (auxFlag), "", "", "curve_flag"); consume (auxFlag); }
+        if (mainFlag >= 0) { entry (ItemKind::imported, Reason::exact, area, name + "/plainParams/kParamMainCurveData", valueText (mainFlag), "", "", "curve_flag"); consume (mainFlag); }
+        if (auxFlag >= 0) { entry (ItemKind::imported, Reason::exact, area, name + "/plainParams/kParamAuxCurveData", valueText (auxFlag), "", "", "curve_flag"); consume (auxFlag); }
         // what is left of the slot
         std::vector<Unmapped> um;
         forMap (pp, [&] (const std::string& nm, int v, int) { if (! used[static_cast<size_t> (v)]) um.push_back ({ nm, v }); });
@@ -1201,14 +1268,8 @@ void Importer::finish()
     }
     SerumImportReport& rep = R.report;
     rep.unaccounted = rep.leaves - (rep.numImported + rep.numApproximated + rep.numDropped + rep.numIgnored);
-    // fidelity: degraded when something that sounds was dropped, close when something was approximated, else exact. The clip player, the arpeggiator, the
-    // retrigger state, the MIDI map and the interface state are part of the file but not of the sound of the patch.
-    int soundDropped = 0;
-    for (const SerumReportEntry& e : rep.entries)
-        if (e.kind == ItemKind::dropped && e.detail != "clip_player_not_modelled" && e.detail != "arpeggiator_not_modelled" && e.detail != "retrigger_state_not_modelled"
-            && e.detail != "midi_cc_map_not_imported" && e.detail != "midi_map_parameter_not_decoded" && e.detail != "midi_map_cc_not_learnable" && e.detail != "lfo_point_modulation_bus_state" && e.serumPath != "mpeConfig" && e.detail != "interface_state")
-            ++soundDropped;
-    rep.fidelity = soundDropped > 0 ? Fidelity::degraded : (rep.numApproximated > 0 ? Fidelity::close : Fidelity::exact);
+    const auto& signal = rep.losses[static_cast<size_t> (SerumLossImpact::signal)];
+    rep.fidelity = signal.droppedIssues > 0 ? Fidelity::degraded : (signal.approximatedIssues > 0 ? Fidelity::close : Fidelity::exact);
     for (size_t i = 0; i < touched.size(); ++i)
         if (touched[i]) R.touched.push_back (static_cast<int> (i));
 }

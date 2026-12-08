@@ -88,6 +88,37 @@ double rt60 (const std::vector<float>& x, size_t from)
 } // namespace
 
 // ------------------------------------------------------------------------------------------------------------------------------------
+TEST (tape_saturation_matches_measured_linear_knee_and_fold)
+{
+    // Reference samples from the dry/wet eight-note capture, m-267.
+    for (bool fast : { false, true })
+    {
+        synth::Distortion fx;
+        fx.fast = fast;
+        fx.prepare (kSr);
+        synth::Distortion::Params p;
+        p.type = synth::Distortion::kTape;
+        p.driveDb = 0.6f * 18.2749f - 30.0f;
+        fx.set (p);
+        float l[] = { 0.1f, 0.65f, 1.3f, 2.402f, 3.803f }, r[] = { -0.1f, -0.65f, -1.3f, -2.402f, -3.803f };
+        const float wet[] = { 0.07745f, 0.50295f, 0.78850f, 0.65851f, -0.26602f };
+        fx.process (l, r, 5);
+        for (int i = 0; i < 5; ++i)
+        {
+            CHECK_NEAR (l[i], wet[i], 0.005);
+            CHECK_NEAR (r[i], -wet[i], 0.005);
+        }
+        // Halfway Mix gives 0.75 dry and 0.5 wet, even when Drive is at zero.
+        p.mix = 0.5f;
+        p.driveDb = -30.0f;
+        fx.set (p);
+        float left = 2.0f, right = -0.5f;
+        fx.process (&left, &right, 1);
+        CHECK_NEAR (left, 2.0, 1.0e-5);
+        CHECK_NEAR (right, -0.5, 1.0e-5);
+    }
+}
+
 // reverb: level and tail vectors of all six types
 
 namespace
@@ -156,6 +187,23 @@ TEST (fx_reverb_tails_of_the_six_types)
         if (rt > 0.0)
             CHECK (rt > row.rt * 0.75 && rt < row.rt * 1.25); // spec 9.3: RT60 tolerance +-25 %
     }
+}
+
+TEST (imported_delay_and_reverb_mix_preserve_the_dry_and_wet_controls)
+{
+    // At 50% the source retains three quarters dry and half the fully wet signal.
+    for (const float fullWet : { 1.0f, 0.5623413f })
+    {
+        const synthyboy::synth::MixGains dry (0.0f, fullWet), half (0.5f, fullWet), wet (1.0f, fullWet);
+        CHECK_NEAR (dry.dry, 1.0f, 1e-6f);
+        CHECK_NEAR (dry.wet, 0.0f, 1e-6f);
+        CHECK_NEAR (half.dry, 0.75f, 1e-6f);
+        CHECK_NEAR (half.wet, 0.5f * fullWet, 1e-6f);
+        CHECK_NEAR (wet.dry, 0.0f, 1e-6f);
+        CHECK_NEAR (wet.wet, fullWet, 1e-6f);
+    }
+    const synthyboy::synth::MixGains native (0.5f);
+    CHECK_NEAR (native.dry * native.dry + native.wet * native.wet, 1.0f, 1e-6f);
 }
 
 TEST (fx_reverb_predelay_and_mix_r2)

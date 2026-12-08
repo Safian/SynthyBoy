@@ -159,19 +159,25 @@ void Importer::oscillator (int i)
     else if (typeName == "kOsc_Spectral") kind = 4;
     if (tn >= 0)
     {
-        const bool known = kind != 0 || typeName == "kOsc_WT";
-        store (key ("type"), kind == 0 ? 0 : (kind == 3 && opt.granularOsc ? kOscTypeGranular : (kind == 4 && opt.spectralOsc ? kOscTypeSpectral : (kind == 1 && opt.multisampleOsc ? kOscTypeMultisample : 1)))); // GROUPC: Granular and Spectral are their own types (a sample oscillator on an engine without them)
+        const bool known = isText (tn) && (kind != 0 || typeName == "kOsc_WT");
+        const int engineTypes[] = { kOscTypeWavetable, kOscTypeMultisample, kOscTypeSample, kOscTypeGranular, kOscTypeSpectral };
+        const char* const names[] = { "Wavetable", "Multisample", "Sample", "Granular", "Spectral" };
+        const char* fallback = nullptr;
+        if (kind == 1 && ! opt.multisampleOsc) fallback = "multisample_reduced_to_one_zone";
+        if (kind == 3 && ! opt.granularOsc) fallback = "granular_played_as_sample";
+        if (kind == 4 && ! opt.spectralOsc) fallback = "spectral_played_as_sample";
+        store (key ("type"), fallback ? kOscTypeSample : engineTypes[kind]);
         setByFile[static_cast<size_t> (indexOf (key ("type")))] = 1;
-        entry (! known ? ItemKind::dropped : (kind <= 0 || kind == 2 || kind == 3 || kind == 4 || (kind == 1 && opt.multisampleOsc) ? ItemKind::imported : ItemKind::approximated), known ? Reason::exact : Reason::enumRemapped, area, on + "/plainParams/kParamType",
-               typeName, key ("type"), kind == 0 ? "Wavetable" : (kind == 3 && opt.granularOsc ? "Granular" : (kind == 4 && opt.spectralOsc ? "Spectral" : (kind == 1 && opt.multisampleOsc ? "Multisample" : "Sample"))),
-               kind == 1 && ! opt.multisampleOsc ? "multisample_reduced_to_one_zone" : (kind == 4 && ! opt.spectralOsc ? "spectral_played_as_sample" : (kind == 3 && ! opt.granularOsc ? "granular_played_as_sample" : "")));
+        entry (! known ? ItemKind::dropped : fallback ? ItemKind::approximated : ItemKind::imported,
+               ! known ? Reason::enumRemapped : fallback ? Reason::renderFallback : Reason::exact, area, on + "/plainParams/kParamType",
+               valueText (tn), key ("type"), fallback ? "Sample" : names[kind], fallback ? fallback : "");
         consume (tn);
     }
     else store (key ("type"), 0);
     const bool sampleLike = kind != 0;
 
     std::vector<Unmapped> um;
-    applyScope ({ "Osc" }, pp, n, area, on + "/plainParams", um, true,
+    applyScope ({ "Osc", "OscZone" }, pp, n, area, on + "/plainParams", um, true,
                 { "kParamType", "kParamOctave", "kParamPitch", "kParamPitchRatio", "kParamScanRate", "kParamLoopCrossfade", "kParamEnable" });
 
     {
@@ -719,13 +725,13 @@ void Importer::subOsc()
 {
     const int O = get (0, "Oscillator4");
     // Osc 4 ("Osc D") plays the 6-frame built-in "Sub" wavetable with unison 1, stereo spread 0 (matching Sub's WtOsc U=1 spread=0 sqrt(2) gain),
-    // Vital unison law, no warp, static frame, and Serum Sub's default -1 octave (-12 semitones). The legacy sub.* stays off at its defaults.
+    // Vital unison law, no warp, static frame, and no transpose when the source omits the octave. The legacy sub.* stays off at its defaults.
     store ("osc4.destination", 3);
     store ("osc4.on", 0);
     store ("osc4.type", static_cast<double> (kOscTypeSub));
     store ("osc4.wavetable", kWavetableSub);
     store ("osc4.frame", 0.0);
-    store ("osc4.transpose", -12.0);
+    store ("osc4.transpose", 0.0);
     store ("osc4.pitch_coarse", 0.0);
     store ("osc4.unison.voices", 1.0);
     store ("osc4.unison.spread", 0.0);
@@ -739,11 +745,12 @@ void Importer::subOsc()
     const int pp = get (O, "plainParams");
     std::vector<Unmapped> um;
     if (isDefaultBlock (pp)) noteDefault (pp);
-    applyScope ({ "Sub" }, pp, 1, area, on + "/plainParams", um, true, { "kParamOctave", "kParamPitch", "kParamFine" });
-    // octave -> osc4.transpose (multiple of 12, Serum Sub default -1 -> -12 st); semitone + fine -> osc4.pitch_coarse
+    store ("osc4.classic_sub", 1);
+    applyScope ({ "Sub", "OscZone" }, pp, 4, area, on + "/plainParams", um, true, { "kParamOctave", "kParamPitch", "kParamFine" });
+    // octave -> osc4.transpose (multiple of 12); semitone + fine -> osc4.pitch_coarse
     {
         const int oc = get (pp, "kParamOctave"), pi = get (pp, "kParamPitch"), fi = get (pp, "kParamFine");
-        const double oct = oc >= 0 ? num (oc) : -1.0;
+        const double oct = num (oc);
         const double semi = pi >= 0 ? num (pi) : 0.0;
         const double fine = fi >= 0 ? num (fi) : 0.0;
         bool clOct = false, clCrs = false;

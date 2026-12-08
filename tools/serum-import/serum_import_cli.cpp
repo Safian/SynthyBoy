@@ -9,7 +9,7 @@
 //   --serum-root   the Serum content folder (the parent of Tables / Samples / Multisamples / Impulses) the files of a preset are read from; default: the
 //                  nearest ancestor of the input file that has a Tables or Samples folder
 //   --content-dir  user content directory for the imported tables, samples and impulses (default OUT/content)
-//   --report       additionally print every dropped / approximated entry of each file
+//   --report       print mapping losses in signal, performance, inactive and metadata priority order
 //   --summary      write the aggregated report (counts per class, top dropped parameters, failures) as JSON
 //   --only         import only files with this extension (e.g. SerumPreset)
 //
@@ -277,10 +277,8 @@ int main (int argc, char** argv)
         std::printf ("%-60s kind=%s status=ok fidelity=%s imported=%d approximated=%d dropped=%d ignored=%d defaulted=%d unaccounted=%d stored=%d missing=%d %.0fms\n", fileName.c_str(), kindName (r.kind),
                      fidelityName (rep.fidelity), rep.numImported, rep.numApproximated, rep.numDropped, rep.numIgnored, rep.numDefaulted, rep.unaccounted, r.storedFiles, r.missingFiles, ms);
         if (report)
-            for (const SerumReportEntry& e : rep.entries)
-                if (e.kind == ItemKind::approximated || e.kind == ItemKind::dropped)
-                    std::printf ("    %-12s %-10s %s = %s -> %s %s [%s]%s\n", e.kind == ItemKind::dropped ? "dropped" : "approximated", e.area.c_str(), e.serumPath.c_str(), e.serumValue.c_str(),
-                                 e.ourKey.c_str(), e.ourValue.c_str(), e.detail.c_str(), e.count > 1 ? (" x" + std::to_string (e.count)).c_str() : "");
+            for (const auto& line : serumReportLines (rep, std::string::npos))
+                std::printf ("    %s\n", line.c_str());
     }
 
     std::printf ("summary: %d files: %d ok (%d without an equivalent), %d failed; leaves=%lld imported=%lld approximated=%lld dropped=%lld ignored=%lld unaccounted=%lld; stored=%d missing=%d; slowest %.0f ms (%s)\n",

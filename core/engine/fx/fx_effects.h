@@ -66,7 +66,7 @@ public:
     {
         float mix = 0.3f, feedback = 0.4f, timeL = 0.3f, timeR = 0.3f, cutoff = 260.0f, spread = 1.0f, offsetL = 1.0f, offsetR = 1.0f;
         int style = 1;
-        bool hq = false;
+        bool hq = false, classicMix = false;
     };
     void prepare (double sr)
     {
@@ -90,7 +90,7 @@ public:
     void set (const Params& np) noexcept
     {
         p = np;
-        const MixGains mg (p.mix);
+        const MixGains mg (p.mix, p.classicMix ? 1.0f : -1.0f);
         mixDryRamp.set (mg.dry);
         mixWetRamp.set (mg.wet);
         fbRamp.set (std::clamp (p.feedback, -1.0f, 1.0f));
@@ -100,7 +100,7 @@ public:
         const bool rampMix = mixDryRamp.active (period) || mixWetRamp.active (period);
         const bool rampFb = fbRamp.active (period);
         const float invP = 1.0f / static_cast<float> (std::max (period, 1));
-        const MixGains mg (p.mix);
+        const MixGains mg (p.mix, p.classicMix ? 1.0f : -1.0f);
         const float sr = static_cast<float> (sampleRate);
         // the target periods (seconds) of the two sides; Mid ping pong adds the right time to the left side
         float tL = p.timeL * p.offsetL, tR = (p.style == 0 ? p.timeL : p.timeR) * p.offsetR;
@@ -239,7 +239,7 @@ class Chorus
 public:
     bool fast = false; // tier low: tanh, sin, exp, exp2 and pow by the cheaper forms of dsp/fastmath.h
     bool scalarLoops = false; // measurements (setSavingsOff, kSavingVectorFilters): the LFO refresh of the taps one by one also where the four lane form exists
-    struct Params { float mix = 0.5f, rate = 0.4f, depth = 0.5f, feedback = 0.4f, delay1 = 0.002f, delay2 = 0.008f, cutoff = 260.0f, spread = 1.0f; int voices = 4; };
+    struct Params { float mix = 0.5f, rate = 0.4f, depth = 0.5f, feedback = 0.4f, delay1 = 0.002f, delay2 = 0.008f, cutoff = 260.0f, spread = 1.0f; int voices = 4; bool classic = false; };
     static constexpr int kMaxPairs = 4;
     void prepare (double sr)
     {
@@ -251,6 +251,7 @@ public:
         lineMask = size - 1;
         store.assign (static_cast<size_t> (kMaxPairs * 4) * static_cast<size_t> (size), 0.0f);
         coefValid = false;
+        classicCutoff = -1.0f;
         reset();
     }
     void reset() noexcept
@@ -259,6 +260,8 @@ public:
         linePos = 0;
         for (int k = 0; k < kMaxPairs * 4; ++k)
             hiY[k] = loY[k] = 0.0f;
+        for (auto& f : classicFilter) f.reset();
+        classicStarted = false;
         phase = 0.0f;
         mixDryRamp.reset();
         mixWetRamp.reset();
@@ -271,7 +274,8 @@ public:
     void idle (int n) noexcept
     {
         const float sr = static_cast<float> (sampleRate);
-        const float inc = p.rate / sr; // (the same quotient every sample: computed once)
+        if (p.classic && !classicStarted) return;
+        const float inc = (p.classic ? classicRate : p.rate) / sr;
         for (int s = 0; s < n; ++s)
         {
             phase += inc;
@@ -281,7 +285,24 @@ public:
     void set (const Params& np) noexcept
     {
         p = np;
-        const MixGains mg (p.mix);
+        if (p.classic)
+        {
+            // The native controls cover 1..20 ms; imported delays span 0..20 ms (m-270).
+            p.delay1 = std::max (0.0f, (p.delay1 - 0.001f) / 0.95f);
+            p.delay2 = std::max (0.0f, (p.delay2 - 0.001f) / 0.95f);
+            const float depthMs = 32.0f * p.depth;
+            classicRate = p.rate * (0.32f + 0.016f * depthMs + p.delay2 * (6.2f - 0.16f * depthMs));
+            if (p.cutoff != classicCutoff)
+            {
+                classicCutoff = p.cutoff;
+                // Two-pole fit to isolated wet responses (five cutoffs, m-270).
+                const float f = p.cutoff / static_cast<float> (sampleRate);
+                const float correction = 0.85f + 0.95f * f * f;
+                classicFilter[0].design (Biquad::lowpass, p.cutoff * correction, 1.4f - 0.33f * f, 0.0f, sampleRate);
+                for (int j = 1; j < 4; ++j) classicFilter[j].copyCoefficients (classicFilter[0]);
+            }
+        }
+        const MixGains mg (p.mix, p.classic ? 1.0f : -1.0f);
         mixDryRamp.set (mg.dry);
         mixWetRamp.set (mg.wet);
         fbRamp.set (std::clamp (p.feedback, -0.95f, 0.95f));
@@ -293,6 +314,11 @@ public:
     /** `voices` pairs of two delay lines (A with delay 1, B with delay 2), each with a left and a right side. */
     void process (float* l, float* r, int n, int t0 = 0, int period = 0) noexcept
     {
+        if (p.classic)
+        {
+            processClassic (l, r, n, t0, period);
+            return;
+        }
         const bool rampMix = mixDryRamp.active (period) || mixWetRamp.active (period);
         const bool rampFb = fbRamp.active (period);
         const bool rampDepth = depthRamp.active (period);
@@ -627,6 +653,50 @@ private:
             store[static_cast<size_t> (k0 + j) * lineSize + static_cast<size_t> (at)] = x[j];
     }
 
+    // m-270: two opposite triangular tap sweeps, a quarter cycle apart in stereo.
+    void processClassic (float* l, float* r, int n, int t0, int period) noexcept
+    {
+        const float sr = static_cast<float> (sampleRate);
+        const float inc = classicRate / sr;
+        const float inv = 1.0f / static_cast<float> (std::max (period, 1));
+        const auto value = [&] (const ControlRamp& ramp, int i) { return ramp.active (period) ? ramp.at (t0, i, inv) : ramp.cur; };
+        for (int i = 0; i < n; ++i)
+        {
+            if (!classicStarted)
+            {
+                if (l[i] == 0.0f && r[i] == 0.0f) continue;
+                classicStarted = true;
+            }
+            const float extent = value (depthRamp, i) * 0.0755f;
+            const float d1 = value (d1Ramp, i), d2 = value (d2Ramp, i);
+            float delays[4];
+            for (int c = 0; c < 2; ++c)
+            {
+                float ph = phase + 0.25f * c;
+                ph -= ffloor (ph);
+                const float tri = 1.0f - std::fabs (2.0f * ph - 1.0f);
+                const float limit = static_cast<float> (lineSize - 3);
+                delays[c] = std::min (limit, (0.000117f + d1 + extent * tri) * sr - 1.0f);
+                delays[2 + c] = std::min (limit, (0.000117f + d2 + extent * (1.0f - tri)) * sr - 1.0f);
+            }
+            float taps[4], writes[4];
+            readGroup (0, delays, taps);
+            const float fb = value (fbRamp, i);
+            for (int j = 0; j < 4; ++j)
+                writes[j] = classicFilter[j].process (loopLimit (((j & 1) ? r[i] : l[i]) + fb * taps[j]));
+            pushGroup (0, writes);
+            linePos = (linePos + 1) & lineMask;
+            const float dry = value (mixDryRamp, i), wet = 0.5f * value (mixWetRamp, i);
+            l[i] = dry * l[i] + wet * (taps[0] + taps[2]);
+            r[i] = dry * r[i] + wet * (taps[1] + taps[3]);
+            phase += inc;
+            phase -= ffloor (phase);
+        }
+    }
+
+    Biquad classicFilter[4];
+    float classicCutoff = -1.0f, classicRate = 0.0f;
+    bool classicStarted = false;
     Params p;
     double sampleRate = 48000.0;
     std::vector<float> store;         // the delay lines of the 16 taps, one after the other (all with the same length and the same write position)
@@ -1051,6 +1121,8 @@ private:
 class Distortion
 {
 public:
+    // Kept outside the serialized type list: pool slots store their type normalized to the old list.
+    static constexpr int kTape = 14;
     static constexpr int kLatency = HalfBand2x::kLatency;
     bool fast = false; // tier low: tanh, sin, exp, exp2 and pow by the cheaper forms of dsp/fastmath.h
     struct Params { int type = 0; float driveDb = 0.0f, mix = 1.0f, cutoff = 4000.0f, resonance = 0.5f, blend = 0.0f; int order = 0; bool os2 = false; };
@@ -1073,8 +1145,16 @@ public:
         period before it is where the ramp starts. The first set () after a reset () has no period before: no ramp. */
     void set (const Params& np) noexcept
     {
-        if (np.type != p.type) // switching the type clears the state
+        if (np.type != p.type)
+        {
             adaaState[0] = adaaState[1] = adaa::State();
+            if (np.type == kTape || p.type == kTape)
+            {
+                // A tape drive coefficient and a clip gain have different units.
+                primed = false;
+                mixRamp.reset();
+            }
+        }
         if (np.os2 != p.os2)
         {
             adaaState[0] = adaaState[1] = adaa::State();
@@ -1083,7 +1163,17 @@ public:
             for (auto& d : lofiDelay) d.reset();
         }
         p = np;
-        const DriveLaw now = driveLaw (p.driveDb);
+        DriveLaw now;
+        if (p.type == kTape)
+        {
+            // m-267: the source drive and mix operate on knob positions, including modulation.
+            now.u = clamp01 ((p.driveDb + 30.0f) / 60.0f);
+            now.g = 0.5f + 1.5f * now.u;
+            now.d = 3.025f / (1.0f + 9.0f * now.u);
+            const float m = std::sin (clamp01 (p.mix) * 0.5f * kPif);
+            p.mix = m * m;
+        }
+        else now = driveLaw (p.driveDb);
         prevLaw = primed ? curLaw : now;
         curLaw = now;
         mixRamp.set (p.mix);
@@ -1151,6 +1241,7 @@ public:
             case 11: run<11> (io, n, t0, co, k, blend, dcA, ramp, invP); break;
             case 12: run<12> (io, n, t0, co, k, blend, dcA, ramp, invP); break;
             case 13: run<13> (io, n, t0, co, k, blend, dcA, ramp, invP); break;
+            case kTape: run<kTape> (io, n, t0, co, k, blend, dcA, ramp, invP); break;
             default: run<-1> (io, n, t0, co, k, blend, dcA, ramp, invP); break; // a type outside 0 .. 13 (the clamp of the drive), as it was
         }
     }
@@ -1182,7 +1273,7 @@ private:
                     x = applyDc<T> (c, shape<T> (c, x, g, u, d), dcA);
                     if (order == 2) x = filt (c, x, co, k, blend);
                     const float mNow = rampMix ? mixRamp.at (t0, i, invP) : mixV;
-                    io[c][i] = dry * (1.0f - mNow) + x * mNow;
+                    io[c][i] = dry * (1.0f - (T == kTape ? mNow * mNow : mNow)) + x * mNow;
                 }
             return;
         }
@@ -1229,7 +1320,7 @@ private:
                 }
                 if (order == 2) x = filt (c, x, co, k, blend);
                 const float mNow = rampMix ? mixRamp.at (t0, i, invP) : mixV;
-                io[c][i] = dryDelayed * (1.0f - mNow) + x * mNow;
+                io[c][i] = dryDelayed * (1.0f - (T == kTape ? mNow * mNow : mNow)) + x * mNow;
             }
     }
 
@@ -1313,6 +1404,16 @@ private:
             case 9: y = th (32.0f * v); break;
             case 10: y = th (std::max (v, 0.0f)) + std::max (std::min (v, 0.0f), -0.5f); break;
             case 11: y = std::fabs (std::clamp (v, -1.0f, 1.0f)); break;
+            case kTape:
+            {
+                // In the native rack's amplitude units the linear section ends at 0.556.
+                // Beyond it the measured response folds, including a change of sign on loud chords.
+                const float amplitude = std::fabs (v);
+                if (u == 0.0f || amplitude <= 0.556f) return v;
+                const float phase = 0.733f + (amplitude - 0.556f) * d;
+                const float folded = fast ? fastmath::sinCycles (phase / kTwoPif) : std::sin (phase);
+                return std::copysign (0.831f, v) * folded;
+            }
             case 12:
             case 13:
                 y = aaOn ? adaa::stepShaper (type, adaaState[c], x, u, shaperA, shaperIntA, shaperB, shaperIntB) : std::clamp (v, -1.0f, 1.0f);

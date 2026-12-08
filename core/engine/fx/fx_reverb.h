@@ -34,11 +34,17 @@ inline float mixLaw (float dry, float wet, float mix) noexcept
 struct MixGains
 {
     float dry, wet;
-    explicit MixGains (float mix) noexcept
+    explicit MixGains (float mix, float classicWetGain = -1.0f) noexcept
     {
         const float a = clamp01 (mix) * (kPif * 0.5f);
-        dry = std::cos (a);
         wet = std::sin (a);
+        if (classicWetGain >= 0.0f)
+        {
+            wet *= wet;
+            dry = 1.0f - wet * wet;
+            wet *= classicWetGain;
+        }
+        else dry = std::cos (a);
     }
     float apply (float d, float w) const noexcept { return d * dry + w * wet; }
 };
@@ -91,6 +97,7 @@ public:
         float mix = 0.25f, size = 0.5f, decay = 1.5f, predelay = 0.0f, lowCut = 20.0f, highCut = 8000.0f, highShelfDb = -1.0f, highShelfHz = 1400.0f,
               lowShelfDb = 0.0f, lowShelfHz = 100.0f, chorusAmount = 0.2f, chorusRate = 0.25f, width = 1.0f, diffA = 0.7f, diffB = 0.6f, erSize = 0.5f, feedback = 0.5f;
         int type = 0, room = 2;
+        float classicWetGain = -1.0f;
     };
 
     Reverb() = default;
@@ -156,7 +163,7 @@ public:
     void set (const Params& np) noexcept
     {
         p = np;
-        const MixGains mg (p.mix);
+        const MixGains mg (p.mix, p.classicWetGain);
         mixDryRamp.set (mg.dry);
         mixWetRamp.set (mg.wet);
     }
@@ -173,7 +180,7 @@ public:
 
     void process (float* l, float* r, int n, int t0 = 0, int period = 0) noexcept
     {
-        const MixGains mg (p.mix);
+        const MixGains mg (p.mix, p.classicWetGain);
         const bool rampMix = mixDryRamp.active (period) || mixWetRamp.active (period);
         const float invP = 1.0f / static_cast<float> (std::max (period, 1));
         const float sr = static_cast<float> (sampleRate);

@@ -264,6 +264,21 @@ float Voice::modulatedSlow (int idx, float b, float d) const noexcept
             return std::clamp (b + static_cast<float> (shift), infos[idx].min, infos[idx].max);
         }
     }
+    if (idx == filters[0].level || idx == filters[1].level)
+    {
+        const auto& fi = filters[idx == filters[0].level ? 0 : 1];
+        if (gl->base[fi.sourceDrive] >= 0.0f)
+        {
+            // The wet makeup is independent of the knob. Both the wet and dry paths read this level.
+            const float trim = gl->base[fi.sourceWetTrim];
+            const float baseDb = b - trim;
+            const auto& info = infos[idx];
+            const float knob = baseDb <= info.min ? 0.0f : 0.5f * std::pow (10.0f, baseDb / 40.0f);
+            const float moved = clamp01 (knob + d);
+            const float db = moved > 0.0f ? 40.0f * std::log10 (2.0f * moved) : info.min;
+            return std::clamp (db, info.min, info.max) + trim;
+        }
+    }
     return modMemo.value (idx, infos[idx], laws[idx], b, d, (gl->economy & kEconomyMath) != 0);
 }
 
@@ -781,6 +796,8 @@ void Voice::fillOscPart (int o, OscPart& op, uint32_t fields) noexcept
     if ((fields & kOfLevel) != 0)
     {
         op.level = std::max (0.0f, P (oi.level) * 0.01f);
+        if (gl->base[pidx->classicMatrixTransfer] >= 0.5f)
+            op.level = std::min (op.level, 1.0f);
         op.pan = P (oi.pan) * 0.01f;
         op.panRight = PR (oi.pan) * 0.01f;
     }
@@ -1411,6 +1428,7 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
         else
             missingBits &= ~missBit;
         const bool isSub = (type == kOscTypeSub);
+        const bool classicSub = isSub && o == 3 && g.base[pi.classicSub] >= 0.5f;
         const int targetLibType = isSub ? kOscTypeWavetable : type;
         if (lib[o])
             lib[o]->setType (targetLibType, fresh);
@@ -1418,7 +1436,7 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
         oscOn[o] = P (oi.on) >= 0.5f;
         oscWarpOnly[o] = false;
         float foldSemis = 0.0f;   // Key Fold: the notes outside the key range are played as the note an octave (or more) away that is inside
-        if (oscOn[o] && ! isSub)
+        if (oscOn[o] && (! isSub || classicSub))
         {
             const int kl = static_cast<int> (g.base[oi.keyLow] + 0.5f), kh = static_cast<int> (g.base[oi.keyHigh] + 0.5f);
             const int vl = static_cast<int> (g.base[oi.velLow] + 0.5f), vh = static_cast<int> (g.base[oi.velHigh] + 0.5f);
@@ -1486,14 +1504,17 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
             if (t.wt == nullptr)
                 t.wt = builtinWavetableIfReady (kWavetableSaw);
             const float octSemis = static_cast<float> ((static_cast<int> (std::round (op.transpose)) / 12) * 12);
-            t.semis = noteSemis + octSemis + op.rawCoarseSemis + (vcApplies ? vc.detuneSemis : 0.0f);
+            t.semis = noteSemis + foldSemis + octSemis + op.rawCoarseSemis + (vcApplies ? vc.detuneSemis : 0.0f);
             pitchTap[tapIdx] = t.semis;
             pitchTapOn[tapIdx] = true;
             const int subWf = oi.frame >= 0 ? std::clamp (static_cast<int> (std::round (clamp01 (g.base[static_cast<size_t> (oi.frame)] * 0.01f) * 5.0f)), 0, 5) : 0;
             t.frame = static_cast<float> (subWf) * 0.2f;
             t.frameSpread = 0.0f;
             const float lowestGate = (oi.lowestOnly >= 0 && g.base[static_cast<size_t> (oi.lowestOnly)] >= 0.5f && tunedKey > g.lowestNote + 0.5f) ? 0.0f : 1.0f;
-            t.level = op.level * lowestGate;
+            // Source RMS per shape relative to the six native frames at equal level.
+            // Two level/pitch pairs establish the gains; the center of the range is held out.
+            constexpr float sourceShapeGain[] = { 0.71228f, 0.57082f, 0.86731f, 0.96017f, 0.57187f, 0.91712f };
+            t.level = op.level * lowestGate * (classicSub ? sourceShapeGain[subWf] : 1.0f);
             t.pan = std::clamp (op.pan + vcPan, -1.0f, 1.0f);
             t.panRight = std::clamp (op.panRight + vcPan, -1.0f, 1.0f);
             t.voices = 1;
@@ -1812,6 +1833,7 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
         filtSend[f][1] = fi.bus2Send >= 0 ? std::max (0.0f, P (fi.bus2Send) * 0.01f) : 0.0f;
         const float initialDrive = pBase[fi.sourceDrive];
         const bool importedMix = filtOn[f] && initialDrive >= 0.0f;
+        const float outputDb = linearFilterBlend && !filtOn[f] ? 0.0f : P (fi.level);
         filtDryPrev[f] = filtDry[f];
         filtDry[f] = {};
         bool importedMgLow12 = false;
@@ -1838,7 +1860,7 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
                 s.mix = 1.0f; // Blend after applying the two different drive and trim laws.
                 if (dryAmount > 0.0f)
                 {
-                    const float level = dbToGain (P (fi.level) - pBase[fi.sourceWetTrim]);
+                    const float level = dbToGain (outputDb - pBase[fi.sourceWetTrim]);
                     filtDry[f] = { dryAmount, level * drive.gain / drive.knee, drive.knee };
                 }
             }
@@ -1865,7 +1887,7 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
         filtLevelPrev[f] = filtLevel[f];
         {
             // Linear routing bypasses the filter trim together with the filter. Cache the gain for the resulting level.
-            float levelDb = linearFilterBlend && !filtOn[f] ? 0.0f : P (fi.level);
+            float levelDb = outputDb;
             if (importedMgLow12)
             {
                 const float resonanceGain = classicMgLow12ResonanceGain (filtSet[f].resonance, filtSet[f].var);

@@ -174,6 +174,7 @@ void classifyParams (std::vector<uint8_t>& out)
                                sp.delayBeats, sp.delaySync })
             mark (idx, kParamSlot);
     mark (pi.classicCutoffDepth, kParamSlot);
+    mark (pi.classicMatrixTransfer, kParamSlot);
     for (const auto& filter : pi.filter)
         mark (filter.sourceDrive, kParamSlot);
     mark (pi.master.tuningScale, kParamTuning);

@@ -5,6 +5,7 @@
 
 #include <cstdint>
 #include <initializer_list>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -64,6 +65,10 @@ public:
 
     void entry (ItemKind kind, Reason reason, const std::string& area, const std::string& path, const std::string& value, const std::string& key, const std::string& ours,
                 const std::string& detail, int count = 1);
+    void prepareReportPaths();
+    std::map<std::string, SerumLossImpact> reportPaths;
+    bool switchesModulated = false;
+    SerumLossImpact lossImpact (const std::string& path, const std::string& detail) const;
     bool cancelled();
 
     // value tree access

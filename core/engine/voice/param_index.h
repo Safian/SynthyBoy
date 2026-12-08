@@ -77,7 +77,7 @@ struct ParamIndex
     LfoIdx lfo[10];
     RlfoIdx rlfo[4];
     int macro[8];
-    int filterRouting, filterLinearBlend, classicWarpTransfer, classicCutoffDepth;
+    int classicSub, filterRouting, filterLinearBlend, classicWarpTransfer, classicCutoffDepth, classicMatrixTransfer;
     MasterIdx master;
     int bus1Level, bus2Level, directLevel, bus1Dest, bus2Dest, bus1Bypass, bus2Bypass, mainBypass;
     VoiceCtlIdx vctl;

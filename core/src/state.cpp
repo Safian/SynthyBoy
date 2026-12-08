@@ -773,6 +773,7 @@ private:
                         h = true;
                         if (std::strcmp (k, "slot") == 0) return readInt (mc.slot, vd);
                         if (std::strcmp (k, "points") == 0) return readPoints (mc.points, static_cast<size_t> (kMaxModCurvePoints), vd, false);
+                        if (std::strcmp (k, "aux_points") == 0) return readPoints (mc.auxPoints, static_cast<size_t> (kMaxModCurvePoints), vd, false);
                         h = false;
                         return true;
                     });
@@ -1316,6 +1317,12 @@ void putContent (std::string& s, const StateContent& c)
             s += ',';
             putKey (s, "points");
             putPoints (s, mc.points);
+            if (!mc.auxPoints.empty())
+            {
+                s += ',';
+                putKey (s, "aux_points");
+                putPoints (s, mc.auxPoints);
+            }
             s += '}';
         }
         s += ']';

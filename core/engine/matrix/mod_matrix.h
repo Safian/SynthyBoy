@@ -115,7 +115,7 @@ struct CompiledSlot
 {
     int source = 0, aux = 0, dest = -1;   // dest = table index
     float amount = 0.0f, power = 0.0f, auxPower = 0.0f, auxOut = 1.0f, width = 1.0f;
-    bool bipolar = false, auxInv = false, stereo = false;
+    bool bipolar = false, auxInv = false, stereo = false, classicTransfer = false;
     bool global = false;                  // the destination is not a per voice parameter
     bool amountDest = false;              // the destination is the amount of another slot (modNN.amount)
     int amountSlot = -1;                  // ... of this slot (0 .. 63)
@@ -125,6 +125,7 @@ struct CompiledSlot
     bool delaySync = false, hasDelay = false, hasSlew = false;
     uint64_t sourceBits = 0;              // (1 << source) | (aux ? (1 << aux) : 0)
     const CompiledModCurve* curve = nullptr;
+    const CompiledModCurve* auxCurve = nullptr;
     bool hasPower = false, hasAuxPower = false;
     float powerDen = 1.0f, auxPowerDen = 1.0f;
     mutable uint32_t slewDtBits = 0u;

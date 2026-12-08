@@ -18,8 +18,8 @@ python3 scripts/serum-parity.py MANIFEST \
   --native REF_RENDER_BIN \
   [--vital-importer VITAL_IMPORTER_BIN] \
   [--reference-runner RUNNER_BIN] \
-  [--serum-root SERUM_ROOT] \
-  [--tier low|medium|high] \
+  [--serum-root SERUM_ROOT] [--preset-root PRESET_ROOT] \
+  [--tier low|medium|high|both] [--cohort calibration|holdout] \
   [--rate 48000]
 ```
 
@@ -54,10 +54,48 @@ When the importer writes `<stem>.report.json`, `<stem>.json`, or `report.json` i
 
 ## Measurement workflow
 
-Put the imported case and a hand-authored SynthyBoy preset in the same manifest as separate cases with identical MIDI and reference WAV. Use `format: "native"` for the manual case. For a stage diagnosis, obtain matching renders at the rack input and output, then compare the effect on the same captured input. The oscillator and filter scripts in `scripts/` can analyze isolated oscillator stems and fixed-carrier filter captures.
+Put the imported case and a hand-authored SynthyBoy preset in the same manifest as separate cases with identical MIDI and reference WAV. Use `format: "native"` for the manual case. For a native preset with external content, keep `content/` beside the preset or place the preset in a sibling `presets/` directory. For a stage diagnosis, obtain matching renders at the rack input and output, then compare the effect on the same captured input. The oscillator and filter scripts in `scripts/` can analyze isolated oscillator stems and fixed-carrier filter captures.
 
 Use the absolute level delta as well as the normalized spectrum and envelope. Dropout and spurious ratios use 20 ms RMS windows with activity above −50 dBFS and absence below −70 dBFS. Reserve sample-wise residual thresholds for deterministic, phase-aligned probes. A high-tier and low-tier run compare host approximations of the two device profiles. The actual MPC hosts require their own playback checks.
 
 The shared replay is checked against an initialized single-oscillator preset ([m-254](../../docs/measurements/README.md#m-254)), an isolated dry oscillator probe ([m-255](../../docs/measurements/README.md#m-255)), and the two fuller presets from [m-247](../../docs/measurements/README.md#m-247).
 
 Run `python3 scripts/serum-reverb-parity.py CAPTURE_DIR` on the stereo chain-probe WAVs for the plate reverb case. It compares dry and wet gain, note-off decay, stereo width and octave-band transfer ([m-262](../../docs/measurements/README.md#m-262)).
+
+## Frozen Serum factory experiment
+
+The manifest [serum-factory-holdout.json](serum-factory-holdout.json) names two previously measured calibration patches and eight separately chosen factory patches (bass, lead, pad, pluck, bell, brass, chord and electric piano). It pins each source by SHA-256. Use the calibration cohort while fitting a parameter law. Run the holdout cohort after freezing the change. A holdout used for further tuning becomes a regression case and calls for a fresh holdout before another claim of generalization.
+
+```sh
+python3 scripts/serum-parity.py tools/preset-render/serum-factory-holdout.json \
+  --preset-root "$SERUM_ROOT/Presets/Factory" --serum-root "$SERUM_ROOT" \
+  --native build-dev/tools/preset-render/synthyboy_ref_render \
+  --importer build-dev/tools/serum-import/synthyboy_serum_import \
+  --reference-runner "$SERUM_REFERENCE_RUNNER" --tier both --out "$OUT"
+```
+
+Set `SERUM_ROOT` to the installed Serum 2 content directory, `SERUM_REFERENCE_RUNNER` to a local runner for the installed licensed instrument and `OUT` to an empty directory. Use `--cohort calibration` or `--cohort holdout` for one subset. The default runs both. `--preset-root` affects only preset paths. MIDI and reference WAVs stay relative to the manifest. Each take uses one source capture for both native tiers. The factory threshold flags every 20 ms window where the reference is above −50 dBFS and SynthyBoy is below −70 dBFS. This continuity gate is evaluated separately for each take. The `fidelity_targets_db` object sets engineering acceptance targets of 1 dB for normalized spectrum error, 1 dB for normalized envelope error, 1 dB for absolute level error and 2 dB for absolute side/mid-width error. These are project targets, without a claim about a perceptual threshold. For each preset and tier, all four empirical 90th-percentile errors over the matched takes must meet the targets. The CLI reports `CONTINUITY` and `FIDELITY` separately and exits with status 1 when either gate fails. `scores.dropout_windows` separates windows overlapping a held note from gaps and release tails.
+
+For an experiment, set top-level `repeats` (2–32) and give every case a `cohort` (`calibration` or `holdout`) and a `phase` measurement policy:
+
+- `fixed` compares the recorded waveform and a stereo-aligned waveform using a single lag bounded to ±5 ms. Positive lag means native audio arrives later. `max_aligned_rms_percent` gates that residual. Independent launches must produce identical PCM on each side.
+- `stochastic` measures each engine's level, band spectrum, 50 ms envelope and side/mid ratio. Sample-wise gates require fixed phase. This policy also suits complete factory patches whose phase behavior has not been isolated.
+- Optional top-level `lead_ins` supplies a common preroll duration and one note script per stochastic take. The factory experiment uses silence, one detached note and overlapping notes to exercise voice and random-generator history. The main note script is shifted equally on both engines. Scores exclude the preroll. A release feeding into the scored phrase remains part of that particular history. The three histories describe observed variability, not a population confidence interval.
+- Instead of a runner, each experiment case may specify `references`, a list of separate full-length WAV paths in take order, including its preroll. Record the same notes, sample rate, tempo, transport and controller state. One stored WAV cannot substitute for independent takes.
+
+`ensemble.json` contains the manifest and executable hashes, the number of distinct scored PCM captures for each engine, per-case median errors and the median of those case scores per cohort and tier. Repeated identical PCM counts as one distinct capture. Each engine has a minimum, median and maximum by feature across takes. Envelope arrays follow the scored phrase in 50 ms steps. Spectrum arrays use mean stereo STFT power in bands starting at 0, 125, 250, 450, 750, 1200, 1850, 2850, 4500, 7200 and 11700 Hz, stopping at Nyquist. Each case is imported once into `imports/<id>/`, so both tiers and all takes use identical content. Per-take audio and scores live in `<tier>/take-<n>/<id>/`. The output WAVs retain their preroll.
+
+The factory phrase covers velocity changes, simultaneous notes, legato, gaps and release. The archived Serum 2.1.5 note-list runner renders at 48 kHz and does not expose host transport or controller ramps. The experiment uses its default conditions. Use the separate [performance probe](performance_probe.cpp) for macro 1, modulation wheel, channel aftertouch, pitch bend, sustain and legato gestures against the installed VST3. MPE, tempo changes and a running transport need their own matched host captures. Physical Key 61/XL CPU use and audio-device dropouts require measurements on those hosts.
+
+The held-out factory ensemble, fixed-phase control and release-tail diagnosis are recorded in [m-269](../../docs/measurements/README.md#m-269).
+
+
+### Comparing individual rack stages
+
+Capture the stereo output immediately before and after the effect in the source instrument, using identical MIDI, phase history and master level. Replay the first WAV through the matching enabled pool slot. For a modulated parameter held at a fixed value during capture, pass its effective source-coordinate value explicitly. Compare the output WAV with the source after the slot. Free-running modulation requires a separate performance render.
+
+```sh
+synthyboy_fx_replay ladder.sbpreset 5 before-delay.wav native-delay.wav --bpm 120 delay.mix=32.84
+```
+
+Slot numbers follow the imported pool (1–16). The input is a stereo PCM or float WAV at the capture sample rate. The output is a new float WAV. The tool compensates for the imported master gain on entry and restores it on exit. Convolution requires content loading and is outside this isolated algorithmic-FX replay.
