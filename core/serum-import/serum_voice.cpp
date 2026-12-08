@@ -19,6 +19,7 @@ namespace serumimport
 namespace
 {
 double clampd (double v, double lo, double hi) { return std::max (lo, std::min (hi, v)); }
+constexpr double kDefaultTableGain = 1.1923;   // 10 ^ (1.53 / 20): the table the source plays when the file names none
 } // namespace
 
 // ---------------------------------------------------------------------------------------------------------------------------------------
@@ -434,6 +435,12 @@ void Importer::oscillator (int i)
             const int dn = get (B, "tableDisplayName");
             if (isText (dn)) { if (t.name.empty() && str (dn) != "Custom") t.name = str (dn); entry (ItemKind::ignored, Reason::exact, "content", bp + "/tableDisplayName", str (dn), "", "", "display_name"); consume (dn); }
             if (ok) attachTable (n, t, area, bp, emb >= 0);
+            else if (emb < 0 && ! isText (rel))
+            {
+                // no table in the file: the source plays its own default table, which is 1.53 dB louder than the saw of our engine (m-364)
+                const int li = indexOf (key ("level"));
+                if (li >= 0) store (key ("level"), static_cast<double> (R.values.plain[static_cast<size_t> (li)]) * kDefaultTableGain);
+            }
             // table bookkeeping that is derived from the data
             for (const char* meta : { "numFrames", "numChannels", "sampleRate", "interpolateAfterLoad", "storedPhasePos" })
             {

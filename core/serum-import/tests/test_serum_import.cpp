@@ -198,6 +198,17 @@ TEST (serum_wavetable_phase_defaults_to_half_a_cycle_and_preserves_explicit_zero
     CHECK_EQ (norm (r, "osc2.phase"), 0.0f);
 }
 
+// A wavetable oscillator whose file names no table plays the default table of the source, 1.53 dB louder than our saw (m-364).
+TEST (serum_wavetable_oscillator_without_a_table_gets_the_default_table_gain)
+{
+    Preset p;
+    p.set ("Oscillator0", map ({ { "plainParams", plain ({ { "kParamVolume", 0.5 } }) }, { "WTOsc0", map ({ { "plainParams", map ({}) } }) } }));
+    p.set ("Oscillator1", map ({ { "plainParams", plain ({ { "kParamVolume", 0.5 } }) },
+                                 { "WTOsc1", map ({ { "relativePathToWT", text ("Analog/sine.wav") }, { "plainParams", map ({}) } }) } }));
+    const auto r = run (p.file());
+    CHECK_NEAR (norm (r, "osc1.level") / norm (r, "osc2.level"), 1.1923, 1.0e-3);
+}
+
 TEST (serum_omitted_warp_amount_and_var_default_to_zero)
 {
     Preset p;
