@@ -42,6 +42,7 @@ struct CompressorOptTest
     }
     static Limiter& limiter (Compressor& c, int b) { return c.lim[b]; }
     static float& heldPeakPower (Compressor& c, int band) { return c.compPeak[band]; }
+    static float gainReductionDb (const Compressor& c, int band) { return c.compGr[band]; }
     static int lookAhead (const Compressor& c) { return c.lookAhead; }
 };
 } // namespace synth
@@ -353,6 +354,38 @@ TEST (three_band_peak_compressor_releases_at_a_constant_db_rate)
         }
         c.process (left.data(), right.data(), interval);
         CHECK_NEAR (10.0f * std::log10 (CompressorOptTest::heldPeakPower (c, 1)), -17.36f, 0.01f);
+    }
+}
+
+// The single band peak compressor of the imported mode: the gain reduction in dB rises and falls as one exponential whose time constants are 0.492 x Attack and 0.949 x Release (m-438, fitted on
+// 53 held-note captures of the source over Attack 0.1 .. 1000 ms, Release 1 .. 1000 ms, Thresh 0.3 .. 1.0, ratio 1.5 .. 32: 0.00 .. 0.15 dB of the settled gain). A constant stereo input of 0.5
+// (-6.02 dB) over the threshold -26 dB at 75 % ratio targets 0.75 x 19.98 = 14.985 dB; after one time constant 63.2 % of it is reached, and 36.8 % is left one release constant after the input stops.
+TEST (single_band_peak_compressor_follows_the_measured_ballistics)
+{
+    for (const double rate : { 48000.0, 96000.0 })
+    {
+        Compressor c;
+        c.prepare (rate);
+        Compressor::Params p;
+        p.mode = 2;
+        p.bands = 3;
+        p.attack = 0.75f;  // 100 ms
+        p.release = 0.5f;  // 10 ms
+        p.band[1].upperDb = -26.0f;
+        p.band[1].upperRatio = 0.75f;
+        c.set (p);
+        const double target = 0.75 * (20.0 * std::log10 (0.5) + 26.0);
+        const int attackSamples = static_cast<int> (std::lround (0.492 * 100.0 * 0.001 * rate));
+        std::vector<float> on (static_cast<size_t> (attackSamples), 0.5f), onRight = on;
+        c.process (on.data(), onRight.data(), attackSamples);
+        CHECK_NEAR (CompressorOptTest::gainReductionDb (c, 1), target * (1.0 - std::exp (-1.0)), 0.05);
+        std::vector<float> settle (static_cast<size_t> (6.0 * rate), 0.5f), settleRight = settle;
+        c.process (settle.data(), settleRight.data(), static_cast<int> (settle.size()));
+        CHECK_NEAR (CompressorOptTest::gainReductionDb (c, 1), target, 0.01);
+        const int releaseSamples = static_cast<int> (std::lround (0.949 * 10.0 * 0.001 * rate));
+        std::vector<float> off (static_cast<size_t> (releaseSamples), 0.0f), offRight = off;
+        c.process (off.data(), offRight.data(), releaseSamples);
+        CHECK_NEAR (CompressorOptTest::gainReductionDb (c, 1), target * std::exp (-1.0), 0.05);
     }
 }
 

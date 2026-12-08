@@ -290,7 +290,7 @@ TEST (serum_fx_hyper_dimension_classic_mode_and_level_law)
     CHECK_NEAR (slotPlain (r, 0, "hyperdim.mix"), 29.59, 0.05);
     CHECK_NEAR (slotPlain (r, 0, "hyperdim.dim_size"), 60.52, 0.05);
     CHECK_NEAR (slotPlain (r, 0, "hyperdim.dim_mix"), 0.74, 0.05);
-    CHECK_NEAR (slotPlain (r, 0, "hyperdim.level"), 33.6 * std::log10 (0.6), 0.1);
+    CHECK_NEAR (slotPlain (r, 0, "hyperdim.level"), 40.0 * std::log10 (0.6), 0.1);
     // the Rate knob moves the voice delay triangle at knob^2 Hz (m-296: 0.0225 Hz at 15 %, 0.0987 Hz at 31 %, 0.37 Hz at 60 %)
     CHECK_NEAR (slotPlain (r, 0, "hyperdim.rate"), 0.4435 * 0.4435, 0.002);
     CHECK_NEAR (slotPlain (r, 0, "hyperdim.classic_rate"), -1.0, 1e-4);
@@ -611,7 +611,7 @@ TEST (serum_fx_limiter_classic_flag_and_linear_makeup)
     CHECK_NEAR (slotPlain (lim31, 0, "compressor.high.gain"), 36.0, 0.005);
 }
 
-// A finite-ratio single-band compressor puts the peak compressor of the engine where the source reduces the same: the limiter ceiling of the threshold knob plus the measured shift (m-430);
+// A finite-ratio single-band compressor puts the peak compressor of the engine where the source reduces the same: the limiter ceiling of the threshold knob 0.40 dB lower (m-438);
 // the limiter detent keeps the ceiling of the table.
 TEST (serum_fx_single_band_compressor_threshold_follows_the_measured_reduction)
 {
@@ -630,10 +630,10 @@ TEST (serum_fx_single_band_compressor_threshold_follows_the_measured_reduction)
     const auto knob60 = importThreshold (0.6, 4.0);
     const auto knob90 = importThreshold (0.9, 4.0);
     const auto limiter = importThreshold (0.6, 1.0e6);
-    CHECK_NEAR (slotPlain (knob50, 0, "compressor.mid.upper_threshold"), -7.34 + 2.23, 0.05);
-    CHECK_NEAR (slotPlain (knob60, 0, "compressor.low.upper_threshold"), -13.15 + 3.21, 0.05);
-    CHECK_NEAR (slotPlain (knob90, 0, "compressor.high.upper_threshold"), -49.27 + 4.83, 0.05);
-    CHECK_NEAR (slotPlain (importThreshold (0.95, 8.0), 0, "compressor.low.upper_threshold"), -67.27 + 4.84, 0.05);
-    CHECK_NEAR (slotPlain (importThreshold (1.0, 8.0), 0, "compressor.low.upper_threshold"), -120.0 + 15.6, 0.05);
+    CHECK_NEAR (slotPlain (knob50, 0, "compressor.mid.upper_threshold"), -7.34 - 0.40, 0.05);
+    CHECK_NEAR (slotPlain (knob60, 0, "compressor.low.upper_threshold"), -13.15 - 0.40, 0.05);
+    CHECK_NEAR (slotPlain (knob90, 0, "compressor.high.upper_threshold"), -49.27 - 0.40, 0.05);
+    CHECK_NEAR (slotPlain (importThreshold (0.95, 8.0), 0, "compressor.low.upper_threshold"), -67.27 - 0.40, 0.05);
+    CHECK_NEAR (slotPlain (importThreshold (1.0, 8.0), 0, "compressor.low.upper_threshold"), -109.66, 0.05);   // the source stops reducing near -97 dB
     CHECK_NEAR (slotPlain (limiter, 0, "compressor.mid.upper_threshold"), -13.15, 0.05);
 }

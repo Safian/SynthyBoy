@@ -330,6 +330,12 @@ public:
     bool scalarLoops = false; // measurements (setSavingsOff, kSavingVectorFilters): the LFO refresh of the taps one by one also where the four lane form exists
     struct Params { float mix = 0.5f, rate = 0.4f, depth = 0.5f, feedback = 0.4f, delay1 = 0.002f, delay2 = 0.008f, cutoff = 260.0f, spread = 1.0f; int voices = 4; bool classic = false; };
     static constexpr int kMaxPairs = 4;
+    /** Imported sweep extent per unit of depth (seconds): the two taps sweep over 0.07708 s at depth 1 (m-440), the slope per tap is 2 * extent * Rate Hz = 4.8177 ms/s per knob unit and Hz. */
+    static constexpr float kClassicSweepPerDepth = 0.07708f;
+    /** The imported sweep advances only while the input or one of the taps is above this level (the source LFO pauses on silence, m-440). */
+    static constexpr float kClassicIdleLevel = 3.05e-5f;
+    /** After the last signal the sweep still runs for this long (seconds, m-440). */
+    static constexpr float kClassicIdleHoldSec = 0.032f;
     void prepare (double sr)
     {
         sampleRate = sr;
@@ -347,6 +353,7 @@ public:
     {
         std::fill (store.begin(), store.end(), 0.0f);
         linePos = 0;
+        idleHold = 0;
         for (int k = 0; k < kMaxPairs * 4; ++k)
             hiY[k] = loY[k] = 0.0f;
         for (auto& f : classicFilter) f.reset();
@@ -359,11 +366,11 @@ public:
         d1Ramp.reset();
         d2Ramp.reset();
     }
-    /** The LFO runs on while the module is skipped on silence (FxChain, tier low): the same per sample steps as process (). */
+    /** The native LFO runs on while the module is skipped on silence (FxChain, tier low): the same per sample steps as process (); the imported sweep pauses on silence. */
     void idle (int n) noexcept
     {
         const float sr = static_cast<float> (sampleRate);
-        if (p.classic && !classicStarted) return;
+        if (p.classic) return;
         const float inc = (p.classic ? classicRate : p.rate) / sr;
         for (int s = 0; s < n; ++s)
         {
@@ -379,9 +386,7 @@ public:
             // The native controls cover 1..20 ms; imported delays span 0..20 ms (m-270). Depth clamps at knob 26.0 (p.depth = 0.8125).
             p.delay1 = std::max (0.0f, (p.delay1 - 0.001f) / 0.95f);
             p.delay2 = std::max (0.0f, (p.delay2 - 0.001f) / 0.95f);
-            const float dClamped = std::min (p.depth, 0.8125f);
-            const float depthMs = 32.0f * dClamped;
-            classicRate = p.rate * (0.308f + 0.0166f * depthMs + 4.4f * p.delay2);
+            classicRate = p.rate;   // the sweep runs at the Rate knob in Hz; its slope per tap is 2 * extent * rate (m-440)
             if (p.cutoff != classicCutoff)
             {
                 classicCutoff = p.cutoff;
@@ -757,7 +762,7 @@ private:
                 if (l[i] == 0.0f && r[i] == 0.0f) continue;
                 classicStarted = true;
             }
-            const float extent = std::min (value (depthRamp, i), 0.8125f) * 0.0760f;
+            const float extent = std::min (value (depthRamp, i), 0.8125f) * kClassicSweepPerDepth;
             const float d1 = value (d1Ramp, i), d2 = value (d2Ramp, i);
             float delays[4];
             for (int c = 0; c < 2; ++c)
@@ -771,6 +776,10 @@ private:
             }
             float taps[4], writes[4];
             readGroup (0, delays, taps);
+            if (std::max (std::fabs (l[i]), std::fabs (r[i])) > kClassicIdleLevel || std::max (std::max (std::fabs (taps[0]), std::fabs (taps[1])), std::max (std::fabs (taps[2]), std::fabs (taps[3]))) > kClassicIdleLevel)
+                idleHold = static_cast<int> (kClassicIdleHoldSec * sr);
+            const bool active = idleHold > 0;
+            if (idleHold > 0) --idleHold;
             const float fb = value (fbRamp, i);
             for (int j = 0; j < 4; ++j)
                 writes[j] = classicFilter[j].process (loopLimit (((j & 1) ? r[i] : l[i]) + fb * taps[j]));
@@ -779,13 +788,17 @@ private:
             const float dry = value (mixDryRamp, i), wet = 0.5f * value (mixWetRamp, i);
             l[i] = dry * l[i] + wet * (taps[0] + taps[2]);
             r[i] = dry * r[i] + wet * (taps[1] + taps[3]);
-            phase += inc;
-            phase -= ffloor (phase);
+            if (active)
+            {
+                phase += inc;
+                phase -= ffloor (phase);
+            }
         }
     }
 
     Biquad classicFilter[4];
     float classicCutoff = -1.0f, classicRate = 0.0f;
+    int idleHold = 0;
     bool classicStarted = false;
     Params p;
     double sampleRate = 48000.0;
