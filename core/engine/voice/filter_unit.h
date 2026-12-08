@@ -267,7 +267,7 @@ public:
         p.classicImported = s.classicImported;
         p.phaserStages = isImportedPhaser ? s.phaserStages : 0;
         p.phaserNegative = (isImportedPhaser || isImportedFlgHL) && s.phaserNegative;
-        p.classicDriveGain = (isImportedEms || isImportedMgLadder) ? s.inputDriveScale : 1.0f;
+        p.classicDriveGain = (isImportedEms || isImportedMgLadder || isImportedDirtyMg) ? s.inputDriveScale : 1.0f;
         p.coefHold = s.fast ? 4 : 1; // tier low: the coefficients follow the smoothed cutoff every fourth sample (the memo of the transcendental functions then hits)
         auto continuousRampFrom = [&] (float prevHz, float curHz) noexcept -> float
         {

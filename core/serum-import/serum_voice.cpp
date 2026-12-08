@@ -682,7 +682,7 @@ void Importer::noiseOsc()
                 consume (rel);
             }
         }
-        if (sampleStored)
+        if (sampleStored || type >= 0 || get (B, "relativePathToNoiseSample") >= 0)
             store ("noise.classic_playback", 1);
         if (isText (rel) && ! used[static_cast<size_t> (rel)])
         {
@@ -1029,8 +1029,8 @@ void Importer::voiceFilter (int i)
         if (trim > -59.99)
         {
             store (area + ".source_gain_law", synth::classicFilterGainId (typeName));
-            // The MG Low 12, EMS Ladder, and MG Ladder models apply drive and resonance gain directly in their signal path.
-            if (typeName != "MgL12" && typeName != "LadderEMS" && typeName != "LadderMg")
+            // The MG Low 12, EMS Ladder, MG Ladder, and DirtyMg models apply drive gain directly in their signal path.
+            if (typeName != "MgL12" && typeName != "LadderEMS" && typeName != "LadderMg" && typeName != "DirtyMg")
             {
                 const double makeup = std::max (0.0, filterDriveMakeupDb (drive));
                 const double transfer = (typeName == "MgL24" ? 0.0 : filterResoLevelDb (typeName, cutoff, resonance))
@@ -1617,6 +1617,7 @@ void Importer::lfo (int i)
         }
         else
         {
+            numeric ("kParamRise", "fade_in", 1000.0, std::nan (""), "");
             const int phaseIdx = 0;
             (void) phaseIdx;
             int sync = mode == "Free" ? 1 : 0;
@@ -1666,7 +1667,7 @@ void Importer::lfo (int i)
                 else entry (ItemKind::ignored, Reason::exact, area, base + nm, valueText (v), "", "", "lfo_swing_flag_off");
             }
             else if (nm == "kParamSwing") entry (ItemKind::dropped, Reason::noEngineEquivalent, area, base + nm, valueText (v), "", "", "random_lfo_parameter_without_key");
-            else if (nm == "kParamSmooth" || nm == "kParamPhase" || nm == "kParamRise" || nm == "kParamDelay" || nm == "kParamMono" || nm == "kParamAnchored" || nm == "kParamDirection")
+            else if (nm == "kParamSmooth" || nm == "kParamPhase" || nm == "kParamDelay" || nm == "kParamMono" || nm == "kParamAnchored" || nm == "kParamDirection")
                 entry (ItemKind::dropped, Reason::limitExceeded, area, base + nm, valueText (v), "", "", "random_lfo_parameter_without_key");
             else entry (ItemKind::dropped, Reason::noEngineEquivalent, area, base + nm, valueText (v), "", "", "serum_feature_not_modelled");
             consume (v);

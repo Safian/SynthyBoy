@@ -18,6 +18,7 @@ namespace synth
 struct NoiseCoeffs
 {
     float pitchGain = 1.0f, lpC = 1.0f, fC = 0.0f;
+    float b0 = 1.0f, b1 = 0.0f, b2 = 0.0f, a1 = 0.0f, a2 = 0.0f;
 };
 
 /** The generator played at another rate (down: the band shrinks, up: white but quieter) and the noise.filter pole: six library calls that depend on the pitch, the filter
@@ -52,11 +53,69 @@ inline float computeNoiseFilterCoeff (float filterAmount, double sampleRate) noe
     return std::min (0.99f, 1.0f - std::exp (-kTwoPif * std::min (fHz, 0.45f * srf) / srf));
 }
 
-inline NoiseCoeffs computeNoiseCoeffs (float pitchSemis, float filterAmount, double sampleRate) noexcept
+inline void computeClassicNoiseBiquad (float filterAmount, double sampleRate, NoiseCoeffs& c) noexcept
+{
+    const float fa = std::clamp (filterAmount, -1.0f, 1.0f);
+    if (std::fabs (fa) <= 1.0e-4f)
+    {
+        c.b0 = 1.0f; c.b1 = 0.0f; c.b2 = 0.0f; c.a1 = 0.0f; c.a2 = 0.0f;
+        return;
+    }
+    const float col = 0.5f + 0.5f * fa;
+    const float srf = static_cast<float> (std::max (1000.0, sampleRate));
+    if (fa < 0.0f)
+    {
+        // Serum noise LPF follows Q=0.7071 with 2x-oversampled analog-like Nyquist response (fc = 20.1 * 2^(22.15 * col)).
+        // Matched 1x Vicanek Butterworth biquad reproduces 0.07..0.32 dB RMSE across 100 Hz..20 kHz without extra noise draws.
+        const float fc = 20.1f * std::exp2 (22.15f * col);
+        const float fcClamped = std::min (fc, 0.495f * srf);
+        const float w0 = kTwoPif * fcClamped / srf;
+        const float k = w0 * 0.70710678f;
+        const float r = std::exp (-k);
+        const float a1 = -2.0f * r * std::cos (k);
+        const float a2 = r * r;
+        const float nyqTan = 1.0f / std::tan (static_cast<float> (3.14159265358979323846 * 0.5) * fc / srf);
+        const float hNyq2 = 1.0f / (1.0f + nyqTan * nyqTan * nyqTan * nyqTan);
+        const float s0 = 1.0f + a1 + a2;
+        const float s1 = std::sqrt (hNyq2) * (1.0f - a1 + a2);
+        const float phi0 = std::sin (0.5f * w0);
+        const float p0 = phi0 * phi0;
+        const float cw0 = 1.0f - 2.0f * p0;
+        const float d2w0 = 1.0f + a1 * a1 + a2 * a2 + 2.0f * a1 * (1.0f + a2) * cw0 + 2.0f * a2 * (2.0f * cw0 * cw0 - 1.0f);
+        const float linW0 = s0 * (1.0f - p0) - s1 * p0;
+        const float diff = std::max (0.0f, 0.5f * d2w0 - linW0 * linW0);
+        const float delta = std::sqrt (diff / std::max (1.0e-12f, 4.0f * p0 * (1.0f - p0)));
+        c.b0 = 0.25f * (s0 + s1) + 0.5f * delta;
+        c.b2 = 0.25f * (s0 + s1) - 0.5f * delta;
+        c.b1 = 0.5f * (s0 - s1);
+        c.a1 = a1;
+        c.a2 = a2;
+        return;
+    }
+    const float fc = 20.0f * std::exp2 (22.05f * (col - 0.5f));
+    const float nyqLimit = 0.495f * srf;
+    const float fcClamped = std::min (fc, nyqLimit);
+    const float w0 = kTwoPif * fcClamped / srf;
+    const float cw = std::cos (w0), sw = std::sin (w0);
+    // Serum noise HPF follows 2-pole Butterworth Q=0.7071 with extra attenuation when fc exceeds Nyquist.
+    const float alpha = sw * 0.70710678f;
+    const float invA0 = 1.0f / (1.0f + alpha);
+    const float nyqScale = fc > nyqLimit ? std::pow (nyqLimit / fc, 4.0f) : 1.0f;
+    c.b0 = ((1.0f + cw) * 0.5f) * invA0 * nyqScale;
+    c.b1 = -(1.0f + cw) * invA0 * nyqScale;
+    c.b2 = c.b0;
+    c.a1 = (-2.0f * cw) * invA0;
+    c.a2 = (1.0f - alpha) * invA0;
+}
+
+inline NoiseCoeffs computeNoiseCoeffs (float pitchSemis, float filterAmount, double sampleRate, bool classicBiquad = false) noexcept
 {
     NoiseCoeffs c;
     computeNoisePitchCoeffs (pitchSemis, c.pitchGain, c.lpC);
-    c.fC = computeNoiseFilterCoeff (filterAmount, sampleRate);
+    if (classicBiquad)
+        computeClassicNoiseBiquad (filterAmount, sampleRate, c);
+    else
+        c.fC = computeNoiseFilterCoeff (filterAmount, sampleRate);
     return c;
 }
 
@@ -64,7 +123,7 @@ inline NoiseCoeffs computeNoiseCoeffs (float pitchSemis, float filterAmount, dou
 class NoiseCoeffCache
 {
 public:
-    const NoiseCoeffs& get (float pitchSemis, float filterAmount, double sampleRate) noexcept
+    const NoiseCoeffs& get (float pitchSemis, float filterAmount, double sampleRate, bool classicBiquad = false) noexcept
     {
         if (!pitchOk || !same (pitch, pitchSemis))
         {
@@ -72,11 +131,15 @@ public:
             pitch = pitchSemis;
             pitchOk = true;
         }
-        if (!filterOk || !same (filter, filterAmount) || rate != sampleRate)
+        if (!filterOk || !same (filter, filterAmount) || rate != sampleRate || classic != classicBiquad)
         {
-            coeffs.fC = computeNoiseFilterCoeff (filterAmount, sampleRate);
+            if (classicBiquad)
+                computeClassicNoiseBiquad (filterAmount, sampleRate, coeffs);
+            else
+                coeffs.fC = computeNoiseFilterCoeff (filterAmount, sampleRate);
             filter = filterAmount;
             rate = sampleRate;
+            classic = classicBiquad;
             filterOk = true;
         }
         return coeffs;
@@ -84,7 +147,7 @@ public:
 
 private:
     static bool same (float a, float b) noexcept { uint32_t x, y; std::memcpy (&x, &a, 4); std::memcpy (&y, &b, 4); return x == y; }
-    bool pitchOk = false, filterOk = false;
+    bool pitchOk = false, filterOk = false, classic = false;
     float pitch = 0.0f, filter = 0.0f;
     double rate = 0.0;
     NoiseCoeffs coeffs;

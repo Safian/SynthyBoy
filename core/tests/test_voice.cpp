@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include <cmath>
+#include <complex>
 #include <cstdio>
 #include <string>
 #include <vector>
@@ -2322,8 +2323,8 @@ TEST (voice_t044_voice_footprint_and_lazy_allocations)
 {
     std::printf ("    sizeof(Voice)=%zu, sizeof(LibOsc)=%zu, sizeof(WtOsc)=%zu, sizeof(FilterUnit)=%zu\n",
                   sizeof (synth::Voice), sizeof (synth::LibOsc), sizeof (synth::WtOsc), sizeof (synth::FilterUnit));
-    // Arm64 size guard. The integrated imported voice layout is measured in m-263.
-    CHECK (sizeof (synth::Voice) <= 30704u);
+    // Arm64 size guard. The integrated imported voice layout is measured in m-263; the five biquad coefficients of the imported noise filter add 16 bytes (m-400).
+    CHECK (sizeof (synth::Voice) <= 30720u);
 
     synth::MorphScratch sharedMorph;
     synth::Voice v;
@@ -3018,4 +3019,145 @@ TEST (voice_imported_mgl24_applies_cutoff_curve_and_var_resonance_gain)
     CHECK_NEAR (dbV100 - dbV0, 1.633, 0.08);
     // Native mode (source_drive = -1) remains unchanged regardless of var at low resonance.
     CHECK_NEAR (measureRmsDb (-1.0f, 0, 100.0f) - measureRmsDb (-1.0f, 0, 0.0f), 0.0, 0.15);
+}
+
+// Imported (classic) noise generator: -6.44 dB level trim (measured noise_White c025..c075 +5.1..+6.7 dB without it, 0.0..+0.4 dB with it) and the 2-pole
+// Butterworth colour filter (low pass below the dial middle, high pass above), both reached only through noise.classic_playback.
+TEST (voice_imported_noise_generator_has_the_measured_trim_and_butterworth_filter)
+{
+    auto rmsOf = [] (bool classic)
+    {
+        auto e = make();
+        sinePatch (*e);
+        set (*e, "osc1.on", 0);
+        set (*e, "noise.on", 1);
+        set (*e, "noise.type", 0);
+        set (*e, "noise.level", 100);
+        set (*e, "noise.classic_playback", classic ? 1.0f : 0.0f);
+        const auto out = run (*e, { sbtest::noteOn (0, 60) }, 0.5);
+        double acc = 0.0;
+        for (size_t i = 12000; i < 22000; ++i)
+            acc += static_cast<double> (out.left[i]) * static_cast<double> (out.left[i]);
+        return std::sqrt (acc / 10000.0);
+    };
+    CHECK_NEAR (20.0 * std::log10 (rmsOf (true) / rmsOf (false)), -6.44, 0.35);
+
+    // The classic biquads: low pass has unit gain at DC and -3.01 dB at its corner, the high pass unit gain at Nyquist and -3.01 dB at its corner.
+    auto gainDb = [] (const synth::NoiseCoeffs& c, double hz)
+    {
+        const double w = 2.0 * kTestPi * hz / kSr;
+        const std::complex<double> z1 = std::polar (1.0, -w), z2 = std::polar (1.0, -2.0 * w);
+        const std::complex<double> h = (double (c.b0) + double (c.b1) * z1 + double (c.b2) * z2) / (1.0 + double (c.a1) * z1 + double (c.a2) * z2);
+        return 20.0 * std::log10 (std::abs (h));
+    };
+    const synth::NoiseCoeffs lp = synth::computeNoiseCoeffs (0.0f, -0.5f, kSr, true);
+    const double lpCorner = 20.1 * std::exp2 (22.15 * 0.25);
+    CHECK_NEAR (gainDb (lp, 20.0), 0.0, 0.05);
+    CHECK_NEAR (gainDb (lp, lpCorner), -3.01, 0.4);
+    CHECK (gainDb (lp, 4.0 * lpCorner) < -20.0);
+    const synth::NoiseCoeffs hp = synth::computeNoiseCoeffs (0.0f, 0.5f, kSr, true);
+    const double hpCorner = 20.0 * std::exp2 (22.05 * 0.25);
+    CHECK_NEAR (gainDb (hp, 23900.0), 0.0, 0.1);
+    CHECK_NEAR (gainDb (hp, hpCorner), -3.01, 0.15);
+    CHECK (gainDb (hp, hpCorner * 0.25) < -20.0);
+    // The native path keeps the 1-pole coefficient and no biquad.
+    const synth::NoiseCoeffs nat = synth::computeNoiseCoeffs (0.0f, -0.5f, kSr, false);
+    CHECK_EQ (nat.b0, 1.0f);
+    CHECK_EQ (nat.a1, 0.0f);
+}
+
+// The imported noise generator plays one noise stream from the note start (without random phase): two notes that start together carry the same noise and add
+// coherently (ladder noise case, two simultaneous notes -2.8 dB without it, 0.0 dB with it), the native generator stays independent per voice.
+TEST (voice_imported_noise_generator_notes_that_start_together_carry_the_same_noise)
+{
+    auto rmsOf = [] (bool classic, int notes)
+    {
+        auto e = make();
+        sinePatch (*e);
+        set (*e, "osc1.on", 0);
+        set (*e, "master.velocity_track", 0.0f);
+        set (*e, "noise.on", 1);
+        set (*e, "noise.type", 0);
+        set (*e, "noise.level", 50);
+        set (*e, "noise.classic_playback", classic ? 1.0f : 0.0f);
+        std::vector<Event> ev;
+        for (int i = 0; i < notes; ++i)
+            ev.push_back (sbtest::noteOn (0, 60 + 4 * i));
+        const auto out = run (*e, ev, 0.5);
+        double acc = 0.0;
+        for (size_t i = 6000; i < 20000; ++i)
+            acc += static_cast<double> (out.left[i]) * static_cast<double> (out.left[i]);
+        return std::sqrt (acc / 14000.0);
+    };
+    // The voice count gain applies to both; the coherent sum of the imported mode is 3 dB above the independent sum of the native generator.
+    const double gainClassic = 20.0 * std::log10 (rmsOf (true, 2) / rmsOf (true, 1));
+    const double gainNative = 20.0 * std::log10 (rmsOf (false, 2) / rmsOf (false, 1));
+    std::printf ("    two notes: imported %+.2f dB, native %+.2f dB\n", gainClassic, gainNative);
+    CHECK_NEAR (gainClassic - gainNative, 3.0, 0.6);
+}
+
+TEST (voice_random_lfo_fade_in_starts_the_modulation_at_the_centre)
+{
+    // A random LFO with a Fade In (an imported Rise) starts at its centre: in the first period it moves the target far less than the same LFO without the fade.
+    auto render = [&] (float fadeMs, float amount)
+    {
+        auto e = make();
+        sinePatch (*e);
+        set (*e, "osc1.level", 40);
+        set (*e, "rlfo1.rate", 20.0f);
+        set (*e, "rlfo1.fade_in", fadeMs);
+        set (*e, "mod01.source", srcChoice ("rlfo1"));
+        set (*e, "mod01.destination", dstChoice ("osc1.level"));
+        set (*e, "mod01.amount", amount);
+        return run (*e, { sbtest::noteOn (0, 69) }, 0.3);
+    };
+    // the spread of the peak level over 1000 sample windows of the first 0.12 s: the fade holds the target at the centre, the plain LFO swings it
+    auto spread = [&] (const sbtest::Rendered& r)
+    {
+        double lo = 1.0e9, hi = 0.0;
+        for (size_t w = 1500; w + 1000 <= 6500; w += 1000)
+        {
+            double peak = 0.0;
+            for (size_t i = w; i < w + 1000; ++i)
+                peak = std::max (peak, static_cast<double> (std::fabs (r.left[i])));
+            lo = std::min (lo, peak);
+            hi = std::max (hi, peak);
+        }
+        return hi - lo;
+    };
+    const double plain = spread (render (0.0f, 80.0f));
+    const double faded = spread (render (2000.0f, 80.0f));
+    std::printf ("    peak spread without fade %.4f, with a 2 s fade %.4f\n", plain, faded);
+    CHECK (plain > 0.02);
+    CHECK (faded < 0.25 * plain);
+}
+
+// Imported Sub kSine (frame 0) has the reference polarity -sin: the first half cycle after the start is negative, the non-classic Sub starts positive.
+TEST (voice_imported_sub_sine_starts_inverted)
+{
+    auto firstHalfSum = [] (bool classic)
+    {
+        auto e = make();
+        set (*e, "master.volume", 0.0f);
+        set (*e, "master.velocity_track", 0.0f);
+        set (*e, "osc1.on", 0.0f);
+        set (*e, "filter1.on", 0.0f);
+        set (*e, "osc4.on", 1.0f);
+        set (*e, "osc4.type", static_cast<float> (kOscTypeSub));
+        set (*e, "osc4.wavetable", static_cast<float> (kWavetableSub));
+        set (*e, "osc4.frame", 0.0f);
+        set (*e, "osc4.phase", 0.0f);
+        set (*e, "osc4.level", 100.0f);
+        set (*e, "osc4.classic_sub", classic ? 1.0f : 0.0f);
+        set (*e, "env1.attack", 1.0f);
+        set (*e, "env1.sustain", 100.0f);
+        // C2 (65.4 Hz): half a cycle is 367 samples
+        const auto out = run (*e, { sbtest::noteOn (0, 36) }, 0.1);
+        double acc = 0.0;
+        for (size_t i = 8; i < 340; ++i)
+            acc += static_cast<double> (out.left[i]);
+        return acc;
+    };
+    CHECK (firstHalfSum (false) > 0.5);
+    CHECK (firstHalfSum (true) < -0.5);
 }

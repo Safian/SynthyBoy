@@ -849,13 +849,13 @@ void LayerVoice::noteOff (bool fast) noexcept
     enter (Stage::release, fast ? std::min (static_cast<double> (env_.release), 0.01) : static_cast<double> (env_.release));
 }
 
-void LayerVoice::processDry (float* tmpLeft, float* tmpRight, int numFrames, float semitones, const float* rateMod) noexcept
+void LayerVoice::processDry (float* tmpLeft, float* tmpRight, int numFrames, float semitones, const float* rateMod, const double* extPdFrames) noexcept
 {
     if (! active_ || numFrames <= 0)
         return;
     voice_.setSemitoneOffset (semitones + tuneSemitones_);
     voice_.setSpeedMultiplier (1.0);
-    voice_.processModulated (tmpLeft, tmpRight, numFrames, rateMod);
+    voice_.processModulated (tmpLeft, tmpRight, numFrames, rateMod, extPdFrames);
     if (filType_ == 1)
     {
         const float a = fb0_;
@@ -995,11 +995,11 @@ void LayerVoice::finishAdd (float* left, float* right, const float* tmpLeft, con
         active_ = false;
 }
 
-void LayerVoice::processAdd (float* left, float* right, float* tmpLeft, float* tmpRight, int numFrames, float semitones, const float* rateMod, float gainLeft, float gainRight) noexcept
+void LayerVoice::processAdd (float* left, float* right, float* tmpLeft, float* tmpRight, int numFrames, float semitones, const float* rateMod, float gainLeft, float gainRight, const double* extPdFrames) noexcept
 {
     if (! active_ || numFrames <= 0)
         return;
-    processDry (tmpLeft, tmpRight, numFrames, semitones, rateMod);
+    processDry (tmpLeft, tmpRight, numFrames, semitones, rateMod, extPdFrames);
     finishAdd (left, right, tmpLeft, tmpRight, numFrames, gainLeft, gainRight);
 }
 } // namespace multisample

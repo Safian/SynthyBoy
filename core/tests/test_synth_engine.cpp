@@ -1932,8 +1932,8 @@ TEST (imported_hyper_fx_unit_prng_rule_only_advances_for_hyperd)
     };
 
     // Chorus + Delay + Convolution advance the init PRNG cursor by 0; adding HyperD sets it to kHyperFreeU2[0][0] regardless of those units.
-    CHECK_NEAR (note0Turn (false, false), 0.114007, 5.0e-4);
-    CHECK_NEAR (note0Turn (true, false), 0.114007, 5.0e-4);
+    CHECK_NEAR (note0Turn (false, false), 3339.0 / 65536.0, 5.0e-4);
+    CHECK_NEAR (note0Turn (true, false), 3339.0 / 65536.0, 5.0e-4);
     CHECK_NEAR (note0Turn (false, true), 25867.0 / 65536.0, 5.0e-4);
     CHECK_NEAR (note0Turn (true, true), 25867.0 / 65536.0, 5.0e-4);
     CHECK_NEAR (note0Turn (true, false), note0Turn (false, false), 1.0e-6);

@@ -946,6 +946,13 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
     const float* const pModR = modRP;
     const auto P = [this, pBase, pMod] (int idx) noexcept { return readParam (pBase, pMod, idx); };
     const auto PR = [this, pBase, pModR] (int idx) noexcept { return readParam (pBase, pModR, idx); };
+    // the Fade In of a random LFO (an imported Rise): its output grows linearly from the centre over the fade time, counted from the start of the note
+    const auto rlfoFade = [this, &pi, &P] (int r) noexcept -> float
+    {
+        const int fi = pi.rlfo[r].fadeIn;
+        const float t = fi >= 0 ? P (fi) * 0.001f : 0.0f;
+        return t > 0.0f ? std::clamp (voiceAge / t, 0.0f, 1.0f) : 1.0f;
+    };
 
     // ---- pitch of the note
     const MasterIdx& mi = pi.master;
@@ -1250,7 +1257,7 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
     for (int l = 0; l < 10; ++l)
         src[srcLfo (l)] = 0.5f + 0.5f * lfoOut[l];
     for (int r = 0; r < 4; ++r)
-        src[srcRlfo (r)] = 0.5f + 0.5f * rlfoOut[r];
+        src[srcRlfo (r)] = 0.5f + 0.5f * rlfoOut[r] * rlfoFade (r);
     for (int m = 0; m < 8; ++m)
         src[srcMacro (m)] = g.macro[m];
     src[kSrcVelocity] = curvedSource (vel, velCurve, velCurved, velGlide, fdt, portSeconds);
@@ -1292,7 +1299,7 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
         for (int l = 0; l < 10; ++l)
             srcR[srcLfo (l)] = 0.5f + 0.5f * lfoOutR[l];
         for (int r = 0; r < 4; ++r)
-            srcR[srcRlfo (r)] = 0.5f + 0.5f * rlfoOutR[r];
+            srcR[srcRlfo (r)] = 0.5f + 0.5f * rlfoOutR[r] * rlfoFade (r);
         srcR[kSrcStereo] = 0.0f;
         voiceAge += fdt;
         EvalContext ctx;
@@ -1457,7 +1464,11 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
         {
             const OscIdx& oi = pi.osc[o];
             const int type = static_cast<int> (P (oi.type) + 0.5f);
-            const float startPhase = P (oi.phase) * (1.0f / 360.0f);
+            // Measured Serum Sub kSine (frame 0) has inverted polarity (-sin) relative to kWavetableSine (+sin).
+            const int subWf = (type == kOscTypeSub && o == 3 && oi.frame >= 0 && pi.classicSub >= 0 && g.base[pi.classicSub] >= 0.5f)
+                ? std::clamp (static_cast<int> (std::round (clamp01 (g.base[static_cast<size_t> (oi.frame)] * 0.01f) * 5.0f)), 0, 5)
+                : -1;
+            const float startPhase = P (oi.phase) * (1.0f / 360.0f) + (subWf == 0 ? 0.5f : 0.0f);
             const float randomPhase = type == kOscTypeSub ? 0.0f : clamp01 (P (oi.randomPhase) * 0.01f);
             if (type == kOscTypeWavetable && g.base[oi.uniLaw] >= 0.5f && randomPhase > 0.0f)
             {
@@ -1849,6 +1860,7 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
             lp.noteSemis = noteSemis;
             lp.noteRaw = static_cast<float> (keyNum);
             lp.transposeTune = op.transpose + op.tune001;
+            lp.zoneTranspose = g.base[oi.transpose];
             lp.pitchTrack = op.track;
             lp.bendTrack = op.bendTrack;
             lp.velocity = vel;
@@ -1917,7 +1929,13 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
         // noise.type = Sample: a content sample is the source (a missing file plays the generator)
         const ContentSet* ncs = g.content;
         noiseUseSample = noiseCh.on && ni.type >= 0 && P (ni.type) >= 0.5f && ncs != nullptr && ncs->sample[4].valid;
-        const bool nextClassicPlayback = noiseUseSample && g.base[ni.classicPlayback] >= 0.5f;
+        const bool classicNoise = ni.classicPlayback >= 0 && g.base[ni.classicPlayback] >= 0.5f;
+        const bool nextClassicPlayback = noiseUseSample && classicNoise;
+        classicNoiseGenerator = !noiseUseSample && classicNoise;
+        // The source plays one noise buffer from its start at every note on (without random phase), so notes that start together carry the same noise: every voice
+        // starts its generator from the same seed.
+        if (fresh && classicNoiseGenerator && P (ni.randomPhase) < 0.5f)
+            noiseRng.seed (5u);
         if (nextClassicPlayback && (!classicNoisePlayback || fresh || noiseBound != ncs))
             for (auto& channel : noiseOutputHistory)
                 std::fill_n (channel, classicwt::kPlainHistory, 0.0f);
@@ -1988,6 +2006,7 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
             const bool importedMgLow24 = filtOn[f] && usesClassicMgLow24 (s, initialDrive, pBase[fi.sourceGainLaw]);
             const bool importedEmsLadder = filtOn[f] && usesClassicEmsLadder (s, initialDrive);
             const bool importedMgLadder = filtOn[f] && usesClassicMgLadder (s, initialDrive);
+            const bool importedDirtyMg = filtOn[f] && usesClassicDirtyMg (s, initialDrive);
             if (importedMgLow24)
             {
                 s.cutoffHz = classicMgLow12CutoffHz (s.cutoffHz);
@@ -2003,6 +2022,11 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
                     applyClassicMgLadder (s, drive);
                 else if (importedEmsLadder)
                     s.inputDriveScale = drive.gain;
+                else if (importedDirtyMg)
+                {
+                    s.drive = 0.0f;
+                    s.inputDriveScale = drive.gain;
+                }
                 const float dryAmount = 1.0f - clamp01 (s.mix);
                 s.mix = 1.0f; // Blend after applying the two different drive and trim laws.
                 if (dryAmount > 0.0f)
@@ -2054,7 +2078,7 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
                     levelDb += static_cast<float> (shift);
                 }
             }
-            else if (importedMix && ! usesClassicEmsLadder (filtSet[f], initialDrive) && ! usesClassicMgLadder (filtSet[f], initialDrive) && pMod[fi.drive] != 0.0f)
+            else if (importedMix && ! usesClassicEmsLadder (filtSet[f], initialDrive) && ! usesClassicMgLadder (filtSet[f], initialDrive) && ! usesClassicDirtyMg (filtSet[f], initialDrive) && pMod[fi.drive] != 0.0f)
             {
                 const double shift = classicFilterDrive (initialDrive + pMod[fi.drive]).makeupDb - classicFilterDrive (initialDrive).makeupDb;
                 levelDb += static_cast<float> (shift);
@@ -2415,9 +2439,11 @@ void Voice::render (const MixOut& out, int n, int t0) noexcept
     {
         SB_SECTION (sections::noise);
         // noise.pitch: the generator played at another rate (down: the band shrinks, up: white but quieter) and noise.filter
-        const NoiseCoeffs& nc = noiseCoeffs.get (noisePitchSemis, noiseFilterAmount, gl->sampleRate);
+        const NoiseCoeffs& nc = noiseCoeffs.get (noisePitchSemis, noiseFilterAmount, gl->sampleRate, classicNoiseGenerator);
         const float pitchGain = nc.pitchGain, lpC = nc.lpC, fC = nc.fC;
         const float fa = noiseFilterAmount;
+        const bool classicBq = classicNoiseGenerator;
+        const float nb0 = nc.b0, nb1 = nc.b1, nb2 = nc.b2, na1 = nc.a1, na2 = nc.a2;
         auto shapeNoiseCh = [&] (int ch, float x) noexcept
         {
             float* lp = noiseLp[ch];
@@ -2426,6 +2452,15 @@ void Voice::render (const MixOut& out, int n, int t0) noexcept
                     x = (lp[i] += lpC * (x - lp[i]));
             x *= pitchGain;
             float* f = noiseFilt[ch];
+            if (classicBq)
+            {
+                if (std::fabs (fa) <= 1.0e-4f)
+                    return x;
+                const float y = nb0 * x + f[0];
+                f[0] = flushDenormal (nb1 * x - na1 * y + f[1]);
+                f[1] = flushDenormal (nb2 * x - na2 * y);
+                return y;
+            }
             f[0] += fC * (x - f[0]);
             f[1] += fC * (f[0] - f[1]);
             if (fa < -1.0e-4f)
@@ -2460,8 +2495,9 @@ void Voice::render (const MixOut& out, int n, int t0) noexcept
         else
         {
             const bool fastNoise = (gl->economy & kEconomyMath) != 0;
-            const float lScale = 1.41421356f * gl2;
-            const float rScale = 1.41421356f * gr2;
+            const float genTrim = classicNoiseGenerator ? 0.47643f : 1.0f; // -6.44 dB generator trim matching Serum noise output
+            const float lScale = 1.41421356f * gl2 * genTrim;
+            const float rScale = 1.41421356f * gr2 * genTrim;
             for (int k = 0; k < n; ++k)
             {
                 const float t = static_cast<float> (t0 + k + 1) * invP;

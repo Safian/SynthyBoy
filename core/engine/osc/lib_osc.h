@@ -73,6 +73,7 @@ struct LibParams
     float noteSemis = 60.0f;    // pitch of the voice incl. glide, bend and master tune (semitones)
     float noteRaw = 60.0f;      // the played key
     float transposeTune = 0.0f; // oscN.transpose + oscN.tune / 100
+    float zoneTranspose = 0.0f; // unmodulated oscN.transpose for multisample zone lookup
     bool pitchTrack = true, bendTrack = true;
     float velocity = 1.0f;
     float bpm = 120.0f;

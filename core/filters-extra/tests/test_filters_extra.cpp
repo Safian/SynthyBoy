@@ -1894,6 +1894,53 @@ TEST (imported_ems_ladder_follows_measured_coupled_diode_transfer)
     CHECK_NEAR (sineGainDb (523.2f, 0.7f) - lowRes, -12.91, 0.6);
 }
 
+// Imported MgL24 at zero drive has no input soft clip (the reference ladder is linear there: bass FX off level -1.54 -> -0.24 dB); imported DirtyMg follows the
+// measured algebraic saturator u / sqrt (1 + (u / 0.78)^2) with the 0.898 passband scale (-0.93 dB) and the asymmetric -0.012 s^2 - 0.045 s^4 shift
+// (dmg_open_v0_d25..d75 level -2.4..-6.8 dB -> +0.0..-0.4 dB). The native models keep their own clip.
+TEST (imported_mgl24_zero_drive_is_linear_and_dirtymg_follows_the_measured_saturator)
+{
+    auto dcOut = [] (FilterType type, bool imported, float in, float driveGain, float drive)
+    {
+        Filter f;
+        f.prepare (48000.0);
+        f.setType (static_cast<int> (type));
+        FilterParams p;
+        p.jump = true;
+        p.cutoff = 12000.0f;
+        p.resonance = 0.0f;
+        p.drive = drive;
+        p.classicImported = imported;
+        p.classicDriveGain = driveGain;
+        f.setParams (p);
+        f.reset();
+        float y = 0.0f;
+        for (int i = 0; i < 9600; ++i)
+            y = f.process (in);
+        return static_cast<double> (y);
+    };
+    // MgL24, drive 0: the DC response is linear in the input up to a large level in the imported mode, and clipped natively.
+    const double lin1 = dcOut (FilterType::MGLow24, true, 0.5f, 1.0f, 0.0f);
+    const double lin4 = dcOut (FilterType::MGLow24, true, 2.0f, 1.0f, 0.0f);
+    CHECK_NEAR (lin4 / lin1, 4.0, 0.02);
+    const double nat1 = dcOut (FilterType::MGLow24, false, 0.5f, 1.0f, 0.0f);
+    const double nat4 = dcOut (FilterType::MGLow24, false, 2.0f, 1.0f, 0.0f);
+    CHECK (nat4 / nat1 < 3.5);
+
+    // DirtyMg imported: the DC response follows the measured saturator for several drive gains.
+    auto saturator = [] (double u)
+    {
+        const double sat = u / std::sqrt (1.0 + u * u / (0.78 * 0.78));
+        const double s2 = sat * sat;
+        return 0.898 * (sat - 0.012 * s2 - 0.045 * s2 * s2);
+    };
+    for (float g : { 0.5f, 1.0f, 2.0f, 5.0f })
+        CHECK_NEAR (dcOut (FilterType::MGDirty, true, 0.4f, g, 0.0f), saturator (0.4 * g), 0.012);
+    // Small signal passband gain 0.898 (-0.93 dB) and a ceiling below 0.7 at any drive.
+    CHECK_NEAR (20.0 * std::log10 (dcOut (FilterType::MGDirty, true, 0.01f, 1.0f, 0.0f) / 0.01), -0.93, 0.15);
+    CHECK (dcOut (FilterType::MGDirty, true, 1.0f, 50.0f, 0.0f) < 0.7);
+    CHECK (std::fabs (dcOut (FilterType::MGDirty, true, 0.4f, 5.0f, 0.0f) - dcOut (FilterType::MGDirty, false, 0.4f, 5.0f, 0.0f)) > 0.01);
+}
+
 TEST (imported_mg_ladder_follows_measured_passband_and_drive)
 {
     auto measureGainDb = [] (bool imported, float cutoffHz, float reso, float driveGain)

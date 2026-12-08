@@ -43,6 +43,11 @@ inline bool usesClassicMgLadder (const FilterSettings& s, float sourceDrive) noe
     return sourceDrive >= 0.0f && filters::extraFilterTypeOf (s.model, s.style) == static_cast<int> (filters::FilterType::MGLadder);
 }
 
+inline bool usesClassicDirtyMg (const FilterSettings& s, float sourceDrive) noexcept
+{
+    return sourceDrive >= 0.0f && filters::extraFilterTypeOf (s.model, s.style) == static_cast<int> (filters::FilterType::MGDirty);
+}
+
 inline bool usesClassicFilterDryDrive (const FilterSettings& s) noexcept
 {
     const int ft = filters::extraFilterTypeOf (s.model, s.style);
