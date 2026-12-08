@@ -482,7 +482,7 @@ const FilterName kFilterNames[] = {
     { "LBH12", 30, X }, { "LBH24", 30, A }, { "LPH12", 31, X }, { "LPH24", 31, A }, { "LNH12", 32, X }, { "LNH24", 32, A }, { "BPN12", 33, X }, { "BPN24", 33, A },
     { "CombP", 34, A }, { "CombN", 34, A }, { "CombL6P", 34, X }, { "CombL6N", 34, A }, { "CombH6P", 37, X }, { "CombH6N", 37, A }, { "CombHL6P", 40, X }, { "CombHL6N", 40, A },
     { "FlangeP", 35, A }, { "FlangeN", 35, A }, { "FlangeL6P", 35, X }, { "FlangeL6N", 35, A }, { "FlangeH6P", 38, X }, { "FlangeH6N", 38, A }, { "FlangeHL6P", 41, X }, { "FlangeHL6N", 41, A },
-    { "Phase12P", 36, A }, { "Phase12N", 36, A }, { "Phase24P", 36, A }, { "Phase24N", 36, A }, { "Phase36P", 36, A }, { "Phase36N", 36, A }, { "Phase48P", 36, A }, { "Phase48N", 36, A },
+    { "Phase12P", 36, X }, { "Phase12N", 36, X }, { "Phase24P", 36, X }, { "Phase24N", 36, X }, { "Phase36P", 36, X }, { "Phase36N", 36, X }, { "Phase48P", 36, X }, { "Phase48N", 36, X },
     { "Phase48L6P", 36, X }, { "Phase48L6N", 36, A }, { "Phase48H6P", 39, X }, { "Phase48H6N", 39, A }, { "Phase48HL6P", 42, X }, { "Phase48HL6N", 42, A },
     { "FlangePhase12HL6P", 42, A }, { "FlangePhase12HL6N", 42, A },
     { "LEQ6", 43, X }, { "LEQ12", 44, X }, { "BEQ12", 46, X }, { "HEQ6", 47, X }, { "HEQ12", 48, X }, { "RM", 49, X }, { "RMT", 50, A }, { "SNH1", 51, X }, { "SNH2", 52, X },

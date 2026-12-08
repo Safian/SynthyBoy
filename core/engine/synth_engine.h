@@ -306,6 +306,9 @@ private:
     ClipHeld clipHeld[64];
     int numClipHeld = 0;
     int clipPlaying[16] = {}, numClipPlaying = 0, clipPlayChannel = 0;
+    Event clipLaunchEvent {};   // a key clip launch waiting for the next grid point of the launch quantise (clip.quantize > 0)
+    bool clipLaunchPending = false;
+    double clipLaunchSample = 0.0;
 
     // imported Arp0 runtime state (audio thread only, zero heap allocations)
     struct SeqHeldKey { int key = 0, channel = 0; float velocity = 0.0f; uint32_t order = 0; };

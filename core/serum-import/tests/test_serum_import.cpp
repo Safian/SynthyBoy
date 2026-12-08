@@ -198,6 +198,17 @@ TEST (serum_wavetable_phase_defaults_to_half_a_cycle_and_preserves_explicit_zero
     CHECK_EQ (norm (r, "osc2.phase"), 0.0f);
 }
 
+// A wavetable oscillator whose file names no table plays the default table of the source, 1.53 dB louder than our saw (m-364).
+TEST (serum_wavetable_oscillator_without_a_table_gets_the_default_table_gain)
+{
+    Preset p;
+    p.set ("Oscillator0", map ({ { "plainParams", plain ({ { "kParamVolume", 0.5 } }) }, { "WTOsc0", map ({ { "plainParams", map ({}) } }) } }));
+    p.set ("Oscillator1", map ({ { "plainParams", plain ({ { "kParamVolume", 0.5 } }) },
+                                 { "WTOsc1", map ({ { "relativePathToWT", text ("Analog/sine.wav") }, { "plainParams", map ({}) } }) } }));
+    const auto r = run (p.file());
+    CHECK_NEAR (norm (r, "osc1.level") / norm (r, "osc2.level"), 1.1923, 1.0e-3);
+}
+
 TEST (serum_omitted_warp_amount_and_var_default_to_zero)
 {
     Preset p;
@@ -1987,6 +1998,22 @@ TEST (serum_slot_delay_and_modulation_of_other_slots_smooth_and_delay)
 
 // tools/ref-compare against the real Serum 2.1.5: the values of the parameters a file does not mention are the Serum defaults, not ours, and the gain staging is the measured one
 // (REFCOMPARE-REPORT.md). The numbers are the ones measured with tools/ref-compare/experiment.py (levels of the same crafted preset in Serum and in our engine).
+// A beat synced envelope keeps its times as beats (a decay of 4.274 lasts 2.137 s at 120 BPM in the source), an unsynced one as seconds.
+TEST (serum_beat_synced_envelope_times_are_beats)
+{
+    Preset p;
+    p.set ("Env2", map ({ { "plainParams", plain ({ { "kParamBeatSync", 1 }, { "kParamDecay", 4.274 }, { "kParamRelease", 1.517 }, { "kParamAttack", 0.0 } }) } }));
+    p.set ("Env0", map ({ { "plainParams", plain ({ { "kParamDecay", 2.0 } }) } }));
+    const SerumImportResult r = run (p.file());
+    CHECK_EQ (r.report.unaccounted, 0);
+    CHECK_EQ (norm (r, "env3.units"), 1.0f);
+    CHECK_NEAR (norm (r, "env3.decay_beats"), 4.274, 1e-3);
+    CHECK_NEAR (norm (r, "env3.release_beats"), 1.517, 1e-3);
+    CHECK_NEAR (norm (r, "env3.attack_beats"), 0.0, 1e-3);
+    CHECK_EQ (norm (r, "env1.units"), 0.0f);
+    CHECK_NEAR (norm (r, "env1.decay"), 2000.0, 1e-3);
+}
+
 TEST (serum_absent_parameters_take_the_serum_defaults_and_the_gain_staging_is_the_measured_one)
 {
     Preset p;
@@ -2360,6 +2387,8 @@ TEST (serum_clip_player_imports_the_selected_static_clip_as_key_clip_notes)
     CHECK_EQ (norm (r, "clip.on"), 1.0f);
     CHECK_EQ (norm (r, "clip.root"), 60.0f);
     CHECK_EQ (norm (r, "clip.count"), 3.0f);
+    CHECK_EQ (norm (r, "clip.quantize"), 0.25f);
+    CHECK_NEAR (norm (r, "clip.quantize_phase"), 39.7f, 1.0e-4f);
     CHECK_EQ (norm (r, "clip.n1.note"), 52.0f);
     CHECK_EQ (norm (r, "clip.n2.note"), 59.0f);
     CHECK_EQ (norm (r, "clip.n3.note"), 64.0f);
@@ -2383,7 +2412,7 @@ TEST (serum_report_marks_a_route_to_a_disabled_fx_unit_as_inactive)
     {
         Preset p;
         p.set ("FXRack0", map ({ { "FX", arr ({ fx ("FXHyperD", plain ({ { "kParamWet", 50.0 } }), 9), fx ("FXReverb", plain ({ { "kParamEnable", enable }, { "kParamWet", 40.0 } }), 6) }) } }));
-        p.set ("ModSlot0", map ({ { "source", nums ({ 50.0, 0.0 }) }, { "destModuleTypeString", text ("FXReverb") }, { "destModuleID", num (destId) },
+        p.set ("ModSlot0", map ({ { "source", nums ({ 41.0, 0.0 }) }, { "destModuleTypeString", text ("FXReverb") }, { "destModuleID", num (destId) },
                                  { "destModuleParamName", text ("kParamWet") }, { "plainParams", plain ({ { "kParamAmount", 60.0 } }) } }));
         std::vector<SerumLossImpact> out;
         for (const auto& e : run (p.file()).report.entries)
@@ -2396,12 +2425,25 @@ TEST (serum_report_marks_a_route_to_a_disabled_fx_unit_as_inactive)
     CHECK (! enabled.empty());
     for (const auto impact : enabled) CHECK (impact != SerumLossImpact::inactive);
     for (const auto impact : otherUnit) CHECK (impact != SerumLossImpact::inactive);
-    bool wired = ! disabled.empty();
-    for (const auto impact : disabled) wired = wired && impact == SerumLossImpact::inactive;
-    if (! wired)
-        std::printf ("[ PENDING ] serum_report_marks_a_route_to_a_disabled_fx_unit_as_inactive: serum_fx.cpp modSlots does not look up the FX unit key yet\n");
-    else
-        CHECK (wired);
+    // the source (LFO 2 Y) has no engine equivalent, so the route is a dropped entry whose impact says whether anything was lost: not when the unit is off
+    CHECK (! disabled.empty());
+    for (const auto impact : disabled) CHECK (impact == SerumLossImpact::inactive);
+    for (const auto impact : enabled) CHECK (impact == SerumLossImpact::signal);
+}
+
+// The loop crossfade of an oscillator that is not a sample has nothing to act on: an ignored entry, not a dropped one.
+TEST (serum_loop_crossfade_of_a_wavetable_oscillator_is_ignored_not_dropped)
+{
+    Preset p;
+    p.set ("Oscillator0", map ({ { "plainParams", plain ({ { "kParamLoopCrossfade", 50.0 } }) }, { "WTOsc0", map ({ { "plainParams", map ({}) } }) } }));
+    int found = 0;
+    for (const auto& e : run (p.file()).report.entries)
+        if (e.serumPath.find ("kParamLoopCrossfade") != std::string::npos)
+        {
+            ++found;
+            CHECK (e.kind == ItemKind::ignored);
+        }
+    CHECK_EQ (found, 1);
 }
 
 // A Path LFO runs along its XY path with equal time per segment and outputs the X coordinate (unipolar); reference render of a diamond
@@ -2557,4 +2599,30 @@ TEST (serum_h6_drive_law_adds_the_measured_level)
     CHECK_NEAR (serumimport::filterDriveLevelDb ("H6", 50.0, 0.0), 1.4, 1.0e-5);
     CHECK_NEAR (serumimport::filterDriveLevelDb ("H6", 75.0, 60.0), 3.9, 1.0e-5);
     CHECK_NEAR (serumimport::filterDriveLevelDb ("H6", 100.0, 100.0), 5.0, 1.0e-5);
+}
+
+TEST (serum_phase_filter_types_import_stage_count_polarity_and_the_gain_beyond_the_level_knob)
+{
+    auto phase = [] (const char* type, double drive)
+    {
+        Preset p;
+        p.set ("VoiceFilter0", map ({ { "plainParams", map (withText ({ { "kParamEnable", 1 }, { "kParamDrive", drive }, { "kParamFreq", 0.5 }, { "kParamReso", 55.0 } },
+                                                                     { { "kParamType", type } })) } }));
+        return run (p.file());
+    };
+    const auto n48 = phase ("Phase48N", 0.0);
+    CHECK_EQ (n48.status, ImportStatus::ok);
+    CHECK_EQ (value (n48, "filter1.phaser_stages"), 8.0f);
+    CHECK_EQ (value (n48, "filter1.phaser_negative"), 1.0f);
+    CHECK_EQ (value (n48, "filter1.source_extra_gain"), 0.0f);
+    CHECK_EQ (value (phase ("Phase12P", 0.0), "filter1.phaser_stages"), 2.0f);
+    CHECK_EQ (value (phase ("Phase12P", 0.0), "filter1.phaser_negative"), 0.0f);
+    CHECK_EQ (value (phase ("Phase24N", 0.0), "filter1.phaser_stages"), 4.0f);
+    CHECK_EQ (value (phase ("Phase36P", 0.0), "filter1.phaser_stages"), 6.0f);
+    // drive 100 needs more than the +12 dB end of the level knob: the rest goes to the extra gain
+    const auto driven = phase ("Phase48N", 100.0);
+    CHECK_NEAR (value (driven, "filter1.level"), 12.0f, 1.0e-4f);
+    CHECK (value (driven, "filter1.source_extra_gain") > 1.0f);
+    // another type has none of it
+    CHECK_EQ (value (phase ("MgL12", 0.0), "filter1.phaser_stages"), 0.0f);
 }

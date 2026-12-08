@@ -1,4 +1,4 @@
-{"format":"synthyboy-params","version":1,"stateVersion":6,"count":2829,
+{"format":"synthyboy-params","version":1,"stateVersion":6,"count":2837,
 "modSources":[
   {"choice":1,"key":"env1","name":"Env 1","bipolar":false},
   {"choice":2,"key":"env2","name":"Env 2","bipolar":false},
@@ -4200,5 +4200,13 @@
   {"key":"clip.n15.velocity","id":1738426903,"name":"Key Clip Velocity 15","group":"Clip Player","min":1,"max":127,"default":100,"scale":"linear","skew":1,"interval":1,"decimals":0,"unit":"none","flags":["automatable"],"modulatable":0,"supported":true},
   {"key":"clip.n16.note","id":864830155,"name":"Key Clip Note 16","group":"Clip Player","min":0,"max":127,"default":60,"scale":"linear","skew":1,"interval":1,"decimals":0,"unit":"none","flags":["automatable"],"modulatable":0,"supported":true},
   {"key":"clip.n16.velocity","id":1541913398,"name":"Key Clip Velocity 16","group":"Clip Player","min":1,"max":127,"default":100,"scale":"linear","skew":1,"interval":1,"decimals":0,"unit":"none","flags":["automatable"],"modulatable":0,"supported":true},
-  {"key":"convolve.classic_mix","id":2882894529,"name":"Classic Convolve Mix","group":"FX / Convolve","min":0,"max":1,"default":0,"scale":"stepped","skew":1,"interval":1,"decimals":0,"unit":"none","flags":["automatable","stepped"],"choices":["Off","On"],"modulatable":0,"supported":false}
+  {"key":"convolve.classic_mix","id":2882894529,"name":"Classic Convolve Mix","group":"FX / Convolve","min":0,"max":1,"default":0,"scale":"stepped","skew":1,"interval":1,"decimals":0,"unit":"none","flags":["automatable","stepped"],"choices":["Off","On"],"modulatable":0,"supported":false},
+  {"key":"clip.quantize","id":3309334031,"name":"Key Clip Launch Quantize","group":"Clip Player","min":0,"max":4,"default":0,"scale":"linear","skew":1,"interval":0,"decimals":1,"unit":"none","flags":["automatable"],"modulatable":0,"supported":true},
+  {"key":"clip.quantize_phase","id":2225787723,"name":"Key Clip Launch Grid Phase","group":"Clip Player","min":0,"max":1000,"default":0,"scale":"linear","skew":1,"interval":0,"decimals":1,"unit":"ms","flags":["automatable"],"modulatable":0,"supported":true},
+  {"key":"filter1.phaser_stages","id":3116915368,"name":"Filter 1 Classic Phaser Stages","group":"Filter 1","min":0,"max":8,"default":0,"scale":"linear","skew":1,"interval":1,"decimals":0,"unit":"none","flags":["automatable"],"modulatable":0,"supported":false},
+  {"key":"filter1.phaser_negative","id":1378367720,"name":"Filter 1 Classic Phaser Negative","group":"Filter 1","min":0,"max":1,"default":0,"scale":"stepped","skew":1,"interval":1,"decimals":0,"unit":"none","flags":["automatable","stepped"],"choices":["Off","On"],"modulatable":0,"supported":false},
+  {"key":"filter2.phaser_stages","id":329499881,"name":"Filter 2 Classic Phaser Stages","group":"Filter 2","min":0,"max":8,"default":0,"scale":"linear","skew":1,"interval":1,"decimals":0,"unit":"none","flags":["automatable"],"modulatable":0,"supported":false},
+  {"key":"filter2.phaser_negative","id":2731677417,"name":"Filter 2 Classic Phaser Negative","group":"Filter 2","min":0,"max":1,"default":0,"scale":"stepped","skew":1,"interval":1,"decimals":0,"unit":"none","flags":["automatable","stepped"],"choices":["Off","On"],"modulatable":0,"supported":false},
+  {"key":"filter1.source_extra_gain","id":2070675965,"name":"Filter 1 Source Extra Gain","group":"Filter 1","min":0,"max":24,"default":0,"scale":"linear","skew":1,"interval":0,"decimals":1,"unit":"dB","flags":["automatable"],"modulatable":0,"supported":false},
+  {"key":"filter2.source_extra_gain","id":1226204094,"name":"Filter 2 Source Extra Gain","group":"Filter 2","min":0,"max":24,"default":0,"scale":"linear","skew":1,"interval":0,"decimals":1,"unit":"dB","flags":["automatable"],"modulatable":0,"supported":false}
 ]}

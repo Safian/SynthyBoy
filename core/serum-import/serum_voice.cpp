@@ -19,6 +19,7 @@ namespace serumimport
 namespace
 {
 double clampd (double v, double lo, double hi) { return std::max (lo, std::min (hi, v)); }
+constexpr double kDefaultTableGain = 1.1923;   // 10 ^ (1.53 / 20): the table the source plays when the file names none
 } // namespace
 
 // ---------------------------------------------------------------------------------------------------------------------------------------
@@ -434,6 +435,12 @@ void Importer::oscillator (int i)
             const int dn = get (B, "tableDisplayName");
             if (isText (dn)) { if (t.name.empty() && str (dn) != "Custom") t.name = str (dn); entry (ItemKind::ignored, Reason::exact, "content", bp + "/tableDisplayName", str (dn), "", "", "display_name"); consume (dn); }
             if (ok) attachTable (n, t, area, bp, emb >= 0);
+            else if (emb < 0 && ! isText (rel))
+            {
+                // no table in the file: the source plays its own default table, which is 1.53 dB louder than the saw of our engine (m-364)
+                const int li = indexOf (key ("level"));
+                if (li >= 0) store (key ("level"), static_cast<double> (R.values.plain[static_cast<size_t> (li)]) * kDefaultTableGain);
+            }
             // table bookkeeping that is derived from the data
             for (const char* meta : { "numFrames", "numChannels", "sampleRate", "interpolateAfterLoad", "storedPhasePos" })
             {
@@ -556,6 +563,8 @@ void Importer::oscillator (int i)
                 setByFile[static_cast<size_t> (indexOf (key ("sample.loop_xfade")))] = 1;
                 entry (ItemKind::approximated, cl ? Reason::clamped : Reason::tierNote, area, on + "/plainParams/kParamLoopCrossfade", valueText (lx), key ("sample.loop_xfade"), fmt (st), "loop_crossfade_percent_of_loop_to_ms");
             }
+            else if (! sampleLike)
+                entry (ItemKind::ignored, Reason::exact, area, on + "/plainParams/kParamLoopCrossfade", valueText (lx), "", "", "loop_crossfade_inactive_oscillator_type");   // only a sample loops
             else
                 entry (ItemKind::dropped, Reason::noEngineEquivalent, area, on + "/plainParams/kParamLoopCrossfade", valueText (lx), "", "", "loop_crossfade_without_sample");
             consume (lx);
@@ -956,6 +965,12 @@ void Importer::voiceFilter (int i)
         }
     }
     const std::string typeName = isText (tp) ? str (tp) : std::string ("MgL12");
+    if (typeName.size() == 8 && typeName.compare (0, 5, "Phase") == 0 && (typeName[7] == 'P' || typeName[7] == 'N'))
+    {
+        // Phase12 .. Phase48 P / N: 2, 4, 6, 8 all-pass sections, output input plus (P) or minus (N) the all-pass output (m-361)
+        store (area + ".phaser_stages", ((typeName[5] - '0') * 10 + (typeName[6] - '0')) / 6);   // 12, 24, 36, 48 dB per octave
+        store (area + ".phaser_negative", typeName[7] == 'N' ? 1 : 0);
+    }
     if ((typeName == "MgL12" || typeName == "DirtyMg") && get (pp, "kParamVar") < 0)
         store (area + ".var", 0.0);
     const int enabled = indexOf (area + ".on");
@@ -978,6 +993,7 @@ void Importer::voiceFilter (int i)
                 // Bound the intermediate value too, as the destination's normal trim setter does.
                 const double drivenTrim = makeup > 0.0 ? store (area + ".level", trim + makeup) : trim;
                 const double wetTrim = transfer != 0.0 ? store (area + ".level", drivenTrim + transfer) : drivenTrim;
+                store (area + ".source_extra_gain", std::max (0.0, trim + makeup + transfer - wetTrim));   // the part of the wanted gain beyond the end of the level knob
                 store (area + ".source_wet_trim", wetTrim - trim);
             }
         }
@@ -1169,13 +1185,24 @@ void Importer::envelope (int i)
         const int a = indexOf (keyOf ("env#.attack", n));
         if (n > 1 && a >= 0 && ! setByFile[static_cast<size_t> (a)]) store (keyOf ("env#.attack", n), 0.5);
     }
+    // BeatSync: the times of the file are beats of the host tempo (a decay of 4.274 lasts 2.137 s at 120 BPM)
+    const int beatSync = get (pp, "kParamBeatSync");
+    if (beatSync >= 0 && num (beatSync) >= 0.5)
+    {
+        store (keyOf ("env#.units", n), 1.0);
+        const std::pair<const char*, const char*> times[] = { { "kParamAttack", "env#.attack_beats" }, { "kParamHold", "env#.hold_beats" },
+                                                              { "kParamDecay", "env#.decay_beats" }, { "kParamRelease", "env#.release_beats" } };
+        for (const auto& t : times)
+            if (const int tn = get (pp, t.first); tn >= 0)
+                store (keyOf (t.second, n), num (tn));
+    }
     for (const Unmapped& u : um)
     {
         if (used[static_cast<size_t> (u.node)]) continue;
         const std::string p = name + "/plainParams/" + u.name;
         if (u.name == "kParamBeatSync")
         {
-            entry (ItemKind::approximated, Reason::tierNote, area, p, valueText (u.node), "", "", "env_beat_sync_kept_as_seconds");
+            entry (ItemKind::imported, Reason::exact, area, p, valueText (u.node), keyOf ("env#.units", n), "", "env_beat_sync_as_beat_units");
             consume (u.node);
             continue;
         }

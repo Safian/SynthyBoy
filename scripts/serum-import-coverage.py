@@ -82,6 +82,31 @@ def extract_active_gaps(report: dict) -> list[dict]:
     return gaps
 
 
+def missing_file_gaps(report: dict) -> list[dict]:
+    """The files the importer could not find (report `missing_files`): one gap per file, even when no entry names it."""
+    gaps = []
+    for name in report.get("missing_files", []):
+        if not isinstance(name, str) or not name:
+            continue
+        gaps.append({
+            "id": f"missing_asset: {name} [missing_file]",
+            "category": "missing_asset",
+            "kind": "dropped",
+            "reason": "missingFile",
+            "area": "",
+            "path": name,
+            "key": "",
+            "detail": "missing_file",
+            "count": 1,
+        })
+    return gaps
+
+
+def count_inactive(report: dict) -> int:
+    """Dropped or approximated entries the report marks inactive (a route into a disabled unit, a disabled oscillator): not a signal loss, counted apart."""
+    return sum(1 for e in report.get("entries", []) if e.get("impact") == "inactive" and e.get("kind") in ("dropped", "approximated"))
+
+
 def parse_failure_message(stdout: str, stderr: str, returncode: int) -> str:
     for line in (stdout + "\n" + stderr).splitlines():
         m = re.search(r'status=FAILED\s+error="([^"]*)"', line)
@@ -167,12 +192,15 @@ def build_coverage(preset_root: Path, out_dir: Path, preset_files: list[Path]) -
         if report_path.exists():
             report = json.loads(report_path.read_text(encoding="utf-8"))
             gaps = extract_active_gaps(report)
+            seen_ids = {g["id"] for g in gaps}
+            gaps.extend(g for g in missing_file_gaps(report) if g["id"] not in seen_ids)
             records.append({
                 "preset": rel_path.as_posix(),
                 "category": category_folder,
                 "status": "ok",
                 "error": "",
                 "gap_count": len(gaps),
+                "inactive_entries": count_inactive(report),
                 "gaps": gaps,
             })
         elif fail_path.exists():
@@ -220,6 +248,7 @@ def build_coverage(preset_root: Path, out_dir: Path, preset_files: list[Path]) -
         "ok_presets": ok_count,
         "failed_presets": failed_count,
         "no_gap_presets": no_gap_count,
+        "inactive_entries": sum(r.get("inactive_entries", 0) for r in records),
         "gaps": aggregate_gaps(records),
         "categories": categories,
         "presets": records,
@@ -235,6 +264,7 @@ def render_markdown(cov: dict) -> str:
         f"- Failed: {cov['failed_presets']}",
         f"- Presets with no active signal-path gap: {cov['no_gap_presets']}",
         f"- Distinct active signal-path gaps: {len(cov['gaps'])}",
+        f"- Entries marked inactive (not counted as gaps): {cov['inactive_entries']}",
         "",
         "## Library-wide Gaps (sorted by preset count)",
         "",

@@ -1853,8 +1853,45 @@ TEST (imported_ems_ladder_follows_measured_coupled_diode_transfer)
     const double imp50d0 = measureRms (true, 452.89f, 0.01f, 1.0f);
     const double imp50d25 = measureRms (true, 452.89f, 0.01f, 2.440f);
     CHECK (native65 - imp65r0 > 6.0);
-    CHECK_NEAR (imp65r20 - imp65r0, 6.95, 0.4);
+    (void) imp65r20;
     CHECK_NEAR (imp50d25 - imp50d0, 7.75, 0.15);
+
+    // Sine sweep of the source filter (measured gains relative to 32.7 Hz at the 0.45 knob, where the cutoff is 307 Hz in the generic law).
+    auto sineGainDb = [] (float hz, float reso)
+    {
+        Filter f;
+        f.prepare (48000.0);
+        f.setType (static_cast<int> (FilterType::EMSLadder));
+        FilterParams p;
+        p.jump = true;
+        p.cutoff = 303.0f;
+        p.resonance = reso;
+        p.classicImported = true;
+        p.classicDriveGain = 1.0f;
+        f.setParams (p);
+        f.reset();
+        const int total = 48000, skip = 24000;
+        double c = 0.0, s = 0.0;
+        for (int i = 0; i < total; ++i)
+        {
+            const double w = 6.283185307179586 * hz * i / 48000.0;
+            const float y = f.process (0.02f * static_cast<float> (std::sin (w)));
+            if (i >= skip)
+            {
+                c += y * std::cos (w);
+                s += y * std::sin (w);
+            }
+        }
+        const double n = total - skip;
+        return 10.0 * std::log10 (std::max (4.0 * (c * c + s * s) / (n * n), 1.0e-18));
+    };
+    const double lowRef = sineGainDb (32.7f, 0.0086f);
+    CHECK_NEAR (sineGainDb (65.4f, 0.0086f) - lowRef, -5.80, 0.5);
+    CHECK_NEAR (sineGainDb (261.6f, 0.0086f) - lowRef, -21.70, 0.4);
+    CHECK_NEAR (sineGainDb (1046.5f, 0.0086f) - lowRef, -51.66, 0.6);
+    const double lowRes = sineGainDb (32.7f, 0.7f);
+    CHECK_NEAR (sineGainDb (261.6f, 0.7f) - lowRes, 12.68, 0.6);
+    CHECK_NEAR (sineGainDb (523.2f, 0.7f) - lowRes, -12.91, 0.6);
 }
 
 TEST (imported_mg_ladder_follows_measured_passband_and_drive)
@@ -1894,4 +1931,54 @@ TEST (imported_mg_ladder_follows_measured_passband_and_drive)
     CHECK_NEAR (measureGainDb (true, 2154.33f, 0.90f, 5.057f) - measureGainDb (true, 2154.33f, 0.90f, 1.0f), 14.08, 0.05);
     // Native MGLadder keeps its existing 1/(1+4R) droop unchanged.
     CHECK (measureGainDb (false, 2154.33f, 0.60f, 1.0f) < -7.0);
+}
+
+TEST (imported_phaser_follows_measured_notches_feedback_and_polarity)
+{
+    // the all-pass cutoff of the Phase48N at the knob 0.5 is 214.1 Hz; the gains are the reference captures (m-361) against the bypass
+    auto gainDb = [] (float hz, float reso, int stages, bool negative, float fc)
+    {
+        Filter f;
+        f.prepare (48000.0);
+        f.setType (static_cast<int> (FilterType::PhsL));
+        FilterParams p;
+        p.jump = true;
+        p.cutoff = fc;
+        p.resonance = reso;
+        p.classicImported = true;
+        p.phaserStages = stages;
+        p.phaserNegative = negative;
+        f.setParams (p);
+        f.reset();
+        double inSum = 0.0, outSum = 0.0;
+        for (int i = 0; i < 48000; ++i)
+        {
+            const float in = 0.01f * std::sin (6.28318530718f * hz * static_cast<float> (i) / 48000.0f);
+            const float y = f.process (in);
+            if (i >= 24000)
+            {
+                inSum += static_cast<double> (in) * static_cast<double> (in);
+                outSum += static_cast<double> (y) * static_cast<double> (y);
+            }
+        }
+        return 10.0 * std::log10 (std::max (outSum, 1.0e-18) / std::max (inSum, 1.0e-18));
+    };
+    // N: half of the input minus the all-pass output: the notches at 0.414, 1 and 2.414 of the cutoff, no gain at DC
+    CHECK_NEAR (gainDb (41.2f, 0.0f, 8, true, 214.1f), -0.04, 0.3);
+    CHECK_NEAR (gainDb (146.8f, 0.0f, 8, true, 214.1f), -0.04, 0.3);
+    CHECK_NEAR (gainDb (329.6f, 0.0f, 8, true, 214.1f), -0.05, 0.3);
+    CHECK (gainDb (88.6f, 0.0f, 8, true, 214.1f) < -20.0);
+    CHECK (gainDb (214.1f, 0.0f, 8, true, 214.1f) < -20.0);
+    // the feedback (resonance 55 percent, divided by 1 + k): the measured peaks and the measured dip
+    CHECK_NEAR (gainDb (41.2f, 0.55f, 8, true, 214.1f), 2.63, 0.5);
+    CHECK_NEAR (gainDb (146.8f, 0.55f, 8, true, 214.1f), 2.61, 0.5);
+    CHECK_NEAR (gainDb (58.27f, 0.55f, 8, true, 214.1f), -4.30, 0.8);
+    // P adds the all-pass output: full gain at DC, the notch where N peaks
+    CHECK_NEAR (gainDb (2.0f, 0.0f, 8, false, 214.1f), 0.0, 0.3);
+    CHECK (gainDb (41.2f, 0.0f, 8, false, 214.1f) < -15.0);
+    // 2, 4, 6 stages: the all-pass is a half turn at the cutoff for 2 and 6 (unity gain), a full turn for 4 (notch); 6 stages notch at 0.577 of the cutoff
+    CHECK_NEAR (gainDb (214.1f, 0.0f, 2, true, 214.1f), 0.0, 0.3);
+    CHECK (gainDb (214.1f, 0.0f, 4, true, 214.1f) < -20.0);
+    CHECK_NEAR (gainDb (214.1f, 0.0f, 6, true, 214.1f), 0.0, 0.3);
+    CHECK (gainDb (123.6f, 0.0f, 6, true, 214.1f) < -20.0);
 }

@@ -31,7 +31,7 @@ struct NoiseIdx
 
 struct FilterIdx
 {
-    int on, model, style, cutoff, resonance, drive, sourceDrive, sourceGainLaw, sourceWetTrim, blend, mix, keytrack, var, pan, level, env1, destination, combOffset, formantX, formantY, formantRes, formantSpread, formantTranspose, cleanMode, bus1Send, bus2Send;
+    int on, model, style, cutoff, resonance, drive, sourceDrive, sourceGainLaw, sourceWetTrim, blend, mix, keytrack, var, pan, level, env1, destination, combOffset, formantX, formantY, formantRes, formantSpread, formantTranspose, cleanMode, bus1Send, bus2Send, phaserStages, phaserNegative, sourceExtraGain;
 };
 
 struct EnvIdx
@@ -71,7 +71,7 @@ struct VoiceCtlIdx
 /** The key clip player: a note on plays the notes of one clip, transposed to the key. */
 struct ClipIdx
 {
-    int on, root, count;
+    int on, root, count, quantize, quantizePhase;
     int note[16], velocity[16];
 };
 

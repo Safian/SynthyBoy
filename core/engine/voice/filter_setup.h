@@ -104,6 +104,8 @@ inline void fillFilterSettings (FilterSettings& s, const FilterIdx& fi, GetL&& P
     s.fast = fast;
     s.model = static_cast<int> (P (fi.model) + 0.5f);
     s.style = static_cast<int> (P (fi.style) + 0.5f);
+    s.phaserStages = fi.phaserStages >= 0 ? static_cast<int> (P (fi.phaserStages) + 0.5f) : 0;
+    s.phaserNegative = fi.phaserNegative >= 0 && P (fi.phaserNegative) >= 0.5f;
     // The imported Key switch is on from 50 percent: the cutoff then follows the note one octave per octave from the origin key kClassicKeyTrackOriginKey (measured).
     const bool importedKeyTrack = fi.sourceDrive >= 0 && P (fi.sourceDrive) >= 0.0f;
     const float ktArg = importedKeyTrack ? (P (fi.keytrack) >= 50.0f ? static_cast<float> (keyNum) - kClassicKeyTrackOriginKey : 0.0f)

@@ -2025,6 +2025,8 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
                 const double newLevel = classicFilterGainDb (gainLaw, cutoff, P (fi.resonance));
                 levelDb += static_cast<float> (newLevel - oldLevel);
             }
+            if (fi.sourceExtraGain >= 0)
+                levelDb += pBase[fi.sourceExtraGain];   // the imported filter gain beyond the +12 dB end of the level knob
             uint32_t levelBits;
             std::memcpy (&levelBits, &levelDb, sizeof levelBits);
             if (g.referenceControl)
