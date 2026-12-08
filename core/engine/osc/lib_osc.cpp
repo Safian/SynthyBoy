@@ -1049,8 +1049,8 @@ void LibOsc::beginType (int type) noexcept
         // imported mode: the source picks the velocity layer by round (v * 127 / 128) (the layer boundary velocity above 64 still plays the lower layer) and the gain reads the velocity itself
         noteVelocity127 = std::clamp (static_cast<int> (tick.law == 1 ? std::lround (lp.velocity * 127.0f * (127.0f / 128.0f)) : static_cast<long> (lp.velocity * 127.0f + 0.5f)), 1, 127);
         noteVelocity01 = tick.law == 1 ? lp.velocity : -1.0f;
-        // the source picks the zone by the key after the oscillator octave and transposition (an octave of +1 at key 48 plays the zone of key 60)
-        zoneKey_ = tick.law == 1 ? std::clamp (lp.key + static_cast<int> (std::lround (lp.transposeTune)), 0, 127) : lp.key;
+        // the source picks the zone by the played key plus static transposition (without continuous fine/LFO pitch modulation)
+        zoneKey_ = tick.law == 1 ? std::clamp (lp.key + static_cast<int> (std::lround (lp.zoneTranspose)), 0, 127) : lp.key;
         const int key = tick.law == 1
             ? std::clamp (zoneKey_ - static_cast<int> (std::lround (v[lk_mTimbre] * 0.01f)), 0, 127)
             : multisample::Instrument::timbreKey (zoneKey_, std::clamp (v[lk_mTimbre] * 0.01f, -1.0f, 1.0f));

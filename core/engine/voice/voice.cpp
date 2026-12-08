@@ -1853,6 +1853,7 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
             lp.noteSemis = noteSemis;
             lp.noteRaw = static_cast<float> (keyNum);
             lp.transposeTune = op.transpose + op.tune001;
+            lp.zoneTranspose = g.base[oi.transpose];
             lp.pitchTrack = op.track;
             lp.bendTrack = op.bendTrack;
             lp.velocity = vel;
