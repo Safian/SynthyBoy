@@ -31,24 +31,11 @@ double clampd (double v, double lo, double hi) { return std::max (lo, std::min (
 constexpr double kSerumEqFreq1 = 209.6, kSerumEqFreq2 = 2040.7, kSerumEqReso = 60.0; // the Serum 2.1.5 defaults of the equalizer bands (measured: tools/ref-compare/eqdef.py)
 constexpr double kSerumLimitRatio = 1.0e5; // a Serum compressor RATIO from here on is the LIMIT detent (the file stores 1,000,000)
 
-// IR GAIN of our convolver (dB) that gives the level of the source convolution for the stored IpTrim knob: the knob spans -34 .. +6 dB linearly at 1 dB per dB
-// (+0.40 dB over nominal for the peak-normalised IR); earlier knots compressed above -8 dB only because the test preset clipped the +-4.0 host output rail (m-344).
+// IR GAIN of our convolver (dB) for the stored IpTrim knob: the knob spans -34 .. +6 dB linearly at 1 dB per dB and is the peak of the played impulse (the impulse is peak normalised after its resampling, so the
+// level follows from the knob alone, for every library file: m-387); earlier knots compressed above -8 dB only because the test preset clipped the +-4.0 host output rail (m-344).
 double convolveIrGainDb (double ipTrim)
 {
-    return std::clamp (ipTrim, -34.0, 6.0) + 0.40;
-}
-
-// The level of the source convolution differs from the peak normalised law by a constant per impulse file (m-382: Wet 100 percent, IpTrim -12, the lead voice, level of ours minus source
-// -0.10 / +0.12 / -1.44 / +0.38 / +0.38 dB for the five library files below; no peak, RMS or energy statistic of the files explains it): the correction in dB, by the file name; any other impulse keeps the plain law.
-double convolveIrOffsetDb (const std::string& file)
-{
-    static const struct { const char* name; double db; } kFiles[] = { { "Woody.flac", -0.10 }, { "Crisp.flac", 0.12 }, { "L90 Hall - DeepBlue.flac", 1.44 }, { "Maze.flac", -0.38 }, { "L90 Plate - Big Drums.flac", -0.38 } };
-    const size_t slash = file.find_last_of ('/');
-    const std::string base = slash == std::string::npos ? file : file.substr (slash + 1);
-    for (const auto& f : kFiles)
-        if (base == f.name)
-            return f.db;
-    return 0.0;
+    return std::clamp (ipTrim, -34.0, 6.0);
 }
 
 // Hall decay (ms) of our module for the Hall Delay knob (0 .. 100 %): the decay at which the envelope of the imported tail is closest to the source tail of
@@ -820,8 +807,7 @@ void Importer::fxEntry (int rack, int index, int node, const std::string& path)
     {
         put ("convolve.law", 1, nullptr);
         const int trimNumber = find ("kParamIpTrim");
-        const int relNode = get (fxMap, "relativePathToIR");
-        put ("convolve.ir_gain", convolveIrGainDb (trimNumber >= 0 && isNumber (trimNumber) ? num (trimNumber) : -18.0) + (relNode >= 0 && isText (relNode) ? convolveIrOffsetDb (str (relNode)) : 0.0), nullptr);
+        put ("convolve.ir_gain", convolveIrGainDb (trimNumber >= 0 && isNumber (trimNumber) ? num (trimNumber) : -18.0), nullptr);
     }
     // The three-band detector smooths stereo power. The threshold span and attenuation
     // are measured with the other bands disabled. The band ratio scales the global strength linearly.

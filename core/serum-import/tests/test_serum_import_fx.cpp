@@ -157,10 +157,10 @@ TEST (serum_fx_lead_cal_delay_and_convolve_have_no_dropped_fx_fields)
     CHECK_NEAR (slotPlain (r, 0, "delay.division2"), 5.0, 1e-4);
     CHECK_EQ (value (r, "convolve.on"), 1.0f);
     CHECK_EQ (value (r, "convolve.law"), 1.0f);
-    CHECK_NEAR (value (r, "convolve.ir_gain"), -13.97, 0.05);
+    CHECK_NEAR (value (r, "convolve.ir_gain"), -14.37, 0.05);
 }
 
-// Convolution: IpTrim follows 1 dB/dB linearly across [-34, +6] dB (+0.40 dB peak-norm offset; m-344, correcting the clipped Woody table in m-299)
+// Convolution: IpTrim follows 1 dB/dB linearly across [-34, +6] dB (the peak of the played impulse is the knob, m-387; m-344 corrected the clipped Woody table of m-299)
 // and the source Wet law E = sin^2(pi w / 200), D = 1 - E^2 evaluated by the module after modulation (the Wet knob 19.12 stays convolve.mix 19.12 with convolve.classic_mix 1).
 TEST (serum_fx_convolve_ir_gain_follows_the_measured_knob_and_wet_uses_the_source_law)
 {
@@ -168,7 +168,7 @@ TEST (serum_fx_convolve_ir_gain_follows_the_measured_knob_and_wet_uses_the_sourc
     std::vector<float> ir (4410, 0.0f);
     ir[0] = 1.0f;
     res.files["Impulses/Hall.wav"] = wavFloat (ir);
-    const struct { double trim, ourGain; } knots[] = { { -40.0, -33.60 }, { -26.0, -25.60 }, { -13.33, -12.93 }, { -8.0, -7.60 }, { 0.0, 0.40 }, { 6.0, 6.40 }, { 10.0, 6.40 } };
+    const struct { double trim, ourGain; } knots[] = { { -40.0, -34.0 }, { -26.0, -26.0 }, { -13.33, -13.33 }, { -8.0, -8.0 }, { 0.0, 0.0 }, { 6.0, 6.0 }, { 10.0, 6.0 } };
     for (const auto& k : knots)
     {
         const auto conv = map ({
@@ -512,8 +512,9 @@ TEST (serum_fx_report_marks_a_route_to_a_disabled_fx_unit_as_inactive)
     for (const auto impact : otherUnit) CHECK (impact != SerumLossImpact::inactive);
 }
 
-// Convolution level by impulse file (m-382): the library file L90 Hall - DeepBlue is 1.44 dB louder in the source than the peak normalised law, Woody 0.10 dB quieter, an unknown file follows the plain law.
-TEST (serum_fx_convolve_ir_gain_carries_the_measured_level_offset_of_the_library_file)
+// Convolution level by impulse file (m-387): the source normalises the played impulse to its peak, so the IR GAIN of the import is the IpTrim knob for every library file (the per-file offsets of m-382 were the
+// interpolation and the peak of the resampled impulse, not a property of the files).
+TEST (serum_fx_convolve_ir_gain_does_not_depend_on_the_library_file)
 {
     MemResolver res;
     std::vector<float> ir (4410, 0.0f);
@@ -521,13 +522,13 @@ TEST (serum_fx_convolve_ir_gain_carries_the_measured_level_offset_of_the_library
     res.files["Impulses/L90 Hall - DeepBlue.flac"] = wavFloat (ir);
     res.files["Impulses/Woody.flac"] = wavFloat (ir);
     res.files["Impulses/Other.flac"] = wavFloat (ir);
-    const struct { const char* file; double offset; } cases[] = { { "L90 Hall - DeepBlue.flac", 1.44 }, { "Woody.flac", -0.10 }, { "Other.flac", 0.0 } };
-    for (const auto& c : cases)
+    const char* const cases[] = { "L90 Hall - DeepBlue.flac", "Woody.flac", "Other.flac" };
+    for (const auto c : cases)
     {
         const auto conv = map ({
             { "type", num (9.0) },
             { "FXConv", map ({
-                { "relativePathToIR", text (c.file) }, { "numChannels", num (1) }, { "numFrames", num (4410) },
+                { "relativePathToIR", text (c) }, { "numChannels", num (1) }, { "numFrames", num (4410) },
                 { "plainParams", map ({ { "kParamEnable", num (1.0) }, { "kParamIpTrim", num (-14.37) }, { "kParamWet", num (8.92) } }) }
             }) }
         });
@@ -535,6 +536,6 @@ TEST (serum_fx_convolve_ir_gain_carries_the_measured_level_offset_of_the_library
         p.set ("FXRack0", map ({ { "FX", arr ({ conv }) } }));
         const auto r = run (p.file ("ConvOffset"), &res);
         CHECK_EQ (r.status, ImportStatus::ok);
-        CHECK_NEAR (value (r, "convolve.ir_gain"), -14.37 + 0.40 + c.offset, 0.02);
+        CHECK_NEAR (value (r, "convolve.ir_gain"), -14.37, 0.02);
     }
 }

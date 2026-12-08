@@ -78,13 +78,29 @@ inline float dotProduct (const float* a, const float* b, int count) noexcept
     return acc;
 }
 
-/** 8-tap windowed-sinc resampler for high quality IR rate conversion and time stretching. `delay` shifts the result later by that many output samples. */
-void resampleSignal (const float* in, int inFrames, float* out, int outFrames, double ratio, double delay = 0.0)
+/** Linear interpolation resampler of the source law (measured: the impulse extracted from the source convolution equals this resampling of the library file, not a windowed sinc one, to 0.05 dB over 25
+    files and every Size): output sample i takes the input at (i - delay) * ratio, `delay` shifts the result later by that many output samples, outside the input the impulse is zero. */
+void resampleLinear (const float* in, int inFrames, float* out, int outFrames, double ratio, double delay)
+{
+    if (in == nullptr || out == nullptr || inFrames <= 0 || outFrames <= 0)
+        return;
+    const auto at = [&] (int k) { return (k >= 0 && k < inFrames) ? static_cast<double> (in[k]) : 0.0; };
+    for (int i = 0; i < outFrames; ++i)
+    {
+        const double p = (static_cast<double> (i) - delay) * ratio;
+        const int k = static_cast<int> (std::floor (p));
+        const double f = p - static_cast<double> (k);
+        out[i] = static_cast<float> (at (k) * (1.0 - f) + at (k + 1) * f);
+    }
+}
+
+/** 8-tap windowed-sinc resampler for high quality IR rate conversion and time stretching. */
+void resampleSignal (const float* in, int inFrames, float* out, int outFrames, double ratio)
 {
     if (in == nullptr || out == nullptr || inFrames <= 0 || outFrames <= 0)
         return;
 
-    if (std::abs (ratio - 1.0) < 1.0e-9 && inFrames == outFrames && delay == 0.0)
+    if (std::abs (ratio - 1.0) < 1.0e-9 && inFrames == outFrames)
     {
         std::copy (in, in + inFrames, out);
         return;
@@ -95,7 +111,7 @@ void resampleSignal (const float* in, int inFrames, float* out, int outFrames, d
 
     for (int i = 0; i < outFrames; ++i)
     {
-        const double srcPos = (static_cast<double> (i) - delay) * ratio;
+        const double srcPos = static_cast<double> (i) * ratio;
         const int center = static_cast<int> (std::floor (srcPos));
         double val = 0.0;
         double weightSum = 0.0;
@@ -407,23 +423,14 @@ double dampGainDb (double knob) noexcept
 /** Steps 0 .. 6 of the impulse: the stretched, shaped, gain scaled impulse (what the partitions are cut from). */
 int Convolve::shapeIr (std::vector<float>& irL, std::vector<float>& irR) const
 {
-    // 0. The classic wavetable synth law: the impulse is normalised to the peak 1 over both channels (measured: the level of the wet signal is the level of the convolution with the peak
-    //    normalised impulse times IR GAIN, whatever the level of the file; the default IR GAIN of classic wavetable synth is -18 dB)
+    // 0. The classic wavetable synth law: the impulse is normalised to the peak 1 over both channels of the impulse as it is played (after the Size stretch, on the grid of the host rate; measured:
+    //    the peak of the impulse extracted from the source is IR GAIN for 25 library files and every Size, so the level of the wet signal is that of the convolution with the peak normalised
+    //    impulse times IR GAIN, whatever the file; the default IR GAIN of classic wavetable synth is -18 dB). The engine runs the effects oversampled: an impulse resampled to twice the rate has twice the
+    //    samples, so it is scaled by hostRate / sampleRate to keep the gain. The normalisation itself follows the resampling below.
     float normalise = 1.0f;
-    if (params.classicLaw)
-    {
-        float peak = 0.0f;
-        for (const float v : m_rawIr)
-            peak = std::max (peak, std::fabs (v));
-        if (peak > 1.0e-9f)
-            normalise = 1.0f / peak;
-        // classic wavetable synth convolves at the rate of the host; the engine at the oversampled rate: an impulse resampled to twice the rate has twice the samples, so it is scaled to keep the gain
-        if (params.hostRate > 0.0)
-            normalise *= static_cast<float> (params.hostRate / m_sampleRate);
-    }
 
     // 1. Resample raw IR to engine sample rate and stretch/contract by params.size
-    // the classic wavetable synth law: the impulse of the source starts one sample (of the host) later than the resampled file (measured on the noise response of the source convolution, m-387)
+    // the classic wavetable synth law: the impulse of the source starts one sample (of the host) later than the resampled file (measured on the noise response of the source convolution, m-386)
     const double irDelay = params.classicLaw ? (params.hostRate > 0.0 ? m_sampleRate / params.hostRate : 1.0) : 0.0;   // one sample of the host
     const float sizeParam = params.classicLaw ? std::clamp (params.size, 0.1f, 10.0f) : std::clamp (params.size, 0.25f, 4.0f);
     const double resampleRatio = (m_rawIrRate / m_sampleRate) / static_cast<double> (sizeParam);
@@ -436,7 +443,10 @@ int Convolve::shapeIr (std::vector<float>& irL, std::vector<float>& irR) const
 
     if (m_rawChannels == 1)
     {
-        resampleSignal (m_rawIr.data(), m_rawFrames, irL.data(), targetFrames, resampleRatio, irDelay);
+        if (params.classicLaw)
+            resampleLinear (m_rawIr.data(), m_rawFrames, irL.data(), targetFrames, resampleRatio, irDelay);
+        else
+            resampleSignal (m_rawIr.data(), m_rawFrames, irL.data(), targetFrames, resampleRatio);
         irR = irL;
     }
     else
@@ -449,8 +459,28 @@ int Convolve::shapeIr (std::vector<float>& irL, std::vector<float>& irR) const
             srcL[static_cast<size_t> (i)] = m_rawIr[static_cast<size_t> (i * 2)];
             srcR[static_cast<size_t> (i)] = m_rawIr[static_cast<size_t> (i * 2 + 1)];
         }
-        resampleSignal (srcL.data(), m_rawFrames, irL.data(), targetFrames, resampleRatio, irDelay);
-        resampleSignal (srcR.data(), m_rawFrames, irR.data(), targetFrames, resampleRatio, irDelay);
+        if (params.classicLaw)
+        {
+            resampleLinear (srcL.data(), m_rawFrames, irL.data(), targetFrames, resampleRatio, irDelay);
+            resampleLinear (srcR.data(), m_rawFrames, irR.data(), targetFrames, resampleRatio, irDelay);
+        }
+        else
+        {
+            resampleSignal (srcL.data(), m_rawFrames, irL.data(), targetFrames, resampleRatio);
+            resampleSignal (srcR.data(), m_rawFrames, irR.data(), targetFrames, resampleRatio);
+        }
+    }
+
+    if (params.classicLaw)
+    {
+        const int stride = params.hostRate > 0.0 ? std::max (1, static_cast<int> (std::lround (m_sampleRate / params.hostRate))) : 1;
+        float peak = 0.0f;
+        for (int i = 0; i < targetFrames; i += stride)
+            peak = std::max ({ peak, std::fabs (irL[static_cast<size_t> (i)]), std::fabs (irR[static_cast<size_t> (i)]) });
+        if (peak > 1.0e-9f)
+            normalise = 1.0f / peak;
+        if (params.hostRate > 0.0)
+            normalise *= static_cast<float> (params.hostRate / m_sampleRate);
     }
 
     // 2. Attack fade-in (the classic wavetable synth law: an amplitude ramp (t / attack) ^ 0.6, measured)

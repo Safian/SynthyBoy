@@ -8,12 +8,16 @@
        scripts/serum-ir-extract.py lags A.wav B.wav [--win-ms N] [--from-ms T] [--max-ms T] [--search S]
        scripts/serum-ir-extract.py scan A.wav B.wav [--from-ms T] [--to-ms T] [--span S]
        scripts/serum-ir-extract.py bands FILE...
+       scripts/serum-ir-extract.py env A.wav B.wav [--win-ms N] [--max-ms T]
+       scripts/serum-ir-extract.py stats DRY.wav WET.wav... [--len-ms N]
 
 extract: Wiener deconvolution of the whole capture (H = Y X* / (|X|^2 + eps mean|X|^2)); OUT.wav holds the impulse of left in -> left out and right in -> right out (2 channels);
          --cross: 4 channels L->L, R->L, L->R, R->R (needs a dry input that is not identical on both channels).
 compare: per channel normalised correlation of two impulses, the level ratio (dB) and the 1/3 octave magnitude difference (--bands), the first peaks of both.
 lags:    lag of B behind A per window (parabolic peak of the correlation), and the duration of B over A and the offset from the straight line through them (a time scale difference is a drift of the lag);
 scan:    best time scale of B against A (B(t s) matches A(t)) by correlation;
+stats:   peak and energy (dB) of the impulse extracted from every WET capture, nothing written;
+env:     rms level of the left channel of two impulses per window (dB), A/B and B-A;
 bands:   1/3 octave levels of files (WAV or FLAC), relative to 500 .. 2000 Hz.
 apply:   convolve INPUT.wav with the impulse of IR.wav (2 or 4 channels) and write OUT.wav (the length of the input).
 Exit 0 / 1."""
@@ -178,6 +182,34 @@ def cmd_lags(args):
     return 0
 
 
+def cmd_stats(args):
+    rate, dry = read(args.dry)
+    if dry.shape[1] == 1:
+        dry = np.repeat(dry, 2, 1)
+    for w in args.wets:
+        _, wet = read(w)
+        if wet.shape[1] == 1:
+            wet = np.repeat(wet, 2, 1)
+        h = extract(dry, wet, int(args.len_ms * 1e-3 * rate), 1e-3, False)
+        pk = [20 * np.log10(np.max(np.abs(h[:, c])) + 1e-30) for c in range(2)]
+        en = [10 * np.log10(np.sum(h[:, c] ** 2) + 1e-30) for c in range(2)]
+        print(f"{w.split(chr(47))[-1]}: extracted impulse peak L {pk[0]:+.2f} R {pk[1]:+.2f} dB, energy L {en[0]:+.2f} R {en[1]:+.2f} dB")
+    return 0
+
+
+def cmd_env(args):
+    ra, ia = read(args.a)
+    _, ib = read(args.b)
+    w = int(args.win_ms * 1e-3 * ra)
+    ca = []
+    for i0 in range(0, int(args.max_ms * 1e-3 * ra), w):
+        a = 10 * np.log10(np.mean(ia[i0:i0 + w, 0] ** 2) + 1e-30)
+        b = 10 * np.log10(np.mean(ib[i0:i0 + w, 0] ** 2) + 1e-30)
+        ca.append(f"{1000.0 * i0 / ra:.0f}ms:{a:+.1f}/{b:+.1f}({b - a:+.1f})")
+    print("rms dB of A/B (B-A) per window, left: " + " ".join(ca))
+    return 0
+
+
 def cmd_bands(files):
     import soundfile as sf
     for f in files:
@@ -212,6 +244,15 @@ def main():
     lg.add_argument("--from-ms", type=float, default=40.0)
     lg.add_argument("--max-ms", type=float, default=300.0)
     lg.add_argument("--search", type=int, default=300)
+    st = sub.add_parser("stats")
+    st.add_argument("dry")
+    st.add_argument("wets", nargs="+")
+    st.add_argument("--len-ms", type=float, default=3900.0)
+    ev = sub.add_parser("env")
+    ev.add_argument("a")
+    ev.add_argument("b")
+    ev.add_argument("--win-ms", type=float, default=100.0)
+    ev.add_argument("--max-ms", type=float, default=2000.0)
     bd = sub.add_parser("bands")
     bd.add_argument("files", nargs="+")
     c = sub.add_parser("compare")
@@ -236,6 +277,10 @@ def main():
         write(args.out, rate, h)
         print(f"wrote {args.out} ({len(h)} frames, {h.shape[1]} channels)")
         return 0
+    if args.cmd == "stats":
+        return cmd_stats(args)
+    if args.cmd == "env":
+        return cmd_env(args)
     if args.cmd == "bands":
         return cmd_bands(args.files)
     if args.cmd == "lags":
