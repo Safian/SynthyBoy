@@ -434,12 +434,22 @@ public:
         common.seed (noteSerial ^ profileShift);
         lanes.seed ((noteSerial * 31u + static_cast<uint32_t> (oscillator + 1)) ^ profileShift);
         const bool hasOpening = oscillator >= 0 && oscillator < 3;
+        static constexpr uint16_t kStandardU1[5] = { 3339, 1165, 338, 543, 51286 };
+        static constexpr uint16_t kStandardU2[5][2] = {
+            { 9145, 36653 }, { 7784, 10860 }, { 7750, 26260 }, { 8604, 39883 }, { 60374, 8673 },
+        };
+        const bool standardU1 = prngProfile == classicwt::PrngProfile::standard && count == 1
+                                && ((oscillator == 0 && noteSerial < 5) || (oscillator > 0 && noteSerial == 0));
+        const bool standardU2 = prngProfile == classicwt::PrngProfile::standard && count == 2
+                                && ((oscillator == 0 && noteSerial < 5) || (oscillator > 0 && noteSerial == 0));
         const auto* hyperCaptured = classicwt::hyperOpeningDraws (prngProfile, oscillator, noteSerial, count);
         const bool cold = prngProfile == classicwt::PrngProfile::standard && noteSerial == 0 && hasOpening;
         const auto* captured = (prngProfile == classicwt::PrngProfile::standard && hasOpening) ? classicwt::openingDraws (openingSequence, oscillator, noteSerial) : nullptr;
         for (int rank = 0; rank < count; ++rank)
         {
-            const float draw = hyperCaptured != nullptr ? hyperCaptured[rank] * (1.0f / 65536.0f)
+            const float draw = standardU1 ? static_cast<float> (kStandardU1[noteSerial]) * (1.0f / 65536.0f)
+                : standardU2 ? static_cast<float> (kStandardU2[noteSerial][rank]) * (1.0f / 65536.0f)
+                : hyperCaptured != nullptr ? hyperCaptured[rank] * (1.0f / 65536.0f)
                 : cold ? opening[oscillator][rank]
                 : captured != nullptr ? captured[rank] * (1.0f / 65536.0f)
                 : (rank == 0 ? common.uni() : lanes.uni());
