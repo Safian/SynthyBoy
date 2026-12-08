@@ -39,6 +39,7 @@ class TestSerumImportCoverage(unittest.TestCase):
             r1.write_text(json.dumps({
                 "format": "synthyboy-serum-import-report",
                 "version": 1,
+                "missing_files": ["Samples/Kick.wav"],
                 "entries": [
                     {
                         "kind": "dropped",
@@ -121,10 +122,15 @@ class TestSerumImportCoverage(unittest.TestCase):
             self.assertEqual(cov["ok_presets"], 2)
             self.assertEqual(cov["failed_presets"], 0)
             self.assertEqual(cov["no_gap_presets"], 1)
-            self.assertEqual(len(cov["gaps"]), 1)
-            self.assertEqual(cov["gaps"][0]["category"], "missing_asset")
-            self.assertEqual(cov["gaps"][0]["count"], 1)
-            self.assertEqual(cov["gaps"][0]["examples"], ["Bass/PatchOne.SerumPreset"])
+            # the convolution entry and the missing file of the report are two gaps of the same preset; the inactive and performance entries are none
+            self.assertEqual(len(cov["gaps"]), 2)
+            self.assertEqual({g["category"] for g in cov["gaps"]}, {"missing_asset"})
+            self.assertIn("missing_asset: Samples/Kick.wav [missing_file]", {g["id"] for g in cov["gaps"]})
+            for gap in cov["gaps"]:
+                self.assertEqual(gap["count"], 1)
+                self.assertEqual(gap["examples"], ["Bass/PatchOne.SerumPreset"])
+            self.assertEqual(cov["inactive_entries"], 1)
+            self.assertEqual(cov["presets"][0]["inactive_entries"], 1)
             self.assertEqual(cov["categories"]["Bass"]["no_gap_presets"], 0)
             self.assertEqual(cov["categories"]["Lead"]["no_gap_presets"], 1)
             self.assertTrue((out_dir / "coverage.md").exists())

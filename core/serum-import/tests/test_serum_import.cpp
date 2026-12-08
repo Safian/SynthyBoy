@@ -2386,7 +2386,7 @@ TEST (serum_report_marks_a_route_to_a_disabled_fx_unit_as_inactive)
     {
         Preset p;
         p.set ("FXRack0", map ({ { "FX", arr ({ fx ("FXHyperD", plain ({ { "kParamWet", 50.0 } }), 9), fx ("FXReverb", plain ({ { "kParamEnable", enable }, { "kParamWet", 40.0 } }), 6) }) } }));
-        p.set ("ModSlot0", map ({ { "source", nums ({ 50.0, 0.0 }) }, { "destModuleTypeString", text ("FXReverb") }, { "destModuleID", num (destId) },
+        p.set ("ModSlot0", map ({ { "source", nums ({ 41.0, 0.0 }) }, { "destModuleTypeString", text ("FXReverb") }, { "destModuleID", num (destId) },
                                  { "destModuleParamName", text ("kParamWet") }, { "plainParams", plain ({ { "kParamAmount", 60.0 } }) } }));
         std::vector<SerumLossImpact> out;
         for (const auto& e : run (p.file()).report.entries)
@@ -2399,12 +2399,10 @@ TEST (serum_report_marks_a_route_to_a_disabled_fx_unit_as_inactive)
     CHECK (! enabled.empty());
     for (const auto impact : enabled) CHECK (impact != SerumLossImpact::inactive);
     for (const auto impact : otherUnit) CHECK (impact != SerumLossImpact::inactive);
-    bool wired = ! disabled.empty();
-    for (const auto impact : disabled) wired = wired && impact == SerumLossImpact::inactive;
-    if (! wired)
-        std::printf ("[ PENDING ] serum_report_marks_a_route_to_a_disabled_fx_unit_as_inactive: serum_fx.cpp modSlots does not look up the FX unit key yet\n");
-    else
-        CHECK (wired);
+    // the source (LFO 2 Y) has no engine equivalent, so the route is a dropped entry whose impact says whether anything was lost: not when the unit is off
+    CHECK (! disabled.empty());
+    for (const auto impact : disabled) CHECK (impact == SerumLossImpact::inactive);
+    for (const auto impact : enabled) CHECK (impact == SerumLossImpact::signal);
 }
 
 // A Path LFO runs along its XY path with equal time per segment and outputs the X coordinate (unipolar); reference render of a diamond
