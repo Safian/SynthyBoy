@@ -44,6 +44,10 @@ The imported chorus sweep restarts with the first audio sample and is determinis
 
 The imported multiband compressor sets every band's lower (upward) ratio to `100 * kParamRatioBelow * kParamRatioBelow<band>` percent (the per-band value defaults to 1, so a preset without per-band values keeps the global law). On the bass 808 stage (global 0.318, bands 0.45 / 0 / 0.84) this brings the stage from 1.23 / 1.13 dB (spectrum / envelope) to 0.55 / 0.53 dB ([m-330](../measurements/README.md#m-330)). `kParamDeadband0..2` are not modelled (they equal the fitted lower knee offsets at the stored values); the lead compressor residual (makeup law, band split) is open.
 
+## Imported Ladder Mg FX filter level
+
+The source Ladder Mg FX filter gains 0 / 4.03 / 9.12 / 16.33 / 24.09 dB over drive 0 at Drive 0 / 12.28 / 30 / 60 / 100, independent of the cutoff (m-331). Our classic drive stage saturates and was 5.4 dB high at drive 0, so the importer writes `fxfilter.level` as the stored level plus a knot law of the drive (`ladderMgFxLevelDb`: -5.62 / -5.62 / -5.31 / -3.64 / +1.83 dB). Open: the spectrum at drive 60 and 100 (1.6 .. 4.6 dB) and at Freq 0.15 (3.2 dB), the Freq, velocity and macro routes of the bell filter are not part of the stage replay.
+
 ## Decisions
 
 - Keep structural choices excluded as fixed FX destinations: power, effect model/type, room/IR selection, rack/order, sync/division, band count, quality and latency switches. Chorus voices and Hyper unison remain excluded because they change discrete voice/lane counts.

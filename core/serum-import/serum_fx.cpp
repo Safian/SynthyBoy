@@ -58,6 +58,18 @@ double hallDecayMs (double delayKnob)
     return knots[count - 1][1];
 }
 
+// Output level (dB) that brings the imported Ladder Mg FX filter to the level of the source for the stored DRIVE knob (0 .. 100): the source gain over drive 0 is
+// 0 / 4.03 / 9.12 / 16.33 / 24.09 dB at drive 0 / 12.28 / 30 / 60 / 100 whatever the cutoff, ours saturates, measured on a clean saw (m-331).
+double ladderMgFxLevelDb (double driveKnob)
+{
+    static const double knots[][2] = { { 0.0, -5.62 }, { 12.28, -5.62 }, { 30.0, -5.31 }, { 60.0, -3.64 }, { 100.0, 1.83 } };
+    const double x = clampd (driveKnob, 0.0, 100.0);
+    for (int i = 1; i < 5; ++i)
+        if (x <= knots[i][0])
+            return knots[i - 1][1] + (knots[i][1] - knots[i - 1][1]) * (x - knots[i - 1][0]) / (knots[i][0] - knots[i - 1][0]);
+    return knots[4][1];
+}
+
 std::string modPrefix (int slot0)
 {
     char b[16];
@@ -749,7 +761,11 @@ void Importer::fxEntry (int rack, int index, int node, const std::string& path)
         }
         else wetGain = fxWetGainDb (type);
         if (type == kFxTypeFilter)
+        {
             put ("fxfilter.classic_mix", 1.0, nullptr);
+            if (levelRule != nullptr && isText (filterType) && str (filterType) == "LadderMg")
+                put ("fxfilter.level", convert (*levelRule, fileOrDefault ("kParamLevelOut", levelRule->serumDefault)) + ladderMgFxLevelDb (fileOrZero ("kParamDrive")), nullptr);
+        }
         double probeWet = 0.0, probeLevel = 0.0;
         const bool haveLaw = fxMixRemap (type, 0.5, 0.0, probeWet, probeLevel);
         const bool runtimeMix = type == kFxTypeChorus || tape || type == kFxTypeFilter || type == kFxTypeReverb || type == kFxTypeDelay || type == kFxTypeHyperDimension || type == kFxTypeFlanger;

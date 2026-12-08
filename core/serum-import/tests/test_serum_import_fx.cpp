@@ -344,3 +344,17 @@ TEST (serum_fx_multiband_comp_scales_the_global_ratio_below_by_the_band_value)
     CHECK_NEAR (slotPlain (r, 0, "compressor.high.lower_ratio"), 26.69, 0.1);
     CHECK (! hasReportItem (r, ItemKind::dropped, "kParamRatioBelow"));
 }
+
+// Bell Ladder Mg FX filter: the output level follows the measured drive gain law (level error +5.4 .. -1.5 dB -> within 0.4 dB on a clean saw, m-331).
+TEST (serum_fx_ladder_mg_filter_level_follows_the_measured_drive_gain)
+{
+    const auto levelFor = [] (double drive)
+    {
+        const auto r = run (wrapFxRack ({ fxModule ("FXFilter", 7.0, { { "kParamEnable", num (1.0) }, { "kParamType", text ("LadderMg") }, { "kParamFreq", num (0.52) },
+                                                                      { "kParamDrive", num (drive) }, { "kParamWet", num (100.0) } }) }));
+        return slotPlain (r, 0, "fxfilter.level");
+    };
+    CHECK_NEAR (levelFor (0.0), -5.62 + 0.0, 0.4);
+    CHECK_NEAR (levelFor (30.0), -5.31, 0.4);
+    CHECK_NEAR (levelFor (100.0), 1.83, 0.4);
+}
