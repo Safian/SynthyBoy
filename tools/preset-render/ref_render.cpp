@@ -106,6 +106,20 @@ int main (int argc, char** argv)
     const Tier tier = tierName == "low" ? Tier::low : tierName == "medium" ? Tier::medium : Tier::high;
     Quality q = qualityForTier (tier);
     if (fxBudgetOverride >= 0) q.fxBudgetPct = fxBudgetOverride;
+    // measurement: SYNTHYBOY_REF_QUALITY="economy=0,max_unison=8,oversampling=2,max_voices=16" replaces single fields of the tier (which setting of a tier changes a level)
+    if (const char* env = std::getenv ("SYNTHYBOY_REF_QUALITY"))
+        for (const auto& kv : split (env, ','))
+        {
+            const auto p = split (kv, '=');
+            if (p.size() != 2) continue;
+            const int v = std::atoi (p[1].c_str());
+            if (p[0] == "economy") q.economy = v;
+            else if (p[0] == "max_unison") q.maxUnison = v;
+            else if (p[0] == "oversampling") q.oversampling = v;
+            else if (p[0] == "max_voices") q.maxVoices = v;
+            else if (p[0] == "spectral_start") q.spectralStart = v;
+            else if (p[0] == "spectral_start_cache") q.spectralStartCache = v;
+        }
     std::unique_ptr<UserContentStore> store;   // the tables, samples and instruments the importer stored below <DIR>/content
     if (! contentDir.empty() && std::filesystem::is_directory (contentDir)) store = std::make_unique<UserContentStore> (contentDir);
 

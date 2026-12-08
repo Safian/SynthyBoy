@@ -27,7 +27,7 @@ def main() -> int:
     ap.add_argument("run_dir", type=Path)
     ap.add_argument("out_dir", type=Path)
     ap.add_argument("--ids", default="")
-    ap.add_argument("--tier", default="high", choices=["high", "low"])
+    ap.add_argument("--tier", default="high", choices=["high", "medium", "low"])
     ap.add_argument("--importer", default=str(REPO / "build-dev/tools/serum-import/synthyboy_serum_import"))
     ap.add_argument("--native", default=str(REPO / "build-dev/tools/preset-render/synthyboy_ref_render"))
     ap.add_argument("--serum-root", default=DEFAULT_SERUM_ROOT)
