@@ -14,9 +14,12 @@ namespace synthyboy::synth
 
 /** Stereo-independent multi-voice chorus and wide Dimension delay stage used for classic Hyper/Dimension imports.
     Unlike native HyperDimension (which sums input to mono and pans voices across channels), each
-    Hyper channel processes through its own DelayLine with small opposite-phase LFO excursions so
-    stereo separation and panning are preserved without L/R crosstalk, and the Dimension stage
-    sums mono post-Hyper signal into two wide opposite-polarity delay taps (`L = -R`). */
+    Hyper channel processes through its own DelayLine so a hard-panned input stays on its side, and
+    the Dimension stage sums mono post-Hyper signal into two wide opposite-polarity delay taps (`L = -R`).
+    The Hyper voices are the measured source law (m-296): a voice delay is `20.4 ms * detune * triangle(phase)` (0 .. 20.4 ms at detune 100 %),
+    the triangle runs at `rate` Hz (the importer gives `x^2` Hz for the knob `x` of 0 .. 1), voice `v` starts at phase `0.125 + 0.086 v`
+    and the R channel runs 4.3 % faster than L and is offset from L by a per-voice phase (the stereo spread); the wet signal is
+    `0.58 * input + 0.93 * sum of the voices` (voices high-passed at 60 Hz), crossfaded with `sin^2 / cos^2`. */
 class ClassicHyper
 {
 public:
@@ -44,10 +47,26 @@ public:
         primed = false;
     }
 
+    // Triangle phases (1 = one period) of the voices at a note start.
+    static constexpr float kStartPhase = 0.125f;
+    static constexpr float kVoicePhaseStep = 0.086f;
+    static constexpr float kStereoPhase = 0.03f;           // half the L/R phase offset of voice 0; voice v adds kStereoPhaseStep * v
+    static constexpr float kStereoPhaseStep = 0.03f;
+    static constexpr float kRightRateRatio = 1.043f;
+    static constexpr float kDelayPerDetuneMs = 20.4f;
+    static constexpr float kDryTap = 0.58f;
+    static constexpr float kVoiceGain = 0.93f;
+    static constexpr float kVoiceHighPassHz = 60.0f;
+
     void retrigger() noexcept
     {
         for (int v = 0; v < kMaxUnison; ++v)
-            phases[static_cast<size_t> (v)] = kTwoPif * static_cast<float> (v) / static_cast<float> (kMaxUnison);
+        {
+            const float base = kStartPhase + kVoicePhaseStep * static_cast<float> (v);
+            const float e = 0.5f * (kStereoPhase + kStereoPhaseStep * static_cast<float> (v));
+            phases[static_cast<size_t> (v)] = base + e;
+            phasesR[static_cast<size_t> (v)] = base - e;
+        }
     }
 
     void set (float mix01, int unisonCount, float detune01, float rateHz,
@@ -72,10 +91,6 @@ public:
         if (n <= 0)
             return;
 
-        static constexpr std::array<float, kMaxUnison> kRateSpreads = {
-            0.85f, 0.93f, 1.0f, 1.07f, 1.15f, 1.22f, 1.30f
-        };
-
         const float sr = static_cast<float> (sampleRate);
         const float invFs = 1.0f / sr;
         const float stepDen = static_cast<float> (std::max (period > 0 ? n : 1, 1));
@@ -84,20 +99,17 @@ public:
         const bool hypActive = mixCur > 0.0f || mixTarget > 0.0f;
         const bool dimActive = dimMixCur > 0.0f || dimMixTarget > 0.0f;
 
-        // Voice normalization, excursions, and 175 Hz wet HPF fitted against Serum 2 FXHyperD.
-        const float voiceNorm = unison == 0 ? 0.0f
-                              : (unison == 2 ? 1.12f : 2.05f / std::sqrt (static_cast<float> (unison)));
-        const float baseMs = 0.0005f + 0.0075f * detune;
-        const float spanMs = 0.0040f * detune;
-        const float excursion = 0.0012f * detune * sr;
+        const float ppSamples = 0.001f * kDelayPerDetuneMs * detune * sr;
+        const float incL = rate * invFs;
+        const float incR = rate * kRightRateRatio * invFs;
+        const float hpK = 1.41421356f;
+        const auto hpC = Svf::coefficients (std::tan (kPif * kVoiceHighPassHz * invFs), hpK);
+        auto tri = [] (float ph) { ph -= std::floor (ph); return 1.0f - std::fabs (2.0f * ph - 1.0f); };
 
         // Dimension wide pure-Side delay taps fitted against Serum 2 DimESize 0..64.5%:
         // tap1 (~16..93 ms) inverted on L, tap2 (~20.5..131 ms) inverted on R.
         const float dTap1 = std::max ((0.0155f + 0.1200f * dimSize) * sr, 1.0f);
         const float dTap2 = std::max ((0.0200f + 0.1720f * dimSize) * sr, 1.0f);
-        const float hpG = std::tan (kPif * 175.0f * invFs);
-        const float hpK = 1.41421356f;
-        const auto hpC = Svf::coefficients (hpG, hpK);
 
         for (int i = 0; i < n; ++i)
         {
@@ -109,40 +121,27 @@ public:
             float hypL = 0.0f;
             float hypR = 0.0f;
 
-            if (hypActive && unison > 0)
+            if (unison > 0)
             {
-                const float halfSpan = 0.5f * static_cast<float> (std::max (unison - 1, 1));
                 for (int v = 0; v < unison; ++v)
                 {
                     const size_t uv = static_cast<size_t> (v);
-                    const float normV = unison > 1 ? (static_cast<float> (v) - halfSpan) / halfSpan : 0.0f;
-                    const float s = std::sin (phases[uv]);
-                    const float center = (baseMs + 0.5f * spanMs * normV) * sr;
-                    const float dL = std::max (center + excursion * s + 0.00012f * normV * sr, 1.0f);
-                    const float dR = std::max (center - excursion * s - 0.00012f * normV * sr, 1.0f);
-
-                    hypL += line[0].readCubic (dL);
-                    hypR += line[1].readCubic (dR);
-
-                    phases[uv] += kTwoPif * rate * kRateSpreads[uv] * invFs;
-                    if (phases[uv] >= kTwoPif)
-                        phases[uv] -= kTwoPif;
+                    if (hypActive)
+                    {
+                        hypL += line[0].readCubic (std::max (ppSamples * tri (phases[uv]), 1.0f));
+                        hypR += line[1].readCubic (std::max (ppSamples * tri (phasesR[uv]), 1.0f));
+                    }
+                    phases[uv] += incL;
+                    phasesR[uv] += incR;
+                    if (phases[uv] >= 2.0f) phases[uv] -= 2.0f;
+                    if (phasesR[uv] >= 2.0f) phasesR[uv] -= 2.0f;
                 }
-                hypL *= voiceNorm;
-                hypR *= voiceNorm;
-                wetHp[0].step (hypL, hpC, hpK);
-                wetHp[1].step (hypR, hpC, hpK);
-                hypL = wetHp[0].hp;
-                hypR = wetHp[1].hp;
-            }
-            else if (unison > 0)
-            {
-                for (int v = 0; v < unison; ++v)
+                if (hypActive)
                 {
-                    const size_t uv = static_cast<size_t> (v);
-                    phases[uv] += kTwoPif * rate * kRateSpreads[uv] * invFs;
-                    if (phases[uv] >= kTwoPif)
-                        phases[uv] -= kTwoPif;
+                    wetHp[0].step (hypL, hpC, hpK);
+                    wetHp[1].step (hypR, hpC, hpK);
+                    hypL = kDryTap * inL + kVoiceGain * wetHp[0].hp;
+                    hypR = kDryTap * inR + kVoiceGain * wetHp[1].hp;
                 }
             }
 
@@ -181,6 +180,7 @@ private:
     DelayLine dimLine;
     Svf wetHp[2];
     std::array<float, kMaxUnison> phases {};
+    std::array<float, kMaxUnison> phasesR {};
     double sampleRate = 44100.0;
     float mixTarget = 0.0f;
     float mixCur = 0.0f;

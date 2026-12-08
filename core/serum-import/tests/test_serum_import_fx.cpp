@@ -233,6 +233,8 @@ TEST (serum_fx_hyper_dimension_classic_mode_and_level_law)
     CHECK_NEAR (slotPlain (r, 0, "hyperdim.dim_size"), 60.52, 0.05);
     CHECK_NEAR (slotPlain (r, 0, "hyperdim.dim_mix"), 0.74, 0.05);
     CHECK_NEAR (slotPlain (r, 0, "hyperdim.level"), 33.6 * std::log10 (0.6), 0.1);
+    // the Rate knob moves the voice delay triangle at knob^2 Hz (m-296: 0.0225 Hz at 15 %, 0.0987 Hz at 31 %, 0.37 Hz at 60 %)
+    CHECK_NEAR (slotPlain (r, 0, "hyperdim.rate"), 0.4435 * 0.4435, 0.002);
 }
 
 TEST (serum_fx_flanger_and_utility_classic_modes_and_width)

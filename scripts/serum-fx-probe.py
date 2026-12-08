@@ -814,6 +814,44 @@ def cmd_rescore(args):
         print(f"{preset.stem:24s} spec {m['spectrum_db']:6.3f} env {m['envelope_db']:6.3f} level {m['level_delta_db']:+7.3f} s/m {m['stereo']['side_mid_delta_db']:+7.3f}")
 
 
+def cmd_stereo_stats(args):
+    """Per WAV: L, R, mid and side level (dBFS), side-mid ratio and L/R correlation over a time window, optionally side-mid per octave band."""
+    edges = [(50, 100), (100, 200), (200, 400), (400, 800), (800, 1600), (1600, 3200), (3200, 6400), (6400, 12800)]
+    for p in args.wavs:
+        rate, d = _read_wav_float(p)
+        seg = d[int(args.start * rate) : int(args.end * rate)] if args.end > 0 else d[int(args.start * rate):]
+        db = lambda x: 20 * np.log10(max(float(np.sqrt(np.mean(x ** 2))), 1e-12))
+        m, s = 0.5 * (seg[:, 0] + seg[:, 1]), 0.5 * (seg[:, 0] - seg[:, 1])
+        corr = float(np.corrcoef(seg[:, 0], seg[:, 1])[0, 1]) if db(seg[:, 0]) > -100 and db(seg[:, 1]) > -100 else 0.0
+        line = f"{p.stem:18s} L {db(seg[:, 0]):+7.2f} R {db(seg[:, 1]):+7.2f} M {db(m):+7.2f} S {db(s):+7.2f} S/M {db(s) - db(m):+7.2f} corr {corr:+.3f}"
+        if args.bands:
+            f = np.fft.rfftfreq(len(seg), 1.0 / rate)
+            pm, ps = np.abs(np.fft.rfft(m)) ** 2, np.abs(np.fft.rfft(s)) ** 2
+            line += " | " + " ".join(f"{10 * np.log10(max(ps[(f >= lo) & (f < hi)].sum(), 1e-20) / max(pm[(f >= lo) & (f < hi)].sum(), 1e-20)):+6.1f}" for lo, hi in edges)
+        print(line)
+
+
+def cmd_score_set(args):
+    """Score every replay WAV of REPDIR against the reference WAV of the same name in REFDIR: spectrum, envelope, level and side-mid error, then the mean of the absolute values."""
+    parity = load_parity_module()
+    rows = []
+    for rep in sorted(args.repdir.glob(args.glob)):
+        ref = args.refdir / rep.name
+        if not ref.is_file():
+            continue
+        rate, a = _read_wav_float(ref)
+        _, b = _read_wav_float(rep)
+        lo = int(args.start * rate)
+        n = min(len(a), len(b))
+        m = parity.metrics(a[lo:n], b[lo:n], rate)
+        rows.append((rep.stem, m["spectrum_db"], m["envelope_db"], m["level_delta_db"], m["stereo"]["side_mid_delta_db"]))
+        if not args.quiet:
+            print(f"{rep.stem:20s} spec {rows[-1][1]:6.2f} env {rows[-1][2]:6.2f} level {rows[-1][3]:+7.2f} s/m {rows[-1][4]:+7.2f}")
+    if rows:
+        mean = lambda i: sum(abs(r[i]) for r in rows) / len(rows)
+        print(f"mean of {len(rows)}: spec {mean(1):6.2f} env {mean(2):6.2f} |level| {mean(3):6.2f} |s/m| {mean(4):6.2f}")
+
+
 def cmd_replay_slots(args):
     """Replay item3-<case>/ref/prefx.wav through an imported slot and score it against DIR/ref/<name>.wav (SPEC = name:case:slot)."""
     parity = load_parity_module()
@@ -980,6 +1018,21 @@ def main():
     p_rp.add_argument("--replay", type=Path, default=Path("build-dev/tools/preset-render/synthyboy_fx_replay"))
     p_rp.add_argument("--bpm", type=float, default=120.0)
     p_rp.set_defaults(func=cmd_replay_slots)
+
+    p_ss = sub.add_parser("stereo-stats", help="Print L, R, mid, side level, side-mid ratio and L/R correlation of WAVs over a time window")
+    p_ss.add_argument("wavs", nargs="+", type=Path)
+    p_ss.add_argument("--start", type=float, default=0.3)
+    p_ss.add_argument("--end", type=float, default=1.2)
+    p_ss.add_argument("--bands", action="store_true", help="append the side-mid ratio per octave band (50 Hz .. 12.8 kHz)")
+    p_ss.set_defaults(func=cmd_stereo_stats)
+
+    p_sc = sub.add_parser("score-set", help="Score every replay WAV of a directory against the same-named reference WAV of another directory")
+    p_sc.add_argument("refdir", type=Path)
+    p_sc.add_argument("repdir", type=Path)
+    p_sc.add_argument("--glob", default="*.wav")
+    p_sc.add_argument("--start", type=float, default=0.25, help="skip the first seconds")
+    p_sc.add_argument("--quiet", action="store_true", help="print only the mean line")
+    p_sc.set_defaults(func=cmd_score_set)
 
     args = parser.parse_args()
     args.func(args)
