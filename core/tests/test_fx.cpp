@@ -401,6 +401,35 @@ TEST (fx_compressor_static_laws_c1_c2)
     }
 }
 
+// The three-band peak mode passes the dry path through the same LR4 crossover (the band sum) at every Mix 0..100 % (m-391):
+// sine amplitude stays flat across both crossovers (128.3 and 2500 Hz) and matches Mix 100 % within 0.05 dB.
+TEST (fx_compressor_multiband_peak_dry_passes_through_crossover)
+{
+    const auto multiband = [] (float mix)
+    {
+        KV k = { { "compressor.on", 1 }, { "compressor.bands", 0 }, { "compressor.limit", 2 }, { "compressor.attack", 0 },
+                 { "compressor.release", 50 }, { "compressor.crossover_low", 128.3f }, { "compressor.crossover_high", 2500.0f },
+                 { "compressor.mix", mix } };
+        for (const char* band : { "low", "mid", "high" })
+        {
+            k.push_back ({ std::string ("compressor.") + band + ".upper_threshold", 12 });
+            k.push_back ({ std::string ("compressor.") + band + ".upper_ratio", 0 });
+            k.push_back ({ std::string ("compressor.") + band + ".lower_ratio", 0 });
+            k.push_back ({ std::string ("compressor.") + band + ".gain", 0 });
+        }
+        return k;
+    };
+    for (const int note : { 48, 69, 99 }) // 130.8 Hz (near 128.3 Hz), 440 Hz, 2489 Hz (near 2500 Hz)
+    {
+        const double full = sinePeakDb (multiband (100), 100, note);
+        for (const float mix : { 0.0f, 25.0f, 50.0f, 75.0f })
+        {
+            const double blend = sinePeakDb (multiband (mix), 100, note);
+            CHECK_NEAR (blend, full, 0.05);
+        }
+    }
+}
+
 TEST (fx_compressor_extra_mode_and_limiter)
 {
     // classic wavetable synth mode: a hard knee at the threshold, the slope above it is 1 - rho

@@ -265,6 +265,16 @@ def cmd_stages(args):
     targets = [("prefx", None)] + [(f"up-to-{'R' + rk[-1] + '-' if args.all_racks else ''}{i}-{name}", (rk, i)) for (rk, i, name) in steps]
     for label, stop in targets:
         mod = copy.deepcopy(data)
+        if args.no_fx_mod:
+            for k, v in mod.items():
+                if k.startswith("ModSlot") and isinstance(v, dict) and v.get("source"):
+                    dm = v.get("destModuleTypeString", "")
+                    if isinstance(dm, str) and dm.startswith("FX"):
+                        ensure_pp(v)["kParamAmount"] = 0.0
+        for kv in args.set_top:
+            path, val_str = kv.split("=", 1)
+            top, param_name = path.split(".", 1)
+            ensure_pp(mod[top])[param_name] = val_str if val_str.startswith("k") else float(val_str)
         reached_stop = stop is None
         for rk in racks:
             fx_list = mod.get(rk, {}).get("FX", []) if isinstance(mod.get(rk), dict) else []
@@ -1228,6 +1238,8 @@ def main():
     p_stg.add_argument("--preset", type=Path, required=True)
     p_stg.add_argument("--rack", default="FXRack0")
     p_stg.add_argument("--all-racks", action="store_true")
+    p_stg.add_argument("--no-fx-mod", action="store_true")
+    p_stg.add_argument("--set-top", action="append", default=[], help="TopKey.kParamName=value on a top-level module")
     p_stg.add_argument("--out", type=Path, required=True)
     p_stg.set_defaults(func=cmd_stages)
 
