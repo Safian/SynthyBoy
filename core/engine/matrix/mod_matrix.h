@@ -42,6 +42,8 @@ inline int srcMacro (int i) noexcept { return i < 4 ? kSrcMacro1 + i : kSrcMacro
 enum class DestKind : uint8_t { lin, sqrtLevel, quart, log2Seconds, log2Hz, note, volume };
 
 inline constexpr float kClassicFilterCutoffSpan = 135.0f;
+/** The modulation of the cutoff of an imported EMS Ladder spans 0.97 of that (measured: velocity and envelope slots on the keys case, level +0.59 / +0.49 dB at 1.0 and 0.0 at 0.97). */
+inline constexpr float kClassicEmsCutoffModScale = 0.97f;
 
 struct DestLaw
 {

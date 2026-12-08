@@ -479,6 +479,40 @@ TEST (imported_filter_gain_tracks_the_modulated_cutoff_and_resonance)
     }
 }
 
+TEST (imported_ems_ladder_cutoff_modulation_spans_097_of_the_classic_range)
+{
+    // m-412: a cutoff slot of an imported EMS Ladder moves the cutoff 0.97 of the 135 semitones of the classic depth (level +0.59 / +0.49 dB at the full range, 0.0 at 0.97)
+    int emsModel = 22, emsStyle = 0;
+    for (int m = filters::kFirstExtraModel; m <= filters::kLastExtraModel; ++m)
+        for (int s = 0; s < filters::extraModelStyleCount (m); ++s)
+            if (filters::extraFilterTypeOf (m, s) == static_cast<int> (filters::FilterType::EMSLadder))
+                emsModel = m, emsStyle = s;
+    const auto cutoffHz = [] (double position) { return static_cast<float> (440.0 * std::exp2 ((135.0 * position - 67.0) / 12.0)); };
+    auto render = [&] (double position, bool modulated)
+    {
+        auto e = make();
+        set (*e, "osc1.destination", 0.0f);
+        set (*e, "filter1.on", 1.0f);
+        set (*e, "filter1.model", static_cast<float> (emsModel));
+        set (*e, "filter1.style", static_cast<float> (emsStyle));
+        set (*e, "filter1.source_drive", 12.5f);
+        set (*e, "filter.classic_cutoff_depth", 1.0f);
+        set (*e, "filter1.cutoff", cutoffHz (position));
+        if (modulated)
+        {
+            set (*e, "mod01.source", srcChoice ("fixed"));
+            set (*e, "mod01.destination", dstChoice ("filter1.cutoff"));
+            set (*e, "mod01.amount", -26.0f);
+        }
+        return renderNote (*e, 60, 1.0f, 0.12, 0.12);
+    };
+    const auto modulated = render (0.64, true);
+    const auto reference = render (0.64 - 0.26 * 0.97, false);
+    CHECK (rmsOf (reference.l, 1440, 4800) > 0.001);
+    for (size_t i = 1440; i < 4800; ++i)
+        CHECK_NEAR (modulated.l[i], reference.l[i], 1.0e-4f);
+}
+
 // The source ids of the engine are the choice values of modNN.source: the order of the table must not change under it.
 TEST (preset_batch_matches_single_parameter_writes)
 {
