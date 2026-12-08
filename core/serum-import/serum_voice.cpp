@@ -1267,6 +1267,18 @@ bool Importer::pathShape (int path, std::vector<ContentPoint>& out)
     return true;
 }
 
+// Smooth percent -> smoothing time, fitted per value against a source ramp LFO routed to a level (m-328): log-linear between the measured knots.
+static double lfoSmoothMs (double percent)
+{
+    static const double kPercent[] = { 0, 10, 20, 30, 40, 50, 60, 71, 80, 90, 100 };
+    static const double kMs[] = { 10, 10, 14, 18, 27, 35, 50, 100, 200, 800, 1000 };
+    const double p = std::min (100.0, std::max (0.0, percent));
+    size_t k = 0;
+    while (k + 2 < sizeof (kPercent) / sizeof (kPercent[0]) && p > kPercent[k + 1]) ++k;
+    const double f = (p - kPercent[k]) / (kPercent[k + 1] - kPercent[k]);
+    return std::exp (std::log (kMs[k]) + f * (std::log (kMs[k + 1]) - std::log (kMs[k])));
+}
+
 void Importer::lfoShapeOf (int i, int L, bool path)
 {
     const int n = i + 1;
@@ -1451,14 +1463,14 @@ void Importer::lfo (int i)
             }
             numeric ("kParamMono", "mono", 1.0, std::nan (""), "");
             const int dr = field ("kParamDirection");
-            if (dr >= 0) { setKey ("direction", std::min (2.0, std::max (0.0, num (dr)))); entry (ItemKind::approximated, Reason::enumRemapped, area, base + "kParamDirection", valueText (dr), prefix + ".direction", "", "direction_index_assumed"); consume (dr); }
+            if (dr >= 0) { entry (ItemKind::ignored, Reason::exact, area, base + "kParamDirection", valueText (dr), "", "", "lfo_direction_has_no_effect_in_the_source"); consume (dr); } // values 0 to 3 render identically in the source capture (m-328)
             const int sm = field ("kParamSmooth");
             if (sm >= 0)
             {
                 setKey ("smooth", 1);
-                const double ms = std::max (1.0, 1000.0 * std::pow (num (sm) / 100.0, 2.0));
+                const double ms = lfoSmoothMs (num (sm));
                 const double st = setKey ("smooth_time", ms);
-                entry (ItemKind::approximated, Reason::tierNote, area, base + "kParamSmooth", valueText (sm), prefix + ".smooth_time", fmt (st), "lfo_smooth_percent_to_time_assumed");
+                entry (ItemKind::approximated, Reason::tierNote, area, base + "kParamSmooth", valueText (sm), prefix + ".smooth_time", fmt (st), "lfo_smooth_percent_to_time_fitted");
                 consume (sm);
             }
             else setKey ("smooth", 0);

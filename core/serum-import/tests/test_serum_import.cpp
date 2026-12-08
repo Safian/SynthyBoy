@@ -2427,3 +2427,19 @@ TEST (serum_path_lfo_imports_the_x_coordinate_over_equal_segments)
     CHECK_NEAR (open[2].x, 1.0, 1e-6);
     CHECK_NEAR (open[2].y, 0.3, 1e-6);
 }
+
+// The LFO Smooth percent maps to a smoothing time through the knots fitted against the source (m-328); the source ignores the LFO direction.
+TEST (serum_lfo_smooth_time_follows_the_fitted_knots_and_the_direction_is_ignored)
+{
+    const double expected[][2] = { { 30.0, 18.0 }, { 50.0, 35.0 }, { 71.0, 100.0 }, { 80.0, 200.0 } };
+    for (const auto& e : expected)
+    {
+        Preset p;
+        p.set ("LFO0", map ({ { "curveData", curveMap ({ 0, 0.5, 1 }, { 1, 0.2, 1 }, { 0.5, 0.5, 0.5 }) }, { "plainParams", plain ({ { "kParamBeatSync", 0 }, { "kParamRate", 3 }, { "kParamSmooth", e[0] }, { "kParamDirection", 2 } }) } }));
+        const SerumImportResult r = run (p.file());
+        CHECK_EQ (r.report.unaccounted, 0);
+        CHECK_NEAR (norm (r, "lfo1.smooth_time"), e[1], 0.01 * e[1] + 0.05);
+        CHECK_NEAR (norm (r, "lfo1.direction"), 0.0, 1e-6);
+        CHECK (entryWith (r, "lfo_direction_has_no_effect_in_the_source") >= 0);
+    }
+}
