@@ -52,6 +52,10 @@ The source Ladder Mg FX filter gains 0 / 4.03 / 9.12 / 16.33 / 24.09 dB over dri
 
 The imported Downsample distortion has no level offset on clean probes (mean |level| 0.17 dB, m-332); the constant -1.1 dB of the bell stage replay is independent of the Wet and the drive and comes from the routed Wet (velocity and a second source), so it is not a unit law. The Flanger depth of the source reaches a given sweep at a lower knob than ours on clean probes, but the bell stage replay prefers the stored depth, so the importer keeps the identity (m-332).
 
+## Load settling of the source capture
+
+The first note after the load of a source capture is quieter and settles within about 0.5 s (-0.33 dB at 0.1 s, -0.13 at 0.2 s, -0.04 at 0.3 s, time constant about 0.1 s, m-333). The same ramp occurs with a velocity route, an LFO-type route, no route and no FX at all, so it is not a smoother of a modulation route and the FX importer does not model it; scored probes start a sacrificial note before 0.5 s or score from 0.6 s.
+
 ## Decisions
 
 - Keep structural choices excluded as fixed FX destinations: power, effect model/type, room/IR selection, rack/order, sync/division, band count, quality and latency switches. Chorus voices and Hyper unison remain excluded because they change discrete voice/lane counts.
