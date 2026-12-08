@@ -1789,3 +1789,80 @@ TEST (clip_player_extended_poly_oneshot_pendulum_random_offset)
         CHECK_EQ (detectStepMidi (ooff.l, 0.05), 67); // 62 - 60 = 2 -> notes[2] = 67
     }
 }
+
+TEST (imported_poly_steal_continues_phase_and_kpervoice_stays_unlatched)
+{
+    auto dftPhase = [] (const std::vector<float>& x, size_t start, size_t len, double hz)
+    {
+        const double w = 2.0 * 3.14159265358979323846 * hz / 48000.0;
+        double re = 0.0, im = 0.0;
+        for (size_t i = 0; i < len && start + i < x.size(); ++i)
+        {
+            const double a = w * static_cast<double> (i);
+            re += static_cast<double> (x[start + i]) * std::cos (a);
+            im -= static_cast<double> (x[start + i]) * std::sin (a);
+        }
+        return std::atan2 (im, re);
+    };
+
+    // 1. Stolen polyphonic voice keeps running oscillator phase under classic_transfer = 1.
+    auto phaseAtStealTime = [&] (bool classic, double stealSec)
+    {
+        auto e = make (48000.0);
+        set (*e, "master.polyphony", 2.0f);
+        set (*e, "master.voice_override", 1.0f);
+        set (*e, "master.velocity_track", 0.0f);
+        set (*e, "matrix.classic_transfer", classic ? 1.0f : 0.0f);
+        set (*e, "osc1.on", 1.0f);
+        set (*e, "osc1.level", 100.0f);
+        set (*e, "osc1.wavetable", static_cast<float> (kWavetableSub));
+        set (*e, "osc1.frame", 0.0f);
+        set (*e, "osc1.destination", 3.0f);
+        set (*e, "osc1.phase", 0.0f);
+        set (*e, "osc1.random_phase", 0.0f);
+        set (*e, "env1.attack", 0.0f);
+        set (*e, "env1.release", 1000.0f);
+        const Out o = renderKeys (*e, {
+            { 0.0, 60, true }, { 0.01, 60, false },
+            { 0.02, 64, true }, { 0.20, 64, false },
+            { stealSec, 67, true }, { stealSec + 0.10, 67, false },
+        }, stealSec + 0.12);
+        const size_t s = static_cast<size_t> (std::llround (stealSec * 48000.0)) + 256;
+        return dftPhase (o.l, s, 4096, 440.0 * std::pow (2.0, (67 - 69) / 12.0));
+    };
+    const double shiftHalfCycle = 0.5 / (440.0 * std::pow (2.0, (60 - 69) / 12.0)); // half a C4 cycle (~1.91 ms)
+    const double pC0 = phaseAtStealTime (true, 0.050);
+    const double pC1 = phaseAtStealTime (true, 0.050 + shiftHalfCycle);
+    const double pN0 = phaseAtStealTime (false, 0.050);
+    const double pN1 = phaseAtStealTime (false, 0.050 + shiftHalfCycle);
+    CHECK (std::cos (pC0 - pC1) < -0.7);
+    CHECK (std::cos (pN0 - pN1) > 0.9);
+
+    // 2. Imported kPerVoice (phase_memory = 2) does not lock detached notes to Note 0's phase; native does.
+    auto detachedPerVoiceDiff = [&] (bool classic)
+    {
+        auto e = make (48000.0);
+        set (*e, "master.polyphony", 4.0f);
+        set (*e, "master.velocity_track", 0.0f);
+        set (*e, "matrix.classic_transfer", classic ? 1.0f : 0.0f);
+        set (*e, "osc1.on", 1.0f);
+        set (*e, "osc1.level", 100.0f);
+        set (*e, "osc1.wavetable", static_cast<float> (kWavetableSub));
+        set (*e, "osc1.frame", 0.0f);
+        set (*e, "osc1.destination", 3.0f);
+        set (*e, "osc1.random_phase", 100.0f);
+        set (*e, "osc1.phase_memory", 2.0f);
+        set (*e, "env1.attack", 0.0f);
+        set (*e, "env1.release", 1.0f);
+        const Out o = renderKeys (*e, {
+            { 0.0, 60, true }, { 0.05, 60, false },
+            { 0.15, 60, true }, { 0.25, 60, false },
+        }, 0.26);
+        const double hz = 440.0 * std::pow (2.0, (60 - 69) / 12.0);
+        const double pa = dftPhase (o.l, 256, 1500, hz);
+        const double pb = dftPhase (o.l, static_cast<size_t> (0.15 * 48000.0) + 256, 1500, hz);
+        return std::cos (pa - pb);
+    };
+    CHECK (detachedPerVoiceDiff (false) > 0.99);
+    CHECK (detachedPerVoiceDiff (true) < 0.8);
+}

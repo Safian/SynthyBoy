@@ -1821,3 +1821,26 @@ TEST (noise_colours_keep_their_event_rates_and_times)
         }
     }
 }
+
+TEST (imported_hyper_prng_profiles_assign_measured_turns)
+{
+    using namespace synthyboy::synth;
+    using classicwt::PrngProfile;
+
+    CHECK (classicwt::hyperOpeningDraws (PrngProfile::hyperFree, 0, 0, 3) != nullptr);
+    CHECK_EQ (classicwt::hyperOpeningDraws (PrngProfile::hyperFree, 0, 0, 3)[0], uint16_t { 38666 });
+    CHECK (classicwt::hyperOpeningDraws (PrngProfile::hyperFree, 1, 0, 7) != nullptr);
+    CHECK_EQ (classicwt::hyperOpeningDraws (PrngProfile::hyperFree, 1, 0, 7)[0], uint16_t { 38673 });
+    CHECK (classicwt::hyperOpeningDraws (PrngProfile::hyperFree, 1, 1, 7) != nullptr);
+    CHECK_EQ (classicwt::hyperOpeningDraws (PrngProfile::hyperFree, 1, 1, 7)[0], uint16_t { 8520 });
+    CHECK (classicwt::hyperOpeningDraws (PrngProfile::hyperFreePolyOverlap, 1, 1, 7) != nullptr);
+    CHECK_EQ (classicwt::hyperOpeningDraws (PrngProfile::hyperFreePolyOverlap, 1, 1, 7)[0], uint16_t { 27610 });
+
+    WtOsc osc;
+    Rng rng;
+    uint32_t ph[WtOsc::kMaxVoices] = {};
+    osc.startClassicPhase (0.0f, 1.0f, rng, 1, 1, 7, classicwt::Opening::unknown, PrngProfile::hyperFreePolyOverlap);
+    osc.getPhases (ph);
+    // Count=7, rank 0 assigns voice 6 (R3): verify non-zero measured turn 27610/65536 = 0.421295
+    CHECK_NEAR (static_cast<double> (ph[6]) / 4294967296.0, 27610.0 / 65536.0, 1.0e-5);
+}

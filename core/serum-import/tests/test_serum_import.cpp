@@ -2626,3 +2626,13 @@ TEST (serum_phase_filter_types_import_stage_count_polarity_and_the_gain_beyond_t
     // another type has none of it
     CHECK_EQ (value (phase ("MgL12", 0.0), "filter1.phaser_stages"), 0.0f);
 }
+
+TEST (serum_import_sets_immediate_voice_steal_override)
+{
+    Preset p;
+    p.set ("Global0", map ({ { "plainParams", plain ({ { "kParamPolyCount", 2.0 } }) } }));
+    const SerumImportResult r = run (p.file());
+    CHECK_EQ (r.status, ImportStatus::ok);
+    CHECK_EQ (value (r, "master.polyphony"), 2.0f);
+    CHECK_EQ (value (r, "master.voice_override"), 1.0f);
+}

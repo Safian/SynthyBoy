@@ -356,6 +356,7 @@ void Voice::start (const NoteStart& n, float lastOutL, float lastOutR) noexcept
     id = n.noteId;
     noteSerial = n.serial;
     classicOpening = n.classicOpening;
+    classicPrngProfile = n.classicPrngProfile;
     vel = n.velocity;
     curveFresh = true;
     releaseVel = 0.0f;
@@ -1335,6 +1336,7 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
     const float noteSemis = noteSemisKnobless + P (mi.transpose) + P (mi.tune) * 0.01f;
 
     // ---- amplitude: envelope 1, velocity
+    float voiceAmp = 1.0f;
     {
     SB_SECTION (sections::tickAmp);
     float killGain = 1.0f;
@@ -1350,8 +1352,9 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
         const float track = g.base[mi.velocityTrack] * 0.01f;
         const float v2 = vel * vel;
         velGain = track >= 0.0f ? lerp (1.0f, v2, track) : lerp (1.0f, 1.0f - v2, -track);
-        if (g.base[pi.classicMatrixTransfer] >= 0.5f && mi.volume >= 0)
-            velGain *= std::clamp (1.0f + mod[static_cast<size_t> (mi.volume)], 0.0f, 2.0f);
+        const bool classicMatrix = g.base[pi.classicMatrixTransfer] >= 0.5f;
+        if (classicMatrix && mi.volume >= 0)
+            voiceAmp = std::clamp (1.0f + mod[static_cast<size_t> (mi.volume)], 0.0f, 2.0f);
     }
     if (fresh)
     {
@@ -1447,7 +1450,7 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
             if (type == kOscTypeWavetable && g.base[oi.uniLaw] >= 0.5f && randomPhase > 0.0f)
             {
                 const int voices = std::clamp (static_cast<int> (P (oi.uniVoices) + 0.5f), 1, std::max (1, g.maxUnison));
-                osc[o].startClassicPhase (startPhase, randomPhase, rng, noteSerial, o, voices, classicOpening);
+                osc[o].startClassicPhase (startPhase, randomPhase, rng, noteSerial, o, voices, classicOpening, classicPrngProfile);
             }
             else
                 osc[o].start (startPhase, randomPhase, rng);
@@ -1689,6 +1692,7 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
             t.frame = op.frame;
             t.frameSpread = op.frameSpread;
             t.level = op.level;
+            t.startPhase = op.law == 1 ? P (oi.phase) * (1.0f / 360.0f) : 0.0f;
             t.pan = std::clamp (op.pan + vcPan, -1.0f, 1.0f);
             t.panRight = std::clamp (op.panRight + vcPan, -1.0f, 1.0f);
             t.voices = std::clamp (op.voicesRaw, 1, std::max (1, g.maxUnison));
@@ -1777,6 +1781,7 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
         {
             oscOutScale[o] = 1.0f;
         }
+        oscOutScale[o] *= voiceAmp;
         if (fresh)
             oscOutScalePrev[o] = oscOutScale[o];
         const bool wtRuns = type == kOscTypeWavetable || isSub || fadingFromWt;
@@ -1870,7 +1875,7 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
         noiseSend[1] = ni.bus2Send >= 0 ? std::max (0.0f, P (ni.bus2Send) * 0.01f) : 0.0f;
         noiseCh.env1 = P (ni.env1) >= 0.5f;
         noiseGainPrev = noiseGain;
-        noiseGain = noiseCh.on ? std::max (0.0f, P (ni.level) * 0.01f) : 0.0f;
+        noiseGain = (noiseCh.on ? std::max (0.0f, P (ni.level) * 0.01f) : 0.0f) * voiceAmp;
         noisePan = std::clamp (P (ni.pan) * 0.01f + (vc.mask[4] ? vc.pan : 0.0f), -1.0f, 1.0f);
         {
             uint32_t npBits;
