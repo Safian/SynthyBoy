@@ -2,10 +2,13 @@
 # SynthyBoy - write a parity manifest that keeps only some cases of another manifest.
 # Copyright (C) 2026 Safian Szabolcs
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Usage: serum-manifest-subset.py SRC.json OUT.json ID[,ID...] [--repeats N]
+"""Usage: serum-manifest-subset.py SRC.json OUT.json ID[,ID...] [--repeats N] [--references-from RUNDIR]
 
 Copies the manifest SRC.json with only the listed case ids (and, with --repeats, a different take count) to OUT.json.
 Relative paths inside the manifest stay valid because the file is written next to SRC.json when OUT is not absolute.
+With --references-from RUNDIR (a finished experiment run directory, for example the cohort directory of an earlier parity run),
+every case gets "references": the reference.wav of each take of the high tier of that run, so the reference instrument is not run again
+(an absolute OUT is allowed; the references are written as absolute paths).
 Quiet on success (one summary line). Exit 0 / 1.
 """
 import argparse
@@ -20,6 +23,8 @@ def main():
     ap.add_argument("out")
     ap.add_argument("ids", help="comma separated case ids")
     ap.add_argument("--repeats", type=int)
+    ap.add_argument("--references-from", help="finished run directory whose <tier>/take-N/<id>/reference.wav become the references")
+    ap.add_argument("--references-tier", default="high")
     args = ap.parse_args()
     src = Path(args.src)
     data = json.loads(src.read_text())
@@ -31,6 +36,15 @@ def main():
         return 1
     if args.repeats:
         data["repeats"] = args.repeats
+    if args.references_from:
+        run = Path(args.references_from).resolve()
+        for case in data["cases"]:
+            refs = [run / args.references_tier / f"take-{n}" / case["id"] / "reference.wav" for n in range(1, data["repeats"] + 1)]
+            absent = [str(r) for r in refs if not r.is_file()]
+            if absent:
+                print("missing references: " + ",".join(absent), file=sys.stderr)
+                return 1
+            case["references"] = [str(r) for r in refs]
     out = Path(args.out)
     out.write_text(json.dumps(data, indent=1) + "\n")
     print(f"{out}: {len(data['cases'])} cases")
