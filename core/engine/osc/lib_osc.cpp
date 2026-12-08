@@ -1240,17 +1240,16 @@ void LibOsc::renderType (int type, int t0, int n, float* L, float* R, const floa
             if (w == kWarpNone)
                 continue;
             const float a = tick.warpAmount[s];
-            if (w == kWarpRmA || w == kWarpRmB)
+            if (w == kWarpRmA || w == kWarpRmB || w == kWarpAmA || w == kWarpAmB)
             {
                 float m;
                 modulator (w, s, cross, k, m);
-                y *= 1.0f + a * (m - 1.0f);
-            }
-            else if (w == kWarpAmA || w == kWarpAmB)
-            {
-                float m;
-                modulator (w, s, cross, k, m);
-                y *= (1.0f - a) + a * (0.5f + 0.5f * m);
+                if (tick.law == 1)
+                    y = classicAmRmSample (w, s, tick.warpSrc[s], y, a, m);
+                else if (w == kWarpRmA || w == kWarpRmB)
+                    y *= 1.0f + a * (m - 1.0f);
+                else
+                    y *= (1.0f - a) + a * (0.5f + 0.5f * m);
             }
             else if (type == kOscTypeGranular && (w == kWarpFilterLpf || w == kWarpFilterHpf))
             {
@@ -1282,13 +1281,49 @@ void LibOsc::renderType (int type, int t0, int n, float* L, float* R, const floa
     if (type == kOscTypeSample && ! sampleVoices.empty())
     {
         double selfPdFrames = 0.0;
+        double extPd[kControlPeriod] = {};
+        const double* extPdPtr = nullptr;
         if (tick.law == 1)
+        {
             for (int s = 0; s < 2; ++s)
                 if (tick.warp[s] == kWarpPdSelf)
                 {
                     const float aw = tick.warpAmount[s];
                     selfPdFrames += 64.0 * static_cast<double> (aw);
                 }
+            if (boundSet != nullptr && oscIdx >= 0 && oscIdx < 4 && boundSet->sample[oscIdx].valid)
+            {
+                bool anyPd = false;
+                const auto& sd = boundSet->sample[oscIdx].data;
+                const int rk = lp.pitchTrack ? sparams.rootKey : 60;
+                const double baseHz = 440.0 * std::exp2 ((static_cast<double> (rk) - 69.0) / 12.0);
+                const double srate = sd.sampleRate();
+                const double cycleFrames = (srate > 0.0 && baseHz > 0.0) ? (srate / baseHz) : 183.46;
+                for (int s = 0; s < 2; ++s)
+                {
+                    const int w = tick.warp[s];
+                    if (w == kWarpPdA || w == kWarpPdB || w == kWarpPdAClassic || w == kWarpPdBClassic || (w >= kWarpPdNoiseClassic && w <= kWarpPdF2Classic))
+                    {
+                        const float a = tick.warpAmount[s];
+                        const double a2 = static_cast<double> (a) * static_cast<double> (a);
+                        const double kSrc = (tick.warpSrc[s] == 3) ? (2.0 / 3.0) : 0.70710678;
+                        const double amp = 10.55 * kSrc * (a2 * a2) * cycleFrames;
+                        if (amp != 0.0)
+                        {
+                            anyPd = true;
+                            for (int k = 0; k < n; ++k)
+                            {
+                                float m = 0.0f;
+                                modulator (w, s, cross, k, m);
+                                extPd[k] -= amp * static_cast<double> (m);
+                            }
+                        }
+                    }
+                }
+                if (anyPd)
+                    extPdPtr = extPd;
+            }
+        }
         const int lim = std::min (U, static_cast<int> (sampleVoices.size()));
         for (int u = 0; u < lim; ++u)
         {
@@ -1301,7 +1336,7 @@ void LibOsc::renderType (int type, int t0, int n, float* L, float* R, const floa
             }
             sv.setReferenceKernels (lp.referenceKernels);
             sv.setSelfPdFrames (selfPdFrames);
-            sv.processModulated (a, b, n, rm);
+            sv.processModulated (a, b, n, rm, extPdPtr);
             if (u == 0)
                 headFrac_ = sampleFrames_ > 1.0 ? static_cast<float> (std::min (1.0, std::max (0.0, sv.getPlayheadPosition() / sampleFrames_))) : -1.0f;
             if (! (anyPost && pointwiseOnVoice))

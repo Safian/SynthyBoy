@@ -1003,11 +1003,13 @@ void Importer::voiceFilter (int i)
         }
     }
     const std::string typeName = isText (tp) ? str (tp) : std::string ("MgL12");
-    if (typeName.size() == 8 && typeName.compare (0, 5, "Phase") == 0 && (typeName[7] == 'P' || typeName[7] == 'N'))
+    if (typeName.size() >= 8 && typeName.compare (0, 5, "Phase") == 0
+        && typeName[5] >= '0' && typeName[5] <= '9' && typeName[6] >= '0' && typeName[6] <= '9'
+        && (typeName.back() == 'P' || typeName.back() == 'N'))
     {
-        // Phase12 .. Phase48 P / N: 2, 4, 6, 8 all-pass sections, output input plus (P) or minus (N) the all-pass output (m-361)
+        // Phase12 .. Phase48 [L6/H6/HL6] P / N: 2, 4, 6, 8 all-pass sections, output input plus (P) or minus (N) the all-pass output (m-361)
         store (area + ".phaser_stages", ((typeName[5] - '0') * 10 + (typeName[6] - '0')) / 6);   // 12, 24, 36, 48 dB per octave
-        store (area + ".phaser_negative", typeName[7] == 'N' ? 1 : 0);
+        store (area + ".phaser_negative", typeName.back() == 'N' ? 1 : 0);
     }
     else if (typeName.compare (0, 6, "Flange") == 0 && !typeName.empty() && (typeName.back() == 'P' || typeName.back() == 'N'))
     {

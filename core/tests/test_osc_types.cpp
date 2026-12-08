@@ -2620,3 +2620,80 @@ TEST (imported_sample_and_multisample_dist_tube_sees_raw_sample_amplitude)
     CHECK_NEAR (20.0 * std::log10 (m32_50 / m32_0), 20.0 * std::log10 (m127_50 / m127_0), 0.02);
     CHECK_NEAR (20.0 * std::log10 (m32_100 / m32_0), 20.0 * std::log10 (m127_100 / m127_0), 0.02);
 }
+
+// Under classic mode (unison.law == 1), AM / RM cross-modulation scales by 2 * 0.989 (slot 1) vs 3 * 0.989 (slot 2)
+// and 2/3 source factor for Sub, Sub kPulse carries positive-DC 75% duty polarity for cross-mod, and Sample kPD scales by 10.55 * a^4 * cycleFrames.
+TEST (imported_am_rm_slot_scaling_sub_kpulse_and_sample_pd)
+{
+    MemoryContentStore store;
+    store.add ("o", "s/sin05.wav", sineWav (261.6256, 0.5, 48000, 1.5));
+
+    auto runSampleSub = [&] (int carrierLaw, bool classicSub, int subFrame, int warpSlot, int warpType, float warpPct, float note = 60.0f, bool measureDiff = false)
+    {
+        auto renderOne = [&] (float wPct)
+        {
+            auto e = createSynthEngine();
+            e->prepare (kSr, 256, qualityForTier (Tier::high));
+            set (*e, "filter1.on", 0.0f);
+            set (*e, "master.velocity_track", 0.0f);
+            set (*e, "matrix.classic_transfer", carrierLaw == 1 ? 1.0f : 0.0f);
+            set (*e, "osc1.on", 1.0f);
+            set (*e, "osc1.level", 50.0f);
+            set (*e, "osc1.type", 1.0f); // Sample
+            set (*e, "osc1.unison.law", static_cast<float> (carrierLaw));
+            set (*e, "osc1.sample.loop_mode", 1.0f);
+            set (*e, warpSlot == 0 ? "osc1.warp.type" : "osc1.warp2.type", static_cast<float> (warpType));
+            set (*e, warpSlot == 0 ? "osc1.warp.amount" : "osc1.warp2.amount", wPct);
+            set (*e, "osc4.on", 1.0f);
+            set (*e, "osc4.level", 0.0f);
+            set (*e, "osc4.type", static_cast<float> (kOscTypeSub));
+            set (*e, "osc4.classic_sub", classicSub ? 1.0f : 0.0f);
+            set (*e, "osc4.frame", static_cast<float> (subFrame) * 20.0f);
+            set (*e, "osc4.transpose", -24.0f);
+            StateContent cs;
+            ContentFileRef ref;
+            ref.pack = "o";
+            ref.file = "s/sin05.wav";
+            attachSample (cs, 1, ref, 48000, 72000, 1);
+            e->setContentStore (&store);
+            e->setContent (cs);
+            std::vector<float> l (24000), r (24000);
+            for (int b = 0; b < 93; ++b)
+            {
+                Event ev[1];
+                const int ne = b == 0 ? 1 : 0;
+                if (ne) ev[0] = sbtest::noteOn (0, static_cast<int> (note), 1.0f);
+                e->process (ev, ne, l.data() + b * 256, r.data() + b * 256, 256);
+            }
+            return l;
+        };
+        const auto base = renderOne (0.0f);
+        const auto mod = renderOne (warpPct);
+        if (measureDiff)
+        {
+            double sq = 0.0;
+            for (int i = 4800; i < 20000; ++i)
+            {
+                const double d = static_cast<double> (mod[static_cast<size_t> (i)]) - static_cast<double> (base[static_cast<size_t> (i)]);
+                sq += d * d;
+            }
+            return std::sqrt (sq / 15200.0) / rmsOfRange (base, 4800, 20000);
+        }
+        return 20.0 * std::log10 (rmsOfRange (mod, 4800, 20000) / rmsOfRange (base, 4800, 20000));
+    };
+
+    // 1. Sample kAM_SUB (type 69) with Sub Sine (frame 0): Slot 1 gives +2.77 dB (1 + 1.319*sin), Slot 2 gives +4.76 dB (1 + 1.978*sin); native (law=0) attenuates.
+    CHECK_NEAR (runSampleSub (1, true, 0, 0, 69, 100.0f), 2.77, 0.25);
+    CHECK_NEAR (runSampleSub (1, true, 0, 1, 69, 100.0f), 4.76, 0.25);
+    CHECK (runSampleSub (0, false, 0, 0, 69, 100.0f) < -1.0);
+
+    // 2. Sub kPulse (frame 5) with classic_sub = 1 boosts kAM_SUB on Warp2 (+1.60 dB at 25%) via 75% positive-DC pulse polarity, >1 dB above zero-mean native frame 5.
+    const double pulseClassicDb = runSampleSub (1, true, 5, 1, 69, 25.0f);
+    const double pulseNativeSubDb = runSampleSub (1, false, 5, 1, 69, 25.0f);
+    CHECK_NEAR (pulseClassicDb, 1.60, 0.30);
+    CHECK (pulseClassicDb > pulseNativeSubDb + 1.0);
+
+    // 3. Sample kPD_SUB (type 65): 10.55 * (2/3) * a^4 * cycleFrames gives ~0.003 diff at 10% and ~0.122 diff (~0.17 rad peak) at 25% on note 48.
+    CHECK (runSampleSub (1, true, 0, 0, 65, 10.0f, 48.0f, true) < 0.01);
+    CHECK_NEAR (runSampleSub (1, true, 0, 0, 65, 25.0f, 48.0f, true), 0.122, 0.03);
+}

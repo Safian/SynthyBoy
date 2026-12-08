@@ -1047,7 +1047,8 @@ private:
 
     static float effectiveMinCutoff (FilterType t, const FilterParams& p) noexcept
     {
-        if (p.classicImported && ((t == FilterType::PhsL && p.phaserStages > 0) || t == FilterType::FlgHL))
+        if (p.classicImported
+            && (((t == FilterType::PhsL || t == FilterType::PhsH || t == FilterType::PhsHL) && p.phaserStages > 0) || t == FilterType::FlgHL))
             return 4.0f;   // imported phaser and FlangeHL follow the source knob law down to ~8.2 Hz
         return (p.classicImported && t == FilterType::EMSLadder) ? kMGLow12MinCutoffHz : minCutoffHz (t);
     }

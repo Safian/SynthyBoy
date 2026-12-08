@@ -2627,6 +2627,12 @@ TEST (serum_phase_filter_types_import_stage_count_polarity_and_the_gain_beyond_t
     CHECK_EQ (value (phase ("MgL12", 0.0), "filter1.phaser_stages"), 0.0f);
     CHECK_EQ (value (phase ("FlangeHL6P", 0.0), "filter1.phaser_negative"), 0.0f);
     CHECK_EQ (value (phase ("FlangeHL6N", 0.0), "filter1.phaser_negative"), 1.0f);
+    CHECK_EQ (value (phase ("Phase48HL6P", 0.0), "filter1.phaser_stages"), 8.0f);
+    CHECK_EQ (value (phase ("Phase48HL6P", 0.0), "filter1.phaser_negative"), 0.0f);
+    CHECK_EQ (value (phase ("Phase48HL6N", 0.0), "filter1.phaser_stages"), 8.0f);
+    CHECK_EQ (value (phase ("Phase48HL6N", 0.0), "filter1.phaser_negative"), 1.0f);
+    CHECK_EQ (value (phase ("Phase48L6N", 0.0), "filter1.phaser_stages"), 8.0f);
+    CHECK_EQ (value (phase ("Phase48L6N", 0.0), "filter1.phaser_negative"), 1.0f);
 }
 
 TEST (serum_import_sets_immediate_voice_steal_override)

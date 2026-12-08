@@ -238,7 +238,10 @@ public:
         const bool isImportedEms = s.classicImported && type == static_cast<int> (filters::FilterType::EMSLadder);
         const bool isImportedMgLadder = s.classicImported && type == static_cast<int> (filters::FilterType::MGLadder);
         const bool isImportedDirtyMg = s.classicImported && type == static_cast<int> (filters::FilterType::MGDirty);
-        const bool isImportedPhaser = s.classicImported && s.phaserStages > 0 && (type == static_cast<int> (filters::FilterType::PhsL));
+        const bool isImportedPhaser = s.classicImported && s.phaserStages > 0
+                                      && (type == static_cast<int> (filters::FilterType::PhsL)
+                                          || type == static_cast<int> (filters::FilterType::PhsH)
+                                          || type == static_cast<int> (filters::FilterType::PhsHL));
         const bool isImportedFlgHL = s.classicImported && type == static_cast<int> (filters::FilterType::FlgHL);
         const float cutoffFloor = isImportedEms ? filters::kMGLow12MinCutoffHz
             : isImportedMgLadder ? 30.0f : (isImportedPhaser || isImportedFlgHL) ? 4.0f : filters::minCutoffHz (static_cast<filters::FilterType> (type));

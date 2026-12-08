@@ -2027,3 +2027,41 @@ TEST (imported_flange_hl_follows_measured_notches_and_bandpass)
     CHECK (gainDb (212.29f, 0.0f, 0.66f, false, 424.58f, true) < -20.0);
     CHECK (gainDb (212.29f, 0.0f, 0.66f, false, 424.58f, false) > -5.0);
 }
+
+TEST (imported_phaser_hl6_variants_follow_phaser_stages_and_cutoff)
+{
+    auto runPhsHL = [] (float hz, float reso, int stages, bool classic)
+    {
+        Filter f;
+        f.prepare (48000.0);
+        f.setType (static_cast<int> (FilterType::PhsHL));
+        FilterParams p;
+        p.jump = true;
+        p.cutoff = 214.1f;
+        p.resonance = reso;
+        p.classicImported = classic;
+        p.phaserStages = stages;
+        p.phaserNegative = false;
+        f.setParams (p);
+        f.reset();
+        double inSum = 0.0, outSum = 0.0;
+        for (int i = 0; i < 48000; ++i)
+        {
+            const float in = 0.01f * std::sin (6.28318530718f * hz * static_cast<float> (i) / 48000.0f);
+            const float y = f.process (in);
+            if (i >= 24000)
+            {
+                inSum += static_cast<double> (in) * static_cast<double> (in);
+                outSum += static_cast<double> (y) * static_cast<double> (y);
+            }
+        }
+        return 10.0 * std::log10 (std::max (outSum, 1.0e-18) / std::max (inSum, 1.0e-18));
+    };
+    // Imported PhsHL (Phase48HL6P) matches 8-stage positive phaser notches (41.2 Hz and 146.8 Hz at fc=214.1 Hz) and 1/(1+k) peak gain at 88.6 Hz
+    CHECK (runPhsHL (41.2f, 0.0f, 8, true) < -15.0);
+    CHECK (runPhsHL (146.8f, 0.0f, 8, true) < -15.0);
+    CHECK_NEAR (runPhsHL (88.6f, 0.5086f, 8, true), 2.55, 0.6);
+    // Native PhsHL (phaserStages = 0) uses 6-stage HL phaser (notches differently from the 8-stage 146.8 Hz null)
+    CHECK (runPhsHL (214.1f, 0.0f, 8, true) > -0.5);
+    CHECK (runPhsHL (146.8f, 0.0f, 0, false) > runPhsHL (146.8f, 0.0f, 8, true) + 6.0);
+}

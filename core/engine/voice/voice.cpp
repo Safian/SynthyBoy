@@ -1525,6 +1525,8 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
             missingBits &= ~missBit;
         const bool isSub = (type == kOscTypeSub);
         const bool classicSub = isSub && o == 3 && g.base[pi.classicSub] >= 0.5f;
+        if (o == 3)
+            classicSubPulseCross = false;
         const int targetLibType = isSub ? kOscTypeWavetable : type;
         if (lib[o])
             lib[o]->setType (targetLibType, fresh);
@@ -1604,6 +1606,8 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
             pitchTap[tapIdx] = t.semis;
             pitchTapOn[tapIdx] = true;
             const int subWf = oi.frame >= 0 ? std::clamp (static_cast<int> (std::round (clamp01 (g.base[static_cast<size_t> (oi.frame)] * 0.01f) * 5.0f)), 0, 5) : 0;
+            if (o == 3)
+                classicSubPulseCross = classicSub && oscCrossPreFader[3] && subWf == 5;
             t.frame = static_cast<float> (subWf) * 0.2f;
             t.frameSpread = 0.0f;
             const float lowestGate = (oi.lowestOnly >= 0 && g.base[static_cast<size_t> (oi.lowestOnly)] >= 0.5f && tunedKey > g.lowestNote + 0.5f) ? 0.0f : 1.0f;
@@ -2347,6 +2351,12 @@ void Voice::render (const MixOut& out, int n, int t0) noexcept
             simd::addTo (oscR[o], tr, n);
         }
         simd::halfSum (oscMono[o] + t0, oscL[o], oscR[o], n);
+        if (o == 3 && classicSubPulseCross)
+        {
+            // Measured Serum Sub kPulse has inverted polarity (+0.745 for 73-75% / -0.745 for 25-27% with DC mean) vs zero-mean 25% kWavetableSub frame 5 (+1.0 / -0.333).
+            for (int k = 0; k < n; ++k)
+                oscMono[3][t0 + k] = 0.3725f - 1.1175f * oscMono[3][t0 + k];
+        }
         srcLevel[o] = oscMono[o][t0 + n - 1];
         if (oscOutScale[o] != 1.0f || oscOutScalePrev[o] != 1.0f)
         {

@@ -92,8 +92,8 @@ public:
     /** Ends the loop: the voice plays on to the end of its region (one-shot behaviour), used for "exit loop on release" and Tailed. */
     void releaseLoop() noexcept;
 
-    /** Renders numFrames with a per-frame rate multiplier (frequency modulation of the read head); rateMod may be null (= process). */
-    void processModulated (float* outLeft, float* outRight, int numFrames, const float* rateMod) noexcept;
+    /** Renders numFrames with a per-frame rate multiplier (frequency modulation) and optional external readhead displacement (frames); both may be null. */
+    void processModulated (float* outLeft, float* outRight, int numFrames, const float* rateMod, const double* extPdFrames = nullptr) noexcept;
 
     /** Sets the read head to a fraction (0..1) of the playback region right now (uni start / start phase of the host oscillator). */
     void seekFraction (double fraction) noexcept;
@@ -140,11 +140,11 @@ private:
     void loopBounds (double numFrames, double boundLo, double boundHi, double& start, double& end) const noexcept;
     void updatePitchRatio() noexcept;
     void renderFrame (float& outL, float& outR) noexcept;
-    void renderFrame (float& outL, float& outR, double rateMult) noexcept;
+    void renderFrame (float& outL, float& outR, double rateMult, double extPd = 0.0) noexcept;
     /** The block kernel: `numFrames` samples written (add == false; outRight may be null) or added to the buffers (add == true), the same bits as numFrames calls of renderFrame. */
-    void renderBlock (float* outLeft, float* outRight, int numFrames, const float* rateMod, bool add) noexcept;
+    void renderBlock (float* outLeft, float* outRight, int numFrames, const float* rateMod, bool add, const double* extPdFrames = nullptr) noexcept;
     template <QualityTier Tier, bool Add>
-    void renderBlockT (float* outLeft, float* outRight, int numFrames, const float* rateMod) noexcept;
+    void renderBlockT (float* outLeft, float* outRight, int numFrames, const float* rateMod, const double* extPdFrames) noexcept;
 
     double hostSampleRate_ = 44100.0;
     const SampleView* sample_ = nullptr;
@@ -182,11 +182,11 @@ private:
     // Anti-click envelope
     float antiClickGain_ = 0.0f;
     float antiClickStep_ = 0.0f;
-    double selfPdReadHead (double boundLo, double boundHi) const noexcept
+    double selfPdReadHead (double boundLo, double boundHi, double extPd = 0.0) const noexcept
     {
-        if (selfPdFrames_ == 0.0)
+        if (selfPdFrames_ == 0.0 && extPd == 0.0)
             return playhead_;
-        return std::clamp (playhead_ + selfPdFrames_ * static_cast<double> (selfPdHp_), boundLo, boundHi);
+        return std::clamp (playhead_ + selfPdFrames_ * static_cast<double> (selfPdHp_) + extPd, boundLo, boundHi);
     }
 
     void recordSelfPd (float sL, float sR, float alpha) noexcept
