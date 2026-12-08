@@ -33,4 +33,6 @@ if(SYNTHYBOY_BUILD_TESTS)
     target_compile_definitions(synthyboy_test_serum_import PRIVATE
         SB_SERUM_PRESETS_DIR="${PROJECT_SOURCE_DIR}/tests/serum-presets"
         SB_SERUM_PRESETS_MAIN="${PROJECT_SOURCE_DIR}/../../../tests/serum-presets")
+    synthyboy_add_test(synthyboy_test_serum_import_fx tests/test_serum_import_fx.cpp)
+    target_include_directories(synthyboy_test_serum_import_fx PRIVATE "${SB_SERUM_IMPORT_DIR}" "${PROJECT_SOURCE_DIR}/core/src")
 endif()

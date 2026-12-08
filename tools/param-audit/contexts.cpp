@@ -321,6 +321,30 @@ static std::vector<Context> contextsForBase (const ParamInfo& info)
         return out;
     }
 
+    if (k == "hyperdim.classic_mode")
+    {
+        add ("classic-hyper-stereo", { { "hyperdim.on", 1.0f }, { "hyperdim.mix", 60.0f }, { "hyperdim.dim_mix", 50.0f }, { "hyperdim.detune", 50.0f } });
+        return out;
+    }
+
+    if (k == "flanger.classic_mode" || k == "flanger.classic_phase")
+    {
+        add ("classic-flanger", { { "flanger.on", 1.0f }, { "flanger.mix", 75.0f }, { "flanger.depth", 55.0f }, { "flanger.feedback", 50.0f } });
+        return out;
+    }
+
+    if (k == "utility.classic_mode" || k == "utility.classic_width")
+    {
+        add ("classic-utility-wide", { { "utility.on", 1.0f }, { "utility.classic_mode", 1.0f }, { "utility.classic_width", 350.0f }, { "utility.pan", 25.0f }, { "utility.hpf", 250.0f } });
+        return out;
+    }
+
+    if (k == "distortion.classic_mix" || k == "distortion.classic_wet_trim")
+    {
+        add ("classic-distortion", { { "distortion.on", 1.0f }, { "distortion.type", 5.0f }, { "distortion.drive", 4.1f }, { "distortion.mix", 62.0f }, { "distortion.classic_mix", 1.0f }, { "distortion.classic_wet_trim", 0.1f } });
+        return out;
+    }
+
     if (k == "warp.classic_transfer")
     {
         add ("stacked-wavetable-warps", { { "osc1.warp.type", 27.0f }, { "osc1.warp.amount", 45.0f }, { "osc1.warp2.type", 37.0f }, { "osc1.warp2.amount", 30.0f } });

@@ -11,7 +11,10 @@
 
 #include "serum_importer.h"
 #include "sha256.h"
+#include "../engine/fx/fx_budget.h"
 #include "synthyboy/filters/filter_types.h"
+#include "synthyboy/params.h"
+#include "synthyboy/quality.h"
 #include "synthyboy/fx_rack.h"
 #include "synthyboy/fx_types.h"
 #include "synthyboy/modulation.h"
@@ -28,6 +31,31 @@ double clampd (double v, double lo, double hi) { return std::max (lo, std::min (
 constexpr double kSerumEqFreq1 = 209.6, kSerumEqFreq2 = 2040.7, kSerumEqReso = 60.0; // the Serum 2.1.5 defaults of the equalizer bands (measured: tools/ref-compare/eqdef.py)
 constexpr double kSerumLimitRatio = 1.0e5; // a Serum compressor RATIO from here on is the LIMIT detent (the file stores 1,000,000)
 
+// IR GAIN of our convolver (dB) that gives the level of the source convolution for the stored IpTrim knob: the knob spans -34 .. +6 dB linearly at 1 dB per dB
+// (+0.40 dB over nominal for the peak-normalised IR); earlier knots compressed above -8 dB only because the test preset clipped the +-4.0 host output rail (m-344).
+double convolveIrGainDb (double ipTrim)
+{
+    return std::clamp (ipTrim, -34.0, 6.0) + 0.40;
+}
+
+// Hall decay (ms) of our module for the Hall Delay knob (0 .. 100 %): the decay at which the envelope of the imported tail is closest to the source tail of
+// a clean burst through the Hall alone (m-298), linear in the logarithm of the decay between the knots.
+double hallDecayMs (double delayKnob)
+{
+    static const double knots[][2] = { { 0.0, 2500.0 }, { 10.0, 2520.0 }, { 25.0, 3300.0 }, { 50.0, 6080.0 }, { 65.0, 8250.0 }, { 80.0, 9800.0 }, { 88.0, 11200.0 }, { 95.0, 11900.0 }, { 100.0, 12200.0 } };
+    const double x = clampd (delayKnob, 0.0, 100.0);
+    const int count = static_cast<int> (sizeof knots / sizeof knots[0]);
+    for (int i = 1; i < count; ++i)
+        if (x <= knots[i][0])
+        {
+            const double t = (x - knots[i - 1][0]) / (knots[i][0] - knots[i - 1][0]);
+            return std::exp (std::log (knots[i - 1][1]) + t * (std::log (knots[i][1]) - std::log (knots[i - 1][1])));
+        }
+    return knots[count - 1][1];
+}
+
+// Output level (dB) of the imported Ladder Mg FX filter: ClassicLadderMg in fx_modules.cpp now applies the -1.95 dB base gain and linear drive directly.
+
 std::string modPrefix (int slot0)
 {
     char b[16];
@@ -39,8 +67,35 @@ std::string modPrefix (int slot0)
 // ---------------------------------------------------------------------------------------------------------------------------------------
 // effects
 // ---------------------------------------------------------------------------------------------------------------------------------------
+// The FX budget of the tiers that have one (tier low, quality.h): the units of this preset that the budget bypasses in that tier, evaluated on the imported keys with the engine's
+// own admission (FxBudget::evaluate), so the import report shows what the tier drops instead of hiding it (m-335).
+void Importer::fxBudgetNote()
+{
+    const int budgetPct = qualityForTier (Tier::low).fxBudgetPct;
+    if (budgetPct <= 0) return;
+    const bool force = [&]
+    {
+        const ParamInfo* info = findParamByKey ("reverb.force_enable");
+        const int idx = info != nullptr ? findParamIndex (info->id) : -1;
+        return idx >= 0 && R.values.plain[idx] >= 0.5f;
+    }();
+    const synth::FxBudgetResult res = synth::FxBudget::evaluate (R.values.plain, kFxAll, budgetPct, force);
+    std::string names;
+    for (int m = 0; m < 16; ++m)
+        if (res.overModules & (1u << m))
+            names += (names.empty() ? "" : ", ") + std::string (fxItemName (R.values.plain, FxRackItem { false, m }));
+    for (int s = 0; s < 16; ++s)
+        if (res.overSlots & (1u << s))
+            names += (names.empty() ? "" : ", ") + std::string (fxItemName (R.values.plain, FxRackItem { true, s })) + " (slot " + std::to_string (s + 1) + ")";
+    if (names.empty()) return;
+    char cost[64];
+    std::snprintf (cost, sizeof cost, "%.1f of %d percent", res.requestedCenti * 0.01, budgetPct);
+    entry (ItemKind::approximated, Reason::tierNote, "fx", "fx.budget.low", cost, "", names, "fx_budget_tier_low_bypasses", 0);
+}
+
 void Importer::fxRack (int rack, bool fileIsRack)
 {
+    struct BudgetNote { Importer* self; bool on; ~BudgetNote() { if (on) self->fxBudgetNote(); } } budgetNote { this, fileIsRack || rack == 2 }; // after the last rack, also when it is absent
     const std::string rname = fileIsRack ? "FXRack" : "FXRack" + std::to_string (rack);
     const int RK = get (0, rname.c_str());
     if (RK < 0) return;
@@ -319,6 +374,155 @@ void Importer::fxEntry (int rack, int index, int node, const std::string& path)
             put (g + "mode", eqGroup[b] == "mid2" ? 1.0 : eqGroup[b] == "mid" ? 0.0 : (eqType[b] == 2 ? 1.0 : 0.0), nullptr);   // low: Shelf | High pass, high: Shelf | Low pass, mid: Peak, mid2: Peak (1)
         }
     }
+    if (type == kFxTypeHyperDimension && isMap (pp))
+    {
+        if (const int dlv = find ("kParamDimELevelOut"); dlv >= 0 && isNumber (dlv))
+        {
+            const double v = std::max (num (dlv), 1.0e-4);
+            const double lvDb = 33.6 * std::log10 (2.0 * v);
+            derived ("kParamDimELevelOut", "hyperdim.level", lvDb, "hyper_dim_level_out");
+        }
+    }
+    if (type == kFxTypeUtility && isMap (pp))
+    {
+        if (const int wn = find ("kParamWidth"); wn >= 0 && isNumber (wn) && num (wn) > 200.0)
+        {
+            const double st = put ("utility.classic_width", num (wn), nullptr);
+            entry (ItemKind::imported, Reason::exact, area, mp + "/plainParams/kParamWidth", valueText (wn), "utility.classic_width", fmt (st), "");
+            consume (wn);
+        }
+    }
+    // Measured Vintage, Hall, and Plate reverb mappings run before the generic parameter loop so kParamDelay never overwrites predelay.
+    if (type == kFxTypeReverb && isMap (pp))
+    {
+        const int tn = find ("kParamType");
+        const std::string typeName = tn >= 0 && isText (tn) ? str (tn) : std::string ("kPlate");
+        const auto position = [&] (const char* param, double fallback) { const int n = find (param); return n >= 0 && isNumber (n) ? num (n) : fallback; };
+        const auto consumeZeroEffect = [&] (const char* param, const char* detail) {
+            if (const int n = find (param); n >= 0 && isNumber (n))
+            {
+                entry (ItemKind::ignored, Reason::exact, area, mp + "/plainParams/" + param, valueText (n), "", "", detail);
+                consume (n);
+            }
+        };
+        if (typeName == "kPlate")
+        {
+            consumeZeroEffect ("kParamDelay", "reverb_plate_ignores_delay");
+            consumeZeroEffect ("kParamFeedback", "reverb_plate_ignores_feedback");
+            consumeZeroEffect ("kParamFreqC", "reverb_plate_ignores_freq_c");
+            consumeZeroEffect ("kParamMode", "reverb_plate_ignores_mode");
+            if (const int fn = find ("kParamFreq"); fn >= 0 && isNumber (fn))
+            {
+                const double x = std::clamp (num (fn) / 100.0, 0.0, 1.0);
+                derived ("kParamFreq", "reverb.pre_low_cut", std::min (12000.0, 20.0 + 24000.0 * x * x * x), "reverb_cut_scale_fitted");
+            }
+            else put ("reverb.pre_low_cut", 20.0, nullptr);
+            if (const int fbn = find ("kParamFreqB"); fbn >= 0 && isNumber (fbn))
+            {
+                const double x = std::clamp (num (fbn) / 100.0, 0.0, 1.0);
+                derived ("kParamFreqB", "reverb.pre_high_cut", std::min (12000.0, 16000.0 / std::pow (100.0, x * x)), "reverb_cut_scale_fitted");
+            }
+            else put ("reverb.pre_high_cut", 12000.0, nullptr);
+            put ("reverb.high_shelf_gain", 0.0, nullptr);
+        }
+        else if (typeName == "kHall")
+        {
+            const double del = std::clamp (position ("kParamDelay", 35.0), 0.0, 100.0);
+            const double decayMs = hallDecayMs (del);
+            if (const int dn = find ("kParamDelay"); dn >= 0 && isNumber (dn))
+                derived ("kParamDelay", "reverb.decay", decayMs, "hall_decay_from_delay");
+            else
+                put ("reverb.decay", decayMs, nullptr);
+            consumeZeroEffect ("kParamFeedback", "reverb_hall_ignores_feedback");
+            consumeZeroEffect ("kParamMode", "reverb_hall_ignores_mode");
+            consumeZeroEffect ("kParamFreqC", "reverb_hall_ignores_freq_c");
+            consumeZeroEffect ("kParamVintageScale", "reverb_hall_ignores_vintage_scale");
+            consumeZeroEffect ("kParamVintageScaleB", "reverb_hall_ignores_vintage_scale_b");
+            if (const int fn = find ("kParamFreq"); fn >= 0 && isNumber (fn))
+            {
+                const double x = std::clamp (num (fn) / 100.0, 0.0, 1.0);
+                derived ("kParamFreq", "reverb.pre_low_cut", 20.0 * std::pow (600.0, x * x), "reverb_cut_scale_fitted");
+            }
+            else put ("reverb.pre_low_cut", 20.0, nullptr);
+            if (const int fbn = find ("kParamFreqB"); fbn >= 0 && isNumber (fbn))
+            {
+                const double x = std::clamp (num (fbn) / 100.0, 0.0, 1.0);
+                derived ("kParamFreqB", "reverb.high_shelf_gain", -6.0 * x * x, "hall_damping_from_freq_b");
+                put ("reverb.high_shelf_cutoff", 3000.0, nullptr);
+                put ("reverb.pre_high_cut", 12000.0, nullptr);
+            }
+            else
+            {
+                put ("reverb.high_shelf_gain", 0.0, nullptr);
+                put ("reverb.pre_high_cut", 12000.0, nullptr);
+            }
+        }
+        else if (typeName == "kSpace")
+        {
+            if (const int fn = find ("kParamFreq"); fn >= 0 && isNumber (fn))
+            {
+                const double x = std::clamp (num (fn) / 100.0, 0.0, 1.0);
+                derived ("kParamFreq", "reverb.pre_low_cut", std::min (12000.0, 20.0 * std::pow (600.0, x * x)), "reverb_cut_scale_fitted");
+            }
+            if (const int fbn = find ("kParamFreqB"); fbn >= 0 && isNumber (fbn))
+            {
+                const double x = std::clamp (num (fbn) / 100.0, 0.0, 1.0);
+                derived ("kParamFreqB", "reverb.pre_high_cut", std::min (12000.0, 16000.0 / std::pow (100.0, x * x)), "reverb_cut_scale_fitted");
+            }
+        }
+        else if (typeName == "kVintage")
+        {
+            if (const int delNode = find ("kParamDelay"); delNode >= 0 && isNumber (delNode))
+            {
+                const double del = num (delNode);
+                const double hsDb = std::clamp (-1.0 * (1.0 - std::min (del, 150.0) / 150.0), -6.0, 0.0);
+                derived ("kParamDelay", "reverb.high_shelf_gain", hsDb, "vintage_delay_damping");
+            }
+            const double del = position ("kParamDelay", 30.0);
+            const double vs = position ("kParamVintageScale", 0.0);
+            const double size = position ("kParamSize", 35.0);
+            const double vsb = position ("kParamVintageScaleB", 50.0);
+            const double mode = position ("kParamMode", 0.0);
+            const double fb = position ("kParamFeedback", 25.0);
+            double t60 = 0.0;
+            if (find ("kParamSize") < 0 && find ("kParamDelay") < 0)
+            {
+                static const double kScale[] = { 0, 50, 100 };
+                static const double kT60[] = { 0.93, 2.04, 3.9 };
+                const auto lerp = [] (const double* xs, const double* ys, int n, double v) {
+                    int i = 0; while (i + 2 < n && v > xs[i + 1]) ++i;
+                    const double t = std::clamp ((v - xs[i]) / (xs[i + 1] - xs[i]), 0.0, 1.0);
+                    return ys[i] + (ys[i + 1] - ys[i]) * t;
+                };
+                t60 = lerp (kScale, kT60, 3, vs);
+            }
+            else
+            {
+                t60 = del <= 0.0 ? 0.02 : std::max (8.0 * (vs / 100.0) * (size / 100.0) * (0.94 + 0.08 * (vsb / 100.0)) * (1.0 - 0.05 * (mode / 100.0)) * (1.0 - 0.02 * (fb / 100.0)), 0.05);
+            }
+            derived ("kParamVintageScale", "reverb.decay", t60 * 1000.0, "vintage_decay_from_scale");
+            if (const int fbn = find ("kParamFeedback"); fbn >= 0 && isNumber (fbn))
+            {
+                entry (ItemKind::approximated, Reason::tierNote, area, mp + "/plainParams/kParamFeedback", valueText (fbn), "reverb.decay", fmt (t60 * 1000.0), "vintage_decay_from_scale");
+                consume (fbn);
+            }
+            derived ("kParamVintageScaleB", "reverb.diff_a", 30.0 + 0.5 * vsb, "vintage_diffusion_from_scale_b");
+            derived ("kParamMode", "reverb.diff_b", std::clamp (75.0 - 0.35 * mode, 0.0, 100.0), "vintage_mode_diffusion_balance");
+            derived ("kParamFreqC", "reverb.chorus_rate", std::clamp (0.15 + 0.04 * position ("kParamFreqC", 20.0), 0.01, 8.0), "vintage_mod_rate_from_freq_c");
+            if (const int fn = find ("kParamFreq"); fn >= 0 && isNumber (fn))
+            {
+                const double x = std::clamp (num (fn) / 100.0, 0.0, 1.0);
+                derived ("kParamFreq", "reverb.pre_low_cut", 20.0 * std::pow (600.0, x * x), "reverb_cut_scale_fitted");
+            }
+            else put ("reverb.pre_low_cut", 20.0, nullptr);
+            if (const int fbn = find ("kParamFreqB"); fbn >= 0 && isNumber (fbn))
+            {
+                const double x = std::clamp (num (fbn) / 100.0, 0.0, 1.0);
+                derived ("kParamFreqB", "reverb.pre_high_cut", std::min (12000.0, 16000.0 / std::pow (100.0, x * x)), "reverb_cut_scale_fitted");
+            }
+            else put ("reverb.pre_high_cut", 12000.0, nullptr);
+        }
+    }
     if (isMap (pp))
         forMap (pp, [&] (const std::string& nm, int v, int)
         {
@@ -436,13 +640,21 @@ void Importer::fxEntry (int rack, int index, int node, const std::string& path)
         const Rule& rule = rows[r];
         if (! std::isfinite (rule.serumDefault) || rule.conv == Conv::enumName || find (rule.param) >= 0)
             continue;
-        bool keyGivenByTheFile = false;   // another parameter of the file writes the same key (reverb: PreDelay and Delay): the default of the absent one must not overwrite it
+        const bool keyGivenByTheFile = false;
+        (void) keyGivenByTheFile;
+        bool alreadyGiven = false;   // another parameter of the file writes the same key (reverb: PreDelay and Delay; hyper: DimELevelOut and LevelOut)
         for (size_t q = 0; q < count; ++q)
-            if (q != r && std::strcmp (rows[q].key, rule.key) == 0 && find (rows[q].param) >= 0) keyGivenByTheFile = true;
-        if (keyGivenByTheFile)
+            if (q != r && std::strcmp (rows[q].key, rule.key) == 0 && find (rows[q].param) >= 0) alreadyGiven = true;
+        if (type == kFxTypeHyperDimension && std::strcmp (rule.key, "hyperdim.level") == 0 && find ("kParamDimELevelOut") >= 0)
+            alreadyGiven = true;
+        if (alreadyGiven)
             continue;
-        const bool networkFeedback = type == kFxTypeReverb && rule.conv == Conv::logPercent && std::strcmp (rule.key, "reverb.decay") == 0 && find ("kParamType") >= 0
-                                     && isText (find ("kParamType")) && (str (find ("kParamType")) == "kSpace" || str (find ("kParamType")) == "kAbyss");
+        const std::string reverbType = type == kFxTypeReverb && find ("kParamType") >= 0 && isText (find ("kParamType")) ? str (find ("kParamType")) : std::string();
+        if (type == kFxTypeReverb && std::strcmp (rule.key, "reverb.decay") == 0
+            && (reverbType.empty() || reverbType == "kPlate" || reverbType == "kHall" || reverbType == "kVintage"))
+            continue;
+        const bool networkFeedback = type == kFxTypeReverb && rule.conv == Conv::logPercent && std::strcmp (rule.key, "reverb.decay") == 0
+                                     && (reverbType == "kSpace" || reverbType == "kAbyss");
         put (networkFeedback ? "reverb.feedback" : rule.key, networkFeedback ? rule.serumDefault : convertFx (rule, rule.serumDefault), nullptr);
     }
     // A510: the delay time of Serum with BeatSync on (the default of the module): the file value 0 .. 0.34 is a position on a scale of note values, not a time (measured on the
@@ -495,16 +707,7 @@ void Importer::fxEntry (int rack, int index, int node, const std::string& path)
             static const double kT60[] = { 0.36, 0.30, 0.48, 0.46, 0.77, 1.0, 1.6, 2.1, 2.2, 3.5, 4.6, 8.4, 10.6, 11.1, 12.0 };
             seconds = lerp (kSize, kT60, 15, position ("kParamSize", 35.0));
         }
-        else if (typeName == "kHall") seconds = 3.2;
-        else if (typeName == "kVintage")
-        {
-            static const double kScale[] = { 0, 50, 100 };
-            static const double kT60[] = { 0.93, 2.04, 3.9 };
-            seconds = lerp (kScale, kT60, 3, position ("kParamVintageScale", 0.0));
-        }
-        if (typeName == "kVintage")
-            derived ("kParamVintageScale", "reverb.decay", seconds * 1000.0, "vintage_decay_from_scale");
-        else if (seconds > 0.0)
+        if (seconds > 0.0)
             put ("reverb.decay", seconds * 1000.0, nullptr);
     }
     // A509: the wet signal of a Serum module has another level than ours (measured, tools/ref-compare: a C3 saw at 100 % wet, Serum minus ours); the dry signal
@@ -526,19 +729,24 @@ void Importer::fxEntry (int rack, int index, int node, const std::string& path)
         double wetGain = 0.0;
         if (type == kFxTypeDistortion)
         {
+            if (! tape) put ("distortion.classic_mix", 1.0, nullptr);
             const int mn = find ("kParamMode");
             const std::string mode = mn >= 0 && isText (mn) ? str (mn) : std::string ("kTube");
             double ourDrive = 0.0, gain = 0.0;
             if (fxDistortionLaw (mode, fileOrDefault ("kParamDrive", 25.0), ourDrive, gain))
             {
                 put ("distortion.drive", ourDrive, nullptr);
-                wetGain = gain;
+                if (tape) wetGain = gain;
+                else if (gain != 0.0) put ("distortion.classic_wet_trim", gain, nullptr);
             }
         }
         else if (type == kFxTypeHyperDimension)
         {
+            put ("hyperdim.classic_mode", 1.0, nullptr);
+            // the source Rate knob (0 .. 100 %) moves the voice delay triangle at x^2 Hz, x = knob / 100 (m-296)
+            const double rateKnob = std::clamp (fileOrDefault ("kParamRate", 40.0) / 100.0, 0.0, 1.0);
+            put ("hyperdim.rate", rateKnob * rateKnob, nullptr);
             const double unison = fileOrDefault ("kParamUnison", 4.0);
-            wetGain = hyperWetGainDb (unison);
             if (unison < 0.5) put ("hyperdim.mix", 0.0, nullptr);   // no voices: the module passes the dry signal
         }
         else if (type == kFxTypeReverb || type == kFxTypeDelay)
@@ -556,12 +764,22 @@ void Importer::fxEntry (int rack, int index, int node, const std::string& path)
             // The classic phaser evaluates the source Mix curve after modulation.
             put ("phaser.classic_response", 1.0, nullptr);
         }
+        else if (type == kFxTypeFlanger)
+        {
+            put ("flanger.classic_mode", 1.0, nullptr);
+        }
+        else if (type == kFxTypeUtility)
+        {
+            put ("utility.classic_mode", 1.0, nullptr);
+        }
         else wetGain = fxWetGainDb (type);
         if (type == kFxTypeFilter)
+        {
             put ("fxfilter.classic_mix", 1.0, nullptr);
+        }
         double probeWet = 0.0, probeLevel = 0.0;
         const bool haveLaw = fxMixRemap (type, 0.5, 0.0, probeWet, probeLevel);
-        const bool runtimeMix = type == kFxTypeChorus || tape || type == kFxTypeFilter || type == kFxTypeReverb || type == kFxTypeDelay;
+        const bool runtimeMix = type == kFxTypeChorus || type == kFxTypeDistortion || type == kFxTypeFilter || type == kFxTypeReverb || type == kFxTypeDelay || type == kFxTypeHyperDimension || type == kFxTypeFlanger;
         if (!runtimeMix && (std::fabs (wetGain) > 0.05 || haveLaw) && wetRule != nullptr && levelRule != nullptr && ! (type == kFxTypeHyperDimension && fileOrDefault ("kParamUnison", 4.0) < 0.5))
         {
             const double w = std::max (0.0, std::min (1.0, fileOrDefault ("kParamWet", wetRule->serumDefault) * 0.01));
@@ -581,7 +799,11 @@ void Importer::fxEntry (int rack, int index, int node, const std::string& path)
     // A518: the convolution of Serum 2.1.5 (measured on the real plug-in with the impulse files of the library): the impulse is normalised to the peak 1 and then multiplied by
     // IR GAIN (the knob is -34 .. +6 dB, default -18 dB), the DECAY is the T60 of an exponential envelope, the SIZE stretches the impulse by SIZE / 100: the engine runs the law convolve.law = Serum
     if (type == kFxTypeConvolve)
+    {
         put ("convolve.law", 1, nullptr);
+        const int trimNumber = find ("kParamIpTrim");
+        put ("convolve.ir_gain", convolveIrGainDb (trimNumber >= 0 && isNumber (trimNumber) ? num (trimNumber) : -18.0), nullptr);
+    }
     // The three-band detector smooths stereo power. The threshold span and attenuation
     // are measured with the other bands disabled. The band ratio scales the global strength linearly.
     if (type == kFxTypeCompressor && fileOrZero ("kParamMultiband") >= 0.5)
@@ -592,6 +814,7 @@ void Importer::fxEntry (int rack, int index, int node, const std::string& path)
             put ("compressor.release", 25.0 * std::log10 (90.0 / 0.1), nullptr);
         static const double kBandKneeDb[] = { -26.4, -22.78, -28.08 };
         static const double kLowerKneeDb[] = { -33.28, -34.30, -33.22 };  // measured from isolated bands (m-265)
+        static const double kDefaultDeadbandDb[] = { 7.0, 11.6, 5.3 };    // Serum default Deadband0..2 (3 dB floor, m-339)
         static const double kShiftScale[] = { 1.12, 1.0, 1.175 };
         static const double kThreshAt[] = { 0.0, 0.3, 0.42, 0.5, 0.6, 0.7, 0.8, 1.0 };
         static const double kShiftDb[] = { 30.0, 22.0, 8.89, 0.0, -13.29, -28.99, -41.0, -70.0 };
@@ -614,11 +837,16 @@ void Importer::fxEntry (int rack, int index, int node, const std::string& path)
             const std::string n = std::to_string (b);
             const double ud = std::clamp (fileOr (("kParamThreshUD" + n).c_str(), 100.0), 0.0, 200.0);
             const double offset = 0.24 * (ud - 100.0) + shift * kShiftScale[b];
+            const double deadband = std::max (3.0, fileOr (("kParamDeadband" + n).c_str(), kDefaultDeadbandDb[b]));
+            const double lowerDb = kLowerKneeDb[b] + offset - (deadband - kDefaultDeadbandDb[b]);
             const double ratio = std::clamp (fileOr (("kParamRatio" + n).c_str(), 1.0), 0.0, 1.0);
             const std::string g = std::string ("compressor.") + kBand[b] + ".";
             derived ("kParamThreshUD" + n, g + "upper_threshold", kBandKneeDb[b] + offset, "multiband_upper_and_lower_knees");
-            put (g + "lower_threshold", kLowerKneeDb[b] + offset, nullptr);
-            derived ("kParamRatioBelow", g + "lower_ratio", 100.0 * below, "multiband_upward_ratio_all_bands");
+            derived ("kParamDeadband" + n, g + "lower_threshold", lowerDb, "multiband_deadband_sets_lower_threshold");
+            // a per-band RatioBelow scales the global one (bass 808 Diesel: 0.318 global with bands 0.45 / 0 / 0.84; the product 14 / 0 / 27 % brings the stage from 1.23 / 1.13 to 0.55 / 0.53 dB, m-330)
+            const double lowerRatio = 100.0 * below * std::clamp (fileOr (("kParamRatioBelow" + n).c_str(), 1.0), 0.0, 1.0);
+            derived ("kParamRatioBelow", g + "lower_ratio", lowerRatio, "multiband_upward_ratio_all_bands");
+            derived ("kParamRatioBelow" + n, g + "lower_ratio", lowerRatio, "multiband_per_band_upward_ratio");
             derived ("kParamRatio" + n, g + "upper_ratio", 100.0 * strength * ratio, "multiband_downward_ratio");
             derived ("kParamGain" + n, g + "gain", makeupDb + fileOr (("kParamGain" + n).c_str(), 0.0), "multiband_gain_including_makeup");
         }
@@ -660,13 +888,13 @@ void Importer::fxEntry (int rack, int index, int node, const std::string& path)
             });
             consume (v);
         }
-        else if ((type == kFxTypePhaser || type == kFxTypeChorus) && nm == "lfophasor" && isNumber (v))
+        else if ((type == kFxTypePhaser || type == kFxTypeChorus || type == kFxTypeFlanger) && nm == "lfophasor" && isNumber (v))
         {
             const double phase = num (v);
-            const bool chorus = type == kFxTypeChorus;
-            const char* key = chorus ? "chorus.classic_phase" : "phaser.start_phase";
+            const char* key = type == kFxTypeChorus ? "chorus.classic_phase" : (type == kFxTypeFlanger ? "flanger.classic_phase" : "phaser.start_phase");
             const double degrees = put (key, 360.0 * (phase - std::floor (phase)), nullptr);
-            entry (ItemKind::approximated, Reason::exact, area, p, valueText (v), key, fmt (degrees), chorus ? "chorus_sweep_phase" : "phaser_sweep_phase");
+            const char* detail = type == kFxTypeChorus ? "chorus_sweep_phase" : (type == kFxTypeFlanger ? "flanger_sweep_phase" : "phaser_sweep_phase");
+            entry (ItemKind::approximated, Reason::exact, area, p, valueText (v), key, fmt (degrees), detail);
             consume (v);
         }
         else if (nm == "lfophasor" || nm == "lfo") acctRest (v, ItemKind::ignored, Reason::exact, area, p, "", "", "effect_lfo_runtime_state");
@@ -906,6 +1134,28 @@ void Importer::modSlots()
         {
             auto target = reportPaths.find (destType + std::to_string (destId));
             if (target != reportPaths.end()) reportPaths[name] = target->second;
+        }
+        else if (isNumber (idNode) && destType.rfind ("FX", 0) == 0 && destType.rfind ("FXSplit", 0) != 0 && destType != "FXRack")
+        {
+            // a route into an FX unit that is stored disabled and that nothing switches on is inactive: the unit id is 100 * rack + position in the rack. The key
+            // `<unit type><id>` of an earlier pass is used when present, else the unit is read from the rack list here, so the answer does not depend on the order of the passes
+            const std::string key = destType + std::to_string (destId);
+            const auto target = reportPaths.find (key);
+            if (target != reportPaths.end())
+                reportPaths[name] = target->second;
+            else if (! switchesModulated && destId >= 0 && destId / 100 < 3)
+            {
+                const int list = get (get (0, ("FXRack" + std::to_string (destId / 100)).c_str()), "FX");
+                const uint32_t pos = static_cast<uint32_t> (destId % 100);
+                if (list >= 0 && N (list).type == cbor::Type::array && ! N (list).floatArray && pos < N (list).count)
+                {
+                    int body = -1;
+                    forMap (static_cast<int> (d.kids[N (list).first + pos]), [&] (const std::string& nm, int v, int) { if (nm == destType && isMap (v)) body = v; });
+                    const int enable = get (get (body, "plainParams"), "kParamEnable");
+                    if (body >= 0 && isNumber (enable) && num (enable, 1.0) == 0.0)
+                        reportPaths[name] = SerumLossImpact::inactive;
+                }
+            }
         }
         // the main source
         const char* sname = "";

@@ -10,7 +10,9 @@
 #include <cstdarg>
 #include <cstdio>
 
+#include "../voice/classic_filter_drive.h"
 #include "fx_effects.h"
+#include "fx_hyper.h"
 #include "fx_module.h"
 #include "synthyboy/fx/hyper_dimension.h"
 #include "synthyboy/fx/utility.h"
@@ -321,6 +323,7 @@ public:
     {
         tape = K ("distortion.tape_mode"); type = K ("distortion.type"); drive = K ("distortion.drive"); mix = K ("distortion.mix"); order = K ("distortion.filter_order");
         cutoff = K ("distortion.filter_cutoff"); res = K ("distortion.filter_resonance"); blend = K ("distortion.filter_blend"); keytrack = K ("distortion.filter_keytrack");
+        classicMix = K ("distortion.classic_mix"); classicWetTrim = K ("distortion.classic_wet_trim");
     }
     int moduleIndex() const noexcept override { return 3; }
     void prepare (double sr) override { fx.prepare (sr); }
@@ -339,6 +342,8 @@ public:
         p.resonance = clamp01 (pct (b, d, res));
         p.blend = clamp01 (pct (b, d, blend)) * 2.0f;
         p.os2 = f.distOs2;
+        p.classicMix = classicMix >= 0 && b[classicMix] >= 0.5f;
+        p.classicWetDb = classicWetTrim >= 0 ? b[classicWetTrim] : 0.0f;
         fx.fast = f.lowCost;
         if (f.content != nullptr)
         {
@@ -361,7 +366,7 @@ public:
 
 private:
     Distortion fx;
-    int type, tape, drive, mix, order, cutoff, res, blend, keytrack;
+    int type, tape, drive, mix, order, cutoff, res, blend, keytrack, classicMix, classicWetTrim;
     bool os2 = false;
 };
 
@@ -435,7 +440,10 @@ public:
         dryGainRamp.reset();
         low6Left = {};
         low6Right = {};
+        ladderLeft = {};
+        ladderRight = {};
         useClassicLow6 = false;
+        useClassicLadderMg = false;
     }
     void configure (const FxFrame& f, const float* b, const float* d) noexcept override
     {
@@ -465,9 +473,22 @@ public:
         s.formantSpread = pct (b, d, formantSpread);
         s.formantTranspose = V (b, d, formantTranspose);
         s.resonance = pct (b, d, res);
+        useClassicMix = classicMix >= 0 && b[classicMix] >= 0.5f;
         const float drvDb = V (b, d, drive);
-        s.drive = drvDb * (1.0f / 20.0f);
-        s.driveDb = drvDb; // the classic models (0 .. 7) read the drive in dB (the voice filters set both)
+        if (useClassicMix && !s.clean)
+        {
+            const auto classicDrive = classicFilterDryDrive (drvDb * 5.0f);
+            s.drive = 0.0f;
+            s.driveDb = 0.0f;
+            s.inputHeadroomDb = kClassicMgLow12WetHeadroomDb;
+            s.inputDriveScale = classicDrive.gain / classicDrive.knee;
+            s.inputDriveKnee = classicDrive.knee;
+        }
+        else
+        {
+            s.drive = drvDb * (1.0f / 20.0f);
+            s.driveDb = drvDb; // the classic models (0 .. 7) read the drive in dB (the voice filters set both)
+        }
         s.blend = pct (b, d, blend);
         s.mix = 1.0f;
         s.var = pct (b, d, var);
@@ -480,21 +501,35 @@ public:
             fx.setPZCurve (nullptr, 0);
         fx.set (s);
         wetGain = wetMix (clamp01 (pct (b, d, mix)));
-        useClassicMix = classicMix >= 0 && b[classicMix] >= 0.5f;
         const bool nextClassicLow6 = useClassicMix && s.clean && drvDb == 0.0f
             && filters::extraFilterTypeOf (s.model, s.style) == static_cast<int> (filters::FilterType::Low6);
+        const bool nextClassicLadderMg = useClassicMix
+            && filters::extraFilterTypeOf (s.model, s.style) == static_cast<int> (filters::FilterType::MGLadder);
         if (nextClassicLow6 != useClassicLow6)
         {
             low6Left = {};
             low6Right = {};
-            if (!nextClassicLow6)
+            if (!nextClassicLow6 && !nextClassicLadderMg)
                 fx.reset();
             useClassicLow6 = nextClassicLow6;
+        }
+        if (nextClassicLadderMg != useClassicLadderMg)
+        {
+            ladderLeft = {};
+            ladderRight = {};
+            if (!nextClassicLadderMg && !nextClassicLow6)
+                fx.reset();
+            useClassicLadderMg = nextClassicLadderMg;
         }
         if (useClassicLow6)
         {
             low6Left.set (s.cutoffHz, f.sampleRate);
             low6Right.set (s.cutoffHzR > 0.0f ? s.cutoffHzR : s.cutoffHz, f.sampleRate);
+        }
+        if (useClassicLadderMg)
+        {
+            ladderLeft.set (s.cutoffHz, s.resonance, drvDb, f.sampleRate, s.noSmoothing);
+            ladderRight.set (s.cutoffHzR > 0.0f ? s.cutoffHzR : s.cutoffHz, s.resonance, drvDb, f.sampleRate, s.noSmoothing);
         }
         if (useClassicMix)
         {
@@ -519,6 +554,11 @@ public:
             {
                 low6Left.process (l + pos, wl, chunk, t0Base + pos, invP, period);
                 low6Right.process (r + pos, wr, chunk, t0Base + pos, invP, period);
+            }
+            else if (useClassicLadderMg)
+            {
+                ladderLeft.process (l + pos, wl, chunk, t0Base + pos, invP, period);
+                ladderRight.process (r + pos, wr, chunk, t0Base + pos, invP, period);
             }
             else
                 fx.process (l + pos, r + pos, wl, wr, chunk, (t0Base + pos) % kControlPeriod);
@@ -590,10 +630,85 @@ private:
         }
     };
 
+    // 2x-oversampled 4-pole ladder for the imported LadderMg FX filter: linear drive gain (no pre-filter cubic clip),
+    // source 136.782-st cutoff scale, and (1 + k) passband compensation (m-340).
+    struct ClassicLadderMg
+    {
+        float s[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
+        float lastCutoff = 0.0f, lastRes = -1.0f, lastDrv = -1.0f;
+        double lastRate = 0.0;
+        ControlRamp gRamp, kRamp, gainRamp;
+
+        void set (float hz, float res, float drvDb, double rate, bool jump) noexcept
+        {
+            if (jump)
+            {
+                gRamp.reset();
+                kRamp.reset();
+                gainRamp.reset();
+            }
+            float nextG = gRamp.cur;
+            if (hz != lastCutoff || rate != lastRate)
+            {
+                const float sourcePosition = std::max (0.0f, (12.0f * std::log2 (std::max (hz, 1.0f) / 440.0f) + 69.0f) / 135.0f);
+                const float sourceHz = 440.0f * std::exp2 ((136.782f * sourcePosition - 69.0f) / 12.0f);
+                const float overRate = 2.0f * static_cast<float> (std::max (rate, 1.0));
+                nextG = std::tan (kPif * std::min (sourceHz, 0.49f * overRate) / overRate);
+                lastCutoff = hz;
+                lastRate = rate;
+            }
+            float nextK = kRamp.cur;
+            if (res != lastRes)
+            {
+                const float r = clamp01 (res);
+                nextK = 3.92f * r;
+                lastRes = res;
+            }
+            float nextGain = gainRamp.cur;
+            if (drvDb != lastDrv)
+            {
+                nextGain = 0.799f * classicFilterDryDrive (drvDb * 5.0f).gain;
+                lastDrv = drvDb;
+            }
+            gRamp.set (nextG);
+            kRamp.set (nextK);
+            gainRamp.set (nextGain);
+        }
+
+        void process (const float* input, float* output, int n, int t0, float invP, int period) noexcept
+        {
+            const bool changing = gRamp.active (period) || kRamp.active (period) || gainRamp.active (period);
+            for (int i = 0; i < n; ++i)
+            {
+                const float g = changing ? gRamp.at (t0, i, invP) : gRamp.cur;
+                const float k = changing ? kRamp.at (t0, i, invP) : kRamp.cur;
+                const float gain = changing ? gainRamp.at (t0, i, invP) : gainRamp.cur;
+                const float G = g / (1.0f + g);
+                const float G0 = 1.0f / (1.0f + g);
+                const float G2 = G * G, G3 = G2 * G, G4 = G3 * G;
+                const float inScaled = input[i] * gain;
+                const float denom = 1.0f + k * G4;
+                float y4 = 0.0f;
+                for (int sub = 0; sub < 2; ++sub)
+                {
+                    const float S = G0 * (G3 * s[0] + G2 * s[1] + G * s[2] + s[3]);
+                    const float fb = std::tanh (S * 0.1f) * 10.0f;
+                    const float u = (inScaled - k * fb) / denom;
+                    const float v0 = G * (u - s[0]); const float y1 = v0 + s[0]; s[0] = flushDenormal (v0 + y1);
+                    const float v1 = G * (y1 - s[1]); const float y2 = v1 + s[1]; s[1] = flushDenormal (v1 + y2);
+                    const float v2 = G * (y2 - s[2]); const float y3 = v2 + s[2]; s[2] = flushDenormal (v2 + y3);
+                    const float v3 = G * (y3 - s[3]); y4 = v3 + s[3]; s[3] = flushDenormal (v3 + y4);
+                }
+                output[i] = y4 * (1.0f + k);
+            }
+        }
+    };
+
     FilterUnit fx;
     float wetGain = 1.0f, dryGain = 0.0f;
-    bool useClassicMix = false, useClassicLow6 = false;
+    bool useClassicMix = false, useClassicLow6 = false, useClassicLadderMg = false;
     ClassicLow6 low6Left, low6Right;
+    ClassicLadderMg ladderLeft, ladderRight;
     ControlRamp wetGainRamp, dryGainRamp;
     int model, style, cutoff, res, drive, blend, mix, var, keytrack, pan, combOffset, formantX, formantY, formantRes, formantSpread, formantTranspose, cleanMode, classicMix;
 };
@@ -605,15 +720,21 @@ public:
     FlangerModule() : FxModule (K ("flanger.level"))
     {
         mix = K ("flanger.mix"); feedback = K ("flanger.feedback"); rate = K ("flanger.rate"); sync = K ("flanger.sync"); division = K ("flanger.division");
-        depth = K ("flanger.depth"); center = K ("flanger.center"); phase = K ("flanger.phase_offset");
+        depth = K ("flanger.depth"); center = K ("flanger.center"); phase = K ("flanger.phase_offset"); classicMode = K ("flanger.classic_mode");
+        classicPhase = K ("flanger.classic_phase");
     }
     int moduleIndex() const noexcept override { return 6; }
     void prepare (double sr) override { fx.prepare (sr); }
-    void reset() noexcept override { fx.reset(); syncAlign.reset(); }
+    void reset() noexcept override { fx.reset(); syncAlign.reset(); lastPhase = -1.0f; }
     void configure (const FxFrame& f, const float* b, const float* d) noexcept override
     {
         Flanger::Params p;
-        p.mix = wetMix (clamp01 (pct (b, d, mix)));
+        p.classicMode = classicMode >= 0 && choice (b, classicMode) != 0;
+        const float initial = (p.classicMode && classicPhase >= 0) ? b[classicPhase] : -1.0f;
+        if (initial >= 0.0f && initial != lastPhase)
+            fx.setPhase (initial / 360.0f);
+        lastPhase = initial;
+        p.mix = p.classicMode ? clamp01 (pct (b, d, mix)) : wetMix (clamp01 (pct (b, d, mix)));
         p.feedback = pct (b, d, feedback);
         p.rate = lfoRate (b, d, rate, sync, division, f.bpm);
         syncAlign.apply (fx, b, sync, division, f.songBeats);
@@ -642,7 +763,8 @@ private:
     LfoSyncAlign syncAlign;
     MakeupCache<2> cache;
     makeup::BandGains gains {};
-    int mix, feedback, rate, sync, division, depth, center, phase;
+    int mix, feedback, rate, sync, division, depth, center, phase, classicMode, classicPhase;
+    float lastPhase = -1.0f;
 };
 
 // ---------------------------------------------------------------------------------------------------------------------------------- phaser
@@ -726,7 +848,7 @@ public:
         if (choice (b, classicMix) != 0)
         {
             // Full-wet amplitude relative to each native network at its default settings.
-            static constexpr float kNetworkGain[] = { 1.0f, 1.0964782f, 0.4623810f, 0.5623413f, 0.2238721f, 1.6788040f };
+            static constexpr float kNetworkGain[] = { 1.0f, 1.90f, 0.98f, 2.038f, 0.2238721f, 1.6788040f };
             p.classicWetGain = kNetworkGain[std::clamp (p.type, 0, 5)];
         }
         p.room = choice (b, room);
@@ -768,11 +890,21 @@ public:
     HyperModule() : FxModule (K ("hyperdim.level"))
     {
         rate = K ("hyperdim.rate"); unison = K ("hyperdim.unison"); detune = K ("hyperdim.detune"); mix = K ("hyperdim.mix");
-        dimSize = K ("hyperdim.dim_size"); dimMix = K ("hyperdim.dim_mix"); retrig = K ("hyperdim.retrig");
+        dimSize = K ("hyperdim.dim_size"); dimMix = K ("hyperdim.dim_mix"); retrig = K ("hyperdim.retrig"); classicMode = K ("hyperdim.classic_mode");
     }
     int moduleIndex() const noexcept override { return 9; }
-    void prepare (double sr) override { fx.prepare (sr, kControlPeriod); }
-    void reset() noexcept override { fx.reset(); notesSeen = false; lastNoteOns = 0; }
+    void prepare (double sr) override
+    {
+        fx.prepare (sr, kControlPeriod);
+        classic.prepare (sr);
+    }
+    void reset() noexcept override
+    {
+        fx.reset();
+        classic.reset();
+        notesSeen = false;
+        lastNoteOns = 0;
+    }
     void configure (const FxFrame& f, const float* b, const float* d) noexcept override
     {
         // hyperdim.retrig: every note-on restarts the hyper voices' LFO offsets; the notes before the module's first block do not count
@@ -785,8 +917,12 @@ public:
         {
             lastNoteOns = f.noteOns;
             if (retrig >= 0 && b[retrig] >= 0.5f)
+            {
                 fx.retrigger();
+                classic.retrigger();
+            }
         }
+        useClassic = classicMode >= 0 && choice (b, classicMode) != 0;
         fx::HyperDimension::Params p;
         p.enabled = true;
         p.hyperRate = V (b, d, rate);
@@ -797,12 +933,29 @@ public:
         const float dm = clamp01 (pct (b, d, dimMix));
         const float wm = wetMix (std::max (hm, dm));
         const bool forceProbe = (wm == 1.0f && hm == 0.0f && dm == 0.0f);
-        p.hyperMix = forceProbe ? 1.0f : hm;
-        p.dimMix = forceProbe ? 1.0f : dm;
+        const float resolvedHm = forceProbe ? 1.0f : hm;
+        const float resolvedDm = forceProbe ? 1.0f : dm;
+        if (useClassic)
+        {
+            classic.set (resolvedHm, p.hyperUnison, p.hyperDetune, p.hyperRate, resolvedDm, p.dimSize);
+            p.hyperMix = 0.0f;
+            p.dimMix = 0.0f;
+        }
+        else
+        {
+            p.hyperMix = resolvedHm;
+            p.dimMix = resolvedDm;
+        }
         p.levelDb = 0.0f; // the module applies the level
         fx.setParams (p);
     }
-    void run (float* l, float* r, int n) noexcept override { fx.process (l, r, n); }
+    void run (float* l, float* r, int n) noexcept override
+    {
+        if (useClassic)
+            classic.process (l, r, n, callPeriod());
+        else
+            fx.process (l, r, n);
+    }
     bool hasMakeup() const noexcept override { return true; }
     float makeupPower (const FxFrame&, const float* b, const float* d, const makeup::ProgramDesc& program) noexcept override
     {
@@ -820,9 +973,11 @@ private:
     MakeupCache<3> cache;
     makeup::BandGains gains {};
     fx::HyperDimension fx;
-    int rate, unison, detune, mix, dimSize, dimMix, retrig;
+    ClassicHyper classic;
+    int rate, unison, detune, mix, dimSize, dimMix, retrig, classicMode;
     uint32_t lastNoteOns = 0;
     bool notesSeen = false;
+    bool useClassic = false;
 };
 
 // ---------------------------------------------------------------------------------------------------------------------------------- Utility
@@ -833,33 +988,67 @@ public:
     {
         polL = K ("utility.polarity_l"); polR = K ("utility.polarity_r"); lpf = K ("utility.lpf"); hpf = K ("utility.hpf"); monoBass = K ("utility.mono_bass");
         monoFreq = K ("utility.mono_freq"); width = K ("utility.width"); pan = K ("utility.pan"); mix = K ("utility.mix");
+        classicMode = K ("utility.classic_mode"); classicWidth = K ("utility.classic_width");
     }
     int moduleIndex() const noexcept override { return 10; }
-    void prepare (double sr) override { fx.prepare (sr, kControlPeriod); }
-    void reset() noexcept override { fx.reset(); }
+    void prepare (double sr) override { fx.prepare (sr, kControlPeriod); classic.prepare (sr); }
+    void reset() noexcept override { fx.reset(); classic.reset(); }
     void configure (const FxFrame&, const float* b, const float* d) noexcept override
     {
+        useClassic = classicMode >= 0 && choice (b, classicMode) != 0;
+        const float lpfHz = V (b, d, lpf);
+        const float hpfHz = V (b, d, hpf);
+        const float mbHz = V (b, d, monoFreq);
+        const float cw = classicWidth >= 0 ? b[classicWidth] : -1.0f;
+        const float w = (useClassic && cw >= 0.0f) ? 0.01f * cw : pct (b, d, width);
+        const float pn = pct (b, d, pan);
+        const float mx = wetMix (clamp01 (pct (b, d, mix)));
+        if (useClassic)
+        {
+            ClassicUtility::Params cp;
+            cp.invertL = b[polL] >= 0.5f;
+            cp.invertR = b[polR] >= 0.5f;
+            cp.lpfFreq = lpfHz;
+            cp.lpfEnabled = true; // the source filters never leave the path, also at the ends of their knobs (20 Hz, 20 kHz)
+            cp.hpfFreq = hpfHz;
+            cp.hpfEnabled = true;
+            cp.monoBassEnabled = b[monoBass] >= 0.5f;
+            cp.monoBassFreq = mbHz;
+            cp.width = w;
+            cp.pan = pn;
+            cp.mix = mx;
+            classic.set (cp);
+            return;
+        }
         fx::Utility::Params p;
         p.enabled = true;
         p.invertL = b[polL] >= 0.5f;
         p.invertR = b[polR] >= 0.5f;
-        p.lpfFreq = V (b, d, lpf);
-        p.lpfEnabled = p.lpfFreq < 19990.0f;
-        p.hpfFreq = V (b, d, hpf);
-        p.hpfEnabled = p.hpfFreq > 20.5f;
+        p.lpfFreq = lpfHz;
+        p.lpfEnabled = lpfHz < 19990.0f;
+        p.hpfFreq = hpfHz;
+        p.hpfEnabled = hpfHz > 20.5f;
         p.monoBassEnabled = b[monoBass] >= 0.5f;
-        p.monoBassFreq = V (b, d, monoFreq);
-        p.width = pct (b, d, width);
-        p.pan = pct (b, d, pan);
-        p.mix = wetMix (clamp01 (pct (b, d, mix)));
+        p.monoBassFreq = mbHz;
+        p.width = w;
+        p.pan = pn;
+        p.mix = mx;
         p.levelDb = 0.0f;
         fx.setParams (p);
     }
-    void run (float* l, float* r, int n) noexcept override { fx.process (l, r, n); }
+    void run (float* l, float* r, int n) noexcept override
+    {
+        if (useClassic)
+            classic.process (l, r, n);
+        else
+            fx.process (l, r, n);
+    }
 
 private:
     fx::Utility fx;
-    int polL, polR, lpf, hpf, monoBass, monoFreq, width, pan, mix;
+    ClassicUtility classic;
+    int polL, polR, lpf, hpf, monoBass, monoFreq, width, pan, mix, classicMode, classicWidth;
+    bool useClassic = false;
 };
 
 // ---------------------------------------------------------------------------------------------------------------------------------- Bode

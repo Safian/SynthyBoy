@@ -75,3 +75,7 @@ Whole preset renders (valgrind, whole `synthyboy_preset_render` run of one prese
 ## Reverb & non-uniform Convolve on-device cost
 
 - **Reverb (`types 0..5`) & 3-stage non-uniform `ConvPlan` Convolve:** Measured on MPC Key 61 (core 3, 44.1 kHz): Reverb [m-068](../measurements/README.md#m-068), Convolve up to 11.9 s IRs [m-069](../measurements/README.md#m-069). `test: core/tests/test_fx.cpp`, `core/fx-extra-b/tests/test_convolve.cpp`.
+
+## Import report note
+
+The importer evaluates the budget of tier low on the imported keys with `FxBudget::evaluate` and lists the bypassed units in the import report (area `fx`, path `fx.budget.low`, detail `fx_budget_tier_low_bypasses`, value the requested cost against the budget, ours the unit names, for example `Reverb (slot 2), EQ (slot 3)` for the factory pad); the other tiers have no budget.

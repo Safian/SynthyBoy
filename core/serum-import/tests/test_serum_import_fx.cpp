@@ -1,0 +1,512 @@
+// SynthyBoy - tests of imported FX stage mappings and FX modulation parameters.
+// Copyright (C) 2026 Safian Szabolcs
+// SPDX-License-Identifier: AGPL-3.0-or-later
+#include <cmath>
+#include <vector>
+
+#include "serum_fixtures.h"
+#include "synthyboy/fx_rack.h"
+#include "synthyboy/preset.h"
+#include "test_runner.h"
+
+using namespace synthyboy;
+using namespace sbserum;
+
+namespace
+{
+Bytes wrapFxRack (const std::vector<Bytes>& slots)
+{
+    Preset p;
+    p.set ("FXRack0", map ({ { "FX", arr (slots) } }));
+    return p.file ("FXFixture");
+}
+
+Bytes fxModule (const char* name, double typeCode, const Map& params)
+{
+    return map ({
+        { "type", num (typeCode) },
+        { name, map ({ { "plainParams", map (params) } }) }
+    });
+}
+
+double slotPlain (const SerumImportResult& r, int slotIndex, const char* moduleKey)
+{
+    const auto& keys = fxInstanceKeys (slotIndex);
+    const int type = static_cast<int> (r.values.plain[keys.type]);
+    const auto& desc = fxTypeDescriptor (type);
+    const int targetIdx = findParamIndex (hashKey (moduleKey));
+    for (int j = 0; j < desc.count; ++j)
+        if (desc.source[j] == targetIdx)
+            return fxInstancePlain (type, j, r.values.plain[keys.p[j]]);
+    return -99999.0;
+}
+
+bool hasReportItem (const SerumImportResult& r, ItemKind kind, const std::string& pathSubstr)
+{
+    for (const auto& e : r.report.entries)
+        if (e.kind == kind && e.serumPath.find (pathSubstr) != std::string::npos)
+            return true;
+    return false;
+}
+} // namespace
+
+TEST (serum_fx_vintage_reverb_maps_scale_size_mode_freqc_and_predelay)
+{
+    // Build a Vintage Reverb matching Ladder settings plus non-zero kParamPreDelay to verify
+    // kParamDelay does not clobber predelay, and dropped Ladder fields are modeled.
+    const auto bytes = wrapFxRack ({
+        fxModule ("FXReverb", 6.0, {
+            { "kParamEnable", num (1.0) },
+            { "kParamType", text ("kVintage") },
+            { "kParamDelay", num (140.531) },
+            { "kParamPreDelay", num (0.045) },
+            { "kParamSize", num (61.696) },
+            { "kParamVintageScale", num (43.684) },
+            { "kParamVintageScaleB", num (79.357) },
+            { "kParamMode", num (16.784) },
+            { "kParamFreqC", num (19.708) },
+            { "kParamFreq", num (27.604) },
+            { "kParamFreqB", num (12.604) },
+            { "kParamFeedback", num (11.198) },
+            { "kParamWidth", num (28.906) },
+            { "kParamWet", num (0.0) }
+        })
+    });
+    const auto r = run (bytes);
+    CHECK_EQ (r.status, ImportStatus::ok);
+    CHECK_NEAR (slotPlain (r, 0, "reverb.predelay"), 45.0, 0.05);
+    CHECK_NEAR (slotPlain (r, 0, "reverb.decay"), 2140.7, 30.0);
+    CHECK_NEAR (slotPlain (r, 0, "reverb.chorus_rate"), 0.15 + 0.04 * 19.708, 0.02);
+    CHECK (slotPlain (r, 0, "reverb.pre_low_cut") < 40.0);
+    CHECK (slotPlain (r, 0, "reverb.pre_high_cut") > 11900.0);
+    CHECK (! hasReportItem (r, ItemKind::dropped, "FXReverb"));
+
+    // Verify kParamSize scales Vintage T60 linearly (size 10 vs 61.7 -> ~0.35s).
+    const auto smallBytes = wrapFxRack ({
+        fxModule ("FXReverb", 6.0, {
+            { "kParamEnable", num (1.0) },
+            { "kParamType", text ("kVintage") },
+            { "kParamDelay", num (140.531) },
+            { "kParamSize", num (10.0) },
+            { "kParamVintageScale", num (43.684) }
+        })
+    });
+    const auto rSmall = run (smallBytes);
+    CHECK_EQ (rSmall.status, ImportStatus::ok);
+    CHECK_NEAR (slotPlain (rSmall, 0, "reverb.predelay"), 0.0, 1e-4);
+    CHECK_NEAR (slotPlain (rSmall, 0, "reverb.decay"), 349.5, 40.0);
+}
+
+TEST (serum_fx_plate_reverb_ignores_kParamDelay_for_predelay)
+{
+    const auto bytes = wrapFxRack ({
+        fxModule ("FXReverb", 6.0, {
+            { "kParamEnable", num (1.0) },
+            { "kParamType", text ("kPlate") },
+            { "kParamDelay", num (140.0) },
+            { "kParamSize", num (35.0) }
+        })
+    });
+    const auto r = run (bytes);
+    CHECK_EQ (r.status, ImportStatus::ok);
+    CHECK_NEAR (slotPlain (r, 0, "reverb.predelay"), 0.0, 1e-4);
+    CHECK_NEAR (slotPlain (r, 0, "reverb.decay"), 3500.0, 10.0);
+}
+
+TEST (serum_fx_lead_cal_delay_and_convolve_have_no_dropped_fx_fields)
+{
+    MemResolver res;
+    std::vector<float> ir (4410, 0.0f);
+    ir[0] = 1.0f;
+    ir[441] = 0.25f;
+    res.files["Impulses/Hall.wav"] = wavFloat (ir);
+
+    const auto conv = map ({
+        { "type", num (9.0) },
+        { "FXConv", map ({
+            { "relativePathToIR", text ("Hall.wav") },
+            { "numChannels", num (1) },
+            { "numFrames", num (4410) },
+            { "plainParams", map ({
+                { "kParamEnable", num (1.0) },
+                { "kParamIpTrim", num (-14.369) },
+                { "kParamWet", num (8.924) }
+            }) }
+        }) }
+    });
+    const auto del = fxModule ("FXDelay", 4.0, {
+        { "kParamEnable", num (1.0) },
+        { "kParamMode", num (0.0) },
+        { "kParamBeatSync", num (1.0) },
+        { "kParamTimeL", num (0.072629) },
+        { "kParamTimeR", num (0.059344) },
+        { "kParamOffsetR", num (1.5) },
+        { "kParamFreq", num (603.552) },
+        { "kParamBW", num (3.263) },
+        { "kParamWet", num (0.0) }
+    });
+    Preset p;
+    p.set ("FXRack0", map ({ { "FX", arr ({ del, conv }) } }));
+    const auto r = run (p.file ("LeadCalFX"), &res);
+    CHECK_EQ (r.status, ImportStatus::ok);
+    CHECK (! hasReportItem (r, ItemKind::dropped, "FXDelay"));
+    CHECK (! hasReportItem (r, ItemKind::dropped, "FXConv"));
+    CHECK_NEAR (slotPlain (r, 0, "delay.style"), 1.0, 1e-4);
+    CHECK_NEAR (slotPlain (r, 0, "delay.offset"), 1.5, 1e-4);
+    CHECK_NEAR (slotPlain (r, 0, "delay.division"), 4.0, 1e-4);
+    CHECK_NEAR (slotPlain (r, 0, "delay.division2"), 5.0, 1e-4);
+    CHECK_EQ (value (r, "convolve.on"), 1.0f);
+    CHECK_EQ (value (r, "convolve.law"), 1.0f);
+    CHECK_NEAR (value (r, "convolve.ir_gain"), -13.97, 0.05);
+}
+
+// Convolution: IpTrim follows 1 dB/dB linearly across [-34, +6] dB (+0.40 dB peak-norm offset; m-344, correcting the clipped Woody table in m-299)
+// and the source Wet law E = sin^2(pi w / 200), D = 1 - E^2 against our equal power module (Wet 19.12 -> convolve.mix 5.6, level -0.03 dB).
+TEST (serum_fx_convolve_ir_gain_follows_the_measured_knob_and_wet_uses_the_source_law)
+{
+    MemResolver res;
+    std::vector<float> ir (4410, 0.0f);
+    ir[0] = 1.0f;
+    res.files["Impulses/Hall.wav"] = wavFloat (ir);
+    const struct { double trim, ourGain; } knots[] = { { -40.0, -33.60 }, { -26.0, -25.60 }, { -13.33, -12.93 }, { -8.0, -7.60 }, { 0.0, 0.40 }, { 6.0, 6.40 }, { 10.0, 6.40 } };
+    for (const auto& k : knots)
+    {
+        const auto conv = map ({
+            { "type", num (9.0) },
+            { "FXConv", map ({
+                { "relativePathToIR", text ("Hall.wav") }, { "numChannels", num (1) }, { "numFrames", num (4410) },
+                { "plainParams", map ({ { "kParamEnable", num (1.0) }, { "kParamIpTrim", num (k.trim) }, { "kParamWet", num (19.12) } }) }
+            }) }
+        });
+        Preset p;
+        p.set ("FXRack0", map ({ { "FX", arr ({ conv }) } }));
+        const auto r = run (p.file ("ConvTrim"), &res);
+        CHECK_EQ (r.status, ImportStatus::ok);
+        CHECK_NEAR (value (r, "convolve.ir_gain"), k.ourGain, 0.05);
+        CHECK_NEAR (value (r, "convolve.mix"), 5.6, 0.25);
+        CHECK_NEAR (value (r, "convolve.level"), -0.03, 0.1);
+    }
+}
+
+TEST (serum_fx_hall_and_plate_reverb_cuts_decay_and_unused_fields)
+{
+    // pad kHall: Delay=36.47 -> decay (~3.4 s), Feedback ignored, FreqB=50 -> shelf damp + open high cut.
+    const auto hallBytes = wrapFxRack ({
+        fxModule ("FXReverb", 6.0, {
+            { "kParamEnable", num (1.0) },
+            { "kParamType", text ("kHall") },
+            { "kParamSize", num (54.695) },
+            { "kParamDelay", num (36.47) },
+            { "kParamFeedback", num (28.0) },
+            { "kParamFreq", num (29.578) },
+            { "kParamFreqB", num (50.0) },
+            { "kParamFreqC", num (42.4) },
+            { "kParamMode", num (58.6) },
+            { "kParamVintageScale", num (59.6) },
+            { "kParamVintageScaleB", num (24.4) },
+            { "kParamWidth", num (0.0) },
+            { "kParamWet", num (100.0) }
+        })
+    });
+    const auto rHall = run (hallBytes);
+    CHECK_EQ (rHall.status, ImportStatus::ok);
+    CHECK (! hasReportItem (rHall, ItemKind::dropped, "FXReverb"));
+    CHECK_NEAR (slotPlain (rHall, 0, "reverb.predelay"), 0.0, 1e-4);
+    CHECK_NEAR (slotPlain (rHall, 0, "reverb.decay"), 4367.0, 40.0);
+    // the Hall decay knots of the source tail fit (m-298): Delay 10 / 25 / 50 / 80 / 100 % -> 2.52 / 3.30 / 6.08 / 9.80 / 12.2 s
+    const struct { double knob, decayMs; } hallKnots[] = { { 10.0, 2520.0 }, { 25.0, 3300.0 }, { 50.0, 6080.0 }, { 80.0, 9800.0 }, { 100.0, 12200.0 } };
+    for (const auto& k : hallKnots)
+    {
+        const auto kb = wrapFxRack ({ fxModule ("FXReverb", 6.0, { { "kParamEnable", num (1.0) }, { "kParamType", text ("kHall") }, { "kParamDelay", num (k.knob) }, { "kParamWet", num (100.0) } }) });
+        CHECK_NEAR (slotPlain (run (kb), 0, "reverb.decay"), k.decayMs, 0.01 * k.decayMs);
+    }
+    CHECK (slotPlain (rHall, 0, "reverb.pre_low_cut") < 50.0);
+    CHECK (slotPlain (rHall, 0, "reverb.pre_high_cut") >= 11999.0);
+    CHECK (slotPlain (rHall, 0, "reverb.high_shelf_gain") < -0.5);
+
+    // chord kPlate: Mode & FreqC ignored (zero audio effect), Freq=64.36 -> high lowcut, FreqB=10.75 -> open high cut.
+    const auto plateBytes = wrapFxRack ({
+        fxModule ("FXReverb", 6.0, {
+            { "kParamEnable", num (1.0) },
+            { "kParamType", text ("kPlate") },
+            { "kParamSize", num (25.84) },
+            { "kParamFeedback", num (69.29) },
+            { "kParamFreq", num (64.36) },
+            { "kParamFreqB", num (10.75) },
+            { "kParamFreqC", num (3.61) },
+            { "kParamMode", num (65.32) },
+            { "kParamWet", num (51.3) }
+        })
+    });
+    const auto rPlate = run (plateBytes);
+    CHECK_EQ (rPlate.status, ImportStatus::ok);
+    CHECK (! hasReportItem (rPlate, ItemKind::dropped, "FXReverb"));
+    CHECK (slotPlain (rPlate, 0, "reverb.pre_low_cut") > 5000.0);
+    CHECK (slotPlain (rPlate, 0, "reverb.pre_high_cut") >= 11999.0);
+    CHECK_NEAR (slotPlain (rPlate, 0, "reverb.high_shelf_gain"), 0.0, 1e-4);
+}
+
+TEST (serum_fx_hyper_dimension_classic_mode_and_level_law)
+{
+    const auto bytes = wrapFxRack ({
+        fxModule ("FXHyperD", 10.0, {
+            { "kParamEnable", num (1.0) },
+            { "kParamUnison", num (5.0) },
+            { "kParamDetune", num (53.85) },
+            { "kParamRate", num (44.35) },
+            { "kParamWet", num (29.59) },
+            { "kParamDimESize", num (60.52) },
+            { "kParamDimEWet", num (0.74) },
+            { "kParamDimELevelOut", num (0.3) }
+        })
+    });
+    const auto r = run (bytes);
+    CHECK_EQ (r.status, ImportStatus::ok);
+    CHECK (! hasReportItem (r, ItemKind::dropped, "FXHyperD"));
+    CHECK_EQ (slotPlain (r, 0, "hyperdim.classic_mode"), 1.0f);
+    CHECK_NEAR (slotPlain (r, 0, "hyperdim.mix"), 29.59, 0.05);
+    CHECK_NEAR (slotPlain (r, 0, "hyperdim.dim_size"), 60.52, 0.05);
+    CHECK_NEAR (slotPlain (r, 0, "hyperdim.dim_mix"), 0.74, 0.05);
+    CHECK_NEAR (slotPlain (r, 0, "hyperdim.level"), 33.6 * std::log10 (0.6), 0.1);
+    // the Rate knob moves the voice delay triangle at knob^2 Hz (m-296: 0.0225 Hz at 15 %, 0.0987 Hz at 31 %, 0.37 Hz at 60 %)
+    CHECK_NEAR (slotPlain (r, 0, "hyperdim.rate"), 0.4435 * 0.4435, 0.002);
+}
+
+TEST (serum_fx_flanger_and_utility_classic_modes_and_width)
+{
+    const auto flangerDefaultBytes = wrapFxRack ({
+        fxModule ("FXFlanger", 7.0, {
+            { "kParamEnable", num (1.0) },
+            { "kParamDepth", num (53.07) },
+            { "kParamFeedback", num (59.21) },
+            { "kParamWet", num (77.63) }
+        })
+    });
+    const auto rf0 = run (flangerDefaultBytes);
+    CHECK_EQ (rf0.status, ImportStatus::ok);
+    CHECK_EQ (slotPlain (rf0, 0, "flanger.classic_mode"), 1.0f);
+    CHECK_NEAR (slotPlain (rf0, 0, "flanger.phase_offset"), 180.0, 1e-4);
+
+    const auto flangerWideBytes = wrapFxRack ({
+        fxModule ("FXFlanger", 7.0, {
+            { "kParamEnable", num (1.0) },
+            { "kParamWidth", num (50.0) }
+        })
+    });
+    const auto rf50 = run (flangerWideBytes);
+    CHECK_EQ (rf50.status, ImportStatus::ok);
+    CHECK_EQ (slotPlain (rf50, 0, "flanger.classic_mode"), 1.0f);
+    CHECK_NEAR (slotPlain (rf50, 0, "flanger.phase_offset"), 50.0, 1e-4);
+
+    // FXUtils >200% Width routes to utility.classic_width while <=200% keeps utility.width, with zero dropped FX fields.
+    const auto utilsWideBytes = wrapFxRack ({
+        fxModule ("FXUtils", 11.0, {
+            { "kParamEnable", num (1.0) },
+            { "kParamWidth", num (423.18) },
+            { "kParamBalance", num (38.08) },
+            { "kParamPolarityR", num (1.0) },
+            { "kParamLFMono", num (1.0) },
+            { "kParamLFXover", num (151.9) }
+        })
+    });
+    const auto ruWide = run (utilsWideBytes);
+    CHECK_EQ (ruWide.status, ImportStatus::ok);
+    CHECK (! hasReportItem (ruWide, ItemKind::dropped, "FXUtils"));
+    CHECK_EQ (slotPlain (ruWide, 0, "utility.classic_mode"), 1.0f);
+    CHECK_NEAR (slotPlain (ruWide, 0, "utility.classic_width"), 423.18, 0.05);
+
+    const auto utilsNarrowBytes = wrapFxRack ({
+        fxModule ("FXUtils", 11.0, {
+            { "kParamEnable", num (1.0) },
+            { "kParamWidth", num (150.0) }
+        })
+    });
+    const auto ruNarrow = run (utilsNarrowBytes);
+    CHECK_EQ (ruNarrow.status, ImportStatus::ok);
+    CHECK_EQ (slotPlain (ruNarrow, 0, "utility.classic_mode"), 1.0f);
+    CHECK_NEAR (slotPlain (ruNarrow, 0, "utility.width"), 150.0, 0.05);
+    CHECK (slotPlain (ruNarrow, 0, "utility.classic_width") < 0.0f);
+}
+
+// Bass 808 multiband compressor: the global RatioBelow 0.318 is scaled by the per-band RatioBelow 0.45 / 0 / 0.84 (stage spectrum 1.23 -> 0.55 dB, envelope 1.13 -> 0.53 dB, m-330).
+TEST (serum_fx_multiband_comp_scales_the_global_ratio_below_by_the_band_value)
+{
+    const auto bytes = wrapFxRack ({
+        fxModule ("FXComp", 5.0, {
+            { "kParamEnable", num (1.0) }, { "kParamMultiband", num (1.0) }, { "kParamRatioBelow", num (0.3177083730697632) },
+            { "kParamRatioBelow0", num (0.45) }, { "kParamRatioBelow1", num (0.0) }, { "kParamRatioBelow2", num (0.84) }, { "kParamWet", num (64.62) }
+        })
+    });
+    const auto r = run (bytes);
+    CHECK_EQ (r.status, ImportStatus::ok);
+    CHECK_NEAR (slotPlain (r, 0, "compressor.low.lower_ratio"), 14.30, 0.1);
+    CHECK_NEAR (slotPlain (r, 0, "compressor.mid.lower_ratio"), 0.0, 0.1);
+    CHECK_NEAR (slotPlain (r, 0, "compressor.high.lower_ratio"), 26.69, 0.1);
+    CHECK (! hasReportItem (r, ItemKind::dropped, "kParamRatioBelow"));
+}
+
+// Bell Ladder Mg FX filter: ClassicLadderMg in fx_modules.cpp applies the -1.95 dB base gain and linear drive gain directly, leaving fxfilter.level at the stored output level (m-340).
+TEST (serum_fx_ladder_mg_filter_level_follows_the_measured_drive_gain)
+{
+    const auto importFilter = [] (double drive, double levelOut)
+    {
+        return run (wrapFxRack ({ fxModule ("FXFilter", 7.0, { { "kParamEnable", num (1.0) }, { "kParamType", text ("LadderMg") }, { "kParamFreq", num (0.52) },
+                                                              { "kParamDrive", num (drive) }, { "kParamLevelOut", num (levelOut) }, { "kParamWet", num (100.0) } }) }));
+    };
+    const auto r0 = importFilter (0.0, 0.5);
+    const auto r100 = importFilter (100.0, 0.5);
+    CHECK_EQ (slotPlain (r0, 0, "fxfilter.classic_mix"), 1.0f);
+    CHECK_NEAR (slotPlain (r0, 0, "fxfilter.level"), 0.0, 1.0e-4);
+    CHECK_NEAR (slotPlain (r100, 0, "fxfilter.level"), 0.0, 1.0e-4);
+    CHECK_NEAR (slotPlain (r100, 0, "fxfilter.drive"), 20.0, 1.0e-4);
+}
+
+// The import report lists the units that the FX budget of tier low bypasses (Hyper 20 + Reverb 20 percent against 35): the engine's own admission evaluates the imported keys (m-335).
+TEST (serum_fx_import_report_lists_the_units_the_low_tier_budget_bypasses)
+{
+    const auto bypassed = [] (const SerumImportResult& r) -> std::string
+    {
+        for (const auto& e : r.report.entries)
+            if (e.detail == "fx_budget_tier_low_bypasses")
+                return e.ourValue;
+        return "";
+    };
+    const auto heavy = run (wrapFxRack ({
+        fxModule ("FXHyperD", 11.0, { { "kParamEnable", num (1.0) }, { "kParamWet", num (50.0) } }),
+        fxModule ("FXReverb", 6.0, { { "kParamEnable", num (1.0) }, { "kParamType", text ("kHall") }, { "kParamWet", num (30.0) } })
+    }));
+    CHECK_EQ (heavy.status, ImportStatus::ok);
+    CHECK (bypassed (heavy).find ("Reverb") != std::string::npos);
+    const auto light = run (wrapFxRack ({ fxModule ("FXUtils", 11.0, { { "kParamEnable", num (1.0) }, { "kParamWidth", num (150.0) } }) }));
+    CHECK_EQ (light.status, ImportStatus::ok);
+    CHECK_EQ (bypassed (light), std::string());
+}
+
+// Multiband compressor Deadband0..2 shifts each band's upward lower threshold by -1 dB per unit with a 3 dB floor, leaving upper thresholds and omitted defaults unchanged (m-339).
+TEST (serum_fx_multiband_comp_deadband_sets_lower_threshold_with_floor)
+{
+    const auto def = run (wrapFxRack ({
+        fxModule ("FXComp", 5.0, { { "kParamEnable", num (1.0) }, { "kParamMultiband", num (1.0) }, { "kParamRatioBelow", num (0.8) } })
+    }));
+    CHECK_EQ (def.status, ImportStatus::ok);
+    CHECK_NEAR (slotPlain (def, 0, "compressor.low.lower_threshold"), -33.28, 0.05);
+    CHECK_NEAR (slotPlain (def, 0, "compressor.mid.lower_threshold"), -34.30, 0.05);
+    CHECK_NEAR (slotPlain (def, 0, "compressor.high.lower_threshold"), -33.22, 0.05);
+
+    const auto varied = run (wrapFxRack ({
+        fxModule ("FXComp", 5.0, {
+            { "kParamEnable", num (1.0) }, { "kParamMultiband", num (1.0) }, { "kParamRatioBelow", num (0.8) },
+            { "kParamDeadband0", num (0.0) }, { "kParamDeadband1", num (24.0) }, { "kParamDeadband2", num (3.0) }
+        })
+    }));
+    CHECK_EQ (varied.status, ImportStatus::ok);
+    CHECK_NEAR (slotPlain (varied, 0, "compressor.low.upper_threshold"), -26.40, 0.05);
+    CHECK_NEAR (slotPlain (varied, 0, "compressor.mid.upper_threshold"), -22.78, 0.05);
+    CHECK_NEAR (slotPlain (varied, 0, "compressor.low.lower_threshold"), -29.28, 0.05);
+    CHECK_NEAR (slotPlain (varied, 0, "compressor.mid.lower_threshold"), -46.70, 0.05);
+    CHECK_NEAR (slotPlain (varied, 0, "compressor.high.lower_threshold"), -30.92, 0.05);
+    CHECK (! hasReportItem (varied, ItemKind::dropped, "kParamDeadband"));
+}
+
+// Non-tape FXDistortion sets distortion.classic_mix = 1 and keeps distortion.mix in source percentage so runtime modulation of Wet follows Serum's dry/wet curve.
+TEST (serum_fx_distortion_uses_runtime_classic_mix_and_wet_trim)
+{
+    const auto r = run (wrapFxRack ({
+        fxModule ("FXDistortion", 4.0, {
+            { "kParamEnable", num (1.0) }, { "kParamMode", text ("kDownsample") },
+            { "kParamDrive", num (13.6) }, { "kParamWet", num (0.0) }
+        })
+    }));
+    CHECK_EQ (r.status, ImportStatus::ok);
+    CHECK_EQ (slotPlain (r, 0, "distortion.classic_mix"), 1.0f);
+    CHECK_NEAR (slotPlain (r, 0, "distortion.mix"), 0.0, 1.0e-4);
+    CHECK_NEAR (slotPlain (r, 0, "distortion.level"), 0.0, 1.0e-4);
+    CHECK_NEAR (slotPlain (r, 0, "distortion.classic_wet_trim"), 0.1, 0.02);
+}
+
+TEST (serum_fx_flanger_lfophasor_maps_to_classic_phase)
+{
+    const auto withPhasor = wrapFxRack ({
+        map ({
+            { "type", num (1.0) },
+            { "FXFlanger", map ({
+                { "lfophasor", num (0.709737) },
+                { "plainParams", map ({ { "kParamEnable", num (1.0) },
+                                        { "kParamDepth", num (53.07) },
+                                        { "kParamFeedback", num (59.21) },
+                                        { "kParamWet", num (77.63) } }) }
+            }) }
+        })
+    });
+    const auto r = run (withPhasor);
+    CHECK_EQ (r.status, ImportStatus::ok);
+    CHECK_NEAR (slotPlain (r, 0, "flanger.classic_phase"), 360.0 * 0.709737, 1.0e-3);
+    CHECK_NEAR (slotPlain (r, 0, "flanger.phase_offset"), 180.0, 1.0e-4);
+
+    // Omitting lfophasor leaves flanger.classic_phase at its inactive default (-1.0).
+    const auto omitted = wrapFxRack ({
+        fxModule ("FXFlanger", 1.0, { { "kParamEnable", num (1.0) } })
+    });
+    const auto r0 = run (omitted);
+    CHECK_EQ (r0.status, ImportStatus::ok);
+    CHECK_NEAR (slotPlain (r0, 0, "flanger.classic_phase"), -1.0, 1.0e-5);
+}
+
+TEST (serum_fx_hall_reverb_freq_and_freq_b_curves)
+{
+    const auto hallAt = [&] (double freqPct, double freqBPct)
+    {
+        return run (wrapFxRack ({
+            fxModule ("FXReverb", 6.0, {
+                { "kParamEnable", num (1.0) },
+                { "kParamType", text ("kHall") },
+                { "kParamDelay", num (36.47) },
+                { "kParamSize", num (54.7) },
+                { "kParamFreq", num (freqPct) },
+                { "kParamFreqB", num (freqBPct) },
+                { "kParamWet", num (100.0) }
+            })
+        }));
+    };
+
+    const auto low0 = hallAt (0.0, 0.0);
+    const auto mid50 = hallAt (50.0, 50.0);
+    const auto hi100 = hallAt (100.0, 100.0);
+
+    // kParamFreq maps to 20 * 600^(x^2); imported Hall inverts x^2 to drive its soft RBJ low-shelf.
+    CHECK_NEAR (slotPlain (low0, 0, "reverb.pre_low_cut"), 20.0, 1e-4);
+    CHECK_NEAR (slotPlain (mid50, 0, "reverb.pre_low_cut"), 20.0 * std::pow (600.0, 0.25), 0.5);
+    CHECK_NEAR (slotPlain (hi100, 0, "reverb.pre_low_cut"), 12000.0, 0.5);
+
+    // kParamFreqB encodes -6 * x^2 in reverb.high_shelf_gain while leaving pre_high_cut open at 12 kHz so Nyquist compensation stays inside imported Hall.
+    CHECK_NEAR (slotPlain (low0, 0, "reverb.high_shelf_gain"), 0.0, 1e-4);
+    CHECK_NEAR (slotPlain (mid50, 0, "reverb.high_shelf_gain"), -1.5, 1e-3);
+    CHECK_NEAR (slotPlain (hi100, 0, "reverb.high_shelf_gain"), -6.0, 1e-3);
+    CHECK_NEAR (slotPlain (hi100, 0, "reverb.high_shelf_cutoff"), 3000.0, 1e-3);
+    CHECK_NEAR (slotPlain (hi100, 0, "reverb.pre_high_cut"), 12000.0, 1e-3);
+}
+
+// A dropped route (here an unmodelled source) whose destination FX unit is stored disabled (kParamEnable 0, nothing switches it) is reported inactive; the unit id of the route is 100 * rack + position in the rack.
+TEST (serum_fx_report_marks_a_route_to_a_disabled_fx_unit_as_inactive)
+{
+    const auto routeImpacts = [] (double enable, int destId)
+    {
+        Preset p;
+        p.set ("FXRack0", map ({ { "FX", arr ({ fxModule ("FXHyperD", 9.0, { { "kParamWet", num (50.0) } }),
+                                                 fxModule ("FXReverb", 6.0, { { "kParamEnable", num (enable) }, { "kParamWet", num (40.0) } }) }) } }));
+        p.set ("ModSlot0", map ({ { "source", nums ({ 999.0, 0.0 }) }, { "destModuleTypeString", text ("FXReverb") }, { "destModuleID", num (destId) },
+                                 { "destModuleParamName", text ("kParamWet") }, { "plainParams", plain ({ { "kParamAmount", 60.0 } }) } }));
+        std::vector<SerumLossImpact> out;
+        for (const auto& e : run (p.file()).report.entries)
+            if (e.serumPath.rfind ("ModSlot0", 0) == 0 && e.kind == ItemKind::dropped) out.push_back (e.impact);
+        return out;
+    };
+    const auto disabled = routeImpacts (0.0, 1);
+    const auto enabled = routeImpacts (1.0, 1);
+    const auto otherUnit = routeImpacts (0.0, 0);
+    CHECK (! disabled.empty());
+    CHECK (! enabled.empty());
+    for (const auto impact : disabled) CHECK (impact == SerumLossImpact::inactive);
+    for (const auto impact : enabled) CHECK (impact != SerumLossImpact::inactive);
+    for (const auto impact : otherUnit) CHECK (impact != SerumLossImpact::inactive);
+}
