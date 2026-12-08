@@ -176,7 +176,12 @@ int main (int argc, char** argv)
             effect->update (frame, values.plain, nullptr);
         }
         effect->process (l, r, n, 0, period);
-        for (int i = 0; i < n; ++i) { audio.samples[2 * (pos + i)] = l[i] * master; audio.samples[2 * (pos + i) + 1] = r[i] * master; }
+        // The source plugin hard-clips rendered output samples at +-4.0 (+12.04 dBFS) after Master (measured on FXConv and FXEQ probes, m-344).
+        for (int i = 0; i < n; ++i)
+        {
+            audio.samples[2 * (pos + i)] = std::clamp (l[i] * master, -4.0f, 4.0f);
+            audio.samples[2 * (pos + i) + 1] = std::clamp (r[i] * master, -4.0f, 4.0f);
+        }
     }
     std::vector<uint8_t> bytes;
     if (!fx::writeWav (bytes, audio.samples.data(), audio.totalFrames, 2, audio.sampleRate, 32, true)) return 1;

@@ -160,7 +160,7 @@ TEST (serum_fx_lead_cal_delay_and_convolve_have_no_dropped_fx_fields)
     CHECK_NEAR (value (r, "convolve.ir_gain"), -13.97, 0.05);
 }
 
-// Convolution on one impulse response (Woody, bass case): source level by the IpTrim knob (m-299, dB over the level at -13.33: -34 and below -20.7, -26 -12.7, -8 +5.3, 0 +9.6, 5 +10.6, 10 +10.7)
+// Convolution: IpTrim follows 1 dB/dB linearly across [-34, +6] dB (+0.40 dB peak-norm offset; m-344, correcting the clipped Woody table in m-299)
 // and the source Wet law E = sin^2(pi w / 200), D = 1 - E^2 against our equal power module (Wet 19.12 -> convolve.mix 5.6, level -0.03 dB).
 TEST (serum_fx_convolve_ir_gain_follows_the_measured_knob_and_wet_uses_the_source_law)
 {
@@ -168,7 +168,7 @@ TEST (serum_fx_convolve_ir_gain_follows_the_measured_knob_and_wet_uses_the_sourc
     std::vector<float> ir (4410, 0.0f);
     ir[0] = 1.0f;
     res.files["Impulses/Hall.wav"] = wavFloat (ir);
-    const struct { double trim, ourGain; } knots[] = { { -40.0, -33.60 }, { -26.0, -25.60 }, { -13.33, -12.93 }, { -8.0, -7.62 }, { 0.0, -3.27 }, { 10.0, -2.20 } };
+    const struct { double trim, ourGain; } knots[] = { { -40.0, -33.60 }, { -26.0, -25.60 }, { -13.33, -12.93 }, { -8.0, -7.60 }, { 0.0, 0.40 }, { 6.0, 6.40 }, { 10.0, 6.40 } };
     for (const auto& k : knots)
     {
         const auto conv = map ({

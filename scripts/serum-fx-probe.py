@@ -420,7 +420,7 @@ def cmd_make_clean(args):
             ensure_pp(mod[flt])["kParamEnable"] = 0.0
     osc0 = mod["Oscillator0"]
     osc0["plainParams"] = {
-        "kParamEnable": 1.0,
+        "kParamEnable": 0.0 if args.noise else 1.0,
         "kParamVolume": 0.5,
         "kParamUnison": 1.0,
         "kParamPan": args.pan,
@@ -429,6 +429,20 @@ def cmd_make_clean(args):
         "kParamFine": 0.0,
         "kParamRandomStart": 0.0,
     }
+    if args.noise and "Oscillator3" in mod and isinstance(mod["Oscillator3"], dict):
+        osc3 = mod["Oscillator3"]
+        osc3["plainParams"] = {"kParamEnable": 1.0, "kParamVolume": 0.25, "kParamPan": args.pan}
+        n3 = osc3.setdefault("NoiseOsc3", {})
+        n3["relativePathToNoiseSample"] = "Analog/ARP white.wav"
+        n3["numChannels"] = 1
+        n3["numFrames"] = 71636
+        n3["sampleRate"] = 44100
+        n3["plainParams"] = {"kParamColor": 0.5, "kParamOneShot": 0.0}
+        if "RoutingSlot3" in mod and isinstance(mod["RoutingSlot3"], dict):
+            r3 = ensure_pp(mod["RoutingSlot3"])
+            r3["kParamRoutingDest"] = "kRoutingDestMaster"
+            r3["kParamFXBus1Level"] = 0.0
+            r3["kParamFXBus2Level"] = 0.0
     if "WTOsc0" in osc0 and isinstance(osc0["WTOsc0"], dict):
         osc0["WTOsc0"]["plainParams"] = {"kParamInitialPhase": 0.0, "kParamRandomPhase": 0.0, "kParamWarpMenu": "kNoWarp"}
         osc0["WTOsc0"].pop("relativePathToWT", None)
@@ -981,8 +995,12 @@ def cmd_deconv(args):
             break
         parts = []
         for ch, cname in ((0, "L"), (1, "R")):
-            x = dry[i0 : i0 + win, ch] * hann
-            y = wet[i0 : i0 + win, ch] * hann
+            x = 0.5 * (dry[i0 : i0 + win, 0] + dry[i0 : i0 + win, 1]) if args.side else dry[i0 : i0 + win, ch]
+            if args.side and ch == 1:
+                continue
+            y_src = 0.5 * (wet[i0 : i0 + win, 0] - wet[i0 : i0 + win, 1]) if args.side else wet[i0 : i0 + win, ch]
+            x = x * hann
+            y = y_src * hann
             X = np.fft.rfft(x)
             Y = np.fft.rfft(y)
             pwr = np.abs(X) ** 2
@@ -1004,9 +1022,48 @@ def cmd_deconv(args):
                 delta = 0.5 * (a - c) / denom if abs(denom) > 1e-12 else 0.0
                 ms = (k + max(-0.5, min(0.5, delta))) * 1000.0 / sr_d
                 pstrs.append(f"{ms:5.2f}:{b:+.3f}")
-            parts.append(f"{cname}[0:{seg[0]:+.3f} " + " ".join(pstrs) + "]")
+            parts.append(f"{('S' if args.side else cname)}[0:{seg[0]:+.3f} " + " ".join(pstrs) + "]")
         print(f"t={t:6.1f}ms  " + "  ".join(parts))
         t += args.step_ms
+
+
+def cmd_nl_curve(args):
+    """Compare a saturated wet capture against a scaled linear reference sample-by-sample and fit common saturators."""
+    sr_r, lin = _read_wav_float(args.lin)
+    sr_w, sat = _read_wav_float(args.sat)
+    n = min(len(lin), len(sat))
+    i0 = int(round(args.start * sr_r))
+    i1 = n if args.end <= 0 else min(n, int(round(args.end * sr_r)))
+    gain = 10.0 ** (args.gain_db / 20.0)
+    master = 10.0 ** (args.master_db / 20.0)
+    x = (lin[i0:i1] / master) * gain
+    y = sat[i0:i1] / master
+    xf = x.reshape(-1)
+    yf = y.reshape(-1)
+    ax = np.abs(xf)
+    print(f"Samples={len(xf)} peak|x|={np.max(ax):.4f} rms(x)={np.sqrt(np.mean(xf*xf)):.4f} peak|y|={np.max(np.abs(yf)):.4f} rms(y)={np.sqrt(np.mean(yf*yf)):.4f}")
+    edges = np.linspace(0.0, float(np.percentile(ax, 99.95)), args.bins + 1)
+    for b in range(args.bins):
+        lo, hi = edges[b], edges[b + 1]
+        m = (ax >= lo) & (ax < hi)
+        if np.sum(m) < 20:
+            continue
+        xm = float(np.median(ax[m]))
+        ym = float(np.median(np.sign(xf[m]) * yf[m]))
+        ratio = ym / xm if xm > 1e-9 else 1.0
+        print(f"  |x| [{lo:6.3f},{hi:6.3f}) n={int(np.sum(m)):6d}  med|x|={xm:7.4f}  med(y)={ym:7.4f}  y/x={ratio:7.4f}")
+    for name, fn in [
+        ("tanh(x/T)*T", lambda x, t: t * np.tanh(x / t)),
+        ("T*x/(T+|x|)", lambda x, t: t * x / (t + np.abs(x))),
+        ("T*2/pi*atan(pi*x/(2T))", lambda x, t: (2.0 * t / math.pi) * np.arctan((math.pi / (2.0 * t)) * x)),
+        ("clamp(x,-T,T)", lambda x, t: np.clip(x, -t, t)),
+    ]:
+        best_t, best_err = 0.0, 1e9
+        for t in np.linspace(0.5, 20.0, 391):
+            err = float(np.sqrt(np.mean((fn(xf, float(t)) - yf) ** 2)))
+            if err < best_err:
+                best_t, best_err = float(t), err
+        print(f"Fit {name:24s}: T={best_t:7.4f} ({20*math.log10(best_t):+6.2f} dBFS)  rmse={best_err:.5f}")
 
 
 def main():
@@ -1067,6 +1124,7 @@ def main():
     p_mc.add_argument("--pan", type=float, default=0.0, help="-50 L, 0 center, +50 R")
     p_mc.add_argument("--keep-fx-mod", action="store_true", help="keep the ModSlots that target the isolated FX slot")
     p_mc.add_argument("--sustain", action="store_true", help="Full sustain Env0 instead of 40ms burst")
+    p_mc.add_argument("--noise", action="store_true", help="use NoiseOsc3 white noise instead of sawtooth Oscillator0")
     p_mc.add_argument("--set", dest="set_fx_param", action="append", default=[], help="kParamName=value")
     p_mc.add_argument("--keep-routing", action="store_true", help="keep the template routing slot of oscillator 1 (destination and bus sends)")
     p_mc.add_argument("--in-place", action="store_true", help="keep the isolated slot in its own rack (default: move a rack 1 / 2 slot to rack 0)")
@@ -1209,7 +1267,18 @@ def main():
     p_dc.add_argument("--len-ms", type=float, default=80.0)
     p_dc.add_argument("--max-ms", type=float, default=12.0)
     p_dc.add_argument("--peaks", type=int, default=3)
+    p_dc.add_argument("--side", action="store_true", help="deconvolve Side 0.5*(L-R) against Mid dry")
     p_dc.set_defaults(func=cmd_deconv)
+
+    p_nl = sub.add_parser("nl-curve", help="Sample-by-sample saturation curve fit between linear ref WAV and saturated WAV")
+    p_nl.add_argument("lin", type=Path)
+    p_nl.add_argument("sat", type=Path)
+    p_nl.add_argument("--gain-db", type=float, required=True, help="extra IR gain applied in sat relative to lin (dB)")
+    p_nl.add_argument("--master-db", type=float, default=0.0, help="master gain already baked into WAVs (dB)")
+    p_nl.add_argument("--start", type=float, default=0.25)
+    p_nl.add_argument("--end", type=float, default=0.0)
+    p_nl.add_argument("--bins", type=int, default=16)
+    p_nl.set_defaults(func=cmd_nl_curve)
 
     args = parser.parse_args()
     args.func(args)

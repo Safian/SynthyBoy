@@ -1317,6 +1317,7 @@ TEST (fx_convolve_impulse_from_the_store_and_the_two_laws)
             e->setContent (content);
         }
         burstPatch (*e, 0);
+        set (*e, "master.volume", -30.0f);
         set (*e, "convolve.on", static_cast<float> (on));
         set (*e, "convolve.ir", static_cast<float> (ir_));
         set (*e, "convolve.mix", 100);
@@ -1351,6 +1352,12 @@ TEST (fx_convolve_impulse_from_the_store_and_the_two_laws)
     // without the content store the key has nothing to convolve with: the dry signal only
     const auto missing = run (1, 1, 0, 0, false);
     CHECK (energy (missing, 0.35, 0.8) < 1.0e-9);
+    // classic law IR gain scales linearly at 1 dB/dB across -18 .. +6 dB IpTrim (+24 dB = 10^2.4 power ratio)
+    const auto loud = run (1, 1, 1, 6.40f, true);
+    const auto refLow = run (1, 1, 1, -17.60f, true);
+    const double eLoud = energy (loud, 0.2, 0.8), eRefLow = energy (refLow, 0.2, 0.8);
+    CHECK (eRefLow > 0.0);
+    CHECK_NEAR (10.0 * std::log10 (eLoud / eRefLow), 24.0, 0.05);
 }
 
 // ------------------------------------------------------------------------------------------------------------------------------------
