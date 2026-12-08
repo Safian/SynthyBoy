@@ -1925,6 +1925,10 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
         const bool classicNoise = ni.classicPlayback >= 0 && g.base[ni.classicPlayback] >= 0.5f;
         const bool nextClassicPlayback = noiseUseSample && classicNoise;
         classicNoiseGenerator = !noiseUseSample && classicNoise;
+        // The source plays one noise buffer from its start at every note on (without random phase), so notes that start together carry the same noise: every voice
+        // starts its generator from the same seed.
+        if (fresh && classicNoiseGenerator && P (ni.randomPhase) < 0.5f)
+            noiseRng.seed (5u);
         if (nextClassicPlayback && (!classicNoisePlayback || fresh || noiseBound != ncs))
             for (auto& channel : noiseOutputHistory)
                 std::fill_n (channel, classicwt::kPlainHistory, 0.0f);

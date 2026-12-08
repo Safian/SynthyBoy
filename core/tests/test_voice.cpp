@@ -3066,6 +3066,36 @@ TEST (voice_imported_noise_generator_has_the_measured_trim_and_butterworth_filte
     CHECK_EQ (nat.a1, 0.0f);
 }
 
+// The imported noise generator plays one noise stream from the note start (without random phase): two notes that start together carry the same noise and add
+// coherently (ladder noise case, two simultaneous notes -2.8 dB without it, 0.0 dB with it), the native generator stays independent per voice.
+TEST (voice_imported_noise_generator_notes_that_start_together_carry_the_same_noise)
+{
+    auto rmsOf = [] (bool classic, int notes)
+    {
+        auto e = make();
+        sinePatch (*e);
+        set (*e, "osc1.on", 0);
+        set (*e, "master.velocity_track", 0.0f);
+        set (*e, "noise.on", 1);
+        set (*e, "noise.type", 0);
+        set (*e, "noise.level", 50);
+        set (*e, "noise.classic_playback", classic ? 1.0f : 0.0f);
+        std::vector<Event> ev;
+        for (int i = 0; i < notes; ++i)
+            ev.push_back (sbtest::noteOn (0, 60 + 4 * i));
+        const auto out = run (*e, ev, 0.5);
+        double acc = 0.0;
+        for (size_t i = 6000; i < 20000; ++i)
+            acc += static_cast<double> (out.left[i]) * static_cast<double> (out.left[i]);
+        return std::sqrt (acc / 14000.0);
+    };
+    // The voice count gain applies to both; the coherent sum of the imported mode is 3 dB above the independent sum of the native generator.
+    const double gainClassic = 20.0 * std::log10 (rmsOf (true, 2) / rmsOf (true, 1));
+    const double gainNative = 20.0 * std::log10 (rmsOf (false, 2) / rmsOf (false, 1));
+    std::printf ("    two notes: imported %+.2f dB, native %+.2f dB\n", gainClassic, gainNative);
+    CHECK_NEAR (gainClassic - gainNative, 3.0, 0.6);
+}
+
 // Imported Sub kSine (frame 0) has the reference polarity -sin: the first half cycle after the start is negative, the non-classic Sub starts positive.
 TEST (voice_imported_sub_sine_starts_inverted)
 {
