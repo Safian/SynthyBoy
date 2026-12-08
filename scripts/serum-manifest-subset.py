@@ -2,7 +2,7 @@
 # SynthyBoy - write a parity manifest that keeps only some cases of another manifest.
 # Copyright (C) 2026 Safian Szabolcs
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Usage: serum-manifest-subset.py SRC.json OUT.json ID[,ID...] [--repeats N] [--references-from RUNDIR]
+"""Usage: serum-manifest-subset.py SRC.json OUT.json ID[,ID...] [--repeats N] [--references-from RUNDIR] [--keep-other-cohort]
 
 Copies the manifest SRC.json with only the listed case ids (and, with --repeats, a different take count) to OUT.json.
 Relative paths inside the manifest stay valid because the file is written next to SRC.json when OUT is not absolute.
@@ -25,10 +25,12 @@ def main():
     ap.add_argument("--repeats", type=int)
     ap.add_argument("--references-from", help="finished run directory whose <tier>/take-N/<id>/reference.wav become the references")
     ap.add_argument("--references-tier", default="high")
+    ap.add_argument("--keep-other-cohort", action="store_true", help="also keep the holdout cases, only listed so that the experiment manifest stays valid; run with --cohort calibration, they are never rendered")
     args = ap.parse_args()
     src = Path(args.src)
     data = json.loads(src.read_text())
     want = args.ids.split(",")
+    others = [c for c in data["cases"] if c["id"] not in want and c.get("cohort") != "calibration"] if args.keep_other_cohort else []
     data["cases"] = [c for c in data["cases"] if c["id"] in want]
     missing = sorted(set(want) - {c["id"] for c in data["cases"]})
     if missing:
@@ -45,6 +47,7 @@ def main():
                 print("missing references: " + ",".join(absent), file=sys.stderr)
                 return 1
             case["references"] = [str(r) for r in refs]
+    data["cases"] += others
     out = Path(args.out)
     out.write_text(json.dumps(data, indent=1) + "\n")
     print(f"{out}: {len(data['cases'])} cases")
