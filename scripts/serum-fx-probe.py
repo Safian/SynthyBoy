@@ -288,7 +288,9 @@ def cmd_isolate(args):
             if k.startswith("ModSlot") and isinstance(v, dict) and v.get("source"):
                 dm = v.get("destModuleTypeString", "")
                 if args.no_mod or (isinstance(dm, str) and dm.startswith("FX")):
-                    v.setdefault("plainParams", {})["kParamAmount"] = 0.0
+                    if not isinstance(v.get("plainParams"), dict):
+                        v["plainParams"] = {}
+                    v["plainParams"]["kParamAmount"] = 0.0
     if args.only_slot is not None:
         for rk in ("FXRack0", "FXRack1", "FXRack2"):
             if rk not in mod or not isinstance(mod[rk], dict):
@@ -1055,6 +1057,17 @@ def cmd_deconv(args):
         t += args.step_ms
 
 
+def cmd_wav_sub(args):
+    """Write A - B (sample by sample, shorter length) as a 32-bit float WAV; the difference of two captures of the same deterministic render isolates what one setting adds."""
+    sr, a = _read_wav_float(args.a)
+    sr_b, b = _read_wav_float(args.b)
+    if sr != sr_b:
+        raise SystemExit("sample rates differ")
+    n = min(len(a), len(b))
+    wavfile.write(args.out, sr, (a[:n] - b[:n]).astype(np.float32))
+    print(f"wrote {args.out} ({n} frames, peak {float(np.max(np.abs(a[:n] - b[:n]))):.4f})")
+
+
 def cmd_tf(args):
     """Print smoothed octave/third-octave transfer function dB (b relative to a) across 60 Hz .. 18 kHz."""
     sr, a = _read_wav_float(args.a)
@@ -1408,6 +1421,12 @@ def main():
     p_nl.add_argument("--end", type=float, default=0.0)
     p_nl.add_argument("--bins", type=int, default=16)
     p_nl.set_defaults(func=cmd_nl_curve)
+
+    p_ws = sub.add_parser("wav-sub", help="Write A minus B (sample by sample) as a float WAV")
+    p_ws.add_argument("a", type=Path)
+    p_ws.add_argument("b", type=Path)
+    p_ws.add_argument("out", type=Path)
+    p_ws.set_defaults(func=cmd_wav_sub)
 
     p_tf = sub.add_parser("tf", help="Third-octave transfer function dB (wav b minus wav a) across 50 Hz .. 18 kHz")
     p_tf.add_argument("a", type=Path)
