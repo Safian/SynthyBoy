@@ -68,6 +68,10 @@ In tier low the FX budget (35 percent of a block) admits only one of two 20 perc
 
 Enabling any rack 1 module of the Lead changes the source output by a module dependent constant (Utility passthrough -0.86 dB, Delay -0.90, H12 filter -0.10, Utility LevelOut 1.0 +0.38), independent of each source, of the bus destination, of the master volume and of the polyphony (m-336); it is not a send of one source, and the cause is not yet found.
 
+## Imported Hall level and damping limits
+
+The imported Hall is +1 .. +5 dB high in the mid bands and -0.4 .. -3.3 dB low at 50 .. 100 Hz from Delay 50 percent up, depending on Delay and Size, and cannot follow the source above 6 kHz because the high shelf cannot boost and the pre high cut ends at 12 kHz (m-338).
+
 ## Decisions
 
 - Keep structural choices excluded as fixed FX destinations: power, effect model/type, room/IR selection, rack/order, sync/division, band count, quality and latency switches. Chorus voices and Hyper unison remain excluded because they change discrete voice/lane counts.
