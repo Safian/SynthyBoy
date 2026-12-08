@@ -10,6 +10,7 @@
        scripts/serum-ir-extract.py bands FILE...
        scripts/serum-ir-extract.py env A.wav B.wav [--win-ms N] [--max-ms T]
        scripts/serum-ir-extract.py stats DRY.wav WET.wav... [--len-ms N]
+       scripts/serum-ir-extract.py taps IR.wav [--thresh A] [--min-sep-ms S] [--max-ms T] [--top N]
 
 extract: Wiener deconvolution of the whole capture (H = Y X* / (|X|^2 + eps mean|X|^2)); OUT.wav holds the impulse of left in -> left out and right in -> right out (2 channels);
          --cross: 4 channels L->L, R->L, L->R, R->R (needs a dry input that is not identical on both channels).
@@ -18,6 +19,7 @@ lags:    lag of B behind A per window (parabolic peak of the correlation), and t
 scan:    best time scale of B against A (B(t s) matches A(t)) by correlation;
 stats:   peak and energy (dB) of the impulse extracted from every WET capture, nothing written;
 env:     rms level of the left channel of two impulses per window (dB), A/B and B-A;
+taps:    list prominent isolated impulse peaks (time in ms, sample index, signed amplitude) per channel;
 bands:   1/3 octave levels of files (WAV or FLAC), relative to 500 .. 2000 Hz.
 apply:   convolve INPUT.wav with the impulse of IR.wav (2 or 4 channels) and write OUT.wav (the length of the input).
 Exit 0 / 1."""
@@ -221,6 +223,35 @@ def cmd_bands(files):
     return 0
 
 
+def cmd_taps(args):
+    rate, ir = read(args.ir)
+    limit = min(len(ir), int(args.max_ms * 1e-3 * rate)) if args.max_ms > 0 else len(ir)
+    sep = max(1, int(args.min_sep_ms * 1e-3 * rate))
+    for c in range(ir.shape[1]):
+        h = ir[:limit, c]
+        idx = np.argsort(np.abs(h))[::-1]
+        chosen = []
+        for i in idx:
+            val = abs(h[i])
+            if val < args.thresh:
+                break
+            if all(abs(int(i) - p) >= sep for p in chosen):
+                chosen.append(int(i))
+                if args.top > 0 and len(chosen) >= args.top:
+                    break
+        chosen.sort()
+        e_taps = sum(float(h[p]) ** 2 for p in chosen)
+        e_tot = float(np.sum(h ** 2)) + 1e-30
+        print(f"ch{c} ({len(chosen)} taps >= {args.thresh}, tap energy {100.0 * e_taps / e_tot:.1f}% of {10 * np.log10(e_tot):+.2f} dB):")
+        print("  " + " ".join(f"{1000.0 * p / rate:.2f}ms[{p}]:{h[p]:+.4f}" for p in chosen))
+        if args.shape:
+            for p in ([0] if 0 not in chosen[:5] else []) + chosen[:5]:
+                a = max(0, p - 2)
+                b = min(len(h), p + 6)
+                print(f"  shape@{p}: " + " ".join(f"{k}:{h[k]:+.4f}" for k in range(a, b)))
+    return 0
+
+
 def main():
     ap = argparse.ArgumentParser(usage=__doc__.split("\n\n")[0].replace("Usage: ", ""), description=__doc__.split("\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -231,6 +262,7 @@ def main():
     e.add_argument("--len-ms", type=float, default=600.0)
     e.add_argument("--eps", type=float, default=1e-3)
     e.add_argument("--cross", action="store_true")
+    e.add_argument("--ref-ch0", action="store_true", help="use dry ch0 for both channels (mono/panned dry)")
     w = sub.add_parser("scan")
     w.add_argument("a")
     w.add_argument("b")
@@ -255,6 +287,13 @@ def main():
     ev.add_argument("--max-ms", type=float, default=2000.0)
     bd = sub.add_parser("bands")
     bd.add_argument("files", nargs="+")
+    tp = sub.add_parser("taps")
+    tp.add_argument("ir")
+    tp.add_argument("--thresh", type=float, default=0.015)
+    tp.add_argument("--min-sep-ms", type=float, default=0.5)
+    tp.add_argument("--max-ms", type=float, default=1500.0)
+    tp.add_argument("--top", type=int, default=60)
+    tp.add_argument("--shape", action="store_true")
     c = sub.add_parser("compare")
     c.add_argument("a")
     c.add_argument("b")
@@ -269,8 +308,8 @@ def main():
     if args.cmd == "extract":
         rate, dry = read(args.dry)
         _, wet = read(args.wet)
-        if dry.shape[1] == 1:
-            dry = np.repeat(dry, 2, 1)
+        if dry.shape[1] == 1 or getattr(args, "ref_ch0", False):
+            dry = np.repeat(dry[:, :1], 2, 1)
         if wet.shape[1] == 1:
             wet = np.repeat(wet, 2, 1)
         h = extract(dry, wet, int(args.len_ms * 1e-3 * rate), args.eps, args.cross)
@@ -283,6 +322,8 @@ def main():
         return cmd_env(args)
     if args.cmd == "bands":
         return cmd_bands(args.files)
+    if args.cmd == "taps":
+        return cmd_taps(args)
     if args.cmd == "lags":
         return cmd_lags(args)
     if args.cmd == "scan":

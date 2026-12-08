@@ -321,9 +321,18 @@ static std::vector<Context> contextsForBase (const ParamInfo& info)
         return out;
     }
 
-    if (k == "hyperdim.classic_mode")
+    if (k == "hyperdim.classic_mode" || k == "hyperdim.classic_rate")
     {
-        add ("classic-hyper-stereo", { { "hyperdim.on", 1.0f }, { "hyperdim.mix", 60.0f }, { "hyperdim.dim_mix", 50.0f }, { "hyperdim.detune", 50.0f } });
+        add ("classic-hyper-stereo", { { "hyperdim.on", 1.0f }, { "hyperdim.mix", 60.0f }, { "hyperdim.dim_mix", 50.0f }, { "hyperdim.detune", 50.0f }, { "hyperdim.classic_mode", 1.0f }, { "hyperdim.classic_rate", 0.0225f } });
+        return out;
+    }
+
+    if (k == "compressor.classic_limit")
+    {
+        add ("classic-compressor-limiter", { { "master.volume", -18.0f }, { "osc1.wavetable", 1.0f }, { "filter1.on", 0.0f },
+                                             { "fx.order.1", 10.0f }, { "fx.order.2", 1.0f }, { "utility.on", 1.0f }, { "utility.level", 12.0f },
+                                             { "compressor.on", 1.0f }, { "compressor.bands", 3.0f }, { "compressor.limit", 1.0f },
+                                             { "compressor.mid.upper_threshold", -10.0f }, { "compressor.mid.gain", 36.0f } });
         return out;
     }
 

@@ -158,6 +158,7 @@ public:
             hallLoZ1[c] = hallLoZ2[c] = 0.0f;
             hallHiZ1[c] = hallHiZ2[c] = 0.0f;
             hallNyqZ1[c] = hallNyqZ2[c] = 0.0f;
+            hallCrossLp[c] = hallOneSample[c] = 0.0f;
         }
         for (int k = 0; k < 8; ++k)
         {
@@ -244,11 +245,12 @@ public:
         else
         {
             const float ckey[14] = { static_cast<float> (type), static_cast<float> (p.room), p.size, p.decay, p.feedback, p.highShelfDb, p.lowShelfDb, aHs, aLs, p.erSize, p.chorusAmount, p.diffA, p.lowCut, p.classicWetGain };
-            if (!coreValid || std::memcmp (ckey, coreKey, sizeof ckey) != 0 || !sameBits (p.diffB, coreDiffB) || coreRate != sampleRate)
+            if (!coreValid || std::memcmp (ckey, coreKey, sizeof ckey) != 0 || !sameBits (p.diffB, coreDiffB) || !sameBits (p.width, coreWidth) || coreRate != sampleRate)
             {
                 prepareCore (type, aHs, aLs);
                 std::memcpy (coreKey, ckey, sizeof ckey);
                 coreDiffB = p.diffB;
+                coreWidth = p.width;
                 coreRate = sampleRate;
                 coreValid = true;
             }
@@ -256,8 +258,9 @@ public:
         const float pd = pdCur;
         const bool usePd = pd > 0.5f;
         const DelayLine::CubicTap pdTap = usePd ? DelayLine::cubicTap (pd) : DelayLine::CubicTap {};
-        const float phaseInc = std::min (p.chorusRate, 16.0f) / sr;
-        const bool needTrig = (type == 0) ? (fdnDepth != 0.0f) : (cfg.depth != 0.0f);
+        const bool hallPre = (type == 2 && p.classicWetGain >= 0.0f);
+        const float phaseInc = (hallPre ? 0.85f : std::min (p.chorusRate, 16.0f)) / sr;
+        const bool needTrig = (type == 0) ? (fdnDepth != 0.0f) : (hallPre ? (cfg.hallModDepth != 0.0f) : (cfg.depth != 0.0f));
         if (needTrig && (!trigStepValid || !sameBits (phaseInc, trigStepKey)))
         {
             const double wInc = static_cast<double> (kTwoPif) * static_cast<double> (phaseInc);
@@ -268,7 +271,6 @@ public:
         }
         const float cHi = (p.classicWetGain >= 0.0f && p.highCut >= 11999.0f) ? 1.0f : coefs.cHi;
         const float cLo = (p.classicWetGain >= 0.0f && p.lowCut <= 20.1f) ? 0.0f : coefs.cLo;
-        const bool hallPre = (type == 2 && p.classicWetGain >= 0.0f);
         const float erHalf = 0.5f * cfg.erLevel;
         const bool hasEr = cfg.erLevel > 0.0f;
 
@@ -307,8 +309,6 @@ public:
                 float wl = 0.0f, wr = 0.0f;
                 if (hallPre)
                 {
-                    // Imported Hall (kHall): stereo symmetric RBJ shelves replace the 1-pole HPF, with no 7..53 ms ER taps,
-                    // and independent L/R tank injection so uncorrelated stereo retains full energy.
                     float xL = inL, xR = inR;
                     if (cfg.hallLoActive)
                     {
@@ -327,23 +327,12 @@ public:
                         xL = inLp[0];
                         xR = inLp[1];
                     }
-                    const int eW = hallEarlyPos & 255;
-                    const int eR = (hallEarlyPos - cfg.hallEarlyDelay) & 255;
-                    hallEarlyBuf[0][eW] = xL;
-                    hallEarlyBuf[1][eW] = xR;
-                    const float earlyL = hallEarlyBuf[0][eR];
-                    const float earlyR = hallEarlyBuf[1][eR];
-                    ++hallEarlyPos;
                     if (cfg.hallNyqActive)
                     {
                         xL = cfg.hallNyq.step (xL, hallNyqZ1[0], hallNyqZ2[0]);
                         xR = cfg.hallNyq.step (xR, hallNyqZ1[1], hallNyqZ2[1]);
                     }
-                    float erL = 0.0f, erR = 0.0f;
-                    coreEr (0.5f * (xL + xR) * kCoreIn, hasEr, erL, erR);
-                    netSampleStereo ((0.86f * xL + 0.14f * xR) * kCoreIn, (0.86f * xR + 0.14f * xL) * kCoreIn, c0, s0, wl, wr);
-                    wl += erHalf * erL - 0.246f * earlyL;
-                    wr += erHalf * erR - 0.246f * earlyR;
+                    hallClassicSample (xL, xR, s0, wl, wr);
                 }
                 else
                 {
@@ -496,7 +485,7 @@ private:
         cur = coreOffset;
         place (erLine, static_cast<int> (sr * 0.17) + 64);
         {
-            const int nSz = DelayLine::storageSize (static_cast<int> (sr * 0.5) + 64);
+            const int nSz = DelayLine::storageSize (static_cast<int> (sr * 0.72) + 64);
             const int aSz = DelayLine::storageSize (static_cast<int> (sr * 0.045) + 64);
             netMask = nSz - 1;
             netApMask = aSz - 1;
@@ -592,6 +581,7 @@ private:
                     hallLoZ1[c] = hallLoZ2[c] = 0.0f;
                     hallHiZ1[c] = hallHiZ2[c] = 0.0f;
                     hallNyqZ1[c] = hallNyqZ2[c] = 0.0f;
+                    hallCrossLp[c] = hallOneSample[c] = 0.0f;
                     for (auto& v : hallEarlyBuf[c]) v = 0.0f;
                 }
                 hallEarlyPos = 0;
@@ -959,6 +949,11 @@ private:
         bool hallLoActive = false, hallHiActive = false, hallNyqActive = false;
         int hallEarlyDelay = 154;
         HallShelf hallLo, hallHi, hallNyq;
+        float hallApDelay[2][3] = {};
+        float hallFbDelay[2] = {};
+        DelayLine::CubicTap hallApTap[2][3] = {};
+        DelayLine::CubicTap hallFbTap[2] = {};
+        float hallFbGain = 0.0f, hallLpCoef = 0.5f, hallModDepth = 0.0f;
         // type 3 (vintage): everything that depends only on the parameters and the sample rate, once per call of process ()
         float vRatio = 1.0f, vInDelay = 0.0f, vInC = 0.3f, vApC = 0.3f, vLpCoef = 0.0f, vApDelay[4] = {}, vLen[2][8] = {}, vGain[2][8] = {};
         DelayLine::CubicTap vInTap, vApTap[4], vCombTap[2][8]; // the cubic read positions of the input all-pass, four in the row, and unmodulated combs
@@ -981,19 +976,8 @@ private:
         if (type == 4 || type == 5)
             T = std::max (T * std::exp2 ((p.feedback - 0.5f) * 4.0f), 0.05f);
         c.hallLoActive = c.hallHiActive = c.hallNyqActive = false;
-        float hallMeanDelaySec = 0.08f;
         if (hallClassic)
         {
-            const float raw = std::clamp (p.decay, 0.1f, 100.0f);
-            const float tLowBase = (raw <= 2.52f) ? raw : std::max (2.52f + (raw - 2.52f) * 0.97f, 0.05f);
-            // Measured Hall T60(Size) / T60(54.7%): ~0.74 at Size 10%, 0.93 at 30%, 1.00 at 54.7%, ~1.42 at 80%
-            const float sizeTimeScale = (p.size <= 0.30f)
-                ? 0.66f + (p.size / 0.30f) * 0.27f
-                : (p.size <= 0.54695f
-                    ? 0.93f + ((p.size - 0.30f) / 0.24695f) * 0.07f
-                    : std::exp2 ((p.size - 0.54695f) * 1.95f));
-            T = std::max (tLowBase * sizeTimeScale, 0.05f);
-            c.T = T;
             if (p.lowCut > 20.1f)
             {
                 const float x2 = std::clamp (std::log (std::max (p.lowCut, 20.0f) / 20.0f) / std::log (600.0f), 0.0f, 1.0f);
@@ -1008,23 +992,46 @@ private:
                 c.hallHi.set (sampleRate, 2091.05, 0.3026, gHi, true);
                 c.hallHiActive = true;
             }
-            const double ca = static_cast<double> (clamp01 (p.chorusAmount));
-            if (ca > 0.0)
+            c.hallNyq.set (sampleRate, 12000.0, 0.65, 2.5, true);
+            c.hallNyqActive = true;
+            const float sizeNorm = std::clamp (p.size, 0.0f, 1.0f);
+            const float sizeMul = std::exp2 (5.0f * sizeNorm);
+            static constexpr float kHallApL[3] = { 0.013620f, 0.017160f, 0.021621f };
+            static constexpr float kHallApR[3] = { 0.012134f, 0.015288f, 0.019262f };
+            static constexpr float kHallFb[2] = { 0.0006022f, 0.0006758f };
+            for (int k = 0; k < 3; ++k)
             {
-                // Compensate modulated cubic-interpolation HF droop above ~10 kHz outside the feedback loop so tank decay stays pure.
-                c.hallNyq.set (sampleRate, 13000.0, 0.65, 4.2, true);
-                c.hallNyqActive = true;
+                c.hallApDelay[0][k] = kHallApL[k] * sr * sizeMul;
+                c.hallApDelay[1][k] = kHallApR[k] * sr * sizeMul;
+                c.hallApTap[0][k] = DelayLine::cubicTap (std::max (c.hallApDelay[0][k], 2.0f));
+                c.hallApTap[1][k] = DelayLine::cubicTap (std::max (c.hallApDelay[1][k], 2.0f));
             }
-            c.hallEarlyDelay = std::clamp (static_cast<int> (std::round (0.0032 * sampleRate)), 1, 250);
-            // Delay-dependent tank HF decay: fixed per-pass damping so HF T60 scales naturally with Size (sz0..sz80) and caps HF T60 across Delay 0..100 %
-            const float tHighBase = (tLowBase / (1.0f + std::max (0.0f, tLowBase - 2.5f) * 0.22f)) * (1.0f - 0.22f * fbX2);
-            const float invExtraBase = std::max (0.0f, 1.0f / std::max (tHighBase, 0.05f) - 1.0f / std::max (tLowBase, 0.05f));
-            hallMeanDelaySec = 0.095f;
-            const float loopAttenDb = -60.0f * hallMeanDelaySec * invExtraBase + (p.highShelfDb > 0.0f ? p.highShelfDb : 0.0f);
-            c.aH = std::clamp (std::pow (10.0f, loopAttenDb * 0.05f), 0.1f, 1.35f);
-            c.aHs = TrapLp::coefficient (1150.0f, sampleRate);
-            c.aL = 1.0f - std::pow (10.0f, std::clamp (p.lowShelfDb, -24.0f, 0.0f) * 0.05f);
-            c.aLs = aLsC;
+            c.hallFbDelay[0] = kHallFb[0] * sr * sizeMul;
+            c.hallFbDelay[1] = kHallFb[1] * sr * sizeMul;
+            c.hallFbTap[0] = DelayLine::cubicTap (std::max (c.hallFbDelay[0], 2.0f));
+            c.hallFbTap[1] = DelayLine::cubicTap (std::max (c.hallFbDelay[1], 2.0f));
+            // Effective loop T60 from p.decay (hallDecayMs) calibrated against measured cross-feedback + tail band-decay across Size 0..100:
+            static constexpr float kDecX[] = { 2.50f, 2.52f, 3.30f, 4.45f, 6.08f, 9.80f, 12.20f };
+            static constexpr float kDecY[] = { 0.55f, 1.50f, 3.20f, 4.50f, 7.80f, 13.50f, 20.00f };
+            const float dSec = std::clamp (p.decay, 0.1f, 30.0f);
+            float tEff = kDecY[0];
+            if (dSec >= kDecX[6])
+                tEff = kDecY[6] * (dSec / kDecX[6]);
+            else if (dSec > kDecX[0])
+            {
+                int idx = 0;
+                while (idx + 2 < 7 && dSec > kDecX[idx + 1]) ++idx;
+                const float frac = (dSec - kDecX[idx]) / std::max (kDecX[idx + 1] - kDecX[idx], 1e-4f);
+                tEff = kDecY[idx] + frac * (kDecY[idx + 1] - kDecY[idx]);
+            }
+            const float tLoopSec = 0.08568f * sizeMul;
+            c.hallFbGain = std::clamp (0.84f * std::exp (-kLn1000 * tLoopSec / std::max (tEff, 0.2f)), 0.0f, 0.992f);
+            c.hallLpCoef = OnePole::coefficient (8800.0, sampleRate);
+            c.hallModDepth = clamp01 (p.width) * 0.0011f * sr;
+            c.T = tEff;
+            c.erLevel = 0.0f;
+            c.outScale = 1.075f;
+            return;
         }
         else
         {
@@ -1225,6 +1232,44 @@ private:
             erL = l;
             erR = r;
         }
+    }
+
+    void hallClassicSample (float inL, float inR, float s0, float& outL, float& outR) noexcept
+    {
+        // Imported Hall (kHall): per-channel 3 series Schroeder allpasses (g=0.620, 2^(1/3) ratio, R = L*2^(-1/6))
+        // cross-coupled in a damped Figure-8 feedback loop (netApPtr[0..1]), with 1-sample output delay.
+        constexpr float kApG = 0.620f;
+        const int nextPos = (netPos + 1) & netMask;
+        const int nextFbPos = (netApPos + 1) & netApMask;
+        const float fbRawL = readCubicPtr (netApPtr[0], netApPos, netApMask, cfg.hallFbTap[0]);
+        const float fbRawR = readCubicPtr (netApPtr[1], netApPos, netApMask, cfg.hallFbTap[1]);
+        hallCrossLp[0] = flushDenormal (hallCrossLp[0] + cfg.hallLpCoef * (fbRawL - hallCrossLp[0]));
+        hallCrossLp[1] = flushDenormal (hallCrossLp[1] + cfg.hallLpCoef * (fbRawR - hallCrossLp[1]));
+        const bool mod = cfg.hallModDepth > 0.0f;
+        float uL = inL + cfg.hallFbGain * hallCrossLp[0];
+        float uR = inR + cfg.hallFbGain * hallCrossLp[1];
+        for (int k = 0; k < 3; ++k)
+        {
+            const float sign = (k & 1) ? -1.0f : 1.0f;
+            const DelayLine::CubicTap tapL = mod ? DelayLine::cubicTap (std::max (cfg.hallApDelay[0][k] + sign * cfg.hallModDepth * s0, 2.0f)) : cfg.hallApTap[0][k];
+            const DelayLine::CubicTap tapR = mod ? DelayLine::cubicTap (std::max (cfg.hallApDelay[1][k] - sign * cfg.hallModDepth * s0, 2.0f)) : cfg.hallApTap[1][k];
+            const float dL = readCubicPtr (netPtr[k], netPos, netMask, tapL);
+            const float vL = flushDenormal (uL + kApG * dL);
+            netPtr[k][nextPos] = vL;
+            uL = dL - kApG * vL;
+            const float dR = readCubicPtr (netPtr[3 + k], netPos, netMask, tapR);
+            const float vR = flushDenormal (uR + kApG * dR);
+            netPtr[3 + k][nextPos] = vR;
+            uR = dR - kApG * vR;
+        }
+        netPos = nextPos;
+        netApPtr[0][nextFbPos] = flushDenormal (uR);
+        netApPtr[1][nextFbPos] = flushDenormal (uL);
+        netApPos = nextFbPos;
+        outL = hallOneSample[0] * cfg.outScale;
+        outR = hallOneSample[1] * cfg.outScale;
+        hallOneSample[0] = uL;
+        hallOneSample[1] = uR;
     }
 
     void netSample (float mono, float c0, float s0, float& outL, float& outR) noexcept
@@ -1530,10 +1575,11 @@ private:
     float inLp[4] = {}, hallLoZ1[2] = {}, hallLoZ2[2] = {}, hallHiZ1[2] = {}, hallHiZ2[2] = {}, hallNyqZ1[2] = {}, hallNyqZ2[2] = {};
     float hallEarlyBuf[2][256] = {};
     int hallEarlyPos = 0;
+    float hallCrossLp[2] = {}, hallOneSample[2] = {};
     float fdnAHs = 1.0f, fdnALs = 0.0f, fdnCHs = 0.1f, fdnCLs = 0.01f, fdnDepth = 0.0f;
     // the settings the per call coefficients were made for (process ())
     static bool sameBits (float a, float b) noexcept { return std::memcmp (&a, &b, 4) == 0; }
-    float fdnKey[7] = {}, shelfKey[2] = {}, shelfCoef[2] = {}, cutKey[2] = {}, coreKey[14] = {}, coreDiffB = 0.0f, trigStepKey = -1.0f;
+    float fdnKey[7] = {}, shelfKey[2] = {}, shelfCoef[2] = {}, cutKey[2] = {}, coreKey[14] = {}, coreDiffB = 0.0f, coreWidth = -1.0f, trigStepKey = -1.0f;
     double fdnRate = 0.0, shelfRate = 0.0, cutRate = 0.0, coreRate = 0.0, trigDc = 1.0, trigDs = 0.0;
     bool fdnValid = false, shelfValid = false, cutValid = false, coreValid = false, trigStepValid = false;
     float phase = 0.0f, pdCur = -1.0f;

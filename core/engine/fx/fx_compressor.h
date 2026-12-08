@@ -24,8 +24,9 @@ public:
     bool fast = false; // tier low: the per sample powers by dsp/fastmath.h (relative error about 1e-6)
     struct Band { float lowerDb = -40, upperDb = -20, lowerRatio = 0, upperRatio = 0.5f, gainDb = 0; };
     /** mode 0 Compress, 1 Limit (look-ahead brickwall at the upper threshold), 2 classic wavetable synth (peak compressor). */
-    struct Params { float mix = 1.0f, attack = 0.5f, release = 0.5f, crossLow = 120.0f, crossHigh = 2500.0f; int bands = 0, mode = 0; Band band[3]; };
+    struct Params { float mix = 1.0f, attack = 0.5f, release = 0.5f, crossLow = 120.0f, crossHigh = 2500.0f; int bands = 0, mode = 0; Band band[3]; bool classicLimit = false; };
     static constexpr float kLookAheadSeconds = 0.0015f;
+    static constexpr float kClassicLimitCeiling = 3.3244f; // +10.434 dBFS pre-master (+7.394 dBFS = 2.3425 post-master) post-makeup hard ceiling in the imported classic limiter before its 12 Hz HPF (m-396)
 
     /** The look-ahead in samples (the latency of the limit mode). */
     static int lookAheadFor (double sr) noexcept { return std::max (1, static_cast<int> (std::lround (kLookAheadSeconds * sr))); }
@@ -63,10 +64,13 @@ public:
     }
     void set (const Params& np) noexcept
     {
-        if ((p.mode == 2 && p.bands == 0) != (np.mode == 2 && np.bands == 0))
-        {
+        const bool mbPrev = p.mode == 2 && p.bands == 0, mbNext = np.mode == 2 && np.bands == 0;
+        const bool hpPrev = mbPrev || (p.mode == 1 && p.classicLimit), hpNext = mbNext || (np.mode == 1 && np.classicLimit);
+        if (hpPrev != hpNext)
             for (auto& f : outputHighPass)
                 f.reset();
+        if (mbPrev != mbNext)
+        {
             for (auto& f : lowAp)
                 f.reset();
             for (auto& x : compPower) x = 0.0f;
@@ -123,12 +127,13 @@ public:
         const bool limitMode = p.mode == 1, compMode = p.mode == 2;
         // what the call needs of libm (the envelope times, the thresholds, the makeup and the ceiling, the classic wavetable synth smoothing constants) depends on the parameters only: made again only when
         // one of the keys changed (the exact bits), and only what the mode reads
-        PreKey key;
+        PreKey key {};
         key.attack = p.attack;
         key.release = p.release;
         key.srf = sr;
         key.mode = p.mode;
         key.bands = p.bands;
+        key.classicLimit = p.classicLimit;
         for (int b = 0; b < 3; ++b)
             key.band[b] = p.band[b];
         if (!preValid || std::memcmp (&key, &preKey, sizeof key) != 0)
@@ -253,6 +258,11 @@ public:
                     out[1] += sig[b][1] * totalGain;
                 }
             }
+            if (limitMode && p.classicLimit)
+            {
+                out[0] = std::clamp (out[0], -kClassicLimitCeiling, kClassicLimitCeiling);
+                out[1] = std::clamp (out[1], -kClassicLimitCeiling, kClassicLimitCeiling);
+            }
             float d[2] = { p.bands == 3 ? in[0] : sig[0][0] + sig[1][0] + sig[2][0],
                            p.bands == 3 ? in[1] : sig[0][1] + sig[1][1] + sig[2][1] };
             if (limitMode)
@@ -264,7 +274,7 @@ public:
             const float mNow = rampMix ? mixRamp.at (t0, i, invP) : mixV;
             l[i] = d[0] + (out[0] - d[0]) * mNow;
             r[i] = d[1] + (out[1] - d[1]) * mNow;
-            if (multibandPeak)
+            if (multibandPeak || (limitMode && p.classicLimit))
             {
                 l[i] = outputHighPass[0].process (l[i]);
                 r[i] = outputHighPass[1].process (r[i]);
@@ -519,7 +529,7 @@ private:
     struct BandConst { float thrUdb = 0.0f, thrLdb = 0.0f, thrU = 1.0f, thrL = 1.0f, makeup = 1.0f, ceilAmp = 1.0f, compLogThr = 0.0f, Na = 5.0f, Nr = 5.0f, invNa1 = 1.0f / 6.0f, invNr1 = 1.0f / 6.0f, invNr = 0.2f, lowerExp = 0.0f, upperExp = 0.0f, upperRatio = 0.0f; };
     struct Pre { float compAtkCo = 0.0f, compRelCo = 0.0f, peakDecay = 0.0f, powerCo = 0.0f, powerDecay[3] = {}; BandConst bc[3]; };
     /** The parameters Pre is made from (floats and ints only: compared with memcmp). */
-    struct PreKey { float attack = 0.0f, release = 0.0f, srf = 0.0f; int mode = 0, bands = 0; Band band[3]; };
+    struct PreKey { float attack = 0.0f, release = 0.0f, srf = 0.0f; int mode = 0, bands = 0; Band band[3]; bool classicLimit = false; };
     static bool sameBits (float a, float b) noexcept { return std::memcmp (&a, &b, 4) == 0; }
     void buildPre (const int* use, float sr, bool limitMode, bool compMode) noexcept
     {
@@ -576,7 +586,7 @@ private:
     bool designValid = false, preValid = false;
     int designNeed = 0;
     float designF1 = 0.0f, designF2 = 0.0f;
-    PreKey preKey;
+    PreKey preKey {};
     Pre pre;
     Biquad lr[2][8], lowAp[2], outputHighPass[2];
     float envHi[3] = {}, envLo[3] = { 1.0f, 1.0f, 1.0f }, compPower[3] = {}, compPeak[3] = {}, compGr[3] = {};

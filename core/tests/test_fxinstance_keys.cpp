@@ -92,7 +92,7 @@ TEST (fxi_defaults_are_neutral_and_the_names_generic)
 TEST (fxi_descriptor_maps_every_type_to_its_own_keys)
 {
     // parameters per type: all of them fit into the 24 of a slot (decision P = 24: with 16 the compressor (24), the reverb (19) and the FX filter (18) did not)
-    const int expected[kNumFxInstanceTypes] = { 0, 13, 24, 15, 12, 18, 19, 11, 13, 21, 9, 12, 14, 15 };
+    const int expected[kNumFxInstanceTypes] = { 0, 13, 24, 15, 12, 18, 19, 11, 13, 21, 10, 12, 14, 15 };
     int total = 0;
     for (int t = 0; t < kNumFxInstanceTypes; ++t)
     {
@@ -118,7 +118,7 @@ TEST (fxi_descriptor_maps_every_type_to_its_own_keys)
             const std::string key = paramTable()[source].key;
             CHECK (key.compare (0, std::strlen (d.prefix) + 1, std::string (d.prefix) + ".") == 0);
             CHECK (key != std::string (d.prefix) + ".on" && key != std::string (d.prefix) + ".rack");
-            CHECK (key != "reverb.force_enable");                // a switch of the whole engine
+            CHECK (key != "reverb.force_enable" && key != "compressor.classic_limit"); // switches of the whole engine
             CHECK (fxInstanceSource (t, k) == &paramTable()[source]);
         }
         for (int k = d.count; k < kFxInstanceParams; ++k)
@@ -127,7 +127,7 @@ TEST (fxi_descriptor_maps_every_type_to_its_own_keys)
             CHECK (fxInstanceSource (t, k) == nullptr);
         }
     }
-    CHECK_EQ (total, 13 + 24 + 15 + 12 + 18 + 19 + 11 + 13 + 21 + 9 + 12 + 14 + 15);
+    CHECK_EQ (total, 13 + 24 + 15 + 12 + 18 + 19 + 11 + 13 + 21 + 10 + 12 + 14 + 15);
 
     // every key of every type of instance 0 is covered (nothing but .on, .rack and the reverb's force switch is left out)
     std::set<int> covered;
@@ -140,7 +140,7 @@ TEST (fxi_descriptor_maps_every_type_to_its_own_keys)
         for (size_t i = 0; i < paramCount(); ++i)
         {
             const std::string key = paramTable()[i].key;
-            if (key.compare (0, prefix.size(), prefix) != 0 || key == prefix + "on" || key == prefix + "rack" || key == "reverb.force_enable")
+            if (key.compare (0, prefix.size(), prefix) != 0 || key == prefix + "on" || key == prefix + "rack" || key == "reverb.force_enable" || key == "compressor.classic_limit")
                 continue;
             if (! CHECK (covered.count (static_cast<int> (i)) == 1))
                 std::printf ("    %s is not mapped\n", key.c_str());

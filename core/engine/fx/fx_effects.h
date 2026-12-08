@@ -98,8 +98,8 @@ struct LoopBand
     }
 };
 
-/** Gain of the first echo of an imported delay (flat band): the source echo is 1.08 dB above the input. */
-inline constexpr float kImportedEchoGain = 1.1323f;
+/** Gain of the first echo of an imported delay (flat band): settled notes (after the 0.1 s load transient) match 0.00 dB. */
+inline constexpr float kImportedEchoGain = 1.0f;
 
 /** Every effect: prepare once, setParams once per control period, process in place. `mix` is 0 .. 1; the level (dB) is applied by the chain. */
 class Delay
@@ -109,7 +109,7 @@ public:
     {
         float mix = 0.3f, feedback = 0.4f, timeL = 0.3f, timeR = 0.3f, cutoff = 260.0f, spread = 1.0f, offsetL = 1.0f, offsetR = 1.0f;
         int style = 1;
-        bool hq = false, classicMix = false;
+        bool hq = false, classicMix = false, classicFreeTime = false;
     };
     void prepare (double sr)
     {
@@ -147,9 +147,16 @@ public:
         const float sr = static_cast<float> (sampleRate);
         // the target periods (seconds) of the two sides; Mid ping pong adds the right time to the left side
         float tL = p.timeL * p.offsetL, tR = (p.style == 0 ? p.timeL : p.timeR) * p.offsetR;
+        if (p.classicFreeTime)
+        {
+            const float freeOffset = 0.001f + 2.0f / sr;
+            tL -= freeOffset;
+            tR -= freeOffset;
+        }
         if (p.style == 3 && !p.classicMix)
             tL = tL + tR;
-        const float fTarget[2] = { 1.0f / std::clamp (tL, 3.0f / sr, 4.0f), 1.0f / std::clamp (tR, 3.0f / sr, 4.0f) };
+        const float minSec = (p.classicFreeTime ? 8.0f : 3.0f) / sr;
+        const float fTarget[2] = { 1.0f / std::clamp (tL, minSec, 4.0f), 1.0f / std::clamp (tR, minSec, 4.0f) };
         if (!primed)
         {
             fLast[0] = fTarget[0];
@@ -369,11 +376,12 @@ public:
         p = np;
         if (p.classic)
         {
-            // The native controls cover 1..20 ms; imported delays span 0..20 ms (m-270).
+            // The native controls cover 1..20 ms; imported delays span 0..20 ms (m-270). Depth clamps at knob 26.0 (p.depth = 0.8125).
             p.delay1 = std::max (0.0f, (p.delay1 - 0.001f) / 0.95f);
             p.delay2 = std::max (0.0f, (p.delay2 - 0.001f) / 0.95f);
-            const float depthMs = 32.0f * p.depth;
-            classicRate = p.rate * (0.32f + 0.016f * depthMs + p.delay2 * (6.2f - 0.16f * depthMs));
+            const float dClamped = std::min (p.depth, 0.8125f);
+            const float depthMs = 32.0f * dClamped;
+            classicRate = p.rate * (0.308f + 0.0166f * depthMs + 4.4f * p.delay2);
             if (p.cutoff != classicCutoff)
             {
                 classicCutoff = p.cutoff;
@@ -749,7 +757,7 @@ private:
                 if (l[i] == 0.0f && r[i] == 0.0f) continue;
                 classicStarted = true;
             }
-            const float extent = value (depthRamp, i) * 0.0755f;
+            const float extent = std::min (value (depthRamp, i), 0.8125f) * 0.0760f;
             const float d1 = value (d1Ramp, i), d2 = value (d2Ramp, i);
             float delays[4];
             for (int c = 0; c < 2; ++c)
@@ -759,7 +767,7 @@ private:
                 const float tri = 1.0f - std::fabs (2.0f * ph - 1.0f);
                 const float limit = static_cast<float> (lineSize - 3);
                 delays[c] = std::min (limit, (-0.00005f + d1 + extent * tri) * sr - 1.0f);
-                delays[2 + c] = std::min (limit, (0.00045f + d2 + extent * (1.0f - tri)) * sr - 1.0f);
+                delays[2 + c] = std::min (limit, (0.00030f + d2 + extent * (1.0f - tri)) * sr - 1.0f);
             }
             float taps[4], writes[4];
             readGroup (0, delays, taps);

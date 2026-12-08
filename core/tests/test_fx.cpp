@@ -11,7 +11,9 @@
 #include <string>
 #include <vector>
 
+#include "dsp/fastmath.h"
 #include "fx/fx_chain.h"
+#include "fx/fx_compressor.h"
 #include "fx/fx_effects.h"
 #include "fx/fx_hyper.h"
 #include "fx/fx_latency.h"
@@ -401,6 +403,35 @@ TEST (fx_compressor_static_laws_c1_c2)
     }
 }
 
+// The three-band peak mode passes the dry path through the same LR4 crossover (the band sum) at every Mix 0..100 % (m-391):
+// sine amplitude stays flat across both crossovers (128.3 and 2500 Hz) and matches Mix 100 % within 0.05 dB.
+TEST (fx_compressor_multiband_peak_dry_passes_through_crossover)
+{
+    const auto multiband = [] (float mix)
+    {
+        KV k = { { "compressor.on", 1 }, { "compressor.bands", 0 }, { "compressor.limit", 2 }, { "compressor.attack", 0 },
+                 { "compressor.release", 50 }, { "compressor.crossover_low", 128.3f }, { "compressor.crossover_high", 2500.0f },
+                 { "compressor.mix", mix } };
+        for (const char* band : { "low", "mid", "high" })
+        {
+            k.push_back ({ std::string ("compressor.") + band + ".upper_threshold", 12 });
+            k.push_back ({ std::string ("compressor.") + band + ".upper_ratio", 0 });
+            k.push_back ({ std::string ("compressor.") + band + ".lower_ratio", 0 });
+            k.push_back ({ std::string ("compressor.") + band + ".gain", 0 });
+        }
+        return k;
+    };
+    for (const int note : { 48, 69, 99 }) // 130.8 Hz (near 128.3 Hz), 440 Hz, 2489 Hz (near 2500 Hz)
+    {
+        const double full = sinePeakDb (multiband (100), 100, note);
+        for (const float mix : { 0.0f, 25.0f, 50.0f, 75.0f })
+        {
+            const double blend = sinePeakDb (multiband (mix), 100, note);
+            CHECK_NEAR (blend, full, 0.05);
+        }
+    }
+}
+
 TEST (fx_compressor_extra_mode_and_limiter)
 {
     // classic wavetable synth mode: a hard knee at the threshold, the slope above it is 1 - rho
@@ -425,6 +456,96 @@ TEST (fx_compressor_extra_mode_and_limiter)
     set (*e, "compressor.limit_latency_comp", 0);
     sbtest::render (*e, {}, 512, 256);
     CHECK_EQ (e->latencySamples(), 0);
+}
+
+// Imported classic limiter (`compressor.classic_limit = 1`): hard-clips post-makeup output at +-3.3244 (+10.434 dBFS pre-master,
+// corresponding to +-2.3425 = +7.394 dBFS post -3.04 dB master) before a 12 Hz 1-pole output high-pass filter, while keeping
+// output linear below the ceiling and leaving native `compressor.limit = 1` bit-identical (m-396).
+TEST (fx_compressor_classic_limiter_output_clip_and_highpass)
+{
+    auto runComp = [] (float threshDb, float gainDb, bool classicFlag)
+    {
+        synth::Compressor c;
+        c.prepare (kSr);
+        synth::Compressor::Params p;
+        p.mix = 1.0f;
+        p.attack = 0.0f;
+        p.release = 0.7235f;
+        p.bands = 3;
+        p.mode = 1;
+        p.classicLimit = classicFlag;
+        p.band[1].upperDb = threshDb;
+        p.band[1].gainDb = gainDb;
+        c.set (p);
+        const int n = static_cast<int> (kSr);
+        std::vector<float> l (n), r (n);
+        for (int i = 0; i < n; ++i)
+            l[i] = r[i] = 0.45f * (2.0f * std::fmod (130.81f * static_cast<float> (i) / static_cast<float> (kSr), 1.0f) - 1.0f);
+        for (int pos = 0; pos < n; pos += 128)
+            c.process (l.data() + pos, r.data() + pos, std::min (128, n - pos));
+        double pk = 0.0, sq = 0.0;
+        const int n0 = n / 4;
+        for (int i = n0; i < n; ++i)
+        {
+            const double v = static_cast<double> (l[i]);
+            pk = std::max (pk, std::fabs (v));
+            sq += v * v;
+        }
+        return std::pair<double, double> { pk, std::sqrt (sq / static_cast<double> (n - n0)) };
+    };
+
+    // Below the ceiling (Thresh -31.22 dB -> ceilAmp 0.02748, +36.1236 dB = 64x -> peak ~1.41 < 3.3244): classic keeps full gain.
+    const auto [natLowPk, natLowRms] = runComp (-31.22f, 36.1236f, false);
+    const auto [clsLowPk, clsLowRms] = runComp (-31.22f, 36.1236f, true);
+    if (verbose())
+        std::printf ("    low nat=(%.3f,%.3f) cls=(%.3f,%.3f)\n", natLowPk, natLowRms, clsLowPk, clsLowRms);
+    CHECK (natLowPk > 1.2 && natLowPk < 2.1);
+    CHECK_NEAR (20.0 * std::log10 (clsLowRms / natLowRms), 0.0, 0.25);
+
+    // Above the ceiling (Thresh -7.34 dB -> ceilAmp 0.4295, +25.98 / +36.12 dB makeup): native scales to ~6.88 / ~22.13,
+    // while classic flattens around +-3.3244 (+10.434 dBFS pre-master, ~3.77..3.80 peak with HPF droop).
+    const auto [nat10Pk, nat10Rms] = runComp (-7.34f, 25.9771f, false);
+    const auto [cls10Pk, cls10Rms] = runComp (-7.34f, 25.9771f, true);
+    const auto [nat31Pk, nat31Rms] = runComp (-7.34f, 36.1236f, false);
+    const auto [cls31Pk, cls31Rms] = runComp (-7.34f, 36.1236f, true);
+    if (verbose())
+        std::printf ("    nat10=(%.2f,%.2f) cls10=(%.2f,%.2f) nat31=(%.2f,%.2f) cls31=(%.2f,%.2f)\n",
+                     nat10Pk, nat10Rms, cls10Pk, cls10Rms, nat31Pk, nat31Rms, cls31Pk, cls31Rms);
+    CHECK (nat10Pk > 6.0);
+    CHECK (nat31Pk > 20.0);
+    CHECK (cls10Pk > 3.2 && cls10Pk < 4.1);
+    CHECK (cls31Pk > 3.2 && cls31Pk < 4.1);
+    CHECK (20.0 * std::log10 (nat31Rms / cls31Rms) > 10.0);
+    (void) cls10Rms;
+
+    // Native SynthEngine output with compressor.classic_limit = 0 matches an explicit identical run bit-for-bit,
+    // and toggling compressor.classic_limit = 1 wires through to CompressorModule in the live engine.
+    auto renderEngine = [] (float classicFlag)
+    {
+        auto e = createSynthEngine();
+        e->prepare (kSr, 256, qualityForTier (Tier::high));
+        for (const auto& kv : KV { { "master.volume", -18.0f }, { "master.velocity_track", 0.0f },
+                                   { "osc1.wavetable", 1.0f }, { "osc1.level", 100.0f },
+                                   { "filter1.on", 0.0f }, { "env1.attack", 0.0f },
+                                   { "fx.order.1", 10.0f }, { "fx.order.2", 1.0f },
+                                   { "utility.on", 1.0f }, { "utility.level", 12.0f },
+                                   { "compressor.on", 1.0f }, { "compressor.bands", 3.0f }, { "compressor.limit", 1.0f },
+                                   { "compressor.classic_limit", classicFlag },
+                                   { "compressor.attack", 0.0f }, { "compressor.release", 72.35f },
+                                   { "compressor.mid.upper_threshold", -10.0f }, { "compressor.mid.gain", 36.0f } })
+            set (*e, kv.first.c_str(), kv.second);
+        const sbtest::Rendered r = sbtest::render (*e, { sbtest::noteOn (0, 48) }, static_cast<int> (kSr), 256);
+        double sq = 0.0;
+        const size_t n0 = r.left.size() / 4;
+        for (size_t i = n0; i < r.left.size(); ++i)
+            sq += static_cast<double> (r.left[i]) * static_cast<double> (r.left[i]);
+        return std::sqrt (sq / static_cast<double> (r.left.size() - n0));
+    };
+    const double engNatA = renderEngine (0.0f), engNatB = renderEngine (0.0f), engCls = renderEngine (1.0f);
+    if (verbose())
+        std::printf ("    engNat=%.4f engCls=%.4f diff=%.2f dB\n", engNatA, engCls, 20.0 * std::log10 (engNatA / engCls));
+    CHECK (engNatA == engNatB);
+    CHECK (20.0 * std::log10 (engNatA / engCls) > 1.0);
 }
 
 // ------------------------------------------------------------------------------------------------------------------------------------
@@ -2975,15 +3096,15 @@ TEST (fx_imported_delay_ping_pong_and_stereo_feedback)
     }
 }
 
-// The first echo of an imported delay against the measured source band (Freq knob 696.75 Hz, wet 100 %, no feedback): level of a sine at the given frequency over its input.
+// The first echo of an imported delay against the settled source band (Freq knob 696.75 Hz, wet 100 %, no feedback, after the 0.1 s load settling transient): level of a sine at the given frequency over its input.
 TEST (fx_imported_delay_first_echo_follows_the_measured_band)
 {
     struct Probe { float bwKnob, hz, wantDb; };
     const Probe probes[] = {
-        { 0.5f, 358.0f, -5.0f }, { 0.5f, 783.0f, 1.0f }, { 0.5f, 2617.0f, -10.0f },
-        { 1.9f, 158.0f, -4.5f }, { 1.9f, 1050.0f, 0.8f }, { 1.9f, 4183.0f, -5.8f },
-        { 4.587f, 158.0f, 0.8f }, { 4.587f, 1050.0f, 0.8f }, { 4.587f, 4183.0f, -0.4f },
-        { 8.0f, 158.0f, 1.2f }, { 8.0f, 4183.0f, 1.0f },
+        { 0.5f, 358.0f, -6.1f }, { 0.5f, 783.0f, 0.0f }, { 0.5f, 2617.0f, -11.1f },
+        { 1.9f, 158.0f, -5.5f }, { 1.9f, 1050.0f, -0.3f }, { 1.9f, 4183.0f, -6.9f },
+        { 4.587f, 158.0f, -0.4f }, { 4.587f, 1050.0f, 0.0f }, { 4.587f, 4183.0f, -0.6f },
+        { 8.0f, 158.0f, 0.0f }, { 8.0f, 4183.0f, -0.1f },
     };
     for (const auto& probe : probes)
     {
@@ -3017,6 +3138,79 @@ TEST (fx_imported_delay_first_echo_follows_the_measured_band)
         if (std::getenv ("SB_VERBOSE") != nullptr || std::fabs (gainDb - probe.wantDb) > 0.8)
             std::printf ("    bw %.3f at %.0f Hz: %.2f dB, want %.2f dB\n", probe.bwKnob, probe.hz, gainDb, probe.wantDb);
         CHECK_NEAR (gainDb, probe.wantDb, 0.8);
+    }
+}
+
+// Imported Delay with BeatSync off (classicFreeTime): L=42.01ms / R=77.31ms lands at 1968 / 3662 samples (41.00 / 76.29 ms at 48 kHz),
+// flat passband is 0.00 dB on settled notes, BeatSync keeps full time, and native Delay is bit-identical.
+TEST (fx_imported_delay_free_time_offset_and_settled_echo_gain)
+{
+    const auto peakIdx = [] (bool classicFree, float timeL, float timeR, int n) {
+        synth::Delay d;
+        d.prepare (kSr);
+        synth::Delay::Params p;
+        p.classicMix = true;
+        p.classicFreeTime = classicFree;
+        p.style = 1;
+        p.mix = 1.0f;
+        p.feedback = 0.0f;
+        p.timeL = timeL;
+        p.timeR = timeR;
+        p.cutoff = 696.75f;
+        p.spread = 1.0f;
+        d.set (p);
+        std::vector<float> l (n, 0.0f), r (n, 0.0f);
+        l[0] = r[0] = 1.0f;
+        for (int pos = 0; pos < n; pos += 128)
+            d.process (l.data() + pos, r.data() + pos, std::min (128, n - pos));
+        auto argmax = [] (const std::vector<float>& v) {
+            int best = 0;
+            for (int i = 1; i < static_cast<int> (v.size()); ++i)
+                if (std::abs (v[i]) > std::abs (v[best])) best = i;
+            return best;
+        };
+        return std::pair<int, int> (argmax (l), argmax (r));
+    };
+
+    const auto [idxL, idxR] = peakIdx (true, 0.04201025f, 0.07731f, 6000);
+    CHECK (std::abs (idxL - 1968) <= 1);
+    CHECK (std::abs (idxR - 3662) <= 1);
+
+    const auto [syncL, syncR] = peakIdx (false, 0.250f, 0.250f, 14000);
+    CHECK (std::abs (syncL - 12000) <= 2);
+    CHECK (std::abs (syncR - 12000) <= 2);
+
+    // Settled flat passband gain is 0.00 dB (kImportedEchoGain = 1.0f) and native mode keeps 0.00 dB untouched.
+    for (bool classic : { true, false })
+    {
+        synth::Delay d;
+        d.prepare (kSr);
+        synth::Delay::Params p;
+        p.classicMix = classic;
+        p.classicFreeTime = classic;
+        p.style = 1;
+        p.mix = 1.0f;
+        p.feedback = 0.0f;
+        p.timeL = 0.04201f;
+        p.timeR = 0.07731f;
+        p.cutoff = 696.75f;
+        p.spread = 1.0f;
+        d.set (p);
+        const int n = static_cast<int> (kSr * 0.4);
+        std::vector<float> l (n), r (n);
+        for (int i = 0; i < static_cast<int> (kSr * 0.2); ++i)
+            l[i] = r[i] = 0.25f * std::sin (6.2831853f * 1000.0f * static_cast<float> (i) / static_cast<float> (kSr));
+        const std::vector<float> in = l;
+        for (int pos = 0; pos < n; pos += 128)
+            d.process (l.data() + pos, r.data() + pos, std::min (128, n - pos));
+        double ein = 0.0, eout = 0.0;
+        for (int i = static_cast<int> (kSr * 0.08); i < static_cast<int> (kSr * 0.16); ++i)
+        {
+            ein += static_cast<double> (in[i]) * in[i];
+            eout += static_cast<double> (l[i + idxL]) * l[i + idxL];
+        }
+        const double gainDb = 10.0 * std::log10 (eout / ein);
+        CHECK_NEAR (gainDb, 0.0, 0.2);
     }
 }
 
@@ -3270,6 +3464,72 @@ TEST (fx_imported_chorus_taps_follow_the_measured_source_sweep)
     }
 }
 
+// Imported Chorus clamps depth above knob 26.0 (p.depth <= 0.8125 -> 61.75 ms max extent, equal on L and R),
+// follows classicRate = rate * (0.308 + 0.0166 * depthMs + 4.4 * delay2), and leaves native Chorus untouched.
+TEST (fx_imported_chorus_depth_clamp_and_rate_law)
+{
+    auto renderImpulse = [] (bool classic, float depthPct, float delay2Ms, float rateHz) {
+        synth::Chorus ch;
+        ch.prepare (kSr);
+        synth::Chorus::Params p;
+        p.classic = classic;
+        p.mix = 1.0f;
+        p.rate = rateHz;
+        p.depth = depthPct * 0.01f;
+        p.feedback = 0.0f;
+        p.delay1 = classic ? (0.95f * 5.0f + 1.0f) * 0.001f : 0.005f;
+        p.delay2 = classic ? (0.95f * delay2Ms + 1.0f) * 0.001f : delay2Ms * 0.001f;
+        p.voices = 1;
+        p.cutoff = 6000.0f;
+        p.spread = 1.0f;
+        ch.set (p);
+        ch.setPhase (0.0f);
+        const int n = static_cast<int> (kSr * 2.2);
+        std::vector<float> l (n, 0.0f), r (n, 0.0f);
+        // Click at t = 0.05s, 0.55s, 1.05s, 1.55s
+        for (int k = 0; k < 4; ++k)
+        {
+            const size_t at = static_cast<size_t> (kSr * (0.05 + 0.5 * k));
+            l[at] = r[at] = 1.0f;
+        }
+        for (int pos = 0; pos < n; pos += 128)
+            ch.process (l.data() + pos, r.data() + pos, std::min (128, n - pos));
+        return std::pair<std::vector<float>, std::vector<float>> (std::move (l), std::move (r));
+    };
+
+    // Depth 81.25% (knob 26.0) and 100.0% (knob 32.0) produce identical classic output, whereas native Chorus differs.
+    const auto [c26L, c26R] = renderImpulse (true, 81.25f, 12.0f, 0.5f);
+    const auto [c32L, c32R] = renderImpulse (true, 100.0f, 12.0f, 0.5f);
+    double maxDiffClassic = 0.0;
+    for (size_t i = 0; i < c26L.size(); ++i)
+        maxDiffClassic = std::max (maxDiffClassic, static_cast<double> (std::max (std::abs (c26L[i] - c32L[i]), std::abs (c26R[i] - c32R[i]))));
+    CHECK (maxDiffClassic < 1e-6);
+
+    const auto [n81L, n81R] = renderImpulse (false, 81.25f, 12.0f, 0.5f);
+    const auto [n100L, n100R] = renderImpulse (false, 100.0f, 12.0f, 0.5f);
+    double maxDiffNative = 0.0;
+    for (size_t i = 0; i < n81L.size(); ++i)
+        maxDiffNative = std::max (maxDiffNative, static_cast<double> (std::abs (n81L[i] - n100L[i])));
+    CHECK (maxDiffNative > 0.05);
+
+    // Rate law across delay2 = 2 ms vs 20 ms at d = 12 (37.5%): L and R tap 1 peaks reflect higher classicRate at delay2 = 20 ms.
+    const auto firstPeakMs = [] (const std::vector<float>& buf, double tClickSec) {
+        const int base = static_cast<int> (kSr * tClickSec);
+        int best = 100;
+        float bestAmp = 0.0f;
+        for (int j = static_cast<int> (0.002 * kSr); j < static_cast<int> (0.038 * kSr); ++j)
+            if (std::abs (buf[static_cast<size_t> (base + j)]) > bestAmp) { bestAmp = std::abs (buf[static_cast<size_t> (base + j)]); best = j; }
+        return 1000.0 * best / kSr;
+    };
+    const auto [d2L, d2R] = renderImpulse (true, 37.5f, 2.0f, 0.5f);
+    const auto [d20L, d20R] = renderImpulse (true, 37.5f, 20.0f, 0.5f);
+    const double shift2 = firstPeakMs (d2L, 0.55) - firstPeakMs (d2L, 0.05);
+    const double shift20 = firstPeakMs (d20L, 0.55) - firstPeakMs (d20L, 0.05);
+    CHECK (shift20 > shift2 + 1.0);
+    // Equal L and R extent: at t=0.05s vs t=0.55s, R sweep is symmetric within classic quadrature (~14 ms move over 0.5s).
+    CHECK (firstPeakMs (d2R, 0.55) < firstPeakMs (d2R, 0.05));
+}
+
 TEST (fx_classic_hyper_preserves_stereo_and_dimension_taps)
 {
     synth::ClassicHyper ch;
@@ -3321,8 +3581,8 @@ TEST (fx_classic_hyper_preserves_stereo_and_dimension_taps)
     CHECK (ms2a > 109.0 && ms2a < 112.5);
 }
 
-// Source Hyper voice starts on first non-zero sample with per-voice L/R phases and rate spreads (m-343):
-// Voice 0 starts at L=0.140 (~3.42 ms at detune 59.76%), R=0.131 (~3.20 ms), dry tap 0.45 and voice gain 0.93 with 180 Hz 1-pole HPF.
+// Source Hyper voice starts on first non-zero sample with per-voice L/R phases and rate spreads (m-343, m-392):
+// Voice 0 starts at L=0.1408 (~3.44 ms at detune 59.76%), R=0.1314 (~3.21 ms), dry tap 0.45 and voice gain 1.00 with 240 Hz 2-pole HPF.
 TEST (fx_classic_hyper_voice_follows_the_measured_delay_triangle)
 {
     auto tapMsAt = [] (int channel, double clickSec, double dryPreSec) {
@@ -3343,7 +3603,7 @@ TEST (fx_classic_hyper_voice_follows_the_measured_delay_triangle)
         for (int i = peak; i < n; ++i)
             if (std::fabs (out[i]) > std::fabs (out[peak])) peak = i;
         CHECK_NEAR (out[clickAt], 0.45f, 0.05f);
-        CHECK (std::fabs (out[peak]) > 0.45f && std::fabs (out[peak]) < 1.0f);
+        CHECK (std::fabs (out[peak]) > 0.45f && std::fabs (out[peak]) < 1.02f);
         return 1000.0 * (peak - clickAt) / kSr;
     };
 
@@ -3355,10 +3615,94 @@ TEST (fx_classic_hyper_voice_follows_the_measured_delay_triangle)
     CHECK (zeroStartL > 3.2 && zeroStartL < 3.6);
     CHECK (zeroStartR > 3.0 && zeroStartR < 3.4);
 
-    // After continuous excitation at t=0, Voice 0 advances along the triangle at 0.0964 Hz (R 1.043x).
+    // After continuous excitation at t=0, Voice 0 advances along the triangle at 0.0964 Hz (L 0.980x, R 1.018x).
     const double t1L = tapMsAt (0, 1.15, 0.0);
     const double t2L = tapMsAt (0, 2.15, 0.0);
     CHECK (t2L > t1L + 2.0 && t2L < t1L + 2.6);
+}
+
+// Per-voice start phases and rate multipliers measured across unison 1..7 on continuous noise (m-392),
+// plus hyperdim.classic_rate allowing rates below 0.05 Hz while keeping native HyperDimension bit-identical.
+TEST (fx_classic_hyper_unison_phases_and_classic_rate)
+{
+    using namespace synthyboy::synth;
+    const auto tapAt = [] (int channel, int unisonCount, float rateHz, double clickSec) {
+        ParamValues values = ParamValues::defaults();
+        const auto setKey = [&] (const char* name, float value) {
+            const int idx = findParamIndex (hashKey (name));
+            CHECK (idx >= 0);
+            if (idx >= 0) values.plain[idx] = value;
+        };
+        setKey ("hyperdim.on", 1.0f);
+        setKey ("hyperdim.classic_mode", 1.0f);
+        setKey ("hyperdim.unison", static_cast<float> (unisonCount));
+        setKey ("hyperdim.detune", 60.0f);
+        setKey ("hyperdim.rate", std::max (0.05f, rateHz));
+        setKey ("hyperdim.classic_rate", rateHz < 0.05f ? rateHz : -1.0f);
+        setKey ("hyperdim.mix", 100.0f);
+        setKey ("hyperdim.dim_mix", 0.0f);
+        auto module = makeFxModule (9); // HyperModule
+        module->prepare (kSr);
+        FxFrame f;
+        f.sampleRate = kSr;
+        f.noSmoothing = true;
+        module->update (f, values.plain, nullptr);
+        const int clickAt = static_cast<int> (clickSec * kSr);
+        const int n = clickAt + static_cast<int> (0.015 * kSr);
+        std::vector<float> l (n, 0.0f), r (n, 0.0f);
+        if (clickAt > 0) l[0] = r[0] = 1e-4f;
+        (channel == 0 ? l : r)[clickAt] = 1.0f;
+        for (int pos = 0; pos < n; pos += 128)
+            module->process (l.data() + pos, r.data() + pos, std::min (128, n - pos), 0, 128);
+        const std::vector<float>& out = channel == 0 ? l : r;
+        // Return the newest voice tap peak in [loMs, hiMs] by isolating the added voice vs (unisonCount - 1).
+        return out;
+    };
+    const auto addedTapMs = [&] (int channel, int unisonCount, float rateHz, double clickSec) {
+        const auto a = tapAt (channel, unisonCount, rateHz, clickSec);
+        const auto b = tapAt (channel, unisonCount - 1, rateHz, clickSec);
+        const int clickAt = static_cast<int> (clickSec * kSr);
+        int best = clickAt + 1;
+        float peak = 0.0f;
+        for (size_t i = static_cast<size_t> (clickAt + 1); i < a.size(); ++i)
+        {
+            const float diff = std::fabs (a[i] - b[i]);
+            if (diff > peak) { peak = diff; best = static_cast<int> (i); }
+        }
+        CHECK (peak > 0.3f);
+        return 1000.0 * (best - clickAt) / kSr;
+    };
+    // Measured at detune 60 % (max 12.24 ms), t=0: v1 R starts at 5.21 ms (ascending), v3 R at 2.84 ms (descending), v5 L at 9.17 ms, v6 L at 4.29 ms.
+    const double v1R0 = addedTapMs (1, 2, 0.0225f, 0.0);
+    const double v1R2 = addedTapMs (1, 2, 0.0225f, 2.0);
+    CHECK_NEAR (v1R0, 5.21, 0.12);
+    CHECK_NEAR (v1R2 - v1R0, +1.03, 0.12); // classic_rate = 0.0225 Hz (if clamped to 0.05 Hz this would be +2.29 ms)
+    CHECK_NEAR (addedTapMs (1, 4, 0.0225f, 0.0), 2.84, 0.12);
+    CHECK_NEAR (addedTapMs (0, 6, 0.0225f, 0.0), 9.17, 0.12);
+    CHECK_NEAR (addedTapMs (0, 7, 0.0225f, 0.0), 4.29, 0.12);
+
+    // Native HyperDimension (classic_mode = 0) ignores classic_rate and stays bit-identical across runs.
+    auto runNative = [] (float classicRate) {
+        ParamValues values = ParamValues::defaults();
+        values.plain[findParamIndex (hashKey ("hyperdim.on"))] = 1.0f;
+        values.plain[findParamIndex (hashKey ("hyperdim.classic_mode"))] = 0.0f;
+        values.plain[findParamIndex (hashKey ("hyperdim.classic_rate"))] = classicRate;
+        values.plain[findParamIndex (hashKey ("hyperdim.mix"))] = 60.0f;
+        auto m = makeFxModule (9);
+        m->prepare (kSr);
+        FxFrame f;
+        f.sampleRate = kSr;
+        f.noSmoothing = true;
+        m->update (f, values.plain, nullptr);
+        std::vector<float> l (1024, 0.0f), r (1024, 0.0f);
+        for (int i = 0; i < 1024; ++i) l[i] = r[i] = 0.25f * std::sin (2.0f * kPif * 220.0f * i / static_cast<float> (kSr));
+        m->process (l.data(), r.data(), 1024, 0, 1024);
+        return l;
+    };
+    const auto natA = runNative (-1.0f);
+    const auto natB = runNative (0.0225f);
+    for (size_t i = 0; i < natA.size(); ++i)
+        CHECK_EQ (natA[i], natB[i]);
 }
 
 TEST (fx_classic_flanger_r_offset_and_delay_sweep)
@@ -3592,12 +3936,18 @@ TEST (fx_imported_reverb_hall_shelves_cuts_size_and_decay)
         return l;
     };
 
-    // Immediate ~3.2 ms early component (-12.2 dB = 0.246x) appears before the 37+ ms tank arrivals in imported Hall.
+    // Imported Hall (m-393): 3 series Schroeder allpasses per channel in a Figure-8 loop produce -g^3 (~-0.14 at Pad shelves)
+    // at sample 1, followed by discrete sparse echoes around [90.7, 114.3, 143.9] ms on L at Size 54.7% with silent gaps between.
     const auto base = runImpulse (20.0f, 0.0f, 4.45f, 0.547f, true);
-    double earlyAbs = 0.0;
-    for (int i = 100; i < 300; ++i)
-        earlyAbs = std::max (earlyAbs, static_cast<double> (std::fabs (base[static_cast<size_t> (i)])));
-    CHECK (earlyAbs > 0.15 && earlyAbs < 0.35);
+    CHECK (std::fabs (base[1]) > 0.20f && std::fabs (base[1]) < 0.30f);
+    double peak91ms = 0.0;
+    for (int i = static_cast<int> (kSr * 0.088); i < static_cast<int> (kSr * 0.094); ++i)
+        peak91ms = std::max (peak91ms, static_cast<double> (std::fabs (base[static_cast<size_t> (i)])));
+    double gapFloor = 0.0;
+    for (int i = static_cast<int> (kSr * 0.020); i < static_cast<int> (kSr * 0.075); ++i)
+        gapFloor = std::max (gapFloor, static_cast<double> (std::fabs (base[static_cast<size_t> (i)])));
+    CHECK (peak91ms > 0.10 && peak91ms < 0.30);
+    CHECK (gapFloor < 0.01);
 
     // Pre-low-cut uses a soft RBJ low-shelf (fc=290 Hz, -28.5 dB at 12 kHz): LF drops >16 dB while 2..4 kHz stays within 2.5 dB.
     const auto lcHi = runImpulse (12000.0f, 0.0f, 4.45f, 0.547f, true);

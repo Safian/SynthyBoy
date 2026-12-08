@@ -79,8 +79,8 @@ struct Tables
                     d.onIndex = static_cast<int> (i);
                 else if (std::strcmp (key + prefixLen, ".rack") == 0)
                     d.rackIndex = static_cast<int> (i);
-                else if (std::strcmp (key, "reverb.force_enable") == 0)
-                    continue; // a switch of the whole engine (the tier mask), not a parameter of one instance
+                else if (std::strcmp (key, "reverb.force_enable") == 0 || std::strcmp (key, "compressor.classic_limit") == 0)
+                    continue; // switches of the whole engine (tier mask / classic limiter), not parameters of one instance
                 else if (d.count < kFxInstanceParams)
                     d.source[d.count++] = static_cast<int> (i);
                 else

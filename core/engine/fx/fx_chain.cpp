@@ -45,6 +45,7 @@ FxIndex build()
     }
     f.classicCutoffDepth = K ("filter.classic_cutoff_depth");
     f.filterCutoff = K ("fxfilter.cutoff");
+    f.classicLimit = K ("compressor.classic_limit");
     f.lhFreq = K ("splitter_lh.freq"); f.lhLow = K ("splitter_lh.low_bypass"); f.lhHigh = K ("splitter_lh.high_bypass");
     f.lmhFreqLow = K ("splitter_lmh.freq_low"); f.lmhFreqHigh = K ("splitter_lmh.freq_high"); f.lmhLow = K ("splitter_lmh.low_bypass");
     f.lmhMid = K ("splitter_lmh.mid_bypass"); f.lmhHigh = K ("splitter_lmh.high_bypass"); f.msMid = K ("splitter_ms.mid_bypass"); f.msSide = K ("splitter_ms.side_bypass");
@@ -358,6 +359,8 @@ void FxChain::configureSlot (int s, const float* base, const float* delta, const
             const float norm = clamp01 (dval == 0.0f ? base[pk] : modulatedValue (ptbl[static_cast<size_t> (pk)], destLawOf (static_cast<size_t> (pk)), base[pk], dval));
             vbase[static_cast<size_t> (d.source[k])] = fxInstancePlain (typeKey, k, norm);
         }
+        if (typeKey == kFxTypeCompressor && index.classicLimit >= 0)
+            vbase[static_cast<size_t> (index.classicLimit)] = base[index.classicLimit];
         if (sl.running != nullptr)
         {
             FxFrame f = frame;

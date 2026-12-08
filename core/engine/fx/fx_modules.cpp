@@ -219,6 +219,7 @@ public:
     {
         mix = K ("compressor.mix"); attack = K ("compressor.attack"); release = K ("compressor.release"); bands = K ("compressor.bands");
         xLow = K ("compressor.crossover_low"); xHigh = K ("compressor.crossover_high"); limit = K ("compressor.limit"); limitComp = K ("compressor.limit_latency_comp");
+        classicLimit = K ("compressor.classic_limit");
         static const char* names[3] = { "low", "mid", "high" };
         for (int b = 0; b < 3; ++b)
         {
@@ -242,6 +243,7 @@ public:
         p.release = clamp01 (pct (b, d, release));
         p.bands = choice (b, bands);
         p.mode = std::clamp (choice (b, limit), 0, 2);
+        p.classicLimit = classicLimit >= 0 && b[classicLimit] >= 0.5f;
         p.crossLow = V (b, d, xLow);
         p.crossHigh = std::max (V (b, d, xHigh), p.crossLow * 1.25f);
         for (int i = 0; i < 3; ++i)
@@ -262,7 +264,7 @@ public:
 
 private:
     Compressor fx;
-    int mix, attack, release, bands, xLow, xHigh, limit, limitComp, band[3][5];
+    int mix, attack, release, bands, xLow, xHigh, limit, limitComp, classicLimit, band[3][5];
     bool reported = true;
 };
 
@@ -287,6 +289,7 @@ public:
         p.mix = wetMix (clamp01 (pct (b, d, mix)));
         p.feedback = pct (b, d, feedback);
         const int s = choice (b, sync);
+        p.classicFreeTime = s == 0 && p.classicMix;
         if (s == 0)
         {
             p.timeL = V (b, d, time) * 0.001f;
@@ -891,6 +894,7 @@ public:
     {
         rate = K ("hyperdim.rate"); unison = K ("hyperdim.unison"); detune = K ("hyperdim.detune"); mix = K ("hyperdim.mix");
         dimSize = K ("hyperdim.dim_size"); dimMix = K ("hyperdim.dim_mix"); retrig = K ("hyperdim.retrig"); classicMode = K ("hyperdim.classic_mode");
+        classicRate = K ("hyperdim.classic_rate");
     }
     int moduleIndex() const noexcept override { return 9; }
     void prepare (double sr) override
@@ -937,7 +941,9 @@ public:
         const float resolvedDm = forceProbe ? 1.0f : dm;
         if (useClassic)
         {
-            classic.set (resolvedHm, p.hyperUnison, p.hyperDetune, p.hyperRate, resolvedDm, p.dimSize);
+            const float cRate = classicRate >= 0 ? V (b, d, classicRate) : -1.0f;
+            const float resolvedRate = cRate >= 0.0f ? cRate : p.hyperRate;
+            classic.set (resolvedHm, p.hyperUnison, p.hyperDetune, resolvedRate, resolvedDm, p.dimSize);
             p.hyperMix = 0.0f;
             p.dimMix = 0.0f;
         }
@@ -974,7 +980,7 @@ private:
     makeup::BandGains gains {};
     fx::HyperDimension fx;
     ClassicHyper classic;
-    int rate, unison, detune, mix, dimSize, dimMix, retrig, classicMode;
+    int rate, unison, detune, mix, dimSize, dimMix, retrig, classicMode, classicRate;
     uint32_t lastNoteOns = 0;
     bool notesSeen = false;
     bool useClassic = false;

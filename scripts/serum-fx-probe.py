@@ -265,6 +265,16 @@ def cmd_stages(args):
     targets = [("prefx", None)] + [(f"up-to-{'R' + rk[-1] + '-' if args.all_racks else ''}{i}-{name}", (rk, i)) for (rk, i, name) in steps]
     for label, stop in targets:
         mod = copy.deepcopy(data)
+        if args.no_fx_mod:
+            for k, v in mod.items():
+                if k.startswith("ModSlot") and isinstance(v, dict) and v.get("source"):
+                    dm = v.get("destModuleTypeString", "")
+                    if isinstance(dm, str) and dm.startswith("FX"):
+                        ensure_pp(v)["kParamAmount"] = 0.0
+        for kv in args.set_top:
+            path, val_str = kv.split("=", 1)
+            top, param_name = path.split(".", 1)
+            ensure_pp(mod[top])[param_name] = val_str if val_str.startswith("k") else float(val_str)
         reached_stop = stop is None
         for rk in racks:
             fx_list = mod.get(rk, {}).get("FX", []) if isinstance(mod.get(rk), dict) else []
@@ -1182,6 +1192,69 @@ def cmd_nl_curve(args):
     master = 10.0 ** (args.master_db / 20.0)
     x = (lin[i0:i1] / master) * gain
     y = sat[i0:i1] / master
+    if args.dump_count > 0:
+        if args.dump_start < 0:
+            imax = int(np.argmax(x[:, 0]))
+            imin = int(np.argmin(x[:, 0]))
+            half = args.dump_count // 2
+            for label, center in [("max +x", imax), ("min -x", imin)]:
+                d0 = max(0, center - half)
+                d1 = min(len(x), center + half)
+                print(f"Around {label} (frame {center}, frames {d0}..{d1-1}):")
+                for k in range(d0, d1):
+                    r_str = f"  Rx={x[k,1]:+8.4f} Ry={y[k,1]:+8.4f}" if x.shape[1] > 1 else ""
+                    print(f"  [{k:5d}] Lx={x[k,0]:+9.5f} Ly={y[k,0]:+9.5f} d={y[k,0]-x[k,0]:+8.5f}{r_str}")
+        else:
+            d0 = max(0, args.dump_start)
+            d1 = min(len(x), d0 + args.dump_count)
+            print(f"Samples {d0}..{d1-1}:")
+            for k in range(d0, d1):
+                r_str = f"  Rx={x[k,1]:+8.4f} Ry={y[k,1]:+8.4f}" if x.shape[1] > 1 else ""
+                print(f"  [{k:5d}] Lx={x[k,0]:+9.5f} Ly={y[k,0]:+9.5f} d={y[k,0]-x[k,0]:+8.5f}{r_str}")
+    if args.check_clip:
+        from scipy.signal import lfilter
+        fc = 12.0
+        dc = math.tan(math.pi * fc / sr_r)
+        b_hp = np.array([1.0, -1.0]) / (1.0 + dc)
+        a_hp = np.array([1.0, (dc - 1.0) / (1.0 + dc)])
+        # Test roundtrip: estimate pre-HPF input via leaky inverse or compare L channel y_max/y_min context
+        ymax_i = int(np.argmax(y[:, 0]))
+        ymin_i = int(np.argmin(y[:, 0]))
+        for label, ci in [("argmax y", ymax_i), ("argmin y", ymin_i)]:
+            s0, s1 = max(0, ci - 6), min(len(y), ci + 7)
+            print(f"Around {label} (frame {ci}, L ch):")
+            for k in range(s0, s1):
+                print(f"  [{k:5d}] x={x[k,0]:+9.5f}  y={y[k,0]:+9.5f}  d={y[k,0]-x[k,0]:+9.5f}")
+        # Grid search clamp C followed by 12 Hz HPF on (inv_hp(x)): since H(inv_hp(x)) == x, integrate x with R_inv=(1-dc)/(1+dc)?
+        # Note x = H(u), and exact u recovery (up to DC=0): u[n] = (1+dc)*x[n] - (dc-1)*x_prev? No: (1+dc)*y[n] + (dc-1)*y[n-1] = x[n] - x[n-1], so u[n] = cumsum((1+dc)*x[n] + (dc-1)*x[n-1])? Wait: y[n]*(1+dc) + y[n-1]*(dc-1) = u[n] - u[n-1].
+        # Exact inverse of b=(1,-1)/(1+dc), a=(1,(dc-1)/(1+dc)) assuming u[-1]=y[-1]=0:
+        u = np.cumsum((1.0 + dc) * x[:, 0] + (dc - 1.0) * np.concatenate([[0.0], x[:-1, 0]]))
+        v = np.cumsum((1.0 + dc) * y[:, 0] + (dc - 1.0) * np.concatenate([[0.0], y[:-1, 0]]))
+        lin_mask = np.abs(u) > 0.05
+        lin_mask &= np.abs(u) < 1.2
+        if np.any(lin_mask):
+            slope = float(np.dot(u[lin_mask], v[lin_mask]) / np.dot(u[lin_mask], u[lin_mask]))
+            print(f"Linear pre-HPF slope v/u (0.05<|u|<1.2): {slope:.6f} ({20*math.log10(slope):+.4f} dB rel)")
+        au = np.abs(u)
+        sv = np.sign(u) * v
+        print("Binned u vs v = invHPF(y) (pre-HPF transfer curve):")
+        for lo, hi in [(1.5,1.8),(1.8,2.0),(2.0,2.1),(2.1,2.2),(2.2,2.25),(2.25,2.3),(2.3,2.33),(2.33,2.36),(2.36,2.4),(2.4,2.5),(2.5,2.7),(2.7,3.0),(3.0,4.0),(4.0,6.0),(6.0,10.0),(10.0,22.0)]:
+            m = (au >= lo) & (au < hi)
+            if np.sum(m) >= 5:
+                print(f"  |u| [{lo:5.2f},{hi:5.2f}) n={int(np.sum(m)):5d}  med|u|={float(np.median(au[m])):7.4f}  med(v)={float(np.median(sv[m])):7.4f}  std(v)={float(np.std(sv[m])):6.4f}")
+        best_c, best_rmse = 0.0, 1e9
+        for c in np.linspace(1.5, 3.5, 401):
+            pred = lfilter(b_hp, a_hp, np.clip(u, -c, c))
+            err = float(np.sqrt(np.mean((pred - y[:, 0]) ** 2)))
+            if err < best_rmse:
+                best_c, best_rmse = float(c), err
+        pred = lfilter(b_hp, a_hp, np.clip(u, -best_c, best_c))
+        resid = y[:, 0] - pred
+        print(f"HPF(clamp(u, ±{best_c:.4f})): rmse={best_rmse:.5f}  max|resid|={np.max(np.abs(resid)):.5f} at frame {int(np.argmax(np.abs(resid)))}")
+        top = np.argsort(-np.abs(resid))[:10]
+        print("Top 10 |y - HPF(clamp)| frames:")
+        for k in top:
+            print(f"  [{int(k):5d}] x={x[k,0]:+9.5f}  u={u[k]:+9.5f}  y={y[k,0]:+9.5f}  pred={pred[k]:+9.5f}  resid={resid[k]:+9.5f}")
     xf = x.reshape(-1)
     yf = y.reshape(-1)
     ax = np.abs(xf)
@@ -1228,6 +1301,8 @@ def main():
     p_stg.add_argument("--preset", type=Path, required=True)
     p_stg.add_argument("--rack", default="FXRack0")
     p_stg.add_argument("--all-racks", action="store_true")
+    p_stg.add_argument("--no-fx-mod", action="store_true")
+    p_stg.add_argument("--set-top", action="append", default=[], help="TopKey.kParamName=value on a top-level module")
     p_stg.add_argument("--out", type=Path, required=True)
     p_stg.set_defaults(func=cmd_stages)
 
@@ -1424,6 +1499,9 @@ def main():
     p_nl.add_argument("--start", type=float, default=0.25)
     p_nl.add_argument("--end", type=float, default=0.0)
     p_nl.add_argument("--bins", type=int, default=16)
+    p_nl.add_argument("--dump-start", type=int, default=0, help="frame index relative to --start to print sample pairs (-1 = around max +x and min -x)")
+    p_nl.add_argument("--dump-count", type=int, default=0, help="number of frames to print from --dump-start")
+    p_nl.add_argument("--check-clip", action="store_true", help="check peak|y| locations and test clamp + 12 Hz HPF residuals")
     p_nl.set_defaults(func=cmd_nl_curve)
 
     p_ws = sub.add_parser("wav-sub", help="Write A minus B (sample by sample) as a float WAV")

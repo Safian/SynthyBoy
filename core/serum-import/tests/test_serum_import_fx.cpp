@@ -158,6 +158,22 @@ TEST (serum_fx_lead_cal_delay_and_convolve_have_no_dropped_fx_fields)
     CHECK_EQ (value (r, "convolve.on"), 1.0f);
     CHECK_EQ (value (r, "convolve.law"), 1.0f);
     CHECK_NEAR (value (r, "convolve.ir_gain"), -14.37, 0.05);
+
+    // BeatSync off (free ms) with omitted kParamTimeR uses 77.31 ms (landing at 76.29 ms after the 1.04 ms free-time offset).
+    Preset freeDelay;
+    freeDelay.set ("FXRack1", map ({ { "FX", arr ({
+        fxModule ("FXDelay", 3.0, {
+            { "kParamEnable", num (1.0) },
+            { "kParamBeatSync", num (0.0) },
+            { "kParamTimeL", num (0.04201025) },
+            { "kParamWet", num (26.754) },
+        })
+    }) } }));
+    const auto rf = run (freeDelay.file ("BrassDelayFree"), &res);
+    CHECK_EQ (rf.status, ImportStatus::ok);
+    CHECK_NEAR (slotPlain (rf, 0, "delay.sync"), 0.0, 1e-4);
+    CHECK_NEAR (slotPlain (rf, 0, "delay.time"), 42.01, 0.05);
+    CHECK_NEAR (slotPlain (rf, 0, "delay.time2"), 77.31, 0.05);
 }
 
 // Convolution: IpTrim follows 1 dB/dB linearly across [-34, +6] dB (the peak of the played impulse is the knob, m-387; m-344 corrected the clipped Woody table of m-299)
@@ -271,6 +287,21 @@ TEST (serum_fx_hyper_dimension_classic_mode_and_level_law)
     CHECK_NEAR (slotPlain (r, 0, "hyperdim.level"), 33.6 * std::log10 (0.6), 0.1);
     // the Rate knob moves the voice delay triangle at knob^2 Hz (m-296: 0.0225 Hz at 15 %, 0.0987 Hz at 31 %, 0.37 Hz at 60 %)
     CHECK_NEAR (slotPlain (r, 0, "hyperdim.rate"), 0.4435 * 0.4435, 0.002);
+    CHECK_NEAR (slotPlain (r, 0, "hyperdim.classic_rate"), -1.0, 1e-4);
+
+    // Rates below 0.05 Hz (the native hyperdim.rate floor) are preserved in hyperdim.classic_rate (m-392).
+    const auto slowBytes = wrapFxRack ({
+        fxModule ("FXHyperD", 10.0, {
+            { "kParamEnable", num (1.0) },
+            { "kParamUnison", num (2.0) },
+            { "kParamDetune", num (25.0) },
+            { "kParamRate", num (15.0) },
+            { "kParamWet", num (100.0) }
+        })
+    });
+    const auto rSlow = run (slowBytes);
+    CHECK_EQ (rSlow.status, ImportStatus::ok);
+    CHECK_NEAR (slotPlain (rSlow, 0, "hyperdim.classic_rate"), 0.0225, 1e-5);
 }
 
 TEST (serum_fx_flanger_and_utility_classic_modes_and_width)
@@ -538,4 +569,38 @@ TEST (serum_fx_convolve_ir_gain_does_not_depend_on_the_library_file)
         CHECK_EQ (r.status, ImportStatus::ok);
         CHECK_NEAR (value (r, "convolve.ir_gain"), -14.37, 0.02);
     }
+}
+
+// Imported single-band limiter sets compressor.classic_limit = 1 and maps kParamMakeup linearly in amplitude
+// as 1 + 2.1 * (m - 1) across m = 1..31 (0 / 19.4625 / 25.9771 / 32.2345 / 36.0 dB clamped, m-396).
+TEST (serum_fx_limiter_classic_flag_and_linear_makeup)
+{
+    auto importComp = [] (double ratio, double makeup, bool multiband)
+    {
+        Preset p;
+        p.set ("FXRack0", map ({ { "FX", arr ({ map ({
+            { "type", num (1.0) },
+            { "FXComp", map ({ { "plainParams", map ({
+                { "kParamEnable", num (1.0) }, { "kParamRatio", num (ratio) },
+                { "kParamMakeup", num (makeup) }, { "kParamMultiband", num (multiband ? 1.0 : 0.0) }
+            }) } }) }
+        }) }) } }));
+        return run (p.file ("Limiter"));
+    };
+
+    const auto lim1 = importComp (1.0e6, 1.0, false);
+    const auto lim5 = importComp (1.0e6, 5.0, false);
+    const auto lim10 = importComp (1.0e6, 10.0, false);
+    const auto lim20 = importComp (1.0e6, 20.0, false);
+    const auto lim31 = importComp (1.0e6, 31.0, false);
+    const auto comp4 = importComp (4.0, 10.0, false);
+    const auto mbLim = importComp (1.0e6, 10.0, true);
+
+    CHECK_NEAR (value (lim1, "compressor.classic_limit"), 1.0, 1e-4);
+    CHECK_NEAR (value (comp4, "compressor.classic_limit"), 0.0, 1e-4);
+    CHECK_NEAR (value (mbLim, "compressor.classic_limit"), 0.0, 1e-4);
+    CHECK_NEAR (slotPlain (lim5, 0, "compressor.high.gain"), 19.4625, 0.005);
+    CHECK_NEAR (slotPlain (lim10, 0, "compressor.high.gain"), 25.9771, 0.005);
+    CHECK_NEAR (slotPlain (lim20, 0, "compressor.high.gain"), 32.2345, 0.005);
+    CHECK_NEAR (slotPlain (lim31, 0, "compressor.high.gain"), 36.0, 0.005);
 }
