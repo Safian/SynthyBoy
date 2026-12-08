@@ -1,7 +1,7 @@
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
@@ -159,7 +159,7 @@ class _WorkspaceState extends ConsumerState<Workspace> {
         final metadata = await showDialog<Map<String,String>>(context:context,
           builder:(_) => ArchiveMetadataDialog(initialName:initial));
         if (metadata == null || !mounted || (root == null && doc.inspection?['revision'] != revision)) return;
-        await doc.exportArchive(p.join(parent, metadata['id']! + '.skin'), metadata['name']!, metadata['id']!,
+        await doc.exportArchive(p.join(parent, '${metadata['id']!}.skin'), metadata['name']!, metadata['id']!,
           materializedRoot:root);
       }
     } catch (e) { if (mounted) doc.reportError(e); }
@@ -309,7 +309,7 @@ class NavigatorPanel extends StatelessWidget {
         ListView(children: [
           if (groups.isNotEmpty) TextButton.icon(onPressed: doc.busy ? null : () => _create(context, groups.keys.reduce((a,b) => a>b?a:b)+1), icon: const Icon(Icons.add), label: const Text('New tab')),
           for (final group in groups.entries)
-          ExpansionTile(initiallyExpanded: true, title: Text('Tab ' + (group.key+1).toString()), children: [
+          ExpansionTile(initiallyExpanded: true, title: Text('Tab ${group.key+1}'), children: [
             for (final s in group.value)
               ListTile(dense: true, title: Text(s['name'].toString()), selected: s == doc.screen,
                 onTap: doc.busy ? null : () => doc.selectScreen(s)),
@@ -345,7 +345,7 @@ class _CataloguePanelState extends State<CataloguePanel> {
       (item['metadata'] as Json)['title'].toString().toLowerCase().contains(query.toLowerCase())).toList();
     final doc = widget.doc;
     final templates = doc.nodes.where((n) => n['editable'] == true &&
-      (n['name'].toString() + ' ' + n['type'].toString()).toLowerCase().contains(query.toLowerCase())).toList();
+      ('${n['name']} ${n['type']}').toLowerCase().contains(query.toLowerCase())).toList();
     return Column(children: [
       Padding(padding: const EdgeInsets.all(8), child: TextField(onChanged: (v) => setState(() => query = v),
         decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Components'))),
@@ -372,7 +372,7 @@ class _CataloguePanelState extends State<CataloguePanel> {
           subtitle: const Text('Native variants from all pages'),
           children: [
             for (final v in doc.variants.where((v) =>
-              (v['type'].toString() + ' ' + v['name'].toString()).toLowerCase().contains(query.toLowerCase())))
+              ('${v['type']} ${v['name']}').toLowerCase().contains(query.toLowerCase())))
               Draggable<FactoryDrag>(
                 data: FactoryDrag(v), dragAnchorStrategy: pointerDragAnchorStrategy,
                 maxSimultaneousDrags: doc.busy || doc.projection?['editablePage'] != true ? 0 : 1,
@@ -417,7 +417,7 @@ class Inspector extends StatelessWidget {
       Text('Inspector', style: Theme.of(context).textTheme.titleLarge),
       const Divider(),
       if (doc.selectedIds.length > 1) ...[
-        Text(doc.selectedIds.length.toString() + ' selected'),
+        Text('${doc.selectedIds.length} selected'),
         const Text('Align / distribute'),
         Wrap(spacing: 4, children: [
           for (final edge in AlignEdge.values) OutlinedButton(
@@ -451,7 +451,9 @@ class Inspector extends StatelessWidget {
                 FilledButton(onPressed: () => Navigator.pop(c,true), child: const Text('Remove'))],
             ));
             if (approved == true && revision == doc.inspection?['revision'] &&
-              identical(node, doc.selected)) await doc.removeSelected();
+              identical(node, doc.selected)) {
+              await doc.removeSelected();
+            }
           }, icon: const Icon(Icons.delete_outline)),
         ]),
         const Divider(),
@@ -474,7 +476,7 @@ class Inspector extends StatelessWidget {
           const Text('Shared definition (read-only)'),
           SelectableText(node['definition'].toString()),
           SelectableText(node['definitionSource']?.toString() ?? 'Unknown'),
-          Text('Direct references: ' + node['definitionReferences'].toString()),
+          Text('Direct references: ${node['definitionReferences']}'),
         ],
         if (node['editable'] == true && node['type'] == 'Label') ...[
           const Divider(),
@@ -523,7 +525,7 @@ class Inspector extends StatelessWidget {
         const Text('Simulated Q-Link values'),
         for (final item in ((doc.projection!['qlinks'] as Json?)?['Q-Links'] as Json? ?? {}).entries)
           if (item.value is int && (item.value as int) >= 0) ...[
-            Text(item.key + ' · ' + item.value.toString()),
+            Text('${item.key} · ${item.value}'),
             Slider(value: doc.preview.value(item.value as int),
               onChanged: (v) => doc.setPreviewValue(item.value as int, v)),
           ],
@@ -574,7 +576,7 @@ class Diagnostics extends StatelessWidget {
   final StudioDocument doc;
   @override
   Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-    Padding(padding: const EdgeInsets.all(8), child: Text('Diagnostics • ' + doc.diagnostics.length.toString())),
+    Padding(padding: const EdgeInsets.all(8), child: Text('Diagnostics • ${doc.diagnostics.length}')),
     Expanded(child: ListView.builder(itemCount: doc.diagnostics.length, itemBuilder: (_, i) {
       final item = doc.diagnostics[i];
       return ListTile(dense: true, leading: Icon(item['severity'] == 'error' ? Icons.error_outline : Icons.warning_amber),
@@ -594,7 +596,7 @@ class _ParameterPickerState extends State<ParameterPicker> {
   @override
   Widget build(BuildContext context) {
     final rows = widget.items.where((p) =>
-      (p['name'].toString() + ' ' + p['symbol'].toString() + ' ' + p['index'].toString()).toLowerCase().contains(query.toLowerCase())).toList();
+      ('${p['name']} ${p['symbol']} ${p['index']}').toLowerCase().contains(query.toLowerCase())).toList();
     return AlertDialog(title: const Text('Host parameter'), content: SizedBox(width: 480, height: 400, child: Column(children: [
       TextField(autofocus: true, decoration: const InputDecoration(hintText: 'Search parameter'),
         onChanged: (v) => setState(() => query = v)),
@@ -629,7 +631,7 @@ class ColourPicker extends StatelessWidget {
   Widget build(BuildContext context) => AlertDialog(title: const Text('Shared colour role'),
     content: SizedBox(width: 400, height: 400, child: ListView(children: [
       for (final role in roles.entries) ListTile(title: Text(role.key), subtitle: Text(role.value.toString()),
-        leading: Container(width: 22, height: 22, color: skinColor('ff' + role.value.toString().replaceFirst('#',''))),
+        leading: Container(width: 22, height: 22, color: skinColor('ff${role.value.toString().replaceFirst('#','')}')),
         onTap: () => Navigator.pop(context, role.key)),
     ])));
 }

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import 'dart:io';
 import 'dart:math' as math;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
@@ -81,7 +81,9 @@ class _SkinCanvasState extends State<SkinCanvas> {
   void begin(PointerDownEvent event, double scale, List<Json> visible) {
     final doc = widget.document;
     if ((!editMode && !doc.livePreview) || doc.busy || pointer != null ||
-        (event.buttons & kPrimaryMouseButton) == 0) return;
+        (event.buttons & kPrimaryMouseButton) == 0) {
+      return;
+    }
     final point = boardPoint(event.position, scale);
     if (point == null) return;
     focus.requestFocus();
@@ -110,7 +112,7 @@ class _SkinCanvasState extends State<SkinCanvas> {
         final art = (doc.projection!['rect'] as List).cast<num>();
         final rect = raw.shift(Offset(-art[0].toDouble(), -art[1].toDouble()));
         if (rect.contains(point)) {
-          match = 'root/' + node['topIndex'].toString();
+          match = 'root/${node['topIndex']}';
           break;
         }
       }
@@ -205,7 +207,7 @@ class _SkinCanvasState extends State<SkinCanvas> {
         padding: const EdgeInsets.all(8),
         child: Wrap(spacing: 12, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
           Text(projection['name'].toString(), style: Theme.of(context).textTheme.titleMedium),
-          Text((doc.livePreview ? 'Offline live simulation • ' : 'Static projection • ') + width.toStringAsFixed(0) + ' × ' + height.toStringAsFixed(0)),
+          Text('${doc.livePreview ? 'Offline live simulation • ' : 'Static projection • '}${width.toStringAsFixed(0)} × ${height.toStringAsFixed(0)}'),
           if (!doc.generic) TextButton.icon(onPressed: () => showDialog<void>(context:context, builder:(_) => GpuPreviewDialog(document:doc)), icon:const Icon(Icons.show_chart), label:const Text('GPU scene preview')),
           FilterChip(label: const Text('Live preview'), selected: doc.livePreview,
             onSelected: (v) { setState(clearGesture); doc.setLivePreview(v); }),
@@ -240,9 +242,12 @@ class _SkinCanvasState extends State<SkinCanvas> {
                 onWillAcceptWithDetails: (details) {
                   if (!editMode || doc.livePreview || doc.busy || projection['editablePage'] != true) return false;
                   final data = details.data;
-                  return data is TemplateDrag
-                    ? data.revision == doc.inspection?['revision'] && doc.nodes.any((n) => identical(n, data.node))
-                    : data is FactoryDrag && data.variant['revision'] == doc.inspection?['revision'] &&
+                  if (data is TemplateDrag) {
+                    return data.revision == doc.inspection?['revision'] &&
+                        doc.nodes.any((n) => identical(n, data.node));
+                  }
+                  return data is FactoryDrag &&
+                      data.variant['revision'] == doc.inspection?['revision'] &&
                       doc.variants.any((v) => identical(v, data.variant));
                 },
                 onAcceptWithDetails: (details) {
@@ -281,10 +286,10 @@ class _SkinCanvasState extends State<SkinCanvas> {
       })),
       if (doc.livePreview) ...[
         if (doc.previewParameter != null) Row(children: [
-          Padding(padding: const EdgeInsets.all(8), child: Text('Parameter ' + doc.previewParameter.toString())),
+          Padding(padding: const EdgeInsets.all(8), child: Text('Parameter ${doc.previewParameter}')),
           Expanded(child: Slider(value: doc.preview.value(doc.previewParameter),
             onChanged: (v) => doc.setPreviewValue(doc.previewParameter!, v))),
-          Text((doc.preview.value(doc.previewParameter)*100).round().toString() + '%'),
+          Text('${(doc.preview.value(doc.previewParameter)*100).round()}%'),
         ]),
         TextButton(onPressed: doc.resetPreview, child: const Text('Reset simulated state')),
       ],
@@ -308,7 +313,7 @@ class _SkinCanvasState extends State<SkinCanvas> {
 
   Widget _position(Json node, List<double> art, double scale, String root) {
     final base = nodeRect(node, local: false);
-    final owner = 'root/' + node['topIndex'].toString();
+    final owner = 'root/${node['topIndex']}';
     final edited = draft[owner], old = original[owner];
     final box = edited == null || old == null ? base :
       base.shift(edited.topLeft - old.topLeft);
@@ -327,7 +332,7 @@ class _SkinCanvasState extends State<SkinCanvas> {
       content = ColoredBox(color: _previewColour(data['colour']), child: assetImage(root, data['image']));
     } else if (kind == 'Label') {
       final style = data['textStyle'] as Json? ?? {};
-      final text = data['text']?.toString() ?? (doc.livePreview && parameter != null ? (value*100).round().toString() + '%' : node['handle']?.toString() ?? '');
+      final text = data['text']?.toString() ?? (doc.livePreview && parameter != null ? '${(value*100).round()}%' : node['handle']?.toString() ?? '');
       final justify = style['justification']?.toString() ?? '';
       final align = justify.contains('left') ? Alignment.centerLeft :
           justify.contains('right') ? Alignment.centerRight : Alignment.center;
