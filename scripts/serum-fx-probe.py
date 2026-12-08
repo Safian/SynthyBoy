@@ -304,7 +304,7 @@ def cmd_isolate(args):
         slot = mod[args.rack]["FX"][args.only_slot]
         name, _, _ = fx_slot_info(slot)
         slot[name].setdefault("plainParams", {})[param_name] = val
-    if args.only_slot is not None and args.rack != "FXRack0":
+    if args.only_slot is not None and args.rack != "FXRack0" and not args.in_place:
         slot = mod[args.rack]["FX"][args.only_slot]
         name, _, _ = fx_slot_info(slot)
         moved = copy.deepcopy(slot)
@@ -426,7 +426,7 @@ def cmd_make_clean(args):
     if "WTOsc0" in osc0 and isinstance(osc0["WTOsc0"], dict):
         osc0["WTOsc0"]["plainParams"] = {"kParamInitialPhase": 0.0, "kParamRandomPhase": 0.0, "kParamWarpMenu": "kNoWarp"}
         osc0["WTOsc0"].pop("relativePathToWT", None)
-    if "RoutingSlot0" in mod and isinstance(mod["RoutingSlot0"], dict):
+    if "RoutingSlot0" in mod and isinstance(mod["RoutingSlot0"], dict) and not args.keep_routing:
         rpp = ensure_pp(mod["RoutingSlot0"])
         rpp["kParamRoutingDest"] = "kRoutingDestMaster"
         rpp["kParamFXBus1Level"] = 0.0
@@ -859,6 +859,7 @@ def main():
     p_iso.add_argument("--preset", type=Path, required=True)
     p_iso.add_argument("--rack", default="FXRack0")
     p_iso.add_argument("--only-slot", type=int, required=True)
+    p_iso.add_argument("--in-place", action="store_true", help="keep a rack 1 / 2 slot in its own rack instead of moving it to rack 0")
     p_iso.add_argument("--no-mod", action="store_true")
     p_iso.add_argument("--no-fx-mod", action="store_true")
     p_iso.add_argument("--set", dest="set_fx_param", action="append", default=[], help="kParamName=value")
@@ -891,6 +892,7 @@ def main():
     p_mc.add_argument("--keep-fx-mod", action="store_true", help="keep the ModSlots that target the isolated FX slot")
     p_mc.add_argument("--sustain", action="store_true", help="Full sustain Env0 instead of 40ms burst")
     p_mc.add_argument("--set", dest="set_fx_param", action="append", default=[], help="kParamName=value")
+    p_mc.add_argument("--keep-routing", action="store_true", help="keep the template routing slot of oscillator 1 (destination and bus sends)")
     p_mc.add_argument("--in-place", action="store_true", help="keep the isolated slot in its own rack (default: move a rack 1 / 2 slot to rack 0)")
     p_mc.add_argument("--route", dest="set_route", action="append", default=[], help="oscillator 1 routing slot parameter, kParamName=value (e.g. kParamFXBus1Level=50)")
     p_mc.add_argument("--global", dest="set_global", action="append", default=[], help="global parameter, kParamName=value (e.g. kParamFXBus1Vol=0.5)")
