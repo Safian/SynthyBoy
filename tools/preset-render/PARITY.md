@@ -64,7 +64,7 @@ Run `python3 scripts/serum-reverb-parity.py CAPTURE_DIR` on the stereo chain-pro
 
 ## Frozen Serum factory experiment
 
-The manifest [serum-factory-holdout.json](serum-factory-holdout.json) names ten calibration patches (two measured first, eight diagnosed holdouts that became regression cases) and eight fresh holdout patches: the alphabetically last factory preset of the categories Bass, Lead, Pad, Pluck, Bell, Brass, Chord and E Piano (`scripts/serum-manifest-holdout.py`). It pins each source by SHA-256. Use the calibration cohort while fitting a parameter law. Run the holdout cohort after freezing the change. A holdout used for further tuning becomes a regression case and calls for a fresh holdout before another claim of generalization.
+The manifest [serum-factory-holdout.json](serum-factory-holdout.json) names eleven calibration patches (two measured first, nine diagnosed holdouts that became regression cases, `h-bass` among them) and seven fresh holdout patches: the alphabetically last factory preset of the categories Lead, Pad, Pluck, Bell, Brass, Chord and E Piano (`scripts/serum-manifest-holdout.py`). The Bass category has no fresh holdout. It pins each source by SHA-256. Use the calibration cohort while fitting a parameter law. Run the holdout cohort after freezing the change. A holdout used for further tuning becomes a regression case and calls for a fresh holdout before another claim of generalization.
 
 ```sh
 python3 scripts/serum-parity.py tools/preset-render/serum-factory-holdout.json \

@@ -110,7 +110,7 @@
     },
     {
       "id": "h-bass",
-      "cohort": "holdout",
+      "cohort": "calibration",
       "phase": "stochastic",
       "preset": "Bass/Synth/BA - Ultimatum.SerumPreset",
       "notes": "48:64:0.1:0.5,60:96:0.7:0.65,64:84:0.7:0.65,67:112:1.2:0.45,72:76:1.9:0.3",
