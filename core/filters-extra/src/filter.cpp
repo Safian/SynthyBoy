@@ -2275,6 +2275,19 @@ float FilterImpl::processInternal (float in, float cutoff, float res, float g, c
     }
     case FilterType::MGDirty:
     {
+        if (params_.classicImported)
+        {
+            // Serum DirtyMg: soft algebraic ceiling u / sqrt(1 + (u/0.78)^2) with 0.898 (-0.93 dB) passband scale,
+            // asymmetric -0.012*sat^2 - 0.045*sat^4 DC shift, and unclipped ladder input.
+            const float u = k.emsDriveGain * sanitize (in);
+            const float sat = u / std::sqrt (1.0f + u * u * (1.0f / (0.78f * 0.78f)));
+            const float s2 = sat * sat;
+            const float asym = 0.898f * (sat - 0.012f * s2 - 0.045f * s2 * s2);
+            float y1 = 0.0f, y2 = 0.0f, y3 = 0.0f, y4 = 0.0f;
+            ladder_.process (asym, g, res, var, 0.0f, y1, y2, y3, y4, false, false);
+            rawOut = y4;
+            break;
+        }
         // Overdriven Moog ladder with PAIN parameter
         const float painGain = 1.0f + 10.0f * var;
         const float overdriven = softClip (painGain * drivenIn + 0.15f * var);

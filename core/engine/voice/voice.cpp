@@ -1995,6 +1995,7 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
             const bool importedMgLow24 = filtOn[f] && usesClassicMgLow24 (s, initialDrive, pBase[fi.sourceGainLaw]);
             const bool importedEmsLadder = filtOn[f] && usesClassicEmsLadder (s, initialDrive);
             const bool importedMgLadder = filtOn[f] && usesClassicMgLadder (s, initialDrive);
+            const bool importedDirtyMg = filtOn[f] && usesClassicDirtyMg (s, initialDrive);
             if (importedMgLow24)
             {
                 s.cutoffHz = classicMgLow12CutoffHz (s.cutoffHz);
@@ -2010,6 +2011,11 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
                     applyClassicMgLadder (s, drive);
                 else if (importedEmsLadder)
                     s.inputDriveScale = drive.gain;
+                else if (importedDirtyMg)
+                {
+                    s.drive = 0.0f;
+                    s.inputDriveScale = drive.gain;
+                }
                 const float dryAmount = 1.0f - clamp01 (s.mix);
                 s.mix = 1.0f; // Blend after applying the two different drive and trim laws.
                 if (dryAmount > 0.0f)
@@ -2061,7 +2067,7 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
                     levelDb += static_cast<float> (shift);
                 }
             }
-            else if (importedMix && ! usesClassicEmsLadder (filtSet[f], initialDrive) && ! usesClassicMgLadder (filtSet[f], initialDrive) && pMod[fi.drive] != 0.0f)
+            else if (importedMix && ! usesClassicEmsLadder (filtSet[f], initialDrive) && ! usesClassicMgLadder (filtSet[f], initialDrive) && ! usesClassicDirtyMg (filtSet[f], initialDrive) && pMod[fi.drive] != 0.0f)
             {
                 const double shift = classicFilterDrive (initialDrive + pMod[fi.drive]).makeupDb - classicFilterDrive (initialDrive).makeupDb;
                 levelDb += static_cast<float> (shift);
