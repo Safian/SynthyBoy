@@ -399,7 +399,7 @@ TEST (bode_hilbert_low_frequency_response)
 TEST (bode_classic_allpass_pair_reference)
 {
     // reference (docs/measurements/measurements.csv, the classic Bode on the h-bass rack, identical input): the dry path is delayed 11 samples, the shifted path has unit gain
-    // and the image of a 100 Hz shift is far below the wanted sideband
+    // and the image of the shift is below -70 dB of the wanted sideband from 30 Hz to 18 kHz
     const double sr = 48000.0;
     {
         Bode bode;
@@ -417,14 +417,16 @@ TEST (bode_classic_allpass_pair_reference)
         CHECK (peak == 11);
         CHECK (bode.latency() == 11);
     }
-    const double freqs[] = { 100.0, 300.0, 1000.0, 4000.0, 12000.0 };
+    // image rejection of the allpass pair over 30 Hz .. 18 kHz (the shift is 20 Hz below 200 Hz so that the image stays above 0 Hz)
+    const double freqs[] = { 30.0, 60.0, 100.0, 300.0, 1000.0, 4000.0, 12000.0, 16000.0, 18000.0 };
     for (double f : freqs)
     {
+        const double shiftHz = f < 200.0 ? 20.0 : 100.0;
         Bode bode;
         bode.prepare (sr, 512);
         bode.params.classic = true;
-        bode.params.shift = 0.1f;
-        bode.params.range = 1000.0f; // +100 Hz
+        bode.params.shift = static_cast<float> (shiftHz / 1000.0);
+        bode.params.range = 1000.0f;
         bode.params.dir = 1.0f;
         bode.params.width = 1.0f;
         bode.params.mix = 1.0f;
@@ -446,16 +448,16 @@ TEST (bode_classic_allpass_pair_reference)
             return 2.0 * std::sqrt (re * re + im * im) / static_cast<double> (len);
         };
         // width 1: the left channel carries the lower sideband for a positive shift and the right channel the upper one (the source law)
-        const double magUp = dftMag (sigR, f + 100.0), magDown = dftMag (sigL, f - 100.0);
-        const double magImgR = dftMag (sigR, f - 100.0), magImgL = dftMag (sigL, f + 100.0);
+        const double magUp = dftMag (sigR, f + shiftHz), magDown = dftMag (sigL, f - shiftHz);
+        const double magImgR = dftMag (sigR, f - shiftHz), magImgL = dftMag (sigL, f + shiftHz);
         std::printf ("BODE-CLASSIC f=%6.0f: up %.4f down %.4f image R %.1f dB image L %.1f dB\n", f, magUp, magDown,
                      20.0 * std::log10 (std::max (magImgR, 1e-12) / magUp), 20.0 * std::log10 (std::max (magImgL, 1e-12) / magDown));
         CHECK (std::fabs (20.0 * std::log10 (magUp)) < 0.05);
-        CHECK (20.0 * std::log10 (std::max (magImgR, 1e-12) / magUp) < -45.0);
-        if (f > 100.0)
+        CHECK (20.0 * std::log10 (std::max (magImgR, 1e-12) / magUp) < -70.0);
+        if (f > shiftHz)
         {
             CHECK (std::fabs (20.0 * std::log10 (magDown)) < 0.05);
-            CHECK (20.0 * std::log10 (std::max (magImgL, 1e-12) / magDown) < -45.0);
+            CHECK (20.0 * std::log10 (std::max (magImgL, 1e-12) / magDown) < -70.0);
         }
     }
 }
