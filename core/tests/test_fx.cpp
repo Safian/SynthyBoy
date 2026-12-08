@@ -3705,12 +3705,18 @@ TEST (fx_imported_reverb_hall_shelves_cuts_size_and_decay)
         return l;
     };
 
-    // Immediate ~3.2 ms early component (-12.2 dB = 0.246x) appears before the 37+ ms tank arrivals in imported Hall.
+    // Imported Hall (m-393): 3 series Schroeder allpasses per channel in a Figure-8 loop produce -g^3 (~-0.14 at Pad shelves)
+    // at sample 1, followed by discrete sparse echoes around [90.7, 114.3, 143.9] ms on L at Size 54.7% with silent gaps between.
     const auto base = runImpulse (20.0f, 0.0f, 4.45f, 0.547f, true);
-    double earlyAbs = 0.0;
-    for (int i = 100; i < 300; ++i)
-        earlyAbs = std::max (earlyAbs, static_cast<double> (std::fabs (base[static_cast<size_t> (i)])));
-    CHECK (earlyAbs > 0.15 && earlyAbs < 0.35);
+    CHECK (std::fabs (base[1]) > 0.20f && std::fabs (base[1]) < 0.30f);
+    double peak91ms = 0.0;
+    for (int i = static_cast<int> (kSr * 0.088); i < static_cast<int> (kSr * 0.094); ++i)
+        peak91ms = std::max (peak91ms, static_cast<double> (std::fabs (base[static_cast<size_t> (i)])));
+    double gapFloor = 0.0;
+    for (int i = static_cast<int> (kSr * 0.020); i < static_cast<int> (kSr * 0.075); ++i)
+        gapFloor = std::max (gapFloor, static_cast<double> (std::fabs (base[static_cast<size_t> (i)])));
+    CHECK (peak91ms > 0.10 && peak91ms < 0.30);
+    CHECK (gapFloor < 0.01);
 
     // Pre-low-cut uses a soft RBJ low-shelf (fc=290 Hz, -28.5 dB at 12 kHz): LF drops >16 dB while 2..4 kHz stays within 2.5 dB.
     const auto lcHi = runImpulse (12000.0f, 0.0f, 4.45f, 0.547f, true);
