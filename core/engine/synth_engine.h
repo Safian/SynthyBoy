@@ -210,6 +210,7 @@ private:
     void extClipKeyOff (const Event& e) noexcept;
     void extClipStopAll (int filterKey = -1, int filterChannel = -1) noexcept;
     void extClipTriggerForKey (const Event& e) noexcept;
+    void extOffsetSchedule (double windowStartSample) noexcept;
     int nextSequencerFrames (int pos, int maxFrames) const noexcept;
     void advanceSequencers (int frames) noexcept;
     void resetSequencers() noexcept;
@@ -351,6 +352,10 @@ private:
     int extStepIdx = 0, extPendDir = 1, extLastIdx = -1;
     bool extStepRunning = false;
     Event extStepOwner {};
+    // Offset span mode: the clip loops from the offset of the played key; one window of the loop is scheduled at a time
+    bool extOffsetRunning = false;
+    Event extOffsetOwner {};
+    double extOffsetBeats = 0.0, extOffsetNextWindow = 0.0;
     struct ExtPendingNote { int note = 0, channel = 0, sourceKey = -1; float velocity = 0.0f; double onSample = 0.0, durSamples = 0.0; bool gated = true; bool active = false; };
     ExtPendingNote extPending[512] = {};
     uint64_t sustainPendingMask = 0;

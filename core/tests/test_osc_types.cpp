@@ -216,6 +216,33 @@ TEST (osc_sample_slices_play_nothing_outside_the_key_range_in_the_imported_mode)
     CHECK (level (0.0f, 38) > 0.05);
 }
 
+// A sliced sample with the loop off or tailed ends at the next marker in the imported mode; with a forward loop (and in the native mode) it plays on
+TEST (osc_sample_slice_ends_at_the_next_marker_with_the_loop_off_in_the_imported_mode)
+{
+    const auto tail = [] (float law, float loopMode)
+    {
+        Rig r (false, "osc1.type", 1.0f);
+        r.store.add ("test", "sine.wav", sineWav (440.0, 0.8, 44100, 2.0));
+        ContentFileRef ref;
+        ref.pack = "test";
+        ref.file = "sine.wav";
+        ref.name = "sine";
+        attachSample (r.content, 1, ref, 44100, 88200, 1, { 0.0f, 0.1f });
+        r.e->setContentStore (&r.store);
+        r.e->setContent (r.content);
+        set (*r.e, "osc1.sample.slice_mode", 2.0f);
+        set (*r.e, "osc1.sample.slice_root", 36.0f);
+        set (*r.e, "osc1.sample.keytrack", 0.0f);
+        set (*r.e, "osc1.sample.loop_mode", loopMode);
+        set (*r.e, "osc1.unison.law", law);
+        return peakOf (r.render (36, 0.8, 0.8).l, 24000, 33600); // 0.5 .. 0.7 s, the slice is 0.2 s long
+    };
+    CHECK (tail (1.0f, 0.0f) < 1.0e-4);
+    CHECK (tail (1.0f, 4.0f) < 1.0e-4);
+    CHECK (tail (1.0f, 1.0f) > 0.05);
+    CHECK (tail (0.0f, 0.0f) > 0.05);
+}
+
 // S2: two unison voices spread hard left and right at -200 / +200 ct
 TEST (osc_sample_type_unison_is_a_line_of_voices_panned_across)
 {

@@ -1909,10 +1909,15 @@ TEST (clip_player_extended_poly_oneshot_pendulum_random_offset)
         co.clip.playbackMode = static_cast<int> (ContentClipPlayback::staticMode);
         co.clip.spanMode = static_cast<int> (ContentClipSpan::offset);
         co.clip.root = 60;
-        co.clip.notes = { { 0.0f, 0.5f, 0.8f, 60 }, { 0.25f, 0.5f, 0.8f, 64 }, { 0.50f, 0.5f, 0.8f, 67 } };
+        // the clip loops from a start offset of a quarter beat per key above 36 (m-565): key 40 starts at beat 1.0 (note 67), then wraps to the notes before it
+        co.clip.notes = { { 0.0f, 0.25f, 0.8f, 60 }, { 0.5f, 0.25f, 0.8f, 64 }, { 1.0f, 0.25f, 0.8f, 67 } };
+        co.clip.regionEndBeats = 1.25;
         auto eo = makeArpEngine (co);
-        const auto ooff = renderKeys (*eo, { { 0.0, 62, true }, { 0.2, 62, false } }, 0.3);
-        CHECK_EQ (detectStepMidi (ooff.l, 0.05), 67); // 62 - 60 = 2 -> notes[2] = 67
+        const auto ooff = renderKeys (*eo, { { 0.0, 40, true }, { 0.7, 40, false } }, 0.8);
+        CHECK_EQ (detectStepMidi (ooff.l, 0.05), 67);
+        CHECK_EQ (detectStepMidi (ooff.l, 0.175), 60);
+        CHECK_EQ (detectStepMidi (ooff.l, 0.4), 64);
+        CHECK_EQ (detectStepMidi (ooff.l, 0.65), 67); // the loop starts again
     }
 }
 

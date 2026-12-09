@@ -2105,6 +2105,7 @@ void SynthEngine::resetSequencers() noexcept
     extStepIdx = 0;
     extPendDir = 1;
     extLastIdx = -1;
+    extOffsetRunning = false;
     extStepRunning = false;
     seqSampleClock = 0.0;
     arpNextStepSample = 0.0;
@@ -2366,6 +2367,8 @@ void SynthEngine::arpKeyOff (const Event& e) noexcept
 
 void SynthEngine::extClipStopAll (int filterKey, int filterChannel) noexcept
 {
+    const bool offsetOwner = extOffsetRunning && (filterKey < 0 || (extOffsetOwner.key == filterKey && extOffsetOwner.channel == filterChannel));
+    if (offsetOwner) extOffsetRunning = false;
     for (auto& an : extActiveNotes)
     {
         if (! an.active) continue;
@@ -2380,8 +2383,34 @@ void SynthEngine::extClipStopAll (int filterKey, int filterChannel) noexcept
         an.active = false;
     }
     for (auto& pn : extPending)
-        if (pn.active && (filterKey < 0 || (pn.gated && pn.sourceKey == filterKey && pn.channel == filterChannel)))
+        if (pn.active && (filterKey < 0 || ((pn.gated || offsetOwner) && pn.sourceKey == filterKey && pn.channel == filterChannel)))
             pn.active = false;
+}
+
+/** One window (one loop length) of the Offset span mode clip, starting at `windowStartSample`: every clip note at its beat minus the start offset, wrapped into the loop. */
+void SynthEngine::extOffsetSchedule (double windowStartSample) noexcept
+{
+    const synth::CompiledClip& cl = globals.lfoContent->clip;
+    const double sr = std::max (8000.0, globals.sampleRate);
+    const double secPerBeat = 60.0 / std::max (20.0, globals.bpm);
+    const double loop = std::max (0.25, cl.regionEndBeats);
+    for (const auto& cn : cl.notes)
+    {
+        if (static_cast<double> (cn.beat) >= loop - 1.0e-6) continue; // a note at or beyond the region end is outside the loop
+        double t = std::fmod (static_cast<double> (cn.beat) - extOffsetBeats, loop);
+        if (t < 0.0) t += loop;
+        const double onSample = windowStartSample + t * secPerBeat * sr;
+        const double dur = std::max (16.0, static_cast<double> (cn.length) * secPerBeat * sr);
+        for (auto& pn : extPending)
+        {
+            if (! pn.active)
+            {
+                pn = { std::clamp (cn.note, 0, 127), extOffsetOwner.channel, extOffsetOwner.key, cn.velocity, onSample, dur, false, true };
+                break;
+            }
+        }
+    }
+    extOffsetNextWindow = windowStartSample + loop * secPerBeat * sr;
 }
 
 void SynthEngine::extClipTriggerForKey (const Event& e) noexcept
@@ -2393,6 +2422,7 @@ void SynthEngine::extClipTriggerForKey (const Event& e) noexcept
     const double bpm = std::max (20.0, globals.bpm);
     const double secPerBeat = 60.0 / bpm;
     const int shift = (e.key - cl.root) + cl.transpose;
+    const double launch = clipGridNextSample(); // the source launches a clip on the next point of its launch grid
     const bool poly = (cl.spanMode == static_cast<int> (ContentClipSpan::poly));
     const bool isOffset = (cl.spanMode == static_cast<int> (ContentClipSpan::offset));
     const bool stepped = (cl.playbackMode == static_cast<int> (ContentClipPlayback::pendulum)
@@ -2437,18 +2467,18 @@ void SynthEngine::extClipTriggerForKey (const Event& e) noexcept
 
     if (isOffset)
     {
-        const int N = static_cast<int> (cl.notes.size());
-        const int idx = ((e.key - cl.root) % N + N) % N;
-        const ContentClipNote& cn = cl.notes[static_cast<size_t> (idx)];
-        const double dur = std::max (16.0, static_cast<double> (cn.length) * secPerBeat * sr);
-        startClipNote (cn, cn.note, dur);
+        // The clip loops (region end) from the start offset of the key: a quarter beat per key above the offset root, wrapped into the loop; the clip notes sound at their own pitch (m-565)
+        extOffsetOwner = e;
+        extOffsetBeats = static_cast<double> (e.key - 36) * 0.25;
+        extOffsetRunning = true;
+        extOffsetSchedule (launch);
         return;
     }
 
     // Static or OneShot (Mono or Poly): schedule all notes by beat offset
     for (const auto& cn : cl.notes)
     {
-        const double onOff = static_cast<double> (cn.beat) * secPerBeat * sr;
+        const double onOff = (launch - seqSampleClock) + static_cast<double> (cn.beat) * secPerBeat * sr;
         const double dur = std::max (16.0, static_cast<double> (cn.length) * secPerBeat * sr);
         if (onOff <= 1.0)
         {
@@ -2537,6 +2567,8 @@ int SynthEngine::nextSequencerFrames (int pos, int maxFrames) const noexcept
     for (const auto& pn : extPending)
         if (pn.active && pn.onSample > seqSampleClock)
             minSample = std::min (minSample, pn.onSample);
+    if (extOffsetRunning && extOffsetNextWindow > seqSampleClock)
+        minSample = std::min (minSample, extOffsetNextWindow);
     if (minSample >= 1e29)
         return maxFrames;
     const int delta = std::max (1, static_cast<int> (std::ceil (minSample - seqSampleClock)));
@@ -2592,6 +2624,8 @@ void SynthEngine::advanceSequencers (int frames) noexcept
             an.active = false;
         }
     }
+    if (extOffsetRunning && numExtHeld > 0 && extClipActive() && extOffsetNextWindow <= seqSampleClock + 1e-6)
+        extOffsetSchedule (extOffsetNextWindow);
     for (auto& pn : extPending)
     {
         if (pn.active && pn.onSample <= seqSampleClock + 1e-6)
