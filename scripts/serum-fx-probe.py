@@ -275,6 +275,11 @@ def cmd_stages(args):
             path, val_str = kv.split("=", 1)
             top, param_name = path.split(".", 1)
             ensure_pp(mod[top])[param_name] = val_str if val_str.startswith("k") else float(val_str)
+        for kv in args.set_fx:
+            path, val_str = kv.split("=", 1)
+            fx_rack, fx_index, param_name = path.split(".", 2)
+            fx_entry = mod[fx_rack]["FX"][int(fx_index)]
+            ensure_pp(fx_entry[fx_slot_info(fx_entry)[0]])[param_name] = val_str if val_str.startswith("k") else float(val_str)
         reached_stop = stop is None
         for rk in racks:
             fx_list = mod.get(rk, {}).get("FX", []) if isinstance(mod.get(rk), dict) else []
@@ -1392,6 +1397,7 @@ def main():
     p_stg.add_argument("--all-racks", action="store_true")
     p_stg.add_argument("--no-fx-mod", action="store_true")
     p_stg.add_argument("--set-top", action="append", default=[], help="TopKey.kParamName=value on a top-level module")
+    p_stg.add_argument("--set-fx", action="append", default=[], help="RACK.INDEX.kParamName=value on one FX slot of every stage preset (for example FXRack0.2.kParamDimEWet=0)")
     p_stg.add_argument("--out", type=Path, required=True)
     p_stg.set_defaults(func=cmd_stages)
 

@@ -3759,8 +3759,9 @@ TEST (fx_classic_hyper_voice_follows_the_measured_delay_triangle)
         const int clickAt = static_cast<int> (clickSec * kSr);
         const int n = clickAt + static_cast<int> (0.020 * kSr);
         std::vector<float> l (n, 0.0f), r (n, 0.0f);
-        // Feed a tiny carrier impulse at dryPreSec if >= 0 so active progression mirrors continuous audio.
-        if (dryPreSec >= 0.0) l[dryAt] = r[dryAt] = 1e-4f;
+        // Feed a tiny constant carrier from dryPreSec if >= 0 so the stage stays active like continuous audio (the sweeps stand still while the output is silent).
+        if (dryPreSec >= 0.0)
+            for (int i = dryAt; i < n; ++i) l[i] = r[i] = 1e-4f;
         (channel == 0 ? l : r)[clickAt] = 1.0f;
         for (int pos = 0; pos < n; pos += 128)
             ch.process (l.data() + pos, r.data() + pos, std::min (128, n - pos), 128);
@@ -3815,6 +3816,102 @@ TEST (fx_classic_hyper_start_phases_follow_the_stored_lfo_field)
     CHECK_NEAR (tapMs (1, 0), 17.789, 0.3);
 }
 
+// Delay law of the source voices (m-483): delay = 1 sample + 0.2 ms * (1 + detune in percent) * triangle, read on continuous white noise at Detune 15 / 40 / 100 %
+// (maximum 3.2000 / 8.2000 / 20.2000 ms plus 1.0007 / 1.0010 / 1.0017 samples). Stored phase 0 starts the voice at the triangle peak (stored + 0.5 = 0.5).
+TEST (fx_classic_hyper_delay_follows_one_sample_plus_two_tenth_ms_per_detune_percent)
+{
+    const double expectedMs[3] = { 3.2000, 8.2000, 20.2000 };
+    const float detune[3] = { 0.15f, 0.40f, 1.0f };
+    for (int k = 0; k < 3; ++k)
+    {
+        synth::ClassicHyper ch;
+        ch.prepare (kSr);
+        float left[7], right[7];
+        for (int v = 0; v < 7; ++v) left[v] = right[v] = -1.0f;
+        left[0] = 0.0f;
+        ch.setStartPhases (left, right);
+        ch.set (1.0f, 1, detune[k], 0.0f, 0.0f, 0.0f);
+        const int n = static_cast<int> (0.060 * kSr);
+        std::vector<float> l (n, 0.0f), r (n, 0.0f);
+        l[0] = 1.0f;
+        for (int pos = 0; pos < n; pos += 128)
+            ch.process (l.data() + pos, r.data() + pos, std::min (128, n - pos), 128);
+        int peak = static_cast<int> (0.001 * kSr);
+        for (int i = peak; i < n; ++i)
+            if (std::fabs (l[i]) > std::fabs (l[peak])) peak = i;
+        CHECK_NEAR (1000.0 * peak / kSr, expectedMs[k] + 1000.0 / kSr, 0.5 * 1000.0 / kSr);
+    }
+}
+
+// The four voices of a source Hyper stage 3.4 s after the first audio (m-484): continuous white noise through the Zenatrope bell HyperD (unison 4, Detune 65.43 %, Rate 21.423 %), the impulse response read in an
+// 80 ms window: left voices 0.99 / 6.82 / 9.81 / 12.00 ms, right 3.67 / 6.10 / 11.03 / 12.40 ms (read to about 0.03 ms, compared at 0.08 ms with the engine peak pick of one sample); the waveform residual of the fitted model is -47 dB over 6 s.
+TEST (fx_classic_hyper_voices_after_continuous_excitation_match_the_source_taps)
+{
+    float left[7], right[7];
+    for (int v = 0; v < 7; ++v) left[v] = right[v] = -1.0f;
+    const float storedL[4] = { 0.976076f, 0.782089f, 0.396905f, 0.551884f };
+    const float storedR[4] = { 0.201725f, 0.886141f, 0.097442f, 0.963242f };
+    for (int v = 0; v < 4; ++v) { left[v] = storedL[v]; right[v] = storedR[v]; }
+    const double clickSec = 3.4;
+    const int clickAt = static_cast<int> (clickSec * kSr);
+    const auto voiceMs = [&] (int channel, int unison) {
+        const auto run = [&] (int count) {
+            synth::ClassicHyper ch;
+            ch.prepare (kSr);
+            ch.setStartPhases (left, right);
+            ch.set (1.0f, count, 0.654331f, 0.0458954f, 0.0f, 0.0f);
+            const int n = clickAt + static_cast<int> (0.020 * kSr);
+            std::vector<float> l (n, 1e-4f), r (n, 1e-4f);
+            (channel == 0 ? l : r)[clickAt] = 1.0f;
+            for (int pos = 0; pos < n; pos += 128)
+                ch.process (l.data() + pos, r.data() + pos, std::min (128, n - pos), 128);
+            return channel == 0 ? l : r;
+        };
+        const auto a = run (unison);
+        const auto b = run (unison - 1);
+        int best = clickAt + 1;
+        float peak = 0.0f;
+        for (size_t i = static_cast<size_t> (clickAt + 1); i < a.size(); ++i)
+            if (std::fabs (a[i] - b[i]) > peak) { peak = std::fabs (a[i] - b[i]); best = static_cast<int> (i); }
+        return 1000.0 * (best - clickAt) / kSr;
+    };
+    double gotL[4], gotR[4];
+    for (int v = 0; v < 4; ++v) { gotL[v] = voiceMs (0, v + 1); gotR[v] = voiceMs (1, v + 1); }
+    std::sort (gotL, gotL + 4);
+    std::sort (gotR, gotR + 4);
+    const double wantL[4] = { 0.99, 6.82, 9.81, 12.00 };
+    const double wantR[4] = { 3.67, 6.10, 11.03, 12.40 };
+    for (int v = 0; v < 4; ++v)
+    {
+        CHECK_NEAR (gotL[v], wantL[v], 0.08);
+        CHECK_NEAR (gotR[v], wantR[v], 0.08);
+    }
+}
+
+// The sweeps stand still while the stage output is silent (m-485): in the source the second click of a pair finds the voice where the first click's tail left it, the same for every gap
+// of 0.2 s and more (Rate 60 %: the voice moved 1.65 ms in 0.17 s, then stopped), not where continuous running would have put it.
+TEST (fx_classic_hyper_voices_stand_still_while_the_output_is_silent)
+{
+    const auto tapAfterGap = [] (double gapSec) {
+        synth::ClassicHyper ch;
+        ch.prepare (kSr);
+        ch.set (1.0f, 1, 0.654331f, 0.36f, 0.0f, 0.0f);
+        const int second = static_cast<int> (gapSec * kSr);
+        const int n = second + static_cast<int> (0.020 * kSr);
+        std::vector<float> l (n, 0.0f), r (n, 0.0f);
+        l[0] = r[0] = 1.0f;
+        l[second] = r[second] = 1.0f;
+        for (int pos = 0; pos < n; pos += 128)
+            ch.process (l.data() + pos, r.data() + pos, std::min (128, n - pos), 128);
+        int peak = second + static_cast<int> (0.001 * kSr);
+        for (int i = peak; i < n; ++i)
+            if (std::fabs (l[i]) > std::fabs (l[peak])) peak = i;
+        return 1000.0 * (peak - second) / kSr;
+    };
+    CHECK_NEAR (tapAfterGap (0.4), tapAfterGap (1.0), 0.03);
+    CHECK_NEAR (tapAfterGap (0.4), tapAfterGap (2.0), 0.03);
+}
+
 // Per-voice start phases and rate multipliers measured across unison 1..7 on continuous noise (m-392),
 // plus hyperdim.classic_rate allowing rates below 0.05 Hz while keeping native HyperDimension bit-identical.
 TEST (fx_classic_hyper_unison_phases_and_classic_rate)
@@ -3844,7 +3941,7 @@ TEST (fx_classic_hyper_unison_phases_and_classic_rate)
         const int clickAt = static_cast<int> (clickSec * kSr);
         const int n = clickAt + static_cast<int> (0.015 * kSr);
         std::vector<float> l (n, 0.0f), r (n, 0.0f);
-        if (clickAt > 0) l[0] = r[0] = 1e-4f;
+        for (int i = 0; i < clickAt; ++i) l[i] = r[i] = 1e-4f;   // a constant carrier keeps the stage active (the sweeps stand still while the output is silent)
         (channel == 0 ? l : r)[clickAt] = 1.0f;
         for (int pos = 0; pos < n; pos += 128)
             module->process (l.data() + pos, r.data() + pos, std::min (128, n - pos), 0, 128);
