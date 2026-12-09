@@ -21,6 +21,7 @@
 
 #include "synthyboy/content_state.h"
 #include "synthyboy/engine.h"
+#include "synthyboy/measure_switch.h"
 #include "synthyboy/params.h"
 #include "synthyboy/preset.h"
 #include "synthyboy/quality.h"
@@ -81,6 +82,8 @@ std::string readFile (const std::filesystem::path& p)
 
 int main (int argc, char** argv)
 {
+    if (const char* off = std::getenv ("SYNTHYBOY_MEASURE_OFF")) // A/B of an engine saving: the bits of synthyboy::measure::Off to switch off (measure_switch.h), e.g. 128 = the exact band read of imported tables
+        synthyboy::measure::setOff (static_cast<uint32_t> (std::strtoul (off, nullptr, 0)));
     std::string manifest, contentDir, tierName = "high";
     int sr = 48000;
     double bpm = 120.0;

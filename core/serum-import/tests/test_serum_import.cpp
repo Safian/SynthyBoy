@@ -2714,10 +2714,10 @@ TEST (serum_phase_filter_types_import_stage_count_polarity_and_the_gain_beyond_t
     CHECK_EQ (value (phase ("Phase12P", 0.0), "filter1.phaser_negative"), 0.0f);
     CHECK_EQ (value (phase ("Phase24N", 0.0), "filter1.phaser_stages"), 4.0f);
     CHECK_EQ (value (phase ("Phase36P", 0.0), "filter1.phaser_stages"), 6.0f);
-    // drive 100 needs more than the +12 dB end of the level knob: the rest goes to the extra gain
+    // the drive of the phaser is the cubic stage in its signal path (the voice reads the drive): the level and the extra gain do not depend on it
     const auto driven = phase ("Phase48N", 100.0);
-    CHECK_NEAR (value (driven, "filter1.level"), 12.0f, 1.0e-4f);
-    CHECK (value (driven, "filter1.source_extra_gain") > 1.0f);
+    CHECK_EQ (value (driven, "filter1.level"), value (n48, "filter1.level"));
+    CHECK_EQ (value (driven, "filter1.source_extra_gain"), 0.0f);
     // another type has none of it
     CHECK_EQ (value (phase ("MgL12", 0.0), "filter1.phaser_stages"), 0.0f);
     CHECK_EQ (value (phase ("FlangeHL6P", 0.0), "filter1.phaser_negative"), 0.0f);

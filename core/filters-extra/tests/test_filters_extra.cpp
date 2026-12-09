@@ -2332,3 +2332,47 @@ TEST (imported_phaser_var_sets_the_corner_of_the_all_pass_branch_for_the_l6_h6_h
     // the plain Phase types ignore Var
     CHECK_NEAR (gainDb (FilterType::PhsL, 0.0f, 523.3f, false), gainDb (FilterType::PhsL, 1.0f, 523.3f, false), 0.01);
 }
+
+TEST (imported_phaser_drive_is_the_cubic_stage_with_the_measured_small_signal_gain_and_saturation)
+{
+    // Phase48N at the knob 0.3964 (the reference gain of the drive over its own Drive 0 at a quiet harmonic input of 0.1: Drive 20 / 35 / 50 / 75 / 100 = 6.33 / 10.42 / 14.1 / 19.4 / 23.95 dB):
+    // the stage is gain / knee times the cubic of the input scaled by the knee, at the gain and knee of classicFilterDryDrive
+    struct Setting { float gain, knee, expectedDb, loudDb; };
+    const Setting settings[] = { { 2.073f, 0.399f, 6.33f, 6.11f }, { 3.334f, 0.642f, 10.42f, 9.87f }, { 5.057f, 0.997f, 14.1f, 12.59f }, { 9.35f, 1.864f, 19.4f, 14.32f }, { 15.864f, 3.166f, 23.95f, 14.78f } };
+    auto outRms = [] (float gain, float knee, float amplitude)
+    {
+        Filter f;
+        f.prepare (48000.0);
+        f.setType (static_cast<int> (FilterType::PhsL));
+        FilterParams p;
+        p.jump = true;
+        p.cutoff = 3000.0f;
+        p.resonance = 0.0f;
+        p.var = 0.0f;
+        p.classicImported = true;
+        p.phaserStages = 8;
+        p.phaserNegative = true;
+        p.classicDriveGain = gain;
+        p.classicDriveKnee = knee;
+        f.setParams (p);
+        f.reset();
+        double sum = 0.0;
+        for (int i = 0; i < 48000; ++i)
+        {
+            const float y = f.process (amplitude * std::sin (6.28318530718f * 700.0f * static_cast<float> (i) / 48000.0f));
+            if (i >= 24000)
+                sum += static_cast<double> (y) * static_cast<double> (y);
+        }
+        return std::sqrt (sum / 24000.0);
+    };
+    const double quiet = 1.0e-3;
+    const double base = outRms (1.0f, 0.0f, 1.0e-3f) / quiet;
+    for (const Setting& s : settings)
+    {
+        const double smallSignalDb = 20.0 * std::log10 (outRms (s.gain, s.knee, 1.0e-3f) / quiet / base);
+        CHECK_NEAR (smallSignalDb, s.expectedDb, 0.15);
+        // the cubic clips at the knee: the gain of a sine of 0.8 (the cubic stage of this build; the gain falls by 0.2 / 0.6 / 1.5 / 5.1 / 9.2 dB from the small signal gain)
+        const double loudDb = 20.0 * std::log10 (outRms (s.gain, s.knee, 0.8f) / 0.8 / base);
+        CHECK_NEAR (loudDb, s.loudDb, 0.3);
+    }
+}

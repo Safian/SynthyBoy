@@ -3,9 +3,11 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Level of the harmonics (and the bands between them) of one steady note, reference against native.
 
-Usage: scripts/serum-harmonic-diff.py CASE_DIR --f0 HZ --from SEC --to SEC [--start-ms 100] [--harmonics 40] [--bands 4,12,24,40]
+Usage: scripts/serum-harmonic-diff.py CASE_DIR --f0 HZ --from SEC --to SEC [--start-ms 100] [--harmonics 40] [--bands 4,12,24,40] [--search F0FRAC] [--alias]
   CASE_DIR holds reference.wav and native.wav. The mono mix between --from and --to (seconds after the start, the render carries --start-ms of preroll) is
   windowed (Hann) and transformed; per harmonic k of --f0 the peak level (dB) within 3 % of k * f0 is printed for both, and the difference (native minus reference).
+  --search F0FRAC: the peak of harmonic k is searched within +-F0FRAC * f0 of k * f0 (default: +-3 % of k * f0, which is blurred above harmonic 20).
+  --alias: harmonics above Nyquist are listed too, at their mirror frequency (rate - k * f0).
   The last lines give the mean difference over the harmonic bands (upper edges --bands) and the mean level of the bins between the harmonics (the sideband floor), in dB. Exit 0 / 1.
 """
 import argparse
@@ -40,6 +42,8 @@ def main() -> int:
     ap.add_argument("--start-ms", type=float, default=100.0)
     ap.add_argument("--harmonics", type=int, default=40)
     ap.add_argument("--bands", default="4,12,24,40")
+    ap.add_argument("--search", type=float, default=0.0)
+    ap.add_argument("--alias", action="store_true")
     a = ap.parse_args()
     ref, sr = load_wav(a.case_dir / "reference.wav")
     nat, _ = load_wav(a.case_dir / "native.wav")
@@ -51,9 +55,12 @@ def main() -> int:
     rows = []
     for k in range(1, a.harmonics + 1):
         f = k * a.f0
-        if f > sr / 2 * 0.95:
+        if f > sr / 2 * 0.95 and not a.alias:
             break
-        m = (fr > f * 0.97) & (fr < f * 1.03)
+        fm = f if f < sr / 2 else sr * round(f / sr) - f
+        fm = abs(fm)
+        half = a.search * a.f0 if a.search > 0 else 0.03 * fm
+        m = (fr > fm - half) & (fr < fm + half)
         lr = 20 * np.log10(spr[m].max() / peak + 1e-12)
         ln = 20 * np.log10(spn[m].max() / peak + 1e-12)
         rows.append((k, f, lr, ln))

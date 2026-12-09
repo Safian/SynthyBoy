@@ -48,6 +48,15 @@ inline bool usesClassicDirtyMg (const FilterSettings& s, float sourceDrive) noex
     return sourceDrive >= 0.0f && filters::extraFilterTypeOf (s.model, s.style) == static_cast<int> (filters::FilterType::MGDirty);
 }
 
+/** The imported phaser (Phase12 .. Phase48, the L6 / H6 / HL6 variants): its input stage is the measured cubic drive of the source. */
+inline bool usesClassicPhaser (const FilterSettings& s, float sourceDrive) noexcept
+{
+    const int ft = filters::extraFilterTypeOf (s.model, s.style);
+    using filters::FilterType;
+    return sourceDrive >= 0.0f && s.phaserStages > 0
+        && (ft == static_cast<int> (FilterType::PhsL) || ft == static_cast<int> (FilterType::PhsH) || ft == static_cast<int> (FilterType::PhsHL));
+}
+
 inline bool usesClassicFilterDryDrive (const FilterSettings& s) noexcept
 {
     const int ft = filters::extraFilterTypeOf (s.model, s.style);

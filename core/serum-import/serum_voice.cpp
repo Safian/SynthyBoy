@@ -1055,9 +1055,12 @@ void Importer::voiceFilter (int i)
             // The MG Low 12, EMS Ladder, MG Ladder, and DirtyMg models apply drive gain directly in their signal path.
             if (typeName != "MgL12" && typeName != "LadderEMS" && typeName != "LadderMg" && typeName != "DirtyMg")
             {
-                const double makeup = std::max (0.0, filterDriveMakeupDb (drive));
+                // the imported phaser has the measured cubic drive stage in its signal path: no static make-up and drive level
+                const bool cubicDrivePhaser = indexOf (area + ".phaser_stages") >= 0 && typeName.size() >= 8 && typeName.compare (0, 5, "Phase") == 0
+                                              && typeName[5] >= '0' && typeName[5] <= '9' && (typeName.back() == 'P' || typeName.back() == 'N');
+                const double makeup = cubicDrivePhaser ? 0.0 : std::max (0.0, filterDriveMakeupDb (drive));
                 const double transfer = (typeName == "MgL24" ? 0.0 : filterResoLevelDb (typeName, cutoff, resonance))
-                                        + filterDriveLevelDb (typeName, drive, resonance);
+                                        + (cubicDrivePhaser ? 0.0 : filterDriveLevelDb (typeName, drive, resonance));
                 // Bound the intermediate value too, as the destination's normal trim setter does.
                 const double drivenTrim = makeup > 0.0 ? store (area + ".level", trim + makeup) : trim;
                 const double wetTrim = transfer != 0.0 ? store (area + ".level", drivenTrim + transfer) : drivenTrim;

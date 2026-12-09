@@ -13,3 +13,5 @@ The frames a Spectral voice makes after its start, one per hop of 512 samples (t
   overlapping), the p99 the same on both; on the Mac the caches hold the whole test and its prefetchers follow the arrays on their own
   ([m-115](../measurements/README.md#m-115)). The gap between a frame in the engine and the same frame alone (228 against 155 us per frame on the A17) is not closed by a
   hint, so the voice has none.
+
+- **The exact band read of imported plain tables uses no analysis:** `buildBandCycle` transforms the stored level 0 cycles of the two keys around the frame (two real transforms of 2048 points) and keeps no spectrum, so a plain imported table adds no spectrum memory and waits for no background build (the spectrum of `Wavetable::buildSpectrum ()` stays a spectral morph cost). Memory per voice and exact oscillator: the morph buffer, 32.8 KB ([m-465](../measurements/README.md#m-465)); see [antialiasing.md](antialiasing.md) "Imported plain tables: exact harmonic count".

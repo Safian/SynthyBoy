@@ -387,6 +387,7 @@ private:
     int wtParamIdx[8] = { -1, -1, -1, -1, -1, -1, -1, -1 };   // table positions of osc1..4.wavetable and osc1..4.spec.flt_table: the keys that name a built-in table (set once in the constructor)
     int oscTypeParamIdx[4] = { -1, -1, -1, -1 };              // table positions of osc1..4.type
     int morphTypeParamIdx[4] = { -1, -1, -1, -1 };    // table positions of osc1..4.morph.type (set once in the constructor)
+    int uniLawParamIdx[4] = { -1, -1, -1, -1 };        // table positions of osc1..4.unison.law: an imported (classic law) wavetable oscillator needs the morph cycle buffer (WtOsc exactBand)
     int filterModelParamIdx[2] = { -1, -1 };
     int filterStyleParamIdx[2] = { -1, -1 };
     int userSpecSlot[4] = { -1, -1, -1, -1 };         // background builder slots for userTable[0..3] spectra

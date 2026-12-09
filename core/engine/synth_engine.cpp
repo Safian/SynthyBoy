@@ -234,6 +234,14 @@ SynthEngine::SynthEngine() : fxReverbForceIndex (findParamIndex (hashKey ("rever
                 paramHook[static_cast<size_t> (morphTypeParamIdx[i])] |= kHookMorphType;
             userSpecSlot[i] = registerUserWavetableSlot();
         }
+        static const char* const kUniLawKeys[4] = { "osc1.unison.law", "osc2.unison.law", "osc3.unison.law", "osc4.unison.law" };
+        for (int i = 0; i < 4; ++i)
+        {
+            const ParamInfo* info = findParamByKey (kUniLawKeys[i]);
+            uniLawParamIdx[i] = info != nullptr ? findParamIndex (info->id) : -1;
+            if (uniLawParamIdx[i] >= 0 && uniLawParamIdx[i] < static_cast<int> (kMaxParams))
+                paramHook[static_cast<size_t> (uniLawParamIdx[i])] |= kHookOscType;
+        }
         const ParamIndex& pIdx = paramIndex();
         for (int f = 0; f < 2; ++f)
         {
@@ -333,6 +341,8 @@ uint32_t SynthEngine::computeVoiceResourceMask() const noexcept
         {
             const int type = static_cast<int> (params[static_cast<size_t> (oscTypeParamIdx[o])].load (std::memory_order_relaxed) + 0.5f);
             mask |= voiceResLibBit (o, type);
+            if (type == kOscTypeWavetable && uniLawParamIdx[o] >= 0 && static_cast<int> (params[static_cast<size_t> (uniLawParamIdx[o])].load (std::memory_order_relaxed) + 0.5f) == 1)
+                mask |= voiceResMorphBit (o); // the imported plain table reads cycles built to the exact harmonic count (WtOsc exactBand)
         }
         if (morphTypeParamIdx[o] >= 0)
         {
