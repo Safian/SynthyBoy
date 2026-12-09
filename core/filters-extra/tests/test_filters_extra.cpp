@@ -2376,3 +2376,50 @@ TEST (imported_phaser_drive_is_the_cubic_stage_with_the_measured_small_signal_ga
         CHECK_NEAR (loudDb, s.loudDb, 0.3);
     }
 }
+
+TEST (imported_phaser_branch_round_trip_keeps_the_phase_the_source_phaser_has_against_its_dry_signal)
+{
+    // Phase48HL6P, all-pass cutoff 69 Hz (the knob 0.357), resonance 0, Var 100, Wet 100: the reference phase of the output against the dry signal (conventional sign, lead positive) is
+    // +41.5 / +25.7 / +2.6 / -8.0 / -17.0 degrees at 130.8 / 1177.3 / 4316.8 / 9680.1 / 16482.4 Hz, with no latency. The chain runs at the double rate through a half-band pair
+    // (round trip of 2.46 samples at low frequencies): the filter output against the signal after the same round trip (Filter::matchPhaserLatency) has the reference phase.
+    struct Point { double hz, phaseDeg; };
+    const Point points[] = { { 130.8, 41.5 }, { 1177.3, 25.7 }, { 4316.8, 2.6 }, { 9680.1, -8.0 }, { 16482.4, -17.0 } };
+    for (const Point& pt : points)
+    {
+        Filter f;
+        f.prepare (48000.0);
+        f.setType (static_cast<int> (FilterType::PhsHL));
+        FilterParams p;
+        p.jump = true;
+        p.cutoff = 69.0f;
+        p.resonance = 0.0f;
+        p.var = 1.0f;
+        p.classicImported = true;
+        p.phaserStages = 8;
+        p.phaserNegative = false;
+        p.phaserVar = true;
+        f.setParams (p);
+        f.reset();
+        double yc = 0.0, ys = 0.0, rc = 0.0, rs = 0.0;
+        for (int i = 0; i < 48000; ++i)
+        {
+            const float in = 0.01f * static_cast<float> (std::sin (2.0 * 3.14159265358979 * pt.hz * i / 48000.0));
+            float matched = 0.0f;
+            f.matchPhaserLatency (&in, &matched, 1, 0);
+            const float y = f.process (in);
+            if (i >= 24000)
+            {
+                const double ph = 2.0 * 3.14159265358979 * pt.hz * i / 48000.0;
+                yc += y * std::cos (ph); ys += y * std::sin (ph);
+                rc += matched * std::cos (ph); rs += matched * std::sin (ph);
+            }
+        }
+        // phase of y against the matched input: the lead is positive, atan2 of the sine part gives the lag
+        double leadDeg = -(std::atan2 (ys, yc) - std::atan2 (rs, rc)) * 180.0 / 3.14159265358979;
+        while (leadDeg > 180.0) leadDeg -= 360.0;
+        while (leadDeg < -180.0) leadDeg += 360.0;
+        CHECK_NEAR (leadDeg, pt.phaseDeg, 6.0);
+        // the round trip itself passes every frequency at unit gain
+        CHECK_NEAR (std::hypot (rc, rs), 0.01 * 24000.0 * 0.5, 0.01 * 24000.0 * 0.5 * 0.02);
+    }
+}

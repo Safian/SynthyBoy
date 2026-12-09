@@ -169,6 +169,8 @@ public:
         for (auto& ap : phaserAP_)
             ap.reset();
         phaserOs_ = PhaserDoubleRate {};
+        for (auto& m : matchOs_)
+            m = PhaserDoubleRate {};
 
         ringModPhase1_ = 0.0f;
         ringModPhase2_ = 0.0f;
@@ -307,6 +309,35 @@ public:
         for (int i = 0; i < clamped; ++i)
             pzCurvePts_[i] = points[i];
         updatePZCurveEq();
+    }
+
+    /** The signal after the interpolator and the decimator of the imported phaser (two path all-pass half-band at the double rate) and nothing in between: the latency and the
+        phase the phaser gives its own input. The source phaser has none relative to the dry signal, so a branch that sums with the phaser output (the dry branch of the Wet
+        mix, the output of the parallel filter) goes through this round trip to keep the phase relation the source has (`slot` 0 .. 7 are independent branches). */
+    void matchPhaserLatency (const float* in, float* out, int numSamples, int slot) noexcept
+    {
+        PhaserDoubleRate& d = matchOs_[slot & 7];
+        auto section = [] (float x, float c, float& st) noexcept
+        {
+            const float y = c * x + st;
+            st = x - c * y;
+            return y;
+        };
+        for (int n = 0; n < numSamples; ++n)
+        {
+            float even = in[n], odd = in[n];
+            for (int i = 0; i < 3; ++i)
+                even = section (even, kPhaserHalfbandPath0[i], d.up0[i]);
+            for (int i = 0; i < 2; ++i)
+                odd = section (odd, kPhaserHalfbandPath1[i], d.up1[i]);
+            float a0 = even, a1 = d.previousOdd;
+            for (int i = 0; i < 3; ++i)
+                a0 = section (a0, kPhaserHalfbandPath0[i], d.down0[i]);
+            for (int i = 0; i < 2; ++i)
+                a1 = section (a1, kPhaserHalfbandPath1[i], d.down1[i]);
+            d.previousOdd = odd;
+            out[n] = 0.5f * (a0 + a1);
+        }
     }
 
     float processSample (float in) noexcept
@@ -1348,6 +1379,7 @@ private:
         float varPct = -1.0f;
     };
     PhaserDoubleRate phaserOs_;
+    PhaserDoubleRate matchOs_[8];   // the round trip of matchPhaserLatency (): slot 0 the dry branch of this filter, slot 1 the output of the filter beside it, slots 2 .. 6 the sends of the sources
 
     static constexpr int kMaxPZCurvePoints = 16;
     static constexpr int kPZCurveBands = 6;
@@ -2613,6 +2645,11 @@ float filterSmoothedCutoff (const Filter& f) noexcept
 void Filter::reset() noexcept
 {
     impl_->reset();
+}
+
+void Filter::matchPhaserLatency (const float* in, float* out, int numSamples, int slot) noexcept
+{
+    impl_->matchPhaserLatency (in, out, numSamples, slot);
 }
 
 void Filter::setType (int type) noexcept
