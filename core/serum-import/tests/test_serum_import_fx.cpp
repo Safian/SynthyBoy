@@ -394,7 +394,7 @@ TEST (serum_fx_flanger_and_utility_classic_modes_and_width)
     CHECK (slotPlain (ruNarrow, 0, "utility.classic_width") < 0.0f);
 }
 
-// Bass 808 multiband compressor: the global RatioBelow 0.318 is scaled by the per-band RatioBelow 0.45 / 0 / 0.84 (stage spectrum 1.23 -> 0.55 dB, envelope 1.13 -> 0.53 dB, m-330).
+// Bass 808 multiband compressor: the global RatioBelow 0.318 is scaled by the cube of the per-band RatioBelow 0.45 / 0 / 0.84 (stage spectrum 0.58 -> 0.41 dB, envelope 0.54 -> 0.23 dB, m-505).
 TEST (serum_fx_multiband_comp_scales_the_global_ratio_below_by_the_band_value)
 {
     const auto bytes = wrapFxRack ({
@@ -405,9 +405,9 @@ TEST (serum_fx_multiband_comp_scales_the_global_ratio_below_by_the_band_value)
     });
     const auto r = run (bytes);
     CHECK_EQ (r.status, ImportStatus::ok);
-    CHECK_NEAR (slotPlain (r, 0, "compressor.low.lower_ratio"), 14.30, 0.1);
+    CHECK_NEAR (slotPlain (r, 0, "compressor.low.lower_ratio"), 2.90, 0.05);
     CHECK_NEAR (slotPlain (r, 0, "compressor.mid.lower_ratio"), 0.0, 0.1);
-    CHECK_NEAR (slotPlain (r, 0, "compressor.high.lower_ratio"), 26.69, 0.1);
+    CHECK_NEAR (slotPlain (r, 0, "compressor.high.lower_ratio"), 18.83, 0.05);
     CHECK (! hasReportItem (r, ItemKind::dropped, "kParamRatioBelow"));
 }
 
