@@ -3295,6 +3295,30 @@ TEST (voice_imported_sub_without_pitch_tracking_plays_one_pitch)
     CHECK_NEAR (hz (84, true) / hz (36, true), 16.0, 0.4);
 }
 
+// Imported mode, same-note limit off (Stack): the note off of the second note of one key ends both stacked voices (m-554), where the native id matching left the first one sounding
+TEST (voice_imported_same_note_stack_note_off_releases_every_voice_of_the_key)
+{
+    auto tail = [] (bool classic)
+    {
+        auto e = make();
+        set (*e, "master.volume", 0.0f);
+        set (*e, "master.voice.same_note", 1.0f);
+        set (*e, "matrix.classic_transfer", classic ? 1.0f : 0.0f);
+        set (*e, "env1.attack", 20.0f);
+        set (*e, "env1.sustain", 100.0f);
+        set (*e, "env1.release", 50.0f);
+        auto off = sbtest::noteOff (static_cast<int> (0.8 * kSr), 60);
+        off.noteId = 2;
+        const auto out = run (*e, { sbtest::noteOn (0, 60, 1.0f, 0, 1), sbtest::noteOn (static_cast<int> (0.4 * kSr), 60, 1.0f, 0, 2), off }, 1.4);
+        double sq = 0.0;
+        for (int i = static_cast<int> (1.1 * kSr); i < static_cast<int> (1.3 * kSr); ++i)
+            sq += static_cast<double> (out.left[static_cast<size_t> (i)]) * out.left[static_cast<size_t> (i)];
+        return std::sqrt (sq / (0.2 * kSr));
+    };
+    CHECK (tail (true) < 1.0e-4);
+    CHECK (tail (false) > 1.0e-3);
+}
+
 // The imported mono voice (polyphony 1, no legato) retaken by a new note attacks from the envelope value it had (m-553): the reference level 10 ms into the second note's attack
 // (150 ms) equals the level the first note had decayed to, where the native mono restarts from zero. The attack starts at the held value, so the 20 ms after the second note on are
 // louder than a restart from zero.

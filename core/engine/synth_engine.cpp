@@ -2671,12 +2671,15 @@ void SynthEngine::noteOff (const Event& e) noexcept
     removePressed (e.key, channel);
     const float relVel = std::isnan (e.value) ? 0.0f : std::clamp (e.value, 0.0f, 1.0f);
     bool recalled = false;
+    // imported mode with the same-note limit off (Stack): a note off ends every voice of the key, however many were stacked (m-554)
+    const bool releaseAllOfKey = base[static_cast<size_t> (paramIndex().classicMatrixTransfer)] >= 0.5f
+                                 && static_cast<int> (base[static_cast<size_t> (paramIndex().master.sameNote)] + 0.5f) == 1;
     for (size_t i = 0; i < voices.size(); ++i)
     {
         Voice& v = *voices[i];
         if (!v.isActive() || v.isReleased() || v.killing() || v.playedKey() != e.key || v.channel() != channel)
             continue;
-        if (e.noteId >= 0 && v.noteId() >= 0 && v.noteId() != e.noteId)
+        if (!releaseAllOfKey && e.noteId >= 0 && v.noteId() >= 0 && v.noteId() != e.noteId)
             continue;
         matched = true;
         if (sustainDown[channel])

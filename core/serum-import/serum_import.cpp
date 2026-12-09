@@ -859,7 +859,7 @@ void Importer::global()
             else if (u.name == "kParamLimitSameNotePolyphony")
             {
                 store ("master.voice.same_note", v >= 0.5 ? 0 : 1);
-                if (v >= 0.5) done (ItemKind::approximated, Reason::enumRemapped, "master.voice.same_note", "Steal", "same_note_limit_as_steal");
+                if (v >= 0.5) done (ItemKind::imported, Reason::exact, "master.voice.same_note", "Steal", "same_note_limit_on");
                 else done (ItemKind::imported, Reason::exact, "master.voice.same_note", "Stack", "same_note_limit_off");
             }
             else if (u.name == "kParamOversampling")
