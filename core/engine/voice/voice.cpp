@@ -2517,16 +2517,86 @@ void Voice::render (const MixOut& out, int n, int t0) noexcept
     const bool subFirst = gl != nullptr && gl->base != nullptr && pidx != nullptr
                           && gl->base[pidx->classicMatrixTransfer] >= 0.5f
                           && oscOn[3] && oscPart[3].warp[0] == 0 && oscPart[3].warp[1] == 0;
+    // Imported mode: an oscillator that another one reads as its warp modulator (the _OSC, _OSC2 and Sub entries) is rendered before the reader, so the reader sees the modulator's
+    // current samples as the reference does (m-578); the index order stays where there is no such dependency or where two oscillators read each other.
+    int order[4] = { 0, 1, 2, 3 };
+    unsigned reads[4] = {}, gainReads[4] = {}; // the oscillators each oscillator reads as a warp modulator (imported mode); the ones read by PD, AM and RM entries (they carry the source gain)
+    float crossScaled[2][kControlPeriod];
+    if (subFirst)
+        order[0] = 3, order[1] = 0, order[2] = 1, order[3] = 2;
+    if (gl != nullptr && gl->base != nullptr && pidx != nullptr && gl->base[pidx->classicMatrixTransfer] >= 0.5f)
+    {
+        bool any = false;
+        for (int o = 0; o < 4; ++o)
+            for (int k = 0; oscOn[o] && k < 2; ++k)
+            {
+                const int cs = warpCrossSource (oscPart[o].warp[k]);
+                int src = -1;
+                if (cs == 0 || cs == 1)
+                {
+                    int c = 0;
+                    for (int j = 0; j < 4 && src < 0; ++j)
+                        if (j != o && c++ == cs)
+                            src = j;
+                }
+                else if (cs == 3)
+                    src = o == 3 ? 2 : 3;
+                if (src >= 0 && oscOn[src])
+                {
+                    reads[o] |= 1u << src, any = true;
+                    const int w = oscPart[o].warp[k];
+                    if (w == kWarpPdAClassic || w == kWarpPdBClassic || w == kWarpPdA || w == kWarpPdB || w == kWarpAmA || w == kWarpAmB || w == kWarpRmA || w == kWarpRmB)
+                        gainReads[o] |= 1u << src;
+                }
+            }
+        if (any)
+        {
+            int sorted[4], done = 0;
+            unsigned placed = 0;
+            for (int pass = 0; pass < 4 && done < 4; ++pass)
+            {
+                bool progress = false;
+                for (int i = 0; i < 4; ++i)
+                {
+                    const int o = order[i];
+                    if ((placed >> o & 1u) == 0u && (reads[o] & ~placed) == 0u)
+                    {
+                        sorted[done++] = o, placed |= 1u << o, progress = true;
+                        break;
+                    }
+                }
+                if (!progress) // a cycle: place the first one left in the index order
+                    for (int i = 0; i < 4; ++i)
+                        if ((placed >> order[i] & 1u) == 0u)
+                        {
+                            sorted[done++] = order[i], placed |= 1u << order[i];
+                            break;
+                        }
+            }
+            for (int i = 0; i < 4; ++i)
+                order[i] = sorted[i];
+        }
+    }
     for (int step = 0; step < 4; ++step)
     {
-        const int o = subFirst ? ((step + 3) & 3) : step;
+        const int o = order[step];
         if (!oscOn[o])
             continue; // nothing reads oscL / oscR of an oscillator that is off (route () is not reached)
         const float* cross[6];
         int c = 0;
         for (int j = 0; j < 4; ++j)
             if (j != o && c < 2)
-                cross[c++] = oscMono[j] + t0;
+            {
+                const float* srcMono = oscMono[j] + t0;
+                // an oscillator read as a PD, AM or RM modulator carries the measured source gain of the imported mode (m-578)
+                if (j < 3 && (gainReads[o] >> j & 1u) != 0u)
+                {
+                    for (int k = 0; k < n; ++k)
+                        crossScaled[c][k] = srcMono[k] * classicOscCrossGain;
+                    srcMono = crossScaled[c];
+                }
+                cross[c++] = srcMono;
+            }
         cross[2] = extMono[0] + t0;                        // Noise
         cross[3] = oscMono[o == 3 ? 2 : 3] + t0;           // Z: Osc 4 for Osc 1..3, Osc 3 for Osc 4
         cross[4] = extMono[1] + t0;                        // Filter 1

@@ -2571,6 +2571,51 @@ TEST (voice_classic_voice_amp_linear_gain_and_pd_phase)
     CHECK_NEAR (p1, 0.25f + 0.1f * 5.275f * 0.0625f, 1e-5f);
 }
 
+// An imported oscillator read as the AM / RM modulator of another is rendered first (no one period lag) and carries the measured source gain (m-578): a sine carrier with kAM_OSC
+// from a sine of the same pitch and phase gives 1 + 2.009 a m, so the second harmonic equals the fundamental at amount 100 % and is half of it at 50 % (reference: -0.0 / -6.0 dB);
+// kRM_OSC gives (1 - a) + 2.009 a m: the fundamental of the product falls to (1 - a), the second harmonic stays a.
+TEST (voice_classic_osc_modulator_renders_first_and_carries_the_measured_source_gain)
+{
+    auto harmonics = [] (int warpType, float amount)
+    {
+        auto e = make();
+        set (*e, "master.volume", 0.0f);
+        set (*e, "master.velocity_track", 0.0f);
+        set (*e, "matrix.classic_transfer", 1.0f);
+        set (*e, "osc1.on", 1.0f);
+        set (*e, "osc1.level", 50.0f);
+        set (*e, "osc1.wavetable", static_cast<float> (kWavetableSine));
+        set (*e, "osc1.unison.law", 1.0f);
+        set (*e, "osc1.destination", 3.0f);
+        set (*e, "osc1.warp.type", static_cast<float> (warpType));
+        set (*e, "osc1.warp.amount", amount);
+        set (*e, "osc2.on", 1.0f);
+        set (*e, "osc2.level", 0.0f);
+        set (*e, "osc2.wavetable", static_cast<float> (kWavetableSine));
+        set (*e, "osc2.unison.law", 1.0f);
+        set (*e, "osc2.destination", 3.0f);
+        const auto out = sbtest::render (*e, { sbtest::noteOn (0, 60) }, 24000, 256);
+        auto amp = [&] (double hz)
+        {
+            double re = 0.0, im = 0.0;
+            for (size_t i = 8000; i < 24000; ++i)
+            {
+                const double ph = 2.0 * 3.14159265358979 * hz * static_cast<double> (i) / kSr;
+                re += static_cast<double> (out.left[i]) * std::cos (ph);
+                im += static_cast<double> (out.left[i]) * std::sin (ph);
+            }
+            return 2.0 * std::sqrt (re * re + im * im) / 16000.0;
+        };
+        const double f0 = 261.6256;
+        return std::array<double, 2> { amp (f0), amp (2.0 * f0) };
+    };
+    const auto am100 = harmonics (synth::kWarpAmA, 100.0f), am50 = harmonics (synth::kWarpAmA, 50.0f);
+    CHECK_NEAR (am100[1] / am100[0], 1.0, 0.07);
+    CHECK_NEAR (am50[1] / am50[0], 0.5, 0.04);
+    const auto rm50 = harmonics (synth::kWarpRmA, 50.0f);
+    CHECK_NEAR (rm50[1] / rm50[0], 1.0, 0.07); // fundamental (1 - a) = 0.5, second harmonic 1.0045 a = 0.502
+}
+
 // The imported VoiceAmp gain is 1 + 2 x amount x source for a unipolar source, unclamped at the top and inverting below zero (reference measurement, m-529): a unipolar
 // macro at 100 % amount gives gain 3 (+9.54 dB), 75 % gives 2.5, -50 % gives 0, -75 % gives -0.5 (the voice is inverted), -100 % gives -1.
 TEST (voice_classic_voice_amp_unipolar_span_reaches_three_and_inverts)

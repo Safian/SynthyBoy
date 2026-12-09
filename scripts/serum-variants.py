@@ -78,6 +78,7 @@ def apply_ops(data, ops):
             osc, _, rel = arg.partition("=")
             wt = data[f"Oscillator{osc}"][f"WTOsc{osc}"]
             frame, count, _ = table_info(Path(os.environ["SERUM_ROOT"]) / "Tables" / rel)
+            wt.pop("embeddedWTData", None)
             wt["relativePathToWT"] = rel
             wt["numFrames"] = count * frame
         elif kind == "embed":

@@ -234,6 +234,10 @@ inline float warpPhase (int type, float p, float a, float ph, float m, float& wi
     }
 }
 
+/** Gain of an oscillator signal read as a warp modulator (the _OSC and _OSC2 entries) of the imported mode, relative to the unit oscMono the Sub gives: measured on a sine
+    modulator of table amplitude 1, kAM_OSC reads 1 + 2.009 a m and kRM_OSC (1 - a) + 2.009 a m against 1.371 a m before the gain (m-578). */
+inline constexpr float classicOscCrossGain = 1.465f;
+
 /** Imported classic AM / RM cross-modulation depth and formula: slot 1 (s == 0) scales modulator by 2 * 0.989 and slot 2 (s == 1) by 3 * 0.989 (1.5x);
     Sub (crossSrc == 3) has unit oscMono vs sqrt(2) on WT oscillators and carries a measured source factor of 0.7267 (2/3 x 1.09: the level of kAM_SUB at amounts 50 and 100 on Sample and MultiSample within 0.1 dB). */
 inline float classicAmRmSample (int warp, int slot, int crossSrc, float y, float a, float m) noexcept
