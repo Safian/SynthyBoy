@@ -319,10 +319,18 @@ TEST (imported_standard_profile_start_draws_come_from_the_measured_table)
     CHECK_EQ (row[0], uint16_t { 1131 });
     CHECK_EQ (row[1], uint16_t { 9107 });
     CHECK (classicwt::standardDraws (PrngProfile::noiseGen, 0, 1, 2, row));
-    CHECK_EQ (row[0], uint16_t { 64277 });
-    CHECK_EQ (row[1], uint16_t { 56240 });
-    CHECK (classicwt::standardDraws (PrngProfile::noiseGenSounding, 2, 4, 2, row));
-    CHECK_EQ (row[1], uint16_t { 2969 });
+    CHECK_EQ (row[0], uint16_t { 64318 });
+    CHECK_EQ (row[1], uint16_t { 56373 });
+    // by the keys held at the start (m-414): the same serial reads another row, serials up to 11 exist, a row needs at least as many serials as held keys
+    CHECK (classicwt::standardDraws (PrngProfile::noiseGenHeld1, 1, 3, 2, row));
+    CHECK_EQ (row[0], uint16_t { 12128 });
+    CHECK_EQ (row[1], uint16_t { 7700 });
+    CHECK (classicwt::standardDraws (PrngProfile::noiseGenHeld2, 2, 4, 2, row));
+    CHECK_EQ (row[1], uint16_t { 349 });
+    CHECK (classicwt::standardDraws (PrngProfile::noiseGen, 0, 11, 1, row));
+    CHECK_EQ (row[0], uint16_t { 47410 });
+    CHECK (! classicwt::standardDraws (PrngProfile::noiseGen, 0, 12, 1, row));
+    CHECK (! classicwt::standardDraws (PrngProfile::noiseGenHeld3, 0, 2, 1, row));
     CHECK (! classicwt::standardDraws (PrngProfile::standard, 0, 5, 2, row));
     CHECK (! classicwt::standardDraws (PrngProfile::standard, 0, 0, 3, row));
     CHECK (! classicwt::standardDraws (PrngProfile::hyperFree, 0, 0, 2, row));

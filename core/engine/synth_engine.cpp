@@ -1661,6 +1661,16 @@ bool SynthEngine::hasVoice (const Pressed& n) const noexcept
 
 /** Every LFO the modulation matrix routes moves the shared start cursor of the source instrument before the first note, whatever its type, amount or destination (measured:
     m-408): the number of routed LFOs picks the start draws of a monophonic note. A free-running LFO does not move it, nor does an LFO that is routed twice count twice. */
+classicwt::PrngProfile SynthEngine::noiseGenProfileOf (const Voice* starting) const noexcept
+{
+    // the draw of a note depends on the number of keys held when it starts (a note whose key is up draws as a detached one, even while its release sounds): m-414
+    int held = 0;
+    for (const auto& v : voices)
+        if (v.get() != starting && v->isActive() && ! v->isReleased() && ! v->killing())
+            ++held;
+    return held <= 0 ? classicwt::PrngProfile::noiseGen : held == 1 ? classicwt::PrngProfile::noiseGenHeld1 : held == 2 ? classicwt::PrngProfile::noiseGenHeld2 : classicwt::PrngProfile::noiseGenHeld3;
+}
+
 int SynthEngine::routedLfoCount() const noexcept
 {
     const ParamIndex& pi = paramIndex();
@@ -1771,7 +1781,7 @@ void SynthEngine::startNote (const Pressed& n, bool fromRecall, const Voice* rel
         : (classicPrngProfile == 2 && !mono && (havePrev || classicOpening.sequence == classicwt::Opening::polyOverlap) && ns.serial >= 1 && ns.serial < 5)
             ? classicwt::PrngProfile::hyperRandomShPolyOverlap
         : (classicPrngProfile == 0 && mono) ? static_cast<classicwt::PrngProfile> (static_cast<int> (classicwt::PrngProfile::monoLfo0) + std::min (routedLfoCount(), classicwt::kMonoLfoProfiles - 1))
-        : (classicPrngProfile == 0 && !mono && classicNoiseGenContext) ? (havePrev ? classicwt::PrngProfile::noiseGenSounding : classicwt::PrngProfile::noiseGen)
+        : (classicPrngProfile == 0 && !mono && classicNoiseGenContext) ? noiseGenProfileOf (chosen)
         : static_cast<classicwt::PrngProfile> (classicPrngProfile);
     chosen->start (ns, chosen->lastL(), chosen->lastR());
     if (heldVoice != nullptr)

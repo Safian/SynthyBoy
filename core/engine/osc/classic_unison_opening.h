@@ -14,10 +14,11 @@ enum class Opening : uint8_t { unknown, detached, legato, tail, legatoThenTail, 
 // shifting the start cursor used by Osc0/Osc1 RandomPhase before Note 0 arrives.
 // Other FX unit types (Chorus, EQ, Delay, Conv, Reverb, Filter, Comp, Dist, Flanger, Bode, Utils) advance the cursor by 0.
 // A generated noise source (also a disabled one) draws from the same stream at every note start, so the draws of the later notes sit further on in it:
-// noiseGen is a note that starts on silence, noiseGenSounding one that starts while another note still sounds (polyphonic).
+// noiseGen is a note that starts with no key held, noiseGenHeld1 .. noiseGenHeld3 one that starts while 1 .. 3 keys are held (polyphonic; a released note whose tail still sounds is not held).
 enum class PrngProfile : uint8_t { standard = 0, hyperFree = 1, hyperRandomSh = 2, hyperFreePolyOverlap = 3, hyperRandomShPolyOverlap = 4, hyperFreePolyHeld = 5,
-                                   noiseGen = 6, noiseGenSounding = 7,
-                                   monoLfo0 = 8 /* .. monoLfo8 = 16: a monophonic note, by the number of modulation LFOs in use */ };
+                                   noiseGen = 6, noiseGenHeld1 = 7,
+                                   monoLfo0 = 8 /* .. monoLfo8 = 16: a monophonic note, by the number of modulation LFOs in use */,
+                                   noiseGenHeld2 = 17, noiseGenHeld3 = 18 };
 inline constexpr int kMonoLfoProfiles = 9;
 
 struct OpeningState
@@ -343,27 +344,71 @@ inline constexpr StandardDraws kStandardClean = {
     { 3322, 1131, 332, 545, 51244 },
     { { 34923, 9107, 23860, 37861, 6369 }, { 14699, 9431, 18559, 39169, 64124 }, { 19726, 57051, 15248, 37332, 30743 } },
 };
-inline constexpr StandardDraws kStandardNoiseGen = {
-    { 3322, 64277, 1512, 55230, 55183 },
-    { { 34923, 56240, 28823, 29575, 50411 }, { 14699, 18519, 29828, 32298, 59863 }, { 19726, 45985, 19264, 25113, 2996 } },
+
+// The start draws of the noise generator context (a preset with a generated noise source, polyphonic), by the number of keys held when the note starts and by note
+// serial 0..11 (m-414): one isolated sine oscillator per capture, zero detune, stereo spread 100, the phase of each lane against the RandomPhase 0 capture
+// (`scripts/serum-draw-table.py`; duplicated cells of different phrases agree within 0.016 turn). `common` is the right lane (the draw of one voice and of the
+// right voice of two), `lane[oscillator]` the left lane of two voices. A note that starts with no key held (a detached note, also while the release of the
+// previous one still sounds) reads row 0, which is the serial sequence of the detached notes; a note that starts with keys held reads the row of their number.
+inline constexpr int kHeldDrawSerials = 12, kHeldDrawRows = 4;
+struct HeldDraws
+{
+    uint16_t common[kHeldDrawRows][kHeldDrawSerials];
+    uint16_t lane[3][kHeldDrawRows][kHeldDrawSerials];
 };
-inline constexpr StandardDraws kStandardNoiseGenSounding = {
-    { 3357, 63876, 64996, 27021, 55207 },
-    { { 34885, 55760, 51122, 57725, 50459 }, { 14693, 18226, 48391, 58220, 59880 }, { 19719, 46282, 30701, 22699, 2969 } },
+inline constexpr HeldDraws kNoiseGenHeld = {
+    {
+        {  3365, 64318,  1329, 55122, 55183, 15473, 21334, 26897, 51465, 28438, 58318, 47410 },
+        {     0,   950, 64888, 12128, 20296, 35334, 20380, 60831,  1759, 60390,  4764, 14049 },
+        {     0,     0, 47301, 27329, 18389, 52639, 60431,    52, 64518,  9170, 31573, 59076 },
+        {     0,     0,     0,  4684,  5403, 29307, 28323, 10111, 45945, 14682,  5333, 30874 },
+    },
+    {
+        {
+            { 35253, 56373, 28825, 29460, 50342, 50250,  7215, 11882, 50374, 51134,  7129,  2898 },
+            {     0,  6281, 50722, 17422,  2396, 30534, 39277, 31905, 26108, 31761, 21342, 20975 },
+            {     0,     0, 34153, 57554, 25651, 28708, 29716, 47077, 41031,  7385, 28941, 28934 },
+            {     0,     0,     0,  2401, 14457, 28775, 59323, 16417, 35047, 22702, 51792, 33941 },
+        },
+        {
+            { 14972, 18637, 29784, 32274, 59823, 50266, 26563, 16923,  6909, 14280, 30768, 50800 },
+            {     0, 43680, 48624,  7700, 65456, 37225,  2322, 54624, 38609, 51647, 29060, 33471 },
+            {     0,     0, 58961, 58433, 52930, 14575, 44496, 29024, 17088, 56132, 41622, 24831 },
+            {     0,     0,     0,  8083,  1702, 60183, 15993,  9785, 62057, 39592, 22234, 43813 },
+        },
+        {
+            { 19858, 46294, 18958, 25135,  3019,  6891,  3673, 39580, 49787,  4141, 34176, 30670 },
+            {     0, 39648, 30506, 25356, 14377, 19880, 40820, 21055,  8071, 61551, 49128, 59132 },
+            {     0,     0, 19207, 22612,   349,  8921, 30392, 24425, 26521, 16504, 40828, 17780 },
+            {     0,     0,     0,  4120, 41023, 42696, 49989, 29664, 23367,  8424, 26217, 35098 },
+        },
+    },
 };
+
+/** The number of held keys a noise generator profile stands for (0 .. 3), -1 for the other profiles. */
+inline int noiseGenHeldCount (PrngProfile profile) noexcept
+{
+    return profile == PrngProfile::noiseGen ? 0 : profile == PrngProfile::noiseGenHeld1 ? 1 : profile == PrngProfile::noiseGenHeld2 ? 2 : profile == PrngProfile::noiseGenHeld3 ? 3 : -1;
+}
 
 /** The measured draws of one or two unison voices of a standard-family profile: out[0] is rank 0 (the right lane), out[1] rank 1 (the left lane). False without a measurement. */
 inline bool standardDraws (PrngProfile profile, int osc, uint32_t serial, int unison, uint16_t (&out)[2]) noexcept
 {
-    if (unison < 1 || unison > 2 || osc < 0 || osc > 2 || serial >= 5)
+    if (unison < 1 || unison > 2 || osc < 0 || osc > 2)
         return false;
-    const StandardDraws* t = profile == PrngProfile::standard ? &kStandardClean
-                           : profile == PrngProfile::noiseGen ? &kStandardNoiseGen
-                           : profile == PrngProfile::noiseGenSounding ? &kStandardNoiseGenSounding : nullptr;
-    if (t == nullptr)
+    const int held = noiseGenHeldCount (profile);
+    if (held >= 0)
+    {
+        if (serial >= static_cast<uint32_t> (kHeldDrawSerials) || serial < static_cast<uint32_t> (held))
+            return false;
+        out[0] = kNoiseGenHeld.common[held][serial];
+        out[1] = kNoiseGenHeld.lane[osc][held][serial];
+        return true;
+    }
+    if (profile != PrngProfile::standard || serial >= 5)
         return false;
-    out[0] = t->common[serial];
-    out[1] = t->lane[osc][serial];
+    out[0] = kStandardClean.common[serial];
+    out[1] = kStandardClean.lane[osc][serial];
     return true;
 }
 
@@ -401,7 +446,7 @@ inline bool monoDraws (PrngProfile profile, int osc, int unison, uint16_t (&out)
 
 inline bool isStandardFamily (PrngProfile profile) noexcept
 {
-    return profile == PrngProfile::standard || profile == PrngProfile::noiseGen || profile == PrngProfile::noiseGenSounding
+    return profile == PrngProfile::standard || noiseGenHeldCount (profile) >= 0
            || static_cast<int> (profile) >= static_cast<int> (PrngProfile::monoLfo0);
 }
 

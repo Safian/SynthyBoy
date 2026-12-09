@@ -508,6 +508,7 @@ private:
     uint8_t classicPrngProfile = 0;
     bool classicNoiseGenContext = false; // an imported generated noise source is present (it draws from the shared stream at every note start)
     int routedLfoCount() const noexcept; // the LFOs of the modulation matrix that move the source preset's shared start cursor (see the definition)
+    classicwt::PrngProfile noiseGenProfileOf (const Voice* starting) const noexcept; // the noise generator draw row of a polyphonic note by the keys held (the voices that are active and not released, besides `starting`)
     // ---- the preset change (beginPreset): setPresetParams counts a stage, beginPreset counts a request; the audio thread keeps the parameters and the content of the block before until the swap
     std::atomic<uint32_t> presetStaged { 0 };      // setPresetParams calls
     std::atomic<uint32_t> presetRequest { 0 };     // beginPreset calls
