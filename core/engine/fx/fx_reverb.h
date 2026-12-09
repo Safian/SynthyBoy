@@ -125,6 +125,9 @@ public:
     /** The heap bytes of the delay lines (one block) and the number of blocks. */
     size_t memoryBytes() const noexcept { return arena.size() * sizeof (float); }
     int bufferAllocCount() const noexcept { return arena.empty() ? 0 : 1; }
+    /** The imported Hall's delays start at the default size and glide to the target while the stage is active (hallClassicSample); this puts them at the target at once,
+        for a measurement of the settled response. */
+    void settleHallGlide() noexcept { hallGlideOff = true; hallGlide = 0.0f; }
 
     void reset() noexcept
     {
@@ -141,6 +144,7 @@ public:
         hallEarlyPos = 0;
         hallLfoC = 1.0;
         hallLfoS = 0.0;
+        hallGlide = hallGlideOff ? 0.0f : 1.0f;
         rewindLines();
         for (int b = 0; b < 2; ++b)
         {
@@ -557,6 +561,7 @@ private:
         hallEarlyPos = 0;
         hallLfoC = 1.0;
         hallLfoS = 0.0;
+        hallGlide = hallGlideOff ? 0.0f : 1.0f;
         rewindLines();
         switch (g)
         {
@@ -590,6 +595,7 @@ private:
                 hallEarlyPos = 0;
                 hallLfoC = 1.0;
                 hallLfoS = 0.0;
+                hallGlide = hallGlideOff ? 0.0f : 1.0f;
                 netSettled = false;
                 coreValid = false;
                 break;
@@ -976,6 +982,7 @@ private:
         HallShelf hallLo, hallHi;
         float hallApDelay[2][3] = {};
         float hallFbDelay[2] = {};
+        float hallApExtra[2][3] = {}, hallFbExtra[2] = {}, hallGlideDecay = 0.0f;   // the delay glide of the imported Hall: delay = target + extra * glide state
         HallApTap hallApTap[2][3] = {};
         DelayLine::CubicTap hallFbTap[2] = {};
         float hallFbGain = 0.0f, hallLpCoef = 0.5f, hallModDepth = 0.0f;
@@ -1041,6 +1048,19 @@ private:
             c.hallFbDelay[1] = kHallFb[1] * sr * sizeMul;
             c.hallFbTap[0] = DelayLine::cubicTap (std::max (c.hallFbDelay[0], 2.0f));
             c.hallFbTap[1] = DelayLine::cubicTap (std::max (c.hallFbDelay[1], 2.0f));
+            {
+                static constexpr double kTau = 0.065;   // seconds of the glide while the stage is active (fitted, no mechanism)
+                static constexpr float kS0 = 0.44f;      // the size the delays start from (fitted, no mechanism)
+                const float mul0 = std::exp2 (5.0f * kS0);
+                for (int k = 0; k < 3; ++k)
+                {
+                    c.hallApExtra[0][k] = kHallApL[k] * sr * (mul0 - sizeMul);
+                    c.hallApExtra[1][k] = kHallApR[k] * sr * (mul0 - sizeMul);
+                }
+                c.hallFbExtra[0] = kHallFb[0] * sr * (mul0 - sizeMul);
+                c.hallFbExtra[1] = kHallFb[1] * sr * (mul0 - sizeMul);
+                c.hallGlideDecay = kTau > 0.0 ? static_cast<float> (std::exp (-1.0 / (kTau * sampleRate))) : 0.0f;
+            }
             // Time the tail needs to fall by 30 dB below its level at the note-off (source, noise through the Hall, Size 15..85 x Delay 0..100):
             // t30^2 = ts^2 + td^2, ts = 0.190 s * 2^(5 Size) (the Size term, the whole tail at Delay 0), td = p.decay (the Delay term, seconds).
             // The feedback gain that gives this fall time in the figure-8 loop (loop time tLoop): amplitude gain exp(-kappa tLoop / t30)
@@ -1306,8 +1326,19 @@ private:
         constexpr float kApG = 0.620f;
         const int nextPos = (netPos + 1) & netMask;
         const int nextFbPos = (netApPos + 1) & netApMask;
-        const float fbRawL = readCubicPtr (netApPtr[0], netApPos, netApMask, cfg.hallFbTap[0]);
-        const float fbRawR = readCubicPtr (netApPtr[1], netApPos, netApMask, cfg.hallFbTap[1]);
+        const float stageLevel = std::max (std::max (std::fabs (inL), std::fabs (inR)), std::max (std::fabs (hallOneSample[0]), std::fabs (hallOneSample[1]))) * cfg.outScale;
+        const bool stageActive = stageLevel > kRackRestLevel;
+        if (hallGlide > 0.0f && stageActive)
+        {
+            hallGlide = cfg.hallGlideDecay > 0.0f ? hallGlide * cfg.hallGlideDecay : 0.0f;
+            if (hallGlide < 1.0e-3f)
+                hallGlide = 0.0f;
+        }
+        const bool gliding = hallGlide > 0.0f;
+        const DelayLine::CubicTap fbTapL = gliding ? DelayLine::cubicTap (std::max (cfg.hallFbDelay[0] + cfg.hallFbExtra[0] * hallGlide, 2.0f)) : cfg.hallFbTap[0];
+        const DelayLine::CubicTap fbTapR = gliding ? DelayLine::cubicTap (std::max (cfg.hallFbDelay[1] + cfg.hallFbExtra[1] * hallGlide, 2.0f)) : cfg.hallFbTap[1];
+        const float fbRawL = readCubicPtr (netApPtr[0], netApPos, netApMask, fbTapL);
+        const float fbRawR = readCubicPtr (netApPtr[1], netApPos, netApMask, fbTapR);
         hallCrossLp[0] = flushDenormal (hallCrossLp[0] + cfg.hallLpCoef * (fbRawL - hallCrossLp[0]));
         hallCrossLp[1] = flushDenormal (hallCrossLp[1] + cfg.hallLpCoef * (fbRawR - hallCrossLp[1]));
         float fbShaped[2] = { hallCrossLp[0], hallCrossLp[1] };
@@ -1324,8 +1355,7 @@ private:
         const float sLfo = static_cast<float> (hallLfoS), cLfo = static_cast<float> (hallLfoC);
         if (mod)
         {
-            const float level = std::max (std::max (std::fabs (inL), std::fabs (inR)), std::max (std::fabs (hallOneSample[0]), std::fabs (hallOneSample[1]))) * cfg.outScale;
-            if (level > kRackRestLevel)
+            if (stageActive)
             {
                 const double nc = hallLfoC * cfg.hallLfoDc - hallLfoS * cfg.hallLfoDs;
                 hallLfoS = hallLfoS * cfg.hallLfoDc + hallLfoC * cfg.hallLfoDs;
@@ -1338,8 +1368,9 @@ private:
         {
             const float modL = cfg.hallModDepth * (cfg.hallModCos[0][k] * sLfo + cfg.hallModSin[0][k] * cLfo);
             const float modR = cfg.hallModDepth * (cfg.hallModCos[1][k] * sLfo + cfg.hallModSin[1][k] * cLfo);
-            const HallApTap tapL = mod ? hallApTap (std::max (cfg.hallApDelay[0][k] + modL, 2.0f)) : cfg.hallApTap[0][k];
-            const HallApTap tapR = mod ? hallApTap (std::max (cfg.hallApDelay[1][k] + modR, 2.0f)) : cfg.hallApTap[1][k];
+            const bool moving = mod || gliding;
+            const HallApTap tapL = moving ? hallApTap (std::max (cfg.hallApDelay[0][k] + cfg.hallApExtra[0][k] * hallGlide + modL, 2.0f)) : cfg.hallApTap[0][k];
+            const HallApTap tapR = moving ? hallApTap (std::max (cfg.hallApDelay[1][k] + cfg.hallApExtra[1][k] * hallGlide + modR, 2.0f)) : cfg.hallApTap[1][k];
             const float dL = readHallApPtr (netPtr[k], netPos, netMask, tapL, hallApY[0][k]);
             const float vL = flushDenormal (uL + kApG * dL);
             netPtr[k][nextPos] = vL;
@@ -1664,6 +1695,8 @@ private:
     int hallEarlyPos = 0;
     float hallCrossLp[2] = {}, hallOneSample[2] = {}, hallApY[2][3] = {};
     double hallLfoC = 1.0, hallLfoS = 0.0; // the sweep of the imported Hall (cos, sin of its phase)
+    float hallGlide = 1.0f;                // the glide of the imported Hall's delays from the default size to the target: 1 at the start, 0 when settled; it runs while the stage is active
+    bool hallGlideOff = false;             // set by settleHallGlide (): the delays start at the target (measurements of the settled response)
     float hallCorrX[2][2] = {}, hallCorrY[2][2] = {};   // the loop shelves: previous input and output per channel and shelf
     float fdnAHs = 1.0f, fdnALs = 0.0f, fdnCHs = 0.1f, fdnCLs = 0.01f, fdnDepth = 0.0f;
     // the settings the per call coefficients were made for (process ())
