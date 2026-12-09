@@ -82,7 +82,7 @@ ENUM (kSlicingEnum, 0, "slicing", { "Off", 0, X }, { "Auto", 1, X }, { "Manual",
 // distortion types of the FX module (our list: 0 Soft clip, 1 Hard clip, 2 Linear fold, 3 Sine fold, 4 Bit crush, 5 Down sample, 6 Tube, 7 Diode 1, 8 Diode 2, 9 Zero-Square, 10 Asym, 11 Rectify, 12 X-Shaper, 13 X-Shaper (Asym))
 ENUM (kFxDistortionEnum, 6, "fx.distortion", { "kTube", 6, X }, { "kSoftClip", 0, X }, { "kHardClip", 1, X }, { "kDiode1", 7, X }, { "kDiode2", 8, X }, { "kLinFold", 2, X },
       { "kSinFold", 3, X }, { "kZeroSquare", 9, X }, { "kDownsample", 5, X }, { "kAsym", 10, X }, { "kRectify", 11, X }, { "kXShaper", 12, X }, { "kXShaperAsym", 13, X },
-      { "kSineShaper", 3, A }, { "kStompBox", 6, A }, { "kOverdrive", 0, A }, { "kSoftSat", 0, A });
+      { "kSineShaper", 3, A }, { "kStompBox", 6, X }, { "kOverdrive", 0, X }, { "kSoftSat", 0, X });
 // reverb types (our list: 0 Vital, 1 Plate, 2 Hall, 3 Vintage, 4 Nitrous, 5 Basin)
 ENUM (kReverbTypeEnum, 1, "fx.reverb", { "kPlate", 1, X }, { "kHall", 2, X }, { "kVintage", 3, X }, { "kSpace", 4, C }, { "kAbyss", 5, C });
 // RoutingSlot destinations -> osc#.destination (0 Filter 1, 1 Filter 2, 2 Filter 1+2, 3 Effects, 4 Direct Out, 5 Filter blend, 6 None)

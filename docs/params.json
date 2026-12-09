@@ -1,4 +1,4 @@
-{"format":"synthyboy-params","version":1,"stateVersion":6,"count":2878,
+{"format":"synthyboy-params","version":1,"stateVersion":6,"count":2879,
 "modSources":[
   {"choice":1,"key":"env1","name":"Env 1","bipolar":false},
   {"choice":2,"key":"env2","name":"Env 2","bipolar":false},
@@ -4176,6 +4176,7 @@
   {"key":"utility.classic_width","id":1363047127,"name":"Classic Utility Width","group":"FX / Utility","min":-1,"max":500,"default":-1,"scale":"linear","skew":1,"interval":0,"decimals":1,"unit":"percent","flags":["automatable"],"modulatable":0,"supported":false},
   {"key":"distortion.classic_mix","id":4076640606,"name":"Classic Distortion Mix","group":"FX / Distortion","min":0,"max":1,"default":0,"scale":"stepped","skew":1,"interval":1,"decimals":0,"unit":"none","flags":["automatable","stepped"],"choices":["Off","On"],"modulatable":0,"supported":false},
   {"key":"distortion.classic_wet_trim","id":2050174873,"name":"Classic Distortion Wet Trim","group":"FX / Distortion","min":-60,"max":24,"default":0,"scale":"linear","skew":1,"interval":0,"decimals":1,"unit":"dB","flags":["automatable"],"modulatable":0,"supported":false},
+  {"key":"distortion.classic_curve","id":632568689,"name":"Classic Distortion Curve","group":"FX / Distortion","min":0,"max":4,"default":0,"scale":"linear","skew":1,"interval":1,"decimals":0,"unit":"none","flags":["automatable"],"modulatable":0,"supported":false},
   {"key":"flanger.classic_phase","id":617040737,"name":"Classic Flanger Start Phase","group":"FX / Flanger","min":-1,"max":360,"default":-1,"scale":"linear","skew":1,"interval":0,"decimals":1,"unit":"degrees","flags":["automatable"],"modulatable":0,"supported":false},
   {"key":"clip.on","id":860853565,"name":"Key Clip Player","group":"Clip Player","min":0,"max":1,"default":0,"scale":"stepped","skew":1,"interval":1,"decimals":0,"unit":"none","flags":["automatable","stepped"],"choices":["Off","On"],"modulatable":0,"supported":true},
   {"key":"clip.root","id":2646649024,"name":"Key Clip Root Key","group":"Clip Player","min":0,"max":127,"default":48,"scale":"linear","skew":1,"interval":1,"decimals":0,"unit":"none","flags":["automatable"],"modulatable":0,"supported":true},

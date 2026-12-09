@@ -444,6 +444,9 @@ def cmd_make_clean(args):
     for flt in ("VoiceFilter0", "VoiceFilter1"):
         if flt in mod and isinstance(mod[flt], dict):
             ensure_pp(mod[flt])["kParamEnable"] = 0.0
+    # the arpeggiator of the template gates a held note at the step rate (8 Hz at 1/16 and 120 BPM: a sine rendered as a comb of 8 Hz sidebands): the probe holds one steady note
+    if isinstance(mod.get("Arp0"), dict):
+        ensure_pp(mod["Arp0"])["kParamEnabled"] = 0.0
     osc0 = mod["Oscillator0"]
     osc0["plainParams"] = {
         "kParamEnable": 0.0 if args.noise else 1.0,
@@ -492,6 +495,14 @@ def cmd_make_clean(args):
             osc0["WTOsc0"]["relativePathToWT"] = args.table
             osc0["WTOsc0"]["numFrames"] = count * frame
             osc0["WTOsc0"].pop("embeddedWTData", None)
+        if args.embed:
+            # a one-frame table of the WAV samples (the voice-path probes' route: scripts/serum-variants.py op embed:N=WAV), read at table position 0 without a second warp
+            _, samples = wavfile.read(args.embed)
+            wt0 = osc0["WTOsc0"]
+            wt0["embeddedWTData"] = [float(v) for v in samples]
+            wt0["numFrames"] = len(samples)
+            wt0["numChannels"] = 1
+            wt0["plainParams"].update({"kParamTablePos": 0.0, "kParamWarpMenu2": "kNoWarp"})
     if "RoutingSlot0" in mod and isinstance(mod["RoutingSlot0"], dict) and not args.keep_routing:
         rpp = ensure_pp(mod["RoutingSlot0"])
         rpp["kParamRoutingDest"] = "kRoutingDestMaster"
@@ -1452,6 +1463,7 @@ def main():
     p_mc.add_argument("--set", dest="set_fx_param", action="append", default=[], help="kParamName=value")
     p_mc.add_argument("--osc-volume", type=float, default=0.5, help="volume of the probe oscillator (the level of the probe signal; default 0.5)")
     p_mc.add_argument("--table", default="", help="wavetable of the probe oscillator, a path under SERUM_ROOT/Tables (default: the sawtooth); the table replaces the embedded one")
+    p_mc.add_argument("--embed", default="", help="WAV file whose samples become the one-frame table of the probe oscillator (a clean sine: scripts/serum-make-table.py OUT.wav --shape sine --amp A)")
     p_mc.add_argument("--osc1", default="", help="VOLUME:OCTAVE:COARSE, a second probe saw oscillator (Oscillator1) with that volume, octave and semitone offset against the played note")
     p_mc.add_argument("--move-slot", action="append", default=[], help="FROM:TO, move the slot FROM of --rack to position TO (the list keeps its length; --only-slot counts after the move)")
     p_mc.add_argument("--keep-routing", action="store_true", help="keep the template routing slot of oscillator 1 (destination and bus sends)")
