@@ -4998,3 +4998,110 @@ TEST (fx_imported_ring_mod_carrier_ignores_pan)
         worst = std::max (worst, static_cast<double> (std::fabs (centre[i] - panned[i])));
     CHECK (worst < 1e-6);
 }
+
+// The imported High 12 FX filter is an analogue second order high pass: on noise captures of the source (Freq knob 0.35, Wet 100) the fit of g s^2 / (s^2 + s / Q + 1) gives the corner 129.9 Hz at
+// every resonance and (resonance percent, passband dB, Q) = (0, 0.00, 0.502), (10, -2.94, 1.152), (25, -6.04, 1.723), (50, -9.57, 3.172), (75, -12.06, 7.251) at 0.05 to 0.13 dB rms; the
+// native High 12 (SVF, no passband compensation) has the corner at the importer Hz and 0 dB passband at every resonance.
+TEST (fx_imported_high12_follows_the_measured_passband_gain_and_q)
+{
+    using namespace synthyboy::synth;
+    int model = -1, style = -1;
+    for (int m = 0; m < 80 && model < 0; ++m)
+        for (int s = 0; s < 12; ++s)
+            if (filters::extraFilterTypeOf (m, s) == static_cast<int> (filters::FilterType::High12))
+            {
+                model = m;
+                style = s;
+                break;
+            }
+    CHECK (model >= 0);
+    constexpr int sr = 48000;
+    // gain in dB of a sine of `hz` through the module (RMS over the last second of two)
+    const auto gainDb = [&] (bool classic, float resonancePercent, float hz)
+    {
+        ParamValues values = ParamValues::defaults();
+        const auto setKey = [&] (const char* name, float value)
+        {
+            const int idx = findParamIndex (hashKey (name));
+            CHECK (idx >= 0);
+            if (idx >= 0) values.plain[idx] = value;
+        };
+        setKey ("fxfilter.classic_mix", classic ? 1.0f : 0.0f);
+        setKey ("fxfilter.model", static_cast<float> (model));
+        setKey ("fxfilter.style", static_cast<float> (style));
+        setKey ("fxfilter.cutoff", 8.17579937f * std::exp2 (135.0f * 0.35f / 12.0f));
+        setKey ("fxfilter.resonance", resonancePercent);
+        setKey ("fxfilter.mix", 100.0f);
+        auto module = makeFxModule (5);
+        module->prepare (static_cast<double> (sr));
+        FxFrame f;
+        f.sampleRate = static_cast<double> (sr);
+        std::vector<float> left (sr * 2), right (sr * 2);
+        for (size_t i = 0; i < left.size(); ++i)
+            left[i] = right[i] = 0.1f * std::sin (6.283185307f * hz * static_cast<float> (i) / static_cast<float> (sr));
+        const std::vector<float> in = left;
+        for (size_t pos = 0; pos < left.size(); pos += kControlPeriod)
+        {
+            module->update (f, values.plain, nullptr);
+            module->process (left.data() + pos, right.data() + pos, kControlPeriod, 0, kControlPeriod);
+        }
+        double xx = 0.0, yy = 0.0;
+        for (size_t i = left.size() / 2; i < left.size(); ++i)
+        {
+            xx += static_cast<double>(in[i]) * in[i];
+            yy += static_cast<double>(left[i]) * left[i];
+        }
+        return 10.0 * std::log10 (yy / xx);
+    };
+    struct Row { float resonance, passbandDb, q; };
+    const Row rows[] = { { 0.0f, 0.0f, 0.502f }, { 10.0f, -2.94f, 1.152f }, { 25.0f, -6.04f, 1.723f }, { 50.0f, -9.57f, 3.172f } };
+    for (const Row& row : rows)
+    {
+        // the passband and the gain at the corner (passband x Q) of the measured fit
+        CHECK_NEAR (gainDb (true, row.resonance, 4000.0f), row.passbandDb, 0.15);
+        CHECK_NEAR (gainDb (true, row.resonance, 129.9f), row.passbandDb + 20.0 * std::log10 (row.q), 0.45);
+    }
+    // the native filter keeps 0 dB in the passband at every resonance
+    CHECK_NEAR (gainDb (false, 25.0f, 4000.0f), 0.0, 0.3);
+}
+
+// The Level knob of an imported unit is the source knob with the gain (2 v)^2 and a route adds to the knob: measured on an isolated FX filter with a route of amount a x macro 100 percent onto
+// the Level (+7.05 dB at +0.25, +12.04 at +0.5, -12.2 at -0.25, silence at -0.5, +0.63 at the knob offset 0.01838 of the lead filter).
+TEST (fx_imported_level_route_adds_to_the_source_knob)
+{
+    using namespace synthyboy::synth;
+    CHECK_NEAR (classicLevelDb (0.0f, 0.0f), 0.0, 1e-4);
+    CHECK_NEAR (classicLevelDb (0.0f, 0.01838f), 0.63, 0.02);
+    CHECK_NEAR (classicLevelDb (0.0f, 0.25f), 7.04, 0.03);
+    CHECK_NEAR (classicLevelDb (0.0f, 0.5f), 12.04, 0.03);
+    CHECK_NEAR (classicLevelDb (0.0f, 1.0f), 12.04, 0.03);
+    CHECK_NEAR (classicLevelDb (0.0f, -0.25f), -12.04, 0.03);
+    CHECK (classicLevelDb (0.0f, -0.5f) <= -119.9f);
+    // from a Level knob that is not at the default: +6.02 dB is the knob 0.7071, a depth of 0.2929 above it reaches the top, +12.04 dB
+    CHECK_NEAR (classicLevelDb (6.0206f, 0.2929f), 12.04, 0.03);
+}
+
+// The routes onto the cutoff-type destinations of an imported unit, measured on isolated units with noise against a grid of static source captures (the route equals the static capture of
+// base x 2^(octaves x depth)): an EQ band 179 / 713 / 2837 Hz from 44.96 Hz at depth 0.2 / 0.4 / 0.6, the Chorus Filt 4372 / 372 Hz from 2318 Hz at depth +0.1 / -0.3, the Delay band
+// 408 / 122 Hz from 223 Hz at depth +-0.1; the Hall Low Cut is the position x of the source (20 * 600^(x^2)) plus the depth, the Hall damping shelf -6 x^2 dB likewise.
+TEST (fx_imported_cutoff_routes_follow_the_measured_laws)
+{
+    using namespace synthyboy::synth;
+    CHECK_NEAR (44.96 * std::exp2 (classicRouteOctaves ("eq.low.cutoff") * 0.2), 179.0, 1.0);
+    CHECK_NEAR (44.96 * std::exp2 (classicRouteOctaves ("eq.mid2.cutoff") * 0.4), 713.0, 3.0);
+    CHECK_NEAR (2318.47 * std::exp2 (classicRouteOctaves ("chorus.filter_cutoff") * 0.1), 4372.0, 200.0);
+    CHECK_NEAR (2318.47 * std::exp2 (classicRouteOctaves ("chorus.filter_cutoff") * -0.3), 372.0, 25.0);
+    CHECK_NEAR (222.985 * std::exp2 (classicRouteOctaves ("delay.filter_cutoff") * 0.1), 408.0, 15.0);
+    CHECK_NEAR (222.985 * std::exp2 (classicRouteOctaves ("delay.filter_cutoff") * -0.1), 122.0, 10.0);
+    CHECK (classicRouteOctaves ("fxfilter.cutoff") == 0.0f);
+    CHECK (classicRouteOctaves ("reverb.pre_low_cut") == 0.0f);
+    CHECK_NEAR (classicReverbLowCut (2.0f, 20.0f, 0.1f), 21.32, 0.02);
+    CHECK_NEAR (classicReverbLowCut (2.0f, 20.0f, 0.4f), 55.66, 0.05);
+    CHECK_NEAR (classicReverbLowCut (2.0f, 20.0f, 1.0f), 12000.0, 0.5);
+    CHECK_NEAR (classicReverbLowCut (1.0f, 20.0f, 0.5f), 20.0 + 24000.0 * 0.125, 0.5);
+    CHECK_NEAR (classicReverbLowCut (2.0f, 55.66f, -0.4f), 20.0, 0.05);
+    CHECK_NEAR (classicReverbHallShelf (-0.735f, 0.0f), -0.735, 0.002);
+    CHECK_NEAR (classicReverbHallShelf (-0.735f, 0.2f), -1.815, 0.01);
+    CHECK_NEAR (classicReverbHallShelf (-0.735f, 0.4f), -3.375, 0.01);
+    CHECK_NEAR (classicReverbHallShelf (-0.735f, -0.2f), -0.135, 0.01);
+}

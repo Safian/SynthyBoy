@@ -17,6 +17,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
@@ -102,8 +103,49 @@ int traceRoutes (const float* base, const StateContent& content, const std::vect
         const int classicKey = findParamIndex (hashKey ("filter.classic_cutoff_depth"));
         const bool semitoneCutoff = instanceSlot && type == kFxTypeFilter && moduleKey[j] == cutoffKey && classicKey >= 0 && base[classicKey] >= 0.5f;
         const float baseInstance = base[static_cast<size_t> (keyOf[j])];
+        // the Level knob of an imported unit: the engine adds the routed depth to the source knob (classicLevelDb), the readout gives the instance value of the generic law
+        bool unitClassic = false;
+        if (instanceSlot && type >= 1 && type <= synth::kNumFxModules)
+        {
+            const int markerKey = findParamIndex (hashKey (synth::kClassicMarkers[type - 1].key));
+            for (size_t j2 = 0; j2 < keyOf.size(); ++j2)
+                if (markerKey >= 0 && moduleKey[j2] == markerKey)
+                    unitClassic = fxInstancePlain (type, static_cast<int> (j2), base[static_cast<size_t> (keyOf[j2])]) >= synth::kClassicMarkers[type - 1].atLeast;
+        }
+        const float reverbType = base[static_cast<size_t> (findParamIndex (hashKey ("reverb.type")))];
+        const bool classicLevel = unitClassic && moduleKey[j] == findParamIndex (hashKey ((std::string (fxTypeDescriptor (type).prefix) + ".level").c_str()));
+        // the cutoff-type destinations of an imported unit move in octaves (classicRouteOctaves)
+        const float routeOctaves = unitClassic ? synth::classicRouteOctaves (paramTable()[static_cast<size_t> (moduleKey[j])].key) : 0.0f;
+        if (unitClassic && type == kFxTypeReverb && std::lround (reverbType) == 2 && moduleKey[j] == findParamIndex (hashKey ("reverb.pre_high_cut")))
+        {
+            // the High Cut route of an imported Hall moves the damping shelf (classicReverbHallShelf), the pre cut stays
+            const int shelfKey = findParamIndex (hashKey ("reverb.high_shelf_gain"));
+            std::vector<std::pair<double, double>> shelfPoints = points;
+            for (auto& p : shelfPoints)
+                p.second = synth::classicReverbHallShelf (base[static_cast<size_t> (shelfKey)], static_cast<float> (p.second - baseInstance));
+            out.emplace_back (shelfKey, std::move (shelfPoints));
+            for (auto& p : points) p.second = baseInstance;
+        }
         for (auto& p : points)
         {
+            if (classicLevel)
+            {
+                p.second = synth::classicLevelDb (fxInstancePlain (type, static_cast<int> (j), baseInstance), static_cast<float> (p.second - baseInstance));
+                continue;
+            }
+            if (unitClassic && type == kFxTypeReverb && moduleKey[j] == findParamIndex (hashKey ("reverb.pre_low_cut")))
+            {
+                const float hz = fxInstancePlain (type, static_cast<int> (j), baseInstance);
+                p.second = synth::classicReverbLowCut (reverbType, hz, static_cast<float> (p.second - baseInstance));
+                continue;
+            }
+            if (routeOctaves > 0.0f)
+            {
+                const auto& info = paramTable()[static_cast<size_t> (moduleKey[j])];
+                const float hz = fxInstancePlain (type, static_cast<int> (j), baseInstance);
+                p.second = std::clamp (hz * std::exp2 (routeOctaves * static_cast<float> (p.second - baseInstance)), info.min, info.max);
+                continue;
+            }
             if (semitoneCutoff)
             {
                 const auto& info = paramTable()[static_cast<size_t> (cutoffKey)];

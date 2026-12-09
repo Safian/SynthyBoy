@@ -1368,7 +1368,10 @@ void Importer::modSlots()
                 const int amountNode = get (pp, "kParamAmount");
                 const bool sourceFilterLaw = destType == "VoiceFilter" && destId >= 0 && destId < 2
                                              && (destParam == "kParamDrive" || destParam == "kParamLevelOut");
-                if (!sourceFilterLaw && dest.dbLaw && amountNode >= 0)
+                // the Level knob of an FX unit: the route adds to the knob (gain (2 v)^2, v = 0 .. 1), so the module applies the depth in the knob domain (FxModule::levelGainOf) and the
+                // stored amount is the source amount, not the 24 / 12 dB limited one
+                const bool fxLevelKnob = destType.rfind ("FX", 0) == 0 && destParam == "kParamLevelOut";
+                if (!sourceFilterLaw && !fxLevelKnob && dest.dbLaw && amountNode >= 0)
                 {
                     const int diIdx = indexOf (dest.srcKey.empty() ? dest.key : dest.srcKey);
                     if (diIdx >= 0)

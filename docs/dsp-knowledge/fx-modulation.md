@@ -138,6 +138,15 @@ In imported Hall (`reverb.type == 2`, `classicWetGain >= 0`), the native 1-pole 
 
 The import report marks a modulation route (`ModSlotN`) whose destination FX unit is stored disabled (`kParamEnable` 0, nothing modulates the switch) as inactive: its dropped and approximated entries do not count as signal loss. The unit is found by `destModuleTypeString` and `destModuleID` = 100 * rack + position in the rack (`Importer::modSlots`). None of the ten factory cases stores a disabled FX unit.
 
+## Imported FX route laws
+
+A route onto an FX unit parameter is added in the source's own domain, and the imported mode of a unit applies that law (the native rack keeps the pool's normalized law, bit identical).
+- **Level knob** (`FxModule::levelGainOf`, `classicLevelDb`): the source Level is a knob v (0.5 = 0 dB) with the gain `(2 v)^2`, and a route adds its depth to v (+0.25 / +0.5 / -0.25 / -0.5 give +7.05 / +12.04 / -12.04 dB / silence); the importer stores the source amount of an FX `kParamLevelOut` route unscaled, the 24 / 12 dB limit stays for the other dB destinations ([m-501](../measurements/README.md#m-501)).
+- **High 12 FX filter** (`ClassicHigh12`, TPT state variable filter): the second order high pass of the source with the passband gain `1 / (1 + 4 r)` and `Q` from `k = 2 (1 - r^(1/4))` (`r` = Resonance 0 .. 1, `k` floored at 1/100, an unmeasured numerical guard above 95 percent); corner `440 * 2^((136.782 x - 69) / 12)` at the knob position x; passband and Q per Resonance and the corner per knob in [m-499](../measurements/README.md#m-499) and [m-500](../measurements/README.md#m-500). The cutoff route itself was already right (the source position moves over 135 semitones); the lead FX filter stage error came from this filter and the Level law ([m-502](../measurements/README.md#m-502)).
+- **Cutoff-type destinations** (`classicRouteOctaves`): the route moves the stored cutoff by `depth x octaves`: an EQ band 9.966 (the 20 Hz .. 20 kHz range of the knob), the Chorus Filt 8.60 and the Delay band centre 8.85 (the last two fitted within 0.1 octave of a grid of static source captures, no mechanism found) ([m-503](../measurements/README.md#m-503)).
+- **Reverb cuts** (`classicReverbLowCut`, `classicReverbHallShelf`): the Low Cut is the source position x through the importer law (Plate `20 + 24000 x^3`, the others `20 * 600^(x^2)`, up to 12 kHz) plus the depth; on a Hall the High Cut route (FreqB) moves the damping shelf `-6 x^2` dB, not the pre cut ([m-504](../measurements/README.md#m-504)). The High Cut route of the other reverb types is not probed.
+- The stage replay tool (`synthyboy_fx_replay --routes`) applies the same conversions when it turns the traced engine values into scripts.
+
 ## Decisions
 
 - Keep structural choices excluded as fixed FX destinations: power, effect model/type, room/IR selection, rack/order, sync/division, band count, quality and latency switches. Chorus voices and Hyper unison remain excluded because they change discrete voice/lane counts.
