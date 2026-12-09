@@ -1261,7 +1261,7 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
         if (g.referenceControl)
         {
             const int syncType = static_cast<int> (P (ri.syncType) + 0.5f);
-            if (syncType == 1 && g.rlfoValue != nullptr)
+            if (syncType == 1 && g.rlfoValue != nullptr && !(classicLfo && static_cast<int> (P (ri.style) + 0.5f) == 3))
             {
                 rlfoOut[r] = rlfoOutR[r] = g.rlfoValue[r];
                 rlfoOutY[r] = rlfoOutYR[r] = g.rlfoValueY != nullptr ? g.rlfoValueY[r] : -1.0f;
@@ -1271,6 +1271,7 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
                 const int sync = static_cast<int> (P (ri.sync) + 0.5f);
                 const float rate = vc.lfoFactor * lfoRateHz (sync, P (ri.rate), static_cast<int> (P (ri.division) + 0.5f), g.bpm, g.concertA, lastSemis, P (ri.keyTranspose), P (ri.keyTune));
                 const int style = static_cast<int> (P (ri.style) + 0.5f);
+                if (syncType == 1 && classicLfo && style == 3) { rlfo[r].classicClock (kFreeLorenzStart, 0.0f); rlfoR[r].classicClock (kFreeLorenzStart, 0.0f); }
                 rlfoOut[r] = rlfo[r].advance (style, rate * fdtS, classicLfo);
                 rlfoOutY[r] = rlfo[r].yOutput();
                 // stereo: the right lane has random numbers of its own
@@ -1303,7 +1304,7 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
             rs.factorBits = factorBits;
             rs.concertABits = concertABits;
         }
-        if (rs.syncType == 1 && g.rlfoValue != nullptr)
+        if (rs.syncType == 1 && g.rlfoValue != nullptr && !(classicLfo && rs.style == 3))
         {
             rlfoOut[r] = rlfoOutR[r] = g.rlfoValue[r];
             rlfoOutY[r] = rlfoOutYR[r] = g.rlfoValueY != nullptr ? g.rlfoValueY[r] : -1.0f;
@@ -1311,6 +1312,7 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
         else
         {
             const float rate = rs.sync == 4 ? vc.lfoFactor * lfoRateHz (rs.sync, rs.rateKnob, rs.division, g.bpm, g.concertA, lastSemis, rs.keyTranspose, rs.keyTune) : rs.rate;
+            if (rs.syncType == 1 && classicLfo && rs.style == 3) { rlfo[r].classicClock (kFreeLorenzStart, 0.0f); rlfoR[r].classicClock (kFreeLorenzStart, 0.0f); }
             rlfoOut[r] = rlfo[r].advance (rs.style, rate * fdtS, classicLfo);
             rlfoOutY[r] = rlfo[r].yOutput();
             // stereo: the right lane has random numbers of its own

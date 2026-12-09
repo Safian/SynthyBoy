@@ -1075,16 +1075,17 @@ TEST (serum_table_interpolation_flag_expands_few_frame_tables_to_256_positions)
     CHECK_EQ (fade.wavetables.size(), size_t { 1 });
     CHECK_EQ (fade.wavetables[0].numFrames, 256);
     CHECK_EQ (norm (fade, "osc1.smooth_interp"), 1.0f);
-    CHECK_NEAR (frame (fade, 0), 0.2, 1e-3);
-    CHECK_NEAR (frame (fade, 64), 0.3, 1e-3);   // position 0.5: half way from frame 0 (0.2) to frame 1 (0.4)
-    CHECK_NEAR (frame (fade, 128), 0.4, 1e-3);
-    CHECK_NEAR (frame (fade, 192), 0.5, 1e-3);
+    // the file table is scaled to a whole-table peak of 1 (m-523): the frames hold 0.2 / 0.4 / 0.6 of the file, so the peak 0.6 is divided out
+    CHECK_NEAR (frame (fade, 0), 0.2 / 0.6, 1e-3);
+    CHECK_NEAR (frame (fade, 64), 0.3 / 0.6, 1e-3);   // position 0.5: half way from frame 0 (0.2) to frame 1 (0.4)
+    CHECK_NEAR (frame (fade, 128), 0.4 / 0.6, 1e-3);
+    CHECK_NEAR (frame (fade, 192), 0.5 / 0.6, 1e-3);
     const SerumImportResult nearest = import ("21000000");   // digit 2: the nearest frame of the same law, stepped
     CHECK_EQ (nearest.wavetables[0].numFrames, 256);
     CHECK_EQ (norm (nearest, "osc1.smooth_interp"), 0.0f);
-    CHECK_NEAR (frame (nearest, 63), 0.2, 1e-3);
-    CHECK_NEAR (frame (nearest, 65), 0.4, 1e-3);
-    CHECK_NEAR (frame (nearest, 200), 0.6, 1e-3);
+    CHECK_NEAR (frame (nearest, 63), 0.2 / 0.6, 1e-3);
+    CHECK_NEAR (frame (nearest, 65), 0.4 / 0.6, 1e-3);
+    CHECK_NEAR (frame (nearest, 200), 1.0, 1e-3);
 }
 
 TEST (serum_content_tables_samples_multisamples_impulses)

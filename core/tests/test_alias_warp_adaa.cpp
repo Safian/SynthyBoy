@@ -133,8 +133,11 @@ TEST (classic_wavetable_warps_match_measured_reference_points)
     CHECK_EQ (sample (kWarpDistSoftSatClassic, 0.4f, 0.0f), 0.4f);
     CHECK_NEAR (sample (kWarpDistSoftSatClassic, 0.5f, 0.25f), 0.875f, 0.003f);
     CHECK_EQ (sample (kWarpDistSoftSatClassic, 0.3f, 0.5f), 1.0f);
-    CHECK_EQ (sample (kWarpDistSoftClipClassic, 0.3f, 0.0f), std::tanh (0.3f));
-    CHECK_NEAR (sample (kWarpDistSoftClipClassic, 0.1f, 0.5f), std::tanh (0.1375f), 1.0e-6f);
+    // Soft Clip (m-524): one curve F of the input scaled by 1 + 3 amount^3 measured at nine amounts: F (0.5) = 0.5031, F (1) = 0.836, F (1.5) = 1.004, F (3) = 1.220, odd
+    CHECK_NEAR (sample (kWarpDistSoftClipClassic, 0.5f, 0.0f), 0.5031f, 0.006f);
+    CHECK_NEAR (sample (kWarpDistSoftClipClassic, 0.25f, 1.0f), 0.836f, 0.006f);
+    CHECK_NEAR (sample (kWarpDistSoftClipClassic, -0.375f, 1.0f), -1.004f, 0.006f);
+    CHECK_NEAR (sample (kWarpDistSoftClipClassic, 0.75f, 1.0f), 1.220f, 0.006f);
     // Diode 2 (m-512): the reference output over the scaled input u = x (1 + 19 amount) from a sine of amplitude 0.005 .. 1 at amounts 0 and 1: F (0.1) = 0.1078, F (1) = 0.8406,
     // F (-1) = -0.9189, F (2) = 0.6955, F (-2) = -0.9382, the plateau 0.5700 above and -0.6760 below u = 2.6
     CHECK_NEAR (sample (kWarpDistDiode2Classic, 0.005f, 1.0f), 0.1078f, 0.004f);
@@ -155,7 +158,6 @@ TEST (classic_wavetable_warps_match_measured_reference_points)
     // the native Diode 2 keeps its own law
     CHECK_NEAR (sample (kWarpDistDiode1, -0.5f, 0.0f), 0.4f * std::tanh (-0.5f), 1.0e-6f);
     CHECK_NEAR (sample (kWarpDistDiode2, 0.5f, 0.5f), 2.0f / 3.0f, 1.0e-5f);
-    CHECK_NEAR (sample (kWarpDistSoftClipClassic, 0.1f, 1.0f), std::tanh (0.4f), 1.0e-6f);
     for (const int type : { kWarpDistTubeClassic, kWarpDistSineShaperClassic, kWarpDistSoftSatClassic, kWarpDistSoftClipClassic })
     {
         CHECK (warpIsSampleDomain (type));

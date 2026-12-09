@@ -358,3 +358,21 @@ TEST (imported_sample_and_hold_reads_the_measured_stream_of_its_lfo_position)
         CHECK_NEAR (lfo.advance (1, 1.0f, true, &sh), value (833), 1.0e-6f);
     }
 }
+
+TEST (rlfo_classic_lorenz_free_note_starts_its_own_attractor_at_the_head_start)
+{
+    // m-525: a free running Lorenz LFO of the imported mode is read per voice: every note starts the attractor from its start state, 0.1875 system units into the run; the reference
+    // series of the first note (note at 0.1 s, 0.5124 Hz) at 0.20955 s and 0.50955 s after the note: unipolar X and Y 0.9783 / 0.7018 and 0.3506 / 0.4678
+    const float rate = 0.5124f;
+    const float dt = 0.001f;
+    RandomLfo lfo;
+    lfo.seed (17u);
+    lfo.classicClock (kFreeLorenzStart, 0.0f);
+    float t = 0.0f, x = 0.0f;
+    while (t < 0.20955f) { x = lfo.advance (3, rate * dt, true); t += dt; }
+    CHECK_NEAR (0.5f + 0.5f * x, 0.9783f, 0.02f);
+    CHECK_NEAR (0.5f + 0.5f * lfo.yOutput(), 0.7018f, 0.03f);
+    while (t < 0.50955f) { x = lfo.advance (3, rate * dt, true); t += dt; }
+    CHECK_NEAR (0.5f + 0.5f * x, 0.3506f, 0.02f);
+    CHECK_NEAR (0.5f + 0.5f * lfo.yOutput(), 0.4678f, 0.02f);
+}

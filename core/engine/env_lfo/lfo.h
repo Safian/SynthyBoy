@@ -209,6 +209,9 @@ struct ClassicSampleHoldState
 /** The Y output of an imported Lorenz LFO is 0.04 (z - 27.5) of the third coordinate, bipolar (m-522: the unipolar readout is 0.02 z - 0.05). */
 inline constexpr float kLorenzYScale = 0.04f;
 inline constexpr float kLorenzYCentre = 27.5f;
+/** Where a free running Lorenz LFO of the imported mode stands when a voice reads it: every note starts the attractor from its start state and the first reading is this many system time units
+    into the run (m-525; the same distance as the held clock before the first note, m-522). */
+inline constexpr float kFreeLorenzStart = 0.1875f;
 
 /** The random LFO styles of rlfoN.style, one value per control period. */
 class RandomLfo

@@ -33,6 +33,26 @@ inline float classicSoftSatTransfer (float x, float amount) noexcept
     return x < 0.0f ? -out : out;
 }
 
+/** The Soft Clip warp of the source: one static curve F of the scaled input u = x (1 + 3 amount^3) (measured at nine amounts, the curves agree within 0.008), odd, tabulated at steps of 0.02
+    up to u = 3.82 and flat beyond; it passes 0.834 at u = 1 and keeps rising slowly (1.003 at 1.5, 1.22 at 3), so it exceeds 1 (m-524). */
+inline float classicSoftClipTransfer (float x, float amount) noexcept
+{
+    if (!std::isfinite (x) || !std::isfinite (amount))
+        return 0.0f;
+
+    static constexpr int kCount = 192;
+    static constexpr float kStep = 0.02f;
+    static constexpr uint16_t table[kCount] = {
+#include "warp_softclip_transfer.inc"
+    };
+    const float u = std::min (std::fabs (x) * (1.0f + 3.0f * amount * amount * amount), (kCount - 1) * kStep);
+    const float pos = u * (1.0f / kStep);
+    const int i = std::min (static_cast<int> (pos), kCount - 2);
+    const float lo = static_cast<float> (table[i]), hi = static_cast<float> (table[i + 1]);
+    const float out = (lo + (hi - lo) * (pos - static_cast<float> (i))) * (1.0f / 32767.0f);
+    return x < 0.0f ? -out : out;
+}
+
 /** The Diode 2 warp of the source: one static curve F of the scaled input u = x (1 + 19 amount) (the input gain is linear in the amount, measured at six amounts), tabulated at
     steps of 0.02 over +-2.6 and flat beyond (the output is the constant 0.5700 above and -0.6760 below; between 1.4 and 2.3 the curve falls from its peak 0.916 and jumps to the plateau). */
 inline float classicDiode2Transfer (float x, float amount) noexcept
