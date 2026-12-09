@@ -12,6 +12,7 @@
 #include "serum_importer.h"
 #include "sha256.h"
 #include "../engine/fx/classic_reverb_cut.h"
+#include "../engine/fx/fx_distortion_table.h"
 #include "../engine/fx/fx_budget.h"
 #include "synthyboy/filters/filter_types.h"
 #include "synthyboy/params.h"
@@ -832,6 +833,14 @@ void Importer::fxEntry (int rack, int index, int node, const std::string& path)
             {
                 put ("distortion.classic_curve", curve, nullptr);
                 put ("distortion.drive", 0.6 * std::clamp (fileOrDefault ("kParamDrive", 25.0), 0.0, 100.0) - 30.0, nullptr);
+                put ("distortion.classic_wet_trim", 0.0, nullptr);
+            }
+            else if (const int row = distortionTableRowOf (mode.c_str()); row >= 0 && ! tape)
+            {
+                // the table modes: the drive holds the source knob on the 60 dB range (u = (dB + 30) / 60, as the curve modes), the module reads the measured table (fx_distortion_table.h) at the knob
+                // after the route, so a route moves the source knob and not our dB drive (m-580)
+                put ("distortion.drive", 0.6 * std::clamp (fileOrDefault ("kParamDrive", 25.0), 0.0, 100.0) - 30.0, nullptr);
+                put ("distortion.classic_curve", kDistortionTableCurveBase + row, nullptr);
                 put ("distortion.classic_wet_trim", 0.0, nullptr);
             }
             else if (fxDistortionLaw (mode, fileOrDefault ("kParamDrive", 25.0), ourDrive, gain))

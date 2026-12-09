@@ -11,6 +11,7 @@
 #include <cstdio>
 
 #include "../voice/classic_filter_drive.h"
+#include "fx_distortion_table.h"
 #include "fx_effects.h"
 #include "fx_hyper.h"
 #include "fx_module.h"
@@ -348,6 +349,15 @@ public:
         p.classicMix = classicMix >= 0 && b[classicMix] >= 0.5f;
         p.classicWetDb = classicWetTrim >= 0 ? b[classicWetTrim] : 0.0f;
         p.curve = choice (b, curve);
+        if (p.curve >= kDistortionTableCurveBase)
+        {
+            // a table mode of the imported unit: the drive is the source knob on the 60 dB range, after the route; the table gives our drive and the wet gain at that knob
+            double ourDrive = 0.0, gainDb = 0.0;
+            distortionTableLaw (p.curve - kDistortionTableCurveBase, (static_cast<double> (p.driveDb) + 30.0) / 0.6, ourDrive, gainDb);
+            p.driveDb = static_cast<float> (ourDrive);
+            p.classicWetDb = static_cast<float> (gainDb);
+            p.curve = 0;
+        }
         fx.fast = f.lowCost;
         if (f.content != nullptr)
         {
