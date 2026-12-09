@@ -658,7 +658,11 @@ void Importer::fxEntry (int rack, int index, int node, const std::string& path)
                 const bool networkFeedback = type == kFxTypeReverb && rule.conv == Conv::logPercent && std::strcmp (rule.key, "reverb.decay") == 0 && isText (reverbTypeNode)
                                              && (str (reverbTypeNode) == "kSpace" || str (reverbTypeNode) == "kAbyss");
                 const char* targetKey = networkFeedback ? "reverb.feedback" : rule.key;
-                const double ours = put (targetKey, networkFeedback ? num (v) : makeupLaw (rule, num (v)), &cl);
+                // the source Abyss ignores its Feedback knob: its tail follows the Size knob (burst decay of noise at Size 0 .. 100: mean T60 400 .. 1600 Hz 1.0 .. 3.5 s, ours at Feedback 38 + 0.35 Size)
+                const bool abyssFeedback = networkFeedback && str (reverbTypeNode) == "kAbyss";
+                const int sizeNode = find ("kParamSize");
+                const double abyssSize = sizeNode >= 0 && isNumber (sizeNode) ? num (sizeNode) : 35.0;
+                const double ours = put (targetKey, abyssFeedback ? 38.0 + 0.35 * std::clamp (abyssSize, 0.0, 100.0) : networkFeedback ? num (v) : makeupLaw (rule, num (v)), &cl);
                 ItemKind kind = rule.fid == Fid::approx || networkFeedback ? ItemKind::approximated : ItemKind::imported;
                 Reason reason = Reason::exact;
                 std::string detail = networkFeedback ? std::string ("reverb_feedback_of_nitrous_and_basin") : rule.note;
@@ -803,6 +807,8 @@ void Importer::fxEntry (int rack, int index, int node, const std::string& path)
         }
         if (seconds > 0.0)
             put ("reverb.decay", seconds * 1000.0, nullptr);
+        if (typeName == "kAbyss" && find ("kParamFeedback") < 0)
+            put ("reverb.feedback", 38.0 + 0.35 * std::clamp (position ("kParamSize", 35.0), 0.0, 100.0), nullptr);
     }
     // A509: the wet signal of a Serum module has another level than ours (measured, tools/ref-compare: a C3 saw at 100 % wet, Serum minus ours); the dry signal
     // stays at unity: the mix and the level of our module are remapped so that dry * (1 - w) + wet * w * r comes out of it (L = (1 - w) + w r, mix = w r / L, level + 20 log10 L). The distortion
@@ -827,9 +833,9 @@ void Importer::fxEntry (int rack, int index, int node, const std::string& path)
             const int mn = find ("kParamMode");
             const std::string mode = mn >= 0 && isText (mn) ? str (mn) : std::string ("kTube");
             double ourDrive = 0.0, gain = 0.0;
-            // Overdrive, Soft Saturation and Stomp Box: the measured limiter and saturator (fx_classic_curve.h), the drive fraction on the 60 dB range of distortion.drive (u = (dB + 30) / 60) and the absolute level of the source's
+            // Overdrive, Soft Saturation, Stomp Box and Hard Clip: the measured limiter and saturator (fx_classic_curve.h), the drive fraction on the 60 dB range of distortion.drive (u = (dB + 30) / 60) and the absolute level of the source's
             // Wet 100 signal (no wet trim of the old nearest-mode table)
-            if (const int curve = mode == "kOverdrive" ? 1 : mode == "kSoftSat" ? 2 : mode == "kStompBox" ? 3 : 0; curve > 0)
+            if (const int curve = mode == "kOverdrive" ? 1 : mode == "kSoftSat" ? 2 : mode == "kStompBox" ? 3 : mode == "kHardClip" ? 4 : 0; curve > 0)
             {
                 put ("distortion.classic_curve", curve, nullptr);
                 put ("distortion.drive", 0.6 * std::clamp (fileOrDefault ("kParamDrive", 25.0), 0.0, 100.0) - 30.0, nullptr);

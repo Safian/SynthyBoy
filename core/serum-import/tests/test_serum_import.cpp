@@ -901,7 +901,7 @@ TEST (serum_delay_offsets_and_reverb_feedback_have_keys)
         }
         else
         {
-            CHECK_NEAR (fb, 70.0, 1e-3);          // Nitrous / Basin: the percent
+            CHECK_NEAR (fb, std::string (kind) == "kAbyss" ? 38.0 + 0.35 * 35.0 : 70.0, 1e-3);   // Nitrous: the percent; Basin ignores it and follows Size (default 35, m-585)
             CHECK_NEAR (dc, 1500.0, 1.0);         // the decay time stays its default
         }
     }
@@ -1072,10 +1072,10 @@ TEST (serum_wet_dry_law_and_wet_gain_of_the_modules)
     CHECK_NEAR (la, 20.0 * std::log10 (1.25), 0.2);
     CHECK (serumimport::fxMixRemap (kFxTypeDistortion, 0.5, 6.0, b, lb));   // a wet signal 6 dB stronger than ours needs more mix
     CHECK (b > a);
-    // the laws of the distortion modes: the Serum drive is mapped to ours with a level (kTube at drive 0 is 4.8 dB under ours at its minimum)
+    // the laws of the distortion modes: the Serum drive is mapped to ours with a level (kTube at drive 0 is 3.9 dB under ours at its minimum, on noise, m-583)
     double drive = 0.0, gain = 0.0;
     CHECK (serumimport::fxDistortionLaw ("kTube", 0.0, drive, gain));
-    CHECK_NEAR (gain, -4.8, 0.05);
+    CHECK_NEAR (gain, -3.9, 0.05);
     CHECK (! serumimport::fxDistortionLaw ("kNoSuchMode", 10.0, drive, gain));
     CHECK_NEAR (serumimport::hyperWetGainDb (4.0), 9.2, 1e-9);        // four unison voices: the wet signal is sqrt (4) = 6 dB over the dry one in Serum, ours is normalised
     // The captured two-tap chorus processes the source mix law directly (m-270).
