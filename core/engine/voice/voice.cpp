@@ -978,7 +978,6 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
     bool glideStarted = false;
     if (glideTime < 0.0f)
     {
-        glideStarted = true;
         float t = P (mi.portTime) * 0.001f; // the modulated time (the first period of a note reads it once more after its matrix, below)
         if (g.base[mi.portScaled] >= 0.5f)
             t *= std::min(std::fabs (glideOffset) / 12.0f, 4.0f);
@@ -988,7 +987,10 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
         if (!(t > 0.0f))
             glideOffset = 0.0f;
         else
+        {
             glideStart = glideOffset;
+            glideStarted = glideOffset != 0.0f;
+        }
     }
     if (glideOffset != 0.0f && glideTime > 0.0f)
     {

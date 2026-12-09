@@ -2120,6 +2120,42 @@ TEST (imported_portamento_time_modulation_sums_in_the_fifth_root_knob_domain)
         for (size_t i = 5200; i < 40000; i += 13)
             CHECK_NEAR (modulated.l[i], plain.l[i], 1.0e-3f);
     }
+    // a note without a glide after a glided one (the voice keeps the start of its last glide) plays steady: the scaled portamento of a note over an interval of 0 is no glide at all
+    auto third = [&] (bool withHistory)
+    {
+        auto e = make();
+        set (*e, "osc1.destination", 0.0f);
+        set (*e, "osc1.random_phase", 0.0f);
+        set (*e, "matrix.classic_transfer", 1.0f);
+        set (*e, "master.polyphony", 1.0f);
+        set (*e, "master.portamento.scaled", 1.0f);
+        set (*e, "master.portamento.time", 200.0f);
+        set (*e, "env1.release", 1.0f);
+        const size_t total = 48000;
+        std::vector<float> l (total, 0.0f), r (total, 0.0f);
+        for (size_t pos = 0; pos < total; pos += 256)
+        {
+            Event ev[3];
+            int ne = 0;
+            if (withHistory && pos == 0)
+                ev[ne++] = sbtest::noteOn (0, 48, 1.0f);
+            if (withHistory && pos == 4864)
+                ev[ne++] = sbtest::noteOn (0, 60, 1.0f);
+            if (withHistory && pos == 14336)
+            {
+                ev[ne++] = sbtest::noteOff (0, 60);
+                ev[ne++] = sbtest::noteOff (0, 48);
+            }
+            if (pos == 28672)
+                ev[ne++] = sbtest::noteOn (0, 55, 1.0f);
+            e->process (ev, ne, l.data() + pos, r.data() + pos, 256);
+        }
+        return l;
+    };
+    const auto withHistory = third (true), alone = third (false);
+    CHECK (rmsOf (alone, 30000, 40000) > 0.001);
+    for (size_t i = 30000; i < 40000; i += 7)
+        CHECK_NEAR (withHistory[i], alone[i], 1.0e-3f);
     // a negative slot ends the glide at once: the time 0 of the knob is an instant jump
     const auto instant = render (700.0f, -70.0f);
     const auto jump = render (0.0f, 0.0f);

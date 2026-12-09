@@ -77,10 +77,14 @@ def make_preset(base: Path, dst: Path, dest: tuple, amount: float, a) -> None:
     pp["kParamAmount"] = float(amount)
     pp["kParamBipolar"] = float(a.bipolar)
     pp["kParamBypass"] = 0.0
-    lfo = ensure_plain(data["LFO0"])
-    lfo.update({"kParamMode": "Trig", "kParamRate": float(a.lfo_rate), "kParamBeatSync": 0.0, "kParamSmooth": 0.0})
+    if a.lfo_from:
+        import copy
+        src_path, _, module = a.lfo_from.rpartition(":")
+        data["LFO0"] = copy.deepcopy(load_preset(Path(src_path))[2][module])
+    else:
+        ensure_plain(data["LFO0"]).update({"kParamMode": "Trig", "kParamRate": float(a.lfo_rate), "kParamBeatSync": 0.0, "kParamSmooth": 0.0})
     cd = data["LFO0"]["curveData"]
-    if a.shape == "tri":
+    if a.shape == "tri" and not a.lfo_from:
         cd.update({"numPoints": 2, "xVals": [0.0, 0.5, 1.0], "yVals": [0.0, 1.0, 0.0], "curveVals": [0.5, 0.5, 0.5], "loopbackPointNum": 481})
     for item in a.set:
         path, _, value = item.partition("=")
@@ -105,7 +109,7 @@ def pitch_frames(y: np.ndarray, sr: int, hop: int) -> np.ndarray:
     return np.array(freqs)
 
 
-def swing(wav: Path, kind: str, start_ms: float, t0: float, t1: float, glide_start: float = 0.7) -> float:
+def swing(wav: Path, kind: str, start_ms: float, t0: float, t1: float, glide_start: float = 0.7, win_ms: float = 20.0) -> float:
     f0 = _load("f0track", "serum-f0-track.py")
     y, sr = f0.load(wav)
     y = y[int(start_ms * sr / 1000):]
@@ -121,7 +125,7 @@ def swing(wav: Path, kind: str, start_ms: float, t0: float, t1: float, glide_sta
         t = t0 + (np.arange(len(f)) * hop + 2048) / sr
         before = np.median(f[t < glide_start - 0.02])
         return float(np.log2(f[int(np.argmin(np.abs(t - (glide_start + 0.5))))] / before))
-    win = int(0.02 * sr)
+    win = int(win_ms * 0.001 * sr)
     n = len(y) // win
     rms = np.sqrt((y[:n * win].reshape(n, win) ** 2).mean(axis=1)) + 1e-9
     return float(20 * np.log10(rms.max() / rms.min()))
@@ -138,7 +142,7 @@ def sweep(a) -> int:
     amounts = [float(v) for v in a.amounts.split(",")]
     cases = []
     for amt in amounts:
-        name = f"a{amt:g}"
+        name = "a" + f"{amt:g}".replace(".", "p").replace("-", "m")
         make_preset(a.base, out / "presets" / f"{name}.SerumPreset", dest, amt, a)
         cases.append({"id": name, "preset": f"presets/{name}.SerumPreset", "notes": a.notes, "duration": a.duration, "phase": "stochastic", "cohort": "calibration"})
     mpath = out / "manifest.json"
@@ -154,8 +158,8 @@ def sweep(a) -> int:
     print(f"{'amount':>8s} {'reference':>10s} {'native':>10s} {'ratio':>8s}  ({unit})")
     for amt, c in zip(amounts, cases):
         d = rdir / c["id"]
-        r = swing(d / "reference.wav", a.measure, 100.0, a.t0, a.t1, a.glide_start)
-        n = swing(d / "native.wav", a.measure, 100.0, a.t0, a.t1, a.glide_start)
+        r = swing(d / "reference.wav", a.measure, 100.0, a.t0, a.t1, a.glide_start, a.win_ms)
+        n = swing(d / "native.wav", a.measure, 100.0, a.t0, a.t1, a.glide_start, a.win_ms)
         print(f"{amt:8g} {r:10.4f} {n:10.4f} {n / r if r else float('nan'):8.3f}")
     for c in cases:  # the per-case import copy is not needed after the renders
         shutil.rmtree(rdir / c["id"] / "content", ignore_errors=True)
@@ -183,6 +187,8 @@ def main() -> int:
     s.add_argument("--duration", type=float, default=2.0)
     s.add_argument("--bipolar", type=int, default=1)
     s.add_argument("--tier", default="high", choices=["high", "low"])
+    s.add_argument("--lfo-from", help="FILE:MODULE, copy this LFO module (shape, mode, rate) of a preset into LFO 1 of the probe instead of the built-in one")
+    s.add_argument("--win-ms", type=float, default=20.0, help="RMS window for --measure level")
     s.add_argument("--reuse", action="store_true", help="only analyse the renders of an earlier call")
     s.add_argument("--t0", type=float, default=0.15)
     s.add_argument("--glide-start", type=float, default=0.7, help="start (s) of the second note for --measure glide")
