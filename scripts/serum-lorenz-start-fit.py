@@ -4,7 +4,7 @@
 """Fits the start of a Lorenz LFO (X and Y output series of the same run) to the Lorenz system: time scale, start delay and the affine maps of both outputs.
 
 Usage: scripts/serum-lorenz-start-fit.py X_SERIES.txt Y_SERIES.txt|- [--t-max 1.5] [--tau-min 0.2] [--tau-max 6] [--tau-step 0.005] [--t0-min -0.1] [--t0-max 0.3] [--t0-step 0.005]
-                                       [--start X,Y,Z] [--system lorenz|rossler] [--x-coord 0] [--y-coord 2] [--burn 0] [--t-min 0] [--fit-start --x-law 0.5,0.025 --y-law -0.0465,0.02] [--top 3] [--ignore-below 0.02]
+                                       [--start X,Y,Z] [--system lorenz|rossler] [--rossler 0.2,0.2,5.7] [--x-coord 0] [--y-coord 2] [--burn 0] [--t-min 0] [--fit-start --x-law 0.5,0.025 --y-law -0.0465,0.02] [--top 3] [--ignore-below 0.02]
   The series (scripts/serum-lfo-level-probe.py: `time value`, value in macro units) are the X and Y output of one free or retriggered LFO. The system dx = 10 (y - x),
   dy = x (28 - z) - y, dz = x y - 8/3 z is integrated once (RK4, 0.002 units) from --start; for every time scale tau (units per second) and start delay t0 (seconds after the
   start of the series time axis) X = ax + bx x(tau (t - t0)) and Y = ay + by z(tau (t - t0)) are fitted by least squares over t <= --t-max (Y samples below --ignore-below
@@ -16,9 +16,12 @@ from pathlib import Path
 import numpy as np
 
 
+ROSSLER = (0.2, 0.2, 5.7)   # a, b, c of the Rossler system (--rossler)
+
+
 def trajectory(start, units: float, h: float = 0.002, system: str = "lorenz", burn: float = 0.0) -> np.ndarray:
     if system == "rossler":
-        f = lambda v: np.array([-v[1] - v[2], v[0] + 0.2 * v[1], 0.2 + v[2] * (v[0] - 5.7)])
+        f = lambda v: np.array([-v[1] - v[2], v[0] + ROSSLER[0] * v[1], ROSSLER[1] + v[2] * (v[0] - ROSSLER[2])])
     else:
         f = lambda v: np.array([10 * (v[1] - v[0]), v[0] * (28 - v[2]) - v[1], v[0] * v[1] - 8.0 / 3.0 * v[2]])
     v = np.array(start, float)
@@ -60,6 +63,7 @@ def main() -> int:
     ap.add_argument("--fit-start", action="store_true", help="fit the start state itself (Nelder-Mead) at the fixed tau (--tau-min) and start time (--t0-min) with the affine maps --x-law / --y-law fixed")
     ap.add_argument("--x-law", default="0.5,0.025", help="offset,scale of the X output: value = offset + scale x")
     ap.add_argument("--y-law", default="-0.0465,0.02", help="offset,scale of the Y output")
+    ap.add_argument("--rossler", default="0.2,0.2,5.7", help="a,b,c of the Rossler system dx = -y - z, dy = x + a y, dz = b + z (x - c)")
     ap.add_argument("--top", type=int, default=3)
     ap.add_argument("--ignore-below", type=float, default=0.02)
     a = ap.parse_args()
@@ -70,6 +74,8 @@ def main() -> int:
     good = oy > a.ignore_below
     if str(a.y_series) == "-":
         good = np.zeros_like(good)
+    global ROSSLER
+    ROSSLER = tuple(float(v) for v in a.rossler.split(","))
     start = [float(v) for v in (a.start or ("1,1,1" if a.system == "rossler" else "2.4,4.75,0.95")).split(",")]
     if a.fit_start:
         from scipy.optimize import minimize

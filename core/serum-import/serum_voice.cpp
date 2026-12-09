@@ -1553,11 +1553,10 @@ void Importer::lfo (int i)
             const int style = type == "RandomSH" ? 1 : type == "Lorenz" ? 3 : 4;
             setKey ("style", style);
             setKey ("source_lfo", i); // the sample and hold values of the source instrument depend on the position of the LFO (m-452)
-            // the Lorenz system (m-409, m-522) and the sample and hold step grid (m-455, m-456) are modelled; the Rossler system keeps its approximation
-            const bool modelled = type != "Rossler";
-            entry (modelled ? ItemKind::imported : ItemKind::approximated, modelled ? Reason::exact : Reason::enumRemapped, area, base + "kParamType", type, prefix + ".style",
+            // the Lorenz system (m-409, m-522), the Rossler system (m-552) and the sample and hold step grid (m-455, m-456) are modelled
+            entry (ItemKind::imported, Reason::exact, area, base + "kParamType", type, prefix + ".style",
                    type == "RandomSH" ? "Sample and hold" : type == "Lorenz" ? "Lorenz attractor" : "Rossler attractor",
-                   modelled ? (type == "Lorenz" ? "lorenz_lfo_slot" : "sample_and_hold_lfo_slot") : "random_lfo_slot_allocated");
+                   type == "Lorenz" ? "lorenz_lfo_slot" : type == "Rossler" ? "rossler_lfo_slot" : "sample_and_hold_lfo_slot");
             consume (field ("kParamType"));
         }
         else if (field ("kParamType") >= 0)

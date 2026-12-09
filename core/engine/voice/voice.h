@@ -51,6 +51,7 @@ struct TickGlobals
     int startLfos = -1;                   // set while a note on starts a voice: the number of routed LFOs of the matrix (the context of the start draw rows, classicwt::voiceDraw)
     const float* rlfoValue = nullptr;     // [4] global random LFO values -1 .. 1
     const float* rlfoValueY = nullptr;    // [4] the Y outputs of the global random LFOs -1 .. 1
+    const float* rlfoUnits = nullptr;     // [4] the system units the global imported attractor clocks have run (a note starts a free attractor LFO that far into the run, at most the measured cap)
     int activeVoices = 0;
     bool noSmoothing = false;             // quality.no_smoothing (classic wavetable synth Disable Smoothing): the per period ramps are skipped, values jump at the start of the period
     bool tuningNoteOnOnly = false;        // master.tuning.mts_note_on_only with an MTS-ESP master connected: a sounding note keeps the tuning it started with

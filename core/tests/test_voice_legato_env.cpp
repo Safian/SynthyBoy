@@ -274,6 +274,61 @@ TEST (rlfo_classic_lorenz_x_and_y_follow_the_measured_retriggered_series)
     }
 }
 
+TEST (rlfo_classic_rossler_x_and_y_follow_the_measured_retriggered_series)
+{
+    // m-552: the reference series of a retriggered Rossler LFO at 0.5124 Hz (unipolar source value 0.5 + 0.5 output, seconds after the note on): the system (a, b, c) = (0.15, 0.2, 10)
+    // from the state (0, 1, 1.05) at 5.82 units per cycle, X = 0.4492 + 0.02896 x, Y = 0.5193 + 0.02896 y (tolerance 0.01)
+    struct Point { float t, x, y; };
+    static const Point points[] = { { 3.01f, 0.42779f, 0.46665f }, { 6.01f, 0.53511f, 0.58289f }, { 12.01f, 0.84158f, 0.35935f }, { 18.01f, 0.85116f, 0.18468f } };
+    const float rate = 0.5124f;
+    const float dt = 0.001f;
+    RandomLfo lfo;
+    lfo.seed (3u);
+    float t = 0.0f;
+    for (const Point& p : points)
+    {
+        float x = 0.0f;
+        while (t < p.t)
+        {
+            x = lfo.advance (4, rate * dt, true);
+            t += dt;
+        }
+        CHECK_NEAR (0.5f + 0.5f * x, p.x, 0.01f);
+        CHECK_NEAR (0.5f + 0.5f * lfo.yOutput(), p.y, 0.01f);
+    }
+    // the native (not imported) Rossler keeps its own law and has no Y
+    RandomLfo native;
+    native.seed (3u);
+    (void) native.advance (4, 0.01f, false);
+    CHECK_EQ (native.yOutput(), -1.0f);
+}
+
+TEST (rlfo_classic_rossler_free_clock_runs_ahead_and_stops_before_the_first_note)
+{
+    // m-552: a free running Rossler LFO has run 0.08 s of its clock when the render starts and never further than 0.582 system units from its start state before the first note; the
+    // reference series with the first note at 0.1 s (0.5124 Hz): unipolar X and Y at 0.31, 0.61, 1.31, 3.11, 6.11 and 12.11 s of the render
+    struct Point { float t, x, y; };
+    static const Point points[] = { { 0.31f, 0.41794f, 0.52998f }, { 0.61f, 0.42060f, 0.50159f }, { 1.31f, 0.48606f, 0.49865f }, { 3.11f, 0.46028f, 0.45789f },
+                                    { 6.11f, 0.48577f, 0.62736f }, { 12.11f, 0.84185f, 0.59041f } };
+    const float rate = 0.5124f;
+    const float dt = 0.001f;
+    RandomLfo lfo;
+    lfo.seed (3u);
+    float t = 0.0f;
+    for (const Point& p : points)
+    {
+        float x = 0.0f;
+        while (t < p.t)
+        {
+            lfo.classicClock (freeAttractorHead (4, rate), t < 0.1f ? freeAttractorStart (4) : 0.0f);
+            x = lfo.advance (4, rate * dt, true);
+            t += dt;
+        }
+        CHECK_NEAR (0.5f + 0.5f * x, p.x, 0.015f);
+        CHECK_NEAR (0.5f + 0.5f * lfo.yOutput(), p.y, 0.015f);
+    }
+}
+
 TEST (rlfo_classic_lorenz_free_clock_runs_ahead_and_stops_before_the_first_note)
 {
     // m-522: a free running Lorenz LFO has run 0.08 s of its clock when the render starts and never further than 0.1875 system units from its start state before the first note;
