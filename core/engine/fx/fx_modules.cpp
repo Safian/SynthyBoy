@@ -627,7 +627,7 @@ private:
         static constexpr float kStartGrowth = 0.02663f; // y0
         static constexpr float kPhasePerE = 20.0f;      // carrier radians per e-fold of y
         static constexpr float kPhase0 = 0.82f;         // the carrier sine starts at this phase
-        static constexpr float kIdleLevel = 3.05e-5f;   // the same rest level and hold as the imported chorus sweep
+        static constexpr float kIdleLevel = 3.05e-5f;   // the rest level and hold of the carrier (m-445)
         static constexpr float kIdleHoldSec = 0.032f;
         static constexpr float kDriveLinearDbPerPercent = 0.345f; // the carrier gain in dB against the drive in percent: 0.345 d - 0.00145 d^2 (m-445)
         static constexpr float kDriveQuadDb = 0.00145f;
