@@ -3227,6 +3227,51 @@ TEST (fx_imported_delay_ping_pong_and_stereo_feedback)
     }
 }
 
+// Classic Ping-Pong loop gain with unequal times: a click through the source Ping-Pong with Offset L 1.0039 and Offset R 0.96875 (120 BPM) steps by -14.81 / -4.92 dB per loop at Feedback 20 / 60,
+// with the times swapped or equal by -14.30 / -4.76 dB: the loop carries F^(tL / tR) when the left time is the longer one, as the Normal mode does for its longer lane.
+TEST (fx_imported_delay_ping_pong_scales_the_feedback_of_a_longer_left_time)
+{
+    const int n = static_cast<int> (kSr * 6.0);
+    auto loopRatio = [&] (float tL, float tR, float feedback)
+    {
+        synth::Delay d;
+        d.prepare (kSr);
+        synth::Delay::Params p;
+        p.classicMix = true;
+        p.style = 2;
+        p.mix = 1.0f;
+        p.feedback = feedback;
+        p.timeL = tL;
+        p.timeR = tR;
+        p.cutoff = 685.67f;
+        p.spread = 0.50f;
+        d.set (p);
+        std::vector<float> l (static_cast<size_t> (n), 0.0f), r (static_cast<size_t> (n), 0.0f);
+        const int len = static_cast<int> (kSr * 0.05);
+        for (int i = 0; i < len; ++i)
+            l[static_cast<size_t> (i)] = r[static_cast<size_t> (i)] = 0.5f * std::sin (2.0f * 3.14159265f * 440.0f * static_cast<float> (i) / static_cast<float> (kSr));
+        for (int pos = 0; pos < n; pos += 128)
+            d.process (l.data() + pos, r.data() + pos, std::min (128, n - pos));
+        auto rms = [&] (int k)
+        {
+            const int start = static_cast<int> (kSr * (tL + static_cast<float> (k) * (tL + tR)));
+            double s = 0.0;
+            for (int i = 0; i < len; ++i)
+                s += static_cast<double> (l[static_cast<size_t> (start + i)]) * static_cast<double> (l[static_cast<size_t> (start + i)]);
+            return std::sqrt (s / len);
+        };
+        return rms (2) / rms (1);
+    };
+    for (const float fb : { 0.2f, 0.6f })
+    {
+        const double equal = loopRatio (0.5f, 0.5f, fb);
+        const double longerLeft = loopRatio (0.50195f, 0.484375f, fb);
+        const double longerRight = loopRatio (0.484375f, 0.50195f, fb);
+        CHECK_NEAR (longerLeft / equal, std::pow (static_cast<double> (fb), 0.50195 / 0.484375 - 1.0), 0.004);
+        CHECK_NEAR (longerRight / equal, 1.0, 0.004);
+    }
+}
+
 // The first echo of an imported delay against the settled source band (Freq knob 696.75 Hz, wet 100 %, no feedback, after the 0.1 s load settling transient): level of a sine at the given frequency over its input.
 TEST (fx_imported_delay_first_echo_follows_the_measured_band)
 {

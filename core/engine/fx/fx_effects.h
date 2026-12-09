@@ -197,8 +197,9 @@ public:
         }
         const float echoGain = p.classicMix ? kImportedEchoGain : 1.0f;
         const float fb = std::clamp (p.feedback, -1.0f, 1.0f);
-        // Classic Normal mode scales the longer lane's feedback to match the shorter lane's decay rate per second.
-        const float fbExpL = (p.classicMix && p.style == 1 && tL > tR && tR > 0.0f) ? (tL / tR) : 1.0f;
+        // Classic Normal mode scales the longer lane's feedback to match the shorter lane's decay rate per second; classic Ping-Pong does the same for its loop when the left time is the longer one (source: the echo
+        // step of a click at Feedback 20 / 60 is -14.81 / -4.92 dB per loop with the left time 1.0039 and the right 0.96875, and -14.30 / -4.76 dB with the times swapped or equal, which is the Normal law F^(tL / tR)).
+        const float fbExpL = (p.classicMix && (p.style == 1 || p.style == 2) && tL > tR && tR > 0.0f) ? (tL / tR) : 1.0f;
         const float fbExpR = (p.classicMix && p.style == 1 && tR > tL && tL > 0.0f) ? (tR / tL) : 1.0f;
         const auto scaleFb = [] (float f, float exp) noexcept {
             if (exp == 1.0f) return f;
@@ -262,7 +263,7 @@ public:
                 case 2: // ping pong: classic mode mono-sums input (0.5*(L+R)) -> L -> R with feedback on R->L only
                     if (p.classicMix)
                     {
-                        wl = loopLimit (0.5f * (gl + gr) + fbNow * rd[1]);
+                        wl = loopLimit (0.5f * (gl + gr) + (rampFb ? scaleFb (fbNow, fbExpL) : fbLStatic) * rd[1]);
                         line[0].push (band[0].process (wl));
                         line[1].push (loopLimit (rd[0]));
                     }
