@@ -1362,6 +1362,25 @@ LatencyResult latencyOf (const KV& cfg, const std::vector<std::pair<int, int>>& 
 }
 } // namespace
 
+TEST (fx_module_with_a_measured_curve_clips_at_the_level_of_the_source_rack_input)
+{
+    // the Stomp Box curve clips at 0.96 in the level of the source's rack input; the module sees kClassicCurveRackDb less, so the clipped peak of the rack is about 0.96 / 1.409
+    auto x = make();
+    sawPatch (*x);
+    set (*x, "distortion.on", 1);
+    set (*x, "distortion.classic_curve", 3);
+    set (*x, "distortion.drive", 30);
+    set (*x, "distortion.mix", 100);
+    const std::vector<Event> ev = { sbtest::noteOn (0, 60) };
+    const auto r = sbtest::render (*x, ev, static_cast<int> (0.5 * kSr), 256);
+    float peak = 0.0f;
+    for (size_t i = static_cast<size_t> (0.3 * kSr); i < r.left.size(); ++i)
+        peak = std::max (peak, std::fabs (r.left[i]));
+    if (verbose())
+        std::printf ("    clipped peak %.4f\n", peak);
+    CHECK (peak > 0.6f && peak < 0.85f);   // measured 0.7675 (the filter after the curve overshoots); 0.96 is the clip level of the curve itself
+}
+
 TEST (fx_latency_sums_and_compensation_across_the_buses)
 {
     const auto plain = latencyOf ({});

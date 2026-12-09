@@ -17,6 +17,10 @@ namespace synth
 inline constexpr int kClassicCurveCount = 4;           // curve 0 is "none"; 1 Overdrive, 2 Soft Saturation, 3 Stomp Box
 inline constexpr int kClassicCurveNodes = 5;
 inline constexpr float kClassicLimiterReleaseDb = 26.0f;
+// The curves are measured in the level at the input of the source rack. The imported chain renders 2.98 dB (the master trim of the importer, serum_map.cpp) quieter before the rack and adds it back
+// after it, so a module with a curve raises its input by it and lowers its output again.
+inline constexpr float kClassicCurveRackDb = 2.98f;
+inline const float kClassicCurveRackGain = std::pow (10.0f, kClassicCurveRackDb / 20.0f);
 
 struct ClassicCurveNode { float S, L, N, T; };
 struct ClassicCurveLaw { float S = 1.0f, L = 1.0f, N = 2.0f, invN = 0.5f, T = 1.0e6f; };

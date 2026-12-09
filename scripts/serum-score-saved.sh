@@ -21,4 +21,4 @@ done
 : "${SERUM_ROOT:?set SERUM_ROOT}"
 python3 scripts/serum-parity.py "$manifest" --preset-root "$SERUM_ROOT/Presets/Factory" --serum-root "$SERUM_ROOT" \
     --native build-dev/tools/preset-render/synthyboy_ref_render --importer build-dev/tools/serum-import/synthyboy_serum_import \
-    --tier "$tier" --cohort calibration --out "$out" 2>&1 | grep -E "$pat|preset parity" || true
+    --tier "$tier" --cohort "${COHORT:-calibration}" --out "$out" 2>&1 | grep -E "$pat|preset parity" || true
