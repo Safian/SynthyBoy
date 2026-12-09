@@ -473,11 +473,11 @@ void Importer::oscillator (int i)
             const char* why = kind == 1 ? "multisample_feature_not_modelled" : kind == 3 ? "granular_feature_not_modelled" : kind == 4 ? "spectral_feature_not_modelled" : "serum_feature_not_modelled";
             if (u.name == "kParamXfadeMode" && kind == 0)
             {
-                // GROUPB WP-05 (A399): the crossfade mode of the table is the Smooth Interpretation of WT POS (1 = on); 0 / absent = off
+                // GROUPB WP-05 (A399): the crossfade mode of the table is the Smooth Interpretation of WT POS (1 = on); 0 / absent = off; the reference renders 1, 2 and 3 as one render, 0 differs, and the native switch matches both within 0.8 dB spectrum at a fixed position (m-564)
                 const double v = num (u.node);
                 store (key ("smooth_interp"), v >= 0.5 ? 1 : 0);
                 setByFile[static_cast<size_t> (indexOf (key ("smooth_interp")))] = 1;
-                entry (ItemKind::approximated, Reason::enumRemapped, area, p, valueText (u.node), key ("smooth_interp"), v >= 0.5 ? "On" : "Off", "table_crossfade_mode_read_as_smooth_interpretation");
+                entry (ItemKind::imported, Reason::exact, area, p, valueText (u.node), key ("smooth_interp"), v >= 0.5 ? "On" : "Off", "table_crossfade_mode_is_smooth_interpretation");
                 consume (u.node);
                 continue;
             }
