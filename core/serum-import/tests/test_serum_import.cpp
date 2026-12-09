@@ -2069,11 +2069,11 @@ TEST (serum_granular_oscillator_has_a_type_and_keys)
         return map ({ { "plainParams", map (withText (numbers, texts)) } });
     };
     Preset p;
-    // OSC A: Free density in Hz, no length mode (percent of the period), hann default, randomisations, the dot placed by hand
+    // OSC A: Free density in Hz (stored), no length mode (Free, seconds), hann default, randomisations, the dot placed by hand
     p.set ("Oscillator0", map ({ { "plainParams", map (withText ({ { "kParamManualPositionMode", 1 }, { "kParamPosition", 35 } }, { { "kParamType", "kOsc_Granular" } })) },
                                  { "GranularOsc0", granularBlock ({ { "kParamDensity", 42.5 }, { "kParamGrainLength", 2.0 }, { "kParamWindowParam", 30 }, { "kParamWindowSkew", -20 }, { "kParamRandomOffset", 12 },
                                                                    { "kParamRandomPitch", 0.5 }, { "kParamRandomGain", 40 }, { "kParamRandomWarp2", 10 } },
-                                                                 { { "kParamWindowShape", "kWindowTukey" }, { "kParamUnisonTrigPattern", "kExponential" }, { "kParamYAxisAssignment", "kYAxisOscVolume" } }) } }));
+                                                                 { { "kParamDensityMode", "kDensityFree" }, { "kParamWindowShape", "kWindowTukey" }, { "kParamUnisonTrigPattern", "kExponential" }, { "kParamYAxisAssignment", "kYAxisOscVolume" } }) } }));
     // OSC B: BPM density (2 beats) and BPM length (0.25 beats); OSC C: Grains density
     p.set ("Oscillator1", map ({ { "plainParams", map (withText ({}, { { "kParamType", "kOsc_Granular" } })) },
                                  { "GranularOsc1", granularBlock ({ { "kParamDensity", 2.0 }, { "kParamGrainLength", 0.25 } }, { { "kParamDensityMode", "kDensityBPM" }, { "kParamLengthMode", "kLengthBPM" } }) } }));
@@ -2086,8 +2086,8 @@ TEST (serum_granular_oscillator_has_a_type_and_keys)
         CHECK_EQ (value (r, ("osc" + std::to_string (n) + ".type").c_str()), 2.0f);
     CHECK_EQ (value (r, "osc1.gran.density_mode"), 0.0f);
     CHECK_NEAR (value (r, "osc1.gran.density"), 42.5, 1.0e-3);
-    CHECK_EQ (value (r, "osc1.gran.length_mode"), 2.0f);          // no mode in the file: percent of the density period (A413)
-    CHECK_NEAR (value (r, "osc1.gran.length_percent"), 200.0, 1.0e-3);
+    CHECK_EQ (value (r, "osc1.gran.length_mode"), 0.0f);          // no mode in the file: Free, seconds (m-569)
+    CHECK_NEAR (value (r, "osc1.gran.length"), 2000.0, 1.0e-3);
     CHECK_NEAR (value (r, "osc1.gran.window_amount"), 30.0, 1.0e-3);
     CHECK_NEAR (value (r, "osc1.gran.window_skew"), -20.0, 1.0e-3);
     CHECK_EQ (value (r, "osc1.gran.window_shape"), 5.0f);          // Tukey
@@ -2105,9 +2105,18 @@ TEST (serum_granular_oscillator_has_a_type_and_keys)
     CHECK_EQ (value (r, "osc2.gran.length_sync"), 9.0f);           // kLengthBPM stores seconds at 120 BPM (0.25 = 0.5 beats = 1/8 note: entry 9)
     CHECK_EQ (value (r, "osc3.gran.density_mode"), 2.0f);
     CHECK_EQ (value (r, "osc3.gran.density_grains"), 6.0f);
-    CHECK_NEAR (value (r, "osc3.gran.length_percent"), 5.0, 1.0e-3);   // 0 x 100 % clamps to the 5 % minimum
+    CHECK_NEAR (value (r, "osc3.gran.length"), 1.0, 1.0e-3);   // 0 s clamps to the 1 ms minimum
     CHECK (entryWith (r, "granular_density_beats_to_the_nearest_division") >= 0);
     CHECK (entryWith (r, "manual_position_mode") >= 0);
+    // no length mode in the file: Free, seconds (the reference renders equal to the explicit mode, m-569); no density mode stays Hz
+    Preset d;
+    d.set ("Oscillator0", map ({ { "plainParams", map (withText ({}, { { "kParamType", "kOsc_Granular" } })) },
+                                 { "GranularOsc0", granularBlock ({ { "kParamDensity", 34.4 }, { "kParamGrainLength", 0.05 } }, {}) } }));
+    const SerumImportResult dr = run (d.file());
+    CHECK_EQ (value (dr, "osc1.gran.density_mode"), 0.0f);
+    CHECK_NEAR (value (dr, "osc1.gran.density"), 34.4, 1.0e-3);
+    CHECK_EQ (value (dr, "osc1.gran.length_mode"), 0.0f);
+    CHECK_NEAR (value (dr, "osc1.gran.length"), 50.0, 1.0e-3);
     // a wavetable oscillator next to it keeps its type
     Preset q;
     q.set ("Oscillator0", map ({ { "plainParams", map (withText ({}, { { "kParamType", "kOsc_WT" } })) } }));

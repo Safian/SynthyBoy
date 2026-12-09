@@ -96,7 +96,7 @@ void Importer::granularRates (int n, int plain, const std::string& area, const s
     };
     (void) n;
 
-    // density: Free = Hz, BPM = the beats between two grains (nearest division), Grains = the number of grains that play at the same time
+    // density: Free = Hz, BPM = the beats between two grains (nearest division), Grains = the number of grains that play at the same time; no mode in the file: the reference renders it as Grains (m-569), but the native Grains law scores 13.68 dB against 6.36 dB for Hz on the probe, so the stored number is read as Hz
     int dMode = 0;
     bool dPresent = false;
     modeOf ("kParamDensityMode", 0, dMode, dPresent);
@@ -121,17 +121,18 @@ void Importer::granularRates (int n, int plain, const std::string& area, const s
         const char* target = dMode == 1 ? "gran.density_sync" : (dMode == 2 ? "gran.density_grains" : "gran.density");
         const double st = store (key (target), dMode == 1 ? bpmDensityDivision (v) : (dMode == 2 ? std::round (v) : v), &cl);
         setByFile[static_cast<size_t> (indexOf (key (target)))] = 1;
-        entry (cl || dMode == 1 ? ItemKind::approximated : ItemKind::imported, cl ? Reason::clamped : (dMode == 1 ? Reason::enumRemapped : Reason::exact), area, path + "/kParamDensity", valueText (dn),
-               key (target), fmt (st), dMode == 1 ? "granular_density_beats_to_the_nearest_division" : (dMode == 2 ? "granular_density_grains" : "granular_density_in_hz_assumed"));
+        const bool assumedHz = dMode == 0 && ! dPresent;
+        entry (cl || dMode == 1 || assumedHz ? ItemKind::approximated : ItemKind::imported, cl ? Reason::clamped : (dMode == 1 || assumedHz ? Reason::enumRemapped : Reason::exact), area, path + "/kParamDensity", valueText (dn),
+               key (target), fmt (st), dMode == 1 ? "granular_density_beats_to_the_nearest_division" : (dMode == 2 ? "granular_density_grains" : (dPresent ? "granular_density_in_hz" : "granular_density_in_hz_assumed_the_source_default_is_grains")));
         consume (dn);
     }
 
-    // grain length: Free = seconds, BPM = beats (nearest division), Percent = a multiple of the density period; no mode in the file = Percent (A413)
-    int lMode = 3;
+    // grain length: Free = seconds, BPM = beats (nearest division), Percent = a multiple of the density period; no mode in the file = Free (the render equals an explicit Free, m-569)
+    int lMode = 0;
     bool lPresent = false;
     modeOf ("kParamLengthMode", 1, lMode, lPresent);
     if (lMode < 0)
-        lMode = 3;
+        lMode = 0;
     const int ln = get (plain, "kParamGrainLength");
     if (lPresent || ln >= 0)
     {
