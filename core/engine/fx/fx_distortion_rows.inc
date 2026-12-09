@@ -1,3 +1,6 @@
+// SynthyBoy - the measured drive and wet gain rows of the imported distortion modes (one row per mode).
+// Copyright (C) 2026 Safian Szabolcs
+// SPDX-License-Identifier: AGPL-3.0-or-later
 #define SB_DIST_ROWS \
     { "kAsym", { { 0, 0.0, -4.1 }, { 5, 0.0, -3.7 }, { 10, 0.0, -2.7 }, { 15, 0.0, -1.3 }, { 20, 0.0, 0.2 }, { 25, 0.0, 1.5 }, { 35, 6.0, 0.0 }, { 50, 9.5, 0.5 }, { 65, 15.0, 0.1 }, { 80, 19.5, -0.1 }, { 100, 22.0, -0.1 } } }, \
     { "kDiode1", { { 0, 0.0, -3.5 }, { 5, 17.0, -5.7 }, { 10, 19.5, -2.5 }, { 15, 20.5, -1.3 }, { 20, 20.5, -1.3 }, { 25, 20.5, -1.2 }, { 35, 21.0, -1.2 }, { 50, 23.0, -0.9 }, { 65, 25.5, -0.5 }, { 80, 29.0, -0.1 }, { 100, 30.0, 0.3 } } }, \
