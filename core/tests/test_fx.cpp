@@ -4081,6 +4081,91 @@ TEST (fx_imported_reverb_hall_shelves_cuts_size_and_decay)
         CHECK_EQ (natA[i], natB[i]);
 }
 
+// Imported Hall modulation (m-442): the three allpass delays per channel sweep as a 0.5 Hz sine with 18.75 samples amplitude at Width 20 % (48 kHz, independent of Size),
+// the right channel opposite to the left; static delays sit 0.9 samples below nominal (first tap, Size 0: 652.88 samples). Eight clicks 0.25 s apart cover one period.
+TEST (fx_imported_hall_sweep_follows_the_source_rate_and_depth)
+{
+    auto run = [] (float width, bool left, std::vector<double>& moments)
+    {
+        synth::Reverb rv;
+        rv.prepare (kSr);
+        synth::Reverb::Params p;
+        p.type = 2;
+        p.classicWetGain = 0.98f;
+        p.mix = 1.0f;
+        p.size = 0.0f;
+        p.decay = 4.45f;
+        p.lowCut = 20.0f;
+        p.highCut = 12000.0f;
+        p.highShelfDb = 0.0f;
+        p.highShelfHz = 3000.0f;
+        p.chorusAmount = 0.2f;
+        p.chorusRate = 0.25f;
+        p.width = width;
+        rv.set (p);
+        const int step = static_cast<int> (kSr * 0.25);
+        const int total = step * 9;
+        std::vector<float> l (total, 0.0f), r (total, 0.0f);
+        for (int k = 0; k < 8; ++k)
+            l[static_cast<size_t> (k * step)] = r[static_cast<size_t> (k * step)] = 1.0f;
+        for (int off = 0; off < total; off += 64)
+            rv.process (l.data() + off, r.data() + off, std::min (64, total - off));
+        const std::vector<float>& ch = left ? l : r;
+        moments.clear();
+        const int lo = left ? 620 : 540, hi = left ? 690 : 625;
+        for (int k = 0; k < 8; ++k)
+        {
+            int pk = lo;
+            for (int i = lo; i < hi; ++i)
+                if (std::fabs (ch[static_cast<size_t> (k * step + i)]) > std::fabs (ch[static_cast<size_t> (k * step + pk)]))
+                    pk = i;
+            double sw = 0.0, swn = 0.0;
+            for (int i = pk - 6; i <= pk + 6; ++i)
+            {
+                const double h = static_cast<double> (ch[static_cast<size_t> (k * step + i)]);
+                sw += h;
+                swn += h * i;
+            }
+            moments.push_back (swn / sw);
+        }
+    };
+    auto stats = [] (const std::vector<double>& m, double& mean, double& pp)
+    {
+        double lo = m[0], hi = m[0];
+        mean = 0.0;
+        for (double v : m) { mean += v; lo = std::min (lo, v); hi = std::max (hi, v); }
+        mean /= static_cast<double> (m.size());
+        pp = hi - lo;
+    };
+    std::vector<double> still, swept, sweptR;
+    run (0.0f, true, still);
+    run (0.2f, true, swept);
+    run (0.2f, false, sweptR);
+    std::vector<double> stillR;
+    run (0.0f, false, stillR);
+    for (size_t k = 0; k < 8; ++k)
+    {
+        swept[k] -= still[k];   // the window centroid of a static tap carries a bias of its own
+        sweptR[k] -= stillR[k];
+    }
+    double meanS, ppS, meanW, ppW, meanR, ppR;
+    stats (still, meanS, ppS);
+    stats (swept, meanW, ppW);
+    stats (sweptR, meanR, ppR);
+    std::printf ("    still mean %.3f pp %.3f, swept L mean %.3f pp %.3f, swept R mean %.3f pp %.3f\n", meanS, ppS, meanW, ppW, meanR, ppR);
+    CHECK (ppS < 2.0);                       // Width 0: no sweep (centroid noise of the windows)
+    CHECK (ppW > 34.0 && ppW < 41.5);        // 2 x 18.75 samples, eight points of the sine, window centroid noise about 1.5 samples
+    CHECK (ppR > 34.0 && ppR < 41.5);
+    // opposite directions: where the left delay is longest than its mean, the right one is shortest
+    double dot = 0.0;
+    for (size_t k = 0; k < 8; ++k)
+        dot += (swept[k] - meanW) * (sweptR[k] - meanR);
+    CHECK (dot < 0.0);
+    // the unit of the sweep: 0.5 Hz means the clicks 1 s apart (4 steps) are opposite, the clicks 2 s apart (a period) would equal
+    for (size_t k = 0; k < 4; ++k)
+        CHECK (std::fabs ((swept[k] - meanW) + (swept[k + 4] - meanW)) < 3.0);
+}
+
 // Imported Hall fall time (m-397): the tail of noise through the source Hall needs t30 = sqrt (ts^2 + td^2) seconds to fall by 30 dB below its level at the note-off,
 // ts = 0.190 s * 2^(5 Size) from the Size knob, td the Delay-knob term (Reverb::Params::decay in seconds). Reference fall times of the source on white noise held 2.2 s
 // (Size 37, Delay 0 / 45 / 90: 0.80 / 1.85 / 5.15 s; Size 15, Delay 45: 1.70 s; Size 60, Delay 60: 3.05 s); native Hall stays bit-identical.

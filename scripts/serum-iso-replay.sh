@@ -27,7 +27,7 @@ for n in "${names[@]}"; do
     in="$dir/ref/$n$suffix.wav"
     [ -f "$in" ] || in="$dir/ref/${n%%-*}-${n#*-}$suffix.wav"
     [ ! -e "$out/$n.wav" ] || rm -f -- "$out/$n.wav"   # the replay refuses to overwrite an existing output
-    "$root/build-dev/tools/preset-render/synthyboy_fx_replay" "$sb" "$slot" "$in" "$out/$n.wav" --bpm 120 --content-dir "$imp/content" ${sets[@]+"${sets[@]}"} > /dev/null
+    "${SERUM_FX_REPLAY:-$root/build-dev/tools/preset-render/synthyboy_fx_replay}" "$sb" "$slot" "$in" "$out/$n.wav" --bpm 120 --content-dir "$imp/content" ${sets[@]+"${sets[@]}"} > /dev/null
     cmp="$(python3 "$root/scripts/serum-fx-probe.py" compare "$dir/ref/$n.wav" "$out/$n.wav" | grep -E "spectrum_db|envelope_db|level_delta|side_mid_delta" | tr -d ' \n"')"
     ls_src="$(python3 "$root/scripts/serum-fx-probe.py" stereo-stats "$in" "$dir/ref/$n.wav" "$out/$n.wav" --start 0.5 --end 1.8 | tail -n 3 | sed "s/  */ /g" | tr "\n" "|")"
     printf '%-14s %s %s\n' "$n" "$cmp" "$ls_src"

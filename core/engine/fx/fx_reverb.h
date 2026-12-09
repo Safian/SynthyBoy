@@ -139,6 +139,8 @@ public:
             for (auto& v : hallEarlyBuf[c]) v = 0.0f;
         }
         hallEarlyPos = 0;
+        hallLfoC = 1.0;
+        hallLfoS = 0.0;
         rewindLines();
         for (int b = 0; b < 2; ++b)
         {
@@ -157,8 +159,9 @@ public:
         {
             hallLoZ1[c] = hallLoZ2[c] = 0.0f;
             hallHiZ1[c] = hallHiZ2[c] = 0.0f;
-            hallNyqZ1[c] = hallNyqZ2[c] = 0.0f;
             hallCrossLp[c] = hallOneSample[c] = 0.0f;
+            for (int k = 0; k < 3; ++k)
+                hallApY[c][k] = 0.0f;
         }
         for (int k = 0; k < 8; ++k)
         {
@@ -260,7 +263,7 @@ public:
         const DelayLine::CubicTap pdTap = usePd ? DelayLine::cubicTap (pd) : DelayLine::CubicTap {};
         const bool hallPre = (type == 2 && p.classicWetGain >= 0.0f);
         const float phaseInc = (hallPre ? 0.85f : std::min (p.chorusRate, 16.0f)) / sr;
-        const bool needTrig = (type == 0) ? (fdnDepth != 0.0f) : (hallPre ? (cfg.hallModDepth != 0.0f) : (cfg.depth != 0.0f));
+        const bool needTrig = (type == 0) ? (fdnDepth != 0.0f) : (hallPre ? false : (cfg.depth != 0.0f)); // the imported Hall runs its own sweep (hallClassicSample)
         if (needTrig && (!trigStepValid || !sameBits (phaseInc, trigStepKey)))
         {
             const double wInc = static_cast<double> (kTwoPif) * static_cast<double> (phaseInc);
@@ -327,12 +330,7 @@ public:
                         xL = inLp[0];
                         xR = inLp[1];
                     }
-                    if (cfg.hallNyqActive)
-                    {
-                        xL = cfg.hallNyq.step (xL, hallNyqZ1[0], hallNyqZ2[0]);
-                        xR = cfg.hallNyq.step (xR, hallNyqZ1[1], hallNyqZ2[1]);
-                    }
-                    hallClassicSample (xL, xR, s0, wl, wr);
+                    hallClassicSample (xL, xR, wl, wr);
                 }
                 else
                 {
@@ -556,6 +554,8 @@ private:
             for (auto& v : hallEarlyBuf[c]) v = 0.0f;
         }
         hallEarlyPos = 0;
+        hallLfoC = 1.0;
+        hallLfoS = 0.0;
         rewindLines();
         switch (g)
         {
@@ -580,11 +580,14 @@ private:
                 {
                     hallLoZ1[c] = hallLoZ2[c] = 0.0f;
                     hallHiZ1[c] = hallHiZ2[c] = 0.0f;
-                    hallNyqZ1[c] = hallNyqZ2[c] = 0.0f;
                     hallCrossLp[c] = hallOneSample[c] = 0.0f;
+                    for (int k = 0; k < 3; ++k)
+                        hallApY[c][k] = 0.0f;
                     for (auto& v : hallEarlyBuf[c]) v = 0.0f;
                 }
                 hallEarlyPos = 0;
+                hallLfoC = 1.0;
+                hallLfoS = 0.0;
                 netSettled = false;
                 coreValid = false;
                 break;
@@ -941,19 +944,41 @@ private:
         }
     };
 
+    // The imported Hall reads its three allpass delays per channel through a first order all-pass interpolator (source impulse responses: the tap of a fractional delay rings with alternating sign,
+    // its DC delay is the delay itself): eta = (1 - f) / (1 + f) for the fraction f of the delay.
+    struct HallApTap { int i = 0; float eta = 0.0f; };
+    static HallApTap hallApTap (float d) noexcept
+    {
+        const float dd = std::max (d, 1.0f);
+        HallApTap k;
+        k.i = static_cast<int> (dd);
+        const float f = dd - static_cast<float> (k.i);
+        k.eta = (1.0f - f) / (1.0f + f);
+        return k;
+    }
+    static inline float readHallApPtr (const float* pLine, int pos, int mask, const HallApTap& k, float& y1) noexcept
+    {
+        const float x0 = pLine[(pos - k.i) & mask], x1 = pLine[(pos - k.i - 1) & mask];
+        const float y = flushDenormal (k.eta * (x0 - y1) + x1);
+        y1 = y;
+        return y;
+    }
+
     // ---------------------------------------------------------------- types 1 .. 5
     struct CoreCfg
     {
         float sizeScale = 1.0f, T = 1.0f, aH = 1.0f, aL = 0.0f, aHs = 0.5f, aLs = 0.5f, erScale = 1.0f, erLevel = 0.3f, outScale = 1.0f;
         float apIn = 0.5f, apLine = 0.3f, depth = 0.0f;
-        bool hallLoActive = false, hallHiActive = false, hallNyqActive = false;
+        bool hallLoActive = false, hallHiActive = false;
         int hallEarlyDelay = 154;
-        HallShelf hallLo, hallHi, hallNyq;
+        HallShelf hallLo, hallHi;
         float hallApDelay[2][3] = {};
         float hallFbDelay[2] = {};
-        DelayLine::CubicTap hallApTap[2][3] = {};
+        HallApTap hallApTap[2][3] = {};
         DelayLine::CubicTap hallFbTap[2] = {};
         float hallFbGain = 0.0f, hallLpCoef = 0.5f, hallModDepth = 0.0f;
+        float hallModCos[2][3] = {}, hallModSin[2][3] = {}; // per allpass: cos / sin of the start phase of its delay sweep (right: left + pi)
+        double hallLfoDc = 1.0, hallLfoDs = 0.0;            // one step of the sweep (rotation per sample)
         // type 3 (vintage): everything that depends only on the parameters and the sample rate, once per call of process ()
         float vRatio = 1.0f, vInDelay = 0.0f, vInC = 0.3f, vApC = 0.3f, vLpCoef = 0.0f, vApDelay[4] = {}, vLen[2][8] = {}, vGain[2][8] = {};
         DelayLine::CubicTap vInTap, vApTap[4], vCombTap[2][8]; // the cubic read positions of the input all-pass, four in the row, and unmodulated combs
@@ -975,7 +1000,7 @@ private:
         float T = std::max (std::clamp (p.decay, 0.1f, 100.0f), 0.05f);
         if (type == 4 || type == 5)
             T = std::max (T * std::exp2 ((p.feedback - 0.5f) * 4.0f), 0.05f);
-        c.hallLoActive = c.hallHiActive = c.hallNyqActive = false;
+        c.hallLoActive = c.hallHiActive = false;
         if (hallClassic)
         {
             if (p.lowCut > 20.1f)
@@ -992,19 +1017,20 @@ private:
                 c.hallHi.set (sampleRate, 2091.05, 0.3026, gHi, true);
                 c.hallHiActive = true;
             }
-            c.hallNyq.set (sampleRate, 12000.0, 0.65, 2.5, true);
-            c.hallNyqActive = true;
             const float sizeNorm = std::clamp (p.size, 0.0f, 1.0f);
             const float sizeMul = std::exp2 (5.0f * sizeNorm);
             static constexpr float kHallApL[3] = { 0.013620f, 0.017160f, 0.021621f };
             static constexpr float kHallApR[3] = { 0.012134f, 0.015288f, 0.019262f };
             static constexpr float kHallFb[2] = { 0.0006022f, 0.0006758f };
+            static constexpr float kHallApLead = 0.9f; // samples the engine tap sits behind the source tap at the nominal delay
+            static constexpr float kHallModDepthSec = 0.0019535f, kHallModPhase0 = -0.187f, kHallModPhaseStep = 0.451f;
+            static constexpr double kHallModRate = 0.5;
             for (int k = 0; k < 3; ++k)
             {
-                c.hallApDelay[0][k] = kHallApL[k] * sr * sizeMul;
-                c.hallApDelay[1][k] = kHallApR[k] * sr * sizeMul;
-                c.hallApTap[0][k] = DelayLine::cubicTap (std::max (c.hallApDelay[0][k], 2.0f));
-                c.hallApTap[1][k] = DelayLine::cubicTap (std::max (c.hallApDelay[1][k], 2.0f));
+                c.hallApDelay[0][k] = kHallApL[k] * sr * sizeMul - kHallApLead;
+                c.hallApDelay[1][k] = kHallApR[k] * sr * sizeMul - kHallApLead;
+                c.hallApTap[0][k] = hallApTap (std::max (c.hallApDelay[0][k], 2.0f));
+                c.hallApTap[1][k] = hallApTap (std::max (c.hallApDelay[1][k], 2.0f));
             }
             c.hallFbDelay[0] = kHallFb[0] * sr * sizeMul;
             c.hallFbDelay[1] = kHallFb[1] * sr * sizeMul;
@@ -1035,7 +1061,20 @@ private:
             const float kappa = 2.0f + 1.0f / (ratio - 2.0f);
             c.hallFbGain = std::clamp (std::exp (-kappa * tLoopSec / t30), 0.0f, 0.992f);
             c.hallLpCoef = OnePole::coefficient (8800.0, sampleRate);
-            c.hallModDepth = clamp01 (p.width) * 0.0011f * sr;
+            // The delay sweep of the three allpasses per channel (source clicks through the Hall at Size 0 and 35, Delay 0, Width 20 .. 100, each tap fitted per click): a sine of 0.5 Hz, amplitude
+            // 1.9535 ms per unit Width (18.75 samples at Width 20, independent of Size), the same phase offsets for every Size: -0.187 rad for the first allpass of the left channel and
+            // 0.451 rad less for each following one, the right channel opposite (+ pi). The sweep runs only while the stage is active and starts at its first input.
+            c.hallModDepth = clamp01 (p.width) * kHallModDepthSec * sr;
+            for (int k = 0; k < 3; ++k)
+            {
+                const double phiL = kHallModPhase0 - kHallModPhaseStep * k;
+                c.hallModCos[0][k] = static_cast<float> (std::cos (phiL));
+                c.hallModSin[0][k] = static_cast<float> (std::sin (phiL));
+                c.hallModCos[1][k] = -c.hallModCos[0][k];
+                c.hallModSin[1][k] = -c.hallModSin[0][k];
+            }
+            c.hallLfoDc = std::cos (6.283185307179586 * kHallModRate / sampleRate);
+            c.hallLfoDs = std::sin (6.283185307179586 * kHallModRate / sampleRate);
             c.T = t30;
             c.erLevel = 0.0f;
             // The source keeps the level of its steady tail nearly constant when the loop gain rises: the sum of the loop (1 / (1 - g^2)) is followed at 0.18 of its dB above 4 dB.
@@ -1244,11 +1283,12 @@ private:
         }
     }
 
-    void hallClassicSample (float inL, float inR, float s0, float& outL, float& outR) noexcept
+    void hallClassicSample (float inL, float inR, float& outL, float& outR) noexcept
     {
         // Imported Hall (kHall): per-channel 3 series Schroeder allpasses (g=0.620, 2^(1/3) ratio, R = L*2^(-1/6))
         // cross-coupled in a damped Figure-8 feedback loop (netApPtr[0..1]), with 1-sample output delay.
         constexpr float kApG = 0.620f;
+        constexpr float kHallIdleLevel = 1.0e-7f;
         const int nextPos = (netPos + 1) & netMask;
         const int nextFbPos = (netApPos + 1) & netApMask;
         const float fbRawL = readCubicPtr (netApPtr[0], netApPos, netApMask, cfg.hallFbTap[0]);
@@ -1256,18 +1296,31 @@ private:
         hallCrossLp[0] = flushDenormal (hallCrossLp[0] + cfg.hallLpCoef * (fbRawL - hallCrossLp[0]));
         hallCrossLp[1] = flushDenormal (hallCrossLp[1] + cfg.hallLpCoef * (fbRawR - hallCrossLp[1]));
         const bool mod = cfg.hallModDepth > 0.0f;
+        // the sweep runs only while the stage is active: the input or the output of the stage above 1e-7 (the source pauses it in silence and continues from the same phase)
+        const float sLfo = static_cast<float> (hallLfoS), cLfo = static_cast<float> (hallLfoC);
+        if (mod)
+        {
+            const float level = std::max (std::max (std::fabs (inL), std::fabs (inR)), std::max (std::fabs (hallOneSample[0]), std::fabs (hallOneSample[1]))) * cfg.outScale;
+            if (level > kHallIdleLevel)
+            {
+                const double nc = hallLfoC * cfg.hallLfoDc - hallLfoS * cfg.hallLfoDs;
+                hallLfoS = hallLfoS * cfg.hallLfoDc + hallLfoC * cfg.hallLfoDs;
+                hallLfoC = nc;
+            }
+        }
         float uL = inL + cfg.hallFbGain * hallCrossLp[0];
         float uR = inR + cfg.hallFbGain * hallCrossLp[1];
         for (int k = 0; k < 3; ++k)
         {
-            const float sign = (k & 1) ? -1.0f : 1.0f;
-            const DelayLine::CubicTap tapL = mod ? DelayLine::cubicTap (std::max (cfg.hallApDelay[0][k] + sign * cfg.hallModDepth * s0, 2.0f)) : cfg.hallApTap[0][k];
-            const DelayLine::CubicTap tapR = mod ? DelayLine::cubicTap (std::max (cfg.hallApDelay[1][k] - sign * cfg.hallModDepth * s0, 2.0f)) : cfg.hallApTap[1][k];
-            const float dL = readCubicPtr (netPtr[k], netPos, netMask, tapL);
+            const float modL = cfg.hallModDepth * (cfg.hallModCos[0][k] * sLfo + cfg.hallModSin[0][k] * cLfo);
+            const float modR = cfg.hallModDepth * (cfg.hallModCos[1][k] * sLfo + cfg.hallModSin[1][k] * cLfo);
+            const HallApTap tapL = mod ? hallApTap (std::max (cfg.hallApDelay[0][k] + modL, 2.0f)) : cfg.hallApTap[0][k];
+            const HallApTap tapR = mod ? hallApTap (std::max (cfg.hallApDelay[1][k] + modR, 2.0f)) : cfg.hallApTap[1][k];
+            const float dL = readHallApPtr (netPtr[k], netPos, netMask, tapL, hallApY[0][k]);
             const float vL = flushDenormal (uL + kApG * dL);
             netPtr[k][nextPos] = vL;
             uL = dL - kApG * vL;
-            const float dR = readCubicPtr (netPtr[3 + k], netPos, netMask, tapR);
+            const float dR = readHallApPtr (netPtr[3 + k], netPos, netMask, tapR, hallApY[1][k]);
             const float vR = flushDenormal (uR + kApG * dR);
             netPtr[3 + k][nextPos] = vR;
             uR = dR - kApG * vR;
@@ -1582,10 +1635,11 @@ private:
     alignas (16) float hsLp[kLines] = {}, lsLp[kLines] = {}, fdnLen[kLines] = {}, fdnGain[kLines] = {};
     alignas (16) float fdnLagC0[kLines] = {}, fdnLagC1[kLines] = {}, fdnLagC2[kLines] = {}, fdnLagC3[kLines] = {};
     int fdnLagI[kLines] = {};
-    float inLp[4] = {}, hallLoZ1[2] = {}, hallLoZ2[2] = {}, hallHiZ1[2] = {}, hallHiZ2[2] = {}, hallNyqZ1[2] = {}, hallNyqZ2[2] = {};
+    float inLp[4] = {}, hallLoZ1[2] = {}, hallLoZ2[2] = {}, hallHiZ1[2] = {}, hallHiZ2[2] = {};
     float hallEarlyBuf[2][256] = {};
     int hallEarlyPos = 0;
-    float hallCrossLp[2] = {}, hallOneSample[2] = {};
+    float hallCrossLp[2] = {}, hallOneSample[2] = {}, hallApY[2][3] = {};
+    double hallLfoC = 1.0, hallLfoS = 0.0; // the sweep of the imported Hall (cos, sin of its phase)
     float fdnAHs = 1.0f, fdnALs = 0.0f, fdnCHs = 0.1f, fdnCLs = 0.01f, fdnDepth = 0.0f;
     // the settings the per call coefficients were made for (process ())
     static bool sameBits (float a, float b) noexcept { return std::memcmp (&a, &b, 4) == 0; }
