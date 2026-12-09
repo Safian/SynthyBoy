@@ -462,6 +462,18 @@ def cmd_make_clean(args):
             r3["kParamRoutingDest"] = "kRoutingDestMaster"
             r3["kParamFXBus1Level"] = 0.0
             r3["kParamFXBus2Level"] = 0.0
+    if args.osc1 and "Oscillator1" in mod and isinstance(mod["Oscillator1"], dict):
+        vol, octave, coarse = (float(v) for v in args.osc1.split(":"))
+        osc1 = mod["Oscillator1"]
+        osc1["plainParams"] = {"kParamEnable": 1.0, "kParamVolume": vol, "kParamUnison": 1.0, "kParamPan": args.pan, "kParamOctave": octave,
+                               "kParamCoarsePit": coarse, "kParamFine": 0.0, "kParamRandomStart": 0.0}
+        if isinstance(osc1.get("WTOsc1"), dict):
+            osc1["WTOsc1"].setdefault("plainParams", {}).update({"kParamInitialPhase": 0.0, "kParamRandomPhase": 0.0, "kParamWarpMenu": "kNoWarp"})
+        if "RoutingSlot1" in mod and isinstance(mod["RoutingSlot1"], dict):
+            r1 = ensure_pp(mod["RoutingSlot1"])
+            r1["kParamRoutingDest"] = "kRoutingDestMaster"
+            r1["kParamFXBus1Level"] = 0.0
+            r1["kParamFXBus2Level"] = 0.0
     if "WTOsc0" in osc0 and isinstance(osc0["WTOsc0"], dict):
         osc0["WTOsc0"]["plainParams"] = {"kParamInitialPhase": 0.0, "kParamRandomPhase": 0.0, "kParamWarpMenu": "kNoWarp"}
         osc0["WTOsc0"].pop("relativePathToWT", None)
@@ -1030,7 +1042,11 @@ def cmd_route_script(args):
             src = src if last is not None else 0.0
         else:
             src = 0.5 + 0.5 * math.sin(2.0 * math.pi * (args.rate * t + args.phase)) if args.shape == "sine" else 1.0 - abs(2.0 * ((args.rate * t + args.phase) % 1.0) - 1.0)
-        if args.norm:
+        if args.notehz:
+            span_, offs_ = (float (x) for x in args.notehz.split (":"))
+            n = min (1.0, max (0.0, args.base + args.amount * src))
+            value = 440.0 * 2.0 ** ((span_ * n - 69.0 + offs_) / 12.0)
+        elif args.norm:
             lo_, hi_, skew_ = (float (x) for x in args.norm.split (":"))
             n = ((args.base - lo_) / (hi_ - lo_)) ** skew_ + args.amount * src
             value = lo_ + (hi_ - lo_) * min (1.0, max (0.0, n)) ** (1.0 / skew_)
@@ -1418,6 +1434,7 @@ def main():
     p_mc.add_argument("--noise", action="store_true", help="use NoiseOsc3 white noise instead of sawtooth Oscillator0")
     p_mc.add_argument("--set", dest="set_fx_param", action="append", default=[], help="kParamName=value")
     p_mc.add_argument("--osc-volume", type=float, default=0.5, help="volume of the probe oscillator (the level of the probe signal; default 0.5)")
+    p_mc.add_argument("--osc1", default="", help="VOLUME:OCTAVE:COARSE, a second probe saw oscillator (Oscillator1) with that volume, octave and semitone offset against the played note")
     p_mc.add_argument("--move-slot", action="append", default=[], help="FROM:TO, move the slot FROM of --rack to position TO (the list keeps its length; --only-slot counts after the move)")
     p_mc.add_argument("--keep-routing", action="store_true", help="keep the template routing slot of oscillator 1 (destination and bus sends)")
     p_mc.add_argument("--in-place", action="store_true", help="keep the isolated slot in its own rack (default: move a rack 1 / 2 slot to rack 0)")
@@ -1562,6 +1579,7 @@ def main():
     p_rt.add_argument("--rate", type=float, default=1.0, help="lfo: Hz")
     p_rt.add_argument("--phase", type=float, default=0.0, help="lfo: start phase in periods")
     p_rt.add_argument("--shape", choices=["sine", "tri"], default="sine")
+    p_rt.add_argument("--notehz", default="", metavar="SPAN:OFFSET", help="note scale parameter (importer Conv::noteHz): --base and --amount are in the knob domain 0..1, value = 440 * 2 ^ ((SPAN * knob - 69 + OFFSET) / 12) Hz")
     p_rt.add_argument("--norm", default="", metavar="MIN:MAX:SKEW", help="exp_skew parameter: --base is the plain value, --amount a normalised amount (0.2588 for 25.88 percent); normalised = ((plain - MIN) / (MAX - MIN)) ^ SKEW")
     p_rt.add_argument("--out", type=Path, required=True)
     p_rt.set_defaults(func=cmd_route_script)
