@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """RandomPhase start draws of every unison lane of one oscillator on the reference runner, per note of a phrase.
 
-Usage: scripts/serum-lane-draws.py OUT_DIR --base PRESET --osc N --unison U [--raw] [--cents C] [--separate-lanes] [--notes NOTES] [--length S] [--poly N] [--detune D] [--lead-in NOTES] [--tag T] [--json FILE]
+Usage: scripts/serum-lane-draws.py OUT_DIR --base PRESET --osc N --unison U [--raw] [--cents C] [--separate-lanes] [--mono 0|1] [--routed-lfos N] [--notes NOTES] [--length S] [--poly N] [--detune D] [--lead-in NOTES] [--tag T] [--json FILE]
   The measured oscillator is a sine table with unison stereo 100 and the detune --detune (default 0.5, about 100 cents at the outer lane, so that the lanes sit at
   distinct frequencies); every other oscillator, modulation, filter and FX is off. One capture with RandomPhase 100 and one with 0 per setup. In every note the
   complex amplitude of every lane (frequencies f0 * 2^(m * step / 1200), m = -(U // 2) .. U // 2) is fitted by least squares in both channels over the window
@@ -35,6 +35,8 @@ LANES = [False]
 SETOCT = [None]
 SOLO = [False]
 MINAMP = [0.1]
+MONO = [None]
+LFOS = [0]
 
 
 def build(base, sine, osc, unison, rp, detune, poly):
@@ -65,8 +67,17 @@ def build(base, sine, osc, unison, rp, detune, poly):
     g["kParamMasterVolume"] = 0.3
     if poly is not None:
         g["kParamPolyCount"] = float(poly)
+    if MONO[0] is not None:
+        g.update({"kParamMonoToggle": float(MONO[0]), "kParamLegato": float(MONO[0])})
+    if LFOS[0]:
+        for n in range(5):
+            d[f"LFO{n}"] = {"plainParams": "default"}  # every LFO a plain trigger LFO (a free-run one does not move the cursor)
+    for n in range(LFOS[0]):  # one routed LFO per slot (a negligible pan amount): each moves the shared draw cursor of a monophonic note (m-408)
+        d[f"ModSlot{n}"] = {"source": [6 + n, 0], "plainParams": {"kParamAmount": 1.0, "kParamBipolar": 1.0}, "destModuleID": 0, "destModuleParamID": 2,
+                            "destModuleParamName": "kParamPan", "destModuleTypeString": "Oscillator"}
     ensure_plain(d["Env0"]).update({"kParamAttack": 0.001, "kParamDecay": 0.5, "kParamSustain": 1.0, "kParamRelease": 0.02})
     o = ensure_plain(d[f"Oscillator{osc}"])
+    o["kParamType"] = "kOsc_WT"  # the measured oscillator is a wavetable one whatever the base preset has there
     o.update({"kParamEnable": 1.0, "kParamVolume": 0.4, "kParamUnison": float(unison), "kParamDetune": float(detune), "kParamUnisonStereo": 100.0,
               "kParamOctave": 0.0, "kParamFine": 0.0, "kParamSemi": 0.0, "kParamPan": 0.0, "kParamPitch": 0.0, "kParamCoarsePit": 0.0})
     for k in ("kParamDetuneMode", "kParamDetuneWid", "kParamUnisonWarp", "kParamDetuneWarp", "kParamDetuneRange"):
@@ -109,6 +120,8 @@ def main() -> int:
     ap.add_argument("--separate-lanes", action="store_true", help="with --raw: linear detune mode, range 2 semitones and no unison stack, so that every lane has its own known frequency")
     ap.add_argument("--set-octave", type=int, default=None, help="with --raw: write this octave into the oscillator (a higher pitch spaces the lanes wider in Hz); pass the same value as --octave")
     ap.add_argument("--solo", action="store_true", help="with --raw: switch every other oscillator off (the lanes of the measured one are not contaminated)")
+    ap.add_argument("--mono", type=int, choices=(0, 1), default=None, help="non-raw mode: 1 = monophonic legato voice (notes that overlap a held key continue the phase, notes after a gap draw), 0 = polyphonic")
+    ap.add_argument("--routed-lfos", type=int, default=0, help="non-raw mode: LFO0 .. LFO<N-1> each routed to the oscillator pan at 1 percent (the LFO count of the monophonic draw row)")
     ap.add_argument("--raw", action="store_true", help="keep the base preset as it is (table, other sources, FX): only RandomPhase, detune and unison stereo of the oscillator change")
     ap.add_argument("--json")
     a = ap.parse_args()
@@ -117,6 +130,8 @@ def main() -> int:
     SETOCT[0] = a.set_octave
     SOLO[0] = a.solo
     MINAMP[0] = a.min_amp
+    MONO[0] = a.mono
+    LFOS[0] = a.routed_lfos
     out = a.out_dir
     (out / "presets").mkdir(parents=True, exist_ok=True)
     (out / "wavs").mkdir(parents=True, exist_ok=True)
