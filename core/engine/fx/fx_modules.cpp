@@ -441,6 +441,8 @@ public:
         fx.reset();
         allpasses.reset();
         useClassicAllpasses = false;
+        useClassicRingMod = false;
+        ringMod = {};
         wetGainRamp.reset();
         dryGainRamp.reset();
         low6Left = {};
@@ -535,6 +537,10 @@ public:
                 fx.reset();
             useClassicAllpasses = nextClassicAllpasses;
         }
+        useClassicRingMod = useClassicMix && filters::extraFilterTypeOf (s.model, s.style) == static_cast<int> (filters::FilterType::RingMod);
+        ringRate = f.sampleRate;
+        ringHz = s.cutoffHz;
+        ringDriveGain = ClassicRingMod::driveGain (drvDb);
         if (useClassicAllpasses)
             allpasses.set (s.cutoffHz, s.cutoffHzR > 0.0f ? s.cutoffHzR : s.cutoffHz, f.sampleRate);
         if (useClassicLow6)
@@ -568,6 +574,8 @@ public:
             const int chunk = std::min (n - pos, kControlPeriod);
             if (useClassicAllpasses)
                 allpasses.process (l + pos, r + pos, wl, wr, chunk, t0Base + pos, invP, period);
+            else if (useClassicRingMod)
+                ringMod.process (l + pos, r + pos, wl, wr, chunk, ringHz, ringDriveGain, ringRate);
             else if (useClassicLow6)
             {
                 low6Left.process (l + pos, wl, chunk, t0Base + pos, invP, period);
@@ -611,6 +619,47 @@ public:
     }
 
 private:
+    /** Imported Ring Mod: the carrier is a sine whose amplitude grows with the accumulated carrier phase, G y / sqrt (1 + y^2) with y = y0 exp (phase / 20), and which stands still while the input is
+     *  silent (m-445). The carrier starts at phase kPhase0 and the module restarts from there only with reset (). */
+    struct ClassicRingMod
+    {
+        static constexpr float kGain = 1.0307f;       // the settled carrier amplitude
+        static constexpr float kStartGrowth = 0.02663f; // y0
+        static constexpr float kPhasePerE = 20.0f;      // carrier radians per e-fold of y
+        static constexpr float kPhase0 = 0.82f;         // the carrier sine starts at this phase
+        static constexpr float kIdleLevel = 3.05e-5f;   // the same rest level and hold as the imported chorus sweep
+        static constexpr float kIdleHoldSec = 0.032f;
+        static constexpr float kDriveLinearDbPerPercent = 0.345f; // the carrier gain in dB against the drive in percent: 0.345 d - 0.00145 d^2 (m-445)
+        static constexpr float kDriveQuadDb = 0.00145f;
+        /** The drive knob is 0 .. 20 dB in the module (5 per cent per dB). */
+        static float driveGain (float driveDbPlain) noexcept
+        {
+            const float percent = driveDbPlain * 5.0f;
+            return std::pow (10.0f, (kDriveLinearDbPerPercent * percent - kDriveQuadDb * percent * percent) * 0.05f);
+        }
+        double phase = 0.0;
+        int hold = 0;
+
+        void process (const float* inL, const float* inR, float* outL, float* outR, int n, float hz, float driveGain, double rate) noexcept
+        {
+            const double inc = 6.283185307179586 * static_cast<double> (hz) / rate;
+            const int holdSamples = static_cast<int> (kIdleHoldSec * static_cast<float> (rate));
+            for (int i = 0; i < n; ++i)
+            {
+                if (std::max (std::fabs (inL[i]), std::fabs (inR[i])) > kIdleLevel) hold = holdSamples;
+                if (hold > 0)
+                {
+                    --hold;
+                    phase += inc;
+                }
+                const float y = kStartGrowth * std::exp (static_cast<float> (phase) * (1.0f / kPhasePerE));
+                const float carrier = driveGain * kGain * y / std::sqrt (1.0f + y * y) * std::sin (static_cast<float> (std::fmod (phase, 6.283185307179586)) + kPhase0);
+                outL[i] = inL[i] * carrier;
+                outR[i] = inR[i] * carrier;
+            }
+        }
+    };
+
     struct ClassicLow6
     {
         float x1 = 0.0f, x2 = 0.0f, y1 = 0.0f, lastCutoff = 0.0f;
@@ -803,7 +852,10 @@ private:
 
     FilterUnit fx;
     float wetGain = 1.0f, dryGain = 0.0f;
-    bool useClassicMix = false, useClassicLow6 = false, useClassicLadderMg = false, useClassicAllpasses = false;
+    bool useClassicMix = false, useClassicLow6 = false, useClassicLadderMg = false, useClassicAllpasses = false, useClassicRingMod = false;
+    ClassicRingMod ringMod;
+    double ringRate = 48000.0;
+    float ringHz = 0.0f, ringDriveGain = 1.0f;
     ClassicAllpasses allpasses;
     ClassicLow6 low6Left, low6Right;
     ClassicLadderMg ladderLeft, ladderRight;
