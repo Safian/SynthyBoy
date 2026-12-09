@@ -1092,7 +1092,7 @@ void Importer::voiceFilter (int i)
         // Var changes only the L6 / H6 / HL6 types (m-461); Phase12 .. Phase48 P and N ignore it
         store (area + ".phaser_var", typeName.size() > 8 ? 1 : 0);
     }
-    else if (typeName.compare (0, 6, "Flange") == 0 && !typeName.empty() && (typeName.back() == 'P' || typeName.back() == 'N'))
+    else if ((typeName.compare (0, 6, "Flange") == 0 || typeName.compare (0, 4, "Comb") == 0) && !typeName.empty() && (typeName.back() == 'P' || typeName.back() == 'N'))
     {
         store (area + ".phaser_negative", typeName.back() == 'N' ? 1 : 0);
     }
