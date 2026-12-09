@@ -1772,6 +1772,18 @@ void Importer::lfo (int i)
                 }
                 else entry (ItemKind::ignored, Reason::exact, area, base + nm, valueText (v), "", "", "lfo_swing_flag_off");
             }
+            else if (nm == "kParamSmooth" && random && rj > 0 && isNumber (v))
+            {
+                // 0 .. 100 % of the step: the sample and hold glides to each new value over that share of the step (m-557); the attractors do not read it
+                if (type == "RandomSH")
+                {
+                    bool cl = false;
+                    const double st = store (prefix + ".smooth", num (v), &cl);
+                    entry (cl ? ItemKind::approximated : ItemKind::imported, cl ? Reason::clamped : Reason::exact, area, base + nm, valueText (v), prefix + ".smooth", fmt (st), "sample_and_hold_glide_share_of_the_step");
+                }
+                else
+                    entry (ItemKind::ignored, Reason::exact, area, base + nm, valueText (v), "", "", "attractor_lfo_ignores_smooth");
+            }
             else if (nm == "kParamSwing") entry (ItemKind::dropped, Reason::noEngineEquivalent, area, base + nm, valueText (v), "", "", "random_lfo_parameter_without_key");
             else if (nm == "kParamSmooth" || nm == "kParamPhase" || nm == "kParamDelay" || nm == "kParamMono" || nm == "kParamAnchored" || nm == "kParamDirection")
                 entry (ItemKind::dropped, Reason::limitExceeded, area, base + nm, valueText (v), "", "", "random_lfo_parameter_without_key");

@@ -1279,6 +1279,9 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
                 const float rate = vc.lfoFactor * lfoRateHz (sync, P (ri.rate), static_cast<int> (P (ri.division) + 0.5f), g.bpm, g.concertA, lastSemis, P (ri.keyTranspose), P (ri.keyTune));
                 const int style = static_cast<int> (P (ri.style) + 0.5f);
                 if (syncType == 1 && classicLfo && (style == 3 || style == 4)) { rlfo[r].classicClock (freeAttractorStartAt (style, g.rlfoUnits, r), 0.0f); rlfoR[r].classicClock (freeAttractorStartAt (style, g.rlfoUnits, r), 0.0f); }
+                const float smoothFraction = ri.smooth >= 0 ? 0.01f * P (ri.smooth) : 0.0f;
+                rlfo[r].setSmooth (smoothFraction);
+                rlfoR[r].setSmooth (smoothFraction);
                 rlfoOut[r] = rlfo[r].advance (style, rate * fdtS, classicLfo);
                 rlfoOutY[r] = rlfo[r].yOutput();
                 // stereo: the right lane has random numbers of its own
@@ -1320,6 +1323,9 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
         {
             const float rate = rs.sync == 4 ? vc.lfoFactor * lfoRateHz (rs.sync, rs.rateKnob, rs.division, g.bpm, g.concertA, lastSemis, rs.keyTranspose, rs.keyTune) : rs.rate;
             if (rs.syncType == 1 && classicLfo && (rs.style == 3 || rs.style == 4)) { rlfo[r].classicClock (freeAttractorStartAt (rs.style, g.rlfoUnits, r), 0.0f); rlfoR[r].classicClock (freeAttractorStartAt (rs.style, g.rlfoUnits, r), 0.0f); }
+            const float smoothFraction = ri.smooth >= 0 ? 0.01f * P (ri.smooth) : 0.0f;
+            rlfo[r].setSmooth (smoothFraction);
+            rlfoR[r].setSmooth (smoothFraction);
             rlfoOut[r] = rlfo[r].advance (rs.style, rate * fdtS, classicLfo);
             rlfoOutY[r] = rlfo[r].yOutput();
             // stereo: the right lane has random numbers of its own

@@ -235,6 +235,7 @@ public:
     {
         rng.seed (s);
         prev = rng.bi();
+        held = prev;
         next = rng.bi();
         lx = 0.1f + 0.1f * rng.uni();
         ly = 0.0f;
@@ -254,7 +255,11 @@ public:
         phase = 0.0f;
         sh.step = 0;
         prev = sh.held (prev);
+        held = prev;
     }
+
+    /** The imported sample and hold glides to each new value over this fraction of the step (cosine ease, m-557): 0 holds. */
+    void setSmooth (float fraction) noexcept { smooth = fraction; }
 
     /** The Y output (-1 .. 1) of the last advance: the z coordinate of the Lorenz LFO, -1 for every other style. */
     float yOutput() const noexcept { return outY; }
@@ -353,11 +358,13 @@ public:
         {
             sh->step = 0; // before the first start of the clock the held value is the first one of the measured stream of the source
             prev = sh->held (prev);
+            held = prev;
         }
         while (phase >= 1.0f && wraps < 64)
         {
             phase -= 1.0f;
             ++wraps;
+            held = prev;
             prev = next;
             next = rng.bi();
             if (streamed)
@@ -380,7 +387,7 @@ public:
                 return std::clamp (2.0f * lerp (a, b, f), -1.0f, 1.0f);
             }
             case 1: // sample and hold
-                return prev;
+                return smooth > 1.0e-4f ? lerp (held, prev, 0.5f - 0.5f * std::cos (kPif * std::min (1.0f, phase / smooth))) : prev;
             case 2: // sine interpolation between random values
                 return lerp (prev, next, 0.5f - 0.5f * std::cos (kPif * phase));
             default:
@@ -392,6 +399,7 @@ private:
     Rng rng;
     float prev = 0, next = 0, phase = 0, grad0 = 0, grad1 = 0, lx = 0.1f, ly = 0, lz = 0;
     float outY = -1.0f, unitsDone = 0.0f, headUnits = 0.0f, holdAt = 0.0f;
+    float smooth = 0.0f, held = 0.0f;
 };
 } // namespace synth
 } // namespace synthyboy

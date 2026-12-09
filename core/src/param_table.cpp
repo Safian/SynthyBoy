@@ -1106,6 +1106,10 @@ constexpr ParamInfo kRaw[] = {
     cont ("osc2.hz_offset", "Osc 2 Ratio Hz Offset", "Oscillator 2", -1000.0f, 1000.0f, 0.0f, Unit::Hz, kMod, 2),
     cont ("osc3.hz_offset", "Osc 3 Ratio Hz Offset", "Oscillator 3", -1000.0f, 1000.0f, 0.0f, Unit::Hz, kMod, 2),
     cont ("osc4.hz_offset", "Osc 4 Ratio Hz Offset", "Oscillator 4", -1000.0f, 1000.0f, 0.0f, Unit::Hz, kMod, 2),
+    SB_PCT ("rlfo1.smooth", "Random LFO 1 Smooth", "Random LFO 1", 0.0f, kAuto),
+    SB_PCT ("rlfo2.smooth", "Random LFO 2 Smooth", "Random LFO 2", 0.0f, kAuto),
+    SB_PCT ("rlfo3.smooth", "Random LFO 3 Smooth", "Random LFO 3", 0.0f, kAuto),
+    SB_PCT ("rlfo4.smooth", "Random LFO 4 Smooth", "Random LFO 4", 0.0f, kAuto),
 };
 
 constexpr size_t kCount = sizeof (kRaw) / sizeof (kRaw[0]);

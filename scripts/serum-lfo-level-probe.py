@@ -4,7 +4,7 @@
 """Reads a mod source of an LFO (its X or Y output) on the reference instrument through the level of a sine oscillator.
 
 Usage: scripts/serum-lfo-level-probe.py OUT_DIR [--case h2-pad] [--osc 2] [--lfo 2] [--slot 24] [--outputs X,Y] [--rates 0.25,0.5124,1.0] [--modes Free,Trig]
-                                        [--polarities 0,1] [--amount 50] [--base-volume 0.3] [--length 20] [--note 72] [--note-start 0.1] [--extra-note KEY:VEL:START:LEN] [--type Lorenz] [--calibrate-only] [--no-capture] [--engine reference|native] [--compare-to SEC]|native]
+                                        [--polarities 0,1] [--amount 50] [--base-volume 0.3] [--length 20] [--note 72] [--note-start 0.1] [--extra-note KEY:VEL:START:LEN] [--type Lorenz] [--lfo-ops OPS] [--calibrate-only] [--no-capture] [--engine reference|native] [--compare-to SEC]|native]
   Builds from the case preset an oscillator alone (no filter, no warp, table position 0, octave 0, flat envelope) whose Volume is modulated by ONE slot SLOT of amount
   --amount percent and polarity P (kParamBipolar 0 / 1). Calibration: the same slot driven by macro 1 at the values 0, 10 .. 100 (a source of known value 0 .. 1) gives the
   level gain (rms over ten periods of the note, relative to the unmodulated note) per source value; the LFO captures (--length seconds, every rate x mode x polarity x
@@ -78,6 +78,7 @@ def main() -> int:
     ap.add_argument("--note-start", type=float, default=0.1)
     ap.add_argument("--extra-note", default="", help="a second note `key:vel:start:length` played after the first (the series then covers both)")
     ap.add_argument("--type", default="Lorenz")
+    ap.add_argument("--lfo-ops", default="", help="more serum-variants.py ops appended to every LFO capture, e.g. `set:LFO1.kParamSmooth=0.5`")
     ap.add_argument("--calibrate-only", action="store_true")
     ap.add_argument("--no-capture", action="store_true")
     ap.add_argument("--engine", default="reference", choices=("reference", "native"))
@@ -119,7 +120,7 @@ def main() -> int:
                 for p in pols:
                     name = f"{out_name}_{mode}_r{rate.replace('.', 'p')}_p{p}"
                     ops = (f"{base};{pol_ops(p)};key:ModSlot{a.slot}.source=[{sid},0];set:{lfo_key}.kParamRate={rate};set:{lfo_key}.kParamMode=\"{mode}\";"
-                           f"set:{lfo_key}.kParamBeatSync=0;set:{lfo_key}.kParamType=\"{a.type}\"")
+                           f"set:{lfo_key}.kParamBeatSync=0;set:{lfo_key}.kParamType=\"{a.type}\"" + (";" + a.lfo_ops if a.lfo_ops else ""))
                     caps.append((name, ops, p))
     if not a.no_capture:
         run_variants(a, out, [("plain", f"{base};set:ModSlot{a.slot}.kParamAmount=0")] + [(n, o) for n, o, _ in caps], f"{a.note}:100:{a.note_start}:{a.length}" + (f",{a.extra_note}" if a.extra_note else ""), a.analyse_to + 0.9, "run_lfo")

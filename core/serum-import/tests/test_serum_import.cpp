@@ -335,6 +335,23 @@ TEST (serum_dirty_mg_var_defaults_to_zero_and_ems_skips_makeup)
     CHECK_NEAR (value (emsRes, "filter1.source_wet_trim"), 0.0f, 1.0e-5);
 }
 
+// A sample and hold LFO's Smooth is the share of the step over which it glides (0 .. 100 %); an attractor ignores it
+TEST (serum_random_lfo_smooth_is_the_glide_share_of_a_sample_and_hold)
+{
+    auto smoothOf = [&] (const char* type)
+    {
+        Preset p;
+        p.set ("LFO1", map ({ { "plainParams", map (withText ({ { "kParamBeatSync", 0 }, { "kParamRate", 2 }, { "kParamSmooth", 40 } }, { { "kParamType", type } })) } }));
+        p.set ("ModSlot0", map ({ { "source", nums ({ 7, 0 }) }, { "destModuleTypeString", text ("VoiceFilter") }, { "destModuleID", num (0) }, { "destModuleParamName", text ("kParamFreq") },
+                                  { "destModuleParamID", num (3) }, { "plainParams", plain ({ { "kParamAmount", 10 } }) } }));
+        const SerumImportResult r = run (p.file());
+        CHECK_EQ (r.report.unaccounted, 0);
+        return static_cast<double> (norm (r, "rlfo1.smooth"));
+    };
+    CHECK_NEAR (smoothOf ("RandomSH"), 40.0, 1e-3);
+    CHECK_NEAR (smoothOf ("Lorenz"), 0.0, 1e-3);
+}
+
 TEST (serum_tempo_synced_rise_steps_in_powers_of_two_seconds)
 {
     // measured against the reference (m-409): a tempo-synced Rise is 2^m seconds with m = floor((dial - 0.23) / 0.287) - 7, at most 64 s, 0 for a dial of 0
