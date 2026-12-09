@@ -440,7 +440,7 @@ def cmd_make_clean(args):
     osc0 = mod["Oscillator0"]
     osc0["plainParams"] = {
         "kParamEnable": 0.0 if args.noise else 1.0,
-        "kParamVolume": 0.5,
+        "kParamVolume": args.osc_volume,
         "kParamUnison": 1.0,
         "kParamPan": args.pan,
         "kParamOctave": 0.0,
@@ -1412,6 +1412,7 @@ def main():
     p_mc.add_argument("--sustain", action="store_true", help="Full sustain Env0 instead of 40ms burst")
     p_mc.add_argument("--noise", action="store_true", help="use NoiseOsc3 white noise instead of sawtooth Oscillator0")
     p_mc.add_argument("--set", dest="set_fx_param", action="append", default=[], help="kParamName=value")
+    p_mc.add_argument("--osc-volume", type=float, default=0.5, help="volume of the probe oscillator (the level of the probe signal; default 0.5)")
     p_mc.add_argument("--move-slot", action="append", default=[], help="FROM:TO, move the slot FROM of --rack to position TO (the list keeps its length; --only-slot counts after the move)")
     p_mc.add_argument("--keep-routing", action="store_true", help="keep the template routing slot of oscillator 1 (destination and bus sends)")
     p_mc.add_argument("--in-place", action="store_true", help="keep the isolated slot in its own rack (default: move a rack 1 / 2 slot to rack 0)")
