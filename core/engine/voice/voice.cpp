@@ -285,6 +285,13 @@ float Voice::modulatedSlow (int idx, float b, float d) const noexcept
             const float moved = std::max (0.0f, std::min (knob + d, std::max (knob, 1.0f)));
             return 100.0f * (squareKnob ? moved * moved : moved * moved * moved);
         }
+        // the portamento time is the fifth root of its fraction of the 8 s range (measured: a slot at 1 .. 40 percent on a base of 0.7 s gives 0.76 .. 8 s); the sum of the knob and its modulation stops at the knob ends
+        if (idx == pidx->master.portTime)
+        {
+            const float top = infos[idx].max;
+            const float knob = std::pow (std::clamp (b / top, 0.0f, 1.0f), 0.2f);
+            return top * std::pow (clamp01 (knob + d), 5.0f);
+        }
         // the Fine knob of an oscillator is a +-100 cent knob: the sum of the knob and its modulation stops at the knob end (unipolar 100 percent of a half scale source reaches +100 cents)
         for (int o = 0; o < 4; ++o)
             if (idx == pidx->osc[o].tune)
@@ -968,9 +975,11 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
 
     // ---- pitch of the note
     const MasterIdx& mi = pi.master;
+    bool glideStarted = false;
     if (glideTime < 0.0f)
     {
-        float t = g.base[mi.portTime] * 0.001f;
+        glideStarted = true;
+        float t = P (mi.portTime) * 0.001f; // the modulated time (the first period of a note reads it once more after its matrix, below)
         if (g.base[mi.portScaled] >= 0.5f)
             t *= std::min(std::fabs (glideOffset) / 12.0f, 4.0f);
         glideTime = t;
@@ -1005,7 +1014,7 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
             }
     }
     // the master transpose and tune are added after the matrix of this period (noteSemis below): a slot on master.tune moves the pitch like one on an oscillator tune
-    const float noteSemisKnobless = tuneTrack + glideOffset + bend + tuneExpr;
+    float noteSemisKnobless = tuneTrack + glideOffset + bend + tuneExpr;
     lastSemis = tuneTrack + glideOffset;
 
     if (g.baseEpoch == 0 || !vcCacheValid || vcCacheEpoch != g.baseEpoch || vcCacheSequence != sequence) // epoch 0: the caller gives no epoch, nothing is kept
@@ -1105,6 +1114,20 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
         std::copy (std::begin (src), std::end (src), std::begin (srcR));
         clearMod();
         { SB_SECTION (sections::tickMatrix); g.matrix->evaluate (ctx); }
+        if (glideStarted && glideStart != 0.0f) // the portamento time of a new note is read modulated (a slot on master.portamento.time: velocity, a macro, the wheel)
+        {
+            float t = P (mi.portTime) * 0.001f;
+            if (g.base[mi.portScaled] >= 0.5f)
+                t *= std::min (std::fabs (glideStart) / 12.0f, 4.0f);
+            if (t != glideTime)
+            {
+                const float before = glideOffset;
+                glideTime = t;
+                glideOffset = t > 0.0f ? glideStart * (1.0f - powerShape (clamp01 (glideElapsed / t), -glideSlope * 0.5f)) : 0.0f;
+                noteSemisKnobless += glideOffset - before; // the pitch of this first period follows the modulated time too
+                lastSemis += glideOffset - before;
+            }
+        }
     }
     // ---- envelopes (times read with last period's modulation)
     {

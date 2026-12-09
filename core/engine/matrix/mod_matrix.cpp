@@ -28,7 +28,7 @@ bool startsWith (const char* s, const char* prefix) noexcept
     the note is the voice's, so the voice matrix modulates them. */
 bool isVoiceParam (const ParamInfo& info) noexcept
 {
-    static const char* const prefixes[] = { "osc", "noise.", "filter1.", "filter2.", "env", "lfo", "rlfo", "mod", "master.tune", "master.transpose" };
+    static const char* const prefixes[] = { "osc", "noise.", "filter1.", "filter2.", "env", "lfo", "rlfo", "mod", "master.tune", "master.transpose", "master.portamento.time" };
     for (const char* p : prefixes)
         if (startsWith (info.key, p))
             return true;
@@ -399,6 +399,10 @@ void ModMatrix::compile (const float* base) noexcept
             c.width = 100.0f;
         else if ((dest == pi.filter[0].level && sourceDrive1 >= 0) || (dest == pi.filter[1].level && sourceDrive2 >= 0))
             c.width = 1.0f; // Signed sum in the imported output knob's normalized coordinate.
+        else if (c.classicTransfer && (dest == pi.master.tune || dest == pi.osc[0].pitchCoarse || dest == pi.osc[1].pitchCoarse || dest == pi.osc[2].pitchCoarse))
+            c.width = kClassicCoarseModSpan; // the master tune and the oscillator Coarse of the source share one modulation span of 128 st
+        else if (c.classicTransfer && dest == pi.master.portTime)
+            c.width = 1.0f; // summed in the knob domain (the fifth root of the fraction of the range), see Voice::modulatedSlow
         else if (c.classicTransfer && dest == pi.master.volume)
         {
             c.global = false; // Classic VoiceAmp modulation scales each voice linearly: gain 1 + modulation, the knob domain is [0, 2].
