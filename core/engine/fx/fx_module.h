@@ -181,6 +181,10 @@ public:
         const float level = levelGainOf (base, delta);
         return level * std::sqrt (std::max (makeupPower (f, base, delta, program), 1.0e-4f));
     }
+    /** The imported rack clock (FxChain::runRack): the units behind this module in the main rack had signal above kRackRestLevel at their output within the hold time kRackHoldSec before the
+     *  start of this block, and this many samples of the block are still inside that time. The modulated units of the imported mode (Chorus, Ring Mod) run their sweep or carrier while it lasts,
+     *  as the source rack stays awake for the tails behind a unit (set by the chain before every block). */
+    int rackAwakeSamples = 0;
     /** Position of the current call inside the control period (set by process ()). */
     int callOffset() const noexcept { return t0Now; }
     int callPeriod() const noexcept { return periodNow; }

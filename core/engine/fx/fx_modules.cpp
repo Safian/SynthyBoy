@@ -202,7 +202,7 @@ public:
         fx.set (p);
     }
     void idleAdvance (int n) noexcept override { fx.idle (n); }
-    void run (float* l, float* r, int n) noexcept override { fx.process (l, r, n, callOffset(), callPeriod()); }
+    void run (float* l, float* r, int n) noexcept override { fx.rackAwakeSamples = rackAwakeSamples; fx.process (l, r, n, callOffset(), callPeriod()); }
 
 private:
     Chorus fx;
@@ -611,7 +611,7 @@ public:
             if (useClassicAllpasses)
                 allpasses.process (l + pos, r + pos, wl, wr, chunk, t0Base + pos, invP, period);
             else if (useClassicRingMod)
-                ringMod.process (l + pos, r + pos, wl, wr, chunk, ringHz, ringDriveGain, ringRate);
+                ringMod.process (l + pos, r + pos, wl, wr, chunk, ringHz, ringDriveGain, ringRate, rackAwakeSamples - pos);
             else if (useClassicLow6)
             {
                 low6Left.process (l + pos, wl, chunk, t0Base + pos, invP, period);
@@ -676,8 +676,6 @@ private:
         static constexpr float kStartGrowth = 0.02663f; // y0
         static constexpr float kPhasePerE = 20.0f;      // carrier radians per e-fold of y
         static constexpr float kPhase0 = 0.82f;         // the carrier sine starts at this phase
-        static constexpr float kIdleLevel = 3.05e-5f;   // the rest level and hold of the carrier (m-445)
-        static constexpr float kIdleHoldSec = 0.032f;
         static constexpr float kDriveLinearDbPerPercent = 0.345f; // the carrier gain in dB against the drive in percent: 0.345 d - 0.00145 d^2 (m-445)
         static constexpr float kDriveQuadDb = 0.00145f;
         /** The drive knob is 0 .. 20 dB in the module (5 per cent per dB). */
@@ -689,13 +687,13 @@ private:
         double phase = 0.0;
         int hold = 0;
 
-        void process (const float* inL, const float* inR, float* outL, float* outR, int n, float hz, float driveGain, double rate) noexcept
+        void process (const float* inL, const float* inR, float* outL, float* outR, int n, float hz, float driveGain, double rate, int rackAwakeSamples) noexcept
         {
             const double inc = 6.283185307179586 * static_cast<double> (hz) / rate;
-            const int holdSamples = static_cast<int> (kIdleHoldSec * static_cast<float> (rate));
+            const int holdSamples = static_cast<int> (kRackHoldSec * static_cast<float> (rate));
             for (int i = 0; i < n; ++i)
             {
-                if (std::max (std::fabs (inL[i]), std::fabs (inR[i])) > kIdleLevel) hold = holdSamples;
+                if (std::max (std::fabs (inL[i]), std::fabs (inR[i])) > kRackRestLevel || i < rackAwakeSamples) hold = holdSamples;
                 if (hold > 0)
                 {
                     --hold;

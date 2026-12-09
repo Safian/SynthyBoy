@@ -3787,6 +3787,141 @@ TEST (fx_imported_chorus_start_lead_puts_the_later_bursts_on_the_source_taps)
     }
 }
 
+// The sweep of the imported chorus stands still through a pause (rack clock, m-535). Reference: the source ladder chorus (Rate 0.0614 Hz, Feedback 13.4, Delay 4.54 and 0.94 ms,
+// Wet 71.9, the depth of the imported default 0.8125) on clicks: a click at 3.05 s after a lead-in click at 0.05 s has the taps of the click at 3.55 s after a first click at 3.05 s (the sweep did not move in the 3 s pause), deconvolved
+// taps of the left channel 28.29 / 40.17 ms (shorter / longer) in both series. A stop level that keeps the sweep awake for the decaying tail of a click moves the taps after the pause.
+TEST (fx_imported_chorus_sweep_stands_still_through_a_pause_of_three_seconds)
+{
+    ParamValues values = ParamValues::defaults();
+    const auto key = [] (const char* name) { return static_cast<size_t> (findParamIndex (hashKey (name))); };
+    values.plain[key ("chorus.mix")] = 71.93f;
+    values.plain[key ("chorus.rate")] = 0.0613916f;
+    values.plain[key ("chorus.sync")] = 0.0f;
+    values.plain[key ("chorus.depth")] = 81.25f;
+    values.plain[key ("chorus.feedback")] = 13.3889f;
+    values.plain[key ("chorus.delay1")] = 0.95f * 4.5431f + 1.0f;
+    values.plain[key ("chorus.delay2")] = 0.95f * 0.93636f + 1.0f;
+    values.plain[key ("chorus.voices")] = 1.0f;
+    values.plain[key ("chorus.filter_cutoff")] = 2962.9f;
+    values.plain[key ("chorus.classic_phase")] = 94.9685f;
+    const auto burst = [] (int j) { return 0.15f * std::sin (6.2831853f * static_cast<float> (j) / 220.0f) * std::exp (-static_cast<float> (j) / 150.0f); };
+    const auto render = [&] (const std::vector<double>& clicks) {
+        auto module = synth::makeFxModule (0);
+        module->prepare (kSr);
+        synth::FxFrame frame;
+        frame.sampleRate = kSr;
+        module->update (frame, values.plain, nullptr);
+        const int n = static_cast<int> (kSr * 5.0);
+        std::vector<float> l (n, 0.0f), r (n, 0.0f);
+        for (double c : clicks)
+        {
+            const size_t at = static_cast<size_t> (kSr * c);
+            for (int j = 0; j < 580; ++j)
+                l[at + static_cast<size_t> (j)] = r[at + static_cast<size_t> (j)] = burst (j);
+        }
+        module->process (l.data(), r.data(), n, 0, n);
+        return l;
+    };
+    const auto taps = [&] (const std::vector<float>& l, double click, float* longer, float* shorter) {
+        const int base = static_cast<int> (kSr * click);
+        const int from = static_cast<int> (kSr * 0.0015), to = static_cast<int> (kSr * 0.060);
+        std::vector<float> corr (static_cast<size_t> (to + 1), 0.0f);
+        for (int d = from; d <= to; ++d)
+        {
+            float s = 0.0f;
+            for (int j = 0; j < 580; ++j)
+                s += l[static_cast<size_t> (base + d + j)] * burst (j);
+            corr[static_cast<size_t> (d)] = s;
+        }
+        int a = from;
+        for (int d = from; d <= to; ++d)
+            if (corr[static_cast<size_t> (d)] > corr[static_cast<size_t> (a)]) a = d;
+        int b = -1;
+        for (int d = from; d <= to; ++d)
+            if (std::abs (d - a) > static_cast<int> (kSr * 0.004) && (b < 0 || corr[static_cast<size_t> (d)] > corr[static_cast<size_t> (b)])) b = d;
+        const float ta = 1000.0f * static_cast<float> (a) / static_cast<float> (kSr), tb = 1000.0f * static_cast<float> (b) / static_cast<float> (kSr);
+        *longer = std::max (ta, tb);
+        *shorter = std::min (ta, tb);
+    };
+    const std::vector<float> withLeadIn = render ({ 0.05, 3.05 }), withoutLeadIn = render ({ 3.05, 3.55 });
+    float longerA = 0.0f, shorterA = 0.0f, longerB = 0.0f, shorterB = 0.0f;
+    taps (withLeadIn, 3.05, &longerA, &shorterA);
+    taps (withoutLeadIn, 3.55, &longerB, &shorterB);
+    CHECK (std::fabs (longerA - longerB) < 0.35f);
+    CHECK (std::fabs (shorterA - shorterB) < 0.35f);
+    CHECK (std::fabs (longerA - 40.17f) < 1.4f);
+    CHECK (std::fabs (shorterA - 28.29f) < 1.4f);
+}
+
+// The Ring Mod carrier of the imported mode runs on the rack clock (m-536): it advances for the samples the chain reports as awake (units behind it still have signal, FxModule::rackAwakeSamples),
+// as the source carrier of a rack runs through the tails behind it. Reference (m-445): the source carrier peaks after a note at the knob 0 (8.176 Hz) 0.100 at 0.45 .. 0.575 s of running time. A 0.1 s tone,
+// awake reported up to 0.45 s, 1.5 s of rest and a second tone start the carrier of the second tone at the value of a tone that ran 0.45 s; without the report it starts at that of 0.13 s (0.053 against 0.116 measured here).
+TEST (fx_imported_ring_mod_carrier_runs_through_the_awake_time_reported_by_the_rack)
+{
+    using namespace synthyboy::synth;
+    int model = -1, style = -1;
+    for (int m = 0; m < 80 && model < 0; ++m)
+        for (int s = 0; s < 12; ++s)
+            if (filters::extraFilterTypeOf (m, s) == static_cast<int> (filters::FilterType::RingMod))
+            {
+                model = m;
+                style = s;
+                break;
+            }
+    CHECK (model >= 0);
+    constexpr int sr = 48000;
+    const auto render = [&] (bool reportAwake)
+    {
+        ParamValues values = ParamValues::defaults();
+        const auto setKey = [&] (const char* name, float value)
+        {
+            const int idx = findParamIndex (hashKey (name));
+            CHECK (idx >= 0);
+            if (idx >= 0) values.plain[idx] = value;
+        };
+        setKey ("fxfilter.classic_mix", 1.0f);
+        setKey ("fxfilter.model", static_cast<float> (model));
+        setKey ("fxfilter.style", static_cast<float> (style));
+        setKey ("fxfilter.cutoff", 8.17579937f);
+        setKey ("fxfilter.mix", 100.0f);
+        auto module = makeFxModule (5);
+        module->prepare (static_cast<double> (sr));
+        FxFrame f;
+        f.sampleRate = static_cast<double> (sr);
+        std::vector<float> in (static_cast<size_t> (sr * 3), 0.0f);
+        for (size_t i = 0; i < in.size(); ++i)
+        {
+            const double t = static_cast<double> (i) / sr;
+            if (t < 0.1 || (t >= 2.0 && t < 2.4))
+                in[i] = 0.3f * std::sin (static_cast<float> (i) * 0.034239f);
+        }
+        std::vector<float> left (in), right (in);
+        for (int pos = 0; pos + kControlPeriod <= static_cast<int> (in.size()); pos += kControlPeriod)
+        {
+            const double t = static_cast<double> (pos) / sr;
+            module->rackAwakeSamples = (reportAwake && t >= 0.1 && t < 0.45) ? kControlPeriod : 0;
+            module->update (f, values.plain, nullptr);
+            module->process (left.data() + pos, right.data() + pos, kControlPeriod, 0, kControlPeriod);
+        }
+        // the carrier peak over the first 0.125 s of the second tone: the gain of the output against the input over 8 ms windows
+        double best = 0.0;
+        const int win = sr / 125;
+        for (int i = 2 * sr; i < static_cast<int> (2.125 * sr); i += win / 2)
+        {
+            double xy = 0.0, xx = 0.0;
+            for (int k = 0; k < win; ++k)
+            {
+                xy += static_cast<double> (in[static_cast<size_t> (i + k)]) * left[static_cast<size_t> (i + k)];
+                xx += static_cast<double> (in[static_cast<size_t> (i + k)]) * in[static_cast<size_t> (i + k)];
+            }
+            best = std::max (best, std::fabs (xy / xx));
+        }
+        return best;
+    };
+    CHECK_NEAR (render (true), 0.100, 0.03);
+    CHECK (render (false) < 0.07);
+}
+
 // Imported Chorus clamps depth above knob 26.0 (p.depth <= 0.8125 -> 62.6 ms max extent, equal on L and R),
 // sweeps at the Rate knob in Hz while the stage is active and pauses on silence (m-440), and leaves native Chorus untouched.
 TEST (fx_imported_chorus_depth_clamp_and_rate_law)

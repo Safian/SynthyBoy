@@ -171,6 +171,9 @@ private:
     bool asleepNow = false;         // asleep ()
     bool busDeferred = false;
     int quietRun = 0, holdSamples = 0;   // samples of silence in and out so far, and how many are needed
+    /** The imported rack clock (FxModule::rackAwakeSamples): for the item at each place of the main rack, how long the units behind it have had signal above kRackRestLevel, from the blocks before. */
+    int lastAboveRest (const float* l, const float* r, int n) const noexcept;
+    int awakeBehind[32] = {};
     void idleRack (int rack, int n, int depth) noexcept;
     int idleSettled = 0;            // consecutive updates with the same inputs that ended with nothing on
     /** What the derivation of update () reads besides the parameters. */
