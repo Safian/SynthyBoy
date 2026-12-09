@@ -160,6 +160,8 @@ def fx_slot_info(slot: dict):
     if name is None:
         return None, False, {}
     pp = slot[name].get("plainParams", {})
+    if not isinstance(pp, dict):   # a unit stored without parameters
+        pp = {}
     en = pp.get("kParamEnable", 1.0)
     on = en >= 0.5 if isinstance(en, (int, float)) else True
     return name, on, pp
@@ -533,6 +535,8 @@ def cmd_make_clean(args):
     if args.only_slot is not None:
         slot = mod[args.rack]["FX"][args.only_slot]
         name, _, _ = fx_slot_info(slot)
+        if args.bare:
+            slot[name]["plainParams"] = {"kParamEnable": 1.0}
         for kv in args.set_fx_param:
             param_name, val_str = kv.split("=", 1)
             if val_str in ("true", "false"):
@@ -1398,6 +1402,36 @@ def cmd_nl_curve(args):
         print(f"Fit {name:24s}: T={best_t:7.4f} ({20*math.log10(best_t):+6.2f} dBFS)  rmse={best_err:.5f}")
 
 
+def cmd_find_unit(args):
+    """Print `PRESET RACK SLOT` of factory presets that hold an enabled unit of the type, never a preset of the survey or holdout manifests."""
+    skip = set()
+    for mf in sorted((Path(__file__).resolve().parent.parent / "tools" / "preset-render").glob("serum-factory-*.json")):
+        for c in json.loads(mf.read_text()).get("cases", []):
+            skip.add(c.get("preset"))
+    root = args.serum_root / "Presets" / "Factory"
+    found = 0
+    for path in sorted(root.rglob("*.SerumPreset")):
+        rel = str(path.relative_to(root))
+        if rel in skip:
+            continue
+        try:
+            _, _, _, data, _ = decode_serum_cbor(path)
+        except Exception:
+            continue
+        for rk in ("FXRack0", "FXRack1", "FXRack2"):
+            for i, entry in enumerate(data.get(rk, {}).get("FX", []) if isinstance(data.get(rk), dict) else []):
+                try:
+                    name, on, _ = fx_slot_info(entry)
+                except AttributeError:   # a unit whose plainParams is not a map (an empty unit): not a template
+                    continue
+                if name and name.rstrip("0123456789") == args.unit and on:
+                    print(f"{rel}\t{rk}\t{i}")
+                    found += 1
+        if found >= args.count:
+            break
+    sys.exit(0 if found else 1)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -1471,6 +1505,7 @@ def main():
     p_mc.add_argument("--route", dest="set_route", action="append", default=[], help="oscillator 1 routing slot parameter, kParamName=value (e.g. kParamFXBus1Level=50)")
     p_mc.add_argument("--global", dest="set_global", action="append", default=[], help="global parameter, kParamName=value (e.g. kParamFXBus1Vol=0.5)")
     p_mc.add_argument("--env", dest="set_env", action="append", default=[], help="Env0 parameter, kParamName=value (e.g. kParamSustain=0.1)")
+    p_mc.add_argument("--bare", action="store_true", help="the isolated unit keeps only kParamEnable: every other parameter is absent, so the instrument takes its own default (the --set values are applied after)")
     p_mc.add_argument("--out", type=Path, required=True)
     p_mc.set_defaults(func=cmd_make_clean)
 
@@ -1657,6 +1692,12 @@ def main():
     p_hf = sub.add_parser("hall-fit", help="Fit RBJ and 1st-order shelf curves for Hall fq/fb sweeps in DIR/ref")
     p_hf.add_argument("dir", type=Path)
     p_hf.set_defaults(func=cmd_hall_fit)
+
+    p_fu = sub.add_parser("find-unit", help="List factory presets (not of the survey or holdout manifests) with an enabled unit of a type: PRESET RACK SLOT")
+    p_fu.add_argument("unit", help="module type without the instance number, for example FXReverb")
+    p_fu.add_argument("--serum-root", type=Path, default=SERUM_ROOT_DEFAULT)
+    p_fu.add_argument("--count", type=int, default=1)
+    p_fu.set_defaults(func=cmd_find_unit)
 
     args = parser.parse_args()
     args.func(args)

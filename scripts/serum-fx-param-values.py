@@ -6,6 +6,7 @@
 Usage: scripts/serum-fx-param-values.py --serum-root DIR UNIT PARAM... [--by PARAM] [--round N] [--preset-list FILE] [--paths N]
   UNIT is the module type without the instance digits (FXReverb, FXDistortion, FXPhaser, ...). Every enabled instance in the three racks counts once; a parameter the file
   does not store prints as `(absent)`. With --by PARAM the histogram is split by the value of PARAM of the same unit (for example `--by kParamType`).
+  NAMES           (as the only PARAM) print the parameter names the unit stores with their unit counts
   --round N       group numbers to N decimals (default 3); --paths N prints N example preset paths per value; --preset-list FILE writes every preset path with its value.
   Exit 0 when at least one unit was found, 1 otherwise.
 """
@@ -40,7 +41,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--serum-root", type=Path, required=True)
     ap.add_argument("unit")
-    ap.add_argument("params", nargs="+")
+    ap.add_argument("params", nargs="+", help="parameter names, or NAMES as the single name: the names the unit stores, with the unit count")
     ap.add_argument("--by")
     ap.add_argument("--round", type=int, default=3)
     ap.add_argument("--paths", type=int, default=0)
@@ -51,6 +52,7 @@ def main():
     examples = defaultdict(list)
     rows = []
     found = 0
+    names = Counter()
     for path in sorted(root.rglob("*.SerumPreset")):
         try:
             data = load_preset(path)[2]
@@ -59,6 +61,7 @@ def main():
         rel = str(path.relative_to(root))
         for pp in units(data, a.unit):
             found += 1
+            names.update(pp.keys())
             by = fmt(pp.get(a.by), a.round) if a.by else ""
             for p in a.params:
                 v = fmt(pp.get(p), a.round)
@@ -66,6 +69,9 @@ def main():
                 if len(examples[(p, by, v)]) < a.paths:
                     examples[(p, by, v)].append(rel)
                 rows.append(f"{rel}\t{p}\t{by}\t{v}")
+    if a.params == ["NAMES"]:
+        print(f"{a.unit}: " + ", ".join(f"{k} x{n}" for k, n in sorted(names.items(), key=lambda kv: (-kv[1], kv[0]))))
+        return 0 if found else 1
     for (p, by), c in sorted(hist.items()):
         head = f"{a.unit}.{p}" + (f" [{a.by}={by}]" if a.by else "")
         print(f"{head}: " + ", ".join(f"{v} x{n}" for v, n in sorted(c.items(), key=lambda kv: (-kv[1], kv[0]))[:40]))

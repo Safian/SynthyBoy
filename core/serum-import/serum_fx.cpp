@@ -30,6 +30,8 @@ namespace
 {
 double clampd (double v, double lo, double hi) { return std::max (lo, std::min (hi, v)); }
 constexpr double kSerumEqFreq1 = 209.6, kSerumEqFreq2 = 2040.7, kSerumEqReso = 60.0; // the Serum 2.1.5 defaults of the equalizer bands (measured: tools/ref-compare/eqdef.py)
+constexpr double kSerumDistortionFreq = 0.5343, kSerumDistortionBw = 1.95; // the Serum 2.1.5 defaults of the distortion filter (m-549)
+constexpr double kSerumVintageParam = 70.0;           // the Serum 2.1.5 default of the Vintage reverb Scale, Scale B, Mode and Freq C (m-549)
 constexpr double kSerumLimitRatio = 1.0e5; // a Serum compressor RATIO from here on is the LIMIT detent (the file stores 1,000,000)
 
 // Threshold (dB) of the finite-ratio single-band compressor: the source reduces the held note by (1 - 1 / ratio) of the level of the instantaneous stereo peak above a threshold that depends
@@ -552,10 +554,10 @@ void Importer::fxEntry (int rack, int index, int node, const std::string& path)
                 derived ("kParamDelay", "reverb.high_shelf_gain", hsDb, "vintage_delay_damping");
             }
             const double del = position ("kParamDelay", 30.0);
-            const double vs = position ("kParamVintageScale", 50.0);
+            const double vs = position ("kParamVintageScale", kSerumVintageParam);
             const double size = position ("kParamSize", 35.0);
-            const double vsb = position ("kParamVintageScaleB", 50.0);
-            const double mode = position ("kParamMode", 0.0);
+            const double vsb = position ("kParamVintageScaleB", kSerumVintageParam);
+            const double mode = position ("kParamMode", kSerumVintageParam);
             const double fb = position ("kParamFeedback", 25.0);
             double t60 = 0.0;
             if (find ("kParamSize") < 0 && find ("kParamDelay") < 0)
@@ -581,7 +583,7 @@ void Importer::fxEntry (int rack, int index, int node, const std::string& path)
             }
             derived ("kParamVintageScaleB", "reverb.diff_a", 30.0 + 0.5 * vsb, "vintage_diffusion_from_scale_b");
             derived ("kParamMode", "reverb.diff_b", std::clamp (75.0 - 0.35 * mode, 0.0, 100.0), "vintage_mode_diffusion_balance");
-            derived ("kParamFreqC", "reverb.chorus_rate", std::clamp (0.15 + 0.04 * position ("kParamFreqC", 20.0), 0.01, 8.0), "vintage_mod_rate_from_freq_c");
+            derived ("kParamFreqC", "reverb.chorus_rate", std::clamp (0.15 + 0.04 * position ("kParamFreqC", kSerumVintageParam), 0.01, 8.0), "vintage_mod_rate_from_freq_c");
             if (const int fn = find ("kParamFreq"); fn >= 0 && isNumber (fn))
             {
                 const double x = std::clamp (num (fn) / 100.0, 0.0, 1.0);
@@ -978,16 +980,16 @@ void Importer::fxEntry (int rack, int index, int node, const std::string& path)
     {
         // The source's distortion filter is a second order low pass (12 dB per octave: Freq 0.58 and BW 0.075 give 600 Hz and Q 0.7 on a noise probe at Drive 0, Wet 100) whose corner follows the
         // 135 note scale 3.6 semitones below the Freq knob's and whose Q rises with BW: the best resonance of ours is 24 / 32 / 36 / 40 percent at BW 0.075 / 0.5 / 1 / 2 (fitted, no mechanism, m-509).
-        if (const int fn = find ("kParamFreq"); fn >= 0 && isNumber (fn))
+        // A file that leaves Freq or BW out has the source defaults Freq 0.5343 and BW 1.95 (m-549), the same law applies to them.
+        const int fn = find ("kParamFreq"), bn = find ("kParamBW");
         {
             // the offset below the knob scale is 3.6 semitones from Freq 0.5 up and 2.6 below 0.3 (best offset of eight probes, 0.5 semitone steps: +1 / +1 / +0.5 / 0 / 0 / -0.5 / 0 / +0.5 semitone against the 3.6 at Freq 0.2 .. 0.9; linear between 0.3 and 0.5, fitted, no mechanism, m-534)
-            const double knob = std::clamp (num (fn), 0.0, 1.0), offset = 3.6 - std::clamp ((0.5 - knob) / 0.2, 0.0, 1.0);
+            const double knob = std::clamp (fn >= 0 && isNumber (fn) ? num (fn) : kSerumDistortionFreq, 0.0, 1.0), offset = 3.6 - std::clamp ((0.5 - knob) / 0.2, 0.0, 1.0);
             put ("distortion.filter_cutoff", 440.0 * std::pow (2.0, (135.0 * knob - 69.0 - offset) / 12.0), nullptr);
         }
-        if (const int bn = find ("kParamBW"); bn >= 0 && isNumber (bn))
         {
             static const double kBw[] = { 0.075, 0.5, 1.0, 2.0 }, kResonance[] = { 24.0, 32.0, 36.0, 40.0 };
-            const double bw = std::clamp (num (bn), kBw[0], kBw[3]);
+            const double bw = std::clamp (bn >= 0 && isNumber (bn) ? num (bn) : kSerumDistortionBw, kBw[0], kBw[3]);
             int s = 0;
             while (s < 2 && bw > kBw[s + 1]) ++s;
             derived ("kParamBW", "distortion.filter_resonance", kResonance[s] + (kResonance[s + 1] - kResonance[s]) * (bw - kBw[s]) / (kBw[s + 1] - kBw[s]), "distortion_filter_q_from_bw_fitted");

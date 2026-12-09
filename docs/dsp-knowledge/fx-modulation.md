@@ -159,9 +159,26 @@ In imported Hall (`reverb.type == 2`, `classicWetGain >= 0`), the native 1-pole 
 
 With `kParamPreDelayBeatSync` on, the stored `kParamPreDelay` (seconds when the sync is off) is not a time: it selects one of 27 note values (triplet, straight and dotted steps from 1/256 to 1/1, 5.21 ms to 2 s at 120 BPM), the same on Hall, Space and Abyss ([m-540](../measurements/README.md#m-540)). The steps are irregular in the knob value (edges from `5e-8` to `1.55`); the importer holds the measured edges (`syncedPreDelayMs`, geometric middle of each sweep bracket) and writes the note value in milliseconds at 120 BPM into `reverb.predelay`. Our pre-delay ends at 300 ms: the longer steps are clamped and reported as approximated. The step table is fitted with no mechanism; the tempo of the host is not followed.
 
-## Imported Vintage reverb: the unstored Vintage Scale
+## Source defaults of unstored FX parameters
 
-A preset file stores only the values that differ from the default. The default of the Vintage Scale is 50: the stage capture of a factory bass (Size 45.1, Delay 22.8, no stored scale) decays by 33 dB per second, 1.76 s of the decay law at scale 50, where the scale 0 assumed before gave 0.05 s and the tail of the unit was gone within 0.5 s ([m-548](../measurements/README.md#m-548)). The stage envelope error fell from 26.2 to 2.3 dB. Test `serum_fx_vintage_reverb_without_a_stored_vintage_scale_decays_like_scale_50`.
+A preset file stores only the values that differ from the default of the unit, so a parameter that is not in the file has the source default, not ours. The defaults are the `serumDefault` column of the rule tables (`core/serum-import/serum_map.cpp`), written into the module by the importer for every absent parameter, plus the few values the importer code reads with a fallback (`serum_fx.cpp`). Two measurements decide a value ([m-549](../measurements/README.md#m-549)):
+- **Saved state.** The reference instrument, given a preset, writes its own state back without the parameters that equal the default (`synthyboy_serum_reference --probe --preset P --dump-state X`, read with `scripts/serum-state-to-preset.py` and `scripts/serum-state-defaults.py`; `scripts/serum-fx-default-scan.sh OUTDIR state UNIT kParamX=V ...`). A value that is dropped is the default exactly. A grid of values over all parameters of a unit at once finds the round defaults (`names`, `grid`); a grid value beyond the range of a parameter clamps to its end, so a default at the end of the range is dropped for every value past it.
+- **Audio.** The capture of the unit with every parameter absent against the capture with the table values stored (`scripts/serum-fx-default-scan.sh OUTDIR param UNIT ... --together`): bit-identical (`identical`) or below -100 dB (a rounded decimal). The default that has no round value is found by the audio search (`fit`).
+
+| Unit | Source defaults (parameter value; E = dropped by the saved state, A = audio only) |
+|---|---|
+| Chorus | Wet 50, Rate 0.078125, Delay 5, Delay2 0, Depth 26.458, Feedback 9.5, Filt 1000, FiltMode 0, BeatSync 0, LevelOut 0.5 (E) |
+| Compressor | Wet 100, Attack 90.13846 (A), Release 90.08452 (A), Multiband 0, Thresh 0.5, Ratio 4 (A, the saved state keeps 4), Makeup 1, XoverLow 128.3 (A), XoverHi 2500 (A), RatioBelow 0, band RatioBelow 1, Gain 0, ThreshUD 100, LevelOut 0.5 |
+| Delay | Wet 30, Feedback 40, Mode 0, HQ 1, BeatSync 1, Link 0, OffsetL 1, OffsetR 1, LevelOut 0.5 (E); TimeL 0.06236, TimeR 0.07642, Freq 848.52814, BW 6.74923 (A) |
+| Distortion | Wet 100, Drive 25, Mode kTube, PrePost 0, LPHP 0, NumStages 1, BW 1.95 (E), Freq 0.5343 (A: audio search at PrePost 1, residual 0.02 dB), LevelOut 0.5 |
+| Filter | Wet 100, Freq 0.5, Reso 0, Drive 0, Var 0, Stereo 50 (the importer table keeps 50.9 until the pan law is refitted), Pad 0, X 0, Y 0, LevelOut 0.5 (E) |
+| Flanger | Wet 100, Rate 0.078125, Depth 100, Feedback 50, Width 180, BeatSync 0, LevelOut 0.5 (E) |
+| Phaser | Wet 100, Rate 0.078125, Depth 50, Feedback 80, Freq 600, Width 180, NumPoles 4, Depth2 0.5, BeatSync 0, LevelOut 0.5 (E) |
+| Reverb, every type | Type kPlate, Wet 20, Size 35, PreDelay 0, PreDelayBeatSync 0, Feedback 25, Freq 0, FreqB 35, Width 20, Vintage Scale 70, Vintage Scale B 70, Mode 70, Freq C 70, LevelOut 0.5 (E); Delay has no round default (not dropped at any integer or k/3 .. k/18 value) |
+| Hyper / Dimension | Wet 50, Rate 40, Detune 25, Unison 4, Retrig 0, DimESize 50, DimEWet 0, DimELevelOut 0.5, LevelOut 0.5 (E) |
+| Utility | Wet 100, Width 100, Balance 0, HPF 1, LPF 20000, LFMono 0, LFXover 90, PolarityL 0, PolarityR 0, LevelOut 0.5 (E) |
+
+The importer takes the Vintage Scale, Scale B, Mode and Freq C of an absent value as 70 (the saved state drops exactly 70 for all four, and the capture with the four stored at 70 is bit-identical to the one without them; the scale 0 assumed first gave a tail of 0.05 s, the scale 50 assumed second was still not the default). The distortion filter of an absent Freq and BW uses the same laws as a stored value at 0.5343 and 1.95. Tests `serum_fx_vintage_reverb_without_a_stored_vintage_scale_decays_like_scale_70`, `serum_fx_vintage_reverb_without_stored_mode_scale_b_and_freq_c_takes_70`, `serum_fx_distortion_filter_without_stored_frequency_and_bandwidth_takes_the_source_defaults`, `serum_fx_absent_parameters_take_the_table_defaults`.
 
 ## Routes into a disabled FX unit
 

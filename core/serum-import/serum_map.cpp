@@ -661,7 +661,7 @@ const Rule kFxFilter[] = {
     { "FX", "kParamReso", "fxfilter.resonance", Conv::lin, 1, 0, X, 0, nullptr, "" },
     { "FX", "kParamDrive", "fxfilter.drive", Conv::lin, 0.2, 0, C, 0, nullptr, "filter_drive_scale_assumed" },
     { "FX", "kParamVar", "fxfilter.var", Conv::lin, 1, 0, X, kNaN, nullptr, "" },
-    { "FX", "kParamStereo", "fxfilter.pan", Conv::lin, 2, -100, X, 50.9, nullptr, "" },
+    { "FX", "kParamStereo", "fxfilter.pan", Conv::lin, 2, -100, X, 50.9, nullptr, "" },   // the source default is exactly 50 (saved state, m-549); the imported pan law was fitted with 50.9, and 50 moves the side/mid of two calibration cases by up to 0.09 dB, so the law is refitted before this value changes
     { "FX", "kParamLevelOut", "fxfilter.level", Conv::dbFromLin, 2, kLevelOutDb, X, 0.5, nullptr, "" },
     { "FX", "kParamPad", "fxfilter.clean_mode", Conv::boolean, 1, 0, X, 0, nullptr, "" },
     { "FX", "kParamX", "fxfilter.formant.x", Conv::lin, 100, 0, C, kNaN, nullptr, "filter_xy_as_formant" },
@@ -702,18 +702,18 @@ const Rule kHyper[] = {
     { "FX", "kParamDetune", "hyperdim.detune", Conv::lin, 1, 0, X, 25, nullptr, "" },
     { "FX", "kParamUnison", "hyperdim.unison", Conv::lin, 1, 0, X, 4, nullptr, "" },
     { "FX", "kParamRetrig", "hyperdim.retrig", Conv::boolean, 1, 0, X, 0, nullptr, "" },
-    { "FX", "kParamDimESize", "hyperdim.dim_size", Conv::lin, 1, 0, X, kNaN, nullptr, "" },
-    { "FX", "kParamDimEWet", "hyperdim.dim_mix", Conv::lin, 1, 0, X, kNaN, nullptr, "" },
+    { "FX", "kParamDimESize", "hyperdim.dim_size", Conv::lin, 1, 0, X, 50, nullptr, "" },
+    { "FX", "kParamDimEWet", "hyperdim.dim_mix", Conv::lin, 1, 0, X, 0, nullptr, "" },
     { "FX", "kParamLevelOut", "hyperdim.level", Conv::dbFromLin, 2, kLevelOutDb, X, 0.5, nullptr, "" },
 };
 const Rule kUtils[] = {
     { "FX", "kParamWet", "utility.mix", Conv::lin, 1, 0, X, 100, nullptr, "" },
-    { "FX", "kParamWidth", "utility.width", Conv::lin, 1, 0, C, kNaN, nullptr, "" },
+    { "FX", "kParamWidth", "utility.width", Conv::lin, 1, 0, C, 100, nullptr, "" },
     { "FX", "kParamBalance", "utility.pan", Conv::lin, 1, 0, X, 0, nullptr, "" },
     { "FX", "kParamHPF", "utility.hpf", Conv::lin, 1, 0, X, kNaN, nullptr, "" },
     { "FX", "kParamLPF", "utility.lpf", Conv::lin, 1, 0, X, 20000, nullptr, "" },
-    { "FX", "kParamLFMono", "utility.mono_bass", Conv::boolean, 1, 0, X, kNaN, nullptr, "" },
-    { "FX", "kParamLFXover", "utility.mono_freq", Conv::lin, 1, 0, X, kNaN, nullptr, "" },
+    { "FX", "kParamLFMono", "utility.mono_bass", Conv::boolean, 1, 0, X, 0, nullptr, "" },
+    { "FX", "kParamLFXover", "utility.mono_freq", Conv::lin, 1, 0, X, 90, nullptr, "" },
     { "FX", "kParamPolarityL", "utility.polarity_l", Conv::boolean, 1, 0, X, 0, nullptr, "" },
     { "FX", "kParamPolarityR", "utility.polarity_r", Conv::boolean, 1, 0, X, 0, nullptr, "" },
     { "FX", "kParamLevelOut", "utility.level", Conv::dbFromLin, 2, kLevelOutDb, X, 0.5, nullptr, "" },
@@ -724,21 +724,21 @@ const Rule kBode[] = {
     { "FX", "kParamBlur", "bode.blur", Conv::lin, 1, 0, X, 0, nullptr, "" },
     { "FX", "kParamFeedback", "bode.feed", Conv::lin, 1, 0, X, 0, nullptr, "" },
     { "FX", "kParamDelayTime", "bode.delay", Conv::ms, 1, 0, C, kNaN, nullptr, "delay_tempo_sync_flattened" },
-    { "FX", "kParamDelayBalance", "bode.balance", Conv::lin, 1, 0, X, kNaN, nullptr, "" },
-    { "FX", "kParamOutputWidth", "bode.width", Conv::lin, 1, 0, X, kNaN, nullptr, "" },
-    { "FX", "kParamRetrig", "bode.retrig", Conv::boolean, 1, 0, X, kNaN, nullptr, "" },
-    { "FX", "kParamMonoInput", "bode.mono_input", Conv::boolean, 1, 0, X, kNaN, nullptr, "" },
+    { "FX", "kParamDelayBalance", "bode.balance", Conv::lin, 1, 0, X, 0, nullptr, "" },
+    { "FX", "kParamOutputWidth", "bode.width", Conv::lin, 1, 0, X, 100, nullptr, "" },
+    { "FX", "kParamRetrig", "bode.retrig", Conv::boolean, 1, 0, X, 0, nullptr, "" },
+    { "FX", "kParamMonoInput", "bode.mono_input", Conv::boolean, 1, 0, X, 0, nullptr, "" },
     { "FX", "kParamLevelOut", "bode.level", Conv::dbFromLin, 2, kLevelOutDb, X, 0.5, nullptr, "" },
 };
 const Rule kConv[] = {
     { "FX", "kParamWet", "convolve.mix", Conv::lin, 1, 0, X, 20, nullptr, "" },
     { "FX", "kParamSize", "convolve.size", Conv::sizeLog, 1, 0, X, 100, nullptr, "" },   // measured: the impulse is stretched by SIZE / 100 (default 100 %); convolve.law = Serum reaches 0.1 .. 10
-    { "FX", "kParamTone", "convolve.tone", Conv::lin, 1, 0, X, kNaN, nullptr, "" },
-    { "FX", "kParamMinPhase", "convolve.phi_min", Conv::boolean, 1, 0, X, kNaN, nullptr, "" },
-    { "FX", "kParamPredelay", "convolve.predelay", Conv::ms, 1, 0, X, kNaN, nullptr, "" },
-    { "FX", "kParamAttack", "convolve.attack", Conv::ms, 1, 0, X, kNaN, nullptr, "" },
+    { "FX", "kParamTone", "convolve.tone", Conv::lin, 1, 0, X, 0, nullptr, "" },
+    { "FX", "kParamMinPhase", "convolve.phi_min", Conv::boolean, 1, 0, X, 0, nullptr, "" },
+    { "FX", "kParamPredelay", "convolve.predelay", Conv::ms, 1, 0, X, 0, nullptr, "" },
+    { "FX", "kParamAttack", "convolve.attack", Conv::ms, 1, 0, X, 0, nullptr, "" },
     { "FX", "kParamDecay", "convolve.decay", Conv::lin, 2.5, 0, X, 40, nullptr, "" },   // measured: an exponential envelope with the T60 = DECAY seconds (default 40 s = none); convolve.law = Serum: 0 .. 100 % = 0 .. 40 s
-    { "FX", "kParamDamping", "convolve.damp", Conv::lin, 1, 0, X, kNaN, nullptr, "" },
+    { "FX", "kParamDamping", "convolve.damp", Conv::lin, 1, 0, X, 0, nullptr, "" },
     { "FX", "kParamIpTrim", "convolve.ir_gain", Conv::lin, 1, 0, X, -18, nullptr, "" },   // measured: the impulse is normalised to the peak 1, then this gain (default -18 dB, the knob reaches -34 .. +6)
     { "FX", "kParamLevelOut", "convolve.level", Conv::dbFromLin, 2, kLevelOutDb, X, 0.5, nullptr, "" },
 };

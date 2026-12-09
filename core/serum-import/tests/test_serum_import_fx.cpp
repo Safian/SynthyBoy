@@ -2,9 +2,11 @@
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include <cmath>
+#include <cstring>
 #include <vector>
 
 #include "serum_fixtures.h"
+#include "serum_map.h"
 #include "synthyboy/fx_rack.h"
 #include "synthyboy/modulation.h"
 #include "synthyboy/preset.h"
@@ -799,15 +801,15 @@ TEST (serum_fx_reverb_predelay_tempo_sync_picks_the_measured_note_value_at_120_b
     CHECK_NEAR (slotPlain (off, 0, "reverb.predelay"), 45.0, 0.05);
 }
 
-TEST (serum_fx_vintage_reverb_without_a_stored_vintage_scale_decays_like_scale_50)
+TEST (serum_fx_vintage_reverb_without_a_stored_vintage_scale_decays_like_scale_70)
 {
-    // a file stores no default: the Vintage Scale of a unit that omits it is 50 (the stage capture of a factory bass with Size 45.1 and Delay 22.8 decays by 33 dB per second, 1.77 s of
-    // the decay law at scale 50; the scale 0 assumed before gave 0.05 s)
+    // a file stores no default: the Vintage Scale, Scale B, Mode and Freq C of a unit that omits them are 70 (the saved state of the instrument drops exactly 70 for all four, and the
+    // capture with the four stored at 70 is bit-identical to the one without them, m-549); the decay law of the importer gives 2.416 s for Size 45.1 and Delay 22.8
     const auto missing = run (wrapFxRack ({ fxModule ("FXReverb", 6.0, { { "kParamEnable", num (1.0) }, { "kParamType", text ("kVintage") }, { "kParamSize", num (45.10485231876373) }, { "kParamDelay", num (22.80530475929354) } }) }));
-    const auto stored = run (wrapFxRack ({ fxModule ("FXReverb", 6.0, { { "kParamEnable", num (1.0) }, { "kParamType", text ("kVintage") }, { "kParamSize", num (45.10485231876373) }, { "kParamDelay", num (22.80530475929354) }, { "kParamVintageScale", num (50.0) } }) }));
+    const auto stored = run (wrapFxRack ({ fxModule ("FXReverb", 6.0, { { "kParamEnable", num (1.0) }, { "kParamType", text ("kVintage") }, { "kParamSize", num (45.10485231876373) }, { "kParamDelay", num (22.80530475929354) }, { "kParamVintageScale", num (70.0) }, { "kParamVintageScaleB", num (70.0) }, { "kParamMode", num (70.0) } }) }));
     CHECK_EQ (missing.status, ImportStatus::ok);
     CHECK_NEAR (slotPlain (missing, 0, "reverb.decay"), slotPlain (stored, 0, "reverb.decay"), 1e-3);
-    CHECK_NEAR (slotPlain (missing, 0, "reverb.decay"), 1759.0, 10.0);
+    CHECK_NEAR (slotPlain (missing, 0, "reverb.decay"), 2416.0, 10.0);
 }
 
 TEST (serum_fx_phaser_pole_count_and_depth2_ride_on_the_blend_and_depth2_keys)
@@ -822,4 +824,50 @@ TEST (serum_fx_phaser_pole_count_and_depth2_ride_on_the_blend_and_depth2_keys)
     const auto d = run (wrapFxRack ({ fxModule ("FXPhaser", 8.0, { { "kParamEnable", num (1.0) } }) }));
     CHECK_NEAR (slotPlain (d, 0, "phaser.blend"), 3.0 * 100.0 / 17.0, 0.05);
     CHECK_NEAR (slotPlain (d, 0, "phaser.depth2"), 24.0, 1e-3);
+}
+
+TEST (serum_fx_absent_parameters_take_the_table_defaults)
+{
+    // one table of source defaults (the serumDefault column): a unit that stores only its Enable has every table row at the converted default, the Chorus, Flanger, Utility, Hyper and Bode rows whose key no
+    // special mapping rewrites
+    struct Unit { const char* name; double code; int type; };
+    const Unit units[] = { { "FXChorus", 1.0, kFxTypeChorus }, { "FXFlanger", 7.0, kFxTypeFlanger }, { "FXUtils", 11.0, kFxTypeUtility }, { "FXBode", 12.0, kFxTypeBode } };
+    int checked = 0;
+    for (const Unit& u : units)
+    {
+        const auto r = run (wrapFxRack ({ fxModule (u.name, u.code, { { "kParamEnable", num (1.0) } }) }));
+        CHECK_EQ (r.status, ImportStatus::ok);
+        size_t count = 0;
+        const auto* rows = synthyboy::serumimport::fxRulesOf (u.type, count);
+        for (size_t i = 0; i < count; ++i)
+        {
+            const auto& rule = rows[i];
+            if (! std::isfinite (rule.serumDefault) || rule.conv == synthyboy::serumimport::Conv::enumName || std::strcmp (rule.key, "utility.hpf") == 0)
+                continue;
+            const double got = slotPlain (r, 0, rule.key);
+            if (got < -99998.0) continue;   // the key is not a parameter of the module
+            CHECK_NEAR (got, synthyboy::serumimport::convert (rule, rule.serumDefault), 1e-3 * std::max (1.0, std::fabs (got)));
+            ++checked;
+        }
+    }
+    CHECK (checked >= 20);
+}
+
+TEST (serum_fx_distortion_filter_without_stored_frequency_and_bandwidth_takes_the_source_defaults)
+{
+    // a file stores no default: Freq 0.5343 and BW 1.95 of the distortion filter (m-549), the same laws as for a stored value
+    const auto missing = run (wrapFxRack ({ fxModule ("FXDistortion", 4.0, { { "kParamEnable", num (1.0) }, { "kParamPrePost", num (1.0) } }) }));
+    const auto stored = run (wrapFxRack ({ fxModule ("FXDistortion", 4.0, { { "kParamEnable", num (1.0) }, { "kParamPrePost", num (1.0) }, { "kParamFreq", num (0.5343) }, { "kParamBW", num (1.95) } }) }));
+    CHECK_EQ (missing.status, ImportStatus::ok);
+    CHECK_NEAR (slotPlain (missing, 0, "distortion.filter_cutoff"), slotPlain (stored, 0, "distortion.filter_cutoff"), 1e-3);
+    CHECK_NEAR (slotPlain (missing, 0, "distortion.filter_resonance"), slotPlain (stored, 0, "distortion.filter_resonance"), 1e-3);
+    CHECK_NEAR (slotPlain (missing, 0, "distortion.filter_resonance"), 39.5, 0.5);
+}
+
+TEST (serum_fx_vintage_reverb_without_stored_mode_scale_b_and_freq_c_takes_70)
+{
+    const auto missing = run (wrapFxRack ({ fxModule ("FXReverb", 6.0, { { "kParamEnable", num (1.0) }, { "kParamType", text ("kVintage") } }) }));
+    const auto stored = run (wrapFxRack ({ fxModule ("FXReverb", 6.0, { { "kParamEnable", num (1.0) }, { "kParamType", text ("kVintage") }, { "kParamVintageScale", num (70.0) }, { "kParamVintageScaleB", num (70.0) }, { "kParamMode", num (70.0) }, { "kParamFreqC", num (70.0) } }) }));
+    for (const char* key : { "reverb.decay", "reverb.diff_a", "reverb.diff_b", "reverb.chorus_rate" })
+        CHECK_NEAR (slotPlain (missing, 0, key), slotPlain (stored, 0, key), 1e-3);
 }
