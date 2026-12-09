@@ -1451,7 +1451,7 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
         velGain = track >= 0.0f ? lerp (1.0f, v2, track) : lerp (1.0f, 1.0f - v2, -track);
         const bool classicMatrix = g.base[pi.classicMatrixTransfer] >= 0.5f;
         if (classicMatrix && mi.volume >= 0)
-            voiceAmp = std::clamp (1.0f + mod[static_cast<size_t> (mi.volume)], 0.0f, 2.0f);
+            voiceAmp = std::clamp (1.0f + mod[static_cast<size_t> (mi.volume)], -1.0f, 3.0f); // measured: a unipolar source at 100 % reaches gain 3, a negative sum inverts the voice (m-529)
     }
     if (fresh)
     {

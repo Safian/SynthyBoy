@@ -2571,6 +2571,43 @@ TEST (voice_classic_voice_amp_linear_gain_and_pd_phase)
     CHECK_NEAR (p1, 0.25f + 0.1f * 5.275f * 0.0625f, 1e-5f);
 }
 
+// The imported VoiceAmp gain is 1 + 2 x amount x source for a unipolar source, unclamped at the top and inverting below zero (reference measurement, m-529): a unipolar
+// macro at 100 % amount gives gain 3 (+9.54 dB), 75 % gives 2.5, -50 % gives 0, -75 % gives -0.5 (the voice is inverted), -100 % gives -1.
+TEST (voice_classic_voice_amp_unipolar_span_reaches_three_and_inverts)
+{
+    auto render = [] (double amount)
+    {
+        auto e = make();
+        set (*e, "master.volume", 0.0f);
+        set (*e, "master.velocity_track", 0.0f);
+        set (*e, "osc1.on", 1.0f);
+        set (*e, "osc1.level", 50.0f);
+        set (*e, "osc1.wavetable", static_cast<float> (kWavetableSub));
+        set (*e, "osc1.frame", 0.0f);
+        set (*e, "osc1.destination", 3.0f);
+        set (*e, "matrix.classic_transfer", 1.0f);
+        set (*e, "macro.1", 100.0f);
+        set (*e, "mod01.source", srcChoice ("macro1"));
+        set (*e, "mod01.destination", dstChoice ("master.volume"));
+        set (*e, "mod01.amount", static_cast<float> (amount));
+        set (*e, "mod01.bipolar", 0.0f);
+        return sbtest::render (*e, { sbtest::noteOn (0, 60) }, 12000, 256);
+    };
+    const auto plain = render (0.0);
+    auto gain = [&] (double amount)
+    {
+        const auto out = render (amount);
+        double num = 0.0, den = 0.0;
+        for (size_t i = 6000; i < 12000; ++i) { num += static_cast<double> (out.left[i]) * plain.left[i]; den += static_cast<double> (plain.left[i]) * plain.left[i]; }
+        return num / den;
+    };
+    CHECK_NEAR (gain (100.0), 3.0, 0.05);
+    CHECK_NEAR (gain (75.0), 2.5, 0.05);
+    CHECK_NEAR (gain (-50.0), 0.0, 0.05);
+    CHECK_NEAR (gain (-75.0), -0.5, 0.05);
+    CHECK_NEAR (gain (-100.0), -1.0, 0.05);
+}
+
 // An imported level destination sums the modulation in the amplitude-squared knob domain and stops at the knob end: a 25 % oscillator level (knob 0.5) with a
 // constant +100 % modulation reaches the full level (amplitude x4) and stops there.
 TEST (voice_classic_level_modulation_stops_at_the_knob_end)

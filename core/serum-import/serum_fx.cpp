@@ -1091,7 +1091,7 @@ Importer::Dest Importer::destOf (const std::string& type, int id, const std::str
     else if (type == "Macro") { if (fromRules ({ "Macro" }, n)) return out; }
     else if (type == "Global")
     {
-        if (param == "kParamVoiceAmp") { out.key = "master.volume"; out.ok = true; out.fid = Fid::approx; out.note = "voice_amp_as_master_volume"; out.dbLaw = true; out.srcKey = "master.volume"; return out; }
+        if (param == "kParamVoiceAmp") { out.key = "master.volume"; out.ok = true; out.fid = Fid::exact; out.note = "voice_amp_linear_gain"; out.dbLaw = true; out.srcKey = "master.volume"; return out; }
         if (fromRules ({ "Global" }, 1)) return out;
     }
     else if (type == "ModSlot")
