@@ -1835,7 +1835,7 @@ TEST (serum_midi_cc_maps_of_presets_and_map_files_become_bindings)
 }
 
 // The source Ratio pitch mode (reference captures, key 60: ratio 2 / 5 / 3 / 12 play 2 / 5 / 3 / 12 times the note, ratio 0.75 / 0.5 / 0.25 / 0 / -0.5 / -1 play 0.8409 / 0.7071 / 0.5946 /
-// 0.5 / 0.3536 / 0.25 times the note = 2^(r - 1), below -1 the same 0.25; HzOffset 500 adds 500 Hz, 2000 Hz is limited to 1000 Hz, m-470): the native Ratio coarse c plays 1 + c (c >= 0)
+// 0.5 / 0.3536 / 0.25 times the note = 2^(r - 1), below -1 the same 0.25; HzOffset 500 adds 500 Hz, 2000 Hz is limited to 1000 Hz, m-510): the native Ratio coarse c plays 1 + c (c >= 0)
 // and 1 / (1 - c) (c < 0)
 TEST (serum_ratio_pitch_mode_maps_the_ratio_to_the_native_coarse_and_keeps_the_hz_offset)
 {

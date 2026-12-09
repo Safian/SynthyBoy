@@ -1967,7 +1967,7 @@ TEST (voice_voicectl_osc_d_and_warp_z_and_ratio_src_and_mod_source_and_mixer_str
 TEST (voice_ratio_mode_hz_offset_adds_fixed_hz_to_the_ratio_frequency)
 {
     // Reference (Ratio mode, ratio 5, key 60 = 261.6256 Hz, one oscillator, no filter): HzOffset 0 / 500 / 2000 / -100 plays 1308.14 / 1808.14 / 2308.14 (the offset is limited to
-    // +-1000 Hz) / 1208.14 Hz; the native Ratio coarse 4 plays 5 times the note (m-470)
+    // +-1000 Hz) / 1208.14 Hz; the native Ratio coarse 4 plays 5 times the note (m-510)
     const struct { float offset; double hz; } cases[] = { { 0.0f, 1308.128 }, { 500.0f, 1808.128 }, { 2000.0f, 2308.128 }, { -100.0f, 1208.128 } };
     for (const auto& c : cases)
     {

@@ -1776,7 +1776,7 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
                 t.semis += 0.000122f;
             if (pmode == 2 && oi.hzOffset >= 0)
             {
-                // imported Ratio mode: f = ratio * f(note) + Hz offset (offset within +-1000 Hz; a negative sum plays its magnitude; m-470)
+                // imported Ratio mode: f = ratio * f(note) + Hz offset (offset within +-1000 Hz; a negative sum plays its magnitude; m-510)
                 const float hz = std::clamp (P (oi.hzOffset), -1000.0f, 1000.0f);
                 if (hz != 0.0f)
                 {

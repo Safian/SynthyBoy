@@ -262,7 +262,7 @@ void Importer::oscillator (int i)
                 double coarse = num (pr);
                 if (mode == 2)
                 {
-                    // The source Ratio mode plays the ratio r of the note frequency for r >= 1 and 2^(r - 1) for r < 1 (r floored at -1: a quarter of the note; m-470); the
+                    // The source Ratio mode plays the ratio r of the note frequency for r >= 1 and 2^(r - 1) for r < 1 (r floored at -1: a quarter of the note; m-510); the
                     // native Ratio coarse c plays 1 + c (c >= 0) and 1 / (1 - c) (c < 0)
                     const double r = std::max (coarse, -1.0);
                     coarse = r >= 1.0 ? r - 1.0 : 1.0 - std::pow (2.0, 1.0 - r);
@@ -373,7 +373,7 @@ void Importer::oscillator (int i)
         }
         if (u.name == "kParamHzOffset" && R.values.plain[static_cast<size_t> (indexOf (key ("pitch_mode")))] > 1.5f)
         {
-            // Ratio pitch mode: the frequency is the ratio times the note frequency plus this offset in Hz, the offset limited to +-1000 Hz (m-470)
+            // Ratio pitch mode: the frequency is the ratio times the note frequency plus this offset in Hz, the offset limited to +-1000 Hz (m-510)
             bool cl = false;
             const double st = store (key ("hz_offset"), num (u.node), &cl);
             setByFile[static_cast<size_t> (indexOf (key ("hz_offset")))] = 1;
