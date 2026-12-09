@@ -24,7 +24,7 @@ for v in "${list[@]}"; do
     for i in "${!keys[@]}"; do over+=("${keys[$i]}=${vals[$i]}"); done
     content=()
     [ -d "$(dirname "$sb")/content" ] && content=(--content-dir "$(dirname "$sb")/content")
-    "$root/build-dev/tools/preset-render/synthyboy_fx_replay" "$sb" "$slot" "$dry" "$f" --bpm 120 "${content[@]}" "${over[@]}" > /dev/null
+    "$root/build-dev/tools/preset-render/synthyboy_fx_replay" "$sb" "$slot" "$dry" "$f" --bpm 120 ${content[@]+"${content[@]}"} "${over[@]}" > /dev/null
     files+=("$f")
 done
 if [ "${1:-}" = "compare" ]; then
