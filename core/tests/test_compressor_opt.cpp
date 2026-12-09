@@ -41,7 +41,7 @@ struct CompressorOptTest
                && std::memcmp (a.req.data(), b.req.data(), a.req.size() * 4) == 0 && std::memcmp (a.g1.data(), b.g1.data(), a.g1.size() * 4) == 0;
     }
     static Limiter& limiter (Compressor& c, int b) { return c.lim[b]; }
-    static float& heldPeakPower (Compressor& c, int band) { return c.compPeak[band]; }
+    static float& heldPeakPower (Compressor& c, int band) { c.compFresh[band] = false; return c.compPeak[band]; }   // a test that sets the held peak has a primed detector
     static float gainReductionDb (const Compressor& c, int band) { return c.compGr[band]; }
     static int lookAhead (const Compressor& c) { return c.lookAhead; }
 };

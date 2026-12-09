@@ -5248,3 +5248,48 @@ TEST (fx_compressor_multiband_peak_upward_gain_ends_at_the_measured_ceiling)
     CHECK_NEAR (gainDb (-110.0f, 1.0f), gainDb (-100.0f, 1.0f), 0.05);   // the plateau, not a slope
     CHECK_NEAR (gainDb (-60.0f, -0.5f) - gainDb (-50.0f, -0.5f), -5.0, 0.6);   // 10 dB lower input, 5 dB less gain
 }
+
+// Imported three band peak compressor, fresh instance: the source stays neutral until its first sample (a note 0.2 s after the start: -2.1 dB in the first 2 ms, settled -1.4 dB; ours before +10.2 dB
+// in the first 2 ms, after -0.4 dB), so the first 2 ms of a saw at -35 dBFS (lower knee at -60 dB, settled gain -0.1 dB) show no burst above the settled gain, where a detector rising from zero sits at the gain cap (m-533).
+TEST (fx_compressor_multiband_peak_fresh_instance_starts_neutral)
+{
+    synth::Compressor c;
+    c.prepare (kSr);
+    synth::Compressor::Params p;
+    p.mix = 1.0f;
+    p.attack = 0.0f;
+    p.release = 0.5f;
+    p.crossLow = 128.3f;
+    p.crossHigh = 2500.0f;
+    p.bands = 0;
+    p.mode = 2;
+    for (auto& b : p.band)
+    {
+        b.upperDb = 12.0f;
+        b.upperRatio = 0.0f;
+        b.lowerDb = -60.0f;
+        b.lowerRatio = 1.0f;
+        b.gainDb = 0.0f;
+    }
+    c.set (p);
+    const int lead = static_cast<int> (0.2 * kSr), n = static_cast<int> (0.4 * kSr);
+    const float amp = std::pow (10.0f, -35.0f / 20.0f);
+    std::vector<float> l (n, 0.0f), r (n, 0.0f);
+    for (int i = lead; i < n; ++i)
+        l[i] = r[i] = amp * (2.0f * std::fmod (261.6f * static_cast<float> (i - lead) / static_cast<float> (kSr), 1.0f) - 1.0f) * 1.7320508f;
+    const std::vector<float> in = l;
+    for (int pos = 0; pos < n; pos += 128)
+        c.process (l.data() + pos, r.data() + pos, std::min (128, n - pos));
+    const auto rmsDb = [&] (const std::vector<float>& x, int a, int b)
+    {
+        double s = 0.0;
+        for (int i = a; i < b; ++i) s += static_cast<double> (x[i]) * x[i];
+        return 10.0 * std::log10 (s / (b - a) + 1.0e-30);
+    };
+    const int ms2 = static_cast<int> (0.002 * kSr);
+    const double first = rmsDb (l, lead, lead + ms2) - rmsDb (in, lead, lead + ms2);
+    const double settled = rmsDb (l, n - 4 * ms2, n) - rmsDb (in, n - 4 * ms2, n);
+    if (verbose())
+        std::printf ("    first 2 ms %.2f dB  settled %.2f dB\n", first, settled);
+    CHECK (first - settled < 3.0);   // no burst at the gain cap (the crossover start-up only lowers the first milliseconds)
+}
