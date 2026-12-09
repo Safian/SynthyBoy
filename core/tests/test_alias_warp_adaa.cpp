@@ -121,7 +121,7 @@ TEST (classic_wavetable_warps_match_measured_reference_points)
     CHECK_EQ (classicWavetableWarp (kWarpDistSoftClip), kWarpDistSoftClipClassic);
     CHECK_EQ (classicWavetableWarp (kWarpDistDiode2), kWarpDistDiode2Classic);
     CHECK_EQ (classicWavetableWarp (kWarpDistDiode1), kWarpDistDiode1Classic);
-    CHECK_EQ (classicWavetableWarp (kWarpSync), kWarpSync);
+    CHECK_EQ (classicWavetableWarp (kWarpSyncVar), kWarpSyncVar);
     const auto sample = [] (int type, float x, float amount)
     {
         return warpSample (type, x, amount, 0.0f);
@@ -236,6 +236,22 @@ TEST (alias_warp_adaa_checksums_and_non_sample_domain_identity)
         }
     }
     aa::setOff (0);
+}
+
+// The imported Sync: the source reads the amount as a hard sync ratio 1 + 15 a^3 (ratio read from the harmonic amplitudes of a sine table: a 0.14 / 0.2 / 0.3 / 0.5 / 0.6 / 0.7 / 0.85 -> 1.04 / 1.11 / 1.40 / 2.83 / 4.24 / 6.13 / 10.2), the native Sync keeps 1 + 11 a.
+TEST (imported_sync_ratio_is_one_plus_fifteen_amount_cubed)
+{
+    float window = 1.0f;
+    CHECK_EQ (classicWavetableWarp (kWarpSync), kWarpSyncClassic);
+    CHECK_EQ (classicWavetableWarp (kWarpSyncVar), kWarpSyncVar);
+    // the phase map is frac (p * ratio): read at p 0.04 so that the map stays below one cycle
+    const auto ratioOf = [&] (float a) { return warpPhase (kWarpSyncClassic, 0.04f, a, 0.0f, 0.0f, window, nullptr, false, true) / 0.04f; };
+    CHECK_NEAR (ratioOf (0.14f), 1.04f, 0.01f);
+    CHECK_NEAR (ratioOf (0.3f), 1.40f, 0.02f);
+    CHECK_NEAR (ratioOf (0.5f), 2.83f, 0.06f);
+    CHECK_NEAR (ratioOf (0.7f), 6.13f, 0.1f);
+    CHECK_NEAR (warpBandwidthFactor (kWarpSyncClassic, 1.0f), 16.0f, 1.0e-4f);
+    CHECK_NEAR (warpPhase (kWarpSync, 0.04f, 0.5f, 0.0f, 0.0f, window, nullptr, false, false), frac (0.04f * 6.5f), 1.0e-5f);
 }
 
 // The imported Bend phase maps, read from a sine through the reference (phase theta at p = 0.25: Bend + amount 0.25 / 0.5 / 0.73 / 1.0 -> 0.208 / 0.169 / 0.126 / 0.065, Bend - amount 0.5 / 1.0 -> 0.329 / 0.444;
