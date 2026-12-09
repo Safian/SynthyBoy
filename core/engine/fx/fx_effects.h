@@ -47,8 +47,8 @@ struct LoopBand
         two real poles at +-radius octaves around the centre (the structure of `set`), below it the equivalent second order band pass with its measured Q (complex poles). */
     void setImported (float freqHz, float bwOctaves, double sr) noexcept
     {
-        static constexpr float widths[] = { 1.9f, 3.0f, 4.587f, 6.0f, 8.25f };
-        static constexpr float radii[] = { 0.87f, 2.23f, 3.6f, 4.95f, 7.2f };
+        static constexpr float widths[] = { 1.9f, 3.0f, 3.2816f, 4.587f, 6.0f, 8.25f };
+        static constexpr float radii[] = { 0.87f, 2.23f, 2.67f, 3.6f, 4.95f, 7.2f };
         static constexpr float narrowWidths[] = { 0.5f, 1.0f, 1.9f };
         static constexpr float narrowQ[] = { 1.10f, 0.80f, 0.36f };
         static constexpr float narrowExtraDb[] = { 0.0f, 0.0f, 0.0f }; // unit peak: the first echo peak of the source is the flat echo gain
@@ -68,7 +68,7 @@ struct LoopBand
         }
         useNarrow = false;
         int i = 0;
-        while (i < 3 && w > widths[i + 1])
+        while (i < 4 && w > widths[i + 1])
             ++i;
         const float t = (w - widths[i]) / (widths[i + 1] - widths[i]);
         const float radius = radii[i] + t * (radii[i + 1] - radii[i]);

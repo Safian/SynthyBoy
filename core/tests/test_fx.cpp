@@ -194,6 +194,27 @@ TEST (fx_reverb_tails_of_the_six_types)
     }
 }
 
+TEST (fx_imported_delay_loop_band_follows_the_measured_width_at_bw_3_28)
+{
+    // Ladder Delay (Freq 685.67 Hz, BW 3.2816 octaves, Feedback 40 %): the loop gain of the source at 5.7 kHz is 3.54 dB below that at the centre
+    // (echo 2 over echo 1, third-octave bands 5080-6400 and 1008-1270 Hz: -11.49 against -7.96 dB; ours before the knot -4.29 dB, after -3.54 dB).
+    const double sr = 48000.0;
+    const auto gainDb = [&] (float f)
+    {
+        synthyboy::synth::LoopBand band;
+        band.setImported (685.6655f, 3.2816f, sr);
+        double peak = 0.0;
+        for (int i = 0; i < 48000; ++i)
+        {
+            const float y = band.process (static_cast<float> (std::sin (6.283185307179586 * f * i / sr)));
+            if (i > 24000)
+                peak = std::max (peak, static_cast<double> (std::fabs (y)));
+        }
+        return 20.0 * std::log10 (peak);
+    };
+    CHECK_NEAR (gainDb (5700.0f) - gainDb (1130.0f), -3.54, 0.15);
+}
+
 TEST (imported_delay_and_reverb_mix_preserve_the_dry_and_wet_controls)
 {
     // At 50% the source retains three quarters dry and half the fully wet signal.
