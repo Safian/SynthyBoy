@@ -270,4 +270,18 @@ TEST (imported_sample_and_hold_reads_the_measured_stream_of_its_lfo_position)
     CHECK_NEAR (lfo5.advance (1, 0.01f, true, &sh5), value (547), 1.0e-6f);
     CHECK_NEAR (lfo5.advance (1, 1.0f, true, &sh5), value (938), 1.0e-6f);
     CHECK_NEAR (lfo5.advance (1, 1.0f, true, &sh5), value (282), 1.0e-6f);
+    // m-456: the positions 1 .. 9 of the source instrument read one and the same stream (captured at all nine), position 0 has its own
+    for (const int position : { 1, 2, 3, 4, 6, 7, 8, 9 })
+    {
+        RandomLfo lfo;
+        ClassicSampleHoldState sh;
+        sh.source = position;
+        lfo.seed (7u);
+        lfo.restartClassic (sh);
+        CHECK_NEAR (lfo.advance (1, 0.01f, true, &sh), value (547), 1.0e-6f);
+        CHECK_NEAR (lfo.advance (1, 1.0f, true, &sh), value (938), 1.0e-6f);
+        lfo.restartClassic (sh);                                         // the second start reads the first row of restarts
+        CHECK_NEAR (lfo.advance (1, 0.01f, true, &sh), value (504), 1.0e-6f);
+        CHECK_NEAR (lfo.advance (1, 1.0f, true, &sh), value (833), 1.0e-6f);
+    }
 }

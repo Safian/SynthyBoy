@@ -177,8 +177,8 @@ struct LfoCore
     }
 };
 
-/** The place of an imported sample and hold LFO in the measured streams of the source instrument (m-452): `source` is the position (0 .. 9) of the LFO there (every position has its own
-    stream; positions without a measured one keep the random values), `serial` the number of starts of its clock (the clock restarts at a note on while no voice sounds; start 1 reads the first
+/** The place of an imported sample and hold LFO in the measured streams of the source instrument (m-452): `source` is the position (0 .. 9) of the LFO there (position 0 has its own stream, positions 1 .. 9 share
+    one, measured at all nine: m-456), `serial` the number of starts of its clock (the clock restarts at a note on while no voice sounds; start 1 reads the first
     stream, later starts one row each), `step` the index of the held value, -1 before the first read. The engine keeps one per random LFO, outside of RandomLfo (the voice holds eight of them). */
 struct ClassicSampleHoldState
 {
@@ -195,7 +195,7 @@ struct ClassicSampleHoldState
             else if (serial - 2 < kClassicSampleHoldRestartsCount && step < kClassicSampleHoldRestartsLength)
                 n = kClassicSampleHoldRestarts[serial - 2][step];
         }
-        else if (source == 5)
+        else // positions 1 .. 9 read the same stream (m-456)
         {
             if (serial <= 1)
                 n = step < kClassicSampleHoldLfo5FirstCount ? kClassicSampleHoldLfo5First[step] : -1;

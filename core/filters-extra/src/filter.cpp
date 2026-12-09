@@ -1416,10 +1416,21 @@ static float importedEqAmplitude (float var) noexcept
     return 1.0f - std::pow (-t, 2.9f);
 }
 
+// The corner of the section over the Freq knob: MIDI 0 (8.1758 Hz) to 22050 Hz exponentially, from the engine's imported cutoff law (9.1774 Hz and 135 semitones for the knob range).
+// The fitted corner of the pole matched section rises above that law with the knob, by factor * knob^4 (high-pass 0.045, low-pass and band-pass 0.08: 1.3 / 2.7 percent and
+// 2.4 / 4.2 percent at the knob 0.8 / 0.9).
+static float importedEqCornerHz (float importedCutoffHz, float factor) noexcept
+{
+    const float oct = std::log2 (std::max (1.0f, importedCutoffHz) / 9.177406f) * (136.7655f / 135.0f);
+    const float knob = std::min (oct / 11.396f, 1.0f);
+    const float k2 = knob * knob;
+    return 8.175799f * std::exp2 (oct) * (1.0f + factor * k2 * k2);
+}
+
 // Q of the section over Reso: the measured values at every tenth of the knob, interpolated linearly in the logarithm.
 static float importedEqQ (float res) noexcept
 {
-    static constexpr float kQ[] = { 0.5f, 1.174f, 1.551f, 1.975f, 2.505f, 3.218f, 4.260f, 5.964f, 9.257f, 17.543f, 39.71f };
+    static constexpr float kQ[] = { 0.469f, 1.103f, 1.471f, 1.883f, 2.395f, 3.082f, 4.087f, 5.733f, 8.987f, 18.51f, 39.71f };
     const float x = std::max (0.0f, std::min (res, 1.0f)) * 10.0f;
     const int i = std::min (static_cast<int> (x), 9);
     const float f = x - static_cast<float> (i);
@@ -1838,7 +1849,7 @@ float FilterImpl::processInternal (float in, float cutoff, float res, float g, c
     {
         if (params_.classicImported)
         {
-            biquad1_.setLowpass (cutoff, srFloat, importedEqQ (res));
+            biquad1_.setImportedSection (Biquad::CoefKind::importedLow2, importedEqCornerHz (cutoff, 0.08f), srFloat, importedEqQ (res));
             rawOut = importedEqMix (drivenIn, biquad1_.process (drivenIn), importedEqAmplitude (var));
             break;
         }
@@ -1861,7 +1872,7 @@ float FilterImpl::processInternal (float in, float cutoff, float res, float g, c
     {
         if (params_.classicImported)
         {
-            biquad1_.setBandpass (cutoff, srFloat, importedEqQ (res));
+            biquad1_.setImportedSection (Biquad::CoefKind::importedBand2, importedEqCornerHz (cutoff, 0.08f), srFloat, importedEqQ (res));
             rawOut = importedEqMix (drivenIn, biquad1_.process (drivenIn), importedEqAmplitude (var));
             break;
         }
@@ -1888,7 +1899,7 @@ float FilterImpl::processInternal (float in, float cutoff, float res, float g, c
     {
         if (params_.classicImported)
         {
-            biquad1_.setHighpass (cutoff, srFloat, importedEqQ (res));
+            biquad1_.setImportedSection (Biquad::CoefKind::importedHigh2, importedEqCornerHz (cutoff, 0.045f), srFloat, importedEqQ (res));
             rawOut = importedEqMix (drivenIn, biquad1_.process (drivenIn), importedEqAmplitude (var));
             break;
         }

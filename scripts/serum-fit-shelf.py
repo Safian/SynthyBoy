@@ -44,6 +44,7 @@ def coefficients(kind, fc, gain_db, q, sr):
 
 LINEAR_DELAY = False
 PORTION = ""
+OUTER = False
 
 
 def response(kind, fc, gain_db, q, sr, hz, tau=0.0, loss=0.0):
@@ -82,6 +83,9 @@ def mix_response(kind, fc, gain_db, q, sr, hz, tau=0.0, loss=0.0):
     else:
         h = h * np.exp(-1j * w * tau) * (1.0 - loss * (w / np.pi) ** 2)
     a_lin = 10.0 ** (gain_db / 20.0)
+    if OUTER:
+        d = np.exp(-1j * w * tau) * (1.0 - loss * (w / np.pi) ** 2)
+        return d * (1.0 + (a_lin - 1.0) * (h / d))
     return 1.0 / (1.0 + (1.0 / a_lin - 1.0) * h) if inverse else 1.0 + (a_lin - 1.0) * h
 
 
@@ -110,12 +114,14 @@ def main():
     ap.add_argument("--fix-tau", type=float)
     ap.add_argument("--linear-delay", action="store_true", help="the d kinds use the two tap delay (1 - tau) + tau z^-1 (loss unused) instead of exp (-j w tau) (1 - loss (w / pi)^2)")
     ap.add_argument("--fix-loss", type=float)
+    ap.add_argument("--outer-delay", action="store_true", help="the d kinds put the delay and loss in front of the whole mix, D (1 + (A - 1) H), instead of on the band part only")
     ap.add_argument("--fmin", type=float, default=0.0)
     ap.add_argument("--fmax", type=float, default=1e9)
     ap.add_argument("--show", action="store_true")
     ap.add_argument("--extract-d", action="store_true", help="with fixed --fix-fc --fix-gain --fix-q on a hpmix kind: print the measured delay section D = (H - 1) / (H0 - 1) (H0 the model without D): f, |D| dB, phase degrees")
     a = ap.parse_args()
-    global LINEAR_DELAY, PORTION
+    global LINEAR_DELAY, PORTION, OUTER
+    OUTER = a.outer_delay
     LINEAR_DELAY = a.linear_delay
     PORTION = "p" if a.kind.endswith("p") else ""
     hz, db, ph = read_table(a.table, a.fmin, a.fmax)

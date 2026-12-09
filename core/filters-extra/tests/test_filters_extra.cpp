@@ -2232,3 +2232,47 @@ TEST (imported_eq_types_follow_measured_band_gain)
     CHECK_NEAR (gainDb (FilterType::HighEQ12, 1.0f, 8372.0f), 19.40, 0.8);
     CHECK_NEAR (gainDb (FilterType::HighEQ12, 0.05f, 2093.0f), 7.68, 0.8);
 }
+
+// The corner of the imported equaliser types follows MIDI 0 .. 22050 Hz over the Freq knob and the section is built by pole matching with the numerator of its type, so the
+// gain above 4 kHz follows the source (m-455): knob 0.8 (cutoff 4699 Hz) and 0.9 (10262 Hz), Reso 50 %, Var 100 %, gain in dB at the given frequency. The same corner with the
+// cookbook section gave -9.6 dB at 3401 Hz and 22.4 dB at 9016 Hz for HEQ12 at knob 0.9 against -14.3 and 24.4 dB of the source.
+TEST (imported_eq_types_follow_measured_band_gain_at_high_corners)
+{
+    auto gainDb = [] (FilterType type, float cutoff, float hz)
+    {
+        Filter f;
+        f.prepare (48000.0);
+        f.setType (static_cast<int> (type));
+        FilterParams p;
+        p.jump = true;
+        p.cutoff = cutoff;
+        p.resonance = 0.5f;
+        p.var = 1.0f;
+        p.classicImported = true;
+        f.setParams (p);
+        f.reset();
+        double inSum = 0.0, outSum = 0.0;
+        for (int i = 0; i < 48000; ++i)
+        {
+            const float in = 0.01f * std::sin (6.28318530718f * hz * static_cast<float> (i) / 48000.0f);
+            const float y = f.process (in);
+            if (i >= 24000)
+            {
+                inSum += static_cast<double> (in) * static_cast<double> (in);
+                outSum += static_cast<double> (y) * static_cast<double> (y);
+            }
+        }
+        return 10.0 * std::log10 (std::max (outSum, 1.0e-18) / std::max (inSum, 1.0e-18));
+    };
+    CHECK_NEAR (gainDb (FilterType::HighEQ12, 4699.0f, 3401.1f), 17.93, 1.0);
+    CHECK_NEAR (gainDb (FilterType::HighEQ12, 4699.0f, 5755.8f), 25.62, 1.0);
+    CHECK_NEAR (gainDb (FilterType::HighEQ12, 10262.0f, 3401.1f), -14.3, 3.0);
+    CHECK_NEAR (gainDb (FilterType::HighEQ12, 10262.0f, 5755.8f), 8.80, 1.0);
+    CHECK_NEAR (gainDb (FilterType::HighEQ12, 10262.0f, 9015.9f), 24.37, 1.0);
+    CHECK_NEAR (gainDb (FilterType::LowEQ12, 10262.0f, 3401.1f), 19.88, 1.0);
+    CHECK_NEAR (gainDb (FilterType::LowEQ12, 10262.0f, 5755.8f), 21.60, 1.0);
+    CHECK_NEAR (gainDb (FilterType::LowEQ12, 10262.0f, 9015.9f), 26.69, 1.0);
+    CHECK_NEAR (gainDb (FilterType::BandEQ12, 10262.0f, 3401.1f), 10.41, 1.0);
+    CHECK_NEAR (gainDb (FilterType::BandEQ12, 10262.0f, 5755.8f), 16.53, 1.0);
+    CHECK_NEAR (gainDb (FilterType::BandEQ12, 10262.0f, 9015.9f), 25.89, 2.0); // the peak of the band-pass is 1.6 dB low (open)
+}
