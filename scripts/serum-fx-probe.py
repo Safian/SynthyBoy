@@ -953,8 +953,9 @@ def cmd_rescore(args):
         rate, a = wavfile.read(ref)
         _, b = wavfile.read(out)
         to_f = lambda x: x.astype(float) / (1 << (x.dtype.itemsize * 8 - 1)) if np.issubdtype(x.dtype, np.integer) else x.astype(float)
+        skip = int(round(args.skip * rate))
         n = min(len(a), len(b))
-        m = parity.metrics(to_f(a)[:n], to_f(b)[:n], rate)
+        m = parity.metrics(to_f(a)[skip:n], to_f(b)[skip:n], rate)
         rows.append((preset.stem, m["spectrum_db"], m["envelope_db"], m["level_delta_db"], m["stereo"]["side_mid_delta_db"]))
         print(f"{preset.stem:24s} spec {m['spectrum_db']:6.3f} env {m['envelope_db']:6.3f} level {m['level_delta_db']:+7.3f} s/m {m['stereo']['side_mid_delta_db']:+7.3f}")
 
@@ -1526,6 +1527,7 @@ def main():
     p_rs2.add_argument("--notes", default=FACTORY_NOTES)
     p_rs2.add_argument("--duration", type=float, default=4.0)
     p_rs2.add_argument("--bpm", type=float, default=120.0)
+    p_rs2.add_argument("--skip", type=float, default=0.0, help="seconds cut from the start of both captures before the metrics (the lead-in of a take)")
     p_rs2.add_argument("--importer", type=Path, default=IMPORTER_DEFAULT)
     p_rs2.add_argument("--render", type=Path, default=Path("build-dev/tools/preset-render/synthyboy_ref_render"))
     p_rs2.add_argument("--serum-root", type=Path, default=SERUM_ROOT_DEFAULT)

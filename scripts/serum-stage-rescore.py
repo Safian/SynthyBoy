@@ -2,7 +2,7 @@
 # SynthyBoy - rescore the cumulative stage captures of a case with the current tree, using the note script stored in the capture.
 # Copyright (C) 2026 Safian Szabolcs
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Usage: scripts/serum-stage-rescore.py DIR [--tier high|low] [--only TEXT]
+"""Usage: scripts/serum-stage-rescore.py DIR [--tier high|low] [--only TEXT] [--skip SECONDS]
 
 DIR holds the cumulative stage presets (`serum-fx-probe.py stages`) and ref/<name>.wav with ref/<name>.json (the captures of the source). The note script and the length of
 the first capture json are passed to `serum-fx-probe.py rescore`, which imports, renders and scores every stage; one line per stage is printed (spectrum, envelope, level,
@@ -20,6 +20,7 @@ def main():
     ap.add_argument("dir", type=Path)
     ap.add_argument("--tier", default="high", choices=["low", "medium", "high"])
     ap.add_argument("--only", default="")
+    ap.add_argument("--skip", type=float, default=0.0, help="seconds cut from the start of both captures (the lead-in of a take)")
     a = ap.parse_args()
     jsons = sorted((a.dir / "ref").glob("*.json"))
     if not jsons:
@@ -31,6 +32,8 @@ def main():
     cmd = [sys.executable, str(probe), "rescore", str(a.dir), "--notes", notes, "--duration", str(meta["length"]), "--tier", a.tier]
     if a.only:
         cmd += ["--only", a.only]
+    if a.skip:
+        cmd += ["--skip", str(a.skip)]
     res = subprocess.run(cmd, capture_output=True, text=True)
     sys.stderr.write(res.stderr)
     rows = []
