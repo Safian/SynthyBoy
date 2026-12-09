@@ -2148,7 +2148,8 @@ TEST (imported_phaser_hl6_variants_follow_phaser_stages_and_cutoff)
     CHECK (runPhsHL (146.8f, 0.0f, 0, false) > runPhsHL (146.8f, 0.0f, 8, true) + 6.0);
 }
 
-// The imported high EQ 12 follows the measured shelf gain of the source over the Var knob (m-416); the native one keeps (var - 0.5) * 48 dB.
+// The imported equaliser types add the Var gain of the band section to the dry part, 1 + 8 t^3 above the middle of Var and 1 - |t|^2.9 below it with t = 2 * (Var - 0.5) (m-425);
+// the native high EQ 12 keeps (var - 0.5) * 48 dB.
 TEST (imported_high_eq12_shelf_gain_follows_measured_var_law)
 {
     auto shelfDb = [] (float var, bool classic)
@@ -2180,6 +2181,54 @@ TEST (imported_high_eq12_shelf_gain_follows_measured_var_law)
     CHECK_NEAR (shelfDb (0.75f, true), 6.02, 0.3);
     CHECK_NEAR (shelfDb (1.0f, true), 19.08, 0.4);
     CHECK_NEAR (shelfDb (0.25f, true), -1.17, 0.3);
-    CHECK_NEAR (shelfDb (0.03f, true), -12.14, 0.4);
+    CHECK_NEAR (shelfDb (0.03f, true), -14.1, 1.0);
+    // Var 0 has no gain left above the corner except the 0.115 sample difference of the two parts
+    CHECK (shelfDb (0.0f, true) < -15.0);
     CHECK_NEAR (shelfDb (0.25f, false), -12.0, 0.3);
+}
+
+// The imported equaliser types (LEQ6, LEQ12, BEQ12, HEQ6, HEQ12) at the corner of knob 0.7 (2155 Hz) and Reso 50 % against the gain of the source measured on held notes of
+// one oscillator (m-425): the gain of the band at Var 100 % and Var 5 %, in dB at the given frequency.
+TEST (imported_eq_types_follow_measured_band_gain)
+{
+    auto gainDb = [] (FilterType type, float var, float hz)
+    {
+        Filter f;
+        f.prepare (48000.0);
+        f.setType (static_cast<int> (type));
+        FilterParams p;
+        p.jump = true;
+        p.cutoff = 2155.0f;
+        p.resonance = 0.5f;
+        p.var = var;
+        p.classicImported = true;
+        f.setParams (p);
+        f.reset();
+        double inSum = 0.0, outSum = 0.0;
+        for (int i = 0; i < 48000; ++i)
+        {
+            const float in = 0.01f * std::sin (6.28318530718f * hz * static_cast<float> (i) / 48000.0f);
+            const float y = f.process (in);
+            if (i >= 24000)
+            {
+                inSum += static_cast<double> (in) * static_cast<double> (in);
+                outSum += static_cast<double> (y) * static_cast<double> (y);
+            }
+        }
+        return 10.0 * std::log10 (std::max (outSum, 1.0e-18) / std::max (inSum, 1.0e-18));
+    };
+    CHECK_NEAR (gainDb (FilterType::LowEQ6, 1.0f, 1046.5f), 18.14, 0.8);
+    CHECK_NEAR (gainDb (FilterType::LowEQ6, 1.0f, 4186.0f), 12.12, 0.8);
+    CHECK_NEAR (gainDb (FilterType::LowEQ6, 0.05f, 523.3f), -8.81, 0.8);
+    CHECK_NEAR (gainDb (FilterType::LowEQ12, 1.0f, 1046.5f), 21.17, 0.8);
+    CHECK_NEAR (gainDb (FilterType::LowEQ12, 0.05f, 523.3f), -12.45, 0.8);
+    CHECK_NEAR (gainDb (FilterType::LowEQ12, 0.05f, 1046.5f), -12.91, 0.8);
+    CHECK_NEAR (gainDb (FilterType::BandEQ12, 1.0f, 2093.0f), 28.25, 0.8);
+    CHECK_NEAR (gainDb (FilterType::BandEQ12, 1.0f, 4186.0f), 14.65, 0.8);
+    CHECK_NEAR (gainDb (FilterType::BandEQ12, 0.05f, 2093.0f), 2.07, 0.8);
+    CHECK_NEAR (gainDb (FilterType::HighEQ6, 1.0f, 1046.5f), 12.42, 0.8);
+    CHECK_NEAR (gainDb (FilterType::HighEQ6, 0.05f, 4186.0f), -6.67, 0.8);
+    CHECK_NEAR (gainDb (FilterType::HighEQ12, 1.0f, 4186.0f), 21.13, 0.8);
+    CHECK_NEAR (gainDb (FilterType::HighEQ12, 1.0f, 8372.0f), 19.40, 0.8);
+    CHECK_NEAR (gainDb (FilterType::HighEQ12, 0.05f, 2093.0f), 7.68, 0.8);
 }

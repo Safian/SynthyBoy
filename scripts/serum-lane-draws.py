@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """RandomPhase start draws of every unison lane of one oscillator on the reference runner, per note of a phrase.
 
-Usage: scripts/serum-lane-draws.py OUT_DIR --base PRESET --osc N --unison U [--raw] [--notes NOTES] [--length S] [--poly N] [--detune D] [--lead-in NOTES] [--tag T] [--json FILE]
+Usage: scripts/serum-lane-draws.py OUT_DIR --base PRESET --osc N --unison U [--raw] [--separate-lanes] [--notes NOTES] [--length S] [--poly N] [--detune D] [--lead-in NOTES] [--tag T] [--json FILE]
   The measured oscillator is a sine table with unison stereo 100 and the detune --detune (default 0.5, about 100 cents at the outer lane, so that the lanes sit at
   distinct frequencies); every other oscillator, modulation, filter and FX is off. One capture with RandomPhase 100 and one with 0 per setup. In every note the
   complex amplitude of every lane (frequencies f0 * 2^(m * step / 1200), m = -(U // 2) .. U // 2) is fitted by least squares in both channels over the window
@@ -31,6 +31,9 @@ from serum_preset_tool import apply_modifications, ensure_plain, load_preset, sa
 
 
 RAW = [False]
+LANES = [False]
+SETOCT = [None]
+SOLO = [False]
 MINAMP = [0.1]
 
 
@@ -41,6 +44,15 @@ def build(base, sine, osc, unison, rp, detune, poly):
         o.update({"kParamDetune": float(detune), "kParamUnisonStereo": 100.0})
         for k in ("kParamDetuneMode", "kParamDetuneWid", "kParamDetuneWarp", "kParamDetuneRange"):
             o.pop(k, None)
+        if LANES[0]:
+            # every lane its own known frequency: linear spacing, range 2 semitones, no stack (the stack puts lanes at other pitches); the draws do not depend on them
+            o.update({"kParamDetuneMode": "kDetuneLinear", "kParamUnisonRange": 2.0, "kParamUnisonStack": "kNoUnisonStack"})
+        if SOLO[0]:
+            for i in range(5):
+                if i != osc:
+                    ensure_plain(d[f"Oscillator{i}"])["kParamEnable"] = 0.0
+        if SETOCT[0] is not None:
+            o["kParamOctave"] = float(SETOCT[0])
         ensure_plain(d[f"Oscillator{osc}"][f"WTOsc{osc}"]).update({"kParamRandomPhase": float(rp)})
         return d
     d = apply_modifications(base, disable_fx=True, disable_mod=True, disable_filter1=True, disable_filter2=True)
@@ -93,10 +105,16 @@ def main() -> int:
     ap.add_argument("--dump-amps", action="store_true", help="print the fitted lane amplitudes of the RandomPhase 0 capture")
     ap.add_argument("--octave", type=int, default=0, help="octave offset of the oscillator in the base preset (raw mode)")
     ap.add_argument("--min-amp", type=float, default=0.1, help="lanes weaker than this fraction of the strongest are left out")
+    ap.add_argument("--separate-lanes", action="store_true", help="with --raw: linear detune mode, range 2 semitones and no unison stack, so that every lane has its own known frequency")
+    ap.add_argument("--set-octave", type=int, default=None, help="with --raw: write this octave into the oscillator (a higher pitch spaces the lanes wider in Hz); pass the same value as --octave")
+    ap.add_argument("--solo", action="store_true", help="with --raw: switch every other oscillator off (the lanes of the measured one are not contaminated)")
     ap.add_argument("--raw", action="store_true", help="keep the base preset as it is (table, other sources, FX): only RandomPhase, detune and unison stereo of the oscillator change")
     ap.add_argument("--json")
     a = ap.parse_args()
     RAW[0] = a.raw
+    LANES[0] = a.separate_lanes
+    SETOCT[0] = a.set_octave
+    SOLO[0] = a.solo
     MINAMP[0] = a.min_amp
     out = a.out_dir
     (out / "presets").mkdir(parents=True, exist_ok=True)

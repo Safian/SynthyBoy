@@ -764,6 +764,7 @@ void SynthEngine::applyPresetBoundary() noexcept
     numClipHeld = numClipPlaying = 0;
     resetSequencers();
     classicOpening = {};
+    classicHistory = classicwt::kHistoryStart;
     voiceCtlCounter = 0;
     lastNoteSemis = 60.0f;
     lastVelocity = 0.0f;
@@ -1395,6 +1396,7 @@ void SynthEngine::reset()
     numClipHeld = numClipPlaying = 0;
     resetSequencers();
     classicOpening = {};
+    classicHistory = classicwt::kHistoryStart;
     voiceCtlCounter = 0;
     spectralScratch->start.reset();
     for (auto& row : chokeLatest)
@@ -1770,7 +1772,8 @@ void SynthEngine::startNote (const Pressed& n, bool fromRecall, const Voice* rel
     if (!classicMono)
         readPreviousPhases();
     const bool classicMode = base[static_cast<size_t> (indices.classicMatrixTransfer)] >= 0.5f;
-    const bool stolen = chosen->isActive();
+    // A voice whose amplitude envelope has ended is gone for the source instrument, however long the engine keeps it (the next note on it draws a fresh start phase)
+    const bool stolen = chosen->isActive() && chosen->ampEnvelopeSounding();
     uint32_t stolenPhase[4][Voice::kPhaseCount] = {};
     if (stolen && classicMode)
         for (int o = 0; o < 4; ++o)
@@ -1784,6 +1787,8 @@ void SynthEngine::startNote (const Pressed& n, bool fromRecall, const Voice* rel
         : (classicPrngProfile == 0 && mono) ? static_cast<classicwt::PrngProfile> (static_cast<int> (classicwt::PrngProfile::monoLfo0) + std::min (routedLfoCount(), classicwt::kMonoLfoProfiles - 1))
         : (classicPrngProfile == 0 && !mono && classicNoiseGenContext) ? noiseGenProfileOf (chosen)
         : static_cast<classicwt::PrngProfile> (classicPrngProfile);
+    ns.classicHistory = fromRecall ? 0u : classicwt::historyAppend (classicHistory, prevHeld ? classicwt::kStartHeld : prevSounding ? classicwt::kStartTail : classicwt::kStartDetached);
+    classicHistory = ns.classicHistory;
     chosen->start (ns, chosen->lastL(), chosen->lastR());
     if (heldVoice != nullptr)
         chosen->inheritEnvelopes (*heldVoice);

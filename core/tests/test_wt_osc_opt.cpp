@@ -1943,6 +1943,48 @@ TEST (imported_hyper_randomsh_poly_overlap_assigns_measured_turns)
     CHECK_NEAR (static_cast<double> (ph[1]) / 4294967296.0, 29295.0 / 65536.0, 1.0e-5);
 }
 
+TEST (imported_start_history_selects_the_measured_row)
+{
+    using namespace synthyboy::synth;
+    using classicwt::PrngProfile;
+    // the history code: 1, then one base 3 digit per start (0 detached, 1 over a release tail, 2 over a held key)
+    CHECK_EQ (classicwt::historyAppend (classicwt::kHistoryStart, classicwt::kStartDetached), 3u);
+    CHECK_EQ (classicwt::historyAppend (3u, classicwt::kStartTail), 10u);
+    CHECK_EQ (classicwt::historyAppend (10u, classicwt::kStartHeld), 32u);
+    CHECK_EQ (classicwt::historyAppend (0u, classicwt::kStartTail), 0u);
+    CHECK_EQ (classicwt::historyAppend (2000000u, classicwt::kStartTail), 0u);
+    // the lead (Osc0 U3, Osc1 U7) at serial 2 after one start over a tail (history 28) or over a held key (history 33): the same row within the extraction error;
+    // the free hyper profile family covers the detached, tail and held profiles, the random S&H family the pad
+    const uint16_t* lead28 = classicwt::historyDraws (PrngProfile::hyperFreePolyOverlap, 0, 3, 2, 28);
+    const uint16_t* lead33 = classicwt::historyDraws (PrngProfile::hyperFree, 0, 3, 2, 33);
+    CHECK (lead28 != nullptr && lead33 != nullptr);
+    for (int rank = 0; rank < 3; ++rank)
+        CHECK (std::abs (static_cast<int> (lead28[rank]) - static_cast<int> (lead33[rank])) < 1000);
+    CHECK_EQ (lead33[0], uint16_t { 23407 });
+    CHECK_EQ (classicwt::historyDraws (PrngProfile::hyperFree, 1, 7, 3, 100)[6], uint16_t { 59511 });
+    CHECK_EQ (classicwt::historyDraws (PrngProfile::hyperFreePolyHeld, 1, 1, 4, 302)[0], uint16_t { 550 });
+    CHECK_EQ (classicwt::historyDraws (PrngProfile::hyperRandomShPolyOverlap, 0, 3, 2, 28)[0], uint16_t { 41262 });
+    CHECK_EQ (classicwt::historyDraws (static_cast<PrngProfile> (static_cast<int> (PrngProfile::monoLfo0) + 3), 0, 2, 2, 9)[1], uint16_t { 58727 });
+    // no row for another history, another layout or a profile without a family
+    CHECK (classicwt::historyDraws (PrngProfile::hyperFree, 0, 3, 2, 29) == nullptr);
+    CHECK (classicwt::historyDraws (PrngProfile::hyperFree, 0, 5, 2, 28) == nullptr);
+    CHECK (classicwt::historyDraws (PrngProfile::standard, 0, 3, 2, 28) == nullptr);
+    CHECK (classicwt::historyDraws (PrngProfile::hyperFree, 0, 3, 2, 0) == nullptr);
+    // the oscillator takes the row: Count 3, rank 0 assigns voice 2 (R1), rank 1 voice 0 (C), rank 2 voice 1 (L1)
+    WtOsc osc;
+    Rng rng;
+    uint32_t ph[WtOsc::kMaxVoices] = {};
+    osc.startClassicPhase (0.0f, 1.0f, rng, 2, 0, 3, classicwt::Opening::unknown, PrngProfile::hyperFree, 33);
+    osc.getPhases (ph);
+    CHECK_NEAR (static_cast<double> (ph[2]) / 4294967296.0, 23407.0 / 65536.0, 1.0e-5);
+    CHECK_NEAR (static_cast<double> (ph[0]) / 4294967296.0, 13364.0 / 65536.0, 1.0e-5);
+    CHECK_NEAR (static_cast<double> (ph[1]) / 4294967296.0, 25040.0 / 65536.0, 1.0e-5);
+    // without a history the start reads the serial tables as before
+    osc.startClassicPhase (0.0f, 1.0f, rng, 1, 0, 3, classicwt::Opening::unknown, PrngProfile::hyperFree);
+    osc.getPhases (ph);
+    CHECK_NEAR (static_cast<double> (ph[2]) / 4294967296.0, 8582.0 / 65536.0, 1.0e-5);
+}
+
 TEST (imported_classic_kpwm_and_hyper_u1_prng_turns)
 {
     using namespace synthyboy::synth;

@@ -173,6 +173,7 @@ public:
         ringModPhase2_ = 0.0f;
         shPhase_ = 1.0f;
         shHeld_ = 0.0f;
+        eqDry1_ = eqBand1_ = eqBand2_ = 0.0f;
         flgX_[0] = flgX_[1] = flgX_[2] = 0.0f;
 
         smoothedCutoff_ = std::max (effectiveMinCutoff (type_, params_), std::min (params_.cutoff, static_cast<float> (sampleRate_ * 0.49)));
@@ -208,6 +209,7 @@ public:
                 combFeedbackHP_.reset();
                 for (auto& ap : phaserAP_)
                     ap.reset();
+                eqDry1_ = eqBand1_ = eqBand2_ = 0.0f;
                 flgX_[0] = flgX_[1] = flgX_[2] = 0.0f;
                 delayGroup_ = newGroup;
             }
@@ -1374,11 +1376,27 @@ private:
         }
     }
 
+    /** The imported EQ types: the dry input delayed by one sample plus (A - 1) times the band output through the three taps of the source delay section (a delay of 1.115 samples,
+        unit gain at DC, 1.3 dB less at 20 kHz). */
+    float importedEqMix (float dry, float band, float amplitude) noexcept
+    {
+        static constexpr float kTap0 = -0.0529f, kTap1 = 0.9041f, kTap2 = 0.1488f;
+        const float shifted = kTap0 * band + kTap1 * eqBand1_ + kTap2 * eqBand2_;
+        const float out = eqDry1_ + (amplitude - 1.0f) * shifted;
+        eqBand2_ = eqBand1_;
+        eqBand1_ = band;
+        eqDry1_ = dry;
+        return sanitize (out);
+    }
+
     float ringModPhase1_ = 0.0f;
     float ringModPhase2_ = 0.0f;
     float shPhase_ = 0.0f;
     float shHeld_ = 0.0f;
     float flgX_[3] = { 0.0f, 0.0f, 0.0f };
+    float eqDry1_ = 0.0f;   // imported EQ types: the dry input and the band output of the last two samples
+    float eqBand1_ = 0.0f;
+    float eqBand2_ = 0.0f;
 
     std::array<PZCurvePoint, kMaxPZCurvePoints> pzCurvePts_ {};
     int pzCurveCount_ = 0;
@@ -1386,21 +1404,26 @@ private:
     bool pzCurveActive_ = false;
 };
 
-// Shelf gain of the imported high EQ 12 in dB (m-416). Above the middle the amplitude is 1 + 8 t^3 with t = 2 * (var - 0.5); below it the measured plateaus are
-// interpolated linearly in dB.
-static float importedEqShelfGainDb (float var) noexcept
+// The imported equaliser types (Var = gain of the EQ band, Reso = Q) are built as `x + (A - 1) * D (S (x))`: S is the band section (second order high-pass for HEQ12) at the corner
+// frequency, A the linear gain of the band and D a delay of the filtered part by 0.115 samples against the dry part (1.3 dB less at 20 kHz); the engine realises it with the dry part delayed by one sample and a three tap section on the
+// filtered part (m-425). The measured grid is `scripts/serum-filter-response.py` and `scripts/serum-fit-shelf.py --kind hpmixp`.
+// Band gain: above the middle of Var 1 + 8 t^3 with t = 2 * (var - 0.5), below it 1 - |t|^2.9 (zero at Var 0).
+static float importedEqAmplitude (float var) noexcept
 {
-    if (var >= 0.5f)
-    {
-        const float t = std::min (2.0f * (var - 0.5f), 1.0f);
-        return 20.0f * std::log10 (1.0f + 8.0f * t * t * t);
-    }
-    static constexpr float kVar[] = { 0.0f, 0.01f, 0.03f, 0.06f, 0.10f, 0.20f, 0.30f, 0.50f };
-    static constexpr float kDb[] = { -17.06f, -15.62f, -12.14f, -8.54f, -5.59f, -1.96f, -0.54f, 0.0f };
-    const float v = std::max (var, 0.0f);
-    int i = 0;
-    while (i < 6 && v > kVar[i + 1]) ++i;
-    return kDb[i] + (kDb[i + 1] - kDb[i]) * (v - kVar[i]) / (kVar[i + 1] - kVar[i]);
+    const float t = 2.0f * (std::max (0.0f, std::min (var, 1.0f)) - 0.5f);
+    if (t >= 0.0f)
+        return 1.0f + 8.0f * t * t * t;
+    return 1.0f - std::pow (-t, 2.9f);
+}
+
+// Q of the section over Reso: the measured values at every tenth of the knob, interpolated linearly in the logarithm.
+static float importedEqQ (float res) noexcept
+{
+    static constexpr float kQ[] = { 0.5f, 1.174f, 1.551f, 1.975f, 2.505f, 3.218f, 4.260f, 5.964f, 9.257f, 17.543f, 39.71f };
+    const float x = std::max (0.0f, std::min (res, 1.0f)) * 10.0f;
+    const int i = std::min (static_cast<int> (x), 9);
+    const float f = x - static_cast<float> (i);
+    return kQ[i] * std::pow (kQ[i + 1] / kQ[i], f);
 }
 
 float FilterImpl::processInternal (float in, float cutoff, float res, float g, const CallParams& k) noexcept
@@ -1800,6 +1823,11 @@ float FilterImpl::processInternal (float in, float cutoff, float res, float g, c
     // ==========================================
     case FilterType::LowEQ6:
     {
+        if (params_.classicImported)
+        {
+            rawOut = importedEqMix (drivenIn, onePole1_.processLPOnly (drivenIn, g), importedEqAmplitude (var));
+            break;
+        }
         const float gainDb = (var - 0.5f) * 48.0f;
         const float A = pow10M (gainDb / 20.0f);
         const float lp = onePole1_.processLPOnly (drivenIn, g);
@@ -1808,6 +1836,12 @@ float FilterImpl::processInternal (float in, float cutoff, float res, float g, c
     }
     case FilterType::LowEQ12:
     {
+        if (params_.classicImported)
+        {
+            biquad1_.setLowpass (cutoff, srFloat, importedEqQ (res));
+            rawOut = importedEqMix (drivenIn, biquad1_.process (drivenIn), importedEqAmplitude (var));
+            break;
+        }
         const float gainDb = (var - 0.5f) * 48.0f;
         const float Q = 0.5f + 4.5f * res;
         biquad1_.setLowShelf (cutoff, srFloat, gainDb, Q);
@@ -1825,6 +1859,12 @@ float FilterImpl::processInternal (float in, float cutoff, float res, float g, c
     }
     case FilterType::BandEQ12:
     {
+        if (params_.classicImported)
+        {
+            biquad1_.setBandpass (cutoff, srFloat, importedEqQ (res));
+            rawOut = importedEqMix (drivenIn, biquad1_.process (drivenIn), importedEqAmplitude (var));
+            break;
+        }
         const float gainDb = (var - 0.5f) * 48.0f;
         const float Q = 0.5f + 9.5f * res;
         biquad1_.setPeakingEQ (cutoff, srFloat, gainDb, Q);
@@ -1833,6 +1873,11 @@ float FilterImpl::processInternal (float in, float cutoff, float res, float g, c
     }
     case FilterType::HighEQ6:
     {
+        if (params_.classicImported)
+        {
+            rawOut = importedEqMix (drivenIn, onePole1_.processHPOnly (drivenIn, g), importedEqAmplitude (var));
+            break;
+        }
         const float gainDb = (var - 0.5f) * 48.0f;
         const float A = pow10M (gainDb / 20.0f);
         const float hp = onePole1_.processHPOnly (drivenIn, g);
@@ -1841,7 +1886,13 @@ float FilterImpl::processInternal (float in, float cutoff, float res, float g, c
     }
     case FilterType::HighEQ12:
     {
-        const float gainDb = params_.classicImported ? importedEqShelfGainDb (var) : (var - 0.5f) * 48.0f;
+        if (params_.classicImported)
+        {
+            biquad1_.setHighpass (cutoff, srFloat, importedEqQ (res));
+            rawOut = importedEqMix (drivenIn, biquad1_.process (drivenIn), importedEqAmplitude (var));
+            break;
+        }
+        const float gainDb = (var - 0.5f) * 48.0f;
         const float Q = 0.5f + 4.5f * res;
         biquad1_.setHighShelf (cutoff, srFloat, gainDb, Q);
         rawOut = biquad1_.process (drivenIn);
