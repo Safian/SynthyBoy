@@ -491,6 +491,7 @@ void LibOsc::update (const OscTick& t, const LibParams& p, const ContentSet* con
     {
         // slices: the key chooses a slice and pitch tracking is off
         sliced = false;
+        sliceSilent = false;
         sparams.startOffset = clamp01 (v[lk_sStart] * 0.01f);
         sparams.endOffset = clamp01 (v[lk_sEnd] * 0.01f);
         const int sm = static_cast<int> (v[lk_sSliceMode] + 0.5f);
@@ -516,6 +517,8 @@ void LibOsc::update (const OscTick& t, const LibParams& p, const ContentSet* con
                 int idx = lp.key - static_cast<int> (v[lk_sSliceRoot] + 0.5f);
                 if (single)
                     idx += static_cast<int> (std::lround (v[lk_sSlice] * 0.01f * static_cast<float> (n - 1)));
+                // imported mode: a key below the root or beyond the last slice plays nothing (m-560); the native Auto mode clamps to the first / last slice
+                sliceSilent = tick.law == 1 && (idx < 0 || idx >= n);
                 idx = std::clamp (idx, 0, n - 1);
                 sparams.startOffset = arr[idx];
                 if (single)
@@ -714,7 +717,7 @@ void LibOsc::update (const OscTick& t, const LibParams& p, const ContentSet* con
         sparams.edgeFadeMs = kFadeMs[std::clamp (static_cast<int> (v[lk_sFadeEdges] + 0.5f), 0, 8)];
         sparams.quality = static_cast<sampleosc::QualityTier> (std::clamp (lp.quality, 0, 2));
         sparams.classicPingPongXfade = tick.law == 1;
-        sparams.level = 1.0f;
+        sparams.level = sliceSilent ? 0.0f : 1.0f;
         sparams.pan = 0.0f;
     }
     else if (type == kOscTypeGranular)

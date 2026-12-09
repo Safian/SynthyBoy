@@ -2616,6 +2616,32 @@ TEST (serum_clip_player_imports_the_selected_static_clip_as_key_clip_notes)
     }
 }
 
+// The stored slice markers are the slices of the reference in the Auto mode as well (the stored threshold changes nothing, m-560): the oscillator imports them as the
+// manual slice list, the mode Manual; Off stays Off
+TEST (serum_sample_slice_markers_are_the_slices_in_the_auto_mode)
+{
+    MemResolver res;
+    std::vector<float> tone (4410);
+    for (size_t i = 0; i < tone.size(); ++i) tone[i] = 0.5f * static_cast<float> (std::sin (0.05 * static_cast<double> (i)));
+    res.files["Samples/Factory/Pad/tone.wav"] = wavFloat (tone);
+    const auto build = [&] (const char* mode)
+    {
+        Preset p;
+        p.set ("Oscillator0", map ({ { "plainParams", map (withText ({ { "kParamAutoSliceThreshold", 0.4 } }, { { "kParamType", "kOsc_Sample" }, { "kParamSlicingEnabled", mode } })) },
+                                     { "SampleOsc0", map ({ { "samplePathRelative", text ("Factory/Pad/tone.wav") }, { "numFrames", num (4410) }, { "sampleRate", num (44100) } }) },
+                                     { "sliceMarkers", nums ({ 0.0, 0.25, 0.5 }) } }));
+        return run (p.file(), &res);
+    };
+    const SerumImportResult autoMode = build ("Auto");
+    CHECK_EQ (autoMode.report.unaccounted, 0);
+    CHECK_EQ (norm (autoMode, "osc1.sample.slice_mode"), 2.0f);
+    bool listed = false;
+    for (const auto& s : autoMode.samples) if (s.osc == 1 && s.slices.size() == size_t { 3 } && s.slices[1] == 0.25f) listed = true;
+    CHECK (listed);
+    CHECK_EQ (norm (build ("Manual"), "osc1.sample.slice_mode"), 2.0f);
+    CHECK_EQ (norm (build ("Off"), "osc1.sample.slice_mode"), 0.0f);
+}
+
 // An enabled clip player whose patch does not store the keyboard clip, or the span mode of that clip, plays nothing in the reference (the render equals the one with the
 // player off, m-559): the importer keeps it off and accounts for every stored value.
 TEST (serum_clip_player_without_a_stored_keyboard_clip_is_inert)

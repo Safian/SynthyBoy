@@ -623,7 +623,11 @@ void Importer::oscillator (int i)
                     }
                     std::sort (s.slices.begin(), s.slices.end());
                 }
-            acctRest (sm, ItemKind::approximated, Reason::tierNote, area, on + "/sliceMarkers", key ("sample.slice_mode"), "Manual", "slice_markers_assumed_in_fractions_or_frames");
+            // The reference slices at the stored markers in the Auto mode as well (the stored threshold changes nothing; the markers are the result of the automatic slicing, m-560):
+            // the engine's own onset detector is for native presets only.
+            const int modeIdx = indexOf (key ("sample.slice_mode"));
+            if (modeIdx >= 0 && R.values.plain[static_cast<size_t> (modeIdx)] > 0.5f) { store (key ("sample.slice_mode"), 2.0); setByFile[static_cast<size_t> (modeIdx)] = 1; }
+            acctRest (sm, ItemKind::imported, Reason::exact, area, on + "/sliceMarkers", key ("sample.slice_mode"), "Manual", "slice_markers_as_fractions");
         }
     }
     // loop crossfade needs the sample length
