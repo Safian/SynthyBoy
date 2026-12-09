@@ -881,8 +881,11 @@ void Importer::global()
             }
             else if (u.name == "kParamOversampling")
             {
-                store ("quality.oversample_4x", v >= 2.0 ? 1 : 0);
-                done (ItemKind::approximated, Reason::enumRemapped, "quality.oversample_4x", v >= 2.0 ? "On" : "Off", "oversampling_to_4x_switch");
+                // The reference renders every value from 1 on identically (one render for 1, 2, 3 and 4 on h-lead, m-563) and the 4x switch on matches it; 0 aliases (2.19 dB spectrum
+                // against the oversampled render) and the native off state does not reproduce that: approximated.
+                store ("quality.oversample_4x", v >= 1.0 ? 1 : 0);
+                if (v >= 1.0) done (ItemKind::imported, Reason::exact, "quality.oversample_4x", "On", "oversampling_on");
+                else done (ItemKind::approximated, Reason::enumRemapped, "quality.oversample_4x", "Off", "oversampling_off_native_does_not_alias_like_the_source");
             }
             else if (u.name == "kParamVoicePriority")
             {
@@ -899,7 +902,19 @@ void Importer::global()
             else if (u.name == "kParamS1Compatibility" || u.name == "kParamUseUltraOnRender" || u.name == "kParamSmoothingDisable")
                 done (ItemKind::dropped, Reason::noEngineEquivalent, "", "", "serum_mode_not_modelled");
             else if (u.name == "kParamSwing" || u.name == "kParamSwingDiv")
-                done (ItemKind::dropped, Reason::noEngineEquivalent, "", "", "global_swing_not_modelled");
+            {
+                // The swing shifts the steps of the arpeggiator and of the clip player (and the LFOs that carry the swing flag, imported as lfoN.swing): a patch with neither enabled has
+                // nothing the value could move; 50 is no swing.
+                const auto enabled = [&] (const char* module, const char* key)
+                {
+                    const int e = get (get (get (0, module), "plainParams"), key);
+                    return isNumber (e) && num (e) >= 0.5;
+                };
+                if (u.name == "kParamSwing" && num (u.node) == 50.0) done (ItemKind::ignored, Reason::exact, "", "", "swing_is_off");
+                else if (! enabled ("Arp0", "kParamEnabled") && ! enabled ("ClipPlayer0", "kParamEnabled"))
+                    done (ItemKind::ignored, Reason::exact, "", "", "swing_without_an_arpeggiator_or_clip_player");
+                else done (ItemKind::dropped, Reason::noEngineEquivalent, "", "", "global_swing_not_modelled");
+            }
             else if (u.name == "kParamPolyCount") {}
         }
     }

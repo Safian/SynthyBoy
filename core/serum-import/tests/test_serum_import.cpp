@@ -562,6 +562,44 @@ TEST (serum_sub_oscillator_pitch_tracking_and_coarse_destination)
     CHECK (entryWith (r, "sub_pitch_track") >= 0);
 }
 
+// The global swing moves arpeggiator and clip player steps (and flagged LFOs): without either enabled the stored value changes nothing and is not reported as lost
+TEST (serum_global_swing_is_lost_only_with_an_arpeggiator_or_clip_player)
+{
+    const auto build = [] (double swing, bool arp)
+    {
+        Preset p;
+        p.set ("Global0", map ({ { "plainParams", plain ({ { "kParamSwing", swing } }) } }));
+        if (arp) p.set ("Arp0", map ({ { "plainParams", plain ({ { "kParamEnabled", 1 } }) } }));
+        return run (p.file());
+    };
+    CHECK (entryWith (build (59.0, false), "global_swing_not_modelled") < 0);
+    CHECK (entryWith (build (59.0, false), "swing_without_an_arpeggiator_or_clip_player") >= 0);
+    CHECK (entryWith (build (50.0, true), "swing_is_off") >= 0);
+    CHECK (entryWith (build (59.0, true), "global_swing_not_modelled") >= 0);
+    CHECK_EQ (build (59.0, true).report.unaccounted, 0);
+}
+
+// Oversampling 1 and above renders the same in the reference and the 4x switch is on (exact); 0 aliases and stays approximated (m-563)
+TEST (serum_oversampling_from_one_on_is_the_4x_switch)
+{
+    const auto build = [] (double v)
+    {
+        Preset p;
+        p.set ("Global0", map ({ { "plainParams", plain ({ { "kParamOversampling", v } }) } }));
+        return run (p.file());
+    };
+    for (const double v : { 1.0, 2.0 })
+    {
+        const SerumImportResult r = build (v);
+        CHECK_EQ (r.report.unaccounted, 0);
+        CHECK_EQ (norm (r, "quality.oversample_4x"), 1.0f);
+        CHECK (entryWith (r, "oversampling_on") >= 0);
+    }
+    const SerumImportResult off = build (0.0);
+    CHECK_EQ (norm (off, "quality.oversample_4x"), 0.0f);
+    CHECK (entryWith (off, "oversampling_off_native_does_not_alias_like_the_source") >= 0);
+}
+
 // The noise oscillator has a key zone and the sub oscillator plays its stored Coarse as semitones on top of octave / pitch / fine (m-561, m-562)
 TEST (serum_noise_key_zone_and_sub_coarse_semitones)
 {
