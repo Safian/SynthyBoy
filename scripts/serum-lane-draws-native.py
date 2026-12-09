@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """RandomPhase start draws of the native engine next to the reference, for a capture made by scripts/serum-lane-draws.py.
 
-Usage: scripts/serum-lane-draws-native.py OUT_DIR --osc N --unison U [--notes NOTES] [--lead-in NOTES] [--length S] [--detune D] [--tag T] [--octave N] [--min-amp F]
+Usage: scripts/serum-lane-draws-native.py OUT_DIR --osc N --unison U [--notes NOTES] [--lead-in NOTES] [--length S] [--detune D] [--tag T] [--octave N] [--cents C] [--min-amp F]
   OUT_DIR is the output directory of scripts/serum-lane-draws.py run with the same --osc / --unison / --notes / --lead-in / --length / --detune / --tag (it holds presets/<id>.SerumPreset
   and wavs/<id>.wav of the RandomPhase 100 and 0 captures). The two presets are imported and rendered by the native engine (build-dev importer and ref_render, through
   scripts/serum-parity.py) and the lane phases of the native captures are fitted the same way. Per note two lines: the reference cells and the native cells with the
@@ -33,7 +33,7 @@ def fit(a, notes, shift, x1, x0, sr, offset):
     for item in notes:
         key, _, ts, ln = item.split(":")
         key, ts, ln = int(key), float(ts) + shift, float(ln)
-        f0 = 440.0 * 2.0 ** ((key - 69.0 + 12.0 * a.octave) / 12.0)
+        f0 = 440.0 * 2.0 ** ((key - 69.0 + 12.0 * a.octave + a.cents / 100.0) / 12.0)
         ms = list(range(-half, half + 1)) if a.unison % 2 else [m for m in range(-half, half + 1) if m != 0]
         offs = [f0 * (2.0 ** (m * step_cents / 1200.0) - 1.0) for m in ms]
         lo, hi = ts + offset + 0.04, ts + offset + min(0.34, ln - 0.05)
@@ -60,6 +60,7 @@ def main() -> int:
     ap.add_argument("--detune", type=float, default=0.5)
     ap.add_argument("--tag", default="")
     ap.add_argument("--octave", type=int, default=0)
+    ap.add_argument("--cents", type=float, default=0.0)
     ap.add_argument("--min-amp", type=float, default=0.1)
     a = ap.parse_args()
     out = a.out_dir
