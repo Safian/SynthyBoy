@@ -159,6 +159,10 @@ In imported Hall (`reverb.type == 2`, `classicWetGain >= 0`), the native 1-pole 
 
 With `kParamPreDelayBeatSync` on, the stored `kParamPreDelay` (seconds when the sync is off) is not a time: it selects one of 27 note values (triplet, straight and dotted steps from 1/256 to 1/1, 5.21 ms to 2 s at 120 BPM), the same on Hall, Space and Abyss ([m-540](../measurements/README.md#m-540)). The steps are irregular in the knob value (edges from `5e-8` to `1.55`); the importer holds the measured edges (`syncedPreDelayMs`, geometric middle of each sweep bracket) and writes the note value in milliseconds at 120 BPM into `reverb.predelay`. Our pre-delay ends at 300 ms: the longer steps are clamped and reported as approximated. The step table is fitted with no mechanism; the tempo of the host is not followed.
 
+## Imported Vintage reverb: the unstored Vintage Scale
+
+A preset file stores only the values that differ from the default. The default of the Vintage Scale is 50: the stage capture of a factory bass (Size 45.1, Delay 22.8, no stored scale) decays by 33 dB per second, 1.76 s of the decay law at scale 50, where the scale 0 assumed before gave 0.05 s and the tail of the unit was gone within 0.5 s ([m-548](../measurements/README.md#m-548)). The stage envelope error fell from 26.2 to 2.3 dB. Test `serum_fx_vintage_reverb_without_a_stored_vintage_scale_decays_like_scale_50`.
+
 ## Routes into a disabled FX unit
 
 The import report marks a modulation route (`ModSlotN`) whose destination FX unit is stored disabled (`kParamEnable` 0, nothing modulates the switch) as inactive: its dropped and approximated entries do not count as signal loss. The unit is found by `destModuleTypeString` and `destModuleID` = 100 * rack + position in the rack (`Importer::modSlots`). None of the ten factory cases stores a disabled FX unit.
