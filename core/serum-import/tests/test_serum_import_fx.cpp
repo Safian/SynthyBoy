@@ -679,3 +679,27 @@ TEST (serum_fx_eq_level_out_follows_the_source_square_law)
     CHECK_NEAR (slotPlain (importEq (1.0), 0, "eq.level"), 12.0, 0.01);   // the knob ends at +12 dB
     CHECK (! hasReportItem (importEq (0.3923445), ItemKind::dropped, "kParamLevelOut"));
 }
+
+// The source Bode shifter has no static wet gain: with the mix table alone (no extra +1.5 dB) the stage level of the imported unit equals the source within 0.01 dB at Wet 25 / 50 / 75 / 100,
+// at Shift 0 and at Shift 100 Hz (m-478). Wet 100 gives mix 100 and level 0 dB.
+TEST (serum_fx_bode_wet_maps_to_the_mix_without_a_static_gain)
+{
+    const double wets[4] = { 25.0, 50.0, 75.0, 100.0 };
+    const double wantMix[4] = { 33.299, 50.0, 66.701, 100.0 };
+    const double wantLevel[4] = { 3.52, 6.0206, 3.52, 0.0 };
+    for (int k = 0; k < 4; ++k)
+    {
+        const double w = wets[k];
+        const auto bytes = wrapFxRack ({
+            fxModule ("FXBode", 12.0, {
+                { "kParamEnable", num (1.0) },
+                { "kParamShift", num (0.0) },
+                { "kParamWet", num (w) }
+            })
+        });
+        const auto r = run (bytes);
+        CHECK_EQ (r.status, ImportStatus::ok);
+        CHECK_NEAR (slotPlain (r, 0, "bode.mix"), wantMix[k], 0.01);
+        CHECK_NEAR (slotPlain (r, 0, "bode.level"), wantLevel[k], 0.01);
+    }
+}
