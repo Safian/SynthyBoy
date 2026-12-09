@@ -249,8 +249,9 @@ public:
                                           || type == static_cast<int> (filters::FilterType::PhsH)
                                           || type == static_cast<int> (filters::FilterType::PhsHL));
         const bool isImportedFlgHL = s.classicImported && type == static_cast<int> (filters::FilterType::FlgHL);
+        const bool isImportedCombP = s.classicImported && type == static_cast<int> (filters::FilterType::CmbL);
         const float cutoffFloor = isImportedEms ? filters::kMGLow12MinCutoffHz
-            : isImportedMgLadder ? 30.0f : (isImportedPhaser || isImportedFlgHL) ? 4.0f : filters::minCutoffHz (static_cast<filters::FilterType> (type));
+            : isImportedMgLadder ? 30.0f : (isImportedPhaser || isImportedFlgHL || isImportedCombP) ? 4.0f : filters::minCutoffHz (static_cast<filters::FilterType> (type));
         // the all-pass cutoff of the source phaser is a table over its knob position (the base cutoff before keytrack, then shifted by the keytrack and pan semitones)
         const float warpRefHz = s.phaserBaseCutoffHz > 0.0f ? s.phaserBaseCutoffHz : s.cutoffHz;
         const float cutoffScale = isImportedDirtyMg ? 0.835f : 1.0f;
@@ -272,7 +273,7 @@ public:
         p.fastCutoff = fastCutoff || p.linearLadderFeedback;
         p.classicImported = s.classicImported;
         p.phaserStages = isImportedPhaser ? s.phaserStages : 0;
-        p.phaserNegative = (isImportedPhaser || isImportedFlgHL) && s.phaserNegative;
+        p.phaserNegative = (isImportedPhaser || isImportedFlgHL || isImportedCombP) && s.phaserNegative;
         p.phaserVar = isImportedPhaser && s.phaserVar;
         p.classicDriveGain = (isImportedEms || isImportedMgLadder || isImportedDirtyMg) ? s.inputDriveScale : 1.0f;
         p.classicDriveKnee = 0.0f;

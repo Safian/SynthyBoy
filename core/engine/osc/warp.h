@@ -28,8 +28,15 @@ enum WarpType : int
     // Internal variants selected by the wavetable transfer setting.
     kWarpDistTubeClassic = 100, kWarpDistSineShaperClassic, kWarpDistSoftSatClassic,
     kWarpPdAClassic, kWarpPdBClassic, kWarpPdSelfClassic, kWarpPdNoiseClassic, kWarpPdZClassic, kWarpPdF1Classic, kWarpPdF2Classic,
-    kWarpDistSoftClipClassic, kWarpDistDiode2Classic, kWarpDistDiode1Classic
+    kWarpDistSoftClipClassic, kWarpDistDiode2Classic, kWarpDistDiode1Classic,
+    kWarpBendPlusClassic, kWarpBendMinusClassic, kWarpBendBothClassic, kWarpSyncClassic
 };
+
+/** The imported Sync ratio minus one: the source reads the amount a (0 .. 1) as a ratio of 1 + 15 a^3 (hard sync of the carrier, measured on a sine table at amounts 0.14 .. 0.85: 1.04 / 1.11 / 1.40 / 2.83 / 4.24 / 6.13 / 10.2). */
+inline float importedSyncRatioMinus1 (float a) noexcept
+{
+    return 15.0f * a * a * a;
+}
 
 inline int classicWavetableWarp (int type) noexcept
 {
@@ -41,6 +48,10 @@ inline int classicWavetableWarp (int type) noexcept
         case kWarpDistSoftClip: return kWarpDistSoftClipClassic;
         case kWarpDistDiode2: return kWarpDistDiode2Classic;
         case kWarpDistDiode1: return kWarpDistDiode1Classic;
+        case kWarpSync: return kWarpSyncClassic;
+        case kWarpBendPlus: return kWarpBendPlusClassic;
+        case kWarpBendMinus: return kWarpBendMinusClassic;
+        case kWarpBendBoth: return kWarpBendBothClassic;
         case kWarpPdA: return kWarpPdAClassic;
         case kWarpPdB: return kWarpPdBClassic;
         case kWarpPdSelf: return kWarpPdSelfClassic;
@@ -94,6 +105,10 @@ inline float warpBandwidthFactor (int type, float a) noexcept
         case kWarpSqueeze: return 1.0f / (1.0f - 0.7f * a);
         case kWarpBend: case kWarpBendBoth: case kWarpAsymBoth: return 1.0f + 1.5f * std::fabs (a - 0.5f);
         case kWarpBendPlus: case kWarpBendMinus: case kWarpAsymPlus: case kWarpAsymMinus: return 1.0f + 0.95f * a;
+        case kWarpSyncClassic: return 1.0f + importedSyncRatioMinus1 (a);
+        case kWarpBendPlusClassic: return 1.0f / (1.0f - 0.8f * a);
+        case kWarpBendMinusClassic: return 1.0f / (1.0f - 0.8f * a);
+        case kWarpBendBothClassic: return 1.0f / (1.0f - 0.8f * std::fabs (2.0f * a - 1.0f));
         case kWarpMirror: return 2.0f - a;
         case kWarpFmA: case kWarpFmB: case kWarpFmTzA: case kWarpFmTzB: case kWarpFmExpA: case kWarpFmExpB: case kWarpFmLinA: case kWarpFmLinB:
             return 1.0f + 7.0f * a;
@@ -136,6 +151,15 @@ inline float remapParts (const float* curve, float p, float a, int parts) noexce
     return (whole + u + a * (remapCurveAt (curve, u) - u)) / static_cast<float> (parts);
 }
 
+/** The imported Bend phase map: the circle map theta = 1/2 + atan (P tan (pi (p - 1/2))) / pi (fixed points 0 and 1/2; P above 1 is slow at the ends and fast in the middle: Bend +, P
+    below 1 the reverse: Bend -). Measured on a sine table, P = 1 / (1 - 0.8 a) for Bend +, 1 - 0.8 a for Bend -, Bend +/- is Bend + for a < 1/2 and Bend - above with the amount 1 - 2 a / 2 a - 1 (m-575). */
+inline float importedBendPhase (float p, float P, bool fast) noexcept
+{
+    const float s = fast ? fastmath::sinCycles (0.5f * p) : std::sin (0.5f * kTwoPif * p);
+    const float c = fast ? fastmath::sinCycles (0.5f * p + 0.25f) : std::cos (0.5f * kTwoPif * p);
+    return 0.5f + std::atan2 (-P * c, s) * (2.0f / kTwoPif);
+}
+
 /** Phase domain stage. p = cycle phase 0 .. 1, a = amount 0 .. 1, ph = the phase knob 0 .. 1, m = signal of the other oscillator (-1 .. 1).
     Returns the phase to read the table at (0 .. 1) and sets `window` to a factor applied to the sample. */
 inline float warpPhase (int type, float p, float a, float ph, float m, float& window, const float* remap = nullptr, bool fast = false, bool classic = false) noexcept
@@ -152,6 +176,8 @@ inline float warpPhase (int type, float p, float a, float ph, float m, float& wi
         case kWarpRemap4: return remapParts (remap, p, a, 4);
         case kWarpSync:
             return frac (p * (1.0f + a * 11.0f));
+        case kWarpSyncClassic:
+            return frac (p * (1.0f + importedSyncRatioMinus1 (a)));
         case kWarpSyncVar:
             return frac (p * (1.0f + a * 11.0f) + ph);
         case kWarpFormant:
@@ -161,6 +187,9 @@ inline float warpPhase (int type, float p, float a, float ph, float m, float& wi
         }
         case kWarpBend: case kWarpBendBoth: // smooth, periodic phase maps: the slope never jumps, so they create little high frequency content
             return p - (a - 0.5f) * 1.9f * sn (p) * (1.0f / kTwoPif);
+        case kWarpBendPlusClassic: return importedBendPhase (p, 1.0f / (1.0f - 0.8f * a), fast);
+        case kWarpBendMinusClassic: return importedBendPhase (p, 1.0f - 0.8f * a, fast);
+        case kWarpBendBothClassic: return importedBendPhase (p, a < 0.5f ? 1.0f / (1.0f - 0.8f * (1.0f - 2.0f * a)) : 1.0f - 0.8f * (2.0f * a - 1.0f), fast);
         case kWarpBendPlus:
             return p + a * 0.95f * sn (p) * (1.0f / kTwoPif);
         case kWarpBendMinus:
@@ -322,7 +351,7 @@ inline int warpEvents (int type, float a, WarpEvent* out, bool classic = false) 
 {
     switch (type)
     {
-        case kWarpSync: case kWarpSyncVar:
+        case kWarpSync: case kWarpSyncVar: case kWarpSyncClassic:
             out[0] = { 0u, 1 };
             return 1;
         case kWarpFlip:

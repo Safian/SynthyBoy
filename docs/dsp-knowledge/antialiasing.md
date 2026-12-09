@@ -74,3 +74,8 @@ Decisions D1-D5.
 ## Regression baselines
 
 - Offline per-profile ADAA (1x tier `low` vs 2x OS `medium`/`high`/`XL`), X-Shaper, and legacy-off baselines recorded in `measurements.csv` ([m-050](../measurements/README.md#m-050)–[m-058](../measurements/README.md#m-058)); `test_new_keys` and `test_state_v3` pass without re-freeze.
+
+## Imported Bend phase maps
+The imported Bend + / Bend - / Bend +/- warps (internal types `kWarpBendPlusClassic`, `kWarpBendMinusClassic`, `kWarpBendBothClassic`, selected with the other imported wavetable warps) move the phase on the circle map `theta = 1/2 + atan (P tan (pi (p - 1/2))) / pi`, with `P = 1 / (1 - 0.8 a)` for Bend +, `1 - 0.8 a` for Bend -, and Bend +/- is Bend + for `a < 1/2` (amount `1 - 2 a`) and Bend - above (`2 a - 1`); [m-575](../measurements/README.md#m-575). Phase read from a sine table, one voice. The slope reaches P in the middle (5 at a = 1), so the band limit factor is P. The native maps stay for native presets. `scripts/serum-wave-phase-map.py` reads the map of a capture, `scripts/serum-warp-model-fit.py` fits a model family to its harmonics. Asym + / - / +/- are not fitted (spectrum 9.5 .. 9.8 dB at amount 1).
+
+The imported Sync warp (internal type `kWarpSyncClassic`) is a hard sync of the carrier with the ratio `1 + 15 a^3` of the amount `a` (0 .. 1), so a ratio of 1.04 at 0.14, 1.40 at 0.3, 2.83 at 0.5, 6.13 at 0.7 and 16 at 1.0; [m-577](../measurements/README.md#m-577). Read from the harmonic amplitudes of a sine table (one voice, `scripts/serum-warp-model-fit.py --model sync`). The native Sync keeps `1 + 11 a`. Spectrum of the oscillator alone at the amounts 0.05 .. 1.0: 9.0 .. 22.1 dB before, 0.13 .. 1.21 dB after. The band limit factor is the ratio.

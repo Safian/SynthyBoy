@@ -567,6 +567,8 @@ public:
             return false;
         if (type == FilterType::LH && (fa.params_.classicImported || fb.params_.classicImported))   // the imported LH (absolute high pass corner, its own Q law) runs in processInternal ()
             return false;
+        if (type == FilterType::CmbL && (fa.params_.classicImported || fb.params_.classicImported))   // the imported CombP / CombN (no loop filter, its own gain law) runs in processInternal ()
+            return false;
         const bool flg = type == FilterType::FlgL || type == FilterType::FlgH || type == FilterType::FlgHL;
         const bool comb = flanges && !phaser;                                  // Cmb and Flg: a delay line with a filtered feedback
         const bool fbLow = type == FilterType::CmbL || type == FilterType::FlgL || type == FilterType::PhsL;   // the feedback filter of a Flanges type: L, H or HL
@@ -1825,6 +1827,21 @@ float FilterImpl::processInternal (float in, float cutoff, float res, float g, c
             flgX_[0] = flgX_[1];
             flgX_[1] = flgX_[2];
             flgX_[2] = x3;
+            break;
+        }
+
+        if (type_ == FilterType::CmbL && params_.classicImported)
+        {
+            // Measured Serum CombP / CombN (single notes, m-576): a feedback comb y = g x + s k y (n - D) with the loop gain k = 1.3 Reso (at most 0.95), the sign s of the type, the output gain
+            // g = 0.8 / (1 + k)^0.8, no loop filter and no Var; the comb frequency 1 / D = 8.7568 Hz * (cutoff / 9.1774 Hz)^1.01308 (9.4617 Hz in the source law; the 7.5 percent is the measured offset of this stage, fitted on the native side) (the source cutoff law with its slope of 136.77 semitones per knob, as FlangeHL).
+            const float k = std::min (0.95f, 1.3f * res);
+            const float sgn = params_.phaserNegative ? -1.0f : 1.0f;
+            const float fComb = 8.7568f * std::pow (std::max (cutoff, 1.0f) / 9.177406f, 1.01308f);
+            const float d = srFloat / std::max (20.0f, fComb);
+            const float delayed = combDelay1_.read (d);
+            const float y = (0.8f / std::pow (1.0f + k, 0.8f)) * drivenIn + softClip (sgn * k * delayed);
+            combDelay1_.write (y);
+            rawOut = y;
             break;
         }
 
