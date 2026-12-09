@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Correct one row of core/engine/voice/classic_filter_gain.inc with the level error measured on a grid of the same filter type.
 
-Usage: scripts/serum-filter-gain-update.py TYPE RUN_DIR [RUN_DIR ...] [--inc FILE] [--max-spread 1.5] [--apply] [--grid-var VAR [--tier high]]
+Usage: scripts/serum-filter-gain-update.py TYPE RUN_DIR [RUN_DIR ...] [--inc FILE] [--max-spread 1.5] [--apply] [--grid-var VAR [--tier high] [--tables]]
   RUN_DIR is the `run` directory of scripts/serum-variants.py holding variants named `c<CUTOFF %>_<RESO %>` (cutoff 35 / 50 / 65 / 80, resonance 0 / 10 / 20 / 35 / 50 / 75 / 100;
   the cells of the table). Every run is one carrier (one oscillator); the error of a cell is the mean of `level_delta_db` (native minus reference) over the runs. The new cell is
   old - error; a cell whose runs differ by more than --max-spread dB, or that is missing, keeps its old value. Prints the old and the new row; --apply rewrites the row in FILE.
@@ -35,6 +35,19 @@ def parse_row(text: str, kind: str):
     if len(nums) != 28:
         return None, None
     return m, [nums[i * 7:(i + 1) * 7] for i in range(4)]
+
+
+def table_error(run, a, c, r):
+    """With --tables: the passband level error (native minus reference, dB) of one cell of scripts/serum-eq-grid.sh tables (g_TYPE_fCUT_rRESO_vVAR_reference / _native.txt)."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from importlib import import_module
+    summary = import_module("serum-filter-grid-summary")
+    base = run / f"g_{a.type}_f{c}_r{r}_v{a.grid_var}"
+    ref, nat = Path(f"{base}_reference.txt"), Path(f"{base}_native.txt")
+    if not ref.exists() or not nat.exists():
+        return None
+    m = summary.case_metrics(ref, nat, -55.0)
+    return m["pass"] if m else None
 
 
 def variant_file(run, a, c, r):
@@ -91,6 +104,7 @@ def main() -> int:
     ap.add_argument("--apply", action="store_true")
     ap.add_argument("--grid-var", help="the RUN_DIRs are scripts/serum-eq-grid.sh output with this Var (cases TYPE_fCUT_rRESO_vVAR)")
     ap.add_argument("--tier", default="high")
+    ap.add_argument("--tables", action="store_true", help="with --grid-var: read the error from the g_*_reference / _native.txt tables in RUN_DIR (a --rerun-native directory)")
     ap.add_argument("--low", action="store_true", help="the low cutoff rows (variants c15_.. c30_..) of the extension file classic_filter_gain_low.inc")
     ap.add_argument("--low-inc", type=Path, default=DEFAULT_LOW_INC)
     a = ap.parse_args()
@@ -107,6 +121,11 @@ def main() -> int:
         for ri, r in enumerate(RESOS):
             errs = []
             for run in a.runs:
+                if a.tables:
+                    e = table_error(run, a, c, r)
+                    if e is not None:
+                        errs.append(e)
+                    continue
                 f = variant_file(run, a, c, r)
                 if f.exists():
                     data = json.loads(f.read_text())
