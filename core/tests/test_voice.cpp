@@ -2904,56 +2904,22 @@ TEST (voice_classic_unison_detune_mod_follows_power_25_curve)
     CHECK (rmsDiff (outMod.left, outLinDirect.left) > 0.05);
 }
 
-TEST (voice_imported_phaser_tracks_one_oct_per_oct_from_key_32_on_pre_keytrack_warp)
+TEST (voice_imported_phaser_cutoff_is_the_measured_table_shifted_by_the_keytrack_semitones)
 {
-    int phsModel = 5, phsStyle = 2;
-    for (int m = filters::kFirstExtraModel; m <= filters::kLastExtraModel; ++m)
-        for (int s = 0; s < filters::extraModelStyleCount (m); ++s)
-            if (filters::extraFilterTypeOf (m, s) == static_cast<int> (filters::FilterType::PhsL))
-            {
-                phsModel = m;
-                phsStyle = s;
-            }
-    auto measureHzGain = [&] (int note, float testHz)
+    // reference all-pass cutoffs of the Phase48N (Reso 30, Stereo 50) at the knob 0.5 for the keys 36 / 60 / 72 / 84 (keytrack origin key 32: +4 / +28 / +40 / +52 semitones)
+    const float baseHz = 9.177406f * std::exp2 (135.0f * 0.5f / 12.0f);
+    const float expected[4] = { 271.52f, 1112.25f, 2315.33f, 5092.21f };
+    const int semis[4] = { 4, 28, 40, 52 };
+    for (int i = 0; i < 4; ++i)
     {
-        auto e = make();
-        e->prepare (kSr, 256, qualityForTier (Tier::high));
-        set (*e, "master.volume", 0.0f);
-        set (*e, "osc1.level", 100.0f);
-        set (*e, "osc1.unison.voices", 1.0f);
-        set (*e, "osc1.unison.law", 1.0f);
-        set (*e, "filter1.on", 1.0f);
-        set (*e, "filter1.model", static_cast<float> (phsModel));
-        set (*e, "filter1.style", static_cast<float> (phsStyle));
-        set (*e, "filter1.phaser_stages", 8.0f);
-        set (*e, "filter1.phaser_negative", 1.0f);
-        set (*e, "filter1.source_drive", 0.0f);
-        set (*e, "filter1.keytrack", 100.0f);
-        set (*e, "filter1.cutoff", 420.0f);
-        set (*e, "filter1.resonance", 55.0f);
-        set (*e, "filter1.blend", 0.0f);
-        set (*e, "filter1.mix", 100.0f);
-        set (*e, "osc1.destination", 0.0f);
-        set (*e, "matrix.classic_transfer", 1.0f);
-        const auto out = sbtest::render (*e, { sbtest::noteOn (0, note) }, 24000, 256);
-        const double w = 2.0 * kTestPi * testHz / kSr;
-        double re = 0.0, im = 0.0;
-        for (size_t i = 4800; i < 24000; ++i)
-        {
-            const double x = out.left[i];
-            re += x * std::cos (w * static_cast<double> (i));
-            im -= x * std::sin (w * static_cast<double> (i));
-        }
-        return std::hypot (re, im) / 9600.0;
-    };
-    // Pre-keytrack warp + ktOrigin = 32 keeps the harmonic response ratio h2/h1 invariant across octaves (note 48 vs note 72).
-    const double f48 = 440.0 * std::pow (2.0, (48 - 69) / 12.0);
-    const double f72 = f48 * 4.0;
-    const double dbRatio48 = 20.0 * std::log10 (std::max (measureHzGain (48, static_cast<float> (2.0 * f48)), 1.0e-9)
-                                                / std::max (measureHzGain (48, static_cast<float> (f48)), 1.0e-9));
-    const double dbRatio72 = 20.0 * std::log10 (std::max (measureHzGain (72, static_cast<float> (2.0 * f72)), 1.0e-9)
-                                                / std::max (measureHzGain (72, static_cast<float> (f72)), 1.0e-9));
-    CHECK_NEAR (dbRatio48, dbRatio72, 1.0);
+        const float hz = synth::classicPhaserCutoffHz (baseHz, baseHz * std::exp2 (static_cast<float> (semis[i]) / 12.0f));
+        CHECK_NEAR (hz / expected[i], 1.0, 0.04);
+    }
+    // the knob table without key tracking (fits of the reference at the knob 0.25 / 0.5 / 0.75)
+    CHECK_NEAR (synth::classicPhaserCutoffHz (9.177406f * std::exp2 (135.0f * 0.25f / 12.0f), 9.177406f * std::exp2 (135.0f * 0.25f / 12.0f)) / 29.530f, 1.0, 0.01);
+    CHECK_NEAR (synth::classicPhaserCutoffHz (baseHz, baseHz) / 214.073f, 1.0, 0.01);
+    const float b75 = 9.177406f * std::exp2 (135.0f * 0.75f / 12.0f);
+    CHECK_NEAR (synth::classicPhaserCutoffHz (b75, b75) / 1617.437f, 1.0, 0.01);
 }
 
 TEST (voice_imported_phaser_dry_branch_is_divided_by_one_plus_resonance)

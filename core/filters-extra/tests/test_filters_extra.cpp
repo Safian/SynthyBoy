@@ -2028,6 +2028,11 @@ TEST (imported_phaser_follows_measured_notches_feedback_and_polarity)
     CHECK (gainDb (214.1f, 0.0f, 4, true, 214.1f) < -20.0);
     CHECK_NEAR (gainDb (214.1f, 0.0f, 6, true, 214.1f), 0.0, 0.3);
     CHECK (gainDb (123.6f, 0.0f, 6, true, 214.1f) < -20.0);
+    // the reference gain table of the Phase48N at the knob 0.5 (214.07 Hz), resonance 60 percent: the 96 kHz chain with the one sample feedback delay
+    CHECK_NEAR (gainDb (130.8f, 0.6f, 8, true, 214.07f), -0.55, 0.8);
+    CHECK_NEAR (gainDb (261.6f, 0.6f, 8, true, 214.07f), -8.1, 0.8);
+    CHECK_NEAR (gainDb (1568.0f, 0.6f, 8, true, 214.07f), -3.97, 0.8);
+    CHECK_NEAR (gainDb (4186.0f, 0.6f, 8, true, 214.07f), -14.43, 0.8);
 }
 
 TEST (imported_flange_hl_follows_measured_notches_and_bandpass)

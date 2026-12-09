@@ -168,6 +168,7 @@ public:
         combFeedbackHP_.reset();
         for (auto& ap : phaserAP_)
             ap.reset();
+        phaserOs_ = PhaserDoubleRate {};
 
         ringModPhase1_ = 0.0f;
         ringModPhase2_ = 0.0f;
@@ -209,6 +210,7 @@ public:
                 combFeedbackHP_.reset();
                 for (auto& ap : phaserAP_)
                     ap.reset();
+                phaserOs_ = PhaserDoubleRate {};
                 eqDry1_ = eqBand1_ = eqBand2_ = 0.0f;
                 flgX_[0] = flgX_[1] = flgX_[2] = 0.0f;
                 delayGroup_ = newGroup;
@@ -1317,6 +1319,17 @@ private:
     OnePoleTPT combFeedbackHP_;
     OnePoleTPT phaserAP_[8];
 
+    /** The imported phaser runs at the double rate: states of the half-band interpolator (up) and decimator (down), the feedback sample and the odd output sample waiting for the next call.
+        Coefficients of the two path all-pass half-band (scripts/serum-halfband-design.py --order 11 --stop-db 70). */
+    static constexpr float kPhaserHalfbandPath0[3] = { 0.084927909f, 0.502607611f, 0.903745454f };
+    static constexpr float kPhaserHalfbandPath1[2] = { 0.275733408f, 0.713682430f };
+    struct PhaserDoubleRate
+    {
+        float up0[3] = {}, up1[2] = {}, down0[3] = {}, down1[2] = {};
+        float feedback = 0.0f, previousOdd = 0.0f;
+    };
+    PhaserDoubleRate phaserOs_;
+
     static constexpr int kMaxPZCurvePoints = 16;
     static constexpr int kPZCurveBands = 6;
 
@@ -1766,29 +1779,53 @@ float FilterImpl::processInternal (float in, float cutoff, float res, float g, c
         {
             if (params_.classicImported && params_.phaserStages > 0)
             {
-                // The source phaser: `stages` identical all-pass sections, the output is half of the input plus (P) or minus (N) the all-pass output, and the feedback
-                // (the resonance, with the sign of the output) goes from the all-pass output back to the input; the loop through the chain is solved exactly (the chain is
-                // a x + b s per section), the output is normalised by 1 / (1 + k).
+                // The source phaser runs at the double rate (measured, scripts/serum-phaser-model.py): `stages` identical bilinear one pole all-pass sections at twice the
+                // sample rate, the feedback (the resonance, with the sign of the output) goes from the all-pass output of the previous double rate sample back to the input
+                // of the chain, and the output is half of the input divided by 1 + the resonance plus (P) or minus (N) half of the all-pass output. The input is interpolated and the
+                // output decimated with a two path all-pass half-band filter (elliptic, order 11).
                 const int stages = std::min (8, params_.phaserStages);
-                                const float gain = g / (1.0f + g);
-                const float a = 2.0f * gain - 1.0f, b = 2.0f * (1.0f - gain);
-                float chain = 0.0f, direct = 1.0f;
-                for (int i = 0; i < stages; ++i)
+                const float g2 = g / (1.0f + std::sqrt (1.0f + g * g));   // tan (x / 2) of the tan (x) of the sample rate
+                const float fb = std::min (0.995f, std::max (0.0f, res));
+                const float sgn = params_.phaserNegative ? -1.0f : 1.0f;
+                const float dry = 0.5f / (1.0f + fb);
+                auto section = [] (float x, float c, float& st) noexcept
                 {
-                    chain = a * chain + b * phaserAP_[i].s;
-                    direct *= a;
-                }
-                const float k = std::min (0.99f, std::max (0.0f, res));
-                const float sgn = params_.phaserNegative ? -1.0f : 1.0f;   // the feedback has the sign of the output (P: positive, N: negative)
-                const float s = (drivenIn + sgn * k * chain) / (1.0f - sgn * k * direct);
-                float ap = s;
-                for (int i = 0; i < stages; ++i)
+                    const float y = c * x + st;
+                    st = x - c * y;
+                    return y;
+                };
+                PhaserDoubleRate& d = phaserOs_;
+                float even = in, odd = in;
+                for (int i = 0; i < 3; ++i)
+                    even = section (even, kPhaserHalfbandPath0[i], d.up0[i]);
+                for (int i = 0; i < 2; ++i)
+                    odd = section (odd, kPhaserHalfbandPath1[i], d.up1[i]);
+                if (drive != 0.0f)   // the drive saturates at the double rate as well
                 {
-                    float lp = 0.0f, hp = 0.0f;
-                    phaserAP_[i].processLP (ap, g, lp, hp);
-                    ap = lp - hp;
+                    even = std::tanh (k.driveGain * even);
+                    odd = std::tanh (k.driveGain * odd);
                 }
-                rawOut = 0.5f * (s + (params_.phaserNegative ? -ap : ap)) / (1.0f + k);
+                float out2[2];
+                const float in2[2] = { even, odd };
+                for (int j = 0; j < 2; ++j)
+                {
+                    float ap = in2[j] + sgn * fb * d.feedback;
+                    for (int i = 0; i < stages; ++i)
+                    {
+                        float lp = 0.0f, hp = 0.0f;
+                        phaserAP_[i].processLP (ap, g2, lp, hp);
+                        ap = lp - hp;
+                    }
+                    d.feedback = sanitize (ap);
+                    out2[j] = dry * in2[j] + 0.5f * sgn * ap;
+                }
+                float a0 = out2[0], a1 = d.previousOdd;
+                for (int i = 0; i < 3; ++i)
+                    a0 = section (a0, kPhaserHalfbandPath0[i], d.down0[i]);
+                for (int i = 0; i < 2; ++i)
+                    a1 = section (a1, kPhaserHalfbandPath1[i], d.down1[i]);
+                d.previousOdd = out2[1];
+                rawOut = 0.5f * (a0 + a1);
                 break;
             }
             // 6-stage TPT APF phaser

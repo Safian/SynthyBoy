@@ -17,21 +17,23 @@ namespace synthyboy
 {
 namespace synth
 {
-/** The source phaser cutoff is 13 semitones below the generic voice filter law (measured: 215 Hz at the knob 0.5, the law gives 453 Hz). */
-inline constexpr float kClassicPhaserCutoffScale = 0.47287f;   // 2 ^ (-13 / 12)
-
-/** The cutoff of the source phaser sounds this factor higher than that law (notch positions of Phase48N at knobs 0.5 .. 0.9: 1.00 at 215 Hz, 1.02 at 470 Hz, 1.06 at 1.0 kHz,
-    1.12 at 2.2 kHz and above); piecewise linear in the logarithm of the cutoff. */
-inline float classicPhaserCutoffWarp (float hz) noexcept
+/** The all-pass cutoff of the source phaser over its Freq knob, measured as the cutoff of eight (two, four, six) bilinear one pole all-pass sections at the double rate that
+    fits the phase response of the reference (rms 0.1 to 0.5 degrees at every knob value): log2 of the cutoff in Hz at the knob 0, 0.05, .. 1.0. The slope is
+    about 136.5 semitones per knob unit up to the knob 0.5 and grows above it. `baseHz` is the generic voice law cutoff of the knob (9.177 Hz .. 22.35 kHz
+    over 135 semitones), `hz` the cutoff after key tracking and the voice pan (a shift of the pitch of the knob position by 1 / 136.7655 per semitone, measured at the keys 36 .. 84); the knob position is recovered
+    from `baseHz`, shifted, and the table is read with a cubic Hermite interpolation in the logarithm. */
+inline float classicPhaserCutoffHz (float baseHz, float hz) noexcept
 {
-    static constexpr float kHz[] = { 250.0f, 466.0f, 1017.0f, 2218.0f, 4840.0f };
-    static constexpr float kFactor[] = { 1.0f, 1.021f, 1.060f, 1.116f, 1.12f };
-    if (hz <= kHz[0])
-        return 1.0f;
-    for (int i = 1; i < 5; ++i)
-        if (hz < kHz[i])
-            return kFactor[i - 1] + (kFactor[i] - kFactor[i - 1]) * std::log2 (hz / kHz[i - 1]) / std::log2 (kHz[i] / kHz[i - 1]);
-    return kFactor[4];
+    static constexpr float kLog2Hz[21] = { 2.0561f, 2.6187f, 3.1823f, 3.7489f, 4.3164f, 4.8841f, 5.4548f, 6.0258f, 6.5969f, 7.1689f, 7.7420f,
+                                           8.3169f, 8.8944f, 9.4756f, 10.0626f, 10.6595f, 11.2716f, 11.9095f, 12.5938f, 13.3667f, 14.3181f };
+    const float knob = std::clamp (12.0f * std::log2 (std::max (baseHz, 1.0e-3f) / 9.177406f) / 135.0f + 12.0f * std::log2 (std::max (hz, 1.0e-3f) / std::max (baseHz, 1.0e-3f)) / 136.7655f, 0.0f, 1.0f) * 20.0f;
+    const int i = std::min (19, static_cast<int> (knob));
+    const float t = knob - static_cast<float> (i);
+    const float p0 = kLog2Hz[std::max (0, i - 1)], p1 = kLog2Hz[i], p2 = kLog2Hz[i + 1], p3 = kLog2Hz[std::min (20, i + 2)];
+    const float m1 = i > 0 ? 0.5f * (p2 - p0) : p2 - p1, m2 = i < 19 ? 0.5f * (p3 - p1) : p2 - p1;
+    const float t2 = t * t, t3 = t2 * t;
+    const float l = (2.0f * t3 - 3.0f * t2 + 1.0f) * p1 + (t3 - 2.0f * t2 + t) * m1 + (-2.0f * t3 + 3.0f * t2) * p2 + (t3 - t2) * m2;
+    return std::exp2 (l);
 }
 
 /** Serum FlangeHL delay frequency (1/D) follows MIDI 0 (8.1758 Hz) .. 22050 Hz across knob 0..1 while imported filter#.cutoff uses the 135-semitone + 2 note law. */
@@ -245,13 +247,13 @@ public:
         const bool isImportedFlgHL = s.classicImported && type == static_cast<int> (filters::FilterType::FlgHL);
         const float cutoffFloor = isImportedEms ? filters::kMGLow12MinCutoffHz
             : isImportedMgLadder ? 30.0f : (isImportedPhaser || isImportedFlgHL) ? 4.0f : filters::minCutoffHz (static_cast<filters::FilterType> (type));
-        // the cutoff of the source phaser sounds up to 12 percent higher than its knob law above 1 kHz (measured notch positions; follows base cutoff before keytrack)
+        // the all-pass cutoff of the source phaser is a table over its knob position (the base cutoff before keytrack, then shifted by the keytrack and pan semitones)
         const float warpRefHz = s.phaserBaseCutoffHz > 0.0f ? s.phaserBaseCutoffHz : s.cutoffHz;
-        const float phaserWarp = isImportedPhaser ? kClassicPhaserCutoffScale * classicPhaserCutoffWarp (warpRefHz * kClassicPhaserCutoffScale) : 1.0f;
-        const float cutoffScale = isImportedDirtyMg ? 0.835f : phaserWarp;
+        const float cutoffScale = isImportedDirtyMg ? 0.835f : 1.0f;
         auto scaleCutoff = [&] (float hz) noexcept -> float
         {
-            return std::clamp (hz * cutoffScale, cutoffFloor, 20000.0f);
+            const float scaled = isImportedPhaser ? classicPhaserCutoffHz (warpRefHz, hz) : hz * cutoffScale;
+            return std::clamp (scaled, cutoffFloor, 20000.0f);
         };
         p.cutoff = scaleCutoff (s.cutoffHz);
         const float res01 = clamp01 (s.resonance);
