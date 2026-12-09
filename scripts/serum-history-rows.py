@@ -3,7 +3,10 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Turn lane-draw captures (scripts/serum-takes-draws.sh, the OUT_DIR/tN.json files) into rows of the start history table of core/engine/osc/classic_unison_opening.h.
 
-Usage: scripts/serum-history-rows.py --family F --osc N --unison U --cells R-1,C,L+1 --take N=FILE... --entry TAKE:NOTE=SERIAL:HISTORY...
+Usage: scripts/serum-history-rows.py --family F --lanes L --lfos K [--voice] --osc N --unison U --cells R-1,C,L+1 --take N=FILE... --entry TAKE:NOTE=SERIAL:HISTORY...
+  --lanes    the lane count of the context (the unison voices beyond the first of the enabled drawing oscillators), the second field of a row
+  --lfos     the number of routed LFOs of the context (the third field of a row)
+  --voice    print voice-level rows `{ family, lanes, lfos, serial, history, draw }` (kVoiceDraws) of the first cell instead of oscillator rows; give the captures of several oscillators as --take files: their circular mean is the draw
   --cells    the lane cells in rank order; `C` is the circular mean of the cells L+0 and R+0 that are present (the centre lane sits in both channels)
   --take     the lane JSON of take TAKE; several files of one take (captures at other detune or octave) are averaged as turns
   --entry    the draw row of note NOTE (0 based, in the order of the capture) of take TAKE belongs to the start SERIAL with the start history code HISTORY
@@ -37,6 +40,9 @@ def lane_value(cells, name):
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--family", type=int, required=True)
+    ap.add_argument("--lanes", type=int, required=True)
+    ap.add_argument("--lfos", type=int, required=True)
+    ap.add_argument("--voice", action="store_true")
     ap.add_argument("--osc", type=int, required=True)
     ap.add_argument("--unison", type=int, required=True)
     ap.add_argument("--cells", required=True)
@@ -64,7 +70,10 @@ def main() -> int:
                 continue
             row.append(circ_mean(values))
             worst = max(worst, circ_spread(values))
-        print(f"    {{ {a.family}, {a.osc}, {a.unison}, {serial}, {history}u, {{ {', '.join(str(v) for v in row)} }} }}, // take {take} note {note}", file=sys.stdout)
+        if a.voice:
+            print(f"    {{ {a.family}, {a.lanes}, {a.lfos}, {serial}, {history}u, {row[0]} }}, // take {take} note {note}", file=sys.stdout)
+        else:
+            print(f"    {{ {a.family}, {a.lanes}, {a.lfos}, {a.osc}, {a.unison}, {serial}, {history}u, {{ {', '.join(str(v) for v in row)} }} }}, // take {take} note {note}", file=sys.stdout)
         print(f"take {take} note {note} serial {serial} history {history}: spread {worst}", file=sys.stderr)
     return status
 

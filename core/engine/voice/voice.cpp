@@ -1541,7 +1541,7 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
             if (type == kOscTypeWavetable && g.base[oi.uniLaw] >= 0.5f && randomPhase > 0.0f)
             {
                 const int voices = cappedUnisonVoices (static_cast<int> (P (oi.uniVoices) + 0.5f), g.maxUnison, true);
-                osc[o].startClassicPhase (startPhase, randomPhase, rng, noteSerial, o, voices, classicOpening, classicPrngProfile, classicHistory, g.forcedStartDraw, drawLanes);
+                osc[o].startClassicPhase (startPhase, randomPhase, rng, noteSerial, o, voices, classicOpening, classicPrngProfile, classicHistory, g.forcedStartDraw, drawLanes, g.startLfos);
             }
             else
                 osc[o].start (startPhase, randomPhase, rng);

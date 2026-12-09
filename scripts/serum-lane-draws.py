@@ -37,7 +37,7 @@ SOLO = [False]
 MINAMP = [0.1]
 MONO = [None]
 LFOS = [0]
-ALSO = [[], 1]
+ALSO = [{}, 1]   # oscillator index -> unison count (the --also-unison default)
 RELEASE = [0.02]
 ENV_RELEASE = [{}]
 
@@ -90,8 +90,8 @@ def build(base, sine, osc, unison, rp, detune, poly):
     if LANES[0]:  # every lane its own known frequency (linear spacing, no stack)
         o.update({"kParamDetuneMode": "kDetuneLinear", "kParamUnisonRange": 2.0, "kParamUnisonStack": "kNoUnisonStack"})
     d[f"Oscillator{osc}"][f"WTOsc{osc}"] = copy.deepcopy(sine)
-    for j in ALSO[0]:
-        ensure_plain(d[f"Oscillator{j}"]).update({"kParamEnable": 1.0, "kParamVolume": 0.0, "kParamUnison": float(ALSO[1])})
+    for j, uni in ALSO[0].items():
+        ensure_plain(d[f"Oscillator{j}"]).update({"kParamEnable": 1.0, "kParamVolume": 0.0, "kParamUnison": float(uni)})
         ensure_plain(d[f"Oscillator{j}"][f"WTOsc{j}"]).update({"kParamRandomPhase": float(rp)})
     w = ensure_plain(d[f"Oscillator{osc}"][f"WTOsc{osc}"])
     w.update({"kParamRandomPhase": float(rp), "kParamWarpMenu": "kNone", "kParamWarp": 0.0, "kParamTablePos": 0.0, "kParamInitialPhase": 0.0})
@@ -133,7 +133,7 @@ def main() -> int:
     ap.add_argument("--solo", action="store_true", help="with --raw: switch every other oscillator off (the lanes of the measured one are not contaminated)")
     ap.add_argument("--mono", type=int, choices=(0, 1), default=None, help="non-raw mode: 1 = monophonic legato voice (notes that overlap a held key continue the phase, notes after a gap draw), 0 = polyphonic")
     ap.add_argument("--routed-lfos", type=int, default=0, help="non-raw mode: LFO0 .. LFO<N-1> each routed to the oscillator pan at 1 percent (the LFO count of the monophonic draw row)")
-    ap.add_argument("--also-on", default="", help="non-raw mode: comma separated oscillator indices kept enabled with volume 0 (they draw their start phases, the measured one is read in their company)")
+    ap.add_argument("--also-on", default="", help="non-raw mode: comma separated oscillator indices kept enabled with volume 0 (I or I:UNISON) (they draw their start phases, the measured one is read in their company)")
     ap.add_argument("--also-unison", type=int, default=1, help="unison count of the --also-on oscillators")
     ap.add_argument("--release", type=float, default=0.02, help="non-raw mode: release time of the amplitude envelope in seconds")
     ap.add_argument("--env-release", default="", help="non-raw mode: release times of further envelopes, N=S,.. (Env N, 0 based, seconds; Env 0 is the amplitude envelope)")
@@ -149,7 +149,7 @@ def main() -> int:
     LFOS[0] = a.routed_lfos
     RELEASE[0] = a.release
     ENV_RELEASE[0] = {int(k): float(v) for k, v in (x.split("=") for x in a.env_release.split(",") if x)}
-    ALSO[0] = [int(x) for x in a.also_on.split(",") if x != ""]
+    ALSO[0] = {int(x.split(":")[0]): int(x.split(":")[1]) if ":" in x else a.also_unison for x in a.also_on.split(",") if x != ""}
     ALSO[1] = a.also_unison
     out = a.out_dir
     (out / "presets").mkdir(parents=True, exist_ok=True)

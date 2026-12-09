@@ -475,41 +475,41 @@ inline bool isStandardFamily (PrngProfile profile) noexcept
 // a tail, or over a held key) agree within the extraction error, the keys rows differ by the kind of the start.
 struct HistoryRow
 {
-    uint8_t family, osc, unison, serial;
+    uint8_t family, lanes, lfos, osc, unison, serial;   // lanes, lfos: the context (see kVoiceDraws), lfos 255 = any
     uint32_t history;
     uint16_t draw[7];
 };
 inline constexpr HistoryRow kHistoryRows[] = {
-    { 1, 0, 3, 2, 28u, { 23486, 13634, 24898 } },
-    { 1, 0, 3, 2, 33u, { 23407, 13364, 25040 } },
-    { 1, 0, 3, 3, 100u, { 56578, 9592, 37106 } },
-    { 1, 1, 7, 2, 28u, { 23484, 56567, 32963, 27590, 60276, 58983, 7963 } },
-    { 1, 1, 7, 2, 33u, { 23423, 56750, 32650, 28027, 59886, 59360, 8427 } },
-    { 1, 1, 7, 3, 100u, { 56453, 54317, 41167, 4866, 48316, 2004, 59511 } },
-    { 1, 1, 1, 3, 86u, { 36831 } },
-    { 1, 1, 1, 4, 260u, { 8546 } },
-    { 1, 1, 1, 5, 781u, { 52695 } },
-    { 1, 1, 1, 4, 302u, { 550 } },
-    { 1, 1, 1, 5, 908u, { 21970 } },
-    { 1, 1, 1, 6, 2725u, { 55625 } },
-    { 1, 0, 2, 3, 86u, { 37040, 44641 } },
-    { 1, 0, 2, 4, 260u, { 8482, 20456 } },
-    { 1, 0, 2, 5, 781u, { 52564, 15896 } },
-    { 1, 0, 2, 4, 302u, { 850, 47530 } },
-    { 1, 0, 2, 5, 908u, { 21836, 1289 } },
-    { 1, 0, 2, 6, 2725u, { 55528, 27524 } },
-    { 2, 0, 3, 1, 9u, { 16294, 7165, 29275 } },
-    { 2, 0, 3, 2, 28u, { 41262, 10177, 23423 } },
-    { 2, 0, 3, 3, 86u, { 63338, 64232, 61767 } },
-    { 2, 0, 3, 4, 260u, { 60136, 7275, 28828 } },
-    { 2, 0, 3, 5, 781u, { 458, 10044, 36972 } },
-    { 2, 0, 3, 2, 33u, { 40427, 11794, 23364 } },
-    { 2, 0, 3, 3, 100u, { 42641, 6584, 28574 } },
-    { 2, 0, 3, 4, 302u, { 38211, 56142, 2138 } },
-    { 2, 0, 3, 5, 908u, { 55266, 25406, 19869 } },
-    { 2, 0, 3, 6, 2725u, { 49766, 60175, 54228 } },
-    { 11, 0, 2, 1, 9u, { 6328, 13152 } },
-    { 11, 0, 2, 2, 9u, { 1100, 58727 } },
+    { 1, 8, 255, 0, 3, 2, 28u, { 23486, 13634, 24898 } },
+    { 1, 8, 255, 0, 3, 2, 33u, { 23407, 13364, 25040 } },
+    { 1, 8, 255, 0, 3, 3, 100u, { 56578, 9592, 37106 } },
+    { 1, 8, 255, 1, 7, 2, 28u, { 23484, 56567, 32963, 27590, 60276, 58983, 7963 } },
+    { 1, 8, 255, 1, 7, 2, 33u, { 23423, 56750, 32650, 28027, 59886, 59360, 8427 } },
+    { 1, 8, 255, 1, 7, 3, 100u, { 56453, 54317, 41167, 4866, 48316, 2004, 59511 } },
+    { 1, 1, 255, 1, 1, 3, 86u, { 36831 } },
+    { 1, 1, 255, 1, 1, 4, 260u, { 8546 } },
+    { 1, 1, 255, 1, 1, 5, 781u, { 52695 } },
+    { 1, 1, 255, 1, 1, 4, 302u, { 550 } },
+    { 1, 1, 255, 1, 1, 5, 908u, { 21970 } },
+    { 1, 1, 255, 1, 1, 6, 2725u, { 55625 } },
+    { 1, 1, 255, 0, 2, 3, 86u, { 37040, 44641 } },
+    { 1, 1, 255, 0, 2, 4, 260u, { 8482, 20456 } },
+    { 1, 1, 255, 0, 2, 5, 781u, { 52564, 15896 } },
+    { 1, 1, 255, 0, 2, 4, 302u, { 850, 47530 } },
+    { 1, 1, 255, 0, 2, 5, 908u, { 21836, 1289 } },
+    { 1, 1, 255, 0, 2, 6, 2725u, { 55528, 27524 } },
+    { 2, 2, 255, 0, 3, 1, 9u, { 16294, 7165, 29275 } },
+    { 2, 2, 255, 0, 3, 2, 28u, { 41262, 10177, 23423 } },
+    { 2, 2, 255, 0, 3, 3, 86u, { 63338, 64232, 61767 } },
+    { 2, 2, 255, 0, 3, 4, 260u, { 60136, 7275, 28828 } },
+    { 2, 2, 255, 0, 3, 5, 781u, { 458, 10044, 36972 } },
+    { 2, 2, 255, 0, 3, 2, 33u, { 40427, 11794, 23364 } },
+    { 2, 2, 255, 0, 3, 3, 100u, { 42641, 6584, 28574 } },
+    { 2, 2, 255, 0, 3, 4, 302u, { 38211, 56142, 2138 } },
+    { 2, 2, 255, 0, 3, 5, 908u, { 55266, 25406, 19869 } },
+    { 2, 2, 255, 0, 3, 6, 2725u, { 49766, 60175, 54228 } },
+    { 11, 255, 255, 0, 2, 1, 9u, { 6328, 13152 } },
+    { 11, 255, 255, 0, 2, 2, 9u, { 1100, 58727 } },
 };
 
 inline int historyFamily (PrngProfile profile) noexcept
@@ -528,39 +528,39 @@ inline int historyFamily (PrngProfile profile) noexcept
     (a chord's later notes, legato) continues the phase and draws nothing audible. Q0.16 turns. */
 struct VoiceDrawRow
 {
-    uint8_t family, lanes, serial;
+    uint8_t family, lanes, lfos, serial;
     uint32_t history;
     uint16_t draw;
 };
 inline constexpr VoiceDrawRow kVoiceDraws[] = {
-    { 1, 0, 1, 9u, 51140 },
-    { 1, 0, 2, 9u, 27546 },
-    { 1, 0, 3, 27u, 52728 },
-    { 1, 0, 4, 27u, 27848 },
-    { 1, 0, 5, 81u, 56290 },
-    { 1, 0, 6, 81u, 51827 },
+    { 1, 0, 0, 1, 9u, 51140 },
+    { 1, 0, 0, 2, 9u, 27546 },
+    { 1, 0, 0, 3, 27u, 52728 },
+    { 1, 0, 0, 4, 27u, 27848 },
+    { 1, 0, 0, 5, 81u, 56290 },
+    { 1, 0, 0, 6, 81u, 51827 },
 };
 
 /** The voice-level draw of a start in Q0.16 turns, or -1 when no row of this family, lane count, serial and history was measured. */
-inline int voiceDraw (PrngProfile profile, int lanes, uint32_t serial, uint32_t history) noexcept
+inline int voiceDraw (PrngProfile profile, int lanes, int lfos, uint32_t serial, uint32_t history) noexcept
 {
     const int family = historyFamily (profile);
     if (family == 0 || lanes < 0 || history == 0)
         return -1;
     for (const auto& row : kVoiceDraws)
-        if (row.family == family && row.lanes == lanes && row.serial == serial && row.history == history)
+        if (row.family == family && row.lanes == lanes && (row.lfos == 255 || row.lfos == lfos) && row.serial == serial && row.history == history)
             return row.draw;
     return -1;
 }
 
 /** The measured draws of a start by its history, or nullptr. */
-inline const uint16_t* historyDraws (PrngProfile profile, int osc, int unison, uint32_t serial, uint32_t history) noexcept
+inline const uint16_t* historyDraws (PrngProfile profile, int lanes, int lfos, int osc, int unison, uint32_t serial, uint32_t history) noexcept
 {
     const int family = historyFamily (profile);
     if (family == 0 || history == 0)
         return nullptr;
     for (const auto& row : kHistoryRows)
-        if (row.family == family && row.osc == osc && row.unison == unison && row.serial == serial && row.history == history)
+        if (row.family == family && (row.lanes == 255 || row.lanes == lanes) && (row.lfos == 255 || row.lfos == lfos) && row.osc == osc && row.unison == unison && row.serial == serial && row.history == history)
             return row.draw;
     return nullptr;
 }
