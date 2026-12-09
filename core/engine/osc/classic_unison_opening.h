@@ -310,6 +310,12 @@ inline constexpr uint16_t kHyperFree0[2][3] = {
     { 38666, 60581, 25854 }, // serial 0 (U=3): R=0.5900, C=0.9244, L=0.3945
     { 27335, 20900, 36923 }, // serial 1 (U=3): R=0.4171, C=0.3189, L=0.5634
 };
+// Detached starts of osc 0 (U=3) of the free hyper profile, rank order right, centre, left; notes 3.2 s apart so that no earlier voice sounds (m-420).
+inline constexpr int kHyperFree0DetachedNotes = 10;
+inline constexpr uint16_t kHyperFree0Detached[kHyperFree0DetachedNotes][3] = {
+    { 38666, 60581, 25854 }, { 8582, 51210, 20382 }, { 38946, 46740, 13365 }, { 51503, 39423, 9257 }, { 13716, 17607, 59999 },
+    { 25136, 10666, 7871 }, { 34137, 25924, 49818 }, { 37559, 48774, 24824 }, { 26350, 58225, 18305 }, { 43718, 28467, 52904 },
+};
 inline constexpr uint16_t kHyperFree1[2][7] = {
     { 38673, 40501, 12911,  6337, 14326, 45187, 33744 }, // serial 0: R3=0.5901, L2=0.6180, R1=0.1970, C=0.0967, L1=0.2186, R2=0.6895, L3=0.5149
     {  8520, 11724, 43935, 24019, 56132, 62194, 43313 }, // serial 1 detached: R3=0.1300, L2=0.1789, R1=0.6704, C=0.3665, L1=0.8565, R2=0.9490, L3=0.6609
@@ -457,6 +463,8 @@ inline const uint16_t* hyperOpeningDraws (PrngProfile profile, int osc, uint32_t
         const bool held = (profile == PrngProfile::hyperFreePolyHeld) && serial >= 1 && serial < 5;
         if ((unison == 1 && (osc == 0 || osc == 1) && serial < 5) || (unison == 2 && osc == 0 && serial < 5))
             return held ? kHyperFreeU2Held[serial - 1] : kHyperFreeU2[serial];
+        if (profile == PrngProfile::hyperFree && osc == 0 && unison == 3 && serial < static_cast<uint32_t> (kHyperFree0DetachedNotes))
+            return kHyperFree0Detached[serial];
         if (serial < 2)
         {
             if (osc == 0 && unison == 3)

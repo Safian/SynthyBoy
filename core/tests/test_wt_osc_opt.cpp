@@ -1897,6 +1897,11 @@ TEST (imported_hyper_prng_profiles_assign_measured_turns)
 
     CHECK (classicwt::hyperOpeningDraws (PrngProfile::hyperFree, 0, 0, 3) != nullptr);
     CHECK_EQ (classicwt::hyperOpeningDraws (PrngProfile::hyperFree, 0, 0, 3)[0], uint16_t { 38666 });
+    // detached starts after the first (no voice sounds): the free profile has its own rows, the overlap profile keeps the serial 1 overlap row
+    CHECK_EQ (classicwt::hyperOpeningDraws (PrngProfile::hyperFree, 0, 1, 3)[0], uint16_t { 8582 });
+    CHECK_EQ (classicwt::hyperOpeningDraws (PrngProfile::hyperFree, 0, 9, 3)[2], uint16_t { 52904 });
+    CHECK (classicwt::hyperOpeningDraws (PrngProfile::hyperFree, 0, 10, 3) == nullptr);
+    CHECK_EQ (classicwt::hyperOpeningDraws (PrngProfile::hyperFreePolyOverlap, 0, 1, 3)[0], uint16_t { 27335 });
     CHECK (classicwt::hyperOpeningDraws (PrngProfile::hyperFree, 1, 0, 7) != nullptr);
     CHECK_EQ (classicwt::hyperOpeningDraws (PrngProfile::hyperFree, 1, 0, 7)[0], uint16_t { 38673 });
     CHECK (classicwt::hyperOpeningDraws (PrngProfile::hyperFree, 1, 1, 7) != nullptr);
