@@ -30,5 +30,6 @@ for n in "${names[@]}"; do
     "${SERUM_FX_REPLAY:-$root/build-dev/tools/preset-render/synthyboy_fx_replay}" "$sb" "$slot" "$in" "$out/$n.wav" --bpm 120 --content-dir "$imp/content" ${sets[@]+"${sets[@]}"} > /dev/null
     cmp="$(python3 "$root/scripts/serum-fx-probe.py" compare "$dir/ref/$n.wav" "$out/$n.wav" | grep -E "spectrum_db|envelope_db|level_delta|side_mid_delta" | tr -d ' \n"')"
     ls_src="$(python3 "$root/scripts/serum-fx-probe.py" stereo-stats "$in" "$dir/ref/$n.wav" "$out/$n.wav" --start 0.5 --end 1.8 | tail -n 3 | sed "s/  */ /g" | tr "\n" "|")"
+    rm -rf "$imp/content"   # the per-case content copy is not kept
     printf '%-14s %s %s\n' "$n" "$cmp" "$ls_src"
 done

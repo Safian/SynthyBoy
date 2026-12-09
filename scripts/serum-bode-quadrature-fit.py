@@ -2,7 +2,7 @@
 # SynthyBoy - refit the quadrature allpass cascade of the imported Bode so that its phase is the in-phase phase minus 90 degrees to a given image rejection.
 # Copyright (C) 2026 Safian Szabolcs
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Usage: scripts/serum-bode-quadrature-fit.py [--header core/fx-extra-b/bode_classic.h] [--n N] [--lo HZ] [--hi HZ] [--rate 48000] [--iters K] [--rounds R] [--seed S] [--joint L] [--cpp]
+"""Usage: scripts/serum-bode-quadrature-fit.py [--header core/fx-extra-b/bode_classic.h] [--n N] [--lo HZ] [--hi HZ] [--rate 48000] [--iters K] [--rounds R] [--seed S] [--joint L] [--min-corner HZ] [--min-corner-quad HZ] [--cpp]
 
 Reads the corners of the in-phase cascade (kInPhaseCorners) and the quadrature cascade (kQuadratureCorners) from the header. The quadrature cascade of N first-order allpass
 sections (default: the number in the header; a larger N adds log-spaced start corners) is fitted so that its phase equals the phase of the in-phase cascade minus 90 degrees on a log
@@ -34,14 +34,25 @@ def corner(a, rate):
 
 
 A_MAX = float(coef(0.49 * 48000.0, 48000.0))   # the module clamps every corner at 0.49 x rate
+A_MIN = -1.0   # lowest coefficient of the quadrature cascade (--min-corner-quad)
+A_MIN_IN = -1.0   # the same for the in-phase cascade (--min-corner)
 
 
 def to_a(u):
-    return -1.0 + (A_MAX + 1.0) / (1.0 + np.exp(-np.asarray(u)))
+    return A_MIN + (A_MAX - A_MIN) / (1.0 + np.exp(-np.asarray(u)))
+
+
+def to_a_in(u):
+    return A_MIN_IN + (A_MAX - A_MIN_IN) / (1.0 + np.exp(-np.asarray(u)))
+
+
+def to_u_in(a):
+    s = np.clip((np.asarray(a) - A_MIN_IN) / (A_MAX - A_MIN_IN), 1e-9, 1.0 - 1e-9)
+    return np.log(s / (1.0 - s))
 
 
 def to_u(a):
-    s = np.clip((np.asarray(a) + 1.0) / (A_MAX + 1.0), 1e-9, 1.0 - 1e-9)
+    s = np.clip((np.asarray(a) - A_MIN) / (A_MAX - A_MIN), 1e-9, 1.0 - 1e-9)
     return np.log(s / (1.0 - s))
 
 
@@ -64,11 +75,18 @@ def main():
     ap.add_argument("--rounds", type=int, default=10)
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--joint", type=float, default=0.0, help="free the in-phase corners as well; weight of the in-phase phase staying at the header values (try 0.05)")
+    ap.add_argument("--min-corner", type=float, default=0.0, help="no in-phase corner below this frequency (Hz): the lowest corners ring for seconds, and the in-phase path is the only one at shift 0")
+    ap.add_argument("--min-corner-quad", type=float, default=0.0, help="the same for the quadrature cascade (its tail only shows with a shift)")
     ap.add_argument("--cpp", action="store_true")
     ap.add_argument("--source-csv", default="", help="TF csv of the source in-phase path (scripts/serum-tf-table.py --csv, noise through the shifter at shift 0): the in-phase target is its phase (the module delay kInputDelay is removed) instead of the header phase; with --joint the in-phase cascade is fitted to it")
     ap.add_argument("--quadrature", default="", help="comma list of start corners (Hz) for the quadrature cascade, e.g. the --cpp output of a run with fixed in-phase corners")
     ap.add_argument("--inphase", default="", help="comma list of in-phase corners (Hz) replacing the header array, e.g. the --cpp output of scripts/serum-bode-inphase-fit.py")
     a = ap.parse_args()
+    global A_MIN, A_MIN_IN
+    if a.min_corner > 0:
+        A_MIN_IN = float(coef(a.min_corner, a.rate))
+    if a.min_corner_quad > 0:
+        A_MIN = float(coef(a.min_corner_quad, a.rate))
     try:
         text = Path(a.header).read_text()
         ci, cq = read_corners(text, "kInPhaseCorners"), read_corners(text, "kQuadratureCorners")
@@ -86,8 +104,8 @@ def main():
     start = np.sort(cq)[:n] if n <= len(cq) else np.sort(np.concatenate([cq, np.geomspace(60.0, 15000.0, n - len(cq))]))
     u_start = to_u(coef(start, a.rate))
     wt = {"w": base.copy()}
-    u_i0 = to_u(coef(ci, a.rate))
-    ph_i0 = phase(f, a.rate, to_a(u_i0))
+    u_i0 = to_u_in(coef(ci, a.rate))
+    ph_i0 = phase(f, a.rate, to_a_in(u_i0))
     if a.source_csv:
         rows = np.loadtxt(a.source_csv, delimiter=",", skiprows=1)
         ok = (rows[:, 0] >= 15.0) & (rows[:, 0] <= 0.49 * a.rate) & (rows[:, 3] > 0.9)
@@ -107,7 +125,7 @@ def main():
 
     def residual(u):
         ui, uq = split(u)
-        pi = phase(f, a.rate, to_a(ui))
+        pi = phase(f, a.rate, to_a_in(ui))
         r = wt["w"] * (phase(f, a.rate, to_a(uq)) - pi + 0.5 * np.pi)
         if joint:
             r = np.concatenate([r, a.joint * np.where(inb, 1.0, 0.1) * (pi - ph_i0)])
@@ -115,7 +133,7 @@ def main():
 
     def err_of(u):
         ui, uq = split(u)
-        e = phase(f, a.rate, to_a(uq)) - phase(f, a.rate, to_a(ui)) + 0.5 * np.pi
+        e = phase(f, a.rate, to_a(uq)) - phase(f, a.rate, to_a_in(ui)) + 0.5 * np.pi
         return e, float(np.sqrt(np.mean(e[inb] ** 2))), float(np.max(np.abs(e[inb])))
 
     x_start = np.concatenate([u_i0, u_start]) if joint else u_start
@@ -138,12 +156,12 @@ def main():
     rms, mx, u = best
     ui, uq = split(u)
     if joint:
-        dphi = np.degrees(np.abs(phase(f, a.rate, to_a(ui)) - ph_i0)[inb]).max()
+        dphi = np.degrees(np.abs(phase(f, a.rate, to_a_in(ui)) - ph_i0)[inb]).max()
         print(f"in-phase phase moved by at most {dphi:.3f} deg on the band")
     print(f"{n} sections: phase error on {a.lo:.0f} .. {a.hi:.0f} Hz rms {np.degrees(rms):.4f} deg max {np.degrees(mx):.4f} deg, image rejection {20 * np.log10(max(abs(1 - np.exp(1j * mx)) / 2, 1e-12)):.1f} dB (worst point)")
     if a.cpp:
         if joint:
-            print("in-phase:\n    " + ", ".join(f"{v:.17g}" for v in np.sort(corner(to_a(ui), a.rate))))
+            print("in-phase:\n    " + ", ".join(f"{v:.17g}" for v in np.sort(corner(to_a_in(ui), a.rate))))
         print("quadrature:\n    " + ", ".join(f"{v:.17g}" for v in np.sort(corner(to_a(uq), a.rate))))
     return 0
 

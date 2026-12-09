@@ -2,7 +2,7 @@
 # SynthyBoy - fit the in-phase path of the imported Bode (a delay and first-order real-pole allpass sections) to the measured phase of the source shifter at shift 0.
 # Copyright (C) 2026 Safian Szabolcs
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Usage: scripts/serum-bode-inphase-fit.py SOURCE.tf.csv [--n 18] [--lo 30] [--hi 18000] [--rate 48000] [--delay 6.265] [--free-delay] [--iters 6] [--cpp] [--profile]
+"""Usage: scripts/serum-bode-inphase-fit.py SOURCE.tf.csv [--n 18] [--lo 30] [--hi 18000] [--rate 48000] [--delay 6.265] [--free-delay] [--iters 6] [--floor 15] [--min-corner 0] [--cpp] [--profile]
 
 SOURCE.tf.csv is the output of scripts/serum-tf-table.py --csv (noise through the source Bode at Shift 0, Wet 100, columns f_hz,gain_db,phase_deg,coherence). The phase of delay + N first-order
 allpass sections (a + z^-1) / (1 + a z^-1) is fitted to the measured phase on --lo .. --hi (minimax by reweighting; every pole real and stable, no corner above 0.49 x rate). The start corners come from
@@ -27,14 +27,15 @@ def corner(a, rate):
 
 
 A_MAX = float(coef(0.49 * 48000.0, 48000.0))
+A_MIN = -1.0   # lowest coefficient (corner floor of --min-corner)
 
 
 def to_a(u):
-    return -1.0 + (A_MAX + 1.0) / (1.0 + np.exp(-np.asarray(u)))
+    return A_MIN + (A_MAX - A_MIN) / (1.0 + np.exp(-np.asarray(u)))
 
 
 def to_u(a):
-    s = np.clip((np.asarray(a) + 1.0) / (A_MAX + 1.0), 1e-9, 1.0 - 1e-9)
+    s = np.clip((np.asarray(a) - A_MIN) / (A_MAX - A_MIN), 1e-9, 1.0 - 1e-9)
     return np.log(s / (1.0 - s))
 
 
@@ -69,9 +70,14 @@ def main():
     ap.add_argument("--cpp", action="store_true")
     ap.add_argument("--start", default="", help="comma list of start corners (Hz) instead of the header array")
     ap.add_argument("--hp", type=float, default=0.0, help="corner (Hz) of a one-pole high pass in front of the cascade (the source passes DC out: -0.33 dB at 29 Hz)")
+    ap.add_argument("--floor", type=float, default=15.0, help="lowest frequency (Hz) of the measured phase used as the target (the phase below --lo only shapes the low-frequency tail)")
+    ap.add_argument("--min-corner", type=float, default=0.0, help="no section corner below this frequency (Hz): a corner near 0.5 Hz rings for seconds, the source tail ends within about 0.6 s")
     ap.add_argument("--sigma", type=float, default=0.08, help="size of the random restart perturbation")
     ap.add_argument("--profile", action="store_true", help="print the phase error per octave band")
     a = ap.parse_args()
+    global A_MIN
+    if a.min_corner > 0:
+        A_MIN = float(coef(a.min_corner, a.rate))
     try:
         text = Path(a.header).read_text()
         m = re.search(r"kInPhaseCorners\[[^\]]*\]\s*=\s*\{([^}]*)\}", text)
@@ -81,9 +87,9 @@ def main():
     except (OSError, AttributeError, ValueError) as e:
         print(f"bad input: {e}", file=sys.stderr)
         return 1
-    ok = (rows[:, 0] >= 15.0) & (rows[:, 0] <= 0.49 * a.rate) & (rows[:, 3] > 0.9)
+    ok = (rows[:, 0] >= a.floor) & (rows[:, 0] <= 0.49 * a.rate) & (rows[:, 3] > 0.9)
     fs, ps = rows[ok, 0], np.unwrap(np.radians(rows[ok, 2]))
-    f = np.geomspace(15.0, 0.49 * a.rate, 1500)
+    f = np.geomspace(a.floor, 0.49 * a.rate, 1500)
     tgt = np.interp(f, fs, ps)
     inb = (f >= a.lo) & (f <= a.hi)
     base = np.where(inb, 1.0, 0.1)

@@ -417,7 +417,7 @@ TEST (bode_classic_allpass_pair_reference)
         CHECK (peak == 11);
         CHECK (bode.latency() == 11);
     }
-    // image rejection of the allpass pair over 30 Hz .. 18 kHz (the shift is 20 Hz below 200 Hz so that the image stays above 0 Hz)
+    // image rejection of the allpass pair over 30 Hz .. 18 kHz (the shift is 20 Hz below 200 Hz so that the image stays above 0 Hz, measured after 4 s of settling)
     const double freqs[] = { 30.0, 60.0, 100.0, 300.0, 1000.0, 4000.0, 12000.0, 16000.0, 18000.0 };
     for (double f : freqs)
     {
@@ -430,7 +430,7 @@ TEST (bode_classic_allpass_pair_reference)
         bode.params.dir = 1.0f;
         bode.params.width = 1.0f;
         bode.params.mix = 1.0f;
-        const int totalFrames = 96000;
+        const int totalFrames = 240000;   // the lowest corners (0.17 Hz of the quadrature cascade) need seconds to settle
         auto sigL = makeSine (totalFrames, f, sr);
         auto sigR = sigL;
         for (int start = 0; start < totalFrames; start += 240)
@@ -438,7 +438,7 @@ TEST (bode_classic_allpass_pair_reference)
         auto dftMag = [&] (const std::vector<float>& s, double targetHz) -> double
         {
             double re = 0.0, im = 0.0;
-            const size_t from = 48000, len = 48000;
+            const size_t from = 192000, len = 48000;
             for (size_t i = 0; i < len; ++i)
             {
                 const double ph = 2.0 * kPi * targetHz * static_cast<double> (from + i) / sr;
@@ -497,4 +497,76 @@ TEST (bode_classic_inphase_phase_reference)
         std::printf ("BODE-CLASSIC-PHASE f=%8.1f error %.2f deg\n", ref.hz, deg);
         CHECK (std::fabs (deg) < 2.0);
     }
+}
+
+TEST (bode_classic_low_frequency_phase_reference)
+{
+    // reference (docs/measurements/measurements.csv, the classic Bode at shift 0, 116 s noise transfer function of the source): the phase of the output against the input in degrees below 30 Hz,
+    // where the slowest corners of the in-phase cascade sit (the lowest 1.2 Hz: a corner lower rings for seconds, the source tail decays at 77 dB per second)
+    struct Ref { double hz, deg; };
+    const Ref refs[] = { { 5.127, -62.737 }, { 8.057, -179.406 }, { 11.719, 78.348 }, { 16.113, -11.390 }, { 21.973, -101.824 }, { 29.297, 165.934 } };
+    const double sr = 48000.0;
+    for (const Ref& ref : refs)
+    {
+        Bode bode;
+        bode.prepare (sr, 512);
+        bode.params.classic = true;
+        bode.params.shift = 0.0f;
+        bode.params.range = 22.36f;
+        bode.params.width = 1.0f;
+        bode.params.mix = 1.0f;
+        const int settleFrames = 4 * 48000;
+        const int cycles = static_cast<int> (ref.hz * 3.0);
+        const int windowFrames = static_cast<int> (std::lround (cycles * sr / ref.hz));
+        const int totalFrames = settleFrames + windowFrames;
+        const auto in = makeSine (totalFrames, ref.hz, sr);
+        auto outL = in, outR = in;
+        for (int start = 0; start < totalFrames; start += 240)
+            bode.process (outL.data() + start, outR.data() + start, std::min (240, totalFrames - start));
+        double inRe = 0.0, inIm = 0.0, outRe = 0.0, outIm = 0.0;
+        for (int i = settleFrames; i < totalFrames; ++i)
+        {
+            const double ph = 2.0 * kPi * ref.hz * static_cast<double> (i) / sr;
+            inRe += static_cast<double> (in[static_cast<size_t> (i)]) * std::cos (ph);
+            inIm -= static_cast<double> (in[static_cast<size_t> (i)]) * std::sin (ph);
+            outRe += static_cast<double> (outL[static_cast<size_t> (i)]) * std::cos (ph);
+            outIm -= static_cast<double> (outL[static_cast<size_t> (i)]) * std::sin (ph);
+        }
+        double deg = (std::atan2 (outIm, outRe) - std::atan2 (inIm, inRe)) * 180.0 / kPi - ref.deg;
+        while (deg > 180.0) deg -= 360.0;
+        while (deg < -180.0) deg += 360.0;
+        std::printf ("BODE-CLASSIC-LOWPHASE f=%7.3f error %.2f deg\n", ref.hz, deg);
+        CHECK (std::fabs (deg) < 6.5);
+    }
+}
+
+TEST (bode_classic_tail_decays_with_the_source_rate)
+{
+    // The source output after the input ended: the h-bass stage capture decays by 31.5 dB from 3.2 to 3.6 s after a quiet window (77 dB per second, `-90.1` to `-121.2` dB).
+    // The imported cascade has no corner below 1.2 Hz; its tail after a 2 s burst of 40 Hz must fall at least 60 dB per second between 1.0 s and 1.4 s after the end.
+    const double sr = 48000.0;
+    Bode bode;
+    bode.prepare (sr, 512);
+    bode.params.classic = true;
+    bode.params.shift = 0.0f;
+    bode.params.range = 22.36f;
+    bode.params.width = 1.0f;
+    bode.params.mix = 1.0f;
+    const int burst = 2 * 48000, total = 4 * 48000;
+    auto in = makeSine (total, 40.0, sr);
+    for (int i = burst; i < total; ++i)
+        in[static_cast<size_t> (i)] = 0.0f;
+    auto outL = in, outR = in;
+    for (int start = 0; start < total; start += 240)
+        bode.process (outL.data() + start, outR.data() + start, 240);
+    auto rmsDb = [&] (int from, int to) {
+        double s = 0.0;
+        for (int i = from; i < to; ++i)
+            s += static_cast<double> (outL[static_cast<size_t> (i)]) * outL[static_cast<size_t> (i)];
+        return 10.0 * std::log10 (std::max (s / (to - from), 1e-30));
+    };
+    const double early = rmsDb (burst + 48000, burst + 48000 + 4800);
+    const double late = rmsDb (burst + 48000 + 19200, burst + 48000 + 19200 + 4800);
+    std::printf ("BODE-CLASSIC-TAIL early %.2f dB late %.2f dB, %.1f dB per second\n", early, late, (early - late) / 0.4);
+    CHECK ((early - late) / 0.4 > 60.0);
 }

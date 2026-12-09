@@ -10,21 +10,22 @@ namespace synthyboy::fx::bode_classic
 {
 /** The in-phase and the quadrature path of the source frequency shifter: two cascades of first-order allpass sections (a + z^-1) / (1 + a z^-1), a = (tan (pi fc / rate) - 1) / (tan (pi fc / rate) + 1),
     in front of which the input runs through a delay of kInputDelay samples at 48 kHz.
-    The in-phase cascade is fitted to the measured phase of the source at zero shift (scripts/serum-bode-inphase-fit.py, 22 sections behind a delay of 5 samples, 0.44 degrees rms), then both cascades are refitted together
-    (scripts/serum-bode-quadrature-fit.py --n 30 --joint 0.3, docs/dsp-knowledge/fx-modulation.md, Bode): the quadrature phase is the in-phase phase minus 90 degrees within 0.03 degrees from 30 Hz to 18 kHz
-    (image rejection at least 71 dB) and the in-phase phase moved by at most 0.9 degrees against the fit to the source.
+    The in-phase cascade is fitted to the measured phase of the source at zero shift (noise through the shifter, scripts/serum-bode-tail-fit.py) AND to the waveform of the source after the shifter on the h-bass phrase,
+    so that the slow tail after a note is the source tail (the slowest corner 1.46 Hz: a corner below 1 Hz rings for seconds and the source tail decays at 77 dB per second); then both cascades are refitted together
+    (scripts/serum-bode-quadrature-fit.py --n 30 --joint 0.3 --min-corner 1.2, docs/dsp-knowledge/fx-modulation.md, Bode): the quadrature phase is the in-phase phase minus 90 degrees within 0.03 degrees
+    from 30 Hz to 18 kHz (image rejection at least 72 dB) and the in-phase phase moved by at most 1.4 degrees.
     Corners are Hz at 48 kHz and are mapped to the rate of the module through the tangent, so the poles stay where they are in Hz. */
 inline constexpr int kInPhaseSections = 22;
 inline constexpr int kQuadratureSections = 30;
 inline constexpr double kInPhaseCorners[kInPhaseSections] = {
-    0.51685071651882508, 0.53103595868551312, 0.68622413641266189, 1.0917136715921931, 7.8460946003393781, 21.78091724720943, 21.846558529474166, 29.155923510159756, 79.656497427171644,
-    119.18034174613001, 181.12291552522873, 480.70600515681684, 500.79259879522476, 1000.1229197203814, 2475.5419388300816, 2475.5643547610225, 5276.8009865185895, 12507.242336849382,
-    19148.230245662991, 20759.477803530459, 20759.494349223496, 23519.999982849084 };
+    1.4577327580483039, 4.6588646975696415, 5.3687511955640499, 15.875724957831569, 22.536610596278056, 35.744126980247479, 79.189850601985924, 107.06196696054874, 216.97515753916974,
+    352.37201978818047, 626.88799779410135, 1011.9434500237207, 2398.3240576287417, 2400.9430295720917, 5558.5717248803157, 12575.901776406019, 17354.691958898551, 22752.862269456804,
+    22752.862306233637, 22752.863340591084, 22752.863547340708, 23519.99998401049 };
 inline constexpr double kQuadratureCorners[kQuadratureSections] = {
-    0.15515258520396044, 0.20028105005294533, 0.2061984597376362, 0.23253938796916276, 0.2438965777387215, 1.3994681749905002, 2.6722992246429556, 18.013654177984328, 20.569252376975857,
-    20.569281280689367, 50.77823092301211, 119.32743460758303, 119.3283091655682, 284.14246840143454, 601.7278876145931, 601.72880402595274, 1509.9548376031451, 3029.9270745138265,
-    3029.9731434115265, 8373.4026658319272, 17711.603529903245, 17712.13738437619, 23519.883774244223, 23519.883780968175, 23519.88439970644, 23519.976488986027, 23519.999983180831,
-    23519.999983329155, 23519.999984022757, 23519.999984216167 };
+    0.1575883084695717, 0.20434637246651965, 0.21051855822969198, 0.23804039981513153, 0.24996430093152699, 1.7540051173446591, 5.586041305658167, 8.9483488996850848, 23.694557203487598,
+    23.742258716397675, 51.501891701416355, 105.33810828420553, 132.12688586152157, 321.10422818302987, 410.50306090098582, 858.76317077179669, 1352.7497809708757, 3039.9631453060038,
+    3039.9650092858319, 8786.4715527855187, 15579.198352163787, 19396.177749578168, 23519.945344837153, 23519.945346755205, 23519.945483225671, 23519.980850132728, 23519.99998318388,
+    23519.999983332138, 23519.99998402549, 23519.999984218728 };
 /** The delay in front of both cascades (samples at 48 kHz): the integer part runs in a ring, the fraction in a first-order allpass (Thiran). */
 inline constexpr double kInputDelay = 5;
 /** The dry path of the module is delayed by this many samples at 48 kHz (measured, the source delays the dry signal as long as the wet path at high frequencies). */

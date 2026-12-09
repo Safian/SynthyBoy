@@ -3931,6 +3931,42 @@ TEST (fx_classic_utility_order_hpf24_and_width500)
     CHECK_NEAR (outDb, -24.61, 0.3);
 }
 
+TEST (fx_classic_utility_mono_bass_leaves_the_mid_alone_and_high_passes_the_side)
+{
+    // The source Utility with LF Mono (86 Hz): the identical-input stage of the h-bass rack reads spectrum / envelope / side-mid 0.003 / 0.001 / 0.001 dB with the side signal high-passed by two
+    // cascaded Butterworth biquads and the mid signal untouched; a split of the mid into low and high band (a phase rotation of 360 degrees around the crossover) read 0.15 / 0.36 dB and a source
+    // phase of 5 to 15 degrees where that split gave 98 degrees at 155 Hz.
+    auto run = [] (float lSign, float rSign, float hz) {
+        synth::ClassicUtility cu;
+        cu.prepare (kSr);
+        synth::ClassicUtility::Params p;
+        p.monoBassEnabled = true;
+        p.monoBassFreq = 85.8658829f;
+        cu.set (p);
+        const int n = static_cast<int> (kSr);
+        std::vector<float> l (n), r (n), in (n);
+        for (int i = 0; i < n; ++i)
+        {
+            in[i] = std::sin (2.0f * synth::kPif * hz * static_cast<float> (i) / static_cast<float> (kSr));
+            l[i] = lSign * in[i];
+            r[i] = rSign * in[i];
+        }
+        cu.process (l.data(), r.data(), n);
+        double maxMidErr = 0.0, sumSide = 0.0, sumIn = 0.0;
+        for (int i = n / 2; i < n; ++i)
+        {
+            maxMidErr = std::max (maxMidErr, static_cast<double> (std::fabs (l[i] - lSign * in[i])));
+            sumSide += 0.5 * (l[i] - r[i]) * 0.5 * (l[i] - r[i]);
+            sumIn += static_cast<double> (in[i]) * in[i];
+        }
+        return std::pair<double, double> (maxMidErr, 10.0 * std::log10 (std::max (sumSide, 1e-30) / sumIn));
+    };
+    for (const float hz : { 40.0f, 60.0f, 155.0f, 400.0f })
+        CHECK_NEAR (run (1.0f, 1.0f, hz).first, 0.0, 1e-5);    // a mono signal passes unchanged, no phase rotation at any frequency
+    CHECK_NEAR (run (1.0f, -1.0f, 60.0f).second, -14.31, 0.1);  // the side signal at 60 Hz: two Butterworth biquads at 85.9 Hz
+    CHECK_NEAR (run (1.0f, -1.0f, 400.0f).second, 0.0, 0.05);  // and passes above the crossover
+}
+
 TEST (fx_classic_flanger_triangle_linear_depth_and_start_phase)
 {
     auto tapMs = [] (float depth, float classicPhase) {
