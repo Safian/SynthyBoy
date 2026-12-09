@@ -215,6 +215,32 @@ TEST (fx_imported_delay_loop_band_follows_the_measured_width_at_bw_3_28)
     CHECK_NEAR (gainDb (5700.0f) - gainDb (1130.0f), -3.54, 0.15);
 }
 
+TEST (fx_imported_delay_loop_band_rolls_off_like_two_bilinear_poles_at_the_top)
+{
+    // Echo 2 over echo 1 of the source (third-octave bands, ref = the band at 1.13 kHz for BW 3.2816 and at 1.43 kHz above): the loop band is two bilinear one poles, so the response
+    // keeps falling steeply towards the Nyquist frequency at BW 3.28 (-8.94 dB at 11.4 kHz, -12.02 dB at 14.4 kHz) and stays flat at BW 8.25 (-0.08 / -0.17 dB); BW 6.0: -0.99 / -1.96 dB (m-495).
+    const double sr = 48000.0;
+    const auto gainDb = [&] (float bw, float f)
+    {
+        synthyboy::synth::LoopBand band;
+        band.setImported (685.6655f, bw, sr);
+        double peak = 0.0;
+        for (int i = 0; i < 48000; ++i)
+        {
+            const float y = band.process (static_cast<float> (std::sin (6.283185307179586 * f * i / sr)));
+            if (i > 24000)
+                peak = std::max (peak, static_cast<double> (std::fabs (y)));
+        }
+        return 20.0 * std::log10 (peak);
+    };
+    CHECK_NEAR (gainDb (3.2816f, 11400.0f) - gainDb (3.2816f, 1130.0f), -8.94, 0.2);
+    CHECK_NEAR (gainDb (3.2816f, 14370.0f) - gainDb (3.2816f, 1130.0f), -12.02, 0.2);
+    CHECK_NEAR (gainDb (6.0f, 11400.0f) - gainDb (6.0f, 1430.0f), -0.99, 0.2);
+    CHECK_NEAR (gainDb (6.0f, 14370.0f) - gainDb (6.0f, 1430.0f), -1.96, 0.2);
+    CHECK_NEAR (gainDb (8.25f, 11400.0f) - gainDb (8.25f, 1430.0f), -0.08, 0.2);
+    CHECK_NEAR (gainDb (8.25f, 14370.0f) - gainDb (8.25f, 1430.0f), -0.17, 0.2);
+}
+
 TEST (imported_delay_and_reverb_mix_preserve_the_dry_and_wet_controls)
 {
     // At 50% the source retains three quarters dry and half the fully wet signal.

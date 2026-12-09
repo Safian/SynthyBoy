@@ -41,14 +41,15 @@ struct LoopBand
     OnePole hi, lo;
     Biquad narrow;
     float aHi = 1.0f, aLo = 1.0f, gain = 1.0f;
-    bool useNarrow = false;
-    void reset() noexcept { hi.reset(); lo.reset(); narrow.reset(); }
+    float sHi = 0.0f, sLo = 0.0f; // the state of the two bilinear one poles of the imported band
+    bool useNarrow = false, bilinear = false;
+    void reset() noexcept { hi.reset(); lo.reset(); narrow.reset(); sHi = sLo = 0.0f; }
     /** Imported delays: the band measured on the source (first echo of a clean saw, one capture per BW knob value, in octaves). Centre 1.06 x the Freq knob. Above BW 1.9
-        two real poles at +-radius octaves around the centre (the structure of `set`), below it the equivalent second order band pass with its measured Q (complex poles). */
+        two bilinear (trapezoidal) one poles at +-radius octaves around the centre (the radius per BW knob fitted to the echo-to-echo response of the source, 0.1 dB over 300 Hz .. 16 kHz, m-495), below it the equivalent second order band pass with its measured Q (complex poles). */
     void setImported (float freqHz, float bwOctaves, double sr) noexcept
     {
-        static constexpr float widths[] = { 1.9f, 3.0f, 3.2816f, 4.587f, 6.0f, 8.25f };
-        static constexpr float radii[] = { 0.87f, 2.23f, 2.67f, 3.6f, 4.95f, 7.2f };
+        static constexpr float widths[] = { 1.9f, 2.2f, 2.6f, 3.0f, 3.2816f, 3.8f, 4.587f, 5.3f, 6.0f, 7.0f, 8.25f };
+        static constexpr float radii[] = { 1.293f, 1.69f, 2.13f, 2.518f, 2.771f, 3.203f, 3.772f, 4.18f, 4.473f, 4.736f, 4.9f };
         static constexpr float narrowWidths[] = { 0.5f, 1.0f, 1.9f };
         static constexpr float narrowQ[] = { 1.10f, 0.80f, 0.36f };
         static constexpr float narrowExtraDb[] = { 0.0f, 0.0f, 0.0f }; // unit peak: the first echo peak of the source is the flat echo gain
@@ -67,20 +68,22 @@ struct LoopBand
             return;
         }
         useNarrow = false;
+        bilinear = true;
         int i = 0;
-        while (i < 4 && w > widths[i + 1])
+        while (i < 9 && w > widths[i + 1])
             ++i;
         const float t = (w - widths[i]) / (widths[i + 1] - widths[i]);
         const float radius = radii[i] + t * (radii[i + 1] - radii[i]);
-        const float nyq = static_cast<float> (sr) * 0.4535f;
-        const float fHi = std::clamp (centre * std::exp2 (radius), 1.0f, nyq), fLo = std::clamp (centre * std::exp2 (-radius), 1.0f, nyq);
-        aHi = OnePole::coefficient (fHi, sr);
-        aLo = OnePole::coefficient (fLo, sr);
-        gain = (fLo / fHi + 1.0f) * (w < 3.0f ? std::pow (10.0f, 0.7f * (3.0f - w) / 1.1f * 0.05f) : 1.0f);
+        const float fHi = std::max (centre * std::exp2 (radius), 1.0f), fLo = std::clamp (centre * std::exp2 (-radius), 1.0f, static_cast<float> (sr) * 0.4535f);
+        const auto bilinearGain = [sr] (float hz) { const float g = std::tan (std::min (kPif * hz / static_cast<float> (sr), 1.5533f)); return g / (1.0f + g); };
+        aHi = bilinearGain (fHi);
+        aLo = bilinearGain (fLo);
+        gain = fLo / fHi + 1.0f;
     }
     void set (float cutoffHz, float spread, double sr) noexcept
     {
         useNarrow = false;
+        bilinear = false;
         const float radius = spread * 96.0f;
         const float nyq = static_cast<float> (sr) * 0.4535f;
         const float fHi = std::clamp (cutoffHz * std::exp2 ((radius) / 12.0f), 1.0f, nyq), fLo = std::clamp (cutoffHz * std::exp2 (-radius / 12.0f), 1.0f, nyq);
@@ -88,11 +91,19 @@ struct LoopBand
         aLo = OnePole::coefficient (fLo, sr);
         gain = fLo / fHi + 1.0f;
     }
-    void copyCoefficients (const LoopBand& o) noexcept { aHi = o.aHi; aLo = o.aLo; gain = o.gain; useNarrow = o.useNarrow; narrow.copyCoefficients (o.narrow); }
+    void copyCoefficients (const LoopBand& o) noexcept { bilinear = o.bilinear; aHi = o.aHi; aLo = o.aLo; gain = o.gain; useNarrow = o.useNarrow; narrow.copyCoefficients (o.narrow); }
     float process (float x) noexcept
     {
         if (useNarrow)
             return narrow.process (x);
+        if (bilinear)
+        {
+            const float vh = (x * gain - sHi) * aHi, l = vh + sHi;
+            sHi = l + vh;
+            const float vl = (l - sLo) * aLo, lp = vl + sLo;
+            sLo = lp + vl;
+            return l - lp;
+        }
         const float l = hi.process (x * gain, aHi);
         return l - lo.process (l, aLo);
     }
