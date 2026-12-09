@@ -364,14 +364,32 @@ public:
             fx.setShaper (nullptr, nullptr, nullptr, nullptr);
         fx.set (p);
         os2 = p.os2;
+        curveTrim = p.curve > 0;
     }
-    void run (float* l, float* r, int n) noexcept override { fx.process (l, r, n, callOffset(), callPeriod()); }
+    void run (float* l, float* r, int n) noexcept override
+    {
+        // the measured curves are in the level of the source's rack input, which is kClassicCurveRackDb above the level of this rack's input
+        if (curveTrim)
+            for (int i = 0; i < n; ++i)
+            {
+                l[i] *= kClassicCurveRackGain;
+                r[i] *= kClassicCurveRackGain;
+            }
+        fx.process (l, r, n, callOffset(), callPeriod());
+        if (curveTrim)
+            for (int i = 0; i < n; ++i)
+            {
+                l[i] /= kClassicCurveRackGain;
+                r[i] /= kClassicCurveRackGain;
+            }
+    }
     int latency() const noexcept override { return os2 ? Distortion::kLatency : 0; }
 
 private:
     Distortion fx;
     int type, tape, drive, mix, order, cutoff, res, blend, keytrack, classicMix, classicWetTrim, curve;
     bool os2 = false;
+    bool curveTrim = false;
 };
 
 // ---------------------------------------------------------------------------------------------------------------------------------- EQ
