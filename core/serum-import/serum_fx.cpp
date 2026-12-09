@@ -1048,6 +1048,7 @@ Importer::Dest Importer::destOf (const std::string& type, int id, const std::str
             // GROUPB WP-05 (A399): the single slice destination: the depth is a share of the slice list (+-100 % = every slice)
             if (param == "kParamSlicingSingleSlice") { out.key = keyOf ("osc#.sample.slice", n); out.ok = true; out.fid = Fid::approx; out.note = "single_slice_depth_is_a_share_of_the_slice_list"; return out; }
             if (param == "kParamPitchRatio") { out.key = keyOf ("osc#.pitch_coarse", n); out.ok = true; out.fid = Fid::approx; return out; }
+            if (param == "kParamHzOffset") { out.key = keyOf ("osc#.hz_offset", n); out.ok = true; out.note = "ratio_mode_hz_offset_modulated_over_2000_hz"; return out; }
             if (fromRules ({ "Osc", "OscZone" }, n)) return out;
         }
         else if (id == 3) { if (param == "kParamPitch") { out.key = "noise.pitch"; out.ok = true; return out; } if (fromRules ({ "Noise" }, 1)) return out; }

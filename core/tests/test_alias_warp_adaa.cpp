@@ -119,6 +119,8 @@ TEST (classic_wavetable_warps_match_measured_reference_points)
     CHECK_EQ (classicWavetableWarp (kWarpDistSineShaper), kWarpDistSineShaperClassic);
     CHECK_EQ (classicWavetableWarp (kWarpDistSoftSat), kWarpDistSoftSatClassic);
     CHECK_EQ (classicWavetableWarp (kWarpDistSoftClip), kWarpDistSoftClipClassic);
+    CHECK_EQ (classicWavetableWarp (kWarpDistDiode2), kWarpDistDiode2Classic);
+    CHECK_EQ (classicWavetableWarp (kWarpDistDiode1), kWarpDistDiode1Classic);
     CHECK_EQ (classicWavetableWarp (kWarpSync), kWarpSync);
     const auto sample = [] (int type, float x, float amount)
     {
@@ -133,6 +135,26 @@ TEST (classic_wavetable_warps_match_measured_reference_points)
     CHECK_EQ (sample (kWarpDistSoftSatClassic, 0.3f, 0.5f), 1.0f);
     CHECK_EQ (sample (kWarpDistSoftClipClassic, 0.3f, 0.0f), std::tanh (0.3f));
     CHECK_NEAR (sample (kWarpDistSoftClipClassic, 0.1f, 0.5f), std::tanh (0.1375f), 1.0e-6f);
+    // Diode 2 (m-512): the reference output over the scaled input u = x (1 + 19 amount) from a sine of amplitude 0.005 .. 1 at amounts 0 and 1: F (0.1) = 0.1078, F (1) = 0.8406,
+    // F (-1) = -0.9189, F (2) = 0.6955, F (-2) = -0.9382, the plateau 0.5700 above and -0.6760 below u = 2.6
+    CHECK_NEAR (sample (kWarpDistDiode2Classic, 0.005f, 1.0f), 0.1078f, 0.004f);
+    CHECK_NEAR (sample (kWarpDistDiode2Classic, 0.05f, 1.0f), 0.8406f, 0.01f);
+    CHECK_NEAR (sample (kWarpDistDiode2Classic, -0.05f, 1.0f), -0.9189f, 0.01f);
+    CHECK_NEAR (sample (kWarpDistDiode2Classic, 0.1f, 1.0f), 0.6955f, 0.01f);
+    CHECK_NEAR (sample (kWarpDistDiode2Classic, -0.1f, 1.0f), -0.9382f, 0.01f);
+    CHECK_NEAR (sample (kWarpDistDiode2Classic, 0.5f, 1.0f), 0.5700f, 0.003f);
+    CHECK_NEAR (sample (kWarpDistDiode2Classic, -0.5f, 1.0f), -0.6760f, 0.003f);
+    CHECK_EQ (sample (kWarpDistDiode2Classic, 0.0f, 0.5f), 0.0f);
+    // Diode 1 (m-513): odd, the identity at amount 0, small-signal gain 1 + 152 a up to a = 0.125: F (0.005; 0.05) = 0.0409, F (0.02; 0.5) = 0.3605, F (0.02; 1) = 0.7027, F (1; 1) = 0.9812
+    CHECK_NEAR (sample (kWarpDistDiode1Classic, 0.375f, 0.0f), 0.375f, 0.002f);
+    CHECK_NEAR (sample (kWarpDistDiode1Classic, 0.005f, 0.05f), 0.0409f, 0.004f);
+    CHECK_NEAR (sample (kWarpDistDiode1Classic, 0.02f, 0.5f), 0.3605f, 0.01f);
+    CHECK_NEAR (sample (kWarpDistDiode1Classic, 0.02f, 1.0f), 0.7027f, 0.03f);   // steep part: the table cell is 0.002 wide
+    CHECK_NEAR (sample (kWarpDistDiode1Classic, 1.0f, 1.0f), 0.9812f, 0.01f);
+    CHECK_NEAR (sample (kWarpDistDiode1Classic, -0.02f, 1.0f), -0.7027f, 0.03f);
+    // the native Diode 2 keeps its own law
+    CHECK_NEAR (sample (kWarpDistDiode1, -0.5f, 0.0f), 0.4f * std::tanh (-0.5f), 1.0e-6f);
+    CHECK_NEAR (sample (kWarpDistDiode2, 0.5f, 0.5f), 2.0f / 3.0f, 1.0e-5f);
     CHECK_NEAR (sample (kWarpDistSoftClipClassic, 0.1f, 1.0f), std::tanh (0.4f), 1.0e-6f);
     for (const int type : { kWarpDistTubeClassic, kWarpDistSineShaperClassic, kWarpDistSoftSatClassic, kWarpDistSoftClipClassic })
     {

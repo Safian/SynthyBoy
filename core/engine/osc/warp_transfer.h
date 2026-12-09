@@ -33,6 +33,48 @@ inline float classicSoftSatTransfer (float x, float amount) noexcept
     return x < 0.0f ? -out : out;
 }
 
+/** The Diode 2 warp of the source: one static curve F of the scaled input u = x (1 + 19 amount) (the input gain is linear in the amount, measured at six amounts), tabulated at
+    steps of 0.02 over +-2.6 and flat beyond (the output is the constant 0.5700 above and -0.6760 below; between 1.4 and 2.3 the curve falls from its peak 0.916 and jumps to the plateau). */
+inline float classicDiode2Transfer (float x, float amount) noexcept
+{
+    if (!std::isfinite (x) || !std::isfinite (amount))
+        return 0.0f;
+
+    static constexpr int kCount = 261;
+    static constexpr float kStep = 0.02f, kLimit = 2.6f;
+    static constexpr float table[kCount] = {
+#include "warp_diode2_transfer.inc"
+    };
+    const float u = std::clamp (x * (1.0f + 19.0f * std::clamp (amount, 0.0f, 1.0f)), -kLimit, kLimit);
+    const float pos = (u + kLimit) * (1.0f / kStep);
+    const int i = std::min (static_cast<int> (pos), kCount - 2);
+    return table[i] + (table[i + 1] - table[i]) * (pos - static_cast<float> (i));
+}
+
+/** The Diode 1 warp of the source: an odd curve of the input magnitude and the amount, measured on 33 amounts (steps of 1/32) at input magnitudes (j / 128)^2, interpolated bilinearly
+    (the small-signal gain is 1 + 152 amount up to the amount 0.125, 20 .. 97 above it; the output saturates near 0.90 .. 0.98 of full scale). */
+inline float classicDiode1Transfer (float x, float amount) noexcept
+{
+    if (!std::isfinite (x) || !std::isfinite (amount))
+        return 0.0f;
+
+    static constexpr int kRows = 33, kCols = 129;
+    static constexpr int16_t table[kRows][kCols] = {
+#include "warp_diode1_transfer.inc"
+    };
+    const float input = std::sqrt (std::min (std::fabs (x), 1.0f)) * (kCols - 1);
+    const float setting = std::clamp (amount, 0.0f, 1.0f) * (kRows - 1);
+    const int col = std::min (static_cast<int> (input), kCols - 2);
+    const int row = std::min (static_cast<int> (setting), kRows - 2);
+    const float partial = input - static_cast<float> (col);
+    const auto at = [col, partial] (int r) noexcept
+    {
+        return table[r][col] + (table[r][col + 1] - table[r][col]) * partial;
+    };
+    const float low = at (row), high = at (row + 1);
+    return (x < 0.0f ? -1.0f : 1.0f) * (low + (high - low) * (setting - static_cast<float> (row))) * (1.0f / 16384.0f);
+}
+
 inline float classicSineTransfer (float x, float amount) noexcept
 {
     if (!std::isfinite (x) || !std::isfinite (amount))
