@@ -259,7 +259,15 @@ void Importer::oscillator (int i)
             if (mode >= 1)
             {
                 bool cl = false;
-                const double st = store (key ("pitch_coarse"), num (pr), &cl);
+                double coarse = num (pr);
+                if (mode == 2)
+                {
+                    // The source Ratio mode plays the ratio r of the note frequency for r >= 1 and 2^(r - 1) for r < 1 (r floored at -1: a quarter of the note; m-510); the
+                    // native Ratio coarse c plays 1 + c (c >= 0) and 1 / (1 - c) (c < 0)
+                    const double r = std::max (coarse, -1.0);
+                    coarse = r >= 1.0 ? r - 1.0 : 1.0 - std::pow (2.0, 1.0 - r);
+                }
+                const double st = store (key ("pitch_coarse"), coarse, &cl);
                 entry (ItemKind::approximated, cl ? Reason::clamped : Reason::enumRemapped, area, on + "/plainParams/kParamPitchRatio", valueText (pr), key ("pitch_coarse"), fmt (st), "pitch_ratio_in_coarse_slot");
             }
             else
@@ -360,6 +368,16 @@ void Importer::oscillator (int i)
             setByFile[static_cast<size_t> (indexOf (key (target.c_str())))] = 1;
             entry (cl ? ItemKind::approximated : ItemKind::imported, cl ? Reason::clamped : Reason::exact, area, p, valueText (u.node), key (target.c_str()), fmt (st),
                    u.name == "kParamHzOffset" ? "spectral_hz_offset_is_the_frequency_shift" : (u.name == "kParamManualPositionMode" ? "manual_position_mode" : "manual_position"));
+            consume (u.node);
+            continue;
+        }
+        if (u.name == "kParamHzOffset" && R.values.plain[static_cast<size_t> (indexOf (key ("pitch_mode")))] > 1.5f)
+        {
+            // Ratio pitch mode: the frequency is the ratio times the note frequency plus this offset in Hz, the offset limited to +-1000 Hz (m-510)
+            bool cl = false;
+            const double st = store (key ("hz_offset"), num (u.node), &cl);
+            setByFile[static_cast<size_t> (indexOf (key ("hz_offset")))] = 1;
+            entry (cl ? ItemKind::approximated : ItemKind::imported, cl ? Reason::clamped : Reason::exact, area, p, valueText (u.node), key ("hz_offset"), fmt (st), "ratio_mode_hz_offset");
             consume (u.node);
             continue;
         }

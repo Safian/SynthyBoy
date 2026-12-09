@@ -1774,6 +1774,16 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
             // The measured classic wavetable tuning reference is 7.04 ppm above equal temperament.
             if (op.law == 1)
                 t.semis += 0.000122f;
+            if (pmode == 2 && oi.hzOffset >= 0)
+            {
+                // imported Ratio mode: f = ratio * f(note) + Hz offset (offset within +-1000 Hz; a negative sum plays its magnitude; m-510)
+                const float hz = std::clamp (P (oi.hzOffset), -1000.0f, 1000.0f);
+                if (hz != 0.0f)
+                {
+                    const double f = 440.0 * std::exp2 ((static_cast<double> (t.semis) - 69.0) / 12.0) + static_cast<double> (hz);
+                    t.semis = static_cast<float> (69.0 + 12.0 * std::log2 (std::max (std::fabs (f), 0.01) / 440.0));
+                }
+            }
             t.frame = op.frame;
             t.frameSpread = op.frameSpread;
             t.level = op.level;
@@ -2062,6 +2072,7 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
             s.inputHeadroomDb = 0.0f;
             s.inputDriveScale = 1.0f;
             s.inputDriveKnee = 0.0f;
+            s.phaserLoopSat = false;
             s.classicImported = initialDrive >= 0.0f;
             importedMgLow12 = filtOn[f] && usesClassicMgLow12 (s, initialDrive, pBase[fi.sourceGainLaw]);
             const bool importedMgLow24 = filtOn[f] && usesClassicMgLow24 (s, initialDrive, pBase[fi.sourceGainLaw]);
@@ -2093,6 +2104,7 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
                     s.drive = 0.0f;
                     s.inputDriveScale = drive.gain;
                     s.inputDriveKnee = drive.knee;
+                    s.phaserLoopSat = true;
                 }
                 const float dryAmount = 1.0f - clamp01 (s.mix);
                 s.mix = 1.0f; // Blend after applying the two different drive and trim laws.

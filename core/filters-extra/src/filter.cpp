@@ -1869,6 +1869,7 @@ float FilterImpl::processInternal (float in, float cutoff, float res, float g, c
                     even = section (even, kPhaserHalfbandPath0[i], d.up0[i]);
                 for (int i = 0; i < 2; ++i)
                     odd = section (odd, kPhaserHalfbandPath1[i], d.up1[i]);
+                const float evenLin = even, oddLin = odd;
                 if (classicCubicDrive)   // the cubic drive stage saturates at the double rate (the input of the chain), the small signal gain included
                 {
                     const float kneeIn = params_.classicDriveKnee, gainOverKnee = params_.classicDriveGain / kneeIn;
@@ -1890,6 +1891,13 @@ float FilterImpl::processInternal (float in, float cutoff, float res, float g, c
                 for (int j = 0; j < 2; ++j)
                 {
                     float ap = in2[j] + sgn * fb * d.feedback;
+                    if (classicCubicDrive && params_.classicDriveLoopKnee > 0.0f)
+                    {
+                        // the voice path: the same cubic saturates the sum of the drive-scaled input and the feedback (a large resonance peak compresses), in the units of the sum
+                        const float kneeSum = params_.classicDriveLoopKnee * params_.classicDriveKnee / params_.classicDriveGain;
+                        const float c = std::clamp ((params_.classicDriveGain * (j == 0 ? evenLin : oddLin) + sgn * fb * d.feedback) * kneeSum, -1.0f, 1.0f);
+                        ap = c * (1.0f - c * c * (1.0f / 3.0f)) / kneeSum;
+                    }
                     for (int i = 0; i < stages; ++i)
                     {
                         float lp = 0.0f, hp = 0.0f;

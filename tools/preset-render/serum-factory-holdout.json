@@ -155,7 +155,7 @@
     },
     {
       "id": "h-brass",
-      "cohort": "holdout",
+      "cohort": "calibration",
       "phase": "stochastic",
       "preset": "Brass/BR - Warm Hybrid Brass.SerumPreset",
       "notes": "48:64:0.1:0.5,60:96:0.7:0.65,64:84:0.7:0.65,67:112:1.2:0.45,72:76:1.9:0.3",
@@ -173,7 +173,7 @@
     },
     {
       "id": "h-keys",
-      "cohort": "holdout",
+      "cohort": "calibration",
       "phase": "stochastic",
       "preset": "E Piano/EP - Wurli Phaser.SerumPreset",
       "notes": "48:64:0.1:0.5,60:96:0.7:0.65,64:84:0.7:0.65,67:112:1.2:0.45,72:76:1.9:0.3",
@@ -182,7 +182,7 @@
     },
     {
       "id": "h2-bell",
-      "cohort": "holdout",
+      "cohort": "calibration",
       "phase": "stochastic",
       "preset": "Bell/BL - Wudang Mountain.SerumPreset",
       "notes": "48:64:0.1:0.5,60:96:0.7:0.65,64:84:0.7:0.65,67:112:1.2:0.45,72:76:1.9:0.3",
@@ -191,7 +191,7 @@
     },
     {
       "id": "h2-pad",
-      "cohort": "holdout",
+      "cohort": "calibration",
       "phase": "stochastic",
       "preset": "Pad/PD - Warm Room.SerumPreset",
       "notes": "48:64:0.1:0.5,60:96:0.7:0.65,64:84:0.7:0.65,67:112:1.2:0.45,72:76:1.9:0.3",
@@ -206,6 +206,42 @@
       "notes": "48:64:0.1:0.5,60:96:0.7:0.65,64:84:0.7:0.65,67:112:1.2:0.45,72:76:1.9:0.3",
       "duration": 4,
       "preset_sha256": "01a7655aa397ab48c41930eb4b771d36b5c93404e10065b9c7ceca8b60bfe487"
+    },
+    {
+      "id": "h3-bell",
+      "cohort": "holdout",
+      "phase": "stochastic",
+      "preset": "Bell/BL - Sweet Ring-Mod Bell.SerumPreset",
+      "notes": "48:64:0.1:0.5,60:96:0.7:0.65,64:84:0.7:0.65,67:112:1.2:0.45,72:76:1.9:0.3",
+      "duration": 4,
+      "preset_sha256": "1766e82de93067ceafee44a85c356cf4e9695de8eba3cbc04995645b10cbb182"
+    },
+    {
+      "id": "h3-brass",
+      "cohort": "holdout",
+      "phase": "stochastic",
+      "preset": "Brass/BR - Trombones Attack Blast.SerumPreset",
+      "notes": "48:64:0.1:0.5,60:96:0.7:0.65,64:84:0.7:0.65,67:112:1.2:0.45,72:76:1.9:0.3",
+      "duration": 4,
+      "preset_sha256": "b274bfe19be85b0b66398d8b9331653d94b04a9a8a73bfe7024fd068497c0bd9"
+    },
+    {
+      "id": "h3-pad",
+      "cohort": "holdout",
+      "phase": "stochastic",
+      "preset": "Pad/PD - Voyager.SerumPreset",
+      "notes": "48:64:0.1:0.5,60:96:0.7:0.65,64:84:0.7:0.65,67:112:1.2:0.45,72:76:1.9:0.3",
+      "duration": 4,
+      "preset_sha256": "fa5fcdfac66bb0821b275c9d48aedab2e221706b0156bb844ef5fcdeae913e24"
+    },
+    {
+      "id": "h3-keys",
+      "cohort": "holdout",
+      "phase": "stochastic",
+      "preset": "E Piano/EP - Time Capsule.SerumPreset",
+      "notes": "48:64:0.1:0.5,60:96:0.7:0.65,64:84:0.7:0.65,67:112:1.2:0.45,72:76:1.9:0.3",
+      "duration": 4,
+      "preset_sha256": "16d33f870050155979ee84e34ce09584f41e01bff3ee5958f6985f8a376c3312"
     }
   ]
 }
