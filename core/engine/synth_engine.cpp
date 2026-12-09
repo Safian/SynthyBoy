@@ -1728,7 +1728,7 @@ void SynthEngine::startNote (const Pressed& n, bool fromRecall, const Voice* rel
     const bool mono = base[mi.polyphony] < 1.5f;
     const bool carryNoise = mono && base[indices.noise.on] >= 0.5f && base[indices.noise.classicPlayback] >= 0.5f;
     Voice::NoisePlayback prevNoise;
-    bool havePrev = false, prevHeld = false;
+    bool havePrev = false, prevHeld = false, prevSounding = false;
     const auto readPreviousPhases = [&]
     {
         const Voice* prev = nullptr;
@@ -1737,6 +1737,7 @@ void SynthEngine::startNote (const Pressed& n, bool fromRecall, const Voice* rel
                 prev = v.get();
         havePrev = prev != nullptr;
         prevHeld = havePrev && !prev->isReleased();
+        prevSounding = havePrev && prev->ampEnvelopeSounding();
         if (carryNoise && havePrev)
             prev->captureNoisePlayback (prevNoise);
         for (int o = 0; havePrev && o < 4; ++o)
@@ -1774,11 +1775,11 @@ void SynthEngine::startNote (const Pressed& n, bool fromRecall, const Voice* rel
     if (stolen && classicMode)
         for (int o = 0; o < 4; ++o)
             chosen->oscPhases (o, stolenPhase[o]);
-    ns.classicOpening = classicOpening.start (ns.serial, mono, havePrev, fromRecall);
+    ns.classicOpening = classicOpening.start (ns.serial, mono, prevSounding, fromRecall);
     ns.classicPrngProfile = !classicMode ? classicwt::PrngProfile::standard
         : (classicPrngProfile == 1 && !mono && prevHeld && ns.serial >= 1 && ns.serial < 5) ? classicwt::PrngProfile::hyperFreePolyHeld
-        : (classicPrngProfile == 1 && !mono && havePrev && ns.serial == 1) ? classicwt::PrngProfile::hyperFreePolyOverlap
-        : (classicPrngProfile == 2 && !mono && (havePrev || classicOpening.sequence == classicwt::Opening::polyOverlap) && ns.serial >= 1 && ns.serial < 5)
+        : (classicPrngProfile == 1 && !mono && prevSounding && ns.serial == 1) ? classicwt::PrngProfile::hyperFreePolyOverlap
+        : (classicPrngProfile == 2 && !mono && (prevSounding || classicOpening.sequence == classicwt::Opening::polyOverlap) && ns.serial >= 1 && ns.serial < 5)
             ? classicwt::PrngProfile::hyperRandomShPolyOverlap
         : (classicPrngProfile == 0 && mono) ? static_cast<classicwt::PrngProfile> (static_cast<int> (classicwt::PrngProfile::monoLfo0) + std::min (routedLfoCount(), classicwt::kMonoLfoProfiles - 1))
         : (classicPrngProfile == 0 && !mono && classicNoiseGenContext) ? noiseGenProfileOf (chosen)

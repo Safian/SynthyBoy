@@ -1,0 +1,159 @@
+#!/usr/bin/env python3
+# Copyright (C) 2026 Safian Szabolcs
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""RandomPhase start draws of every unison lane of one oscillator on the reference runner, per note of a phrase.
+
+Usage: scripts/serum-lane-draws.py OUT_DIR --base PRESET --osc N --unison U [--raw] [--notes NOTES] [--length S] [--poly N] [--detune D] [--lead-in NOTES] [--tag T] [--json FILE]
+  The measured oscillator is a sine table with unison stereo 100 and the detune --detune (default 0.5, about 100 cents at the outer lane, so that the lanes sit at
+  distinct frequencies); every other oscillator, modulation, filter and FX is off. One capture with RandomPhase 100 and one with 0 per setup. In every note the
+  complex amplitude of every lane (frequencies f0 * 2^(m * step / 1200), m = -(U // 2) .. U // 2) is fitted by least squares in both channels over the window
+  start + 0.04 s to start + 0.34 s; a lane is the (channel, |m|) cell with the amplitude, its draw the turn of rp100 against rp0. Prints one line per note:
+  `key  R1 R2 ... C ... L1 L2 ...` as Q0.16 turns (R = right channel, L = left channel, the number is |m|, C = centre). NOTES are key:velocity:start:length;
+  --lead-in NOTES are played before them (the phrase shifts by 3 s, as in the cohort takes). Exit 0; 1 on a failed capture.
+"""
+import argparse
+import copy
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import numpy as np
+import soundfile as sf
+
+EVIDENCE = Path("/Users/szabi/Documents/Projects/Safian/.hw-local/preset-ab/serum-voice-level")
+REF = os.environ.get("SERUM_REFERENCE_RUNNER", "/Users/szabi/Documents/Projects/Safian/.hw-local/tools/serum-reference/build/synthyboy_serum_reference")
+KEYS = Path("/Library/Audio/Presets/Xfer Records/Serum 2 Presets/Presets/Factory/E Piano/EP - DX Bright Keys.SerumPreset")
+CAL_NOTES = "48:64:0.1:0.5,60:96:0.7:0.65,64:84:0.7:0.65,67:112:1.2:0.45,72:76:1.9:0.3"
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from serum_preset_tool import apply_modifications, ensure_plain, load_preset, save_preset  # noqa: E402
+
+
+RAW = [False]
+MINAMP = [0.1]
+
+
+def build(base, sine, osc, unison, rp, detune, poly):
+    if RAW[0]:
+        d = copy.deepcopy(base)
+        o = ensure_plain(d[f"Oscillator{osc}"])
+        o.update({"kParamDetune": float(detune), "kParamUnisonStereo": 100.0})
+        for k in ("kParamDetuneMode", "kParamDetuneWid", "kParamDetuneWarp", "kParamDetuneRange"):
+            o.pop(k, None)
+        ensure_plain(d[f"Oscillator{osc}"][f"WTOsc{osc}"]).update({"kParamRandomPhase": float(rp)})
+        return d
+    d = apply_modifications(base, disable_fx=True, disable_mod=True, disable_filter1=True, disable_filter2=True)
+    for k in list(d.keys()):
+        if k.startswith("ModSlot"):
+            d[k] = {"plainParams": "default"}
+    for i in range(5):
+        ensure_plain(d[f"Oscillator{i}"])["kParamEnable"] = 0.0
+    g = ensure_plain(d["Global0"])
+    g["kParamMasterVolume"] = 0.3
+    if poly is not None:
+        g["kParamPolyCount"] = float(poly)
+    ensure_plain(d["Env0"]).update({"kParamAttack": 0.001, "kParamDecay": 0.5, "kParamSustain": 1.0, "kParamRelease": 0.02})
+    o = ensure_plain(d[f"Oscillator{osc}"])
+    o.update({"kParamEnable": 1.0, "kParamVolume": 0.4, "kParamUnison": float(unison), "kParamDetune": float(detune), "kParamUnisonStereo": 100.0,
+              "kParamOctave": 0.0, "kParamFine": 0.0, "kParamSemi": 0.0, "kParamPan": 0.0, "kParamPitch": 0.0, "kParamCoarsePit": 0.0})
+    for k in ("kParamDetuneMode", "kParamDetuneWid", "kParamUnisonWarp", "kParamDetuneWarp", "kParamDetuneRange"):
+        o.pop(k, None)
+    d[f"Oscillator{osc}"][f"WTOsc{osc}"] = copy.deepcopy(sine)
+    w = ensure_plain(d[f"Oscillator{osc}"][f"WTOsc{osc}"])
+    w.update({"kParamRandomPhase": float(rp), "kParamWarpMenu": "kNone", "kParamWarp": 0.0, "kParamTablePos": 0.0, "kParamInitialPhase": 0.0})
+    for k in ("kParamWarpMenu2", "kParamWarp2"):
+        w.pop(k, None)
+    return d
+
+
+def lane_amplitudes(x, sr, f0, a, b, offsets_hz):
+    i0, i1 = int(a * sr), int(b * sr)
+    t = np.arange(i1 - i0) / sr
+    basis = np.stack([np.exp(2j * np.pi * (f0 + off) * t) for off in offsets_hz], axis=1)
+    out = []
+    for ch in (0, 1):
+        sol, *_ = np.linalg.lstsq(basis, x[i0:i1, ch].astype(complex), rcond=None)
+        out.append(sol)
+    return out
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("out_dir", type=Path)
+    ap.add_argument("--base", type=Path, required=True)
+    ap.add_argument("--osc", type=int, default=0)
+    ap.add_argument("--unison", type=int, default=3)
+    ap.add_argument("--notes", default=CAL_NOTES)
+    ap.add_argument("--length", type=float, default=4.0)
+    ap.add_argument("--poly", type=int, default=None)
+    ap.add_argument("--detune", type=float, default=0.5)
+    ap.add_argument("--lead-in", default="")
+    ap.add_argument("--tag", default="")
+    ap.add_argument("--dump-amps", action="store_true", help="print the fitted lane amplitudes of the RandomPhase 0 capture")
+    ap.add_argument("--octave", type=int, default=0, help="octave offset of the oscillator in the base preset (raw mode)")
+    ap.add_argument("--min-amp", type=float, default=0.1, help="lanes weaker than this fraction of the strongest are left out")
+    ap.add_argument("--raw", action="store_true", help="keep the base preset as it is (table, other sources, FX): only RandomPhase, detune and unison stereo of the oscillator change")
+    ap.add_argument("--json")
+    a = ap.parse_args()
+    RAW[0] = a.raw
+    MINAMP[0] = a.min_amp
+    out = a.out_dir
+    (out / "presets").mkdir(parents=True, exist_ok=True)
+    (out / "wavs").mkdir(parents=True, exist_ok=True)
+    _, _, ky = load_preset(KEYS)
+    sine = ky["Oscillator0"]["WTOsc0"]
+    pr, fmt, base = load_preset(a.base)
+    env = {**os.environ, "AB_SAMPLE_RATE": "48000", "AB_FORMAT": "serum", "AB_BPM": "120", "AB_TRANSPORT_PLAYING": "0"}
+    shift = 3.0 if a.lead_in else 0.0
+    notes = a.notes.split(",")
+    played = a.notes
+    if a.lead_in:
+        shifted = [f"{k}:{v}:{float(s) + shift}:{ln}" for k, v, s, ln in (n.split(":") for n in notes)]
+        played = ",".join(a.lead_in.split(",") + shifted)
+    wavs = {}
+    for rp in (100, 0):
+        cid = f"{a.tag}u{a.unison}o{a.osc}_rp{rp}"
+        pp, w = out / "presets" / f"{cid}.SerumPreset", out / "wavs" / f"{cid}.wav"
+        if not w.exists():
+            save_preset(pp, pr, fmt, build(base, sine, a.osc, a.unison, rp, a.detune, a.poly))
+            r = subprocess.run([REF, "--preset", str(pp), "--out", str(w), "--id", cid, "--notes", played, "--length", str(a.length + shift), "--timeout", "90"],
+                               capture_output=True, env=env)
+            if r.returncode != 0 or not w.exists():
+                print(f"capture failed: {cid}", file=sys.stderr)
+                return 1
+        wavs[rp] = sf.read(w)
+    (x1, sr), (x0, _) = wavs[100], wavs[0]
+    u = a.unison
+    # the outer lane sits at 200 * d ^ 1.25 cents, the lanes evenly spaced: m = -(u // 2) .. u // 2
+    half = u // 2
+    outer_cents = 200.0 * a.detune ** 1.25
+    step_cents = outer_cents / max(half, 1)
+    rows = []
+    for item in notes:
+        key, _, ts, ln = item.split(":")
+        key, ts, ln = int(key), float(ts) + shift, float(ln)
+        f0 = 440.0 * 2.0 ** ((key - 69.0 + 12.0 * a.octave) / 12.0)
+        ms = list(range(-half, half + 1)) if u % 2 else [m for m in range(-half, half + 1) if m != 0]
+        offs = [f0 * (2.0 ** (m * step_cents / 1200.0) - 1.0) for m in ms]
+        lo, hi = ts + 0.04, ts + min(0.34, ln - 0.05)
+        a1, a0 = lane_amplitudes(x1, sr, f0, lo, hi, offs), lane_amplitudes(x0, sr, f0, lo, hi, offs)
+        if a.dump_amps:
+            print("amps rp0 " + " ".join(f"{n}{m:+d}={abs(a0[c][i]):.4f}" for c, n in ((0, "L"), (1, "R")) for i, m in enumerate(ms)))
+        cells = {}
+        for ch, name in ((0, "L"), (1, "R")):
+            for i, m in enumerate(ms):
+                amp = abs(a0[ch][i])
+                if amp < MINAMP[0] * max(np.max(np.abs(a0[0])), np.max(np.abs(a0[1]))):
+                    continue
+                turn = (np.angle(a1[ch][i] / a0[ch][i]) / (2 * np.pi)) % 1.0
+                cells[(name, m)] = int(round(turn * 65536.0)) & 65535
+        rows.append({"key": key, "start": ts, "cells": {f"{n}{m:+d}": v for (n, m), v in sorted(cells.items())}})
+        print(f"{key:3d}  " + "  ".join(f"{n}{m:+d}={v:5d}" for (n, m), v in sorted(cells.items())))
+    if a.json:
+        Path(a.json).write_text(json.dumps(rows, indent=1))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

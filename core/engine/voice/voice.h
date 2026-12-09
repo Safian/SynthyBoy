@@ -196,6 +196,8 @@ public:
     /** Poly legato: the envelopes continue at the stage, position and value of the held voice's envelopes. */
     void inheritEnvelopes (const Voice& from) noexcept { for (int i = 0; i < 6; ++i) env[i] = from.env[i]; }
     bool envelopeHeld() const noexcept { return active && !released && !env[0].finished(); }
+    /** True while the amplitude envelope has not run out (a held key or a release that has not reached its time): the voice a source start still counts as sounding. */
+    bool ampEnvelopeSounding() const noexcept { return active && !env[0].finished(); }
     void setExpressionXRaw (float v) noexcept { exprX = v; }
     float tunedKeyNote() const noexcept { return tunedKey; }
     int channel() const noexcept { return chan; }
