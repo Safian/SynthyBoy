@@ -25,6 +25,28 @@
 namespace synthyboy::filters
 {
 
+// The imported Multi LH (a low pass at the cutoff, then a high pass whose corner the Var knob sets): the reference's high pass corner is absolute, independent of the cutoff:
+// MIDI note 0 (8.1758 Hz) at Var 0 up to 128 semitones above it at Var 100, exponentially in Var (measured 107 / 326 / 1000 / 3038 / 13130 Hz at Var 35 / 50 / 65 / 80 / 100
+// against 107 / 327 / 1000 / 3030 / 13290 Hz of the law, and the second section is a 12 dB per octave high pass).
+static float importedLhHighPassHz (float var) noexcept
+{
+    return 8.175799f * std::exp2 (std::max (0.0f, std::min (var, 1.0f)) * (128.0f / 12.0f));
+}
+
+// Q of the low pass section of the imported LH over Reso (peak above the passband at Reso 10 / 20 / 35 / 50 / 75 / 100: 1.7 / 3.6 / 6.0 / 8.4 / 12.2 / 19.2 dB), interpolated in the logarithm.
+static float importedLhQ (float res) noexcept
+{
+    static constexpr float kRes[] = { 0.0f, 0.1f, 0.2f, 0.35f, 0.5f, 0.75f, 1.0f };
+    static constexpr float kQ[] = { 0.5f, 1.08f, 1.42f, 1.93f, 2.59f, 4.04f, 9.07f };
+    const float r = std::max (0.0f, std::min (res, 1.0f));
+    int i = 0;
+    while (i < 5 && r > kRes[i + 1])
+        ++i;
+    const float t = (r - kRes[i]) / (kRes[i + 1] - kRes[i]);
+    return kQ[i] * std::pow (kQ[i + 1] / kQ[i], t);
+}
+static constexpr float kImportedLhHighPassQ = 0.95f;
+
 class FilterImpl
 {
 public:
@@ -542,6 +564,8 @@ public:
         if (phaser && (fa.params_.phaserStages > 0 || fb.params_.phaserStages > 0))   // the imported phaser (all-pass count and sign of the source) runs in processInternal ()
             return false;
         if (type == FilterType::FlgHL && (fa.params_.classicImported || fb.params_.classicImported))
+            return false;
+        if (type == FilterType::LH && (fa.params_.classicImported || fb.params_.classicImported))   // the imported LH (absolute high pass corner, its own Q law) runs in processInternal ()
             return false;
         const bool flg = type == FilterType::FlgL || type == FilterType::FlgH || type == FilterType::FlgHL;
         const bool comb = flanges && !phaser;                                  // Cmb and Flg: a delay line with a filtered feedback
@@ -1659,6 +1683,20 @@ float FilterImpl::processInternal (float in, float cutoff, float res, float g, c
     // 2. MULTI FAMILY (16 Types)
     // ==========================================
     case FilterType::LH:
+        if (params_.classicImported)
+        {
+            // the imported LH: a low pass at the cutoff with the source's Q law, then a 12 dB high pass at the absolute corner of Var (importedLhHighPassHz)
+            const float fc2 = std::max (1.0f, std::min (importedLhHighPassHz (var), srFloat * 0.49f));
+            const float g2 = kPi * fc2 / srFloat;   // not pre-warped: the reference high pass keeps the analog slope far below a corner near Nyquist (65 Hz at Var 100: -92.2 dB)
+            float lp1 = 0.0f, bp1 = 0.0f, hp1 = 0.0f, notch1 = 0.0f, peak1 = 0.0f;
+            svf1_.process (drivenIn, g, 0.5f / importedLhQ (res), 0.0f, lp1, bp1, hp1, notch1, peak1);
+            const float out1 = softClip (lp1);
+            float lp2 = 0.0f, bp2 = 0.0f, hp2 = 0.0f, notch2 = 0.0f, peak2 = 0.0f;
+            svf2_.process (out1, g2, 0.5f / kImportedLhHighPassQ, 0.0f, lp2, bp2, hp2, notch2, peak2);
+            rawOut = (1.0f - 0.5f * blend) * softClip (hp2) + (0.5f * blend) * out1;
+            break;
+        }
+        [[fallthrough]];
     case FilterType::LB:
     case FilterType::LP:
     case FilterType::LN:

@@ -213,7 +213,7 @@ TEST (serum_absent_oscillator_envelope_and_global_values_take_the_source_default
     p.set ("Env1", map ({ { "plainParams", map ({}) } }));
     p.set ("Global0", map ({ { "plainParams", map ({}) } }));
     const auto r = run (p.file());
-    CHECK_NEAR (norm (r, "osc1.level"), 56.25f, 1.0e-2);          // 75 % gain squared
+    CHECK_NEAR (norm (r, "osc1.level"), 56.25f * 1.1923f, 2.0e-2);   // 75 % gain squared, times the wavetable trim of the oscillator
     CHECK_NEAR (value (r, "osc1.unison.voices"), 1.0f, 1.0e-4);
     CHECK_NEAR (value (r, "osc1.unison.blend"), 75.0f, 1.0e-3);
     CHECK_NEAR (value (r, "osc1.unison.spread"), 100.0f, 1.0e-3);

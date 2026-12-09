@@ -1894,6 +1894,53 @@ TEST (imported_ems_ladder_follows_measured_coupled_diode_transfer)
     CHECK_NEAR (sineGainDb (523.2f, 0.7f) - lowRes, -12.91, 0.6);
 }
 
+// The imported Multi LH: a low pass at the cutoff, then a 12 dB high pass at the absolute corner 8.1758 Hz * 2^(128 Var / 12), whatever the cutoff. Reference gains of a saw
+// at Freq 0.6965 (cutoff 1.96 kHz), Reso 4.4: 65.4 Hz -27.9 / -47.4 / -66.6 / -92.2 dB at Var 50 / 65 / 80 / 100 and 392 Hz +0.5 / -15.7 / -35.4 / -61.0 dB; Reso 0 / 50 / 100 at
+// Var 0 peak 0 / 8.4 / 19.2 dB above the passband.
+TEST (imported_lh_high_pass_corner_is_absolute_and_follows_the_var_law)
+{
+    auto sineGainDb = [] (float hz, float var, float reso, float cutoffHz)
+    {
+        Filter f;
+        f.prepare (48000.0);
+        f.setType (static_cast<int> (FilterType::LH));
+        FilterParams p;
+        p.jump = true;
+        p.cutoff = cutoffHz;
+        p.resonance = reso;
+        p.var = var;
+        p.classicImported = true;
+        f.setParams (p);
+        f.reset();
+        const int total = 96000, skip = 48000;
+        double c = 0.0, s = 0.0;
+        for (int i = 0; i < total; ++i)
+        {
+            const double w = 6.283185307179586 * hz * i / 48000.0;
+            const float y = f.process (0.02f * static_cast<float> (std::sin (w)));
+            if (i >= skip)
+            {
+                c += y * std::cos (w);
+                s += y * std::sin (w);
+            }
+        }
+        const double n = total - skip;
+        return 10.0 * std::log10 (std::max (4.0 * (c * c + s * s) / (n * n), 1.0e-18)) - 20.0 * std::log10 (0.02);
+    };
+    // the corner does not depend on the cutoff and moves 3.2 octaves (38.7 dB at 12 dB per octave) from Var 50 to Var 80
+    const double v50 = sineGainDb (65.4f, 0.5f, 0.044f, 1960.0f);
+    const double v80 = sineGainDb (65.4f, 0.8f, 0.044f, 1960.0f);
+    const double v100 = sineGainDb (65.4f, 1.0f, 0.044f, 1960.0f);
+    CHECK_NEAR (v50 - v80, 38.7, 1.5);
+    CHECK_NEAR (v50 - v100, 64.3, 2.0);
+    CHECK_NEAR (sineGainDb (65.4f, 0.5f, 0.044f, 190.0f) - v50, 0.0, 1.0);
+    CHECK_NEAR (sineGainDb (392.0f, 0.5f, 0.044f, 1960.0f) - v50, 28.4, 1.5);
+    // the low pass section: the peak over the passband at Reso 50 and 100
+    const double pass = sineGainDb (98.0f, 0.0f, 0.0f, 425.0f);
+    CHECK_NEAR (sineGainDb (425.0f, 0.0f, 0.5f, 425.0f) - pass, 8.4, 1.5);
+    CHECK_NEAR (sineGainDb (425.0f, 0.0f, 1.0f, 425.0f) - pass, 19.2, 2.5);
+}
+
 // Imported MgL24 at zero drive has no input soft clip (the reference ladder is linear there: bass FX off level -1.54 -> -0.24 dB); imported DirtyMg follows the
 // measured algebraic saturator u / sqrt (1 + (u / 0.78)^2) with the 0.898 passband scale (-0.93 dB) and the asymmetric -0.012 s^2 - 0.045 s^4 shift
 // (dmg_open_v0_d25..d75 level -2.4..-6.8 dB -> +0.0..-0.4 dB). The native models keep their own clip.

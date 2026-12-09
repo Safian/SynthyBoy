@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Correct one row of core/engine/voice/classic_filter_gain.inc with the level error measured on a grid of the same filter type.
 
-Usage: scripts/serum-filter-gain-update.py TYPE RUN_DIR [RUN_DIR ...] [--inc FILE] [--max-spread 1.5] [--apply]
+Usage: scripts/serum-filter-gain-update.py TYPE RUN_DIR [RUN_DIR ...] [--inc FILE] [--max-spread 1.5] [--apply] [--grid-var VAR [--tier high]]
   RUN_DIR is the `run` directory of scripts/serum-variants.py holding variants named `c<CUTOFF %>_<RESO %>` (cutoff 35 / 50 / 65 / 80, resonance 0 / 10 / 20 / 35 / 50 / 75 / 100;
   the cells of the table). Every run is one carrier (one oscillator); the error of a cell is the mean of `level_delta_db` (native minus reference) over the runs. The new cell is
   old - error; a cell whose runs differ by more than --max-spread dB, or that is missing, keeps its old value. Prints the old and the new row; --apply rewrites the row in FILE.
@@ -37,6 +37,13 @@ def parse_row(text: str, kind: str):
     return m, [nums[i * 7:(i + 1) * 7] for i in range(4)]
 
 
+def variant_file(run, a, c, r):
+    """The result.json of one cell: run/cCUT_RESO (scripts/serum-variants.py) or, with --grid-var, run/run-TIER/TYPE_fCUT_rRESO_vVAR (scripts/serum-eq-grid.sh)."""
+    if a.grid_var is not None:
+        return run / f"run-{a.tier}" / f"{a.type}_f{c}_r{r}_v{a.grid_var}" / "result.json"
+    return run / f"c{c}_{r}" / "result.json"
+
+
 def fmt(rows) -> str:
     return "{ " + ", ".join("{ " + ", ".join(f"{v + 0.0:.1f}f" for v in r) + " }" for r in rows) + " }"
 
@@ -56,7 +63,7 @@ def low_rows(a, row35) -> int:
             old = existing[ci][ri] if existing else row35[0][ri] * edge
             errs = []
             for run in a.runs:
-                f = run / f"c{c}_{r}" / "result.json"
+                f = variant_file(run, a, c, r)
                 if f.exists():
                     data = json.loads(f.read_text())
                     errs.append(data.get("scores", data)["level_delta_db"])
@@ -82,6 +89,8 @@ def main() -> int:
     ap.add_argument("--inc", type=Path, default=DEFAULT_INC)
     ap.add_argument("--max-spread", type=float, default=1.5)
     ap.add_argument("--apply", action="store_true")
+    ap.add_argument("--grid-var", help="the RUN_DIRs are scripts/serum-eq-grid.sh output with this Var (cases TYPE_fCUT_rRESO_vVAR)")
+    ap.add_argument("--tier", default="high")
     ap.add_argument("--low", action="store_true", help="the low cutoff rows (variants c15_.. c30_..) of the extension file classic_filter_gain_low.inc")
     ap.add_argument("--low-inc", type=Path, default=DEFAULT_LOW_INC)
     a = ap.parse_args()
@@ -98,7 +107,7 @@ def main() -> int:
         for ri, r in enumerate(RESOS):
             errs = []
             for run in a.runs:
-                f = run / f"c{c}_{r}" / "result.json"
+                f = variant_file(run, a, c, r)
                 if f.exists():
                     data = json.loads(f.read_text())
                     errs.append(data.get("scores", data)["level_delta_db"])
