@@ -236,6 +236,14 @@ void Importer::oscillator (int i)
         const double oct = oc >= 0 ? num (oc) : 0.0, semi = pi >= 0 ? num (pi) : 0.0;
         bool cl = false;
         const double st = store (key ("transpose"), oct * 12.0 + semi, &cl);
+        // The source adds octave, semitone and coarse without a limit (-84 semitones at octave -4, pitch -12, coarse -24; m-417); the transpose slot holds +-48, the rest goes to the coarse slot.
+        const double overflow = oct * 12.0 + semi - st;
+        if (overflow != 0.0 && R.values.plain[static_cast<size_t> (indexOf (key ("pitch_mode")))] < 0.5)
+        {
+            const size_t ci = static_cast<size_t> (indexOf (key ("pitch_coarse")));
+            store (key ("pitch_coarse"), static_cast<double> (R.values.plain[ci]) + overflow);
+            setByFile[ci] = 1;
+        }
         if (oc >= 0 || pi >= 0) setByFile[static_cast<size_t> (indexOf (key ("transpose")))] = 1;
         char text[32];
         std::snprintf (text, sizeof text, "%.0f", st);

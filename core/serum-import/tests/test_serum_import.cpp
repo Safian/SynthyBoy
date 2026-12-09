@@ -137,6 +137,22 @@ TEST (serum_preset_exports_embedded_note_timing_channel_and_velocity_as_midi)
     CHECK (result.report.unaccounted == 0);
 }
 
+// The source adds octave, semitone and coarse without a limit; what the +-48 transpose slot cannot hold goes to the coarse slot (m-417).
+TEST (serum_octave_and_semitone_beyond_the_transpose_range_go_to_the_coarse_slot)
+{
+    Preset p;
+    p.set ("Oscillator0", map ({ { "plainParams", map (withText ({ { "kParamOctave", -4 }, { "kParamPitch", -12 }, { "kParamCoarsePit", -24 } }, {})) } }));
+    const SerumImportResult r = run (p.file());
+    CHECK (r.status == ImportStatus::ok);
+    CHECK_EQ (norm (r, "osc1.transpose"), -48.0f);
+    CHECK_NEAR (norm (r, "osc1.pitch_coarse"), -36.0, 1e-3);
+    Preset q;
+    q.set ("Oscillator0", map ({ { "plainParams", map (withText ({ { "kParamOctave", -2 }, { "kParamPitch", 5 } }, {})) } }));
+    const SerumImportResult s = run (q.file());
+    CHECK_EQ (norm (s, "osc1.transpose"), -19.0f);
+    CHECK_NEAR (norm (s, "osc1.pitch_coarse"), 0.0, 1e-3);
+}
+
 TEST (serum_oscillator_values_and_the_accounting_identity)
 {
     Preset p;
