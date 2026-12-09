@@ -461,3 +461,40 @@ TEST (bode_classic_allpass_pair_reference)
         }
     }
 }
+
+TEST (bode_classic_inphase_phase_reference)
+{
+    // reference (docs/measurements/measurements.csv, the classic Bode at shift 0, noise through the source, 116 s transfer function): the phase of the output against the input in degrees
+    struct Ref { double hz, deg; };
+    const Ref refs[] = { { 99.976, 139.151 }, { 399.902, 42.640 }, { 1000.122, 88.922 }, { 4000.122, -82.234 }, { 10000.122, 147.358 }, { 16999.878, 16.158 } };
+    const double sr = 48000.0;
+    for (const Ref& ref : refs)
+    {
+        Bode bode;
+        bode.prepare (sr, 512);
+        bode.params.classic = true;
+        bode.params.shift = 0.0f;
+        bode.params.range = 22.36f;
+        bode.params.width = 1.0f;
+        bode.params.mix = 1.0f;
+        const int totalFrames = 96000;
+        const auto in = makeSine (totalFrames, ref.hz, sr);
+        auto outL = in, outR = in;
+        for (int start = 0; start < totalFrames; start += 240)
+            bode.process (outL.data() + start, outR.data() + start, 240);
+        double inRe = 0.0, inIm = 0.0, outRe = 0.0, outIm = 0.0;
+        for (size_t i = 48000; i < 96000; ++i)
+        {
+            const double ph = 2.0 * kPi * ref.hz * static_cast<double> (i) / sr;
+            inRe += static_cast<double> (in[i]) * std::cos (ph);
+            inIm -= static_cast<double> (in[i]) * std::sin (ph);
+            outRe += static_cast<double> (outL[i]) * std::cos (ph);
+            outIm -= static_cast<double> (outL[i]) * std::sin (ph);
+        }
+        double deg = (std::atan2 (outIm, outRe) - std::atan2 (inIm, inRe)) * 180.0 / kPi - ref.deg;
+        while (deg > 180.0) deg -= 360.0;
+        while (deg < -180.0) deg += 360.0;
+        std::printf ("BODE-CLASSIC-PHASE f=%8.1f error %.2f deg\n", ref.hz, deg);
+        CHECK (std::fabs (deg) < 2.0);
+    }
+}
