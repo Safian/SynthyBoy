@@ -33,7 +33,14 @@ inline bool usesClassicMgLow24 (const FilterSettings& s, float sourceDrive, floa
         && filters::extraFilterTypeOf (s.model, s.style) == static_cast<int> (filters::FilterType::MGLow24);
 }
 
-inline bool usesClassicEmsLadder (const FilterSettings& s, float sourceDrive) noexcept
+/** The imported MG Low 18: the third output of the same ladder, with the cutoff correction of the MG Low 12 / 24 (the sound of the static cutoff sweep of the source needs the same ratio, see classicMgLow12CutoffHz). */
+inline bool usesClassicMgLow18 (const FilterSettings& s, float sourceDrive, float gainLaw) noexcept
+{
+    return sourceDrive >= 0.0f && gainLaw == static_cast<float> (classicFilterGainId ("MgL18"))
+        && filters::extraFilterTypeOf (s.model, s.style) == static_cast<int> (filters::FilterType::MGLow18);
+}
+
+inline bool usesClassicEmsLadder(const FilterSettings& s, float sourceDrive) noexcept
 {
     return sourceDrive >= 0.0f && filters::extraFilterTypeOf (s.model, s.style) == static_cast<int> (filters::FilterType::EMSLadder);
 }

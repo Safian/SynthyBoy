@@ -42,6 +42,7 @@
 - **Not covered:** the optional per sample `cutoffMod` buffer of `Filter::process` calls `std::log2` whenever its value changes, so per sample for a moving buffer. No engine code passes that buffer (`git grep cutoffMod`: the filter library only).
 - **Consequences:** every render with a moving cutoff changes (all tiers, both devices); a settled filter differs by the missing rest of the old state only. A step down is faster in its last part and a step up slower in its first part than before. The resonance smoother is unchanged.
 - **Open (device session):** the cost of the series on the Key 61 and the XL (one evaluation per hold and filter while the cutoff moves, none when it rests) is not measured; by ear check of fast filter envelopes going up (HYPOTHESIS: the slower first control period is not heard as a softer attack, since the envelope itself is smoothed per control period).
+- **Imported Mg Low 18 level and cutoff (m-527).** It shares the Mg Low 12 ladder, so the imported cutoff follows `classicMgLow12CutoffHz`; its level table has the rows 0.35 .. 0.8 and the low rows 0.15 .. 0.3 (`classic_filter_gain_low.inc`, fade to zero 0.15 to 0.1). Both tables come from `scripts/serum-filter-gain-update.py MgL18 --low`.
 
 ## Open
 

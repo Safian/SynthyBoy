@@ -221,6 +221,7 @@ private:
     bool hasVoice (const Pressed& n) const noexcept;
     /** The velocity the global modulation sources read: that of the most recently pressed key that is still held, the one of the last note once all keys are up (the source plug-in, m-491). */
     float modVelocity() const noexcept;
+    void updateFreeRunRateMod() noexcept;
     int polyphonyLimit() const noexcept;
     Voice* freeVoice() noexcept;
     Voice* pickVictim (bool includeKilling) noexcept;
@@ -513,6 +514,7 @@ private:
     float bendSemis[numChannels] = {}, modWheel[numChannels] = {}, aftertouch[numChannels] = {};
     float cc1ModWheel[numChannels] = {};
     float lfoPhase[10] = {}, rlfoValue[4] = {}, rlfoValueY[4] = { -1.0f, -1.0f, -1.0f, -1.0f };
+    float lfoRateMod[10] = {};   // imported mode: the modulation of the rate of each free running LFO by the sources that have a value without a voice, in the rate dial units (updateFreeRunRateMod)
     RandomLfo rlfo[4];
     ClassicSampleHoldState rlfoSh[4]; // the place of each imported sample and hold LFO in the measured streams
     LinearSmoother smoothedGain;
