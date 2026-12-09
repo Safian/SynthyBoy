@@ -415,7 +415,8 @@ public:
 
     void startClassicPhase (float startPhase, float randomPhase, Rng& voiceRng, uint32_t noteSerial,
                             int oscillator, int unison, classicwt::Opening openingSequence = classicwt::Opening::unknown,
-                            classicwt::PrngProfile prngProfile = classicwt::PrngProfile::standard, uint32_t history = 0) noexcept
+                            classicwt::PrngProfile prngProfile = classicwt::PrngProfile::standard, uint32_t history = 0,
+                            int forcedDraw = -1) noexcept
     {
         const int count = std::clamp (unison, 1, kMaxVoices);
         const int odd = count & 1;
@@ -446,7 +447,8 @@ public:
         const auto* captured = (stdFamily && hasOpening) ? classicwt::openingDraws (openingSequence, oscillator, noteSerial) : nullptr;
         for (int rank = 0; rank < count; ++rank)
         {
-            const float draw = historyRow != nullptr ? historyRow[rank] * (1.0f / 65536.0f)
+            const float draw = (rank == 0 && forcedDraw >= 0) ? static_cast<float> (forcedDraw) * (1.0f / 65536.0f)
+                : historyRow != nullptr ? historyRow[rank] * (1.0f / 65536.0f)
                 : standardTable ? static_cast<float> (standardRow[rank]) * (1.0f / 65536.0f)
                 : hyperCaptured != nullptr ? hyperCaptured[rank] * (1.0f / 65536.0f)
                 : cold ? opening[oscillator][rank]

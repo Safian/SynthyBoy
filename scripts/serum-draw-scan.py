@@ -6,8 +6,7 @@
 Usage: scripts/serum-draw-scan.py WORK_DIR --preset SERUMPRESET --reference WAV --notes SPEC --duration S --serial N --window T0,T1
                                   [--coarse STEP] [--fine STEP] [--importer EXE] [--native EXE] [--serum-root DIR]
   Imports SERUMPRESET once into WORK_DIR (with its content), then renders the phrase SPEC (KEY:VEL:START:LEN,..., lead-in included) natively with the rank-0
-  start draw of the note whose serial is N forced to every multiple of COARSE (default 512) turns (Q0.16; needs a build whose start code reads SB_FORCE_SERIAL and
-  SB_FORCE_VALUE), then around the best one in steps of FINE (default 16). The cost is the residual of reference minus native in the mid channel over the window T0,T1
+  start draw of the note whose serial is N forced to every multiple of COARSE (default 512) turns (Q0.16, through `--force-start-draw` of the render tool), then around the best one in steps of FINE (default 16). The cost is the residual of reference minus native in the mid channel over the window T0,T1
   (seconds) relative to the reference level, in dB. Prints the best draw, its residual and the residual of the unforced render. Exit 0; 1 on a failed render.
 """
 import argparse
@@ -22,10 +21,9 @@ import soundfile as sf
 REPO = Path(__file__).resolve().parent.parent
 
 
-def render(a, work, env_extra):
-    env = {**os.environ, **env_extra}
-    r = subprocess.run([str(a.native), "--manifest", str(work / "native.tsv"), "--user-dir", str(work), "--tier", "high", "--sr", "48000"],
-                       capture_output=True, text=True, env=env)
+def render(a, work, extra):
+    r = subprocess.run([str(a.native), "--manifest", str(work / "native.tsv"), "--user-dir", str(work), "--tier", "high", "--sr", "48000"] + extra,
+                       capture_output=True, text=True)
     if r.returncode != 0:
         print(r.stdout[-300:], r.stderr[-300:], file=sys.stderr)
         sys.exit(1)
@@ -63,8 +61,8 @@ def main():
     rms_ref = np.sqrt(np.mean(ref[i0:i1] ** 2))
 
     def cost(v):
-        env = {} if v is None else {"SB_FORCE_SERIAL": str(a.serial), "SB_FORCE_VALUE": str(v)}
-        nat = render(a, work, env)
+        extra = [] if v is None else ["--force-start-draw", f"{a.serial}={v}"]
+        nat = render(a, work, extra)
         n = min(len(nat), len(ref))
         return 20 * np.log10(max(np.sqrt(np.mean((ref[i0:min(i1, n)] - nat[i0:min(i1, n)]) ** 2)), 1e-12) / rms_ref)
 

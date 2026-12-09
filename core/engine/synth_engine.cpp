@@ -1831,6 +1831,9 @@ void SynthEngine::startNote (const Pressed& n, bool fromRecall, const Voice* rel
         : static_cast<classicwt::PrngProfile> (classicPrngProfile);
     ns.classicHistory = fromRecall ? 0u : classicwt::historyAppend (classicHistory, prevHeld ? classicwt::kStartHeld : prevSounding ? classicwt::kStartTail : classicwt::kStartDetached);
     classicHistory = ns.classicHistory;
+    for (int i = 0; i < forcedDrawCount; ++i)
+        if (forcedDrawSerial[i] == ns.serial)
+            ns.forcedDraw = forcedDrawValue[i];
     chosen->start (ns, chosen->lastL(), chosen->lastR());
     if (heldVoice != nullptr)
         chosen->inheritEnvelopes (*heldVoice);

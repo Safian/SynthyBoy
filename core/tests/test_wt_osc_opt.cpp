@@ -2163,3 +2163,20 @@ TEST (imported_hyper_u2_and_poly_held_prng_turns)
     CHECK_NEAR (static_cast<double> (ph[1]) / 4294967296.0, 25867.0 / 65536.0, 1.0e-5);
     CHECK_NEAR (static_cast<double> (ph[0]) / 4294967296.0, 27824.0 / 65536.0, 1.0e-5);
 }
+
+// The measurement override of the start draw (SynthEngine::setForcedStartDrawsForTest) replaces the rank 0 draw only; unset (-1) changes nothing.
+TEST (forced_start_draw_replaces_the_rank_zero_draw_only)
+{
+    WtOsc plain, forced, off;
+    Rng r1, r2, r3;
+    uint32_t a[WtOsc::kMaxVoices] = {}, b[WtOsc::kMaxVoices] = {}, c[WtOsc::kMaxVoices] = {};
+    plain.startClassicPhase (0.0f, 1.0f, r1, 5, 0, 1);
+    forced.startClassicPhase (0.0f, 1.0f, r2, 5, 0, 1, classicwt::Opening::unknown, classicwt::PrngProfile::standard, 0, 12345);
+    off.startClassicPhase (0.0f, 1.0f, r3, 5, 0, 1, classicwt::Opening::unknown, classicwt::PrngProfile::standard, 0, -1);
+    plain.getPhases (a);
+    forced.getPhases (b);
+    off.getPhases (c);
+    CHECK_NEAR (static_cast<double> (b[0]) / 4294967296.0, 12345.0 / 65536.0, 1.0e-5);
+    CHECK_EQ (a[0], c[0]);
+    CHECK (a[0] != b[0]);
+}

@@ -102,6 +102,7 @@ struct NoteStart
     classicwt::Opening classicOpening = classicwt::Opening::unknown;
     classicwt::PrngProfile classicPrngProfile = classicwt::PrngProfile::standard;
     uint32_t classicHistory = 0;     // the kinds of all starts so far, this one last (classicwt::historyAppend); 0 = not tracked
+    int forcedDraw = -1;             // measurement only: the rank 0 start draw of every oscillator in Q0.16 turns (SynthEngine::setForcedStartDrawsForTest), -1 = none
     uint32_t serial = 0;         // note counter (random seeds, alternation)
 };
 
@@ -345,6 +346,7 @@ private:
     classicwt::Opening classicOpening = classicwt::Opening::unknown;
     classicwt::PrngProfile classicPrngProfile = classicwt::PrngProfile::standard;
     uint32_t classicHistory = 0;
+    int forcedDraw = -1;
     float velCurved = 0.0f, noteCurved = 0.0f;   // the velocity and note sources after their curves (content.curves), gliding on a legato transition when curve.*.legato is On
     float curvedSource (float x, const CompiledModCurve* curve, float& state, bool glide, float dt, float portSeconds) noexcept;
     float curveCoefDt = 0.0f, curveCoefPort = 0.0f, curveCoef = 1.0f;
