@@ -62,6 +62,7 @@ public:
         for (auto& d : dry) d.reset();
         for (auto& x : compPower) x = 0.0f;
         for (auto& x : compPeak) x = 0.0f;
+        for (auto& x : compFresh) x = true;
         for (auto& x : compGr) x = 0.0f;
         mixRamp.reset();
     }
@@ -78,6 +79,7 @@ public:
                 f.reset();
             for (auto& x : compPower) x = 0.0f;
             for (auto& x : compPeak) x = 0.0f;
+            for (auto& x : compFresh) x = true;
             for (auto& x : compGr) x = 0.0f;
         }
         p = np;
@@ -221,6 +223,12 @@ public:
                 {
                     // Smooth stereo power first, then hold its peak with a linear dB release.
                     float& power = compPower[b];
+                    if (compFresh[b])
+                    {
+                        // a fresh instance of the source stays neutral until its first sample (a note 0.2 s after the start reads -2.1 dB in the first 2 ms, ours +10.2 dB at the gain cap): the detector sits at the lower threshold
+                        if (x2 > 0.0f) compFresh[b] = false;
+                        else { power = thrL; compPeak[b] = thrL; }
+                    }
                     power = flushDenormal (power + (x2 - power) * pre.powerCo);
                     float& peak = compPeak[b];
                     peak = flushDenormal (std::max (power, peak * pre.powerDecay[b]));
@@ -595,6 +603,7 @@ private:
     Pre pre;
     Biquad lr[2][8], lowAp[2], outputHighPass[2];
     float envHi[3] = {}, envLo[3] = { 1.0f, 1.0f, 1.0f }, compPower[3] = {}, compPeak[3] = {}, compGr[3] = {};
+    bool compFresh[3] = { true, true, true };   // the peak detector of a band has not seen a sample since the reset (the imported multiband peak mode primes it with the first sample)
     Limiter lim[3];
     DelayLine dry[2];
     ControlRamp mixRamp;

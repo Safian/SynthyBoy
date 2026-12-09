@@ -425,7 +425,7 @@ void Importer::fxEntry (int rack, int index, int node, const std::string& path)
             if (const int fn = find ("kParamFreq"); fn >= 0 && isNumber (fn))
             {
                 const double x = std::clamp (num (fn) / 100.0, 0.0, 1.0);
-                derived ("kParamFreq", "reverb.pre_low_cut", std::min (12000.0, 20.0 + 24000.0 * x * x * x), "reverb_cut_scale_fitted");
+                derived ("kParamFreq", "reverb.pre_low_cut", synth::classicReverbLowCutHz (1.0f, static_cast<float> (x)), "reverb_cut_scale_fitted");
             }
             else put ("reverb.pre_low_cut", 20.0, nullptr);
             if (const int fbn = find ("kParamFreqB"); fbn >= 0 && isNumber (fbn))
@@ -904,7 +904,11 @@ void Importer::fxEntry (int rack, int index, int node, const std::string& path)
         // The source's distortion filter is a second order low pass (12 dB per octave: Freq 0.58 and BW 0.075 give 600 Hz and Q 0.7 on a noise probe at Drive 0, Wet 100) whose corner follows the
         // 135 note scale 3.6 semitones below the Freq knob's and whose Q rises with BW: the best resonance of ours is 24 / 32 / 36 / 40 percent at BW 0.075 / 0.5 / 1 / 2 (fitted, no mechanism, m-509).
         if (const int fn = find ("kParamFreq"); fn >= 0 && isNumber (fn))
-            put ("distortion.filter_cutoff", 440.0 * std::pow (2.0, (135.0 * std::clamp (num (fn), 0.0, 1.0) - 69.0 - 3.6) / 12.0), nullptr);
+        {
+            // the offset below the knob scale is 3.6 semitones from Freq 0.5 up and 2.6 below 0.3 (best offset of eight probes, 0.5 semitone steps: +1 / +1 / +0.5 / 0 / 0 / -0.5 / 0 / +0.5 semitone against the 3.6 at Freq 0.2 .. 0.9; linear between 0.3 and 0.5, fitted, no mechanism, m-534)
+            const double knob = std::clamp (num (fn), 0.0, 1.0), offset = 3.6 - std::clamp ((0.5 - knob) / 0.2, 0.0, 1.0);
+            put ("distortion.filter_cutoff", 440.0 * std::pow (2.0, (135.0 * knob - 69.0 - offset) / 12.0), nullptr);
+        }
         if (const int bn = find ("kParamBW"); bn >= 0 && isNumber (bn))
         {
             static const double kBw[] = { 0.075, 0.5, 1.0, 2.0 }, kResonance[] = { 24.0, 32.0, 36.0, 40.0 };

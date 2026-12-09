@@ -2,7 +2,7 @@
 # SynthyBoy - cumulative bus-off stage scores of factory cases on every take of a saved cohort run.
 # Copyright (C) 2026 Safian Szabolcs
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Usage: scripts/serum-stage-takes.py RUN_ROOT OUT_DIR CASE[,CASE...] [--manifest FILE] [--preset-root DIR] [--tier high] [--rescore-only] [--rack FXRackN]
+"""Usage: scripts/serum-stage-takes.py RUN_ROOT OUT_DIR CASE[,CASE...] [--manifest FILE] [--preset-root DIR] [--tier high] [--rescore-only] [--rack FXRackN] [--bus-on]
 
 RUN_ROOT is a cohort run directory (for example the calibration directory of a saved run) with <tier>/take-N/<case>/native.tsv and result.json: the note script of every take (lead-in
 notes and the phrase shifted by the preroll) and its length are read from there, so every take is captured and scored with exactly the notes of that take. For every case and take the
@@ -37,6 +37,7 @@ def main():
     ap.add_argument("--tier", default="high")
     ap.add_argument("--rescore-only", action="store_true")
     ap.add_argument("--rack", default="")
+    ap.add_argument("--bus-on", action="store_true")
     a = ap.parse_args()
     root = a.preset_root or Path(os.environ["SERUM_ROOT"]) / "Presets/Factory"
     cases = {c["id"]: c for c in json.loads(a.manifest.read_text())["cases"]}
@@ -54,6 +55,8 @@ def main():
                 cmd = [str(HERE / "serum-stage-capture.sh"), str(preset), str(out), notes, str(duration)]
                 if a.rack:
                     cmd += ["--rack", a.rack]
+                if a.bus_on:
+                    cmd += ["--bus-on"]
                 r = subprocess.run(cmd, capture_output=True, text=True)
                 if r.returncode != 0:
                     print(f"{cid} take {take}: capture failed: {r.stderr[-300:]}", file=sys.stderr)
@@ -67,7 +70,7 @@ def main():
                         table[name] = {}
                         order.append(name)
                     table[name][take] = tuple(float(m.group(i)) for i in range(2, 6))
-        print(f"== {cid} ({a.tier}, bus off, spectrum / envelope / level / side-mid per take, ours - source dB)")
+        print(f"== {cid} ({a.tier}, bus {'on' if a.bus_on else 'off'}, spectrum / envelope / level / side-mid per take, ours - source dB)")
         prev = None
         for name in order:
             cells, worst = [], [0.0, 0.0]
