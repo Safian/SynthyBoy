@@ -1,4 +1,4 @@
-{"format":"synthyboy-params","version":1,"stateVersion":6,"count":2874,
+{"format":"synthyboy-params","version":1,"stateVersion":6,"count":2878,
 "modSources":[
   {"choice":1,"key":"env1","name":"Env 1","bipolar":false},
   {"choice":2,"key":"env2","name":"Env 2","bipolar":false},
@@ -4257,5 +4257,9 @@
   {"key":"osc1.hz_offset","id":2490741380,"name":"Osc 1 Ratio Hz Offset","group":"Oscillator 1","min":-1000,"max":1000,"default":0,"scale":"linear","skew":1,"interval":0,"decimals":2,"unit":"Hz","flags":["automatable","modulatable"],"modulatable":1316,"supported":false},
   {"key":"osc2.hz_offset","id":693790021,"name":"Osc 2 Ratio Hz Offset","group":"Oscillator 2","min":-1000,"max":1000,"default":0,"scale":"linear","skew":1,"interval":0,"decimals":2,"unit":"Hz","flags":["automatable","modulatable"],"modulatable":1317,"supported":false},
   {"key":"osc3.hz_offset","id":3191805958,"name":"Osc 3 Ratio Hz Offset","group":"Oscillator 3","min":-1000,"max":1000,"default":0,"scale":"linear","skew":1,"interval":0,"decimals":2,"unit":"Hz","flags":["automatable","modulatable"],"modulatable":1318,"supported":false},
-  {"key":"osc4.hz_offset","id":1394854599,"name":"Osc 4 Ratio Hz Offset","group":"Oscillator 4","min":-1000,"max":1000,"default":0,"scale":"linear","skew":1,"interval":0,"decimals":2,"unit":"Hz","flags":["automatable","modulatable"],"modulatable":1319,"supported":false}
+  {"key":"osc4.hz_offset","id":1394854599,"name":"Osc 4 Ratio Hz Offset","group":"Oscillator 4","min":-1000,"max":1000,"default":0,"scale":"linear","skew":1,"interval":0,"decimals":2,"unit":"Hz","flags":["automatable","modulatable"],"modulatable":1319,"supported":false},
+  {"key":"rlfo1.smooth","id":175109006,"name":"Random LFO 1 Smooth","group":"Random LFO 1","min":0,"max":100,"default":0,"scale":"linear","skew":1,"interval":0,"decimals":1,"unit":"percent","flags":["automatable"],"modulatable":0,"supported":false},
+  {"key":"rlfo2.smooth","id":1917919341,"name":"Random LFO 2 Smooth","group":"Random LFO 2","min":0,"max":100,"default":0,"scale":"linear","skew":1,"interval":0,"decimals":1,"unit":"percent","flags":["automatable"],"modulatable":0,"supported":false},
+  {"key":"rlfo3.smooth","id":3660729676,"name":"Random LFO 3 Smooth","group":"Random LFO 3","min":0,"max":100,"default":0,"scale":"linear","skew":1,"interval":0,"decimals":1,"unit":"percent","flags":["automatable"],"modulatable":0,"supported":false},
+  {"key":"rlfo4.smooth","id":1108572715,"name":"Random LFO 4 Smooth","group":"Random LFO 4","min":0,"max":100,"default":0,"scale":"linear","skew":1,"interval":0,"decimals":1,"unit":"percent","flags":["automatable"],"modulatable":0,"supported":false}
 ]}

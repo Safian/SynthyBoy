@@ -68,6 +68,21 @@ inline void computeClassicNoiseBiquad (float filterAmount, double sampleRate, No
         // Serum noise LPF follows Q=0.7071 with 2x-oversampled analog-like Nyquist response (fc = 20.1 * 2^(22.15 * col)).
         // Matched 1x Vicanek Butterworth biquad reproduces 0.07..0.32 dB RMSE across 100 Hz..20 kHz without extra noise draws.
         const float fc = 20.1f * std::exp2 (22.15f * col);
+        if (fc > 0.36f * srf)
+        {
+            // Above this the matched design rises into a hump of up to 10 dB (dial 0.46 .. 0.5, where the reference passes the noise unfiltered): the bilinear Butterworth
+            // stays monotone and tends to the identity as the corner nears Nyquist
+            const float wc = kTwoPif * std::min (fc, 0.4995f * srf) / srf;
+            const float cwc = std::cos (wc), swc = std::sin (wc);
+            const float alphaLp = swc * 0.70710678f;
+            const float invA = 1.0f / (1.0f + alphaLp);
+            c.b0 = (1.0f - cwc) * 0.5f * invA;
+            c.b1 = (1.0f - cwc) * invA;
+            c.b2 = c.b0;
+            c.a1 = -2.0f * cwc * invA;
+            c.a2 = (1.0f - alphaLp) * invA;
+            return;
+        }
         const float fcClamped = std::min (fc, 0.495f * srf);
         const float w0 = kTwoPif * fcClamped / srf;
         const float k = w0 * 0.70710678f;

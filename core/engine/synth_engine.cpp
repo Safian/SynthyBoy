@@ -2671,12 +2671,15 @@ void SynthEngine::noteOff (const Event& e) noexcept
     removePressed (e.key, channel);
     const float relVel = std::isnan (e.value) ? 0.0f : std::clamp (e.value, 0.0f, 1.0f);
     bool recalled = false;
+    // imported mode with the same-note limit off (Stack): a note off ends every voice of the key, however many were stacked (m-554)
+    const bool releaseAllOfKey = base[static_cast<size_t> (paramIndex().classicMatrixTransfer)] >= 0.5f
+                                 && static_cast<int> (base[static_cast<size_t> (paramIndex().master.sameNote)] + 0.5f) == 1;
     for (size_t i = 0; i < voices.size(); ++i)
     {
         Voice& v = *voices[i];
         if (!v.isActive() || v.isReleased() || v.killing() || v.playedKey() != e.key || v.channel() != channel)
             continue;
-        if (e.noteId >= 0 && v.noteId() >= 0 && v.noteId() != e.noteId)
+        if (!releaseAllOfKey && e.noteId >= 0 && v.noteId() >= 0 && v.noteId() != e.noteId)
             continue;
         matched = true;
         if (sustainDown[channel])
@@ -3009,6 +3012,7 @@ void SynthEngine::controlTick() noexcept
         const bool classicRlfo = base[static_cast<size_t> (pi.classicMatrixTransfer)] >= 0.5f;
         if (classicRlfo && (rlfoStyle == 3 || rlfoStyle == 4)) // the free running Lorenz / Rossler LFO of the imported mode (m-522, m-552): 0.08 s of head start at the start of the render, no run beyond 0.1875 / 0.582 units before the first note
             rlfo[r].classicClock (freeAttractorHead (rlfoStyle, rate), noteCounter == 0 ? freeAttractorStart (rlfoStyle) : 0.0f);
+        rlfo[r].setSmooth (ri.smooth >= 0 ? 0.01f * base[static_cast<size_t> (ri.smooth)] : 0.0f);
         rlfoValue[r] = rlfo[r].advance (rlfoStyle, rate * fdt, classicRlfo, &rlfoSh[r]);
         rlfoValueY[r] = rlfo[r].yOutput();
         rlfoUnits[r] = rlfo[r].unitsRun();

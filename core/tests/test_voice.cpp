@@ -2379,8 +2379,8 @@ TEST (voice_t044_voice_footprint_and_lazy_allocations)
 {
     std::printf ("    sizeof(Voice)=%zu, sizeof(LibOsc)=%zu, sizeof(WtOsc)=%zu, sizeof(FilterUnit)=%zu\n",
                   sizeof (synth::Voice), sizeof (synth::LibOsc), sizeof (synth::WtOsc), sizeof (synth::FilterUnit));
-    // Arm64 size guard. The integrated imported voice layout is measured in m-263; the five biquad coefficients of the imported noise filter add 16 bytes (m-400); the imported phaser keeps the Var of its all-pass branch filters (8 bytes, m-461); the Y outputs of the four random LFOs and the clock state of their eight attractor generators add 192 bytes (m-522).
-    CHECK (sizeof (synth::Voice) <= 30920u);
+    // Arm64 size guard. The integrated imported voice layout is measured in m-263; the five biquad coefficients of the imported noise filter add 16 bytes (m-400); the imported phaser keeps the Var of its all-pass branch filters (8 bytes, m-461); the Y outputs of the four random LFOs and the clock state of their eight attractor generators add 192 bytes (m-522); the glide of the imported sample and hold (smooth and held value) adds 8 bytes to each of the eight random LFO generators (64 bytes, m-557).
+    CHECK (sizeof (synth::Voice) <= 30984u);
 
     synth::MorphScratch sharedMorph;
     synth::Voice v;
@@ -3124,6 +3124,22 @@ TEST (voice_imported_mgl24_applies_cutoff_curve_and_var_resonance_gain)
 
 // Imported (classic) noise generator: -6.44 dB level trim (measured noise_White c025..c075 +5.1..+6.7 dB without it, 0.0..+0.4 dB with it) and the 2-pole
 // Butterworth colour filter (low pass below the dial middle, high pass above), both reached only through noise.classic_playback.
+// The imported noise low pass has no gain hump when its corner nears Nyquist (dial 0.46 .. 0.5, where the source passes the noise unfiltered): the matched design alone rose up to 10 dB
+TEST (voice_imported_noise_low_pass_near_nyquist_has_no_hump)
+{
+    for (const float amount : { -0.02f, -0.04f, -0.06f, -0.1f })
+    {
+        const synth::NoiseCoeffs lp = synth::computeNoiseCoeffs (0.0f, amount, kSr, true);
+        for (const double hz : { 100.0, 1000.0, 5000.0, 10000.0, 16000.0 })
+        {
+            const double w = 2.0 * kTestPi * hz / kSr;
+            const std::complex<double> z1 = std::polar (1.0, -w), z2 = std::polar (1.0, -2.0 * w);
+            const std::complex<double> h = (double (lp.b0) + double (lp.b1) * z1 + double (lp.b2) * z2) / (1.0 + double (lp.a1) * z1 + double (lp.a2) * z2);
+            CHECK (20.0 * std::log10 (std::abs (h)) < 0.3);
+        }
+    }
+}
+
 TEST (voice_imported_noise_generator_has_the_measured_trim_and_butterworth_filter)
 {
     auto rmsOf = [] (bool classic)
@@ -3293,6 +3309,30 @@ TEST (voice_imported_sub_without_pitch_tracking_plays_one_pitch)
     CHECK_NEAR (hz (36, false) / hz (84, false), 1.0, 0.02);
     CHECK_NEAR (hz (48, false) / hz (72, false), 1.0, 0.02);
     CHECK_NEAR (hz (84, true) / hz (36, true), 16.0, 0.4);
+}
+
+// Imported mode, same-note limit off (Stack): the note off of the second note of one key ends both stacked voices (m-554), where the native id matching left the first one sounding
+TEST (voice_imported_same_note_stack_note_off_releases_every_voice_of_the_key)
+{
+    auto tail = [] (bool classic)
+    {
+        auto e = make();
+        set (*e, "master.volume", 0.0f);
+        set (*e, "master.voice.same_note", 1.0f);
+        set (*e, "matrix.classic_transfer", classic ? 1.0f : 0.0f);
+        set (*e, "env1.attack", 20.0f);
+        set (*e, "env1.sustain", 100.0f);
+        set (*e, "env1.release", 50.0f);
+        auto off = sbtest::noteOff (static_cast<int> (0.8 * kSr), 60);
+        off.noteId = 2;
+        const auto out = run (*e, { sbtest::noteOn (0, 60, 1.0f, 0, 1), sbtest::noteOn (static_cast<int> (0.4 * kSr), 60, 1.0f, 0, 2), off }, 1.4);
+        double sq = 0.0;
+        for (int i = static_cast<int> (1.1 * kSr); i < static_cast<int> (1.3 * kSr); ++i)
+            sq += static_cast<double> (out.left[static_cast<size_t> (i)]) * out.left[static_cast<size_t> (i)];
+        return std::sqrt (sq / (0.2 * kSr));
+    };
+    CHECK (tail (true) < 1.0e-4);
+    CHECK (tail (false) > 1.0e-3);
 }
 
 // The imported mono voice (polyphony 1, no legato) retaken by a new note attacks from the envelope value it had (m-553): the reference level 10 ms into the second note's attack

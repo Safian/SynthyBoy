@@ -677,10 +677,13 @@ void Importer::noiseOsc()
     for (const Unmapped& u : um)
     {
         if (used[static_cast<size_t> (u.node)]) continue;
+        if (u.name == "kParamPitchTrack" && isNumber (u.node))
+            continue; // decided below, once it is known whether the noise is a file or a generated colour
         entry (ItemKind::dropped, Reason::noEngineEquivalent, area, on + "/plainParams/" + u.name, valueText (u.node), "", "", "serum_feature_not_modelled");
         consume (u.node);
     }
     bool sampleStored = false;
+    int noiseColour = -1;
     const int B = get (O, "NoiseOsc3");
     if (B >= 0)
     {
@@ -723,6 +726,7 @@ void Importer::noiseOsc()
                 consume (rel);
             }
         }
+        noiseColour = type;
         if (sampleStored || type >= 0 || get (B, "relativePathToNoiseSample") >= 0)
             store ("noise.classic_playback", 1);
         if (isText (rel) && ! used[static_cast<size_t> (rel)])
@@ -775,7 +779,7 @@ void Importer::noiseOsc()
                 // A348: kParamColor of a colour noise is the FILTER knob, 0 .. 1 with 0.5 in the middle (off), below it a low pass, above a high pass
                 bool cl = false;
                 const double st = store ("noise.filter", (num (col) - 0.5) * 200.0, &cl);
-                entry (ItemKind::approximated, cl ? Reason::clamped : Reason::tierNote, area, bp + "/plainParams/kParamColor", valueText (col), "noise.filter", fmt (st), "noise_color_is_the_filter_knob_assumed");
+                entry (cl ? ItemKind::approximated : ItemKind::imported, cl ? Reason::clamped : Reason::exact, area, bp + "/plainParams/kParamColor", valueText (col), "noise.filter", fmt (st), "noise_color_is_the_filter_knob");
             }
             else
                 entry (ItemKind::dropped, Reason::noEngineEquivalent, area, bp + "/plainParams/kParamColor", valueText (col), "", "", "noise_filter_acts_on_the_colour_samples_only");
@@ -793,6 +797,25 @@ void Importer::noiseOsc()
             if (m >= 0 && ! used[static_cast<size_t> (m)]) { entry (ItemKind::ignored, Reason::exact, "content", bp + "/" + meta, valueText (m), "", "", "derived_from_the_noise_data", leavesUnder (d, m)); consume (m); }
         }
         if (emb >= 0 && ! used[static_cast<size_t> (emb)]) acctRest (emb, ItemKind::dropped, Reason::noEngineEquivalent, "content", bp + "/embeddedNoiseData", "", "", "embedded_noise_sample_not_representable");
+    }
+    {
+        // Key tracking of a noise file: the rate is that of the key relative to C5 (rate 1 at key 72; the native law is relative to key 60, so the pitch carries -12 st).
+        // A generated colour ignores the switch (pink noise at keys 36 .. 84: the same spectrum)
+        const int tr = get (pp, "kParamPitchTrack");
+        if (tr >= 0 && isNumber (tr) && ! used[static_cast<size_t> (tr)])
+        {
+            const bool tracked = num (tr) >= 0.5;
+            if (noiseColour >= 0)
+                entry (ItemKind::ignored, Reason::exact, area, on + "/plainParams/kParamPitchTrack", valueText (tr), "", "", "noise_colour_ignores_key_tracking");
+            else
+            {
+                store ("noise.keytrack", tracked ? 1 : 0);
+                if (tracked)
+                    store ("noise.pitch", (indexOf ("noise.pitch") >= 0 ? R.values.plain[static_cast<size_t> (indexOf ("noise.pitch"))] : 0.0) - 12.0);
+                entry (ItemKind::imported, Reason::exact, area, on + "/plainParams/kParamPitchTrack", valueText (tr), "noise.keytrack", tracked ? "On" : "Off", tracked ? "noise_key_tracking_rate_one_at_c5" : "");
+            }
+            consume (tr);
+        }
     }
     // File playback preserves the source's linear gain. The generator fallback keeps its own trim.
     const int volume = get (pp, "kParamVolume");
@@ -1748,6 +1771,18 @@ void Importer::lfo (int i)
                     entry (ItemKind::approximated, Reason::tierNote, area, base + nm, valueText (v), key, fmt (st), "lfo_swing_flag_takes_the_global_swing");
                 }
                 else entry (ItemKind::ignored, Reason::exact, area, base + nm, valueText (v), "", "", "lfo_swing_flag_off");
+            }
+            else if (nm == "kParamSmooth" && random && rj > 0 && isNumber (v))
+            {
+                // 0 .. 100 % of the step: the sample and hold glides to each new value over that share of the step (m-557); the attractors do not read it
+                if (type == "RandomSH")
+                {
+                    bool cl = false;
+                    const double st = store (prefix + ".smooth", num (v), &cl);
+                    entry (cl ? ItemKind::approximated : ItemKind::imported, cl ? Reason::clamped : Reason::exact, area, base + nm, valueText (v), prefix + ".smooth", fmt (st), "sample_and_hold_glide_share_of_the_step");
+                }
+                else
+                    entry (ItemKind::ignored, Reason::exact, area, base + nm, valueText (v), "", "", "attractor_lfo_ignores_smooth");
             }
             else if (nm == "kParamSwing") entry (ItemKind::dropped, Reason::noEngineEquivalent, area, base + nm, valueText (v), "", "", "random_lfo_parameter_without_key");
             else if (nm == "kParamSmooth" || nm == "kParamPhase" || nm == "kParamDelay" || nm == "kParamMono" || nm == "kParamAnchored" || nm == "kParamDirection")

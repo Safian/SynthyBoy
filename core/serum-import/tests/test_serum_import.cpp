@@ -335,6 +335,23 @@ TEST (serum_dirty_mg_var_defaults_to_zero_and_ems_skips_makeup)
     CHECK_NEAR (value (emsRes, "filter1.source_wet_trim"), 0.0f, 1.0e-5);
 }
 
+// A sample and hold LFO's Smooth is the share of the step over which it glides (0 .. 100 %); an attractor ignores it
+TEST (serum_random_lfo_smooth_is_the_glide_share_of_a_sample_and_hold)
+{
+    auto smoothOf = [&] (const char* type)
+    {
+        Preset p;
+        p.set ("LFO1", map ({ { "plainParams", map (withText ({ { "kParamBeatSync", 0 }, { "kParamRate", 2 }, { "kParamSmooth", 40 } }, { { "kParamType", type } })) } }));
+        p.set ("ModSlot0", map ({ { "source", nums ({ 7, 0 }) }, { "destModuleTypeString", text ("VoiceFilter") }, { "destModuleID", num (0) }, { "destModuleParamName", text ("kParamFreq") },
+                                  { "destModuleParamID", num (3) }, { "plainParams", plain ({ { "kParamAmount", 10 } }) } }));
+        const SerumImportResult r = run (p.file());
+        CHECK_EQ (r.report.unaccounted, 0);
+        return static_cast<double> (norm (r, "rlfo1.smooth"));
+    };
+    CHECK_NEAR (smoothOf ("RandomSH"), 40.0, 1e-3);
+    CHECK_NEAR (smoothOf ("Lorenz"), 0.0, 1e-3);
+}
+
 TEST (serum_tempo_synced_rise_steps_in_powers_of_two_seconds)
 {
     // measured against the reference (m-409): a tempo-synced Rise is 2^m seconds with m = floor((dial - 0.23) / 0.287) - 7, at most 64 s, 0 for a dial of 0
@@ -543,6 +560,26 @@ TEST (serum_sub_oscillator_pitch_tracking_and_coarse_destination)
     CHECK_EQ (r.values.plain[modSlotParams (0).destination], static_cast<float> (modDestinationChoiceOf (static_cast<size_t> (findParamIndex (hashKey ("osc4.pitch_coarse"))))));
     CHECK_NEAR (r.values.plain[modSlotParams (0).amount], 10.0, 1e-3);
     CHECK (entryWith (r, "sub_pitch_track") >= 0);
+}
+
+// A noise file with key tracking on plays at the rate of its key relative to C5: noise.keytrack on and the pitch 12 st lower; a generated colour ignores the switch
+TEST (serum_noise_file_key_tracking_is_rate_one_at_c5_and_a_colour_ignores_it)
+{
+    Preset file;
+    file.set ("Oscillator3", map ({ { "plainParams", plain ({ { "kParamEnable", 1 }, { "kParamPitchTrack", 1 } }) },
+                                    { "NoiseOsc3", map ({ { "plainParams", dflt() }, { "relativePathToNoiseSample", text ("Organics/AC hum1.wav") } }) } }));
+    const SerumImportResult a = run (file.file());
+    CHECK_EQ (a.report.unaccounted, 0);
+    CHECK_EQ (norm (a, "noise.keytrack"), 1.0f);
+    CHECK_NEAR (a.values.plain[static_cast<size_t> (findParamIndex (hashKey ("noise.pitch")))], -12.0, 1e-3);
+    CHECK (entryWith (a, "noise_key_tracking_rate_one_at_c5") >= 0);
+    Preset colour;
+    colour.set ("Oscillator3", map ({ { "plainParams", plain ({ { "kParamEnable", 1 }, { "kParamPitchTrack", 1 } }) },
+                                      { "NoiseOsc3", map ({ { "plainParams", map (withText ({}, { { "kParamNoiseType", "Pink" } })) } }) } }));
+    const SerumImportResult b = run (colour.file());
+    CHECK_EQ (b.report.unaccounted, 0);
+    CHECK_EQ (norm (b, "noise.keytrack"), 0.0f);
+    CHECK (entryWith (b, "noise_colour_ignores_key_tracking") >= 0);
 }
 
 // GROUPA1 (A347): the maximum compressor RATIO (1,000,000) is the Serum LIMIT detent: limit mode, the makeup gain drives into the limiter

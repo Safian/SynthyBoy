@@ -274,6 +274,33 @@ TEST (rlfo_classic_lorenz_x_and_y_follow_the_measured_retriggered_series)
     }
 }
 
+TEST (rlfo_sample_and_hold_smooth_glides_over_its_share_of_the_step)
+{
+    // m-557: the smooth of the imported sample and hold is the share of the step over which the value glides to the new one (cosine ease): 50 % reaches the new value half a step
+    // after the change and is halfway there a quarter of a step after it
+    auto series = [] (float smooth)
+    {
+        RandomLfo lfo;
+        lfo.seed (5u);
+        lfo.setSmooth (smooth);
+        std::vector<float> v;
+        for (int i = 0; i < 2000; ++i)
+            v.push_back (lfo.advance (1, 0.001f, true)); // two steps
+        return v;
+    };
+    const std::vector<float> hard = series (0.0f), soft = series (0.5f);
+    // the first change of the held value
+    size_t at = 0;
+    while (at + 1 < hard.size() && hard[at + 1] == hard[0])
+        ++at;
+    ++at;
+    const float from = hard[at - 1], to = hard[at];
+    CHECK (std::fabs (to - from) > 0.05f);
+    CHECK_NEAR (soft[at - 1], from, 1.0e-4f);
+    CHECK_NEAR (soft[at + 250], 0.5f * (from + to), 0.02f * std::fabs (to - from) + 1.0e-3f);
+    CHECK_NEAR (soft[at + 510], to, 1.0e-3f);
+}
+
 TEST (rlfo_classic_rossler_x_and_y_follow_the_measured_retriggered_series)
 {
     // m-552: the reference series of a retriggered Rossler LFO at 0.5124 Hz (unipolar source value 0.5 + 0.5 output, seconds after the note on): the system (a, b, c) = (0.15, 0.2, 10)
