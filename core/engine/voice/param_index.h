@@ -19,6 +19,7 @@ struct OscIdx
     int fixedPitch, transposeSnap, phaseLegato, phaseMemory, keyFold, keyWarp;   // the options of the oscillator options page
     int octaveMod;                                                                // the destination of an imported Octave modulation (whole octaves added to the transpose)
     int hzOffset;                                                                 // imported Ratio pitch mode: a fixed offset in Hz added to the frequency of the ratio
+    int pitchMode;                                                                // the pitch mode choice of the oscillator (2: Ratio)
     int filterBlend, bus1Send, bus2Send;
     int lowestOnly;
 };

@@ -2069,6 +2069,44 @@ TEST (imported_master_tune_and_coarse_modulation_span_128_semitones)
         CHECK_NEAR (nativeTune.l[i], nativeMoved.l[i], 1.0e-4f);
 }
 
+TEST (imported_ratio_mode_modulation_adds_to_the_ratio_over_65_units_and_the_hz_offset_over_2000_hz)
+{
+    // m-511, reference (Ratio mode, ratio 1, key 60, a macro at 1.0 onto the ratio): a slot at 5 / 20 percent plays 4.25 / 14.0 times the note (1 + 65 x amount), linear in the
+    // source value (macro 0.05 .. 1.0 at 5 percent: 1.1625 .. 4.25); a slot onto the Hz offset (offset 100) at 20 percent and macro 1.0 plays 100 + 400 Hz
+    auto render = [&] (bool classic, const char* dest, float amount, float coarse, float hz, float mode)
+    {
+        auto e = make();
+        set (*e, "osc1.destination", 0.0f);
+        set (*e, "matrix.classic_transfer", classic ? 1.0f : 0.0f);
+        set (*e, "osc1.pitch_mode", mode);
+        set (*e, "osc1.pitch_coarse", coarse);
+        set (*e, "osc1.hz_offset", hz);
+        if (dest != nullptr)
+        {
+            set (*e, "mod01.source", srcChoice ("fixed"));
+            set (*e, "mod01.destination", dstChoice (dest));
+            set (*e, "mod01.amount", amount);
+        }
+        return renderNote (*e, 60, 1.0f, 0.12, 0.12);
+    };
+    const auto same = [&] (const std::vector<float>& a, const std::vector<float>& b)
+    {
+        CHECK (rmsOf (a, 1440, 4800) > 0.001);
+        for (size_t i = 1440; i < 4800; i += 7)
+            CHECK_NEAR (a[i], b[i], 1.0e-4f);
+    };
+    // ratio 1 (coarse 0) at 5 percent: ratio 4.25 (coarse 3.25 in a direct set); at 20 percent: 14.0 (coarse 13.0)
+    same (render (true, "osc1.pitch_coarse", 5.0f, 0.0f, 0.0f, 2.0f).l, render (true, nullptr, 0.0f, 3.25f, 0.0f, 2.0f).l);
+    same (render (true, "osc1.pitch_coarse", 20.0f, 0.0f, 0.0f, 2.0f).l, render (true, nullptr, 0.0f, 13.0f, 0.0f, 2.0f).l);
+    // the Hz offset: 100 Hz + 20 percent of 2000 Hz
+    same (render (true, "osc1.hz_offset", 20.0f, 0.0f, 100.0f, 2.0f).l, render (true, nullptr, 0.0f, 0.0f, 500.0f, 2.0f).l);
+    // imported ratio below one plays 2^(r - 1): coarse -0.5 is ratio 0.5, six semitones down; a native Ratio coarse -0.5 plays 1 / 1.5 instead
+    same (render (true, nullptr, 0.0f, -0.5f, 0.0f, 2.0f).l, render (true, nullptr, 0.0f, -6.0f, 0.0f, 0.0f).l);
+    same (render (false, nullptr, 0.0f, -0.5f, 0.0f, 2.0f).l, render (false, nullptr, 0.0f, 12.0f * std::log2 (1.0f / 1.5f), 0.0f, 0.0f).l);
+    // a native preset (no imported transfer) keeps the native span of the coarse in the Ratio mode: 5 percent of 96 semitones
+    same (render (false, "osc1.pitch_coarse", 5.0f, 0.0f, 0.0f, 2.0f).l, render (false, nullptr, 0.0f, 4.8f, 0.0f, 2.0f).l);
+}
+
 TEST (imported_portamento_time_modulation_sums_in_the_fifth_root_knob_domain)
 {
     // m-428: against the reference (macro at 1.0 onto the portamento time of 0.7 s, glide of an octave measured 0.5 s after the second note): the time of a slot at 1 / 3 / 5 / 10 / 20 / 30

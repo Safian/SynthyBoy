@@ -1854,7 +1854,7 @@ TEST (serum_ratio_pitch_mode_maps_the_ratio_to_the_native_coarse_and_keeps_the_h
     CHECK_EQ (r.report.unaccounted, 0);
     CHECK_NEAR (value (r, "osc1.pitch_coarse"), 1.0, 1e-5);
     CHECK_NEAR (value (r, "osc2.pitch_coarse"), 4.0, 1e-5);
-    CHECK_NEAR (value (r, "osc3.pitch_coarse"), 1.0 - std::sqrt (2.0), 1e-5);   // plays 1 / sqrt (2) = 2^(0.5 - 1)
+    CHECK_NEAR (value (r, "osc3.pitch_coarse"), -0.5, 1e-5);   // ratio 0.5 less 1: plays 2^(0.5 - 1)
     CHECK_EQ (value (r, "osc1.hz_offset"), 0.0f);
     CHECK_EQ (value (r, "osc2.hz_offset"), 500.0f);
     CHECK_EQ (value (r, "osc3.hz_offset"), 1000.0f);
@@ -1864,9 +1864,29 @@ TEST (serum_ratio_pitch_mode_maps_the_ratio_to_the_native_coarse_and_keeps_the_h
     q.set ("Oscillator1", ratioOsc (-1.0, 0.0));
     q.set ("Oscillator2", ratioOsc (-2.0, 0.0));
     const SerumImportResult s = run (q.file());
-    CHECK_NEAR (value (s, "osc1.pitch_coarse"), -1.0, 1e-5);   // 1 / 2
-    CHECK_NEAR (value (s, "osc2.pitch_coarse"), -3.0, 1e-5);   // 1 / 4
-    CHECK_NEAR (value (s, "osc3.pitch_coarse"), -3.0, 1e-5);   // floored at -1
+    CHECK_NEAR (value (s, "osc1.pitch_coarse"), -1.0, 1e-5);   // ratio 0: plays 2^-1
+    CHECK_NEAR (value (s, "osc2.pitch_coarse"), -2.0, 1e-5);   // ratio -1: plays 2^-2
+    CHECK_NEAR (value (s, "osc3.pitch_coarse"), -2.0, 1e-5);   // ratio -2 floored at -1
+}
+
+TEST (serum_modulation_of_the_ratio_and_of_the_hz_offset_reaches_the_oscillator_keys)
+{
+    Preset p;
+    p.set ("Oscillator1", map ({ { "plainParams", map (withText ({ { "kParamPitchRatio", 5 }, { "kParamHzOffset", 500 } }, { { "kParamPitchMode", "Ratio" } })) } }));
+    const auto slot = [] (const char* param, double amount)
+    {
+        return map ({ { "source", nums ({ 29, 0 }) }, { "destModuleTypeString", text ("Oscillator") }, { "destModuleID", num (1) }, { "destModuleParamName", text (param) },
+                      { "destModuleParamID", num (7) }, { "plainParams", plain ({ { "kParamAmount", amount } }) } });
+    };
+    p.set ("ModSlot0", slot ("kParamPitchRatio", 20.75));
+    p.set ("ModSlot1", slot ("kParamHzOffset", 10));
+    const SerumImportResult r = run (p.file());
+    CHECK_EQ (r.report.unaccounted, 0);
+    CHECK_EQ (r.values.plain[modSlotParams (0).destination], static_cast<float> (modDestinationChoiceOf (static_cast<size_t> (findParamIndex (hashKey ("osc2.pitch_coarse"))))));
+    CHECK_EQ (r.values.plain[modSlotParams (1).destination], static_cast<float> (modDestinationChoiceOf (static_cast<size_t> (findParamIndex (hashKey ("osc2.hz_offset"))))));
+    CHECK_NEAR (r.values.plain[modSlotParams (0).amount], 20.75, 1e-3);
+    CHECK_NEAR (r.values.plain[modSlotParams (1).amount], 10.0, 1e-3);
+    CHECK_NEAR (value (r, "osc2.pitch_coarse"), 4.0, 1e-5);
 }
 
 // GROUPB (WP-05, A398 / A399): the ratio source, the table crossfade mode (smooth interpolation) and the single slice destination have keys

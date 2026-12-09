@@ -880,6 +880,12 @@ void Voice::fillOscPart (int o, OscPart& op, uint32_t fields) noexcept
         float coarseSemis = coarse;
         if (op.pmode == 1)
             coarseSemis = 12.0f * std::log2 (std::max (1.0f, 1.0f + ffloor (coarse)));
+        else if (op.pmode == 2 && gl->base[pidx->classicMatrixTransfer] >= 0.5f)
+        {
+            // imported Ratio mode: the coarse is the ratio r minus 1 in the knob domain of the source (a modulation adds to r): r >= 1 plays r times the note, r < 1 plays 2^(r - 1), r floored at -1
+            const float r = std::max (coarse + 1.0f, -1.0f);
+            coarseSemis = r >= 1.0f ? 12.0f * std::log2 (r) : 12.0f * (r - 1.0f);
+        }
         else if (op.pmode == 2)
             coarseSemis = coarse >= 0.0f ? 12.0f * std::log2 (1.0f + coarse) : 12.0f * std::log2 (1.0f / (1.0f - coarse));
         op.coarseSemis = coarseSemis;

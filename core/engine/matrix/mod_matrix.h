@@ -46,6 +46,8 @@ inline constexpr float kClassicFilterCutoffSpan = 135.0f;
 inline constexpr float kClassicEmsCutoffModScale = 0.97f;
 /** The modulation of the master tune and of the Coarse knob of an imported oscillator spans 128 st (measured: a slot at 10 / 25 / 50 / 100 percent swings both by the same 0.068 / 0.170 / 0.340 / 0.680 octaves peak to peak; the native Coarse span is 96 st, the master tune 2 st). */
 inline constexpr float kClassicCoarseModSpan = 128.0f;
+/** The modulation of the ratio of an imported oscillator in Ratio pitch mode spans 65 ratio units (the knob runs from -1 to 64; measured: a macro slot at 5 / 20 percent moves a ratio of 1 to 4.25 / 14.0 at the full source value, linear in the value and in the amount). */
+inline constexpr float kClassicRatioModSpan = 65.0f;
 
 struct DestLaw
 {

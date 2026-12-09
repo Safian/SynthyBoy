@@ -263,9 +263,8 @@ void Importer::oscillator (int i)
                 if (mode == 2)
                 {
                     // The source Ratio mode plays the ratio r of the note frequency for r >= 1 and 2^(r - 1) for r < 1 (r floored at -1: a quarter of the note; m-510); the
-                    // native Ratio coarse c plays 1 + c (c >= 0) and 1 / (1 - c) (c < 0)
-                    const double r = std::max (coarse, -1.0);
-                    coarse = r >= 1.0 ? r - 1.0 : 1.0 - std::pow (2.0, 1.0 - r);
+                    // imported Ratio coarse is r - 1, so that a modulation adds to the ratio as it does in the source knob domain (m-511)
+                    coarse = std::max (coarse, -1.0) - 1.0;
                 }
                 const double st = store (key ("pitch_coarse"), coarse, &cl);
                 entry (ItemKind::approximated, cl ? Reason::clamped : Reason::enumRemapped, area, on + "/plainParams/kParamPitchRatio", valueText (pr), key ("pitch_coarse"), fmt (st), "pitch_ratio_in_coarse_slot");
