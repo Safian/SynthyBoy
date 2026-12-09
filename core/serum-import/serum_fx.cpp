@@ -552,7 +552,7 @@ void Importer::fxEntry (int rack, int index, int node, const std::string& path)
                 derived ("kParamDelay", "reverb.high_shelf_gain", hsDb, "vintage_delay_damping");
             }
             const double del = position ("kParamDelay", 30.0);
-            const double vs = position ("kParamVintageScale", 0.0);
+            const double vs = position ("kParamVintageScale", 50.0);
             const double size = position ("kParamSize", 35.0);
             const double vsb = position ("kParamVintageScaleB", 50.0);
             const double mode = position ("kParamMode", 0.0);

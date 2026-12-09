@@ -799,6 +799,17 @@ TEST (serum_fx_reverb_predelay_tempo_sync_picks_the_measured_note_value_at_120_b
     CHECK_NEAR (slotPlain (off, 0, "reverb.predelay"), 45.0, 0.05);
 }
 
+TEST (serum_fx_vintage_reverb_without_a_stored_vintage_scale_decays_like_scale_50)
+{
+    // a file stores no default: the Vintage Scale of a unit that omits it is 50 (the stage capture of a factory bass with Size 45.1 and Delay 22.8 decays by 33 dB per second, 1.77 s of
+    // the decay law at scale 50; the scale 0 assumed before gave 0.05 s)
+    const auto missing = run (wrapFxRack ({ fxModule ("FXReverb", 6.0, { { "kParamEnable", num (1.0) }, { "kParamType", text ("kVintage") }, { "kParamSize", num (45.10485231876373) }, { "kParamDelay", num (22.80530475929354) } }) }));
+    const auto stored = run (wrapFxRack ({ fxModule ("FXReverb", 6.0, { { "kParamEnable", num (1.0) }, { "kParamType", text ("kVintage") }, { "kParamSize", num (45.10485231876373) }, { "kParamDelay", num (22.80530475929354) }, { "kParamVintageScale", num (50.0) } }) }));
+    CHECK_EQ (missing.status, ImportStatus::ok);
+    CHECK_NEAR (slotPlain (missing, 0, "reverb.decay"), slotPlain (stored, 0, "reverb.decay"), 1e-3);
+    CHECK_NEAR (slotPlain (missing, 0, "reverb.decay"), 1759.0, 10.0);
+}
+
 TEST (serum_fx_phaser_pole_count_and_depth2_ride_on_the_blend_and_depth2_keys)
 {
     const auto r = run (wrapFxRack ({ fxModule ("FXPhaser", 8.0, { { "kParamEnable", num (1.0) }, { "kParamNumPoles", num (8.0) }, { "kParamDepth2", num (0.25) } }) }));
