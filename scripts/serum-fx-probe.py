@@ -652,6 +652,9 @@ def cmd_dump_fx(args):
             for k, v in sl.items():
                 if k.startswith("FX") and isinstance(v, dict):
                     pp = v.get("plainParams", {})
+                    if args.raw and k == "FXHyperD":
+                        print(f"{rack_name}[{i}] {k}: {json.dumps(v, sort_keys=True)}")
+                        continue
                     if pp.get("kParamEnable", 1.0) > 0.5 or args.all:
                         print(f"{rack_name}[{i}] {k}: {json.dumps(pp, sort_keys=True)}")
 
@@ -1468,6 +1471,7 @@ def main():
     p_dfx = sub.add_parser("dump-fx", help="Print enabled FX plainParams of a .SerumPreset")
     p_dfx.add_argument("preset", type=Path)
     p_dfx.add_argument("--all", action="store_true")
+    p_dfx.add_argument("--raw", action="store_true", help="print the whole FXHyperD block (every field, not only plainParams)")
     p_dfx.set_defaults(func=cmd_dump_fx)
 
     p_rs = sub.add_parser("reverb-stats", help="Print total RMS, S/M, windowed decay and T60 for WAVs")

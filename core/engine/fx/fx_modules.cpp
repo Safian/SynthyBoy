@@ -990,6 +990,11 @@ public:
         rate = K ("hyperdim.rate"); unison = K ("hyperdim.unison"); detune = K ("hyperdim.detune"); mix = K ("hyperdim.mix");
         dimSize = K ("hyperdim.dim_size"); dimMix = K ("hyperdim.dim_mix"); retrig = K ("hyperdim.retrig"); classicMode = K ("hyperdim.classic_mode");
         classicRate = K ("hyperdim.classic_rate");
+        for (int v = 0; v < 7; ++v)
+        {
+            phaseL[v] = K (("hyperdim.lfo_l" + std::to_string (v)).c_str());
+            phaseR[v] = K (("hyperdim.lfo_r" + std::to_string (v)).c_str());
+        }
     }
     int moduleIndex() const noexcept override { return 9; }
     void prepare (double sr) override
@@ -1022,6 +1027,16 @@ public:
             }
         }
         useClassic = classicMode >= 0 && choice (b, classicMode) != 0;
+        if (useClassic)
+        {
+            float sl[7], sr[7];
+            for (int v = 0; v < 7; ++v)
+            {
+                sl[v] = phaseL[v] >= 0 ? b[phaseL[v]] : -1.0f;
+                sr[v] = phaseR[v] >= 0 ? b[phaseR[v]] : -1.0f;
+            }
+            classic.setStartPhases (sl, sr);
+        }
         fx::HyperDimension::Params p;
         p.enabled = true;
         p.hyperRate = V (b, d, rate);
@@ -1076,6 +1091,7 @@ private:
     fx::HyperDimension fx;
     ClassicHyper classic;
     int rate, unison, detune, mix, dimSize, dimMix, retrig, classicMode, classicRate;
+    int phaseL[7] = {}, phaseR[7] = {};
     uint32_t lastNoteOns = 0;
     bool notesSeen = false;
     bool useClassic = false;

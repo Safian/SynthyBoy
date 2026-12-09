@@ -269,6 +269,33 @@ TEST (serum_fx_hall_and_plate_reverb_cuts_decay_and_unused_fields)
     CHECK_NEAR (slotPlain (rPlate, 0, "reverb.high_shelf_gain"), 0.0, 1e-4);
 }
 
+// The stored `lfo` field of the HyperD block (two rows of eight start phases, left and right) is imported as the per-voice start phases (m-443).
+TEST (serum_fx_hyper_dimension_stored_voice_start_phases)
+{
+    const auto row = [] (const std::vector<double>& v)
+    {
+        std::vector<Bytes> items;
+        for (double x : v) items.push_back (num (x));
+        return arr (items);
+    };
+    const auto bytes = wrapFxRack ({
+        map ({
+            { "type", num (10.0) },
+            { "FXHyperD", map ({
+                { "plainParams", map ({ { "kParamEnable", num (1.0) }, { "kParamUnison", num (5.0) }, { "kParamWet", num (29.59) } }) },
+                { "lfo", arr ({ row ({ 0.14908740, 0.49667332, 0.64233077, 0.94659746, 0.29162180, 0.76842332, 0.88499302, 0.88822335 }),
+                                row ({ 0.06028127, 0.57362461, 0.06575245, 0.81120473, 0.95869899, 0.04997137, 0.81828833, 0.96951562 }) }) }
+            }) }
+        })
+    });
+    const auto r = run (bytes);
+    CHECK_EQ (r.status, ImportStatus::ok);
+    CHECK_NEAR (slotPlain (r, 0, "hyperdim.lfo_l0"), 0.14908740, 1e-5);
+    CHECK_NEAR (slotPlain (r, 0, "hyperdim.lfo_l6"), 0.88499302, 1e-5);
+    CHECK_NEAR (slotPlain (r, 0, "hyperdim.lfo_r0"), 0.06028127, 1e-5);
+    CHECK_NEAR (slotPlain (r, 0, "hyperdim.lfo_r6"), 0.81828833, 1e-5);
+}
+
 TEST (serum_fx_hyper_dimension_classic_mode_and_level_law)
 {
     const auto bytes = wrapFxRack ({

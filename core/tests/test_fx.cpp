@@ -3718,6 +3718,34 @@ TEST (fx_classic_hyper_voice_follows_the_measured_delay_triangle)
     CHECK (t2L > t1L + 2.0 && t2L < t1L + 2.6);
 }
 
+// The start phase of every voice triangle is stored in the source preset (field `lfo`, m-443): the voice delay starts at tri(stored + 0.5) times the detune extent.
+// Keys preset, Detune 100 %, Rate 0: voice 0 starts at 14.196 ms (L) and 17.789 ms (R) in the source. The unison 1 voice is voice 0.
+TEST (fx_classic_hyper_start_phases_follow_the_stored_lfo_field)
+{
+    auto tapMs = [] (int channel, size_t voice) {
+        synth::ClassicHyper ch;
+        ch.prepare (kSr);
+        float left[7], right[7];
+        for (int v = 0; v < 7; ++v) left[v] = right[v] = -1.0f;
+        left[0] = 0.14908740f;  right[0] = 0.06028127f;
+        ch.setStartPhases (left, right);
+        ch.set (1.0f, static_cast<int> (voice) + 1, 1.0f, 0.0f, 0.0f, 0.0f);
+        const int n = static_cast<int> (0.060 * kSr);
+        std::vector<float> l (n, 0.0f), r (n, 0.0f);
+        (channel == 0 ? l : r)[0] = 1.0f;
+        for (int pos = 0; pos < n; pos += 128)
+            ch.process (l.data() + pos, r.data() + pos, std::min (128, n - pos), 128);
+        const std::vector<float>& out = channel == 0 ? l : r;
+        // one voice (unison 1): the strongest tap beyond 1 ms
+        int peak = static_cast<int> (0.001 * kSr);
+        for (int i = peak; i < n; ++i)
+            if (std::fabs (out[i]) > std::fabs (out[peak])) peak = i;
+        return 1000.0 * peak / kSr;
+    };
+    CHECK_NEAR (tapMs (0, 0), 14.196, 0.3);
+    CHECK_NEAR (tapMs (1, 0), 17.789, 0.3);
+}
+
 // Per-voice start phases and rate multipliers measured across unison 1..7 on continuous noise (m-392),
 // plus hyperdim.classic_rate allowing rates below 0.05 Hz while keeping native HyperDimension bit-identical.
 TEST (fx_classic_hyper_unison_phases_and_classic_rate)
