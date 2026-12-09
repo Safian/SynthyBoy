@@ -8,6 +8,7 @@ Usage: scripts/serum-warp-model-fit.py WAV --f0 HZ --model sinmap|spow|tanmap [-
     sinmap   theta = p - P sin(2 pi p) / (2 pi)            (slow at the cycle ends, fast in the middle; P above 1 folds back)
     spow     theta = 0.5 (2 p)^P below the middle, 1 - 0.5 (2 (1 - p))^P above  (P 1 = identity)
     tanmap   theta = 0.5 + atan (P tan (pi (p - 0.5))) / pi  (slow at the ends, fast in the middle for P above 1)
+    sync     theta = frac (P p)  (hard sync with the ratio P, scanned with --pmin 1)
   The harmonic amplitudes (dB re the fundamental) of the capture (scripts/serum-harmonics.py fit) and of the model are compared over harmonics 2 .. N; prints the best P,
   its rms difference in dB, and the model's first harmonics next to the capture's. Exit 0.
 """
@@ -26,7 +27,7 @@ def capture_harmonics(path, f0, start, length, n):
     seg = x[int(start * sr):int((start + length) * sr)]
     t = np.arange(len(seg)) / sr
     best, bf = -1.0, f0
-    for f in np.linspace(f0 * 0.97, f0 * 1.03, 601):
+    for f in np.linspace(f0 * 0.94, f0 * 1.06, 1201):
         v = abs(np.sum(seg * np.exp(-2j * np.pi * f * t)))
         if v > best:
             best, bf = v, f
@@ -41,6 +42,8 @@ def theta(model, p, P):
         return np.where(p < 0.5, 0.5 * (2 * p) ** P, 1 - 0.5 * (2 * (1 - p)) ** P)
     if model == "tanmap":
         return 0.5 + np.arctan(P * np.tan(np.pi * (np.clip(p, 1e-9, 1 - 1e-9) - 0.5))) / np.pi
+    if model == "sync":
+        return np.mod(P * p, 1.0)
     raise SystemExit(f"unknown model {model}")
 
 
@@ -55,7 +58,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("wav", type=Path)
     ap.add_argument("--f0", type=float, required=True)
-    ap.add_argument("--model", required=True, choices=["sinmap", "spow", "tanmap"])
+    ap.add_argument("--model", required=True, choices=["sinmap", "spow", "tanmap", "sync"])
     ap.add_argument("--harmonics", type=int, default=24)
     ap.add_argument("--start", type=float, default=0.3)
     ap.add_argument("--length", type=float, default=0.3)

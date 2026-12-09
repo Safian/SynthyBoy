@@ -1944,8 +1944,8 @@ private:
                 std::copy (hist, hist + nt - 1, buf);
                 // Sync and Sync Var alone (no second warp, no filter stage, no cross signal): the phase map is two operations, so the sample is read in place instead of through
                 // the general sampleAt () (which calls warpPhase (), the table read and warpSample () as functions, each with a switch); the same arithmetic as that path
-                const bool syncOnly = (tick.warp[0] == kWarpSync || tick.warp[0] == kWarpSyncVar) && tick.warp[1] == 0;
-                const float syncMul = 1.0f + a0 * 11.0f, syncAdd = tick.warp[0] == kWarpSyncVar ? tick.warpPhase[0] : 0.0f;
+                const bool syncOnly = (tick.warp[0] == kWarpSync || tick.warp[0] == kWarpSyncVar || tick.warp[0] == kWarpSyncClassic) && tick.warp[1] == 0;
+                const float syncMul = tick.warp[0] == kWarpSyncClassic ? 1.0f + importedSyncRatioMinus1 (a0) : 1.0f + a0 * 11.0f, syncAdd = tick.warp[0] == kWarpSyncVar ? tick.warpPhase[0] : 0.0f;
                 const bool syncVar = tick.warp[0] == kWarpSyncVar;
                 auto readWarpSample = [&] (int idx, float fr, float wBk) noexcept -> float
                 {
