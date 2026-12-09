@@ -327,7 +327,7 @@ struct DiodeLadder
 /** Standard biquad filter section (Audio EQ Cookbook) with bit-exact coefficient memoization. */
 struct Biquad
 {
-    enum class CoefKind : uint8_t { none = 0, lowShelf, peaking, highShelf, highpass, lowpass, bandpass };
+    enum class CoefKind : uint8_t { none = 0, lowShelf, peaking, highShelf, highpass, lowpass, bandpass, importedHigh2, importedLow2, importedBand2 };
 
     float b0 = 1.0f, b1 = 0.0f, b2 = 0.0f;
     float a1 = 0.0f, a2 = 0.0f;
@@ -428,6 +428,47 @@ struct Biquad
         b2 = b0;
         a1 = -2.0f * cosw0 / a0;
         a2 = (1.0f - alpha) / a0;
+    }
+
+    /** The band section of the second order imported equaliser types (measured, see docs/dsp-knowledge/voice-control.md): the poles of the analog resonator at (fc, Q) sampled by
+        pole matching (z = exp (s T)) and the numerator of the type with the gain matched at low frequency: high-pass dc / (w0 T)^2 (1 - z^-1)^2, band-pass 0.68 dc / (w0 T) (1, -1/2, -1/2),
+        low-pass dc (0.1, 0.8, 0.1). dc is the DC gain of the denominator. fc may reach the Nyquist frequency (the source corner runs up to 22 kHz). Q below one half gives two
+        real poles. */
+    void setImportedSection (CoefKind kind, float fc, float sampleRate, float Q) noexcept
+    {
+        if (coefHit (kind, fc, sampleRate, 0.0f, Q))
+            return;
+        const double w0t = 2.0 * 3.14159265358979323846 * std::max (5.0, std::min (static_cast<double> (fc), 0.5 * static_cast<double> (sampleRate))) / static_cast<double> (sampleRate);
+        const double q = std::max (0.2, static_cast<double> (Q));
+        const double k = 1.0 / (2.0 * q);
+        double den1 = 0.0, den2 = 0.0;
+        if (q >= 0.5)
+        {
+            const double r = std::exp (-w0t * k);
+            const double th = w0t * std::sqrt (std::max (0.0, 1.0 - k * k));
+            den1 = -2.0 * r * std::cos (th);
+            den2 = r * r;
+        }
+        else
+        {
+            const double d = std::sqrt (k * k - 1.0);
+            const double p1 = std::exp (w0t * (-k + d)), p2 = std::exp (w0t * (-k - d));
+            den1 = -(p1 + p2);
+            den2 = p1 * p2;
+        }
+        const double dc = 1.0 + den1 + den2;
+        double n0 = 0.0, n1 = 0.0, n2 = 0.0;
+        switch (kind)
+        {
+            case CoefKind::importedHigh2: n0 = dc / (w0t * w0t); n1 = -2.0 * n0; n2 = n0; break;
+            case CoefKind::importedBand2: n0 = 0.68 * dc / w0t; n1 = -0.5 * n0; n2 = -0.5 * n0; break;
+            default: n0 = 0.1 * dc; n1 = 0.8 * dc; n2 = 0.1 * dc; break;
+        }
+        b0 = static_cast<float> (n0);
+        b1 = static_cast<float> (n1);
+        b2 = static_cast<float> (n2);
+        a1 = static_cast<float> (den1);
+        a2 = static_cast<float> (den2);
     }
 
     /** Cookbook second order band-pass with the constant skirt gain (peak gain Q at the corner). */
