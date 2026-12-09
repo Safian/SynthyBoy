@@ -1655,6 +1655,15 @@ void SynthEngine::removePressed (int playedKey, int channel) noexcept
         }
 }
 
+float SynthEngine::modVelocity() const noexcept
+{
+    int latest = -1;
+    for (int i = 0; i < numPressed; ++i)
+        if (latest < 0 || pressed[i].order > pressed[latest].order)
+            latest = i;
+    return latest >= 0 ? pressed[latest].velocity : lastVelocity;
+}
+
 bool SynthEngine::hasVoice (const Pressed& n) const noexcept
 {
     for (const auto& v : voices)
@@ -2999,7 +3008,7 @@ void SynthEngine::controlTick() noexcept
     gsrc[kSrcModWheel] = mw;
     gsrc[kSrcAftertouch] = at;
     gsrc[kSrcPitchWheel] = 0.5f + 0.5f * (bendRange > 0.0f ? std::clamp (pb / bendRange, -1.0f, 1.0f) : 0.0f);
-    gsrc[kSrcVelocity] = lastVelocity;
+    gsrc[kSrcVelocity] = modVelocity();
     gsrc[kSrcNote] = lastNoteSemis * (1.0f / 127.0f);
     gsrc[kSrcActiveVoices] = static_cast<float> (liveActive) * (1.0f / 32.0f);
     gsrc[kSrcFixed] = 1.0f;
@@ -3053,7 +3062,7 @@ void SynthEngine::controlTick() noexcept
         float psrc[kNumSourceIds] = {};
         for (int m = 0; m < 8; ++m)
             psrc[srcMacro (m)] = globals.macro[m];
-        psrc[kSrcVelocity] = lastVelocity;
+        psrc[kSrcVelocity] = modVelocity();
         psrc[kSrcNote] = lastNoteSemis * (1.0f / 127.0f);
         psrc[kSrcAftertouch] = at;
         psrc[kSrcPitchWheel] = gsrc[kSrcPitchWheel];

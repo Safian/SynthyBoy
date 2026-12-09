@@ -434,6 +434,8 @@ def cmd_make_clean(args):
         if k.startswith("ModSlot") and isinstance(v, dict) and v.get("source"):
             if keep_id is not None and str(v.get("destModuleTypeString", "")).startswith("FX") and v.get("destModuleID") == keep_id:
                 continue
+            if keep_id is not None and v.get("destModuleTypeString") == "Macro":
+                continue   # the routes into the macros stay with --keep-fx-mod: the kept FX route reads a macro (velocity, mod wheel) and the other routes are bypassed
             ensure_pp(v)["kParamBypass"] = 1.0
             ensure_pp(v)["kParamAmount"] = 0.0
     for osc in ("Oscillator1", "Oscillator2", "Oscillator3", "Oscillator4"):
@@ -1436,7 +1438,7 @@ def main():
     p_mc.add_argument("--rack", default="FXRack0")
     p_mc.add_argument("--only-slot", type=int, default=None)
     p_mc.add_argument("--pan", type=float, default=0.0, help="-50 L, 0 center, +50 R")
-    p_mc.add_argument("--keep-fx-mod", action="store_true", help="keep the ModSlots that target the isolated FX slot")
+    p_mc.add_argument("--keep-fx-mod", action="store_true", help="keep the ModSlots that target the isolated FX slot and the routes into the Macros (a Wet route that reads a macro keeps its velocity and mod wheel inputs)")
     p_mc.add_argument("--sustain", action="store_true", help="Full sustain Env0 instead of 40ms burst")
     p_mc.add_argument("--noise", action="store_true", help="use NoiseOsc3 white noise instead of sawtooth Oscillator0")
     p_mc.add_argument("--set", dest="set_fx_param", action="append", default=[], help="kParamName=value")

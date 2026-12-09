@@ -210,6 +210,8 @@ private:
     void startNote (const Pressed& n, bool fromRecall, const Voice* releasing) noexcept;
     void removePressed (int playedKey, int channel) noexcept;
     bool hasVoice (const Pressed& n) const noexcept;
+    /** The velocity the global modulation sources read: that of the most recently pressed key that is still held, the one of the last note once all keys are up (the source plug-in, m-491). */
+    float modVelocity() const noexcept;
     int polyphonyLimit() const noexcept;
     Voice* freeVoice() noexcept;
     Voice* pickVictim (bool includeKilling) noexcept;

@@ -226,6 +226,34 @@ TEST (global_voice_source_follows_the_newest_note)
     CHECK (std::fabs (db (held, plain)) > 1.0); // before the fix the route fell back to zero as soon as the last voice ended
 }
 
+// the velocity source is that of the newest key that is still held: when the newest key is released the one before it is the source again (the source plug-in, m-491: a held note of velocity 30 / 127,
+// a second one pressed on top of it and released again, the Wet of a velocity route returned to the first note's value, 43.4 / 79.3 / 43.3 percent)
+TEST (global_velocity_source_falls_back_to_the_previous_held_note_on_release)
+{
+    auto run = [] (float velA, float velB, bool withB)
+    {
+        auto e = make();
+        sinePatch (*e);
+        set (*e, "env1.release", 100);
+        set (*e, "master.velocity_track", 0);
+        set (*e, "mod01.source", srcChoice ("velocity"));
+        set (*e, "mod01.destination", dstChoice ("master.volume"));
+        set (*e, "mod01.amount", -20);
+        std::vector<synthyboy::Event> ev = { sbtest::noteOn (0, 60, velA) };
+        if (withB)
+        {
+            ev.push_back (sbtest::noteOn (static_cast<int> (0.3 * kSr), 67, velB));
+            ev.push_back (sbtest::noteOff (static_cast<int> (0.5 * kSr), 67));
+        }
+        const auto r = sbtest::render (*e, ev, static_cast<int> (1.3 * kSr), 256);
+        return rms (r.left, 1.0, 1.25);
+    };
+    const double alone = run (1.0f, 0.2f, false), after = run (1.0f, 0.2f, true), low = run (0.2f, 0.2f, false);
+    std::printf ("    held note after the newest one is released: alone %.4f, after %.4f, velocity 0.2 alone %.4f\n", alone, after, low);
+    CHECK (std::fabs (db (after, alone)) < 0.3);
+    CHECK (std::fabs (db (after, low)) > 1.0);
+}
+
 // named existing test: direct_follows_master_volume (line 90)
 // splitter bands delay-align unequal band latencies before merge
 TEST (splitter_bands_compensate_latency_before_merge)
