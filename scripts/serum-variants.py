@@ -14,6 +14,7 @@ Usage: scripts/serum-variants.py CASE OUT_DIR [--cache DIR] [--tier high|low] [-
     set:MODULE.PARAM=JSON           plain parameter of a top-level module (MODULE/SUB.PARAM for a sub block, e.g. Oscillator0/WTOsc0.kParamTablePos)
     key:MODULE.KEY=JSON             key of the module itself, not of its plain parameters (a mod slot: key:ModSlot12.source=[9,0], key:ModSlot12.destModuleParamID=6)
     table:N=REL                     play the table Tables/REL on oscillator N (relativePathToWT and numFrames)
+    embed:N=WAV                     embed the samples of the WAV file (any path) as the table of oscillator N (embeddedWTData, no file lookup)
     unison:N                        kParamUnison = N on every oscillator that has a unison count
   --reference WAV scores every variant against that one reference capture instead (a native-only sweep).
   Every variant preset is rendered by the reference runner; the capture is cached by the SHA-256 of the variant preset in --cache, so
@@ -78,6 +79,15 @@ def apply_ops(data, ops):
             frame, count, _ = table_info(Path(os.environ["SERUM_ROOT"]) / "Tables" / rel)
             wt["relativePathToWT"] = rel
             wt["numFrames"] = count * frame
+        elif kind == "embed":
+            osc, _, wav = arg.partition("=")
+            from scipy.io import wavfile
+            _, samples = wavfile.read(wav)
+            wt = data[f"Oscillator{osc}"][f"WTOsc{osc}"]
+            wt.pop("relativePathToWT", None)
+            wt["embeddedWTData"] = [float(v) for v in samples]
+            wt["numFrames"] = len(samples)
+            wt["numChannels"] = 1
         elif kind == "unison":
             for i in range(5):
                 pp = data.get(f"Oscillator{i}", {}).get("plainParams")
