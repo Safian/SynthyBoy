@@ -527,20 +527,41 @@ TEST (imported_unison_at_the_tier_low_cap_takes_the_gain_of_the_uncapped_law)
         set (*e, "osc1.destination", 0.0f);
         set (*e, "osc1.level", 60.0f);
         set (*e, "osc1.unison.law", 1.0f);
+        set (*e, "osc1.random_phase", 100.0f);
+        set (*e, "osc1.unison.mode", 1.0f);
+        set (*e, "osc1.unison.range", 3.0f);
         set (*e, "osc1.unison.voices", static_cast<float> (voices));
-        set (*e, "osc1.unison.detune", 15.0f);
+        set (*e, "osc1.unison.detune", 10.0f);
         set (*e, "osc1.unison.blend", 75.0f);
         set (*e, "osc1.unison.spread", 100.0f);
         set (*e, "filter1.on", 0.0f);
-        const auto out = renderNote (*e, 48, 1.0f, 0.3, 0.3);
-        return 20.0 * std::log10 (std::max (rmsOf (out.l, 4800, 14400), 1.0e-9));
+        // the mean power of eight notes: the random start phases of one note are a coin toss, the mean over the notes is not
+        double power = 0.0;
+        for (int key = 48; key < 56; ++key)
+        {
+            const auto out = renderNote (*e, key, 1.0f, 0.3, 0.3);
+            const double r = rmsOf (out.l, 4800, 14400);
+            power += r * r;
+        }
+        return 10.0 * std::log10 (std::max (power / 8.0, 1.0e-18));
     };
+    // m-422: the reference at the same oscillator (Super mode, detune knob 0.1585 of range 3, blend 75, spread 100, random phase): level of U voices over the 3 voice level (left channel RMS)
+    // 2 / 4 / 5 / 6 / 7 voices +1.60 / +2.68 / +1.97 / +3.71 / +2.58 dB; the capped native level of an even count (two voices under the cap) follows it as the odd counts do
+    struct RefStep { int voices; double over3; };
+    const RefStep reference[] = { { 4, 2.68 }, { 5, 1.97 }, { 6, 3.71 }, { 7, 2.58 } };
+    const double three = level (3, Tier::high, 0);
+    CHECK_NEAR (level (2, Tier::high, 0) - three, 1.60, 0.6);
     for (const int voices : { 3, 4, 5, 6, 7 })
     {
         const double uncapped = level (voices, Tier::high, 0);
         const double capped = level (voices, Tier::low, 3);
         std::printf ("    %d voices: uncapped %.2f dB, capped at 3 %.2f dB\n", voices, uncapped, capped);
-        CHECK_NEAR (capped, uncapped, 0.6);
+        CHECK_NEAR (capped, uncapped, 0.4);
+    }
+    for (const auto& step : reference)
+    {
+        CHECK_NEAR (level (step.voices, Tier::high, 0) - three, step.over3, 0.6);
+        CHECK_NEAR (level (step.voices, Tier::low, 3) - three, step.over3, 0.6);
     }
     // the gain itself: the power ratio of the law
     CHECK_NEAR (20.0 * std::log10 (synth::classicunison::capGain (7, 3, 0.75f, 1.0f)), 3.12, 0.05);
