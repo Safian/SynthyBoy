@@ -111,6 +111,7 @@ public:
     bool supportsParam (uint32_t id) const noexcept override;
     void process (const Event* events, int numEvents, float* left, float* right, int numFrames) noexcept override;
     void setTransport (const TransportInfo& t) noexcept override;
+    void advanceFreeRunLfos (int frames) noexcept override;
     void setReadoutTargets (const int* idx, int count) noexcept override;
     void readyContent() noexcept override;
     void readyContentFor (const float* plain, size_t count) noexcept override;

@@ -2835,6 +2835,23 @@ void SynthEngine::handleEvent (const Event& e) noexcept
     }
 }
 
+void SynthEngine::advanceFreeRunLfos (int frames) noexcept
+{
+    const ParamIndex& pi = paramIndex();
+    const float seconds = static_cast<float> (frames / sampleRate);
+    const float voiceLfoScale = base[static_cast<size_t> (pi.vctl.scaleLfo)] * 0.01f;
+    const float voiceLfoFactor = base[static_cast<size_t> (pi.vctl.scaleLfoMode)] >= 0.5f ? voiceLfoScale : 1.0f / std::max (voiceLfoScale, 0.01f);
+    for (int l = 0; l < 10; ++l)
+    {
+        const LfoIdx& li = pi.lfo[l];
+        const int sync = static_cast<int> (base[static_cast<size_t> (li.sync)] + 0.5f);
+        const float rate = voiceLfoFactor * lfoRateHz (sync, base[static_cast<size_t> (li.rate)], static_cast<int> (base[static_cast<size_t> (li.division)] + 0.5f), globals.bpm, 440.0f, lastNoteSemis,
+                                                       base[static_cast<size_t> (li.keyTranspose)], base[static_cast<size_t> (li.keyTune)]);
+        lfoPhase[l] += rate * seconds;
+        lfoPhase[l] -= ffloor (lfoPhase[l]);
+    }
+}
+
 void SynthEngine::controlTick() noexcept
 {
     const double dt = kControlPeriod / sampleRate;

@@ -3236,3 +3236,30 @@ TEST (voice_imported_sub_sine_starts_inverted)
     CHECK (firstHalfSum (false) > 0.5);
     CHECK (firstHalfSum (true) < -0.5);
 }
+
+// A host that has rendered before has its free-run LFO clocks ahead: advanceFreeRunLfos moves them like silent blocks do.
+TEST (voice_advance_free_run_lfos_equals_silent_blocks)
+{
+    auto freeRun = [] { auto e = lfoPan (0, 3.0f); set (*e, "lfo1.sync_type", 1); set (*e, "mod01.amount", 100); e->reset(); return e; };
+    auto a = freeRun();
+    auto b = freeRun();
+    (void) sbtest::render (*a, {}, 32, 32);
+    a->advanceFreeRunLfos (12000 - 32);
+    (void) sbtest::render (*b, {}, 12000, 256);
+    const auto ra = run (*a, { sbtest::noteOn (0, 60) }, 0.3);
+    const auto rb = run (*b, { sbtest::noteOn (0, 60) }, 0.3);
+    double diff = 0.0, ref = 0.0;
+    for (size_t i = 0; i < ra.left.size(); ++i)
+    {
+        diff = std::max (diff, static_cast<double> (std::fabs (ra.left[i] - rb.left[i])));
+        ref = std::max (ref, static_cast<double> (std::fabs (rb.left[i])));
+    }
+    CHECK (ref > 0.01);
+    CHECK (diff < 2e-2 * ref);
+    auto c = freeRun();   // not advanced: the pan LFO sits at another phase
+    const auto rc = run (*c, { sbtest::noteOn (0, 60) }, 0.3);
+    double other = 0.0;
+    for (size_t i = 0; i < ra.left.size(); ++i)
+        other = std::max (other, static_cast<double> (std::fabs (ra.left[i] - rc.left[i])));
+    CHECK (other > 5e-2 * ref);
+}

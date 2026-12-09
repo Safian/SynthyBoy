@@ -2593,6 +2593,16 @@ TEST (serum_path_lfo_bent_segments_follow_circular_arc_x)
 }
 
 // The LFO Smooth percent maps to a smoothing time through the knots fitted against the source (m-328); the source ignores the LFO direction.
+// A free LFO without a stored rate runs at 6.25 Hz in the source (m-419).
+TEST (serum_free_lfo_without_a_rate_runs_at_6_25_hz)
+{
+    Preset p;
+    p.set ("LFO0", map ({ { "curveData", curveMap ({ 0, 0.5, 1 }, { 1, 0.2, 1 }, { 0.5, 0.5, 0.5 }) }, { "plainParams", plain ({ { "kParamBeatSync", 0 } }) } }));
+    const SerumImportResult r = run (p.file());
+    CHECK_NEAR (norm (r, "lfo1.rate"), 6.25, 1e-3);
+    CHECK_EQ (norm (r, "lfo1.sync"), 0.0f);
+}
+
 TEST (serum_lfo_smooth_time_follows_the_fitted_knots_and_the_direction_is_ignored)
 {
     const double expected[][2] = { { 30.0, 18.0 }, { 50.0, 35.0 }, { 71.0, 100.0 }, { 80.0, 200.0 } };

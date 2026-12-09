@@ -1533,6 +1533,8 @@ void Importer::lfo (int i)
                 entry (cl ? ItemKind::approximated : ItemKind::imported, cl ? Reason::clamped : Reason::exact, area, base + "kParamRate", valueText (rateNode), prefix + ".rate", fmt (st), ten ? "rate_hz_times_ten" : "");
                 consume (rateNode);
             }
+            else if (! random)
+                setKey ("rate", 6.25 * (ten ? 10.0 : 1.0)); // a free LFO without a stored rate runs at 6.25 Hz in the source (m-419)
             setKey ("sync", 0);
         }
         else
