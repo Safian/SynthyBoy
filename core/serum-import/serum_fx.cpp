@@ -41,6 +41,22 @@ double singleBandThresholdDb (double ceilingDb)
     return std::max (kSingleBandThresholdFloorDb, ceilingDb - kSingleBandThresholdBelowCeilingDb);
 }
 
+// Pre-delay (ms) of the source Reverb and Convolution with the pre-delay tempo sync on, at 120 BPM: the stored knob value (0 .. about 1.55, in seconds when the sync is off) selects one of
+// 27 note values (triplet, straight and dotted steps from 1/256 to 1/1; measured as the onset of a 100 % wet Hall for 140 knob values, the same on Hall, Space and Abyss). The upper edges
+// of the steps are the geometric middles of the brackets of the sweep (the bracket ratios are 1.04 .. 1.2); a value above the last edge is the 2 s step.
+double syncedPreDelayMs (double knob)
+{
+    struct Step { double upTo, ms; };
+    static const Step steps[] = {
+        { 5.0e-8, 5.2083 }, { 1.22e-6, 5.8594 }, { 1.54e-5, 7.8125 }, { 7.34e-5, 10.4167 }, { 2.74e-4, 11.7188 }, { 7.29e-4, 15.625 }, { 1.728e-3, 20.8333 }, { 3.447e-3, 23.4375 },
+        { 6.494e-3, 31.25 }, { 1.1548e-2, 41.6667 }, { 1.8302e-2, 46.875 }, { 2.9007e-2, 62.5 }, { 4.340e-2, 83.3333 }, { 6.494e-2, 93.75 }, { 9.173e-2, 125.0 }, { 0.12957, 166.6667 },
+        { 0.17278, 187.5 }, { 0.24406, 250.0 }, { 0.30726, 333.3333 }, { 0.40972, 375.0 }, { 0.51586, 500.0 }, { 0.64937, 666.6667 }, { 0.81754, 750.0 }, { 1.0292, 1000.0 },
+        { 1.2793, 1333.3333 }, { 1.549, 1500.0 } };
+    for (const Step& s : steps)
+        if (knob < s.upTo) return s.ms;
+    return 2000.0;
+}
+
 // IR GAIN of our convolver (dB) for the stored IpTrim knob: the knob spans -34 .. +6 dB linearly at 1 dB per dB and is the peak of the played impulse (the impulse is peak normalised after its resampling, so the
 // level follows from the knob alone, for every library file: m-387); earlier knots compressed above -8 dB only because the test preset clipped the +-4.0 host output rail (m-344).
 double convolveIrGainDb (double ipTrim)
@@ -434,6 +450,18 @@ void Importer::fxEntry (int rack, int index, int node, const std::string& path)
                 consume (n);
             }
         };
+        // the tempo sync of the pre-delay: the knob value picks a note value (120 BPM), not a time
+        if (const int sn = find ("kParamPreDelayBeatSync"); sn >= 0 && isNumber (sn))
+        {
+            const bool sync = num (sn) >= 0.5;
+            entry (ItemKind::imported, Reason::exact, area, mp + "/plainParams/kParamPreDelayBeatSync", valueText (sn), "reverb.predelay", sync ? "note value" : "time", "");
+            consume (sn);
+            if (sync)
+            {
+                const double knob = position ("kParamPreDelay", 0.0);
+                derived ("kParamPreDelay", "reverb.predelay", syncedPreDelayMs (knob), "reverb_predelay_note_value_at_120_bpm");   // an absent knob is 0: the shortest step
+            }
+        }
         if (typeName == "kPlate")
         {
             consumeZeroEffect ("kParamDelay", "reverb_plate_ignores_delay");

@@ -748,3 +748,23 @@ TEST (serum_fx_level_route_keeps_the_source_depth)
     CHECK_NEAR (r.values.plain[modSlotParams (0).amount], 25.0, 1e-3);
     CHECK_NEAR (r.values.plain[modSlotParams (1).amount], -100.0, 1e-3);
 }
+
+TEST (serum_fx_reverb_predelay_tempo_sync_picks_the_measured_note_value_at_120_bpm)
+{
+    // source onsets of a 100 % wet Hall for the stored knob value with the sync on (sweep of 140 values): value -> note value in ms
+    const struct { double knob, ms; } rows[] = {
+        { 0.0, 5.2083 }, { 1.0e-6, 5.8594 }, { 5.0e-6, 7.8125 }, { 4.0e-5, 10.4167 }, { 1.0e-4, 11.7188 }, { 5.0e-4, 15.625 }, { 0.001, 20.8333 }, { 0.0025, 23.4375 }, { 0.005, 31.25 },
+        { 0.01, 41.6667 }, { 0.0158, 46.875 }, { 0.02, 62.5 }, { 0.04, 83.3333 }, { 0.05, 93.75 }, { 0.0794, 125.0 }, { 0.1, 166.6667 }, { 0.158, 187.5 }, { 0.2, 250.0 }, { 0.2512, 300.0 },
+        { 0.0278, 62.5 }, { 0.5, 500.0 } };
+    for (const auto& row : rows)
+    {
+        const auto bytes = wrapFxRack ({ fxModule ("FXReverb", 6.0, { { "kParamEnable", num (1.0) }, { "kParamType", text ("kHall") }, { "kParamPreDelay", num (row.knob) }, { "kParamPreDelayBeatSync", num (1.0) } }) });
+        const auto r = run (bytes);
+        CHECK_EQ (r.status, ImportStatus::ok);
+        CHECK_NEAR (slotPlain (r, 0, "reverb.predelay"), std::min (row.ms, 300.0), 1e-3);   // our pre-delay ends at 300 ms
+        CHECK (! hasReportItem (r, ItemKind::dropped, "kParamPreDelayBeatSync"));
+    }
+    // the sync off keeps the knob in seconds
+    const auto off = run (wrapFxRack ({ fxModule ("FXReverb", 6.0, { { "kParamEnable", num (1.0) }, { "kParamPreDelay", num (0.045) }, { "kParamPreDelayBeatSync", num (0.0) } }) }));
+    CHECK_NEAR (slotPlain (off, 0, "reverb.predelay"), 45.0, 0.05);
+}
