@@ -825,6 +825,45 @@ TEST (fx_imported_ladder_mg_linear_drive_and_resonance_passband)
     CHECK (nat0 - nat75 > 9.0);
 }
 
+// Imported Mg Low 6 FX filter (fxfilter.classic_mix = 1, model 9 style 0): the passband keeps more level under resonance than the native filter, which loses 7.9 dB at
+// Reso 40 percent (cutoff 2915 Hz, Drive 3.5 dB, 100 Hz sine); the source loses 3.04 dB (+1.10 dB at Reso 0, -1.94 dB at Reso 40, m-508).
+TEST (fx_imported_mg_low6_passband_follows_the_source_under_resonance)
+{
+    using namespace synthyboy::synth;
+    const auto passbandDb = [] (bool classicMix, float resPct)
+    {
+        ParamValues values = ParamValues::defaults();
+        const auto setKey = [&] (const char* name, float value)
+        {
+            const int idx = findParamIndex (hashKey (name));
+            CHECK (idx >= 0);
+            if (idx >= 0) values.plain[idx] = value;
+        };
+        setKey ("fxfilter.classic_mix", classicMix ? 1.0f : 0.0f);
+        setKey ("fxfilter.model", 9.0f);
+        setKey ("fxfilter.style", 0.0f);
+        setKey ("fxfilter.cutoff", 2914.788f);
+        setKey ("fxfilter.drive", 3.5027647f);
+        setKey ("fxfilter.resonance", resPct);
+        auto module = makeFxModule (5);
+        module->prepare (48000.0);
+        FxFrame f;
+        f.sampleRate = 48000.0;
+        f.noSmoothing = true;
+        module->update (f, values.plain, nullptr);
+        constexpr int frames = 8192;
+        std::vector<float> l (frames), r (frames);
+        for (int i = 0; i < frames; ++i)
+            l[i] = r[i] = 0.05f * std::sin (2.0f * 3.14159265f * 100.0f * static_cast<float> (i) / 48000.0f);
+        module->process (l.data(), r.data(), frames, 0, frames);
+        double sum = 0.0;
+        for (int i = 4096; i < frames; ++i) sum += static_cast<double> (l[i]) * l[i];
+        return 10.0 * std::log10 (std::max (sum / 4096.0, 1.0e-20));
+    };
+    CHECK_NEAR (passbandDb (true, 40.0f) - passbandDb (true, 0.0f), -3.04, 0.3);
+    CHECK (passbandDb (false, 0.0f) - passbandDb (false, 40.0f) > 7.0);
+}
+
 // Imported non-tape Distortion (distortion.classic_mix = 1): evaluates (1 - sin^4) dry + sin^2 * trim wet at runtime after mix modulation while leaving native Distortion unchanged.
 TEST (fx_imported_distortion_classic_mix_applies_at_runtime)
 {
