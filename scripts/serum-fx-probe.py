@@ -419,6 +419,10 @@ def ensure_pp(d: dict) -> dict:
 def cmd_make_clean(args):
     raw, header_len, payload, data, fields = decode_serum_cbor(args.template)
     mod = copy.deepcopy(data)
+    for mv in args.move_slot:
+        src, dst = (int(v) for v in mv.split(":"))
+        lst = mod[args.rack]["FX"]
+        lst.insert(dst, lst.pop(src))
     # Keep only Oscillator0 as clean mono saw (or sine), disable Osc1/2/3/4, VoiceFilter0/1, all ModSlots, all FX
     keep_id = int(args.rack[-1]) * 100 + args.only_slot if (args.keep_fx_mod and args.only_slot is not None) else None
     for k, v in mod.items():
@@ -1405,6 +1409,7 @@ def main():
     p_mc.add_argument("--sustain", action="store_true", help="Full sustain Env0 instead of 40ms burst")
     p_mc.add_argument("--noise", action="store_true", help="use NoiseOsc3 white noise instead of sawtooth Oscillator0")
     p_mc.add_argument("--set", dest="set_fx_param", action="append", default=[], help="kParamName=value")
+    p_mc.add_argument("--move-slot", action="append", default=[], help="FROM:TO, move the slot FROM of --rack to position TO (the list keeps its length; --only-slot counts after the move)")
     p_mc.add_argument("--keep-routing", action="store_true", help="keep the template routing slot of oscillator 1 (destination and bus sends)")
     p_mc.add_argument("--in-place", action="store_true", help="keep the isolated slot in its own rack (default: move a rack 1 / 2 slot to rack 0)")
     p_mc.add_argument("--route", dest="set_route", action="append", default=[], help="oscillator 1 routing slot parameter, kParamName=value (e.g. kParamFXBus1Level=50)")
