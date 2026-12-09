@@ -89,6 +89,19 @@ The factory phrase covers velocity changes, simultaneous notes, legato, gaps and
 
 The held-out factory ensemble, fixed-phase control and release-tail diagnosis are recorded in [m-269](../../docs/measurements/README.md#m-269).
 
+### Factory survey
+
+[serum-factory-survey.json](serum-factory-survey.json) is a measurement-only draw of 40 factory presets that no case of the frozen manifest names (cohort `survey`). `scripts/serum-manifest-survey.py` writes it without a random seed: every m/n-th preset in the alphabetical order of each category, the count per category proportional to its size and at least one per category (`--check` verifies the file against the draw). It answers two questions over the whole factory set: how the errors of the unmodified import are distributed, and which source features the importer does not map. Nothing is tuned on it; a survey case that is diagnosed becomes a calibration case and the survey is drawn again.
+
+```sh
+scripts/serum-cohort-run.sh survey "$OUT" --tier high --manifest tools/preset-render/serum-factory-survey.json
+python3 scripts/serum-fxoff-cases.py "$OUT/fxoff" --ids ID,ID,... --manifest tools/preset-render/serum-factory-survey.json
+python3 scripts/serum-feature-census.py --serum-root "$SERUM_ROOT" --importer build-dev/tools/serum-import/synthyboy_serum_import --out "$OUT/census.json"
+python3 scripts/serum-survey-report.py "$OUT/survey" --fxoff "$OUT/fxoff" --census "$OUT/census.json" --report REPORT.md
+```
+
+The report holds the score table (FX on, three takes, and the FX-off take 1 spectrum so that a rack-only failure is visible), the share of cases within the gate, within 2 dB and within 4 dB, the census of every feature value over all source presets with the values the importer reports as unmapped (`--report-unmapped`), and the rank correlation between the number of unmapped values and the spectrum error.
+
 
 ### Comparing individual rack stages
 
