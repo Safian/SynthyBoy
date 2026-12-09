@@ -2162,3 +2162,31 @@ TEST (imported_portamento_time_modulation_sums_in_the_fifth_root_knob_domain)
     for (size_t i = 5200; i < 40000; i += 13)
         CHECK_NEAR (instant.l[i], jump.l[i], 2.0e-3f);
 }
+
+TEST (imported_octave_modulation_moves_whole_octaves_cut_towards_zero)
+{
+    // m-450: against the reference a slot on the Octave knob moves ten octaves at 100 percent and the sum is cut towards zero (10 percent = 1, 25 percent = 2.5 -> 2, 38 percent -> 3, -12 percent -> -1)
+    auto render = [&] (const char* dest, float amount, float transpose)
+    {
+        auto e = make();
+        set (*e, "osc1.destination", 0.0f);
+        set (*e, "matrix.classic_transfer", 1.0f);
+        if (dest != nullptr)
+        {
+            set (*e, "mod01.source", srcChoice ("fixed"));
+            set (*e, "mod01.destination", dstChoice (dest));
+            set (*e, "mod01.amount", amount);
+        }
+        set (*e, "osc1.transpose", transpose);
+        return renderNote (*e, 48, 1.0f, 0.12, 0.12);
+    };
+    const struct { float amount, octaves; } rows[] = { { 10.0f, 1.0f }, { 25.0f, 2.0f }, { 38.0f, 3.0f }, { -12.0f, -1.0f }, { 5.0f, 0.0f } };
+    for (const auto& row : rows)
+    {
+        const auto modulated = render ("osc1.octave_mod", row.amount, 0.0f);
+        const auto moved = render (nullptr, 0.0f, 12.0f * row.octaves);
+        CHECK (rmsOf (moved.l, 1440, 4800) > 0.001);
+        for (size_t i = 1440; i < 4800; i += 7)
+            CHECK_NEAR (modulated.l[i], moved.l[i], 1.0e-4f);
+    }
+}

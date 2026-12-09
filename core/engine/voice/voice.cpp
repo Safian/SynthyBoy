@@ -23,6 +23,9 @@ namespace synth
 namespace
 {
 
+/** Whole octaves of an octave modulation: the value cut towards zero (a depth of 10 % over a span of 10 octaves is exactly 1; the float sum of 0.99999994 counts as 1). */
+inline float octaveSteps (float v) noexcept { return std::trunc (v + (v >= 0.0f ? 1.0e-3f : -1.0e-3f)); }
+
 /** The unison voices of a wavetable oscillator under the cap of the tier. An imported (classic law) oscillator with an even count keeps an even count under an odd cap: the
     pairs carry the stereo width, and the centre voice of the odd layout has none of it (low tier, even count over cap 3: side / mid -14.2 dB with three voices, -0.8 dB with two
     against -1.4 dB uncapped). */
@@ -99,7 +102,7 @@ const uint16_t* oscFieldMasks() noexcept
             for (int idx : { oi.destination, oi.filterBlend, oi.bus1Send, oi.bus2Send, oi.env1 })
                 add (idx, kOfRoute);
             add (oi.wavetable, kOfWt);
-            for (int idx : { oi.pitchTrack, oi.bendTrack, oi.fixedPitch, oi.pitchCoarse, oi.transposeSnap, oi.transpose, oi.tune, lk.idx[lk_pitchMode], lk.idx[lk_ratioSrc] })
+            for (int idx : { oi.pitchTrack, oi.bendTrack, oi.fixedPitch, oi.pitchCoarse, oi.octaveMod, oi.transposeSnap, oi.transpose, oi.tune, lk.idx[lk_pitchMode], lk.idx[lk_ratioSrc] })
                 add (idx, kOfPitch);
             for (int idx : { oi.frame, oi.frameSpread })
                 add (idx, kOfFrame);
@@ -868,7 +871,7 @@ void Voice::fillOscPart (int o, OscPart& op, uint32_t fields) noexcept
         op.coarseSemis = coarseSemis;
         op.ratioSrc = op.pmode == 2 ? static_cast<int> (P (lk.idx[lk_ratioSrc]) + 0.5f) - 1 : -1;
         op.transposeSnap = static_cast<int> (P (oi.transposeSnap) + 0.5f);
-        op.transpose = P (oi.transpose);
+        op.transpose = P (oi.transpose) + 12.0f * octaveSteps (P (oi.octaveMod)); // the imported Octave knob modulation moves whole octaves, cut towards zero (m-450)
         op.tune001 = P (oi.tune) * 0.01f;
     }
     if ((fields & kOfFrame) != 0)
