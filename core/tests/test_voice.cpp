@@ -3263,3 +3263,33 @@ TEST (voice_advance_free_run_lfos_equals_silent_blocks)
         other = std::max (other, static_cast<double> (std::fabs (ra.left[i] - rc.left[i])));
     CHECK (other > 5e-2 * ref);
 }
+
+// m-453: the free-run LFO of a voice of the imported mode starts at the clock of the END of the block of its note on, whatever the frame of the note in the block: two notes of one block at different
+// frames see the same LFO phase at their first sample. The native mode keeps the clock of the note.
+TEST (voice_imported_free_run_lfo_starts_at_the_clock_of_the_end_of_the_block)
+{
+    const auto notesAt = [] (bool classic, int frame)
+    {
+        auto e = lfoPan (0, 3.0f);
+        set (*e, "lfo1.sync_type", 1);
+        set (*e, "mod01.amount", 100);
+        set (*e, "matrix.classic_transfer", classic ? 1.0f : 0.0f);
+        e->reset();
+        const auto r = sbtest::render (*e, { sbtest::noteOn (frame, 60) }, 512 + 4096, 512);
+        return std::vector<float> (r.left.begin() + frame, r.left.begin() + frame + 2400);
+    };
+    const auto a = notesAt (true, 64), b = notesAt (true, 256);
+    double diff = 0.0, ref = 0.0;
+    for (size_t i = 0; i < a.size(); ++i)
+    {
+        diff = std::max (diff, static_cast<double> (std::fabs (a[i] - b[i])));
+        ref = std::max (ref, static_cast<double> (std::fabs (a[i])));
+    }
+    CHECK (ref > 0.01);
+    CHECK (diff < 2e-2 * ref);
+    const auto c = notesAt (false, 64), d = notesAt (false, 256);
+    double other = 0.0;
+    for (size_t i = 0; i < c.size(); ++i)
+        other = std::max (other, static_cast<double> (std::fabs (c[i] - d[i])));
+    CHECK (other > 5e-2 * ref);
+}

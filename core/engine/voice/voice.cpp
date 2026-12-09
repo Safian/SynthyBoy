@@ -637,8 +637,15 @@ float Voice::lfoValue (int l, const TickGlobals& g, float& valueRight, int steps
             lfoCore[l].advance (0, 0.0f, rate, 0.0f, dt, true);
             clock = lfoCore[l].offset;
         }
+        else if (g.lfoPhase != nullptr)
+        {
+            // imported mode: the free LFO of a voice starts ahead of the global clock by the rest of the block of its note on (m-453)
+            if (g.freeLfoAhead > 0.0f && lfoAge[l] == 0.0f)
+                lfoCore[l].offset = g.freeLfoAhead * rate;
+            clock = g.lfoPhase[l] + lfoCore[l].offset;
+        }
         else
-            clock = g.lfoPhase != nullptr ? g.lfoPhase[l] : lfoCore[l].offset;
+            clock = lfoCore[l].offset;
         pos = clock + knob;
         pos -= ffloor (pos);
         pos0 = g.base[pidx->classicMatrixTransfer] >= 0.5f ? knob - ffloor (knob) : pos;
@@ -757,8 +764,15 @@ float Voice::lfoValueReference (int l, const TickGlobals& g, float& valueRight, 
             lfoCore[l].advance (0, 0.0f, rate, 0.0f, dt, true);
             clock = lfoCore[l].offset;
         }
+        else if (g.lfoPhase != nullptr)
+        {
+            // imported mode: the free LFO of a voice starts ahead of the global clock by the rest of the block of its note on (m-453)
+            if (g.freeLfoAhead > 0.0f && lfoAge[l] == 0.0f)
+                lfoCore[l].offset = g.freeLfoAhead * rate;
+            clock = g.lfoPhase[l] + lfoCore[l].offset;
+        }
         else
-            clock = g.lfoPhase != nullptr ? g.lfoPhase[l] : lfoCore[l].offset;
+            clock = lfoCore[l].offset;
         pos = clock + knob;
         pos -= ffloor (pos);
         pos0 = classic ? knob - ffloor (knob) : pos;

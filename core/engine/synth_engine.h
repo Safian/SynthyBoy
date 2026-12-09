@@ -496,6 +496,7 @@ private:
     float macroOverride[8] = {};
     bool macroOverridden[8] = {};
     int lastXyzMode = 0;
+    int blockFramesLeft = 0;   // frames from the start of the chunk being processed to the end of the host block (the rest of the block of a note on)
     bool sustainDown[numChannels] = {};
     float bendSemis[numChannels] = {}, modWheel[numChannels] = {}, aftertouch[numChannels] = {};
     float cc1ModWheel[numChannels] = {};

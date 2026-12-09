@@ -1816,7 +1816,9 @@ void SynthEngine::startNote (const Pressed& n, bool fromRecall, const Voice* rel
     if (heldVoice != nullptr)
         chosen->inheritEnvelopes (*heldVoice);
     updateLowestNote();
+    globals.freeLfoAhead = classicMode ? static_cast<float> (blockFramesLeft / sampleRate) : 0.0f; // the free LFOs of the imported mode read the clock of the end of the block of the note on (m-453)
     chosen->tick (globals, static_cast<int> (std::find_if (voices.begin(), voices.end(), [&] (const auto& p) { return p.get() == chosen; }) - voices.begin()));
+    globals.freeLfoAhead = 0.0f;
     applyPhaseOptions (*chosen, havePrev ? prevPhase : nullptr, prevHeld);
     if (stolen && classicMode)
         for (int o = 0; o < 4; ++o)
@@ -3514,6 +3516,7 @@ void SynthEngine::process (const Event* events, int numEvents, float* left, floa
             }
         }
         int end = std::min (numFrames, pos + (kControlPeriod - controlPos));
+        blockFramesLeft = numFrames - pos;
         auto countSounding = [&] () -> int
         {
             int cnt = 0;

@@ -46,6 +46,7 @@ struct TickGlobals
     const float* channelModWheel = nullptr;  // [16] 0 .. 1
     const float* channelAftertouch = nullptr; // [16] 0 .. 1
     const float* lfoPhase = nullptr;      // [10] free running phases in cycles (global instance)
+    float freeLfoAhead = 0.0f;            // seconds: set while a note on starts a voice of the imported mode, the free LFOs of that voice then run this far ahead of the global clock
     const float* rlfoValue = nullptr;     // [4] global random LFO values -1 .. 1
     int activeVoices = 0;
     bool noSmoothing = false;             // quality.no_smoothing (classic wavetable synth Disable Smoothing): the per period ramps are skipped, values jump at the start of the period
