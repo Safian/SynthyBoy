@@ -898,6 +898,21 @@ void Importer::fxEntry (int rack, int index, int node, const std::string& path)
         }
     }
     // Serum defaults of enumerations the file leaves out
+    if (type == kFxTypeDistortion)
+    {
+        // The source's distortion filter is a second order low pass (12 dB per octave: Freq 0.58 and BW 0.075 give 600 Hz and Q 0.7 on a noise probe at Drive 0, Wet 100) whose corner follows the
+        // 135 note scale 3.6 semitones below the Freq knob's and whose Q rises with BW: the best resonance of ours is 24 / 32 / 36 / 40 percent at BW 0.075 / 0.5 / 1 / 2 (fitted, no mechanism, m-509).
+        if (const int fn = find ("kParamFreq"); fn >= 0 && isNumber (fn))
+            put ("distortion.filter_cutoff", 440.0 * std::pow (2.0, (135.0 * std::clamp (num (fn), 0.0, 1.0) - 69.0 - 3.6) / 12.0), nullptr);
+        if (const int bn = find ("kParamBW"); bn >= 0 && isNumber (bn))
+        {
+            static const double kBw[] = { 0.075, 0.5, 1.0, 2.0 }, kResonance[] = { 24.0, 32.0, 36.0, 40.0 };
+            const double bw = std::clamp (num (bn), kBw[0], kBw[3]);
+            int s = 0;
+            while (s < 2 && bw > kBw[s + 1]) ++s;
+            derived ("kParamBW", "distortion.filter_resonance", kResonance[s] + (kResonance[s + 1] - kResonance[s]) * (bw - kBw[s]) / (kBw[s + 1] - kBw[s]), "distortion_filter_q_from_bw_fitted");
+        }
+    }
     if (type == kFxTypeDistortion && find ("kParamMode") < 0) put ("distortion.type", 6, nullptr);
     if (type == kFxTypeReverb && find ("kParamType") < 0) put ("reverb.type", 1, nullptr);
     if (type == kFxTypeFilter && find ("kParamType") < 0)

@@ -490,6 +490,26 @@ TEST (serum_fx_distortion_uses_runtime_classic_mix_and_wet_trim)
     CHECK_NEAR (slotPlain (r, 0, "distortion.classic_wet_trim"), 0.1, 0.02);
 }
 
+// FXDistortion filter: a second order low pass whose corner is the Freq knob on the 135 note scale 3.6 semitones down and whose resonance follows BW (lead stage: Freq 0.5796, BW 0.075);
+// the lead stage on identical input 0.36 / 0.17 / +0.29 -> 0.02 / 0.00 / +0.02 dB (m-509).
+TEST (serum_fx_distortion_filter_follows_the_measured_corner_and_q)
+{
+    const auto lead = run (wrapFxRack ({
+        fxModule ("FXDistortion", 4.0, {
+            { "kParamEnable", num (1.0) }, { "kParamBW", num (0.075) }, { "kParamDrive", num (46.58374488353729) },
+            { "kParamFreq", num (0.5795969367027283) }, { "kParamPrePost", num (2.0) }, { "kParamWet", num (18.518708646297455) }
+        })
+    }));
+    CHECK_EQ (lead.status, ImportStatus::ok);
+    CHECK_NEAR (slotPlain (lead, 0, "distortion.filter_cutoff"), 609.7, 0.5);
+    CHECK_NEAR (slotPlain (lead, 0, "distortion.filter_resonance"), 24.0, 0.01);
+    const auto wide = run (wrapFxRack ({
+        fxModule ("FXDistortion", 4.0, { { "kParamEnable", num (1.0) }, { "kParamBW", num (1.5) }, { "kParamFreq", num (0.5) } })
+    }));
+    CHECK_NEAR (slotPlain (wide, 0, "distortion.filter_resonance"), 38.0, 0.01);
+    CHECK (! hasReportItem (lead, ItemKind::dropped, "kParamBW"));
+}
+
 TEST (serum_fx_flanger_lfophasor_maps_to_classic_phase)
 {
     const auto withPhasor = wrapFxRack ({
