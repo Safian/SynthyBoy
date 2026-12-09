@@ -205,6 +205,24 @@ void Importer::fxEntry (int rack, int index, int node, const std::string& path)
     const std::string area = "fx.rack" + std::to_string (rack), mp = path + "/" + fxName;
     PlacedFx pf;
     pf.serumName = fxName;
+    // what no rule consumed of the unit: one report entry per member, named by the unit (`FXHyperD.lfo`), never one collective entry
+    const auto restOfUnit = [&] (const char* detail)
+    {
+        // the type code, and the knob display state of the unit (`kUIParamMixOrGain` and its per-unit variants `kUIParamMixOrGainHyper`, `kUIParamMixOrGainDimE`), are no signal values
+        const int ty = get (node, "type");
+        if (ty >= 0 && ! used[static_cast<size_t> (ty)]) { entry (ItemKind::ignored, Reason::exact, area, path + "/type", valueText (ty), "", "", "effect_type_code"); consume (ty); }
+        forMap (node, [&] (const std::string& nm, int v, int)
+        {
+            if (nm.rfind ("kUIParamMixOrGain", 0) == 0 && ! used[static_cast<size_t> (v)])
+            {
+                entry (ItemKind::ignored, Reason::exact, area, path + "/" + nm, valueText (v), "", "", "interface_state");
+                consume (v);
+            }
+        });
+        acctRestNamed (fxMap, ItemKind::dropped, Reason::noEngineEquivalent, area, mp, detail);
+        if (node != 0)
+            forMap (node, [&] (const std::string& nm, int v, int) { if (v != fxMap) acctRestNamed (v, ItemKind::dropped, Reason::noEngineEquivalent, area, mp + "/" + nm, detail); });
+    };
     const int enable = get (get (fxMap, "plainParams"), "kParamEnable");
     const bool on = enable < 0 || num (enable) >= 0.5;
 
@@ -252,7 +270,7 @@ void Importer::fxEntry (int rack, int index, int node, const std::string& path)
             }
         });
         placed[rack].push_back (pf);
-        acctRest (node == 0 ? fxMap : node, ItemKind::dropped, Reason::noEngineEquivalent, area, path, "", "", "splitter_detail_not_modelled");
+        restOfUnit ("splitter_detail_not_modelled");
         return;
     }
     const int type = fxTypeOf (fxName);
@@ -1023,11 +1041,7 @@ void Importer::fxEntry (int rack, int index, int node, const std::string& path)
         }
         acctRest (flex, ItemKind::ignored, Reason::exact, area, path + "/flex", "", "", "effect_curve_slots_empty");
     }
-    const int ty = get (node, "type");
-    if (ty >= 0) { entry (ItemKind::ignored, Reason::exact, area, path + "/type", valueText (ty), "", "", "effect_type_code"); consume (ty); }
-    const int ui = get (node, "kUIParamMixOrGain");
-    if (ui >= 0) { entry (ItemKind::ignored, Reason::exact, area, path + "/kUIParamMixOrGain", valueText (ui), "", "", "interface_state"); consume (ui); }
-    acctRest (node == 0 ? fxMap : node, ItemKind::dropped, Reason::noEngineEquivalent, area, path, "", "", "effect_detail_not_modelled");
+    restOfUnit ("effect_detail_not_modelled");
     (void) index;
 }
 

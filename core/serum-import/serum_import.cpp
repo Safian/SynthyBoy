@@ -184,6 +184,23 @@ void Importer::acctRest (int node, ItemKind kind, Reason reason, const std::stri
     consume (node);
 }
 
+void Importer::acctRestNamed (int node, ItemKind kind, Reason reason, const std::string& area, const std::string& path, const std::string& detail)
+{
+    if (node < 0 || used[static_cast<size_t> (node)]) return;
+    if (isMap (node))
+    {
+        forMap (node, [&] (const std::string& nm, int v, int)
+        {
+            acctRestNamed (v, kind, reason, area, path.empty() ? nm : path + "/" + nm, detail);
+        });
+        consume (node);
+        return;
+    }
+    const int left = unusedLeaves (node);
+    if (left > 0) entry (kind, reason, area, path, valueText (node), "", "", detail, left);
+    consume (node);
+}
+
 void Importer::noteDefault (int node)
 {
     if (node < 0 || used[static_cast<size_t> (node)]) return;

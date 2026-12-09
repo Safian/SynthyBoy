@@ -91,6 +91,8 @@ public:
     int unusedLeaves (int node) const; // leaves below the node that no rule consumed yet
     /** One entry for all the leaves below `node` that are still unconsumed (count = their number), then the whole subtree is consumed. */
     void acctRest (int node, ItemKind kind, Reason reason, const std::string& area, const std::string& path, const std::string& key, const std::string& ours, const std::string& detail);
+    /** Like acctRest, but one entry per unconsumed member (the deepest map key above a leaf or an array), so the report names what stays unmapped. */
+    void acctRestNamed (int node, ItemKind kind, Reason reason, const std::string& area, const std::string& path, const std::string& detail);
     bool isDefaultBlock (int plain) const; // plainParams: "default"
     /** A block the file stores as the text "default": one leaf, ignored (reported once for the file). */
     void noteDefault (int node);

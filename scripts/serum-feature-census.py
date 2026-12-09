@@ -16,6 +16,8 @@ Usage: scripts/serum-feature-census.py --serum-root DIR [--importer BIN] [--work
   --out FILE      the full result as JSON (per family and value: presets, mapped; per preset: its features and unmapped pairs)
   --report FILE   write (replace) the section "Survey 1: feature census" of the markdown report FILE
   --limit N       only the first N presets (a quick check)
+  --rack-list RESULT.json  print the FX rack's ranked unmapped list (unit family, value, presets) of an earlier --out result and the number of presets without an unmapped rack value
+  --rack-out FILE   the same list for this run; --rack-top N the rows (default 60)
   Exit 0 when the census ran, 1 on a usage error or when no preset could be read.
 """
 import argparse
@@ -170,6 +172,34 @@ def norm_pair(family, value):
     return family, value
 
 
+def is_rack(family, value):
+    """An unmapped pair that belongs to the FX rack: a unit's own parameter or detail (`FX*` family) or a modulation destination on an FX unit."""
+    return family.startswith("FX") or (family.startswith("ModSlot.destModule") and value.startswith("FX"))
+
+
+def rack_list(result, top, match=None):
+    """The rack's ranked list (unit, parameter or detail, presets, importer detail) and the number of presets without an unmapped rack value."""
+    per = result["per_preset"]
+    imported = [p for p in per.values() if p.get("unmapped") is not None]
+    zero = sum(not any(is_rack(f, v) for f, v in p["unmapped"]) for p in imported)
+    flat = sorted(((v.get("unmapped_presets", 0), f, val, v.get("detail", "")) for f, vals in result["families"].items() for val, v in vals.items()
+                   if v.get("mapped") is False and (re.search(match, f) if match else is_rack(f, val))), key=lambda t: (-t[0], t[1], t[2]))
+    lines = [f"presets without an unmapped rack value: {zero} of {len(imported)}", "",
+             "| rank | family | value | presets | importer detail |", "|---|---|---|---|---|"]
+    lines += [f"| {i + 1} | `{f}` | `{val}` | {c} | {det} |" for i, (c, f, val, det) in enumerate(flat[:top])]
+    # the same pairs with the unit instance of a modulation destination merged (`FXDistortion#3 kParamDrive` -> `FXDistortion kParamDrive`): presets that have any instance
+    merged = defaultdict(set)
+    for name, p in per.items():
+        for f, v in p.get("unmapped") or []:
+            if is_rack(f, v) if not match else re.search(match, f):
+                merged[(f, re.sub(r"#\d+", "", v))].add(name)
+    details = {(f, re.sub(r"#\d+", "", val)): det for _, f, val, det in flat}
+    order = sorted(merged.items(), key=lambda kv: (-len(kv[1]), kv[0]))
+    lines += ["", "Instances merged:", "", "| rank | family | value | presets | importer detail |", "|---|---|---|---|---|"]
+    lines += [f"| {i + 1} | `{f}` | `{val}` | {len(ps)} | {details.get((f, val), '')} |" for i, ((f, val), ps) in enumerate(order[:top])]
+    return "\n".join(lines) + "\n", zero, len(imported)
+
+
 def table(rows, header):
     return "\n".join([header, "|" + "---|" * (header.count("|") - 1)] + rows)
 
@@ -217,7 +247,11 @@ def write_section(path, section, text):
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--serum-root", type=Path, required=True)
+    ap.add_argument("--rack-list", type=Path, metavar="RESULT.json", help="print the rack's ranked unmapped list of an earlier --out result and exit (no import)")
+    ap.add_argument("--rack-top", type=int, default=60)
+    ap.add_argument("--rack-match", metavar="REGEX", help="list the unmapped pairs whose family matches REGEX instead of the rack's")
+    ap.add_argument("--rack-out", type=Path, help="also write the rack's ranked list of this run to FILE")
+    ap.add_argument("--serum-root", type=Path)
     ap.add_argument("--importer", type=Path)
     ap.add_argument("--work", type=Path, help="directory for the importer's unmapped reports (default: next to --out)")
     ap.add_argument("--out", type=Path)
@@ -225,6 +259,11 @@ def main() -> int:
     ap.add_argument("--jobs", type=int, default=3)
     ap.add_argument("--limit", type=int)
     a = ap.parse_args()
+    if a.rack_list:
+        print(rack_list(json.loads(a.rack_list.read_text()), a.rack_top, a.rack_match)[0], end="")
+        return 0
+    if a.serum_root is None:
+        ap.error("--serum-root is required")
     root = a.serum_root / "Presets"
     files = sorted(root.rglob("*.SerumPreset"), key=lambda p: str(p.relative_to(root)).encode())[: a.limit]
     if not files:
@@ -271,6 +310,8 @@ def main() -> int:
     if a.out:
         a.out.parent.mkdir(parents=True, exist_ok=True)
         a.out.write_text(json.dumps(result, indent=1) + "\n")
+    if a.rack_out and joined:
+        a.rack_out.write_text(rack_list(result, a.rack_top)[0])
     if a.report:
         write_section(a.report, SECTION, render(result, joined))
     print(f"census: {len(files)} presets, {len(families)} families, {sum(len(v) for v in families.values())} values"
