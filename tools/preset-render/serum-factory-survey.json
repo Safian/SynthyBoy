@@ -1,0 +1,382 @@
+{
+  "repeats": 3,
+  "lead_ins": {
+    "duration": 3,
+    "notes": [
+      "",
+      "48:48:0.05:0.1",
+      "48:48:0.05:0.15,55:64:0.12:0.15"
+    ]
+  },
+  "default_thresholds": {
+    "max_dropout_ratio": 0
+  },
+  "fidelity_targets_db": {
+    "spectrum": 1.0,
+    "envelope": 1.0,
+    "level": 1.0,
+    "side_mid": 2.0
+  },
+  "cases": [
+    {
+      "id": "s01-arp-fun-electroacoustic-jam",
+      "cohort": "survey",
+      "phase": "stochastic",
+      "preset": "Arp/ARP - Fun ElectroAcoustic Jam.SerumPreset",
+      "notes": "48:64:0.1:0.5,60:96:0.7:0.65,64:84:0.7:0.65,67:112:1.2:0.45,72:76:1.9:0.3",
+      "duration": 4,
+      "preset_sha256": "3fd4eaf48daff9e034ef52613f40b69df6662e0e84ea06ff15336e253e3f55f0"
+    },
+    {
+      "id": "s02-ba-303-punchier",
+      "cohort": "survey",
+      "phase": "stochastic",
+      "preset": "Bass/Acid/BA - 303 Punchier.SerumPreset",
+      "notes": "48:64:0.1:0.5,60:96:0.7:0.65,64:84:0.7:0.65,67:112:1.2:0.45,72:76:1.9:0.3",
+      "duration": 4,
+      "preset_sha256": "c9b03b6cdd2f8a5b834ccc8f40727e4f514483bc6bc37268668ca42120ca648d"
+    },
+    {
+      "id": "s03-ba-apocalypse-bucket-pl",
+      "cohort": "survey",
+      "phase": "stochastic",
+      "preset": "Bass/Hard/BA - Apocalypse Bucket PL.SerumPreset",
+      "notes": "48:64:0.1:0.5,60:96:0.7:0.65,64:84:0.7:0.65,67:112:1.2:0.45,72:76:1.9:0.3",
+      "duration": 4,
+      "preset_sha256": "92522cdc43692c7e775462d1c4c3ba09232bea944d5d4825a260c0d22d372071"
+    },
+    {
+      "id": "s04-ba-quick-bark",
+      "cohort": "survey",
+      "phase": "stochastic",
+      "preset": "Bass/Hard/BA - Quick Bark.SerumPreset",
+      "notes": "48:64:0.1:0.5,60:96:0.7:0.65,64:84:0.7:0.65,67:112:1.2:0.45,72:76:1.9:0.3",
+      "duration": 4,
+      "preset_sha256": "8511709d5e49d12d431f3f69894f70538e221120b4bc2ed884f22acadcd7ddb3"
+    },
+    {
+      "id": "s05-ba-gnarly-reese",
+      "cohort": "survey",
+      "phase": "stochastic",
+      "preset": "Bass/Reese/BA - Gnarly Reese.SerumPreset",
+      "notes": "48:64:0.1:0.5,60:96:0.7:0.65,64:84:0.7:0.65,67:112:1.2:0.45,72:76:1.9:0.3",
+      "duration": 4,
+      "preset_sha256": "4c4fac1d5dfb8355ebda179410eab0de88e3f4b4f983cf8f5ccdf761a8ef5adb"
+    },
+    {
+      "id": "s06-ba-ladders",
+      "cohort": "survey",
+      "phase": "stochastic",
+      "preset": "Bass/Retro Analog/BA - Ladders.SerumPreset",
+      "notes": "48:64:0.1:0.5,60:96:0.7:0.65,64:84:0.7:0.65,67:112:1.2:0.45,72:76:1.9:0.3",
+      "duration": 4,
+      "preset_sha256": "9d699ce93c3eac704ea441948b5339f2ef132b0c6543113024f03184bd28419a"
+    },
+    {
+      "id": "s07-ba-goa-pepper",
+      "cohort": "survey",
+      "phase": "stochastic",
+      "preset": "Bass/Synth/BA - Goa Pepper.SerumPreset",
+      "notes": "48:64:0.1:0.5,60:96:0.7:0.65,64:84:0.7:0.65,67:112:1.2:0.45,72:76:1.9:0.3",
+      "duration": 4,
+      "preset_sha256": "cd79cb953d24d9b2836b4ab227d99508ebbb73c1ec90b67d953ae68d1b269aac"
+    },
+    {
+      "id": "s08-bl-ambient-ice-cave-bell-pad",
+      "cohort": "survey",
+      "phase": "stochastic",
+      "preset": "Bell/BL - Ambient Ice Cave Bell Pad.SerumPreset",
+      "notes": "48:64:0.1:0.5,60:96:0.7:0.65,64:84:0.7:0.65,67:112:1.2:0.45,72:76:1.9:0.3",
+      "duration": 4,
+      "preset_sha256": "32e270d22c4a1eb6d3bb06b8bed3bc36730fc1dfe0b0b9beee12f5d2198f60e9"
+    },
+    {
+      "id": "s09-br-little-brassy-breakdown",
+      "cohort": "survey",
+      "phase": "stochastic",
+      "preset": "Brass/BR - Little Brassy Breakdown.SerumPreset",
+      "notes": "48:64:0.1:0.5,60:96:0.7:0.65,64:84:0.7:0.65,67:112:1.2:0.45,72:76:1.9:0.3",
+      "duration": 4,
+      "preset_sha256": "548a7a0af0661c64fd9800acb6c8e1598de4f16e3921e804ca61162055ed24be"
+    },
+    {
+      "id": "s10-ch-happy-raver",
+      "cohort": "survey",
+      "phase": "stochastic",
+      "preset": "Chord/CH - Happy Raver.SerumPreset",
+      "notes": "48:64:0.1:0.5,60:96:0.7:0.65,64:84:0.7:0.65,67:112:1.2:0.45,72:76:1.9:0.3",
+      "duration": 4,
+      "preset_sha256": "d507e648757ce67ed4ba0aeb6be7ddb3e787651a1ef0e6ab501db7ba12bec218"
+    },
+    {
+      "id": "s11-dr-kick-synth-1",
+      "cohort": "survey",
+      "phase": "stochastic",
+      "preset": "Drum/DR - Kick Synth 1.SerumPreset",
+      "notes": "48:64:0.1:0.5,60:96:0.7:0.65,64:84:0.7:0.65,67:112:1.2:0.45,72:76:1.9:0.3",
+      "duration": 4,
+      "preset_sha256": "3172b3b246ae0741b9d01175bbcc9eb69eb40bebee908627f0ee88eb8ab4e5be"
+    },
+    {
+      "id": "s12-kit-machine-basic-kit",
+      "cohort": "survey",
+      "phase": "stochastic",
+      "preset": "Drumkit/KIT - Machine Basic Kit.SerumPreset",
+      "notes": "48:64:0.1:0.5,60:96:0.7:0.65,64:84:0.7:0.65,67:112:1.2:0.45,72:76:1.9:0.3",
+      "duration": 4,
+      "preset_sha256": "c536c2ba97427ee02c4afae8cd67866d630ce621b531c6fc794b0917bd2ad278"
+    },
+    {
+      "id": "s13-ep-inst-pianet",
+      "cohort": "survey",
+      "phase": "stochastic",
+      "preset": "E Piano/EP - INST Pianet.SerumPreset",
+      "notes": "48:64:0.1:0.5,60:96:0.7:0.65,64:84:0.7:0.65,67:112:1.2:0.45,72:76:1.9:0.3",
+      "duration": 4,
+      "preset_sha256": "251b91b0c93ad8ff54750455e0db49076b772194b613ff48b2a2faa74ed04173"
+    },
+    {
+      "id": "s14-gtr-mariachi-guitar",
+      "cohort": "survey",
+      "phase": "stochastic",
+      "preset": "Guitar/Acoustic/GTR - Mariachi Guitar.SerumPreset",
+      "notes": "48:64:0.1:0.5,60:96:0.7:0.65,64:84:0.7:0.65,67:112:1.2:0.45,72:76:1.9:0.3",
+      "duration": 4,
+      "preset_sha256": "d6991cac5fa2decdecbbcfdea20d37e264e36d7b5288416042bff6be602b4196"
+    },
+    {
+      "id": "s15-hit-nova-surge",
+      "cohort": "survey",
+      "phase": "stochastic",
+      "preset": "Hit/HIT - Nova Surge.SerumPreset",
+      "notes": "48:64:0.1:0.5,60:96:0.7:0.65,64:84:0.7:0.65,67:112:1.2:0.45,72:76:1.9:0.3",
+      "duration": 4,
+      "preset_sha256": "abc4eea956115893210fe732ea2c4d8f5fe75381d34432db0cec76be03a25a9f"
+    },
+    {
+      "id": "s16-hv-whomever",
+      "cohort": "survey",
+      "phase": "stochastic",
+      "preset": "Hoover/HV - Whomever.SerumPreset",
+      "notes": "48:64:0.1:0.5,60:96:0.7:0.65,64:84:0.7:0.65,67:112:1.2:0.45,72:76:1.9:0.3",
+      "duration": 4,
+      "preset_sha256": "103f4b14c58ae774fbcd8f9e0cbbbb7b092fe3669e86d51f58d825292d2cea1c"
+    },
+    {
+      "id": "s17-inst-doors-to-the-secret-garden",
+      "cohort": "survey",
+      "phase": "stochastic",
+      "preset": "Instrument/INST - Doors To the Secret Garden.SerumPreset",
+      "notes": "48:64:0.1:0.5,60:96:0.7:0.65,64:84:0.7:0.65,67:112:1.2:0.45,72:76:1.9:0.3",
+      "duration": 4,
+      "preset_sha256": "6dcead1d9c5676468d04c196cfe10013f483bbd2f4764759f885e6194088dfb2"
+    },
+    {
+      "id": "s18-ky-nostalgic-waves",
+      "cohort": "survey",
+      "phase": "stochastic",
+      "preset": "Keyboard/KY - Nostalgic Waves.SerumPreset",
+      "notes": "48:64:0.1:0.5,60:96:0.7:0.65,64:84:0.7:0.65,67:112:1.2:0.45,72:76:1.9:0.3",
+      "duration": 4,
+      "preset_sha256": "2110de3438b4ec7ad45280fc721ed9e665b2e00086889f3232baa52d1242a4b8"
+    },
+    {
+      "id": "s19-ld-deep-acid",
+      "cohort": "survey",
+      "phase": "stochastic",
+      "preset": "Lead/LD - Deep Acid.SerumPreset",
+      "notes": "48:64:0.1:0.5,60:96:0.7:0.65,64:84:0.7:0.65,67:112:1.2:0.45,72:76:1.9:0.3",
+      "duration": 4,
+      "preset_sha256": "c787039acc4a4e7c2eaa778ad46f0e800288eee7ea9f42180082633ebe25c1a9"
+    },
+    {
+      "id": "s20-ld-rolling-over",
+      "cohort": "survey",
+      "phase": "stochastic",
+      "preset": "Lead/LD - Rolling Over.SerumPreset",
+      "notes": "48:64:0.1:0.5,60:96:0.7:0.65,64:84:0.7:0.65,67:112:1.2:0.45,72:76:1.9:0.3",
+      "duration": 4,
+      "preset_sha256": "b37fd2321863ad430e7fcbd481c1ddf820b50569b0e3e012e9e780a68339799e"
+    },
+    {
+      "id": "s21-loop-downtempo-cave",
+      "cohort": "survey",
+      "phase": "stochastic",
+      "preset": "Loop/LOOP - Downtempo Cave.SerumPreset",
+      "notes": "48:64:0.1:0.5,60:96:0.7:0.65,64:84:0.7:0.65,67:112:1.2:0.45,72:76:1.9:0.3",
+      "duration": 4,
+      "preset_sha256": "eab9d67e590b432346af3d4958d815a828006b730c70245131d4bb4d3c351955"
+    },
+    {
+      "id": "s22-mal-hybrid-balafon",
+      "cohort": "survey",
+      "phase": "stochastic",
+      "preset": "Mallet/MAL - Hybrid Balafon.SerumPreset",
+      "notes": "48:64:0.1:0.5,60:96:0.7:0.65,64:84:0.7:0.65,67:112:1.2:0.45,72:76:1.9:0.3",
+      "duration": 4,
+      "preset_sha256": "121d75cc5bc44f7455d313e58e103d849fa3b4b259dc37341449a48c7db1d626"
+    },
+    {
+      "id": "s23-orch-cinematic-salut-to-the-hero",
+      "cohort": "survey",
+      "phase": "stochastic",
+      "preset": "Orchestral/ORCH - Cinematic Salut To The Hero.SerumPreset",
+      "notes": "48:64:0.1:0.5,60:96:0.7:0.65,64:84:0.7:0.65,67:112:1.2:0.45,72:76:1.9:0.3",
+      "duration": 4,
+      "preset_sha256": "844693c332db65ed2a106797df3b23a6c086c6279bd983ae830b072228abae3a"
+    },
+    {
+      "id": "s24-or-organ-also",
+      "cohort": "survey",
+      "phase": "stochastic",
+      "preset": "Organ/OR - Organ Also.SerumPreset",
+      "notes": "48:64:0.1:0.5,60:96:0.7:0.65,64:84:0.7:0.65,67:112:1.2:0.45,72:76:1.9:0.3",
+      "duration": 4,
+      "preset_sha256": "63c92f3b35774086d7b7eb60ec53c5c1e19be535e9161bc7099789ed69ffcc4b"
+    },
+    {
+      "id": "s25-pd-bamboo-forest-reflections",
+      "cohort": "survey",
+      "phase": "stochastic",
+      "preset": "Pad/PD - Bamboo Forest Reflections.SerumPreset",
+      "notes": "48:64:0.1:0.5,60:96:0.7:0.65,64:84:0.7:0.65,67:112:1.2:0.45,72:76:1.9:0.3",
+      "duration": 4,
+      "preset_sha256": "7ec7c746040c6b4600731fbe4c7671545d39e57da1f06bb7132abb0fd930288e"
+    },
+    {
+      "id": "s26-pd-gargantua",
+      "cohort": "survey",
+      "phase": "stochastic",
+      "preset": "Pad/PD - Gargantua.SerumPreset",
+      "notes": "48:64:0.1:0.5,60:96:0.7:0.65,64:84:0.7:0.65,67:112:1.2:0.45,72:76:1.9:0.3",
+      "duration": 4,
+      "preset_sha256": "c554db7f5456108af384ffbc9947ddf2241eab45d6bda82604e9f204f921fb50"
+    },
+    {
+      "id": "s27-pd-safari",
+      "cohort": "survey",
+      "phase": "stochastic",
+      "preset": "Pad/PD - Safari.SerumPreset",
+      "notes": "48:64:0.1:0.5,60:96:0.7:0.65,64:84:0.7:0.65,67:112:1.2:0.45,72:76:1.9:0.3",
+      "duration": 4,
+      "preset_sha256": "e8432348cee16c47bf78079b52305c91548243e6fd9d3952bd4a56db2e51ed89"
+    },
+    {
+      "id": "s28-pn-piano-ivory-hybrid",
+      "cohort": "survey",
+      "phase": "stochastic",
+      "preset": "Piano/PN - Piano Ivory Hybrid.SerumPreset",
+      "notes": "48:64:0.1:0.5,60:96:0.7:0.65,64:84:0.7:0.65,67:112:1.2:0.45,72:76:1.9:0.3",
+      "duration": 4,
+      "preset_sha256": "9c24e2dec3969e109fbc9d7c381ec284b2515f11fcc52ff520eb1a41f274aeff"
+    },
+    {
+      "id": "s29-pl-electric-flow",
+      "cohort": "survey",
+      "phase": "stochastic",
+      "preset": "Pluck/PL - Electric Flow.SerumPreset",
+      "notes": "48:64:0.1:0.5,60:96:0.7:0.65,64:84:0.7:0.65,67:112:1.2:0.45,72:76:1.9:0.3",
+      "duration": 4,
+      "preset_sha256": "e25bcc15cdc59f17da34ad34b72186b2a2861472b41f5985140b0277df2c909e"
+    },
+    {
+      "id": "s30-pl-resonant-pluck",
+      "cohort": "survey",
+      "phase": "stochastic",
+      "preset": "Pluck/PL - Resonant Pluck.SerumPreset",
+      "notes": "48:64:0.1:0.5,60:96:0.7:0.65,64:84:0.7:0.65,67:112:1.2:0.45,72:76:1.9:0.3",
+      "duration": 4,
+      "preset_sha256": "0fff3afba1578a81b0acc2a75a275c26527eb36bd19f328b3348a75c4c0c2cfa"
+    },
+    {
+      "id": "s31-fx-drop-sweep-cyborg",
+      "cohort": "survey",
+      "phase": "stochastic",
+      "preset": "SFX/FX - Drop Sweep - Cyborg.SerumPreset",
+      "notes": "48:64:0.1:0.5,60:96:0.7:0.65,64:84:0.7:0.65,67:112:1.2:0.45,72:76:1.9:0.3",
+      "duration": 4,
+      "preset_sha256": "a5f2940a145779ad707b055f91c35752c1f7b9efb836ae8e10060bac5c9bacef"
+    },
+    {
+      "id": "s32-fx-rise-sweep-overcooked",
+      "cohort": "survey",
+      "phase": "stochastic",
+      "preset": "SFX/FX - Rise Sweep - Overcooked.SerumPreset",
+      "notes": "48:64:0.1:0.5,60:96:0.7:0.65,64:84:0.7:0.65,67:112:1.2:0.45,72:76:1.9:0.3",
+      "duration": 4,
+      "preset_sha256": "a8dfd4746a63278471f139d6ae4266048c67fb1a7b7714cc6308e3edce457eb6"
+    },
+    {
+      "id": "s33-seq-perc-jam-loop-offsets",
+      "cohort": "survey",
+      "phase": "stochastic",
+      "preset": "Seq/SEQ - Perc Jam Loop Offsets.SerumPreset",
+      "notes": "48:64:0.1:0.5,60:96:0.7:0.65,64:84:0.7:0.65,67:112:1.2:0.45,72:76:1.9:0.3",
+      "duration": 4,
+      "preset_sha256": "9247fa5a8933daf748cb2a71ad6405f0436bcc9c31ba98d83fdbe6ff7ca9c6c2"
+    },
+    {
+      "id": "s34-sc-hybrid-colors",
+      "cohort": "survey",
+      "phase": "stochastic",
+      "preset": "Soundscape/SC - Hybrid Colors.SerumPreset",
+      "notes": "48:64:0.1:0.5,60:96:0.7:0.65,64:84:0.7:0.65,67:112:1.2:0.45,72:76:1.9:0.3",
+      "duration": 4,
+      "preset_sha256": "060538d32d6a1752b945b84809235dc03a8a2fbd11683a6e7fcf597f947cb4a9"
+    },
+    {
+      "id": "s35-str-string-layer",
+      "cohort": "survey",
+      "phase": "stochastic",
+      "preset": "String/STR - String Layer.SerumPreset",
+      "notes": "48:64:0.1:0.5,60:96:0.7:0.65,64:84:0.7:0.65,67:112:1.2:0.45,72:76:1.9:0.3",
+      "duration": 4,
+      "preset_sha256": "4870b63430faa8bd059e3e4091d8832a820e048aca5073825fe280761f1ef6d9"
+    },
+    {
+      "id": "s36-sy-ems-poly",
+      "cohort": "survey",
+      "phase": "stochastic",
+      "preset": "Synth/SY - EMS Poly.SerumPreset",
+      "notes": "48:64:0.1:0.5,60:96:0.7:0.65,64:84:0.7:0.65,67:112:1.2:0.45,72:76:1.9:0.3",
+      "duration": 4,
+      "preset_sha256": "5f22b5ac7dc105a229f36df03016af082700c191299b1cb8d30b903f0f36ad27"
+    },
+    {
+      "id": "s37-sy-salute",
+      "cohort": "survey",
+      "phase": "stochastic",
+      "preset": "Synth/SY - Salute.SerumPreset",
+      "notes": "48:64:0.1:0.5,60:96:0.7:0.65,64:84:0.7:0.65,67:112:1.2:0.45,72:76:1.9:0.3",
+      "duration": 4,
+      "preset_sha256": "8ace66284492d1f611a573c60b9598c32a4866374ec230427d42c2567197752d"
+    },
+    {
+      "id": "s38-serumfx-input-filter",
+      "cohort": "survey",
+      "phase": "stochastic",
+      "preset": "Template/SerumFX - Input Filter.SerumPreset",
+      "notes": "48:64:0.1:0.5,60:96:0.7:0.65,64:84:0.7:0.65,67:112:1.2:0.45,72:76:1.9:0.3",
+      "duration": 4,
+      "preset_sha256": "470e839ca985935150609f6d84290bec425e199e1b27257eac1fa73be3fbe4d6"
+    },
+    {
+      "id": "s39-vox-i-talk",
+      "cohort": "survey",
+      "phase": "stochastic",
+      "preset": "Vox/VOX - I Talk.SerumPreset",
+      "notes": "48:64:0.1:0.5,60:96:0.7:0.65,64:84:0.7:0.65,67:112:1.2:0.45,72:76:1.9:0.3",
+      "duration": 4,
+      "preset_sha256": "5300a65f82d303b22f84d3ab209a0db94ac2a4767cb48cea50a75c97df34d850"
+    },
+    {
+      "id": "s40-wind-lo-fi-fluterton",
+      "cohort": "survey",
+      "phase": "stochastic",
+      "preset": "Woodwind/WIND - Lo-Fi Fluterton.SerumPreset",
+      "notes": "48:64:0.1:0.5,60:96:0.7:0.65,64:84:0.7:0.65,67:112:1.2:0.45,72:76:1.9:0.3",
+      "duration": 4,
+      "preset_sha256": "129c62c796ccb9dd2e68de833068e707ae6a77e740580f5b2d4fecefd3c0e1dd"
+    }
+  ]
+}
