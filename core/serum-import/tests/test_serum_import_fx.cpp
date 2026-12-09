@@ -490,6 +490,26 @@ TEST (serum_fx_distortion_uses_runtime_classic_mix_and_wet_trim)
     CHECK_NEAR (slotPlain (r, 0, "distortion.classic_wet_trim"), 0.1, 0.02);
 }
 
+// Overdrive and Soft Saturation: the measured limiter and saturator curve at the drive fraction, no wet trim, no approximated mark for the mode.
+TEST (serum_fx_distortion_overdrive_and_soft_saturation_use_the_measured_curve)
+{
+    for (const char* mode : { "kOverdrive", "kSoftSat", "kStompBox" })
+    {
+        const auto r = run (wrapFxRack ({
+            fxModule ("FXDistortion", 4.0, { { "kParamEnable", num (1.0) }, { "kParamMode", text (mode) }, { "kParamDrive", num (50.0) }, { "kParamWet", num (100.0) } })
+        }));
+        CHECK_EQ (r.status, ImportStatus::ok);
+        CHECK_EQ (slotPlain (r, 0, "distortion.classic_curve"), std::string (mode) == "kOverdrive" ? 1.0f : std::string (mode) == "kSoftSat" ? 2.0f : 3.0f);
+        CHECK_NEAR (slotPlain (r, 0, "distortion.drive"), 0.0, 1.0e-4);
+        CHECK_NEAR (slotPlain (r, 0, "distortion.classic_wet_trim"), 0.0, 1.0e-4);
+        CHECK (! hasReportItem (r, ItemKind::approximated, "kParamMode"));
+    }
+    const auto full = run (wrapFxRack ({ fxModule ("FXDistortion", 4.0, { { "kParamEnable", num (1.0) }, { "kParamMode", text ("kSoftSat") }, { "kParamDrive", num (100.0) } }) }));
+    CHECK_NEAR (slotPlain (full, 0, "distortion.drive"), 30.0, 1.0e-4);
+    const auto other = run (wrapFxRack ({ fxModule ("FXDistortion", 4.0, { { "kParamEnable", num (1.0) }, { "kParamMode", text ("kHardClip") } }) }));
+    CHECK_EQ (slotPlain (other, 0, "distortion.classic_curve"), 0.0f);
+}
+
 // FXDistortion filter: a second order low pass whose corner is the Freq knob on the 135 note scale 3.6 semitones down and whose resonance follows BW (lead stage: Freq 0.5796, BW 0.075);
 // the lead stage on identical input 0.36 / 0.17 / +0.29 -> 0.02 / 0.00 / +0.02 dB (m-509).
 TEST (serum_fx_distortion_filter_follows_the_measured_corner_and_q)
