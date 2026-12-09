@@ -512,6 +512,23 @@ public:
             fx.setPZCurve (nullptr, 0);
         fx.set (s);
         wetGain = wetMix (clamp01 (pct (b, d, mix)));
+        // The imported Mg Low 6 (the default FX filter) keeps more passband under resonance than the native filter: at Reso 5 / 10 / 20 / 40 / 70 / 100 percent the source passband is 0.79 / 1.52 / 2.79 / 4.89 /
+        // 7.48 / 9.77 dB above ours, so the wet signal gets 1 + 0.01766 R + 3.1e-5 R^2 (R in percent; fitted, no mechanism, m-508).
+        // The source passband of its 12 / 18 / 24 dB filters (not the 6 dB ones) falls by 1 / (1 + 0.04 R) with the resonance R in percent (noise probes at Reso 10 / 25 / 50 / 100: -2.93 / -6.02 / -9.55 / -13.98 dB
+        // on every Low and High 12 / 18 / 24 and Mg 12 / 18 / 24 type, exact to 0.02 dB). The Mg 12 and High 12 of ours already do it; the other Low / High types of ours keep their passband, so the wet signal gets the
+        // factor (m-530).
+        low6ResonanceGain = 1.0f;
+        if (useClassicMix && !s.clean)
+        {
+            const int ft = filters::extraFilterTypeOf (s.model, s.style);
+            const float r = s.resonance * 100.0f;
+            using FT = filters::FilterType;
+            if (ft == static_cast<int> (FT::MGLow6))
+                low6ResonanceGain = 1.0f + 0.01766f * r + 3.1e-5f * r * r;
+            else if (ft == static_cast<int> (FT::Low12) || ft == static_cast<int> (FT::Low18) || ft == static_cast<int> (FT::Low24)
+                     || ft == static_cast<int> (FT::High18) || ft == static_cast<int> (FT::High24))
+                low6ResonanceGain = 1.0f / (1.0f + 0.04f * r);
+        }
         const bool nextClassicLow6 = useClassicMix && s.clean && drvDb == 0.0f
             && filters::extraFilterTypeOf (s.model, s.style) == static_cast<int> (filters::FilterType::Low6);
         const bool nextClassicLadderMg = useClassicMix
@@ -611,7 +628,15 @@ public:
                 ladderRight.process (r + pos, wr, chunk, t0Base + pos, invP, period);
             }
             else
+            {
                 fx.process (l + pos, r + pos, wl, wr, chunk, (t0Base + pos) % kControlPeriod);
+                if (low6ResonanceGain != 1.0f)
+                    for (int i = 0; i < chunk; ++i)
+                    {
+                        wl[i] *= low6ResonanceGain;
+                        wr[i] *= low6ResonanceGain;
+                    }
+            }
             if (useClassicMix)
                 for (int i = 0; i < chunk; ++i)
                 {
@@ -931,6 +956,7 @@ private:
 
     FilterUnit fx;
     float wetGain = 1.0f, dryGain = 0.0f;
+    float low6ResonanceGain = 1.0f;
     bool useClassicMix = false, useClassicLow6 = false, useClassicLadderMg = false, useClassicHigh12 = false, useClassicAllpasses = false, useClassicRingMod = false;
     ClassicRingMod ringMod;
     double ringRate = 48000.0;

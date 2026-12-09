@@ -20,6 +20,7 @@
 #include "voice/classic_filter_drive.h"
 #include "voice/filter_unit.h"
 #include "oracle.h"
+#include "synthyboy/filters/filter_types.h"
 #include "synthyboy/content_state.h"
 #include "synthyboy/content_store.h"
 #include "synthyboy/engine.h"
@@ -823,6 +824,89 @@ TEST (fx_imported_ladder_mg_linear_drive_and_resonance_passband)
     const double nat0 = renderRmsDb (false, 0.0f, 0.0f, 1000.0f, 50.0f);
     const double nat75 = renderRmsDb (false, 0.0f, 75.0f, 1000.0f, 50.0f);
     CHECK (nat0 - nat75 > 9.0);
+}
+
+// Imported Mg Low 6 FX filter (fxfilter.classic_mix = 1, model 9 style 0): the passband keeps more level under resonance than the native filter, which loses 7.9 dB at
+// Reso 40 percent (cutoff 2915 Hz, Drive 3.5 dB, 100 Hz sine); the source loses 3.04 dB (+1.10 dB at Reso 0, -1.94 dB at Reso 40, m-508).
+TEST (fx_imported_mg_low6_passband_follows_the_source_under_resonance)
+{
+    using namespace synthyboy::synth;
+    const auto passbandDb = [] (bool classicMix, float resPct)
+    {
+        ParamValues values = ParamValues::defaults();
+        const auto setKey = [&] (const char* name, float value)
+        {
+            const int idx = findParamIndex (hashKey (name));
+            CHECK (idx >= 0);
+            if (idx >= 0) values.plain[idx] = value;
+        };
+        setKey ("fxfilter.classic_mix", classicMix ? 1.0f : 0.0f);
+        setKey ("fxfilter.model", 9.0f);
+        setKey ("fxfilter.style", 0.0f);
+        setKey ("fxfilter.cutoff", 2914.788f);
+        setKey ("fxfilter.drive", 3.5027647f);
+        setKey ("fxfilter.resonance", resPct);
+        auto module = makeFxModule (5);
+        module->prepare (48000.0);
+        FxFrame f;
+        f.sampleRate = 48000.0;
+        f.noSmoothing = true;
+        module->update (f, values.plain, nullptr);
+        constexpr int frames = 8192;
+        std::vector<float> l (frames), r (frames);
+        for (int i = 0; i < frames; ++i)
+            l[i] = r[i] = 0.05f * std::sin (2.0f * 3.14159265f * 100.0f * static_cast<float> (i) / 48000.0f);
+        module->process (l.data(), r.data(), frames, 0, frames);
+        double sum = 0.0;
+        for (int i = 4096; i < frames; ++i) sum += static_cast<double> (l[i]) * l[i];
+        return 10.0 * std::log10 (std::max (sum / 4096.0, 1.0e-20));
+    };
+    CHECK_NEAR (passbandDb (true, 40.0f) - passbandDb (true, 0.0f), -3.04, 0.3);
+    CHECK (passbandDb (false, 0.0f) - passbandDb (false, 40.0f) > 7.0);
+}
+
+// The source passband of its 12 / 18 / 24 dB High and Low filters falls by 1 / (1 + 0.04 R) with the resonance (m-530); the imported High 24 of ours keeps it flat otherwise.
+TEST (fx_imported_high24_passband_follows_the_source_under_resonance)
+{
+    using namespace synthyboy::synth;
+    int model = -1, style = -1;
+    for (int m = synthyboy::filters::kFirstExtraModel; m <= synthyboy::filters::kLastExtraModel && model < 0; ++m)
+        for (int s = 0; s < synthyboy::filters::filterModelStyleCount (m); ++s)
+            if (synthyboy::filters::extraFilterTypeOf (m, s) == static_cast<int> (synthyboy::filters::FilterType::High24)) { model = m; style = s; break; }
+    CHECK (model >= 0);
+    const auto passbandDb = [&] (bool classicMix, float resPct)
+    {
+        ParamValues values = ParamValues::defaults();
+        const auto setKey = [&] (const char* name, float value)
+        {
+            const int idx = findParamIndex (hashKey (name));
+            CHECK (idx >= 0);
+            if (idx >= 0) values.plain[idx] = value;
+        };
+        setKey ("fxfilter.classic_mix", classicMix ? 1.0f : 0.0f);
+        setKey ("fxfilter.model", static_cast<float> (model));
+        setKey ("fxfilter.style", static_cast<float> (style));
+        setKey ("fxfilter.cutoff", 100.0f);
+        setKey ("fxfilter.drive", 0.0f);
+        setKey ("fxfilter.resonance", resPct);
+        auto module = makeFxModule (5);
+        module->prepare (48000.0);
+        FxFrame f;
+        f.sampleRate = 48000.0;
+        f.noSmoothing = true;
+        module->update (f, values.plain, nullptr);
+        constexpr int frames = 16384;
+        std::vector<float> l (frames), r (frames);
+        for (int i = 0; i < frames; ++i)
+            l[i] = r[i] = 0.05f * std::sin (2.0f * 3.14159265f * 3000.0f * static_cast<float> (i) / 48000.0f);
+        module->process (l.data(), r.data(), frames, 0, frames);
+        double sum = 0.0;
+        for (int i = 8192; i < frames; ++i) sum += static_cast<double> (l[i]) * l[i];
+        return 10.0 * std::log10 (std::max (sum / 8192.0, 1.0e-20));
+    };
+    CHECK_NEAR (passbandDb (true, 25.0f) - passbandDb (true, 0.0f), -6.02, 0.15);
+    CHECK_NEAR (passbandDb (true, 100.0f) - passbandDb (true, 0.0f), -13.98, 0.3);
+    CHECK (std::fabs (passbandDb (false, 25.0f) - passbandDb (false, 0.0f)) < 1.0);
 }
 
 // Imported non-tape Distortion (distortion.classic_mix = 1): evaluates (1 - sin^4) dry + sin^2 * trim wet at runtime after mix modulation while leaving native Distortion unchanged.
@@ -5100,8 +5184,63 @@ TEST (fx_imported_cutoff_routes_follow_the_measured_laws)
     CHECK_NEAR (classicReverbLowCut (2.0f, 20.0f, 1.0f), 12000.0, 0.5);
     CHECK_NEAR (classicReverbLowCut (1.0f, 20.0f, 0.5f), 20.0 + 24000.0 * 0.125, 0.5);
     CHECK_NEAR (classicReverbLowCut (2.0f, 55.66f, -0.4f), 20.0, 0.05);
+    // Vintage and Space: the measured one pole corners of the source (80 / 483 Hz and 82 / 613 Hz at 0.5 / 0.9), and the route moves the position
+    CHECK_NEAR (classicReverbLowCutHz (3.0f, 0.5f), 80.0, 1.0);
+    CHECK_NEAR (classicReverbLowCutHz (3.0f, 0.9f), 483.0, 30.0);
+    CHECK_NEAR (classicReverbLowCutHz (4.0f, 0.5f), 82.0, 1.0);
+    CHECK_NEAR (classicReverbLowCutHz (4.0f, 0.9f), 613.0, 30.0);
+    CHECK_NEAR (classicReverbLowCut (4.0f, classicReverbLowCutHz (4.0f, 0.5f), 0.2f), classicReverbLowCutHz (4.0f, 0.7f), 0.5);
+    CHECK_NEAR (classicReverbLowCut (3.0f, classicReverbLowCutHz (3.0f, 0.3f), 0.1f), classicReverbLowCutHz (3.0f, 0.4f), 0.5);
     CHECK_NEAR (classicReverbHallShelf (-0.735f, 0.0f), -0.735, 0.002);
     CHECK_NEAR (classicReverbHallShelf (-0.735f, 0.2f), -1.815, 0.01);
     CHECK_NEAR (classicReverbHallShelf (-0.735f, 0.4f), -3.375, 0.01);
     CHECK_NEAR (classicReverbHallShelf (-0.735f, -0.2f), -0.135, 0.01);
+}
+
+// Imported three band peak compressor: the gain of an upward stage ends at a ceiling. A saw at 5274 Hz 100 dB below full scale (crossovers 114.4 / 3996.6 Hz) with the full lower ratio on the high band
+// reads the plateau of the source (+34.18 dB through the probe, ours +34.17 dB, m-506); a negative lower ratio expands (slope -0.5 below the knee at -50 percent).
+TEST (fx_compressor_multiband_peak_upward_gain_ends_at_the_measured_ceiling)
+{
+    const auto gainDb = [] (float levelDb, float lowerRatio)
+    {
+        synth::Compressor c;
+        c.prepare (kSr);
+        synth::Compressor::Params p;
+        p.mix = 1.0f;
+        p.attack = 0.0f;
+        p.release = 0.5f;
+        p.crossLow = 128.3f;
+        p.crossHigh = 2500.0f;
+        p.bands = 0;
+        p.mode = 2;
+        for (auto& b : p.band)
+        {
+            b.upperDb = 12.0f;
+            b.upperRatio = 0.0f;
+            b.lowerDb = -33.22f;
+            b.lowerRatio = &b == &p.band[2] ? lowerRatio : -1.0f;   // the other bands expand at the full ratio, as the probe's bands at RatioBelow 0 do
+            b.gainDb = 0.0f;
+        }
+        c.set (p);
+        const int n = static_cast<int> (kSr);
+        const float amp = std::pow (10.0f, levelDb / 20.0f);
+        std::vector<float> l (n), r (n);
+        for (int i = 0; i < n; ++i)
+            l[i] = r[i] = amp * (2.0f * std::fmod (5274.0f * static_cast<float> (i) / static_cast<float> (kSr), 1.0f) - 1.0f) * 1.7320508f;
+        const std::vector<float> in = l;
+        for (int pos = 0; pos < n; pos += 128)
+            c.process (l.data() + pos, r.data() + pos, std::min (128, n - pos));
+        double si = 0.0, so = 0.0;
+        for (int i = n / 2; i < n; ++i)
+        {
+            si += static_cast<double> (in[i]) * in[i];
+            so += static_cast<double> (l[i]) * l[i];
+        }
+        return 10.0 * std::log10 (so / si);
+    };
+    if (verbose())
+        std::printf ("    ceiling %.2f  -100: %.2f  -110: %.2f  expand -50: %.2f\n", gainDb (-100.0f, 1.0f), gainDb (-100.0f, 1.0f), gainDb (-110.0f, 1.0f), gainDb (-60.0f, -0.5f));
+    CHECK_NEAR (gainDb (-100.0f, 1.0f), 35.69, 0.1);   // the ceiling kClassicBandGainCap in this chain; through the probe chain the engine reads +34.17 dB against the source's +34.18 dB
+    CHECK_NEAR (gainDb (-110.0f, 1.0f), gainDb (-100.0f, 1.0f), 0.05);   // the plateau, not a slope
+    CHECK_NEAR (gainDb (-60.0f, -0.5f) - gainDb (-50.0f, -0.5f), -5.0, 0.6);   // 10 dB lower input, 5 dB less gain
 }

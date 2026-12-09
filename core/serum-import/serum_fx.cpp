@@ -11,6 +11,7 @@
 
 #include "serum_importer.h"
 #include "sha256.h"
+#include "../engine/fx/classic_reverb_cut.h"
 #include "../engine/fx/fx_budget.h"
 #include "synthyboy/filters/filter_types.h"
 #include "synthyboy/params.h"
@@ -467,7 +468,7 @@ void Importer::fxEntry (int rack, int index, int node, const std::string& path)
             if (const int fn = find ("kParamFreq"); fn >= 0 && isNumber (fn))
             {
                 const double x = std::clamp (num (fn) / 100.0, 0.0, 1.0);
-                derived ("kParamFreq", "reverb.pre_low_cut", std::min (12000.0, 20.0 * std::pow (600.0, x * x)), "reverb_cut_scale_fitted");
+                derived ("kParamFreq", "reverb.pre_low_cut", synth::classicReverbLowCutHz (4.0f, static_cast<float> (x)), "reverb_cut_scale_fitted");
             }
             if (const int fbn = find ("kParamFreqB"); fbn >= 0 && isNumber (fbn))
             {
@@ -517,7 +518,7 @@ void Importer::fxEntry (int rack, int index, int node, const std::string& path)
             if (const int fn = find ("kParamFreq"); fn >= 0 && isNumber (fn))
             {
                 const double x = std::clamp (num (fn) / 100.0, 0.0, 1.0);
-                derived ("kParamFreq", "reverb.pre_low_cut", 20.0 * std::pow (600.0, x * x), "reverb_cut_scale_fitted");
+                derived ("kParamFreq", "reverb.pre_low_cut", synth::classicReverbLowCutHz (3.0f, static_cast<float> (x)), "reverb_cut_scale_fitted");
             }
             else put ("reverb.pre_low_cut", 20.0, nullptr);
             if (const int fbn = find ("kParamFreqB"); fbn >= 0 && isNumber (fbn))
@@ -888,9 +889,9 @@ void Importer::fxEntry (int rack, int index, int node, const std::string& path)
             const std::string g = std::string ("compressor.") + kBand[b] + ".";
             derived ("kParamThreshUD" + n, g + "upper_threshold", kBandKneeDb[b] + offset, "multiband_upper_and_lower_knees");
             derived ("kParamDeadband" + n, g + "lower_threshold", lowerDb, "multiband_deadband_sets_lower_threshold");
-            // a per-band RatioBelow scales the global one with its cube (bass 808 Diesel: 0.318 global with bands 0.45 / 0 / 0.84 gives 2.9 / 0 / 18.8 %: stage 0.58 / 0.54 -> 0.41 / 0.23 dB; the product 14 / 0 / 27 % of m-330 left the quiet tail 0.3 .. 2.4 dB too loud; fitted on one preset, no mechanism, m-505)
+            // the lower ratio of a band is the global RatioBelow times (2 x the band RatioBelow - 1): 0.5 is neutral, below it the band expands, 1 is the full upward ratio (isolated sustained notes through each band, global 0.25 / 0.5 / 1 x band 0.25 / 0.5 / 1: deep slopes -0.50 / 0 / +1.00 at the global 1, m-506)
             const double bandBelow = std::clamp (fileOr (("kParamRatioBelow" + n).c_str(), 1.0), 0.0, 1.0);
-            const double lowerRatio = 100.0 * below * bandBelow * bandBelow * bandBelow;
+            const double lowerRatio = 100.0 * below * (2.0 * bandBelow - 1.0);
             derived ("kParamRatioBelow", g + "lower_ratio", lowerRatio, "multiband_upward_ratio_all_bands");
             derived ("kParamRatioBelow" + n, g + "lower_ratio", lowerRatio, "multiband_per_band_upward_ratio");
             derived ("kParamRatio" + n, g + "upper_ratio", 100.0 * strength * ratio, "multiband_downward_ratio");
@@ -898,6 +899,21 @@ void Importer::fxEntry (int rack, int index, int node, const std::string& path)
         }
     }
     // Serum defaults of enumerations the file leaves out
+    if (type == kFxTypeDistortion)
+    {
+        // The source's distortion filter is a second order low pass (12 dB per octave: Freq 0.58 and BW 0.075 give 600 Hz and Q 0.7 on a noise probe at Drive 0, Wet 100) whose corner follows the
+        // 135 note scale 3.6 semitones below the Freq knob's and whose Q rises with BW: the best resonance of ours is 24 / 32 / 36 / 40 percent at BW 0.075 / 0.5 / 1 / 2 (fitted, no mechanism, m-509).
+        if (const int fn = find ("kParamFreq"); fn >= 0 && isNumber (fn))
+            put ("distortion.filter_cutoff", 440.0 * std::pow (2.0, (135.0 * std::clamp (num (fn), 0.0, 1.0) - 69.0 - 3.6) / 12.0), nullptr);
+        if (const int bn = find ("kParamBW"); bn >= 0 && isNumber (bn))
+        {
+            static const double kBw[] = { 0.075, 0.5, 1.0, 2.0 }, kResonance[] = { 24.0, 32.0, 36.0, 40.0 };
+            const double bw = std::clamp (num (bn), kBw[0], kBw[3]);
+            int s = 0;
+            while (s < 2 && bw > kBw[s + 1]) ++s;
+            derived ("kParamBW", "distortion.filter_resonance", kResonance[s] + (kResonance[s + 1] - kResonance[s]) * (bw - kBw[s]) / (kBw[s + 1] - kBw[s]), "distortion_filter_q_from_bw_fitted");
+        }
+    }
     if (type == kFxTypeDistortion && find ("kParamMode") < 0) put ("distortion.type", 6, nullptr);
     if (type == kFxTypeReverb && find ("kParamType") < 0) put ("reverb.type", 1, nullptr);
     if (type == kFxTypeFilter && find ("kParamType") < 0)

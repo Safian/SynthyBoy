@@ -518,7 +518,7 @@ def cmd_make_clean(args):
             param_name, val_str = kv.split("=", 1)
             if val_str in ("true", "false"):
                 val = val_str == "true"
-            elif val_str.startswith("k"):
+            elif val_str.startswith("k") or param_name == "kParamType":
                 val = val_str
             else:
                 val = float(val_str)
