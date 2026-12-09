@@ -484,6 +484,14 @@ def cmd_make_clean(args):
     if "WTOsc0" in osc0 and isinstance(osc0["WTOsc0"], dict):
         osc0["WTOsc0"]["plainParams"] = {"kParamInitialPhase": 0.0, "kParamRandomPhase": 0.0, "kParamWarpMenu": "kNoWarp"}
         osc0["WTOsc0"].pop("relativePathToWT", None)
+        if args.table:
+            spec = importlib.util.spec_from_file_location("serum_table_list", Path(__file__).resolve().parent / "serum-table-list.py")
+            tl = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(tl)
+            frame, count, _ = tl.info(Path(os.environ["SERUM_ROOT"]) / "Tables" / args.table)
+            osc0["WTOsc0"]["relativePathToWT"] = args.table
+            osc0["WTOsc0"]["numFrames"] = count * frame
+            osc0["WTOsc0"].pop("embeddedWTData", None)
     if "RoutingSlot0" in mod and isinstance(mod["RoutingSlot0"], dict) and not args.keep_routing:
         rpp = ensure_pp(mod["RoutingSlot0"])
         rpp["kParamRoutingDest"] = "kRoutingDestMaster"
@@ -1443,6 +1451,7 @@ def main():
     p_mc.add_argument("--noise", action="store_true", help="use NoiseOsc3 white noise instead of sawtooth Oscillator0")
     p_mc.add_argument("--set", dest="set_fx_param", action="append", default=[], help="kParamName=value")
     p_mc.add_argument("--osc-volume", type=float, default=0.5, help="volume of the probe oscillator (the level of the probe signal; default 0.5)")
+    p_mc.add_argument("--table", default="", help="wavetable of the probe oscillator, a path under SERUM_ROOT/Tables (default: the sawtooth); the table replaces the embedded one")
     p_mc.add_argument("--osc1", default="", help="VOLUME:OCTAVE:COARSE, a second probe saw oscillator (Oscillator1) with that volume, octave and semitone offset against the played note")
     p_mc.add_argument("--move-slot", action="append", default=[], help="FROM:TO, move the slot FROM of --rack to position TO (the list keeps its length; --only-slot counts after the move)")
     p_mc.add_argument("--keep-routing", action="store_true", help="keep the template routing slot of oscillator 1 (destination and bus sends)")

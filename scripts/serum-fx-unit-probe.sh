@@ -2,7 +2,7 @@
 # SynthyBoy - one FX unit of a source preset isolated with chosen settings, captured with the source runner and rendered with ours (tier high).
 # Copyright (C) 2026 Safian Szabolcs
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Usage: scripts/serum-fx-unit-probe.sh PRESET.SerumPreset OUTDIR NAME RACK SLOT NOTES DURATION [--set kParam=V ...] [--clean [--osc-volume V] [--keep-mod] [--noise] [--sustain]]
+# Usage: scripts/serum-fx-unit-probe.sh PRESET.SerumPreset OUTDIR NAME RACK SLOT NOTES DURATION [--set kParam=V ...] [--clean [--osc-volume V] [--table REL] [--keep-mod] [--noise] [--sustain]]
 #   Builds OUTDIR/NAME.SerumPreset (only unit SLOT of RACK, for example FXRack1 1, kept in place and on, the settings --set applied, no modulation routes, every other module off; with --clean the unit sits behind the probe oscillator of scripts/serum-fx-probe.py make-clean, volume V, default 0.5, in rack 0), captures it
 #   (NOTES: note:velocity:start:length,... , DURATION seconds) into OUTDIR/ref/NAME.wav and renders ours into OUTDIR/rep-high/NAME.wav. Prints the two paths. Needs SERUM_REFERENCE_RUNNER
 #   and SERUM_ROOT. Exit 0 / 1.
@@ -20,6 +20,7 @@ while [ $# -gt 0 ]; do
         --noise) extra+=(--noise); shift ;;
         --sustain) extra+=(--sustain); shift ;;
         --osc-volume) vol="$2"; shift 2 ;;
+        --table) extra+=(--table "$2"); shift 2 ;;
         *) echo "unknown argument $1" >&2; exit 1 ;;
     esac
 done
