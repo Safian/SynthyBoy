@@ -48,6 +48,7 @@ public:
         float balance = 0.0f;     // -1.0 (down) .. +1.0 (up)
         float blur = 0.0f;        // 0.0 .. 1.0
         float mix = 1.0f;         // 0.0 .. 1.0
+        float outMix = 0.0f;      // classic: Output Mix -1.0 (lower sideband only) .. +1.0 (upper sideband only)
         float level = 0.0f;       // dB
         bool classic = false;     // the imported (classic) form: the allpass pair of bode_classic.h instead of the FIR Hilbert transformer, the sidebands as the source weights them
     };

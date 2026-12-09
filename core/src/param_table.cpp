@@ -1077,6 +1077,7 @@ constexpr ParamInfo kRaw[] = {
     onOff ("compressor.classic_limit", "Classic Limiter", "FX / Compressor", false),
     SB_RANDOM_FADE (1), SB_RANDOM_FADE (2), SB_RANDOM_FADE (3), SB_RANDOM_FADE (4),
     onOff ("bode.classic", "Classic Bode", "FX / Bode", false),
+    SB_PCT_RANGE ("bode.classic_out_mix", "Classic Bode Output Mix", "FX / Bode", -100.0f, 100.0f, 0.0f, kAuto),
     cont ("utility.classic_hpf", "Classic Utility High Pass", "FX / Utility", -1.0f, 20.0f, -1.0f, Unit::Hz, kAuto, 1),
     cont ("hyperdim.lfo_l0", "Classic Hyper Voice 1 Start Phase L", "FX / Hyper Dimension", -1.0f, 1.0f, -1.0f, Unit::none, kAuto, 4),
     cont ("hyperdim.lfo_l1", "Classic Hyper Voice 2 Start Phase L", "FX / Hyper Dimension", -1.0f, 1.0f, -1.0f, Unit::none, kAuto, 4),

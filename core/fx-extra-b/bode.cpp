@@ -154,8 +154,12 @@ void Bode::process (float* l, float* r, int n) noexcept
     const float u = 0.5f * (dir + 1.0f);
     const float w = 0.5f * width * (1.0f - std::abs (dir));
     // classic: Width alone weighs the sidebands, the left channel takes the lower one (Width 1: left down, right up; Width 0: both sidebands in both channels)
-    const float wUpL = classic ? 0.5f * (1.0f - width) : std::clamp (u + w, 0.0f, 1.0f);
-    const float wUpR = classic ? 0.5f * (1.0f + width) : std::clamp (u - w, 0.0f, 1.0f);
+    // the Output Mix m moves the sideband weights: upper U = (1 + m) / 2, the width splits them by p = Width (1 - |m|) / 2 (L: upper U - p, R: upper U + p; the lower weights are the complements)
+    const float outMix = std::clamp (params.outMix, -1.0f, 1.0f);
+    const float classicU = 0.5f * (1.0f + outMix);
+    const float classicP = 0.5f * width * (1.0f - std::abs (outMix));
+    const float wUpL = classic ? classicU - classicP : std::clamp (u + w, 0.0f, 1.0f);
+    const float wUpR = classic ? classicU + classicP : std::clamp (u - w, 0.0f, 1.0f);
 
     // Feedback and balance
     const float feedback = std::clamp (params.feedback, -0.95f, 0.95f);

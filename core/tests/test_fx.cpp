@@ -989,6 +989,52 @@ TEST (fx_imported_fixed_phaser_matches_the_measured_complex_response)
     }
 }
 
+TEST (fx_imported_phaser_pole_count_and_spread_match_the_measured_chain)
+{
+    // source full wet response H = 0.75 + 0.5 P (Freq 600, Depth 0, Feedback 0) at the bins of a 1024 point probe, per pole count N and Depth 2
+    using namespace synthyboy::synth;
+    struct Probe { int bin; double real, imag; };
+    struct Case { int poles; float spread; Probe probes[5]; };
+    const Case cases[] = {
+        { 1, 1.0f, { { 8, 1.2226, -0.1632 }, { 16, 1.1448, -0.3069 }, { 32, 0.8893, -0.4802 }, { 64, 0.3910, -0.3477 }, { 128, 0.3566, 0.3086 } } },
+        { 8, 0.25f, { { 8, 0.2525, 0.0517 }, { 16, 0.8603, 0.4893 }, { 32, 0.2647, -0.1215 }, { 64, 1.2450, 0.0609 }, { 128, 1.2471, 0.0539 } } },
+        { 16, 0.75f, { { 8, 0.5132, -0.4403 }, { 16, 0.9800, 0.4469 }, { 32, 1.1711, 0.2704 }, { 64, 0.8053, 0.4945 }, { 128, 0.9009, 0.4768 } } },
+        { 18, 0.5f, { { 8, 0.4594, 0.4066 }, { 16, 0.2680, 0.1435 }, { 32, 0.9137, -0.4730 }, { 64, 0.2546, -0.0431 }, { 128, 0.6063, 0.4791 } } } };
+    constexpr int frames = 1024;
+    for (const Case& c : cases)
+        for (const Probe& probe : c.probes)
+        {
+            Phaser phaser;
+            phaser.prepare (48000.0);
+            Phaser::Params params;
+            params.mix = 1.0f;
+            params.feedback = 0.0f;
+            params.rate = 0.0f;
+            params.depthSemis = 0.0f;
+            params.centerHz = 600.0f;
+            params.classicResponse = true;
+            params.classicPoles = c.poles;
+            params.classicSpread = c.spread;
+            phaser.set (params);
+            float left[frames], right[frames];
+            for (int period = 0; period < 8; ++period)
+            {
+                for (int i = 0; i < frames; ++i)
+                    left[i] = right[i] = static_cast<float> (0.1 * std::cos (kTwoPi * probe.bin * i / frames));
+                phaser.process (left, right, frames);
+            }
+            double real = 0.0, imag = 0.0;
+            for (int i = 0; i < frames; ++i)
+            {
+                const double angle = kTwoPi * probe.bin * i / frames;
+                real += left[i] * std::cos (angle);
+                imag -= left[i] * std::sin (angle);
+            }
+            CHECK_NEAR (real * 20.0 / frames, probe.real, 0.025);   // the largest difference of the 20 values is 0.021 (18 poles, 750 Hz: a notch of the chain where the response is 0.3)
+            CHECK_NEAR (imag * 20.0 / frames, probe.imag, 0.025);
+        }
+}
+
 TEST (fx_imported_phaser_mix_matches_the_measured_dry_and_wet_gains)
 {
     using namespace synthyboy::synth;

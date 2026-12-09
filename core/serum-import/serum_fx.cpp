@@ -41,6 +41,22 @@ double singleBandThresholdDb (double ceilingDb)
     return std::max (kSingleBandThresholdFloorDb, ceilingDb - kSingleBandThresholdBelowCeilingDb);
 }
 
+// Pre-delay (ms) of the source Reverb and Convolution with the pre-delay tempo sync on, at 120 BPM: the stored knob value (0 .. about 1.55, in seconds when the sync is off) selects one of
+// 27 note values (triplet, straight and dotted steps from 1/256 to 1/1; measured as the onset of a 100 % wet Hall for 140 knob values, the same on Hall, Space and Abyss). The upper edges
+// of the steps are the geometric middles of the brackets of the sweep (the bracket ratios are 1.04 .. 1.2); a value above the last edge is the 2 s step.
+double syncedPreDelayMs (double knob)
+{
+    struct Step { double upTo, ms; };
+    static const Step steps[] = {
+        { 5.0e-8, 5.2083 }, { 1.22e-6, 5.8594 }, { 1.54e-5, 7.8125 }, { 7.34e-5, 10.4167 }, { 2.74e-4, 11.7188 }, { 7.29e-4, 15.625 }, { 1.728e-3, 20.8333 }, { 3.447e-3, 23.4375 },
+        { 6.494e-3, 31.25 }, { 1.1548e-2, 41.6667 }, { 1.8302e-2, 46.875 }, { 2.9007e-2, 62.5 }, { 4.340e-2, 83.3333 }, { 6.494e-2, 93.75 }, { 9.173e-2, 125.0 }, { 0.12957, 166.6667 },
+        { 0.17278, 187.5 }, { 0.24406, 250.0 }, { 0.30726, 333.3333 }, { 0.40972, 375.0 }, { 0.51586, 500.0 }, { 0.64937, 666.6667 }, { 0.81754, 750.0 }, { 1.0292, 1000.0 },
+        { 1.2793, 1333.3333 }, { 1.549, 1500.0 } };
+    for (const Step& s : steps)
+        if (knob < s.upTo) return s.ms;
+    return 2000.0;
+}
+
 // IR GAIN of our convolver (dB) for the stored IpTrim knob: the knob spans -34 .. +6 dB linearly at 1 dB per dB and is the peak of the played impulse (the impulse is peak normalised after its resampling, so the
 // level follows from the knob alone, for every library file: m-387); earlier knots compressed above -8 dB only because the test preset clipped the +-4.0 host output rail (m-344).
 double convolveIrGainDb (double ipTrim)
@@ -205,6 +221,24 @@ void Importer::fxEntry (int rack, int index, int node, const std::string& path)
     const std::string area = "fx.rack" + std::to_string (rack), mp = path + "/" + fxName;
     PlacedFx pf;
     pf.serumName = fxName;
+    // what no rule consumed of the unit: one report entry per member, named by the unit (`FXHyperD.lfo`), never one collective entry
+    const auto restOfUnit = [&] (const char* detail)
+    {
+        // the type code, and the knob display state of the unit (`kUIParamMixOrGain` and its per-unit variants `kUIParamMixOrGainHyper`, `kUIParamMixOrGainDimE`), are no signal values
+        const int ty = get (node, "type");
+        if (ty >= 0 && ! used[static_cast<size_t> (ty)]) { entry (ItemKind::ignored, Reason::exact, area, path + "/type", valueText (ty), "", "", "effect_type_code"); consume (ty); }
+        forMap (node, [&] (const std::string& nm, int v, int)
+        {
+            if (nm.rfind ("kUIParamMixOrGain", 0) == 0 && ! used[static_cast<size_t> (v)])
+            {
+                entry (ItemKind::ignored, Reason::exact, area, path + "/" + nm, valueText (v), "", "", "interface_state");
+                consume (v);
+            }
+        });
+        acctRestNamed (fxMap, ItemKind::dropped, Reason::noEngineEquivalent, area, mp, detail);
+        if (node != 0)
+            forMap (node, [&] (const std::string& nm, int v, int) { if (v != fxMap) acctRestNamed (v, ItemKind::dropped, Reason::noEngineEquivalent, area, mp + "/" + nm, detail); });
+    };
     const int enable = get (get (fxMap, "plainParams"), "kParamEnable");
     const bool on = enable < 0 || num (enable) >= 0.5;
 
@@ -252,7 +286,7 @@ void Importer::fxEntry (int rack, int index, int node, const std::string& path)
             }
         });
         placed[rack].push_back (pf);
-        acctRest (node == 0 ? fxMap : node, ItemKind::dropped, Reason::noEngineEquivalent, area, path, "", "", "splitter_detail_not_modelled");
+        restOfUnit ("splitter_detail_not_modelled");
         return;
     }
     const int type = fxTypeOf (fxName);
@@ -403,6 +437,27 @@ void Importer::fxEntry (int rack, int index, int node, const std::string& path)
             consume (wn);
         }
     }
+    if (type == kFxTypePhaser)
+    {
+        // the pole count (default 4) and Depth 2 (default 0.5, the spread of the stage cutoffs) of the source phaser; the imported chain takes them on the Blend and Depth 2 keys (fx_modules.cpp, PhaserModule)
+        const int pn = find ("kParamNumPoles"), dn = find ("kParamDepth2");
+        const double poles = std::clamp (std::round (pn >= 0 && isNumber (pn) ? num (pn) : 4.0), 1.0, 18.0);
+        const double spread = dn >= 0 && isNumber (dn) ? num (dn) : 0.5;
+        const double blend = put ("phaser.blend", (poles - 1.0) * 100.0 / 17.0, nullptr);
+        const double depth2 = put ("phaser.depth2", std::clamp (spread, -1.0, 1.0) * 48.0, nullptr);
+        if (pn >= 0 && isNumber (pn)) { entry (ItemKind::imported, Reason::exact, area, mp + "/plainParams/kParamNumPoles", valueText (pn), "phaser.blend", fmt (blend), ""); consume (pn); }
+        if (dn >= 0 && isNumber (dn)) { entry (ItemKind::imported, Reason::exact, area, mp + "/plainParams/kParamDepth2", valueText (dn), "phaser.depth2", fmt (depth2), ""); consume (dn); }
+    }
+    if (type == kFxTypeBode)
+    {
+        // the Output Mix (-100 lower sideband only .. +100 upper only) of the source shifter: the weights of the sidebands of the imported (classic) Bode (fx-extra-b/bode.cpp)
+        if (const int on = find ("kParamOutputMix"); on >= 0 && isNumber (on))
+        {
+            const double mixv = put ("bode.classic_out_mix", std::clamp (num (on), -100.0, 100.0), nullptr);
+            entry (ItemKind::imported, Reason::exact, area, mp + "/plainParams/kParamOutputMix", valueText (on), "bode.classic_out_mix", fmt (mixv), "");
+            consume (on);
+        }
+    }
     // Measured Vintage, Hall, and Plate reverb mappings run before the generic parameter loop so kParamDelay never overwrites predelay.
     if (type == kFxTypeReverb && isMap (pp))
     {
@@ -416,6 +471,18 @@ void Importer::fxEntry (int rack, int index, int node, const std::string& path)
                 consume (n);
             }
         };
+        // the tempo sync of the pre-delay: the knob value picks a note value (120 BPM), not a time
+        if (const int sn = find ("kParamPreDelayBeatSync"); sn >= 0 && isNumber (sn))
+        {
+            const bool sync = num (sn) >= 0.5;
+            entry (ItemKind::imported, Reason::exact, area, mp + "/plainParams/kParamPreDelayBeatSync", valueText (sn), "reverb.predelay", sync ? "note value" : "time", "");
+            consume (sn);
+            if (sync)
+            {
+                const double knob = position ("kParamPreDelay", 0.0);
+                derived ("kParamPreDelay", "reverb.predelay", syncedPreDelayMs (knob), "reverb_predelay_note_value_at_120_bpm");   // an absent knob is 0: the shortest step
+            }
+        }
         if (typeName == "kPlate")
         {
             consumeZeroEffect ("kParamDelay", "reverb_plate_ignores_delay");
@@ -1023,11 +1090,7 @@ void Importer::fxEntry (int rack, int index, int node, const std::string& path)
         }
         acctRest (flex, ItemKind::ignored, Reason::exact, area, path + "/flex", "", "", "effect_curve_slots_empty");
     }
-    const int ty = get (node, "type");
-    if (ty >= 0) { entry (ItemKind::ignored, Reason::exact, area, path + "/type", valueText (ty), "", "", "effect_type_code"); consume (ty); }
-    const int ui = get (node, "kUIParamMixOrGain");
-    if (ui >= 0) { entry (ItemKind::ignored, Reason::exact, area, path + "/kUIParamMixOrGain", valueText (ui), "", "", "interface_state"); consume (ui); }
-    acctRest (node == 0 ? fxMap : node, ItemKind::dropped, Reason::noEngineEquivalent, area, path, "", "", "effect_detail_not_modelled");
+    restOfUnit ("effect_detail_not_modelled");
     (void) index;
 }
 

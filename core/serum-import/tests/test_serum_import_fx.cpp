@@ -730,6 +730,16 @@ TEST (serum_fx_bode_wet_maps_to_the_mix_without_a_static_gain)
     }
 }
 
+TEST (serum_fx_bode_output_mix_rides_on_the_classic_output_mix_key)
+{
+    const auto r = run (wrapFxRack ({ fxModule ("FXBode", 12.0, { { "kParamEnable", num (1.0) }, { "kParamOutputMix", num (-50.0) } }) }));
+    CHECK_EQ (r.status, ImportStatus::ok);
+    CHECK_NEAR (slotPlain (r, 0, "bode.classic_out_mix"), -50.0, 1e-3);
+    CHECK (! hasReportItem (r, ItemKind::dropped, "kParamOutputMix"));
+    const auto d = run (wrapFxRack ({ fxModule ("FXBode", 12.0, { { "kParamEnable", num (1.0) } }) }));
+    CHECK_NEAR (slotPlain (d, 0, "bode.classic_out_mix"), 0.0, 1e-3);
+}
+
 // The route onto the Level knob of an FX unit keeps the source depth: the module adds it to the source knob (gain (2 v)^2, classicLevelDb), so the 24 / 12 dB limit of the dB destinations does not apply
 // (a route of 25 percent at macro 100 gave +7.05 dB on the source, 12 dB at 50 percent, silence at -50 percent).
 TEST (serum_fx_level_route_keeps_the_source_depth)
@@ -747,4 +757,38 @@ TEST (serum_fx_level_route_keeps_the_source_depth)
     CHECK_EQ (r.status, ImportStatus::ok);
     CHECK_NEAR (r.values.plain[modSlotParams (0).amount], 25.0, 1e-3);
     CHECK_NEAR (r.values.plain[modSlotParams (1).amount], -100.0, 1e-3);
+}
+
+TEST (serum_fx_reverb_predelay_tempo_sync_picks_the_measured_note_value_at_120_bpm)
+{
+    // source onsets of a 100 % wet Hall for the stored knob value with the sync on (sweep of 140 values): value -> note value in ms
+    const struct { double knob, ms; } rows[] = {
+        { 0.0, 5.2083 }, { 1.0e-6, 5.8594 }, { 5.0e-6, 7.8125 }, { 4.0e-5, 10.4167 }, { 1.0e-4, 11.7188 }, { 5.0e-4, 15.625 }, { 0.001, 20.8333 }, { 0.0025, 23.4375 }, { 0.005, 31.25 },
+        { 0.01, 41.6667 }, { 0.0158, 46.875 }, { 0.02, 62.5 }, { 0.04, 83.3333 }, { 0.05, 93.75 }, { 0.0794, 125.0 }, { 0.1, 166.6667 }, { 0.158, 187.5 }, { 0.2, 250.0 }, { 0.2512, 300.0 },
+        { 0.0278, 62.5 }, { 0.5, 500.0 } };
+    for (const auto& row : rows)
+    {
+        const auto bytes = wrapFxRack ({ fxModule ("FXReverb", 6.0, { { "kParamEnable", num (1.0) }, { "kParamType", text ("kHall") }, { "kParamPreDelay", num (row.knob) }, { "kParamPreDelayBeatSync", num (1.0) } }) });
+        const auto r = run (bytes);
+        CHECK_EQ (r.status, ImportStatus::ok);
+        CHECK_NEAR (slotPlain (r, 0, "reverb.predelay"), std::min (row.ms, 300.0), 1e-3);   // our pre-delay ends at 300 ms
+        CHECK (! hasReportItem (r, ItemKind::dropped, "kParamPreDelayBeatSync"));
+    }
+    // the sync off keeps the knob in seconds
+    const auto off = run (wrapFxRack ({ fxModule ("FXReverb", 6.0, { { "kParamEnable", num (1.0) }, { "kParamPreDelay", num (0.045) }, { "kParamPreDelayBeatSync", num (0.0) } }) }));
+    CHECK_NEAR (slotPlain (off, 0, "reverb.predelay"), 45.0, 0.05);
+}
+
+TEST (serum_fx_phaser_pole_count_and_depth2_ride_on_the_blend_and_depth2_keys)
+{
+    const auto r = run (wrapFxRack ({ fxModule ("FXPhaser", 8.0, { { "kParamEnable", num (1.0) }, { "kParamNumPoles", num (8.0) }, { "kParamDepth2", num (0.25) } }) }));
+    CHECK_EQ (r.status, ImportStatus::ok);
+    CHECK_NEAR (slotPlain (r, 0, "phaser.blend"), 7.0 * 100.0 / 17.0, 0.05);
+    CHECK_NEAR (slotPlain (r, 0, "phaser.depth2"), 12.0, 1e-3);
+    CHECK (! hasReportItem (r, ItemKind::dropped, "kParamNumPoles"));
+    CHECK (! hasReportItem (r, ItemKind::dropped, "kParamDepth2"));
+    // the source defaults: 4 poles, Depth 2 at 0.5
+    const auto d = run (wrapFxRack ({ fxModule ("FXPhaser", 8.0, { { "kParamEnable", num (1.0) } }) }));
+    CHECK_NEAR (slotPlain (d, 0, "phaser.blend"), 3.0 * 100.0 / 17.0, 0.05);
+    CHECK_NEAR (slotPlain (d, 0, "phaser.depth2"), 24.0, 1e-3);
 }

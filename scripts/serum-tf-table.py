@@ -2,7 +2,7 @@
 # SynthyBoy - transfer function table (gain, phase, group delay, coherence) of a unit from a dry and a wet capture of the same noise.
 # Copyright (C) 2026 Safian Szabolcs
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Usage: scripts/serum-tf-table.py DRY.wav WET.wav [--start S] [--end S] [--channel L|R] [--cross-channel L|R] [--nfft N] [--points N] [--fmin HZ] [--fmax HZ] [--csv FILE]
+"""Usage: scripts/serum-tf-table.py DRY.wav WET.wav [--start S] [--end S] [--channel L|R] [--cross-channel L|R] [--chain D,W] [--nfft N] [--points N] [--fmin HZ] [--fmax HZ] [--csv FILE]
 
 Welch cross-spectrum estimate H = <Y X*> / <X X*> of a stationary noise probe (Hann windows of --nfft samples, half overlap) between --start and --end
 seconds. Prints --points log-spaced frequencies as `f Hz  gain dB  phase deg  group delay ms  coherence`. A coherence far below 1 means the unit is not
@@ -34,6 +34,7 @@ def main():
     ap.add_argument("--fmin", type=float, default=30.0)
     ap.add_argument("--fmax", type=float, default=18000.0)
     ap.add_argument("--csv", default="")
+    ap.add_argument("--chain", default="", help="D,W: report P = (H - D) / W, the chain response of an output D dry + W P (for example 0.75,0.5 of the imported phaser at full wet)")
     a = ap.parse_args()
     try:
         (d, rate), (w, _) = load(a.dry), load(a.wet)
@@ -62,6 +63,9 @@ def main():
         print("window too short for --nfft", file=sys.stderr)
         return 1
     h = sxy / np.maximum(sxx, 1e-30)
+    if a.chain:
+        dg, wg = (float(v) for v in a.chain.split(","))
+        h = (h - dg) / wg
     coh = np.abs(sxy) ** 2 / np.maximum(sxx * syy, 1e-30)
     f = np.arange(len(h)) * rate / nf
     ph = np.unwrap(np.angle(h))

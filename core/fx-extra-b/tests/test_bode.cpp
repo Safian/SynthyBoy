@@ -462,6 +462,47 @@ TEST (bode_classic_allpass_pair_reference)
     }
 }
 
+TEST (bode_classic_output_mix_weights_the_sidebands_like_the_source)
+{
+    // reference (m-542): a 220 Hz sine through the source shifter at 100 Hz, Wet 100, Output Mix m and Width w; the line levels of the lower (120 Hz) and the upper (320 Hz) sideband
+    // as linear weights of the full level, left and right: { m, w, L lower, L upper, R lower, R upper }
+    const double cases[][6] = { { 0.5, 0.5, 0.375, 0.625, 0.125, 0.875 }, { -0.5, 0.5, 0.875, 0.125, 0.625, 0.375 }, { 0.25, 1.0, 0.75, 0.25, 0.0, 1.0 }, { 0.0, 0.0, 0.5, 0.5, 0.5, 0.5 } };
+    const double sr = 48000.0;
+    for (const auto& c : cases)
+    {
+        Bode bode;
+        bode.prepare (sr, 512);
+        bode.params.classic = true;
+        bode.params.shift = 0.1f;
+        bode.params.range = 1000.0f;
+        bode.params.dir = 1.0f;
+        bode.params.width = static_cast<float> (c[1]);
+        bode.params.outMix = static_cast<float> (c[0]);
+        bode.params.mix = 1.0f;
+        const int totalFrames = 240000;
+        auto sigL = makeSine (totalFrames, 220.0, sr);
+        auto sigR = sigL;
+        for (int start = 0; start < totalFrames; start += 240)
+            bode.process (sigL.data() + start, sigR.data() + start, 240);
+        auto dftMag = [&] (const std::vector<float>& s, double targetHz) -> double
+        {
+            double re = 0.0, im = 0.0;
+            const size_t from = 192000, len = 48000;
+            for (size_t i = 0; i < len; ++i)
+            {
+                const double ph = 2.0 * kPi * targetHz * static_cast<double> (from + i) / sr;
+                re += static_cast<double> (s[from + i]) * std::cos (ph);
+                im -= static_cast<double> (s[from + i]) * std::sin (ph);
+            }
+            return 2.0 * std::sqrt (re * re + im * im) / static_cast<double> (len);
+        };
+        CHECK (std::fabs (dftMag (sigL, 120.0) - c[2]) < 0.01);
+        CHECK (std::fabs (dftMag (sigL, 320.0) - c[3]) < 0.01);
+        CHECK (std::fabs (dftMag (sigR, 120.0) - c[4]) < 0.01);
+        CHECK (std::fabs (dftMag (sigR, 320.0) - c[5]) < 0.01);
+    }
+}
+
 TEST (bode_classic_inphase_phase_reference)
 {
     // reference (docs/measurements/measurements.csv, the classic Bode at shift 0, noise through the source, 116 s transfer function): the phase of the output against the input in degrees

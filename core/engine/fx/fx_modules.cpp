@@ -1054,6 +1054,12 @@ public:
         p.phaseOffset = V (b, d, phase) / 360.0f;
         p.depth2 = depth2 >= 0 ? V (b, d, depth2) : 0.0f;
         p.classicResponse = b[classicResponse] >= 0.5f;
+        if (p.classicResponse)
+        {
+            // the imported phaser: the pole count rides on the Blend key (1 .. 18 over 0 .. 100 %), the Depth 2 knob of the source (0 .. 1) on the Depth 2 key (0 .. 48)
+            p.classicPoles = 1 + static_cast<int> (std::lround (p.blend * static_cast<float> (kPhaserMaxPoles - 1)));
+            p.classicSpread = p.depth2 / 48.0f;
+        }
         fx.fast = f.lowCost;
         fx.set (p);
     }
@@ -1334,7 +1340,7 @@ public:
     {
         mono = K ("bode.mono_input"); shift = K ("bode.shift"); range = K ("bode.range"); dir = K ("bode.dir"); width = K ("bode.width"); delay = K ("bode.delay");
         sync = K ("bode.sync"); division = K ("bode.division"); feed = K ("bode.feed"); balance = K ("bode.balance"); blur = K ("bode.blur"); mix = K ("bode.mix");
-        retrig = K ("bode.retrig"); classicKey = K ("bode.classic");
+        retrig = K ("bode.retrig"); classicKey = K ("bode.classic"); outMix = K ("bode.classic_out_mix");
     }
     int moduleIndex() const noexcept override { return 11; }
     void prepare (double sr) override { fx.prepare (sr, kControlPeriod); }
@@ -1359,6 +1365,7 @@ public:
         p.range = V (b, d, range);
         p.dir = pct (b, d, dir);
         p.width = clamp01 (pct (b, d, width));
+        p.outMix = outMix >= 0 ? 0.01f * b[outMix] : 0.0f;
         const int s = choice (b, sync);
         p.bpm = s != 0;
         p.tempoBpm = f.bpm;
@@ -1394,6 +1401,7 @@ private:
     makeup::BandGains gains {};
     fx::Bode fx;
     int mono, shift, range, dir, width, delay, sync, division, feed, balance, blur, mix, retrig, classicKey;
+    int outMix;
     uint32_t lastNoteOns = 0;
     bool notesSeen = false;
 };
