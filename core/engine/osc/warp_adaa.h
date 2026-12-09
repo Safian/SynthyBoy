@@ -16,7 +16,7 @@ namespace warpadaa
 {
 inline bool isClassicTransfer (int type) noexcept
 {
-    return type == kWarpDistTubeClassic || type == kWarpDistSineShaperClassic || type == kWarpDistSoftSatClassic || type == kWarpDistSoftClipClassic;
+    return type == kWarpDistTubeClassic || type == kWarpDistSineShaperClassic || type == kWarpDistSoftSatClassic || type == kWarpDistSoftClipClassic || type == kWarpDistDiode2Classic;
 }
 
 template <typename Transfer>
@@ -45,7 +45,7 @@ inline float step (int type, State& s, float y, float a, bool fast) noexcept
     float out;
     switch (type)
     {
-        case kWarpDistTubeClassic: case kWarpDistSineShaperClassic: case kWarpDistSoftSatClassic: case kWarpDistSoftClipClassic:
+        case kWarpDistTubeClassic: case kWarpDistSineShaperClassic: case kWarpDistSoftSatClassic: case kWarpDistSoftClipClassic: case kWarpDistDiode2Classic:
             return stepClassic (s, y, [=] (float x) { return warpSample (type, x, a, 0.0f, fast); });
         case kWarpQuantize:
             return stepQuantize (s, y, 2.0f + (1.0f - a) * (1.0f - a) * 62.0f);

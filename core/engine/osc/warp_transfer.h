@@ -33,6 +33,24 @@ inline float classicSoftSatTransfer (float x, float amount) noexcept
     return x < 0.0f ? -out : out;
 }
 
+/** The Diode 2 warp of the source: one static curve F of the scaled input u = x (1 + 19 amount) (the input gain is linear in the amount, measured at six amounts), tabulated at
+    steps of 0.02 over +-2.6 and flat beyond (the output is the constant 0.5700 above and -0.6760 below; between 1.4 and 2.3 the curve falls from its peak 0.916 and jumps to the plateau). */
+inline float classicDiode2Transfer (float x, float amount) noexcept
+{
+    if (!std::isfinite (x) || !std::isfinite (amount))
+        return 0.0f;
+
+    static constexpr int kCount = 261;
+    static constexpr float kStep = 0.02f, kLimit = 2.6f;
+    static constexpr float table[kCount] = {
+#include "warp_diode2_transfer.inc"
+    };
+    const float u = std::clamp (x * (1.0f + 19.0f * std::clamp (amount, 0.0f, 1.0f)), -kLimit, kLimit);
+    const float pos = (u + kLimit) * (1.0f / kStep);
+    const int i = std::min (static_cast<int> (pos), kCount - 2);
+    return table[i] + (table[i + 1] - table[i]) * (pos - static_cast<float> (i));
+}
+
 inline float classicSineTransfer (float x, float amount) noexcept
 {
     if (!std::isfinite (x) || !std::isfinite (amount))
