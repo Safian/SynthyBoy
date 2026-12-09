@@ -730,6 +730,16 @@ TEST (serum_fx_bode_wet_maps_to_the_mix_without_a_static_gain)
     }
 }
 
+TEST (serum_fx_bode_output_mix_rides_on_the_classic_output_mix_key)
+{
+    const auto r = run (wrapFxRack ({ fxModule ("FXBode", 12.0, { { "kParamEnable", num (1.0) }, { "kParamOutputMix", num (-50.0) } }) }));
+    CHECK_EQ (r.status, ImportStatus::ok);
+    CHECK_NEAR (slotPlain (r, 0, "bode.classic_out_mix"), -50.0, 1e-3);
+    CHECK (! hasReportItem (r, ItemKind::dropped, "kParamOutputMix"));
+    const auto d = run (wrapFxRack ({ fxModule ("FXBode", 12.0, { { "kParamEnable", num (1.0) } }) }));
+    CHECK_NEAR (slotPlain (d, 0, "bode.classic_out_mix"), 0.0, 1e-3);
+}
+
 // The route onto the Level knob of an FX unit keeps the source depth: the module adds it to the source knob (gain (2 v)^2, classicLevelDb), so the 24 / 12 dB limit of the dB destinations does not apply
 // (a route of 25 percent at macro 100 gave +7.05 dB on the source, 12 dB at 50 percent, silence at -50 percent).
 TEST (serum_fx_level_route_keeps_the_source_depth)

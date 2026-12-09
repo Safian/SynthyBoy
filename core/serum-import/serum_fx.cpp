@@ -448,6 +448,16 @@ void Importer::fxEntry (int rack, int index, int node, const std::string& path)
         if (pn >= 0 && isNumber (pn)) { entry (ItemKind::imported, Reason::exact, area, mp + "/plainParams/kParamNumPoles", valueText (pn), "phaser.blend", fmt (blend), ""); consume (pn); }
         if (dn >= 0 && isNumber (dn)) { entry (ItemKind::imported, Reason::exact, area, mp + "/plainParams/kParamDepth2", valueText (dn), "phaser.depth2", fmt (depth2), ""); consume (dn); }
     }
+    if (type == kFxTypeBode)
+    {
+        // the Output Mix (-100 lower sideband only .. +100 upper only) of the source shifter: the weights of the sidebands of the imported (classic) Bode (fx-extra-b/bode.cpp)
+        if (const int on = find ("kParamOutputMix"); on >= 0 && isNumber (on))
+        {
+            const double mixv = put ("bode.classic_out_mix", std::clamp (num (on), -100.0, 100.0), nullptr);
+            entry (ItemKind::imported, Reason::exact, area, mp + "/plainParams/kParamOutputMix", valueText (on), "bode.classic_out_mix", fmt (mixv), "");
+            consume (on);
+        }
+    }
     // Measured Vintage, Hall, and Plate reverb mappings run before the generic parameter loop so kParamDelay never overwrites predelay.
     if (type == kFxTypeReverb && isMap (pp))
     {
