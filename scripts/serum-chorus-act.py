@@ -56,8 +56,9 @@ def make(a):
     notes = ",".join(f"60:100:{t:.4f}:0.002" for t in sorted(times))
     duration = max(times) + 4.0
     name = a.tag
-    common = ["--template", a.template, "--rack", "FXRack0", "--only-slot", str(a.slot), "--osc-volume", str(a.level), "--set", f"kParamRate={a.rate}", "--set", f"kParamFeedback={a.feedback}",
-              "--set", f"kParamDepth={a.depth}", "--set", f"kParamDelay={a.delay}", "--set", f"kParamDelay2={a.delay2}"]
+    common = ["--template", a.template, "--rack", "FXRack0", "--only-slot", str(a.slot), "--osc-volume", str(a.level)]
+    if not a.bare:
+        common += ["--set", f"kParamRate={a.rate}", "--set", f"kParamFeedback={a.feedback}", "--set", f"kParamDepth={a.depth}", "--set", f"kParamDelay={a.delay}", "--set", f"kParamDelay2={a.delay2}"]
     for kv in a.extra_set:
         common += ["--set", kv]
     for suffix, extra in (("", []), ("-in", ["--set", "kParamEnable=0"])):
@@ -283,6 +284,7 @@ def main():
     m.add_argument("--first-times", default="")
     m.add_argument("--tag", default="act")
     m.add_argument("--extra-set", action="append", default=[], help="further chorus parameter of the probe, kParamName=value (for example kParamWet=100, kParamFilt=2318)")
+    m.add_argument("--bare", action="store_true", help="keep the chorus settings of the template (the rate, feedback, depth and delay options then only describe the click analysis)")
     m.add_argument("--no-fit",action="store_true", help="analysis uses the engine tap model as it is (delay1, delay2, extent from the settings) instead of fitting it to the capture")
     m.add_argument("--win", type=float, default=0.045, help="analysis window after a click, seconds (at most the smallest gap)")
     m.add_argument("--max-ms", type=float, default=44.0, help="longest tap delay searched, ms")

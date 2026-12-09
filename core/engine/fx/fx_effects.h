@@ -339,18 +339,17 @@ class Chorus
 public:
     bool fast = false; // tier low: tanh, sin, exp, exp2 and pow by the cheaper forms of dsp/fastmath.h
     bool scalarLoops = false; // measurements (setSavingsOff, kSavingVectorFilters): the LFO refresh of the taps one by one also where the four lane form exists
+    int rackAwakeSamples = 0; // the imported rack clock (FxModule::rackAwakeSamples): the sweep also runs for this many samples of the block, set by the module before every block
     struct Params { float mix = 0.5f, rate = 0.4f, depth = 0.5f, feedback = 0.4f, delay1 = 0.002f, delay2 = 0.008f, cutoff = 260.0f, spread = 1.0f; int voices = 4; bool classic = false; };
     static constexpr int kMaxPairs = 4;
     /** Imported sweep extent per unit of depth (seconds): the two taps sweep over 0.07708 s at depth 1 (m-440), the slope per tap is 2 * extent * Rate Hz = 4.8177 ms/s per knob unit and Hz. */
     static constexpr float kClassicSweepPerDepth = 0.07708f;
-    /** The imported sweep advances only while the input or one of the taps is above the idle level (the source LFO pauses on silence, m-440). The level is fitted on the click pairs of the source with
-     *  feedback (depth knob 6 .. 20, Feedback 3 .. 50 percent, 17 captures, tap rms summed over all clicks): `kClassicIdleLevel * (depth / kClassicIdleDepth) ^ kClassicIdlePower` with the depth as the
-     *  fraction of the knob range, clamped at the depth clamp of the sweep (m-493). */
-    static constexpr float kClassicIdleLevel = 4.5e-7f;
-    static constexpr float kClassicIdleDepth = 0.1875f;
-    static constexpr float kClassicIdlePower = 3.5f;
-    /** After the last signal the sweep still runs for this long (seconds, m-440, m-475: with Feedback 0 the activity of a click is its length plus the longer tap delay plus this hold). */
-    static constexpr float kClassicIdleHoldSec = 0.032f;
+    /** The imported sweep advances only while the unit is awake (the source LFO pauses on silence, m-440): the input or one of the taps is above `kRackRestLevel` (within `kRackHoldSec` after the
+     *  last sample above it), or the rack is awake behind this unit (rackAwakeSamples). The level is `kRackRestLevel` from the depth `kClassicIdleDepthHigh` up and `kClassicIdleLevelLow` up to `kClassicIdleDepthLow`, linear between,
+     *  fitted without a mechanism (m-535): at the depth fraction 0.1875 (knob 6, Feedback 3 .. 60 percent, click pairs) the tap delays follow the source up to 4.8e-7 and the error grows from 5.5e-7 on; at 0.479 (the
+     *  h-pad Chorus, click pairs over gaps of 0.2 .. 8 s) from 7.0e-7 to 5e-6; at 0.8125 (the ladder Chorus, identical input stages of the takes with a lead-in note and 3 s of silence) from 6.5e-7 to 8e-7. */
+    static constexpr float kClassicIdleLevelLow = 4.77e-7f;
+    static constexpr float kClassicIdleDepthLow = 0.1875f, kClassicIdleDepthHigh = 0.4787f;
     /** The hold after the end of the first burst of signal after a fresh state is this much shorter (m-476): the sweep position of every later click then matches the source, a continuous series is unchanged. */
     static constexpr float kClassicFirstBurstTrimSec = 0.029f;
     /** The sweep of the source starts this much behind the stored phase: at the first signal after a fresh state the phase is set back by `rate * this` (m-488: the tap delays of every later click
@@ -777,7 +776,7 @@ private:
         const float sr = static_cast<float> (sampleRate);
         const float inc = classicRate / sr;
         const float inv = 1.0f / static_cast<float> (std::max (period, 1));
-        const float idleLevel = kClassicIdleLevel * std::pow (std::min (std::max (p.depth, 0.01f), 0.8125f) / kClassicIdleDepth, kClassicIdlePower);
+        const float idleLevel = kClassicIdleLevelLow + (kRackRestLevel - kClassicIdleLevelLow) * std::min (std::max ((p.depth - kClassicIdleDepthLow) * (1.0f / (kClassicIdleDepthHigh - kClassicIdleDepthLow)), 0.0f), 1.0f);
         const auto value = [&] (const ControlRamp& ramp, int i) { return ramp.active (period) ? ramp.at (t0, i, inv) : ramp.cur; };
         for (int i = 0; i < n; ++i)
         {
@@ -804,8 +803,8 @@ private:
             float taps[4], writes[4];
             readGroup (0, delays, taps);
             if (std::max (std::fabs (l[i]), std::fabs (r[i])) > idleLevel || std::max (std::max (std::fabs (taps[0]), std::fabs (taps[1])), std::max (std::fabs (taps[2]), std::fabs (taps[3]))) > idleLevel)
-                idleHold = static_cast<int> ((kClassicIdleHoldSec - (firstBurst ? kClassicFirstBurstTrimSec : 0.0f)) * sr);
-            const bool active = idleHold > 0;
+                idleHold = static_cast<int> ((kRackHoldSec - (firstBurst ? kClassicFirstBurstTrimSec : 0.0f)) * sr);
+            const bool active = idleHold > 0 || i < rackAwakeSamples;
             if (! active) firstBurst = false;
             if (idleHold > 0) --idleHold;
             const float fb = value (fbRamp, i);
@@ -870,7 +869,7 @@ public:
     /** The LFO runs on while the module is skipped on silence (FxChain, tier low): the same per sample steps as process (). */
     void idle (int n) noexcept
     {
-        if (p.classicMode && !classicStarted) return;
+        if (p.classicMode) return; // the imported sweep stands still while the unit sleeps (processClassic)
         const float sr = static_cast<float> (sampleRate);
         const float inc = p.rate / sr;
         for (int s = 0; s < n; ++s)

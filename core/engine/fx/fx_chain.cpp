@@ -8,6 +8,7 @@
 #include "fx_chain.h"
 #include "../dsp/section_timing.h"
 #include "../dsp/peak.h"
+#include "fx_dsp.h"
 
 #include <algorithm>
 
@@ -240,6 +241,7 @@ void FxChain::reset() noexcept
     for (auto& d : dlMs) { d.set (0); d.clear(); }
     for (int i = 0; i < 7; ++i) bandMuted[i] = prevBandMuted[i] = false;
     idleSettled = 0;
+    for (int& a : awakeBehind) a = 0;
     quietRun = 0;
     asleepNow = false;
     derivedSettled = 0;
@@ -1108,9 +1110,23 @@ void FxChain::runRack (int rack, float* l, float* r, int n, int t0, int depth) n
     if (depth > 2)
         return;
     const Plan& p = plan[static_cast<size_t> (rack)];
+    const bool clock = depth == 0 && rack == rackId; // the imported rack clock follows the units of the main rack only
+    int lastOut[32];
+    for (int& v : lastOut)
+        v = -1;
     for (int i = 0; i < p.count; ++i)
     {
         const Item& it = p.item[static_cast<size_t> (i)];
+        if (clock && !it.bypass)
+        {
+            if (it.pool)
+            {
+                if (pool->slot (it.index).running != nullptr)
+                    pool->slot (it.index).running->rackAwakeSamples = awakeBehind[i];
+            }
+            else if (it.index < kNumFxModules)
+                inst[it.index]->rackAwakeSamples = awakeBehind[i];
+        }
         if (it.bypass)
         {
             const bool defer = busDeferred && rack == rackId && depth == 0; // the engine applies the gain of a bus rack (busMakeup)
@@ -1123,6 +1139,18 @@ void FxChain::runRack (int rack, float* l, float* r, int n, int t0, int depth) n
             runSlot (it.index, l, r, n, t0);
         else
             runModule (it.index, l, r, n, t0, depth);
+        if (clock && !it.bypass)
+            lastOut[i] = lastAboveRest (l, r, n);
+    }
+    if (clock)
+    {
+        const int hold = static_cast<int> (kRackHoldSec * static_cast<float> (sr));
+        int later = -1; // the last sample of this block with signal above the rest level at the output of a unit behind the place i
+        for (int i = p.count - 1; i >= 0; --i)
+        {
+            awakeBehind[i] = later >= 0 ? std::max (0, hold - (n - later)) : std::max (0, awakeBehind[i] - n);
+            later = std::max (later, lastOut[i]);
+        }
     }
     const int rState = reorderState[rack];
     if (rState != 0)
@@ -1183,6 +1211,14 @@ void FxChain::idleRack (int rack, int n, int depth) noexcept
         else if (it.index == 15)
             idleRack (8, n, depth + 1), idleRack (9, n, depth + 1);
     }
+}
+
+int FxChain::lastAboveRest (const float* l, const float* r, int n) const noexcept
+{
+    for (int i = n - 1; i >= 0; --i)
+        if (std::max (std::fabs (l[i]), std::fabs (r[i])) > kRackRestLevel)
+            return i;
+    return -1;
 }
 
 void FxChain::process (float* l, float* r, int n, int t0) noexcept

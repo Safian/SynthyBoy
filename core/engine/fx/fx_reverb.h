@@ -1304,7 +1304,6 @@ private:
         // Imported Hall (kHall): per-channel 3 series Schroeder allpasses (g=0.620, 2^(1/3) ratio, R = L*2^(-1/6))
         // cross-coupled in a damped Figure-8 feedback loop (netApPtr[0..1]), with 1-sample output delay.
         constexpr float kApG = 0.620f;
-        constexpr float kHallIdleLevel = 1.0e-7f;
         const int nextPos = (netPos + 1) & netMask;
         const int nextFbPos = (netApPos + 1) & netApMask;
         const float fbRawL = readCubicPtr (netApPtr[0], netApPos, netApMask, cfg.hallFbTap[0]);
@@ -1326,7 +1325,7 @@ private:
         if (mod)
         {
             const float level = std::max (std::max (std::fabs (inL), std::fabs (inR)), std::max (std::fabs (hallOneSample[0]), std::fabs (hallOneSample[1]))) * cfg.outScale;
-            if (level > kHallIdleLevel)
+            if (level > kRackRestLevel)
             {
                 const double nc = hallLfoC * cfg.hallLfoDc - hallLfoS * cfg.hallLfoDs;
                 hallLfoS = hallLfoS * cfg.hallLfoDc + hallLfoC * cfg.hallLfoDs;
