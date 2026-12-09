@@ -3764,6 +3764,64 @@ TEST (fx_imported_chorus_depth_clamp_and_rate_law)
     CHECK_NEAR (shortGap, longGap, 0.03);
 }
 
+// The recirculated echoes of the imported chorus are not filtered again: on white noise (Rate 0.078 Hz, depth 0, Delay 18 ms, Feedback 34.9 percent, Filt 2318 Hz, Wet 100 percent) the
+// energy of the echo window of the source around 2 T over the window around T (T = the longer tap, 18.2 ms, windows +-2.5 ms of the impulse response) is -9.18 dB and the next echo over
+// this one -9.24 dB, flat across the third octave bands from 40 Hz to 9 kHz (m-493); a band filter inside the loop gave -7.9 dB broadband with a loss of 17 dB per pass above 4 kHz.
+TEST (fx_imported_chorus_feedback_echoes_follow_the_knob_gain_without_a_loop_filter)
+{
+    synth::Chorus ch;
+    ch.prepare (kSr);
+    synth::Chorus::Params p;
+    p.classic = true;
+    p.mix = 1.0f;
+    p.rate = 0.078125f;
+    p.depth = 0.0f;
+    p.feedback = 0.349167f;
+    p.delay1 = (0.95f * 18.0f + 1.0f) * 0.001f;
+    p.delay2 = (0.95f * 1.0f + 1.0f) * 0.001f;
+    p.voices = 1;
+    p.cutoff = 2318.0f;
+    p.spread = 1.0f;
+    ch.set (p);
+    ch.setPhase (0.0f);
+    const int n = static_cast<int> (kSr * 12.0);
+    std::vector<float> in (static_cast<size_t> (n)), l (static_cast<size_t> (n)), r (static_cast<size_t> (n));
+    uint32_t state = 12345u;
+    for (int i = 0; i < n; ++i)
+    {
+        state = state * 1664525u + 1013904223u;
+        in[static_cast<size_t> (i)] = l[static_cast<size_t> (i)] = r[static_cast<size_t> (i)] = 0.1f * (static_cast<float> (state >> 8) / 8388608.0f - 1.0f);
+    }
+    for (int pos = 0; pos < n; pos += 128)
+        ch.process (l.data() + pos, r.data() + pos, std::min (128, n - pos));
+    // the impulse response of the left channel from the cross correlation with the white input (valid for lags far inside the block)
+    const int skip = static_cast<int> (kSr * 0.2);
+    const auto response = [&] (int lag) {
+        double s = 0.0;
+        for (int i = skip; i < n - 8000; ++i)
+            s += static_cast<double> (l[static_cast<size_t> (i + lag)]) * static_cast<double> (in[static_cast<size_t> (i)]);
+        return s;
+    };
+    int tap = 0;
+    double best = 0.0;
+    for (int lag = static_cast<int> (kSr * 0.016); lag <= static_cast<int> (kSr * 0.021); ++lag)
+        if (std::fabs (response (lag)) > best) { best = std::fabs (response (lag)); tap = lag; }
+    const auto windowEnergy = [&] (int centre) {
+        double e = 0.0;
+        for (int lag = centre - static_cast<int> (kSr * 0.0025); lag <= centre + static_cast<int> (kSr * 0.0025); ++lag)
+            e += response (lag) * response (lag);
+        return e;
+    };
+    // the estimate of the white input leaves a noise floor in every window: the energy of a window far behind the last echo is taken off
+    const double floor = windowEnergy (static_cast<int> (kSr * 0.15));
+    const double e1 = windowEnergy (tap) - floor, e2 = windowEnergy (2 * tap) - floor, e3 = windowEnergy (3 * tap) - floor;
+    const double first = 10.0 * std::log10 (e2 / e1), second = 10.0 * std::log10 (e3 / e2);
+    if (std::fabs (first + 9.18) > 0.5 || std::fabs (second + 9.24) > 0.5)
+        std::printf ("    echo ratios %.2f / %.2f dB (source -9.18 / -9.24), tap %.2f ms\n", first, second, 1000.0 * tap / kSr);
+    CHECK (std::fabs (first + 9.18) < 0.5);
+    CHECK (std::fabs (second + 9.24) < 0.5);
+}
+
 TEST (fx_classic_hyper_preserves_stereo_and_dimension_taps)
 {
     synth::ClassicHyper ch;

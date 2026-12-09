@@ -332,9 +332,12 @@ public:
     static constexpr int kMaxPairs = 4;
     /** Imported sweep extent per unit of depth (seconds): the two taps sweep over 0.07708 s at depth 1 (m-440), the slope per tap is 2 * extent * Rate Hz = 4.8177 ms/s per knob unit and Hz. */
     static constexpr float kClassicSweepPerDepth = 0.07708f;
-    /** The imported sweep advances only while the input or one of the taps is above this level (the source LFO pauses on silence, m-440). The level is the one at which the sweep of the click probe
-     *  of the source stops together with the tail of the loop (m-475): the source output falls to exact digital silence at the same instant. */
-    static constexpr float kClassicIdleLevel = 1.4e-6f;
+    /** The imported sweep advances only while the input or one of the taps is above the idle level (the source LFO pauses on silence, m-440). The level is fitted on the click pairs of the source with
+     *  feedback (depth knob 6 .. 20, Feedback 3 .. 50 percent, 17 captures, tap rms summed over all clicks): `kClassicIdleLevel * (depth / kClassicIdleDepth) ^ kClassicIdlePower` with the depth as the
+     *  fraction of the knob range, clamped at the depth clamp of the sweep (m-493). */
+    static constexpr float kClassicIdleLevel = 4.5e-7f;
+    static constexpr float kClassicIdleDepth = 0.1875f;
+    static constexpr float kClassicIdlePower = 3.5f;
     /** After the last signal the sweep still runs for this long (seconds, m-440, m-475: with Feedback 0 the activity of a click is its length plus the longer tap delay plus this hold). */
     static constexpr float kClassicIdleHoldSec = 0.032f;
     /** The hold after the end of the first burst of signal after a fresh state is this much shorter (m-476): the sweep position of every later click then matches the source, a continuous series is unchanged. */
@@ -401,7 +404,7 @@ public:
                 const float f = p.cutoff / static_cast<float> (sampleRate);
                 const float correction = 0.85f + 0.95f * f * f;
                 classicFilter[0].design (Biquad::lowpass, p.cutoff * correction, 1.4f - 0.33f * f, 0.0f, sampleRate);
-                for (int j = 1; j < 4; ++j) classicFilter[j].copyCoefficients (classicFilter[0]);
+                classicFilter[1].copyCoefficients (classicFilter[0]);
             }
         }
         const MixGains mg (p.mix, p.classic ? 1.0f : -1.0f);
@@ -761,6 +764,7 @@ private:
         const float sr = static_cast<float> (sampleRate);
         const float inc = classicRate / sr;
         const float inv = 1.0f / static_cast<float> (std::max (period, 1));
+        const float idleLevel = kClassicIdleLevel * std::pow (std::min (std::max (p.depth, 0.01f), 0.8125f) / kClassicIdleDepth, kClassicIdlePower);
         const auto value = [&] (const ControlRamp& ramp, int i) { return ramp.active (period) ? ramp.at (t0, i, inv) : ramp.cur; };
         for (int i = 0; i < n; ++i)
         {
@@ -786,14 +790,16 @@ private:
             }
             float taps[4], writes[4];
             readGroup (0, delays, taps);
-            if (std::max (std::fabs (l[i]), std::fabs (r[i])) > kClassicIdleLevel || std::max (std::max (std::fabs (taps[0]), std::fabs (taps[1])), std::max (std::fabs (taps[2]), std::fabs (taps[3]))) > kClassicIdleLevel)
+            if (std::max (std::fabs (l[i]), std::fabs (r[i])) > idleLevel || std::max (std::max (std::fabs (taps[0]), std::fabs (taps[1])), std::max (std::fabs (taps[2]), std::fabs (taps[3]))) > idleLevel)
                 idleHold = static_cast<int> ((kClassicIdleHoldSec - (firstBurst ? kClassicFirstBurstTrimSec : 0.0f)) * sr);
             const bool active = idleHold > 0;
             if (! active) firstBurst = false;
             if (idleHold > 0) --idleHold;
             const float fb = value (fbRamp, i);
+            // the band limit acts on the input only: the recirculated echoes are not filtered again (the loop gain of the source is the feedback knob, flat from 40 Hz to 9 kHz)
+            const float filtered[2] = { classicFilter[0].process (l[i]), classicFilter[1].process (r[i]) };
             for (int j = 0; j < 4; ++j)
-                writes[j] = classicFilter[j].process (loopLimit (((j & 1) ? r[i] : l[i]) + fb * taps[j]));
+                writes[j] = loopLimit (filtered[j & 1] + fb * taps[j]);
             pushGroup (0, writes);
             linePos = (linePos + 1) & lineMask;
             const float dry = value (mixDryRamp, i), wet = 0.5f * value (mixWetRamp, i);
@@ -807,7 +813,7 @@ private:
         }
     }
 
-    Biquad classicFilter[4];
+    Biquad classicFilter[2];
     float classicCutoff = -1.0f, classicRate = 0.0f;
     int idleHold = 0;
     bool firstBurst = false;
