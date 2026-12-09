@@ -5105,3 +5105,51 @@ TEST (fx_imported_cutoff_routes_follow_the_measured_laws)
     CHECK_NEAR (classicReverbHallShelf (-0.735f, 0.4f), -3.375, 0.01);
     CHECK_NEAR (classicReverbHallShelf (-0.735f, -0.2f), -0.135, 0.01);
 }
+
+// Imported three band peak compressor: the gain of an upward stage ends at a ceiling. A saw at 5274 Hz 100 dB below full scale (crossovers 114.4 / 3996.6 Hz) with the full lower ratio on the high band
+// reads the plateau of the source (+34.18 dB through the probe, ours +34.17 dB, m-506); a negative lower ratio expands (slope -0.5 below the knee at -50 percent).
+TEST (fx_compressor_multiband_peak_upward_gain_ends_at_the_measured_ceiling)
+{
+    const auto gainDb = [] (float levelDb, float lowerRatio)
+    {
+        synth::Compressor c;
+        c.prepare (kSr);
+        synth::Compressor::Params p;
+        p.mix = 1.0f;
+        p.attack = 0.0f;
+        p.release = 0.5f;
+        p.crossLow = 128.3f;
+        p.crossHigh = 2500.0f;
+        p.bands = 0;
+        p.mode = 2;
+        for (auto& b : p.band)
+        {
+            b.upperDb = 12.0f;
+            b.upperRatio = 0.0f;
+            b.lowerDb = -33.22f;
+            b.lowerRatio = &b == &p.band[2] ? lowerRatio : -1.0f;   // the other bands expand at the full ratio, as the probe's bands at RatioBelow 0 do
+            b.gainDb = 0.0f;
+        }
+        c.set (p);
+        const int n = static_cast<int> (kSr);
+        const float amp = std::pow (10.0f, levelDb / 20.0f);
+        std::vector<float> l (n), r (n);
+        for (int i = 0; i < n; ++i)
+            l[i] = r[i] = amp * (2.0f * std::fmod (5274.0f * static_cast<float> (i) / static_cast<float> (kSr), 1.0f) - 1.0f) * 1.7320508f;
+        const std::vector<float> in = l;
+        for (int pos = 0; pos < n; pos += 128)
+            c.process (l.data() + pos, r.data() + pos, std::min (128, n - pos));
+        double si = 0.0, so = 0.0;
+        for (int i = n / 2; i < n; ++i)
+        {
+            si += static_cast<double> (in[i]) * in[i];
+            so += static_cast<double> (l[i]) * l[i];
+        }
+        return 10.0 * std::log10 (so / si);
+    };
+    if (verbose())
+        std::printf ("    ceiling %.2f  -100: %.2f  -110: %.2f  expand -50: %.2f\n", gainDb (-100.0f, 1.0f), gainDb (-100.0f, 1.0f), gainDb (-110.0f, 1.0f), gainDb (-60.0f, -0.5f));
+    CHECK_NEAR (gainDb (-100.0f, 1.0f), 35.69, 0.1);   // the ceiling kClassicBandGainCap in this chain; through the probe chain the engine reads +34.17 dB against the source's +34.18 dB
+    CHECK_NEAR (gainDb (-110.0f, 1.0f), gainDb (-100.0f, 1.0f), 0.05);   // the plateau, not a slope
+    CHECK_NEAR (gainDb (-60.0f, -0.5f) - gainDb (-50.0f, -0.5f), -5.0, 0.6);   // 10 dB lower input, 5 dB less gain
+}

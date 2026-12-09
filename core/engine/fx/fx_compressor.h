@@ -29,6 +29,7 @@ public:
     static constexpr float kClassicAttackTau = 0.492f;  // single band peak compressor: gain reduction attack time constant / Attack knob (m-438)
     static constexpr float kClassicReleaseTau = 0.949f; // and the release time constant / Release knob
     static constexpr float kClassicLimitCeiling =3.3244f; // +10.434 dBFS pre-master (+7.394 dBFS = 2.3425 post-master) post-makeup hard ceiling in the imported classic limiter before its 12 Hz HPF (m-396)
+    static constexpr float kClassicBandGainCap = 63.0f;  // classic three band peak compressor: the largest gain of a band (its upward and its expansion stages together), measured as the plateau of a deep input (m-506)
 
     /** The look-ahead in samples (the latency of the limit mode). */
     static int lookAheadFor (double sr) noexcept { return std::max (1, static_cast<int> (std::lround (kLookAheadSeconds * sr))); }
@@ -255,7 +256,7 @@ public:
                 }
                 else
                 {
-                    const float totalGain = std::clamp (gHi * gLo, 0.0f, 32.0f) * makeup;
+                    const float totalGain = std::clamp (gHi * gLo, 0.0f, multibandPeak ? kClassicBandGainCap : 32.0f) * makeup;
                     out[0] += sig[b][0] * totalGain;
                     out[1] += sig[b][1] * totalGain;
                 }

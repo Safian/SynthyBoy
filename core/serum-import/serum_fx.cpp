@@ -888,9 +888,9 @@ void Importer::fxEntry (int rack, int index, int node, const std::string& path)
             const std::string g = std::string ("compressor.") + kBand[b] + ".";
             derived ("kParamThreshUD" + n, g + "upper_threshold", kBandKneeDb[b] + offset, "multiband_upper_and_lower_knees");
             derived ("kParamDeadband" + n, g + "lower_threshold", lowerDb, "multiband_deadband_sets_lower_threshold");
-            // a per-band RatioBelow scales the global one with its cube (bass 808 Diesel: 0.318 global with bands 0.45 / 0 / 0.84 gives 2.9 / 0 / 18.8 %: stage 0.58 / 0.54 -> 0.41 / 0.23 dB; the product 14 / 0 / 27 % of m-330 left the quiet tail 0.3 .. 2.4 dB too loud; fitted on one preset, no mechanism, m-505)
+            // the lower ratio of a band is the global RatioBelow times (2 x the band RatioBelow - 1): 0.5 is neutral, below it the band expands, 1 is the full upward ratio (isolated sustained notes through each band, global 0.25 / 0.5 / 1 x band 0.25 / 0.5 / 1: deep slopes -0.50 / 0 / +1.00 at the global 1, m-506)
             const double bandBelow = std::clamp (fileOr (("kParamRatioBelow" + n).c_str(), 1.0), 0.0, 1.0);
-            const double lowerRatio = 100.0 * below * bandBelow * bandBelow * bandBelow;
+            const double lowerRatio = 100.0 * below * (2.0 * bandBelow - 1.0);
             derived ("kParamRatioBelow", g + "lower_ratio", lowerRatio, "multiband_upward_ratio_all_bands");
             derived ("kParamRatioBelow" + n, g + "lower_ratio", lowerRatio, "multiband_per_band_upward_ratio");
             derived ("kParamRatio" + n, g + "upper_ratio", 100.0 * strength * ratio, "multiband_downward_ratio");
