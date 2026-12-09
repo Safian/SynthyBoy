@@ -1508,7 +1508,14 @@ void Importer::modSlots()
         forMap (pp, [&] (const std::string& nm, int v, int) { if (! used[static_cast<size_t> (v)]) um.push_back ({ nm, v }); });
         for (const Unmapped& u : um)
         {
-            const char* why = u.name == "kParamCurveOut" ? "output_curve_display_not_modelled" : u.name.rfind ("kParamSmooth", 0) == 0 ? "modulation_slew_not_modelled" : u.name.rfind ("kParamDelay", 0) == 0 ? "modulation_delay_not_modelled" : "serum_feature_not_modelled";
+            if (u.name == "kParamCurveOut")
+            {
+                // the output curve value of a slot does not change the modulation (level of a volume route identical at -50 / 0 / 50 / 100, m-558)
+                entry (ItemKind::ignored, Reason::exact, area, name + "/plainParams/" + u.name, valueText (u.node), "", "", "output_curve_value_has_no_effect");
+                consume (u.node);
+                continue;
+            }
+            const char* why = u.name.rfind ("kParamSmooth", 0) == 0 ? "modulation_slew_not_modelled" : u.name.rfind ("kParamDelay", 0) == 0 ? "modulation_delay_not_modelled" : "serum_feature_not_modelled";
             entry (ItemKind::dropped, Reason::noEngineEquivalent, area, name + "/plainParams/" + u.name, valueText (u.node), "", "", why);
             consume (u.node);
         }
