@@ -1714,7 +1714,9 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
             if (t.wt == nullptr)
                 t.wt = builtinWavetableIfReady (kWavetableSaw);
             const float octSemis = static_cast<float> ((static_cast<int> (std::round (op.transpose)) / 12) * 12);
-            t.semis = noteSemis + foldSemis + octSemis + op.rawCoarseSemis + (vcApplies ? vc.detuneSemis : 0.0f);
+            // the imported sub oscillator without key tracking plays the fixed note (the oscillator's own C3) at every key, as the other oscillators do (m-550)
+            const float subNote = (classicSub && ! op.track) ? (op.fixedNote >= 0.5f ? op.fixedNote : 60.0f) : noteSemis + foldSemis;
+            t.semis = subNote + octSemis + op.rawCoarseSemis + (vcApplies ? vc.detuneSemis : 0.0f);
             pitchTap[tapIdx] = t.semis;
             pitchTapOn[tapIdx] = true;
             const int subWf = oi.frame >= 0 ? std::clamp (static_cast<int> (std::round (clamp01 (g.base[static_cast<size_t> (oi.frame)] * 0.01f) * 5.0f)), 0, 5) : 0;

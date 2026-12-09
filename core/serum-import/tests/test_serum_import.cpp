@@ -530,6 +530,21 @@ TEST (serum_voice_pitch_and_voice_amp_modulation_depths)
     CHECK (entryWith (r, "db_destination_depth_limited") < 0);
 }
 
+// The sub oscillator takes key tracking off and the Coarse modulation (m-550, m-551): both reach the engine, nothing is dropped.
+TEST (serum_sub_oscillator_pitch_tracking_and_coarse_destination)
+{
+    Preset p;
+    p.set ("Oscillator4", map ({ { "plainParams", plain ({ { "kParamEnable", 1 }, { "kParamPitchTrack", 0 } }) } }));
+    p.set ("ModSlot0", map ({ { "source", nums ({ 16, 0 }) }, { "destModuleTypeString", text ("Oscillator") }, { "destModuleID", num (4) }, { "destModuleParamName", text ("kParamCoarsePit") },
+                              { "destModuleParamID", num (6) }, { "plainParams", plain ({ { "kParamAmount", 10 } }) } }));
+    const SerumImportResult r = run (p.file());
+    CHECK_EQ (r.report.unaccounted, 0);
+    CHECK_EQ (norm (r, "osc4.pitch_track"), 0.0f);
+    CHECK_EQ (r.values.plain[modSlotParams (0).destination], static_cast<float> (modDestinationChoiceOf (static_cast<size_t> (findParamIndex (hashKey ("osc4.pitch_coarse"))))));
+    CHECK_NEAR (r.values.plain[modSlotParams (0).amount], 10.0, 1e-3);
+    CHECK (entryWith (r, "sub_pitch_track") >= 0);
+}
+
 // GROUPA1 (A347): the maximum compressor RATIO (1,000,000) is the Serum LIMIT detent: limit mode, the makeup gain drives into the limiter
 TEST (serum_compressor_ratio_at_its_maximum_is_the_limit_mode)
 {

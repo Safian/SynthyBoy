@@ -3263,6 +3263,76 @@ TEST (voice_imported_sub_sine_starts_inverted)
     CHECK (firstHalfSum (true) < -0.5);
 }
 
+// The imported sub oscillator without key tracking plays one pitch at every key (m-550): the reference plays 523 Hz at the keys 36 .. 84 (the oscillator's note 60 and its octave);
+// with tracking it follows the key.
+TEST (voice_imported_sub_without_pitch_tracking_plays_one_pitch)
+{
+    auto hz = [] (int key, bool track)
+    {
+        auto e = make();
+        set (*e, "master.volume", 0.0f);
+        set (*e, "master.velocity_track", 0.0f);
+        set (*e, "osc1.on", 0.0f);
+        set (*e, "filter1.on", 0.0f);
+        set (*e, "osc4.on", 1.0f);
+        set (*e, "osc4.type", static_cast<float> (kOscTypeSub));
+        set (*e, "osc4.wavetable", static_cast<float> (kWavetableSub));
+        set (*e, "osc4.frame", 0.0f);
+        set (*e, "osc4.level", 100.0f);
+        set (*e, "osc4.classic_sub", 1.0f);
+        set (*e, "osc4.pitch_track", track ? 1.0f : 0.0f);
+        set (*e, "env1.attack", 1.0f);
+        set (*e, "env1.sustain", 100.0f);
+        const auto out = run (*e, { sbtest::noteOn (0, key) }, 0.5);
+        const size_t a = 4800, b = 24000;
+        int crossings = 0;
+        for (size_t i = a + 1; i < b; ++i)
+            if ((out.left[i - 1] < 0.0f) != (out.left[i] < 0.0f)) ++crossings;
+        return 0.5 * crossings * 48000.0 / static_cast<double> (b - a);
+    };
+    CHECK_NEAR (hz (36, false) / hz (84, false), 1.0, 0.02);
+    CHECK_NEAR (hz (48, false) / hz (72, false), 1.0, 0.02);
+    CHECK_NEAR (hz (84, true) / hz (36, true), 16.0, 0.4);
+}
+
+// The Coarse modulation of the imported sub oscillator spans 128 st at 100 % like the other oscillators (m-551): a unipolar source at full value at 10 % moves it 12.8 st
+// (1.0608 octaves on the reference), a bipolar one half of that.
+TEST (voice_imported_sub_coarse_modulation_spans_128_semitones)
+{
+    auto hz = [] (double amount, bool bipolar)
+    {
+        auto e = make();
+        set (*e, "master.volume", 0.0f);
+        set (*e, "master.velocity_track", 0.0f);
+        set (*e, "osc1.on", 0.0f);
+        set (*e, "filter1.on", 0.0f);
+        set (*e, "osc4.on", 1.0f);
+        set (*e, "osc4.type", static_cast<float> (kOscTypeSub));
+        set (*e, "osc4.wavetable", static_cast<float> (kWavetableSub));
+        set (*e, "osc4.frame", 0.0f);
+        set (*e, "osc4.level", 100.0f);
+        set (*e, "osc4.classic_sub", 1.0f);
+        set (*e, "matrix.classic_transfer", 1.0f);
+        set (*e, "macro.1", 100.0f);
+        set (*e, "mod01.source", srcChoice ("macro1"));
+        set (*e, "mod01.destination", dstChoice ("osc4.pitch_coarse"));
+        set (*e, "mod01.amount", static_cast<float> (amount));
+        set (*e, "mod01.bipolar", bipolar ? 1.0f : 0.0f);
+        set (*e, "env1.attack", 1.0f);
+        set (*e, "env1.sustain", 100.0f);
+        const auto out = run (*e, { sbtest::noteOn (0, 48) }, 0.5);
+        const size_t a = 4800, b = 24000;
+        int crossings = 0;
+        for (size_t i = a + 1; i < b; ++i)
+            if ((out.left[i - 1] < 0.0f) != (out.left[i] < 0.0f)) ++crossings;
+        return 0.5 * crossings * 48000.0 / static_cast<double> (b - a);
+    };
+    const double plain = hz (0.0, false);
+    CHECK_NEAR (std::log2 (hz (10.0, false) / plain), 1.0608, 0.05);
+    CHECK_NEAR (std::log2 (hz (-10.0, false) / plain), -1.0591, 0.05);
+    CHECK_NEAR (std::log2 (hz (10.0, true) / plain), 0.5278, 0.05);
+}
+
 // A host that has rendered before has its free-run LFO clocks ahead: advanceFreeRunLfos moves them like silent blocks do.
 TEST (voice_advance_free_run_lfos_equals_silent_blocks)
 {

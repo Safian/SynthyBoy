@@ -1076,6 +1076,7 @@ Importer::Dest Importer::destOf (const std::string& type, int id, const std::str
         {
             if (param == "kParamOctave") { out.key = "osc4.transpose"; out.ok = true; out.fid = Fid::close; out.note = "octave_times_12_in_transpose"; return out; }
             if (param == "kParamPitch") { out.key = "osc4.pitch_coarse"; out.ok = true; out.fid = Fid::close; out.note = "semitones_in_pitch_coarse"; return out; }
+            if (param == "kParamCoarsePit") { out.key = "osc4.pitch_coarse"; out.ok = true; return out; }   // the 128 st span of the other oscillators' Coarse (m-551)
             if (fromRules ({ "Sub", "OscZone" }, 4)) return out;
         }
     }

@@ -10,6 +10,7 @@ Usage: scripts/serum-route-probe.py OUT_DIR --target-type TYPE --target-id ID --
   slot SLOT kept, its source the macro MACRO (0 based), its destination the given type / module id / parameter name / parameter id, amount and macro value from the grid
   (--curve sets kParamCurveIn of the slot). --extra appends serum-variants.py ops (set:/key:/...) to every variant. Each variant is rendered by the reference runner and by the
   native import. The measure is read from the window --from .. --to (seconds of the capture) of the mean channel:
+    hz        the strongest spectral line in Hz, absolute
     level     rms in dB relative to the row amount 0 / value 0
     pitch     the strongest spectral line in octaves relative to the same row
     centroid  the spectral centroid in Hz (20 Hz .. 20 kHz), absolute
@@ -64,7 +65,7 @@ def main() -> int:
     ap.add_argument("--only", help="the one source kept (default osc<OSC>)")
     ap.add_argument("--slot", type=int, default=11)
     ap.add_argument("--macro", type=int, default=4)
-    ap.add_argument("--measure", choices=["level", "pitch", "centroid"], default="level")
+    ap.add_argument("--measure", choices=["level", "pitch", "hz", "centroid"], default="level")
     ap.add_argument("--amounts", default="25 50 100")
     ap.add_argument("--values", default="0 25 50 75 100")
     ap.add_argument("--key", type=int, default=60)
@@ -89,6 +90,7 @@ def main() -> int:
     if a.extra:
         base += ";" + a.extra
     grid = [(0.0, 0.0)] + [(float(amt), float(val)) for amt in a.amounts.split() for val in a.values.split()]
+    grid = [g for i, g in enumerate(grid) if g not in grid[:i]]
     variants = [f"{tag(amt, val)}={base};set:ModSlot{a.slot}.kParamAmount={amt};set:Macro{a.macro}.kParamValue={val}" for amt, val in grid]
     notes = a.notes or f"{a.key}:100:0.1:1.5"
     cmd = [sys.executable, str(HERE / "serum-variants.py"), a.case, str(a.out_dir), "--notes", notes, "--duration", str(a.duration)] + variants
@@ -97,7 +99,7 @@ def main() -> int:
         print(res.stdout + res.stderr, file=sys.stderr)
         return 1
     ref0 = nat0 = None
-    unit = {"level": "dB re row 0", "pitch": "octaves re row 0", "centroid": "Hz"}[a.measure]
+    unit = {"level": "dB re row 0", "pitch": "octaves re row 0", "hz": "Hz of the strongest line", "centroid": "Hz"}[a.measure]
     print(f"{'amount':>6s} {'value':>6s} {'reference':>10s} {'native':>10s}  ({unit})")
     for amt, val in grid:
         d = a.out_dir / "run" / tag(amt, val)

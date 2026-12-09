@@ -866,6 +866,14 @@ void Importer::subOsc()
     for (const Unmapped& u : um)
     {
         if (used[static_cast<size_t> (u.node)]) continue;
+        if (u.name == "kParamPitchTrack" && isNumber (u.node))
+        {
+            // the sub oscillator without key tracking plays the same pitch at every key (the oscillator's fixed note), as the other oscillators do (m-550)
+            const double st = store ("osc4.pitch_track", num (u.node) >= 0.5 ? 1.0 : 0.0);
+            entry (ItemKind::imported, Reason::exact, area, on + "/plainParams/kParamPitchTrack", valueText (u.node), "osc4.pitch_track", fmt (st), "sub_pitch_track");
+            consume (u.node);
+            continue;
+        }
         entry (ItemKind::dropped, Reason::noEngineEquivalent, area, on + "/plainParams/" + u.name, valueText (u.node), "", "", "serum_feature_not_modelled");
         consume (u.node);
     }
