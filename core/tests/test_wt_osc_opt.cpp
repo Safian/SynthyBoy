@@ -539,6 +539,78 @@ TEST (imported_wavetable_output_reproduces_the_short_onset_across_warp_qualities
     }
 }
 
+// The reference's plain table read holds every harmonic below Nyquist at its stored level (0.00 dB up to 24 kHz over 1 .. 24 kHz, +-0.06 dB, m-462) and has no aliased
+// partial above it. The native read of an imported table (law 1, exactBand) builds its cycle to the exact harmonic count of the pitch and filters with the flat taps.
+TEST (imported_plain_table_keeps_every_harmonic_below_nyquist_and_none_above)
+{
+    constexpr int kTop = 600;
+    std::vector<std::vector<float>> cosine (1, std::vector<float> (Wavetable::kCycle / 2 + 1)), sine = cosine;
+    for (int h = 1; h <= kTop; ++h)
+        sine[0][static_cast<size_t> (h)] = 1.0f / static_cast<float> (h); // every harmonic at 1 / h
+    Wavetable table;
+    table.build (cosine, sine, false);
+    constexpr double kRate = 48000.0;
+    for (const int key : { 60, 72, 84 })
+    {
+        OscTick t;
+        t.wt = &table;
+        t.active = true;
+        t.level = 1.0f;
+        t.semis = static_cast<float> (key);
+        t.law = 1;
+        t.smooth = true;
+        t.blendLevels = true;
+        t.exactBand = true;
+        WtOsc osc;
+        Rng rng;
+        MorphCache cache;
+        osc.prepareMorph();
+        cache.prepare();
+        osc.start (0.0f, 0.0f, rng);
+        std::vector<float> out;
+        for (int period = 0; period < 400; ++period)
+        {
+            float left[kControlPeriod], right[kControlPeriod];
+            osc.update (t, kRate, rng);
+            osc.updateMorph (kRate, period == 0, &cache);
+            osc.render (0, kControlPeriod, left, right, nullptr, kRate);
+            if (period >= 100)
+                out.insert (out.end(), left, left + kControlPeriod);
+        }
+        CHECK (osc.isMorphActive());
+        const double f0 = 440.0 * std::pow (2.0, (key - 69) / 12.0);
+        const int K = static_cast<int> (0.5 * kRate / f0);
+        auto level = [&] (double f) // Hann windowed single frequency amplitude
+        {
+            double re = 0.0, im = 0.0, wsum = 0.0;
+            const size_t n = out.size();
+            for (size_t i = 0; i < n; ++i)
+            {
+                const double w = 0.5 - 0.5 * std::cos (2.0 * M_PI * static_cast<double> (i) / static_cast<double> (n));
+                re += w * out[i] * std::cos (2.0 * M_PI * f * static_cast<double> (i) / kRate);
+                im += w * out[i] * std::sin (2.0 * M_PI * f * static_cast<double> (i) / kRate);
+                wsum += w;
+            }
+            return 2.0 * std::sqrt (re * re + im * im) / wsum;
+        };
+        const double a1 = level (f0);
+        CHECK (a1 > 0.05);
+        for (int k = 2; k <= K; ++k)
+        {
+            const double db = 20.0 * std::log10 (level (k * f0) * k / a1);
+            CHECK_NEAR (db, 0.0, 0.2); // 1 / h at every harmonic, to the Nyquist frequency
+        }
+        for (int k = K + 1; k <= kTop; k += 7)
+        {
+            const double fold = std::fabs (kRate * std::round (k * f0 / kRate) - k * f0);
+            const double near = fold / f0 - std::round (fold / f0);
+            if (std::fabs (near) < 0.2)
+                continue; // lands on a real harmonic
+            CHECK (20.0 * std::log10 (level (fold) / a1) < -70.0); // no alias
+        }
+    }
+}
+
 TEST (imported_warp_pair_keeps_its_timing_across_render_chunks)
 {
     std::vector<std::vector<float>> cosine (1, std::vector<float> (Wavetable::kCycle / 2 + 1));

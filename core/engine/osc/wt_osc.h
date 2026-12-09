@@ -61,7 +61,8 @@ struct OscTick
     bool fastMath = false;                // economy group Math (tier low): the warps use the cheaper forms of dsp/fastmath.h
     bool scalarWarp = false;              // measurements (setSavingsOff, kSavingVectorWarp): the oversampled samples one by one also where the four lane form exists
     bool blendLevels = false;             // tier high: an unwarped, unmorphed table read cross-fades the two adjacent band limit levels (Wavetable::levelBlend) instead of switching
-    bool padding[6] = {};                 // explicit: 10 bools + 6 = 16 bytes, so that the size is the sum of the fields on 32 and 64 bit
+    bool exactBand = false;               // imported plain table (tier high): the cycle read is built to the exact harmonic count of the pitch (buildBandCycle), not taken from a mip level
+    bool padding[5] = {};                 // explicit: 11 bools + 5 = 16 bytes, so that the size is the sum of the fields on 32 and 64 bit
 };
 static_assert (sizeof (OscTick) == 2 * sizeof (void*) + 30 * 4 + 16, "OscTick must not have padding bytes (WtOsc::update compares ticks as bytes)");
 
@@ -75,7 +76,7 @@ inline bool sameOscTick (const OscTick& a, const OscTick& b) noexcept
         && a.warpPhase[0] == b.warpPhase[0] && a.warpPhase[1] == b.warpPhase[1] && a.warpSpread[0] == b.warpSpread[0] && a.warpSpread[1] == b.warpSpread[1]
         && a.startPhase == b.startPhase && a.active == b.active && a.remap == b.remap && a.morphType == b.morphType && a.morphAmount == b.morphAmount
         && a.morphSpread == b.morphSpread && a.oversample == b.oversample && a.smooth == b.smooth && a.lowWarp == b.lowWarp && a.lowMorph == b.lowMorph && a.fastMath == b.fastMath && a.scalarWarp == b.scalarWarp && a.shareMorph == b.shareMorph
-        && a.blendLevels == b.blendLevels;
+        && a.blendLevels == b.blendLevels && a.exactBand == b.exactBand;
 }
 
 /** Hermite interpolation of the four samples x[-1], x[0], x[1], x[2] at x[0] + f. */
@@ -810,7 +811,7 @@ public:
         {
             if (firstOfNote)
                 return false;
-            if (t.morphType != kMorphNone && t.wt != nullptr && t.wt->spectrumReady() && !morphBuf.empty())
+            if (t.wt != nullptr && !morphBuf.empty() && ((t.morphType != kMorphNone && t.wt->spectrumReady()) || bandOnly (t)))
             {
                 if (!morphActive || morphAge >= (t.lowMorph ? 2 * kMorphRebuild : kMorphRebuild))
                     return false;
@@ -1107,12 +1108,15 @@ public:
         return kOrder[n & 7u] * (P / 8);
     }
 
+    /** The tick reads its table as exact band limited cycles (OscTick::exactBand) through the morph machinery, with no spectral morph. */
+    static bool bandOnly (const OscTick& t) noexcept { return t.exactBand && t.morphType == kMorphNone; }
+
     /** Called once per control period (after update ()): rebuilds the morphed cycles every kMorphRebuild samples (2 kMorphRebuild at tier low), staggered per voice (setMorphStagger ()).
         When `tick.wt->spectrumReady ()` is false (spectrum still building on the background thread), morphActive stays false and render () plays the plain wavetable until ready. */
     void updateMorph (double sampleRate, bool firstOfNote, MorphCache* cache = nullptr) noexcept
     {
         const bool wasMorphActive = morphActive;
-        morphActive = tick.morphType != kMorphNone && tick.wt != nullptr && tick.wt->spectrumReady() && !morphBuf.empty();
+        morphActive = tick.wt != nullptr && !morphBuf.empty() && ((tick.morphType != kMorphNone && tick.wt->spectrumReady()) || bandOnly (tick));
         if (!morphActive)
         {
             morphAge = 0;
@@ -1139,16 +1143,17 @@ public:
             const int K = std::min (Wavetable::kHarmonics - 1, static_cast<int> (nyq / fmax));
             for (int g = 0; g < groups; ++g)
             {
-                const float spreadShift = groups > 1 ? tick.morphSpread * 2.0f * static_cast<float> (g) / static_cast<float> (groups - 1) : 0.0f;
+                const float spreadShift = groups > 1 && !bandOnly (tick) ? tick.morphSpread * 2.0f * static_cast<float> (g) / static_cast<float> (groups - 1) : 0.0f;
                 const float framePos = tick.smooth && wt.numFrames() > 0
                     ? smoothFrame (tick.frame, wt.numFrames(), tick.law)
-                    : tick.frame * static_cast<float> (std::max (wt.numFrames() - 1, 0));
+                    : (bandOnly (tick) && wt.numFrames() > 0 ? static_cast<float> (steppedFrame (tick.frame, wt.numFrames(), tick.law))
+                                                              : tick.frame * static_cast<float> (std::max (wt.numFrames() - 1, 0)));
                 MorphCache::Key key;
                 key.wt = &wt;
                 key.framePos = framePos;
                 key.m = clamp01 (tick.morphAmount + spreadShift);
                 key.phaseInc = tick.morphType == kMorphVocode ? incMax : 0.0f; // only Vocode reads the phase increment (buildMorphCycle): the other types share their cycles across pitches of the same band limit
-                key.type = tick.morphType;
+                key.type = bandOnly (tick) ? kBandCycleType : tick.morphType;
                 key.maxHarmonic = K;
                 key.hostRate = sampleRate;
                 key.fast = tick.lowMorph;
@@ -1187,7 +1192,12 @@ public:
                     {
                         SB_SECTION (sections::oscMorphBuild);
                         if (morphScratchPtr != nullptr)
-                            buildMorphCycle (wt, framePos, true, tick.morphType, key.m, K, incMax, sampleRate, b, *morphScratchPtr, tick.lowMorph, tick.scalarWarp, reference_);
+                        {
+                            if (bandOnly (tick))
+                                buildBandCycle (wt, framePos, K, b, *morphScratchPtr);
+                            else
+                                buildMorphCycle (wt, framePos, true, tick.morphType, key.m, K, incMax, sampleRate, b, *morphScratchPtr, tick.lowMorph, tick.scalarWarp, reference_);
+                        }
                         if (cache != nullptr && (reference_ || !moving))
                             cache->store (key, b - 1);
                     }
@@ -1229,8 +1239,9 @@ public:
         {
             // The unwarped oscillator uses the first lane's idle warp history.
             static_assert (2 * classicwt::kPlainHistory <= kTaps - 1, "plain output fits one warp history");
-            classicwt::filterPlain (L, n, history.data(), classicwt::kWavetableTaps1);
-            classicwt::filterPlain (R, n, history.data() + classicwt::kPlainHistory, classicwt::kWavetableTaps1);
+            const auto& plainTaps = bandOnly (tick) && morphActive ? classicwt::kWavetableTapsBand : classicwt::kWavetableTaps1;
+            classicwt::filterPlain (L, n, history.data(), plainTaps);
+            classicwt::filterPlain (R, n, history.data() + classicwt::kPlainHistory, plainTaps);
             classicPlainDirty = true;
         }
     }

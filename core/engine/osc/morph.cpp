@@ -571,5 +571,47 @@ void buildMorphCycle (const Wavetable& wt, float framePos, bool interpolate, int
     dst[kN + 1] = dst[1];
     dst[kN + 2] = dst[2];
 }
+
+void buildBandCycle (const Wavetable& wt, float framePos, int maxHarmonic, float* out, MorphScratch& sc) noexcept
+{
+    if (wt.numKeys() <= 0)
+    {
+        std::fill (out - 1, out + kN + 3, 0.0f);
+        return;
+    }
+    const Wavetable::KeyPair kp = wt.locate (framePos);
+    const float u = wt.numKeys() > 1 ? kp.w : 0.0f;
+    const int16_t* a = wt.cycle (kp.a, 0);
+    const int16_t* b = u > 0.0f ? wt.cycle (kp.a + 1, 0) : nullptr;
+    const float s = wt.scale();
+    for (int i = 0; i < kN; ++i)
+    {
+        sc.re[i] = s * (b != nullptr ? lerp (static_cast<float> (a[i]), static_cast<float> (b[i]), u) : static_cast<float> (a[i]));
+        sc.im[i] = 0.0f;
+    }
+    // the unscaled inverse transform of a real signal is N times the conjugate of its spectrum: keep the bins 0 .. K and N - K .. N - 1, conjugate, scale, transform back
+    inverseFft (sc.re, sc.im, kN);
+    const int K = std::clamp (maxHarmonic, 0, kH - 1);
+    const float inv = 1.0f / static_cast<float> (kN);
+    std::fill (sc.re + K + 1, sc.re + (kN - K), 0.0f);
+    std::fill (sc.im + K + 1, sc.im + (kN - K), 0.0f);
+    for (int k = 0; k <= K; ++k)
+    {
+        sc.re[k] *= inv;
+        sc.im[k] *= -inv;
+    }
+    for (int k = kN - K; k < kN; ++k)
+    {
+        sc.re[k] *= inv;
+        sc.im[k] *= -inv;
+    }
+    inverseFft (sc.re, sc.im, kN);
+    for (int i = 0; i < kN; ++i)
+        out[i] = sc.re[i];
+    out[-1] = out[kN - 1];
+    out[kN] = out[0];
+    out[kN + 1] = out[1];
+    out[kN + 2] = out[2];
+}
 } // namespace synth
 } // namespace synthyboy

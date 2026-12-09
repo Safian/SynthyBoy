@@ -110,3 +110,27 @@ TEST (morph_random_amplitudes_keeps_its_level)
     // deterministic: the same arguments give the same cycle
     CHECK (cycleRms (bell, kMorphRandomAmplitudes, 0.3f, 64) == cycleRms (bell, kMorphRandomAmplitudes, 0.3f, 64));
 }
+
+// buildBandCycle (the cycle an imported plain table reads, OscTick::exactBand) is the table cut at the exact harmonic count: the same cycle as buildMorphCycle of type none at
+// that count (the spectrum path), made from the stored level 0 cycles, so a table that is no stored spectrum needs none.
+TEST (band_cycle_is_the_table_cut_at_the_exact_harmonic_count)
+{
+    const Wavetable saw = sawTable();
+    static MorphScratch scratch;
+    static std::vector<float> band (static_cast<size_t> (kCyc) + 4), spec (static_cast<size_t> (kCyc) + 4);
+    for (int K : { 22, 45, 91, 183, 366 })
+    {
+        buildBandCycle (saw, 0.0f, K, band.data() + 1, scratch);
+        buildMorphCycle (saw, 0.0f, true, kMorphNone, 0.0f, K, 0.005f, 44100.0, spec.data() + 1, scratch);
+        double err = 0.0, ref = 0.0;
+        for (int i = 0; i < kCyc; ++i)
+        {
+            const double a = band[static_cast<size_t> (i) + 1], b = spec[static_cast<size_t> (i) + 1];
+            err += (a - b) * (a - b);
+            ref += b * b;
+        }
+        CHECK (10.0 * std::log10 (err / ref + 1.0e-20) < -60.0); // the 16 bit storage of the level 0 cycles is the difference
+        CHECK_EQ (band[0], band[static_cast<size_t> (kCyc)]); // the guard samples of the read
+        CHECK_EQ (band[static_cast<size_t> (kCyc) + 1], band[1]);
+    }
+}

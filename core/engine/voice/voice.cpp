@@ -1715,6 +1715,7 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
             t.morphAmount = 0.0f;
             t.morphSpread = 0.0f;
             t.smooth = false;
+            t.exactBand = false;
             remapInit[o] = false;
             t.oversample = g.oversample;
             t.lowWarp = (g.economy & kEconomyWarp) != 0;
@@ -1850,6 +1851,9 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
             t.scalarWarp = g.scalarWarp;
             t.blendLevels = g.quality >= 2 && (synthyboy::measure::off() & synthyboy::measure::kLevelBlend) == 0; // tier high: the band limit levels of the plain table read are cross-faded (WtOsc::mipBlend)
             t.shareMorph = g.lowShareMorph;
+            // an imported plain table at tier high reads cycles built to the exact harmonic count of the pitch (WtOsc::updateMorph, buildBandCycle): the measured reference keeps every harmonic below Nyquist and none above
+            t.exactBand = t.blendLevels && t.law == 1 && t.morphType == kMorphNone && t.frameSpread == 0.0f && !t.oversample && t.warp[0] == 0 && t.warp[1] == 0
+                && (synthyboy::measure::off() & synthyboy::measure::kExactBand) == 0;
             t.remap = nullptr;
             if (cs != nullptr)
             {
@@ -1891,7 +1895,7 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
             if (!deferred) // level 0 of this period: the render is exactly zero, the update waits for the next period that is not
             {
                 osc[o].update (t, g.sampleRate, rng);
-                if (t.morphType != kMorphNone || osc[o].isMorphActive())
+                if (t.morphType != kMorphNone || t.exactBand || osc[o].isMorphActive())
                     osc[o].updateMorph (g.sampleRate, fresh, g.morphCache);
                 else
                     osc[o].clearMorphInactive();

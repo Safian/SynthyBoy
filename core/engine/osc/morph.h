@@ -34,6 +34,13 @@ void warmMorphTables() noexcept;
     are used by Vocode. `scalarTransform`: the inverse transform runs its scalar loops also where the NEON form exists (the same bits; measurements, --scalar-warp). `fast` (tier low): the transform of the real signal runs as one complex transform of half the size (rounding differs by about 1e-7 relative). Real time safe. `referenceBuild`: the build as it was before the work on the known zero bins (tests only: the same bits, slower). */
 void buildMorphCycle (const Wavetable& wt, float framePos, bool interpolate, int type, float m, int maxHarmonic, float phaseInc, double hostRate, float* out,
                       MorphScratch& scratch, bool fast = false, bool scalarTransform = false, bool referenceBuild = false) noexcept;
+/** The marker of `MorphCache::Key::type` for a cycle made by buildBandCycle (). */
+constexpr int kBandCycleType = -1;
+
+/** Builds one band limited cycle (the layout of buildMorphCycle: out[-1] .. out[kCycle + 2]) of the table at `framePos` with exactly the harmonics 1 .. `maxHarmonic` kept at their stored level
+    (no taper, no mip level: the level 0 cycles of the two neighbouring keys are mixed by the key weight, transformed, cut at `maxHarmonic` and transformed back; DC is kept). The cycle an
+    imported plain wavetable reads (`OscTick::exactBand`). Real time safe: the work arrays are the scratch. */
+void buildBandCycle (const Wavetable& wt, float framePos, int maxHarmonic, float* out, MorphScratch& scratch) noexcept;
 /** The last cycles that buildMorphCycle () made, by their arguments: a chord that is played again (or the same note on several voices) asks for the same cycles again, and a
     copy gives the same samples as a new build. One per engine (allocated in prepare ()); the audio thread only. */
 class MorphCache
