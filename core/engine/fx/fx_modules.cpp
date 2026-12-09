@@ -12,6 +12,7 @@
 
 #include "../voice/classic_filter_drive.h"
 #include "fx_distortion_table.h"
+#include "fx_djmixer.h"
 #include "fx_effects.h"
 #include "fx_hyper.h"
 #include "fx_module.h"
@@ -483,6 +484,11 @@ public:
         highLeft = {};
         highRight = {};
         useClassicHigh12 = false;
+        useClassicDj = false;
+        djLeft = {};
+        djRight = {};
+        djKnobRamp[0].reset();
+        djKnobRamp[1].reset();
     }
     void configure (const FxFrame& f, const float* b, const float* d) noexcept override
     {
@@ -598,6 +604,26 @@ public:
             useClassicAllpasses = nextClassicAllpasses;
         }
         useClassicRingMod = useClassicMix && filters::extraFilterTypeOf (s.model, s.style) == static_cast<int> (filters::FilterType::RingMod);
+        // The imported DJ Mixer: one measured second order section per knob position (fx_djmixer.h); the knob is recovered from the cutoff of the importer's Freq mapping.
+        const bool nextClassicDj = useClassicMix && filters::extraFilterTypeOf (s.model, s.style) == static_cast<int> (filters::FilterType::DJMixerXfer);
+        if (nextClassicDj != useClassicDj)
+        {
+            djLeft = {};
+            djRight = {};
+            djKnobRamp[0].reset();
+            djKnobRamp[1].reset();
+            useClassicDj = nextClassicDj;
+        }
+        if (useClassicDj)
+        {
+            const auto knobOf = [] (float hz) { return std::clamp ((12.0f * std::log2 (std::max (hz, 1.0f) / 440.0f) + 69.0f) / 135.0f, 0.0f, 1.0f); };
+            djRate = f.sampleRate;
+            djReso = s.resonance;
+            djKnobRamp[0].set (knobOf (centreHz));   // the Stereo knob does not move the two channels of the source
+            djKnobRamp[1].set (knobOf (centreHz));
+            djSection[0] = djMixerSection (djKnobRamp[0].cur, djReso, djRate);
+            djSection[1] = djMixerSection (djKnobRamp[1].cur, djReso, djRate);
+        }
         ringRate = f.sampleRate;
         ringHz = centreHz;
         ringDriveGain = ClassicRingMod::driveGain (drvDb);
@@ -637,7 +663,21 @@ public:
         for (int pos = 0; pos < n;)
         {
             const int chunk = std::min (n - pos, kControlPeriod);
-            if (useClassicAllpasses)
+            if (useClassicDj)
+            {
+                const bool moving = djKnobRamp[0].active (period) || djKnobRamp[1].active (period);
+                for (int i = 0; i < chunk; ++i)
+                {
+                    if (moving && (i & 15) == 0)
+                    {
+                        djSection[0] = djMixerSection (djKnobRamp[0].at (t0Base + pos, i, invP), djReso, djRate);
+                        djSection[1] = djMixerSection (djKnobRamp[1].at (t0Base + pos, i, invP), djReso, djRate);
+                    }
+                    wl[i] = djLeft.process (l[pos + i], djSection[0]);
+                    wr[i] = djRight.process (r[pos + i], djSection[1]);
+                }
+            }
+            else if (useClassicAllpasses)
                 allpasses.process (l + pos, r + pos, wl, wr, chunk, t0Base + pos, invP, period);
             else if (useClassicRingMod)
                 ringMod.process (l + pos, r + pos, wl, wr, chunk, ringHz, ringDriveGain, ringRate, rackAwakeSamples - pos);
@@ -992,6 +1032,12 @@ private:
     ClassicLow6 low6Left, low6Right;
     ClassicLadderMg ladderLeft, ladderRight;
     ClassicHigh12 highLeft, highRight;
+    bool useClassicDj = false;
+    DjMixerChannel djLeft, djRight;
+    DjMixerSection djSection[2];
+    ControlRamp djKnobRamp[2];
+    double djRate = 48000.0;
+    float djReso = 0.0f;
     ControlRamp wetGainRamp, dryGainRamp;
     int model, style, cutoff, res, drive, blend, mix, var, keytrack, pan, combOffset, formantX, formantY, formantRes, formantSpread, formantTranspose, cleanMode, classicMix;
 };

@@ -117,7 +117,7 @@ def main():
         return 1
     m = model(best.x, w, n, a.delay)
     e = 20 * np.log10(np.abs(m) / np.abs(h))
-    print(f"rms {np.sqrt(np.mean(e ** 2)):.2f} dB  worst {np.max(np.abs(e)):.2f} dB  ({len(f)} rows)  b {np.round(best.x[:n + 1], 5).tolist()} a {np.round(best.x[n + 1:], 5).tolist()}")
+    print(f"rms {np.sqrt(np.mean(e ** 2)):.2f} dB  worst {np.max(np.abs(e)):.2f} dB  ({len(f)} rows)  b {np.round(best.x[:n + 1], 9).tolist()} a {np.round(best.x[n + 1:], 9).tolist()}")
     print(describe(best.x, n, a.sr))
     return 0
 

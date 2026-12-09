@@ -960,6 +960,58 @@ TEST (fx_imported_high24_passband_follows_the_source_under_resonance)
     CHECK (std::fabs (passbandDb (false, 25.0f) - passbandDb (false, 0.0f)) < 1.0);
 }
 
+// The imported DJ Mixer FX filter (fxfilter.classic_mix = 1): a low pass below the centre of the Freq knob, a high pass above it, nothing in the dead zone around the centre; the
+// gains at the listed frequencies are those of the source on noise (Reso 0, Freq knob 0.1 / 0.3 / 0.5 / 0.8 / 0.9; scripts/serum-unit-tf-sweep.py, m-582).
+TEST (fx_imported_dj_mixer_filter_follows_the_measured_sections)
+{
+    using namespace synthyboy::synth;
+    int model = -1, style = -1;
+    for (int m = synthyboy::filters::kFirstExtraModel; m <= synthyboy::filters::kLastExtraModel && model < 0; ++m)
+        for (int s = 0; s < synthyboy::filters::filterModelStyleCount (m); ++s)
+            if (synthyboy::filters::extraFilterTypeOf (m, s) == static_cast<int> (synthyboy::filters::FilterType::DJMixerXfer)) { model = m; style = s; break; }
+    CHECK (model >= 0);
+    const auto gainDb = [&] (float knob, float resPct, float hz, bool classicMix)
+    {
+        ParamValues values = ParamValues::defaults();
+        const auto setKey = [&] (const char* name, float value)
+        {
+            const int idx = findParamIndex (hashKey (name));
+            CHECK (idx >= 0);
+            if (idx >= 0) values.plain[idx] = value;
+        };
+        setKey ("fxfilter.classic_mix", classicMix ? 1.0f : 0.0f);
+        setKey ("fxfilter.model", static_cast<float> (model));
+        setKey ("fxfilter.style", static_cast<float> (style));
+        setKey ("fxfilter.cutoff", 440.0f * std::exp2 ((135.0f * knob - 69.0f) / 12.0f));
+        setKey ("fxfilter.drive", 0.0f);
+        setKey ("fxfilter.resonance", resPct);
+        auto module = makeFxModule (5);
+        module->prepare (48000.0);
+        FxFrame f;
+        f.sampleRate = 48000.0;
+        f.noSmoothing = true;
+        module->update (f, values.plain, nullptr);
+        constexpr int frames = 24000;
+        std::vector<float> l (frames), r (frames);
+        for (int i = 0; i < frames; ++i)
+            l[i] = r[i] = 0.1f * std::sin (2.0f * 3.14159265f * hz * static_cast<float> (i) / 48000.0f);
+        module->process (l.data(), r.data(), frames, 0, frames);
+        double sum = 0.0;
+        for (int i = 12000; i < frames; ++i) sum += static_cast<double> (l[i]) * l[i];
+        return 10.0 * std::log10 (std::max (sum / 12000.0 / (0.01 * 0.5), 1.0e-20));
+    };
+    struct Row { float knob, hz, want; };
+    const Row rows[] = { { 0.1f, 296.0f, -4.3f }, { 0.1f, 440.0f, -9.9f }, { 0.1f, 656.0f, -16.6f }, { 0.1f, 976.0f, -23.4f },
+                         { 0.3f, 2171.0f, -1.9f }, { 0.3f, 3237.0f, -5.3f }, { 0.3f, 4828.0f, -11.0f }, { 0.3f, 7198.0f, -17.8f },
+                         { 0.5f, 440.0f, 0.0f },   { 0.5f, 5000.0f, 0.0f },
+                         { 0.8f, 296.0f, -26.0f }, { 0.8f, 656.0f, -12.4f }, { 0.8f, 976.0f, -6.2f }, { 0.8f, 1456.0f, -1.9f },
+                         { 0.9f, 2171.0f, -9.2f }, { 0.9f, 3237.0f, -3.8f }, { 0.9f, 4828.0f, -0.4f }, { 0.9f, 10731.0f, 1.3f } };
+    for (const Row& row : rows)
+        CHECK_NEAR (gainDb (row.knob, 0.0f, row.hz, true), row.want, 0.5);
+    // the native filter of the same model is not the measured section
+    CHECK (std::fabs (gainDb (0.8f, 0.0f, 976.0f, false) - gainDb (0.8f, 0.0f, 976.0f, true)) > 1.0);
+}
+
 // Imported non-tape Distortion (distortion.classic_mix = 1): evaluates (1 - sin^4) dry + sin^2 * trim wet at runtime after mix modulation while leaving native Distortion unchanged.
 TEST (fx_imported_distortion_classic_mix_applies_at_runtime)
 {
