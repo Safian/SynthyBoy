@@ -269,3 +269,26 @@ TEST (events_take_effect_on_the_control_period_grid_at_tier_low)
     CHECK (same (run (Tier::low, 1), run (Tier::low, 0)));     // tier low: notes inside one period start together, at its start
     CHECK (!same (run (Tier::high, 1), run (Tier::high, 0)));  // medium / high stay sample accurate
 }
+
+TEST (unison_cap_odd_over_an_even_imported_count_keeps_the_pairs)
+{
+    // an imported (classic law) oscillator with 4 voices under the cap 3 plays the 2 voices of the cap 2, the pairs carry the stereo width; a native one plays 3 (m-421)
+    for (const int law : { 1, 0 })
+    {
+        auto capped = make (4, 3);
+        auto plain = law == 1 ? make (4, 2) : make (3, 0); // the same two voices of four through the cap 2 / a native patch of three
+        for (int i = 1; i <= 3; ++i)
+        {
+            bench::setParamByKey (*capped, ("osc" + std::to_string (i) + ".unison.law").c_str(), static_cast<float> (law));
+            bench::setParamByKey (*plain, ("osc" + std::to_string (i) + ".unison.law").c_str(), static_cast<float> (law));
+        }
+        const Quality low = qualityForTier (Tier::low);
+        capped->prepare (44100.0, 128, low);
+        plain->prepare (44100.0, 128, low);
+        std::vector<float> a, b;
+        play (*capped, a);
+        play (*plain, b);
+        CHECK (finite (a));
+        CHECK (same (a, b));
+    }
+}

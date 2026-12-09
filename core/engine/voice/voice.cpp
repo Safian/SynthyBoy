@@ -23,6 +23,17 @@ namespace synth
 namespace
 {
 
+/** The unison voices of a wavetable oscillator under the cap of the tier. An imported (classic law) oscillator with an even count keeps an even count under an odd cap: the
+    pairs carry the stereo width, and the centre voice of the odd layout has none of it (low tier, even count over cap 3: side / mid -14.2 dB with three voices, -0.8 dB with two
+    against -1.4 dB uncapped). */
+inline int cappedUnisonVoices (int raw, int maxUnison, bool classicLaw) noexcept
+{
+    int v = std::clamp (raw, 1, std::max (1, maxUnison));
+    if (classicLaw && v < raw && v > 2 && (raw & 1) == 0 && (v & 1) == 1)
+        --v;
+    return v;
+}
+
 /** The groups of keys whose derived settings the voice keeps (bit k of Voice::touchedGroups () = group k): the envelopes, the LFOs, the random LFOs, the oscillators, the
     noise and the filters; 0 = every other key. */
 enum ParamGroup : int { kGroupOther = 0, kGroupEnv = 1, kGroupLfo = 7, kGroupRlfo = 17, kGroupOsc = 21, kGroupNoise = 25, kGroupFilter = 26, kNumGroups = 28 };
@@ -1472,7 +1483,7 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
             const float randomPhase = type == kOscTypeSub ? 0.0f : clamp01 (P (oi.randomPhase) * 0.01f);
             if (type == kOscTypeWavetable && g.base[oi.uniLaw] >= 0.5f && randomPhase > 0.0f)
             {
-                const int voices = std::clamp (static_cast<int> (P (oi.uniVoices) + 0.5f), 1, std::max (1, g.maxUnison));
+                const int voices = cappedUnisonVoices (static_cast<int> (P (oi.uniVoices) + 0.5f), g.maxUnison, true);
                 osc[o].startClassicPhase (startPhase, randomPhase, rng, noteSerial, o, voices, classicOpening, classicPrngProfile);
             }
             else
@@ -1725,7 +1736,7 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
             t.startPhase = op.law == 1 ? P (oi.phase) * (1.0f / 360.0f) : 0.0f;
             t.pan = std::clamp (op.pan + vcPan, -1.0f, 1.0f);
             t.panRight = std::clamp (op.panRight + vcPan, -1.0f, 1.0f);
-            t.voices = std::clamp (op.voicesRaw, 1, std::max (1, g.maxUnison));
+            t.voices = cappedUnisonVoices (op.voicesRaw, g.maxUnison, op.law == 1);
             t.detuneSemis = op.detuneSemis;
             t.curve = op.curve;
             t.blendShape = op.blendShape;
