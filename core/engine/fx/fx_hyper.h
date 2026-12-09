@@ -17,8 +17,7 @@ namespace synthyboy::synth
     Hyper channel processes through its own DelayLine so a hard-panned input stays on its side, and
     the Dimension stage sums the mono post-Hyper signal into two alternating-polarity pure-Side tap pairs (`L = -R`) whose gains rotate as cos and sin of a 0.455 Hz LFO that starts on the first audio sample.
     The Hyper voices follow the measured source law (m-296, m-343, m-483, m-484): delay is `1 sample + 0.2 ms * (1 + detune in percent) * triangle(phase)` (up to 20.2 ms and one sample at detune 100 %),
-    advancing in double precision at `rate` Hz (per-voice L/R multipliers around `x^2` Hz from knob `x`) only once audio starts and only while the output is alive (m-485: the sweeps stand still once the
-    output stayed at or below kActiveLevel for kActiveHoldMs), from measured per-voice start phases (`kInitPhasesL/R`); the wet signal is `0.45 * input + 0.93 * sum of the voices` (1-pole 180 Hz HPF), crossfaded with `sin^2 / (1 - sin^2)`. */
+    advancing in double precision at `rate` Hz (per-voice L/R multipliers around `x^2` Hz from knob `x`) only once audio starts, from measured per-voice start phases (`kInitPhasesL/R`); the wet signal is `0.45 * input + 0.93 * sum of the voices` (1-pole 180 Hz HPF), crossfaded with `sin^2 / (1 - sin^2)`. */
 class ClassicHyper
 {
 public:
@@ -47,7 +46,6 @@ public:
         wetHpX[0] = wetHpX[1] = 0.0f;
         wetHpY[0] = wetHpY[1] = 0.0f;
         dimPhase = 0.75;
-        quiet = 0;
         retrigger();
         primed = false;
         started = false;
@@ -70,9 +68,6 @@ public:
     static constexpr float kDelayBaseMs = 0.2f;
     static constexpr float kDelayPerDetuneMs = 20.0f;
     static constexpr float kMinDelaySamples = 1.0f;
-    // the voice sweeps run only while the stage output is alive: they stand still once the output stayed at or below kActiveLevel for kActiveHoldMs
-    static constexpr float kActiveLevel = 1.0e-12f;
-    static constexpr double kActiveHoldMs = 20.0;
     static constexpr float kDryTap = 0.45f;
     static constexpr float kVoiceGain = 1.00f;
     static constexpr float kVoiceHighPassHz = 240.0f;
@@ -126,7 +121,6 @@ public:
     {
         if (n <= 0)
             return;
-        const int holdSamples = static_cast<int> (kActiveHoldMs * 0.001 * sampleRate);
 
         const float sr = static_cast<float> (sampleRate);
         const float stepDen = static_cast<float> (std::max (period > 0 ? n : 1, 1));
@@ -171,13 +165,10 @@ public:
                         hypL += line[0].read (kMinDelaySamples + static_cast<float> (ppSamples * tri (phases[uv])));
                         hypR += line[1].read (kMinDelaySamples + static_cast<float> (ppSamples * tri (phasesR[uv])));
                     }
-                    if (quiet < holdSamples)
-                    {
-                        phases[uv] += baseInc * kRateMultL[uv];
-                        phasesR[uv] += baseInc * kRateMultR[uv];
-                        if (phases[uv] >= 2.0) phases[uv] -= 2.0;
-                        if (phasesR[uv] >= 2.0) phasesR[uv] -= 2.0;
-                    }
+                    phases[uv] += baseInc * kRateMultL[uv];
+                    phasesR[uv] += baseInc * kRateMultR[uv];
+                    if (phases[uv] >= 2.0) phases[uv] -= 2.0;
+                    if (phasesR[uv] >= 2.0) phasesR[uv] -= 2.0;
                 }
                 if (hypActive)
                 {
@@ -210,7 +201,6 @@ public:
 
             l[i] = outL;
             r[i] = outR;
-            if (std::max (std::fabs (outL), std::fabs (outR)) > kActiveLevel) quiet = 0; else if (quiet < holdSamples) ++quiet;
             dimPhase += dimInc;
             if (dimPhase >= 1.0) dimPhase -= 1.0;
             mixCur += mixStep;
@@ -248,7 +238,6 @@ private:
     int unison = 4;
     bool primed = false;
     bool started = false;
-    int quiet = 0;
 };
 
 } // namespace synthyboy::synth

@@ -3845,7 +3845,7 @@ TEST (fx_classic_hyper_voice_follows_the_measured_delay_triangle)
         const int clickAt = static_cast<int> (clickSec * kSr);
         const int n = clickAt + static_cast<int> (0.020 * kSr);
         std::vector<float> l (n, 0.0f), r (n, 0.0f);
-        // Feed a tiny constant carrier from dryPreSec if >= 0 so the stage stays active like continuous audio (the sweeps stand still while the output is silent).
+        // Feed a tiny constant carrier from dryPreSec if >= 0 so the stage stays active like continuous audio.
         if (dryPreSec >= 0.0)
             for (int i = dryAt; i < n; ++i) l[i] = r[i] = 1e-4f;
         (channel == 0 ? l : r)[clickAt] = 1.0f;
@@ -3974,30 +3974,6 @@ TEST (fx_classic_hyper_voices_after_continuous_excitation_match_the_source_taps)
     }
 }
 
-// The sweeps stand still while the stage output is silent (m-485): in the source the second click of a pair finds the voice where the first click's tail left it, the same for every gap
-// of 0.2 s and more (Rate 60 %: the voice moved 1.65 ms in 0.17 s, then stopped), not where continuous running would have put it.
-TEST (fx_classic_hyper_voices_stand_still_while_the_output_is_silent)
-{
-    const auto tapAfterGap = [] (double gapSec) {
-        synth::ClassicHyper ch;
-        ch.prepare (kSr);
-        ch.set (1.0f, 1, 0.654331f, 0.36f, 0.0f, 0.0f);
-        const int second = static_cast<int> (gapSec * kSr);
-        const int n = second + static_cast<int> (0.020 * kSr);
-        std::vector<float> l (n, 0.0f), r (n, 0.0f);
-        l[0] = r[0] = 1.0f;
-        l[second] = r[second] = 1.0f;
-        for (int pos = 0; pos < n; pos += 128)
-            ch.process (l.data() + pos, r.data() + pos, std::min (128, n - pos), 128);
-        int peak = second + static_cast<int> (0.001 * kSr);
-        for (int i = peak; i < n; ++i)
-            if (std::fabs (l[i]) > std::fabs (l[peak])) peak = i;
-        return 1000.0 * (peak - second) / kSr;
-    };
-    CHECK_NEAR (tapAfterGap (0.4), tapAfterGap (1.0), 0.03);
-    CHECK_NEAR (tapAfterGap (0.4), tapAfterGap (2.0), 0.03);
-}
-
 // Per-voice start phases and rate multipliers measured across unison 1..7 on continuous noise (m-392),
 // plus hyperdim.classic_rate allowing rates below 0.05 Hz while keeping native HyperDimension bit-identical.
 TEST (fx_classic_hyper_unison_phases_and_classic_rate)
@@ -4027,7 +4003,7 @@ TEST (fx_classic_hyper_unison_phases_and_classic_rate)
         const int clickAt = static_cast<int> (clickSec * kSr);
         const int n = clickAt + static_cast<int> (0.015 * kSr);
         std::vector<float> l (n, 0.0f), r (n, 0.0f);
-        for (int i = 0; i < clickAt; ++i) l[i] = r[i] = 1e-4f;   // a constant carrier keeps the stage active (the sweeps stand still while the output is silent)
+        for (int i = 0; i < clickAt; ++i) l[i] = r[i] = 1e-4f;   // a constant carrier keeps the stage active
         (channel == 0 ? l : r)[clickAt] = 1.0f;
         for (int pos = 0; pos < n; pos += 128)
             module->process (l.data() + pos, r.data() + pos, std::min (128, n - pos), 0, 128);
