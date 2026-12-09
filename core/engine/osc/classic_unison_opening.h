@@ -21,6 +21,16 @@ enum class PrngProfile : uint8_t { standard = 0, hyperFree = 1, hyperRandomSh = 
                                    noiseGenHeld2 = 17, noiseGenHeld3 = 18 };
 inline constexpr int kMonoLfoProfiles = 9;
 
+// The history of the starts of a polyphonic note stream: every start appends one base 3 digit, the kind of the start (the previous voice was gone, was in its release
+// tail, or was still held), to a code that begins with 1. The start draws of the reference are a function of this history (a start over a tail or a held key moves the
+// shared stream differently from a detached one); `historyDraws` holds the rows measured per history. 0 = not tracked (a clip recall), and a code past 14 digits is dropped.
+inline constexpr uint32_t kHistoryStart = 1;
+enum StartKind : int { kStartDetached = 0, kStartTail = 1, kStartHeld = 2 };
+inline uint32_t historyAppend (uint32_t history, int kind) noexcept
+{
+    return (history == 0 || history >= 1594323u) ? 0u : history * 3u + static_cast<uint32_t> (kind);
+}
+
 struct OpeningState
 {
     Opening sequence = Opening::detached;
@@ -454,6 +464,74 @@ inline bool isStandardFamily (PrngProfile profile) noexcept
 {
     return profile == PrngProfile::standard || noiseGenHeldCount (profile) >= 0
            || static_cast<int> (profile) >= static_cast<int> (PrngProfile::monoLfo0);
+}
+
+
+
+// Measured start draws by the history of the starts (Q0.16 turns, rank order of the lanes as in the tables above), for the starts whose row the serial tables above do not
+// hold: `family` 1 = free hyper profile, 2 = random S&H hyper profile, 11 = monophonic with three routed LFOs; the key is the note serial and the start history code.
+// One isolated oscillator per capture (raw source preset, every other oscillator off, linear detune with every lane at its own frequency), the takes of the cohort
+// (no lead-in, one lead-in note, two lead-in notes), the mean of two captures at different pitch and detune. The two rows of the lead at serial 2 (one earlier start over
+// a tail, or over a held key) agree within the extraction error, the keys rows differ by the kind of the start.
+struct HistoryRow
+{
+    uint8_t family, osc, unison, serial;
+    uint32_t history;
+    uint16_t draw[7];
+};
+inline constexpr HistoryRow kHistoryRows[] = {
+    { 1, 0, 3, 2, 28u, { 23486, 13634, 24898 } },
+    { 1, 0, 3, 2, 33u, { 23407, 13364, 25040 } },
+    { 1, 0, 3, 3, 100u, { 56578, 9592, 37106 } },
+    { 1, 1, 7, 2, 28u, { 23484, 56567, 32963, 27590, 60276, 58983, 7963 } },
+    { 1, 1, 7, 2, 33u, { 23423, 56750, 32650, 28027, 59886, 59360, 8427 } },
+    { 1, 1, 7, 3, 100u, { 56453, 54317, 41167, 4866, 48316, 2004, 59511 } },
+    { 1, 1, 1, 3, 86u, { 36831 } },
+    { 1, 1, 1, 4, 260u, { 8546 } },
+    { 1, 1, 1, 5, 781u, { 52695 } },
+    { 1, 1, 1, 4, 302u, { 550 } },
+    { 1, 1, 1, 5, 908u, { 21970 } },
+    { 1, 1, 1, 6, 2725u, { 55625 } },
+    { 1, 0, 2, 3, 86u, { 37040, 44641 } },
+    { 1, 0, 2, 4, 260u, { 8482, 20456 } },
+    { 1, 0, 2, 5, 781u, { 52564, 15896 } },
+    { 1, 0, 2, 4, 302u, { 850, 47530 } },
+    { 1, 0, 2, 5, 908u, { 21836, 1289 } },
+    { 1, 0, 2, 6, 2725u, { 55528, 27524 } },
+    { 2, 0, 3, 1, 9u, { 16294, 7165, 29275 } },
+    { 2, 0, 3, 2, 28u, { 41262, 10177, 23423 } },
+    { 2, 0, 3, 3, 86u, { 63338, 64232, 61767 } },
+    { 2, 0, 3, 4, 260u, { 60136, 7275, 28828 } },
+    { 2, 0, 3, 5, 781u, { 458, 10044, 36972 } },
+    { 2, 0, 3, 2, 33u, { 40427, 11794, 23364 } },
+    { 2, 0, 3, 3, 100u, { 42641, 6584, 28574 } },
+    { 2, 0, 3, 4, 302u, { 38211, 56142, 2138 } },
+    { 2, 0, 3, 5, 908u, { 55266, 25406, 19869 } },
+    { 2, 0, 3, 6, 2725u, { 49766, 60175, 54228 } },
+    { 11, 0, 2, 1, 9u, { 6328, 13152 } },
+    { 11, 0, 2, 2, 9u, { 1100, 58727 } },
+};
+
+inline int historyFamily (PrngProfile profile) noexcept
+{
+    switch (profile)
+    {
+        case PrngProfile::hyperFree: case PrngProfile::hyperFreePolyOverlap: case PrngProfile::hyperFreePolyHeld: return 1;
+        case PrngProfile::hyperRandomSh: case PrngProfile::hyperRandomShPolyOverlap: return 2;
+        default: return static_cast<int> (profile) == static_cast<int> (PrngProfile::monoLfo0) + 3 ? 11 : 0;
+    }
+}
+
+/** The measured draws of a start by its history, or nullptr. */
+inline const uint16_t* historyDraws (PrngProfile profile, int osc, int unison, uint32_t serial, uint32_t history) noexcept
+{
+    const int family = historyFamily (profile);
+    if (family == 0 || history == 0)
+        return nullptr;
+    for (const auto& row : kHistoryRows)
+        if (row.family == family && row.osc == osc && row.unison == unison && row.serial == serial && row.history == history)
+            return row.draw;
+    return nullptr;
 }
 
 inline const uint16_t* hyperOpeningDraws (PrngProfile profile, int osc, uint32_t serial, int unison) noexcept

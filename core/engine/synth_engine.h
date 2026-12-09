@@ -506,6 +506,7 @@ private:
     bool prepared = false;
     uint32_t noteCounter = 0, voiceCtlCounter = 0;
     classicwt::OpeningState classicOpening;
+    uint32_t classicHistory = classicwt::kHistoryStart; // the kinds of all starts since the last reset (classicwt::historyAppend)
     uint8_t classicPrngProfile = 0;
     bool classicNoiseGenContext = false; // an imported generated noise source is present (it draws from the shared stream at every note start)
     int routedLfoCount() const noexcept; // the LFOs of the modulation matrix that move the source preset's shared start cursor (see the definition)

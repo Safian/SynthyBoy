@@ -12,7 +12,7 @@ extract: reads every `inline constexpr ... kName ... = { ... }` table of HEADER 
 test: (a) shared windows: pairs and triples of draws (stride 1 .. 4) that two different places of the data have in common within --tol turns, against the number
   that chance gives; (b) 32-bit LCGs with the usual multipliers (high or low 16 bits, and the value or its complement), every candidate state of the 16 unknown bits is
   tried for runs of four consecutive draws; (c) a 16-bit state recurrence x' = a x + c (mod 2^16) solved for all a over runs of four draws; (d) xorshift32 variants
-  over the same runs. Measured draws carry an error of a few tens of turns, so every comparison is within --tol. Prints one line per test and exits 0.
+  over the same runs; (h) 64-bit generators (PCG-XSH-RR, splitmix64, xoshiro256**, xoroshiro128+, MT19937) with the seeds 0 .. --seeds64 - 1, top or low 16 bits. Measured draws carry an error of a few tens of turns, so every comparison is within --tol. Prints one line per test and exits 0.
 """
 import argparse
 import json
@@ -285,6 +285,100 @@ def seeded(seqs, tol, seeds, length, names_like):
                     best += int(ok.sum())
         print(f"(f) {gname}, seeds 1 .. {seeds}, first {length} outputs, {len(targets)} four-draw targets: {best} matches (chance about {2 * len(targets) * (length - 3) * seeds * ((2 * tol + 1) / 65536) ** 4:.4f})")
 
+def seeded64(seqs, tol, seeds, length, names_like):
+    """Streams of 64-bit generators with the seeds 0 .. seeds - 1: PCG-XSH-RR (64/32, default stream), splitmix64, xoshiro256** and xoroshiro128+ (state from splitmix64 of the
+    seed) and MT19937 (init_genrand, numpy RandomState); the 16-bit draw is the top 16 or the low 16 bits of the output. Searched for the first four draws of the chosen
+    tables at strides 1 and 2 (lanes may be interleaved), tolerance `tol` turns."""
+    targets = [(n, v[:4]) for n, v in seqs.items() if any(n.startswith(p) for p in names_like) and len(v) >= 4][:12]
+    s0 = np.arange(seeds, dtype=np.uint64)
+    with np.errstate(over="ignore"):
+        def rotl(x, k):
+            return (x << np.uint64(k)) | (x >> np.uint64(64 - k))
+
+        def splitmix(state):
+            state = state + np.uint64(0x9E3779B97F4A7C15)
+            z = state
+            z = (z ^ (z >> np.uint64(30))) * np.uint64(0xBF58476D1CE4E5B9)
+            z = (z ^ (z >> np.uint64(27))) * np.uint64(0x94D049BB133111EB)
+            return state, z ^ (z >> np.uint64(31))
+
+        def stream_pcg():
+            inc = np.uint64((54 << 1) | 1)
+            mult = np.uint64(6364136223846793005)
+            st = np.zeros(seeds, dtype=np.uint64)
+            st = st * mult + inc
+            st = st + s0
+            st = st * mult + inc
+            for _ in range(length):
+                old = st
+                st = old * mult + inc
+                xs = (((old >> np.uint64(18)) ^ old) >> np.uint64(27)) & np.uint64(0xFFFFFFFF)
+                rot = old >> np.uint64(59)
+                out = ((xs >> rot) | (xs << ((np.uint64(32) - rot) & np.uint64(31)))) & np.uint64(0xFFFFFFFF)
+                yield out, 32
+
+        def stream_splitmix():
+            st = s0.copy()
+            for _ in range(length):
+                st, z = splitmix(st)
+                yield z, 64
+
+        def stream_xoshiro():
+            st = s0.copy()
+            s = []
+            for _ in range(4):
+                st, z = splitmix(st)
+                s.append(z)
+            for _ in range(length):
+                out = rotl(s[1] * np.uint64(5), 7) * np.uint64(9)
+                t = s[1] << np.uint64(17)
+                s[2] ^= s[0]
+                s[3] ^= s[1]
+                s[1] ^= s[2]
+                s[0] ^= s[3]
+                s[2] ^= t
+                s[3] = rotl(s[3], 45)
+                yield out, 64
+
+        def stream_xoroshiro():
+            st = s0.copy()
+            st, a = splitmix(st)
+            st, b = splitmix(st)
+            for _ in range(length):
+                out = a + b
+                b ^= a
+                a = rotl(a, 24) ^ b ^ (b << np.uint64(16))
+                b = rotl(b, 37)
+                yield out, 64
+
+        def stream_mt():
+            rows = np.stack([np.random.RandomState(int(s)).randint(0, 1 << 32, size=length, dtype=np.int64) for s in range(seeds)]).astype(np.uint64)
+            for i in range(length):
+                yield rows[:, i], 32
+        gens = {"PCG-XSH-RR 64/32": stream_pcg, "splitmix64": stream_splitmix, "xoshiro256** (splitmix seeded)": stream_xoshiro,
+                "xoroshiro128+ (splitmix seeded)": stream_xoroshiro, "MT19937 init_genrand": stream_mt}
+        for gname, make in gens.items():
+            best = {"top16": 0, "low16": 0}
+            raw = list(make())
+            for sel in ("top16", "low16"):
+                outs = np.array([((o >> np.uint64(bits - 16)) if sel == "top16" else o) & np.uint64(0xFFFF) for o, bits in raw], dtype=np.int64)
+                for n, t in targets:
+                    for stride in (1, 2):
+                        for p in range(length - 3 * stride):
+                            ok = np.ones(seeds, bool)
+                            for k in range(4):
+                                d = np.abs(outs[p + k * stride] - t[k]) % 65536
+                                ok &= np.minimum(d, 65536 - d) <= tol
+                            best[sel] += int(ok.sum())
+                            if ok.any():
+                                sd = int(np.nonzero(ok)[0][0])
+                                full = seqs[n]
+                                cont = sum(1 for k in range(4, min(len(full), (length - p) // stride)) if min(abs(int(outs[p + k * stride, sd]) - full[k]) % 65536, 65536 - abs(int(outs[p + k * stride, sd]) - full[k]) % 65536) <= tol)
+                                print(f"    hit {gname} {sel} seed {sd} output {p} stride {stride} target {n}: {cont} of the next {len(full) - 4} draws agree too")
+            chance = 2 * 2 * len(targets) * (length - 6) * seeds * ((2 * tol + 1) / 65536) ** 4
+            print(f"(h) {gname}, seeds 0 .. {seeds - 1}, first {length} outputs, {len(targets)} four-draw targets, strides 1 and 2: top16 {best['top16']}, low16 {best['low16']} matches (chance about {chance:.4f})")
+
+
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -302,6 +396,7 @@ def main():
     t.add_argument("--runs", type=int, default=6)
     t.add_argument("--seeds", type=int, default=1 << 20)
     t.add_argument("--length", type=int, default=400)
+    t.add_argument("--seeds64", type=int, default=65536)
     t.add_argument("--tables", default="kDetachedOpening#0,kDetachedOpening#1,kStandardClean,kMonoDraws,keys_t1")
     a = ap.parse_args()
     if a.cmd == "extract":
@@ -317,6 +412,8 @@ def main():
         lcg48(seqs, a.tol, a.runs)
     if "f" in a.only:
         seeded(seqs, a.tol, a.seeds, a.length, a.tables.split(","))
+    if "h" in a.only:
+        seeded64(seqs, a.tol, a.seeds64, a.length, a.tables.split(","))
     if "g" in a.only:
         align(seqs, a.tol, a.min_run, a.show)
     if "b" in a.only:
