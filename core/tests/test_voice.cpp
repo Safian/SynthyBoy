@@ -3124,6 +3124,22 @@ TEST (voice_imported_mgl24_applies_cutoff_curve_and_var_resonance_gain)
 
 // Imported (classic) noise generator: -6.44 dB level trim (measured noise_White c025..c075 +5.1..+6.7 dB without it, 0.0..+0.4 dB with it) and the 2-pole
 // Butterworth colour filter (low pass below the dial middle, high pass above), both reached only through noise.classic_playback.
+// The imported noise low pass has no gain hump when its corner nears Nyquist (dial 0.46 .. 0.5, where the source passes the noise unfiltered): the matched design alone rose up to 10 dB
+TEST (voice_imported_noise_low_pass_near_nyquist_has_no_hump)
+{
+    for (const float amount : { -0.02f, -0.04f, -0.06f, -0.1f })
+    {
+        const synth::NoiseCoeffs lp = synth::computeNoiseCoeffs (0.0f, amount, kSr, true);
+        for (const double hz : { 100.0, 1000.0, 5000.0, 10000.0, 16000.0 })
+        {
+            const double w = 2.0 * kTestPi * hz / kSr;
+            const std::complex<double> z1 = std::polar (1.0, -w), z2 = std::polar (1.0, -2.0 * w);
+            const std::complex<double> h = (double (lp.b0) + double (lp.b1) * z1 + double (lp.b2) * z2) / (1.0 + double (lp.a1) * z1 + double (lp.a2) * z2);
+            CHECK (20.0 * std::log10 (std::abs (h)) < 0.3);
+        }
+    }
+}
+
 TEST (voice_imported_noise_generator_has_the_measured_trim_and_butterworth_filter)
 {
     auto rmsOf = [] (bool classic)

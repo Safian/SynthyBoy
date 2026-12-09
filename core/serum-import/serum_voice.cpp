@@ -775,7 +775,7 @@ void Importer::noiseOsc()
                 // A348: kParamColor of a colour noise is the FILTER knob, 0 .. 1 with 0.5 in the middle (off), below it a low pass, above a high pass
                 bool cl = false;
                 const double st = store ("noise.filter", (num (col) - 0.5) * 200.0, &cl);
-                entry (ItemKind::approximated, cl ? Reason::clamped : Reason::tierNote, area, bp + "/plainParams/kParamColor", valueText (col), "noise.filter", fmt (st), "noise_color_is_the_filter_knob_assumed");
+                entry (cl ? ItemKind::approximated : ItemKind::imported, cl ? Reason::clamped : Reason::exact, area, bp + "/plainParams/kParamColor", valueText (col), "noise.filter", fmt (st), "noise_color_is_the_filter_knob");
             }
             else
                 entry (ItemKind::dropped, Reason::noEngineEquivalent, area, bp + "/plainParams/kParamColor", valueText (col), "", "", "noise_filter_acts_on_the_colour_samples_only");

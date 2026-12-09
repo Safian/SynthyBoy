@@ -205,7 +205,7 @@ const Rule kNoise[] = {
     { "Noise", "kParamFine", "noise.fine", Conv::lin, 1, 0, X, 0, nullptr, "" },
     { "NoiseOsc", "kParamFine", "noise.fine", Conv::lin, 100, 0, C, 0, nullptr, "noise_fine_unit_assumed" },
     { "NoiseOsc", "kParamInitialPhase", "noise.phase", Conv::lin, 1, 0, X, 0, nullptr, "" },
-    { "NoiseOsc", "kParamColor", "noise.filter", Conv::lin, 200, -100, A, kNaN, nullptr, "noise_color_is_the_filter_knob_assumed" }, // A348
+    { "NoiseOsc", "kParamColor", "noise.filter", Conv::lin, 200, -100, X, kNaN, nullptr, "" }, // A348
     { "NoiseOsc", "kParamRandomPhase", "noise.random_phase", Conv::boolean, 1, 0, C, 0, nullptr, "random_phase_amount_to_switch" },
     { "NoiseOsc", "kParamOneShot", "noise.loop", Conv::lin, -1, 1, X, 0, nullptr, "" },
 };
