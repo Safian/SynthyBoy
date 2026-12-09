@@ -224,8 +224,9 @@ public:
         curClean = fullClean ? 1.0f : clamp01 (s.inputHeadroomDb * (1.0f / 24.0f));
         prevDriveScale = curDriveScale;
         prevDriveKnee = curDriveKnee;
-        curDriveScale = s.inputDriveScale;
-        curDriveKnee = s.inputDriveKnee;
+        const bool phaserStage = s.classicImported && s.phaserStages > 0;   // the cubic input stage of the imported phaser is inside the filter (at the double rate), not in front of it
+        curDriveScale = phaserStage ? 1.0f : s.inputDriveScale;
+        curDriveKnee = phaserStage ? 0.0f : s.inputDriveKnee;
         if (classic)
             return;
         if (!left || !right)
@@ -272,6 +273,12 @@ public:
         p.phaserNegative = (isImportedPhaser || isImportedFlgHL) && s.phaserNegative;
         p.phaserVar = isImportedPhaser && s.phaserVar;
         p.classicDriveGain = (isImportedEms || isImportedMgLadder || isImportedDirtyMg) ? s.inputDriveScale : 1.0f;
+        p.classicDriveKnee = 0.0f;
+        if (isImportedPhaser && s.inputDriveKnee > 0.0f)
+        {
+            p.classicDriveGain = s.inputDriveScale;
+            p.classicDriveKnee = s.inputDriveKnee;
+        }
         p.coefHold = s.fast ? 4 : 1; // tier low: the coefficients follow the smoothed cutoff every fourth sample (the memo of the transcendental functions then hits)
         auto continuousRampFrom = [&] (float prevHz, float curHz) noexcept -> float
         {

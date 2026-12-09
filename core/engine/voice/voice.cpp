@@ -2088,6 +2088,12 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
                     s.drive = 0.0f;
                     s.inputDriveScale = drive.gain;
                 }
+                else if (usesClassicPhaser (s, initialDrive))
+                {
+                    s.drive = 0.0f;
+                    s.inputDriveScale = drive.gain;
+                    s.inputDriveKnee = drive.knee;
+                }
                 const float dryAmount = 1.0f - clamp01 (s.mix);
                 s.mix = 1.0f; // Blend after applying the two different drive and trim laws.
                 if (dryAmount > 0.0f)

@@ -1482,6 +1482,8 @@ float FilterImpl::processInternal (float in, float cutoff, float res, float g, c
     const bool isImportedPhaser = (type_ == FilterType::PhsL || type_ == FilterType::PhsH || type_ == FilterType::PhsHL) && params_.phaserStages > 0;
     const bool classicTanhDrive = params_.classicImported && (type_ == FilterType::FlgHL || isImportedPhaser);
     const bool classicLinearZeroMg24 = params_.classicImported && type_ == FilterType::MGLow24 && drive == 0.0f;
+    // the imported phaser: the cubic input stage of the source drive (gain / knee times the cubic of the input scaled by the knee) runs at the double rate in the chain below
+    const bool classicCubicDrive = isImportedPhaser && params_.classicDriveKnee > 0.0f;
     const float drivenIn = classicLinearZeroMg24 ? (k.driveGain * sanitize (in))
         : classicTanhDrive ? (drive == 0.0f ? in : std::tanh (k.driveGain * in))
         : softClip (k.driveGain * in);
@@ -1835,7 +1837,18 @@ float FilterImpl::processInternal (float in, float cutoff, float res, float g, c
                     even = section (even, kPhaserHalfbandPath0[i], d.up0[i]);
                 for (int i = 0; i < 2; ++i)
                     odd = section (odd, kPhaserHalfbandPath1[i], d.up1[i]);
-                if (drive != 0.0f)   // the drive saturates at the double rate as well
+                if (classicCubicDrive)   // the cubic drive stage saturates at the double rate (the input of the chain), the small signal gain included
+                {
+                    const float kneeIn = params_.classicDriveKnee, gainOverKnee = params_.classicDriveGain / kneeIn;
+                    auto cubic = [kneeIn, gainOverKnee] (float x) noexcept
+                    {
+                        const float c = std::clamp (x * kneeIn, -1.0f, 1.0f);
+                        return gainOverKnee * c * (1.0f - c * c * (1.0f / 3.0f));
+                    };
+                    even = cubic (even);
+                    odd = cubic (odd);
+                }
+                else if (drive != 0.0f)   // the drive saturates at the double rate as well
                 {
                     even = std::tanh (k.driveGain * even);
                     odd = std::tanh (k.driveGain * odd);
