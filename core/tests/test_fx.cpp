@@ -5182,7 +5182,11 @@ TEST (fx_imported_cutoff_routes_follow_the_measured_laws)
     CHECK_NEAR (classicReverbLowCut (2.0f, 20.0f, 0.1f), 21.32, 0.02);
     CHECK_NEAR (classicReverbLowCut (2.0f, 20.0f, 0.4f), 55.66, 0.05);
     CHECK_NEAR (classicReverbLowCut (2.0f, 20.0f, 1.0f), 12000.0, 0.5);
-    CHECK_NEAR (classicReverbLowCut (1.0f, 20.0f, 0.5f), 20.0 + 24000.0 * 0.125, 0.5);
+    CHECK_NEAR (classicReverbLowCut (1.0f, 20.0f, 0.5f), 3566.0, 0.5);
+    CHECK_NEAR (classicReverbLowCutHz (1.0f, 0.1f), 247.0, 0.5);
+    CHECK_NEAR (classicReverbLowCutHz (1.0f, 0.7f), 7357.0, 0.5);
+    CHECK_NEAR (classicReverbLowCutHz (1.0f, 1.0f), 12000.0, 0.5);
+    CHECK_NEAR (classicReverbLowCutPosition (1.0f, classicReverbLowCutHz (1.0f, 0.35f)), 0.35, 0.001);
     CHECK_NEAR (classicReverbLowCut (2.0f, 55.66f, -0.4f), 20.0, 0.05);
     // Vintage and Space: the measured one pole corners of the source (80 / 483 Hz and 82 / 613 Hz at 0.5 / 0.9), and the route moves the position
     CHECK_NEAR (classicReverbLowCutHz (3.0f, 0.5f), 80.0, 1.0);
