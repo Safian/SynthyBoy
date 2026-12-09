@@ -1017,6 +1017,40 @@ TEST (serum_eq_bands_and_unsupported_effects)
     }
 }
 
+// A table of a few frames is played by the source with the interpolation of its `clm ` chunk over 256 positions (m-415): the importer stores the 256 frames it plays.
+TEST (serum_table_interpolation_flag_expands_few_frame_tables_to_256_positions)
+{
+    std::vector<float> three (2048 * 3);
+    for (size_t i = 0; i < three.size(); ++i) three[i] = 0.2f * static_cast<float> (i / 2048 + 1) * ((i % 2048) < 1024 ? 1.0f : -1.0f);
+    const auto import = [&] (const std::string& flags)
+    {
+        MemResolver res;
+        res.files["Tables/T/three.wav"] = wavFloatClm (three, flags);
+        Preset p;
+        p.set ("Oscillator0", map ({ { "plainParams", plain ({}) }, { "WTOsc0", map ({ { "relativePathToWT", text ("T/three.wav") }, { "numFrames", num (6144) } }) } }));
+        return run (p.file(), &res, false);
+    };
+    const auto frame = [] (const SerumImportResult& r, int j) { return static_cast<float> (r.wavetables[0].frames[static_cast<size_t> (j) * 2048]) / 32767.0f; };
+    const SerumImportResult stepped = import ("01000000");   // digit 0: the frames as they are, the engine steps
+    CHECK_EQ (stepped.wavetables.size(), size_t { 1 });
+    CHECK_EQ (stepped.wavetables[0].numFrames, 3);
+    CHECK_EQ (norm (stepped, "osc1.smooth_interp"), 0.0f);
+    const SerumImportResult fade = import ("11000000");      // digit 1: the crossfade over 256 frames, frame j at source position j * 2 / 256
+    CHECK_EQ (fade.wavetables.size(), size_t { 1 });
+    CHECK_EQ (fade.wavetables[0].numFrames, 256);
+    CHECK_EQ (norm (fade, "osc1.smooth_interp"), 1.0f);
+    CHECK_NEAR (frame (fade, 0), 0.2, 1e-3);
+    CHECK_NEAR (frame (fade, 64), 0.3, 1e-3);   // position 0.5: half way from frame 0 (0.2) to frame 1 (0.4)
+    CHECK_NEAR (frame (fade, 128), 0.4, 1e-3);
+    CHECK_NEAR (frame (fade, 192), 0.5, 1e-3);
+    const SerumImportResult nearest = import ("21000000");   // digit 2: the nearest frame of the same law, stepped
+    CHECK_EQ (nearest.wavetables[0].numFrames, 256);
+    CHECK_EQ (norm (nearest, "osc1.smooth_interp"), 0.0f);
+    CHECK_NEAR (frame (nearest, 63), 0.2, 1e-3);
+    CHECK_NEAR (frame (nearest, 65), 0.4, 1e-3);
+    CHECK_NEAR (frame (nearest, 200), 0.6, 1e-3);
+}
+
 TEST (serum_content_tables_samples_multisamples_impulses)
 {
     MemResolver res;

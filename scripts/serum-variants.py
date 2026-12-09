@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Score isolated variants of one manifest case (FX off, voice path) against the reference instrument.
 
-Usage: scripts/serum-variants.py CASE OUT_DIR [--cache DIR] [--tier high|low] [--fx-on] [--notes NOTES] [--duration SEC]
+Usage: scripts/serum-variants.py CASE OUT_DIR [--cache DIR] [--tier high|low] [--fx-on] [--notes NOTES] [--lead-in SCRIPT] [--duration SEC]
                                  [--manifest FILE] NAME=OP[;OP...] ...
   CASE is a manifest id; every VARIANT is NAME=OPS (OPS may be empty = the plain FX-off case). OPS, separated by `;`:
     only:osc0|osc1|osc2|noise|sub   keep one source, disable the others
@@ -93,6 +93,7 @@ def main() -> int:
     ap.add_argument("--fx-on", action="store_true")
     ap.add_argument("--notes")
     ap.add_argument("--duration", type=float)
+    ap.add_argument("--lead-in", help="note script played before the case notes (the notes shift by 3 s and the duration grows by 3 s), e.g. 48:48:0.05:0.1")
     ap.add_argument("--reference", type=Path, help="score every variant against this one WAV (the reference runner is not started)")
     ap.add_argument("--manifest", type=Path, default=REPO / "tools/preset-render/serum-factory-holdout.json")
     ap.add_argument("--importer", type=Path, default=REPO / "build-dev/tools/serum-import/synthyboy_serum_import")
@@ -107,6 +108,10 @@ def main() -> int:
     if case is None:
         print(f"unknown case {a.case}", file=sys.stderr)
         return 1
+    if a.lead_in is not None:
+        shifted = ",".join(f"{k}:{v}:{float(s) + 3:.6g}:{l}" for k, v, s, l in (item.split(":") for item in (a.notes or case["notes"]).split(",")))
+        a.notes = (a.lead_in + "," if a.lead_in else "") + shifted
+        a.duration = (a.duration or case["duration"]) + 3
     out = a.out_dir
     if out.exists():
         shutil.rmtree(out)

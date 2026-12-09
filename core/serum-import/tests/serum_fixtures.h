@@ -113,6 +113,22 @@ inline Bytes wavFloat (const std::vector<float>& s, int rate = 44100)
     return w;
 }
 
+/** A wavetable file with the `clm ` chunk of the source format appended (flags: the eight digits after the frame size, e.g. "11000000"). */
+inline Bytes wavFloatClm (const std::vector<float>& s, const std::string& flags)
+{
+    Bytes w = wavFloat (s);
+    const std::string text = "<!>2048 " + flags + " wavetable";
+    for (char c : std::string ("clm ")) w.push_back (static_cast<uint8_t> (c));
+    const uint32_t size = static_cast<uint32_t> (text.size() + 1);
+    for (int i = 0; i < 4; ++i) w.push_back (static_cast<uint8_t> (size >> (8 * i)));
+    w.insert (w.end(), text.begin(), text.end());
+    w.push_back (0);
+    if (w.size() & 1u) w.push_back (0);
+    const uint32_t riff = static_cast<uint32_t> (w.size() - 8);
+    for (int i = 0; i < 4; ++i) w[4 + static_cast<size_t> (i)] = static_cast<uint8_t> (riff >> (8 * i));
+    return w;
+}
+
 /** A preset body: the top level members of the file. Unset modules are simply absent (the importer treats them as Serum defaults). */
 struct Preset
 {

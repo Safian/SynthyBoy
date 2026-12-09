@@ -142,7 +142,7 @@ public:
     bool pathShape (int pathNode, std::vector<ContentPoint>& out);
 
     // ---- content (serum_content.cpp) ----
-    struct Table { std::vector<float> frames; int numFrames = 0; std::string name; };
+    struct Table { std::vector<float> frames; int numFrames = 0; std::string name; int interpolation = 0; /* first flag digit of the `clm ` chunk: 0 stepped, 1 / 3 / 4 crossfade, 2 nearest frame */ };
     bool loadTableFile (const std::string& relPath, Table& out);
     bool tableFromEmbedded (int node, int channels, Table& out);
     void attachTable (int osc, const Table& t, const std::string& area, const std::string& path, bool fromFile);
