@@ -3295,6 +3295,43 @@ TEST (voice_imported_sub_without_pitch_tracking_plays_one_pitch)
     CHECK_NEAR (hz (84, true) / hz (36, true), 16.0, 0.4);
 }
 
+// The imported mono voice (polyphony 1, no legato) retaken by a new note attacks from the envelope value it had (m-553): the reference level 10 ms into the second note's attack
+// (150 ms) equals the level the first note had decayed to, where the native mono restarts from zero. The attack starts at the held value, so the 20 ms after the second note on are
+// louder than a restart from zero.
+TEST (voice_imported_mono_retrigger_attacks_from_the_current_envelope_value)
+{
+    auto level = [] (bool classic)
+    {
+        auto e = make();
+        set (*e, "master.volume", 0.0f);
+        set (*e, "master.velocity_track", 0.0f);
+        set (*e, "master.polyphony", 1.0f);
+        set (*e, "master.voice_override", 1.0f);
+        set (*e, "osc1.on", 0.0f);
+        set (*e, "filter1.on", 0.0f);
+        set (*e, "osc4.on", 1.0f);
+        set (*e, "osc4.type", static_cast<float> (kOscTypeSub));
+        set (*e, "osc4.wavetable", static_cast<float> (kWavetableSub));
+        set (*e, "osc4.frame", 0.0f);
+        set (*e, "osc4.level", 100.0f);
+        set (*e, "osc4.classic_sub", 1.0f);
+        set (*e, "matrix.classic_transfer", classic ? 1.0f : 0.0f);
+        set (*e, "env1.attack", 150.0f);
+        set (*e, "env1.decay", 400.0f);
+        set (*e, "env1.sustain", 30.0f);
+        set (*e, "env1.release", 300.0f);
+        const int second = static_cast<int> (0.6 * kSr);
+        const auto out = run (*e, { sbtest::noteOn (0, 60), sbtest::noteOn (second, 64) }, 0.8);
+        double sq = 0.0;
+        for (int i = second; i < second + static_cast<int> (0.02 * kSr); ++i)
+            sq += static_cast<double> (out.left[static_cast<size_t> (i)]) * out.left[static_cast<size_t> (i)];
+        return std::sqrt (sq / (0.02 * kSr));
+    };
+    const double carried = level (true), restarted = level (false);
+    CHECK (carried > 0.0);
+    CHECK (carried > 1.5 * restarted);
+}
+
 // The Coarse modulation of the imported sub oscillator spans 128 st at 100 % like the other oscillators (m-551): a unipolar source at full value at 10 % moves it 12.8 st
 // (1.0608 octaves on the reference), a bipolar one half of that.
 TEST (voice_imported_sub_coarse_modulation_spans_128_semitones)

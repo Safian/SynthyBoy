@@ -1820,6 +1820,7 @@ void SynthEngine::startNote (const Pressed& n, bool fromRecall, const Voice* rel
     const bool classicMode = base[static_cast<size_t> (indices.classicMatrixTransfer)] >= 0.5f;
     // A voice whose amplitude envelope has ended is gone for the source instrument, however long the engine keeps it (the next note on it draws a fresh start phase)
     const bool stolen = chosen->isActive() && chosen->ampEnvelopeSounding();
+    ns.envFromCurrent = classicMode && mono && stolen && !legato; // the imported mono voice retaken by a new note attacks from the envelope values it had (m-553)
     uint32_t stolenPhase[4][Voice::kPhaseCount] = {};
     if (stolen && classicMode)
         for (int o = 0; o < 4; ++o)

@@ -103,6 +103,7 @@ struct NoteStart
     uint32_t sequence = 1;       // the note counter of the voice control (starts at 1, restarts at all sounds off)
     bool glide = false;
     bool retrigger = true;
+    bool envFromCurrent = false;   // the imported mono voice retaken by a new note: every envelope attacks from the value it had instead of from zero
     classicwt::Opening classicOpening = classicwt::Opening::unknown;
     classicwt::PrngProfile classicPrngProfile = classicwt::PrngProfile::standard;
     uint32_t classicHistory = 0;     // the kinds of all starts so far, this one last (classicwt::historyAppend); 0 = not tracked

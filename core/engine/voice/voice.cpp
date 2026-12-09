@@ -373,6 +373,10 @@ void Voice::continueNoisePlayback (const NoisePlayback& playback) noexcept
 
 void Voice::start (const NoteStart& n, float lastOutL, float lastOutR) noexcept
 {
+    float carriedEnv[6] = {};
+    if (n.envFromCurrent && active)
+        for (int i = 0; i < 6; ++i)
+            carriedEnv[i] = env[i].current();
     setActive (true);
     released = false;
     killFading = false;
@@ -437,6 +441,9 @@ void Voice::start (const NoteStart& n, float lastOutL, float lastOutR) noexcept
             x = 0.0f;
     for (auto& e : env)
         e.noteOn (0.0f);
+    if (n.envFromCurrent)
+        for (int i = 0; i < 6; ++i)
+            env[i].noteOn (carriedEnv[i]);
     clearMod();
     for (auto& st : slotState)
         st = SlotState();

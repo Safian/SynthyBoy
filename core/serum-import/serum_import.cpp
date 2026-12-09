@@ -853,7 +853,7 @@ void Importer::global()
             else if (u.name == "kParamMonoToggle")
             {
                 if (v >= 0.5) store ("master.polyphony", 1);
-                if (v >= 0.5) done (ItemKind::approximated, Reason::enumRemapped, "master.polyphony", "1", "mono_as_polyphony_one");
+                if (v >= 0.5) done (ItemKind::imported, Reason::exact, "master.polyphony", "1", "mono_is_polyphony_one_with_envelope_carry");   // measured on note scripts with return to the held note, legato and retrigger (m-553)
                 else done (ItemKind::imported, Reason::exact, "master.polyphony", "", "mono_off");   // the polyphony count of the file's own setting is read elsewhere
             }
             else if (u.name == "kParamLimitSameNotePolyphony")
