@@ -51,6 +51,30 @@ inline float classicDiode2Transfer (float x, float amount) noexcept
     return table[i] + (table[i + 1] - table[i]) * (pos - static_cast<float> (i));
 }
 
+/** The Diode 1 warp of the source: an odd curve of the input magnitude and the amount, measured on 33 amounts (steps of 1/32) at input magnitudes (j / 128)^2, interpolated bilinearly
+    (the small-signal gain is 1 + 152 amount up to the amount 0.125, 20 .. 97 above it; the output saturates near 0.90 .. 0.98 of full scale). */
+inline float classicDiode1Transfer (float x, float amount) noexcept
+{
+    if (!std::isfinite (x) || !std::isfinite (amount))
+        return 0.0f;
+
+    static constexpr int kRows = 33, kCols = 129;
+    static constexpr int16_t table[kRows][kCols] = {
+#include "warp_diode1_transfer.inc"
+    };
+    const float input = std::sqrt (std::min (std::fabs (x), 1.0f)) * (kCols - 1);
+    const float setting = std::clamp (amount, 0.0f, 1.0f) * (kRows - 1);
+    const int col = std::min (static_cast<int> (input), kCols - 2);
+    const int row = std::min (static_cast<int> (setting), kRows - 2);
+    const float partial = input - static_cast<float> (col);
+    const auto at = [col, partial] (int r) noexcept
+    {
+        return table[r][col] + (table[r][col + 1] - table[r][col]) * partial;
+    };
+    const float low = at (row), high = at (row + 1);
+    return (x < 0.0f ? -1.0f : 1.0f) * (low + (high - low) * (setting - static_cast<float> (row))) * (1.0f / 16384.0f);
+}
+
 inline float classicSineTransfer (float x, float amount) noexcept
 {
     if (!std::isfinite (x) || !std::isfinite (amount))

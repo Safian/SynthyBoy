@@ -28,7 +28,7 @@ enum WarpType : int
     // Internal variants selected by the wavetable transfer setting.
     kWarpDistTubeClassic = 100, kWarpDistSineShaperClassic, kWarpDistSoftSatClassic,
     kWarpPdAClassic, kWarpPdBClassic, kWarpPdSelfClassic, kWarpPdNoiseClassic, kWarpPdZClassic, kWarpPdF1Classic, kWarpPdF2Classic,
-    kWarpDistSoftClipClassic, kWarpDistDiode2Classic
+    kWarpDistSoftClipClassic, kWarpDistDiode2Classic, kWarpDistDiode1Classic
 };
 
 inline int classicWavetableWarp (int type) noexcept
@@ -40,6 +40,7 @@ inline int classicWavetableWarp (int type) noexcept
         case kWarpDistSoftSat: return kWarpDistSoftSatClassic;
         case kWarpDistSoftClip: return kWarpDistSoftClipClassic;
         case kWarpDistDiode2: return kWarpDistDiode2Classic;
+        case kWarpDistDiode1: return kWarpDistDiode1Classic;
         case kWarpPdA: return kWarpPdAClassic;
         case kWarpPdB: return kWarpPdBClassic;
         case kWarpPdSelf: return kWarpPdSelfClassic;
@@ -293,6 +294,8 @@ inline float warpSample (int type, float y, float a, float m, bool fast = false)
             return th (y * (1.0f + 3.0f * a * a * a)); // the small-signal gain of the source Soft Clip is 1 + 3 a^3 (m-320)
         case kWarpDistDiode2Classic:
             return classicDiode2Transfer (y, a);
+        case kWarpDistDiode1Classic:
+            return classicDiode1Transfer (y, a);
         default:
             return y;
     }
@@ -303,7 +306,7 @@ inline float warpSample (int type, float y, float a, float m, bool fast = false)
 inline bool warpIsSampleDomain (int type) noexcept
 {
     return type == kWarpQuantize || (type >= kWarpDistTube && type <= kWarpDistSoftSat)
-        || type == kWarpDistTubeClassic || type == kWarpDistSineShaperClassic || type == kWarpDistSoftSatClassic || type == kWarpDistSoftClipClassic || type == kWarpDistDiode2Classic;
+        || type == kWarpDistTubeClassic || type == kWarpDistSineShaperClassic || type == kWarpDistSoftSatClassic || type == kWarpDistSoftClipClassic || type == kWarpDistDiode2Classic || type == kWarpDistDiode1Classic;
 }
 
 /** A point of the phase map where the warped phase (and so the output) has a jump (kind 1: a step and a slope jump) or only a slope jump (kind 2), at the master phase `phase`
