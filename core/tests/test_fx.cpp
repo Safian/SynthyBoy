@@ -3822,6 +3822,63 @@ TEST (fx_imported_chorus_feedback_echoes_follow_the_knob_gain_without_a_loop_fil
     CHECK (std::fabs (second + 9.24) < 0.5);
 }
 
+// Both taps of the imported chorus share one base delay: the source taps sit 0.255 ms above the Delay knob value on both taps (Filt 2318 Hz, depth 0) for knobs 18 / 1, 5 / 0 and
+// 2 / 15 (m-494); a different base delay per tap left them 0.164 ms early and 0.186 ms late.
+TEST (fx_imported_chorus_taps_share_one_base_delay)
+{
+    // white noise through the chorus, the impulse response of the left channel from the cross correlation with the input; the centroid of its square within +-0.5 ms of each tap
+    const auto centroidOffsetMs = [] (float delay1Ms, float delay2Ms, float tapMs) {
+        synth::Chorus ch;
+        ch.prepare (kSr);
+        synth::Chorus::Params p;
+        p.classic = true;
+        p.mix = 1.0f;
+        p.rate = 0.078125f;
+        p.depth = 0.0f;
+        p.feedback = 0.0f;
+        p.delay1 = delay1Ms * 0.001f;
+        p.delay2 = delay2Ms * 0.001f;
+        p.voices = 1;
+        p.cutoff = 2318.0f;
+        p.spread = 1.0f;
+        ch.set (p);
+        ch.setPhase (0.0f);
+        const int n = static_cast<int> (kSr * 3.0);
+        std::vector<float> in (static_cast<size_t> (n)), l (static_cast<size_t> (n)), r (static_cast<size_t> (n));
+        uint32_t state = 777u;
+        for (int i = 0; i < n; ++i)
+        {
+            state = state * 1664525u + 1013904223u;
+            in[static_cast<size_t> (i)] = l[static_cast<size_t> (i)] = r[static_cast<size_t> (i)] = 0.1f * (static_cast<float> (state >> 8) / 8388608.0f - 1.0f);
+        }
+        for (int pos = 0; pos < n; pos += 128)
+            ch.process (l.data() + pos, r.data() + pos, std::min (128, n - pos));
+        const int skip = static_cast<int> (kSr * 0.2);
+        const auto response = [&] (int lag) {
+            double s = 0.0;
+            for (int i = skip; i < n - 8000; ++i)
+                s += static_cast<double> (l[static_cast<size_t> (i + lag)]) * static_cast<double> (in[static_cast<size_t> (i)]);
+            return s;
+        };
+        const int centre = static_cast<int> (0.001 * kSr * tapMs), half = static_cast<int> (0.0005 * kSr);
+        double num = 0.0, den = 0.0;
+        for (int lag = centre - half; lag <= centre + half; ++lag)
+        {
+            const double e = response (lag) * response (lag);
+            num += lag * e;
+            den += e;
+        }
+        return 1000.0 * num / den / kSr - tapMs;
+    };
+    const double a = centroidOffsetMs (18.1f, 1.1f, 18.1f), b = centroidOffsetMs (18.1f, 1.1f, 1.1f), c = centroidOffsetMs (2.0f, 15.25f, 15.25f), d = centroidOffsetMs (2.0f, 15.25f, 2.0f);
+    // reference values of this estimator (offset of the centroid from the tap delay, ms): the estimator is the one of the probe scripts (the same bias on the source); with the earlier base delays
+    // (-0.05 ms on tap 1, +0.30 ms on tap 2) the engine taps read 0.164 ms earlier and 0.186 ms later than the source
+    CHECK_NEAR (a, 0.151, 0.02);
+    CHECK_NEAR (b, -0.420, 0.02);
+    CHECK_NEAR (c, 0.004, 0.02);
+    CHECK_NEAR (d, -0.402, 0.02);
+}
+
 TEST (fx_classic_hyper_preserves_stereo_and_dimension_taps)
 {
     synth::ClassicHyper ch;

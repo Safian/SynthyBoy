@@ -345,6 +345,8 @@ public:
     /** The sweep of the source starts this much behind the stored phase: at the first signal after a fresh state the phase is set back by `rate * this` (m-488: the tap delays of every later click
         match to 0.2 / 0.25 / 0.4 ms rms at depth knob 6 / 12 / 20 with a start phase set back by 0.0175 cycles at 0.8 Hz, and the lead is a time: at 0.05 / 0.2 / 0.8 / 2 Hz 0.17 / 0.19 / 0.24 / 0.46 ms). */
     static constexpr float kClassicStartLeadSec = 0.022f;
+    /** Base delay added to both taps, in seconds: the tap centroids of the source sit 0.255 ms above the Delay knob value on both taps (m-494). */
+    static constexpr float kClassicTapBaseSec = 0.000114f;
     void prepare (double sr)
     {
         sampleRate = sr;
@@ -785,8 +787,8 @@ private:
                 ph -= ffloor (ph);
                 const float tri = 1.0f - std::fabs (2.0f * ph - 1.0f);
                 const float limit = static_cast<float> (lineSize - 3);
-                delays[c] = std::min (limit, (-0.00005f + d1 + extent * tri) * sr - 1.0f);
-                delays[2 + c] = std::min (limit, (0.00030f + d2 + extent * (1.0f - tri)) * sr - 1.0f);
+                delays[c] = std::min (limit, (kClassicTapBaseSec + d1 + extent * tri) * sr - 1.0f);
+                delays[2 + c] = std::min (limit, (kClassicTapBaseSec + d2 + extent * (1.0f - tri)) * sr - 1.0f);
             }
             float taps[4], writes[4];
             readGroup (0, delays, taps);
