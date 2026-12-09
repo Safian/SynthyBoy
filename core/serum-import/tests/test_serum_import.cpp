@@ -901,7 +901,7 @@ TEST (serum_delay_offsets_and_reverb_feedback_have_keys)
         }
         else
         {
-            CHECK_NEAR (fb, 70.0, 1e-3);          // Nitrous / Basin: the percent
+            CHECK_NEAR (fb, std::string (kind) == "kAbyss" ? 38.0 + 0.35 * 35.0 : 70.0, 1e-3);   // Nitrous: the percent; Basin ignores it and follows Size (default 35, m-585)
             CHECK_NEAR (dc, 1500.0, 1.0);         // the decay time stays its default
         }
     }
