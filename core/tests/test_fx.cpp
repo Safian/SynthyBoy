@@ -125,6 +125,57 @@ TEST (tape_saturation_matches_measured_linear_knee_and_fold)
     }
 }
 
+namespace
+{
+/** The cosine coefficients of the harmonics 1 and 3 of the steady output of the distortion for a sine of the given peak at 120 Hz (the measured rows are for a sine at 110 Hz: a memoryless law and a
+    limiter that follows the peak give the same). */
+void curveHarmonics (int curve, float drive, float peak, bool fast, double& c1, double& c3, bool os2 = false)
+{
+    synth::Distortion fx;
+    fx.fast = fast;
+    fx.prepare (kSr);
+    synth::Distortion::Params p;
+    p.curve = curve;
+    p.os2 = os2;
+    p.driveDb = drive * 60.0f - 30.0f;
+    fx.set (p);
+    const int period = static_cast<int> (kSr / 120.0), blocks = 40;
+    std::vector<float> l (static_cast<size_t> (period * blocks)), r;
+    for (size_t i = 0; i < l.size(); ++i)
+        l[i] = peak * std::cos (6.283185307179586f * static_cast<float> (i % static_cast<size_t> (period)) / static_cast<float> (period));
+    r = l;
+    for (size_t b = 0; b < l.size(); b += 32)
+        fx.process (l.data() + b, r.data() + b, 32, static_cast<int> (b % 64), 64);
+    c1 = c3 = 0.0;
+    const size_t from = l.size() - static_cast<size_t> (8 * period);
+    for (size_t i = from; i < l.size(); ++i)
+    {
+        const double th = 6.283185307179586 * static_cast<double> ((i - from) % static_cast<size_t> (period)) / period;
+        c1 += 2.0 * l[i] * std::cos (th) / (8.0 * period);
+        c3 += 2.0 * l[i] * std::cos (3.0 * th) / (8.0 * period);
+    }
+}
+} // namespace
+
+TEST (distortion_overdrive_and_soft_saturation_follow_the_measured_sine_harmonics)
+{
+    // Overdrive and Soft Saturation of the source at Wet 100: harmonics 1 and 3 of a steady sine at constant peak levels (rows of the 17 level captures, fits in fx_classic_curve.h)
+    struct Row { int curve; float drive, peak; double c1, c3; };
+    const Row rows[] = {
+        { 1, 0.50f, 0.1585f, 0.5513, 0.0 }, { 1, 0.50f, 0.5012f, 1.6556, -0.0690 }, { 1, 0.50f, 0.6310f, 1.7850, -0.2331 }, { 1, 0.50f, 1.4125f, 1.8153, -0.2883 },
+        { 1, 1.00f, 1.4125f, 1.9105, -0.5037 },
+        { 2, 0.50f, 0.5012f, 1.1274, -0.0615 }, { 2, 0.50f, 1.0000f, 1.4184, -0.3108 }, { 2, 0.50f, 1.4125f, 1.4554, -0.3989 },
+    };
+    for (bool fast : { false, true })
+        for (const Row& row : rows)
+        {
+            double c1, c3;
+            curveHarmonics (row.curve, row.drive, row.peak, fast, c1, c3);
+            CHECK_NEAR (c1, row.c1, 0.035);
+            CHECK_NEAR (c3, row.c3, 0.04);
+        }
+}
+
 // reverb: level and tail vectors of all six types
 
 namespace

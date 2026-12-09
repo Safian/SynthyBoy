@@ -16,6 +16,7 @@
 #include "../osc/warp.h"
 #include "synthyboy/aa_switch.h"
 #include "../voice/filter_unit.h"
+#include "fx_classic_curve.h"
 #include "fx_compressor.h"
 #include "fx_dsp.h"
 #include "fx_adaa.h"
@@ -1305,9 +1306,11 @@ class Distortion
 public:
     // Kept outside the serialized type list: pool slots store their type normalized to the old list.
     static constexpr int kTape = 14;
+    /** The measured limiter and saturator of the imported Overdrive / Soft Saturation modes (fx_classic_curve.h): Params::curve picks it, the drive fraction is (driveDb + 30) / 60 as for the tape. */
+    static constexpr int kCurve = 15;
     static constexpr int kLatency = HalfBand2x::kLatency;
     bool fast = false; // tier low: tanh, sin, exp, exp2 and pow by the cheaper forms of dsp/fastmath.h
-    struct Params { int type = 0; float driveDb = 0.0f, mix = 1.0f, cutoff = 4000.0f, resonance = 0.5f, blend = 0.0f; int order = 0; bool os2 = false, classicMix = false; float classicWetDb = 0.0f; };
+    struct Params { int type = 0; float driveDb = 0.0f, mix = 1.0f, cutoff = 4000.0f, resonance = 0.5f, blend = 0.0f; int order = 0; bool os2 = false, classicMix = false; float classicWetDb = 0.0f; int curve = 0; };
     int latencySamples() const noexcept { return p.os2 ? kLatency : 0; }
     void prepare (double sr) { sampleRate = sr; dcValid = false; filtKeyValid = false; driveLawValid = false; wetTrimValid = false; reset(); }
     void reset() noexcept
@@ -1315,6 +1318,7 @@ public:
         for (auto& s : svf) s.reset();
         held[0] = held[1] = 0.0f;
         holdPhase[0] = holdPhase[1] = 0.0f;
+        curveEnv[0] = curveEnv[1] = 0.0f;
         dc[0] = dc[1] = 0.0f;
         adaaState[0] = adaaState[1] = adaa::State();
         for (auto& o : oversampler) o.reset();
@@ -1325,12 +1329,15 @@ public:
     }
     /** The drive of the new control period: it is reached at the end of the period (process (): linear across it, nothing is stepped), the
         period before it is where the ramp starts. The first set () after a reset () has no period before: no ramp. */
-    void set (const Params& np) noexcept
+    void set (const Params& given) noexcept
     {
+        Params np = given;
+        if (np.curve > 0)
+            np.type = kCurve;
         if (np.type != p.type)
         {
             adaaState[0] = adaaState[1] = adaa::State();
-            if (np.type == kTape || p.type == kTape)
+            if (np.type == kTape || p.type == kTape || np.type == kCurve || p.type == kCurve)
             {
                 // A tape drive coefficient and a clip gain have different units.
                 primed = false;
@@ -1344,9 +1351,11 @@ public:
             for (auto& d : dryDelay) d.reset();
             for (auto& d : lofiDelay) d.reset();
         }
+        if (np.curve != p.curve)
+            curveEnv[0] = curveEnv[1] = 0.0f;
         p = np;
         DriveLaw now;
-        if (p.type == kTape)
+        if (p.type == kTape || p.type == kCurve)
         {
             // m-267: the source drive and mix operate on knob positions, including modulation.
             now.u = clamp01 ((p.driveDb + 30.0f) / 60.0f);
@@ -1418,6 +1427,8 @@ public:
             }
             dcA = dcCoef;
         }
+        if (p.type == kCurve)
+            curveDecay = std::pow (10.0f, -kClassicLimiterReleaseDb * 0.05f / (static_cast<float> (sampleRate) * (p.os2 ? 2.0f : 1.0f)));
         float* io[2] = { l, r };
         // the type is a template argument: its law is compiled into the loop (no switch per sample inside the shaper, the ADAA step and the antiderivative)
         switch (p.type)
@@ -1437,6 +1448,7 @@ public:
             case 12: run<12> (io, n, t0, co, k, blend, dcA, ramp, invP); break;
             case 13: run<13> (io, n, t0, co, k, blend, dcA, ramp, invP); break;
             case kTape: run<kTape> (io, n, t0, co, k, blend, dcA, ramp, invP); break;
+            case kCurve: run<kCurve> (io, n, t0, co, k, blend, dcA, ramp, invP); break;
             default: run<-1> (io, n, t0, co, k, blend, dcA, ramp, invP); break; // a type outside 0 .. 13 (the clamp of the drive), as it was
         }
     }
@@ -1561,9 +1573,33 @@ private:
         // blend 0 .. 2 : low pass, band pass, high pass (b is the clamped blend)
         return b < 1.0f ? lerp (svf[c].lp, svf[c].bp * k, b) : lerp (svf[c].bp * k, svf[c].hp, b - 1.0f);
     }
+    /** The imported Overdrive / Soft Saturation: the peak limiter and the soft saturator of fx_classic_curve.h at the drive fraction u. */
+    float curveShape (int c, float x, float u) noexcept
+    {
+        if (!curveLawValid || std::memcmp (&u, &curveLawU, 4) != 0 || curveLawIndex != p.curve)
+        {
+            curveLaw = classicCurveLaw (p.curve, u);
+            curveLawU = u;
+            curveLawIndex = p.curve;
+            curveLawValid = true;
+        }
+        const ClassicCurveLaw& w = curveLaw;
+        float& e = curveEnv[c];
+        const float a = std::fabs (x);
+        e = flushDenormal (std::max (a, e * curveDecay));
+        const float z = w.S * (e > w.T ? w.T / e : 1.0f) * x;
+        const float q = std::fabs (z) / w.L;
+        if (q < 1.0e-6f)
+            return z;
+        const float qn = fast ? fastmath::pow (q, w.N) : std::pow (q, w.N);
+        const float den = fast ? fastmath::pow (1.0f + qn, w.invN) : std::pow (1.0f + qn, w.invN);
+        return z / den;
+    }
     template <int T>
     float shape (int c, float x, float g, float u, float d) noexcept
     {
+        if constexpr (T == kCurve)
+            return curveShape (c, x, u);
         // v = x * drive
         const int type = T >= 0 ? T : p.type;
         const float v = x * g;
@@ -1657,6 +1693,12 @@ private:
     float wetTrimDbKey = 0.0f, wetTrimGain = 1.0f;
     bool wetTrimValid = false;
     int periodNow = 0;
+    float curveEnv[2] = {};
+    float curveDecay = 0.99f;
+    ClassicCurveLaw curveLaw;
+    float curveLawU = 0.0f;
+    int curveLawIndex = 0;
+    bool curveLawValid = false;
     ControlRamp mixRamp;
 };
 

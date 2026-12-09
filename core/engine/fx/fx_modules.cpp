@@ -326,7 +326,7 @@ public:
     {
         tape = K ("distortion.tape_mode"); type = K ("distortion.type"); drive = K ("distortion.drive"); mix = K ("distortion.mix"); order = K ("distortion.filter_order");
         cutoff = K ("distortion.filter_cutoff"); res = K ("distortion.filter_resonance"); blend = K ("distortion.filter_blend"); keytrack = K ("distortion.filter_keytrack");
-        classicMix = K ("distortion.classic_mix"); classicWetTrim = K ("distortion.classic_wet_trim");
+        classicMix = K ("distortion.classic_mix"); classicWetTrim = K ("distortion.classic_wet_trim"); curve = K ("distortion.classic_curve");
     }
     int moduleIndex() const noexcept override { return 3; }
     void prepare (double sr) override { fx.prepare (sr); }
@@ -347,6 +347,7 @@ public:
         p.os2 = f.distOs2;
         p.classicMix = classicMix >= 0 && b[classicMix] >= 0.5f;
         p.classicWetDb = classicWetTrim >= 0 ? b[classicWetTrim] : 0.0f;
+        p.curve = choice (b, curve);
         fx.fast = f.lowCost;
         if (f.content != nullptr)
         {
@@ -369,7 +370,7 @@ public:
 
 private:
     Distortion fx;
-    int type, tape, drive, mix, order, cutoff, res, blend, keytrack, classicMix, classicWetTrim;
+    int type, tape, drive, mix, order, cutoff, res, blend, keytrack, classicMix, classicWetTrim, curve;
     bool os2 = false;
 };
 
