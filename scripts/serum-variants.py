@@ -12,6 +12,7 @@ Usage: scripts/serum-variants.py CASE OUT_DIR [--cache DIR] [--tier high|low] [-
     nomod                           bypass every modulation slot
     keep:0,3  |  drop:1,2           keep only / bypass these mod slots
     set:MODULE.PARAM=JSON           plain parameter of a top-level module (MODULE/SUB.PARAM for a sub block, e.g. Oscillator0/WTOsc0.kParamTablePos)
+    key:MODULE.KEY=JSON             key of the module itself, not of its plain parameters (a mod slot: key:ModSlot12.source=[9,0], key:ModSlot12.destModuleParamID=6)
     table:N=REL                     play the table Tables/REL on oscillator N (relativePathToWT and numFrames)
     unison:N                        kParamUnison = N on every oscillator that has a unison count
   --reference WAV scores every variant against that one reference capture instead (a native-only sweep).
@@ -67,6 +68,10 @@ def apply_ops(data, ops):
             top, _, sub = mod.partition("/")
             block = data[top][sub] if sub else data[top]
             ensure_plain(block)[name] = json.loads(val)
+        elif kind == "key":
+            path, _, val = arg.partition("=")
+            mod, _, name = path.rpartition(".")
+            data[mod][name] = json.loads(val)
         elif kind == "table":
             osc, _, rel = arg.partition("=")
             wt = data[f"Oscillator{osc}"][f"WTOsc{osc}"]
