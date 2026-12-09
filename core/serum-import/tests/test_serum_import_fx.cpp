@@ -507,6 +507,11 @@ TEST (serum_fx_distortion_filter_follows_the_measured_corner_and_q)
         fxModule ("FXDistortion", 4.0, { { "kParamEnable", num (1.0) }, { "kParamBW", num (1.5) }, { "kParamFreq", num (0.5) } })
     }));
     CHECK_NEAR (slotPlain (wide, 0, "distortion.filter_resonance"), 38.0, 0.01);
+    // below Freq 0.5 the offset shrinks to 2.6 semitones at 0.3 and under (best offset of the probes at Freq 0.2 .. 0.9, m-534)
+    const auto low = run (wrapFxRack ({ fxModule ("FXDistortion", 4.0, { { "kParamEnable", num (1.0) }, { "kParamFreq", num (0.3) } }) }));
+    CHECK_NEAR (slotPlain (low, 0, "distortion.filter_cutoff"), 440.0 * std::pow (2.0, (135.0 * 0.3 - 69.0 - 2.6) / 12.0), 0.01);
+    const auto mid = run (wrapFxRack ({ fxModule ("FXDistortion", 4.0, { { "kParamEnable", num (1.0) }, { "kParamFreq", num (0.4) } }) }));
+    CHECK_NEAR (slotPlain (mid, 0, "distortion.filter_cutoff"), 440.0 * std::pow (2.0, (135.0 * 0.4 - 69.0 - 3.1) / 12.0), 0.01);
     CHECK (! hasReportItem (lead, ItemKind::dropped, "kParamBW"));
 }
 
