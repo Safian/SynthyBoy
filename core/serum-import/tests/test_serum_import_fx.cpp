@@ -664,3 +664,18 @@ TEST (serum_fx_single_band_compressor_threshold_follows_the_measured_reduction)
     CHECK_NEAR (slotPlain (importThreshold (1.0, 8.0), 0, "compressor.low.upper_threshold"), -109.66, 0.05);   // the source stops reducing near -97 dB
     CHECK_NEAR (slotPlain (limiter, 0, "compressor.mid.upper_threshold"), -13.15, 0.05);
 }
+
+// The EQ output level: the source gain is (2 v) ^ 2 on a flat EQ (v 0.1 / 0.25 / 0.3923 / 0.5 / 0.75 / 1 = -27.96 / -12.04 / -4.22 / 0 / +7.04 / +12.04 dB, m-446); the parameter was dropped before.
+TEST (serum_fx_eq_level_out_follows_the_source_square_law)
+{
+    const auto importEq = [] (double levelOut)
+    {
+        return run (wrapFxRack ({ fxModule ("FXEQ", 3.0, { { "kParamEnable", num (1.0) }, { "kParamLevelOut", num (levelOut) } }) }));
+    };
+    CHECK_NEAR (slotPlain (importEq (0.5), 0, "eq.level"), 0.0, 1.0e-3);
+    CHECK_NEAR (slotPlain (importEq (0.3923445), 0, "eq.level"), -4.22, 0.01);
+    CHECK_NEAR (slotPlain (importEq (0.25), 0, "eq.level"), -12.04, 0.01);
+    CHECK_NEAR (slotPlain (importEq (0.75), 0, "eq.level"), 7.04, 0.01);
+    CHECK_NEAR (slotPlain (importEq (1.0), 0, "eq.level"), 12.0, 0.01);   // the knob ends at +12 dB
+    CHECK (! hasReportItem (importEq (0.3923445), ItemKind::dropped, "kParamLevelOut"));
+}
