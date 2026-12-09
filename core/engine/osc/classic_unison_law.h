@@ -25,6 +25,22 @@ inline float interp (const float* tab, const float* xs, int n, float x) noexcept
 }
 
 /** The sum of the squared channel gains of all voices of the law at U voices (the power of independent voices): the centre voice (odd U) or the inner pair, then the outer pairs. */
+/** The oscillator pan of the imported mode (m-526): the gain of the channel the pan moves toward and of the one it moves away from, at the pan magnitudes 0, 0.1 .. 1 (centre 1 / 1; the
+    channel it moves toward reaches 1.6557 at the end, the other falls to 0 near the sine of the constant power law). */
+inline constexpr float kPanAway[11] = { 1.0000f, 0.9155f, 0.8275f, 0.7362f, 0.6413f, 0.5430f, 0.4413f, 0.3362f, 0.2275f, 0.1155f, 0.0000f };
+inline constexpr float kPanToward[11] = { 1.0000f, 1.0811f, 1.1587f, 1.2329f, 1.3036f, 1.3709f, 1.4347f, 1.4951f, 1.5521f, 1.6056f, 1.6557f };
+
+/** Gain of the left channel for a pan of -1 (left) .. 1 (right); the right channel takes panRight (-pan). */
+inline float panLeft (float pan) noexcept
+{
+    const float p = std::clamp (pan, -1.0f, 1.0f);
+    const float x = std::fabs (p) * 10.0f;
+    const float* tab = p >= 0.0f ? kPanAway : kPanToward;
+    const int i = std::min (static_cast<int> (x), 9);
+    return tab[i] + (tab[i + 1] - tab[i]) * (x - static_cast<float> (i));
+}
+inline float panRight (float pan) noexcept { return panLeft (-pan); }
+
 inline float voicePower (int U, float blend, float spread) noexcept
 {
     if (U <= 1)

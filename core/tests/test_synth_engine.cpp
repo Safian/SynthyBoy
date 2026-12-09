@@ -2230,3 +2230,22 @@ TEST (imported_octave_modulation_moves_whole_octaves_rounded_at_steps_of_1_1)
             CHECK_NEAR (modulated.l[i], moved.l[i], 1.0e-4f);
     }
 }
+
+TEST (imported_oscillator_pan_follows_the_measured_gain_table)
+{
+    // m-526: a mono oscillator of the imported mode panned from the centre to the right (kParamPan 0 .. 50), channel rms against the centred one: left 1, 0.9155, 0.5430, 0.2275, 0 and right
+    // 1, 1.0811, 1.3709, 1.5521, 1.6557 at the pans 0, 0.1, 0.5, 0.8, 1 (the constant power law gives right 1.4142 at the end)
+    namespace cu = synth::classicunison;
+    CHECK_NEAR (cu::panLeft (0.0f), 1.0f, 1.0e-6f);
+    CHECK_NEAR (cu::panRight (0.0f), 1.0f, 1.0e-6f);
+    CHECK_NEAR (cu::panLeft (0.1f), 0.9155f, 1.0e-4f);
+    CHECK_NEAR (cu::panLeft (0.5f), 0.5430f, 1.0e-4f);
+    CHECK_NEAR (cu::panLeft (0.8f), 0.2275f, 1.0e-4f);
+    CHECK_NEAR (cu::panLeft (1.0f), 0.0f, 1.0e-6f);
+    CHECK_NEAR (cu::panRight (0.1f), 1.0811f, 1.0e-4f);
+    CHECK_NEAR (cu::panRight (0.5f), 1.3709f, 1.0e-4f);
+    CHECK_NEAR (cu::panRight (0.8f), 1.5521f, 1.0e-4f);
+    CHECK_NEAR (cu::panRight (1.0f), 1.6557f, 1.0e-4f);
+    CHECK_NEAR (cu::panLeft (-0.5f), 1.3709f, 1.0e-4f);   // the mirror image
+    CHECK_NEAR (cu::panRight (-0.5f), 0.5430f, 1.0e-4f);
+}
