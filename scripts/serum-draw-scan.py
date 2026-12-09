@@ -44,7 +44,7 @@ def main():
     ap.add_argument("--fine", type=int, default=16)
     ap.add_argument("--importer", type=Path, default=REPO / "build-dev/tools/serum-import/synthyboy_serum_import")
     ap.add_argument("--native", type=Path, default=REPO / "build-dev/tools/preset-render/synthyboy_ref_render")
-    ap.add_argument("--serum-root", default=os.environ.get("SERUM_ROOT"))
+    ap.add_argument("--serum-root", default=os.environ.get("SERUM_ROOT", "/Library/Audio/Presets/Xfer Records/Serum 2 Presets"))
     a = ap.parse_args()
     work = a.work_dir
     work.mkdir(parents=True, exist_ok=True)
