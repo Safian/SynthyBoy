@@ -1947,7 +1947,7 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
         {
             sampleosc::SampleOscParams sp;
             sp.loopMode = P (ni.bounce) >= 0.5f ? sampleosc::LoopMode::pingPong : (P (ni.loop) >= 0.5f ? sampleosc::LoopMode::forward : sampleosc::LoopMode::none);
-            sp.startOffset = clamp01 (P (ni.phase));
+            sp.startOffset = clamp01 (P (ni.phase) * 0.01f);
             sp.endOffset = 1.0f;
             sp.loopStart = 0.0f;
             sp.loopEnd = 1.0f;

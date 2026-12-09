@@ -73,6 +73,26 @@ bool Importer::readContent (const char* area, const std::string& rel, std::vecto
     return false;
 }
 
+// The interpolation digit of the `clm ` chunk ("<!>2048 11000000": the first digit after the frame size), 0 without a chunk.
+static int clmInterpolation (const std::vector<uint8_t>& bytes)
+{
+    size_t pos = 12;
+    while (pos + 8 <= bytes.size())
+    {
+        const uint32_t size = static_cast<uint32_t> (bytes[pos + 4]) | static_cast<uint32_t> (bytes[pos + 5]) << 8 | static_cast<uint32_t> (bytes[pos + 6]) << 16 | static_cast<uint32_t> (bytes[pos + 7]) << 24;
+        if (std::memcmp (bytes.data() + pos, "clm ", 4) == 0)
+        {
+            size_t at = pos + 8;
+            const size_t end = std::min (bytes.size(), at + size);
+            if (end - at < 4 || std::memcmp (bytes.data() + at, "<!>", 3) != 0) return 0;
+            for (at += 3; at < end && bytes[at] >= '0' && bytes[at] <= '9'; ++at) {}
+            return at + 1 < end && bytes[at] == ' ' && bytes[at + 1] >= '0' && bytes[at + 1] <= '9' ? bytes[at + 1] - '0' : 0;
+        }
+        pos += 8 + static_cast<size_t> (size) + (size & 1u);
+    }
+    return 0;
+}
+
 bool Importer::loadTableFile (const std::string& relPath, Table& out)
 {
     std::vector<uint8_t> bytes;
@@ -87,6 +107,7 @@ bool Importer::loadTableFile (const std::string& relPath, Table& out)
         mono[i] = s / static_cast<float> (a.channels);
     }
     out.name = stemOf (normalisePath (relPath));
+    out.interpolation = clmInterpolation (bytes);
     if (mono.size() >= kCycle && mono.size() % kCycle == 0)
     {
         out.numFrames = static_cast<int> (std::min<size_t> (kMaxFrames, mono.size() / kCycle));
@@ -123,8 +144,37 @@ bool Importer::tableFromEmbedded (int node, int, Table& out)
     return true;
 }
 
-void Importer::attachTable (int osc, const Table& t, const std::string& area, const std::string& path, bool fromEmbedded)
+void Importer::attachTable (int osc, const Table& source, const std::string& area, const std::string& path, bool fromEmbedded)
 {
+    // The source plays a table of a few frames with the interpolation of its `clm ` chunk over 256 positions (m-415): digit 1, 3 and 4 crossfade the frames so that
+    // position 1 is the first and 256 the last frame ((p - 1) * (F - 1) / 255), digit 2 plays the nearest frame of the same law; digit 0 steps by floor ((p - 1) * F / 255),
+    // which the engine does with the frames as they are. A table of few frames is therefore stored as the 256 frames it plays (the engine law of an imported table reads
+    // frame (p - 1) * 256 / 255, so frame j holds the source position j * (F - 1) / 256), and the crossfade ones play with the smooth interpolation.
+    Table expanded;
+    const bool expand = source.interpolation != 0 && source.numFrames >= 2 && source.numFrames < 256;
+    if (expand)
+    {
+        expanded.name = source.name;
+        expanded.numFrames = 256;
+        expanded.frames.resize (static_cast<size_t> (256) * kCycle);
+        const int top = source.numFrames - 1;
+        for (int j = 0; j < 256; ++j)
+        {
+            const double x = static_cast<double> (j) * top / 256.0;
+            const int a = std::min (static_cast<int> (x), top - 1);
+            const float w = static_cast<float> (x - a);
+            const float* fa = source.frames.data() + static_cast<size_t> (a) * kCycle;
+            const float* fb = fa + kCycle;
+            const bool nearest = source.interpolation == 2;
+            const int pick = static_cast<int> (std::lround (x));
+            const float* fn = source.frames.data() + static_cast<size_t> (std::min (pick, top)) * kCycle;
+            float* dst = expanded.frames.data() + static_cast<size_t> (j) * kCycle;
+            for (int i = 0; i < kCycle; ++i)
+                dst[i] = nearest ? fn[i] : fa[i] + (fb[i] - fa[i]) * w;
+        }
+        store ("osc" + std::to_string (osc) + ".smooth_interp", source.interpolation == 2 ? 0 : 1);
+    }
+    const Table& t = expand ? expanded : source;
     const std::string key = "osc" + std::to_string (osc) + ".wavetable";
     if (t.numFrames <= 0 || t.frames.empty()) return;
     // a single cycle that is one of the built-in shapes needs no stored table

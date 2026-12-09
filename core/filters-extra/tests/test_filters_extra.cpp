@@ -2147,3 +2147,39 @@ TEST (imported_phaser_hl6_variants_follow_phaser_stages_and_cutoff)
     CHECK (runPhsHL (214.1f, 0.0f, 8, true) > -0.5);
     CHECK (runPhsHL (146.8f, 0.0f, 0, false) > runPhsHL (146.8f, 0.0f, 8, true) + 6.0);
 }
+
+// The imported high EQ 12 follows the measured shelf gain of the source over the Var knob (m-416); the native one keeps (var - 0.5) * 48 dB.
+TEST (imported_high_eq12_shelf_gain_follows_measured_var_law)
+{
+    auto shelfDb = [] (float var, bool classic)
+    {
+        Filter f;
+        f.prepare (48000.0);
+        f.setType (static_cast<int> (FilterType::HighEQ12));
+        FilterParams p;
+        p.jump = true;
+        p.cutoff = 200.0f;
+        p.resonance = 0.0f;
+        p.var = var;
+        p.classicImported = classic;
+        f.setParams (p);
+        f.reset();
+        double inSum = 0.0, outSum = 0.0;
+        for (int i = 0; i < 48000; ++i)
+        {
+            const float in = 0.01f * std::sin (6.28318530718f * 6000.0f * static_cast<float> (i) / 48000.0f);
+            const float y = f.process (in);
+            if (i >= 24000)
+            {
+                inSum += static_cast<double> (in) * static_cast<double> (in);
+                outSum += static_cast<double> (y) * static_cast<double> (y);
+            }
+        }
+        return 10.0 * std::log10 (std::max (outSum, 1.0e-18) / std::max (inSum, 1.0e-18));
+    };
+    CHECK_NEAR (shelfDb (0.75f, true), 6.02, 0.3);
+    CHECK_NEAR (shelfDb (1.0f, true), 19.08, 0.4);
+    CHECK_NEAR (shelfDb (0.25f, true), -1.17, 0.3);
+    CHECK_NEAR (shelfDb (0.03f, true), -12.14, 0.4);
+    CHECK_NEAR (shelfDb (0.25f, false), -12.0, 0.3);
+}

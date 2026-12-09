@@ -1386,6 +1386,23 @@ private:
     bool pzCurveActive_ = false;
 };
 
+// Shelf gain of the imported high EQ 12 in dB (m-416). Above the middle the amplitude is 1 + 8 t^3 with t = 2 * (var - 0.5); below it the measured plateaus are
+// interpolated linearly in dB.
+static float importedEqShelfGainDb (float var) noexcept
+{
+    if (var >= 0.5f)
+    {
+        const float t = std::min (2.0f * (var - 0.5f), 1.0f);
+        return 20.0f * std::log10 (1.0f + 8.0f * t * t * t);
+    }
+    static constexpr float kVar[] = { 0.0f, 0.01f, 0.03f, 0.06f, 0.10f, 0.20f, 0.30f, 0.50f };
+    static constexpr float kDb[] = { -17.06f, -15.62f, -12.14f, -8.54f, -5.59f, -1.96f, -0.54f, 0.0f };
+    const float v = std::max (var, 0.0f);
+    int i = 0;
+    while (i < 6 && v > kVar[i + 1]) ++i;
+    return kDb[i] + (kDb[i + 1] - kDb[i]) * (v - kVar[i]) / (kVar[i + 1] - kVar[i]);
+}
+
 float FilterImpl::processInternal (float in, float cutoff, float res, float g, const CallParams& k) noexcept
 {
     const auto srFloat = static_cast<float> (sampleRate_);
@@ -1824,7 +1841,7 @@ float FilterImpl::processInternal (float in, float cutoff, float res, float g, c
     }
     case FilterType::HighEQ12:
     {
-        const float gainDb = (var - 0.5f) * 48.0f;
+        const float gainDb = params_.classicImported ? importedEqShelfGainDb (var) : (var - 0.5f) * 48.0f;
         const float Q = 0.5f + 4.5f * res;
         biquad1_.setHighShelf (cutoff, srFloat, gainDb, Q);
         rawOut = biquad1_.process (drivenIn);

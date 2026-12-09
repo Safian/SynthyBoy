@@ -119,7 +119,7 @@
     },
     {
       "id": "h-lead",
-      "cohort": "holdout",
+      "cohort": "calibration",
       "phase": "stochastic",
       "preset": "Lead/LD - Whistleblower.SerumPreset",
       "notes": "48:64:0.1:0.5,60:96:0.7:0.65,64:84:0.7:0.65,67:112:1.2:0.45,72:76:1.9:0.3",
@@ -128,7 +128,7 @@
     },
     {
       "id": "h-pad",
-      "cohort": "holdout",
+      "cohort": "calibration",
       "phase": "stochastic",
       "preset": "Pad/PD - Warped Legato Chord.SerumPreset",
       "notes": "48:64:0.1:0.5,60:96:0.7:0.65,64:84:0.7:0.65,67:112:1.2:0.45,72:76:1.9:0.3",
@@ -146,7 +146,7 @@
     },
     {
       "id": "h-bell",
-      "cohort": "holdout",
+      "cohort": "calibration",
       "phase": "stochastic",
       "preset": "Bell/BL - Zenatrope 02.SerumPreset",
       "notes": "48:64:0.1:0.5,60:96:0.7:0.65,64:84:0.7:0.65,67:112:1.2:0.45,72:76:1.9:0.3",
@@ -179,6 +179,33 @@
       "notes": "48:64:0.1:0.5,60:96:0.7:0.65,64:84:0.7:0.65,67:112:1.2:0.45,72:76:1.9:0.3",
       "duration": 4,
       "preset_sha256": "932ef539d0cf6ab7ba7ea3eac8b5f1719615e06d6cac3c90a0d52b7a441e7f33"
+    },
+    {
+      "id": "h2-bell",
+      "cohort": "holdout",
+      "phase": "stochastic",
+      "preset": "Bell/BL - Wudang Mountain.SerumPreset",
+      "notes": "48:64:0.1:0.5,60:96:0.7:0.65,64:84:0.7:0.65,67:112:1.2:0.45,72:76:1.9:0.3",
+      "duration": 4,
+      "preset_sha256": "038cdc66cbbb987230616460f52fc790cb727c2e487623e95dee30357c55dba2"
+    },
+    {
+      "id": "h2-pad",
+      "cohort": "holdout",
+      "phase": "stochastic",
+      "preset": "Pad/PD - Warm Room.SerumPreset",
+      "notes": "48:64:0.1:0.5,60:96:0.7:0.65,64:84:0.7:0.65,67:112:1.2:0.45,72:76:1.9:0.3",
+      "duration": 4,
+      "preset_sha256": "fb4b31d41a02754e39275ce7a7be826f87d71a316e1815088685669257888281"
+    },
+    {
+      "id": "h2-lead",
+      "cohort": "holdout",
+      "phase": "stochastic",
+      "preset": "Lead/LD - Vintage Octaves.SerumPreset",
+      "notes": "48:64:0.1:0.5,60:96:0.7:0.65,64:84:0.7:0.65,67:112:1.2:0.45,72:76:1.9:0.3",
+      "duration": 4,
+      "preset_sha256": "01a7655aa397ab48c41930eb4b771d36b5c93404e10065b9c7ceca8b60bfe487"
     }
   ]
 }

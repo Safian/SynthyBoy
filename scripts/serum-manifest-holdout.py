@@ -4,10 +4,12 @@
 """Move a cohort of the factory parity manifest to another one and add the alphabetically last factory preset of categories as new cases.
 
 Usage: scripts/serum-manifest-holdout.py MANIFEST --serum-root DIR --demote holdout:calibration
-                                          --add ID=CATEGORY [--add ...] [--cohort holdout] [--check]
+                                          [--demote-id ID ...] --add ID=CATEGORY [--add ...] [--unused] [--cohort holdout] [--check]
   --demote FROM:TO   every case of cohort FROM (but not the ids of --add) gets cohort TO (a diagnosed holdout is a regression case)
+  --demote-id ID     the one case ID gets cohort calibration (repeatable; for when the other holdout cases stay holdout)
   --add ID=CATEGORY  a new case: the last `*.SerumPreset` (byte order of the path, subfolders included) under Presets/Factory/CATEGORY, pinned by SHA-256;
                      notes, duration and phase are copied from the first existing case
+  --unused           with --add: the last preset of the category that no case of the manifest names yet (a category that already has cases)
   --check            only print what would change
   Exit 0 when the manifest is already in the requested state (safe to run twice), 1 on an unknown category.
 """
@@ -18,8 +20,9 @@ import sys
 from pathlib import Path
 
 
-def last_preset(root, category):
+def last_preset(root, category, skip=frozenset()):
     found = sorted((p for p in (root / "Presets/Factory" / category).rglob("*.SerumPreset")), key=lambda p: str(p.relative_to(root / "Presets/Factory")).encode())
+    found = [p for p in found if str(p.relative_to(root / "Presets/Factory")) not in skip]
     return found[-1] if found else None
 
 
@@ -28,7 +31,9 @@ def main() -> int:
     ap.add_argument("manifest", type=Path)
     ap.add_argument("--serum-root", type=Path, required=True)
     ap.add_argument("--demote", default="")
+    ap.add_argument("--demote-id", action="append", default=[])
     ap.add_argument("--add", action="append", default=[])
+    ap.add_argument("--unused", action="store_true")
     ap.add_argument("--cohort", default="holdout")
     ap.add_argument("--check", action="store_true")
     a = ap.parse_args()
@@ -42,13 +47,17 @@ def main() -> int:
             if c["cohort"] == src and c["id"] not in added:
                 c["cohort"] = dst
                 changed += 1
+    for c in cases:
+        if c["id"] in a.demote_id and c["cohort"] != "calibration":
+            c["cohort"] = "calibration"
+            changed += 1
     template = cases[0]
     existing = {c["id"] for c in cases}
     for item in a.add:
         cid, category = item.split("=", 1)
         if cid in existing:
             continue
-        path = last_preset(a.serum_root, category)
+        path = last_preset(a.serum_root, category, {c["preset"] for c in cases} if a.unused else frozenset())
         if path is None:
             print(f"no preset under Presets/Factory/{category}", file=sys.stderr)
             return 1

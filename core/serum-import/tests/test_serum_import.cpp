@@ -137,6 +137,22 @@ TEST (serum_preset_exports_embedded_note_timing_channel_and_velocity_as_midi)
     CHECK (result.report.unaccounted == 0);
 }
 
+// The source adds octave, semitone and coarse without a limit; what the +-48 transpose slot cannot hold goes to the coarse slot (m-417).
+TEST (serum_octave_and_semitone_beyond_the_transpose_range_go_to_the_coarse_slot)
+{
+    Preset p;
+    p.set ("Oscillator0", map ({ { "plainParams", map (withText ({ { "kParamOctave", -4 }, { "kParamPitch", -12 }, { "kParamCoarsePit", -24 } }, {})) } }));
+    const SerumImportResult r = run (p.file());
+    CHECK (r.status == ImportStatus::ok);
+    CHECK_EQ (norm (r, "osc1.transpose"), -48.0f);
+    CHECK_NEAR (norm (r, "osc1.pitch_coarse"), -36.0, 1e-3);
+    Preset q;
+    q.set ("Oscillator0", map ({ { "plainParams", map (withText ({ { "kParamOctave", -2 }, { "kParamPitch", 5 } }, {})) } }));
+    const SerumImportResult s = run (q.file());
+    CHECK_EQ (norm (s, "osc1.transpose"), -19.0f);
+    CHECK_NEAR (norm (s, "osc1.pitch_coarse"), 0.0, 1e-3);
+}
+
 TEST (serum_oscillator_values_and_the_accounting_identity)
 {
     Preset p;
@@ -1015,6 +1031,40 @@ TEST (serum_eq_bands_and_unsupported_effects)
         CHECK_NEAR (plain ("eq.low.gain"), 0.0, 1e-4);      // both bands of the file are peaks: the shelves of the module stay flat
         CHECK_NEAR (plain ("eq.high.gain"), 0.0, 1e-4);
     }
+}
+
+// A table of a few frames is played by the source with the interpolation of its `clm ` chunk over 256 positions (m-415): the importer stores the 256 frames it plays.
+TEST (serum_table_interpolation_flag_expands_few_frame_tables_to_256_positions)
+{
+    std::vector<float> three (2048 * 3);
+    for (size_t i = 0; i < three.size(); ++i) three[i] = 0.2f * static_cast<float> (i / 2048 + 1) * ((i % 2048) < 1024 ? 1.0f : -1.0f);
+    const auto import = [&] (const std::string& flags)
+    {
+        MemResolver res;
+        res.files["Tables/T/three.wav"] = wavFloatClm (three, flags);
+        Preset p;
+        p.set ("Oscillator0", map ({ { "plainParams", plain ({}) }, { "WTOsc0", map ({ { "relativePathToWT", text ("T/three.wav") }, { "numFrames", num (6144) } }) } }));
+        return run (p.file(), &res, false);
+    };
+    const auto frame = [] (const SerumImportResult& r, int j) { return static_cast<float> (r.wavetables[0].frames[static_cast<size_t> (j) * 2048]) / 32767.0f; };
+    const SerumImportResult stepped = import ("01000000");   // digit 0: the frames as they are, the engine steps
+    CHECK_EQ (stepped.wavetables.size(), size_t { 1 });
+    CHECK_EQ (stepped.wavetables[0].numFrames, 3);
+    CHECK_EQ (norm (stepped, "osc1.smooth_interp"), 0.0f);
+    const SerumImportResult fade = import ("11000000");      // digit 1: the crossfade over 256 frames, frame j at source position j * 2 / 256
+    CHECK_EQ (fade.wavetables.size(), size_t { 1 });
+    CHECK_EQ (fade.wavetables[0].numFrames, 256);
+    CHECK_EQ (norm (fade, "osc1.smooth_interp"), 1.0f);
+    CHECK_NEAR (frame (fade, 0), 0.2, 1e-3);
+    CHECK_NEAR (frame (fade, 64), 0.3, 1e-3);   // position 0.5: half way from frame 0 (0.2) to frame 1 (0.4)
+    CHECK_NEAR (frame (fade, 128), 0.4, 1e-3);
+    CHECK_NEAR (frame (fade, 192), 0.5, 1e-3);
+    const SerumImportResult nearest = import ("21000000");   // digit 2: the nearest frame of the same law, stepped
+    CHECK_EQ (nearest.wavetables[0].numFrames, 256);
+    CHECK_EQ (norm (nearest, "osc1.smooth_interp"), 0.0f);
+    CHECK_NEAR (frame (nearest, 63), 0.2, 1e-3);
+    CHECK_NEAR (frame (nearest, 65), 0.4, 1e-3);
+    CHECK_NEAR (frame (nearest, 200), 0.6, 1e-3);
 }
 
 TEST (serum_content_tables_samples_multisamples_impulses)
@@ -2543,6 +2593,16 @@ TEST (serum_path_lfo_bent_segments_follow_circular_arc_x)
 }
 
 // The LFO Smooth percent maps to a smoothing time through the knots fitted against the source (m-328); the source ignores the LFO direction.
+// A free LFO without a stored rate runs at 6.25 Hz in the source (m-419).
+TEST (serum_free_lfo_without_a_rate_runs_at_6_25_hz)
+{
+    Preset p;
+    p.set ("LFO0", map ({ { "curveData", curveMap ({ 0, 0.5, 1 }, { 1, 0.2, 1 }, { 0.5, 0.5, 0.5 }) }, { "plainParams", plain ({ { "kParamBeatSync", 0 } }) } }));
+    const SerumImportResult r = run (p.file());
+    CHECK_NEAR (norm (r, "lfo1.rate"), 6.25, 1e-3);
+    CHECK_EQ (norm (r, "lfo1.sync"), 0.0f);
+}
+
 TEST (serum_lfo_smooth_time_follows_the_fitted_knots_and_the_direction_is_ignored)
 {
     const double expected[][2] = { { 30.0, 18.0 }, { 50.0, 35.0 }, { 71.0, 100.0 }, { 80.0, 200.0 } };
