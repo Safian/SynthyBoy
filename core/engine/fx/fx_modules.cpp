@@ -466,6 +466,7 @@ public:
         const float kt = V (b, d, keytrack);
         if (kt != 0.0f)
             s.cutoffHz *= semitonesToRatio ((f.lastNote - 60.0f) * kt * 0.01f);
+        const float centreHz = s.cutoffHz;   // the imported Ring Mod carrier ignores Pan: one carrier for both channels at the Freq knob (m-497)
         const float panShift = V (b, d, pan) * 0.01f;
         if (panShift != 0.0f)
         {
@@ -539,7 +540,7 @@ public:
         }
         useClassicRingMod = useClassicMix && filters::extraFilterTypeOf (s.model, s.style) == static_cast<int> (filters::FilterType::RingMod);
         ringRate = f.sampleRate;
-        ringHz = s.cutoffHz;
+        ringHz = centreHz;
         ringDriveGain = ClassicRingMod::driveGain (drvDb);
         if (useClassicAllpasses)
             allpasses.set (s.cutoffHz, s.cutoffHzR > 0.0f ? s.cutoffHzR : s.cutoffHz, f.sampleRate);

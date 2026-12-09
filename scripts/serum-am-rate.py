@@ -63,6 +63,10 @@ def main():
         half = np.diff(cross)
         print(f"crossings (s): {' '.join(f'{c:.4f}' for c in cross[:12])}")
         print(f"rate {0.5 / np.median(half):.4f} Hz (median half period {np.median(half) * 1000:.2f} ms)")
+        if len(cross) >= 4:
+            # the crossing index against the time: the slope is the carrier rate over the whole window (insensitive to the quantisation of single crossings)
+            slope, offset = np.polyfit(np.array(cross), 0.5 * np.arange(len(cross)), 1)
+            print(f"linear fit rate {slope:.4f} Hz over {len(cross)} crossings, cycle {offset:+.4f} at t 0 (rms residual {np.sqrt(np.mean((np.polyval([slope, offset], cross) - 0.5 * np.arange(len(cross))) ** 2)) / slope * 1000:.2f} ms)")
     if a.track:
         mag = np.abs(s)
         for i in range(1, len(s) - 1):
