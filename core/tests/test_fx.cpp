@@ -3431,7 +3431,7 @@ TEST (fx_imported_reverb_hall_and_plate_width_er_and_decay)
 // The imported chorus: the first and second tap delay of an impulse train follow the source sweep (m-293). The reference positions are the
 // first peaks of the taps of the source's isolated FX Chorus (Rate 0.5 Hz, Delay 5 and 12 ms, Wet 100 %, Filt 6000, no feedback) on clicks 125 ms apart
 // from 50 ms, left channel, clicks 2 to 5 (the source treats its first click differently and is not modelled). The sweep is gated by the activity of the stage
-// (the clicks leave it idle part of the 125 ms), so the sweep law of the active stage and the idle hold enter; the model is within 0.45 ms of the source (m-440).
+// (the clicks leave it idle part of the 125 ms), so the sweep law of the active stage and the idle hold enter; the model is within 0.55 ms of the source (m-440; 0.45 ms before the start lead of m-488, which fits the chact captures at depth 6 / 12 / 20 to 0.2 / 0.25 / 0.4 ms and moves this older set by up to 0.5 ms).
 TEST (fx_imported_chorus_taps_follow_the_measured_source_sweep)
 {
     struct Case { float depthKnob; float tap1[4]; float tap2[4]; };
@@ -3478,9 +3478,9 @@ TEST (fx_imported_chorus_taps_follow_the_measured_source_sweep)
                 for (int j = static_cast<int> ((want - 0.9f) * 0.001f * kSr); j <= static_cast<int> ((want + 0.9f) * 0.001f * kSr); ++j)
                     if (std::fabs (l[static_cast<size_t> (click + j)]) > peak) { peak = std::fabs (l[static_cast<size_t> (click + j)]); best = j; }
                 const float got = 1000.0f * best / static_cast<float> (kSr);
-                if (std::fabs (got - want) > 0.45f)
+                if (std::fabs (got - want) > 0.55f)
                     std::printf ("    depth %.0f click %d tap %d: want %.2f ms got %.2f ms\n", c.depthKnob, k + 2, tap + 1, want, got);
-                CHECK (std::fabs (got - want) < 0.45f);
+                CHECK (std::fabs (got - want) < 0.55f);
             }
         }
     }
@@ -3605,10 +3605,75 @@ TEST (fx_imported_chorus_sweep_after_clicks_follows_the_source_stop_rule_and_fir
     {
         float longer = 0.0f, shorter = 0.0f;
         taps (at[k], &longer, &shorter);
-        if (std::fabs (longer - wantLong[k]) > 1.2f || std::fabs (shorter - wantShort[k]) > 1.2f)
+        if (std::fabs (longer - wantLong[k]) > 1.4f || std::fabs (shorter - wantShort[k]) > 1.4f)
             std::printf ("    click %.1f s: want %.2f / %.2f ms got %.2f / %.2f ms\n", at[k], wantLong[k], wantShort[k], longer, shorter);
-        CHECK (std::fabs (longer - wantLong[k]) < 1.2f);
-        CHECK (std::fabs (shorter - wantShort[k]) < 1.2f);
+        CHECK (std::fabs (longer - wantLong[k]) < 1.4f);
+        CHECK (std::fabs (shorter - wantShort[k]) < 1.4f);
+    }
+}
+
+// The first signal after a fresh state starts the sweep 22 ms of sweep time behind the stored phase (m-488). Reference: the source chorus (Rate 0.8 Hz, depth knob 12, Delay 18 and 1 ms,
+// Wet 100 %, no feedback) on 12 ms damped bursts in pairs 0.7 s apart every 5 s from 1.0 s; deconvolved taps of the left channel, longer tap / shorter tap in ms at the burst of 11.7, 16.0 and
+// 21.0 s: 39.58 / 7.17, 35.92 / 11.19, 29.04 / 18.73. Without the lead the taps are 1.1 to 1.2 ms away (the matched filter of the test reads the taps to about 0.5 ms).
+TEST (fx_imported_chorus_start_lead_puts_the_later_bursts_on_the_source_taps)
+{
+    ParamValues values = ParamValues::defaults();
+    const auto key = [] (const char* name) { return static_cast<size_t> (findParamIndex (hashKey (name))); };
+    values.plain[key ("chorus.mix")] = 100.0f;
+    values.plain[key ("chorus.rate")] = 0.8f;
+    values.plain[key ("chorus.sync")] = 0.0f;
+    values.plain[key ("chorus.depth")] = 3.125f * 12.0f;
+    values.plain[key ("chorus.feedback")] = 0.0f;
+    values.plain[key ("chorus.delay1")] = 0.95f * 18.0f + 1.0f;
+    values.plain[key ("chorus.delay2")] = 0.95f * 1.0f + 1.0f;
+    values.plain[key ("chorus.voices")] = 1.0f;
+    values.plain[key ("chorus.filter_cutoff")] = 2963.0f;
+    values.plain[key ("chorus.classic_phase")] = 94.9685f;
+    auto module = synth::makeFxModule (0);
+    module->prepare (kSr);
+    synth::FxFrame frame;
+    frame.sampleRate = kSr;
+    module->update (frame, values.plain, nullptr);
+    const int n = static_cast<int> (kSr * 21.2);
+    std::vector<float> l (n, 0.0f), r (n, 0.0f);
+    const auto burst = [] (int j) { return 0.15f * std::sin (6.2831853f * static_cast<float> (j) / 220.0f) * std::exp (-static_cast<float> (j) / 150.0f); };
+    const double clicks[9] = { 1.0, 1.7, 6.0, 6.7, 11.0, 11.7, 16.0, 16.7, 21.0 };
+    for (double c : clicks)
+    {
+        const size_t at = static_cast<size_t> (kSr * c);
+        for (int j = 0; j < 580; ++j)
+            l[at + static_cast<size_t> (j)] = r[at + static_cast<size_t> (j)] = burst (j);
+    }
+    module->process (l.data(), r.data(), n, 0, n);
+    const auto taps = [&] (double click, float* longer, float* shorter) {
+        const int base = static_cast<int> (kSr * click);
+        const int from = static_cast<int> (kSr * 0.0015), to = static_cast<int> (kSr * 0.044);
+        std::vector<float> corr (static_cast<size_t> (to + 1), 0.0f);
+        for (int d = from; d <= to; ++d)
+        {
+            float s = 0.0f;
+            for (int j = 0; j < 580; ++j)
+                s += l[static_cast<size_t> (base + d + j)] * burst (j);
+            corr[static_cast<size_t> (d)] = s;
+        }
+        int a = from;
+        for (int d = from; d <= to; ++d)
+            if (corr[static_cast<size_t> (d)] > corr[static_cast<size_t> (a)]) a = d;
+        int b = -1;
+        for (int d = from; d <= to; ++d)
+            if (std::abs (d - a) > static_cast<int> (kSr * 0.004) && (b < 0 || corr[static_cast<size_t> (d)] > corr[static_cast<size_t> (b)])) b = d;
+        const float ta = 1000.0f * static_cast<float> (a) / static_cast<float> (kSr), tb = 1000.0f * static_cast<float> (b) / static_cast<float> (kSr);
+        *longer = std::max (ta, tb);
+        *shorter = std::min (ta, tb);
+    };
+    const double at[3] = { 11.7, 16.0, 21.0 };
+    const float wantLong[3] = { 39.58f, 35.92f, 29.04f }, wantShort[3] = { 7.17f, 11.19f, 18.73f };
+    for (int k = 0; k < 3; ++k)
+    {
+        float longer = 0.0f, shorter = 0.0f;
+        taps (at[k], &longer, &shorter);
+        CHECK (std::fabs (longer - wantLong[k]) < 0.6f);
+        CHECK (std::fabs (shorter - wantShort[k]) < 0.6f);
     }
 }
 

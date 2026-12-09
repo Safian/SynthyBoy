@@ -339,6 +339,9 @@ public:
     static constexpr float kClassicIdleHoldSec = 0.032f;
     /** The hold after the end of the first burst of signal after a fresh state is this much shorter (m-476): the sweep position of every later click then matches the source, a continuous series is unchanged. */
     static constexpr float kClassicFirstBurstTrimSec = 0.029f;
+    /** The sweep of the source starts this much behind the stored phase: at the first signal after a fresh state the phase is set back by `rate * this` (m-488: the tap delays of every later click
+        match to 0.2 / 0.25 / 0.4 ms rms at depth knob 6 / 12 / 20 with a start phase set back by 0.0175 cycles at 0.8 Hz, and the lead is a time: at 0.05 / 0.2 / 0.8 / 2 Hz 0.17 / 0.19 / 0.24 / 0.46 ms). */
+    static constexpr float kClassicStartLeadSec = 0.022f;
     void prepare (double sr)
     {
         sampleRate = sr;
@@ -765,6 +768,8 @@ private:
             {
                 if (l[i] == 0.0f && r[i] == 0.0f) continue;
                 classicStarted = true;
+                phase -= classicRate * kClassicStartLeadSec;
+                phase -= ffloor (phase);
                 firstBurst = true;
             }
             const float extent = std::min (value (depthRamp, i), 0.8125f) * kClassicSweepPerDepth;
