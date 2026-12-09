@@ -4677,6 +4677,7 @@ TEST (fx_imported_reverb_hall_shelves_cuts_size_and_decay)
         p.chorusRate = 0.25f;
         p.width = 0.0f;
         rv.set (p);
+        rv.settleHallGlide();
         const int total = static_cast<int> (kSr * 2.5);
         std::vector<float> l (total, 0.0f), r (total, 0.0f);
         l[0] = r[0] = 1.0f;
@@ -4755,6 +4756,7 @@ TEST (fx_imported_hall_sweep_follows_the_source_rate_and_depth)
         p.chorusRate = 0.25f;
         p.width = width;
         rv.set (p);
+        rv.settleHallGlide();
         const int step = static_cast<int> (kSr * 0.25);
         const int total = step * 9;
         std::vector<float> l (total, 0.0f), r (total, 0.0f);
@@ -4816,6 +4818,54 @@ TEST (fx_imported_hall_sweep_follows_the_source_rate_and_depth)
     // the unit of the sweep: 0.5 Hz means the clicks 1 s apart (4 steps) are opposite, the clicks 2 s apart (a period) would equal
     for (size_t k = 0; k < 4; ++k)
         CHECK (std::fabs ((swept[k] - meanW) + (swept[k + 4] - meanW)) < 3.0);
+}
+
+// Imported Hall delay glide: the delays of a fresh Hall sit at the default size and glide to the target size while the stage is active; clicks through the source Hall (Size 30.6, Width 0, Wet 100)
+// show the first allpass tap of a first click 14.7 ms behind the settled one (54.1 against 39.4 ms), the second click 0.5 s later at the settled place within 0.1 ms, and the first click wherever
+// in the silence before it falls (0.02 .. 0.6 s) with the same response: the delays hold while the stage is silent.
+TEST (fx_imported_hall_delays_glide_from_the_default_size_while_the_stage_is_active)
+{
+    auto firstTapMs = [] (bool settle, int clickAtSample, int earlierClickAt)
+    {
+        synth::Reverb rv;
+        rv.prepare (kSr);
+        synth::Reverb::Params p;
+        p.type = 2;
+        p.classicWetGain = 0.98f;
+        p.mix = 1.0f;
+        p.size = 0.30614f;
+        p.decay = 0.52f;
+        p.lowCut = 20.0f;
+        p.highCut = 12000.0f;
+        p.highShelfDb = 0.0f;
+        p.highShelfHz = 3000.0f;
+        p.chorusAmount = 0.2f;
+        p.chorusRate = 0.25f;
+        p.width = 0.0f;
+        rv.set (p);
+        if (settle)
+            rv.settleHallGlide();
+        const int total = clickAtSample + static_cast<int> (kSr * 0.2);
+        std::vector<float> l (static_cast<size_t> (total), 0.0f), r (static_cast<size_t> (total), 0.0f);
+        l[static_cast<size_t> (clickAtSample)] = r[static_cast<size_t> (clickAtSample)] = 1.0f;
+        if (earlierClickAt >= 0)
+            l[static_cast<size_t> (earlierClickAt)] = r[static_cast<size_t> (earlierClickAt)] = 1.0f;
+        for (int off = 0; off < total; off += 64)
+            rv.process (l.data() + off, r.data() + off, std::min (64, total - off));
+        size_t pk = static_cast<size_t> (clickAtSample) + static_cast<size_t> (kSr * 0.020);
+        for (size_t i = pk; i < static_cast<size_t> (clickAtSample) + static_cast<size_t> (kSr * 0.120); ++i)
+            if (std::fabs (l[i]) > std::fabs (l[pk]))
+                pk = i;
+        return 1000.0 * static_cast<double> (pk - static_cast<size_t> (clickAtSample)) / kSr;
+    };
+    const double settled = firstTapMs (true, 100, -1);
+    const double fresh = firstTapMs (false, 100, -1);
+    const double freshLate = firstTapMs (false, static_cast<int> (kSr * 0.6), -1);
+    const double second = firstTapMs (false, static_cast<int> (kSr * 0.6), 100);
+    CHECK (std::fabs (settled - 39.38) < 0.1);                // the settled first tap (the source impulse response of this setting: 39.38 ms)
+    CHECK (fresh - settled > 15.0 && fresh - settled < 25.0); // the delays of the fresh Hall are longer (the source clicks read +14.7 ms by the click cluster)
+    CHECK (std::fabs (freshLate - fresh) < 0.1);              // the delays hold in silence
+    CHECK (std::fabs (second - settled) < 0.2);               // a click 0.6 s after the first one meets the settled delays (the source: within 0.1 ms)
 }
 
 // Imported Hall fall time (m-397): the tail of noise through the source Hall needs t30 = sqrt (ts^2 + td^2) seconds to fall by 30 dB below its level at the note-off,
