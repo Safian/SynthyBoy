@@ -20,6 +20,7 @@
 #include "voice/classic_filter_drive.h"
 #include "voice/filter_unit.h"
 #include "oracle.h"
+#include "synthyboy/filters/filter_types.h"
 #include "synthyboy/content_state.h"
 #include "synthyboy/content_store.h"
 #include "synthyboy/engine.h"
@@ -862,6 +863,50 @@ TEST (fx_imported_mg_low6_passband_follows_the_source_under_resonance)
     };
     CHECK_NEAR (passbandDb (true, 40.0f) - passbandDb (true, 0.0f), -3.04, 0.3);
     CHECK (passbandDb (false, 0.0f) - passbandDb (false, 40.0f) > 7.0);
+}
+
+// The source passband of its 12 / 18 / 24 dB High and Low filters falls by 1 / (1 + 0.04 R) with the resonance (m-530); the imported High 24 of ours keeps it flat otherwise.
+TEST (fx_imported_high24_passband_follows_the_source_under_resonance)
+{
+    using namespace synthyboy::synth;
+    int model = -1, style = -1;
+    for (int m = synthyboy::filters::kFirstExtraModel; m <= synthyboy::filters::kLastExtraModel && model < 0; ++m)
+        for (int s = 0; s < synthyboy::filters::filterModelStyleCount (m); ++s)
+            if (synthyboy::filters::extraFilterTypeOf (m, s) == static_cast<int> (synthyboy::filters::FilterType::High24)) { model = m; style = s; break; }
+    CHECK (model >= 0);
+    const auto passbandDb = [&] (bool classicMix, float resPct)
+    {
+        ParamValues values = ParamValues::defaults();
+        const auto setKey = [&] (const char* name, float value)
+        {
+            const int idx = findParamIndex (hashKey (name));
+            CHECK (idx >= 0);
+            if (idx >= 0) values.plain[idx] = value;
+        };
+        setKey ("fxfilter.classic_mix", classicMix ? 1.0f : 0.0f);
+        setKey ("fxfilter.model", static_cast<float> (model));
+        setKey ("fxfilter.style", static_cast<float> (style));
+        setKey ("fxfilter.cutoff", 100.0f);
+        setKey ("fxfilter.drive", 0.0f);
+        setKey ("fxfilter.resonance", resPct);
+        auto module = makeFxModule (5);
+        module->prepare (48000.0);
+        FxFrame f;
+        f.sampleRate = 48000.0;
+        f.noSmoothing = true;
+        module->update (f, values.plain, nullptr);
+        constexpr int frames = 16384;
+        std::vector<float> l (frames), r (frames);
+        for (int i = 0; i < frames; ++i)
+            l[i] = r[i] = 0.05f * std::sin (2.0f * 3.14159265f * 3000.0f * static_cast<float> (i) / 48000.0f);
+        module->process (l.data(), r.data(), frames, 0, frames);
+        double sum = 0.0;
+        for (int i = 8192; i < frames; ++i) sum += static_cast<double> (l[i]) * l[i];
+        return 10.0 * std::log10 (std::max (sum / 8192.0, 1.0e-20));
+    };
+    CHECK_NEAR (passbandDb (true, 25.0f) - passbandDb (true, 0.0f), -6.02, 0.15);
+    CHECK_NEAR (passbandDb (true, 100.0f) - passbandDb (true, 0.0f), -13.98, 0.3);
+    CHECK (std::fabs (passbandDb (false, 25.0f) - passbandDb (false, 0.0f)) < 1.0);
 }
 
 // Imported non-tape Distortion (distortion.classic_mix = 1): evaluates (1 - sin^4) dry + sin^2 * trim wet at runtime after mix modulation while leaving native Distortion unchanged.
