@@ -2111,7 +2111,7 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
             const bool importedEmsLadder = filtOn[f] && usesClassicEmsLadder (s, initialDrive);
             const bool importedMgLadder = filtOn[f] && usesClassicMgLadder (s, initialDrive);
             const bool importedDirtyMg = filtOn[f] && usesClassicDirtyMg (s, initialDrive);
-            if (importedMgLow24)
+            if (importedMgLow24 || (filtOn[f] && usesClassicMgLow18 (s, initialDrive, pBase[fi.sourceGainLaw])))
             {
                 s.cutoffHz = classicMgLow12CutoffHz (s.cutoffHz);
                 s.cutoffHzR = classicMgLow12CutoffHz (s.cutoffHzR);

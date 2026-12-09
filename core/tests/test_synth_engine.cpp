@@ -463,6 +463,19 @@ TEST (imported_linear_dry_filters_and_dirty_mg_var_keep_clean_paths)
     CHECK_NEAR (rmsOf (v50.l, 2400, 6000) / rmsOf (v0.l, 2400, 6000), 1.0, 0.002);
 }
 
+TEST (imported_mg_low_18_gain_has_measured_rows_below_the_grid)
+{
+    using synth::classicFilterGainDb;
+    using synth::classicFilterGainId;
+    const int law = classicFilterGainId ("MgL18");
+    // measured low rows (0.15 .. 0.3) at resonance 0 and 100; the calibration fades to zero from 0.15 to 0.1
+    CHECK_NEAR (classicFilterGainDb (law, 0.15, 0.0), 0.3, 1.0e-6);
+    CHECK_NEAR (classicFilterGainDb (law, 0.25, 100.0), 6.7, 1.0e-6);
+    CHECK_NEAR (classicFilterGainDb (law, 0.30, 100.0), 3.9, 1.0e-6);
+    CHECK_NEAR (classicFilterGainDb (law, 0.10, 0.0), 0.0, 1.0e-6);
+    CHECK_NEAR (classicFilterGainDb (law, 0.125, 0.0), 0.15, 1.0e-6);
+}
+
 TEST (imported_filter_gain_tracks_the_modulated_cutoff_and_resonance)
 {
     using synth::classicFilterGainDb;

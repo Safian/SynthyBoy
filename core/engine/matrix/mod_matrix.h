@@ -208,6 +208,14 @@ public:
     /** Evaluates one audio-rate slot's shaped source value for sample `rawSample` (in [-1, +1]). */
     float evalAudioSource (int slotPos, float rawSample) const noexcept;
     int slotSource (int slotPos) const noexcept { return slots[slotPos].source; }
+    /** True when a compiled slot has the table index `destIndex` as its destination. */
+    bool targets (int destIndex) const noexcept
+    {
+        for (int i = 0; i < count; ++i)
+            if (slots[i].dest == destIndex)
+                return true;
+        return false;
+    }
 
     /** Adds the modulation of every slot of the requested scope to delta[] (table index) and records the touched entries. */
     void evaluate (const EvalContext& ctx) const noexcept;

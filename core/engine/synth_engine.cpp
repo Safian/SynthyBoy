@@ -2893,6 +2893,62 @@ void SynthEngine::handleEvent (const Event& e) noexcept
     }
 }
 
+/** Imported mode: the rate of a free running LFO moves with the slots that modulate it (the source clock is global: every voice reads it), by the fourth-root dial law of
+    lfoRateHzClassic. A slot reads the sources that have a value without a voice (macros, wheels, aftertouch, the last velocity and note, fixed); the voice sources a slot on
+    the rate would read are not available to a clock that no voice owns. Native presets (no classic transfer) and presets without such a slot keep lfoRateMod at 0. */
+void SynthEngine::updateFreeRunRateMod() noexcept
+{
+    const ParamIndex& pi = paramIndex();
+    bool any = false;
+    if (base[static_cast<size_t> (pi.classicMatrixTransfer)] >= 0.5f && matrix.size() > 0)
+        for (int l = 0; l < 10 && !any; ++l)
+            any = pi.lfo[l].rate >= 0 && matrix.targets (pi.lfo[l].rate);
+    if (!any)
+    {
+        for (float& m : lfoRateMod)
+            m = 0.0f;
+        return;
+    }
+    for (int i = 0; i < pnumTouched; ++i)
+        pdelta[static_cast<size_t> (ptouched[static_cast<size_t> (i)])] = 0.0f;
+    pnumTouched = 0;
+    float psrc[kNumSourceIds] = {};
+    float mw = 0.0f, at = 0.0f;
+    for (int c = 0; c < numChannels; ++c)
+    {
+        mw = std::max (mw, modWheel[c]);
+        at = std::max (at, aftertouch[c]);
+    }
+    for (int m = 0; m < 8; ++m)
+        psrc[srcMacro (m)] = globals.macro[m];
+    psrc[kSrcVelocity] = modVelocity();
+    psrc[kSrcNote] = lastNoteSemis * (1.0f / 127.0f);
+    psrc[kSrcAftertouch] = at;
+    psrc[kSrcModWheel] = mw;
+    psrc[kSrcFixed] = 1.0f;
+    uint64_t mask = (uint64_t (1) << kSrcVelocity) | (uint64_t (1) << kSrcNote) | (uint64_t (1) << kSrcAftertouch) | (uint64_t (1) << kSrcModWheel) | (uint64_t (1) << kSrcFixed);
+    for (int m = 0; m < 8; ++m)
+        mask |= uint64_t (1) << srcMacro (m);
+    EvalContext pc;
+    pc.src = psrc;
+    pc.global = false;
+    pc.delta = pdelta.data();
+    pc.touched = ptouched.data();
+    pc.numTouched = &pnumTouched;
+    pc.maxTouched = kNumModSlots;
+    pc.dt = static_cast<float> (kControlPeriod / sampleRate);
+    pc.bpm = globals.bpm;
+    pc.sourceMask = mask;
+    pc.reference = globals.referenceControl;
+    matrix.evaluate (pc);
+    for (int l = 0; l < 10; ++l)
+    {
+        const int r = pi.lfo[l].rate;
+        const float width = r >= 0 ? destLawOf (static_cast<size_t> (r)).width : 0.0f;
+        lfoRateMod[l] = (r >= 0 && width > 0.0f) ? pdelta[static_cast<size_t> (r)] / width : 0.0f;
+    }
+}
+
 void SynthEngine::advanceFreeRunLfos (int frames) noexcept
 {
     const ParamIndex& pi = paramIndex();
@@ -2903,7 +2959,7 @@ void SynthEngine::advanceFreeRunLfos (int frames) noexcept
     {
         const LfoIdx& li = pi.lfo[l];
         const int sync = static_cast<int> (base[static_cast<size_t> (li.sync)] + 0.5f);
-        const float rate = voiceLfoFactor * lfoRateHz (sync, base[static_cast<size_t> (li.rate)], static_cast<int> (base[static_cast<size_t> (li.division)] + 0.5f), globals.bpm, 440.0f, lastNoteSemis,
+        const float rate = voiceLfoFactor * lfoRateHzClassic (sync, base[static_cast<size_t> (li.rate)], static_cast<int> (base[static_cast<size_t> (li.division)] + 0.5f), base[static_cast<size_t> (li.rate)], lfoRateMod[l], globals.bpm, 440.0f, lastNoteSemis,
                                                        base[static_cast<size_t> (li.keyTranspose)], base[static_cast<size_t> (li.keyTune)]);
         lfoPhase[l] += rate * seconds;
         lfoPhase[l] -= ffloor (lfoPhase[l]);
@@ -2926,11 +2982,12 @@ void SynthEngine::controlTick() noexcept
     bool anyDown = numPressed > 0;
     for (int c = 0; c < numChannels && !anyDown; ++c)
         anyDown = sustainDown[c];
+    updateFreeRunRateMod();
     for (int l = 0; l < 10; ++l)
     {
         const LfoIdx& li = pi.lfo[l];
         const int sync = static_cast<int> (base[static_cast<size_t> (li.sync)] + 0.5f);
-        const float rate = voiceLfoFactor * lfoRateHz (sync, base[static_cast<size_t> (li.rate)], static_cast<int> (base[static_cast<size_t> (li.division)] + 0.5f), globals.bpm, 440.0f, lastNoteSemis,
+        const float rate = voiceLfoFactor * lfoRateHzClassic (sync, base[static_cast<size_t> (li.rate)], static_cast<int> (base[static_cast<size_t> (li.division)] + 0.5f), base[static_cast<size_t> (li.rate)], lfoRateMod[l], globals.bpm, 440.0f, lastNoteSemis,
                                       base[static_cast<size_t> (li.keyTranspose)], base[static_cast<size_t> (li.keyTune)]);
         lfoPhase[l] += rate * fdt;
         lfoPhase[l] -= ffloor (lfoPhase[l]);   // (ffloor: std::floor for every float, without the libm call)
