@@ -2180,3 +2180,26 @@ TEST (forced_start_draw_replaces_the_rank_zero_draw_only)
     CHECK_EQ (a[0], c[0]);
     CHECK (a[0] != b[0]);
 }
+
+// The voice-level draw rows of the free hyper profile on a context without unison lanes (the h-lead takes): the start phase of every oscillator is the row, whatever its unison,
+// and a context with lanes or another history reads none.
+TEST (imported_voice_level_draw_rows_set_rank_zero_of_every_oscillator)
+{
+    using classicwt::PrngProfile;
+    CHECK_EQ (classicwt::voiceDraw (PrngProfile::hyperFree, 0, 2, 9), 27546);
+    CHECK_EQ (classicwt::voiceDraw (PrngProfile::hyperFree, 0, 6, 81), 51827);
+    CHECK_EQ (classicwt::voiceDraw (PrngProfile::hyperFree, 0, 5, 81), 56290);
+    CHECK_EQ (classicwt::voiceDraw (PrngProfile::hyperFreePolyOverlap, 0, 1, 9), 51140);
+    CHECK_EQ (classicwt::voiceDraw (PrngProfile::hyperFree, 2, 2, 9), -1);
+    CHECK_EQ (classicwt::voiceDraw (PrngProfile::hyperFree, 0, 2, 33), -1);
+    CHECK_EQ (classicwt::voiceDraw (PrngProfile::standard, 0, 2, 9), -1);
+    for (int osc = 0; osc < 3; ++osc)
+    {
+        WtOsc o;
+        Rng rng;
+        uint32_t ph[WtOsc::kMaxVoices] = {};
+        o.startClassicPhase (0.0f, 1.0f, rng, 2, osc, 1, classicwt::Opening::unknown, PrngProfile::hyperFree, 9, -1, 0);
+        o.getPhases (ph);
+        CHECK_NEAR (static_cast<double> (ph[0]) / 4294967296.0, 27546.0 / 65536.0, 1.0e-5);
+    }
+}

@@ -522,6 +522,37 @@ inline int historyFamily (PrngProfile profile) noexcept
     }
 }
 
+/** The voice-level draw (rank 0, the same value for every oscillator, a unison of any size) of a start, by the family of the profile, the number of lane draws one start takes
+    from the shared stream (the unison voices beyond the first of every enabled drawing oscillator: it sets the stride between the starts), the note serial and the start history.
+    Measured on the h-lead base (isolated sine oscillator, hard-panned lanes, the three takes of the cohort, monophonic, every unison 1), the rows that sound: a start over a held key
+    (a chord's later notes, legato) continues the phase and draws nothing audible. Q0.16 turns. */
+struct VoiceDrawRow
+{
+    uint8_t family, lanes, serial;
+    uint32_t history;
+    uint16_t draw;
+};
+inline constexpr VoiceDrawRow kVoiceDraws[] = {
+    { 1, 0, 1, 9u, 51140 },
+    { 1, 0, 2, 9u, 27546 },
+    { 1, 0, 3, 27u, 52728 },
+    { 1, 0, 4, 27u, 27848 },
+    { 1, 0, 5, 81u, 56290 },
+    { 1, 0, 6, 81u, 51827 },
+};
+
+/** The voice-level draw of a start in Q0.16 turns, or -1 when no row of this family, lane count, serial and history was measured. */
+inline int voiceDraw (PrngProfile profile, int lanes, uint32_t serial, uint32_t history) noexcept
+{
+    const int family = historyFamily (profile);
+    if (family == 0 || lanes < 0 || history == 0)
+        return -1;
+    for (const auto& row : kVoiceDraws)
+        if (row.family == family && row.lanes == lanes && row.serial == serial && row.history == history)
+            return row.draw;
+    return -1;
+}
+
 /** The measured draws of a start by its history, or nullptr. */
 inline const uint16_t* historyDraws (PrngProfile profile, int osc, int unison, uint32_t serial, uint32_t history) noexcept
 {

@@ -1831,16 +1831,17 @@ void SynthEngine::startNote (const Pressed& n, bool fromRecall, const Voice* rel
         : static_cast<classicwt::PrngProfile> (classicPrngProfile);
     ns.classicHistory = fromRecall ? 0u : classicwt::historyAppend (classicHistory, prevHeld ? classicwt::kStartHeld : prevSounding ? classicwt::kStartTail : classicwt::kStartDetached);
     classicHistory = ns.classicHistory;
-    for (int i = 0; i < forcedDrawCount; ++i)
-        if (forcedDrawSerial[i] == ns.serial)
-            ns.forcedDraw = forcedDrawValue[i];
     chosen->start (ns, chosen->lastL(), chosen->lastR());
     if (heldVoice != nullptr)
         chosen->inheritEnvelopes (*heldVoice);
     updateLowestNote();
     globals.freeLfoAhead = classicMode ? static_cast<float> (blockFramesLeft / sampleRate) : 0.0f; // the free LFOs of the imported mode read the clock of the end of the block of the note on (m-453)
+    for (int i = 0; i < forcedDrawCount; ++i)
+        if (forcedDrawSerial[i] == ns.serial)
+            globals.forcedStartDraw = forcedDrawValue[i];
     chosen->tick (globals, static_cast<int> (std::find_if (voices.begin(), voices.end(), [&] (const auto& p) { return p.get() == chosen; }) - voices.begin()));
     globals.freeLfoAhead = 0.0f;
+    globals.forcedStartDraw = -1;
     applyPhaseOptions (*chosen, havePrev ? prevPhase : nullptr, prevHeld);
     if (stolen && classicMode)
         for (int o = 0; o < 4; ++o)
