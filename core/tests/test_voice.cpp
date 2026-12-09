@@ -3311,6 +3311,32 @@ TEST (voice_imported_sub_without_pitch_tracking_plays_one_pitch)
     CHECK_NEAR (hz (84, true) / hz (36, true), 16.0, 0.4);
 }
 
+// An imported wavetable oscillator without pitch tracking and without a fixed note plays from MIDI note 0 plus its octave, pitch and coarse (m-568: 8.18 Hz at octave 0 in the reference);
+// the native mode keeps the oscillator's own C3
+TEST (voice_imported_wavetable_without_pitch_tracking_plays_from_note_zero)
+{
+    auto hz = [] (float law)
+    {
+        auto e = make();
+        set (*e, "master.volume", 0.0f);
+        set (*e, "master.velocity_track", 0.0f);
+        set (*e, "filter1.on", 0.0f);
+        set (*e, "osc1.pitch_track", 0.0f);
+        set (*e, "osc1.pitch_coarse", 48.0f);
+        set (*e, "osc1.unison.law", law);
+        set (*e, "env1.attack", 1.0f);
+        set (*e, "env1.sustain", 100.0f);
+        const auto out = run (*e, { sbtest::noteOn (0, 40) }, 0.5);
+        const size_t a = 4800, b = 24000;
+        int crossings = 0;
+        for (size_t i = a + 1; i < b; ++i)
+            if ((out.left[i - 1] < 0.0f) != (out.left[i] < 0.0f)) ++crossings;
+        return 0.5 * crossings * 48000.0 / static_cast<double> (b - a);
+    };
+    CHECK_NEAR (hz (1.0f) / 130.81, 1.0, 0.05);   // note 48
+    CHECK (hz (0.0f) > 1000.0);                   // note 108 in the native mode
+}
+
 // The noise source plays only inside its key zone (m-561: the reference is silent outside, 60 .. 72 in the probe); the default zone is the whole keyboard, so native presets play every key
 TEST (voice_noise_key_zone_limits_the_keys_that_sound)
 {
