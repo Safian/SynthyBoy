@@ -1041,7 +1041,8 @@ Importer::Dest Importer::destOf (const std::string& type, int id, const std::str
     {
         if (id >= 0 && id <= 2)
         {
-            if (param == "kParamOctave" || param == "kParamPitch") { out.key = keyOf ("osc#.transpose", n); out.ok = true; out.fid = Fid::close; out.note = "octave_and_semitones_share_the_transpose_range"; return out; }
+            if (param == "kParamOctave") { out.key = keyOf ("osc#.octave_mod", n); out.ok = true; out.note = "octave_knob_moves_whole_octaves_ten_per_full_depth"; return out; }
+            if (param == "kParamPitch") { out.key = keyOf ("osc#.transpose", n); out.ok = true; out.fid = Fid::close; out.note = "semitones_share_the_transpose_range"; return out; }
             if (param == "kParamScanRate") { out.key = keyOf ("osc#.sample.scan", n); out.ok = true; return out; }
             // GROUPB WP-05 (A399): the single slice destination: the depth is a share of the slice list (+-100 % = every slice)
             if (param == "kParamSlicingSingleSlice") { out.key = keyOf ("osc#.sample.slice", n); out.ok = true; out.fid = Fid::approx; out.note = "single_slice_depth_is_a_share_of_the_slice_list"; return out; }

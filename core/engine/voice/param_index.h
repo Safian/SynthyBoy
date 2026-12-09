@@ -17,6 +17,7 @@ struct OscIdx
     int warpType, warpAmount, warpPhase, warpSpread, warp2Type, warp2Amount, warp2Phase, warp2Spread;
     int keyLow, keyHigh, velLow, velHigh, type;
     int fixedPitch, transposeSnap, phaseLegato, phaseMemory, keyFold, keyWarp;   // the options of the oscillator options page
+    int octaveMod;                                                                // the destination of an imported Octave modulation (whole octaves added to the transpose)
     int filterBlend, bus1Send, bus2Send;
     int lowestOnly;
 };

@@ -2029,3 +2029,164 @@ TEST (imported_hyper_fx_unit_prng_rule_only_advances_for_hyperd)
     CHECK_NEAR (note0Turn (true, false), note0Turn (false, false), 1.0e-6);
     CHECK_NEAR (note0Turn (true, true), note0Turn (false, true), 1.0e-6);
 }
+
+TEST (imported_master_tune_and_coarse_modulation_span_128_semitones)
+{
+    // m-427: against the reference a slot at 10 / 25 / 50 / 100 percent swings the master tune and the Coarse knob of an oscillator by the same 0.068 / 0.170 / 0.340 / 0.680 octaves
+    // peak to peak; a macro at 1.0 and 5 percent moves both by 0.5333 octaves (6.4 st = 5 percent of 128 st), 10 percent by 1.0667
+    auto render = [&] (bool classic, const char* dest, float amount, const char* directKey, float directValue)
+    {
+        auto e = make();
+        set (*e, "osc1.destination", 0.0f);
+        set (*e, "matrix.classic_transfer", classic ? 1.0f : 0.0f);
+        if (dest != nullptr)
+        {
+            set (*e, "mod01.source", srcChoice ("fixed"));
+            set (*e, "mod01.destination", dstChoice (dest));
+            set (*e, "mod01.amount", amount);
+        }
+        if (directKey != nullptr)
+            set (*e, directKey, directValue);
+        return renderNote (*e, 48, 1.0f, 0.12, 0.12);
+    };
+    for (const char* dest : { "master.tune", "osc1.pitch_coarse" })
+    {
+        const char* direct = "osc1.pitch_coarse"; // the same sum of semitones as the master tune
+        const auto modulated = render (true, dest, 5.0f, nullptr, 0.0f);
+        const auto moved = render (true, nullptr, 0.0f, direct, 6.4f);
+        CHECK (rmsOf (moved.l, 1440, 4800) > 0.001);
+        for (size_t i = 1440; i < 4800; i += 7)
+            CHECK_NEAR (modulated.l[i], moved.l[i], 1.0e-4f);
+        const auto negative = render (true, dest, -10.0f, nullptr, 0.0f);
+        const auto down = render (true, nullptr, 0.0f, direct, -12.8f);
+        for (size_t i = 1440; i < 4800; i += 7)
+            CHECK_NEAR (negative.l[i], down.l[i], 1.0e-4f);
+    }
+    // a native preset keeps its own span (a master tune slot at 100 percent is 2 semitones wide, not 128): its render differs from the 128 st one
+    const auto nativeTune = render (false, "master.tune", 100.0f, nullptr, 0.0f);
+    const auto nativeMoved = render (false, nullptr, 0.0f, "osc1.pitch_coarse", 2.0f);
+    for (size_t i = 1440; i < 4800; i += 31)
+        CHECK_NEAR (nativeTune.l[i], nativeMoved.l[i], 1.0e-4f);
+}
+
+TEST (imported_portamento_time_modulation_sums_in_the_fifth_root_knob_domain)
+{
+    // m-428: against the reference (macro at 1.0 onto the portamento time of 0.7 s, glide of an octave measured 0.5 s after the second note): the time of a slot at 1 / 3 / 5 / 10 / 20 / 30
+    // percent is 0.758 / 0.888 / 1.034 / 1.487 / 2.862 / 5.106 s; the knob is the fifth root of the fraction of 8 s and the sum stops at its ends
+    struct Ref { float amount; double seconds; };
+    const Ref refs[] = { { 1.0f, 0.758 }, { 3.0f, 0.888 }, { 5.0f, 1.034 }, { 10.0f, 1.487 }, { 20.0f, 2.862 }, { 30.0f, 5.106 } };
+    const double knob0 = std::pow (700.0 / 8000.0, 0.2);
+    for (const Ref& r : refs)
+    {
+        const double t = 8000.0 * std::pow (knob0 + static_cast<double> (r.amount) * 0.01, 5.0);
+        CHECK_NEAR (t * 0.001, r.seconds, 0.012 * r.seconds);
+    }
+    auto render = [&] (float baseMs, float amount)
+    {
+        auto e = make();
+        set (*e, "osc1.destination", 0.0f);
+        set (*e, "matrix.classic_transfer", 1.0f);
+        set (*e, "master.polyphony", 1.0f);
+        set (*e, "master.portamento.always", 1.0f);
+        set (*e, "master.portamento.time", baseMs);
+        if (amount != 0.0f)
+        {
+            set (*e, "mod01.source", srcChoice ("fixed"));
+            set (*e, "mod01.destination", dstChoice ("master.portamento.time"));
+            set (*e, "mod01.amount", amount);
+        }
+        const size_t total = 48000;
+        Out o;
+        o.l.assign (total, 0.0f);
+        o.r.assign (total, 0.0f);
+        for (size_t pos = 0; pos < total; pos += 256)
+        {
+            Event ev[2];
+            int ne = 0;
+            if (pos == 0)
+                ev[ne++] = sbtest::noteOn (0, 48, 1.0f);
+            if (pos == 4864)
+                ev[ne++] = sbtest::noteOn (0, 60, 1.0f);
+            e->process (ev, ne, o.l.data() + pos, o.r.data() + pos, 256);
+        }
+        return o;
+    };
+    for (const Ref& r : refs)
+    {
+        const double ms = 8000.0 * std::pow (knob0 + static_cast<double> (r.amount) * 0.01, 5.0);
+        const auto modulated = render (700.0f, r.amount);
+        const auto plain = render (static_cast<float> (ms), 0.0f);
+        CHECK (rmsOf (plain.l, 6000, 40000) > 0.001);
+        for (size_t i = 5200; i < 40000; i += 13)
+            CHECK_NEAR (modulated.l[i], plain.l[i], 1.0e-3f);
+    }
+    // a note without a glide after a glided one (the voice keeps the start of its last glide) plays steady: the scaled portamento of a note over an interval of 0 is no glide at all
+    auto third = [&] (bool withHistory)
+    {
+        auto e = make();
+        set (*e, "osc1.destination", 0.0f);
+        set (*e, "osc1.random_phase", 0.0f);
+        set (*e, "matrix.classic_transfer", 1.0f);
+        set (*e, "master.polyphony", 1.0f);
+        set (*e, "master.portamento.scaled", 1.0f);
+        set (*e, "master.portamento.time", 200.0f);
+        set (*e, "env1.release", 1.0f);
+        const size_t total = 48000;
+        std::vector<float> l (total, 0.0f), r (total, 0.0f);
+        for (size_t pos = 0; pos < total; pos += 256)
+        {
+            Event ev[3];
+            int ne = 0;
+            if (withHistory && pos == 0)
+                ev[ne++] = sbtest::noteOn (0, 48, 1.0f);
+            if (withHistory && pos == 4864)
+                ev[ne++] = sbtest::noteOn (0, 60, 1.0f);
+            if (withHistory && pos == 14336)
+            {
+                ev[ne++] = sbtest::noteOff (0, 60);
+                ev[ne++] = sbtest::noteOff (0, 48);
+            }
+            if (pos == 28672)
+                ev[ne++] = sbtest::noteOn (0, 55, 1.0f);
+            e->process (ev, ne, l.data() + pos, r.data() + pos, 256);
+        }
+        return l;
+    };
+    const auto withHistory = third (true), alone = third (false);
+    CHECK (rmsOf (alone, 30000, 40000) > 0.001);
+    for (size_t i = 30000; i < 40000; i += 7)
+        CHECK_NEAR (withHistory[i], alone[i], 1.0e-3f);
+    // a negative slot ends the glide at once: the time 0 of the knob is an instant jump
+    const auto instant = render (700.0f, -70.0f);
+    const auto jump = render (0.0f, 0.0f);
+    for (size_t i = 5200; i < 40000; i += 13)
+        CHECK_NEAR (instant.l[i], jump.l[i], 2.0e-3f);
+}
+
+TEST (imported_octave_modulation_moves_whole_octaves_cut_towards_zero)
+{
+    // m-450: against the reference a slot on the Octave knob moves ten octaves at 100 percent and the sum is cut towards zero (10 percent = 1, 25 percent = 2.5 -> 2, 38 percent -> 3, -12 percent -> -1)
+    auto render = [&] (const char* dest, float amount, float transpose)
+    {
+        auto e = make();
+        set (*e, "osc1.destination", 0.0f);
+        set (*e, "matrix.classic_transfer", 1.0f);
+        if (dest != nullptr)
+        {
+            set (*e, "mod01.source", srcChoice ("fixed"));
+            set (*e, "mod01.destination", dstChoice (dest));
+            set (*e, "mod01.amount", amount);
+        }
+        set (*e, "osc1.transpose", transpose);
+        return renderNote (*e, 48, 1.0f, 0.12, 0.12);
+    };
+    const struct { float amount, octaves; } rows[] = { { 10.0f, 1.0f }, { 25.0f, 2.0f }, { 38.0f, 3.0f }, { -12.0f, -1.0f }, { 5.0f, 0.0f } };
+    for (const auto& row : rows)
+    {
+        const auto modulated = render ("osc1.octave_mod", row.amount, 0.0f);
+        const auto moved = render (nullptr, 0.0f, 12.0f * row.octaves);
+        CHECK (rmsOf (moved.l, 1440, 4800) > 0.001);
+        for (size_t i = 1440; i < 4800; i += 7)
+            CHECK_NEAR (modulated.l[i], moved.l[i], 1.0e-4f);
+    }
+}

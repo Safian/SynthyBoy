@@ -32,7 +32,7 @@ ParamIndex build()
 #define K(field, key) o.field = find ("osc%d." key, n)
         K (on, "on"); K (level, "level"); K (pan, "pan"); K (transpose, "transpose"); K (tune, "tune"); K (wavetable, "wavetable");
         K (frame, "frame"); K (frameSpread, "frame_spread"); K (phase, "phase"); K (randomPhase, "random_phase"); K (destination, "destination");
-        K (env1, "env1"); K (pitchCoarse, "pitch_coarse"); K (pitchTrack, "pitch_track"); K (bendTrack, "pitch_bend_track");
+        K (octaveMod, "octave_mod"); K (env1, "env1"); K (pitchCoarse, "pitch_coarse"); K (pitchTrack, "pitch_track"); K (bendTrack, "pitch_bend_track");
         K (uniVoices, "unison.voices"); K (uniDetune, "unison.detune"); K (uniCurve, "unison.detune_curve"); K (uniSpread, "unison.spread");
         K (uniBlend, "unison.blend"); K (uniMode, "unison.mode"); K (uniRange, "unison.range"); K (uniLaw, "unison.law"); K (uniBlendShape, "unison.blend_shape"); K (uniStack, "unison.stack"); K (uniStackRepeat, "unison.stack_repeat");
         K (warpType, "warp.type"); K (warpAmount, "warp.amount"); K (warpPhase, "warp.phase"); K (warpSpread, "warp.spread");

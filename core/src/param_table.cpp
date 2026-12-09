@@ -1092,6 +1092,10 @@ constexpr ParamInfo kRaw[] = {
     cont ("hyperdim.lfo_r4", "Classic Hyper Voice 5 Start Phase R", "FX / Hyper Dimension", -1.0f, 1.0f, -1.0f, Unit::none, kAuto, 4),
     cont ("hyperdim.lfo_r5", "Classic Hyper Voice 6 Start Phase R", "FX / Hyper Dimension", -1.0f, 1.0f, -1.0f, Unit::none, kAuto, 4),
     cont ("hyperdim.lfo_r6", "Classic Hyper Voice 7 Start Phase R", "FX / Hyper Dimension", -1.0f, 1.0f, -1.0f, Unit::none, kAuto, 4),
+    cont ("osc1.octave_mod", "Osc 1 Octave Modulation", "Oscillator 1", -5.0f, 5.0f, 0.0f, Unit::none, kMod, 0),
+    cont ("osc2.octave_mod", "Osc 2 Octave Modulation", "Oscillator 2", -5.0f, 5.0f, 0.0f, Unit::none, kMod, 0),
+    cont ("osc3.octave_mod", "Osc 3 Octave Modulation", "Oscillator 3", -5.0f, 5.0f, 0.0f, Unit::none, kMod, 0),
+    cont ("osc4.octave_mod", "Osc 4 Octave Modulation", "Oscillator 4", -5.0f, 5.0f, 0.0f, Unit::none, kMod, 0),
 };
 
 constexpr size_t kCount = sizeof (kRaw) / sizeof (kRaw[0]);
