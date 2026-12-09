@@ -668,15 +668,15 @@ void Importer::noiseOsc()
     const std::string on = "Oscillator3", area = "noise";
     const int pp = get (O, "plainParams");
     std::vector<Unmapped> um;
-    applyScope ({ "Noise" }, pp, 1, area, on + "/plainParams", um, true, { "kParamOctave", "kParamVolume" });
+    applyScope ({ "Noise" }, pp, 1, area, on + "/plainParams", um, true, { "kParamOctave", "kParamPitch", "kParamFine", "kParamVolume" });
+    // The reference renders the same with any octave, pitch or fine of the noise oscillator, a file and a generated colour alike (identical renders, m-570)
+    for (const char* name : { "kParamOctave", "kParamPitch", "kParamFine" })
     {
-        const int oc = get (pp, "kParamOctave");
-        if (oc >= 0)
+        const int node = get (pp, name);
+        if (node >= 0 && ! used[static_cast<size_t> (node)])
         {
-            bool cl = false;
-            const double st = store ("noise.pitch", num (oc) * 12.0 + (indexOf ("noise.pitch") >= 0 ? R.values.plain[static_cast<size_t> (indexOf ("noise.pitch"))] : 0.0), &cl);
-            entry (cl ? ItemKind::approximated : ItemKind::imported, cl ? Reason::clamped : Reason::exact, area, on + "/plainParams/kParamOctave", valueText (oc), "noise.pitch", fmt (st), "octave_times_12_plus_semitones");
-            consume (oc);
+            entry (ItemKind::ignored, Reason::exact, area, on + "/plainParams/" + name, valueText (node), "", "", "noise_ignores_octave_pitch_fine");
+            consume (node);
         }
     }
     for (const Unmapped& u : um)

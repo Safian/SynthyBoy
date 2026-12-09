@@ -616,6 +616,13 @@ TEST (serum_noise_key_zone_and_sub_coarse_semitones)
     const SerumImportResult s = run (q.file());
     CHECK_EQ (norm (s, "noise.map.key_low"), 0.0f);
     CHECK_EQ (norm (s, "noise.map.key_high"), 127.0f);
+    // octave, pitch and fine of the noise oscillator change nothing in the reference: ignored (m-570)
+    Preset t;
+    t.set ("Oscillator3", map ({ { "plainParams", plain ({ { "kParamEnable", 1 }, { "kParamOctave", 2 }, { "kParamPitch", 5 }, { "kParamFine", 20 } }) } }));
+    const SerumImportResult u = run (t.file());
+    CHECK_EQ (u.report.unaccounted, 0);
+    CHECK_EQ (norm (u, "noise.pitch"), 0.0f);
+    CHECK (entryWith (u, "noise_ignores_octave_pitch_fine") >= 0);
 }
 
 // A noise file with key tracking on plays at the rate of its key relative to C5: noise.keytrack on and the pitch 12 st lower; a generated colour ignores the switch
