@@ -74,3 +74,6 @@ Decisions D1-D5.
 ## Regression baselines
 
 - Offline per-profile ADAA (1x tier `low` vs 2x OS `medium`/`high`/`XL`), X-Shaper, and legacy-off baselines recorded in `measurements.csv` ([m-050](../measurements/README.md#m-050)–[m-058](../measurements/README.md#m-058)); `test_new_keys` and `test_state_v3` pass without re-freeze.
+
+## Imported Bend phase maps
+The imported Bend + / Bend - / Bend +/- warps (internal types `kWarpBendPlusClassic`, `kWarpBendMinusClassic`, `kWarpBendBothClassic`, selected with the other imported wavetable warps) move the phase on the circle map `theta = 1/2 + atan (P tan (pi (p - 1/2))) / pi`, with `P = 1 / (1 - 0.8 a)` for Bend +, `1 - 0.8 a` for Bend -, and Bend +/- is Bend + for `a < 1/2` (amount `1 - 2 a`) and Bend - above (`2 a - 1`); [m-575](../measurements/README.md#m-575). Phase read from a sine table, one voice. The slope reaches P in the middle (5 at a = 1), so the band limit factor is P. The native maps stay for native presets. `scripts/serum-wave-phase-map.py` reads the map of a capture, `scripts/serum-warp-model-fit.py` fits a model family to its harmonics. Asym + / - / +/- are not fitted (spectrum 9.5 .. 9.8 dB at amount 1).
