@@ -464,6 +464,26 @@ TEST (serum_modulation_matrix_sources_destinations_curves)
     CHECK_NEAR (r.modCurves[0].points.back().y, 0.8, 1e-6);
 }
 
+TEST (serum_lfo_y_source_of_a_lorenz_lfo_is_the_y_output_of_its_random_lfo)
+{
+    // m-522: the Y output (source ids 39 .. 48 = LFO 1 .. 10 Y) exists for the attractor LFOs, which the import maps to random LFO slots; LFO 2 (file key LFO1) is the first one
+    Preset p;
+    p.set ("LFO1", map ({ { "plainParams", map (withText ({ { "kParamBeatSync", 0 }, { "kParamRate", 2 } }, { { "kParamType", "Lorenz" } })) } }));
+    const auto slot = [] (int a, double amount)
+    {
+        return map ({ { "source", nums ({ static_cast<double> (a), 0.0 }) }, { "destModuleTypeString", text ("Oscillator") }, { "destModuleID", num (0) },
+                      { "destModuleParamName", text ("kParamVolume") }, { "destModuleParamID", num (1) }, { "plainParams", plain ({ { "kParamAmount", amount } }) } });
+    };
+    p.set ("ModSlot0", slot (40, 50));   // LFO 2 Y
+    p.set ("ModSlot1", slot (7, 50));    // LFO 2 X
+    const SerumImportResult r = run (p.file());
+    CHECK (r.status == ImportStatus::ok);
+    const ModSlotParams s0 = modSlotParams (0), s1 = modSlotParams (1);
+    CHECK_EQ (r.values.plain[s1.source], 15.0f);   // rlfo1
+    CHECK_EQ (r.values.plain[s0.source], 58.0f);   // rlfo1_y
+    CHECK_NEAR (r.values.plain[s0.amount], 50.0, 1e-3);
+}
+
 TEST (serum_voice_filter_level_preserves_the_signed_source_depth)
 {
     Preset p;

@@ -627,7 +627,7 @@ TEST (source_ids_match_the_table)
                                "rlfo3", "rlfo4", "macro1", "macro2", "macro3", "macro4", "velocity", "note", "aftertouch", "pitch_wheel", "mod_wheel", "random",
                                "macro5", "macro6", "macro7", "macro8", "lfo9", "lfo10", "lift", "slide", "oct_note", "poly_aftertouch", "stereo", "voice_index",
                                "voice_mod1", "voice_mod2", "osc_a", "osc_b", "osc_c", "osc_d", "noise", "filter1", "filter2", "active_voices", "note_on_alt1",
-                               "note_on_alt2", "note_on_rand2", "note_on_rand_discrete", "release_velocity", "expression_x", "fixed" };
+                               "note_on_alt2", "note_on_rand2", "note_on_rand_discrete", "release_velocity", "expression_x", "fixed", "rlfo1_y", "rlfo2_y", "rlfo3_y", "rlfo4_y" };
     CHECK_EQ (modSourceCount(), sizeof expected / sizeof expected[0]);
     for (size_t i = 0; i < modSourceCount() && i < sizeof expected / sizeof expected[0]; ++i)
         CHECK (std::string (modSourceTable()[i].key) == expected[i]);

@@ -1246,6 +1246,12 @@ void Importer::modSlots()
             if (rj < 0) mainChoice = -1;
             else if (rj > 0) { sname = ""; mainChoice = -1; const ModSourceInfo* t = modSourceTable(); for (size_t q = 0; q < modSourceCount(); ++q) if (std::string (t[q].key) == "rlfo" + std::to_string (rj)) mainChoice = static_cast<int> (q) + 1; }
         }
+        else if (a >= 39 && a <= 48) // the Y output of LFO 1 .. 10: only the random (attractor) LFOs have one (m-522)
+        {
+            const int rj = randomLfoOf[a - 39];
+            mainChoice = -1;
+            if (rj > 0) { const ModSourceInfo* t = modSourceTable(); for (size_t q = 0; q < modSourceCount(); ++q) if (std::string (t[q].key) == "rlfo" + std::to_string (rj) + "_y") { mainChoice = static_cast<int> (q) + 1; sname = t[q].key; } }
+        }
         // a modulation of the point of an LFO shape: kept as the source of the point
         if (destType == "LFOPointModBus")
         {
@@ -1298,6 +1304,12 @@ void Importer::modSlots()
                 const int rj = randomLfoOf[b - 6];
                 if (rj < 0) auxChoice = -1;
                 else if (rj > 0) { auxChoice = -1; const ModSourceInfo* t = modSourceTable(); for (size_t q = 0; q < modSourceCount(); ++q) if (std::string (t[q].key) == "rlfo" + std::to_string (rj)) auxChoice = static_cast<int> (q) + 1; }
+            }
+            else if (b >= 39 && b <= 48)
+            {
+                const int rj = randomLfoOf[b - 39];
+                auxChoice = -1;
+                if (rj > 0) { const ModSourceInfo* t = modSourceTable(); for (size_t q = 0; q < modSourceCount(); ++q) if (std::string (t[q].key) == "rlfo" + std::to_string (rj) + "_y") auxChoice = static_cast<int> (q) + 1; }
             }
             if (auxChoice > 0)
             {

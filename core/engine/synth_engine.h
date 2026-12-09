@@ -503,7 +503,7 @@ private:
     bool sustainDown[numChannels] = {};
     float bendSemis[numChannels] = {}, modWheel[numChannels] = {}, aftertouch[numChannels] = {};
     float cc1ModWheel[numChannels] = {};
-    float lfoPhase[10] = {}, rlfoValue[4] = {};
+    float lfoPhase[10] = {}, rlfoValue[4] = {}, rlfoValueY[4] = { -1.0f, -1.0f, -1.0f, -1.0f };
     RandomLfo rlfo[4];
     ClassicSampleHoldState rlfoSh[4]; // the place of each imported sample and hold LFO in the measured streams
     LinearSmoother smoothedGain;

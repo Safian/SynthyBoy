@@ -38,7 +38,9 @@ constexpr ModSourceInfo kSources[kNumModSources] = {
     { "filter1", "Filter 1", true }, { "filter2", "Filter 2", true },
     { "active_voices", "Active Voices", false }, { "note_on_alt1", "Note-On Alt 1", false }, { "note_on_alt2", "Note-On Alt 2", false },
     { "note_on_rand2", "Note-On Rand 2", false }, { "note_on_rand_discrete", "Note-On Rand (Discrete)", false }, { "release_velocity", "Release Velocity", false },
-    { "expression_x", "Expression X", true }, { "fixed", "Fixed", false }
+    { "expression_x", "Expression X", true }, { "fixed", "Fixed", false },
+    // the Y output of the random LFOs (an attractor LFO has one; the others read their bottom value)
+    { "rlfo1_y", "Random LFO 1 Y", true }, { "rlfo2_y", "Random LFO 2 Y", true }, { "rlfo3_y", "Random LFO 3 Y", true }, { "rlfo4_y", "Random LFO 4 Y", true }
 };
 
 int findIndexByKey (const char* key) noexcept

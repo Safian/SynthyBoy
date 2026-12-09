@@ -73,7 +73,7 @@ To ensure your MPC hardware transmits expressive data properly:
 
 ## 3. SynthyBoy Modulation Sources: What Moves and What Does Not
 
-SynthyBoy provides a 64-slot modulation matrix with 57 modulation sources ([core/src/modulation.cpp](../../core/src/modulation.cpp); [docs/params.json](../params.json)):
+SynthyBoy provides a 64-slot modulation matrix with 61 modulation sources ([core/src/modulation.cpp](../../core/src/modulation.cpp); [docs/params.json](../params.json)):
 
 | Source ID | Modulation Source Name | Type | Receives Data from MPC Pads? | Notes / Destination Behavior |
 |---|---|---|---|---|
