@@ -1,4 +1,4 @@
-{"format":"synthyboy-params","version":1,"stateVersion":6,"count":2863,
+{"format":"synthyboy-params","version":1,"stateVersion":6,"count":2867,
 "modSources":[
   {"choice":1,"key":"env1","name":"Env 1","bipolar":false},
   {"choice":2,"key":"env2","name":"Env 2","bipolar":false},
@@ -4238,5 +4238,9 @@
   {"key":"osc1.octave_mod","id":305440335,"name":"Osc 1 Octave Modulation","group":"Oscillator 1","min":-5,"max":5,"default":0,"scale":"linear","skew":1,"interval":0,"decimals":0,"unit":"none","flags":["automatable","modulatable"],"modulatable":1312,"supported":false},
   {"key":"osc2.octave_mod","id":434523054,"name":"Osc 2 Octave Modulation","group":"Oscillator 2","min":-5,"max":5,"default":0,"scale":"linear","skew":1,"interval":0,"decimals":0,"unit":"none","flags":["automatable","modulatable"],"modulatable":1313,"supported":false},
   {"key":"osc3.octave_mod","id":563605773,"name":"Osc 3 Octave Modulation","group":"Oscillator 3","min":-5,"max":5,"default":0,"scale":"linear","skew":1,"interval":0,"decimals":0,"unit":"none","flags":["automatable","modulatable"],"modulatable":1314,"supported":false},
-  {"key":"osc4.octave_mod","id":692688492,"name":"Osc 4 Octave Modulation","group":"Oscillator 4","min":-5,"max":5,"default":0,"scale":"linear","skew":1,"interval":0,"decimals":0,"unit":"none","flags":["automatable","modulatable"],"modulatable":1315,"supported":false}
+  {"key":"osc4.octave_mod","id":692688492,"name":"Osc 4 Octave Modulation","group":"Oscillator 4","min":-5,"max":5,"default":0,"scale":"linear","skew":1,"interval":0,"decimals":0,"unit":"none","flags":["automatable","modulatable"],"modulatable":1315,"supported":false},
+  {"key":"rlfo1.source_lfo","id":3163701745,"name":"Random LFO 1 Source LFO","group":"Random LFO 1","min":0,"max":9,"default":0,"scale":"linear","skew":1,"interval":1,"decimals":0,"unit":"none","flags":["automatable"],"modulatable":0,"supported":false},
+  {"key":"rlfo2.source_lfo","id":3292784464,"name":"Random LFO 2 Source LFO","group":"Random LFO 2","min":0,"max":9,"default":0,"scale":"linear","skew":1,"interval":1,"decimals":0,"unit":"none","flags":["automatable"],"modulatable":0,"supported":false},
+  {"key":"rlfo3.source_lfo","id":3421867183,"name":"Random LFO 3 Source LFO","group":"Random LFO 3","min":0,"max":9,"default":0,"scale":"linear","skew":1,"interval":1,"decimals":0,"unit":"none","flags":["automatable"],"modulatable":0,"supported":false},
+  {"key":"rlfo4.source_lfo","id":3550949902,"name":"Random LFO 4 Source LFO","group":"Random LFO 4","min":0,"max":9,"default":0,"scale":"linear","skew":1,"interval":1,"decimals":0,"unit":"none","flags":["automatable"],"modulatable":0,"supported":false}
 ]}

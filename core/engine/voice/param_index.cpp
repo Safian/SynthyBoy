@@ -82,7 +82,7 @@ ParamIndex build()
         RlfoIdx& l = p.rlfo[n - 1];
 #define K(field, key) l.field = find ("rlfo%d." key, n)
         K (style, "style"); K (rate, "rate"); K (sync, "sync"); K (division, "division"); K (syncType, "sync_type"); K (stereo, "stereo");
-        K (keyTranspose, "keytrack_transpose"); K (keyTune, "keytrack_tune"); K (fadeIn, "fade_in");
+        K (keyTranspose, "keytrack_transpose"); K (keyTune, "keytrack_tune"); K (fadeIn, "fade_in"); K (sourceLfo, "source_lfo");
 #undef K
     }
     for (int n = 1; n <= 8; ++n)

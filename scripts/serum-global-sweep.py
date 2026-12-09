@@ -80,10 +80,10 @@ def make_preset(base: Path, dst: Path, dest: tuple, amount: float, a) -> None:
     if a.lfo_from:
         import copy
         src_path, _, module = a.lfo_from.rpartition(":")
-        data["LFO0"] = copy.deepcopy(load_preset(Path(src_path))[2][module])
+        data[f"LFO{a.lfo_index}"] = copy.deepcopy(load_preset(Path(src_path))[2][module])
     else:
-        ensure_plain(data["LFO0"]).update({"kParamMode": "Trig", "kParamRate": float(a.lfo_rate), "kParamBeatSync": 0.0, "kParamSmooth": 0.0})
-    cd = data["LFO0"]["curveData"]
+        ensure_plain(data[f"LFO{a.lfo_index}"]).update({"kParamMode": "Trig", "kParamRate": float(a.lfo_rate), "kParamBeatSync": 0.0, "kParamSmooth": 0.0})
+    cd = data[f"LFO{a.lfo_index}"]["curveData"]
     if a.shape == "tri" and not a.lfo_from:
         cd.update({"numPoints": 2, "xVals": [0.0, 0.5, 1.0], "yVals": [0.0, 1.0, 0.0], "curveVals": [0.5, 0.5, 0.5], "loopbackPointNum": 481})
     for item in a.set:
@@ -187,6 +187,7 @@ def main() -> int:
     s.add_argument("--duration", type=float, default=2.0)
     s.add_argument("--bipolar", type=int, default=1)
     s.add_argument("--tier", default="high", choices=["high", "low"])
+    s.add_argument("--lfo-index", type=int, default=0, help="the LFO module (0 .. 9) that takes the LFO of the probe; pass --source (6+N),0 for it; --set LFO0.* still targets LFO 0")
     s.add_argument("--lfo-from", help="FILE:MODULE, copy this LFO module (shape, mode, rate) of a preset into LFO 1 of the probe instead of the built-in one")
     s.add_argument("--win-ms", type=float, default=20.0, help="RMS window for --measure level")
     s.add_argument("--reuse", action="store_true", help="only analyse the renders of an earlier call")

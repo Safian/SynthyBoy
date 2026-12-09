@@ -23,8 +23,8 @@ namespace synth
 namespace
 {
 
-/** Whole octaves of an octave modulation: the value cut towards zero (a depth of 10 % over a span of 10 octaves is exactly 1; the float sum of 0.99999994 counts as 1). */
-inline float octaveSteps (float v) noexcept { return std::trunc (v + (v >= 0.0f ? 1.0e-3f : -1.0e-3f)); }
+/** Whole octaves of an octave modulation: the sum rounded at steps of 1.1 (thresholds at 0.55, 1.65, 2.75 ..., symmetric below zero; a depth of 10 % over a span of 10 octaves is 1, 25 % is 2, 38 % is 3, m-450 and m-452). */
+inline float octaveSteps (float v) noexcept { return std::round (v * (1.0f / 1.1f)); }
 
 /** The unison voices of a wavetable oscillator under the cap of the tier. An imported (classic law) oscillator with an even count keeps an even count under an odd cap: the
     pairs carry the stereo width, and the centre voice of the odd layout has none of it (low tier, even count over cap 3: side / mid -14.2 dB with three voices, -0.8 dB with two
@@ -637,8 +637,15 @@ float Voice::lfoValue (int l, const TickGlobals& g, float& valueRight, int steps
             lfoCore[l].advance (0, 0.0f, rate, 0.0f, dt, true);
             clock = lfoCore[l].offset;
         }
+        else if (g.lfoPhase != nullptr)
+        {
+            // imported mode: the free LFO of a voice starts ahead of the global clock by the rest of the block of its note on (m-453)
+            if (g.freeLfoAhead > 0.0f && lfoAge[l] == 0.0f)
+                lfoCore[l].offset = g.freeLfoAhead * rate;
+            clock = g.lfoPhase[l] + lfoCore[l].offset;
+        }
         else
-            clock = g.lfoPhase != nullptr ? g.lfoPhase[l] : lfoCore[l].offset;
+            clock = lfoCore[l].offset;
         pos = clock + knob;
         pos -= ffloor (pos);
         pos0 = g.base[pidx->classicMatrixTransfer] >= 0.5f ? knob - ffloor (knob) : pos;
@@ -757,8 +764,15 @@ float Voice::lfoValueReference (int l, const TickGlobals& g, float& valueRight, 
             lfoCore[l].advance (0, 0.0f, rate, 0.0f, dt, true);
             clock = lfoCore[l].offset;
         }
+        else if (g.lfoPhase != nullptr)
+        {
+            // imported mode: the free LFO of a voice starts ahead of the global clock by the rest of the block of its note on (m-453)
+            if (g.freeLfoAhead > 0.0f && lfoAge[l] == 0.0f)
+                lfoCore[l].offset = g.freeLfoAhead * rate;
+            clock = g.lfoPhase[l] + lfoCore[l].offset;
+        }
         else
-            clock = g.lfoPhase != nullptr ? g.lfoPhase[l] : lfoCore[l].offset;
+            clock = lfoCore[l].offset;
         pos = clock + knob;
         pos -= ffloor (pos);
         pos0 = classic ? knob - ffloor (knob) : pos;
@@ -871,7 +885,7 @@ void Voice::fillOscPart (int o, OscPart& op, uint32_t fields) noexcept
         op.coarseSemis = coarseSemis;
         op.ratioSrc = op.pmode == 2 ? static_cast<int> (P (lk.idx[lk_ratioSrc]) + 0.5f) - 1 : -1;
         op.transposeSnap = static_cast<int> (P (oi.transposeSnap) + 0.5f);
-        op.transpose = P (oi.transpose) + 12.0f * octaveSteps (P (oi.octaveMod)); // the imported Octave knob modulation moves whole octaves, cut towards zero (m-450)
+        op.transpose = P (oi.transpose) + 12.0f * octaveSteps (P (oi.octaveMod)); // the imported Octave knob modulation moves whole octaves, rounded at steps of 1.1 (m-450, m-452)
         op.tune001 = P (oi.tune) * 0.01f;
     }
     if ((fields & kOfFrame) != 0)

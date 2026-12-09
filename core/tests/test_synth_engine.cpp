@@ -2163,9 +2163,10 @@ TEST (imported_portamento_time_modulation_sums_in_the_fifth_root_knob_domain)
         CHECK_NEAR (instant.l[i], jump.l[i], 2.0e-3f);
 }
 
-TEST (imported_octave_modulation_moves_whole_octaves_cut_towards_zero)
+TEST (imported_octave_modulation_moves_whole_octaves_rounded_at_steps_of_1_1)
 {
-    // m-450: against the reference a slot on the Octave knob moves ten octaves at 100 percent and the sum is cut towards zero (10 percent = 1, 25 percent = 2.5 -> 2, 38 percent -> 3, -12 percent -> -1)
+    // m-450, m-452: against the reference a slot on the Octave knob moves ten octaves at 100 percent and the sum is rounded at steps of 1.1 (10 percent = 1, 25 percent -> 2, 38 percent -> 3, -12 percent -> -1;
+    // the measured sample and hold steps: 0.6 -> 1, 1.8 -> 2, 2.8 -> 3, 1.0 -> 1, -0.6 -> -1, -2.4 -> -2)
     auto render = [&] (const char* dest, float amount, float transpose)
     {
         auto e = make();
@@ -2180,7 +2181,8 @@ TEST (imported_octave_modulation_moves_whole_octaves_cut_towards_zero)
         set (*e, "osc1.transpose", transpose);
         return renderNote (*e, 48, 1.0f, 0.12, 0.12);
     };
-    const struct { float amount, octaves; } rows[] = { { 10.0f, 1.0f }, { 25.0f, 2.0f }, { 38.0f, 3.0f }, { -12.0f, -1.0f }, { 5.0f, 0.0f } };
+    const struct { float amount, octaves; } rows[] = { { 10.0f, 1.0f }, { 25.0f, 2.0f }, { 38.0f, 3.0f }, { -12.0f, -1.0f }, { 5.0f, 0.0f },
+                                                  { 6.0f, 1.0f }, { 18.0f, 2.0f }, { 28.0f, 3.0f }, { -6.0f, -1.0f }, { -24.0f, -2.0f }, { -4.0f, 0.0f } };
     for (const auto& row : rows)
     {
         const auto modulated = render ("osc1.octave_mod", row.amount, 0.0f);

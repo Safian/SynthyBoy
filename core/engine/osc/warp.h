@@ -336,8 +336,9 @@ inline int warpEvents (int type, float a, WarpEvent* out, bool classic = false) 
                 return 0;
             // Guard against a == 0 overflowing uint32_t (4294967296.0 is UB).
             const double w = classic ? std::max (1.0 - ca, 1.0e-3) : (1.0 - 0.7 * ca);
-            out[0] = { static_cast<uint32_t> (w * 4294967296.0), 2 }; // the slope drops from 1 / w to 0 where the map clamps
-            out[1] = { 0u, 2 }; // and at the wrap it rises from 0 back to that slope; the value is continuous (the table is periodic), so a slope jump only
+            const int kind = classic ? 1 : 2; // classic: the held value (the first sample of the unfiltered frame) is not the end of the band limited cycle, so the steps are real
+            out[0] = { static_cast<uint32_t> (w * 4294967296.0), kind }; // the slope drops from 1 / w to 0 where the map clamps
+            out[1] = { 0u, kind }; // and at the wrap it rises from 0 back to that slope; the plain pulse is continuous there (the table is periodic), so a slope jump only
             return 2;
         }
         default:

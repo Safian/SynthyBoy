@@ -7,6 +7,8 @@
 #include <cmath>
 #include <cstdint>
 #include "../dsp/util.h"
+#include "classic_sh_stream.h"
+#include "classic_sh_stream_lfo5.h"
 #include "synthyboy/params.h"
 
 namespace synthyboy
@@ -175,6 +177,35 @@ struct LfoCore
     }
 };
 
+/** The place of an imported sample and hold LFO in the measured streams of the source instrument (m-452): `source` is the position (0 .. 9) of the LFO there (every position has its own
+    stream; positions without a measured one keep the random values), `serial` the number of starts of its clock (the clock restarts at a note on while no voice sounds; start 1 reads the first
+    stream, later starts one row each), `step` the index of the held value, -1 before the first read. The engine keeps one per random LFO, outside of RandomLfo (the voice holds eight of them). */
+struct ClassicSampleHoldState
+{
+    int step = -1, serial = 0, source = 0;
+
+    /** The held value (-1 .. 1 = n / 512 - 1) of the current step; `fallback` beyond the measured starts and steps. */
+    float held (float fallback) const noexcept
+    {
+        int n = -1;
+        if (source == 0)
+        {
+            if (serial <= 1)
+                n = step < kClassicSampleHoldFirstCount ? kClassicSampleHoldFirst[step] : -1;
+            else if (serial - 2 < kClassicSampleHoldRestartsCount && step < kClassicSampleHoldRestartsLength)
+                n = kClassicSampleHoldRestarts[serial - 2][step];
+        }
+        else if (source == 5)
+        {
+            if (serial <= 1)
+                n = step < kClassicSampleHoldLfo5FirstCount ? kClassicSampleHoldLfo5First[step] : -1;
+            else if (serial - 2 < kClassicSampleHoldLfo5RestartsCount && step < kClassicSampleHoldLfo5RestartsLength)
+                n = kClassicSampleHoldLfo5Restarts[serial - 2][step];
+        }
+        return n >= 0 ? static_cast<float> (n - 512) * (1.0f / 512.0f) : fallback;
+    }
+};
+
 /** The random LFO styles of rlfoN.style, one value per control period. */
 class RandomLfo
 {
@@ -192,8 +223,18 @@ public:
         grad1 = rng.bi();
     }
 
+    /** The mono sample and hold LFO of the imported mode starts its clock (a note on while no voice sounds): the first step is 1 / rate after the note, and the held values are the
+        row of this start of the measured streams (m-452). */
+    void restartClassic (ClassicSampleHoldState& sh) noexcept
+    {
+        ++sh.serial;
+        phase = 0.0f;
+        sh.step = 0;
+        prev = sh.held (prev);
+    }
+
     /** Advances `cycles` (rate * time) and returns -1 .. 1. */
-    float advance (int style, float cycles, bool classic = false) noexcept
+    float advance (int style, float cycles, bool classic = false, ClassicSampleHoldState* sh = nullptr) noexcept
     {
         if (style == 3 || style == 4)
         {
@@ -255,12 +296,23 @@ public:
         }
         phase += cycles;
         int wraps = 0;
+        const bool streamed = classic && style == 1 && sh != nullptr;
+        if (streamed && sh->step < 0)
+        {
+            sh->step = 0; // before the first start of the clock the held value is the first one of the measured stream of the source
+            prev = sh->held (prev);
+        }
         while (phase >= 1.0f && wraps < 64)
         {
             phase -= 1.0f;
             ++wraps;
             prev = next;
             next = rng.bi();
+            if (streamed)
+            {
+                ++sh->step;
+                prev = sh->held (prev);
+            }
             grad0 = grad1;
             grad1 = rng.bi();
         }
