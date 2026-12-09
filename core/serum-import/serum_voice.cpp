@@ -1031,6 +1031,8 @@ void Importer::voiceFilter (int i)
         // Phase12 .. Phase48 [L6/H6/HL6] P / N: 2, 4, 6, 8 all-pass sections, output input plus (P) or minus (N) the all-pass output (m-361)
         store (area + ".phaser_stages", ((typeName[5] - '0') * 10 + (typeName[6] - '0')) / 6);   // 12, 24, 36, 48 dB per octave
         store (area + ".phaser_negative", typeName.back() == 'N' ? 1 : 0);
+        // Var changes only the L6 / H6 / HL6 types (m-461); Phase12 .. Phase48 P and N ignore it
+        store (area + ".phaser_var", typeName.size() > 8 ? 1 : 0);
     }
     else if (typeName.compare (0, 6, "Flange") == 0 && !typeName.empty() && (typeName.back() == 'P' || typeName.back() == 'N'))
     {

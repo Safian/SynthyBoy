@@ -1100,6 +1100,8 @@ constexpr ParamInfo kRaw[] = {
     whole ("rlfo2.source_lfo", "Random LFO 2 Source LFO", "Random LFO 2", 0.0f, 9.0f, 0.0f, Unit::none, kAuto),
     whole ("rlfo3.source_lfo", "Random LFO 3 Source LFO", "Random LFO 3", 0.0f, 9.0f, 0.0f, Unit::none, kAuto),
     whole ("rlfo4.source_lfo", "Random LFO 4 Source LFO", "Random LFO 4", 0.0f, 9.0f, 0.0f, Unit::none, kAuto),
+    onOff ("filter1.phaser_var", "Filter 1 Classic Phaser Var", "Filter 1", false),
+    onOff ("filter2.phaser_var", "Filter 2 Classic Phaser Var", "Filter 2", false),
 };
 
 constexpr size_t kCount = sizeof (kRaw) / sizeof (kRaw[0]);
