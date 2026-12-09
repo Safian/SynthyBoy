@@ -740,9 +740,13 @@ const Rule kConv[] = {
     { "FX", "kParamIpTrim", "convolve.ir_gain", Conv::lin, 1, 0, X, -18, nullptr, "" },   // measured: the impulse is normalised to the peak 1, then this gain (default -18 dB, the knob reaches -34 .. +6)
     { "FX", "kParamLevelOut", "convolve.level", Conv::dbFromLin, 2, kLevelOutDb, X, 0.5, nullptr, "" },
 };
+// The EQ keeps its bands in the instance mapping of serum_fx.cpp; only the output level is a plain row: the gain is (2 v) ^ 2 as for every other FX (measured on a flat EQ, v 0.1 / 0.25 / 0.3923 / 0.5 / 0.75 / 1 = -27.96 / -12.04 / -4.22 / 0 / +7.04 / +12.04 dB, m-446).
+const Rule kEq[] = {
+    { "FX", "kParamLevelOut", "eq.level", Conv::dbFromLin, 2, kLevelOutDb, X, 0.5, nullptr, "" },
+};
 #define FXTAB(a) { a, sizeof (a) / sizeof (Rule) }
 struct Tab { const Rule* r; size_t n; };
-const Tab kFxTabs[] = { { nullptr, 0 }, FXTAB (kChorus), FXTAB (kComp), FXTAB (kDelay), FXTAB (kDist), { nullptr, 0 }, FXTAB (kFxFilter), FXTAB (kFlanger), FXTAB (kPhaser),
+const Tab kFxTabs[] = { { nullptr, 0 }, FXTAB (kChorus), FXTAB (kComp), FXTAB (kDelay), FXTAB (kDist), FXTAB (kEq), FXTAB (kFxFilter), FXTAB (kFlanger), FXTAB (kPhaser),
                         FXTAB (kReverb), FXTAB (kHyper), FXTAB (kUtils), FXTAB (kBode), FXTAB (kConv) };
 } // namespace
 

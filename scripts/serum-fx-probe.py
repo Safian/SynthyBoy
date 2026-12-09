@@ -1030,7 +1030,12 @@ def cmd_route_script(args):
             src = src if last is not None else 0.0
         else:
             src = 0.5 + 0.5 * math.sin(2.0 * math.pi * (args.rate * t + args.phase)) if args.shape == "sine" else 1.0 - abs(2.0 * ((args.rate * t + args.phase) % 1.0) - 1.0)
-        value = args.base + args.amount * src
+        if args.norm:
+            lo_, hi_, skew_ = (float (x) for x in args.norm.split (":"))
+            n = ((args.base - lo_) / (hi_ - lo_)) ** skew_ + args.amount * src
+            value = lo_ + (hi_ - lo_) * min (1.0, max (0.0, n)) ** (1.0 / skew_)
+        else:
+            value = args.base + args.amount * src
         lines.append((t, min(args.max, max(args.min, value))))
     with open(args.out, "w") as f:
         for t, v in lines:
@@ -1557,6 +1562,7 @@ def main():
     p_rt.add_argument("--rate", type=float, default=1.0, help="lfo: Hz")
     p_rt.add_argument("--phase", type=float, default=0.0, help="lfo: start phase in periods")
     p_rt.add_argument("--shape", choices=["sine", "tri"], default="sine")
+    p_rt.add_argument("--norm", default="", metavar="MIN:MAX:SKEW", help="exp_skew parameter: --base is the plain value, --amount a normalised amount (0.2588 for 25.88 percent); normalised = ((plain - MIN) / (MAX - MIN)) ^ SKEW")
     p_rt.add_argument("--out", type=Path, required=True)
     p_rt.set_defaults(func=cmd_route_script)
 

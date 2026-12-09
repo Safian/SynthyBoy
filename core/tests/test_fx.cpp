@@ -4378,3 +4378,91 @@ TEST (fx_imported_allpasses_is_a_delay_with_a_low_cut)
     const auto native = render (false, 141.061f, impulse);
     CHECK (std::fabs (native[373]) < 0.5f);
 }
+
+// Imported Ring Mod FX filter (fxfilter.classic_mix = 1): the carrier amplitude grows with the accumulated carrier phase, G y / sqrt (1 + y^2), y = 0.02663 exp (phase / 20), stands still while the
+// input is silent, and the drive scales it with 0.345 d - 0.00145 d^2 dB (d in percent). Reference values (m-445): the source carrier peaks after a note at the knob 0 (8.176 Hz), 0.100 at 0.506 s,
+// 0.385 at 1.056 s, 0.794 at 1.486 s, 1.004 at 1.974 s, 1.030 settled; the drive peaks of a settled carrier 1.082 / 1.534 / 4.80 times the unity peak at 2 / 11.4 / 50 percent.
+TEST (fx_imported_ring_mod_carrier_grows_with_its_phase_and_rests_on_silence)
+{
+    using namespace synthyboy::synth;
+    int model = -1, style = -1;
+    for (int m = 0; m < 80 && model < 0; ++m)
+        for (int s = 0; s < 12; ++s)
+            if (filters::extraFilterTypeOf (m, s) == static_cast<int> (filters::FilterType::RingMod))
+            {
+                model = m;
+                style = s;
+                break;
+            }
+    CHECK (model >= 0);
+    constexpr int sr = 48000;
+    constexpr int seconds = 6;
+    const auto render = [&] (float driveDb, const std::vector<float>& input)
+    {
+        ParamValues values = ParamValues::defaults();
+        const auto setKey = [&] (const char* name, float value)
+        {
+            const int idx = findParamIndex (hashKey (name));
+            CHECK (idx >= 0);
+            if (idx >= 0) values.plain[idx] = value;
+        };
+        setKey ("fxfilter.classic_mix", 1.0f);
+        setKey ("fxfilter.model", static_cast<float> (model));
+        setKey ("fxfilter.style", static_cast<float> (style));
+        setKey ("fxfilter.cutoff", 8.17579937f);
+        setKey ("fxfilter.drive", driveDb);
+        setKey ("fxfilter.mix", 100.0f);
+        auto module = makeFxModule (5);
+        module->prepare (static_cast<double> (sr));
+        FxFrame f;
+        f.sampleRate = static_cast<double> (sr);
+        std::vector<float> left (input), right (input);
+        for (int pos = 0; pos < static_cast<int> (input.size()); pos += kControlPeriod)
+        {
+            module->update (f, values.plain, nullptr);
+            module->process (left.data() + pos, right.data() + pos, kControlPeriod, 0, kControlPeriod);
+        }
+        return left;
+    };
+    // the carrier peak over [from, from + 0.125 s): the gain of the output against the input of a 261.6 Hz sine over 8 ms windows (the carrier period is 122 ms, so one half period lies inside)
+    const auto peak = [&] (const std::vector<float>& in, const std::vector<float>& out, double from)
+    {
+        double best = 0.0;
+        const int win = sr / 125;
+        for (int i = static_cast<int> (from * sr); i < static_cast<int> ((from + 0.125) * sr) && i + win < static_cast<int> (in.size()); i += win / 2)
+        {
+            double xy = 0.0, xx = 0.0;
+            for (int k = 0; k < win; ++k)
+            {
+                xy += static_cast<double> (in[i + k]) * out[i + k];
+                xx += static_cast<double> (in[i + k]) * in[i + k];
+            }
+            best = std::max (best, std::fabs (xy / xx));
+        }
+        return best;
+    };
+    std::vector<float> input (sr * seconds);
+    for (size_t i = 0; i < input.size(); ++i)
+        input[i] = 0.3f * std::sin (static_cast<float> (i) * 0.034239f);
+    const auto out = render (0.0f, input);
+    CHECK_NEAR (peak (input, out, 0.45), 0.100, 0.03);
+    CHECK_NEAR (peak (input, out, 1.0), 0.385, 0.05);
+    CHECK_NEAR (peak (input, out, 1.43), 0.794, 0.05);
+    CHECK_NEAR (peak (input, out, 1.92), 1.004, 0.04);
+    CHECK_NEAR (peak (input, out, 4.5), 1.030, 0.02);
+    // the drive: percent = 5 x dB
+    CHECK_NEAR (peak (input, render (0.4f, input), 4.5), 1.030 * 1.082, 0.03);
+    CHECK_NEAR (peak (input, render (2.28f, input), 4.5), 1.030 * 1.534, 0.04);
+    CHECK_NEAR (peak (input, render (10.0f, input), 4.5), 1.030 * 4.80, 0.15);
+    // silence stops the carrier: 0.6 s of tone, 1.5 s of rest, 0.6 s of tone continues the growth (the source after a gap of 0.55 .. 1.5 s is at the amplitude of its summed active time)
+    std::vector<float> gapped (sr * seconds, 0.0f);
+    for (size_t i = 0; i < gapped.size(); ++i)
+    {
+        const double t = static_cast<double> (i) / sr;
+        if (t < 0.6 || (t >= 2.1 && t < 2.7))
+            gapped[i] = 0.3f * std::sin (static_cast<float> (i) * 0.034239f);
+    }
+    const auto gappedOut = render (0.0f, gapped);
+    const auto continuous = render (0.0f, input);
+    CHECK_NEAR (peak (gapped, gappedOut, 2.1 + 0.4), peak (input, continuous, 0.6 + 0.4), 0.06);
+}
