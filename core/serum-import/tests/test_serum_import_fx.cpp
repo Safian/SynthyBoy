@@ -768,3 +768,17 @@ TEST (serum_fx_reverb_predelay_tempo_sync_picks_the_measured_note_value_at_120_b
     const auto off = run (wrapFxRack ({ fxModule ("FXReverb", 6.0, { { "kParamEnable", num (1.0) }, { "kParamPreDelay", num (0.045) }, { "kParamPreDelayBeatSync", num (0.0) } }) }));
     CHECK_NEAR (slotPlain (off, 0, "reverb.predelay"), 45.0, 0.05);
 }
+
+TEST (serum_fx_phaser_pole_count_and_depth2_ride_on_the_blend_and_depth2_keys)
+{
+    const auto r = run (wrapFxRack ({ fxModule ("FXPhaser", 8.0, { { "kParamEnable", num (1.0) }, { "kParamNumPoles", num (8.0) }, { "kParamDepth2", num (0.25) } }) }));
+    CHECK_EQ (r.status, ImportStatus::ok);
+    CHECK_NEAR (slotPlain (r, 0, "phaser.blend"), 7.0 * 100.0 / 17.0, 0.05);
+    CHECK_NEAR (slotPlain (r, 0, "phaser.depth2"), 12.0, 1e-3);
+    CHECK (! hasReportItem (r, ItemKind::dropped, "kParamNumPoles"));
+    CHECK (! hasReportItem (r, ItemKind::dropped, "kParamDepth2"));
+    // the source defaults: 4 poles, Depth 2 at 0.5
+    const auto d = run (wrapFxRack ({ fxModule ("FXPhaser", 8.0, { { "kParamEnable", num (1.0) } }) }));
+    CHECK_NEAR (slotPlain (d, 0, "phaser.blend"), 3.0 * 100.0 / 17.0, 0.05);
+    CHECK_NEAR (slotPlain (d, 0, "phaser.depth2"), 24.0, 1e-3);
+}

@@ -437,6 +437,17 @@ void Importer::fxEntry (int rack, int index, int node, const std::string& path)
             consume (wn);
         }
     }
+    if (type == kFxTypePhaser)
+    {
+        // the pole count (default 4) and Depth 2 (default 0.5, the spread of the stage cutoffs) of the source phaser; the imported chain takes them on the Blend and Depth 2 keys (fx_modules.cpp, PhaserModule)
+        const int pn = find ("kParamNumPoles"), dn = find ("kParamDepth2");
+        const double poles = std::clamp (std::round (pn >= 0 && isNumber (pn) ? num (pn) : 4.0), 1.0, 18.0);
+        const double spread = dn >= 0 && isNumber (dn) ? num (dn) : 0.5;
+        const double blend = put ("phaser.blend", (poles - 1.0) * 100.0 / 17.0, nullptr);
+        const double depth2 = put ("phaser.depth2", std::clamp (spread, -1.0, 1.0) * 48.0, nullptr);
+        if (pn >= 0 && isNumber (pn)) { entry (ItemKind::imported, Reason::exact, area, mp + "/plainParams/kParamNumPoles", valueText (pn), "phaser.blend", fmt (blend), ""); consume (pn); }
+        if (dn >= 0 && isNumber (dn)) { entry (ItemKind::imported, Reason::exact, area, mp + "/plainParams/kParamDepth2", valueText (dn), "phaser.depth2", fmt (depth2), ""); consume (dn); }
+    }
     // Measured Vintage, Hall, and Plate reverb mappings run before the generic parameter loop so kParamDelay never overwrites predelay.
     if (type == kFxTypeReverb && isMap (pp))
     {

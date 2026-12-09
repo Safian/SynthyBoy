@@ -1054,6 +1054,12 @@ public:
         p.phaseOffset = V (b, d, phase) / 360.0f;
         p.depth2 = depth2 >= 0 ? V (b, d, depth2) : 0.0f;
         p.classicResponse = b[classicResponse] >= 0.5f;
+        if (p.classicResponse)
+        {
+            // the imported phaser: the pole count rides on the Blend key (1 .. 18 over 0 .. 100 %), the Depth 2 knob of the source (0 .. 1) on the Depth 2 key (0 .. 48)
+            p.classicPoles = 1 + static_cast<int> (std::lround (p.blend * static_cast<float> (kPhaserMaxPoles - 1)));
+            p.classicSpread = p.depth2 / 48.0f;
+        }
         fx.fast = f.lowCost;
         fx.set (p);
     }

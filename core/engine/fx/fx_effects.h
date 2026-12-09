@@ -22,6 +22,7 @@
 #include "fx_oversampler.h"
 #include "fx_eq.h"
 #include "fx_makeup.h"
+#include "fx_phaser_spread.h"
 #include "fx_reverb.h"
 
 namespace synthyboy
@@ -997,11 +998,12 @@ class Phaser
 public:
     bool fast = false; // tier low: tanh, sin, exp, exp2 and pow by the cheaper forms of dsp/fastmath.h
     static constexpr int kStages = 12;
-    struct Params { float mix = 0.5f, feedback = 0.5f, rate = 0.12f, depthSemis = 24.0f, centerHz = 2000.0f, blend = 0.5f, phaseOffset = 120.0f / 360.0f, depth2 = 0.0f; bool classicResponse = false; };
+    struct Params { float mix = 0.5f, feedback = 0.5f, rate = 0.12f, depthSemis = 24.0f, centerHz = 2000.0f, blend = 0.5f, phaseOffset = 120.0f / 360.0f, depth2 = 0.0f; bool classicResponse = false; int classicPoles = 4; float classicSpread = 0.5f; };   // classic: the pole count (1 .. kPhaserMaxPoles) and the Depth 2 knob (0 .. 1) of the source phaser
     void prepare (double sr) { sampleRate = sr; refresh[0].valid = refresh[1].valid = false; centreValid = false; reset(); }
     void reset() noexcept
     {
         for (auto& c : z) for (auto& x : c) x = 0.0f;
+        for (auto& c : classicZ) for (auto& x : c) x = 0.0f;
         phase = 0.0f;
         classicPhase = 0.0;
         classicRefresh = true;
@@ -1037,10 +1039,14 @@ public:
         {
             for (auto& channel : z)
                 std::fill_n (channel, kStages, 0.0f);
+            for (auto& channel : classicZ)
+                std::fill_n (channel, 2 * kPhaserMaxPoles, 0.0f);
             fb[0] = fb[1] = bpA[0] = bpA[1] = bpB[0] = bpB[1] = 0.0f;
             refresh[0].valid = refresh[1].valid = false;
             classicRefresh = true;
         }
+        if (np.classicPoles != p.classicPoles || np.classicSpread != p.classicSpread)
+            classicRefresh = true;
         p = np;
         mixRamp.set (p.mix);
         fbkRamp.set (clamp01 (p.feedback));
@@ -1219,10 +1225,12 @@ private:
         return 2.0f * s * s;
     }
 
-    // The imported response uses the last of eight dispersive all-pass stages in a one-sample feedback loop.
+    // The imported response is the chain of 2 N dispersive all-pass sections (N = the pole count, default 4) in a one-sample feedback loop; section j sits at s0 (1 + Depth 2 K_j) (fx_phaser_spread.h).
     void processClassic (float* l, float* r, int n, int t0, int period) noexcept
     {
-        static constexpr float poles[] = { 1.0f, 1.00098f, 1.00098f, 1.33984f, 2.14374f, 2.37078f, 3.91550f, 3.91609f };
+        const int sections = 2 * std::clamp (p.classicPoles, 1, kPhaserMaxPoles);
+        const float* const spread = kPhaserSpread[sections / 2 - 1];
+        const float depth2 = clamp01 (p.classicSpread);
         const double inc = static_cast<double> (p.rate) / sampleRate;
         const float invP = 1.0f / static_cast<float> (std::max (period, 1));
         const bool slewMix = mixRamp.active (period), slewFeedback = fbkRamp.active (period), slewDepth = depthRamp.active (period);
@@ -1243,11 +1251,11 @@ private:
                     const float ph = static_cast<float> (classicPhase) + c * p.phaseOffset;
                     const float triangle = 1.0f - std::fabs (2.0f * (ph - ffloor (ph)) - 1.0f);
                     const float g = base * (1.0f + span * triangle);
-                    for (int j = 0; j < 8; ++j)
+                    for (int j = 0; j < sections; ++j)
                     {
-                        const float stage = g * poles[j];
+                        const float stage = g * kPhaserStageScale * std::max (1.0f + depth2 * spread[j], 0.01f);
                         classicCoeff[c][j] = stage / (1.0f + stage);
-                        z[c][j] = flushDenormal (z[c][j]);
+                        classicZ[c][j] = flushDenormal (classicZ[c][j]);
                     }
                 }
                 classicRefresh = false;
@@ -1260,11 +1268,11 @@ private:
             {
                 const float dry = output[c][i];
                 float ap = dry + fb[c];
-                for (int j = 0; j < 8; ++j)
+                for (int j = 0; j < sections; ++j)
                 {
-                    const float v = (ap - z[c][j]) * classicCoeff[c][j];
-                    const float low = v + z[c][j];
-                    z[c][j] = low + v;
+                    const float v = (ap - classicZ[c][j]) * classicCoeff[c][j];
+                    const float low = v + classicZ[c][j];
+                    classicZ[c][j] = low + v;
                     ap -= 2.0f * low;
                 }
                 fb[c] = flushDenormal (feedback * ap);
@@ -1277,7 +1285,8 @@ private:
     }
 
     double classicPhase = 0.0;
-    float classicCoeff[2][8] = {};
+    float classicCoeff[2][2 * kPhaserMaxPoles] = {};
+    float classicZ[2][2 * kPhaserMaxPoles] = {};
     bool classicRefresh = true;
     /** The coefficients of the last refresh of one channel and what they were made for. */
     struct Refresh { bool valid = false; float hz = 0.0f, depth2 = 0.0f, hc1 = 0.0f, hc2 = 0.0f, stage[kStages] = {}; };
