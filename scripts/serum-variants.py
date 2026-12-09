@@ -16,6 +16,7 @@ Usage: scripts/serum-variants.py CASE OUT_DIR [--cache DIR] [--tier high|low] [-
     table:N=REL                     play the table Tables/REL on oscillator N (relativePathToWT and numFrames)
     embed:N=WAV                     embed the samples of the WAV file (any path) as the table of oscillator N (embeddedWTData, no file lookup)
     unison:N                        kParamUnison = N on every oscillator that has a unison count
+    sfz:N=I,J,..                    keep only the regions I, J, .. (0 based, in file order) of the embedded SFZ of the multisample oscillator N
   --reference WAV scores every variant against that one reference capture instead (a native-only sweep).
   Every variant preset is rendered by the reference runner; the capture is cached by the SHA-256 of the variant preset in --cache, so
   a repeated call costs only the native side. Output per variant: level / spectrum / envelope / side-mid (native minus reference),
@@ -88,6 +89,14 @@ def apply_ops(data, ops):
             wt["embeddedWTData"] = [float(v) for v in samples]
             wt["numFrames"] = len(samples)
             wt["numChannels"] = 1
+        elif kind == "sfz":
+            osc, _, idx = arg.partition("=")
+            block = data[f"Oscillator{osc}"][f"MultiSampleOsc{osc}"]
+            lines = block["embedded_sfz"].split("\n")
+            keep = {int(v) for v in idx.split(",") if v}
+            regions = [i for i, ln in enumerate(lines) if ln.startswith("<region>")]
+            drop = {ln for k, ln in enumerate(regions) if k not in keep}
+            block["embedded_sfz"] = "\n".join(ln for i, ln in enumerate(lines) if i not in drop)
         elif kind == "unison":
             for i in range(5):
                 pp = data.get(f"Oscillator{i}", {}).get("plainParams")
@@ -152,7 +161,7 @@ def main() -> int:
     rdir = out / "run"
     subprocess.run(["python3", str(REPO / "scripts/serum-parity.py"), str(mpath), "--tier", a.tier, "--out", str(rdir), "--importer", str(a.importer),
                     "--native", str(a.native), "--preset-root", str(out), "--serum-root", root, "--reference-runner", runner],
-                   check=True, stdout=subprocess.DEVNULL)
+                   check=False, stdout=subprocess.DEVNULL)  # exit 1 only means a case failed the (empty) gate; the scores are read below
     for c in cases:
         link = rdir / c["id"] / "reference.wav"
         if "reference" in c and not link.exists():

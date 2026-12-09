@@ -2759,3 +2759,52 @@ TEST (imported_multisample_zone_uses_static_transpose_and_self_pd_displaces_the_
         diff += std::fabs (static_cast<double> (pd80[i]) - static_cast<double> (zoneHi[i]));
     CHECK (diff / 15200.0 > 0.003);
 }
+
+TEST (imported_multisample_zone_follows_the_master_transpose)
+{
+    MemoryContentStore store;
+    store.add ("o", "inst/lo.wav", sineWav (220.0, 0.5, 48000, 1.5));
+    store.add ("o", "inst/hi.wav", sineWav (330.0, 0.5, 48000, 1.5));
+    const std::string sfz =
+        "<region> sample=lo.wav lokey=0 hikey=75 pitch_keycenter=60 loop_mode=loop_continuous\n"
+        "<region> sample=hi.wav lokey=76 hikey=127 pitch_keycenter=84 loop_mode=loop_continuous\n";
+    store.add ("o", "inst/two.sfz", std::vector<uint8_t> (sfz.begin(), sfz.end()));
+    StateContent c;
+    ContentFileRef ref;
+    ref.pack = "o";
+    ref.file = "inst/two.sfz";
+    attachInstrument (c, 1, ref, 2);
+
+    // key 84 with the master transpose -12: the note sounds at key 72; the imported mode takes the zone of key 72 (the low one, 220 Hz at key 60 -> 440 Hz), the native mode keeps the zone of key 84
+    // (330 Hz at key 84 played at 72 -> 165 Hz); on the source h-brass at note 60 with the transpose -12 plays the zone of key 48 (m-514)
+    const auto frequency = [&] (float law)
+    {
+        auto e = createSynthEngine();
+        e->setParam (kParamMasterPolyphony, 8.0f);
+        e->prepare (kSr, 256, qualityForTier (Tier::high));
+        set (*e, "filter1.on", 0.0f);
+        set (*e, "master.velocity_track", 0.0f);
+        set (*e, "env1.attack", 0.0f);
+        set (*e, "osc1.level", 100.0f);
+        set (*e, "osc1.type", 4.0f);
+        set (*e, "osc1.unison.law", law);
+        set (*e, "master.transpose", -12.0f);
+        e->setContentStore (&store);
+        e->setContent (c);
+        std::vector<float> out (24000);
+        std::vector<float> right (24000);
+        for (int b = 0; b < 93; ++b)
+        {
+            Event ev[1];
+            const int ne = b == 0 ? 1 : 0;
+            if (ne) ev[0] = sbtest::noteOn (0, 84, 1.0f);
+            e->process (ev, ne, out.data() + b * 256, right.data() + b * 256, 256);
+        }
+        int crossings = 0;
+        for (size_t i = 8001; i < 24000; ++i)
+            if (out[i - 1] < 0.0f && out[i] >= 0.0f) ++crossings;
+        return crossings / (16000.0 / kSr);
+    };
+    CHECK_NEAR (frequency (1.0f), 440.0, 10.0);
+    CHECK_NEAR (frequency (0.0f), 165.0, 5.0);
+}

@@ -1937,7 +1937,7 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
             lp.noteSemis = noteSemis;
             lp.noteRaw = static_cast<float> (keyNum);
             lp.transposeTune = op.transpose + op.tune001;
-            lp.zoneTranspose = g.base[oi.transpose];
+            lp.zoneTranspose = g.base[oi.transpose] + (t.law == 1 && mi.transpose >= 0 ? g.base[mi.transpose] : 0.0f); // imported: the source shifts the key by the master transpose before the zone lookup
             lp.pitchTrack = op.track;
             lp.bendTrack = op.bendTrack;
             lp.velocity = vel;
