@@ -1302,9 +1302,10 @@ void Importer::modSlots()
         }
         if (choice <= 0)
         {
-            const size_t before = R.report.entries.size();
-            acctRest (S, ItemKind::dropped, Reason::modDestinationUnsupported, area, name, "", "", dest.ok ? "destination_is_not_modulatable" : dest.whyText);
-            if (R.report.entries.size() > before) R.report.entries.back().serumValue = desc;
+            // the entry carries the destination as its value and path, so that the census (--report-unmapped) lists the destination, not "map[6]"
+            const int left = unusedLeaves (S);
+            if (left > 0) entry (ItemKind::dropped, Reason::modDestinationUnsupported, area, name + "/destModule*", destType + "#" + std::to_string (destId) + " " + destParam, "", "", dest.ok ? "destination_is_not_modulatable" : dest.whyText, left);
+            consume (S);
             continue;
         }
         ++slotsUsed;

@@ -184,9 +184,12 @@ def render(result, joined):
         zero, imp = result["presets_zero_unmapped"], result["imported"]
         lines += [f"Imported: {imp} presets, import failed: {len(result['import_failures'])}. "
                   f"Presets with zero unmapped values: {zero} of {imp} ({100.0 * zero / max(1, imp):.1f} %).", ""]
-        flat = sorted(((v["presets"], f, val) for f, vals in fam.items() for val, v in vals.items() if v.get("mapped") is False), reverse=True)
+        # ranked by the presets the importer reported the pair for (a pair counted by the static rules is used by more presets than lose it: a value used by 428 presets
+        # can be dropped for one)
+        flat = sorted(((v.get("unmapped_presets", v["presets"]), v["presets"], f, val) for f, vals in fam.items() for val, v in vals.items() if v.get("mapped") is False), reverse=True)
         lines += ["### Top 30 unmapped features overall", "",
-                  table([f"| {i + 1} | `{f}` | `{val}` | {c} | {fam[f][val].get('detail', '')} |" for i, (c, f, val) in enumerate(flat[:30])], "| rank | family | value | presets | importer detail |"), ""]
+                  table([f"| {i + 1} | `{f}` | `{val}` | {c} | {u} | {fam[f][val].get('detail', '')} |" for i, (c, u, f, val) in enumerate(flat[:30])],
+                        "| rank | family | value | presets that lose it | presets that use it | importer detail |"), ""]
         dist = Counter(min(len(p["unmapped"]), 10) for p in result["per_preset"].values() if p.get("unmapped") is not None)
         lines += ["### Unmapped values per preset", "",
                   table([f"| {k if k < 10 else '10 or more'} | {dist[k]} |" for k in sorted(dist)], "| unmapped values | presets |"), ""]
@@ -194,9 +197,9 @@ def render(result, joined):
             lines += ["### Failed imports", ""] + [f"- `{k}`: {v}" for k, v in sorted(result["import_failures"].items())] + [""]
     lines += ["### Families", ""]
     for f in sorted(fam):
-        order = sorted(fam[f].items(), key=lambda kv: (kv[1].get("mapped") is not False, -kv[1]["presets"], kv[0]))
-        lines += [f"#### `{f}`", "", table([f"| `{val}` | {v['presets']} | " + ("-" if v.get("mapped") is None else "yes" if v["mapped"] else "no") + " |"
-                                            for val, v in order[:60]], "| value | presets | mapped |")]
+        order = sorted(fam[f].items(), key=lambda kv: (kv[1].get("mapped") is not False, -kv[1].get("unmapped_presets", 0), -kv[1]["presets"], kv[0]))
+        lines += [f"#### `{f}`", "", table([f"| `{val}` | {v['presets']} | " + ("-" if v.get("mapped") is None else "yes" if v["mapped"] else f"no ({v.get('unmapped_presets', 0)})") + " |"
+                                            for val, v in order[:60]], "| value | presets that use it | mapped (no: presets that lose it) |")]
         if len(order) > 60:
             lines.append(f"| ... {len(order) - 60} more values | | |")
         lines.append("")

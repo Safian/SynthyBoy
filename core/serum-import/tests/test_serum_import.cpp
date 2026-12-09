@@ -342,6 +342,9 @@ TEST (serum_tempo_synced_rise_steps_in_powers_of_two_seconds)
     {
         Preset p;
         p.set ("LFO1", map ({ { "plainParams", map (withText ({ { "kParamBeatSync", beatSync }, { "kParamRate", 2 }, { "kParamRise", dial } }, { { "kParamType", "Lorenz" } })) } }));
+        // an LFO that no modulation slot uses is inactive and takes no random LFO slot
+        p.set ("ModSlot0", map ({ { "source", nums ({ 7, 0 }) }, { "destModuleTypeString", text ("VoiceFilter") }, { "destModuleID", num (0) }, { "destModuleParamName", text ("kParamFreq") },
+                                  { "destModuleParamID", num (3) }, { "plainParams", plain ({ { "kParamAmount", 10 } }) } }));
         const SerumImportResult r = run (p.file());
         CHECK (r.status == ImportStatus::ok);
         return static_cast<double> (norm (r, "rlfo1.fade_in"));
@@ -365,6 +368,8 @@ TEST (serum_filter_envelope_lfo_macro_values)
                                                          { "kParamSmooth", 50 } }, { { "kParamMode", "Free" } })) } }));
     p.set ("LFO1", map ({ { "plainParams", map (withText ({ { "kParamBeatSync", 0 }, { "kParamRate", 2 }, { "kParamRise", 0.25 } }, { { "kParamType", "Lorenz" } })) } }));
     p.set ("LFO2", map ({ { "plainParams", plain ({ { "kParamRate", 2 } }) } })); // the source sync dial displays one bar at this position
+    p.set ("ModSlot0", map ({ { "source", nums ({ 7, 0 }) }, { "destModuleTypeString", text ("VoiceFilter") }, { "destModuleID", num (0) }, { "destModuleParamName", text ("kParamFreq") },
+                              { "destModuleParamID", num (3) }, { "plainParams", plain ({ { "kParamAmount", 10 } }) } })); // LFO 2 is a used source: it takes the first random LFO slot
     const SerumImportResult r = run (p.file());
     CHECK (r.status == ImportStatus::ok);
     CHECK_EQ (r.report.unaccounted, 0);

@@ -267,7 +267,10 @@ void Importer::oscillator (int i)
                     coarse = std::max (coarse, -1.0) - 1.0;
                 }
                 const double st = store (key ("pitch_coarse"), coarse, &cl);
-                entry (ItemKind::approximated, cl ? Reason::clamped : Reason::enumRemapped, area, on + "/plainParams/kParamPitchRatio", valueText (pr), key ("pitch_coarse"), fmt (st), "pitch_ratio_in_coarse_slot");
+                // the Ratio law is measured (m-510, m-511): a value in range is exact, only a clamped one is an approximation
+                const bool exactRatio = mode == 2 && ! cl;
+                entry (exactRatio ? ItemKind::imported : ItemKind::approximated, cl ? Reason::clamped : exactRatio ? Reason::exact : Reason::enumRemapped, area, on + "/plainParams/kParamPitchRatio", valueText (pr),
+                       key ("pitch_coarse"), fmt (st), "pitch_ratio_in_coarse_slot");
             }
             else
                 entry (ItemKind::dropped, Reason::noEngineEquivalent, area, on + "/plainParams/kParamPitchRatio", valueText (pr), "", "", "pitch_ratio_without_ratio_mode");
@@ -1509,11 +1512,16 @@ void Importer::lfo (int i)
     if (isText (field ("kParamType"))) type = str (field ("kParamType"));
     if (isText (field ("kParamMode"))) mode = str (field ("kParamMode"));
     const bool random = type == "RandomSH" || type == "Lorenz" || type == "Rossler";
+    // An LFO whose output is no source of a modulation slot that is not bypassed cannot be heard: its stored values are inactive and it takes no random LFO slot
+    // (the used sources of a preset are then the ones that get the four random LFO slots).
+    const bool unusedLfo = ! lfoSourceUsed[i];
+    if (unusedLfo) reportPaths[name] = SerumLossImpact::inactive;
     std::string prefix = "lfo" + std::to_string (n);
     int rj = 0;
     if (random)
     {
-        if (usedRandomLfos < 4) { rj = ++usedRandomLfos; randomLfoOf[i] = rj; prefix = "rlfo" + std::to_string (rj); }
+        if (unusedLfo) randomLfoOf[i] = -1;
+        else if (usedRandomLfos < 4) { rj = ++usedRandomLfos; randomLfoOf[i] = rj; prefix = "rlfo" + std::to_string (rj); }
         else
         {
             entry (ItemKind::dropped, Reason::limitExceeded, area, name + "/plainParams/kParamType", type, "", "", "more_than_four_random_lfos");
@@ -1537,8 +1545,11 @@ void Importer::lfo (int i)
             const int style = type == "RandomSH" ? 1 : type == "Lorenz" ? 3 : 4;
             setKey ("style", style);
             setKey ("source_lfo", i); // the sample and hold values of the source instrument depend on the position of the LFO (m-452)
-            entry (ItemKind::approximated, Reason::enumRemapped, area, base + "kParamType", type, prefix + ".style", type == "RandomSH" ? "Sample and hold" : type == "Lorenz" ? "Lorenz attractor" : "Rossler attractor",
-                   "random_lfo_slot_allocated");
+            // the Lorenz system (m-409, m-522) and the sample and hold step grid (m-455, m-456) are modelled; the Rossler system keeps its approximation
+            const bool modelled = type != "Rossler";
+            entry (modelled ? ItemKind::imported : ItemKind::approximated, modelled ? Reason::exact : Reason::enumRemapped, area, base + "kParamType", type, prefix + ".style",
+                   type == "RandomSH" ? "Sample and hold" : type == "Lorenz" ? "Lorenz attractor" : "Rossler attractor",
+                   modelled ? (type == "Lorenz" ? "lorenz_lfo_slot" : "sample_and_hold_lfo_slot") : "random_lfo_slot_allocated");
             consume (field ("kParamType"));
         }
         else if (field ("kParamType") >= 0)
@@ -1707,6 +1718,8 @@ void Importer::lfo (int i)
     }
     const int pd = get (L, "pathData");
     if (pd >= 0) acctRest (pd, ItemKind::dropped, Reason::noEngineEquivalent, area, name + "/pathData", "", "", "path_lfo_not_modelled");
+    const int pdn = get (L, "pathDisplayName");
+    if (pdn >= 0) acctRest (pdn, ItemKind::ignored, Reason::exact, area, name + "/pathDisplayName", "", "", "display_name");
     if (plainMap)
         forMap (pp, [&] (const std::string& nm, int v, int)
         {
