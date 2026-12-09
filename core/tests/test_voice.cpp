@@ -2356,8 +2356,8 @@ TEST (voice_t044_voice_footprint_and_lazy_allocations)
 {
     std::printf ("    sizeof(Voice)=%zu, sizeof(LibOsc)=%zu, sizeof(WtOsc)=%zu, sizeof(FilterUnit)=%zu\n",
                   sizeof (synth::Voice), sizeof (synth::LibOsc), sizeof (synth::WtOsc), sizeof (synth::FilterUnit));
-    // Arm64 size guard. The integrated imported voice layout is measured in m-263; the five biquad coefficients of the imported noise filter add 16 bytes (m-400).
-    CHECK (sizeof (synth::Voice) <= 30720u);
+    // Arm64 size guard. The integrated imported voice layout is measured in m-263; the five biquad coefficients of the imported noise filter add 16 bytes (m-400); the imported phaser keeps the Var of its all-pass branch filters (8 bytes, m-461).
+    CHECK (sizeof (synth::Voice) <= 30728u);
 
     synth::MorphScratch sharedMorph;
     synth::Voice v;

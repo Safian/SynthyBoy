@@ -2281,3 +2281,54 @@ TEST (imported_eq_types_follow_measured_band_gain_at_high_corners)
     CHECK_NEAR (gainDb (FilterType::BandEQ12, 10262.0f, 5755.8f), 16.53, 1.0);
     CHECK_NEAR (gainDb (FilterType::BandEQ12, 10262.0f, 9015.9f), 25.89, 2.0); // the peak of the band-pass is 1.6 dB low (open)
 }
+
+TEST (imported_phaser_var_sets_the_corner_of_the_all_pass_branch_for_the_l6_h6_hl6_types)
+{
+    // reference gains (dB) of Phase48N variants at the knob 0.5 (214.07 Hz), resonance 60 percent, Var 0 / 50 / 100 (Phase48H6N, Phase48L6N, Phase48HL6N tables)
+    auto gainDb = [] (FilterType type, float var, float hz, bool varOn)
+    {
+        Filter f;
+        f.prepare (48000.0);
+        f.setType (static_cast<int> (type));
+        FilterParams p;
+        p.jump = true;
+        p.cutoff = 214.07f;
+        p.resonance = 0.6f;
+        p.var = var;
+        p.classicImported = true;
+        p.phaserStages = 8;
+        p.phaserNegative = true;
+        p.phaserVar = varOn;
+        f.setParams (p);
+        f.reset();
+        double inSum = 0.0, outSum = 0.0;
+        for (int i = 0; i < 48000; ++i)
+        {
+            const float in = 0.01f * std::sin (6.28318530718f * hz * static_cast<float> (i) / 48000.0f);
+            const float y = f.process (in);
+            if (i >= 24000)
+            {
+                inSum += static_cast<double> (in) * static_cast<double> (in);
+                outSum += static_cast<double> (y) * static_cast<double> (y);
+            }
+        }
+        return 10.0 * std::log10 (std::max (outSum, 1.0e-18) / std::max (inSum, 1.0e-18));
+    };
+    // L6 at Var 0 and H6 at Var 100 remove the all-pass branch: the dry branch alone, 0.5 / 1.6 (-10.1 dB), at every frequency
+    CHECK_NEAR (gainDb (FilterType::PhsL, 0.0f, 523.3f, true), -10.1, 0.5);
+    CHECK_NEAR (gainDb (FilterType::PhsL, 0.0f, 2093.0f, true), -10.1, 0.5);
+    CHECK_NEAR (gainDb (FilterType::PhsH, 1.0f, 523.3f, true), -10.1, 0.5);
+    CHECK_NEAR (gainDb (FilterType::PhsH, 1.0f, 130.8f, true), -10.2, 0.5);
+    // the other end keeps the all-pass branch (L6 at Var 100 and H6 at Var 0: the notch of the Phase48N near 523 Hz)
+    CHECK (gainDb (FilterType::PhsL, 1.0f, 523.3f, true) < -25.0);
+    CHECK (gainDb (FilterType::PhsH, 0.0f, 523.3f, true) < -25.0);
+    // Var 50: L6 passes the branch above 420 Hz (-11.8 dB at 523 Hz, -12.8 at 2093 Hz); H6 only above 425 Hz is cut (-14.5 dB at 523 Hz, -7.2 at 2093 Hz)
+    CHECK_NEAR (gainDb (FilterType::PhsL, 0.5f, 523.3f, true), -11.8, 1.5);
+    CHECK_NEAR (gainDb (FilterType::PhsL, 0.5f, 2093.0f, true), -12.8, 1.5);
+    CHECK_NEAR (gainDb (FilterType::PhsH, 0.5f, 523.3f, true), -14.5, 1.5);
+    CHECK_NEAR (gainDb (FilterType::PhsH, 0.5f, 2093.0f, true), -7.2, 1.5);
+    // HL6 at Var 0 is the L6 at Var 50
+    CHECK_NEAR (gainDb (FilterType::PhsHL, 0.0f, 523.3f, true), -11.8, 1.5);
+    // the plain Phase types ignore Var
+    CHECK_NEAR (gainDb (FilterType::PhsL, 0.0f, 523.3f, false), gainDb (FilterType::PhsL, 1.0f, 523.3f, false), 0.01);
+}

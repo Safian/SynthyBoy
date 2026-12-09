@@ -117,6 +117,7 @@ inline void fillFilterSettings (FilterSettings& s, const FilterIdx& fi, GetL&& P
     s.style = static_cast<int> (P (fi.style) + 0.5f);
     s.phaserStages = fi.phaserStages >= 0 ? static_cast<int> (P (fi.phaserStages) + 0.5f) : 0;
     s.phaserNegative = fi.phaserNegative >= 0 && P (fi.phaserNegative) >= 0.5f;
+    s.phaserVar = fi.phaserVar >= 0 && P (fi.phaserVar) >= 0.5f;
     // The imported Key switch is on from 50 percent: the cutoff then follows the note one octave per octave from the origin key (32 for FlangeHL / Phaser, kClassicKeyTrackOriginKey otherwise).
     const bool importedKeyTrack = fi.sourceDrive >= 0 && P (fi.sourceDrive) >= 0.0f;
     const int extraType = filters::extraFilterTypeOf (s.model, s.style);

@@ -53,6 +53,7 @@ struct FilterSettings
     bool classicImported = false;
     int phaserStages = 0;                 // imported phaser: all-pass sections (2, 4, 6, 8), 0 = the native phaser
     bool phaserNegative = false;
+    bool phaserVar = false;               // imported L6 / H6 / HL6 phaser: Var sets the corner of the all-pass branch (the plain Phase types ignore Var)
     bool noSmoothing = false;             // quality.no_smoothing: the classic wavetable synth models' cutoff / resonance smoothing is skipped
     bool fast = false;                    // tier low: cheaper tanh in the classic models
     bool scalarOnly = false;              // measurements (setSavingsOff): the two sides of a classic wavetable synth model run one after the other also where a pair kernel exists
@@ -269,6 +270,7 @@ public:
         p.classicImported = s.classicImported;
         p.phaserStages = isImportedPhaser ? s.phaserStages : 0;
         p.phaserNegative = (isImportedPhaser || isImportedFlgHL) && s.phaserNegative;
+        p.phaserVar = isImportedPhaser && s.phaserVar;
         p.classicDriveGain = (isImportedEms || isImportedMgLadder || isImportedDirtyMg) ? s.inputDriveScale : 1.0f;
         p.coefHold = s.fast ? 4 : 1; // tier low: the coefficients follow the smoothed cutoff every fourth sample (the memo of the transcendental functions then hits)
         auto continuousRampFrom = [&] (float prevHz, float curHz) noexcept -> float
