@@ -47,6 +47,8 @@ struct TickGlobals
     const float* channelAftertouch = nullptr; // [16] 0 .. 1
     const float* lfoPhase = nullptr;      // [10] free running phases in cycles (global instance)
     float freeLfoAhead = 0.0f;            // seconds: set while a note on starts a voice of the imported mode, the free LFOs of that voice then run this far ahead of the global clock
+    int forcedStartDraw = -1;             // measurement only (SynthEngine::setForcedStartDrawsForTest): set while the note on of a forced serial starts its voice, the rank 0 start draw of every oscillator in Q0.16 turns
+    int startLfos = -1;                   // set while a note on starts a voice: the number of routed LFOs of the matrix (the context of the start draw rows, classicwt::voiceDraw)
     const float* rlfoValue = nullptr;     // [4] global random LFO values -1 .. 1
     int activeVoices = 0;
     bool noSmoothing = false;             // quality.no_smoothing (classic wavetable synth Disable Smoothing): the per period ramps are skipped, values jump at the start of the period

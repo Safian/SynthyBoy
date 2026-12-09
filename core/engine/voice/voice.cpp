@@ -1520,6 +1520,14 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
     const uint32_t nowTouched = g.referenceControl ? ~0u : touchedGroups();
     if (fresh)
     {
+        // the lane draws one start takes from the shared stream (the unison voices beyond the first of every enabled drawing oscillator): the context of the voice-level draw rows
+        int drawLanes = 0;
+        for (int o = 0; o < 3; ++o)
+        {
+            const OscIdx& oi = pi.osc[o];
+            if (P (oi.on) >= 0.5f && static_cast<int> (P (oi.type) + 0.5f) == kOscTypeWavetable && g.base[oi.uniLaw] >= 0.5f && clamp01 (P (oi.randomPhase) * 0.01f) > 0.0f)
+                drawLanes += std::clamp (static_cast<int> (P (oi.uniVoices) + 0.5f), 1, WtOsc::kMaxVoices) - 1;
+        }
         for (int o = 0; o < 4; ++o)
         {
             const OscIdx& oi = pi.osc[o];
@@ -1533,7 +1541,7 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
             if (type == kOscTypeWavetable && g.base[oi.uniLaw] >= 0.5f && randomPhase > 0.0f)
             {
                 const int voices = cappedUnisonVoices (static_cast<int> (P (oi.uniVoices) + 0.5f), g.maxUnison, true);
-                osc[o].startClassicPhase (startPhase, randomPhase, rng, noteSerial, o, voices, classicOpening, classicPrngProfile, classicHistory);
+                osc[o].startClassicPhase (startPhase, randomPhase, rng, noteSerial, o, voices, classicOpening, classicPrngProfile, classicHistory, g.forcedStartDraw, drawLanes, g.startLfos);
             }
             else
                 osc[o].start (startPhase, randomPhase, rng);

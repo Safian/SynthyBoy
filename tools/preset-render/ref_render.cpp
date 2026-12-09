@@ -89,6 +89,8 @@ int main (int argc, char** argv)
     double bpm = 120.0;
     bool playing = false;
     int fxBudgetOverride = -1;   // --fx-budget PCT: the FX budget of the tier replaced (0 = unlimited), a measurement option; the table of the tier is not changed
+    std::vector<uint32_t> forcedSerials;   // --force-start-draw SERIAL=VALUE[,..]: the rank 0 start draw (Q0.16 turns) of the notes with these serials, a measurement option (scripts/serum-draw-scan.py)
+    std::vector<uint16_t> forcedDraws;
     for (int i = 1; i < argc; ++i)
     {
         const std::string a = argv[i];
@@ -100,11 +102,19 @@ int main (int argc, char** argv)
         else if (a == "--bpm") bpm = std::atof (next().c_str());
         else if (a == "--playing") playing = true;
         else if (a == "--fx-budget") fxBudgetOverride = std::atoi (next().c_str());
+        else if (a == "--force-start-draw")
+            for (const auto& kv : split (next(), ','))
+            {
+                const auto p = split (kv, '=');
+                if (p.size() != 2) { std::fprintf (stderr, "bad --force-start-draw %s\n", kv.c_str()); return 2; }
+                forcedSerials.push_back (static_cast<uint32_t> (std::atoi (p[0].c_str())));
+                forcedDraws.push_back (static_cast<uint16_t> (std::atoi (p[1].c_str())));
+            }
         else manifest.clear();
     }
     if (manifest.empty() || sr < 8000 || sr > 192000 || ! std::isfinite (bpm) || bpm <= 0.0 || (tierName != "low" && tierName != "medium" && tierName != "high"))
     {
-        std::fprintf (stderr, "usage: synthyboy_ref_render --manifest FILE [--user-dir DIR] [--tier low|medium|high] [--sr 48000] [--bpm 120] [--playing] [--fx-budget PCT]\n");
+        std::fprintf (stderr, "usage: synthyboy_ref_render --manifest FILE [--user-dir DIR] [--tier low|medium|high] [--sr 48000] [--bpm 120] [--playing] [--fx-budget PCT] [--force-start-draw SERIAL=VALUE[,..]]\n");
         return 2;
     }
     const Tier tier = tierName == "low" ? Tier::low : tierName == "medium" ? Tier::medium : Tier::high;
@@ -174,6 +184,7 @@ int main (int argc, char** argv)
         engine->setContentStore (store.get());
         for (size_t i = 0; i < paramCount(); ++i) engine->setParam (paramTable()[i].id, values.plain[i]);
         engine->setContent (content);
+        engine->setForcedStartDrawsForTest (forcedSerials.data(), forcedDraws.data(), static_cast<int> (forcedSerials.size()));
         engine->reset();   // the loaded values are the targets: the smoothers start there (the render of the first note must not hear a parameter ramp from the defaults)
 
         char* end = nullptr;

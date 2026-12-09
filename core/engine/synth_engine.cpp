@@ -1836,8 +1836,14 @@ void SynthEngine::startNote (const Pressed& n, bool fromRecall, const Voice* rel
         chosen->inheritEnvelopes (*heldVoice);
     updateLowestNote();
     globals.freeLfoAhead = classicMode ? static_cast<float> (blockFramesLeft / sampleRate) : 0.0f; // the free LFOs of the imported mode read the clock of the end of the block of the note on (m-453)
+    globals.startLfos = classicMode ? routedLfoCount() : -1;
+    for (int i = 0; i < forcedDrawCount; ++i)
+        if (forcedDrawSerial[i] == ns.serial)
+            globals.forcedStartDraw = forcedDrawValue[i];
     chosen->tick (globals, static_cast<int> (std::find_if (voices.begin(), voices.end(), [&] (const auto& p) { return p.get() == chosen; }) - voices.begin()));
     globals.freeLfoAhead = 0.0f;
+    globals.forcedStartDraw = -1;
+    globals.startLfos = -1;
     applyPhaseOptions (*chosen, havePrev ? prevPhase : nullptr, prevHeld);
     if (stolen && classicMode)
         for (int o = 0; o < 4; ++o)

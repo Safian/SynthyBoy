@@ -2027,26 +2027,26 @@ TEST (imported_start_history_selects_the_measured_row)
     CHECK_EQ (classicwt::historyAppend (2000000u, classicwt::kStartTail), 0u);
     // the lead (Osc0 U3, Osc1 U7) at serial 2 after one start over a tail (history 28) or over a held key (history 33): the same row within the extraction error;
     // the free hyper profile family covers the detached, tail and held profiles, the random S&H family the pad
-    const uint16_t* lead28 = classicwt::historyDraws (PrngProfile::hyperFreePolyOverlap, 0, 3, 2, 28);
-    const uint16_t* lead33 = classicwt::historyDraws (PrngProfile::hyperFree, 0, 3, 2, 33);
+    const uint16_t* lead28 = classicwt::historyDraws (PrngProfile::hyperFreePolyOverlap, 8, 255, 0, 3, 2, 28);
+    const uint16_t* lead33 = classicwt::historyDraws (PrngProfile::hyperFree, 8, 255, 0, 3, 2, 33);
     CHECK (lead28 != nullptr && lead33 != nullptr);
     for (int rank = 0; rank < 3; ++rank)
         CHECK (std::abs (static_cast<int> (lead28[rank]) - static_cast<int> (lead33[rank])) < 1000);
     CHECK_EQ (lead33[0], uint16_t { 23407 });
-    CHECK_EQ (classicwt::historyDraws (PrngProfile::hyperFree, 1, 7, 3, 100)[6], uint16_t { 59511 });
-    CHECK_EQ (classicwt::historyDraws (PrngProfile::hyperFreePolyHeld, 1, 1, 4, 302)[0], uint16_t { 550 });
-    CHECK_EQ (classicwt::historyDraws (PrngProfile::hyperRandomShPolyOverlap, 0, 3, 2, 28)[0], uint16_t { 41262 });
-    CHECK_EQ (classicwt::historyDraws (static_cast<PrngProfile> (static_cast<int> (PrngProfile::monoLfo0) + 3), 0, 2, 2, 9)[1], uint16_t { 58727 });
+    CHECK_EQ (classicwt::historyDraws (PrngProfile::hyperFree, 8, 255, 1, 7, 3, 100)[6], uint16_t { 59511 });
+    CHECK_EQ (classicwt::historyDraws (PrngProfile::hyperFreePolyHeld, 1, 255, 1, 1, 4, 302)[0], uint16_t { 550 });
+    CHECK_EQ (classicwt::historyDraws (PrngProfile::hyperRandomShPolyOverlap, 2, 255, 0, 3, 2, 28)[0], uint16_t { 41262 });
+    CHECK_EQ (classicwt::historyDraws (static_cast<PrngProfile> (static_cast<int> (PrngProfile::monoLfo0) + 3), 0, 255, 0, 2, 2, 9)[1], uint16_t { 58727 });
     // no row for another history, another layout or a profile without a family
-    CHECK (classicwt::historyDraws (PrngProfile::hyperFree, 0, 3, 2, 29) == nullptr);
-    CHECK (classicwt::historyDraws (PrngProfile::hyperFree, 0, 5, 2, 28) == nullptr);
-    CHECK (classicwt::historyDraws (PrngProfile::standard, 0, 3, 2, 28) == nullptr);
-    CHECK (classicwt::historyDraws (PrngProfile::hyperFree, 0, 3, 2, 0) == nullptr);
+    CHECK (classicwt::historyDraws (PrngProfile::hyperFree, 8, 255, 0, 3, 2, 29) == nullptr);
+    CHECK (classicwt::historyDraws (PrngProfile::hyperFree, 8, 255, 0, 5, 2, 28) == nullptr);
+    CHECK (classicwt::historyDraws (PrngProfile::standard, 8, 255, 0, 3, 2, 28) == nullptr);
+    CHECK (classicwt::historyDraws (PrngProfile::hyperFree, 8, 255, 0, 3, 2, 0) == nullptr);
     // the oscillator takes the row: Count 3, rank 0 assigns voice 2 (R1), rank 1 voice 0 (C), rank 2 voice 1 (L1)
     WtOsc osc;
     Rng rng;
     uint32_t ph[WtOsc::kMaxVoices] = {};
-    osc.startClassicPhase (0.0f, 1.0f, rng, 2, 0, 3, classicwt::Opening::unknown, PrngProfile::hyperFree, 33);
+    osc.startClassicPhase (0.0f, 1.0f, rng, 2, 0, 3, classicwt::Opening::unknown, PrngProfile::hyperFree, 33, -1, 8, 255);
     osc.getPhases (ph);
     CHECK_NEAR (static_cast<double> (ph[2]) / 4294967296.0, 23407.0 / 65536.0, 1.0e-5);
     CHECK_NEAR (static_cast<double> (ph[0]) / 4294967296.0, 13364.0 / 65536.0, 1.0e-5);
@@ -2162,4 +2162,45 @@ TEST (imported_hyper_u2_and_poly_held_prng_turns)
     osc.getPhases (ph);
     CHECK_NEAR (static_cast<double> (ph[1]) / 4294967296.0, 25867.0 / 65536.0, 1.0e-5);
     CHECK_NEAR (static_cast<double> (ph[0]) / 4294967296.0, 27824.0 / 65536.0, 1.0e-5);
+}
+
+// The measurement override of the start draw (SynthEngine::setForcedStartDrawsForTest) replaces the rank 0 draw only; unset (-1) changes nothing.
+TEST (forced_start_draw_replaces_the_rank_zero_draw_only)
+{
+    WtOsc plain, forced, off;
+    Rng r1, r2, r3;
+    uint32_t a[WtOsc::kMaxVoices] = {}, b[WtOsc::kMaxVoices] = {}, c[WtOsc::kMaxVoices] = {};
+    plain.startClassicPhase (0.0f, 1.0f, r1, 5, 0, 1);
+    forced.startClassicPhase (0.0f, 1.0f, r2, 5, 0, 1, classicwt::Opening::unknown, classicwt::PrngProfile::standard, 0, 12345);
+    off.startClassicPhase (0.0f, 1.0f, r3, 5, 0, 1, classicwt::Opening::unknown, classicwt::PrngProfile::standard, 0, -1);
+    plain.getPhases (a);
+    forced.getPhases (b);
+    off.getPhases (c);
+    CHECK_NEAR (static_cast<double> (b[0]) / 4294967296.0, 12345.0 / 65536.0, 1.0e-5);
+    CHECK_EQ (a[0], c[0]);
+    CHECK (a[0] != b[0]);
+}
+
+// The voice-level draw rows of the free hyper profile on a context without unison lanes (the h-lead takes): the start phase of every oscillator is the row, whatever its unison,
+// and a context with lanes or another history reads none.
+TEST (imported_voice_level_draw_rows_set_rank_zero_of_every_oscillator)
+{
+    using classicwt::PrngProfile;
+    CHECK_EQ (classicwt::voiceDraw (PrngProfile::hyperFree, 0, 0, 2, 9), 27546);
+    CHECK_EQ (classicwt::voiceDraw (PrngProfile::hyperFree, 0, 0, 6, 81), 51827);
+    CHECK_EQ (classicwt::voiceDraw (PrngProfile::hyperFree, 0, 0, 5, 81), 56290);
+    CHECK_EQ (classicwt::voiceDraw (PrngProfile::hyperFreePolyOverlap, 0, 0, 1, 9), 51140);
+    CHECK_EQ (classicwt::voiceDraw (PrngProfile::hyperFree, 2, 0, 2, 9), -1);
+    CHECK_EQ (classicwt::voiceDraw (PrngProfile::hyperFree, 0, 1, 2, 9), -1);
+    CHECK_EQ (classicwt::voiceDraw (PrngProfile::hyperFree, 0, 0, 2, 33), -1);
+    CHECK_EQ (classicwt::voiceDraw (PrngProfile::standard, 0, 0, 2, 9), -1);
+    for (int osc = 0; osc < 3; ++osc)
+    {
+        WtOsc o;
+        Rng rng;
+        uint32_t ph[WtOsc::kMaxVoices] = {};
+        o.startClassicPhase (0.0f, 1.0f, rng, 2, osc, 1, classicwt::Opening::unknown, PrngProfile::hyperFree, 9, -1, 0, 0);
+        o.getPhases (ph);
+        CHECK_NEAR (static_cast<double> (ph[0]) / 4294967296.0, 27546.0 / 65536.0, 1.0e-5);
+    }
 }

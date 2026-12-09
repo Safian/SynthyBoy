@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """RandomPhase start draws of every unison lane of one oscillator on the reference runner, per note of a phrase.
 
-Usage: scripts/serum-lane-draws.py OUT_DIR --base PRESET --osc N --unison U [--raw] [--cents C] [--separate-lanes] [--mono 0|1] [--routed-lfos N] [--also-on I,J --also-unison U] [--notes NOTES] [--length S] [--poly N] [--detune D] [--lead-in NOTES] [--tag T] [--json FILE]
+Usage: scripts/serum-lane-draws.py OUT_DIR --base PRESET --osc N --unison U [--raw] [--cents C] [--separate-lanes] [--mono 0|1] [--routed-lfos N] [--also-on I,J --also-unison U] [--notes NOTES] [--length S] [--poly N] [--detune D] [--lead-in NOTES] [--tag T] [--release S] [--env-release N=S,..] [--json FILE]
   The measured oscillator is a sine table with unison stereo 100 and the detune --detune (default 0.5, about 100 cents at the outer lane, so that the lanes sit at
   distinct frequencies); every other oscillator, modulation, filter and FX is off. One capture with RandomPhase 100 and one with 0 per setup. In every note the
   complex amplitude of every lane (frequencies f0 * 2^(m * step / 1200), m = -(U // 2) .. U // 2) is fitted by least squares in both channels over the window
@@ -37,7 +37,9 @@ SOLO = [False]
 MINAMP = [0.1]
 MONO = [None]
 LFOS = [0]
-ALSO = [[], 1]
+ALSO = [{}, 1]   # oscillator index -> unison count (the --also-unison default)
+RELEASE = [0.02]
+ENV_RELEASE = [{}]
 
 
 def build(base, sine, osc, unison, rp, detune, poly):
@@ -76,7 +78,9 @@ def build(base, sine, osc, unison, rp, detune, poly):
     for n in range(LFOS[0]):  # one routed LFO per slot (a negligible pan amount): each moves the shared draw cursor of a monophonic note (m-408)
         d[f"ModSlot{n}"] = {"source": [6 + n, 0], "plainParams": {"kParamAmount": 1.0, "kParamBipolar": 1.0}, "destModuleID": 0, "destModuleParamID": 2,
                             "destModuleParamName": "kParamPan", "destModuleTypeString": "Oscillator"}
-    ensure_plain(d["Env0"]).update({"kParamAttack": 0.001, "kParamDecay": 0.5, "kParamSustain": 1.0, "kParamRelease": 0.02})
+    ensure_plain(d["Env0"]).update({"kParamAttack": 0.001, "kParamDecay": 0.5, "kParamSustain": 1.0, "kParamRelease": RELEASE[0]})
+    for n, s in ENV_RELEASE[0].items():
+        ensure_plain(d[f"Env{n}"])["kParamRelease"] = s
     o = ensure_plain(d[f"Oscillator{osc}"])
     o["kParamType"] = "kOsc_WT"  # the measured oscillator is a wavetable one whatever the base preset has there
     o.update({"kParamEnable": 1.0, "kParamVolume": 0.4, "kParamUnison": float(unison), "kParamDetune": float(detune), "kParamUnisonStereo": 100.0,
@@ -86,8 +90,8 @@ def build(base, sine, osc, unison, rp, detune, poly):
     if LANES[0]:  # every lane its own known frequency (linear spacing, no stack)
         o.update({"kParamDetuneMode": "kDetuneLinear", "kParamUnisonRange": 2.0, "kParamUnisonStack": "kNoUnisonStack"})
     d[f"Oscillator{osc}"][f"WTOsc{osc}"] = copy.deepcopy(sine)
-    for j in ALSO[0]:
-        ensure_plain(d[f"Oscillator{j}"]).update({"kParamEnable": 1.0, "kParamVolume": 0.0, "kParamUnison": float(ALSO[1])})
+    for j, uni in ALSO[0].items():
+        ensure_plain(d[f"Oscillator{j}"]).update({"kParamEnable": 1.0, "kParamVolume": 0.0, "kParamUnison": float(uni)})
         ensure_plain(d[f"Oscillator{j}"][f"WTOsc{j}"]).update({"kParamRandomPhase": float(rp)})
     w = ensure_plain(d[f"Oscillator{osc}"][f"WTOsc{osc}"])
     w.update({"kParamRandomPhase": float(rp), "kParamWarpMenu": "kNone", "kParamWarp": 0.0, "kParamTablePos": 0.0, "kParamInitialPhase": 0.0})
@@ -129,8 +133,10 @@ def main() -> int:
     ap.add_argument("--solo", action="store_true", help="with --raw: switch every other oscillator off (the lanes of the measured one are not contaminated)")
     ap.add_argument("--mono", type=int, choices=(0, 1), default=None, help="non-raw mode: 1 = monophonic legato voice (notes that overlap a held key continue the phase, notes after a gap draw), 0 = polyphonic")
     ap.add_argument("--routed-lfos", type=int, default=0, help="non-raw mode: LFO0 .. LFO<N-1> each routed to the oscillator pan at 1 percent (the LFO count of the monophonic draw row)")
-    ap.add_argument("--also-on", default="", help="non-raw mode: comma separated oscillator indices kept enabled with volume 0 (they draw their start phases, the measured one is read in their company)")
+    ap.add_argument("--also-on", default="", help="non-raw mode: comma separated oscillator indices kept enabled with volume 0 (I or I:UNISON) (they draw their start phases, the measured one is read in their company)")
     ap.add_argument("--also-unison", type=int, default=1, help="unison count of the --also-on oscillators")
+    ap.add_argument("--release", type=float, default=0.02, help="non-raw mode: release time of the amplitude envelope in seconds")
+    ap.add_argument("--env-release", default="", help="non-raw mode: release times of further envelopes, N=S,.. (Env N, 0 based, seconds; Env 0 is the amplitude envelope)")
     ap.add_argument("--raw", action="store_true", help="keep the base preset as it is (table, other sources, FX): only RandomPhase, detune and unison stereo of the oscillator change")
     ap.add_argument("--json")
     a = ap.parse_args()
@@ -141,7 +147,9 @@ def main() -> int:
     MINAMP[0] = a.min_amp
     MONO[0] = a.mono
     LFOS[0] = a.routed_lfos
-    ALSO[0] = [int(x) for x in a.also_on.split(",") if x != ""]
+    RELEASE[0] = a.release
+    ENV_RELEASE[0] = {int(k): float(v) for k, v in (x.split("=") for x in a.env_release.split(",") if x)}
+    ALSO[0] = {int(x.split(":")[0]): int(x.split(":")[1]) if ":" in x else a.also_unison for x in a.also_on.split(",") if x != ""}
     ALSO[1] = a.also_unison
     out = a.out_dir
     (out / "presets").mkdir(parents=True, exist_ok=True)

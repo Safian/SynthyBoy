@@ -113,6 +113,9 @@ public:
     /** Runs the free-run LFO clocks ahead by `frames` samples without rendering: the phase of a free-run LFO at the first rendered sample of a host that has rendered before. */
     virtual void advanceFreeRunLfos (int frames) noexcept { (void) frames; }
 
+    /** Measurement only: forces the rank 0 start draw (Q0.16 turns) of the oscillators of the notes with the given serials (`count` pairs, at most 8; 0 clears). An engine without start draws ignores it. */
+    virtual void setForcedStartDrawsForTest (const uint32_t* serials, const uint16_t* draws, int count) noexcept { (void) serials; (void) draws; (void) count; }
+
     /** The `content` section of the state (custom LFO shapes, velocity / note curves, the tuning file; content_state.h). NOT real-time:
         call it from the message thread (it may allocate), it is handed to the audio thread at the start of its next block without a lock.
         It is kept across prepare() and reset(); an engine ignores the parts it does not read. */

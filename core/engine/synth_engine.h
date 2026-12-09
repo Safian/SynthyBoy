@@ -112,6 +112,15 @@ public:
     void process (const Event* events, int numEvents, float* left, float* right, int numFrames) noexcept override;
     void setTransport (const TransportInfo& t) noexcept override;
     void advanceFreeRunLfos (int frames) noexcept override;
+    void setForcedStartDrawsForTest (const uint32_t* serials, const uint16_t* draws, int count) noexcept override
+    {
+        forcedDrawCount = std::clamp (count, 0, 8);
+        for (int i = 0; i < forcedDrawCount; ++i)
+        {
+            forcedDrawSerial[i] = serials[i];
+            forcedDrawValue[i] = draws[i];
+        }
+    }
     void setReadoutTargets (const int* idx, int count) noexcept override;
     void readyContent() noexcept override;
     void readyContentFor (const float* plain, size_t count) noexcept override;
@@ -513,6 +522,9 @@ private:
     classicwt::OpeningState classicOpening;
     uint32_t classicHistory = classicwt::kHistoryStart; // the kinds of all starts since the last reset (classicwt::historyAppend)
     uint8_t classicPrngProfile = 0;
+    uint32_t forcedDrawSerial[8] = {};   // setForcedStartDrawsForTest
+    uint16_t forcedDrawValue[8] = {};
+    int forcedDrawCount = 0;
     bool classicNoiseGenContext = false; // an imported generated noise source is present (it draws from the shared stream at every note start)
     int routedLfoCount() const noexcept; // the LFOs of the modulation matrix that move the source preset's shared start cursor (see the definition)
     classicwt::PrngProfile noiseGenProfileOf (const Voice* starting) const noexcept; // the noise generator draw row of a polyphonic note by the keys held (the voices that are active and not released, besides `starting`)

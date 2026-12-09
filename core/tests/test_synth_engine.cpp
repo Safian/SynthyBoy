@@ -176,6 +176,26 @@ TEST (imported_voice_lives_until_the_releases_of_envelopes_2_and_3_are_done)
     CHECK_EQ (activeAfter (true, 2, 0.9), 0);
 }
 
+// The start-over-a-tail test of the imported draws (Voice::ampEnvelopeSounding) is the amplitude envelope: the voice sounds until its release time has run and not a block longer
+// (the reference switches its start row at gap 0.04 s / 0.06 s of a 0.05 s release and at 0.45 s / 0.55 s of a 0.5 s release).
+TEST (imported_voice_sounds_exactly_until_the_amplitude_release_time_has_run)
+{
+    const auto activeAfterRelease = [] (float releaseMs, double gap)
+    {
+        auto e = make();
+        set (*e, "matrix.classic_transfer", 1.0f);
+        set (*e, "env1.release", releaseMs);
+        set (*e, "env2.release", 1.0f);
+        set (*e, "env3.release", 1.0f);
+        renderNote (*e, 69, 1.0f, 0.3, 0.3 + gap);
+        return e->activeVoices();
+    };
+    CHECK_EQ (activeAfterRelease (50.0f, 0.04), 1);
+    CHECK_EQ (activeAfterRelease (50.0f, 0.06), 0);
+    CHECK_EQ (activeAfterRelease (500.0f, 0.45), 1);
+    CHECK_EQ (activeAfterRelease (500.0f, 0.55), 0);
+}
+
 // The Fine knob of an imported oscillator is a +-100 cent knob and the sum with its modulation stops at the knob end: 50 and 100 percent of a constant unipolar source both give +100 cents.
 TEST (imported_oscillator_tune_modulation_stops_at_the_knob_end)
 {

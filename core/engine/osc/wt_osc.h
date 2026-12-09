@@ -415,7 +415,8 @@ public:
 
     void startClassicPhase (float startPhase, float randomPhase, Rng& voiceRng, uint32_t noteSerial,
                             int oscillator, int unison, classicwt::Opening openingSequence = classicwt::Opening::unknown,
-                            classicwt::PrngProfile prngProfile = classicwt::PrngProfile::standard, uint32_t history = 0) noexcept
+                            classicwt::PrngProfile prngProfile = classicwt::PrngProfile::standard, uint32_t history = 0,
+                            int forcedDraw = -1, int drawLanes = -1, int drawLfos = -1) noexcept
     {
         const int count = std::clamp (unison, 1, kMaxVoices);
         const int odd = count & 1;
@@ -439,14 +440,17 @@ public:
         uint16_t standardRow[2] = {};
         const bool standardTable = classicwt::monoDraws (prngProfile, oscillator, count, standardRow)
                                    || classicwt::standardDraws (prngProfile, oscillator, noteSerial, count, standardRow);
-        const auto* historyRow = classicwt::historyDraws (prngProfile, oscillator, count, noteSerial, history);
+        const auto* historyRow = classicwt::historyDraws (prngProfile, drawLanes, drawLfos, oscillator, count, noteSerial, history);
+        const int voiceRow = classicwt::voiceDraw (prngProfile, drawLanes, drawLfos, noteSerial, history);
         const auto* hyperCaptured = classicwt::hyperOpeningDraws (prngProfile, oscillator, noteSerial, count);
         const bool stdFamily = classicwt::isStandardFamily (prngProfile);
         const bool cold = stdFamily && noteSerial == 0 && hasOpening;
         const auto* captured = (stdFamily && hasOpening) ? classicwt::openingDraws (openingSequence, oscillator, noteSerial) : nullptr;
         for (int rank = 0; rank < count; ++rank)
         {
-            const float draw = historyRow != nullptr ? historyRow[rank] * (1.0f / 65536.0f)
+            const float draw = (rank == 0 && forcedDraw >= 0) ? static_cast<float> (forcedDraw) * (1.0f / 65536.0f)
+                : (rank == 0 && voiceRow >= 0) ? static_cast<float> (voiceRow) * (1.0f / 65536.0f)
+                : historyRow != nullptr ? historyRow[rank] * (1.0f / 65536.0f)
                 : standardTable ? static_cast<float> (standardRow[rank]) * (1.0f / 65536.0f)
                 : hyperCaptured != nullptr ? hyperCaptured[rank] * (1.0f / 65536.0f)
                 : cold ? opening[oscillator][rank]
