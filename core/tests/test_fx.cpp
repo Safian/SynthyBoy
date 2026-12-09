@@ -4945,3 +4945,56 @@ TEST (fx_imported_ring_mod_carrier_grows_with_its_phase_and_rests_on_silence)
     const auto continuous = render (0.0f, input);
     CHECK_NEAR (peak (gapped, gappedOut, 2.1 + 0.4), peak (input, continuous, 0.6 + 0.4), 0.06);
 }
+
+// The imported Ring Mod carrier is one sine at the Freq knob for both channels: Pan does not move it (the source carrier of the Whistleblower FX filter, Pan +1.8 percent, runs at 8.1717 Hz over 56
+// crossings against the knob 8.1758 Hz of the Pan 0 probe; the Pan law of the other filter models would have put it at 8.074 Hz, 1.2 percent slow, and the stage at 2.09 / 1.72 dB instead of 0.76 / 0.20, m-497).
+TEST (fx_imported_ring_mod_carrier_ignores_pan)
+{
+    using namespace synthyboy::synth;
+    int model = -1, style = -1;
+    for (int m = 0; m < 80 && model < 0; ++m)
+        for (int s = 0; s < 12; ++s)
+            if (filters::extraFilterTypeOf (m, s) == static_cast<int> (filters::FilterType::RingMod))
+            {
+                model = m;
+                style = s;
+                break;
+            }
+    CHECK (model >= 0);
+    constexpr int sr = 48000;
+    const auto render = [&] (float pan, bool classic)
+    {
+        ParamValues values = ParamValues::defaults();
+        const auto setKey = [&] (const char* name, float value)
+        {
+            const int idx = findParamIndex (hashKey (name));
+            CHECK (idx >= 0);
+            if (idx >= 0) values.plain[idx] = value;
+        };
+        setKey ("fxfilter.classic_mix", classic ? 1.0f : 0.0f);
+        setKey ("fxfilter.model", static_cast<float> (model));
+        setKey ("fxfilter.style", static_cast<float> (style));
+        setKey ("fxfilter.cutoff", 8.17579937f);
+        setKey ("fxfilter.pan", pan);
+        setKey ("fxfilter.mix", 100.0f);
+        auto module = makeFxModule (5);
+        module->prepare (static_cast<double> (sr));
+        FxFrame f;
+        f.sampleRate = static_cast<double> (sr);
+        std::vector<float> left (sr * 3), right (sr * 3);
+        for (size_t i = 0; i < left.size(); ++i)
+            left[i] = right[i] = 0.3f * std::sin (static_cast<float> (i) * 0.034239f);
+        for (size_t pos = 0; pos < left.size(); pos += kControlPeriod)
+        {
+            module->update (f, values.plain, nullptr);
+            module->process (left.data() + pos, right.data() + pos, kControlPeriod, 0, kControlPeriod);
+        }
+        return left;
+    };
+    const auto centre = render (0.0f, true);
+    const auto panned = render (1.8f, true);
+    double worst = 0.0;
+    for (size_t i = 0; i < centre.size(); ++i)
+        worst = std::max (worst, static_cast<double> (std::fabs (centre[i] - panned[i])));
+    CHECK (worst < 1e-6);
+}
