@@ -2017,6 +2017,51 @@ TEST (imported_classic_kfm_tz_leaves_the_phase_to_the_frequency_accumulator)
     }
 }
 
+TEST (imported_classic_kpwm_holds_the_first_sample_of_the_unfiltered_frame)
+{
+    // Classic kPWM: after the step the reference holds the first sample of the table frame at full bandwidth, whatever the pitch (m-451: held / gain -0.28721, -0.00440, -0.02865
+    // against the frame samples -0.28723, -0.00440, -0.02855 at warp 50 %; the engine held the band limited value of the level of the note, +0.0102 against +0.0190 at 95 %).
+    // The cosine series 1 / h has the value of its harmonic sum at phase 0, which differs strongly between the levels.
+    std::vector<std::vector<float>> cosine (1, std::vector<float> (Wavetable::kCycle / 2 + 1));
+    auto sine = cosine;
+    for (int h = 1; h < 1024; ++h)
+        cosine[0][static_cast<size_t> (h)] = 1.0f / static_cast<float> (h);
+    Wavetable table;
+    table.build (cosine, sine, true);
+    auto held = [&] (float semis, float amount, int warp) -> float
+    {
+        OscTick t;
+        t.wt = &table;
+        t.active = true;
+        t.level = 1.0f;
+        t.semis = semis;
+        t.law = 1;
+        t.warp[0] = warp;
+        t.warpAmount[0] = amount;
+        t.oversample = warp != 0;
+        WtOsc osc;
+        Rng rng;
+        osc.prepareMorph();
+        osc.start (0.0f, 0.0f, rng);
+        osc.update (t, 48000.0, rng);
+        float l[kControlPeriod], r[kControlPeriod], all[8 * kControlPeriod];
+        for (int period = 0; period < 8; ++period)
+        {
+            osc.render (0, kControlPeriod, l, r, nullptr, 48000.0);
+            std::copy (l, l + kControlPeriod, all + period * kControlPeriod);
+        }
+        if (warp == 0)
+            return all[8 * kControlPeriod - kControlPeriod];
+        std::sort (all, all + 8 * kControlPeriod);
+        return all[4 * kControlPeriod]; // the median: the held part is most of the cycle
+    };
+    const float expected = held (-150.0f, 0.0f, 0); // an almost static phase 0 at level 0
+    CHECK (std::fabs (expected) > 0.1f);
+    for (const float semis : { 68.0f, 80.0f, 92.0f })
+        for (const float amount : { 0.9f, 0.95f })
+            CHECK_NEAR (held (semis, amount, kWarpPulse) / expected, 1.0f, 0.02f);
+}
+
 TEST (imported_hyper_u2_and_poly_held_prng_turns)
 {
     using namespace synthyboy::synth;

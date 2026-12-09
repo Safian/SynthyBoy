@@ -1695,6 +1695,9 @@ private:
             const int16_t* cA16c = nullptr;
             const int16_t* cB16c = nullptr;
             MultiCycles multiC;
+            std::ptrdiff_t levelRewind = 0; // cycle (key, level) - cycle (key, 0)
+            for (int l = 0; l < level; ++l)
+                levelRewind += Wavetable::levelStep (l);
             float mipWk = 1.0f; // the weight of the finer level at the sample being made (the sampleAt () loop sets it)
             if (mip)
             {
@@ -1747,12 +1750,15 @@ private:
                     pp = frac (pp + 0.60f * a0 * a0 * (probe ? 0.0f : fz[0]));
                 else if (tick.warp[0] != 0)
                     pp = warpPhase (tick.warp[0], pp, a0, tick.warpPhase[0], m0, window, tick.remap, tick.fastMath, tick.law == 1);
+                // classic Pulse (PWM): the part of the cycle after the step holds the first sample of the table frame at full bandwidth (level 0), whatever the band limit of the pitch (m-451)
+                bool holdRaw = tick.law == 1 && tick.warp[0] == kWarpPulse && pp >= 1.0f && !morphing;
                 if (tick.warp[1] == kWarpPdSelfClassic)
                     pp = frac (pp + 0.60f * a1 * a1 * (probe ? 0.0f : fz[2]));
                 else if (tick.warp[1] != 0)
                 {
                     pp = warpPhase (tick.warp[1], pp, a1, tick.warpPhase[1], m1, w2, tick.remap, tick.fastMath, tick.law == 1);
                     window *= w2;
+                    holdRaw = tick.law == 1 && tick.warp[1] == kWarpPulse && tick.warp[0] == kWarpNone && pp >= 1.0f && !morphing;
                 }
                 auto readTable = [&] (int idx, float fr, float wB) noexcept -> float
                 {
@@ -1768,6 +1774,22 @@ private:
                     float r = hermite (cA16 + idx, fr, wtScale);
                     if (cB16 != nullptr)
                         r = lerp (r, hermite (cB16 + idx, fr, wtScale), wB);
+                    return r;
+                };
+                // sample 0 of the unfiltered (level 0) cycle: the cycles of the chosen level less the offset of the levels before it
+                auto readHeld = [&] (float wB) noexcept -> float
+                {
+                    if (multi.c[0] != nullptr)
+                    {
+                        MultiCycles m0 = multi;
+                        for (auto& c : m0.c)
+                            if (c != nullptr)
+                                c -= levelRewind;
+                        return evalMulti (m0, 0, 0.0f, wB);
+                    }
+                    float r = static_cast<float> ((cA16 - levelRewind)[0]) * wtScale;
+                    if (cB16 != nullptr)
+                        r = lerp (r, static_cast<float> ((cB16 - levelRewind)[0]) * wtScale, wB);
                     return r;
                 };
                 auto read = [&] (float q) noexcept
@@ -1795,7 +1817,7 @@ private:
                     }
                     return readTable (idx, fr, wB);
                 };
-                float y = read (pp);
+                float y = holdRaw ? readHeld (wB) : read (pp);
                 if (!probe)
                 {
                     if (tick.warp[0] == kWarpPdSelfClassic)
