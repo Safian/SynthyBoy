@@ -735,6 +735,39 @@ TEST (imported_noise_loop_continues_on_mono_retrigger_until_the_voice_ends)
     CHECK_NEAR (playhead (false, true, 1, 0), 512.0f, 0.02f);
 }
 
+// noise.phase is a percent of the sample: 50 starts the noise sample at its middle (the engine once read it as a fraction and started at the end).
+TEST (voice_noise_sample_starts_at_the_phase_percent)
+{
+    MemoryContentStore store;
+    constexpr int frames = 48000;
+    std::vector<float> sample (frames);
+    for (int i = 0; i < frames; ++i)
+        sample[i] = static_cast<float> (0.25 * std::sin (2.0 * kTestPi * 220.0 * i / kSr));
+    store.add ("voice", "noise.wav", encodeWav (sample.data(), nullptr, sample.size(), 48000, 16));
+    StateContent content;
+    attachSample (content, kNoiseSampleOsc, { "voice", "noise.wav", "", "Noise" }, 48000, frames, 1);
+    auto playhead = [&] (float phasePercent)
+    {
+        auto e = make();
+        e->setContentStore (&store);
+        e->setContent (content);
+        set (*e, "osc1.on", 0);
+        set (*e, "filter1.on", 0);
+        set (*e, "noise.on", 1);
+        set (*e, "noise.type", 1);
+        set (*e, "noise.level", 100);
+        set (*e, "noise.loop", 1);
+        set (*e, "noise.phase", phasePercent);
+        (void) sbtest::render (*e, { sbtest::noteOn (0, 60) }, 2400, 256);
+        LiveValues live;
+        CHECK (e->copyReadout (live));
+        return live.noisePos;
+    };
+    const float zero = playhead (0.0f);
+    CHECK_NEAR (playhead (50.0f) - zero, 0.5f, 0.01f);
+    CHECK_NEAR (playhead (12.7f) - zero, 0.127f, 0.01f);
+}
+
 TEST (voice_voice_control_noise_detune_and_random_tenfold)
 {
     MemoryContentStore store;
