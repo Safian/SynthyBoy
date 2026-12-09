@@ -2,7 +2,7 @@
 # SynthyBoy - one FX unit of a source preset isolated with chosen settings, captured with the source runner and rendered with ours (tier high).
 # Copyright (C) 2026 Safian Szabolcs
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Usage: scripts/serum-fx-unit-probe.sh PRESET.SerumPreset OUTDIR NAME RACK SLOT NOTES DURATION [--set kParam=V ...] [--clean [--osc-volume V]]
+# Usage: scripts/serum-fx-unit-probe.sh PRESET.SerumPreset OUTDIR NAME RACK SLOT NOTES DURATION [--set kParam=V ...] [--clean [--osc-volume V] [--keep-mod]]
 #   Builds OUTDIR/NAME.SerumPreset (only unit SLOT of RACK, for example FXRack1 1, kept in place and on, the settings --set applied, no modulation routes, every other module off; with --clean the unit sits behind the probe oscillator of scripts/serum-fx-probe.py make-clean, volume V, default 0.5, in rack 0), captures it
 #   (NOTES: note:velocity:start:length,... , DURATION seconds) into OUTDIR/ref/NAME.wav and renders ours into OUTDIR/rep-high/NAME.wav. Prints the two paths. Needs SERUM_REFERENCE_RUNNER
 #   and SERUM_ROOT. Exit 0 / 1.
@@ -11,11 +11,12 @@ if [ "${1:-}" = "--help" ] || [ $# -lt 7 ]; then sed -n '2,9p' "$0"; exit 0; fi
 root="$(cd "$(dirname "$0")/.." && pwd)"
 preset="$1"; dir="$2"; name="$3"; rack="$4"; slot="$5"; notes="$6"; dur="$7"; shift 7
 sets=()
-clean=0; vol=0.5
+clean=0; vol=0.5; keepmod=
 while [ $# -gt 0 ]; do
     case "$1" in
         --set) sets+=(--set "$2"); shift 2 ;;
         --clean) clean=1; shift ;;
+        --keep-mod) keepmod="--keep-fx-mod"; shift ;;
         --osc-volume) vol="$2"; shift 2 ;;
         *) echo "unknown argument $1" >&2; exit 1 ;;
     esac
@@ -23,7 +24,7 @@ done
 probe="$root/scripts/serum-fx-probe.py"
 mkdir -p "$dir/ref"
 if [ "$clean" = 1 ]; then
-    python3 "$probe" make-clean --template "$preset" --rack "$rack" --only-slot "$slot" --osc-volume "$vol" ${sets[@]+"${sets[@]}"} --out "$dir/$name.SerumPreset" > /dev/null
+    python3 "$probe" make-clean --template "$preset" --rack "$rack" --only-slot "$slot" --osc-volume "$vol" $keepmod ${sets[@]+"${sets[@]}"} --out "$dir/$name.SerumPreset" > /dev/null
 else
     python3 "$probe" isolate --preset "$preset" --rack "$rack" --in-place --only-slot "$slot" --no-mod ${sets[@]+"${sets[@]}"} --out "$dir/$name.SerumPreset" > /dev/null
 fi
