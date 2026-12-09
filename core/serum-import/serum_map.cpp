@@ -6,6 +6,7 @@
 // NoiseOsc, Sub (Oscillator4), SubOsc, Filter (VoiceFilter0..1), Env (Env0..3), Macro, Global. The names are the ones of the binary format (19-serum-preset-format.md).
 #include "serum_map.h"
 #include "matrix/mod_matrix.h"
+#include "fx/fx_distortion_table.h"
 #include "voice/classic_filter_drive.h"
 #include "voice/classic_filter_gain.h"
 
@@ -324,9 +325,6 @@ double envCurveOurs (bool attack, double v) noexcept
 #include "serum_fx_laws.inc"
 namespace
 {
-struct DistPoint { double d, k, g; };
-struct DistRow { const char* mode; DistPoint pts[11]; };
-const DistRow kDistRows[] = { SB_DIST_ROWS };
 const double kHyperGains[8] = { SB_HYPER_GAINS };
 struct MixRow { int type; double w[21], D[21], E[21], d[21], e[21]; };
 const MixRow kMixRows[] = { SB_MIX_TABLES };
@@ -335,20 +333,10 @@ const double kWetGains[kNumFxInstanceTypes] = { 0.0, SB_WET_GAINS };
 
 bool fxDistortionLaw (const std::string& mode, double serumDrive, double& ourDrive, double& wetGainDb) noexcept
 {
-    for (const DistRow& row : kDistRows)
-        if (mode == row.mode)
-        {
-            const double d = std::max (0.0, std::min (100.0, serumDrive));
-            int i = 0;
-            while (i + 2 < 11 && d > row.pts[i + 1].d) ++i;
-            const DistPoint& a = row.pts[i];
-            const DistPoint& b = row.pts[i + 1];
-            const double t = b.d > a.d ? (d - a.d) / (b.d - a.d) : 0.0;
-            ourDrive = a.k + (b.k - a.k) * t;
-            wetGainDb = a.g + (b.g - a.g) * t;
-            return true;
-        }
-    return false;
+    const int row = distortionTableRowOf (mode.c_str());
+    if (row < 0) return false;
+    distortionTableLaw (row, serumDrive, ourDrive, wetGainDb);
+    return true;
 }
 
 bool fxMixRemap (int fxType, double serumWet, double wetGainDb, double& oursWet, double& levelDb) noexcept

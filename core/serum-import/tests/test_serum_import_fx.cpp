@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "serum_fixtures.h"
+#include "../engine/fx/fx_distortion_table.h"
 #include "serum_map.h"
 #include "synthyboy/fx_rack.h"
 #include "synthyboy/modulation.h"
@@ -489,7 +490,10 @@ TEST (serum_fx_distortion_uses_runtime_classic_mix_and_wet_trim)
     CHECK_EQ (slotPlain (r, 0, "distortion.classic_mix"), 1.0f);
     CHECK_NEAR (slotPlain (r, 0, "distortion.mix"), 0.0, 1.0e-4);
     CHECK_NEAR (slotPlain (r, 0, "distortion.level"), 0.0, 1.0e-4);
-    CHECK_NEAR (slotPlain (r, 0, "distortion.classic_wet_trim"), 0.1, 0.02);
+    // the table mode keeps the source drive knob (0.6 v - 30) and its row in the curve key; the module reads the table after the route
+    CHECK_NEAR (slotPlain (r, 0, "distortion.drive"), 0.6 * 13.6 - 30.0, 1.0e-3);
+    CHECK_EQ (static_cast<int> (slotPlain (r, 0, "distortion.classic_curve")), kDistortionTableCurveBase + distortionTableRowOf ("kDownsample"));
+    CHECK_NEAR (slotPlain (r, 0, "distortion.classic_wet_trim"), 0.0, 1.0e-4);
 }
 
 // Overdrive and Soft Saturation: the measured limiter and saturator curve at the drive fraction, no wet trim, no approximated mark for the mode.
@@ -509,7 +513,7 @@ TEST (serum_fx_distortion_overdrive_and_soft_saturation_use_the_measured_curve)
     const auto full = run (wrapFxRack ({ fxModule ("FXDistortion", 4.0, { { "kParamEnable", num (1.0) }, { "kParamMode", text ("kSoftSat") }, { "kParamDrive", num (100.0) } }) }));
     CHECK_NEAR (slotPlain (full, 0, "distortion.drive"), 30.0, 1.0e-4);
     const auto other = run (wrapFxRack ({ fxModule ("FXDistortion", 4.0, { { "kParamEnable", num (1.0) }, { "kParamMode", text ("kHardClip") } }) }));
-    CHECK_EQ (slotPlain (other, 0, "distortion.classic_curve"), 0.0f);
+    CHECK_EQ (static_cast<int> (slotPlain (other, 0, "distortion.classic_curve")), kDistortionTableCurveBase + distortionTableRowOf ("kHardClip"));
 }
 
 // FXDistortion filter: a second order low pass whose corner is the Freq knob on the 135 note scale 3.6 semitones down and whose resonance follows BW (lead stage: Freq 0.5796, BW 0.075);
