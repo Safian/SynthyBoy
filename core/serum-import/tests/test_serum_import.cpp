@@ -1834,6 +1834,41 @@ TEST (serum_midi_cc_maps_of_presets_and_map_files_become_bindings)
     }
 }
 
+// The source Ratio pitch mode (reference captures, key 60: ratio 2 / 5 / 3 / 12 play 2 / 5 / 3 / 12 times the note, ratio 0.75 / 0.5 / 0.25 / 0 / -0.5 / -1 play 0.8409 / 0.7071 / 0.5946 /
+// 0.5 / 0.3536 / 0.25 times the note = 2^(r - 1), below -1 the same 0.25; HzOffset 500 adds 500 Hz, 2000 Hz is limited to 1000 Hz, m-470): the native Ratio coarse c plays 1 + c (c >= 0)
+// and 1 / (1 - c) (c < 0)
+TEST (serum_ratio_pitch_mode_maps_the_ratio_to_the_native_coarse_and_keeps_the_hz_offset)
+{
+    const auto ratioOsc = [] (double ratio, double offset)
+    {
+        std::vector<std::pair<std::string, double>> numbers = { { "kParamPitchRatio", ratio } };
+        if (offset != 0.0)
+            numbers.push_back ({ "kParamHzOffset", offset });
+        return map ({ { "plainParams", map (withText (numbers, { { "kParamPitchMode", "Ratio" } })) } });
+    };
+    Preset p;
+    p.set ("Oscillator0", ratioOsc (2.0, 0.0));
+    p.set ("Oscillator1", ratioOsc (5.0, 500.0));
+    p.set ("Oscillator2", ratioOsc (0.5, 2000.0));
+    const SerumImportResult r = run (p.file());
+    CHECK_EQ (r.report.unaccounted, 0);
+    CHECK_NEAR (value (r, "osc1.pitch_coarse"), 1.0, 1e-5);
+    CHECK_NEAR (value (r, "osc2.pitch_coarse"), 4.0, 1e-5);
+    CHECK_NEAR (value (r, "osc3.pitch_coarse"), 1.0 - std::sqrt (2.0), 1e-5);   // plays 1 / sqrt (2) = 2^(0.5 - 1)
+    CHECK_EQ (value (r, "osc1.hz_offset"), 0.0f);
+    CHECK_EQ (value (r, "osc2.hz_offset"), 500.0f);
+    CHECK_EQ (value (r, "osc3.hz_offset"), 1000.0f);
+    CHECK (entryWith (r, "ratio_mode_hz_offset") >= 0);
+    Preset q;
+    q.set ("Oscillator0", ratioOsc (0.0, 0.0));
+    q.set ("Oscillator1", ratioOsc (-1.0, 0.0));
+    q.set ("Oscillator2", ratioOsc (-2.0, 0.0));
+    const SerumImportResult s = run (q.file());
+    CHECK_NEAR (value (s, "osc1.pitch_coarse"), -1.0, 1e-5);   // 1 / 2
+    CHECK_NEAR (value (s, "osc2.pitch_coarse"), -3.0, 1e-5);   // 1 / 4
+    CHECK_NEAR (value (s, "osc3.pitch_coarse"), -3.0, 1e-5);   // floored at -1
+}
+
 // GROUPB (WP-05, A398 / A399): the ratio source, the table crossfade mode (smooth interpolation) and the single slice destination have keys
 TEST (serum_ratio_source_smooth_interpolation_and_single_slice_destination_have_keys)
 {

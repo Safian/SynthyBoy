@@ -1102,6 +1102,10 @@ constexpr ParamInfo kRaw[] = {
     whole ("rlfo4.source_lfo", "Random LFO 4 Source LFO", "Random LFO 4", 0.0f, 9.0f, 0.0f, Unit::none, kAuto),
     onOff ("filter1.phaser_var", "Filter 1 Classic Phaser Var", "Filter 1", false),
     onOff ("filter2.phaser_var", "Filter 2 Classic Phaser Var", "Filter 2", false),
+    cont ("osc1.hz_offset", "Osc 1 Ratio Hz Offset", "Oscillator 1", -1000.0f, 1000.0f, 0.0f, Unit::Hz, kAuto, 2),
+    cont ("osc2.hz_offset", "Osc 2 Ratio Hz Offset", "Oscillator 2", -1000.0f, 1000.0f, 0.0f, Unit::Hz, kAuto, 2),
+    cont ("osc3.hz_offset", "Osc 3 Ratio Hz Offset", "Oscillator 3", -1000.0f, 1000.0f, 0.0f, Unit::Hz, kAuto, 2),
+    cont ("osc4.hz_offset", "Osc 4 Ratio Hz Offset", "Oscillator 4", -1000.0f, 1000.0f, 0.0f, Unit::Hz, kAuto, 2),
 };
 
 constexpr size_t kCount = sizeof (kRaw) / sizeof (kRaw[0]);

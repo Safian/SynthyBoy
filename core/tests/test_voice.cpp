@@ -1964,6 +1964,29 @@ TEST (voice_voicectl_osc_d_and_warp_z_and_ratio_src_and_mod_source_and_mixer_str
     }
 }
 
+TEST (voice_ratio_mode_hz_offset_adds_fixed_hz_to_the_ratio_frequency)
+{
+    // Reference (Ratio mode, ratio 5, key 60 = 261.6256 Hz, one oscillator, no filter): HzOffset 0 / 500 / 2000 / -100 plays 1308.14 / 1808.14 / 2308.14 (the offset is limited to
+    // +-1000 Hz) / 1208.14 Hz; the native Ratio coarse 4 plays 5 times the note (m-470)
+    const struct { float offset; double hz; } cases[] = { { 0.0f, 1308.128 }, { 500.0f, 1808.128 }, { 2000.0f, 2308.128 }, { -100.0f, 1208.128 } };
+    for (const auto& c : cases)
+    {
+        auto e = make();
+        sinePatch (*e);
+        set (*e, "osc1.pitch_mode", 2);
+        set (*e, "osc1.pitch_coarse", 4.0f);
+        set (*e, "osc1.hz_offset", c.offset);
+        const auto r = sbtest::render (*e, { sbtest::noteOn (0, 60) }, static_cast<int> (0.6 * kSr), 256);
+        CHECK_NEAR (freqOf (r.left, static_cast<size_t> (0.2 * kSr), 16384), c.hz, 1.5);
+    }
+    // outside the Ratio mode the offset does nothing
+    auto e = make();
+    sinePatch (*e);
+    set (*e, "osc1.hz_offset", 500.0f);
+    const auto r = sbtest::render (*e, { sbtest::noteOn (0, 60) }, static_cast<int> (0.6 * kSr), 256);
+    CHECK_NEAR (freqOf (r.left, static_cast<size_t> (0.2 * kSr), 16384), 261.6256, 1.5);
+}
+
 TEST (voice_osc4_content_parity_sample_granular_spectral_multisample_missing_mask)
 {
     // 1. Missing mask bits for Osc 4: bit 8 (256) for missing sample/instrument, bit 9 (512) for missing user wavetable
