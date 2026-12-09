@@ -12,6 +12,7 @@ Usage: scripts/serum-filter-response.py BASE.SerumPreset OUT_DIR --module VoiceF
   (`f Hz  gain dB  phase deg`, input for scripts/serum-fit-shelf.py). OUT_DIR must be new or empty. Prints one line per case. Exit 0 / 1.
   --rerun-native PREV_DIR re-renders only the native side of an earlier run (the saved reference WAVs of PREV_DIR are used, the reference runner is not started) into the new
   OUT_DIR and rewrites the native tables; the reference tables are copied.
+  A parameter value null removes it from the case (absent: the source default applies).
   Example: --case f84r71=kParamFreq=0.84,kParamReso=71,kParamVar=3.23,kParamType='"HEQ12"'
 """
 import argparse
@@ -92,7 +93,11 @@ def main():
         pp["kParamEnable"] = 1.0
         for kv in rest.split(","):
             k, _, v = kv.partition("=")
-            pp[k] = json.loads(v.replace("'", ""))
+            val = json.loads(v.replace("'", ""))
+            if val is None:
+                pp.pop(k, None)   # null removes the parameter: the file leaves it at the source default
+            else:
+                pp[k] = val
         save_preset(pres / f"{name}.SerumPreset", pr, fmt, d)
         cases.append({"id": name, "preset": f"presets/{name}.SerumPreset", "notes": a.notes, "duration": 4, "phase": "stochastic", "cohort": "calibration"})
         names.append(name)

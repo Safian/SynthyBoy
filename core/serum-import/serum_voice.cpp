@@ -1096,8 +1096,6 @@ void Importer::voiceFilter (int i)
     {
         store (area + ".phaser_negative", typeName.back() == 'N' ? 1 : 0);
     }
-    if ((typeName == "MgL12" || typeName == "DirtyMg") && get (pp, "kParamVar") < 0)
-        store (area + ".var", 0.0);
     const int enabled = indexOf (area + ".on");
     const int level = indexOf (area + ".level");
     // Match the active transfer function only. The target still applies its output trim to bypassed audio.
@@ -1105,7 +1103,7 @@ void Importer::voiceFilter (int i)
     {
         const double drive = num (get (pp, "kParamDrive"));
         const double cutoff = num (get (pp, "kParamFreq"), 0.5);
-        const double resonance = num (get (pp, "kParamReso"));
+        const double resonance = num (get (pp, "kParamReso"), 10.0);   // an absent Reso is 10 (m-572)
         const double trim = R.values.plain[static_cast<size_t> (level)];
         if (trim > -59.99)
         {

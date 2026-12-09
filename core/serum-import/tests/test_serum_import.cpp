@@ -204,6 +204,29 @@ TEST (serum_oscillator_values_and_the_accounting_identity)
     CHECK (r.report.numImported > 15);
 }
 
+TEST (serum_absent_oscillator_envelope_and_global_values_take_the_source_defaults_table)
+{
+    // docs/dsp-knowledge/source-defaults.md: the host-visible defaults of the reference instrument (initial state) for modules whose maps are present and empty
+    Preset p;
+    p.set ("Oscillator0", map ({ { "plainParams", map ({}) }, { "WTOsc0", map ({ { "plainParams", map ({}) } }) } }));
+    p.set ("Env0", map ({ { "plainParams", map ({}) } }));
+    p.set ("Env1", map ({ { "plainParams", map ({}) } }));
+    p.set ("Global0", map ({ { "plainParams", map ({}) } }));
+    const auto r = run (p.file());
+    CHECK_NEAR (norm (r, "osc1.level"), 56.25f, 1.0e-2);          // 75 % gain squared
+    CHECK_NEAR (value (r, "osc1.unison.voices"), 1.0f, 1.0e-4);
+    CHECK_NEAR (value (r, "osc1.unison.blend"), 75.0f, 1.0e-3);
+    CHECK_NEAR (value (r, "osc1.unison.spread"), 100.0f, 1.0e-3);
+    CHECK_NEAR (value (r, "osc1.phase"), 180.0f, 1.0e-3);
+    CHECK_NEAR (value (r, "osc1.random_phase"), 100.0f, 1.0e-3);
+    CHECK_NEAR (value (r, "osc1.sample.end"), 100.0f, 1.0e-3);
+    CHECK_NEAR (value (r, "osc1.pitch_track"), 1.0f, 1.0e-4);
+    CHECK_NEAR (value (r, "env1.decay"), 1000.0f, 1.0e-2);          // 1 s
+    CHECK_NEAR (value (r, "env1.release"), 15.0f, 1.0e-3);          // 15 ms
+    CHECK_NEAR (value (r, "env2.attack"), 0.5f, 1.0e-3);            // envelopes 2 to 4: 0.5 ms
+    CHECK_NEAR (value (r, "master.bend_range"), 2.0f, 1.0e-4);
+}
+
 TEST (serum_wavetable_phase_defaults_to_half_a_cycle_and_preserves_explicit_zero)
 {
     Preset p;
@@ -312,6 +335,23 @@ TEST (serum_mg_low_12_keeps_sub_20_hz_cutoff_and_the_source_level)
     CHECK_NEAR (value (result, "filter1.source_drive"), 70.0f, 1.0e-5);
     CHECK_EQ (value (result, "filter1.var"), 0.0f);
     CHECK_EQ (result.report.unaccounted, 0);
+}
+
+TEST (serum_absent_voice_filter_resonance_var_and_xy_take_the_source_defaults)
+{
+    // The reference renders a filter without a stored Reso exactly as Reso 10 (H12 at Freq 0.5 against Reso 10: identical tables) and one without a stored Var exactly as
+    // Var 0 for every type (LH12, HP12, L12, B12, MgL24, H18, Wsp, Diffuser: identical tables), m-572.
+    for (const char* type : { "LH12", "MgL24", "H18", "CombP" })
+    {
+        Preset preset;
+        preset.set ("VoiceFilter0", map ({ { "plainParams", map (withText ({ { "kParamEnable", 1 }, { "kParamFreq", 0.5 } }, { { "kParamType", type } })) } }));
+        const auto result = run (preset.file());
+        CHECK_EQ (result.status, ImportStatus::ok);
+        CHECK_NEAR (value (result, "filter1.resonance"), 10.0f, 1.0e-4);
+        CHECK_EQ (value (result, "filter1.var"), 0.0f);
+        CHECK_EQ (value (result, "filter1.formant.x"), 0.0f);
+        CHECK_EQ (value (result, "filter1.formant.y"), 0.0f);
+    }
 }
 
 TEST (serum_dirty_mg_var_defaults_to_zero_and_ems_skips_makeup)
