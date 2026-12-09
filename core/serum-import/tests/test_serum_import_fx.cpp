@@ -6,6 +6,7 @@
 
 #include "serum_fixtures.h"
 #include "synthyboy/fx_rack.h"
+#include "synthyboy/modulation.h"
 #include "synthyboy/preset.h"
 #include "test_runner.h"
 
@@ -393,7 +394,7 @@ TEST (serum_fx_flanger_and_utility_classic_modes_and_width)
     CHECK (slotPlain (ruNarrow, 0, "utility.classic_width") < 0.0f);
 }
 
-// Bass 808 multiband compressor: the global RatioBelow 0.318 is scaled by the per-band RatioBelow 0.45 / 0 / 0.84 (stage spectrum 1.23 -> 0.55 dB, envelope 1.13 -> 0.53 dB, m-330).
+// Bass 808 multiband compressor: the global RatioBelow 0.318 is scaled by the cube of the per-band RatioBelow 0.45 / 0 / 0.84 (stage spectrum 0.58 -> 0.41 dB, envelope 0.54 -> 0.23 dB, m-505).
 TEST (serum_fx_multiband_comp_scales_the_global_ratio_below_by_the_band_value)
 {
     const auto bytes = wrapFxRack ({
@@ -404,9 +405,9 @@ TEST (serum_fx_multiband_comp_scales_the_global_ratio_below_by_the_band_value)
     });
     const auto r = run (bytes);
     CHECK_EQ (r.status, ImportStatus::ok);
-    CHECK_NEAR (slotPlain (r, 0, "compressor.low.lower_ratio"), 14.30, 0.1);
+    CHECK_NEAR (slotPlain (r, 0, "compressor.low.lower_ratio"), 2.90, 0.05);
     CHECK_NEAR (slotPlain (r, 0, "compressor.mid.lower_ratio"), 0.0, 0.1);
-    CHECK_NEAR (slotPlain (r, 0, "compressor.high.lower_ratio"), 26.69, 0.1);
+    CHECK_NEAR (slotPlain (r, 0, "compressor.high.lower_ratio"), 18.83, 0.05);
     CHECK (! hasReportItem (r, ItemKind::dropped, "kParamRatioBelow"));
 }
 
@@ -702,4 +703,23 @@ TEST (serum_fx_bode_wet_maps_to_the_mix_without_a_static_gain)
         CHECK_NEAR (slotPlain (r, 0, "bode.mix"), wantMix[k], 0.01);
         CHECK_NEAR (slotPlain (r, 0, "bode.level"), wantLevel[k], 0.01);
     }
+}
+
+// The route onto the Level knob of an FX unit keeps the source depth: the module adds it to the source knob (gain (2 v)^2, classicLevelDb), so the 24 / 12 dB limit of the dB destinations does not apply
+// (a route of 25 percent at macro 100 gave +7.05 dB on the source, 12 dB at 50 percent, silence at -50 percent).
+TEST (serum_fx_level_route_keeps_the_source_depth)
+{
+    Preset p;
+    p.set ("FXRack0", map ({ { "FX", arr ({ fxModule ("FXFilter", 7.0, { { "kParamEnable", num (1.0) }, { "kParamType", text ("H12") }, { "kParamFreq", num (0.35) }, { "kParamWet", num (100.0) } }) }) } }));
+    const auto slot = [] (double amount)
+    {
+        return map ({ { "source", nums ({ 16.0, 0.0 }) }, { "destModuleTypeString", text ("FXFilter") }, { "destModuleID", num (0) },
+                      { "destModuleParamName", text ("kParamLevelOut") }, { "plainParams", plain ({ { "kParamAmount", amount } }) } });
+    };
+    p.set ("ModSlot0", slot (25.0));
+    p.set ("ModSlot1", slot (-100.0));
+    const auto r = run (p.file ("FXFixture"));
+    CHECK_EQ (r.status, ImportStatus::ok);
+    CHECK_NEAR (r.values.plain[modSlotParams (0).amount], 25.0, 1e-3);
+    CHECK_NEAR (r.values.plain[modSlotParams (1).amount], -100.0, 1e-3);
 }

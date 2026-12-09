@@ -888,8 +888,9 @@ void Importer::fxEntry (int rack, int index, int node, const std::string& path)
             const std::string g = std::string ("compressor.") + kBand[b] + ".";
             derived ("kParamThreshUD" + n, g + "upper_threshold", kBandKneeDb[b] + offset, "multiband_upper_and_lower_knees");
             derived ("kParamDeadband" + n, g + "lower_threshold", lowerDb, "multiband_deadband_sets_lower_threshold");
-            // a per-band RatioBelow scales the global one (bass 808 Diesel: 0.318 global with bands 0.45 / 0 / 0.84; the product 14 / 0 / 27 % brings the stage from 1.23 / 1.13 to 0.55 / 0.53 dB, m-330)
-            const double lowerRatio = 100.0 * below * std::clamp (fileOr (("kParamRatioBelow" + n).c_str(), 1.0), 0.0, 1.0);
+            // a per-band RatioBelow scales the global one with its cube (bass 808 Diesel: 0.318 global with bands 0.45 / 0 / 0.84 gives 2.9 / 0 / 18.8 %: stage 0.58 / 0.54 -> 0.41 / 0.23 dB; the product 14 / 0 / 27 % of m-330 left the quiet tail 0.3 .. 2.4 dB too loud; fitted on one preset, no mechanism, m-505)
+            const double bandBelow = std::clamp (fileOr (("kParamRatioBelow" + n).c_str(), 1.0), 0.0, 1.0);
+            const double lowerRatio = 100.0 * below * bandBelow * bandBelow * bandBelow;
             derived ("kParamRatioBelow", g + "lower_ratio", lowerRatio, "multiband_upward_ratio_all_bands");
             derived ("kParamRatioBelow" + n, g + "lower_ratio", lowerRatio, "multiband_per_band_upward_ratio");
             derived ("kParamRatio" + n, g + "upper_ratio", 100.0 * strength * ratio, "multiband_downward_ratio");
@@ -1368,7 +1369,10 @@ void Importer::modSlots()
                 const int amountNode = get (pp, "kParamAmount");
                 const bool sourceFilterLaw = destType == "VoiceFilter" && destId >= 0 && destId < 2
                                              && (destParam == "kParamDrive" || destParam == "kParamLevelOut");
-                if (!sourceFilterLaw && dest.dbLaw && amountNode >= 0)
+                // the Level knob of an FX unit: the route adds to the knob (gain (2 v)^2, v = 0 .. 1), so the module applies the depth in the knob domain (FxModule::levelGainOf) and the
+                // stored amount is the source amount, not the 24 / 12 dB limited one
+                const bool fxLevelKnob = destType.rfind ("FX", 0) == 0 && destParam == "kParamLevelOut";
+                if (!sourceFilterLaw && !fxLevelKnob && dest.dbLaw && amountNode >= 0)
                 {
                     const int diIdx = indexOf (dest.srcKey.empty() ? dest.key : dest.srcKey);
                     if (diIdx >= 0)

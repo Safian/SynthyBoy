@@ -6,6 +6,7 @@
 #include <limits>
 
 #include <algorithm>
+#include <cstring>
 #include <atomic>
 #include <condition_variable>
 #include <memory>
@@ -67,6 +68,57 @@ private:
 /** The modules of the fx.order choices 0 .. 12 (instance 0) and the types of the pool (type - 1). */
 constexpr int kNumFxModules = 13;
 
+/** The key that says a module (index 0 .. 12 = FxInstanceType - 1) is an imported unit, and the value from which it is: the Level key of such a unit follows classicLevelDb (). */
+struct ClassicMarker
+{
+    const char* key;
+    float atLeast;
+};
+inline constexpr ClassicMarker kClassicMarkers[kNumFxModules] = {
+    { "chorus.classic_phase", 0.0f }, { "compressor.limit", 0.5f }, { "delay.classic_mix", 0.5f }, { "distortion.classic_mix", 0.5f }, { "eq.law", 0.5f },
+    { "fxfilter.classic_mix", 0.5f }, { "flanger.classic_mode", 0.5f }, { "phaser.classic_response", 0.5f }, { "reverb.classic_mix", 0.5f },
+    { "hyperdim.classic_mode", 0.5f }, { "utility.classic_mode", 0.5f }, { "bode.classic", 0.5f }, { "convolve.classic_mix", 0.5f } };
+
+/** The route onto a cutoff-type destination of an imported unit moves it in log frequency, depth x octaves (measured per destination on the isolated unit against the source: an EQ band
+    spans the 20 Hz .. 20 kHz range of its knob, log2 (1000) = 9.966 octaves; the Chorus Filt 8.60 (depths -0.6 .. 0.25) and the Delay band centre 8.85 (depths -0.15 .. 0.3), both fitted within 0.1 octave of the grid of static captures, no mechanism found). 0 = the
+    destination follows the generic law of the pool. */
+inline float classicRouteOctaves (const char* key) noexcept
+{
+    if (std::strncmp (key, "eq.", 3) == 0 && std::strstr (key, ".cutoff") != nullptr) return 9.9658f;
+    if (std::strcmp (key, "chorus.filter_cutoff") == 0) return 8.60f;
+    if (std::strcmp (key, "delay.filter_cutoff") == 0) return 8.85f;
+    return 0.0f;
+}
+
+/** The Low Cut of an imported reverb is the source position x (0 .. 1) through the importer's law (Plate 20 + 24000 x^3, the other types 20 * 600^(x^2), both up to 12 kHz), and a route
+    adds its depth to x (measured on a Hall with depths 0.1 / 0.2 / 0.4 from x = 0: the source equals the static capture at x = 0.099 / 0.198 / 0.396). `reverbType` is the value of
+    reverb.type (1 = Plate), `baseHz` the stored cut, `delta` the routed depth in the knob domain. */
+inline float classicReverbLowCut (float reverbType, float baseHz, float delta) noexcept
+{
+    const bool plate = reverbType > 0.5f && reverbType < 1.5f;
+    const float hz = std::max (baseHz, 20.0f);
+    const float x0 = plate ? std::cbrt (std::clamp ((hz - 20.0f) / 24000.0f, 0.0f, 1.0f)) : std::sqrt (std::clamp (std::log (hz / 20.0f) / std::log (600.0f), 0.0f, 1.0f));
+    const float x = std::clamp (x0 + delta, 0.0f, 1.0f);
+    return std::min (12000.0f, plate ? 20.0f + 24000.0f * x * x * x : 20.0f * std::pow (600.0f, x * x));
+}
+
+/** The damping of an imported Hall is the shelf gain -6 x^2 dB of the source position x of FreqB (default 0.35), and a route adds its depth to x (measured on a Hall: depths +-0.2 / 0.4
+    gave level differences of up to 5 dB against the source when the depth was added to the dB value). */
+inline float classicReverbHallShelf (float baseDb, float delta) noexcept
+{
+    const float x = std::clamp (std::sqrt (std::clamp (-baseDb / 6.0f, 0.0f, 1.0f)) + delta, 0.0f, 1.0f);
+    return -6.0f * x * x;
+}
+
+/** The Level knob of an imported unit is the source knob v (0 .. 1, default 0.5) with the gain (2 v)^2 = 40 log10 (2 v) dB (measured against the source on an isolated FX filter:
+    knob offsets of +0.25 / +0.5 / -0.25 give +7.05 / +12.04 / -12.04 dB, -0.5 silence): a route adds its depth to the knob, not to the dB value. `baseDb` is the plain level, `knobDelta`
+    the routed depth in knob units (amount x source x out). */
+inline float classicLevelDb (float baseDb, float knobDelta) noexcept
+{
+    const float v = std::clamp (0.5f * std::pow (10.0f, baseDb * 0.025f) + knobDelta, 0.0f, 1.0f);
+    return v > 0.0f ? std::max (40.0f * std::log10 (2.0f * v), -120.0f) : -120.0f;
+}
+
 /** A module reads its keys from `base` / `delta`: for instance 0 the engine's arrays, for a pool slot an array that holds the plain values of the source keys
 . */
 inline float fxValue (const float* base, const float* delta, int idx) noexcept
@@ -80,7 +132,13 @@ inline float fxValue (const float* base, const float* delta, int idx) noexcept
 class FxModule
 {
 public:
-    explicit FxModule (int levelKeyIndex) noexcept : levelIdx (levelKeyIndex) {}
+    /** `classicKeyIndex` is the module's imported-mode switch (`classicAtLeast` or more: the unit is imported): its Level key then follows the source law, see classicLevelDb (). */
+    explicit FxModule (int levelKeyIndex, int classicKeyIndex = -1, float classicAtLeast = 0.5f) noexcept
+        : levelIdx (levelKeyIndex), classicIdx (classicKeyIndex), classicAtLeast_ (classicAtLeast),
+          levelRange (levelKeyIndex >= 0 ? paramTable()[static_cast<size_t> (levelKeyIndex)].max - paramTable()[static_cast<size_t> (levelKeyIndex)].min : 1.0f) {}
+    /** The index of the Level key and whether the imported law applies for these keys (the chain's instance pool applies the routed depth itself, FxChain). */
+    int levelKey() const noexcept { return levelIdx; }
+    bool classicLevel (const float* base) const noexcept { return classicIdx >= 0 && levelIdx >= 0 && base[classicIdx] >= classicAtLeast_; }
     virtual ~FxModule() = default;
 
     virtual void prepare (double sampleRate)
@@ -243,7 +301,7 @@ private:
     {
         if (levelIdx < 0)
             return 1.0f;
-        const float db = fxValue (base, delta, levelIdx);
+        const float db = (delta != nullptr && delta[levelIdx] != 0.0f && classicLevel (base)) ? classicLevelDb (base[levelIdx], delta[levelIdx] / levelRange) : fxValue (base, delta, levelIdx);
         if (!(db == levelDbCached))
         {
             levelGainCached = dbToGain (db);
@@ -252,7 +310,8 @@ private:
         return levelGainCached;
     }
     mutable float levelDbCached = std::numeric_limits<float>::quiet_NaN(), levelGainCached = 1.0f;
-    int levelIdx;
+    int levelIdx, classicIdx;
+    float classicAtLeast_, levelRange;
     float mixNow = -1.0f;     // the mix of this period as the module reported it (-1: not reported)
     bool muted = false, probing = false, mixSeen = false;
     bool clean = true;        // nothing was fed since the module was made, or it was flushed

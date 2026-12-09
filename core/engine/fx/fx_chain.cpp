@@ -345,10 +345,40 @@ void FxChain::configureSlot (int s, const float* base, const float* delta, const
         const bool classicCutoff = typeKey == kFxTypeFilter && base[index.classicCutoffDepth] >= 0.5f;
         const FxTypeDescriptor& d = fxTypeDescriptor (typeKey);
         const ParamInfo* const ptbl = paramTable();
+        const int levelKey = sl.cur != nullptr ? sl.cur->levelKey() : -1;
+        int levelK = -1;
+        float levelDval = 0.0f;
+        int cutK[8];
+        float cutD[8];
+        int cutN = 0;
+        int lowCutK = -1;
+        float lowCutD = 0.0f;
+        int shelfK = -1;
+        float shelfD = 0.0f;
         for (int k = 0; k < d.count; ++k)
         {
             const int pk = keys.p[k];
             const float dval = delta != nullptr ? delta[pk] : 0.0f;
+            if (levelKey >= 0 && d.source[k] == levelKey)
+            {
+                levelK = k;
+                levelDval = dval;
+            }
+            if (dval != 0.0f && std::strcmp (ptbl[static_cast<size_t> (d.source[k])].key, "reverb.pre_high_cut") == 0)
+            {
+                shelfK = k;
+                shelfD = dval;
+            }
+            if (dval != 0.0f && std::strcmp (ptbl[static_cast<size_t> (d.source[k])].key, "reverb.pre_low_cut") == 0)
+            {
+                lowCutK = k;
+                lowCutD = dval;
+            }
+            if (dval != 0.0f && cutN < 8 && classicRouteOctaves (ptbl[static_cast<size_t> (d.source[k])].key) > 0.0f)
+            {
+                cutK[cutN] = k;
+                cutD[cutN++] = dval;
+            }
             if (classicCutoff && d.source[k] == index.filterCutoff && dval != 0.0f)
             {
                 const auto& cutoff = ptbl[index.filterCutoff];
@@ -359,6 +389,30 @@ void FxChain::configureSlot (int s, const float* base, const float* delta, const
             const float norm = clamp01 (dval == 0.0f ? base[pk] : modulatedValue (ptbl[static_cast<size_t> (pk)], destLawOf (static_cast<size_t> (pk)), base[pk], dval));
             vbase[static_cast<size_t> (d.source[k])] = fxInstancePlain (typeKey, k, norm);
         }
+        // the cutoff-type destinations of an imported unit: the route moves them in octaves (classicRouteOctaves), not over the pool's normalized scale
+        if (cutN > 0 && sl.cur->classicLevel (vbase.data()))
+            for (int i = 0; i < cutN; ++i)
+            {
+                const size_t src = static_cast<size_t> (d.source[cutK[i]]);
+                const float hz = fxInstancePlain (typeKey, cutK[i], base[keys.p[cutK[i]]]);
+                vbase[src] = std::clamp (hz * std::exp2 (classicRouteOctaves (ptbl[src].key) * cutD[i]), ptbl[src].min, ptbl[src].max);
+            }
+        if (lowCutK >= 0 && sl.cur->classicLevel (vbase.data()))
+        {
+            static const int typeKey2 = findParamIndex (hashKey ("reverb.type"));
+            const size_t src = static_cast<size_t> (d.source[lowCutK]);
+            vbase[src] = classicReverbLowCut (vbase[static_cast<size_t> (typeKey2)], fxInstancePlain (typeKey, lowCutK, base[keys.p[lowCutK]]), lowCutD);
+        }
+        // the High Cut route of an imported Hall (FreqB) moves the damping shelf, the pre cut stays at its stored value
+        if (shelfK >= 0 && sl.cur->classicLevel (vbase.data()) && std::lround (vbase[static_cast<size_t> (findParamIndex (hashKey ("reverb.type")))]) == 2)
+        {
+            const size_t shelf = static_cast<size_t> (findParamIndex (hashKey ("reverb.high_shelf_gain")));
+            vbase[shelf] = classicReverbHallShelf (vbase[shelf], shelfD);
+            vbase[static_cast<size_t> (d.source[shelfK])] = fxInstancePlain (typeKey, shelfK, base[keys.p[shelfK]]);
+        }
+        // the Level knob of an imported unit: the route moves the source knob (gain (2 v)^2), not the dB value (classicLevelDb)
+        if (levelK >= 0 && levelDval != 0.0f && sl.cur->classicLevel (vbase.data()))
+            vbase[static_cast<size_t> (levelKey)] = classicLevelDb (fxInstancePlain (typeKey, levelK, base[keys.p[levelK]]), levelDval);
         if (typeKey == kFxTypeCompressor && index.classicLimit >= 0)
             vbase[static_cast<size_t> (index.classicLimit)] = base[index.classicLimit];
         if (sl.running != nullptr)

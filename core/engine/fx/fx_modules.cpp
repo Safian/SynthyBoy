@@ -170,7 +170,7 @@ struct LfoSyncAlign
 class ChorusModule final : public FxModule
 {
 public:
-    ChorusModule() : FxModule (K ("chorus.level"))
+    ChorusModule() : FxModule (K ("chorus.level"), K (kClassicMarkers[0].key), kClassicMarkers[0].atLeast)
     {
         mix = K ("chorus.mix"); rate = K ("chorus.rate"); sync = K ("chorus.sync"); division = K ("chorus.division"); depth = K ("chorus.depth");
         feedback = K ("chorus.feedback"); d1 = K ("chorus.delay1"); d2 = K ("chorus.delay2"); voices = K ("chorus.voices");
@@ -215,7 +215,7 @@ private:
 class CompressorModule final : public FxModule
 {
 public:
-    CompressorModule() : FxModule (K ("compressor.level"))
+    CompressorModule() : FxModule (K ("compressor.level"), K (kClassicMarkers[1].key), kClassicMarkers[1].atLeast)
     {
         mix = K ("compressor.mix"); attack = K ("compressor.attack"); release = K ("compressor.release"); bands = K ("compressor.bands");
         xLow = K ("compressor.crossover_low"); xHigh = K ("compressor.crossover_high"); limit = K ("compressor.limit"); limitComp = K ("compressor.limit_latency_comp");
@@ -272,7 +272,7 @@ private:
 class DelayModule final : public FxModule
 {
 public:
-    DelayModule() : FxModule (K ("delay.level"))
+    DelayModule() : FxModule (K ("delay.level"), K (kClassicMarkers[2].key), kClassicMarkers[2].atLeast)
     {
         classicMix = K ("delay.classic_mix"); mix = K ("delay.mix"); feedback = K ("delay.feedback"); time = K ("delay.time"); time2 = K ("delay.time2"); sync = K ("delay.sync");
         division = K ("delay.division"); division2 = K ("delay.division2"); style = K ("delay.style"); cutoff = K ("delay.filter_cutoff");
@@ -322,7 +322,7 @@ private:
 class DistortionModule final : public FxModule
 {
 public:
-    DistortionModule() : FxModule (K ("distortion.level"))
+    DistortionModule() : FxModule (K ("distortion.level"), K (kClassicMarkers[3].key), kClassicMarkers[3].atLeast)
     {
         tape = K ("distortion.tape_mode"); type = K ("distortion.type"); drive = K ("distortion.drive"); mix = K ("distortion.mix"); order = K ("distortion.filter_order");
         cutoff = K ("distortion.filter_cutoff"); res = K ("distortion.filter_resonance"); blend = K ("distortion.filter_blend"); keytrack = K ("distortion.filter_keytrack");
@@ -377,7 +377,7 @@ private:
 class EqModule final : public FxModule
 {
 public:
-    EqModule() : FxModule (K ("eq.level"))
+    EqModule() : FxModule (K ("eq.level"), K (kClassicMarkers[4].key), kClassicMarkers[4].atLeast)
     {
         static const char* names[3] = { "low", "mid", "high" };
         for (int b = 0; b < 3; ++b)
@@ -425,7 +425,7 @@ private:
 class FilterModule final : public FxModule
 {
 public:
-    FilterModule() : FxModule (K ("fxfilter.level"))
+    FilterModule() : FxModule (K ("fxfilter.level"), K (kClassicMarkers[5].key), kClassicMarkers[5].atLeast)
     {
         model = K ("fxfilter.model"); style = K ("fxfilter.style"); cutoff = K ("fxfilter.cutoff"); res = K ("fxfilter.resonance"); drive = K ("fxfilter.drive");
         blend = K ("fxfilter.blend"); mix = K ("fxfilter.mix"); var = K ("fxfilter.var");
@@ -451,6 +451,9 @@ public:
         ladderRight = {};
         useClassicLow6 = false;
         useClassicLadderMg = false;
+        highLeft = {};
+        highRight = {};
+        useClassicHigh12 = false;
     }
     void configure (const FxFrame& f, const float* b, const float* d) noexcept override
     {
@@ -521,6 +524,16 @@ public:
                 fx.reset();
             useClassicLow6 = nextClassicLow6;
         }
+        const bool nextClassicHigh12 = useClassicMix && drvDb == 0.0f
+            && filters::extraFilterTypeOf (s.model, s.style) == static_cast<int> (filters::FilterType::High12);
+        if (nextClassicHigh12 != useClassicHigh12)
+        {
+            highLeft = {};
+            highRight = {};
+            if (!nextClassicHigh12 && !useClassicLow6 && !useClassicLadderMg)
+                fx.reset();
+            useClassicHigh12 = nextClassicHigh12;
+        }
         if (nextClassicLadderMg != useClassicLadderMg)
         {
             ladderLeft = {};
@@ -548,6 +561,11 @@ public:
         {
             low6Left.set (s.cutoffHz, f.sampleRate);
             low6Right.set (s.cutoffHzR > 0.0f ? s.cutoffHzR : s.cutoffHz, f.sampleRate);
+        }
+        if (useClassicHigh12)
+        {
+            highLeft.set (s.cutoffHz, s.resonance, f.sampleRate);
+            highRight.set (s.cutoffHzR > 0.0f ? s.cutoffHzR : s.cutoffHz, s.resonance, f.sampleRate);
         }
         if (useClassicLadderMg)
         {
@@ -581,6 +599,11 @@ public:
             {
                 low6Left.process (l + pos, wl, chunk, t0Base + pos, invP, period);
                 low6Right.process (r + pos, wr, chunk, t0Base + pos, invP, period);
+            }
+            else if (useClassicHigh12)
+            {
+                highLeft.process (l + pos, wl, chunk, t0Base + pos, invP, period);
+                highRight.process (r + pos, wr, chunk, t0Base + pos, invP, period);
             }
             else if (useClassicLadderMg)
             {
@@ -772,6 +795,61 @@ private:
         }
     };
 
+    // The imported High 12 FX filter: an analogue second order high pass g s^2 / (s^2 + s / Q + 1) at the corner of the source cutoff scale (the Freq knob spans 136.782 semitones from
+    // 440 Hz * 2^(-69 / 12), the importer maps it over 135), with the passband gain g = 1 / (1 + 4 r) and Q = 1 / (2 (1 - r^(1/4))) for the resonance r = 0 .. 1 (fit over r = 0 .. 0.85
+    // on noise captures, 0.05 .. 0.15 dB rms; above r = 0.9 the Q is capped, the capture resolution stops there). A TPT state variable filter gives the prewarped corner.
+    struct ClassicHigh12
+    {
+        static constexpr float kPassbandPerResonance = 4.0f;
+        static constexpr float kMaxQ = 100.0f;   // numerical guard above the measured range (r = 0.98 already asks for Q 99)
+        float ic1 = 0.0f, ic2 = 0.0f, lastCutoff = 0.0f, lastRes = -1.0f;
+        double lastRate = 0.0;
+        ControlRamp gRamp, kRamp, gainRamp;
+
+        void set (float hz, float res, double rate) noexcept
+        {
+            float nextG = gRamp.cur;
+            if (hz != lastCutoff || rate != lastRate)
+            {
+                const float sourcePosition = std::max (0.0f, (12.0f * std::log2 (std::max (hz, 1.0f) / 440.0f) + 69.0f) / 135.0f);
+                const float sourceHz = 440.0f * std::exp2 ((136.782f * sourcePosition - 69.0f) / 12.0f);
+                nextG = std::tan (kPif * std::min (sourceHz, 0.49f * static_cast<float> (rate)) / static_cast<float> (rate));
+                lastCutoff = hz;
+                lastRate = rate;
+            }
+            float nextK = kRamp.cur, nextGain = gainRamp.cur;
+            if (res != lastRes)
+            {
+                const float r = clamp01 (res);
+                nextK = std::max (2.0f * (1.0f - std::sqrt (std::sqrt (r))), 1.0f / kMaxQ);   // 1 / Q
+                nextGain = 1.0f / (1.0f + kPassbandPerResonance * r);
+                lastRes = res;
+            }
+            gRamp.set (nextG);
+            kRamp.set (nextK);
+            gainRamp.set (nextGain);
+        }
+
+        void process (const float* input, float* output, int n, int t0, float invP, int period) noexcept
+        {
+            const bool changing = gRamp.active (period) || kRamp.active (period) || gainRamp.active (period);
+            for (int i = 0; i < n; ++i)
+            {
+                const float g = changing ? gRamp.at (t0, i, invP) : gRamp.cur;
+                const float k = changing ? kRamp.at (t0, i, invP) : kRamp.cur;
+                const float gain = changing ? gainRamp.at (t0, i, invP) : gainRamp.cur;
+                const float a1 = 1.0f / (1.0f + g * (g + k)), a2 = g * a1, a3 = g * a2;
+                const float x = input[i];
+                const float v3 = x - ic2;
+                const float v1 = a1 * ic1 + a2 * v3;
+                const float v2 = ic2 + a2 * ic1 + a3 * v3;
+                ic1 = flushDenormal (2.0f * v1 - ic1);
+                ic2 = flushDenormal (2.0f * v2 - ic2);
+                output[i] = gain * (x - k * v1 - v2);
+            }
+        }
+    };
+
     // The imported Allpasses FX filter: the source renders it as a pure delay of 1.1 / cutoff seconds with a 147 Hz, Q 0.63 high pass behind it (not a dispersive allpass
     // chain): the impulse response of the Lead R0-4 Allpasses at Wet 100 % has one tap of +0.946 at an integer number of samples that follows the Freq knob (373 samples at
     // 141 Hz, 3022 at 17.8 Hz, 6 at 9.1 kHz) and a low cut of -20 dB at 50 Hz, -7.7 at 100 Hz, -3.5 at 159 Hz, -0.5 at 400 Hz, flat above (m-398).
@@ -853,13 +931,14 @@ private:
 
     FilterUnit fx;
     float wetGain = 1.0f, dryGain = 0.0f;
-    bool useClassicMix = false, useClassicLow6 = false, useClassicLadderMg = false, useClassicAllpasses = false, useClassicRingMod = false;
+    bool useClassicMix = false, useClassicLow6 = false, useClassicLadderMg = false, useClassicHigh12 = false, useClassicAllpasses = false, useClassicRingMod = false;
     ClassicRingMod ringMod;
     double ringRate = 48000.0;
     float ringHz = 0.0f, ringDriveGain = 1.0f;
     ClassicAllpasses allpasses;
     ClassicLow6 low6Left, low6Right;
     ClassicLadderMg ladderLeft, ladderRight;
+    ClassicHigh12 highLeft, highRight;
     ControlRamp wetGainRamp, dryGainRamp;
     int model, style, cutoff, res, drive, blend, mix, var, keytrack, pan, combOffset, formantX, formantY, formantRes, formantSpread, formantTranspose, cleanMode, classicMix;
 };
@@ -868,7 +947,7 @@ private:
 class FlangerModule final : public FxModule
 {
 public:
-    FlangerModule() : FxModule (K ("flanger.level"))
+    FlangerModule() : FxModule (K ("flanger.level"), K (kClassicMarkers[6].key), kClassicMarkers[6].atLeast)
     {
         mix = K ("flanger.mix"); feedback = K ("flanger.feedback"); rate = K ("flanger.rate"); sync = K ("flanger.sync"); division = K ("flanger.division");
         depth = K ("flanger.depth"); center = K ("flanger.center"); phase = K ("flanger.phase_offset"); classicMode = K ("flanger.classic_mode");
@@ -922,7 +1001,7 @@ private:
 class PhaserModule final : public FxModule
 {
 public:
-    PhaserModule() : FxModule (K ("phaser.level"))
+    PhaserModule() : FxModule (K ("phaser.level"), K (kClassicMarkers[7].key), kClassicMarkers[7].atLeast)
     {
         mix = K ("phaser.mix"); feedback = K ("phaser.feedback"); rate = K ("phaser.rate"); sync = K ("phaser.sync"); division = K ("phaser.division");
         depth = K ("phaser.depth"); center = K ("phaser.center"); blend = K ("phaser.blend"); phase = K ("phaser.phase_offset"); depth2 = K ("phaser.depth2");
@@ -968,7 +1047,7 @@ private:
 class ReverbModule final : public FxModule
 {
 public:
-    ReverbModule() : FxModule (K ("reverb.level"))
+    ReverbModule() : FxModule (K ("reverb.level"), K (kClassicMarkers[8].key), kClassicMarkers[8].atLeast)
     {
         classicMix = K ("reverb.classic_mix"); mix = K ("reverb.mix"); size = K ("reverb.size"); decay = K ("reverb.decay"); pre = K ("reverb.predelay"); lowCut = K ("reverb.pre_low_cut");
         highCut = K ("reverb.pre_high_cut"); hsCut = K ("reverb.high_shelf_cutoff"); hsGain = K ("reverb.high_shelf_gain"); lsCut = K ("reverb.low_shelf_cutoff");
@@ -1038,7 +1117,7 @@ private:
 class HyperModule final : public FxModule
 {
 public:
-    HyperModule() : FxModule (K ("hyperdim.level"))
+    HyperModule() : FxModule (K ("hyperdim.level"), K (kClassicMarkers[9].key), kClassicMarkers[9].atLeast)
     {
         rate = K ("hyperdim.rate"); unison = K ("hyperdim.unison"); detune = K ("hyperdim.detune"); mix = K ("hyperdim.mix");
         dimSize = K ("hyperdim.dim_size"); dimMix = K ("hyperdim.dim_mix"); retrig = K ("hyperdim.retrig"); classicMode = K ("hyperdim.classic_mode");
@@ -1154,7 +1233,7 @@ private:
 class UtilityModule final : public FxModule
 {
 public:
-    UtilityModule() : FxModule (K ("utility.level"))
+    UtilityModule() : FxModule (K ("utility.level"), K (kClassicMarkers[10].key), kClassicMarkers[10].atLeast)
     {
         polL = K ("utility.polarity_l"); polR = K ("utility.polarity_r"); lpf = K ("utility.lpf"); hpf = K ("utility.hpf"); monoBass = K ("utility.mono_bass");
         monoFreq = K ("utility.mono_freq"); width = K ("utility.width"); pan = K ("utility.pan"); mix = K ("utility.mix");
@@ -1227,7 +1306,7 @@ private:
 class BodeModule final : public FxModule
 {
 public:
-    BodeModule() : FxModule (K ("bode.level"))
+    BodeModule() : FxModule (K ("bode.level"), K (kClassicMarkers[11].key), kClassicMarkers[11].atLeast)
     {
         mono = K ("bode.mono_input"); shift = K ("bode.shift"); range = K ("bode.range"); dir = K ("bode.dir"); width = K ("bode.width"); delay = K ("bode.delay");
         sync = K ("bode.sync"); division = K ("bode.division"); feed = K ("bode.feed"); balance = K ("bode.balance"); blur = K ("bode.blur"); mix = K ("bode.mix");
@@ -1302,7 +1381,7 @@ private:
 class ConvolveModule final : public FxModule
 {
 public:
-    ConvolveModule() : FxModule (K ("convolve.level"))
+    ConvolveModule() : FxModule (K ("convolve.level"), K (kClassicMarkers[12].key), kClassicMarkers[12].atLeast)
     {
         ir = K ("convolve.ir"); size = K ("convolve.size"); tone = K ("convolve.tone"); phiMin = K ("convolve.phi_min"); predelay = K ("convolve.predelay");
         sync = K ("convolve.sync"); division = K ("convolve.division"); attack = K ("convolve.attack"); decay = K ("convolve.decay"); damp = K ("convolve.damp");
