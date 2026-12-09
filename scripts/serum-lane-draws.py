@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """RandomPhase start draws of every unison lane of one oscillator on the reference runner, per note of a phrase.
 
-Usage: scripts/serum-lane-draws.py OUT_DIR --base PRESET --osc N --unison U [--raw] [--separate-lanes] [--notes NOTES] [--length S] [--poly N] [--detune D] [--lead-in NOTES] [--tag T] [--json FILE]
+Usage: scripts/serum-lane-draws.py OUT_DIR --base PRESET --osc N --unison U [--raw] [--cents C] [--separate-lanes] [--notes NOTES] [--length S] [--poly N] [--detune D] [--lead-in NOTES] [--tag T] [--json FILE]
   The measured oscillator is a sine table with unison stereo 100 and the detune --detune (default 0.5, about 100 cents at the outer lane, so that the lanes sit at
   distinct frequencies); every other oscillator, modulation, filter and FX is off. One capture with RandomPhase 100 and one with 0 per setup. In every note the
   complex amplitude of every lane (frequencies f0 * 2^(m * step / 1200), m = -(U // 2) .. U // 2) is fitted by least squares in both channels over the window
@@ -104,6 +104,7 @@ def main() -> int:
     ap.add_argument("--tag", default="")
     ap.add_argument("--dump-amps", action="store_true", help="print the fitted lane amplitudes of the RandomPhase 0 capture")
     ap.add_argument("--octave", type=int, default=0, help="octave offset of the oscillator in the base preset (raw mode)")
+    ap.add_argument("--cents", type=float, default=0.0, help="further pitch offset in cents of the oscillator in the base preset (raw mode): its coarse pitch plus fine tune")
     ap.add_argument("--min-amp", type=float, default=0.1, help="lanes weaker than this fraction of the strongest are left out")
     ap.add_argument("--separate-lanes", action="store_true", help="with --raw: linear detune mode, range 2 semitones and no unison stack, so that every lane has its own known frequency")
     ap.add_argument("--set-octave", type=int, default=None, help="with --raw: write this octave into the oscillator (a higher pitch spaces the lanes wider in Hz); pass the same value as --octave")
@@ -151,7 +152,7 @@ def main() -> int:
     for item in notes:
         key, _, ts, ln = item.split(":")
         key, ts, ln = int(key), float(ts) + shift, float(ln)
-        f0 = 440.0 * 2.0 ** ((key - 69.0 + 12.0 * a.octave) / 12.0)
+        f0 = 440.0 * 2.0 ** ((key - 69.0 + 12.0 * a.octave + a.cents / 100.0) / 12.0)
         ms = list(range(-half, half + 1)) if u % 2 else [m for m in range(-half, half + 1) if m != 0]
         offs = [f0 * (2.0 ** (m * step_cents / 1200.0) - 1.0) for m in ms]
         lo, hi = ts + 0.04, ts + min(0.34, ln - 0.05)

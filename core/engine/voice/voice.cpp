@@ -2424,6 +2424,26 @@ void Voice::render (const MixOut& out, int n, int t0) noexcept
                 break;
             default: break;
         }
+        // an imported phaser delays what passes it by the round trip of its double rate chain, the source phaser does not: the sends of a source that feeds the filters go through
+        // the same round trip
+        const bool filterDest = dest <= 2 || dest == 5;
+        if (filterDest && srcId >= 0 && ((send1 > 0.0f && gSend1 > 0.0f) || (send2 > 0.0f && gSend2 > 0.0f)))
+        {
+            int owner = -1;
+            for (int f = 0; f < 2; ++f)
+                if (filtOn[f] && filt[f].hasPhaserLatency())
+                    owner = f;
+            if (owner >= 0)
+            {
+                float sendL[kControlPeriod], sendR[kControlPeriod];
+                filt[owner].matchPhaserLatency (a, b, sendL, sendR, n, 2 + srcId);
+                if (send1 > 0.0f && gSend1 > 0.0f)
+                    toTarget (1, env1, sendL, sendR, send1 * gSend1);
+                if (send2 > 0.0f && gSend2 > 0.0f)
+                    toTarget (2, env1, sendL, sendR, send2 * gSend2);
+                return;
+            }
+        }
         if (send1 > 0.0f && gSend1 > 0.0f)
             toTarget (1, env1, a, b, send1 * gSend1);
         if (send2 > 0.0f && gSend2 > 0.0f)
@@ -2658,6 +2678,16 @@ void Voice::render (const MixOut& out, int n, int t0) noexcept
         {
             const auto& previous = filtDryPrev[f].amount > 0.0f ? filtDryPrev[f] : filtDry[f];
             const auto& next = filtDry[f].amount > 0.0f ? filtDry[f] : previous;
+            // the imported phaser delays its signal by its double rate round trip, the source phaser does not: the dry branch goes through the same round trip
+            float dryEqL[kControlPeriod], dryEqR[kControlPeriod];
+            const float* dryInL = fin_L[f];
+            const float* dryInR = fin_R[f];
+            if (filt[f].hasPhaserLatency())
+            {
+                filt[f].matchPhaserLatency (fin_L[f], fin_R[f], dryEqL, dryEqR, n, 0);
+                dryInL = dryEqL;
+                dryInR = dryEqR;
+            }
             for (int k = 0; k < n; ++k)
             {
                 const float t = static_cast<float> (t0 + k + 1) * invP;
@@ -2667,13 +2697,13 @@ void Voice::render (const MixOut& out, int n, int t0) noexcept
                 const float knee = lerp (previous.knee, next.knee, t);
                 if (knee > 0.0f)
                 {
-                    fout_L[f][k] = wet * fout_L[f][k] + dry * classicFilterDriveSample (fin_L[f][k], knee);
-                    fout_R[f][k] = wet * fout_R[f][k] + dry * classicFilterDriveSample (fin_R[f][k], knee);
+                    fout_L[f][k] = wet * fout_L[f][k] + dry * classicFilterDriveSample (dryInL[k], knee);
+                    fout_R[f][k] = wet * fout_R[f][k] + dry * classicFilterDriveSample (dryInR[k], knee);
                 }
                 else
                 {
-                    fout_L[f][k] = wet * fout_L[f][k] + dry * fin_L[f][k];
-                    fout_R[f][k] = wet * fout_R[f][k] + dry * fin_R[f][k];
+                    fout_L[f][k] = wet * fout_L[f][k] + dry * dryInL[k];
+                    fout_R[f][k] = wet * fout_R[f][k] + dry * dryInR[k];
                 }
             }
         }
@@ -2761,6 +2791,12 @@ void Voice::render (const MixOut& out, int n, int t0) noexcept
     {
         runFilter (0);
         runFilter (1);
+        // parallel: an imported phaser delays its output by the round trip of its double rate chain, the source phaser does not: the filter beside it goes through the same round trip
+        // (the sends of the sources that feed the filters do too, see route ())
+        if (usedFin[0] && usedFin[1])
+            for (int f = 0; f < 2; ++f)
+                if (filtOn[f] && filt[f].hasPhaserLatency() && !(filtOn[1 - f] && filt[1 - f].hasPhaserLatency()))
+                    filt[f].matchPhaserLatency (fout_L[1 - f], fout_R[1 - f], fout_L[1 - f], fout_R[1 - f], n, 1);
         toMain (0, false);
         toMain (1, false);
     }

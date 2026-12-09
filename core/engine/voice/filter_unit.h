@@ -227,6 +227,7 @@ public:
         const bool phaserStage = s.classicImported && s.phaserStages > 0;   // the cubic input stage of the imported phaser is inside the filter (at the double rate), not in front of it
         curDriveScale = phaserStage ? 1.0f : s.inputDriveScale;
         curDriveKnee = phaserStage ? 0.0f : s.inputDriveKnee;
+        phaserLatency = phaserStage && s.model >= filters::kFirstExtraModel;
         if (classic)
             return;
         if (!left || !right)
@@ -297,6 +298,16 @@ public:
         }
         right->setParams (p);
         trim = 1.0f;
+    }
+
+    /** The imported phaser runs its chain at the double rate and so delays its signal by the round trip of the half-band pair; the source phaser has no such latency relative to the dry
+        signal. A branch that sums with the output of this filter (its own dry branch, `slot` 0; the output of the filter beside it in the parallel routing, `slot` 1) goes through
+        the same round trip, in place. False when this filter is not an imported phaser (then nothing is to be matched). */
+    bool hasPhaserLatency() const noexcept { return phaserLatency && left != nullptr && right != nullptr; }
+    void matchPhaserLatency (const float* inL, const float* inR, float* outL, float* outR, int n, int slot) noexcept
+    {
+        left->matchPhaserLatency (inL, outL, n, slot);
+        right->matchPhaserLatency (inR, outR, n, slot);
     }
 
     /** Sets the drawn PZ SVF frequency-response curve on both channels (empty/flat = identity). */
@@ -598,7 +609,7 @@ private:
         }
     };
     GainMemo cleanIn, cleanOut;
-    bool classic = false, scalarOnly = false;
+    bool classic = false, scalarOnly = false, phaserLatency = false;
     bool sameStartLR = true, sameEndLR = true, steadyL = true, steadyR = true; // sameParams of (prevP, prevPR), (curP, curPR), (prevP, curP), (prevPR, curPR): set () decides them once
     float trim = 1.0f;
     float prevDriveScale = 1.0f, curDriveScale = 1.0f, prevDriveKnee = 0.0f, curDriveKnee = 0.0f;

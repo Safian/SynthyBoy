@@ -93,6 +93,10 @@ public:
     /** Silences state buffers and resets smoothing filters to current parameter targets. */
     void reset() noexcept;
 
+    /** The block after the round trip of the imported phaser's double rate chain (the latency and phase the phaser gives its own input); `slot` 0 .. 7 are independent branches
+        (the dry branch of the Wet mix, the output of the filter beside it, the sends of a source). In place is allowed; the state is cleared by reset (). */
+    void matchPhaserLatency (const float* in, float* out, int numSamples, int slot) noexcept;
+
     /** Sets active filter type from FilterType enum or integer index [0, 79]. */
     void setType (int type) noexcept;
 

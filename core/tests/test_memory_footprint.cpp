@@ -293,6 +293,35 @@ TEST (memory_growable_low_can_raise_polyphony_without_reprepare)
     CHECK_EQ (e->activeVoices(), 28);
 }
 
+TEST (memory_exact_band_morph_buffer_is_allocated_only_for_imported_oscillators)
+{
+    // The exact wavetable read of an imported plain table (osc*.unison.law = 1) holds one morph buffer of 2 groups x 2 cycles x (2048 + 4) floats = 32,832 bytes per voice and oscillator.
+    // A native preset (law 0, no morph) allocates none of it: the engine prepared with n imported oscillators allocates n x pool size buffers more than the same engine prepared native.
+    constexpr unsigned long long kBufferBytes = 2ull * 2ull * (2048ull + 4ull) * sizeof (float);
+    warmBank();
+    auto prepared = [&] (int importedOscillators)
+    {
+        const auto before = snapshot();
+        auto e = createSynthEngine();
+        for (int o = 1; o <= importedOscillators; ++o)
+            setKey (*e, (std::string ("osc") + std::to_string (o) + ".unison.law").c_str(), 1.0f);
+        e->prepare (kSr, kBlock, key61Quality());
+        const auto after = snapshot();
+        return std::pair<unsigned long long, unsigned long long> { after.allocs - before.allocs, after.bytes - before.bytes };
+    };
+    const auto native = prepared (0);
+    const auto nativeAgain = prepared (0);
+    CHECK_EQ (native.first, nativeAgain.first);
+    CHECK_EQ (native.second, nativeAgain.second);
+    const int pool = key61Quality().maxVoices + 4;   // the voice cap and the four spares of a fixed device profile
+    for (int imported = 1; imported <= 4; ++imported)
+    {
+        const auto with = prepared (imported);
+        CHECK_EQ (with.first - native.first, static_cast<unsigned long long> (pool * imported));
+        CHECK_EQ (with.second - native.second, static_cast<unsigned long long> (pool * imported) * kBufferBytes);
+    }
+}
+
 TEST (memory_report_four_instances_low)
 {
     warmBank();
