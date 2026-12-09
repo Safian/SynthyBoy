@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "fx/fx_module.h"
+#include "matrix/mod_matrix.h"
 #include "synthyboy/user_content.h"
 #include "synthyboy/engine.h"
 #include "synthyboy/fx_types.h"
@@ -95,8 +96,23 @@ int traceRoutes (const float* base, const StateContent& content, const std::vect
     {
         if (!moved[j] || moduleKey[j] < 0) continue;
         auto points = std::move (trace[j]);
+        // the rack of the engine moves the cutoff of an FX filter with the classic depth on in semitones of the 135 note span (FxChain::update): the readout gives the instance value
+        // of the generic law, its difference to the stored value is the route depth
+        const int cutoffKey = findParamIndex (hashKey ("fxfilter.cutoff"));
+        const int classicKey = findParamIndex (hashKey ("filter.classic_cutoff_depth"));
+        const bool semitoneCutoff = instanceSlot && type == kFxTypeFilter && moduleKey[j] == cutoffKey && classicKey >= 0 && base[classicKey] >= 0.5f;
+        const float baseInstance = base[static_cast<size_t> (keyOf[j])];
         for (auto& p : points)
-            p.second = instanceSlot ? fxInstancePlain (type, static_cast<int> (j), static_cast<float> (p.second)) : p.second;
+        {
+            if (semitoneCutoff)
+            {
+                const auto& info = paramTable()[static_cast<size_t> (cutoffKey)];
+                const float hz = fxInstancePlain (type, static_cast<int> (j), baseInstance);
+                p.second = std::clamp (hz * std::exp2 (synth::kClassicFilterCutoffSpan * static_cast<float> (p.second - baseInstance) / 12.0f), info.min, info.max);
+            }
+            else
+                p.second = instanceSlot ? fxInstancePlain (type, static_cast<int> (j), static_cast<float> (p.second)) : p.second;
+        }
         out.emplace_back (moduleKey[j], std::move (points));
     }
     return static_cast<int> (out.size());
@@ -107,7 +123,7 @@ int main (int argc, char** argv)
 {
     if (argc < 5)
     {
-        std::fprintf (stderr, "usage: synthyboy_fx_replay PRESET SLOT_0_TO_16 INPUT.wav OUTPUT.wav [--bpm BPM] [--content-dir DIR] [--script module.key=FILE ...] [--routes NOTES DURATION [--routes-dump PREFIX]] [module.key=plain_value ...]\n"
+        std::fprintf (stderr, "usage: synthyboy_fx_replay PRESET SLOT_0_TO_16 INPUT.wav OUTPUT.wav [--bpm BPM] [--content-dir DIR] [--script module.key=FILE ...] [--routes NOTES DURATION [--routes-dump PREFIX]] [--show] [module.key=plain_value ...]\n"
                              "  --routes: the modulation routes onto the parameters of the slot (the preset's mod slots, macros, LFOs, envelopes, velocity) are evaluated by the engine on the note script\n"
                              "  NOTES (note:velocity:start:length,...) over DURATION seconds and replayed; a parameter given as module.key=value or --script is not overridden by a route\n");
         return 2;
@@ -156,6 +172,7 @@ int main (int argc, char** argv)
     synth::FxFrame frame;
     std::string contentDir = (std::filesystem::path (argv[1]).parent_path() / "content").string();
     std::string routeNotes, routeDump;
+    bool showValues = false;
     std::vector<int> fixedKeys;   // keys given by --script or as a value: a route does not override them
     double routeSeconds = 0.0;
     for (int i = 5; i < argc; ++i)
@@ -170,6 +187,11 @@ int main (int argc, char** argv)
             routeNotes = argv[++i];
             routeSeconds = std::strtod (argv[++i], nullptr);
             if (!(routeSeconds > 0.0 && routeSeconds < 3600.0)) return 2;
+            continue;
+        }
+        if (field == "--show")
+        {
+            showValues = true;
             continue;
         }
         if (field == "--routes-dump")
@@ -224,6 +246,9 @@ int main (int argc, char** argv)
             fixedKeys.push_back (key);
         }
     }
+    if (showValues)
+        for (int j = 0; j < desc.count; ++j)
+            std::fprintf (stderr, "param %s %g\n", paramTable()[static_cast<size_t> (desc.source[j])].key, static_cast<double> (values.plain[static_cast<size_t> (desc.source[j])]));
     if (!routeNotes.empty())
     {
         std::vector<RouteNote> notes;
