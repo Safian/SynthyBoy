@@ -16,6 +16,10 @@ Usage: scripts/serum-feature-census.py --serum-root DIR [--importer BIN] [--work
   --out FILE      the full result as JSON (per family and value: presets, mapped; per preset: its features and unmapped pairs)
   --report FILE   write (replace) the section "Survey 1: feature census" of the markdown report FILE
   --limit N       only the first N presets (a quick check)
+  --category A,B  only the presets of these categories (the directory under Presets/Factory, e.g. Drumkit,Drum,Loop)
+  --compare-with IDS  with --category: print the features the category's presets use that none of the named calibration cases (comma list of manifest ids, cohort
+                  `calibration` only; --manifest FILE, default tools/preset-render/serum-factory-holdout.json) uses, by number of category presets (--compare-min N,
+                  default 3), with the presets of the category that lose the value when --importer is given
   --rack-list RESULT.json  print the FX rack's ranked unmapped list (unit family, value, presets) of an earlier --out result and the number of presets without an unmapped rack value
   --rack-out FILE   the same list for this run; --rack-top N the rows (default 60)
   Exit 0 when the census ran, 1 on a usage error or when no preset could be read.
@@ -248,6 +252,30 @@ def write_section(path, section, text):
     path.write_text((old.rstrip() + "\n\n" if old.strip() else "") + text)
 
 
+def compare(a, root, per, families) -> int:
+    """Features used by >= --compare-min presets of the category and by none of the named calibration cases."""
+    manifest = json.loads(a.manifest.read_text())
+    cases = {c["id"]: c for c in manifest["cases"]}
+    known = set()
+    for cid in (x.strip() for x in a.compare_with.split(",")):
+        case = cases.get(cid)
+        if case is None or case.get("cohort") != "calibration":
+            print(f"--compare-with: {cid} is not a calibration case of the manifest", file=sys.stderr)
+            return 1
+        _, feats, err = load_one(root / "Factory" / case["preset"])
+        if err:
+            print(f"{cid}: {err}", file=sys.stderr)
+            return 1
+        known |= set(feats)
+    count = Counter(pair for p in per.values() for pair in p["features"] if pair not in known)
+    rows = sorted(((c, f, v) for (f, v), c in count.items() if c >= a.compare_min), key=lambda r: (-r[0], r[1], r[2]))
+    print(f"category presets {len(per)}, features not in {a.compare_with}: {len(rows)} with at least {a.compare_min} presets")
+    for c, f, v in rows:
+        lost = families[f][v].get("unmapped_presets")
+        print(f"{c:4d} {f} = {v}" + (f"   (unmapped for {lost})" if lost else ""))
+    return 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--rack-list", type=Path, metavar="RESULT.json", help="print the rack's ranked unmapped list of an earlier --out result and exit (no import)")
@@ -261,6 +289,10 @@ def main() -> int:
     ap.add_argument("--report", type=Path)
     ap.add_argument("--jobs", type=int, default=3)
     ap.add_argument("--limit", type=int)
+    ap.add_argument("--category", help="comma list of categories (directory under Presets/Factory)")
+    ap.add_argument("--compare-with", help="comma list of calibration case ids of --manifest")
+    ap.add_argument("--compare-min", type=int, default=3)
+    ap.add_argument("--manifest", type=Path, default=Path(__file__).resolve().parent.parent / "tools/preset-render/serum-factory-holdout.json")
     a = ap.parse_args()
     if a.rack_list:
         print(rack_list(json.loads(a.rack_list.read_text()), a.rack_top, a.rack_match)[0], end="")
@@ -269,6 +301,9 @@ def main() -> int:
         ap.error("--serum-root is required")
     root = a.serum_root / "Presets"
     files = sorted(root.rglob("*.SerumPreset"), key=lambda p: str(p.relative_to(root)).encode())[: a.limit]
+    if a.category:
+        cats = {c.strip() for c in a.category.split(",")}
+        files = [f for f in files if len(f.relative_to(root).parts) > 2 and f.relative_to(root).parts[1] in cats]
     if not files:
         print(f"no presets under {root}", file=sys.stderr)
         return 1
@@ -313,6 +348,8 @@ def main() -> int:
     if a.out:
         a.out.parent.mkdir(parents=True, exist_ok=True)
         a.out.write_text(json.dumps(result, indent=1) + "\n")
+    if a.compare_with:
+        return compare(a, root, per, families)
     if a.rack_out and joined:
         a.rack_out.write_text(rack_list(result, a.rack_top)[0])
     if a.report:

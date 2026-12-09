@@ -2616,6 +2616,31 @@ TEST (serum_clip_player_imports_the_selected_static_clip_as_key_clip_notes)
     }
 }
 
+// An enabled clip player whose patch does not store the keyboard clip, or the span mode of that clip, plays nothing in the reference (the render equals the one with the
+// player off, m-559): the importer keeps it off and accounts for every stored value.
+TEST (serum_clip_player_without_a_stored_keyboard_clip_is_inert)
+{
+    const auto clipNote = [] (int key, double at)
+    { return map ({ { "timeStamp", num (at) }, { "length", num (0.25) }, { "noteNum", num (key) }, { "channel", num (0) }, { "attributes", nums ({ 0.8, 1.0, 0.0, 0.5 }) } }); };
+    const auto build = [&] (bool select, bool span)
+    {
+        Preset p;
+        p.set ("ClipPlayer0", map ({ { "plainParams", select ? plain ({ { "kParamEnabled", 1 }, { "kParamSpanKeyboardClip", 0 } }) : plain ({ { "kParamEnabled", 1 } }) } }));
+        p.set ("MidiClip0", map ({ { "plainParams", span ? map (withText ({}, { { "kParamSpanKeyboardMode", "Offset" } })) : dflt() },
+                                   { "clip", map ({ { "regionEndBeats", num (1.0) }, { "notes", arr ({ clipNote (36, 0.0), clipNote (42, 0.5) }) } }) } }));
+        return run (p.file());
+    };
+    for (const SerumImportResult& inert : { build (false, false), build (false, true), build (true, false) })
+    {
+        CHECK_EQ (inert.report.unaccounted, 0);
+        CHECK (! inert.clip.enabled);
+        CHECK_EQ (norm (inert, "clip.on"), 0.0f);
+    }
+    const SerumImportResult active = build (true, true);
+    CHECK_EQ (active.report.unaccounted, 0);
+    CHECK (active.clip.enabled);
+}
+
 // A modulation route whose destination FX unit is disabled (a stored kParamEnable of 0 that nothing modulates) is reported as inactive, the same as a route to a disabled
 // oscillator; the unit id counts the units of the racks in order. The unit list side lives here (`prepareReportPaths`), the route side in serum_fx.cpp (`modSlots`); until that
 // side looks the unit up this test prints a PENDING line instead of checking.
