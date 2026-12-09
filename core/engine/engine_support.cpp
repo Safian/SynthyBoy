@@ -65,7 +65,7 @@ bool implementedKey (const std::string& k)
     if (head == "warp")
         return rest == "classic_transfer";
     if (head == "noise")
-        return inList (rest, { "on", "level", "pan", "destination", "env1", "sample", "stereo", "type", "pitch", "fine", "keytrack", "phase", "random_phase", "loop", "bounce", "filter", "filter_blend", "bus1_send", "bus2_send" });
+        return inList (rest, { "on", "level", "pan", "destination", "env1", "sample", "stereo", "type", "pitch", "fine", "keytrack", "phase", "random_phase", "loop", "bounce", "filter", "filter_blend", "bus1_send", "bus2_send", "map.key_low", "map.key_high" });
     if (head == "filter1" || head == "filter2")
         return inList (rest, { "on", "model", "style", "cutoff", "resonance", "drive", "source_drive", "source_gain_law", "source_wet_trim", "blend", "mix", "keytrack", "var", "level", "env1", "destination", "pan", "clean_mode",
                                "comb_offset", "formant.x", "formant.y", "formant.resonance", "formant.spread", "formant.transpose", "bus1_send", "bus2_send" });

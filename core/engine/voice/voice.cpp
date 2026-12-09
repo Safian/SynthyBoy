@@ -2008,7 +2008,9 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
     else
     {
         const NoiseIdx& ni = pi.noise;
-        noiseCh.on = P (ni.on) >= 0.5f;
+        // the key zone of the noise source (imported presets; the native range is the whole keyboard, m-561)
+        const bool noiseInZone = ni.keyLow < 0 || (keyNum >= static_cast<int> (P (ni.keyLow) + 0.5f) && keyNum <= static_cast<int> (P (ni.keyHigh) + 0.5f));
+        noiseCh.on = P (ni.on) >= 0.5f && noiseInZone;
         noiseCh.dest = static_cast<int> (P (ni.destination) + 0.5f);
         noiseBlend = ni.filterBlend >= 0 ? clamp01 (P (ni.filterBlend) * 0.01f) : 0.0f;
         if (noiseCh.dest == 5)

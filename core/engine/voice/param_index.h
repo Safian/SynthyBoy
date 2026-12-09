@@ -30,6 +30,7 @@ struct NoiseIdx
     int filterBlend, bus1Send, bus2Send;
     int type, phase, randomPhase, loop, bounce;
     int classicPlayback, classicPitchOffset;
+    int keyLow, keyHigh;
 };
 
 struct FilterIdx

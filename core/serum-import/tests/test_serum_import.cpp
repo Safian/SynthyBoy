@@ -562,6 +562,24 @@ TEST (serum_sub_oscillator_pitch_tracking_and_coarse_destination)
     CHECK (entryWith (r, "sub_pitch_track") >= 0);
 }
 
+// The noise oscillator has a key zone and the sub oscillator plays its stored Coarse as semitones on top of octave / pitch / fine (m-561, m-562)
+TEST (serum_noise_key_zone_and_sub_coarse_semitones)
+{
+    Preset p;
+    p.set ("Oscillator3", map ({ { "plainParams", plain ({ { "kParamEnable", 1 }, { "kParamKeyZoneMin", 60 }, { "kParamKeyZoneMax", 72 } }) } }));
+    p.set ("Oscillator4", map ({ { "plainParams", plain ({ { "kParamEnable", 1 }, { "kParamCoarsePit", -12.0 }, { "kParamPitch", 2.0 }, { "kParamFine", 50.0 } }) } }));
+    const SerumImportResult r = run (p.file());
+    CHECK_EQ (r.report.unaccounted, 0);
+    CHECK_EQ (norm (r, "noise.map.key_low"), 60.0f);
+    CHECK_EQ (norm (r, "noise.map.key_high"), 72.0f);
+    CHECK_NEAR (norm (r, "osc4.pitch_coarse"), -9.5, 1e-3);
+    Preset q;
+    q.set ("Oscillator3", map ({ { "plainParams", plain ({ { "kParamEnable", 1 } }) } }));
+    const SerumImportResult s = run (q.file());
+    CHECK_EQ (norm (s, "noise.map.key_low"), 0.0f);
+    CHECK_EQ (norm (s, "noise.map.key_high"), 127.0f);
+}
+
 // A noise file with key tracking on plays at the rate of its key relative to C5: noise.keytrack on and the pitch 12 st lower; a generated colour ignores the switch
 TEST (serum_noise_file_key_tracking_is_rate_one_at_c5_and_a_colour_ignores_it)
 {

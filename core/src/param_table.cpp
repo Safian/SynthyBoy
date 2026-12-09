@@ -1111,6 +1111,8 @@ constexpr ParamInfo kRaw[] = {
     SB_PCT ("rlfo2.smooth", "Random LFO 2 Smooth", "Random LFO 2", 0.0f, kAuto),
     SB_PCT ("rlfo3.smooth", "Random LFO 3 Smooth", "Random LFO 3", 0.0f, kAuto),
     SB_PCT ("rlfo4.smooth", "Random LFO 4 Smooth", "Random LFO 4", 0.0f, kAuto),
+    whole ("noise.map.key_low", "Noise Key Low", "Noise", 0.0f, 127.0f, 0.0f, Unit::none, kAuto),
+    whole ("noise.map.key_high", "Noise Key High", "Noise", 0.0f, 127.0f, 127.0f, Unit::none, kAuto),
 };
 
 constexpr size_t kCount = sizeof (kRaw) / sizeof (kRaw[0]);

@@ -3311,6 +3311,36 @@ TEST (voice_imported_sub_without_pitch_tracking_plays_one_pitch)
     CHECK_NEAR (hz (84, true) / hz (36, true), 16.0, 0.4);
 }
 
+// The noise source plays only inside its key zone (m-561: the reference is silent outside, 60 .. 72 in the probe); the default zone is the whole keyboard, so native presets play every key
+TEST (voice_noise_key_zone_limits_the_keys_that_sound)
+{
+    auto peak = [] (int key, bool zone)
+    {
+        auto e = make();
+        set (*e, "master.volume", 0.0f);
+        set (*e, "osc1.on", 0.0f);
+        set (*e, "filter1.on", 0.0f);
+        set (*e, "noise.on", 1.0f);
+        set (*e, "noise.level", 100.0f);
+        if (zone)
+        {
+            set (*e, "noise.map.key_low", 60.0f);
+            set (*e, "noise.map.key_high", 72.0f);
+        }
+        set (*e, "env1.attack", 1.0f);
+        set (*e, "env1.sustain", 100.0f);
+        const auto out = run (*e, { sbtest::noteOn (0, key) }, 0.3);
+        float m = 0.0f;
+        for (size_t i = 4800; i < 14400; ++i) m = std::max (m, std::fabs (out.left[i]));
+        return m;
+    };
+    CHECK (peak (48, false) > 0.01f);
+    CHECK (peak (48, true) < 1.0e-6f);
+    CHECK (peak (60, true) > 0.01f);
+    CHECK (peak (72, true) > 0.01f);
+    CHECK (peak (73, true) < 1.0e-6f);
+}
+
 // Imported mode, same-note limit off (Stack): the note off of the second note of one key ends both stacked voices (m-554), where the native id matching left the first one sounding
 TEST (voice_imported_same_note_stack_note_off_releases_every_voice_of_the_key)
 {

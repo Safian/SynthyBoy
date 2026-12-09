@@ -1,4 +1,4 @@
-{"format":"synthyboy-params","version":1,"stateVersion":6,"count":2878,
+{"format":"synthyboy-params","version":1,"stateVersion":6,"count":2880,
 "modSources":[
   {"choice":1,"key":"env1","name":"Env 1","bipolar":false},
   {"choice":2,"key":"env2","name":"Env 2","bipolar":false},
@@ -4261,5 +4261,7 @@
   {"key":"rlfo1.smooth","id":175109006,"name":"Random LFO 1 Smooth","group":"Random LFO 1","min":0,"max":100,"default":0,"scale":"linear","skew":1,"interval":0,"decimals":1,"unit":"percent","flags":["automatable"],"modulatable":0,"supported":false},
   {"key":"rlfo2.smooth","id":1917919341,"name":"Random LFO 2 Smooth","group":"Random LFO 2","min":0,"max":100,"default":0,"scale":"linear","skew":1,"interval":0,"decimals":1,"unit":"percent","flags":["automatable"],"modulatable":0,"supported":false},
   {"key":"rlfo3.smooth","id":3660729676,"name":"Random LFO 3 Smooth","group":"Random LFO 3","min":0,"max":100,"default":0,"scale":"linear","skew":1,"interval":0,"decimals":1,"unit":"percent","flags":["automatable"],"modulatable":0,"supported":false},
-  {"key":"rlfo4.smooth","id":1108572715,"name":"Random LFO 4 Smooth","group":"Random LFO 4","min":0,"max":100,"default":0,"scale":"linear","skew":1,"interval":0,"decimals":1,"unit":"percent","flags":["automatable"],"modulatable":0,"supported":false}
+  {"key":"rlfo4.smooth","id":1108572715,"name":"Random LFO 4 Smooth","group":"Random LFO 4","min":0,"max":100,"default":0,"scale":"linear","skew":1,"interval":0,"decimals":1,"unit":"percent","flags":["automatable"],"modulatable":0,"supported":false},
+  {"key":"noise.map.key_low","id":2441005582,"name":"Noise Key Low","group":"Noise","min":0,"max":127,"default":0,"scale":"linear","skew":1,"interval":1,"decimals":0,"unit":"none","flags":["automatable"],"modulatable":0,"supported":true},
+  {"key":"noise.map.key_high","id":2656603688,"name":"Noise Key High","group":"Noise","min":0,"max":127,"default":127,"scale":"linear","skew":1,"interval":1,"decimals":0,"unit":"none","flags":["automatable"],"modulatable":0,"supported":true}
 ]}
