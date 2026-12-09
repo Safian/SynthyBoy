@@ -591,8 +591,8 @@ def validate_experiment(cases, repeats, preset_base, defaults, manifest_base=Non
         if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_-]*", case["id"]):
             raise ValueError(f"invalid case id {case['id']!r}")
         cohort, phase = case.get("cohort"), case.get("phase")
-        if cohort not in ("calibration", "holdout") or phase not in ("fixed", "stochastic"):
-            raise ValueError("each experiment case needs a calibration/holdout cohort and fixed/stochastic phase")
+        if cohort not in ("calibration", "holdout", "survey") or phase not in ("fixed", "stochastic"):
+            raise ValueError("each experiment case needs a calibration/holdout/survey cohort and fixed/stochastic phase")
         sha = digest(preset_base / case["preset"])
         if "preset_sha256" in case and sha != case["preset_sha256"]:
             raise ValueError(f"{case['id']}: preset differs from the frozen source hash")
@@ -610,7 +610,7 @@ def validate_experiment(cases, repeats, preset_base, defaults, manifest_base=Non
         if phase == "stochastic" and ({"max_relative_rms_percent", "max_aligned_rms_percent"} & thresholds.keys() or
                                       thresholds.get("forbid_lr_swap")):
             raise ValueError("sample-wise thresholds require fixed phase")
-    if set(cohorts.values()) != {"calibration", "holdout"}:
+    if set(cohorts.values()) not in ({"calibration", "holdout"}, {"survey"}):
         raise ValueError("experiment requires independent calibration and holdout cohorts")
 
 
@@ -697,7 +697,7 @@ def compare_experiment(cases, base, args, repeats, defaults, lead_ins=None, fide
                 path.write_text(json.dumps(result, indent=2, allow_nan=False) + "\n")
     groups = []
     for tier in tiers:
-        for cohort in ("calibration", "holdout"):
+        for cohort in ("calibration", "holdout", "survey"):
             group = [s for s in summaries if (s["tier"], s["cohort"]) == (tier, cohort)]
             if group:
                 rows = [r for r in results if (r["tier"], r["cohort"]) == (tier, cohort)]
@@ -731,7 +731,7 @@ def main():
     parser.add_argument("--native", required=True, type=Path)
     parser.add_argument("--reference-runner", type=Path, help="Local reference renderer using the common note-list CLI")
     parser.add_argument("--serum-root", type=Path)
-    parser.add_argument("--cohort", choices=("calibration", "holdout"), help="Render one frozen experiment cohort")
+    parser.add_argument("--cohort", choices=("calibration", "holdout", "survey"), help="Render one frozen experiment cohort")
     parser.add_argument("--preset-root", type=Path, help="Base directory for relative preset paths")
     parser.add_argument("--vital-importer", type=Path, help="External Vital import adapter (same CLI flags without --serum-root)")
     parser.add_argument("--tier", choices=("low", "medium", "high", "both"), default="high")

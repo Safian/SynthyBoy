@@ -19,6 +19,7 @@
 #include "synthyboy/filters/filter_types.h"
 #include "synthyboy/fx_types.h"
 #include "synthyboy/modulation.h"
+#include "synthyboy/serum_unmapped.h"
 #include "serum_helpers.h"
 
 namespace synthyboy
@@ -295,6 +296,8 @@ void Importer::entry (ItemKind kind, Reason reason, const std::string& area, con
     if (kind == ItemKind::dropped || kind == ItemKind::approximated)
     {
         impact = lossImpact (path, detail);
+        if (impact == SerumLossImpact::signal && (kind == ItemKind::dropped || reason == Reason::enumRemapped || reason == Reason::renderFallback))
+            noteUnmapped (unmappedFamilyOf (path), value, detail);   // collector of the unmapped source values (serum_unmapped.h)
         auto& loss = rep.losses[static_cast<size_t> (impact)];
         if (kind == ItemKind::dropped) { ++loss.droppedIssues; loss.droppedLeaves += count; }
         else { ++loss.approximatedIssues; loss.approximatedLeaves += count; }

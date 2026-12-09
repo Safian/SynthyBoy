@@ -3,7 +3,7 @@
 # Copyright (C) 2026 Safian Szabolcs
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Usage: scripts/serum-cohort-run.sh COHORT OUTDIR [--tier high|low|both] [--manifest FILE] [--no-build]
-#   COHORT is calibration or holdout. Results go to OUTDIR/COHORT, the parity log to OUTDIR/COHORT.log,
+#   COHORT is calibration, holdout or survey (survey takes --manifest tools/preset-render/serum-factory-survey.json). Results go to OUTDIR/COHORT, the parity log to OUTDIR/COHORT.log,
 #   the build log to OUTDIR/COHORT.build.log. Prints the table of scripts/serum-parity-table.py.
 #   Needs SERUM_ROOT (the source preset folder; its Presets/Factory holds the manifest presets) and
 #   SERUM_REFERENCE_RUNNER in the environment. Exit 0 when the run completed, 1 otherwise.

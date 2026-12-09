@@ -11,6 +11,7 @@
 //   --content-dir  user content directory for the imported tables, samples and impulses (default OUT/content)
 //   --report       print mapping losses in signal, performance, inactive and metadata priority order
 //   --summary      write the aggregated report (counts per class, top dropped parameters, failures) as JSON
+//   --report-unmapped  write the (family, value) pairs of the source values the import dropped or replaced on the active signal path (all files of the run) as JSON
 //   --only         import only files with this extension (e.g. SerumPreset)
 //
 // Exit code: 0 when every file imported, 1 when one failed, 2 on a usage error.
@@ -31,6 +32,7 @@
 #include <vector>
 
 #include "synthyboy/serum_plugin_import.h"
+#include "synthyboy/serum_unmapped.h"
 
 namespace fs = std::filesystem;
 using namespace synthyboy;
@@ -134,7 +136,7 @@ void collect (const fs::path& dir, std::vector<fs::path>& files, const std::stri
 
 int main (int argc, char** argv)
 {
-    fs::path in, out = "serum-import-out", contentDir, serumRoot, summary;
+    fs::path in, out = "serum-import-out", contentDir, serumRoot, summary, unmappedFile;
     bool report = false;
     std::string only;
     for (int i = 1; i < argc; ++i)
@@ -146,13 +148,14 @@ int main (int argc, char** argv)
         else if (a == "--serum-root") serumRoot = next();
         else if (a == "--content-dir") contentDir = next();
         else if (a == "--summary") summary = next();
+        else if (a == "--report-unmapped") unmappedFile = next();
         else if (a == "--only") only = next();
         else if (a == "--report") report = true;
         else { in.clear(); break; }
     }
     if (in.empty())
     {
-        std::fprintf (stderr, "usage: synthyboy_serum_import --in FILE_OR_DIR [--out DIR] [--serum-root DIR] [--content-dir DIR] [--report] [--summary FILE.json] [--only EXT]\n"
+        std::fprintf (stderr, "usage: synthyboy_serum_import --in FILE_OR_DIR [--out DIR] [--serum-root DIR] [--content-dir DIR] [--report] [--summary FILE.json] [--report-unmapped FILE.json] [--only EXT]\n"
                               "  FILE_OR_DIR: .SerumPreset, .SerumFX, .SerumFXRack, .XferShape, an impulse .flac / .wav, any other Serum 2 file, or a directory of them\n");
         return 2;
     }
@@ -315,6 +318,11 @@ int main (int argc, char** argv)
         for (size_t i = 0; i < t.failures.size(); ++i) s += (i ? "," : "") + jsonString (t.failures[i]);
         s += "]}";
         writeFile (summary, s);
+    }
+    if (! unmappedFile.empty() && ! writeFile (unmappedFile, unmappedJson()))
+    {
+        std::fprintf (stderr, "cannot write %s\n", unmappedFile.string().c_str());
+        return 1;
     }
     return t.failed ? 1 : 0;
 }
