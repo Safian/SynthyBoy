@@ -14,7 +14,7 @@ namespace synthyboy
 {
 namespace synth
 {
-inline constexpr int kClassicCurveCount = 4;           // curve 0 is "none"; 1 Overdrive, 2 Soft Saturation, 3 Stomp Box
+inline constexpr int kClassicCurveCount = 5;           // curve 0 is "none"; 1 Overdrive, 2 Soft Saturation, 3 Stomp Box, 4 Hard Clip
 inline constexpr int kClassicCurveNodes = 5;
 inline constexpr float kClassicLimiterReleaseDb = 26.0f;
 // The curves are measured in the level at the input of the source rack. The imported chain renders 2.98 dB (the master trim of the importer, serum_map.cpp) quieter before the rack and adds it back
@@ -34,7 +34,10 @@ inline constexpr ClassicCurveNode kClassicCurves[kClassicCurveCount][kClassicCur
     { { 0.5001f, 1.2000f, 4.8f, 1.0e6f }, { 1.0050f, 1.2242f, 4.4529f, 1.0e6f }, { 2.4918f, 1.2041f, 4.8241f, 1.0e6f }, { 4.9663f, 1.1843f, 5.2494f, 1.0e6f }, { 8.4225f, 1.1789f, 5.4630f, 1.0e6f } },
     // Stomp Box (a hard clipper at 0.96, no limiter)
     { { 0.5001f, 0.96f, 25.0f, 1.0e6f }, { 1.3789f, 0.96f, 25.0f, 1.0e6f }, { 2.2707f, 0.96f, 25.0f, 1.0e6f }, { 2.9775f, 0.96f, 25.0f, 1.0e6f }, { 4.0390f, 0.96f, 25.0f, 1.0e6f } },
+    // Hard Clip (clamp (S x, -L, L), L 1.1815, no limiter; N >= kClassicHardN marks the exact clamp; S is linear below the ceiling at Drive 0 to 50: the clipper only acts from about 60 percent)
+    { { 0.5048f, 1.1815f, 1000.0f, 1.0e6f }, { 0.5363f, 1.1815f, 1000.0f, 1.0e6f }, { 0.7572f, 1.1815f, 1000.0f, 1.0e6f }, { 1.3564f, 1.1815f, 1000.0f, 1.0e6f }, { 2.5237f, 1.1815f, 1000.0f, 1.0e6f } },
 };
+inline constexpr float kClassicHardN = 100.0f;
 
 /** The law of the curve (1 .. kClassicCurveCount - 1) at the drive fraction u (0 .. 1). */
 inline ClassicCurveLaw classicCurveLaw (int curve, float u) noexcept

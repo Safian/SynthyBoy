@@ -1058,7 +1058,7 @@ constexpr ParamInfo kRaw[] = {
     cont ("utility.classic_width", "Classic Utility Width", "FX / Utility", -1.0f, 500.0f, -1.0f, Unit::percent, kAuto, 1),
     onOff ("distortion.classic_mix", "Classic Distortion Mix", "FX / Distortion", false),
     cont ("distortion.classic_wet_trim", "Classic Distortion Wet Trim", "FX / Distortion", -60.0f, 24.0f, 0.0f, Unit::dB, kAuto),
-    whole ("distortion.classic_curve", "Classic Distortion Curve", "FX / Distortion", 0.0f, 16.0f, 0.0f, Unit::none, kAuto),
+    whole ("distortion.classic_curve", "Classic Distortion Curve", "FX / Distortion", 0.0f, 17.0f, 0.0f, Unit::none, kAuto),
     cont ("flanger.classic_phase", "Classic Flanger Start Phase", "FX / Flanger", -1.0f, 360.0f, -1.0f, Unit::degrees, kAuto, 1),
     onOff ("clip.on", "Key Clip Player", "Clip Player", false),
     whole ("clip.root", "Key Clip Root Key", "Clip Player", 0.0f, 127.0f, 48.0f, Unit::none, kAuto),

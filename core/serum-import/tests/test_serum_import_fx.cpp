@@ -513,7 +513,9 @@ TEST (serum_fx_distortion_overdrive_and_soft_saturation_use_the_measured_curve)
     const auto full = run (wrapFxRack ({ fxModule ("FXDistortion", 4.0, { { "kParamEnable", num (1.0) }, { "kParamMode", text ("kSoftSat") }, { "kParamDrive", num (100.0) } }) }));
     CHECK_NEAR (slotPlain (full, 0, "distortion.drive"), 30.0, 1.0e-4);
     const auto other = run (wrapFxRack ({ fxModule ("FXDistortion", 4.0, { { "kParamEnable", num (1.0) }, { "kParamMode", text ("kHardClip") } }) }));
-    CHECK_EQ (static_cast<int> (slotPlain (other, 0, "distortion.classic_curve")), kDistortionTableCurveBase + distortionTableRowOf ("kHardClip"));
+    CHECK_EQ (static_cast<int> (slotPlain (other, 0, "distortion.classic_curve")), 4);   // Hard Clip is a measured curve (m-583), not a table row
+    const auto tube = run (wrapFxRack ({ fxModule ("FXDistortion", 4.0, { { "kParamEnable", num (1.0) }, { "kParamMode", text ("kTube") } }) }));
+    CHECK_EQ (static_cast<int> (slotPlain (tube, 0, "distortion.classic_curve")), kDistortionTableCurveBase + distortionTableRowOf ("kTube"));
 }
 
 // FXDistortion filter: a second order low pass whose corner is the Freq knob on the 135 note scale 3.6 semitones down and whose resonance follows BW (lead stage: Freq 0.5796, BW 0.075);

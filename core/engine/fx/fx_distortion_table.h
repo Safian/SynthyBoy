@@ -47,6 +47,6 @@ inline void distortionTableLaw (int row, double serumDrive, double& ourDrive, do
     wetGainDb = a.g + (b.g - a.g) * t;
 }
 
-/** The value of distortion.classic_curve of a table mode: 4 + the row. The curves 1 .. 3 are the limiter and saturators of fx_classic_curve.h. */
-inline constexpr int kDistortionTableCurveBase = 4;
+/** The value of distortion.classic_curve of a table mode: 5 + the row. The curves 1 .. 4 are the limiter and saturators of fx_classic_curve.h. */
+inline constexpr int kDistortionTableCurveBase = 5;
 } // namespace synthyboy

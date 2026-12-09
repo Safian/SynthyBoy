@@ -1012,6 +1012,33 @@ TEST (fx_imported_dj_mixer_filter_follows_the_measured_sections)
     CHECK (std::fabs (gainDb (0.8f, 0.0f, 976.0f, false) - gainDb (0.8f, 0.0f, 976.0f, true)) > 1.0);
 }
 
+// The imported Hard Clip is a clamp at 1.1815 behind a gain per Drive node (sine harmonics at 17 levels, scripts/serum-dist-model-fit.py, m-583): below the ceiling the unit is linear at 0.5048 / 0.5363 /
+// 0.7572 (Drive 0 / 25 / 50), above it clips at 1.3564 and 2.5237 (Drive 75 / 100); ours reproduces the source fundamental within 0.08 dB over the 17 levels.
+TEST (fx_imported_hard_clip_is_the_measured_clamp)
+{
+    using namespace synthyboy::synth;
+    const float nodeS[5] = { 0.5048f, 0.5363f, 0.7572f, 1.3564f, 2.5237f };
+    for (int i = 0; i < 5; ++i)
+    {
+        const ClassicCurveLaw w = classicCurveLaw (4, 0.25f * static_cast<float> (i));
+        CHECK_NEAR (w.S, nodeS[i], 1.0e-4);
+        CHECK_NEAR (w.L, 1.1815, 1.0e-4);
+        CHECK (w.N >= kClassicHardN);
+    }
+    Distortion::Params p;
+    p.curve = 4;
+    p.classicMix = true;
+    p.driveDb = 0.6f * 100.0f - 30.0f;   // the source Drive 100 percent
+    p.mix = 1.0f;
+    Distortion d;
+    d.prepare (kSr);
+    d.set (p);
+    float l[64], r[64];
+    for (int i = 0; i < 64; ++i) l[i] = r[i] = 1.0f;
+    d.process (l, r, 64, 0, 64);
+    CHECK_NEAR (l[63], 1.1815, 2.0e-3);   // 2.5237 * 1.0 clipped at the ceiling
+}
+
 // Imported non-tape Distortion (distortion.classic_mix = 1): evaluates (1 - sin^4) dry + sin^2 * trim wet at runtime after mix modulation while leaving native Distortion unchanged.
 TEST (fx_imported_distortion_classic_mix_applies_at_runtime)
 {

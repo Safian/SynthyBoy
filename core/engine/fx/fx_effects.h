@@ -1588,6 +1588,8 @@ private:
         const float a = std::fabs (x);
         e = flushDenormal (std::max (a, e * curveDecay));
         const float z = w.S * (e > w.T ? w.T / e : 1.0f) * x;
+        if (w.N >= kClassicHardN)
+            return std::clamp (z, -w.L, w.L);
         const float q = std::fabs (z) / w.L;
         if (q < 1.0e-6f)
             return z;
