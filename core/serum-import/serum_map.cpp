@@ -224,16 +224,16 @@ const Rule kSub[] = {
 const Rule kFilter[] = {
     { "Filter", "kParamEnable", "filter#.on", Conv::boolean, 1, 0, X, 0, nullptr, "" },
     { "Filter", "kParamFreq", "filter#.cutoff", Conv::noteHz, 1, 2.0, X, 0.5, nullptr, "" },   // measured against Serum 2.1.5 (MG Low 12, harmonic levels of a saw): 2 semitones above the 135 note scale, default 0.5
-    { "Filter", "kParamReso", "filter#.resonance", Conv::lin, 1, 0, X, kNaN, nullptr, "" },
+    { "Filter", "kParamReso", "filter#.resonance", Conv::lin, 1, 0, X, 10, nullptr, "" },   // the source default of an absent Reso is 10 (m-572)
     { "Filter", "kParamDrive", "filter#.drive", Conv::filterDrive, 1, 0, C, 0, nullptr, "filter_drive_fitted" },
-    { "Filter", "kParamVar", "filter#.var", Conv::lin, 1, 0, X, kNaN, nullptr, "" },
+    { "Filter", "kParamVar", "filter#.var", Conv::lin, 1, 0, X, 0, nullptr, "" },   // an absent Var is 0 for every type (m-572)
     { "Filter", "kParamWet", "filter#.mix", Conv::lin, 1, 0, X, 100, nullptr, "" },
     { "Filter", "kParamKeyTrack", "filter#.keytrack", Conv::lin, 100, 0, X, 0, nullptr, "" },
     { "Filter", "kParamLevelOut", "filter#.level", Conv::dbFromLin, 2, kLevelOutDb, X, 0.5, nullptr, "" },   // measured against Serum 2.1.5: the gain is (2 v) ^ 2 (default 0.5 = unity, 1 = +12.04 dB, 0.25 = -12.04 dB)
     { "Filter", "kParamStereo", "filter#.pan", Conv::lin, 2, -100, X, 50, nullptr, "" },
     { "Filter", "kParamPad", "filter#.clean_mode", Conv::boolean, 1, 0, X, 0, nullptr, "" },
-    { "Filter", "kParamX", "filter#.formant.x", Conv::lin, 100, 0, C, kNaN, nullptr, "filter_xy_as_formant" },
-    { "Filter", "kParamY", "filter#.formant.y", Conv::lin, 100, 0, C, kNaN, nullptr, "filter_xy_as_formant" },
+    { "Filter", "kParamX", "filter#.formant.x", Conv::lin, 100, 0, C, 0, nullptr, "filter_xy_as_formant" },
+    { "Filter", "kParamY", "filter#.formant.y", Conv::lin, 100, 0, C, 0, nullptr, "filter_xy_as_formant" },
 };
 
 const Rule kEnv[] = {
