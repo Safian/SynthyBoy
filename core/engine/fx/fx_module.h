@@ -13,6 +13,7 @@
 #include <mutex>
 #include <thread>
 
+#include "classic_reverb_cut.h"
 #include "../dsp/helper_thread.h"
 #include "../dsp/util.h"
 #include "../dsp/peak.h"
@@ -95,11 +96,8 @@ inline float classicRouteOctaves (const char* key) noexcept
     reverb.type (1 = Plate), `baseHz` the stored cut, `delta` the routed depth in the knob domain. */
 inline float classicReverbLowCut (float reverbType, float baseHz, float delta) noexcept
 {
-    const bool plate = reverbType > 0.5f && reverbType < 1.5f;
-    const float hz = std::max (baseHz, 20.0f);
-    const float x0 = plate ? std::cbrt (std::clamp ((hz - 20.0f) / 24000.0f, 0.0f, 1.0f)) : std::sqrt (std::clamp (std::log (hz / 20.0f) / std::log (600.0f), 0.0f, 1.0f));
-    const float x = std::clamp (x0 + delta, 0.0f, 1.0f);
-    return std::min (12000.0f, plate ? 20.0f + 24000.0f * x * x * x : 20.0f * std::pow (600.0f, x * x));
+    const float x = std::clamp (classicReverbLowCutPosition (reverbType, baseHz) + delta, 0.0f, 1.0f);
+    return classicReverbLowCutHz (reverbType, x);
 }
 
 /** The damping of an imported Hall is the shelf gain -6 x^2 dB of the source position x of FreqB (default 0.35), and a route adds its depth to x (measured on a Hall: depths +-0.2 / 0.4

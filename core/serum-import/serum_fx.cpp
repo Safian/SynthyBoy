@@ -11,6 +11,7 @@
 
 #include "serum_importer.h"
 #include "sha256.h"
+#include "../engine/fx/classic_reverb_cut.h"
 #include "../engine/fx/fx_budget.h"
 #include "synthyboy/filters/filter_types.h"
 #include "synthyboy/params.h"
@@ -467,7 +468,7 @@ void Importer::fxEntry (int rack, int index, int node, const std::string& path)
             if (const int fn = find ("kParamFreq"); fn >= 0 && isNumber (fn))
             {
                 const double x = std::clamp (num (fn) / 100.0, 0.0, 1.0);
-                derived ("kParamFreq", "reverb.pre_low_cut", std::min (12000.0, 20.0 * std::pow (600.0, x * x)), "reverb_cut_scale_fitted");
+                derived ("kParamFreq", "reverb.pre_low_cut", synth::classicReverbLowCutHz (4.0f, static_cast<float> (x)), "reverb_cut_scale_fitted");
             }
             if (const int fbn = find ("kParamFreqB"); fbn >= 0 && isNumber (fbn))
             {
@@ -517,7 +518,7 @@ void Importer::fxEntry (int rack, int index, int node, const std::string& path)
             if (const int fn = find ("kParamFreq"); fn >= 0 && isNumber (fn))
             {
                 const double x = std::clamp (num (fn) / 100.0, 0.0, 1.0);
-                derived ("kParamFreq", "reverb.pre_low_cut", 20.0 * std::pow (600.0, x * x), "reverb_cut_scale_fitted");
+                derived ("kParamFreq", "reverb.pre_low_cut", synth::classicReverbLowCutHz (3.0f, static_cast<float> (x)), "reverb_cut_scale_fitted");
             }
             else put ("reverb.pre_low_cut", 20.0, nullptr);
             if (const int fbn = find ("kParamFreqB"); fbn >= 0 && isNumber (fbn))
