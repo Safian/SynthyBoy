@@ -248,3 +248,26 @@ TEST (rlfo_classic_lorenz_starts_from_the_fixed_state_and_runs_two_system_units_
     const float lastD = d.advance (3, 1.0f, true);
     CHECK_NEAR (lastC, lastD, 0.02f);
 }
+
+TEST (imported_sample_and_hold_reads_the_measured_stream_of_its_lfo_position)
+{
+    // m-452: the sample and hold LFO of the imported mode holds the values of the source instrument (n / 512 - 1), one stream per LFO position, a row of its own at every restart of the clock
+    const auto value = [] (int n) { return static_cast<float> (n - 512) * (1.0f / 512.0f); };
+    RandomLfo lfo0;
+    ClassicSampleHoldState sh0;
+    lfo0.seed (7u);
+    lfo0.restartClassic (sh0);                                           // the first note on while no voice sounds: the first stream
+    CHECK_NEAR (lfo0.advance (1, 0.01f, true, &sh0), value (899), 1.0e-6f);
+    CHECK_NEAR (lfo0.advance (1, 1.0f, true, &sh0), value (420), 1.0e-6f); // one step: the next value of the stream
+    CHECK_NEAR (lfo0.advance (1, 1.0f, true, &sh0), value (454), 1.0e-6f);
+    lfo0.restartClassic (sh0);                                           // the next note on after silence: the first row of restarts
+    CHECK_NEAR (lfo0.advance (1, 0.01f, true, &sh0), value (807), 1.0e-6f);
+    CHECK_NEAR (lfo0.advance (1, 1.0f, true, &sh0), value (86), 1.0e-6f);
+    RandomLfo lfo5;
+    ClassicSampleHoldState sh5;
+    sh5.source = 5;
+    lfo5.seed (7u);
+    CHECK_NEAR (lfo5.advance (1, 0.01f, true, &sh5), value (547), 1.0e-6f);
+    CHECK_NEAR (lfo5.advance (1, 1.0f, true, &sh5), value (938), 1.0e-6f);
+    CHECK_NEAR (lfo5.advance (1, 1.0f, true, &sh5), value (282), 1.0e-6f);
+}

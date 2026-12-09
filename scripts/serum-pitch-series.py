@@ -55,6 +55,9 @@ def main() -> int:
         i = first + k * hop
         r = np.log2(peak_hz(ref, sr, i, a.fmin, a.fmax) / a.base_hz)
         n = np.log2(peak_hz(nat, sr, i, a.fmin, a.fmax) / a.base_hz)
+        if not (np.isfinite (r) and np.isfinite (n)):
+            print(f"{a.t0 + k * a.hop_ms / 1000:7.3f}   (no peak)")
+            continue
         differ += int(round(r) != round(n))
         print(f"{a.t0 + k * a.hop_ms / 1000:7.3f} {r:+7.3f} {n:+7.3f} {n - r:+6.3f}")
     print(f"frames with a different rounded octave: {differ} of {count}")

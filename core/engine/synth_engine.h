@@ -501,6 +501,7 @@ private:
     float cc1ModWheel[numChannels] = {};
     float lfoPhase[10] = {}, rlfoValue[4] = {};
     RandomLfo rlfo[4];
+    ClassicSampleHoldState rlfoSh[4]; // the place of each imported sample and hold LFO in the measured streams
     LinearSmoother smoothedGain;
     double sampleRate = 0.0;
     bool prepared = false;

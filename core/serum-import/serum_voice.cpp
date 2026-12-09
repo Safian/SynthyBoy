@@ -1514,6 +1514,7 @@ void Importer::lfo (int i)
         {
             const int style = type == "RandomSH" ? 1 : type == "Lorenz" ? 3 : 4;
             setKey ("style", style);
+            setKey ("source_lfo", i); // the sample and hold values of the source instrument depend on the position of the LFO (m-452)
             entry (ItemKind::approximated, Reason::enumRemapped, area, base + "kParamType", type, prefix + ".style", type == "RandomSH" ? "Sample and hold" : type == "Lorenz" ? "Lorenz attractor" : "Rossler attractor",
                    "random_lfo_slot_allocated");
             consume (field ("kParamType"));
@@ -1652,8 +1653,16 @@ void Importer::lfo (int i)
             rise();
             const int phaseIdx = 0;
             (void) phaseIdx;
-            int sync = mode == "Free" ? 1 : 0;
+            // A mono random LFO is one clock for every voice and note, whatever its mode: it steps on the time of the render and does not restart at a note (m-452).
+            const int monoNode = field ("kParamMono");
+            const bool monoRandom = monoNode >= 0 && num (monoNode) >= 0.5;
+            int sync = (mode == "Free" || monoRandom) ? 1 : 0;
             setKey ("sync_type", sync);
+            if (monoNode >= 0)
+            {
+                entry (ItemKind::imported, Reason::exact, area, base + "kParamMono", valueText (monoNode), prefix + ".sync_type", monoRandom ? "Free-run" : "Retrigger", "random_lfo_mono_is_one_clock");
+                consume (monoNode);
+            }
             if (isText (field ("kParamMode")))
             {
                 entry (mode == "Envelope" ? ItemKind::approximated : ItemKind::imported, mode == "Envelope" ? Reason::enumRemapped : Reason::exact, area, base + "kParamMode", mode, prefix + ".sync_type",

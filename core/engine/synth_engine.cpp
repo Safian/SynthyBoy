@@ -783,6 +783,7 @@ void SynthEngine::applyPresetBoundary() noexcept
     for (int i = 0; i < 4; ++i)
     {
         rlfo[i].seed (static_cast<uint32_t> (i) * 4093u + 1u);
+        rlfoSh[i] = ClassicSampleHoldState{};
         rlfoValue[i] = 0.0f;
     }
     for (int i = 0; i < gnumTouched; ++i)
@@ -1415,6 +1416,7 @@ void SynthEngine::reset()
     for (int i = 0; i < 4; ++i)
     {
         rlfo[i].seed (static_cast<uint32_t> (i) * 4093u + 1u);
+        rlfoSh[i] = ClassicSampleHoldState{};
         rlfoValue[i] = 0.0f;
     }
     for (int i = 0; i < gnumTouched; ++i)
@@ -1703,6 +1705,27 @@ void SynthEngine::startNote (const Pressed& n, bool fromRecall, const Voice* rel
     ns.serial = noteCounter++;
     ns.sequence = ++voiceCtlCounter;
     const int others = fromRecall ? 1 : std::max (0, numPressed - 1); // the pressed notes besides this one
+    if (!fromRecall && base[static_cast<size_t> (indices.classicMatrixTransfer)] >= 0.5f)
+    {
+        // The mono sample and hold LFO of the source restarts its clock (and takes the next measured row of values) at a note on while no voice sounds (m-452).
+        bool anySounding = false;
+        for (const auto& v : voices)
+            if (v->isActive() && v->ampEnvelopeSounding())
+            {
+                anySounding = true;
+                break;
+            }
+        if (!anySounding)
+            for (int r = 0; r < 4; ++r)
+            {
+                const RlfoIdx& ri = indices.rlfo[r];
+                if (ri.style >= 0 && static_cast<int> (base[static_cast<size_t> (ri.style)] + 0.5f) == 1 && static_cast<int> (base[static_cast<size_t> (ri.syncType)] + 0.5f) == 1)
+                {
+                    rlfoSh[r].source = static_cast<int> (base[static_cast<size_t> (ri.sourceLfo)] + 0.5f);
+                    rlfo[r].restartClassic (rlfoSh[r]);
+                }
+            }
+    }
     if (legato)
     {
         // legato: a held note is taken over without retriggering the envelopes (pitch glides if the portamento time is set)
@@ -2892,7 +2915,8 @@ void SynthEngine::controlTick() noexcept
         const int sync = static_cast<int> (base[static_cast<size_t> (ri.sync)] + 0.5f);
         const float rate = voiceLfoFactor * lfoRateHz (sync, base[static_cast<size_t> (ri.rate)], static_cast<int> (base[static_cast<size_t> (ri.division)] + 0.5f), globals.bpm, 440.0f, lastNoteSemis,
                                       base[static_cast<size_t> (ri.keyTranspose)], base[static_cast<size_t> (ri.keyTune)]);
-        rlfoValue[r] = rlfo[r].advance (static_cast<int> (base[static_cast<size_t> (ri.style)] + 0.5f), rate * fdt, base[static_cast<size_t> (pi.classicMatrixTransfer)] >= 0.5f);
+        rlfoSh[r].source = static_cast<int> (base[static_cast<size_t> (ri.sourceLfo)] + 0.5f);
+        rlfoValue[r] = rlfo[r].advance (static_cast<int> (base[static_cast<size_t> (ri.style)] + 0.5f), rate * fdt, base[static_cast<size_t> (pi.classicMatrixTransfer)] >= 0.5f, &rlfoSh[r]);
     }
     // the macros are destinations too: the modulation of the last period moves their control (an MPE axis that drives a macro wins)
     for (int m = 0; m < 8; ++m)

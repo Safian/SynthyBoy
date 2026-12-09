@@ -1096,6 +1096,10 @@ constexpr ParamInfo kRaw[] = {
     cont ("osc2.octave_mod", "Osc 2 Octave Modulation", "Oscillator 2", -5.0f, 5.0f, 0.0f, Unit::none, kMod, 0),
     cont ("osc3.octave_mod", "Osc 3 Octave Modulation", "Oscillator 3", -5.0f, 5.0f, 0.0f, Unit::none, kMod, 0),
     cont ("osc4.octave_mod", "Osc 4 Octave Modulation", "Oscillator 4", -5.0f, 5.0f, 0.0f, Unit::none, kMod, 0),
+    whole ("rlfo1.source_lfo", "Random LFO 1 Source LFO", "Random LFO 1", 0.0f, 9.0f, 0.0f, Unit::none, kAuto),
+    whole ("rlfo2.source_lfo", "Random LFO 2 Source LFO", "Random LFO 2", 0.0f, 9.0f, 0.0f, Unit::none, kAuto),
+    whole ("rlfo3.source_lfo", "Random LFO 3 Source LFO", "Random LFO 3", 0.0f, 9.0f, 0.0f, Unit::none, kAuto),
+    whole ("rlfo4.source_lfo", "Random LFO 4 Source LFO", "Random LFO 4", 0.0f, 9.0f, 0.0f, Unit::none, kAuto),
 };
 
 constexpr size_t kCount = sizeof (kRaw) / sizeof (kRaw[0]);
