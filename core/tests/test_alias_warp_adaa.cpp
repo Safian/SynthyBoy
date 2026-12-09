@@ -237,3 +237,28 @@ TEST (alias_warp_adaa_checksums_and_non_sample_domain_identity)
     }
     aa::setOff (0);
 }
+
+// The imported Bend phase maps, read from a sine through the reference (phase theta at p = 0.25: Bend + amount 0.25 / 0.5 / 0.73 / 1.0 -> 0.208 / 0.169 / 0.126 / 0.065, Bend - amount 0.5 / 1.0 -> 0.329 / 0.444;
+// Bend +/- 0.25 is Bend + 0.5, 0.75 is Bend - 0.5, 0.5 is the identity), the native maps stay.
+TEST (imported_bend_phase_maps_follow_the_reference_circle_map)
+{
+    const auto phase = [] (int type, float p, float a)
+    {
+        float window = 1.0f;
+        return warpPhase (type, p, a, 0.0f, 0.0f, window, nullptr, false, true);
+    };
+    CHECK_EQ (classicWavetableWarp (kWarpBendPlus), kWarpBendPlusClassic);
+    CHECK_EQ (classicWavetableWarp (kWarpBendMinus), kWarpBendMinusClassic);
+    CHECK_EQ (classicWavetableWarp (kWarpBendBoth), kWarpBendBothClassic);
+    CHECK_NEAR (phase (kWarpBendPlusClassic, 0.25f, 0.25f), 0.208f, 0.015f);
+    CHECK_NEAR (phase (kWarpBendPlusClassic, 0.25f, 0.5f), 0.169f, 0.015f);
+    CHECK_NEAR (phase (kWarpBendPlusClassic, 0.25f, 0.73f), 0.126f, 0.015f);
+    CHECK_NEAR (phase (kWarpBendPlusClassic, 0.25f, 1.0f), 0.065f, 0.015f);
+    CHECK_NEAR (phase (kWarpBendMinusClassic, 0.25f, 0.5f), 0.329f, 0.015f);
+    CHECK_NEAR (phase (kWarpBendMinusClassic, 0.25f, 1.0f), 0.444f, 0.015f);
+    CHECK_NEAR (phase (kWarpBendBothClassic, 0.25f, 0.5f), 0.25f, 1.0e-5f);
+    CHECK_NEAR (phase (kWarpBendBothClassic, 0.25f, 0.25f), phase (kWarpBendPlusClassic, 0.25f, 0.5f), 1.0e-5f);
+    CHECK_NEAR (phase (kWarpBendBothClassic, 0.25f, 0.75f), phase (kWarpBendMinusClassic, 0.25f, 0.5f), 1.0e-5f);
+    CHECK_NEAR (phase (kWarpBendPlusClassic, 0.0f, 1.0f), 0.0f, 1.0e-5f);
+    CHECK_NEAR (phase (kWarpBendPlusClassic, 0.5f, 1.0f), 0.5f, 1.0e-5f);
+}

@@ -1894,6 +1894,49 @@ TEST (imported_ems_ladder_follows_measured_coupled_diode_transfer)
     CHECK_NEAR (sineGainDb (523.2f, 0.7f) - lowRes, -12.91, 0.6);
 }
 
+// The imported CombP / CombN: a feedback comb with the loop gain 1.3 Reso, no loop filter, no Var; the comb frequency is 8.7568 Hz * (cutoff / 9.1774 Hz)^1.01308 (reference single notes: 150.1 / 490.9 /
+// 1605 Hz at the knob 0.35 / 0.5 / 0.65, loop gain 0.65 at Reso 50). The peak over the trough of a feedback comb is (1 + k) / (1 - k) (13.5 dB at k 0.65); the negative type has its first peak
+// at half the comb frequency.
+TEST (imported_comb_follows_the_measured_frequency_and_loop_gain)
+{
+    auto sineGainDb = [] (float hz, float reso, float cutoffHz, bool negative)
+    {
+        Filter f;
+        f.prepare (48000.0);
+        f.setType (static_cast<int> (FilterType::CmbL));
+        FilterParams p;
+        p.jump = true;
+        p.cutoff = cutoffHz;
+        p.resonance = reso;
+        p.classicImported = true;
+        p.phaserNegative = negative;
+        f.setParams (p);
+        f.reset();
+        const int total = 96000, skip = 48000;
+        double c = 0.0, s = 0.0;
+        for (int i = 0; i < total; ++i)
+        {
+            const double w = 6.283185307179586 * hz * i / 48000.0;
+            const float y = f.process (0.02f * static_cast<float> (std::sin (w)));
+            if (i >= skip)
+            {
+                c += y * std::cos (w);
+                s += y * std::sin (w);
+            }
+        }
+        const double n = total - skip;
+        return 10.0 * std::log10 (std::max (4.0 * (c * c + s * s) / (n * n), 1.0e-18)) - 20.0 * std::log10 (0.02);
+    };
+    const float cutoff = 488.3f;   // the filter cutoff at the knob 0.5 of the voice (comb frequency 491 Hz)
+    const double peak = sineGainDb (491.0f, 0.5f, cutoff, false);
+    const double trough = sineGainDb (245.5f, 0.5f, cutoff, false);
+    CHECK_NEAR (peak - trough, 13.5, 1.0);
+    CHECK_NEAR (sineGainDb (982.0f, 0.5f, cutoff, false) - trough, 13.5, 1.0);
+    CHECK_NEAR (sineGainDb (245.5f, 0.5f, cutoff, true) - sineGainDb (491.0f, 0.5f, cutoff, true), 13.5, 1.0);
+    // no comb at Reso 0: the gain is the same at the peak and the trough position
+    CHECK_NEAR (sineGainDb (491.0f, 0.0f, cutoff, false) - sineGainDb (245.5f, 0.0f, cutoff, false), 0.0, 0.3);
+}
+
 // The imported Multi LH: a low pass at the cutoff, then a 12 dB high pass at the absolute corner 8.1758 Hz * 2^(128 Var / 12), whatever the cutoff. Reference gains of a saw
 // at Freq 0.6965 (cutoff 1.96 kHz), Reso 4.4: 65.4 Hz -27.9 / -47.4 / -66.6 / -92.2 dB at Var 50 / 65 / 80 / 100 and 392 Hz +0.5 / -15.7 / -35.4 / -61.0 dB; Reso 0 / 50 / 100 at
 // Var 0 peak 0 / 8.4 / 19.2 dB above the passband.
