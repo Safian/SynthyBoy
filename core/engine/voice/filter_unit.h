@@ -49,6 +49,7 @@ struct FilterSettings
     float cutoffHz = 12000.0f, resonance = 0.2f, drive = 0.0f, blend = 0.0f, mix = 1.0f, var = 0.5f;
     float inputHeadroomDb = 0.0f;          // input trim with reciprocal gain after the wet filter
     float inputDriveScale = 1.0f, inputDriveKnee = 0.0f; // optional input stage before the wet filter
+    bool phaserLoopSat = false;           // imported phaser of the voice path: the cubic stage saturates the loop sum (input and feedback), see kClassicPhaserLoopKneeScale
     bool clean = false;
     bool classicImported = false;
     int phaserStages = 0;                 // imported phaser: all-pass sections (2, 4, 6, 8), 0 = the native phaser
@@ -275,10 +276,12 @@ public:
         p.phaserVar = isImportedPhaser && s.phaserVar;
         p.classicDriveGain = (isImportedEms || isImportedMgLadder || isImportedDirtyMg) ? s.inputDriveScale : 1.0f;
         p.classicDriveKnee = 0.0f;
+        p.classicDriveLoopKnee = 0.0f;
         if (isImportedPhaser && s.inputDriveKnee > 0.0f)
         {
             p.classicDriveGain = s.inputDriveScale;
             p.classicDriveKnee = s.inputDriveKnee;
+            p.classicDriveLoopKnee = s.phaserLoopSat ? kClassicPhaserLoopKneeScale : 0.0f;
         }
         p.coefHold = s.fast ? 4 : 1; // tier low: the coefficients follow the smoothed cutoff every fourth sample (the memo of the transcendental functions then hits)
         auto continuousRampFrom = [&] (float prevHz, float curHz) noexcept -> float

@@ -2377,6 +2377,45 @@ TEST (imported_phaser_drive_is_the_cubic_stage_with_the_measured_small_signal_ga
     }
 }
 
+TEST (imported_phaser_loop_saturation_compresses_a_loud_resonance_peak_and_leaves_a_quiet_signal_alone)
+{
+    // Voice path (classicDriveLoopKnee 1.1): the cubic stage also saturates the sum of the drive-scaled input and the resonance feedback. Phase48N at Drive 50 (gain 5.057, knee 0.997),
+    // all-pass cutoff 3000 Hz, resonance 0.55, a sine at 700 Hz: the output rms against the run with a linear feedback (classicDriveLoopKnee 0, the FX rack path and the earlier voice path).
+    // A quiet signal is unchanged (0 dB within 0.02); the loud sine of 0.8 without resonance falls by 0.17 dB (the knee of the sum is 1.1 times that of the input stage), the resonant ones of 0.3 by 0.42 dB
+    // (resonance 0.55) and 0.27 dB (0.9): values of this build; the reference level steps over Drive, Reso and volume are m-469.
+    auto outRms = [] (float loopKnee, float resonance, float amplitude)
+    {
+        Filter f;
+        f.prepare (48000.0);
+        f.setType (static_cast<int> (FilterType::PhsL));
+        FilterParams p;
+        p.jump = true;
+        p.cutoff = 3000.0f;
+        p.resonance = resonance;
+        p.var = 0.0f;
+        p.classicImported = true;
+        p.phaserStages = 8;
+        p.phaserNegative = true;
+        p.classicDriveGain = 5.057f;
+        p.classicDriveKnee = 0.997f;
+        p.classicDriveLoopKnee = loopKnee;
+        f.setParams (p);
+        f.reset();
+        double sum = 0.0;
+        for (int i = 0; i < 48000; ++i)
+        {
+            const float y = f.process (amplitude * std::sin (6.28318530718f * 700.0f * static_cast<float> (i) / 48000.0f));
+            if (i >= 24000)
+                sum += static_cast<double> (y) * static_cast<double> (y);
+        }
+        return std::sqrt (sum / 24000.0);
+    };
+    CHECK_NEAR (20.0 * std::log10 (outRms (1.1f, 0.55f, 1.0e-3f) / outRms (0.0f, 0.55f, 1.0e-3f)), 0.0, 0.02);
+    CHECK_NEAR (20.0 * std::log10 (outRms (1.1f, 0.0f, 0.8f) / outRms (0.0f, 0.0f, 0.8f)), -0.169, 0.05);
+    CHECK_NEAR (20.0 * std::log10 (outRms (1.1f, 0.55f, 0.3f) / outRms (0.0f, 0.55f, 0.3f)), -0.423, 0.05);
+    CHECK_NEAR (20.0 * std::log10 (outRms (1.1f, 0.9f, 0.3f) / outRms (0.0f, 0.9f, 0.3f)), -0.268, 0.05);
+}
+
 TEST (imported_phaser_branch_round_trip_keeps_the_phase_the_source_phaser_has_against_its_dry_signal)
 {
     // Phase48HL6P, all-pass cutoff 69 Hz (the knob 0.357), resonance 0, Var 100, Wet 100: the reference phase of the output against the dry signal (conventional sign, lead positive) is

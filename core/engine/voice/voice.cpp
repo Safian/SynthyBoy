@@ -2062,6 +2062,7 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
             s.inputHeadroomDb = 0.0f;
             s.inputDriveScale = 1.0f;
             s.inputDriveKnee = 0.0f;
+            s.phaserLoopSat = false;
             s.classicImported = initialDrive >= 0.0f;
             importedMgLow12 = filtOn[f] && usesClassicMgLow12 (s, initialDrive, pBase[fi.sourceGainLaw]);
             const bool importedMgLow24 = filtOn[f] && usesClassicMgLow24 (s, initialDrive, pBase[fi.sourceGainLaw]);
@@ -2093,6 +2094,7 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
                     s.drive = 0.0f;
                     s.inputDriveScale = drive.gain;
                     s.inputDriveKnee = drive.knee;
+                    s.phaserLoopSat = true;
                 }
                 const float dryAmount = 1.0f - clamp01 (s.mix);
                 s.mix = 1.0f; // Blend after applying the two different drive and trim laws.

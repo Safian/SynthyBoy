@@ -40,6 +40,7 @@ struct FilterParams
     bool classicImported = false; // Imported classic wavetable preset models use measured Serum filter transfer laws.
     float classicDriveGain = 1.0f; // Precomputed drive scale for imported models that apply linear gain before feedback clipping.
     float classicDriveKnee = 0.0f; // Imported phaser: > 0 is the knee of the cubic input stage (small signal gain classicDriveGain), 0 = the tanh stage of the native drive.
+    float classicDriveLoopKnee = 0.0f; // Imported phaser on the voice path: > 0 = the cubic stage also saturates the sum of the drive-scaled input and the resonance feedback, at this factor of the knee of the input stage (0 = the feedback is linear).
     float cutoffRampFrom = 0.0f; // When > 0, ramp log2(cutoff) linearly from this Hz across the call (imported continuous modulation).
     int phaserStages = 0;   // Imported phaser (Phs types): the number of all-pass sections of the source type (2, 4, 6, 8); 0 = the native phaser
     bool phaserNegative = false; // Imported phaser: the output is the input minus the all-pass output (the N types of the source), else plus (P)
