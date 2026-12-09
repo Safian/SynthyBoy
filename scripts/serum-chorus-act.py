@@ -207,16 +207,21 @@ def score(a):
         if a.taps:
             dt = []
             for t in sorted(src):
-                if t == min(src) and meta["single_times"]:
+                if t == min(src):
                     continue
                 for c in range(2):
                     dt += [ours[t][2][c][0] - src[t][2][c][0], ours[t][2][c][1] - src[t][2][c][1]]
-            d = np.array([v for v in dt if np.isfinite(v)])
+                    if a.detail:
+                        print(f"   t {t:7.3f} {'LR'[c]} source {src[t][2][c][0]:6.2f} {src[t][2][c][1]:6.2f}  ours {ours[t][2][c][0]:6.2f} {ours[t][2][c][1]:6.2f}  diff {dt[-2]:+7.2f} {dt[-1]:+7.2f}")
+            d = np.array([v for v in dt if np.isfinite(v) and (a.clip <= 0 or abs(v) <= a.clip)])
             tot.append(float(np.sqrt(np.mean(d ** 2))))
             print(f"{tag:14s} ours - source tap delays (longer / shorter tap, left / right, every click but the very first): mean {d.mean():+6.2f} ms  rms {tot[-1]:6.2f} ms over {len(d)} taps")
             continue
         ao, as_ = activities(meta, ours), activities(meta, src)
         d = np.concatenate([ao[0] - as_[0], ao[1] - as_[1], ((ao[2] - as_[2] + 0.5) % 1.0 - 0.5) / meta["rate"]]) * 1000.0
+        d = d[np.isfinite(d)]
+        if a.clip > 0:
+            d = d[np.abs(d) <= a.clip]
         if a.detail:
             print("   " + " ".join(f"{v:+6.1f}" for v in d))
         tot.append(float(np.sqrt(np.mean(d ** 2))))
@@ -295,6 +300,7 @@ def main():
     sc.add_argument("--tags", required=True, help="comma separated capture tags")
     sc.add_argument("--suffix", default="")
     sc.add_argument("--taps", action="store_true", help="score the tap delays themselves (ours - source, ms, rms over all clicks but the very first) instead of the sweep activity")
+    sc.add_argument("--clip", type=float, default=0.0, help="leave out the values (taps; with the activity score the pair activities) whose difference is larger than this many ms (a tap the deconvolution lost at the window edge or where the two taps merge)")
     sc.add_argument("--detail", action="store_true", help="print every ours - source value (ms): the pair activities, then the carried activities")
     r = sub.add_parser("replay")
     r.add_argument("outdir")

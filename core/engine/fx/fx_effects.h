@@ -47,8 +47,8 @@ struct LoopBand
         two real poles at +-radius octaves around the centre (the structure of `set`), below it the equivalent second order band pass with its measured Q (complex poles). */
     void setImported (float freqHz, float bwOctaves, double sr) noexcept
     {
-        static constexpr float widths[] = { 1.9f, 3.0f, 4.587f, 6.0f, 8.25f };
-        static constexpr float radii[] = { 0.87f, 2.23f, 3.6f, 4.95f, 7.2f };
+        static constexpr float widths[] = { 1.9f, 3.0f, 3.2816f, 4.587f, 6.0f, 8.25f };
+        static constexpr float radii[] = { 0.87f, 2.23f, 2.67f, 3.6f, 4.95f, 7.2f };
         static constexpr float narrowWidths[] = { 0.5f, 1.0f, 1.9f };
         static constexpr float narrowQ[] = { 1.10f, 0.80f, 0.36f };
         static constexpr float narrowExtraDb[] = { 0.0f, 0.0f, 0.0f }; // unit peak: the first echo peak of the source is the flat echo gain
@@ -68,7 +68,7 @@ struct LoopBand
         }
         useNarrow = false;
         int i = 0;
-        while (i < 3 && w > widths[i + 1])
+        while (i < 4 && w > widths[i + 1])
             ++i;
         const float t = (w - widths[i]) / (widths[i + 1] - widths[i]);
         const float radius = radii[i] + t * (radii[i + 1] - radii[i]);
@@ -339,6 +339,9 @@ public:
     static constexpr float kClassicIdleHoldSec = 0.032f;
     /** The hold after the end of the first burst of signal after a fresh state is this much shorter (m-476): the sweep position of every later click then matches the source, a continuous series is unchanged. */
     static constexpr float kClassicFirstBurstTrimSec = 0.029f;
+    /** The sweep of the source starts this much behind the stored phase: at the first signal after a fresh state the phase is set back by `rate * this` (m-488: the tap delays of every later click
+        match to 0.2 / 0.25 / 0.4 ms rms at depth knob 6 / 12 / 20 with a start phase set back by 0.0175 cycles at 0.8 Hz, and the lead is a time: at 0.05 / 0.2 / 0.8 / 2 Hz 0.17 / 0.19 / 0.24 / 0.46 ms). */
+    static constexpr float kClassicStartLeadSec = 0.022f;
     void prepare (double sr)
     {
         sampleRate = sr;
@@ -765,6 +768,8 @@ private:
             {
                 if (l[i] == 0.0f && r[i] == 0.0f) continue;
                 classicStarted = true;
+                phase -= classicRate * kClassicStartLeadSec;
+                phase -= ffloor (phase);
                 firstBurst = true;
             }
             const float extent = std::min (value (depthRamp, i), 0.8125f) * kClassicSweepPerDepth;
