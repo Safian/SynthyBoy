@@ -677,10 +677,13 @@ void Importer::noiseOsc()
     for (const Unmapped& u : um)
     {
         if (used[static_cast<size_t> (u.node)]) continue;
+        if (u.name == "kParamPitchTrack" && isNumber (u.node))
+            continue; // decided below, once it is known whether the noise is a file or a generated colour
         entry (ItemKind::dropped, Reason::noEngineEquivalent, area, on + "/plainParams/" + u.name, valueText (u.node), "", "", "serum_feature_not_modelled");
         consume (u.node);
     }
     bool sampleStored = false;
+    int noiseColour = -1;
     const int B = get (O, "NoiseOsc3");
     if (B >= 0)
     {
@@ -723,6 +726,7 @@ void Importer::noiseOsc()
                 consume (rel);
             }
         }
+        noiseColour = type;
         if (sampleStored || type >= 0 || get (B, "relativePathToNoiseSample") >= 0)
             store ("noise.classic_playback", 1);
         if (isText (rel) && ! used[static_cast<size_t> (rel)])
@@ -793,6 +797,25 @@ void Importer::noiseOsc()
             if (m >= 0 && ! used[static_cast<size_t> (m)]) { entry (ItemKind::ignored, Reason::exact, "content", bp + "/" + meta, valueText (m), "", "", "derived_from_the_noise_data", leavesUnder (d, m)); consume (m); }
         }
         if (emb >= 0 && ! used[static_cast<size_t> (emb)]) acctRest (emb, ItemKind::dropped, Reason::noEngineEquivalent, "content", bp + "/embeddedNoiseData", "", "", "embedded_noise_sample_not_representable");
+    }
+    {
+        // Key tracking of a noise file: the rate is that of the key relative to C5 (rate 1 at key 72; the native law is relative to key 60, so the pitch carries -12 st).
+        // A generated colour ignores the switch (pink noise at keys 36 .. 84: the same spectrum)
+        const int tr = get (pp, "kParamPitchTrack");
+        if (tr >= 0 && isNumber (tr) && ! used[static_cast<size_t> (tr)])
+        {
+            const bool tracked = num (tr) >= 0.5;
+            if (noiseColour >= 0)
+                entry (ItemKind::ignored, Reason::exact, area, on + "/plainParams/kParamPitchTrack", valueText (tr), "", "", "noise_colour_ignores_key_tracking");
+            else
+            {
+                store ("noise.keytrack", tracked ? 1 : 0);
+                if (tracked)
+                    store ("noise.pitch", (indexOf ("noise.pitch") >= 0 ? R.values.plain[static_cast<size_t> (indexOf ("noise.pitch"))] : 0.0) - 12.0);
+                entry (ItemKind::imported, Reason::exact, area, on + "/plainParams/kParamPitchTrack", valueText (tr), "noise.keytrack", tracked ? "On" : "Off", tracked ? "noise_key_tracking_rate_one_at_c5" : "");
+            }
+            consume (tr);
+        }
     }
     // File playback preserves the source's linear gain. The generator fallback keeps its own trim.
     const int volume = get (pp, "kParamVolume");
