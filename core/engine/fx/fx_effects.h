@@ -41,14 +41,15 @@ struct LoopBand
     OnePole hi, lo;
     Biquad narrow;
     float aHi = 1.0f, aLo = 1.0f, gain = 1.0f;
-    bool useNarrow = false;
-    void reset() noexcept { hi.reset(); lo.reset(); narrow.reset(); }
+    float sHi = 0.0f, sLo = 0.0f; // the state of the two bilinear one poles of the imported band
+    bool useNarrow = false, bilinear = false;
+    void reset() noexcept { hi.reset(); lo.reset(); narrow.reset(); sHi = sLo = 0.0f; }
     /** Imported delays: the band measured on the source (first echo of a clean saw, one capture per BW knob value, in octaves). Centre 1.06 x the Freq knob. Above BW 1.9
-        two real poles at +-radius octaves around the centre (the structure of `set`), below it the equivalent second order band pass with its measured Q (complex poles). */
+        two bilinear (trapezoidal) one poles at +-radius octaves around the centre (the radius per BW knob fitted to the echo-to-echo response of the source, 0.1 dB over 300 Hz .. 16 kHz, m-495), below it the equivalent second order band pass with its measured Q (complex poles). */
     void setImported (float freqHz, float bwOctaves, double sr) noexcept
     {
-        static constexpr float widths[] = { 1.9f, 3.0f, 3.2816f, 4.587f, 6.0f, 8.25f };
-        static constexpr float radii[] = { 0.87f, 2.23f, 2.67f, 3.6f, 4.95f, 7.2f };
+        static constexpr float widths[] = { 1.9f, 2.2f, 2.6f, 3.0f, 3.2816f, 3.8f, 4.587f, 5.3f, 6.0f, 7.0f, 8.25f };
+        static constexpr float radii[] = { 1.293f, 1.69f, 2.13f, 2.518f, 2.771f, 3.203f, 3.772f, 4.18f, 4.473f, 4.736f, 4.9f };
         static constexpr float narrowWidths[] = { 0.5f, 1.0f, 1.9f };
         static constexpr float narrowQ[] = { 1.10f, 0.80f, 0.36f };
         static constexpr float narrowExtraDb[] = { 0.0f, 0.0f, 0.0f }; // unit peak: the first echo peak of the source is the flat echo gain
@@ -67,20 +68,22 @@ struct LoopBand
             return;
         }
         useNarrow = false;
+        bilinear = true;
         int i = 0;
-        while (i < 4 && w > widths[i + 1])
+        while (i < 9 && w > widths[i + 1])
             ++i;
         const float t = (w - widths[i]) / (widths[i + 1] - widths[i]);
         const float radius = radii[i] + t * (radii[i + 1] - radii[i]);
-        const float nyq = static_cast<float> (sr) * 0.4535f;
-        const float fHi = std::clamp (centre * std::exp2 (radius), 1.0f, nyq), fLo = std::clamp (centre * std::exp2 (-radius), 1.0f, nyq);
-        aHi = OnePole::coefficient (fHi, sr);
-        aLo = OnePole::coefficient (fLo, sr);
-        gain = (fLo / fHi + 1.0f) * (w < 3.0f ? std::pow (10.0f, 0.7f * (3.0f - w) / 1.1f * 0.05f) : 1.0f);
+        const float fHi = std::max (centre * std::exp2 (radius), 1.0f), fLo = std::clamp (centre * std::exp2 (-radius), 1.0f, static_cast<float> (sr) * 0.4535f);
+        const auto bilinearGain = [sr] (float hz) { const float g = std::tan (std::min (kPif * hz / static_cast<float> (sr), 1.5533f)); return g / (1.0f + g); };
+        aHi = bilinearGain (fHi);
+        aLo = bilinearGain (fLo);
+        gain = fLo / fHi + 1.0f;
     }
     void set (float cutoffHz, float spread, double sr) noexcept
     {
         useNarrow = false;
+        bilinear = false;
         const float radius = spread * 96.0f;
         const float nyq = static_cast<float> (sr) * 0.4535f;
         const float fHi = std::clamp (cutoffHz * std::exp2 ((radius) / 12.0f), 1.0f, nyq), fLo = std::clamp (cutoffHz * std::exp2 (-radius / 12.0f), 1.0f, nyq);
@@ -88,11 +91,19 @@ struct LoopBand
         aLo = OnePole::coefficient (fLo, sr);
         gain = fLo / fHi + 1.0f;
     }
-    void copyCoefficients (const LoopBand& o) noexcept { aHi = o.aHi; aLo = o.aLo; gain = o.gain; useNarrow = o.useNarrow; narrow.copyCoefficients (o.narrow); }
+    void copyCoefficients (const LoopBand& o) noexcept { bilinear = o.bilinear; aHi = o.aHi; aLo = o.aLo; gain = o.gain; useNarrow = o.useNarrow; narrow.copyCoefficients (o.narrow); }
     float process (float x) noexcept
     {
         if (useNarrow)
             return narrow.process (x);
+        if (bilinear)
+        {
+            const float vh = (x * gain - sHi) * aHi, l = vh + sHi;
+            sHi = l + vh;
+            const float vl = (l - sLo) * aLo, lp = vl + sLo;
+            sLo = lp + vl;
+            return l - lp;
+        }
         const float l = hi.process (x * gain, aHi);
         return l - lo.process (l, aLo);
     }
@@ -332,9 +343,12 @@ public:
     static constexpr int kMaxPairs = 4;
     /** Imported sweep extent per unit of depth (seconds): the two taps sweep over 0.07708 s at depth 1 (m-440), the slope per tap is 2 * extent * Rate Hz = 4.8177 ms/s per knob unit and Hz. */
     static constexpr float kClassicSweepPerDepth = 0.07708f;
-    /** The imported sweep advances only while the input or one of the taps is above this level (the source LFO pauses on silence, m-440). The level is the one at which the sweep of the click probe
-     *  of the source stops together with the tail of the loop (m-475): the source output falls to exact digital silence at the same instant. */
-    static constexpr float kClassicIdleLevel = 1.4e-6f;
+    /** The imported sweep advances only while the input or one of the taps is above the idle level (the source LFO pauses on silence, m-440). The level is fitted on the click pairs of the source with
+     *  feedback (depth knob 6 .. 20, Feedback 3 .. 50 percent, 17 captures, tap rms summed over all clicks): `kClassicIdleLevel * (depth / kClassicIdleDepth) ^ kClassicIdlePower` with the depth as the
+     *  fraction of the knob range, clamped at the depth clamp of the sweep (m-493). */
+    static constexpr float kClassicIdleLevel = 4.5e-7f;
+    static constexpr float kClassicIdleDepth = 0.1875f;
+    static constexpr float kClassicIdlePower = 3.5f;
     /** After the last signal the sweep still runs for this long (seconds, m-440, m-475: with Feedback 0 the activity of a click is its length plus the longer tap delay plus this hold). */
     static constexpr float kClassicIdleHoldSec = 0.032f;
     /** The hold after the end of the first burst of signal after a fresh state is this much shorter (m-476): the sweep position of every later click then matches the source, a continuous series is unchanged. */
@@ -342,6 +356,8 @@ public:
     /** The sweep of the source starts this much behind the stored phase: at the first signal after a fresh state the phase is set back by `rate * this` (m-488: the tap delays of every later click
         match to 0.2 / 0.25 / 0.4 ms rms at depth knob 6 / 12 / 20 with a start phase set back by 0.0175 cycles at 0.8 Hz, and the lead is a time: at 0.05 / 0.2 / 0.8 / 2 Hz 0.17 / 0.19 / 0.24 / 0.46 ms). */
     static constexpr float kClassicStartLeadSec = 0.022f;
+    /** Base delay added to both taps, in seconds: the tap centroids of the source sit 0.255 ms above the Delay knob value on both taps (m-494). */
+    static constexpr float kClassicTapBaseSec = 0.000114f;
     void prepare (double sr)
     {
         sampleRate = sr;
@@ -401,7 +417,7 @@ public:
                 const float f = p.cutoff / static_cast<float> (sampleRate);
                 const float correction = 0.85f + 0.95f * f * f;
                 classicFilter[0].design (Biquad::lowpass, p.cutoff * correction, 1.4f - 0.33f * f, 0.0f, sampleRate);
-                for (int j = 1; j < 4; ++j) classicFilter[j].copyCoefficients (classicFilter[0]);
+                classicFilter[1].copyCoefficients (classicFilter[0]);
             }
         }
         const MixGains mg (p.mix, p.classic ? 1.0f : -1.0f);
@@ -761,6 +777,7 @@ private:
         const float sr = static_cast<float> (sampleRate);
         const float inc = classicRate / sr;
         const float inv = 1.0f / static_cast<float> (std::max (period, 1));
+        const float idleLevel = kClassicIdleLevel * std::pow (std::min (std::max (p.depth, 0.01f), 0.8125f) / kClassicIdleDepth, kClassicIdlePower);
         const auto value = [&] (const ControlRamp& ramp, int i) { return ramp.active (period) ? ramp.at (t0, i, inv) : ramp.cur; };
         for (int i = 0; i < n; ++i)
         {
@@ -781,19 +798,21 @@ private:
                 ph -= ffloor (ph);
                 const float tri = 1.0f - std::fabs (2.0f * ph - 1.0f);
                 const float limit = static_cast<float> (lineSize - 3);
-                delays[c] = std::min (limit, (-0.00005f + d1 + extent * tri) * sr - 1.0f);
-                delays[2 + c] = std::min (limit, (0.00030f + d2 + extent * (1.0f - tri)) * sr - 1.0f);
+                delays[c] = std::min (limit, (kClassicTapBaseSec + d1 + extent * tri) * sr - 1.0f);
+                delays[2 + c] = std::min (limit, (kClassicTapBaseSec + d2 + extent * (1.0f - tri)) * sr - 1.0f);
             }
             float taps[4], writes[4];
             readGroup (0, delays, taps);
-            if (std::max (std::fabs (l[i]), std::fabs (r[i])) > kClassicIdleLevel || std::max (std::max (std::fabs (taps[0]), std::fabs (taps[1])), std::max (std::fabs (taps[2]), std::fabs (taps[3]))) > kClassicIdleLevel)
+            if (std::max (std::fabs (l[i]), std::fabs (r[i])) > idleLevel || std::max (std::max (std::fabs (taps[0]), std::fabs (taps[1])), std::max (std::fabs (taps[2]), std::fabs (taps[3]))) > idleLevel)
                 idleHold = static_cast<int> ((kClassicIdleHoldSec - (firstBurst ? kClassicFirstBurstTrimSec : 0.0f)) * sr);
             const bool active = idleHold > 0;
             if (! active) firstBurst = false;
             if (idleHold > 0) --idleHold;
             const float fb = value (fbRamp, i);
+            // the band limit acts on the input only: the recirculated echoes are not filtered again (the loop gain of the source is the feedback knob, flat from 40 Hz to 9 kHz)
+            const float filtered[2] = { classicFilter[0].process (l[i]), classicFilter[1].process (r[i]) };
             for (int j = 0; j < 4; ++j)
-                writes[j] = classicFilter[j].process (loopLimit (((j & 1) ? r[i] : l[i]) + fb * taps[j]));
+                writes[j] = loopLimit (filtered[j & 1] + fb * taps[j]);
             pushGroup (0, writes);
             linePos = (linePos + 1) & lineMask;
             const float dry = value (mixDryRamp, i), wet = 0.5f * value (mixWetRamp, i);
@@ -807,7 +826,7 @@ private:
         }
     }
 
-    Biquad classicFilter[4];
+    Biquad classicFilter[2];
     float classicCutoff = -1.0f, classicRate = 0.0f;
     int idleHold = 0;
     bool firstBurst = false;

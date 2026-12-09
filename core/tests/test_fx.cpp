@@ -215,6 +215,32 @@ TEST (fx_imported_delay_loop_band_follows_the_measured_width_at_bw_3_28)
     CHECK_NEAR (gainDb (5700.0f) - gainDb (1130.0f), -3.54, 0.15);
 }
 
+TEST (fx_imported_delay_loop_band_rolls_off_like_two_bilinear_poles_at_the_top)
+{
+    // Echo 2 over echo 1 of the source (third-octave bands, ref = the band at 1.13 kHz for BW 3.2816 and at 1.43 kHz above): the loop band is two bilinear one poles, so the response
+    // keeps falling steeply towards the Nyquist frequency at BW 3.28 (-8.94 dB at 11.4 kHz, -12.02 dB at 14.4 kHz) and stays flat at BW 8.25 (-0.08 / -0.17 dB); BW 6.0: -0.99 / -1.96 dB (m-495).
+    const double sr = 48000.0;
+    const auto gainDb = [&] (float bw, float f)
+    {
+        synthyboy::synth::LoopBand band;
+        band.setImported (685.6655f, bw, sr);
+        double peak = 0.0;
+        for (int i = 0; i < 48000; ++i)
+        {
+            const float y = band.process (static_cast<float> (std::sin (6.283185307179586 * f * i / sr)));
+            if (i > 24000)
+                peak = std::max (peak, static_cast<double> (std::fabs (y)));
+        }
+        return 20.0 * std::log10 (peak);
+    };
+    CHECK_NEAR (gainDb (3.2816f, 11400.0f) - gainDb (3.2816f, 1130.0f), -8.94, 0.2);
+    CHECK_NEAR (gainDb (3.2816f, 14370.0f) - gainDb (3.2816f, 1130.0f), -12.02, 0.2);
+    CHECK_NEAR (gainDb (6.0f, 11400.0f) - gainDb (6.0f, 1430.0f), -0.99, 0.2);
+    CHECK_NEAR (gainDb (6.0f, 14370.0f) - gainDb (6.0f, 1430.0f), -1.96, 0.2);
+    CHECK_NEAR (gainDb (8.25f, 11400.0f) - gainDb (8.25f, 1430.0f), -0.08, 0.2);
+    CHECK_NEAR (gainDb (8.25f, 14370.0f) - gainDb (8.25f, 1430.0f), -0.17, 0.2);
+}
+
 TEST (imported_delay_and_reverb_mix_preserve_the_dry_and_wet_controls)
 {
     // At 50% the source retains three quarters dry and half the fully wet signal.
@@ -3762,6 +3788,121 @@ TEST (fx_imported_chorus_depth_clamp_and_rate_law)
     const double shortGap = firstPeakAt (gapRender (0.5), 0.55);
     const double longGap = firstPeakAt (gapRender (1.5), 1.55);
     CHECK_NEAR (shortGap, longGap, 0.03);
+}
+
+// The recirculated echoes of the imported chorus are not filtered again: on white noise (Rate 0.078 Hz, depth 0, Delay 18 ms, Feedback 34.9 percent, Filt 2318 Hz, Wet 100 percent) the
+// energy of the echo window of the source around 2 T over the window around T (T = the longer tap, 18.2 ms, windows +-2.5 ms of the impulse response) is -9.18 dB and the next echo over
+// this one -9.24 dB, flat across the third octave bands from 40 Hz to 9 kHz (m-493); a band filter inside the loop gave -7.9 dB broadband with a loss of 17 dB per pass above 4 kHz.
+TEST (fx_imported_chorus_feedback_echoes_follow_the_knob_gain_without_a_loop_filter)
+{
+    synth::Chorus ch;
+    ch.prepare (kSr);
+    synth::Chorus::Params p;
+    p.classic = true;
+    p.mix = 1.0f;
+    p.rate = 0.078125f;
+    p.depth = 0.0f;
+    p.feedback = 0.349167f;
+    p.delay1 = (0.95f * 18.0f + 1.0f) * 0.001f;
+    p.delay2 = (0.95f * 1.0f + 1.0f) * 0.001f;
+    p.voices = 1;
+    p.cutoff = 2318.0f;
+    p.spread = 1.0f;
+    ch.set (p);
+    ch.setPhase (0.0f);
+    const int n = static_cast<int> (kSr * 12.0);
+    std::vector<float> in (static_cast<size_t> (n)), l (static_cast<size_t> (n)), r (static_cast<size_t> (n));
+    uint32_t state = 12345u;
+    for (int i = 0; i < n; ++i)
+    {
+        state = state * 1664525u + 1013904223u;
+        in[static_cast<size_t> (i)] = l[static_cast<size_t> (i)] = r[static_cast<size_t> (i)] = 0.1f * (static_cast<float> (state >> 8) / 8388608.0f - 1.0f);
+    }
+    for (int pos = 0; pos < n; pos += 128)
+        ch.process (l.data() + pos, r.data() + pos, std::min (128, n - pos));
+    // the impulse response of the left channel from the cross correlation with the white input (valid for lags far inside the block)
+    const int skip = static_cast<int> (kSr * 0.2);
+    const auto response = [&] (int lag) {
+        double s = 0.0;
+        for (int i = skip; i < n - 8000; ++i)
+            s += static_cast<double> (l[static_cast<size_t> (i + lag)]) * static_cast<double> (in[static_cast<size_t> (i)]);
+        return s;
+    };
+    int tap = 0;
+    double best = 0.0;
+    for (int lag = static_cast<int> (kSr * 0.016); lag <= static_cast<int> (kSr * 0.021); ++lag)
+        if (std::fabs (response (lag)) > best) { best = std::fabs (response (lag)); tap = lag; }
+    const auto windowEnergy = [&] (int centre) {
+        double e = 0.0;
+        for (int lag = centre - static_cast<int> (kSr * 0.0025); lag <= centre + static_cast<int> (kSr * 0.0025); ++lag)
+            e += response (lag) * response (lag);
+        return e;
+    };
+    // the estimate of the white input leaves a noise floor in every window: the energy of a window far behind the last echo is taken off
+    const double floor = windowEnergy (static_cast<int> (kSr * 0.15));
+    const double e1 = windowEnergy (tap) - floor, e2 = windowEnergy (2 * tap) - floor, e3 = windowEnergy (3 * tap) - floor;
+    const double first = 10.0 * std::log10 (e2 / e1), second = 10.0 * std::log10 (e3 / e2);
+    if (std::fabs (first + 9.18) > 0.5 || std::fabs (second + 9.24) > 0.5)
+        std::printf ("    echo ratios %.2f / %.2f dB (source -9.18 / -9.24), tap %.2f ms\n", first, second, 1000.0 * tap / kSr);
+    CHECK (std::fabs (first + 9.18) < 0.5);
+    CHECK (std::fabs (second + 9.24) < 0.5);
+}
+
+// Both taps of the imported chorus share one base delay: the source taps sit 0.255 ms above the Delay knob value on both taps (Filt 2318 Hz, depth 0) for knobs 18 / 1, 5 / 0 and
+// 2 / 15 (m-494); a different base delay per tap left them 0.164 ms early and 0.186 ms late.
+TEST (fx_imported_chorus_taps_share_one_base_delay)
+{
+    // white noise through the chorus, the impulse response of the left channel from the cross correlation with the input; the centroid of its square within +-0.5 ms of each tap
+    const auto centroidOffsetMs = [] (float delay1Ms, float delay2Ms, float tapMs) {
+        synth::Chorus ch;
+        ch.prepare (kSr);
+        synth::Chorus::Params p;
+        p.classic = true;
+        p.mix = 1.0f;
+        p.rate = 0.078125f;
+        p.depth = 0.0f;
+        p.feedback = 0.0f;
+        p.delay1 = delay1Ms * 0.001f;
+        p.delay2 = delay2Ms * 0.001f;
+        p.voices = 1;
+        p.cutoff = 2318.0f;
+        p.spread = 1.0f;
+        ch.set (p);
+        ch.setPhase (0.0f);
+        const int n = static_cast<int> (kSr * 3.0);
+        std::vector<float> in (static_cast<size_t> (n)), l (static_cast<size_t> (n)), r (static_cast<size_t> (n));
+        uint32_t state = 777u;
+        for (int i = 0; i < n; ++i)
+        {
+            state = state * 1664525u + 1013904223u;
+            in[static_cast<size_t> (i)] = l[static_cast<size_t> (i)] = r[static_cast<size_t> (i)] = 0.1f * (static_cast<float> (state >> 8) / 8388608.0f - 1.0f);
+        }
+        for (int pos = 0; pos < n; pos += 128)
+            ch.process (l.data() + pos, r.data() + pos, std::min (128, n - pos));
+        const int skip = static_cast<int> (kSr * 0.2);
+        const auto response = [&] (int lag) {
+            double s = 0.0;
+            for (int i = skip; i < n - 8000; ++i)
+                s += static_cast<double> (l[static_cast<size_t> (i + lag)]) * static_cast<double> (in[static_cast<size_t> (i)]);
+            return s;
+        };
+        const int centre = static_cast<int> (0.001 * kSr * tapMs), half = static_cast<int> (0.0005 * kSr);
+        double num = 0.0, den = 0.0;
+        for (int lag = centre - half; lag <= centre + half; ++lag)
+        {
+            const double e = response (lag) * response (lag);
+            num += lag * e;
+            den += e;
+        }
+        return 1000.0 * num / den / kSr - tapMs;
+    };
+    const double a = centroidOffsetMs (18.1f, 1.1f, 18.1f), b = centroidOffsetMs (18.1f, 1.1f, 1.1f), c = centroidOffsetMs (2.0f, 15.25f, 15.25f), d = centroidOffsetMs (2.0f, 15.25f, 2.0f);
+    // reference values of this estimator (offset of the centroid from the tap delay, ms): the estimator is the one of the probe scripts (the same bias on the source); with the earlier base delays
+    // (-0.05 ms on tap 1, +0.30 ms on tap 2) the engine taps read 0.164 ms earlier and 0.186 ms later than the source
+    CHECK_NEAR (a, 0.151, 0.02);
+    CHECK_NEAR (b, -0.420, 0.02);
+    CHECK_NEAR (c, 0.004, 0.02);
+    CHECK_NEAR (d, -0.402, 0.02);
 }
 
 TEST (fx_classic_hyper_preserves_stereo_and_dimension_taps)

@@ -4,7 +4,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Usage:
   serum-chorus-act.py make OUTDIR --template TPL.SerumPreset [--slot 1] [--rate 0.8] [--feedback 13.4] [--level 0.15] [--depth 6] [--delay 18] [--delay2 1]
-                          [--gaps 0.05,0.1,...] [--first 1.0] [--spacing 5.0] [--singles N] [--first-times T1,T2,...] [--tag NAME]
+                          [--gaps 0.05,0.1,...] [--first 1.0] [--spacing 5.0] [--singles N] [--first-times T1,T2,...] [--tag NAME] [--extra-set KEY=VAL]
   serum-chorus-act.py phase OUTDIR [--tag NAME] [--delay 18] [--delay2 1] [--depth 6] [--series]
   serum-chorus-act.py --help
 
@@ -58,6 +58,8 @@ def make(a):
     name = a.tag
     common = ["--template", a.template, "--rack", "FXRack0", "--only-slot", str(a.slot), "--osc-volume", str(a.level), "--set", f"kParamRate={a.rate}", "--set", f"kParamFeedback={a.feedback}",
               "--set", f"kParamDepth={a.depth}", "--set", f"kParamDelay={a.delay}", "--set", f"kParamDelay2={a.delay2}"]
+    for kv in a.extra_set:
+        common += ["--set", kv]
     for suffix, extra in (("", []), ("-in", ["--set", "kParamEnable=0"])):
         path = os.path.join(a.outdir, name + suffix + ".SerumPreset")
         probe("make-clean", *common, *extra, "--out", path)
@@ -225,7 +227,7 @@ def score(a):
         if a.detail:
             print("   " + " ".join(f"{v:+6.1f}" for v in d))
         tot.append(float(np.sqrt(np.mean(d ** 2))))
-        print(f"{tag:14s} ours - source: mean {d.mean():+7.1f} ms  rms {tot[-1]:6.1f} ms over {len(d)} values")
+        print(f"{tag:14s} ours - source: mean {d.mean():+7.1f} ms  median {np.median(d):+7.1f} ms  rms {tot[-1]:6.1f} ms over {len(d)} values")
     print(f"sum of rms {sum(tot):.1f} ms")
     return 0
 
@@ -280,7 +282,8 @@ def main():
     m.add_argument("--spacing", type=float, default=5.0)
     m.add_argument("--first-times", default="")
     m.add_argument("--tag", default="act")
-    m.add_argument("--no-fit", action="store_true", help="analysis uses the engine tap model as it is (delay1, delay2, extent from the settings) instead of fitting it to the capture")
+    m.add_argument("--extra-set", action="append", default=[], help="further chorus parameter of the probe, kParamName=value (for example kParamWet=100, kParamFilt=2318)")
+    m.add_argument("--no-fit",action="store_true", help="analysis uses the engine tap model as it is (delay1, delay2, extent from the settings) instead of fitting it to the capture")
     m.add_argument("--win", type=float, default=0.045, help="analysis window after a click, seconds (at most the smallest gap)")
     m.add_argument("--max-ms", type=float, default=44.0, help="longest tap delay searched, ms")
     p = sub.add_parser("phase")
