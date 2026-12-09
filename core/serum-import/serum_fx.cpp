@@ -824,9 +824,9 @@ void Importer::fxEntry (int rack, int index, int node, const std::string& path)
             const int mn = find ("kParamMode");
             const std::string mode = mn >= 0 && isText (mn) ? str (mn) : std::string ("kTube");
             double ourDrive = 0.0, gain = 0.0;
-            // Overdrive and Soft Saturation: the measured limiter and saturator (fx_classic_curve.h), the drive fraction on the 60 dB range of distortion.drive (u = (dB + 30) / 60) and the absolute level of the source's
+            // Overdrive, Soft Saturation and Stomp Box: the measured limiter and saturator (fx_classic_curve.h), the drive fraction on the 60 dB range of distortion.drive (u = (dB + 30) / 60) and the absolute level of the source's
             // Wet 100 signal (no wet trim of the old nearest-mode table)
-            if (const int curve = mode == "kOverdrive" ? 1 : mode == "kSoftSat" ? 2 : 0; curve > 0)
+            if (const int curve = mode == "kOverdrive" ? 1 : mode == "kSoftSat" ? 2 : mode == "kStompBox" ? 3 : 0; curve > 0)
             {
                 put ("distortion.classic_curve", curve, nullptr);
                 put ("distortion.drive", 0.6 * std::clamp (fileOrDefault ("kParamDrive", 25.0), 0.0, 100.0) - 30.0, nullptr);
