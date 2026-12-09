@@ -332,10 +332,13 @@ public:
     static constexpr int kMaxPairs = 4;
     /** Imported sweep extent per unit of depth (seconds): the two taps sweep over 0.07708 s at depth 1 (m-440), the slope per tap is 2 * extent * Rate Hz = 4.8177 ms/s per knob unit and Hz. */
     static constexpr float kClassicSweepPerDepth = 0.07708f;
-    /** The imported sweep advances only while the input or one of the taps is above this level (the source LFO pauses on silence, m-440). */
-    static constexpr float kClassicIdleLevel = 3.05e-5f;
-    /** After the last signal the sweep still runs for this long (seconds, m-440). */
+    /** The imported sweep advances only while the input or one of the taps is above this level (the source LFO pauses on silence, m-440). The level is the one at which the sweep of the click probe
+     *  of the source stops together with the tail of the loop (m-475): the source output falls to exact digital silence at the same instant. */
+    static constexpr float kClassicIdleLevel = 1.4e-6f;
+    /** After the last signal the sweep still runs for this long (seconds, m-440, m-475: with Feedback 0 the activity of a click is its length plus the longer tap delay plus this hold). */
     static constexpr float kClassicIdleHoldSec = 0.032f;
+    /** The hold after the end of the first burst of signal after a fresh state is this much shorter (m-476): the sweep position of every later click then matches the source, a continuous series is unchanged. */
+    static constexpr float kClassicFirstBurstTrimSec = 0.029f;
     void prepare (double sr)
     {
         sampleRate = sr;
@@ -354,6 +357,7 @@ public:
         std::fill (store.begin(), store.end(), 0.0f);
         linePos = 0;
         idleHold = 0;
+        firstBurst = false;
         for (int k = 0; k < kMaxPairs * 4; ++k)
             hiY[k] = loY[k] = 0.0f;
         for (auto& f : classicFilter) f.reset();
@@ -761,6 +765,7 @@ private:
             {
                 if (l[i] == 0.0f && r[i] == 0.0f) continue;
                 classicStarted = true;
+                firstBurst = true;
             }
             const float extent = std::min (value (depthRamp, i), 0.8125f) * kClassicSweepPerDepth;
             const float d1 = value (d1Ramp, i), d2 = value (d2Ramp, i);
@@ -777,8 +782,9 @@ private:
             float taps[4], writes[4];
             readGroup (0, delays, taps);
             if (std::max (std::fabs (l[i]), std::fabs (r[i])) > kClassicIdleLevel || std::max (std::max (std::fabs (taps[0]), std::fabs (taps[1])), std::max (std::fabs (taps[2]), std::fabs (taps[3]))) > kClassicIdleLevel)
-                idleHold = static_cast<int> (kClassicIdleHoldSec * sr);
+                idleHold = static_cast<int> ((kClassicIdleHoldSec - (firstBurst ? kClassicFirstBurstTrimSec : 0.0f)) * sr);
             const bool active = idleHold > 0;
+            if (! active) firstBurst = false;
             if (idleHold > 0) --idleHold;
             const float fb = value (fbRamp, i);
             for (int j = 0; j < 4; ++j)
@@ -799,6 +805,7 @@ private:
     Biquad classicFilter[4];
     float classicCutoff = -1.0f, classicRate = 0.0f;
     int idleHold = 0;
+    bool firstBurst = false;
     bool classicStarted = false;
     Params p;
     double sampleRate = 48000.0;
