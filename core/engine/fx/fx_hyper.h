@@ -78,10 +78,25 @@ public:
     static constexpr float kDimQ1Ms = 17.7225f, kDimQ1PerSize = 118.00f;
     static constexpr float kDimQ2Ms = 24.6675f, kDimQ2PerSize = 164.30f;
 
+    // The start phase of every voice triangle is stored in the source preset (field `lfo`, one row of eight per channel); the voice delay starts at 1 - tri(stored), that is
+    // tri(stored + 0.5) (m-443). A negative entry keeps the built-in table.
+    void setStartPhases (const float* left, const float* right) noexcept
+    {
+        for (size_t v = 0; v < static_cast<size_t> (kMaxUnison); ++v)
+        {
+            startL[v] = left[v] >= 0.0f ? left[v] - std::floor (left[v]) + 0.5f : kInitPhasesL[v];
+            startR[v] = right[v] >= 0.0f ? right[v] - std::floor (right[v]) + 0.5f : kInitPhasesR[v];
+            if (startL[v] >= 1.0f && left[v] >= 0.0f) startL[v] -= 1.0f;
+            if (startR[v] >= 1.0f && right[v] >= 0.0f) startR[v] -= 1.0f;
+        }
+        if (!started)
+            retrigger();
+    }
+
     void retrigger() noexcept
     {
-        phases = kInitPhasesL;
-        phasesR = kInitPhasesR;
+        phases = startL;
+        phasesR = startR;
     }
 
     void set (float mix01, int unisonCount, float detune01, float rateHz,
@@ -203,6 +218,8 @@ private:
     std::array<float, 2> wetHpY {};
     std::array<float, kMaxUnison> phases {};
     std::array<float, kMaxUnison> phasesR {};
+    std::array<float, kMaxUnison> startL = kInitPhasesL;
+    std::array<float, kMaxUnison> startR = kInitPhasesR;
     double sampleRate = 44100.0;
     float mixTarget = 0.0f;
     float mixCur = 0.0f;

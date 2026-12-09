@@ -3718,6 +3718,34 @@ TEST (fx_classic_hyper_voice_follows_the_measured_delay_triangle)
     CHECK (t2L > t1L + 2.0 && t2L < t1L + 2.6);
 }
 
+// The start phase of every voice triangle is stored in the source preset (field `lfo`, m-443): the voice delay starts at tri(stored + 0.5) times the detune extent.
+// Keys preset, Detune 100 %, Rate 0: voice 0 starts at 14.196 ms (L) and 17.789 ms (R) in the source. The unison 1 voice is voice 0.
+TEST (fx_classic_hyper_start_phases_follow_the_stored_lfo_field)
+{
+    auto tapMs = [] (int channel, size_t voice) {
+        synth::ClassicHyper ch;
+        ch.prepare (kSr);
+        float left[7], right[7];
+        for (int v = 0; v < 7; ++v) left[v] = right[v] = -1.0f;
+        left[0] = 0.14908740f;  right[0] = 0.06028127f;
+        ch.setStartPhases (left, right);
+        ch.set (1.0f, static_cast<int> (voice) + 1, 1.0f, 0.0f, 0.0f, 0.0f);
+        const int n = static_cast<int> (0.060 * kSr);
+        std::vector<float> l (n, 0.0f), r (n, 0.0f);
+        (channel == 0 ? l : r)[0] = 1.0f;
+        for (int pos = 0; pos < n; pos += 128)
+            ch.process (l.data() + pos, r.data() + pos, std::min (128, n - pos), 128);
+        const std::vector<float>& out = channel == 0 ? l : r;
+        // one voice (unison 1): the strongest tap beyond 1 ms
+        int peak = static_cast<int> (0.001 * kSr);
+        for (int i = peak; i < n; ++i)
+            if (std::fabs (out[i]) > std::fabs (out[peak])) peak = i;
+        return 1000.0 * peak / kSr;
+    };
+    CHECK_NEAR (tapMs (0, 0), 14.196, 0.3);
+    CHECK_NEAR (tapMs (1, 0), 17.789, 0.3);
+}
+
 // Per-voice start phases and rate multipliers measured across unison 1..7 on continuous noise (m-392),
 // plus hyperdim.classic_rate allowing rates below 0.05 Hz while keeping native HyperDimension bit-identical.
 TEST (fx_classic_hyper_unison_phases_and_classic_rate)
@@ -4079,6 +4107,91 @@ TEST (fx_imported_reverb_hall_shelves_cuts_size_and_decay)
     const auto natB = runImpulse (100.0f, -2.0f, 3.0f, 0.50f, false);
     for (size_t i = 0; i < natA.size(); ++i)
         CHECK_EQ (natA[i], natB[i]);
+}
+
+// Imported Hall modulation (m-442): the three allpass delays per channel sweep as a 0.5 Hz sine with 18.75 samples amplitude at Width 20 % (48 kHz, independent of Size),
+// the right channel opposite to the left; static delays sit 0.9 samples below nominal (first tap, Size 0: 652.88 samples). Eight clicks 0.25 s apart cover one period.
+TEST (fx_imported_hall_sweep_follows_the_source_rate_and_depth)
+{
+    auto run = [] (float width, bool left, std::vector<double>& moments)
+    {
+        synth::Reverb rv;
+        rv.prepare (kSr);
+        synth::Reverb::Params p;
+        p.type = 2;
+        p.classicWetGain = 0.98f;
+        p.mix = 1.0f;
+        p.size = 0.0f;
+        p.decay = 4.45f;
+        p.lowCut = 20.0f;
+        p.highCut = 12000.0f;
+        p.highShelfDb = 0.0f;
+        p.highShelfHz = 3000.0f;
+        p.chorusAmount = 0.2f;
+        p.chorusRate = 0.25f;
+        p.width = width;
+        rv.set (p);
+        const int step = static_cast<int> (kSr * 0.25);
+        const int total = step * 9;
+        std::vector<float> l (total, 0.0f), r (total, 0.0f);
+        for (int k = 0; k < 8; ++k)
+            l[static_cast<size_t> (k * step)] = r[static_cast<size_t> (k * step)] = 1.0f;
+        for (int off = 0; off < total; off += 64)
+            rv.process (l.data() + off, r.data() + off, std::min (64, total - off));
+        const std::vector<float>& ch = left ? l : r;
+        moments.clear();
+        const int lo = left ? 620 : 540, hi = left ? 690 : 625;
+        for (int k = 0; k < 8; ++k)
+        {
+            int pk = lo;
+            for (int i = lo; i < hi; ++i)
+                if (std::fabs (ch[static_cast<size_t> (k * step + i)]) > std::fabs (ch[static_cast<size_t> (k * step + pk)]))
+                    pk = i;
+            double sw = 0.0, swn = 0.0;
+            for (int i = pk - 6; i <= pk + 6; ++i)
+            {
+                const double h = static_cast<double> (ch[static_cast<size_t> (k * step + i)]);
+                sw += h;
+                swn += h * i;
+            }
+            moments.push_back (swn / sw);
+        }
+    };
+    auto stats = [] (const std::vector<double>& m, double& mean, double& pp)
+    {
+        double lo = m[0], hi = m[0];
+        mean = 0.0;
+        for (double v : m) { mean += v; lo = std::min (lo, v); hi = std::max (hi, v); }
+        mean /= static_cast<double> (m.size());
+        pp = hi - lo;
+    };
+    std::vector<double> still, swept, sweptR;
+    run (0.0f, true, still);
+    run (0.2f, true, swept);
+    run (0.2f, false, sweptR);
+    std::vector<double> stillR;
+    run (0.0f, false, stillR);
+    for (size_t k = 0; k < 8; ++k)
+    {
+        swept[k] -= still[k];   // the window centroid of a static tap carries a bias of its own
+        sweptR[k] -= stillR[k];
+    }
+    double meanS, ppS, meanW, ppW, meanR, ppR;
+    stats (still, meanS, ppS);
+    stats (swept, meanW, ppW);
+    stats (sweptR, meanR, ppR);
+    std::printf ("    still mean %.3f pp %.3f, swept L mean %.3f pp %.3f, swept R mean %.3f pp %.3f\n", meanS, ppS, meanW, ppW, meanR, ppR);
+    CHECK (ppS < 2.0);                       // Width 0: no sweep (centroid noise of the windows)
+    CHECK (ppW > 34.0 && ppW < 41.5);        // 2 x 18.75 samples, eight points of the sine, window centroid noise about 1.5 samples
+    CHECK (ppR > 34.0 && ppR < 41.5);
+    // opposite directions: where the left delay is longest than its mean, the right one is shortest
+    double dot = 0.0;
+    for (size_t k = 0; k < 8; ++k)
+        dot += (swept[k] - meanW) * (sweptR[k] - meanR);
+    CHECK (dot < 0.0);
+    // the unit of the sweep: 0.5 Hz means the clicks 1 s apart (4 steps) are opposite, the clicks 2 s apart (a period) would equal
+    for (size_t k = 0; k < 4; ++k)
+        CHECK (std::fabs ((swept[k] - meanW) + (swept[k + 4] - meanW)) < 3.0);
 }
 
 // Imported Hall fall time (m-397): the tail of noise through the source Hall needs t30 = sqrt (ts^2 + td^2) seconds to fall by 30 dB below its level at the note-off,

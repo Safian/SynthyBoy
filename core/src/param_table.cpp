@@ -1078,6 +1078,20 @@ constexpr ParamInfo kRaw[] = {
     SB_RANDOM_FADE (1), SB_RANDOM_FADE (2), SB_RANDOM_FADE (3), SB_RANDOM_FADE (4),
     onOff ("bode.classic", "Classic Bode", "FX / Bode", false),
     cont ("utility.classic_hpf", "Classic Utility High Pass", "FX / Utility", -1.0f, 20.0f, -1.0f, Unit::Hz, kAuto, 1),
+    cont ("hyperdim.lfo_l0", "Classic Hyper Voice 1 Start Phase L", "FX / Hyper Dimension", -1.0f, 1.0f, -1.0f, Unit::none, kAuto, 4),
+    cont ("hyperdim.lfo_l1", "Classic Hyper Voice 2 Start Phase L", "FX / Hyper Dimension", -1.0f, 1.0f, -1.0f, Unit::none, kAuto, 4),
+    cont ("hyperdim.lfo_l2", "Classic Hyper Voice 3 Start Phase L", "FX / Hyper Dimension", -1.0f, 1.0f, -1.0f, Unit::none, kAuto, 4),
+    cont ("hyperdim.lfo_l3", "Classic Hyper Voice 4 Start Phase L", "FX / Hyper Dimension", -1.0f, 1.0f, -1.0f, Unit::none, kAuto, 4),
+    cont ("hyperdim.lfo_l4", "Classic Hyper Voice 5 Start Phase L", "FX / Hyper Dimension", -1.0f, 1.0f, -1.0f, Unit::none, kAuto, 4),
+    cont ("hyperdim.lfo_l5", "Classic Hyper Voice 6 Start Phase L", "FX / Hyper Dimension", -1.0f, 1.0f, -1.0f, Unit::none, kAuto, 4),
+    cont ("hyperdim.lfo_l6", "Classic Hyper Voice 7 Start Phase L", "FX / Hyper Dimension", -1.0f, 1.0f, -1.0f, Unit::none, kAuto, 4),
+    cont ("hyperdim.lfo_r0", "Classic Hyper Voice 1 Start Phase R", "FX / Hyper Dimension", -1.0f, 1.0f, -1.0f, Unit::none, kAuto, 4),
+    cont ("hyperdim.lfo_r1", "Classic Hyper Voice 2 Start Phase R", "FX / Hyper Dimension", -1.0f, 1.0f, -1.0f, Unit::none, kAuto, 4),
+    cont ("hyperdim.lfo_r2", "Classic Hyper Voice 3 Start Phase R", "FX / Hyper Dimension", -1.0f, 1.0f, -1.0f, Unit::none, kAuto, 4),
+    cont ("hyperdim.lfo_r3", "Classic Hyper Voice 4 Start Phase R", "FX / Hyper Dimension", -1.0f, 1.0f, -1.0f, Unit::none, kAuto, 4),
+    cont ("hyperdim.lfo_r4", "Classic Hyper Voice 5 Start Phase R", "FX / Hyper Dimension", -1.0f, 1.0f, -1.0f, Unit::none, kAuto, 4),
+    cont ("hyperdim.lfo_r5", "Classic Hyper Voice 6 Start Phase R", "FX / Hyper Dimension", -1.0f, 1.0f, -1.0f, Unit::none, kAuto, 4),
+    cont ("hyperdim.lfo_r6", "Classic Hyper Voice 7 Start Phase R", "FX / Hyper Dimension", -1.0f, 1.0f, -1.0f, Unit::none, kAuto, 4),
 };
 
 constexpr size_t kCount = sizeof (kRaw) / sizeof (kRaw[0]);

@@ -961,6 +961,18 @@ void Importer::fxEntry (int rack, int index, int node, const std::string& path)
             entry (ItemKind::approximated, Reason::exact, area, p, valueText (v), key, fmt (degrees), detail);
             consume (v);
         }
+        else if (type == kFxTypeHyperDimension && nm == "lfo" && N (v).type == cbor::Type::array && ! N (v).floatArray && N (v).count >= 2)
+        {
+            // the stored start phases of the voice delay triangles (row 0 left, row 1 right, one entry per voice, m-443)
+            for (uint32_t row = 0; row < 2; ++row)
+            {
+                const int r = static_cast<int> (d.kids[N (v).first + row]);
+                if (N (r).type != cbor::Type::array || ! N (r).floatArray) continue;
+                for (uint32_t k = 0; k < 7 && k < N (r).count; ++k)
+                    put (std::string ("hyperdim.lfo_") + (row == 0 ? "l" : "r") + std::to_string (k), d.arrayNumber (static_cast<uint32_t> (r), k), nullptr);
+            }
+            acctRest (v, ItemKind::approximated, Reason::exact, area, p, "hyperdim.lfo_l0 .. lfo_r6", "", "hyper_voice_start_phases");
+        }
         else if (nm == "lfophasor" || nm == "lfo") acctRest (v, ItemKind::ignored, Reason::exact, area, p, "", "", "effect_lfo_runtime_state");
         else if (nm == "PZs")
         {

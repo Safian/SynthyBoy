@@ -419,6 +419,10 @@ def ensure_pp(d: dict) -> dict:
 def cmd_make_clean(args):
     raw, header_len, payload, data, fields = decode_serum_cbor(args.template)
     mod = copy.deepcopy(data)
+    for mv in args.move_slot:
+        src, dst = (int(v) for v in mv.split(":"))
+        lst = mod[args.rack]["FX"]
+        lst.insert(dst, lst.pop(src))
     # Keep only Oscillator0 as clean mono saw (or sine), disable Osc1/2/3/4, VoiceFilter0/1, all ModSlots, all FX
     keep_id = int(args.rack[-1]) * 100 + args.only_slot if (args.keep_fx_mod and args.only_slot is not None) else None
     for k, v in mod.items():
@@ -436,7 +440,7 @@ def cmd_make_clean(args):
     osc0 = mod["Oscillator0"]
     osc0["plainParams"] = {
         "kParamEnable": 0.0 if args.noise else 1.0,
-        "kParamVolume": 0.5,
+        "kParamVolume": args.osc_volume,
         "kParamUnison": 1.0,
         "kParamPan": args.pan,
         "kParamOctave": 0.0,
@@ -648,6 +652,9 @@ def cmd_dump_fx(args):
             for k, v in sl.items():
                 if k.startswith("FX") and isinstance(v, dict):
                     pp = v.get("plainParams", {})
+                    if args.raw and (k == "FXHyperD" or args.raw_type == k):
+                        print(f"{rack_name}[{i}] {k}: {json.dumps(v, sort_keys=True)}")
+                        continue
                     if pp.get("kParamEnable", 1.0) > 0.5 or args.all:
                         print(f"{rack_name}[{i}] {k}: {json.dumps(pp, sort_keys=True)}")
 
@@ -1405,6 +1412,8 @@ def main():
     p_mc.add_argument("--sustain", action="store_true", help="Full sustain Env0 instead of 40ms burst")
     p_mc.add_argument("--noise", action="store_true", help="use NoiseOsc3 white noise instead of sawtooth Oscillator0")
     p_mc.add_argument("--set", dest="set_fx_param", action="append", default=[], help="kParamName=value")
+    p_mc.add_argument("--osc-volume", type=float, default=0.5, help="volume of the probe oscillator (the level of the probe signal; default 0.5)")
+    p_mc.add_argument("--move-slot", action="append", default=[], help="FROM:TO, move the slot FROM of --rack to position TO (the list keeps its length; --only-slot counts after the move)")
     p_mc.add_argument("--keep-routing", action="store_true", help="keep the template routing slot of oscillator 1 (destination and bus sends)")
     p_mc.add_argument("--in-place", action="store_true", help="keep the isolated slot in its own rack (default: move a rack 1 / 2 slot to rack 0)")
     p_mc.add_argument("--route", dest="set_route", action="append", default=[], help="oscillator 1 routing slot parameter, kParamName=value (e.g. kParamFXBus1Level=50)")
@@ -1463,6 +1472,8 @@ def main():
     p_dfx = sub.add_parser("dump-fx", help="Print enabled FX plainParams of a .SerumPreset")
     p_dfx.add_argument("preset", type=Path)
     p_dfx.add_argument("--all", action="store_true")
+    p_dfx.add_argument("--raw", action="store_true", help="print the whole FXHyperD block (every field, not only plainParams)")
+    p_dfx.add_argument("--raw-type", default="", help="with --raw, also print the whole block of this module type (for example FXReverb)")
     p_dfx.set_defaults(func=cmd_dump_fx)
 
     p_rs = sub.add_parser("reverb-stats", help="Print total RMS, S/M, windowed decay and T60 for WAVs")
