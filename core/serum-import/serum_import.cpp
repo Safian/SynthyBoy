@@ -232,6 +232,27 @@ void Importer::prepareReportPaths()
         if (target == "kParamWarpMenu" || target == "kParamWarpMenu2" || target == "kParamPitchMode") voiceSourcesUsed = true;
     }
     for (int i = 0; i < 10; ++i) lfoSourceUsed[i] = switchesModulated ? lfoLoose[i] : lfoStrict[i];
+    // The four random LFO slots: with four or fewer random LFOs in the file every one takes a slot in file order (the source instrument keeps drawing for an unused one, and the draws of
+    // the oscillators depend on their number); with more, the ones whose output is a source come first, the unused ones fill what is left.
+    {
+        bool isRandom[10] = {};
+        int total = 0;
+        for (int i = 0; i < 10; ++i)
+        {
+            const int type = get (get (get (0, ("LFO" + std::to_string (i)).c_str()), "plainParams"), "kParamType");
+            if (isText (type)) { const std::string s = str (type); isRandom[i] = s == "RandomSH" || s == "Lorenz" || s == "Rossler"; }
+            total += isRandom[i] ? 1 : 0;
+        }
+        int next = 0;
+        for (int i = 0; i < 10; ++i) randomSlotPlan[i] = 0;
+        for (int pass = 0; pass < 2; ++pass)
+            for (int i = 0; i < 10; ++i)
+                if (isRandom[i] && randomSlotPlan[i] == 0 && next < 4 && (total <= 4 || (pass == 0) == lfoSourceUsed[i]))
+                    randomSlotPlan[i] = ++next;
+        if (total <= 4)
+            for (int i = 0, n = 0; i < 10; ++i)
+                if (isRandom[i]) randomSlotPlan[i] = ++n;
+    }
     // An FX unit with a stored kParamEnable of 0 that nothing modulates is inactive: the key `<unit type><destModuleID>` (the id is 100 * rack + position in the rack, e.g. "FXReverb1" or
     // "FXDistortion204") lets the route mapping of serum_fx.cpp mark a modulation route whose destination is that unit as inactive (the same lookup it does for an
     // Oscillator or a VoiceFilter destination).

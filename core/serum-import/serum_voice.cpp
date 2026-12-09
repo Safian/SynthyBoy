@@ -1520,16 +1520,16 @@ void Importer::lfo (int i)
     if (isText (field ("kParamType"))) type = str (field ("kParamType"));
     if (isText (field ("kParamMode"))) mode = str (field ("kParamMode"));
     const bool random = type == "RandomSH" || type == "Lorenz" || type == "Rossler";
-    // An LFO whose output is no source of a modulation slot that is not bypassed cannot be heard: its stored values are inactive and it takes no random LFO slot
-    // (the used sources of a preset are then the ones that get the four random LFO slots).
+    // An LFO whose output is no source of a modulation slot that is not bypassed cannot be heard: its stored values are inactive. It takes a random LFO slot only when the file
+    // has four or fewer random LFOs, or when slots are left after the used ones (randomSlotPlan).
     const bool unusedLfo = ! lfoSourceUsed[i];
     if (unusedLfo) reportPaths[name] = SerumLossImpact::inactive;
     std::string prefix = "lfo" + std::to_string (n);
     int rj = 0;
     if (random)
     {
-        if (unusedLfo) randomLfoOf[i] = -1;
-        else if (usedRandomLfos < 4) { rj = ++usedRandomLfos; randomLfoOf[i] = rj; prefix = "rlfo" + std::to_string (rj); }
+        if (randomSlotPlan[i] > 0) { rj = randomSlotPlan[i]; ++usedRandomLfos; randomLfoOf[i] = rj; prefix = "rlfo" + std::to_string (rj); }
+        else if (unusedLfo) randomLfoOf[i] = -1;
         else
         {
             entry (ItemKind::dropped, Reason::limitExceeded, area, name + "/plainParams/kParamType", type, "", "", "more_than_four_random_lfos");

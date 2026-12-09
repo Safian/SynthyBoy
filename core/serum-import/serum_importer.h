@@ -60,6 +60,7 @@ public:
     int randomLfoOf[10];            // LFO index -> rlfo number 1..4, 0 = a shape LFO
     int usedRandomLfos = 0;
     bool lfoSourceUsed[10] = {};    // LFO index -> the X or Y output is a source of a modulation slot that is not bypassed (an unused LFO is inactive and takes no random LFO slot)
+    int randomSlotPlan[10] = {};    // LFO index -> the random LFO slot (1 .. 4) it takes, 0 = none (decided before the LFOs are read)
     int lfoOrigPoints[10];          // points of the file's curve per LFO (for the point modulation assignments), 0 = none / altered
     int lfoPointOffset[10];
     std::vector<int> fxFileTouched;
