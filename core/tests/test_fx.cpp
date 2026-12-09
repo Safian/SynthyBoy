@@ -3931,6 +3931,42 @@ TEST (fx_classic_utility_order_hpf24_and_width500)
     CHECK_NEAR (outDb, -24.61, 0.3);
 }
 
+TEST (fx_classic_utility_mono_bass_leaves_the_mid_alone_and_high_passes_the_side)
+{
+    // The source Utility with LF Mono (86 Hz): the identical-input stage of the h-bass rack reads spectrum / envelope / side-mid 0.003 / 0.001 / 0.001 dB with the side signal high-passed by two
+    // cascaded Butterworth biquads and the mid signal untouched; a split of the mid into low and high band (a phase rotation of 360 degrees around the crossover) read 0.15 / 0.36 dB and a source
+    // phase of 5 to 15 degrees where that split gave 98 degrees at 155 Hz.
+    auto run = [] (float lSign, float rSign, float hz) {
+        synth::ClassicUtility cu;
+        cu.prepare (kSr);
+        synth::ClassicUtility::Params p;
+        p.monoBassEnabled = true;
+        p.monoBassFreq = 85.8658829f;
+        cu.set (p);
+        const int n = static_cast<int> (kSr);
+        std::vector<float> l (n), r (n), in (n);
+        for (int i = 0; i < n; ++i)
+        {
+            in[i] = std::sin (2.0f * synth::kPif * hz * static_cast<float> (i) / static_cast<float> (kSr));
+            l[i] = lSign * in[i];
+            r[i] = rSign * in[i];
+        }
+        cu.process (l.data(), r.data(), n);
+        double maxMidErr = 0.0, sumSide = 0.0, sumIn = 0.0;
+        for (int i = n / 2; i < n; ++i)
+        {
+            maxMidErr = std::max (maxMidErr, static_cast<double> (std::fabs (l[i] - lSign * in[i])));
+            sumSide += 0.5 * (l[i] - r[i]) * 0.5 * (l[i] - r[i]);
+            sumIn += static_cast<double> (in[i]) * in[i];
+        }
+        return std::pair<double, double> (maxMidErr, 10.0 * std::log10 (std::max (sumSide, 1e-30) / sumIn));
+    };
+    for (const float hz : { 40.0f, 60.0f, 155.0f, 400.0f })
+        CHECK_NEAR (run (1.0f, 1.0f, hz).first, 0.0, 1e-5);    // a mono signal passes unchanged, no phase rotation at any frequency
+    CHECK_NEAR (run (1.0f, -1.0f, 60.0f).second, -14.31, 0.1);  // the side signal at 60 Hz: two Butterworth biquads at 85.9 Hz
+    CHECK_NEAR (run (1.0f, -1.0f, 400.0f).second, 0.0, 0.05);  // and passes above the crossover
+}
+
 TEST (fx_classic_flanger_triangle_linear_depth_and_start_phase)
 {
     auto tapMs = [] (float depth, float classicPhase) {
@@ -4251,6 +4287,80 @@ TEST (fx_imported_hall_fall_time_follows_the_size_and_delay_terms)
     CHECK_NEAR (fallSeconds (0.547f, 1.27f, 30.0f, 1.0f), 1.65, 0.14);
     CHECK_NEAR (fallSeconds (0.547f, 1.27f, 30.0f, 0.5f, 1.0f), 1.55, 0.14);
     CHECK (fallSeconds (0.547f, 1.27f, 30.0f, 0.0f) > 1.12 * fallSeconds (0.547f, 1.27f, 30.0f, 1.0f));
+}
+
+// The imported Hall loop loses more at high frequencies than at low ones by a law that does not move with Delay (m-444): at Size 35 the decay rate of a band over the
+// 100 .. 200 Hz band is +3.4 dB per second at 2.4 kHz, +5.7 at 4.8 kHz, +8.1 at 9.6 kHz and +10.8 at 16 kHz in the source (two first order shelves in the loop, kHallLoopCutHz ..
+// kHallLoopBoostDb in fx_reverb.h). The band decay rate is the slope of the band energy in dB between 0.5 s and 1.5 s after a 2.2 s noise burst.
+TEST (fx_imported_hall_loop_loss_follows_the_band_decay_rates_of_the_source)
+{
+    const auto bandRates = [] (float tdSec)
+    {
+        synth::Reverb rv;
+        rv.prepare (kSr);
+        synth::Reverb::Params p;
+        p.type = 2;
+        p.classicWetGain = 0.98f;
+        p.highShelfDb = 0.0f;
+        p.highShelfHz = 3000.0f;
+        p.lowCut = 20.0f;
+        p.mix = 1.0f;
+        p.size = 0.35f;
+        p.decay = tdSec;
+        p.highCut = 20000.0f;
+        p.width = 0.0f;
+        rv.set (p);
+        const int hold = static_cast<int> (kSr * 2.2), total = static_cast<int> (kSr * 5.0);
+        std::vector<float> l (total, 0.0f), r (total, 0.0f);
+        uint32_t state = 4321u;
+        for (int i = 0; i < hold; ++i)
+        {
+            state = state * 1664525u + 1013904223u;
+            l[i] = r[i] = 0.25f * (static_cast<float> (state >> 8) / 8388608.0f - 1.0f);
+        }
+        for (int pos = 0; pos < total; pos += 64)
+            rv.process (l.data() + pos, r.data() + pos, std::min (64, total - pos));
+        // Band energy: a pair of RBJ band passes (Q 1.4) run twice over the left channel, windows of 50 ms, linear fit of the dB values.
+        const auto rate = [&] (double fc)
+        {
+            const double w0 = 2.0 * 3.14159265358979323846 * fc / kSr, alpha = std::sin (w0) / (2.0 * 1.4), a0 = 1.0 + alpha;
+            const double b0 = alpha / a0, b2 = -alpha / a0, a1 = -2.0 * std::cos (w0) / a0, a2 = (1.0 - alpha) / a0;
+            std::vector<double> y (l.begin(), l.end());
+            for (int pass = 0; pass < 2; ++pass)
+            {
+                double x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+                for (auto& v : y)
+                {
+                    const double x0 = v, o = b0 * x0 + b2 * x2 - a1 * y1 - a2 * y2;
+                    x2 = x1; x1 = x0; y2 = y1; y1 = o; v = o;
+                }
+            }
+            const int win = static_cast<int> (kSr * 0.05);
+            double sx = 0, sy = 0, sxx = 0, sxy = 0;
+            int n = 0;
+            for (int w = static_cast<int> ((2.2 + 0.5) * kSr) / win; w < static_cast<int> ((2.2 + 1.5) * kSr) / win; ++w)
+            {
+                double e = 0.0;
+                for (int i = w * win; i < (w + 1) * win; ++i) e += y[static_cast<size_t> (i)] * y[static_cast<size_t> (i)];
+                const double t = (w + 0.5) * 0.05, db = 10.0 * std::log10 (e / win + 1e-30);
+                sx += t; sy += db; sxx += t * t; sxy += t * db; ++n;
+            }
+            return -(n * sxy - sx * sy) / (n * sxx - sx * sx);
+        };
+        std::vector<double> out;
+        for (const double fc : { 150.0, 2400.0, 4800.0, 9600.0, 16000.0 }) out.push_back (rate (fc));
+        return out;
+    };
+    // Measured with this method (m-444 reads the source by octave bands): extra rate over the 150 Hz band 5.3 / 7.4 / 9.2 / 10.8 dB per second at Delay 0.56 s and 5.1 / 7.0 / 9.8 / 11.4 at 1.67 s.
+    const auto a = bandRates (0.56f), b = bandRates (1.67f);
+    const double source[] = { 3.4, 5.7, 8.1, 10.8 };
+    for (int k = 0; k < 4; ++k)
+    {
+        const double ea = a[static_cast<size_t> (k + 1)] - a[0], eb = b[static_cast<size_t> (k + 1)] - b[0];
+        CHECK_NEAR (ea, eb, 1.0);                    // the law does not move with Delay
+        CHECK_NEAR (0.5 * (ea + eb), source[k], 2.2); // and sits at the source values within the difference of the two band methods
+        if (k > 0) CHECK (ea > a[static_cast<size_t> (k)] - a[0]);
+    }
 }
 
 // Imported (classic) Utility keeps its 24 dB/oct high pass and 12 dB/oct low pass in the path at the ends of their knobs (20 Hz, 20 kHz), as the source does:

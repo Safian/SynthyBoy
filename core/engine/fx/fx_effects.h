@@ -1674,9 +1674,8 @@ public:
         {
             hpf[c][0].reset(); hpf[c][1].reset();
             lpf[c].reset();
-            mbLp[c][0].reset(); mbLp[c][1].reset();
-            mbHp[c][0].reset(); mbHp[c][1].reset();
         }
+        mbHp[0].reset(); mbHp[1].reset();
         lastHpf = lastLpf = lastMb = -1.0f;
         primed = false;
     }
@@ -1709,14 +1708,8 @@ public:
         if (p.monoBassEnabled && p.monoBassFreq != lastMb)
         {
             lastMb = p.monoBassFreq;
-            mbLp[0][0].design (Biquad::lowpass, lastMb, kButterQ, 0.0f, sampleRate);
-            mbLp[0][1].copyCoefficients (mbLp[0][0]);
-            mbLp[1][0].copyCoefficients (mbLp[0][0]);
-            mbLp[1][1].copyCoefficients (mbLp[0][0]);
-            mbHp[0][0].design (Biquad::highpass, lastMb, kButterQ, 0.0f, sampleRate);
-            mbHp[0][1].copyCoefficients (mbHp[0][0]);
-            mbHp[1][0].copyCoefficients (mbHp[0][0]);
-            mbHp[1][1].copyCoefficients (mbHp[0][0]);
+            mbHp[0].design (Biquad::highpass, lastMb, kButterQ, 0.0f, sampleRate);
+            mbHp[1].copyCoefficients (mbHp[0]);
         }
     }
 
@@ -1751,13 +1744,11 @@ public:
             }
             if (p.monoBassEnabled)
             {
-                const float loL = mbLp[0][1].process (mbLp[0][0].process (sL));
-                const float loR = mbLp[1][1].process (mbLp[1][0].process (sR));
-                const float hiL = mbHp[0][1].process (mbHp[0][0].process (sL));
-                const float hiR = mbHp[1][1].process (mbHp[1][0].process (sR));
-                const float monoLo = 0.5f * (loL + loR);
-                sL = monoLo + hiL;
-                sR = monoLo + hiR;
+                // the source leaves the mid signal alone and high-passes the side signal (a split into low and high band would rotate the phase of the mid around the crossover, 360 degrees)
+                const float mid = 0.5f * (sL + sR);
+                const float hiSide = mbHp[1].process (mbHp[0].process (0.5f * (sL - sR)));
+                sL = mid + hiSide;
+                sR = mid - hiSide;
             }
             // Pan/Balance runs before Polarity and Width in Serum FXUtils.
             if (curPan < 0.0f)      sR *= 1.0f + curPan;
@@ -1781,7 +1772,7 @@ private:
     Params p;
     double sampleRate = 44100.0;
     BiquadD hpf[2][2];
-    Biquad lpf[2], mbLp[2][2], mbHp[2][2];
+    Biquad lpf[2], mbHp[2];
     float lastHpf = -1.0f, lastLpf = -1.0f, lastMb = -1.0f;
     float curWidth = 1.0f, curPan = 0.0f, curMix = 1.0f;
     bool primed = false;

@@ -4,7 +4,7 @@
 """Re-import and re-render the native side of an earlier probe run against the SAVED reference WAVs.
 
 Usage: scripts/serum-rerun-native.py MANIFEST RUN_DIR OUT_DIR [--ids a,b,...] [--tier high|low]
-                                       [--importer EXE] [--native EXE] [--serum-root DIR] [--native-overrides "key=v;key2=v2"]
+                                       [--importer EXE] [--native EXE] [--serum-root DIR] [--preset-root DIR] [--native-overrides "key=v;key2=v2"]
   MANIFEST is the probe manifest of the earlier run (preset paths relative to its directory), RUN_DIR its `run/<tier>/take-1`
   directory (or the `run` directory of a probe without tiers) that holds `<case>/reference.wav`; a case that names its own `reference` uses that file. The reference runner is not started.
   OUT_DIR gets a manifest copy with `reference` per case and the serum-parity.py output; one line per case is printed
@@ -31,6 +31,7 @@ def main() -> int:
     ap.add_argument("--importer", default=str(REPO / "build-dev/tools/serum-import/synthyboy_serum_import"))
     ap.add_argument("--native", default=str(REPO / "build-dev/tools/preset-render/synthyboy_ref_render"))
     ap.add_argument("--serum-root", default=DEFAULT_SERUM_ROOT)
+    ap.add_argument("--preset-root", default="", help="folder the manifest preset paths are relative to (default: the manifest folder)")
     ap.add_argument("--native-overrides", default="", help="key=value;key2=value2 parameter overrides of the native render (diagnostics)")
     args = ap.parse_args()
 
@@ -52,7 +53,7 @@ def main() -> int:
     out_manifest.write_text(json.dumps({**manifest, "cases": cases}, indent=2) + "\n")
     cmd = ["python3", str(REPO / "scripts/serum-parity.py"), str(out_manifest), "--tier", args.tier,
            "--out", str(args.out_dir / "run"), "--importer", args.importer, "--native", args.native,
-           "--preset-root", str(args.manifest.resolve().parent), "--serum-root", args.serum_root]
+           "--preset-root", args.preset_root or str(args.manifest.resolve().parent), "--serum-root", args.serum_root]
     done = subprocess.run(cmd, capture_output=True, text=True)
     if done.returncode != 0:
         print(done.stdout[-2000:], done.stderr[-2000:], sep="\n", file=sys.stderr)
