@@ -795,6 +795,7 @@ void SynthEngine::applyPresetBoundary() noexcept
         rlfo[i].seed (static_cast<uint32_t> (i) * 4093u + 1u);
         rlfoSh[i] = ClassicSampleHoldState{};
         rlfoValue[i] = 0.0f;
+        rlfoValueY[i] = -1.0f;
     }
     for (int i = 0; i < gnumTouched; ++i)
     {
@@ -1428,6 +1429,7 @@ void SynthEngine::reset()
         rlfo[i].seed (static_cast<uint32_t> (i) * 4093u + 1u);
         rlfoSh[i] = ClassicSampleHoldState{};
         rlfoValue[i] = 0.0f;
+        rlfoValueY[i] = -1.0f;
     }
     for (int i = 0; i < gnumTouched; ++i)
     {
@@ -1703,7 +1705,7 @@ int SynthEngine::routedLfoCount() const noexcept
         if ((routed >> srcLfo (l) & 1) != 0 && static_cast<int> (base[static_cast<size_t> (pi.lfo[l].syncType)] + 0.5f) != 1)
             ++count;
     for (int r = 0; r < 4; ++r)
-        if ((routed >> srcRlfo (r) & 1) != 0 && static_cast<int> (base[static_cast<size_t> (pi.rlfo[r].syncType)] + 0.5f) != 1)
+        if ((((routed >> srcRlfo (r)) | (routed >> srcRlfoY (r))) & 1) != 0 && static_cast<int> (base[static_cast<size_t> (pi.rlfo[r].syncType)] + 0.5f) != 1)
             ++count;
     return count;
 }
@@ -2943,7 +2945,12 @@ void SynthEngine::controlTick() noexcept
         const float rate = voiceLfoFactor * lfoRateHz (sync, base[static_cast<size_t> (ri.rate)], static_cast<int> (base[static_cast<size_t> (ri.division)] + 0.5f), globals.bpm, 440.0f, lastNoteSemis,
                                       base[static_cast<size_t> (ri.keyTranspose)], base[static_cast<size_t> (ri.keyTune)]);
         rlfoSh[r].source = static_cast<int> (base[static_cast<size_t> (ri.sourceLfo)] + 0.5f);
-        rlfoValue[r] = rlfo[r].advance (static_cast<int> (base[static_cast<size_t> (ri.style)] + 0.5f), rate * fdt, base[static_cast<size_t> (pi.classicMatrixTransfer)] >= 0.5f, &rlfoSh[r]);
+        const int rlfoStyle = static_cast<int> (base[static_cast<size_t> (ri.style)] + 0.5f);
+        const bool classicRlfo = base[static_cast<size_t> (pi.classicMatrixTransfer)] >= 0.5f;
+        if (classicRlfo && rlfoStyle == 3) // the free running Lorenz LFO of the imported mode (m-522): 0.08 s of head start at the start of the render, no run beyond 0.1875 units before the first note
+            rlfo[r].classicClock (0.16f * rate, noteCounter == 0 ? 0.1875f : 0.0f);
+        rlfoValue[r] = rlfo[r].advance (rlfoStyle, rate * fdt, classicRlfo, &rlfoSh[r]);
+        rlfoValueY[r] = rlfo[r].yOutput();
     }
     // the macros are destinations too: the modulation of the last period moves their control (an MPE axis that drives a macro wins)
     for (int m = 0; m < 8; ++m)
@@ -3012,6 +3019,8 @@ void SynthEngine::controlTick() noexcept
     }
     for (int r = 0; r < 4; ++r)
         gsrc[srcRlfo (r)] = 0.5f + 0.5f * rlfoValue[r];
+    for (int r = 0; r < 4; ++r)
+        gsrc[srcRlfoY (r)] = 0.5f + 0.5f * rlfoValueY[r];
     float mw = 0.0f, at = 0.0f, pb = 0.0f;
     for (int c = 0; c < numChannels; ++c)
     {
@@ -3050,6 +3059,8 @@ void SynthEngine::controlTick() noexcept
                     held[srcLfo (l)] = gsrc[srcLfo (l)];
             for (int r = 0; r < 4; ++r)
                 held[srcRlfo (r)] = gsrc[srcRlfo (r)];
+            for (int r = 0; r < 4; ++r)
+                held[srcRlfoY (r)] = gsrc[srcRlfoY (r)];
             for (int id : { static_cast<int> (kSrcModWheel), static_cast<int> (kSrcAftertouch), static_cast<int> (kSrcPitchWheel), static_cast<int> (kSrcVelocity), static_cast<int> (kSrcNote),
                             static_cast<int> (kSrcActiveVoices), static_cast<int> (kSrcFixed) })
                 held[id] = gsrc[id];
@@ -3325,6 +3336,7 @@ void SynthEngine::process (const Event* events, int numEvents, float* left, floa
     globals.channelAftertouch = aftertouch;
     globals.lfoPhase = lfoPhase;
     globals.rlfoValue = rlfoValue;
+    globals.rlfoValueY = rlfoValueY;
     {
         int mu = unisonCap.load (std::memory_order_relaxed);
         const int lowCap = lowUnisonCap.load (std::memory_order_relaxed);

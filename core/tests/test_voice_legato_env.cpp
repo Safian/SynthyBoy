@@ -227,15 +227,15 @@ TEST (rlfo_attractors_scale_rate_and_stay_stable)
 }
 
 
-TEST (rlfo_classic_lorenz_starts_from_the_fixed_state_and_runs_two_system_units_per_cycle)
+TEST (rlfo_classic_lorenz_starts_at_zero_one_1p05_and_runs_two_system_units_per_cycle)
 {
-    // the imported Lorenz LFO (m-409): the same trajectory for every seed, starting at x = 2.4 (output 0.05 x) and running 2 system time units per cycle of the rate
+    // the imported Lorenz LFO (m-522): the same trajectory for every seed, starting at (0, 1, 1.05) (output 0.05 x) and running 2 system time units per cycle of the rate
     RandomLfo a;
     RandomLfo b;
     a.seed (1u);
     b.seed (999u);
     const float first = a.advance (3, 1.0e-6f, true);
-    CHECK_NEAR (first, 0.05f * 2.4f, 2.0e-3f);
+    CHECK_NEAR (first, 0.0f, 2.0e-3f);
     CHECK_EQ (b.advance (3, 1.0e-6f, true), first);
     // one cycle at rate 1 Hz in 5 ms steps equals 2 system units: the single big step of the same total gives the same state
     RandomLfo c;
@@ -247,6 +247,79 @@ TEST (rlfo_classic_lorenz_starts_from_the_fixed_state_and_runs_two_system_units_
         lastC = c.advance (3, 0.005f, true);
     const float lastD = d.advance (3, 1.0f, true);
     CHECK_NEAR (lastC, lastD, 0.02f);
+}
+
+TEST (rlfo_classic_lorenz_x_and_y_follow_the_measured_retriggered_series)
+{
+    // m-522: the reference series of a retriggered Lorenz LFO at 0.5124 Hz read through the level of an oscillator, unipolar source value 0.5 + 0.5 output, seconds after the note on
+    // (the readout window is 19 ms wide and centred, tolerance 0.01): X = 0.5 + 0.025 x, Y = 0.02 z - 0.05
+    struct Point { float t, x, y; };
+    static const Point points[] = { { 0.40955f, 0.7688f, 0.1575f }, { 0.50955f, 0.9899f, 0.8302f }, { 0.60955f, 0.6789f, 0.7231f }, { 0.70955f, 0.4245f, 0.5232f },
+                                    { 0.80955f, 0.3400f, 0.4592f }, { 0.90955f, 0.2982f, 0.4540f }, { 1.30955f, 0.3136f, 0.4844f } };
+    const float rate = 0.5124f;
+    const float dt = 0.001f;
+    RandomLfo lfo;
+    lfo.seed (3u);
+    float t = 0.0f;
+    for (const Point& p : points)
+    {
+        float x = 0.0f;
+        while (t < p.t - 0.1f)
+        {
+            x = lfo.advance (3, rate * dt, true);
+            t += dt;
+        }
+        CHECK_NEAR (0.5f + 0.5f * x, p.x, 0.01f);
+        CHECK_NEAR (0.5f + 0.5f * lfo.yOutput(), p.y, 0.01f);
+    }
+}
+
+TEST (rlfo_classic_lorenz_free_clock_runs_ahead_and_stops_before_the_first_note)
+{
+    // m-522: a free running Lorenz LFO has run 0.08 s of its clock when the render starts and never further than 0.1875 system units from its start state before the first note;
+    // the reference series with the first note at 0.1 s (0.5124 Hz): unipolar X and Y at 0.31, 0.61, 0.71 and 1.31 s of the render
+    struct Point { float t, x, y; };
+    static const Point points[] = { { 0.30955f, 0.9783f, 0.7018f }, { 0.60955f, 0.3506f, 0.4678f }, { 0.70955f, 0.3057f, 0.4516f }, { 1.30955f, 0.3007f, 0.4450f } };
+    const float rate = 0.5124f;
+    const float dt = 0.001f;
+    RandomLfo lfo;
+    lfo.seed (3u);
+    float t = 0.0f;
+    for (const Point& p : points)
+    {
+        float x = 0.0f;
+        while (t < p.t)
+        {
+            lfo.classicClock (0.16f * rate, t < 0.1f ? 0.1875f : 0.0f);
+            x = lfo.advance (3, rate * dt, true);
+            t += dt;
+        }
+        CHECK_NEAR (0.5f + 0.5f * x, p.x, 0.01f);
+        CHECK_NEAR (0.5f + 0.5f * lfo.yOutput(), p.y, 0.01f);
+    }
+    // a note on later does not move the state: the clock stopped at 0.1875 units (0.1829 s at 0.5124 Hz after the start of the render plus the head start)
+    RandomLfo late;
+    late.seed (3u);
+    float xl = 0.0f;
+    for (int i = 0; i < 1000; ++i)
+    {
+        late.classicClock (0.16f * rate, 0.1875f);
+        xl = late.advance (3, rate * dt, true);
+    }
+    RandomLfo ref;
+    ref.seed (4u);
+    ref.classicClock (0.0f, 0.1875f);
+    const float xr = ref.advance (3, 1.0f, true);
+    CHECK_NEAR (xl, xr, 1.0e-3f);
+}
+
+TEST (rlfo_y_output_of_the_other_styles_reads_its_bottom_value)
+{
+    // m-522: only an attractor LFO has a Y output; the sample and hold LFO reads 0 (unipolar) through the Y source
+    RandomLfo lfo;
+    lfo.seed (2u);
+    lfo.advance (1, 0.3f, true);
+    CHECK_NEAR (lfo.yOutput(), -1.0f, 1.0e-6f);
 }
 
 TEST (imported_sample_and_hold_reads_the_measured_stream_of_its_lfo_position)
@@ -284,4 +357,22 @@ TEST (imported_sample_and_hold_reads_the_measured_stream_of_its_lfo_position)
         CHECK_NEAR (lfo.advance (1, 0.01f, true, &sh), value (504), 1.0e-6f);
         CHECK_NEAR (lfo.advance (1, 1.0f, true, &sh), value (833), 1.0e-6f);
     }
+}
+
+TEST (rlfo_classic_lorenz_free_note_starts_its_own_attractor_at_the_head_start)
+{
+    // m-525: a free running Lorenz LFO of the imported mode is read per voice: every note starts the attractor from its start state, 0.1875 system units into the run; the reference
+    // series of the first note (note at 0.1 s, 0.5124 Hz) at 0.20955 s and 0.50955 s after the note: unipolar X and Y 0.9783 / 0.7018 and 0.3506 / 0.4678
+    const float rate = 0.5124f;
+    const float dt = 0.001f;
+    RandomLfo lfo;
+    lfo.seed (17u);
+    lfo.classicClock (kFreeLorenzStart, 0.0f);
+    float t = 0.0f, x = 0.0f;
+    while (t < 0.20955f) { x = lfo.advance (3, rate * dt, true); t += dt; }
+    CHECK_NEAR (0.5f + 0.5f * x, 0.9783f, 0.02f);
+    CHECK_NEAR (0.5f + 0.5f * lfo.yOutput(), 0.7018f, 0.03f);
+    while (t < 0.50955f) { x = lfo.advance (3, rate * dt, true); t += dt; }
+    CHECK_NEAR (0.5f + 0.5f * x, 0.3506f, 0.02f);
+    CHECK_NEAR (0.5f + 0.5f * lfo.yOutput(), 0.4678f, 0.02f);
 }

@@ -654,7 +654,12 @@ public:
         const float pan = std::clamp (t.pan, -1.0f, 1.0f);
         const float panRt = std::clamp (t.panRight, -1.0f, 1.0f);
         float panL, panR;
-        if (reference_)
+        if (t.law == 1)
+        {
+            panL = classicunison::panLeft (pan);
+            panR = classicunison::panRight (panRt);
+        }
+        else if (reference_)
         {
             panL = 1.41421356f * std::sin (kPif * 0.25f * (1.0f - pan));
             panR = 1.41421356f * std::sin (kPif * 0.25f * (1.0f + panRt));

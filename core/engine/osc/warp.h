@@ -291,7 +291,7 @@ inline float warpSample (int type, float y, float a, float m, bool fast = false)
         case kWarpDistSoftSatClassic:
             return classicSoftSatTransfer (y, a);
         case kWarpDistSoftClipClassic:
-            return th (y * (1.0f + 3.0f * a * a * a)); // the small-signal gain of the source Soft Clip is 1 + 3 a^3 (m-320)
+            return classicSoftClipTransfer (y, a); // the source Soft Clip: one curve of the input scaled by 1 + 3 a^3 (m-320, m-524)
         case kWarpDistDiode2Classic:
             return classicDiode2Transfer (y, a);
         case kWarpDistDiode1Classic:

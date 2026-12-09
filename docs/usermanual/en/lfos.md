@@ -73,7 +73,7 @@ Each tool gives a different touch gesture, and every touch is one undo step:
 
 **START / LOOP marker.** A vertical line with a handle marks the phase position and is bound to PHASE. Its label depends on the trigger mode: START in Retrigger and Envelope, LOOP in Sustain envelope, Loop at point and Loop and hold, and a dimmed marker with the hint "FREE-RUN: PHASE SHIFTS THE CYCLE" in Free-run.
 
-**Point modulation (MOD).** With points selected, MOD opens a page with BACK, MODULATE (TIME, LEVEL or CURVE), AMOUNT (-100 .. +100 percent), REMOVE and the source board of the 57 sources.
+**Point modulation (MOD).** With points selected, MOD opens a page with BACK, MODULATE (TIME, LEVEL or CURVE), AMOUNT (-100 .. +100 percent), REMOVE and the source board of the 61 sources.
 
 **SHAPES and MORE.**
 

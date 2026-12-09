@@ -206,6 +206,13 @@ struct ClassicSampleHoldState
     }
 };
 
+/** The Y output of an imported Lorenz LFO is 0.04 (z - 27.5) of the third coordinate, bipolar (m-522: the unipolar readout is 0.02 z - 0.05). */
+inline constexpr float kLorenzYScale = 0.04f;
+inline constexpr float kLorenzYCentre = 27.5f;
+/** Where a free running Lorenz LFO of the imported mode stands when a voice reads it: every note starts the attractor from its start state and the first reading is this many system time units
+    into the run (m-525; the same distance as the held clock before the first note, m-522). */
+inline constexpr float kFreeLorenzStart = 0.1875f;
+
 /** The random LFO styles of rlfoN.style, one value per control period. */
 class RandomLfo
 {
@@ -219,6 +226,8 @@ public:
         ly = 0.0f;
         lz = 0.0f;
         phase = 0.0f;
+        outY = -1.0f;
+        unitsDone = headUnits = holdAt = 0.0f;
         grad0 = rng.bi();
         grad1 = rng.bi();
     }
@@ -233,6 +242,17 @@ public:
         prev = sh.held (prev);
     }
 
+    /** The Y output (-1 .. 1) of the last advance: the z coordinate of the Lorenz LFO, -1 for every other style. */
+    float yOutput() const noexcept { return outY; }
+
+    /** The imported free running Lorenz LFO (m-522): its clock starts `units` system time units ahead of the start state (the time of the render before the first note) and, while `hold` is above 0,
+        never runs further than `hold` units from the start state (the clock before the first note). */
+    void classicClock (float units, float hold) noexcept
+    {
+        headUnits = units;
+        holdAt = hold;
+    }
+
     /** Advances `cycles` (rate * time) and returns -1 .. 1. */
     float advance (int style, float cycles, bool classic = false, ClassicSampleHoldState* sh = nullptr) noexcept
     {
@@ -240,12 +260,21 @@ public:
         {
             // The Lorenz attractor of the imported random LFO (m-409): with the classic transfer the system runs 2 time units per cycle of the LFO rate (the Rossler one keeps 8), from a fixed start state: the instrument's
             // free-running Lorenz LFO starts at (2.4, 4.75, 0.95) at the first sample of the render, whatever its rate.
+            float head = 0.0f;
             if (classic && style == 3 && phase == 0.0f)
             {
-                lx = 2.4f; ly = 4.75f; lz = 0.95f;
+                lx = 0.0f; ly = 1.0f; lz = 1.05f; // the start state of the source instrument (m-522)
+                unitsDone = 0.0f;
+                head = headUnits;
             }
             phase = 1.0f; // the phase is unused by the attractors: 0 marks a fresh start
-            const float totalT = (classic && style == 3) ? std::clamp (cycles, 0.0f, 1.0f) * 2.0f : std::clamp (cycles, 0.0f, 0.25f) * 8.0f;
+            float totalT = (classic && style == 3) ? std::clamp (cycles, 0.0f, 1.0f) * 2.0f + head : std::clamp (cycles, 0.0f, 0.25f) * 8.0f;
+            if (classic && style == 3)
+            {
+                if (holdAt > 0.0f)
+                    totalT = std::clamp (holdAt - unitsDone, 0.0f, totalT); // before the first note the clock of a free running LFO stops at a fixed distance from the start state (m-522)
+                unitsDone += totalT;
+            }
             const float hMax = (style == 3) ? 0.01f : 0.05f;
             const int steps = totalT > 0.0f ? std::clamp (static_cast<int> (std::ceil (totalT / hMax)), 1, 64) : 0;
             const float h = steps > 0 ? totalT / static_cast<float> (steps) : 0.0f;
@@ -292,6 +321,8 @@ public:
                 y = z = 0.0f;
             }
             lx = x; ly = y; lz = z;
+            // The Y output of the Lorenz LFO follows the z coordinate (m-522); the other styles have no Y: the source reads its bottom value.
+            outY = style == 3 ? std::clamp (kLorenzYScale * (z - kLorenzYCentre), -1.0f, 1.0f) : -1.0f;
             return std::clamp (x * (style == 3 ? 0.05f : 0.09f), -1.0f, 1.0f);
         }
         phase += cycles;
@@ -339,6 +370,7 @@ public:
 private:
     Rng rng;
     float prev = 0, next = 0, phase = 0, grad0 = 0, grad1 = 0, lx = 0.1f, ly = 0, lz = 0;
+    float outY = -1.0f, unitsDone = 0.0f, headUnits = 0.0f, holdAt = 0.0f;
 };
 } // namespace synth
 } // namespace synthyboy

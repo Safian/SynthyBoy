@@ -24,8 +24,8 @@ inline float evaluateCustomShape (const CompiledShape& cs, const float* src, sha
 {
     if (!cs.anyMod || src == nullptr)
         return cs.fixed.evaluate (u);
-    // Bitmask for LFO 1..10 and RLFO 1..4 (kSrcLfo1..kSrcLfo1+7, kSrcRlfo1..kSrcRlfo1+3, kSrcLfo9, kSrcLfo10)
-    static constexpr uint64_t kBipolarLfoMask = 0x60007ff80ull;
+    // Bitmask for LFO 1..10, RLFO 1..4 and their Y outputs (kSrcLfo1..kSrcLfo1+7, kSrcRlfo1..kSrcRlfo1+3, kSrcLfo9, kSrcLfo10, kSrcRlfo1Y..kSrcRlfo1Y+3)
+    static constexpr uint64_t kBipolarLfoMask = 0x3c0000060007ff80ull;
     auto srcValue = [src] (int choice) noexcept
     {
         const int idx = std::clamp (choice, 0, kNumSourceIds - 1);
@@ -72,7 +72,7 @@ inline float evaluateCustomStartY (const CompiledShape& cs, const float* src) no
         return cs.fixed.numPoints > 0 ? clamp01 (cs.fixed.points[0].y) : 0.0f;
     if (cs.num <= 0)
         return 0.0f;
-    static constexpr uint64_t kBipolarLfoMask = 0x60007ff80ull;
+    static constexpr uint64_t kBipolarLfoMask = 0x3c0000060007ff80ull;
     const CompiledPoint& p = cs.points[0];
     float y = p.point.y;
     if (p.y.source != 0)

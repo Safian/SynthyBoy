@@ -1249,7 +1249,7 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
     {
         // tier low: a random LFO that no slot reads is stepped every fourth period (staggered) by four periods' worth of cycles
         int steps = 1;
-        if ((g.economy & kEconomyControl) != 0 && !fresh && ((g.usedSources >> srcRlfo (r)) & 1u) == 0)
+        if ((g.economy & kEconomyControl) != 0 && !fresh && (((g.usedSources >> srcRlfo (r)) | (g.usedSources >> srcRlfoY (r))) & 1u) == 0)
         {
             if (((tickCount + static_cast<uint32_t> (r)) & 3u) != 0u)
                 continue; // rlfoOut / rlfoOutR keep their last values
@@ -1257,19 +1257,27 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
         }
         const float fdtS = fdt * static_cast<float> (steps);
         const RlfoIdx& ri = pi.rlfo[r];
+        const bool classicLfo = g.base[pi.classicMatrixTransfer] >= 0.5f; // the attractors of the imported mode run its laws (m-522)
         if (g.referenceControl)
         {
             const int syncType = static_cast<int> (P (ri.syncType) + 0.5f);
-            if (syncType == 1 && g.rlfoValue != nullptr)
+            if (syncType == 1 && g.rlfoValue != nullptr && !(classicLfo && static_cast<int> (P (ri.style) + 0.5f) == 3))
+            {
                 rlfoOut[r] = rlfoOutR[r] = g.rlfoValue[r];
+                rlfoOutY[r] = rlfoOutYR[r] = g.rlfoValueY != nullptr ? g.rlfoValueY[r] : -1.0f;
+            }
             else
             {
                 const int sync = static_cast<int> (P (ri.sync) + 0.5f);
                 const float rate = vc.lfoFactor * lfoRateHz (sync, P (ri.rate), static_cast<int> (P (ri.division) + 0.5f), g.bpm, g.concertA, lastSemis, P (ri.keyTranspose), P (ri.keyTune));
                 const int style = static_cast<int> (P (ri.style) + 0.5f);
-                rlfoOut[r] = rlfo[r].advance (style, rate * fdtS);
+                if (syncType == 1 && classicLfo && style == 3) { rlfo[r].classicClock (kFreeLorenzStart, 0.0f); rlfoR[r].classicClock (kFreeLorenzStart, 0.0f); }
+                rlfoOut[r] = rlfo[r].advance (style, rate * fdtS, classicLfo);
+                rlfoOutY[r] = rlfo[r].yOutput();
                 // stereo: the right lane has random numbers of its own
-                rlfoOutR[r] = (ri.stereo >= 0 && g.base[ri.stereo] >= 0.5f) ? rlfoR[r].advance (style, rate * fdtS) : rlfoOut[r];
+                const bool stereoLfo = ri.stereo >= 0 && g.base[ri.stereo] >= 0.5f;
+                rlfoOutR[r] = stereoLfo ? rlfoR[r].advance (style, rate * fdtS, classicLfo) : rlfoOut[r];
+                rlfoOutYR[r] = stereoLfo ? rlfoR[r].yOutput() : rlfoOutY[r];
             }
             continue;
         }
@@ -1296,14 +1304,20 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
             rs.factorBits = factorBits;
             rs.concertABits = concertABits;
         }
-        if (rs.syncType == 1 && g.rlfoValue != nullptr)
+        if (rs.syncType == 1 && g.rlfoValue != nullptr && !(classicLfo && rs.style == 3))
+        {
             rlfoOut[r] = rlfoOutR[r] = g.rlfoValue[r];
+            rlfoOutY[r] = rlfoOutYR[r] = g.rlfoValueY != nullptr ? g.rlfoValueY[r] : -1.0f;
+        }
         else
         {
             const float rate = rs.sync == 4 ? vc.lfoFactor * lfoRateHz (rs.sync, rs.rateKnob, rs.division, g.bpm, g.concertA, lastSemis, rs.keyTranspose, rs.keyTune) : rs.rate;
-            rlfoOut[r] = rlfo[r].advance (rs.style, rate * fdtS);
+            if (rs.syncType == 1 && classicLfo && rs.style == 3) { rlfo[r].classicClock (kFreeLorenzStart, 0.0f); rlfoR[r].classicClock (kFreeLorenzStart, 0.0f); }
+            rlfoOut[r] = rlfo[r].advance (rs.style, rate * fdtS, classicLfo);
+            rlfoOutY[r] = rlfo[r].yOutput();
             // stereo: the right lane has random numbers of its own
-            rlfoOutR[r] = rs.stereo ? rlfoR[r].advance (rs.style, rate * fdtS) : rlfoOut[r];
+            rlfoOutR[r] = rs.stereo ? rlfoR[r].advance (rs.style, rate * fdtS, classicLfo) : rlfoOut[r];
+            rlfoOutYR[r] = rs.stereo ? rlfoR[r].yOutput() : rlfoOutY[r];
         }
     }
 
@@ -1318,6 +1332,8 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
         src[srcLfo (l)] = 0.5f + 0.5f * lfoOut[l];
     for (int r = 0; r < 4; ++r)
         src[srcRlfo (r)] = (0.5f + 0.5f * rlfoOut[r]) * rlfoFade (r);
+    for (int r = 0; r < 4; ++r)
+        src[srcRlfoY (r)] = (0.5f + 0.5f * rlfoOutY[r]) * rlfoFade (r);
     for (int m = 0; m < 8; ++m)
         src[srcMacro (m)] = g.macro[m];
     src[kSrcVelocity] = curvedSource (vel, velCurve, velCurved, velGlide, fdt, portSeconds);
@@ -1360,6 +1376,8 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
             srcR[srcLfo (l)] = 0.5f + 0.5f * lfoOutR[l];
         for (int r = 0; r < 4; ++r)
             srcR[srcRlfo (r)] = (0.5f + 0.5f * rlfoOutR[r]) * rlfoFade (r);
+        for (int r = 0; r < 4; ++r)
+            srcR[srcRlfoY (r)] = (0.5f + 0.5f * rlfoOutYR[r]) * rlfoFade (r);
         srcR[kSrcStereo] = 0.0f;
         voiceAge += fdt;
         EvalContext ctx;

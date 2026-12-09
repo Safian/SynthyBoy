@@ -106,6 +106,12 @@ bool Importer::loadTableFile (const std::string& relPath, Table& out)
         for (int c = 0; c < a.channels; ++c) s += a.data[i * static_cast<size_t> (a.channels) + static_cast<size_t> (c)];
         mono[i] = s / static_cast<float> (a.channels);
     }
+    // The source scales a table file to a peak of 1 over the whole table (m-523: tables of a whole-table peak 0.8909 / 0.9715 / 0.9809 / 0.9844 / 1.0122 play 1.00 / 0.25 / 0.17 / 0.14 dB
+    // louder or 0.10 dB quieter, while an embedded table keeps its level).
+    float tablePeak = 0.0f;
+    for (const float s : mono) tablePeak = std::max (tablePeak, std::fabs (s));
+    if (tablePeak > 1.0e-6f && tablePeak != 1.0f)
+        for (float& s : mono) s /= tablePeak;
     out.name = stemOf (normalisePath (relPath));
     out.interpolation = clmInterpolation (bytes);
     if (mono.size() >= kCycle && mono.size() % kCycle == 0)

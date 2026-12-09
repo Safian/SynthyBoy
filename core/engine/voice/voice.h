@@ -50,6 +50,7 @@ struct TickGlobals
     int forcedStartDraw = -1;             // measurement only (SynthEngine::setForcedStartDrawsForTest): set while the note on of a forced serial starts its voice, the rank 0 start draw of every oscillator in Q0.16 turns
     int startLfos = -1;                   // set while a note on starts a voice: the number of routed LFOs of the matrix (the context of the start draw rows, classicwt::voiceDraw)
     const float* rlfoValue = nullptr;     // [4] global random LFO values -1 .. 1
+    const float* rlfoValueY = nullptr;    // [4] the Y outputs of the global random LFOs -1 .. 1
     int activeVoices = 0;
     bool noSmoothing = false;             // quality.no_smoothing (classic wavetable synth Disable Smoothing): the per period ramps are skipped, values jump at the start of the period
     bool tuningNoteOnOnly = false;        // master.tuning.mts_note_on_only with an MTS-ESP master connected: a sounding note keeps the tuning it started with
@@ -387,6 +388,7 @@ private:
     uint32_t tickCount = 0;   // control periods of this note so far (the phase of the decimation of unused LFOs)
     RandomLfo rlfo[4], rlfoR[4];
     float rlfoOut[4] = {}, rlfoOutR[4] = {};
+    float rlfoOutY[4] = {-1.0f, -1.0f, -1.0f, -1.0f}, rlfoOutYR[4] = {-1.0f, -1.0f, -1.0f, -1.0f}; // the Y outputs of the random LFOs
     float lfoOut[10] = {};
 
     std::vector<float> mod, modR;

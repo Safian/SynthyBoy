@@ -647,7 +647,7 @@ TEST (source_ids_match_the_table)
                                "rlfo3", "rlfo4", "macro1", "macro2", "macro3", "macro4", "velocity", "note", "aftertouch", "pitch_wheel", "mod_wheel", "random",
                                "macro5", "macro6", "macro7", "macro8", "lfo9", "lfo10", "lift", "slide", "oct_note", "poly_aftertouch", "stereo", "voice_index",
                                "voice_mod1", "voice_mod2", "osc_a", "osc_b", "osc_c", "osc_d", "noise", "filter1", "filter2", "active_voices", "note_on_alt1",
-                               "note_on_alt2", "note_on_rand2", "note_on_rand_discrete", "release_velocity", "expression_x", "fixed" };
+                               "note_on_alt2", "note_on_rand2", "note_on_rand_discrete", "release_velocity", "expression_x", "fixed", "rlfo1_y", "rlfo2_y", "rlfo3_y", "rlfo4_y" };
     CHECK_EQ (modSourceCount(), sizeof expected / sizeof expected[0]);
     for (size_t i = 0; i < modSourceCount() && i < sizeof expected / sizeof expected[0]; ++i)
         CHECK (std::string (modSourceTable()[i].key) == expected[i]);
@@ -2249,4 +2249,23 @@ TEST (imported_octave_modulation_moves_whole_octaves_rounded_at_steps_of_1_1)
         for (size_t i = 1440; i < 4800; i += 7)
             CHECK_NEAR (modulated.l[i], moved.l[i], 1.0e-4f);
     }
+}
+
+TEST (imported_oscillator_pan_follows_the_measured_gain_table)
+{
+    // m-526: a mono oscillator of the imported mode panned from the centre to the right (kParamPan 0 .. 50), channel rms against the centred one: left 1, 0.9155, 0.5430, 0.2275, 0 and right
+    // 1, 1.0811, 1.3709, 1.5521, 1.6557 at the pans 0, 0.1, 0.5, 0.8, 1 (the constant power law gives right 1.4142 at the end)
+    namespace cu = synth::classicunison;
+    CHECK_NEAR (cu::panLeft (0.0f), 1.0f, 1.0e-6f);
+    CHECK_NEAR (cu::panRight (0.0f), 1.0f, 1.0e-6f);
+    CHECK_NEAR (cu::panLeft (0.1f), 0.9155f, 1.0e-4f);
+    CHECK_NEAR (cu::panLeft (0.5f), 0.5430f, 1.0e-4f);
+    CHECK_NEAR (cu::panLeft (0.8f), 0.2275f, 1.0e-4f);
+    CHECK_NEAR (cu::panLeft (1.0f), 0.0f, 1.0e-6f);
+    CHECK_NEAR (cu::panRight (0.1f), 1.0811f, 1.0e-4f);
+    CHECK_NEAR (cu::panRight (0.5f), 1.3709f, 1.0e-4f);
+    CHECK_NEAR (cu::panRight (0.8f), 1.5521f, 1.0e-4f);
+    CHECK_NEAR (cu::panRight (1.0f), 1.6557f, 1.0e-4f);
+    CHECK_NEAR (cu::panLeft (-0.5f), 1.3709f, 1.0e-4f);   // the mirror image
+    CHECK_NEAR (cu::panRight (-0.5f), 0.5430f, 1.0e-4f);
 }

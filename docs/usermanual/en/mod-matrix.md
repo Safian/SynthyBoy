@@ -59,7 +59,7 @@ A title names the slot (for example "SLOT 01 LFO 1 -> Filter 1 Cutoff"); **DELET
 
 <!-- /numbered-control-links -->
 
-While no slot is in use, the page shows the **source board**: all 57 sources as chips, in the groups ENVELOPES, LFOS, MACROS, PLAYER and SOUND, each with its count. Tap a chip, then pick the target. The board goes away when the first slot exists; **+ ADD** is always there. A long press on an unmodulated control opens the same board for that control.
+While no slot is in use, the page shows the **source board**: all 61 sources as chips, in the groups ENVELOPES, LFOS, MACROS, PLAYER and SOUND, each with its count. Tap a chip, then pick the target. The board goes away when the first slot exists; **+ ADD** is always there. A long press on an unmodulated control opens the same board for that control.
 
 See also: [Modulation](modulation.md) · [User manual](../README.md)
 </Content>

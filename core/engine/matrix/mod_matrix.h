@@ -28,7 +28,8 @@ enum Source : int
     kSrcLift = 35, kSrcSlide, kSrcOctNote, kSrcPolyAftertouch, kSrcStereo, kSrcVoiceIndex, kSrcVoiceMod1, kSrcVoiceMod2,
     kSrcOscA = 43, kSrcOscB, kSrcOscC, kSrcOscD, kSrcNoise, kSrcFilter1, kSrcFilter2,
     kSrcActiveVoices = 50, kSrcNoteOnAlt1, kSrcNoteOnAlt2, kSrcNoteOnRand2, kSrcNoteOnRandDiscrete, kSrcReleaseVelocity, kSrcExpressionX, kSrcFixed,
-    kNumSourceIds = 58
+    kSrcRlfo1Y = 58,         // .. 61 (the Y output of rlfo1 .. rlfo4)
+    kNumSourceIds = 62
 };
 
 inline bool isAudioSource (int src) noexcept { return src >= kSrcOscA && src <= kSrcFilter2; }
@@ -36,6 +37,7 @@ inline bool isAudioSource (int src) noexcept { return src >= kSrcOscA && src <= 
 inline int srcEnv (int i) noexcept { return kSrcEnv1 + i; }
 inline int srcLfo (int i) noexcept { return i < 8 ? kSrcLfo1 + i : kSrcLfo9 + (i - 8); }
 inline int srcRlfo (int i) noexcept { return kSrcRlfo1 + i; }
+inline int srcRlfoY (int i) noexcept { return kSrcRlfo1Y + i; }
 inline int srcMacro (int i) noexcept { return i < 4 ? kSrcMacro1 + i : kSrcMacro5 + (i - 4); }
 
 /** How the control value of a destination relates to its knob: the modulation is summed in the control domain. */
