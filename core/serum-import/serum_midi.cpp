@@ -375,6 +375,9 @@ void Importer::clipPlayer()
     if (notes < 0 || N (notes).type != cbor::Type::array || N (notes).floatArray || N (notes).count == 0) return;
     R.clip = ContentClip {};
     R.clip.enabled = true;
+    // the extended clips launch on the same grid as the key clip (m-565)
+    store ("clip.quantize", 0.25);
+    store ("clip.quantize_phase", kClipGridPhaseMs);
     const int octShift = get (plain, "kParamMidiSelectOctave");
     R.clip.root = 60 + (isNumber (octShift) ? std::clamp (static_cast<int> (std::llround (num (octShift))), -4, 4) * 12 : 0);
     if (isText (playback))

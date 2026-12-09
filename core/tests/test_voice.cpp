@@ -2379,7 +2379,7 @@ TEST (voice_t044_voice_footprint_and_lazy_allocations)
 {
     std::printf ("    sizeof(Voice)=%zu, sizeof(LibOsc)=%zu, sizeof(WtOsc)=%zu, sizeof(FilterUnit)=%zu\n",
                   sizeof (synth::Voice), sizeof (synth::LibOsc), sizeof (synth::WtOsc), sizeof (synth::FilterUnit));
-    // Arm64 size guard. The integrated imported voice layout is measured in m-263; the five biquad coefficients of the imported noise filter add 16 bytes (m-400); the imported phaser keeps the Var of its all-pass branch filters (8 bytes, m-461); the Y outputs of the four random LFOs and the clock state of their eight attractor generators add 192 bytes (m-522); the glide of the imported sample and hold (smooth and held value) adds 8 bytes to each of the eight random LFO generators (64 bytes, m-557).
+    // Arm64 size guard. The integrated imported voice layout is measured in m-263; the five biquad coefficients of the imported noise filter add 16 bytes (m-400); the imported phaser keeps the Var of its all-pass branch filters (8 bytes, m-461); the Y outputs of the four random LFOs and the clock state of their eight attractor generators add 192 bytes (m-522); the glide of the imported sample and hold (smooth and held value) adds 8 bytes to each of the eight random LFO generators (64 bytes, m-557). Round 28 added nothing to the voice; the current size, the worst-case total and the meaning of the 64 bytes are in m-571.
     CHECK (sizeof (synth::Voice) <= 30984u);
 
     synth::MorphScratch sharedMorph;
@@ -3309,6 +3309,32 @@ TEST (voice_imported_sub_without_pitch_tracking_plays_one_pitch)
     CHECK_NEAR (hz (36, false) / hz (84, false), 1.0, 0.02);
     CHECK_NEAR (hz (48, false) / hz (72, false), 1.0, 0.02);
     CHECK_NEAR (hz (84, true) / hz (36, true), 16.0, 0.4);
+}
+
+// An imported wavetable oscillator without pitch tracking and without a fixed note plays from MIDI note 0 plus its octave, pitch and coarse (m-568: 8.18 Hz at octave 0 in the reference);
+// the native mode keeps the oscillator's own C3
+TEST (voice_imported_wavetable_without_pitch_tracking_plays_from_note_zero)
+{
+    auto hz = [] (float law)
+    {
+        auto e = make();
+        set (*e, "master.volume", 0.0f);
+        set (*e, "master.velocity_track", 0.0f);
+        set (*e, "filter1.on", 0.0f);
+        set (*e, "osc1.pitch_track", 0.0f);
+        set (*e, "osc1.pitch_coarse", 48.0f);
+        set (*e, "osc1.unison.law", law);
+        set (*e, "env1.attack", 1.0f);
+        set (*e, "env1.sustain", 100.0f);
+        const auto out = run (*e, { sbtest::noteOn (0, 40) }, 0.5);
+        const size_t a = 4800, b = 24000;
+        int crossings = 0;
+        for (size_t i = a + 1; i < b; ++i)
+            if ((out.left[i - 1] < 0.0f) != (out.left[i] < 0.0f)) ++crossings;
+        return 0.5 * crossings * 48000.0 / static_cast<double> (b - a);
+    };
+    CHECK_NEAR (hz (1.0f) / 130.81, 1.0, 0.05);   // note 48
+    CHECK (hz (0.0f) > 1000.0);                   // note 108 in the native mode
 }
 
 // The noise source plays only inside its key zone (m-561: the reference is silent outside, 60 .. 72 in the probe); the default zone is the whole keyboard, so native presets play every key

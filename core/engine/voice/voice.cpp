@@ -1788,7 +1788,8 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
             const bool track = op.track;
             const bool bendTrack = op.bendTrack;
             const float fixedNote = op.fixedNote;   // Fixed Pitch: the note an oscillator without pitch tracking plays; 0 (the default) is the oscillator's own C3
-            float base = track ? noteSemis + foldSemis - (bendTrack ? 0.0f : bend) : (fixedNote >= 0.5f ? fixedNote : 60.0f);
+            // imported mode: the wavetable oscillator without pitch tracking and without a fixed note plays from MIDI note 0 (8.18 Hz) plus octave, pitch and coarse (m-568)
+            float base = track ? noteSemis + foldSemis - (bendTrack ? 0.0f : bend) : (fixedNote >= 0.5f ? fixedNote : (op.law == 1 ? 0.0f : 60.0f));
             const int pmode = op.pmode;
             const float coarseSemis = op.coarseSemis;
             if (pmode == 2)

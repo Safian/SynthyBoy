@@ -517,11 +517,14 @@ void LibOsc::update (const OscTick& t, const LibParams& p, const ContentSet* con
                 int idx = lp.key - static_cast<int> (v[lk_sSliceRoot] + 0.5f);
                 if (single)
                     idx += static_cast<int> (std::lround (v[lk_sSlice] * 0.01f * static_cast<float> (n - 1)));
+                // imported mode: with the loop mode off or tailed a slice ends at the next marker; with a loop it plays on (m-565)
+                const int sliceLoop = static_cast<int> (v[lk_sLoopMode] + 0.5f);
+                const bool toNextMarker = single || (tick.law == 1 && (sliceLoop == 0 || sliceLoop == 4));
                 // imported mode: a key below the root or beyond the last slice plays nothing (m-560); the native Auto mode clamps to the first / last slice
                 sliceSilent = tick.law == 1 && (idx < 0 || idx >= n);
                 idx = std::clamp (idx, 0, n - 1);
                 sparams.startOffset = arr[idx];
-                if (single)
+                if (toNextMarker)
                     sparams.endOffset = idx + 1 < n ? arr[idx + 1] : 1.0f;
                 sliced = true;
             }
@@ -679,6 +682,9 @@ void LibOsc::update (const OscTick& t, const LibParams& p, const ContentSet* con
         case 4: loopMode = sampleosc::LoopMode::tailed; break;
         default: break;
     }
+    // imported sliced sample: the tail after the slice end is -36 dB at 0.2 s and below -60 dB after, the slice is played as with the loop off (m-565)
+    if (sliced && tick.law == 1 && lm == 4)
+        loopMode = sampleosc::LoopMode::none;
     const double fileSeconds = haveSample ? static_cast<double> (smp->view.numFrames) / smp->view.sampleRate : 1.0;
     sampleFrames_ = haveSample ? static_cast<double> (smp->view.numFrames) : 0.0;
     const float scanRange = static_cast<float> (1 << std::clamp (static_cast<int> (v[lk_sScanRange] + 0.5f), 0, 3));
