@@ -796,6 +796,7 @@ void SynthEngine::applyPresetBoundary() noexcept
         rlfoSh[i] = ClassicSampleHoldState{};
         rlfoValue[i] = 0.0f;
         rlfoValueY[i] = -1.0f;
+        rlfoUnits[i] = 0.0f;
     }
     for (int i = 0; i < gnumTouched; ++i)
     {
@@ -1430,6 +1431,7 @@ void SynthEngine::reset()
         rlfoSh[i] = ClassicSampleHoldState{};
         rlfoValue[i] = 0.0f;
         rlfoValueY[i] = -1.0f;
+        rlfoUnits[i] = 0.0f;
     }
     for (int i = 0; i < gnumTouched; ++i)
     {
@@ -1818,6 +1820,7 @@ void SynthEngine::startNote (const Pressed& n, bool fromRecall, const Voice* rel
     const bool classicMode = base[static_cast<size_t> (indices.classicMatrixTransfer)] >= 0.5f;
     // A voice whose amplitude envelope has ended is gone for the source instrument, however long the engine keeps it (the next note on it draws a fresh start phase)
     const bool stolen = chosen->isActive() && chosen->ampEnvelopeSounding();
+    ns.envFromCurrent = classicMode && mono && stolen && !legato; // the imported mono voice retaken by a new note attacks from the envelope values it had (m-553)
     uint32_t stolenPhase[4][Voice::kPhaseCount] = {};
     if (stolen && classicMode)
         for (int o = 0; o < 4; ++o)
@@ -3004,10 +3007,11 @@ void SynthEngine::controlTick() noexcept
         rlfoSh[r].source = static_cast<int> (base[static_cast<size_t> (ri.sourceLfo)] + 0.5f);
         const int rlfoStyle = static_cast<int> (base[static_cast<size_t> (ri.style)] + 0.5f);
         const bool classicRlfo = base[static_cast<size_t> (pi.classicMatrixTransfer)] >= 0.5f;
-        if (classicRlfo && rlfoStyle == 3) // the free running Lorenz LFO of the imported mode (m-522): 0.08 s of head start at the start of the render, no run beyond 0.1875 units before the first note
-            rlfo[r].classicClock (0.16f * rate, noteCounter == 0 ? 0.1875f : 0.0f);
+        if (classicRlfo && (rlfoStyle == 3 || rlfoStyle == 4)) // the free running Lorenz / Rossler LFO of the imported mode (m-522, m-552): 0.08 s of head start at the start of the render, no run beyond 0.1875 / 0.582 units before the first note
+            rlfo[r].classicClock (freeAttractorHead (rlfoStyle, rate), noteCounter == 0 ? freeAttractorStart (rlfoStyle) : 0.0f);
         rlfoValue[r] = rlfo[r].advance (rlfoStyle, rate * fdt, classicRlfo, &rlfoSh[r]);
         rlfoValueY[r] = rlfo[r].yOutput();
+        rlfoUnits[r] = rlfo[r].unitsRun();
     }
     // the macros are destinations too: the modulation of the last period moves their control (an MPE axis that drives a macro wins)
     for (int m = 0; m < 8; ++m)
@@ -3394,6 +3398,7 @@ void SynthEngine::process (const Event* events, int numEvents, float* left, floa
     globals.lfoPhase = lfoPhase;
     globals.rlfoValue = rlfoValue;
     globals.rlfoValueY = rlfoValueY;
+    globals.rlfoUnits = rlfoUnits;
     {
         int mu = unisonCap.load (std::memory_order_relaxed);
         const int lowCap = lowUnisonCap.load (std::memory_order_relaxed);

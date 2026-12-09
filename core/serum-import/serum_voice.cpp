@@ -267,7 +267,10 @@ void Importer::oscillator (int i)
                     coarse = std::max (coarse, -1.0) - 1.0;
                 }
                 const double st = store (key ("pitch_coarse"), coarse, &cl);
-                entry (ItemKind::approximated, cl ? Reason::clamped : Reason::enumRemapped, area, on + "/plainParams/kParamPitchRatio", valueText (pr), key ("pitch_coarse"), fmt (st), "pitch_ratio_in_coarse_slot");
+                // the Ratio law is measured (m-510, m-511): a value in range is exact, only a clamped one is an approximation
+                const bool exactRatio = mode == 2 && ! cl;
+                entry (exactRatio ? ItemKind::imported : ItemKind::approximated, cl ? Reason::clamped : exactRatio ? Reason::exact : Reason::enumRemapped, area, on + "/plainParams/kParamPitchRatio", valueText (pr),
+                       key ("pitch_coarse"), fmt (st), "pitch_ratio_in_coarse_slot");
             }
             else
                 entry (ItemKind::dropped, Reason::noEngineEquivalent, area, on + "/plainParams/kParamPitchRatio", valueText (pr), "", "", "pitch_ratio_without_ratio_mode");
@@ -863,6 +866,14 @@ void Importer::subOsc()
     for (const Unmapped& u : um)
     {
         if (used[static_cast<size_t> (u.node)]) continue;
+        if (u.name == "kParamPitchTrack" && isNumber (u.node))
+        {
+            // the sub oscillator without key tracking plays the same pitch at every key (the oscillator's fixed note), as the other oscillators do (m-550)
+            const double st = store ("osc4.pitch_track", num (u.node) >= 0.5 ? 1.0 : 0.0);
+            entry (ItemKind::imported, Reason::exact, area, on + "/plainParams/kParamPitchTrack", valueText (u.node), "osc4.pitch_track", fmt (st), "sub_pitch_track");
+            consume (u.node);
+            continue;
+        }
         entry (ItemKind::dropped, Reason::noEngineEquivalent, area, on + "/plainParams/" + u.name, valueText (u.node), "", "", "serum_feature_not_modelled");
         consume (u.node);
     }
@@ -1509,11 +1520,16 @@ void Importer::lfo (int i)
     if (isText (field ("kParamType"))) type = str (field ("kParamType"));
     if (isText (field ("kParamMode"))) mode = str (field ("kParamMode"));
     const bool random = type == "RandomSH" || type == "Lorenz" || type == "Rossler";
+    // An LFO whose output is no source of a modulation slot that is not bypassed cannot be heard: its stored values are inactive. It takes a random LFO slot only when the file
+    // has four or fewer random LFOs, or when slots are left after the used ones (randomSlotPlan).
+    const bool unusedLfo = ! lfoSourceUsed[i];
+    if (unusedLfo) reportPaths[name] = SerumLossImpact::inactive;
     std::string prefix = "lfo" + std::to_string (n);
     int rj = 0;
     if (random)
     {
-        if (usedRandomLfos < 4) { rj = ++usedRandomLfos; randomLfoOf[i] = rj; prefix = "rlfo" + std::to_string (rj); }
+        if (randomSlotPlan[i] > 0) { rj = randomSlotPlan[i]; ++usedRandomLfos; randomLfoOf[i] = rj; prefix = "rlfo" + std::to_string (rj); }
+        else if (unusedLfo) randomLfoOf[i] = -1;
         else
         {
             entry (ItemKind::dropped, Reason::limitExceeded, area, name + "/plainParams/kParamType", type, "", "", "more_than_four_random_lfos");
@@ -1537,8 +1553,10 @@ void Importer::lfo (int i)
             const int style = type == "RandomSH" ? 1 : type == "Lorenz" ? 3 : 4;
             setKey ("style", style);
             setKey ("source_lfo", i); // the sample and hold values of the source instrument depend on the position of the LFO (m-452)
-            entry (ItemKind::approximated, Reason::enumRemapped, area, base + "kParamType", type, prefix + ".style", type == "RandomSH" ? "Sample and hold" : type == "Lorenz" ? "Lorenz attractor" : "Rossler attractor",
-                   "random_lfo_slot_allocated");
+            // the Lorenz system (m-409, m-522), the Rossler system (m-552) and the sample and hold step grid (m-455, m-456) are modelled
+            entry (ItemKind::imported, Reason::exact, area, base + "kParamType", type, prefix + ".style",
+                   type == "RandomSH" ? "Sample and hold" : type == "Lorenz" ? "Lorenz attractor" : "Rossler attractor",
+                   type == "Lorenz" ? "lorenz_lfo_slot" : type == "Rossler" ? "rossler_lfo_slot" : "sample_and_hold_lfo_slot");
             consume (field ("kParamType"));
         }
         else if (field ("kParamType") >= 0)
@@ -1707,6 +1725,8 @@ void Importer::lfo (int i)
     }
     const int pd = get (L, "pathData");
     if (pd >= 0) acctRest (pd, ItemKind::dropped, Reason::noEngineEquivalent, area, name + "/pathData", "", "", "path_lfo_not_modelled");
+    const int pdn = get (L, "pathDisplayName");
+    if (pdn >= 0) acctRest (pdn, ItemKind::ignored, Reason::exact, area, name + "/pathDisplayName", "", "", "display_name");
     if (plainMap)
         forMap (pp, [&] (const std::string& nm, int v, int)
         {

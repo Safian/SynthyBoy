@@ -212,19 +212,46 @@ void Importer::prepareReportPaths()
             }
         });
     }
+    bool lfoLoose[10] = {}, lfoStrict[10] = {};
     for (int k = 0; k < 64; ++k)
     {
         const int slot = get (0, ("ModSlot" + std::to_string (k)).c_str());
         const int source = get (slot, "source");
+        const int slotBypass = get (get (slot, "plainParams"), "kParamBypass");
+        const bool bypassed = isNumber (slotBypass) && num (slotBypass) == 1.0;
         if (source >= 0)
             for (uint32_t lane = 0; lane < std::min (2u, d.arraySize (static_cast<uint32_t> (source))); ++lane)
             {
                 const double id = d.arrayNumber (static_cast<uint32_t> (source), lane);
                 if (id == 20 || (id >= 49 && id <= 54)) voiceSourcesUsed = true; // noise, oscillator or filter output
+                const int lfoIndex = id >= 6 && id <= 15 ? static_cast<int> (id) - 6 : id >= 39 && id <= 48 ? static_cast<int> (id) - 39 : -1;
+                if (lfoIndex >= 0 && d.arrayNumber (static_cast<uint32_t> (source), 0) != 0.0) { lfoLoose[lfoIndex] = true; if (! bypassed) lfoStrict[lfoIndex] = true; }
             }
         const std::string target = str (get (slot, "destModuleParamName"));
         if (target == "kParamEnable" || target == "kParamBypass") switchesModulated = true;
         if (target == "kParamWarpMenu" || target == "kParamWarpMenu2" || target == "kParamPitchMode") voiceSourcesUsed = true;
+    }
+    for (int i = 0; i < 10; ++i) lfoSourceUsed[i] = switchesModulated ? lfoLoose[i] : lfoStrict[i];
+    // The four random LFO slots: with four or fewer random LFOs in the file every one takes a slot in file order (the source instrument keeps drawing for an unused one, and the draws of
+    // the oscillators depend on their number); with more, the ones whose output is a source come first, the unused ones fill what is left.
+    {
+        bool isRandom[10] = {};
+        int total = 0;
+        for (int i = 0; i < 10; ++i)
+        {
+            const int type = get (get (get (0, ("LFO" + std::to_string (i)).c_str()), "plainParams"), "kParamType");
+            if (isText (type)) { const std::string s = str (type); isRandom[i] = s == "RandomSH" || s == "Lorenz" || s == "Rossler"; }
+            total += isRandom[i] ? 1 : 0;
+        }
+        int next = 0;
+        for (int i = 0; i < 10; ++i) randomSlotPlan[i] = 0;
+        for (int pass = 0; pass < 2; ++pass)
+            for (int i = 0; i < 10; ++i)
+                if (isRandom[i] && randomSlotPlan[i] == 0 && next < 4 && (total <= 4 || (pass == 0) == lfoSourceUsed[i]))
+                    randomSlotPlan[i] = ++next;
+        if (total <= 4)
+            for (int i = 0, n = 0; i < 10; ++i)
+                if (isRandom[i]) randomSlotPlan[i] = ++n;
     }
     // An FX unit with a stored kParamEnable of 0 that nothing modulates is inactive: the key `<unit type><destModuleID>` (the id is 100 * rack + position in the rack, e.g. "FXReverb1" or
     // "FXDistortion204") lets the route mapping of serum_fx.cpp mark a modulation route whose destination is that unit as inactive (the same lookup it does for an
@@ -826,12 +853,14 @@ void Importer::global()
             else if (u.name == "kParamMonoToggle")
             {
                 if (v >= 0.5) store ("master.polyphony", 1);
-                done (ItemKind::approximated, Reason::enumRemapped, "master.polyphony", v >= 0.5 ? "1" : "", "mono_as_polyphony_one");
+                if (v >= 0.5) done (ItemKind::imported, Reason::exact, "master.polyphony", "1", "mono_is_polyphony_one_with_envelope_carry");   // measured on note scripts with return to the held note, legato and retrigger (m-553)
+                else done (ItemKind::imported, Reason::exact, "master.polyphony", "", "mono_off");   // the polyphony count of the file's own setting is read elsewhere
             }
             else if (u.name == "kParamLimitSameNotePolyphony")
             {
                 store ("master.voice.same_note", v >= 0.5 ? 0 : 1);
-                done (ItemKind::approximated, Reason::enumRemapped, "master.voice.same_note", v >= 0.5 ? "Steal" : "Stack", "same_note_limit_as_steal");
+                if (v >= 0.5) done (ItemKind::approximated, Reason::enumRemapped, "master.voice.same_note", "Steal", "same_note_limit_as_steal");
+                else done (ItemKind::imported, Reason::exact, "master.voice.same_note", "Stack", "same_note_limit_off");
             }
             else if (u.name == "kParamOversampling")
             {

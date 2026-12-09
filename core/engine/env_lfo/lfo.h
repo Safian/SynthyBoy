@@ -212,6 +212,20 @@ inline constexpr float kLorenzYCentre = 27.5f;
 /** Where a free running Lorenz LFO of the imported mode stands when a voice reads it: every note starts the attractor from its start state and the first reading is this many system time units
     into the run (m-525; the same distance as the held clock before the first note, m-522). */
 inline constexpr float kFreeLorenzStart = 0.1875f;
+/** The Rossler LFO of the imported mode (m-552): the system dx = -y - z, dy = x + 0.15 y, dz = 0.2 + z (x - 10) from the start state (0, 1, 1.05) runs 5.82 system time units per cycle of the rate;
+    X = -0.1014 + 0.05792 x and Y = 0.0386 + 0.05792 y (bipolar); a free running one stands 0.582 units into the run at the first note (the 0.08 s head start of the render is capped there). */
+inline constexpr float kRosslerA = 0.15f, kRosslerB = 0.2f, kRosslerC = 10.0f;
+inline constexpr float kRosslerUnitsPerCycle = 5.82f;
+inline constexpr float kRosslerScale = 0.05792f, kRosslerXOffset = -0.1014f, kRosslerYOffset = 0.0386f;
+inline constexpr float kFreeRosslerStart = 0.582f;
+inline constexpr float kLorenzUnitsPerCycle = 2.0f;
+/** The 0.08 s head start of a free running imported attractor LFO at the start of a render. */
+inline constexpr float kFreeLfoHeadSeconds = 0.08f;
+/** The distance into the run (system units) a free running imported attractor LFO (style 3 Lorenz, 4 Rossler) stands at a note, and its head start at a rate (Hz) at the start of a render. */
+inline constexpr float freeAttractorStart (int style) noexcept { return style == 4 ? kFreeRosslerStart : kFreeLorenzStart; }
+inline constexpr float freeAttractorHead (int style, float rate) noexcept { return kFreeLfoHeadSeconds * rate * (style == 4 ? kRosslerUnitsPerCycle : kLorenzUnitsPerCycle); }
+/** The start of a note of a free running attractor LFO: as far into the run as the global clock has come (the first note of a render), at most the measured cap (m-522, m-552). */
+inline float freeAttractorStartAt (int style, const float* globalUnits, int lfo) noexcept { return globalUnits != nullptr ? (globalUnits[lfo] < freeAttractorStart (style) ? globalUnits[lfo] : freeAttractorStart (style)) : freeAttractorStart (style); }
 
 /** The random LFO styles of rlfoN.style, one value per control period. */
 class RandomLfo
@@ -245,6 +259,9 @@ public:
     /** The Y output (-1 .. 1) of the last advance: the z coordinate of the Lorenz LFO, -1 for every other style. */
     float yOutput() const noexcept { return outY; }
 
+    /** The system units the imported attractor clock has run since its start state. */
+    float unitsRun() const noexcept { return unitsDone; }
+
     /** The imported free running Lorenz LFO (m-522): its clock starts `units` system time units ahead of the start state (the time of the render before the first note) and, while `hold` is above 0,
         never runs further than `hold` units from the start state (the clock before the first note). */
     void classicClock (float units, float hold) noexcept
@@ -261,21 +278,21 @@ public:
             // The Lorenz attractor of the imported random LFO (m-409): with the classic transfer the system runs 2 time units per cycle of the LFO rate (the Rossler one keeps 8), from a fixed start state: the instrument's
             // free-running Lorenz LFO starts at (2.4, 4.75, 0.95) at the first sample of the render, whatever its rate.
             float head = 0.0f;
-            if (classic && style == 3 && phase == 0.0f)
+            if (classic && phase == 0.0f)
             {
                 lx = 0.0f; ly = 1.0f; lz = 1.05f; // the start state of the source instrument (m-522)
                 unitsDone = 0.0f;
                 head = headUnits;
             }
             phase = 1.0f; // the phase is unused by the attractors: 0 marks a fresh start
-            float totalT = (classic && style == 3) ? std::clamp (cycles, 0.0f, 1.0f) * 2.0f + head : std::clamp (cycles, 0.0f, 0.25f) * 8.0f;
-            if (classic && style == 3)
+            float totalT = classic ? std::clamp (cycles, 0.0f, 1.0f) * (style == 3 ? kLorenzUnitsPerCycle : kRosslerUnitsPerCycle) + head : std::clamp (cycles, 0.0f, 0.25f) * 8.0f;
+            if (classic)
             {
                 if (holdAt > 0.0f)
                     totalT = std::clamp (holdAt - unitsDone, 0.0f, totalT); // before the first note the clock of a free running LFO stops at a fixed distance from the start state (m-522)
                 unitsDone += totalT;
             }
-            const float hMax = (style == 3) ? 0.01f : 0.05f;
+            const float hMax = (style == 3) ? 0.01f : classic ? 0.02f : 0.05f;
             const int steps = totalT > 0.0f ? std::clamp (static_cast<int> (std::ceil (totalT / hMax)), 1, 64) : 0;
             const float h = steps > 0 ? totalT / static_cast<float> (steps) : 0.0f;
             const float halfH = 0.5f * h;
@@ -298,17 +315,18 @@ public:
                     z += sixthH * (k1z + 2.0f * (k2z + k3z) + k4z);
                 }
             }
-            else // Rossler attractor
+            else // Rossler attractor (the imported mode runs the measured parameters of m-552)
             {
+                const float ra = classic ? kRosslerA : 0.2f, rb = classic ? kRosslerB : 0.2f, rc = classic ? kRosslerC : 5.7f;
                 for (int i = 0; i < steps; ++i)
                 {
-                    const float k1x = -y - z, k1y = x + 0.2f * y, k1z = 0.2f + z * (x - 5.7f);
+                    const float k1x = -y - z, k1y = x + ra * y, k1z = rb + z * (x - rc);
                     const float x2 = x + halfH * k1x, y2 = y + halfH * k1y, z2 = z + halfH * k1z;
-                    const float k2x = -y2 - z2, k2y = x2 + 0.2f * y2, k2z = 0.2f + z2 * (x2 - 5.7f);
+                    const float k2x = -y2 - z2, k2y = x2 + ra * y2, k2z = rb + z2 * (x2 - rc);
                     const float x3 = x + halfH * k2x, y3 = y + halfH * k2y, z3 = z + halfH * k2z;
-                    const float k3x = -y3 - z3, k3y = x3 + 0.2f * y3, k3z = 0.2f + z3 * (x3 - 5.7f);
+                    const float k3x = -y3 - z3, k3y = x3 + ra * y3, k3z = rb + z3 * (x3 - rc);
                     const float x4 = x + h * k3x, y4 = y + h * k3y, z4 = z + h * k3z;
-                    const float k4x = -y4 - z4, k4y = x4 + 0.2f * y4, k4z = 0.2f + z4 * (x4 - 5.7f);
+                    const float k4x = -y4 - z4, k4y = x4 + ra * y4, k4z = rb + z4 * (x4 - rc);
                     x += sixthH * (k1x + 2.0f * (k2x + k3x) + k4x);
                     y += sixthH * (k1y + 2.0f * (k2y + k3y) + k4y);
                     z += sixthH * (k1z + 2.0f * (k2z + k3z) + k4z);
@@ -322,7 +340,10 @@ public:
             }
             lx = x; ly = y; lz = z;
             // The Y output of the Lorenz LFO follows the z coordinate (m-522); the other styles have no Y: the source reads its bottom value.
-            outY = style == 3 ? std::clamp (kLorenzYScale * (z - kLorenzYCentre), -1.0f, 1.0f) : -1.0f;
+            // The imported Rossler LFO reads its y coordinate as Y and an offset x as X (m-552).
+            outY = style == 3 ? std::clamp (kLorenzYScale * (z - kLorenzYCentre), -1.0f, 1.0f) : classic ? std::clamp (kRosslerYOffset + kRosslerScale * y, -1.0f, 1.0f) : -1.0f;
+            if (style == 4 && classic)
+                return std::clamp (kRosslerXOffset + kRosslerScale * x, -1.0f, 1.0f);
             return std::clamp (x * (style == 3 ? 0.05f : 0.09f), -1.0f, 1.0f);
         }
         phase += cycles;

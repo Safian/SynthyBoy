@@ -373,6 +373,10 @@ void Voice::continueNoisePlayback (const NoisePlayback& playback) noexcept
 
 void Voice::start (const NoteStart& n, float lastOutL, float lastOutR) noexcept
 {
+    float carriedEnv[6] = {};
+    if (n.envFromCurrent && active)
+        for (int i = 0; i < 6; ++i)
+            carriedEnv[i] = env[i].current();
     setActive (true);
     released = false;
     killFading = false;
@@ -437,6 +441,9 @@ void Voice::start (const NoteStart& n, float lastOutL, float lastOutR) noexcept
             x = 0.0f;
     for (auto& e : env)
         e.noteOn (0.0f);
+    if (n.envFromCurrent)
+        for (int i = 0; i < 6; ++i)
+            env[i].noteOn (carriedEnv[i]);
     clearMod();
     for (auto& st : slotState)
         st = SlotState();
@@ -1261,7 +1268,7 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
         if (g.referenceControl)
         {
             const int syncType = static_cast<int> (P (ri.syncType) + 0.5f);
-            if (syncType == 1 && g.rlfoValue != nullptr && !(classicLfo && static_cast<int> (P (ri.style) + 0.5f) == 3))
+            if (syncType == 1 && g.rlfoValue != nullptr && !(classicLfo && (static_cast<int> (P (ri.style) + 0.5f) == 3 || static_cast<int> (P (ri.style) + 0.5f) == 4)))
             {
                 rlfoOut[r] = rlfoOutR[r] = g.rlfoValue[r];
                 rlfoOutY[r] = rlfoOutYR[r] = g.rlfoValueY != nullptr ? g.rlfoValueY[r] : -1.0f;
@@ -1271,7 +1278,7 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
                 const int sync = static_cast<int> (P (ri.sync) + 0.5f);
                 const float rate = vc.lfoFactor * lfoRateHz (sync, P (ri.rate), static_cast<int> (P (ri.division) + 0.5f), g.bpm, g.concertA, lastSemis, P (ri.keyTranspose), P (ri.keyTune));
                 const int style = static_cast<int> (P (ri.style) + 0.5f);
-                if (syncType == 1 && classicLfo && style == 3) { rlfo[r].classicClock (kFreeLorenzStart, 0.0f); rlfoR[r].classicClock (kFreeLorenzStart, 0.0f); }
+                if (syncType == 1 && classicLfo && (style == 3 || style == 4)) { rlfo[r].classicClock (freeAttractorStartAt (style, g.rlfoUnits, r), 0.0f); rlfoR[r].classicClock (freeAttractorStartAt (style, g.rlfoUnits, r), 0.0f); }
                 rlfoOut[r] = rlfo[r].advance (style, rate * fdtS, classicLfo);
                 rlfoOutY[r] = rlfo[r].yOutput();
                 // stereo: the right lane has random numbers of its own
@@ -1304,7 +1311,7 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
             rs.factorBits = factorBits;
             rs.concertABits = concertABits;
         }
-        if (rs.syncType == 1 && g.rlfoValue != nullptr && !(classicLfo && rs.style == 3))
+        if (rs.syncType == 1 && g.rlfoValue != nullptr && !(classicLfo && (rs.style == 3 || rs.style == 4)))
         {
             rlfoOut[r] = rlfoOutR[r] = g.rlfoValue[r];
             rlfoOutY[r] = rlfoOutYR[r] = g.rlfoValueY != nullptr ? g.rlfoValueY[r] : -1.0f;
@@ -1312,7 +1319,7 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
         else
         {
             const float rate = rs.sync == 4 ? vc.lfoFactor * lfoRateHz (rs.sync, rs.rateKnob, rs.division, g.bpm, g.concertA, lastSemis, rs.keyTranspose, rs.keyTune) : rs.rate;
-            if (rs.syncType == 1 && classicLfo && rs.style == 3) { rlfo[r].classicClock (kFreeLorenzStart, 0.0f); rlfoR[r].classicClock (kFreeLorenzStart, 0.0f); }
+            if (rs.syncType == 1 && classicLfo && (rs.style == 3 || rs.style == 4)) { rlfo[r].classicClock (freeAttractorStartAt (rs.style, g.rlfoUnits, r), 0.0f); rlfoR[r].classicClock (freeAttractorStartAt (rs.style, g.rlfoUnits, r), 0.0f); }
             rlfoOut[r] = rlfo[r].advance (rs.style, rate * fdtS, classicLfo);
             rlfoOutY[r] = rlfo[r].yOutput();
             // stereo: the right lane has random numbers of its own
@@ -1451,7 +1458,7 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
         velGain = track >= 0.0f ? lerp (1.0f, v2, track) : lerp (1.0f, 1.0f - v2, -track);
         const bool classicMatrix = g.base[pi.classicMatrixTransfer] >= 0.5f;
         if (classicMatrix && mi.volume >= 0)
-            voiceAmp = std::clamp (1.0f + mod[static_cast<size_t> (mi.volume)], 0.0f, 2.0f);
+            voiceAmp = std::clamp (1.0f + mod[static_cast<size_t> (mi.volume)], -1.0f, 3.0f); // measured: a unipolar source at 100 % reaches gain 3, a negative sum inverts the voice (m-529)
     }
     if (fresh)
     {
@@ -1714,7 +1721,9 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
             if (t.wt == nullptr)
                 t.wt = builtinWavetableIfReady (kWavetableSaw);
             const float octSemis = static_cast<float> ((static_cast<int> (std::round (op.transpose)) / 12) * 12);
-            t.semis = noteSemis + foldSemis + octSemis + op.rawCoarseSemis + (vcApplies ? vc.detuneSemis : 0.0f);
+            // the imported sub oscillator without key tracking plays the fixed note (the oscillator's own C3) at every key, as the other oscillators do (m-550)
+            const float subNote = (classicSub && ! op.track) ? (op.fixedNote >= 0.5f ? op.fixedNote : 60.0f) : noteSemis + foldSemis;
+            t.semis = subNote + octSemis + op.rawCoarseSemis + (vcApplies ? vc.detuneSemis : 0.0f);
             pitchTap[tapIdx] = t.semis;
             pitchTapOn[tapIdx] = true;
             const int subWf = oi.frame >= 0 ? std::clamp (static_cast<int> (std::round (clamp01 (g.base[static_cast<size_t> (oi.frame)] * 0.01f) * 5.0f)), 0, 5) : 0;

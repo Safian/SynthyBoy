@@ -2571,6 +2571,43 @@ TEST (voice_classic_voice_amp_linear_gain_and_pd_phase)
     CHECK_NEAR (p1, 0.25f + 0.1f * 5.275f * 0.0625f, 1e-5f);
 }
 
+// The imported VoiceAmp gain is 1 + 2 x amount x source for a unipolar source, unclamped at the top and inverting below zero (reference measurement, m-529): a unipolar
+// macro at 100 % amount gives gain 3 (+9.54 dB), 75 % gives 2.5, -50 % gives 0, -75 % gives -0.5 (the voice is inverted), -100 % gives -1.
+TEST (voice_classic_voice_amp_unipolar_span_reaches_three_and_inverts)
+{
+    auto render = [] (double amount)
+    {
+        auto e = make();
+        set (*e, "master.volume", 0.0f);
+        set (*e, "master.velocity_track", 0.0f);
+        set (*e, "osc1.on", 1.0f);
+        set (*e, "osc1.level", 50.0f);
+        set (*e, "osc1.wavetable", static_cast<float> (kWavetableSub));
+        set (*e, "osc1.frame", 0.0f);
+        set (*e, "osc1.destination", 3.0f);
+        set (*e, "matrix.classic_transfer", 1.0f);
+        set (*e, "macro.1", 100.0f);
+        set (*e, "mod01.source", srcChoice ("macro1"));
+        set (*e, "mod01.destination", dstChoice ("master.volume"));
+        set (*e, "mod01.amount", static_cast<float> (amount));
+        set (*e, "mod01.bipolar", 0.0f);
+        return sbtest::render (*e, { sbtest::noteOn (0, 60) }, 12000, 256);
+    };
+    const auto plain = render (0.0);
+    auto gain = [&] (double amount)
+    {
+        const auto out = render (amount);
+        double num = 0.0, den = 0.0;
+        for (size_t i = 6000; i < 12000; ++i) { num += static_cast<double> (out.left[i]) * plain.left[i]; den += static_cast<double> (plain.left[i]) * plain.left[i]; }
+        return num / den;
+    };
+    CHECK_NEAR (gain (100.0), 3.0, 0.05);
+    CHECK_NEAR (gain (75.0), 2.5, 0.05);
+    CHECK_NEAR (gain (-50.0), 0.0, 0.05);
+    CHECK_NEAR (gain (-75.0), -0.5, 0.05);
+    CHECK_NEAR (gain (-100.0), -1.0, 0.05);
+}
+
 // An imported level destination sums the modulation in the amplitude-squared knob domain and stops at the knob end: a 25 % oscillator level (knob 0.5) with a
 // constant +100 % modulation reaches the full level (amplitude x4) and stops there.
 TEST (voice_classic_level_modulation_stops_at_the_knob_end)
@@ -3224,6 +3261,113 @@ TEST (voice_imported_sub_sine_starts_inverted)
     };
     CHECK (firstHalfSum (false) > 0.5);
     CHECK (firstHalfSum (true) < -0.5);
+}
+
+// The imported sub oscillator without key tracking plays one pitch at every key (m-550): the reference plays 523 Hz at the keys 36 .. 84 (the oscillator's note 60 and its octave);
+// with tracking it follows the key.
+TEST (voice_imported_sub_without_pitch_tracking_plays_one_pitch)
+{
+    auto hz = [] (int key, bool track)
+    {
+        auto e = make();
+        set (*e, "master.volume", 0.0f);
+        set (*e, "master.velocity_track", 0.0f);
+        set (*e, "osc1.on", 0.0f);
+        set (*e, "filter1.on", 0.0f);
+        set (*e, "osc4.on", 1.0f);
+        set (*e, "osc4.type", static_cast<float> (kOscTypeSub));
+        set (*e, "osc4.wavetable", static_cast<float> (kWavetableSub));
+        set (*e, "osc4.frame", 0.0f);
+        set (*e, "osc4.level", 100.0f);
+        set (*e, "osc4.classic_sub", 1.0f);
+        set (*e, "osc4.pitch_track", track ? 1.0f : 0.0f);
+        set (*e, "env1.attack", 1.0f);
+        set (*e, "env1.sustain", 100.0f);
+        const auto out = run (*e, { sbtest::noteOn (0, key) }, 0.5);
+        const size_t a = 4800, b = 24000;
+        int crossings = 0;
+        for (size_t i = a + 1; i < b; ++i)
+            if ((out.left[i - 1] < 0.0f) != (out.left[i] < 0.0f)) ++crossings;
+        return 0.5 * crossings * 48000.0 / static_cast<double> (b - a);
+    };
+    CHECK_NEAR (hz (36, false) / hz (84, false), 1.0, 0.02);
+    CHECK_NEAR (hz (48, false) / hz (72, false), 1.0, 0.02);
+    CHECK_NEAR (hz (84, true) / hz (36, true), 16.0, 0.4);
+}
+
+// The imported mono voice (polyphony 1, no legato) retaken by a new note attacks from the envelope value it had (m-553): the reference level 10 ms into the second note's attack
+// (150 ms) equals the level the first note had decayed to, where the native mono restarts from zero. The attack starts at the held value, so the 20 ms after the second note on are
+// louder than a restart from zero.
+TEST (voice_imported_mono_retrigger_attacks_from_the_current_envelope_value)
+{
+    auto level = [] (bool classic)
+    {
+        auto e = make();
+        set (*e, "master.volume", 0.0f);
+        set (*e, "master.velocity_track", 0.0f);
+        set (*e, "master.polyphony", 1.0f);
+        set (*e, "master.voice_override", 1.0f);
+        set (*e, "osc1.on", 0.0f);
+        set (*e, "filter1.on", 0.0f);
+        set (*e, "osc4.on", 1.0f);
+        set (*e, "osc4.type", static_cast<float> (kOscTypeSub));
+        set (*e, "osc4.wavetable", static_cast<float> (kWavetableSub));
+        set (*e, "osc4.frame", 0.0f);
+        set (*e, "osc4.level", 100.0f);
+        set (*e, "osc4.classic_sub", 1.0f);
+        set (*e, "matrix.classic_transfer", classic ? 1.0f : 0.0f);
+        set (*e, "env1.attack", 150.0f);
+        set (*e, "env1.decay", 400.0f);
+        set (*e, "env1.sustain", 30.0f);
+        set (*e, "env1.release", 300.0f);
+        const int second = static_cast<int> (0.6 * kSr);
+        const auto out = run (*e, { sbtest::noteOn (0, 60), sbtest::noteOn (second, 64) }, 0.8);
+        double sq = 0.0;
+        for (int i = second; i < second + static_cast<int> (0.02 * kSr); ++i)
+            sq += static_cast<double> (out.left[static_cast<size_t> (i)]) * out.left[static_cast<size_t> (i)];
+        return std::sqrt (sq / (0.02 * kSr));
+    };
+    const double carried = level (true), restarted = level (false);
+    CHECK (carried > 0.0);
+    CHECK (carried > 1.5 * restarted);
+}
+
+// The Coarse modulation of the imported sub oscillator spans 128 st at 100 % like the other oscillators (m-551): a unipolar source at full value at 10 % moves it 12.8 st
+// (1.0608 octaves on the reference), a bipolar one half of that.
+TEST (voice_imported_sub_coarse_modulation_spans_128_semitones)
+{
+    auto hz = [] (double amount, bool bipolar)
+    {
+        auto e = make();
+        set (*e, "master.volume", 0.0f);
+        set (*e, "master.velocity_track", 0.0f);
+        set (*e, "osc1.on", 0.0f);
+        set (*e, "filter1.on", 0.0f);
+        set (*e, "osc4.on", 1.0f);
+        set (*e, "osc4.type", static_cast<float> (kOscTypeSub));
+        set (*e, "osc4.wavetable", static_cast<float> (kWavetableSub));
+        set (*e, "osc4.frame", 0.0f);
+        set (*e, "osc4.level", 100.0f);
+        set (*e, "osc4.classic_sub", 1.0f);
+        set (*e, "matrix.classic_transfer", 1.0f);
+        set (*e, "macro.1", 100.0f);
+        set (*e, "mod01.source", srcChoice ("macro1"));
+        set (*e, "mod01.destination", dstChoice ("osc4.pitch_coarse"));
+        set (*e, "mod01.amount", static_cast<float> (amount));
+        set (*e, "mod01.bipolar", bipolar ? 1.0f : 0.0f);
+        set (*e, "env1.attack", 1.0f);
+        set (*e, "env1.sustain", 100.0f);
+        const auto out = run (*e, { sbtest::noteOn (0, 48) }, 0.5);
+        const size_t a = 4800, b = 24000;
+        int crossings = 0;
+        for (size_t i = a + 1; i < b; ++i)
+            if ((out.left[i - 1] < 0.0f) != (out.left[i] < 0.0f)) ++crossings;
+        return 0.5 * crossings * 48000.0 / static_cast<double> (b - a);
+    };
+    const double plain = hz (0.0, false);
+    CHECK_NEAR (std::log2 (hz (10.0, false) / plain), 1.0608, 0.05);
+    CHECK_NEAR (std::log2 (hz (-10.0, false) / plain), -1.0591, 0.05);
+    CHECK_NEAR (std::log2 (hz (10.0, true) / plain), 0.5278, 0.05);
 }
 
 // A host that has rendered before has its free-run LFO clocks ahead: advanceFreeRunLfos moves them like silent blocks do.

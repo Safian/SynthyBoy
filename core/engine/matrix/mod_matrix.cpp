@@ -402,8 +402,8 @@ void ModMatrix::compile (const float* base) noexcept
         else if (c.classicTransfer && (dest == pi.osc[0].pitchCoarse || dest == pi.osc[1].pitchCoarse || dest == pi.osc[2].pitchCoarse)
                  && base[pi.osc[dest == pi.osc[0].pitchCoarse ? 0 : dest == pi.osc[1].pitchCoarse ? 1 : 2].pitchMode] >= 1.5f)
             c.width = kClassicRatioModSpan; // Ratio pitch mode: the ratio knob spans -1 .. 64 and the coarse of the oscillator is the ratio minus 1
-        else if (c.classicTransfer && (dest == pi.master.tune || dest == pi.osc[0].pitchCoarse || dest == pi.osc[1].pitchCoarse || dest == pi.osc[2].pitchCoarse))
-            c.width = kClassicCoarseModSpan; // the master tune and the oscillator Coarse of the source share one modulation span of 128 st
+        else if (c.classicTransfer && (dest == pi.master.tune || dest == pi.osc[0].pitchCoarse || dest == pi.osc[1].pitchCoarse || dest == pi.osc[2].pitchCoarse || dest == pi.osc[3].pitchCoarse))
+            c.width = kClassicCoarseModSpan; // the master tune and the oscillator Coarse of the source (the sub oscillator included, m-551) share one modulation span of 128 st
         else if (c.classicTransfer && dest == pi.master.portTime)
             c.width = 1.0f; // summed in the knob domain (the fifth root of the fraction of the range), see Voice::modulatedSlow
         else if (c.classicTransfer && dest == pi.master.volume)

@@ -1076,6 +1076,7 @@ Importer::Dest Importer::destOf (const std::string& type, int id, const std::str
         {
             if (param == "kParamOctave") { out.key = "osc4.transpose"; out.ok = true; out.fid = Fid::close; out.note = "octave_times_12_in_transpose"; return out; }
             if (param == "kParamPitch") { out.key = "osc4.pitch_coarse"; out.ok = true; out.fid = Fid::close; out.note = "semitones_in_pitch_coarse"; return out; }
+            if (param == "kParamCoarsePit") { out.key = "osc4.pitch_coarse"; out.ok = true; return out; }   // the 128 st span of the other oscillators' Coarse (m-551)
             if (fromRules ({ "Sub", "OscZone" }, 4)) return out;
         }
     }
@@ -1091,7 +1092,7 @@ Importer::Dest Importer::destOf (const std::string& type, int id, const std::str
     else if (type == "Macro") { if (fromRules ({ "Macro" }, n)) return out; }
     else if (type == "Global")
     {
-        if (param == "kParamVoiceAmp") { out.key = "master.volume"; out.ok = true; out.fid = Fid::approx; out.note = "voice_amp_as_master_volume"; out.dbLaw = true; out.srcKey = "master.volume"; return out; }
+        if (param == "kParamVoiceAmp") { out.key = "master.volume"; out.ok = true; out.fid = Fid::exact; out.note = "voice_amp_linear_gain"; out.dbLaw = true; out.srcKey = "master.volume"; return out; }
         if (fromRules ({ "Global" }, 1)) return out;
     }
     else if (type == "ModSlot")
@@ -1302,9 +1303,10 @@ void Importer::modSlots()
         }
         if (choice <= 0)
         {
-            const size_t before = R.report.entries.size();
-            acctRest (S, ItemKind::dropped, Reason::modDestinationUnsupported, area, name, "", "", dest.ok ? "destination_is_not_modulatable" : dest.whyText);
-            if (R.report.entries.size() > before) R.report.entries.back().serumValue = desc;
+            // the entry carries the destination as its value and path, so that the census (--report-unmapped) lists the destination, not "map[6]"
+            const int left = unusedLeaves (S);
+            if (left > 0) entry (ItemKind::dropped, Reason::modDestinationUnsupported, area, name + "/destModule*", destType + "#" + std::to_string (destId) + " " + destParam, "", "", dest.ok ? "destination_is_not_modulatable" : dest.whyText, left);
+            consume (S);
             continue;
         }
         ++slotsUsed;

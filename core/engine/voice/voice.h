@@ -51,6 +51,7 @@ struct TickGlobals
     int startLfos = -1;                   // set while a note on starts a voice: the number of routed LFOs of the matrix (the context of the start draw rows, classicwt::voiceDraw)
     const float* rlfoValue = nullptr;     // [4] global random LFO values -1 .. 1
     const float* rlfoValueY = nullptr;    // [4] the Y outputs of the global random LFOs -1 .. 1
+    const float* rlfoUnits = nullptr;     // [4] the system units the global imported attractor clocks have run (a note starts a free attractor LFO that far into the run, at most the measured cap)
     int activeVoices = 0;
     bool noSmoothing = false;             // quality.no_smoothing (classic wavetable synth Disable Smoothing): the per period ramps are skipped, values jump at the start of the period
     bool tuningNoteOnOnly = false;        // master.tuning.mts_note_on_only with an MTS-ESP master connected: a sounding note keeps the tuning it started with
@@ -102,6 +103,7 @@ struct NoteStart
     uint32_t sequence = 1;       // the note counter of the voice control (starts at 1, restarts at all sounds off)
     bool glide = false;
     bool retrigger = true;
+    bool envFromCurrent = false;   // the imported mono voice retaken by a new note: every envelope attacks from the value it had instead of from zero
     classicwt::Opening classicOpening = classicwt::Opening::unknown;
     classicwt::PrngProfile classicPrngProfile = classicwt::PrngProfile::standard;
     uint32_t classicHistory = 0;     // the kinds of all starts so far, this one last (classicwt::historyAppend); 0 = not tracked

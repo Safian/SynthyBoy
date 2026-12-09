@@ -513,7 +513,7 @@ private:
     bool sustainDown[numChannels] = {};
     float bendSemis[numChannels] = {}, modWheel[numChannels] = {}, aftertouch[numChannels] = {};
     float cc1ModWheel[numChannels] = {};
-    float lfoPhase[10] = {}, rlfoValue[4] = {}, rlfoValueY[4] = { -1.0f, -1.0f, -1.0f, -1.0f };
+    float lfoPhase[10] = {}, rlfoValue[4] = {}, rlfoValueY[4] = { -1.0f, -1.0f, -1.0f, -1.0f }, rlfoUnits[4] = {};   // rlfoUnits: system units the global imported attractor clock has run
     float lfoRateMod[10] = {};   // imported mode: the modulation of the rate of each free running LFO by the sources that have a value without a voice, in the rate dial units (updateFreeRunRateMod)
     RandomLfo rlfo[4];
     ClassicSampleHoldState rlfoSh[4]; // the place of each imported sample and hold LFO in the measured streams
