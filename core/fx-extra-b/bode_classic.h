@@ -10,21 +10,23 @@ namespace synthyboy::fx::bode_classic
 {
 /** The in-phase and the quadrature path of the source frequency shifter: two cascades of first-order allpass sections (a + z^-1) / (1 + a z^-1), a = (tan (pi fc / rate) - 1) / (tan (pi fc / rate) + 1),
     in front of which the input runs through a delay of kInputDelay samples at 48 kHz.
-    Both cascades come from one joint fit (scripts/serum-bode-quadrature-fit.py --n 20 --joint 0.02, docs/dsp-knowledge/fx-modulation.md, Bode): the quadrature phase is the in-phase phase minus 90 degrees
-    within 0.03 degrees from 30 Hz to 18 kHz (image rejection at least 71 dB, measured 72 .. 98 dB), and the in-phase phase stays within 13 degrees of the waveform fit of the source output at zero shift
-    to the source input (the earlier in-phase corners, -46 dB waveform error on the h-bass phrase).
+    The in-phase cascade is fitted to the measured phase of the source at zero shift (scripts/serum-bode-inphase-fit.py, 22 sections behind a delay of 5 samples, 0.44 degrees rms), then both cascades are refitted together
+    (scripts/serum-bode-quadrature-fit.py --n 30 --joint 0.3, docs/dsp-knowledge/fx-modulation.md, Bode): the quadrature phase is the in-phase phase minus 90 degrees within 0.03 degrees from 30 Hz to 18 kHz
+    (image rejection at least 71 dB) and the in-phase phase moved by at most 0.9 degrees against the fit to the source.
     Corners are Hz at 48 kHz and are mapped to the rate of the module through the tangent, so the poles stay where they are in Hz. */
-inline constexpr int kInPhaseSections = 18;
-inline constexpr int kQuadratureSections = 20;
+inline constexpr int kInPhaseSections = 22;
+inline constexpr int kQuadratureSections = 30;
 inline constexpr double kInPhaseCorners[kInPhaseSections] = {
-    1.6688744426853812, 2.9958321652560111, 10.245230090737678, 10.626450122920312, 23.725837120402119, 37.756595376812854, 72.476621754240995, 150.47453512684837, 150.4757804314315,
-    368.73313982395928, 770.57906417831202, 1223.2802496622423, 1223.3850299619724, 2996.4829886852121, 8111.5328530260558, 15974.925763290903, 21133.23828772924, 23519.999984010941 };
+    0.51685071651882508, 0.53103595868551312, 0.68622413641266189, 1.0917136715921931, 7.8460946003393781, 21.78091724720943, 21.846558529474166, 29.155923510159756, 79.656497427171644,
+    119.18034174613001, 181.12291552522873, 480.70600515681684, 500.79259879522476, 1000.1229197203814, 2475.5419388300816, 2475.5643547610225, 5276.8009865185895, 12507.242336849382,
+    19148.230245662991, 20759.477803530459, 20759.494349223496, 23519.999982849084 };
 inline constexpr double kQuadratureCorners[kQuadratureSections] = {
-    0.92529949377049814, 1.5288413468960607, 7.4352383578761323, 7.9504267031854319, 22.644926293220401, 22.64493610431191, 59.135247203571531, 88.278797133955251, 192.11710841780271,
-    192.1233219072875, 646.38326002943086, 760.60946195107113, 1573.7970930259362, 1573.9055253883712, 5041.4783486767592, 12049.720730887748, 18981.737962007537, 23519.999982919107,
-    23519.999983860187, 23519.999984781909 };
+    0.15515258520396044, 0.20028105005294533, 0.2061984597376362, 0.23253938796916276, 0.2438965777387215, 1.3994681749905002, 2.6722992246429556, 18.013654177984328, 20.569252376975857,
+    20.569281280689367, 50.77823092301211, 119.32743460758303, 119.3283091655682, 284.14246840143454, 601.7278876145931, 601.72880402595274, 1509.9548376031451, 3029.9270745138265,
+    3029.9731434115265, 8373.4026658319272, 17711.603529903245, 17712.13738437619, 23519.883774244223, 23519.883780968175, 23519.88439970644, 23519.976488986027, 23519.999983180831,
+    23519.999983329155, 23519.999984022757, 23519.999984216167 };
 /** The delay in front of both cascades (samples at 48 kHz): the integer part runs in a ring, the fraction in a first-order allpass (Thiran). */
-inline constexpr double kInputDelay = 6.265198434567931;
+inline constexpr double kInputDelay = 5;
 /** The dry path of the module is delayed by this many samples at 48 kHz (measured, the source delays the dry signal as long as the wet path at high frequencies). */
 inline constexpr double kDryDelay = 11.0;
 

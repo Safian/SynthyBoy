@@ -65,6 +65,9 @@ def main():
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--joint", type=float, default=0.0, help="free the in-phase corners as well; weight of the in-phase phase staying at the header values (try 0.05)")
     ap.add_argument("--cpp", action="store_true")
+    ap.add_argument("--source-csv", default="", help="TF csv of the source in-phase path (scripts/serum-tf-table.py --csv, noise through the shifter at shift 0): the in-phase target is its phase (the module delay kInputDelay is removed) instead of the header phase; with --joint the in-phase cascade is fitted to it")
+    ap.add_argument("--quadrature", default="", help="comma list of start corners (Hz) for the quadrature cascade, e.g. the --cpp output of a run with fixed in-phase corners")
+    ap.add_argument("--inphase", default="", help="comma list of in-phase corners (Hz) replacing the header array, e.g. the --cpp output of scripts/serum-bode-inphase-fit.py")
     a = ap.parse_args()
     try:
         text = Path(a.header).read_text()
@@ -72,16 +75,30 @@ def main():
     except (OSError, AttributeError) as e:
         print(f"bad header: {e}", file=sys.stderr)
         return 1
+    if a.inphase:
+        ci = np.array([float(v) for v in a.inphase.split(",")])
+    if a.quadrature:
+        cq = np.array([float(v) for v in a.quadrature.split(",")])
     n = a.n or len(cq)
     f = np.geomspace(5.0, 0.49 * a.rate, 1600)
     inb = (f >= a.lo) & (f <= a.hi)
     base = np.where(inb, 1.0, 0.05)
-    target = phase(f, a.rate, coef(ci, a.rate)) - 0.5 * np.pi
     start = np.sort(cq)[:n] if n <= len(cq) else np.sort(np.concatenate([cq, np.geomspace(60.0, 15000.0, n - len(cq))]))
     u_start = to_u(coef(start, a.rate))
     wt = {"w": base.copy()}
     u_i0 = to_u(coef(ci, a.rate))
     ph_i0 = phase(f, a.rate, to_a(u_i0))
+    if a.source_csv:
+        rows = np.loadtxt(a.source_csv, delimiter=",", skiprows=1)
+        ok = (rows[:, 0] >= 15.0) & (rows[:, 0] <= 0.49 * a.rate) & (rows[:, 3] > 0.9)
+        d = float(re.search(r"kInputDelay\s*=\s*([-+0-9.eE]+)", text).group(1))
+        n0 = int(np.floor(d))
+        c = (1.0 - (d - n0)) / (1.0 + (d - n0))
+        z1 = np.exp(-2j * np.pi * f / a.rate)
+        dly = -2.0 * np.pi * f * n0 / a.rate + np.unwrap(np.angle((c + z1) / (1.0 + c * z1)))
+        tgt = np.interp(f, rows[ok, 0], np.unwrap(np.radians(rows[ok, 2]))) - dly
+        k = int(np.argmin(np.abs(f - 100.0)))
+        ph_i0 = tgt - 2.0 * np.pi * np.round((tgt[k] - ph_i0[k]) / (2.0 * np.pi))
     nq = len(u_start)
     joint = a.joint > 0
 
