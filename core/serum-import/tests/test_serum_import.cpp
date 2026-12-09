@@ -562,6 +562,62 @@ TEST (serum_sub_oscillator_pitch_tracking_and_coarse_destination)
     CHECK (entryWith (r, "sub_pitch_track") >= 0);
 }
 
+// The global swing moves arpeggiator and clip player steps (and flagged LFOs): without either enabled the stored value changes nothing and is not reported as lost
+TEST (serum_global_swing_is_lost_only_with_an_arpeggiator_or_clip_player)
+{
+    const auto build = [] (double swing, bool arp)
+    {
+        Preset p;
+        p.set ("Global0", map ({ { "plainParams", plain ({ { "kParamSwing", swing } }) } }));
+        if (arp) p.set ("Arp0", map ({ { "plainParams", plain ({ { "kParamEnabled", 1 } }) } }));
+        return run (p.file());
+    };
+    CHECK (entryWith (build (59.0, false), "global_swing_not_modelled") < 0);
+    CHECK (entryWith (build (59.0, false), "swing_without_an_arpeggiator_or_clip_player") >= 0);
+    CHECK (entryWith (build (50.0, true), "swing_is_off") >= 0);
+    CHECK (entryWith (build (59.0, true), "global_swing_not_modelled") >= 0);
+    CHECK_EQ (build (59.0, true).report.unaccounted, 0);
+}
+
+// Oversampling 1 and above renders the same in the reference and the 4x switch is on (exact); 0 aliases and stays approximated (m-563)
+TEST (serum_oversampling_from_one_on_is_the_4x_switch)
+{
+    const auto build = [] (double v)
+    {
+        Preset p;
+        p.set ("Global0", map ({ { "plainParams", plain ({ { "kParamOversampling", v } }) } }));
+        return run (p.file());
+    };
+    for (const double v : { 1.0, 2.0 })
+    {
+        const SerumImportResult r = build (v);
+        CHECK_EQ (r.report.unaccounted, 0);
+        CHECK_EQ (norm (r, "quality.oversample_4x"), 1.0f);
+        CHECK (entryWith (r, "oversampling_on") >= 0);
+    }
+    const SerumImportResult off = build (0.0);
+    CHECK_EQ (norm (off, "quality.oversample_4x"), 0.0f);
+    CHECK (entryWith (off, "oversampling_off_native_does_not_alias_like_the_source") >= 0);
+}
+
+// The noise oscillator has a key zone and the sub oscillator plays its stored Coarse as semitones on top of octave / pitch / fine (m-561, m-562)
+TEST (serum_noise_key_zone_and_sub_coarse_semitones)
+{
+    Preset p;
+    p.set ("Oscillator3", map ({ { "plainParams", plain ({ { "kParamEnable", 1 }, { "kParamKeyZoneMin", 60 }, { "kParamKeyZoneMax", 72 } }) } }));
+    p.set ("Oscillator4", map ({ { "plainParams", plain ({ { "kParamEnable", 1 }, { "kParamCoarsePit", -12.0 }, { "kParamPitch", 2.0 }, { "kParamFine", 50.0 } }) } }));
+    const SerumImportResult r = run (p.file());
+    CHECK_EQ (r.report.unaccounted, 0);
+    CHECK_EQ (norm (r, "noise.map.key_low"), 60.0f);
+    CHECK_EQ (norm (r, "noise.map.key_high"), 72.0f);
+    CHECK_NEAR (norm (r, "osc4.pitch_coarse"), -9.5, 1e-3);
+    Preset q;
+    q.set ("Oscillator3", map ({ { "plainParams", plain ({ { "kParamEnable", 1 } }) } }));
+    const SerumImportResult s = run (q.file());
+    CHECK_EQ (norm (s, "noise.map.key_low"), 0.0f);
+    CHECK_EQ (norm (s, "noise.map.key_high"), 127.0f);
+}
+
 // A noise file with key tracking on plays at the rate of its key relative to C5: noise.keytrack on and the pitch 12 st lower; a generated colour ignores the switch
 TEST (serum_noise_file_key_tracking_is_rate_one_at_c5_and_a_colour_ignores_it)
 {
@@ -2614,6 +2670,57 @@ TEST (serum_clip_player_imports_the_selected_static_clip_as_key_clip_notes)
         CHECK_EQ (other.report.unaccounted, 0);
         CHECK_EQ (norm (other, "clip.on"), 0.0f);
     }
+}
+
+// The stored slice markers are the slices of the reference in the Auto mode as well (the stored threshold changes nothing, m-560): the oscillator imports them as the
+// manual slice list, the mode Manual; Off stays Off
+TEST (serum_sample_slice_markers_are_the_slices_in_the_auto_mode)
+{
+    MemResolver res;
+    std::vector<float> tone (4410);
+    for (size_t i = 0; i < tone.size(); ++i) tone[i] = 0.5f * static_cast<float> (std::sin (0.05 * static_cast<double> (i)));
+    res.files["Samples/Factory/Pad/tone.wav"] = wavFloat (tone);
+    const auto build = [&] (const char* mode)
+    {
+        Preset p;
+        p.set ("Oscillator0", map ({ { "plainParams", map (withText ({ { "kParamAutoSliceThreshold", 0.4 } }, { { "kParamType", "kOsc_Sample" }, { "kParamSlicingEnabled", mode } })) },
+                                     { "SampleOsc0", map ({ { "samplePathRelative", text ("Factory/Pad/tone.wav") }, { "numFrames", num (4410) }, { "sampleRate", num (44100) } }) },
+                                     { "sliceMarkers", nums ({ 0.0, 0.25, 0.5 }) } }));
+        return run (p.file(), &res);
+    };
+    const SerumImportResult autoMode = build ("Auto");
+    CHECK_EQ (autoMode.report.unaccounted, 0);
+    CHECK_EQ (norm (autoMode, "osc1.sample.slice_mode"), 2.0f);
+    bool listed = false;
+    for (const auto& s : autoMode.samples) if (s.osc == 1 && s.slices.size() == size_t { 3 } && s.slices[1] == 0.25f) listed = true;
+    CHECK (listed);
+    CHECK_EQ (norm (build ("Manual"), "osc1.sample.slice_mode"), 2.0f);
+    CHECK_EQ (norm (build ("Off"), "osc1.sample.slice_mode"), 0.0f);
+}
+
+// An enabled clip player whose patch does not store the keyboard clip, or the span mode of that clip, plays nothing in the reference (the render equals the one with the
+// player off, m-559): the importer keeps it off and accounts for every stored value.
+TEST (serum_clip_player_without_a_stored_keyboard_clip_is_inert)
+{
+    const auto clipNote = [] (int key, double at)
+    { return map ({ { "timeStamp", num (at) }, { "length", num (0.25) }, { "noteNum", num (key) }, { "channel", num (0) }, { "attributes", nums ({ 0.8, 1.0, 0.0, 0.5 }) } }); };
+    const auto build = [&] (bool select, bool span)
+    {
+        Preset p;
+        p.set ("ClipPlayer0", map ({ { "plainParams", select ? plain ({ { "kParamEnabled", 1 }, { "kParamSpanKeyboardClip", 0 } }) : plain ({ { "kParamEnabled", 1 } }) } }));
+        p.set ("MidiClip0", map ({ { "plainParams", span ? map (withText ({}, { { "kParamSpanKeyboardMode", "Offset" } })) : dflt() },
+                                   { "clip", map ({ { "regionEndBeats", num (1.0) }, { "notes", arr ({ clipNote (36, 0.0), clipNote (42, 0.5) }) } }) } }));
+        return run (p.file());
+    };
+    for (const SerumImportResult& inert : { build (false, false), build (false, true), build (true, false) })
+    {
+        CHECK_EQ (inert.report.unaccounted, 0);
+        CHECK (! inert.clip.enabled);
+        CHECK_EQ (norm (inert, "clip.on"), 0.0f);
+    }
+    const SerumImportResult active = build (true, true);
+    CHECK_EQ (active.report.unaccounted, 0);
+    CHECK (active.clip.enabled);
 }
 
 // A modulation route whose destination FX unit is disabled (a stored kParamEnable of 0 that nothing modulates) is reported as inactive, the same as a route to a disabled

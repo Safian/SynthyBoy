@@ -203,6 +203,8 @@ const Rule kNoise[] = {
     { "Noise", "kParamEnable", "noise.on", Conv::boolean, 1, 0, X, 0, nullptr, "" },
     { "Noise", "kParamPitch", "noise.pitch", Conv::lin, 1, 0, X, 0, nullptr, "" },
     { "Noise", "kParamFine", "noise.fine", Conv::lin, 1, 0, X, 0, nullptr, "" },
+    { "Noise", "kParamKeyZoneMin", "noise.map.key_low", Conv::lin, 1, 0, X, 0, nullptr, "" },
+    { "Noise", "kParamKeyZoneMax", "noise.map.key_high", Conv::lin, 1, 0, X, 127, nullptr, "" },
     { "NoiseOsc", "kParamFine", "noise.fine", Conv::lin, 100, 0, C, 0, nullptr, "noise_fine_unit_assumed" },
     { "NoiseOsc", "kParamInitialPhase", "noise.phase", Conv::lin, 1, 0, X, 0, nullptr, "" },
     { "NoiseOsc", "kParamColor", "noise.filter", Conv::lin, 200, -100, X, kNaN, nullptr, "" }, // A348

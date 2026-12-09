@@ -473,11 +473,11 @@ void Importer::oscillator (int i)
             const char* why = kind == 1 ? "multisample_feature_not_modelled" : kind == 3 ? "granular_feature_not_modelled" : kind == 4 ? "spectral_feature_not_modelled" : "serum_feature_not_modelled";
             if (u.name == "kParamXfadeMode" && kind == 0)
             {
-                // GROUPB WP-05 (A399): the crossfade mode of the table is the Smooth Interpretation of WT POS (1 = on); 0 / absent = off
+                // GROUPB WP-05 (A399): the crossfade mode of the table is the Smooth Interpretation of WT POS (1 = on); 0 / absent = off; the reference renders 1, 2 and 3 as one render, 0 differs, and the native switch matches both within 0.8 dB spectrum at a fixed position (m-564)
                 const double v = num (u.node);
                 store (key ("smooth_interp"), v >= 0.5 ? 1 : 0);
                 setByFile[static_cast<size_t> (indexOf (key ("smooth_interp")))] = 1;
-                entry (ItemKind::approximated, Reason::enumRemapped, area, p, valueText (u.node), key ("smooth_interp"), v >= 0.5 ? "On" : "Off", "table_crossfade_mode_read_as_smooth_interpretation");
+                entry (ItemKind::imported, Reason::exact, area, p, valueText (u.node), key ("smooth_interp"), v >= 0.5 ? "On" : "Off", "table_crossfade_mode_is_smooth_interpretation");
                 consume (u.node);
                 continue;
             }
@@ -623,7 +623,11 @@ void Importer::oscillator (int i)
                     }
                     std::sort (s.slices.begin(), s.slices.end());
                 }
-            acctRest (sm, ItemKind::approximated, Reason::tierNote, area, on + "/sliceMarkers", key ("sample.slice_mode"), "Manual", "slice_markers_assumed_in_fractions_or_frames");
+            // The reference slices at the stored markers in the Auto mode as well (the stored threshold changes nothing; the markers are the result of the automatic slicing, m-560):
+            // the engine's own onset detector is for native presets only.
+            const int modeIdx = indexOf (key ("sample.slice_mode"));
+            if (modeIdx >= 0 && R.values.plain[static_cast<size_t> (modeIdx)] > 0.5f) { store (key ("sample.slice_mode"), 2.0); setByFile[static_cast<size_t> (modeIdx)] = 1; }
+            acctRest (sm, ItemKind::imported, Reason::exact, area, on + "/sliceMarkers", key ("sample.slice_mode"), "Manual", "slice_markers_as_fractions");
         }
     }
     // loop crossfade needs the sample length
@@ -870,15 +874,17 @@ void Importer::subOsc()
     applyScope ({ "Sub", "OscZone" }, pp, 4, area, on + "/plainParams", um, true, { "kParamOctave", "kParamPitch", "kParamFine" });
     // octave -> osc4.transpose (multiple of 12); semitone + fine -> osc4.pitch_coarse
     {
-        const int oc = get (pp, "kParamOctave"), pi = get (pp, "kParamPitch"), fi = get (pp, "kParamFine");
+        const int oc = get (pp, "kParamOctave"), pi = get (pp, "kParamPitch"), fi = get (pp, "kParamFine"), cp = get (pp, "kParamCoarsePit");
         const double oct = num (oc);
         const double semi = pi >= 0 ? num (pi) : 0.0;
         const double fine = fi >= 0 ? num (fi) : 0.0;
+        const double coarse = cp >= 0 ? num (cp) : 0.0; // the sub plays its Coarse as semitones, added to the pitch (m-562)
         bool clOct = false, clCrs = false;
         const double st = store ("osc4.transpose", oct * 12.0, &clOct);
-        const double crs = store ("osc4.pitch_coarse", semi + fine * 0.01, &clCrs);
+        const double crs = store ("osc4.pitch_coarse", semi + fine * 0.01 + coarse, &clCrs);
         if (oc >= 0) setByFile[static_cast<size_t> (indexOf ("osc4.transpose"))] = 1;
-        if (pi >= 0 || fi >= 0) setByFile[static_cast<size_t> (indexOf ("osc4.pitch_coarse"))] = 1;
+        if (pi >= 0 || fi >= 0 || cp >= 0) setByFile[static_cast<size_t> (indexOf ("osc4.pitch_coarse"))] = 1;
+        if (cp >= 0) { entry (clCrs ? ItemKind::approximated : ItemKind::imported, clCrs ? Reason::clamped : Reason::exact, area, on + "/plainParams/kParamCoarsePit", valueText (cp), "osc4.pitch_coarse", fmt (crs), "sub_coarse_semitones"); consume (cp); }
         char textOct[32], textCrs[32];
         std::snprintf (textOct, sizeof textOct, "%.0f", st);
         std::snprintf (textCrs, sizeof textCrs, "%.2f", crs);

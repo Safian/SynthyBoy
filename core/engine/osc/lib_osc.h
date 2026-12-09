@@ -239,6 +239,7 @@ private:
     std::vector<sampleosc::SampleVoice> sampleVoices;
     sampleosc::SampleOscParams sparams;
     bool sliced = false;
+    bool sliceSilent = false; // imported mode: the key lies outside the slice list, the note plays nothing
     bool loopExited_ = false;
     double rateSpeed = 1.0;
     // Granular

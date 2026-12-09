@@ -188,6 +188,34 @@ TEST (osc_sample_type_pitch_and_level)
     CHECK_NEAR (hz, 440.0, 1.0);
 }
 
+// Slices: the imported mode plays nothing for a key below the slice root or beyond the last slice (the reference, m-560); the native mode clamps to the first / last slice
+TEST (osc_sample_slices_play_nothing_outside_the_key_range_in_the_imported_mode)
+{
+    const auto level = [] (float law, int key)
+    {
+        Rig r (false, "osc1.type", 1.0f);
+        r.store.add ("test", "sine.wav", sineWav (440.0, 0.8, 44100, 2.0));
+        ContentFileRef ref;
+        ref.pack = "test";
+        ref.file = "sine.wav";
+        ref.name = "sine";
+        attachSample (r.content, 1, ref, 44100, 88200, 1, { 0.0f, 0.5f });
+        r.e->setContentStore (&r.store);
+        r.e->setContent (r.content);
+        set (*r.e, "osc1.sample.slice_mode", 2.0f);
+        set (*r.e, "osc1.sample.slice_root", 36.0f);
+        set (*r.e, "osc1.sample.keytrack", 0.0f);
+        set (*r.e, "osc1.unison.law", law);
+        return peakOf (r.render (key, 0.5, 0.5).l, 4800, 19200);
+    };
+    for (const int key : { 36, 37 })
+        CHECK (level (1.0f, key) > 0.05);
+    CHECK (level (1.0f, 35) < 1.0e-6);
+    CHECK (level (1.0f, 38) < 1.0e-6);
+    CHECK (level (0.0f, 35) > 0.05);
+    CHECK (level (0.0f, 38) > 0.05);
+}
+
 // S2: two unison voices spread hard left and right at -200 / +200 ct
 TEST (osc_sample_type_unison_is_a_line_of_voices_panned_across)
 {

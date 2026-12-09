@@ -312,6 +312,17 @@ void Importer::clipPlayer()
     const int clipNode = get (0, ("MidiClip" + std::to_string (slot)).c_str());
     const int modes = get (clipNode, "plainParams");
     const int playback = get (modes, "kParamPlaybackMode"), span = get (modes, "kParamSpanKeyboardMode");
+    if (select < 0 || ! isText (span))
+    {
+        // The player plays a clip under the keyboard only when the patch stores which clip it is (kParamSpanKeyboardClip) and that clip's span mode (m-559): without either the
+        // reference output is identical with the player on and off, so the key plays itself.
+        entry (ItemKind::ignored, Reason::exact, "clip", "ClipPlayer0/plainParams/kParamEnabled", "1", "", "", "clip_player_without_a_stored_keyboard_clip_is_inert");
+        consume (enabled);
+        if (select >= 0) { entry (ItemKind::ignored, Reason::exact, "clip", "ClipPlayer0/plainParams/kParamSpanKeyboardClip", valueText (select), "", "", "clip_player_without_a_stored_keyboard_clip_is_inert"); consume (select); }
+        const int metronome = get (plain, "kParamMetronomeEnabled");
+        if (metronome >= 0) { entry (ItemKind::ignored, Reason::exact, "clip", "ClipPlayer0/plainParams/kParamMetronomeEnabled", "", "", "", "interface_state"); consume (metronome); }
+        return;
+    }
     if (! isMap (modes) || ! isText (playback) || str (playback) != "Static" || ! isText (span) || str (span) != "Mono") measured = false;
     forMap (modes, [&] (const std::string& name, int, int) { if (name != "kParamPlaybackMode" && name != "kParamSpanKeyboardMode") measured = false; });
     const int notes = get (get (clipNode, "clip"), "notes");
