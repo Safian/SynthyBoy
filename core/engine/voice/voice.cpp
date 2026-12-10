@@ -520,6 +520,14 @@ void Voice::legatoTo (const NoteStart& n) noexcept
     released = false;
 }
 
+void Voice::setAmpReleaseEnd (const EnvSettings& settings) noexcept
+{
+    const double samplesLeft = std::max (0.0, settings.release - env[0].stageSeconds()) * gl->sampleRate;
+    ampRampEnd = kControlPeriod;
+    if (samplesLeft < kControlPeriod - ampRampStart)
+        ampRampEnd = static_cast<uint8_t> (ampRampStart + static_cast<int> (std::ceil (samplesLeft)));
+}
+
 void Voice::release (float velocity) noexcept
 {
     if (!active || released)
@@ -527,8 +535,28 @@ void Voice::release (float velocity) noexcept
     released = true;
     releaseVel = velocity;
     polyPressure = 0.0f;
-    for (auto& e : env)
-        e.noteOff();
+    // tick() has calculated the envelope at the end of the period. On a
+    // timed imported note-off, release from the level actually reached at
+    // this sample and replace only the unrendered part of the amplitude ramp.
+    if (gl != nullptr && gl->base[pidx->classicMatrixTransfer] >= 0.5f && !killFading
+        && env[0].held() && nextControlSample < kControlPeriod)
+    {
+        if (nextControlSample >= ampRampEnd)
+            ampPrev = ampCur;
+        else
+        {
+            const float fraction = static_cast<float> (nextControlSample - ampRampStart) / static_cast<float> (ampRampEnd - ampRampStart);
+            ampPrev = lerp (ampPrev, ampCur, fraction);
+        }
+        ampRampStart = nextControlSample;
+        env[0].noteOff (ampPrev);
+        setAmpReleaseEnd (envCache[0]);
+        ampCur = env[0].advance (envCache[0], (kControlPeriod - ampRampStart) / gl->sampleRate);
+    }
+    else
+        env[0].noteOff();
+    for (int i = 1; i < 6; ++i)
+        env[i].noteOff();
     if (gl != nullptr)
         for (int o = 0; o < 4; ++o)
         {
@@ -980,12 +1008,15 @@ void Voice::evaluateVoiceControl (const TickGlobals& g) noexcept
     vc.lfoFactor = g.base[v.scaleLfoMode] >= 0.5f ? lf : 1.0f / std::max (lf, 0.01f);
 }
 
-void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
+void Voice::tick (const TickGlobals& g, int voiceIndex, int periodPos) noexcept
 {
     SB_SECTION (sections::tickOther);
+    nextControlSample = static_cast<uint8_t> (periodPos);
     gl = &g;
     index = voiceIndex;
     const ParamIndex& pi = *pidx;
+    ampRampStart = fresh && g.base[pi.classicMatrixTransfer] >= 0.5f ? nextControlSample : 0;
+    ampRampEnd = kControlPeriod;
     const double dt = kControlPeriod / g.sampleRate;
     const float fdt = static_cast<float> (dt);
     // the parameter reads of this function with the snapshot and the delta arrays in locals: a call between two reads (modulatedSlow, an oscillator
@@ -1216,7 +1247,10 @@ void Voice::tick (const TickGlobals& g, int voiceIndex) noexcept
             const float v0 = env[0].advance (s, 0.0); // the level at the note's first sample
             envStart = linearAmpEnv ? v0 : v0 * v0;
         }
-        const double stepDt = decimated ? 4.0 * dt : dt;
+        const double stepDt = e == 0 && ampRampStart > 0 ? (kControlPeriod - ampRampStart) / g.sampleRate
+            : (decimated ? 4.0 * dt : dt);
+        if (e == 0 && linearAmpEnv && !killFading && env[e].fineStage() == Envelope::release)
+            setAmpReleaseEnd (s);
         const float v = env[e].advance (s, stepDt);
         envOut[e] = linearAmpEnv ? v : v * v;
     }
@@ -2289,6 +2323,7 @@ inline void firstAdd (float* d, const float* b, int n) noexcept
 
 void Voice::render (const MixOut& out, int n, int t0) noexcept
 {
+    nextControlSample = static_cast<uint8_t> (t0 + n);
     const auto meterSource = [&] (int strip, const float* left, const float* right)
     {
         if (out.meterL == nullptr || out.meterR == nullptr) return;
@@ -2943,7 +2978,15 @@ void Voice::render (const MixOut& out, int n, int t0) noexcept
     SB_SECTION (sections::renderFinal);
     float lastL = 0.0f, lastR = 0.0f;
     float ampK[kControlPeriod], vgK[kControlPeriod];
-    simd::rampLerp (ampK, ampPrev, ampCur, t0, n, invP);
+    if (ampRampStart == 0 && ampRampEnd == kControlPeriod)
+        simd::rampLerp (ampK, ampPrev, ampCur, t0, n, invP);
+    else
+    {
+        const int rampSamples = std::clamp (ampRampEnd - t0, 0, n);
+        if (rampSamples > 0)
+            simd::rampLerp (ampK, ampPrev, ampCur, t0 - ampRampStart, rampSamples, 1.0f / static_cast<float> (ampRampEnd - ampRampStart));
+        std::fill (ampK + rampSamples, ampK + n, ampCur);
+    }
     simd::rampLerp (vgK, velGainPrev, velGain, t0, n, invP);
     for (int tg = 0; tg < 4; ++tg)
     {

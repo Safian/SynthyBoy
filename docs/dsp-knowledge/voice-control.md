@@ -2,6 +2,9 @@
 
 ## Facts
 
+- Imported amplitude envelopes start their release from the level reached at the MIDI event. The ramp covers the unrendered fraction of the control period and reaches zero at the end of a short release. Tier low preserves imported note and sustain pedal event positions. The release versus held-note comparison and raw PCM results are recorded in [m-644](../measurements/README.md#m-644).
+- For a cold Init note, a constant wavetable isolates a steady output gain difference. Disabling random start isolates a separate phase offset. With a fixed start, the fundamental phase difference still varies with pitch on both the saw and the embedded sine. Use the settled part of the note for master gain comparisons. The controlled measurements are recorded in [m-645](../measurements/README.md#m-645).
+
 - Imported modulation slots shape main and auxiliary sources independently. Output scales the entire slot, including a slot with only a main source. The measured output coefficient saturates at unity. Bipolar mode subtracts one half after the main remap, and auxiliary inversion follows the auxiliary remap. A drawn curve overrides the corresponding knob only when its saved enable flag is set. The importer keeps both shapes in the preset. The oscillator level saturates at its maximum after summing modulation. The stepped knob fit and independent velocity sweep are recorded in [m-266](../measurements/README.md#m-266).
 
 - A wavetable imported with no stored initial phase starts at half a cycle. Explicit phase values are copied in degrees. The default and the full-preset A/B are recorded in [m-221](../measurements/README.md#m-221) and [m-222](../measurements/README.md#m-222).

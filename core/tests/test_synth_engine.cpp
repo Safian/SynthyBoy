@@ -90,6 +90,72 @@ double rmsOf (const std::vector<float>& x, size_t a, size_t b)
 }
 } // namespace
 
+TEST (imported_amp_release_starts_at_note_off_and_pedal_up_inside_the_control_period)
+{
+    constexpr int releasePeriod = 4096;
+    for (Tier tier : { Tier::high, Tier::low })
+    {
+        auto render = [=] (const std::vector<Event>& events, float attack = 0.0f, float release = 15.0f)
+        {
+            auto e = createSynthEngine();
+            e->prepare (48000, 256, qualityForTier (tier));
+            set (*e, "matrix.classic_transfer", 1.0f);
+            set (*e, "osc1.random_phase", 0.0f);
+            set (*e, "env1.attack", attack);
+            set (*e, "env1.sustain", 100.0f);
+            set (*e, "env1.release", release);
+            set (*e, "filter1.on", 0.0f);
+            return sbtest::render (*e, events, releasePeriod + 128, 256);
+        };
+        const auto on = sbtest::noteOn (0, 60, 1.0f);
+        const auto held = render ({ on });
+        for (int offset : { 0, 8, 16, 24 })
+        {
+            const int frame = releasePeriod + offset;
+            std::vector<Event> events { on };
+            if (offset == 16)
+            {
+                Event pedal = {};
+                pedal.type = Event::SustainPedal;
+                pedal.frame = 256;
+                pedal.value = 1.0f;
+                events.push_back (pedal);
+                events.push_back (sbtest::noteOff (512, 60));
+                pedal.frame = frame;
+                pedal.value = 0.0f;
+                events.push_back (pedal);
+            }
+            else
+                events.push_back (sbtest::noteOff (frame, 60));
+            const auto released = render (events);
+            int first = 0;
+            while (first < static_cast<int> (held.left.size())
+                   && std::fabs (held.left[first] - released.left[first]) <= 1.0e-6f)
+                ++first;
+            CHECK (first >= frame && first <= frame + 3);
+        }
+        // A finite attack has reached zero amplitude when the key is
+        // released at the very sample it was pressed.
+        const int frame = releasePeriod + 16;
+        const auto silent = render ({}, 100.0f);
+        const auto tapped = render ({ sbtest::noteOn (frame, 60), sbtest::noteOff (frame, 60) }, 100.0f);
+        CHECK (silent.left == tapped.left);
+        CHECK (silent.right == tapped.right);
+        // A 0.1 ms dry release reaches zero in five samples, even if it
+        // crosses a control boundary. A zero release is already silent.
+        for (int offset : { 8, 30 })
+        {
+            const int off = releasePeriod + offset;
+            const std::vector<Event> notes { on, sbtest::noteOff (off, 60) };
+            const auto immediate = render (notes, 0.0f, 0.0f);
+            const auto shortRelease = render (notes, 0.0f, 0.1f);
+            CHECK (std::fabs (immediate.left[off]) < 1.0e-8f);
+            CHECK (std::fabs (shortRelease.left[off]) > 1.0e-6f);
+            CHECK (std::fabs (shortRelease.left[off + 4]) < 1.0e-8f);
+        }
+    }
+}
+
 TEST (imported_mono_unison_carries_phase_across_an_adjacent_note)
 {
     constexpr int nextNote = 9011;

@@ -243,7 +243,7 @@ public:
     float modulatedParam (int idx) const noexcept { return gl != nullptr ? P (idx) : 0.0f; }
 
     /** Advances envelopes, LFOs and the matrix by one control period and computes the parameters of the period. */
-    void tick (const TickGlobals& g, int voiceIndex) noexcept;
+    void tick (const TickGlobals& g, int voiceIndex, int periodPos = 0) noexcept;
     /** Adds samples t0 .. t0 + n - 1 of the current period to L / R. */
     void render (const MixOut& out, int n, int t0) noexcept;
 
@@ -261,6 +261,7 @@ private:
     }
     float modulatedSlow (int idx, float base, float delta) const noexcept;
     void clearMod() noexcept;
+    void setAmpReleaseEnd (const EnvSettings& settings) noexcept;
     /** `advanceOnly`: the clock, the age and the display position of the LFO move as usual, the shape and the smoothing are not evaluated (the output is not made: lfoSkipped remembers it, and the
         next evaluation starts the smoothing at the value instead of at the stale state). */
     float lfoValue (int l, const TickGlobals& g, float& valueRight, int steps = 1, bool advanceOnly = false) noexcept;
@@ -398,6 +399,8 @@ private:
     float* modRP = nullptr;
     int padCutIdx = -1;
     bool padCutTouched = false;
+    static_assert (kControlPeriod <= UINT8_MAX, "voice amplitude ramp offsets must fit one byte");
+    uint8_t nextControlSample = kControlPeriod, ampRampStart = 0, ampRampEnd = kControlPeriod;
     int touched[kNumModSlots] = {};
     int numTouched = 0;
     float src[kNumSourceIds] = {};

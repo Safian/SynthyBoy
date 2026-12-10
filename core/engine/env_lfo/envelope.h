@@ -56,7 +56,9 @@ public:
         delaySteps = 0;
     }
 
-    void noteOff() noexcept
+    void noteOff() noexcept { noteOff (value); }
+
+    void noteOff (float atLevel) noexcept
     {
         if (!gate)
             return;
@@ -65,7 +67,7 @@ public:
         {
             stage = Stage::release;
             pos = 0.0;
-            releaseFrom = value;
+            value = releaseFrom = atLevel;
         }
     }
 

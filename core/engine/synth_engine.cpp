@@ -1845,7 +1845,7 @@ void SynthEngine::startNote (const Pressed& n, bool fromRecall, const Voice* rel
     for (int i = 0; i < forcedDrawCount; ++i)
         if (forcedDrawSerial[i] == ns.serial)
             globals.forcedStartDraw = forcedDrawValue[i];
-    chosen->tick (globals, static_cast<int> (std::find_if (voices.begin(), voices.end(), [&] (const auto& p) { return p.get() == chosen; }) - voices.begin()));
+    chosen->tick (globals, static_cast<int> (std::find_if (voices.begin(), voices.end(), [&] (const auto& p) { return p.get() == chosen; }) - voices.begin()), controlPos);
     globals.freeLfoAhead = 0.0f;
     globals.forcedStartDraw = -1;
     globals.startLfos = -1;
@@ -3675,9 +3675,22 @@ void SynthEngine::process (const Event* events, int numEvents, float* left, floa
         }
         if (eventGrid)
         {
-            // tier low: an event takes effect at the start of the control period that contains its frame (up to 0.73 ms early), so a block is never cut by events
+            // Tier low groups events on the control grid. Imported note gates
+            // keep their event frames, including a pedal release and two gates
+            // at the same sample.
             while (ei < numEvents && events[ei].frame < end)
+            {
+                const Event& event = events[ei];
+                const bool timedGate = event.type == Event::NoteOn || event.type == Event::NoteOff
+                    || event.type == Event::SustainPedal
+                    || (event.type == Event::AllNotesOff && event.value < 0.5f);
+                if (timedGate && event.frame > pos && base[static_cast<size_t> (pi.classicMatrixTransfer)] >= 0.5f)
+                {
+                    end = event.frame;
+                    break;
+                }
                 handleEvent (events[ei++]);
+            }
         }
         else
         {
