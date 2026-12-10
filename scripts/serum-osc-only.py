@@ -291,6 +291,12 @@ def cmd_report(args):
     measurable = {k: r for k, r in rows.items() if r["group"] != "none"}
     a = sum(1 for r in measurable.values() if r["group"] == "a")
     print(f"share (a): {a} of {len(measurable)} measurable = {100 * a / max(len(measurable), 1):.0f} %")
+    bands = [("within floor", -1e9, 0.0), ("0 to 0.5 dB above", 0.0, 0.5), ("0.5 to 2 dB above", 0.5, 2.0), ("more than 2 dB above", 2.0, 1e9)]
+    for label, low, high in bands:
+        n = sum(1 for r in measurable.values() if low < max(primary(r)[1][m] - max(r["floor"].get(m, 0.0), MIN_FLOOR) for m in MEASURES) <= high
+                or (low == -1e9 and r["group"] == "a"))
+        print(f"largest excess over the floor, {label}: {n}")
+    print(f"strict variant silent (level variant used): {sum(1 for r in measurable.values() if r['variant'] == 'level')}")
     print("| measure | median oscillator-only | median full | cases above target (1,1,1,2 dB) osc-only | full |")
     print("|---|---|---|---|---|")
     targets = {"spectrum": 1.0, "envelope": 1.0, "level": 1.0, "side_mid": 2.0}
@@ -298,8 +304,8 @@ def cmd_report(args):
         osc = [primary(r)[1][m] for r in measurable.values()]
         full = [r["full"][m] for r in measurable.values() if r["full"]]
         print(f"| {m} | {median(osc):.2f} | {median(full):.2f} | {sum(v > targets[m] for v in osc)} | {sum(v > targets[m] for v in full)} |")
-    print("\n| case | group | variant | spec | env | level | s/m | full spec | full env | cause |")
-    print("|---|---|---|---|---|---|---|---|---|---|")
+    print("\n| case | group | variant | spec | env | level | s/m | full spec | full env | cause | oscillator types; warps |")
+    print("|---|---|---|---|---|---|---|---|---|---|---|")
     ranked = sorted(measurable, key=lambda k: -max((primary(rows[k])[1][m] - rows[k]["floor"].get(m, 0)) / targets[m] for m in MEASURES))
     for k in ranked[:10] + [k for k in rows if rows[k]["group"] == "none"]:
         r = rows[k]
@@ -307,7 +313,8 @@ def cmd_report(args):
         f = r["full"] or {}
         cell = lambda d, m: f"{d[m]:.2f}" if d else "-"  # noqa: E731
         print(f"| {k} | {r['group']} | {r['variant']} | {cell(s, 'spectrum')} | {cell(s, 'envelope')} | {cell(s, 'level')} | {cell(s, 'side_mid')} | "
-              f"{cell(f, 'spectrum')} | {cell(f, 'envelope')} | {cause.get(k, {}).get('cause', '-')} |")
+              f"{cell(f, 'spectrum')} | {cell(f, 'envelope')} | {cause.get(k, {}).get('cause', '-')} | "
+              f"{', '.join(sorted(features_of(cases[k])[0]))}; {', '.join(sorted(features_of(cases[k])[1])) or 'no warp'} |")
     by_type, by_warp = {}, {}
     for k, r in rows.items():
         if r["group"] == "none" or k not in cases:
