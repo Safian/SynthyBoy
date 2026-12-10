@@ -22,6 +22,8 @@ Usage: scripts/serum-floor.py COMMAND ... (every command takes the cohort direct
   history COHORT_DIR --native-dir OUT [--cases LIST] [--tier T] [--json FILE]
       Native history floor: the take-vs-take p90 of the native renders of the takes (written by native), computed as for reference, and the
       difference native minus reference per case and measure.
+  history-summary FILE...
+      The median / worst / flagged lines of earlier history --json files pooled (all cohorts together).
   summary --reference FILE... --native-json FILE... --selection FILE...
       The combined table, the median floors, the fraction of cases with a floor above 0.2 dB and the verdict per measure for a 0.05 dB decision.
   LIST is a comma list of case ids, or @FILE with one id per line (default: every case of the cohort directory).
@@ -332,6 +334,19 @@ def cmd_history(args):
             columns.append((f"{m} {key}", (lambda m, key, text: lambda r: text.format(r[m][key]))(m, key, text)))
     print_table(rows, columns)
     print()
+    print_history_summary(rows)
+    if args.json:
+        Path(args.json).write_text(json.dumps(rows, indent=2) + "\n")
+
+
+def cmd_history_summary(args):
+    rows = {}
+    for name in args.files:
+        rows.update(json.loads(Path(name).read_text()))
+    print_history_summary(rows)
+
+
+def print_history_summary(rows):
     for m in MEASURES:
         diffs = {c: r[m]["difference"] for c, r in rows.items()}
         worst = sorted(diffs, key=diffs.get, reverse=True)[:3]
@@ -341,8 +356,6 @@ def cmd_history(args):
               + ", ".join(f"{c} {diffs[c]:+.2f}" for c in worst))
     flagged = sorted(c for c, r in rows.items() if any(r[m]["difference"] > 0.5 for m in MEASURES))
     print(f"cases with native minus reference above 0.5 dB on any measure: {', '.join(flagged) if flagged else 'none'}")
-    if args.json:
-        Path(args.json).write_text(json.dumps(rows, indent=2) + "\n")
 
 
 def cmd_summary(args):
@@ -398,12 +411,14 @@ def main():
         p.add_argument(f"--{name}", required=True)
     p = sub.add_parser("selection"); common(p); p.add_argument("--native-dir", required=True); p.add_argument("--json")
     p = sub.add_parser("history"); common(p); p.add_argument("--native-dir", required=True); p.add_argument("--json")
+    p = sub.add_parser("history-summary"); p.add_argument("files", nargs="+")
     p = sub.add_parser("summary")
     for name in ("reference", "native-json", "selection"):
         p.add_argument(f"--{name}", required=True, nargs="+")
     args = parser.parse_args()
     handler = {"reference": cmd_reference, "repeat": cmd_repeat, "native": cmd_native, "selection": cmd_selection,
-               "summary": cmd_summary, "history": cmd_history}[args.command]
+               "summary": cmd_summary, "history": cmd_history,
+               "history-summary": cmd_history_summary}[args.command]
     sys.exit(handler(args) or 0)
 
 
