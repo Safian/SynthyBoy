@@ -30,10 +30,42 @@ Verdict for a 0.05 dB gate decision:
 - Anything that compares against a reference whose history may differ (a new capture, a different lead-in, a different take set, an absolute target such as 1 dB): NOT above the floor for any of the four measures; the floor is 0.3 to 1.6 dB at the median and above 0.05 dB in 77 to 98 % of the cases. A gate on p90 of three takes moves by this spread when the take set changes.
 - The `fidelity_targets_db` of 1 dB (spectrum, envelope, level) and 2 dB (side/mid) are below the median history floor of spectrum and envelope: a case can miss them because of the take it was scored against.
 
+## Native history floor against the reference history floor
+
+Does the native engine carry the note history (free-running LFO, effect tails, random streams) the way the reference does? Measured as the same quantity on both sides: per case the p90 over the six ordered pairs of the three takes, native renders (same note scripts including the lead-in) against each other, and saved reference takes against each other; `scripts/serum-floor.py history` (one cohort), `history-summary` (pooled); `m-587`.
+
+| measure | median reference history floor | median native history floor | median difference native minus reference | cases above +0.5 dB | worst cases (native minus reference) |
+|---|---|---|---|---|---|
+| spectrum | 1.54 dB | 1.30 dB | -0.04 dB | 4 of 65 | s33 +1.45, s05 +1.21, h2-bell +0.75 |
+| envelope | 1.60 dB | 1.33 dB | -0.00 dB | 8 of 65 | s39 +2.51, h-brass +1.56, s19 +1.36 |
+| level | 0.27 dB | 0.29 dB | -0.00 dB | 0 of 65 | s05 +0.49, h-lead +0.46, s40 +0.45 |
+| side/mid | 0.58 dB | 0.45 dB | -0.02 dB | 7 of 65 | s05 +2.25, h3-bell +1.73, s37 +1.42 |
+
+- The native engine carries history as strongly as the reference does at the median: the difference is within 0.05 dB in all four measures. The large take-to-take spread of the reference is therefore not a fault of the import: a native render shows it too.
+- 16 of the 65 cases (h-brass, h2-bell, h3-bell, lead-cal, pad and 11 survey cases) are above +0.5 dB on one measure: there the native render depends on the note history more than the reference does.
+
+### Which carried state (scripts/serum-history-attribute.py)
+
+Per flagged case the three takes are rendered again with one carried state switched off through existing parameters (6th field of the render manifest, nothing in the engine): effect slots of a state-carrying type off (`fx_off`), compressor slots (`dynamics_off`), every effect slot (`fx_all_off`), every LFO and Random LFO to Retrigger, Osc 1..3 random phase 0, unison voices 1, granular randomisation 0, noise off, polyphony 32, and the lead-in dropped (`no_lead_in`: the floor is 0 in every case, so the whole difference is note history). A state is the dominant cause when the reduction of the native floor on the measure with the largest difference is at least half of that difference.
+
+| cause | cases (measure, native minus reference, native floor before -> after the switch) | census (656 factory presets) |
+|---|---|---|
+| effect tail and modulation state (reverb, delay, chorus, flanger, phaser, hyper/dimension, convolution) | h2-bell (spectrum +0.75, 4.08 -> 2.48), h3-bell (side/mid +1.73, 2.58 -> 0.00), s05 (side/mid +2.25, 2.87 -> 0.00), s19 (envelope +1.36, 7.34 -> 0.00), s39 (envelope +2.51, 2.78 -> 0.07, all slots), s18 (spectrum +0.52, 2.28 -> 1.77) | reverb 445, delay 399, convolution 199, chorus 194, hyper/dimension 183, phaser 106, flanger 51 presets |
+| random start phase and unison start phase | h-brass (envelope +1.56, 3.16 -> 0.69), pad (side/mid +0.78, 1.19 -> 0.75), s03 (side/mid +0.68, 1.42 -> 0.11), s22 (envelope +1.00, 4.97 -> 1.23), s31 (envelope +0.72, 1.80 -> 0.00), s37 (side/mid +1.42, 3.69 -> 0.26 with random phase 0, 0.00 with one unison voice) | unison 2 voices 169, 3: 103, 4: 65, 5: 63, 6: 39, 7: 43 presets (per oscillator value, not additive); the random phase knob is a numeric value the census does not store |
+| free-running LFO phase | lead-cal (side/mid +1.25, 2.22 -> 0.93) | LFO mode Free 428 presets |
+| granular random stream | s17 (envelope +0.78, 4.39 -> 3.18) | granular oscillator 56 presets |
+| not switchable by a parameter | s33 (spectrum +1.45, 2.12 -> 2.09), s40 (side/mid +0.91, 1.17 -> 1.45 with every candidate off) | - |
+
+Not the dominant cause in any case: voice stealing (polyphony 32), the noise oscillator, compressor state. Envelope retrigger and voice reuse cannot be switched off by a parameter and are the open candidates for s33 and s40 (sample oscillators with loop modes, noise sample).
+
+## Paired gate (scripts/serum-gate.py)
+
+`scripts/serum-gate.py --before BUILD --after BUILD --cohort-dir DIR --manifest FILE --serum-root DIR --preset-root DIR --out DIR --cohort calibration` imports and renders every case with both builds, scores each take against its own saved reference take (p90 over the takes, the gate value of `selection`) and prints one summary line; exit 1 when a calibration case is worse than the threshold (default 0.05 dB, per measure `spectrum=0.05,...`) on any measure or the median of a measure is worse; the table (case, measure, before, after, delta) is printed on failure or with `--table`. Measured: the same build as before and after, 18 calibration cases x 3 takes x 2 builds, 0 measures differ (the paired floor is 0), 41 s; two different builds differ by up to 0.1 dB on the same takes and fail the gate as designed (`m-587`). Test: `scripts/tests/test_serum_gate.py` (comparison logic on synthetic result files).
+
 ## How to compute the floor of a new case
 
 1. Run `scripts/serum-parity.py` as an experiment manifest with three takes and keep the output directory (`TIER/take-N/CASE/reference.wav`, `result.json`).
-2. `scripts/serum-floor.py reference COHORT_DIR --cases LIST --json FILE` for the reference floor; `repeat` to prove the captures repeat; `native` (needs the importer, the native renderer and the source content root) for the native floor; `selection` for the spread; `summary` for the combined table and the verdict. `scripts/serum-floor.py --help` lists the arguments.
+2. `scripts/serum-floor.py reference COHORT_DIR --cases LIST --json FILE` for the reference floor; `repeat` to prove the captures repeat; `native` (needs the importer, the native renderer and the source content root) for the native floor; `selection` for the spread; `history` (after `native`) for the native history floor and its difference to the reference floor, `scripts/serum-history-attribute.py` for the carried state behind a difference, `summary` for the combined table and the verdict. `scripts/serum-floor.py --help` lists the arguments.
 3. A case needs at least two saved takes; the cases without one are listed by `reference`.
 
 ## Per-case table (dB; 18 calibration cases, then 7 holdout, then 40 survey cases; reference floor p90 | selection spread)
