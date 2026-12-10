@@ -47,6 +47,14 @@ class TestSerumFloor(unittest.TestCase):
             self.assertNotIn("level", rows["single"])
             self.assertEqual(FLOOR.case_list(cohort, "high", None), ["same", "single", "step"])
 
+    def test_history_difference_native_minus_reference(self):
+        measure = lambda p: {m: {"p90": p} for m in FLOOR.MEASURES}
+        reference = {"a": {"takes": 3, **measure(1.5)}, "single": {"takes": 1}}
+        native = {"a": {"takes": 3, **measure(2.0)}, "single": {"takes": 1}}
+        rows = FLOOR.history_rows(reference, native)
+        self.assertEqual(list(rows), ["a"])
+        self.assertAlmostEqual(rows["a"]["level"]["difference"], 0.5)
+
 
 if __name__ == "__main__":
     unittest.main()

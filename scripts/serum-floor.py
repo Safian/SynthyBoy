@@ -19,6 +19,9 @@ Usage: scripts/serum-floor.py COMMAND ... (every command takes the cohort direct
   selection COHORT_DIR --native-dir OUT [--cases LIST] [--tier T] [--json FILE]
       Take-selection effect: the native render of take 1 scored against each saved reference take; per case the spread (max - min) of
       each measure over the reference takes, and the gate value (p90 over takes) with the render of each take against its own reference.
+  history COHORT_DIR --native-dir OUT [--cases LIST] [--tier T] [--json FILE]
+      Native history floor: the take-vs-take p90 of the native renders of the takes (written by native), computed as for reference, and the
+      difference native minus reference per case and measure.
   summary --reference FILE... --native-json FILE... --selection FILE...
       The combined table, the median floors, the fraction of cases with a floor above 0.2 dB and the verdict per measure for a 0.05 dB decision.
   LIST is a comma list of case ids, or @FILE with one id per line (default: every case of the cohort directory).
@@ -89,13 +92,14 @@ def p90(values):
     return float(np.quantile(values, .90)) if values else None
 
 
-def reference_floor(cohort, tier, cases):
+def reference_floor(cohort, tier, cases, loader=None):
+    """Take-vs-take p90 per case; loader(take, case_dir, case) returns (signal, notes, rate), default the saved reference take."""
     rows = {}
     for case in cases:
         takes = take_dirs(cohort, tier, case)
         row = {"takes": len(takes)}
         if len(takes) >= 2:
-            signals = [load_take(d) for _, d in takes]
+            signals = [loader(t, d, case) if loader else load_take(d) for t, d in takes]
             pairs = []
             for i, (a, notes, rate) in enumerate(signals):
                 for j, (b, _, _) in enumerate(signals):
@@ -279,6 +283,54 @@ def cmd_selection(args):
         Path(args.json).write_text(json.dumps(rows, indent=2) + "\n")
 
 
+def native_loader(native_dir, table):
+    """Loader of the post-lead-in native render of a take written by the native command."""
+    def load(take, case_dir, case):
+        result = read_result(case_dir)
+        preroll = result.get("preroll_frames", 0)
+        signal = PARITY.wav(native_dir / table[case][str(take)]["file"], result["sample_rate"], result["frames"] + preroll)[preroll:]
+        return signal, result["notes"], result["sample_rate"]
+    return load
+
+
+def history_rows(reference, native):
+    """Per case: reference history floor, native history floor and native minus reference (p90 per measure)."""
+    rows = {}
+    for case, ref in reference.items():
+        nat = native.get(case, {})
+        if ref["takes"] < 2 or nat.get("takes", 0) < 2:
+            continue
+        rows[case] = {m: {"reference": ref[m]["p90"], "native": nat[m]["p90"], "difference": nat[m]["p90"] - ref[m]["p90"]}
+                      for m in MEASURES}
+    return rows
+
+
+def cmd_history(args):
+    cohort, native_dir = Path(args.cohort_dir), Path(args.native_dir)
+    table = json.loads((native_dir / "native.json").read_text())
+    cases = [c for c in case_list(cohort, args.tier, args.cases) if c in table]
+    native = reference_floor(cohort, args.tier, cases, native_loader(native_dir, table))
+    reference = reference_floor(cohort, args.tier, cases)
+    rows = history_rows(reference, native)
+    columns = []
+    for m in MEASURES:
+        for key, text in (("reference", "{:.3f}"), ("native", "{:.3f}"), ("difference", "{:+.3f}")):
+            columns.append((f"{m} {key}", (lambda m, key, text: lambda r: text.format(r[m][key]))(m, key, text)))
+    print_table(rows, columns)
+    print()
+    for m in MEASURES:
+        diffs = {c: r[m]["difference"] for c, r in rows.items()}
+        worst = sorted(diffs, key=diffs.get, reverse=True)[:3]
+        print(f"{m}: median reference {statistics.median(r[m]['reference'] for r in rows.values()):.3f}, median native "
+              f"{statistics.median(r[m]['native'] for r in rows.values()):.3f}, median difference {statistics.median(diffs.values()):+.3f}, "
+              f"cases above +0.5 dB {sum(d > 0.5 for d in diffs.values())} of {len(diffs)}, worst "
+              + ", ".join(f"{c} {diffs[c]:+.2f}" for c in worst))
+    flagged = sorted(c for c, r in rows.items() if any(r[m]["difference"] > 0.5 for m in MEASURES))
+    print(f"cases with native minus reference above 0.5 dB on any measure: {', '.join(flagged) if flagged else 'none'}")
+    if args.json:
+        Path(args.json).write_text(json.dumps(rows, indent=2) + "\n")
+
+
 def cmd_summary(args):
     def merged(files):
         out = {}
@@ -331,12 +383,13 @@ def main():
     for name in ("manifest", "native", "importer", "serum-root", "preset-root", "out"):
         p.add_argument(f"--{name}", required=True)
     p = sub.add_parser("selection"); common(p); p.add_argument("--native-dir", required=True); p.add_argument("--json")
+    p = sub.add_parser("history"); common(p); p.add_argument("--native-dir", required=True); p.add_argument("--json")
     p = sub.add_parser("summary")
     for name in ("reference", "native-json", "selection"):
         p.add_argument(f"--{name}", required=True, nargs="+")
     args = parser.parse_args()
     handler = {"reference": cmd_reference, "repeat": cmd_repeat, "native": cmd_native, "selection": cmd_selection,
-               "summary": cmd_summary}[args.command]
+               "summary": cmd_summary, "history": cmd_history}[args.command]
     sys.exit(handler(args) or 0)
 
 
