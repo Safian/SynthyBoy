@@ -138,3 +138,19 @@ Not the dominant cause in any case: voice stealing (polyphony 32), the noise osc
 | s39-vox-i-talk | 3 | 0.484 | 0.274 | 0.019 | 0.477 | 0.040 | 0.087 | 0.019 | 0.477 |
 | s40-wind-lo-fi-fluterton | 3 | 0.579 | 0.681 | 0.031 | 0.254 | 0.164 | 0.084 | 0.031 | 0.254 |
 
+
+## Oscillator-only error (scripts/serum-osc-only.py)
+
+Does the import match when only the original oscillators sound? Variant of each of the 65 cases (take 1 note script, no lead-in): FX off, both voice filters off, every modulation slot bypassed (`strict`), unison, warp, oscillator type and the stored oscillator levels kept. Presets that store the oscillator level as 0 and modulate it are silent in `strict` (5 of 65: bell, s04, s21, s30, s37); for them the variant `level` keeps only the slots on oscillator volume and pan. The reference of each variant is captured twice and the PCM is identical in 125 of 125 audible captures (stored read-only with sha256). Both sides are scored with the scorer of `scripts/serum-floor.py`; the group limit is the reference history floor of the case, at least 0.05 dB, on all four measures. Row `m-588`.
+
+| measure | median oscillator-only | median full preset (saved take 1) | cases above the 1 / 1 / 1 / 2 dB target: oscillator-only | full preset |
+|---|---|---|---|---|
+| spectrum | 0.95 dB | 3.02 dB | 31 of 65 | 60 |
+| envelope | 0.61 dB | 1.93 dB | 20 | 46 |
+| level | 0.18 dB | 0.67 dB | 6 | 27 |
+| side/mid | 0.10 dB | 0.45 dB | 4 | 10 |
+
+- The oscillator import is within the history floor in 20 of 65 cases (31 %). The largest excess over the floor is 0 to 0.5 dB in 18 cases, 0.5 to 2 dB in 11, above 2 dB in 16.
+- The downstream path (filters, modulation, FX, voice state) adds error on top (the median spectrum error triples), but the oscillators alone are not clean: the error does not live only downstream.
+- By oscillator type (cases in group a / b; presets in the 656-preset census): wavetable 19 / 34 (558), multisample 6 / 14 (156), sample 2 / 11 (74), granular 0 / 7 (56), spectral 0 / 1 (43). Sample, multisample and granular oscillators are over-represented above the floor.
+- Component switched off one at a time on the same pair (cause of the 45 cases above the floor): unison 9, one oscillator (off:osc0/osc1/osc2) 12, sub 2, noise 1, one warp slot 1, no single component 20. The 10 worst cases: s12 (multisample), s33 (sample), s35 (multisample osc0), s26 (granular + multisample), s11 (one wavetable oscillator, envelope 7.5 dB, spectrum 0.14 dB), s01 (multisample), h3-bell (osc2, FM/ring-mod warp), s05 (osc1, bend warps), s03 (sample + wavetable), s17 (granular + multisample); every one without a single named component carries a sample, multisample or granular oscillator except s11.

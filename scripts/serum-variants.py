@@ -11,6 +11,7 @@ Usage: scripts/serum-variants.py CASE OUT_DIR [--cache DIR] [--tier high|low] [-
     nofilter0 | nofilter1           disable a voice filter
     nomod                           bypass every modulation slot
     keep:0,3  |  drop:1,2           keep only / bypass these mod slots
+    keepdest:TYPE.PARAM[,..]        bypass every mod slot except those whose destination is TYPE.PARAM (e.g. Oscillator.kParamVolume,Oscillator.kParamPan)
     set:MODULE.PARAM=JSON           plain parameter of a top-level module (MODULE/SUB.PARAM for a sub block, e.g. Oscillator0/WTOsc0.kParamTablePos)
     key:MODULE.KEY=JSON             key of the module itself, not of its plain parameters (a mod slot: key:ModSlot12.source=[9,0], key:ModSlot12.destModuleParamID=6)
     table:N=REL                     play the table Tables/REL on oscillator N (relativePathToWT and numFrames)
@@ -63,6 +64,12 @@ def apply_ops(data, ops):
             for k in range(64):
                 ms = data.get(f"ModSlot{k}")
                 if isinstance(ms, dict) and ((k not in nums) if kind == "keep" else (k in nums)):
+                    ensure_plain(ms)["kParamBypass"] = 1.0
+        elif kind == "keepdest":
+            wanted = {x for x in arg.split(",") if x}
+            for k in range(64):
+                ms = data.get(f"ModSlot{k}")
+                if isinstance(ms, dict) and f"{ms.get('destModuleTypeString')}.{ms.get('destModuleParamName')}" not in wanted:
                     ensure_plain(ms)["kParamBypass"] = 1.0
         elif kind == "set":
             path, _, val = arg.partition("=")
