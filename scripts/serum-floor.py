@@ -190,6 +190,35 @@ def cmd_repeat(args):
     return 1 if differing else 0
 
 
+def import_case(importer, serum_root, source, import_root):
+    """Import one source preset below IMPORT_ROOT (presets/ and content/); returns the path of the imported preset."""
+    (import_root / "presets").mkdir(parents=True, exist_ok=True)
+    subprocess.run([importer, "--in", str(source), "--out", str(import_root / "presets"), "--content-dir",
+                    str(import_root / "content"), "--report", "--serum-root", serum_root],
+                   check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    return import_root / "presets" / f"{Path(source).stem}.sbpreset"
+
+
+def render_take(native, tier, import_root, sbpreset, case, result, wav_path, overrides=None):
+    """Render the note script of one saved take (lead-in included) with the native renderer into WAV_PATH."""
+    frames = result["frames"] + result.get("preroll_frames", 0)
+    wav_path.parent.mkdir(parents=True, exist_ok=True)
+    tsv = wav_path.with_suffix(".tsv")
+    fields = [case, str(sbpreset), note_spec(result), str(frames / result["sample_rate"]), str(wav_path)]
+    if overrides:
+        fields.append(";".join(overrides))
+    tsv.write_text("\t".join(fields) + "\n")
+    command = [native, "--manifest", str(tsv), "--user-dir", str(import_root), "--tier", tier, "--sr", str(result["sample_rate"])]
+    if result["bpm"] != 120:
+        command += ["--bpm", str(result["bpm"])]
+    if result["transport_playing"]:
+        command.append("--playing")
+    try:
+        subprocess.run(command, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    finally:
+        tsv.unlink(missing_ok=True)
+
+
 def cmd_native(args):
     cohort, out = Path(args.cohort_dir), Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
@@ -198,12 +227,7 @@ def cmd_native(args):
     for case in case_list(cohort, args.tier, args.cases):
         takes = take_dirs(cohort, args.tier, case)
         import_root = out / "imports" / case
-        (import_root / "presets").mkdir(parents=True, exist_ok=True)
-        source = Path(args.preset_root) / presets[case]
-        subprocess.run([args.importer, "--in", str(source), "--out", str(import_root / "presets"), "--content-dir",
-                        str(import_root / "content"), "--report", "--serum-root", args.serum_root],
-                       check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        sbpreset = import_root / "presets" / f"{source.stem}.sbpreset"
+        sbpreset = import_case(args.importer, args.serum_root, Path(args.preset_root) / presets[case], import_root)
         row = {}
         for take, case_dir in takes:
             result = read_result(case_dir)
@@ -211,17 +235,7 @@ def cmd_native(args):
             renders = []
             for rep in (1, 2):
                 wav_path = out / args.tier / f"take-{take}" / f"{case}.r{rep}.wav"
-                wav_path.parent.mkdir(parents=True, exist_ok=True)
-                tsv = wav_path.with_suffix(".tsv")
-                tsv.write_text("\t".join([case, str(sbpreset), note_spec(result), str(frames / result["sample_rate"]), str(wav_path)]) + "\n")
-                command = [args.native, "--manifest", str(tsv), "--user-dir", str(import_root), "--tier", args.tier,
-                           "--sr", str(result["sample_rate"])]
-                if result["bpm"] != 120:
-                    command += ["--bpm", str(result["bpm"])]
-                if result["transport_playing"]:
-                    command.append("--playing")
-                subprocess.run(command, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-                tsv.unlink()
+                render_take(args.native, args.tier, import_root, sbpreset, case, result, wav_path)
                 renders.append(wav_path)
             same = sha256(renders[0]) == sha256(renders[1])
             entry = {"identical": same, "sha256": sha256(renders[0])}
