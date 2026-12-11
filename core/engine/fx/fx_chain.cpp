@@ -318,6 +318,7 @@ void FxChain::configureSlot (int s, const float* base, const float* delta, const
     {
         for (auto& side : sl.dryHistory) std::fill_n (side, ClassicSoftSaturation4x::kLatency, 0.0f);
         sl.dryPos = 0;
+        sl.dryStarted = false;
     }
     sl.delayedDry = delayed;
     // a slot without a type that is not running, not fading, has nothing waiting to be taken over and has no makeup state: everything below would find nothing to do (no module to

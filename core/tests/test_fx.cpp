@@ -1388,6 +1388,21 @@ TEST (imported_downsample_delays_the_dry_signal_with_the_slot_on_and_off)
     checkImportedDryTransport (true, true);
 }
 
+TEST (imported_distortion_cold_bypass_passes_quiet_input_until_either_channel_wakes)
+{
+    synth::FxPool::Slot slot;
+    constexpr int delay = synth::ClassicSoftSaturation4x::kLatency;
+    float l[3 + delay + 2] = { 1e-8f, -2e-8f, 3e-8f, 1e-8f, 2e-8f };
+    float r[3 + delay + 2] = { -3e-8f, 2e-8f, 1e-8f, -3e-7f, 1e-8f };
+    slot.clockDry (l, r, l, r, 2);
+    slot.clockDry (l + 2, r + 2, l + 2, r + 2, 1 + delay + 2);
+    CHECK (l[0] == 1e-8f && l[1] == -2e-8f && l[2] == 3e-8f);
+    CHECK (r[0] == -3e-8f && r[1] == 2e-8f && r[2] == 1e-8f);
+    for (int i = 3; i < 3 + delay; ++i) CHECK (l[i] == 0.0f && r[i] == 0.0f);
+    CHECK (l[3 + delay] == 1e-8f && r[3 + delay] == -3e-7f);
+    CHECK (l[4 + delay] == 2e-8f && r[4 + delay] == 1e-8f);
+}
+
 TEST (fx_pool_order_rack_bypass_and_crossfade)
 {
     auto e = make();

@@ -63,12 +63,32 @@ public:
         FxModule* from = nullptr;     // crossfade: the outgoing module (nullptr = dry), only meaningful while fading
         // Disabled imported Soft Saturation and Downsample slots still delay their dry signal. Keep its input history across on/off transitions.
         bool delayedDry = false;
+        bool dryStarted = false;
         int dryPos = 0;
         float dryHistory[2][ClassicSoftSaturation4x::kLatency] {};
         void clockDry (const float* l, const float* r, float* outL, float* outR, int n) noexcept
         {
+            int first = 0;
+            if (!dryStarted)
+            {
+                if (!l) return; // idle clock, with an empty delay
+                // A fresh bypass passes the quiet leading signal without storing it. The threshold
+                // is estimated at the pre-master rack level from independent stereo attacks.
+                constexpr float startLevel = 1.85e-7f;
+                while (first < n && std::max (std::abs (l[first]), std::abs (r[first])) < startLevel)
+                {
+                    if (outL)
+                    {
+                        outL[first] = l[first];
+                        outR[first] = r[first];
+                    }
+                    ++first;
+                }
+                if (first == n) return;
+                dryStarted = true;
+            }
             // While the effect is on, only the last delay-length of input is needed for a later bypass.
-            const int first = outL ? 0 : std::max (0, n - ClassicSoftSaturation4x::kLatency);
+            if (!outL) first = std::max (first, n - ClassicSoftSaturation4x::kLatency);
             for (int i = first; i < n; ++i)
             {
                 const float x = l ? l[i] : 0.0f, y = r ? r[i] : 0.0f;
