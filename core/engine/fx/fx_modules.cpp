@@ -346,8 +346,9 @@ public:
         p.cutoff = (kt != 0.0f && f.lastNote != 60.0f) ? cutRaw * std::exp2 (kt * (f.lastNote - 60.0f) * (1.0f / 12.0f)) : cutRaw;
         p.resonance = clamp01 (pct (b, d, res));
         p.blend = clamp01 (pct (b, d, blend)) * 2.0f;
-        p.os2 = f.distOs2;
         p.classicMix = classicMix >= 0 && b[classicMix] >= 0.5f;
+        // The imported Downsample runs on the host clock without an oversampler transport delay.
+        p.os2 = f.distOs2 && !(p.classicMix && p.type == 5);
         p.classicWetDb = classicWetTrim >= 0 ? b[classicWetTrim] : 0.0f;
         p.curve = choice (b, curve);
         if (p.curve >= kDistortionTableCurveBase)

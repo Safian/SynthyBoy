@@ -4,6 +4,7 @@
 // ring, the held input) is compared with memcmp (bit identical); the box filter gain, and with it the output, within 2e-6 relative (measured worst case printed; the sum is not bit identical).
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstdint>
@@ -16,6 +17,7 @@
 #include "dsp/fastmath.h"
 #include "fx/fx_compressor.h"
 #include "test_runner.h"
+
 
 TEST (fast_exp2_preserves_nan_and_saturates_infinities)
 {
@@ -49,6 +51,29 @@ struct CompressorOptTest
 } // namespace synthyboy
 
 using namespace synthyboy::synth;
+
+TEST (classic_single_band_limiter_impulse_delay_tracks_the_attack)
+{
+    struct Measurement { double rate; float attackMs; int delay; };
+    for (const Measurement m : { Measurement { 44100, 9.44043f, 45 }, { 48000, 9.44043f, 49 },
+                                  { 96000, 9.44043f, 99 }, { 88200, 15, 93 }, { 48000, 200, 95 },
+                                  { 48000, 1000, 287 }, { 192000, 850, 1006 }, { 192000, 900, 30 } })
+    {
+        Compressor c;
+        c.prepare (m.rate);
+        Compressor::Params p;
+        p.mode = 1;
+        p.bands = 3;
+        p.classicLimit = true;
+        p.attack = std::log10 (m.attackMs / 0.1f) * 0.25f;
+        c.set (p);
+        CHECK_EQ (c.latencySamples(), m.delay);
+        std::vector<float> l (m.delay + 2), r (m.delay + 2);
+        l[0] = r[0] = 0.01f;
+        c.process (l.data(), r.data(), static_cast<int> (l.size()));
+        CHECK_EQ (static_cast<int> (std::find_if (l.begin(), l.end(), [] (float x) { return x != 0; }) - l.begin()), m.delay);
+    }
+}
 
 TEST (imported_compressor_low_band_bypasses_the_upper_crossover)
 {

@@ -25,6 +25,7 @@ struct PlacedFx
     int slot = -1;       // pool slot, -1 = a module of instance 0
     const char* prefix = ""; // instance 0: the key prefix ("convolve")
     std::string serumName;
+    bool multibandCompressor = false;
     std::string eq[2];   // FXEQ: the group ("low", "mid", "high") each Serum band was written to
 };
 
@@ -164,7 +165,7 @@ public:
     static std::vector<ContentPoint> reduce (std::vector<ContentPoint> p, size_t maxPoints);
 
     // the modulation destinations
-    struct Dest { std::string key; Fid fid = Fid::exact; std::string note; bool ok = false; bool dbLaw = false; std::string srcKey; Reason why = Reason::modDestinationUnsupported; std::string whyText; };
+    struct Dest { std::string key; Fid fid = Fid::exact; std::string note; bool ok = false; bool dbLaw = false; double amountScale = 1.0; std::string srcKey; Reason why = Reason::modDestinationUnsupported; std::string whyText; };
     Dest destOf (const std::string& type, int id, const std::string& param);
 
     // LFO point modulation

@@ -43,12 +43,13 @@ public:
             f.set (1.0f, -1.0f, 0.0f, 1.0f + dc, dc - 1.0f, 0.0f);
         designValid = false;
         preValid = false;
-        lookAhead = lookAheadFor (sr);
-        const int cap = lookAhead + 8;
-        for (auto& b : lim)
-            b.prepare (cap);
-        for (int c = 0; c < 2; ++c)
-            dry[c].prepare (cap);
+        lookAhead = limiterWindow (p);
+        const int cap = lookAheadFor (sr) + 8;
+        const int singleBandCap = std::max (cap, std::min (kClassicDelayPeriod - 1, classicDelayFrames (1000.0)) + 8);
+        for (int b = 0; b < 3; ++b)
+            lim[b].prepare (b == 1 ? singleBandCap : cap);
+        for (auto& channel : dry)
+            channel.prepare (singleBandCap);
         reset();
     }
     void reset() noexcept
@@ -82,6 +83,8 @@ public:
             for (auto& x : compFresh) x = true;
             for (auto& x : compGr) x = 0.0f;
         }
+        if (p.mode != np.mode || p.bands != np.bands || p.classicLimit != np.classicLimit || p.attack != np.attack)
+            lookAhead = limiterWindow (np);
         p = np;
         mixRamp.set (p.mix);
         // one split (two bands) for the Low / High band modes, two splits for Multiband; the single band mode uses no crossover
@@ -294,6 +297,18 @@ public:
     }
 
 private:
+    // Isolated single-band limiter transport wraps at this many host frames (m-652).
+    static constexpr int kClassicDelayPeriod = 1024;
+    int classicDelayFrames (double attackMs) const noexcept
+    {
+        return static_cast<int> (sampleRate * (0.00099 + 0.000005 * attackMs));
+    }
+    int limiterWindow (const Params& params) const noexcept
+    {
+        if (params.classicLimit && params.mode == 1 && params.bands == 3)
+            return classicDelayFrames (0.1 * std::pow (10.0, 4.0 * std::clamp (params.attack, 0.0f, 1.0f))) % kClassicDelayPeriod;
+        return lookAheadFor (sampleRate);
+    }
     friend struct CompressorOptTest;
     /** The look-ahead brickwall limiter of one band: min filter of the required gain over the look-ahead, release, a box filter of the look-ahead length.
         The min filter is a monotone deque of the entries below 1 (an empty deque is the minimum 1.0f), the box filter a running sum in double that is made exactly again at least every

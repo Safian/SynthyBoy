@@ -946,6 +946,7 @@ void Importer::fxEntry (int rack, int index, int node, const std::string& path)
     // are measured with the other bands disabled. The band ratio scales the global strength linearly.
     if (type == kFxTypeCompressor && fileOrZero ("kParamMultiband") >= 0.5)
     {
+        placed[rack].back().multibandCompressor = true;
         // The power averaging time stays near 5 ms across the tested source attack settings.
         put ("compressor.attack", 25.0 * std::log10 (5.0 / 0.1), nullptr);
         if (find ("kParamRelease") < 0)
@@ -1234,25 +1235,39 @@ Importer::Dest Importer::destOf (const std::string& type, int id, const std::str
             {
                 size_t count = 0;
                 const Rule* rows = fxRulesOf (pf.type, count);
-                std::string eqKey;
+                std::string bandKey;
                 if (pf.type == kFxTypeEq && param.size() > 6 && param.rfind ("kParam", 0) == 0 && (param.back() == '1' || param.back() == '2'))
                 {
                     const std::string& group = pf.eq[param.back() - '1'];
                     const std::string base = param.substr (6, param.size() - 7);
                     if (! group.empty() && (base == "Freq" || base == "Gain" || base == "Reso"))
-                        eqKey = "eq." + group + (base == "Freq" ? ".cutoff" : base == "Gain" ? ".gain" : ".resonance");
+                        bandKey = "eq." + group + (base == "Freq" ? ".cutoff" : base == "Gain" ? ".gain" : ".resonance");
                 }
-                if (! eqKey.empty())
+                if (pf.multibandCompressor && param.size() == 11 && param.compare (0, 10, "kParamGain") == 0
+                    && param.back() >= '0' && param.back() <= '2')
+                {
+                    static constexpr const char* bandGains[] = { "compressor.low.gain", "compressor.mid.gain", "compressor.high.gain" };
+                    bandKey = bandGains[param.back() - '0'];
+                }
+                if (! bandKey.empty())
                 {
                     const FxTypeDescriptor& desc = fxTypeDescriptor (pf.type);
-                    const int src = indexOf (eqKey);
+                    const int src = indexOf (bandKey);
                     for (int q = 0; q < desc.count; ++q)
                         if (desc.source[q] == src)
                         {
-                            out.key = pf.slot < 0 ? eqKey : paramTable()[fxInstanceKeys (pf.slot).p[q]].key;
+                            out.key = pf.slot < 0 ? bandKey : paramTable()[fxInstanceKeys (pf.slot).p[q]].key;
                             out.ok = true;
                             out.fid = Fid::close;
-                            out.note = "eq_band_modulated_on_its_group";
+                            if (pf.multibandCompressor)
+                            {
+                                // The original band gain moves 48 dB at full modulation depth (m-651).
+                                const auto& gain = paramTable()[src];
+                                out.amountScale = 48.0 / (gain.max - gain.min);
+                                out.note = "multiband_gain_modulated_in_decibels";
+                            }
+                            else
+                                out.note = "eq_band_modulated_on_its_group";
                             return out;
                         }
                 }
@@ -1519,7 +1534,7 @@ void Importer::modSlots()
                     consume (amountNode);
                 }
                 else
-                    number ("kParamAmount", "amount", 1.0, -100, 100, "");
+                    number ("kParamAmount", "amount", dest.amountScale, -100, 100, "");
             }
             number ("kParamBipolar", "bipolar", 1.0, 0, 1, "");
             number ("kParamBypass", "bypass", 1.0, 0, 1, "");

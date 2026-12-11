@@ -1,6 +1,7 @@
 // SynthyBoy - tests of imported FX stage mappings and FX modulation parameters.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 #include <vector>
@@ -53,6 +54,34 @@ bool hasReportItem (const SerumImportResult& r, ItemKind kind, const std::string
     return false;
 }
 } // namespace
+
+TEST (serum_multiband_gain_modulation_targets_the_placed_band_with_measured_depth)
+{
+    Preset patch;
+    patch.set ("FXRack1", map ({ { "FX", arr ({ fxModule ("FXDelay", 4, {}),
+                                               fxModule ("FXComp", 5, { { "kParamMultiband", num (1) } }) }) } }));
+    const char* bands[] = { "compressor.low.gain", "compressor.mid.gain", "compressor.high.gain" };
+    for (int i = 0; i < 3; ++i)
+        patch.set ("ModSlot" + std::to_string (i), map ({
+            { "source", nums ({ 25.0 + i, 0 }) }, { "destModuleTypeString", text ("FXComp") },
+            { "destModuleID", num (101) }, { "destModuleParamName", text ("kParamGain" + std::to_string (i)) },
+            { "plainParams", map ({ { "kParamAmount", num (i == 1 ? -75 : 75) } }) }
+        }));
+    const auto r = run (patch.file ());
+    CHECK_EQ (r.status, ImportStatus::ok);
+    const auto& desc = fxTypeDescriptor (kFxTypeCompressor);
+    for (int i = 0; i < 3; ++i)
+    {
+        const auto mod = modSlotParams (i);
+        const int actual = modDestinationParamIndex (static_cast<size_t> (r.values.plain[mod.destination]));
+        const int source = findParamIndex (hashKey (bands[i]));
+        const auto q = std::find (desc.source, desc.source + desc.count, source);
+        CHECK (q != desc.source + desc.count);
+        if (q != desc.source + desc.count)
+            CHECK_EQ (actual, fxInstanceKeys (1).p[q - desc.source]);
+        CHECK_NEAR (r.values.plain[mod.amount], i == 1 ? -50.0 : 50.0, 0.0001);
+    }
+}
 
 TEST (serum_fx_vintage_reverb_maps_scale_size_mode_freqc_and_predelay)
 {
