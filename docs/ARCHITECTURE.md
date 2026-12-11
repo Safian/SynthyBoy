@@ -1,23 +1,12 @@
 # SynthyBoy – architecture
 
-SynthyBoy is a wavetable synthesizer with its own engine (`core/engine`), released under **AGPL-3.0-or-later**. It ships as a VST2 plugin for standalone Akai MPC hardware (`shell-mpc/`); the shell and the display layer are described in [MPC.md](MPC.md).
-Items marked **(unverified)** are assumptions that must be checked before they are relied on; items marked **** are decisions that belong to the project owner.
-
 ## 1. Requirements that shape everything
 
-| # | Requirement | Consequence |
-|---|-------------|-------------|
-| R1 | One code base for the MPC VST2 plugin (armv7 and aarch64) and the offline tools and tests | `shell-mpc/` is a thin adapter over the core |
-| R2 | Runs on **Akai MPC Key 61** (Linux ARMv7 hard-float, 2 isolated cores) and **MPC XL** (AArch64); builds and tests on macOS and Linux x86_64 | DSP core is a platform- and UI-independent static C++17 library; NEON + SSE2 only, no x86-only code |
-| R3 | No global state, no allocation or locks on the audio thread | Engine is an object; allocation audited in tests (§3.7) |
-| R4 | Parameter description and preset format are independent of any UI | One parameter table (`ParamInfo`) in the core is the single source for plugin params, preset I/O and docs (§4) |
-| R5 | Large content (wavetables, presets) is a separate **ContentPack**: downloadable at install, deletable, restorable; the plugin never crashes with content missing | §5 |
-| R7 | Never a half-solution | Every step ends in a tested, validated, shippable state; no "for now" branches |
+A C++17 engine serves the standalone MPC VST2 plugin and offline tools through the same interface. The core is independent of the host and UI. Real-time calls observe the [audio-thread rules](#37-real-time-rules-and-tests). A single [parameter table](#41-paraminfo) defines the UI-independent state. Optional [installed content](#5-content-packs) cannot be required for the engine to start.
 
-## 2. Own factory content, free licence
+## 2. Factory content
 
-- Factory presets and wavetables are **authored by us from scratch** and released under **CC0-1.0** (alternatively CC-BY-4.0 where a third-party work is a base; each pack states its licence in the manifest, §6).
-- Each preset file has `license` and `author` fields; CI rejects a factory preset without them.
+See the [factory catalogue and license](usermanual/factory-content.md). The pack manifest and each preset record their license and author.
 
 ## 3. Sound engine (wavetable-synth class)
 
@@ -99,8 +88,6 @@ One engine sits behind `IEngine` (`createEngine ()`). The parameter table holds 
 - **Caps of a tier** (`Quality`): voices, unison, oversampling, interpolation, `fxMask` (bits 0 .. 15, one per effect module; see `docs/QUALITY.md` for tier caps and the tier-low FX budget), and `realtime` (default false = offline, deterministic: the audio block that posts a Convolve rebuild waits for the builder thread and takes the result over in that very block; true = live, the audio thread never waits). The shells set it from the host (live playback true, an offline bounce false). Tier numbers: section 3.6, `docs/QUALITY.md`.
 - **Content store** (`content_store.h`): `IContentStore::readFile (ContentFileRef, bytes)` checks the SHA-256 of a reference; `MemoryContentStore` (tests, static builds) and `DirectoryContentStore` (`<root>/<pack>/<file>`). `IEngine::setContent (StateContent)` / `setContentStore ()` run on the message thread: the files are decoded there into a snapshot that the audio thread takes over through an atomic pointer without a lock; retired snapshots are freed by the message thread only (tested under the counting `operator new` and ThreadSanitizer).
 - **Macro names** (`content.macro_names`): an array of eight strings in the `content` section, the last member of it, written only when a macro has a name, cleaned and cut to 16 characters on load and on save; additive, the state version stays 4 and an older reader skips it.
-- **State version 3** (section 4.2): the `content` section is additive and bounded (caps in `content_state.h`, `validateContent`); a section outside the caps is dropped as a whole (`LoadResult::content = rejected`) while the parameters still apply; `loadState ()` stays allocation-free and skips the section, `loadStateWithContent ()` allocates for it.
-- **State version 4** (REFCOMPARE round 3): the ranges of the EQ gains and of the compressor thresholds and gains grew and `compressor.limit` has three values; the pool of effect instances (`fxiNN.pKK`) stores normalised values, so a version 3 document is rescaled on load (`migrateV3ToV4`, `fxPoolMigrateFromV3`) and sounds as before; rack presets of version 1 likewise.
 
 ## 4. Parameters, state, presets (UI-independent)
 
@@ -133,6 +120,7 @@ and the plugin GUI show the same string.
 ### 4.2 State and preset format
 
 - **Versioned.** `{"format":"synthyboy-state","version":N, ...}` (current state version 6: **sparse**, only the parameters of `docs/params.json` that differ from their table default are written, by key, deterministic text, limit 2 MiB including main and auxiliary slot curves; the defaults in the table are frozen at the release, and the loader sets every parameter without a key to its default; plus the additive bounded `content` section for what is not a parameter: references to wavetables / samples / impulses, custom LFO shapes, curves, macro names, a tuning file); only the current version is read (an older document is `invalid`); unknown *future* versions load what they can and warn (never crash).
+- An out-of-bounds `content` section is dropped as a whole (`LoadResult::content = rejected`), and parameters still apply. `loadState()` skips this section without allocating. `loadStateWithContent()` allocates for it.
 - Parameters stored by **key** (string), not index; a renamed parameter has a migration alias.
 - Mod matrix stored as a list of `{source, destination key, amount, bipolar, stereo, power, bypass}`.
 - Wavetables referenced by **content id + SHA-256** (from a ContentPack) or **embedded** (custom, user-made; compressed). A reference to a missing wavetable falls back to the built-in sine/saw table and sets a `missing_content` flag the host can show ("Restore"); sound is produced either way.
@@ -151,7 +139,7 @@ A **ContentPack** is a directory/zip with `contentpack.json` + data files, descr
 
 A wavetable pack (`kind` `wavetables`) is listed by the plugin's wavetable browser: the optional `category` and `title` of a `files` entry name the category the table is listed under and the name it is shown with (default: the first folder of `path`, else the pack's `name`; the file name without its extension; at most 63 bytes each). A manifest without them reads as before. The player's own tables need no pack: `.wav` files in `SynthyBoy/Wavetables/<Category>/` on the SD card, a USB drive or the plugin's `Content` folder are listed too.
 
-Rules: the plugin never downloads anything; it **looks up** installed packs (location: the plugin folder `Content/`) and **tolerates absence** (built-in minimal wavetables, built-in "Init" preset, `missing_content` flag). Delete / restore is a file operation owned by the host. Packs are versioned independently from the plugin; the loader checks `requires_plugin` and `schemaVersion` and ignores incompatible packs with a log message rather than failing. A pack is verified by SHA-256 before use (the host verifies the signature; the plugin only checks hashes of what it loads). The release packages the finished content from `content/` (GitHub assets are limited to 2 GiB each; packs are separate from binaries).
+Rules: the plugin never downloads anything; it **looks up** installed packs (location: the plugin folder `Content/`) and **tolerates absence** (built-in minimal wavetables, built-in "Init" preset, `missing_content` flag). Delete / restore is a file operation owned by the host. Packs are versioned independently from the plugin; the loader rejects unsupported `schemaVersion` values and stores `requires_plugin` as metadata. The plugin checks the hashes of loaded files. See [package layout](MPC.md#package-layout) for shipped content.
 
 ### 5.1 Content store and user content
 
