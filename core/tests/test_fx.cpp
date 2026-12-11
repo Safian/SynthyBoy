@@ -3706,6 +3706,31 @@ TEST (fx_imported_vintage_first_signed_reflections_follow_the_source_scale)
     }
 }
 
+// A faint leading sample must not change the tank clock phase of the first audible pulse.
+TEST (fx_imported_vintage_waits_for_audible_input_before_starting_its_clock)
+{
+    synth::Reverb rv;
+    rv.prepare (48000);
+    synth::Reverb::Params p;
+    p.type = 3;
+    p.mix = p.classicWetGain = 1.0f;
+    p.width = 0.08f;
+    p.feedback = 0.3f;
+    auto render = [&] (float pilot)
+    {
+        rv.reset();
+        rv.set (p);
+        std::vector<float> l (48000), r (l.size());
+        l[1] = r[1] = pilot;
+        l[32] = r[32] = 0.5f;
+        rv.process (l.data(), r.data(), static_cast<int> (l.size()));
+        return l;
+    };
+    const auto clean = render (0.0f), faint = render (1e-10f);
+    CHECK (std::any_of (clean.begin() + 512, clean.end(), [] (float v) { return std::abs (v) > 0.001f; }));
+    CHECK (std::equal (clean.begin() + 512, clean.end(), faint.begin() + 512));
+}
+
 TEST (fx_imported_delay_tap_delay_topology)
 {
     auto rmsWindow = [] (const std::vector<float>& buf, int start, int count) {

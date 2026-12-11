@@ -122,7 +122,7 @@ public:
     {
         sampleRate = sr;
         vintageRate.prepare (sr);
-        vintageWakeFrames = static_cast<int> (148 + 146 * std::max (sr, 44100.0) / kVintageClock);
+        vintageWakeFrames = static_cast<int> (147 + 146 * std::max (sr, 44100.0) / kVintageClock);
         scale = 1;
         while (static_cast<double> (scale) < sr / 44100.0)
             scale <<= 1;
@@ -159,6 +159,7 @@ public:
         vintageSin = 0.0;
         vintageWake = vintageWakeFrames;
         vintagePrevL = vintagePrevR = 0.0f;
+        vintageTapState = {};
         hallLfoC = 1.0;
         hallLfoS = 0.0;
         hallGlide = hallGlideOff ? 0.0f : 1.0f;
@@ -335,7 +336,7 @@ public:
             {
                 const float inL = l[i], inR = r[i];
                 float wl = 0.0f, wr = 0.0f;
-                if (vintageWake != vintageWakeFrames || inL != 0.0f || inR != 0.0f)
+                if (vintageRunning (inL, inR))
                 {
                     if (vintageWake == vintageWakeFrames)
                     {
@@ -433,6 +434,13 @@ private:
     #define SB_REVERB_NOINLINE
 #endif
 
+    // A sub-threshold attack must not start the free-running sample-rate converter.
+    // Once started, the clock keeps its phase through silence and the reverb tail.
+    bool vintageRunning (float l, float r) const noexcept
+    {
+        return vintageWake != vintageWakeFrames || std::max (std::abs (l), std::abs (r)) > 1.0e-8f;
+    }
+
     struct StereoPair { float l, r; };
 
     SB_REVERB_ALWAYS_INLINE StereoPair bandpassInput (float inL, float inR, float cHi, float cLo) noexcept
@@ -462,7 +470,7 @@ private:
             orr = vintagePrevR;
             vintagePrevL = inL;
             vintagePrevR = inR;
-            if (vintageWake != vintageWakeFrames || inL != 0.0f || inR != 0.0f) --vintageWake;
+            if (vintageRunning (inL, inR)) --vintageWake;
         }
         const float dryG = rampMix ? mixDryRamp.at (t0, i, invP) : mg.dry;
         const float wetG = rampMix ? mixWetRamp.at (t0, i, invP) : mg.wet;
@@ -633,6 +641,7 @@ private:
         vintageSin = 0.0;
         vintageWake = vintageWakeFrames;
         vintagePrevL = vintagePrevR = 0.0f;
+        vintageTapState = {};
         hallLfoC = 1.0;
         hallLfoS = 0.0;
         hallGlide = hallGlideOff ? 0.0f : 1.0f;
@@ -1028,24 +1037,32 @@ private:
         }
     };
 
-    // The imported Hall reads its three allpass delays per channel through a first order all-pass interpolator (source impulse responses: the tap of a fractional delay rings with alternating sign,
+    // The imported Hall and Vintage read their fractional delays through a first-order all-pass interpolator (source impulse responses: the tap of a fractional delay rings with alternating sign,
     // its DC delay is the delay itself): eta = (1 - f) / (1 + f) for the fraction f of the delay.
-    struct HallApTap { int i = 0; float eta = 0.0f; };
-    static HallApTap hallApTap (float d) noexcept
+    struct FractionalApTap
+    {
+        int i = 0;
+        float eta = 0.0f;
+
+        float read (float x0, float x1, float& previous) const noexcept
+        {
+            previous = flushDenormal (eta * (x0 - previous) + x1);
+            return previous;
+        }
+    };
+    static FractionalApTap fractionalApTap (float d) noexcept
     {
         const float dd = std::max (d, 1.0f);
-        HallApTap k;
+        FractionalApTap k;
         k.i = static_cast<int> (dd);
         const float f = dd - static_cast<float> (k.i);
         k.eta = (1.0f - f) / (1.0f + f);
         return k;
     }
-    static inline float readHallApPtr (const float* pLine, int pos, int mask, const HallApTap& k, float& y1) noexcept
+    static inline float readHallApPtr (const float* pLine, int pos, int mask, const FractionalApTap& k, float& y1) noexcept
     {
         const float x0 = pLine[(pos - k.i) & mask], x1 = pLine[(pos - k.i - 1) & mask];
-        const float y = flushDenormal (k.eta * (x0 - y1) + x1);
-        y1 = y;
-        return y;
+        return k.read (x0, x1, y1);
     }
 
     // ---------------------------------------------------------------- types 1 .. 5
@@ -1059,7 +1076,7 @@ private:
         float hallApDelay[2][3] = {};
         float hallFbDelay[2] = {};
         float hallApExtra[2][3] = {}, hallFbExtra[2] = {}, hallGlideDecay = 0.0f;   // the delay glide of the imported Hall: delay = target + extra * glide state
-        HallApTap hallApTap[2][3] = {};
+        FractionalApTap hallApTap[2][3] = {};
         DelayLine::CubicTap hallFbTap[2] = {};
         float hallFbGain = 0.0f, hallLpCoef = 0.5f, hallModDepth = 0.0f;
         float hallModCos[2][3] = {}, hallModSin[2][3] = {}; // per allpass: cos / sin of the start phase of its delay sweep (right: left + pi)
@@ -1124,7 +1141,8 @@ private:
             c.plModTap[b] = delayed (kPlateMod[b]);
             c.plD1Tap[b] = DelayLine::cubicTap (activeLength (2 * kPlateD1[b], p.size));
             c.plAp2Tap[b] = delayed (wrapped (2 * kPlateAp[b], p.size));
-            c.plD2Tap[b] = b == 0 ? DelayLine::cubicTap (activeLength (2 * kPlateD2[b], p.size))
+            // The write has already advanced the line when the cross-feedback return is read.
+            c.plD2Tap[b] = b == 0 ? delayed (activeLength (2 * kPlateD2[b], p.size))
                                   : delayed (wrapped (2 * kPlateD2[b], p.size));
         }
         static constexpr int out[2][7] = { { 266, 2974, 1913, 1996, 1990, 187, 1066 }, { 353, 3627, 1228, 2673, 2111, 335, 121 } };
@@ -1178,8 +1196,8 @@ private:
             {
                 c.hallApDelay[0][k] = kHallApL[k] * sr * sizeMul - kHallApLead;
                 c.hallApDelay[1][k] = kHallApR[k] * sr * sizeMul - kHallApLead;
-                c.hallApTap[0][k] = hallApTap (std::max (c.hallApDelay[0][k], 2.0f));
-                c.hallApTap[1][k] = hallApTap (std::max (c.hallApDelay[1][k], 2.0f));
+                c.hallApTap[0][k] = fractionalApTap (std::max (c.hallApDelay[0][k], 2.0f));
+                c.hallApTap[1][k] = fractionalApTap (std::max (c.hallApDelay[1][k], 2.0f));
             }
             c.hallFbDelay[0] = kHallFb[0] * sr * sizeMul;
             c.hallFbDelay[1] = kHallFb[1] * sr * sizeMul;
@@ -1506,8 +1524,8 @@ private:
             const float modL = cfg.hallModDepth * (cfg.hallModCos[0][k] * sLfo + cfg.hallModSin[0][k] * cLfo);
             const float modR = cfg.hallModDepth * (cfg.hallModCos[1][k] * sLfo + cfg.hallModSin[1][k] * cLfo);
             const bool moving = mod || gliding;
-            const HallApTap tapL = moving ? hallApTap (std::max (cfg.hallApDelay[0][k] + cfg.hallApExtra[0][k] * hallGlide + modL, 2.0f)) : cfg.hallApTap[0][k];
-            const HallApTap tapR = moving ? hallApTap (std::max (cfg.hallApDelay[1][k] + cfg.hallApExtra[1][k] * hallGlide + modR, 2.0f)) : cfg.hallApTap[1][k];
+            const FractionalApTap tapL = moving ? fractionalApTap (std::max (cfg.hallApDelay[0][k] + cfg.hallApExtra[0][k] * hallGlide + modL, 2.0f)) : cfg.hallApTap[0][k];
+            const FractionalApTap tapR = moving ? fractionalApTap (std::max (cfg.hallApDelay[1][k] + cfg.hallApExtra[1][k] * hallGlide + modR, 2.0f)) : cfg.hallApTap[1][k];
             const float dL = readHallApPtr (netPtr[k], netPos, netMask, tapL, hallApY[0][k]);
             const float vL = flushDenormal (uL + kApG * dL);
             netPtr[k][nextPos] = vL;
@@ -1697,13 +1715,27 @@ private:
         {
             const float in = x + plFeed[1 - b];
             float v;
-            if (cfg.depth == 0.0f)
+            if constexpr (ImportedVintage)
+            {
+                auto& line = plModAp[b].line;
+                const float modulation = b == 0 ? modS : cfg.depth * c0;
+                float z;
+                if (cfg.depth == 0.0f)
+                    z = vintageTapState[b] = line.readInt (cfg.plModTap[b].i);
+                else
+                {
+                    const auto tap = fractionalApTap (cfg.plModBase[b] + modulation - 1.0f);
+                    const float x0 = line.readInt (tap.i);
+                    z = tap.read (x0, line.readInt (tap.i + 1), vintageTapState[b]);
+                }
+                const float w = in - cfg.plApMod * z;
+                line.push (flushDenormal (w));
+                v = z + cfg.plApMod * w;
+            }
+            else if (cfg.depth == 0.0f)
                 v = plModAp[b].processTap (in, cfg.plModTap[b], cfg.plApMod);
             else
-            {
-                const float modulation = b == 0 ? modS : (ImportedVintage ? cfg.depth * c0 : -modS);
-                v = plModAp[b].process (in, cfg.plModBase[b] + modulation, cfg.plApMod);
-            }
+                v = plModAp[b].process (in, cfg.plModBase[b] + (b == 0 ? modS : -modS), cfg.plApMod);
             plDel1[b].push (flushDenormal (v));
             if constexpr (ImportedVintage)
             {
@@ -1848,6 +1880,7 @@ private:
     bool vintageActive = false;
     double vintageSin = 0.0, vintageCos = 1.0;
     int vintageWakeFrames = 0, vintageWake = 0;
+    std::array<float, 2> vintageTapState {};
     float vintagePrevL = 0.0f, vintagePrevR = 0.0f, vintageLp[2] = {};
     double sampleRate = 48000.0;
     int scale = 2;
