@@ -1,8 +1,6 @@
-![SynthyBoy for Akai MPC](docs/assets/synthyboy-banner.svg)
+![SynthyBoy PLAY screen on Akai MPC](docs/screens/play.jpg)
 
 SynthyBoy is an open-source multiwave synthesizer for standalone Akai MPC. It demonstrates GPU-accelerated animation in an MPC plugin, with live waveforms, curves and meters alongside the MPC's native controls. See the [display architecture](docs/dsp-knowledge/mpc-display.md).
-
-![SynthyBoy Play page on the MPC](docs/screens/play.jpg)
 
 - [Installation](docs/usermanual/INSTALL.md) and [release status](docs/VERSIONS.md)
 - [User manual](docs/usermanual/README.md) and [factory sounds](docs/usermanual/factory-sounds.md)
