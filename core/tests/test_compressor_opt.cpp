@@ -91,12 +91,19 @@ TEST (imported_compressor_low_band_bypasses_the_upper_crossover)
     p.band[0].gainDb = 6.0f;
     raised.set (p);
 
+    // Compare the crossover after its shared wet output gain has settled.
+    for (auto* compressor : { &base, &raised })
+    {
+        std::vector<float> left (16000), right (left.size());
+        right.front() = 0.001f;
+        compressor->process (left.data(), right.data(), static_cast<int> (left.size()));
+    }
     Biquad dc, low1, low2;
     const float t = std::tan (kPif * 12.0f / static_cast<float> (sr));
     dc.set (1.0f, -1.0f, 0.0f, 1.0f + t, t - 1.0f, 0.0f);
-    low1.design (Biquad::lowpass, p.crossLow, 0.7071f, 0.0f, sr, 0.499f);
+    low1.design (Biquad::lowpass, p.crossLow, 0.70710678f, 0.0f, sr, 0.499f);
     low2.copyCoefficients (low1);
-    const float gainDelta = std::pow (10.0f, 6.0f / 20.0f) - 1.0f;
+    const float gainDelta = 1.0005605f * (std::pow (10.0f, 6.0f / 20.0f) - 1.0f);
     for (int i = 0; i < 2048; ++i)
     {
         const float input = std::sin (2.0f * kPif * 95.0f * static_cast<float> (i) / static_cast<float> (sr));

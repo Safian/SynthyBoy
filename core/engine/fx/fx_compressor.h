@@ -37,6 +37,9 @@ public:
     void prepare (double sr)
     {
         sampleRate = sr;
+        // Two components of the cold wet gain, fitted on saved three-band captures (m-666).
+        wetFastDecay = static_cast<float> (std::exp (-48000.0 / (101.0 * sr)));
+        wetSlowDecay = static_cast<float> (std::exp (-48000.0 / (729.0 * sr)));
         // The three-band peak mode removes DC at 12 Hz after the dry/wet blend.
         const float dc = std::tan (kPif * 12.0f / static_cast<float> (sr));
         for (auto& f : outputHighPass)
@@ -65,6 +68,7 @@ public:
         for (auto& x : compPeak) x = 0.0f;
         for (auto& x : compFresh) x = true;
         for (auto& x : compGr) x = 0.0f;
+        resetPeakWetGain();
         mixRamp.reset();
     }
     void set (const Params& np) noexcept
@@ -76,6 +80,8 @@ public:
                 f.reset();
         if (mbPrev != mbNext)
         {
+            designValid = false;
+            resetPeakWetGain();
             for (auto& f : lowAp)
                 f.reset();
             for (auto& x : compPower) x = 0.0f;
@@ -100,15 +106,16 @@ public:
         if (need == 0)
             return;
         // designed once, for the left channel; the right channel copies the coefficients (the states stay apart)
-        lr[0][0].design (Biquad::lowpass, f1, 0.7071f, 0.0f, sampleRate, 0.499f);
+        const float q = mbNext ? 0.70710678f : 0.7071f;
+        lr[0][0].design (Biquad::lowpass, f1, q, 0.0f, sampleRate, 0.499f);
         lr[0][1].copyCoefficients (lr[0][0]);
-        lr[0][2].design (Biquad::highpass, f1, 0.7071f, 0.0f, sampleRate, 0.499f);
+        lr[0][2].design (Biquad::highpass, f1, q, 0.0f, sampleRate, 0.499f);
         lr[0][3].copyCoefficients (lr[0][2]);
         if (need == 2)
         {
-            lr[0][4].design (Biquad::lowpass, f2, 0.7071f, 0.0f, sampleRate, 0.499f);
+            lr[0][4].design (Biquad::lowpass, f2, q, 0.0f, sampleRate, 0.499f);
             lr[0][5].copyCoefficients (lr[0][4]);
-            lr[0][6].design (Biquad::highpass, f2, 0.7071f, 0.0f, sampleRate, 0.499f);
+            lr[0][6].design (Biquad::highpass, f2, q, 0.0f, sampleRate, 0.499f);
             lr[0][7].copyCoefficients (lr[0][6]);
             // Outside peak mode, the low band passes an all-pass of the upper crossover so the three bands sum flat: one second order all pass with the poles of the crossover filters. It replaces
             // LP (f2)^2 + HP (f2)^2 (four biquads), which is this all pass for the exact Butterworth Q of 1 / sqrt (2); the Q of 0.7071 here makes the two differ by about -100 dB
@@ -285,6 +292,12 @@ public:
                     dry[c].push (d[c]);
                     d[c] = dry[c].readInt (lookAhead);
                 }
+            if (multibandPeak)
+            {
+                const float wetGain = peakWetGain (in[0], in[1]);
+                out[0] *= wetGain;
+                out[1] *= wetGain;
+            }
             const float mNow = rampMix ? mixRamp.at (t0, i, invP) : mixV;
             l[i] = d[0] + (out[0] - d[0]) * mNow;
             r[i] = d[1] + (out[1] - d[1]) * mNow;
@@ -297,6 +310,32 @@ public:
     }
 
 private:
+    // The three bands share the same measured wet gain before the output DC blocker.
+    static constexpr float kPeakWetSettled = 1.0005605f;
+    static constexpr float kPeakWetSlowWeight = 0.00525f;
+    void resetPeakWetGain() noexcept
+    {
+        wetStarted = false;
+        wetFastRemaining = 1.0f - kPeakWetSlowWeight;
+        wetSlowRemaining = kPeakWetSlowWeight;
+    }
+    float peakWetGain (float left, float right) noexcept
+    {
+        if (wetSlowRemaining == 0.0f)
+            return kPeakWetSettled;
+        if (!wetStarted)
+        {
+            if (left == 0.0f && right == 0.0f)
+                return 0.0f;
+            wetStarted = true;
+        }
+        wetFastRemaining = flushDenormal (wetFastRemaining * wetFastDecay);
+        wetSlowRemaining *= wetSlowDecay;
+        if (wetSlowRemaining < 1.0e-8f)
+            wetSlowRemaining = 0.0f;
+        return kPeakWetSettled * (1.0f - wetFastRemaining - wetSlowRemaining);
+    }
+
     // Isolated single-band limiter transport wraps at this many host frames (m-652).
     static constexpr int kClassicDelayPeriod = 1024;
     int classicDelayFrames (double attackMs) const noexcept
@@ -618,6 +657,9 @@ private:
     Pre pre;
     Biquad lr[2][8], lowAp[2], outputHighPass[2];
     float envHi[3] = {}, envLo[3] = { 1.0f, 1.0f, 1.0f }, compPower[3] = {}, compPeak[3] = {}, compGr[3] = {};
+    float wetFastDecay = 1.0f, wetSlowDecay = 1.0f;
+    float wetFastRemaining = 1.0f - kPeakWetSlowWeight, wetSlowRemaining = kPeakWetSlowWeight;
+    bool wetStarted = false;
     bool compFresh[3] = { true, true, true };   // the peak detector of a band has not seen a sample since the reset (the imported multiband peak mode primes it with the first sample)
     Limiter lim[3];
     DelayLine dry[2];

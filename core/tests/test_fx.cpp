@@ -557,6 +557,37 @@ TEST (fx_compressor_multiband_peak_dry_passes_through_crossover)
     }
 }
 
+// A fresh imported multiband wet path starts on the first input in either channel (m-666).
+TEST (fx_compressor_peak_wet_start_survives_silence_and_block_boundaries)
+{
+    synth::Compressor c;
+    c.prepare (48000);
+    synth::Compressor::Params p;
+    p.mode = 2;
+    p.bands = 0;
+    for (auto& band : p.band)
+        band.upperRatio = 0.0f;
+
+    auto render = [&] (float mix, int lead, int block)
+    {
+        p.mix = mix;
+        c.set (p);
+        c.reset();
+        std::vector<float> left (lead + 4096), right (left.size());
+        for (int i = lead; i < static_cast<int> (right.size()); ++i)
+            right[i] = (i - lead) % 2 == 0 ? 0.25f : -0.25f;
+        for (int i = 0; i < static_cast<int> (right.size()); i += block)
+            c.process (left.data() + i, right.data() + i, std::min (block, static_cast<int> (right.size()) - i));
+        return std::vector<float> (right.begin() + lead, right.end());
+    };
+    const auto wet = render (1.0f, 0, 4096);
+    CHECK (wet == render (1.0f, 257, 31));
+    const auto dry = render (0.0f, 0, 4096);
+    CHECK_NEAR (wet.front() / dry.front(), 0.01, 0.002);
+    CHECK_NEAR (wet[100] / dry[100], 0.63, 0.02);
+    CHECK_NEAR (wet.back() / dry.back(), 1.00056, 0.00015);
+}
+
 TEST (fx_compressor_extra_mode_and_limiter)
 {
     // classic wavetable synth mode: a hard knee at the threshold, the slope above it is 1 - rho
