@@ -289,6 +289,18 @@ Script scriptByName (const std::string& name)
         s.steadyTo = sec (0.6);
         return s;
     }
+    if (name == "offgrid")
+    {
+        // one key struck at 0.05 s, away from a launch grid: a clip launch quantise moves the start of the sound, so the window that opens right after the strike sees the move
+        Script s;
+        s.name = "offgrid";
+        s.events = { noteEv (sec (0.05), Event::NoteOn, 48, kVel), noteEv (sec (0.9), Event::NoteOff, 48, 0.0f) };
+        s.frames = sec (1.0);
+        s.offFrame = sec (0.9);
+        s.steadyFrom = sec (0.15);
+        s.steadyTo = sec (0.4);
+        return s;
+    }
     if (name == "fast")
     {
         Script s;

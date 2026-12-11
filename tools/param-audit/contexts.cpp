@@ -137,6 +137,30 @@ static std::vector<Context> contextsForBase (const ParamInfo& info)
     const int macro1 = sourceChoice ("macro1"), lfo1 = sourceChoice ("lfo1");
     const Ovs lowCut = { { "filter1.cutoff", 700.0f } };
 
+    // osc4.classic_sub acts only on a Sub oscillator (voice.cpp: type == kOscTypeSub, osc 4); tested in test_voice (voice_classic_sub_*) and test_osc_types.
+    if (k == "osc4.classic_sub")
+    {
+        add ("sub-osc4", { { "osc4.on", 1.0f }, { "osc4.type", 5.0f }, { "osc4.level", 80.0f } });
+        return out;
+    }
+    // reverb.vintage_bandwidth acts only in the imported Vintage network (type Vintage with classic_mix on: fx_modules.cpp sets classicWetGain, fx_reverb.h importedVintage).
+    if (k == "reverb.vintage_bandwidth")
+    {
+        add ("reverb-imported-vintage", { { "reverb.on", 1.0f }, { "reverb.mix", 50.0f }, { "reverb.type", 3.0f }, { "reverb.classic_mix", 1.0f } }, "long");
+        return out;
+    }
+    // The key clip player (clip.*, SynthEngine::handleEvent) acts through the rig: a played key sounds the clip notes transposed to it (test_synth_engine key_clip_player_*).
+    // The clip is off and empty by default: switch it on with a full 16-note clip; the launch grid (quantize) acts only with a grid set, its phase only with a quantize.
+    if (starts (k, "clip."))
+    {
+        const Ovs clipOn = { { "clip.on", 1.0f }, { "clip.count", 16.0f } };
+        if (k == "clip.quantize_phase")
+            add ("clip+grid", cat (clipOn, { { "clip.quantize", 0.3f } }), "offgrid"); // a key struck off the grid: the phase moves its launch (0.3 beat is 150 ms at 120 BPM, not a divisor of every phase step)
+        else
+            add ("clip", clipOn);
+        return out;
+    }
+
     // ---- oscillators ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------
     if (k[0] == 'o' && starts (k, "osc") && k.size() > 5 && k[3] >= '1' && k[3] <= '4' && k[4] == '.')
     {
