@@ -6,7 +6,7 @@
 
 ![Numbered FX rack controls](images/fx-rack.jpg)
 
-MPC XL hardware capture · Init · 2026-12-05
+MPC XL hardware capture · Init
 
 The rack is empty in this capture. Power, ordering and delete controls become available after an effect is selected.
 

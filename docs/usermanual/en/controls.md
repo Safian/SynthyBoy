@@ -16,25 +16,17 @@ The screen follows **one finger**: while a finger is down, a second one is ignor
 | Double tap (two taps within 0.4 s and 30 pixels) | Sets a knob, number field, fader or depth bar to its default. |
 | Long press (0.6 s without moving) on a knob or number field | Opens its modulation page, see [Modulation](modulation.md). |
 
-## The yellow frame and the numbered chips
-
-Controls are grouped in sets of four. One group is **active**: it has a yellow frame, and its four controls have yellow chips numbered 1 to 4. The chip number is the Q-Link knob that turns that control.
-
-- Touch a control of another group to make that group active.
-- The other groups carry quiet chips with the numbers of the knobs that would turn them. On the XL these are 5 to 16 in reading order; on the Key 61 they are relative to the bank.
-- A LED switch that is part of a group has its own chip. A button that only opens a page has none.
-
 ## Q-Link knobs
 
-**MPC XL (16 knobs).** All 16 knobs work at once: knobs 1 - 4 turn the active group, and knobs 5 - 16 the next groups in reading order.
+A group contains up to four adjacent parameters. On four-knob MPCs such as Key 61, touching a member selects its bank. The active bank has one yellow outline and an unnumbered Q. The **Q-Link** button steps through the four banks, and the MPC remembers the selected bank per page.
 
-**MPC Key 61 (4 knobs, four banks).** The four knobs turn four values. The **Q-Link** button steps through four banks: bank 1 = knobs 1 - 4 (the active group), bank 2 = 5 - 8, bank 3 = 9 - 12, bank 4 = 13 - 16. The MPC remembers the bank for each tab.
+On MPC XL, pages with up to four groups use fixed slots across the 16 knobs. There is no overlay bank outline or Q marker. The [Q-Link implementation](../../dsp-knowledge/mpc-display.md#hardware-generation-q-link-frame-visual-policy-measured-source-and-test-facts) describes both policies.
 
 **Stepped controls.** Switches, lists and whole-number steppers do not sweep from 0 to 100 percent with a Q-Link. One small turn (about 6 of the 128 clicks of the knob's travel) moves them one step, and a very fast turn moves at most four steps at once. Fine values such as a transpose in semitones behave as normal knobs.
 
 **Names.** The name and value on a knob's display are those of the parameter it currently controls. A knob without a target shows "Q n".
 
-**Key 61 pop-up.** The Key 61 can show a "Q-Link Status" pop-up when a knob is touched, which can make SynthyBoy's picture flicker. See [Limitations](support.md#known-limitations) for how to switch it off.
+**Key 61 pop-up.** The Key 61 can show a "Q-Link Status" pop-up when a knob is touched, which can make SynthyBoy's picture flicker. See [Installation](../INSTALL.md#key-61-switch-off-the-q-link-status-pop-up) for the switch.
 
 ## USB mouse
 

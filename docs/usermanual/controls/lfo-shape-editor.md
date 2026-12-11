@@ -6,7 +6,7 @@
 
 ![Numbered LFO Shape Editor controls](images/lfo-shape-editor.jpg)
 
-MPC XL hardware capture · Init · 2026-12-05
+MPC XL hardware capture · Init
 
 The screenshot shows one selected point of the sine shape in the editor. Some actions depend on the selected tool or point.
 
@@ -104,11 +104,11 @@ The screenshot shows one selected point of the sine shape in the editor. Some ac
 
 ### Control 24
 
-**Curve**. Bends the segment controlled by the selected point. This control is not visible in the reference image.
+**Curve**. Bends the segment controlled by the selected point. Outside reference photo.
 
 ### Control 25
 
-**Scale**. Changes the vertical size of a multi-point selection. This control is not visible in the reference image.
+**Scale**. Changes the vertical size of a multi-point selection. Outside reference photo.
 
 ### Control 26
 

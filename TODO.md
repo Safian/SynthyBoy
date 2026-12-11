@@ -7,6 +7,10 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van). Eg
 1. **A `shell-mpc/accept.sh` legyen zöld minden kiadásjelölt előtt**: végigfut hiba nélkül (`ACCEPT OK`), a `stub_host`, a TSan, az ASan, a `views_host`, a `mixer_binding_host` és a paraméterellenőrzések is.
 2. **Hivatalos kiadásjelölt zipek (`armv7` + `aarch64`), SHA-256 összegek, `tested.json`, verzió**: a `--release` zipek újraépülnek az aktuális fáról (`scripts/package-mpc-release.py`, `scripts/product_version.py`), az összegek és a `tested.json` megvannak. Kész, ha a zipek újraépültek, és a zip-telepítő ellenőrzések (`scripts/tests/test_package_mpc_release.py`) zöldek.
 
+- [ ] T-374 A nyilvános Ubuntu CI korábbi C++ futásában a `synthyboy_test_synth_engine`, `synthyboy_test_fx`, `synthyboy_test_alias_warp_blamp` és `synthyboy_test_alias_warp_blep` piros ([futás](https://github.com/Safian/SynthyBoy/actions/runs/48850408720)). Kész, ha a végleges kiadási commit CI-je zöld a C++ és Python lépésben is.
+- [ ] T-375 Az Open MPC alpha csomagolása hiányzik a `scripts/release-candidate.sh` natív ZIP-jei után. Kész, ha a [kiadási útmutató](docs/RELEASE.md#packaging-with-the-open-mpc-release-tool) szerint megvan a két `*-mpc-<arch>.zip` egyező kiadási azonosítókkal, licenccel, a végleges nyilvános forrásrepóval és SHA-256-tal, mindkettő átmegy az aktuális Open MPC `catalog_check.py --catalog` ellenőrzésén, és a telepítési leírás követi a feltöltött ZIP-ek szerkezetét.
+- [ ] T-369 [DEVICE] Teszteld a feltöltésre szánt Open MPC ZIP-eket a Key 61-en és az XL-en. Kész, ha a telepítés, hang és gyári preset-betöltés, oldalváltás és Q-Link, tesztprojekt mentése és újranyitása, valamint az eltávolítás sikeres, a kiadási CPU-mérés elkészült, és a verzió, modell és firmware a nyilvános repó alapágának `tested.json` fájljában szerepel.
+
 
 ## Kiadási teendők 0.9-től
 
@@ -21,7 +25,7 @@ Ezt a szakaszt a 0.9-es verziótól kell elővenni.
 ### Moduláció
 
 - [ ] T-366 [DEVICE] Futtasd az XL-en a `scripts/xl-ui-test/cases.json` öt érintett esetét (`env1.targets`, `lfo1.targets`, `rnd1.targets`, `mod.source-group-popup`, `mod.destination-group-popup`). Kész, ha a célpontoldalak fejléce és BACK gombja látható, és mindkét csoportlistát meg lehet nyitni, majd bezárni.
-- [ ] T-374 [DEVICE] Készíts képes modulációs tutorialt a `docs/usermanual/en/modulation.md` fejezethez: Init presetből ugyanazt az LFO 1 → Osc A LEVEL és Filter 1 CUTOFF két útvonalat hozd létre a vezérlő hosszú nyomásával, az LFO TARGETS oldaláról és a MOD Matrixból, egymástól függetlenül. Kész, ha mindhárom folyamat valós XL-képernyőképekkel, a célválasztással, modulációs mélységgel, polaritással és a végeredmény ellenőrzésével dokumentált, a képek a képernyőkép-könyvtár szabályait követik.
+- [ ] T-376 [DEVICE] Készíts képes modulációs tutorialt a `docs/usermanual/en/modulation.md` fejezethez: Init presetből ugyanazt az LFO 1 → Osc A LEVEL és Filter 1 CUTOFF két útvonalat hozd létre a vezérlő hosszú nyomásával, az LFO TARGETS oldaláról és a MOD Matrixból, egymástól függetlenül. Kész, ha mindhárom folyamat valós XL-képernyőképekkel, a célválasztással, modulációs mélységgel, polaritással és a végeredmény ellenőrzésével dokumentált, a képek a képernyőkép-könyvtár szabályait követik.
   - megjegyzés:
 
 ### Osc
@@ -71,6 +75,7 @@ Ezt a szakaszt a 0.9-es verziótól kell elővenni.
 - [ ] T-189 Megosztott .xpl csempe megnyitása és betöltése (XL); USB-egér hotspot, z-sorrend, kattintás és görgetés (XL, Key 61): egy forrás sem írja le, hogyan kezeli a host a megosztott .xpl-t külső pluginhoz és az USB-egeret a plugin-oldalon (Open MPC `docs/SDK-PORTING.md` 16. szakasz csak az .xpl plugin-útvonalát írja: a host eltérő útvonalnál "not for this plugin"-t mond). Kész, ha forrás vagy az owner szava eldönti.
 - [ ] T-190 XL padek (Full Level be és ki) és Key 61 MIDI 72..98 billentyű és pad: üss meg több erősséggel; kész, ha a mért velocityk a `measurements.csv`-ben vannak.
   - megjegyzés: 
+- [ ] T-370 [DEVICE] Ellenőrizd az MPCe padnyomást plugin sávon Q-Link Project mód, Pad Perform, 8x8, Note Repeat/Arp és Pad Curve A–D mellett, valamint a release velocityt; kész, ha a kapott MIDI-események mérve vannak.
 - [ ] T-194 Készítsd el a kiadás hősképernyőképeit a Key 61-en és az XL-en, és válaszd ki őket; kész, ha a kiválasztott fájlok be vannak commitolva.
   - megjegyzés: 
 
@@ -94,8 +99,11 @@ Ezt a szakaszt a 0.9-es verziótól kell elővenni.
 
 ## Kód, dokumentáció, döntések (eszköz nélkül)
 
-- [ ] T-375 Az `mpc-open-screen` skill megnyitó scriptje a projektnyitás és a SAMPLE NOT FOUND feloldása után csak a plugin látható nézetére vár, ezért a későn megjelenő párbeszédablak vagy a host főképernyője miatt feleslegesen várhat, illetve elakadhat. Közös, határidős állapotkezelés ismerje fel a projektválasztót, a hiányzó minták ablakát, a főképernyőt, az Instruments nézetet és a pluginoldalt; ismeretlen állapotban ne küldjön érintést. Kész, ha a `test_mpc_screen.py` regressziós tesztjei a késleltetett állapotváltásokat is fedik, és az Sbtest megnyitása újraindítás után az XL-en sikeres.
+- [ ] T-377 Az `mpc-open-screen` skill megnyitó scriptje a projektnyitás és a SAMPLE NOT FOUND feloldása után csak a plugin látható nézetére vár, ezért a későn megjelenő párbeszédablak vagy a host főképernyője miatt feleslegesen várhat, illetve elakadhat. Közös, határidős állapotkezelés ismerje fel a projektválasztót, a hiányzó minták ablakát, a főképernyőt, az Instruments nézetet és a pluginoldalt; ismeretlen állapotban ne küldjön érintést. Kész, ha a `test_mpc_screen.py` regressziós tesztjei a késleltetett állapotváltásokat is fedik, és az Sbtest megnyitása újraindítás után az XL-en sikeres.
 
+- [ ] T-371 Skin Studio: ellenőrizd a Flutter futást macOS, Windows és Linux alatt, a platformcsomagolást, az élő AI szolgáltatót és a Key 61/XL eszközpróbát; kész, ha platformonként van futási és csomagolási bizonyíték. A részletes tervezés a projekt Git-történetében van (`fa7f81791:util/skine_editor/docs`).
+- [ ] T-372 Skin Studio: a tartós workspace, a teljes funkcióleltár, az automatikus dashboard beszúrás, a teljes refaktor, a képfoglalat-csere és az áthelyezhető GPU layout terve nincs implementálva; kész, ha a közös tranzakciók, kompatibilitás és elfogadási próbák igazolják az adott funkciót.
+- [ ] T-373 Skin Studio AI: a streaming, tartós biztonságos beállítások, költségkeret és képfoglalat-jóváhagyás nincs implementálva; kész, ha a szolgáltatói fixture-ök, az explicit jóváhagyás és a megszakítás ellenőrzése átmegy.
 
 - [ ] T-349 Key 61 hardveres ellenőrzés: válts Mod, LFO, RND és Filter között. Ellenőrizd a Mod lista zárását és a késői írások eldobását, az ADD TARGET helyes forrását, a Filter STYLE kijelzését és a Q-Link célpontját. Kész, ha az élő ellenőrzés sikerült, a képek frissültek, és egy külön A/B/A mérés igazolja a fülváltás idejét.
 - [ ] T-346 Az Osc A nyugvó görbéje az XL-en a host képében marad halványítás és ébresztés közben. A 2D–STACK–2D és a POWER-próbában az overlay átveszi a rajzolást, majd a görbe visszakerül a host képébe (`../.hw-local/mpc-perf/xl-t346-wave-handoff/`). A Key 61-en a GPU-réteg tartja láthatóan a görbét. Hostpufferbe írás nélkül is látszott a váltás mindkét irányában, halványítás alatt és ébresztés után (m-177). Nyitott: a statikus képben látható kis oldaljelölők eltakarása anélkül, hogy az oldalazonosítás sérülne. A külön, helyi Key 61 böngészős élőkép (`scripts/k61-live-screen.py`) mutatja a görbét a 2D–STACK átmenetben és standby alatt is. A gyári MPC Remote Screen Viewerben az Osc A görbéje üres. Az XL nyers primary-plane mentésében látható görbe sem jelent meg a Viewerben (`d3a53e633`). A gyári Viewer támogatása félretéve. Folytatható, ha az MPC hostja hozzáférést ad a Remote Screen képforrásához. Az eltérés [ismert hibaként szerepel az OSC kézikönyvében](docs/usermanual/en/oscillators.md). Az újbóli eszközpróbán a gyári Viewerben a görbének nyugalomban, 2D–STACK váltás közben és standby alatt is látszania kell.

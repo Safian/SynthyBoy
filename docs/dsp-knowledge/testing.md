@@ -8,20 +8,13 @@
   effect must be at least 10x the threshold.
 - **Ratios are not proofs:** "RMS ratio < 0.97" depended on phases; prove silence with exact
   zeros. (spectral_a_waiting_voice_is_silent)
-- **Read inside the render:** a test read 64 frames past its render end and was flaky with heap
-  garbage; run suspicious tests with `MallocScribble=1`.
-- **Checksums:** `*-CHECKSUM` lines are compared before/after by the build worker; a change that
-  must not change sound must leave every line identical; intended changes list their lines.
-- **Bit identity across compiles:** `-ffp-contract=off` (see platform file).
-- **A vector-versus-scalar test passes only for the code it was built with:** the lane tests are built with `-ffp-contract=off`, the release build is not, and the AArch64 release build fused the scalar `warpPhase` while the NEON `warpPhase4` stayed unfused (up to 23 % of the lanes differ in the last bit in the out-of-line copy, no test saw it). Read the object code (`objdump -d`: fused multiply-add and estimates per function, ARMv7 and AArch64). Inventory of the paths and their tests: [vector-paths.md](vector-paths.md). (measured qemu-user)
-- **Vector tests on ARM without a device:** cross build with `cmake/toolchains/<arch>.cmake`, run under `qemu-aarch64 -L /usr/aarch64-linux-gnu` / `qemu-arm -L /usr/arm-linux-gnueabihf` (correctness only, never timings). 32 bit ARM: the NEON flushes subnormals and makes the default NaN, so the test sets flush-to-zero (`core/tests/fp_flush_mode.h`) and compares a NaN as a NaN. 2^32 sweeps cost about 15 min of CPU per sweep on AArch64 qemu (every 257th pattern in the quick run, `SB_TEST_FULL=1` for all).
-- **Batch builds:** workers write, one build worker builds the merged tree once; phase A (old
-  code, new tests must fail) and phase B (all pass).
-- **Never memcmp a struct:** padding bytes hold heap garbage (voice_opt compared `VoiceCtl` with its 3 padding bytes and was red only after an unrelated layout change); compare the fields.
-- **A test that has never been built is not a test:** the agy branches once had a wrong include (`synthyboy/param_ids.h`) and a doubly declared member (`fx_oversampler.h`); both showed only in the first build.
-- **A TSan report is a real race:** the FX builder thread read the audio thread's slot module pointer (`FxPool::typeChanged` vs `FxChain::configureSlot`); it showed in 2 of 20 `stub_host` runs but in 5 of 5 of a test that re-sets the same FX type key while the audio thread processes. Hammer the control path in the test, do not wait for the flaky run. (test: `synthyboy_test_fx_worker_race`)
+- Keep assertions inside the rendered buffer. For suspected uninitialized-memory access on Mac use `MallocScribble=1`.
+- Compare `*-CHECKSUM` lines manually for an optimization that must preserve sound. Use the same-build reference path for automated assertions.
+- Verify vector/scalar parity for the actual compile flags, and inspect release objects for fused operations. See [vector paths](vector-paths.md). Use `qemu-aarch64 -L /usr/aarch64-linux-gnu` or `qemu-arm -L /usr/arm-linux-gnueabihf` for correctness, without timing claims.
+- Compare fields instead of using `memcmp` on structs with padding.
+- Reproduce a race by repeatedly exercising the relevant control path concurrently with audio. Example: `synthyboy_test_fx_worker_race`.
 
-- **LFO loop migration:** To check continuity, compare the authored values immediately before and after the engine's jump. In the engine the phase parameter sets the return position for Loop at point and the end of the held interval for Loop and hold. The stored shape editor loop marker is independent. Envelopes have no repeated interval. Source: `core/engine/env_lfo/lfo.h` (`LfoCore::advance` and `position`). Test: `core/tests/test_lfo_seam_migration.cpp`, including the first engine wrap after loading a legacy state. With both editor links enabled, verify the full-cycle endpoints and the internal return ordinate after editing either an overlapping or an independent endpoint.
+- **LFO loop migration:** To check continuity, compare the authored values immediately before and after the engine's jump. In the engine the phase parameter sets the return position for Loop at point and the end of the held interval for Loop and hold. The stored shape editor loop marker is independent. Envelopes have no repeated interval. Source: `core/engine/env_lfo/lfo.h` (`LfoCore::advance` and `position`). Test: `core/tests/test_lfo_seam_migration.cpp`, including the first engine wrap. With both editor links enabled, verify the full-cycle endpoints and the internal return ordinate after editing either an overlapping or an independent endpoint.
 
 - **Chorus phase-table bounds** (tested: `core/tests/test_chorus_lanes.cpp`, Apple arm64).
   Include large negative phases and non-finite values in the four-lane comparison.
@@ -63,7 +56,7 @@ Wall times of the two full runs on this Mac: `sh shell-mpc/accept.sh` `m-127`, t
 - **Not parallel by construction**: two runs of the same `build-native-<arch>`, and the other `/tmp/synthyboy-*` diagnostic files the plugin writes (status, overlay switches).
 - Python: one ctest entry per file, `ctest -j4 -R ^synthyboy_py_`; a Python without Pillow / numpy / pypdf shows the affected files as `Not Run` (exit code 77 of `run_py_test.py`), CI installs them.
 
-Checks that exist but no gate starts, run them by hand when their area changes (all pass today):
+Checks that exist but no gate starts, run them by hand when their area changes :
 
 - `scripts/xl-ui-test/test_*.py` (ctest `synthyboy_py_xl_ui_*`, helpers of the device runner, no device needed) and `.agents/skills/mpc-open-screen/test_mpc_screen.py` (ctest `synthyboy_py_mpc_open_screen`, `mpc-screen.py` against a fake device) are registered in `scripts/tests/CMakeLists.txt`.
 - `shell-mpc/overlay/tests/compute_bench.cpp`: a benchmark of one filter curve, run on a device; not a test.

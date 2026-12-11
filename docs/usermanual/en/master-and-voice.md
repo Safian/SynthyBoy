@@ -36,7 +36,7 @@ Use **Master** and **Tuning** in the bottom navigation to switch between the mai
 | | SLOPE | -8 .. +8 |
 | | ALWAYS, SCALED | LED switches: Portamento Always, and Scaled By Interval |
 
-**Voices and the device.** The page lets you set up to 32 voices, but the device caps the number: **8 on the MPC Key 61, 16 on the MPC XL**. A preset saved with more plays with the device's number.
+**Voices and the device.** The requested polyphony is subject to the [device cap](../quality-and-devices.md#at-a-glance).
 
 **Output limiter.** LIMIT is off by default. When it is on, the plugin keeps its output under the -0.5 dBFS ceiling. To confirm on the device: whether the MPC's own output stage still clips after the plugin when LIMIT is off.
 
@@ -54,14 +54,7 @@ Use **Master** and **Tuning** in the bottom navigation to switch between the mai
 
 ### Pad pressure (MPC XL pads)
 
-The XL pads send a pressure value for each held pad. There are two ways to use it:
-
-- **In a preset:** a modulation route from the source **Poly Aftertouch** to a parameter, for example Filter 1 Cutoff. Many factory presets carry such a route. See [mpce-pads.md](../mpce-pads.md).
-- **For every sound:** the **PAD PRESS** switch (default off) lets the pressure open Filter 1; **PAD %** (default 35 percent) sets how far. The switch and the amount belong to the plugin, not to a preset: a preset change leaves them alone, and the project remembers them.
-
-For pad pressure to arrive, the pad's **Full Level** must be off. Only per-pad (polyphonic) pressure counts; channel aftertouch is ignored by PAD PRESS.
-
-To confirm on the device: how far PAD PRESS opens the cutoff at 35 and 100 percent.
+See [using pad pressure](../mpce-pads.md#using-pad-pressure) for the preset and project-wide routes.
 
 ## Voice control
 

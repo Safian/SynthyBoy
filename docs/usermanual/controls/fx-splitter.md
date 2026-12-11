@@ -12,35 +12,35 @@ This preview shows the Split page of the three-band splitter. The Bypass page ha
 
 ### Control 1
 
-**Effect power**. Toggles the selected effect.
+**Effect power**. [Description](fx.md#control-1)
 
 ### Control 2
 
-**Main**. Shows the Main rack.
+**Main**. [Description](fx.md#control-2)
 
 ### Control 3
 
-**Bus 1**. Shows the Bus 1 rack.
+**Bus 1**. [Description](fx.md#control-3)
 
 ### Control 4
 
-**Bus 2**. Shows the Bus 2 rack.
+**Bus 2**. [Description](fx.md#control-4)
 
 ### Control 5
 
-**Move left**. Moves the selected effect one place earlier when available.
+**Move left**. [Description](fx.md#control-5)
 
 ### Control 6
 
-**Move right**. Moves the selected effect one place later when available.
+**Move right**. [Description](fx.md#control-6)
 
 ### Control 7
 
-**Remove effect**. Removes the selected effect from the rack.
+**Remove effect**. [Description](fx.md#control-7)
 
 ### Control 8
 
-**Distortion card**. Selects this effect and shows its settings.
+**Distortion card**. [Description](fx.md#control-8)
 
 ### Control 9
 

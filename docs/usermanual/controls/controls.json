@@ -109,7 +109,6 @@
       "chapter": "oscillators",
       "section": "osc-a-to-d",
       "image": "osc_b",
-      "note": "This photograph shows the Wavetable layout with the oscillator powered off. Switch it on to edit the dimmed controls.",
       "controls": [
         ["oscillator-power", "Power", "Turns this source on or off. Other controls dim while it is off.", 103, 138],
         ["oscillator-source", "Type and source", "Opens the shared picker. Use the back arrow to reach the type list, then choose a wavetable, sample, instrument or built-in waveform.", 574, 138],
@@ -142,7 +141,6 @@
       "chapter": "oscillators",
       "section": "osc-a-to-d",
       "image": "osc_c",
-      "note": "This photograph shows the Wavetable layout with the oscillator powered off. Switch it on to edit the dimmed controls.",
       "controls": [
         ["oscillator-power", "Power", "Turns this source on or off. Other controls dim while it is off.", 103, 138],
         ["oscillator-source", "Type and source", "Opens the shared picker. Use the back arrow to reach the type list, then choose a wavetable, sample, instrument or built-in waveform.", 574, 138],
@@ -789,7 +787,6 @@
       "chapter": "oscillators",
       "section": "multi-multisample-instrument",
       "image": null,
-      "note": "Photo pending. Some controls are shown only when their mode is active.",
       "controls": [
         ["oscillator-navigation", "Back", "Returns to the main oscillator page.", null, null],
         ["amplitude-envelope", "Delay", "Sets the time between the note start and the attack.", null, null],
@@ -807,7 +804,6 @@
       "chapter": "oscillators",
       "section": "sample-one-sample",
       "image": null,
-      "note": "Photo pending. Some controls are shown only when their mode is active.",
       "controls": [
         ["oscillator-navigation", "Back", "Returns to the main oscillator page.", null, null],
         ["oscillator-source", "Load Sample", "Opens the file browser when the oscillator has no sample loaded.", null, null],
@@ -833,7 +829,6 @@
       "chapter": "oscillators",
       "section": "sample-one-sample",
       "image": null,
-      "note": "Photo pending. Some controls are shown only when their mode is active.",
       "controls": [
         ["oscillator-navigation", "Back", "Returns to the main oscillator page.", null, null],
         ["oscillator-source", "Load Sample", "Opens the file browser when the oscillator has no sample loaded.", null, null],
@@ -855,7 +850,6 @@
       "chapter": "oscillators",
       "section": "grain-granular",
       "image": null,
-      "note": "Photo pending. Some controls are shown only when their mode is active.",
       "controls": [
         ["oscillator-navigation", "Back", "Returns to the main oscillator page.", null, null],
         ["oscillator-source", "Load Sample", "Opens the file browser when the oscillator has no sample loaded.", null, null],
@@ -884,7 +878,6 @@
       "chapter": "oscillators",
       "section": "grain-granular",
       "image": null,
-      "note": "Photo pending. Some controls are shown only when their mode is active.",
       "controls": [
         ["oscillator-navigation", "Back", "Returns to the main oscillator page.", null, null],
         ["grain-window", "Shape", "Chooses the amplitude window that shapes each grain.", null, null],
@@ -900,7 +893,6 @@
       "chapter": "oscillators",
       "section": "spec-spectral",
       "image": null,
-      "note": "Photo pending. Some controls are shown only when their mode is active.",
       "controls": [
         ["oscillator-navigation", "Back", "Returns to the main oscillator page.", null, null],
         ["oscillator-source", "Load Sample", "Opens the file browser when the oscillator has no sample loaded.", null, null],
@@ -922,7 +914,6 @@
       "chapter": "oscillators",
       "section": "spec-spectral",
       "image": null,
-      "note": "Photo pending. Some controls are shown only when their mode is active.",
       "controls": [
         ["oscillator-navigation", "Back", "Returns to the main oscillator page.", null, null],
         ["oscillator-source", "Load Sample", "Opens the file browser when the oscillator has no sample loaded.", null, null],
@@ -943,7 +934,6 @@
       "chapter": "oscillators",
       "section": "multi-multisample-instrument",
       "image": null,
-      "note": "A numbered photograph of this source type is pending.",
       "controls": [
         ["oscillator-power", "Power", "Turns this source on or off. Other controls dim while it is off.", null, null],
         ["oscillator-source", "Type and source", "Opens the shared oscillator picker. Choose a type and then its wavetable, sample, instrument or waveform.", null, null],
@@ -977,7 +967,6 @@
       "chapter": "oscillators",
       "section": "sample-one-sample",
       "image": null,
-      "note": "A numbered photograph of this source type is pending.",
       "controls": [
         ["oscillator-power", "Power", "Turns this source on or off. Other controls dim while it is off.", null, null],
         ["oscillator-source", "Type and source", "Opens the shared oscillator picker. Choose a type and then its wavetable, sample, instrument or waveform.", null, null],
@@ -1010,7 +999,6 @@
       "chapter": "oscillators",
       "section": "grain-granular",
       "image": null,
-      "note": "A numbered photograph of this source type is pending.",
       "controls": [
         ["oscillator-power", "Power", "Turns this source on or off. Other controls dim while it is off.", null, null],
         ["oscillator-source", "Type and source", "Opens the shared oscillator picker. Choose a type and then its wavetable, sample, instrument or waveform.", null, null],
@@ -1046,7 +1034,6 @@
       "chapter": "oscillators",
       "section": "spec-spectral",
       "image": null,
-      "note": "A numbered photograph of this source type is pending.",
       "controls": [
         ["oscillator-power", "Power", "Turns this source on or off. Other controls dim while it is off.", null, null],
         ["oscillator-source", "Type and source", "Opens the shared oscillator picker. Choose a type and then its wavetable, sample, instrument or waveform.", null, null],
@@ -1135,7 +1122,6 @@
       "chapter": "fx",
       "section": "the-16-effects",
       "image": null,
-      "note": "No matching photo is currently available. Controls are listed from the effect editor layout. The shared FX rack and effect header controls are listed on the FX overview.",
       "controls": [
         ["unison", "VOICES", "Chooses how many delayed chorus voices are used.", null, null],
         ["tempo-sync", "SYNC", "Chooses free timing or a beat division synchronized to the project tempo.", null, null],
@@ -1157,7 +1143,6 @@
       "chapter": "fx",
       "section": "the-16-effects",
       "image": null,
-      "note": "No matching photo is currently available. Controls are listed from the effect editor layout. The shared FX rack and effect header controls are listed on the FX overview.",
       "controls": [
         ["compressor-bands", "BANDS", "Chooses multiband, low band, high band or single-band processing.", null, null],
         ["compressor-mode", "MODE", "Chooses Compress, Limit or Peak mode.", null, null],
@@ -1180,7 +1165,6 @@
       "chapter": "fx",
       "section": "the-16-effects",
       "image": null,
-      "note": "No matching photo is currently available. Controls are listed from the effect editor layout. The shared FX rack and effect header controls are listed on the FX overview.",
       "controls": [
         ["output-level", "LOW GAIN", "Sets the low band’s output gain.", null, null],
         ["output-level", "MID GAIN", "Sets the mid band’s output gain.", null, null],
@@ -1196,7 +1180,6 @@
       "chapter": "fx",
       "section": "the-16-effects",
       "image": null,
-      "note": "No matching photo is currently available. Controls are listed from the effect editor layout. The shared FX rack and effect header controls are listed on the FX overview.",
       "controls": [
         ["compressor-threshold", "LOW THR", "Sets the low band’s threshold for upward compression.", null, null],
         ["compressor-ratio", "LOW RAT", "Sets the low band’s upward compression ratio.", null, null],
@@ -1212,7 +1195,6 @@
       "chapter": "fx",
       "section": "the-16-effects",
       "image": null,
-      "note": "No matching photo is currently available. Controls are listed from the effect editor layout. The shared FX rack and effect header controls are listed on the FX overview.",
       "controls": [
         ["delay-style", "STYLE", "Chooses the echo routing style and whether it uses a second delay.", null, null],
         ["tempo-sync", "SYNC", "Chooses free timing or a beat division synchronized to the project tempo.", null, null],
@@ -1232,7 +1214,6 @@
       "chapter": "fx",
       "section": "the-16-effects",
       "image": null,
-      "note": "No matching photo is currently available. Controls are listed from the effect editor layout. The shared FX rack and effect header controls are listed on the FX overview.",
       "controls": [
         ["delay-time", "OFFSET L", "Offsets the left delay relative to its main time setting.", null, null],
         ["delay-time", "OFFSET R", "Offsets the right delay relative to its main time setting.", null, null],
@@ -1246,7 +1227,7 @@
       "chapter": "fx",
       "section": "the-16-effects",
       "image": null,
-      "note": "No matching photo is currently available. Controls are listed from the effect editor layout. The shared FX rack and effect header controls are listed on the FX overview. These four controls appear when Filter order is Pre or Post. The other Distortion controls are listed on the photographed FX view.",
+      "note": "These four controls appear when Filter order is Pre or Post. The other Distortion controls are listed on the photographed FX view.",
       "controls": [
         ["filter-cutoff", "CUTOFF", "Sets the cutoff of the effect’s internal filter.", null, null],
         ["filter-resonance", "RESO", "Sets the emphasis around the internal filter cutoff.", null, null],
@@ -1260,7 +1241,6 @@
       "chapter": "fx",
       "section": "the-16-effects",
       "image": null,
-      "note": "No matching photo is currently available. Controls are listed from the effect editor layout. The shared FX rack and effect header controls are listed on the FX overview.",
       "controls": [
         ["eq-band-shape", "BAND SHAPE", "Chooses the EQ band calculation law.", null, null],
         ["filter-cutoff", "LOW FREQ", "Sets the frequency of the low EQ band.", null, null],
@@ -1278,7 +1258,6 @@
       "chapter": "fx",
       "section": "the-16-effects",
       "image": null,
-      "note": "No matching photo is currently available. Controls are listed from the effect editor layout. The shared FX rack and effect header controls are listed on the FX overview.",
       "controls": [
         ["filter-style", "LOW MODE", "Chooses the response shape of the low EQ band.", null, null],
         ["filter-style", "MID MODE", "Chooses the response shape of the mid EQ band.", null, null],
@@ -1294,7 +1273,6 @@
       "chapter": "fx",
       "section": "the-16-effects",
       "image": null,
-      "note": "No matching photo is currently available. Controls are listed from the effect editor layout. The shared FX rack and effect header controls are listed on the FX overview.",
       "controls": [
         ["filter-style", "MID 2 MODE", "Chooses the response shape of the second mid EQ band.", null, null],
         ["filter-cutoff", "MID 2 FREQ", "Sets the frequency of the second mid EQ band.", null, null],
@@ -1308,7 +1286,6 @@
       "chapter": "fx",
       "section": "the-16-effects",
       "image": null,
-      "note": "No matching photo is currently available. Controls are listed from the effect editor layout. The shared FX rack and effect header controls are listed on the FX overview.",
       "controls": [
         ["filter-model", "MODEL", "Selects the filter algorithm.", null, null],
         ["filter-style", "STYLE", "Chooses a response style for the current model.", null, null],
@@ -1329,7 +1306,6 @@
       "chapter": "fx",
       "section": "the-16-effects",
       "image": null,
-      "note": "No matching photo is currently available. Controls are listed from the effect editor layout. The shared FX rack and effect header controls are listed on the FX overview.",
       "controls": [
         ["pan", "PAN", "Moves the processed signal left or right.", null, null],
         ["output-level", "LEVEL", "Sets the output gain of the effect.", null, null],
@@ -1346,7 +1322,6 @@
       "chapter": "fx",
       "section": "the-16-effects",
       "image": null,
-      "note": "No matching photo is currently available. Controls are listed from the effect editor layout. The shared FX rack and effect header controls are listed on the FX overview.",
       "controls": [
         ["tempo-sync", "SYNC", "Chooses free timing or a beat division synchronized to the project tempo.", null, null],
         ["tempo-division", "DIVISION", "Sets the beat division when tempo synchronization is active.", null, null],
@@ -1365,7 +1340,6 @@
       "chapter": "fx",
       "section": "the-16-effects",
       "image": null,
-      "note": "No matching photo is currently available. Controls are listed from the effect editor layout. The shared FX rack and effect header controls are listed on the FX overview.",
       "controls": [
         ["tempo-sync", "SYNC", "Chooses free timing or a beat division synchronized to the project tempo.", null, null],
         ["tempo-division", "DIVISION", "Sets the beat division when tempo synchronization is active.", null, null],
@@ -1386,7 +1360,6 @@
       "chapter": "fx",
       "section": "the-16-effects",
       "image": null,
-      "note": "No matching photo is currently available. Controls are listed from the effect editor layout. The shared FX rack and effect header controls are listed on the FX overview.",
       "controls": [
         ["reverb-algorithm", "ALGORITHM", "Chooses the reverb algorithm.", null, null],
         ["reverb-space", "ROOM", "Chooses the room type for the Nitrous algorithm.", null, null],
@@ -1403,7 +1376,6 @@
       "chapter": "fx",
       "section": "the-16-effects",
       "image": null,
-      "note": "No matching photo is currently available. Controls are listed from the effect editor layout. The shared FX rack and effect header controls are listed on the FX overview.",
       "controls": [
         ["reverb-tone", "PRE LOW", "Sets the low-frequency cutoff on the reverb input.", null, null],
         ["reverb-tone", "PRE HIGH", "Sets the high-frequency cutoff on the reverb input.", null, null],
@@ -1421,7 +1393,6 @@
       "chapter": "fx",
       "section": "the-16-effects",
       "image": null,
-      "note": "No matching photo is currently available. Controls are listed from the effect editor layout. The shared FX rack and effect header controls are listed on the FX overview.",
       "controls": [
         ["reverb-space", "ER SIZE", "Scales the early reflections.", null, null],
         ["reverb-space", "DIFF A", "Sets diffusion in the first stage of the reverb.", null, null],
@@ -1437,7 +1408,6 @@
       "chapter": "fx",
       "section": "the-16-effects",
       "image": null,
-      "note": "No matching photo is currently available. Controls are listed from the effect editor layout. The shared FX rack and effect header controls are listed on the FX overview.",
       "controls": [
         ["unison", "UNISON", "Sets the number of copies in the Hyper stage.", null, null],
         ["modulation-rate", "RATE", "Sets the speed of the effect modulation.", null, null],
@@ -1455,7 +1425,6 @@
       "chapter": "fx",
       "section": "the-16-effects",
       "image": null,
-      "note": "No matching photo is currently available. Controls are listed from the effect editor layout. The shared FX rack and effect header controls are listed on the FX overview.",
       "controls": [
         ["stereo-width", "WIDTH", "Sets the stereo width of the effect.", null, null],
         ["pan", "PAN", "Moves the processed signal left or right.", null, null],
@@ -1475,7 +1444,6 @@
       "chapter": "fx",
       "section": "the-16-effects",
       "image": null,
-      "note": "No matching photo is currently available. Controls are listed from the effect editor layout. The shared FX rack and effect header controls are listed on the FX overview.",
       "controls": [
         ["frequency-shift", "SHIFT", "Sets the frequency offset applied to the signal.", null, null],
         ["frequency-shift", "RANGE", "Chooses the usable range of the frequency-shift control.", null, null],
@@ -1492,7 +1460,6 @@
       "chapter": "fx",
       "section": "the-16-effects",
       "image": null,
-      "note": "No matching photo is currently available. Controls are listed from the effect editor layout. The shared FX rack and effect header controls are listed on the FX overview.",
       "controls": [
         ["tempo-sync", "SYNC", "Chooses free timing or a beat division synchronized to the project tempo.", null, null],
         ["tempo-division", "DIVISION", "Sets the beat division when tempo synchronization is active.", null, null],
@@ -1509,7 +1476,6 @@
       "chapter": "fx",
       "section": "the-16-effects",
       "image": null,
-      "note": "No matching photo is currently available. Controls are listed from the effect editor layout. The shared FX rack and effect header controls are listed on the FX overview.",
       "controls": [
         ["impulse-response", "IMPULSE", "Selects the impulse response that defines the effect.", null, null],
         ["impulse-envelope", "SCALING", "Chooses whether envelope times are relative to the impulse or in seconds.", null, null],
@@ -1529,7 +1495,6 @@
       "chapter": "fx",
       "section": "the-16-effects",
       "image": null,
-      "note": "No matching photo is currently available. Controls are listed from the effect editor layout. The shared FX rack and effect header controls are listed on the FX overview.",
       "controls": [
         ["reverb-tone", "DAMP", "Sets the damping used to shape the impulse response.", null, null],
         ["impulse-response", "IR GAIN", "Adjusts the gain of the impulse response.", null, null],
@@ -1543,7 +1508,6 @@
       "chapter": "fx",
       "section": "the-16-effects",
       "image": null,
-      "note": "No matching photo is currently available. Controls are listed from the effect editor layout. The shared FX rack and effect header controls are listed on the FX overview.",
       "controls": [
         ["splitter-crossover", "SPLIT FREQ", "Sets the crossover between the low and high bands.", null, null],
         ["output-level", "LEVEL", "Sets the output gain of the effect.", null, null],
@@ -1557,7 +1521,6 @@
       "chapter": "fx",
       "section": "the-16-effects",
       "image": null,
-      "note": "No matching photo is currently available. Controls are listed from the effect editor layout. The shared FX rack and effect header controls are listed on the FX overview.",
       "controls": [
         ["splitter-bypass", "LOW BYPASS", "Bypasses processing in the low band rack.", null, null],
         ["splitter-bypass", "MID BYPASS", "Bypasses processing in the mid band rack.", null, null],
@@ -1570,7 +1533,6 @@
       "chapter": "fx",
       "section": "the-16-effects",
       "image": null,
-      "note": "No matching photo is currently available. Controls are listed from the effect editor layout. The shared FX rack and effect header controls are listed on the FX overview.",
       "controls": [
         ["output-level", "LEVEL", "Sets the output gain of the effect.", null, null],
         ["splitter-bypass", "MID BYPASS", "Bypasses processing in the mid band rack.", null, null],

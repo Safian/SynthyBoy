@@ -4,11 +4,9 @@
 
 [Manual chapter](../en/oscillators.md#multi-multisample-instrument) · [All screens](README.md) · [Function index](functions.md)
 
-Photo pending. Some controls are shown only when their mode is active.
-
 ### Control 1
 
-**Back**. Returns to the main oscillator page.
+**Back**. [Description](osc-setup.md#control-1)
 
 ### Control 2
 

@@ -253,19 +253,13 @@ A file that cannot be used (too large, empty, not a table) says why in its row (
 
 ### Your own wavetables
 
-Copy WAV files into `SynthyBoy/Wavetables/` at the top of the **SD card**, a **USB drive**, or the plugin's own `Content` folder (`Content/SynthyBoy/Wavetables/`, for machines without a card). Create the folders if they are missing. No index and no restart: the browser lists what is there each time it opens.
+Copy supported wavetable files into `SynthyBoy/Wavetables/` at the top of the **SD card**, a **USB drive**, or the plugin's own `Content` folder (`Content/SynthyBoy/Wavetables/`, for machines without a card). Create the folders if they are missing. No index and no restart: the browser lists what is there each time it opens.
 
 - A file directly in `SynthyBoy/Wavetables/` appears in the category **User**.
-- A folder inside it is a **category** with the folder's name, and its WAV files are its tables. One folder level only; deeper folders are not listed. The same folder name on the card and on a drive is one category.
+- A folder inside it is a **category** with the folder's name, and its supported files are its tables. One folder level only; deeper folders are not listed. The same folder name on the card and on a drive is one category.
 - Add-on wavetable packs in the plugin's `Content/packs` folder are listed too, grouped by the category set in the pack.
 
-**Which files work:**
-
-- WAV, mono (a stereo file uses its left channel), 16, 24 or 32 bit integer or 32 bit float, up to **16 MB**.
-- The usual wavetable WAV is **N frames of 2048 samples** one after the other. Up to 256 frames are used; more are cut off.
-- A file with a `clm` chunk (the `<!>1024 ...` chunk that wavetable editors write) uses the frame size in the chunk. Sizes such as 1024 or 4096 are resampled to 2048.
-- A file of 16 to 4096 samples whose length is not a multiple of 2048 is a **single cycle** and is stretched to one frame.
-- Anything else (a long recording, 8 bit, compressed WAV, FLAC, MP3) is not a table and is refused with a reason.
+See [wavetable file formats and limits](../CONTENT-PACKS.md#wavetable-files).
 
 A preset that uses one of your files remembers it by folder, name and a checksum. On another device the same file in the same folder makes it sound the same.
 

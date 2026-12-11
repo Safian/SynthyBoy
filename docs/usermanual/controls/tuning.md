@@ -6,7 +6,7 @@
 
 ![Numbered Tuning controls](images/tuning.jpg)
 
-MPC XL hardware capture · Init · 2026-12-05
+MPC XL hardware capture · Init
 
 The screenshot shows MPE off. Enable MPE to use its dimmed controls.
 

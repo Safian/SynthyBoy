@@ -6,7 +6,7 @@
 
 ![Numbered Play controls](images/play.jpg)
 
-MPC Key 61 hardware capture · Acid Saw Reso · ARMv7 bf85b9a28009
+MPC Key 61 hardware capture · Acid Saw Reso
 
 This capture shows a wavetable oscillator and a shape LFO. The source and LFO controls change for other types.
 

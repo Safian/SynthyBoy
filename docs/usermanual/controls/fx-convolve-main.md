@@ -4,8 +4,6 @@
 
 [Manual chapter](../en/fx.md#the-16-effects) · [All screens](README.md) · [Function index](functions.md)
 
-No matching photo is currently available. Controls are listed from the effect editor layout. The shared FX rack and effect header controls are listed on the FX overview.
-
 ### Control 1
 
 **IMPULSE**. Selects the impulse response that defines the effect.
@@ -16,15 +14,15 @@ No matching photo is currently available. Controls are listed from the effect ed
 
 ### Control 3
 
-**SYNC**. Chooses free timing or a beat division synchronized to the project tempo.
+**SYNC**. [Description](fx-chorus.md#control-2)
 
 ### Control 4
 
-**DIVISION**. Sets the beat division when tempo synchronization is active.
+**DIVISION**. [Description](fx-chorus.md#control-3)
 
 ### Control 5
 
-**PRE-DELAY**. Sets the delay between the input and the effect response.
+**PRE-DELAY**. [Description](fx-reverb-main.md#control-3)
 
 ### Control 6
 
@@ -44,4 +42,4 @@ No matching photo is currently available. Controls are listed from the effect ed
 
 ### Control 10
 
-**MIX**. Balances the original signal with the processed signal.
+**MIX**. [Description](fx-chorus.md#control-8)

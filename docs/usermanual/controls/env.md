@@ -6,7 +6,7 @@
 
 ![Numbered Envelopes controls](images/env.jpg)
 
-MPC XL hardware capture · Acid Saw Reso · AArch64 3f52792b
+MPC XL hardware capture · Acid Saw Reso
 
 ENV 1 is selected. Zero-duration stages can share points on the graph.
 
@@ -68,15 +68,15 @@ ENV 1 is selected. Zero-duration stages can share points on the graph.
 
 ### Control 15
 
-**Attack point and hold**. Drag the peak to adjust attack. With zero hold, begin just to its right to add hold time.
+**Attack point and hold**. [Description](play.md#control-23)
 
 ### Control 16
 
-**Decay and sustain point**. Drag horizontally to set decay time and vertically to set sustain level.
+**Decay and sustain point**. [Description](play.md#control-24)
 
 ### Control 17
 
-**Release point**. Drag the end of the curve to adjust release time.
+**Release point**. [Description](play.md#control-25)
 
 ### Control 18
 

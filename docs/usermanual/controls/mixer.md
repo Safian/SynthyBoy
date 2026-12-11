@@ -6,7 +6,7 @@
 
 ![Numbered Mixer controls](images/mixer.jpg)
 
-MPC XL hardware capture · Acid Saw Reso · AArch64 3f52792b
+MPC XL hardware capture · Acid Saw Reso
 
 Disabled sources are dim in this preset. MAIN is the master strip in this image. The visible header uses S and M, with FX replacing S on MAIN.
 

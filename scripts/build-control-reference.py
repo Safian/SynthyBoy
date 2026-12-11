@@ -53,8 +53,6 @@ def read_data():
             raise ValueError(f"{key}: missing canonical photo {image!r}")
         if image:
             mentioned_images.add(image)
-        if not image and not screen.get("note"):
-            raise ValueError(f"{key}: explain the missing photo")
         if not screen["controls"]:
             raise ValueError(f"{key}: empty list")
         points = set()
@@ -133,12 +131,20 @@ def chapter_link(screen):
     return chapter
 
 
+def photo_caption(status):
+    parts = status.split(" · ")
+    return " · ".join(part for part in parts if not re.fullmatch(
+        r"(?:(?:ARMv7|AArch64)(?: [0-9a-f]{7,40})?|[0-9a-f]{7,40}|\d{4}-\d{2}-\d{2})", part))
+
+
 def render(screens, catalog, function_names):
     files = {}
     occurrences = defaultdict(list)
+    definitions = {}
     overview = [
         GENERATED, "", "# Screen controls", "",
-        "Match a number on a picture to the list under it. The numbers identify controls on that picture.",
+        "Match a picture's numbers to its control list. Pages without a picture use the editor layout. "
+        "FX subpages share the [rack and effect header controls](fx-rack.md).",
         "", "[Find a control by function](functions.md) · [User manual](../README.md)", "",
         "| Screen | Picture |", "| --- | --- |",
     ]
@@ -150,20 +156,27 @@ def render(screens, catalog, function_names):
             f'[Manual chapter]({chapter_link(screen)}) · [All screens](README.md) · [Function index](functions.md)', "",
         ]
         if image:
-            page.extend([f"![Numbered {title} controls](images/{key}.jpg)", "", catalog[image], ""])
+            page.extend([f"![Numbered {title} controls](images/{key}.jpg)", "", photo_caption(catalog[image]), ""])
             files[REFERENCE / "images" / f"{key}.jpg"] = photo_plate(screen, font)
         if note := screen.get("note"):
             page.extend([note, ""])
         for number, (func, label, meaning, x, _) in enumerate(screen["controls"], 1):
-            visibility = " This control is not visible in the reference image." if image and x is None else ""
-            page.extend([f"### Control {number}", "", f"**{label}**. {meaning}{visibility}", ""])
-            occurrences[func].append(f"[{title} {number}]({key}.md#control-{number})")
-        overview.append(f"| [{title}]({key}.md) | {catalog[image] if image else 'Picture pending'} |")
+            definition = (func, label, meaning)
+            target = f"{key}.md#control-{number}"
+            description = meaning
+            if definition in definitions:
+                description = f"[Description]({definitions[definition]})"
+            else:
+                definitions[definition] = target
+            visibility = " Outside reference photo." if image and x is None else ""
+            page.extend([f"### Control {number}", "", f"**{label}**. {description}{visibility}", ""])
+            occurrences[func].append(f"[{title} {number}]({target})")
+        overview.append(f"| [{title}]({key}.md) | {'Numbered image' if image else 'Layout reference'} |")
         files[REFERENCE / f"{key}.md"] = markdown(page)
     overview.extend(["", "## Updating the reference", "",
                      "Edit the control data and keep the original screenshots in the screen collection. The script updates the numbered images, screen lists and function links together. It requires Python and Pillow.",
                      "", "`python3 scripts/build-control-reference.py`", "",
-                     "[Control data](controls.json) · [Original screenshots](../../screens/)"])
+                     "[Control data](controls.json) · [Original screenshots](../../screens/) · [Capture evidence](../../../scripts/screen-catalog.json)"])
     files[REFERENCE / "README.md"] = markdown(overview)
     name = lambda key: function_names.get(key, key.replace("-", " ").capitalize())
     index = [

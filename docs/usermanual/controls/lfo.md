@@ -6,7 +6,7 @@
 
 ![Numbered LFO controls](images/lfo.jpg)
 
-MPC Key 61 hardware capture · Acid Saw Reso · ARMv7 d7bda6a435b3
+MPC Key 61 hardware capture · Acid Saw Reso
 
 This capture shows Hz timing. BPM and Key modes reveal their own rate controls.
 
@@ -24,7 +24,7 @@ This capture shows Hz timing. BPM and Key modes reveal their own rate controls.
 
 ### Control 4
 
-**Rate**. Sets the LFO speed in the selected timing mode.
+**Rate**. [Description](play.md#control-15)
 
 ### Control 5
 
@@ -32,7 +32,7 @@ This capture shows Hz timing. BPM and Key modes reveal their own rate controls.
 
 ### Control 6
 
-**Smooth**. Switches smoothing of the LFO output on or off.
+**Smooth**. [Description](play.md#control-21)
 
 ### Control 7
 
@@ -40,15 +40,15 @@ This capture shows Hz timing. BPM and Key modes reveal their own rate controls.
 
 ### Control 8
 
-**Hz**. Uses a free-running rate measured in hertz.
+**Hz**. [Description](play.md#control-16)
 
 ### Control 9
 
-**BPM**. Sets the LFO rate from the project tempo.
+**BPM**. [Description](play.md#control-17)
 
 ### Control 10
 
-**Key**. Makes the LFO rate follow the note you play.
+**Key**. [Description](play.md#control-18)
 
 ### Control 11
 

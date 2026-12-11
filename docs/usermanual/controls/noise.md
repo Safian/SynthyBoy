@@ -6,7 +6,7 @@
 
 ![Numbered Noise controls](images/noise.jpg)
 
-MPC XL hardware capture · Init · AArch64 · 807c294e
+MPC XL hardware capture · Init
 
 Noise is on and the Noise radio button is selected. Sample mode exposes different playback controls.
 

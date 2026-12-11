@@ -12,15 +12,7 @@ local tool runtime. Standalone desktop installers are not yet available.
 
 ## Current editor workflows
 
-Use the **Inspect generic MPC skin** toolbar action to review a foreign skin
-folder without opening a SynthyBoy editing session. The report lists screens,
-definitions, referenced images, missing dependencies and schema differences.
-Use **Edit generic MPC draft** to open a supported complete inline source. Move,
-resize, duplicate, insert or remove existing controls, edit static labels and
-ARGB colours, and append pages. The original remains untouched; Undo/Redo and
-native-folder export are available. Bindings are preserved but not retargetable;
-generic AI, Q-Link assignment, product-specific skins and deployment are disabled.
-Named-root and partial descriptions remain inspection-only.
+Use **Inspect generic MPC skin** or **Edit generic MPC draft** for a [foreign plugin](../workflows.md#generic-inspection-and-editing).
 
 1. Open a folder containing TUI.json and Q-Links.json or a modular layout.json.
    For a verified SynthyBoy `.skin` archive, use the Packages menu.
@@ -40,15 +32,8 @@ Named-root and partial descriptions remain inspection-only.
 
 ## Tutorials
 
-The following are planned guided workflows, not currently available end-to-end.
-Their detailed behavior and acceptance criteria are in the
-[workflow specification](../workflows.md).
-
 - [Create a personal dashboard for a plugin](dashboard.md)
 - [Refactor an existing TUI](refactor.md)
 - [Generate alternative skins and complete missing artwork](variations.md)
 
-Compatibility matters: a schema-valid layout may still be unsupported by the
-plugin binary or target MPC. Never overwrite your active instrument with an
-unverified experimental layout. SynthyBoy-specific package verification does not
-establish compatibility for other plugins.
+See [delivery and compatibility](../delivery.md) before using any exported skin on hardware.

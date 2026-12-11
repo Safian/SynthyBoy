@@ -6,7 +6,7 @@
 
 ![Numbered Note curve controls](images/note.jpg)
 
-MPC XL hardware capture · Init · 2026-12-05
+MPC XL hardware capture · Init
 
 The screenshot shows the default curve with no targets assigned.
 
