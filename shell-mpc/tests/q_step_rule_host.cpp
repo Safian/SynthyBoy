@@ -179,10 +179,10 @@ int main()
     check (steppedAll && stepped > 1000, "every stepped parameter (" + std::to_string (stepped) + ") is a stepped control with its number of values");
     for (const std::string& k : integerSteppers) std::printf ("INFO  integer stepper (relative): %s\n", k.c_str());
     for (const std::string& k : quantisedAmounts) std::printf ("INFO  quantised amount (stays absolute): %s\n", k.c_str());
-    const std::set<std::string> want = { "master.polyphony", "master.bend_range", "master.bend_down_range", "osc1.unison.voices", "osc2.unison.voices", "osc3.unison.voices", "osc4.unison.voices", "chorus.voices", "hyperdim.unison", "voicectl.length" };
-    check (integerSteppers == want, "the integer steppers that are relative are exactly the ten known ones (" + std::to_string (integerSteppers.size()) + ")");
+    const std::set<std::string> want = { "master.polyphony", "master.bend_range", "master.bend_down_range", "osc1.unison.voices", "osc2.unison.voices", "osc3.unison.voices", "osc4.unison.voices", "chorus.voices", "hyperdim.unison", "voicectl.length", "clip.count", "distortion.classic_curve", "filter1.phaser_stages", "filter2.phaser_stages", "filter1.source_gain_law", "filter2.source_gain_law", "rlfo1.source_lfo", "rlfo2.source_lfo", "rlfo3.source_lfo", "rlfo4.source_lfo" };
+    check (integerSteppers == want, "the integer steppers that are relative are exactly the twenty known ones (the counts, curve and law selectors, phaser stages, random LFO sources) (" + std::to_string (integerSteppers.size()) + ")");
     check (quantisedAmounts.count ("osc1.gran.density_grains") == 1 && quantisedAmounts.count ("osc2.gran.density_grains") == 1 && quantisedAmounts.count ("osc3.gran.density_grains") == 1 && quantisedAmounts.count ("osc4.gran.density_grains") == 1, "the grain density (1 .. 64 grains, an amount) stays an absolute knob");
-    check (quantisedAmounts.size() == 73, "the quantised parameters that stay absolute knobs are pinned at 73 (fx order slots, key tracking and other transposes, note and velocity ranges, grain density and count, sample roots): a new one changes this number (" + std::to_string (quantisedAmounts.size()) + ")");
+    check (quantisedAmounts.size() == 108, "the quantised parameters that stay absolute knobs are pinned at 108 (fx order slots, clip notes, velocities and root, key tracking and other transposes, note and velocity ranges, grain density and count, sample roots): a new one changes this number (" + std::to_string (quantisedAmounts.size()) + ")");
     std::printf (fails ? "q_step_rule_host: FAILED (%d)\n" : "q_step_rule_host: OK\n", fails);
     return fails ? 1 : 0;
 }

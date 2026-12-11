@@ -188,8 +188,9 @@ TEST (filter_delay_arena_memory_and_checksum)
     {
         Filter f;
         arenaPrepare (f, 44100.0, t);
-        // before: 66,428 bytes in 16 blocks; after: 30,388 bytes in 1 block
-        CHECK (synthyboy::filters::filterDelayBytes (f) <= 32768u);
+        // one block: the two comb lines of the family with the longest delay (0.25 s + 68 samples each, covering the 2x oversampled imported flanger down to 8 Hz)
+        const size_t combBytes = 2 * (static_cast<size_t> (44100.0 * 0.25) + 64 + 4) * sizeof (float);
+        CHECK (synthyboy::filters::filterDelayBytes (f) <= combBytes);
         CHECK_EQ (synthyboy::filters::filterDelayAllocs (f), static_cast<size_t> (1));
         const std::vector<float> out = arenaRun (f, burst);
         const uint64_t h = arenaHash (out);
