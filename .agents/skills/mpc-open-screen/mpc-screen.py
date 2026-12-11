@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Copyright (C) 2026 Safian Szabolcs
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Open a SynthyBoy screen on the MPC Key 61 without blind taps (project skill mpc-open-screen).
+"""Open and photograph a SynthyBoy screen on the MPC Key 61 or MPC XL.
 
   mpc-screen.py open <screen>     open the screen: a view id (osca, filter2, voice) or a tab name ("Osc A", "Filter 2", "Voice");
                                   it opens the test project first if the device shows the project selector
@@ -9,6 +9,9 @@
   mpc-screen.py open <screen> --photo OUT
                                   open the screen and then take the picture: OUT.png is what the user sees (the host picture with the
                                   plugin's overlay plane composed over it), OUT-host.png the host alone
+  mpc-screen.py capture SCREEN [--temp]
+                                  save a verified reference in docs/screens and refresh its documentation;
+                                  --temp takes a comparison photo in scratch without updating the reference
   mpc-screen.py photo OUT         only the picture of what is on screen now
   mpc-screen.py status            what is on screen: the plugin screen, the project selector, or unknown
   mpc-screen.py footer [N]        what the six footer cells show (key, active, arrow, empty) and the plugin page; with N (1..6) it
