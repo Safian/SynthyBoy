@@ -386,6 +386,8 @@ def visible_target(targets, values):
 
 
 def validate_cases(cases, tabs, controls):
+    from native_ui_params import vst_index
+
     errors, seen = [], set()
     for case in cases:
         case_id = case.get("id")
@@ -397,6 +399,8 @@ def validate_cases(cases, tabs, controls):
         for step in case["steps"] + case.get("restore", []):
             try:
                 op = step["op"]
+                for key in step.get("vst", {}):
+                    vst_index(key)
                 if op == "navigate":
                     view = step["view"]
                     if view not in tabs: raise ValueError(f"unknown view {view}")

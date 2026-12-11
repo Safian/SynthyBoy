@@ -16,7 +16,7 @@ from PIL import Image, ImageChops, ImageOps
 
 from device import XL, Unavailable, navigate, recognise
 from shard import MODELS, add_shard, selected
-from inventory import VIEW_IDS, absolute_rect, inventory, locate, resolve
+from inventory import VIEW_IDS, absolute_rect, inventory, resolve
 from validate_synthyboy_skin import read_imports
 
 

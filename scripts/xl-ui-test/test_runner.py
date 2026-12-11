@@ -81,6 +81,13 @@ class RunnerTest(unittest.TestCase):
         self.dev.snapshot.assert_called_once_with(vst=True)
         self.assertEqual(result["vst"], {"2944": .5})
 
+    def test_named_vst_expectation_reads_current_host_index(self):
+        from native_ui_params import MOD_NAVIGATION
+        self.dev.snapshot = unittest.mock.Mock(return_value={"vst": {MOD_NAVIGATION: 1.0}})
+        result = {}
+        self.runner.expect({"vst": {"MOD_NAVIGATION": 1.0}}, {}, result)
+        self.assertEqual(result["vst"], {"MOD_NAVIGATION": 1.0})
+
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
