@@ -17,8 +17,7 @@ description: SynthyBoy MPC operations: building, packaging and installing for th
 Use the [mpc-open-screen skill](../mpc-open-screen/SKILL.md): `python3 .agents/skills/mpc-open-screen/mpc-screen.py [--device xl] open "Osc A" --photo <out>` (tab name or view id; also `photo`, `status`, `list`). It confirms every step and taps nothing on an unknown screen. No hand-made tap coordinates, no other capture script. When tabs or sub-tabs change, update the tool's tab table in the same change.
 
 ## Screen image library
-For every current screen capture or refresh use the [mpc-screen-photo skill](../mpc-screen-photo/SKILL.md).
-- After changing a screen, refresh its current image from the deployed hardware when available; capture host and overlay together.
+Follow the [hardware photo and UI closure workflow](../mpc-screen-photo/SKILL.md) whenever the screen changes.
 - All screen captures and full-screen previews live only in `docs/screens/`, one flat directory: one current image `<screen>.jpg` per screen, plus the fixed historical `<screen>_old.jpg` references. No aliases, metadata files, comparison sheets or state variants there; screen names and provenance live in `scripts/screen-catalog.json`.
 - Screen renderers write their canonical image to that one path; documentation and HTML link to it. No copies in `docs/ui-map`, `docs/usermanual/img`, `docs/ui-components/` or elsewhere. Alternative states, comparison renders and debugging captures use temporary paths outside the repository.
 - Component artwork stays in `components/native/<name>/img/`; icons, fonts, filmstrips and runtime skin/overlay backgrounds are not screen captures. Do not present an unverified or rejected preview as a current hardware capture.

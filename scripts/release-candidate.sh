@@ -3,7 +3,7 @@
 # Copyright (C) 2026 Safian Szabolcs
 # SPDX-License-Identifier: AGPL-3.0-or-later
 #
-# usage: scripts/release-candidate.sh --source-url URL [--out DIR] [--jobs N] [--sequential] [--skip-check] [--allow-dirty] [--skin-archive FILE]
+# usage: scripts/release-candidate.sh --source-url URL [--out DIR] [--jobs N] [--sequential] [--skip-check] [--allow-dirty] [--skin-archive FILE] [--screen-base REF]
 #   Runs side by side (two heavy slots): the full check of the tree (scripts/check-merged.sh --full) and the release build of both
 #   architectures (scripts/build-mpc.sh --release --arch all, in its own build tree). When both pass it packs the two archives
 #   (scripts/package-mpc-release.py: SynthyBoy-MPC-<version>-armv7.zip and -aarch64.zip, each with its .sha256).
@@ -11,7 +11,8 @@
 #   --out DIR         where everything goes (default: ../.hw-local/mpc-builds/rc-<version>-<commit> next to the project folder)
 #   --jobs N          build jobs per run (default 4)
 #   --sequential      the check first, the build only when it passed (one heavy slot)
-#   --skip-check      build and pack only (for a tree whose full check already passed at this commit)
+#   --skip-check      skip the full suite if it already passed at this commit. The photo check still runs.
+#   --screen-base REF compare the current UI against the commit before the work
 #   --allow-dirty     accept uncommitted tracked changes (the archives then do not match a commit)
 #   --skin-archive FILE  select one verified skin for both release architectures
 # The version comes from mpc-package/version.xml. Nothing is installed, pushed or tagged.
@@ -21,13 +22,14 @@ set -u
 here=$(cd "$(dirname "$0")" && pwd)
 repo=$(cd "$here/.." && pwd)
 cd "$repo"
-url=""; out=""; skin_archive=""; jobs=4; sequential=0; skip_check=0; allow_dirty=0
+url=""; out=""; skin_archive=""; jobs=4; sequential=0; skip_check=0; allow_dirty=0; screen_base=""
 while [ $# -gt 0 ]; do
     case "$1" in
-        -h|--help) sed -n '6,19p' "$0"; exit 0 ;;
+        -h|--help) sed -n '6,20p' "$0"; exit 0 ;;
         --source-url) url=${2-}; shift 2 ;;
         --out) out=${2-}; shift 2 ;;
         --jobs) jobs=${2-}; shift 2 ;;
+        --screen-base) [ "$#" -ge 2 ] && [ -n "$2" ] || { echo "release-candidate.sh: --screen-base requires a revision" >&2; exit 2; }; screen_base=$2; shift 2 ;;
         --skin-archive) [ "$#" -ge 2 ] && [ -n "$2" ] || { echo "release-candidate.sh: --skin-archive requires a file" >&2; exit 2; }; skin_archive=$2; shift 2 ;;
         --sequential) sequential=1; shift ;;
         --skip-check) skip_check=1; shift ;;
@@ -48,7 +50,9 @@ slot=${BUILDSLOT-"$repo/../.hw-local/tools/buildslot.sh"}
 heavy() { if [ -x "$slot" ] || [ -f "$slot" ]; then bash "$slot" "$@"; else "$@"; fi; }
 
 run_check() {   # check-merged.sh takes its own build slots
-    bash "$here/check-merged.sh" --full --jobs "$jobs" --log "$out/check.log" > "$out/check.summary" 2>&1
+    local args=()
+    if [ -n "$screen_base" ]; then args+=(--screen-base "$screen_base"); fi
+    bash "$here/check-merged.sh" --full --jobs "$jobs" --log "$out/check.log" ${args[@]+"${args[@]}"} > "$out/check.summary" 2>&1
 }
 run_build() {
     rm -rf "$out/plugin"
@@ -58,6 +62,9 @@ run_build() {
 }
 check_status=0; build_status=0
 if [ "$skip_check" = 1 ]; then
+    photo_args=()
+    if [ -n "$screen_base" ]; then photo_args+=(--base "$screen_base"); fi
+    python3 "$here/screen_freshness.py" ${photo_args[@]+"${photo_args[@]}"} || exit 1
     run_build; build_status=$?
 elif [ "$sequential" = 1 ]; then
     run_check; check_status=$?

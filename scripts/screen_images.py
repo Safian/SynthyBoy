@@ -30,10 +30,8 @@ def export_path(path):
     return path
 
 
-def save_screen(image, path):
-    path = export_path(path)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    # Encode before touching the published file, then replace it atomically.
+def encode_screen(image, path):
+    """Encode the canonical photo before any files are replaced."""
     encoded = io.BytesIO()
     if path.suffix.lower() in ('.jpg', '.jpeg'):
         image.convert('RGB').save(encoded, format='JPEG', quality=95, subsampling=0, optimize=True)
@@ -43,17 +41,27 @@ def save_screen(image, path):
         if file_format is None:
             raise ValueError(f'Unsupported screen export format: {path.suffix}')
         image.save(encoded, format=file_format, optimize=True)
+    return encoded.getvalue()
+
+
+def atomic_write(path, data):
+    path.parent.mkdir(parents=True, exist_ok=True)
     temporary = None
     try:
         with NamedTemporaryFile(prefix='.' + path.stem + '-', suffix='.tmp', dir=path.parent, delete=False) as output:
             temporary = Path(output.name)
-            output.write(encoded.getvalue())
+            output.write(data)
         temporary.chmod(0o644)
         os.replace(temporary, path)
     finally:
         if temporary is not None:
             temporary.unlink(missing_ok=True)
     return path
+
+
+def save_screen(image, path):
+    path = export_path(path)
+    return atomic_write(path, encode_screen(image, path))
 
 
 def require_external_output(path):

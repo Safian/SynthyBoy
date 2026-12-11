@@ -42,13 +42,26 @@ import os
 import subprocess
 import sys
 import time
+from pathlib import Path
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = str(Path(__file__).resolve().parent)
+ROOT = Path(HERE).parents[2]
 SHOT_DIR = os.environ.get("MPC_SHOT_DIR", os.environ.get("TMPDIR", "/tmp"))
 STATUS = "/tmp/synthyboy-overlay-status.txt"
 BODY_Y = (110, 735)       # the page body of the 1280x800 picture: `tap` never touches the host header above or the footer below
 STATUS_MAX_AGE_S = 10    # the plugin rewrites its status file about once a second while it runs; the file outlives an app restart
-TOOLS = os.environ.get("MPC_TOOLS") or os.path.normpath(os.path.join(HERE, "..", "..", "..", "..", ".hw-local", "mpc-tools"))   # holds the device tools built by tools/mpc-device/build.sh
+def shared_tools():
+    if tools := os.environ.get("MPC_TOOLS"):
+        return tools
+    try:
+        common = subprocess.check_output(["git", "-C", str(ROOT), "rev-parse", "--path-format=absolute",
+                                          "--git-common-dir"], text=True, stderr=subprocess.DEVNULL).strip()
+    except (OSError, subprocess.CalledProcessError):
+        return str(ROOT.parent / ".hw-local/mpc-tools")
+    return str(Path(common).resolve().parents[1] / ".hw-local/mpc-tools")
+
+
+TOOLS = shared_tools()  # holds the device tools built by tools/mpc-device/build.sh
 
 # Device profiles: host, verification status, rotation, footer geometry, reference image
 PROFILES = {
@@ -98,7 +111,8 @@ class Device:
     def _host(self):
         """The device address: scripts/device-env.sh reads the environment or devices.env and names both when it is missing."""
         reader = os.path.join(HERE, "..", "..", "..", "scripts", "device-env.sh")
-        done = subprocess.run(["bash", reader, self.profile["host_var"]], capture_output=True, text=True)
+        done = subprocess.run(["bash", reader, self.profile["host_var"]], capture_output=True, text=True,
+                              env={**os.environ, "MPC_TOOLS": TOOLS})
         if done.returncode != 0:
             raise SystemExit(done.stderr.strip())
         return done.stdout.strip()
@@ -120,9 +134,8 @@ class Device:
                 subprocess.run(self._argv("cat > %s && chmod +x %s" % (device_path, device_path)), input=f.read(), capture_output=True)
         setattr(self, "_have_" + os.path.basename(device_path), True)
 
-    def status(self):
-        """(state, view) of the plugin, or (state, None) when the plugin shows no screen. A status file older than STATUS_MAX_AGE_S
-        is what a previous run of the app left behind: it is not a shown screen."""
+    def status_fields(self):
+        """Read one status snapshot, ignoring files from an earlier run."""
         out = self._ssh("echo age $(( $(date +%%s) - $(stat -c %%Y %s 2>/dev/null || echo 0) )); cat %s 2>/dev/null" % (STATUS, STATUS))
         lines = out.splitlines()
         try:
@@ -130,13 +143,13 @@ class Device:
         except (IndexError, ValueError):
             age = 1 << 30
         if age > STATUS_MAX_AGE_S:
-            return "stale status file (%d s old)" % age, None
-        state = view = None
-        for line in lines[1:]:
-            if line.startswith("state:"):
-                state = line.split(":", 1)[1].strip()
-            elif line.startswith("view:"):
-                view = line.split(":", 1)[1].strip()
+            return {"state": f"stale status file ({age} s old)"}
+        return {key: value.strip() for key, separator, value in (line.partition(":") for line in lines[1:]) if separator}
+
+    def status(self):
+        """Return the visible view, if any, alongside the device state."""
+        fields = self.status_fields()
+        state, view = fields.get("state"), fields.get("view")
         if state is None or not state.startswith("visible") or view in (None, "none"):
             return state, None
         return state, view
@@ -512,6 +525,7 @@ def main(argv):
     args = list(argv)
     device_name = os.environ.get("MPC_DEVICE", "k61")
     photo = page = None
+    temp = False
     rest = []
     i = 0
     while i < len(args):
@@ -525,6 +539,9 @@ def main(argv):
             else:
                 photo = args[i + 1]
             i += 2
+        elif args[i] == "--temp":
+            temp = True
+            i += 1
         elif args[i].startswith("--") and args[i] not in ("--help",):
             sys.exit("mpc-screen: unknown option %s" % args[i])
         else:
@@ -538,6 +555,8 @@ def main(argv):
     if not args or args[0] in ("-h", "--help"):
         print(__doc__)
         return 0
+    if temp and args[0] != "capture":
+        sys.exit("mpc-screen: --temp is only available for capture")
     if args[0] == "list":
         for v, name, key, sub in TABS:
             print("%-11s %-9s key %d  sub-tab %d  footer page %d" % (v, name, key + 1, sub + 1, key // 5 + 1))
@@ -545,6 +564,16 @@ def main(argv):
     if not profile["verified"]:
         print("mpc-screen: the %s profile is not verified on the device; check the result on the screenshot" % device_name)
     dev = Device(profile)
+    if args[0] == "capture":
+        if len(args) < 2 or photo is not None or page is not None:
+            sys.exit("usage: mpc-screen.py [--device k61|xl] capture SCREEN [--temp]")
+        sys.path.insert(0, str(ROOT / "scripts"))
+        from screen_capture import capture
+        try:
+            capture(dev, device_name, " ".join(args[1:]), temp, TOOLS, SHOT_DIR, navigate, time.sleep)
+        except (OSError, ValueError) as error:
+            sys.exit(f"mpc-screen: capture failed: {error}")
+        return 0
     if args[0] == "status":
         state, view = dev.status()
         if view:
@@ -590,7 +619,7 @@ def main(argv):
     elif args[0] == "photo" and len(args) == 2 and photo is None:
         photo = args[1]
     else:
-        sys.exit("usage: mpc-screen.py [--device k61|xl] open [<screen>] [--photo OUT] | photo OUT | footer [N] | tap X Y --page VIEW | status | list")
+        sys.exit("usage: mpc-screen.py [--device k61|xl] open [<screen>] [--photo OUT] | capture SCREEN [--temp] | photo OUT | footer [N] | tap X Y --page VIEW | status | list")
     if photo is not None:
         time.sleep(1.0)      # the page settles after the last tap
         try:
