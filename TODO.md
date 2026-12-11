@@ -18,6 +18,10 @@ Ezt a szakaszt a 0.9-es verziótól kell elővenni.
 
 ## Eszközön megnézendők (az owner végigjárja; a megjegyzés a tétel alá kerül)
 
+### Moduláció
+
+- [ ] T-366 [DEVICE] Futtasd az XL-en a `scripts/xl-ui-test/cases.json` öt érintett esetét (`env1.targets`, `lfo1.targets`, `rnd1.targets`, `mod.source-group-popup`, `mod.destination-group-popup`). Kész, ha a célpontoldalak fejléce és BACK gombja látható, és mindkét csoportlistát meg lehet nyitni, majd bezárni.
+
 ### Osc
 
 - [ ] [DEVICE] Ellenőrizd a skálaváltás és a Snap Note hanghatását az XL-en. A jobb alsó zongorán a fehér C és a fekete C# a megfelelő hangot kapcsolja. Kész, ha a kiválasztott skála és a Snap Note állapota a várt hangmagasságot adja.
@@ -88,7 +92,6 @@ Ezt a szakaszt a 0.9-es verziótól kell elővenni.
 
 ## Kód, dokumentáció, döntések (eszköz nélkül)
 
-- [ ] T-364 A csomagépítés alapértelmezett skin-archívuma (`mpc-package/skins/Studio.zip`) nem egyezik a mostani UI-szerződéssel (`build-mpc.sh`: 'Functional UI contract differs from reference'); a build csak `-- --skins skin` kapcsolóval megy. Kész: az archívum újragenerálva a mostani skinből, a `build-k61.sh` / `build-xl.sh` kapcsoló nélkül lefut.
 - [ ] T-349 Key 61 hardveres ellenőrzés: válts Mod, LFO, RND és Filter között. Ellenőrizd a Mod lista zárását és a késői írások eldobását, az ADD TARGET helyes forrását, a Filter STYLE kijelzését és a Q-Link célpontját. Kész, ha az élő ellenőrzés sikerült, a képek frissültek, és egy külön A/B/A mérés igazolja a fülváltás idejét.
 - [ ] T-346 Az Osc A nyugvó görbéje az XL-en a host képében marad halványítás és ébresztés közben. A 2D–STACK–2D és a POWER-próbában az overlay átveszi a rajzolást, majd a görbe visszakerül a host képébe (`../.hw-local/mpc-perf/xl-t346-wave-handoff/`). A Key 61-en a GPU-réteg tartja láthatóan a görbét. Hostpufferbe írás nélkül is látszott a váltás mindkét irányában, halványítás alatt és ébresztés után (m-177). Nyitott: a statikus képben látható kis oldaljelölők eltakarása anélkül, hogy az oldalazonosítás sérülne. A külön, helyi Key 61 böngészős élőkép (`scripts/k61-live-screen.py`) mutatja a görbét a 2D–STACK átmenetben és standby alatt is. A gyári MPC Remote Screen Viewerben az Osc A görbéje üres. Az XL nyers primary-plane mentésében látható görbe sem jelent meg a Viewerben (`d3a53e633`). A gyári Viewer támogatása félretéve. Folytatható, ha az MPC hostja hozzáférést ad a Remote Screen képforrásához. Az eltérés [ismert hibaként szerepel az OSC kézikönyvében](docs/usermanual/en/oscillators.md). Az újbóli eszközpróbán a gyári Viewerben a görbének nyugalomban, 2D–STACK váltás közben és standby alatt is látszania kell.
 - [ ] T-334 A panel konténer listanyitói Enterre a `ListOpen` Button fogantyúján `Toggle Switch`-et írnak (`components/style.py` `list_open_actions (button=...)`); arra, hogy a `ResetOnGestureEnd/Parameter <slot>` leképezésen át a `Toggle Switch` újra élesít-e (a nyitó írás > 0.5 nyitási kérés, soha nem tárolt), nincs forrás (SDK `ui-reference.md` 4.2, 7.2 csak a modifier nevét és a `Toggle Switch` handlert írja). A kód: a plugin oldali újraélesítés lehetősége `shell-mpc/choice_list_slots.h`. Kész, ha forrás vagy az owner szava dönt a plugin oldali újraélesítésről.

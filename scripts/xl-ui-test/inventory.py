@@ -1,10 +1,16 @@
 """Resolve actions, controls, bounds and parameter mappings from the installed TUI's definition tree."""
+# Copyright (C) 2026 Safian Szabolcs
+# SPDX-License-Identifier: AGPL-3.0-or-later
 import json
 import re
+import sys
 from collections import Counter
 from functools import lru_cache
 from itertools import product
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from validate_synthyboy_skin import read_imports
 
 
 VIEW_IDS = {"Play": "play1", "Macros": "macros", "Osc A": "osca", "Osc B": "oscb", "Osc C": "oscc",
@@ -52,7 +58,7 @@ def absolute_rect(bounds, parent):
 
 
 def inventory(tui_path, *, visual_leaves=False, skin_dir=None, popup=None):
-    page = json.loads(Path(tui_path).read_text())["pageData"]
+    page = read_imports(tui_path, require_listed_definitions=False)["pageData"]
     defs = {d["key"]: d["value"] for d in page["componentDefinitions"]["localComponentDefinitions"]}
     tabs, controls = {}, []
     art_path = Path(skin_dir) if skin_dir is not None else Path(tui_path).parent

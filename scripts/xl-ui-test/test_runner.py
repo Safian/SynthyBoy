@@ -1,4 +1,6 @@
 """Offline checks of the XL suite's evidence, layout and result accounting."""
+# Copyright (C) 2026 Safian Szabolcs
+# SPDX-License-Identifier: AGPL-3.0-or-later
 import json
 import tempfile
 import types
@@ -36,6 +38,15 @@ class DeviceFixture:
 
 
 class RunnerTest(unittest.TestCase):
+    def test_targets_and_mod_group_controls_resolve_in_the_packaged_skin(self):
+        here = Path(__file__).resolve().parent
+        tabs, controls = inventory(here.parents[1] / "skin" / "TUI.json")
+        case_ids = {"env1.targets", "lfo1.targets", "rnd1.targets",
+                    "mod.source-group-popup", "mod.destination-group-popup"}
+        cases = [case for case in json.loads((here / "cases.json").read_text()) if case["id"] in case_ids]
+        self.assertEqual({case["id"] for case in cases}, case_ids)
+        self.assertEqual(validate_cases(cases, tabs, controls), [])
+
     def test_sub_proportional_dial_geometry_matches_native_pixel_coordinates(self):
         bounds = {"boundsType":"Proportional", "bounds":"0.16 0.03 0.68 0.6"}
         self.assertEqual(absolute_rect(bounds,(14,604,216,128)), (48,607,146,76))
