@@ -201,8 +201,16 @@ TEST (imported_single_oscillator_start_uses_the_number_of_previously_held_keys)
         CHECK (std::sqrt (sum / (actual.left.size() - 2500)) < 0.0001);
     }
     uint32_t phase = 0;
-    CHECK (!synth::classicwt::singleStandardPhase (4, 5, phase));
-    CHECK (!synth::classicwt::singleStandardPhase (0, 12, phase));
+    using synth::classicwt::singleStandardPhase;
+    // Independent saw harmonic fits, in turns; the cold note has serial zero.
+    CHECK (singleStandardPhase (4, 4, phase));
+    CHECK_NEAR (phase / 4294967296.0, 0.42653159, 2e-8);
+    CHECK (singleStandardPhase (0, 13, phase));
+    CHECK_NEAR (phase / 4294967296.0, 0.906317234, 2e-8);
+    CHECK (!singleStandardPhase (4, 5, phase));
+    CHECK (!singleStandardPhase (4, 3, phase));
+    CHECK (!singleStandardPhase (0, 14, phase));
+    CHECK (!singleStandardPhase (5, 5, phase));
 }
 
 TEST (imported_mono_unison_carries_phase_across_an_adjacent_note)
@@ -360,23 +368,25 @@ TEST (imported_modulation_envelope_output_is_linear_with_squared_sustain)
 
 TEST (imported_oscillator_level_modulation_clamps_at_full_scale)
 {
-    const auto render = [] (bool classic, float depth)
+    const auto render = [] (float level, float depth)
     {
         auto e = make();
-        set (*e, "matrix.classic_transfer", classic ? 1.0f : 0.0f);
-        set (*e, "osc1.level", 100.0f);
+        set (*e, "matrix.classic_transfer", 1.0f);
+        set (*e, "osc1.level", level);
         set (*e, "mod01.source", srcChoice ("fixed"));
         set (*e, "mod01.destination", dstChoice ("osc1.level"));
         set (*e, "mod01.amount", depth);
         return renderNote (*e, 60, 1.0f, 0.12, 0.12);
     };
-    const auto base = render (true, 0.0f);
-    const auto limited = render (true, 25.0f);
-    const auto native = render (false, 25.0f);
+    const auto base = render (100.0f, 0.0f);
+    const auto limited = render (100.0f, 25.0f);
+    // Below the limit this same slot must actually move the square-law knob.
+    const auto moved = render (25.0f, 25.0f);
+    const auto expected = render (56.25f, 0.0f);
     const double rms = rmsOf (base.l, 1440, 4800);
     CHECK (rms > 0.001);
     CHECK_NEAR (rmsOf (limited.l, 1440, 4800), rms, 1.0e-5);
-    CHECK (rmsOf (native.l, 1440, 4800) > 1.2 * rms);
+    CHECK_NEAR (rmsOf (moved.l, 1440, 4800), rmsOf (expected.l, 1440, 4800), 1.0e-5);
 }
 
 TEST (imported_filter_drive_uses_the_source_curve_and_its_output_gain)

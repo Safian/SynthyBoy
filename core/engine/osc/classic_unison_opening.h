@@ -358,26 +358,47 @@ struct StandardDraws
 };
 // Cold common draw from the phase difference of fixed and random sine captures.
 inline constexpr uint32_t kColdStandardPhase = 0x0d0bf440u; // Q0.32 turns
-// Isolated Osc A, one unison lane, standard polyphonic profile. Rows count
-// keys still held at the start; columns count starts since preset reset.
-// Fixed-phase and randomized sine captures agree across separate pitch sets
-// and timings. Other start contexts continue to use their normal draw source.
-inline constexpr uint32_t kSingleStandardPhase[4][12] = {
-    { kColdStandardPhase, 0x04617460u, 0x0153df84u, 0x0220e3e4u, 0xc84d7800u, 0xb6dd3700u,
-      0xc911f100u, 0xcb966000u, 0xe4352500u, 0x66a22200u, 0xc19b9500u, 0x7cd50c00u },
-    { 0, 0xdb893500u, 0xd0560700u, 0xd7dd3800u, 0x7bb85700u, 0x549ddd00u,
-      0x31b521c0u, 0xa6861700u, 0x414ca500u, 0x712f2980u, 0x47a4de00u, 0xb88ba400u },
-    { 0, 0, 0xc4711400u, 0x2fabab80u, 0xff341300u, 0xe8ab5000u,
-      0x51a74400u, 0x97133800u, 0xf91e9d00u, 0x9c8cdc00u, 0x8850aa00u, 0xb7d32700u },
-    { 0, 0, 0, 0x6a615800u, 0x81ee0e00u, 0xf425e600u,
-      0x509a3780u, 0x23b74040u, 0x993c0500u, 0x6f4cc280u, 0xd4314600u, 0x5d333780u }
+// Isolated Osc A, one unison lane. Each row begins at the first possible
+// serial for that held-key count. Only the measured part of each row is used.
+struct SinglePhaseRow
+{
+    const uint32_t* draws;
+    unsigned count;
+    template<unsigned N>
+    constexpr SinglePhaseRow (const uint32_t (&values)[N]) noexcept : draws (values), count (N) {}
+};
+
+inline constexpr uint32_t kSingleDetached[] = {
+    kColdStandardPhase, 0x04617460u, 0x0153df84u, 0x0220e3e4u, 0xc84d7800u, 0xb6dd3700u,
+    0xc911f100u, 0xcb966000u, 0xe4352500u, 0x66a22200u, 0xc19b9500u, 0x7cd50c00u, 0xe8a64a00u, 0xe8046800u
+};
+inline constexpr uint32_t kSingleHeld1[] = {
+    0xdb893500u, 0xd0560700u, 0xd7dd3800u, 0x7bb85700u, 0x549ddd00u, 0x31b521c0u,
+    0xa6861700u, 0x414ca500u, 0x712f2980u, 0x47a4de00u, 0xb88ba400u, 0x53b91280u, 0x95187100u
+};
+inline constexpr uint32_t kSingleHeld2[] = {
+    0xc4711400u, 0x2fabab80u, 0xff341300u, 0xe8ab5000u, 0x51a74400u, 0x97133800u,
+    0xf91e9d00u, 0x9c8cdc00u, 0x8850aa00u, 0xb7d32700u, 0xc115d700u, 0x8eea5500u, 0xebcb3100u
+};
+inline constexpr uint32_t kSingleHeld3[] = {
+    0x6a615800u, 0x81ee0e00u, 0xf425e600u, 0x509a3780u, 0x23b74040u, 0x993c0500u,
+    0x6f4cc280u, 0xd4314600u, 0x5d333780u, 0x167395e0u, 0xafecff00u, 0x86f6bc00u
+};
+inline constexpr uint32_t kSingleHeld4[] = { 0x6d312c80u };
+inline constexpr SinglePhaseRow kSingleStandardPhase[] = {
+    kSingleDetached, kSingleHeld1, kSingleHeld2, kSingleHeld3, kSingleHeld4
 };
 
 inline bool singleStandardPhase (int held, uint32_t serial, uint32_t& phase) noexcept
 {
-    if (held < 0 || held >= 4 || serial < static_cast<uint32_t> (held) || serial >= 12)
+    if (held < 0 || static_cast<unsigned> (held) >= sizeof (kSingleStandardPhase) / sizeof (SinglePhaseRow)
+        || serial < static_cast<uint32_t> (held))
         return false;
-    phase = kSingleStandardPhase[held][serial];
+    const auto& row = kSingleStandardPhase[held];
+    const uint32_t index = serial - static_cast<unsigned> (held);
+    if (index >= row.count)
+        return false;
+    phase = row.draws[index];
     return true;
 }
 

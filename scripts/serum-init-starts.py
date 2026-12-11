@@ -4,7 +4,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Use the sine/sine-fixed and saw/saw-fixed presets from serum-init-saw.py controls.
 Calibration uses two independent sets of timings and keys. Verification compares a
-new saw phrase and two phrases that exceed the measured start context.
+new saw phrase and two boundary cases. Pass --phrase FILE to verify a single held-out note script.
 """
 
 import argparse
@@ -118,7 +118,45 @@ def calibrate(args):
                           for (held, serial), v in sorted(cells.items())}}
 
 
+def verify_phrase(args):
+    """Render one saw phrase and score stereo samples without alignment or level fitting."""
+    notes = []
+    for token in args.phrase.read_text().strip().split(','):
+        key, velocity, start, hold = token.strip().split(':')
+        note = int(key), int(velocity), float(start), float(hold)
+        if not (0 <= note[0] <= 127 and 1 <= note[1] <= 127 and note[2] >= 0 and note[3] > 0):
+            raise ValueError(f'invalid held-out note: {token}')
+        if notes and note[2] < notes[-1][2]:
+            raise ValueError('notes must be ordered by start time')
+        notes.append(note)
+    reference, native = samples(args, 'saw', 'holdout', notes, native=True)
+    if reference.shape != native.shape:
+        raise ValueError('reference and native lengths differ')
+    def score(lo, hi):
+        x = reference[lo:hi].astype(float)
+        y = native[lo:hi].astype(float)
+        error = y - x
+        mismatches = np.any(reference[lo:hi].view('uint32') != native[lo:hi].view('uint32'), axis=1)
+        power = np.linalg.norm(x)
+        return {'frames': len(x), 'different_frames': int(mismatches.sum()),
+                'relative_rms_percent': float(100 * np.linalg.norm(error) / power) if power else None,
+                'peak_error': float(np.abs(error).max())}
+    result = {'full': score(0, len(reference)), 'isolated_sustain': {}}
+    prior_end = 0.0
+    for i, (_, _, start, hold) in enumerate(notes):
+        # The Init release is shorter than this guard. Exclude every other note and its tail.
+        lo = round((max(start, prior_end) + .030) * args.rate)
+        end = start + hold
+        hi = round(min(end, notes[i+1][2] if i+1 < len(notes) else end) * args.rate)
+        if hi > lo:
+            result['isolated_sustain'][str(i+1)] = score(lo, hi)
+        prior_end = max(prior_end, end)
+    return result
+
+
 def verify(args):
+    if args.phrase:
+        return verify_phrase(args)
     phrase = [(57,62,.137,.61), (82,84,.181,.17), (65,111,.289,.67), (49,72,.378,.21),
               (71,91,.522,.49), (45,108,.80,.35), (55,68,1.31,.125), (68,119,1.53,.145),
               (77,93,1.72,.23), (59,76,1.80,.24), (43,91,2.2,.19), (81,103,2.45,.14)]
@@ -147,6 +185,7 @@ def main():
             for option in ('importer', 'renderer', 'library'):
                 cmd.add_argument('--' + option, type=Path, required=True)
             cmd.add_argument('--rate', type=int, default=RATE, help='non-48 kHz needs a reference host accepting --sr')
+            cmd.add_argument('--phrase', type=Path, help='score one saved note:velocity:start:hold script (comma separated)')
             cmd.add_argument('--tier', choices=['high', 'low'], default='high')
     args = parser.parse_args()
     if args.command == 'calibrate':
