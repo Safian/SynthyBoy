@@ -12,6 +12,18 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check MPC screen photos
+        env:
+          PHOTO_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [[ -n "$PHOTO_BASE" && ! "$PHOTO_BASE" =~ ^0+$ ]]; then
+            python3 scripts/screen_freshness.py --base "$PHOTO_BASE"
+          else
+            python3 scripts/screen_freshness.py
+          fi
 
       - name: Configure
         run: cmake -B build -S . -DSYNTHYBOY_BUILD_TESTS=ON

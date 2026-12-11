@@ -22,4 +22,4 @@ For a single native target use `scripts/core-test.sh TARGET... [-- REGEX]`. For 
 
 - Keep changes focused. Follow the [architecture](docs/ARCHITECTURE.md) and [project rules](AGENTS.md).
 - Update the matching documentation with the behavior it describes. Leave generated build artifacts and local paths out of commits.
-- Run the checks for the affected layer and include results in the pull request.
+- Run the checks for the affected layer and include results in the pull request. For UI work, follow the [hardware photo and UI closure workflow](.agents/skills/mpc-screen-photo/SKILL.md).

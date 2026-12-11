@@ -1,14 +1,18 @@
 ---
 name: mpc-screen-photo
-description: Take or refresh the current SynthyBoy screen picture from a real Akai MPC (docs/screens). Use for photo and screenshot requests and after a screen change, to refresh its current image.
+description: Capture an MPC screen as the current SynthyBoy reference. Use for screen photos and to close any visible UI change.
 ---
 
 # Current MPC screen picture
 
-Prerequisites: those of the `mpc-open-screen` skill (device access, device tools, test project).
+Follow the [device navigation prerequisites](../mpc-open-screen/SKILL.md). Build and install the standard developer package from the current checkout so the device publishes screen status. Open the required detail page on the MPC before capturing it.
 
-1. Open the requested screen on the target device with `mpc-open-screen` (`python3 .agents/skills/mpc-open-screen/mpc-screen.py [--device xl] open "<tab name>" --photo <temporary path>`). It confirms the screen from the plugin status file and photographs the full display: the host picture with the visible plugin overlay and the native controls. No other capture script exists. After a fix, check that the fixed package is the one running; wait for the screen change to finish.
-2. Look at the picture. It must show the requested screen in its actual state, including any display fault. When a capture fails keep the current JPG.
-3. Take the screen name from `scripts/screen-catalog.json`. From the repository root call `save_screen(image, screen_path(name))` of `scripts/screen_images.py` to overwrite `docs/screens/<name>.jpg`, the one place of the current picture. Keep intermediate frames in memory. `<name>_old.jpg` files are fixed historical references.
-4. Update the source note of the catalogue entry (the device and the identified build) in `scripts/screen-catalog.json`, then edit `docs/ui-components/native-katalogus.html` directly (no generator). Show the saved JPG in the reply.
-5. Run `python3 scripts/build-control-reference.py` after saving the current photo. It creates the numbered manual image and updates the linked control reference. Control order and positions live in `docs/usermanual/controls/controls.json`. Edit the entries when the controls or their positions change.
+```sh
+python3 .agents/skills/mpc-open-screen/mpc-screen.py --device xl capture Play
+```
+
+By default, the command confirms the view before and after the grab, checks the installed package against the checkout and saves the host and overlay together to the [screen collection](../../../docs/screens/). It updates the catalog, gallery and numbered manual together. The Sub and FX variants share their hardware view status, so the command shows a temporary picture path and asks for visual confirmation in the terminal before saving. For changed control positions, update the [numbered control data](../../../docs/usermanual/controls/controls.json) before capturing. Show the saved JPG in the reply.
+
+Add `--temp` for older packages, interrupted states and comparisons. This writes to an external scratch directory and leaves the reference photos and capture records untouched.
+
+Before closing a UI change, run `python3 scripts/screen_freshness.py --base BASE`, where `BASE` is the commit before the work. Capture every screen the check reports and include the photos and their catalog records with the UI changes. The integration check, CI and release candidate run the same check. A capture from a different UI revision stays in scratch and does not satisfy this check.

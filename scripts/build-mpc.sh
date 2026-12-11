@@ -197,6 +197,17 @@ gate_stop_all() {
 }
 trap 'gate_stop_all; rm -rf "$gate_dir"' EXIT
 trap 'exit 1' HUP INT TERM
+
+# Save references only from the standard full build, with its tracked skin.
+photo_inputs=
+if [[ "$skin_only" != 1 && -n "$skin_archive" && ${#cmake_args[@]} == 1 &&
+      "$(git -C "$repo_root" rev-parse --show-toplevel 2>/dev/null || true)" == "$repo_root" ]]; then
+    photo_skin=$(cat "$repo_root/mpc-package/skins/active-skin.txt")
+    if cmp -s "$skin_archive" "$repo_root/mpc-package/skins/$photo_skin"; then
+        photo_inputs="$gate_dir/screen-photo-inputs.json"
+        python3 "$repo_root/scripts/screen_freshness.py" --build-inputs "$photo_inputs" || exit 1
+    fi
+fi
 gate_wait() { # names...
     local pending=("$@") rest n rc
     while (( ${#pending[@]} )); do
@@ -442,6 +453,10 @@ if [[ "$validate" == 1 ]]; then
 fi
 
 gate_wait skin_final
+
+if [[ -n "$photo_inputs" ]]; then
+    python3 "$repo_root/scripts/screen_freshness.py" --stamp-package "$plugin_folder" --inputs "$photo_inputs" || exit 1
+fi
 
 # Serialize the directory replacement when builds share one output root.
 python3 - "$plugin_folder" "$published_folder" "$package_stage/previous" <<'PYTHON'
