@@ -48,9 +48,10 @@ FxIndex build()
     f.filterCutoff = K ("fxfilter.cutoff");
     f.classicLimit = K ("compressor.classic_limit");
     const auto& dist = fxTypeDescriptor (kFxTypeDistortion);
-    const int curve = K ("distortion.classic_curve"), classicMix = K ("distortion.classic_mix");
+    const int curve = K ("distortion.classic_curve"), classicMix = K ("distortion.classic_mix"), type = K ("distortion.type");
     for (int k = 0; k < dist.count; ++k)
     {
+        if (dist.source[k] == type) f.distTypeSlot = k;
         if (dist.source[k] == curve) f.distCurveSlot = k;
         if (dist.source[k] == classicMix) f.distClassicMixSlot = k;
     }
@@ -309,9 +310,10 @@ void FxChain::configureSlot (int s, const float* base, const float* delta, const
         return;
     }
     const auto& idx = fxIndex();
-    const bool delayed = typeKey == kFxTypeDistortion && idx.distClassicMixSlot >= 0 && idx.distCurveSlot >= 0
+    const bool delayed = typeKey == kFxTypeDistortion && idx.distClassicMixSlot >= 0 && idx.distCurveSlot >= 0 && idx.distTypeSlot >= 0
                       && base[keys.p[idx.distClassicMixSlot]] >= 0.5f
-                      && fxInstancePlain (typeKey, idx.distCurveSlot, base[keys.p[idx.distCurveSlot]]) == kClassicSoftSaturation;
+                      && classicDistortionHasTransport (static_cast<int> (fxInstancePlain (typeKey, idx.distTypeSlot, base[keys.p[idx.distTypeSlot]]) + 0.5f),
+                                                        static_cast<int> (fxInstancePlain (typeKey, idx.distCurveSlot, base[keys.p[idx.distCurveSlot]]) + 0.5f));
     if (delayed && !sl.delayedDry)
     {
         for (auto& side : sl.dryHistory) std::fill_n (side, ClassicSoftSaturation4x::kLatency, 0.0f);

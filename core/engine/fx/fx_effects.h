@@ -1286,7 +1286,7 @@ public:
     static constexpr int kLatency = HalfBand2x::kLatency;
     bool fast = false; // tier low: tanh, sin, exp, exp2 and pow by the cheaper forms of dsp/fastmath.h
     struct Params { int type = 0; float driveDb = 0.0f, mix = 1.0f, cutoff = 4000.0f, resonance = 0.5f, blend = 0.0f; int order = 0; bool os2 = false, classicMix = false; float classicWetDb = 0.0f; int curve = 0; };
-    int latencySamples() const noexcept { return p.classicMix && p.curve == kClassicSoftSaturation ? ClassicSoftSaturation4x::kLatency : p.os2 ? kLatency : 0; }
+    int latencySamples() const noexcept { return p.classicMix && classicDistortionHasTransport (p.type, p.curve) ? ClassicSoftSaturation4x::kLatency : p.os2 ? kLatency : 0; }
     void prepare (double sr) { sampleRate = sr; dcValid = false; filtKeyValid = false; driveLawValid = false; wetTrimValid = false; reset(); }
     void reset() noexcept
     {
@@ -1308,8 +1308,8 @@ public:
     void set (const Params& given) noexcept
     {
         Params np = given;
-        if (np.classicMix && np.curve == kClassicSoftSaturation)
-            np.os2 = false; // The measured 4x path is common to both tiers.
+        if (np.classicMix && classicDistortionHasTransport (np.type, np.curve))
+            np.os2 = false; // Both measured paths have the same transport at every tier.
         if (np.curve > 0)
             np.type = kCurve;
         if (np.type != p.type)
@@ -1327,6 +1327,8 @@ public:
             for (auto& o : softSaturation) o = {};
             for (auto& d : dryDelay) d.reset();
         }
+        if (np.classicMix != p.classicMix || np.type != p.type)
+            for (auto& d : lofiDelay) d.reset();
         if (np.os2 != p.os2)
         {
             adaaState[0] = adaaState[1] = adaa::State();
@@ -1484,7 +1486,11 @@ private:
                     x = applyDc<T> (c, shape<T> (c, x, g, u, d), dcA);
                     if (order == 2) x = filt (c, x, co, k, blend);
                     const float mNow = rampMix ? mixRamp.at (t0, i, invP) : mixV;
-                    io[c][i] = dry * (1.0f - (quadMix ? mNow * mNow : mNow)) + (p.classicMix ? x * (mNow * wetScale) : x * mNow);
+                    const float mixed = dry * (1.0f - (quadMix ? mNow * mNow : mNow)) + (p.classicMix ? x * (mNow * wetScale) : x * mNow);
+                    if constexpr (T == kDownsampleType)
+                        io[c][i] = p.classicMix ? lofiDelay[c].pushPop (mixed, ClassicSoftSaturation4x::kLatency) : mixed;
+                    else
+                        io[c][i] = mixed;
                 }
             return;
         }

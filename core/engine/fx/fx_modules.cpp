@@ -347,8 +347,7 @@ public:
         p.resonance = clamp01 (pct (b, d, res));
         p.blend = clamp01 (pct (b, d, blend)) * 2.0f;
         p.classicMix = classicMix >= 0 && b[classicMix] >= 0.5f;
-        // The imported Downsample runs on the host clock without an oversampler transport delay.
-        p.os2 = f.distOs2 && !(p.classicMix && p.type == 5);
+        p.os2 = f.distOs2; // Distortion::set selects the imported modes with tier-independent transport.
         p.classicWetDb = classicWetTrim >= 0 ? b[classicWetTrim] : 0.0f;
         p.curve = choice (b, curve);
         if (p.curve >= kDistortionTableCurveBase)

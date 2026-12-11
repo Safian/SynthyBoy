@@ -37,7 +37,7 @@ struct FxIndex
     int on[16]; // by module (the fx.order choices 0 .. 15)
     int level[16];
     int classicCutoffDepth, filterCutoff, classicLimit;
-    int distCurveSlot = -1, distClassicMixSlot = -1;
+    int distCurveSlot = -1, distClassicMixSlot = -1, distTypeSlot = -1;
     int lhFreq, lhLow, lhHigh, lmhFreqLow, lmhFreqHigh, lmhLow, lmhMid, lmhHigh, msMid, msSide;
 };
 const FxIndex& fxIndex() noexcept;
@@ -61,7 +61,7 @@ public:
         int curType = 0;
         FxModule* running = nullptr;  // cur while the slot runs (on, type matches), else nullptr
         FxModule* from = nullptr;     // crossfade: the outgoing module (nullptr = dry), only meaningful while fading
-        // A disabled Soft Saturation slot still transports its dry signal. Keep its input history across on/off transitions.
+        // Disabled imported Soft Saturation and Downsample slots still delay their dry signal. Keep its input history across on/off transitions.
         bool delayedDry = false;
         int dryPos = 0;
         float dryHistory[2][ClassicSoftSaturation4x::kLatency] {};

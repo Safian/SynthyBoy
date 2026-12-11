@@ -578,3 +578,22 @@ TEST (multisample_classic_zone_release_rings_through_the_output_filter)
     CHECK (release[4805] * release[4806] < 0.0f);
     CHECK (!v.isActive());
 }
+
+TEST (multisample_classic_zone_attack_accumulates_at_the_reconstruction_rate)
+{
+    Files files;
+    files.bytes["flat.wav"] = wav16 (std::vector<float> (48000, 0.25f));
+    Instrument inst;
+    inst.build (parseSfz ("<region> sample=flat.wav pitch_keycenter=60 ampeg_attack=0.07"), files.reader());
+    LayerVoice v;
+    v.prepare (kSr);
+    v.noteOn (inst, 0, 60, 127, nullptr, 0.0f, 1, synthyboy::sampleosc::QualityTier::high, -1.0f, true, 1.0f, true);
+    const auto out = play (v, 4800, 0.0f);
+    CHECK (out.back() > 0.0f);
+    // Both endpoints lie in the same float binade. The 800 half-sample additions
+    // have a constant rounded slope, so the common filter lag cancels.
+    float expected = 0.75f;
+    for (int i = 0; i < 800; ++i)
+        expected += 1.0f / 6720;
+    CHECK_NEAR ((out[3200] - out[2800]) / out.back(), expected - 0.75f, 2e-6f);
+}

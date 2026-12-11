@@ -936,8 +936,15 @@ void LayerVoice::advanceEnvelope (double frames) noexcept
             }
             break;
         case Stage::attack:
-            level_ = static_cast<float> (std::min (1.0, (stageSamples_ += frames) * invStageLength_));
-            if (stageSamples_ >= stageLength_) enter (Stage::hold, env_.hold);
+            stageSamples_ += frames;
+            if (classicEnvelope2x_ && frames == 0.5)
+            {
+                // The imported SFZ ramp adds a float increment on each reconstruction phase.
+                level_ = std::min (1.0f, level_ + static_cast<float> (0.5 * invStageLength_));
+            }
+            else
+                level_ = static_cast<float> (std::min (1.0, stageSamples_ * invStageLength_));
+            if (stageSamples_ >= stageLength_) { level_ = 1.0f; enter (Stage::hold, env_.hold); }
             break;
         case Stage::hold:
             level_ = 1.0f;
