@@ -144,7 +144,7 @@ inline bool tierTrimDbFromPreset (const void* data, size_t size, float& trimDb) 
 }
 
 /** The text of a .sbpreset document with its "tierTrimDb" member set to trimDb (clamped to -6..+9, the shortest decimal text that reads back as the same float): the member sits
-    between "meta" and "state", an existing one is replaced, a trim of 0 leaves no member. The one writer of the key (tools/preset-resave keeps it, tools/preset-level sets it).
+    between "meta" and "state", an existing one is replaced, a trim of 0 leaves no member. The one writer of the key.
     A document without a ,"state": member is returned unchanged. */
 inline std::string presetTextWithTierTrimDb (std::string text, float trimDb)
 {

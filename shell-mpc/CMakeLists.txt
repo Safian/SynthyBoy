@@ -144,20 +144,10 @@ function(synthyboy_stage_theme_package PKG_DIR TARGET_NAME)
     add_custom_target(${TARGET_NAME} DEPENDS "${_manifest}" "${_colors}" "${_sizes}")
 endfunction()
 
-# Host helper tool for dumping factory preset chunks (native build only; built on request: docs/RELEASE.md "Generating .xpl files", shell-mpc/accept.sh)
+# Stage the native test package and register host utilities.
 if(NOT CMAKE_CROSSCOMPILING)
     synthyboy_stage_theme_package("${CMAKE_CURRENT_BINARY_DIR}" synthyboy_mpc_theme_stage)
     add_dependencies(synthyboy_mpc synthyboy_mpc_theme_stage)
-
-    add_executable(dump_mpc_chunks EXCLUDE_FROM_ALL tests/dump_chunks_host.cpp)
-    target_include_directories(dump_mpc_chunks PRIVATE
-        "${CMAKE_SOURCE_DIR}/core/include"
-        "${MPC_SDK_DIR}/framework"
-        "${CMAKE_CURRENT_SOURCE_DIR}")
-    target_link_libraries(dump_mpc_chunks PRIVATE ${CMAKE_DL_LIBS})
-    target_compile_features(dump_mpc_chunks PRIVATE cxx_std_17)
-    target_compile_options(dump_mpc_chunks PRIVATE -Wall -Wextra)
-    target_compile_definitions(dump_mpc_chunks PRIVATE SYNTHYBOY_REPO_ROOT="${CMAKE_SOURCE_DIR}")
 
     # loads a program or a chunk into the built plugin and prints every parameter (the check of the Sounds-browser files); run by hand
     add_executable(chunk_load_host EXCLUDE_FROM_ALL tests/chunk_load_host.cpp)

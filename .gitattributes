@@ -1,6 +1,7 @@
 # Byte-exact files: generators and tests compare them byte for byte, so a Windows checkout (core.autocrlf=true) must not turn their line ends into CRLF.
 content/presets/** text eol=lf
-script/src/presets/** text eol=lf
+content/browser-presets/*.xpl -text
+content/browser-presets.sha256 text eol=lf
 docs/params.json text eol=lf
 *.sh text eol=lf
 *.py text eol=lf

@@ -2,8 +2,6 @@
 
 The 184 factory presets, with what each one is and how to play it. Load them from the PRESET field or the MPC Sounds browser ([Presets](en/presets.md)).
 
-See [How SynthyBoy factory presets are exported](../../scripts/gen-xpl-presets.KNOWLEDGE.md) for the two browser formats and how they are produced.
-
 - The MPC Sounds browser sorts the presets into the 15 groups below.
 - **Macro to try first** is the macro that opens up the sound fastest. Macros sit on the Q-Links. Rows also say what the mod wheel and pad pressure do in that preset ([Play and macros](en/play-and-macros.md), [Controls](en/controls.md)).
 - Note ranges name the keys to play. Where a sound is transposed, the row says so ("sounds an octave below the keys").
@@ -11,7 +9,6 @@ See [How SynthyBoy factory presets are exported](../../scripts/gen-xpl-presets.K
 - Some presets sound drier or leaner on the MPC Key 61. See [Quality and devices](quality-and-devices.md).
 
 **Groups:** [Bass Sub+808](#bass-sub808) · [Bass Reese](#bass-reese) · [Bass Acid](#bass-acid) · [Bass Synth](#bass-synth) · [Lead Synth](#lead-synth) · [Lead Sync+FM](#lead-syncfm) · [Pad Warm](#pad-warm) · [Pad Evolving](#pad-evolving) · [Keys](#keys) · [Pluck](#pluck) · [Bells+Mallets](#bellsmallets) · [Strings+Brass](#stringsbrass) · [Sequence](#sequence) · [Texture](#texture) · [FX](#fx)
-
 
 ## Bass Sub+808
 

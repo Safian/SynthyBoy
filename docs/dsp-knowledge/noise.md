@@ -1,7 +1,5 @@
 # Noise source
 
-- The imported sample noise source uses the measured short output response described in [antialiasing.md](antialiasing.md). A monophonic retrigger while the preceding voice is still sounding continues the loop from its current read position. A detached note, a polyphonic trigger or a one-shot starts its sample separately. The forward loop wraps after the final PCM frame. The gap, read position and A/B results are recorded in [m-200](../measurements/README.md#m-200), [m-201](../measurements/README.md#m-201) and [m-202](../measurements/README.md#m-202). Tests: `imported_noise_loop_continues_on_mono_retrigger_until_the_voice_ends` and `sampleosc_full_file_loop_wraps_after_the_last_pcm_frame`. File-backed noise preserves the source linear level without the generator trim, as checked in [m-220](../measurements/README.md#m-220).
-
 ## Facts
 
 - **The noise colours do not depend on the engine sample rate.** The constants of the nine colours (`noise.type` 0 .. 8) were tuned at 44.1 kHz. They now live in `NoiseColour` (`core/engine/dsp/noise_coeff.h`), made by `makeNoiseColour (rate)` in `Voice::prepare` (never per sample), and `noiseSample ()` reads them. At 44.1 kHz the struct holds the old literals, so the output is the same bits: `test: core/tests/test_wt_osc_opt.cpp noise_colours_at_44k1_are_the_bits_of_the_literal_constants` (ten colour codes x both forms of the white draw against the kept copy `core/tests/ref/noise_colour_before.h`, the random generator state included).
@@ -9,8 +7,6 @@
 - **Spectra:** in the octave bands 62.5 Hz .. 4 kHz every colour is within the scatter of the measurement of its 44.1 kHz spectrum at 48, 88.2 and 96 kHz; the 8 and 16 kHz bands of the filtered colours are lower at the higher rates ([m-100](../measurements/README.md#m-100)), because a one pole filter at 44.1 kHz flattens towards its Nyquist and the same pole at 96 kHz keeps falling there (the higher rate is the closer one to the ideal slope). Pink and brown slopes: [m-101](../measurements/README.md#m-101). `test: noise_colours_keep_their_spectrum_at_other_sample_rates`.
 - **Event rates and times:** [m-102](../measurements/README.md#m-102). `test: noise_colours_keep_their_event_rates_and_times`.
 - The per period coefficients of `noise.pitch` and `noise.filter` were rate aware before (`computeNoiseFilterCoeff`, cached by `NoiseCoeffCache`; `test: noise_coefficients_cache_equals_computing_them`).
-
-- Imported file-backed noise uses its source Color value as a playback-rate offset, combined with coarse and fine pitch. Generated noise retains its filter mapping. A sweep on the same recorded sample confirmed the former by aligning the waveforms after resampling. Any excess beyond the native `noise.pitch` / `noise.fine` range is stored in `noise.classic_pitch_offset` and applied at runtime with an extended semitone range confined to classic file-backed noise (`noise.classic_playback`). `test: serum_noise_source_takes_the_sample_file_the_embedded_data_or_the_colour`. The low-rate comparison is [m-231](../measurements/README.md#m-231).
 
 ## Consequences
 

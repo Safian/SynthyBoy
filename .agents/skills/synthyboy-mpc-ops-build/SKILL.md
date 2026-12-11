@@ -1,13 +1,9 @@
 ---
 name: synthyboy-mpc-ops-build
-description: SynthyBoy MPC operations: building, packaging and installing for the Key 61 (armv7) and XL (aarch64), device builds, factory preset generation (.sbpreset -> .xpl), host/SDK questions and the docs/dsp-knowledge rules, bulk find-and-replace, and screen captures (mpc-screen.py, mpc-screen-photo, docs/screens). Use before any build, release, install, preset change, device screen capture, MPC host/SDK question or mechanical multi-file change.
+description: SynthyBoy MPC operations: building, packaging and installing for the Key 61 (armv7) and XL (aarch64), device builds, host/SDK questions and the docs/dsp-knowledge rules, bulk find-and-replace, and screen captures (mpc-screen.py, mpc-screen-photo, docs/screens). Use before any build, release, install, device screen capture, MPC host/SDK question or mechanical multi-file change.
 ---
 
-# SynthyBoy MPC ops: build, release, presets, host questions, screens
-
-## Factory presets
-- `script/src/presets/**/*.sbpreset` is the ONLY edited source. The MPC Sounds-browser files (`NNN-<Category>-<Name>.xpl`) are build output: `scripts/build-mpc.sh` generates them with `scripts/gen-xpl-presets.py` through the plugin's own `effGetChunk` (`dump_mpc_chunks`) and checks them with `scripts/check-xpl-set.py`; a failure aborts the build. Never commit `.xpl` files.
-- A new preset needs a group entry in `scripts/factory-preset-categories.json`; the generator fails on a preset without a group, a group entry without a preset, or a group with fewer than 4 presets.
+# SynthyBoy MPC ops: build, release, host questions, screens
 
 ## Build, package, install
 - Plugin package: `scripts/build-mpc.sh [--arch arm32|arm64|all] [--release] [--list-container panel|popup] ...` (Docker, Debian 12 toolchain; `MPC_SDK` required). Details: `docs/MPC.md`.

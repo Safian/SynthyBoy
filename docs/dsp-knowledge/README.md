@@ -37,7 +37,6 @@ What is known for sure about the DSP, real-time code, memory use and the MPC dis
 | [antialiasing.md](antialiasing.md) | ADAA, oversampling, band limits: what each bought, measured |
 | [noise.md](noise.md) | The noise source: the colours and their constants at any sample rate |
 | [filters.md](filters.md) | Diode / ladder filters: solvers, cost, accuracy |
-| [import-measurement-floor.md](import-measurement-floor.md) | How much two scores of the same imported-preset case differ: reference take against take, render against render, the pinning recipe of a reference capture |
 | [fx-modulation.md](fx-modulation.md) | Useful continuous FX modulation destinations and stable stored route numbers |
 | [fx-budget.md](fx-budget.md) | The FX cost budget of a tier: per-instance costs on the Key 61, the budget number, the admission rule |
 | [voice-control.md](voice-control.md) | Voice sequence/random/scaling execution and target-mask scope |

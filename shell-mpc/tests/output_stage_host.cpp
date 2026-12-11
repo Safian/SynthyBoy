@@ -405,7 +405,7 @@ int main()
         tv = 42.0f;
         check (! synthyboy_mpc::tierTrimDbFromPreset (preNone.data(), preNone.size(), tv) && tv == 42.0f, "preset: missing tierTrimDb leaves value untouched");
         check (! synthyboy_mpc::tierTrimDbFromPreset (nullptr, 0, tv), "preset: null data");
-        // tools/preset-resave: the core writer drops the member, presetTextWithTierTrimDb puts it back between "meta" and "state"; tools/preset-level sets it with the same call
+        // The shell restores the tier trim between "meta" and "state" after serializing the core state.
         const std::string bare = "{\"format\":\"synthyboy-preset\",\"version\":1,\"meta\":{\"name\":\"X\"},\"state\":{\"params\":{\"a\":1}}}";
         const std::string withTrim = "{\"format\":\"synthyboy-preset\",\"version\":1,\"meta\":{\"name\":\"X\"},\"tierTrimDb\":-2.4,\"state\":{\"params\":{\"a\":1}}}";
         tv = 0.0f;

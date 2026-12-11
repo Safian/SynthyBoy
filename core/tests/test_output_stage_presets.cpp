@@ -30,7 +30,7 @@
 #include "synthyboy/preset.h"
 #include "device_profile.h"
 #include "../../shell-mpc/output_stage.h"
-#include "../../tools/preset-level/preset_level.h"
+#include "preset_level.h"
 
 using namespace synthyboy;
 using namespace synthyboy::presetlevel;

@@ -19,7 +19,7 @@ Everything in the pack, the presets included, was synthesised from scratch with 
 
 ## Factory wavetables
 
-Every table is a *scan*. Move the frame position (**WT POS**) with an LFO, an envelope, velocity or a macro to explore the changes in timbre. The tables work in the Wavetable oscillators (Osc A, B and C) and as spectral filter tables in the Spectral oscillator. See [How SynthyBoy wavetables are made](wavetable-generation.md) for the synthesis methods and how scans are checked.
+Every table is a *scan*. Move the frame position (**WT POS**) with an LFO, an envelope, velocity or a macro to explore the changes in timbre. The tables work in the Wavetable oscillators (Osc A, B and C) and as spectral filter tables in the Spectral oscillator.
 
 - Each frame is one 2048-sample cycle. Most tables have 256 frames; 16 shorter ones have 31 to 64 (see the Frames column).
 - Vocal tables are tuned to one pitch, given in the description. Play within about an octave of it.
@@ -145,7 +145,7 @@ Every table is a *scan*. Move the frame position (**WT POS**) with an LFO, an en
 
 ## Factory samples
 
-For the Sample, Granular and Spectral oscillators. The samples are 44.1 kHz WAV files, peak-normalised to -1 dBFS. Pitch and loop metadata are included where the sample defines them. See [How SynthyBoy factory samples are made](../../script/gen-content-pack.KNOWLEDGE.md) for the synthesis methods.
+For the Sample, Granular and Spectral oscillators. The samples are 44.1 kHz WAV files, peak-normalised to -1 dBFS. Pitch and loop metadata are included where the sample defines them.
 
 | Sample | Length | Channels | Best with | Sound |
 |---|---|:---:|---|---|
