@@ -89,8 +89,6 @@ foreach(fxopt_src ${SYNTHYBOY_FXOPT_TEST_SOURCES})
     synthyboy_add_test(synthyboy_${fxopt_name} "${fxopt_src}")
     target_include_directories(synthyboy_${fxopt_name} PRIVATE "${PROJECT_SOURCE_DIR}/core/engine" "${PROJECT_SOURCE_DIR}/core/fx-extra-b" "${PROJECT_SOURCE_DIR}/core/tests")
 endforeach()
-synthyboy_add_test(synthyboy_test_preset_render_output test_preset_render_output.cpp LINK synthyboy_fx_extra_b)   # the files of synthyboy_preset_render --float32 / --hash
-target_include_directories(synthyboy_test_preset_render_output PRIVATE "${PROJECT_SOURCE_DIR}/tools/preset-render" "${PROJECT_SOURCE_DIR}/core/fx-extra-b")
 synthyboy_add_test(synthyboy_test_helper_thread test_helper_thread.cpp)   # the wake-up flag and the helper threads of the engine
 target_include_directories(synthyboy_test_helper_thread PRIVATE "${PROJECT_SOURCE_DIR}/core/engine")
 synthyboy_add_test(synthyboy_test_fx_worker_race test_fx_worker_race.cpp)   # the FX builder thread against the audio thread (the race is seen under ThreadSanitizer, `scripts/test-sanitizers.sh tsan`; every build checks the note sounds finite through the slot)

@@ -80,7 +80,6 @@ add_subdirectory(sample-osc)
 add_subdirectory(granular)
 add_subdirectory(spectral)
 add_subdirectory(multisample)
-add_subdirectory(serum-import)
 # the user content library decodes WAV files with the sample oscillator's reader
 target_link_libraries(synthyboy_core PUBLIC synthyboy_sampleosc synthyboy_granular synthyboy_spectral synthyboy_multisample)
 # the engine runs Hyper/Dimension and Utility of fx-extra-a and Bode and Convolve of fx-extra-b in its effect chain
