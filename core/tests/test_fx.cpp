@@ -5064,7 +5064,8 @@ TEST (fx_imported_reverb_hall_shelves_cuts_size_and_decay)
             }
             powSum += re * re + im * im;
         }
-        return 10.0 * std::log10 (std::max (powSum / static_cast<double> (n * n), 1e-24));
+        const double normalization = static_cast<double> (n) * n;
+        return 10.0 * std::log10 (std::max (powSum / normalization, 1e-24));
     };
 
     auto runImpulse = [] (float lowCut, float highShelfDb, float decaySec, float sizeNorm, bool classic)

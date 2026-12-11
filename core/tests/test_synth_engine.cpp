@@ -2308,7 +2308,8 @@ TEST (imported_portamento_time_modulation_sums_in_the_fifth_root_knob_domain)
                 ev[ne++] = sbtest::noteOn (0, 48, 1.0f);
             if (pos == 4864)
                 ev[ne++] = sbtest::noteOn (0, 60, 1.0f);
-            e->process (ev, ne, o.l.data() + pos, o.r.data() + pos, 256);
+            const int frames = static_cast<int> (std::min<size_t> (256, total - pos));
+            e->process (ev, ne, o.l.data() + pos, o.r.data() + pos, frames);
         }
         return o;
     };
@@ -2349,7 +2350,8 @@ TEST (imported_portamento_time_modulation_sums_in_the_fifth_root_knob_domain)
             }
             if (pos == 28672)
                 ev[ne++] = sbtest::noteOn (0, 55, 1.0f);
-            e->process (ev, ne, l.data() + pos, r.data() + pos, 256);
+            const int frames = static_cast<int> (std::min<size_t> (256, total - pos));
+            e->process (ev, ne, l.data() + pos, r.data() + pos, frames);
         }
         return l;
     };
