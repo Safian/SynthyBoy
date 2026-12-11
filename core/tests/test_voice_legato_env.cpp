@@ -229,7 +229,7 @@ TEST (rlfo_attractors_scale_rate_and_stay_stable)
 
 TEST (rlfo_classic_lorenz_starts_at_zero_one_1p05_and_runs_two_system_units_per_cycle)
 {
-    // the imported Lorenz LFO (m-522): the same trajectory for every seed, starting at (0, 1, 1.05) (output 0.05 x) and running 2 system time units per cycle of the rate
+    // the classic Lorenz LFO (m-522): the same trajectory for every seed, starting at (0, 1, 1.05) (output 0.05 x) and running 2 system time units per cycle of the rate
     RandomLfo a;
     RandomLfo b;
     a.seed (1u);
@@ -276,7 +276,7 @@ TEST (rlfo_classic_lorenz_x_and_y_follow_the_measured_retriggered_series)
 
 TEST (rlfo_sample_and_hold_smooth_glides_over_its_share_of_the_step)
 {
-    // m-557: the smooth of the imported sample and hold is the share of the step over which the value glides to the new one (cosine ease): 50 % reaches the new value half a step
+    // m-557: the smooth of the classic sample and hold is the share of the step over which the value glides to the new one (cosine ease): 50 % reaches the new value half a step
     // after the change and is halfway there a quarter of a step after it
     auto series = [] (float smooth)
     {
@@ -323,7 +323,7 @@ TEST (rlfo_classic_rossler_x_and_y_follow_the_measured_retriggered_series)
         CHECK_NEAR (0.5f + 0.5f * x, p.x, 0.01f);
         CHECK_NEAR (0.5f + 0.5f * lfo.yOutput(), p.y, 0.01f);
     }
-    // the native (not imported) Rossler keeps its own law and has no Y
+    // the native (not classic) Rossler keeps its own law and has no Y
     RandomLfo native;
     native.seed (3u);
     (void) native.advance (4, 0.01f, false);
@@ -406,7 +406,7 @@ TEST (rlfo_y_output_of_the_other_styles_reads_its_bottom_value)
 
 TEST (imported_sample_and_hold_reads_the_measured_stream_of_its_lfo_position)
 {
-    // m-452: the sample and hold LFO of the imported mode holds the values of the source instrument (n / 512 - 1), one stream per LFO position, a row of its own at every restart of the clock
+    // m-452: the sample and hold LFO of the classic mode holds the values of the source instrument (n / 512 - 1), one stream per LFO position, a row of its own at every restart of the clock
     const auto value = [] (int n) { return static_cast<float> (n - 512) * (1.0f / 512.0f); };
     RandomLfo lfo0;
     ClassicSampleHoldState sh0;
@@ -443,7 +443,7 @@ TEST (imported_sample_and_hold_reads_the_measured_stream_of_its_lfo_position)
 
 TEST (rlfo_classic_lorenz_free_note_starts_its_own_attractor_at_the_head_start)
 {
-    // m-525: a free running Lorenz LFO of the imported mode is read per voice: every note starts the attractor from its start state, 0.1875 system units into the run; the reference
+    // m-525: a free running Lorenz LFO of the classic mode is read per voice: every note starts the attractor from its start state, 0.1875 system units into the run; the reference
     // series of the first note (note at 0.1 s, 0.5124 Hz) at 0.20955 s and 0.50955 s after the note: unipolar X and Y 0.9783 / 0.7018 and 0.3506 / 0.4678
     const float rate = 0.5124f;
     const float dt = 0.001f;

@@ -398,7 +398,7 @@ void ModMatrix::compile (const float* base) noexcept
         else if (dest == sourceDrive1 || dest == sourceDrive2)
             c.width = 100.0f;
         else if ((dest == pi.filter[0].level && sourceDrive1 >= 0) || (dest == pi.filter[1].level && sourceDrive2 >= 0))
-            c.width = 1.0f; // Signed sum in the imported output knob's normalized coordinate.
+            c.width = 1.0f; // Signed sum in the classic output knob's normalized coordinate.
         else if (c.classicTransfer && (dest == pi.osc[0].pitchCoarse || dest == pi.osc[1].pitchCoarse || dest == pi.osc[2].pitchCoarse)
                  && base[pi.osc[dest == pi.osc[0].pitchCoarse ? 0 : dest == pi.osc[1].pitchCoarse ? 1 : 2].pitchMode] >= 1.5f)
             c.width = kClassicRatioModSpan; // Ratio pitch mode: the ratio knob spans -1 .. 64 and the coarse of the oscillator is the ratio minus 1

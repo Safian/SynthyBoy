@@ -1,4 +1,4 @@
-// SynthyBoy - measured reconstruction kernel and halfband output for imported oscillators.
+// SynthyBoy - measured reconstruction kernel and halfband output for classic oscillators.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #pragma once
@@ -7,7 +7,7 @@ namespace synthyboy::classicread
 {
 // Symmetric reconstruction response in virtual-table sample intervals, 32 knots per
 // interval, zero beyond eight samples on each side. Fitted to our periodic impulse
-// capture after accounting for the two output phases (serum-init-halfband-fit.py).
+// capture after accounting for the two output phases (the offline fit).
 inline constexpr float kReadResponse[] = {
     1.121309733f, 1.118970739f, 1.111971843f, 1.100367397f, 1.084247572f, 1.063737098f, 1.038994775f, 1.010211049f,
     0.977606922f, 0.941431496f, 0.901959724f, 0.859489751f, 0.814340413f, 0.766847652f, 0.717362263f, 0.666245650f,

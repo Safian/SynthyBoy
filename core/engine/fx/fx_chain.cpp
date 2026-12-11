@@ -413,7 +413,7 @@ void FxChain::configureSlot (int s, const float* base, const float* delta, const
             const float norm = clamp01 (dval == 0.0f ? base[pk] : modulatedValue (ptbl[static_cast<size_t> (pk)], destLawOf (static_cast<size_t> (pk)), base[pk], dval));
             vbase[static_cast<size_t> (d.source[k])] = fxInstancePlain (typeKey, k, norm);
         }
-        // the cutoff-type destinations of an imported unit: the route moves them in octaves (classicRouteOctaves), not over the pool's normalized scale
+        // the cutoff-type destinations of an classic unit: the route moves them in octaves (classicRouteOctaves), not over the pool's normalized scale
         if (cutN > 0 && sl.cur->classicLevel (vbase.data()))
             for (int i = 0; i < cutN; ++i)
             {
@@ -427,7 +427,7 @@ void FxChain::configureSlot (int s, const float* base, const float* delta, const
             const size_t src = static_cast<size_t> (d.source[lowCutK]);
             vbase[src] = classicReverbLowCut (vbase[static_cast<size_t> (typeKey2)], fxInstancePlain (typeKey, lowCutK, base[keys.p[lowCutK]]), lowCutD);
         }
-        // the High Cut route of an imported Hall or Vintage (FreqB) moves the damping shelf, the pre cut stays at its stored value
+        // the High Cut route of an classic Hall or Vintage (FreqB) moves the damping shelf, the pre cut stays at its stored value
         const auto isShelfReverb = [] (float type) { return std::lround (type) == 2 || std::lround (type) == 3; };
         if (shelfK >= 0 && sl.cur->classicLevel (vbase.data()) && isShelfReverb (vbase[static_cast<size_t> (findParamIndex (hashKey ("reverb.type")))]))
         {
@@ -435,7 +435,7 @@ void FxChain::configureSlot (int s, const float* base, const float* delta, const
             vbase[shelf] = classicReverbHallShelf (vbase[shelf], shelfD);
             vbase[static_cast<size_t> (d.source[shelfK])] = fxInstancePlain (typeKey, shelfK, base[keys.p[shelfK]]);
         }
-        // the Level knob of an imported unit: the route moves the source knob (gain (2 v)^2), not the dB value (classicLevelDb)
+        // the Level knob of an classic unit: the route moves the source knob (gain (2 v)^2), not the dB value (classicLevelDb)
         if (levelK >= 0 && levelDval != 0.0f && sl.cur->classicLevel (vbase.data()))
             vbase[static_cast<size_t> (levelKey)] = classicLevelDb (fxInstancePlain (typeKey, levelK, base[keys.p[levelK]]), levelDval);
         if (typeKey == kFxTypeCompressor && index.classicLimit >= 0)
@@ -1139,7 +1139,7 @@ void FxChain::runRack (int rack, float* l, float* r, int n, int t0, int depth) n
     if (depth > 2)
         return;
     const Plan& p = plan[static_cast<size_t> (rack)];
-    const bool clock = depth == 0 && rack == rackId; // the imported rack clock follows the units of the main rack only
+    const bool clock = depth == 0 && rack == rackId; // the classic rack clock follows the units of the main rack only
     int lastOut[32];
     for (int& v : lastOut)
         v = -1;

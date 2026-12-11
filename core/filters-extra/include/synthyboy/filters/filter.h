@@ -35,16 +35,16 @@ struct FilterParams
     float blend = 0.0f;     // Blend / morph / style parameter [0.0f, 1.0f]
     float mix = 1.0f;       // Dry/wet mix [0.0f, 1.0f] (1.0f = 100% wet)
     bool jump = false;      // quality.no_smoothing (engine): the smoothed cutoff and resonance are set to their targets at once
-    bool fastCutoff = false;  // Rapid pitch tracking for the imported MG Low 12 model.
-    bool linearLadderFeedback = false; // Imported MG Low 12 resonance follows the measured linear feedback law.
-    bool classicImported = false; // Imported classic wavetable preset models use measured Serum filter transfer laws.
-    float classicDriveGain = 1.0f; // Precomputed drive scale for imported models that apply linear gain before feedback clipping.
-    float classicDriveKnee = 0.0f; // Imported phaser: > 0 is the knee of the cubic input stage (small signal gain classicDriveGain), 0 = the tanh stage of the native drive.
-    float classicDriveLoopKnee = 0.0f; // Imported phaser on the voice path: > 0 = the cubic stage also saturates the sum of the drive-scaled input and the resonance feedback, at this factor of the knee of the input stage (0 = the feedback is linear).
-    float cutoffRampFrom = 0.0f; // When > 0, ramp log2(cutoff) linearly from this Hz across the call (imported continuous modulation).
-    int phaserStages = 0;   // Imported phaser (Phs types): the number of all-pass sections of the source type (2, 4, 6, 8); 0 = the native phaser
-    bool phaserNegative = false; // Imported phaser: the output is the input minus the all-pass output (the N types of the source), else plus (P)
-    bool phaserVar = false;      // Imported L6 / H6 / HL6 phaser: Var sets the corner of the one pole filters of the all-pass branch; the plain Phase types ignore Var
+    bool fastCutoff = false;  // Rapid pitch tracking for the classic MG Low 12 model.
+    bool linearLadderFeedback = false; // Classic MG Low 12 resonance follows the measured linear feedback law.
+    bool classicImported = false; // Classic classic wavetable preset models use measured the reference filter transfer laws.
+    float classicDriveGain = 1.0f; // Precomputed drive scale for classic models that apply linear gain before feedback clipping.
+    float classicDriveKnee = 0.0f; // Classic phaser: > 0 is the knee of the cubic input stage (small signal gain classicDriveGain), 0 = the tanh stage of the native drive.
+    float classicDriveLoopKnee = 0.0f; // Classic phaser on the voice path: > 0 = the cubic stage also saturates the sum of the drive-scaled input and the resonance feedback, at this factor of the knee of the input stage (0 = the feedback is linear).
+    float cutoffRampFrom = 0.0f; // When > 0, ramp log2(cutoff) linearly from this Hz across the call (classic continuous modulation).
+    int phaserStages = 0;   // Classic phaser (Phs types): the number of all-pass sections of the source type (2, 4, 6, 8); 0 = the native phaser
+    bool phaserNegative = false; // Classic phaser: the output is the input minus the all-pass output (the N types of the source), else plus (P)
+    bool phaserVar = false;      // Classic L6 / H6 / HL6 phaser: Var sets the corner of the one pole filters of the all-pass branch; the plain Phase types ignore Var
     int coefHold = 1;       // Tier low (engine): the smoothed cutoff and resonance that the filter runs on are updated every coefHold samples (1 = every sample)
 };
 
@@ -94,7 +94,7 @@ public:
     /** Silences state buffers and resets smoothing filters to current parameter targets. */
     void reset() noexcept;
 
-    /** The block after the round trip of the imported phaser's double rate chain (the latency and phase the phaser gives its own input); `slot` 0 .. 7 are independent branches
+    /** The block after the round trip of the classic phaser's double rate chain (the latency and phase the phaser gives its own input); `slot` 0 .. 7 are independent branches
         (the dry branch of the Wet mix, the output of the filter beside it, the sends of a source). In place is allowed; the state is cleared by reset (). */
     void matchPhaserLatency (const float* in, float* out, int numSamples, int slot) noexcept;
 

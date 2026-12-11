@@ -13,7 +13,7 @@ namespace synthyboy
 {
 namespace synth
 {
-/** The rest level and the hold time of the imported rack clock: the sweeps and carriers of the modulated units (Chorus, Ring Mod, Hall) run while the signal they see is above this level, and for
+/** The rest level and the hold time of the classic rack clock: the sweeps and carriers of the modulated units (Chorus, Ring Mod, Hall) run while the signal they see is above this level, and for
  *  the hold time after it fell below (FxModule::rackAwakeSamples extends it with the signal of the units behind). The level is fitted without a mechanism (m-535). */
 inline constexpr float kRackRestLevel = 7.4e-7f;
 inline constexpr float kRackHoldSec = 0.032f;

@@ -145,7 +145,7 @@ public:
     /** The heap bytes of the delay lines (one block) and the number of blocks. */
     size_t memoryBytes() const noexcept { return arena.size() * sizeof (float); }
     int bufferAllocCount() const noexcept { return arena.empty() ? 0 : 1; }
-    /** The imported Hall's delays start at the default size and glide to the target while the stage is active (hallClassicSample); this puts them at the target at once,
+    /** The classic Hall's delays start at the default size and glide to the target while the stage is active (hallClassicSample); this puts them at the target at once,
         for a measurement of the settled response. */
     void settleHallGlide() noexcept { hallGlideOff = true; hallGlide = 0.0f; }
 
@@ -306,7 +306,7 @@ public:
         const DelayLine::CubicTap pdTap = usePd ? DelayLine::cubicTap (pd) : DelayLine::CubicTap {};
         const bool hallPre = (type == 2 && p.classicWetGain >= 0.0f);
         const float phaseInc = (hallPre ? 0.85f : std::min (p.chorusRate, 16.0f)) / sr;
-        const bool needTrig = type == 0 ? fdnDepth != 0.0f : (!hallPre && !importedVintage && cfg.depth != 0.0f); // the imported Hall runs its own sweep (hallClassicSample)
+        const bool needTrig = type == 0 ? fdnDepth != 0.0f : (!hallPre && !importedVintage && cfg.depth != 0.0f); // the classic Hall runs its own sweep (hallClassicSample)
         if (needTrig && (!trigStepValid || !sameBits (phaseInc, trigStepKey)))
         {
             const double wInc = static_cast<double> (kTwoPif) * static_cast<double> (phaseInc);
@@ -1047,7 +1047,7 @@ private:
         }
     };
 
-    // The imported Hall and Vintage read their fractional delays through a first-order all-pass interpolator (source impulse responses: the tap of a fractional delay rings with alternating sign,
+    // The classic Hall and Vintage read their fractional delays through a first-order all-pass interpolator (source impulse responses: the tap of a fractional delay rings with alternating sign,
     // Hall uses the rational coefficient; Vintage uses vintageTapCoefficient for its moving and stationary reads.
     struct FractionalApTap
     {
@@ -1085,7 +1085,7 @@ private:
         HallShelf hallLo, hallHi;
         float hallApDelay[2][3] = {};
         float hallFbDelay[2] = {};
-        float hallApExtra[2][3] = {}, hallFbExtra[2] = {}, hallGlideDecay = 0.0f;   // the delay glide of the imported Hall: delay = target + extra * glide state
+        float hallApExtra[2][3] = {}, hallFbExtra[2] = {}, hallGlideDecay = 0.0f;   // the delay glide of the classic Hall: delay = target + extra * glide state
         FractionalApTap hallApTap[2][3] = {};
         DelayLine::CubicTap hallFbTap[2] = {};
         float hallFbGain = 0.0f, hallLpCoef = 0.5f, hallModDepth = 0.0f;
@@ -1485,7 +1485,7 @@ private:
 
     void hallClassicSample (float inL, float inR, float& outL, float& outR) noexcept
     {
-        // Imported Hall (kHall): per-channel 3 series Schroeder allpasses (g=0.620, 2^(1/3) ratio, R = L*2^(-1/6))
+        // Classic Hall (kHall): per-channel 3 series Schroeder allpasses (g=0.620, 2^(1/3) ratio, R = L*2^(-1/6))
         // cross-coupled in a damped Figure-8 feedback loop (netApPtr[0..1]), with 1-sample output delay.
         constexpr float kApG = 0.620f;
         const int nextPos = (netPos + 1) & netMask;
@@ -1903,8 +1903,8 @@ private:
     float hallEarlyBuf[2][256] = {};
     int hallEarlyPos = 0;
     float hallCrossLp[2] = {}, hallOneSample[2] = {}, hallApY[2][3] = {};
-    double hallLfoC = 1.0, hallLfoS = 0.0; // the sweep of the imported Hall (cos, sin of its phase)
-    float hallGlide = 1.0f;                // the glide of the imported Hall's delays from the default size to the target: 1 at the start, 0 when settled; it runs while the stage is active
+    double hallLfoC = 1.0, hallLfoS = 0.0; // the sweep of the classic Hall (cos, sin of its phase)
+    float hallGlide = 1.0f;                // the glide of the classic Hall's delays from the default size to the target: 1 at the start, 0 when settled; it runs while the stage is active
     bool hallGlideOff = false;             // set by settleHallGlide (): the delays start at the target (measurements of the settled response)
     float hallCorrX[2][2] = {}, hallCorrY[2][2] = {};   // the loop shelves: previous input and output per channel and shelf
     float fdnAHs = 1.0f, fdnALs = 0.0f, fdnCHs = 0.1f, fdnCLs = 0.01f, fdnDepth = 0.0f;

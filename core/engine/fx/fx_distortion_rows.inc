@@ -1,4 +1,4 @@
-// SynthyBoy - the measured drive and wet gain rows of the imported distortion modes (one row per mode).
+// SynthyBoy - the measured drive and wet gain rows of the classic distortion modes (one row per mode).
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #define SB_DIST_ROWS \

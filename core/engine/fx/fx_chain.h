@@ -61,7 +61,7 @@ public:
         int curType = 0;
         FxModule* running = nullptr;  // cur while the slot runs (on, type matches), else nullptr
         FxModule* from = nullptr;     // crossfade: the outgoing module (nullptr = dry), only meaningful while fading
-        // Disabled imported Soft Saturation and Downsample slots still delay their dry signal. Keep its input history across on/off transitions.
+        // Disabled classic Soft Saturation and Downsample slots still delay their dry signal. Keep its input history across on/off transitions.
         bool delayedDry = false;
         bool dryStarted = false;
         int dryPos = 0;
@@ -214,7 +214,7 @@ private:
     bool asleepNow = false;         // asleep ()
     bool busDeferred = false;
     int quietRun = 0, holdSamples = 0;   // samples of silence in and out so far, and how many are needed
-    /** The imported rack clock (FxModule::rackAwakeSamples): for the item at each place of the main rack, how long the units behind it have had signal above kRackRestLevel, from the blocks before. */
+    /** The classic rack clock (FxModule::rackAwakeSamples): for the item at each place of the main rack, how long the units behind it have had signal above kRackRestLevel, from the blocks before. */
     int lastAboveRest (const float* l, const float* r, int n) const noexcept;
     int awakeBehind[32] = {};
     void idleRack (int rack, int n, int depth) noexcept;

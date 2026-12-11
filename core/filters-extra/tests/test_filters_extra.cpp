@@ -1816,7 +1816,7 @@ TEST (extra_filters_fast_cutoff_settles_within_a_millisecond)
 
 TEST (imported_ems_ladder_follows_measured_coupled_diode_transfer)
 {
-    auto measureRms = [] (bool imported, float cutoffHz, float reso, float driveGain)
+    auto measureRms = [] (bool classic, float cutoffHz, float reso, float driveGain)
     {
         Filter f;
         f.prepare (48000.0);
@@ -1825,7 +1825,7 @@ TEST (imported_ems_ladder_follows_measured_coupled_diode_transfer)
         p.jump = true;
         p.cutoff = cutoffHz;
         p.resonance = reso;
-        p.classicImported = imported;
+        p.classicImported = classic;
         p.classicDriveGain = driveGain;
         f.setParams (p);
         f.reset();
@@ -1894,7 +1894,7 @@ TEST (imported_ems_ladder_follows_measured_coupled_diode_transfer)
     CHECK_NEAR (sineGainDb (523.2f, 0.7f) - lowRes, -12.91, 0.6);
 }
 
-// The imported CombP / CombN: a feedback comb with the loop gain 1.3 Reso, no loop filter, no Var; the comb frequency is 8.7568 Hz * (cutoff / 9.1774 Hz)^1.01308 (reference single notes: 150.1 / 490.9 /
+// The classic CombP / CombN: a feedback comb with the loop gain 1.3 Reso, no loop filter, no Var; the comb frequency is 8.7568 Hz * (cutoff / 9.1774 Hz)^1.01308 (reference single notes: 150.1 / 490.9 /
 // 1605 Hz at the knob 0.35 / 0.5 / 0.65, loop gain 0.65 at Reso 50). The peak over the trough of a feedback comb is (1 + k) / (1 - k) (13.5 dB at k 0.65); the negative type has its first peak
 // at half the comb frequency.
 TEST (imported_comb_follows_the_measured_frequency_and_loop_gain)
@@ -1937,7 +1937,7 @@ TEST (imported_comb_follows_the_measured_frequency_and_loop_gain)
     CHECK_NEAR (sineGainDb (491.0f, 0.0f, cutoff, false) - sineGainDb (245.5f, 0.0f, cutoff, false), 0.0, 0.3);
 }
 
-// The imported Multi LH: a low pass at the cutoff, then a 12 dB high pass at the absolute corner 8.1758 Hz * 2^(128 Var / 12), whatever the cutoff. Reference gains of a saw
+// The classic Multi LH: a low pass at the cutoff, then a 12 dB high pass at the absolute corner 8.1758 Hz * 2^(128 Var / 12), whatever the cutoff. Reference gains of a saw
 // at Freq 0.6965 (cutoff 1.96 kHz), Reso 4.4: 65.4 Hz -27.9 / -47.4 / -66.6 / -92.2 dB at Var 50 / 65 / 80 / 100 and 392 Hz +0.5 / -15.7 / -35.4 / -61.0 dB; Reso 0 / 50 / 100 at
 // Var 0 peak 0 / 8.4 / 19.2 dB above the passband.
 TEST (imported_lh_high_pass_corner_is_absolute_and_follows_the_var_law)
@@ -1984,12 +1984,12 @@ TEST (imported_lh_high_pass_corner_is_absolute_and_follows_the_var_law)
     CHECK_NEAR (sineGainDb (425.0f, 0.0f, 1.0f, 425.0f) - pass, 19.2, 2.5);
 }
 
-// Imported MgL24 at zero drive has no input soft clip (the reference ladder is linear there: bass FX off level -1.54 -> -0.24 dB); imported DirtyMg follows the
+// Classic MgL24 at zero drive has no input soft clip (the reference ladder is linear there: bass FX off level -1.54 -> -0.24 dB); classic DirtyMg follows the
 // measured algebraic saturator u / sqrt (1 + (u / 0.78)^2) with the 0.898 passband scale (-0.93 dB) and the asymmetric -0.012 s^2 - 0.045 s^4 shift
 // (dmg_open_v0_d25..d75 level -2.4..-6.8 dB -> +0.0..-0.4 dB). The native models keep their own clip.
 TEST (imported_mgl24_zero_drive_is_linear_and_dirtymg_follows_the_measured_saturator)
 {
-    auto dcOut = [] (FilterType type, bool imported, float in, float driveGain, float drive)
+    auto dcOut = [] (FilterType type, bool classic, float in, float driveGain, float drive)
     {
         Filter f;
         f.prepare (48000.0);
@@ -1999,7 +1999,7 @@ TEST (imported_mgl24_zero_drive_is_linear_and_dirtymg_follows_the_measured_satur
         p.cutoff = 12000.0f;
         p.resonance = 0.0f;
         p.drive = drive;
-        p.classicImported = imported;
+        p.classicImported = classic;
         p.classicDriveGain = driveGain;
         f.setParams (p);
         f.reset();
@@ -2008,7 +2008,7 @@ TEST (imported_mgl24_zero_drive_is_linear_and_dirtymg_follows_the_measured_satur
             y = f.process (in);
         return static_cast<double> (y);
     };
-    // MgL24, drive 0: the DC response is linear in the input up to a large level in the imported mode, and clipped natively.
+    // MgL24, drive 0: the DC response is linear in the input up to a large level in the classic mode, and clipped natively.
     const double lin1 = dcOut (FilterType::MGLow24, true, 0.5f, 1.0f, 0.0f);
     const double lin4 = dcOut (FilterType::MGLow24, true, 2.0f, 1.0f, 0.0f);
     CHECK_NEAR (lin4 / lin1, 4.0, 0.02);
@@ -2016,7 +2016,7 @@ TEST (imported_mgl24_zero_drive_is_linear_and_dirtymg_follows_the_measured_satur
     const double nat4 = dcOut (FilterType::MGLow24, false, 2.0f, 1.0f, 0.0f);
     CHECK (nat4 / nat1 < 3.5);
 
-    // DirtyMg imported: the DC response follows the measured saturator for several drive gains.
+    // DirtyMg classic: the DC response follows the measured saturator for several drive gains.
     auto saturator = [] (double u)
     {
         const double sat = u / std::sqrt (1.0 + u * u / (0.78 * 0.78));
@@ -2033,7 +2033,7 @@ TEST (imported_mgl24_zero_drive_is_linear_and_dirtymg_follows_the_measured_satur
 
 TEST (imported_mg_ladder_follows_measured_passband_and_drive)
 {
-    auto measureGainDb = [] (bool imported, float cutoffHz, float reso, float driveGain)
+    auto measureGainDb = [] (bool classic, float cutoffHz, float reso, float driveGain)
     {
         Filter f;
         f.prepare (48000.0);
@@ -2042,7 +2042,7 @@ TEST (imported_mg_ladder_follows_measured_passband_and_drive)
         p.jump = true;
         p.cutoff = cutoffHz;
         p.resonance = reso;
-        p.classicImported = imported;
+        p.classicImported = classic;
         p.classicDriveGain = driveGain;
         f.setParams (p);
         f.reset();
@@ -2127,7 +2127,7 @@ TEST (imported_phaser_follows_measured_notches_feedback_and_polarity)
 
 TEST (imported_flange_hl_follows_measured_notches_and_bandpass)
 {
-    auto gainDb = [] (float hz, float reso, float var, bool negative, float fc, bool imported = true)
+    auto gainDb = [] (float hz, float reso, float var, bool negative, float fc, bool classic = true)
     {
         Filter f;
         f.prepare (48000.0);
@@ -2137,7 +2137,7 @@ TEST (imported_flange_hl_follows_measured_notches_and_bandpass)
         p.cutoff = fc;
         p.resonance = reso;
         p.var = var;
-        p.classicImported = imported;
+        p.classicImported = classic;
         p.phaserNegative = negative;
         f.setParams (p);
         f.reset();
@@ -2165,11 +2165,11 @@ TEST (imported_flange_hl_follows_measured_notches_and_bandpass)
     CHECK_NEAR (gainDb (16000.0f, 0.50f, 0.0f, false, 424.58f), -9.54, 0.4);
     // Negative polarity (FlangeHL6N) inverts delayed branch: harmonics notch, half-harmonics peak
     CHECK (gainDb (424.58f, 0.50f, 0.66f, true, 424.58f) < -20.0);
-    // Native FlgHL retains its own delay law (176.6 Hz fundamental when fc=424.58 Hz; imported half-fc 212.29 Hz is not a notch)
+    // Native FlgHL retains its own delay law (176.6 Hz fundamental when fc=424.58 Hz; classic half-fc 212.29 Hz is not a notch)
     CHECK (gainDb (212.29f, 0.0f, 0.66f, false, 424.58f, true) < -20.0);
     CHECK (gainDb (212.29f, 0.0f, 0.66f, false, 424.58f, false) > -5.0);
 
-    // Imported FlgHL stays linear at drive == 0 and saturates via tanh(driveGain * in) only when drive > 0
+    // Classic FlgHL stays linear at drive == 0 and saturates via tanh(driveGain * in) only when drive > 0
     auto peakHarmRatio = [] (float driveVal)
     {
         Filter f;
@@ -2234,7 +2234,7 @@ TEST (imported_phaser_hl6_variants_follow_phaser_stages_and_cutoff)
         }
         return 10.0 * std::log10 (std::max (outSum, 1.0e-18) / std::max (inSum, 1.0e-18));
     };
-    // Imported PhsHL (Phase48HL6P) matches 8-stage positive phaser notches (41.2 Hz and 146.8 Hz at fc=214.1 Hz) and 1/(1+k) peak gain at 88.6 Hz
+    // Classic PhsHL (Phase48HL6P) matches 8-stage positive phaser notches (41.2 Hz and 146.8 Hz at fc=214.1 Hz) and 1/(1+k) peak gain at 88.6 Hz
     CHECK (runPhsHL (41.2f, 0.0f, 8, true) < -15.0);
     CHECK (runPhsHL (146.8f, 0.0f, 8, true) < -15.0);
     CHECK_NEAR (runPhsHL (88.6f, 0.5086f, 8, true), 2.55, 0.6);
@@ -2243,7 +2243,7 @@ TEST (imported_phaser_hl6_variants_follow_phaser_stages_and_cutoff)
     CHECK (runPhsHL (146.8f, 0.0f, 0, false) > runPhsHL (146.8f, 0.0f, 8, true) + 6.0);
 }
 
-// The imported equaliser types add the Var gain of the band section to the dry part, 1 + 8 t^3 above the middle of Var and 1 - |t|^2.9 below it with t = 2 * (Var - 0.5) (m-425);
+// The classic equaliser types add the Var gain of the band section to the dry part, 1 + 8 t^3 above the middle of Var and 1 - |t|^2.9 below it with t = 2 * (Var - 0.5) (m-425);
 // the native high EQ 12 keeps (var - 0.5) * 48 dB.
 TEST (imported_high_eq12_shelf_gain_follows_measured_var_law)
 {
@@ -2282,7 +2282,7 @@ TEST (imported_high_eq12_shelf_gain_follows_measured_var_law)
     CHECK_NEAR (shelfDb (0.25f, false), -12.0, 0.3);
 }
 
-// The imported equaliser types (LEQ6, LEQ12, BEQ12, HEQ6, HEQ12) at the corner of knob 0.7 (2155 Hz) and Reso 50 % against the gain of the source measured on held notes of
+// The classic equaliser types (LEQ6, LEQ12, BEQ12, HEQ6, HEQ12) at the corner of knob 0.7 (2155 Hz) and Reso 50 % against the gain of the source measured on held notes of
 // one oscillator (m-425): the gain of the band at Var 100 % and Var 5 %, in dB at the given frequency.
 TEST (imported_eq_types_follow_measured_band_gain)
 {
@@ -2328,7 +2328,7 @@ TEST (imported_eq_types_follow_measured_band_gain)
     CHECK_NEAR (gainDb (FilterType::HighEQ12, 0.05f, 2093.0f), 7.68, 0.8);
 }
 
-// The corner of the imported equaliser types follows MIDI 0 .. 22050 Hz over the Freq knob and the section is built by pole matching with the numerator of its type, so the
+// The corner of the classic equaliser types follows MIDI 0 .. 22050 Hz over the Freq knob and the section is built by pole matching with the numerator of its type, so the
 // gain above 4 kHz follows the source (m-455): knob 0.8 (cutoff 4699 Hz) and 0.9 (10262 Hz), Reso 50 %, Var 100 %, gain in dB at the given frequency. The same corner with the
 // cookbook section gave -9.6 dB at 3401 Hz and 22.4 dB at 9016 Hz for HEQ12 at knob 0.9 against -14.3 and 24.4 dB of the source.
 TEST (imported_eq_types_follow_measured_band_gain_at_high_corners)

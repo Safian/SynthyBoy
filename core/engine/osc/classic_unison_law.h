@@ -25,7 +25,7 @@ inline float interp (const float* tab, const float* xs, int n, float x) noexcept
 }
 
 /** The sum of the squared channel gains of all voices of the law at U voices (the power of independent voices): the centre voice (odd U) or the inner pair, then the outer pairs. */
-/** The oscillator pan of the imported mode (m-526): the gain of the channel the pan moves toward and of the one it moves away from, at the pan magnitudes 0, 0.1 .. 1 (centre 1 / 1; the
+/** The oscillator pan of the classic mode (m-526): the gain of the channel the pan moves toward and of the one it moves away from, at the pan magnitudes 0, 0.1 .. 1 (centre 1 / 1; the
     channel it moves toward reaches 1.6557 at the end, the other falls to 0 near the sine of the constant power law). */
 inline constexpr float kPanAway[11] = { 1.0000f, 0.9155f, 0.8275f, 0.7362f, 0.6413f, 0.5430f, 0.4413f, 0.3362f, 0.2275f, 0.1155f, 0.0000f };
 inline constexpr float kPanToward[11] = { 1.0000f, 1.0811f, 1.1587f, 1.2329f, 1.3036f, 1.3709f, 1.4347f, 1.4951f, 1.5521f, 1.6056f, 1.6557f };

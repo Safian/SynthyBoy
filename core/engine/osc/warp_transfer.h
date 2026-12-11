@@ -1,4 +1,4 @@
-// SynthyBoy - oscillator transfer curves used for imported wavetable patches.
+// SynthyBoy - oscillator transfer curves used for classic wavetable patches.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #pragma once

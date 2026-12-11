@@ -156,7 +156,7 @@ TEST (imported_amp_release_starts_at_note_off_and_pedal_up_inside_the_control_pe
             CHECK (std::fabs (immediate.left[off]) < 1.0e-8f);
             CHECK (std::fabs (shortRelease.left[off]) > 1.0e-6f);
             CHECK (std::fabs (shortRelease.left[off + 4]) < 1.0e-8f);
-            // The imported oscillator gates the input of its output filter.
+            // The classic oscillator gates the input of its output filter.
             // Its first two output samples still belong to the held signal.
             const auto filtered = render (notes, 0.0f, 0.0f, true);
             CHECK (std::equal (filtered.left.begin(), filtered.left.begin() + off + 2, filteredHeld.left.begin()));
@@ -216,11 +216,11 @@ TEST (imported_single_oscillator_start_uses_the_number_of_previously_held_keys)
 TEST (imported_mono_unison_carries_phase_across_an_adjacent_note)
 {
     constexpr int nextNote = 9011;
-    auto render = [=] (bool split, bool imported)
+    auto render = [=] (bool split, bool classic)
     {
         auto e = make();
         set (*e, "master.polyphony", 1.0f);
-        set (*e, "osc1.unison.law", imported ? 1.0f : 0.0f);
+        set (*e, "osc1.unison.law", classic ? 1.0f : 0.0f);
         set (*e, "osc1.unison.voices", 16.0f);
         set (*e, "osc1.unison.detune", 9.0f);
         set (*e, "osc1.random_phase", 0.0f);
@@ -277,7 +277,7 @@ TEST (engine_linear_filter_blend_sums_at_unity_with_bypassed_filters)
     CHECK (rms (equalPower) > rms (halfway) * 1.5);
 }
 
-// An imported voice lives on until the releases of envelopes 2 and 3 are done too (envelope 4 does not count); the native voice ends with the amplitude envelope.
+// An classic voice lives on until the releases of envelopes 2 and 3 are done too (envelope 4 does not count); the native voice ends with the amplitude envelope.
 TEST (imported_voice_lives_until_the_releases_of_envelopes_2_and_3_are_done)
 {
     const auto activeAfter = [] (bool classic, int env, double seconds)
@@ -299,7 +299,7 @@ TEST (imported_voice_lives_until_the_releases_of_envelopes_2_and_3_are_done)
     CHECK_EQ (activeAfter (true, 2, 0.9), 0);
 }
 
-// The start-over-a-tail test of the imported draws (Voice::ampEnvelopeSounding) is the amplitude envelope: the voice sounds until its release time has run and not a block longer
+// The start-over-a-tail test of the classic draws (Voice::ampEnvelopeSounding) is the amplitude envelope: the voice sounds until its release time has run and not a block longer
 // (the reference switches its start row at gap 0.04 s / 0.06 s of a 0.05 s release and at 0.45 s / 0.55 s of a 0.5 s release).
 TEST (imported_voice_sounds_exactly_until_the_amplitude_release_time_has_run)
 {
@@ -319,7 +319,7 @@ TEST (imported_voice_sounds_exactly_until_the_amplitude_release_time_has_run)
     CHECK_EQ (activeAfterRelease (500.0f, 0.55), 0);
 }
 
-// The Fine knob of an imported oscillator is a +-100 cent knob and the sum with its modulation stops at the knob end: 50 and 100 percent of a constant unipolar source both give +100 cents.
+// The Fine knob of an classic oscillator is a +-100 cent knob and the sum with its modulation stops at the knob end: 50 and 100 percent of a constant unipolar source both give +100 cents.
 TEST (imported_oscillator_tune_modulation_stops_at_the_knob_end)
 {
     const auto render = [] (bool classic, float depth)
@@ -343,7 +343,7 @@ TEST (imported_oscillator_tune_modulation_stops_at_the_knob_end)
     CHECK (diff > 0.01);
 }
 
-// An imported modulation envelope has the linear amplitude shape of the amplitude envelope: its output is the envelope value (sustain 50 percent gives 0.25, the sustain squared), not
+// An classic modulation envelope has the linear amplitude shape of the amplitude envelope: its output is the envelope value (sustain 50 percent gives 0.25, the sustain squared), not
 // the square of it; measured on a pitch route against the source (m-358).
 TEST (imported_modulation_envelope_output_is_linear_with_squared_sustain)
 {
@@ -424,7 +424,7 @@ TEST (imported_filter_drive_uses_the_source_curve_and_its_output_gain)
 
 TEST (filter_output_modulation_matches_the_static_level_after_summing_slots)
 {
-    const auto render = [] (bool imported, bool modulate, float mix, float knob, float amount)
+    const auto render = [] (bool classic, bool modulate, float mix, float knob, float amount)
     {
         auto e = make();
         set (*e, "osc1.destination", 0.0f);
@@ -432,11 +432,11 @@ TEST (filter_output_modulation_matches_the_static_level_after_summing_slots)
         set (*e, "filter1.mix", mix);
         const float base = 40.0f * std::log10 (2.0f * knob);
         const float moved = std::clamp (knob + amount, 0.0f, 1.0f);
-        const float target = imported ? (moved > 0.0f ? 40.0f * std::log10 (2.0f * moved) : -60.0f)
+        const float target = classic ? (moved > 0.0f ? 40.0f * std::log10 (2.0f * moved) : -60.0f)
                                       : base + amount * 72.0f;
-        const float trim = imported ? 3.0f : 0.0f;
+        const float trim = classic ? 3.0f : 0.0f;
         set (*e, "filter1.level", (modulate ? base : std::clamp (target, -60.0f, 12.0f)) + trim);
-        if (imported)
+        if (classic)
         {
             set (*e, "filter1.source_drive", 0.0f);
             set (*e, "filter1.source_wet_trim", trim);
@@ -453,12 +453,12 @@ TEST (filter_output_modulation_matches_the_static_level_after_summing_slots)
         }
         return renderNote (*e, 60, 1.0f, 0.12, 0.12);
     };
-    for (bool imported : { false, true })
+    for (bool classic : { false, true })
         for (float mix : { 0.0f, 50.0f, 100.0f })
             for (float amount : { -0.2f, 0.3f })
             {
-                const auto mod = render (imported, true, mix, 0.1f, amount);
-                const auto fixed = render (imported, false, mix, 0.1f, amount);
+                const auto mod = render (classic, true, mix, 0.1f, amount);
+                const auto fixed = render (classic, false, mix, 0.1f, amount);
                 CHECK (rmsOf (fixed.l, 1440, 4800) > 0.0);
                 for (size_t i = 1440; i < 4800; ++i)
                 {
@@ -641,7 +641,7 @@ TEST (imported_filter_gain_tracks_the_modulated_cutoff_and_resonance)
 
 TEST (imported_ems_ladder_cutoff_modulation_spans_097_of_the_classic_range)
 {
-    // m-412: a cutoff slot of an imported EMS Ladder moves the cutoff 0.97 of the 135 semitones of the classic depth (level +0.59 / +0.49 dB at the full range, 0.0 at 0.97)
+    // m-412: a cutoff slot of an classic EMS Ladder moves the cutoff 0.97 of the 135 semitones of the classic depth (level +0.59 / +0.49 dB at the full range, 0.0 at 0.97)
     int emsModel = 22, emsStyle = 0;
     for (int m = filters::kFirstExtraModel; m <= filters::kLastExtraModel; ++m)
         for (int s = 0; s < filters::extraModelStyleCount (m); ++s)
@@ -675,7 +675,7 @@ TEST (imported_ems_ladder_cutoff_modulation_spans_097_of_the_classic_range)
 
 TEST (imported_unison_at_the_tier_low_cap_takes_the_gain_of_the_uncapped_law)
 {
-    // m-413: an imported oscillator with 7 unison voices at the tier low cap of 3 is as loud as the uncapped one (the lead osc2: -1.25 dB before, within 0.4 dB after, at 3 / 4 / 5 / 6 / 7 voices)
+    // m-413: an classic oscillator with 7 unison voices at the tier low cap of 3 is as loud as the uncapped one (the lead osc2: -1.25 dB before, within 0.4 dB after, at 3 / 4 / 5 / 6 / 7 voices)
     auto level = [&] (int voices, Tier tier, int cap)
     {
         auto e = createSynthEngine();
@@ -2094,7 +2094,7 @@ TEST (imported_poly_steal_continues_phase_and_kpervoice_stays_unlatched)
     CHECK (std::cos (pC0 - pC1) < -0.7);
     CHECK (std::cos (pN0 - pN1) > 0.9);
 
-    // 2. Imported kPerVoice (phase_memory = 2) does not lock detached notes to Note 0's phase; native does.
+    // 2. Classic kPerVoice (phase_memory = 2) does not lock detached notes to Note 0's phase; native does.
     auto detachedPerVoiceDiff = [&] (bool classic)
     {
         auto e = make (48000.0);
@@ -2263,10 +2263,10 @@ TEST (imported_ratio_mode_modulation_adds_to_the_ratio_over_65_units_and_the_hz_
     same (render (true, "osc1.pitch_coarse", 20.0f, 0.0f, 0.0f, 2.0f).l, render (true, nullptr, 0.0f, 13.0f, 0.0f, 2.0f).l);
     // the Hz offset: 100 Hz + 20 percent of 2000 Hz
     same (render (true, "osc1.hz_offset", 20.0f, 0.0f, 100.0f, 2.0f).l, render (true, nullptr, 0.0f, 0.0f, 500.0f, 2.0f).l);
-    // imported ratio below one plays 2^(r - 1): coarse -0.5 is ratio 0.5, six semitones down; a native Ratio coarse -0.5 plays 1 / 1.5 instead
+    // classic ratio below one plays 2^(r - 1): coarse -0.5 is ratio 0.5, six semitones down; a native Ratio coarse -0.5 plays 1 / 1.5 instead
     same (render (true, nullptr, 0.0f, -0.5f, 0.0f, 2.0f).l, render (true, nullptr, 0.0f, -6.0f, 0.0f, 0.0f).l);
     same (render (false, nullptr, 0.0f, -0.5f, 0.0f, 2.0f).l, render (false, nullptr, 0.0f, 12.0f * std::log2 (1.0f / 1.5f), 0.0f, 0.0f).l);
-    // a native preset (no imported transfer) keeps the native span of the coarse in the Ratio mode: 5 percent of 96 semitones
+    // a native preset (no classic transfer) keeps the native span of the coarse in the Ratio mode: 5 percent of 96 semitones
     same (render (false, "osc1.pitch_coarse", 5.0f, 0.0f, 0.0f, 2.0f).l, render (false, nullptr, 0.0f, 4.8f, 0.0f, 2.0f).l);
 }
 
@@ -2396,7 +2396,7 @@ TEST (imported_octave_modulation_moves_whole_octaves_rounded_at_steps_of_1_1)
 
 TEST (imported_oscillator_pan_follows_the_measured_gain_table)
 {
-    // m-526: a mono oscillator of the imported mode panned from the centre to the right (kParamPan 0 .. 50), channel rms against the centred one: left 1, 0.9155, 0.5430, 0.2275, 0 and right
+    // m-526: a mono oscillator of the classic mode panned from the centre to the right (kParamPan 0 .. 50), channel rms against the centred one: left 1, 0.9155, 0.5430, 0.2275, 0 and right
     // 1, 1.0811, 1.3709, 1.5521, 1.6557 at the pans 0, 0.1, 0.5, 0.8, 1 (the constant power law gives right 1.4142 at the end)
     namespace cu = synth::classicunison;
     CHECK_NEAR (cu::panLeft (0.0f), 1.0f, 1.0e-6f);

@@ -1,8 +1,8 @@
-// SynthyBoy - engine: measured transfer laws of the imported distortion modes Overdrive, Soft Saturation and Stomp Box.
+// SynthyBoy - engine: measured transfer laws of the classic distortion modes Overdrive, Soft Saturation and Stomp Box.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// Overdrive and Stomp Box, fitted by scripts/serum-dist-model-fit.py to the harmonics of a clean sine at 17 constant levels (scripts/serum-dist-sine.sh): a peak limiter followed by a soft saturator,
+// Overdrive and Stomp Box, fitted by the offline fit to the harmonics of a clean sine at 17 constant levels (the offline fit): a peak limiter followed by a soft saturator,
 //   e = peak follower of |x| (instant attack, release kClassicLimiterReleaseDb dB per second), g = min (1, T / e), z = S g x, y = z / (1 + (|z| / L)^N)^(1 / N).
 // One row per source Drive node (0, 25, 50, 75, 100 percent); between nodes interpolate S and T in dB, L and N linearly. Soft Saturation uses its measured quadratic knee.
 #pragma once
@@ -26,7 +26,7 @@ inline constexpr bool classicDistortionHasTransport (int type, int curve) noexce
 {
     return curve == kClassicSoftSaturation || (type == kDownsampleType && (curve == 0 || curve >= kClassicCurveCount));
 }
-// The curves are measured in the level at the input of the source rack. The imported chain renders 2.98 dB (the master trim of the importer, serum_map.cpp) quieter before the rack and adds it back
+// The curves are measured in the level at the input of the source rack. The classic chain renders 2.98 dB (the master trim of the classic chain) quieter before the rack and adds it back
 // after it, so a module with a curve raises its input by it and lowers its output again.
 inline constexpr float kClassicCurveRackDb = 2.98f;
 inline const float kClassicCurveRackGain = std::pow (10.0f, kClassicCurveRackDb / 20.0f);
@@ -59,7 +59,7 @@ inline float classicSoftSaturate (float z) noexcept
     return std::copysign (plateau - gap * gap / (2.0f * plateau), z);
 }
 
-/** The imported Soft Saturation interpolator and decimator share a four-phase impulse.
+/** The classic Soft Saturation interpolator and decimator share a four-phase impulse.
     Identified from small and clipped broadband captures; each phase has eight explicit
     taps and a tail realised by three stable poles. The decimator uses the transposed
     filter, sampled at the second oversampled point of each host frame. */

@@ -25,7 +25,7 @@
 namespace synthyboy::filters
 {
 
-// The imported Multi LH (a low pass at the cutoff, then a high pass whose corner the Var knob sets): the reference's high pass corner is absolute, independent of the cutoff:
+// The classic Multi LH (a low pass at the cutoff, then a high pass whose corner the Var knob sets): the reference's high pass corner is absolute, independent of the cutoff:
 // MIDI note 0 (8.1758 Hz) at Var 0 up to 128 semitones above it at Var 100, exponentially in Var (measured 107 / 326 / 1000 / 3038 / 13130 Hz at Var 35 / 50 / 65 / 80 / 100
 // against 107 / 327 / 1000 / 3030 / 13290 Hz of the law, and the second section is a 12 dB per octave high pass).
 static float importedLhHighPassHz (float var) noexcept
@@ -33,7 +33,7 @@ static float importedLhHighPassHz (float var) noexcept
     return 8.175799f * std::exp2 (std::max (0.0f, std::min (var, 1.0f)) * (128.0f / 12.0f));
 }
 
-// Q of the low pass section of the imported LH over Reso (peak above the passband at Reso 10 / 20 / 35 / 50 / 75 / 100: 1.7 / 3.6 / 6.0 / 8.4 / 12.2 / 19.2 dB), interpolated in the logarithm.
+// Q of the low pass section of the classic LH over Reso (peak above the passband at Reso 10 / 20 / 35 / 50 / 75 / 100: 1.7 / 3.6 / 6.0 / 8.4 / 12.2 / 19.2 dB), interpolated in the logarithm.
 static float importedLhQ (float res) noexcept
 {
     static constexpr float kRes[] = { 0.0f, 0.1f, 0.2f, 0.35f, 0.5f, 0.75f, 1.0f };
@@ -62,7 +62,7 @@ public:
         d.sampleRate = std::max (22050.0, std::min (sampleRate, 192000.0));
         const auto srFloat = static_cast<float> (d.sampleRate);
 
-        const size_t maxDelaySamples = static_cast<size_t> (d.sampleRate * 0.25) + 64; // ~48000 samples (covers 2x oversampled imported FlangeHL down to 8 Hz)
+        const size_t maxDelaySamples = static_cast<size_t> (d.sampleRate * 0.25) + 64; // ~48000 samples (covers 2x oversampled classic FlangeHL down to 8 Hz)
         d.combLen = maxDelaySamples + 4;
 
         static constexpr float kDiffuserMs[8] = { 1.2f, 2.5f, 4.1f, 6.7f, 9.3f, 13.1f, 17.5f, 23.3f };
@@ -333,7 +333,7 @@ public:
         updatePZCurveEq();
     }
 
-    /** The signal after the interpolator and the decimator of the imported phaser (two path all-pass half-band at the double rate) and nothing in between: the latency and the
+    /** The signal after the interpolator and the decimator of the classic phaser (two path all-pass half-band at the double rate) and nothing in between: the latency and the
         phase the phaser gives its own input. The source phaser has none relative to the dry signal, so a branch that sums with the phaser output (the dry branch of the Wet
         mix, the output of the parallel filter) goes through this round trip to keep the phase relation the source has (`slot` 0 .. 7 are independent branches). */
     void matchPhaserLatency (const float* in, float* out, int numSamples, int slot) noexcept
@@ -561,13 +561,13 @@ public:
         const bool multi = type >= FilterType::LH && type <= FilterType::NN; // Multi SVF: two state variable filters in series, the second at a cutoff shifted by var
         const bool flanges = type >= FilterType::CmbL && type <= FilterType::PhsHL;
         const bool phaser = type == FilterType::PhsL || type == FilterType::PhsH || type == FilterType::PhsHL;
-        if (phaser && (fa.params_.phaserStages > 0 || fb.params_.phaserStages > 0))   // the imported phaser (all-pass count and sign of the source) runs in processInternal ()
+        if (phaser && (fa.params_.phaserStages > 0 || fb.params_.phaserStages > 0))   // the classic phaser (all-pass count and sign of the source) runs in processInternal ()
             return false;
         if (type == FilterType::FlgHL && (fa.params_.classicImported || fb.params_.classicImported))
             return false;
-        if (type == FilterType::LH && (fa.params_.classicImported || fb.params_.classicImported))   // the imported LH (absolute high pass corner, its own Q law) runs in processInternal ()
+        if (type == FilterType::LH && (fa.params_.classicImported || fb.params_.classicImported))   // the classic LH (absolute high pass corner, its own Q law) runs in processInternal ()
             return false;
-        if (type == FilterType::CmbL && (fa.params_.classicImported || fb.params_.classicImported))   // the imported CombP / CombN (no loop filter, its own gain law) runs in processInternal ()
+        if (type == FilterType::CmbL && (fa.params_.classicImported || fb.params_.classicImported))   // the classic CombP / CombN (no loop filter, its own gain law) runs in processInternal ()
             return false;
         const bool flg = type == FilterType::FlgL || type == FilterType::FlgH || type == FilterType::FlgHL;
         const bool comb = flanges && !phaser;                                  // Cmb and Flg: a delay line with a filtered feedback
@@ -1150,7 +1150,7 @@ private:
     {
         if (p.classicImported
             && (((t == FilterType::PhsL || t == FilterType::PhsH || t == FilterType::PhsHL) && p.phaserStages > 0) || t == FilterType::FlgHL))
-            return 4.0f;   // imported phaser and FlangeHL follow the source knob law down to ~8.2 Hz
+            return 4.0f;   // classic phaser and FlangeHL follow the source knob law down to ~8.2 Hz
         return (p.classicImported && t == FilterType::EMSLadder) ? kMGLow12MinCutoffHz : minCutoffHz (t);
     }
 
@@ -1323,7 +1323,7 @@ private:
     }
     static float cutoffSmoothingCoefficient (float sampleRate, float defaultCoeff, bool fastCutoff) noexcept
     {
-        // The imported MG Low 12 has a sub-millisecond response to an abrupt cutoff step.
+        // The classic MG Low 12 has a sub-millisecond response to an abrupt cutoff step.
         return fastCutoff ? std::min (1.0f, 5000.0f / sampleRate) : defaultCoeff;
     }
 
@@ -1376,13 +1376,13 @@ private:
     OnePoleTPT combFeedbackHP_;
     OnePoleTPT phaserAP_[8];
 
-    /** The imported phaser runs at the double rate: states of the half-band interpolator (up) and decimator (down), the feedback sample and the odd output sample waiting for the next call.
-        Coefficients of the two path all-pass half-band (scripts/serum-halfband-design.py --order 11 --stop-db 70). */
+    /** The classic phaser runs at the double rate: states of the half-band interpolator (up) and decimator (down), the feedback sample and the odd output sample waiting for the next call.
+        Coefficients of the two path all-pass half-band (the offline fit --order 11 --stop-db 70). */
     static constexpr float kPhaserHalfbandPath0[3] = { 0.084927909f, 0.502607611f, 0.903745454f };
     static constexpr float kPhaserHalfbandPath1[2] = { 0.275733408f, 0.713682430f };
-    /** Var of the imported L6 / H6 / HL6 phasers: the all-pass branch passes a one pole low-pass (L6; HL6 at the L6 Var 50 + Var / 2) or a one pole high-pass followed by a one pole
+    /** Var of the classic L6 / H6 / HL6 phasers: the all-pass branch passes a one pole low-pass (L6; HL6 at the L6 Var 50 + Var / 2) or a one pole high-pass followed by a one pole
         low-pass (H6) at the double rate; the corners over Var are the fits of the weight of the all-pass branch of the reference at Reso 0 against the plain Phase48N
-        (scripts/serum-phaser-var-weight.py, rms 0.001 .. 0.046). The L6 low-pass and the H6 high-pass corner sweep about 2.1x per 5 percent; the L6 corner ends at 21.1 kHz. */
+        (the offline fit, rms 0.001 .. 0.046). The L6 low-pass and the H6 high-pass corner sweep about 2.1x per 5 percent; the L6 corner ends at 21.1 kHz. */
     static constexpr float kPhaserVarPct[15] = { 0.0f, 10.0f, 20.0f, 30.0f, 35.0f, 40.0f, 45.0f, 50.0f, 55.0f, 60.0f, 65.0f, 70.0f, 75.0f, 80.0f, 85.0f };
     static constexpr float kPhaserVarLpHz[15] = { 0.24f, 1.1f, 5.1f, 22.0f, 46.0f, 96.5f, 201.7f, 420.5f, 872.7f, 1795.0f, 3634.1f, 7084.1f, 12583.2f, 18969.0f, 21081.7f };
     static constexpr float kPhaserVarHpHz[15] = { 0.19f, 0.5f, 4.3f, 21.6f, 45.8f, 96.8f, 203.2f, 425.5f, 888.2f, 1836.5f, 3752.1f, 7744.6f, 15358.8f, 25601.5f, 29131.4f };
@@ -1466,7 +1466,7 @@ private:
         }
     }
 
-    /** The imported EQ types: the dry input delayed by one sample plus (A - 1) times the band output through the three taps of the source delay section (a delay of 1.115 samples,
+    /** The classic EQ types: the dry input delayed by one sample plus (A - 1) times the band output through the three taps of the source delay section (a delay of 1.115 samples,
         unit gain at DC, 1.3 dB less at 20 kHz). */
     float importedEqMix (float dry, float band, float amplitude) noexcept
     {
@@ -1484,7 +1484,7 @@ private:
     float shPhase_ = 0.0f;
     float shHeld_ = 0.0f;
     float flgX_[3] = { 0.0f, 0.0f, 0.0f };
-    float eqDry1_ = 0.0f;   // imported EQ types: the dry input and the band output of the last two samples
+    float eqDry1_ = 0.0f;   // classic EQ types: the dry input and the band output of the last two samples
     float eqBand1_ = 0.0f;
     float eqBand2_ = 0.0f;
 
@@ -1494,9 +1494,9 @@ private:
     bool pzCurveActive_ = false;
 };
 
-// The imported equaliser types (Var = gain of the EQ band, Reso = Q) are built as `x + (A - 1) * D (S (x))`: S is the band section (second order high-pass for HEQ12) at the corner
+// The classic equaliser types (Var = gain of the EQ band, Reso = Q) are built as `x + (A - 1) * D (S (x))`: S is the band section (second order high-pass for HEQ12) at the corner
 // frequency, A the linear gain of the band and D a delay of the filtered part by 0.115 samples against the dry part (1.3 dB less at 20 kHz); the engine realises it with the dry part delayed by one sample and a three tap section on the
-// filtered part (m-425). The measured grid is `scripts/serum-filter-response.py` and `scripts/serum-fit-shelf.py --kind hpmixp`.
+// filtered part (m-425). The measured grid is `the offline fit` and `the offline fit --kind hpmixp`.
 // Band gain: above the middle of Var 1 + 8 t^3 with t = 2 * (var - 0.5), below it 1 - |t|^2.9 (zero at Var 0).
 static float importedEqAmplitude (float var) noexcept
 {
@@ -1506,7 +1506,7 @@ static float importedEqAmplitude (float var) noexcept
     return 1.0f - std::pow (-t, 2.9f);
 }
 
-// The corner of the section over the Freq knob: MIDI 0 (8.1758 Hz) to 22050 Hz exponentially, from the engine's imported cutoff law (9.1774 Hz and 135 semitones for the knob range).
+// The corner of the section over the Freq knob: MIDI 0 (8.1758 Hz) to 22050 Hz exponentially, from the engine's classic cutoff law (9.1774 Hz and 135 semitones for the knob range).
 // The fitted corner of the pole matched section rises above that law with the knob, by factor * knob^4 (high-pass 0.045, low-pass and band-pass 0.08: 1.3 / 2.7 percent and
 // 2.4 / 4.2 percent at the knob 0.8 / 0.9).
 static float importedEqCornerHz (float importedCutoffHz, float factor) noexcept
@@ -1536,11 +1536,11 @@ float FilterImpl::processInternal (float in, float cutoff, float res, float g, c
     const float blend = k.blend;
     const float mix = k.mix;
 
-    // Input drive (imported FlangeHL and imported Phaser are linear at zero drive and use tanh saturation when driven)
+    // Input drive (classic FlangeHL and classic Phaser are linear at zero drive and use tanh saturation when driven)
     const bool isImportedPhaser = (type_ == FilterType::PhsL || type_ == FilterType::PhsH || type_ == FilterType::PhsHL) && params_.phaserStages > 0;
     const bool classicTanhDrive = params_.classicImported && (type_ == FilterType::FlgHL || isImportedPhaser);
     const bool classicLinearZeroMg24 = params_.classicImported && type_ == FilterType::MGLow24 && drive == 0.0f;
-    // the imported phaser: the cubic input stage of the source drive (gain / knee times the cubic of the input scaled by the knee) runs at the double rate in the chain below
+    // the classic phaser: the cubic input stage of the source drive (gain / knee times the cubic of the input scaled by the knee) runs at the double rate in the chain below
     const bool classicCubicDrive = isImportedPhaser && params_.classicDriveKnee > 0.0f;
     const float drivenIn = classicLinearZeroMg24 ? (k.driveGain * sanitize (in))
         : classicTanhDrive ? (drive == 0.0f ? in : std::tanh (k.driveGain * in))
@@ -1687,7 +1687,7 @@ float FilterImpl::processInternal (float in, float cutoff, float res, float g, c
     case FilterType::LH:
         if (params_.classicImported)
         {
-            // the imported LH: a low pass at the cutoff with the source's Q law, then a 12 dB high pass at the absolute corner of Var (importedLhHighPassHz)
+            // the classic LH: a low pass at the cutoff with the source's Q law, then a 12 dB high pass at the absolute corner of Var (importedLhHighPassHz)
             const float fc2 = std::max (1.0f, std::min (importedLhHighPassHz (var), srFloat * 0.49f));
             const float g2 = kPi * fc2 / srFloat;   // not pre-warped: the reference high pass keeps the analog slope far below a corner near Nyquist (65 Hz at Var 100: -92.2 dB)
             float lp1 = 0.0f, bp1 = 0.0f, hp1 = 0.0f, notch1 = 0.0f, peak1 = 0.0f;
@@ -1802,7 +1802,7 @@ float FilterImpl::processInternal (float in, float cutoff, float res, float g, c
 
         if (type_ == FilterType::FlgHL && params_.classicImported)
         {
-            // Measured Serum FlangeHL6P / FlangeHL6N: 2x oversampled fractional delay D = 2*sr/cutoff with 1-pole LP+HP bandpass
+            // Measured the reference FlangeHL6P / FlangeHL6N: 2x oversampled fractional delay D = 2*sr/cutoff with 1-pole LP+HP bandpass
             // (cutoff * bw, cutoff / bw, bw = 2^(10.8*var)) in the feedback & output branch and 1/(1+res) dry normalization.
             const float sr2 = 2.0f * srFloat;
             const float d2 = sr2 / std::max (4.0f, cutoff);
@@ -1832,7 +1832,7 @@ float FilterImpl::processInternal (float in, float cutoff, float res, float g, c
 
         if (type_ == FilterType::CmbL && params_.classicImported)
         {
-            // Measured Serum CombP / CombN (single notes, m-576): a feedback comb y = g x + s k y (n - D) with the loop gain k = 1.3 Reso (at most 0.95), the sign s of the type, the output gain
+            // Measured the reference CombP / CombN (single notes, m-576): a feedback comb y = g x + s k y (n - D) with the loop gain k = 1.3 Reso (at most 0.95), the sign s of the type, the output gain
             // g = 0.8 / (1 + k)^0.8, no loop filter and no Var; the comb frequency 1 / D = 8.7568 Hz * (cutoff / 9.1774 Hz)^1.01308 (9.4617 Hz in the source law; the 7.5 percent is the measured offset of this stage, fitted on the native side) (the source cutoff law with its slope of 136.77 semitones per knob, as FlangeHL).
             const float k = std::min (0.95f, 1.3f * res);
             const float sgn = params_.phaserNegative ? -1.0f : 1.0f;
@@ -1887,7 +1887,7 @@ float FilterImpl::processInternal (float in, float cutoff, float res, float g, c
         {
             if (params_.classicImported && params_.phaserStages > 0)
             {
-                // The source phaser runs at the double rate (measured, scripts/serum-phaser-model.py): `stages` identical bilinear one pole all-pass sections at twice the
+                // The source phaser runs at the double rate (measured, the offline fit): `stages` identical bilinear one pole all-pass sections at twice the
                 // sample rate, the feedback (the resonance, with the sign of the output) goes from the all-pass output of the previous double rate sample back to the input
                 // of the chain, and the output is half of the input divided by 1 + the resonance plus (P) or minus (N) half of the all-pass output. The input is interpolated and the
                 // output decimated with a two path all-pass half-band filter (elliptic, order 11).
@@ -2461,7 +2461,7 @@ float FilterImpl::processInternal (float in, float cutoff, float res, float g, c
     {
         if (params_.classicImported)
         {
-            // Serum LadderMg: -1.95 dB passband (0.79891), (1 + kFb) DC compensation across res = 0..1,
+            // the reference LadderMg: -1.95 dB passband (0.79891), (1 + kFb) DC compensation across res = 0..1,
             // and classicFilterDryDrive gain with linear saturation headroom up to +-4 (+12 dBFS).
             const float kFb = 3.99f * res;
             const float driveIn = 0.79891f * k.emsDriveGain * sanitize (in);
@@ -2537,7 +2537,7 @@ float FilterImpl::processInternal (float in, float cutoff, float res, float g, c
     {
         if (params_.classicImported)
         {
-            // Serum DirtyMg: soft algebraic ceiling u / sqrt(1 + (u/0.78)^2) with 0.898 (-0.93 dB) passband scale,
+            // the reference DirtyMg: soft algebraic ceiling u / sqrt(1 + (u/0.78)^2) with 0.898 (-0.93 dB) passband scale,
             // asymmetric -0.012*sat^2 - 0.045*sat^4 DC shift, and unclipped ladder input.
             const float u = k.emsDriveGain * sanitize (in);
             const float sat = u / std::sqrt (1.0f + u * u * (1.0f / (0.78f * 0.78f)));

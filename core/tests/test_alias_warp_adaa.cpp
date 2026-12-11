@@ -238,7 +238,7 @@ TEST (alias_warp_adaa_checksums_and_non_sample_domain_identity)
     aa::setOff (0);
 }
 
-// The imported Sync: the source reads the amount as a hard sync ratio 1 + 15 a^3 (ratio read from the harmonic amplitudes of a sine table: a 0.14 / 0.2 / 0.3 / 0.5 / 0.6 / 0.7 / 0.85 -> 1.04 / 1.11 / 1.40 / 2.83 / 4.24 / 6.13 / 10.2), the native Sync keeps 1 + 11 a.
+// The classic Sync: the source reads the amount as a hard sync ratio 1 + 15 a^3 (ratio read from the harmonic amplitudes of a sine table: a 0.14 / 0.2 / 0.3 / 0.5 / 0.6 / 0.7 / 0.85 -> 1.04 / 1.11 / 1.40 / 2.83 / 4.24 / 6.13 / 10.2), the native Sync keeps 1 + 11 a.
 TEST (imported_sync_ratio_is_one_plus_fifteen_amount_cubed)
 {
     float window = 1.0f;
@@ -254,7 +254,7 @@ TEST (imported_sync_ratio_is_one_plus_fifteen_amount_cubed)
     CHECK_NEAR (warpPhase (kWarpSync, 0.04f, 0.5f, 0.0f, 0.0f, window, nullptr, false, false), frac (0.04f * 6.5f), 1.0e-5f);
 }
 
-// The imported Bend phase maps, read from a sine through the reference (phase theta at p = 0.25: Bend + amount 0.25 / 0.5 / 0.73 / 1.0 -> 0.208 / 0.169 / 0.126 / 0.065, Bend - amount 0.5 / 1.0 -> 0.329 / 0.444;
+// The classic Bend phase maps, read from a sine through the reference (phase theta at p = 0.25: Bend + amount 0.25 / 0.5 / 0.73 / 1.0 -> 0.208 / 0.169 / 0.126 / 0.065, Bend - amount 0.5 / 1.0 -> 0.329 / 0.444;
 // Bend +/- 0.25 is Bend + 0.5, 0.75 is Bend - 0.5, 0.5 is the identity), the native maps stay.
 TEST (imported_bend_phase_maps_follow_the_reference_circle_map)
 {

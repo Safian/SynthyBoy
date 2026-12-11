@@ -46,13 +46,13 @@ struct TickGlobals
     const float* channelModWheel = nullptr;  // [16] 0 .. 1
     const float* channelAftertouch = nullptr; // [16] 0 .. 1
     const float* lfoPhase = nullptr;      // [10] free running phases in cycles (global instance)
-    float freeLfoAhead = 0.0f;            // seconds: set while a note on starts a voice of the imported mode, the free LFOs of that voice then run this far ahead of the global clock
+    float freeLfoAhead = 0.0f;            // seconds: set while a note on starts a voice of the classic mode, the free LFOs of that voice then run this far ahead of the global clock
     int forcedStartDraw = -1;             // measurement only (SynthEngine::setForcedStartDrawsForTest): set while the note on of a forced serial starts its voice, the rank 0 start draw of every oscillator in Q0.16 turns
-    int startHeldKeys = -1;           // polyphonic key gates just before a fresh imported note
+    int startHeldKeys = -1;           // polyphonic key gates just before a fresh classic note
     int startLfos = -1;                   // set while a note on starts a voice: the number of routed LFOs of the matrix (the context of the start draw rows, classicwt::voiceDraw)
     const float* rlfoValue = nullptr;     // [4] global random LFO values -1 .. 1
     const float* rlfoValueY = nullptr;    // [4] the Y outputs of the global random LFOs -1 .. 1
-    const float* rlfoUnits = nullptr;     // [4] the system units the global imported attractor clocks have run (a note starts a free attractor LFO that far into the run, at most the measured cap)
+    const float* rlfoUnits = nullptr;     // [4] the system units the global classic attractor clocks have run (a note starts a free attractor LFO that far into the run, at most the measured cap)
     int activeVoices = 0;
     bool noSmoothing = false;             // quality.no_smoothing (classic wavetable synth Disable Smoothing): the per period ramps are skipped, values jump at the start of the period
     bool tuningNoteOnOnly = false;        // master.tuning.mts_note_on_only with an MTS-ESP master connected: a sounding note keeps the tuning it started with
@@ -104,7 +104,7 @@ struct NoteStart
     uint32_t sequence = 1;       // the note counter of the voice control (starts at 1, restarts at all sounds off)
     bool glide = false;
     bool retrigger = true;
-    bool envFromCurrent = false;   // the imported mono voice retaken by a new note: every envelope attacks from the value it had instead of from zero
+    bool envFromCurrent = false;   // the classic mono voice retaken by a new note: every envelope attacks from the value it had instead of from zero
     classicwt::Opening classicOpening = classicwt::Opening::unknown;
     classicwt::PrngProfile classicPrngProfile = classicwt::PrngProfile::standard;
     uint32_t classicHistory = 0;     // the kinds of all starts so far, this one last (classicwt::historyAppend); 0 = not tracked
@@ -393,7 +393,7 @@ private:
     float lfoOutR[10] = {};
     float srcR[kNumSourceIds] = {};
     SlotState slotState[kNumModSlots];
-    double syncedDelayTime = 0.0; // elapsed note time in the imported delay dial's 120 BPM coordinate
+    double syncedDelayTime = 0.0; // elapsed note time in the classic delay dial's 120 BPM coordinate
     float voiceAge = 0.0f;
     uint32_t tickCount = 0;   // control periods of this note so far (the phase of the decimation of unused LFOs)
     RandomLfo rlfo[4], rlfoR[4];

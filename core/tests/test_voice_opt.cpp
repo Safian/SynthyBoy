@@ -938,7 +938,7 @@ TEST (imported_voice_filter_stereo_uses_cubic_cutoff_offsets)
     CHECK_NEAR (12.0f * std::log2 (native.cutoffHzR / native.cutoffHz), 12.0f, 0.0002f);
 }
 
-// Key switch of the imported filter, measured on a saw through MG Low 12, MG Ladder, EMS Ladder, DirtyMg and H6: below 50 percent the cutoff stays, from 50 percent it follows the note
+// Key switch of the classic filter, measured on a saw through MG Low 12, MG Ladder, EMS Ladder, DirtyMg and H6: below 50 percent the cutoff stays, from 50 percent it follows the note
 // one octave per octave from key 31.5 (the cutoff knob value 477 Hz sounds as 5.2 times that at key 60 and 10.4 times at key 72); the native control tracks key 60 by its percentage.
 TEST (imported_voice_filter_key_track_is_a_switch_with_origin_key_31_5)
 {

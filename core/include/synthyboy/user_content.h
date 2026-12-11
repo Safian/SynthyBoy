@@ -4,7 +4,7 @@
 //
 // The shell owns one UserContentStore on `<userDir>/content/` and hand it to the engine with
 // IEngine::setContentStore (): the references of the state (`content.wavetables / samples / impulses`, pack + file + sha256) resolve to the files
-// the user imported or saved. Writing is a message thread operation, reading is what the engine does when a content section is set.
+// the user classic or saved. Writing is a message thread operation, reading is what the engine does when a content section is set.
 //
 //   <root>/wavetables/<sha12>/<name>.wav     pack "user.wavetables"   16-bit mono, a multiple of 2048 samples = that many frames
 //   <root>/samples/<sha12>/<name>.wav        pack "user.samples"      24-bit PCM or the original WAV (the file name keeps the root note: "Piano Eb3.wav")

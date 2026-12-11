@@ -1,4 +1,4 @@
-// SynthyBoy - engine: The values of the mono random LFO (style sample and hold) of the imported mode: kClassicSampleHoldFirst for the first start of the clock after silence, one integer n of 0 .. 1023 per step (the output of the source instrument is n / 1024; the first value is the one held until the first step), and kClassicSampleHoldRestarts one row for each later start of the clock (m-452).
+// SynthyBoy - engine: The values of the mono random LFO (style sample and hold) of the classic mode: kClassicSampleHoldFirst for the first start of the clock after silence, one integer n of 0 .. 1023 per step (the output of the source instrument is n / 1024; the first value is the one held until the first step), and kClassicSampleHoldRestarts one row for each later start of the clock (m-452).
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #pragma once
@@ -9,7 +9,7 @@ namespace synthyboy
 {
 namespace synth
 {
-/** The values of the mono random LFO (style sample and hold) of the imported mode: kClassicSampleHoldFirst for the first start of the clock after silence, one integer n of 0 .. 1023 per step (the output of the source instrument is n / 1024; the first value is the one held until the first step), and kClassicSampleHoldRestarts one row for each later start of the clock (m-452). */
+/** The values of the mono random LFO (style sample and hold) of the classic mode: kClassicSampleHoldFirst for the first start of the clock after silence, one integer n of 0 .. 1023 per step (the output of the source instrument is n / 1024; the first value is the one held until the first step), and kClassicSampleHoldRestarts one row for each later start of the clock (m-452). */
 inline constexpr int kClassicSampleHoldFirstCount = 2075;
 inline constexpr uint16_t kClassicSampleHoldFirst[kClassicSampleHoldFirstCount] = {
     899, 420, 454, 468, 936, 693, 869, 652, 71, 494, 2, 860, 740, 45, 609, 195,

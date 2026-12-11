@@ -28,7 +28,7 @@ public:
     static constexpr float kLookAheadSeconds = 0.0015f;
     static constexpr float kClassicAttackTau = 0.492f;  // single band peak compressor: gain reduction attack time constant / Attack knob (m-438)
     static constexpr float kClassicReleaseTau = 0.949f; // and the release time constant / Release knob
-    static constexpr float kClassicLimitCeiling =3.3244f; // +10.434 dBFS pre-master (+7.394 dBFS = 2.3425 post-master) post-makeup hard ceiling in the imported classic limiter before its 12 Hz HPF (m-396)
+    static constexpr float kClassicLimitCeiling =3.3244f; // +10.434 dBFS pre-master (+7.394 dBFS = 2.3425 post-master) post-makeup hard ceiling in the classic classic limiter before its 12 Hz HPF (m-396)
     static constexpr float kClassicBandGainCap = 63.0f;  // classic three band peak compressor: the largest gain of a band (its upward and its expansion stages together), measured as the plateau of a deep input (m-506)
 
     /** The look-ahead in samples (the latency of the limit mode). */
@@ -660,7 +660,7 @@ private:
     float wetFastDecay = 1.0f, wetSlowDecay = 1.0f;
     float wetFastRemaining = 1.0f - kPeakWetSlowWeight, wetSlowRemaining = kPeakWetSlowWeight;
     bool wetStarted = false;
-    bool compFresh[3] = { true, true, true };   // the peak detector of a band has not seen a sample since the reset (the imported multiband peak mode primes it with the first sample)
+    bool compFresh[3] = { true, true, true };   // the peak detector of a band has not seen a sample since the reset (the classic multiband peak mode primes it with the first sample)
     Limiter lim[3];
     DelayLine dry[2];
     ControlRamp mixRamp;

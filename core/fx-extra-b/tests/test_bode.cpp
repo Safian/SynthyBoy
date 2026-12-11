@@ -584,7 +584,7 @@ TEST (bode_classic_low_frequency_phase_reference)
 TEST (bode_classic_tail_decays_with_the_source_rate)
 {
     // The source output after the input ended: the h-bass stage capture decays by 31.5 dB from 3.2 to 3.6 s after a quiet window (77 dB per second, `-90.1` to `-121.2` dB).
-    // The imported cascade has no corner below 1.2 Hz; its tail after a 2 s burst of 40 Hz must fall at least 60 dB per second between 1.0 s and 1.4 s after the end.
+    // The classic cascade has no corner below 1.2 Hz; its tail after a 2 s burst of 40 Hz must fall at least 60 dB per second between 1.0 s and 1.4 s after the end.
     const double sr = 48000.0;
     Bode bode;
     bode.prepare (sr, 512);

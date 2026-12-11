@@ -188,7 +188,7 @@ TEST (osc_sample_type_pitch_and_level)
     CHECK_NEAR (hz, 440.0, 1.0);
 }
 
-// Slices: the imported mode plays nothing for a key below the slice root or beyond the last slice (the reference, m-560); the native mode clamps to the first / last slice
+// Slices: the classic mode plays nothing for a key below the slice root or beyond the last slice (the reference, m-560); the native mode clamps to the first / last slice
 TEST (osc_sample_slices_play_nothing_outside_the_key_range_in_the_imported_mode)
 {
     const auto level = [] (float law, int key)
@@ -216,7 +216,7 @@ TEST (osc_sample_slices_play_nothing_outside_the_key_range_in_the_imported_mode)
     CHECK (level (0.0f, 38) > 0.05);
 }
 
-// A sliced sample with the loop off or tailed ends at the next marker in the imported mode; with a forward loop (and in the native mode) it plays on
+// A sliced sample with the loop off or tailed ends at the next marker in the classic mode; with a forward loop (and in the native mode) it plays on
 TEST (osc_sample_slice_ends_at_the_next_marker_with_the_loop_off_in_the_imported_mode)
 {
     const auto tail = [] (float law, float loopMode)
@@ -2255,7 +2255,7 @@ TEST (imported_multisample_picks_the_zone_by_the_key_after_the_oscillator_transp
     ref.file = "inst/two.sfz";
     attachInstrument (c, 1, ref, 2);
 
-    // key 66 with an octave up: the imported mode takes the zone of key 78 (the high one, 330 Hz at key 84 -> 233 Hz), the native mode keeps the zone of key 66 (220 Hz at key 60 -> 622 Hz)
+    // key 66 with an octave up: the classic mode takes the zone of key 78 (the high one, 330 Hz at key 84 -> 233 Hz), the native mode keeps the zone of key 66 (220 Hz at key 60 -> 622 Hz)
     const auto frequency = [&] (float law)
     {
         auto e = createSynthEngine();
@@ -2288,7 +2288,7 @@ TEST (imported_multisample_picks_the_zone_by_the_key_after_the_oscillator_transp
     CHECK_NEAR (frequency (0.0f), 622.0, 15.0);
 }
 
-// The imported velocity layer: the source picks it by round (v * 127 / 128) of the velocity after the preset's velocity curve, so the velocity above 64 that equals a layer's
+// The classic velocity layer: the source picks it by round (v * 127 / 128) of the velocity after the preset's velocity curve, so the velocity above 64 that equals a layer's
 // hivel + 1 still plays that layer (reference: velocity 101 of a layer 1-100 / 101-127 instrument plays the lower layer, 102 the upper, 64 of a 0-63 / 64-127 instrument the upper;
 // m-322); a velocity curve that lifts velocity 64 to the top plays the upper layer.
 TEST (imported_multisample_picks_the_velocity_layer_by_the_curved_velocity)
@@ -2347,7 +2347,7 @@ TEST (imported_multisample_picks_the_velocity_layer_by_the_curved_velocity)
     CHECK_NEAR (frequency (64, true), 330.0, 8.0);
 }
 
-// Item 1 (m-329): Imported Granular uses kGranularGain without the spurious +4.90 dB trim (matches Sample at 0% window within < 0.3 dB);
+// Item 1 (m-329): Classic Granular uses kGranularGain without the spurious +4.90 dB trim (matches Sample at 0% window within < 0.3 dB);
 // LFO smooth initializes at the LFO start value under classicMatrixTransfer, Smooth > 800 ms stretches for 90..100%, and LFO rate mod follows fourth-root / 42-step laws.
 TEST (imported_granular_unity_gain_and_classic_lfo_smooth_and_rate_modulation)
 {
@@ -2759,8 +2759,8 @@ TEST (imported_am_rm_slot_scaling_sub_kpulse_and_sample_pd)
     CHECK_NEAR (runSampleSub (1, true, 0, 0, 65, 25.0f, 48.0f, true), 0.122, 0.03);
 }
 
-// Imported MultiSample zone lookup follows the played key plus the STATIC transpose (rounded semitones); the fine tune (here +60 cents) does not move
-// the zone. Imported MultiSample self phase distortion displaces the read head by -64 * a^2 frames (a = 0.8 changes the signal, a = 0 does not).
+// Classic MultiSample zone lookup follows the played key plus the STATIC transpose (rounded semitones); the fine tune (here +60 cents) does not move
+// the zone. Classic MultiSample self phase distortion displaces the read head by -64 * a^2 frames (a = 0.8 changes the signal, a = 0 does not).
 TEST (imported_multisample_zone_uses_static_transpose_and_self_pd_displaces_the_read_head)
 {
     MemoryContentStore store;
@@ -2831,7 +2831,7 @@ TEST (imported_multisample_zone_follows_the_master_transpose)
     ref.file = "inst/two.sfz";
     attachInstrument (c, 1, ref, 2);
 
-    // key 84 with the master transpose -12: the note sounds at key 72; the imported mode takes the zone of key 72 (the low one, 220 Hz at key 60 -> 440 Hz), the native mode keeps the zone of key 84
+    // key 84 with the master transpose -12: the note sounds at key 72; the classic mode takes the zone of key 72 (the low one, 220 Hz at key 60 -> 440 Hz), the native mode keeps the zone of key 84
     // (330 Hz at key 84 played at 72 -> 165 Hz); on the source h-brass at note 60 with the transpose -12 plays the zone of key 48 (m-514)
     const auto frequency = [&] (float law)
     {

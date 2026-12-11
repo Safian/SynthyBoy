@@ -1,4 +1,4 @@
-// SynthyBoy - sample-rate conversion for the imported Vintage reverb.
+// SynthyBoy - sample-rate conversion for the classic Vintage reverb.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #pragma once

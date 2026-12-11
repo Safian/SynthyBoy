@@ -1,4 +1,4 @@
-// SynthyBoy - calibration of the drive and output gain of imported voice filters.
+// SynthyBoy - calibration of the drive and output gain of classic voice filters.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #pragma once
@@ -34,7 +34,7 @@ inline float classicMgLow12ResonanceGain (float resonance, float variation) noex
     return 1.0f + 4.0f * std::clamp (resonance, 0.0f, 1.0f) * std::clamp (variation, 0.0f, 1.0f);
 }
 
-/** Cutoff correction obtained from the complex response of the imported model. */
+/** Cutoff correction obtained from the complex response of the classic model. */
 inline float classicMgLow12CutoffHz (float controlHz) noexcept
 {
     static constexpr float controls[] = { 9.177f, 15.840f, 29.559f, 64.469f, 207.652f, 1349.33f, 4346.16f, 20000.0f };
@@ -81,7 +81,7 @@ inline ClassicFilterDryDrive classicFilterDryDrive (float setting) noexcept
     return { a.gain + t * (b.gain - a.gain), a.knee + t * (b.knee - a.knee) };
 }
 
-/** The imported phaser of the voice path saturates the sum of its drive-scaled input and the resonance feedback with the cubic of the input stage, at this factor of the
+/** The classic phaser of the voice path saturates the sum of its drive-scaled input and the resonance feedback with the cubic of the input stage, at this factor of the
     knee of that stage (kneeLoop = factor * knee / gain in the units of the sum): measured on the pluck oscillator 0 through Phase48N over Reso 0 / 25 / 54.7, oscillator
     volume 0.15 / 0.336 / 0.7 and Drive 35.5 / 75 / 100 (m-469): the level step of the native render against the reference falls from rms 0.32 / 0.74 / 0.95 dB to 0.10 / 0.21 / 0.24 dB. */
 inline constexpr float kClassicPhaserLoopKneeScale = 1.1f;

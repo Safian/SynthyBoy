@@ -123,7 +123,7 @@ public:
     bool isActive() const noexcept { return active_; }
     int getKey() const noexcept { return midiKey_; }
     double getPlayheadPosition() const noexcept { return playhead_; }
-    /** The imported reconstruction filter still has audible or measurable state after the zone gain reaches zero. */
+    /** The classic reconstruction filter still has audible or measurable state after the zone gain reaches zero. */
     bool hasClassicOutputTail() const noexcept;
 
     /** The read head as a fraction (0 .. 1) of the file; -1 when the voice has no sample or does not play (the read-out of the display). */

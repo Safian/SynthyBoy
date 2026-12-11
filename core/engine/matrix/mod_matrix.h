@@ -44,11 +44,11 @@ inline int srcMacro (int i) noexcept { return i < 4 ? kSrcMacro1 + i : kSrcMacro
 enum class DestKind : uint8_t { lin, sqrtLevel, quart, log2Seconds, log2Hz, note, volume };
 
 inline constexpr float kClassicFilterCutoffSpan = 135.0f;
-/** The modulation of the cutoff of an imported EMS Ladder spans 0.97 of that (measured: velocity and envelope slots on the keys case, level +0.59 / +0.49 dB at 1.0 and 0.0 at 0.97). */
+/** The modulation of the cutoff of an classic EMS Ladder spans 0.97 of that (measured: velocity and envelope slots on the keys case, level +0.59 / +0.49 dB at 1.0 and 0.0 at 0.97). */
 inline constexpr float kClassicEmsCutoffModScale = 0.97f;
-/** The modulation of the master tune and of the Coarse knob of an imported oscillator spans 128 st (measured: a slot at 10 / 25 / 50 / 100 percent swings both by the same 0.068 / 0.170 / 0.340 / 0.680 octaves peak to peak; the native Coarse span is 96 st, the master tune 2 st). */
+/** The modulation of the master tune and of the Coarse knob of an classic oscillator spans 128 st (measured: a slot at 10 / 25 / 50 / 100 percent swings both by the same 0.068 / 0.170 / 0.340 / 0.680 octaves peak to peak; the native Coarse span is 96 st, the master tune 2 st). */
 inline constexpr float kClassicCoarseModSpan = 128.0f;
-/** The modulation of the ratio of an imported oscillator in Ratio pitch mode spans 65 ratio units (the knob runs from -1 to 64; measured: a macro slot at 5 / 20 percent moves a ratio of 1 to 4.25 / 14.0 at the full source value, linear in the value and in the amount). */
+/** The modulation of the ratio of an classic oscillator in Ratio pitch mode spans 65 ratio units (the knob runs from -1 to 64; measured: a macro slot at 5 / 20 percent moves a ratio of 1 to 4.25 / 14.0 at the full source value, linear in the value and in the amount). */
 inline constexpr float kClassicRatioModSpan = 65.0f;
 
 struct DestLaw
@@ -191,7 +191,7 @@ struct EvalContext
 };
 
 // One unshaped LFO slot controls this oscillator level. The scale and offset
-// are in the imported amplitude knob's domain, before squaring.
+// are in the classic amplitude knob's domain, before squaring.
 struct LfoLevelRoute
 {
     int lfo = -1;

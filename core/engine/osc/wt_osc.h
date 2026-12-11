@@ -61,7 +61,7 @@ struct OscTick
     bool fastMath = false;                // economy group Math (tier low): the warps use the cheaper forms of dsp/fastmath.h
     bool scalarWarp = false;              // measurements (setSavingsOff, kSavingVectorWarp): the oversampled samples one by one also where the four lane form exists
     bool blendLevels = false;             // tier high: an unwarped, unmorphed table read cross-fades the two adjacent band limit levels (Wavetable::levelBlend) instead of switching
-    bool exactBand = false;               // imported plain table (tier high): the cycle read is built to the exact harmonic count of the pitch (buildBandCycle), not taken from a mip level
+    bool exactBand = false;               // classic plain table (tier high): the cycle read is built to the exact harmonic count of the pitch (buildBandCycle), not taken from a mip level
     bool padding[5] = {};                 // explicit: 11 bools + 5 = 16 bytes, so that the size is the sum of the fields on 32 and 64 bit
 };
 static_assert (sizeof (OscTick) == 2 * sizeof (void*) + 30 * 4 + 16, "OscTick must not have padding bytes (WtOsc::update compares ticks as bytes)");
@@ -2508,7 +2508,7 @@ private:
 public:
     static float smoothFrame (float position, int frames, int law) noexcept
     {
-        // The imported knob stores the source position divided by 256. Its frame law
+        // The classic knob stores the source position divided by 256. Its frame law
         // maps the one-based 1..256 range to 0..frames (clamped to 0..frames-1),
         // whereas the native law maps 0..1 to 0..frames-1.
         const float index = law == 1
@@ -3280,7 +3280,7 @@ private:
     bool decimatorRuns_ = (synthyboy::measure::off() & synthyboy::measure::kDecimatorRuns) == 0;                  // setDecimatorRuns (): tests and measurements only
     bool lowMorphSingle_ = true;                 // setLowMorphSingleCycle (): tier low reads one cycle where the weight of the new one is 1
     int tableFadeSamples_ = kTableSwitchFadeSamples; // setTableFadeSamples (): the length of the crossfade old -> new table of a table switch
-    float bandLevel = 0.0f; // persistent level of the two-phase imported carrier
+    float bandLevel = 0.0f; // persistent level of the two-phase classic carrier
     const Wavetable* wtFadeOld = nullptr;        // the previous table while the crossfade of a table switch runs
     int wtFadePos = 0;                           // samples of that crossfade done at the start of the current control period
     float wtFadeOldPos[kMaxVoices] = {};         // the frame position each lane had on wtFadeOld at the switch (it stays there for the crossfade)

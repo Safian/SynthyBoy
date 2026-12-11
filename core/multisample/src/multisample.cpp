@@ -436,7 +436,7 @@ std::string writeSfz (const SfzInstrument& instrument)
                 out += " ampeg_release=" + num (r.release);
             out += "\n";
         }
-        // an amp_veltrack the SFZ did not give stays absent: the imported mode treats an instrument without one differently (LayerVoice::noteOn)
+        // an amp_veltrack the SFZ did not give stays absent: the classic mode treats an instrument without one differently (LayerVoice::noteOn)
         if (r.velTrackGiven || r.velTrack != 100.0f)
             out += "amp_veltrack=" + num (r.velTrack) + " ";
         out += "amp_keytrack=" + num (r.keyTrackDb) + "\n";
@@ -755,7 +755,7 @@ void LayerVoice::noteOn (const Instrument& instrument, int zoneIndex, int key, i
     }
     const float track = (velTrackPercent >= 0.0f ? velTrackPercent : r.velTrack) * 0.01f;
     float velocityGain = 1.0f - track + track * curve;
-    // Imported mode: the gain is the power 2t of the velocity (t = amp_veltrack / 100 of the zone or the oscillator's Vel Track override, 1 without one: t 0 flat,
+    // Classic mode: the gain is the power 2t of the velocity (t = amp_veltrack / 100 of the zone or the oscillator's Vel Track override, 1 without one: t 0 flat,
     // 0.35 -> v^0.7, 0.8 -> v^1.6, 1 -> v^2), absolute over the whole range and not relative to the zone's velocity layer; `velocity` is the one after the preset's velocity curve
     if (classicVelocityCurve && r.velCurve.empty())
         velocityGain = std::pow (std::max (vel01, 1.0e-4f), 2.0f * std::max (track, 0.0f));
@@ -939,7 +939,7 @@ void LayerVoice::advanceEnvelope (double frames) noexcept
             stageSamples_ += frames;
             if (classicEnvelope2x_ && frames == 0.5)
             {
-                // The imported SFZ ramp adds a float increment on each reconstruction phase.
+                // The classic SFZ ramp adds a float increment on each reconstruction phase.
                 level_ = std::min (1.0f, level_ + static_cast<float> (0.5 * invStageLength_));
             }
             else

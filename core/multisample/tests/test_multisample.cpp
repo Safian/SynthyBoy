@@ -463,7 +463,7 @@ TEST (multisample_layer_voice_one_pole_filter_slope_is_6_db_per_octave)
 }
 
 
-// Imported mode (classic velocity flag): the gain is the power 2t of the velocity, t = amp_veltrack / 100 of the zone (1 without one), absolute over the whole velocity range;
+// Classic mode (classic velocity flag): the gain is the power 2t of the velocity, t = amp_veltrack / 100 of the zone (1 without one), absolute over the whole velocity range;
 // the native mode keeps the linear mix of the track. Reference values (dB against velocity 127, source 2.1.5, m-322): t 0.35 at 64 -4.16; t 0.8 at 20 / 64 -25.69 / -9.52;
 // t 0.25 at 64 -2.98; no amp_veltrack at 20 / 64 -32.11 / -11.90; t 0 flat.
 TEST (multisample_classic_velocity_law_follows_the_given_amp_veltrack)

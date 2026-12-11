@@ -216,9 +216,9 @@ bool FilterResponse::compute (const ParamValues& values, const Request& r, float
     synth::FilterSettings s;
     synth::fillFilterSettings (s, fi, P, P, fi.cleanMode >= 0 && v[fi.cleanMode] >= 0.5f, std::clamp (r.referenceNote, 0, 127), 0.0f, false);
 
-    const bool imported = synth::usesClassicMgLow12 (s, P (fi.sourceDrive), P (fi.sourceGainLaw));
+    const bool classic = synth::usesClassicMgLow12 (s, P (fi.sourceDrive), P (fi.sourceGainLaw));
     const float mix = std::clamp (s.mix, 0.0f, 1.0f);
-    if (imported)
+    if (classic)
     {
         synth::applyClassicMgLow12 (s, synth::classicFilterDryDrive (P (fi.sourceDrive)));
         s.mix = 1.0f;
@@ -228,7 +228,7 @@ bool FilterResponse::compute (const ParamValues& values, const Request& r, float
     const bool stereo = s.cutoffHzR != s.cutoffHz;
     const float wL = stereo ? 0.5f : 1.0f;
     m.measureImpulseResponse (s);
-    if (imported)
+    if (classic)
     {
         const float wet = mix * synth::classicMgLow12ResonanceGain (s.resonance, s.var);
         const float dry = (1.0f - mix) * s.inputDriveScale * synth::classicFilterDriveSample (kImpulse, s.inputDriveKnee);
@@ -244,7 +244,7 @@ bool FilterResponse::compute (const ParamValues& values, const Request& r, float
     if (stereo)
         m.addPower (m.irR, 0.5f);
 
-    const float levelDb = r.includeLevel && fi.level >= 0 ? v[fi.level] - (imported ? P (fi.sourceWetTrim) : 0.0f) : 0.0f;
+    const float levelDb = r.includeLevel && fi.level >= 0 ? v[fi.level] - (classic ? P (fi.sourceWetTrim) : 0.0f) : 0.0f;
     const double binHz = m.sampleRate / static_cast<double> (m.n);
     const double nyq = 0.5 * m.sampleRate;
     const double ratio = numPoints > 1 ? std::pow (static_cast<double> (r.fMax) / static_cast<double> (r.fMin), 1.0 / static_cast<double> (numPoints - 1)) : 1.0;
