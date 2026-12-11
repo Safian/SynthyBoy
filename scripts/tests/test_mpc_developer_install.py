@@ -80,11 +80,14 @@ class TestMpcDeveloperInstall(unittest.TestCase):
         entry.write_bytes(contents)
 
     def run_installer(self, device, *args, **flags):
-        env = dict(os.environ, PATH=f"{self.root}{os.pathsep}{os.defpath}",
+        # Run the validator with the same Python as the test and keep the SSH stub first.
+        fixture_path = os.pathsep.join((str(self.root), str(Path(sys.executable).parent), os.defpath))
+        env = dict(os.environ, PATH=fixture_path,
                    SSH_STUB_ROOT=str(self.root), MPC_K61_HOST="root@192.0.2.30", MPC_XL_HOST="root@192.0.2.126", **flags)
+        # The local validator scans the full skin while other CTest targets generate artwork.
         return subprocess.run(
             [str(SCRIPTS / f"{device}-install.sh"), str(self.package), *args],
-            env=env, capture_output=True, text=True, timeout=15,
+            env=env, capture_output=True, text=True, timeout=60,
         )
 
     def target(self, device):
@@ -234,6 +237,7 @@ class TestMpcDeveloperInstall(unittest.TestCase):
         self.make_package("arm32")
         result = self.run_installer("k61", CORRUPT_SKIN="1")
         self.assertNotEqual(result.returncode, 0)
+        self.assertIn("computed checksum did NOT match", result.stderr)
         self.assertFalse((self.root / "service.log").exists())
 
     def test_incomplete_transfer_leaves_installation_running(self):
