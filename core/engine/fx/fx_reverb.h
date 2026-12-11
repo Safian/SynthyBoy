@@ -51,6 +51,14 @@ struct MixGains
     float apply (float d, float w) const noexcept { return d * dry + w * wet; }
 };
 
+// Fourth-order expansion of the fractional-delay all-pass coefficient about half a tick.
+// The small endpoint offsets are present even on a stationary Vintage tap (m-668).
+constexpr float vintageTapCoefficient (float fraction) noexcept
+{
+    const float s = (1.0f - 2.0f * fraction) / 3.0f;
+    return (4.0f / 3.0f) * (1.0f + s * (1.0f + s * (1.0f + s * (1.0f + s)))) - 1.0f;
+}
+
 /** Schroeder all-pass: `w = in - c z; store w; out = z + c w` with z read `delay` samples back. */
 struct AllPassLine
 {
@@ -347,8 +355,10 @@ public:
                     vintageRate.process (0.5f * (inL + inR), tank, wl, wr);
                 }
                 const auto out = applyOutput (inL, inR, wl, wr, false, usePd, rampMix, t0, i, invP, mg, pdTap);
-                l[i] = out.l;
-                r[i] = out.r;
+                // Wet-only pulse and dry-only music controls give the same settled slot gain.
+                constexpr float kVintageOutputGain = 0.99985f;
+                l[i] = out.l * kVintageOutputGain;
+                r[i] = out.r * kVintageOutputGain;
             }
             return;
         }
@@ -1038,7 +1048,7 @@ private:
     };
 
     // The imported Hall and Vintage read their fractional delays through a first-order all-pass interpolator (source impulse responses: the tap of a fractional delay rings with alternating sign,
-    // its DC delay is the delay itself): eta = (1 - f) / (1 + f) for the fraction f of the delay.
+    // Hall uses the rational coefficient; Vintage uses vintageTapCoefficient for its moving and stationary reads.
     struct FractionalApTap
     {
         int i = 0;
@@ -1138,7 +1148,6 @@ private:
         for (int b = 0; b < 2; ++b)
         {
             c.plModBase[b] = kPlateMod[b];
-            c.plModTap[b] = delayed (kPlateMod[b]);
             c.plD1Tap[b] = DelayLine::cubicTap (activeLength (2 * kPlateD1[b], p.size));
             c.plAp2Tap[b] = delayed (wrapped (2 * kPlateAp[b], p.size));
             // The write has already advanced the line when the cross-feedback return is read.
@@ -1719,15 +1728,10 @@ private:
             {
                 auto& line = plModAp[b].line;
                 const float modulation = b == 0 ? modS : cfg.depth * c0;
-                float z;
-                if (cfg.depth == 0.0f)
-                    z = vintageTapState[b] = line.readInt (cfg.plModTap[b].i);
-                else
-                {
-                    const auto tap = fractionalApTap (cfg.plModBase[b] + modulation - 1.0f);
-                    const float x0 = line.readInt (tap.i);
-                    z = tap.read (x0, line.readInt (tap.i + 1), vintageTapState[b]);
-                }
+                const float delay = cfg.plModBase[b] + modulation - 1.0f;
+                const int index = static_cast<int> (delay);
+                const FractionalApTap tap { index, vintageTapCoefficient (delay - static_cast<float> (index)) };
+                const float z = tap.read (line.readInt (index), line.readInt (index + 1), vintageTapState[b]);
                 const float w = in - cfg.plApMod * z;
                 line.push (flushDenormal (w));
                 v = z + cfg.plApMod * w;

@@ -3711,6 +3711,34 @@ TEST (fx_imported_delay_free_time_offset_and_settled_echo_gain)
     }
 }
 
+TEST (fx_imported_vintage_fractional_tap_response_near_whole_ticks)
+{
+    CHECK_NEAR (synth::vintageTapCoefficient (0.0f), 241.0 / 243.0, 3.0e-7);
+    CHECK_NEAR (synth::vintageTapCoefficient (0.5f), 1.0 / 3.0, 3.0e-7);
+    CHECK_NEAR (synth::vintageTapCoefficient (1.0f), 1.0 / 243.0, 3.0e-7);
+
+    // With the modulation clock stationary, a width too small to change the read index
+    // must produce the same impulse response as zero width, including the all-pass tail.
+    auto impulse = [] (float width)
+    {
+        synth::Reverb rv;
+        rv.prepare (48000);
+        synth::Reverb::Params p;
+        p.type = 3;
+        p.classicWetGain = p.mix = p.diffA = 1.0f;
+        p.width = width;
+        p.chorusAmount = p.diffB = 0.0f;
+        rv.set (p);
+        std::vector<float> l (20000), r (l.size());
+        l[0] = r[0] = 0.5f;
+        rv.process (l.data(), r.data(), static_cast<int> (l.size()));
+        return l;
+    };
+    const auto fixed = impulse (0.0f);
+    CHECK (std::any_of (fixed.begin() + 512, fixed.end(), [] (float v) { return std::abs (v) > 0.001f; }));
+    CHECK (fixed == impulse (1.0e-7f));
+}
+
 TEST (fx_imported_vintage_first_signed_reflections_follow_the_source_scale)
 {
     struct Measurement { double rate; float scale; int left, right; };
