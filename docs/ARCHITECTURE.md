@@ -34,30 +34,21 @@ cmake/toolchains/      armv7-linux-gnueabihf, aarch64-linux-gnu
 
 ### 3.2 Oscillators
 
-Baseline: 4 multi-mode oscillators (Wavetable / Sample / Granular / Spectral / Multisample / Sub) + noise, per-oscillator unison (up to 16 voices), band-limited
-wavetable playback (mip-mapped per-note-frequency), frame interpolation (none/linear/spectral), 16 distortion/warp phase
-modes ("spectral warp": spectral morph, FM, ring-mod, sync, formant, bend, quantize, fold, …), stack/random phase, spread, detune, level, pan, transpose, tune.
-
-wavetable-synth class additions (none a stopgap):
-- Wavetable length 2048 samples × up to 256 frames (as a wavetable synth); import of single-cycle wav / multi-cycle wav with automatic cycle detection (existing `pitch_detector`) and slice by size.
-- **Per-oscillator spectral processing at playback** (existing spectral morph) with a published list of modes and ranges, tested for aliasing (below).
-- Unison with selectable **blend law** and **stereo spread law**, per-voice random phase seeded deterministically (reproducible offline render).
-- **Alias budget test:** a sweep (20 Hz–20 kHz) through each oscillator/warp mode must stay under a documented alias level (e.g. > 80 dB below the fundamental at 44.1 kHz, 1× oversampling off) in the test suite; thresholds are set from measurements of the imported code and then guarded.
+Four oscillator slots select Wavetable, Sample, Granular, Spectral, Multisample or Sub, alongside a noise source. Wavetable playback selects band-limited mip levels per note and can interpolate frames. Multiple unison voices use selectable blend and spread laws and deterministic phase randomization. The two warp stages and spectral morph are described in [oscillator controls](usermanual/en/oscillators.md) and [antialiasing](dsp-knowledge/antialiasing.md).
 
 ### 3.3 Wavetable editor
 
-- **Data model** (core, UI-free, `core/wavetable-edit`): `Wavetable` of up to 256 frames x 2048 samples, the FFT, resampling to 2048 samples and WAV export; the formula renderer (`core/formula`) feeds it.
-- Wavetables are **content**, stored in ContentPacks / the user store (§5) and referenced by content id + SHA-256 from the state's `content` section (Q8). Shipped factory packs use 16-bit mono lossless **FLAC** (`fLaC`, block size 2048) and user tables also accept **WAV** (a length that is a multiple of 2048 is that many frames, anything else is one cycle resampled to 2048; see `docs/CONTENT-PACKS.md`). The engine also synthesises its built-in wavetables (`Sine` .. `Saw Down`) so it always makes sound with zero content installed; a missing reference plays the saw.
+`core/wavetable-edit` owns the UI-independent table model, FFT, resampling, formula input and WAV export. See [runtime import](CONTENT-PACKS.md#wavetable-files) for file formats and limits. Built-in tables are available without installed content.
 
 ### 3.4 Filters
 
-Baseline: analog (Sallen-Key-style), dirty, ladder, digital SVF, diode, formant, comb, phaser filter, with blend and keytrack, 2 filters in series/parallel/split. wavetable-synth class additions: oversampled drive stage (tier-dependent), filter-model specific resonance compensation tests (cutoff sweep, self-oscillation threshold documented and guarded), cutoff modulation at audio rate within the mod matrix, optional **filter-FM**.
+Two voice filters can run in series, parallel or split routing. Models include classic analog, ladder, SVF, diode, comb, phaser and formant. See the [user controls](usermanual/en/filters.md), [DSP filter facts](dsp-knowledge/filters.md) and [additional filter catalogue](../core/filters-extra/CATALOGUE.md).
 
 ### 3.5 Modulation and effects
 
-- **Mod matrix:** Connection model (source → destination, amount, bipolar, stereo, power/curve, bypass, auxiliary source/invert/curve/output scale, rise/fall/delay, 64 slots), addressed through `ParamInfo`: each slot has 16 parameters (`modNN.*`), the source a stepped choice over core's `ModSource` table (61 sources: 6 envelopes, 10 LFOs with 12 built-in shapes plus custom shapes, 4 random LFOs with their Y outputs, 8 macros, velocity, note, aftertouch, poly aftertouch, pitch wheel, mod wheel, lift, slide, expression X, voice/note-on sources, oscillators/filters, and fixed), and the destination a stepped choice over every parameter flagged `kParamModulatable` (1261 in `docs/params.json`), so the shell, the UI and the state format see the same ids. A slot that would close a loop stays unwired.
-- **FX chain:** reorderable chain (chorus, compressor, delay, distortion, EQ, filter FX, flanger, phaser, reverb), with a per-effect CPU class so a tier can drop heavy effects (§3.6).
-- **Unison/voice:** voice manager with legato/portamento/voice stealing (oldest or lowest), polyphony 1–32 (tier-capped), note-id tracking.
+- **Modulation:** route a source to a parameter through the [matrix](usermanual/en/mod-matrix.md). Source choices and modulatable destinations derive from the [core parameter metadata](params.json). A route that would close a dependency cycle stays unwired.
+- **Effects:** the [racks and splitters](usermanual/en/fx.md) share an instance pool. The [FX budget](dsp-knowledge/fx-budget.md) controls admission on tier low.
+- **Voices:** note IDs track legato, portamento, same-note handling and voice stealing. The requested polyphony is subject to the tier and device caps.
 
 ### 3.6 Quality tiers (platform scaling)
 
@@ -66,7 +57,7 @@ The per-instance `Quality` goes to `IEngine::prepare` or `setQuality`. See [engi
 ### 3.7 Real-time rules and tests
 
 - No `new/delete/malloc`, no `std::mutex`, no file or syslog calls in `Engine::process`. Unit test links a `malloc` hook and fails on any allocation during `process`, for each tier and for state/preset changes during playback.
-- ThreadSanitizer and AddressSanitizer/UBSan builds of the core tests in CI (Linux x86_64).
+- See [test gates](dsp-knowledge/testing.md#which-check-runs-when) for CI, host and sanitizer coverage.
 - Determinism test: same preset + same notes → bit-identical output on repeated runs, and within a tolerance across SIMD/scalar paths.
 - Denormals: handled in the shell (`ScopedNoDenormals` / MXCSR / FPSCR flags) and by the core's own flush where recursion exists.
 
@@ -76,7 +67,7 @@ One engine sits behind `IEngine` (`createEngine ()`). The parameter table holds 
 
 - **Caps of a tier** (`Quality`): voices, unison, oversampling, interpolation, `fxMask` (bits 0 .. 15, one per effect module; see `docs/QUALITY.md` for tier caps and the tier-low FX budget), and `realtime` (default false = offline, deterministic: the audio block that posts a Convolve rebuild waits for the builder thread and takes the result over in that very block; true = live, the audio thread never waits). The shells set it from the host (live playback true, an offline bounce false). See [quality tier defaults](QUALITY.md).
 - **Content store** (`content_store.h`): `IContentStore::readFile (ContentFileRef, bytes)` checks the SHA-256 of a reference; `MemoryContentStore` (tests, static builds) and `DirectoryContentStore` (`<root>/<pack>/<file>`). `IEngine::setContent (StateContent)` / `setContentStore ()` run on the message thread: the files are decoded there into a snapshot that the audio thread takes over through an atomic pointer without a lock; retired snapshots are freed by the message thread only (tested under the counting `operator new` and ThreadSanitizer).
-- **Macro names** (`content.macro_names`): an array of eight strings in the `content` section, the last member of it, written only when a macro has a name, cleaned and cut to 16 characters on load and on save; additive, the state version stays 4 and an older reader skips it.
+- **Macro names** (`content.macro_names`): an array of eight strings in the `content` section, the last member of it, written only when a macro has a name, cleaned on load and save, at most 16 Unicode code points per name.
 
 ## 4. Parameters, state, presets (UI-independent)
 
@@ -112,7 +103,7 @@ and the plugin GUI show the same string.
 - An out-of-bounds `content` section is dropped as a whole (`LoadResult::content = rejected`), and parameters still apply. `loadState()` skips this section without allocating. `loadStateWithContent()` allocates for it.
 - Parameters stored by **key** (string), not index; a renamed parameter has a migration alias.
 - Mod matrix stored as a list of `{source, destination key, amount, bipolar, stereo, power, bypass}`.
-- Wavetables referenced by **content id + SHA-256** (from a ContentPack) or **embedded** (custom, user-made; compressed). A reference to a missing wavetable falls back to the built-in sine/saw table and sets a `missing_content` flag the host can show ("Restore"); sound is produced either way.
+- Wavetables referenced by **content id + SHA-256** (from a ContentPack) or **embedded** (custom, user-made; compressed). A reference to a missing wavetable falls back to the built-in Saw and sets a `missing_content` flag the host can show ("Restore"); sound is produced either way.
 - Two containers, one schema: `.sbpreset` (single preset, JSON + optional embedded wavetables, `license`/`author`/`tags`/`category`) and the plugin state blob (same JSON, binary-wrapped when large).
 
 ## 5. Content packs

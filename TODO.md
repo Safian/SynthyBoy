@@ -12,11 +12,6 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van). Eg
 - [ ] T-369 [DEVICE] Teszteld a feltöltésre szánt Open MPC ZIP-eket a Key 61-en és az XL-en. Kész, ha a telepítés, hang és gyári preset-betöltés, oldalváltás és Q-Link, tesztprojekt mentése és újranyitása, valamint az eltávolítás sikeres, a kiadási CPU-mérés elkészült, és a verzió, modell és firmware a nyilvános repó alapágának `tested.json` fájljában szerepel.
 
 
-- [ ] Skin Studio: ellenőrizd a Flutter futást macOS, Windows és Linux alatt, a platformcsomagolást, az élő AI szolgáltatót és a Key 61/XL eszközpróbát; kész, ha platformonként van futási és csomagolási bizonyíték. A részletes tervezés a projekt Git-történetében van (`fa7f81791:util/skine_editor/docs`).
-- [ ] Skin Studio: a tartós workspace, a teljes funkcióleltár, az automatikus dashboard beszúrás, a teljes refaktor, a képfoglalat-csere és az áthelyezhető GPU layout terve nincs implementálva; kész, ha a közös tranzakciók, kompatibilitás és elfogadási próbák igazolják az adott funkciót.
-- [ ] Skin Studio AI: a streaming, tartós biztonságos beállítások, költségkeret és képfoglalat-jóváhagyás nincs implementálva; kész, ha a szolgáltatói fixture-ök, az explicit jóváhagyás és a megszakítás ellenőrzése átmegy.
-
-
 ## Kiadási teendők 0.9-től
 
 Ezt a szakaszt a 0.9-es verziótól kell elővenni.
@@ -77,8 +72,8 @@ Ezt a szakaszt a 0.9-es verziótól kell elővenni.
   - megjegyzés: 
 - [ ] T-189 Megosztott .xpl csempe megnyitása és betöltése (XL); USB-egér hotspot, z-sorrend, kattintás és görgetés (XL, Key 61): egy forrás sem írja le, hogyan kezeli a host a megosztott .xpl-t külső pluginhoz és az USB-egeret a plugin-oldalon (Open MPC `docs/SDK-PORTING.md` 16. szakasz csak az .xpl plugin-útvonalát írja: a host eltérő útvonalnál "not for this plugin"-t mond). Kész, ha forrás vagy az owner szava eldönti.
 - [ ] T-190 XL padek (Full Level be és ki) és Key 61 MIDI 72..98 billentyű és pad: üss meg több erősséggel; kész, ha a mért velocityk a `measurements.csv`-ben vannak.
-- [ ] [DEVICE] Ellenőrizd az MPCe padnyomást plugin sávon Q-Link Project mód, Pad Perform, 8x8, Note Repeat/Arp és Pad Curve A–D mellett, valamint a release velocityt; kész, ha a kapott MIDI-események mérve vannak.
   - megjegyzés: 
+- [ ] T-370 [DEVICE] Ellenőrizd az MPCe padnyomást plugin sávon Q-Link Project mód, Pad Perform, 8x8, Note Repeat/Arp és Pad Curve A–D mellett, valamint a release velocityt; kész, ha a kapott MIDI-események mérve vannak.
 - [ ] T-194 Készítsd el a kiadás hősképernyőképeit a Key 61-en és az XL-en, és válaszd ki őket; kész, ha a kiválasztott fájlok be vannak commitolva.
   - megjegyzés: 
 
@@ -101,6 +96,10 @@ Ezt a szakaszt a 0.9-es verziótól kell elővenni.
 - [ ] T-198 Mérd Key 61-en az `effSetProgram` hívás saját idejét sorozatos preset-betöltésnél; a plugin a régi hangot 8 ms alatt kivezeti és utána vált (`kPresetFadeSeconds`), csak a host hívási késleltetése nyitott. Kész, ha a szám a `docs/measurements/measurements.csv`-ben van.
 
 ## Kód, dokumentáció, döntések (eszköz nélkül)
+
+- [ ] T-371 Skin Studio: ellenőrizd a Flutter futást macOS, Windows és Linux alatt, a platformcsomagolást, az élő AI szolgáltatót és a Key 61/XL eszközpróbát; kész, ha platformonként van futási és csomagolási bizonyíték. A részletes tervezés a projekt Git-történetében van (`fa7f81791:util/skine_editor/docs`).
+- [ ] T-372 Skin Studio: a tartós workspace, a teljes funkcióleltár, az automatikus dashboard beszúrás, a teljes refaktor, a képfoglalat-csere és az áthelyezhető GPU layout terve nincs implementálva; kész, ha a közös tranzakciók, kompatibilitás és elfogadási próbák igazolják az adott funkciót.
+- [ ] T-373 Skin Studio AI: a streaming, tartós biztonságos beállítások, költségkeret és képfoglalat-jóváhagyás nincs implementálva; kész, ha a szolgáltatói fixture-ök, az explicit jóváhagyás és a megszakítás ellenőrzése átmegy.
 
 - [ ] T-367 A teljes UI-tesztkatalógusban az OSC, Noise, LFO, Mod, FX és Tuning vezérlőhivatkozások egy része hiányzik vagy több találatot ad. Kész, ha a `scripts/xl-ui-test/run.py --dry-run --suite full` a csomagolt skinnel mindkét alapértelmezett eszközkiosztásban minden esetet felold, az eredeti műveletek és ellenőrzések megtartásával.
 - [ ] T-368 A `scripts/xl-ui-test/disabled.py` csak a fő TUI-fájl helyi definícióit járja be. Kész, ha az `importFiles` fájlokra bontott és az összevont skin ugyanazokat az inaktív vezérlőket, feliratokat és képeket adja, és ezt regressziós teszt ellenőrzi.
