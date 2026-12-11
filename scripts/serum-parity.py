@@ -527,6 +527,8 @@ def compare(case, base, out, args, default_thresholds=None, prepared=None, tier=
     native_manifest.write_text("\t".join(map(str, row)) + "\n")
     native_cmd = [args.native, "--manifest", native_manifest, "--user-dir", user_dir, "--tier", tier,
                   "--sr", str(sr)]
+    if args.compensate_latency:
+        native_cmd.append("--compensate-latency")
     if bpm != 120 or "bpm" in case:
         native_cmd += ["--bpm", str(bpm)]
     if case.get("transport_playing"):
@@ -734,6 +736,8 @@ def main():
     parser.add_argument("--cohort", choices=("calibration", "holdout", "survey"), help="Render one frozen experiment cohort")
     parser.add_argument("--preset-root", type=Path, help="Base directory for relative preset paths")
     parser.add_argument("--vital-importer", type=Path, help="External Vital import adapter (same CLI flags without --serum-root)")
+    parser.add_argument("--compensate-latency", action="store_true",
+                        help="Remove the latency reported by the native engine for comparison with a compensated source capture.")
     parser.add_argument("--tier", choices=("low", "medium", "high", "both"), default="high")
     parser.add_argument("--rate", type=int, default=48000, help="The reference runner/WAV must use the same rate")
     parser.add_argument("--keep-content", action="store_true",

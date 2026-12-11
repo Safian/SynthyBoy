@@ -36,15 +36,14 @@ struct RouteNote { int note, velocity; double start, hold; };
     the parameters of the replayed slot, and the modulated value of every parameter that a route moves is returned as a script (seconds, module plain value), one entry per control
     period: the LFO, envelope, velocity, macro and mod wheel sources are evaluated by the engine itself. `keyOf[j]` is the table index of the slot's parameter j (the key the
     routes of the importer name), `plainOf` converts the instance value to the module value. Returns the number of scripted parameters, -1 on a failure. */
-int traceRoutes (const float* base, const StateContent& content, const std::vector<RouteNote>& notes, double seconds, const std::vector<int>& keyOf,
+int traceRoutes (const float* base, const StateContent& content, const std::vector<RouteNote>& notes, double seconds, double sr, Tier tier, const std::vector<int>& keyOf,
                  const std::vector<int>& moduleKey, int type, bool instanceSlot, std::vector<std::pair<int, std::vector<std::pair<double, double>>>>& out)
 {
     constexpr int kBlock = synth::kControlPeriod;
     constexpr int kRunnerWarmup = 4096;   // frames the reference runner has rendered before its capture starts
-    const double sr = 48000.0;
     auto engine = createEngine();
     if (!engine || keyOf.empty() || static_cast<int> (keyOf.size()) > LiveValues::kMaxTargets) return -1;
-    engine->prepare (sr, kBlock, qualityForTier (Tier::high));
+    engine->prepare (sr, kBlock, qualityForTier (tier));
     for (size_t i = 0; i < paramCount(); ++i) engine->setParam (paramTable()[i].id, base[i]);
     engine->setContent (content);
     engine->reset();
@@ -116,7 +115,7 @@ int traceRoutes (const float* base, const StateContent& content, const std::vect
         const bool classicLevel = unitClassic && moduleKey[j] == findParamIndex (hashKey ((std::string (fxTypeDescriptor (type).prefix) + ".level").c_str()));
         // the cutoff-type destinations of an imported unit move in octaves (classicRouteOctaves)
         const float routeOctaves = unitClassic ? synth::classicRouteOctaves (paramTable()[static_cast<size_t> (moduleKey[j])].key) : 0.0f;
-        if (unitClassic && type == kFxTypeReverb && std::lround (reverbType) == 2 && moduleKey[j] == findParamIndex (hashKey ("reverb.pre_high_cut")))
+        if (unitClassic && type == kFxTypeReverb && (std::lround (reverbType) == 2 || std::lround (reverbType) == 3) && moduleKey[j] == findParamIndex (hashKey ("reverb.pre_high_cut")))
         {
             // the High Cut route of an imported Hall moves the damping shelf (classicReverbHallShelf), the pre cut stays
             const int shelfKey = findParamIndex (hashKey ("reverb.high_shelf_gain"));
@@ -165,7 +164,7 @@ int main (int argc, char** argv)
 {
     if (argc < 5)
     {
-        std::fprintf (stderr, "usage: synthyboy_fx_replay PRESET SLOT_0_TO_16 INPUT.wav OUTPUT.wav [--bpm BPM] [--content-dir DIR] [--script module.key=FILE ...] [--routes NOTES DURATION [--routes-dump PREFIX]] [--show] [module.key=plain_value ...]\n"
+        std::fprintf (stderr, "usage: synthyboy_fx_replay PRESET SLOT_0_TO_16 INPUT.wav OUTPUT.wav [--tier low|medium|high] [--compensate-latency] [--bpm BPM] [--content-dir DIR] [--script module.key=FILE ...] [--routes NOTES DURATION [--routes-dump PREFIX]] [--show] [module.key=plain_value ...]\n"
                              "  --routes: the modulation routes onto the parameters of the slot (the preset's mod slots, macros, LFOs, envelopes, velocity) are evaluated by the engine on the note script\n"
                              "  NOTES (note:velocity:start:length,...) over DURATION seconds and replayed; a parameter given as module.key=value or --script is not overridden by a route\n");
         return 2;
@@ -214,7 +213,8 @@ int main (int argc, char** argv)
     synth::FxFrame frame;
     std::string contentDir = (std::filesystem::path (argv[1]).parent_path() / "content").string();
     std::string routeNotes, routeDump;
-    bool showValues = false;
+    bool showValues = false, compensateLatency = false, explicitTier = false;
+    Tier tier = Tier::high;
     std::vector<int> fixedKeys;   // keys given by --script or as a value: a route does not override them
     double routeSeconds = 0.0;
     for (int i = 5; i < argc; ++i)
@@ -223,6 +223,16 @@ int main (int argc, char** argv)
         const bool tempo = field == "--bpm";
         const bool cdir = field == "--content-dir";
         const bool scr = field == "--script";
+        if (field == "--tier")
+        {
+            if (++i == argc) return 2;
+            const std::string name = argv[i];
+            if (name != "high" && name != "medium" && name != "low") return 2;
+            tier = name == "low" ? Tier::low : name == "medium" ? Tier::medium : Tier::high;
+            explicitTier = true;
+            continue;
+        }
+        if (field == "--compensate-latency") { compensateLatency = true; continue; }
         if (field == "--routes")
         {
             if (i + 2 >= argc) return 2;
@@ -291,6 +301,9 @@ int main (int argc, char** argv)
     if (showValues)
         for (int j = 0; j < desc.count; ++j)
             std::fprintf (stderr, "param %s %g\n", paramTable()[static_cast<size_t> (desc.source[j])].key, static_cast<double> (values.plain[static_cast<size_t> (desc.source[j])]));
+    fx::WavAudio audio;
+    if (!fx::readWavFile (argv[3], audio) || audio.channels != 2 || audio.totalFrames == 0
+        || audio.sampleRate < 8000 || audio.sampleRate > 192000 || std::filesystem::exists (argv[4])) return 1;
     if (!routeNotes.empty())
     {
         std::vector<RouteNote> notes;
@@ -310,7 +323,7 @@ int main (int argc, char** argv)
             moduleKey.push_back (desc.source[j]);
         }
         std::vector<std::pair<int, std::vector<std::pair<double, double>>>> traced;
-        const int count = traceRoutes (values.plain, content, notes, routeSeconds, keyOf, moduleKey, type, slot != 0, traced);
+        const int count = traceRoutes (values.plain, content, notes, routeSeconds, audio.sampleRate, tier, keyOf, moduleKey, type, slot != 0, traced);
         if (count < 0) return 1;
         for (auto& t : traced)
         {
@@ -332,9 +345,6 @@ int main (int argc, char** argv)
         std::fprintf (stderr, "routes: %zu parameters of the slot are modulated\n", traced.size());
     }
 
-    fx::WavAudio audio;
-    if (!fx::readWavFile (argv[3], audio) || audio.channels != 2 || audio.totalFrames == 0
-        || audio.sampleRate < 8000 || audio.sampleRate > 192000 || std::filesystem::exists (argv[4])) return 1;
     std::unique_ptr<IEngine> helperEngine;
     std::shared_ptr<const synth::ContentSet> preparedContent;
     if (type == kFxTypeConvolve)
@@ -349,6 +359,12 @@ int main (int argc, char** argv)
     }
     auto effect = synth::makeFxModule (type - 1);
     if (!effect) return 1;
+    if (explicitTier)
+    {
+        const auto economy = economyOf (qualityForTier (tier));
+        frame.distOs2 = (economy & kEconomyWarp) == 0;
+        frame.lowCost = (economy & kEconomyMath) != 0;
+    }
     frame.sampleRate = audio.sampleRate;
     frame.noSmoothing = true;
     effect->prepare (audio.sampleRate);
@@ -363,9 +379,12 @@ int main (int argc, char** argv)
     const float master = std::pow (10.0f, values.plain[findParamIndex (hashKey ("master.volume"))] * 0.05f);
     constexpr int period = synth::kControlPeriod;
     float l[period], r[period];
-    for (int pos = 0; pos < audio.totalFrames; pos += period)
+    const int latency = compensateLatency && effect->latencyReported() ? effect->latency() : 0;
+    const int frames = audio.totalFrames + latency;
+    audio.samples.resize (static_cast<size_t> (frames) * 2);
+    for (int pos = 0; pos < frames; pos += period)
     {
-        const int n = std::min (period, audio.totalFrames - pos);
+        const int n = std::min (period, frames - pos);
         for (int i = 0; i < n; ++i) { l[i] = audio.samples[2 * (pos + i)] / master; r[i] = audio.samples[2 * (pos + i) + 1] / master; }
         if (!scripts.empty())
         {
@@ -391,7 +410,7 @@ int main (int argc, char** argv)
         }
     }
     std::vector<uint8_t> bytes;
-    if (!fx::writeWav (bytes, audio.samples.data(), audio.totalFrames, 2, audio.sampleRate, 32, true)) return 1;
+    if (!fx::writeWav (bytes, audio.samples.data() + 2 * latency, audio.totalFrames, 2, audio.sampleRate, 32, true)) return 1;
     std::ofstream out (argv[4], std::ios::binary);
     out.write (reinterpret_cast<const char*> (bytes.data()), static_cast<std::streamsize> (bytes.size()));
     out.close();

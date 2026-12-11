@@ -375,7 +375,6 @@ public:
         else
             fx.setShaper (nullptr, nullptr, nullptr, nullptr);
         fx.set (p);
-        os2 = p.os2;
         curveTrim = p.curve > 0;
     }
     void run (float* l, float* r, int n) noexcept override
@@ -395,12 +394,11 @@ public:
                 r[i] /= kClassicCurveRackGain;
             }
     }
-    int latency() const noexcept override { return os2 ? Distortion::kLatency : 0; }
+    int latency() const noexcept override { return fx.latencySamples(); }
 
 private:
     Distortion fx;
     int type, tape, drive, mix, order, cutoff, res, blend, keytrack, classicMix, classicWetTrim, curve;
-    bool os2 = false;
     bool curveTrim = false;
 };
 
@@ -1155,7 +1153,7 @@ class ReverbModule final : public FxModule
 public:
     ReverbModule() : FxModule (K ("reverb.level"), K (kClassicMarkers[8].key), kClassicMarkers[8].atLeast)
     {
-        classicMix = K ("reverb.classic_mix"); mix = K ("reverb.mix"); size = K ("reverb.size"); decay = K ("reverb.decay"); pre = K ("reverb.predelay"); lowCut = K ("reverb.pre_low_cut");
+        vintageBandwidth = K ("reverb.vintage_bandwidth"); classicMix = K ("reverb.classic_mix"); mix = K ("reverb.mix"); size = K ("reverb.size"); decay = K ("reverb.decay"); pre = K ("reverb.predelay"); lowCut = K ("reverb.pre_low_cut");
         highCut = K ("reverb.pre_high_cut"); hsCut = K ("reverb.high_shelf_cutoff"); hsGain = K ("reverb.high_shelf_gain"); lsCut = K ("reverb.low_shelf_cutoff");
         lsGain = K ("reverb.low_shelf_gain"); chAmount = K ("reverb.chorus_amount"); chRate = K ("reverb.chorus_rate"); type = K ("reverb.type");
         width = K ("reverb.width"); diffA = K ("reverb.diff_a"); diffB = K ("reverb.diff_b"); room = K ("reverb.room"); er = K ("reverb.er_size"); feedback = K ("reverb.feedback");
@@ -1184,9 +1182,10 @@ public:
         if (choice (b, classicMix) != 0)
         {
             // Full-wet amplitude relative to each native network at its default settings.
-            static constexpr float kNetworkGain[] = { 1.0f, 1.90f, 0.98f, 2.038f, 0.2238721f, 1.6788040f };
+            static constexpr float kNetworkGain[] = { 1.0f, 1.90f, 0.98f, 1.0f, 0.2238721f, 1.6788040f };
             p.classicWetGain = kNetworkGain[std::clamp (p.type, 0, 5)];
         }
+        p.vintageBandwidth = clamp01 (pct (b, d, vintageBandwidth));
         p.room = choice (b, room);
         p.width = pct (b, d, width);
         p.diffA = clamp01 (pct (b, d, diffA));
@@ -1216,7 +1215,7 @@ private:
     Reverb fx;
     MakeupCache<13> cache;
     float wetDb = 0.0f;
-    int classicMix, mix, size, decay, pre, lowCut, highCut, hsCut, hsGain, lsCut, lsGain, chAmount, chRate, type, width, diffA, diffB, room, er, feedback;
+    int vintageBandwidth, classicMix, mix, size, decay, pre, lowCut, highCut, hsCut, hsGain, lsCut, lsGain, chAmount, chRate, type, width, diffA, diffB, room, er, feedback;
 };
 
 // ---------------------------------------------------------------------------------------------------------------------------------- Hyper / Dimension

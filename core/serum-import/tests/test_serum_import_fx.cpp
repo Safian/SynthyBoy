@@ -108,13 +108,17 @@ TEST (serum_fx_vintage_reverb_maps_scale_size_mode_freqc_and_predelay)
     const auto r = run (bytes);
     CHECK_EQ (r.status, ImportStatus::ok);
     CHECK_NEAR (slotPlain (r, 0, "reverb.predelay"), 45.0, 0.05);
-    CHECK_NEAR (slotPlain (r, 0, "reverb.decay"), 2140.7, 30.0);
-    CHECK_NEAR (slotPlain (r, 0, "reverb.chorus_rate"), 0.15 + 0.04 * 19.708, 0.02);
+    CHECK_NEAR (slotPlain (r, 0, "reverb.size"), 43.684, 0.001);
+    CHECK_NEAR (slotPlain (r, 0, "reverb.er_size"), 79.357, 0.001);
+    CHECK_NEAR (slotPlain (r, 0, "reverb.feedback"), 61.696, 0.001);
+    CHECK_NEAR (slotPlain (r, 0, "reverb.diff_a"), 19.708, 0.001);
+    CHECK_NEAR (slotPlain (r, 0, "reverb.diff_b"), 16.784, 0.001);
+    CHECK_NEAR (slotPlain (r, 0, "reverb.vintage_bandwidth"), 0.4 * 140.531, 0.001);
     CHECK (slotPlain (r, 0, "reverb.pre_low_cut") < 40.0);
     CHECK (slotPlain (r, 0, "reverb.pre_high_cut") > 11900.0);
     CHECK (! hasReportItem (r, ItemKind::dropped, "FXReverb"));
 
-    // Verify kParamSize scales Vintage T60 linearly (size 10 vs 61.7 -> ~0.35s).
+    // Source Size changes the tank feedback independently of the delay lengths.
     const auto smallBytes = wrapFxRack ({
         fxModule ("FXReverb", 6.0, {
             { "kParamEnable", num (1.0) },
@@ -127,7 +131,8 @@ TEST (serum_fx_vintage_reverb_maps_scale_size_mode_freqc_and_predelay)
     const auto rSmall = run (smallBytes);
     CHECK_EQ (rSmall.status, ImportStatus::ok);
     CHECK_NEAR (slotPlain (rSmall, 0, "reverb.predelay"), 0.0, 1e-4);
-    CHECK_NEAR (slotPlain (rSmall, 0, "reverb.decay"), 349.5, 40.0);
+    CHECK_NEAR (slotPlain (rSmall, 0, "reverb.feedback"), 10.0, 0.001);
+    CHECK_NEAR (slotPlain (rSmall, 0, "reverb.size"), 43.684, 0.001);
 }
 
 TEST (serum_fx_plate_reverb_ignores_kParamDelay_for_predelay)
@@ -836,15 +841,14 @@ TEST (serum_fx_reverb_predelay_tempo_sync_picks_the_measured_note_value_at_120_b
     CHECK_NEAR (slotPlain (off, 0, "reverb.predelay"), 45.0, 0.05);
 }
 
-TEST (serum_fx_vintage_reverb_without_a_stored_vintage_scale_decays_like_scale_70)
+TEST (serum_fx_vintage_reverb_without_a_stored_scale_uses_the_source_tank_lengths)
 {
-    // a file stores no default: the Vintage Scale, Scale B, Mode and Freq C of a unit that omits them are 70 (the saved state of the instrument drops exactly 70 for all four, and the
-    // capture with the four stored at 70 is bit-identical to the one without them, m-549); the decay law of the importer gives 2.416 s for Size 45.1 and Delay 22.8
+    // The source omits the scale knob at its factory default.
     const auto missing = run (wrapFxRack ({ fxModule ("FXReverb", 6.0, { { "kParamEnable", num (1.0) }, { "kParamType", text ("kVintage") }, { "kParamSize", num (45.10485231876373) }, { "kParamDelay", num (22.80530475929354) } }) }));
     const auto stored = run (wrapFxRack ({ fxModule ("FXReverb", 6.0, { { "kParamEnable", num (1.0) }, { "kParamType", text ("kVintage") }, { "kParamSize", num (45.10485231876373) }, { "kParamDelay", num (22.80530475929354) }, { "kParamVintageScale", num (70.0) }, { "kParamVintageScaleB", num (70.0) }, { "kParamMode", num (70.0) } }) }));
     CHECK_EQ (missing.status, ImportStatus::ok);
-    CHECK_NEAR (slotPlain (missing, 0, "reverb.decay"), slotPlain (stored, 0, "reverb.decay"), 1e-3);
-    CHECK_NEAR (slotPlain (missing, 0, "reverb.decay"), 2416.0, 10.0);
+    CHECK_NEAR (slotPlain (missing, 0, "reverb.size"), slotPlain (stored, 0, "reverb.size"), 1e-3);
+    CHECK_NEAR (slotPlain (missing, 0, "reverb.size"), 70.0, 1e-3);
 }
 
 TEST (serum_fx_phaser_pole_count_and_depth2_ride_on_the_blend_and_depth2_keys)
@@ -903,6 +907,6 @@ TEST (serum_fx_vintage_reverb_without_stored_mode_scale_b_and_freq_c_takes_70)
 {
     const auto missing = run (wrapFxRack ({ fxModule ("FXReverb", 6.0, { { "kParamEnable", num (1.0) }, { "kParamType", text ("kVintage") } }) }));
     const auto stored = run (wrapFxRack ({ fxModule ("FXReverb", 6.0, { { "kParamEnable", num (1.0) }, { "kParamType", text ("kVintage") }, { "kParamVintageScale", num (70.0) }, { "kParamVintageScaleB", num (70.0) }, { "kParamMode", num (70.0) }, { "kParamFreqC", num (70.0) } }) }));
-    for (const char* key : { "reverb.decay", "reverb.diff_a", "reverb.diff_b", "reverb.chorus_rate" })
+    for (const char* key : { "reverb.size", "reverb.er_size", "reverb.diff_a", "reverb.diff_b" })
         CHECK_NEAR (slotPlain (missing, 0, key), slotPlain (stored, 0, key), 1e-3);
 }

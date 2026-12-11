@@ -1311,7 +1311,7 @@ public:
     static constexpr int kLatency = HalfBand2x::kLatency;
     bool fast = false; // tier low: tanh, sin, exp, exp2 and pow by the cheaper forms of dsp/fastmath.h
     struct Params { int type = 0; float driveDb = 0.0f, mix = 1.0f, cutoff = 4000.0f, resonance = 0.5f, blend = 0.0f; int order = 0; bool os2 = false, classicMix = false; float classicWetDb = 0.0f; int curve = 0; };
-    int latencySamples() const noexcept { return p.os2 ? kLatency : 0; }
+    int latencySamples() const noexcept { return p.classicMix && p.curve == kClassicSoftSaturation ? ClassicSoftSaturation4x::kLatency : p.os2 ? kLatency : 0; }
     void prepare (double sr) { sampleRate = sr; dcValid = false; filtKeyValid = false; driveLawValid = false; wetTrimValid = false; reset(); }
     void reset() noexcept
     {
@@ -1322,6 +1322,7 @@ public:
         dc[0] = dc[1] = 0.0f;
         adaaState[0] = adaaState[1] = adaa::State();
         for (auto& o : oversampler) o.reset();
+        for (auto& o : softSaturation) o = {};
         for (auto& d : dryDelay) d.reset();
         for (auto& d : lofiDelay) d.reset();
         primed = false;
@@ -1332,6 +1333,8 @@ public:
     void set (const Params& given) noexcept
     {
         Params np = given;
+        if (np.classicMix && np.curve == kClassicSoftSaturation)
+            np.os2 = false; // The measured 4x path is common to both tiers.
         if (np.curve > 0)
             np.type = kCurve;
         if (np.type != p.type)
@@ -1343,6 +1346,11 @@ public:
                 primed = false;
                 mixRamp.reset();
             }
+        }
+        if ((np.classicMix && np.curve == kClassicSoftSaturation) != (p.classicMix && p.curve == kClassicSoftSaturation))
+        {
+            for (auto& o : softSaturation) o = {};
+            for (auto& d : dryDelay) d.reset();
         }
         if (np.os2 != p.os2)
         {
@@ -1359,7 +1367,7 @@ public:
         {
             // m-267: the source drive and mix operate on knob positions, including modulation.
             now.u = clamp01 ((p.driveDb + 30.0f) / 60.0f);
-            now.g = 0.5f + 1.5f * now.u;
+            now.g = p.curve == kClassicSoftSaturation ? classicSoftGain (now.u) : 0.5f + 1.5f * now.u;
             now.d = 3.025f / (1.0f + 9.0f * now.u);
         }
         else now = driveLaw (p.driveDb);
@@ -1427,7 +1435,7 @@ public:
             }
             dcA = dcCoef;
         }
-        if (p.type == kCurve)
+        if (p.type == kCurve && p.curve != kClassicSoftSaturation)
             curveDecay = std::pow (10.0f, -kClassicLimiterReleaseDb * 0.05f / (static_cast<float> (sampleRate) * (p.os2 ? 2.0f : 1.0f)));
         float* io[2] = { l, r };
         // the type is a template argument: its law is compiled into the loop (no switch per sample inside the shaper, the ADAA step and the antiderivative)
@@ -1463,6 +1471,25 @@ private:
         const bool quadMix = T == kTape || p.classicMix;
         const float wetScale = p.classicMix ? wetTrimGain : 1.0f;
         const bool rampMix = mixRamp.active (periodNow);
+        if constexpr (T == kCurve)
+        {
+            if (p.classicMix && p.curve == kClassicSoftSaturation)
+            {
+                for (int c = 0; c < 2; ++c)
+                    for (int i = 0; i < n; ++i)
+                    {
+                        const float x = io[c][i];
+                        const float dry = dryDelay[c].pushPop (x, ClassicSoftSaturation4x::kLatency);
+                        const float gain = ramp ? lerp (prevLaw.g, curLaw.g, std::min (1.0f, (t0 + i + 1) * invP)) : curLaw.g;
+                        const float input = order == 1 ? filt (c, x, co, k, blend) : x;
+                        float wet = softSaturation[c].process (input, gain);
+                        if (order == 2) wet = filt (c, wet, co, k, blend);
+                        const float mix = rampMix ? mixRamp.at (t0, i, invP) : mixV;
+                        io[c][i] = dry * (1.0f - mix * mix) + wet * (mix * wetScale);
+                    }
+                return;
+            }
+        }
         if (!p.os2)
         {
             for (int c = 0; c < 2; ++c)
@@ -1538,10 +1565,10 @@ private:
         std::array<float, 16> buf {};
         int pos = 0;
         void reset() noexcept { buf.fill (0.0f); pos = 0; }
-        float pushPop (float x) noexcept
+        float pushPop (float x, int latency = kLatency) noexcept
         {
             buf[static_cast<size_t> (pos)] = x;
-            const float out = buf[static_cast<size_t> ((pos - kLatency) & 15)];
+            const float out = buf[static_cast<size_t> ((pos - latency) & 15)];
             pos = (pos + 1) & 15;
             return out;
         }
@@ -1584,6 +1611,8 @@ private:
             curveLawValid = true;
         }
         const ClassicCurveLaw& w = curveLaw;
+        if (p.curve == kClassicSoftSaturation)
+            return classicSoftSaturate (w.S * x);
         float& e = curveEnv[c];
         const float a = std::fabs (x);
         e = flushDenormal (std::max (a, e * curveDecay));
@@ -1675,6 +1704,7 @@ private:
     double sampleRate = 48000.0;
     Svf svf[2];
     HalfBand2x oversampler[2];
+    ClassicSoftSaturation4x softSaturation[2];
     Delay15 dryDelay[2];
     Delay15 lofiDelay[2];
     float held[2] = {}, holdPhase[2] = {}, dc[2] = {};

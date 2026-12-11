@@ -26,6 +26,7 @@ struct PlacedFx
     const char* prefix = ""; // instance 0: the key prefix ("convolve")
     std::string serumName;
     bool multibandCompressor = false;
+    bool vintageReverb = false;
     std::string eq[2];   // FXEQ: the group ("low", "mid", "high") each Serum band was written to
 };
 

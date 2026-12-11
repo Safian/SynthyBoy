@@ -164,6 +164,7 @@ TEST (distortion_overdrive_and_soft_saturation_follow_the_measured_sine_harmonic
     const Row rows[] = {
         { 1, 0.50f, 0.1585f, 0.5513, 0.0 }, { 1, 0.50f, 0.5012f, 1.6556, -0.0690 }, { 1, 0.50f, 0.6310f, 1.7850, -0.2331 }, { 1, 0.50f, 1.4125f, 1.8153, -0.2883 },
         { 1, 1.00f, 1.4125f, 1.9105, -0.5037 },
+        { 2, 0.0978f, 0.50f, 0.2882, 0.0 }, { 2, 0.125f, 0.50f, 0.31245, 0.0 },
         { 3, 0.50f, 1.0000f, 1.2160, -0.2826 }, { 2, 0.50f, 0.5012f, 1.1274, -0.0615 }, { 2, 0.50f, 1.0000f, 1.4184, -0.3108 }, { 2, 0.50f, 1.4125f, 1.4554, -0.3989 },
     };
     for (bool fast : { false, true })
@@ -174,6 +175,31 @@ TEST (distortion_overdrive_and_soft_saturation_follow_the_measured_sine_harmonic
             CHECK_NEAR (c1, row.c1, 0.035);
             CHECK_NEAR (c3, row.c3, 0.04);
         }
+}
+
+TEST (imported_soft_saturation_matches_the_measured_impulse_on_both_tiers)
+{
+    // Full wet, zero Drive, input below the knee. Coefficients from deconvolving the source step.
+    const float measured[] = { 0.00081642f, 0.02269774f, 0.17154407f, 0.36560871f, 0.01342325f,
+                               -0.16670675f, 0.16509566f, -0.12090472f, 0.07754010f };
+    for (bool os2 : { false, true })
+    {
+        synth::Distortion fx;
+        fx.prepare (48000);
+        synth::Distortion::Params p;
+        p.classicMix = true;
+        p.curve = synth::kClassicSoftSaturation;
+        p.driveDb = -30.0f;
+        p.os2 = os2;
+        fx.set (p);
+        CHECK_EQ (fx.latencySamples(), 7);
+        float l[24] {}, r[24] {};
+        l[0] = 0.1f;
+        fx.process (l, r, 24);
+        for (size_t j = 0; j < sizeof (measured) / sizeof (measured[0]); ++j)
+            CHECK_NEAR (l[j + 4] * 10.0f, measured[j], 0.00001f);
+        for (float v : r) CHECK_EQ (v, 0.0f);
+    }
 }
 
 // reverb: level and tail vectors of all six types
@@ -568,7 +594,8 @@ TEST (fx_compressor_classic_limiter_output_clip_and_highpass)
         c.prepare (kSr);
         synth::Compressor::Params p;
         p.mix = 1.0f;
-        p.attack = 0.0f;
+        // Match the native detector window at this rate to isolate the post-makeup stage (m-652).
+        p.attack = std::log10 (103.0f / 0.1f) / 4.0f;
         p.release = 0.7235f;
         p.bands = 3;
         p.mode = 1;
@@ -3585,68 +3612,30 @@ TEST (fx_imported_delay_free_time_offset_and_settled_echo_gain)
     }
 }
 
-TEST (fx_imported_reverb_vintage_width_cuts_and_level)
+TEST (fx_imported_vintage_first_signed_reflections_follow_the_source_scale)
 {
-    auto runVintage = [] (float classicWetGain, float width, float highCut, float lowCut, double& outMidRms, double& outSideRms, double& outHighMid) {
+    struct Measurement { double rate; float scale; int left, right; };
+    for (const Measurement m : { Measurement {48000, 0.70f, 6146, 6548}, {48000, 0.50f, 618, 689},
+                                  {96000, 0.70f, 12148, 12952} })
+    {
         synth::Reverb rv;
-        rv.prepare (kSr);
+        rv.prepare (m.rate);
         synth::Reverb::Params p;
-        p.type = 3; // Vintage
-        p.mix = 1.0f;
-        p.size = 0.61696f;
-        p.decay = 2.14f;
-        p.predelay = 0.0f;
-        p.lowCut = lowCut;
-        p.highCut = highCut;
-        p.highShelfDb = 0.0f;
-        p.lowShelfDb = 0.0f;
-        p.width = width;
-        p.classicWetGain = classicWetGain;
+        p.type = 3;
+        p.classicWetGain = p.mix = p.diffA = p.diffB = 1.0f;
+        p.feedback = p.width = p.highShelfDb = 0.0f;
+        p.lowCut = 20.0f;
+        p.erSize = 0.70f;
+        p.size = m.scale;
         rv.set (p);
-        const int n = static_cast<int> (kSr * 1.0);
-        std::vector<float> l (n, 0.0f), r (n, 0.0f);
-        const int len = static_cast<int> (kSr * 0.05);
-        for (int i = 0; i < len; ++i)
-        {
-            const float saw = 0.3f * (2.0f * std::fmod (440.0f * i / static_cast<float> (kSr), 1.0f) - 1.0f);
-            const float hf = 0.2f * std::sin (2.0f * 3.14159265f * 14000.0f * i / static_cast<float> (kSr));
-            l[i] = r[i] = saw + hf;
-        }
-        for (int pos = 0; pos < n; pos += 128)
-            rv.process (l.data() + pos, r.data() + pos, std::min (128, n - pos));
-        double sm = 0.0, ss = 0.0;
-        for (int i = 0; i < n; ++i)
-        {
-            const double m = 0.5 * (l[i] + r[i]), s = 0.5 * (l[i] - r[i]);
-            sm += m * m;
-            ss += s * s;
-        }
-        outMidRms = std::sqrt (sm / n);
-        outSideRms = std::sqrt (ss / n);
-        // Estimate 14 kHz tone presence in output via quadrature correlation over tail+burst.
-        double re = 0.0, im = 0.0;
-        for (int i = 0; i < n; ++i)
-        {
-            const double m = 0.5 * (l[i] + r[i]);
-            const double ph = 2.0 * 3.141592653589793 * 14000.0 * i / kSr;
-            re += m * std::cos (ph);
-            im += m * std::sin (ph);
-        }
-        outHighMid = std::sqrt (re * re + im * im) / n;
-    };
-
-    double m0, s0, h0, m100, s100, h100, mNat, sNat, hNat;
-    runVintage (2.038f, 0.0f, 12000.0f, 20.0f, m0, s0, h0);
-    runVintage (2.038f, 1.0f, 12000.0f, 20.0f, m100, s100, h100);
-    runVintage (-1.0f, 0.0f, 12000.0f, 20.0f, mNat, sNat, hNat);
-
-    // Classic Vintage keeps full stereo even at width=0% (S/M ~ -2.35 dB at 0%, -1.3 dB at 100%).
-    CHECK (s0 / m0 > 0.65 && s0 / m0 < 0.90);
-    CHECK (s100 / m100 > s0 / m0);
-    // Native Vintage (classicWetGain < 0) retains zero Side at width=0%.
-    CHECK (sNat < 1e-6);
-    // Classic Vintage bypasses the 7 kHz LPF and 12 kHz pre-high-cut cap when highCut == 12000 Hz.
-    CHECK (h0 > hNat * 2.5);
+        std::vector<float> l (m.right + 64, 0.1f), r = l;
+        for (size_t pos = 0; pos < l.size(); pos += 32)
+            rv.process (l.data() + pos, r.data() + pos, static_cast<int> (std::min<size_t> (32, l.size() - pos)));
+        CHECK_NEAR (l[m.left - 32], 0.0, 0.001);
+        CHECK_NEAR (r[m.right - 32], 0.0, 0.001);
+        CHECK_NEAR (l[m.left + 40], -0.06, 0.001);
+        CHECK_NEAR (r[m.right + 40], -0.06, 0.001);
+    }
 }
 
 TEST (fx_imported_delay_tap_delay_topology)

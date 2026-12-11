@@ -26,7 +26,7 @@ struct ModSourceInfo
 /** Number of modulation sources (without "none"). */
 constexpr int kNumModSources = 61;
 /** Size of the destination choice (modNN.destination): the number of parameters flagged kParamModulatable, in table order (choice value k = the k-th such key; 0 = none). Checked against the table by test_params.cpp. */
-constexpr int kNumModDestinations = 1320;
+constexpr int kNumModDestinations = 1321;
 
 /** Source k (0-based) has the choice value k + 1; the order is the one of the sources in docs/params.json. */
 const ModSourceInfo* modSourceTable() noexcept;

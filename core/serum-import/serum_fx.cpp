@@ -33,6 +33,16 @@ double clampd (double v, double lo, double hi) { return std::max (lo, std::min (
 constexpr double kSerumEqFreq1 = 209.6, kSerumEqFreq2 = 2040.7, kSerumEqReso = 60.0; // the Serum 2.1.5 defaults of the equalizer bands (measured: tools/ref-compare/eqdef.py)
 constexpr double kSerumDistortionFreq = 0.5343, kSerumDistortionBw = 1.95; // the Serum 2.1.5 defaults of the distortion filter (m-549)
 constexpr double kSerumVintageParam = 70.0;           // the Serum 2.1.5 default of the Vintage reverb Scale, Scale B, Mode and Freq C (m-549)
+struct VintageControl { const char* knob; const char* key; double fallback, scale; };
+constexpr VintageControl kVintageControls[] = {
+    { "kParamVintageScale", "reverb.size", kSerumVintageParam, 1.0 },
+    { "kParamVintageScaleB", "reverb.er_size", kSerumVintageParam, 1.0 },
+    { "kParamFreqC", "reverb.diff_a", kSerumVintageParam, 1.0 },
+    { "kParamMode", "reverb.diff_b", kSerumVintageParam, 1.0 },
+    { "kParamSize", "reverb.feedback", 35.0, 1.0 },
+    { "kParamFeedback", "reverb.chorus_amount", 25.0, 1.0 },
+    { "kParamDelay", "reverb.vintage_bandwidth", 30.0, 0.4 }
+};
 constexpr double kSerumLimitRatio = 1.0e5; // a Serum compressor RATIO from here on is the LIMIT detent (the file stores 1,000,000)
 
 // Threshold (dB) of the finite-ratio single-band compressor: the source reduces the held note by (1 - 1 / ratio) of the level of the instantaneous stereo peak above a threshold that depends
@@ -548,55 +558,24 @@ void Importer::fxEntry (int rack, int index, int node, const std::string& path)
         }
         else if (typeName == "kVintage")
         {
-            if (const int delNode = find ("kParamDelay"); delNode >= 0 && isNumber (delNode))
+            placed[rack].back().vintageReverb = true;
+            for (const auto& control : kVintageControls)
             {
-                const double del = num (delNode);
-                const double hsDb = std::clamp (-1.0 * (1.0 - std::min (del, 150.0) / 150.0), -6.0, 0.0);
-                derived ("kParamDelay", "reverb.high_shelf_gain", hsDb, "vintage_delay_damping");
+                const double value = position (control.knob, control.fallback) * control.scale;
+                if (find (control.knob) >= 0) derived (control.knob, control.key, value, "vintage_tank_control");
+                else put (control.key, value, nullptr);
             }
-            const double del = position ("kParamDelay", 30.0);
-            const double vs = position ("kParamVintageScale", kSerumVintageParam);
-            const double size = position ("kParamSize", 35.0);
-            const double vsb = position ("kParamVintageScaleB", kSerumVintageParam);
-            const double mode = position ("kParamMode", kSerumVintageParam);
-            const double fb = position ("kParamFeedback", 25.0);
-            double t60 = 0.0;
-            if (find ("kParamSize") < 0 && find ("kParamDelay") < 0)
-            {
-                static const double kScale[] = { 0, 50, 100 };
-                static const double kT60[] = { 0.93, 2.04, 3.9 };
-                const auto lerp = [] (const double* xs, const double* ys, int n, double v) {
-                    int i = 0; while (i + 2 < n && v > xs[i + 1]) ++i;
-                    const double t = std::clamp ((v - xs[i]) / (xs[i + 1] - xs[i]), 0.0, 1.0);
-                    return ys[i] + (ys[i + 1] - ys[i]) * t;
-                };
-                t60 = lerp (kScale, kT60, 3, vs);
-            }
-            else
-            {
-                t60 = del <= 0.0 ? 0.02 : std::max (8.0 * (vs / 100.0) * (size / 100.0) * (0.94 + 0.08 * (vsb / 100.0)) * (1.0 - 0.05 * (mode / 100.0)) * (1.0 - 0.02 * (fb / 100.0)), 0.05);
-            }
-            derived ("kParamVintageScale", "reverb.decay", t60 * 1000.0, "vintage_decay_from_scale");
-            if (const int fbn = find ("kParamFeedback"); fbn >= 0 && isNumber (fbn))
-            {
-                entry (ItemKind::approximated, Reason::tierNote, area, mp + "/plainParams/kParamFeedback", valueText (fbn), "reverb.decay", fmt (t60 * 1000.0), "vintage_decay_from_scale");
-                consume (fbn);
-            }
-            derived ("kParamVintageScaleB", "reverb.diff_a", 30.0 + 0.5 * vsb, "vintage_diffusion_from_scale_b");
-            derived ("kParamMode", "reverb.diff_b", std::clamp (75.0 - 0.35 * mode, 0.0, 100.0), "vintage_mode_diffusion_balance");
-            derived ("kParamFreqC", "reverb.chorus_rate", std::clamp (0.15 + 0.04 * position ("kParamFreqC", kSerumVintageParam), 0.01, 8.0), "vintage_mod_rate_from_freq_c");
             if (const int fn = find ("kParamFreq"); fn >= 0 && isNumber (fn))
             {
                 const double x = std::clamp (num (fn) / 100.0, 0.0, 1.0);
                 derived ("kParamFreq", "reverb.pre_low_cut", synth::classicReverbLowCutHz (3.0f, static_cast<float> (x)), "reverb_cut_scale_fitted");
             }
             else put ("reverb.pre_low_cut", 20.0, nullptr);
-            if (const int fbn = find ("kParamFreqB"); fbn >= 0 && isNumber (fbn))
-            {
-                const double x = std::clamp (num (fbn) / 100.0, 0.0, 1.0);
-                derived ("kParamFreqB", "reverb.pre_high_cut", std::min (12000.0, 16000.0 / std::pow (100.0, x * x)), "reverb_cut_scale_fitted");
-            }
-            else put ("reverb.pre_high_cut", 12000.0, nullptr);
+            const double hi = std::clamp (position ("kParamFreqB", 35.0) / 100.0, 0.0, 1.0);
+            if (find ("kParamFreqB") >= 0)
+                derived ("kParamFreqB", "reverb.high_shelf_gain", -6.0 * hi * hi, "vintage_tone_shelf");
+            else put ("reverb.high_shelf_gain", -6.0 * hi * hi, nullptr);
+            put ("reverb.pre_high_cut", 12000.0, nullptr);
         }
     }
     if (isMap (pp))
@@ -741,6 +720,14 @@ void Importer::fxEntry (int rack, int index, int node, const std::string& path)
         if (alreadyGiven)
             continue;
         const std::string reverbType = type == kFxTypeReverb && find ("kParamType") >= 0 && isText (find ("kParamType")) ? str (find ("kParamType")) : std::string();
+        if (reverbType == "kVintage")
+        {
+            // Vintage has its own source controls and defaults for these destinations.
+            bool vintageOwnsKey = std::strcmp (rule.key, "reverb.pre_high_cut") == 0 || std::strcmp (rule.key, "reverb.pre_low_cut") == 0;
+            for (const auto& control : kVintageControls)
+                vintageOwnsKey |= std::strcmp (control.key, rule.key) == 0;
+            if (vintageOwnsKey) continue;
+        }
         if (type == kFxTypeReverb && reverbType == "kHall" && (std::strcmp (rule.key, "reverb.pre_high_cut") == 0 || std::strcmp (rule.key, "reverb.pre_low_cut") == 0))
             continue; // the Hall mapping above writes both cuts, with the source default for an absent Freq / FreqB
         if (type == kFxTypeReverb && std::strcmp (rule.key, "reverb.decay") == 0
@@ -789,9 +776,7 @@ void Importer::fxEntry (int rack, int index, int node, const std::string& path)
             }
         }
     }
-    // A513: the decay of the Serum reverbs (measured: the energy decay of the wet signal of an impulse, T60 by the slope between -4 and -25 dB): Plate follows the SIZE knob (0.36 s up to
-    // size 8, 1.0 s at 20, 2.2 s at 30, 4.6 s at 40, 8.4 s at 50, 11 s at 70, 12 s from 80; FEEDBACK has no effect), Hall is 3.2 s whatever the size, Vintage follows VintageScale (0.93 s at 0, 2.0 s at 50,
-    // 3.9 s at 100); Space and Abyss keep their feedback. The earlier mapping took the FEEDBACK knob of the Plate for the decay (0.12 s at its default)
+    // Plate maps the Size knob to the measured decay. Vintage uses explicit tank lengths and loop gain instead.
     if (type == kFxTypeReverb)
     {
         const int tn = find ("kParamType");
@@ -1249,6 +1234,11 @@ Importer::Dest Importer::destOf (const std::string& type, int id, const std::str
                     static constexpr const char* bandGains[] = { "compressor.low.gain", "compressor.mid.gain", "compressor.high.gain" };
                     bandKey = bandGains[param.back() - '0'];
                 }
+                if (pf.vintageReverb)
+                {
+                    for (const auto& control : kVintageControls)
+                        if (param == control.knob) { bandKey = control.key; break; }
+                }
                 if (! bandKey.empty())
                 {
                     const FxTypeDescriptor& desc = fxTypeDescriptor (pf.type);
@@ -1267,7 +1257,7 @@ Importer::Dest Importer::destOf (const std::string& type, int id, const std::str
                                 out.note = "multiband_gain_modulated_in_decibels";
                             }
                             else
-                                out.note = "eq_band_modulated_on_its_group";
+                                out.note = pf.vintageReverb ? "vintage_tank_control" : "eq_band_modulated_on_its_group";
                             return out;
                         }
                 }

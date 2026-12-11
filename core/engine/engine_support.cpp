@@ -121,7 +121,7 @@ bool implementedKey (const std::string& k)
         return inList (rest, { "on", "mix", "feedback", "rate", "sync", "division", "depth", "center", "phase_offset", "blend", "level" }) || (head == "phaser" && (rest == "depth2" || rest == "start_phase"));
     if (head == "reverb")
         return inList (rest, { "on", "mix", "size", "decay", "predelay", "pre_low_cut", "pre_high_cut", "high_shelf_cutoff", "high_shelf_gain", "low_shelf_cutoff", "low_shelf_gain", "chorus_amount", "chorus_rate",
-                               "type", "room", "width", "er_size", "diff_a", "diff_b", "feedback", "level", "force_enable" });
+                               "type", "room", "width", "er_size", "diff_a", "diff_b", "feedback", "level", "force_enable", "vintage_bandwidth" });
     if (head == "convolve")
         return inList (rest, { "on", "ir", "size", "tone", "phi_min", "predelay", "sync", "division", "attack", "decay", "damp", "ir_gain", "mix", "level", "law", "rack" });
     if (head.size() == 5 && head.rfind ("fxi", 0) == 0 && head[3] >= '0' && head[3] <= '9')

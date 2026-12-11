@@ -88,6 +88,7 @@ int main (int argc, char** argv)
     int sr = 48000;
     double bpm = 120.0;
     bool playing = false;
+    bool compensateLatency = false;
     int fxBudgetOverride = -1;   // --fx-budget PCT: the FX budget of the tier replaced (0 = unlimited), a measurement option; the table of the tier is not changed
     std::vector<uint32_t> forcedSerials;   // --force-start-draw SERIAL=VALUE[,..]: the rank 0 start draw (Q0.16 turns) of the notes with these serials, a measurement option (scripts/serum-draw-scan.py)
     std::vector<uint16_t> forcedDraws;
@@ -101,6 +102,7 @@ int main (int argc, char** argv)
         else if (a == "--sr") sr = std::atoi (next().c_str());
         else if (a == "--bpm") bpm = std::atof (next().c_str());
         else if (a == "--playing") playing = true;
+        else if (a == "--compensate-latency") compensateLatency = true;
         else if (a == "--fx-budget") fxBudgetOverride = std::atoi (next().c_str());
         else if (a == "--force-start-draw")
             for (const auto& kv : split (next(), ','))
@@ -114,7 +116,7 @@ int main (int argc, char** argv)
     }
     if (manifest.empty() || sr < 8000 || sr > 192000 || ! std::isfinite (bpm) || bpm <= 0.0 || (tierName != "low" && tierName != "medium" && tierName != "high"))
     {
-        std::fprintf (stderr, "usage: synthyboy_ref_render --manifest FILE [--user-dir DIR] [--tier low|medium|high] [--sr 48000] [--bpm 120] [--playing] [--fx-budget PCT] [--force-start-draw SERIAL=VALUE[,..]]\n");
+        std::fprintf (stderr, "usage: synthyboy_ref_render --manifest FILE [--user-dir DIR] [--tier low|medium|high] [--sr 48000] [--bpm 120] [--playing] [--fx-budget PCT] [--compensate-latency] [--force-start-draw SERIAL=VALUE[,..]]\n");
         return 2;
     }
     const Tier tier = tierName == "low" ? Tier::low : tierName == "medium" ? Tier::medium : Tier::high;
@@ -208,7 +210,8 @@ int main (int argc, char** argv)
         int noteId = 1;
         std::vector<int> ids (notes.size());
         for (auto& id2 : ids) id2 = noteId++;
-        for (int base = 0; base < total; base += kBlock)
+        const int latency = compensateLatency ? engine->latencySamples() : 0;
+        for (int base = 0; base < total + latency; base += kBlock)
         {
             std::vector<Event> ev;
             for (size_t k = 0; k < notes.size(); ++k)
@@ -235,19 +238,20 @@ int main (int argc, char** argv)
             transport.songPosBeats = playing ? (static_cast<double> (base) / static_cast<double> (sr)) * (bpm / 60.0) : 0.0;
             engine->setTransport (transport);
             engine->process (ev.empty() ? nullptr : ev.data(), static_cast<int> (ev.size()), l.data(), r.data(), kBlock);
-            for (int i = 0; i < kBlock && base + i < total; ++i)
+            for (int i = 0; i < kBlock && base + i < total + latency; ++i)
             {
+                if (base + i < latency) continue;
                 float a = l[static_cast<size_t> (i)], c = r[static_cast<size_t> (i)];
                 if (! std::isfinite (a) || ! std::isfinite (c)) { finite = false; a = c = 0.0f; }
-                L[static_cast<size_t> (base + i)] = a;
-                R[static_cast<size_t> (base + i)] = c;
+                L[static_cast<size_t> (base + i - latency)] = a;
+                R[static_cast<size_t> (base + i - latency)] = c;
                 peak = std::max ({ peak, static_cast<double> (std::fabs (a)), static_cast<double> (std::fabs (c)) });
             }
         }
         const std::filesystem::path output = f[4];
         if (! presetrender::writeRenderFiles (output.has_parent_path() ? output.parent_path() : ".", output.stem().string(), L, R, sr, { true, false }, finite)) { std::printf ("FAIL %s cannot write %s\n", id.c_str(), f[4].c_str()); ++failures; continue; }
         if (! finite) { std::printf ("FAIL %s non-finite samples\n", id.c_str()); ++failures; continue; }
-        std::printf ("ok %s %.4f\n", id.c_str(), peak);
+        std::printf ("ok %s %.4f latency=%d compensated=%d\n", id.c_str(), peak, engine->latencySamples(), latency);
         std::fflush (stdout);
     }
     return failures ? 1 : 0;

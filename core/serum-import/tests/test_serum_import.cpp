@@ -1094,7 +1094,8 @@ TEST (serum_reverb_decay_follows_size_vintage_scale_and_type)
     const OneFx big = importOne ("FXReverb", 6, kFxTypeReverb, plain ({ { "kParamSize", 50 } }));
     CHECK_NEAR (big ("reverb.decay"), 8400.0, 20.0);
     const OneFx vintage = importOne ("FXReverb", 6, kFxTypeReverb, map ({ { "kParamType", text ("kVintage") }, { "kParamVintageScale", num (50) } }));
-    CHECK_NEAR (vintage ("reverb.decay"), 2040.0, 5.0);
+    CHECK_NEAR (vintage ("reverb.size"), 50.0, 0.001);
+    CHECK_NEAR (vintage ("reverb.feedback"), 35.0, 0.001);
     const OneFx hall = importOne ("FXReverb", 6, kFxTypeReverb, map ({ { "kParamType", text ("kHall") }, { "kParamSize", num (10) } }));
     CHECK_NEAR (hall ("reverb.decay"), 1210.0, 20.0);   // the Hall decay follows the Delay knob (default 35 %: 1.2 s, m-397), whatever the size
 }

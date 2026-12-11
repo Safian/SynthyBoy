@@ -3,6 +3,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #pragma once
 
+#include "classic_reverb_cut.h"
+#include "classic_vintage_rate.h"
 #include <algorithm>
 #include <cmath>
 #include <array>
@@ -63,6 +65,13 @@ struct AllPassLine
         line.push (flushDenormal (v));
         return z + c * v;
     }
+    float processInteger (float x, int delay, float c) noexcept
+    {
+        const float z = line.readInt (delay);
+        const float v = x - c * z;
+        line.push (flushDenormal (v));
+        return z + c * v;
+    }
     /** process () for a delay that stays the same over a call: `tap` is DelayLine::cubicTap (std::max (delay - 1.0f, 1.0f)), the split process () makes on every sample (the same values and
         arithmetic: bit identical). */
     float processTap (float x, const DelayLine::CubicTap& tap, float c) noexcept
@@ -98,6 +107,7 @@ public:
               lowShelfDb = 0.0f, lowShelfHz = 100.0f, chorusAmount = 0.2f, chorusRate = 0.25f, width = 1.0f, diffA = 0.7f, diffB = 0.6f, erSize = 0.5f, feedback = 0.5f;
         int type = 0, room = 2;
         float classicWetGain = -1.0f;
+        float vintageBandwidth = 0.12f;
     };
 
     Reverb() = default;
@@ -111,6 +121,8 @@ public:
     void prepare (double sr)
     {
         sampleRate = sr;
+        vintageRate.prepare (sr);
+        vintageWakeFrames = static_cast<int> (148 + 146 * std::max (sr, 44100.0) / kVintageClock);
         scale = 1;
         while (static_cast<double> (scale) < sr / 44100.0)
             scale <<= 1;
@@ -142,13 +154,18 @@ public:
             for (auto& v : hallEarlyBuf[c]) v = 0.0f;
         }
         hallEarlyPos = 0;
+        vintageRate.reset();
+        vintageCos = 1.0;
+        vintageSin = 0.0;
+        vintageWake = vintageWakeFrames;
+        vintagePrevL = vintagePrevR = 0.0f;
         hallLfoC = 1.0;
         hallLfoS = 0.0;
         hallGlide = hallGlideOff ? 0.0f : 1.0f;
         rewindLines();
         for (int b = 0; b < 2; ++b)
         {
-            plDamp[b].reset(); plFeed[b] = 0.0f;
+            plDamp[b].reset(); plFeed[b] = vintageLp[b] = 0.0f;
         }
         for (int c = 0; c < 2; ++c)
         {
@@ -204,15 +221,27 @@ public:
         const bool rampMix = mixDryRamp.active (period) || mixWetRamp.active (period);
         const float invP = 1.0f / static_cast<float> (std::max (period, 1));
         const float sr = static_cast<float> (sampleRate);
-        const float pdTarget = std::clamp (p.predelay, 0.0f, 0.3f) * sr;
+        const bool importedVintage = p.type == 3 && p.classicWetGain >= 0.0f;
+        const float vintageTransport = importedVintage ? static_cast<float> (147.0 + std::floor (146.0 * sr / kVintageClock) + 15.0 * sr / kVintageClock - vintageRate.latencySamples()) : 0.0f;
+        const float pdTarget = std::clamp (p.predelay, 0.0f, 0.3f) * sr + vintageTransport;
         if (pdCur < 0.0f)
             pdCur = pdTarget;
         // the read position moves a few percent of the error per chunk
         pdCur += (pdTarget - pdCur) * 0.04f;
         const bool useWidth = std::fabs (p.width - 1.0f) > 1.0e-4f;
         const int type = std::clamp (p.type, 0, 5);
-        if (groupOf (type) != activeGroup)
-            enterGroup (groupOf (type));
+        const int group = importedVintage ? 1 : groupOf (type);
+        if (group != activeGroup || importedVintage != vintageActive)
+        {
+            if (vintageActive != importedVintage)
+            {
+                pre[0].reset();
+                pre[1].reset();
+                pdCur = pdTarget;
+            }
+            enterGroup (group);
+            vintageActive = importedVintage;
+        }
         // what a call needs of libm depends on the settings and the rate alone: made again only when one of them changed (the exact bits). The two shelf coefficients (a tan each) are
         // the cores' (types 1 .. 5) and are not made for the 16 line network; the input band pass (two exp) and the network's lengths, gains and shelves (17 pow / exp2, 4 exp) are kept
         float aHs = 0.0f, aLs = 0.0f;
@@ -252,7 +281,7 @@ public:
         }
         else
         {
-            const float ckey[14] = { static_cast<float> (type), static_cast<float> (p.room), p.size, p.decay, p.feedback, p.highShelfDb, p.lowShelfDb, aHs, aLs, p.erSize, p.chorusAmount, p.diffA, p.lowCut, p.classicWetGain };
+            const float ckey[15] = { static_cast<float> (type), static_cast<float> (p.room), p.size, p.decay, p.feedback, p.highShelfDb, p.lowShelfDb, aHs, aLs, p.erSize, p.chorusAmount, p.diffA, p.lowCut, p.classicWetGain, p.vintageBandwidth };
             if (!coreValid || std::memcmp (ckey, coreKey, sizeof ckey) != 0 || !sameBits (p.diffB, coreDiffB) || !sameBits (p.width, coreWidth) || coreRate != sampleRate)
             {
                 prepareCore (type, aHs, aLs);
@@ -268,7 +297,7 @@ public:
         const DelayLine::CubicTap pdTap = usePd ? DelayLine::cubicTap (pd) : DelayLine::CubicTap {};
         const bool hallPre = (type == 2 && p.classicWetGain >= 0.0f);
         const float phaseInc = (hallPre ? 0.85f : std::min (p.chorusRate, 16.0f)) / sr;
-        const bool needTrig = (type == 0) ? (fdnDepth != 0.0f) : (hallPre ? false : (cfg.depth != 0.0f)); // the imported Hall runs its own sweep (hallClassicSample)
+        const bool needTrig = type == 0 ? fdnDepth != 0.0f : (!hallPre && !importedVintage && cfg.depth != 0.0f); // the imported Hall runs its own sweep (hallClassicSample)
         if (needTrig && (!trigStepValid || !sameBits (phaseInc, trigStepKey)))
         {
             const double wInc = static_cast<double> (kTwoPif) * static_cast<double> (phaseInc);
@@ -287,6 +316,39 @@ public:
         if (type == 0)
         {
             processFdn (l, r, n, t0, invP, rampMix, usePd, useWidth, needTrig, phaseInc, cHi, cLo, mg, pdTap);
+            return;
+        }
+        if (importedVintage)
+        {
+            const double angle = 2.0 * 3.14159265358979323846 * 16.0 / 44100.0 * p.chorusAmount * p.chorusAmount;
+            const double dc = std::cos (angle), ds = std::sin (angle);
+            auto tank = [&] (float x, float& wl, float& wr)
+            {
+                if (cfg.hallLoActive) x = cfg.hallLo.step (x, hallLoZ1[0], hallLoZ2[0]);
+                if (cfg.hallHiActive) x = cfg.hallHi.step (x, hallHiZ1[0], hallHiZ2[0]);
+                plateSample<true> (x, static_cast<float> (vintageSin), wl, wr, static_cast<float> (vintageCos));
+                const double next = vintageCos * dc - vintageSin * ds;
+                vintageSin = vintageSin * dc + vintageCos * ds;
+                vintageCos = next;
+            };
+            for (int i = 0; i < n; ++i)
+            {
+                const float inL = l[i], inR = r[i];
+                float wl = 0.0f, wr = 0.0f;
+                if (vintageWake != vintageWakeFrames || inL != 0.0f || inR != 0.0f)
+                {
+                    if (vintageWake == vintageWakeFrames)
+                    {
+                        // The modulation clock leads the first input tick at wake-up.
+                        vintageCos = std::cos (15.0 * angle);
+                        vintageSin = std::sin (15.0 * angle);
+                    }
+                    vintageRate.process (0.5f * (inL + inR), tank, wl, wr);
+                }
+                const auto out = applyOutput (inL, inR, wl, wr, false, usePd, rampMix, t0, i, invP, mg, pdTap);
+                l[i] = out.l;
+                r[i] = out.r;
+            }
             return;
         }
         auto runCoreLoop = [&] (auto&& kernel) noexcept
@@ -386,16 +448,22 @@ private:
                                                     int t0, int i, float invP, MixGains mg, DelayLine::CubicTap pdTap) noexcept
     {
         float m = 0.5f * (wl + wr), sd = 0.5f * (wl - wr);
-        if (p.classicWetGain >= 0.0f && p.type == 3)
-            sd *= (0.68f + 0.09f * std::clamp (p.width, 0.0f, 2.0f));
-        else if (p.classicWetGain >= 0.0f && p.type == 2)
+        if (p.classicWetGain >= 0.0f && p.type == 2)
             sd *= (0.97f + 0.08f * std::clamp (p.width, 0.0f, 2.0f));
-        else if (useWidth)
+        else if (useWidth && !(p.classicWetGain >= 0.0f && p.type == 3))
             sd *= p.width;
         const float xl = m + sd, xr = m - sd;
         pre[0].push (xl);
         pre[1].push (xr);
-        const float ol = usePd ? pre[0].readCubicAt (pdTap) : xl, orr = usePd ? pre[1].readCubicAt (pdTap) : xr;
+        float ol = usePd ? pre[0].readCubicAt (pdTap) : xl, orr = usePd ? pre[1].readCubicAt (pdTap) : xr;
+        if (p.type == 3 && p.classicWetGain >= 0.0f && vintageWake > 0)
+        {
+            ol = vintagePrevL;
+            orr = vintagePrevR;
+            vintagePrevL = inL;
+            vintagePrevR = inR;
+            if (vintageWake != vintageWakeFrames || inL != 0.0f || inR != 0.0f) --vintageWake;
+        }
         const float dryG = rampMix ? mixDryRamp.at (t0, i, invP) : mg.dry;
         const float wetG = rampMix ? mixWetRamp.at (t0, i, invP) : mg.wet;
         return { inL * dryG + ol * wetG, inR * dryG + orr * wetG };
@@ -428,6 +496,7 @@ private:
     }
 #undef SB_REVERB_ALWAYS_INLINE
 #undef SB_REVERB_NOINLINE
+    static constexpr float kVintageClock = static_cast<float> (ClassicVintageRate::kRate);
     static constexpr float kLn1000 = 6.907755279f;
     // ---------------------------------------------------------------- the storage
     /** The core group of a type: 0 the 16 line network (type 0), 1 the plate, 2 the 8 line networks (Hall, Nitrous, Basin), 3 the vintage. */
@@ -472,7 +541,7 @@ private:
         // group 1: the plate
         cur = coreOffset;
         place (erLine, static_cast<int> (sr * 0.17) + 64);
-        const float pr = static_cast<float> (sr / 29761.0) * 2.83f * 1.2f;
+        const float pr = std::max (2.0f, static_cast<float> (sr / kVintageClock) * 2.83f * 1.2f);
         for (int b = 0; b < 2; ++b)
         {
             place (plModAp[b].line, static_cast<int> (1000.0f * pr) + 64);
@@ -559,6 +628,11 @@ private:
             for (auto& v : hallEarlyBuf[c]) v = 0.0f;
         }
         hallEarlyPos = 0;
+        vintageRate.reset();
+        vintageCos = 1.0;
+        vintageSin = 0.0;
+        vintageWake = vintageWakeFrames;
+        vintagePrevL = vintagePrevR = 0.0f;
         hallLfoC = 1.0;
         hallLfoS = 0.0;
         hallGlide = hallGlideOff ? 0.0f : 1.0f;
@@ -572,11 +646,13 @@ private:
             case 1:
                 for (int b = 0; b < 2; ++b)
                 {
+                    hallLoZ1[b] = hallLoZ2[b] = 0.0f;
+                    hallHiZ1[b] = hallHiZ2[b] = 0.0f;
                     plDamp[b].reset();
-                    plFeed[b] = 0.0f;
+                    plFeed[b] = vintageLp[b] = 0.0f;
                 }
                 break;
-                case 2:
+            case 2:
                 for (int k = 0; k < 8; ++k)
                 {
                     netHs[k] = netLs[k] = 0.0f;
@@ -994,12 +1070,73 @@ private:
         DelayLine::CubicTap vInTap, vApTap[4], vCombTap[2][8]; // the cubic read positions of the input all-pass, four in the row, and unmodulated combs
         DelayLine::CubicTap erTapL[6], erTapR[6];
         // type 1 (plate): hoisted per-block constants and fixed cubic taps (avoids per-sample exp + 22 tap splits)
+        float vintageAlpha = 1.0f;
         float plInC0 = 0.73f, plInC1 = 0.63f, plApMod = -0.67f, plApFix = 0.5025f, plGain = 0.5f, plModBase[2] = {};
         DelayLine::CubicTap plInTap[4], plModTap[2], plD1Tap[2], plAp2Tap[2], plD2Tap[2], plOutTapL[7], plOutTapR[7];
     };
     static constexpr int kC[8] = { 1116, 1188, 1277, 1356, 1422, 1491, 1557, 1617 }; // the comb lengths of the vintage type (samples at 44.1 kHz)
     static constexpr int kAp[4] = { 556, 441, 341, 225 };                             // its all-pass lengths
     static float gainFor (float roundTrip, float T) noexcept { return std::min (std::exp (-kLn1000 * roundTrip / T), 0.9996f); }
+
+    static constexpr int kPlateIn[] = { 142, 107, 379, 277 };
+    static constexpr int kPlateMod[] = { 672, 908 }, kPlateD1[] = { 4453, 4217 }, kPlateAp[] = { 1800, 2656 }, kPlateD2[] = { 3720, 3163 };
+
+    void prepareClassicVintage (CoreCfg& c) noexcept
+    {
+        // In the source the full-length read position wraps inside each active delay.
+        // Dattorro Fig. 1 / Table 2, checked with isolated signed taps at four rates.
+        const double lo = classicReverbLowCutPosition (3, p.lowCut);
+        const double hi2 = std::clamp (-p.highShelfDb / 6.0f, 0.0f, 1.0f);
+        const auto shelf = [&] (HallShelf& filter, double freq, double gain, bool high)
+        {
+            const double a = std::pow (10.0, gain / 40.0);
+            const double sum = a + 1.0 / a;
+            const double slope = sum / (sum + 1.0 / (0.3 * 0.3) - 2.0);
+            filter.set (kVintageClock, freq, slope, gain, high);
+        };
+        c.hallLoActive = lo > 0.0;
+        c.hallHiActive = hi2 > 0.0;
+        if (c.hallLoActive) shelf (c.hallLo, 60.5 + 181.9 * lo, -24.0 * lo * lo, false);
+        if (c.hallHiActive) shelf (c.hallHi, 2247.15 - 674.9 * hi2, -24.0 * hi2, true);
+        const auto activeLength = [] (int maximum, float size)
+        {
+            return size >= 1.0f ? maximum : std::max (12, static_cast<int> ((maximum - 1) * size));
+        };
+        const auto wrapped = [&] (int maximum, float size, int output = 0)
+        {
+            const int length = activeLength (maximum, size);
+            const int behind = maximum - static_cast<int> (output * size);
+            const int offset = length - behind % length;
+            return output && offset == length ? 0 : offset;
+        };
+        const auto delayed = [] (int n) { return DelayLine::cubicTap (static_cast<float> (std::max (1, n - 1))); };
+        for (int i = 0; i < 4; ++i) c.plInTap[i] = delayed (wrapped (2 * kPlateIn[i], p.erSize));
+        c.plInC0 = p.diffA;
+        c.plInC1 = p.diffB;
+        c.plApMod = -p.diffB;
+        c.plGain = p.feedback;
+        c.plApFix = std::clamp (c.plGain + 0.15f, 0.25f, 0.5f);
+        c.vintageAlpha = std::sqrt (clamp01 (p.vintageBandwidth));
+        c.depth = 16.0f * p.width;
+        for (int b = 0; b < 2; ++b)
+        {
+            c.plModBase[b] = kPlateMod[b];
+            c.plModTap[b] = delayed (kPlateMod[b]);
+            c.plD1Tap[b] = DelayLine::cubicTap (activeLength (2 * kPlateD1[b], p.size));
+            c.plAp2Tap[b] = delayed (wrapped (2 * kPlateAp[b], p.size));
+            c.plD2Tap[b] = b == 0 ? DelayLine::cubicTap (activeLength (2 * kPlateD2[b], p.size))
+                                  : delayed (wrapped (2 * kPlateD2[b], p.size));
+        }
+        static constexpr int out[2][7] = { { 266, 2974, 1913, 1996, 1990, 187, 1066 }, { 353, 3627, 1228, 2673, 2111, 335, 121 } };
+        for (int ch = 0; ch < 2; ++ch)
+        {
+            const int b = 1 - ch;
+            const int lines[] = { kPlateD1[b], kPlateD1[b], kPlateAp[b], kPlateD2[b], kPlateD1[ch], kPlateAp[ch], kPlateD2[ch] };
+            auto& taps = ch == 0 ? c.plOutTapL : c.plOutTapR;
+            for (int i = 0; i < 7; ++i)
+                taps[i] = DelayLine::cubicTap (wrapped (2 * lines[i], p.size, out[ch][i]));
+        }
+    }
 
     void prepareCore (int type, float aHsC, float aLsC) noexcept
     {
@@ -1171,6 +1308,8 @@ private:
                 c.outScale = type == 2 ? kOutHall : (type == 4 ? kOutNitrous : kOutBasin);
             coreNetTargets (type);
         }
+        else if (type == 3 && p.classicWetGain >= 0.0f)
+            prepareClassicVintage (c);
         else if (type == 1)
         {
             c.depth = chorus * 16.0f * sr / 29761.0f;
@@ -1183,17 +1322,15 @@ private:
             const float p0 = (672.0f + 4453.0f + 1800.0f + 3720.0f) / 29761.0f * c.sizeScale;
             const float p1 = (908.0f + 4217.0f + 2656.0f + 3163.0f) / 29761.0f * c.sizeScale;
             c.plGain = gainFor (0.5f * (p0 + p1), p.classicWetGain >= 0.0f ? c.T * 0.75f : c.T);
-            static constexpr float kInD[4] = { 142, 107, 379, 277 };
             for (int i = 0; i < 4; ++i)
-                c.plInTap[i] = DelayLine::cubicTap (std::max (S (kInD[i]) - 1.0f, 1.0f));
-            static constexpr float kMod[2] = { 672, 908 }, kD1[2] = { 4453, 4217 }, kAp2[2] = { 1800, 2656 }, kD2[2] = { 3720, 3163 };
+                c.plInTap[i] = DelayLine::cubicTap (std::max (S (kPlateIn[i]) - 1.0f, 1.0f));
             for (int b = 0; b < 2; ++b)
             {
-                c.plModBase[b] = S (kMod[b]);
+                c.plModBase[b] = S (kPlateMod[b]);
                 c.plModTap[b] = DelayLine::cubicTap (std::max (c.plModBase[b] - 1.0f, 1.0f));
-                c.plD1Tap[b] = DelayLine::cubicTap (std::max (S (kD1[b]) - 1.0f, 1.0f));
-                c.plAp2Tap[b] = DelayLine::cubicTap (std::max (S (kAp2[b]) - 1.0f, 1.0f));
-                c.plD2Tap[b] = DelayLine::cubicTap (std::max (S (kD2[b]) - 1.0f, 1.0f));
+                c.plD1Tap[b] = DelayLine::cubicTap (std::max (S (kPlateD1[b]) - 1.0f, 1.0f));
+                c.plAp2Tap[b] = DelayLine::cubicTap (std::max (S (kPlateAp[b]) - 1.0f, 1.0f));
+                c.plD2Tap[b] = DelayLine::cubicTap (std::max (S (kPlateD2[b]) - 1.0f, 1.0f));
             }
             static constexpr float kOutL[7] = { 266.0f, 2974.0f, 606.5f, 1996.0f, 1990.0f, 187.0f, 1066.0f };
             static constexpr float kOutR[7] = { 353.0f, 3627.0f, 1228.0f, 2673.0f, 2111.0f, 335.0f, 121.0f };
@@ -1544,11 +1681,16 @@ private:
         outR = 0.5f * r * cfg.outScale;
     }
 
-    void plateSample (float mono, float s0, float& outL, float& outR) noexcept
+    template<bool ImportedVintage = false>
+    void plateSample (float mono, float s0, float& outL, float& outR, float c0 = 0.0f) noexcept
     {
-        float x = 0.5f * mono;
+        float x = ImportedVintage ? mono : 0.5f * mono;
         for (int i = 0; i < 4; ++i)
-            x = plIn[i].processTap (x, cfg.plInTap[i], i < 2 ? cfg.plInC0 : cfg.plInC1);
+        {
+            const float coefficient = i < 2 ? cfg.plInC0 : cfg.plInC1;
+            if constexpr (ImportedVintage) x = plIn[i].processInteger (x, cfg.plInTap[i].i, coefficient);
+            else x = plIn[i].processTap (x, cfg.plInTap[i], coefficient);
+        }
         const float modS = cfg.depth * s0;
         float outBranch[2];
         for (int b = 0; b < 2; ++b)
@@ -1558,13 +1700,38 @@ private:
             if (cfg.depth == 0.0f)
                 v = plModAp[b].processTap (in, cfg.plModTap[b], cfg.plApMod);
             else
-                v = plModAp[b].process (in, cfg.plModBase[b] + (b == 0 ? modS : -modS), cfg.plApMod);
+            {
+                const float modulation = b == 0 ? modS : (ImportedVintage ? cfg.depth * c0 : -modS);
+                v = plModAp[b].process (in, cfg.plModBase[b] + modulation, cfg.plApMod);
+            }
             plDel1[b].push (flushDenormal (v));
-            v = plDel1[b].readCubicAt (cfg.plD1Tap[b]);
-            v = plDamp[b].process (v, cfg.aH, cfg.aHs, cfg.aL, cfg.aLs) * cfg.plGain;
-            v = plAp2[b].processTap (v, cfg.plAp2Tap[b], cfg.plApFix);
+            if constexpr (ImportedVintage)
+            {
+                v = plDel1[b].readInt (cfg.plD1Tap[b].i);
+                vintageLp[b] = flushDenormal (vintageLp[b] + cfg.vintageAlpha * (v - vintageLp[b]));
+                v = vintageLp[b] * cfg.plGain;
+            }
+            else
+                v = plDamp[b].process (plDel1[b].readCubicAt (cfg.plD1Tap[b]), cfg.aH, cfg.aHs, cfg.aL, cfg.aLs) * cfg.plGain;
+            if constexpr (ImportedVintage) v = plAp2[b].processInteger (v, cfg.plAp2Tap[b].i, cfg.plApFix);
+            else v = plAp2[b].processTap (v, cfg.plAp2Tap[b], cfg.plApFix);
             plDel2[b].push (flushDenormal (v));
-            outBranch[b] = plDel2[b].readCubicAt (cfg.plD2Tap[b]);
+            if constexpr (ImportedVintage) outBranch[b] = plDel2[b].readInt (cfg.plD2Tap[b].i);
+            else outBranch[b] = plDel2[b].readCubicAt (cfg.plD2Tap[b]);
+        }
+        if constexpr (ImportedVintage)
+        {
+            for (int b = 0; b < 2; ++b) plFeed[b] = outBranch[b] * cfg.plGain;
+            auto output = [&] (int b, const DelayLine::CubicTap (&t)[7])
+            {
+                return plDel1[b].readInt (t[0].i) + plDel1[b].readInt (t[1].i)
+                     - plAp2[b].line.readInt (t[2].i) + plDel2[b].readInt (t[3].i)
+                     - plDel1[1 - b].readInt (t[4].i) - plAp2[1 - b].line.readInt (t[5].i)
+                     - plDel2[1 - b].readInt (t[6].i);
+            };
+            outL = 0.6f * output (1, cfg.plOutTapL);
+            outR = 0.6f * output (0, cfg.plOutTapR);
+            return;
         }
         plFeed[0] = outBranch[0];
         plFeed[1] = outBranch[1];
@@ -1677,6 +1844,11 @@ private:
     Params p;
     CoreCfg cfg;
     struct { float cHi = 0.1f, cLo = 0.001f; } coefs;
+    ClassicVintageRate vintageRate;
+    bool vintageActive = false;
+    double vintageSin = 0.0, vintageCos = 1.0;
+    int vintageWakeFrames = 0, vintageWake = 0;
+    float vintagePrevL = 0.0f, vintagePrevR = 0.0f, vintageLp[2] = {};
     double sampleRate = 48000.0;
     int scale = 2;
     std::vector<float> arena;          // the storage of every delay line (see prepare ())
@@ -1701,7 +1873,7 @@ private:
     float fdnAHs = 1.0f, fdnALs = 0.0f, fdnCHs = 0.1f, fdnCLs = 0.01f, fdnDepth = 0.0f;
     // the settings the per call coefficients were made for (process ())
     static bool sameBits (float a, float b) noexcept { return std::memcmp (&a, &b, 4) == 0; }
-    float fdnKey[7] = {}, shelfKey[2] = {}, shelfCoef[2] = {}, cutKey[2] = {}, coreKey[14] = {}, coreDiffB = 0.0f, coreWidth = -1.0f, trigStepKey = -1.0f;
+    float fdnKey[7] = {}, shelfKey[2] = {}, shelfCoef[2] = {}, cutKey[2] = {}, coreKey[15] = {}, coreDiffB = 0.0f, coreWidth = -1.0f, trigStepKey = -1.0f;
     double fdnRate = 0.0, shelfRate = 0.0, cutRate = 0.0, coreRate = 0.0, trigDc = 1.0, trigDs = 0.0;
     bool fdnValid = false, shelfValid = false, cutValid = false, coreValid = false, trigStepValid = false;
     float phase = 0.0f, pdCur = -1.0f;

@@ -405,8 +405,9 @@ void FxChain::configureSlot (int s, const float* base, const float* delta, const
             const size_t src = static_cast<size_t> (d.source[lowCutK]);
             vbase[src] = classicReverbLowCut (vbase[static_cast<size_t> (typeKey2)], fxInstancePlain (typeKey, lowCutK, base[keys.p[lowCutK]]), lowCutD);
         }
-        // the High Cut route of an imported Hall (FreqB) moves the damping shelf, the pre cut stays at its stored value
-        if (shelfK >= 0 && sl.cur->classicLevel (vbase.data()) && std::lround (vbase[static_cast<size_t> (findParamIndex (hashKey ("reverb.type")))]) == 2)
+        // the High Cut route of an imported Hall or Vintage (FreqB) moves the damping shelf, the pre cut stays at its stored value
+        const auto isShelfReverb = [] (float type) { return std::lround (type) == 2 || std::lround (type) == 3; };
+        if (shelfK >= 0 && sl.cur->classicLevel (vbase.data()) && isShelfReverb (vbase[static_cast<size_t> (findParamIndex (hashKey ("reverb.type")))]))
         {
             const size_t shelf = static_cast<size_t> (findParamIndex (hashKey ("reverb.high_shelf_gain")));
             vbase[shelf] = classicReverbHallShelf (vbase[shelf], shelfD);
