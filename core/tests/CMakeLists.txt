@@ -368,6 +368,9 @@ foreach(alias_src ${SYNTHYBOY_ALIAS_TEST_SOURCES})
     synthyboy_add_test(synthyboy_test_alias_${alias_short} "${alias_src}")
     target_include_directories(synthyboy_test_alias_${alias_short} PRIVATE "${PROJECT_SOURCE_DIR}/core/engine")
 endforeach()
+# These tests instantiate WtOsc directly. Match the engine's FP contraction setting for bit-identical block splits.
+target_compile_options(synthyboy_test_alias_warp_blamp PRIVATE -ffp-contract=off)
+target_compile_options(synthyboy_test_alias_warp_blep PRIVATE -ffp-contract=off)
 
 # tests of the measurement helpers (bench/perf/*.h): every core/tests/perf/test_perf_*.cpp is one test executable named synthyboy_<file name>
 file(GLOB SYNTHYBOY_PERF_TESTS CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/perf/test_perf_*.cpp")
