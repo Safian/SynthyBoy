@@ -22,7 +22,17 @@ The two packaging tools produce different archives:
 
 ### Packaging with the Open MPC release tool
 
-Use the [Open MPC workflow](https://open-mpc.github.io/workflow.html). Run `tools/release.py` once per architecture with its plugin binary (`--so`), package folder (`--skin`), catalog entry XML (`--entry`), plugin version (`--version`), relative binary path (`--so-path`) and output directory (`-o`). Verify each archive with `tools/catalog_check.py ARCHIVE --catalog`, publish its SHA-256, and install and remove it on the corresponding device before publishing. Report the plugin and firmware versions and the tested hardware in the catalog.
+Follow the [Open MPC workflow](https://open-mpc.github.io/workflow.html). Stage each architecture separately using the single-architecture package folder from the native archive. Keep the matching GPU helper and manifest entry in each folder, and exclude the other architecture's binary and helper. Supply the catalog entry XML for that architecture with the permanent SynthyBoy plugin identity.
+
+Set `stage` to the extracted plugin folder, `open_mpc_tools` to the Open MPC tools directory, `entry` to the entry XML, and `version` to the release version. Use `binary=synthyboy-arm32.so` for armv7 or `binary=synthyboy-arm64.so` for aarch64:
+
+```sh
+python3 "$open_mpc_tools/release.py" --so "$stage/VST/$binary" --skin "$stage" \
+  --entry "$entry" --version "$version" --repo Safian/SynthyBoy \
+  --license AGPL-3.0-or-later --so-path "VST/$binary" -o dist/
+```
+
+Check each resulting ZIP with `tools/catalog_check.py ARCHIVE --catalog --expect-id synthyboy --expect-repo Safian/SynthyBoy`. Both archives and the registry entry use the same catalog ID. Record the SHA-256 of each ZIP. Smoke-test installation, sound, preset loading, page and Q-Link input, project reopen and uninstall on each target before publishing. Record only the checked combinations of plugin version, device and firmware in `tested.json` at the public repository root.
 
 ### Packaging with package-mpc-release.py
 

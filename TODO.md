@@ -72,6 +72,7 @@ Ezt a szakaszt a 0.9-es verziótól kell elővenni.
   - megjegyzés: 
 - [ ] T-189 Megosztott .xpl csempe megnyitása és betöltése (XL); USB-egér hotspot, z-sorrend, kattintás és görgetés (XL, Key 61): egy forrás sem írja le, hogyan kezeli a host a megosztott .xpl-t külső pluginhoz és az USB-egeret a plugin-oldalon (Open MPC `docs/SDK-PORTING.md` 16. szakasz csak az .xpl plugin-útvonalát írja: a host eltérő útvonalnál "not for this plugin"-t mond). Kész, ha forrás vagy az owner szava eldönti.
 - [ ] T-190 XL padek (Full Level be és ki) és Key 61 MIDI 72..98 billentyű és pad: üss meg több erősséggel; kész, ha a mért velocityk a `measurements.csv`-ben vannak.
+- [ ] [DEVICE] Ellenőrizd az MPCe padnyomást plugin sávon Q-Link Project mód, Pad Perform, 8x8, Note Repeat/Arp és Pad Curve A–D mellett, valamint a release velocityt; kész, ha a kapott MIDI-események mérve vannak.
   - megjegyzés: 
 - [ ] T-194 Készítsd el a kiadás hősképernyőképeit a Key 61-en és az XL-en, és válaszd ki őket; kész, ha a kiválasztott fájlok be vannak commitolva.
   - megjegyzés: 

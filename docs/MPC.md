@@ -133,11 +133,13 @@ Not a difference between the tiers any more: effect racks on silence. At every t
 
 The device table lives in `shell-mpc/device_profile.h` and selects a profile from the host-reported device name:
 
-| Device name | Profile | Notes |
-| :--- | :--- | :--- |
-| `Akai Professional MPC XL` | `high,voices=16,control=economy` | 16 voices, up to 16 unison, all 16 FX without a chain budget, exact math, 4x warps, full morph, high sample interpolation |
-| `Akai Professional MPC Key 61` | `low,startbudget=900` | 8 voices, up to 3 unison, all 16 FX under the tier-low chain budget, fast math, 2x warps, half morph, staggered Spectral start |
-| Unknown / unreadable name | `low` | Safe fallback matching the Key 61 limits |
+| Device name | Profile |
+| :--- | :--- |
+| `Akai Professional MPC XL` | `high,voices=16,control=economy` |
+| `Akai Professional MPC Key 61` | `low,startbudget=900` |
+| Unknown / unreadable name | `low` |
+
+See [quality and devices](usermanual/quality-and-devices.md) for playback implications.
 
 Overrides for benchmarking and diagnostics (checked once per process): a debug profile file (`profile.txt` next to the plugin) or the `SYNTHYBOY_MPC_PROFILE` environment variable.
 
@@ -160,7 +162,7 @@ Overrides for benchmarking and diagnostics (checked once per process): a debug p
 
 ## MPC XL pads
 
-See [MPCe pad messages and controls](usermanual/mpce-pads.md#2-host-reality-what-reaches-a-plugin-track) and [m-124](measurements/README.md#m-124) for hardware evidence. The host queried `effCanDo` for `bypass` (0) and `receiveVstMidiEvent` (1) without an `MPE` query or an `effVendorSpecific` call.
+See [MPCe pad messages and controls](usermanual/mpce-pads.md#host-messages) and [m-124](measurements/README.md#m-124) for hardware evidence. The host queried `effCanDo` for `bypass` (0) and `receiveVstMidiEvent` (1) without an `MPE` query or an `effVendorSpecific` call.
 
 ## Overlay and display
 

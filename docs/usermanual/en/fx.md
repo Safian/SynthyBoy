@@ -34,7 +34,7 @@ Every effect has one table page, laid out in rows of four cells, with one row pe
 
 ## Device limits
 
-The **MPC XL** runs all 16 effects without a chain budget. The **MPC Key 61** (and other Gen 1 models) also enables all 16 effects, limited to about 35 percent of its FX processing budget in chain order; effects beyond the budget are bypassed while keeping their settings in the preset. **Reverb, Flanger, Hyper/Dimension, Bode, and Convolve** are still under performance testing on Gen 1 hardware. See [Quality and devices](../quality-and-devices.md).
+See [effect limits by device](../quality-and-devices.md#heavy-effects-on-gen-1-mpc-key-61).
 
 ## The 16 effects
 
@@ -54,7 +54,7 @@ Block names are as shown on the screen.
 6. **FX Filter** is a filter on the whole signal, with the same models as the voice filters. Blocks: FILTER (MODEL, STYLE, CUTOFF, RESONANCE); DRIVE & SHAPE (DRIVE, MIX, BLEND, KEY TRACK); OUTPUT (PAN, LEVEL, VAR, CLEAN); FORMANT (X, Y, RESONANCE, SPREAD and TRANSPOSE with the formant model).
 7. **Flanger** sweeps a very short delay with feedback. Blocks: MODULATION (RATE 0.04 .. 4 Hz or DIVISION, SYNC, DEPTH, CENTER 20 .. 16000 Hz); FEEDBACK & OUT (FEEDBACK -100 .. +100, PHASE, MIX, LEVEL).
 8. **Phaser** sweeps notches through the sound. Blocks: MODULATION (RATE 0.04 .. 4 Hz or DIVISION, SYNC, DEPTH, CENTER); FEEDBACK & OUT (FEEDBACK, PHASE, MIX, LEVEL); SWEEP (DEPTH 2, BLEND).
-9. **Reverb** adds the space of a room or hall. Its table page has four rows: REVERB (MIX, SIZE, DECAY 20 .. 30000 ms, PRE-DELAY, and the ALGORITHM choice: Dense, Plate, Hall, Vintage, Nitrous, Basin); MIX & SPACE; INPUT & LOW; DIFFUSION & MOD. ROOM is shown only in Nitrous, FEEDBACK only in Nitrous and Basin. **FORCE ON** (in the tone panel) exempts the reverb from the Gen 1 35% FX budget; it is stored with the preset and costs processing power. To confirm on the device: which of the diffusion and damping controls each algorithm shows.
+9. **Reverb** adds the space of a room or hall. Its table page has four rows: REVERB (MIX, SIZE, DECAY 20 .. 30000 ms, PRE-DELAY, and the ALGORITHM choice: Dense, Plate, Hall, Vintage, Nitrous, Basin); MIX & SPACE; INPUT & LOW; DIFFUSION & MOD. ROOM is shown only in Nitrous, FEEDBACK only in Nitrous and Basin. **FORCE ON** (tone panel) controls [budget exemption](../quality-and-devices.md#heavy-effects-on-gen-1-mpc-key-61). To confirm on the device: which of the diffusion and damping controls each algorithm shows.
 10. **Hyper/Dimension.** Hyper thickens the sound with detuned copies (RATE 0.05 .. 10 Hz, UNISON 0 .. 7). Dimension widens the stereo picture. Blocks: HYPER (RATE, UNISON, DETUNE, RETRIGGER); DIMENSION (DIM SIZE, DIM MIX, HYPER MIX, LEVEL).
 11. **Utility** holds the housekeeping: polarity, stereo width, pan and filters. Blocks: STEREO & FILTERS (WIDTH 0 .. 200 percent, the low and high filters HPF and LPF, MONO BASS with its FREQUENCY 20 .. 500 Hz); MONO & MIX; POLARITY (L, R).
 12. **Bode** shifts all frequencies of the sound by a fixed amount, a frequency shifter, with delay and feedback. Blocks: SHIFT (SHIFT, RANGE, DIRECTION, BALANCE); FEEDBACK & MIX; DELAY (DELAY or DIVISION, SYNC); STEREO (WIDTH, MONO INPUT, RETRIGGER).

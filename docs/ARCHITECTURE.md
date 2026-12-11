@@ -8,7 +8,7 @@ A C++17 engine serves the standalone MPC VST2 plugin and offline tools through t
 
 See the [factory catalogue and license](usermanual/factory-content.md). The pack manifest and each preset record their license and author.
 
-## 3. Sound engine (wavetable-synth class)
+## 3. Multiwave sound engine
 
 ### 3.1 Layering and the `Engine` interface
 
