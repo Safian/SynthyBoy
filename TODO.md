@@ -7,6 +7,10 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van). Eg
 1. **A `shell-mpc/accept.sh` legyen zöld minden kiadásjelölt előtt**: végigfut hiba nélkül (`ACCEPT OK`), a `stub_host`, a TSan, az ASan, a `views_host`, a `mixer_binding_host` és a paraméterellenőrzések is.
 2. **Hivatalos kiadásjelölt zipek (`armv7` + `aarch64`), SHA-256 összegek, `tested.json`, verzió**: a `--release` zipek újraépülnek az aktuális fáról (`scripts/package-mpc-release.py`, `scripts/product_version.py`), az összegek és a `tested.json` megvannak. Kész, ha a zipek újraépültek, és a zip-telepítő ellenőrzések (`scripts/tests/test_package_mpc_release.py`) zöldek.
 
+- [ ] T-367 A nyilvános Ubuntu CI korábbi C++ futásában a `synthyboy_test_synth_engine`, `synthyboy_test_fx`, `synthyboy_test_alias_warp_blamp` és `synthyboy_test_alias_warp_blep` piros ([futás](https://github.com/Safian/SynthyBoy/actions/runs/48850408720)). Kész, ha a végleges kiadási commit CI-je zöld a C++ és Python lépésben is.
+- [ ] T-368 Az Open MPC alpha csomagolása hiányzik a `scripts/release-candidate.sh` natív ZIP-jei után. Kész, ha a [kiadási útmutató](docs/RELEASE.md#packaging-with-the-open-mpc-release-tool) szerint megvan a két `*-mpc-<arch>.zip` egyező kiadási azonosítókkal, licenccel, a végleges nyilvános forrásrepóval és SHA-256-tal, mindkettő átmegy az aktuális Open MPC `catalog_check.py --catalog` ellenőrzésén, és a telepítési leírás követi a feltöltött ZIP-ek szerkezetét.
+- [ ] T-369 [DEVICE] Teszteld a feltöltésre szánt Open MPC ZIP-eket a Key 61-en és az XL-en. Kész, ha a telepítés, hang és gyári preset-betöltés, oldalváltás és Q-Link, tesztprojekt mentése és újranyitása, valamint az eltávolítás sikeres, a kiadási CPU-mérés elkészült, és a verzió, modell és firmware a nyilvános repó alapágának `tested.json` fájljában szerepel.
+
 
 ## Kiadási teendők 0.9-től
 
