@@ -5,7 +5,7 @@ description: SynthyBoy skin and native UI work for the MPC: skin JSON (skin/TUI.
 
 # SynthyBoy skin, native controls, lists and page loading
 
-See [native component ownership](../../../components/AGENTS.md) and the [screen layout map](../../../docs/ui-components/screens/README.md).
+See [native component ownership](../../../components/AGENTS.md) and the [screen layout map](../../../docs/ui-components/screens/README.md). Close a UI change through the [hardware photo workflow](../mpc-screen-photo/SKILL.md).
 
 ## Skin editing
 - The skin is split with the host's `importFiles`. `skin/TUI.json` keeps tabs, info and replacementStrings; definitions live in `skin/defs_<family>.json` (common, env, filter, fx, lfo, macro, master, mixer, mod, osc, play, tuning, voice), listed in its `importFiles`. A definition used by several families lives in `defs_common.json`; keys are unique across all files. After an edit run `python3 scripts/skin-format.py` (one element per line, lossless, keeps duplicate keys).

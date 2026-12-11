@@ -5,7 +5,7 @@ description: Capture an MPC screen as the current SynthyBoy reference. Use for s
 
 # Current MPC screen picture
 
-Follow the [device navigation prerequisites](../mpc-open-screen/SKILL.md). Build and install the standard package from the current checkout. Open the required detail page on the MPC before capturing it.
+Follow the [device navigation prerequisites](../mpc-open-screen/SKILL.md). Build and install the standard developer package from the current checkout so the device publishes screen status. Open the required detail page on the MPC before capturing it.
 
 ```sh
 python3 .agents/skills/mpc-open-screen/mpc-screen.py --device xl capture Play

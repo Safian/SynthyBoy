@@ -26,7 +26,7 @@ while [ $# -gt 0 ]; do
     --k61-no-install) k61=archive; shift ;;
     --jobs) jobs=$2; shift 2 ;;
     --log) log=$2; shift 2 ;;
-    --screen-base) screen_args=(--base "$2"); shift 2 ;;
+    --screen-base) [ "$#" -ge 2 ] && [ -n "$2" ] || { echo "check-merged: --screen-base requires a revision" >&2; exit 2; }; screen_args=(--base "$2"); shift 2 ;;
     *) echo "check-merged: unknown argument $1 (see --help)" >&2; exit 2 ;;
   esac
 done

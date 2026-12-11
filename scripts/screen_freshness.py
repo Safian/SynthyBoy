@@ -176,8 +176,15 @@ class Skin:
 
 
 def source_family(path):
-    if path in ("components/colors.json", "components/sizes.json"):
+    if path in ("components/colors.json", "components/sizes.json", "core/src/param_table.cpp",
+                "core/src/params.cpp", "core/include/synthyboy/params.h"):
         return ("*",)
+    if path in ("core/include/synthyboy/env_display.h", "core/src/env_display.cpp"):
+        return FAMILIES["env"]
+    if path in ("core/include/synthyboy/lfo_display.h", "core/src/lfo_display.cpp"):
+        return FAMILIES["lfo"]
+    if path.startswith(("shell-mpc/native_targets", "shell-mpc/overlay/native_mod_targets")):
+        return ("Env *", "LFO *", "RND *", "Filter *", "Note", "Velo", "Mod", "Macros")
     item = Path(path)
     if item.suffix not in (".h", ".hpp", ".cpp", ".c", ".inc", ".json", ".ttf", ".glsl", ".vert", ".frag"):
         return ()
@@ -238,6 +245,7 @@ def default_base():
             continue
         if base != head:
             return base
+        break
     try:
         return git("rev-parse", "--verify", "HEAD^").decode().strip()
     except subprocess.CalledProcessError:
@@ -313,9 +321,12 @@ def check(base):
 
 
 def build_inputs():
-    with snapshot() as current:
-        return {"version": CAPTURE_VERSION, "source": git("rev-parse", "HEAD").decode().strip(),
-                "screens": fingerprints(current, read_catalog()["screens"])}
+    rows = read_catalog()["screens"]
+    head = git("rev-parse", "HEAD").decode().strip()
+    with snapshot() as current, snapshot(head) as committed:
+        current_ui = fingerprints(current, rows)
+        return {"version": CAPTURE_VERSION, "source": head, "dirty_ui": current_ui != fingerprints(committed, rows),
+                "screens": current_ui}
 
 
 def stamp_package(package, before):

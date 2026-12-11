@@ -59,8 +59,17 @@ def check_view(status, row):
         raise ValueError("Wake the screen and close the Q-Link panel before capturing")
     if status.get("list") != "closed" or status.get("choice_list_open") != "0":
         raise ValueError("Close the open menus before capturing")
-    if status.get("page_top", "0") != str(row.get("page_top", 0)):
+    if status.get("page_top", "0") != str(row.get("page_top", 0)) or (
+        "page_top" not in status and status.get("ui_depth") != "0"
+    ):
         raise ValueError(f"Open the {row['title']} view before capturing")
+
+
+def baked_oscillator(status):
+    """The settled OSC waveform lives in the host buffer while its plane is off."""
+    buffers = status.get("rest_buffers", "")
+    return (status.get("view") in ("osca", "oscb", "oscc", "oscd")
+            and status.get("rest_phase") == "resting" and buffers.isdecimal() and int(buffers) > 0)
 
 
 def installed_build(dev, device_name, row, expected):
@@ -71,8 +80,8 @@ def installed_build(dev, device_name, row, expected):
         proof = json.loads(data)
         if proof["version"] != CAPTURE_VERSION or proof["screens"][row["name"]] != expected:
             raise ValueError("the installed UI fingerprint differs from the checkout")
-        if not re.fullmatch(r"[a-f0-9]{40,64}", proof["source"]):
-            raise ValueError("invalid package source commit")
+        if not re.fullmatch(r"[a-f0-9]{40,64}", proof["source"]) or type(proof["dirty_ui"]) is not bool:
+            raise ValueError("invalid package source state")
         files = {**proof["skin_files"], **proof["binaries"][arch]}
         required = {f"VST/synthyboy-{arch}.so", f"VST/synthyboy-overlay-gpu-{arch}",
                     "Plugin Skins/TUI.json", "Plugin Skins/Q-Links.json", "Content/colors.json", "Content/sizes.json"}
@@ -100,10 +109,13 @@ done
 exit 1
 """
         subprocess.run(dev._argv(verify), input=manifest, capture_output=True, text=True, check=True)
-    except (KeyError, OSError, TypeError, ValueError, subprocess.CalledProcessError) as error:
+    except subprocess.CalledProcessError:
+        raise ValueError(f"{label} package checksums or the mapped plugin binary differ. "
+                         "Install the current package or capture with --temp.") from None
+    except (KeyError, OSError, TypeError, ValueError) as error:
         raise ValueError(f"{label} is not running a verified current photo package ({error}). "
                          "Build and install the standard package or capture with --temp.") from error
-    return proof["source"], digest(data)
+    return proof["source"], digest(data), proof["dirty_ui"]
 
 
 def control_outputs(rows, name, jpeg):
@@ -147,14 +159,15 @@ def publish(row, image, device, build, ui):
     path = screen_path(name)
     jpeg = encode_screen(image, path)
     checksum = digest(jpeg)
-    source, package = build
+    source, package, dirty = build
     catalog = read_catalog()
     destination = next(item for item in catalog["screens"] if item["name"] == name)
     if {key: destination.get(key) for key in ("capture_view", "page_top", "confirm_photo", "skin_tabs")} != {
             key: row.get(key) for key in ("capture_view", "page_top", "confirm_photo", "skin_tabs")}:
         raise ValueError("Screen catalog mapping changed during capture. Capture again.")
-    destination["status"] = f"{label} hardware capture · {'ARMv7' if arch == 'arm32' else 'AArch64'} {source[:12]}"
-    destination["capture"] = {"version": CAPTURE_VERSION, "device": device, "screen": name,
+    revision = source[:12] + ("-dirty" if dirty else "")
+    destination["status"] = f"{label} hardware capture · {'ARMv7' if arch == 'arm32' else 'AArch64'} {revision}"
+    destination["capture"] = {"version": CAPTURE_VERSION, "device": device, "screen": name, "dirty_ui": dirty,
                               "view": row["capture_view"], "page_top": row.get("page_top", 0),
                               "source": source, "receipt": uuid.uuid4().hex,
                               "package_sha256": package, "ui_sha256": ui, "photo_sha256": checksum}
@@ -200,11 +213,13 @@ def capture(dev, device_name, name, temp, tools, shot_dir, navigate, sleep):
             return
         ui = build_inputs()["screens"][row["name"]]
         build = installed_build(dev, device_name, row, ui)
-        check_view(dev.status_fields(), row)
+        before = dev.status_fields()
+        check_view(before, row)
         with tempfile.TemporaryDirectory(prefix="synthyboy-photo-", dir=working) as folder:
-            path, note = dev.photo(str(Path(folder) / row["name"]))
-            check_view(dev.status_fields(), row)
-            if not note.startswith("overlay composed") or note.startswith("overlay composed (0.0"):
+            path, note = dev.photo(str(Path(folder) / row["name"]), allow_fallback=False)
+            after = dev.status_fields()
+            check_view(after, row)
+            if not note.startswith("overlay composed") and not (baked_oscillator(before) and baked_oscillator(after)):
                 raise ValueError(f"Cannot save a canonical photo: {note}")
             with Image.open(path) as image:
                 if image.size != (1280, 800):

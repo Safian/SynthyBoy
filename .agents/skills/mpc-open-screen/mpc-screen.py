@@ -182,7 +182,7 @@ class Device:
                 os.remove(path)      # never leave an older picture that would be mistaken for this grab
         return path
 
-    def photo(self, outbase):
+    def photo(self, outbase, allow_fallback=True):
         """Writes <outbase>.png (the host picture with the plugin's overlay plane composed over it: what the user sees) and
         <outbase>-host.png (the host alone). Returns (path of the composed picture, a note). When the overlay plane cannot be grabbed
         (no plugin screen, the app just restarted, no grabber for this device) the composed picture is the host alone and the note says so."""
@@ -194,7 +194,7 @@ class Device:
                 subprocess.run(self._argv("cat > /tmp/pgrab && chmod +x /tmp/pgrab"), input=f.read(), capture_output=True)
         # the DRM card number changes after a reboot: the first card whose host grab works; the plane id comes from the plugin's status file
         self._ssh("""S=%s; rm -f /tmp/h.raw /tmp/p.raw
-planes="$(sed -n 's/^display_overlay_plane: *\\([0-9][0-9]*\\).*/\\1/p' $S 2>/dev/null) $(sed -n 's/^display_overlay_candidates: *//p' $S 2>/dev/null) 38"
+planes="$(sed -n 's/^display_overlay_plane: *\\([0-9][0-9]*\\).*/\\1/p' $S 2>/dev/null) $(sed -n 's/^display_overlay_candidates: *//p' $S 2>/dev/null) %s"
 card=; for c in /dev/dri/card*; do /tmp/drmgrab $c >/tmp/h.raw 2>/dev/null && [ -s /tmp/h.raw ] && { card=$c; break; }; done
 [ -n "$card" ] || exit 0
 [ -x /tmp/pgrab ] || exit 0
@@ -202,7 +202,7 @@ n=0; while [ $n -lt 6 ]; do
   for p in $planes; do /tmp/pgrab $card $p >/tmp/p.raw 2>/dev/null && [ -s /tmp/p.raw ] && break 2; done
   rm -f /tmp/p.raw; n=$((n+1)); sleep 1
 done
-[ -s /tmp/p.raw ] && /tmp/drmgrab $card >/tmp/h.raw 2>/dev/null; true""" % STATUS)
+[ -s /tmp/p.raw ] && /tmp/drmgrab $card >/tmp/h.raw 2>/dev/null; true""" % (STATUS, "38" if allow_fallback else ""))
         host = self._ssh("cat /tmp/h.raw 2>/dev/null", text=False)
         plane = self._ssh("cat /tmp/p.raw 2>/dev/null", text=False)
         picture, note = compose(host, plane, self.profile["rotation"])     # ValueError when the host grab itself is unusable
@@ -337,6 +337,8 @@ def compose(host, plane, rotation):
     except (ValueError, IndexError):
         return base, "overlay plane not available (no plugin screen, the app just restarted, or no grabber): the picture is the host alone"
     alpha = over.getchannel("A")
+    if alpha.getextrema()[1] == 0:
+        return base, "overlay plane is transparent: the picture is the host alone"
     keep = ImageChops.invert(alpha)
     under = ImageChops.multiply(base, Image.merge("RGB", (keep, keep, keep)))
     out = ImageChops.add(over.convert("RGB"), under)
