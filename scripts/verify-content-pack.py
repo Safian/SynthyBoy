@@ -61,7 +61,7 @@ def validate(value, schema, root, path, errors):
         return
     for key in schema:
         if key not in SUPPORTED and key not in ANNOTATIONS:
-            raise ValueError("schema keyword not supported by contentpack.py: %r" % key)
+            raise ValueError("unsupported content-pack schema keyword: %r" % key)
 
     if "$ref" in schema:
         validate(value, resolve(root, schema["$ref"]), root, path, errors)

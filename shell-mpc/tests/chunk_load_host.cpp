@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
 // Usage: chunk_load_host <plugin library inside a package layout> (--program <name> | --chunk <file>)
-//   The library must sit in <package>/VST/ next to <package>/plugin.json and <package>/Content/presets (as dump_chunks_host stages it).
+//   The library must sit in <package>/VST/ next to <package>/plugin.json and <package>/Content/presets.
 //   --program selects the factory program of that name (effSetProgram); --chunk sends the file's bytes through effSetChunk(index 0, the bank
 //   chunk the host sends after it restores a saved preset). Output: one line "<index>\t<name>\t<value %.9g>" per parameter, then "chunk <size>" and the
 //   chunk text the plugin gives back (effGetChunk), so a caller can compare the sound and the state.
