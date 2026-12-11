@@ -81,11 +81,11 @@ inline constexpr ClassicMarker kClassicMarkers[kNumFxModules] = {
     { "hyperdim.classic_mode", 0.5f }, { "utility.classic_mode", 0.5f }, { "bode.classic", 0.5f }, { "convolve.classic_mix", 0.5f } };
 
 /** The route onto a cutoff-type destination of an imported unit moves it in log frequency, depth x octaves (measured per destination on the isolated unit against the source: an EQ band
-    spans the 20 Hz .. 20 kHz range of its knob, log2 (1000) = 9.966 octaves; the Chorus Filt 8.60 (depths -0.6 .. 0.25) and the Delay band centre 8.85 (depths -0.15 .. 0.3), both fitted within 0.1 octave of the grid of static captures, no mechanism found). 0 = the
+    spans the source knob range (21.5332 Hz to 20 kHz); the Chorus Filt 8.60 (depths -0.6 .. 0.25) and the Delay band centre 8.85 (depths -0.15 .. 0.3), both fitted within 0.1 octave of the grid of static captures, no mechanism found). 0 = the
     destination follows the generic law of the pool. */
 inline float classicRouteOctaves (const char* key) noexcept
 {
-    if (std::strncmp (key, "eq.", 3) == 0 && std::strstr (key, ".cutoff") != nullptr) return 9.9658f;
+    if (std::strncmp (key, "eq.", 3) == 0 && std::strstr (key, ".cutoff") != nullptr) return 9.8592215f;
     if (std::strcmp (key, "chorus.filter_cutoff") == 0) return 8.60f;
     if (std::strcmp (key, "delay.filter_cutoff") == 0) return 8.85f;
     return 0.0f;

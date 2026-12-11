@@ -5648,13 +5648,13 @@ TEST (fx_imported_level_route_adds_to_the_source_knob)
 }
 
 // The routes onto the cutoff-type destinations of an imported unit, measured on isolated units with noise against a grid of static source captures (the route equals the static capture of
-// base x 2^(octaves x depth)): an EQ band 179 / 713 / 2837 Hz from 44.96 Hz at depth 0.2 / 0.4 / 0.6, the Chorus Filt 4372 / 372 Hz from 2318 Hz at depth +0.1 / -0.3, the Delay band
+// base x 2^(octaves x depth)): the EQ pass-band cutoffs are fitted directly on pre/post captures (m-664), the Chorus Filt 4372 / 372 Hz from 2318 Hz at depth +0.1 / -0.3, the Delay band
 // 408 / 122 Hz from 223 Hz at depth +-0.1; the Hall Low Cut is the position x of the source (20 * 600^(x^2)) plus the depth, the Hall damping shelf -6 x^2 dB likewise.
 TEST (fx_imported_cutoff_routes_follow_the_measured_laws)
 {
     using namespace synthyboy::synth;
-    CHECK_NEAR (44.96 * std::exp2 (classicRouteOctaves ("eq.low.cutoff") * 0.2), 179.0, 1.0);
-    CHECK_NEAR (44.96 * std::exp2 (classicRouteOctaves ("eq.mid2.cutoff") * 0.4), 713.0, 3.0);
+    CHECK_NEAR (21.53320125 * std::exp2 (classicRouteOctaves ("eq.low.cutoff") * 0.322169 * 0.763833), 115.733, 0.02);
+    CHECK_NEAR (44.96 * std::exp2 (classicRouteOctaves ("eq.mid2.cutoff") * 0.5 * 0.763833), 611.412, 0.05);
     CHECK_NEAR (2318.47 * std::exp2 (classicRouteOctaves ("chorus.filter_cutoff") * 0.1), 4372.0, 200.0);
     CHECK_NEAR (2318.47 * std::exp2 (classicRouteOctaves ("chorus.filter_cutoff") * -0.3), 372.0, 25.0);
     CHECK_NEAR (222.985 * std::exp2 (classicRouteOctaves ("delay.filter_cutoff") * 0.1), 408.0, 15.0);
