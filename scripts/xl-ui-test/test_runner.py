@@ -12,7 +12,7 @@ from PIL import Image
 
 from device import XL, Unavailable, parse_dump
 from inventory import absolute_rect, inventory, locate
-from run import Runner, validate_cases
+from run import Runner, packaged_targets, validate_cases, visible_target
 
 
 class DeviceFixture:
@@ -38,14 +38,28 @@ class DeviceFixture:
 
 
 class RunnerTest(unittest.TestCase):
-    def test_targets_and_mod_group_controls_resolve_in_the_packaged_skin(self):
+    def test_full_catalogs_resolve_in_the_packaged_skin(self):
         here = Path(__file__).resolve().parent
         tabs, controls = inventory(here.parents[1] / "skin" / "TUI.json")
-        case_ids = {"env1.targets", "lfo1.targets", "rnd1.targets",
-                    "mod.source-group-popup", "mod.destination-group-popup"}
-        cases = [case for case in json.loads((here / "cases.json").read_text()) if case["id"] in case_ids]
-        self.assertEqual({case["id"] for case in cases}, case_ids)
-        self.assertEqual(validate_cases(cases, tabs, controls), [])
+        catalogs = json.loads((here / "cases.json").read_text()) + json.loads((here / "cases_noise.json").read_text())
+        for noise_shard, size in ((False, 65), (True, 5)):
+            cases = [c for c in catalogs if (c["view"] == "oscnoise") == noise_shard]
+            self.assertEqual(len(cases), size)
+            self.assertEqual(validate_cases(cases, tabs, controls), [])
+
+    def test_conditional_controls_require_exact_paths_and_one_visible_variant(self):
+        variants = [dict(self.control, id=f"osca/power{i}", gates=[f"IndexedEnabling/{i}/2/Parameter 17"])
+                    for i in range(2)]
+        paths = [control["id"] for control in variants]
+        targets = packaged_targets(variants, "osca", paths, None)
+        for i in range(2):
+            self.assertIs(visible_target(targets, {17: float(i)}), variants[i])
+        with self.assertRaises(ValueError):
+            packaged_targets(variants, "osca", ["power0", "power1"], None)
+        with self.assertRaises(Unavailable):
+            visible_target(targets, {})
+        with self.assertRaises(Unavailable):
+            visible_target(targets * 2, {17: 1.0})
 
     def test_sub_proportional_dial_geometry_matches_native_pixel_coordinates(self):
         bounds = {"boundsType":"Proportional", "bounds":"0.16 0.03 0.68 0.6"}

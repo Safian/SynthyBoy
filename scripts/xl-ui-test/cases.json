@@ -4,11 +4,11 @@
     "view": "osca",
     "steps": [
       {"op": "snapshot", "name": "baseline"},
-      {"op": "tap", "control": "osca/Osc Native Surface/Osc Native Power/Osc Native Osc A Power"},
+      {"op": "tap", "control": "osca/Screen/Osc Native Surface/Osc Native Settings/Osc ABC Header/Power"},
       {"op": "expect", "target": "osc1.on", "change": "only", "from": "baseline"}
     ],
     "restore": [
-      {"op": "tap", "control": "osca/Osc Native Surface/Osc Native Power/Osc Native Osc A Power", "if_changed": {"from": "baseline", "target": "osc1.on"}},
+      {"op": "tap", "control": "osca/Screen/Osc Native Surface/Osc Native Settings/Osc ABC Header/Power", "if_changed": {"from": "baseline", "target": "osc1.on"}},
       {"op": "expect", "target": "*", "change": "restored", "from": "baseline"}
     ]
   },
@@ -17,11 +17,11 @@
     "view": "oscb",
     "steps": [
       {"op": "snapshot", "name": "baseline"},
-      {"op": "tap", "control": "oscb/Osc Native Surface/Osc Native Power/Osc Native Osc B Power"},
+      {"op": "tap", "control": "oscb/Screen/Osc Native Surface/Osc Native Settings/Osc ABC Header/Power"},
       {"op": "expect", "target": "osc2.on", "change": "only", "from": "baseline"}
     ],
     "restore": [
-      {"op": "tap", "control": "oscb/Osc Native Surface/Osc Native Power/Osc Native Osc B Power", "if_changed": {"from": "baseline", "target": "osc2.on"}},
+      {"op": "tap", "control": "oscb/Screen/Osc Native Surface/Osc Native Settings/Osc ABC Header/Power", "if_changed": {"from": "baseline", "target": "osc2.on"}},
       {"op": "expect", "target": "*", "change": "restored", "from": "baseline"}
     ]
   },
@@ -30,11 +30,11 @@
     "view": "oscc",
     "steps": [
       {"op": "snapshot", "name": "baseline"},
-      {"op": "tap", "control": "oscc/Osc Native Surface/Osc Native Power/Osc Native Osc C Power"},
+      {"op": "tap", "control": "oscc/Screen/Osc Native Surface/Osc Native Settings/Osc ABC Header/Power"},
       {"op": "expect", "target": "osc3.on", "change": "only", "from": "baseline"}
     ],
     "restore": [
-      {"op": "tap", "control": "oscc/Osc Native Surface/Osc Native Power/Osc Native Osc C Power", "if_changed": {"from": "baseline", "target": "osc3.on"}},
+      {"op": "tap", "control": "oscc/Screen/Osc Native Surface/Osc Native Settings/Osc ABC Header/Power", "if_changed": {"from": "baseline", "target": "osc3.on"}},
       {"op": "expect", "target": "*", "change": "restored", "from": "baseline"}
     ]
   },
@@ -43,11 +43,11 @@
     "view": "oscd",
     "steps": [
       {"op": "snapshot", "name": "baseline"},
-      {"op": "tap", "control": "oscd/Osc Native Surface/Osc Native Power/Osc Native Osc D Power"},
+      {"op": "tap", "control": "oscd/Screen/Osc Native Surface/Osc Native Settings/Osc ABC Header/Power"},
       {"op": "expect", "target": "osc4.on", "change": "only", "from": "baseline"}
     ],
     "restore": [
-      {"op": "tap", "control": "oscd/Osc Native Surface/Osc Native Power/Osc Native Osc D Power", "if_changed": {"from": "baseline", "target": "osc4.on"}},
+      {"op": "tap", "control": "oscd/Screen/Osc Native Surface/Osc Native Settings/Osc ABC Header/Power", "if_changed": {"from": "baseline", "target": "osc4.on"}},
       {"op": "expect", "target": "*", "change": "restored", "from": "baseline"}
     ]
   },
@@ -56,11 +56,11 @@
     "view": "oscnoise",
     "steps": [
       {"op": "snapshot", "name": "baseline"},
-      {"op": "tap", "control": "oscnoise/Osc Native Surface/Osc Native Power/Osc Native Noise Power"},
+      {"op": "tap", "control": ["oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/Noise Header/Power", "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/Noise Sample Header/Power"]},
       {"op": "expect", "target": "noise.on", "change": "only", "from": "baseline"}
     ],
     "restore": [
-      {"op": "tap", "control": "oscnoise/Osc Native Surface/Osc Native Power/Osc Native Noise Power", "if_changed": {"from": "baseline", "target": "noise.on"}},
+      {"op": "tap", "control": ["oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/Noise Header/Power", "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/Noise Sample Header/Power"], "if_changed": {"from": "baseline", "target": "noise.on"}},
       {"op": "expect", "target": "*", "change": "restored", "from": "baseline"}
     ]
   },
@@ -69,11 +69,11 @@
     "view": "lfo1",
     "steps": [
       {"op": "snapshot", "name": "baseline"},
-      {"op": "tap", "control": "lfo1/LFO 1 Native Full Editor/LFO 1 Native 1-3.3.0/button"},
+      {"op": "tap", "control": "lfo1/Screen Top/LFO 1 Native Full Editor/LFO 1 Native 1-3.3.0/button"},
       {"op": "expect", "target": "lfo1.smooth", "change": "only", "from": "baseline"}
     ],
     "restore": [
-      {"op": "tap", "control": "lfo1/LFO 1 Native Full Editor/LFO 1 Native 1-3.3.0/button", "if_changed": {"from": "baseline", "target": "lfo1.smooth"}},
+      {"op": "tap", "control": "lfo1/Screen Top/LFO 1 Native Full Editor/LFO 1 Native 1-3.3.0/button", "if_changed": {"from": "baseline", "target": "lfo1.smooth"}},
       {"op": "expect", "target": "*", "change": "restored", "from": "baseline"}
     ]
   },
@@ -287,9 +287,9 @@
     "view": "lfo1",
     "steps": [
       {"op": "snapshot", "name": "baseline"},
-      {"op": "tap", "control": "lfo1/LFO 1 Native Full Editor/LFO 1 Native Action 2"},
+      {"op": "tap", "control": "lfo1/Screen Top/LFO 1 Native Full Editor/LFO 1 Native Action 2"},
       {"op": "expect", "status": {"view": "lfo1", "page_top": "40"}},
-      {"op": "tap", "control": "lfo1/LFO 1 Native Full Editor/LFO 1 Native Editor SHAPES/SHAPES"},
+      {"op": "tap", "control": "lfo1/Screen Top/LFO 1 Native Full Editor/LFO 1 Native Editor SHAPES/SHAPES"},
       {"op": "expect", "status": {"view": "lfo1", "page_top": "42"}},
       {"op": "expect", "target": "*", "change": "unchanged", "from": "baseline"}
     ],
@@ -302,9 +302,9 @@
     "view": "lfo1",
     "steps": [
       {"op": "snapshot", "name": "baseline"},
-      {"op": "tap", "control": "lfo1/LFO 1 Native Full Editor/LFO 1 Native Action 2"},
+      {"op": "tap", "control": "lfo1/Screen Top/LFO 1 Native Full Editor/LFO 1 Native Action 2"},
       {"op": "expect", "status": {"view": "lfo1", "page_top": "40"}},
-      {"op": "tap", "control": "lfo1/LFO 1 Native Full Editor/LFO 1 Native Editor MORE/MORE"},
+      {"op": "tap", "control": "lfo1/Screen Top/LFO 1 Native Full Editor/LFO 1 Native Editor MORE/MORE"},
       {"op": "expect", "status": {"view": "lfo1", "page_top": "42"}},
       {"op": "expect", "target": "*", "change": "unchanged", "from": "baseline"}
     ],
@@ -317,9 +317,9 @@
     "view": "lfo1",
     "steps": [
       {"op": "snapshot", "name": "baseline"},
-      {"op": "tap", "control": "lfo1/LFO 1 Native Full Editor/LFO 1 Native Action 2"},
+      {"op": "tap", "control": "lfo1/Screen Top/LFO 1 Native Full Editor/LFO 1 Native Action 2"},
       {"op": "expect", "status": {"view": "lfo1", "page_top": "40"}},
-      {"op": "tap", "control": "lfo1/LFO 1 Native Full Editor/LFO 1 Native Editor BACK/BACK"},
+      {"op": "tap", "control": "lfo1/Screen Top/LFO 1 Native Full Editor/LFO 1 Native Editor BACK/BACK"},
       {"op": "expect", "status": {"view": "lfo1", "page_top": "0"}},
       {"op": "expect", "target": "*", "change": "unchanged", "from": "baseline"}
     ],
@@ -332,7 +332,7 @@
     "view": "mod",
     "steps": [
       {"op": "snapshot", "name": "baseline"},
-      {"op": "tap", "control": "mod/Mod Native Mode ALL/mode"},
+      {"op": "tap", "control": "mod/Mod Header/Mode ALL/ALL"},
       {"op": "tap", "x": 1180, "y": 240},
       {"op": "expect", "status": {"view": "mod", "page_top": "20"}},
       {"op": "tap", "control": "mod/Mod Native Detail Back"},
@@ -537,7 +537,7 @@
     "view": "fx",
     "steps": [
       {"op": "snapshot", "name": "baseline"},
-      {"op": "tap", "control": "fx/FX Native Surface/FX Chain Add Menu"},
+      {"op": "tap", "control": ["fx/FX Native Surface/Chain row/Add tile at 0/list open", "fx/FX Native Surface/Chain row/Add tile at 1/list open", "fx/FX Native Surface/Chain row/Add tile at 2/list open", "fx/FX Native Surface/Chain row/Add tile at 3/list open", "fx/FX Native Surface/Chain row/Add tile at 4/list open", "fx/FX Native Surface/Chain row/Add tile at 5/list open", "fx/FX Native Surface/Chain row/Add tile at 6/list open", "fx/FX Native Surface/Chain row/Add tile at 7/list open", "fx/FX Native Surface/Chain row/Add tile at 8/list open"]},
       {"op": "expect", "ocr": ["Chorus", "Compressor", "Delay"], "rect": [0, 110, 1100, 620]},
       {"op": "tap", "x": 106, "y": 49},
       {"op": "expect", "status": {"view": "fx", "page_top": "0"}},
@@ -709,11 +709,15 @@
     "view": "tuning",
     "steps": [
       {"op": "snapshot", "name": "baseline"},
-      {"op": "tap", "control": "tuning/Master MPE Y Modwheel"},
-      {"op": "expect", "target": "master.mpe.y_modwheel", "change": "only", "from": "baseline"}
+      {"op": "tap", "control": "tuning/Master MPE On/button", "if_value": {"target": "master.mpe.on", "value": 0}},
+      {"op": "expect", "target": "master.mpe.on", "value": 1},
+      {"op": "snapshot", "name": "mpe_enabled"},
+      {"op": "tap", "control": "tuning/Master MPE Y Modwheel/State [2]/button"},
+      {"op": "expect", "target": "master.mpe.y_modwheel", "change": "only", "from": "mpe_enabled"}
     ],
     "restore": [
-      {"op": "tap", "control": "tuning/Master MPE Y Modwheel", "if_changed": {"from": "baseline", "target": "master.mpe.y_modwheel"}},
+      {"op": "tap", "control": "tuning/Master MPE Y Modwheel/State [2]/button", "if_changed": {"from": "baseline", "target": "master.mpe.y_modwheel"}},
+      {"op": "tap", "control": "tuning/Master MPE On/button", "if_changed": {"target": "master.mpe.on", "from": "baseline"}},
       {"op": "expect", "target": "*", "change": "restored", "from": "baseline"}
     ]
   },
@@ -722,11 +726,15 @@
     "view": "tuning",
     "steps": [
       {"op": "snapshot", "name": "baseline"},
-      {"op": "tap", "control": "tuning/Master MPE Bend to X"},
-      {"op": "expect", "target": "master.mpe.bend_to_x", "change": "only", "from": "baseline"}
+      {"op": "tap", "control": "tuning/Master MPE On/button", "if_value": {"target": "master.mpe.on", "value": 0}},
+      {"op": "expect", "target": "master.mpe.on", "value": 1},
+      {"op": "snapshot", "name": "mpe_enabled"},
+      {"op": "tap", "control": "tuning/Master MPE Bend to X/State [2]/button"},
+      {"op": "expect", "target": "master.mpe.bend_to_x", "change": "only", "from": "mpe_enabled"}
     ],
     "restore": [
-      {"op": "tap", "control": "tuning/Master MPE Bend to X", "if_changed": {"from": "baseline", "target": "master.mpe.bend_to_x"}},
+      {"op": "tap", "control": "tuning/Master MPE Bend to X/State [2]/button", "if_changed": {"from": "baseline", "target": "master.mpe.bend_to_x"}},
+      {"op": "tap", "control": "tuning/Master MPE On/button", "if_changed": {"target": "master.mpe.on", "from": "baseline"}},
       {"op": "expect", "target": "*", "change": "restored", "from": "baseline"}
     ]
   },
@@ -735,11 +743,15 @@
     "view": "tuning",
     "steps": [
       {"op": "snapshot", "name": "baseline"},
-      {"op": "tap", "control": "tuning/Master MPE Y Bipolar"},
-      {"op": "expect", "target": "master.mpe.y_bipolar", "change": "only", "from": "baseline"}
+      {"op": "tap", "control": "tuning/Master MPE On/button", "if_value": {"target": "master.mpe.on", "value": 0}},
+      {"op": "expect", "target": "master.mpe.on", "value": 1},
+      {"op": "snapshot", "name": "mpe_enabled"},
+      {"op": "tap", "control": "tuning/Master MPE Y Bipolar/State [2]/button"},
+      {"op": "expect", "target": "master.mpe.y_bipolar", "change": "only", "from": "mpe_enabled"}
     ],
     "restore": [
-      {"op": "tap", "control": "tuning/Master MPE Y Bipolar", "if_changed": {"from": "baseline", "target": "master.mpe.y_bipolar"}},
+      {"op": "tap", "control": "tuning/Master MPE Y Bipolar/State [2]/button", "if_changed": {"from": "baseline", "target": "master.mpe.y_bipolar"}},
+      {"op": "tap", "control": "tuning/Master MPE On/button", "if_changed": {"target": "master.mpe.on", "from": "baseline"}},
       {"op": "expect", "target": "*", "change": "restored", "from": "baseline"}
     ]
   },
@@ -843,14 +855,14 @@
     "view": "mod",
     "steps": [
       {"op": "snapshot", "name": "baseline"},
-      {"op": "tap", "control": "mod/Mod Native Mode ALL/mode"},
+      {"op": "tap", "control": "mod/Mod Header/Mode ALL/ALL"},
       {"op": "expect", "vst": {"2944": 0.3333333333333333}},
-      {"op": "tap", "control": "mod/Mod Native Mode BY SOURCE/mode"},
+      {"op": "tap", "control": "mod/Mod Header/Mode BY SOURCE/BY SOURCE"},
       {"op": "expect", "vst": {"2944": 0.6666666666666666}},
       {"op": "expect", "target": "*", "change": "unchanged"}
     ],
     "restore": [
-      {"op": "tap", "control": "mod/Mod Native Mode ALL/mode"},
+      {"op": "tap", "control": "mod/Mod Header/Mode ALL/ALL"},
       {"op": "expect", "vst": {"2944": 0.3333333333333333}},
       {"op": "navigate", "view": "play1"}
     ]
@@ -860,14 +872,14 @@
     "view": "mod",
     "steps": [
       {"op": "snapshot", "name": "baseline"},
-      {"op": "tap", "control": "mod/Mod Native Mode ALL/mode"},
+      {"op": "tap", "control": "mod/Mod Header/Mode ALL/ALL"},
       {"op": "expect", "vst": {"2944": 0.3333333333333333}},
-      {"op": "tap", "control": "mod/Mod Native Mode BY DEST/mode"},
+      {"op": "tap", "control": "mod/Mod Header/Mode BY DEST/BY DEST"},
       {"op": "expect", "vst": {"2944": 1.0}},
       {"op": "expect", "target": "*", "change": "unchanged"}
     ],
     "restore": [
-      {"op": "tap", "control": "mod/Mod Native Mode ALL/mode"},
+      {"op": "tap", "control": "mod/Mod Header/Mode ALL/ALL"},
       {"op": "expect", "vst": {"2944": 0.3333333333333333}},
       {"op": "navigate", "view": "play1"}
     ]
@@ -877,14 +889,14 @@
     "view": "mod",
     "steps": [
       {"op": "snapshot", "name": "baseline"},
-      {"op": "tap", "control": "mod/Mod Native Mode BY SOURCE/mode"},
+      {"op": "tap", "control": "mod/Mod Header/Mode BY SOURCE/BY SOURCE"},
       {"op": "expect", "vst": {"2944": 0.6666666666666666}},
-      {"op": "tap", "control": "mod/Mod Native Mode ALL/mode"},
+      {"op": "tap", "control": "mod/Mod Header/Mode ALL/ALL"},
       {"op": "expect", "vst": {"2944": 0.3333333333333333}},
       {"op": "expect", "target": "*", "change": "unchanged"}
     ],
     "restore": [
-      {"op": "tap", "control": "mod/Mod Native Mode ALL/mode"},
+      {"op": "tap", "control": "mod/Mod Header/Mode ALL/ALL"},
       {"op": "expect", "vst": {"2944": 0.3333333333333333}},
       {"op": "navigate", "view": "play1"}
     ]
@@ -894,14 +906,14 @@
     "view": "mod",
     "steps": [
       {"op": "snapshot", "name": "baseline"},
-      {"op": "tap", "control": "mod/Mod Native Mode BY SOURCE/mode"},
+      {"op": "tap", "control": "mod/Mod Header/Mode BY SOURCE/BY SOURCE"},
       {"op": "expect", "vst": {"2944": 0.6666666666666666}},
-      {"op": "tap", "control": "mod/Mod Native Mode BY DEST/mode"},
+      {"op": "tap", "control": "mod/Mod Header/Mode BY DEST/BY DEST"},
       {"op": "expect", "vst": {"2944": 1.0}},
       {"op": "expect", "target": "*", "change": "unchanged"}
     ],
     "restore": [
-      {"op": "tap", "control": "mod/Mod Native Mode ALL/mode"},
+      {"op": "tap", "control": "mod/Mod Header/Mode ALL/ALL"},
       {"op": "expect", "vst": {"2944": 0.3333333333333333}},
       {"op": "navigate", "view": "play1"}
     ]
@@ -911,14 +923,14 @@
     "view": "mod",
     "steps": [
       {"op": "snapshot", "name": "baseline"},
-      {"op": "tap", "control": "mod/Mod Native Mode BY DEST/mode"},
+      {"op": "tap", "control": "mod/Mod Header/Mode BY DEST/BY DEST"},
       {"op": "expect", "vst": {"2944": 1.0}},
-      {"op": "tap", "control": "mod/Mod Native Mode ALL/mode"},
+      {"op": "tap", "control": "mod/Mod Header/Mode ALL/ALL"},
       {"op": "expect", "vst": {"2944": 0.3333333333333333}},
       {"op": "expect", "target": "*", "change": "unchanged"}
     ],
     "restore": [
-      {"op": "tap", "control": "mod/Mod Native Mode ALL/mode"},
+      {"op": "tap", "control": "mod/Mod Header/Mode ALL/ALL"},
       {"op": "expect", "vst": {"2944": 0.3333333333333333}},
       {"op": "navigate", "view": "play1"}
     ]
@@ -928,14 +940,14 @@
     "view": "mod",
     "steps": [
       {"op": "snapshot", "name": "baseline"},
-      {"op": "tap", "control": "mod/Mod Native Mode BY DEST/mode"},
+      {"op": "tap", "control": "mod/Mod Header/Mode BY DEST/BY DEST"},
       {"op": "expect", "vst": {"2944": 1.0}},
-      {"op": "tap", "control": "mod/Mod Native Mode BY SOURCE/mode"},
+      {"op": "tap", "control": "mod/Mod Header/Mode BY SOURCE/BY SOURCE"},
       {"op": "expect", "vst": {"2944": 0.6666666666666666}},
       {"op": "expect", "target": "*", "change": "unchanged"}
     ],
     "restore": [
-      {"op": "tap", "control": "mod/Mod Native Mode ALL/mode"},
+      {"op": "tap", "control": "mod/Mod Header/Mode ALL/ALL"},
       {"op": "expect", "vst": {"2944": 0.3333333333333333}},
       {"op": "navigate", "view": "play1"}
     ]
@@ -945,7 +957,7 @@
     "view": "mod",
     "steps": [
       {"op": "snapshot", "name": "baseline"},
-      {"op": "tap", "control": "mod/Mod Native Mode ALL/mode"},
+      {"op": "tap", "control": "mod/Mod Header/Mode ALL/ALL"},
       {"op": "expect", "vst": {"2944": 0.3333333333333333}},
       {"op": "tap", "x": 1180, "y": 240},
       {"op": "expect", "status": {"view": "mod", "page_top": "20"}},
@@ -964,15 +976,15 @@
     "view": "fx",
     "steps": [
       {"op": "snapshot", "name": "baseline"},
-      {"op": "tap", "control": "fx/FX Native Surface/FX fxNativeChainRow/Slot 2/select"},
+      {"op": "tap", "control": "fx/FX Native Surface/Chain row/Tile 2/select"},
       {"op": "expect", "vst": {"3234": 1}},
-      {"op": "tap", "control": "fx/FX Native Surface/FX fxNativeChainRow/Slot 1/select"},
+      {"op": "tap", "control": "fx/FX Native Surface/Chain row/Tile 1/select"},
       {"op": "expect", "vst": {"3233": 1}},
       {"op": "expect", "vst": {"3234": 0}},
       {"op": "expect", "target": "*", "change": "unchanged"}
     ],
     "restore": [
-      {"op": "tap", "control": "fx/FX Native Surface/FX fxNativeChainRow/Slot 1/select"},
+      {"op": "tap", "control": "fx/FX Native Surface/Chain row/Tile 1/select"},
       {"op": "navigate", "view": "play1"}
     ]
   },
@@ -981,15 +993,15 @@
     "view": "fx",
     "steps": [
       {"op": "snapshot", "name": "baseline"},
-      {"op": "tap", "control": "fx/FX Native Surface/FX fxNativeChainRow/Slot 1/select"},
+      {"op": "tap", "control": "fx/FX Native Surface/Chain row/Tile 1/select"},
       {"op": "expect", "vst": {"3233": 1}},
-      {"op": "tap", "control": "fx/FX Native Surface/FX fxNativeChainRow/Slot 2/select"},
+      {"op": "tap", "control": "fx/FX Native Surface/Chain row/Tile 2/select"},
       {"op": "expect", "vst": {"3234": 1}},
       {"op": "expect", "vst": {"3233": 0}},
       {"op": "expect", "target": "*", "change": "unchanged"}
     ],
     "restore": [
-      {"op": "tap", "control": "fx/FX Native Surface/FX fxNativeChainRow/Slot 1/select"},
+      {"op": "tap", "control": "fx/FX Native Surface/Chain row/Tile 1/select"},
       {"op": "navigate", "view": "play1"}
     ]
   },

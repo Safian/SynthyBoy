@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Copyright (C) 2026 Safian Szabolcs
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Check installed XL disabled controls against their native Value labels and live diagnostic values."""
 import argparse
 import hashlib
@@ -15,6 +17,7 @@ from PIL import Image, ImageChops, ImageOps
 from device import XL, Unavailable, navigate, recognise
 from shard import MODELS, add_shard, selected
 from inventory import VIEW_IDS, absolute_rect, inventory, locate, resolve
+from validate_synthyboy_skin import read_imports
 
 
 OSC = {"osca": ("Osc A", "osc1.on"), "oscb": ("Osc B", "osc2.on"), "oscc": ("Osc C", "osc3.on"),
@@ -26,7 +29,8 @@ def disabled_name(name):
 
 
 def candidates(tui):
-    page = json.loads(tui.read_text())["pageData"]
+    # The shared importer merges the importFiles definitions, exactly as the host and inventory() see them.
+    page = read_imports(tui, require_listed_definitions=False)["pageData"]
     defs = {entry["key"]: entry["value"] for entry in page["componentDefinitions"]["localComponentDefinitions"]}
     replacements = {entry["key"]: entry["value"] for entry in page.get("replacementStrings", [])}
     rows = []
