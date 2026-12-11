@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Copyright (C) 2026 Safian Szabolcs
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Run an installed SynthyBoy XL editor tour or hardware cases using its packaged TUI."""
 import argparse
 import importlib
@@ -241,6 +243,11 @@ class Runner:
 
     def step(self, spec, case, snapshots, result, restoring=()):
         op = spec["op"]
+        if "if_value" in spec:
+            guard = spec["if_value"]
+            if self.dev.params()[guard["target"]] != guard["value"]:
+                result["guard_skipped"] = True
+                return
         if "if_changed" in spec:
             guard = spec["if_changed"]
             base, key = snapshots[guard.get("from", "baseline")], guard["target"]
@@ -260,7 +267,12 @@ class Runner:
         elif op in ("drag", "tap"):
             p = (spec["x"], spec["y"]) if "x" in spec and "y" in spec else None
             if "control" in spec:
-                control = locate(self.controls, self.dev.status()["view"], spec["control"], p)
+                label = spec["control"]
+                targets = packaged_targets(self.controls, self.dev.status()["view"], label, p)
+                if isinstance(label, list):
+                    control = visible_target(targets, self.dev.snapshot(vst=True)["vst"])
+                else:
+                    control = targets[0]
                 result["control"] = control["id"]
                 if not p:
                     x, y, w, h = control["rect"]
@@ -350,6 +362,26 @@ class Runner:
               "semantic_cases": {r["id"]: r["status"] for r in self.results}})
 
 
+def packaged_targets(controls, view, label, point):
+    if isinstance(label, str):
+        return [locate(controls, view, label, point)]
+    if not isinstance(label, list) or not label or len(set(label)) != len(label):
+        raise ValueError(f"{view}: expected distinct control variants")
+    targets = [locate(controls, view, path, point) for path in label]
+    for path, target in zip(label, targets):
+        if target["id"] != path or target.get("passive") or not target["gates"]:
+            raise ValueError(f"{path}: expected an exact active control with visibility gates")
+    return targets
+
+
+def visible_target(targets, values):
+    from disabled import gate_state
+    states = [gate_state(c["gates"], values) for c in targets]
+    if None in states or states.count(True) != 1:
+        raise Unavailable(f"cannot identify one visible control: {list(zip([c['id'] for c in targets], states))}")
+    return targets[states.index(True)]
+
+
 def validate_cases(cases, tabs, controls):
     errors, seen = [], set()
     for case in cases:
@@ -369,7 +401,7 @@ def validate_cases(cases, tabs, controls):
                     view = step["status"]["view"]
                 elif op in ("drag", "tap") and "control" in step:
                     point = (step["x"], step["y"]) if "x" in step and "y" in step else None
-                    locate(controls, view, step["control"], point)
+                    packaged_targets(controls, view, step["control"], point)
                 elif op not in ("drag", "tap", "expect", "capture", "snapshot", "qlink", "wheel", "save_reload"):
                     raise ValueError(f"unknown op {op}")
             except (KeyError, ValueError) as error:
