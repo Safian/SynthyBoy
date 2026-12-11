@@ -1,4 +1,4 @@
-// SynthyBoy factory instrument: struck glass, four zones, made by scripts/gen-content-pack.py (CC0-1.0)
+// SynthyBoy factory instrument: struck glass, four zones (CC0-1.0)
 <control>
 <group> loop_mode=no_loop ampeg_release=0.6 ampeg_attack=0.0
 <region> sample=samples/glass_48.wav lokey=24 hikey=53 pitch_keycenter=48

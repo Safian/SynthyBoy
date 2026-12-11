@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<pluginstate>
+  <version file="1" date="2026-01-01-00-00"/>
+  <PLUGIN name="SynthyBoy" format="VST" category="Synth" manufacturer="Safian"
+          version="0.1.0.1" file="/nvme/VST2 Plugins/Safian - VST - SynthyBoy/VST/synthyboy-arm64.so"
+          uid="53665342" isInstrument="1" fileTime="0" infoUpdateTime="0"
+          numInputs="0" numOutputs="2" isShell="0"/>
+  <preset>Dirty Distortion Bass</preset>
+  <state>1409.CMlaKA....fQBMDZ....ALkYSID...PY....4B.............................................................................................................................................................................AgumHsA2XPI2amIWXsIhN4vhHsA2XPI2amIWXs4TXsUlH5HBQoIGc4ABQoMGcuIGco8lafHTXyMmHrHhYuIWagQmH5Hxb44FcnkmXukWKyQWXzUlHrHhckI2bo8lahniMrHBbgIWXsMmH5rmHsE1bzUlbtX2arUWakIhNsDCLrHxayMVLtvVY1UFahniL0vhHuM2Xw3xcgYWYzElXrUlH5PCKhXVZrQWYxEiKs8FYkwlH5DCKhXVZrQWYxEiKiUGcuYlYhniM0.CKhXVZrQWYxEiKjIWZ1UlH5DCLrHRauQFLw3xbuUmbiUlH5HyLrHRauQFLw3BYkMGco4VXzk1atIhNyDCLrHRauQFLw3RXs8VctQmH5HCLrHRauQFLx3xbuUmbiUlH5bCKhz1ajAiLtPVYyQWZtEFco8lahniMxvhHs8FYvHiKg01a04FchnSLxvhHs8FYvLiKy8VcxMVYhnSL4vhHs8FYvLiKjU1bzklagQWZu4lH5XiLrHRauQFLy3RXs8VctQmH5PSMrHRauQFLz3xbuUmbiUlH5DSNrHRauQFLz3BYkMGco4VXzk1atIhN2PCKhz1ajACMtDVauUmazIhNzTCKhz1ajASMtL2a0I2XkIhNx.CKhz1ajASMtPVYyQWZtEFco8lahniMzvhHs8FYvTiKg01a04FchnSMvvhHs8FYvXiKy8VcxMVYhniLvvhHs8FYvXiKjU1bzklagQWZu4lH5LSLvvhHs8FYvXiKg01a04FchnyL0vhHs8FYvbiKy8VcxMVYhniLvvhHs8FYvbiKjU1bzklagQWZu4lH5HSLrHRauQFL23RXs8VctQmH5HSMrHRauQFL33xbuUmbiUlH5HSLrHRauQFL33BYkMGco4VXzk1atIhNw.yMrHRauQFL33RXs8VctQmH5PCLrHRauQFL43xbuUmbiUlH5HSLrHRauQFL43BYkMGco4VXzk1atIhNwLCMrHRauQFL43RXs8VctQmH5LCLrHRauQVLv3xbuUmbiUlH5HiLrHRauQVLv3BYkMGco4VXzk1atIhNwTCKhz1ajECLtDVauUmazIhNxTCKhz1ajESLtL2a0I2XkIhNxHCKhz1ajESLtPVYyQWZtEFco8lahniL2fCKhz1ajESLtDVauUmazIhNyTCKhz1ajEiLtL2a0I2XkIhNy.CKhz1ajEiLtPVYyQWZtEFco8lahniMyvhHs8FYwHiKg01a04FchnyLvvhHig1axU2bt7lahnSLrHxXn8lb0MmKskFdhnCLrHBYoMGcuIGco8lat7lahnSLrHBYoMGcuIGco8latPlboYWYhniL8whHi8lazUlazIhN6IRagMlbu8kag0VYyIhNaIxP0Q2alYlHrHBQxklckIBKhPTYiEVdfrBHLYzSfHUXzUlHrHBQkQWctUFHq.xPn8lb0MmHrHhHrHhTkM2ahvhHhvhHhzUerHRavMFTrEVdOM2X0HhNwvhHsA2XPwVX4Uja1IhNwvhHsA2XPwVX4wjYuIhNwvhHsA2XTElXVkVY2IhN6IhbtQlH5.CKhbWX1UlUoU1chnCL8whHsA2XOUGcvUGcLkVaoQWYxIhNvvhHsA2XPEFYPIWYyMWcxUlH5.CKhzFbiAUXjAkbkM2b0IWYA01a04FchnyL03BLvzG</state>
+</pluginstate>

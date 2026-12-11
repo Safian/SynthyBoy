@@ -7,7 +7,7 @@
   "attribution": "Safian Szabolcs",
   "kind": "wavetables",
   "requires_plugin": ">=0.1.0",
-  "description": "86 wavetables in 6 categories (Analog, Digital, Spectral, Vocal, Metallic, Noise) made by script/gen-content-pack.py from the recipes in script/src/wavetables under CC0-1.0; 2048 samples per frame, up to 256 frames.",
+  "description": "86 wavetables in 6 categories (Analog, Digital, Spectral, Vocal, Metallic, Noise) under CC0-1.0; 2048 samples per frame, up to 256 frames.",
   "files": [
     {
       "path": "Analog/octave_saw_stack.flac",

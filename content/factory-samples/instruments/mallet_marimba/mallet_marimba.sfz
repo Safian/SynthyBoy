@@ -1,4 +1,4 @@
-// SynthyBoy factory instrument: marimba bars, five zones in two velocity layers, made by scripts/gen-content-pack.py (CC0-1.0)
+// SynthyBoy factory instrument: marimba bars, five zones in two velocity layers (CC0-1.0)
 <control>
 <group> loop_mode=no_loop ampeg_release=0.25 ampeg_attack=0.0
 <region> sample=samples/marimba_48_v1.wav lokey=24 hikey=52 lovel=1 hivel=84 pitch_keycenter=48

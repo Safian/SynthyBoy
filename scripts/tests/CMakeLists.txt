@@ -27,7 +27,7 @@ if(Python3_Interpreter_FOUND)
 endif()
 
 # The Python tests that live next to the code they test, one ctest entry per file, the same names (synthyboy_py_<name>): they run in their own directory (they import
-# their siblings), no device. tools/contentpack/tests is registered in tools/contentpack/CMakeLists.txt (synthyboy_py_contentpack).
+# their siblings), no device.
 if(Python3_Interpreter_FOUND)
     file(GLOB SYNTHYBOY_PY_XL_UI_TESTS CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/scripts/xl-ui-test/test_*.py")
     foreach(py_test ${SYNTHYBOY_PY_XL_UI_TESTS})
@@ -43,8 +43,15 @@ if(Python3_Interpreter_FOUND)
                  COMMAND "${Python3_EXECUTABLE}" -m unittest discover -s . -p test_mpc_screen.py
                  WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}/.agents/skills/mpc-open-screen")
     endif()
-    # edits to the source files must be reflected in the shipped preset pack
-    add_test(NAME synthyboy_py_preset_index
-             COMMAND "${Python3_EXECUTABLE}" script/gen-preset-pack.py --check
-             WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+    add_test(NAME synthyboy_factory_pack_verifies
+             COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/scripts/verify-content-pack.py"
+                     "${PROJECT_SOURCE_DIR}/content/presets")
+    foreach(pack factory-wavetables factory-samples)
+        add_test(NAME synthyboy_${pack}_verifies
+                 COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/scripts/verify-content-pack.py"
+                         "${PROJECT_SOURCE_DIR}/content/${pack}")
+    endforeach()
+    add_test(NAME synthyboy_mpc_browser_presets
+             COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/scripts/check-xpl-set.py"
+                     "${PROJECT_SOURCE_DIR}/content")
 endif()
