@@ -16,7 +16,16 @@ cmake --build --preset dev
 ctest --preset quick
 ```
 
-For a single native target use `scripts/core-test.sh TARGET... [-- REGEX]`. For a script test use `python3 scripts/tests/run_py_test.py test_<name>.py`. For cross-compilation, see the [MPC build guide](docs/MPC.md#build).
+For a single native target use `scripts/core-test.sh TARGET... [-- REGEX]`. For cross-compilation, see the [MPC build guide](docs/MPC.md#build).
+
+For script tests, use a Python 3.13 virtual environment and install the test dependencies before configuring CMake.
+
+```sh
+python3 -m pip install --only-binary=:all: -r scripts/tests/requirements.txt
+python3 scripts/tests/run_py_test.py test_<name>.py
+```
+
+The pixel comparisons use the [CI container](.github/workflows/ci.yml) to reproduce the font rasterization of the committed reference artwork.
 
 ## Pull requests
 
