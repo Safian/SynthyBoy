@@ -4,8 +4,6 @@
 
 [Manual chapter](../en/fx.md#the-16-effects) · [All screens](README.md) · [Function index](functions.md)
 
-No matching photo is currently available. Controls are listed from the effect editor layout. The shared FX rack and effect header controls are listed on the FX overview.
-
 ### Control 1
 
 **BANDS**. Chooses multiband, low band, high band or single-band processing.
@@ -52,8 +50,8 @@ No matching photo is currently available. Controls are listed from the effect ed
 
 ### Control 12
 
-**MIX**. Balances the original signal with the processed signal.
+**MIX**. [Description](fx-chorus.md#control-8)
 
 ### Control 13
 
-**LEVEL**. Sets the output gain of the effect.
+**LEVEL**. [Description](fx-chorus.md#control-12)

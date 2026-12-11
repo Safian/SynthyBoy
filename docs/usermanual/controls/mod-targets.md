@@ -12,7 +12,7 @@ The screenshot shows LFO 1 with no assigned targets. The controls for an assigne
 
 ### Control 1
 
-**Back**. Returns to the page that opened the target list. This control is not visible in the reference image.
+**Back**. Returns to the page that opened the target list. Outside reference photo.
 
 ### Control 2
 
@@ -20,16 +20,16 @@ The screenshot shows LFO 1 with no assigned targets. The controls for an assigne
 
 ### Control 3
 
-**Depth**. Sets how much this source moves the listed destination. This control is not visible in the reference image.
+**Depth**. Sets how much this source moves the listed destination. Outside reference photo.
 
 ### Control 4
 
-**Polarity**. Switches the selected route between unipolar and bipolar modulation. This control is not visible in the reference image.
+**Polarity**. Switches the selected route between unipolar and bipolar modulation. Outside reference photo.
 
 ### Control 5
 
-**On / Off**. Enables or bypasses this route. This control is not visible in the reference image.
+**On / Off**. Enables or bypasses this route. Outside reference photo.
 
 ### Control 6
 
-**Remove**. Removes the listed destination from this source. This control is not visible in the reference image.
+**Remove**. Removes the listed destination from this source. Outside reference photo.

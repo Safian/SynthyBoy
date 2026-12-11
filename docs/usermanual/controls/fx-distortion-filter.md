@@ -4,11 +4,11 @@
 
 [Manual chapter](../en/fx.md#the-16-effects) · [All screens](README.md) · [Function index](functions.md)
 
-No matching photo is currently available. Controls are listed from the effect editor layout. The shared FX rack and effect header controls are listed on the FX overview. These four controls appear when Filter order is Pre or Post. The other Distortion controls are listed on the photographed FX view.
+These four controls appear when Filter order is Pre or Post. The other Distortion controls are listed on the photographed FX view.
 
 ### Control 1
 
-**CUTOFF**. Sets the cutoff of the effect’s internal filter.
+**CUTOFF**. [Description](fx-chorus.md#control-10)
 
 ### Control 2
 

@@ -20,7 +20,7 @@ The four key and velocity dials on Wavetable Setup have their names above and th
 
 ### Control 3
 
-**Ratio Source**. Selects the pitch reference for Ratio mode. This control is not visible in the reference image.
+**Ratio Source**. Selects the pitch reference for Ratio mode. Outside reference photo.
 
 ### Control 4
 
@@ -28,7 +28,7 @@ The four key and velocity dials on Wavetable Setup have their names above and th
 
 ### Control 5
 
-**Fixed Pitch**. Sets the oscillator note when Track is off. This control is not visible in the reference image.
+**Fixed Pitch**. Sets the oscillator note when Track is off. Outside reference photo.
 
 ### Control 6
 
@@ -44,7 +44,7 @@ The four key and velocity dials on Wavetable Setup have their names above and th
 
 ### Control 9
 
-**Smooth**. Uses smooth interpolation across wavetable frames. This control is not visible in the reference image.
+**Smooth**. Uses smooth interpolation across wavetable frames. Outside reference photo.
 
 ### Control 10
 
@@ -72,7 +72,7 @@ The four key and velocity dials on Wavetable Setup have their names above and th
 
 ### Control 16
 
-**Root**. Sets the root of a preset scale for whole-note snapping. This control is not visible in the reference image.
+**Root**. Sets the root of a preset scale for whole-note snapping. Outside reference photo.
 
 ### Control 17
 
@@ -108,7 +108,7 @@ The four key and velocity dials on Wavetable Setup have their names above and th
 
 ### Control 25
 
-**Stack Repeat**. Sets how many times the selected interval pattern repeats. This control is not visible in the reference image.
+**Stack Repeat**. Sets how many times the selected interval pattern repeats. Outside reference photo.
 
 ### Control 26
 
@@ -116,7 +116,7 @@ The four key and velocity dials on Wavetable Setup have their names above and th
 
 ### Control 27
 
-**Shape**. Shapes the relative gain of the voices in the unison blend. This control is not visible in the reference image.
+**Shape**. Shapes the relative gain of the voices in the unison blend. Outside reference photo.
 
 ### Control 28
 
@@ -124,20 +124,20 @@ The four key and velocity dials on Wavetable Setup have their names above and th
 
 ### Control 29
 
-**Frame Spread**. Offsets the wavetable frame position across individual voices. This control is not visible in the reference image.
+**Frame Spread**. Offsets the wavetable frame position across individual voices. Outside reference photo.
 
 ### Control 30
 
-**Warp 1 Spread**. Varies the first warp amount between unison voices. This control is not visible in the reference image.
+**Warp 1 Spread**. Varies the first warp amount between unison voices. Outside reference photo.
 
 ### Control 31
 
-**Warp 2 Spread**. Varies the second warp amount between unison voices. This control is not visible in the reference image.
+**Warp 2 Spread**. Varies the second warp amount between unison voices. Outside reference photo.
 
 ### Control 32
 
-**Start**. Randomizes the playback start position of individual sample-based unison voices. This control is not visible in the reference image.
+**Start**. Randomizes the playback start position of individual sample-based unison voices. Outside reference photo.
 
 ### Control 33
 
-**Span**. Spreads playback start positions across the sample. This control is not visible in the reference image.
+**Span**. Spreads playback start positions across the sample. Outside reference photo.

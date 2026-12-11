@@ -4,83 +4,81 @@
 
 [Manual chapter](../en/oscillators.md#spec-spectral) · [All screens](README.md) · [Function index](functions.md)
 
-A numbered photograph of this source type is pending.
-
 ### Control 1
 
-**Power**. Turns this source on or off. Other controls dim while it is off.
+**Power**. [Description](osc-a.md#control-1)
 
 ### Control 2
 
-**Type and source**. Opens the shared oscillator picker. Choose a type and then its wavetable, sample, instrument or waveform.
+**Type and source**. [Description](osc-multi-root.md#control-2)
 
 ### Control 3
 
-**Setup**. Opens Setup for the selected oscillator. The available pitch, phase, zone, Transpose Snap and unison settings depend on its type.
+**Setup**. [Description](osc-a.md#control-3)
 
 ### Control 4
 
-**Route**. Chooses where the oscillator output goes, such as a filter, the effects path or Direct Out.
+**Route**. [Description](osc-a.md#control-4)
 
 ### Control 5
 
-**Level**. Shows the oscillator output level. Adjust it in the Mixer.
+**Level**. [Description](osc-a.md#control-5)
 
 ### Control 6
 
-**Pan**. Shows the oscillator stereo position. Adjust it in the Mixer.
+**Pan**. [Description](osc-a.md#control-6)
 
 ### Control 7
 
-**Track**. Lets the oscillator pitch follow played notes. When Track is off, the Fixed pitch option applies where supported.
+**Track**. [Description](osc-a.md#control-10)
 
 ### Control 8
 
-**Octave**. Transposes this oscillator by octaves.
+**Octave**. [Description](osc-a.md#control-11)
 
 ### Control 9
 
-**Semitone**. Sets the semitone part of the oscillator transposition.
+**Semitone**. [Description](osc-a.md#control-12)
 
 ### Control 10
 
-**Fine**. Adjusts oscillator tuning in cents.
+**Fine**. [Description](osc-a.md#control-13)
 
 ### Control 11
 
-**Coarse**. Sets coarse pitch. The oscillator Pitch mode determines how the value is interpreted.
+**Coarse**. [Description](osc-a.md#control-14)
 
 ### Control 12
 
-**Detune**. Sets how much the unison voices are detuned within the range set on the Unison section of Setup.
+**Detune**. [Description](osc-a.md#control-15)
 
 ### Control 13
 
-**Blend**. Sets the balance between the central and detuned unison voices.
+**Blend**. [Description](osc-a.md#control-16)
 
 ### Control 14
 
-**Voices**. Chooses the number of unison voices. The effective count can be capped by the device and quality tier.
+**Voices**. [Description](osc-a.md#control-17)
 
 ### Control 15
 
-**Phase**. Sets the oscillator starting phase for a new note.
+**Phase**. [Description](osc-a.md#control-18)
 
 ### Control 16
 
-**Warp 1 type**. Chooses the first warp algorithm. None bypasses this stage.
+**Warp 1 type**. [Description](osc-a.md#control-20)
 
 ### Control 17
 
-**Warp 1 amount**. Sets the base strength of the first warp. This control is dimmed when the algorithm is None.
+**Warp 1 amount**. [Description](osc-a.md#control-21)
 
 ### Control 18
 
-**Warp 2 type**. Chooses the second warp algorithm. None bypasses this stage.
+**Warp 2 type**. [Description](osc-a.md#control-22)
 
 ### Control 19
 
-**Warp 2 amount**. Sets the base strength of the second warp. This control is dimmed when the algorithm is None.
+**Warp 2 amount**. [Description](osc-a.md#control-23)
 
 ### Control 20
 

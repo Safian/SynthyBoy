@@ -12,7 +12,7 @@ Frame Remap is enabled and Curve 3 is selected. The rise and fall controls are v
 
 ### Control 1
 
-**Back**. Returns to the main oscillator page.
+**Back**. [Description](osc-setup.md#control-1)
 
 ### Control 2
 

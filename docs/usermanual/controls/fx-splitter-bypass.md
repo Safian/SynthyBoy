@@ -4,11 +4,9 @@
 
 [Manual chapter](../en/fx.md#the-16-effects) · [All screens](README.md) · [Function index](functions.md)
 
-No matching photo is currently available. Controls are listed from the effect editor layout. The shared FX rack and effect header controls are listed on the FX overview.
-
 ### Control 1
 
-**LOW BYPASS**. Bypasses processing in the low band rack.
+**LOW BYPASS**. [Description](fx-splitter-l-h.md#control-3)
 
 ### Control 2
 
@@ -16,4 +14,4 @@ No matching photo is currently available. Controls are listed from the effect ed
 
 ### Control 3
 
-**HIGH BYPASS**. Bypasses processing in the high band rack.
+**HIGH BYPASS**. [Description](fx-splitter-l-h.md#control-4)

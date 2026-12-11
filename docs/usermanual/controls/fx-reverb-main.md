@@ -4,8 +4,6 @@
 
 [Manual chapter](../en/fx.md#the-16-effects) · [All screens](README.md) · [Function index](functions.md)
 
-No matching photo is currently available. Controls are listed from the effect editor layout. The shared FX rack and effect header controls are listed on the FX overview.
-
 ### Control 1
 
 **ALGORITHM**. Chooses the reverb algorithm.
@@ -32,4 +30,4 @@ No matching photo is currently available. Controls are listed from the effect ed
 
 ### Control 7
 
-**MIX**. Balances the original signal with the processed signal.
+**MIX**. [Description](fx-chorus.md#control-8)

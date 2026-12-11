@@ -4,15 +4,13 @@
 
 [Manual chapter](../en/oscillators.md#spec-spectral) · [All screens](README.md) · [Function index](functions.md)
 
-Photo pending. Some controls are shown only when their mode is active.
-
 ### Control 1
 
-**Back**. Returns to the main oscillator page.
+**Back**. [Description](osc-setup.md#control-1)
 
 ### Control 2
 
-**Load Sample**. Opens the file browser when the oscillator has no sample loaded.
+**Load Sample**. [Description](osc-sample-region.md#control-2)
 
 ### Control 3
 
@@ -32,20 +30,20 @@ Photo pending. Some controls are shown only when their mode is active.
 
 ### Control 7
 
-**Type (Spectral Morph)**. Selects the transformation applied to the spectrum.
+**Type (Spectral Morph)**. [Description](osc-wave-map.md#control-6)
 
 ### Control 8
 
-**Amount (Spectral Morph)**. Adjusts how strongly the selected transformation changes the spectrum.
+**Amount (Spectral Morph)**. [Description](osc-wave-map.md#control-7)
 
 ### Control 9
 
-**Spread (Spectral Morph)**. Sets the spread parameter of the selected spectral transformation.
+**Spread (Spectral Morph)**. [Description](osc-wave-map.md#control-8)
 
 ### Control 10
 
-**Axis**. Selects the parameter assigned to the graph's vertical coordinate.
+**Axis**. [Description](osc-grain-engine.md#control-18)
 
 ### Control 11
 
-**Y**. Adjusts the vertical-axis value. It appears when an axis target is assigned.
+**Y**. [Description](osc-grain-engine.md#control-19)

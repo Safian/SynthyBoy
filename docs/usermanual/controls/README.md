@@ -2,7 +2,7 @@
 
 # Screen controls
 
-Match a number on a picture to the list under it. The numbers identify controls on that picture.
+Match a picture's numbers to its control list. Pages without a picture use the editor layout. FX subpages share the [rack and effect header controls](fx-rack.md).
 
 [Find a control by function](functions.md) · [User manual](../README.md)
 

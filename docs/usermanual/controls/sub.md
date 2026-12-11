@@ -12,7 +12,7 @@ This photograph shows Osc D set to the Sub type. Dimmed Wavetable-only fields ar
 
 ### Control 1
 
-**Power**. Turns this source on or off. Other controls dim while it is off.
+**Power**. [Description](osc-a.md#control-1)
 
 ### Control 2
 
@@ -20,27 +20,27 @@ This photograph shows Osc D set to the Sub type. Dimmed Wavetable-only fields ar
 
 ### Control 3
 
-**Setup**. Opens Setup for the selected oscillator. The available pitch, phase, zone, Transpose Snap and unison settings depend on its type.
+**Setup**. [Description](osc-a.md#control-3)
 
 ### Control 4
 
-**Route**. Chooses where the oscillator output goes, such as a filter, the effects path or Direct Out.
+**Route**. [Description](osc-a.md#control-4)
 
 ### Control 5
 
-**Level**. Shows the oscillator output level. Adjust it in the Mixer.
+**Level**. [Description](osc-a.md#control-5)
 
 ### Control 6
 
-**Pan**. Shows the oscillator stereo position. Adjust it in the Mixer.
+**Pan**. [Description](osc-a.md#control-6)
 
 ### Control 7
 
-**Octave**. Transposes this oscillator by octaves.
+**Octave**. [Description](osc-a.md#control-11)
 
 ### Control 8
 
-**Coarse**. Sets coarse pitch. The oscillator Pitch mode determines how the value is interpreted.
+**Coarse**. [Description](osc-a.md#control-14)
 
 ### Control 9
 
@@ -48,4 +48,4 @@ This photograph shows Osc D set to the Sub type. Dimmed Wavetable-only fields ar
 
 ### Control 10
 
-**Phase**. Sets the oscillator starting phase for a new note.
+**Phase**. [Description](osc-a.md#control-18)

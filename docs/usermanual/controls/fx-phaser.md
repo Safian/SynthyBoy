@@ -4,39 +4,37 @@
 
 [Manual chapter](../en/fx.md#the-16-effects) · [All screens](README.md) · [Function index](functions.md)
 
-No matching photo is currently available. Controls are listed from the effect editor layout. The shared FX rack and effect header controls are listed on the FX overview.
-
 ### Control 1
 
-**SYNC**. Chooses free timing or a beat division synchronized to the project tempo.
+**SYNC**. [Description](fx-chorus.md#control-2)
 
 ### Control 2
 
-**DIVISION**. Sets the beat division when tempo synchronization is active.
+**DIVISION**. [Description](fx-chorus.md#control-3)
 
 ### Control 3
 
-**RATE**. Sets the speed of the effect modulation.
+**RATE**. [Description](fx-chorus.md#control-4)
 
 ### Control 4
 
-**DEPTH**. Sets how far the effect modulation moves.
+**DEPTH**. [Description](fx-chorus.md#control-5)
 
 ### Control 5
 
-**CENTER**. Sets the center frequency of the sweep.
+**CENTER**. [Description](fx-flanger.md#control-5)
 
 ### Control 6
 
-**FEEDBACK**. Changes how much signal is fed back into the effect.
+**FEEDBACK**. [Description](fx-chorus.md#control-7)
 
 ### Control 7
 
-**MIX**. Balances the original signal with the processed signal.
+**MIX**. [Description](fx-chorus.md#control-8)
 
 ### Control 8
 
-**PHASE**. Sets the phase offset of the sweep modulation.
+**PHASE**. [Description](fx-flanger.md#control-8)
 
 ### Control 9
 
@@ -48,4 +46,4 @@ No matching photo is currently available. Controls are listed from the effect ed
 
 ### Control 11
 
-**LEVEL**. Sets the output gain of the effect.
+**LEVEL**. [Description](fx-chorus.md#control-12)

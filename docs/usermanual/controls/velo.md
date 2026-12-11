@@ -16,19 +16,19 @@ The screenshot shows the default curve with no targets assigned.
 
 ### Control 2
 
-**Undo**. Undoes the last curve edit.
+**Undo**. [Description](note.md#control-2)
 
 ### Control 3
 
-**Del Point**. Deletes the selected intermediate point.
+**Del Point**. [Description](note.md#control-3)
 
 ### Control 4
 
-**Curve graph**. Tap to add or select a point, drag to move it, and drag the segment to bend it.
+**Curve graph**. [Description](note.md#control-4)
 
 ### Control 5
 
-**Point**. Selects a point for numeric editing.
+**Point**. [Description](note.md#control-5)
 
 ### Control 6
 
@@ -36,28 +36,28 @@ The screenshot shows the default curve with no targets assigned.
 
 ### Control 7
 
-**Y**. Sets the modulation output at the selected point.
+**Y**. [Description](note.md#control-7)
 
 ### Control 8
 
-**Curve**. Bends the segment after the selected point.
+**Curve**. [Description](note.md#control-8)
 
 ### Control 9
 
-**Legato**. Applies the curve legato behavior.
+**Legato**. [Description](note.md#control-9)
 
 ### Control 10
 
-**Grid X**. Sets horizontal grid spacing.
+**Grid X**. [Description](note.md#control-10)
 
 ### Control 11
 
-**Grid Y**. Sets vertical grid spacing.
+**Grid Y**. [Description](note.md#control-11)
 
 ### Control 12
 
-**Snap**. Snaps curve editing to the grid.
+**Snap**. [Description](note.md#control-12)
 
 ### Control 13
 
-**Targets**. Opens the modulation destinations for this curve.
+**Targets**. [Description](note.md#control-13)

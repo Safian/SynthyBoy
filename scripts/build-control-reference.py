@@ -53,8 +53,6 @@ def read_data():
             raise ValueError(f"{key}: missing canonical photo {image!r}")
         if image:
             mentioned_images.add(image)
-        if not image and not screen.get("note"):
-            raise ValueError(f"{key}: explain the missing photo")
         if not screen["controls"]:
             raise ValueError(f"{key}: empty list")
         points = set()
@@ -136,9 +134,11 @@ def chapter_link(screen):
 def render(screens, catalog, function_names):
     files = {}
     occurrences = defaultdict(list)
+    definitions = {}
     overview = [
         GENERATED, "", "# Screen controls", "",
-        "Match a number on a picture to the list under it. The numbers identify controls on that picture.",
+        "Match a picture's numbers to its control list. Pages without a picture use the editor layout. "
+        "FX subpages share the [rack and effect header controls](fx-rack.md).",
         "", "[Find a control by function](functions.md) · [User manual](../README.md)", "",
         "| Screen | Picture |", "| --- | --- |",
     ]
@@ -155,9 +155,16 @@ def render(screens, catalog, function_names):
         if note := screen.get("note"):
             page.extend([note, ""])
         for number, (func, label, meaning, x, _) in enumerate(screen["controls"], 1):
-            visibility = " This control is not visible in the reference image." if image and x is None else ""
-            page.extend([f"### Control {number}", "", f"**{label}**. {meaning}{visibility}", ""])
-            occurrences[func].append(f"[{title} {number}]({key}.md#control-{number})")
+            definition = (func, label, meaning)
+            target = f"{key}.md#control-{number}"
+            description = meaning
+            if definition in definitions:
+                description = f"[Description]({definitions[definition]})"
+            else:
+                definitions[definition] = target
+            visibility = " Outside reference photo." if image and x is None else ""
+            page.extend([f"### Control {number}", "", f"**{label}**. {description}{visibility}", ""])
+            occurrences[func].append(f"[{title} {number}]({target})")
         overview.append(f"| [{title}]({key}.md) | {catalog[image] if image else 'Picture pending'} |")
         files[REFERENCE / f"{key}.md"] = markdown(page)
     overview.extend(["", "## Updating the reference", "",

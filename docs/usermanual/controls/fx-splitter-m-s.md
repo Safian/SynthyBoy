@@ -4,15 +4,13 @@
 
 [Manual chapter](../en/fx.md#the-16-effects) · [All screens](README.md) · [Function index](functions.md)
 
-No matching photo is currently available. Controls are listed from the effect editor layout. The shared FX rack and effect header controls are listed on the FX overview.
-
 ### Control 1
 
-**LEVEL**. Sets the output gain of the effect.
+**LEVEL**. [Description](fx-chorus.md#control-12)
 
 ### Control 2
 
-**MID BYPASS**. Bypasses processing in the mid band rack.
+**MID BYPASS**. [Description](fx-splitter-bypass.md#control-2)
 
 ### Control 3
 
