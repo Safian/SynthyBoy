@@ -262,6 +262,8 @@ private:
     }
     float modulatedSlow (int idx, float base, float delta) const noexcept;
     void clearMod() noexcept;
+    void planLfoSpan (const TickGlobals& g, int periodPos) noexcept;
+    void renderSpan (const MixOut& out, int n, int t0, int outOffset) noexcept;
     void setAmpRampEnd (float stageLength) noexcept;
     /** `advanceOnly`: the clock, the age and the display position of the LFO move as usual, the shape and the smoothing are not evaluated (the output is not made: lfoSkipped remembers it, and the
         next evaluation starts the smoothing at the value instead of at the stale state). */
@@ -278,7 +280,7 @@ private:
         int shape = 0, sync = 0, syncType = 0, division = 0, dir = 0;
         float rateKnob = 0.0f, keyTranspose = 0.0f, keyTune = 0.0f, rate = 0.0f;   // rate: vc.lfoFactor * lfoRateHz (...) for sync != 4
         float knob = 0.0f, delay = 0.0f, fade = 0.0f, stereo = 0.0f, swing = 0.0f, half = 0.0f;
-        float dt[2] = {}, coef[2] = {};   // the period of 1 and of 4 control periods (the decimated LFOs of tier low) and 1 - exp2 (-dt / half)
+        float dt = 0.0f, coef[2] = {};   // normal tick duration and smoothing coefficients for one or four ticks
         uint32_t epoch = 0, factorBits = 0, concertABits = 0;
         bool mono = false, host = false, smooth = false, ok = false;
     };
@@ -381,6 +383,7 @@ private:
     double envSetBpm[6] = {};
     float envSetFactor[6] = {};
     bool envSetOk[6] = {};
+    uint8_t spanStart = 0, spanEnd = kControlPeriod; // bounds of this voice update within the common period
     /** The group (kGroup...) of every parameter index (voice.cpp paramGroups ()), and the groups of the keys the matrix touched (bit = group). */
     const uint8_t* groupOf = nullptr;
     uint32_t touchedGroups() const noexcept;
@@ -389,6 +392,7 @@ private:
     float lfoOutR[10] = {};
     float srcR[kNumSourceIds] = {};
     SlotState slotState[kNumModSlots];
+    double syncedDelayTime = 0.0; // elapsed note time in the imported delay dial's 120 BPM coordinate
     float voiceAge = 0.0f;
     uint32_t tickCount = 0;   // control periods of this note so far (the phase of the decimation of unused LFOs)
     RandomLfo rlfo[4], rlfoR[4];

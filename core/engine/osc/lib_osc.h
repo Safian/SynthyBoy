@@ -168,7 +168,7 @@ public:
     void stopAll() noexcept;
 
     /** Renders samples t0 .. t0 + n - 1 of the period into L / R (overwritten). `cross` = the signals of the other two oscillators (may be null). */
-    void render (int t0, int n, float* L, float* R, const float* const* cross) noexcept;
+    void render (int t0, int n, float* L, float* R, const float* const* cross, float invP = 1.0f / kControlPeriod) noexcept;
     float pitchTap() const noexcept { return tapSemis; }
     /** The first zone and the key of the last note of the multisample type (-1 before one was played): the read-out of the display. */
     int lastZone() const noexcept { return lastZone_; }
@@ -212,7 +212,7 @@ private:
             if (extStale[e])
                 computeExternalSpectrum (e);
     }
-    void renderType (int type, int t0, int n, float* L, float* R, const float* const* cross) noexcept;
+    void renderType (int type, int t0, int n, float* L, float* R, const float* const* cross, float invP = 1.0f / kControlPeriod) noexcept;
     float modulator (int warpType, int slot, const float* const* cross, int k, float& m) const noexcept;
 
     double sr = 48000.0;

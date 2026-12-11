@@ -1178,9 +1178,8 @@ float LibOsc::modulator (int /*warpType*/, int slot, const float* const* cross, 
     return m;
 }
 
-void LibOsc::renderType (int type, int t0, int n, float* L, float* R, const float* const* cross) noexcept
+void LibOsc::renderType (int type, int t0, int n, float* L, float* R, const float* const* cross, float invP) noexcept
 {
-    const float invP = 1.0f / static_cast<float> (kControlPeriod);
     const bool pointwiseOnVoice = type == kOscTypeSample || type == kOscTypeMultisample;
     // frequency modulation of the read speed (sample and granular types) and the sample domain warps
     bool fm = false;
@@ -1482,7 +1481,7 @@ void LibOsc::renderType (int type, int t0, int n, float* L, float* R, const floa
     }
 }
 
-void LibOsc::render (int t0, int n, float* L, float* R, const float* const* cross) noexcept
+void LibOsc::render (int t0, int n, float* L, float* R, const float* const* cross, float invP) noexcept
 {
     if (cur == kOscTypeSpectral || from == kOscTypeSpectral)
     {
@@ -1539,7 +1538,7 @@ void LibOsc::render (int t0, int n, float* L, float* R, const float* const* cros
         return;
     if (from < 0)
     {
-        renderType (cur, t0, n, L, R, cross);
+        renderType (cur, t0, n, L, R, cross, invP);
         return;
     }
     const float r0 = clamp01 (static_cast<float> (fadePos) / static_cast<float> (fadeTotal));
@@ -1551,7 +1550,7 @@ void LibOsc::render (int t0, int n, float* L, float* R, const float* const* cros
             return;
         std::fill (ml, ml + n, 0.0f);
         std::fill (mr, mr + n, 0.0f);
-        renderType (type, t0, n, ml, mr, cross);
+        renderType (type, t0, n, ml, mr, cross, invP);
         for (int k = 0; k < n; ++k)
         {
             const float g = lerp (g0, g1, static_cast<float> (k + 1) / static_cast<float> (n));

@@ -131,8 +131,8 @@ inline float advanceLfoDelayClock (float& age, float delay, float scale, float d
     return active;
 }
 
-/** Modulation is applied at the start of the period. Hold point zero over a tick
-    whose synced delay expires part-way through it. */
+/** A synced gate reads the age at the first frame of the voice update. The
+    scheduler ends that update at the gate when it falls inside a control period. */
 inline float lfoGateAge (float& age, float delay, float scale, float dt) noexcept
 {
     const float start = age;

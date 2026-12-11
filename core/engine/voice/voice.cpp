@@ -450,6 +450,7 @@ void Voice::start (const NoteStart& n, float lastOutL, float lastOutR) noexcept
     for (auto& st : slotState)
         st = SlotState();
     voiceAge = 0.0f;
+    syncedDelayTime = 0.0;
     tickCount = 0;
     envCacheValid = false;
     vcCacheValid = false;
@@ -525,8 +526,8 @@ void Voice::legatoTo (const NoteStart& n) noexcept
 void Voice::setAmpRampEnd (float stageLength) noexcept
 {
     const double samplesLeft = std::max (0.0, stageLength - env[0].stageSeconds()) * gl->sampleRate;
-    ampRampEnd = kControlPeriod;
-    if (samplesLeft < kControlPeriod - ampRampStart)
+    ampRampEnd = spanEnd;
+    if (samplesLeft < spanEnd - ampRampStart)
         ampRampEnd = static_cast<uint8_t> (ampRampStart + static_cast<int> (std::lround (samplesLeft)));
 }
 
@@ -541,7 +542,7 @@ void Voice::release (float velocity) noexcept
     // timed imported note-off, release from the level actually reached at
     // this sample and replace only the unrendered part of the amplitude ramp.
     if (gl != nullptr && gl->base[pidx->classicMatrixTransfer] >= 0.5f && !killFading
-        && env[0].held() && nextControlSample < kControlPeriod)
+        && env[0].held() && nextControlSample < spanEnd)
     {
         if (nextControlSample >= ampRampEnd)
             ampPrev = ampCur;
@@ -553,7 +554,7 @@ void Voice::release (float velocity) noexcept
         ampRampStart = nextControlSample;
         env[0].noteOff (ampPrev);
         setAmpRampEnd (envCache[0].release);
-        ampCur = env[0].advance (envCache[0], (kControlPeriod - ampRampStart) / gl->sampleRate);
+        ampCur = env[0].advance (envCache[0], (spanEnd - ampRampStart) / gl->sampleRate);
     }
     else
         env[0].noteOff();
@@ -633,10 +634,11 @@ float Voice::lfoValue (int l, const TickGlobals& g, float& valueRight, int steps
         const float rawSmoothMs = P (li.smoothTime);
         const float effSmoothMs = (classic && rawSmoothMs > 800.0f) ? 800.0f * std::exp2 (3.20f * clamp01 ((rawSmoothMs - 800.0f) * 0.005f)) : rawSmoothMs;
         st.half = st.smooth ? 0.2f * effSmoothMs * 0.001f : 0.0f; // half life of the one pole
+        st.dt = static_cast<float> (kControlPeriod / g.sampleRate);
         for (int k = 0; k < 2; ++k)
         {
-            st.dt[k] = static_cast<float> ((k == 0 ? 1 : 4) * kControlPeriod / g.sampleRate);
-            st.coef[k] = st.smooth && st.half >= 0.0002f ? 1.0f - std::exp2 (-st.dt[k] / st.half) : 0.0f;
+            const float dt = (k == 0 ? 1 : 4) * st.dt;
+            st.coef[k] = st.smooth && st.half >= 0.0002f ? 1.0f - std::exp2 (-dt / st.half) : 0.0f;
         }
         st.ok = !g.referenceControl && (lastTouchedGroups & (1u << (kGroupLfo + l))) == 0;
         st.epoch = g.baseEpoch;
@@ -648,7 +650,9 @@ float Voice::lfoValue (int l, const TickGlobals& g, float& valueRight, int steps
         st.monoCore = g.monoCore;
     }
     const int ki = steps == 4 ? 1 : 0;
-    const float dt = steps == 1 || steps == 4 ? st.dt[ki] : static_cast<float> (steps * kControlPeriod / g.sampleRate);
+    const int frames = steps * (spanEnd - spanStart);
+    const bool cached = frames == steps * kControlPeriod;
+    const float dt = cached ? steps * st.dt : static_cast<float> (frames / g.sampleRate);
     const int shape = st.shape;
     const int sync = st.sync;
     const int syncType = st.syncType;
@@ -714,13 +718,10 @@ float Voice::lfoValue (int l, const TickGlobals& g, float& valueRight, int steps
     lfoSkipped = static_cast<uint16_t> (lfoSkipped & ~(1u << l));
     const bool smooth = st.smooth;
     float fadeAmount = 1.0f;
-    if (!smooth)
-    {
-        if (gateAge < delay)
-            fadeAmount = 0.0f;
-        else if (fade > 0.0f)
-            fadeAmount = clamp01 ((gateAge - delay) / fade);
-    }
+    if ((!smooth || delayScale > 0.0f) && gateAge < delay)
+        fadeAmount = 0.0f;
+    else if (!smooth && fade > 0.0f)
+        fadeAmount = clamp01 ((gateAge - delay) / fade);
     const float swing = st.swing;
     const int dir = st.dir;
     const CompiledShape* custom = st.custom;
@@ -735,7 +736,7 @@ float Voice::lfoValue (int l, const TickGlobals& g, float& valueRight, int steps
     const bool holdPoint0 = g.base[pidx->classicMatrixTransfer] >= 0.5f && custom != nullptr && dir == 0;
     const bool wrap = syncType <= 1;
     const bool smoothStep = smooth && st.half >= 0.0002f;
-    const float coef = steps == 1 || steps == 4 ? st.coef[ki] : (smoothStep ? 1.0f - std::exp2 (-dt / st.half) : 0.0f);
+    const float coef = cached ? st.coef[ki] : (smoothStep ? 1.0f - std::exp2 (-dt / st.half) : 0.0f);
     auto lane = [&] (float sign, float& smoothed) -> float
     {
         const float s = shapeAt (pos + sign * stereo, wrap);
@@ -771,7 +772,7 @@ float Voice::lfoValueReference (int l, const TickGlobals& g, float& valueRight, 
 {
     const LfoIdx& li = paramIndex().lfo[l];
     const bool classic = g.base[pidx->classicMatrixTransfer] >= 0.5f;
-    const float dt = static_cast<float> (steps * kControlPeriod / g.sampleRate);
+    const float dt = static_cast<float> (steps * (spanEnd - spanStart) / g.sampleRate);
     const int shape = static_cast<int> (P (li.shape) + 0.5f);
     const int sync = static_cast<int> (P (li.sync) + 0.5f);
     const int syncType = std::clamp (static_cast<int> (P (li.syncType) + 0.5f), 0, 5);
@@ -835,13 +836,10 @@ float Voice::lfoValueReference (int l, const TickGlobals& g, float& valueRight, 
     const bool seedSmooth = firstEval && classic;
     const bool smooth = P (li.smooth) >= 0.5f;
     float fadeAmount = 1.0f;
-    if (!smooth)
-    {
-        if (gateAge < delay)
-            fadeAmount = 0.0f;
-        else if (fade > 0.0f)
-            fadeAmount = clamp01 ((gateAge - delay) / fade);
-    }
+    if ((!smooth || delayScale > 0.0f) && gateAge < delay)
+        fadeAmount = 0.0f;
+    else if (!smooth && fade > 0.0f)
+        fadeAmount = clamp01 ((gateAge - delay) / fade);
     const float swing = li.swing >= 0 ? clamp01 (P (li.swing) * 0.01f) : 0.0f;
     const int dir = static_cast<int> (P (li.direction) + 0.5f);
     const CompiledShape* custom = (shape == 12 && g.lfoContent != nullptr && g.lfoContent->lfo[static_cast<size_t> (l)].present) ? &g.lfoContent->lfo[static_cast<size_t> (l)] : nullptr;
@@ -1011,6 +1009,52 @@ void Voice::evaluateVoiceControl (const TickGlobals& g) noexcept
     vc.lfoFactor = g.base[v.scaleLfoMode] >= 0.5f ? lf : 1.0f / std::max (lf, 0.01f);
 }
 
+// A routed BeatSync LFO can leave its initial hold between two matrix ticks.
+// Split only this voice, at the nearest audio frame. Track time from the actual
+// note-on, in musical units, so host block boundaries and tempo changes do not
+// move the deadline. Several gates in one period are visited in order.
+void Voice::planLfoSpan (const TickGlobals& g, int periodPos) noexcept
+{
+    spanStart = periodPos == spanEnd ? static_cast<uint8_t> (periodPos) : 0;
+    spanEnd = kControlPeriod;
+    if (g.base[pidx->classicMatrixTransfer] < 0.5f)
+        return;
+
+    const double scale = g.bpm / 120.0;
+    if (scale <= 0.0)
+        return;
+    unsigned lanes = static_cast<unsigned> ((g.usedSources >> kSrcLfo1) & 255)
+                   | (static_cast<unsigned> ((g.usedSources >> kSrcLfo9) & 3) << 8);
+    while (lanes != 0)
+    {
+        const int l = __builtin_ctz (lanes);
+        lanes &= lanes - 1;
+        const LfoIdx& li = pidx->lfo[l];
+        const float delayMs = P (li.delay);
+        const int sync = static_cast<int> (P (li.sync) + 0.5f);
+        if (delayMs <= 0.0f || sync < 1 || sync > 3)
+            continue;
+        spanStart = static_cast<uint8_t> (periodPos);
+        const float delay = delayMs * 0.001f;
+        const double left = (delayMs * 0.001 - syncedDelayTime) * g.sampleRate / scale;
+        if (left < 0.5)
+        {
+            // The chosen sample may round to just before the floating-point deadline.
+            lfoAge[l] = std::max (lfoAge[l], delay);
+            lfoCore[l].age = std::max (lfoCore[l].age, delay);
+        }
+        else
+        {
+            // Derive the waiting clock from the note, including a partial first
+            // tick. Repeated float additions can drift by a sample on long waits.
+            lfoCore[l].age = lfoAge[l] = static_cast<float> (syncedDelayTime);
+            if (left < spanEnd - periodPos)
+                spanEnd = static_cast<uint8_t> (periodPos + std::lround (left));
+        }
+    }
+    syncedDelayTime += (spanEnd - periodPos) * scale / g.sampleRate;
+}
+
 void Voice::tick (const TickGlobals& g, int voiceIndex, int periodPos) noexcept
 {
     SB_SECTION (sections::tickOther);
@@ -1018,9 +1062,10 @@ void Voice::tick (const TickGlobals& g, int voiceIndex, int periodPos) noexcept
     gl = &g;
     index = voiceIndex;
     const ParamIndex& pi = *pidx;
-    ampRampStart = fresh && g.base[pi.classicMatrixTransfer] >= 0.5f ? nextControlSample : 0;
-    ampRampEnd = kControlPeriod;
-    const double dt = kControlPeriod / g.sampleRate;
+    planLfoSpan (g, periodPos);
+    ampRampStart = fresh && g.base[pi.classicMatrixTransfer] >= 0.5f ? nextControlSample : spanStart;
+    ampRampEnd = spanEnd;
+    const double dt = (spanEnd - spanStart) / g.sampleRate;
     const float fdt = static_cast<float> (dt);
     // the parameter reads of this function with the snapshot and the delta arrays in locals: a call between two reads (modulatedSlow, an oscillator
     // update) no longer forces this->modP and gl->base to be loaded again. These hide the members P () and PR () inside tick (); the same values.
@@ -1219,11 +1264,12 @@ void Voice::tick (const TickGlobals& g, int voiceIndex, int periodPos) noexcept
     const uint32_t envTouched = lastTouchedGroups;
     uint32_t envFactorBits;
     std::memcpy (&envFactorBits, &vc.envFactor, 4);
+    const uint32_t envTick = periodPos != 0 && !fresh ? tickCount - 1 : tickCount;
     for (int e = 0; e < 6; ++e)
     {
         // tier low: an envelope (not the amplitude envelope) that no slot reads is advanced every fourth period (staggered) by four periods
         const bool decimated = (g.economy & kEconomyControl) != 0 && !fresh && e > 0 && ((g.usedSources >> srcEnv (e)) & 1u) == 0;
-        const bool skipped = decimated && ((tickCount + static_cast<uint32_t> (e)) & 3u) != 0u; // envOut keeps its last value
+        const bool skipped = decimated && ((envTick + static_cast<uint32_t> (e)) & 3u) != 0u; // envOut keeps its last value
         EnvSettings s;
         if (envFromCache)
         {
@@ -1263,7 +1309,7 @@ void Voice::tick (const TickGlobals& g, int voiceIndex, int periodPos) noexcept
             const float v0 = env[0].advance (s, 0.0); // the level at the note's first sample
             envStart = linearAmpEnv ? v0 : v0 * v0;
         }
-        const double stepDt = e == 0 && ampRampStart > 0 ? (kControlPeriod - ampRampStart) / g.sampleRate
+        const double stepDt = e == 0 && ampRampStart > 0 ? (spanEnd - ampRampStart) / g.sampleRate
             : (decimated ? 4.0 * dt : dt);
         if (e == 0 && linearAmpEnv && !killFading)
         {
@@ -1284,7 +1330,8 @@ void Voice::tick (const TickGlobals& g, int voiceIndex, int periodPos) noexcept
     // ---- LFOs
     // Economy group Control (tier low): an LFO that no slot reads only feeds the display, so it is evaluated every fourth period (staggered) over four periods' time
     // instead of every period: the phase and the fade keep their pace, the display gets a value 1.4 ms old at most.
-    ++tickCount;
+    if (periodPos == 0 || fresh)
+        ++tickCount;
     // An LFO no slot reads feeds only the display, which reads the newest voice: the other voices advance its clock and its age (the audio of an LFO that is used later starts from the
     // right phase) and skip the shape and the smoothing; the first evaluation after that starts the smoothing at the value. A voice that starts evaluates everything.
     const bool displayOnlyNewest = g.lfoDisplaySkip && !g.referenceControl && !fresh && noteSerial != g.newestSerial;
@@ -2351,12 +2398,33 @@ inline void firstAdd (float* d, const float* b, int n) noexcept
 
 void Voice::render (const MixOut& out, int n, int t0) noexcept
 {
+    if (t0 + n <= spanEnd)
+    {
+        renderSpan (out, n, t0, 0);
+        return;
+    }
+    int done = 0;
+    while (done < n && active)
+    {
+        const int pos = t0 + done;
+        if (pos == spanEnd)
+            tick (*gl, index, pos);
+        const int count = std::min (n - done, spanEnd - pos);
+        renderSpan (out, count, pos, done);
+        done += count;
+    }
+}
+
+void Voice::renderSpan (const MixOut& out, int n, int t0, int outOffset) noexcept
+{
+    const int rampPos = t0 - spanStart;
+    const int frames = spanEnd - spanStart;
     nextControlSample = static_cast<uint8_t> (t0 + n);
     const auto meterSource = [&] (int strip, const float* left, const float* right)
     {
         if (out.meterL == nullptr || out.meterR == nullptr) return;
-        simd::addTo (out.meterL[strip], left, n);
-        simd::addTo (out.meterR[strip], right, n);
+        simd::addTo (out.meterL[strip] + outOffset, left, n);
+        simd::addTo (out.meterR[strip] + outOffset, right, n);
     };
 
     if (!active)
@@ -2367,7 +2435,7 @@ void Voice::render (const MixOut& out, int n, int t0) noexcept
         for (int o = 0; o < 4; ++o)
         {
             if (oscOn[o])
-                osc[o].advanceSilentPhases (t0, n);
+                osc[o].advanceSilentPhases (rampPos, n, frames);
             if (!ref)
                 std::fill (oscMono[o] + t0, oscMono[o] + t0 + n, 0.0f);
             srcLevel[o] = 0.0f;
@@ -2383,7 +2451,7 @@ void Voice::render (const MixOut& out, int n, int t0) noexcept
         return;
     }
     SB_SECTION (sections::renderOther);
-    const float invP = 1.0f / static_cast<float> (kControlPeriod);
+    const float invP = frames == kControlPeriod ? 1.0f / kControlPeriod : 1.0f / static_cast<float> (frames);
     // A single wavetable with both voice filters bypassed has a common
     // amplitude gate for all its outputs. Its measured output filter follows ENV1.
     const bool plainAmpRoute = gl->base[pidx->classicMatrixTransfer] >= 0.5f
@@ -2711,8 +2779,8 @@ void Voice::render (const MixOut& out, int n, int t0) noexcept
         {
             const bool gate = plainAmpRoute && oscEnv1[o] && w0 == 1.0f && w1 == 1.0f
                 && (!lib[o] || !lib[o]->libraryRunning());
-            filtered = osc[o].render (t0, n, oscL[o], oscR[o], cross, gl->sampleRate, gate ? ampK : nullptr,
-                                      gate && meterRaw ? rawL : nullptr, gate && meterRaw ? rawR : nullptr);
+            filtered = osc[o].render (rampPos, n, oscL[o], oscR[o], cross, gl->sampleRate, gate ? ampK : nullptr,
+                                      gate && meterRaw ? rawL : nullptr, gate && meterRaw ? rawR : nullptr, frames);
             classicAmpFiltered |= filtered;
             if (w0 != 1.0f || w1 != 1.0f)
             {
@@ -2735,7 +2803,7 @@ void Voice::render (const MixOut& out, int n, int t0) noexcept
         if (lib[o] && lib[o]->libraryRunning())
         {
             float tl[kControlPeriod], tr[kControlPeriod];
-            { SB_SECTION (sections::oscLib); lib[o]->render (t0, n, tl, tr, cross); }
+            { SB_SECTION (sections::oscLib); lib[o]->render (rampPos, n, tl, tr, cross, invP); }
             simd::addTo (oscL[o], tl, n);
             simd::addTo (oscR[o], tr, n);
         }
@@ -2819,7 +2887,7 @@ void Voice::render (const MixOut& out, int n, int t0) noexcept
             }
             for (int k = 0; k < n; ++k)
             {
-                const float t = static_cast<float> (t0 + k + 1) * invP;
+                const float t = static_cast<float> (rampPos + k + 1) * invP;
                 const float g = lerp (noiseGainPrev, noiseGain, t);
                 nl[k] *= g * 2.0f * gl2; // the sample voice's own centre pan law (-3 dB) is undone
                 nr[k] *= g * 2.0f * gr2;
@@ -2833,7 +2901,7 @@ void Voice::render (const MixOut& out, int n, int t0) noexcept
             const float rScale = 1.41421356f * gr2 * genTrim;
             for (int k = 0; k < n; ++k)
             {
-                const float t = static_cast<float> (t0 + k + 1) * invP;
+                const float t = static_cast<float> (rampPos + k + 1) * invP;
                 const float g = lerp (noiseGainPrev, noiseGain, t);
                 float a = noiseSample (noiseColour, noiseState[0], noiseRng, noiseColourK, fastNoise);
                 float b = noiseStereo > 0.0f ? lerp (a, noiseSample (noiseColour, noiseState[1], noiseRng, noiseColourK, fastNoise), noiseStereo) : a;
@@ -2903,10 +2971,10 @@ void Voice::render (const MixOut& out, int n, int t0) noexcept
                     cutL[k] = std::clamp (baseL * std::exp2 (dL * (1.0f / 12.0f)), 4.0f, 20000.0f);
                     cutR[k] = std::clamp (baseR * std::exp2 (dR * (1.0f / 12.0f)), 4.0f, 20000.0f);
                 }
-                filt[f].processWithCutoffs (fin_L[f], fin_R[f], fout_L[f], fout_R[f], cutL, cutR, n, t0);
+                filt[f].processWithCutoffs (fin_L[f], fin_R[f], fout_L[f], fout_R[f], cutL, cutR, n, rampPos);
             }
             else
-                filt[f].process (fin_L[f], fin_R[f], fout_L[f], fout_R[f], n, t0);
+                filt[f].process (fin_L[f], fin_R[f], fout_L[f], fout_R[f], n, rampPos);
         }
         else
         {
@@ -2929,7 +2997,7 @@ void Voice::render (const MixOut& out, int n, int t0) noexcept
             }
             for (int k = 0; k < n; ++k)
             {
-                const float t = static_cast<float> (t0 + k + 1) * invP;
+                const float t = static_cast<float> (rampPos + k + 1) * invP;
                 const float mix = lerp (filtDryPrev[f].amount, filtDry[f].amount, t);
                 const float wet = (1.0f - mix) * lerp (filtLevelPrev[f], filtLevel[f], t);
                 const float dry = mix * lerp (previous.scale, next.scale, t);
@@ -2951,7 +3019,7 @@ void Voice::render (const MixOut& out, int n, int t0) noexcept
         else if (ref || filtLevelPrev[f] != 1.0f || filtLevel[f] != 1.0f)
         {
             float gk[kControlPeriod];
-            simd::rampLerp (gk, filtLevelPrev[f], filtLevel[f], t0, n, invP);
+            simd::rampLerp (gk, filtLevelPrev[f], filtLevel[f], rampPos, n, invP);
             simd::mulBy (fout_L[f], gk, n);
             simd::mulBy (fout_R[f], gk, n);
         }
@@ -3052,7 +3120,7 @@ void Voice::render (const MixOut& out, int n, int t0) noexcept
     float vgK[kControlPeriod];
     if (classicAmpFiltered)
         std::fill_n (ampK, n, 1.0f);
-    simd::rampLerp (vgK, velGainPrev, velGain, t0, n, invP);
+    simd::rampLerp (vgK, velGainPrev, velGain, rampPos, n, invP);
     for (int tg = 0; tg < 4; ++tg)
     {
         const bool ue = usedT[1][tg], un = usedT[0][tg];
@@ -3100,13 +3168,13 @@ void Voice::render (const MixOut& out, int n, int t0) noexcept
         }
         if (ref)
         {
-            simd::addScaled (out.l[tg], ml, 1.0f, n);
-            simd::addScaled (out.r[tg], mr, 1.0f, n);
+            simd::addScaled (out.l[tg] + outOffset, ml, 1.0f, n);
+            simd::addScaled (out.r[tg] + outOffset, mr, 1.0f, n);
         }
         else
         {
-            simd::addTo (out.l[tg], ml, n); // d += m * 1.0f is d += m exactly
-            simd::addTo (out.r[tg], mr, n);
+            simd::addTo (out.l[tg] + outOffset, ml, n); // d += m * 1.0f is d += m exactly
+            simd::addTo (out.r[tg] + outOffset, mr, n);
         }
     }
     declickPos = static_cast<int16_t> (std::max (0, static_cast<int> (declickPos) - n));

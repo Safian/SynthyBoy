@@ -2523,6 +2523,51 @@ TEST (voice_classic_env1_lfo_delay_hold_and_prefader_crossmod)
         CHECK (rmsWindow (second.left, 6600, 7000) > 0.1);
     }
 
+    // Two one-sample-separated deadlines fall in the same control tick. Read
+    // each LFO on its own oscillator, hard-panned to a separate output.
+    for (const int block : { 17, 256 })
+    {
+        auto e = setup (true);
+        StateContent content;
+        for (int l = 1; l <= 2; ++l)
+        {
+            const std::string osc = "osc" + std::to_string (l);
+            const std::string lfo = "lfo" + std::to_string (l);
+            const std::string slot = "mod0" + std::to_string (l);
+            set (*e, (osc + ".on").c_str(), 1);
+            set (*e, (osc + ".level").c_str(), 0);
+            set (*e, (osc + ".pan").c_str(), l == 1 ? -100 : 100);
+            set (*e, (osc + ".destination").c_str(), 4);
+            set (*e, (lfo + ".shape").c_str(), kLfoShapeCustom);
+            set (*e, (lfo + ".sync").c_str(), 1);
+            set (*e, (lfo + ".sync_type").c_str(), 0);
+            set (*e, (lfo + ".delay").c_str(), (3000 + l - 1) / 48.0f);
+            set (*e, (lfo + ".smooth").c_str(), 0);
+            set (*e, (slot + ".source").c_str(), srcChoice (lfo.c_str()));
+            set (*e, (slot + ".destination").c_str(), dstChoice ((osc + ".level").c_str()));
+            set (*e, (slot + ".amount").c_str(), 100);
+            ContentLfoShape sh;
+            sh.lfo = l;
+            sh.points = { { 0, 0, 0 }, { 0, 1, 0 }, { 1, 1, 0 } };
+            content.lfoShapes.push_back (sh);
+        }
+        e->setContent (content);
+        const int start = 13;
+        (void) sbtest::render (*e, { sbtest::noteOn (start, 60) }, start + 3000, block);
+        const auto checkSources = [&] (float left, float right)
+        {
+            LiveValues live;
+            CHECK (e->copyReadout (live));
+            CHECK_NEAR (live.source[synth::srcLfo (0) - 1], left, 1e-4);
+            CHECK_NEAR (live.source[synth::srcLfo (1) - 1], right, 1e-4);
+        };
+        checkSources (-1, -1);
+        (void) sbtest::render (*e, {}, 1, block);
+        checkSources (1, -1);
+        (void) sbtest::render (*e, {}, 1, block);
+        checkSources (1, 1);
+    }
+
     // 3. Classic pre-fader cross-modulation feeds muted enabled Osc1/Sub into Osc2 warp while silent at mixer.
     {
         auto renderPd = [&] (bool classic, bool osc1On, bool muteSub, bool enableWarp)

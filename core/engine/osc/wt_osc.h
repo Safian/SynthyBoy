@@ -960,17 +960,17 @@ public:
     }
 
     /** Advances oscillator phases across `[t0, t0 + n)` when the voice output is muted without computing waveshapes/morph/filters. */
-    void advanceSilentPhases (int t0, int n) noexcept
+    void advanceSilentPhases (int t0, int n, int framesInTick = kControlPeriod) noexcept
     {
         if (n <= 0)
             return;
         const OscTick& eff = pending ? pendingTick : tick;
         if (!eff.active || eff.wt == nullptr || (eff.level <= 0.0f && eff.law != 1))
             return;
-        if (morphActive && t0 + n >= kControlPeriod)
-            morphAge += kControlPeriod;
+        if (morphActive && t0 + n >= framesInTick)
+            morphAge += framesInTick;
         const int count = std::max (curCount, prevCount);
-        const float invP = 1.0f / static_cast<float> (kControlPeriod);
+        const float invP = framesInTick == kControlPeriod ? 1.0f / kControlPeriod : 1.0f / static_cast<float> (framesInTick);
         for (int v = 0; v < count; ++v)
         {
             if (prevInc[v] == curInc[v])
@@ -1257,7 +1257,7 @@ public:
     /** Returns true when the supplied amplitude was applied inside the two-phase output stage.
         In that case optional rawL/rawR carry the ungated host-frame carrier for source meters. */
     bool render (int t0, int n, float* L, float* R, const float* const* cross, double sampleRate,
-                 const float* classicAmp = nullptr, float* rawL = nullptr, float* rawR = nullptr) noexcept
+                 const float* classicAmp = nullptr, float* rawL = nullptr, float* rawR = nullptr, int framesInTick = kControlPeriod) noexcept
     {
         const bool classic = !pending && tick.law == 1 && tick.wt != nullptr && tick.level > 0.0f;
         const uint8_t classicRate = classic && usesWarpDecimator() ? (tick.lowWarp ? kOversampleLow : kOversample) : 0;
@@ -1275,7 +1275,7 @@ public:
         if (halfband)
         {
             float midL[kControlPeriod] = {}, midR[kControlPeriod] = {};
-            renderSignal (t0, n, L, R, cross, sampleRate, midL, midR);
+            renderSignal (t0, n, L, R, cross, sampleRate, midL, midR, framesInTick);
             if (rawL != nullptr && rawR != nullptr)
             {
                 std::copy_n (L, n, rawL);
@@ -1291,7 +1291,7 @@ public:
             classicPlainDirty = true;
             return classicAmp != nullptr;
         }
-        renderSignal (t0, n, L, R, cross, sampleRate);
+        renderSignal (t0, n, L, R, cross, sampleRate, nullptr, nullptr, framesInTick);
         if (plainClassic)
         {
             // The unwarped oscillator uses the first lane's idle warp history.
@@ -1344,13 +1344,13 @@ private:
         }
     }
 
-    void renderSignal (int t0, int n, float* L, float* R, const float* const* cross, double sampleRate, float* midL = nullptr, float* midR = nullptr) noexcept
+    void renderSignal (int t0, int n, float* L, float* R, const float* const* cross, double sampleRate, float* midL, float* midR, int framesInTick) noexcept
     {
         if (pending || tick.wt == nullptr || tick.level <= 0.0f) // pending: the last tick (not yet applied) is silent
         {
             const OscTick& eff = pending ? pendingTick : tick;
             if (eff.law == 1 && eff.level <= 0.0f)
-                advanceSilentPhases (t0, n);
+                advanceSilentPhases (t0, n, framesInTick);
             std::fill (L, L + n, 0.0f);
             std::fill (R, R + n, 0.0f);
             return;
@@ -1367,7 +1367,7 @@ private:
         // A table-switch crossfade uses a common mip for both tables.
         const bool plainTable = !tick.oversample && tick.warp[0] == 0 && tick.warp[1] == 0 && !morphing && wtFadeOld == nullptr;
         const bool classicPlain = tick.law == 1 && plainTable;
-        const float invP = 1.0f / static_cast<float> (kControlPeriod);
+        const float invP = framesInTick == kControlPeriod ? 1.0f / kControlPeriod : 1.0f / static_cast<float> (framesInTick);
         if (!reference_ && simpleFast_ && curCount == 1 && prevCount == 1 && plainTable)
         {
             if (curGainL[0] == 0.0f && curGainR[0] == 0.0f && prevGainL[0] == 0.0f && prevGainR[0] == 0.0f)
@@ -1402,7 +1402,7 @@ private:
                 if (plan.numReads == 1)
                 {
                     simpleCycle = wt.cycle (plan.key[0], level);
-                    if (t0 + n >= kControlPeriod)
+                    if (t0 + n >= framesInTick)
                         frameIdx[0] = fnew;
                 }
             }
@@ -1422,7 +1422,7 @@ private:
             {
                 SB_SECTION (sections::oscTable);
                 float mw0 = 1.0f, mw1 = 1.0f;
-                if (tick.blendLevels && mipBlend (0, level, ratio, classicPlain, t0 + n >= kControlPeriod, mw0, mw1))
+                if (tick.blendLevels && mipBlend (0, level, ratio, classicPlain, t0 + n >= framesInTick, mw0, mw1))
                 {
                     // the two levels of the blend: this one written, the coarser one added (the sums of the general path: 0 + fine + coarse)
                     const int Nc = Wavetable::size (level + 1);
@@ -1727,7 +1727,7 @@ private:
                     }
                     wB0 = fadeW0;   // every form above: the weight of the new table over this chunk
                     wB1 = fadeW1;
-                    if (!tick.smooth && frames >= 2 && t0 + n >= kControlPeriod)
+                    if (!tick.smooth && frames >= 2 && t0 + n >= framesInTick)
                         frameIdx[v] = fnewStep;
                 }
                 else if (frames < 2)
@@ -1764,7 +1764,7 @@ private:
                     const int fnew = steppedFrame (curFrameOf[v], frames, tick.law);
                     const int fold = std::clamp (frameIdx[v] < 0 ? fnew : frameIdx[v], 0, frames - 1);
                     applyStepPlan (fold, fnew);
-                    if (t0 + n >= kControlPeriod)
+                    if (t0 + n >= framesInTick)
                         frameIdx[v] = fnew;
                 }
             }
@@ -1774,7 +1774,7 @@ private:
             // same keys one level on (Wavetable::levelStep), read at their own size. The oversampled path needs none of it: its level changes happen above the output band
             // (band limit 3.2, 2.0 or 1.0 times the host rate, warpBandLimitFactor ()) and the decimator removes them; a morph cycle is built to the harmonic count of the pitch, not from the levels.
             float mw0 = 1.0f, mw1 = 1.0f;
-            const bool mip = tick.blendLevels && !warped && !morphing && mipBlend (v, level, ratio, classicPlain, t0 + n >= kControlPeriod, mw0, mw1);
+            const bool mip = tick.blendLevels && !warped && !morphing && mipBlend (v, level, ratio, classicPlain, t0 + n >= framesInTick, mw0, mw1);
             const int Nc = mip ? Wavetable::size (level + 1) : N;
             const float fscaleC = static_cast<float> (Nc);
             const int16_t* cA16c = nullptr;
@@ -2472,8 +2472,8 @@ private:
         }
         saveLastCross (cross, n);
         // the morph age advances at the end of the period
-        if (morphActive && t0 + n >= kControlPeriod)
-            morphAge += kControlPeriod;
+        if (morphActive && t0 + n >= framesInTick)
+            morphAge += framesInTick;
     }
 
 public:
