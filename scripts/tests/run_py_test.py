@@ -33,7 +33,7 @@ def main(argv):
         return 0
     if problems and all(re.search(r"ModuleNotFoundError: No module named '(%s)(\.|')" % "|".join(OPTIONAL_MODULES), p) for p in problems):
         missing = sorted({m.group(1) for p in problems for m in re.finditer(r"No module named '(\w+)", p)})
-        print("SKIPPED: this Python lacks the module(s) %s (pip install pillow numpy pypdf)" % ", ".join(missing))
+        print("SKIPPED: this Python lacks the module(s) %s (python3 -m pip install -r scripts/tests/requirements.txt)" % ", ".join(missing))
         return SKIP
     return 1
 

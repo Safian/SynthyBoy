@@ -34,10 +34,35 @@ jobs:
       - name: Run C++ tests
         run: ctest --test-dir build -LE slow -E "^synthyboy_py_" --parallel 4 --output-on-failure
 
-      # every scripts/tests file (one ctest entry each, synthyboy_py_*) that needs no device and no absent tool
-      # the slow ones run here too: the label only keeps them out of the quick developer set
+  python-tests:
+    runs-on: ubuntu-latest
+    # The reference artwork uses the Pillow wheel's FreeType rasterizer without system RAQM.
+    container: python:3.13-slim-bookworm@sha256:f0fa218d5b06f9b9235024fa061cde2cb141f726de52134471053d2d9b5324a3
+
+    steps:
+      - name: Install host tools
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends build-essential ca-certificates cmake git perl ripgrep rsync
+
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
       - name: Install Python test dependencies
-        run: python3 -m pip install --break-system-packages pillow numpy pypdf
+        run: |
+          python3 -m pip install --only-binary=:all: -r scripts/tests/requirements.txt
+          python3 - <<'PYTHON'
+          from PIL import features
+
+          freetype = features.version("freetype2")
+          raqm = features.check("raqm")
+          if freetype != "2.13.3" or raqm:
+              raise SystemExit(f"Reference artwork needs FreeType 2.13.3 with RAQM disabled (found {freetype}, RAQM={raqm})")
+          PYTHON
+
+      - name: Configure script tests
+        run: cmake -B build -S . -DSYNTHYBOY_BUILD_TESTS=ON -DPython3_EXECUTABLE="$(command -v python3)"
 
       - name: Run Python script tests
         run: ctest --test-dir build -R "^synthyboy_py_" --parallel 4 --output-on-failure
