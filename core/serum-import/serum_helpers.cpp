@@ -1,4 +1,4 @@
-// SynthyBoy - Narrow helper utilities for the Serum 2 preset importer (JSON header parser, text sanitisation, WAV16 writer, built-in table matching).
+// SynthyBoy - Narrow helper utilities for the Serum 2 preset importer (JSON header parser, text sanitisation, built-in table matching).
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
@@ -81,61 +81,6 @@ std::string cleanText (const std::string& in, size_t maxBytes, bool newlineToSpa
     }
     if (cut != nullptr)
         *cut = shortened;
-    return out;
-}
-
-std::vector<uint8_t> createWav16 (const int16_t* left, const int16_t* right, size_t frames, uint32_t sampleRate, uint16_t channels)
-{
-    if (channels == 0) channels = 1;
-    if (channels > 2) channels = 2;
-    const uint32_t dataBytes = static_cast<uint32_t> (frames * channels * sizeof (int16_t));
-    const uint32_t riffSize = 36u + dataBytes;
-    const uint32_t byteRate = sampleRate * channels * 2u;
-    const uint16_t blockAlign = static_cast<uint16_t> (channels * 2u);
-
-    std::vector<uint8_t> out (44u + dataBytes);
-    auto u16 = [&] (size_t off, uint16_t v)
-    {
-        out[off + 0] = static_cast<uint8_t> (v & 0xffu);
-        out[off + 1] = static_cast<uint8_t> ((v >> 8) & 0xffu);
-    };
-    auto u32 = [&] (size_t off, uint32_t v)
-    {
-        out[off + 0] = static_cast<uint8_t> (v & 0xffu);
-        out[off + 1] = static_cast<uint8_t> ((v >> 8) & 0xffu);
-        out[off + 2] = static_cast<uint8_t> ((v >> 16) & 0xffu);
-        out[off + 3] = static_cast<uint8_t> ((v >> 24) & 0xffu);
-    };
-
-    std::memcpy (out.data() + 0, "RIFF", 4);
-    u32 (4, riffSize);
-    std::memcpy (out.data() + 8, "WAVE", 4);
-    std::memcpy (out.data() + 12, "fmt ", 4);
-    u32 (16, 16u);
-    u16 (20, 1u);
-    u16 (22, channels);
-    u32 (24, sampleRate);
-    u32 (28, byteRate);
-    u16 (32, blockAlign);
-    u16 (34, 16u);
-    std::memcpy (out.data() + 36, "data", 4);
-    u32 (40, dataBytes);
-
-    uint8_t* dst = out.data() + 44;
-    for (size_t i = 0; i < frames; ++i)
-    {
-        const int16_t l = left ? left[i] : 0;
-        dst[0] = static_cast<uint8_t> (l & 0xff);
-        dst[1] = static_cast<uint8_t> ((l >> 8) & 0xff);
-        dst += 2;
-        if (channels == 2)
-        {
-            const int16_t r = right ? right[i] : l;
-            dst[0] = static_cast<uint8_t> (r & 0xff);
-            dst[1] = static_cast<uint8_t> ((r >> 8) & 0xff);
-            dst += 2;
-        }
-    }
     return out;
 }
 

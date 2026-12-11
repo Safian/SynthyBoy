@@ -1,4 +1,4 @@
-// SynthyBoy - Narrow helper utilities for the Serum 2 preset importer (JSON header parser, text sanitisation, WAV16 writer, built-in table matching).
+// SynthyBoy - Narrow helper utilities for the Serum 2 preset importer (JSON header parser, text sanitisation, built-in table matching).
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
@@ -13,8 +13,6 @@ namespace serumhelpers
 {
 
 std::string cleanText (const std::string& s, size_t maxLen, bool singleLine, bool* cut = nullptr);
-
-std::vector<uint8_t> createWav16 (const int16_t* left, const int16_t* right, size_t frames, uint32_t sampleRate, uint16_t channels);
 
 int matchBuiltinSingleCycle (const float* frames, int numFrames);
 

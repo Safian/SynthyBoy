@@ -572,7 +572,7 @@ void buildMorphCycle (const Wavetable& wt, float framePos, bool interpolate, int
     dst[kN + 2] = dst[2];
 }
 
-void buildBandCycle (const Wavetable& wt, float framePos, int maxHarmonic, float* out, MorphScratch& sc) noexcept
+void buildBandCycle (const Wavetable& wt, float framePos, int maxHarmonic, float* out, MorphScratch& sc, bool classicOctave) noexcept
 {
     if (wt.numKeys() <= 0)
     {
@@ -581,29 +581,57 @@ void buildBandCycle (const Wavetable& wt, float framePos, int maxHarmonic, float
     }
     const Wavetable::KeyPair kp = wt.locate (framePos);
     const float u = wt.numKeys() > 1 ? kp.w : 0.0f;
-    const int16_t* a = wt.cycle (kp.a, 0);
-    const int16_t* b = u > 0.0f ? wt.cycle (kp.a + 1, 0) : nullptr;
-    const float s = wt.scale();
-    for (int i = 0; i < kN; ++i)
-    {
-        sc.re[i] = s * (b != nullptr ? lerp (static_cast<float> (a[i]), static_cast<float> (b[i]), u) : static_cast<float> (a[i]));
-        sc.im[i] = 0.0f;
-    }
-    // the unscaled inverse transform of a real signal is N times the conjugate of its spectrum: keep the bins 0 .. K and N - K .. N - 1, conjugate, scale, transform back
-    inverseFft (sc.re, sc.im, kN);
     const int K = std::clamp (maxHarmonic, 0, kH - 1);
-    const float inv = 1.0f / static_cast<float> (kN);
-    std::fill (sc.re + K + 1, sc.re + (kN - K), 0.0f);
-    std::fill (sc.im + K + 1, sc.im + (kN - K), 0.0f);
-    for (int k = 0; k <= K; ++k)
+    if (wt.hasSourceSpectrum())
     {
-        sc.re[k] *= inv;
-        sc.im[k] *= -inv;
+        const float* a = wt.spectrum (kp.a);
+        const float* b = u > 0.0f ? wt.spectrum (kp.a + 1) : nullptr;
+        const auto coefficient = [=] (int i) { return b != nullptr ? lerp (a[i], b[i], u) : a[i]; };
+        std::fill_n (sc.re, kN, 0.0f);
+        std::fill_n (sc.im, kN, 0.0f);
+        sc.re[0] = coefficient (0);
+        if (classicOctave && maxHarmonic == kH)
+            sc.re[kH] = coefficient (kH); // retained real Nyquist coefficient, in the otherwise unused sine-DC slot
+        for (int h = 1; h <= K; ++h)
+        {
+            const float c = 0.5f * coefficient (h), s = 0.5f * coefficient (kH + h);
+            sc.re[h] = sc.re[kN - h] = c;
+            sc.im[h] = -s;
+            sc.im[kN - h] = s;
+        }
     }
-    for (int k = kN - K; k < kN; ++k)
+    else
     {
-        sc.re[k] *= inv;
-        sc.im[k] *= -inv;
+        const int16_t* a = wt.cycle (kp.a, 0);
+        const int16_t* b = u > 0.0f ? wt.cycle (kp.a + 1, 0) : nullptr;
+        const float s = wt.scale();
+        for (int i = 0; i < kN; ++i)
+        {
+            sc.re[i] = s * (b != nullptr ? lerp (static_cast<float> (a[i]), static_cast<float> (b[i]), u) : static_cast<float> (a[i]));
+            sc.im[i] = 0.0f;
+        }
+        // the unscaled inverse transform of a real signal is N times the conjugate of its spectrum: keep the bins 0 .. K and N - K .. N - 1, conjugate, scale, transform back
+        inverseFft (sc.re, sc.im, kN);
+        const float inv = 1.0f / static_cast<float> (kN);
+        const float nyquist = classicOctave && maxHarmonic == kH ? sc.re[kH] * inv : 0.0f;
+        std::fill (sc.re + K + 1, sc.re + (kN - K), 0.0f);
+        std::fill (sc.im + K + 1, sc.im + (kN - K), 0.0f);
+        sc.re[kH] = nyquist;
+        for (int k = 0; k <= K; ++k)
+        {
+            sc.re[k] *= inv;
+            sc.im[k] *= -inv;
+        }
+        for (int k = kN - K; k < kN; ++k)
+        {
+            sc.re[k] *= inv;
+            sc.im[k] *= -inv;
+        }
+    }
+    if (classicOctave && K > 0 && maxHarmonic < kH)
+    {
+        // The real Nyquist bin of the virtual octave table stores the cosine only.
+        sc.im[K] = sc.im[kN - K] = 0.0f;
     }
     inverseFft (sc.re, sc.im, kN);
     for (int i = 0; i < kN; ++i)

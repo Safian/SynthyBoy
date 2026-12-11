@@ -303,13 +303,55 @@ TEST (imported_unison_phase_uses_the_measured_rank_and_squared_random_range)
     CHECK (full[lowestLane] != other[lowestLane]);
 }
 
+TEST (imported_single_carrier_preserves_fractional_phase_across_split_blocks)
+{
+    WtOsc osc;
+    osc.prepareMorph();
+    std::vector<std::vector<float>> cosine (1, std::vector<float> (Wavetable::kCycle / 2 + 1)), sine = cosine;
+    sine[0][1] = 0.5f;
+    Wavetable table;
+    table.build (cosine, sine, false);
+    OscTick t;
+    t.wt = &table;
+    t.active = t.exactBand = true;
+    t.law = 1;
+    t.level = 1.0f;
+    t.semis = 93.0f;
+    Rng rng;
+    osc.start (0.0f, 0.0f, rng);
+    constexpr int frames = 48000;
+    for (int i = 0; i < frames; i += kControlPeriod)
+    {
+        float l[kControlPeriod], r[kControlPeriod];
+        osc.update (t, frames, rng);
+        osc.updateMorph (frames, i == 0);
+        osc.render (0, 7, l, r, nullptr, frames);
+        osc.render (7, kControlPeriod - 7, l, r, nullptr, frames);
+    }
+    uint32_t phases[WtOsc::kMaxVoices];
+    osc.getPhases (phases);
+    // MIDI 93 is two octaves above measured A4. One second at 48 kHz.
+    const double turns = 4.0 * 440.0030977635;
+    CHECK_NEAR (static_cast<double> (phases[0]) / 4294967296.0, turns - std::floor (turns), 2e-9);
+}
+
+TEST (imported_plain_decimator_follows_the_measured_dc_gate_response)
+{
+    float state[classicwt::kHalfbandState] = {};
+    for (int i = 0; i < 2048; ++i)
+        classicwt::halfbandSample (1.0f, 1.0f, state);
+    constexpr float afterGate[] = { 1.0f, 1.0f, 0.990606f, 0.837257f, 0.261005f, -0.230231f, 0.055105f };
+    for (float expected : afterGate)
+        CHECK_NEAR (classicwt::halfbandSample (0.0f, 0.0f, state), expected, 3.0e-6f);
+}
+
 // The standard-profile start draws of serial 0..4 (isolated sine, zero detune, hard-panned lanes; m-407): the first value is the common draw, the second the oscillator lane draw.
 TEST (imported_standard_profile_start_draws_come_from_the_measured_table)
 {
     using classicwt::PrngProfile;
     uint16_t row[2] = {};
     CHECK (classicwt::standardDraws (PrngProfile::standard, 0, 0, 2, row));
-    CHECK_EQ (row[0], uint16_t { 3322 });
+    CHECK_EQ (row[0], uint16_t { 3340 });
     CHECK_EQ (row[1], uint16_t { 34923 });
     CHECK (classicwt::standardDraws (PrngProfile::standard, 1, 0, 2, row));
     CHECK_EQ (row[1], uint16_t { 14699 });
@@ -466,7 +508,7 @@ TEST (imported_zero_detune_poly_detached_phases_and_super_detune_curve)
         Rng r;
         o.start (0.0f, 0.0f, r);
         o.update (t, 48000.0, r);
-        const double f0 = 440.0 * std::exp2 ((48.0 - 69.0) / 12.0);
+        const double f0 = (law == 1 ? 440.003097764 : 440.0) * std::exp2 ((48.0 - 69.0) / 12.0);
         auto semisOf = [&] (int lane)
         {
             const double freq = static_cast<double> (o.laneInc (lane)) * 48000.0;
@@ -539,9 +581,11 @@ TEST (imported_wavetable_output_reproduces_the_short_onset_across_warp_qualities
     }
 }
 
-// The reference's plain table read holds every harmonic below Nyquist at its stored level (0.00 dB up to 24 kHz over 1 .. 24 kHz, +-0.06 dB, m-462) and has no aliased
-// partial above it. The native read of an imported table (law 1, exactBand) builds its cycle to the exact harmonic count of the pitch and filters with the flat taps.
-TEST (imported_plain_table_keeps_every_harmonic_below_nyquist_and_none_above)
+// A plain imported carrier runs at twice the host rate. Its output decimator
+// passes the low harmonics, folds the first partial in the transition band and
+// rejects the higher partials. The first fold was measured on the source
+// Init saw at three octaves, relative to the stored magnitude of that partial.
+TEST (imported_plain_table_matches_the_measured_decimator_transition_band)
 {
     constexpr int kTop = 600;
     std::vector<std::vector<float>> cosine (1, std::vector<float> (Wavetable::kCycle / 2 + 1)), sine = cosine;
@@ -595,12 +639,14 @@ TEST (imported_plain_table_keeps_every_harmonic_below_nyquist_and_none_above)
         };
         const double a1 = level (f0);
         CHECK (a1 > 0.05);
-        for (int k = 2; k <= K; ++k)
+        for (int k = 2; k * f0 <= 23000.0; ++k)
         {
             const double db = 20.0 * std::log10 (level (k * f0) * k / a1);
-            CHECK_NEAR (db, 0.0, 0.2); // 1 / h at every harmonic, to the Nyquist frequency
+            CHECK_NEAR (db, 0.0, 0.2);
         }
-        for (int k = K + 1; k <= kTop; k += 7)
+        const int edge = K + 1;
+        CHECK_NEAR (20.0 * std::log10 (edge * level (kRate - edge * f0) / a1), -4.95, 0.35);
+        for (int k = K + 8; k <= kTop; k += 7)
         {
             const double fold = std::fabs (kRate * std::round (k * f0 / kRate) - k * f0);
             const double near = fold / f0 - std::round (fold / f0);

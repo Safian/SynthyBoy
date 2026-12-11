@@ -29,6 +29,7 @@ enum class Conv : uint8_t
     ratioPercent, // compressor ratio r >= 1 -> 100 * (1 - 1 / r)
     filterDrive,  // Serum filter drive 0 .. 100 -> filter#.drive in dB: piecewise linear through the values measured against Serum 2.1.5; the level makeup that goes with it is added to filter#.level (serum_voice.cpp)
     curveAttack,  // Serum envelope attack curve 0 .. 100 -> env#.attack_curve: piecewise linear through the values measured against Serum 2.1.5 (the sign is the opposite of the decay)
+    curveAmpRelease, // measured audio-rate release contour of ENV1
     curveDecay,   // Serum envelope decay / release curve 0 .. 100 -> env#.decay_curve / release_curve: the same, measured
     detuneLaw,    // Serum unison detune 0 .. 1 -> osc#.unison.detune: 100 * in ^ 1.25 (outer voices 200 * in ^ 1.25 cents with the range of 2 semitones; measured against Serum 2.1.5)
     cubicPercent, // Serum bus send 0 .. 100 % -> 100 * (in / 100) ^ 3: the measured send law of the real Serum 2.1.5 (a send of 50 % adds 1 dB, not 3.5 dB)
@@ -86,7 +87,7 @@ bool fxMixRemap (int fxType, double serumWet, double wetGainDb, double& oursWet,
 double envCurveOurs (bool attack, double v) noexcept;
 
 /** Value of `rule` applied to the number `v`. */
-double convert (const Rule& rule, double v) noexcept;
+double convert (const Rule& rule, double v, int instance = 0) noexcept;
 
 extern const EnumTable kGrainWindowEnum, kSpawnPatternEnum, kYAxisEnum, kWarpEnum, kOscTypeEnum, kLoopEnum, kUnisonStackEnum, kDetuneModeEnum, kPhaseMemoryEnum, kSubShapeEnum, kNoiseTypeEnum, kFilterRoutingEnum,
     kPitchModeEnum, kSlicingEnum, kFxDistortionEnum, kReverbTypeEnum, kRoutingDestEnum;

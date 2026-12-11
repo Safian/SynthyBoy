@@ -1777,12 +1777,18 @@ void SynthEngine::startNote (const Pressed& n, bool fromRecall, const Voice* rel
     const bool carryNoise = mono && base[indices.noise.on] >= 0.5f && base[indices.noise.classicPlayback] >= 0.5f;
     Voice::NoisePlayback prevNoise;
     bool havePrev = false, prevHeld = false, prevSounding = false;
+    int heldBeforeStart = 0;
     const auto readPreviousPhases = [&]
     {
         const Voice* prev = nullptr;
         for (const auto& v : voices)
-            if (v->isActive() && !v->killing() && (prev == nullptr || v->serial() > prev->serial()))
-                prev = v.get();
+            if (v->isActive() && !v->killing())
+            {
+                if (!v->isReleased())
+                    ++heldBeforeStart;
+                if (prev == nullptr || v->serial() > prev->serial())
+                    prev = v.get();
+            }
         havePrev = prev != nullptr;
         prevHeld = havePrev && !prev->isReleased();
         prevSounding = havePrev && prev->ampEnvelopeSounding();
@@ -1836,6 +1842,7 @@ void SynthEngine::startNote (const Pressed& n, bool fromRecall, const Voice* rel
         : static_cast<classicwt::PrngProfile> (classicPrngProfile);
     ns.classicHistory = fromRecall ? 0u : classicwt::historyAppend (classicHistory, prevHeld ? classicwt::kStartHeld : prevSounding ? classicwt::kStartTail : classicwt::kStartDetached);
     classicHistory = ns.classicHistory;
+    globals.startHeldKeys = !mono && !fromRecall && (!chosen->isActive() || chosen->isReleased()) ? heldBeforeStart : -1;
     chosen->start (ns, chosen->lastL(), chosen->lastR());
     if (heldVoice != nullptr)
         chosen->inheritEnvelopes (*heldVoice);
@@ -1848,6 +1855,7 @@ void SynthEngine::startNote (const Pressed& n, bool fromRecall, const Voice* rel
     chosen->tick (globals, static_cast<int> (std::find_if (voices.begin(), voices.end(), [&] (const auto& p) { return p.get() == chosen; }) - voices.begin()), controlPos);
     globals.freeLfoAhead = 0.0f;
     globals.forcedStartDraw = -1;
+    globals.startHeldKeys = -1;
     globals.startLfos = -1;
     applyPhaseOptions (*chosen, havePrev ? prevPhase : nullptr, prevHeld);
     if (stolen && classicMode)

@@ -26,8 +26,8 @@ namespace synth
     against -58 dB) - the 18 levels cost 13,896 int16 samples with guard samples = 27,792 B per kept key (peak over all kept keys and levels mapped to 32767, scaled by
     `scale ()` on read), plus small per-key/per-frame lookup tables (`segOf`, `keyFrames`, `segInvSpan`): 8,591,192 B (8.59 MB / 8.19 MiB) for the eight 64-frame tables (309 of 512 keys kept) and 8,785,778 B (8.79 MB / 8.38 MiB) for all 15 built-in tables (316 keys total, down from 33,099,744 B / 33.10 MB, measured by `wavetable_bank_memory`).
     A cycle is stored with one guard sample in front and two behind (the 4 point interpolation never wraps: indices -1 .. size (level) + 2 are valid).
-    The per-key spectrum (cosine / sine coefficients, harmonics 1 .. 1023) is NOT built with the table: it is computed on demand off the audio thread by `buildSpectrum ()`
-    only when a spectral morph runs (Mac 256-frame `buildSpectrum ()`: ~1.6 ms). Until `spectrumReady ()` is true, the audio thread renders the plain wavetable without spectral morphing.
+    The per-key spectrum (cosine / sine coefficients, harmonics 1 .. 1023) is retained for float source files; other tables compute it on demand off the audio thread by `buildSpectrum ()`
+    when a spectral morph runs (Mac 256-frame `buildSpectrum ()`: ~1.6 ms). Until `spectrumReady ()` is true, the audio thread renders the plain wavetable without spectral morphing.
     Immutable after construction (except for the one-time publication of `spec` via `specState`); shared by all voices and engines (built-in tables via the bank, user/pack tables via
     `WavetableRegistry` in `wavetable_registry.h` with optional atomic `.sbwt` disk cache). On a mid-note table change, `WtOsc` crossfades old -> new over `kControlPeriod` (32 samples). */
 class Wavetable
@@ -50,10 +50,10 @@ public:
     {
         classicTop = o.classicTop;
         std::copy (std::begin (o.levelOffset), std::end (o.levelOffset), std::begin (levelOffset));
-        if (o.specState.load (std::memory_order_acquire) == 2)
+        if (o.spectrumReady())
         {
             spec = o.spec;
-            specState.store (2, std::memory_order_relaxed);
+            specState.store (o.specState.load (std::memory_order_relaxed), std::memory_order_relaxed);
         }
     }
     Wavetable& operator= (const Wavetable& o)
@@ -70,10 +70,10 @@ public:
         keyFrames = o.keyFrames;
         segOf = o.segOf;
         segInvSpan = o.segInvSpan;
-        if (o.specState.load (std::memory_order_acquire) == 2)
+        if (o.spectrumReady())
         {
             spec = o.spec;
-            specState.store (2, std::memory_order_release);
+            specState.store (o.specState.load (std::memory_order_relaxed), std::memory_order_release);
         }
         else
         {
@@ -88,10 +88,10 @@ public:
     {
         classicTop = o.classicTop;
         std::copy (std::begin (o.levelOffset), std::end (o.levelOffset), std::begin (levelOffset));
-        if (o.specState.load (std::memory_order_acquire) == 2)
+        if (o.spectrumReady())
         {
             spec = std::move (o.spec);
-            specState.store (2, std::memory_order_release);
+            specState.store (o.specState.load (std::memory_order_relaxed), std::memory_order_release);
         }
         o.specState.store (0, std::memory_order_relaxed);
     }
@@ -109,10 +109,10 @@ public:
         keyFrames = std::move (o.keyFrames);
         segOf = std::move (o.segOf);
         segInvSpan = std::move (o.segInvSpan);
-        if (o.specState.load (std::memory_order_acquire) == 2)
+        if (o.spectrumReady())
         {
             spec = std::move (o.spec);
-            specState.store (2, std::memory_order_release);
+            specState.store (o.specState.load (std::memory_order_relaxed), std::memory_order_release);
         }
         else
         {
@@ -177,14 +177,16 @@ public:
     float scale() const noexcept { return dataScale; }
 
     /** True once the per-key spectral morph coefficients have been built and published. Audio-thread safe (atomic acquire). */
-    bool spectrumReady() const noexcept { return specState.load (std::memory_order_acquire) == 2; }
+    bool spectrumReady() const noexcept { return specState.load (std::memory_order_acquire) >= 2; }
+    /** The spectrum was taken from the decoded float source before the int16 mip bake. */
+    bool hasSourceSpectrum() const noexcept { return specState.load (std::memory_order_acquire) == kSourceSpectrum; }
     /** Builds the per-key spectrum on demand from the stored level-0 cycles (allocates, FFTs: NOT for the audio thread). Idempotent and thread-safe. */
     void buildSpectrum() const;
 
-    /** Cosine coefficients (index h) of stored key `key`; the sine coefficients follow at + kHarmonics. Returns nullptr until built by `buildSpectrum ()`. */
+    /** Cosine coefficients (index h) of stored key `key`; the sine coefficients follow at + kHarmonics. In a source spectrum the unused sine[0] holds the real Nyquist coefficient (DFT bin N/2 divided by N). Returns nullptr until published. */
     const float* spectrum (int key) const noexcept
     {
-        if (specState.load (std::memory_order_acquire) != 2 || key < 0 || key >= keys)
+        if (! spectrumReady() || key < 0 || key >= keys)
             return nullptr;
         return spec.data() + static_cast<size_t> (key) * 2 * kHarmonics;
     }
@@ -200,7 +202,7 @@ public:
     size_t memoryBytes() const noexcept
     {
         size_t bytes = tableBytes();
-        if (specState.load (std::memory_order_acquire) == 2)
+        if (spectrumReady())
             bytes += spec.size() * sizeof (float);
         return bytes;
     }
@@ -209,10 +211,12 @@ public:
         every frame normalised to a peak of 1 when `normalizePeak` (the built-in tables; user tables keep their level: the bake of Render OSC Warp relies on it). */
     void build (const std::vector<std::vector<float>>& cosCoeff, const std::vector<std::vector<float>>& sinCoeff, bool normalizePeak = true);
     /** The same, checking `cancel` between frames: false (and the table unusable: the caller drops it) when it became true. */
-    bool buildCancellable (const std::vector<std::vector<float>>& cosCoeff, const std::vector<std::vector<float>>& sinCoeff, bool normalizePeak, const std::atomic<bool>* cancel);
+    bool buildCancellable (const std::vector<std::vector<float>>& cosCoeff, const std::vector<std::vector<float>>& sinCoeff, bool normalizePeak, const std::atomic<bool>* cancel, bool sourceNyquist = false);
 
 private:
     friend struct WavetableStorageTest; // core/tests/test_wavetable_storage.cpp
+    static constexpr int kSourceSpectrum = 3;
+    friend std::unique_ptr<Wavetable> makeWavetableFromSamples (const float*, int, bool);
     friend class WavetableRegistry;     // core/engine/osc/wavetable_registry.h
     int frames = 0;
     int keys = 0;
@@ -226,7 +230,7 @@ private:
     std::vector<uint16_t> segOf;
     std::vector<float> segInvSpan;
     mutable std::vector<float> spec;
-    mutable std::atomic<int> specState { 0 }; // 0 = not built, 1 = building, 2 = built
+    mutable std::atomic<int> specState { 0 }; // 0 = absent, 1 = building, 2 = reconstructed from mips, 3 = source
 };
 
 /** Shared immutable bank of the built-in tables (index = oscN.wavetable choice; 13 "Preset table" has no entry here: nullptr; 15 is the 6-frame Sub comparison table; index kNumWavetableChoices = 16 is the
@@ -271,7 +275,7 @@ void resetBuiltinBankForTests() noexcept;
 double builtinBankBuildMs() noexcept;
 
 /** A table from decoded audio: `samples` holds numFrames * 2048 samples (frames one after the other). Not real time (allocates, FFTs). Null for no frames. */
-std::unique_ptr<Wavetable> makeWavetableFromSamples (const float* samples, int numFrames);
+std::unique_ptr<Wavetable> makeWavetableFromSamples (const float* samples, int numFrames, bool retainSourceSpectrum = false);
 /** Total memory of the built-in bank (all tables), in bytes. */
 size_t builtinBankBytes() noexcept;
 } // namespace synth

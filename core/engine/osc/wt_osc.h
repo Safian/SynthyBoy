@@ -416,7 +416,7 @@ public:
     void startClassicPhase (float startPhase, float randomPhase, Rng& voiceRng, uint32_t noteSerial,
                             int oscillator, int unison, classicwt::Opening openingSequence = classicwt::Opening::unknown,
                             classicwt::PrngProfile prngProfile = classicwt::PrngProfile::standard, uint32_t history = 0,
-                            int forcedDraw = -1, int drawLanes = -1, int drawLfos = -1) noexcept
+                            int forcedDraw = -1, int drawLanes = -1, int drawLfos = -1, int heldKeys = -1) noexcept
     {
         const int count = std::clamp (unison, 1, kMaxVoices);
         const int odd = count & 1;
@@ -440,6 +440,9 @@ public:
         uint16_t standardRow[2] = {};
         const bool standardTable = classicwt::monoDraws (prngProfile, oscillator, count, standardRow)
                                    || classicwt::standardDraws (prngProfile, oscillator, noteSerial, count, standardRow);
+        uint32_t singlePhase = 0;
+        const bool measuredSingle = prngProfile == classicwt::PrngProfile::standard && oscillator == 0 && count == 1
+            && drawLanes == 0 && drawLfos == 0 && classicwt::singleStandardPhase (heldKeys, noteSerial, singlePhase);
         const auto* historyRow = classicwt::historyDraws (prngProfile, drawLanes, drawLfos, oscillator, count, noteSerial, history);
         const int voiceRow = classicwt::voiceDraw (prngProfile, drawLanes, drawLfos, noteSerial, history);
         const auto* hyperCaptured = classicwt::hyperOpeningDraws (prngProfile, oscillator, noteSerial, count);
@@ -449,8 +452,11 @@ public:
         for (int rank = 0; rank < count; ++rank)
         {
             const float draw = (rank == 0 && forcedDraw >= 0) ? static_cast<float> (forcedDraw) * (1.0f / 65536.0f)
+                : measuredSingle ? static_cast<float> (singlePhase * (1.0 / 4294967296.0))
                 : (rank == 0 && voiceRow >= 0) ? static_cast<float> (voiceRow) * (1.0f / 65536.0f)
                 : historyRow != nullptr ? historyRow[rank] * (1.0f / 65536.0f)
+                : standardTable && rank == 0 && noteSerial == 0 && prngProfile == classicwt::PrngProfile::standard
+                    ? static_cast<float> (classicwt::kColdStandardPhase * (1.0 / 4294967296.0))
                 : standardTable ? static_cast<float> (standardRow[rank]) * (1.0f / 65536.0f)
                 : hyperCaptured != nullptr ? hyperCaptured[rank] * (1.0f / 65536.0f)
                 : cold ? opening[oscillator][rank]
@@ -476,8 +482,9 @@ public:
         for (int i = 0; i < kMaxVoices; ++i)
         {
             const float voiceDraw = rng.uni(); // keep the draw order of unrelated voice sources
-            const float p = startPhase + randomPhase * (phaseDraws == nullptr ? voiceDraw : phaseDraws[i]);
-            phase[i] = static_cast<uint32_t> (static_cast<double> (p - ffloor (p)) * 4294967296.0);
+            const double p = phaseDraws != nullptr ? startPhase + static_cast<double> (randomPhase) * phaseDraws[i]
+                                                   : startPhase + randomPhase * voiceDraw;
+            phase[i] = static_cast<uint32_t> ((p - std::floor (p)) * 4294967296.0);
         }
         havePrev = false;
         haveLast = false;
@@ -503,20 +510,21 @@ public:
         clearDecimatorHistory();
     }
 
-    /** The phase increment of voice n (cycles per sample) at the pitch `semis`: float (min (f, nyq) / sampleRate) with f = 440 * exp2 ((semis - 69) / 12) in double (one exp2
-        per voice whose pitch changed, m-146); a voice that had this pitch at this rate in its last update keeps its increment. */
-    float voiceInc (int n, float semis, double nyq, double sampleRate) noexcept
+    /** The phase increment of voice n in cycles per sample. Cache the reference pitch with the sample rate. */
+    float voiceInc (int n, float semis, double nyq, double sampleRate, bool classicTuning) noexcept
     {
         const bool keep = n < kMaxVoices;
-        if (!reference_ && keep && haveFreq[n] && freqSemis[n] == semis && incRate[n] == sampleRate)
+        const double a4 = classicTuning ? classicwt::kReferenceA4 : 440.0;
+        const double rateKey = sampleRate / a4;
+        if (!reference_ && keep && haveFreq[n] && freqSemis[n] == semis && incRate[n] == rateKey)
             return freqInc[n];
-        const double f = 440.0 * std::exp2 ((static_cast<double> (semis) - 69.0) / 12.0);
-        const float inc = static_cast<float> (std::min (f, nyq) / sampleRate);
+        const double f = a4 * std::exp2 ((static_cast<double> (semis) - 69.0) / 12.0);
+        const float inc = static_cast<float> (classicTuning ? classicwt::cyclesPerSample (std::min (f, nyq), sampleRate) : std::min (f, nyq) / sampleRate);
         if (keep)
         {
             freqSemis[n] = semis;
             freqInc[n] = inc;
-            incRate[n] = sampleRate;
+            incRate[n] = rateKey;
             haveFreq[n] = true;
         }
         return inc;
@@ -697,7 +705,7 @@ public:
         int n = 0;
         auto addVoice = [&] (float semisOffTotal, float amp, float gainL, float gainR, float framePos, float w0, float w1) noexcept
         {
-            curInc[n] = voiceInc (n, t.semis + semisOffTotal, nyq, sampleRate);
+            curInc[n] = voiceInc (n, t.semis + semisOffTotal, nyq, sampleRate, t.law == 1);
             curGainL[n] = amp * gainL * panL * t.level;
             curGainR[n] = amp * gainR * panR * t.level;
             curFrameOf[n] = std::clamp (t.frame + t.frameSpread * framePos, 0.0f, 1.0f);
@@ -886,7 +894,7 @@ public:
             int n = 0;
             auto addInc = [&] (float semisOffTotal) noexcept
             {
-                const float inc = voiceInc (n, t.semis + semisOffTotal, nyq, sampleRate);
+                const float inc = voiceInc (n, t.semis + semisOffTotal, nyq, sampleRate, t.law == 1);
                 curInc[n++] = inc;
             };
             for (int i = 0; i < pairs; ++i)
@@ -1142,14 +1150,25 @@ public:
             const int groups = tick.lowMorph && tick.shareMorph ? 1 : std::min (kMorphGroups, std::max (1, pairs));
             morphGroups = groups;
             const bool warped = usesWarpDecimator();
-            const float nyq = static_cast<float> (warped ? warpBandLimit() * sampleRate : 0.5 * sampleRate);
+            // Build to the carrier's sample rate. The output decimator also receives
+            // the partials in its transition band just above host Nyquist.
+            const float nyq = static_cast<float> (warped ? warpBandLimit() * sampleRate
+                                                          : (singleBandCarrier() ? sampleRate : 0.5 * sampleRate));
             float fmax = 1.0f, incMax = 0.0f;
             for (int v = 0; v < curCount; ++v)
             {
                 fmax = std::max (fmax, curInc[v] * static_cast<float> (sampleRate));
                 incMax = std::max (incMax, curInc[v]);
             }
-            const int K = std::min (Wavetable::kHarmonics - 1, static_cast<int> (nyq / fmax));
+            const int bandLimit = static_cast<int> (nyq / fmax);
+            int K = std::min (Wavetable::kHarmonics - 1, bandLimit);
+            const bool octaveTable = singleBandCarrier();
+            if (octaveTable)
+            {
+                K = 1;
+                while (K < Wavetable::kHarmonics && 2 * K <= bandLimit)
+                    K *= 2;
+            }
             for (int g = 0; g < groups; ++g)
             {
                 const float spreadShift = groups > 1 && !bandOnly (tick) ? tick.morphSpread * 2.0f * static_cast<float> (g) / static_cast<float> (groups - 1) : 0.0f;
@@ -1162,7 +1181,7 @@ public:
                 key.framePos = framePos;
                 key.m = clamp01 (tick.morphAmount + spreadShift);
                 key.phaseInc = tick.morphType == kMorphVocode ? incMax : 0.0f; // only Vocode reads the phase increment (buildMorphCycle): the other types share their cycles across pitches of the same band limit
-                key.type = bandOnly (tick) ? kBandCycleType : tick.morphType;
+                key.type = octaveTable ? kClassicOctaveCycleType : (bandOnly (tick) ? kBandCycleType : tick.morphType);
                 key.maxHarmonic = K;
                 key.hostRate = sampleRate;
                 key.fast = tick.lowMorph;
@@ -1173,6 +1192,12 @@ public:
                 {
                     morphHeld[g] = true;
                     continue;
+                }
+                if (g == 0)
+                {
+                    const uint16_t top = octaveTable ? static_cast<uint16_t> (K) : 0;
+                    previousOctaveTop = resetMorph ? top : currentOctaveTop;
+                    currentOctaveTop = top;
                 }
                 if (!resetMorph)
                 {
@@ -1203,7 +1228,7 @@ public:
                         if (morphScratchPtr != nullptr)
                         {
                             if (bandOnly (tick))
-                                buildBandCycle (wt, framePos, K, b, *morphScratchPtr);
+                                buildBandCycle (wt, framePos, K, b, *morphScratchPtr, octaveTable);
                             else
                                 buildMorphCycle (wt, framePos, true, tick.morphType, key.m, K, incMax, sampleRate, b, *morphScratchPtr, tick.lowMorph, tick.scalarWarp, reference_);
                         }
@@ -1229,19 +1254,42 @@ public:
         }
     }
 
-    /** Renders samples t0 .. t0 + n - 1 of the period into L and R (overwritten). `cross` are the signals of the other two oscillators (may be null). */
-    void render (int t0, int n, float* L, float* R, const float* const* cross, double sampleRate) noexcept
+    /** Returns true when the supplied amplitude was applied inside the two-phase output stage.
+        In that case optional rawL/rawR carry the ungated host-frame carrier for source meters. */
+    bool render (int t0, int n, float* L, float* R, const float* const* cross, double sampleRate,
+                 const float* classicAmp = nullptr, float* rawL = nullptr, float* rawR = nullptr) noexcept
     {
         const bool classic = !pending && tick.law == 1 && tick.wt != nullptr && tick.level > 0.0f;
         const uint8_t classicRate = classic && usesWarpDecimator() ? (tick.lowWarp ? kOversampleLow : kOversample) : 0;
         const bool plainClassic = classic && classicRate == 0 && !history.empty();
-        if (!plainClassic)
+        const bool halfband = plainClassic && morphActive && singleBandCarrier();
+        const uint8_t outputRate = halfband ? 1 : classicRate;
+        if (!plainClassic || outputRate != classicHistoryRate)
             resetClassicOutput();
-        if (classicRate != classicHistoryRate || (plainClassic && !classicPlainDirty))
+        if (outputRate != classicHistoryRate || (plainClassic && !classicPlainDirty))
         {
             // Different decimators keep different input windows in the same storage.
             clearDecimatorHistory();
-            classicHistoryRate = classicRate;
+            classicHistoryRate = outputRate;
+        }
+        if (halfband)
+        {
+            float midL[kControlPeriod] = {}, midR[kControlPeriod] = {};
+            renderSignal (t0, n, L, R, cross, sampleRate, midL, midR);
+            if (rawL != nullptr && rawR != nullptr)
+            {
+                std::copy_n (L, n, rawL);
+                std::copy_n (R, n, rawR);
+            }
+            static_assert (classicwt::kHalfbandState <= classicwt::kPlainHistory, "plain output stages share history");
+            for (int k = 0; k < n; ++k)
+            {
+                const float amplitude = classicAmp != nullptr ? classicAmp[k] : 1.0f;
+                L[k] = classicwt::halfbandSample (L[k] * amplitude, midL[k] * amplitude, history.data());
+                R[k] = classicwt::halfbandSample (R[k] * amplitude, midR[k] * amplitude, history.data() + classicwt::kPlainHistory);
+            }
+            classicPlainDirty = true;
+            return classicAmp != nullptr;
         }
         renderSignal (t0, n, L, R, cross, sampleRate);
         if (plainClassic)
@@ -1253,9 +1301,26 @@ public:
             classicwt::filterPlain (R, n, history.data() + classicwt::kPlainHistory, plainTaps);
             classicPlainDirty = true;
         }
+        return false;
+    }
+
+    bool hasClassicAmpTail() const noexcept
+    {
+        if (classicHistoryRate != 1 || !classicPlainDirty)
+            return false;
+        for (int ch = 0; ch < 2; ++ch)
+            for (int i = 0; i < classicwt::kHalfbandState; ++i)
+                if (std::fabs (history[ch * classicwt::kPlainHistory + i]) > 1.0e-8f)
+                    return true;
+        return false;
     }
 
 private:
+    bool singleBandCarrier() const noexcept
+    {
+        return bandOnly (tick) && curCount == 1 && prevCount == 1 && !history.empty();
+    }
+
     bool usesWarpDecimator() const noexcept
     {
         return tick.oversample || warpNeedsOversampling (tick.warp[0]) || warpNeedsOversampling (tick.warp[1]);
@@ -1279,7 +1344,7 @@ private:
         }
     }
 
-    void renderSignal (int t0, int n, float* L, float* R, const float* const* cross, double sampleRate) noexcept
+    void renderSignal (int t0, int n, float* L, float* R, const float* const* cross, double sampleRate, float* midL = nullptr, float* midR = nullptr) noexcept
     {
         if (pending || tick.wt == nullptr || tick.level <= 0.0f) // pending: the last tick (not yet applied) is silent
         {
@@ -1401,7 +1466,7 @@ private:
         for (int w = 0; w < 2; ++w)
             bw = std::max (bw, warpBandwidthFactor (tick.warp[w], std::clamp (tick.warpAmount[w] + std::max (0.0f, tick.warpSpread[w]), 0.0f, 1.0f)));
         // the exact 4x form decimates in two stages (pre19, post64); the 2x form and the 4x form of the Math economy group in one (32 and 128 taps)
-        const bool classicDecimator = classicHistoryRate != 0;
+        const bool classicDecimator = classicHistoryRate >= 2;
         const bool cascade = !classicDecimator && !tick.lowWarp && !tick.fastMath;
         // os: the rate of the generated signal; nt: the taps of the filter that reads it (its window has nt - 1 samples of history in front of this call's)
         const int os = tick.lowWarp ? kOversampleLow : kOversample;
@@ -1877,7 +1942,59 @@ private:
                 return y;
             };
             uint32_t ph = phase[v];
-            if (!warped && tick.warp[0] == 0 && tick.warp[1] == 0)
+            if (midL != nullptr)
+            {
+                // Extend the Q32 phase with 24 fractional bits in otherwise idle filter-history slots.
+                // Keep both carrier reads on one clock, including across splits at a MIDI event.
+                float* clock = history.data() + classicwt::kHalfbandState;
+                static_assert (classicwt::kHalfbandState + 4 <= classicwt::kPlainHistory, "clock fits the plain history");
+                uint64_t pos = (static_cast<uint64_t> (ph) << 24) | static_cast<uint32_t> (clock[0]);
+                const bool steady = curInc[v] == prevInc[v] && curInc[v] == freqInc[v];
+                if (steady && (clock[1] != freqSemis[v] || clock[2] != static_cast<float> (sampleRate)))
+                {
+                    const double f = classicwt::kReferenceA4 * std::exp2 ((static_cast<double> (freqSemis[v]) - 69.0) / 12.0);
+                    const double exact = classicwt::cyclesPerSample (std::min (sampleRate * 0.5, f), sampleRate);
+                    clock[1] = freqSemis[v];
+                    clock[2] = static_cast<float> (sampleRate);
+                    clock[3] = static_cast<float> ((exact - curInc[v]) * 4294967296.0);
+                }
+                constexpr double q56 = 72057594037927936.0;
+                const uint64_t steadyStep = steady ? static_cast<uint64_t> (static_cast<double> (curInc[v]) * q56 + static_cast<double> (clock[3]) * 16777216.0) : 0;
+                for (int k = 0; k < n; ++k)
+                {
+                    const float t = static_cast<float> (t0 + k + 1) * invP;
+                    const uint64_t step = steady ? steadyStep : static_cast<uint64_t> (lerp (prevInc[v], curInc[v], t) * q56);
+                    const float blend = lerp (wB0, wB1, stepFrac (k + 1));
+                    auto readPhase = [&] (uint64_t at) noexcept
+                    {
+                        const uint32_t turn = static_cast<uint32_t> (at >> 24);
+                        auto read = [&] (const float* cycle, unsigned top)
+                        {
+                            if (top != 0)
+                                return classicwt::readOctaveTable (cycle, Wavetable::kCycle, 2 * top, turn);
+                            // The old side of a transition can still hold a full-size spectral morph.
+                            const float tablePos = static_cast<float> (static_cast<double> (turn) * (fscale / 4294967296.0));
+                            const int idx = static_cast<int> (tablePos);
+                            return hermite (cycle + idx, tablePos - static_cast<float> (idx));
+                        };
+                        if (cB == nullptr)
+                            return read (cA, currentOctaveTop);
+                        return lerp (read (cA, previousOctaveTop), read (cB, currentOctaveTop), blend);
+                    };
+                    const float first = readPhase (pos);
+                    const float mid = readPhase (pos + (step >> 1));
+                    const float gl = lerp (prevGainL[v], curGainL[v], t);
+                    const float gr = lerp (prevGainR[v], curGainR[v], t);
+                    L[k] = first * gl;
+                    R[k] = first * gr;
+                    midL[k] = mid * gl;
+                    midR[k] = mid * gr;
+                    pos += step;
+                }
+                ph = static_cast<uint32_t> (pos >> 24);
+                clock[0] = static_cast<float> (pos & 0xffffffu);
+            }
+            else if (!warped && tick.warp[0] == 0 && tick.warp[1] == 0)
             {
                 // the plain table read (no warp, no cross signal, no filter stage): the general sampleAt () below with its branches removed. p < 1, so the wrap of the
                 // phase (q -= floor (q)) and the window factor 1 change nothing; the weight of the second cycle is only needed where there is one.
@@ -3115,6 +3232,7 @@ private:
     std::vector<float> morphBuf;                 // [group][two buffers][kMorphStride]: the old and the new cycle of a group, by morphNewSlot (the roles swap at a rebuild)
     int morphNewSlot[kMorphGroups] = { 1, 1 };
     bool morphKeyOk[kMorphGroups] = { false, false };
+    uint16_t previousOctaveTop = 0, currentOctaveTop = 0;
     MorphCache::Key morphLastKey[kMorphGroups] = {};  // the arguments the new cycle of each group was built from (valid: morphLastKeyOk), for the held morph skip of updateMorph ()
     bool morphLastKeyOk[kMorphGroups] = { false, false };
     bool morphHeld[kMorphGroups] = { false, false };  // the old and the new cycle of the group are the same samples: the old buffer is stale and render () reads the new one alone

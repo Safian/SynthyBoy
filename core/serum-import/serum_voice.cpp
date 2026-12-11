@@ -1311,6 +1311,8 @@ void Importer::envelope (int i)
         // Serum 2.1.5: the attack of envelope 1 is 1 ms, of envelopes 2 .. 4 0.5 ms (the row default is the first)
         const int a = indexOf (keyOf ("env#.attack", n));
         if (n > 1 && a >= 0 && ! setByFile[static_cast<size_t> (a)]) store (keyOf ("env#.attack", n), 0.5);
+        const int release = indexOf (keyOf ("env#.release", n));
+        if (n > 1 && release >= 0 && ! setByFile[static_cast<size_t> (release)]) store (keyOf ("env#.release", n), 15.0);
     }
     // BeatSync: the times of the file are beats of the host tempo (a decay of 4.274 lasts 2.137 s at 120 BPM)
     const int beatSync = get (pp, "kParamBeatSync");

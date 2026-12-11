@@ -48,6 +48,7 @@ struct TickGlobals
     const float* lfoPhase = nullptr;      // [10] free running phases in cycles (global instance)
     float freeLfoAhead = 0.0f;            // seconds: set while a note on starts a voice of the imported mode, the free LFOs of that voice then run this far ahead of the global clock
     int forcedStartDraw = -1;             // measurement only (SynthEngine::setForcedStartDrawsForTest): set while the note on of a forced serial starts its voice, the rank 0 start draw of every oscillator in Q0.16 turns
+    int startHeldKeys = -1;           // polyphonic key gates just before a fresh imported note
     int startLfos = -1;                   // set while a note on starts a voice: the number of routed LFOs of the matrix (the context of the start draw rows, classicwt::voiceDraw)
     const float* rlfoValue = nullptr;     // [4] global random LFO values -1 .. 1
     const float* rlfoValueY = nullptr;    // [4] the Y outputs of the global random LFOs -1 .. 1
@@ -261,7 +262,7 @@ private:
     }
     float modulatedSlow (int idx, float base, float delta) const noexcept;
     void clearMod() noexcept;
-    void setAmpReleaseEnd (const EnvSettings& settings) noexcept;
+    void setAmpRampEnd (float stageLength) noexcept;
     /** `advanceOnly`: the clock, the age and the display position of the LFO move as usual, the shape and the smoothing are not evaluated (the output is not made: lfoSkipped remembers it, and the
         next evaluation starts the smoothing at the value instead of at the stale state). */
     float lfoValue (int l, const TickGlobals& g, float& valueRight, int steps = 1, bool advanceOnly = false) noexcept;
@@ -373,6 +374,7 @@ private:
     uint32_t envCacheEpoch = 0, vcCacheEpoch = 0, vcCacheSequence = 0;
     double envCacheBpm = 0.0;
     bool envCacheValid = false, vcCacheValid = false;
+    bool classicAmpFiltered = false;
     // the same per envelope: envCache[e] holds the settings of the parameters alone while the snapshot epoch, the tempo and the envelope factor of the voice
     // control are the ones it was built with, and no slot touched a key of envelope e then or in the last period (other keys may be modulated)
     uint32_t envSetEpoch[6] = {};

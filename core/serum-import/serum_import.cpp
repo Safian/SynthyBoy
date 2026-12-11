@@ -432,7 +432,7 @@ bool Importer::applyRuleValue (const Rule& r, int node, int n, const std::string
             consume (node);
             return true;
         }
-        ours = convert (r, num (node));
+        ours = convert (r, num (node), n);
     }
     bool clamped = false;
     const double stored = store (key, ours, &clamped);
@@ -478,7 +478,7 @@ void Importer::applyScope (std::initializer_list<const char*> scopes, int plain,
                     {
                         const std::string extraKey = keyOf (r->key, n);
                         const int extraIdx = indexOf (extraKey);
-                        store (extraKey, convert (*r, num (value)));
+                        store (extraKey, convert (*r, num (value), n));
                         if (extraIdx >= 0) setByFile[static_cast<size_t> (extraIdx)] = 1; // prevent applyDefaults from overwriting secondary bands
                     }
                 }
@@ -491,7 +491,7 @@ void Importer::applyScope (std::initializer_list<const char*> scopes, int plain,
             if (! std::isfinite (r->serumDefault) || r->key[0] == '\0' || r->conv == Conv::enumName) continue;
             const int idx = indexOf (keyOf (r->key, n));
             if (idx < 0 || setByFile[static_cast<size_t> (idx)]) continue;
-            store (keyOf (r->key, n), convert (*r, r->serumDefault));
+            store (keyOf (r->key, n), convert (*r, r->serumDefault, n));
             ++R.report.numDefaulted;
         }
 }

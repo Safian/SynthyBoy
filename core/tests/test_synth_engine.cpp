@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "oracle.h"
+#include "osc/classic_unison_opening.h"
 #include "osc/wavetable_bank.h"
 #include "osc/classic_unison_law.h"
 #include "synth_engine.h"
@@ -95,11 +96,13 @@ TEST (imported_amp_release_starts_at_note_off_and_pedal_up_inside_the_control_pe
     constexpr int releasePeriod = 4096;
     for (Tier tier : { Tier::high, Tier::low })
     {
-        auto render = [=] (const std::vector<Event>& events, float attack = 0.0f, float release = 15.0f)
+        auto render = [=] (const std::vector<Event>& events, float attack = 0.0f, float release = 15.0f,
+                           bool classicOsc = false)
         {
             auto e = createSynthEngine();
             e->prepare (48000, 256, qualityForTier (tier));
             set (*e, "matrix.classic_transfer", 1.0f);
+            set (*e, "osc1.unison.law", classicOsc ? 1.0f : 0.0f);
             set (*e, "osc1.random_phase", 0.0f);
             set (*e, "env1.attack", attack);
             set (*e, "env1.sustain", 100.0f);
@@ -141,8 +144,9 @@ TEST (imported_amp_release_starts_at_note_off_and_pedal_up_inside_the_control_pe
         const auto tapped = render ({ sbtest::noteOn (frame, 60), sbtest::noteOff (frame, 60) }, 100.0f);
         CHECK (silent.left == tapped.left);
         CHECK (silent.right == tapped.right);
-        // A 0.1 ms dry release reaches zero in five samples, even if it
-        // crosses a control boundary. A zero release is already silent.
+        // A short release reaches zero inside or across the control boundary.
+        // The raw amplitude is zero immediately for a zero-length release.
+        const auto filteredHeld = render ({ on }, 0.0f, 0.0f, true);
         for (int offset : { 8, 30 })
         {
             const int off = releasePeriod + offset;
@@ -152,8 +156,53 @@ TEST (imported_amp_release_starts_at_note_off_and_pedal_up_inside_the_control_pe
             CHECK (std::fabs (immediate.left[off]) < 1.0e-8f);
             CHECK (std::fabs (shortRelease.left[off]) > 1.0e-6f);
             CHECK (std::fabs (shortRelease.left[off + 4]) < 1.0e-8f);
+            // The imported oscillator gates the input of its output filter.
+            // Its first two output samples still belong to the held signal.
+            const auto filtered = render (notes, 0.0f, 0.0f, true);
+            CHECK (std::equal (filtered.left.begin(), filtered.left.begin() + off + 2, filteredHeld.left.begin()));
+            CHECK (std::fabs (filtered.left[off + 3] - filteredHeld.left[off + 3]) > 1.0e-6f);
+            CHECK (rmsOf (filtered.left, off + 32, off + 48) > 1.0e-8);
         }
     }
+}
+
+TEST (imported_single_oscillator_start_uses_the_number_of_previously_held_keys)
+{
+    const auto render = [] (bool overlapping, bool force)
+    {
+        auto e = make();
+        set (*e, "matrix.classic_transfer", 1.0f);
+        set (*e, "osc1.unison.law", 1.0f);
+        set (*e, "osc1.unison.voices", 1.0f);
+        set (*e, "osc1.random_phase", 100.0f);
+        set (*e, "filter1.on", 0.0f);
+        if (force)
+        {
+            // Independent, nearest Q0.16 readings (the probe override is Q0.16).
+            const uint32_t serial = 1;
+            const uint16_t draw = overlapping ? 56201 : 1121;
+            e->setForcedStartDrawsForTest (&serial, &draw, 1);
+        }
+        std::vector<Event> notes { sbtest::noteOn (0, 51) };
+        if (!overlapping)
+            notes.push_back (sbtest::noteOff (300, 51));
+        notes.push_back (sbtest::noteOn (2400, 66));
+        return sbtest::render (*e, notes, 5000, 256);
+    };
+    for (bool overlapping : { false, true })
+    {
+        const auto actual = render (overlapping, false), expected = render (overlapping, true);
+        double sum = 0.0;
+        for (size_t i = 2500; i < actual.left.size(); ++i)
+        {
+            const double error = actual.left[i] - expected.left[i];
+            sum += error * error;
+        }
+        CHECK (std::sqrt (sum / (actual.left.size() - 2500)) < 0.0001);
+    }
+    uint32_t phase = 0;
+    CHECK (!synth::classicwt::singleStandardPhase (4, 5, phase));
+    CHECK (!synth::classicwt::singleStandardPhase (0, 12, phase));
 }
 
 TEST (imported_mono_unison_carries_phase_across_an_adjacent_note)

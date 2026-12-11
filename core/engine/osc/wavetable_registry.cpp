@@ -34,7 +34,7 @@ namespace synth
 namespace
 {
 constexpr char kCacheMagic[4] = { 'S', 'B', 'W', 'C' };
-constexpr size_t kCacheHeaderBytes = 144u;
+constexpr size_t kCacheHeaderBytes = 148u;
 constexpr size_t kMaxCacheFileBytes = 64u * 1024u * 1024u;
 constexpr int kMaxCacheFrames = 4096;
 
@@ -198,7 +198,8 @@ bool writeExactFd (int fd, const uint8_t* src, size_t size) noexcept
 bool writeFileAtomicPartsSafe (const std::string& path,
  const uint8_t* p0, size_t s0,
  const uint8_t* p1, size_t s1,
- const uint8_t* p2, size_t s2) noexcept
+ const uint8_t* p2, size_t s2,
+ const uint8_t* p3, size_t s3) noexcept
 {
     static std::atomic<uint64_t> seq { 0 };
     const uint64_t id = seq.fetch_add (1u, std::memory_order_relaxed);
@@ -213,7 +214,8 @@ bool writeFileAtomicPartsSafe (const std::string& path,
         return false;
  bool ok = (s0 == 0u || writeExactFd (fd, p0, s0))
  && (s1 == 0u || writeExactFd (fd, p1, s1))
- && (s2 == 0u || writeExactFd (fd, p2, s2));
+ && (s2 == 0u || writeExactFd (fd, p2, s2))
+ && (s3 == 0u || writeExactFd (fd, p3, s3));
     if (::close (fd) != 0)
         ok = false;
     if (! ok || ::rename (tmp, path.c_str()) != 0)
@@ -353,16 +355,17 @@ WavetableRegistry& WavetableRegistry::instance() noexcept
     return *g_registry;
 }
 
-std::string WavetableRegistry::keyForSamples (const float* samples, int numFrames)
+std::string WavetableRegistry::keyForSamples (const float* samples, int numFrames, bool retainSourceSpectrum)
 {
     if (samples == nullptr || numFrames < 1)
         return {};
     Sha256 sha;
     static constexpr char kTag[12] = { 'S', 'B', 'W', 'T', '-', 'S', 'M', 'P', '-', 'V', '0', '1' };
     sha.update (kTag, sizeof kTag);
-    uint8_t meta[8];
+    uint8_t meta[9];
     putU32LE (meta, kFormatVersion);
     putU32LE (meta + 4, static_cast<uint32_t> (numFrames));
+    meta[8] = retainSourceSpectrum ? 1u : 0u;
     sha.update (meta, sizeof meta);
     const size_t totalSamples = static_cast<size_t> (numFrames) * static_cast<size_t> (Wavetable::kCycle);
 #if defined(__LITTLE_ENDIAN__) || (defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__)
@@ -519,6 +522,7 @@ std::unique_ptr<Wavetable> WavetableRegistry::Impl::tryReadCache (const std::str
     const uint32_t dataCount = getU32LE (p + 100);
     const uint64_t payloadBytes = getU64LE (p + 104);
     const uint8_t* expectedSha = p + 112;
+    const uint32_t spectrumCount = getU32LE (p + 144);
 
     const size_t expStride = expectedFrameStride();
     if (frames < 1u || frames > static_cast<uint32_t> (kMaxCacheFrames)
@@ -534,6 +538,8 @@ std::unique_ptr<Wavetable> WavetableRegistry::Impl::tryReadCache (const std::str
         return removeAndFail();
 
     const uint64_t expectedDataCount = static_cast<uint64_t> (keys) * static_cast<uint64_t> (stride);
+    if (spectrumCount != 0u && spectrumCount != keys * Wavetable::kCycle)
+        return removeAndFail();
     if (expectedDataCount > 0xFFFFFFFFull || dataCount != static_cast<uint32_t> (expectedDataCount))
         return removeAndFail();
 
@@ -541,7 +547,8 @@ std::unique_ptr<Wavetable> WavetableRegistry::Impl::tryReadCache (const std::str
                                         + static_cast<uint64_t> (segOfCount) * 2ull
  + static_cast<uint64_t> (segInvSpanCount) * 4ull;
  const uint64_t dataBytes = static_cast<uint64_t> (dataCount) * 2ull;
- const uint64_t computedPayloadBytes = metaBytes + dataBytes;
+ const uint64_t spectrumBytes = static_cast<uint64_t> (spectrumCount) * 4u;
+ const uint64_t computedPayloadBytes = metaBytes + dataBytes + spectrumBytes;
     if (payloadBytes != computedPayloadBytes
  || fileSize - kCacheHeaderBytes != payloadBytes)
         return removeAndFail();
@@ -560,12 +567,14 @@ std::unique_ptr<Wavetable> WavetableRegistry::Impl::tryReadCache (const std::str
         }
         wt->dataScale = dataScale;
 
+        wt->spec.resize (spectrumCount);
  const uint8_t* metaPtr = nullptr;
 #if (defined(__LITTLE_ENDIAN__) || (defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__))
  std::vector<uint8_t> meta (static_cast<size_t> (metaBytes));
  wt->data.resize (dataCount);
  if ((metaBytes > 0u && ! readExactFd (fd, meta.data(), static_cast<size_t> (metaBytes)))
- || (dataBytes > 0u && ! readExactFd (fd, reinterpret_cast<uint8_t*> (wt->data.data()), static_cast<size_t> (dataBytes))))
+ || (dataBytes > 0u && ! readExactFd (fd, reinterpret_cast<uint8_t*> (wt->data.data()), static_cast<size_t> (dataBytes)))
+ || (spectrumBytes > 0u && ! readExactFd (fd, reinterpret_cast<uint8_t*> (wt->spec.data()), static_cast<size_t> (spectrumBytes))))
  {
  ::close (fdGuard.fd); fdGuard.fd = -1;
  return removeAndFail();
@@ -578,6 +587,8 @@ std::unique_ptr<Wavetable> WavetableRegistry::Impl::tryReadCache (const std::str
  sha.update (meta.data(), static_cast<size_t> (metaBytes));
  if (dataBytes > 0u)
  sha.update (reinterpret_cast<const uint8_t*> (wt->data.data()), static_cast<size_t> (dataBytes));
+ if (spectrumBytes > 0u)
+ sha.update (reinterpret_cast<const uint8_t*> (wt->spec.data()), static_cast<size_t> (spectrumBytes));
  sha.finalize (actualSha);
  }
  if (std::memcmp (actualSha, expectedSha, 32) != 0)
@@ -627,14 +638,17 @@ std::unique_ptr<Wavetable> WavetableRegistry::Impl::tryReadCache (const std::str
 
 #if ! (defined(__LITTLE_ENDIAN__) || (defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__))
         wt->data.resize (dataCount);
-#if defined(__LITTLE_ENDIAN__) || (defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__)
- std::memcpy (wt->data.data(), metaPtr + cur, static_cast<size_t> (dataCount) * 2u);
-#else
         for (uint32_t i = 0; i < dataCount; ++i, cur += 2u)
- wt->data[i] = static_cast<int16_t> (getU16LE (metaPtr + cur));
+            wt->data[i] = static_cast<int16_t> (getU16LE (metaPtr + cur));
+        for (uint32_t i = 0; i < spectrumCount; ++i, cur += 4u)
+            wt->spec[i] = bitsToFloat (getU32LE (metaPtr + cur));
 #endif
-#endif
-
+        if (spectrumCount > 0u)
+        {
+            if (! std::all_of (wt->spec.begin(), wt->spec.end(), [] (float v) { return std::isfinite (v); }))
+                return removeAndFail();
+            wt->specState.store (Wavetable::kSourceSpectrum, std::memory_order_release);
+        }
         wt->measureClassicLevels();
         touchFileMtime (path);
         cacheHits.fetch_add (1u, std::memory_order_relaxed);
@@ -725,10 +739,12 @@ void WavetableRegistry::Impl::tryWriteCache (const std::string& keyHex, const Wa
         const uint32_t segOfCount = static_cast<uint32_t> (wt.segOf.size());
         const uint32_t segInvSpanCount = static_cast<uint32_t> (wt.segInvSpan.size());
         const uint32_t dataCount = static_cast<uint32_t> (wt.data.size());
+        const uint32_t spectrumCount = wt.hasSourceSpectrum() ? static_cast<uint32_t> (wt.spec.size()) : 0u;
+        const size_t spectrumBytes = static_cast<size_t> (spectrumCount) * 4u;
         const uint64_t payloadBytes = static_cast<uint64_t> (keyFramesCount) * 4ull
                                     + static_cast<uint64_t> (segOfCount) * 2ull
                                     + static_cast<uint64_t> (segInvSpanCount) * 4ull
-                                    + static_cast<uint64_t> (dataCount) * 2ull;
+                                    + static_cast<uint64_t> (dataCount) * 2ull + spectrumBytes;
         const uint64_t totalBytes = kCacheHeaderBytes + payloadBytes;
         if (totalBytes > kMaxCacheFileBytes || (cap > 0u && totalBytes > cap))
             return;
@@ -761,10 +777,16 @@ void WavetableRegistry::Impl::tryWriteCache (const std::string& keyHex, const Wa
 
         const uint8_t* dataBytesPtr = nullptr;
         const size_t dataBytesLen = static_cast<size_t> (dataCount) * 2u;
-        std::vector<uint8_t> dataLeTmp;
+        const uint8_t* spectrumBytesPtr = nullptr;
 #if defined(__LITTLE_ENDIAN__) || (defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__)
         dataBytesPtr = reinterpret_cast<const uint8_t*> (wt.data.data());
+        if (spectrumBytes > 0)
+            spectrumBytesPtr = reinterpret_cast<const uint8_t*> (wt.spec.data());
 #else
+        std::vector<uint8_t> dataLeTmp, spectrumLeTmp (spectrumBytes);
+        for (size_t i = 0; i < spectrumCount; ++i)
+            putU32LE (spectrumLeTmp.data() + i * 4u, floatToBits (wt.spec[i]));
+        spectrumBytesPtr = spectrumLeTmp.data();
         dataLeTmp.resize (dataBytesLen);
         for (size_t i = 0; i < wt.data.size(); ++i)
             putU16LE (dataLeTmp.data() + i * 2u, static_cast<uint16_t> (wt.data[i]));
@@ -784,17 +806,20 @@ void WavetableRegistry::Impl::tryWriteCache (const std::string& keyHex, const Wa
         putU32LE (hdr + 96, segInvSpanCount);
         putU32LE (hdr + 100, dataCount);
         putU64LE (hdr + 104, payloadBytes);
+        putU32LE (hdr + 144, spectrumCount);
         {
             Sha256 sha;
  if (! meta.empty())
  sha.update (meta.data(), meta.size());
  if (dataBytesLen > 0u)
  sha.update (dataBytesPtr, dataBytesLen);
+            if (spectrumBytes > 0u)
+                sha.update (spectrumBytesPtr, spectrumBytes);
             sha.finalize (hdr + 112);
         }
 
         const std::string path = (std::filesystem::path (cacheDir) / (keyHex + ".sbwt")).string();
- if (writeFileAtomicPartsSafe (path, hdr, kCacheHeaderBytes, meta.data(), meta.size(), dataBytesPtr, dataBytesLen))
+ if (writeFileAtomicPartsSafe (path, hdr, kCacheHeaderBytes, meta.data(), meta.size(), dataBytesPtr, dataBytesLen, spectrumBytesPtr, spectrumBytes))
         {
             cacheWrites.fetch_add (1u, std::memory_order_relaxed);
  if (cap > 0u)
@@ -952,7 +977,7 @@ std::shared_ptr<const Wavetable> WavetableRegistry::getOrBuildWith (const std::s
 }
 
 std::shared_ptr<const Wavetable> WavetableRegistry::getOrBuildFromSamples (const float* samples, int numFrames,
-                                                                           bool* createdNew, bool* loadedFromCache)
+                                                                           bool* createdNew, bool* loadedFromCache, bool retainSourceSpectrum)
 {
     if (samples == nullptr || numFrames < 1)
     {
@@ -960,8 +985,8 @@ std::shared_ptr<const Wavetable> WavetableRegistry::getOrBuildFromSamples (const
         if (loadedFromCache != nullptr) *loadedFromCache = false;
         return nullptr;
     }
-    const std::string key = keyForSamples (samples, numFrames);
-    return getOrBuildWith (key, [samples, numFrames] { return makeWavetableFromSamples (samples, numFrames); }, createdNew, loadedFromCache);
+    const std::string key = keyForSamples (samples, numFrames, retainSourceSpectrum);
+    return getOrBuildWith (key, [samples, numFrames, retainSourceSpectrum] { return makeWavetableFromSamples (samples, numFrames, retainSourceSpectrum); }, createdNew, loadedFromCache);
 }
 
 std::shared_ptr<const Wavetable> WavetableRegistry::find (const std::string& keyHex) const

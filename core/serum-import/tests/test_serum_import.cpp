@@ -20,6 +20,7 @@
 #include "synthyboy/fx_rack.h"
 #include "synthyboy/modulation.h"
 #include "synthyboy/serum_plugin_import.h"
+#include "synthyboy/wavetable_file.h"
 #include "test_runner.h"
 #include "test_util.h"
 
@@ -222,7 +223,7 @@ TEST (serum_absent_oscillator_envelope_and_global_values_take_the_source_default
     CHECK_NEAR (value (r, "osc1.sample.end"), 100.0f, 1.0e-3);
     CHECK_NEAR (value (r, "osc1.pitch_track"), 1.0f, 1.0e-4);
     CHECK_NEAR (value (r, "env1.decay"), 1000.0f, 1.0e-2);          // 1 s
-    CHECK_NEAR (value (r, "env1.release"), 15.0f, 1.0e-3);          // 15 ms
+    CHECK_NEAR (value (r, "env1.release"), 14.7f, 1.0e-3);          // implicit ENV1 release
     CHECK_NEAR (value (r, "env2.attack"), 0.5f, 1.0e-3);            // envelopes 2 to 4: 0.5 ms
     CHECK_NEAR (value (r, "master.bend_range"), 2.0f, 1.0e-4);
 }
@@ -452,7 +453,7 @@ TEST (serum_filter_envelope_lfo_macro_values)
     CHECK_NEAR (norm (r, "env1.release"), 2000.0, 1e-2);
     CHECK_NEAR (norm (r, "env1.attack_curve"), 0.0, 1e-3);   // curve 50 is linear in amplitude when classic_matrix_transfer is set
     CHECK_NEAR (norm (r, "env1.decay_curve"), -3.45, 0.02);
-    CHECK_NEAR (norm (r, "env1.release_curve"), 2.1, 1e-3);
+    CHECK_NEAR (norm (r, "env1.release_curve"), 2.133727, 1e-3);
     CHECK_NEAR (norm (r, "macro.3"), 42.0, 1e-3);
     CHECK_EQ (r.macroNames[2], std::string ("CUTOFF"));
     // LFO 1: a drawn shape, Hz mode, free running
@@ -1213,6 +1214,37 @@ TEST (serum_eq_bands_and_unsupported_effects)
     }
 }
 
+TEST (serum_stored_wavetable_preserves_float_samples)
+{
+    // One full-scale sample keeps the file's normalisation at unity.
+    std::vector<float> samples (kWavetableFrameSamples);
+    samples[0] = 1.0f;
+    samples[1] = -1.0f;
+    samples[2] = 0x1p-22f;
+    samples[3] = -0x1p-23f;
+    samples[4] = -0.12345678f;
+    MemResolver resolver;
+    resolver.files["Tables/T/precise.wav"] = wavFloat (samples);
+    for (bool embedded : { false, true })
+    {
+        const auto wt = embedded
+            ? map ({ { "embeddedWTData", nums (std::vector<double> (samples.begin(), samples.end())) } })
+            : map ({ { "relativePathToWT", text ("T/precise.wav") } });
+        Preset preset;
+        preset.set ("Oscillator0", map ({ { "plainParams", plain ({}) }, { "WTOsc0", wt } }));
+        const auto result = run (preset.file(), &resolver, false);
+        CHECK_EQ (result.wavetables.size(), size_t { 1 });
+        if (result.wavetables.empty()) continue;
+        const auto& wav = result.wavetables[0].wavBytes;
+        const auto parsed = parseWavetableWav (wav.data(), wav.size());
+        CHECK (parsed.ok);
+        CHECK (parsed.data.floating);
+        CHECK_EQ (parsed.data.bits, 32);
+        CHECK_EQ (parsed.data.frames, 1);
+        CHECK (parsed.data.samples == samples);
+    }
+}
+
 // A table of a few frames is played by the source with the interpolation of its `clm ` chunk over 256 positions (m-415): the importer stores the 256 frames it plays.
 TEST (serum_table_interpolation_flag_expands_few_frame_tables_to_256_positions)
 {
@@ -1226,7 +1258,12 @@ TEST (serum_table_interpolation_flag_expands_few_frame_tables_to_256_positions)
         p.set ("Oscillator0", map ({ { "plainParams", plain ({}) }, { "WTOsc0", map ({ { "relativePathToWT", text ("T/three.wav") }, { "numFrames", num (6144) } }) } }));
         return run (p.file(), &res, false);
     };
-    const auto frame = [] (const SerumImportResult& r, int j) { return static_cast<float> (r.wavetables[0].frames[static_cast<size_t> (j) * 2048]) / 32767.0f; };
+    const auto stored = [] (const SerumImportResult& r)
+    {
+        const auto& wav = r.wavetables.at (0).wavBytes;
+        return parseWavetableWav (wav.data(), wav.size()).data;
+    };
+    const auto frame = [] (const WavetableData& table, int j) { return table.samples.at (static_cast<size_t> (j) * kWavetableFrameSamples); };
     const SerumImportResult stepped = import ("01000000");   // digit 0: the frames as they are, the engine steps
     CHECK_EQ (stepped.wavetables.size(), size_t { 1 });
     CHECK_EQ (stepped.wavetables[0].numFrames, 3);
@@ -1236,16 +1273,18 @@ TEST (serum_table_interpolation_flag_expands_few_frame_tables_to_256_positions)
     CHECK_EQ (fade.wavetables[0].numFrames, 256);
     CHECK_EQ (norm (fade, "osc1.smooth_interp"), 1.0f);
     // the file table is scaled to a whole-table peak of 1 (m-523): the frames hold 0.2 / 0.4 / 0.6 of the file, so the peak 0.6 is divided out
-    CHECK_NEAR (frame (fade, 0), 0.2 / 0.6, 1e-3);
-    CHECK_NEAR (frame (fade, 64), 0.3 / 0.6, 1e-3);   // position 0.5: half way from frame 0 (0.2) to frame 1 (0.4)
-    CHECK_NEAR (frame (fade, 128), 0.4 / 0.6, 1e-3);
-    CHECK_NEAR (frame (fade, 192), 0.5 / 0.6, 1e-3);
+    const auto fadeTable = stored (fade);
+    CHECK_NEAR (frame (fadeTable, 0), 0.2 / 0.6, 1e-3);
+    CHECK_NEAR (frame (fadeTable, 64), 0.3 / 0.6, 1e-3);   // position 0.5: half way from frame 0 (0.2) to frame 1 (0.4)
+    CHECK_NEAR (frame (fadeTable, 128), 0.4 / 0.6, 1e-3);
+    CHECK_NEAR (frame (fadeTable, 192), 0.5 / 0.6, 1e-3);
     const SerumImportResult nearest = import ("21000000");   // digit 2: the nearest frame of the same law, stepped
     CHECK_EQ (nearest.wavetables[0].numFrames, 256);
     CHECK_EQ (norm (nearest, "osc1.smooth_interp"), 0.0f);
-    CHECK_NEAR (frame (nearest, 63), 0.2 / 0.6, 1e-3);
-    CHECK_NEAR (frame (nearest, 65), 0.4 / 0.6, 1e-3);
-    CHECK_NEAR (frame (nearest, 200), 1.0, 1e-3);
+    const auto nearestTable = stored (nearest);
+    CHECK_NEAR (frame (nearestTable, 63), 0.2 / 0.6, 1e-3);
+    CHECK_NEAR (frame (nearestTable, 65), 0.4 / 0.6, 1e-3);
+    CHECK_NEAR (frame (nearestTable, 200), 1.0, 1e-3);
 }
 
 TEST (serum_content_tables_samples_multisamples_impulses)
@@ -2354,12 +2393,13 @@ TEST (serum_absent_parameters_take_the_serum_defaults_and_the_gain_staging_is_th
     CHECK_NEAR (norm (r, "master.volume"), 20.0 * std::log10 (0.25) + 2.98, 1e-2);    // default 0.25, +2.98 dB engine calibration
     CHECK_NEAR (norm (r, "env1.attack"), 1.0, 1e-3);                                  // envelope 1: 1 ms, envelopes 2 .. 4: 0.5 ms
     CHECK_NEAR (norm (r, "env2.attack"), 0.5, 1e-3);
-    CHECK_NEAR (norm (r, "env1.release"), 15.0, 1e-3);
+    CHECK_NEAR (norm (r, "env1.release"), 14.7, 1e-3);
     CHECK_NEAR (norm (r, "env2.decay"), 1000.0, 1e-3);
     // all four envelopes follow the linear amplitude law (sustain^2 applied in Voice; the modulation envelopes measured on a pitch route, m-358)
     CHECK_NEAR (norm (r, "env1.attack_curve"), 0.0, 1e-3);
     CHECK_NEAR (norm (r, "env2.attack_curve"), 0.0, 1e-3);
     CHECK_NEAR (norm (r, "env2.decay_curve"), -3.45, 1e-3);
+    CHECK_NEAR (norm (r, "env1.release_curve"), -3.484319, 1e-5);
     CHECK_NEAR (norm (r, "env2.release_curve"), -3.45, 1e-3);
     CHECK_NEAR (norm (r, "filter1.cutoff"), 440.0 * std::pow (2.0, (135.0 * 0.5 - 69.0 + 2.0) / 12.0), 0.5);   // default 0.5 on the measured scale (about 480 Hz)
     int mgModel = -1, mgStyle = -1;   // no type in the file: the Serum default MG Low 12

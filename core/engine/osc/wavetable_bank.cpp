@@ -112,13 +112,15 @@ struct FramePair
 };
 
 /** Spectrum of a time domain cycle (2048 points). */
-FramePair spectrumOf (const std::vector<double>& x)
+FramePair spectrumOf (const std::vector<double>& x, bool retainNyquist = false)
 {
     std::vector<std::complex<double>> a (x.size());
     for (size_t i = 0; i < x.size(); ++i)
         a[i] = x[i];
     fft (a, -1);
     FramePair f;
+    if (retainNyquist)
+        f.s[0] = static_cast<float> (a[kHarm].real() / Wavetable::kCycle);
     for (int h = 1; h < kHarm; ++h)
     {
         f.c[static_cast<size_t> (h)] = static_cast<float> (2.0 * a[static_cast<size_t> (h)].real() / Wavetable::kCycle);
@@ -315,7 +317,7 @@ void Wavetable::build (const std::vector<std::vector<float>>& cosCoeff, const st
     buildCancellable (cosCoeff, sinCoeff, normalizePeak, nullptr);
 }
 
-bool Wavetable::buildCancellable (const std::vector<std::vector<float>>& cosCoeff, const std::vector<std::vector<float>>& sinCoeff, bool normalizePeak, const std::atomic<bool>* cancel)
+bool Wavetable::buildCancellable (const std::vector<std::vector<float>>& cosCoeff, const std::vector<std::vector<float>>& sinCoeff, bool normalizePeak, const std::atomic<bool>* cancel, bool sourceNyquist)
 {
     frames = static_cast<int> (cosCoeff.size());
     keys = 0;
@@ -395,6 +397,7 @@ bool Wavetable::buildCancellable (const std::vector<std::vector<float>>& cosCoef
             double* scS = scaledS.data() + static_cast<size_t> (f) * static_cast<size_t> (kHarm);
             const double c0 = static_cast<double> (cf[0]) * sc;
             scC[0] = c0;
+            scS[0] = sourceNyquist ? static_cast<double> (sf[0]) * sc : 0.0;
             double harmSq = 0.0;
             for (int h = 1; h < kHarm; ++h)
             {
@@ -404,7 +407,7 @@ bool Wavetable::buildCancellable (const std::vector<std::vector<float>>& cosCoef
                 scS[h] = sh;
                 harmSq += ch * ch + sh * sh;
             }
-            const double r2 = c0 * c0 + 0.5 * harmSq;
+            const double r2 = c0 * c0 + scS[0] * scS[0] + 0.5 * harmSq;
             rmsSq[static_cast<size_t> (f)] = r2;
             const double r = std::sqrt (r2);
             rms[static_cast<size_t> (f)] = r;
@@ -431,6 +434,7 @@ bool Wavetable::buildCancellable (const std::vector<std::vector<float>>& cosCoef
                 const double* cF = scaledC.data() + static_cast<size_t> (f) * static_cast<size_t> (kHarm);
                 const double* sF = scaledS.data() + static_cast<size_t> (f) * static_cast<size_t> (kHarm);
                 const double d0 = omT * cA[0] + t * cB[0] - cF[0];
+                const double nyquistError = omT * sA[0] + t * sB[0] - sF[0];
                 double harmErrSq = 0.0;
                 for (int h = 1; h < kHarm; ++h)
                 {
@@ -438,7 +442,7 @@ bool Wavetable::buildCancellable (const std::vector<std::vector<float>>& cosCoef
                     const double ds = omT * sA[h] + t * sB[h] - sF[h];
                     harmErrSq += dc * dc + ds * ds;
                 }
-                const double errSq = d0 * d0 + 0.5 * harmErrSq;
+                const double errSq = d0 * d0 + nyquistError * nyquistError + 0.5 * harmErrSq;
                 if (rms[static_cast<size_t> (f)] <= silenceFloor)
                 {
                     if (errSq > silenceFloorSq)
@@ -620,7 +624,7 @@ float Wavetable::classicLevelBlend (int level, float ratio) const noexcept
 
 void Wavetable::buildSpectrum() const
 {
-    if (specState.load (std::memory_order_acquire) == 2 || keys <= 0 || data.empty())
+    if (spectrumReady() || keys <= 0 || data.empty())
         return;
     int expected = 0;
     if (specState.compare_exchange_strong (expected, 1, std::memory_order_acq_rel))
@@ -661,7 +665,7 @@ void Wavetable::buildSpectrum() const
         std::this_thread::sleep_for (std::chrono::microseconds (200));
 }
 
-std::unique_ptr<Wavetable> makeWavetableFromSamples (const float* samples, int numFrames)
+std::unique_ptr<Wavetable> makeWavetableFromSamples (const float* samples, int numFrames, bool retainSourceSpectrum)
 {
     if (samples == nullptr || numFrames < 1)
         return nullptr;
@@ -677,13 +681,25 @@ std::unique_ptr<Wavetable> makeWavetableFromSamples (const float* samples, int n
         mean /= Wavetable::kCycle;
         for (int i = 0; i < Wavetable::kCycle; ++i)
             x[static_cast<size_t> (i)] = samples[static_cast<size_t> (f) * Wavetable::kCycle + static_cast<size_t> (i)] - mean;
-        FramePair fp = spectrumOf (x);
+        FramePair fp = spectrumOf (x, retainSourceSpectrum);
         fp.c[0] = static_cast<float> (mean); // a user table keeps its DC (the mean of the frame)
         cc.push_back (std::move (fp.c));
         ss.push_back (std::move (fp.s));
     }
     auto t = std::make_unique<Wavetable>();
-    t->build (cc, ss, false);
+    t->buildCancellable (cc, ss, false, nullptr, retainSourceSpectrum);
+    if (retainSourceSpectrum)
+    {
+        t->spec.resize (static_cast<size_t> (t->numKeys()) * Wavetable::kCycle);
+        for (int k = 0; k < t->numKeys(); ++k)
+        {
+            const size_t frame = static_cast<size_t> (t->keyFrame (k));
+            float* dst = t->spec.data() + static_cast<size_t> (k) * Wavetable::kCycle;
+            std::copy_n (cc[frame].data(), kHarm, dst);
+            std::copy_n (ss[frame].data(), kHarm, dst + kHarm);
+        }
+        t->specState.store (Wavetable::kSourceSpectrum, std::memory_order_release);
+    }
     return t;
 }
 

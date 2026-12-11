@@ -130,7 +130,7 @@ std::unique_ptr<ContentSet> ContentSet::build (const StateContent& content, cons
                 const WavetableParse parsed = parseWavetableWav (bytes.data(), bytes.size());
                 if (! parsed.ok)
                     return nullptr;
-                return makeWavetableFromSamples (parsed.data.samples.data(), parsed.data.frames);
+                return makeWavetableFromSamples (parsed.data.samples.data(), parsed.data.frames, parsed.data.floating);
             }, &createdNew);
         }
         else
@@ -140,7 +140,7 @@ std::unique_ptr<ContentSet> ContentSet::build (const StateContent& content, cons
             const WavetableParse parsed = parseWavetableWav (bytes.data(), bytes.size());
             if (! parsed.ok)
                 continue;
-            wt = WavetableRegistry::instance().getOrBuildFromSamples (parsed.data.samples.data(), parsed.data.frames, &createdNew);
+            wt = WavetableRegistry::instance().getOrBuildFromSamples (parsed.data.samples.data(), parsed.data.frames, &createdNew, nullptr, parsed.data.floating);
         }
         if (wt)
         {

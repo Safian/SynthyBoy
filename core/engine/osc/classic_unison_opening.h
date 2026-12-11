@@ -356,8 +356,33 @@ struct StandardDraws
     uint16_t common[5];
     uint16_t lane[3][5];
 };
+// Cold common draw from the phase difference of fixed and random sine captures.
+inline constexpr uint32_t kColdStandardPhase = 0x0d0bf440u; // Q0.32 turns
+// Isolated Osc A, one unison lane, standard polyphonic profile. Rows count
+// keys still held at the start; columns count starts since preset reset.
+// Fixed-phase and randomized sine captures agree across separate pitch sets
+// and timings. Other start contexts continue to use their normal draw source.
+inline constexpr uint32_t kSingleStandardPhase[4][12] = {
+    { kColdStandardPhase, 0x04617460u, 0x0153df84u, 0x0220e3e4u, 0xc84d7800u, 0xb6dd3700u,
+      0xc911f100u, 0xcb966000u, 0xe4352500u, 0x66a22200u, 0xc19b9500u, 0x7cd50c00u },
+    { 0, 0xdb893500u, 0xd0560700u, 0xd7dd3800u, 0x7bb85700u, 0x549ddd00u,
+      0x31b521c0u, 0xa6861700u, 0x414ca500u, 0x712f2980u, 0x47a4de00u, 0xb88ba400u },
+    { 0, 0, 0xc4711400u, 0x2fabab80u, 0xff341300u, 0xe8ab5000u,
+      0x51a74400u, 0x97133800u, 0xf91e9d00u, 0x9c8cdc00u, 0x8850aa00u, 0xb7d32700u },
+    { 0, 0, 0, 0x6a615800u, 0x81ee0e00u, 0xf425e600u,
+      0x509a3780u, 0x23b74040u, 0x993c0500u, 0x6f4cc280u, 0xd4314600u, 0x5d333780u }
+};
+
+inline bool singleStandardPhase (int held, uint32_t serial, uint32_t& phase) noexcept
+{
+    if (held < 0 || held >= 4 || serial < static_cast<uint32_t> (held) || serial >= 12)
+        return false;
+    phase = kSingleStandardPhase[held][serial];
+    return true;
+}
+
 inline constexpr StandardDraws kStandardClean = {
-    { 3322, 1131, 332, 545, 51244 },
+    { static_cast<uint16_t> ((kColdStandardPhase + 32768u) >> 16), 1131, 332, 545, 51244 },
     { { 34923, 9107, 23860, 37861, 6369 }, { 14699, 9431, 18559, 39169, 64124 }, { 19726, 57051, 15248, 37332, 30743 } },
 };
 

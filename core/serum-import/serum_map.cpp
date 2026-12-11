@@ -242,10 +242,10 @@ const Rule kEnv[] = {
     { "Env", "kParamHold", "env#.hold", Conv::ms, 1, 0, X, 0, nullptr, "" },
     { "Env", "kParamDecay", "env#.decay", Conv::ms, 1, 0, X, 1.0, nullptr, "" },
     { "Env", "kParamSustain", "env#.sustain", Conv::lin, 100, 0, C, 1, nullptr, "sustain_linear_assumed" },
-    { "Env", "kParamRelease", "env#.release", Conv::ms, 1, 0, X, 0.015, nullptr, "" },
+    { "Env", "kParamRelease", "env#.release", Conv::ms, 1, 0, X, 0.0147, nullptr, "" },
     { "Env", "kParamCurve1", "env#.attack_curve", Conv::curveAttack, 1, 0, C, 50, nullptr, "env_curve_fitted" },
     { "Env", "kParamCurve2", "env#.decay_curve", Conv::curveDecay, 1, 0, C, 66.6, nullptr, "env_curve_fitted" },
-    { "Env", "kParamCurve3", "env#.release_curve", Conv::curveDecay, 1, 0, C, 66.6, nullptr, "env_curve_fitted" },
+    { "Env", "kParamCurve3", "env#.release_curve", Conv::curveAmpRelease, 1, 0, C, 66.6, nullptr, "env_curve_fitted" },
     { "Env", "kParamLegatoInverted", "env#.legato_inverted", Conv::boolean, 1, 0, X, 0, nullptr, "" },
 };
 
@@ -415,7 +415,7 @@ double filterDriveMakeupDb (double v) noexcept
     return synth::classicFilterDrive (v).makeupDb;
 }
 
-double convert (const Rule& r, double v) noexcept
+double convert (const Rule& r, double v, int instance) noexcept
 {
     switch (r.conv)
     {
@@ -424,6 +424,18 @@ double convert (const Rule& r, double v) noexcept
         case Conv::ms: return v * 1000.0;
         case Conv::filterDrive: return synth::classicFilterDrive (v).driveDb;
         case Conv::curveAttack: return envCurveOurs (true, v);
+        case Conv::curveAmpRelease:
+        {
+            if (instance != 1)
+                return envCurveOurs (false, v);
+            // The release knob is symmetric around its linear midpoint.
+            // Values beyond the destination's range are clamped by the normal store.
+            static constexpr double positions[] = { 50, 55, 60, 66.6, 66.7, 70, 75, 80, 90, 95, 99, 100 };
+            static constexpr double curves[] = { 0, 1.111771, 2.133727, 3.484319, 3.505445, 4.222670, 5.416100,
+                                                 6.818992, 11.034905, 15.200804, 24.858423, 55.26 };
+            const double curve = interp (positions, curves, 12, 50.0 + std::fabs (v - 50.0));
+            return v <= 50.0 ? curve : -curve;
+        }
         case Conv::curveDecay: return envCurveOurs (false, v);
         case Conv::sizeLog: return std::max (0.0, std::min (100.0, 50.0 + 50.0 * std::log10 (std::max (1.0e-6, v) / 100.0)));
         case Conv::compThresh:

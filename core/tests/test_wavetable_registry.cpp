@@ -17,6 +17,7 @@
 
 #include "dsp/util.h"
 #include "osc/content_set.h"
+#include "osc/morph.h"
 #include "osc/wavetable_bank.h"
 #include "osc/wavetable_registry.h"
 #include "synthyboy/content_state.h"
@@ -296,6 +297,72 @@ TEST (wavetable_registry_concurrent_build_4_threads_builds_once)
     CHECK (results[0]->spectrum (0) != nullptr);
 }
 
+TEST (float_wavetable_exact_band_keeps_source_harmonics_on_cold_and_cached_load)
+{
+    TempDir dir ("float-spectrum");
+    auto& reg = WavetableRegistry::instance();
+    reg.clearForTests();
+    reg.setCacheDirectory (dir.path.string());
+    std::vector<float> samples (3 * kCyc);
+    for (int frame = 0; frame < 3; ++frame)
+        for (int i = 0; i < kCyc; ++i)
+        {
+            // DC, an in-band tone below one int16 step, and a signed Nyquist component.
+            const double level = frame == 1 ? -0x1p-20 : 0x1p-19;
+            const double endpoint = frame == 1 ? 0.375 : 0.125;
+            samples[frame * kCyc + i] = static_cast<float> (0.25 + level * std::sin (kTwoPi * i / kCyc)
+                                                            + ((i & 1) != 0 ? endpoint : -endpoint));
+        }
+    MemoryContentStore store;
+    store.add (kUserWavetablePack, "precise.wav", encodeWav (samples.data(), nullptr, samples.size(), 48000, 32));
+    ContentFileRef ref { kUserWavetablePack, "precise.wav", "", "precise" };
+    int frames = 0;
+    std::string why;
+    CHECK (prepareWavetableRef (store, ref, frames, why));
+    for (bool sampleKey : { false, true })
+    {
+        if (sampleKey) ref.sha256.clear();
+        StateContent content;
+        attachWavetable (content, 1, ref, "", frames);
+        std::vector<float> cold;
+        for (bool cached : { false, true })
+        {
+            reg.clearForTests();
+            auto set = ContentSet::build (content, &store);
+            const auto& wt = set->userTable[0];
+            CHECK (wt && wt->hasSourceSpectrum());
+            if (! wt) continue;
+            CHECK_EQ (wt->numKeys(), 3);  // the middle frame differs from the endpoints chiefly in Nyquist
+            CHECK_EQ (reg.cacheHitCount(), cached ? 1u : 0u);
+            std::vector<float> cycle (kCyc + 4);
+            MorphScratch scratch;
+            buildBandCycle (*wt, 0.5f, 1, cycle.data() + 1, scratch);
+            double maxError = 0.0;
+            for (int i = 0; i < kCyc; ++i)
+            {
+                const double expected = 0.25 + 0x1p-21 * std::sin (kTwoPi * i / kCyc);
+                maxError = std::max (maxError, std::abs (cycle[i + 1] - expected));
+            }
+            CHECK (maxError < 4.0e-8);
+            for (bool classicOctave : { false, true })
+            {
+                std::vector<float> full (kCyc + 4);
+                buildBandCycle (*wt, 0.5f, Wavetable::kHarmonics, full.data() + 1, scratch, classicOctave);
+                double nyquist = 0.0;
+                for (int i = 0; i < kCyc; ++i)
+                    nyquist += ((i & 1) != 0 ? -1.0 : 1.0) * full[i + 1];
+                CHECK_NEAR (nyquist / kCyc, classicOctave ? -0.25 : 0.0, 1.0e-7);
+            }
+            if (cached)
+                CHECK (std::memcmp (cold.data(), cycle.data(), cycle.size() * sizeof (float)) == 0);
+            else
+                cold = std::move (cycle);
+        }
+    }
+    reg.setCacheDirectory ("");
+    reg.clearForTests();
+}
+
 TEST (wavetable_cache_round_trip_bit_identical)
 {
     TempDir dir ("roundtrip");
@@ -355,7 +422,7 @@ TEST (wavetable_cache_corrupt_truncated_and_version_mismatch_rebuilt)
     auto wt = reg.getOrBuildFromSamples (samp.data(), 16, nullptr, &fromCache);
     CHECK (wt && ! fromCache);
     const std::vector<uint8_t> goodBytes = readRawBytes (cacheFile);
-    CHECK (goodBytes.size() > 144u);
+    if (! CHECK (goodBytes.size() > 148u)) return;
     wt.reset();
 
     auto verifyRefusedAndRebuilt = [&] (const char* label, std::vector<uint8_t> badBytes)
@@ -402,6 +469,11 @@ TEST (wavetable_cache_corrupt_truncated_and_version_mismatch_rebuilt)
         auto b = goodBytes;
         b.push_back (0xAA);
         verifyRefusedAndRebuilt ("trailing_bytes", std::move (b));
+    }
+    {
+        auto b = goodBytes;
+        b[144] = 1u; // a stored source spectrum has exactly kCycle coefficients per kept key
+        verifyRefusedAndRebuilt ("invalid_spectrum_count", std::move (b));
     }
     // 6. Payload bit flip (SHA-256 mismatch)
     {

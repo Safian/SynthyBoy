@@ -15,18 +15,18 @@ namespace synthyboy
 namespace synth
 {
 /** Process-wide registry of decoded user/pack `Wavetable` objects, with an optional persistent on-disk cache.
-    - Key: SHA-256 over the storage format version (`kFormatVersion`) and either the decoded float sample buffer + frame count (`keyForSamples`)
+    - Key: SHA-256 over the storage format version (`kFormatVersion`) and either the decoded float sample buffer, frame count and source-spectrum flag (`keyForSamples`)
       or a store-verified content reference SHA-256 (`keyForContentRef`).
     - RAM sharing: stores `std::weak_ptr<const Wavetable>`; multiple oscillators or plugin instances loading an identical table share one immutable
       object, and the last `std::shared_ptr` holder frees it. Concurrent requests for the same key build once while waiters wait.
-    - On-demand spectrum: lives inside the shared `Wavetable` and is built once, idempotently and thread-safely (`Wavetable::buildSpectrum ()`).
+    - Float WAVs retain per-key source spectra shared by all holders. Other tables build their spectra on demand via `Wavetable::buildSpectrum ()`.
     - Disk cache (optional, off the audio thread only): little-endian binary files `<cacheDir>/<keyHex>.sbwt` written atomically (temp + rename) with
       header metadata and payload SHA-256 verification; corrupted, truncated, or mismatched-version files are refused and rebuilt. LRU eviction by
       total bytes when `cacheMaxBytes > 0` (default `0` = no cap). */
 class WavetableRegistry
 {
 public:
-    static constexpr uint32_t kFormatVersion = 1u;
+    static constexpr uint32_t kFormatVersion = 3u;
 
     WavetableRegistry();
     ~WavetableRegistry();
@@ -36,7 +36,7 @@ public:
     static WavetableRegistry& instance() noexcept;
 
     /** Computes the 64-char hex registry key from decoded wavetable samples (`numFrames * Wavetable::kCycle` floats) + `kFormatVersion`. */
-    static std::string keyForSamples (const float* samples, int numFrames);
+    static std::string keyForSamples (const float* samples, int numFrames, bool retainSourceSpectrum = false);
     /** Computes the 64-char hex registry key from a verified content reference SHA-256 hex string + `kFormatVersion`. Empty if `sha256Hex` is not 64 hex chars. */
     static std::string keyForContentRef (const std::string& sha256Hex);
 
@@ -67,7 +67,8 @@ public:
     /** Convenience wrapper for decoded float samples (`numFrames * Wavetable::kCycle`). Non-real-time. */
     std::shared_ptr<const Wavetable> getOrBuildFromSamples (const float* samples, int numFrames,
                                                             bool* createdNew = nullptr,
-                                                            bool* loadedFromCache = nullptr);
+                                                            bool* loadedFromCache = nullptr,
+                                                            bool retainSourceSpectrum = false);
 
     /** Returns the live shared table if currently resident in RAM, else nullptr (does not read disk or build). */
     std::shared_ptr<const Wavetable> find (const std::string& keyHex) const;

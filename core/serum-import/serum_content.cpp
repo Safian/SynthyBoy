@@ -195,10 +195,7 @@ void Importer::attachTable (int osc, const Table& source, const std::string& are
     w.osc = osc;
     w.name = t.name.empty() ? (fromEmbedded ? "Serum embedded table" : "Serum table") : t.name;
     w.numFrames = t.numFrames;
-    w.frames.resize (t.frames.size());
-    for (size_t i = 0; i < t.frames.size(); ++i)
-        w.frames[i] = static_cast<int16_t> (std::lround (std::max (-1.0f, std::min (1.0f, t.frames[i])) * 32767.0f));
-    w.wavBytes = serumhelpers::createWav16 (w.frames.data(), nullptr, w.frames.size(), 44100, 1);
+    w.wavBytes = encodeWav (t.frames.data(), nullptr, t.frames.size(), 44100, 32);
     w.sha256 = Sha256::hashBufferHex (w.wavBytes.data(), w.wavBytes.size());
     store (key, kWavetablePresetTable);
     R.wavetables.push_back (std::move (w));

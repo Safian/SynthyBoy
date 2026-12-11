@@ -36,9 +36,16 @@ def write_json(path, data):
     path.write_text(json.dumps(data, indent=2, allow_nan=False) + '\n')
 
 
-def cases():
+def note_case(text):
+    key, velocity, offset = map(int, text.split('-'))
+    if not (0 <= key <= 127 and 1 <= velocity <= 127 and 0 <= offset < 32):
+        raise ValueError(f'invalid key, velocity or control-period offset: {text}')
+    return key, velocity, offset
+
+
+def cases(notes):
     rows = {}
-    for key, velocity, offset in NOTES:
+    for key, velocity, offset in notes:
         for ending, frame in [('hold', 81600), (str(offset), OFF + offset)]:
             name = f'{key}-{velocity}-{ending}'
             rows[name] = f'{key}:{velocity}:{START / RATE}:{(frame - START) / RATE:.12f}'
@@ -48,14 +55,15 @@ def cases():
 def capture(args):
     out = args.directory.resolve()
     exe = args.plugin / 'Contents' / 'MacOS' / args.plugin.stem
+    sequences = cases(args.note or NOTES)
     sources = {'rate': RATE, 'frames': FRAMES, 'runner': sha(args.runner), 'plugin': sha(exe),
-               'preset': sha(args.preset), 'notes': cases()}
+               'preset': sha(args.preset), 'notes': sequences}
     if out.exists():
         manifest = json.loads((out / 'manifest.json').read_text())
         if manifest['sources'] != sources:
             raise ValueError('capture inputs changed; choose another directory')
         verify(out, manifest)
-        print(f'Reusing {len(cases())} verified reference renders')
+        print(f'Reusing {len(sequences)} verified reference renders')
         return
     out.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=out.parent) as tmp:
@@ -64,15 +72,16 @@ def capture(args):
         (stage / 'Init.SerumPreset').write_bytes(args.preset.read_bytes())
         base = [args.runner, '--plugin', args.plugin, '--length', '2', '--preroll', '0', '--timeout', '30']
         hashes = {}
-        for name, notes in cases().items():
+        for name, notes in sequences.items():
             path = stage / f'{name}.wav'
             subprocess.run([*base, '--notes', notes, '--out', path, '--id', name], check=True)
             hashes[name] = sha(path)
         # Compare actual fresh startup to the file imported into SynthyBoy.
         ctl = stage / 'reloaded.wav'
-        subprocess.run([*base, '--notes', cases()['60-100-0'], '--out', ctl, '--id', 'control',
+        control = next(name for name in sequences if not name.endswith('-hold'))
+        subprocess.run([*base, '--notes', sequences[control], '--out', ctl, '--id', 'control',
                         '--preset', args.preset, '--allow-unchanged'], check=True)
-        a, b = read(ctl), read(stage / '60-100-0.wav')
+        a, b = read(ctl), read(stage / f'{control}.wav')
         if a.tobytes() != b.tobytes():
             raise ValueError('supplied preset does not reproduce the fresh Serum Init')
         write_json(stage / 'manifest.json', {'sources': sources, 'wav_sha256': hashes})
@@ -80,12 +89,17 @@ def capture(args):
 
 
 def verify(ref, manifest):
-    if (sha(ref / 'Init.SerumPreset') != manifest['sources']['preset']
-            or manifest['sources']['notes'] != cases() or set(manifest['wav_sha256']) != set(cases())):
+    sources = manifest['sources']
+    sequences = sources['notes']
+    notes = [note_case(name) for name in sequences if not name.endswith('-hold')]
+    if (not notes or sources['rate'] != RATE or sources['frames'] != FRAMES
+            or sha(ref / 'Init.SerumPreset') != manifest['sources']['preset']
+            or sequences != cases(notes) or set(manifest['wav_sha256']) != set(sequences)):
         raise ValueError('reference preset or note sequence changed')
     for name, digest in manifest['wav_sha256'].items():
         if sha(ref / f'{name}.wav') != digest:
             raise ValueError(f'changed reference WAV: {name}')
+    return notes
 
 
 def read(path):
@@ -117,7 +131,7 @@ def measure(args):
     ref = args.directory.resolve()
     out = args.out.resolve()
     manifest = json.loads((ref / 'manifest.json').read_text())
-    verify(ref, manifest)
+    notes_to_score = verify(ref, manifest)
     out.mkdir(parents=True, exist_ok=False)
     subprocess.run([args.importer, '--in', ref / 'Init.SerumPreset', '--out', out,
                     '--serum-root', args.serum_root], check=True)
@@ -131,11 +145,11 @@ def measure(args):
         dest.mkdir()
         batch = dest / 'notes.tsv'
         batch.write_text(''.join(f'{name}\t{out / "Init.sbpreset"}\t{notes}\t2\t{dest / (name + ".wav")}\n'
-                                 for name, notes in cases().items()))
+                                 for name, notes in manifest['sources']['notes'].items()))
         subprocess.run([args.renderer, '--manifest', batch, '--user-dir', out, '--tier', tier,
                         '--sr', str(RATE)], check=True)
         tier_result = {}
-        for key, vel, offset in NOTES:
+        for key, vel, offset in notes_to_score:
             prefix = f'{key}-{vel}-'
             name = prefix + str(offset)
             a, b = [d / (name + '.wav') for d in (ref, dest)]
@@ -145,7 +159,11 @@ def measure(args):
             off = OFF + offset
             x_held, y_held = [read(d / (prefix + 'hold.wav')) for d in (ref, dest)]
             envelope_error = release_envelope(y, y_held, off) - release_envelope(x, x_held, off)
+            frequency = 440 * 2 ** ((key - 69) / 12)
+            kernel = np.hanning(len(xs)) * np.exp(-2j * np.pi * frequency * np.arange(len(xs)) / RATE)
+            fundamental_ratio = np.sum(ys[:, 0] * kernel) / np.sum(xs[:, 0] * kernel)
             tier_result[name] = {**compare_pcm(a, b),
+                'held_fundamental_phase_delta_deg': float(np.angle(fundamental_ratio, deg=True)),
                 'release_envelope_rmse': float(np.sqrt(np.mean(envelope_error**2))),
                 'held_level_delta_db': float(10 * np.log10(np.mean(ys**2) / np.mean(xs**2))),
                 'held_relative_rms': float(np.sqrt(np.mean((ys-xs)**2) / np.mean(xs**2))),
@@ -227,6 +245,8 @@ def main():
     cmds = parser.add_subparsers(dest='command', required=True)
     cap = cmds.add_parser('capture')
     cap.add_argument('directory', type=Path)
+    cap.add_argument('--note', action='append', type=note_case, metavar='KEY-VELOCITY-OFFSET',
+                     help='Repeat to capture a separate validation set. Offset is 0–31 frames.')
     for k in ('runner', 'plugin', 'preset'):
         cap.add_argument('--' + k, type=Path, required=True)
     meas = cmds.add_parser('measure')

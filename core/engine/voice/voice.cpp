@@ -230,6 +230,7 @@ void Voice::reset() noexcept
 {
     setActive (false);
     released = false;
+    classicAmpFiltered = false;
     voiceZeroOutput = false;
     for (auto& e : env)
         e.kill();
@@ -379,6 +380,7 @@ void Voice::start (const NoteStart& n, float lastOutL, float lastOutR) noexcept
             carriedEnv[i] = env[i].current();
     setActive (true);
     released = false;
+    classicAmpFiltered = false;
     killFading = false;
     killElapsed = 0.0f;
     keyNum = n.key;
@@ -520,12 +522,12 @@ void Voice::legatoTo (const NoteStart& n) noexcept
     released = false;
 }
 
-void Voice::setAmpReleaseEnd (const EnvSettings& settings) noexcept
+void Voice::setAmpRampEnd (float stageLength) noexcept
 {
-    const double samplesLeft = std::max (0.0, settings.release - env[0].stageSeconds()) * gl->sampleRate;
+    const double samplesLeft = std::max (0.0, stageLength - env[0].stageSeconds()) * gl->sampleRate;
     ampRampEnd = kControlPeriod;
     if (samplesLeft < kControlPeriod - ampRampStart)
-        ampRampEnd = static_cast<uint8_t> (ampRampStart + static_cast<int> (std::ceil (samplesLeft)));
+        ampRampEnd = static_cast<uint8_t> (ampRampStart + static_cast<int> (std::lround (samplesLeft)));
 }
 
 void Voice::release (float velocity) noexcept
@@ -550,7 +552,7 @@ void Voice::release (float velocity) noexcept
         }
         ampRampStart = nextControlSample;
         env[0].noteOff (ampPrev);
-        setAmpReleaseEnd (envCache[0]);
+        setAmpRampEnd (envCache[0].release);
         ampCur = env[0].advance (envCache[0], (kControlPeriod - ampRampStart) / gl->sampleRate);
     }
     else
@@ -1121,6 +1123,17 @@ void Voice::tick (const TickGlobals& g, int voiceIndex, int periodPos) noexcept
         s.hold *= vc.envFactor;
         s.decay *= vc.envFactor;
         s.release *= vc.envFactor;
+        if (e == 0 && g.base[pi.classicMatrixTransfer] >= 0.5f)
+        {
+            // The imported amplitude segments count whole samples. The named
+            // 1 ms attack spans 44, 47 and 95 samples at 44.1, 48 and 96 kHz.
+            const auto wholeSamples = [&g] (float seconds)
+            {
+                return static_cast<float> (std::floor (std::nextafter (seconds, 0.0f) * g.sampleRate) / g.sampleRate);
+            };
+            s.attack = wholeSamples (s.attack);
+            s.release = wholeSamples (s.release);
+        }
     };
     // the velocity and note sources read through their curves (content.curves); with curve.velocity.legato / curve.note.legato a legato transition glides with master.portamento.time
     const CompiledModCurve* velCurve = g.lfoContent != nullptr ? &g.lfoContent->velocityCurve : nullptr;
@@ -1249,8 +1262,13 @@ void Voice::tick (const TickGlobals& g, int voiceIndex, int periodPos) noexcept
         }
         const double stepDt = e == 0 && ampRampStart > 0 ? (kControlPeriod - ampRampStart) / g.sampleRate
             : (decimated ? 4.0 * dt : dt);
-        if (e == 0 && linearAmpEnv && !killFading && env[e].fineStage() == Envelope::release)
-            setAmpReleaseEnd (s);
+        if (e == 0 && linearAmpEnv && !killFading)
+        {
+            if (env[e].fineStage() == Envelope::release)
+                setAmpRampEnd (s.release);
+            else if (env[e].fineStage() == Envelope::attack && s.sustain == 1.0f)
+                setAmpRampEnd (s.attack);
+        }
         const float v = env[e].advance (s, stepDt);
         envOut[e] = linearAmpEnv ? v : v * v;
     }
@@ -1480,6 +1498,8 @@ void Voice::tick (const TickGlobals& g, int voiceIndex, int periodPos) noexcept
     const float noteSemis = noteSemisKnobless + P (mi.transpose) + P (mi.tune) * 0.01f;
 
     // ---- amplitude: envelope 1, velocity
+    const bool outputTail = classicAmpFiltered && env[0].finished() && std::any_of (std::begin (osc), std::end (osc),
+        [] (const WtOsc& wt) { return wt.hasClassicAmpTail(); });
     float voiceAmp = 1.0f;
     {
     SB_SECTION (sections::tickAmp);
@@ -1511,7 +1531,7 @@ void Voice::tick (const TickGlobals& g, int voiceIndex, int periodPos) noexcept
         // the voice ends when the amplitude envelope is done (the last period still fades to zero); an imported voice also waits for the releases of envelopes 2 and 3, which keep
         // the source voice alive and gate what the amplitude envelope does not reach (a Sample oscillator, an envelope driven level)
         const bool otherEnvelopesDone = g.base[pi.classicMatrixTransfer] < 0.5f || (env[1].finished() && env[2].finished());
-        if ((ampCur <= 0.0f && ampPrev <= 0.0f && otherEnvelopesDone) || (killFading && killGain <= 0.0f && ampPrev <= 0.0f))
+        if ((ampCur <= 0.0f && ampPrev <= 0.0f && otherEnvelopesDone && !outputTail) || (killFading && killGain <= 0.0f && ampPrev <= 0.0f))
         {
             setActive (false);
             voiceZeroOutput = false;
@@ -1528,7 +1548,7 @@ void Voice::tick (const TickGlobals& g, int voiceIndex, int periodPos) noexcept
     const bool wasZeroOutput = voiceZeroOutput;
     const bool ampZero = ampCur <= 0.0f && ampPrev <= 0.0f;
     const bool velZero = velGain <= 0.0f && velGainPrev <= 0.0f;
-    bool canSkipVoice = g.zeroVoiceSkip && !g.referenceControl && !fresh && !g.needSourceMeters
+    bool canSkipVoice = !outputTail && g.zeroVoiceSkip && !g.referenceControl && !fresh && !g.needSourceMeters
                         && declickPos == 0 && (g.usedSources & kAudioSrcMask) == 0 && (velZero || ampZero);
     if (canSkipVoice && !velZero)
     {
@@ -1593,6 +1613,8 @@ void Voice::tick (const TickGlobals& g, int voiceIndex, int periodPos) noexcept
             if (P (oi.on) >= 0.5f && static_cast<int> (P (oi.type) + 0.5f) == kOscTypeWavetable && g.base[oi.uniLaw] >= 0.5f && clamp01 (P (oi.randomPhase) * 0.01f) > 0.0f)
                 drawLanes += std::clamp (static_cast<int> (P (oi.uniVoices) + 0.5f), 1, WtOsc::kMaxVoices) - 1;
         }
+        const bool isolatedA = P (pi.osc[0].on) >= 0.5f && P (pi.osc[1].on) < 0.5f && P (pi.osc[2].on) < 0.5f
+            && P (pi.osc[3].on) < 0.5f && P (pi.noise.on) < 0.5f;
         for (int o = 0; o < 4; ++o)
         {
             const OscIdx& oi = pi.osc[o];
@@ -1606,7 +1628,7 @@ void Voice::tick (const TickGlobals& g, int voiceIndex, int periodPos) noexcept
             if (type == kOscTypeWavetable && g.base[oi.uniLaw] >= 0.5f && randomPhase > 0.0f)
             {
                 const int voices = cappedUnisonVoices (static_cast<int> (P (oi.uniVoices) + 0.5f), g.maxUnison, true);
-                osc[o].startClassicPhase (startPhase, randomPhase, rng, noteSerial, o, voices, classicOpening, classicPrngProfile, classicHistory, g.forcedStartDraw, drawLanes, g.startLfos);
+                osc[o].startClassicPhase (startPhase, randomPhase, rng, noteSerial, o, voices, classicOpening, classicPrngProfile, classicHistory, g.forcedStartDraw, drawLanes, g.startLfos, isolatedA ? g.startHeldKeys : -1);
             }
             else
                 osc[o].start (startPhase, randomPhase, rng);
@@ -1853,22 +1875,22 @@ void Voice::tick (const TickGlobals& g, int voiceIndex, int periodPos) noexcept
             t.semis = base + snapTranspose (op.transposeSnap, base, op.transpose) + op.tune001 + coarseSemis + (vcApplies && track ? vc.detuneSemis : 0.0f);
             pitchTap[tapIdx] = t.semis;
             pitchTapOn[tapIdx] = true;
-            // The measured classic wavetable tuning reference is 7.04 ppm above equal temperament.
-            if (op.law == 1)
-                t.semis += 0.000122f;
             if (pmode == 2 && oi.hzOffset >= 0)
             {
                 // imported Ratio mode: f = ratio * f(note) + Hz offset (offset within +-1000 Hz; a negative sum plays its magnitude; m-510)
                 const float hz = std::clamp (P (oi.hzOffset), -1000.0f, 1000.0f);
                 if (hz != 0.0f)
                 {
-                    const double f = 440.0 * std::exp2 ((static_cast<double> (t.semis) - 69.0) / 12.0) + static_cast<double> (hz);
-                    t.semis = static_cast<float> (69.0 + 12.0 * std::log2 (std::max (std::fabs (f), 0.01) / 440.0));
+                    const double a4 = op.law == 1 ? classicwt::kReferenceA4 : 440.0;
+                    const double f = a4 * std::exp2 ((static_cast<double> (t.semis) - 69.0) / 12.0) + static_cast<double> (hz);
+                    t.semis = static_cast<float> (69.0 + 12.0 * std::log2 (std::max (std::fabs (f), 0.01) / a4));
                 }
             }
             t.frame = op.frame;
             t.frameSpread = op.frameSpread;
-            t.level = op.level;
+            // Imported wavetable gain measured on a constant cycle, before the unity-DC output filter.
+            constexpr float classicWavetableGain = 1.00667108f;
+            t.level = op.law == 1 ? op.level * classicWavetableGain : op.level;
             t.startPhase = op.law == 1 ? P (oi.phase) * (1.0f / 360.0f) : 0.0f;
             t.pan = std::clamp (op.pan + vcPan, -1.0f, 1.0f);
             t.panRight = std::clamp (op.panRight + vcPan, -1.0f, 1.0f);
@@ -1943,8 +1965,9 @@ void Voice::tick (const TickGlobals& g, int voiceIndex, int periodPos) noexcept
             t.scalarWarp = g.scalarWarp;
             t.blendLevels = g.quality >= 2 && (synthyboy::measure::off() & synthyboy::measure::kLevelBlend) == 0; // tier high: the band limit levels of the plain table read are cross-faded (WtOsc::mipBlend)
             t.shareMorph = g.lowShareMorph;
-            // an imported plain table at tier high reads cycles built to the exact harmonic count of the pitch (WtOsc::updateMorph, buildBandCycle): the measured reference keeps every harmonic below Nyquist and none above
-            t.exactBand = t.blendLevels && t.law == 1 && t.morphType == kMorphNone && t.frameSpread == 0.0f && !t.oversample && t.warp[0] == 0 && t.warp[1] == 0
+            // A single-voice plain table uses the same band limit at every tier. The resource mask
+            // already reserves its cycle buffer; multiple unison lanes use the tier policy.
+            t.exactBand = (t.blendLevels || op.voicesRaw == 1) && t.law == 1 && t.morphType == kMorphNone && t.frameSpread == 0.0f && !t.oversample && t.warp[0] == 0 && t.warp[1] == 0
                 && (synthyboy::measure::off() & synthyboy::measure::kExactBand) == 0;
             t.remap = nullptr;
             if (cs != nullptr)
@@ -2356,6 +2379,43 @@ void Voice::render (const MixOut& out, int n, int t0) noexcept
     }
     SB_SECTION (sections::renderOther);
     const float invP = 1.0f / static_cast<float> (kControlPeriod);
+    // A single wavetable with both voice filters bypassed has a common
+    // amplitude gate for all its outputs. Its measured output filter follows ENV1.
+    const bool plainAmpRoute = gl->base[pidx->classicMatrixTransfer] >= 0.5f
+        && !filtOn[0] && !filtOn[1] && filtEnv1[0] && filtEnv1[1]
+        && !noiseCh.on && std::count (std::begin (oscOn), std::end (oscOn), true) == 1
+        && (gl->usedSources & (((uint64_t (1) << 7) - 1) << kSrcOscA)) == 0;
+    classicAmpFiltered = false;
+    float ampK[kControlPeriod];
+    if (ampRampStart == 0 && ampRampEnd == kControlPeriod)
+        simd::rampLerp (ampK, ampPrev, ampCur, t0, n, invP);
+    else
+    {
+        const int rampSamples = std::clamp (ampRampEnd - t0, 0, n);
+        if (rampSamples > 0)
+            simd::rampLerp (ampK, ampPrev, ampCur, t0 - ampRampStart, rampSamples, 1.0f / static_cast<float> (ampRampEnd - ampRampStart));
+        std::fill (ampK + rampSamples, ampK + n, ampCur);
+    }
+    // Interpolate the exponential release itself between its control endpoints.
+    // The sample increments form a geometric series; one exponent per span
+    // gives the multiplier for the whole audio-rate ramp.
+    if (plainAmpRoute && released && !killFading && ampPrev != ampCur && envCache[0].release > 0.0f)
+    {
+        const int length = ampRampEnd - ampRampStart;
+        const int count = std::clamp (ampRampEnd - t0, 0, n);
+        const double slope = envCache[0].releaseCurve / (envCache[0].release * gl->sampleRate);
+        if (count > 0 && std::fabs (slope * length) > 1.0e-5)
+        {
+            const double scale = (ampCur - ampPrev) / std::expm1 (slope * length);
+            const double multiplier = std::exp (slope);
+            double power = std::exp (slope * (t0 - ampRampStart + 1));
+            for (int k = 0; k < count; ++k)
+            {
+                ampK[k] = static_cast<float> (ampPrev + scale * (power - 1.0));
+                power *= multiplier;
+            }
+        }
+    }
     float oscL[4][kControlPeriod], oscR[4][kControlPeriod];
     // the targets: 0 Main, 1 Bus 1, 2 Bus 2, 3 Direct; "E" = through the amplitude envelope (env 1 on), "N" = past it
     // only the targets and filter inputs that something is added to are cleared (usedT / usedFin); the rest is never read
@@ -2639,9 +2699,16 @@ void Voice::render (const MixOut& out, int n, int t0) noexcept
         float w0 = 1.0f, w1 = 1.0f;
         if (lib[o] && (lib[o]->type() != kOscTypeWavetable || lib[o]->libraryRunning()))
             lib[o]->wavetableWeights (t0, n, w0, w1);
+        float rawL[kControlPeriod], rawR[kControlPeriod];
+        const bool meterRaw = out.srcSq != nullptr || out.meterL != nullptr;
+        bool filtered = false;
         if (w0 > 0.0f || w1 > 0.0f)
         {
-            osc[o].render (t0, n, oscL[o], oscR[o], cross, gl->sampleRate);
+            const bool gate = plainAmpRoute && oscEnv1[o] && w0 == 1.0f && w1 == 1.0f
+                && (!lib[o] || !lib[o]->libraryRunning());
+            filtered = osc[o].render (t0, n, oscL[o], oscR[o], cross, gl->sampleRate, gate ? ampK : nullptr,
+                                      gate && meterRaw ? rawL : nullptr, gate && meterRaw ? rawR : nullptr);
+            classicAmpFiltered |= filtered;
             if (w0 != 1.0f || w1 != 1.0f)
             {
                 // (k + 1) / n = (k + 1) * (1 / n) exactly when n is a power of two (see WtOsc::render)
@@ -2667,7 +2734,7 @@ void Voice::render (const MixOut& out, int n, int t0) noexcept
             simd::addTo (oscL[o], tl, n);
             simd::addTo (oscR[o], tr, n);
         }
-        simd::halfSum (oscMono[o] + t0, oscL[o], oscR[o], n);
+        simd::halfSum (oscMono[o] + t0, filtered && meterRaw ? rawL : oscL[o], filtered && meterRaw ? rawR : oscR[o], n);
         if (o == 3 && classicSubPulseCross)
         {
             // Measured Serum Sub kPulse has inverted polarity (+0.745 for 73-75% / -0.745 for 25-27% with DC mean) vs zero-mean 25% kWavetableSub frame 5 (+1.0 / -0.333).
@@ -2693,7 +2760,7 @@ void Voice::render (const MixOut& out, int n, int t0) noexcept
             const float pk = peakOf (oscMono[o] + t0, n);
             out.srcSq[o] += pk * pk;   // the strips of the mixer: A 0, B 1, C 2, D 3, Noise 4, Filter 1 5, Filter 2 6
         }
-        meterSource (o, oscL[o], oscR[o]);
+        meterSource (o, filtered && meterRaw ? rawL : oscL[o], filtered && meterRaw ? rawR : oscR[o]);
         route (o, oscDest[o], oscEnv1[o], oscL[o], oscR[o], oscBlend[o], oscBlendCos[o], oscBlendSin[o], oscSend[o][0], oscSend[o][1]);
     }
     if (noiseCh.on && (noiseGain > 0.0f || noiseGainPrev > 0.0f))
@@ -2977,16 +3044,9 @@ void Voice::render (const MixOut& out, int n, int t0) noexcept
     // ---- amplitude, velocity, declick, fade (only the targets that received something are mixed: the others would add exact zeros)
     SB_SECTION (sections::renderFinal);
     float lastL = 0.0f, lastR = 0.0f;
-    float ampK[kControlPeriod], vgK[kControlPeriod];
-    if (ampRampStart == 0 && ampRampEnd == kControlPeriod)
-        simd::rampLerp (ampK, ampPrev, ampCur, t0, n, invP);
-    else
-    {
-        const int rampSamples = std::clamp (ampRampEnd - t0, 0, n);
-        if (rampSamples > 0)
-            simd::rampLerp (ampK, ampPrev, ampCur, t0 - ampRampStart, rampSamples, 1.0f / static_cast<float> (ampRampEnd - ampRampStart));
-        std::fill (ampK + rampSamples, ampK + n, ampCur);
-    }
+    float vgK[kControlPeriod];
+    if (classicAmpFiltered)
+        std::fill_n (ampK, n, 1.0f);
     simd::rampLerp (vgK, velGainPrev, velGain, t0, n, invP);
     for (int tg = 0; tg < 4; ++tg)
     {
