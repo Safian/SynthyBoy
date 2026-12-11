@@ -636,7 +636,7 @@ const Rule kDelay[] = {
     { "FX", "kParamTimeR", "delay.time2", Conv::ms, 1, 0, C, 0.07642, nullptr, "delay_tempo_sync_flattened" },
     { "FX", "kParamFeedback", "delay.feedback", Conv::lin, 1, 0, X, 40, nullptr, "" },
     { "FX", "kParamFreq", "delay.filter_cutoff", Conv::lin, 1, 0, X, 848.52814, nullptr, "" },
-    { "FX", "kParamBW", "delay.filter_spread", Conv::lin, 12.12, 0, A, 6.74923, nullptr, "delay_bandwidth_as_spread" },
+    { "FX", "kParamBW", "delay.filter_spread", Conv::lin, 100.0 / 8.25, 0, X, 6.74923, nullptr, "" },
     { "FX", "kParamMode", "delay.style", Conv::lin, 1, 1, A, 0, nullptr, "delay_mode_nearest_style" },
     { "FX", "kParamHQ", "delay.hq", Conv::boolean, 1, 0, X, 1, nullptr, "" },
     // GROUPA1 (WP-10, A351): one scalar per channel (Serum manual p.166: 1.1 = 110 %), the same unit as ours

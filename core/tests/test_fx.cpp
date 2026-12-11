@@ -280,7 +280,7 @@ TEST (fx_imported_delay_loop_band_follows_the_measured_width_at_bw_3_28)
     const auto gainDb = [&] (float f)
     {
         synthyboy::synth::LoopBand band;
-        band.setImported (685.6655f, 3.2816f, sr);
+        band.setImported (685.6655f, 3.2816f);
         double peak = 0.0;
         for (int i = 0; i < 48000; ++i)
         {
@@ -301,7 +301,7 @@ TEST (fx_imported_delay_loop_band_rolls_off_like_two_bilinear_poles_at_the_top)
     const auto gainDb = [&] (float bw, float f)
     {
         synthyboy::synth::LoopBand band;
-        band.setImported (685.6655f, bw, sr);
+        band.setImported (685.6655f, bw);
         double peak = 0.0;
         for (int i = 0; i < 48000; ++i)
         {
@@ -3564,6 +3564,47 @@ TEST (fx_imported_delay_first_echo_follows_the_measured_band)
             std::printf ("    bw %.3f at %.0f Hz: %.2f dB, want %.2f dB\n", probe.bwKnob, probe.hz, gainDb, probe.wantDb);
         CHECK_NEAR (gainDb, probe.wantDb, 0.8);
     }
+}
+
+// Discrete first and second Normal echoes fitted to a settled stereo pulse (m-661).
+TEST (fx_imported_normal_delay_separates_first_tap_and_feedback_timing)
+{
+    for (const int rate : { 44100, 48000, 96000 })
+        for (const bool hq : { false, true })
+        {
+            synth::Delay delay;
+            delay.prepare (rate);
+            synth::Delay::Params p;
+            p.classicMix = true;
+            p.hq = hq;
+            p.timeL = p.timeR = 0.5f;
+            p.mix = 1.0f;
+            p.feedback = 0.4f;
+            p.cutoff = 1462.8268f;
+            p.spread = 1.4510711f / 8.25f;
+            delay.set (p);
+            const int first = rate / 2 - (hq ? 2 : 1);
+            const int second = first + rate / 2 - (hq ? 1 : 0);
+            std::vector<float> left (rate + 16), right (left.size());
+            left[0] = 1.0f;
+            delay.process (left.data(), right.data(), static_cast<int> (left.size()));
+            CHECK_NEAR (left[first - 1], 0.0, 1e-6);
+            CHECK_NEAR (left[first], 0.16949755, 1e-6);
+            CHECK_NEAR (left[first + 1], 0.27544369, 2e-6);
+            CHECK_NEAR (left[second - 1], 0.0, 1e-6);
+            CHECK_NEAR (left[second], 0.4 * 0.16949755 * 0.16949755, 1e-6);
+            CHECK (std::all_of (right.begin(), right.end(), [] (float v) { return v == 0.0f; }));
+
+            delay.reset();
+            p.classicFreeTime = true;
+            p.timeL = p.timeR = 0.001f;
+            delay.set (p);
+            float pulse[16] = { 1.0f }, silent[16] = {};
+            delay.process (pulse, silent, 16);
+            const int shortest = hq ? 6 : 2;
+            CHECK_NEAR (pulse[shortest - 1], 0.0, 1e-6);
+            CHECK_NEAR (pulse[shortest], 0.16949755, 1e-6);
+        }
 }
 
 // Imported Delay with BeatSync off (classicFreeTime): L=42.01ms / R=77.31ms lands at 1968 / 3662 samples (41.00 / 76.29 ms at 48 kHz),

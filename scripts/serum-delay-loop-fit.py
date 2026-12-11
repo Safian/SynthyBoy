@@ -5,7 +5,7 @@
 """Usage: scripts/serum-delay-loop-fit.py WET.wav [WET2.wav ...] --freq HZ [--t0 1.0] [--period 0.5] [--len 0.12] [--echo 1] [--lo 300] [--hi 16000] [--sr 48000]
 
 WET is the capture of a short burst through a feedback delay (as for scripts/serum-delay-loop-response.py): the energy of echo k + 1 over echo k per third-octave band between --lo and
---hi is the loop response of one pass in dB. The model is the imported loop band of the engine (LoopBand::setImported): the signal times a gain goes through a bilinear one pole low pass at
+--hi is the loop response of one pass in dB. This frequency-band diagnostic fits a two-pole approximation: the signal times a gain goes through a bilinear one pole low pass at
 centre * 2^radius, the output is that signal minus the same signal through a bilinear one pole low pass at centre * 2^-radius, with centre = 1.06 x --freq. Free are the radius (octaves) and a
 level offset (dB); the printed values are the best radius, the offset, the largest band error and the error per band. Several files give one fit each. Exit 0; 1 on a bad file."""
 import argparse

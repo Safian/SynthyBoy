@@ -41,51 +41,23 @@ inline float loopLimit (float v) noexcept
 struct LoopBand
 {
     OnePole hi, lo;
-    Biquad narrow;
+    Biquad importedBand;
     float aHi = 1.0f, aLo = 1.0f, gain = 1.0f;
-    float sHi = 0.0f, sLo = 0.0f; // the state of the two bilinear one poles of the imported band
-    bool useNarrow = false, bilinear = false;
-    void reset() noexcept { hi.reset(); lo.reset(); narrow.reset(); sHi = sLo = 0.0f; }
-    /** Imported delays: the band measured on the source (first echo of a clean saw, one capture per BW knob value, in octaves). Centre 1.06 x the Freq knob. Above BW 1.9
-        two bilinear (trapezoidal) one poles at +-radius octaves around the centre (the radius per BW knob fitted to the echo-to-echo response of the source, 0.1 dB over 300 Hz .. 16 kHz, m-495), below it the equivalent second order band pass with its measured Q (complex poles). */
-    void setImported (float freqHz, float bwOctaves, double sr) noexcept
+    bool imported = false;
+    void reset() noexcept { hi.reset(); lo.reset(); importedBand.reset(); }
+    /** The imported echo uses a constant-peak band pass. Its normalized frequency stays fixed when
+        the host rate changes. Bandwidth is expressed in octaves between the half-power frequencies. */
+    void setImported (float freqHz, float bwOctaves) noexcept
     {
-        static constexpr float widths[] = { 1.9f, 2.2f, 2.6f, 3.0f, 3.2816f, 3.8f, 4.587f, 5.3f, 6.0f, 7.0f, 8.25f };
-        static constexpr float radii[] = { 1.293f, 1.69f, 2.13f, 2.518f, 2.771f, 3.203f, 3.772f, 4.18f, 4.473f, 4.736f, 4.9f };
-        static constexpr float narrowWidths[] = { 0.5f, 1.0f, 1.9f };
-        static constexpr float narrowQ[] = { 1.10f, 0.80f, 0.36f };
-        static constexpr float narrowExtraDb[] = { 0.0f, 0.0f, 0.0f }; // unit peak: the first echo peak of the source is the flat echo gain
-        const float centre = freqHz * 1.06f;
-        const float w = std::clamp (bwOctaves, 0.5f, 8.25f);
-        if (w <= 1.9f)
-        {
-            const int i = w < 1.0f ? 0 : 1;
-            const float t = (w - narrowWidths[i]) / (narrowWidths[i + 1] - narrowWidths[i]);
-            const float q = std::exp (std::log (narrowQ[i]) + t * (std::log (narrowQ[i + 1]) - std::log (narrowQ[i])));
-            const float w0 = kTwoPif * std::clamp (centre, 10.0f, static_cast<float> (sr) * 0.45f) / static_cast<float> (sr);
-            const float alpha = std::sin (w0) / (2.0f * q);
-            const float extra = std::pow (10.0f, (narrowExtraDb[i] + t * (narrowExtraDb[i + 1] - narrowExtraDb[i])) * 0.05f);
-            narrow.set (alpha * extra, 0.0f, -alpha * extra, 1.0f + alpha, -2.0f * std::cos (w0), 1.0f - alpha);
-            useNarrow = true;
-            return;
-        }
-        useNarrow = false;
-        bilinear = true;
-        int i = 0;
-        while (i < 9 && w > widths[i + 1])
-            ++i;
-        const float t = (w - widths[i]) / (widths[i + 1] - widths[i]);
-        const float radius = radii[i] + t * (radii[i + 1] - radii[i]);
-        const float fHi = std::max (centre * std::exp2 (radius), 1.0f), fLo = std::clamp (centre * std::exp2 (-radius), 1.0f, static_cast<float> (sr) * 0.4535f);
-        const auto bilinearGain = [sr] (float hz) { const float g = std::tan (std::min (kPif * hz / static_cast<float> (sr), 1.5533f)); return g / (1.0f + g); };
-        aHi = bilinearGain (fHi);
-        aLo = bilinearGain (fLo);
-        gain = fLo / fHi + 1.0f;
+        const double angle = (6.283185307179586 / 44100.0) * std::clamp (freqHz, 40.0f, 18000.0f);
+        const double width = std::clamp (bwOctaves, 0.75f, 8.25f) * (26.0 / 15.0);
+        const double alpha = std::sin (angle) * std::sinh (0.5 * std::log (2.0) * width);
+        importedBand.set (alpha, 0.0, -alpha, 1.0 + alpha, -2.0 * std::cos (angle), 1.0 - alpha);
+        imported = true;
     }
     void set (float cutoffHz, float spread, double sr) noexcept
     {
-        useNarrow = false;
-        bilinear = false;
+        imported = false;
         const float radius = spread * 96.0f;
         const float nyq = static_cast<float> (sr) * 0.4535f;
         const float fHi = std::clamp (cutoffHz * std::exp2 ((radius) / 12.0f), 1.0f, nyq), fLo = std::clamp (cutoffHz * std::exp2 (-radius / 12.0f), 1.0f, nyq);
@@ -93,19 +65,11 @@ struct LoopBand
         aLo = OnePole::coefficient (fLo, sr);
         gain = fLo / fHi + 1.0f;
     }
-    void copyCoefficients (const LoopBand& o) noexcept { bilinear = o.bilinear; aHi = o.aHi; aLo = o.aLo; gain = o.gain; useNarrow = o.useNarrow; narrow.copyCoefficients (o.narrow); }
+    void copyCoefficients (const LoopBand& o) noexcept { imported = o.imported; aHi = o.aHi; aLo = o.aLo; gain = o.gain; importedBand.copyCoefficients (o.importedBand); }
     float process (float x) noexcept
     {
-        if (useNarrow)
-            return narrow.process (x);
-        if (bilinear)
-        {
-            const float vh = (x * gain - sHi) * aHi, l = vh + sHi;
-            sHi = l + vh;
-            const float vl = (l - sLo) * aLo, lp = vl + sLo;
-            sLo = lp + vl;
-            return l - lp;
-        }
+        if (imported)
+            return importedBand.process (x);
         const float l = hi.process (x * gain, aHi);
         return l - lo.process (l, aLo);
     }
@@ -139,6 +103,7 @@ public:
         for (auto& d : line) d.reset();
         for (auto& b : band) b.reset();
         primed = false;
+        previousRead = {};
         mixDryRamp.reset();
         mixWetRamp.reset();
         fbRamp.reset();
@@ -160,15 +125,16 @@ public:
         const float sr = static_cast<float> (sampleRate);
         // the target periods (seconds) of the two sides; Mid ping pong adds the right time to the left side
         float tL = p.timeL * p.offsetL, tR = (p.style == 0 ? p.timeL : p.timeR) * p.offsetR;
+        const bool importedStereo = p.classicMix && p.style == 1;
         if (p.classicFreeTime)
         {
-            const float freeOffset = 0.001f + 2.0f / sr;
+            const float freeOffset = 0.001f + (importedStereo ? 0.0f : 2.0f / sr);
             tL -= freeOffset;
             tR -= freeOffset;
         }
         if (p.style == 3 && !p.classicMix)
             tL = tL + tR;
-        const float minSec = (p.classicFreeTime ? 8.0f : 3.0f) / sr;
+        const float minSec = (p.classicFreeTime && (! importedStereo || p.hq) ? 8.0f : 3.0f) / sr;
         const float fTarget[2] = { 1.0f / std::clamp (tL, minSec, 4.0f), 1.0f / std::clamp (tR, minSec, 4.0f) };
         if (!primed)
         {
@@ -187,7 +153,7 @@ public:
         if (!bandValid || !sameBits (p.cutoff, bandCutoff) || !sameBits (p.spread, bandSpread) || !sameBits (sr, bandSr) || p.classicMix != bandClassic)
         {
             if (p.classicMix) // the imported spread is the source BW knob in octaves over 8.25
-                band[0].setImported (p.cutoff, p.spread * 8.25f, sampleRate);
+                band[0].setImported (p.cutoff, p.spread * 8.25f);
             else
                 band[0].set (p.cutoff, p.spread, sampleRate);
             bandClassic = p.classicMix;
@@ -209,6 +175,10 @@ public:
             return a > 0.0f ? std::copysign (std::pow (a, exp), f) : 0.0f;
         };
         const float fbLStatic = scaleFb (fb, fbExpL), fbRStatic = scaleFb (fb, fbExpR);
+        // Reads precede the write. Normal mode's first tap leads nominal time by two samples
+        // in HQ and by one otherwise. Feedback returns one sample after the audible tap.
+        const int readOffset = importedStereo ? (p.hq ? 3 : 2) : 0;
+        const float minimumRead = importedStereo ? (p.hq ? 5.0f : 1.0f) : 3.0f;
         const float glideNow = glide; // (a member: copied, the stores to l and r may alias it as far as the compiler knows)
         for (int i = 0; i < n; ++i)
         {
@@ -221,11 +191,12 @@ public:
                 TapCache& k = tapCache[c];
                 uint32_t bits;
                 std::memcpy (&bits, &fLast[c], sizeof bits);
-                if (!k.valid || bits != k.fBits)
+                if (!k.valid || bits != k.fBits || k.offset != readOffset)
                 {
                     k.fBits = bits;
+                    k.offset = readOffset;
                     k.valid = true;
-                    k.period = std::clamp (sr / fLast[c], 3.0f, 4.0f * sr);
+                    k.period = std::clamp (sr / fLast[c] - static_cast<float> (readOffset), minimumRead, 4.0f * sr);
                     k.cubic = DelayLine::cubicTap (k.period);
                     k.lagValid = false;
                 }
@@ -248,6 +219,8 @@ public:
             const float dryG = rampMix ? mixDryRamp.at (t0, i, invP) : mg.dry;
             const float wetG = rampMix ? mixWetRamp.at (t0, i, invP) : mg.wet;
             float wl = 0.0f, wr = 0.0f, outL = 0.0f, outR = 0.0f;
+            const auto prior = previousRead;
+            previousRead = { rd[0], rd[1] };
             switch (p.style)
             {
                 case 4: // tap -> delay: the left side is a tap of the mono input, the right side is a delay fed by the tap and by itself
@@ -298,8 +271,8 @@ public:
                 {
                     const float fbL = rampFb ? scaleFb (fbNow, fbExpL) : fbLStatic;
                     const float fbR = rampFb ? scaleFb (fbNow, fbExpR) : fbRStatic;
-                    wl = loopLimit (gl + fbL * rd[0]);
-                    wr = loopLimit (gr + fbR * rd[1]);
+                    wl = loopLimit (gl + fbL * (importedStereo ? prior[0] : rd[0]));
+                    wr = loopLimit (gr + fbR * (importedStereo ? prior[1] : rd[1]));
                     line[0].push (band[0].process (wl));
                     line[1].push (band[1].process (wr));
                     break;
@@ -315,6 +288,7 @@ private:
     struct TapCache
     {
         uint32_t fBits = 0;
+        int offset = 0;
         bool valid = false, lagValid = false, lagDivision = false;
         float period = 0.0f;
         DelayLine::CubicTap cubic;
@@ -324,6 +298,7 @@ private:
     double sampleRate = 48000.0;
     std::array<DelayLine, 2> line;
     LoopBand band[2];
+    std::array<float, 2> previousRead {};
     float fLast[2] = {};
     bool primed = false;
     TapCache tapCache[2];
