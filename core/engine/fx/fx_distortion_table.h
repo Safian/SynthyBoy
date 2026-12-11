@@ -32,12 +32,12 @@ inline int distortionTableRowOf (const char* mode) noexcept
 }
 
 /** Our drive (dB) and the gain of the wet signal (dB) of the source drive 0 .. 100 in row `row`. */
-inline void distortionTableLaw (int row, double serumDrive, double& ourDrive, double& wetGainDb) noexcept
+inline void distortionTableLaw (int row, double drivePercent, double& ourDrive, double& wetGainDb) noexcept
 {
     int n = 0;
     const DistortionTableRow* rows = distortionTableRows (n);
     const DistortionTableRow& r = rows[std::clamp (row, 0, n - 1)];
-    const double d = std::clamp (serumDrive, 0.0, 100.0);
+    const double d = std::clamp (drivePercent, 0.0, 100.0);
     int i = 0;
     while (i + 2 < 11 && d > r.pts[i + 1].d) ++i;
     const DistortionTablePoint& a = r.pts[i];

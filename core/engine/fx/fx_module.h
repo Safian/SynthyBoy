@@ -91,7 +91,7 @@ inline float classicRouteOctaves (const char* key) noexcept
     return 0.0f;
 }
 
-/** The Low Cut of an imported reverb is the source position x (0 .. 1) through the importer's law (Plate 20 + 24000 x^3, the other types 20 * 600^(x^2), both up to 12 kHz), and a route
+/** The Low Cut of an imported reverb is the source position x (0 .. 1) mapped to Hz (Plate 20 + 24000 x^3, the other types 20 * 600^(x^2), both up to 12 kHz), and a route
     adds its depth to x (measured on a Hall with depths 0.1 / 0.2 / 0.4 from x = 0: the source equals the static capture at x = 0.099 / 0.198 / 0.396). `reverbType` is the value of
     reverb.type (1 = Plate), `baseHz` the stored cut, `delta` the routed depth in the knob domain. */
 inline float classicReverbLowCut (float reverbType, float baseHz, float delta) noexcept

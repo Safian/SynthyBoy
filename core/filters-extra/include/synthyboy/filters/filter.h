@@ -37,7 +37,7 @@ struct FilterParams
     bool jump = false;      // quality.no_smoothing (engine): the smoothed cutoff and resonance are set to their targets at once
     bool fastCutoff = false;  // Rapid pitch tracking for the imported MG Low 12 model.
     bool linearLadderFeedback = false; // Imported MG Low 12 resonance follows the measured linear feedback law.
-    bool classicImported = false; // Imported classic wavetable preset models use measured Serum filter transfer laws.
+    bool classicImported = false; // Enable the measured transfer laws for the classic filter models.
     float classicDriveGain = 1.0f; // Precomputed drive scale for imported models that apply linear gain before feedback clipping.
     float classicDriveKnee = 0.0f; // Imported phaser: > 0 is the knee of the cubic input stage (small signal gain classicDriveGain), 0 = the tanh stage of the native drive.
     float classicDriveLoopKnee = 0.0f; // Imported phaser on the voice path: > 0 = the cubic stage also saturates the sum of the drive-scaled input and the resonance feedback, at this factor of the knee of the input stage (0 = the feedback is linear).

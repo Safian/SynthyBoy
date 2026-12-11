@@ -3420,7 +3420,7 @@ void SynthEngine::process (const Event* events, int numEvents, float* left, floa
                                && noteTuning.mtsConnected();
     if (blockDirty)
     {
-        // Only FXHyperD (among all FX unit types, regardless of enable state or voice count) advances Serum's shared init PRNG cursor;
+        // Only FXHyperD (among all FX unit types, regardless of enable state or voice count) advances the shared oscillator-start PRNG cursor;
         // Chorus, Delay, Conv, Reverb, EQ, Filter, Comp, Dist, Flanger, Bode, and Utils advance by 0.
         bool hasHyper = false;
         if (base[static_cast<size_t> (pi.classicMatrixTransfer)] >= 0.5f)

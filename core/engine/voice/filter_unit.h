@@ -36,7 +36,7 @@ inline float classicPhaserCutoffHz (float baseHz, float hz) noexcept
     return std::exp2 (l);
 }
 
-/** Serum FlangeHL delay frequency (1/D) follows MIDI 0 (8.1758 Hz) .. 22050 Hz across knob 0..1 while imported filter#.cutoff uses the 135-semitone + 2 note law. */
+/** The FlangeHL delay frequency (1/D) follows MIDI 0 (8.1758 Hz) .. 22050 Hz across knob 0..1 while imported filter#.cutoff uses the 135-semitone + 2 note law. */
 inline float classicFlangeCutoffHz (float importedHz) noexcept
 {
     const float oct = std::log2 (std::max (1.0f, importedHz) / 9.177406f) * (136.7655f / 135.0f);

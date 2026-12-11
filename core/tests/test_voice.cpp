@@ -2434,7 +2434,7 @@ TEST (voice_classic_env1_lfo_delay_hold_and_prefader_crossmod)
         return std::sqrt (sq / static_cast<double> (end - start));
     };
 
-    // 1. Env1 classic curve=0 (Serum 50) is linear amplitude and sustain=50 is 0.25 (-12.04 dB), whereas native stays squared.
+    // 1. Env1 classic curve=0 (midpoint on the reference curve control) is linear amplitude and sustain=50 is 0.25 (-12.04 dB), whereas native stays squared.
     {
         auto eClassic = setup (true);
         auto eNative = setup (false);
@@ -2999,7 +2999,7 @@ TEST (voice_classic_voice_amp_prefilter_and_continuous_phase_mod)
 }
 
 // Under classic_transfer, pre-fader Sub cross-modulation (kPD_SUB) delivers unit-peak oscMono[3] without 1/sqrt(2) excess
-// and renders Sub before Osc 1..3 so carrier/modulator have zero control-period lag (matching Serum sin(x + b*sin(x))).
+// and renders Sub before Osc 1..3 so carrier/modulator have zero control-period lag (matching the reference sin(x + b*sin(x))).
 TEST (voice_classic_sub_prefader_crossmod_unit_level_and_zero_lag)
 {
     auto renderCase = [] (bool classic, float osc4Level, float warpPct)
@@ -3067,7 +3067,7 @@ TEST (voice_classic_sub_prefader_crossmod_unit_level_and_zero_lag)
         return std::tuple<double, double, double, double> (dc, magAt (1), magAt (2), magAt (12));
     };
 
-    // 1. At amount 50% (beta = 5.275 * 0.5^4 * 2*pi = 2.071 rad): zero-lag sin(x + b*sin(x)) has |dc| < 2e-3 and h2 > h1 (Serum sin_pd_0500 h1=0.056, h2=0.214).
+    // 1. At amount 50% (beta = 5.275 * 0.5^4 * 2*pi = 2.071 rad): zero-lag sin(x + b*sin(x)) has |dc| < 2e-3 and h2 > h1 (capture sin_pd_0500 h1=0.056, h2=0.214).
     const auto out50Mute = renderCase (true, 0.0f, 50.0f);
     const auto out50Full = renderCase (true, 100.0f, 50.0f);
     const auto [dc50, h1_50, h2_50, h12_50] = harmonics (out50Mute.left);
@@ -3079,7 +3079,7 @@ TEST (voice_classic_sub_prefader_crossmod_unit_level_and_zero_lag)
         maxDiff50 = std::max (maxDiff50, static_cast<double> (std::fabs (out50Mute.left[i] - out50Full.left[i])));
     CHECK (maxDiff50 < 1.0e-5);
 
-    // 2. At Keys amount 80.7086% (beta = 2.238 cycles): h12 peaks above h1 (Serum sin_pd_0807 h1=0.091, h12=0.146).
+    // 2. At Keys amount 80.7086% (beta = 2.238 cycles): h12 peaks above h1 (capture sin_pd_0807 h1=0.091, h12=0.146).
     const auto out807 = renderCase (true, 0.0f, 80.708605f);
     const auto [dc807, h1_807, h2_807, h12_807] = harmonics (out807.left);
     (void) h2_807;

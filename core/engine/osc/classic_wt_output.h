@@ -31,7 +31,7 @@ inline constexpr float kWavetableTaps1[] = {
 };
 
 // The host-rate wavetable taps of a table read to the exact harmonic count (OscTick::exactBand): the phase of kWavetableTaps1 (the measured onset), the magnitude 1 at every
-// frequency (the reference holds 0.00 dB up to 24 kHz, scripts/serum-alias-probe.py --response; kWavetableTaps1 falls to -10 dB at 24 kHz). scripts/serum-fir-refit.py --flat.
+// frequency (the reference holds 0.00 dB up to 24 kHz; kWavetableTaps1 falls to -10 dB at 24 kHz).
 inline constexpr float kWavetableTapsBand[] = {
     0.001774395f, -0.002044885f, 0.002194202f, -0.002562191f, 0.002747553f, -0.000370923f,
     -0.006581722f, 0.019163180f, -0.038219442f, 0.066800598f, -0.107381177f, 0.158085544f,

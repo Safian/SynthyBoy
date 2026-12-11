@@ -57,14 +57,14 @@ inline float classicVelocity (float velocity, const CompiledModCurve* curve) noe
     return static_cast<float> (std::clamp (static_cast<int> (y * 127.0f + 0.5f), 1, 127)) * (1.0f / 127.0f);
 }
 
-inline double computeSerumStepBeats (float normRate, bool dotted) noexcept
+inline double computeSequencerStepBeats (float normRate, bool dotted) noexcept
 {
     const int k = std::clamp (static_cast<int> (std::llround (9.0 * static_cast<double> (normRate) + 0.5)), 0, 9);
     const double beats = 4.0 * std::exp2 (1 - k);
     return dotted ? beats * 0.75 : beats;
 }
 
-inline double computeSerumFreeHz (float normRate) noexcept
+inline double computeSequencerFreeHz (float normRate) noexcept
 {
     return std::pow (10.0, 2.0 * std::clamp (static_cast<double> (normRate), 0.0, 1.0));
 }
@@ -175,8 +175,8 @@ public:
             ca.wrapPhantom = a.wrapPhantom;
             ca.wrapPhantomNote = a.wrapPhantomNote;
             ca.stepChord = a.stepChord;
-            ca.stepBeats = computeSerumStepBeats (a.rate, a.dotted);
-            ca.freeHz = computeSerumFreeHz (a.rate);
+            ca.stepBeats = computeSequencerStepBeats (a.rate, a.dotted);
+            ca.freeHz = computeSequencerFreeHz (a.rate);
             ca.pattern = a.pattern;
             if (a.regionEndBeats > 0.0f)
                 ca.regionEndBeats = static_cast<double> (a.regionEndBeats);
@@ -198,8 +198,8 @@ public:
             cc.transpose = cl.transpose;
             cc.beatSync = cl.beatSync;
             cc.noteGate = cl.noteGate;
-            cc.stepBeats = computeSerumStepBeats (cl.rate, false);
-            cc.freeHz = computeSerumFreeHz (cl.rate);
+            cc.stepBeats = computeSequencerStepBeats (cl.rate, false);
+            cc.freeHz = computeSequencerFreeHz (cl.rate);
             cc.notes = cl.notes;
             if (cl.regionEndBeats > 0.0f)
                 cc.regionEndBeats = static_cast<double> (cl.regionEndBeats);

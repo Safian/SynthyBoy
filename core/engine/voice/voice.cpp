@@ -303,7 +303,7 @@ float Voice::modulatedSlow (int idx, float b, float d) const noexcept
         for (int o = 0; o < 4; ++o)
             if (idx == pidx->osc[o].tune)
                 return std::clamp (modMemo.value (idx, infos[idx], laws[idx], b, d, (gl->economy & kEconomyMath) != 0), infos[idx].min, infos[idx].max);
-        // Serum unison detune sums modulation in sqrt(d_knob) space before applying the 1.25 curve: detune_pct = 100 * clamp01((base_pct / 100)^0.4 + mod)^2.5.
+        // Classic unison detune sums modulation in sqrt(d_knob) space before applying the 1.25 curve: detune_pct = 100 * clamp01((base_pct / 100)^0.4 + mod)^2.5.
         for (int o = 0; o < 4; ++o)
             if (idx == pidx->osc[o].uniDetune)
             {
@@ -1677,7 +1677,7 @@ void Voice::tick (const TickGlobals& g, int voiceIndex, int periodPos) noexcept
         {
             const OscIdx& oi = pi.osc[o];
             const int type = static_cast<int> (P (oi.type) + 0.5f);
-            // Measured Serum Sub kSine (frame 0) has inverted polarity (-sin) relative to kWavetableSine (+sin).
+            // The measured Sub sine (frame 0) has inverted polarity (-sin) relative to kWavetableSine (+sin).
             const int subWf = (type == kOscTypeSub && o == 3 && oi.frame >= 0 && pi.classicSub >= 0 && g.base[pi.classicSub] >= 0.5f)
                 ? std::clamp (static_cast<int> (std::round (clamp01 (g.base[static_cast<size_t> (oi.frame)] * 0.01f) * 5.0f)), 0, 5)
                 : -1;
@@ -2861,7 +2861,7 @@ void Voice::renderSpan (const MixOut& out, int n, int t0, int outOffset) noexcep
         simd::halfSum (oscMono[o] + t0, filtered && meterRaw ? rawL : oscL[o], filtered && meterRaw ? rawR : oscR[o], n);
         if (o == 3 && classicSubPulseCross)
         {
-            // Measured Serum Sub kPulse has inverted polarity (+0.745 for 73-75% / -0.745 for 25-27% with DC mean) vs zero-mean 25% kWavetableSub frame 5 (+1.0 / -0.333).
+            // The measured Sub pulse has inverted polarity (+0.745 for 73-75% / -0.745 for 25-27% with DC mean) vs zero-mean 25% kWavetableSub frame 5 (+1.0 / -0.333).
             for (int k = 0; k < n; ++k)
                 oscMono[3][t0 + k] = 0.3725f - 1.1175f * oscMono[3][t0 + k];
         }
@@ -2947,7 +2947,7 @@ void Voice::renderSpan (const MixOut& out, int n, int t0, int outOffset) noexcep
         else
         {
             const bool fastNoise = (gl->economy & kEconomyMath) != 0;
-            const float genTrim = classicNoiseGenerator ? 0.47643f : 1.0f; // -6.44 dB generator trim matching Serum noise output
+            const float genTrim = classicNoiseGenerator ? 0.47643f : 1.0f; // -6.44 dB generator trim for the classic noise profile
             const float lScale = 1.41421356f * gl2 * genTrim;
             const float rScale = 1.41421356f * gr2 * genTrim;
             for (int k = 0; k < n; ++k)

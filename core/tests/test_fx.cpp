@@ -1019,7 +1019,7 @@ TEST (fx_imported_high24_passband_follows_the_source_under_resonance)
 }
 
 // The imported DJ Mixer FX filter (fxfilter.classic_mix = 1): a low pass below the centre of the Freq knob, a high pass above it, nothing in the dead zone around the centre; the
-// gains at the listed frequencies are those of the source on noise (Reso 0, Freq knob 0.1 / 0.3 / 0.5 / 0.8 / 0.9; scripts/serum-unit-tf-sweep.py, m-582).
+// gains at the listed frequencies are those of the source on noise (Reso 0, Freq knob 0.1 / 0.3 / 0.5 / 0.8 / 0.9; m-582).
 TEST (fx_imported_dj_mixer_filter_follows_the_measured_sections)
 {
     using namespace synthyboy::synth;
@@ -1070,7 +1070,7 @@ TEST (fx_imported_dj_mixer_filter_follows_the_measured_sections)
     CHECK (std::fabs (gainDb (0.8f, 0.0f, 976.0f, false) - gainDb (0.8f, 0.0f, 976.0f, true)) > 1.0);
 }
 
-// The imported Hard Clip is a clamp at 1.1815 behind a gain per Drive node (sine harmonics at 17 levels, scripts/serum-dist-model-fit.py, m-583): below the ceiling the unit is linear at 0.5048 / 0.5363 /
+// The imported Hard Clip is a clamp at 1.1815 behind a gain per Drive node (sine harmonics at 17 levels, m-583): below the ceiling the unit is linear at 0.5048 / 0.5363 /
 // 0.7572 (Drive 0 / 25 / 50), above it clips at 1.3564 and 2.5237 (Drive 75 / 100); ours reproduces the source fundamental within 0.08 dB over the 17 levels.
 TEST (fx_imported_hard_clip_is_the_measured_clamp)
 {
@@ -5679,7 +5679,7 @@ TEST (fx_imported_ring_mod_carrier_ignores_pan)
 
 // The imported High 12 FX filter is an analogue second order high pass: on noise captures of the source (Freq knob 0.35, Wet 100) the fit of g s^2 / (s^2 + s / Q + 1) gives the corner 129.9 Hz at
 // every resonance and (resonance percent, passband dB, Q) = (0, 0.00, 0.502), (10, -2.94, 1.152), (25, -6.04, 1.723), (50, -9.57, 3.172), (75, -12.06, 7.251) at 0.05 to 0.13 dB rms; the
-// native High 12 (SVF, no passband compensation) has the corner at the importer Hz and 0 dB passband at every resonance.
+// native High 12 (SVF, no passband compensation) has the corner at the stored cutoff frequency and 0 dB passband at every resonance.
 TEST (fx_imported_high12_follows_the_measured_passband_gain_and_q)
 {
     using namespace synthyboy::synth;

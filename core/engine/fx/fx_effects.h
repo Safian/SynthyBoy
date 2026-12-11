@@ -1744,7 +1744,7 @@ struct BiquadD
     }
 };
 
-/** Classic Utility DSP path for Serum 2 FXUtils imports: 24 dB/oct Butterworth HPF, 12 dB/oct
+/** Classic Utility signal path: 24 dB/oct Butterworth HPF, 12 dB/oct
     Butterworth LPF, LR4 mono bass crossover, pre-Width Balance, Polarity, and 0..500% Width. */
 class ClassicUtility
 {
@@ -1845,7 +1845,7 @@ public:
                 sL = mid + hiSide;
                 sR = mid - hiSide;
             }
-            // Pan/Balance runs before Polarity and Width in Serum FXUtils.
+            // Pan/Balance runs before Polarity and Width in the classic Utility path.
             if (curPan < 0.0f)      sR *= 1.0f + curPan;
             else if (curPan > 0.0f) sL *= 1.0f - curPan;
             if (p.invertL) sL = -sL;

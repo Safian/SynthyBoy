@@ -602,7 +602,7 @@ public:
             useClassicAllpasses = nextClassicAllpasses;
         }
         useClassicRingMod = useClassicMix && filters::extraFilterTypeOf (s.model, s.style) == static_cast<int> (filters::FilterType::RingMod);
-        // The imported DJ Mixer: one measured second order section per knob position (fx_djmixer.h); the knob is recovered from the cutoff of the importer's Freq mapping.
+        // The imported DJ Mixer: one measured second order section per knob position (fx_djmixer.h); recover the knob position from the stored cutoff.
         const bool nextClassicDj = useClassicMix && filters::extraFilterTypeOf (s.model, s.style) == static_cast<int> (filters::FilterType::DJMixerXfer);
         if (nextClassicDj != useClassicDj)
         {
@@ -886,7 +886,7 @@ private:
     };
 
     // The imported High 12 FX filter: an analogue second order high pass g s^2 / (s^2 + s / Q + 1) at the corner of the source cutoff scale (the Freq knob spans 136.782 semitones from
-    // 440 Hz * 2^(-69 / 12), the importer maps it over 135), with the passband gain g = 1 / (1 + 4 r) and Q = 1 / (2 (1 - r^(1/4))) for the resonance r = 0 .. 1 (fit over r = 0 .. 0.85
+    // 440 Hz * 2^(-69 / 12), the stored cutoff spans 135), with the passband gain g = 1 / (1 + 4 r) and Q = 1 / (2 (1 - r^(1/4))) for the resonance r = 0 .. 1 (fit over r = 0 .. 0.85
     // on noise captures, 0.05 .. 0.15 dB rms; above r = 0.9 the Q is capped, the capture resolution stops there). A TPT state variable filter gives the prewarped corner.
     struct ClassicHigh12
     {
@@ -957,7 +957,7 @@ private:
         ControlRamp delayRamp[2];
         double rate = 48000.0;
 
-        /** The delay in seconds the source gives for a Freq knob that the importer maps to `hz`: log-log between the measured knots, 1 / hz beyond them. */
+        /** Delay in seconds for the stored cutoff `hz`: log-log between the measured knots, 1 / hz beyond them. */
         static float delaySeconds (float hz) noexcept
         {
             const float f = std::max (hz, 1.0f);

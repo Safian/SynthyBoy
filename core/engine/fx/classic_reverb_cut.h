@@ -1,4 +1,4 @@
-// SynthyBoy - engine: the position law of the Low Cut of an imported reverb (source knob position x 0 .. 1 against the corner in Hz), one source for the importer and for the route of the unit.
+// SynthyBoy - engine: the position law of the Low Cut of an imported reverb (normalized knob position to corner frequency in Hz).
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #pragma once
@@ -13,7 +13,7 @@ namespace synth
 
 /** The Plate Low Cut: the parameter value (Hz of the pre low cut of ours) at the knob positions 0, 0.1 .. 1. The source corners measured on noise through the isolated Plate (one pole fit of the
     ratio against position 0) are 258 / 741 / 1532 / 2782 / 4668 / 7754 / 13009 / 23168 / 47427 / 141700 Hz at 0.1 .. 1.0; the values here are the ones at which ours measures the same corner
-    with the same fit (scripts/serum-cut-law-scan.sh), a table between the points (log domain) without a mechanism. A corner of the source above the 12 kHz of the parameter is held at the 12 kHz. */
+    with the same fit. Interpolate between those points in the log domain and clamp the corner at 12 kHz. */
 inline float classicPlateLowCutHz (float x) noexcept
 {
     static constexpr float kPlateCut[11] = { 20.0f, 247.0f, 697.0f, 1373.0f, 2309.0f, 3566.0f, 5273.0f, 7357.0f, 10367.0f, 12000.0f, 12000.0f };
