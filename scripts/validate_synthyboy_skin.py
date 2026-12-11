@@ -442,6 +442,8 @@ def find_marker_covers(page, sources=None):
     paint order than a marker, paints an opaque background (a definition's `backgroundData`) and has no gate covers it, and the page reads as 'no view'
     (Key 61: `Screen Top` of LFO 2..RND 4 with the opaque background of `lfoNativeFullEditor`). One entry per (tab, cover, marker)."""
     sources = sources or {}
+    from components.native.host_params import host_params
+    normal_mod_gate = f"IndexedEnabling/0/8/{host_params.parameter('kModTargets + targets::kView')}"
     definitions = {d["key"]: d["value"] for d in page.get("componentDefinitions", {}).get("localComponentDefinitions", [])}
     covers = []
     for tab in page.get("tabs", []):
@@ -460,7 +462,10 @@ def find_marker_covers(page, sources=None):
                 if top and ctype == "Image" and cname.startswith("Overlay Marker "):
                     markers.append((cname, rect, len(opaque)))
                 definition = definitions.get(ctype)
-                if definition is not None and not bounds.get("additionalInvalidatingHandles"):
+                gates = bounds.get("additionalInvalidatingHandles", [])
+                # A normal-page ground still covers a marker when its only
+                # condition is that the shared modulation editor is closed.
+                if definition is not None and (not gates or gates == [normal_mod_gate]):
                     bg = definition.get("backgroundData", {})
                     if any(_opaque(bg.get(side, {}).get("colour", "0")) for side in ("focussed", "unfocussed")):
                         opaque.append((cname, ctype, rect, source_loc))
@@ -481,6 +486,65 @@ def check_marker_covers(page, findings, sources=None):
         findings.error(f"$.pageData.tabs[{item['tab']!r}]",
                        f"'{item['cover_name']}' ({item['cover_type']}, opaque background, [{item['cover_rect']}]) is later in paint order than '{item['marker']}' and covers it: "
                        "the plugin cannot read the page markers and reports no view (move it in front of the markers)")
+
+
+def find_modulation_editor_covers(page):
+    """A full-page ground later in paint order must be mutually exclusive with the shared modulation editor.
+
+    Inherit the visibility gates of every ancestor: hiding the controls inside an opaque definition does not hide its background.
+    The editor and competing ground must select disjoint steps of the same view handle. Smaller modal layers (keyboard/list) are not full-page grounds.
+    """
+    definitions = {d["key"]: d["value"] for d in page.get("componentDefinitions", {}).get("localComponentDefinitions", [])}
+
+    def steps(gates):
+        result = {}
+        for gate in gates:
+            indexed = re.fullmatch(r"IndexedEnabling/(\d+)/(\d+)/(.*)", gate)
+            ranged = re.fullmatch(r"RangedEnabling/(\d+)/(\d+)/(\d+)/(.*)", gate)
+            if indexed:
+                lo, count, handle = indexed.groups()
+                hi = lo
+            elif ranged:
+                lo, hi, count, handle = ranged.groups()
+            else:
+                continue
+            key = (handle, int(count))
+            result.setdefault(key, set(range(int(count)))).intersection_update(range(int(lo), int(hi) + 1))
+        return result
+
+    covers = []
+    for tab in page.get("tabs", []):
+        layers = []
+
+        def walk(entries, parent, gates, remaps, stack):
+            for entry in entries:
+                cd, bounds = entry.get("componentData", {}), entry.get("bounds", {})
+                ctype = cd.get("type")
+                definition = definitions.get(ctype)
+                if definition is None or ctype in stack or "bounds" not in bounds:
+                    continue
+                rect = _resolve_rect(parent, bounds)
+                mapping = remaps + [[(m["key"], m["value"]) for m in entry.get("handle remapping", {}).get("map", [])]]
+                inherited = gates + [_apply_remap(g, mapping) for g in bounds.get("additionalInvalidatingHandles", [])]
+                bg = definition.get("backgroundData", {})
+                if any(_opaque(bg.get(side, {}).get("colour", "0")) for side in ("focussed", "unfocussed")):
+                    layers.append((cd.get("name", ""), ctype, rect, steps(inherited)))
+                walk(definition.get("componentsData", []), rect, inherited, mapping, stack | {ctype})
+
+        walk(tab.get("componentDefinition", {}).get("componentsData", []), (0, 0, 1280, 628), [], [], set())
+        for i, (_, kind, (x, y, w, h), active) in enumerate(layers):
+            if kind != "nativeModulationEditor":
+                continue
+            for name, ctype, (cx, cy, cw, ch), visible in layers[i + 1:]:
+                if cx <= x and cy <= y and cx + cw >= x + w and cy + ch >= y + h:
+                    if not any(not active[key] & visible[key] for key in active.keys() & visible.keys()):
+                        covers.append((tab.get("tabName", ""), name, ctype))
+    return covers
+
+
+def check_modulation_editor_covers(page, findings):
+    for tab, name, kind in find_modulation_editor_covers(page):
+        findings.error(f"$.pageData.tabs[{tab!r}]", f"'{name}' ({kind}) covers the modulation editor: gate its entire opaque ground off while the modulation page is active")
 
 
 _MODIFIER_PREFIX_RE = re.compile(
@@ -857,6 +921,7 @@ def tui_semantics(page, schema, skins, findings, sources=None):
     check_label_covers(page, findings, sources=sources, as_error=True)
     check_alias_rules(page, findings, sources=sources, as_error=True)
     check_marker_covers(page, findings, sources=sources)
+    check_modulation_editor_covers(page, findings)
     dead_definitions, dead_pictures = find_unreachable(page, skins)
     for key in dead_definitions:
         findings.error("$.pageData.componentDefinitions", f"definition '{key}' ({(sources or {}).get(key, '?')}) is not reachable from any tab (delete it and the generator that writes it)")

@@ -146,8 +146,11 @@ def build_lfo_tab(row):
     kind, view, title = row["kind"], row["view"], row["tab"]
     spec = LFO_KINDS[kind]
     header = [("Data", handle("lfo_layout")), ("HdrTitle", f"WithName[{title}]/{handle('lfo_title')}"), ("HdrTargets", f"FromGesture/{handle('lfo_targets')}")]
-    controls = (_layer("Screen Top", "lfoScreenTop") if kind == "lfo" else
-                _layer("Screen Top", "rndNativeControls", [("Data", handle("lfo_layout"))], hw="Children", show="Hide"))
+    # The main editor has an opaque ground. It must be mutually exclusive with
+    # the shared TARGETS / MODULATIONS page, not merely hide its child controls.
+    controls_gate = [f"IndexedEnabling/0/8/{handle('mod_view')}"]
+    controls = (_layer("Screen Top", "lfoScreenTop", [("Data", handle("mod_view"))], show="Hide", gates=controls_gate) if kind == "lfo" else
+                _layer("Screen Top", "rndNativeControls", [("Data", handle("lfo_layout"))], hw="Children", show="Hide", gates=controls_gate))
     editor_labels = [_layer("Screen Top 2", "lfoScreenTop2")] if kind == "lfo" else []
     picks = "lfoScreenTop3" if kind == "lfo" else "rndScreenTop3"
     return _tab(row, [

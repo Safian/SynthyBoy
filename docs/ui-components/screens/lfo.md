@@ -5,7 +5,7 @@
 ## What it shows
 
 - `lfoScreen`: the modulation editor and targets title and keyline (shared).
-- `lfoScreenTop`: stands in the tab list IN FRONT of the page markers (its `lfoNativeFullEditor` has an opaque background; behind the markers it hides them and the plugin reports no view, see `docs/dsp-knowledge/skin-host-behaviour.md`); `lfoNativeFullEditor` (0 0 1280 628; the top row WAVEFORM / STYLE / TARGETS is the tab's Header instance): the field groups of the LFO (rate, timing HZ / BPM / KEY, phase, delay, mode, motion, key follow, shape), the shape editor controls (BACK, the seven tools, SHAPES, MORE, UNDO, REDO, DELETE, MOD, SNAP, LOOP, SMOOTH, CYCLE LINK, LOOP LINK, POINT, X, Y, CURVE, SCALE, GRID X, GRID Y, PHASE, BEND ALL, MODE) and the detail rows of a point modulation.
+- `lfoScreenTop`: stands in the tab list before the page markers in paint order (its `lfoNativeFullEditor` has an opaque background; after the markers it hides them and the plugin reports no view, see `docs/dsp-knowledge/skin-host-behaviour.md`). The entire opaque layer is gated off while the shared TARGETS / MODULATIONS editor is active, not just its child controls. `lfoNativeFullEditor` (0 0 1280 628; the top row WAVEFORM / STYLE / TARGETS is the tab's Header instance): the field groups of the LFO (rate, timing HZ / BPM / KEY, phase, delay, mode, motion, key follow, shape), the shape editor controls (BACK, the seven tools, SHAPES, MORE, UNDO, REDO, DELETE, MOD, SNAP, LOOP, SMOOTH, CYCLE LINK, LOOP LINK, POINT, X, Y, CURVE, SCALE, GRID X, GRID Y, PHASE, BEND ALL, MODE) and the detail rows of a point modulation.
 - `lfoScreenTop2`: the text lines of the editor (selected, hint, grid, trigger, info, status, marker hint, point modulation summary).
 - `lfoScreenTop3`: `lfoNativePicks` (ADD SOURCE and ADD TARGET, using the configured list container) and the native keyboard (`native keyboard overlay`) for the shape name.
 
@@ -13,7 +13,7 @@ The LFO shape and the live cursor are drawn by the plugin; the top row is the He
 
 ## LFO and RND
 
-RND uses `rndNativeControls` for RATE, HZ / BPM / KEY, STEREO, MODE and KEY FOLLOW. Its `rndScreenTop3` holds the same ADD SOURCE and ADD TARGET openers used by LFO. Shape editing, its labels and its keyboard are instantiated on LFO tabs only. Both families share the modulation editor and the per-source Q-Link binding.
+RND uses `rndNativeControls` for RATE, HZ / BPM / KEY, STEREO, MODE and KEY FOLLOW. Its entire opaque layer uses the same modulation-view exclusion gate as LFO. Its `rndScreenTop3` holds the same ADD SOURCE and ADD TARGET openers used by LFO. Shape editing, its labels and its keyboard are instantiated on LFO tabs only. Both families share the modulation editor and the per-source Q-Link binding.
 
 ADD TARGET opens the shared drawer at the destination groups. A group opens its destinations without creating a route. A leaf adds a route from the current LFO or RND. The picker's binding revision identifies the editor that opened the list, including while the host popup covers the page.
 

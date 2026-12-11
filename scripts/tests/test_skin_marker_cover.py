@@ -61,6 +61,28 @@ class TestSkinMarkerCover(unittest.TestCase):
         covers = validator.find_marker_covers(page)
         self.assertEqual({(c["tab"], c["cover_name"]) for c in covers}, {("LFO 9", "LFO 1 Native Full Editor")})
 
+    def test_shared_modulation_editor_is_not_covered_by_any_main_page(self):
+        page = validator.load_skin_tui(ROOT / "skin" / "TUI.json", validator.Findings())["pageData"]
+        self.assertEqual(validator.find_modulation_editor_covers(page), [])
+
+        # Reintroduce the same missing parent gate on every LFO and RND tab.
+        affected = set()
+        for tab in page["tabs"]:
+            if tab["tabName"].startswith(("LFO ", "RND ")):
+                affected.add(tab["tabName"])
+                top = next(e for e in tab["componentDefinition"]["componentsData"] if e["componentData"]["name"] == "Screen Top")
+                top["bounds"].pop("additionalInvalidatingHandles")
+        self.assertEqual({tab for tab, _, _ in validator.find_modulation_editor_covers(page)}, affected)
+        self.assertEqual(len(affected), 14)
+
+    def test_same_view_gate_does_not_make_two_opaque_pages_exclusive(self):
+        page = validator.load_skin_tui(ROOT / "skin" / "TUI.json", validator.Findings())["pageData"]
+        tab = next(t for t in page["tabs"] if t["tabName"] == "LFO 1")
+        top = next(e for e in tab["componentDefinition"]["componentsData"] if e["componentData"]["name"] == "Screen Top")
+        gate = top["bounds"]["additionalInvalidatingHandles"][0]
+        top["bounds"]["additionalInvalidatingHandles"] = [gate.replace("IndexedEnabling/0/", "IndexedEnabling/3/")]
+        self.assertEqual([tab for tab, _, _ in validator.find_modulation_editor_covers(page)], ["LFO 1"])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -9546,16 +9546,23 @@
        },
        "handle remapping": {
         "version": 1,
-        "map": []
+        "map": [
+         {
+          "key": "Data",
+          "value": "Parameter 736"
+         }
+        ]
        },
        "bounds": {
         "version": 2,
         "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
+        "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
         "bounds": "0 0 1280 628",
-        "additionalInvalidatingHandles": []
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/0/8/Parameter 736"
+        ]
        }
       },
       {
@@ -9851,16 +9858,23 @@
        },
        "handle remapping": {
         "version": 1,
-        "map": []
+        "map": [
+         {
+          "key": "Data",
+          "value": "Parameter 736"
+         }
+        ]
        },
        "bounds": {
         "version": 2,
         "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
+        "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
         "bounds": "0 0 1280 628",
-        "additionalInvalidatingHandles": []
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/0/8/Parameter 736"
+        ]
        }
       },
       {
@@ -10156,16 +10170,23 @@
        },
        "handle remapping": {
         "version": 1,
-        "map": []
+        "map": [
+         {
+          "key": "Data",
+          "value": "Parameter 736"
+         }
+        ]
        },
        "bounds": {
         "version": 2,
         "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
+        "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
         "bounds": "0 0 1280 628",
-        "additionalInvalidatingHandles": []
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/0/8/Parameter 736"
+        ]
        }
       },
       {
@@ -10461,16 +10482,23 @@
        },
        "handle remapping": {
         "version": 1,
-        "map": []
+        "map": [
+         {
+          "key": "Data",
+          "value": "Parameter 736"
+         }
+        ]
        },
        "bounds": {
         "version": 2,
         "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
+        "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
         "bounds": "0 0 1280 628",
-        "additionalInvalidatingHandles": []
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/0/8/Parameter 736"
+        ]
        }
       },
       {
@@ -10766,16 +10794,23 @@
        },
        "handle remapping": {
         "version": 1,
-        "map": []
+        "map": [
+         {
+          "key": "Data",
+          "value": "Parameter 736"
+         }
+        ]
        },
        "bounds": {
         "version": 2,
         "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
+        "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
         "bounds": "0 0 1280 628",
-        "additionalInvalidatingHandles": []
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/0/8/Parameter 736"
+        ]
        }
       },
       {
@@ -11071,16 +11106,23 @@
        },
        "handle remapping": {
         "version": 1,
-        "map": []
+        "map": [
+         {
+          "key": "Data",
+          "value": "Parameter 736"
+         }
+        ]
        },
        "bounds": {
         "version": 2,
         "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
+        "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
         "bounds": "0 0 1280 628",
-        "additionalInvalidatingHandles": []
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/0/8/Parameter 736"
+        ]
        }
       },
       {
@@ -11376,16 +11418,23 @@
        },
        "handle remapping": {
         "version": 1,
-        "map": []
+        "map": [
+         {
+          "key": "Data",
+          "value": "Parameter 736"
+         }
+        ]
        },
        "bounds": {
         "version": 2,
         "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
+        "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
         "bounds": "0 0 1280 628",
-        "additionalInvalidatingHandles": []
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/0/8/Parameter 736"
+        ]
        }
       },
       {
@@ -11681,16 +11730,23 @@
        },
        "handle remapping": {
         "version": 1,
-        "map": []
+        "map": [
+         {
+          "key": "Data",
+          "value": "Parameter 736"
+         }
+        ]
        },
        "bounds": {
         "version": 2,
         "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
+        "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
         "bounds": "0 0 1280 628",
-        "additionalInvalidatingHandles": []
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/0/8/Parameter 736"
+        ]
        }
       },
       {
@@ -11986,16 +12042,23 @@
        },
        "handle remapping": {
         "version": 1,
-        "map": []
+        "map": [
+         {
+          "key": "Data",
+          "value": "Parameter 736"
+         }
+        ]
        },
        "bounds": {
         "version": 2,
         "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
+        "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
         "bounds": "0 0 1280 628",
-        "additionalInvalidatingHandles": []
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/0/8/Parameter 736"
+        ]
        }
       },
       {
@@ -12291,16 +12354,23 @@
        },
        "handle remapping": {
         "version": 1,
-        "map": []
+        "map": [
+         {
+          "key": "Data",
+          "value": "Parameter 736"
+         }
+        ]
        },
        "bounds": {
         "version": 2,
         "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
+        "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
         "bounds": "0 0 1280 628",
-        "additionalInvalidatingHandles": []
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/0/8/Parameter 736"
+        ]
        }
       },
       {
@@ -12610,7 +12680,9 @@
         "whenVisible": "Always",
         "boundsType": "Absolute",
         "bounds": "0 0 1280 628",
-        "additionalInvalidatingHandles": []
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/0/8/Parameter 736"
+        ]
        }
       },
       {
@@ -12895,7 +12967,9 @@
         "whenVisible": "Always",
         "boundsType": "Absolute",
         "bounds": "0 0 1280 628",
-        "additionalInvalidatingHandles": []
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/0/8/Parameter 736"
+        ]
        }
       },
       {
@@ -13180,7 +13254,9 @@
         "whenVisible": "Always",
         "boundsType": "Absolute",
         "bounds": "0 0 1280 628",
-        "additionalInvalidatingHandles": []
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/0/8/Parameter 736"
+        ]
        }
       },
       {
@@ -13465,7 +13541,9 @@
         "whenVisible": "Always",
         "boundsType": "Absolute",
         "bounds": "0 0 1280 628",
-        "additionalInvalidatingHandles": []
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/0/8/Parameter 736"
+        ]
        }
       },
       {
@@ -24128,22 +24206,6 @@
           "value": "Parameter 388"
          },
          {
-          "key": "HdrGroupSource",
-          "value": "Parameter 389"
-         },
-         {
-          "key": "HdrGroupSourceList",
-          "value": "ResetOnGestureEnd/Parameter 1061"
-         },
-         {
-          "key": "HdrGroupTarget",
-          "value": "Parameter 390"
-         },
-         {
-          "key": "HdrGroupTargetList",
-          "value": "ResetOnGestureEnd/Parameter 1062"
-         },
-         {
           "key": "HdrCount",
           "value": "Parameter 957"
          },
@@ -24162,6 +24224,78 @@
         "bounds": "0 0 1280 56",
         "additionalInvalidatingHandles": [
          "RangedEnabling/1/3/4/Parameter 388"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Source Group",
+        "type": "modHeaderGroupSource",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "Parameter 389"
+         },
+         {
+          "key": "ListOpen",
+          "value": "ResetOnGestureEnd/Parameter 1061"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "416 8 260 40",
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/2/4/Parameter 388"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Target Group",
+        "type": "modHeaderGroupSource",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "Parameter 390"
+         },
+         {
+          "key": "ListOpen",
+          "value": "ResetOnGestureEnd/Parameter 1062"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "416 8 260 40",
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/3/4/Parameter 388"
         ]
        }
       },
