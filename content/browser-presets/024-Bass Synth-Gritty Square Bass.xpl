@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<pluginstate>
+  <version file="1" date="2026-01-01-00-00"/>
+  <PLUGIN name="SynthyBoy" format="VST" category="Synth" manufacturer="Safian"
+          version="0.1.0.1" file="/nvme/VST2 Plugins/Safian - VST - SynthyBoy/VST/synthyboy-arm64.so"
+          uid="53665342" isInstrument="1" fileTime="0" infoUpdateTime="0"
+          numInputs="0" numOutputs="2" isShell="0"/>
+  <preset>Gritty Square Bass</preset>
+  <state>1304.CMlaKA....fQBMDZ....ALkYSID...PY....4B.............................................................................................................................................................................A3smHsA2XPI2amIWXsIhNwPCKhzFbiAkbuclbg0lSg0VYhniHGIWZzQWdfLUb0ElbkAhPgM2bhvhHl8lbsEFchniHykmazgVdh8VdsLGcgQWYhvhH1Ulbyk1atIhN1vhHvElbg01bhnydhzVXyQWYx4hcuwVcsUlH5zxMtXSN4jSN4fSLrHxayMVLtbWX1UFcgIFakIhNxvhHlkFazUlbw3xX0Q2alYlH5TiLvvhHs8FYvDiKy8VcxMVYhnyMrHRauQFLw3BYkMGco4VXzk1atIhN1HCKhz1ajASLtDVauUmazIhNwHCKhz1ajAiLtL2a0I2XkIhNwjCKhz1ajAiLtPVYyQWZtEFco8lahniMxvhHs8FYvHiKg01a04FchnCM0vhHs8FYvLiKy8VcxMVYhnSL4vhHs8FYvLiKjU1bzklagQWZu4lH5bCMrHRauQFLy3RXs8VctQmH5PSMrHRauQFLz3xbuUmbiUlH5HCLrHRauQFLz3BYkMGco4VXzk1atIhN1PCKhz1ajACMtDVauUmazIhN0.CKhz1ajASMtL2a0I2XkIhNx.CKhz1ajASMtPVYyQWZtEFco8lahnyLw.CKhz1ajASMtDVauUmazIhNyTCKhz1ajAiMtL2a0I2XkIhNx.CKhz1ajAiMtPVYyQWZtEFco8lahniLwvhHs8FYvXiKg01a04FchniL0vhHs8FYvbiKy8VcxMVYhniLwvhHs8FYvbiKjU1bzklagQWZu4lH5DCL2vhHs8FYvbiKg01a04FchnCMvvhHs8FYvfiKy8VcxMVYhniLwvhHs8FYvfiKjU1bzklagQWZu4lH5DyLzvhHs8FYvfiKg01a04FchnyLvvhHs8FYvjiKy8VcxMVYhniLxvhHs8FYvjiKjU1bzklagQWZu4lH5DSMrHRauQFL43RXs8VctQmH5HSMrHRauQVLv3xbuUmbiUlH5HiLrHRauQVLv3BYkMGco4VXzk1atIhNxbCNrHRauQVLv3RXs8VctQmH5LSMrHRauQVLw3xbuUmbiUlH5LCLrHRauQVLw3BYkMGco4VXzk1atIhN1LCKhz1ajESLtDVauUmazIhNy.CKhLFZuIWcy4xatIhNwvhHig1axU2btzVZ3IhNvvhHjk1bz8lbzk1at4xatIhNwvhHjk1bz8lbzk1at4BYxklckIhN23RM8whHi8lazUlazIhN6IRagMlbu8kag0VYyIhNaIxP0Q2alYlHrHBQxklckIBKhPTYiEVdfrBHLYzSfHUXzUlHrHBQkQWctUFHq.xPn8lb0MmHrHhHrHhTkM2ahvhHhvhHhzUerHRavMFTrEVdOM2X0HhNwvhHsA2XPwVX4Uja1IhNwvhHsA2XPwVX4wjYuIhNwvhHsA2XTElXVkVY2IhN6IhbtQlH5.CKhbWX1UlUoU1chnCL8whHsA2XOUGcvUGcLkVaoQWYxIhNvvhHsA2XPEFYPIWYyMWcxUlH5.CKhzFbiAUXjAkbkM2b0IWYA01a04FchnyL03BLvzG</state>
+</pluginstate>

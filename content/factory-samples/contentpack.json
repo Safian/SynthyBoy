@@ -7,7 +7,7 @@
   "attribution": "Safian Szabolcs",
   "kind": "samples",
   "requires_plugin": ">=0.1.0",
-  "description": "12 synthesised samples, 3 key-mapped instruments and 3 impulse responses made by scripts/gen-content-pack.py under CC0-1.0; 44.1 kHz, 16 bit.",
+  "description": "12 synthesised samples, 3 key-mapped instruments and 3 impulse responses under CC0-1.0; 44.1 kHz, 16 bit.",
   "files": [
     {
       "path": "impulses/cabinet_colour.wav",
@@ -26,8 +26,8 @@
     },
     {
       "path": "instruments/glass_bells/glass_bells.sfz",
-      "sha256": "2c5533762ae6621f61ed43bd48c052da9ce8eed8f839ac7ebbb5111b1722334b",
-      "size": 473
+      "sha256": "bc6d6d25955e19f9e13a9965c44044815193ec46d35c1b34feba061cdbbc76e6",
+      "size": 436
     },
     {
       "path": "instruments/glass_bells/samples/glass_48.wav",
@@ -51,8 +51,8 @@
     },
     {
       "path": "instruments/mallet_marimba/mallet_marimba.sfz",
-      "sha256": "11d10cc84b8e35d443e307c33e7cfe1382da055f3c420a4215536f6e78922704",
-      "size": 1172
+      "sha256": "3911b9d90b7da8361ee00dfb2e6201b4f82787a4960981747394847d15fa976b",
+      "size": 1135
     },
     {
       "path": "instruments/mallet_marimba/samples/marimba_48_v1.wav",
@@ -106,8 +106,8 @@
     },
     {
       "path": "instruments/pluck_nylon/pluck_nylon.sfz",
-      "sha256": "70f4f8df102d72d4941c72ba7f4bb4bb76ff7804501018f110375127f3a71ff2",
-      "size": 628
+      "sha256": "571b807a96e87546f5f22df4a2ab85860f9b10ab3fb1846e43b5949606cc9cc7",
+      "size": 591
     },
     {
       "path": "instruments/pluck_nylon/samples/pluck_36.wav",
