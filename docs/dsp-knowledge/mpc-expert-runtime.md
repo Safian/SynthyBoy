@@ -16,9 +16,9 @@ Community plugin sources are indexed as text too: under `docs-community/` and `s
 
 Verification: `python3 -m unittest discover -s scripts/tests -p test_mpc_expert_knowledge.py`. Offline local preparation: `python3 scripts/mpc_expert_knowledge.py refresh --offline` followed by `python3 scripts/mpc_expert_knowledge.py search 'numeric keypad'`. No device or product build is involved.
 
-Local installed entry point: `/Users/szabi/.local/bin/mpc-expert` forwards to this
+Local installed entry point: `~/.local/bin/mpc-expert` forwards to this
 checkout's script. The shared role configuration is
-`/Users/szabi/Documents/Projects/Safian/.claude/agents/mpc-expert.md`; it calls
+`<workspace>/.claude/agents/mpc-expert.md`; it calls
 `start QUERY --prepare` before answering and rechecks retrieval if the background
 index completed. Native Codex Sonnet workers can use the same role/context when
 the separate Claude CLI is not authenticated; `ask` itself requires that CLI's

@@ -21,6 +21,8 @@ Ezt a szakaszt a 0.9-es verziótól kell elővenni.
 ### Moduláció
 
 - [ ] T-366 [DEVICE] Futtasd az XL-en a `scripts/xl-ui-test/cases.json` öt érintett esetét (`env1.targets`, `lfo1.targets`, `rnd1.targets`, `mod.source-group-popup`, `mod.destination-group-popup`). Kész, ha a célpontoldalak fejléce és BACK gombja látható, és mindkét csoportlistát meg lehet nyitni, majd bezárni.
+- [ ] T-374 [DEVICE] Készíts képes modulációs tutorialt a `docs/usermanual/en/modulation.md` fejezethez: Init presetből ugyanazt az LFO 1 → Osc A LEVEL és Filter 1 CUTOFF két útvonalat hozd létre a vezérlő hosszú nyomásával, az LFO TARGETS oldaláról és a MOD Matrixból, egymástól függetlenül. Kész, ha mindhárom folyamat valós XL-képernyőképekkel, a célválasztással, modulációs mélységgel, polaritással és a végeredmény ellenőrzésével dokumentált, a képek a képernyőkép-könyvtár szabályait követik.
+  - megjegyzés:
 
 ### Osc
 
@@ -91,6 +93,8 @@ Ezt a szakaszt a 0.9-es verziótól kell elővenni.
 - [ ] T-198 Mérd Key 61-en az `effSetProgram` hívás saját idejét sorozatos preset-betöltésnél; a plugin a régi hangot 8 ms alatt kivezeti és utána vált (`kPresetFadeSeconds`), csak a host hívási késleltetése nyitott. Kész, ha a szám a `docs/measurements/measurements.csv`-ben van.
 
 ## Kód, dokumentáció, döntések (eszköz nélkül)
+
+- [ ] T-375 Az `mpc-open-screen` skill megnyitó scriptje a projektnyitás és a SAMPLE NOT FOUND feloldása után csak a plugin látható nézetére vár, ezért a későn megjelenő párbeszédablak vagy a host főképernyője miatt feleslegesen várhat, illetve elakadhat. Közös, határidős állapotkezelés ismerje fel a projektválasztót, a hiányzó minták ablakát, a főképernyőt, az Instruments nézetet és a pluginoldalt; ismeretlen állapotban ne küldjön érintést. Kész, ha a `test_mpc_screen.py` regressziós tesztjei a késleltetett állapotváltásokat is fedik, és az Sbtest megnyitása újraindítás után az XL-en sikeres.
 
 
 - [ ] T-349 Key 61 hardveres ellenőrzés: válts Mod, LFO, RND és Filter között. Ellenőrizd a Mod lista zárását és a késői írások eldobását, az ADD TARGET helyes forrását, a Filter STYLE kijelzését és a Q-Link célpontját. Kész, ha az élő ellenőrzés sikerült, a képek frissültek, és egy külön A/B/A mérés igazolja a fülváltás idejét.
