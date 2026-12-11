@@ -40,7 +40,7 @@ constexpr int kClassicOctaveCycleType = -2;
 
 /** Builds one band limited cycle (the layout of buildMorphCycle: out[-1] .. out[kCycle + 2]) of the table at `framePos` with exactly the harmonics 1 .. `maxHarmonic` kept at their stored level
     (no taper, no mip level: the level 0 cycles of the two neighbouring keys are mixed by the key weight, transformed, cut at `maxHarmonic` and transformed back; DC is kept). The cycle an
-    classic plain wavetable reads (`OscTick::exactBand`). Real time safe: the work arrays are the scratch. */
+    imported plain wavetable reads (`OscTick::exactBand`). Real time safe: the work arrays are the scratch. */
 void buildBandCycle (const Wavetable& wt, float framePos, int maxHarmonic, float* out, MorphScratch& scratch, bool classicOctave = false) noexcept;
 /** The last cycles that buildMorphCycle () made, by their arguments: a chord that is played again (or the same note on several voices) asks for the same cycles again, and a
     copy gives the same samples as a new build. One per engine (allocated in prepare ()); the audio thread only. */

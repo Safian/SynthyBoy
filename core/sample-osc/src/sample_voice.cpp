@@ -580,7 +580,7 @@ void SampleVoice::noteOn (int midiKey, float velocity, const SampleView* sample,
     }
     playhead_ = std::max (0.0, std::min (numFrames - 1.0, playhead_));
 
-    // A DC region with instantaneous attack starts at full amplitude before the classic output filter.
+    // A DC region with instantaneous attack starts at full amplitude before the imported output filter.
     const double rampFrames = std::max (16.0, 0.0015 * hostSampleRate_);
     antiClickGain_ = params_.classicRead ? 1.0f : 0.0f;
     antiClickStep_ = static_cast<float> (1.0 / rampFrames);

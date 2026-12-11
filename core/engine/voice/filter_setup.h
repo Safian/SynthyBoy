@@ -18,7 +18,7 @@ namespace synthyboy
 {
 namespace synth
 {
-/** Key of the classic Key switch at which the key tracked cutoff equals the cutoff knob (one octave per octave above it; measured). */
+/** Key of the imported Key switch at which the key tracked cutoff equals the cutoff knob (one octave per octave above it; measured). */
 inline constexpr float kClassicKeyTrackOriginKey = 31.5f;
 
 inline bool usesClassicMgLow12 (const FilterSettings& s, float sourceDrive, float gainLaw) noexcept
@@ -33,7 +33,7 @@ inline bool usesClassicMgLow24 (const FilterSettings& s, float sourceDrive, floa
         && filters::extraFilterTypeOf (s.model, s.style) == static_cast<int> (filters::FilterType::MGLow24);
 }
 
-/** The classic MG Low 18: the third output of the same ladder, with the cutoff correction of the MG Low 12 / 24 (the sound of the static cutoff sweep of the source needs the same ratio, see classicMgLow12CutoffHz). */
+/** The imported MG Low 18: the third output of the same ladder, with the cutoff correction of the MG Low 12 / 24 (the sound of the static cutoff sweep of the source needs the same ratio, see classicMgLow12CutoffHz). */
 inline bool usesClassicMgLow18 (const FilterSettings& s, float sourceDrive, float gainLaw) noexcept
 {
     return sourceDrive >= 0.0f && gainLaw == static_cast<float> (classicFilterGainId ("MgL18"))
@@ -55,7 +55,7 @@ inline bool usesClassicDirtyMg (const FilterSettings& s, float sourceDrive) noex
     return sourceDrive >= 0.0f && filters::extraFilterTypeOf (s.model, s.style) == static_cast<int> (filters::FilterType::MGDirty);
 }
 
-/** The classic phaser (Phase12 .. Phase48, the L6 / H6 / HL6 variants): its input stage is the measured cubic drive of the source. */
+/** The imported phaser (Phase12 .. Phase48, the L6 / H6 / HL6 variants): its input stage is the measured cubic drive of the source. */
 inline bool usesClassicPhaser (const FilterSettings& s, float sourceDrive) noexcept
 {
     const int ft = filters::extraFilterTypeOf (s.model, s.style);
@@ -134,7 +134,7 @@ inline void fillFilterSettings (FilterSettings& s, const FilterIdx& fi, GetL&& P
     s.phaserStages = fi.phaserStages >= 0 ? static_cast<int> (P (fi.phaserStages) + 0.5f) : 0;
     s.phaserNegative = fi.phaserNegative >= 0 && P (fi.phaserNegative) >= 0.5f;
     s.phaserVar = fi.phaserVar >= 0 && P (fi.phaserVar) >= 0.5f;
-    // The classic Key switch is on from 50 percent: the cutoff then follows the note one octave per octave from the origin key (32 for FlangeHL / Phaser, kClassicKeyTrackOriginKey otherwise).
+    // The imported Key switch is on from 50 percent: the cutoff then follows the note one octave per octave from the origin key (32 for FlangeHL / Phaser, kClassicKeyTrackOriginKey otherwise).
     const bool importedKeyTrack = fi.sourceDrive >= 0 && P (fi.sourceDrive) >= 0.0f;
     const int extraType = filters::extraFilterTypeOf (s.model, s.style);
     const bool isImportedFlgHL = importedKeyTrack && extraType == static_cast<int> (filters::FilterType::FlgHL);
@@ -146,7 +146,7 @@ inline void fillFilterSettings (FilterSettings& s, const FilterIdx& fi, GetL&& P
     const float ktArg = importedKeyTrack ? (P (fi.keytrack) >= 50.0f ? static_cast<float> (keyNum) - ktOrigin : 0.0f)
                                          : (static_cast<float> (keyNum) - 60.0f) * P (fi.keytrack) * 0.01f;
     const float pan = fi.pan >= 0 ? P (fi.pan) * 0.01f : 0.0f;
-    // The classic Stereo control is cubic and spans 31.579 semitones on each side.
+    // The imported Stereo control is cubic and spans 31.579 semitones on each side.
     const bool importedStereo = pan != 0.0f && fi.sourceDrive >= 0 && P (fi.sourceDrive) >= 0.0f;
     const float panShift = importedStereo ? pan * pan * pan * (31.57895f / 12.0f) : pan;
     float kt, vcCut, panMinus, panPlus;

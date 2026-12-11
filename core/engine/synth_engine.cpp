@@ -342,7 +342,7 @@ uint32_t SynthEngine::computeVoiceResourceMask() const noexcept
             const int type = static_cast<int> (params[static_cast<size_t> (oscTypeParamIdx[o])].load (std::memory_order_relaxed) + 0.5f);
             mask |= voiceResLibBit (o, type);
             if (type == kOscTypeWavetable && uniLawParamIdx[o] >= 0 && static_cast<int> (params[static_cast<size_t> (uniLawParamIdx[o])].load (std::memory_order_relaxed) + 0.5f) == 1)
-                mask |= voiceResMorphBit (o); // the classic plain table reads cycles built to the exact harmonic count (WtOsc exactBand)
+                mask |= voiceResMorphBit (o); // the imported plain table reads cycles built to the exact harmonic count (WtOsc exactBand)
         }
         if (morphTypeParamIdx[o] >= 0)
         {
@@ -1775,7 +1775,7 @@ void SynthEngine::startNote (const Pressed& n, bool fromRecall, const Voice* rel
     }
     ns.glide = haveLastNote && (glideAlways || others > 0);
     ns.glideFromSemis = releasing != nullptr ? releasing->currentSemitones() : lastNoteSemis;
-    // Read the classic monophonic sources before allocation can put the old voice into a steal fade.
+    // Read the imported monophonic sources before allocation can put the old voice into a steal fade.
     uint32_t prevPhase[4][Voice::kPhaseCount];
     const bool mono = base[mi.polyphony] < 1.5f;
     const bool carryNoise = mono && base[indices.noise.on] >= 0.5f && base[indices.noise.classicPlayback] >= 0.5f;
@@ -1830,7 +1830,7 @@ void SynthEngine::startNote (const Pressed& n, bool fromRecall, const Voice* rel
     const bool classicMode = base[static_cast<size_t> (indices.classicMatrixTransfer)] >= 0.5f;
     // A voice whose amplitude envelope has ended is gone for the source instrument, however long the engine keeps it (the next note on it draws a fresh start phase)
     const bool stolen = chosen->isActive() && chosen->ampEnvelopeSounding();
-    ns.envFromCurrent = classicMode && mono && stolen && !legato; // the classic mono voice retaken by a new note attacks from the envelope values it had (m-553)
+    ns.envFromCurrent = classicMode && mono && stolen && !legato; // the imported mono voice retaken by a new note attacks from the envelope values it had (m-553)
     uint32_t stolenPhase[4][Voice::kPhaseCount] = {};
     if (stolen && classicMode)
         for (int o = 0; o < 4; ++o)
@@ -1851,7 +1851,7 @@ void SynthEngine::startNote (const Pressed& n, bool fromRecall, const Voice* rel
     if (heldVoice != nullptr)
         chosen->inheritEnvelopes (*heldVoice);
     updateLowestNote();
-    globals.freeLfoAhead = classicMode ? static_cast<float> (blockFramesLeft / sampleRate) : 0.0f; // the free LFOs of the classic mode read the clock of the end of the block of the note on (m-453)
+    globals.freeLfoAhead = classicMode ? static_cast<float> (blockFramesLeft / sampleRate) : 0.0f; // the free LFOs of the imported mode read the clock of the end of the block of the note on (m-453)
     globals.startLfos = classicMode ? routedLfoCount() : -1;
     for (int i = 0; i < forcedDrawCount; ++i)
         if (forcedDrawSerial[i] == ns.serial)
@@ -1910,7 +1910,7 @@ void SynthEngine::applyPhaseOptions (Voice& v, const uint32_t (*prev)[Voice::kPh
         {
             const auto& master = paramIndex().master;
             const bool phaseLegato = prevHeld && (base[oi.phaseLegato] >= 0.5f || base[master.voicePhaseLegato] >= 0.5f);
-            // The classic mono oscillator keeps its phase and RAND draw until the previous voice falls silent.
+            // The imported mono oscillator keeps its phase and RAND draw until the previous voice falls silent.
             const bool classicMono = base[oi.uniLaw] >= 0.5f && base[master.polyphony] < 1.5f;
             if (phaseLegato || classicMono)
                 v.setOscPhases (o, prev[o]);
@@ -2717,7 +2717,7 @@ void SynthEngine::noteOff (const Event& e) noexcept
     removePressed (e.key, channel);
     const float relVel = std::isnan (e.value) ? 0.0f : std::clamp (e.value, 0.0f, 1.0f);
     bool recalled = false;
-    // classic mode with the same-note limit off (Stack): a note off ends every voice of the key, however many were stacked (m-554)
+    // imported mode with the same-note limit off (Stack): a note off ends every voice of the key, however many were stacked (m-554)
     const bool releaseAllOfKey = base[static_cast<size_t> (paramIndex().classicMatrixTransfer)] >= 0.5f
                                  && static_cast<int> (base[static_cast<size_t> (paramIndex().master.sameNote)] + 0.5f) == 1;
     for (size_t i = 0; i < voices.size(); ++i)
@@ -2945,7 +2945,7 @@ void SynthEngine::handleEvent (const Event& e) noexcept
     }
 }
 
-/** Classic mode: the rate of a free running LFO moves with the slots that modulate it (the source clock is global: every voice reads it), by the fourth-root dial law of
+/** Imported mode: the rate of a free running LFO moves with the slots that modulate it (the source clock is global: every voice reads it), by the fourth-root dial law of
     lfoRateHzClassic. A slot reads the sources that have a value without a voice (macros, wheels, aftertouch, the last velocity and note, fixed); the voice sources a slot on
     the rate would read are not available to a clock that no voice owns. Native presets (no classic transfer) and presets without such a slot keep lfoRateMod at 0. */
 void SynthEngine::updateFreeRunRateMod() noexcept
@@ -3057,7 +3057,7 @@ void SynthEngine::controlTick() noexcept
         rlfoSh[r].source = static_cast<int> (base[static_cast<size_t> (ri.sourceLfo)] + 0.5f);
         const int rlfoStyle = static_cast<int> (base[static_cast<size_t> (ri.style)] + 0.5f);
         const bool classicRlfo = base[static_cast<size_t> (pi.classicMatrixTransfer)] >= 0.5f;
-        if (classicRlfo && (rlfoStyle == 3 || rlfoStyle == 4)) // the free running Lorenz / Rossler LFO of the classic mode (m-522, m-552): 0.08 s of head start at the start of the render, no run beyond 0.1875 / 0.582 units before the first note
+        if (classicRlfo && (rlfoStyle == 3 || rlfoStyle == 4)) // the free running Lorenz / Rossler LFO of the imported mode (m-522, m-552): 0.08 s of head start at the start of the render, no run beyond 0.1875 / 0.582 units before the first note
             rlfo[r].classicClock (freeAttractorHead (rlfoStyle, rate), noteCounter == 0 ? freeAttractorStart (rlfoStyle) : 0.0f);
         rlfo[r].setSmooth (ri.smooth >= 0 ? 0.01f * base[static_cast<size_t> (ri.smooth)] : 0.0f);
         rlfoValue[r] = rlfo[r].advance (rlfoStyle, rate * fdt, classicRlfo, &rlfoSh[r]);
@@ -3420,7 +3420,7 @@ void SynthEngine::process (const Event* events, int numEvents, float* left, floa
                                && noteTuning.mtsConnected();
     if (blockDirty)
     {
-        // Only FXHyperD (among all FX unit types, regardless of enable state or voice count) advances the reference's shared init PRNG cursor;
+        // Only FXHyperD (among all FX unit types, regardless of enable state or voice count) advances the shared oscillator-start PRNG cursor;
         // Chorus, Delay, Conv, Reverb, EQ, Filter, Comp, Dist, Flanger, Bode, and Utils advance by 0.
         bool hasHyper = false;
         if (base[static_cast<size_t> (pi.classicMatrixTransfer)] >= 0.5f)
@@ -3690,7 +3690,7 @@ void SynthEngine::process (const Event* events, int numEvents, float* left, floa
         }
         if (eventGrid)
         {
-            // Tier low groups events on the control grid. Classic note gates
+            // Tier low groups events on the control grid. Imported note gates
             // keep their event frames, including a pedal release and two gates
             // at the same sample.
             while (ei < numEvents && events[ei].frame < end)

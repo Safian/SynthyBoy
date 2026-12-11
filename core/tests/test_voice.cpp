@@ -2379,7 +2379,7 @@ TEST (voice_t044_voice_footprint_and_lazy_allocations)
 {
     std::printf ("    sizeof(Voice)=%zu, sizeof(LibOsc)=%zu, sizeof(WtOsc)=%zu, sizeof(FilterUnit)=%zu\n",
                   sizeof (synth::Voice), sizeof (synth::LibOsc), sizeof (synth::WtOsc), sizeof (synth::FilterUnit));
-    // Arm64 size guard. The integrated classic voice layout is measured in m-263; the five biquad coefficients of the classic noise filter add 16 bytes (m-400); the classic phaser keeps the Var of its all-pass branch filters (8 bytes, m-461); the Y outputs of the four random LFOs and the clock state of their eight attractor generators add 192 bytes (m-522); the glide of the classic sample and hold (smooth and held value) adds 8 bytes to each of the eight random LFO generators (64 bytes, m-557). Round 28 added nothing to the voice; the current size, the worst-case total and the meaning of the 64 bytes are in m-571.
+    // Arm64 size guard. The integrated imported voice layout is measured in m-263; the five biquad coefficients of the imported noise filter add 16 bytes (m-400); the imported phaser keeps the Var of its all-pass branch filters (8 bytes, m-461); the Y outputs of the four random LFOs and the clock state of their eight attractor generators add 192 bytes (m-522); the glide of the imported sample and hold (smooth and held value) adds 8 bytes to each of the eight random LFO generators (64 bytes, m-557). Round 28 added nothing to the voice; the current size, the worst-case total and the meaning of the 64 bytes are in m-571.
     // The sample reader in the noise lane also carries stereo decimator state and double-precision pitch (m-657).
     CHECK (sizeof (synth::Voice) <= 31096u);
 
@@ -2434,7 +2434,7 @@ TEST (voice_classic_env1_lfo_delay_hold_and_prefader_crossmod)
         return std::sqrt (sq / static_cast<double> (end - start));
     };
 
-    // 1. Env1 classic curve=0 (the reference 50) is linear amplitude and sustain=50 is 0.25 (-12.04 dB), whereas native stays squared.
+    // 1. Env1 classic curve=0 (midpoint on the reference curve control) is linear amplitude and sustain=50 is 0.25 (-12.04 dB), whereas native stays squared.
     {
         auto eClassic = setup (true);
         auto eNative = setup (false);
@@ -2610,7 +2610,7 @@ TEST (voice_classic_env1_lfo_delay_hold_and_prefader_crossmod)
 
 
 
-// An classic VoiceAmp modulation scales every voice linearly (gain 1 + modulation, knob domain [0, 2]); a bipolar velocity at 100 % gives gain 2 at
+// An imported VoiceAmp modulation scales every voice linearly (gain 1 + modulation, knob domain [0, 2]); a bipolar velocity at 100 % gives gain 2 at
 // velocity 127, 1 near velocity 64 and about 0 at velocity 1. The native path keeps the dB law of master.volume.
 TEST (voice_imported_lfo_level_reads_a_corner_between_two_equal_tick_endpoints)
 {
@@ -2699,7 +2699,7 @@ TEST (voice_classic_voice_amp_linear_gain_and_pd_phase)
     CHECK_NEAR (p1, 0.25f + 0.1f * 5.275f * 0.0625f, 1e-5f);
 }
 
-// An classic oscillator read as the AM / RM modulator of another is rendered first (no one period lag) and carries the measured source gain (m-578): a sine carrier with kAM_OSC
+// An imported oscillator read as the AM / RM modulator of another is rendered first (no one period lag) and carries the measured source gain (m-578): a sine carrier with kAM_OSC
 // from a sine of the same pitch and phase gives 1 + 2.009 a m, so the second harmonic equals the fundamental at amount 100 % and is half of it at 50 % (reference: -0.0 / -6.0 dB);
 // kRM_OSC gives (1 - a) + 2.009 a m: the fundamental of the product falls to (1 - a), the second harmonic stays a.
 TEST (voice_classic_osc_modulator_renders_first_and_carries_the_measured_source_gain)
@@ -2744,7 +2744,7 @@ TEST (voice_classic_osc_modulator_renders_first_and_carries_the_measured_source_
     CHECK_NEAR (rm50[1] / rm50[0], 1.0, 0.07); // fundamental (1 - a) = 0.5, second harmonic 1.0045 a = 0.502
 }
 
-// The classic VoiceAmp gain is 1 + 2 x amount x source for a unipolar source, unclamped at the top and inverting below zero (reference measurement, m-529): a unipolar
+// The imported VoiceAmp gain is 1 + 2 x amount x source for a unipolar source, unclamped at the top and inverting below zero (reference measurement, m-529): a unipolar
 // macro at 100 % amount gives gain 3 (+9.54 dB), 75 % gives 2.5, -50 % gives 0, -75 % gives -0.5 (the voice is inverted), -100 % gives -1.
 TEST (voice_classic_voice_amp_unipolar_span_reaches_three_and_inverts)
 {
@@ -2781,7 +2781,7 @@ TEST (voice_classic_voice_amp_unipolar_span_reaches_three_and_inverts)
     CHECK_NEAR (gain (-100.0), -1.0, 0.05);
 }
 
-// An classic level destination sums the modulation in the amplitude-squared knob domain and stops at the knob end: a 25 % oscillator level (knob 0.5) with a
+// An imported level destination sums the modulation in the amplitude-squared knob domain and stops at the knob end: a 25 % oscillator level (knob 0.5) with a
 // constant +100 % modulation reaches the full level (amplitude x4) and stops there.
 TEST (voice_classic_level_modulation_stops_at_the_knob_end)
 {
@@ -2828,7 +2828,7 @@ TEST (voice_classic_level_modulation_stops_at_the_knob_end)
     CHECK_NEAR (rms (true) / b, 4.0, 0.15);
 }
 
-// Classic Free-mode LFO with fade_in > 0 fades from its phase-knob start value (-1 bipolar for Triangle 0)
+// Imported Free-mode LFO with fade_in > 0 fades from its phase-knob start value (-1 bipolar for Triangle 0)
 // rather than collapsing pos0 == pos (Bell LFO4 side/mid parity), while native mode stays unchanged.
 TEST (voice_classic_free_lfo_fade_in_and_sample_self_pd)
 {
@@ -2886,7 +2886,7 @@ TEST (voice_classic_voice_amp_prefilter_and_continuous_phase_mod)
         return mag (freqHz * h) / std::max (1e-12, mag (freqHz));
     };
 
-    // 1. Classic VoiceAmp scales signal before the voice filter so high VoiceAmp increases filter saturation.
+    // 1. Imported VoiceAmp scales signal before the voice filter so high VoiceAmp increases filter saturation.
     auto thdAtVel = [&] (int velocity)
     {
         auto e = make();
@@ -2914,7 +2914,7 @@ TEST (voice_classic_voice_amp_prefilter_and_continuous_phase_mod)
     const double h3High = thdAtVel (127); // ~2.0x pre-filter gain
     CHECK (h3High > h3Low * 1.5);
 
-    // 2. Classic continuous osc1.phase modulation shifts active oscillator phase (+90 deg) while native ignores mid-note phase mods.
+    // 2. Imported continuous osc1.phase modulation shifts active oscillator phase (+90 deg) while native ignores mid-note phase mods.
     auto phaseAtMacro = [] (bool classic, float macroVal)
     {
         auto e = make();
@@ -2994,7 +2994,7 @@ TEST (voice_classic_voice_amp_prefilter_and_continuous_phase_mod)
         return std::cos (renderMid (true) - renderMid (false));
     };
     CHECK_NEAR (std::cos (pC0 - pC90), 0.0, 0.05); // 90 deg apart at note start
-    CHECK_NEAR (midNoteShift (true), 0.0, 0.05);   // classic mode shifts running phase by 90 deg
+    CHECK_NEAR (midNoteShift (true), 0.0, 0.05);   // imported mode shifts running phase by 90 deg
     CHECK_NEAR (midNoteShift (false), 1.0, 0.01);  // native mode ignores mid-note phase changes
 }
 
@@ -3067,7 +3067,7 @@ TEST (voice_classic_sub_prefader_crossmod_unit_level_and_zero_lag)
         return std::tuple<double, double, double, double> (dc, magAt (1), magAt (2), magAt (12));
     };
 
-    // 1. At amount 50% (beta = 5.275 * 0.5^4 * 2*pi = 2.071 rad): zero-lag sin(x + b*sin(x)) has |dc| < 2e-3 and h2 > h1 (the reference sin_pd_0500 h1=0.056, h2=0.214).
+    // 1. At amount 50% (beta = 5.275 * 0.5^4 * 2*pi = 2.071 rad): zero-lag sin(x + b*sin(x)) has |dc| < 2e-3 and h2 > h1 (capture sin_pd_0500 h1=0.056, h2=0.214).
     const auto out50Mute = renderCase (true, 0.0f, 50.0f);
     const auto out50Full = renderCase (true, 100.0f, 50.0f);
     const auto [dc50, h1_50, h2_50, h12_50] = harmonics (out50Mute.left);
@@ -3079,7 +3079,7 @@ TEST (voice_classic_sub_prefader_crossmod_unit_level_and_zero_lag)
         maxDiff50 = std::max (maxDiff50, static_cast<double> (std::fabs (out50Mute.left[i] - out50Full.left[i])));
     CHECK (maxDiff50 < 1.0e-5);
 
-    // 2. At Keys amount 80.7086% (beta = 2.238 cycles): h12 peaks above h1 (the reference sin_pd_0807 h1=0.091, h12=0.146).
+    // 2. At Keys amount 80.7086% (beta = 2.238 cycles): h12 peaks above h1 (capture sin_pd_0807 h1=0.091, h12=0.146).
     const auto out807 = renderCase (true, 0.0f, 80.708605f);
     const auto [dc807, h1_807, h2_807, h12_807] = harmonics (out807.left);
     (void) h2_807;
@@ -3297,9 +3297,9 @@ TEST (voice_imported_mgl24_applies_cutoff_curve_and_var_resonance_gain)
     CHECK_NEAR (measureRmsDb (-1.0f, 0, 100.0f) - measureRmsDb (-1.0f, 0, 0.0f), 0.0, 0.15);
 }
 
-// Classic (classic) noise generator: -6.44 dB level trim (measured noise_White c025..c075 +5.1..+6.7 dB without it, 0.0..+0.4 dB with it) and the 2-pole
+// Imported (classic) noise generator: -6.44 dB level trim (measured noise_White c025..c075 +5.1..+6.7 dB without it, 0.0..+0.4 dB with it) and the 2-pole
 // Butterworth colour filter (low pass below the dial middle, high pass above), both reached only through noise.classic_playback.
-// The classic noise low pass has no gain hump when its corner nears Nyquist (dial 0.46 .. 0.5, where the source passes the noise unfiltered): the matched design alone rose up to 10 dB
+// The imported noise low pass has no gain hump when its corner nears Nyquist (dial 0.46 .. 0.5, where the source passes the noise unfiltered): the matched design alone rose up to 10 dB
 TEST (voice_imported_noise_low_pass_near_nyquist_has_no_hump)
 {
     for (const float amount : { -0.02f, -0.04f, -0.06f, -0.1f })
@@ -3358,7 +3358,7 @@ TEST (voice_imported_noise_generator_has_the_measured_trim_and_butterworth_filte
     CHECK_EQ (nat.a1, 0.0f);
 }
 
-// The classic noise generator plays one noise stream from the note start (without random phase): two notes that start together carry the same noise and add
+// The imported noise generator plays one noise stream from the note start (without random phase): two notes that start together carry the same noise and add
 // coherently (ladder noise case, two simultaneous notes -2.8 dB without it, 0.0 dB with it), the native generator stays independent per voice.
 TEST (voice_imported_noise_generator_notes_that_start_together_carry_the_same_noise)
 {
@@ -3381,16 +3381,16 @@ TEST (voice_imported_noise_generator_notes_that_start_together_carry_the_same_no
             acc += static_cast<double> (out.left[i]) * static_cast<double> (out.left[i]);
         return std::sqrt (acc / 14000.0);
     };
-    // The voice count gain applies to both; the coherent sum of the classic mode is 3 dB above the independent sum of the native generator.
+    // The voice count gain applies to both; the coherent sum of the imported mode is 3 dB above the independent sum of the native generator.
     const double gainClassic = 20.0 * std::log10 (rmsOf (true, 2) / rmsOf (true, 1));
     const double gainNative = 20.0 * std::log10 (rmsOf (false, 2) / rmsOf (false, 1));
-    std::printf ("    two notes: classic %+.2f dB, native %+.2f dB\n", gainClassic, gainNative);
+    std::printf ("    two notes: imported %+.2f dB, native %+.2f dB\n", gainClassic, gainNative);
     CHECK_NEAR (gainClassic - gainNative, 3.0, 0.6);
 }
 
 TEST (voice_random_lfo_fade_in_starts_the_modulation_at_the_centre)
 {
-    // A random LFO with a Fade In (an classic Rise) starts from the bottom of its range (a constant value): in the first period it moves the target far less than the same LFO without the fade.
+    // A random LFO with a Fade In (an imported Rise) starts from the bottom of its range (a constant value): in the first period it moves the target far less than the same LFO without the fade.
     auto render = [&] (float fadeMs, float amount)
     {
         auto e = make();
@@ -3424,7 +3424,7 @@ TEST (voice_random_lfo_fade_in_starts_the_modulation_at_the_centre)
     CHECK (faded < 0.25 * plain);
 }
 
-// Classic Sub kSine (frame 0) has the reference polarity -sin: the first half cycle after the start is negative, the non-classic Sub starts positive.
+// Imported Sub kSine (frame 0) has the reference polarity -sin: the first half cycle after the start is negative, the non-classic Sub starts positive.
 TEST (voice_imported_sub_sine_starts_inverted)
 {
     auto firstHalfSum = [] (bool classic)
@@ -3454,7 +3454,7 @@ TEST (voice_imported_sub_sine_starts_inverted)
     CHECK (firstHalfSum (true) < -0.5);
 }
 
-// The classic sub oscillator without key tracking plays one pitch at every key (m-550): the reference plays 523 Hz at the keys 36 .. 84 (the oscillator's note 60 and its octave);
+// The imported sub oscillator without key tracking plays one pitch at every key (m-550): the reference plays 523 Hz at the keys 36 .. 84 (the oscillator's note 60 and its octave);
 // with tracking it follows the key.
 TEST (voice_imported_sub_without_pitch_tracking_plays_one_pitch)
 {
@@ -3486,7 +3486,7 @@ TEST (voice_imported_sub_without_pitch_tracking_plays_one_pitch)
     CHECK_NEAR (hz (84, true) / hz (36, true), 16.0, 0.4);
 }
 
-// An classic wavetable oscillator without pitch tracking and without a fixed note plays from MIDI note 0 plus its octave, pitch and coarse (m-568: 8.18 Hz at octave 0 in the reference);
+// An imported wavetable oscillator without pitch tracking and without a fixed note plays from MIDI note 0 plus its octave, pitch and coarse (m-568: 8.18 Hz at octave 0 in the reference);
 // the native mode keeps the oscillator's own C3
 TEST (voice_imported_wavetable_without_pitch_tracking_plays_from_note_zero)
 {
@@ -3542,7 +3542,7 @@ TEST (voice_noise_key_zone_limits_the_keys_that_sound)
     CHECK (peak (73, true) < 1.0e-6f);
 }
 
-// Classic mode, same-note limit off (Stack): the note off of the second note of one key ends both stacked voices (m-554), where the native id matching left the first one sounding
+// Imported mode, same-note limit off (Stack): the note off of the second note of one key ends both stacked voices (m-554), where the native id matching left the first one sounding
 TEST (voice_imported_same_note_stack_note_off_releases_every_voice_of_the_key)
 {
     auto tail = [] (bool classic)
@@ -3566,7 +3566,7 @@ TEST (voice_imported_same_note_stack_note_off_releases_every_voice_of_the_key)
     CHECK (tail (false) > 1.0e-3);
 }
 
-// The classic mono voice (polyphony 1, no legato) retaken by a new note attacks from the envelope value it had (m-553): the reference level 10 ms into the second note's attack
+// The imported mono voice (polyphony 1, no legato) retaken by a new note attacks from the envelope value it had (m-553): the reference level 10 ms into the second note's attack
 // (150 ms) equals the level the first note had decayed to, where the native mono restarts from zero. The attack starts at the held value, so the 20 ms after the second note on are
 // louder than a restart from zero.
 TEST (voice_imported_mono_retrigger_attacks_from_the_current_envelope_value)
@@ -3603,7 +3603,7 @@ TEST (voice_imported_mono_retrigger_attacks_from_the_current_envelope_value)
     CHECK (carried > 1.5 * restarted);
 }
 
-// The Coarse modulation of the classic sub oscillator spans 128 st at 100 % like the other oscillators (m-551): a unipolar source at full value at 10 % moves it 12.8 st
+// The Coarse modulation of the imported sub oscillator spans 128 st at 100 % like the other oscillators (m-551): a unipolar source at full value at 10 % moves it 12.8 st
 // (1.0608 octaves on the reference), a bipolar one half of that.
 TEST (voice_imported_sub_coarse_modulation_spans_128_semitones)
 {
@@ -3668,7 +3668,7 @@ TEST (voice_advance_free_run_lfos_equals_silent_blocks)
     CHECK (other > 5e-2 * ref);
 }
 
-// m-453: the free-run LFO of a voice of the classic mode starts at the clock of the END of the block of its note on, whatever the frame of the note in the block: two notes of one block at different
+// m-453: the free-run LFO of a voice of the imported mode starts at the clock of the END of the block of its note on, whatever the frame of the note in the block: two notes of one block at different
 // frames see the same LFO phase at their first sample. The native mode keeps the clock of the note.
 TEST (voice_imported_free_run_lfo_starts_at_the_clock_of_the_end_of_the_block)
 {

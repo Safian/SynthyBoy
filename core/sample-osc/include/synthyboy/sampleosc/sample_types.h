@@ -57,9 +57,9 @@ struct SampleOscParams
     float loopCrossfade = 0.0f;      // Normalized crossfade amount [0.0, 1.0] relative to loop length
     bool reverse = false;            // Reverse playback direction
 
-    bool classicRead = false;        // Classic multisample: two reconstructed samples per host frame.
+    bool classicRead = false;        // Imported multisample: two reconstructed samples per host frame.
     bool fullFileLoop = false;       // Forward loop wraps after the final PCM frame.
-    bool classicPingPongXfade = false; // Classic mode: linear pre-roll crossfade at ping-pong turnarounds.
+    bool classicPingPongXfade = false; // Imported mode: linear pre-roll crossfade at ping-pong turnarounds.
     float edgeFadeMs = 0.0f;         // linear fade in/out over this many milliseconds (of the file) at both ends of the playback region
 
     QualityTier quality = QualityTier::high;

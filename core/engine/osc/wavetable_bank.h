@@ -151,7 +151,7 @@ public:
     static int maxHarmonics (int level) noexcept;
     /** The coarsest level that keeps every harmonic below `nyquistOverFundamental` (>= 1). */
     static int levelFor (float nyquistOverFundamental) noexcept;
-    /** A plain classic table can use the adjacent finer level when its significant partials in every key fit below Nyquist. */
+    /** A plain imported table can use the adjacent finer level when its significant partials in every key fit below Nyquist. */
     int classicLevel (int nominal, float ratio) const noexcept
     {
         return nominal > 0 && ratio >= classicTop[nominal - 1] ? nominal - 1 : nominal;

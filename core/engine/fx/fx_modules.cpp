@@ -347,12 +347,12 @@ public:
         p.resonance = clamp01 (pct (b, d, res));
         p.blend = clamp01 (pct (b, d, blend)) * 2.0f;
         p.classicMix = classicMix >= 0 && b[classicMix] >= 0.5f;
-        p.os2 = f.distOs2; // Distortion::set selects the classic modes with tier-independent transport.
+        p.os2 = f.distOs2; // Distortion::set selects the imported modes with tier-independent transport.
         p.classicWetDb = classicWetTrim >= 0 ? b[classicWetTrim] : 0.0f;
         p.curve = choice (b, curve);
         if (p.curve >= kDistortionTableCurveBase)
         {
-            // a table mode of the classic unit: the drive is the source knob on the 60 dB range, after the route; the table gives our drive and the wet gain at that knob
+            // a table mode of the imported unit: the drive is the source knob on the 60 dB range, after the route; the table gives our drive and the wet gain at that knob
             double ourDrive = 0.0, gainDb = 0.0;
             distortionTableLaw (p.curve - kDistortionTableCurveBase, (static_cast<double> (p.driveDb) + 30.0) / 0.6, ourDrive, gainDb);
             p.driveDb = static_cast<float> (ourDrive);
@@ -502,7 +502,7 @@ public:
         const float kt = V (b, d, keytrack);
         if (kt != 0.0f)
             s.cutoffHz *= semitonesToRatio ((f.lastNote - 60.0f) * kt * 0.01f);
-        const float centreHz = s.cutoffHz;   // the classic Ring Mod carrier ignores Pan: one carrier for both channels at the Freq knob (m-497)
+        const float centreHz = s.cutoffHz;   // the imported Ring Mod carrier ignores Pan: one carrier for both channels at the Freq knob (m-497)
         const float panShift = V (b, d, pan) * 0.01f;
         if (panShift != 0.0f)
         {
@@ -545,7 +545,7 @@ public:
             fx.setPZCurve (nullptr, 0);
         fx.set (s);
         wetGain = wetMix (clamp01 (pct (b, d, mix)));
-        // The classic Mg Low 6 (the default FX filter) keeps more passband under resonance than the native filter: at Reso 5 / 10 / 20 / 40 / 70 / 100 percent the source passband is 0.79 / 1.52 / 2.79 / 4.89 /
+        // The imported Mg Low 6 (the default FX filter) keeps more passband under resonance than the native filter: at Reso 5 / 10 / 20 / 40 / 70 / 100 percent the source passband is 0.79 / 1.52 / 2.79 / 4.89 /
         // 7.48 / 9.77 dB above ours, so the wet signal gets 1 + 0.01766 R + 3.1e-5 R^2 (R in percent; fitted, no mechanism, m-508).
         // The source passband of its 12 / 18 / 24 dB filters (not the 6 dB ones) falls by 1 / (1 + 0.04 R) with the resonance R in percent (noise probes at Reso 10 / 25 / 50 / 100: -2.93 / -6.02 / -9.55 / -13.98 dB
         // on every Low and High 12 / 18 / 24 and Mg 12 / 18 / 24 type, exact to 0.02 dB). The Mg 12 and High 12 of ours already do it; the other Low / High types of ours keep their passband, so the wet signal gets the
@@ -602,7 +602,7 @@ public:
             useClassicAllpasses = nextClassicAllpasses;
         }
         useClassicRingMod = useClassicMix && filters::extraFilterTypeOf (s.model, s.style) == static_cast<int> (filters::FilterType::RingMod);
-        // The classic DJ Mixer: one measured second order section per knob position (fx_djmixer.h); the knob is recovered from the cutoff of the preset's Freq mapping.
+        // The imported DJ Mixer: one measured second order section per knob position (fx_djmixer.h); recover the knob position from the stored cutoff.
         const bool nextClassicDj = useClassicMix && filters::extraFilterTypeOf (s.model, s.style) == static_cast<int> (filters::FilterType::DJMixerXfer);
         if (nextClassicDj != useClassicDj)
         {
@@ -735,7 +735,7 @@ public:
     }
 
 private:
-    /** Classic Ring Mod: the carrier is a sine whose amplitude grows with the accumulated carrier phase, G y / sqrt (1 + y^2) with y = y0 exp (phase / 20), and which stands still while the input is
+    /** Imported Ring Mod: the carrier is a sine whose amplitude grows with the accumulated carrier phase, G y / sqrt (1 + y^2) with y = y0 exp (phase / 20), and which stands still while the input is
      *  silent (m-445). The carrier starts at phase kPhase0 and the module restarts from there only with reset (). */
     struct ClassicRingMod
     {
@@ -811,7 +811,7 @@ private:
         }
     };
 
-    // 2x-oversampled 4-pole ladder for the classic LadderMg FX filter: linear drive gain (no pre-filter cubic clip),
+    // 2x-oversampled 4-pole ladder for the imported LadderMg FX filter: linear drive gain (no pre-filter cubic clip),
     // source 136.782-st cutoff scale, and (1 + k) passband compensation (m-340).
     struct ClassicLadderMg
     {
@@ -885,8 +885,8 @@ private:
         }
     };
 
-    // The classic High 12 FX filter: an analogue second order high pass g s^2 / (s^2 + s / Q + 1) at the corner of the source cutoff scale (the Freq knob spans 136.782 semitones from
-    // 440 Hz * 2^(-69 / 12), the preset maps it over 135), with the passband gain g = 1 / (1 + 4 r) and Q = 1 / (2 (1 - r^(1/4))) for the resonance r = 0 .. 1 (fit over r = 0 .. 0.85
+    // The imported High 12 FX filter: an analogue second order high pass g s^2 / (s^2 + s / Q + 1) at the corner of the source cutoff scale (the Freq knob spans 136.782 semitones from
+    // 440 Hz * 2^(-69 / 12), the stored cutoff spans 135), with the passband gain g = 1 / (1 + 4 r) and Q = 1 / (2 (1 - r^(1/4))) for the resonance r = 0 .. 1 (fit over r = 0 .. 0.85
     // on noise captures, 0.05 .. 0.15 dB rms; above r = 0.9 the Q is capped, the capture resolution stops there). A TPT state variable filter gives the prewarped corner.
     struct ClassicHigh12
     {
@@ -940,7 +940,7 @@ private:
         }
     };
 
-    // The classic Allpasses FX filter: the source renders it as a pure delay of 1.1 / cutoff seconds with a 147 Hz, Q 0.63 high pass behind it (not a dispersive allpass
+    // The imported Allpasses FX filter: the source renders it as a pure delay of 1.1 / cutoff seconds with a 147 Hz, Q 0.63 high pass behind it (not a dispersive allpass
     // chain): the impulse response of the Lead R0-4 Allpasses at Wet 100 % has one tap of +0.946 at an integer number of samples that follows the Freq knob (373 samples at
     // 141 Hz, 3022 at 17.8 Hz, 6 at 9.1 kHz) and a low cut of -20 dB at 50 Hz, -7.7 at 100 Hz, -3.5 at 159 Hz, -0.5 at 400 Hz, flat above (m-398).
     struct ClassicAllpasses
@@ -957,7 +957,7 @@ private:
         ControlRamp delayRamp[2];
         double rate = 48000.0;
 
-        /** The delay in seconds the source gives for a Freq knob that the preset maps to `hz`: log-log between the measured knots, 1 / hz beyond them. */
+        /** Delay in seconds for the stored cutoff `hz`: log-log between the measured knots, 1 / hz beyond them. */
         static float delaySeconds (float hz) noexcept
         {
             const float f = std::max (hz, 1.0f);
@@ -1129,7 +1129,7 @@ public:
         p.classicResponse = b[classicResponse] >= 0.5f;
         if (p.classicResponse)
         {
-            // the classic phaser: the pole count rides on the Blend key (1 .. 18 over 0 .. 100 %), the Depth 2 knob of the source (0 .. 1) on the Depth 2 key (0 .. 48)
+            // the imported phaser: the pole count rides on the Blend key (1 .. 18 over 0 .. 100 %), the Depth 2 knob of the source (0 .. 1) on the Depth 2 key (0 .. 48)
             p.classicPoles = 1 + static_cast<int> (std::lround (p.blend * static_cast<float> (kPhaserMaxPoles - 1)));
             p.classicSpread = p.depth2 / 48.0f;
         }
@@ -1877,7 +1877,7 @@ private:
     Job job;
     Key builtKey;
     struct { float tone = 0.0f, mix = 0.3f, preDelay = 0.0f; bool bpm = false; double tempoBpm = 120.0, preDelayBeats = 0.25; } live;
-    bool liveClassicMix = false;   // convolve.classic_mix: the classic Wet law (dry 1 - sin^4, wet sin^2 of the Wet knob after modulation)
+    bool liveClassicMix = false;   // convolve.classic_mix: the imported Wet law (dry 1 - sin^4, wet sin^2 of the Wet knob after modulation)
 };
 } // namespace
 

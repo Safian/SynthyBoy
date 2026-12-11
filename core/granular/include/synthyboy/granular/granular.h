@@ -63,7 +63,7 @@ struct GrainParams
     float randOffset = 0.0f;                  // 0 .. 1: +- half the region
     float randDir = 0.0f;                     // 0 .. 1: probability that a grain plays backwards
     bool reverseGrains = false;               // inverts the direction of every grain
-    bool classicOverlapNorm = false;          // classic mode: measured overlap gain curve (-4.5 dB at 2x .. -6 dB at 8x)
+    bool classicOverlapNorm = false;          // imported mode: measured overlap gain curve (-4.5 dB at 2x .. -6 dB at 8x)
     float randPitch = 0.0f;                   // semitones, +-
     float randLength = 0.0f;                  // 0 .. 1: shortens a grain by up to that share
     float randPan = 0.0f;                     // 0 .. 1

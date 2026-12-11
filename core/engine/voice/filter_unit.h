@@ -36,7 +36,7 @@ inline float classicPhaserCutoffHz (float baseHz, float hz) noexcept
     return std::exp2 (l);
 }
 
-/** the reference FlangeHL delay frequency (1/D) follows MIDI 0 (8.1758 Hz) .. 22050 Hz across knob 0..1 while classic filter#.cutoff uses the 135-semitone + 2 note law. */
+/** The FlangeHL delay frequency (1/D) follows MIDI 0 (8.1758 Hz) .. 22050 Hz across knob 0..1 while imported filter#.cutoff uses the 135-semitone + 2 note law. */
 inline float classicFlangeCutoffHz (float importedHz) noexcept
 {
     const float oct = std::log2 (std::max (1.0f, importedHz) / 9.177406f) * (136.7655f / 135.0f);
@@ -49,12 +49,12 @@ struct FilterSettings
     float cutoffHz = 12000.0f, resonance = 0.2f, drive = 0.0f, blend = 0.0f, mix = 1.0f, var = 0.5f;
     float inputHeadroomDb = 0.0f;          // input trim with reciprocal gain after the wet filter
     float inputDriveScale = 1.0f, inputDriveKnee = 0.0f; // optional input stage before the wet filter
-    bool phaserLoopSat = false;           // classic phaser of the voice path: the cubic stage saturates the loop sum (input and feedback), see kClassicPhaserLoopKneeScale
+    bool phaserLoopSat = false;           // imported phaser of the voice path: the cubic stage saturates the loop sum (input and feedback), see kClassicPhaserLoopKneeScale
     bool clean = false;
     bool classicImported = false;
-    int phaserStages = 0;                 // classic phaser: all-pass sections (2, 4, 6, 8), 0 = the native phaser
+    int phaserStages = 0;                 // imported phaser: all-pass sections (2, 4, 6, 8), 0 = the native phaser
     bool phaserNegative = false;
-    bool phaserVar = false;               // classic L6 / H6 / HL6 phaser: Var sets the corner of the all-pass branch (the plain Phase types ignore Var)
+    bool phaserVar = false;               // imported L6 / H6 / HL6 phaser: Var sets the corner of the all-pass branch (the plain Phase types ignore Var)
     bool noSmoothing = false;             // quality.no_smoothing: the classic wavetable synth models' cutoff / resonance smoothing is skipped
     bool fast = false;                    // tier low: cheaper tanh in the classic models
     bool scalarOnly = false;              // measurements (setSavingsOff): the two sides of a classic wavetable synth model run one after the other also where a pair kernel exists
@@ -225,7 +225,7 @@ public:
         curClean = fullClean ? 1.0f : clamp01 (s.inputHeadroomDb * (1.0f / 24.0f));
         prevDriveScale = curDriveScale;
         prevDriveKnee = curDriveKnee;
-        const bool phaserStage = s.classicImported && s.phaserStages > 0;   // the cubic input stage of the classic phaser is inside the filter (at the double rate), not in front of it
+        const bool phaserStage = s.classicImported && s.phaserStages > 0;   // the cubic input stage of the imported phaser is inside the filter (at the double rate), not in front of it
         curDriveScale = phaserStage ? 1.0f : s.inputDriveScale;
         curDriveKnee = phaserStage ? 0.0f : s.inputDriveKnee;
         phaserLatency = phaserStage && s.model >= filters::kFirstExtraModel;
@@ -304,9 +304,9 @@ public:
         trim = 1.0f;
     }
 
-    /** The classic phaser runs its chain at the double rate and so delays its signal by the round trip of the half-band pair; the source phaser has no such latency relative to the dry
+    /** The imported phaser runs its chain at the double rate and so delays its signal by the round trip of the half-band pair; the source phaser has no such latency relative to the dry
         signal. A branch that sums with the output of this filter (its own dry branch, `slot` 0; the output of the filter beside it in the parallel routing, `slot` 1) goes through
-        the same round trip, in place. False when this filter is not an classic phaser (then nothing is to be matched). */
+        the same round trip, in place. False when this filter is not an imported phaser (then nothing is to be matched). */
     bool hasPhaserLatency() const noexcept { return phaserLatency && left != nullptr && right != nullptr; }
     void matchPhaserLatency (const float* inL, const float* inR, float* outL, float* outR, int n, int slot) noexcept
     {

@@ -430,7 +430,7 @@ struct Biquad
         a2 = (1.0f - alpha) / a0;
     }
 
-    /** The band section of the second order classic equaliser types (measured, see docs/dsp-knowledge/voice-control.md): the poles of the analog resonator at (fc, Q) sampled by
+    /** The band section of the second order imported equaliser types (measured, see docs/dsp-knowledge/voice-control.md): the poles of the analog resonator at (fc, Q) sampled by
         pole matching (z = exp (s T)) and the numerator of the type with the gain matched at low frequency: high-pass dc / (w0 T)^2 (1 - z^-1)^2, band-pass 0.68 dc / (w0 T) (1, -1/2, -1/2),
         low-pass dc (0.1, 0.8, 0.1). dc is the DC gain of the denominator. fc may reach the Nyquist frequency (the source corner runs up to 22 kHz). Q below one half gives two
         real poles. */

@@ -557,7 +557,7 @@ TEST (fx_compressor_multiband_peak_dry_passes_through_crossover)
     }
 }
 
-// A fresh classic multiband wet path starts on the first input in either channel (m-666).
+// A fresh imported multiband wet path starts on the first input in either channel (m-666).
 TEST (fx_compressor_peak_wet_start_survives_silence_and_block_boundaries)
 {
     synth::Compressor c;
@@ -614,7 +614,7 @@ TEST (fx_compressor_extra_mode_and_limiter)
     CHECK_EQ (e->latencySamples(), 0);
 }
 
-// Classic classic limiter (`compressor.classic_limit = 1`): hard-clips post-makeup output at +-3.3244 (+10.434 dBFS pre-master,
+// Imported classic limiter (`compressor.classic_limit = 1`): hard-clips post-makeup output at +-3.3244 (+10.434 dBFS pre-master,
 // corresponding to +-2.3425 = +7.394 dBFS post -3.04 dB master) before a 12 Hz 1-pole output high-pass filter, while keeping
 // output linear below the ceiling and leaving native `compressor.limit = 1` bit-identical (m-396).
 TEST (fx_compressor_classic_limiter_output_clip_and_highpass)
@@ -824,7 +824,7 @@ TEST (fx_imported_filter_drive_uses_the_measured_classic_input_stage)
         module->process (left.data(), right.data(), frames, 0, frames);
         return left;
     };
-    // The classic unit runs the voice filter's measured input stage: the cubic knee and small-signal gain of the source drive setting (5 % per dB).
+    // The imported unit runs the voice filter's measured input stage: the cubic knee and small-signal gain of the source drive setting (5 % per dB).
     FilterUnit unit;
     unit.prepare (48000.0);
     FilterSettings s;
@@ -885,7 +885,7 @@ TEST (fx_imported_undriven_l6_matches_the_measured_impulse_onset)
     CHECK_EQ (left[2], right[2]);
 }
 
-// Classic Ladder Mg FX filter (fxfilter.classic_mix = 1, model 26 style 0): linear drive gain (+24.01 dB at drive 100), (1 + k) resonance passband
+// Imported Ladder Mg FX filter (fxfilter.classic_mix = 1, model 26 style 0): linear drive gain (+24.01 dB at drive 100), (1 + k) resonance passband
 // compensation, and 2x oversampling without touching the native MGLadder path (m-340).
 TEST (fx_imported_ladder_mg_linear_drive_and_resonance_passband)
 {
@@ -935,7 +935,7 @@ TEST (fx_imported_ladder_mg_linear_drive_and_resonance_passband)
     CHECK (nat0 - nat75 > 9.0);
 }
 
-// Classic Mg Low 6 FX filter (fxfilter.classic_mix = 1, model 9 style 0): the passband keeps more level under resonance than the native filter, which loses 7.9 dB at
+// Imported Mg Low 6 FX filter (fxfilter.classic_mix = 1, model 9 style 0): the passband keeps more level under resonance than the native filter, which loses 7.9 dB at
 // Reso 40 percent (cutoff 2915 Hz, Drive 3.5 dB, 100 Hz sine); the source loses 3.04 dB (+1.10 dB at Reso 0, -1.94 dB at Reso 40, m-508).
 TEST (fx_imported_mg_low6_passband_follows_the_source_under_resonance)
 {
@@ -974,7 +974,7 @@ TEST (fx_imported_mg_low6_passband_follows_the_source_under_resonance)
     CHECK (passbandDb (false, 0.0f) - passbandDb (false, 40.0f) > 7.0);
 }
 
-// The source passband of its 12 / 18 / 24 dB High and Low filters falls by 1 / (1 + 0.04 R) with the resonance (m-530); the classic High 24 of ours keeps it flat otherwise.
+// The source passband of its 12 / 18 / 24 dB High and Low filters falls by 1 / (1 + 0.04 R) with the resonance (m-530); the imported High 24 of ours keeps it flat otherwise.
 TEST (fx_imported_high24_passband_follows_the_source_under_resonance)
 {
     using namespace synthyboy::synth;
@@ -1018,8 +1018,8 @@ TEST (fx_imported_high24_passband_follows_the_source_under_resonance)
     CHECK (std::fabs (passbandDb (false, 25.0f) - passbandDb (false, 0.0f)) < 1.0);
 }
 
-// The classic DJ Mixer FX filter (fxfilter.classic_mix = 1): a low pass below the centre of the Freq knob, a high pass above it, nothing in the dead zone around the centre; the
-// gains at the listed frequencies are those of the source on noise (Reso 0, Freq knob 0.1 / 0.3 / 0.5 / 0.8 / 0.9; the offline fit, m-582).
+// The imported DJ Mixer FX filter (fxfilter.classic_mix = 1): a low pass below the centre of the Freq knob, a high pass above it, nothing in the dead zone around the centre; the
+// gains at the listed frequencies are those of the source on noise (Reso 0, Freq knob 0.1 / 0.3 / 0.5 / 0.8 / 0.9; m-582).
 TEST (fx_imported_dj_mixer_filter_follows_the_measured_sections)
 {
     using namespace synthyboy::synth;
@@ -1070,7 +1070,7 @@ TEST (fx_imported_dj_mixer_filter_follows_the_measured_sections)
     CHECK (std::fabs (gainDb (0.8f, 0.0f, 976.0f, false) - gainDb (0.8f, 0.0f, 976.0f, true)) > 1.0);
 }
 
-// The classic Hard Clip is a clamp at 1.1815 behind a gain per Drive node (sine harmonics at 17 levels, the offline fit, m-583): below the ceiling the unit is linear at 0.5048 / 0.5363 /
+// The imported Hard Clip is a clamp at 1.1815 behind a gain per Drive node (sine harmonics at 17 levels, m-583): below the ceiling the unit is linear at 0.5048 / 0.5363 /
 // 0.7572 (Drive 0 / 25 / 50), above it clips at 1.3564 and 2.5237 (Drive 75 / 100); ours reproduces the source fundamental within 0.08 dB over the 17 levels.
 TEST (fx_imported_hard_clip_is_the_measured_clamp)
 {
@@ -1097,7 +1097,7 @@ TEST (fx_imported_hard_clip_is_the_measured_clamp)
     CHECK_NEAR (l[63], 1.1815, 2.0e-3);   // 2.5237 * 1.0 clipped at the ceiling
 }
 
-// Classic non-tape Distortion (distortion.classic_mix = 1): evaluates (1 - sin^4) dry + sin^2 * trim wet at runtime after mix modulation while leaving native Distortion unchanged.
+// Imported non-tape Distortion (distortion.classic_mix = 1): evaluates (1 - sin^4) dry + sin^2 * trim wet at runtime after mix modulation while leaving native Distortion unchanged.
 TEST (fx_imported_distortion_classic_mix_applies_at_runtime)
 {
     using namespace synthyboy::synth;
@@ -1920,7 +1920,7 @@ TEST (fx_convolve_impulse_from_the_store_and_the_two_laws)
     CHECK_NEAR (10.0 * std::log10 (eLoud / eRefLow), 24.0, 0.05);
 }
 
-// The classic Convolve Wet law is evaluated on the knob after modulation (convolve.classic_mix): wet gain sin^2 (pi w / 200), dry 1 - sin^4; the native law (classic_mix 0) is untouched.
+// The imported Convolve Wet law is evaluated on the knob after modulation (convolve.classic_mix): wet gain sin^2 (pi w / 200), dry 1 - sin^4; the native law (classic_mix 0) is untouched.
 // m-380: the lead-cal Wet knob 8.92 + route 20.07 x Macro 39.7 % = 16.89 gives the source output at the law of 16.89, not at the law of 8.92 plus the route in the mix domain.
 TEST (fx_convolve_classic_mix_evaluates_the_source_wet_law_on_the_modulated_knob)
 {
@@ -3580,7 +3580,7 @@ TEST (fx_imported_delay_ping_pong_scales_the_feedback_of_a_longer_left_time)
     }
 }
 
-// The first echo of an classic delay against the settled source band (Freq knob 696.75 Hz, wet 100 %, no feedback, after the 0.1 s load settling transient): level of a sine at the given frequency over its input.
+// The first echo of an imported delay against the settled source band (Freq knob 696.75 Hz, wet 100 %, no feedback, after the 0.1 s load settling transient): level of a sine at the given frequency over its input.
 TEST (fx_imported_delay_first_echo_follows_the_measured_band)
 {
     struct Probe { float bwKnob, hz, wantDb; };
@@ -3666,7 +3666,7 @@ TEST (fx_imported_normal_delay_separates_first_tap_and_feedback_timing)
         }
 }
 
-// Classic Delay with BeatSync off (classicFreeTime): L=42.01ms / R=77.31ms lands at 1968 / 3662 samples (41.00 / 76.29 ms at 48 kHz),
+// Imported Delay with BeatSync off (classicFreeTime): L=42.01ms / R=77.31ms lands at 1968 / 3662 samples (41.00 / 76.29 ms at 48 kHz),
 // flat passband is 0.00 dB on settled notes, BeatSync keeps full time, and native Delay is bit-identical.
 TEST (fx_imported_delay_free_time_offset_and_settled_echo_gain)
 {
@@ -3947,7 +3947,7 @@ TEST (fx_imported_reverb_hall_and_plate_width_er_and_decay)
     CHECK (pmClassic > pmBase);
 }
 
-// The classic chorus: the first and second tap delay of an impulse train follow the source sweep (m-293). The reference positions are the
+// The imported chorus: the first and second tap delay of an impulse train follow the source sweep (m-293). The reference positions are the
 // first peaks of the taps of the source's isolated FX Chorus (Rate 0.5 Hz, Delay 5 and 12 ms, Wet 100 %, Filt 6000, no feedback) on clicks 125 ms apart
 // from 50 ms, left channel, clicks 2 to 5 (the source treats its first click differently and is not modelled). The sweep is gated by the activity of the stage
 // (the clicks leave it idle part of the 125 ms), so the sweep law of the active stage and the idle hold enter; the model is within 0.55 ms of the source (m-440; 0.45 ms before the start lead of m-488, which fits the chact captures at depth 6 / 12 / 20 to 0.2 / 0.25 / 0.4 ms and moves this older set by up to 0.5 ms).
@@ -3960,7 +3960,7 @@ TEST (fx_imported_chorus_taps_follow_the_measured_source_sweep)
     };
     for (const auto& c : cases)
     {
-        // The classic mapping of the source knobs: depth 3.125 x knob, delays 0.95 x knob + 1 ms, sweep phase 0 degrees.
+        // The imported mapping of the source knobs: depth 3.125 x knob, delays 0.95 x knob + 1 ms, sweep phase 0 degrees.
         ParamValues values = ParamValues::defaults();
         const auto key = [] (const char* name) { return static_cast<size_t> (findParamIndex (hashKey (name))); };
         values.plain[key ("chorus.mix")] = 100.0f;
@@ -4005,7 +4005,7 @@ TEST (fx_imported_chorus_taps_follow_the_measured_source_sweep)
     }
 }
 
-// The classic chorus while the stage is always active (feedback 13.4 %, clicks 100 ms apart): the taps of the source's FX Chorus of a factory keyboard preset
+// The imported chorus while the stage is always active (feedback 13.4 %, clicks 100 ms apart): the taps of the source's FX Chorus of a factory keyboard preset
 // (Rate 0.2 Hz, depth knob 26.458, Delay 4.543 and 0.936 ms, Wet 71.93 %, Filt 2963, Feedback 13.39 %, sweep phase 0) sweep at 24.4 ms/s each (m-440, the
 // deconvolved tap positions of clicks 2 to 8 and 2 to 7, left channel; the engine peak is found within 0.9 ms and may differ from them by the filter delay).
 TEST (fx_imported_chorus_sweep_follows_the_measured_always_active_rate)
@@ -4062,7 +4062,7 @@ TEST (fx_imported_chorus_sweep_follows_the_measured_always_active_rate)
     CHECK_NEAR (mean3 (tap2, 3) - mean3 (tap2, 0), 7.69f, 1.0f);
 }
 
-// The sweep of the classic chorus after a click: the stop rule (the sweep runs while the input or a tap is above 1.4e-6 and 32 ms longer, 3 ms after the first burst) and the first burst after the very
+// The sweep of the imported chorus after a click: the stop rule (the sweep runs while the input or a tap is above 1.4e-6 and 32 ms longer, 3 ms after the first burst) and the first burst after the very
 // first input (tolerance 1.2 ms: the matched-filter estimate of the test differs from the deconvolution of the measurement by up to 1 ms). Reference: the source chorus of a factory keyboard preset with depth knob 6, Delay 18 and 1 ms, Rate 0.8 Hz, Feedback 13.4 %, sweep phase 94.97 degrees (the stored LFO phasor),
 // a click at 0.5 s (the first input), then clicks at 6.0 and 6.3 s and 11.0 s (m-475, m-476, deconvolved taps of the left channel, longer tap / shorter tap in ms:
 // 31.56 / 2.92, 27.98 / 5.33, 23.08 / 10.44). The click is a 12 ms damped burst of the peak level 0.134 of the source oscillator.
@@ -4196,8 +4196,8 @@ TEST (fx_imported_chorus_start_lead_puts_the_later_bursts_on_the_source_taps)
     }
 }
 
-// The sweep of the classic chorus stands still through a pause (rack clock, m-535). Reference: the source ladder chorus (Rate 0.0614 Hz, Feedback 13.4, Delay 4.54 and 0.94 ms,
-// Wet 71.9, the depth of the classic default 0.8125) on clicks: a click at 3.05 s after a lead-in click at 0.05 s has the taps of the click at 3.55 s after a first click at 3.05 s (the sweep did not move in the 3 s pause), deconvolved
+// The sweep of the imported chorus stands still through a pause (rack clock, m-535). Reference: the source ladder chorus (Rate 0.0614 Hz, Feedback 13.4, Delay 4.54 and 0.94 ms,
+// Wet 71.9, the depth of the imported default 0.8125) on clicks: a click at 3.05 s after a lead-in click at 0.05 s has the taps of the click at 3.55 s after a first click at 3.05 s (the sweep did not move in the 3 s pause), deconvolved
 // taps of the left channel 28.29 / 40.17 ms (shorter / longer) in both series. A stop level that keeps the sweep awake for the decaying tail of a click moves the taps after the pause.
 TEST (fx_imported_chorus_sweep_stands_still_through_a_pause_of_three_seconds)
 {
@@ -4262,7 +4262,7 @@ TEST (fx_imported_chorus_sweep_stands_still_through_a_pause_of_three_seconds)
     CHECK (std::fabs (shorterA - 28.29f) < 1.4f);
 }
 
-// The Ring Mod carrier of the classic mode runs on the rack clock (m-536): it advances for the samples the chain reports as awake (units behind it still have signal, FxModule::rackAwakeSamples),
+// The Ring Mod carrier of the imported mode runs on the rack clock (m-536): it advances for the samples the chain reports as awake (units behind it still have signal, FxModule::rackAwakeSamples),
 // as the source carrier of a rack runs through the tails behind it. Reference (m-445): the source carrier peaks after a note at the knob 0 (8.176 Hz) 0.100 at 0.45 .. 0.575 s of running time. A 0.1 s tone,
 // awake reported up to 0.45 s, 1.5 s of rest and a second tone start the carrier of the second tone at the value of a tone that ran 0.45 s; without the report it starts at that of 0.13 s (0.053 against 0.116 measured here).
 TEST (fx_imported_ring_mod_carrier_runs_through_the_awake_time_reported_by_the_rack)
@@ -4331,7 +4331,7 @@ TEST (fx_imported_ring_mod_carrier_runs_through_the_awake_time_reported_by_the_r
     CHECK (render (false) < 0.07);
 }
 
-// Classic Chorus clamps depth above knob 26.0 (p.depth <= 0.8125 -> 62.6 ms max extent, equal on L and R),
+// Imported Chorus clamps depth above knob 26.0 (p.depth <= 0.8125 -> 62.6 ms max extent, equal on L and R),
 // sweeps at the Rate knob in Hz while the stage is active and pauses on silence (m-440), and leaves native Chorus untouched.
 TEST (fx_imported_chorus_depth_clamp_and_rate_law)
 {
@@ -4379,7 +4379,7 @@ TEST (fx_imported_chorus_depth_clamp_and_rate_law)
         maxDiffNative = std::max (maxDiffNative, static_cast<double> (std::abs (n81L[i] - n100L[i])));
     CHECK (maxDiffNative > 0.05);
 
-    // The classic sweep pauses on silence: the position of the first tap at the second click does not depend on the gap between the clicks
+    // The imported sweep pauses on silence: the position of the first tap at the second click does not depend on the gap between the clicks
     // (0.5 s or 1.5 s of silence, no feedback), whereas the same gap with clicks in between would move it.
     const auto gapRender = [&] (double gapSec) {
         synth::Chorus ch;
@@ -4418,7 +4418,7 @@ TEST (fx_imported_chorus_depth_clamp_and_rate_law)
     CHECK_NEAR (shortGap, longGap, 0.03);
 }
 
-// The recirculated echoes of the classic chorus are not filtered again: on white noise (Rate 0.078 Hz, depth 0, Delay 18 ms, Feedback 34.9 percent, Filt 2318 Hz, Wet 100 percent) the
+// The recirculated echoes of the imported chorus are not filtered again: on white noise (Rate 0.078 Hz, depth 0, Delay 18 ms, Feedback 34.9 percent, Filt 2318 Hz, Wet 100 percent) the
 // energy of the echo window of the source around 2 T over the window around T (T = the longer tap, 18.2 ms, windows +-2.5 ms of the impulse response) is -9.18 dB and the next echo over
 // this one -9.24 dB, flat across the third octave bands from 40 Hz to 9 kHz (m-493); a band filter inside the loop gave -7.9 dB broadband with a loss of 17 dB per pass above 4 kHz.
 TEST (fx_imported_chorus_feedback_echoes_follow_the_knob_gain_without_a_loop_filter)
@@ -4476,7 +4476,7 @@ TEST (fx_imported_chorus_feedback_echoes_follow_the_knob_gain_without_a_loop_fil
     CHECK (std::fabs (second + 9.24) < 0.5);
 }
 
-// Both taps of the classic chorus share one base delay: the source taps sit 0.255 ms above the Delay knob value on both taps (Filt 2318 Hz, depth 0) for knobs 18 / 1, 5 / 0 and
+// Both taps of the imported chorus share one base delay: the source taps sit 0.255 ms above the Delay knob value on both taps (Filt 2318 Hz, depth 0) for knobs 18 / 1, 5 / 0 and
 // 2 / 15 (m-494); a different base delay per tap left them 0.164 ms early and 0.186 ms late.
 TEST (fx_imported_chorus_taps_share_one_base_delay)
 {
@@ -5095,7 +5095,7 @@ TEST (fx_imported_reverb_hall_shelves_cuts_size_and_decay)
         return l;
     };
 
-    // Classic Hall (m-393): 3 series Schroeder allpasses per channel in a Figure-8 loop produce -g^3 (~-0.14 at Pad shelves)
+    // Imported Hall (m-393): 3 series Schroeder allpasses per channel in a Figure-8 loop produce -g^3 (~-0.14 at Pad shelves)
     // at sample 1, followed by discrete sparse echoes around [90.7, 114.3, 143.9] ms on L at Size 54.7% with silent gaps between.
     const auto base = runImpulse (20.0f, 0.0f, 4.45f, 0.547f, true);
     CHECK (std::fabs (base[1]) > 0.20f && std::fabs (base[1]) < 0.30f);
@@ -5143,7 +5143,7 @@ TEST (fx_imported_reverb_hall_shelves_cuts_size_and_decay)
         CHECK_EQ (natA[i], natB[i]);
 }
 
-// Classic Hall modulation (m-442): the three allpass delays per channel sweep as a 0.5 Hz sine with 18.75 samples amplitude at Width 20 % (48 kHz, independent of Size),
+// Imported Hall modulation (m-442): the three allpass delays per channel sweep as a 0.5 Hz sine with 18.75 samples amplitude at Width 20 % (48 kHz, independent of Size),
 // the right channel opposite to the left; static delays sit 0.9 samples below nominal (first tap, Size 0: 652.88 samples). Eight clicks 0.25 s apart cover one period.
 TEST (fx_imported_hall_sweep_follows_the_source_rate_and_depth)
 {
@@ -5229,7 +5229,7 @@ TEST (fx_imported_hall_sweep_follows_the_source_rate_and_depth)
         CHECK (std::fabs ((swept[k] - meanW) + (swept[k + 4] - meanW)) < 3.0);
 }
 
-// Classic Hall delay glide: the delays of a fresh Hall sit at the default size and glide to the target size while the stage is active; clicks through the source Hall (Size 30.6, Width 0, Wet 100)
+// Imported Hall delay glide: the delays of a fresh Hall sit at the default size and glide to the target size while the stage is active; clicks through the source Hall (Size 30.6, Width 0, Wet 100)
 // show the first allpass tap of a first click 14.7 ms behind the settled one (54.1 against 39.4 ms), the second click 0.5 s later at the settled place within 0.1 ms, and the first click wherever
 // in the silence before it falls (0.02 .. 0.6 s) with the same response: the delays hold while the stage is silent.
 TEST (fx_imported_hall_delays_glide_from_the_default_size_while_the_stage_is_active)
@@ -5277,7 +5277,7 @@ TEST (fx_imported_hall_delays_glide_from_the_default_size_while_the_stage_is_act
     CHECK (std::fabs (second - settled) < 0.2);               // a click 0.6 s after the first one meets the settled delays (the source: within 0.1 ms)
 }
 
-// Classic Hall fall time (m-397): the tail of noise through the source Hall needs t30 = sqrt (ts^2 + td^2) seconds to fall by 30 dB below its level at the note-off,
+// Imported Hall fall time (m-397): the tail of noise through the source Hall needs t30 = sqrt (ts^2 + td^2) seconds to fall by 30 dB below its level at the note-off,
 // ts = 0.190 s * 2^(5 Size) from the Size knob, td the Delay-knob term (Reverb::Params::decay in seconds). Reference fall times of the source on white noise held 2.2 s
 // (Size 37, Delay 0 / 45 / 90: 0.80 / 1.85 / 5.15 s; Size 15, Delay 45: 1.70 s; Size 60, Delay 60: 3.05 s); native Hall stays bit-identical.
 TEST (fx_imported_hall_fall_time_follows_the_size_and_delay_terms)
@@ -5336,7 +5336,7 @@ TEST (fx_imported_hall_fall_time_follows_the_size_and_delay_terms)
     CHECK (fallSeconds (0.547f, 1.27f, 30.0f, 0.0f) > 1.12 * fallSeconds (0.547f, 1.27f, 30.0f, 1.0f));
 }
 
-// The classic Hall loop loses more at high frequencies than at low ones by a law that does not move with Delay (m-444): at Size 35 the decay rate of a band over the
+// The imported Hall loop loses more at high frequencies than at low ones by a law that does not move with Delay (m-444): at Size 35 the decay rate of a band over the
 // 100 .. 200 Hz band is +3.4 dB per second at 2.4 kHz, +5.7 at 4.8 kHz, +8.1 at 9.6 kHz and +10.8 at 16 kHz in the source (two first order shelves in the loop, kHallLoopCutHz ..
 // kHallLoopBoostDb in fx_reverb.h). The band decay rate is the slope of the band energy in dB between 0.5 s and 1.5 s after a 2.2 s noise burst.
 TEST (fx_imported_hall_loop_loss_follows_the_band_decay_rates_of_the_source)
@@ -5410,7 +5410,7 @@ TEST (fx_imported_hall_loop_loss_follows_the_band_decay_rates_of_the_source)
     }
 }
 
-// Classic (classic) Utility keeps its 24 dB/oct high pass and 12 dB/oct low pass in the path at the ends of their knobs (20 Hz, 20 kHz), as the source does:
+// Imported (classic) Utility keeps its 24 dB/oct high pass and 12 dB/oct low pass in the path at the ends of their knobs (20 Hz, 20 kHz), as the source does:
 // the source Utility at HPF 20 Hz / LPF 20 kHz on white noise is -0.29 dB at 50 Hz, -0.06 dB at 71 Hz and -1.12 dB at 18 kHz; the native Utility bypasses both ends.
 TEST (fx_imported_utility_keeps_the_filters_in_the_path_at_the_knob_ends)
 {
@@ -5452,7 +5452,7 @@ TEST (fx_imported_utility_keeps_the_filters_in_the_path_at_the_knob_ends)
     CHECK_NEAR (gainDb (false, 18000.0f), 0.0, 1.0e-4);
 }
 
-// Classic Allpasses FX filter (fxfilter.classic_mix = 1): a pure delay that follows the Freq knob with a second order low cut behind it, not a dispersive allpass chain
+// Imported Allpasses FX filter (fxfilter.classic_mix = 1): a pure delay that follows the Freq knob with a second order low cut behind it, not a dispersive allpass chain
 // (m-398: source impulse response of the Lead R0-4 filter at Wet 100 %, one tap of +0.946 at 373 samples for 141 Hz, -3.5 dB at 159 Hz, -0.5 dB at 400 Hz).
 TEST (fx_imported_allpasses_is_a_delay_with_a_low_cut)
 {
@@ -5536,7 +5536,7 @@ TEST (fx_imported_allpasses_is_a_delay_with_a_low_cut)
     CHECK (std::fabs (native[373]) < 0.5f);
 }
 
-// Classic Ring Mod FX filter (fxfilter.classic_mix = 1): the carrier amplitude grows with the accumulated carrier phase, G y / sqrt (1 + y^2), y = 0.02663 exp (phase / 20), stands still while the
+// Imported Ring Mod FX filter (fxfilter.classic_mix = 1): the carrier amplitude grows with the accumulated carrier phase, G y / sqrt (1 + y^2), y = 0.02663 exp (phase / 20), stands still while the
 // input is silent, and the drive scales it with 0.345 d - 0.00145 d^2 dB (d in percent). Reference values (m-445): the source carrier peaks after a note at the knob 0 (8.176 Hz), 0.100 at 0.506 s,
 // 0.385 at 1.056 s, 0.794 at 1.486 s, 1.004 at 1.974 s, 1.030 settled; the drive peaks of a settled carrier 1.082 / 1.534 / 4.80 times the unity peak at 2 / 11.4 / 50 percent.
 TEST (fx_imported_ring_mod_carrier_grows_with_its_phase_and_rests_on_silence)
@@ -5624,7 +5624,7 @@ TEST (fx_imported_ring_mod_carrier_grows_with_its_phase_and_rests_on_silence)
     CHECK_NEAR (peak (gapped, gappedOut, 2.1 + 0.4), peak (input, continuous, 0.6 + 0.4), 0.06);
 }
 
-// The classic Ring Mod carrier is one sine at the Freq knob for both channels: Pan does not move it (the source carrier of the Whistleblower FX filter, Pan +1.8 percent, runs at 8.1717 Hz over 56
+// The imported Ring Mod carrier is one sine at the Freq knob for both channels: Pan does not move it (the source carrier of the Whistleblower FX filter, Pan +1.8 percent, runs at 8.1717 Hz over 56
 // crossings against the knob 8.1758 Hz of the Pan 0 probe; the Pan law of the other filter models would have put it at 8.074 Hz, 1.2 percent slow, and the stage at 2.09 / 1.72 dB instead of 0.76 / 0.20, m-497).
 TEST (fx_imported_ring_mod_carrier_ignores_pan)
 {
@@ -5677,9 +5677,9 @@ TEST (fx_imported_ring_mod_carrier_ignores_pan)
     CHECK (worst < 1e-6);
 }
 
-// The classic High 12 FX filter is an analogue second order high pass: on noise captures of the source (Freq knob 0.35, Wet 100) the fit of g s^2 / (s^2 + s / Q + 1) gives the corner 129.9 Hz at
+// The imported High 12 FX filter is an analogue second order high pass: on noise captures of the source (Freq knob 0.35, Wet 100) the fit of g s^2 / (s^2 + s / Q + 1) gives the corner 129.9 Hz at
 // every resonance and (resonance percent, passband dB, Q) = (0, 0.00, 0.502), (10, -2.94, 1.152), (25, -6.04, 1.723), (50, -9.57, 3.172), (75, -12.06, 7.251) at 0.05 to 0.13 dB rms; the
-// native High 12 (SVF, no passband compensation) has the corner at the preset Hz and 0 dB passband at every resonance.
+// native High 12 (SVF, no passband compensation) has the corner at the stored cutoff frequency and 0 dB passband at every resonance.
 TEST (fx_imported_high12_follows_the_measured_passband_gain_and_q)
 {
     using namespace synthyboy::synth;
@@ -5743,7 +5743,7 @@ TEST (fx_imported_high12_follows_the_measured_passband_gain_and_q)
     CHECK_NEAR (gainDb (false, 25.0f, 4000.0f), 0.0, 0.3);
 }
 
-// The Level knob of an classic unit is the source knob with the gain (2 v)^2 and a route adds to the knob: measured on an isolated FX filter with a route of amount a x macro 100 percent onto
+// The Level knob of an imported unit is the source knob with the gain (2 v)^2 and a route adds to the knob: measured on an isolated FX filter with a route of amount a x macro 100 percent onto
 // the Level (+7.05 dB at +0.25, +12.04 at +0.5, -12.2 at -0.25, silence at -0.5, +0.63 at the knob offset 0.01838 of the lead filter).
 TEST (fx_imported_level_route_adds_to_the_source_knob)
 {
@@ -5759,7 +5759,7 @@ TEST (fx_imported_level_route_adds_to_the_source_knob)
     CHECK_NEAR (classicLevelDb (6.0206f, 0.2929f), 12.04, 0.03);
 }
 
-// The routes onto the cutoff-type destinations of an classic unit, measured on isolated units with noise against a grid of static source captures (the route equals the static capture of
+// The routes onto the cutoff-type destinations of an imported unit, measured on isolated units with noise against a grid of static source captures (the route equals the static capture of
 // base x 2^(octaves x depth)): the EQ pass-band cutoffs are fitted directly on pre/post captures (m-664), the Chorus Filt 4372 / 372 Hz from 2318 Hz at depth +0.1 / -0.3, the Delay band
 // 408 / 122 Hz from 223 Hz at depth +-0.1; the Hall Low Cut is the position x of the source (20 * 600^(x^2)) plus the depth, the Hall damping shelf -6 x^2 dB likewise.
 TEST (fx_imported_cutoff_routes_follow_the_measured_laws)
@@ -5795,7 +5795,7 @@ TEST (fx_imported_cutoff_routes_follow_the_measured_laws)
     CHECK_NEAR (classicReverbHallShelf (-0.735f, -0.2f), -0.135, 0.01);
 }
 
-// Classic three band peak compressor: the gain of an upward stage ends at a ceiling. A saw at 5274 Hz 100 dB below full scale (crossovers 114.4 / 3996.6 Hz) with the full lower ratio on the high band
+// Imported three band peak compressor: the gain of an upward stage ends at a ceiling. A saw at 5274 Hz 100 dB below full scale (crossovers 114.4 / 3996.6 Hz) with the full lower ratio on the high band
 // reads the plateau of the source (+34.18 dB through the probe, ours +34.17 dB, m-506); a negative lower ratio expands (slope -0.5 below the knee at -50 percent).
 TEST (fx_compressor_multiband_peak_upward_gain_ends_at_the_measured_ceiling)
 {
@@ -5843,7 +5843,7 @@ TEST (fx_compressor_multiband_peak_upward_gain_ends_at_the_measured_ceiling)
     CHECK_NEAR (gainDb (-60.0f, -0.5f) - gainDb (-50.0f, -0.5f), -5.0, 0.6);   // 10 dB lower input, 5 dB less gain
 }
 
-// Classic three band peak compressor, fresh instance: the source stays neutral until its first sample (a note 0.2 s after the start: -2.1 dB in the first 2 ms, settled -1.4 dB; ours before +10.2 dB
+// Imported three band peak compressor, fresh instance: the source stays neutral until its first sample (a note 0.2 s after the start: -2.1 dB in the first 2 ms, settled -1.4 dB; ours before +10.2 dB
 // in the first 2 ms, after -0.4 dB), so the first 2 ms of a saw at -35 dBFS (lower knee at -60 dB, settled gain -0.1 dB) show no burst above the settled gain, where a detector rising from zero sits at the gain cap (m-533).
 TEST (fx_compressor_multiband_peak_fresh_instance_starts_neutral)
 {

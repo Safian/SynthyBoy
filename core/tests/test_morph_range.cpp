@@ -111,7 +111,7 @@ TEST (morph_random_amplitudes_keeps_its_level)
     CHECK (cycleRms (bell, kMorphRandomAmplitudes, 0.3f, 64) == cycleRms (bell, kMorphRandomAmplitudes, 0.3f, 64));
 }
 
-// buildBandCycle (the cycle an classic plain table reads, OscTick::exactBand) is the table cut at the exact harmonic count: the same cycle as buildMorphCycle of type none at
+// buildBandCycle (the cycle an imported plain table reads, OscTick::exactBand) is the table cut at the exact harmonic count: the same cycle as buildMorphCycle of type none at
 // that count (the spectrum path), made from the stored level 0 cycles, so a table that is no stored spectrum needs none.
 TEST (band_cycle_is_the_table_cut_at_the_exact_harmonic_count)
 {

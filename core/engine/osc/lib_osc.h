@@ -73,7 +73,7 @@ struct LibParams
     float noteSemis = 60.0f;    // pitch of the voice incl. glide, bend and master tune (semitones)
     float noteRaw = 60.0f;      // the played key
     float transposeTune = 0.0f; // oscN.transpose + oscN.tune / 100
-    float zoneTranspose = 0.0f; // unmodulated oscN.transpose (plus master.transpose in the classic mode) for multisample zone lookup
+    float zoneTranspose = 0.0f; // unmodulated oscN.transpose (plus master.transpose in the imported mode) for multisample zone lookup
     bool pitchTrack = true, bendTrack = true;
     float velocity = 1.0f;
     float bpm = 120.0f;
@@ -142,7 +142,7 @@ public:
     void wavetableWeights (int t0, int n, float& w0, float& w1) const noexcept;
     bool libraryRunning() const noexcept { return cur != 0 || from > 0; }
 
-    /** A released classic zone can still sound through a route that bypasses Env 1. */
+    /** A released imported zone can still sound through a route that bypasses Env 1. */
     bool hasClassicLayerTail() const noexcept;
 
     /** Per control period: computes pitch, unison and the parameters of the active type. `t` carries level, pan, unison and warp values of the slot. */
@@ -242,7 +242,7 @@ private:
     std::vector<sampleosc::SampleVoice> sampleVoices;
     sampleosc::SampleOscParams sparams;
     bool sliced = false;
-    bool sliceSilent = false; // classic mode: the key lies outside the slice list, the note plays nothing
+    bool sliceSilent = false; // imported mode: the key lies outside the slice list, the note plays nothing
     bool loopExited_ = false;
     double rateSpeed = 1.0;
     // Granular
@@ -262,11 +262,11 @@ private:
     int layerCount[kSlots] = {};
     int heldZones[kSlots] = {};
     int numHeld = 0;
-    int lastZone_ = -1, lastKey_ = -1, zoneKey_ = 60; // zoneKey_: the key the zones were chosen by (the key plus the oscillator transposition in the classic mode)
+    int lastZone_ = -1, lastKey_ = -1, zoneKey_ = 60; // zoneKey_: the key the zones were chosen by (the key plus the oscillator transposition in the imported mode)
     double sampleFrames_ = 0.0;      // the length of the file under the sample players (set when the parameters are applied)
     float headFrac_ = -1.0f;
     int noteVelocity127 = 100;
-    float noteVelocity01 = -1.0f;   // classic mode: the velocity (after the velocity curve) the gain law reads, negative: the integer velocity
+    float noteVelocity01 = -1.0f;   // imported mode: the velocity (after the velocity curve) the gain law reads, negative: the integer velocity
 
     // Mask / Vocode warps: the last 2048 samples of the other oscillators and the noise, and their magnitude spectra. A spectrum is the one of the ring at its refresh point
     // (update (): every kStartStep samples at most), but it is computed only when a frame of a voice reads it (docs/dsp-knowledge/spectral-start.md "External

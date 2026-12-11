@@ -32,7 +32,7 @@ enum WarpType : int
     kWarpBendPlusClassic, kWarpBendMinusClassic, kWarpBendBothClassic, kWarpSyncClassic
 };
 
-/** The classic Sync ratio minus one: the source reads the amount a (0 .. 1) as a ratio of 1 + 15 a^3 (hard sync of the carrier, measured on a sine table at amounts 0.14 .. 0.85: 1.04 / 1.11 / 1.40 / 2.83 / 4.24 / 6.13 / 10.2). */
+/** The imported Sync ratio minus one: the source reads the amount a (0 .. 1) as a ratio of 1 + 15 a^3 (hard sync of the carrier, measured on a sine table at amounts 0.14 .. 0.85: 1.04 / 1.11 / 1.40 / 2.83 / 4.24 / 6.13 / 10.2). */
 inline float importedSyncRatioMinus1 (float a) noexcept
 {
     return 15.0f * a * a * a;
@@ -151,7 +151,7 @@ inline float remapParts (const float* curve, float p, float a, int parts) noexce
     return (whole + u + a * (remapCurveAt (curve, u) - u)) / static_cast<float> (parts);
 }
 
-/** The classic Bend phase map: the circle map theta = 1/2 + atan (P tan (pi (p - 1/2))) / pi (fixed points 0 and 1/2; P above 1 is slow at the ends and fast in the middle: Bend +, P
+/** The imported Bend phase map: the circle map theta = 1/2 + atan (P tan (pi (p - 1/2))) / pi (fixed points 0 and 1/2; P above 1 is slow at the ends and fast in the middle: Bend +, P
     below 1 the reverse: Bend -). Measured on a sine table, P = 1 / (1 - 0.8 a) for Bend +, 1 - 0.8 a for Bend -, Bend +/- is Bend + for a < 1/2 and Bend - above with the amount 1 - 2 a / 2 a - 1 (m-575). */
 inline float importedBendPhase (float p, float P, bool fast) noexcept
 {
@@ -234,11 +234,11 @@ inline float warpPhase (int type, float p, float a, float ph, float m, float& wi
     }
 }
 
-/** Gain of an oscillator signal read as a warp modulator (the _OSC and _OSC2 entries) of the classic mode, relative to the unit oscMono the Sub gives: measured on a sine
+/** Gain of an oscillator signal read as a warp modulator (the _OSC and _OSC2 entries) of the imported mode, relative to the unit oscMono the Sub gives: measured on a sine
     modulator of table amplitude 1, kAM_OSC reads 1 + 2.009 a m and kRM_OSC (1 - a) + 2.009 a m against 1.371 a m before the gain (m-578). */
 inline constexpr float classicOscCrossGain = 1.465f;
 
-/** Classic classic AM / RM cross-modulation depth and formula: slot 1 (s == 0) scales modulator by 2 * 0.989 and slot 2 (s == 1) by 3 * 0.989 (1.5x);
+/** Imported classic AM / RM cross-modulation depth and formula: slot 1 (s == 0) scales modulator by 2 * 0.989 and slot 2 (s == 1) by 3 * 0.989 (1.5x);
     Sub (crossSrc == 3) has unit oscMono vs sqrt(2) on WT oscillators and carries a measured source factor of 0.7267 (2/3 x 1.09: the level of kAM_SUB at amounts 50 and 100 on Sample and MultiSample within 0.1 dB). */
 inline float classicAmRmSample (int warp, int slot, int crossSrc, float y, float a, float m) noexcept
 {

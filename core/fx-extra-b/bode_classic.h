@@ -1,4 +1,4 @@
-// SynthyBoy - core/fx-extra-b: the allpass pair of the classic (classic) Bode shifter.
+// SynthyBoy - core/fx-extra-b: the allpass pair of the imported (classic) Bode shifter.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #pragma once
@@ -10,9 +10,9 @@ namespace synthyboy::fx::bode_classic
 {
 /** The in-phase and the quadrature path of the source frequency shifter: two cascades of first-order allpass sections (a + z^-1) / (1 + a z^-1), a = (tan (pi fc / rate) - 1) / (tan (pi fc / rate) + 1),
     in front of which the input runs through a delay of kInputDelay samples at 48 kHz.
-    The in-phase cascade is fitted to the measured phase of the source at zero shift (noise through the shifter, the offline fit) AND to the waveform of the source after the shifter on the h-bass phrase,
+    The in-phase cascade is fitted to the measured phase of the source at zero shift (noise through the shifter, m-470) AND to the waveform of the source after the shifter on the h-bass phrase,
     so that the slow tail after a note is the source tail (the slowest corner 1.46 Hz: a corner below 1 Hz rings for seconds and the source tail decays at 77 dB per second); then both cascades are refitted together
-    (the offline fit --n 30 --joint 0.3 --min-corner 1.2, docs/dsp-knowledge/fx-modulation.md, Bode): the quadrature phase is the in-phase phase minus 90 degrees within 0.03 degrees
+    (m-471): the quadrature phase is the in-phase phase minus 90 degrees within 0.03 degrees
     from 30 Hz to 18 kHz (image rejection at least 72 dB) and the in-phase phase moved by at most 1.4 degrees.
     Corners are Hz at 48 kHz and are mapped to the rate of the module through the tangent, so the poles stay where they are in Hz. */
 inline constexpr int kInPhaseSections = 22;

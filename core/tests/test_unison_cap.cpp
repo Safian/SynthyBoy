@@ -272,7 +272,7 @@ TEST (events_take_effect_on_the_control_period_grid_at_tier_low)
 
 TEST (unison_cap_odd_over_an_even_imported_count_keeps_the_pairs)
 {
-    // an classic (classic law) oscillator with 4 voices under the cap 3 plays the 2 voices of the cap 2, the pairs carry the stereo width; a native one plays 3 (m-421)
+    // an imported (classic law) oscillator with 4 voices under the cap 3 plays the 2 voices of the cap 2, the pairs carry the stereo width; a native one plays 3 (m-421)
     for (const int law : { 1, 0 })
     {
         auto capped = make (4, 3);

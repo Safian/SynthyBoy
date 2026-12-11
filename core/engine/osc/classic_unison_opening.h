@@ -10,7 +10,7 @@ namespace synthyboy::synth::classicwt
 // and on a retrigger while the preceding release still sounds.
 enum class Opening : uint8_t { unknown, detached, legato, tail, legatoThenTail, doubleLegato, polyOverlap };
 
-// FXHyperD and active Random/Free LFOs draw from the reference's shared PRNG during preset init,
+// Hyper/Dimension and active Random/Free LFOs share the same PRNG at preset initialization,
 // shifting the start cursor used by Osc0/Osc1 RandomPhase before Note 0 arrives.
 // Other FX unit types (Chorus, EQ, Delay, Conv, Reverb, Filter, Comp, Dist, Flanger, Bode, Utils) advance the cursor by 0.
 // A generated noise source (also a disabled one) draws from the same stream at every note start, so the draws of the later notes sit further on in it:
@@ -409,7 +409,7 @@ inline constexpr StandardDraws kStandardClean = {
 
 // The start draws of the noise generator context (a preset with a generated noise source, polyphonic), by the number of keys held when the note starts and by note
 // serial 0..11 (m-414): one isolated sine oscillator per capture, zero detune, stereo spread 100, the phase of each lane against the RandomPhase 0 capture
-// (`the offline fit`; duplicated cells of different phrases agree within 0.016 turn). `common` is the right lane (the draw of one voice and of the
+// (repeated measurements across phrases agree within 0.016 turn). `common` is the right lane (the draw of one voice and of the
 // right voice of two), `lane[oscillator]` the left lane of two voices. A note that starts with no key held (a detached note, also while the release of the
 // previous one still sounds) reads row 0, which is the serial sequence of the detached notes; a note that starts with keys held reads the row of their number.
 inline constexpr int kHeldDrawSerials = 12, kHeldDrawRows = 4;

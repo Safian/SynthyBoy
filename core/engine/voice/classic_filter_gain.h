@@ -1,4 +1,4 @@
-// SynthyBoy - output-gain calibration of the classic voice filters.
+// SynthyBoy - output-gain calibration of the imported voice filters.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #pragma once
@@ -14,7 +14,7 @@ struct ClassicFilterGainRow
     float db[4][7];
 };
 
-// Keep the order stable because classic presets store a one-based row number.
+// Keep the order stable because imported presets store a one-based row number.
 inline constexpr ClassicFilterGainRow kClassicFilterGains[] = {
 #include "classic_filter_gain.inc"
 };

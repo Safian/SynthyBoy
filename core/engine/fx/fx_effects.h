@@ -43,9 +43,9 @@ struct LoopBand
     OnePole hi, lo;
     Biquad importedBand;
     float aHi = 1.0f, aLo = 1.0f, gain = 1.0f;
-    bool classic = false;
+    bool imported = false;
     void reset() noexcept { hi.reset(); lo.reset(); importedBand.reset(); }
-    /** The classic echo uses a constant-peak band pass. Its normalized frequency stays fixed when
+    /** The imported echo uses a constant-peak band pass. Its normalized frequency stays fixed when
         the host rate changes. Bandwidth is expressed in octaves between the half-power frequencies. */
     void setImported (float freqHz, float bwOctaves) noexcept
     {
@@ -53,11 +53,11 @@ struct LoopBand
         const double width = std::clamp (bwOctaves, 0.75f, 8.25f) * (26.0 / 15.0);
         const double alpha = std::sin (angle) * std::sinh (0.5 * std::log (2.0) * width);
         importedBand.set (alpha, 0.0, -alpha, 1.0 + alpha, -2.0 * std::cos (angle), 1.0 - alpha);
-        classic = true;
+        imported = true;
     }
     void set (float cutoffHz, float spread, double sr) noexcept
     {
-        classic = false;
+        imported = false;
         const float radius = spread * 96.0f;
         const float nyq = static_cast<float> (sr) * 0.4535f;
         const float fHi = std::clamp (cutoffHz * std::exp2 ((radius) / 12.0f), 1.0f, nyq), fLo = std::clamp (cutoffHz * std::exp2 (-radius / 12.0f), 1.0f, nyq);
@@ -65,17 +65,17 @@ struct LoopBand
         aLo = OnePole::coefficient (fLo, sr);
         gain = fLo / fHi + 1.0f;
     }
-    void copyCoefficients (const LoopBand& o) noexcept { classic = o.classic; aHi = o.aHi; aLo = o.aLo; gain = o.gain; importedBand.copyCoefficients (o.importedBand); }
+    void copyCoefficients (const LoopBand& o) noexcept { imported = o.imported; aHi = o.aHi; aLo = o.aLo; gain = o.gain; importedBand.copyCoefficients (o.importedBand); }
     float process (float x) noexcept
     {
-        if (classic)
+        if (imported)
             return importedBand.process (x);
         const float l = hi.process (x * gain, aHi);
         return l - lo.process (l, aLo);
     }
 };
 
-/** Gain of the first echo of an classic delay (flat band): settled notes (after the 0.1 s load transient) match 0.00 dB. */
+/** Gain of the first echo of an imported delay (flat band): settled notes (after the 0.1 s load transient) match 0.00 dB. */
 inline constexpr float kImportedEchoGain = 1.0f;
 
 /** Every effect: prepare once, setParams once per control period, process in place. `mix` is 0 .. 1; the level (dB) is applied by the chain. */
@@ -152,7 +152,7 @@ public:
         }
         if (!bandValid || !sameBits (p.cutoff, bandCutoff) || !sameBits (p.spread, bandSpread) || !sameBits (sr, bandSr) || p.classicMix != bandClassic)
         {
-            if (p.classicMix) // the classic spread is the source BW knob in octaves over 8.25
+            if (p.classicMix) // the imported spread is the source BW knob in octaves over 8.25
                 band[0].setImported (p.cutoff, p.spread * 8.25f);
             else
                 band[0].set (p.cutoff, p.spread, sampleRate);
@@ -317,12 +317,12 @@ class Chorus
 public:
     bool fast = false; // tier low: tanh, sin, exp, exp2 and pow by the cheaper forms of dsp/fastmath.h
     bool scalarLoops = false; // measurements (setSavingsOff, kSavingVectorFilters): the LFO refresh of the taps one by one also where the four lane form exists
-    int rackAwakeSamples = 0; // the classic rack clock (FxModule::rackAwakeSamples): the sweep also runs for this many samples of the block, set by the module before every block
+    int rackAwakeSamples = 0; // the imported rack clock (FxModule::rackAwakeSamples): the sweep also runs for this many samples of the block, set by the module before every block
     struct Params { float mix = 0.5f, rate = 0.4f, depth = 0.5f, feedback = 0.4f, delay1 = 0.002f, delay2 = 0.008f, cutoff = 260.0f, spread = 1.0f; int voices = 4; bool classic = false; };
     static constexpr int kMaxPairs = 4;
-    /** Classic sweep extent per unit of depth (seconds): the two taps sweep over 0.07708 s at depth 1 (m-440), the slope per tap is 2 * extent * Rate Hz = 4.8177 ms/s per knob unit and Hz. */
+    /** Imported sweep extent per unit of depth (seconds): the two taps sweep over 0.07708 s at depth 1 (m-440), the slope per tap is 2 * extent * Rate Hz = 4.8177 ms/s per knob unit and Hz. */
     static constexpr float kClassicSweepPerDepth = 0.07708f;
-    /** The classic sweep advances only while the unit is awake (the source LFO pauses on silence, m-440): the input or one of the taps is above `kRackRestLevel` (within `kRackHoldSec` after the
+    /** The imported sweep advances only while the unit is awake (the source LFO pauses on silence, m-440): the input or one of the taps is above `kRackRestLevel` (within `kRackHoldSec` after the
      *  last sample above it), or the rack is awake behind this unit (rackAwakeSamples). The level is `kRackRestLevel` from the depth `kClassicIdleDepthHigh` up and `kClassicIdleLevelLow` up to `kClassicIdleDepthLow`, linear between,
      *  fitted without a mechanism (m-535): at the depth fraction 0.1875 (knob 6, Feedback 3 .. 60 percent, click pairs) the tap delays follow the source up to 4.8e-7 and the error grows from 5.5e-7 on; at 0.479 (the
      *  h-pad Chorus, click pairs over gaps of 0.2 .. 8 s) from 7.0e-7 to 5e-6; at 0.8125 (the ladder Chorus, identical input stages of the takes with a lead-in note and 3 s of silence) from 6.5e-7 to 8e-7. */
@@ -366,7 +366,7 @@ public:
         d1Ramp.reset();
         d2Ramp.reset();
     }
-    /** The native LFO runs on while the module is skipped on silence (FxChain, tier low): the same per sample steps as process (); the classic sweep pauses on silence. */
+    /** The native LFO runs on while the module is skipped on silence (FxChain, tier low): the same per sample steps as process (); the imported sweep pauses on silence. */
     void idle (int n) noexcept
     {
         const float sr = static_cast<float> (sampleRate);
@@ -383,7 +383,7 @@ public:
         p = np;
         if (p.classic)
         {
-            // The native controls cover 1..20 ms; classic delays span 0..20 ms (m-270). Depth clamps at knob 26.0 (p.depth = 0.8125).
+            // The native controls cover 1..20 ms; imported delays span 0..20 ms (m-270). Depth clamps at knob 26.0 (p.depth = 0.8125).
             p.delay1 = std::max (0.0f, (p.delay1 - 0.001f) / 0.95f);
             p.delay2 = std::max (0.0f, (p.delay2 - 0.001f) / 0.95f);
             classicRate = p.rate;   // the sweep runs at the Rate knob in Hz; its slope per tap is 2 * extent * rate (m-440)
@@ -847,7 +847,7 @@ public:
     /** The LFO runs on while the module is skipped on silence (FxChain, tier low): the same per sample steps as process (). */
     void idle (int n) noexcept
     {
-        if (p.classicMode) return; // the classic sweep stands still while the unit sleeps (processClassic)
+        if (p.classicMode) return; // the imported sweep stands still while the unit sleeps (processClassic)
         const float sr = static_cast<float> (sampleRate);
         const float inc = p.rate / sr;
         for (int s = 0; s < n; ++s)
@@ -1201,7 +1201,7 @@ private:
         return 2.0f * s * s;
     }
 
-    // The classic response is the chain of 2 N dispersive all-pass sections (N = the pole count, default 4) in a one-sample feedback loop; section j sits at s0 (1 + Depth 2 K_j) (fx_phaser_spread.h).
+    // The imported response is the chain of 2 N dispersive all-pass sections (N = the pole count, default 4) in a one-sample feedback loop; section j sits at s0 (1 + Depth 2 K_j) (fx_phaser_spread.h).
     void processClassic (float* l, float* r, int n, int t0, int period) noexcept
     {
         const int sections = 2 * std::clamp (p.classicPoles, 1, kPhaserMaxPoles);
@@ -1281,7 +1281,7 @@ class Distortion
 public:
     // Kept outside the serialized type list: pool slots store their type normalized to the old list.
     static constexpr int kTape = 14;
-    /** The measured limiter and saturator of the classic Overdrive / Soft Saturation modes (fx_classic_curve.h): Params::curve picks it, the drive fraction is (driveDb + 30) / 60 as for the tape. */
+    /** The measured limiter and saturator of the imported Overdrive / Soft Saturation modes (fx_classic_curve.h): Params::curve picks it, the drive fraction is (driveDb + 30) / 60 as for the tape. */
     static constexpr int kCurve = 15;
     static constexpr int kLatency = HalfBand2x::kLatency;
     bool fast = false; // tier low: tanh, sin, exp, exp2 and pow by the cheaper forms of dsp/fastmath.h
@@ -1581,7 +1581,7 @@ private:
         // blend 0 .. 2 : low pass, band pass, high pass (b is the clamped blend)
         return b < 1.0f ? lerp (svf[c].lp, svf[c].bp * k, b) : lerp (svf[c].bp * k, svf[c].hp, b - 1.0f);
     }
-    /** The classic Overdrive / Soft Saturation: the peak limiter and the soft saturator of fx_classic_curve.h at the drive fraction u. */
+    /** The imported Overdrive / Soft Saturation: the peak limiter and the soft saturator of fx_classic_curve.h at the drive fraction u. */
     float curveShape (int c, float x, float u) noexcept
     {
         if (!curveLawValid || std::memcmp (&u, &curveLawU, 4) != 0 || curveLawIndex != p.curve)
@@ -1744,7 +1744,7 @@ struct BiquadD
     }
 };
 
-/** Classic Utility DSP path for reference FXUtils imports: 24 dB/oct Butterworth HPF, 12 dB/oct
+/** Classic Utility signal path: 24 dB/oct Butterworth HPF, 12 dB/oct
     Butterworth LPF, LR4 mono bass crossover, pre-Width Balance, Polarity, and 0..500% Width. */
 class ClassicUtility
 {
@@ -1845,7 +1845,7 @@ public:
                 sL = mid + hiSide;
                 sR = mid - hiSide;
             }
-            // Pan/Balance runs before Polarity and Width in the reference FXUtils.
+            // Pan/Balance runs before Polarity and Width in the classic Utility path.
             if (curPan < 0.0f)      sR *= 1.0f + curPan;
             else if (curPan > 0.0f) sL *= 1.0f - curPan;
             if (p.invertL) sL = -sL;

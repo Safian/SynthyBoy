@@ -618,7 +618,7 @@ TEST (imported_wavetable_output_reproduces_the_short_onset_across_warp_qualities
     }
 }
 
-// A plain classic carrier runs at twice the host rate. Its output decimator
+// A plain imported carrier runs at twice the host rate. Its output decimator
 // passes the low harmonics, folds the first partial in the transition band and
 // rejects the higher partials. The first fold was measured on the source
 // Init saw at three octaves, relative to the stored magnitude of that partial.
@@ -2159,7 +2159,7 @@ TEST (imported_classic_kpwm_and_hyper_u1_prng_turns)
     CHECK_EQ (classicwt::hyperOpeningDraws (classicwt::PrngProfile::hyperFree, 0, 0, 3)[0], uint16_t { 38666 });
 }
 
-// Classic kFM_TZ (A and B) does not offset the phase: the modulator moves the oscillator frequency (115000 * a^4.18 Hz per unit of modulator), which the
+// Imported kFM_TZ (A and B) does not offset the phase: the modulator moves the oscillator frequency (115000 * a^4.18 Hz per unit of modulator), which the
 // scalar oscillator loop accumulates on the phase. The native warp keeps the 0.3 * m * a phase offset.
 TEST (imported_classic_kfm_tz_leaves_the_phase_to_the_frequency_accumulator)
 {

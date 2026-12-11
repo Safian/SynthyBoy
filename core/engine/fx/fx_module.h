@@ -69,7 +69,7 @@ private:
 /** The modules of the fx.order choices 0 .. 12 (instance 0) and the types of the pool (type - 1). */
 constexpr int kNumFxModules = 13;
 
-/** The key that says a module (index 0 .. 12 = FxInstanceType - 1) is an classic unit, and the value from which it is: the Level key of such a unit follows classicLevelDb (). */
+/** The key that says a module (index 0 .. 12 = FxInstanceType - 1) is an imported unit, and the value from which it is: the Level key of such a unit follows classicLevelDb (). */
 struct ClassicMarker
 {
     const char* key;
@@ -80,7 +80,7 @@ inline constexpr ClassicMarker kClassicMarkers[kNumFxModules] = {
     { "fxfilter.classic_mix", 0.5f }, { "flanger.classic_mode", 0.5f }, { "phaser.classic_response", 0.5f }, { "reverb.classic_mix", 0.5f },
     { "hyperdim.classic_mode", 0.5f }, { "utility.classic_mode", 0.5f }, { "bode.classic", 0.5f }, { "convolve.classic_mix", 0.5f } };
 
-/** The route onto a cutoff-type destination of an classic unit moves it in log frequency, depth x octaves (measured per destination on the isolated unit against the source: an EQ band
+/** The route onto a cutoff-type destination of an imported unit moves it in log frequency, depth x octaves (measured per destination on the isolated unit against the source: an EQ band
     spans the source knob range (21.5332 Hz to 20 kHz); the Chorus Filt 8.60 (depths -0.6 .. 0.25) and the Delay band centre 8.85 (depths -0.15 .. 0.3), both fitted within 0.1 octave of the grid of static captures, no mechanism found). 0 = the
     destination follows the generic law of the pool. */
 inline float classicRouteOctaves (const char* key) noexcept
@@ -91,7 +91,7 @@ inline float classicRouteOctaves (const char* key) noexcept
     return 0.0f;
 }
 
-/** The Low Cut of an classic reverb is the source position x (0 .. 1) through the preset's law (Plate 20 + 24000 x^3, the other types 20 * 600^(x^2), both up to 12 kHz), and a route
+/** The Low Cut of an imported reverb is the source position x (0 .. 1) mapped to Hz (Plate 20 + 24000 x^3, the other types 20 * 600^(x^2), both up to 12 kHz), and a route
     adds its depth to x (measured on a Hall with depths 0.1 / 0.2 / 0.4 from x = 0: the source equals the static capture at x = 0.099 / 0.198 / 0.396). `reverbType` is the value of
     reverb.type (1 = Plate), `baseHz` the stored cut, `delta` the routed depth in the knob domain. */
 inline float classicReverbLowCut (float reverbType, float baseHz, float delta) noexcept
@@ -100,7 +100,7 @@ inline float classicReverbLowCut (float reverbType, float baseHz, float delta) n
     return classicReverbLowCutHz (reverbType, x);
 }
 
-/** The damping of an classic Hall is the shelf gain -6 x^2 dB of the source position x of FreqB (default 0.35), and a route adds its depth to x (measured on a Hall: depths +-0.2 / 0.4
+/** The damping of an imported Hall is the shelf gain -6 x^2 dB of the source position x of FreqB (default 0.35), and a route adds its depth to x (measured on a Hall: depths +-0.2 / 0.4
     gave level differences of up to 5 dB against the source when the depth was added to the dB value). */
 inline float classicReverbHallShelf (float baseDb, float delta) noexcept
 {
@@ -108,7 +108,7 @@ inline float classicReverbHallShelf (float baseDb, float delta) noexcept
     return -6.0f * x * x;
 }
 
-/** The Level knob of an classic unit is the source knob v (0 .. 1, default 0.5) with the gain (2 v)^2 = 40 log10 (2 v) dB (measured against the source on an isolated FX filter:
+/** The Level knob of an imported unit is the source knob v (0 .. 1, default 0.5) with the gain (2 v)^2 = 40 log10 (2 v) dB (measured against the source on an isolated FX filter:
     knob offsets of +0.25 / +0.5 / -0.25 give +7.05 / +12.04 / -12.04 dB, -0.5 silence): a route adds its depth to the knob, not to the dB value. `baseDb` is the plain level, `knobDelta`
     the routed depth in knob units (amount x source x out). */
 inline float classicLevelDb (float baseDb, float knobDelta) noexcept
@@ -130,11 +130,11 @@ inline float fxValue (const float* base, const float* delta, int idx) noexcept
 class FxModule
 {
 public:
-    /** `classicKeyIndex` is the module's classic-mode switch (`classicAtLeast` or more: the unit is classic): its Level key then follows the source law, see classicLevelDb (). */
+    /** `classicKeyIndex` is the module's imported-mode switch (`classicAtLeast` or more: the unit is imported): its Level key then follows the source law, see classicLevelDb (). */
     explicit FxModule (int levelKeyIndex, int classicKeyIndex = -1, float classicAtLeast = 0.5f) noexcept
         : levelIdx (levelKeyIndex), classicIdx (classicKeyIndex), classicAtLeast_ (classicAtLeast),
           levelRange (levelKeyIndex >= 0 ? paramTable()[static_cast<size_t> (levelKeyIndex)].max - paramTable()[static_cast<size_t> (levelKeyIndex)].min : 1.0f) {}
-    /** The index of the Level key and whether the classic law applies for these keys (the chain's instance pool applies the routed depth itself, FxChain). */
+    /** The index of the Level key and whether the imported law applies for these keys (the chain's instance pool applies the routed depth itself, FxChain). */
     int levelKey() const noexcept { return levelIdx; }
     bool classicLevel (const float* base) const noexcept { return classicIdx >= 0 && levelIdx >= 0 && base[classicIdx] >= classicAtLeast_; }
     virtual ~FxModule() = default;
@@ -181,8 +181,8 @@ public:
         const float level = levelGainOf (base, delta);
         return level * std::sqrt (std::max (makeupPower (f, base, delta, program), 1.0e-4f));
     }
-    /** The classic rack clock (FxChain::runRack): the units behind this module in the main rack had signal above kRackRestLevel at their output within the hold time kRackHoldSec before the
-     *  start of this block, and this many samples of the block are still inside that time. The modulated units of the classic mode (Chorus, Ring Mod) run their sweep or carrier while it lasts,
+    /** The imported rack clock (FxChain::runRack): the units behind this module in the main rack had signal above kRackRestLevel at their output within the hold time kRackHoldSec before the
+     *  start of this block, and this many samples of the block are still inside that time. The modulated units of the imported mode (Chorus, Ring Mod) run their sweep or carrier while it lasts,
      *  as the source rack stays awake for the tails behind a unit (set by the chain before every block). */
     int rackAwakeSamples = 0;
     /** Position of the current call inside the control period (set by process ()). */

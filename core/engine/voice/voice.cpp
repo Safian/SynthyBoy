@@ -23,13 +23,13 @@ namespace synth
 namespace
 {
 
-// Classic wavetable gain measured on a constant cycle before the unity-DC output filter.
+// Imported wavetable gain measured on a constant cycle before the unity-DC output filter.
 constexpr float classicWavetableGain = 1.00667108f;
 
 /** Whole octaves of an octave modulation: the sum rounded at steps of 1.1 (thresholds at 0.55, 1.65, 2.75 ..., symmetric below zero; a depth of 10 % over a span of 10 octaves is 1, 25 % is 2, 38 % is 3, m-450 and m-452). */
 inline float octaveSteps (float v) noexcept { return std::round (v * (1.0f / 1.1f)); }
 
-/** The unison voices of a wavetable oscillator under the cap of the tier. An classic (classic law) oscillator with an even count keeps an even count under an odd cap: the
+/** The unison voices of a wavetable oscillator under the cap of the tier. An imported (classic law) oscillator with an even count keeps an even count under an odd cap: the
     pairs carry the stereo width, and the centre voice of the odd layout has none of it (low tier, even count over cap 3: side / mid -14.2 dB with three voices, -0.8 dB with two
     against -1.4 dB uncapped). */
 inline int cappedUnisonVoices (int raw, int maxUnison, bool classicLaw) noexcept
@@ -275,7 +275,7 @@ float Voice::modulatedSlow (int idx, float b, float d) const noexcept
     const auto& filters = pidx->filter;
     if (gl->base[pidx->classicMatrixTransfer] >= 0.5f)
     {
-        // Classic presets sum the modulation in the knob domain of a level and stop at the knob end: the oscillator and noise levels are an amplitude
+        // Imported presets sum the modulation in the knob domain of a level and stop at the knob end: the oscillator and noise levels are an amplitude
         // squared knob, a bus send is a cubed knob (both 0 .. 1).
         bool squareKnob = idx == pidx->noise.level, cubeKnob = idx == pidx->noise.bus1Send || idx == pidx->noise.bus2Send;
         for (int o = 0; o < 4 && !squareKnob && !cubeKnob; ++o)
@@ -303,7 +303,7 @@ float Voice::modulatedSlow (int idx, float b, float d) const noexcept
         for (int o = 0; o < 4; ++o)
             if (idx == pidx->osc[o].tune)
                 return std::clamp (modMemo.value (idx, infos[idx], laws[idx], b, d, (gl->economy & kEconomyMath) != 0), infos[idx].min, infos[idx].max);
-        // the reference unison detune sums modulation in sqrt(d_knob) space before applying the 1.25 curve: detune_pct = 100 * clamp01((base_pct / 100)^0.4 + mod)^2.5.
+        // Classic unison detune sums modulation in sqrt(d_knob) space before applying the 1.25 curve: detune_pct = 100 * clamp01((base_pct / 100)^0.4 + mod)^2.5.
         for (int o = 0; o < 4; ++o)
             if (idx == pidx->osc[o].uniDetune)
             {
@@ -542,7 +542,7 @@ void Voice::release (float velocity) noexcept
     releaseVel = velocity;
     polyPressure = 0.0f;
     // tick() has calculated the envelope at the end of the period. On a
-    // timed classic note-off, release from the level actually reached at
+    // timed imported note-off, release from the level actually reached at
     // this sample and replace only the unrendered part of the amplitude ramp.
     if (gl != nullptr && gl->base[pidx->classicMatrixTransfer] >= 0.5f && !killFading
         && env[0].held() && nextControlSample < spanEnd)
@@ -684,7 +684,7 @@ float Voice::lfoValue (int l, const TickGlobals& g, float& valueRight, int steps
         }
         else if (g.lfoPhase != nullptr)
         {
-            // classic mode: the free LFO of a voice starts ahead of the global clock by the rest of the block of its note on (m-453)
+            // imported mode: the free LFO of a voice starts ahead of the global clock by the rest of the block of its note on (m-453)
             if (g.freeLfoAhead > 0.0f && lfoAge[l] == 0.0f)
                 lfoCore[l].offset = g.freeLfoAhead * rate;
             clock = g.lfoPhase[l] + lfoCore[l].offset;
@@ -717,7 +717,7 @@ float Voice::lfoValue (int l, const TickGlobals& g, float& valueRight, int steps
         lfoSkipped = static_cast<uint16_t> (lfoSkipped | (1u << l));
         return 0.0f;
     }
-    const bool seedSmooth = ((lfoSkipped >> l) & 1u) != 0 || (firstEval && classic); // first evaluation starts smoothing at v in classic mode (instead of midpoint 0)
+    const bool seedSmooth = ((lfoSkipped >> l) & 1u) != 0 || (firstEval && classic); // first evaluation starts smoothing at v in imported mode (instead of midpoint 0)
     lfoSkipped = static_cast<uint16_t> (lfoSkipped & ~(1u << l));
     const bool smooth = st.smooth;
     float fadeAmount = 1.0f;
@@ -808,7 +808,7 @@ float Voice::lfoValueReference (int l, const TickGlobals& g, float& valueRight, 
         }
         else if (g.lfoPhase != nullptr)
         {
-            // classic mode: the free LFO of a voice starts ahead of the global clock by the rest of the block of its note on (m-453)
+            // imported mode: the free LFO of a voice starts ahead of the global clock by the rest of the block of its note on (m-453)
             if (g.freeLfoAhead > 0.0f && lfoAge[l] == 0.0f)
                 lfoCore[l].offset = g.freeLfoAhead * rate;
             clock = g.lfoPhase[l] + lfoCore[l].offset;
@@ -921,7 +921,7 @@ void Voice::fillOscPart (int o, OscPart& op, uint32_t fields) noexcept
             coarseSemis = 12.0f * std::log2 (std::max (1.0f, 1.0f + ffloor (coarse)));
         else if (op.pmode == 2 && gl->base[pidx->classicMatrixTransfer] >= 0.5f)
         {
-            // classic Ratio mode: the coarse is the ratio r minus 1 in the knob domain of the source (a modulation adds to r): r >= 1 plays r times the note, r < 1 plays 2^(r - 1), r floored at -1
+            // imported Ratio mode: the coarse is the ratio r minus 1 in the knob domain of the source (a modulation adds to r): r >= 1 plays r times the note, r < 1 plays 2^(r - 1), r floored at -1
             const float r = std::max (coarse + 1.0f, -1.0f);
             coarseSemis = r >= 1.0f ? 12.0f * std::log2 (r) : 12.0f * (r - 1.0f);
         }
@@ -930,7 +930,7 @@ void Voice::fillOscPart (int o, OscPart& op, uint32_t fields) noexcept
         op.coarseSemis = coarseSemis;
         op.ratioSrc = op.pmode == 2 ? static_cast<int> (P (lk.idx[lk_ratioSrc]) + 0.5f) - 1 : -1;
         op.transposeSnap = static_cast<int> (P (oi.transposeSnap) + 0.5f);
-        op.transpose = P (oi.transpose) + 12.0f * octaveSteps (P (oi.octaveMod)); // the classic Octave knob modulation moves whole octaves, rounded at steps of 1.1 (m-450, m-452)
+        op.transpose = P (oi.transpose) + 12.0f * octaveSteps (P (oi.octaveMod)); // the imported Octave knob modulation moves whole octaves, rounded at steps of 1.1 (m-450, m-452)
         op.tune001 = P (oi.tune) * 0.01f;
     }
     if ((fields & kOfFrame) != 0)
@@ -1077,7 +1077,7 @@ void Voice::tick (const TickGlobals& g, int voiceIndex, int periodPos) noexcept
     const float* const pModR = modRP;
     const auto P = [this, pBase, pMod] (int idx) noexcept { return readParam (pBase, pMod, idx); };
     const auto PR = [this, pBase, pModR] (int idx) noexcept { return readParam (pBase, pModR, idx); };
-    // the Fade In of a random LFO (an classic Rise): its output grows linearly from the bottom of its range (the unipolar value is scaled by the fade) over the fade time, counted from the start of the note
+    // the Fade In of a random LFO (an imported Rise): its output grows linearly from the bottom of its range (the unipolar value is scaled by the fade) over the fade time, counted from the start of the note
     const auto rlfoFade = [this, &pi, &P] (int r) noexcept -> float
     {
         const int fi = pi.rlfo[r].fadeIn;
@@ -1174,7 +1174,7 @@ void Voice::tick (const TickGlobals& g, int voiceIndex, int periodPos) noexcept
         s.release *= vc.envFactor;
         if (e == 0 && g.base[pi.classicMatrixTransfer] >= 0.5f)
         {
-            // The classic amplitude segments count whole samples. The named
+            // The imported amplitude segments count whole samples. The named
             // 1 ms attack spans 44, 47 and 95 samples at 44.1, 48 and 96 kHz.
             const auto wholeSamples = [&g] (float seconds)
             {
@@ -1369,7 +1369,7 @@ void Voice::tick (const TickGlobals& g, int voiceIndex, int periodPos) noexcept
         }
         const float fdtS = fdt * static_cast<float> (steps);
         const RlfoIdx& ri = pi.rlfo[r];
-        const bool classicLfo = g.base[pi.classicMatrixTransfer] >= 0.5f; // the attractors of the classic mode run its laws (m-522)
+        const bool classicLfo = g.base[pi.classicMatrixTransfer] >= 0.5f; // the attractors of the imported mode run its laws (m-522)
         if (g.referenceControl)
         {
             const int syncType = static_cast<int> (P (ri.syncType) + 0.5f);
@@ -1586,7 +1586,7 @@ void Voice::tick (const TickGlobals& g, int voiceIndex, int periodPos) noexcept
     }
     if (env[0].finished() || killFading)
     {
-        // the voice ends when the amplitude envelope is done (the last period still fades to zero); an classic voice also waits for the releases of envelopes 2 and 3, which keep
+        // the voice ends when the amplitude envelope is done (the last period still fades to zero); an imported voice also waits for the releases of envelopes 2 and 3, which keep
         // the source voice alive and gate what the amplitude envelope does not reach (a Sample oscillator, an envelope driven level)
         const bool otherEnvelopesDone = g.base[pi.classicMatrixTransfer] < 0.5f || (env[1].finished() && env[2].finished());
         if ((ampCur <= 0.0f && ampPrev <= 0.0f && otherEnvelopesDone && !outputTail && !layerTail) || (killFading && killGain <= 0.0f && ampPrev <= 0.0f))
@@ -1677,7 +1677,7 @@ void Voice::tick (const TickGlobals& g, int voiceIndex, int periodPos) noexcept
         {
             const OscIdx& oi = pi.osc[o];
             const int type = static_cast<int> (P (oi.type) + 0.5f);
-            // Measured the reference Sub kSine (frame 0) has inverted polarity (-sin) relative to kWavetableSine (+sin).
+            // The measured Sub sine (frame 0) has inverted polarity (-sin) relative to kWavetableSine (+sin).
             const int subWf = (type == kOscTypeSub && o == 3 && oi.frame >= 0 && pi.classicSub >= 0 && g.base[pi.classicSub] >= 0.5f)
                 ? std::clamp (static_cast<int> (std::round (clamp01 (g.base[static_cast<size_t> (oi.frame)] * 0.01f) * 5.0f)), 0, 5)
                 : -1;
@@ -1841,7 +1841,7 @@ void Voice::tick (const TickGlobals& g, int voiceIndex, int periodPos) noexcept
             if (t.wt == nullptr)
                 t.wt = builtinWavetableIfReady (kWavetableSaw);
             const float octSemis = static_cast<float> ((static_cast<int> (std::round (op.transpose)) / 12) * 12);
-            // the classic sub oscillator without key tracking plays the fixed note (the oscillator's own C3) at every key, as the other oscillators do (m-550)
+            // the imported sub oscillator without key tracking plays the fixed note (the oscillator's own C3) at every key, as the other oscillators do (m-550)
             const float subNote = (classicSub && ! op.track) ? (op.fixedNote >= 0.5f ? op.fixedNote : 60.0f) : noteSemis + foldSemis;
             t.semis = subNote + octSemis + op.rawCoarseSemis + (vcApplies ? vc.detuneSemis : 0.0f);
             pitchTap[tapIdx] = t.semis;
@@ -1902,7 +1902,7 @@ void Voice::tick (const TickGlobals& g, int voiceIndex, int periodPos) noexcept
             const bool track = op.track;
             const bool bendTrack = op.bendTrack;
             const float fixedNote = op.fixedNote;   // Fixed Pitch: the note an oscillator without pitch tracking plays; 0 (the default) is the oscillator's own C3
-            // classic mode: the wavetable oscillator without pitch tracking and without a fixed note plays from MIDI note 0 (8.18 Hz) plus octave, pitch and coarse (m-568)
+            // imported mode: the wavetable oscillator without pitch tracking and without a fixed note plays from MIDI note 0 (8.18 Hz) plus octave, pitch and coarse (m-568)
             float base = track ? noteSemis + foldSemis - (bendTrack ? 0.0f : bend) : (fixedNote >= 0.5f ? fixedNote : (op.law == 1 ? 0.0f : 60.0f));
             const int pmode = op.pmode;
             const float coarseSemis = op.coarseSemis;
@@ -1935,7 +1935,7 @@ void Voice::tick (const TickGlobals& g, int voiceIndex, int periodPos) noexcept
             pitchTapOn[tapIdx] = true;
             if (pmode == 2 && oi.hzOffset >= 0)
             {
-                // classic Ratio mode: f = ratio * f(note) + Hz offset (offset within +-1000 Hz; a negative sum plays its magnitude; m-510)
+                // imported Ratio mode: f = ratio * f(note) + Hz offset (offset within +-1000 Hz; a negative sum plays its magnitude; m-510)
                 const float hz = std::clamp (P (oi.hzOffset), -1000.0f, 1000.0f);
                 if (hz != 0.0f)
                 {
@@ -2092,7 +2092,7 @@ void Voice::tick (const TickGlobals& g, int voiceIndex, int periodPos) noexcept
             lp.noteSemis = noteSemis;
             lp.noteRaw = static_cast<float> (keyNum);
             lp.transposeTune = op.transpose + op.tune001;
-            lp.zoneTranspose = g.base[oi.transpose] + (t.law == 1 && mi.transpose >= 0 ? g.base[mi.transpose] : 0.0f); // classic: the source shifts the key by the master transpose before the zone lookup
+            lp.zoneTranspose = g.base[oi.transpose] + (t.law == 1 && mi.transpose >= 0 ? g.base[mi.transpose] : 0.0f); // imported: the source shifts the key by the master transpose before the zone lookup
             lp.pitchTrack = op.track;
             lp.bendTrack = op.bendTrack;
             lp.velocity = t.law == 1 ? (classicVelocitySource ? velocityTarget : classicVelocity (vel, velCurve)) : vel;
@@ -2119,7 +2119,7 @@ void Voice::tick (const TickGlobals& g, int voiceIndex, int periodPos) noexcept
     else
     {
         const NoiseIdx& ni = pi.noise;
-        // the key zone of the noise source (classic presets; the native range is the whole keyboard, m-561)
+        // the key zone of the noise source (imported presets; the native range is the whole keyboard, m-561)
         const bool noiseInZone = ni.keyLow < 0 || (keyNum >= static_cast<int> (P (ni.keyLow) + 0.5f) && keyNum <= static_cast<int> (P (ni.keyHigh) + 0.5f));
         noiseCh.on = P (ni.on) >= 0.5f && noiseInZone;
         noiseCh.dest = static_cast<int> (P (ni.destination) + 0.5f);
@@ -2271,7 +2271,7 @@ void Voice::tick (const TickGlobals& g, int voiceIndex, int periodPos) noexcept
                 if (dryAmount > 0.0f)
                 {
                     float level = dbToGain (outputDb - pBase[fi.sourceWetTrim]);
-                    // The source phaser divides its whole output, the dry branch of the Mix included, by 1 + k (k the resonance): the dry branch of the classic phaser is attenuated the same way (m-410)
+                    // The source phaser divides its whole output, the dry branch of the Mix included, by 1 + k (k the resonance): the dry branch of the imported phaser is attenuated the same way (m-410)
                     if (s.phaserStages > 0)
                     {
                         const int phaserType = filters::extraFilterTypeOf (s.model, s.style);
@@ -2339,7 +2339,7 @@ void Voice::tick (const TickGlobals& g, int voiceIndex, int periodPos) noexcept
                 levelDb += static_cast<float> (newLevel - oldLevel);
             }
             if (fi.sourceExtraGain >= 0)
-                levelDb += pBase[fi.sourceExtraGain];   // the classic filter gain beyond the +12 dB end of the level knob
+                levelDb += pBase[fi.sourceExtraGain];   // the imported filter gain beyond the +12 dB end of the level knob
             uint32_t levelBits;
             std::memcpy (&levelBits, &levelDb, sizeof levelBits);
             if (g.referenceControl)
@@ -2703,7 +2703,7 @@ void Voice::renderSpan (const MixOut& out, int n, int t0, int outOffset) noexcep
                 break;
             default: break;
         }
-        // an classic phaser delays what passes it by the round trip of its double rate chain, the source phaser does not: the sends of a source that feeds the filters go through
+        // an imported phaser delays what passes it by the round trip of its double rate chain, the source phaser does not: the sends of a source that feeds the filters go through
         // the same round trip
         const bool filterDest = dest <= 2 || dest == 5;
         if (filterDest && srcId >= 0 && ((send1 > 0.0f && gSend1 > 0.0f) || (send2 > 0.0f && gSend2 > 0.0f)))
@@ -2734,10 +2734,10 @@ void Voice::renderSpan (const MixOut& out, int n, int t0, int outOffset) noexcep
     const bool subFirst = gl != nullptr && gl->base != nullptr && pidx != nullptr
                           && gl->base[pidx->classicMatrixTransfer] >= 0.5f
                           && oscOn[3] && oscPart[3].warp[0] == 0 && oscPart[3].warp[1] == 0;
-    // Classic mode: an oscillator that another one reads as its warp modulator (the _OSC, _OSC2 and Sub entries) is rendered before the reader, so the reader sees the modulator's
+    // Imported mode: an oscillator that another one reads as its warp modulator (the _OSC, _OSC2 and Sub entries) is rendered before the reader, so the reader sees the modulator's
     // current samples as the reference does (m-578); the index order stays where there is no such dependency or where two oscillators read each other.
     int order[4] = { 0, 1, 2, 3 };
-    unsigned reads[4] = {}, gainReads[4] = {}; // the oscillators each oscillator reads as a warp modulator (classic mode); the ones read by PD, AM and RM entries (they carry the source gain)
+    unsigned reads[4] = {}, gainReads[4] = {}; // the oscillators each oscillator reads as a warp modulator (imported mode); the ones read by PD, AM and RM entries (they carry the source gain)
     float crossScaled[2][kControlPeriod];
     if (subFirst)
         order[0] = 3, order[1] = 0, order[2] = 1, order[3] = 2;
@@ -2805,7 +2805,7 @@ void Voice::renderSpan (const MixOut& out, int n, int t0, int outOffset) noexcep
             if (j != o && c < 2)
             {
                 const float* srcMono = oscMono[j] + t0;
-                // an oscillator read as a PD, AM or RM modulator carries the measured source gain of the classic mode (m-578)
+                // an oscillator read as a PD, AM or RM modulator carries the measured source gain of the imported mode (m-578)
                 if (j < 3 && (gainReads[o] >> j & 1u) != 0u)
                 {
                     for (int k = 0; k < n; ++k)
@@ -2861,7 +2861,7 @@ void Voice::renderSpan (const MixOut& out, int n, int t0, int outOffset) noexcep
         simd::halfSum (oscMono[o] + t0, filtered && meterRaw ? rawL : oscL[o], filtered && meterRaw ? rawR : oscR[o], n);
         if (o == 3 && classicSubPulseCross)
         {
-            // Measured the reference Sub kPulse has inverted polarity (+0.745 for 73-75% / -0.745 for 25-27% with DC mean) vs zero-mean 25% kWavetableSub frame 5 (+1.0 / -0.333).
+            // The measured Sub pulse has inverted polarity (+0.745 for 73-75% / -0.745 for 25-27% with DC mean) vs zero-mean 25% kWavetableSub frame 5 (+1.0 / -0.333).
             for (int k = 0; k < n; ++k)
                 oscMono[3][t0 + k] = 0.3725f - 1.1175f * oscMono[3][t0 + k];
         }
@@ -2947,7 +2947,7 @@ void Voice::renderSpan (const MixOut& out, int n, int t0, int outOffset) noexcep
         else
         {
             const bool fastNoise = (gl->economy & kEconomyMath) != 0;
-            const float genTrim = classicNoiseGenerator ? 0.47643f : 1.0f; // -6.44 dB generator trim matching the reference noise output
+            const float genTrim = classicNoiseGenerator ? 0.47643f : 1.0f; // -6.44 dB generator trim for the classic noise profile
             const float lScale = 1.41421356f * gl2 * genTrim;
             const float rScale = 1.41421356f * gr2 * genTrim;
             for (int k = 0; k < n; ++k)
@@ -3036,7 +3036,7 @@ void Voice::renderSpan (const MixOut& out, int n, int t0, int outOffset) noexcep
         {
             const auto& previous = filtDryPrev[f].amount > 0.0f ? filtDryPrev[f] : filtDry[f];
             const auto& next = filtDry[f].amount > 0.0f ? filtDry[f] : previous;
-            // the classic phaser delays its signal by its double rate round trip, the source phaser does not: the dry branch goes through the same round trip
+            // the imported phaser delays its signal by its double rate round trip, the source phaser does not: the dry branch goes through the same round trip
             float dryEqL[kControlPeriod], dryEqR[kControlPeriod];
             const float* dryInL = fin_L[f];
             const float* dryInR = fin_R[f];
@@ -3149,7 +3149,7 @@ void Voice::renderSpan (const MixOut& out, int n, int t0, int outOffset) noexcep
     {
         runFilter (0);
         runFilter (1);
-        // parallel: an classic phaser delays its output by the round trip of its double rate chain, the source phaser does not: the filter beside it goes through the same round trip
+        // parallel: an imported phaser delays its output by the round trip of its double rate chain, the source phaser does not: the filter beside it goes through the same round trip
         // (the sends of the sources that feed the filters do too, see route ())
         if (usedFin[0] && usedFin[1])
             for (int f = 0; f < 2; ++f)

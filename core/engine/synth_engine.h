@@ -199,7 +199,7 @@ private:
     void clipKeyOff (const Event& e) noexcept;
     void clipStart (const Event& e) noexcept;
     void clipStop (int channel) noexcept;
-    // classic arpeggiator (content.arp) & extended clip player (content.clip) on the note path
+    // imported arpeggiator (content.arp) & extended clip player (content.clip) on the note path
     bool arpActive() const noexcept;
     bool extClipActive() const noexcept;
     void arpKeyOn (const Event& e) noexcept;
@@ -329,7 +329,7 @@ private:
     double clipLaunchSample = 0.0;
     double clipStopSample = 0.0;
 
-    // classic Arp0 runtime state (audio thread only, zero heap allocations)
+    // imported Arp0 runtime state (audio thread only, zero heap allocations)
     struct SeqHeldKey { int key = 0, channel = 0; float velocity = 0.0f; uint32_t order = 0; };
     struct SeqActiveNote { int key = 0, channel = 0, sourceKey = -1; int32_t noteId = -1; double offSample = 0.0; bool gated = true; bool active = false; };
     SeqHeldKey arpHeld[64] = {};
@@ -344,7 +344,7 @@ private:
     bool arpRunning = false;
     uint32_t seqRngState = 0x9E3779B9u;
 
-    // classic extended ContentClip runtime state (audio thread only)
+    // imported extended ContentClip runtime state (audio thread only)
     SeqHeldKey extHeld[64] = {};
     int numExtHeld = 0;
     SeqActiveNote extActiveNotes[128] = {};
@@ -403,7 +403,7 @@ private:
     int wtParamIdx[8] = { -1, -1, -1, -1, -1, -1, -1, -1 };   // table positions of osc1..4.wavetable and osc1..4.spec.flt_table: the keys that name a built-in table (set once in the constructor)
     int oscTypeParamIdx[4] = { -1, -1, -1, -1 };              // table positions of osc1..4.type
     int morphTypeParamIdx[4] = { -1, -1, -1, -1 };    // table positions of osc1..4.morph.type (set once in the constructor)
-    int uniLawParamIdx[4] = { -1, -1, -1, -1 };        // table positions of osc1..4.unison.law: an classic (classic law) wavetable oscillator needs the morph cycle buffer (WtOsc exactBand)
+    int uniLawParamIdx[4] = { -1, -1, -1, -1 };        // table positions of osc1..4.unison.law: an imported (classic law) wavetable oscillator needs the morph cycle buffer (WtOsc exactBand)
     int filterModelParamIdx[2] = { -1, -1 };
     int filterStyleParamIdx[2] = { -1, -1 };
     int userSpecSlot[4] = { -1, -1, -1, -1 };         // background builder slots for userTable[0..3] spectra
@@ -519,10 +519,10 @@ private:
     bool sustainDown[numChannels] = {};
     float bendSemis[numChannels] = {}, modWheel[numChannels] = {}, aftertouch[numChannels] = {};
     float cc1ModWheel[numChannels] = {};
-    float lfoPhase[10] = {}, rlfoValue[4] = {}, rlfoValueY[4] = { -1.0f, -1.0f, -1.0f, -1.0f }, rlfoUnits[4] = {};   // rlfoUnits: system units the global classic attractor clock has run
-    float lfoRateMod[10] = {};   // classic mode: the modulation of the rate of each free running LFO by the sources that have a value without a voice, in the rate dial units (updateFreeRunRateMod)
+    float lfoPhase[10] = {}, rlfoValue[4] = {}, rlfoValueY[4] = { -1.0f, -1.0f, -1.0f, -1.0f }, rlfoUnits[4] = {};   // rlfoUnits: system units the global imported attractor clock has run
+    float lfoRateMod[10] = {};   // imported mode: the modulation of the rate of each free running LFO by the sources that have a value without a voice, in the rate dial units (updateFreeRunRateMod)
     RandomLfo rlfo[4];
-    ClassicSampleHoldState rlfoSh[4]; // the place of each classic sample and hold LFO in the measured streams
+    ClassicSampleHoldState rlfoSh[4]; // the place of each imported sample and hold LFO in the measured streams
     LinearSmoother smoothedGain;
     ClassicMasterGain classicMasterGain;
     bool useClassicMasterGain = false;
@@ -535,7 +535,7 @@ private:
     uint32_t forcedDrawSerial[8] = {};   // setForcedStartDrawsForTest
     uint16_t forcedDrawValue[8] = {};
     int forcedDrawCount = 0;
-    bool classicNoiseGenContext = false; // an classic generated noise source is present (it draws from the shared stream at every note start)
+    bool classicNoiseGenContext = false; // an imported generated noise source is present (it draws from the shared stream at every note start)
     int routedLfoCount() const noexcept; // the LFOs of the modulation matrix that move the source preset's shared start cursor (see the definition)
     classicwt::PrngProfile noiseGenProfileOf (const Voice* starting) const noexcept; // the noise generator draw row of a polyphonic note by the keys held (the voices that are active and not released, besides `starting`)
     // ---- the preset change (beginPreset): setPresetParams counts a stage, beginPreset counts a request; the audio thread keeps the parameters and the content of the block before until the swap

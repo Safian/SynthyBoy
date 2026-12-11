@@ -158,7 +158,7 @@ struct ContentClipNote
     int note = 0;
 };
 
-/** Classic arpeggiator configuration (Arp0 + ArpClip<id>, kept on the engine note path so native params stay untouched). */
+/** Imported arpeggiator configuration (Arp0 + ArpClip<id>, kept on the engine note path so native params stay untouched). */
 struct ContentArp
 {
     bool enabled = false;

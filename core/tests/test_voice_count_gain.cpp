@@ -518,7 +518,7 @@ TEST (voice_count_gain_defaults_to_zero_for_imported_classic_presets_unless_over
     render (*eImported, { 48, 55, 60 }, 1.0, 0.3, l2, r2);
     CHECK_NEAR (static_cast<double> (voiceCountGain (*eImported)), 1.0, 1.0e-6);
 
-    // Explicit setVoiceCountAlpha(0.5) restores VCG even on classic classic presets.
+    // Explicit setVoiceCountAlpha(0.5) restores VCG even on imported classic presets.
     auto eExplicit = makeEngine (importedPv, StateContent {}, q, &store, 0.5f, 128);
     render (*eExplicit, { 48, 55, 60 }, 1.0, 0.3, l3, r3);
     const double explicitVcgDb = 20.0 * std::log10 (static_cast<double> (voiceCountGain (*eExplicit)));

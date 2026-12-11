@@ -1,6 +1,6 @@
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Committed source, measured against the reference: the level difference (reference - ours, dB) of a filter type by the reference
+// Measured passband correction for each filter type (reference minus engine, dB), by
 // cutoff (rows 0.35 / 0.5 / 0.65 / 0.8) and resonance (columns 0 / 10 / 20 / 35 / 50 / 75 / 100).
 { "B12", { { -0.0f, -0.6f, -2.9f, -5.9f, -8.5f, -12.2f, -11.8f }, { 0.6f, 1.8f, 0.1f, -2.4f, -4.8f, -9.1f, -15.0f }, { 0.8f, 1.3f, -0.1f, -1.9f, -3.4f, -5.3f, -11.0f }, { 0.9f, 1.1f, -0.3f, -2.1f, -3.5f, -5.1f, -9.2f } } },
 { "B24", { { -0.4f, 1.4f, -0.7f, -3.8f, -6.6f, -11.4f, -10.4f }, { 0.7f, 5.5f, 4.3f, 2.2f, -0.1f, -5.1f, -17.6f }, { 0.9f, 6.0f, 5.3f, 4.0f, 2.7f, 0.2f, -11.3f }, { 0.8f, 5.9f, 5.2f, 3.9f, 2.6f, 0.5f, -7.3f } } },

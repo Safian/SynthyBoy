@@ -1,8 +1,8 @@
-// SynthyBoy - engine: the classic DJ Mixer FX filter (one second order section, low pass below the centre of the Freq knob, high pass above it, a dead zone at the centre).
+// SynthyBoy - engine: the imported DJ Mixer FX filter (one second order section, low pass below the centre of the Freq knob, high pass above it, a dead zone at the centre).
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// Measured on the reference runner (the offline fit, noise through the unit alone, a free second order section fitted to the complex transfer function: residual 0.00 dB):
+// Measured on the reference runner (m-582, noise through the unit alone, a free second order section fitted to the complex transfer function: residual 0.00 dB):
 // the source is one exact biquad per knob position. The poles are a matched-z pair (corner and Q in the table rows), the low pass numerator is b0 [1, c, r] with r the pole radius and
 // the DC gain 1, the high pass numerator is b0 [1, -2, 1] with the gain at Nyquist given in the rows. The Reso knob raises the Q (table kDjResoQ).
 // Knob positions 0 .. 0.42 are low pass, 0.425 .. 0.51 pass the input unchanged, 0.515 .. 1 are high pass.

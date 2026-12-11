@@ -52,7 +52,7 @@ public:
     }
 
     // Measured L/R triangle start phases (0..1) and per-voice relative LFO rate multipliers
-    // from reference FXHyperD continuous white-noise deconvolutions across unison 1..7.
+    // from continuous white-noise deconvolution at unison counts 1..7 (m-392).
     static constexpr std::array<float, kMaxUnison> kInitPhasesL = {
         0.1408f, 0.7298f, 0.3296f, 0.3081f, 0.8068f, 0.3745f, 0.1753f
     };
@@ -133,7 +133,7 @@ public:
         const double baseInc = static_cast<double> (rate) / sampleRate;
         auto tri = [] (double ph) { ph -= std::floor (ph); return 1.0 - std::fabs (2.0 * ph - 1.0); };
 
-        // Dimension pure-Side tap pairs P (dTap1, dTap2) and Q (dTap3, dTap4), measured on reference DimESize 0..100 %
+        // Dimension pure-Side tap pairs P (dTap1, dTap2) and Q (dTap3, dTap4), measured over the full Dimension Size range
         const float dTap1 = 0.001f * (kDimP1Ms + kDimP1PerSize * dimSize) * sr;
         const float dTap2 = 0.001f * (kDimP2Ms + kDimP2PerSize * dimSize) * sr;
         const float dTap3 = 0.001f * (kDimQ1Ms + kDimQ1PerSize * dimSize) * sr;

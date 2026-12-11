@@ -17,7 +17,7 @@ enum Off : uint32_t
     kModMemo = 16,         // ModValueMemo: every read of a modulated log law parameter calls modulatedValue ()
     kLevelBlend = 32,      // OscTick::blendLevels never set: the band limit levels of the table read switch instead of cross-fading
     kExtSpectra = 64,      // LibOsc: the spectrum of a Mask / Vocode source is computed at its refresh point, not when a frame reads it
-    kExactBand = 128,      // OscTick::exactBand never set: an classic plain table reads the mip level instead of a cycle built to the exact harmonic count
+    kExactBand = 128,      // OscTick::exactBand never set: an imported plain table reads the mip level instead of a cycle built to the exact harmonic count
     kAll = 250
 };
 

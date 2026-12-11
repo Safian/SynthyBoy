@@ -98,7 +98,7 @@ TEST (sub_table_matches_sub_oscillator_per_frame_within_half_db)
 
         std::printf ("      %d   | %-12s | %8.5f |  %8.5f | %8.5f | %8.5f | %+7.4f\n",
                      frame, kFrameNames[frame], subSt.peak, osc4St.peak, subSt.rms, osc4St.rms, diffDb);
-        // The classic Sub has a distinct measured gain per shape (m-274).
+        // The imported Sub has a distinct measured gain per shape (m-274).
         const auto classicOut = renderOne (false, frame, 0.0f, true);
         const Stats classicSt = measureStats (classicOut.left, classicOut.right, kSteadyStart);
         constexpr double expectedDb[] = { -2.947, -4.870, -1.237, -0.353, -4.854, -0.752 };

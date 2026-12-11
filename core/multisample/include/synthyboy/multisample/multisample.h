@@ -43,7 +43,7 @@ struct Region
     bool hasEnvelope = false;                 // the SFZ gave at least one ampeg_ opcode
     bool hasRelease = false;                  // the SFZ explicitly gave ampeg_release (vs relying on voice fallback release)
     float velTrack = 100.0f;                  // amp_veltrack, percent
-    bool velTrackGiven = false;               // the SFZ gave amp_veltrack (the classic mode applies it as a power of the velocity, see LayerVoice::noteOn)
+    bool velTrackGiven = false;               // the SFZ gave amp_veltrack (the imported mode applies it as a power of the velocity, see LayerVoice::noteOn)
     float keyTrackDb = 0.0f;                  // amp_keytrack, dB per key from the key centre
     std::vector<std::pair<int, float>> velCurve; // amp_velcurve_N = gain
     int group = 0, offBy = 0, offMode = 0;    // choke groups; offMode 0 fast, 1 normal
@@ -139,7 +139,7 @@ public:
     void prepare (double hostSampleRate) noexcept;
     void reset() noexcept;
     /** `velocity` 1 .. 127. `velTrackPercent` < 0: the zone's amp_veltrack. `envelope` null: the zone's ampeg_* (a zone without any plays at once and releases in 3 ms, or
-        `fallbackReleaseSec` when >= 0). `classicVelocityCurve`: the classic gain law (power 2t of the velocity) instead of linear velocity. `velocity01` >= 0: the velocity the gain reads (else velocity / 127).
+        `fallbackReleaseSec` when >= 0). `classicVelocityCurve`: the imported gain law (power 2t of the velocity) instead of linear velocity. `velocity01` >= 0: the velocity the gain reads (else velocity / 127).
         `classicRelease`: exponential release curve (`approximately -80 dB over rel`, zeroed at `t >= rel`) when true, linear when false. */
     void noteOn (const Instrument& instrument, int zoneIndex, int key, int velocity, const EnvelopeSettings* envelope, float velTrackPercent, uint32_t startSequence,
                  sampleosc::QualityTier quality, float fallbackReleaseSec = -1.0f, bool classicVelocityCurve = false, float velocity01 = -1.0f, bool classicRelease = false) noexcept;

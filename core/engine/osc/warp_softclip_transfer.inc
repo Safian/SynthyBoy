@@ -1,4 +1,4 @@
-// SynthyBoy - measured transfer table of the classic Soft Clip warp (round(F * 32767) over u = 0, 0.02, .. 3.82).
+// SynthyBoy - measured transfer table of the imported Soft Clip warp (round(F * 32767) over u = 0, 0.02, .. 3.82).
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 0, 655, 1575, 2033, 2650, 3323, 3995, 4617,
