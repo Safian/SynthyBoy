@@ -31,7 +31,7 @@ case "$TARGET" in
 esac
 
 # Ensure we hold a build slot if buildslot.sh is present and slot not already acquired
-BUILDSLOT="/Users/szabi/Documents/Projects/Safian/.hw-local/tools/buildslot.sh"
+BUILDSLOT="$REPO_ROOT/../.hw-local/tools/buildslot.sh"
 if [ -z "${BUILDSLOT_ACQUIRED:-}" ] && [ -x "$BUILDSLOT" ]; then
     export BUILDSLOT_ACQUIRED=1
     exec bash "$BUILDSLOT" "$0" "$@"
