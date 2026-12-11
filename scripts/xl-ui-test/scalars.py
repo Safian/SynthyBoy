@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Copyright (C) 2026 Safian Szabolcs
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Exercise the visible native dials and sliders of an XL test project in their real UI."""
 import argparse
 from collections import Counter
@@ -12,9 +14,9 @@ import shlex
 import sys
 import time
 
-from device import navigate
+from device import Unavailable, navigate
 from shard import MODELS, add_shard, selected
-from inventory import inventory, locate
+from inventory import inventory
 from disabled import OSC
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -128,18 +130,26 @@ def expected_key(control, engine, context, vst=None):
         return key if key in engine else None
 
 
+def source_power_button(controls, view, values):
+    """Choose the visible POWER button, including the Noise and Sample header variants."""
+    buttons = [c for c in controls if c["view"] == view and c["type"] == "Button"
+               and c["id"].endswith("/Power") and not c.get("passive")
+               and all(visible(gate, values) is True for gate in c["gates"])]
+    if len(buttons) != 1:
+        raise Unavailable(f"{view}: expected one visible POWER button, found {len(buttons)}")
+    return buttons[0]
+
+
 @contextmanager
 def source_on(device, view, controls, state, log):
     if view not in OSC:
         yield state
         return
-    label, key = OSC[view]
+    _, key = OSC[view]
     if state[1][key] == 1:
         yield state
         return
-    button = locate(controls, view, f"{view}/Osc Native Surface/Osc Native Power/Osc Native {label} Power")
-    if button["type"] != "Button" or button.get("passive") or not all(visible(g,state[2]) is True for g in button["gates"]):
-        raise RuntimeError(f"native {key} power button is unavailable")
+    button = source_power_button(controls, view, state[2])
     x, y, w, h = button["rect"]
 
     def toggle(before, expected):
