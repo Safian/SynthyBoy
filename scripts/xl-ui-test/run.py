@@ -188,16 +188,19 @@ class Runner:
                 if changed != (prop == "overlay_visible"):
                     raise AssertionError(f"{prop} failed in {spec[prop]}")
         if "vst" in spec:
+            from native_ui_params import vst_index
+
             expected = spec["vst"]
             if not expected:
                 raise ValueError("VST expectation requires at least one index")
+            indices = {key: vst_index(key) for key in expected}
             deadline = time.monotonic() + float(spec.get("timeout", 5))
             while True:
                 actual = self.dev.snapshot(vst=True)["vst"]
-                for key in expected:
-                    if int(key) not in actual:
-                        raise Unavailable(f"normalized VST value unavailable for index {key}")
-                result["vst"] = {key: actual[int(key)] for key in expected}
+                for key, index in indices.items():
+                    if index not in actual:
+                        raise Unavailable(f"normalized VST value unavailable for {key} (index {index})")
+                result["vst"] = {key: actual[index] for key, index in indices.items()}
                 if all(math.isclose(result["vst"][k], float(v), abs_tol=1e-6, rel_tol=0)
                        for k, v in expected.items()):
                     break
