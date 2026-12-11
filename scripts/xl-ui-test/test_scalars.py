@@ -1,10 +1,26 @@
+# Copyright (C) 2026 Safian Szabolcs
+# SPDX-License-Identifier: AGPL-3.0-or-later
 import unittest
 from unittest.mock import Mock, patch
 
-from scalars import exercise, expected_key, source_on, native
+from device import Unavailable
+from scalars import exercise, expected_key, source_on, source_power_button, native
 
 
 class ScalarsTest(unittest.TestCase):
+    def test_selects_only_the_visible_noise_power_button(self):
+        controls = [
+            {"view": "oscnoise", "type": "Button", "id": f"oscnoise/{name}/Power",
+             "gates": [f"IndexedEnabling/{step}/3/Parameter 1"]}
+            for name, step in (("Noise Header", 1), ("Noise Sample Header", 2))
+        ]
+        for value, expected in ((0.5, controls[0]), (1, controls[1])):
+            self.assertIs(source_power_button(controls, "oscnoise", {1: value}), expected)
+        with self.assertRaises(Unavailable):
+            source_power_button(controls, "oscnoise", {})
+        with self.assertRaises(Unavailable):
+            source_power_button(controls + [controls[1]], "oscnoise", {1: 1})
+
     def test_named_source_and_beat_proxies(self):
         key = lambda path, engine, context={}: expected_key({"id": path}, engine, context)
         self.assertEqual(key("oscc/Osc Native Surface/Osc Native Settings/Osc C/osc1.frame [2]/knob",
@@ -35,7 +51,7 @@ class ScalarsTest(unittest.TestCase):
     def test_power_restored_even_after_scalar_error(self):
         dev = Mock()
         dev.status.return_value = {"view":"oscnoise"}
-        widget = {"view":"oscnoise","id":"oscnoise/Osc Native Surface/Osc Native Power/Osc Native Noise Power",
+        widget = {"view":"oscnoise","id":"oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/Noise Header/Power",
                   "type":"Button","rect":(0,120,64,64),"gates":[]}
         off = ({}, {"noise.on":0,"noise.pan":0}, {})
         on = ({}, {"noise.on":1,"noise.pan":0}, {})

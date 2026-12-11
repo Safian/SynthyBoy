@@ -14,7 +14,10 @@
       },
       {
         "op": "tap",
-        "control": "oscnoise/Osc Native Surface/Osc Native Power/Osc Native Noise Power"
+        "control": [
+          "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/Noise Header/Power",
+          "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/Noise Sample Header/Power"
+        ]
       },
       {
         "op": "expect",
@@ -32,7 +35,7 @@
       },
       {
         "op": "tap",
-        "control": "oscnoise/Osc Native Surface/Osc Native Settings/noise.keytrack"
+        "control": "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/noise.keytrack/button"
       },
       {
         "op": "expect",
@@ -44,7 +47,7 @@
     "restore": [
       {
         "op": "tap",
-        "control": "oscnoise/Osc Native Surface/Osc Native Settings/noise.keytrack",
+        "control": "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/noise.keytrack/button",
         "if_changed": {
           "from": "baseline",
           "target": "noise.keytrack"
@@ -52,7 +55,10 @@
       },
       {
         "op": "tap",
-        "control": "oscnoise/Osc Native Surface/Osc Native Power/Osc Native Noise Power",
+        "control": [
+          "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/Noise Header/Power",
+          "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/Noise Sample Header/Power"
+        ],
         "if_changed": {
           "from": "baseline",
           "target": "noise.on"
@@ -81,7 +87,10 @@
       },
       {
         "op": "tap",
-        "control": "oscnoise/Osc Native Surface/Osc Native Power/Osc Native Noise Power"
+        "control": [
+          "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/Noise Header/Power",
+          "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/Noise Sample Header/Power"
+        ]
       },
       {
         "op": "expect",
@@ -99,7 +108,7 @@
       },
       {
         "op": "tap",
-        "control": "oscnoise/Osc Native Surface/Osc Native Settings/noise.env1"
+        "control": "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/noise.env1/button"
       },
       {
         "op": "expect",
@@ -111,7 +120,7 @@
     "restore": [
       {
         "op": "tap",
-        "control": "oscnoise/Osc Native Surface/Osc Native Settings/noise.env1",
+        "control": "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/noise.env1/button",
         "if_changed": {
           "from": "baseline",
           "target": "noise.env1"
@@ -119,7 +128,10 @@
       },
       {
         "op": "tap",
-        "control": "oscnoise/Osc Native Surface/Osc Native Power/Osc Native Noise Power",
+        "control": [
+          "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/Noise Header/Power",
+          "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/Noise Sample Header/Power"
+        ],
         "if_changed": {
           "from": "baseline",
           "target": "noise.on"
@@ -153,7 +165,10 @@
       },
       {
         "op": "tap",
-        "control": "oscnoise/Osc Native Surface/Osc Native Power/Osc Native Noise Power"
+        "control": [
+          "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/Noise Header/Power",
+          "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/Noise Sample Header/Power"
+        ]
       },
       {
         "op": "expect",
@@ -167,23 +182,7 @@
       },
       {
         "op": "tap",
-        "control": "oscnoise/Osc Native Surface/Osc Native Settings/noise.type"
-      },
-      {
-        "op": "expect",
-        "status": {
-          "view": "none"
-        }
-      },
-      {
-        "op": "tap",
-        "x": 115,
-        "y": 229
-      },
-      {
-        "op": "tap",
-        "x": 106,
-        "y": 49
+        "control": "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/Noise Header/Kind/Sample"
       },
       {
         "op": "expect",
@@ -204,7 +203,7 @@
       },
       {
         "op": "tap",
-        "control": "oscnoise/Osc Native Surface/Osc Native Settings/noise.random_phase"
+        "control": "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/noise.random_phase/button"
       },
       {
         "op": "expect",
@@ -214,7 +213,7 @@
       },
       {
         "op": "tap",
-        "control": "oscnoise/Osc Native Surface/Osc Native Settings/noise.random_phase"
+        "control": "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/noise.random_phase/button"
       },
       {
         "op": "expect",
@@ -224,7 +223,7 @@
       },
       {
         "op": "tap",
-        "control": "oscnoise/Osc Native Surface/Osc Native Settings/noise.loop"
+        "control": "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/noise.loop/button"
       },
       {
         "op": "expect",
@@ -234,7 +233,7 @@
       },
       {
         "op": "tap",
-        "control": "oscnoise/Osc Native Surface/Osc Native Settings/noise.loop"
+        "control": "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/noise.loop/button"
       },
       {
         "op": "expect",
@@ -244,7 +243,7 @@
       },
       {
         "op": "tap",
-        "control": "oscnoise/Osc Native Surface/Osc Native Settings/noise.bounce"
+        "control": "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/noise.bounce/button"
       },
       {
         "op": "expect",
@@ -254,7 +253,7 @@
       },
       {
         "op": "tap",
-        "control": "oscnoise/Osc Native Surface/Osc Native Settings/noise.bounce"
+        "control": "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/noise.bounce/button"
       },
       {
         "op": "expect",
@@ -264,7 +263,7 @@
       },
       {
         "op": "tap",
-        "control": "oscnoise/Osc Native Surface/Osc Native Settings/noise.keytrack [2]"
+        "control": "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/noise.keytrack [2]/button"
       },
       {
         "op": "expect",
@@ -274,7 +273,7 @@
       },
       {
         "op": "tap",
-        "control": "oscnoise/Osc Native Surface/Osc Native Settings/noise.keytrack [2]"
+        "control": "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/noise.keytrack [2]/button"
       },
       {
         "op": "expect",
@@ -284,7 +283,7 @@
       },
       {
         "op": "tap",
-        "control": "oscnoise/Osc Native Surface/Osc Native Settings/noise.env1 [2]"
+        "control": "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/noise.env1 [2]/button"
       },
       {
         "op": "expect",
@@ -294,7 +293,7 @@
       },
       {
         "op": "tap",
-        "control": "oscnoise/Osc Native Surface/Osc Native Settings/noise.env1 [2]"
+        "control": "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/noise.env1 [2]/button"
       },
       {
         "op": "expect",
@@ -304,23 +303,7 @@
       },
       {
         "op": "tap",
-        "control": "oscnoise/Osc Native Surface/Osc Native Settings/noise.type [2]"
-      },
-      {
-        "op": "expect",
-        "status": {
-          "view": "none"
-        }
-      },
-      {
-        "op": "tap",
-        "x": 115,
-        "y": 149
-      },
-      {
-        "op": "tap",
-        "x": 106,
-        "y": 49
+        "control": "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/Noise Sample Header/Kind/Noise"
       },
       {
         "op": "expect",
@@ -339,7 +322,10 @@
     "restore": [
       {
         "op": "tap",
-        "control": "oscnoise/Osc Native Surface/Osc Native Power/Osc Native Noise Power"
+        "control": [
+          "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/Noise Header/Power",
+          "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/Noise Sample Header/Power"
+        ]
       },
       {
         "op": "expect",
@@ -369,7 +355,10 @@
       },
       {
         "op": "tap",
-        "control": "oscnoise/Osc Native Surface/Osc Native Power/Osc Native Noise Power"
+        "control": [
+          "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/Noise Header/Power",
+          "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/Noise Sample Header/Power"
+        ]
       },
       {
         "op": "expect",
@@ -388,13 +377,17 @@
       },
       {
         "op": "tap",
-        "control": "oscnoise/Osc Native Surface/Osc Native Settings/noise.sample"
+        "control": "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/Noise Header/Sound/list open"
       },
       {
         "op": "expect",
         "status": {
-          "view": "none"
-        }
+          "choice_list_open": "1"
+        },
+        "ocr": [
+          "White",
+          "Pink"
+        ]
       },
       {
         "op": "tap",
@@ -402,15 +395,11 @@
         "y": 224
       },
       {
-        "op": "tap",
-        "x": 106,
-        "y": 49
-      },
-      {
         "op": "expect",
         "status": {
           "view": "oscnoise",
-          "state": "visible"
+          "state": "visible",
+          "choice_list_open": "0"
         }
       },
       {
@@ -426,13 +415,17 @@
       },
       {
         "op": "tap",
-        "control": "oscnoise/Osc Native Surface/Osc Native Settings/noise.sample"
+        "control": "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/Noise Header/Sound/list open"
       },
       {
         "op": "expect",
         "status": {
-          "view": "none"
-        }
+          "choice_list_open": "1"
+        },
+        "ocr": [
+          "White",
+          "Pink"
+        ]
       },
       {
         "op": "tap",
@@ -440,15 +433,11 @@
         "y": 148
       },
       {
-        "op": "tap",
-        "x": 106,
-        "y": 49
-      },
-      {
         "op": "expect",
         "status": {
           "view": "oscnoise",
-          "state": "visible"
+          "state": "visible",
+          "choice_list_open": "0"
         }
       },
       {
@@ -461,7 +450,10 @@
     "restore": [
       {
         "op": "tap",
-        "control": "oscnoise/Osc Native Surface/Osc Native Power/Osc Native Noise Power"
+        "control": [
+          "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/Noise Header/Power",
+          "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/Noise Sample Header/Power"
+        ]
       },
       {
         "op": "expect",

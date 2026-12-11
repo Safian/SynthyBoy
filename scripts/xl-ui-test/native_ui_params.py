@@ -13,6 +13,8 @@ from components.native.host_params import host_params  # noqa: E402
 _NAMES = {
     "FILTER_STATE": "kFilterBase", "FX_CHAIN": "kFxChain", "MOD_DETAIL_CONFIRM": "kModDetailControl + moddetail::Confirm",
     "MOD_NAVIGATION": "kModNavigation", "ENV_TAG_COUNT": "kEnvFields + env::TagCount", "LFO_SELECTION": "kLfoBase",
+    "FX_SLOT_1_SELECTED": "kFxChain + fxchain::Selected",
+    "FX_SLOT_2_SELECTED": "kFxChain + fxchain::Selected + 1",
 }
 
 
@@ -21,7 +23,17 @@ def _load():
     return {key: numbers[expression] for key, expression in _NAMES.items()}
 
 
-globals().update(_load())
+_INDICES = _load()
+globals().update(_INDICES)
+
+
+def vst_index(name):
+    """Resolve a catalog handle, also accepting numeric indices from standalone case files."""
+    if str(name).isdecimal():
+        return int(name)
+    if name not in _INDICES:
+        raise ValueError(f"unknown native UI parameter {name!r}")
+    return _INDICES[name]
 
 
 def mod_row(index):
