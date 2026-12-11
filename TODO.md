@@ -7,6 +7,8 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van). Eg
 1. **A `shell-mpc/accept.sh` legyen zöld minden kiadásjelölt előtt**: végigfut hiba nélkül (`ACCEPT OK`), a `stub_host`, a TSan, az ASan, a `views_host`, a `mixer_binding_host` és a paraméterellenőrzések is.
 2. **Hivatalos kiadásjelölt zipek (`armv7` + `aarch64`), SHA-256 összegek, `tested.json`, verzió**: a `--release` zipek újraépülnek az aktuális fáról (`scripts/package-mpc-release.py`, `scripts/product_version.py`), az összegek és a `tested.json` megvannak. Kész, ha a zipek újraépültek, és a zip-telepítő ellenőrzések (`scripts/tests/test_package_mpc_release.py`) zöldek.
 
+- [ ] T-365 A gyors tesztkészletben az FX-slot kulcsszáma, a szűrők késleltetőtárának felső határa és a relatív Q-Link léptetők darabszáma eltér az elvárástól. Kész, ha az aktuális vezérlőkiosztás és memóriaigény ellenőrzése után a `synthyboy_test_fxinstance_keys`, `synthyboy_test_filter_styles` és `q_step_rule_host` is átmegy.
+
 ## Kiadási teendők 0.9-től
 
 Ezt a szakaszt a 0.9-es verziótól kell elővenni.
