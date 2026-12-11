@@ -1317,6 +1317,33 @@ TEST (fx_pool_slot_renders_what_instance_zero_renders)
     }
 }
 
+TEST (imported_soft_saturation_bypass_keeps_dry_transport)
+{
+    auto plain = make(), bypassed = make();
+    sawPatch (*plain);
+    sawPatch (*bypassed);
+    setSlot (*bypassed, 1, kFxTypeDistortion, 0, 0, false);
+    const auto& keys = fxInstanceKeys (0);
+    const auto& desc = fxTypeDescriptor (kFxTypeDistortion);
+    for (int i = 0; i < desc.count; ++i)
+    {
+        const auto& param = paramTable()[desc.source[i]];
+        if (std::strcmp (param.key, "distortion.classic_mix") == 0 || std::strcmp (param.key, "distortion.classic_curve") == 0)
+        {
+            const float value = std::strcmp (param.key, "distortion.classic_mix") == 0 ? 1.0f : synth::kClassicSoftSaturation;
+            bypassed->setParam (paramTable()[keys.p[i]].id, fxInstanceNormalise (kFxTypeDistortion, i, value));
+        }
+    }
+    const std::vector<Event> ev { sbtest::noteOn (4096, 60) };
+    const auto a = sbtest::render (*plain, ev, 8192, 256);
+    const auto b = sbtest::render (*bypassed, ev, 8192, 256);
+    constexpr int delay = synth::ClassicSoftSaturation4x::kLatency;
+    CHECK_EQ (plain->latencySamples(), 0);
+    CHECK_EQ (bypassed->latencySamples(), delay);
+    CHECK (std::equal (a.left.begin(), a.left.end() - delay, b.left.begin() + delay));
+    CHECK (std::equal (a.right.begin(), a.right.end() - delay, b.right.begin() + delay));
+}
+
 TEST (fx_pool_order_rack_bypass_and_crossfade)
 {
     auto e = make();

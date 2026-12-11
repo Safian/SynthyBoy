@@ -1442,6 +1442,7 @@ void SynthEngine::reset()
     for (int i = 0; i < pnumTouched; ++i)
         pdelta[static_cast<size_t> (ptouched[static_cast<size_t> (i)])] = 0.0f;
     pnumTouched = 0;
+    classicMasterGain.reset();
     smoothedGain.setCurrentAndTarget (dbToGain (readParam (kParamMasterVolume)) * (readParam (kParamMasterVolume) > -60.0f ? 1.0f : 0.0f));
     activeCount.store (0, std::memory_order_relaxed);
     cntNoteOns = cntNoteOffs = cntUnmatched = cntStolen = 0;
@@ -1675,7 +1676,10 @@ float SynthEngine::modVelocity() const noexcept
     for (int i = 0; i < numPressed; ++i)
         if (latest < 0 || pressed[i].order > pressed[latest].order)
             latest = i;
-    return latest >= 0 ? pressed[latest].velocity : lastVelocity;
+    const float velocity = latest >= 0 ? pressed[latest].velocity : lastVelocity;
+    if (velocity > 0.0f && base[static_cast<size_t> (paramIndex().classicMatrixTransfer)] >= 0.5f)
+        return classicVelocity (velocity, globals.lfoContent != nullptr ? &globals.lfoContent->velocityCurve : nullptr);
+    return velocity;
 }
 
 bool SynthEngine::hasVoice (const Pressed& n) const noexcept
@@ -3567,13 +3571,15 @@ void SynthEngine::process (const Event* events, int numEvents, float* left, floa
                 float db = base[vi];
                 if (gdelta[vi] != 0.0f)
                     db = modulatedValue (paramTable()[vi], destLawOf (vi), db, gdelta[vi]);
-                if (globals.noSmoothing || snapMasterGain)
-                {
-                    smoothedGain.setCurrentAndTarget (db > -60.0f ? dbToGain (db) : 0.0f);
-                    snapMasterGain = false;
-                }
+                const float gain = db > -60.0f ? dbToGain (db) : 0.0f;
+                useClassicMasterGain = base[static_cast<size_t> (pi.classicMatrixTransfer)] >= 0.5f;
+                if (useClassicMasterGain)
+                    classicMasterGain.setTarget (gain);
+                else if (globals.noSmoothing || snapMasterGain)
+                    smoothedGain.setCurrentAndTarget (gain);
                 else
-                    smoothedGain.setTarget (db > -60.0f ? dbToGain (db) : 0.0f);
+                    smoothedGain.setTarget (gain);
+                snapMasterGain = false;
                 {
                     // master.stereo_routing: 100 % leaves the channels alone, 0 % sums them to mono at -3 dB
                     const size_t ri = static_cast<size_t> (mi.stereoRouting);
@@ -4090,7 +4096,10 @@ void SynthEngine::process (const Event* events, int numEvents, float* left, floa
             mp.directNow = directGain;
             mp.controlPos = controlPos;
             mp.clipped = &blockClipped;
-            master::stage (left + pos, chunkRight, mixL[3], mixR[3], end - pos, mp, smoothedGain);
+            if (useClassicMasterGain)
+                master::stage (left + pos, chunkRight, mixL[3], mixR[3], end - pos, mp, classicMasterGain);
+            else
+                master::stage (left + pos, chunkRight, mixL[3], mixR[3], end - pos, mp, smoothedGain);
         }
         const bool masterMuted = (globals.mixerMuteMask & (1u << 9)) != 0;
         {

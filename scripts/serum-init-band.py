@@ -51,7 +51,7 @@ def main():
     signal = capture(args, 'band', table)
     dc = capture(args, 'constant', np.full(2048, .5)).mean() / .5
     coefficients = np.fft.rfft(table) / len(table)
-    header = (Path(__file__).resolve().parents[1] / 'core/engine/osc/classic_wt_output.h').read_text()
+    header = (Path(__file__).resolve().parents[1] / 'core/engine/dsp/classic_sample_read.h').read_text()
     block = header.split('kPlainHalfband[2][5] = {')[1].split('};')[0]
     branches = np.array([float(v) for v in re.findall(r'([.0-9]+)f', block)]).reshape(2, 5)
     frequency = 440.003097764 * 2 ** ((55 - 69) / 12)

@@ -23,6 +23,7 @@
 #include "synthyboy/quality.h"
 #include "fx_makeup.h"
 #include "fx_latency.h"
+#include "fx_classic_curve.h"
 
 namespace synthyboy
 {
@@ -36,6 +37,7 @@ struct FxIndex
     int on[16]; // by module (the fx.order choices 0 .. 15)
     int level[16];
     int classicCutoffDepth, filterCutoff, classicLimit;
+    int distCurveSlot = -1, distClassicMixSlot = -1;
     int lhFreq, lhLow, lhHigh, lmhFreqLow, lmhFreqHigh, lmhLow, lmhMid, lmhHigh, msMid, msSide;
 };
 const FxIndex& fxIndex() noexcept;
@@ -59,6 +61,27 @@ public:
         int curType = 0;
         FxModule* running = nullptr;  // cur while the slot runs (on, type matches), else nullptr
         FxModule* from = nullptr;     // crossfade: the outgoing module (nullptr = dry), only meaningful while fading
+        // A disabled Soft Saturation slot still transports its dry signal. Keep its input history across on/off transitions.
+        bool delayedDry = false;
+        int dryPos = 0;
+        float dryHistory[2][ClassicSoftSaturation4x::kLatency] {};
+        void clockDry (const float* l, const float* r, float* outL, float* outR, int n) noexcept
+        {
+            // While the effect is on, only the last delay-length of input is needed for a later bypass.
+            const int first = outL ? 0 : std::max (0, n - ClassicSoftSaturation4x::kLatency);
+            for (int i = first; i < n; ++i)
+            {
+                const float x = l ? l[i] : 0.0f, y = r ? r[i] : 0.0f;
+                if (outL)
+                {
+                    outL[i] = dryHistory[0][dryPos];
+                    outR[i] = dryHistory[1][dryPos];
+                }
+                dryHistory[0][dryPos] = x;
+                dryHistory[1][dryPos] = y;
+                if (++dryPos == ClassicSoftSaturation4x::kLatency) dryPos = 0;
+            }
+        }
         bool fading = false;
         int fadePos = 0, fadeLen = 0;
         // builder side only (typeChanged, prepare: the message thread or the FX builder thread, never the audio thread), guarded by FxPool::typeMutex

@@ -682,7 +682,11 @@ void LayerVoice::enter (Stage stage, double seconds) noexcept
     stage_ = stage;
     stageSamples_ = 0.0;
     stageLength_ = std::max (0.0, seconds * rate_);
+    if (classicEnvelope2x_)
+        stageLength_ = std::round (2.0 * stageLength_) * 0.5;
     invStageLength_ = 1.0 / std::max (1.0, stageLength_);
+    if (stage == Stage::release && classicRelease_)
+        releaseHalfStep_ = static_cast<float> (std::exp (-9.226 * 0.5 * invStageLength_));
 }
 
 void LayerVoice::noteOn (const Instrument& instrument, int zoneIndex, int key, int velocity, const EnvelopeSettings* envelope, float velTrackPercent, uint32_t startSequence,
@@ -712,6 +716,7 @@ void LayerVoice::noteOn (const Instrument& instrument, int zoneIndex, int key, i
     const double loopFrames = std::fabs (static_cast<double> (z.loopEndFraction) - z.loopStartFraction) * static_cast<double> (view->numFrames);
     p.loopCrossfade = loopFrames > 1.0 ? static_cast<float> (std::min (0.49, static_cast<double> (r.loopCrossfadeSec) * view->sampleRate / loopFrames)) : 0.0f;
     p.quality = quality;
+    p.classicRead = classicVelocityCurve;
     p.level = 1.0f;
     p.pan = 0.0f;
     voice_.noteOn (r.center, 1.0f, view, p);
@@ -719,12 +724,13 @@ void LayerVoice::noteOn (const Instrument& instrument, int zoneIndex, int key, i
     sustainLoop_ = z.loopType == 3;
     released_ = false;
     classicRelease_ = classicRelease;
+    classicEnvelope2x_ = classicVelocityCurve && classicRelease;
     group_ = r.group;
     offBy_ = r.offBy;
     offMode_ = r.offMode;
     zone_ = zoneIndex;
     startSequence_ = startSequence;
-    tuneSemitones_ = r.tuneCents * 0.01f + static_cast<float>(r.transpose);
+    tuneSemitones_ = r.tuneCents * 0.01 + r.transpose;
 
     // the gains: volume, key tracking, velocity (curve and tracking)
     const float vel01 = velocity01 >= 0.0f ? velocity01 : static_cast<float> (velocity) / 127.0f;
@@ -917,6 +923,56 @@ void LayerVoice::processDry (float* tmpLeft, float* tmpRight, int numFrames, flo
     }
 }
 
+void LayerVoice::advanceEnvelope (double frames) noexcept
+{
+    switch (stage_)
+    {
+        case Stage::delay:
+            level_ = 0.0f;
+            if ((stageSamples_ += frames) >= stageLength_)
+            {
+                if (env_.attack > 0.0f) enter (Stage::attack, env_.attack);
+                else { level_ = 1.0f; enter (Stage::hold, env_.hold); }
+            }
+            break;
+        case Stage::attack:
+            level_ = static_cast<float> (std::min (1.0, (stageSamples_ += frames) * invStageLength_));
+            if (stageSamples_ >= stageLength_) enter (Stage::hold, env_.hold);
+            break;
+        case Stage::hold:
+            level_ = 1.0f;
+            if (stageLength_ <= 0.0 || (stageSamples_ += frames) >= stageLength_)
+            {
+                if (env_.decay > 0.0f && env_.sustain < 1.0f) enter (Stage::decay, env_.decay);
+                else { level_ = env_.sustain; stage_ = Stage::sustain; }
+            }
+            break;
+        case Stage::decay:
+            level_ = 1.0f + (env_.sustain - 1.0f) * static_cast<float> (std::min (1.0, (stageSamples_ += frames) * invStageLength_));
+            if (stageSamples_ >= stageLength_) { level_ = env_.sustain; stage_ = Stage::sustain; }
+            break;
+        case Stage::sustain:
+            level_ = env_.sustain;
+            break;
+        case Stage::release:
+        {
+            const double t = (stageSamples_ += frames) * invStageLength_;
+            if (classicRelease_)
+            {
+                level_ *= releaseHalfStep_;
+                if (frames == 1.0) level_ *= releaseHalfStep_;
+            }
+            else
+                level_ = releaseFrom_ * static_cast<float> (std::max (0.0, 1.0 - t));
+            if (stageSamples_ >= stageLength_) { level_ = 0.0f; stage_ = Stage::done; }
+            break;
+        }
+        case Stage::done:
+            level_ = 0.0f;
+            break;
+    }
+}
+
 void LayerVoice::finishAdd (float* left, float* right, const float* tmpLeft, const float* tmpRight, int numFrames, float gainLeft, float gainRight) noexcept
 {
     if (! active_ || numFrames <= 0)
@@ -938,50 +994,7 @@ void LayerVoice::finishAdd (float* left, float* right, const float* tmpLeft, con
     {
         for (int i = 0; i < numFrames; ++i)
         {
-            // advance the envelope one sample (uses precomputed invStageLength_ instead of per-sample double division)
-            switch (stage_)
-            {
-                case Stage::delay:
-                    level_ = 0.0f;
-                    if (++stageSamples_ >= stageLength_)
-                    {
-                        if (env_.attack > 0.0f) enter (Stage::attack, env_.attack);
-                        else { level_ = 1.0f; enter (Stage::hold, env_.hold); }
-                    }
-                    break;
-                case Stage::attack:
-                    level_ = static_cast<float> (std::min (1.0, ++stageSamples_ * invStageLength_));
-                    if (stageSamples_ >= stageLength_) enter (Stage::hold, env_.hold);
-                    break;
-                case Stage::hold:
-                    level_ = 1.0f;
-                    if (stageLength_ <= 0.0 || ++stageSamples_ >= stageLength_)
-                    {
-                        if (env_.decay > 0.0f && env_.sustain < 1.0f) enter (Stage::decay, env_.decay);
-                        else { level_ = env_.sustain; stage_ = Stage::sustain; }
-                    }
-                    break;
-                case Stage::decay:
-                    level_ = 1.0f + (env_.sustain - 1.0f) * static_cast<float> (std::min (1.0, ++stageSamples_ * invStageLength_));
-                    if (stageSamples_ >= stageLength_) { level_ = env_.sustain; stage_ = Stage::sustain; }
-                    break;
-                case Stage::sustain:
-                    level_ = env_.sustain;
-                    break;
-                case Stage::release:
-                {
-                    const double t = ++stageSamples_ * invStageLength_;
-                    if (classicRelease_)
-                        level_ = t >= 1.0 ? 0.0f : releaseFrom_ * static_cast<float> (std::exp (-10.0 * t));
-                    else
-                        level_ = releaseFrom_ * static_cast<float> (std::max (0.0, 1.0 - t));
-                    if (stageSamples_ >= stageLength_) { level_ = 0.0f; stage_ = Stage::done; }
-                    break;
-                }
-                case Stage::done:
-                    level_ = 0.0f;
-                    break;
-            }
+            advanceEnvelope (1.0);
             if (level_ != 0.0f)
             {
                 left[i] += tmpLeft[i] * (level_ * scaleL);
@@ -999,6 +1012,42 @@ void LayerVoice::processAdd (float* left, float* right, float* tmpLeft, float* t
 {
     if (! active_ || numFrames <= 0)
         return;
+    // On the unfiltered dry path the zone envelope multiplies each reconstruction phase before decimation.
+    // The split processDry/finishAdd path leaves zone filters and pointwise warps before region gain and ampeg.
+    if (classicEnvelope2x_ && filType_ == 0)
+    {
+        constexpr int block = 32;
+        float phaseGain[2 * block];
+        const float scaleL = gain_ * panL_ * gainLeft, scaleR = gain_ * panR_ * gainRight;
+        voice_.setSemitoneOffset (semitones + tuneSemitones_);
+        voice_.setSpeedMultiplier (1.0);
+        for (int i = 0; i < numFrames; i += block)
+        {
+            const int n = std::min (numFrames - i, block);
+            const float* gain2x = nullptr;
+            if (stage_ != Stage::sustain || env_.sustain != 1.0f)
+            {
+                for (int j = 0; j < 2 * n; ++j)
+                {
+                    phaseGain[j] = level_;
+                    advanceEnvelope (0.5);
+                }
+                gain2x = phaseGain;
+            }
+            voice_.processModulated (tmpLeft + i, tmpRight + i, n, rateMod ? rateMod + i : nullptr, extPdFrames ? extPdFrames + i : nullptr, gain2x);
+            for (int j = i; j < i + n; ++j)
+            {
+                left[j] += tmpLeft[j] * scaleL;
+                right[j] += tmpRight[j] * scaleR;
+            }
+            if ((stage_ == Stage::done || !voice_.isActive()) && !voice_.hasClassicOutputTail())
+            {
+                active_ = false;
+                break;
+            }
+        }
+        return;
+    }
     processDry (tmpLeft, tmpRight, numFrames, semitones, rateMod, extPdFrames);
     finishAdd (left, right, tmpLeft, tmpRight, numFrames, gainLeft, gainRight);
 }

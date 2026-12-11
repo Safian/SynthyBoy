@@ -19,7 +19,7 @@ namespace serumimport
 {
 namespace
 {
-constexpr float kMultisampleTrimDb = 12.15f;
+constexpr float kMultisampleTrimDb = 12.0412f; // 20 log10 (4), measured with a constant-amplitude instrument at zero velocity tracking
 constexpr int kCycle = kWavetableFrameSamples;
 constexpr int kMaxFrames = kMaxWavetableFileFrames;
 
@@ -463,7 +463,7 @@ bool Importer::applyMultisample (int osc, int B, const std::string& path, int* r
                     done = converted.emplace (region.sample, newPath).first;
                 }
                 region.sample = done->second;
-                region.volumeDb += kMultisampleTrimDb;   // our zone plays the Serum instrument 12.15 dB quieter at the same oscillator volume (nine instruments with different layer counts and group volumes at key 60, spread 0.05 dB, m-322)
+                region.volumeDb += kMultisampleTrimDb;
             }
             ins.zones = static_cast<int> (sfz.regions.size());
             ins.sfzText = multisample::writeSfz (sfz);

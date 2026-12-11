@@ -48,6 +48,15 @@ struct CompiledModCurve
     std::array<float, 2048> table {};
 };
 
+/** The imported velocity curve is indexed by MIDI velocity / 128, with full velocity at its endpoint.
+    Zone selection, SFZ gain and oscillator velocity modulation read the same quantized curve output. */
+inline float classicVelocity (float velocity, const CompiledModCurve* curve) noexcept
+{
+    const float x = velocity >= 1.0f ? 1.0f : velocity * (127.0f / 128.0f);
+    const float y = curve != nullptr && curve->present ? shapes::ShapeData::evaluateTable (curve->table.data(), curve->table.size(), x) : x;
+    return static_cast<float> (std::clamp (static_cast<int> (y * 127.0f + 0.5f), 1, 127)) * (1.0f / 127.0f);
+}
+
 inline double computeSerumStepBeats (float normRate, bool dotted) noexcept
 {
     const int k = std::clamp (static_cast<int> (std::llround (9.0 * static_cast<double> (normRate) + 0.5)), 0, 9);

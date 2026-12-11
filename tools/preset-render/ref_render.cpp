@@ -201,9 +201,9 @@ int main (int argc, char** argv)
         const int total = static_cast<int> (std::llround (seconds * sr));
         std::vector<float> L (static_cast<size_t> (total)), R (static_cast<size_t> (total));
         std::vector<float> l (kBlock), r (kBlock);
-        // The reference runner has rendered 4096 frames before the first captured one: the free-run LFO clocks are that far ahead (m-419).
-        engine->process (nullptr, 0, l.data(), r.data(), 32);   // one control period applies the loaded values to the clocks
-        engine->advanceFreeRunLfos (kRunnerWarmup - 32);
+        // Advance the master gain and free-running clocks through the same silent buffers as the reference host.
+        for (int i = 0; i < kRunnerWarmup; i += kBlock)
+            engine->process (nullptr, 0, l.data(), r.data(), kBlock);
         auto sampleOf = [sr] (double sec) { return static_cast<int> (std::llround (sec * sr)); };
         double peak = 0.0;
         bool finite = true;

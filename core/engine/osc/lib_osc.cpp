@@ -951,6 +951,12 @@ void LibOsc::update (const OscTick& t, const LibParams& p, const ContentSet* con
     anyPlaying = true;
 }
 
+bool LibOsc::hasClassicLayerTail() const noexcept
+{
+    return cur == kOscTypeMultisample && tick.law == 1
+        && std::any_of (layers.begin(), layers.end(), [] (const Layer& layer) { return layer.voice.isActive(); });
+}
+
 float LibOsc::readPosition() const noexcept
 {
     const int t = cur;
@@ -1042,8 +1048,7 @@ void LibOsc::beginType (int type) noexcept
         const multisample::Instrument& inst = *cs->instrument[oi];
         for (auto& l : layers)
             l.voice.reset();
-        // imported mode: the source picks the velocity layer by round (v * 127 / 128) (the layer boundary velocity above 64 still plays the lower layer) and the gain reads the velocity itself
-        noteVelocity127 = std::clamp (static_cast<int> (tick.law == 1 ? std::lround (lp.velocity * 127.0f * (127.0f / 128.0f)) : static_cast<long> (lp.velocity * 127.0f + 0.5f)), 1, 127);
+        noteVelocity127 = std::clamp (static_cast<int> (lp.velocity * 127.0f + 0.5f), 1, 127);
         noteVelocity01 = tick.law == 1 ? lp.velocity : -1.0f;
         // the source picks the zone by the played key plus static transposition (without continuous fine/LFO pitch modulation)
         zoneKey_ = tick.law == 1 ? std::clamp (lp.key + static_cast<int> (std::lround (lp.zoneTranspose)), 0, 127) : lp.key;
@@ -1161,7 +1166,8 @@ void LibOsc::noteOff (bool loopExit) noexcept
         for (int h = 0; h < n; ++h)
             for (int u = 0; u < lim; ++u)
                 layers[static_cast<size_t> ((multisample::kMaxLayers + h) * maxUnison_ + u)].voice.noteOn (inst, zones[h], zoneKey_, noteVelocity127, nullptr, -1.0f, lp.chokeCounter != nullptr ? ++*lp.chokeCounter : lp.serial,
-                                                                                                         static_cast<sampleosc::QualityTier> (std::clamp (lp.quality, 0, 2)));
+                                                                                                         static_cast<sampleosc::QualityTier> (std::clamp (lp.quality, 0, 2)), -1.0f,
+                                                                                                         tick.law == 1, noteVelocity01, tick.law == 1);
     }
 }
 

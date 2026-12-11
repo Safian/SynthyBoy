@@ -142,6 +142,9 @@ public:
     void wavetableWeights (int t0, int n, float& w0, float& w1) const noexcept;
     bool libraryRunning() const noexcept { return cur != 0 || from > 0; }
 
+    /** A released imported zone can still sound through a route that bypasses Env 1. */
+    bool hasClassicLayerTail() const noexcept;
+
     /** Per control period: computes pitch, unison and the parameters of the active type. `t` carries level, pan, unison and warp values of the slot. */
     void update (const OscTick& t, const LibParams& p, const ContentSet* content, int oscIndex) noexcept;
     /** update () for an oscillator that is off: only what the full call does before its early return for a wavetable slot (the content set it is bound to); the copies of the

@@ -11,6 +11,7 @@
 #include <mutex>
 #include <vector>
 
+#include "dsp/classic_master_gain.h"
 #include "dsp/helper_thread.h"
 #include "dsp/util.h"
 #include "matrix/mod_matrix.h"
@@ -523,6 +524,8 @@ private:
     RandomLfo rlfo[4];
     ClassicSampleHoldState rlfoSh[4]; // the place of each imported sample and hold LFO in the measured streams
     LinearSmoother smoothedGain;
+    ClassicMasterGain classicMasterGain;
+    bool useClassicMasterGain = false;
     double sampleRate = 0.0;
     bool prepared = false;
     uint32_t noteCounter = 0, voiceCtlCounter = 0;

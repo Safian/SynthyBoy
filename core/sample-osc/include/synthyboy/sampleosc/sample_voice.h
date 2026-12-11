@@ -83,7 +83,7 @@ public:
     // --- SynthyBoy extensions ---
     /** Continuous pitch relative to the root key in semitones (bend, transposition, tune, unison detune of the host oscillator). Once
         set it replaces the pitch derived from the played key and params.tune; NaN returns to the key based pitch. Real-time safe. */
-    void setSemitoneOffset (float semitones, bool extendedRange = false) noexcept;
+    void setSemitoneOffset (double semitones, bool extendedRange = false) noexcept;
 
     /** Playback speed multiplier on top of the pitch (the "scan" of the oscillator): 1 = as recorded, 0 freezes the read head, negative
         plays backwards. Real-time safe. */
@@ -93,7 +93,8 @@ public:
     void releaseLoop() noexcept;
 
     /** Renders numFrames with a per-frame rate multiplier (frequency modulation) and optional external readhead displacement (frames); both may be null. */
-    void processModulated (float* outLeft, float* outRight, int numFrames, const float* rateMod, const double* extPdFrames = nullptr) noexcept;
+    // classicGain2x, when supplied, has two zone-envelope amplitudes per output frame.
+    void processModulated (float* outLeft, float* outRight, int numFrames, const float* rateMod, const double* extPdFrames = nullptr, const float* classicGain2x = nullptr) noexcept;
 
     /** Sets the read head to a fraction (0..1) of the playback region right now (uni start / start phase of the host oscillator). */
     void seekFraction (double fraction) noexcept;
@@ -122,6 +123,9 @@ public:
     bool isActive() const noexcept { return active_; }
     int getKey() const noexcept { return midiKey_; }
     double getPlayheadPosition() const noexcept { return playhead_; }
+    /** The imported reconstruction filter still has audible or measurable state after the zone gain reaches zero. */
+    bool hasClassicOutputTail() const noexcept;
+
     /** The read head as a fraction (0 .. 1) of the file; -1 when the voice has no sample or does not play (the read-out of the display). */
     float playheadFraction() const noexcept { return active_ && sample_ != nullptr && sample_->numFrames > 1 ? static_cast<float> (std::min (1.0, std::max (0.0, playhead_ / static_cast<double> (sample_->numFrames)))) : -1.0f; }
 
@@ -140,9 +144,13 @@ private:
     void loopBounds (double numFrames, double boundLo, double boundHi, double& start, double& end) const noexcept;
     void updatePitchRatio() noexcept;
     void renderFrame (float& outL, float& outR) noexcept;
-    void renderFrame (float& outL, float& outR, double rateMult, double extPd = 0.0) noexcept;
+    void renderFrame (float& outL, float& outR, double rateMult, double extPd = 0.0, const float* classicGain2x = nullptr) noexcept;
+    void readFrame (float& outL, float& outR, double rateMult, double extPd) noexcept;
+    void renderClassicBlock (float* outLeft, float* outRight, int numFrames, const float* rateMod, bool add, const double* extPdFrames, const float* classicGain2x) noexcept;
+    void decimateClassic (float& outL, float& outR, float l0, float r0, float l1, float r1, const float* gains) noexcept;
+    float classicHistory_[2][12] {};
     /** The block kernel: `numFrames` samples written (add == false; outRight may be null) or added to the buffers (add == true), the same bits as numFrames calls of renderFrame. */
-    void renderBlock (float* outLeft, float* outRight, int numFrames, const float* rateMod, bool add, const double* extPdFrames = nullptr) noexcept;
+    void renderBlock (float* outLeft, float* outRight, int numFrames, const float* rateMod, bool add, const double* extPdFrames = nullptr, const float* classicGain2x = nullptr) noexcept;
     template <QualityTier Tier, bool Add>
     void renderBlockT (float* outLeft, float* outRight, int numFrames, const float* rateMod, const double* extPdFrames) noexcept;
 
@@ -158,7 +166,7 @@ private:
     double playhead_ = 0.0;
     double direction_ = 1.0;
     double pitchRatio_ = 1.0;
-    float semitoneOffset_ = std::numeric_limits<float>::quiet_NaN();
+    double semitoneOffset_ = std::numeric_limits<float>::quiet_NaN();
     bool extendedPitchRange_ = false;
     double speed_ = 1.0;
 
@@ -176,7 +184,7 @@ private:
     double cachedLogKey_ = std::numeric_limits<double>::quiet_NaN(), cachedLog_ = 0.0;
     float cachedPanKey_ = std::numeric_limits<float>::quiet_NaN(), cachedGainL_ = 1.0f, cachedGainR_ = 0.0f;
     // the pitch ratio of the last updatePitchRatio (2^(semitones / 12) is the dear part, and the semitones rarely change from one control period to the next)
-    float cachedSemitones_ = std::numeric_limits<float>::quiet_NaN();
+    double cachedSemitones_ = std::numeric_limits<float>::quiet_NaN();
     double cachedSpeedFromPitch_ = 1.0;
 
     // Anti-click envelope

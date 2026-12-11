@@ -5,6 +5,7 @@
 // Data only. Module scopes: Osc (Oscillator0..2), WT / Sample / Multi / Granular / Spectral (the type specific block of an oscillator), Noise (Oscillator3),
 // NoiseOsc, Sub (Oscillator4), SubOsc, Filter (VoiceFilter0..1), Env (Env0..3), Macro, Global. The names are the ones of the binary format (19-serum-preset-format.md).
 #include "serum_map.h"
+#include "dsp/classic_master_gain.h"
 #include "matrix/mod_matrix.h"
 #include "fx/fx_distortion_table.h"
 #include "voice/classic_filter_drive.h"
@@ -30,7 +31,6 @@ constexpr Fid X = Fid::exact, C = Fid::close, A = Fid::approx;
 // gains and the chain is wave * level * master; the velocity of a note does not scale it (the importer sets master.velocity_track to 0). Our engine renders the same chain 2.98 dB
 // (oscillators with a Serum table, whatever the table and the position; the noise samples: the same) and -0.67 dB (sub) quieter than that, so the master carries the +2.98 dB and the sub
 // level is trimmed by the difference (its percent knob has the headroom; the master range ends at +6 dB, a Serum master of up to 1 is +2.98 dB at most).
-constexpr double kMasterTrimDb = 2.98;
 constexpr double kSubTrim = 0.6570;    // 10 ^ ((-0.67 - 2.98) / 20)
 constexpr double kLevelOutDb = 12.0412;   // 40 log10 (2): the filter output level of Serum is (2 v) ^ 2
 constexpr double kLevelKnobDb = 6.0206;   // 20 log10 (2): the direct / bus level knobs of Serum are a linear gain times 2 (default 0.5 = unity), measured against Serum 2.1.5
@@ -252,7 +252,7 @@ const Rule kEnv[] = {
 const Rule kMacro[] = { { "Macro", "kParamValue", "macro.#", Conv::lin, 1, 0, X, 0, nullptr, "" } };
 
 const Rule kGlobal[] = {
-    { "Global", "kParamMasterVolume", "master.volume", Conv::dbFromLin, 1, kMasterTrimDb, X, 0.25, nullptr, "" },
+    { "Global", "kParamMasterVolume", "master.volume", Conv::dbFromLin, 1, synth::kClassicMasterTrimDb, X, 0.25, nullptr, "" },
     { "Global", "kParamPolyCount", "master.polyphony", Conv::lin, 1, 0, X, kNaN, nullptr, "" },
     { "Global", "kParamBendRangeUp", "master.bend_range", Conv::lin, 1, 0, X, kNaN, nullptr, "" },
     { "Global", "kParamLegato", "master.legato", Conv::boolean, 1, 0, X, 0, nullptr, "" },

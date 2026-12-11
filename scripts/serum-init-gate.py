@@ -97,7 +97,7 @@ def predict(args):
         raise ValueError('need matching captures and a held carrier for the entire prediction window')
     if not np.array_equal(actual[:off], held[:off]):
         raise ValueError('the controls differ before the release')
-    header = Path(__file__).resolve().parents[1] / 'core/engine/osc/classic_wt_output.h'
+    header = Path(__file__).resolve().parents[1] / 'core/engine/dsp/classic_sample_read.h'
     table = header.read_text().split('kPlainHalfband[2][5] =', 1)[1].split('};', 1)[0]
     sections = np.array([float(v) for v in re.findall(r'(\d+\.\d+)f', table)]).reshape(2, 5)
     omega = np.linspace(0, np.pi, center + 1)

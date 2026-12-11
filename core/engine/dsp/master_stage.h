@@ -166,8 +166,8 @@ inline int lanes (float* left, float* right, const float* directL, const float* 
 }
 #endif
 
-template <bool Route>
-inline void run (float* left, float* right, const float* directL, const float* directR, int n, const Params& p, LinearSmoother& gain, bool useLanes, bool* clip) noexcept
+template <bool Route, typename Smoother>
+inline void run (float* left, float* right, const float* directL, const float* directR, int n, const Params& p, Smoother& gain, bool useLanes, bool* clip) noexcept
 {
     int i = 0;
     for (; i < n && ! gain.settled(); ++i)   // the ramp: one smoother step per sample, as before
@@ -185,7 +185,8 @@ inline void run (float* left, float* right, const float* directL, const float* d
 } // namespace detail
 
 /** The same samples as stageReference. useLanes false: the scalar form with the hoists only (the NEON form is a build setting; the flag is for the tests). */
-inline void stage (float* left, float* right, const float* directL, const float* directR, int n, const Params& p, LinearSmoother& gain, bool useLanes = true, bool* clipped = nullptr) noexcept
+template <typename Smoother>
+inline void stage (float* left, float* right, const float* directL, const float* directR, int n, const Params& p, Smoother& gain, bool useLanes = true, bool* clipped = nullptr) noexcept
 {
     bool* const clip = clipped != nullptr ? clipped : p.clipped;
     if (p.routeSin != 0.0f)

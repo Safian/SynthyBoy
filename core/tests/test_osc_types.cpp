@@ -2201,7 +2201,7 @@ TEST (imported_multisample_classic_unison_velocity_release_timbre_and_warp)
         return o;
     };
 
-    // 1. Without ampeg_* in SFZ, law == 1 uses fixed 0.50 s exponential release (exp(-10*t/0.5)) instead of 3 ms linear fallback or osc1.multi.release.
+    // 1. Without ampeg_* in SFZ, law == 1 uses fixed 0.50 s exponential release (about -80 dB over the release) instead of 3 ms linear fallback or osc1.multi.release.
     auto eNativeRel = makeMsEngine (0.0f, 0.0f, 0.0f, 1, 0.0f, 0, 0.0f);
     auto eClassicRel = makeMsEngine (1.0f, 0.0f, 0.0f, 1, 0.0f, 0, 0.0f);
     const Out outNat = renderNote (*eNativeRel, 60, 1.0f, 0.10, 0.70);
@@ -2210,7 +2210,7 @@ TEST (imported_multisample_classic_unison_velocity_release_timbre_and_warp)
     CHECK (rmsOfRange (outCls.l, 9600, 16800) > 0.005);
     const double dbEarly = 20.0 * std::log10 (rmsOfRange (outCls.l, 5760, 8160) / rmsOfRange (outCls.l, 2400, 4608));
     const double dbMid = 20.0 * std::log10 (rmsOfRange (outCls.l, 10560, 12960) / rmsOfRange (outCls.l, 2400, 4608));
-    CHECK_NEAR (dbMid - dbEarly, -17.37, 0.5); // 100 ms in 0.50 s exp(-10*t/rel): exp(-2) = -17.37 dB
+    CHECK_NEAR (dbMid - dbEarly, -16.0, 0.5); // one fifth of the -80 dB release
     CHECK (rmsOfRange (outCls.l, 29000, 33000) < 1.0e-4); // cuts off at 0.10 + 0.50 = 0.60 s
 
     // 2. The classic velocity law of an instrument without amp_veltrack is the power 2 of the velocity (-11.90 dB at 64/127; source m-322) vs native linear (-5.95 dB).
@@ -2437,6 +2437,7 @@ TEST (imported_granular_unity_gain_and_classic_lfo_smooth_and_rate_modulation)
             set (*e, "mod02.destination", modDestVal ("lfo1.rate"));
             set (*e, "mod02.amount", macroModAmt);
         }
+        (void) sbtest::render (*e, {}, 48000, 256); // measure the LFO after the master settles
         std::vector<float> l (static_cast<size_t> (kSr * 2.0)), r (static_cast<size_t> (kSr * 2.0));
         for (int b = 0; b < 375; ++b)
         {

@@ -140,7 +140,7 @@ public:
     void reset() noexcept;
     /** `velocity` 1 .. 127. `velTrackPercent` < 0: the zone's amp_veltrack. `envelope` null: the zone's ampeg_* (a zone without any plays at once and releases in 3 ms, or
         `fallbackReleaseSec` when >= 0). `classicVelocityCurve`: the imported gain law (power 2t of the velocity) instead of linear velocity. `velocity01` >= 0: the velocity the gain reads (else velocity / 127).
-        `classicRelease`: exponential release curve (`exp(-10 * t / rel)`, zeroed at `t >= rel`) when true, linear when false. */
+        `classicRelease`: exponential release curve (`approximately -80 dB over rel`, zeroed at `t >= rel`) when true, linear when false. */
     void noteOn (const Instrument& instrument, int zoneIndex, int key, int velocity, const EnvelopeSettings* envelope, float velTrackPercent, uint32_t startSequence,
                  sampleosc::QualityTier quality, float fallbackReleaseSec = -1.0f, bool classicVelocityCurve = false, float velocity01 = -1.0f, bool classicRelease = false) noexcept;
     void seekFraction (double fraction) noexcept { voice_.seekFraction (fraction); }
@@ -175,16 +175,18 @@ private:
     EnvelopeSettings env_;
     float level_ = 0.0f, gain_ = 1.0f, pan_ = 0.0f, panL_ = 1.0f, panR_ = 1.0f;
     double stageSamples_ = 0.0, stageLength_ = 0.0, invStageLength_ = 1.0;
-    float releaseFrom_ = 0.0f;
+    float releaseFrom_ = 0.0f, releaseHalfStep_ = 1.0f;
+    bool classicEnvelope2x_ = false;
     int group_ = 0, offBy_ = 0, offMode_ = 0, zone_ = -1;
     uint32_t startSequence_ = 0;
-    float tuneSemitones_ = 0.0f;
+    double tuneSemitones_ = 0.0f;
     // the filter of the zone (fil_*): a fixed cutoff (key and velocity tracked at the note start), 1 or 2 poles, no envelope
     int filType_ = 0;
     float fb0_ = 1.0f, fb1_ = 0.0f, fb2_ = 0.0f, fa1_ = 0.0f, fa2_ = 0.0f;
     float fzl_[2] = {}, fzr_[2] = {};
     void setupFilter (const Region& r, int key, int velocity) noexcept;
     void enter (Stage stage, double seconds) noexcept;
+    void advanceEnvelope (double frames) noexcept;
 };
 } // namespace multisample
 } // namespace synthyboy

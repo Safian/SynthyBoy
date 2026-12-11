@@ -1124,3 +1124,35 @@ TEST (sample_voice_classic_ping_pong_xfade_blends_preroll_smoothly)
     CHECK (diffNoXf > 1.0);
 }
 
+TEST (sample_voice_imported_multisample_impulse)
+{
+    constexpr int frames = 1024;
+    std::vector<float> left (frames), right (frames);
+    left[512] = 1.0f;
+    right[520] = -0.5f;
+    SampleData data;
+    CHECK (data.loadFromFrames (left.data(), right.data(), frames, 48000.0, 60));
+    const auto view = data.view();
+    std::vector<float> firstLeft, firstRight;
+    for (auto quality : {QualityTier::low, QualityTier::high})
+        for (bool scalar : {true, false})
+        {
+            SampleVoice voice;
+            SampleOscParams p;
+            p.rootKey = 60;
+            p.quality = quality;
+            p.classicRead = true;
+            voice.prepare (48000.0, 128);
+            voice.setReferenceKernels (scalar);
+            voice.noteOn (60, 1.0f, &view, p);
+            std::vector<float> l (frames), r (frames);
+            const int block = scalar ? 128 : 33;
+            for (int i = 0; i < frames; i += block)
+                voice.process (l.data() + i, r.data() + i, std::min (frames - i, block));
+            CHECK (std::max_element (l.begin(), l.end()) - l.begin() == 516);
+            CHECK (std::min_element (r.begin(), r.end()) - r.begin() == 524);
+            if (firstLeft.empty()) { firstLeft = l; firstRight = r; }
+            CHECK (std::memcmp (l.data(), firstLeft.data(), frames * sizeof (float)) == 0);
+            CHECK (std::memcmp (r.data(), firstRight.data(), frames * sizeof (float)) == 0);
+        }
+}

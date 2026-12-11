@@ -47,6 +47,13 @@ FxIndex build()
     f.classicCutoffDepth = K ("filter.classic_cutoff_depth");
     f.filterCutoff = K ("fxfilter.cutoff");
     f.classicLimit = K ("compressor.classic_limit");
+    const auto& dist = fxTypeDescriptor (kFxTypeDistortion);
+    const int curve = K ("distortion.classic_curve"), classicMix = K ("distortion.classic_mix");
+    for (int k = 0; k < dist.count; ++k)
+    {
+        if (dist.source[k] == curve) f.distCurveSlot = k;
+        if (dist.source[k] == classicMix) f.distClassicMixSlot = k;
+    }
     f.lhFreq = K ("splitter_lh.freq"); f.lhLow = K ("splitter_lh.low_bypass"); f.lhHigh = K ("splitter_lh.high_bypass");
     f.lmhFreqLow = K ("splitter_lmh.freq_low"); f.lmhFreqHigh = K ("splitter_lmh.freq_high"); f.lmhLow = K ("splitter_lmh.low_bypass");
     f.lmhMid = K ("splitter_lmh.mid_bypass"); f.lmhHigh = K ("splitter_lmh.high_bypass"); f.msMid = K ("splitter_ms.mid_bypass"); f.msSide = K ("splitter_ms.side_bypass");
@@ -118,6 +125,7 @@ void FxPool::prepare (double sampleRate, const int* types)
             delete s.from;
         delete s.cur;
         s.cur = s.running = s.from = nullptr;
+        s.delayedDry = false;
         s.fading = false;
         s.curType = 0;
         const int t = std::clamp (types[i], 0, kNumFxInstanceTypes - 1);
@@ -196,6 +204,7 @@ void FxPool::resetAll() noexcept
             s.cur->reset();
         if (s.from != nullptr && s.from != s.cur)
             retire (s, s.from); // do not leak an outgoing crossfade module on reset/silence
+        s.delayedDry = false;
         s.fading = false;
         s.from = nullptr;
         s.running = nullptr;
@@ -299,6 +308,16 @@ void FxChain::configureSlot (int s, const float* base, const float* delta, const
         slotBypassed[s] = false;
         return;
     }
+    const auto& idx = fxIndex();
+    const bool delayed = typeKey == kFxTypeDistortion && idx.distClassicMixSlot >= 0 && idx.distCurveSlot >= 0
+                      && base[keys.p[idx.distClassicMixSlot]] >= 0.5f
+                      && fxInstancePlain (typeKey, idx.distCurveSlot, base[keys.p[idx.distCurveSlot]]) == kClassicSoftSaturation;
+    if (delayed && !sl.delayedDry)
+    {
+        for (auto& side : sl.dryHistory) std::fill_n (side, ClassicSoftSaturation4x::kLatency, 0.0f);
+        sl.dryPos = 0;
+    }
+    sl.delayedDry = delayed;
     // a slot without a type that is not running, not fading, has nothing waiting to be taken over and has no makeup state: everything below would find nothing to do (no module to
     // take over, `want` and `prevRunning` both null, no bypass, the makeup state already at rest), so the atomic exchange and the rest are left out
     if (typeKey == 0 && sl.running == nullptr && !sl.fading && sl.pending.load (std::memory_order_acquire) == nullptr && (sl.cur == nullptr || sl.curType != typeKey)
@@ -531,7 +550,7 @@ void FxChain::buildPlan (const float*) noexcept
     if (pool != nullptr)
         for (int s = 0; s < FxPool::kSlots; ++s)
         {
-            if (slotMine[s] && (pool->slot (s).running != nullptr || pool->slot (s).fading))
+            if (slotMine[s] && (pool->slot (s).running != nullptr || pool->slot (s).fading || pool->slot (s).delayedDry))
                 add (slotRack[s], true, s, slotOrder[s]);
             else if (slotMine[s] && slotBypassed[s])
                 add (slotRack[s], true, s, slotOrder[s], true);
@@ -716,7 +735,7 @@ void FxChain::update (const float* base, const float* delta, const FxFrame& fram
         for (int s = 0; s < FxPool::kSlots; ++s)
         {
             configureSlot (s, base, delta, frame, fxMask);
-            if (slotMine[s] && (pool->slot (s).running != nullptr || pool->slot (s).fading || slotBypassed[s]))
+            if (slotMine[s] && (pool->slot (s).running != nullptr || pool->slot (s).fading || pool->slot (s).delayedDry || slotBypassed[s]))
                 active = true;
         }
     if (on[13])
@@ -861,6 +880,8 @@ int FxChain::rackLatency (int rack, bool reported) const noexcept
             const FxPool::Slot& sl = pool->slot (it.index);
             if (sl.running != nullptr && (!reported || sl.running->latencyReported()))
                 sum += sl.running->latency();
+            else if (!sl.running && sl.delayedDry)
+                sum += ClassicSoftSaturation4x::kLatency;
         }
         else if (it.index < kNumFxModules)
         {
@@ -1072,6 +1093,8 @@ void FxChain::runSlot (int s, float* l, float* r, int n, int t0) noexcept
     };
     if (!sl.fading)
     {
+        if (sl.delayedDry)
+            sl.clockDry (l, r, sl.running ? nullptr : l, sl.running ? nullptr : r, n);
         if (sl.running != nullptr)
             runOne (sl.running, l, r);
         return;
@@ -1084,6 +1107,8 @@ void FxChain::runSlot (int s, float* l, float* r, int n, int t0) noexcept
     std::copy (r, r + n, fb);
     std::copy (l, l + n, ta);
     std::copy (r, r + n, tb);
+    if (sl.delayedDry)
+        sl.clockDry (l, r, !sl.from ? fa : !sl.running ? ta : nullptr, !sl.from ? fb : !sl.running ? tb : nullptr, n);
     if (sl.from != nullptr)
         runOne (sl.from, fa, fb);
     if (sl.running != nullptr)
@@ -1200,8 +1225,9 @@ void FxChain::idleRack (int rack, int n, int depth) noexcept
             continue;
         if (it.pool)
         {
-            if (pool->slot (it.index).running != nullptr)
-                pool->slot (it.index).running->idleAdvance (n);
+            auto& sl = pool->slot (it.index);
+            if (sl.delayedDry) sl.clockDry (nullptr, nullptr, nullptr, nullptr, std::min (n, ClassicSoftSaturation4x::kLatency));
+            if (sl.running) sl.running->idleAdvance (n);
         }
         else if (it.index < kNumFxModules)
             inst[it.index]->idleAdvance (n);

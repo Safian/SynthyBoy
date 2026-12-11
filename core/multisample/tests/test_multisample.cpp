@@ -550,9 +550,31 @@ TEST (multisample_classic_release_decays_exponentially_and_cuts_off_at_duration)
     const double db50 = measureDb (true, 2400, 3600);
     const double db150 = measureDb (true, 7200, 8400);
     const double db250 = measureDb (true, 12000, 13200);
-    CHECK_NEAR (db150 - db50, -17.37, 0.2); // 0.1 s in 0.5 s exp(-10*t/rel): -17.37 dB
-    CHECK_NEAR (db250 - db150, -17.37, 0.2);
+    CHECK_NEAR (db150 - db50, -16.025, 0.05); // Original zone attenuation measured over one fifth of the release.
+    CHECK_NEAR (db250 - db150, -16.025, 0.05);
     CHECK (measureDb (true, 24100, 28000) < -100.0); // hard cutoff at rel = 0.50 s (24000 samples)
-    // linear (classicRelease = false) decays much less over [50..150 ms] (~-1.9 dB vs -17.37 dB)
+    // A linear release decays by about 1.9 dB over the same interval.
     CHECK (measureDb (false, 7200, 8400) - measureDb (false, 2400, 3600) > -3.0);
+}
+
+TEST (multisample_classic_zone_release_rings_through_the_output_filter)
+{
+    Files files;
+    files.bytes["flat.wav"] = wav16 (std::vector<float> (48000, 0.25f));
+    Instrument inst;
+    inst.build (parseSfz ("<region> sample=flat.wav pitch_keycenter=60 ampeg_release=0.1\n"), files.reader());
+    LayerVoice v;
+    v.prepare (kSr);
+    v.noteOn (inst, 0, 60, 127, nullptr, 0.0f, 1, synthyboy::sampleosc::QualityTier::high, -1.0f, true, 1.0f, true);
+    const float steady = play (v, 2048, 0.0f).back();
+    CHECK (steady > 0.0f);
+    v.noteOff (false);
+    const auto release = play (v, 6000, 0.0f);
+    // The source uses its current SFZ gain on the first subframe. The decimator delays the falling edge
+    // and still outputs the previous signal at the nominal end of the gate.
+    CHECK_NEAR (release[0] / steady, 1.0, 1.0e-6);
+    CHECK_NEAR (release[2400] / steady, 0.009993, 2.0e-5);
+    CHECK_NEAR (release[4800] / steady, 0.000099, 2.0e-6);
+    CHECK (release[4805] * release[4806] < 0.0f);
+    CHECK (!v.isActive());
 }

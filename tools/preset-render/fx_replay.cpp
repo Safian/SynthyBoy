@@ -48,8 +48,8 @@ int traceRoutes (const float* base, const StateContent& content, const std::vect
     engine->setContent (content);
     engine->reset();
     std::vector<float> l (kBlock), r (kBlock);
-    engine->process (nullptr, 0, l.data(), r.data(), 32);
-    engine->advanceFreeRunLfos (kRunnerWarmup - 32);
+    for (int i = 0; i < kRunnerWarmup; i += kBlock)
+        engine->process (nullptr, 0, l.data(), r.data(), kBlock);
     engine->setReadoutTargets (keyOf.data(), static_cast<int> (keyOf.size()));
     TransportInfo transport;
     transport.bpm = 120.0;

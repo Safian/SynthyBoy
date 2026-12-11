@@ -7,6 +7,8 @@
 #include <algorithm>
 #include <cmath>
 
+#include "../../engine/dsp/classic_sample_read.h"
+
 #if defined(__ARM_NEON) && ! defined(SB_NO_NEON)
  #include <arm_neon.h>
  #include "../../engine/dsp/neon_cmp.h"
@@ -180,6 +182,40 @@ inline void readSampleStereo (const SampleView& sample, double pos, double stepR
         outR = (sample.numChannels == 2)
             ? interpolateChannel (lvl.channels[1], lvl.numFrames, posM, tier, tables)
             : outL;
+    }
+}
+
+// Input coordinates are in the original file. Each octave above the internal Nyquist
+// selects the next prefiltered sample level, then both tiers use the same fractional read.
+inline void readClassicStereo (const SampleView& sample, double pos, double step, float& left, float& right) noexcept
+{
+    const float* l = sample.channelData[0];
+    const float* r = sample.numChannels == 2 ? sample.channelData[1] : l;
+    int64_t length = sample.numFrames;
+    for (int level = 1; step >= 1.0 && level < sample.numMipLevels; ++level)
+    {
+        const auto& mip = sample.mipLevels[level];
+        l = mip.channels[0];
+        r = sample.numChannels == 2 ? mip.channels[1] : l;
+        length = mip.numFrames;
+        pos *= 0.5;
+        step *= 0.5;
+    }
+    if (!l || !r || length <= 0) { left = right = 0.0f; return; }
+    const auto cell = static_cast<int64_t> (std::floor (pos));
+    const double phase = (pos - static_cast<double> (cell)) * 32.0;
+    const int bin = std::min (31, static_cast<int> (phase));
+    const float u = static_cast<float> (phase - bin);
+    const auto& weights = classicread::kReadKernel.phase[bin];
+    left = right = 0.0f;
+    const int first = static_cast<int> (std::clamp<int64_t> (7 - cell, 0, 16));
+    const int end = static_cast<int> (std::clamp<int64_t> (length + 7 - cell, 0, 16));
+    for (int k = first; k < end; ++k)
+    {
+        const auto& w = weights[k];
+        const float coef = ((w.c3 * u + w.c2) * u + w.c1) * u + w.c0;
+        left += coef * l[cell - 7 + k];
+        right += coef * r[cell - 7 + k];
     }
 }
 
@@ -517,6 +553,10 @@ void SampleVoice::noteOn (int midiKey, float velocity, const SampleView* sample,
 
     sample_ = sample;
     params_ = params;
+    static_assert (sizeof (classicHistory_[0]) == classicread::kHalfbandState * sizeof (float));
+    if (params.classicRead)
+        for (auto& side : classicHistory_)
+            std::fill_n (side, classicread::kHalfbandState, 0.0f);
     midiKey_ = midiKey;
     velocity_ = std::max (0.0f, std::min (1.0f, velocity));
     stopping_ = false;
@@ -540,9 +580,9 @@ void SampleVoice::noteOn (int midiKey, float velocity, const SampleView* sample,
     }
     playhead_ = std::max (0.0, std::min (numFrames - 1.0, playhead_));
 
-    // Anti-click start ramp (~1.5 ms)
+    // A DC region with instantaneous attack starts at full amplitude before the imported output filter.
     const double rampFrames = std::max (16.0, 0.0015 * hostSampleRate_);
-    antiClickGain_ = 0.0f;
+    antiClickGain_ = params_.classicRead ? 1.0f : 0.0f;
     antiClickStep_ = static_cast<float> (1.0 / rampFrames);
     selfPdHp_ = 0.0f;
     selfPdHpX_ = 0.0f;
@@ -591,10 +631,10 @@ void SampleVoice::setUnisonLevel (float level) noexcept
     unisonLevel_ = std::max (0.0f, std::min (4.0f, level));
 }
 
-void SampleVoice::setSemitoneOffset (float semitones, bool extendedRange) noexcept
+void SampleVoice::setSemitoneOffset (double semitones, bool extendedRange) noexcept
 {
     extendedPitchRange_ = extendedRange;
-    const float limit = extendedRange ? 360.0f : 120.0f;
+    const double limit = extendedRange ? 360.0 : 120.0;
     semitoneOffset_ = std::isfinite (semitones) ? std::max (-limit, std::min (limit, semitones))
                                                 : std::numeric_limits<float>::quiet_NaN();
     updatePitchRatio();
@@ -640,19 +680,19 @@ bool SampleVoice::continueLoop (const LoopPlayback& playback) noexcept
     return true;
 }
 
-void SampleVoice::processModulated (float* outLeft, float* outRight, int numFrames, const float* rateMod, const double* extPdFrames) noexcept
+void SampleVoice::processModulated (float* outLeft, float* outRight, int numFrames, const float* rateMod, const double* extPdFrames, const float* classicGain2x) noexcept
 {
     if (outLeft == nullptr || numFrames <= 0)
         return;
     if (useKernel())
     {
-        renderBlock (outLeft, outRight, numFrames, rateMod, false, extPdFrames);
+        renderBlock (outLeft, outRight, numFrames, rateMod, false, extPdFrames, classicGain2x);
         return;
     }
     for (int i = 0; i < numFrames; ++i)
     {
         float l = 0.0f, r = 0.0f;
-        renderFrame (l, r, rateMod != nullptr ? static_cast<double> (rateMod[i]) : 1.0, extPdFrames != nullptr ? extPdFrames[i] : 0.0);
+        renderFrame (l, r, rateMod != nullptr ? static_cast<double> (rateMod[i]) : 1.0, extPdFrames != nullptr ? extPdFrames[i] : 0.0, classicGain2x ? classicGain2x + i * 2 : nullptr);
         outLeft[i] = l;
         if (outRight != nullptr)
             outRight[i] = r;
@@ -683,7 +723,7 @@ void SampleVoice::updatePitchRatio() noexcept
         return;
     }
 
-    float semitones;
+    double semitones;
     if (std::isnan (semitoneOffset_))
     {
         const float playedKey = params_.pitchTracking ? static_cast<float> (midiKey_)
@@ -693,15 +733,17 @@ void SampleVoice::updatePitchRatio() noexcept
                   + ((params_.fine + sample_->fineTuneCents) / 100.0f);
     }
     else
-        semitones = semitoneOffset_ + (params_.fine + sample_->fineTuneCents) / 100.0f;
+        semitones = semitoneOffset_ + (params_.fine + sample_->fineTuneCents) / 100.0;
 
     if (! (semitones == cachedSemitones_)) // (a NaN never matches: the first call and any non finite value compute)
     {
-        cachedSpeedFromPitch_ = std::pow (2.0, static_cast<double> (semitones) / 12.0);
+        cachedSpeedFromPitch_ = std::pow (2.0, semitones / 12.0);
         cachedSemitones_ = semitones;
     }
     const double speedFromPitch = cachedSpeedFromPitch_;
-    const double speedFromSampleRate = sample_->sampleRate / hostSampleRate_;
+    // Broadband SFZ probes at four host rates give the same fractional playback clock.
+    constexpr double classicHalfStep = 0.5 * 1.00000703333;
+    const double speedFromSampleRate = (sample_->sampleRate / hostSampleRate_) * (params_.classicRead ? classicHalfStep : 1.0);
 
     const double minimumRatio = extendedPitchRange_ ? 1.0e-12 : 1.0e-5;
     pitchRatio_ = std::max (minimumRatio, std::min (64.0, speedFromPitch * speedFromSampleRate * static_cast<double> (unisonPitchRatio_)));
@@ -712,7 +754,43 @@ void SampleVoice::renderFrame (float& outL, float& outR) noexcept
     renderFrame (outL, outR, 1.0);
 }
 
-void SampleVoice::renderFrame (float& outL, float& outR, double rateMult, double extPd) noexcept
+void SampleVoice::renderFrame (float& outL, float& outR, double rateMult, double extPd, const float* classicGain2x) noexcept
+{
+    if (!params_.classicRead)
+    {
+        readFrame (outL, outR, rateMult, extPd);
+        return;
+    }
+    float firstL, firstR, halfL, halfR;
+    readFrame (firstL, firstR, rateMult, extPd);
+    readFrame (halfL, halfR, rateMult, extPd);
+    decimateClassic (outL, outR, firstL, firstR, halfL, halfR, classicGain2x);
+}
+
+inline void SampleVoice::decimateClassic (float& outL, float& outR, float l0, float r0, float l1, float r1, const float* gains) noexcept
+{
+    if (gains)
+    {
+        l0 *= gains[0];
+        r0 *= gains[0];
+        l1 *= gains[1];
+        r1 *= gains[1];
+    }
+    outL = classicread::halfbandSample (l0, l1, classicHistory_[0]);
+    outR = classicread::halfbandSample (r0, r1, classicHistory_[1]);
+}
+
+bool SampleVoice::hasClassicOutputTail() const noexcept
+{
+    if (params_.classicRead)
+        for (const auto& channel : classicHistory_)
+            for (float value : channel)
+                if (std::abs (value) > 1.0e-18f)
+                    return true;
+    return false;
+}
+
+void SampleVoice::readFrame (float& outL, float& outR, double rateMult, double extPd) noexcept
 {
     if (! active_ || sample_ == nullptr || ! sample_->isValid())
     {
@@ -752,6 +830,11 @@ void SampleVoice::renderFrame (float& outL, float& outR, double rateMult, double
     const double stepDir = pitchRatio_ * speed_ * rateMult * direction_;
     const double effRatio = std::fabs (pitchRatio_ * speed_ * rateMult);
 
+    const auto read = [&] (double pos, float& l, float& r)
+    {
+        if (params_.classicRead) readClassicStereo (*sample_, pos, effRatio, l, r);
+        else readSampleStereo (*sample_, pos, effRatio, params_.quality, tables, l, r);
+    };
     const double readHead = selfPdReadHead (boundLo, boundHi, extPd);
     double ppWrap = 0.0, ppT = 0.0;
     if (mode == LoopMode::forward && xLen > 1.0 && readHead >= lEnd - xLen && readHead < lEnd)
@@ -761,8 +844,8 @@ void SampleVoice::renderFrame (float& outL, float& outR, double rateMult, double
 
         float outL1 = 0.0f, outR1 = 0.0f;
         float outL2 = 0.0f, outR2 = 0.0f;
-        readSampleStereo (*sample_, readHead, effRatio, params_.quality, tables, outL1, outR1);
-        readSampleStereo (*sample_, wrapPos, effRatio, params_.quality, tables, outL2, outR2);
+        read (readHead, outL1, outR1);
+        read (wrapPos, outL2, outR2);
 
         const double wOut = std::cos (t * 0.5 * kPi);
         const double wIn = std::sin (t * 0.5 * kPi);
@@ -773,14 +856,14 @@ void SampleVoice::renderFrame (float& outL, float& outR, double rateMult, double
     {
         float outL1 = 0.0f, outR1 = 0.0f;
         float outL2 = 0.0f, outR2 = 0.0f;
-        readSampleStereo (*sample_, readHead, effRatio, params_.quality, tables, outL1, outR1);
-        readSampleStereo (*sample_, ppWrap, effRatio, params_.quality, tables, outL2, outR2);
+        read (readHead, outL1, outR1);
+        read (ppWrap, outL2, outR2);
         sL = static_cast<float> ((1.0 - ppT) * outL1 + ppT * outL2);
         sR = static_cast<float> ((1.0 - ppT) * outR1 + ppT * outR2);
     }
     else
     {
-        readSampleStereo (*sample_, readHead, effRatio, params_.quality, tables, sL, sR);
+        read (readHead, sL, sR);
     }
     recordSelfPd (sL, sR, selfPdFrames_ != 0.0 ? static_cast<float> (std::exp (-2.0 * kPi * 70.0 / std::max (8000.0, hostSampleRate_))) : 0.0f);
 
@@ -934,8 +1017,70 @@ void SampleVoice::processAdd (float* outLeft, float* outRight, int numFrames) no
     }
 }
 
-void SampleVoice::renderBlock (float* outLeft, float* outRight, int numFrames, const float* rateMod, bool add, const double* extPdFrames) noexcept
+// Within an uninterrupted forward read, both subframes share the region, pitch and gains.
+void SampleVoice::renderClassicBlock (float* outLeft, float* outRight, int numFrames, const float* rateMod, bool add, const double* extPdFrames, const float* classicGain2x) noexcept
 {
+    const double step = pitchRatio_ * speed_ * direction_;
+    const bool simple = active_ && sample_ && sample_->isValid() && step > 0.0 && !stopping_
+                        && selfPdFrames_ == 0.0 && !extPdFrames && !rateMod && params_.edgeFadeMs == 0.0f
+                        && (params_.loopMode == LoopMode::none || params_.loopMode == LoopMode::forward || params_.loopMode == LoopMode::tailed);
+    double lo = 0.0, end = 0.0;
+    if (simple)
+    {
+        const double n = static_cast<double> (sample_->numFrames);
+        const double a = std::clamp<double> (params_.startOffset, 0.0, 1.0) * (n - 1.0);
+        const double b = std::clamp<double> (params_.endOffset, 0.0, 1.0) * (n - 1.0);
+        lo = std::min (a, b);
+        end = std::max (a, b);
+        if (end - lo < 1.0)
+            end = lo;
+        else if (params_.loopMode != LoopMode::none)
+        {
+            double lStart, lEnd;
+            loopBounds (n, lo, end, lStart, lEnd);
+            end = std::min (end, lEnd - std::clamp<double> (params_.loopCrossfade, 0.0, 0.49) * (lEnd - lStart));
+        }
+    }
+    const float theta = (std::clamp (params_.pan + unisonPan_, -1.0f, 1.0f) + 1.0f) * static_cast<float> (kPi * 0.25);
+    const float gainL = std::cos (theta), gainR = std::sin (theta);
+    const float gain = std::max (0.0f, params_.level) * std::max (0.0f, unisonLevel_) * velocity_;
+    for (int i = 0; i < numFrames; ++i)
+    {
+        float l, r;
+        const float* gains = classicGain2x ? classicGain2x + i * 2 : nullptr;
+        if (simple && active_ && antiClickGain_ == 1.0f && playhead_ >= lo && (playhead_ + step) + step < end)
+        {
+            float l0, r0, l1, r1;
+            readClassicStereo (*sample_, playhead_, step, l0, r0);
+            playhead_ += step;
+            readClassicStereo (*sample_, playhead_, step, l1, r1);
+            playhead_ += step;
+            recordSelfPd (l1, r1, 0.0f);
+            decimateClassic (l, r, sanitizeFloat (l0 * gainL * gain), sanitizeFloat (r0 * gainR * gain),
+                             sanitizeFloat (l1 * gainL * gain), sanitizeFloat (r1 * gainR * gain), gains);
+        }
+        else
+            renderFrame (l, r, rateMod ? rateMod[i] : 1.0, extPdFrames ? extPdFrames[i] : 0.0, gains);
+        if (add)
+        {
+            outLeft[i] += l;
+            if (outRight) outRight[i] += r;
+        }
+        else
+        {
+            outLeft[i] = l;
+            if (outRight) outRight[i] = r;
+        }
+    }
+}
+
+void SampleVoice::renderBlock (float* outLeft, float* outRight, int numFrames, const float* rateMod, bool add, const double* extPdFrames, const float* classicGain2x) noexcept
+{
+    if (params_.classicRead)
+    {
+        renderClassicBlock (outLeft, outRight, numFrames, rateMod, add, extPdFrames, classicGain2x);
+        return;
+    }
     if (! active_ || sample_ == nullptr || ! sample_->isValid())
     {
         if (! add)

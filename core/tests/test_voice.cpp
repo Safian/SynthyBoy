@@ -2380,7 +2380,8 @@ TEST (voice_t044_voice_footprint_and_lazy_allocations)
     std::printf ("    sizeof(Voice)=%zu, sizeof(LibOsc)=%zu, sizeof(WtOsc)=%zu, sizeof(FilterUnit)=%zu\n",
                   sizeof (synth::Voice), sizeof (synth::LibOsc), sizeof (synth::WtOsc), sizeof (synth::FilterUnit));
     // Arm64 size guard. The integrated imported voice layout is measured in m-263; the five biquad coefficients of the imported noise filter add 16 bytes (m-400); the imported phaser keeps the Var of its all-pass branch filters (8 bytes, m-461); the Y outputs of the four random LFOs and the clock state of their eight attractor generators add 192 bytes (m-522); the glide of the imported sample and hold (smooth and held value) adds 8 bytes to each of the eight random LFO generators (64 bytes, m-557). Round 28 added nothing to the voice; the current size, the worst-case total and the meaning of the 64 bytes are in m-571.
-    CHECK (sizeof (synth::Voice) <= 30984u);
+    // The sample reader in the noise lane also carries stereo decimator state and double-precision pitch (m-657).
+    CHECK (sizeof (synth::Voice) <= 31096u);
 
     synth::MorphScratch sharedMorph;
     synth::Voice v;
@@ -2422,6 +2423,7 @@ TEST (voice_classic_env1_lfo_delay_hold_and_prefader_crossmod)
         set (*e, "osc1.destination", 3.0f);
         set (*e, "osc1.env1", 1.0f);
         set (*e, "matrix.classic_transfer", classic ? 1.0f : 0.0f);
+        (void) sbtest::render (*e, {}, 48000, 256); // isolate the envelope from the master startup ramp
         return e;
     };
     auto rmsWindow = [] (const std::vector<float>& buf, int start, int end)
@@ -2672,6 +2674,7 @@ TEST (voice_classic_level_modulation_stops_at_the_knob_end)
         set (*e, "mod01.source", srcChoice ("macro1"));
         set (*e, "mod01.destination", dstChoice ("osc1.level"));
         set (*e, "mod01.amount", 100.0f);
+        (void) sbtest::render (*e, {}, 48000, 256); // compare settled master gains
         const auto out = sbtest::render (*e, { sbtest::noteOn (0, 60) }, 12000, 256);
         double sq = 0.0;
         for (size_t i = 6000; i < 12000; ++i)
@@ -2688,6 +2691,7 @@ TEST (voice_classic_level_modulation_stops_at_the_knob_end)
         set (*e, "osc1.wavetable", static_cast<float> (kWavetableSub));
         set (*e, "osc1.frame", 0.0f);
         set (*e, "osc1.destination", 3.0f);
+        (void) sbtest::render (*e, {}, 48000, 256); // compare settled master gains
         const auto out = sbtest::render (*e, { sbtest::noteOn (0, 60) }, 12000, 256);
         double sq = 0.0;
         for (size_t i = 6000; i < 12000; ++i)
@@ -3549,6 +3553,7 @@ TEST (voice_imported_free_run_lfo_starts_at_the_clock_of_the_end_of_the_block)
         set (*e, "mod01.amount", 100);
         set (*e, "matrix.classic_transfer", classic ? 1.0f : 0.0f);
         e->reset();
+        (void) sbtest::render (*e, {}, 48000, 512); // both note offsets hear the settled master gain
         const auto r = sbtest::render (*e, { sbtest::noteOn (frame, 60) }, 512 + 4096, 512);
         return std::vector<float> (r.left.begin() + frame, r.left.begin() + frame + 2400);
     };

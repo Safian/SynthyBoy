@@ -1137,6 +1137,8 @@ void Voice::tick (const TickGlobals& g, int voiceIndex, int periodPos) noexcept
     };
     // the velocity and note sources read through their curves (content.curves); with curve.velocity.legato / curve.note.legato a legato transition glides with master.portamento.time
     const CompiledModCurve* velCurve = g.lfoContent != nullptr ? &g.lfoContent->velocityCurve : nullptr;
+    const bool classicVelocitySource = g.base[pi.classicMatrixTransfer] >= 0.5f;
+    const float velocityTarget = classicVelocitySource ? classicVelocity (vel, velCurve) : vel;
     const CompiledModCurve* noteCurve = g.lfoContent != nullptr ? &g.lfoContent->noteCurve : nullptr;
     const bool velGlide = mi.curveVelLegato >= 0 && g.base[mi.curveVelLegato] >= 0.5f, noteGlide = mi.curveNoteLegato >= 0 && g.base[mi.curveNoteLegato] >= 0.5f;
     const float portSeconds = g.base[mi.portTime] * 0.001f;
@@ -1148,7 +1150,7 @@ void Voice::tick (const TickGlobals& g, int voiceIndex, int periodPos) noexcept
         std::fill (std::begin (src), std::end (src), 0.0f);
         for (int m = 0; m < 8; ++m)
             src[srcMacro (m)] = g.macro[m];
-        src[kSrcVelocity] = curvedSource (vel, velCurve, velCurved, velGlide, fdt, portSeconds);
+        src[kSrcVelocity] = curvedSource (velocityTarget, classicVelocitySource ? nullptr : velCurve, velCurved, velGlide, fdt, portSeconds);
         src[kSrcNote] = curvedSource (std::clamp ((lastSemis + bend) * (1.0f / 127.0f), 0.0f, 1.0f), noteCurve, noteCurved, noteGlide, fdt, portSeconds);
         src[kSrcAftertouch] = g.channelAftertouch != nullptr ? g.channelAftertouch[chan & 15] : 0.0f;
         src[kSrcModWheel] = g.channelModWheel != nullptr ? g.channelModWheel[chan & 15] : 0.0f;
@@ -1401,7 +1403,7 @@ void Voice::tick (const TickGlobals& g, int voiceIndex, int periodPos) noexcept
         src[srcRlfoY (r)] = (0.5f + 0.5f * rlfoOutY[r]) * rlfoFade (r);
     for (int m = 0; m < 8; ++m)
         src[srcMacro (m)] = g.macro[m];
-    src[kSrcVelocity] = curvedSource (vel, velCurve, velCurved, velGlide, fdt, portSeconds);
+    src[kSrcVelocity] = curvedSource (velocityTarget, classicVelocitySource ? nullptr : velCurve, velCurved, velGlide, fdt, portSeconds);
     src[kSrcNote] = curvedSource (std::clamp ((lastSemis + bend) * (1.0f / 127.0f), 0.0f, 1.0f), noteCurve, noteCurved, noteGlide, fdt, portSeconds);
     curveFresh = false;
     src[kSrcAftertouch] = g.channelAftertouch != nullptr ? g.channelAftertouch[chan & 15] : 0.0f;
@@ -1500,6 +1502,11 @@ void Voice::tick (const TickGlobals& g, int voiceIndex, int periodPos) noexcept
     // ---- amplitude: envelope 1, velocity
     const bool outputTail = classicAmpFiltered && env[0].finished() && std::any_of (std::begin (osc), std::end (osc),
         [] (const WtOsc& wt) { return wt.hasClassicAmpTail(); });
+    // A multisample routed around Env 1 keeps its own SFZ release after the voice envelope ends.
+    bool layerTail = false;
+    if (released && env[0].finished())
+        for (int o = 0; o < 3 && !layerTail; ++o)
+            layerTail = lib[o] && P (pi.osc[o].on) >= 0.5f && P (pi.osc[o].env1) < 0.5f && lib[o]->hasClassicLayerTail();
     float voiceAmp = 1.0f;
     {
     SB_SECTION (sections::tickAmp);
@@ -1531,7 +1538,7 @@ void Voice::tick (const TickGlobals& g, int voiceIndex, int periodPos) noexcept
         // the voice ends when the amplitude envelope is done (the last period still fades to zero); an imported voice also waits for the releases of envelopes 2 and 3, which keep
         // the source voice alive and gate what the amplitude envelope does not reach (a Sample oscillator, an envelope driven level)
         const bool otherEnvelopesDone = g.base[pi.classicMatrixTransfer] < 0.5f || (env[1].finished() && env[2].finished());
-        if ((ampCur <= 0.0f && ampPrev <= 0.0f && otherEnvelopesDone && !outputTail) || (killFading && killGain <= 0.0f && ampPrev <= 0.0f))
+        if ((ampCur <= 0.0f && ampPrev <= 0.0f && otherEnvelopesDone && !outputTail && !layerTail) || (killFading && killGain <= 0.0f && ampPrev <= 0.0f))
         {
             setActive (false);
             voiceZeroOutput = false;
@@ -1548,7 +1555,7 @@ void Voice::tick (const TickGlobals& g, int voiceIndex, int periodPos) noexcept
     const bool wasZeroOutput = voiceZeroOutput;
     const bool ampZero = ampCur <= 0.0f && ampPrev <= 0.0f;
     const bool velZero = velGain <= 0.0f && velGainPrev <= 0.0f;
-    bool canSkipVoice = !outputTail && g.zeroVoiceSkip && !g.referenceControl && !fresh && !g.needSourceMeters
+    bool canSkipVoice = !outputTail && !layerTail && g.zeroVoiceSkip && !g.referenceControl && !fresh && !g.needSourceMeters
                         && declickPos == 0 && (g.usedSources & kAudioSrcMask) == 0 && (velZero || ampZero);
     if (canSkipVoice && !velZero)
     {
@@ -2039,10 +2046,7 @@ void Voice::tick (const TickGlobals& g, int voiceIndex, int periodPos) noexcept
             lp.zoneTranspose = g.base[oi.transpose] + (t.law == 1 && mi.transpose >= 0 ? g.base[mi.transpose] : 0.0f); // imported: the source shifts the key by the master transpose before the zone lookup
             lp.pitchTrack = op.track;
             lp.bendTrack = op.bendTrack;
-            lp.velocity = vel;
-            // imported mode: the source plays a sample at the velocity after the preset's velocity curve (scalars/velo), the same value the Velocity modulation source reads
-            if (t.law == 1 && g.lfoContent != nullptr && g.lfoContent->velocityCurve.present)
-                lp.velocity = std::clamp (shapes::ShapeData::evaluateTable (g.lfoContent->velocityCurve.table.data(), g.lfoContent->velocityCurve.table.size(), clamp01 (vel)), 0.0f, 1.0f);
+            lp.velocity = t.law == 1 ? (classicVelocitySource ? velocityTarget : classicVelocity (vel, velCurve)) : vel;
             lp.bpm = static_cast<float> (g.bpm);
             lp.hostRate = g.sampleRate;
             lp.quality = g.quality;
