@@ -101,6 +101,8 @@ Ezt a szakaszt a 0.9-es verziótól kell elővenni.
 
 - [ ] T-377 Az `mpc-open-screen` skill megnyitó scriptje a projektnyitás és a SAMPLE NOT FOUND feloldása után csak a plugin látható nézetére vár, ezért a későn megjelenő párbeszédablak vagy a host főképernyője miatt feleslegesen várhat, illetve elakadhat. Közös, határidős állapotkezelés ismerje fel a projektválasztót, a hiányzó minták ablakát, a főképernyőt, az Instruments nézetet és a pluginoldalt; ismeretlen állapotban ne küldjön érintést. Kész, ha a `test_mpc_screen.py` regressziós tesztjei a késleltetett állapotváltásokat is fedik, és az Sbtest megnyitása újraindítás után az XL-en sikeres.
 
+- [ ] T-378 A Hall reverb induló késleltetésméretéhez két érték szerepel a mentett munkában (`0.44` és `0.30` a `core/engine/fx/fx_reverb.h` fájlban). Kész, ha azonos bemeneten összehasonlított sztereó impulzusválasz és regressziós próba igazolja a választott értéket.
+
 - [ ] T-371 Skin Studio: ellenőrizd a Flutter futást macOS, Windows és Linux alatt, a platformcsomagolást, az élő AI szolgáltatót és a Key 61/XL eszközpróbát; kész, ha platformonként van futási és csomagolási bizonyíték. A részletes tervezés a projekt Git-történetében van (`fa7f81791:util/skine_editor/docs`).
 - [ ] T-372 Skin Studio: a tartós workspace, a teljes funkcióleltár, az automatikus dashboard beszúrás, a teljes refaktor, a képfoglalat-csere és az áthelyezhető GPU layout terve nincs implementálva; kész, ha a közös tranzakciók, kompatibilitás és elfogadási próbák igazolják az adott funkciót.
 - [ ] T-373 Skin Studio AI: a streaming, tartós biztonságos beállítások, költségkeret és képfoglalat-jóváhagyás nincs implementálva; kész, ha a szolgáltatói fixture-ök, az explicit jóváhagyás és a megszakítás ellenőrzése átmegy.

@@ -31,7 +31,8 @@ case "$TARGET" in
 esac
 
 # Ensure we hold a build slot if buildslot.sh is present and slot not already acquired
-BUILDSLOT="$REPO_ROOT/../.hw-local/tools/buildslot.sh"
+common_dir="$(git -C "$REPO_ROOT" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" || common_dir="$REPO_ROOT/.git"
+BUILDSLOT="${SB_BUILDSLOT:-$common_dir/../../.hw-local/tools/buildslot.sh}"
 if [ -z "${BUILDSLOT_ACQUIRED:-}" ] && [ -x "$BUILDSLOT" ]; then
     export BUILDSLOT_ACQUIRED=1
     exec bash "$BUILDSLOT" "$0" "$@"

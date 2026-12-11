@@ -25,7 +25,21 @@ import urllib.parse
 import zipfile
 
 REPO = Path(__file__).resolve().parents[1]
-DEFAULT_ROOT = REPO.parent / '.hw-local' / 'mpc-knowledge'
+
+
+def default_root():
+    try:
+        common_dir = subprocess.check_output(
+            ['git', '-C', str(REPO), 'rev-parse', '--path-format=absolute', '--git-common-dir'],
+            text=True, stderr=subprocess.DEVNULL,
+        ).strip()
+    except (OSError, subprocess.CalledProcessError):
+        workspace = REPO.parent
+    else:
+        workspace = Path(common_dir).parents[1]
+    return workspace / '.hw-local' / 'mpc-knowledge'
+
+
 EXCLUDED = {'private-do-not-publish', '.runtime', '.git', '.claude', '.agents', 'node_modules', 'thirdparty', 'third_party', 'vendor', 'userxpl', 'assets', 'vital', 'serum', 'synth-knowledge'}
 TOPICS = {'README.md', 'mpc-display.md', 'mpc-host-scripting.md', 'native-text-entry.md', 'platform-key61.md', 'sources.md', 'mpc-expert-runtime.md', 'skin-host-behaviour.md'}
 
@@ -319,7 +333,7 @@ def background(args):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--root',type=Path,default=DEFAULT_ROOT)
+    parser.add_argument('--root',type=Path,default=default_root())
     parser.add_argument('--project',type=Path,default=REPO)
     parser.add_argument('--registry',type=Path,default=Path(__file__).with_name('mpc-expert-sources.json'))
     parser.add_argument('--max-age',type=int,default=0,help='background refresh freshness in seconds')
