@@ -4,7 +4,7 @@ One page per screen component. A screen component is what a tab (or a family of 
 
 The repeating screens are ONE component each. The tab holds an instance (`Screen`, `Screen Top`, ...) plus the per-tab items (the marker squares, the instance picture, the captions, the background sentinel). The plugin binds the shown oscillator, envelope or LFO to the screen by the view index of the tab (`page::Input::instance`, `shell-mpc/overlay/overlay_layout.json`), so the screen's Parameter handles are the same for every tab of the family. `scripts/validate_synthyboy_skin.py` (`SCREEN_FAMILIES`) checks that each tab of a family holds its screen instances in order.
 
-Lists: every choice and browser list is the panel of the page (`nativeListPanel` in `defs_common.json`, the LAST component of every tab, gated on `kChoiceListOpen`): a transparent full-screen `List Close` Button (a tap beside the drawer), our 426 px drawer (`0 110 426 628`, inside the tab) with a 72 px title bar showing the display text of `kListTitle`, ten `nativeListRow_426x50` rows (50 px, `y = 182 + 50*k`, `k 0..9`; a flat list shows ten items from row 0, a deeper level keeps row 0 for its back arrow and group name and shows nine) and one pager row (`PREVIOUS` / `NEXT`, `y 682`, 56 px), deeper-level flags via `kListState`, current-row flags via `kListCurrent`; the flags of rows 8 and 9 sit in the appended `kListMore`, those of row 10 in `kListLate`; see AGENTS.md and the skill `synthyboy-skin-lists-ui`. Tapping a final row applies the choice and ends the list; tapping beside the drawer or changing the tab ends it too (`shell-mpc/list_end.h`). Dropdown choice lists write `ListOpen` (`shell-mpc/native_choice_list.h`); Play drives the same cells via `kPlayList` ([play.md](play.md)), and screen browsers/target/source pickers run via `ChoiceList` / `OscUi` / `ModUi`, kept running by `Controller::serviceOwnedList` while the panel hides the display plane.
+All choice and content lists use the [shared list contract](../../../.agents/skills/synthyboy-skin-lists-ui/SKILL.md#lists).
 
 | Screen component | Tabs (view names) | Definitions file | Picture | Page logic (`shell-mpc/overlay/`) | Q groups (reading order) | Page |
 |---|---|---|---|---|---|---|
@@ -26,9 +26,10 @@ The tab names are the `tabName` values of `skin/TUI.json`; view IDs, `tabOriginY
 
 ## What every page of this folder states
 
-- **Handles by role**: the screen binds handles of the native-UI block of the plugin parameters, named by block (`kOscBase`, `kEnvFields`, ...) in `shell-mpc/native_ui_params.h`. The Parameter numbers in the skin are `2719 + block offset`; they move when a block grows, so the blocks are the stable names.
-- **Q-Link mapping**: every tab maps Q-Link n to the proxy Q n (`skin/Q-Links.json`, 16 links, `Bank Direction "Row"`); the groups a page publishes into the 16 slots, and the rule, are in [../../MPC.md](../../MPC.md), "Q proxies and the display pages" (`shell-mpc/q_router.h`, `shell-mpc/overlay/q_publish.h`).
-- **Gating and skin rules**: a control that applies only in some state is gated in the skin by `IndexedEnabling/<k>/<n>/Parameter <handle>` (use `IndexedEnabling/1/2/`, not `NonZero/`, for exact 0/1 handles); a control of a switched-off source has an `Off` (`NativeInactive`) twin or a translucent veil (`oscNativeOffVeil`). See AGENTS.md for the Key 61 handle-remapping, paint-order touch, and `skin-format.py` rules.
+- **Handles by role**: the screen binds named native UI handles from `shell-mpc/native_ui_params.h`. Resolve their indices through the [host parameter map](../../dsp-knowledge/host-parameters.md).
+- **Q-Link mapping**: the [display contract](../../../shell-mpc/ui/AGENTS.md#rules-that-must-hold) defines device policy. Each screen lists the values its model maps to the 16 slots through `q_router.h` and `q_publish.h`.
+- **Gates and paint order**: see the [skin rules](../../../.agents/skills/synthyboy-skin-lists-ui/SKILL.md#skin-rules-measured-on-the-device).
+
 - **The page model**: the C++ files `shell-mpc/overlay/*_ui.h` and `*_model.h` hold the parameter rows, the Q tables, the geometry and the native bridge; the controls themselves are native components.
 - **Page-loading and tab exit**: whether leaving the tab retains a read-only display cache (`suspend()`, e.g. Osc, Mod, Voice, Master) or tears down native handles on exit.
 

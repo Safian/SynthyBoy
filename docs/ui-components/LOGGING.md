@@ -46,7 +46,7 @@ One CMake option, `SYNTHYBOY_MPC_DEV_LOG` (default OFF; `scripts/build-mpc.sh` p
 
 The same option sets `SYNTHYBOY_MPC_WRITE_FILES` (`shell-mpc/write_files.h`): the report and probe files of the plugin and of the GPU helper are not written, the helper's output goes to `/dev/null`, and the periodic status file is written only while `/tmp/synthyboy-overlay-status-on` exists.
 
-Proof line for the accept script (not run by the worker who wrote it), on the release binaries of `build-mpc.sh --release`:
+Release string check, on the release binaries of `build-mpc.sh --release`:
 
 ```
 for f in VST/synthyboy-arm32.so VST/synthyboy-arm64.so VST/synthyboy-overlay-gpu-*; do
@@ -60,15 +60,13 @@ done
 
 Copy `kit/log.h`. Compile with `-DMPCKIT_DEV_LOG=1` in dev builds, 0 or nothing in the release. Call `MPCKIT_LOG_START ("name")` once, then `MPCKIT_LOG`. Everything is in `mpckit::devlog` (`Logger`, `Settings`); a plugin with other paths or a size cap builds a `Settings` and calls `devlog::logger ().start (settings)`. Tests: `shell-mpc/tests/log_host.cpp` (switching, rotation, overflow, writer thread), `log_off_host.cpp` (compiled out: arguments not evaluated), `log_rt_host.cpp` (no `operator new` on the calling thread; `malloc` inside `vsnprintf` is not counted by that test).
 
-## What the existing code logs, and what it became
+## Diagnostic channels
 
-| Where | What | Now |
-|---|---|---|
-| `shell-mpc/play_log.h` (debug hooks only) | ring of host call lines to `/tmp/synthyboy-play-log.txt`, chunk copies, instance dump | unchanged: the capture and acceptance scripts read these formats |
-| overlay status file `/tmp/synthyboy-overlay-status.txt` | the status text | unchanged format; in a release build only while `/tmp/synthyboy-overlay-status-on` exists |
-| GPU helper `fprintf (stderr ...)` (6 lines) | start / stop / error lines into `/tmp/synthyboy-overlay-gpu.log` | unchanged; release: output goes to `/dev/null` |
-| `device_profile.h` report | `/tmp/synthyboy-mpc-profile.txt` once | unchanged; release: not written |
-| `poll_guard.h` | failure report `/tmp/synthyboy-mpc-status.txt` | unchanged; release: kept in memory only |
-| start-up timing | new | status lines `open_ms_*` and the `startup` category of this log |
-
-There was no other plain `printf` / `std::cerr` logging in the plugin.
+| Source | Output |
+|---|---|
+| `shell-mpc/play_log.h` debug hooks | `/tmp/synthyboy-play-log.txt`, chunk copies and instance dump |
+| Overlay status | `/tmp/synthyboy-overlay-status.txt` |
+| GPU helper stderr | `/tmp/synthyboy-overlay-gpu.log` in developer builds |
+| Device profile | `/tmp/synthyboy-mpc-profile.txt` in developer builds |
+| Poll guard | `/tmp/synthyboy-mpc-status.txt` in developer builds, in-memory in releases |
+| Start-up timing | `open_ms_*` status lines and the developer `startup` category |

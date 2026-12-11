@@ -1,10 +1,6 @@
 # The native component library of the SynthyBoy MPC plugin
 
-The controls of the plugin are the shared **native components**: the catalogue (`components/native/<name>`, the picture catalogue below), the tokens (`components/colors.json`, `components/sizes.json`) and the component recipes (`components/native`; the skin itself, `skin/`, is edited directly). Every control on every screen comes from its component. The overlay display layer (`shell-mpc/ui`, `shell-mpc/overlay`) holds live graphs, meters, curve, waveform and spectrum displays, animation, the automation indicators around native controls, the interaction of the curve editors, the Q-Link/parameter model and the layout of the native cells.
-
-Picture catalogue of the components
-
-The screens built from these components (one page per screen component: what it shows, its skin definitions, bound data, Q groups, C++ owners): [screens/README.md](screens/README.md).
+Find the [per-screen bindings](screens/README.md), [native component maintenance rules](../../components/AGENTS.md) and [GPU display architecture](../dsp-knowledge/mpc-display.md).
 
 ## Maintaining the picture catalogue
 
@@ -32,15 +28,11 @@ The chain button of the Filter page (56 x 48 px, two lamp segments) and the 150 
 
 The catalogue pictures are redrawn with the component's own recipe on explicit command (output committed); the catalogue page `docs/ui-components/kepes-katalogus.html` is hand-maintained: edit it directly. The tool for it: `python3 scripts/render-component-images.py` (table of identical / changed images; `--write` updates the changed ones; images without a renderer are listed). After a changed image, update its `?v=` hash in the page (first 12 hex digits of its sha256).
 
-There is no pre-commit hook and no generator: the catalogue HTML is edited by hand.
-
 Every approved native component keeps the metadata of the pictures it shows from its `img/` folder in its own `components/native/<name>/catalog.json`. A new component needs only its own module, pictures, metadata and an update of the catalogue HTML.
 
 The metadata has the fields `version: 1`, `approved: true`, a whole `order`, `title` and `sections`. A section takes an optional `heading` and an `images` list. A picture needs `file` (the path relative to `img/`) and `alt`; `caption` and `presentation` (`sample` or `hero`) are optional. A `sample` is a natural-size sample, a `hero` is an overview picture. `display_size: "size.token.name"` shrinks an oversampled picture to its native size: it names the `[width, height]` pair of the shared size file and keeps the aspect ratio. Rejected comparisons and filmstrips are not listed in the metadata. `scripts/tests/test_native_component_isolation.py` and the component catalogue tests check that the picture files and the metadata are in order.
 
 The only source of colours is `components/colors.json`, of sizes and layouts `components/sizes.json`; the native Python components and the catalogue both read them through the `components/style.py` loader. A size can refer to another as `{"ref": "height.medium"}`, so one role changes in the native geometry and in the captions together. In the metadata, `{size:height.medium}` inserts the size value and `{size_label:height.medium}` the shared size name. The HTML template uses colour and size tokens and holds no copied palette.
-
-The catalogue HTML shows the chosen finished pictures and does not draw a sample in their place. The present wiring of the style values keeps the values of the accepted pictures. When a style changes later, first redraw the affected pictures with the real component renderer, then update the catalogue HTML by hand. Do not take an old comparison picture in automatically.
 
 When a component is distributed on its own, pack the shared `components/style.py`, `colors.json` and `sizes.json` next to its module and `img/` folder, in the same `components/native/<name>/` layout as the repository. For composite elements that use other native components, pack the used component modules and their pictures too. The public native component APIs can be reused; do not copy their implementation or the shared style data into the composite element.
 
@@ -50,6 +42,6 @@ The native components follow the [inMusic MPC Plugin Builder SDK UI reference](h
 
 ## The plugin-drawn layer: contract and Q groups
 
-- `shell-mpc/ui/core.h` is the base of every plugin-drawn component: `Rect`, `Change` (kinds `Value`, `Index`, `Request`, `Depth`, `ModsRequest`, `AddRequest`), the `Component` interface (`place`, `minSize`, `draw`, `touchDown/Move/Up`, `tick`, `turn`, `wheel`), the `Pen`, the cached `Cell` and the tap detector (a tap stays inside 6 px; a double tap is a second tap within 400 ms and 30 px; a long press is 600 ms inside the square). A component never stores the truth: after a `Change` the owner writes the value back, and a change that would not change the value is not reported. Touch targets are at least 56 px in the smaller direction; everything is drawn inside the cell rectangle.
-- `shell-mpc/ui/qgroup.h` groups up to four Q-Link controls (`QGroup::kSlots = 4`): the page makes a group active when a touch goes down on one of its members, and knob `i` of the four-knob bank turns member `i`. Members must be adjacent (`QGroup::check` is the layout test; 0 offenders is correct). On generation 1 devices (armv7: Key 61, Live, One, X; `SYNTHYBOY_MPC_UI_GEN=1`) the active bank draws one frame with a single unnumbered Q marker on its upper-left edge; on generation 2 devices (aarch64: XL, Live III; `SYNTHYBOY_MPC_UI_GEN=2`) neither frame nor marker is compiled in. The knob routing is the same on both. The two policies are tested by `q_visual_policy_gen1_host` and `q_visual_policy_gen2_host`.
+- See the [display layer contract](../../shell-mpc/ui/AGENTS.md) for the interface, ownership and Q-Link grouping. Gesture thresholds are in [`core.h`](../../shell-mpc/ui/core.h).
+
 - ActiveText (`components/native/active_text/`) is a plain text label whose colour alone shows the state (`active_text.on`, `active_text.off` in `components/colors.json`), with ONE state input, `Active` (0 or 1), and the label and rectangle as configuration. `build_titled_active_text_group_definition` builds a passive container with a title and independent ActiveText switches, each with its own handle (`Active0`, `Active1`, ...), at least 56 px each, and raises `ValueError` for overlapping rectangles.

@@ -7,23 +7,22 @@ For release status and project compatibility, see the [SynthyBoy release stages]
 ## Known limitations
 
 - **Experimental display layer.** The MPC does not let a plugin draw its own screens, so SynthyBoy draws its pages on a separate layer above the MPC's picture. A firmware update, a host pop-up over the page, or the MPC using the same layer can make the picture disappear for a while. The sound is not affected.
-- **Key 61: the Q-Link Status pop-up.** When a Q-Link knob is touched, the Key 61 can show a pop-up on the right, which can make the picture flicker. Switch it off in the MPC's preferences.
-- **One finger.** Only one finger is followed on the screen.
+- **Key 61 Q-Link status:** [switch off the pop-up](../INSTALL.md#key-61-switch-off-the-q-link-status-pop-up) if touching a knob flickers.
 - **Stepped controls.** A Q-Link does not sweep a list or a switch from end to end; it moves one step per small turn (see [Controls](controls.md)).
-- **Device limits.** The Key 61 plays fewer voices and limits total effect processing to a ~35% FX budget; **Reverb, Flanger, Hyper/Dimension, Bode, and Convolve** are under Gen 1 performance testing (see [Quality and devices](../quality-and-devices.md)).
-- **Content files.** The content browser lists WAV and SFZ files. The factory wavetables are FLAC files that load from the factory content, not from the browser.
-- **Pad pressure** needs the pad's Full Level to be off, and the plugin-wide pad-pressure switch ignores channel aftertouch (see [MPCe pads](../mpce-pads.md)).
+- **Device limits:** see [quality and devices](../quality-and-devices.md).
+- **Content files.** File choices depend on the oscillator. See [loading content](../factory-content.md#load-content-on-the-oscillator-screens) and [wavetable formats](../../CONTENT-PACKS.md#wavetable-files).
+- **Pad pressure:** see [MPCe setup](../mpce-pads.md#host-messages).
 
 ## Troubleshooting
 
 | Problem | What to check |
 | :--- | :--- |
-| The plugin is not in the browser | The folder must be named `Safian - VST - SynthyBoy` inside `VST2 Plugins` on the drive, and the MPC must run MPC OS 3.10.1 or later. Restart the MPC application after copying a plugin. See [Installation](../INSTALL.md). |
+| The plugin is not in the browser | Check the [package path and external plugin settings](../INSTALL.md). |
 | The pages are missing or dark | The display layer can switch itself off for the rest of the session. Restart the MPC application. A host pop-up over the area also hides the pages. |
 | The picture flickers (Key 61) | Switch off the Q-Link Status pop-up (see above). |
 | Q-Link knobs change other parameters than the ones shown | The track still has the Q-Link assignment of an earlier version: insert the plugin on that track again. |
 | A knob steps a list instead of sweeping | This is by design: a small turn moves a stepped value by one step (see [Controls](controls.md)). |
-| The sound is thinner on the Key 61, or an effect is silent | The Key 61 plays fewer voices and unison voices, and later effects in a long chain can be bypassed by the ~35% FX budget (see [Quality and devices](../quality-and-devices.md)). |
+| The sound is thinner on the Key 61, or an effect is silent | Check the [voice and effect limits](../quality-and-devices.md). |
 | A control I expected is not on the page | It does not apply in the current state (for example FIXED PITCH while TRACK is on), so it is hidden or dim. |
 | The mouse wheel does nothing on a button | A button takes no wheel step; the wheel steps the control under the pointer (see [Controls](controls.md)). |
 | No sound | On the MPC: the track is a plugin track with SynthyBoy loaded, it is not muted, and its MIDI input and channel match what you play. In SynthyBoy, on the [Mixer](mixer.md) page: the strip's power is on, its destination is not None and its level is above minimum. |

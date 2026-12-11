@@ -6,13 +6,13 @@
 
 ![Numbered Wavetable Frame Map controls](images/osc-wave-map.jpg)
 
-MPC XL hardware capture · Init · AArch64 · fa4b61df
+MPC XL hardware capture · Init
 
 Frame Remap is enabled and Curve 3 is selected. The rise and fall controls are visible.
 
 ### Control 1
 
-**Back**. Returns to the main oscillator page.
+**Back**. [Description](osc-setup.md#control-1)
 
 ### Control 2
 

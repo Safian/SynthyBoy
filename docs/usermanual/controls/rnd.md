@@ -6,7 +6,7 @@
 
 ![Numbered Random LFO controls](images/rnd.jpg)
 
-MPC Key 61 hardware capture · Acid Saw Reso · ARMv7 132fdb30befc
+MPC Key 61 hardware capture · Acid Saw Reso
 
 The capture shows RND 1 in Perlin and Hz modes.
 

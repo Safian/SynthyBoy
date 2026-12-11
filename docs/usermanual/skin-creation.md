@@ -1,10 +1,6 @@
 # Skin creation and customization
 
-![SynthyBoy Skin Studio — manual skins, editor coming soon](../assets/skin-studio-banner.svg)
-
-Make the instrument fit your workflow. A skin describes what you see and touch, separately from the sound engine. Give a compatible MPC plugin a new visual identity, offer several designs for the same plugin engine, or bring the controls you use most on a track together on a focused dashboard.
-
-SynthyBoy's native skin source is available today. You can edit it without a graphical editor. **Skin Studio — coming soon** is intended to make these workflows easier; it is not required to follow this guide.
+Edit the native skin to customize the controls and appearance independently from the sound engine.
 
 ## What can be customized?
 
@@ -34,7 +30,7 @@ In an installed package the skin lives in `Plugin Skins/`; the two token files l
 
 ## Native skin format
 
-The plugin area is 1280 × 628 pixels on the documented SynthyBoy layout; the MPC draws the surrounding header and tab bar. See [the screen overview](en/introduction.md#the-screen).
+See [the screen overview](en/introduction.md#the-screen) for the native canvas and host chrome.
 
 The host reads the TUI JSON and renders the declared native controls. The root contains `pageData`, whose `componentDefinitions` imports the definition files and whose `tabs` array describes the screens. Each reusable definition has a unique key. A screen instantiates a definition by its component type, remaps the definition's handles to real parameters, and sets its bounds. Nested definitions allow a change to one control family to affect many screens.
 
@@ -94,15 +90,7 @@ This stages skin files and validates the skin-only package; it is not a complete
 
 Use the [installation instructions](INSTALL.md) to test a complete package. Restart the MPC after changing skins if required. Check the plugin opens without blank screens, every changed control is readable and operable, disabled controls behave correctly, lists open and close, graphs align, and Q-Links work. Verify saved projects and sound behavior. Test on each intended hardware generation before distributing a skin; a validator pass does not guarantee host compatibility. Restore the untouched package if the result fails.
 
-## Skin Studio — coming soon
-
-The planned visual editor will focus on skin design without requiring hand-editing of raw JSON. Its tutorial topics will include:
-
-- Redesign an existing compatible plugin's skin.
-- Create different visual identities for one plugin engine.
-- Build a focused dashboard from a plugin's frequently used exposed controls.
-
-These are planned tutorials, not features claimed to be available now. The manual workflow above is the current entry point.
+See the [Skin Studio developer guide](../../util/skine_editor/docs/README.md) for the source editor.
 
 ## Technical references
 

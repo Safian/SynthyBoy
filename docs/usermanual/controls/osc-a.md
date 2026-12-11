@@ -6,7 +6,7 @@
 
 ![Numbered Osc A controls](images/osc-a.jpg)
 
-MPC Key 61 hardware capture · Init · ARMv7 · 68e99086
+MPC Key 61 hardware capture · Init
 
 This photograph shows the Wavetable layout. Other oscillator types expose different controls.
 
@@ -44,7 +44,7 @@ This photograph shows the Wavetable layout. Other oscillator types expose differ
 
 ### Control 9
 
-**2D / Stack**. For a multi-frame wavetable, tap the single wave for one cycle or the three waves for stacked frames. The highlighted side is active. This control is not visible in the reference image.
+**2D / Stack**. For a multi-frame wavetable, tap the single wave for one cycle or the three waves for stacked frames. The highlighted side is active. Outside reference photo.
 
 ### Control 10
 

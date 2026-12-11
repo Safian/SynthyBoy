@@ -93,10 +93,7 @@ The plugin finds its own folder by walking up from the binary's path (obtained v
 
 ## Install on the MPC
 
-Copy the whole folder `Safian - VST - SynthyBoy` into a folder named exactly `VST2 Plugins` at the root of a USB drive, SD card, or the MPC's internal drive. The MPC must be running MPC OS 3.10.1 or later. In **Preferences → Enhancements (Beta)** turn on both **Enable Enhancements** and **External Plugin Support**; the plugin stays hidden until both switches are on. After inserting the drive, open the plugin browser (instrument track → plugin program → browse, or an insert slot). The plugin is listed under **External Plugins**.
-
-Replacing a plugin: copy the new folder over the old one, then remove and re-add the plugin on the track (or restart the MPC if the skins changed). Uninstalling: delete the folder from `VST2 Plugins`. Projects that used it will load without the plugin.
-
+Follow the [installation guide](usermanual/INSTALL.md) for the `VST2 Plugins` folder, `Safian - VST - SynthyBoy` package name, **Enable Enhancements**, and **External Plugin Support**. It also covers updating and removing a package without replacing a loaded binary. Use the hardware install scripts above only for development builds.
 
 ## Loading a native preset
 
@@ -106,13 +103,7 @@ Place the `.sbpreset` in the installed plugin’s `Content/presets` directory. W
 
 ### Observed on the device
 
-Verified on the **MPC Key 61** (`armv7`, MPC OS 3.10.1+) and **MPC XL** (`aarch64`, MPC OS 3.10.1+):
-
-- The host runs plugins at 44.1 kHz with 128 frame blocks (`processReplacing`, stereo output).
-- The native editor skin (`skin/TUI.json`, `skin/Q-Links.json`) runs 37 tabs across the hardware controls and Q-Link banks (`docs/dsp-knowledge/skin-host-behaviour.md`).
-- Project save and reload round-trip full plugin state via `effGetChunk` / `effSetChunk` (`shell-mpc/synthyboy_mpc.cpp`, `core/src/state.cpp`).
-- The display overlay draws on a hardware DRM overlay plane via the per-architecture GPU helper (`VST/synthyboy-overlay-gpu-arm32` / `VST/synthyboy-overlay-gpu-arm64`), sleeping/waking cleanly on screen dim (`docs/dsp-knowledge/mpc-display.md`).
-- All measured CPU, latency, memory, and skin-load numbers are recorded in one canonical table: `docs/measurements/measurements.csv` (rendered in `docs/measurements/README.md`).
+The [tested devices](usermanual/INSTALL.md#supported-hardware) run the plugin at 44.1 kHz with 128-frame stereo `processReplacing` blocks. Projects round-trip plugin state through `effGetChunk` and `effSetChunk`. See [skin host behavior](dsp-knowledge/skin-host-behaviour.md) for the native editor, [display path](dsp-knowledge/mpc-display.md) for the GPU helper and [measurement records](measurements/README.md) for device results.
 
 ### Per the SDK documentation / not yet verified on the device
 
@@ -126,7 +117,7 @@ Verified on the **MPC Key 61** (`armv7`, MPC OS 3.10.1+) and **MPC XL** (`aarch6
 
 - **Unison cap**: at most 3 unison voices per oscillator on the Key 61 (`setLowTierUnisonCap`).
 - **Warps**: warped wavetable oscillators run 2x oversampled with a 32-tap Kaiser decimator instead of 4x with a two-stage decimator (`warp=2x`).
-- **Unison decimation**: the unison voices of a warped oscillator share their decimator like at the other tiers; the output differs from per-voice decimators by rounding only (at most 3.6e-7, `m-109`).
+- **Unison decimation**: the unison voices of a warped oscillator share their decimator like at the other tiers; the output differs from per-voice decimators by rounding only ([m-109](measurements/README.md#m-109)).
 - **Spectral morph**: morph cycles rebuild at half rate (`morph=half`, every 512 samples) from a half-size transform, reading one cycle in the second half of the period.
 - **tanh**: fast approximation (`core/engine/dsp/fastmath.h`, `math=fast`).
 - **sin and cos**: fast table/polynomial approximations (`core/engine/dsp/fastmath.h`, `math=fast`).
@@ -142,11 +133,13 @@ Not a difference between the tiers any more: effect racks on silence. At every t
 
 The device table lives in `shell-mpc/device_profile.h` and selects a profile from the host-reported device name:
 
-| Device name | Profile | Notes |
-| :--- | :--- | :--- |
-| `Akai Professional MPC XL` | `high,voices=16,control=economy` | 16 voices, up to 16 unison, all 16 FX without a chain budget, exact math, 4x warps, full morph, high sample interpolation |
-| `Akai Professional MPC Key 61` | `low,startbudget=900` | 8 voices, up to 3 unison, all 16 FX under the tier-low chain budget, fast math, 2x warps, half morph, staggered Spectral start |
-| Unknown / unreadable name | `low` | Safe fallback matching the Key 61 limits |
+| Device name | Profile |
+| :--- | :--- |
+| `Akai Professional MPC XL` | `high,voices=16,control=economy` |
+| `Akai Professional MPC Key 61` | `low,startbudget=900` |
+| Unknown / unreadable name | `low` |
+
+See [quality and devices](usermanual/quality-and-devices.md) for playback implications.
 
 Overrides for benchmarking and diagnostics (checked once per process): a debug profile file (`profile.txt` next to the plugin) or the `SYNTHYBOY_MPC_PROFILE` environment variable.
 
@@ -169,35 +162,12 @@ Overrides for benchmarking and diagnostics (checked once per process): a debug p
 
 ## MPC XL pads
 
-The measurement was done on an MPC XL running MPC OS 3.10.1.12, using a diagnostic build of the plugin with callback statistics and MIDI counters (format 2). The owner pressed the pads by hand because pad input cannot be simulated remotely. The plugin was on a plugin track in the `Sbtest` project.
-
-| | Full Level on | Full Level off |
-|---|---|---|
-| note on / note off | 19 / 19, channel 1 | 16 / 16, channel 1 |
-| note-on velocity | always 127 | varied (96 and 127 seen) |
-| poly aftertouch | 0 | 112 messages, values 1..127, one stream per held pad (per note), about one message every 6 milliseconds |
-| channel pressure | 0 | 0 |
-| pitch bend | 0 | 0 |
-| CC (including CC 74) | 0 | 0 |
-| channel | 1 | 1 |
-
-What this means: the host passes note, velocity and per-pad pressure (poly aftertouch) to an external plugin; the X/Y position of a pad does not arrive in any form (no pitch bend, no CC 74, no other CC) and there is no MPE channel rotation; with Full Level on neither velocity nor pressure passes.
-
-The host asked `effCanDo` only for `"bypass"` (answer 0) and `"receiveVstMidiEvent"` (answer 1), never for `"MPE"`, and made no `effVendorSpecific` call.
-
-Poly aftertouch drives the modulation source "Poly Aftertouch"; the factory preset "MPE Pressure Lead" routes it to Filter 1 Cutoff and Osc 1 Unison Detune, and on the device pressing harder audibly opened the filter (heard by the owner, not measured).
-
-Not measured: the MPCe Q-Link mode from a drum track to plugin parameters, 16 Levels, Note Repeat, pad lighting from a plugin.
-
-Source of the numbers: `m-124` in `docs/measurements/measurements.csv`.
+See [MPCe pad messages and controls](usermanual/mpce-pads.md#host-messages) and [m-124](measurements/README.md#m-124) for hardware evidence. The host queried `effCanDo` for `bypass` (0) and `receiveVstMidiEvent` (1) without an `MPE` query or an `effVendorSpecific` call.
 
 ## Overlay and display
 
-- The overlay process (`VST/synthyboy-overlay-gpu-<arch>`) renders live curves, meters, and custom editors on top of the host skin (`docs/dsp-knowledge/mpc-display.md`).
-- Typography uses the single shared SDF atlas (`shell-mpc/overlay/sdf_font_data.h`) generated from `shell-mpc/overlay/fonts/TitilliumWeb-SemiBold.ttf`.
-- Theme tokens live in `components/colors.json` and `components/sizes.json`, packaged into `Content/`.
+See the [display path](dsp-knowledge/mpc-display.md), [native component library](ui-components/README.md), and [theme tokens](ui-components/theme.md).
 
 ## Logging in the plugin
 
-- Development builds write runtime diagnostics (`overlay-status.txt` and the active profile report) next to the plugin binary.
-- Release builds (`scripts/build-mpc.sh --release`, `DEV_LOG=OFF`) disable verbose development logging while keeping crash-safe status reporting.
+See [developer log and release policy](ui-components/LOGGING.md).

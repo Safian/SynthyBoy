@@ -38,11 +38,9 @@ Everything you need to install and play SynthyBoy on an Akai MPC. New here? Read
 
 ## Skin creation and customization
 
-Make the interface your own: reskin a compatible plugin, design alternative appearances for one engine, or create a focused dashboard of your most-used controls.
-
 | Page | What it covers |
 | :--- | :--- |
-| [Skin creation and customization](skin-creation.md) | Raw skin format, native components, themes, parameter bindings, dashboards, validation and the planned Skin Studio editor |
+| [Skin creation and customization](skin-creation.md) | Native skin formats, themes, bindings and validation |
 
 ## MPC hardware
 

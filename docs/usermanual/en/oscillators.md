@@ -6,6 +6,8 @@ Four identical oscillators (Osc A to D; Osc 1 to Osc 4 in host automation lists)
 
 ## Osc A to D
 
+The Osc B and C reference photos show a powered-off Wavetable oscillator. Enable the oscillator to edit its dimmed controls. Controls vary with the active type and mode.
+
 <!-- numbered-control-links -->
 
 **Control reference** · [Osc A](../controls/osc-a.md) · [Osc B](../controls/osc-b.md) · [Osc C](../controls/osc-c.md) · [Osc D](../controls/osc-d.md)

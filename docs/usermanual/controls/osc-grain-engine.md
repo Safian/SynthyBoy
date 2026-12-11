@@ -4,15 +4,13 @@
 
 [Manual chapter](../en/oscillators.md#grain-granular) · [All screens](README.md) · [Function index](functions.md)
 
-Photo pending. Some controls are shown only when their mode is active.
-
 ### Control 1
 
-**Back**. Returns to the main oscillator page.
+**Back**. [Description](osc-setup.md#control-1)
 
 ### Control 2
 
-**Load Sample**. Opens the file browser when the oscillator has no sample loaded.
+**Load Sample**. [Description](osc-sample-region.md#control-2)
 
 ### Control 3
 
@@ -72,7 +70,7 @@ Photo pending. Some controls are shown only when their mode is active.
 
 ### Control 17
 
-**Xfade**. Sets the duration of the crossfade across a loop boundary.
+**Xfade**. [Description](osc-sample-region.md#control-10)
 
 ### Control 18
 

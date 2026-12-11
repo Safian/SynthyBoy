@@ -1,7 +1,6 @@
 # Skin Studio
 
-Desktop editor for MPC skins; the Flutter app is independent of the MPC runtime.
-Inherit the repository root AGENTS.md. `CLAUDE.md` is a symlink to this file.
+Inherit the [repository rules](../../AGENTS.md).
 
 - Product and contracts: `docs/README.md`; user instructions: `docs/usermanual/README.md`.
 - Workflow contracts: `docs/workflows.md`. Do not claim planned functionality as implemented.
@@ -21,7 +20,7 @@ Inherit the repository root AGENTS.md. `CLAUDE.md` is a symlink to this file.
   documents, prompts or logs. Use existing component tokens and trusted tools.
 - Tests live in `tests/` and `app/test/`; run a targeted Python file from repository
   root with `python3 scripts/tests/run_py_test.py util/skine_editor/tests/test_skin_studio.py`.
-  Host renderer: `cmake --preset dev` and `cmake --build --preset dev --target synthyboy_skin_preview`.
+  For the host renderer use [preview setup](docs/preview.md#preview).
   Flutter verification: `flutter analyze` and `flutter test` in `app/` when SDK available.
 - Update the matching documentation and tests with behavior changes. Keep only current
   facts, no copied limits or source history. Every source file has the project licence.

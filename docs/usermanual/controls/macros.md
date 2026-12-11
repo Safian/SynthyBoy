@@ -6,7 +6,7 @@
 
 ![Numbered Macros controls](images/macros.jpg)
 
-MPC XL hardware capture · EMS Squelch Bass · AArch64 fa67fe74
+MPC XL hardware capture · EMS Squelch Bass
 
 This capture shows eight macros in one row. The manual describes a two-row layout.
 

@@ -24,6 +24,4 @@ The disabled look is `style.dim_artwork` of the face (existing `inactive.preview
 
 ## Add a sample
 
-Add an object to `button.samples` (`id`, `file`, `alt`, `caption`, `height` token, `text`, `state` = `enabled`|`disabled`), then:
-
-The catalogue pictures are redrawn with the component's own recipe on explicit command (output committed); the catalogue page `docs/ui-components/kepes-katalogus.html` is hand-maintained: edit it directly.
+Add an object to `button.samples` (`id`, `file`, `alt`, `caption`, `height` token, `text`, `state` = `enabled`|`disabled`). Follow the [catalogue image workflow](README.md#maintaining-the-picture-catalogue).

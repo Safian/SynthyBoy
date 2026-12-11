@@ -6,7 +6,7 @@
 
 ![Numbered Filter 1 and 2 controls](images/filter.jpg)
 
-MPC XL hardware capture · Acid Saw Reso · AArch64 3f52792b
+MPC XL hardware capture · Acid Saw Reso
 
 The photo shows Filter 1 with EMS Ladder. Filter 2 shares the controls. Model-specific controls, including Style, Comb, Formant and the PZ curve editor, may appear with other models.
 
