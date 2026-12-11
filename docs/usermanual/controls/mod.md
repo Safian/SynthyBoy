@@ -6,7 +6,7 @@
 
 ![Numbered Mod Matrix controls](images/mod.jpg)
 
-MPC XL hardware capture · Acid Saw Reso · AArch64 3f52792b
+MPC XL hardware capture · Acid Saw Reso
 
 The photo shows seven populated routes and labels the row action EDIT. The manual calls it MORE.
 

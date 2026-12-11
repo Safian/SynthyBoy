@@ -6,7 +6,7 @@
 
 ![Numbered Sub oscillator type controls](images/sub.jpg)
 
-MPC Key 61 hardware capture · Init with Sub Sine · ARMv7 a4f6ee59c
+MPC Key 61 hardware capture · Init with Sub Sine
 
 This photograph shows Osc D set to the Sub type. Dimmed Wavetable-only fields are unavailable for this source.
 

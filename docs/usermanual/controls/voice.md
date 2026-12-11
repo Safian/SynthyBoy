@@ -6,7 +6,7 @@
 
 ![Numbered Voice controls](images/voice.jpg)
 
-MPC XL hardware capture · Acid Saw Reso · AArch64 3f52792b
+MPC XL hardware capture · Acid Saw Reso
 
 The photo shows the Pan row. The same eight step controls edit each of the other sequence rows.
 

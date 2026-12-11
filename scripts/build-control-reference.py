@@ -131,6 +131,12 @@ def chapter_link(screen):
     return chapter
 
 
+def photo_caption(status):
+    parts = status.split(" · ")
+    return " · ".join(part for part in parts if not re.fullmatch(
+        r"(?:(?:ARMv7|AArch64)(?: [0-9a-f]{7,40})?|[0-9a-f]{7,40}|\d{4}-\d{2}-\d{2})", part))
+
+
 def render(screens, catalog, function_names):
     files = {}
     occurrences = defaultdict(list)
@@ -150,7 +156,7 @@ def render(screens, catalog, function_names):
             f'[Manual chapter]({chapter_link(screen)}) · [All screens](README.md) · [Function index](functions.md)', "",
         ]
         if image:
-            page.extend([f"![Numbered {title} controls](images/{key}.jpg)", "", catalog[image], ""])
+            page.extend([f"![Numbered {title} controls](images/{key}.jpg)", "", photo_caption(catalog[image]), ""])
             files[REFERENCE / "images" / f"{key}.jpg"] = photo_plate(screen, font)
         if note := screen.get("note"):
             page.extend([note, ""])
@@ -165,12 +171,12 @@ def render(screens, catalog, function_names):
             visibility = " Outside reference photo." if image and x is None else ""
             page.extend([f"### Control {number}", "", f"**{label}**. {description}{visibility}", ""])
             occurrences[func].append(f"[{title} {number}]({target})")
-        overview.append(f"| [{title}]({key}.md) | {catalog[image] if image else 'Picture pending'} |")
+        overview.append(f"| [{title}]({key}.md) | {'Numbered image' if image else 'Layout reference'} |")
         files[REFERENCE / f"{key}.md"] = markdown(page)
     overview.extend(["", "## Updating the reference", "",
                      "Edit the control data and keep the original screenshots in the screen collection. The script updates the numbered images, screen lists and function links together. It requires Python and Pillow.",
                      "", "`python3 scripts/build-control-reference.py`", "",
-                     "[Control data](controls.json) · [Original screenshots](../../screens/)"])
+                     "[Control data](controls.json) · [Original screenshots](../../screens/) · [Capture evidence](../../../scripts/screen-catalog.json)"])
     files[REFERENCE / "README.md"] = markdown(overview)
     name = lambda key: function_names.get(key, key.replace("-", " ").capitalize())
     index = [

@@ -6,7 +6,7 @@
 
 ![Numbered Envelopes controls](images/env.jpg)
 
-MPC XL hardware capture · Acid Saw Reso · AArch64 3f52792b
+MPC XL hardware capture · Acid Saw Reso
 
 ENV 1 is selected. Zero-duration stages can share points on the graph.
 

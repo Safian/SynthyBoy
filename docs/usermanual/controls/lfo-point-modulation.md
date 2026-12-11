@@ -6,7 +6,7 @@
 
 ![Numbered LFO Point Modulation controls](images/lfo-point-modulation.jpg)
 
-MPC XL hardware capture · Init · 2026-12-05
+MPC XL hardware capture · Init
 
 The selected point has no modulation assignment in this screenshot. Amount and Remove are disabled.
 

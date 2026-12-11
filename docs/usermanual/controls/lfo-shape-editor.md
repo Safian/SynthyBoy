@@ -6,7 +6,7 @@
 
 ![Numbered LFO Shape Editor controls](images/lfo-shape-editor.jpg)
 
-MPC XL hardware capture · Init · 2026-12-05
+MPC XL hardware capture · Init
 
 The screenshot shows one selected point of the sine shape in the editor. Some actions depend on the selected tool or point.
 

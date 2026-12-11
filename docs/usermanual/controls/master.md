@@ -6,7 +6,7 @@
 
 ![Numbered Master controls](images/master.jpg)
 
-MPC XL hardware capture · Acid Saw Reso · AArch64 3f52792b
+MPC XL hardware capture · Acid Saw Reso
 
 The photo shows linked pitch bend. Turning Link off exposes separate upward and downward ranges.
 

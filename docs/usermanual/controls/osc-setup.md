@@ -6,7 +6,7 @@
 
 ![Numbered Oscillator Setup controls](images/osc-setup.jpg)
 
-MPC XL hardware capture · Init with C selected on the Setup piano · AArch64 · b9786e93
+MPC XL hardware capture · Init with C selected on the Setup piano
 
 The four key and velocity dials on Wavetable Setup have their names above and their values below. The Transpose Snap piano and From Akai Hardware switch are at the lower right. Only the applicable unison controls appear. This reference shows one unison voice.
 

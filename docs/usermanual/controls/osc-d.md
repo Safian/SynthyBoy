@@ -6,7 +6,7 @@
 
 ![Numbered Osc D controls](images/osc-d.jpg)
 
-MPC Key 61 hardware capture · Init with Saw to Square · ARMv7 a4f6ee59c
+MPC Key 61 hardware capture · Init with Saw to Square
 
 This photograph uses the multi-frame Saw to Square wavetable. Its 2D and STACK switch is visible in the waveform panel.
 

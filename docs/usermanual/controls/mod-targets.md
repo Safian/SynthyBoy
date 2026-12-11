@@ -6,7 +6,7 @@
 
 ![Numbered Modulation Targets controls](images/mod-targets.jpg)
 
-MPC XL hardware capture · LFO 1 · Init · 2026-12-05
+MPC XL hardware capture · LFO 1 · Init
 
 The screenshot shows LFO 1 with no assigned targets. The controls for an assigned route are listed below.
 

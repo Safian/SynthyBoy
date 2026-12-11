@@ -6,7 +6,7 @@
 
 ![Numbered LFO controls](images/lfo.jpg)
 
-MPC Key 61 hardware capture · Acid Saw Reso · ARMv7 d7bda6a435b3
+MPC Key 61 hardware capture · Acid Saw Reso
 
 This capture shows Hz timing. BPM and Key modes reveal their own rate controls.
 

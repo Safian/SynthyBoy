@@ -6,7 +6,7 @@
 
 ![Numbered Osc C controls](images/osc-c.jpg)
 
-MPC Key 61 hardware capture · Init · ARMv7 a4f6ee59c
+MPC Key 61 hardware capture · Init
 
 ### Control 1
 
