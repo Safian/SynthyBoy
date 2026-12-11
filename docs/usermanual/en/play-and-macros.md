@@ -12,15 +12,15 @@ The Play tab puts one oscillator, one envelope and one LFO on a single page; the
 
 ![The Play page](../../screens/play.jpg)
 
-The page has three thirds side by side: **oscillator** (left), **envelope** (middle) and **LFO** (right). Each third has a header dropdown, a live display and its dials below. The dials are the real controls of the module the third shows, so turning a Q-Link changes that module directly. The chips on screen show which knob turns which control (eight per third, 24 in all).
+Each panel has a module selector, a live graph and its controls. Turning an assigned [Q-Link](controls.md#q-link-knobs) changes the selected module directly.
 
 The dropdown at the top of each third chooses the module it shows. The choice is saved with the project.
 
 | Third | Dropdown choices | What it shows |
 | :--- | :--- | :--- |
-| Oscillator | Osc A, Osc B, Osc C, Osc D, Noise | Power button (left of the header), ROUTE (F1, F2, F12, M, DIR, BAL, OFF; not shown for Sub), one cycle of the sound, WAVE / TYPE / SOURCE, PAN (-100 .. +100 percent) and LEVEL (0 .. 100 percent). A source that is off shows its picture dimmed. |
+| Oscillator | Osc A, Osc B, Osc C, Osc D, Noise | Power, routing, waveform, a shared type and source picker, PAN and LEVEL. The picker shows the current type above the source. A source that is off shows its picture dimmed. |
 | Envelope | Env 1 to Env 6 | The envelope graph, always fitted to the third, with ATTACK, DECAY, SUSTAIN and RELEASE. |
-| LFO | LFO 1 to LFO 10, RND 1 to RND 4 | The LFO curve, SHAPE, RATE (or DIVISION with tempo sync), the **HZ / BPM / KEY** buttons (the lit one is the mode), RISE and SMOOTH. The LED in front of SMOOTH switches the smoothing and the dial sets its time. Random LFOs have STYLE, SYNC and STEREO instead. |
+| LFO | LFO 1 to LFO 10, RND 1 to RND 4 | A standard LFO shows its curve, SHAPE, RETRIG, RATE or DIVISION, HZ / BPM / KEY, FADE IN and SMOOTH. The SMOOTH label switches smoothing and the dial sets its time. Random LFOs use STYLE, SYNC and STEREO. |
 
 Details: [Oscillators](oscillators.md) (Noise has its own choices there), [Envelopes](envelopes.md), [LFOs](lfos.md).
 

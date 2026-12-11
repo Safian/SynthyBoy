@@ -6,7 +6,7 @@
 
 ![Numbered Play controls](images/play.jpg)
 
-MPC Key 61 hardware capture · Acid Saw Reso
+MPC XL hardware capture · Init · AArch64 eeb52ff9-dirty (34a41aac)
 
 This capture shows a wavetable oscillator and a shape LFO. The source and LFO controls change for other types.
 
@@ -32,39 +32,39 @@ This capture shows a wavetable oscillator and a shape LFO. The source and LFO co
 
 ### Control 6
 
-**Type**. Chooses the engine used by the selected oscillator.
+**Type and source**. Opens the shared picker. Use the back arrow to reach the type list, then choose a wavetable, sample, instrument or built-in waveform.
 
 ### Control 7
 
-**Source**. Chooses the waveform or content for the selected oscillator type.
+**Pan**. Places the oscillator in the stereo field.
 
 ### Control 8
 
-**Pan**. Places the oscillator in the stereo field.
+**Level**. Sets the level of the selected oscillator.
 
 ### Control 9
 
-**Level**. Sets the level of the selected oscillator.
+**Attack**. Sets how long the envelope takes to rise to its peak.
 
 ### Control 10
 
-**Attack**. Sets how long the envelope takes to rise to its peak.
+**Decay**. Sets how long the envelope takes to fall from its peak to the sustain level.
 
 ### Control 11
 
-**Decay**. Sets how long the envelope takes to fall from its peak to the sustain level.
+**Sustain**. Sets the level held while the note sustains.
 
 ### Control 12
 
-**Sustain**. Sets the level held while the note sustains.
+**Release**. Sets how long the envelope takes to fall after note release.
 
 ### Control 13
 
-**Release**. Sets how long the envelope takes to fall after note release.
+**Shape**. Chooses the waveform of the selected LFO.
 
 ### Control 14
 
-**Shape**. Chooses the waveform of the selected LFO.
+**Retrig**. Chooses how the standard LFO starts and loops when notes are played.
 
 ### Control 15
 
@@ -84,7 +84,7 @@ This capture shows a wavetable oscillator and a shape LFO. The source and LFO co
 
 ### Control 19
 
-**Rise**. Fades the LFO depth in over the selected time.
+**Fade In**. Fades the LFO depth in over the selected time.
 
 ### Control 20
 

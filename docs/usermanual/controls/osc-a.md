@@ -16,7 +16,7 @@ This photograph shows the Wavetable layout. Other oscillator types expose differ
 
 ### Control 2
 
-**Type and source**. Opens the shared picker. Use the back arrow to reach the type list, then choose a wavetable, sample, instrument or built-in waveform.
+**Type and source**. [Description](play.md#control-6)
 
 ### Control 3
 

@@ -16,7 +16,7 @@ This photograph uses the multi-frame Saw to Square wavetable. Its 2D and STACK s
 
 ### Control 2
 
-**Type and source**. [Description](osc-a.md#control-2)
+**Type and source**. [Description](play.md#control-6)
 
 ### Control 3
 
