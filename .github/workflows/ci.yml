@@ -65,4 +65,7 @@ jobs:
         run: cmake -B build -S . -DSYNTHYBOY_BUILD_TESTS=ON -DPython3_EXECUTABLE="$(command -v python3)"
 
       - name: Run Python script tests
-        run: ctest --test-dir build -R "^synthyboy_py_" --parallel 4 --output-on-failure
+        run: |
+          # Checkout trusts the workspace only in its temporary Git config.
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          ctest --test-dir build -R "^synthyboy_py_" --parallel 4 --output-on-failure
