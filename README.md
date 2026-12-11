@@ -7,8 +7,10 @@ SynthyBoy is an open-source multiwave synthesizer for standalone Akai MPC. It de
 ![SynthyBoy Play page on the MPC](docs/screens/play.jpg)
 
 - [Installation](docs/usermanual/INSTALL.md) and [release status](docs/VERSIONS.md)
-- [User manual](docs/usermanual/README.md), [factory sounds](docs/usermanual/factory-sounds.md) and [skin customization](docs/usermanual/skin-creation.md)
+- [User manual](docs/usermanual/README.md) and [factory sounds](docs/usermanual/factory-sounds.md)
 - [Architecture](docs/ARCHITECTURE.md), [parameters](docs/params.json) and [MPC build and hardware guide](docs/MPC.md)
+
+**Skin customization with Skin Studio is coming soon.** See the [manual skin editing guide](docs/usermanual/skin-creation.md).
 
 ## Building from source
 
