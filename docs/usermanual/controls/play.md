@@ -6,7 +6,7 @@
 
 ![Numbered Play controls](images/play.jpg)
 
-MPC XL hardware capture · Init · AArch64 eeb52ff9-dirty (34a41aac)
+MPC XL hardware capture
 
 This capture shows a wavetable oscillator and a shape LFO. The source and LFO controls change for other types.
 

@@ -4,9 +4,22 @@
     {
       "name": "play",
       "title": "Play",
-      "status": "MPC XL hardware capture · Init · AArch64 eeb52ff9-dirty (34a41aac)",
+      "status": "MPC XL hardware capture · AArch64 d30f9b0fbf40",
       "capture_view": "play1",
-      "skin_tabs": "Play"
+      "skin_tabs": "Play",
+      "capture": {
+        "version": 1,
+        "device": "xl",
+        "screen": "play",
+        "dirty_ui": false,
+        "view": "play1",
+        "page_top": 0,
+        "source": "d30f9b0fbf409ac69c374bce42688197300e7061",
+        "receipt": "51202cc000a043278d3760167b0f570b",
+        "package_sha256": "eb04f94c48eac56c642ddf25dfe66ae9a38e84b1b35ae7cf743decbfd0e76a62",
+        "ui_sha256": "96a827ac11318767bed3f9aa625a5de4ce96dea39e2b67c25cd2d921da403ae3",
+        "photo_sha256": "35f1ce7404931d28a4cc38ded3fd5b938ed900bbe71881cdfea84bb83aa5c731"
+      }
     },
     {
       "name": "macros",
