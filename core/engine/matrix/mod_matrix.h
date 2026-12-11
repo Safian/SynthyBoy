@@ -190,12 +190,21 @@ struct EvalContext
     bool reference = false;
 };
 
+// One unshaped LFO slot controls this oscillator level. The scale and offset
+// are in the imported amplitude knob's domain, before squaring.
+struct LfoLevelRoute
+{
+    int lfo = -1;
+    float scale = 0.0f, offset = 0.0f;
+};
+
 class ModMatrix
 {
 public:
     /** Reads the 64 slots from the parameter snapshot. */
     void compile (const float* base) noexcept;
 
+    const LfoLevelRoute& lfoLevelRoute (int osc) const noexcept { return levelRoutes[osc]; }
     int size() const noexcept { return count; }
     /** Bit k: some compiled slot reads source id k (as source or aux). `globalSourceMask`: the same for the slots whose destination is not a voice parameter. */
     uint64_t sourceMask() const noexcept { return srcMask; }
@@ -221,6 +230,7 @@ public:
     void evaluate (const EvalContext& ctx) const noexcept;
 
 private:
+    LfoLevelRoute levelRoutes[4];
     CompiledSlot slots[kNumModSlots];
     uint8_t voiceIdx[kNumModSlots] = {};
     uint8_t globalIdx[kNumModSlots] = {};

@@ -457,6 +457,36 @@ void ModMatrix::compile (const float* base) noexcept
         if (c.global)
             globalSrcMask |= bits;
     }
+    for (int o = 0; o < 4; ++o)
+    {
+        auto& route = levelRoutes[o];
+        route = {};
+        const CompiledSlot* level = nullptr;
+        for (int i = 0; i < count; ++i)
+            if (slots[i].dest == pi.osc[o].level)
+            {
+                if (level != nullptr) { level = nullptr; break; }
+                level = &slots[i];
+            }
+        if (!level || !level->classicTransfer || level->curve || level->aux || level->hasPower || level->hasSlew
+            || level->hasDelay || (amountTargetMask & (uint64_t (1) << level->index)) != 0)
+            continue;
+        for (int l = 0; l < 10; ++l)
+            if (level->source == srcLfo (l))
+            {
+                // A modulation of the source clock or shape needs the full control evaluator.
+                bool modulated = false;
+                for (int i = 0; i < count; ++i)
+                    modulated |= pmt.owner[slots[i].dest] == level->source;
+                if (!modulated)
+                {
+                    route.lfo = l;
+                    route.scale = level->amount * level->width * level->auxOut;
+                    route.offset = level->bipolar ? -0.5f * route.scale : 0.0f;
+                }
+                break;
+            }
+    }
     // the points of a custom LFO shape that follow a source read that source too
     if (content != nullptr)
         for (const CompiledShape& cs : content->lfo)

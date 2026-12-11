@@ -2612,6 +2612,56 @@ TEST (voice_classic_env1_lfo_delay_hold_and_prefader_crossmod)
 
 // An imported VoiceAmp modulation scales every voice linearly (gain 1 + modulation, knob domain [0, 2]); a bipolar velocity at 100 % gives gain 2 at
 // velocity 127, 1 near velocity 64 and about 0 at velocity 1. The native path keeps the dB law of master.volume.
+TEST (voice_imported_lfo_level_reads_a_corner_between_two_equal_tick_endpoints)
+{
+    // At 120 BPM a quarter lasts 24000 frames. The complete notch fits inside
+    // tick [992,1024), during ENV1 release. Its two control endpoints are unity.
+    auto render = [] (bool notch, int block)
+    {
+        auto e = make();
+        set (*e, "matrix.classic_transfer", 1);
+        set (*e, "osc1.unison.law", 1);
+        set (*e, "osc1.random_phase", 0);
+        set (*e, "osc1.level", 0);
+        set (*e, "osc1.destination", 4);
+        set (*e, "env1.attack", 0);
+        set (*e, "env1.release", 100);
+        set (*e, "lfo1.shape", kLfoShapeCustom);
+        set (*e, "lfo1.sync", 1);
+        set (*e, "lfo1.division", 8);
+        set (*e, "lfo1.smooth", 0);
+        set (*e, "mod01.source", srcChoice ("lfo1"));
+        set (*e, "mod01.destination", dstChoice ("osc1.level"));
+        set (*e, "mod01.amount", 100);
+        StateContent content;
+        ContentLfoShape sh;
+        sh.lfo = 1;
+        sh.points = { { 0, 1, 0 }, { 1000.f / 24000, 1, 0 }, { 1008.f / 24000, notch ? 0.f : 1.f, 0 },
+                      { 1016.f / 24000, 1, 0 }, { 1, 1, 0 } };
+        content.lfoShapes.push_back (sh);
+        e->setContent (content);
+        TransportInfo tr;
+        tr.bpm = 120;
+        e->setTransport (tr);
+        return sbtest::render (*e, { sbtest::noteOn (0, 60), sbtest::noteOff (896, 60) }, 1152, block).left;
+    };
+    for (int block : { 17, 256 })
+    {
+        const auto flat = render (false, block);
+        const auto notch = render (true, block);
+        float peak = 0;
+        for (int i = 960; i < 1040; ++i)
+        {
+            const float diff = std::fabs (flat[i] - notch[i]);
+            if (i < 999)
+                CHECK_NEAR (diff, 0, 1e-6f);
+            else
+                peak = std::max (peak, diff);
+        }
+        CHECK (peak > 0.001f);
+    }
+}
+
 TEST (voice_classic_voice_amp_linear_gain_and_pd_phase)
 {
     auto level = [] (bool classic, int velocity)

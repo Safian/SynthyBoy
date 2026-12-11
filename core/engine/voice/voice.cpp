@@ -23,6 +23,9 @@ namespace synth
 namespace
 {
 
+// Imported wavetable gain measured on a constant cycle before the unity-DC output filter.
+constexpr float classicWavetableGain = 1.00667108f;
+
 /** Whole octaves of an octave modulation: the sum rounded at steps of 1.1 (thresholds at 0.55, 1.65, 2.75 ..., symmetric below zero; a depth of 10 % over a span of 10 octaves is 1, 25 % is 2, 38 % is 3, m-450 and m-452). */
 inline float octaveSteps (float v) noexcept { return std::round (v * (1.0f / 1.1f)); }
 
@@ -1709,7 +1712,7 @@ void Voice::tick (const TickGlobals& g, int voiceIndex, int periodPos) noexcept
     }
     linearFilterBlend = g.base[pi.filterLinearBlend] >= 0.5f;
     const bool classicWarpTransfer = g.base[pi.classicWarpTransfer] >= 0.5f;
-    bool oscCrossPreFader[4] = {};
+    std::fill_n (oscCrossPreFader, 4, false);
     if (g.base[pi.classicMatrixTransfer] >= 0.5f)
     {
         const uint64_t mSrc = g.matrix != nullptr ? g.matrix->sourceMask() : 0u;
@@ -1943,8 +1946,6 @@ void Voice::tick (const TickGlobals& g, int voiceIndex, int periodPos) noexcept
             }
             t.frame = op.frame;
             t.frameSpread = op.frameSpread;
-            // Imported wavetable gain measured on a constant cycle, before the unity-DC output filter.
-            constexpr float classicWavetableGain = 1.00667108f;
             t.level = op.law == 1 ? op.level * classicWavetableGain : op.level;
             t.startPhase = op.law == 1 ? P (oi.phase) * (1.0f / 360.0f) : 0.0f;
             t.pan = std::clamp (op.pan + vcPan, -1.0f, 1.0f);
@@ -2415,6 +2416,54 @@ void Voice::render (const MixOut& out, int n, int t0) noexcept
     }
 }
 
+// The matrix supplies the end-of-span level. For a direct custom LFO route
+// the carrier needs the knob at each host frame, including a corner or wrap
+// inside the span. The two carrier phases smooth the same frame's target.
+const float* Voice::lfoLevelTargets (int o, int pos, int n, float* targets) const noexcept
+{
+    if (!oscTick[o].exactBand || oscPart[o].voicesRaw != 1 || oscCrossPreFader[o] || !gl->matrix || !gl->lfoContent)
+        return nullptr;
+    const auto& route = gl->matrix->lfoLevelRoute (o);
+    if (route.lfo < 0)
+        return nullptr;
+    const LfoIdx& li = pidx->lfo[route.lfo];
+    const auto& shape = gl->lfoContent->lfo[route.lfo];
+    const float* base = gl->base;
+    const int sync = static_cast<int> (base[li.sync] + 0.5f);
+    if (!shape.present || shape.anyMod || base[li.shape] != 12 || base[li.syncType] != 0 || sync < 1 || sync > 3
+        || base[li.smooth] >= 0.5f || base[li.fadeIn] > 0 || base[li.direction] != 0 || (li.swing >= 0 && base[li.swing] > 0) || base[li.stereo] != 0)
+        return nullptr;
+    const double beatStep = gl->bpm / (120.0 * gl->sampleRate);
+    if (base[li.delay] > 0 && syncedDelayTime <= base[li.delay] * 0.001 + 0.5 * beatStep)
+        return nullptr; // the existing gate holds the first point, even when followed by a vertical jump
+    const int frames = spanEnd - spanStart;
+    const float rate = lfoRateHz (sync, 0, static_cast<int> (base[li.division] + 0.5f), gl->bpm, 0, 0, 0, 0);
+    const double step = vc.lfoFactor * rate / gl->sampleRate;
+    const double end = lfoCore[route.lfo].offset + static_cast<double> (base[li.phase]) / 360.0;
+    const double start = end - step * frames;
+    const auto& fixed = shape.fixed;
+    // A flat segment spanning the whole tick already has the correct scalar target.
+    const double cycle = std::floor (end);
+    if (start >= cycle)
+    {
+        const auto first = fixed.points.begin();
+        const auto last = first + fixed.numPoints;
+        const auto next = std::upper_bound (first, last, start - cycle,
+            [] (double phase, const shapes::Point& point) { return phase < point.x; });
+        if (next != first && next != last && end - cycle < next->x && (next[-1].step || next[-1].y == next->y))
+            return nullptr;
+    }
+    const float baseKnob = std::sqrt (std::max (0.0f, base[pidx->osc[o].level] * 0.01f));
+    for (int k = 0; k < n; ++k)
+    {
+        const double phase = end - (frames - pos - k - 1) * step;
+        const float value = clamp01 (fixed.evaluate (static_cast<float> (phase - std::floor (phase))));
+        const float knob = clamp01 (baseKnob + (route.offset + value * route.scale));
+        targets[k] = (knob * knob) * classicWavetableGain;
+    }
+    return targets;
+}
+
 void Voice::renderSpan (const MixOut& out, int n, int t0, int outOffset) noexcept
 {
     const int rampPos = t0 - spanStart;
@@ -2779,8 +2828,10 @@ void Voice::renderSpan (const MixOut& out, int n, int t0, int outOffset) noexcep
         {
             const bool gate = plainAmpRoute && oscEnv1[o] && w0 == 1.0f && w1 == 1.0f
                 && (!lib[o] || !lib[o]->libraryRunning());
+            float levelTargets[kControlPeriod];
+            const float* levels = lfoLevelTargets (o, rampPos, n, levelTargets);
             filtered = osc[o].render (rampPos, n, oscL[o], oscR[o], cross, gl->sampleRate, gate ? ampK : nullptr,
-                                      gate && meterRaw ? rawL : nullptr, gate && meterRaw ? rawR : nullptr, frames);
+                                      gate && meterRaw ? rawL : nullptr, gate && meterRaw ? rawR : nullptr, frames, levels);
             classicAmpFiltered |= filtered;
             if (w0 != 1.0f || w1 != 1.0f)
             {

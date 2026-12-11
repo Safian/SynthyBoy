@@ -1271,10 +1271,10 @@ public:
     /** Returns true when the supplied amplitude was applied inside the two-phase output stage.
         In that case optional rawL/rawR carry the ungated host-frame carrier for source meters. */
     bool render (int t0, int n, float* L, float* R, const float* const* cross, double sampleRate,
-                 const float* classicAmp = nullptr, float* rawL = nullptr, float* rawR = nullptr, int framesInTick = kControlPeriod) noexcept
+                 const float* classicAmp = nullptr, float* rawL = nullptr, float* rawR = nullptr, int framesInTick = kControlPeriod, const float* levels = nullptr) noexcept
     {
         const bool fadingLevel = tick.level == 0.0f && tick.active && morphActive && singleBandCarrier()
-            && (bandLevel > 0.0f || hasClassicAmpTail());
+            && (levels != nullptr || bandLevel > 0.0f || hasClassicAmpTail());
         const bool classic = !pending && tick.law == 1 && tick.wt != nullptr && (tick.level > 0.0f || fadingLevel);
         const uint8_t classicRate = classic && usesWarpDecimator() ? (tick.lowWarp ? kOversampleLow : kOversample) : 0;
         const bool plainClassic = classic && classicRate == 0 && !history.empty();
@@ -1291,7 +1291,7 @@ public:
         if (halfband)
         {
             float midL[kControlPeriod] = {}, midR[kControlPeriod] = {};
-            renderSignal (t0, n, L, R, cross, sampleRate, midL, midR, framesInTick);
+            renderSignal (t0, n, L, R, cross, sampleRate, midL, midR, framesInTick, levels);
             if (rawL != nullptr && rawR != nullptr)
             {
                 std::copy_n (L, n, rawL);
@@ -1335,10 +1335,10 @@ public:
 private:
     // The measured oscillator level closes 5% of the remaining gap on each
     // of the two carrier reads, before the polyphase output filter.
-    float nextBandLevel() noexcept
+    float nextBandLevel (float target) noexcept
     {
-        const float next = bandLevel + 0.05f * (tick.level - bandLevel);
-        bandLevel = next == bandLevel || (tick.level == 0.0f && next < 1e-20f) ? tick.level : next;
+        const float next = bandLevel + 0.05f * (target - bandLevel);
+        bandLevel = next == bandLevel || (target == 0.0f && next < 1e-20f) ? target : next;
         return bandLevel;
     }
 
@@ -1370,7 +1370,7 @@ private:
         }
     }
 
-    void renderSignal (int t0, int n, float* L, float* R, const float* const* cross, double sampleRate, float* midL, float* midR, int framesInTick) noexcept
+    void renderSignal (int t0, int n, float* L, float* R, const float* const* cross, double sampleRate, float* midL, float* midR, int framesInTick, const float* levels = nullptr) noexcept
     {
         if (pending || tick.wt == nullptr || (tick.level <= 0.0f && midL == nullptr)) // pending: the last tick (not yet applied) is silent
         {
@@ -2011,8 +2011,9 @@ private:
                     const float mid = readPhase (pos + (step >> 1));
                     const float panL = lerp (prevBandPanL, bandPanL, t);
                     const float panR = lerp (prevBandPanR, bandPanR, t);
-                    const float firstLevel = nextBandLevel();
-                    const float midLevel = nextBandLevel();
+                    const float target = levels ? levels[k] : tick.level;
+                    const float firstLevel = nextBandLevel (target);
+                    const float midLevel = nextBandLevel (target);
                     L[k] = first * (panL * firstLevel);
                     R[k] = first * (panR * firstLevel);
                     midL[k] = mid * (panL * midLevel);

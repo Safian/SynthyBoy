@@ -262,6 +262,7 @@ private:
     }
     float modulatedSlow (int idx, float base, float delta) const noexcept;
     void clearMod() noexcept;
+    const float* lfoLevelTargets (int oscIndex, int pos, int n, float* targets) const noexcept;
     void planLfoSpan (const TickGlobals& g, int periodPos) noexcept;
     void renderSpan (const MixOut& out, int n, int t0, int outOffset) noexcept;
     void setAmpRampEnd (float stageLength) noexcept;
@@ -451,6 +452,7 @@ private:
     bool linearFilterBlend = false;
     bool oscEnv1[4] = { true, true, true, true };
     bool oscOn[4] = { true, false, false, false };
+    bool oscCrossPreFader[4] = {};
     bool oscWarpOnly[4] = {};   // out of its key range with Key Warp on: the oscillator runs (its signal warps the others) but is not heard
     bool filtOn[2] = { true, false };
     bool filtStale[2] = { false, false };
