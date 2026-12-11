@@ -205,17 +205,17 @@ def observe(dev, row, before, skin, record, output):
 
 @contextmanager
 def disabled_source(dev, view, baseline, controls):
+    from scalars import source_power_button
+
     if view not in OSC:
         yield baseline
         return
-    label, target = OSC[view]
+    _, target = OSC[view]
     if baseline["engine"][target] == 0:
         yield baseline
         return
-    widget = locate(controls, view, f"Osc Native {label} Power")
+    widget = source_power_button(controls, view, baseline["vst"])
     x, y, w, h = widget["rect"]
-    if gate_state(widget["gates"], baseline["vst"]) is not True:
-        raise Unavailable("native oscillator power button is not visible")
     try:
         dev.gesture(x+w//2, y+h//2)
         powered_off = dev.snapshot(display=True)
