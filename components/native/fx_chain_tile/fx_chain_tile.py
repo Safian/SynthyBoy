@@ -221,6 +221,8 @@ def render_icon(frame_index, colour):
                 pen.ellipse((x - sr, y - sr, x + sr, y + sr), fill=colour)
     elif kind == "distortion":
         pts = [(7 + i * 1.4, 16 - 8.0 * math.sin(i * math.pi / 6.0)) for i in range(25)]
+        # 16 - 8 * sin(7 * pi / 6) is exactly 20. Libm rounding can move it below Pillow's pixel boundary.
+        pts[7] = (pts[7][0], 20.0)
         _draw_stroke(pen, pts, colour, sw, scale)
     elif kind == "eq":
         pts = [(7, 20), (14, 10), (22, 18), (30, 11), (41, 20)]
