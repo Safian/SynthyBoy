@@ -19,10 +19,7 @@ See the [project scope](README.md) and [architecture](docs/ARCHITECTURE.md). MPC
 - Read the matching [DSP knowledge](docs/dsp-knowledge/README.md) topic before changing DSP, real-time code, memory use or the display path, and update it with the change.
 
 ## Skin
-- Skin JSON is edited directly in `skin/TUI.json` and `skin/defs_*.json`, then `python3 scripts/skin-format.py`. Every skin change passes `scripts/validate_synthyboy_skin.py`.
-- Generated, never hand-edited: the components listed in `components/native/skin-sync.json`; the repeating tabs (`components/native/tabs/tabs.py`: LFO, RND, Env, Osc, Noise, Filter, Note, Velo); the definition families (the `*.skin_*` tables of `components/sizes.json`, one builder per shape, one table row per definition). Generator: `python3 scripts/sync-skin-from-components.py` (`--check` verifies); hand-kept shapes: `python3 scripts/skin-shapes.py --hand`.
-- Lists: one container, chosen by the token `list.container` (`popup` | `panel`, default `popup`) in `components/sizes.json`; `scripts/build-mpc.sh --list-container` builds one package with the other.
-- Details: skill `synthyboy-skin-lists-ui`.
+- Follow [skin editing and generation](.agents/skills/synthyboy-skin-lists-ui/SKILL.md#skin-editing) and the [shared list contract](.agents/skills/synthyboy-skin-lists-ui/SKILL.md#lists).
 
 ## Build and check
 - Use [build and test](CONTRIBUTING.md#build-and-test) locally and the [MPC build guide](docs/MPC.md#build) for packages. Build only the target architecture. Follow the [release procedure](docs/RELEASE.md) for both architectures.

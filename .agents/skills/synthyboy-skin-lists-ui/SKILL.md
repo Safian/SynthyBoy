@@ -5,11 +5,11 @@ description: SynthyBoy skin and native UI work for the MPC: skin JSON (skin/TUI.
 
 # SynthyBoy skin, native controls, lists and page loading
 
-Each shared MPC component definition exists once, in `skin/defs_<family>.json` (imported by `skin/TUI.json`); instances bind to it. Native components: [components/AGENTS.md](../../../components/AGENTS.md).
+See [native component ownership](../../../components/AGENTS.md) and the [screen layout map](../../../docs/ui-components/screens/README.md).
 
 ## Skin editing
 - The skin is split with the host's `importFiles`. `skin/TUI.json` keeps tabs, info and replacementStrings; definitions live in `skin/defs_<family>.json` (common, env, filter, fx, lfo, macro, master, mixer, mod, osc, play, tuning, voice), listed in its `importFiles`. A definition used by several families lives in `defs_common.json`; keys are unique across all files. After an edit run `python3 scripts/skin-format.py` (one element per line, lossless, keeps duplicate keys).
-- Repeating screens are ONE component each (`oscScreen`, `envScreen`, `lfoScreen`, `filterScreen`, each with its `...Top` parts; the tabs Osc A..D, Sub, Noise, Env 1-6, LFO 1-10, RND 1-4, Filter 1-2 hold instances; the plugin binds the shown oscillator, envelope or LFO). Play, Macros, Mixer, FX, Mod, Note, Velo, Master, Tuning and Voice are one tab body each. Edit the screen component, not the tab. One page per screen component: [docs/ui-components/screens/README.md](../../../docs/ui-components/screens/README.md). Host facts about `importFiles`: [docs/dsp-knowledge/skin-host-behaviour.md](../../../docs/dsp-knowledge/skin-host-behaviour.md); adding a family file: [docs/MPC.md](../../../docs/MPC.md), skin section.
+- Edit the shared screen definition for repeating tabs, not a local copy. The [screen layout map](../../../docs/ui-components/screens/README.md) lists the definitions and instances.
 - Generated parts, never hand-edited (change the component or the table row, run `python3 scripts/sync-skin-from-components.py`; `--check` verifies; rules in [components/AGENTS.md](../../../components/AGENTS.md)): the components of `components/native/skin-sync.json`; the repeating tabs of `skin/TUI.json` (LFO 1..10, RND 1..4, Env 1..6, Osc A..D, Noise, Filter 1/2, Note, Velo; builders and instance tables in `components/native/tabs/tabs.py`); the definition families, one table in `components/sizes.json` per shape, read by one builder of the component that draws the control. `python3 scripts/skin-table-keys.py` lists the tables and their row keys; `python3 scripts/skin-shapes.py --hand` lists the hand-kept shapes. Every other definition is edited directly in `skin/defs_<family>.json` / `skin/TUI.json`. Do not add a tool that rewrites skin definitions from another description.
 - The header faces `skin/hdr_*.png` are committed pictures nothing redraws: when the look of a header cell changes (token, size, Button or Selector recipe), update its `hdr_*.png` by hand in the same commit (draw the face with the recipe the cell uses, without text).
 - Every skin change passes `scripts/validate_synthyboy_skin.py` (JSON Schemas `schemas/skin-tui.schema.json`, `schemas/skin-qlinks.schema.json` plus semantic checks, run before every install; `--schema-only` runs the schemas). It fails (ERROR) on a definition no tab reaches and on a skin PNG no reachable definition names: delete a screen's definitions and pictures together with its generator. A new host finding about the skin format (the host accepts or silently drops a shape) becomes a schema rule in the same commit; see "Skin install checks" and "Skin format schema" in [docs/MPC.md](../../../docs/MPC.md). A warning is not a pass on a device: prove warned forms on the device first.
@@ -54,7 +54,7 @@ Details and evidence: [docs/dsp-knowledge/skin-host-behaviour.md](../../../docs/
 - Skin JSON carries duplicated `version` keys: never round-trip it through a plain JSON load/dump; run `python3 scripts/skin-format.py` and check it prints `rewritten`.
 
 ## Text input is the native keyboard
-Text input (Macro rename, LFO shape name) uses the component `components/native/keyboard` (recipe from tokens, built from the Button recipe): ONE definition (`native keyboard overlay`) in `skin/defs_common.json`, instanced on the Macros, LFO and Play tabs. The host TextEditOverlay does not deliver typed text to a third-party plugin, so each key writes a code into the plugin parameter `TextEdit Key` (`ResetOnGestureEnd`); the plugin keeps the text (`shell-mpc/native_text_entry.h`: `textentry::Model`, plain data; `KeyPort`: per-key debounce, the host delivers one tap as two press events), a Label shows it from the display string of `TextEdit Text`, and `TextEdit Context` opens the keyboard (its display string is the title). Design: [docs/dsp-knowledge/native-text-entry.md](../../../docs/dsp-knowledge/native-text-entry.md).
+Use the [native text entry contract](../../../docs/dsp-knowledge/native-text-entry.md).
 
 ## Page-loading pattern: every screen loads the same way
 The fast Key 61 page-load pattern (Voice, Master, FX card switch) applies to EVERY screen; a screen that breaks a rule is a defect. Measured facts: [docs/dsp-knowledge/mpc-display.md](../../../docs/dsp-knowledge/mpc-display.md).
@@ -71,7 +71,7 @@ The fast Key 61 page-load pattern (Voice, Master, FX card switch) applies to EVE
 
 A measured win on any screen is written back into this list in the same commit.
 
-Host numbers: the skin's `Parameter N` is the HOST INDEX, the position in `shell-mpc/host_list.inc` (only what the skin, a Q-Link or the plugin's own host talk uses; [docs/dsp-knowledge/host-parameters.md](../../../docs/dsp-knowledge/host-parameters.md) lists them). Never type a number: components ask `components/native/host_params`, scripts `scripts/host-param.py`. A new host parameter is appended at the END of `host_list.inc`, never inserted or reordered. A handle not on the list cannot be bound: add its line first.
+Resolve host parameter indices using the [component parameter rules](../../../components/AGENTS.md#mpc-parameter-numbers).
 
 ## Skin tools (`scripts/`, each has `--help`)
 | Tool | Arguments | What it does |

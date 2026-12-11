@@ -4,40 +4,17 @@
 
 - **Key 61:** ARMv7 Cortex-A17, 4 cores at the clock of [m-015](../measurements/README.md#m-015), NEON, RAM [m-016](../measurements/README.md#m-016),
   **no swap** (the OOM killer is the only limit), cores 2-3 isolated by the kernel, the host's
-  audio threads on all four cores, 44.1 kHz, 128-frame block = 2.902 ms, quality tier `low`.
-  `measured: coordinator, /proc on the device; docs/MPC.md`
-- **XL:** ARM64 RK3588 (4x A55 + 4x A76), audio threads pinned to cores 4-7, tier `high,voices=16`.
+  audio threads on all four cores. See [host audio format](../MPC.md#observed-on-the-device).
+- **XL:** ARM64 RK3588 (4 × A55 + 4 × A76), audio threads pinned to cores 4–7. See [device profiles](../MPC.md#quality-profile-per-device).
 - **Memory per SynthyBoy instance (Key 61, tier low):** engine heap [m-043](../measurements/README.md#m-043) (steady / peak),
   [m-044](../measurements/README.md#m-044) allocations; host RSS grows [m-018](../measurements/README.md#m-018) per added SynthyBoy track; 3 tracks leave [m-045](../measurements/README.md#m-045)
   available. The 8.79 MB (8,785,778 B) built-in wavetable bank is per process. This hardware measurement predates both the fixed device voice pool below and the wavetable storage reduction. `measured: m-017, m-043`
 - **Fixed device voice pools:** the Key 61 and XL profiles retire stolen voices immediately into the ghost fade buffer, so they prepare their voice cap plus four spares. Full-control profiles keep all 36 slots for overlapping 50 ms tails. An engine that accepts live profile changes also keeps 36 slots. On Mac arm64, Release, the warmed single-instance heap probe at 44.1 kHz / 128 frames counted 34,339,400 requested bytes (972 allocations) on the Key 61 profile and 45,212,368 (1,477) on XL, down from 66,958,304 (2,486) on both. Full high remained 66,958,304. These are offline heap measurements; physical MPC RSS has not been remeasured. `test: core/tests/test_memory_footprint.cpp, memory_report_single_tiers, memory_fixed_profile_keeps_steal_and_release_audio, memory_growable_low_can_raise_polyphony_without_reprepare`
-- **WtOsc shared MorphScratch and tier-sized history (T5):** `WtOsc::prepareMorph (shared, maxUnison)` takes an engine-shared `MorphScratch` (24,592 B) and sizes the oversampling history to `maxUnison * 127` floats; per oscillator `morphOwnedBytes()` 65,552 B (private scratch, 16 voices) -> 34,864 B (shared, unison 4), 30,688 B less, 2.63 MB over 108 oscillators; bit-identical sound (WTOSC-SHARED-SCRATCH-CHECKSUM, 4 morph types). **Now wired + lazy pools:** `Voice::prepare(sampleRate, maxUnison, sharedMorph, deferPoolAllocs)` wires `SynthEngine`-shared `engineMorphScratch` and `engineShapeScratch`, sizes `WtOsc::history` / `LibOsc` unison pools to `preparedMaxUnison`, moves `LibOsc[4]` to lazy `std::unique_ptr` with per-type (`Sample`/`Granular`/`Spectral`/`Multisample`) payloads and removes inline `fltX`/`fltY[257]`, defers `WtOsc::morphBuf` until `morph.type != 0`, and defers `ClassicFilter::comb`, `filters::Filter`, and `FilterImpl`'s 14-line delay arena until requested by `filterN.model`/`style` (prebuilt off-thread on `fxWorker` during live runs or synchronously offline). Measured offline (`Mac arm64, Release`): `sizeof(synth::Voice) = 29,976 B` (`LibOsc = 3,160 B`, `WtOsc = 3,312 B`, `FilterUnit = 3,304 B`); `synthyboy_test_memory (MEM-BASELINE)` live heap dropped: `tier=low` `38,619,792 -> 19,933,080 B` (`900 -> 367` allocs, `-18.69 MB`, `prepare_voices_ms=0.08`), `tier=xl` `51,544,528 -> 20,928,280 B` (`1,317 -> 424` allocs, `-30.62 MB`, `prepare_voices_ms=0.14`), `tier=high` `77,394,000 -> 22,284,696 B` (`2,150 -> 537` allocs, `-55.11 MB`, `prepare_voices_ms=0.21`), `tier=low_x4` `79,732,320 B` (`1,479` allocs). `measured: Mac arm64, Release; test: core/tests/test_voice.cpp (voice_t044_voice_footprint_and_lazy_allocations), core/tests/test_memory_footprint.cpp`
+- **Voice memory:** `Voice::prepare` uses engine-shared morph and shape scratch, tier-sized `WtOsc` history and lazy `LibOsc` pools per type. Filters and delay arenas allocate when their configurations need them, off-thread for live processing and synchronously offline. Offline heap: [m-066](../measurements/README.md#m-066). Instance size: [m-125](../measurements/README.md#m-125). Tests: `voice_t044_voice_footprint_and_lazy_allocations` and `test_memory_footprint`.
+
 - **Zero-volume voice DSP skip (`kSavingZeroVoice`):** active voices with zero output (`declickPos == 0`, `!fresh`, no audio mod sources, `!needSourceMeters`, and `velZero || (ampZero && allEnv1)`) skip `WtOsc::updateMorph`/`render`, `Noise`, `FilterUnit::set`/`process`, and `LibOsc::render` while keeping envelopes, LFOs, RLFOs, mod matrix, `WtOsc` phase advancement, and release/steal progression exact; filter/DSP state resets on entry and snaps via `filtStale` on wake-up for click-free fade-in (`delay->fadein onset maxStep 0.002681`). `test: core/tests/test_voice.cpp (voice_t048_zero_volume_voice_skip_parity)`
-- **Division is not the bottleneck of the classic Diode loop on the A17:** replacing four
-  independent `sat()` divisions by one (batch inversion, C1) made the filter section 5.5 %
-  SLOWER ([m-020](../measurements/README.md#m-020), A/B/A, every A slower than every B). The loop is bound by
-  the latency of the sample-to-sample recurrence, not by divider throughput.
-  `measured: .hw-local/mpc-perf/noteon-burst/c1-abba-results.md; reverted 39f8323c`
-- **Interleaving two channels did NOT help the classic Diode on the A17:** a bit-identical
-  two-channel pair loop (`9ab6e01b`, not merged) was 4.8 % SLOWER ([m-021](../measurements/README.md#m-021)), A/B/A,
-  every A above every B; Acid control equal). With C1 (+5.5 %) that is two failed levers: the
-  "latency-bound recurrence" explanation is NOT confirmed either (HYPOTHESIS now: register
-  pressure on ARMv7 VFP/NEON; the plain per-channel code at `25aaa77b` is the best measured).
-  Next step must start from a measurement of where the time goes (perf counters / sections),
-  not from another guess. `measured: noteon-burst/pair-abba-results.md`
-- SVF pair loops (`classic_filters.h svfPairLoop`, NEON 2 lanes for model 3) remain; whether they
-  help on the A17 was not measured with A/B/A (HYPOTHESIS).
-- **Bit identity across builds needs `-ffp-contract=off`** when comparing standalone compiles:
-  FMA contraction alone produced "differences" (Bode FIR).
-
-- **Third failed lever, the precomputed 4x4 inverse** (tier-low fast path, branch worktree-agent-af82a810d4a3e202d, not merged): Mac 29 % faster, Key 61 13 % SLOWER (plain median 0.978 -> 1.127 ms, filter section 0.705 -> 0.824 ms, +254 k instructions per block, IPC 0.73 -> 0.81: the extra instructions outweigh the gained overlap). `measured: key61-night-2026-11-21/diode-inverse/job1-results.md (A/B/A x3)`. Rule learned: on the A17 the diode loop is best left as the plain elimination; the Mac is not a predictor for this loop.
-
-## Open
-
-- Diode Saturated Bass filter section is 0.72 ms/block (about 4x the gate). Saturator curve
-  change = sound change; estimated gain small because the chain, not the
-  divide, dominates (HYPOTHESIS).
-- **Key 61 wavetable int16/256-frame device checks:** int16 read CPU per voice on a wavetable patch vs previous float package (A/B/A), load time of a 256-frame table (cold build vs `.sbwt` disk cache), host RSS with two instances loading the same table (`WavetableRegistry`) and with three 256-frame tables, and a mid-note table switch (`saw <-> square`, user table) by ear (not yet measured on hardware).
+- The Key 61 Diode uses per-channel elimination. Device comparisons for batch inversion and interleaving are [m-020](../measurements/README.md#m-020) and [m-021](../measurements/README.md#m-021). SVF model 3 has a two-lane NEON pair loop; its Key 61 speedup is unverified.
+- Use `-ffp-contract=off` when comparing standalone builds for bit identity.
 
 ## Adaptive keyframes, int16 mip storage, and on-demand spectrum
 
@@ -63,23 +40,20 @@
 - A GPU dispatch plus read-back through shared memory suits non-realtime parallel work; whether a GPU FFT pays off is unmeasured (the overlay thread time split decides).
 
 
-## SynthyBoy vs a stock Akai synth (Key 61)
+## Device load
 
-- 8-note chord (MIDI 48 52 55 59 60 64 67 71, vel 100), 30 s, 3 interleaved rounds, spread < 0.2 points, MPC process % of one core, net of each plugin's idle: AIR TubeSynth "Rich Swell" [m-027](../measurements/README.md#m-027); SynthyBoy "Acid Saw Reso" [m-028](../measurements/README.md#m-028) (overlay hidden / visible); "Lorenz Garden" (unison 3, 3 wavetables, 2 filters, chorus + delay, 6 voices) 52.7 / 60.3. Heavy preset about 3x TubeSynth, light preset 1.2-1.6x (see the rows above). Our overlay costs about 8 points idle and 15 during the chord (overlay thread 9-10 %). The claim "costs about as much as Akai's own synths" is NOT supported; not to be written in the user guide. Not compared: Akai wavetable synths (Hype, Mini D, Jura). `measured: key61-night-2026-11-21/cpu-compare/results.md`
+[Key 61 measurements](../measurements/README.md#m-028) report preset- and overlay-dependent CPU use. Refer to the exact patch and overlay state with each result.
 
 ## Device notes
 
-- `openmpc-pm-daemon` runs on the Key 61 (seen since about 09:11): most likely the Open MPC Plugin Manager's own daemon (the owner's install tool); not ours and not an agent's job: leave it alone, never stop it.
-- Host filmstrip cache: `/data/system/var/overlay/tmp/filmstrips` (= `/var/tmp/filmstrips`, persistent on the 4.8 GB `/data`), about 449 MB per app start with Sbtest (205 MB the bare host start + 244 MB the project load of the Sbtest test project: about 204 MB of it are the images of the OTHER stock plugins in that project (Fabric, TouchFX, the AIR effects) and 39.97 MB were our OLD skin, removed by the S0 skin; the earlier reading "244 MB our skin, 5x a stock plugin" was wrong), old files never reused or deleted by the host (cleaned only when a plugin is unloaded); filled `/data` after about 12 restarts. After deleting the files `sync; echo 2 > /proc/sys/vm/drop_caches` is needed to release the space. A BOOT clears it (measured with a software reboot, `.hw-local/mpc-perf/key61-reboot-2026-11-21/`): `/usr/lib/tmpfiles.d/acvs-filmstrips.conf` has `D! /var/tmp/filmstrips 1777 - - -` ("Delete MPC filmstrip cache on each boot"); before the reboot 449,200,992 B / 220 files, after the boot with no project 204,950,824 B / 86 files, after reopening Sbtest 449,200,992 B / 220 files again; an APP restart does NOT clear it and reopening a project writes a full new set (440 files / 898 MB after one app restart).
-
-**XL with the new wavetable storage (package 4cb7934a).** The session's wavetable build time (`open_ms_detail_wavetables`) fell from 440.7 ms (previous package, float storage) to 3.1 ms after opening and 7.8 ms after the owner's test (views, Frame sweeps, table switches, chords); one disk-cache file of 1,640,468 B was written; MPC RSS stayed at 407,272 kB (VmHWM 410,868 kB) during the test. Not measured: the audio CPU of the int16 read (needs a bench A/B). `measured: .hw-local/mpc-perf/xl-wtstore-20261129/`
-
+- The Open MPC Plugin Manager daemon is external to SynthyBoy.
+- The Key 61 host's filmstrip cache lives at `/var/tmp/filmstrips`, backed by persistent storage. An application restart does not clear it. A device reboot clears it through `acvs-filmstrips.conf` and the MPC repopulates it. Host startup and project load account for most of the growth in the tested project. Evidence: `key61-reboot` and `acvs-filmstrips.conf`.
+- On XL the built wavetable disk cache reduces repeated wavetable preparation. Device evidence: `xl-wtstore`; real-time CPU of the int16 read remains unverified.
 
 ## Project open
 
-- **What the plugin costs the host while a project opens** ([m-159](../measurements/README.md#m-159)): until the first audio block the plugin spends 15 ms of the 1.67 s; the longest call is `effMainsChanged` (the engine prepare, 116 ms), the 3813 parameter info calls 3.7 ms in all. A load that keeps the host's progress dialog up for minutes (from the Sounds INSTRUMENTS grid) is not inside a call of the plugin; a script cannot start that load (the grid needs a tap that `mpc-screen.py` does not make), so its cause on the host side is not measured.
+- The [Key 61 project-load measurement](../measurements/README.md#m-159) separates time in plugin callbacks from host work before the first block. The prolonged Sounds-grid dialog was outside the measured plugin calls.
 
-## Engine memory, idle skip & Cortex-A17 compiler flags
+## Engine resources
 
-- **Lazy voice/filter pools & zero-volume voice skip:** Sharing `MorphScratch`/`shapeScratch`/tier-sized unison history across `SynthEngine`, moving `Voice::lib[4]` and `FilterImpl` delay arenas to lazy off-thread pools, and skipping DSP on zero-volume voices reduced offline live heap [m-066](../measurements/README.md#m-066) and gave low idle cost on both XL and Key 61 [m-067](../measurements/README.md#m-067). `test: core/tests/test_voice.cpp` (`voice_t044_voice_footprint_and_lazy_allocations`, `voice_t048_zero_volume_voice_skip_parity`).
-- **Compiler flags A/B/A (Key 61):** Generic `armv7-a + NEON` vs `-mcpu=cortex-a17 -mtune=cortex-a17 -fno-math-errno` + LTO measured [m-073](../measurements/README.md#m-073) across 5 interleaved A/B/A/B/A runs: zero CPU speedup (within 0.2% noise; rejected for toolchain change), though LTO reduced standalone `synthyboy_bench` size by nearly half.
+See the [voice memory implementation](#facts), [device heap and idle result m-067](../measurements/README.md#m-067), and [A17 compiler sensitivity m-073](../measurements/README.md#m-073).
