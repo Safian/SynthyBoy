@@ -71,7 +71,7 @@ The fast Key 61 page-load pattern (Voice, Master, FX card switch) applies to EVE
 
 A measured win on any screen is written back into this list in the same commit.
 
-Resolve host parameter indices using the [component parameter rules](../../../components/AGENTS.md#mpc-parameter-numbers).
+Resolve host parameter indices using the [component parameter rules](../../../components/AGENTS.md#native-ui-parameter-numbers-componentsnativehost_paramshost_paramspy).
 
 ## Skin tools (`scripts/`, each has `--help`)
 | Tool | Arguments | What it does |

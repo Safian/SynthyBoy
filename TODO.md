@@ -12,6 +12,11 @@ Szabály: a kész tétel törlődik (a történet a commit-üzenetekben van). Eg
 - [ ] T-369 [DEVICE] Teszteld a feltöltésre szánt Open MPC ZIP-eket a Key 61-en és az XL-en. Kész, ha a telepítés, hang és gyári preset-betöltés, oldalváltás és Q-Link, tesztprojekt mentése és újranyitása, valamint az eltávolítás sikeres, a kiadási CPU-mérés elkészült, és a verzió, modell és firmware a nyilvános repó alapágának `tested.json` fájljában szerepel.
 
 
+- [ ] Skin Studio: ellenőrizd a Flutter futást macOS, Windows és Linux alatt, a platformcsomagolást, az élő AI szolgáltatót és a Key 61/XL eszközpróbát; kész, ha platformonként van futási és csomagolási bizonyíték. A részletes tervezés a projekt Git-történetében van (`fa7f81791:util/skine_editor/docs`).
+- [ ] Skin Studio: a tartós workspace, a teljes funkcióleltár, az automatikus dashboard beszúrás, a teljes refaktor, a képfoglalat-csere és az áthelyezhető GPU layout terve nincs implementálva; kész, ha a közös tranzakciók, kompatibilitás és elfogadási próbák igazolják az adott funkciót.
+- [ ] Skin Studio AI: a streaming, tartós biztonságos beállítások, költségkeret és képfoglalat-jóváhagyás nincs implementálva; kész, ha a szolgáltatói fixture-ök, az explicit jóváhagyás és a megszakítás ellenőrzése átmegy.
+
+
 ## Kiadási teendők 0.9-től
 
 Ezt a szakaszt a 0.9-es verziótól kell elővenni.
