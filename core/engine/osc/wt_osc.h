@@ -541,6 +541,10 @@ public:
             wtFadeOld = nullptr;
         const Wavetable* const prevWt = tick.wt;
         const int prevLaw = tick.law;
+        if (!havePrev || t.jump || !bandOnly (tick))
+            bandLevel = t.level;
+        prevBandPanL = bandPanL;
+        prevBandPanR = bandPanR;
         const bool prevAudible = havePrev && lastT.active && lastT.level > 0.0f;
         prevCount = curCount;
         for (int i = 0; i < kMaxVoices; ++i)
@@ -706,6 +710,16 @@ public:
         auto addVoice = [&] (float semisOffTotal, float amp, float gainL, float gainR, float framePos, float w0, float w1) noexcept
         {
             curInc[n] = voiceInc (n, t.semis + semisOffTotal, nyq, sampleRate, t.law == 1);
+            if (U == 1 && bandOnly (t))
+            {
+                bandPanL = amp * gainL * panL;
+                bandPanR = amp * gainR * panR;
+                if (!havePrev || t.jump)
+                {
+                    prevBandPanL = bandPanL;
+                    prevBandPanR = bandPanR;
+                }
+            }
             curGainL[n] = amp * gainL * panL * t.level;
             curGainR[n] = amp * gainR * panR * t.level;
             curFrameOf[n] = std::clamp (t.frame + t.frameSpread * framePos, 0.0f, 1.0f);
@@ -1259,7 +1273,9 @@ public:
     bool render (int t0, int n, float* L, float* R, const float* const* cross, double sampleRate,
                  const float* classicAmp = nullptr, float* rawL = nullptr, float* rawR = nullptr, int framesInTick = kControlPeriod) noexcept
     {
-        const bool classic = !pending && tick.law == 1 && tick.wt != nullptr && tick.level > 0.0f;
+        const bool fadingLevel = tick.level == 0.0f && tick.active && morphActive && singleBandCarrier()
+            && (bandLevel > 0.0f || hasClassicAmpTail());
+        const bool classic = !pending && tick.law == 1 && tick.wt != nullptr && (tick.level > 0.0f || fadingLevel);
         const uint8_t classicRate = classic && usesWarpDecimator() ? (tick.lowWarp ? kOversampleLow : kOversample) : 0;
         const bool plainClassic = classic && classicRate == 0 && !history.empty();
         const bool halfband = plainClassic && morphActive && singleBandCarrier();
@@ -1291,6 +1307,7 @@ public:
             classicPlainDirty = true;
             return classicAmp != nullptr;
         }
+        bandLevel = tick.level;
         renderSignal (t0, n, L, R, cross, sampleRate, nullptr, nullptr, framesInTick);
         if (plainClassic)
         {
@@ -1316,6 +1333,15 @@ public:
     }
 
 private:
+    // The measured oscillator level closes 5% of the remaining gap on each
+    // of the two carrier reads, before the polyphase output filter.
+    float nextBandLevel() noexcept
+    {
+        const float next = bandLevel + 0.05f * (tick.level - bandLevel);
+        bandLevel = next == bandLevel || (tick.level == 0.0f && next < 1e-20f) ? tick.level : next;
+        return bandLevel;
+    }
+
     bool singleBandCarrier() const noexcept
     {
         return bandOnly (tick) && curCount == 1 && prevCount == 1 && !history.empty();
@@ -1346,7 +1372,7 @@ private:
 
     void renderSignal (int t0, int n, float* L, float* R, const float* const* cross, double sampleRate, float* midL, float* midR, int framesInTick) noexcept
     {
-        if (pending || tick.wt == nullptr || tick.level <= 0.0f) // pending: the last tick (not yet applied) is silent
+        if (pending || tick.wt == nullptr || (tick.level <= 0.0f && midL == nullptr)) // pending: the last tick (not yet applied) is silent
         {
             const OscTick& eff = pending ? pendingTick : tick;
             if (eff.law == 1 && eff.level <= 0.0f)
@@ -1553,7 +1579,7 @@ private:
         for (int v = 0; v < count; ++v)
         {
             const float a0 = curWarpA[0][v], a1 = curWarpA[1][v];
-            if (curGainL[v] == 0.0f && curGainR[v] == 0.0f && prevGainL[v] == 0.0f && prevGainR[v] == 0.0f)
+            if (midL == nullptr && curGainL[v] == 0.0f && curGainR[v] == 0.0f && prevGainL[v] == 0.0f && prevGainR[v] == 0.0f)
             {
                 warpAa[v][0] = warpAa[v][1] = warpadaa::State{};
                 blepPend[v] = BlepPending{};
@@ -1983,12 +2009,14 @@ private:
                     };
                     const float first = readPhase (pos);
                     const float mid = readPhase (pos + (step >> 1));
-                    const float gl = lerp (prevGainL[v], curGainL[v], t);
-                    const float gr = lerp (prevGainR[v], curGainR[v], t);
-                    L[k] = first * gl;
-                    R[k] = first * gr;
-                    midL[k] = mid * gl;
-                    midR[k] = mid * gr;
+                    const float panL = lerp (prevBandPanL, bandPanL, t);
+                    const float panR = lerp (prevBandPanR, bandPanR, t);
+                    const float firstLevel = nextBandLevel();
+                    const float midLevel = nextBandLevel();
+                    L[k] = first * (panL * firstLevel);
+                    R[k] = first * (panR * firstLevel);
+                    midL[k] = mid * (panL * midLevel);
+                    midR[k] = mid * (panR * midLevel);
                     pos += step;
                 }
                 ph = static_cast<uint32_t> (pos >> 24);
@@ -3251,7 +3279,7 @@ private:
     bool decimatorRuns_ = (synthyboy::measure::off() & synthyboy::measure::kDecimatorRuns) == 0;                  // setDecimatorRuns (): tests and measurements only
     bool lowMorphSingle_ = true;                 // setLowMorphSingleCycle (): tier low reads one cycle where the weight of the new one is 1
     int tableFadeSamples_ = kTableSwitchFadeSamples; // setTableFadeSamples (): the length of the crossfade old -> new table of a table switch
-    bool simpleFast_ = true;                     // WP-3 fast path (setSimpleFast)
+    float bandLevel = 0.0f; // persistent level of the two-phase imported carrier
     const Wavetable* wtFadeOld = nullptr;        // the previous table while the crossfade of a table switch runs
     int wtFadePos = 0;                           // samples of that crossfade done at the start of the current control period
     float wtFadeOldPos[kMaxVoices] = {};         // the frame position each lane had on wtFadeOld at the switch (it stays there for the crossfade)
@@ -3266,8 +3294,10 @@ private:
     BlepPending blepPend[kMaxVoices] = {};
     uint32_t phase[kMaxVoices] = {};
     std::vector<float> history;                  // [voice][kTaps - 1]: the oversampled path's last samples (allocated in prepareMorph ()); the exact 4x form keeps kPreTaps - 1 samples of the 4x signal and then kPostTaps - 1 of the 2x signal there
+    float prevBandPanL = 1.0f, prevBandPanR = 1.0f, bandPanL = 1.0f, bandPanR = 1.0f;
     bool historyDirty = false, classicPlainDirty = false;
     uint8_t classicHistoryRate = 0;
+    bool simpleFast_ = true;                     // WP-3 fast path (setSimpleFast)
     float prevInc[kMaxVoices] = {}, curInc[kMaxVoices] = {}, prevGainL[kMaxVoices] = {}, curGainL[kMaxVoices] = {}, prevGainR[kMaxVoices] = {},
           curGainR[kMaxVoices] = {}, prevFrameOf[kMaxVoices] = {}, curFrameOf[kMaxVoices] = {};
     float curWarpA[2][kMaxVoices] = {};

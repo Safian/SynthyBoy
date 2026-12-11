@@ -335,6 +335,43 @@ TEST (imported_single_carrier_preserves_fractional_phase_across_split_blocks)
     CHECK_NEAR (static_cast<double> (phases[0]) / 4294967296.0, turns - std::floor (turns), 2e-9);
 }
 
+TEST (imported_single_carrier_smooths_level_before_each_halfband_phase)
+{
+    WtOsc osc;
+    osc.prepareMorph();
+    std::vector<std::vector<float>> cosine (1, std::vector<float> (Wavetable::kCycle / 2 + 1)), sine = cosine;
+    cosine[0][0] = 0.5f;
+    Wavetable table;
+    table.build (cosine, sine, false);
+    OscTick t;
+    t.wt = &table;
+    t.active = t.exactBand = true;
+    t.law = 1;
+    t.semis = 60.0f;
+    Rng rng;
+    osc.start (0, 0, rng);
+    float state[classicwt::kHalfbandState] = {};
+    float level = 0;
+    for (int period = 0; period < 12; ++period)
+    {
+        t.level = period == 1 || period == 2 ? 1.0f : period == 3 ? 0.4f : 0.0f;
+        const int frames = period == 1 ? 8 : kControlPeriod;
+        osc.update (t, 48000, rng);
+        osc.updateMorph (48000, period == 0);
+        float l[kControlPeriod], r[kControlPeriod];
+        osc.render (0, 3, l, r, nullptr, 48000, nullptr, nullptr, nullptr, frames);
+        osc.render (3, frames - 3, l + 3, r + 3, nullptr, 48000, nullptr, nullptr, nullptr, frames);
+        for (int k = 0; k < frames; ++k)
+        {
+            const float first = t.level + (level - t.level) * 0.95f;
+            level = t.level + (first - t.level) * 0.95f;
+            const float expected = classicwt::halfbandSample (0.5f * first, 0.5f * level, state);
+            CHECK_NEAR (l[k], expected, 3e-5f);
+            CHECK_NEAR (r[k], expected, 3e-5f);
+        }
+    }
+}
+
 TEST (imported_plain_decimator_follows_the_measured_dc_gate_response)
 {
     float state[classicwt::kHalfbandState] = {};
