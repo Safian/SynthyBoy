@@ -200,6 +200,27 @@ TEST (fx_budget_cheaper_config_of_the_same_type_costs_less)
     CHECK_EQ (s.overSlots, 0xE000u);
 }
 
+TEST (fx_budget_three_band_peak_leaves_room_for_the_last_eq)
+{
+    Stack st (qualityForTier (Tier::low));
+    auto& e = *st.e;
+    setSlot (e, 0, tUtility, 100);
+    setSlot (e, 1, tReverb, 101);
+    setSlot (e, 2, tDistortion, 102, { { "distortion.type", 0 }, { "distortion.filter_order", 0 } });
+    setSlot (e, 3, tDelay, 103, { { "delay.style", 1 }, { "delay.hq", 1 } });
+    setSlot (e, 5, tEq, 105, { { "eq.law", 1 } });
+    for (int bands : { 0, 1, 2, 0 })
+    {
+        setSlot (e, 4, tCompressor, 104, { { "compressor.bands", static_cast<float> (bands) }, { "compressor.limit", 2 } });
+        run (e, 1);
+        const auto status = statusOf (e);
+        CHECK_EQ (status.budgetCenti, 3500);
+        CHECK_EQ (status.requestedCenti, bands == 0 ? 3475 : 3604);
+        CHECK_EQ (status.admittedCenti, bands == 0 ? 3475 : 3391);
+        CHECK_EQ (status.overSlots, bands == 0 ? 0u : (1u << 5));
+    }
+}
+
 TEST (fx_budget_order_decides_who_is_admitted)
 {
     Stack st (lowQuality (35));

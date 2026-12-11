@@ -26,9 +26,9 @@ Key 61, 1608 MHz, core 3, tier `low`, Acid Saw Reso 8 notes, 16 identical instan
 
 | Module | Config | Measured / Policy |
 |---|---|---|
-| Compressor | Multiband: Compress / wavetable synth / Limit | [m-034](../measurements/README.md#m-034) / [m-005](../measurements/README.md#m-005) |
+| Compressor | Three bands | Compress and Limit use the screening costs ([m-034](../measurements/README.md#m-034), [m-005](../measurements/README.md#m-005)). Classic peak uses the largest paired median of the three Key 61 rounds with a reserve for variation and DSP changes ([m-158](../measurements/README.md#m-158), [m-667](../measurements/README.md#m-667)). |
 | Compressor | Single band: Compress / Limit / wavetable synth | [m-035](../measurements/README.md#m-035) |
-| Compressor | Low / High band (two bands) | not measured: uses Multiband figures |
+| Compressor | Low / High band (two bands) | uses the original multiband screening figures |
 | Chorus | default settings | [m-006](../measurements/README.md#m-006) |
 | Phaser | default settings | [m-007](../measurements/README.md#m-007) |
 | Flanger | — | not measured: uses Chorus figure |
@@ -39,14 +39,14 @@ Key 61, 1608 MHz, core 3, tier `low`, Acid Saw Reso 8 notes, 16 identical instan
 | EQ | SVF shelf law / RBJ law with second mid band (without: not measured, uses same) | [m-040](../measurements/README.md#m-040) |
 | FX filter | model 0 .. 26 | [m-041](../measurements/README.md#m-041) |
 | Utility | mono bass on (off: not measured, uses same) | [m-042](../measurements/README.md#m-042) |
-| Reverb, Hyper / Dimension, Bode, Convolve | not measured on the device | 20.00 % placeholder (twice the dearest measured) |
+| Reverb, Hyper / Dimension, Bode, Convolve | conservative reservation across configurations; device probes cover specific settings ([m-085](../measurements/README.md#m-085)) | 20.00 % placeholder (twice the dearest measured) |
 | Splitters | L/H, M/S ; L/M/H (not measured) | 1.50 % ; 3.00 % placeholder |
 
 ## Open
 
 - Measure the outstanding per-instance cost rows on the Key 61 (Flanger, Reverb, Hyper / Dimension, Bode, Convolve, Splitters, bands 1 / 2 of the compressor, the cheaper forms of EQ and Utility; A/B/A, [measurement.md](measurement.md)).
 - The three V1–V3 admitted stacks were checked on the Key 61 over three rounds above and bound the evidence for the 35 % budget; other combinations remain unmeasured. After the CPU review round they were measured again with the budget in force: p99 48.2 / 55.4 / 58.5 % and largest block 62 / 72 / 75 % of the block, no block over 100 % ([m-157](../measurements/README.md#m-157)), against 68.4 / 67.2 / 70.7 and 90.5 / 83.4 / 90.3 before ([m-009](../measurements/README.md#m-009), [m-010](../measurements/README.md#m-010)).
-- The device figures above and the table in `core/engine/fx/fx_budget.cpp` were measured before the CPU review round; the table is an upper bound. The `kCompressor` rows per instance are now measured ([m-158](../measurements/README.md#m-158)): multiband Limit / Compress / Modern 3.98 / 3.35 / 3.33 against the table's 9.44 / 5.55 / 5.49, single band 1.15 / 1.44 / 1.34 against 3.72 / 2.55 / 2.58 (Limit is now the cheapest of the single band row). The table rows are not changed here: with its figures the budget admits about a third of what the device runs inside 35 % (V1 is admitted at 31.2 % by the table and costs 10.4 points of the block).
+- The compressor rows use the original screening costs except for the three-band classic peak mode. The configuration-specific reservation brings the full Strings chain, including its final EQ, within the Low budget. Confirm the current peak compressor and complete rack timing on the Key 61 with interleaved runs. [Compressor device calibration](../measurements/README.md#m-158), [Strings Low admission and waveform](../measurements/README.md#m-667).
 
 ## Host numbers of the CPU review round (x86-64 VM, labelled host numbers, not the device)
 

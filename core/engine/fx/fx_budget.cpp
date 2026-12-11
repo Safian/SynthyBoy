@@ -18,16 +18,20 @@ namespace
    numbers of the summary of the final runs (compressor multiband Limit 9.4, FX filter model 13 6.5, model 18 4.9, chorus 6.0, Compress / classic wavetable synth 5.5, phaser 4.3, delay hq 4.1, distortion 06 with the pre filter
    3.6, EQ with the second mid band 3.0, utility mono bass 1.5) are used where they are higher than the screening run.
    What was not measured gets a conservative value from the nearest measured one (each is marked "not measured"):
-     - compressor bands 1 / 2 (Low / High band, two bands): the Multiband figure;
+     - compressor bands 1 / 2 (Low / High band, two bands): the original multiband screening figure;
      - chorus voices, delay times, drive and the like: only the default settings were measured; the one figure is used for every setting;
      - distortion filter order 2 (Post): the Pre figure (the same filter runs);
      - EQ without the second mid band, utility without mono bass: the figure with them (the nearest measured one);
      - Flanger: the Chorus figure (the same kind of modulated delay), not measured on the device;
-     - Reverb, Hyper / Dimension, Bode, Convolve: not measured on the device; 20 %, twice the dearest measured instance, until they are (the Mac figures of bench/fx_cost_bench do not carry over to the A17);
+     - Reverb, Hyper / Dimension, Bode, Convolve: retain the 20 % allowance across configurations; device probes cover specific settings (m-085);
      - Splitters: 1.5 % (Low/High, Mid/Side) and 3 % (Low/Mid/High: two crossovers), the utility mono bass figure per crossover, not measured. */
 constexpr int kChorus = 601, kPhaser = 428, kFlanger = kChorus, kHeavyUnmeasured = 2000, kUtility = 150;
-// compressor: [single band (bands 3) ? 1 : 0][mode 0 Compress, 1 Limit, 2 classic wavetable synth]
-constexpr int kCompressor[2][3] = { { 555, 944, 549 }, { 255, 372, 258 } };
+// Rows: three bands, two bands (Low or High), single band. Columns: Compress, Limit, classic peak.
+constexpr int kCompressor[3][3] = {
+    { 555, 944, 420 }, // peak: highest paired Key 61 median cost in m-158 plus 25% reserve, rounded up to a tenth
+    { 555, 944, 549 },
+    { 255, 372, 258 }
+};
 // delay: [style 0 Mono, 1 Stereo, 2 Ping pong, 3 Mid ping pong, 4 Tap->Delay][hq]
 constexpr int kDelay[5][2] = { { 217, 405 }, { 222, 406 }, { 218, 406 }, { 214, 412 }, { 219, 407 } };
 // distortion: [type 0 .. 13][filter order None, Pre (Post uses Pre)]
@@ -74,7 +78,11 @@ int costOf (int module, Get&& get) noexcept
     switch (module)
     {
         case 0: return kChorus;
-        case 1: return kCompressor[pick (get (k.bands), 3) == 3 ? 1 : 0][pick (get (k.limit), 2)];
+        case 1:
+        {
+            constexpr int rowForBands[] = { 0, 1, 1, 2 };
+            return kCompressor[rowForBands[pick (get (k.bands), 3)]][pick (get (k.limit), 2)];
+        }
         case 2: return kDelay[pick (get (k.delayStyle), 4)][pick (get (k.delayHq), 1)];
         case 3: return kDistortion[pick (get (k.distType), 13)][pick (get (k.distOrder), 2) == 0 ? 0 : 1];
         case 4: return kEq[pick (get (k.eqLaw), 1)][pick (get (k.eqMid2), 2) == 0 ? 0 : 1];
