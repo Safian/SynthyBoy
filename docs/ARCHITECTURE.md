@@ -61,18 +61,7 @@ Baseline: analog (Sallen-Key-style), dirty, ladder, digital SVF, diode, formant,
 
 ### 3.6 Quality tiers (platform scaling)
 
-A `Quality` struct (not a global) is passed to `Engine::prepare`/`setQuality`:
-
-| Parameter | High (MPC XL) | Medium (between) | Low (MPC Key 61, ARMv7) |
-|-----------|----------------|----------------|------------------|
-| Max voices | 32 | 16 | measured on device, start 8 |
-| Max unison voices per osc | 16 | 8 | 4 |
-| Oversampling | 2× (4× offline render) | 2×/1× | 1× |
-| Wavetable interpolation | spectral | linear | linear |
-| Heavy FX (reverb, flanger) | all | all | reduced reverb quality |
-| Control rate | 1/16 sample | same | 1/32 |
-
-Numbers in the Low/Medium columns are **targets, not claims**: nothing is promised until measured on an MPC Key 61 and an MPC XL (benchmark harness: `bench/` renders a fixed set of presets/notes for N seconds and prints real-time factor and worst block time). Presets store the *requested* settings; the tier only caps them, so a preset sounds the same shape on every device, just cheaper.
+The per-instance `Quality` goes to `IEngine::prepare` or `setQuality`. See [engine tier defaults](QUALITY.md), [MPC device profiles](MPC.md#quality-profile-per-device), and [what the device caps do](usermanual/quality-and-devices.md).
 
 ### 3.7 Real-time rules and tests
 
@@ -85,7 +74,7 @@ Numbers in the Low/Medium columns are **targets, not claims**: nothing is promis
 
 One engine sits behind `IEngine` (`createEngine ()`). The parameter table holds every key; `IEngine::supportsParam` says which keys the engine acts on (`core/engine/engine_support.cpp`), the others are stored, saved and read back but have no effect. **A key is claimed only together with a test that renders it off and on and asserts a measurable difference.**
 
-- **Caps of a tier** (`Quality`): voices, unison, oversampling, interpolation, `fxMask` (bits 0 .. 15, one per effect module; see `docs/QUALITY.md` for tier caps and the tier-low FX budget), and `realtime` (default false = offline, deterministic: the audio block that posts a Convolve rebuild waits for the builder thread and takes the result over in that very block; true = live, the audio thread never waits). The shells set it from the host (live playback true, an offline bounce false). Tier numbers: section 3.6, `docs/QUALITY.md`.
+- **Caps of a tier** (`Quality`): voices, unison, oversampling, interpolation, `fxMask` (bits 0 .. 15, one per effect module; see `docs/QUALITY.md` for tier caps and the tier-low FX budget), and `realtime` (default false = offline, deterministic: the audio block that posts a Convolve rebuild waits for the builder thread and takes the result over in that very block; true = live, the audio thread never waits). The shells set it from the host (live playback true, an offline bounce false). See [quality tier defaults](QUALITY.md).
 - **Content store** (`content_store.h`): `IContentStore::readFile (ContentFileRef, bytes)` checks the SHA-256 of a reference; `MemoryContentStore` (tests, static builds) and `DirectoryContentStore` (`<root>/<pack>/<file>`). `IEngine::setContent (StateContent)` / `setContentStore ()` run on the message thread: the files are decoded there into a snapshot that the audio thread takes over through an atomic pointer without a lock; retired snapshots are freed by the message thread only (tested under the counting `operator new` and ThreadSanitizer).
 - **Macro names** (`content.macro_names`): an array of eight strings in the `content` section, the last member of it, written only when a macro has a name, cleaned and cut to 16 characters on load and on save; additive, the state version stays 4 and an older reader skips it.
 
