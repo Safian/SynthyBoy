@@ -600,6 +600,7 @@ float Voice::customShape (const CompiledShape& cs, float u) noexcept
 float Voice::lfoValue (int l, const TickGlobals& g, float& valueRight, int steps, bool advanceOnly) noexcept
 {
     // V3: the code of lfoValueReference () with the settings of the LFO kept while their inputs are the same (the same expressions of the same values)
+    const bool classic = g.base[pidx->classicMatrixTransfer] >= 0.5f;
     LfoSettings& st = lfoSet[l];
     uint32_t factorBits, concertABits;
     std::memcpy (&factorBits, &vc.lfoFactor, 4);
@@ -608,7 +609,6 @@ float Voice::lfoValue (int l, const TickGlobals& g, float& valueRight, int steps
           && st.concertABits == concertABits && st.sampleRate == g.sampleRate && st.content == g.lfoContent && st.monoCore == g.monoCore))
     {
         const LfoIdx& li = pidx->lfo[l];
-        const bool classic = g.base[pidx->classicMatrixTransfer] >= 0.5f;
         st.shape = static_cast<int> (P (li.shape) + 0.5f);
         st.sync = static_cast<int> (P (li.sync) + 0.5f);
         st.syncType = std::clamp (static_cast<int> (P (li.syncType) + 0.5f), 0, 5);
@@ -655,6 +655,7 @@ float Voice::lfoValue (int l, const TickGlobals& g, float& valueRight, int steps
     const float rate = sync == 4 ? vc.lfoFactor * lfoRateHz (sync, st.rateKnob, st.division, g.bpm, g.concertA, lastSemis, st.keyTranspose, st.keyTune) : st.rate;
     const float knob = st.knob;
     const float delay = st.delay, fade = st.fade;
+    const float delayScale = lfoDelayClockScale (classic, sync, g.bpm);
     const float stereo = st.stereo;
     const bool mono = st.mono;
     const bool host = st.host;
@@ -696,30 +697,29 @@ float Voice::lfoValue (int l, const TickGlobals& g, float& valueRight, int steps
         }
         else
         {
-            lfoCore[l].advance (syncType, knob, rate, delay, dt, !released);
+            lfoCore[l].advance (syncType, knob, rate, delay, dt, !released, delayScale);
             pos = lfoCore[l].position (syncType, knob);
         }
         pos0 = syncType == 0 ? knob - ffloor (knob) : (syncType == 2 ? std::min (knob, 1.0f) : 0.0f);
         lfoReadPos[l] = mono ? g.monoCore[l].offset : lfoCore[l].offset; // display only
     }
     const bool firstEval = (lfoAge[l] == 0.0f);
-    lfoAge[l] += dt;
+    const float gateAge = lfoGateAge (lfoAge[l], delay, delayScale, dt);
     if (advanceOnly)
     {
         lfoSkipped = static_cast<uint16_t> (lfoSkipped | (1u << l));
         return 0.0f;
     }
-    const bool classic = g.base[pidx->classicMatrixTransfer] >= 0.5f;
     const bool seedSmooth = ((lfoSkipped >> l) & 1u) != 0 || (firstEval && classic); // first evaluation starts smoothing at v in imported mode (instead of midpoint 0)
     lfoSkipped = static_cast<uint16_t> (lfoSkipped & ~(1u << l));
     const bool smooth = st.smooth;
     float fadeAmount = 1.0f;
     if (!smooth)
     {
-        if (lfoAge[l] < delay)
+        if (gateAge < delay)
             fadeAmount = 0.0f;
         else if (fade > 0.0f)
-            fadeAmount = clamp01 ((lfoAge[l] - delay) / fade);
+            fadeAmount = clamp01 ((gateAge - delay) / fade);
     }
     const float swing = st.swing;
     const int dir = st.dir;
@@ -782,6 +782,7 @@ float Voice::lfoValueReference (int l, const TickGlobals& g, float& valueRight, 
                 : lfoRateHz (sync, P (li.rate), division, g.bpm, g.concertA, lastSemis, P (li.keyTranspose), P (li.keyTune)));
     const float knob = P (li.phase) * (1.0f / 360.0f);
     const float delay = P (li.delay) * 0.001f, fade = P (li.fadeIn) * 0.001f;
+    const float delayScale = lfoDelayClockScale (classic, sync, g.bpm);
     const float stereo = P (li.stereo) * (1.0f / 720.0f);
     const bool mono = syncType >= 2 && li.mono >= 0 && g.base[li.mono] >= 0.5f && g.monoCore != nullptr;
     const bool host = li.host >= 0 && g.base[li.host] >= 0.5f;
@@ -823,23 +824,23 @@ float Voice::lfoValueReference (int l, const TickGlobals& g, float& valueRight, 
         }
         else
         {
-            lfoCore[l].advance (syncType, knob, rate, delay, dt, !released);
+            lfoCore[l].advance (syncType, knob, rate, delay, dt, !released, delayScale);
             pos = lfoCore[l].position (syncType, knob);
         }
         pos0 = syncType == 0 ? knob - ffloor (knob) : (syncType == 2 ? std::min (knob, 1.0f) : 0.0f);
         lfoReadPos[l] = mono ? g.monoCore[l].offset : lfoCore[l].offset; // display only
     }
     const bool firstEval = (lfoAge[l] == 0.0f);
-    lfoAge[l] += dt;
+    const float gateAge = lfoGateAge (lfoAge[l], delay, delayScale, dt);
     const bool seedSmooth = firstEval && classic;
     const bool smooth = P (li.smooth) >= 0.5f;
     float fadeAmount = 1.0f;
     if (!smooth)
     {
-        if (lfoAge[l] < delay)
+        if (gateAge < delay)
             fadeAmount = 0.0f;
         else if (fade > 0.0f)
-            fadeAmount = clamp01 ((lfoAge[l] - delay) / fade);
+            fadeAmount = clamp01 ((gateAge - delay) / fade);
     }
     const float swing = li.swing >= 0 ? clamp01 (P (li.swing) * 0.01f) : 0.0f;
     const int dir = static_cast<int> (P (li.direction) + 0.5f);

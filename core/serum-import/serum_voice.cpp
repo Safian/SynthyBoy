@@ -1681,9 +1681,10 @@ void Importer::lfo (int i)
                     while (idx < 9 && raw >= kBounds[idx])
                         ++idx;
                     bool cl = false;
-                    const double st = setKey ("delay", kBars[idx] * 2000.0, &cl);
-                    entry (ItemKind::approximated, cl ? Reason::clamped : Reason::tierNote, area, base + "kParamDelay", valueText (delayNode), prefix + ".delay", fmt (st),
-                           "lfo_delay_sync_flattened");
+                    // The engine advances this 120 BPM dial coordinate with the host beat clock.
+                    const double st = setKey ("delay", raw > 0.0 ? kBars[idx] * 2000.0 : 0.0, &cl);
+                    entry (cl ? ItemKind::approximated : ItemKind::imported, cl ? Reason::clamped : Reason::exact, area, base + "kParamDelay", valueText (delayNode), prefix + ".delay", fmt (st),
+                           "lfo_delay_sync_division");
                     consume (delayNode);
                 }
                 else

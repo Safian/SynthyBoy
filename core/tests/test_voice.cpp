@@ -2492,6 +2492,37 @@ TEST (voice_classic_env1_lfo_delay_hold_and_prefader_crossmod)
         CHECK (postRms > 0.2);
     }
 
+    // Change tempo while the initial gate is closed. 32 ms at 120 BPM use
+    // 32 ms of the 100 ms dial; the remaining 68 ms take 136 ms at 60 BPM.
+    {
+        auto e = setup (true);
+        set (*e, "osc1.level", 0.0f);
+        set (*e, "lfo1.shape", static_cast<float> (kLfoShapeCustom));
+        set (*e, "lfo1.sync", 1.0f);
+        set (*e, "lfo1.sync_type", 0.0f);
+        set (*e, "lfo1.delay", 100.0f);
+        set (*e, "lfo1.smooth", 0.0f);
+        set (*e, "mod01.source", srcChoice ("lfo1"));
+        set (*e, "mod01.destination", dstChoice ("osc1.level"));
+        set (*e, "mod01.amount", 100.0f);
+        StateContent content;
+        ContentLfoShape sh;
+        sh.lfo = 1;
+        sh.points = { { 0, 0, 0 }, { 0, 1, 0 }, { 1, 1, 0 } };
+        content.lfoShapes.push_back (sh);
+        e->setContent (content);
+        TransportInfo tr;
+        tr.bpm = 120.0;
+        e->setTransport (tr);
+        const auto first = sbtest::render (*e, { sbtest::noteOn (0, 60) }, 1536, 256);
+        tr.bpm = 60.0;
+        e->setTransport (tr);
+        const auto second = sbtest::render (*e, {}, 8400, 256);
+        CHECK (rmsWindow (first.left, 0, 1536) < 1e-6);
+        CHECK (rmsWindow (second.left, 0, 6500) < 1e-6);
+        CHECK (rmsWindow (second.left, 6600, 7000) > 0.1);
+    }
+
     // 3. Classic pre-fader cross-modulation feeds muted enabled Osc1/Sub into Osc2 warp while silent at mixer.
     {
         auto renderPd = [&] (bool classic, bool osc1On, bool muteSub, bool enableWarp)

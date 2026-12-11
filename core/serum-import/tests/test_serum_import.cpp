@@ -2708,6 +2708,7 @@ TEST (serum_env1_curve_and_lfo_beatsync_delay)
 
     struct DelayCase { double raw; double ms; };
     const DelayCase delays[] = {
+        { 0.0, 0.0 },
         { 0.15, 2000.0 / 512.0 },
         { 0.40, 2000.0 / 256.0 },
         { 0.90, 2000.0 / 64.0 },

@@ -106,6 +106,40 @@ inline float lfoSwing (float u, float sw) noexcept
     return (k + w2) * 0.25f;
 }
 
+/** Imported BeatSync delay uses the delay dial's 120 BPM coordinate. Advance that clock
+    in musical time up to the boundary, then count the fade in real seconds. */
+inline float lfoDelayClockScale (bool classic, int sync, double bpm) noexcept
+{
+    return classic && sync >= 1 && sync <= 3 ? static_cast<float> (bpm / 120.0) : 0.0f;
+}
+
+inline float advanceLfoDelayClock (float& age, float delay, float scale, float dt) noexcept
+{
+    if (scale <= 0.0f || age >= delay)
+    {
+        age += dt;
+        return age < delay ? 0.0f : dt;
+    }
+    const float next = age + dt * scale;
+    if (next < delay)
+    {
+        age = next;
+        return 0.0f;
+    }
+    const float active = (next - delay) / scale;
+    age = delay + active;
+    return active;
+}
+
+/** Modulation is applied at the start of the period. Hold point zero over a tick
+    whose synced delay expires part-way through it. */
+inline float lfoGateAge (float& age, float delay, float scale, float dt) noexcept
+{
+    const float start = age;
+    advanceLfoDelayClock (age, delay, scale, dt);
+    return scale > 0.0f && delay > 0.0f ? start : age;
+}
+
 /** The running offset of an LFO in its sync type: 0 retrigger, 1 free-run (the clock decides, see Voice), 2 envelope,
     3 sustain envelope, 4 loop at point, 5 loop and hold. `position()` is the position on the cycle that the shape is read at (before swing and direction). */
 struct LfoCore
@@ -115,12 +149,12 @@ struct LfoCore
     void restart() noexcept { offset = 0.0f; age = 0.0f; }
 
     /** `knob` is the phase knob in cycles (0 .. 1), `held` is the key (or pedal) state. */
-    void advance (int syncType, float knob, float rateHz, float delaySeconds, float dt, bool held) noexcept
+    void advance (int syncType, float knob, float rateHz, float delaySeconds, float dt, bool held, float delayScale = 0.0f) noexcept
     {
-        age += dt;
-        if (age < delaySeconds)
+        const float active = advanceLfoDelayClock (age, delaySeconds, delayScale, dt);
+        if (active <= 0.0f)
             return; // the offset does not advance during the delay
-        const float inc = rateHz * dt;
+        const float inc = rateHz * active;
         switch (syncType)
         {
             case 2:

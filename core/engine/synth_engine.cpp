@@ -3045,7 +3045,8 @@ void SynthEngine::controlTick() noexcept
         lfoPhase[l] -= ffloor (lfoPhase[l]);   // (ffloor: std::floor for every float, without the libm call)
         const int syncType = static_cast<int> (base[static_cast<size_t> (li.syncType)] + 0.5f);
         if (syncType >= 2 && li.mono >= 0 && base[static_cast<size_t> (li.mono)] >= 0.5f)
-            monoCore[l].advance (syncType, base[static_cast<size_t> (li.phase)] * (1.0f / 360.0f), rate, base[static_cast<size_t> (li.delay)] * 0.001f, fdt, anyDown);
+            monoCore[l].advance (syncType, base[static_cast<size_t> (li.phase)] * (1.0f / 360.0f), rate, base[static_cast<size_t> (li.delay)] * 0.001f, fdt, anyDown,
+                                 lfoDelayClockScale (base[static_cast<size_t> (pi.classicMatrixTransfer)] >= 0.5f, sync, globals.bpm));
     }
     for (int r = 0; r < 4; ++r)
     {
