@@ -18,6 +18,8 @@ SynthyBoy is developed with the community at [Safian/SynthyBoy](https://github.c
 
 ## License
 
+The bundled [factory audio](docs/usermanual/factory-content.md#license) is synthesised from scratch and released under CC0 1.0.
+
 See [LICENSE](LICENSE), [third-party notices](THIRD_PARTY.md) and [NOTICE](NOTICE).
 
 *VST is a registered trademark of Steinberg Media Technologies GmbH.*
