@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "approved": true,
+  "order": 75,
+  "title": "FxDialPill",
+  "sections": [],
+  "fx_dial_pill": {
+    "samples": [
+      {
+        "id": "reverb-row",
+        "file": "fx-dial-pill-reverb-row.png",
+        "alt": "Reverb 5 dials with value capsules (Pre-Delay, Decay, Damp, Width, Mix)",
+        "caption": "76 px dial + centred name + 112 × 36 px value capsule",
+        "kind": "reverb_row"
+      },
+      {
+        "id": "variants",
+        "file": "fx-dial-pill-variants.png",
+        "alt": "Unipolar and bipolar dial and ON/OFF switch capsules",
+        "caption": "Variants: unipolar, bipolar, 112 × 44 px switch ON / OFF",
+        "kind": "variants"
+      }
+    ]
+  }
+}

@@ -1,0 +1,7 @@
+# Python script tests and reference artwork tooling.
+# Copyright (C) 2026 Safian Szabolcs
+# SPDX-License-Identifier: AGPL-3.0-or-later
+Pillow==11.2.1
+numpy==2.5.5
+pypdf==7.3.1
+jsonschema==4.26.0

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<pluginstate>
+  <version file="1" date="2026-01-01-00-00"/>
+  <PLUGIN name="SynthyBoy" format="VST" category="Synth" manufacturer="Safian"
+          version="0.1.0.1" file="/nvme/VST2 Plugins/Safian - VST - SynthyBoy/VST/synthyboy-arm64.so"
+          uid="53665342" isInstrument="1" fileTime="0" infoUpdateTime="0"
+          numInputs="0" numOutputs="2" isShell="0"/>
+  <preset>Muted Honky Tonk</preset>
+  <state>1402.CMlaKA....fQBMDZ....ALkYSID...PY....4B.............................................................................................................................................................................AZumHsA2XPI2amIWXsIhN2TCKhzFbiAkbuclbg0lSg0VYhniHMUGckQFHH8laqkGHT8laqIBKhX1ax0VXzIhNhLWdtQGZ4I1a40xbzEFckIBKhXWYxMWZu4lH5XCKh.WXxEVayIhN6IRagMGckImK18Fa00VYhnSKz3RNv.CLv.SLrHxayMVLtTmaoM2at4hcuk1XkMmH5LCKh71biEiK04VZy8latPVYzUmakIhNwfCKhXVZrQWYxEiKiUGcuYlYhnyLv.CLrHRYtYWLtPVYiEVdhnCNv.CKhTla1EiKyU2bzEVZtIhNw.CKhz1ajASLtL2a0I2XkIhN2vhHs8FYvDiKjU1bzklagQWZu4lH5XiLrHRauQFLw3RXs8VctQmH5fCKhz1ajAiLtL2a0I2XkIhNwjCKhz1ajAiLtPVYyQWZtEFco8lahniMxvhHs8FYvHiKg01a04FchnCMvvhHs8FYvLiKy8VcxMVYhnSL4vhHs8FYvLiKjU1bzklagQWZu4lH5HSLrHRauQFLy3RXs8VctQmH5LCLrHRauQFLz3xbuUmbiUlH5HCLrHRauQFLz3BYkMGco4VXzk1atIhNwLCMrHRauQFLz3RXs8VctQmH5LSMrHRauQFL03xbuUmbiUlH5HCLrHRauQFL03BYkMGco4VXzk1atIhNyLCLrHRauQFL03RXs8VctQmH5PCLrHRauQFL13xbuUmbiUlH5HSLrHRauQFL13BYkMGco4VXzk1atIhNw.yLrHRauQFL13RXs8VctQmH5PSMrHRauQFL23xbuUmbiUlH5HSLrHRauQFL23BYkMGco4VXzk1atIhNw.SLrHRauQFL23RXs8VctQmH5LSMrHRauQFL33xbuUmbiUlH5HiLrHRauQFL33BYkMGco4VXzk1atIhNxbCNrHRauQFL33RXs8VctQmH5LSMrHRauQFL43xbuUmbiUlH5HiLrHRauQFL43BYkMGco4VXzk1atIhNyLyMrHRauQFL43RXs8VctQmH5HSMrHRauQVLv3xbuUmbiUlH5HSNrHRauQVLv3BYkMGco4VXzk1atIhNwbCKhz1ajECLtDVauUmazIhNz.CKhz1ajESLtL2a0I2XkIhNy.CKhz1ajESLtPVYyQWZtEFco8lahniMyvhHs8FYwDiKg01a04FchnyLvvhHig1axU2bt7lahnSLrHxXn8lb0MmKskFdhnCLrHBbnE1bkImKu4lH5DCKh.GZgMWYx4RaogmH5.CKhHWY1Ulbh4xatIhNwvhHxUlckImXtzVZ3IhNvzGKhL1atQWYtQmH5rmHsE1Xx81WtEVakMmH5rkHCUGcuYlYfrBHWElbvIBKhvjQOAxJf.EZgMWYxIBKhHUYrUVXyUFHq.BQkMVX4IBKhLDZuIWcyAxJfHUY1UlbhIBKhLEbxUVXjIBKhHUYy8lHrHhHrHhHc0GKhzFbiAEagk2SyMVMhnSLrHRavMFTrEVdE4lchnSLrHRavMFTrEVdLY1ahnSLrHRavMFUgIlUoU1chnydhHmajIhNvvhH2ElckYUZkcmH5.SerHRavM1S0QGb0QGSo0VZzUlbhnCLrHRavMFTgQFTxU1byUmbkIhNvvhHsA2XPEFYPIWYyMWcxUVPs8VctQmH5LSMt.CL8A</state>
+</pluginstate>
