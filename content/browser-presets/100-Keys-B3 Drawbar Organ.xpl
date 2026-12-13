@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<pluginstate>
+  <version file="1" date="2026-01-01-00-00"/>
+  <PLUGIN name="SynthyBoy" format="VST" category="Synth" manufacturer="Safian"
+          version="0.1.0.1" file="/nvme/VST2 Plugins/Safian - VST - SynthyBoy/VST/synthyboy-arm64.so"
+          uid="53665342" isInstrument="1" fileTime="0" infoUpdateTime="0"
+          numInputs="0" numOutputs="2" isShell="0"/>
+  <preset>B3 Drawbar Organ</preset>
+  <state>1352.CMlaKA....fQBMDZ....ALkYSID...PY....4B.............................................................................................................................................................................AntmHsA2XPI2amIWXsIhN0XCKhzFbiAkbuclbg0lSg0VYhniHBMCHDIWX2IVXxAxSxcVXtIBKhX1ax0VXzIhNhLWdtQGZ4I1a40xbzEFckIBKhXWYxMWZu4lH5XCKh.WXxEVayIhN6IRagMGckImK18Fa00VYhnSKy3xM4jSN4jSN0vhHuM2Xw3xcgYWYzElXrUlH5bCKhXVZrQWYxEiKiUGcuYlYhnCMv.CLrHRYtYWLtHWYrUVXyUlH5TCLrHRauQFLw3xbuUmbiUlH5bCKhz1ajASLtPVYyQWZtEFco8lahniMxvhHs8FYvDiKg01a04FchnCNrHRauQFLx3xbuUmbiUlH5DSNrHRauQFLx3BYkMGco4VXzk1atIhN1HCKhz1ajAiLtDVauUmazIhNz.CKhz1ajAyLtL2a0I2XkIhNwjCKhz1ajAyLtPVYyQWZtEFco8lahniLwvhHs8FYvLiKg01a04FchnyLvvhHs8FYvPiKy8VcxMVYhniLvvhHs8FYvPiKjU1bzklagQWZu4lH5DyLzvhHs8FYvPiKg01a04FchnyL0vhHs8FYvTiKy8VcxMVYhniLvvhHs8FYvTiKjU1bzklagQWZu4lH5LyLvvhHs8FYvTiKg01a04FchnCMvvhHs8FYvXiKy8VcxMVYhniLwvhHs8FYvXiKjU1bzklagQWZu4lH5DCLyvhHs8FYvXiKg01a04FchnCM0vhHs8FYvbiKy8VcxMVYhniLwvhHs8FYvbiKjU1bzklagQWZu4lH5DCLwvhHs8FYvbiKg01a04FchnyL0vhHs8FYvfiKy8VcxMVYhniLxvhHs8FYvfiKjU1bzklagQWZu4lH5HyM3vhHs8FYvfiKg01a04FchnyL0vhHs8FYvjiKy8VcxMVYhniLxvhHs8FYvjiKjU1bzklagQWZu4lH5LyL2vhHs8FYvjiKg01a04FchniL0vhHs8FYw.iKy8VcxMVYhnyLvvhHs8FYw.iKjU1bzklagQWZu4lH5XyLrHRauQVLv3RXs8VctQmH5LCLrHRauQVLw3xbuUmbiUlH5LCNrHRauQVLw3BYkMGco4VXzk1atIhN1HCKhz1ajESLtDVauUmazIhNxTCKhLFZuIWcy4xatIhNwvhHig1axU2btzVZ3IhNvvhHvgVXyUlbt7lahnSLrHBbnE1bkImKskFdhnCLrHhbkYWYxIlKu4lH5DCKhHWY1Ulbh4RaogmH5.SerHxXu4Fck4FchnydhzVXiI2ae4VXsU1bhnyVhLTcz8lYlAxJfbUXxAmHrHBSF8DHq.BTnE1bkImHrHhTkwVYgMWYfrBHDU1XgkmHrHxPn8lb0MGHq.hTkYWYxIlHrHhHrHhTkM2ahvhHhvhHhzUerHRavMFTrEVdOM2X0HhNwvhHsA2XPwVX4Uja1IhNwvhHsA2XPwVX4wjYuIhNwvhHsA2XTElXVkVY2IhN6IhbtQlH5.CKhbWX1UlUoU1chnCL8whHsA2XOUGcvUGcLkVaoQWYxIhNvvhHsA2XPEFYPIWYyMWcxUlH5.CKhzFbiAUXjAkbkM2b0IWYA01a04FchnyL03BLvzG</state>
+</pluginstate>

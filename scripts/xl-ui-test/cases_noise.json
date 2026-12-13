@@ -1,0 +1,466 @@
+[
+  {
+    "id": "oscnoise.enabled.keytrack",
+    "view": "oscnoise",
+    "steps": [
+      {
+        "op": "snapshot",
+        "name": "baseline"
+      },
+      {
+        "op": "expect",
+        "target": "noise.on",
+        "value": 0
+      },
+      {
+        "op": "tap",
+        "control": [
+          "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/Noise Header/Power",
+          "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/Noise Sample Header/Power"
+        ]
+      },
+      {
+        "op": "expect",
+        "target": "noise.on",
+        "change": "only"
+      },
+      {
+        "op": "expect",
+        "target": "noise.type",
+        "value": 0
+      },
+      {
+        "op": "snapshot",
+        "name": "powered"
+      },
+      {
+        "op": "tap",
+        "control": "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/noise.keytrack/button"
+      },
+      {
+        "op": "expect",
+        "target": "noise.keytrack",
+        "change": "only",
+        "from": "powered"
+      }
+    ],
+    "restore": [
+      {
+        "op": "tap",
+        "control": "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/noise.keytrack/button",
+        "if_changed": {
+          "from": "baseline",
+          "target": "noise.keytrack"
+        }
+      },
+      {
+        "op": "tap",
+        "control": [
+          "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/Noise Header/Power",
+          "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/Noise Sample Header/Power"
+        ],
+        "if_changed": {
+          "from": "baseline",
+          "target": "noise.on"
+        }
+      },
+      {
+        "op": "expect",
+        "target": "*",
+        "change": "restored",
+        "from": "baseline"
+      }
+    ]
+  },
+  {
+    "id": "oscnoise.enabled.env1",
+    "view": "oscnoise",
+    "steps": [
+      {
+        "op": "snapshot",
+        "name": "baseline"
+      },
+      {
+        "op": "expect",
+        "target": "noise.on",
+        "value": 0
+      },
+      {
+        "op": "tap",
+        "control": [
+          "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/Noise Header/Power",
+          "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/Noise Sample Header/Power"
+        ]
+      },
+      {
+        "op": "expect",
+        "target": "noise.on",
+        "change": "only"
+      },
+      {
+        "op": "expect",
+        "target": "noise.type",
+        "value": 0
+      },
+      {
+        "op": "snapshot",
+        "name": "powered"
+      },
+      {
+        "op": "tap",
+        "control": "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/noise.env1/button"
+      },
+      {
+        "op": "expect",
+        "target": "noise.env1",
+        "change": "only",
+        "from": "powered"
+      }
+    ],
+    "restore": [
+      {
+        "op": "tap",
+        "control": "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/noise.env1/button",
+        "if_changed": {
+          "from": "baseline",
+          "target": "noise.env1"
+        }
+      },
+      {
+        "op": "tap",
+        "control": [
+          "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/Noise Header/Power",
+          "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/Noise Sample Header/Power"
+        ],
+        "if_changed": {
+          "from": "baseline",
+          "target": "noise.on"
+        }
+      },
+      {
+        "op": "expect",
+        "target": "*",
+        "change": "restored",
+        "from": "baseline"
+      }
+    ]
+  },
+  {
+    "id": "oscnoise.sample-mode.controls",
+    "view": "oscnoise",
+    "steps": [
+      {
+        "op": "snapshot",
+        "name": "baseline"
+      },
+      {
+        "op": "expect",
+        "target": "noise.on",
+        "value": 0
+      },
+      {
+        "op": "expect",
+        "target": "noise.type",
+        "value": 0
+      },
+      {
+        "op": "tap",
+        "control": [
+          "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/Noise Header/Power",
+          "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/Noise Sample Header/Power"
+        ]
+      },
+      {
+        "op": "expect",
+        "target": "noise.on",
+        "change": "only",
+        "from": "baseline"
+      },
+      {
+        "op": "snapshot",
+        "name": "powered"
+      },
+      {
+        "op": "tap",
+        "control": "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/Noise Header/Kind/Sample"
+      },
+      {
+        "op": "expect",
+        "status": {
+          "view": "oscnoise",
+          "state": "visible"
+        }
+      },
+      {
+        "op": "expect",
+        "target": "noise.type",
+        "change": "only",
+        "from": "powered"
+      },
+      {
+        "op": "snapshot",
+        "name": "sample_mode"
+      },
+      {
+        "op": "tap",
+        "control": "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/noise.random_phase/button"
+      },
+      {
+        "op": "expect",
+        "target": "noise.random_phase",
+        "change": "only",
+        "from": "sample_mode"
+      },
+      {
+        "op": "tap",
+        "control": "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/noise.random_phase/button"
+      },
+      {
+        "op": "expect",
+        "target": "*",
+        "change": "restored",
+        "from": "sample_mode"
+      },
+      {
+        "op": "tap",
+        "control": "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/noise.loop/button"
+      },
+      {
+        "op": "expect",
+        "target": "noise.loop",
+        "change": "only",
+        "from": "sample_mode"
+      },
+      {
+        "op": "tap",
+        "control": "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/noise.loop/button"
+      },
+      {
+        "op": "expect",
+        "target": "*",
+        "change": "restored",
+        "from": "sample_mode"
+      },
+      {
+        "op": "tap",
+        "control": "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/noise.bounce/button"
+      },
+      {
+        "op": "expect",
+        "target": "noise.bounce",
+        "change": "only",
+        "from": "sample_mode"
+      },
+      {
+        "op": "tap",
+        "control": "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/noise.bounce/button"
+      },
+      {
+        "op": "expect",
+        "target": "*",
+        "change": "restored",
+        "from": "sample_mode"
+      },
+      {
+        "op": "tap",
+        "control": "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/noise.keytrack [2]/button"
+      },
+      {
+        "op": "expect",
+        "target": "noise.keytrack",
+        "change": "only",
+        "from": "sample_mode"
+      },
+      {
+        "op": "tap",
+        "control": "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/noise.keytrack [2]/button"
+      },
+      {
+        "op": "expect",
+        "target": "*",
+        "change": "restored",
+        "from": "sample_mode"
+      },
+      {
+        "op": "tap",
+        "control": "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/noise.env1 [2]/button"
+      },
+      {
+        "op": "expect",
+        "target": "noise.env1",
+        "change": "only",
+        "from": "sample_mode"
+      },
+      {
+        "op": "tap",
+        "control": "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/noise.env1 [2]/button"
+      },
+      {
+        "op": "expect",
+        "target": "*",
+        "change": "restored",
+        "from": "sample_mode"
+      },
+      {
+        "op": "tap",
+        "control": "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/Noise Sample Header/Kind/Noise"
+      },
+      {
+        "op": "expect",
+        "status": {
+          "view": "oscnoise",
+          "state": "visible"
+        }
+      },
+      {
+        "op": "expect",
+        "target": "*",
+        "change": "restored",
+        "from": "powered"
+      }
+    ],
+    "restore": [
+      {
+        "op": "tap",
+        "control": [
+          "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/Noise Header/Power",
+          "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/Noise Sample Header/Power"
+        ]
+      },
+      {
+        "op": "expect",
+        "target": "*",
+        "change": "restored",
+        "from": "baseline"
+      }
+    ]
+  },
+  {
+    "id": "oscnoise.sound.white-pink-white",
+    "view": "oscnoise",
+    "steps": [
+      {
+        "op": "snapshot",
+        "name": "baseline"
+      },
+      {
+        "op": "expect",
+        "target": "noise.on",
+        "value": 0
+      },
+      {
+        "op": "expect",
+        "target": "noise.type",
+        "value": 0
+      },
+      {
+        "op": "tap",
+        "control": [
+          "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/Noise Header/Power",
+          "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/Noise Sample Header/Power"
+        ]
+      },
+      {
+        "op": "expect",
+        "target": "noise.on",
+        "change": "only",
+        "from": "baseline"
+      },
+      {
+        "op": "snapshot",
+        "name": "powered"
+      },
+      {
+        "op": "expect",
+        "target": "noise.sample",
+        "value": 0
+      },
+      {
+        "op": "tap",
+        "control": "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/Noise Header/Sound/list open"
+      },
+      {
+        "op": "expect",
+        "status": {
+          "choice_list_open": "1"
+        },
+        "ocr": [
+          "White",
+          "Pink"
+        ]
+      },
+      {
+        "op": "tap",
+        "x": 115,
+        "y": 224
+      },
+      {
+        "op": "expect",
+        "status": {
+          "view": "oscnoise",
+          "state": "visible",
+          "choice_list_open": "0"
+        }
+      },
+      {
+        "op": "expect",
+        "target": "noise.sample",
+        "change": "only",
+        "from": "powered"
+      },
+      {
+        "op": "expect",
+        "target": "noise.sample",
+        "value": 1
+      },
+      {
+        "op": "tap",
+        "control": "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/Noise Header/Sound/list open"
+      },
+      {
+        "op": "expect",
+        "status": {
+          "choice_list_open": "1"
+        },
+        "ocr": [
+          "White",
+          "Pink"
+        ]
+      },
+      {
+        "op": "tap",
+        "x": 115,
+        "y": 148
+      },
+      {
+        "op": "expect",
+        "status": {
+          "view": "oscnoise",
+          "state": "visible",
+          "choice_list_open": "0"
+        }
+      },
+      {
+        "op": "expect",
+        "target": "*",
+        "change": "restored",
+        "from": "powered"
+      }
+    ],
+    "restore": [
+      {
+        "op": "tap",
+        "control": [
+          "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/Noise Header/Power",
+          "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/Noise Sample Header/Power"
+        ]
+      },
+      {
+        "op": "expect",
+        "target": "*",
+        "change": "restored",
+        "from": "baseline"
+      }
+    ]
+  }
+]

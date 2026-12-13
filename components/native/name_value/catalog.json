@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "approved": true,
+  "order": 60,
+  "title": "Native name-value field",
+  "sections": [
+    {
+      "images": [
+        {
+          "presentation": "sample",
+          "caption": "Sub · OCT",
+          "file": "catalog-name-value-40.png",
+          "alt": "Native name-value field {size:height.intermediate} px"
+        },
+        {
+          "presentation": "sample",
+          "caption": "Osc · TUNE (the label above the field)",
+          "file": "catalog-name-value-caption-above.png",
+          "alt": "Native name-value field, the label above the field on the left"
+        }
+      ]
+    }
+  ]
+}

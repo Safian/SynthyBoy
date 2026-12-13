@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<pluginstate>
+  <version file="1" date="2026-01-01-00-00"/>
+  <PLUGIN name="SynthyBoy" format="VST" category="Synth" manufacturer="Safian"
+          version="0.1.0.1" file="/nvme/VST2 Plugins/Safian - VST - SynthyBoy/VST/synthyboy-arm64.so"
+          uid="53665342" isInstrument="1" fileTime="0" infoUpdateTime="0"
+          numInputs="0" numOutputs="2" isShell="0"/>
+  <preset>Radiant Pulse Pad</preset>
+  <state>1385.CMlaKA....fQBMDZ....ALkYSID...PY....4B.............................................................................................................................................................................AIumHsA2XPI2amIWXsIhNwPyMrHRavMFTx81YxEVaNEVakIhNhHUXjkVXtQGHPUGayUFHPEFYhvhHl8lbsEFchniHykmazgVdh8VdsLGcgQWYhvhH1Ulbyk1atIhN1vhHvElbg01bhnydhzVXyQWYx4hcuwVcsUlH5zBNtTCKh71biEiK2ElckQWXhwVYhnCMrHhYowFckIWLtLVcz8lYlIhNwXCLvvhHk4lcw3RXzQWXislH5bCLvvhHk4lcw3hbkwVYgMWYhnSLx.CLrHBal8VLtHWXzUlH5DCKhz1ajASLtL2a0I2XkIhN2vhHs8FYvDiKjU1bzklagQWZu4lH5XiLrHRauQFLw3RXs8VctQmH5DSMrHRauQFLx3xbuUmbiUlH5DSNrHRauQFLx3BYkMGco4VXzk1atIhN1HCKhz1ajAiLtDVauUmazIhN0TCKhz1ajAyLtL2a0I2XkIhNwjCKhz1ajAyLtPVYyQWZtEFco8lahniMyvhHs8FYvLiKg01a04FchnSL0vhHs8FYvPiKy8VcxMVYhniLvvhHs8FYvPiKjU1bzklagQWZu4lH5DCLrHRauQFLz3RXs8VctQmH5XCLrHRauQFL03xbuUmbiUlH5HCLrHRauQFL03BYkMGco4VXzk1atIhNxfCKhz1ajASMtDVauUmazIhN1.CKhz1ajAiMtL2a0I2XkIhNxDCKhz1ajAiMtPVYyQWZtEFco8lahnSLyPCKhz1ajAiMtDVauUmazIhNxTCKhz1ajAyMtL2a0I2XkIhNxDCKhz1ajAyMtPVYyQWZtEFco8lahnSN4vhHs8FYvbiKg01a04FchnSKy.CKhz1ajACNtL2a0I2XkIhNxDCKhz1ajACNtPVYyQWZtEFco8lahnSLvLCKhz1ajACNtDVauUmazIhNyTCKhz1ajASNtL2a0I2XkIhNxHCKhz1ajASNtPVYyQWZtEFco8lahnyLybCKhz1ajASNtDVauUmazIhNz.CKhz1ajECLtL2a0I2XkIhNxHCKhz1ajECLtPVYyQWZtEFco8lahnyLyjCKhz1ajECLtDVauUmazIhNy.CKhz1ajESLtL2a0I2XkIhNxHCKhz1ajESLtPVYyQWZtEFco8lahniL2fCKhz1ajESLtDVauUmazIhNy.CKhz1ajEiLtL2a0I2XkIhNyfCKhz1ajEiLtPVYyQWZtEFco8lahniMxvhHs8FYwHiKg01a04FchnCMvvhHig1axU2bt7lahnSLrHhbkYWYxIlKu4lH5DCKhHWY1Ulbh4RaogmH5.SerHxXu4Fck4FchnydhzVXiI2ae4VXsU1bhnyVhLTcz8lYlAxJfHUYy8lHrHhQxEVakIBKhvjQOAxJfTja1UFauAWYhvhHRUlckImXfrBHCg1axU2bhvhHhvhHhvhHhvhHhzUerHRavMFTrEVdOM2X0HhNwvhHsA2XPwVX4Uja1IhNwvhHsA2XPwVX4wjYuIhNwvhHsA2XTElXVkVY2IhN6IhbtQlH5.CKhbWX1UlUoU1chnCL8whHsA2XOUGcvUGcLkVaoQWYxIhNvvhHsA2XPEFYPIWYyMWcxUlH5.CKhzFbiAUXjAkbkM2b0IWYA01a04FchnyL03BLvzG</state>
+</pluginstate>
