@@ -1,7 +1,8 @@
-// SynthyBoy - MPC plugin-drawn layer: host test of time_ruler.h (the round time marks under a graph whose x axis is time, e.g. the envelope display).
+// SynthyBoy - MPC plugin-drawn layer: host tests of the time ruler and its envelope graph geometry and gestures.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "../time_ruler.h"
+#include "../env_graph.h"
 
 #include <cmath>
 #include <cstdio>
@@ -110,6 +111,100 @@ int main()
         const TimeRuler r = makeTimeRuler (1e15, 0.0f, 100000.0f, 1.0f);
         check (r.count >= 2 && r.count <= TimeRuler::kMaxTicks, "a huge ratio of time to step does not overflow the count");
         check (near (rulerStepMs (100.00000000000001 * 8.0, 800.0f, 100.0f), 100.0), "an exact fit is not pushed to the next step by rounding");
+    }
+
+    {
+        EnvGraph graph;
+        graph.place ({ 8, 178, 1264, 368 });
+        graph.setId (42);
+        auto& state = graph.state;
+        using namespace envgraph;
+        // A slow-tempo reference can exceed the editable ms ranges. Its geometry must keep all of the time.
+        state.ghost = true;
+        state.ghostBeats = true;
+        state.ghostTimeScale = axisTimeScale (true, false, 60.0);
+        for (double& t : state.ghostShape.t) t = 1.0;
+        const auto ghost = graph.ghostGeom();
+        check (near (ghost.cu[1], 8000.0) && near (ghost.cu[2] - ghost.cu[1], 16000.0)
+               && near (ghost.cu[6], 64000.0), "reference beat durations are converted without clipping to ms parameter ranges");
+        check (near (axisTimeScale (false, true, 120.0) * 1000.0, 2.0)
+               && near (axisTimeScale (true, false, 120.0) * 2.0, 1000.0)
+               && near (axisTimeScale (true, false, 0.0), 500.0), "zoom units round-trip and invalid tempo uses 120 BPM");
+
+        // FREE zoomed out: successive ruler marks on the empty tail still have distinct positions.
+        state.fill = false;
+        state.zoom = 10000.0;
+        const auto free = graph.geom();
+        check (EnvGraph::xAtTime (free, free.cu[6] + 500.0) > free.x[6]
+               && near (EnvGraph::xAtTime (free, free.cu[6] + 1000.0)
+                        - EnvGraph::xAtTime (free, free.cu[6] + 500.0), 500.0 * free.pxPerUnit),
+               "ruler extends on the empty tail rather than stacking labels at release");
+
+        // A very small non-zero stage must not make the fitted scale numerically unstable.
+        state.fill = true;
+        state.shape.t[0] = 1.0e-12;
+        state.shape.t[1] = normFromTime (state.shape, 1, 2000.0, false);
+        state.shape.t[2] = 0.0;
+        state.shape.t[3] = normFromTime (state.shape, 3, 5.0, false);
+        state.shape.t[4] = normFromTime (state.shape, 4, 500.0, false);
+        const auto locked = graph.geom();
+        check (near (locked.x[6], graph.plot().right()), "locked curve exactly fits even with a tiny nonzero stage");
+        const Rect ruler = graph.zoomRect();
+        graph.touchDown (ruler.x + 200, ruler.y + ruler.h / 2, 100.0);
+        const auto zoomed = graph.touchMove (ruler.x + 240, ruler.y + ruler.h / 2);
+        graph.touchUp (ruler.x + 240, ruler.y + ruler.h / 2);
+        check (zoomed.kind == ChangeKind::Request && graph.edit().handle == EnvGraph::kZoom, "a drag along the ruler of the filled graph requests a zoom");
+        state.fill = false;
+        state.zoom = graph.edit().level * std::exp (40.0 / 160.0);   // the zoom the drag started from
+        const auto unlocked = graph.geom();
+        check (near (unlocked.pxPerUnit, locked.pxPerUnit) && near (unlocked.x[6], locked.x[6]), "the zoom starts from the filled scale and end position");
+
+        // An abandoned drag cannot edit a newly selected envelope or unit.
+        double x, y;
+        graph.handlePoint (Attack, x, y);
+        graph.touchDown (std::lround (x), std::lround (y), 500.0);
+        graph.cancelGesture();
+        check (! graph.touchMove (std::lround (x) + 60, std::lround (y)) &&
+               ! graph.touchUp (std::lround (x) + 60, std::lround (y)), "cancelled graph gesture cannot write");
+
+        // At zero hold, the adjacent attack and hold targets must not reset one another on rapid taps.
+        graph.handlePoint (Attack, x, y);
+        const int ax = std::lround (x), ay = std::lround (y);
+        state.selected = None;
+        graph.touchDown (ax, ay, 1000.0);
+        const auto attackTap = graph.touchUp (ax, ay);
+        check (attackTap.kind == ChangeKind::Request && graph.edit().touched == Attack, "tap selects attack");
+        graph.touchDown (ax + 5, ay, 1100.0);
+        const auto holdTap = graph.touchUp (ax + 5, ay);
+        check (holdTap.kind == ChangeKind::Request && graph.edit().touched == Hold, "adjacent hold tap does not reset a parameter");
+        graph.touchDown (ax + 5, ay, 1200.0);
+        const auto holdDouble = graph.touchUp (ax + 5, ay);
+        check (holdDouble.kind == ChangeKind::Value && graph.edit().handle == Hold && graph.edit().reset, "same-handle double tap still resets");
+
+        namespace gpu = synthyboy_mpc::overlay::gpu;
+        static gpu::SceneData scene;
+        // The standalone geometry test does not load a skin. Give the text ops non-zero font metrics.
+        theme::Look testLook = theme::L();
+        testLook.fValue = 20.0f;
+        testLook.fSmall = 12.0f;
+        testLook.fMin = 8.0f;
+        const auto* previousLook = theme::g_look;
+        theme::g_look = &testLook;
+        state.selected = Attack;
+        gpu::SceneBuilder painter (scene);
+        graph.draw (painter);
+        const char name[] = "ATTACK";
+        check (std::search (scene.text, scene.text + scene.numText, name, name + sizeof name - 1) == scene.text + scene.numText,
+               "the graph writes no name or value of the selected handle (the cells of the page show the values)");
+        state.zoom = 20.0;
+        state.numDots = 1;
+        state.dots[0] = { 2, 0.9f };
+        gpu::SceneBuilder live (scene);
+        graph.drawLive (live);
+        bool disc = false;
+        for (uint32_t i = 0; i < scene.numOps; ++i) disc |= scene.ops[i].op == gpu::kOpDisc;
+        check (! disc, "a live voice beyond the FREE viewport does not pin a dot to its edge");
+        theme::g_look = previousLook;
     }
 
     if (failures == 0)

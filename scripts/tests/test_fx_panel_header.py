@@ -1,7 +1,7 @@
 # Copyright (C) 2026 Safian Szabolcs
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """The FX effect panel header (components/native/fx_panel): no effect title can be cut by the first choice dropdown.
-The width of a title is estimated the way the host draws it: the shared Titillium Web SemiBold at the title em (`fx_panel.title_font`)."""
+The width of a title is estimated the way the host draws it: the shared Titillium Web Bold at the title em (`fx_panel.title_font`)."""
 import json
 import re
 import sys

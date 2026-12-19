@@ -45,6 +45,23 @@ int main()
         putBounded (nullptr, 4, "abc");
         check (b[0] == 'Z', "putBounded with capacity 0 writes nothing");
     }
+    {   // putElided: a text that fits is whole; a longer one ends in "..." (a path: starts with it), inside the capacity and cut between UTF-8 characters
+        char b[12];
+        std::memset (b, 'Z', sizeof b);
+        putElided (b, 8, "abcdefg");
+        check (std::strcmp (b, "abcdefg") == 0, "putElided keeps a text that fits");
+        putElided (b, 8, "abcdefghij");
+        check (std::strcmp (b, "abcd...") == 0 && b[8] == 'Z', "putElided ends a long text in three dots inside the capacity");
+        putElided (b, 8, "abcdefghij", true);
+        check (std::strcmp (b, "...ghij") == 0 && b[8] == 'Z', "putElided keeps the end of a path");
+        putElided (b, 8, "abc\xc3\xa9" "defgh");
+        check (std::strcmp (b, "abc...") == 0, "putElided does not cut a UTF-8 character");
+        char m[16];
+        putElidedMiddle (m, sizeof m, "pack.factory-samples");
+        check (std::strcmp (m, "pack.f...amples") == 0, "putElidedMiddle keeps the start and the end");
+        putElidedMiddle (m, sizeof m, "short");
+        check (std::strcmp (m, "short") == 0, "putElidedMiddle keeps a text that fits");
+    }
 
     // every parameter name of the table: fits, readable (printable ASCII, no leading / trailing blank), unique
     const synthyboy::ParamInfo* table = synthyboy::paramTable();

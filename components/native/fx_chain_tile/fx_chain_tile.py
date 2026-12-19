@@ -11,7 +11,7 @@ import math
 from pathlib import Path
 
 from components.native.host_params import host_params
-from components.native.button.button import TRANSPARENT_HIT, entry as _entry, button as _button, gradient_face, semibold, write_transparent_hit
+from components.native.button.button import TRANSPARENT_HIT, entry as _entry, button as _button, gradient_face, bold, write_transparent_hit
 from components.native.name_value.name_value import _label_component
 from components.native.selector.selector import _image_component, save_png_filter0
 from components.style import (
@@ -139,8 +139,8 @@ def cpu_pill_name():
 
 
 def _cpu_text(pen, box, text, font_px, colour, scale):
-    """`text` centred in `box` (x, y, w, h in px) at `font_px` (the host font of the labels: Titillium Web SemiBold, the shared file)."""
-    font = semibold(font_px * scale)
+    """`text` centred in `box` (x, y, w, h in px) at `font_px` (the host font of the labels: Titillium Web Bold, the shared file)."""
+    font = bold(font_px * scale)
     x, y, w, h = box
     pen.text(((x + w / 2) * scale, (y + h / 2) * scale), text, font=font, fill=colour, anchor="mm")
 
@@ -400,9 +400,9 @@ def build_chain_row_definition():
             remaps += [(f"{alias}On", f"IndexedEnabling/1/2/{numbers[f'{base}{field} + {i}']}"), (f"{alias}Off", f"IndexedEnabling/0/2/{numbers[f'{base}{field} + {i}']}")]
         remaps.append(("CpuOn", f"IndexedEnabling/1/2/{numbers[f'kFxCpu + {i}']}"))
         parts.append(_entry(f"Tile {i + 1}", "fxChainTile", {"version": 1, "handleName": "Data"}, (margin + i * pitch, tile_y, tile_w, tile_h), remaps=remaps,
-                            gates=(f"RangedEnabling/{i + 1}/{max_visible}/{states}/{count}",)))
+                            gates=(host_params.steps_gate(i + 1, max_visible, states, count),)))
     for i in range(max_visible):
-        gates = [f"RangedEnabling/{i + 1}/{max_visible}/{states}/{count}"]
+        gates = [host_params.steps_gate(i + 1, max_visible, states, count)]
         if i == max_visible - 1:
             gates.append(f"IndexedEnabling/{modes['fxchain::CanAdd']}/{modes['fxchain::kModes']}/{view}")
         connector = _gated(_image_component(f"Connector {i + 1}", f"fx_tile_connector_{conn_w}x{conn_h}.png", (margin + tile_w + i * pitch, conn_y, conn_w, conn_h)), gates)
@@ -449,9 +449,9 @@ def render_chain_row_preview():
     total_h = th + 24
     canvas = Image.new("RGBA", (total_w, total_h), _rgba("surface.canvas"))
     draw = ImageDraw.Draw(canvas)
-    font = semibold(_size("fx_chain.label_font"))
+    font = bold(_size("fx_chain.label_font"))
     if font is None:
-        raise FileNotFoundError("Shared Titillium Web SemiBold font file not found")
+        raise FileNotFoundError("Shared Titillium Web Bold font file not found")
     conn = render_connector()
     idle_face = render_tile_face("idle")
     sel_face = render_tile_face("selected")
@@ -484,9 +484,9 @@ def render_states_preview():
     total_w = gap * (len(items) + 2) + len(items) * tw + aw
     canvas = Image.new("RGBA", (total_w, th + 24), _rgba("surface.canvas"))
     draw = ImageDraw.Draw(canvas)
-    font = semibold(_size("fx_chain.label_font"))
+    font = bold(_size("fx_chain.label_font"))
     if font is None:
-        raise FileNotFoundError("Shared Titillium Web SemiBold font file not found")
+        raise FileNotFoundError("Shared Titillium Web Bold font file not found")
     icon_rect = _size("fx_chain.icon_rect")
     label_rect = _size("fx_chain.label_rect")
     y = 12

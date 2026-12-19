@@ -17,6 +17,12 @@ import time
 from PIL import Image, ImageChops, ImageOps
 
 
+@lru_cache(maxsize=1)
+def ssh_options():
+    """The ssh options of every device connection: scripts/device-env.sh --ssh-options."""
+    reader = Path(__file__).resolve().parents[1] / "device-env.sh"
+    return tuple(subprocess.check_output(["bash", str(reader), "--ssh-options"], text=True).split())
+
 class Unavailable(Exception):
     """A prerequisite or independent oracle is unavailable."""
 
@@ -45,7 +51,7 @@ class XL:
                 raise Unavailable(f"MPC helper {tool} is missing; see the hardware test setup")
 
     def remote(self, command, timeout=15):
-        output = subprocess.run(["ssh", "-oBatchMode=yes", "-oConnectTimeout=5", self.host, command],
+        output = subprocess.run(["ssh", *ssh_options(), self.host, command],
                                 capture_output=True, timeout=timeout)
         if output.returncode:
             raise RuntimeError(f"XL SSH {output.returncode}: {output.stderr.decode(errors='replace')[:500]}")

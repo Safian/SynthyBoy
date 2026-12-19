@@ -164,7 +164,7 @@ public:
     void setDecimatorRuns (bool on) noexcept { decimatorRuns_ = on; }
     /** Tests and measurements only: the band limit of the table read of the 4x form as a factor of the host rate (0: the product's, warpBandLimit ()). */
     void setBandLimitFactorForTest (double factor) noexcept { bandLimitTest_ = factor; }
-    /** WP-3 fast path (kSavingOscSimple): off = single-voice, unwarped, unmorphed, static-frame oscillators take the general renderPlain path. */
+    /** Fast path (kSavingOscSimple): off = single-voice, unwarped, unmorphed, static-frame oscillators take the general renderPlain path. */
     void setSimpleFast (bool on) noexcept { simpleFast_ = on; }
     bool isMorphActive() const noexcept { return morphActive; }
     void clearMorphInactive() noexcept { morphAge = 0; }
@@ -891,9 +891,9 @@ public:
                 oldInc[i] = curInc[i];
             const int U = std::clamp (t.voices, 1, kMaxVoices);
             const double nyq = 0.5 * sampleRate;
-            const bool odd = (U & 1) != 0;
+            const int firstPair = U & 1;
             const int pairs = (U + 1) / 2;
-            const int bump = odd ? 0 : 1;
+            const int bump = 1 - firstPair;
             const float divisor = static_cast<float> (std::max (1, U - 1));
             const bool offHit = offOk && offU == U && offMode == t.mode && offLaw == t.law && sameBits (offCurve, t.curve) && sameBits (offRange, t.detuneSemis);
             if (!offHit)
@@ -905,20 +905,15 @@ public:
                 offRange = t.detuneSemis;
                 offOk = true;
             }
-            int n = 0;
-            auto addInc = [&] (float semisOffTotal) noexcept
+            auto writeInc = [&] (int lane, float semisOffTotal) noexcept
             {
-                const float inc = voiceInc (n, t.semis + semisOffTotal, nyq, sampleRate, t.law == 1);
-                curInc[n++] = inc;
+                curInc[lane] = voiceInc (lane, t.semis + semisOffTotal, nyq, sampleRate, t.law == 1);
             };
-            for (int i = 0; i < pairs; ++i)
+            if (firstPair != 0)
+                writeInc (0, stackRatioSemis (t.stack, 0, t.stackRepeat));
+            for (int i = firstPair; i < pairs; ++i)
             {
                 const float stack = stackRatioSemis (t.stack, i, t.stackRepeat);
-                if (odd && i == 0)
-                {
-                    addInc (stack);
-                    continue;
-                }
                 float tt = (static_cast<float> (2 * i + bump)) / divisor;
                 tt = std::clamp (tt, 0.0f, 1.0f);
                 switch (t.mode)
@@ -945,11 +940,13 @@ public:
                 }
                 const bool leftFlat = ((i % 2) == 0) && !(t.law == 1 && U == 2);
                 const float leftSemis = leftFlat ? -semisOff : semisOff;
-                addInc (stack + leftSemis);
-                addInc (stack - leftSemis);
+                // Pair indices end at (U - 1) / 2, so the last right lane is U - 1.
+                const int leftLane = 2 * i - firstPair;
+                writeInc (leftLane, stack + leftSemis);
+                writeInc (leftLane + 1, stack - leftSemis);
             }
-            curCount = n;
-            for (int i = n; i < kMaxVoices; ++i)
+            curCount = U;
+            for (int i = U; i < kMaxVoices; ++i)
                 curInc[i] = curInc[0];
             if (!havePrev || t.jump)
             {
@@ -1861,7 +1858,7 @@ private:
                     pp = frac (pp + 0.60f * a0 * a0 * (probe ? 0.0f : fz[0]));
                 else if (tick.warp[0] != 0)
                     pp = warpPhase (tick.warp[0], pp, a0, tick.warpPhase[0], m0, window, tick.remap, tick.fastMath, tick.law == 1);
-                // classic Pulse (PWM): the part of the cycle after the step holds the first sample of the table frame at full bandwidth (level 0), whatever the band limit of the pitch (m-451)
+                // classic Pulse (PWM): the part of the cycle after the step holds the first sample of the table frame at full bandwidth (level 0), whatever the band limit of the pitch
                 bool holdRaw = tick.law == 1 && tick.warp[0] == kWarpPulse && pp >= 1.0f && !morphing;
                 if (tick.warp[1] == kWarpPdSelfClassic)
                     pp = frac (pp + 0.60f * a1 * a1 * (probe ? 0.0f : fz[2]));
@@ -3091,7 +3088,7 @@ public:
         ph = vgetq_lane_u32 (vph, 0);
         return k;
     }
-    /** WP-3 fast path (single-voice, unwarped, unmorphed, static-frame): overwrites L and R directly, skips second cycle blend, and when MonoGain computes L=R once. */
+    /** Fast path (single-voice, unwarped, unmorphed, static-frame): overwrites L and R directly, skips second cycle blend, and when MonoGain computes L=R once. */
     template <bool Steady, bool MonoGain, typename SampleT>
     static int renderSimpleLanes (float* L, float* R, int t0, int n, uint32_t& ph, const SampleT* cA, float fscale, int N, float pg, float cgl,
                                   float pgr, float cgr, float pinc, float cinc, float invP, float scale = 1.0f) noexcept
@@ -3298,7 +3295,7 @@ private:
     float prevBandPanL = 1.0f, prevBandPanR = 1.0f, bandPanL = 1.0f, bandPanR = 1.0f;
     bool historyDirty = false, classicPlainDirty = false;
     uint8_t classicHistoryRate = 0;
-    bool simpleFast_ = true;                     // WP-3 fast path (setSimpleFast)
+    bool simpleFast_ = true;                     // Fast path (setSimpleFast)
     float prevInc[kMaxVoices] = {}, curInc[kMaxVoices] = {}, prevGainL[kMaxVoices] = {}, curGainL[kMaxVoices] = {}, prevGainR[kMaxVoices] = {},
           curGainR[kMaxVoices] = {}, prevFrameOf[kMaxVoices] = {}, curFrameOf[kMaxVoices] = {};
     float curWarpA[2][kMaxVoices] = {};

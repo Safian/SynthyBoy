@@ -107,10 +107,10 @@ public:
         return at (b == 0 ? ui::voicelayout::kBlockRandom : b == 1 ? ui::voicelayout::kBlockScaling : ui::voicelayout::kBlockTargets);
     }
     /** The rectangles of the native cells (everything the skin owns on the tab: the touch passes through). */
-    static std::array<ui::Rect, 18> nativeCells() noexcept
+    static std::array<ui::Rect, 19> nativeCells() noexcept
     {
         namespace L = ui::voicelayout;
-        return { at (L::kSequenceGrid), at (L::kRowList), at (L::kStepSelect), at (L::kStepValue), at (L::kLength),
+        return { at (L::kEnable), at (L::kSequenceGrid), at (L::kRowList), at (L::kStepSelect), at (L::kStepValue), at (L::kLength),
                  at (L::kRandPan), at (L::kRandDetune), at (L::kRandCutoff), at (L::kRandEnv), at (L::kRandDetune10x),
                  at (L::kScaleEnv), at (L::kScaleLFO), at (L::kScaleLFOMode),
                  at (L::kOscA), at (L::kOscB), at (L::kOscC), at (L::kOscD), at (L::kOscNoise) };
@@ -147,7 +147,9 @@ public:
     {
         (void) nowMs;
         pageTop_ = stack.depth() >= 2 ? stack.id (stack.depth() - 1) : 0;
-        const bool native = inst.nativeVoiceSequenceControls() && pageTop_ == 0;
+        enabled_ = inst.param (power_) >= 0.5f;
+        if (! enabled_) dropGesture();
+        const bool native = enabled_ && inst.nativeVoiceSequenceControls() && pageTop_ == 0;
         sequenceAvailable_ = native;
         const uint64_t preset = inst.stateGeneration();
         if (gestureDown_ && gesturePreset_ != preset)
@@ -155,9 +157,9 @@ public:
 
         // the host writes the virtual targets: the Q-Link of the step and of the row
         float x;
-        if (inst.takeQVirtual (kVirtualStep, x))
+        if (inst.takeQVirtual (kVirtualStep, x) && enabled_)
             selectStep (std::lround (x * (kNumSteps - 1)));
-        if (inst.takeQVirtual (kVirtualRow, x))
+        if (inst.takeQVirtual (kVirtualRow, x) && enabled_)
             selectRow (std::lround (x * (kNumRows - 1)));
         if (native)
             takeNativeSequence (inst);
@@ -165,7 +167,7 @@ public:
 
         // the steps the newest voices play, lit in the grid
         uint8_t mask = 0;
-        if (in.live != nullptr)
+        if (enabled_ && in.live != nullptr)
             for (int v = 0; v < synthyboy::LiveValues::kReadVoices; ++v)
             {
                 const int s = static_cast<int> (std::lround (in.live->voiceStep[v]));
@@ -186,7 +188,7 @@ public:
     {
         if (! ui::Rect { 0, kTabY, w_, kTabH }.contains (x, y))
             return false;
-        return pageTop_ != 0 || ! isNativeControl (x, y);
+        return pageTop_ != 0 || (! at (ui::voicelayout::kEnable).contains (x, y) && (! enabled_ || ! isNativeControl (x, y)));
     }
 
     bool touch (const TouchEvent& ev, UiStack&, IInstanceView& inst, double)
@@ -195,10 +197,14 @@ public:
         {
             gestureDown_ = false;
             if (! covers (ev.x, ev.y))
+            {
+                if (enabled_) activateGroupAt (ev.x, ev.y);
+                publishQGroup (inst);
                 return false;
+            }
             gestureDown_ = true;
             gesturePreset_ = inst.stateGeneration();
-            if (pageTop_ == 0)
+            if (enabled_ && pageTop_ == 0)
                 activateGroupAt (ev.x, ev.y);
             inst.setNativeVoiceState (sequenceState (inst));
             return true;
@@ -232,7 +238,7 @@ public:
     /** A touch on the page outside the native cells selects the group of the block it lies in. */
     void activateGroupAt (int x, int y) noexcept
     {
-        if (blockSequence().contains (x, y))
+        if (blockSequence().contains (x, y) || at (ui::voicelayout::kStepSelect).contains (x, y) || at (ui::voicelayout::kLength).contains (x, y) || at (ui::voicelayout::kStepValue).contains (x, y))
             setActiveGroup (0);
         else if (blockRect (0).contains (x, y))
             setActiveGroup (y >= at (ui::voicelayout::kRandDetune10x).y - 4 ? 2 : 1);   // the 10x switch under the knobs is the first member of SCALING's group
@@ -245,7 +251,7 @@ public:
     /** The hardware knob `slot` (0 .. 3) of the active group turned by `delta` (normalised units): the row in that slot takes it by its kind (the step and row selectors are virtual targets, the value is the selected step's). */
     void turnQ (int slot, double delta, UiStack&, IInstanceView& inst)
     {
-        if (pageTop_ != 0)
+        if (pageTop_ != 0 || inst.param (power_) < 0.5f)
             return;
         const int r = kQ.row (activeGroup_, slot);
         if (r < 0)
@@ -381,7 +387,7 @@ private:
     /** The groups of the page are four, in reading order (STEP, RANDOM, SCALING with the 10x switch, TARGETS): the active one is on Q 1 .. 4, the next three (wrapping) on 5 .. 16. */
     void publishQGroup (IInstanceView& inst)
     {
-        const bool list = pageTop_ != 0;
+        const bool list = pageTop_ != 0 || ! enabled_;
         qSlots_.publish (inst, list ? 0 : kMaxGroups, activeGroup_, [this] (int k, int* t)
         {
             for (int s = 0; s < binding::QTable<kMaxGroups>::kSlots; ++s)
@@ -390,6 +396,8 @@ private:
     }
 
     int params_[kNumRowsTotal] {};
+    const int power_ = uibind::indexOfKey ("voicectl.on");
+    bool enabled_ = true;
     bool sequenceAvailable_ = false;
     int activeGroup_ = 0, activeRow_ = 0, selectedStep_ = 0, length_ = 8;
     uint8_t voiceStepMask_ = 0;

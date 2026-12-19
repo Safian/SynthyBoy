@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 #include "synthyboy/wavetable_edit.h"
+#include "synthyboy/wav_header.h"
 
 #include <algorithm>
 #include <cmath>
@@ -33,13 +34,6 @@ void writeBytes(std::vector<uint8_t>& buf, const void* data, size_t len)
     buf.insert(buf.end(), p, p + len);
 }
 
-void patchU32(std::vector<uint8_t>& buf, size_t offset, uint32_t v)
-{
-    buf[offset] = static_cast<uint8_t>(v & 0xFF);
-    buf[offset + 1] = static_cast<uint8_t>((v >> 8) & 0xFF);
-    buf[offset + 2] = static_cast<uint8_t>((v >> 16) & 0xFF);
-    buf[offset + 3] = static_cast<uint8_t>((v >> 24) & 0xFF);
-}
 } // namespace
 
 bool exportWav(const Wavetable& wt, const ExportOptions& options, std::vector<uint8_t>& outBytes)
@@ -67,26 +61,11 @@ bool exportWav(const Wavetable& wt, const ExportOptions& options, std::vector<ui
     const size_t totalSamples = exportFrameCount * kWaveformSize;
 
     const uint16_t bitsPerSample = is16Bit ? 16 : 32;
-    const uint16_t audioFormat = is16Bit ? 1 : 3; // 1 = PCM, 3 = IEEE Float
-    const uint16_t blockAlign = numChannels * (bitsPerSample / 8);
-    const uint32_t byteRate = sampleRate * blockAlign;
     const uint32_t dataBytes = static_cast<uint32_t>(totalSamples * (bitsPerSample / 8));
 
-    // RIFF chunk header
-    writeBytes(outBytes, "RIFF", 4);
-    const size_t riffSizeOffset = outBytes.size();
-    writeU32(outBytes, 0); // Placeholder for RIFF length
-    writeBytes(outBytes, "WAVE", 4);
-
-    // fmt subchunk
-    writeBytes(outBytes, "fmt ", 4);
-    writeU32(outBytes, 16); // Subchunk1Size for PCM / basic float
-    writeU16(outBytes, audioFormat);
-    writeU16(outBytes, numChannels);
-    writeU32(outBytes, sampleRate);
-    writeU32(outBytes, byteRate);
-    writeU16(outBytes, blockAlign);
-    writeU16(outBytes, bitsPerSample);
+    // RIFF, WAVE and the format; the RIFF size is written at the end
+    outBytes.resize(wavheader::kRiffFmtBytes);
+    wavheader::putRiffFmt(outBytes.data(), 0, numChannels, sampleRate, bitsPerSample);
 
     // classic wavetable synth compatibility 'clm ' chunk
     // Note: classic wavetable synth manual (pages 285-286) documents "extra header information" without publishing
@@ -103,8 +82,8 @@ bool exportWav(const Wavetable& wt, const ExportOptions& options, std::vector<ui
     }
 
     // data subchunk
-    writeBytes(outBytes, "data", 4);
-    writeU32(outBytes, dataBytes);
+    outBytes.resize(outBytes.size() + wavheader::kChunkHeadBytes);
+    wavheader::putChunkHead(outBytes.data() + outBytes.size() - wavheader::kChunkHeadBytes, "data", dataBytes);
 
     // Write samples
     if (is16Bit)
@@ -141,8 +120,7 @@ bool exportWav(const Wavetable& wt, const ExportOptions& options, std::vector<ui
         outBytes.push_back(0);
 
     // Patch RIFF total size: file size - 8 bytes
-    const uint32_t riffSize = static_cast<uint32_t>(outBytes.size() - 8);
-    patchU32(outBytes, riffSizeOffset, riffSize);
+    wavheader::putRiffSize(outBytes.data(), static_cast<uint32_t>(outBytes.size() - 8));
 
     return true;
 }

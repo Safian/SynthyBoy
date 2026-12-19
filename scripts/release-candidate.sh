@@ -13,7 +13,7 @@
 #   --sequential      the check first, the build only when it passed (one heavy slot)
 #   --skip-check      skip the full suite if it already passed at this commit. The photo check still runs.
 #   --screen-base REF compare the current UI against the commit before the work
-#   --allow-dirty     accept uncommitted tracked changes (the archives then do not match a commit)
+#   --allow-dirty     accept uncommitted changes and untracked files (the archives then do not match a commit)
 #   --skin-archive FILE  select one verified skin for both release architectures
 # The version comes from mpc-package/version.xml. Nothing is installed, pushed or tagged.
 # Prints one line per step and the archive paths with their checksums; exit 0 all passed, 1 a step failed, 2 usage.
@@ -38,16 +38,17 @@ while [ $# -gt 0 ]; do
     esac
 done
 [ -n "$url" ] || { echo "release-candidate.sh: --source-url is required" >&2; exit 2; }
-if [ "$allow_dirty" = 0 ] && [ -n "$(git status --porcelain --untracked-files=no)" ]; then
-    echo "release-candidate.sh: the tree has uncommitted changes (commit them or pass --allow-dirty)" >&2; exit 2
+if [ "$allow_dirty" = 0 ] && [ -n "$(git status --porcelain --untracked-files=normal)" ]; then
+    echo "release-candidate.sh: the tree has uncommitted changes or untracked files (commit or remove them, or pass --allow-dirty)" >&2; exit 2
 fi
 version=$(sed -n 's:.*<version>\([0-9][0-9.]*\)</version>.*:\1:p' mpc-package/version.xml | head -n 1)
 [ -n "$version" ] || { echo "release-candidate.sh: no <version> in mpc-package/version.xml" >&2; exit 2; }
 commit=$(git rev-parse --short=8 HEAD)
 [ -n "$out" ] || out="$repo/../.hw-local/mpc-builds/rc-$version-$commit"
 mkdir -p "$out"; out=$(cd "$out" && pwd)
-slot=${BUILDSLOT-"$repo/../.hw-local/tools/buildslot.sh"}
-heavy() { if [ -x "$slot" ] || [ -f "$slot" ]; then bash "$slot" "$@"; else "$@"; fi; }
+. "$repo/scripts/slot-lib.sh"
+sb_slot_init "$repo"
+heavy() { sb_slot "$@"; }
 
 run_check() {   # check-merged.sh takes its own build slots
     local args=()
@@ -58,7 +59,7 @@ run_build() {
     rm -rf "$out/plugin"
     local args=()
     if [ -n "$skin_archive" ]; then args+=(--skin-archive "$skin_archive"); fi
-    heavy bash "$here/build-mpc.sh" --arch all --release --out "$out/plugin" --build-dir "$repo/build-mpc/release-tree" --jobs "$jobs" "${args[@]}" > "$out/build.log" 2>&1
+    heavy bash "$here/build-mpc.sh" --arch all --release --out "$out/plugin" --build-dir "$repo/build-mpc/release-tree" --jobs "$jobs" ${args[@]+"${args[@]}"} > "$out/build.log" 2>&1
 }
 check_status=0; build_status=0
 if [ "$skip_check" = 1 ]; then
@@ -77,7 +78,7 @@ else
 fi
 
 status=0
-if [ "$skip_check" = 1 ]; then echo "check: skipped"
+if [ "$skip_check" = 1 ]; then echo "check: SKIPPED (--skip-check: the full suite did not run in this call; the archives are unverified by it)"
 elif [ "$check_status" = 0 ]; then echo "check: ok ($out/check.summary)"
 else echo "check: FAILED ($out/check.summary)"; grep -E "FAILED|FAIL" "$out/check.summary" | head -n 12; status=1; fi
 case "$build_status" in

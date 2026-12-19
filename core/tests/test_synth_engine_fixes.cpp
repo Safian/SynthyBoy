@@ -8,6 +8,7 @@
 
 #include "synthyboy/engine.h"
 #include "synthyboy/modulation.h"
+#include "synthyboy/mixer_routing.h"
 #include "test_runner.h"
 #include "test_util.h"
 
@@ -19,7 +20,7 @@ constexpr double kSr = 48000.0;
 
 std::unique_ptr<IEngine> make()
 {
-    auto e = createSynthEngine();
+    auto e = createEngine();
     e->setParam (kParamMasterPolyphony, 32.0f);
     e->prepare (kSr, 256, qualityForTier (Tier::high));
     return e;
@@ -226,7 +227,7 @@ TEST (global_voice_source_follows_the_newest_note)
     CHECK (std::fabs (db (held, plain)) > 1.0); // before the fix the route fell back to zero as soon as the last voice ended
 }
 
-// the velocity source is that of the newest key that is still held: when the newest key is released the one before it is the source again (the source plug-in, m-491: a held note of velocity 30 / 127,
+// the velocity source is that of the newest key that is still held: when the newest key is released the one before it is the source again (the source plug-in: a held note of velocity 30 / 127,
 // a second one pressed on top of it and released again, the Wet of a velocity route returned to the first note's value, 43.4 / 79.3 / 43.3 percent)
 TEST (global_velocity_source_falls_back_to_the_previous_held_note_on_release)
 {
@@ -680,7 +681,7 @@ TEST (mixer_solo_routing_and_suppression)
     CHECK (line880Base > 0.05);
 
     // Solo Osc 1 (strip 0): Osc 1 plays, Osc 2 is silenced
-    e->setMixerSolo (0, true);
+    e->setMixerMasks (0, 1u);
     CHECK (e->mixerSolo (0) == true);
     auto rSolo1 = sbtest::render (*e, { sbtest::noteOn (0, 69) }, static_cast<int> (0.5 * kSr), 256);
     double line440Solo1 = line (rSolo1.left, 0.2, 0.45, 440.0);
@@ -689,13 +690,13 @@ TEST (mixer_solo_routing_and_suppression)
     CHECK (db (line880Solo1, line880Base) < -60.0);
 
     // Additive Solo: Also solo Osc 2 (strip 1) -> both play
-    e->setMixerSolo (1, true);
+    e->setMixerMasks (0, 3u);
     auto rSoloBoth = sbtest::render (*e, { sbtest::noteOn (0, 69) }, static_cast<int> (0.5 * kSr), 256);
     CHECK (line (rSoloBoth.left, 0.2, 0.45, 440.0) > 0.05);
     CHECK (line (rSoloBoth.left, 0.2, 0.45, 880.0) > 0.05);
 
     // Clear solo
-    e->clearMixerSolo();
+    e->setMixerMasks (0, 0);
     CHECK (e->mixerSolo (0) == false);
     CHECK (e->mixerSolo (1) == false);
 }
@@ -721,7 +722,7 @@ TEST (mixer_solo_filter_preserves_feeders)
     CHECK (line880Base > 0.05);
 
     // Solo Filter 1 (strip 5)
-    e->setMixerSolo (5, true);
+    e->setMixerMasks (0, 1u << 5);
     auto rSoloFlt = sbtest::render (*e, { sbtest::noteOn (0, 69) }, static_cast<int> (0.5 * kSr), 256);
     double line440Flt = line (rSoloFlt.left, 0.2, 0.45, 440.0);
     double line880Flt = line (rSoloFlt.left, 0.2, 0.45, 880.0);
@@ -730,7 +731,7 @@ TEST (mixer_solo_filter_preserves_feeders)
     // Un-soloed direct path is silenced
     CHECK (db (line880Flt, line880Base) < -60.0);
 
-    e->clearMixerSolo();
+    e->setMixerMasks (0, 0);
 }
 
 TEST (mixer_mute_silences_without_mutating_params)
@@ -746,7 +747,7 @@ TEST (mixer_mute_silences_without_mutating_params)
     CHECK (pLevel != nullptr && pOn != nullptr);
 
     // Mute Osc 1 (strip 0)
-    e->setMixerMute (0, true);
+    e->setMixerMasks (1u, 0);
     CHECK (e->mixerMute (0) == true);
 
     // Parameters in state/preset table MUST NOT be mutated
@@ -757,7 +758,7 @@ TEST (mixer_mute_silences_without_mutating_params)
     CHECK (rms (rMute.left, 0.2, 0.45) < 1.0e-5);
 
     // Unmute restores audio
-    e->setMixerMute (0, false);
+    e->setMixerMasks (0, 0);
     CHECK (e->mixerMute (0) == false);
     auto rUnmute = sbtest::render (*e, { sbtest::noteOn (0, 69) }, static_cast<int> (0.5 * kSr), 256);
     CHECK (rms (rUnmute.left, 0.2, 0.45) > 0.05);
@@ -774,16 +775,107 @@ TEST (mixer_master_mute_independent_of_fx_bypass)
     CHECK (pBypass != nullptr);
 
     // Master mute (strip 9)
-    e->setMixerMute (9, true);
+    e->setMixerMasks (1u << 9, 0);
     CHECK (e->mixerMute (9) == true);
     CHECK (std::fabs (e->getParam (pBypass->id) - 0.0f) < 1.0e-3f);
 
     auto rMute = sbtest::render (*e, { sbtest::noteOn (0, 69) }, static_cast<int> (0.5 * kSr), 256);
-    CHECK (rms (rMute.left, 0.2, 0.45) < 1.0e-6);
+    CHECK (sbtest::peak (rMute.left) == 0.0f);
+    CHECK (sbtest::peak (rMute.right) == 0.0f);
 
-    e->setMixerMute (9, false);
+    e->setMixerMasks (0, 0);
     auto rUnmute = sbtest::render (*e, { sbtest::noteOn (0, 69) }, static_cast<int> (0.5 * kSr), 256);
     CHECK (rms (rUnmute.left, 0.2, 0.45) > 0.05);
+}
+
+TEST (mixer_live_unmute_ramps_a_held_note)
+{
+    auto e = make();
+    auto ref = make();
+    sinePatch (*e);
+    sinePatch (*ref);
+    e->setMixerMasks (1u << 9, 0);
+    for (auto* engine : { e.get(), ref.get() })
+        sbtest::render (*engine, { sbtest::noteOn (0, 69) }, 4096, 128);
+    e->setMixerMasks (0, 0);
+    const auto unmuted = sbtest::render (*e, {}, 128, 128);
+    const auto held = sbtest::render (*ref, {}, 128, 128);
+    CHECK (std::fabs (held.left[0]) > 0.01f);
+    CHECK (std::fabs (unmuted.left[0]) < std::fabs (held.left[0]));
+    CHECK (unmuted.left.back() == held.left.back());
+}
+
+TEST (mixer_stereo_taps_follow_strip_mute_boundaries)
+{
+    for (int muted : { 0, 5, 6, 7, 9 })
+    {
+        auto e = make();
+        sinePatch (*e);
+        set (*e, "osc1.destination", 0.0f);
+        set (*e, "filter.routing", 1.0f);
+        set (*e, "filter2.destination", 2.0f);
+        set (*e, "filter2.bus1_send", 100.0f);
+        e->requestMeters();
+        sbtest::render (*e, {}, 128, 128); // the host already processed a silent block
+        e->setMixerMasks (1u << muted, 0);
+        const auto audio = sbtest::render (*e, { sbtest::noteOn (0, 69) }, 4096, 128);
+        CHECK (sbtest::peak (audio.left) == 0.0f);
+        CHECK (sbtest::peak (audio.right) == 0.0f);
+        LiveValues live;
+        CHECK (e->copyReadout (live));
+        for (int strip : { 0, 5, 6, 7, 9 })
+        {
+            // Generator and filter taps precede their own mute. Bus and MAIN taps follow it.
+            const bool active = strip < muted || (strip == muted && strip < 7);
+            CHECK ((live.stripPeakL[strip] > 0.0f) == active);
+            CHECK ((live.stripPeakR[strip] > 0.0f) == active);
+        }
+    }
+}
+
+TEST (mixer_preset_keeps_the_old_masks_until_the_swap)
+{
+    auto e = make();
+    auto ref = make();
+    for (auto* engine : { e.get(), ref.get() })
+    {
+        sinePatch (*engine);
+        engine->setMixerMasks (0, 1u);
+        auto sounding = sbtest::render (*engine, { sbtest::noteOn (0, 69) }, 4096, 128);
+        CHECK (sbtest::peak (sounding.left) > 0.05f);
+    }
+    auto values = ParamValues::defaults();
+    values.mixerSolo = 1u << 7;   // Bus 1 has no input
+    values.mixerMute = 1u;
+    e->setPresetParams (values);
+    values.mixerSolo = 1u;
+    values.mixerMute = 0u;
+    ref->setPresetParams (values);
+    // Neither the staged values nor edits during loading change the sounding patch.
+    const auto waiting = sbtest::render (*e, {}, 256, 128);
+    CHECK (waiting.left == sbtest::render (*ref, {}, 256, 128).left);
+    e->setMixerMasks (1u << 9, 0u);
+    e->beginPreset();
+    ref->beginPreset();
+    const auto note = sbtest::noteOn (0, 72);
+    const auto fade = sbtest::render (*e, { note }, 128, 128);
+    CHECK (fade.left == sbtest::render (*ref, { note }, 128, 128).left);
+    CHECK (sbtest::peak (fade.left) > 0.05f);
+    for (int i = 0; i < 16 && e->presetSwaps() == 0; ++i)
+    {
+        const auto next = sbtest::render (*e, {}, 128, 128);
+        const auto other = sbtest::render (*ref, {}, 128, 128);
+        if (e->presetSwaps() == 0)
+            CHECK (next.left == other.left);
+        else
+        {
+            CHECK (sbtest::peak (other.left, 0, 32) > 0.0f);
+            CHECK (sbtest::peak (next.left) == 0.0f);
+            CHECK (sbtest::peak (next.right) == 0.0f);
+        }
+    }
+    CHECK (e->presetSwaps() == 1u);
+    CHECK (e->activeVoices() == 1);
 }
 
 TEST (mixer_disabled_source_no_false_solo)
@@ -797,13 +889,13 @@ TEST (mixer_disabled_source_no_false_solo)
     set (*e, "osc2.on", 0.0f);   // Osc 2 is powered off
 
     // Solo the powered-off Osc 2 (strip 1)
-    e->setMixerSolo (1, true);
+    e->setMixerMasks (0, 1u << 1);
 
     // Osc 1 should NOT be silenced because effective solo suppresses false solo on inactive sources
     auto r = sbtest::render (*e, { sbtest::noteOn (0, 69) }, static_cast<int> (0.5 * kSr), 256);
     CHECK (line (r.left, 0.2, 0.45, 440.0) > 0.05);
 
-    e->clearMixerSolo();
+    e->setMixerMasks (0, 0);
 }
 
 TEST (mixer_solo_bus_preserves_upstream_filter_and_feeders)
@@ -845,7 +937,7 @@ TEST (mixer_solo_bus_preserves_upstream_filter_and_feeders)
     CHECK (base880 > 0.05);
 
     // Solo Bus 1 (strip 7): Osc 1 -> Filter 1 -> Bus 1 path must be preserved!
-    e->setMixerSolo (7, true);
+    e->setMixerMasks (0, 1u << 7);
     auto rSoloBus1 = sbtest::render (*e, { sbtest::noteOn (0, 69) }, static_cast<int> (0.5 * kSr), 256);
     const double solo440 = line (rSoloBus1.left, 0.2, 0.45, 440.0);
     const double solo880 = line (rSoloBus1.left, 0.2, 0.45, 880.0);
@@ -854,7 +946,7 @@ TEST (mixer_solo_bus_preserves_upstream_filter_and_feeders)
     CHECK (solo440 > 0.05);
     CHECK (db (solo880, base880) < -60.0);
 
-    e->clearMixerSolo();
+    e->setMixerMasks (0, 0);
 
     // Mirror Bus 2 (strip 8)
     set (*e, "filter1.bus1_send", 0.0f);
@@ -862,12 +954,12 @@ TEST (mixer_solo_bus_preserves_upstream_filter_and_feeders)
     set (*e, "bus2.destination", 0.0f);
     set (*e, "bus2.level", 0.0f);
 
-    e->setMixerSolo (8, true);
+    e->setMixerMasks (0, 1u << 8);
     auto rSoloBus2 = sbtest::render (*e, { sbtest::noteOn (0, 69) }, static_cast<int> (0.5 * kSr), 256);
     CHECK (line (rSoloBus2.left, 0.2, 0.45, 440.0) > 0.05);
     CHECK (db (line (rSoloBus2.left, 0.2, 0.45, 880.0), base880) < -60.0);
 
-    e->clearMixerSolo();
+    e->setMixerMasks (0, 0);
 
     // Serial filter feeder to Bus 1:
     // Routing = Series 1 -> 2: Osc 1 -> Filter 1 -> Filter 2 -> Bus 1
@@ -879,12 +971,12 @@ TEST (mixer_solo_bus_preserves_upstream_filter_and_feeders)
     set (*e, "filter2.destination", 0.0f); // Main
     set (*e, "filter2.bus1_send", 100.0f); // Filter 2 sends to Bus 1
 
-    e->setMixerSolo (7, true); // Solo Bus 1
+    e->setMixerMasks (0, 1u << 7); // Solo Bus 1
     auto rSoloSerialBus = sbtest::render (*e, { sbtest::noteOn (0, 69) }, static_cast<int> (0.5 * kSr), 256);
     CHECK (line (rSoloSerialBus.left, 0.2, 0.45, 440.0) > 0.05);
     CHECK (db (line (rSoloSerialBus.left, 0.2, 0.45, 880.0), base880) < -60.0);
 
-    e->clearMixerSolo();
+    e->setMixerMasks (0, 0);
 }
 
 TEST (mixer_solo_off_osc_and_filter_bypass_semantics)
@@ -915,12 +1007,12 @@ TEST (mixer_solo_off_osc_and_filter_bypass_semantics)
     // Solo the OFF Osc 2 (strip 1):
     // In flawed code, runBus used raw mixerSoloMask as anySolo, and because osc2 has no send to Bus 1,
     // busHasActiveSolo was false -> busSoloGain became 0, muting the normal bus return!
-    e->setMixerSolo (1, true);
+    e->setMixerMasks (0, 1u << 1);
     auto rSoloOffOsc = sbtest::render (*e, { sbtest::noteOn (0, 69) }, static_cast<int> (0.5 * kSr), 256);
     const double soloOffReturn = line (rSoloOffOsc.left, 0.2, 0.45, 440.0);
     CHECK_NEAR (soloOffReturn, baseBusReturn, 0.05 * baseBusReturn);
 
-    e->clearMixerSolo();
+    e->setMixerMasks (0, 0);
 
     // B) Filter bypass semantics: Filter 1 with on=0 passes audio and soloing Filter 1 works
     set (*e, "osc1.destination", 0.0f); // Filter 1
@@ -940,12 +1032,12 @@ TEST (mixer_solo_off_osc_and_filter_bypass_semantics)
     // Solo Filter 1 (strip 5) while filter1.on is 0:
     // In flawed code, effectiveSolo had "rawSoloMask & (1u << 5) && filtOn[0]", so when filtOn[0]==0,
     // effectiveSolo ignored Filter 1 solo completely!
-    e->setMixerSolo (5, true);
+    e->setMixerMasks (0, 1u << 5);
     auto rSoloBypassedFlt = sbtest::render (*e, { sbtest::noteOn (0, 69) }, static_cast<int> (0.5 * kSr), 256);
     CHECK (line (rSoloBypassedFlt.left, 0.2, 0.45, 440.0) > 0.05);
     CHECK (db (line (rSoloBypassedFlt.left, 0.2, 0.45, 880.0), line (rBypassBase.left, 0.2, 0.45, 880.0)) < -60.0);
 
-    e->clearMixerSolo();
+    e->setMixerMasks (0, 0);
 }
 
 TEST (mixer_solo_source_routed_through_filter_preserves_bus_and_serial_output)
@@ -970,7 +1062,7 @@ TEST (mixer_solo_source_routed_through_filter_preserves_bus_and_serial_output)
     set (*e, "bus1.destination", 0.0f);    // Bus 1 to Main
 
     // Solo Osc 1 (strip 0)
-    e->setMixerSolo (0, true);
+    e->setMixerMasks (0, 1u);
     auto rSoloOscBus = sbtest::render (*e, { sbtest::noteOn (0, 69) }, static_cast<int> (0.5 * kSr), 256);
     // In flawed code, runBus only checked send1(pi.osc[0].bus1Send) which was 0, so busSoloGain was 0!
     CHECK (line (rSoloOscBus.left, 0.2, 0.45, 440.0) > 0.05);
@@ -982,7 +1074,7 @@ TEST (mixer_solo_source_routed_through_filter_preserves_bus_and_serial_output)
     auto rSoloOscOtherBus = sbtest::render (*e, { sbtest::noteOn (0, 69) }, static_cast<int> (0.5 * kSr), 256);
     CHECK (line (rSoloOscOtherBus.left, 0.2, 0.45, 440.0) > 0.05);
 
-    e->clearMixerSolo();
+    e->setMixerMasks (0, 0);
 
     // B) Serial Filter 1 -> Filter 2 downstream output:
     set (*e, "filter.routing", 1.0f);      // Series 1 -> 2
@@ -1001,12 +1093,140 @@ TEST (mixer_solo_source_routed_through_filter_preserves_bus_and_serial_output)
     // Solo Osc 1 (strip 0):
     // In flawed code, at Filter 2 feederSolo only checked (effectiveSolo & (1u << 5)),
     // so Filter 2 muted its downstream output!
-    e->setMixerSolo (0, true);
+    e->setMixerMasks (0, 1u);
     auto rSoloSerial = sbtest::render (*e, { sbtest::noteOn (0, 69) }, static_cast<int> (0.5 * kSr), 256);
     CHECK (line (rSoloSerial.left, 0.2, 0.45, 440.0) > 0.05);
     CHECK (db (line (rSoloSerial.left, 0.2, 0.45, 880.0), 0.707) < -60.0);
 
-    e->clearMixerSolo();
+    e->setMixerMasks (0, 0);
+}
+
+// A zero knob is not a closed send when the matrix opens it. Exercise both
+// source and filter paths, both bus orders, and the same effective UI closure.
+TEST (mixer_solo_uses_modulated_send_closure)
+{
+    for (int firstBus : { 1, 2 })
+        for (bool filterSend : { false, true })
+        {
+            auto e = make();
+            sinePatch (*e);
+            set (*e, "osc1.on", 1.0f);
+            set (*e, "osc1.destination", filterSend ? 0.0f : 6.0f); // Filter 1 or send only
+            set (*e, "filter1.destination", 2.0f); // no direct output
+            set (*e, "bus1.fx_bypass", 1.0f);
+            set (*e, "bus2.fx_bypass", 1.0f);
+            set (*e, "main.fx_bypass", 1.0f);
+            set (*e, "bus1.destination", firstBus == 1 ? 2.0f : 0.0f);
+            set (*e, "bus2.destination", firstBus == 2 ? 2.0f : 0.0f);
+            const std::string send = std::string (filterSend ? "filter1" : "osc1") + ".bus" + std::to_string (firstBus) + "_send";
+            set (*e, send.c_str(), 0.0f);
+            set (*e, "macro.1", 100.0f);
+            set (*e, "mod01.source", srcChoice ("macro1"));
+            const float destination = dstChoice (send.c_str());
+            CHECK (destination > 0.0f);
+            set (*e, "mod01.destination", destination);
+            set (*e, "mod01.amount", 100.0f);
+            e->setMixerMasks (0, 1u);
+
+            auto render = [&] { return sbtest::render (*e, { sbtest::noteOn (0, 69) }, static_cast<int> (0.25 * kSr), 256); };
+            auto r = render();
+            CHECK (line (r.left, 0.12, 0.23, 440.0) > 0.05);
+            uint32_t snapshot = e->mixerRouteSnapshot();
+            CHECK (mixerRouteMatches (snapshot, 1u, 0u));
+            CHECK ((snapshot & (3u << 7)) == (3u << 7));
+
+            // UI reads the same evaluated closure rather than the zero base knob.
+            const auto route = computeMixerRouteState (1u, 0u, [&] (int i) noexcept {
+                return e->getParam (paramTable()[i].id);
+            }, kMixerRouteUnavailable, snapshot);
+            CHECK (route.muteVisual[7] == mixer_visual::kNeutral);
+            CHECK (route.muteVisual[8] == mixer_visual::kNeutral);
+            if (filterSend)
+                CHECK (route.muteVisual[5] == mixer_visual::kNeutral);
+
+            // A 100% knob the matrix closes must not authorize a bus return.
+            set (*e, send.c_str(), 100.0f);
+            set (*e, "mod01.amount", -100.0f);
+            auto closed = render();
+            CHECK (rms (closed.left, 0.12, 0.23) < 1.0e-5);
+            snapshot = e->mixerRouteSnapshot();
+            CHECK ((snapshot & (3u << 7)) == 0u);
+
+            // An unmatched mask is rejected immediately (never render stale live Solo state).
+            CHECK (!mixerRouteMatches (snapshot, 1u << 7, 0u));
+            e->reset();
+            CHECK (e->mixerRouteSnapshot() == 0u);
+        }
+}
+
+TEST (mixer_solo_modulated_send_uses_all_voices_not_only_newest)
+{
+    auto e = make();
+    sinePatch (*e);
+    set (*e, "osc1.on", 1.0f);
+    set (*e, "osc1.destination", 6.0f);
+    set (*e, "osc1.bus1_send", 100.0f);
+    set (*e, "bus1.fx_bypass", 1.0f);
+    set (*e, "main.fx_bypass", 1.0f);
+    set (*e, "mod01.source", srcChoice ("velocity"));
+    set (*e, "mod01.destination", dstChoice ("osc1.bus1_send"));
+    set (*e, "mod01.amount", -100.0f);
+    e->setMixerMasks (0, 1u);
+    // The older soft note still feeds Bus 1, but the newest full-velocity note has zero send.
+    auto r = sbtest::render (*e, { sbtest::noteOn (0, 69, 0.25f), sbtest::noteOn (128, 81, 1.0f) },
+                             static_cast<int> (0.25 * kSr), 256);
+    CHECK (line (r.left, 0.12, 0.23, 440.0) > 0.01);
+    CHECK (line (r.left, 0.12, 0.23, 880.0) < 1.0e-5);
+    CHECK ((e->mixerRouteSnapshot() & (1u << 7)) != 0u);
+    e->setMixerMasks (1u << 7, 1u);
+    r = sbtest::render (*e, {}, static_cast<int> (0.25 * kSr), 256);
+    CHECK (rms (r.left, 0.12, 0.23) < 1.0e-5);
+}
+
+// A feeds the first filter and its soloed bus. Solo B must not also open A's
+// dry path via a different filter, a muted source or an inactive blend branch.
+TEST (mixer_additive_solo_keeps_unrelated_filter_branches_closed)
+{
+    enum Mode { series, muted, outsideZone, blend, modulatedBlend };
+    for (int first : { 0, 1 })
+        for (auto mode : { series, muted, outsideZone, blend, modulatedBlend })
+        {
+            auto e = make();
+            sinePatch (*e);
+            set (*e, "osc1.destination", static_cast<float> (first));
+            set (*e, "osc2.on", 1.0f);
+            set (*e, "osc2.level", 0.0f);
+            set (*e, "osc2.destination", static_cast<float> (first));
+            set (*e, first == 0 ? "filter1.bus1_send" : "filter2.bus1_send", 100.0f);
+            set (*e, "bus1.level", -60.0f);
+            set (*e, "bus1.fx_bypass", 1.0f);
+            set (*e, "main.fx_bypass", 1.0f);
+            if (mode == series)
+            {
+                set (*e, "filter.routing", static_cast<float> (first + 1));
+                set (*e, "osc2.destination", static_cast<float> (1 - first));
+            }
+            else if (mode == outsideZone)
+                set (*e, "osc2.map.key_high", 48.0f);
+            else if (mode != muted)
+            {
+                set (*e, "osc2.destination", 5.0f);
+                const bool modulated = mode == modulatedBlend;
+                set (*e, "osc2.filter_blend", (modulated ? first : 1 - first) * 100.0f);
+                if (modulated)
+                {
+                    set (*e, "mod01.source", srcChoice ("velocity"));
+                    set (*e, "mod01.destination", dstChoice ("osc2.filter_blend"));
+                    set (*e, "mod01.amount", first == 0 ? 100.0f : -100.0f);
+                }
+            }
+            e->setMixerMasks (mode == muted ? 1u << 1 : 0u, (1u << 1) | (1u << 7));
+            const auto closed = sbtest::render (*e, { sbtest::noteOn (0, 69) }, 4096, 128);
+            CHECK (sbtest::peak (closed.left, 128) < 1.0e-5f);
+            set (*e, "bus1.level", 0.0f);
+            const auto open = sbtest::render (*e, {}, 4096, 128);
+            CHECK (sbtest::peak (open.left, 128) > 0.05f);
+        }
 }
 
 TEST (mixer_filter_mute_in_series_blocks_downstream_output)
@@ -1034,13 +1254,13 @@ TEST (mixer_filter_mute_in_series_blocks_downstream_output)
     // Mute Filter 1 (strip 5):
     // In flawed code, toMain(0, true) returned early, but addFin(1, fout_L[0], ...) was still called!
     // So Filter 2 still received and rendered Filter 1's audio!
-    e->setMixerMute (5, true);
+    e->setMixerMasks (1u << 5, 0);
     auto rMuteFlt1 = sbtest::render (*e, { sbtest::noteOn (0, 69) }, static_cast<int> (0.5 * kSr), 256);
     CHECK (line (rMuteFlt1.left, 0.2, 0.45, 440.0) < 1.0e-5);
     CHECK (rms (rMuteFlt1.left, 0.2, 0.45) < 1.0e-5);
 
     // Unmute Filter 1
-    e->setMixerMute (5, false);
+    e->setMixerMasks (0, 0);
     auto rUnmuteFlt1 = sbtest::render (*e, { sbtest::noteOn (0, 69) }, static_cast<int> (0.5 * kSr), 256);
     CHECK (line (rUnmuteFlt1.left, 0.2, 0.45, 440.0) > 0.05);
 
@@ -1051,12 +1271,12 @@ TEST (mixer_filter_mute_in_series_blocks_downstream_output)
     CHECK (line (rBase2.left, 0.2, 0.45, 440.0) > 0.05);
 
     // Mute Filter 2 (strip 6)
-    e->setMixerMute (6, true);
+    e->setMixerMasks (1u << 6, 0);
     auto rMuteFlt2 = sbtest::render (*e, { sbtest::noteOn (0, 69) }, static_cast<int> (0.5 * kSr), 256);
     CHECK (line (rMuteFlt2.left, 0.2, 0.45, 440.0) < 1.0e-5);
     CHECK (rms (rMuteFlt2.left, 0.2, 0.45) < 1.0e-5);
 
-    e->setMixerMute (6, false);
+    e->setMixerMasks (0, 0);
 }
 
 TEST (mixer_solo_mute_preserves_bit_identical_normal_output_and_params)
@@ -1081,14 +1301,12 @@ TEST (mixer_solo_mute_preserves_bit_identical_normal_output_and_params)
     auto rBase = sbtest::render (*e, { sbtest::noteOn (0, 69) }, static_cast<int> (0.5 * kSr), 256);
 
     // Manipulate solo and mute
-    e->setMixerSolo (1, true);
-    e->setMixerMute (5, true);
+    e->setMixerMasks (1u << 5, 1u << 1);
     auto rIntermediate = sbtest::render (*e, { sbtest::noteOn (0, 69) }, static_cast<int> (0.5 * kSr), 256);
     (void) rIntermediate;
 
     // Clear solo and mute
-    e->clearMixerSolo();
-    e->clearMixerMute();
+    e->setMixerMasks (0, 0);
 
     // Dump all parameters after
     std::vector<float> paramsAfter (numParams, 0.0f);
@@ -1119,10 +1337,8 @@ TEST (mixer_solo_mute_preserves_bit_identical_normal_output_and_params)
     auto eZeroMask = make();
     sinePatch (*eZeroMask);
     // Explicitly set and clear solo/mute masks so they are 0
-    eZeroMask->setMixerSolo (1, true);
-    eZeroMask->setMixerMute (2, true);
-    eZeroMask->clearMixerSolo();
-    eZeroMask->clearMixerMute();
+    eZeroMask->setMixerMasks (1u << 2, 1u << 1);
+    eZeroMask->setMixerMasks (0, 0);
     CHECK (eZeroMask->mixerSolo (1) == false);
     CHECK (eZeroMask->mixerMute (2) == false);
 

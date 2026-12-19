@@ -8,6 +8,7 @@ No device is contacted: a fake device object stands in for the real one. Usage: 
 import importlib.util
 import io
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -36,6 +37,8 @@ class FakeDevice:
         self.start = start                  # the first function key the footer shows
         self.style = style
         self.taps = []
+        self.standby = False
+        self.project_point = profile["recent_project"]
         self.sub = {}                       # function key -> the sub-tab it shows
         for v, _, key, sub in ms.TABS:
             if v == view:
@@ -57,17 +60,13 @@ class FakeDevice:
             return (None, None)
         return ("visible", self.view)
 
-    def on_project_selector(self):
-        return (self.on_selector and not self.unknown, "/nonexistent/fake.png")
-
-    def on_host_main(self):
-        return (self.host == "main", "/nonexistent/fake.png")
-
-    def on_host_instruments(self):
-        return (self.host == "instruments", "/nonexistent/fake.png")
-
-    def on_missing_samples(self):
-        return (self.host == "missing-samples", "/nonexistent/fake.png")
+    def startup_screen(self):
+        if self.unknown:
+            return None, None, None
+        appearance = "standby" if self.standby else "awake"
+        if self.on_selector:
+            return "project selector", appearance, self.project_point
+        return self.host or self.view, appearance, None
 
     def screenshot(self, name):
         return "/nonexistent/%s.png" % name
@@ -82,8 +81,11 @@ class FakeDevice:
         self.taps.append((x, y))
         if self.unknown:
             raise AssertionError("tapped on an unknown screen")
+        if self.standby:
+            self.standby = False
+            return
         p = self.profile
-        if self.host == "missing-samples":
+        if self.host == "missing samples":
             if (x, y) == ms.MISSING_SAMPLES_RESOLVE:
                 self.host = None
             return
@@ -96,7 +98,7 @@ class FakeDevice:
                 self.host = None
             return
         if self.on_selector:
-            if (x, y) == tuple(p["recent_project"]):
+            if (x, y) == self.project_point:
                 self.on_selector = False
             return
         if y != p["key_y"] or x not in p["footer_x"]:
@@ -120,8 +122,20 @@ class FakeDevice:
         self.view = next(v for v, _, k, s in ms.TABS if k == key and s == self.sub[key])
 
 
-def no_sleep(_seconds):
-    pass
+class SimulatedClock:
+    def __init__(self):
+        self.now = 0.0
+
+    def sleep(self, seconds):
+        self.now += seconds
+
+    def time(self):
+        return self.now
+
+
+def navigate(dev, target):
+    clock = SimulatedClock()
+    return ms.navigate(dev, target, sleep=clock.sleep, clock=clock.time)
 
 
 class Profiles(unittest.TestCase):
@@ -149,6 +163,47 @@ class Profiles(unittest.TestCase):
         self.assertEqual(p["host_var"], "MPC_XL_HOST")
         self.assertEqual(p["rotation"], "ccw90")
         self.assertEqual(p["ref"], "select-project-ref-xl.png")
+
+
+class RemoteCommandTimeout(unittest.TestCase):
+    def setUp(self):
+        self.device = ms.Device(ms.PROFILES["xl"])
+        self.device._argv = lambda command: ["ssh", command]
+
+    def test_discards_partial_output_from_a_timed_out_capture(self):
+        failure = subprocess.TimeoutExpired("ssh", ms.SSH_COMMAND_TIMEOUT_S, output=b"partial")
+        with patch.object(ms.subprocess, "run", side_effect=failure) as run:
+            self.assertEqual(self.device._ssh("capture", text=False), b"")
+        self.assertEqual(run.call_args.kwargs["timeout"], ms.SSH_COMMAND_TIMEOUT_S)
+
+    def test_missing_status_is_distinct_from_stale_status(self):
+        with patch.object(self.device, "_ssh", side_effect=["", "age 11\nstate: visible\nview: play1"]):
+            self.assertEqual(self.device.status(), (None, None))
+            self.assertEqual(self.device.status(), ("stale status file (11 s old)", None))
+
+    def test_stalled_touch_fails_without_resending_it(self):
+        alive = subprocess.CompletedProcess("ssh", 0, stdout="", stderr="")
+        failure = subprocess.TimeoutExpired("ssh", ms.SSH_COMMAND_TIMEOUT_S)
+        with patch.object(ms.subprocess, "run", side_effect=[alive, failure]) as run:
+            with self.assertRaisesRegex(SystemExit, "touch failed: SSH command timed out"):
+                self.device.tap(187, 640)
+        self.assertEqual([call.args[0][-1] for call in run.call_args_list],
+                         ["test -x /tmp/xtouch", "/tmp/xtouch tap 187 640"])
+
+    def test_interrupted_upload_does_not_mark_helper_ready(self):
+        missing = subprocess.CompletedProcess("ssh", 1, stdout="", stderr="")
+        failed = subprocess.TimeoutExpired("ssh", ms.SSH_COMMAND_TIMEOUT_S)
+        uploaded = subprocess.CompletedProcess("ssh", 0, stdout=b"", stderr=b"")
+        with tempfile.TemporaryDirectory() as tools:
+            with open(os.path.join(tools, "xtouch-arm64"), "wb") as file:
+                file.write(b"helper")
+            with patch.object(ms, "TOOLS", tools), patch.object(
+                    ms.subprocess, "run", side_effect=[missing, failed, missing, uploaded]) as run:
+                self.assertFalse(self.device._ensure_tool("/tmp/xtouch", "xtouch-arm64"))
+                self.assertTrue(self.device._ensure_tool("/tmp/xtouch", "xtouch-arm64"))
+                self.assertTrue(self.device._ensure_tool("/tmp/xtouch", "xtouch-arm64"))
+        self.assertEqual(run.call_count, 4)
+        self.assertIn("mv -f /tmp/xtouch.upload /tmp/xtouch", run.call_args.args[0][-1])
 
 
 class NumericOverlayTap(unittest.TestCase):
@@ -194,40 +249,24 @@ class Navigation(unittest.TestCase):
         for name in ("k61", "xl"):
             with self.subTest(device=name):
                 dev = FakeDevice(ms.PROFILES[name], style=name)
-                tap = dev.tap
-
-                def wake_then_tap(x, y):
-                    if not dev.taps:
-                        dev.taps.append((x, y))
-                    else:
-                        tap(x, y)
-
-                dev.tap = wake_then_tap
-                self.assertEqual(ms.navigate(dev, None, sleep=no_sleep), "play1")
+                dev.standby = True
+                self.assertEqual(navigate(dev, None), "play1")
                 self.assertEqual(dev.taps, [dev.profile["recent_project"]] * 2)
 
     def test_missing_samples_dialog_is_resolved(self):
-        dev = FakeDevice(ms.PROFILES["xl"], host="missing-samples", view="play1", style="xl")
-        self.assertEqual(ms.navigate(dev, None, sleep=no_sleep), "play1")
+        dev = FakeDevice(ms.PROFILES["xl"], host="missing samples", view="play1", style="xl")
+        self.assertEqual(navigate(dev, None), "play1")
         self.assertEqual(dev.taps, [ms.MISSING_SAMPLES_RESOLVE])
 
     def test_dimmed_missing_samples_dialog_is_rechecked_after_wake(self):
-        dev = FakeDevice(ms.PROFILES["xl"], host="missing-samples", style="xl")
-        tap = dev.tap
-
-        def wake_then_tap(x, y):
-            if not dev.taps:
-                dev.taps.append((x, y))
-            else:
-                tap(x, y)
-
-        dev.tap = wake_then_tap
-        self.assertEqual(ms.navigate(dev, None, sleep=no_sleep), "play1")
+        dev = FakeDevice(ms.PROFILES["xl"], host="missing samples", style="xl")
+        dev.standby = True
+        self.assertEqual(navigate(dev, None), "play1")
         self.assertEqual(dev.taps, [ms.MISSING_SAMPLES_RESOLVE] * 2)
 
     def reach(self, profile, target, **kw):
         dev = FakeDevice(profile, **kw)
-        got = ms.navigate(dev, target, sleep=no_sleep)
+        got = navigate(dev, target)
         self.assertEqual(got, dev.view)
         return dev, got
 
@@ -263,13 +302,13 @@ class Navigation(unittest.TestCase):
     def test_nothing_is_tapped_on_an_unknown_screen(self):
         dev = FakeDevice(ms.PROFILES["k61"], unknown=True)
         with self.assertRaises(SystemExit):
-            ms.navigate(dev, "osca", sleep=no_sleep)
+            navigate(dev, "osca")
         self.assertEqual(dev.taps, [])
 
     def test_unknown_screen_name_is_refused_before_any_tap(self):
         dev = FakeDevice(ms.PROFILES["k61"])
         with self.assertRaises(SystemExit):
-            ms.navigate(dev, "no such screen", sleep=no_sleep)
+            navigate(dev, "no such screen")
         self.assertEqual(dev.taps, [])
 
     def test_already_there_taps_nothing(self):
@@ -282,39 +321,156 @@ class FromTheHostMainScreen(unittest.TestCase):
         for name in ("k61", "xl"):
             with self.subTest(device=name):
                 dev = FakeDevice(ms.PROFILES[name], style=name, host="main")
-                tap = dev.tap
-
-                def wake_then_tap(x, y):
-                    if not dev.taps:
-                        dev.taps.append((x, y))
-                    else:
-                        tap(x, y)
-
-                dev.tap = wake_then_tap
-                self.assertEqual(ms.navigate(dev, None, sleep=no_sleep), "play1")
+                dev.standby = True
+                self.assertEqual(navigate(dev, None), "play1")
                 self.assertEqual(dev.taps, [dev.profile["host_menu"]] * 2 + [dev.profile["edit_button"]])
 
     def test_the_editor_is_opened_through_the_instruments_screen(self):
         for name in ("k61", "xl"):
             profile = ms.PROFILES[name]
             dev = FakeDevice(profile, host="main", view="play1", style=name)
-            self.assertEqual(ms.navigate(dev, "play", sleep=no_sleep), "play1")
+            self.assertEqual(navigate(dev, "play"), "play1")
             self.assertEqual(dev.taps[:2], [tuple(profile["host_menu"]), tuple(profile["edit_button"])])
 
     def test_open_without_a_screen_only_opens_the_editor(self):
         dev = FakeDevice(ms.PROFILES["k61"], host="main", view="osca")
-        self.assertEqual(ms.navigate(dev, None, sleep=no_sleep), "osca")
+        self.assertEqual(navigate(dev, None), "osca")
         self.assertEqual(len(dev.taps), 2)
 
     def test_the_menu_icon_not_opening_the_instruments_screen_stops_the_taps(self):
         dev = FakeDevice(ms.PROFILES["k61"], host="main")
         dev.tap = lambda x, y: dev.taps.append((x, y))      # the icon does nothing
         with self.assertRaises(SystemExit):
-            ms.navigate(dev, "play", sleep=no_sleep)
-        self.assertEqual(dev.taps, [dev.profile["host_menu"]] * 2)
+            navigate(dev, "play")
+        self.assertEqual(dev.taps, [dev.profile["host_menu"]])
+
+
+class StartupTransitions(unittest.TestCase):
+    def test_retries_a_cold_selector_if_the_same_tile_remains_visible(self):
+        dev = FakeDevice(ms.PROFILES["xl"])
+        tap = dev.tap
+        clock = SimulatedClock()
+        times = []
+
+        def initial_tap_is_ignored(x, y):
+            times.append(clock.now)
+            if len(times) > 1:
+                tap(x, y)
+
+        dev.tap = initial_tap_is_ignored
+        self.assertEqual(ms.navigate(dev, None, sleep=clock.sleep, clock=clock.time), "play1")
+        self.assertEqual(len(times), 2)
+        self.assertGreaterEqual(times[1] - times[0], ms.SELECTOR_RETRY_DELAY_S)
+
+    def test_waits_for_each_delayed_transition_and_never_taps_loading_frames(self):
+        dev = FakeDevice(ms.PROFILES["xl"], style="xl")
+        clock = SimulatedClock()
+        events = [(0, None), (6, "project selector"), (8, None),
+                  (47, "missing samples"), (52, None), (72, "main"),
+                  (74, None), (89, "instruments"), (96, None), (109, "plugin")]
+
+        def current():
+            return [screen for since, screen in events if clock.now >= since][-1]
+
+        dev.status = lambda: ("visible", "play1") if current() == "plugin" else (None, None)
+        dev.startup_screen = lambda: (current(), "awake", dev.project_point)
+        dev.tap = lambda x, y: dev.taps.append((current(), (x, y)))
+        self.assertEqual(ms.navigate(dev, None, sleep=clock.sleep, clock=clock.time), "play1")
+        self.assertEqual(dev.taps, [("project selector", dev.project_point),
+                                    ("missing samples", ms.MISSING_SAMPLES_RESOLVE),
+                                    ("main", dev.profile["host_menu"]),
+                                    ("instruments", dev.profile["edit_button"])])
+
+    def test_unknown_screen_times_out_at_one_deadline(self):
+        dev = FakeDevice(ms.PROFILES["xl"], unknown=True)
+        clock = SimulatedClock()
+        with self.assertRaisesRegex(SystemExit, "timed out.*last recognized screen: unknown"):
+            ms.navigate(dev, None, sleep=clock.sleep, clock=clock.time)
+        self.assertEqual(clock.now, ms.HOST_LOAD_WAIT_S)
+        self.assertEqual(dev.taps, [])
+
+    def test_selector_without_the_named_project_is_never_tapped(self):
+        dev = FakeDevice(ms.PROFILES["xl"])
+        dev.project_point = None
+        with self.assertRaisesRegex(SystemExit, "without a visible Sbtest tile"):
+            navigate(dev, None)
+        self.assertEqual(dev.taps, [])
+
+    def test_sleeping_selector_requires_confirmed_wake_before_the_second_tap(self):
+        dev = FakeDevice(ms.PROFILES["xl"])
+        dev.standby = True
+        dev.tap = lambda x, y: dev.taps.append((x, y))
+        with self.assertRaisesRegex(SystemExit, "timed out"):
+            navigate(dev, None)
+        self.assertEqual(dev.taps, [dev.project_point])
+
+    def test_release_editor_needs_both_markers_on_the_same_frame(self):
+        from PIL import Image
+
+        dev = ms.Device(ms.PROFILES["xl"])
+        dev.status = lambda: ("stale status file", None)
+        frame = Image.new("RGB", (1280, 800))
+        dev._host_frame = lambda: frame
+        markers = ms.view_marker_pairs()["play1"]
+        frame.putpixel(*markers[0])
+        self.assertIsNone(ms.editor_view(dev))
+        frame.putpixel(*markers[1])
+        self.assertEqual(ms.editor_view(dev), "play1")
+        clock = SimulatedClock()
+        with patch.object(dev, "tap") as tap:
+            self.assertEqual(ms.open_project_editor(dev, clock.sleep, clock.time), "play1")
+            tap.assert_not_called()
+
+    def test_sbtest_label_matches_in_another_slot(self):
+        from PIL import Image, ImageFilter
+
+        dev = ms.Device(ms.PROFILES["xl"])
+        frame = Image.new("RGB", (1280, 800))
+        with Image.open(os.path.join(HERE, "sbtest-recent-label.png")) as ref:
+            label = ref.convert("RGB")
+        frame.paste(label, (368 - 60, 683))
+        self.assertEqual(dev._sbtest_tile(frame), (368, 640))
+        frame.paste(label.filter(ImageFilter.BoxBlur(4)), (368 - 60, 683))
+        self.assertEqual(dev._sbtest_tile(frame), (368, 640))
+        frame.paste(label, (187 - 60, 683))
+        self.assertIsNone(dev._sbtest_tile(frame))
 
 
 class HostStandby(unittest.TestCase):
+    def test_xl_play_standby_requires_both_references(self):
+        from PIL import Image
+
+        device = ms.Device(ms.PROFILES["xl"])
+        frame = Image.new("RGB", (1280, 800))
+        with patch.object(device, "_host_frame", return_value=frame):
+            footer, controls = ms.XL_PLAY_STANDBY_SIGNATURES
+            for name, box, _ in (footer, controls):
+                with Image.open(os.path.join(HERE, name)) as reference:
+                    frame.paste(reference, box[:2])
+                if name == footer[0]:
+                    self.assertEqual(device.startup_screen(), (None, None, None))
+            self.assertEqual(device.startup_screen(), ("play1", "standby", None))
+            self.assertEqual(ms.editor_screen(device, "play1"), ("play1", "standby"))
+
+    def test_xl_navigation_wakes_play_at_background_before_using_the_footer(self):
+        device = FakeDevice(ms.PROFILES["xl"], on_selector=False, style="xl")
+        device.standby = True
+        with patch.object(device, "footer", wraps=device.footer) as footer:
+            self.assertEqual(navigate(device, "Play"), "play1")
+            self.assertEqual(device.taps, [])
+            footer.assert_not_called()
+        self.assertEqual(navigate(device, "Osc A"), "osca")
+        self.assertEqual(device.taps, [(640, 400), (319, 770)])
+
+    def test_xl_footer_stays_untouched_until_an_awake_frame_arrives(self):
+        device = FakeDevice(ms.PROFILES["xl"], on_selector=False, style="xl")
+        device.standby = True
+        with patch.object(device, "tap") as tap, patch.object(device, "footer") as footer:
+            with self.assertRaisesRegex(SystemExit, "the editor did not wake"):
+                navigate(device, "Osc A")
+        tap.assert_called_once_with(640, 400)
+        footer.assert_not_called()
+
     def test_key61_recognizes_the_dimmed_select_header(self):
         from PIL import Image, ImageFilter
 

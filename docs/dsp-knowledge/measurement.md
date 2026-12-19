@@ -5,7 +5,7 @@
 - **A single device run cannot be compared with an older run.** On the MPC Key 61 the same
   binary gave 0.6 and 1.6 blocks for the same worst note-on block within one session
   (5ef901c8 binary, Acid Saw Reso; MPC process CPU share 17 % -> 8 %, load 2.1 -> 1.3,
-  clock 1608 MHz and temperature unchanged). `measured: .hw-local/mpc-perf/noteon-burst/control-rerun.md`
+  clock 1608 MHz and temperature unchanged).
 - **The rule: interleaved A/B/A** (A1 B1 A2 B2 A3) in one session, the device quiet (nobody
   playing, no install running). A difference counts only when every A run is on one side of
   every B run and the gap is several times the spread. `measured: abba-results.md, c1-abba-results.md`
@@ -40,7 +40,7 @@
 
 ## Mac bold-cut overlay timings
 
-The per-page table compares the original gallery revisions with the native and opaque fallback paths of `c251bf06` on an Apple M5 Pro. The fixture uses the production Controller and times its `IView::update` and `IView::describe` calls. LFO and FX show the clearest reductions. The Play edit series overlaps and the Filter edit cost varies across runs. Draw calls to the stock host, VST report traffic and physical GPU time are outside this measurement. Raw samples and the probe are in `.hw-local/mpc-perf/mac-bold-cut/`.
+The per-page table compares the original gallery revisions with the native and opaque fallback paths of `c251bf06` on an Apple M5 Pro. The fixture uses the production Controller and times its `IView::update` and `IView::describe` calls. LFO and FX show the clearest reductions. The Play edit series overlaps and the Filter edit cost varies across runs. Draw calls to the stock host, VST report traffic and physical GPU time are outside this measurement.
 
 ## Key 61 Voice and Master page resources
 
@@ -48,7 +48,7 @@ The baseline 40 alternating footer taps had 53 MPC threads, 72 open descriptors 
 
 With the same native skin, a two-second C4 and its release generated 207 unbound LFO/spectrum host notifications on Voice and 204 on Master in the diagnostic baseline. Both counts fell to zero with the packaged-skin default. Master still published its live native values. Both pages were quiet during their initial four-second idle windows. Each group change sent one metadata notification and 16 Q-slot values. MPC then requested parameter names and display strings across the plugin. Incoming dispatcher reads are counted separately from outgoing automation. Opt-in debug traces record them as `ui-reads` and `ui-send`.
 
-Raw process samples, package hashes, phase timestamps and notification logs are under the shared hardware evidence directory `.hw-local/mpc-perf/key61-voice-master-resources-20261125/`.
+Raw process samples, package hashes, phase timestamps and notification logs are kept with the device evidence outside this repository.
 
 On the installed fix, the repeated 40-tap run ended at its starting RSS (905,796 KiB) and anonymous PSS (761,980 KiB), with 53 host threads and 72 descriptors at every sample. The helper retained one thread and 7,488 KiB anonymous PSS. The host main thread accumulated 37.77 CPU seconds during 47.57 seconds of switching. The samples identify the busiest thread but do not distinguish its host layout, painting or data-loading costs.
 
@@ -84,14 +84,14 @@ measured: GCC 13.3 Release, 4 vCPU Xeon 2.1 GHz shared with other builds, `Synth
   then (at tier low `FxChain::process` skipped a rack whose input was exactly zero and whose output stayed below -120 dBFS, which is not bit identical). A skip that is bit
   identical needs a proof that the state of every module of the rack is exactly zero and stays so (a reverb or delay tail only decays towards zero, and the latency delays `IntDelay` still hold their
   last input): not available.
-- **The silent rack rule holds at every tier.** `FxChain::process`: a rack whose input has been exactly zero and whose output has stayed below -120 dBFS (peak under 1e-6) for 20 s, with no fade or reorder in progress, is not run. Its output is its zero input; a skipped block advances the free running phases of its modules (`FxChain::idleRack`: the LFOs of Chorus, Flanger, Phaser and of the Reverb tail) and leaves the rest of the state as it is; the first block with a non zero input runs the rack again. What changes in the sound at tiers medium and high: a tail below -120 dBFS is cut to exact zero 20 s after it got there, and a rack that slept wakes with the delay line contents it fell asleep with (below -120 dBFS) instead of what 20 s more of decay would have left. Nothing changes before the rack sleeps (bit for bit) and a rack whose tail is above -120 dBFS never sleeps. `test: core/tests/test_fx.cpp fx_silent_rack_sleeps_after_the_hold_at_every_tier_and_wakes_as_the_idled_chain, fx_silent_rack_with_a_tail_above_minus_120_dbfs_never_sleeps, fx_silent_rack_rule_leaves_a_module_with_mix_0_as_it_was_at_medium_and_high, fx_asleep_readout_follows_the_silent_rack_rule_at_every_tier`. The per module mute (a module whose mix is exactly 0 is not processed) stays a rule of the Control economy group.
+- **The silent rack rule holds at every tier.** `FxChain::process`: a rack whose input has been exactly zero and whose output has stayed below -120 dBFS (peak under 1e-6) for 20 s, with no fade or reorder in progress, is not run. Its output is its zero input; a skipped block advances the free running phases of its modules (`FxChain::idleRack`: the LFOs of Chorus, Flanger, Phaser and of the Reverb tail) and leaves the rest of the state as it is; the first block with a non zero input runs the rack again. What changes in the sound at tiers medium and high: a tail below -120 dBFS is cut to exact zero 20 s after it got there, and a rack that slept wakes with the delay line contents it fell asleep with (below -120 dBFS) instead of what 20 s more of decay would have left. Nothing changes before the rack sleeps (bit for bit) and a rack whose tail is above -120 dBFS never sleeps. `test: core/tests/test_fx_*.cpp fx_silent_rack_sleeps_after_the_hold_at_every_tier_and_wakes_as_the_idled_chain, fx_silent_rack_with_a_tail_above_minus_120_dbfs_never_sleeps, fx_silent_rack_rule_leaves_a_module_with_mix_0_as_it_was_at_medium_and_high, fx_asleep_readout_follows_the_silent_rack_rule_at_every_tier`. The per module mute (a module whose mix is exactly 0 is not processed) stays a rule of the Control economy group.
   - Host cost of the idle engine with and without the rule: [m-110](../measurements/README.md#m-110) (`synthyboy_bench --idle --warmup 21`, the reference by `--no-fx-silent-skip` = `kSavingFxSilentRack`).
   - The display reads which racks sleep from `LiveValues::fxAsleep` (bit 0 Main, 1 Bus 1, 2 Bus 2; `IEngine::copyReadout`): one atomic written by the audio thread when a bit changes; a bypassed rack and a rack with nothing on report 0.
   - Device idle CPU of a silent instance with a Reverb and a Delay on: [m-156](../measurements/README.md#m-156) (the rule takes the block from 7.4 % to 0.8 % on the Key 61 and from 1.8 % to 0.17 % on the XL).
 
 ## Sub oscillator vs a wavetable oscillator in the sub role (Key 61)
 
-- At 8 voices, tier low, the Sub (sine) adds 0.083 ms to the mean block time; Osc C in the same role (sine table, transpose -12, unison 1, no warp) adds 0.095 ms: 0.012 ms more (15 % more than the Sub, 0.4 % of the 2.902 ms block budget). With unison 7 that oscillator adds 0.205 ms. Interleaved, five runs per variant, no overlap between the variants, spread 0.002 .. 0.005 ms. `measured: .hw-local/mpc-perf/key61-sub-vs-osc-20261128/README.md`
+- At 8 voices, tier low, the Sub (sine) adds 0.083 ms to the mean block time; Osc C in the same role (sine table, transpose -12, unison 1, no warp) adds 0.095 ms: 0.012 ms more (15 % more than the Sub, 0.4 % of the 2.902 ms block budget). With unison 7 that oscillator adds 0.205 ms. Interleaved, five runs per variant, no overlap between the variants, spread 0.002 .. 0.005 ms.
 - The two loads in this comparison use one oscillator as a sub. The result does not generalize to four heavily warped oscillators.
 
 ## Sub voice isolation

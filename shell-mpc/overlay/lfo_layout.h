@@ -73,30 +73,33 @@ inline Compact compact (const ui::Rect& third, bool random) noexcept
 struct Full
 {
     static constexpr int kBandH = 290, kBandRandomH = 196, kMaxBlocks = 3;
-    ui::Rect tab, targets, namedPicker, display, edit;
+    ui::Rect tab, targets, view, namedPicker, display;   // `view`: the EDIT end of the PLAY | EDIT toggle (the header row of an LFO page)
     ui::Rect blocks[kMaxBlocks];
     ui::Rect rate, rise, smoothTime, smoothArea, syncMode, mode, modeList, phase, delay, host, direction, swing, stereo, mono, stereoToggle, keyTranspose, keyTune;
 };
-inline Full full (const ui::Rect& tab, bool random, bool keyActive, bool editShown) noexcept
+inline Full full (const ui::Rect& tab, bool random, bool keyActive) noexcept
 {
     Full f;
     f.tab = tab;
-    const int W = tab.w, m = 8, g = kGap;
-    const int bandH = random ? Full::kBandRandomH : Full::kBandH;
+    const int W = tab.w, m = 8;
+    const int bandH = random ? Full::kBandRandomH : Full::kBandH;   // kBandH: the LFO page has no band, only the RND page uses it
     const int bandY = tab.bottom() - m - bandH;
+    constexpr int kPageCanvasW = 956, kPageCanvasH = 438, kPageCanvasY = 80;
     int midY;
-    // The page of an LFO sub-tab: the readable named waveform / style selector at the left of the top row, the TARGETS action button (200 x 56) at its right.
-    const int topY = tab.y + m, targetsW = 200;
+    // Match the native Header recipe (title, waveform/style, then TARGETS).
+    // Only the real control rectangles are passed through to the host.
+    constexpr int titleW = 79, headerH = 40, targetsW = 84;
+    const int topY = tab.y + m;
     midY = topY + 56 + m;
-    f.targets = { tab.right() - m - targetsW, topY, targetsW, 56 };
-    const int pickerX = tab.x + m;
-    f.namedPicker = { pickerX, topY, std::max (0, (tab.right() - m - targetsW - 8) - pickerX), 56 };
-    f.display = { tab.x + m, midY, W - 2 * m, std::max (0, bandY - m - midY) };
-    f.edit = ! random && editShown ? ui::Rect { f.display.right() - 4 - 64, f.display.y + 4 + (64 - 56) / 2, 64, 56 } : ui::Rect {};
+    f.targets = { tab.right() - m - targetsW, topY, targetsW, headerH };
+    const int pickerX = tab.x + 2 * m + titleW;
+    constexpr int viewW = 84;
+    f.view = random ? ui::Rect {} : ui::Rect { f.targets.x - m - viewW, topY, viewW, headerH };
+    f.namedPicker = { pickerX, topY, std::max (0, (random ? f.targets.x : f.view.x) - m - pickerX), headerH };
+    f.display = random ? ui::Rect { tab.x + m, midY, W - 2 * m, std::max (0, bandY - m - midY) } : ui::Rect { tab.x + m, tab.y + kPageCanvasY, kPageCanvasW, kPageCanvasH };
     // the blocks of the bottom band
-    const int n = random ? 1 : 3;   // the key follow has no block of its own: its two numbers stand in the RATE block
-    static const int wShape[3] = { 3, 4, 3 }, wRandom[1] = { 1 };
-    const int* wt = random ? wRandom : wShape;
+    const int n = 1;   // only the RND page has a bottom band (one block); the LFO page is the grid below
+    static const int wt[1] = { 1 };
     int sum = 0;
     for (int i = 0; i < n; ++i)
         sum += wt[i];
@@ -119,31 +122,26 @@ inline Full full (const ui::Rect& tab, bool random, bool keyActive, bool editSho
     };
     if (! random)
     {
-        const int kKnobH = 114;
-        const ui::Rect in0 = inner (0);
-        const int rw = std::min (in0.w * 45 / 100, in0.w - 172 - kGap);
-        f.rate = { in0.x, in0.y, rw, in0.h };
-        if (keyActive)
-            stack2 ({ in0.x, in0.y, rw, in0.h }, f.keyTranspose, f.keyTune);
-        const int sx = in0.x + rw + kGap, sw = in0.w - rw - kGap;
-        f.rise = { sx, in0.y, sw, kKnobH };
-        const ui::Rect smooth { sx, in0.bottom() - kKnobH, sw, kKnobH };
-        constexpr int buttonW = 72;
-        f.smoothArea = { smooth.x, smooth.y + 2, smooth.w, smooth.h - 2 };
-        f.smoothTime = { smooth.x + buttonW, smooth.y, smooth.w - buttonW, smooth.h };
-        const ui::Rect in = inner (1);
-        const int lw = 150, kx = in.x + lw + g, kw = in.w - lw - g, topH = 3 * th, kwHalf = (kw - g) / 2;
-        f.syncMode = { in.x, in.y, lw, topH };
-        f.mode = { in.x, in.y + topH + ui::kQLane, lw, in.h - topH - ui::kQLane };
-        f.phase = { kx, in.y, kwHalf, topH };
-        f.delay = { kx + kw - kwHalf, in.y, kwHalf, topH };
-        f.host = { kx, in.y + topH + ui::kQLane + std::max (0, (in.h - topH - ui::kQLane - th) / 2), kw, th };
-        const ui::Rect im = inner (2);
-        const int dlw = 120, dkx = im.x + dlw + g, dkw = im.w - dlw - g;
-        f.direction = { im.x, im.y, dlw, 3 * th };
-        f.swing = { dkx, im.y, dkw, kKnobH };
-        f.stereo = { dkx, im.bottom() - kKnobH, dkw, kKnobH };
-        f.mono = { im.x, im.y + 3 * th + ui::kQLane, dlw, im.h - 3 * th - ui::kQLane };
+        // The page: the curve on the left (the rectangle of the shape editor's canvas), a column on the right with TIMING and MOTION, a bottom row of four equal slots (RATE or DIVISION, PHASE, DELAY, RISE).
+        // The skin cells of `lfoNativeFullEditor` stand on these rectangles (tab coordinates + tab.y).
+        const int y0 = tab.y;
+        constexpr int slotW = 236, cellW = 196, cellH = 94, rowY = 528, colX = 972;
+        auto slot = [&] (int i) { return ui::Rect { tab.x + 8 + i * (slotW + 4) + (slotW - cellW) / 2, y0 + rowY, cellW, cellH }; };
+        f.rate = slot (0);
+        f.phase = slot (1);
+        f.delay = slot (2);
+        f.rise = slot (3);
+        f.syncMode = { colX, y0 + 112, 96, 144 };   // five LED rows: HZ, BPM, DOTTED, TRIPLET, KEY
+        f.mode = { colX + 136, y0 + 112, 164, 174 };   // six LED rows
+        f.host = { colX, y0 + 290, 196, 56 };
+        f.keyTranspose = { colX, y0 + 290, 148, 56 };
+        f.keyTune = { colX + 152, y0 + 290, 148, 56 };
+        f.direction = { colX, y0 + 374, 120, 84 };   // three LED rows, SWING and STEREO stand to its right
+        f.mono = { colX, y0 + 462, 96, 56 };
+        f.swing = { colX + 152, y0 + 358, 148, 60 };
+        f.stereo = { colX + 152, y0 + 434, 148, 60 };
+        f.smoothArea = { colX + 52, y0 + rowY, cellW, cellH };   // a bottom-row cell like the four slots, centred in the column: the dial on the left, the SMOOTH switch where the others show their caption, the value under it
+        f.smoothTime = { colX + 52, y0 + rowY, 96, cellH };
     }
     else
     {

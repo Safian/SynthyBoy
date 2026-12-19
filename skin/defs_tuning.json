@@ -78,7 +78,7 @@
           "font": {
            "version": 1,
            "name": "Titillium Web",
-           "style": "SemiBold",
+           "style": "Bold",
            "height": 19.0
           },
           "colour": "ffeef1ff",
@@ -115,7 +115,7 @@
           "font": {
            "version": 1,
            "name": "Titillium Web",
-           "style": "SemiBold",
+           "style": "Bold",
            "height": 15.0
           },
           "colour": "ff829bc4",
@@ -246,7 +246,7 @@
           "font": {
            "version": 1,
            "name": "Titillium Web",
-           "style": "SemiBold",
+           "style": "Bold",
            "height": 19.0
           },
           "colour": "ffeef1ff",
@@ -283,7 +283,7 @@
           "font": {
            "version": 1,
            "name": "Titillium Web",
-           "style": "SemiBold",
+           "style": "Bold",
            "height": 15.0
           },
           "colour": "ff829bc4",
@@ -414,7 +414,7 @@
           "font": {
            "version": 1,
            "name": "Titillium Web",
-           "style": "SemiBold",
+           "style": "Bold",
            "height": 19.0
           },
           "colour": "ffeef1ff",
@@ -451,7 +451,7 @@
           "font": {
            "version": 1,
            "name": "Titillium Web",
-           "style": "SemiBold",
+           "style": "Bold",
            "height": 15.0
           },
           "colour": "ff829bc4",
@@ -609,7 +609,7 @@
           "font": {
            "version": 1,
            "name": "Titillium Web",
-           "style": "SemiBold",
+           "style": "Bold",
            "height": 15.0
           },
           "colour": "ff829bc4",
@@ -646,7 +646,7 @@
           "font": {
            "version": 1,
            "name": "Titillium Web",
-           "style": "SemiBold",
+           "style": "Bold",
            "height": 22.0
           },
           "colour": "ffebeffe",
@@ -748,7 +748,7 @@
           "font": {
            "version": 1,
            "name": "Titillium Web",
-           "style": "SemiBold",
+           "style": "Bold",
            "height": 19.0
           },
           "colour": "ffeef1ff",
@@ -785,7 +785,7 @@
           "font": {
            "version": 1,
            "name": "Titillium Web",
-           "style": "SemiBold",
+           "style": "Bold",
            "height": 15.0
           },
           "colour": "ff829bc4",
@@ -1126,7 +1126,7 @@
           "font": {
            "version": 1,
            "name": "Titillium Web",
-           "style": "SemiBold",
+           "style": "Bold",
            "height": 15.0
           },
           "colour": "ff829bc4",
@@ -1163,7 +1163,7 @@
           "font": {
            "version": 1,
            "name": "Titillium Web",
-           "style": "SemiBold",
+           "style": "Bold",
            "height": 22.0
           },
           "colour": "ffebeffe",
@@ -1250,7 +1250,7 @@
           "font": {
            "version": 1,
            "name": "Titillium Web",
-           "style": "SemiBold",
+           "style": "Regular",
            "height": 15.0
           },
           "colour": "ffb9bdc9",
@@ -1287,7 +1287,7 @@
           "font": {
            "version": 1,
            "name": "Titillium Web",
-           "style": "SemiBold",
+           "style": "Regular",
            "height": 22.0
           },
           "colour": "ffb9bdc9",
@@ -1467,7 +1467,7 @@
           "font": {
            "version": 1,
            "name": "Titillium Web",
-           "style": "SemiBold",
+           "style": "Bold",
            "height": 19.0
           },
           "colour": "ffeef1ff",
@@ -1504,7 +1504,7 @@
           "font": {
            "version": 1,
            "name": "Titillium Web",
-           "style": "SemiBold",
+           "style": "Bold",
            "height": 15.0
           },
           "colour": "ff829bc4",
@@ -1620,7 +1620,7 @@
           "font": {
            "version": 1,
            "name": "Titillium Web",
-           "style": "SemiBold",
+           "style": "Regular",
            "height": 19.0
           },
           "colour": "ffb9bdc9",
@@ -1657,7 +1657,7 @@
           "font": {
            "version": 1,
            "name": "Titillium Web",
-           "style": "SemiBold",
+           "style": "Regular",
            "height": 15.0
           },
           "colour": "ffb9bdc9",
@@ -2347,114 +2347,18 @@
       "version": 1,
       "focussed": {
        "version": 1,
-       "colour": "ff121930",
+       "colour": "0",
        "image": ""
       },
       "unfocussed": {
        "version": 1,
-       "colour": "ff121930",
+       "colour": "0",
        "image": ""
       }
      },
      "ignoreMousePresses": true,
      "disableCoarseDataWheel": true,
      "componentsData": [
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "top",
-        "type": "nativePanelKeyline",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 0 1264 1"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "bottom",
-        "type": "nativePanelKeyline",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 129 1264 1"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "left",
-        "type": "nativePanelKeyline",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 0 1 130"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "right",
-        "type": "nativePanelKeyline",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "1263 0 1 130"
-       }
-      },
       {
        "version": 2,
        "componentData": {
@@ -2468,10 +2372,10 @@
           "font": {
            "version": 1,
            "name": "Titillium Web",
-           "style": "SemiBold",
-           "height": 16.0
+           "style": "Bold",
+           "height": 36.5
           },
-          "colour": "ffaab2d8",
+          "colour": "ff829bc4",
           "justification": "left verticallyCentred",
           "case": "Original"
          },
@@ -2490,7 +2394,31 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "14 4 1236 28"
+        "bounds": "16 0 1236 28"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "rule",
+        "type": "nativePanelKeyline",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "16 30 1236 1"
        }
       }
      ]
@@ -2505,114 +2433,18 @@
       "version": 1,
       "focussed": {
        "version": 1,
-       "colour": "ff121930",
+       "colour": "0",
        "image": ""
       },
       "unfocussed": {
        "version": 1,
-       "colour": "ff121930",
+       "colour": "0",
        "image": ""
       }
      },
      "ignoreMousePresses": true,
      "disableCoarseDataWheel": true,
      "componentsData": [
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "top",
-        "type": "nativePanelKeyline",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 0 1264 1"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "bottom",
-        "type": "nativePanelKeyline",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 129 1264 1"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "left",
-        "type": "nativePanelKeyline",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 0 1 130"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "right",
-        "type": "nativePanelKeyline",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "1263 0 1 130"
-       }
-      },
       {
        "version": 2,
        "componentData": {
@@ -2626,10 +2458,10 @@
           "font": {
            "version": 1,
            "name": "Titillium Web",
-           "style": "SemiBold",
-           "height": 16.0
+           "style": "Bold",
+           "height": 36.5
           },
-          "colour": "ffaab2d8",
+          "colour": "ff829bc4",
           "justification": "left verticallyCentred",
           "case": "Original"
          },
@@ -2648,7 +2480,31 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "14 4 1236 28"
+        "bounds": "16 0 1236 28"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "rule",
+        "type": "nativePanelKeyline",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "16 30 1236 1"
        }
       }
      ]
@@ -2663,114 +2519,18 @@
       "version": 1,
       "focussed": {
        "version": 1,
-       "colour": "ff121930",
+       "colour": "0",
        "image": ""
       },
       "unfocussed": {
        "version": 1,
-       "colour": "ff121930",
+       "colour": "0",
        "image": ""
       }
      },
      "ignoreMousePresses": true,
      "disableCoarseDataWheel": true,
      "componentsData": [
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "top",
-        "type": "nativePanelKeyline",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 0 1264 1"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "bottom",
-        "type": "nativePanelKeyline",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 277 1264 1"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "left",
-        "type": "nativePanelKeyline",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 0 1 278"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "right",
-        "type": "nativePanelKeyline",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "1263 0 1 278"
-       }
-      },
       {
        "version": 2,
        "componentData": {
@@ -2784,10 +2544,10 @@
           "font": {
            "version": 1,
            "name": "Titillium Web",
-           "style": "SemiBold",
-           "height": 16.0
+           "style": "Bold",
+           "height": 36.5
           },
-          "colour": "ffaab2d8",
+          "colour": "ff829bc4",
           "justification": "left verticallyCentred",
           "case": "Original"
          },
@@ -2806,7 +2566,31 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "14 4 1236 28"
+        "bounds": "16 0 1236 28"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "rule",
+        "type": "nativePanelKeyline",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "16 30 1236 1"
        }
       }
      ]
@@ -2899,7 +2683,7 @@
           "font": {
            "version": 1,
            "name": "Titillium Web",
-           "style": "SemiBold",
+           "style": "Bold",
            "height": 39.5
           },
           "colour": "ffeef1ff",

@@ -36,6 +36,8 @@ Inventory (`grep` for `arm_neon.h`, `SB_NEON`, `SB_*_NEON`, `simd::` over `core/
 
 `findPeaksVector ()` is false on 32 bit ARM (the scalar loop is faster there), so the Key 61 never runs that vector form; it is tested because the build has it.
 
+The `clampTo` loop rounds the sample count down to complete NEON groups. Its tail handles at most three samples with the same NEON min/max operations, preserving the vector path's handling of subnormals.
+
 ## The shipped object code
 
 Read the object code with `objdump -d` of every object file of the audio libraries of a Release cross build: list, per function, fused multiply-add (`fmadd fmsub fnmadd fnmsub fmla fmls`; `vfma vfms vfnma vfnms`) and reciprocal / reciprocal square root estimates (`frecpe frecps frecpx frsqrte frsqrts`; `vrecpe vrecps vrsqrte vrsqrts`); `vmla.f32` is counted separately (not fused: the product is rounded first). `measured: GCC 13.3 cross compilers, Release, 75 object files per architecture`.

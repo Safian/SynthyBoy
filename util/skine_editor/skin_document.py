@@ -158,7 +158,9 @@ def instance_factory(source, generic=False):
             key = (kind, rect[2], rect[3], ti, si, index) if generic else (kind, rect[2], rect[3])
             variants.setdefault(key, {"type": kind, "name": get(data, "name"),
                 "tab": ti, "screen": si, "index": index, "page": get(tab, "tabName"),
-                "rect": list(rect), "revision": rev})
+                "rect": list(rect), "revision": rev,
+                **({"bindings": plain(get(entry, "handle remapping")) if has(entry, "handle remapping") else {},
+                    "handle": get(get(data, "data"), "handleName") if has(data, "data") and has(get(data, "data"), "handleName") else None} if generic else {})})
     if revision(root) != rev:
         raise ValueError("Document changed while discovering instances")
     return {"revision": rev, "variants": sorted(variants.values(), key=lambda x: (x["type"], x["rect"][2], x["rect"][3]))}
@@ -222,17 +224,28 @@ def preview_gate(expression):
     return {"parameter": param, "min": lo, "max": hi, "steps": steps}
 
 
+def font_options():
+    schema=json.loads(validator.TUI_SCHEMA.read_text(encoding="utf-8"))
+    fields=schema["definitions"]["textStyle"]["properties"]["font"]["properties"]
+    return {"names":fields["name"]["enum"],"styles":fields["style"]["enum"]}
+
+
 def qlink_directions():
     schema = json.loads(validator.QLINKS_SCHEMA.read_text(encoding="utf-8"))
     return schema["properties"]["Screen Mode Q-Links"]["properties"]["map"]["items"]["properties"]["Bank Direction"]["enum"]
 
 
-def project(source, tab, screen, generic=False):
+def native_artboard(tab_data):
+    initial = tab_data.get("initialSize")
+    return validator._parse_rect(initial) if isinstance(initial,str) else (0,0,1280,628)
+
+
+def project(source, tab, screen, generic=False, *, _allowed=None):
     root = Path(source)
     rev = revision(root)
     path, _, t, _, _, q = selected(root, tab, screen, generic)
     rules = (set(), set()) if generic else owner_rules()
-    allowed = generic_allowed(root) if generic else None
+    allowed = (_allowed if _allowed is not None else generic_allowed(root)) if generic else None
     # Reuse the validator's import resolution and geometry/remapping semantics.
     with tempfile.TemporaryDirectory() as tmp:
         native = root
@@ -257,8 +270,7 @@ def project(source, tab, screen, generic=False):
         for entry in definition.get("componentsData", []):
             uses[entry.get("componentData", {}).get("type")] += 1
     tab_data = plain(t)
-    initial = tab_data.get("initialSize")
-    rect = validator._parse_rect(initial) if isinstance(initial, str) else (0, 0, 1280, 628)
+    rect = native_artboard(tab_data)
     top = get(get(t, "componentDefinition"), "componentsData")
     asset_prefix = "resources/" if layout_format(root, generic) == "modular" else ""
     nodes = []
@@ -294,11 +306,12 @@ def project(source, tab, screen, generic=False):
                           "topIndex": owner, "editable": is_top and can_edit(t, top[owner], rules, allowed),
                           "localRect": list(validator._parse_rect(bounds["bounds"])) if is_top else None,
                           "data": data, "bounds": bounds, "gates": all_gates, "fontEm": font_em,
+                          "directBindingEditable": bool(generic and is_top and can_edit(t, top[owner], rules, allowed) and direct_parameter(handle) is not None),
                           "handle": resolved, "previewParameter": direct_parameter(resolved),
                           "previewMeterPeak": resolved_parameter("peakHandle"), "previewMeterRms": resolved_parameter("rmsHandle"),
                           "previewGates": [g for g in preview_gates if g is not None],
                           "unsupportedGates": sum(g is None for g in preview_gates),
-                          "bindings": [{"alias": k, "value": v, "editable": bool(not generic and is_top and can_edit(t, top[owner], rules) and re.fullmatch(r"Parameter [0-9]+", v))} for k, v in rmap],
+                          "bindings": [{"alias": k, "value": v, "editable": bool(is_top and can_edit(t, top[owner], rules) and re.fullmatch(r"Parameter [0-9]+", v))} for k, v in rmap],
                           "definition": kind if kind in definitions else None,
                           "definitionSource": sources.get(kind),
                           "definitionReferences": uses[kind] if kind in definitions else None,
@@ -325,6 +338,13 @@ def project(source, tab, screen, generic=False):
             else:
                 walk(children, box, stack+[kind], remap, all_gates, node_id, owner)
     walk(tab_data["componentDefinition"]["componentsData"], rect, [], [], [], "root")
+    coverage = {}
+    if generic:
+        for node in nodes:
+            ids = {node[k] for k in ('previewParameter','previewMeterPeak','previewMeterRms') if node[k] is not None}
+            ids.update(g['parameter'] for g in node['previewGates'])
+            for index in sorted(ids):
+                coverage.setdefault(index, []).append({'node':node['id'],'control':node['name'],'topIndex':node['topIndex']})
     palette = {} if generic else skin_palette.info(root)
     if revision(root) != rev:
         raise ValueError("Document changed while projecting")
@@ -333,7 +353,8 @@ def project(source, tab, screen, generic=False):
             "background": tab_data["componentDefinition"].get("backgroundData"),
             "editablePage": get(t, "tabName") not in rules[0],
             "nodes": nodes, "qlinks": plain(q), "qlinkDirections": qlink_directions(),
-            "palette": palette, "fidelity": "static-projection"}
+            "palette": palette, "fidelity": "static-projection",
+            **({"functionCoverage":[{"index":index,"controls":controls} for index,controls in sorted(coverage.items())]} if generic else {})}
 
 
 def apply_edits(source, output, expected, tab, screen, edits, generic=False):
@@ -346,11 +367,16 @@ def apply_edits(source, output, expected, tab, screen, edits, generic=False):
     structural = {"duplicateInstance", "removeInstance", "reorderInstance", "insertInstance"}
     if any(e.get("op") in structural for e in edits) and len(edits) != 1:
         raise ValueError("Structural edits require a single operation per revision")
-    if generic and any(e.get('op') not in structural | {'setBounds', 'setLabelText', 'setLabelColourValue', 'setQLinkDirection', 'setBackgroundColour'} for e in edits):
+    if generic and any(e.get('op') not in structural | {'setBounds', 'setLabelText', 'setLabelColourValue', 'setLabelFont', 'setQLinkDirection', 'setBackgroundColour', 'setQLink', 'setBinding', 'setDirectBinding'} for e in edits):
         raise ValueError('Operation requires verified plugin metadata')
     rules = (set(), set()) if generic else owner_rules()
     allowed = generic_allowed(root) if generic else None
-    host = parameters() if any(e.get("op") in ("setQLink", "setBinding") for e in edits) else []
+    needs_host = any(e.get("op") in ("setQLink", "setBinding", "setDirectBinding") for e in edits)
+    if generic and needs_host:
+        from skin_generic import editable_report
+        host = {row['index']:row for row in editable_report(root)['parameters']}
+    else:
+        host = {row['index']:row for row in parameters()} if needs_host else {}
 
     def generate(stage):
         copy_resources(root, stage)
@@ -390,7 +416,7 @@ def apply_edits(source, output, expected, tab, screen, edits, generic=False):
                 continue
             if op == "setQLink":
                 slot, value = edit["slot"], edit["parameter"]
-                if type(slot) is not int or not 1 <= slot <= 16 or type(value) is not int or not -1 <= value < len(host):
+                if type(slot) is not int or not 1 <= slot <= 16 or type(value) is not int or (value != -1 and value not in host) or q is None:
                     raise ValueError("Invalid Q-Link assignment")
                 links = get(q, "Q-Links")
                 key = f"Q-Link {slot}"
@@ -416,7 +442,7 @@ def apply_edits(source, output, expected, tab, screen, edits, generic=False):
                 entries.insert(position, entry)
                 touched.add(path)
                 index = position
-            elif op not in structural | {"setBounds", "setBinding", "setLabelText", "setLabelColour", "setLabelColourValue"}:
+            elif op not in structural | {"setBounds", "setBinding", "setLabelText", "setLabelColour", "setLabelColourValue", "setLabelFont", "setDirectBinding"}:
                 raise ValueError("Unsupported edit operation")
             if op != "insertInstance":
                 index = edit["index"]
@@ -444,9 +470,20 @@ def apply_edits(source, output, expected, tab, screen, edits, generic=False):
                 entry = unique_instance(entry, entries)
                 entries.insert(index + 1, entry)
                 touched.add(path)
+            if op == "setDirectBinding":
+                if not generic:
+                    raise ValueError("Direct binding editing requires generic mode")
+                value = edit["parameter"]
+                data = get(get(entry, "componentData"), "data")
+                if type(value) is not int or value not in host or direct_parameter(get(data, "handleName")) is None:
+                    raise ValueError("Unknown observed parameter or unsupported direct handle")
+                if get(data, "handleName") != f"Parameter {value}":
+                    replace(data, "handleName", f"Parameter {value}")
+                    touched.add(path)
+                continue
             if op == "setBinding":
                 alias, value = edit["alias"], edit["parameter"]
-                if type(value) is not int or not 0 <= value < len(host):
+                if type(value) is not int or value not in host:
                     raise ValueError("Unknown host parameter")
                 mapping = get(get(entry, "handle remapping"), "map")
                 matches = [item for item in mapping if get(item, "key") == alias]
@@ -454,18 +491,28 @@ def apply_edits(source, output, expected, tab, screen, edits, generic=False):
                     raise ValueError("Only direct parameter aliases are editable")
                 previous = get(matches[0], "value")
                 old_index = int(previous.split()[-1])
-                if old_index >= len(host) or host[old_index]["block"] != host[value]["block"]:
+                if old_index not in host or (not generic and host[old_index]["block"] != host[value]["block"]):
                     raise ValueError("Cannot change the binding's host parameter block")
                 if previous != f"Parameter {value}":
                     replace(matches[0], "value", f"Parameter {value}")
                     touched.add(path)
                 continue
-            if op in ("setLabelText", "setLabelColour", "setLabelColourValue"):
+            if op in ("setLabelText", "setLabelColour", "setLabelColourValue", "setLabelFont"):
                 cd = get(entry, "componentData")
                 if get(cd, "type") != "Label":
                     raise ValueError("Only an editable native label owns these properties")
                 data = get(cd, "data")
-                if op == "setLabelText":
+                if op == "setLabelFont":
+                    options=font_options()
+                    name,style_name,height=edit.get("name"),edit.get("style"),edit.get("height")
+                    if not generic or name not in options["names"] or style_name not in options["styles"] or type(height) not in (int,float) or not math.isfinite(height) or not 1<=height<=256:
+                        raise ValueError("Invalid generic font properties")
+                    font=get(get(data,"textStyle"),"font")
+                    for key,val in (("name",name),("style",style_name),("height",height)):
+                        if get(font,key)!=val:
+                            replace(font,key,val)
+                            touched.add(path)
+                elif op == "setLabelText":
                     value = edit["text"]
                     if not isinstance(value, str) or len(value) > 256 or not has(data, "text") or get(data, "type") != "Text":
                         raise ValueError("Only existing static text is editable")

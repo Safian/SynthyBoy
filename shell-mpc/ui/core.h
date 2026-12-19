@@ -118,53 +118,53 @@ public:
         sb_.paintOff();
         rrect (r, t.rBlock, c (colour::rgba (hi ? t.keylineHi : t.keyline, 255)), t.frame);
     }
-    /** A string with the pen at (x, baseline), `size` pixels per em (the font of sdf_font.h; any length, UTF-8). */
-    void text (float x, float baseline, float size, const char* s, uint32_t col, float tracking = 0.0f) { if (s[0] != '\0' && size > 0.0f) sb_.text (x, baseline, size, s, col, tracking); }
-    static float textWidth (const char* s, float size) noexcept { return sdf::textWidth (s, size); }
+    /** A string with the pen at (x, baseline), `size` pixels per em (the font of sdf_font.h in the given `face`, Bold by default; any length, UTF-8). */
+    void text (float x, float baseline, float size, const char* s, uint32_t col, float tracking = 0.0f, sdf::Face face = sdf::kDefaultFace) { if (s[0] != '\0' && size > 0.0f) sb_.text (x, baseline, size, s, col, tracking, -1, face); }
+    static float textWidth (const char* s, float size, sdf::Face face = sdf::kDefaultFace) noexcept { return sdf::textWidth (s, size, 0.0f, face); }
 
     /** The size (pixels per em) at which `s` fits into maxW x maxH: the largest <= maxSize whose width and height fit; the height of the text is that of the capitals and the lower tails (0.89 em).
         Below minSize the size stays minSize (the text is then cut with an ellipsis by the drawing functions). 0 when not even minSize fits the HEIGHT. */
-    static float fitSize (const char* s, float maxW, float maxH, float maxSize, float minSize) noexcept
+    static float fitSize (const char* s, float maxW, float maxH, float maxSize, float minSize, sdf::Face face = sdf::kDefaultFace) noexcept
     {
         float size = std::min (maxSize, maxH / 0.89f);
         if (size < minSize)
             return 0.0f;
-        const float w = sdf::textWidth (s, size);
+        const float w = sdf::textWidth (s, size, 0.0f, face);
         if (w > maxW && w > 0.0f)
             size = std::max (minSize, size * maxW / w);
         return size;
     }
     /** The text centred in the box (both ways, the capitals centred) at the largest size <= maxSize that fits (never below minSize: then the end is cut with "..."); the size used (0: nothing is drawn). */
-    float textCentered (const Rect& box, const char* s, float maxSize, uint32_t col, float minSize = 8.0f)
+    float textCentered (const Rect& box, const char* s, float maxSize, uint32_t col, float minSize = 8.0f, sdf::Face face = sdf::kDefaultFace)
     {
-        const float size = fitSize (s, static_cast<float> (box.w), static_cast<float> (box.h), maxSize, minSize);
+        const float size = fitSize (s, static_cast<float> (box.w), static_cast<float> (box.h), maxSize, minSize, face);
         if (size <= 0.0f || s[0] == '\0')
             return 0.0f;
         char buf[96];
-        const float w = sdf::fitText (s, size, static_cast<float> (box.w), buf, static_cast<int> (sizeof buf));
-        text (static_cast<float> (box.x) + (static_cast<float> (box.w) - w) * 0.5f, std::round (sdf::baselineForCentre (static_cast<float> (box.y) + static_cast<float> (box.h) * 0.5f, size)), size, buf, col);
+        const float w = sdf::fitText (s, size, static_cast<float> (box.w), buf, static_cast<int> (sizeof buf), 0.0f, face);
+        text (static_cast<float> (box.x) + (static_cast<float> (box.w) - w) * 0.5f, std::round (sdf::baselineForCentre (static_cast<float> (box.y) + static_cast<float> (box.h) * 0.5f, size)), size, buf, col, 0.0f, face);
         return size;
     }
     /** The text at the left edge of the box, vertically centred. */
-    float textLeft (const Rect& box, const char* s, float maxSize, uint32_t col, float minSize = 8.0f)
+    float textLeft (const Rect& box, const char* s, float maxSize, uint32_t col, float minSize = 8.0f, sdf::Face face = sdf::kDefaultFace)
     {
-        const float size = fitSize (s, static_cast<float> (box.w), static_cast<float> (box.h), maxSize, minSize);
+        const float size = fitSize (s, static_cast<float> (box.w), static_cast<float> (box.h), maxSize, minSize, face);
         if (size <= 0.0f || s[0] == '\0')
             return 0.0f;
         char buf[96];
-        sdf::fitText (s, size, static_cast<float> (box.w), buf, static_cast<int> (sizeof buf));
-        text (static_cast<float> (box.x), std::round (sdf::baselineForCentre (static_cast<float> (box.y) + static_cast<float> (box.h) * 0.5f, size)), size, buf, col);
+        sdf::fitText (s, size, static_cast<float> (box.w), buf, static_cast<int> (sizeof buf), 0.0f, face);
+        text (static_cast<float> (box.x), std::round (sdf::baselineForCentre (static_cast<float> (box.y) + static_cast<float> (box.h) * 0.5f, size)), size, buf, col, 0.0f, face);
         return size;
     }
     /** The text at the right edge of the box. */
-    float textRight (const Rect& box, const char* s, float maxSize, uint32_t col, float minSize = 8.0f)
+    float textRight (const Rect& box, const char* s, float maxSize, uint32_t col, float minSize = 8.0f, sdf::Face face = sdf::kDefaultFace)
     {
-        const float size = fitSize (s, static_cast<float> (box.w), static_cast<float> (box.h), maxSize, minSize);
+        const float size = fitSize (s, static_cast<float> (box.w), static_cast<float> (box.h), maxSize, minSize, face);
         if (size <= 0.0f || s[0] == '\0')
             return 0.0f;
         char buf[96];
-        const float w = sdf::fitText (s, size, static_cast<float> (box.w), buf, static_cast<int> (sizeof buf));
-        text (static_cast<float> (box.right()) - w, std::round (sdf::baselineForCentre (static_cast<float> (box.y) + static_cast<float> (box.h) * 0.5f, size)), size, buf, col);
+        const float w = sdf::fitText (s, size, static_cast<float> (box.w), buf, static_cast<int> (sizeof buf), 0.0f, face);
+        text (static_cast<float> (box.right()) - w, std::round (sdf::baselineForCentre (static_cast<float> (box.y) + static_cast<float> (box.h) * 0.5f, size)), size, buf, col, 0.0f, face);
         return size;
     }
     /** A chevron (a "<" ">" "^" "v" made of two lines) in a box of `s` pixels around (cx, cy): dir 0 = left, 1 = right, 2 = up, 3 = down. */
@@ -200,7 +200,7 @@ public:
         rrect (frame, T.rControl, c (T.q, 255), 2.0f);
         const Rect b = qMarkerRect (frame);
         rrect (b, T.rChip, c (colour::rgba (T.q, 255)));
-        textCentered (b, "Q", 13.0f, c (colour::rgba (T.onBright, 255)), 8.0f);
+        textCentered (b, "Q", 13.0f, c (colour::rgba (T.onBright, 255)), 8.0f); // face: bold (fixed-size badge, no size token)
 #else
         (void) frame;
 #endif

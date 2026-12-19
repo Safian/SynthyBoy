@@ -51,6 +51,11 @@ systemctl() {
     fi
 }
 sleep() { :; }
+stat() {
+    [ "$#" = 4 ] && [ "$1" = -f ] && [ "$2" = -c ] &&
+        [ "$3" = '%b %a %c %d' ] && [ -d "$4" ] || return 2
+    printf '100000 20000 10000 2000\n'
+}
 md5sum() { test -s "$1"; }
 sha256sum() { shasum -a 256 "$@"; }
 '''
@@ -144,8 +149,7 @@ class TestMpcDeveloperInstall(unittest.TestCase):
                 self.write(self.package, "Content/packs/bank/._wavetable.wav", b"AppleDouble")
                 self.write(self.root / remote_name, "filmstrips/temp_123.img", b"cache")
                 self.write(self.root / remote_name, "filmstrips/keep.img", b"keep")
-                extra = ("noreopen",) if device == "xl" else ()
-                result = self.run_installer(device, *extra)
+                result = self.run_installer(device)
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertIn("installed; app started", result.stdout)
                 self.assert_files(target, files)
@@ -187,22 +191,32 @@ class TestMpcDeveloperInstall(unittest.TestCase):
         path.write_bytes(gzip.compress(b"ACVS\n3.10.1.12\nSerialisableProjectData\njson\nLinux\n" + json.dumps(document).encode()))
         return path
 
-    def test_stale_test_project_is_reset_before_the_install(self):
+    def test_stale_test_project_is_reset_by_the_install(self):
         self.make_package("arm32")
         project = self.device_project("key61", parameter_shift=1)
         result = self.run_installer("k61")
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("Sbtest.xpj reset", result.stdout, result.stderr)
+        self.assertIn("test project reset", result.stdout, result.stderr)
+        self.assertFalse(project.with_name("Sbtest.xpj.staged").exists())
         self.assertEqual(project_qlinks.track_maps(project_qlinks.load_project(project)), [])
         self.assertIn("installed; app started", result.stdout)
+
+    def test_failed_install_leaves_the_stale_test_project_as_it_was(self):
+        self.make_package("arm32")
+        project = self.device_project("key61", parameter_shift=1)
+        before = project.read_bytes()
+        result = self.run_installer("k61", CORRUPT_SKIN="1")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(project.read_bytes(), before)
+        self.assertFalse(project.with_name("Sbtest.xpj.staged").exists())
 
     def test_fresh_test_project_is_left_untouched(self):
         self.make_package("arm64")
         project = self.device_project("xl", parameter_shift=0)
         before = project.read_bytes()
-        result = self.run_installer("xl", "noreopen")
+        result = self.run_installer("xl")
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("agrees with the skin's Q-Link map", result.stdout)
+        self.assertIn("agrees with the skin's Q-Link map", result.stderr)
         self.assertEqual(project.read_bytes(), before)
 
     def test_missing_test_project_is_a_note_and_the_install_continues(self):

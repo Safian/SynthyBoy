@@ -286,6 +286,27 @@ inline bool truncateRegular (const char* path) noexcept
     return ok;
 }
 
+enum class NewFileResult { Written, Exists, Error };
+
+/** Create a new user file without replacing an existing name (including symlinks).
+    O_EXCL arbitrates competing exporters on the card; the caller must publish the file only after Written. */
+inline NewFileResult writeNew (const char* path, const char* data, size_t n, mode_t mode = 0644) noexcept
+{
+    if (path == nullptr || *path == '\0' || data == nullptr || n > kMaxWriteBytes)
+        return NewFileResult::Error;
+    const int fd = ::open (path, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, mode);
+    if (fd < 0)
+        return errno == EEXIST ? NewFileResult::Exists : NewFileResult::Error;
+    const bool ok = writeAll (fd, data, n);
+    const bool closed = ::close (fd) == 0;
+    if (! ok || ! closed)
+    {
+        ::unlink (path);
+        return NewFileResult::Error;
+    }
+    return NewFileResult::Written;
+}
+
 /** The file at `path` becomes `data` in one step: written under "<path>.tmp" (a stale name is removed first, created with O_EXCL | O_NOFOLLOW), then renamed over `path` (a symlink at `path` is replaced, not followed). */
 inline bool writeReplacing (const char* path, const char* data, size_t n, mode_t mode = 0644) noexcept
 {

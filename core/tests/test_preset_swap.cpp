@@ -84,7 +84,7 @@ const IContentStore* store()
 
 std::unique_ptr<IEngine> makeEngine()
 {
-    auto e = createSynthEngine();
+    auto e = createEngine();
     Quality q = qualityForTier (Tier::low);   // the Key 61 profile
     q.realtime = false;
     e->prepare (kSr, kBlock, q);
@@ -371,6 +371,46 @@ TEST (preset_change_while_a_chord_is_held_has_no_jump_and_the_old_preset_sounds_
     }
 }
 
+TEST (preset_fade_fences_deferred_notes_after_a_restart_or_lost_release)
+{
+    for (bool overflow : { false, true })
+    {
+        auto engine = makeEngine();
+        Preset preset {};
+        preset.values = ParamValues::defaults();
+        applyPreset (*engine, preset);
+        Audio lead;
+        run (*engine, { noteEvent (Event::NoteOn, 48, 1.0f) }, 8 * kBlock, lead);
+        CHECK_MSG (peakOf (lead.l, 0, lead.l.size()) > 1.0e-3, "the old preset needs a fade");
+        const auto swaps = engine->presetSwaps();
+        applyPreset (*engine, preset);
+        std::vector<Event> prior { noteEvent (Event::NoteOn, 60, 1.0f) };
+        if (overflow)
+        {
+            Event wheel;
+            wheel.type = Event::ModWheel;
+            prior.resize (synthyboy::synth::kPresetDeferredEvents, wheel);
+        }
+        Audio changing;
+        run (*engine, prior, kBlock, changing);
+        CHECK_EQ (engine->presetSwaps(), swaps);
+        auto boundary = noteEvent (Event::NoteOff, 60, 0.0f);
+        if (! overflow)
+        {
+            boundary.type = Event::AllNotesOff;
+            boundary.channel = -1;
+            boundary.value = 1.0f;
+        }
+        run (*engine, { boundary, noteEvent (Event::NoteOn, 72, 1.0f) }, kBlock, changing);
+        CHECK (settleAfterSwap (*engine, swaps));
+        VoiceStats stats;
+        engine->voiceStats (stats);
+        CHECK_EQ (stats.heldKeys, 1);
+        CHECK_EQ (stats.lowestHeld, 72);
+        CHECK_EQ (stats.highestHeld, 72);
+    }
+}
+
 TEST (first_note_after_a_switch_is_bit_identical_to_the_preset_loaded_fresh)
 {
     const Preset* a = byName ("dyno_electric_piano");
@@ -454,4 +494,94 @@ TEST (every_effect_restarts_as_on_a_fresh_engine)
         }
     }
     CHECK_MSG (failures == 0, "every effect restarts as on a fresh engine");
+}
+
+// ---- the stage and request counters -----------------------------------------------------------------------------------------------------------------------------------------------
+
+namespace
+{
+/** RMS of the held part of the probe note with the master volume set to `db` as a plain parameter change. */
+double probeLevelAt (IEngine& e, float db)
+{
+    e.setParam (kParamMasterVolume, db);
+    std::vector<float> l (kBlock), r (kBlock);
+    for (int s = 0; s < 8; ++s)
+        e.process (nullptr, 0, l.data(), r.data(), kBlock);
+    const Audio a = probeNote (e);
+    return rms (a, 4800, 43200);
+}
+
+/** True if a parameter set after the load reaches the audio: the probe note is clearly quieter at -30 dB than at 0 dB. */
+bool parametersReachTheAudio (IEngine& e)
+{
+    const double loud = probeLevelAt (e, 0.0f);
+    const double quiet = probeLevelAt (e, -30.0f);
+    return loud > 1.0e-4 && quiet < loud * 0.1;
+}
+} // namespace
+
+// setPresetParams () and beginPreset () are counted separately. A load that stages twice before its request, or a load that staged and never
+// requested (it failed between the two calls), must not leave the audio thread holding the old parameter snapshot for good.
+TEST (a_stage_without_its_own_request_does_not_freeze_the_parameters)
+{
+    const Preset& p = *byName ("dyno_electric_piano");
+    std::vector<float> l (kBlock), r (kBlock);
+
+    // two stages, one request
+    {
+        auto e = makeEngine();
+        e->process (nullptr, 0, l.data(), r.data(), kBlock);
+        const uint32_t swaps = e->presetSwaps();
+        e->setPresetParams (p.values);
+        e->setPresetParams (p.values);
+        e->setContent (p.content);
+        e->readyContent();
+        e->beginPreset();
+        CHECK (settleAfterSwap (*e, swaps));
+        CHECK_EQ (e->presetSwaps(), swaps + 1u);
+        CHECK_MSG (parametersReachTheAudio (*e), "two stages and one request: a later parameter change is heard");
+    }
+
+    // a stage whose request never came, then a complete load
+    {
+        auto e = makeEngine();
+        e->process (nullptr, 0, l.data(), r.data(), kBlock);
+        const uint32_t swaps = e->presetSwaps();
+        e->setPresetParams (p.values);
+        for (int b = 0; b < 4; ++b)
+            e->process (nullptr, 0, l.data(), r.data(), kBlock);
+        CHECK_EQ (e->presetSwaps(), swaps);   // a stage alone swaps nothing
+        applyPreset (*e, p);
+        CHECK (settleAfterSwap (*e, swaps));
+        CHECK_EQ (e->presetSwaps(), swaps + 1u);
+        CHECK_MSG (parametersReachTheAudio (*e), "a stage without a request, then a complete load: a later parameter change is heard");
+    }
+
+}
+
+TEST (preset_swap_forgets_the_captured_per_voice_phases)
+{
+    // Phase Memory Per Voice captures the start phase of its first note; the capture belongs to the preset: after a swap the first note starts like on a fresh engine
+    auto preset = [] (float phase) {
+        Preset p;
+        p.values = ParamValues::defaults();
+        auto set = [&p] (const char* key, float v) { p.values.plain[findParamByKey (key) - paramTable()] = v; };
+        set ("osc1.phase_memory", 2.0f);
+        set ("osc1.random_phase", 0.0f);
+        set ("osc1.phase", phase);
+        return p;
+    };
+    const Preset first = preset (90.0f), second = preset (270.0f);
+    auto fresh = makeEngine();
+    applyPreset (*fresh, second);
+    CHECK (settleAfterSwap (*fresh, 0));
+    const Audio expected = probeNote (*fresh);
+    auto swapped = makeEngine();
+    applyPreset (*swapped, first);
+    CHECK (settleAfterSwap (*swapped, 0));
+    (void) probeNote (*swapped);   // captures the phase of the first preset
+    const uint32_t before = swapped->presetSwaps();
+    applyPreset (*swapped, second);
+    CHECK (settleAfterSwap (*swapped, before));
+    CHECK_MSG (identical (expected, probeNote (*swapped)), "the first note after the swap starts with the phase of the new preset");
 }

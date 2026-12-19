@@ -515,7 +515,7 @@ private:
         if (depth > kMaxRecursionDepth)
             return { false, current_.position, "Recursion depth limit exceeded" };
 
-        Error err = parseLogicalOr (depth + 1);
+        Error err = parseLogicalOr (depth);
         if (! err.ok)
             return err;
 
@@ -550,14 +550,14 @@ private:
         if (depth > kMaxRecursionDepth)
             return { false, current_.position, "Recursion depth limit exceeded" };
 
-        Error err = parseLogicalAnd (depth + 1);
+        Error err = parseLogicalAnd (depth);
         if (! err.ok)
             return err;
 
         while (current_.type == TokenType::PipePipe)
         {
             advance ();
-            err = parseLogicalAnd (depth + 1);
+            err = parseLogicalAnd (depth);
             if (! err.ok)
                 return err;
             emit (Opcode::Or);
@@ -571,14 +571,14 @@ private:
         if (depth > kMaxRecursionDepth)
             return { false, current_.position, "Recursion depth limit exceeded" };
 
-        Error err = parseEquality (depth + 1);
+        Error err = parseEquality (depth);
         if (! err.ok)
             return err;
 
         while (current_.type == TokenType::AmpAmp)
         {
             advance ();
-            err = parseEquality (depth + 1);
+            err = parseEquality (depth);
             if (! err.ok)
                 return err;
             emit (Opcode::And);
@@ -592,7 +592,7 @@ private:
         if (depth > kMaxRecursionDepth)
             return { false, current_.position, "Recursion depth limit exceeded" };
 
-        Error err = parseRelational (depth + 1);
+        Error err = parseRelational (depth);
         if (! err.ok)
             return err;
 
@@ -600,7 +600,7 @@ private:
         {
             const TokenType op = current_.type;
             advance ();
-            err = parseRelational (depth + 1);
+            err = parseRelational (depth);
             if (! err.ok)
                 return err;
             emit (op == TokenType::EqualEqual ? Opcode::Eq : Opcode::Neq);
@@ -614,7 +614,7 @@ private:
         if (depth > kMaxRecursionDepth)
             return { false, current_.position, "Recursion depth limit exceeded" };
 
-        Error err = parseAdditive (depth + 1);
+        Error err = parseAdditive (depth);
         if (! err.ok)
             return err;
 
@@ -623,7 +623,7 @@ private:
         {
             const TokenType op = current_.type;
             advance ();
-            err = parseAdditive (depth + 1);
+            err = parseAdditive (depth);
             if (! err.ok)
                 return err;
             switch (op)
@@ -644,7 +644,7 @@ private:
         if (depth > kMaxRecursionDepth)
             return { false, current_.position, "Recursion depth limit exceeded" };
 
-        Error err = parseMultiplicative (depth + 1);
+        Error err = parseMultiplicative (depth);
         if (! err.ok)
             return err;
 
@@ -652,7 +652,7 @@ private:
         {
             const TokenType op = current_.type;
             advance ();
-            err = parseMultiplicative (depth + 1);
+            err = parseMultiplicative (depth);
             if (! err.ok)
                 return err;
             emit (op == TokenType::Plus ? Opcode::Add : Opcode::Sub);
@@ -666,7 +666,7 @@ private:
         if (depth > kMaxRecursionDepth)
             return { false, current_.position, "Recursion depth limit exceeded" };
 
-        Error err = parseUnary (depth + 1);
+        Error err = parseUnary (depth);
         if (! err.ok)
             return err;
 
@@ -674,7 +674,7 @@ private:
         {
             const TokenType op = current_.type;
             advance ();
-            err = parseUnary (depth + 1);
+            err = parseUnary (depth);
             if (! err.ok)
                 return err;
             switch (op)
@@ -718,7 +718,7 @@ private:
             return { true, 0, "" };
         }
 
-        return parsePower (depth + 1);
+        return parsePower (depth);
     }
 
     Error parsePower (int depth) noexcept
@@ -726,7 +726,7 @@ private:
         if (depth > kMaxRecursionDepth)
             return { false, current_.position, "Recursion depth limit exceeded" };
 
-        Error err = parsePrimary (depth + 1);
+        Error err = parsePrimary (depth);
         if (! err.ok)
             return err;
 

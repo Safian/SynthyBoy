@@ -4,7 +4,7 @@
     {
       "name": "play",
       "title": "Play",
-      "status": "MPC XL hardware capture · AArch64 d30f9b0fbf40",
+      "status": "MPC XL hardware capture · AArch64 6e889b8c8072",
       "capture_view": "play1",
       "skin_tabs": "Play",
       "capture": {
@@ -14,212 +14,1610 @@
         "dirty_ui": false,
         "view": "play1",
         "page_top": 0,
-        "source": "d30f9b0fbf409ac69c374bce42688197300e7061",
-        "receipt": "51202cc000a043278d3760167b0f570b",
-        "package_sha256": "eb04f94c48eac56c642ddf25dfe66ae9a38e84b1b35ae7cf743decbfd0e76a62",
-        "ui_sha256": "96a827ac11318767bed3f9aa625a5de4ce96dea39e2b67c25cd2d921da403ae3",
-        "photo_sha256": "35f1ce7404931d28a4cc38ded3fd5b938ed900bbe71881cdfea84bb83aa5c731"
+        "source": "6e889b8c8072cdf3cd1aa38f8a56fa91cb501abd",
+        "receipt": "47045ff5ad9f4731b0b7e70ad8be9fb1",
+        "package_sha256": "cb27045d29aab8f8b09df9c5ceb0229ef095f23e2c527a29c9ffd3e132e5d006",
+        "ui_sha256": "fb4186310643b628bbc617af1655d6ec8edc5c540802ccb8bcf9625e1b2d0f82",
+        "photo_sha256": "d6daaeef95fbf962a9450424301e367f0fc486016373fc4670faa2c9fae493d4"
       }
     },
     {
       "name": "macros",
       "title": "Macros",
-      "status": "MPC XL hardware capture · EMS Squelch Bass · AArch64 fa67fe74",
+      "status": "MPC XL hardware capture · AArch64 f4e4ac44f77c",
       "capture_view": "macros",
-      "skin_tabs": "Macros"
+      "skin_tabs": "Macros",
+      "show_reference": true,
+      "confirm_photo": true,
+      "host_draws_screen": true,
+      "capture": {
+        "version": 1,
+        "device": "xl",
+        "screen": "macros",
+        "dirty_ui": false,
+        "view": "macros",
+        "page_top": 0,
+        "source": "f4e4ac44f77c1b38de37993e59a9ef2e295eec33",
+        "receipt": "5971b50445fd44d5b0a31d2993714ecc",
+        "package_sha256": "a21654ef6a3d0258ed27b6de77a241407de5536fdac50eca407b593be497195f",
+        "ui_sha256": "431c0a3c8814335d359faba45f6d4e366760f7b8b03408e955b06c074c5d7087",
+        "photo_sha256": "b6e0d358e5e70d1fcb2b68f64d76276c29cd029a299fe642239a62d1c7a45338"
+      }
     },
     {
-      "name": "osc_a",
-      "title": "Osc A",
-      "status": "MPC Key 61 hardware capture · Init · ARMv7 · 68e99086",
+      "name": "macro_targets",
+      "title": "Macro Targets",
+      "status": "MPC XL hardware capture · AArch64 69e788064d47-dirty",
+      "capture_view": "macros",
+      "skin_tabs": "Macros",
+      "page_top": 50,
+      "confirm_photo": true,
+      "host_draws_screen": true,
+      "capture": {
+        "version": 1,
+        "device": "xl",
+        "screen": "macro_targets",
+        "dirty_ui": true,
+        "view": "macros",
+        "page_top": 50,
+        "source": "69e788064d47ac7b595c79ab172a4f92c95eabea",
+        "receipt": "d71fee3bbe224dcfae98681f7b5f9aa8",
+        "package_sha256": "80ba5b51b34fe91f06c011e748bdb4a43ce590e5958faf0d6aec9d02f1cd2dd5",
+        "ui_sha256": "f5626be64899820a8530efacd1b73c7bbf52843ea4dbe58702b5cb7d5155da2f",
+        "photo_sha256": "f5b86458c0f24e9862e06ea758081fc091f6396d40e27b39b87b2f0cede467d5"
+      }
+    },
+    {
+      "name": "macro_target_groups",
+      "title": "Macro Target Groups",
+      "status": "MPC XL hardware capture · AArch64 f4e4ac44f77c",
+      "capture_view": "macros",
+      "skin_tabs": "Macros",
+      "page_top": 51,
+      "confirm_photo": true,
+      "host_draws_screen": true,
+      "list_open": true,
+      "capture": {
+        "version": 1,
+        "device": "xl",
+        "screen": "macro_target_groups",
+        "dirty_ui": false,
+        "view": "macros",
+        "page_top": 51,
+        "source": "f4e4ac44f77c1b38de37993e59a9ef2e295eec33",
+        "receipt": "17648959e50c42d8b1a5bbe801849cee",
+        "package_sha256": "a21654ef6a3d0258ed27b6de77a241407de5536fdac50eca407b593be497195f",
+        "ui_sha256": "431c0a3c8814335d359faba45f6d4e366760f7b8b03408e955b06c074c5d7087",
+        "photo_sha256": "7edc27ae1e35386cd04013138f14d8ed96230fbe769ec3c27e113f367e5922eb",
+        "list_open": true
+      }
+    },
+    {
+      "name": "macro_target_parameters",
+      "title": "Macro Target Parameters",
+      "status": "MPC XL hardware capture · AArch64 f4e4ac44f77c",
+      "capture_view": "macros",
+      "skin_tabs": "Macros",
+      "page_top": 51,
+      "confirm_photo": true,
+      "host_draws_screen": true,
+      "list_open": true,
+      "capture": {
+        "version": 1,
+        "device": "xl",
+        "screen": "macro_target_parameters",
+        "dirty_ui": false,
+        "view": "macros",
+        "page_top": 51,
+        "source": "f4e4ac44f77c1b38de37993e59a9ef2e295eec33",
+        "receipt": "fad7222af3654b2686954d8cdb9c966d",
+        "package_sha256": "a21654ef6a3d0258ed27b6de77a241407de5536fdac50eca407b593be497195f",
+        "ui_sha256": "431c0a3c8814335d359faba45f6d4e366760f7b8b03408e955b06c074c5d7087",
+        "photo_sha256": "3236507875ac3865eaa826d8c1d6cdf7c6373a43ecbefbc90407f2c75624d983",
+        "list_open": true
+      }
+    },
+    {
+      "name": "macro_rename",
+      "title": "Name Macro",
+      "status": "MPC XL hardware capture · AArch64 f4e4ac44f77c",
+      "capture_view": "macros",
+      "skin_tabs": "Macros",
+      "page_top": 52,
+      "confirm_photo": true,
+      "host_draws_screen": true,
+      "capture": {
+        "version": 1,
+        "device": "xl",
+        "screen": "macro_rename",
+        "dirty_ui": false,
+        "view": "macros",
+        "page_top": 52,
+        "source": "f4e4ac44f77c1b38de37993e59a9ef2e295eec33",
+        "receipt": "44cad55d89684e1fa63c4f2726109000",
+        "package_sha256": "a21654ef6a3d0258ed27b6de77a241407de5536fdac50eca407b593be497195f",
+        "ui_sha256": "431c0a3c8814335d359faba45f6d4e366760f7b8b03408e955b06c074c5d7087",
+        "photo_sha256": "fa8fe44693b8e8761380977409f14a6cc670852ac22765008db22ddd207f98e6"
+      }
+    },
+    {
+      "name": "osc",
+      "title": "Oscillator",
+      "status": "MPC XL hardware capture · AArch64 6e889b8c8072",
       "capture_view": "osca",
-      "skin_tabs": "Osc A"
-    },
-    {
-      "name": "osc_b",
-      "title": "Osc B",
-      "status": "MPC Key 61 hardware capture · Init · ARMv7 a4f6ee59c",
-      "capture_view": "oscb",
-      "skin_tabs": "Osc B"
-    },
-    {
-      "name": "osc_c",
-      "title": "Osc C",
-      "status": "MPC Key 61 hardware capture · Init · ARMv7 a4f6ee59c",
-      "capture_view": "oscc",
-      "skin_tabs": "Osc C"
-    },
-    {
-      "name": "osc_d",
-      "title": "Osc D",
-      "status": "MPC Key 61 hardware capture · Init with Saw to Square · ARMv7 a4f6ee59c",
-      "capture_view": "oscd",
-      "skin_tabs": "Osc D"
+      "skin_tabs": "Osc [A-D]",
+      "capture": {
+        "version": 1,
+        "device": "xl",
+        "screen": "osc",
+        "dirty_ui": false,
+        "view": "osca",
+        "page_top": 0,
+        "source": "6e889b8c8072cdf3cd1aa38f8a56fa91cb501abd",
+        "receipt": "42c59aefb98d427da9d863bddc165323",
+        "package_sha256": "cb27045d29aab8f8b09df9c5ceb0229ef095f23e2c527a29c9ffd3e132e5d006",
+        "ui_sha256": "9325137eaada5e66c22ff41326943335d3a8d18160231956197384faab6f9a8b",
+        "photo_sha256": "19001dfeedd8e5379a60801b439c518c858d8c17b5f9d37ae8a0c3f6ca9d9cb5"
+      }
     },
     {
       "name": "sub",
       "title": "Sub",
-      "status": "MPC Key 61 hardware capture · Init with Sub Sine · ARMv7 a4f6ee59c",
+      "status": "MPC XL hardware capture · AArch64 97b304e00a08",
       "capture_view": "oscd",
       "skin_tabs": "Osc D",
       "page_top": 0,
-      "confirm_photo": true
+      "confirm_photo": true,
+      "capture": {
+        "version": 1,
+        "device": "xl",
+        "screen": "sub",
+        "dirty_ui": false,
+        "view": "oscd",
+        "page_top": 0,
+        "source": "97b304e00a08d3175815712923e08a1177f8fa68",
+        "receipt": "35dc2f691f7541c9b0d5ac7d995a067c",
+        "package_sha256": "246ce3c29054165ba8703eaf79ac9aede3f08242d6f4f9c5f0211dc8fa58bc14",
+        "ui_sha256": "93b0f615519532d221aab389f54dd56f3905bd9587040d661eecc34c4c201ed7",
+        "photo_sha256": "b32a3ae255e047020c4f8914b21dea7885865ad9cf515e70de6c91385140dd8c"
+      }
     },
     {
       "name": "noise",
       "title": "Noise",
-      "status": "MPC XL hardware capture · Init · AArch64 · 807c294e",
+      "status": "MPC XL hardware capture · AArch64 6e889b8c8072",
       "capture_view": "oscnoise",
-      "skin_tabs": "Noise"
+      "skin_tabs": "Noise",
+      "capture": {
+        "version": 1,
+        "device": "xl",
+        "screen": "noise",
+        "dirty_ui": false,
+        "view": "oscnoise",
+        "page_top": 0,
+        "source": "6e889b8c8072cdf3cd1aa38f8a56fa91cb501abd",
+        "receipt": "314372c6a12c4785ba365ff9a13fbda8",
+        "package_sha256": "cb27045d29aab8f8b09df9c5ceb0229ef095f23e2c527a29c9ffd3e132e5d006",
+        "ui_sha256": "79a1d7271cf8d208f511e56c49be52fca1d6ec00a587429a4645699d70f03a44",
+        "photo_sha256": "2cd72fa9fdc483e04e7dbaf6a1b1edbd37ed1abf0fec29fbbba54ef46f7341ab"
+      }
+    },
+    {
+      "name": "noise_sample",
+      "title": "Noise sample",
+      "status": "MPC XL hardware capture · AArch64 0aadb60cfb07",
+      "capture_view": "oscnoise",
+      "skin_tabs": "Noise",
+      "page_top": 0,
+      "confirm_photo": true,
+      "capture": {
+        "version": 1,
+        "device": "xl",
+        "screen": "noise_sample",
+        "dirty_ui": false,
+        "view": "oscnoise",
+        "page_top": 0,
+        "source": "0aadb60cfb078bf29614c41a2a69533f3c5e1e98",
+        "receipt": "95de4bcfb5424bd09371eb4c135e4b89",
+        "package_sha256": "997ca31ec5bfb2852ee773eb2a91c2e6291d5343922a671e5bfcd830979fce8f",
+        "ui_sha256": "6b0f254879e367f18db319de5abb71cf60d76c3651a9af040e02698a0e6df912",
+        "photo_sha256": "adcb04d0a806e65a0752bc46e022ad0a1907a2d487e8ac937690d5ed711cc238"
+      }
     },
     {
       "name": "env",
       "title": "Env",
-      "status": "MPC XL hardware capture · Acid Saw Reso · AArch64 3f52792b",
+      "status": "MPC XL hardware capture · AArch64 6e889b8c8072",
       "capture_view": "env1",
-      "skin_tabs": "Env *"
+      "skin_tabs": "Env *",
+      "capture": {
+        "version": 1,
+        "device": "xl",
+        "screen": "env",
+        "dirty_ui": false,
+        "view": "env1",
+        "page_top": 0,
+        "source": "6e889b8c8072cdf3cd1aa38f8a56fa91cb501abd",
+        "receipt": "7ff35ff517fa42ed9117332483b26b53",
+        "package_sha256": "cb27045d29aab8f8b09df9c5ceb0229ef095f23e2c527a29c9ffd3e132e5d006",
+        "ui_sha256": "fdd60a191417a153e23faa36712e681f6b7c6964b553dd384df1c31a0354b86d",
+        "photo_sha256": "d0aaab97ed134164ac27892e3de34dc582b355a4dc92e1bc76ad2364629b797d"
+      }
     },
     {
       "name": "lfo",
       "title": "LFO",
-      "status": "MPC Key 61 hardware capture · Acid Saw Reso · ARMv7 d7bda6a435b3",
+      "status": "MPC XL hardware capture · AArch64 6e889b8c8072",
       "capture_view": "lfo1",
-      "skin_tabs": "LFO *"
+      "skin_tabs": "LFO *",
+      "status_is": {
+        "lfo_edit": "no"
+      },
+      "capture": {
+        "version": 1,
+        "device": "xl",
+        "screen": "lfo",
+        "dirty_ui": false,
+        "view": "lfo1",
+        "page_top": 0,
+        "source": "6e889b8c8072cdf3cd1aa38f8a56fa91cb501abd",
+        "receipt": "e81c30dc50ad427296041edffb700537",
+        "package_sha256": "cb27045d29aab8f8b09df9c5ceb0229ef095f23e2c527a29c9ffd3e132e5d006",
+        "ui_sha256": "eb4a9265cebb8316bc0d71cfa60fbc306fae2de8d5ba87b8368481114da93800",
+        "photo_sha256": "9ad74bad17e8cded3c30ce029b0cedf7eab790d55df7391d3732d6183c0ea2ea",
+        "status_is": {
+          "lfo_edit": "no"
+        }
+      }
     },
     {
       "name": "rnd",
       "title": "RND",
-      "status": "MPC Key 61 hardware capture · Acid Saw Reso · ARMv7 132fdb30befc",
+      "status": "MPC XL hardware capture · AArch64 6e889b8c8072",
       "capture_view": "rnd1",
-      "skin_tabs": "RND *"
+      "skin_tabs": "RND *",
+      "capture": {
+        "version": 1,
+        "device": "xl",
+        "screen": "rnd",
+        "dirty_ui": false,
+        "view": "rnd1",
+        "page_top": 0,
+        "source": "6e889b8c8072cdf3cd1aa38f8a56fa91cb501abd",
+        "receipt": "58a4c69e41af4b5dbc403e9470541de3",
+        "package_sha256": "cb27045d29aab8f8b09df9c5ceb0229ef095f23e2c527a29c9ffd3e132e5d006",
+        "ui_sha256": "ed3ecdab1f059c4f7823654e6f57cf379de970ea6aafeffe49a7af19849daff7",
+        "photo_sha256": "6a64e3a33fced44461dcc4c8ba732c0e5cabf257c5401ff76bd3abb1a5453bc7"
+      }
     },
     {
       "name": "fx",
       "title": "FX",
-      "status": "Synthetic preview (not a hardware photo) · Distortion, display left / controls right",
+      "status": "MPC XL hardware capture · AArch64 5c7f6287cf73",
       "capture_view": "fx",
       "skin_tabs": "FX",
       "page_top": 0,
-      "confirm_photo": true
+      "confirm_photo": true,
+      "capture": {
+        "version": 1,
+        "device": "xl",
+        "screen": "fx",
+        "dirty_ui": false,
+        "view": "fx",
+        "page_top": 0,
+        "source": "5c7f6287cf733dbcd06c31b93f79f5be5cf13e03",
+        "receipt": "bf50e29abcf64103a39270d33f992188",
+        "package_sha256": "4e2d63b7a75fa5ae4df38e91dfe1b7269bed6fa6a95dd4c90ae101a43469cee8",
+        "ui_sha256": "6588bd9e142d5b9661f442ce253e5c013551d600b99cc85d7a2d489a8a325676",
+        "photo_sha256": "6c15f00e48c3755168095ecc0c6841e11a71bacf1b7e9143dcd6ccf9270ff95a"
+      }
     },
     {
       "name": "mixer",
       "title": "Mixer",
-      "status": "MPC XL hardware capture · Acid Saw Reso · AArch64 3f52792b",
+      "status": "MPC XL hardware capture · AArch64 6e889b8c8072",
       "show_reference": true,
       "capture_view": "mixer",
-      "skin_tabs": "Mix"
+      "skin_tabs": "Mix",
+      "capture": {
+        "version": 1,
+        "device": "xl",
+        "screen": "mixer",
+        "dirty_ui": false,
+        "view": "mixer",
+        "page_top": 0,
+        "source": "6e889b8c8072cdf3cd1aa38f8a56fa91cb501abd",
+        "receipt": "c9f237c27cd04dffaf1af94df61a108c",
+        "package_sha256": "cb27045d29aab8f8b09df9c5ceb0229ef095f23e2c527a29c9ffd3e132e5d006",
+        "ui_sha256": "ddbf8090a6a7151f483ab2782c3f311d63e7a9062f3b739f0256db9bb419c751",
+        "photo_sha256": "75c44f77a86d529e90d27a86e4f26d4f7432dab09e0d614a3bc26fdacb085668"
+      }
     },
     {
       "name": "filter",
       "title": "Filter",
-      "status": "MPC XL hardware capture · Acid Saw Reso · AArch64 3f52792b",
+      "status": "MPC XL hardware capture · AArch64 6e889b8c8072",
       "show_reference": true,
       "capture_view": "filter1",
-      "skin_tabs": "Filter *"
+      "skin_tabs": "Filter *",
+      "capture": {
+        "version": 1,
+        "device": "xl",
+        "screen": "filter",
+        "dirty_ui": false,
+        "view": "filter1",
+        "page_top": 0,
+        "source": "6e889b8c8072cdf3cd1aa38f8a56fa91cb501abd",
+        "receipt": "abb1f5a1e75e441eb8a0fb613ce169b9",
+        "package_sha256": "cb27045d29aab8f8b09df9c5ceb0229ef095f23e2c527a29c9ffd3e132e5d006",
+        "ui_sha256": "7722b06d826d42ed87e028376d7b327a52a3393c04a01e690e15bbc03bb34e8f",
+        "photo_sha256": "30da1a59f335218e6c02cbf1c34d55dacb4a3e30361738c1f7fda92972069824"
+      }
+    },
+    {
+      "name": "filter_formant",
+      "title": "Filter Formant",
+      "status": "MPC XL hardware capture · AArch64 706b768cdaad-dirty",
+      "capture_view": "filter1",
+      "skin_tabs": "Filter *",
+      "page_top": 0,
+      "confirm_photo": true,
+      "capture": {
+        "version": 1,
+        "device": "xl",
+        "screen": "filter_formant",
+        "dirty_ui": true,
+        "view": "filter1",
+        "page_top": 0,
+        "source": "706b768cdaad73caf7f2271d6d45f14352166c01",
+        "receipt": "6383ddddf471474f8c70a6bbe9b65f06",
+        "package_sha256": "24515d0c05df26dd0600d0efa00f16d81f82f57f9001379d31b1aea64463fb83",
+        "ui_sha256": "5c7f508e746741e41f9b5e38fc70b3d757327af4166f3804f3b3174f55a1b2bb",
+        "photo_sha256": "d96df2b1854a93ac2c694c142265ccf85541b94de0076e4a7645100d9620bae8"
+      }
+    },
+    {
+      "name": "filter_comb",
+      "title": "Filter Comb",
+      "status": "MPC XL hardware capture · AArch64 706b768cdaad-dirty",
+      "capture_view": "filter1",
+      "skin_tabs": "Filter *",
+      "page_top": 0,
+      "confirm_photo": true,
+      "capture": {
+        "version": 1,
+        "device": "xl",
+        "screen": "filter_comb",
+        "dirty_ui": true,
+        "view": "filter1",
+        "page_top": 0,
+        "source": "706b768cdaad73caf7f2271d6d45f14352166c01",
+        "receipt": "5784640d8ddf4f229286685af63b3c1f",
+        "package_sha256": "24515d0c05df26dd0600d0efa00f16d81f82f57f9001379d31b1aea64463fb83",
+        "ui_sha256": "5c7f508e746741e41f9b5e38fc70b3d757327af4166f3804f3b3174f55a1b2bb",
+        "photo_sha256": "5bdcfa6b2561ea0877505e0ff62306dafb35560a3080617a83cc0cd3a0410a2b"
+      }
+    },
+    {
+      "name": "filter_pz_svf",
+      "title": "Filter PZ SVF",
+      "status": "MPC XL hardware capture · AArch64 706b768cdaad-dirty",
+      "capture_view": "filter1",
+      "skin_tabs": "Filter *",
+      "page_top": 0,
+      "confirm_photo": true,
+      "capture": {
+        "version": 1,
+        "device": "xl",
+        "screen": "filter_pz_svf",
+        "dirty_ui": true,
+        "view": "filter1",
+        "page_top": 0,
+        "source": "706b768cdaad73caf7f2271d6d45f14352166c01",
+        "receipt": "6ae174f8cce84f6d9903e96fcdd3789a",
+        "package_sha256": "24515d0c05df26dd0600d0efa00f16d81f82f57f9001379d31b1aea64463fb83",
+        "ui_sha256": "5c7f508e746741e41f9b5e38fc70b3d757327af4166f3804f3b3174f55a1b2bb",
+        "photo_sha256": "7c42e2c5cb3d1ddce916d611c43788df4a3d15a037e7f928e53495b1816e039b"
+      }
+    },
+    {
+      "name": "filter_pz_editor",
+      "title": "Filter PZ curve editor",
+      "status": "MPC XL hardware capture · AArch64 706b768cdaad-dirty",
+      "capture_view": "filter1",
+      "skin_tabs": "Filter *",
+      "page_top": 25,
+      "confirm_photo": true,
+      "capture": {
+        "version": 1,
+        "device": "xl",
+        "screen": "filter_pz_editor",
+        "dirty_ui": true,
+        "view": "filter1",
+        "page_top": 25,
+        "source": "706b768cdaad73caf7f2271d6d45f14352166c01",
+        "receipt": "8ba9c58a0b6643ab863d54eb499f2e26",
+        "package_sha256": "24515d0c05df26dd0600d0efa00f16d81f82f57f9001379d31b1aea64463fb83",
+        "ui_sha256": "5c7f508e746741e41f9b5e38fc70b3d757327af4166f3804f3b3174f55a1b2bb",
+        "photo_sha256": "f55e77aaf8734146e5f03786efabb87f77af092a74c1ee51c247be69f116c99c"
+      }
+    },
+    {
+      "name": "filter_dual",
+      "title": "Filter F1+F2 view",
+      "status": "MPC XL hardware capture · AArch64 706b768cdaad-dirty",
+      "capture_view": "filter1",
+      "skin_tabs": "Filter *",
+      "page_top": 0,
+      "confirm_photo": true,
+      "capture": {
+        "version": 1,
+        "device": "xl",
+        "screen": "filter_dual",
+        "dirty_ui": true,
+        "view": "filter1",
+        "page_top": 0,
+        "source": "706b768cdaad73caf7f2271d6d45f14352166c01",
+        "receipt": "e21f9a1de58c429699819acb4a40a2e3",
+        "package_sha256": "24515d0c05df26dd0600d0efa00f16d81f82f57f9001379d31b1aea64463fb83",
+        "ui_sha256": "5c7f508e746741e41f9b5e38fc70b3d757327af4166f3804f3b3174f55a1b2bb",
+        "photo_sha256": "eacc4ff8df27693cdab0af4fb6f01cbf93c54067dcf3d74d692970a2d036ee3c"
+      }
+    },
+    {
+      "name": "filter_off",
+      "title": "Filter 2 off",
+      "status": "MPC XL hardware capture · AArch64 706b768cdaad-dirty",
+      "capture_view": "filter2",
+      "skin_tabs": "Filter *",
+      "page_top": 0,
+      "confirm_photo": true,
+      "capture": {
+        "version": 1,
+        "device": "xl",
+        "screen": "filter_off",
+        "dirty_ui": true,
+        "view": "filter2",
+        "page_top": 0,
+        "source": "706b768cdaad73caf7f2271d6d45f14352166c01",
+        "receipt": "be769253597545e59a36b7d01e2092ab",
+        "package_sha256": "24515d0c05df26dd0600d0efa00f16d81f82f57f9001379d31b1aea64463fb83",
+        "ui_sha256": "5c7f508e746741e41f9b5e38fc70b3d757327af4166f3804f3b3174f55a1b2bb",
+        "photo_sha256": "b398a9e1d0e95d3e11273462e386a82e82944d821e68402d69da991013cbac62"
+      }
     },
     {
       "name": "mod",
       "title": "Mod",
-      "status": "MPC XL hardware capture · Acid Saw Reso · AArch64 3f52792b",
+      "status": "MPC XL hardware capture · AArch64 6e889b8c8072",
       "show_reference": true,
       "capture_view": "mod",
-      "skin_tabs": "Mod"
+      "skin_tabs": "Mod",
+      "capture": {
+        "version": 1,
+        "device": "xl",
+        "screen": "mod",
+        "dirty_ui": false,
+        "view": "mod",
+        "page_top": 0,
+        "source": "6e889b8c8072cdf3cd1aa38f8a56fa91cb501abd",
+        "receipt": "0f4d4fd084f94ecfa57b6c8e4518dfdb",
+        "package_sha256": "cb27045d29aab8f8b09df9c5ceb0229ef095f23e2c527a29c9ffd3e132e5d006",
+        "ui_sha256": "fa8cdc30d9dc0c0dca8cad8766fcc0843acc66bdc65174eb27fc1e227c488b61",
+        "photo_sha256": "ac323821318c41afd1ed9dfe4a306dc1b121772d3329e38bf4daea26b4713d89"
+      }
     },
     {
       "name": "master",
       "title": "Master",
-      "status": "MPC XL hardware capture · Acid Saw Reso · AArch64 3f52792b",
+      "status": "MPC XL hardware capture · AArch64 6e889b8c8072",
       "show_reference": true,
       "capture_view": "master",
-      "skin_tabs": "Master"
+      "skin_tabs": "Master",
+      "capture": {
+        "version": 1,
+        "device": "xl",
+        "screen": "master",
+        "dirty_ui": false,
+        "view": "master",
+        "page_top": 0,
+        "source": "6e889b8c8072cdf3cd1aa38f8a56fa91cb501abd",
+        "receipt": "9af0ca8b77884c629252ad0394dc532d",
+        "package_sha256": "cb27045d29aab8f8b09df9c5ceb0229ef095f23e2c527a29c9ffd3e132e5d006",
+        "ui_sha256": "91b8d552f6f17c6d3084c4c01a164b7bffe5139af108a555607e507ea1b79430",
+        "photo_sha256": "1536fcb85a7f74c15ce3a533b720aff8736aff9282dc8bef165e6885ad736fb6"
+      }
     },
     {
       "name": "voice",
       "title": "Voice",
-      "status": "MPC XL hardware capture · Acid Saw Reso · AArch64 3f52792b",
+      "status": "MPC XL hardware capture · AArch64 6e889b8c8072",
       "capture_view": "voice",
-      "skin_tabs": "Voice"
+      "skin_tabs": "Voice",
+      "capture": {
+        "version": 1,
+        "device": "xl",
+        "screen": "voice",
+        "dirty_ui": false,
+        "view": "voice",
+        "page_top": 0,
+        "source": "6e889b8c8072cdf3cd1aa38f8a56fa91cb501abd",
+        "receipt": "cd1db7f3d1b848a893df2478430c6110",
+        "package_sha256": "cb27045d29aab8f8b09df9c5ceb0229ef095f23e2c527a29c9ffd3e132e5d006",
+        "ui_sha256": "083b97c88babe8ec8e6363576ffd1df101f2c53c27fec7ef290861f717e94882",
+        "photo_sha256": "2f5a491153ec8621234d15ddf7e39dd6b48906c6da4ce9ba38e72db87e9134b4"
+      }
     },
     {
       "name": "osc_setup",
       "title": "Oscillator Setup",
-      "status": "MPC XL hardware capture · Init with C selected on the Setup piano · AArch64 · b9786e93",
+      "status": "MPC Key 61 hardware capture · ARMv7 1010964a84dd",
       "show_reference": true,
       "capture_view": "osca",
       "skin_tabs": "Osc [A-D]",
-      "page_top": 23
+      "page_top": 23,
+      "host_draws_screen": true,
+      "capture": {
+        "version": 1,
+        "device": "k61",
+        "screen": "osc_setup",
+        "dirty_ui": false,
+        "view": "osca",
+        "page_top": 23,
+        "source": "1010964a84ddbe57defdec499cf582e57e4947f9",
+        "receipt": "c5da7796567145169b164b3c66c4a7ca",
+        "package_sha256": "7f3898a6c8a963d953d3536c57a7ad80562ffdf8a1e26390a2223df366533e8b",
+        "ui_sha256": "01f998b78a5f904dc7a2ec11304260b11db752074e0b10a3091e433ffe4846ea",
+        "photo_sha256": "4e77c1cce038e33a8cd66a28150584a3a966e5d6f5f4da426b50cb35cf7e8fbb"
+      }
     },
     {
       "name": "note",
       "title": "Note curve",
-      "status": "MPC XL hardware capture · Init · 2026-12-05",
+      "status": "MPC XL hardware capture · AArch64 6e889b8c8072",
       "capture_view": "filternote",
-      "skin_tabs": "Note"
+      "skin_tabs": "Note",
+      "capture": {
+        "version": 1,
+        "device": "xl",
+        "screen": "note",
+        "dirty_ui": false,
+        "view": "filternote",
+        "page_top": 0,
+        "source": "6e889b8c8072cdf3cd1aa38f8a56fa91cb501abd",
+        "receipt": "ed97e10e1d2b4bec95bcc00119237178",
+        "package_sha256": "cb27045d29aab8f8b09df9c5ceb0229ef095f23e2c527a29c9ffd3e132e5d006",
+        "ui_sha256": "5dcb6c3671419508ec513429468131a3524ab08d67dc4b934fba1c478f68c4ff",
+        "photo_sha256": "81a24fdf30ab407018c1f0cac3f25a755d5521e61adcf0a18580b27c5922d8f4"
+      }
     },
     {
       "name": "velo",
       "title": "Velocity curve",
-      "status": "MPC XL hardware capture · Init · 2026-12-05",
+      "status": "MPC XL hardware capture · AArch64 6e889b8c8072",
       "capture_view": "filtervelo",
-      "skin_tabs": "Velo"
+      "skin_tabs": "Velo",
+      "capture": {
+        "version": 1,
+        "device": "xl",
+        "screen": "velo",
+        "dirty_ui": false,
+        "view": "filtervelo",
+        "page_top": 0,
+        "source": "6e889b8c8072cdf3cd1aa38f8a56fa91cb501abd",
+        "receipt": "44f9a1ff17ea48bfafb8b4d8d3b27559",
+        "package_sha256": "cb27045d29aab8f8b09df9c5ceb0229ef095f23e2c527a29c9ffd3e132e5d006",
+        "ui_sha256": "9c3e4cf510b8d4829a7fd7efbf8f0e40fbac078328ecc382198d0c0b1d4c8772",
+        "photo_sha256": "d88599f42d26716c33232ab1016a2899445652527b9aa01026b0153d2ddb413f"
+      }
     },
     {
       "name": "tuning",
       "title": "Tuning and MPE",
-      "status": "MPC XL hardware capture · Init · 2026-12-05",
+      "status": "MPC XL hardware capture · AArch64 6e889b8c8072",
       "capture_view": "tuning",
-      "skin_tabs": "Tuning"
+      "skin_tabs": "Tuning",
+      "capture": {
+        "version": 1,
+        "device": "xl",
+        "screen": "tuning",
+        "dirty_ui": false,
+        "view": "tuning",
+        "page_top": 0,
+        "source": "6e889b8c8072cdf3cd1aa38f8a56fa91cb501abd",
+        "receipt": "f67237749d0c49f39be077b267917f00",
+        "package_sha256": "cb27045d29aab8f8b09df9c5ceb0229ef095f23e2c527a29c9ffd3e132e5d006",
+        "ui_sha256": "a03de71c76e3a02dfe5324766655aebdc31a0f180c803ecf8080dc73e139b0ee",
+        "photo_sha256": "d3b440beb0a3eb43f00ea10e8c158baf530450cfcccad0006f968a387534bd27"
+      }
     },
     {
       "name": "fx_splitter_lmh",
       "title": "FX Splitter L/M/H",
-      "status": "Synthetic preview of the splitter controls",
+      "status": "MPC XL hardware capture · AArch64 5c7f6287cf73",
       "capture_view": "fx",
       "skin_tabs": "FX",
       "page_top": 0,
-      "confirm_photo": true
+      "confirm_photo": true,
+      "capture": {
+        "version": 1,
+        "device": "xl",
+        "screen": "fx_splitter_lmh",
+        "dirty_ui": false,
+        "view": "fx",
+        "page_top": 0,
+        "source": "5c7f6287cf733dbcd06c31b93f79f5be5cf13e03",
+        "receipt": "6bdc917b4ec64ef48880ab912f342495",
+        "package_sha256": "4e2d63b7a75fa5ae4df38e91dfe1b7269bed6fa6a95dd4c90ae101a43469cee8",
+        "ui_sha256": "6588bd9e142d5b9661f442ce253e5c013551d600b99cc85d7a2d489a8a325676",
+        "photo_sha256": "3b9f189b9be34376d320e35e1bb8ecc06fed9aa5e1367af2925540fe28ce3804"
+      }
     },
     {
       "name": "fx_rack",
       "title": "FX rack",
-      "status": "MPC XL hardware capture · Init · 2026-12-05",
+      "status": "MPC XL hardware capture · AArch64 5c7f6287cf73",
       "capture_view": "fx",
       "skin_tabs": "FX",
       "page_top": 0,
-      "confirm_photo": true
+      "confirm_photo": true,
+      "capture": {
+        "version": 1,
+        "device": "xl",
+        "screen": "fx_rack",
+        "dirty_ui": false,
+        "view": "fx",
+        "page_top": 0,
+        "source": "5c7f6287cf733dbcd06c31b93f79f5be5cf13e03",
+        "receipt": "704760092d44473caffa19bc4f31172a",
+        "package_sha256": "4e2d63b7a75fa5ae4df38e91dfe1b7269bed6fa6a95dd4c90ae101a43469cee8",
+        "ui_sha256": "6588bd9e142d5b9661f442ce253e5c013551d600b99cc85d7a2d489a8a325676",
+        "photo_sha256": "03faec5bcd5c698838d1cad84bcbdffe467934ecab57f9cf08ee78623fcaf5d8"
+      }
     },
     {
-      "name": "osc_wave_map",
+      "name": "fx_chorus",
+      "title": "FX Chorus",
+      "capture_view": "fx",
+      "skin_tabs": "FX",
+      "page_top": 0,
+      "confirm_photo": true,
+      "status": "MPC XL hardware capture · AArch64 5c7f6287cf73",
+      "capture": {
+        "version": 1,
+        "device": "xl",
+        "screen": "fx_chorus",
+        "dirty_ui": false,
+        "view": "fx",
+        "page_top": 0,
+        "source": "5c7f6287cf733dbcd06c31b93f79f5be5cf13e03",
+        "receipt": "b0d1eb26f736436f92ecb3867feff780",
+        "package_sha256": "4e2d63b7a75fa5ae4df38e91dfe1b7269bed6fa6a95dd4c90ae101a43469cee8",
+        "ui_sha256": "6588bd9e142d5b9661f442ce253e5c013551d600b99cc85d7a2d489a8a325676",
+        "photo_sha256": "1e2a98bc22dbc265c360934ef8e240b969459d0f6cc7ca9b2fd44bc79b625752"
+      }
+    },
+    {
+      "name": "fx_compressor_main",
+      "title": "FX Compressor Main",
+      "capture_view": "fx",
+      "skin_tabs": "FX",
+      "page_top": 0,
+      "confirm_photo": true,
+      "status": "MPC XL hardware capture · AArch64 5c7f6287cf73",
+      "capture": {
+        "version": 1,
+        "device": "xl",
+        "screen": "fx_compressor_main",
+        "dirty_ui": false,
+        "view": "fx",
+        "page_top": 0,
+        "source": "5c7f6287cf733dbcd06c31b93f79f5be5cf13e03",
+        "receipt": "24be2034c124485a889484de78e29385",
+        "package_sha256": "4e2d63b7a75fa5ae4df38e91dfe1b7269bed6fa6a95dd4c90ae101a43469cee8",
+        "ui_sha256": "6588bd9e142d5b9661f442ce253e5c013551d600b99cc85d7a2d489a8a325676",
+        "photo_sha256": "538d9eeefc5ee0c75c6aed4ae60d4e76dbd9471a1432c6b3da80d331aab7fe0a"
+      }
+    },
+    {
+      "name": "fx_compressor_bands",
+      "title": "FX Compressor Bands",
+      "capture_view": "fx",
+      "skin_tabs": "FX",
+      "page_top": 0,
+      "confirm_photo": true,
+      "status": "MPC XL hardware capture · AArch64 5c7f6287cf73",
+      "capture": {
+        "version": 1,
+        "device": "xl",
+        "screen": "fx_compressor_bands",
+        "dirty_ui": false,
+        "view": "fx",
+        "page_top": 0,
+        "source": "5c7f6287cf733dbcd06c31b93f79f5be5cf13e03",
+        "receipt": "3db9b4b86ffd49ce9a7b48cd2a2c7209",
+        "package_sha256": "4e2d63b7a75fa5ae4df38e91dfe1b7269bed6fa6a95dd4c90ae101a43469cee8",
+        "ui_sha256": "6588bd9e142d5b9661f442ce253e5c013551d600b99cc85d7a2d489a8a325676",
+        "photo_sha256": "115e4212e2fe904cc72cb0ae3f3cada072a7e1002303c9a6accd1096af95e040"
+      }
+    },
+    {
+      "name": "fx_compressor_upward",
+      "title": "FX Compressor Upward",
+      "capture_view": "fx",
+      "skin_tabs": "FX",
+      "page_top": 0,
+      "confirm_photo": true,
+      "status": "MPC XL hardware capture · AArch64 6607f1c30278",
+      "capture": {
+        "version": 1,
+        "device": "xl",
+        "screen": "fx_compressor_upward",
+        "dirty_ui": false,
+        "view": "fx",
+        "page_top": 0,
+        "source": "6607f1c3027839fe301671296a3a77ce8b6d031c",
+        "receipt": "e24829acfe054283b9f5444e475e588d",
+        "package_sha256": "89fc009625e1b7903aaecab8d4fbf3ce82823ceec0271a416dff66f6df80b34f",
+        "ui_sha256": "d225fd193311b96253ccfec55179a2effea127c443c45a5eb6ac0fb8ededba16",
+        "photo_sha256": "9b39c21312c8510b4d21c92d60a415b1c26056ec1db4859d0bc4db134b490f7c"
+      }
+    },
+    {
+      "name": "fx_delay_main",
+      "title": "FX Delay Main",
+      "capture_view": "fx",
+      "skin_tabs": "FX",
+      "page_top": 0,
+      "confirm_photo": true,
+      "status": "MPC XL hardware capture · AArch64 5c7f6287cf73",
+      "capture": {
+        "version": 1,
+        "device": "xl",
+        "screen": "fx_delay_main",
+        "dirty_ui": false,
+        "view": "fx",
+        "page_top": 0,
+        "source": "5c7f6287cf733dbcd06c31b93f79f5be5cf13e03",
+        "receipt": "db427e1ab013452c9c794e0cc9f4d716",
+        "package_sha256": "4e2d63b7a75fa5ae4df38e91dfe1b7269bed6fa6a95dd4c90ae101a43469cee8",
+        "ui_sha256": "6588bd9e142d5b9661f442ce253e5c013551d600b99cc85d7a2d489a8a325676",
+        "photo_sha256": "d370443d6262a7b5c6d90433cb10aa3e48858806bc8625f794d90acb30e51ee3"
+      }
+    },
+    {
+      "name": "fx_delay_output",
+      "title": "FX Delay Output",
+      "capture_view": "fx",
+      "skin_tabs": "FX",
+      "page_top": 0,
+      "confirm_photo": true,
+      "status": "MPC XL hardware capture · AArch64 5c7f6287cf73",
+      "capture": {
+        "version": 1,
+        "device": "xl",
+        "screen": "fx_delay_output",
+        "dirty_ui": false,
+        "view": "fx",
+        "page_top": 0,
+        "source": "5c7f6287cf733dbcd06c31b93f79f5be5cf13e03",
+        "receipt": "30a8f7f09a9f4f9bad19a3317c1492f0",
+        "package_sha256": "4e2d63b7a75fa5ae4df38e91dfe1b7269bed6fa6a95dd4c90ae101a43469cee8",
+        "ui_sha256": "6588bd9e142d5b9661f442ce253e5c013551d600b99cc85d7a2d489a8a325676",
+        "photo_sha256": "ae741e201ce82fa014dd78ddf830847ee9bd5ef09c64e5359d28086af0755ed8"
+      }
+    },
+    {
+      "name": "fx_distortion_filter",
+      "title": "FX Distortion with filter",
+      "capture_view": "fx",
+      "skin_tabs": "FX",
+      "page_top": 0,
+      "confirm_photo": true,
+      "status": "MPC XL hardware capture · AArch64 5c7f6287cf73",
+      "capture": {
+        "version": 1,
+        "device": "xl",
+        "screen": "fx_distortion_filter",
+        "dirty_ui": false,
+        "view": "fx",
+        "page_top": 0,
+        "source": "5c7f6287cf733dbcd06c31b93f79f5be5cf13e03",
+        "receipt": "adc3badd1622473d87bc7449cbbb31ab",
+        "package_sha256": "4e2d63b7a75fa5ae4df38e91dfe1b7269bed6fa6a95dd4c90ae101a43469cee8",
+        "ui_sha256": "6588bd9e142d5b9661f442ce253e5c013551d600b99cc85d7a2d489a8a325676",
+        "photo_sha256": "33a9ab881d5869047256e5262062b907b072e67099f213527d2ac0a3c30bc8de"
+      }
+    },
+    {
+      "name": "fx_eq_main",
+      "title": "FX EQ Main",
+      "capture_view": "fx",
+      "skin_tabs": "FX",
+      "page_top": 0,
+      "confirm_photo": true,
+      "status": "MPC XL hardware capture · AArch64 5c7f6287cf73",
+      "capture": {
+        "version": 1,
+        "device": "xl",
+        "screen": "fx_eq_main",
+        "dirty_ui": false,
+        "view": "fx",
+        "page_top": 0,
+        "source": "5c7f6287cf733dbcd06c31b93f79f5be5cf13e03",
+        "receipt": "3af74cf3e86f4549845f0910bfe3840f",
+        "package_sha256": "4e2d63b7a75fa5ae4df38e91dfe1b7269bed6fa6a95dd4c90ae101a43469cee8",
+        "ui_sha256": "6588bd9e142d5b9661f442ce253e5c013551d600b99cc85d7a2d489a8a325676",
+        "photo_sha256": "3f0191565300762a9b774d8347cd6b832334c2753aeeea3ea327093f787463b6"
+      }
+    },
+    {
+      "name": "fx_eq_tone",
+      "title": "FX EQ Tone",
+      "capture_view": "fx",
+      "skin_tabs": "FX",
+      "page_top": 0,
+      "confirm_photo": true,
+      "status": "MPC XL hardware capture · AArch64 5c7f6287cf73",
+      "capture": {
+        "version": 1,
+        "device": "xl",
+        "screen": "fx_eq_tone",
+        "dirty_ui": false,
+        "view": "fx",
+        "page_top": 0,
+        "source": "5c7f6287cf733dbcd06c31b93f79f5be5cf13e03",
+        "receipt": "64fc411c83824ce8b028520e044dd530",
+        "package_sha256": "4e2d63b7a75fa5ae4df38e91dfe1b7269bed6fa6a95dd4c90ae101a43469cee8",
+        "ui_sha256": "6588bd9e142d5b9661f442ce253e5c013551d600b99cc85d7a2d489a8a325676",
+        "photo_sha256": "3eb4697a1d88f290826aacfb65fe6ef5f01522a5acd247153bec2c2ef5ecfd17"
+      }
+    },
+    {
+      "name": "fx_eq_mid_2",
+      "title": "FX EQ Mid 2",
+      "capture_view": "fx",
+      "skin_tabs": "FX",
+      "page_top": 0,
+      "confirm_photo": true,
+      "status": "MPC XL hardware capture · AArch64 6607f1c30278",
+      "capture": {
+        "version": 1,
+        "device": "xl",
+        "screen": "fx_eq_mid_2",
+        "dirty_ui": false,
+        "view": "fx",
+        "page_top": 0,
+        "source": "6607f1c3027839fe301671296a3a77ce8b6d031c",
+        "receipt": "0517104131e142b7b155ded9d542cbe4",
+        "package_sha256": "89fc009625e1b7903aaecab8d4fbf3ce82823ceec0271a416dff66f6df80b34f",
+        "ui_sha256": "d225fd193311b96253ccfec55179a2effea127c443c45a5eb6ac0fb8ededba16",
+        "photo_sha256": "07732a8cc5cd97fb28f8eeb2e7493f0dab284607a284ea9ec2191fcb4e06c666"
+      }
+    },
+    {
+      "name": "fx_fx_filter_main",
+      "title": "FX Filter Main",
+      "capture_view": "fx",
+      "skin_tabs": "FX",
+      "page_top": 0,
+      "confirm_photo": true,
+      "status": "MPC XL hardware capture · AArch64 5c7f6287cf73",
+      "capture": {
+        "version": 1,
+        "device": "xl",
+        "screen": "fx_fx_filter_main",
+        "dirty_ui": false,
+        "view": "fx",
+        "page_top": 0,
+        "source": "5c7f6287cf733dbcd06c31b93f79f5be5cf13e03",
+        "receipt": "c4e7842c9ff644a39f9343ea7fd4f9c6",
+        "package_sha256": "4e2d63b7a75fa5ae4df38e91dfe1b7269bed6fa6a95dd4c90ae101a43469cee8",
+        "ui_sha256": "6588bd9e142d5b9661f442ce253e5c013551d600b99cc85d7a2d489a8a325676",
+        "photo_sha256": "0497a85d868ff96b7848238af52185fa12ea2e64eee00be92edcdbc4a7989f18"
+      }
+    },
+    {
+      "name": "fx_fx_filter_formant",
+      "title": "FX Filter Formant",
+      "capture_view": "fx",
+      "skin_tabs": "FX",
+      "page_top": 0,
+      "confirm_photo": true,
+      "pending": true
+    },
+    {
+      "name": "fx_fx_filter_shape",
+      "title": "FX Filter Shape",
+      "capture_view": "fx",
+      "skin_tabs": "FX",
+      "page_top": 0,
+      "confirm_photo": true,
+      "status": "MPC XL hardware capture · AArch64 5c7f6287cf73",
+      "capture": {
+        "version": 1,
+        "device": "xl",
+        "screen": "fx_fx_filter_shape",
+        "dirty_ui": false,
+        "view": "fx",
+        "page_top": 0,
+        "source": "5c7f6287cf733dbcd06c31b93f79f5be5cf13e03",
+        "receipt": "6179c9921ad549cdb859ea8464c8af7e",
+        "package_sha256": "4e2d63b7a75fa5ae4df38e91dfe1b7269bed6fa6a95dd4c90ae101a43469cee8",
+        "ui_sha256": "6588bd9e142d5b9661f442ce253e5c013551d600b99cc85d7a2d489a8a325676",
+        "photo_sha256": "3b05181af647c5cef8f0d2266d55a50f244bac9c017c77380a373ba8c747f9e3"
+      }
+    },
+    {
+      "name": "fx_flanger",
+      "title": "FX Flanger",
+      "capture_view": "fx",
+      "skin_tabs": "FX",
+      "page_top": 0,
+      "confirm_photo": true,
+      "status": "MPC XL hardware capture · AArch64 5c7f6287cf73",
+      "capture": {
+        "version": 1,
+        "device": "xl",
+        "screen": "fx_flanger",
+        "dirty_ui": false,
+        "view": "fx",
+        "page_top": 0,
+        "source": "5c7f6287cf733dbcd06c31b93f79f5be5cf13e03",
+        "receipt": "97408d1c04c24734ad7bb3fcdb8140fa",
+        "package_sha256": "4e2d63b7a75fa5ae4df38e91dfe1b7269bed6fa6a95dd4c90ae101a43469cee8",
+        "ui_sha256": "6588bd9e142d5b9661f442ce253e5c013551d600b99cc85d7a2d489a8a325676",
+        "photo_sha256": "3f76420bdfa506c1923cc27f1b8a3b6689e3783b37998112c83466cd5272f3d7"
+      }
+    },
+    {
+      "name": "fx_phaser",
+      "title": "FX Phaser",
+      "capture_view": "fx",
+      "skin_tabs": "FX",
+      "page_top": 0,
+      "confirm_photo": true,
+      "status": "MPC XL hardware capture · AArch64 5c7f6287cf73",
+      "capture": {
+        "version": 1,
+        "device": "xl",
+        "screen": "fx_phaser",
+        "dirty_ui": false,
+        "view": "fx",
+        "page_top": 0,
+        "source": "5c7f6287cf733dbcd06c31b93f79f5be5cf13e03",
+        "receipt": "79b5c9f6efb04665baf3d3af8d5e40ff",
+        "package_sha256": "4e2d63b7a75fa5ae4df38e91dfe1b7269bed6fa6a95dd4c90ae101a43469cee8",
+        "ui_sha256": "6588bd9e142d5b9661f442ce253e5c013551d600b99cc85d7a2d489a8a325676",
+        "photo_sha256": "fb966db8ea737a4928c7131dd09d5b820d1617b06201c954d9ffd82242a57e0b"
+      }
+    },
+    {
+      "name": "fx_reverb_main",
+      "title": "FX Reverb Main",
+      "capture_view": "fx",
+      "skin_tabs": "FX",
+      "page_top": 0,
+      "confirm_photo": true,
+      "status": "MPC XL hardware capture · AArch64 5c7f6287cf73",
+      "capture": {
+        "version": 1,
+        "device": "xl",
+        "screen": "fx_reverb_main",
+        "dirty_ui": false,
+        "view": "fx",
+        "page_top": 0,
+        "source": "5c7f6287cf733dbcd06c31b93f79f5be5cf13e03",
+        "receipt": "54c5f6d184e84aac870394639630b7ab",
+        "package_sha256": "4e2d63b7a75fa5ae4df38e91dfe1b7269bed6fa6a95dd4c90ae101a43469cee8",
+        "ui_sha256": "6588bd9e142d5b9661f442ce253e5c013551d600b99cc85d7a2d489a8a325676",
+        "photo_sha256": "1dc3f41f53c6e0e5c64047c2c00da435953fdb9d4d2bb89e8f911dfeab08f669"
+      }
+    },
+    {
+      "name": "fx_reverb_tone",
+      "title": "FX Reverb Tone",
+      "capture_view": "fx",
+      "skin_tabs": "FX",
+      "page_top": 0,
+      "confirm_photo": true,
+      "status": "MPC XL hardware capture · AArch64 5c7f6287cf73",
+      "capture": {
+        "version": 1,
+        "device": "xl",
+        "screen": "fx_reverb_tone",
+        "dirty_ui": false,
+        "view": "fx",
+        "page_top": 0,
+        "source": "5c7f6287cf733dbcd06c31b93f79f5be5cf13e03",
+        "receipt": "bd73752a28d642509d1a46f6cd9ecbf5",
+        "package_sha256": "4e2d63b7a75fa5ae4df38e91dfe1b7269bed6fa6a95dd4c90ae101a43469cee8",
+        "ui_sha256": "6588bd9e142d5b9661f442ce253e5c013551d600b99cc85d7a2d489a8a325676",
+        "photo_sha256": "35f9c8297d4c1bf7ee506bc09c1fa442944a91d670ddfc40eb5437c519c21c06"
+      }
+    },
+    {
+      "name": "fx_reverb_mod",
+      "title": "FX Reverb Mod",
+      "capture_view": "fx",
+      "skin_tabs": "FX",
+      "page_top": 0,
+      "confirm_photo": true,
+      "status": "MPC XL hardware capture · AArch64 6607f1c30278",
+      "capture": {
+        "version": 1,
+        "device": "xl",
+        "screen": "fx_reverb_mod",
+        "dirty_ui": false,
+        "view": "fx",
+        "page_top": 0,
+        "source": "6607f1c3027839fe301671296a3a77ce8b6d031c",
+        "receipt": "247548447ebf4bc99a19ce4c5290e4cc",
+        "package_sha256": "89fc009625e1b7903aaecab8d4fbf3ce82823ceec0271a416dff66f6df80b34f",
+        "ui_sha256": "d225fd193311b96253ccfec55179a2effea127c443c45a5eb6ac0fb8ededba16",
+        "photo_sha256": "d28148e3259b67248a00ec949d11c4ad3ebcc9a9f39fff8669aaece5ee6de5af"
+      }
+    },
+    {
+      "name": "fx_hyper_dimension",
+      "title": "FX Hyper/Dimension",
+      "capture_view": "fx",
+      "skin_tabs": "FX",
+      "page_top": 0,
+      "confirm_photo": true,
+      "status": "MPC XL hardware capture · AArch64 5c7f6287cf73",
+      "capture": {
+        "version": 1,
+        "device": "xl",
+        "screen": "fx_hyper_dimension",
+        "dirty_ui": false,
+        "view": "fx",
+        "page_top": 0,
+        "source": "5c7f6287cf733dbcd06c31b93f79f5be5cf13e03",
+        "receipt": "789682ca325143efaf86e45df93c3b3e",
+        "package_sha256": "4e2d63b7a75fa5ae4df38e91dfe1b7269bed6fa6a95dd4c90ae101a43469cee8",
+        "ui_sha256": "6588bd9e142d5b9661f442ce253e5c013551d600b99cc85d7a2d489a8a325676",
+        "photo_sha256": "5f9621f143eca1464c380eb9b5bf4059f7dd5f2695e025f740686639435c5a01"
+      }
+    },
+    {
+      "name": "fx_utility",
+      "title": "FX Utility",
+      "capture_view": "fx",
+      "skin_tabs": "FX",
+      "page_top": 0,
+      "confirm_photo": true,
+      "status": "MPC XL hardware capture · AArch64 5c7f6287cf73",
+      "capture": {
+        "version": 1,
+        "device": "xl",
+        "screen": "fx_utility",
+        "dirty_ui": false,
+        "view": "fx",
+        "page_top": 0,
+        "source": "5c7f6287cf733dbcd06c31b93f79f5be5cf13e03",
+        "receipt": "356e61919c0649bd89338a6437041ff3",
+        "package_sha256": "4e2d63b7a75fa5ae4df38e91dfe1b7269bed6fa6a95dd4c90ae101a43469cee8",
+        "ui_sha256": "6588bd9e142d5b9661f442ce253e5c013551d600b99cc85d7a2d489a8a325676",
+        "photo_sha256": "7135ee7b4b928b0e7c29135578204d8f3e48a07c67f34afe23f10f05cb87e412"
+      }
+    },
+    {
+      "name": "fx_bode_shift",
+      "title": "FX Bode Shift",
+      "capture_view": "fx",
+      "skin_tabs": "FX",
+      "page_top": 0,
+      "confirm_photo": true,
+      "status": "MPC XL hardware capture · AArch64 5c7f6287cf73",
+      "capture": {
+        "version": 1,
+        "device": "xl",
+        "screen": "fx_bode_shift",
+        "dirty_ui": false,
+        "view": "fx",
+        "page_top": 0,
+        "source": "5c7f6287cf733dbcd06c31b93f79f5be5cf13e03",
+        "receipt": "a608e255c2ab484c9858514bbea95137",
+        "package_sha256": "4e2d63b7a75fa5ae4df38e91dfe1b7269bed6fa6a95dd4c90ae101a43469cee8",
+        "ui_sha256": "6588bd9e142d5b9661f442ce253e5c013551d600b99cc85d7a2d489a8a325676",
+        "photo_sha256": "b0a27f32b606304c4fce2979e87dcc640ebd287d8af1f766035d20eeaf2d956c"
+      }
+    },
+    {
+      "name": "fx_bode_delay",
+      "title": "FX Bode Delay",
+      "capture_view": "fx",
+      "skin_tabs": "FX",
+      "page_top": 0,
+      "confirm_photo": true,
+      "status": "MPC XL hardware capture · AArch64 5c7f6287cf73",
+      "capture": {
+        "version": 1,
+        "device": "xl",
+        "screen": "fx_bode_delay",
+        "dirty_ui": false,
+        "view": "fx",
+        "page_top": 0,
+        "source": "5c7f6287cf733dbcd06c31b93f79f5be5cf13e03",
+        "receipt": "44b324a5fc7c4f729fcdc7f020c6ef55",
+        "package_sha256": "4e2d63b7a75fa5ae4df38e91dfe1b7269bed6fa6a95dd4c90ae101a43469cee8",
+        "ui_sha256": "6588bd9e142d5b9661f442ce253e5c013551d600b99cc85d7a2d489a8a325676",
+        "photo_sha256": "3e88047f6fa84b47ad851ad520ee0cda8eb32ceb8b1fd5ff377e1d281b670c15"
+      }
+    },
+    {
+      "name": "fx_convolve_main",
+      "title": "FX Convolve Main",
+      "capture_view": "fx",
+      "skin_tabs": "FX",
+      "page_top": 0,
+      "confirm_photo": true,
+      "status": "MPC XL hardware capture · AArch64 5c7f6287cf73",
+      "capture": {
+        "version": 1,
+        "device": "xl",
+        "screen": "fx_convolve_main",
+        "dirty_ui": false,
+        "view": "fx",
+        "page_top": 0,
+        "source": "5c7f6287cf733dbcd06c31b93f79f5be5cf13e03",
+        "receipt": "862521be27b34ab2bc05b8fc6fc710ee",
+        "package_sha256": "4e2d63b7a75fa5ae4df38e91dfe1b7269bed6fa6a95dd4c90ae101a43469cee8",
+        "ui_sha256": "6588bd9e142d5b9661f442ce253e5c013551d600b99cc85d7a2d489a8a325676",
+        "photo_sha256": "618e9666d901843100a3715865e2712a700408f71c33473a6b62e9b03f05fc5c"
+      }
+    },
+    {
+      "name": "fx_convolve_tail",
+      "title": "FX Convolve Tail",
+      "capture_view": "fx",
+      "skin_tabs": "FX",
+      "page_top": 0,
+      "confirm_photo": true,
+      "status": "MPC XL hardware capture · AArch64 5c7f6287cf73",
+      "capture": {
+        "version": 1,
+        "device": "xl",
+        "screen": "fx_convolve_tail",
+        "dirty_ui": false,
+        "view": "fx",
+        "page_top": 0,
+        "source": "5c7f6287cf733dbcd06c31b93f79f5be5cf13e03",
+        "receipt": "b8a5565344244aa984452ae8e6b185d1",
+        "package_sha256": "4e2d63b7a75fa5ae4df38e91dfe1b7269bed6fa6a95dd4c90ae101a43469cee8",
+        "ui_sha256": "6588bd9e142d5b9661f442ce253e5c013551d600b99cc85d7a2d489a8a325676",
+        "photo_sha256": "c9d07123a65b0d904950796dd151ef29c9cd07acb72b640fb4f6ffb4c2d13df7"
+      }
+    },
+    {
+      "name": "fx_splitter_lh",
+      "title": "FX Splitter L/H",
+      "capture_view": "fx",
+      "skin_tabs": "FX",
+      "page_top": 0,
+      "confirm_photo": true,
+      "status": "MPC XL hardware capture · AArch64 5c7f6287cf73",
+      "capture": {
+        "version": 1,
+        "device": "xl",
+        "screen": "fx_splitter_lh",
+        "dirty_ui": false,
+        "view": "fx",
+        "page_top": 0,
+        "source": "5c7f6287cf733dbcd06c31b93f79f5be5cf13e03",
+        "receipt": "8f5147e604ed47a08ec0b60e990f1c8e",
+        "package_sha256": "4e2d63b7a75fa5ae4df38e91dfe1b7269bed6fa6a95dd4c90ae101a43469cee8",
+        "ui_sha256": "6588bd9e142d5b9661f442ce253e5c013551d600b99cc85d7a2d489a8a325676",
+        "photo_sha256": "fb2c1950677d9ccd52bbb186a37301b0eb914c62345a9914ae060b4a2c1c831c"
+      }
+    },
+    {
+      "name": "fx_splitter_bypass",
+      "title": "FX Splitter L/M/H Bypass",
+      "capture_view": "fx",
+      "skin_tabs": "FX",
+      "page_top": 0,
+      "confirm_photo": true,
+      "status": "MPC XL hardware capture · AArch64 5c7f6287cf73",
+      "capture": {
+        "version": 1,
+        "device": "xl",
+        "screen": "fx_splitter_bypass",
+        "dirty_ui": false,
+        "view": "fx",
+        "page_top": 0,
+        "source": "5c7f6287cf733dbcd06c31b93f79f5be5cf13e03",
+        "receipt": "ecf236742b0b4105b8383b4a305083db",
+        "package_sha256": "4e2d63b7a75fa5ae4df38e91dfe1b7269bed6fa6a95dd4c90ae101a43469cee8",
+        "ui_sha256": "6588bd9e142d5b9661f442ce253e5c013551d600b99cc85d7a2d489a8a325676",
+        "photo_sha256": "4ab9d6ad204410802297ac9d73665b684037ce17db42490ab4a6c17d838e34a9"
+      }
+    },
+    {
+      "name": "fx_splitter_ms",
+      "title": "FX Splitter M/S",
+      "capture_view": "fx",
+      "skin_tabs": "FX",
+      "page_top": 0,
+      "confirm_photo": true,
+      "status": "MPC XL hardware capture · AArch64 5c7f6287cf73",
+      "capture": {
+        "version": 1,
+        "device": "xl",
+        "screen": "fx_splitter_ms",
+        "dirty_ui": false,
+        "view": "fx",
+        "page_top": 0,
+        "source": "5c7f6287cf733dbcd06c31b93f79f5be5cf13e03",
+        "receipt": "c955fe086eaf491e85553bc383c55c42",
+        "package_sha256": "4e2d63b7a75fa5ae4df38e91dfe1b7269bed6fa6a95dd4c90ae101a43469cee8",
+        "ui_sha256": "6588bd9e142d5b9661f442ce253e5c013551d600b99cc85d7a2d489a8a325676",
+        "photo_sha256": "4c08a45b415961f4d0378cbe1bc32716fc64130f4c5954f094b09d90a5ee8027"
+      }
+    },
+    {
+      "name": "osc_map",
       "title": "Wavetable Frame Map",
-      "status": "MPC XL hardware capture · Init · AArch64 · fa4b61df",
+      "status": "MPC Key 61 hardware capture · ARMv7 ae809db1f600-dirty",
       "capture_view": "osca",
       "skin_tabs": "Osc [A-D]",
-      "page_top": 16
+      "page_top": 16,
+      "capture": {
+        "version": 1,
+        "device": "k61",
+        "screen": "osc_map",
+        "dirty_ui": true,
+        "view": "osca",
+        "page_top": 16,
+        "source": "ae809db1f60053f9534953d2b53660f792651749",
+        "receipt": "2e05c00267d94fad9192e62edf405977",
+        "package_sha256": "02cf4ad135a7120e4e33ba504d2664c3b1d53f9554c3ab1dac84b3fde4782841",
+        "ui_sha256": "d6f8249265986a9cb8130dc69c898a987092bc0987da1c207239d29fb98c9f34",
+        "photo_sha256": "6ddeae13a64b889129e10e6049e7bb7b994ced333c86be6711b93a09a7f84305"
+      }
+    },
+    {
+      "name": "osc_multi_env",
+      "title": "Multisample Envelope",
+      "status": "MPC XL hardware capture · AArch64 f4e4ac44f77c",
+      "capture_view": "osca",
+      "skin_tabs": "Osc *",
+      "page_top": 12,
+      "confirm_photo": true,
+      "capture": {
+        "version": 1,
+        "device": "xl",
+        "screen": "osc_multi_env",
+        "dirty_ui": false,
+        "view": "osca",
+        "page_top": 12,
+        "source": "f4e4ac44f77c1b38de37993e59a9ef2e295eec33",
+        "receipt": "25bb54d0b9954b299a45b1ba670e6164",
+        "package_sha256": "a21654ef6a3d0258ed27b6de77a241407de5536fdac50eca407b593be497195f",
+        "ui_sha256": "86711c38924b6659b539e736bcf7c02be9049bbb09c12b6efc463ca6d7c0bed0",
+        "photo_sha256": "951545d0d15d89a862777b671e6c689db495ea6fb721cc766b24b9c4fe4d8b94"
+      }
+    },
+    {
+      "name": "osc_sample_region",
+      "title": "Sample Region",
+      "status": "MPC XL hardware capture · AArch64 f4e4ac44f77c",
+      "capture_view": "osca",
+      "skin_tabs": "Osc *",
+      "page_top": 18,
+      "confirm_photo": true,
+      "capture": {
+        "version": 1,
+        "device": "xl",
+        "screen": "osc_sample_region",
+        "dirty_ui": false,
+        "view": "osca",
+        "page_top": 18,
+        "source": "f4e4ac44f77c1b38de37993e59a9ef2e295eec33",
+        "receipt": "fd676732ae4e4ce28d17e4116930b811",
+        "package_sha256": "a21654ef6a3d0258ed27b6de77a241407de5536fdac50eca407b593be497195f",
+        "ui_sha256": "86711c38924b6659b539e736bcf7c02be9049bbb09c12b6efc463ca6d7c0bed0",
+        "photo_sha256": "69419b58403cac5de43996e2b94c4566e7f03633bb18ad3c6ae5a1b5de5efe2a"
+      }
+    },
+    {
+      "name": "osc_sample_slice",
+      "title": "Sample Slices and Scan",
+      "status": "MPC XL hardware capture · AArch64 f4e4ac44f77c",
+      "capture_view": "osca",
+      "skin_tabs": "Osc *",
+      "page_top": 19,
+      "confirm_photo": true,
+      "capture": {
+        "version": 1,
+        "device": "xl",
+        "screen": "osc_sample_slice",
+        "dirty_ui": false,
+        "view": "osca",
+        "page_top": 19,
+        "source": "f4e4ac44f77c1b38de37993e59a9ef2e295eec33",
+        "receipt": "7d97202e50fd4f418e9da6ad1db64755",
+        "package_sha256": "a21654ef6a3d0258ed27b6de77a241407de5536fdac50eca407b593be497195f",
+        "ui_sha256": "86711c38924b6659b539e736bcf7c02be9049bbb09c12b6efc463ca6d7c0bed0",
+        "photo_sha256": "4956c1a5bdb078b7a0973edb157730d973928ca848c150fb70557d4ad525e27e"
+      }
+    },
+    {
+      "name": "osc_grain_engine",
+      "title": "Grain Engine",
+      "status": "MPC XL hardware capture · AArch64 f88ce72bec18-dirty",
+      "capture_view": "osca",
+      "skin_tabs": "Osc *",
+      "page_top": 20,
+      "confirm_photo": true,
+      "capture": {
+        "version": 1,
+        "device": "xl",
+        "screen": "osc_grain_engine",
+        "dirty_ui": true,
+        "view": "osca",
+        "page_top": 20,
+        "source": "f88ce72bec18f2133565f081686d17c104704a46",
+        "receipt": "cb1df2b60a9648e9b7134a82c6e736dc",
+        "package_sha256": "660e077fe9ee051a51b5f548199d7210bcd4448520787acfd168c0665724dd7f",
+        "ui_sha256": "f3009b92c6f5247f93a576f84cbe08432a2065d580aa68401e78c9b999280784",
+        "photo_sha256": "35197278192d0086af4bd8e794d17555632a15ac8db5c748136cf93109971635"
+      }
+    },
+    {
+      "name": "osc_grain_window",
+      "title": "Grain Window",
+      "status": "MPC XL hardware capture · AArch64 f4e4ac44f77c",
+      "capture_view": "osca",
+      "skin_tabs": "Osc *",
+      "page_top": 11,
+      "confirm_photo": true,
+      "capture": {
+        "version": 1,
+        "device": "xl",
+        "screen": "osc_grain_window",
+        "dirty_ui": false,
+        "view": "osca",
+        "page_top": 11,
+        "source": "f4e4ac44f77c1b38de37993e59a9ef2e295eec33",
+        "receipt": "d51216d4db674d90a2d5bb644accf0ad",
+        "package_sha256": "a21654ef6a3d0258ed27b6de77a241407de5536fdac50eca407b593be497195f",
+        "ui_sha256": "86711c38924b6659b539e736bcf7c02be9049bbb09c12b6efc463ca6d7c0bed0",
+        "photo_sha256": "2afc4c8daaa6f43881d8a3ecfee399fc363ee87a17822cc7d8b9227692e8a73f"
+      }
+    },
+    {
+      "name": "osc_spec_filter",
+      "title": "Spectral Filter",
+      "status": "MPC XL hardware capture · AArch64 f4e4ac44f77c",
+      "capture_view": "osca",
+      "skin_tabs": "Osc *",
+      "page_top": 21,
+      "confirm_photo": true,
+      "capture": {
+        "version": 1,
+        "device": "xl",
+        "screen": "osc_spec_filter",
+        "dirty_ui": false,
+        "view": "osca",
+        "page_top": 21,
+        "source": "f4e4ac44f77c1b38de37993e59a9ef2e295eec33",
+        "receipt": "9abdce41c6e747a885c9079e632319e7",
+        "package_sha256": "a21654ef6a3d0258ed27b6de77a241407de5536fdac50eca407b593be497195f",
+        "ui_sha256": "86711c38924b6659b539e736bcf7c02be9049bbb09c12b6efc463ca6d7c0bed0",
+        "photo_sha256": "965df94a3c70391d95ffc9f7c4aa58e63207a4909b3c06f6d2ac74b8fc5b4425"
+      }
+    },
+    {
+      "name": "osc_spec_scan",
+      "title": "Spectral Scan",
+      "status": "MPC XL hardware capture · AArch64 f88ce72bec18-dirty",
+      "capture_view": "osca",
+      "skin_tabs": "Osc *",
+      "page_top": 22,
+      "confirm_photo": true,
+      "capture": {
+        "version": 1,
+        "device": "xl",
+        "screen": "osc_spec_scan",
+        "dirty_ui": true,
+        "view": "osca",
+        "page_top": 22,
+        "source": "f88ce72bec18f2133565f081686d17c104704a46",
+        "receipt": "d8db20926eb94c6baaeb6bb98138dd32",
+        "package_sha256": "660e077fe9ee051a51b5f548199d7210bcd4448520787acfd168c0665724dd7f",
+        "ui_sha256": "f3009b92c6f5247f93a576f84cbe08432a2065d580aa68401e78c9b999280784",
+        "photo_sha256": "7adf2d802a1e6f76359edfde5bc23b70e5a8a6547fc732aa8f85db63bc985f02"
+      }
+    },
+    {
+      "name": "osc_multi_root",
+      "title": "Multisample root",
+      "status": "MPC Key 61 hardware capture · ARMv7 584f2c81a0d4",
+      "capture_view": "osca",
+      "skin_tabs": "Osc *",
+      "page_top": 0,
+      "confirm_photo": true,
+      "capture": {
+        "version": 1,
+        "device": "k61",
+        "screen": "osc_multi_root",
+        "dirty_ui": false,
+        "view": "osca",
+        "page_top": 0,
+        "source": "584f2c81a0d45b7812911a6a218b4c5ce17d1bca",
+        "receipt": "bd1ef7a40d934afcbff203e43b5f9d60",
+        "package_sha256": "c269b76a0ed98c1b158d4fe7824452e0c4bf80b1d3fd85d7fddbf9a60eb05e79",
+        "ui_sha256": "a3c2984093fe0e2c7114c4d34c156da45ceaa5d18a4eb5c321507fad986befa0",
+        "photo_sha256": "7747c8a8c666a8d2b199756c03d236aa9719bacf2e29d4a56ceaf4fe95e359a4"
+      }
+    },
+    {
+      "name": "osc_sample_root",
+      "title": "Sample root",
+      "status": "MPC Key 61 hardware capture · ARMv7 584f2c81a0d4",
+      "capture_view": "osca",
+      "skin_tabs": "Osc *",
+      "page_top": 0,
+      "confirm_photo": true,
+      "capture": {
+        "version": 1,
+        "device": "k61",
+        "screen": "osc_sample_root",
+        "dirty_ui": false,
+        "view": "osca",
+        "page_top": 0,
+        "source": "584f2c81a0d45b7812911a6a218b4c5ce17d1bca",
+        "receipt": "b2e9ae82aace43c497cdb2066cdcb7b8",
+        "package_sha256": "c269b76a0ed98c1b158d4fe7824452e0c4bf80b1d3fd85d7fddbf9a60eb05e79",
+        "ui_sha256": "a3c2984093fe0e2c7114c4d34c156da45ceaa5d18a4eb5c321507fad986befa0",
+        "photo_sha256": "48315945c625bede10a67a75ece6b056f0d097937026843b4d4bf33cc9783cbc"
+      }
+    },
+    {
+      "name": "osc_grain_root",
+      "title": "Granular root",
+      "status": "MPC Key 61 hardware capture · ARMv7 584f2c81a0d4",
+      "capture_view": "osca",
+      "skin_tabs": "Osc *",
+      "page_top": 0,
+      "confirm_photo": true,
+      "capture": {
+        "version": 1,
+        "device": "k61",
+        "screen": "osc_grain_root",
+        "dirty_ui": false,
+        "view": "osca",
+        "page_top": 0,
+        "source": "584f2c81a0d45b7812911a6a218b4c5ce17d1bca",
+        "receipt": "62ed702e8cdc476f993fd0dae7c6598e",
+        "package_sha256": "c269b76a0ed98c1b158d4fe7824452e0c4bf80b1d3fd85d7fddbf9a60eb05e79",
+        "ui_sha256": "a3c2984093fe0e2c7114c4d34c156da45ceaa5d18a4eb5c321507fad986befa0",
+        "photo_sha256": "2dfb8078cad14baff9f2fbb0ce41ee1a04d40593125933cb62256a45df27fbbb"
+      }
+    },
+    {
+      "name": "osc_spectral_root",
+      "title": "Spectral root",
+      "status": "MPC Key 61 hardware capture · ARMv7 584f2c81a0d4",
+      "capture_view": "osca",
+      "skin_tabs": "Osc *",
+      "page_top": 0,
+      "confirm_photo": true,
+      "capture": {
+        "version": 1,
+        "device": "k61",
+        "screen": "osc_spectral_root",
+        "dirty_ui": false,
+        "view": "osca",
+        "page_top": 0,
+        "source": "584f2c81a0d45b7812911a6a218b4c5ce17d1bca",
+        "receipt": "bcb515e03439463296d8529d4aded9e5",
+        "package_sha256": "c269b76a0ed98c1b158d4fe7824452e0c4bf80b1d3fd85d7fddbf9a60eb05e79",
+        "ui_sha256": "a3c2984093fe0e2c7114c4d34c156da45ceaa5d18a4eb5c321507fad986befa0",
+        "photo_sha256": "70ffec99f5db9322e9a0f2fc5d20e7971fedc3e9c53d5b90ec5485bc6990b809"
+      }
     },
     {
       "name": "lfo_shape_editor",
       "title": "LFO shape editor",
-      "status": "MPC XL hardware capture · Init · 2026-12-05",
+      "status": "MPC XL hardware capture · AArch64 7a53180a7bb9",
       "capture_view": "lfo1",
       "skin_tabs": "LFO *",
-      "page_top": 40
+      "status_is": {
+        "lfo_edit": "yes",
+        "lfo_mod": "no"
+      },
+      "capture": {
+        "version": 1,
+        "device": "xl",
+        "screen": "lfo_shape_editor",
+        "dirty_ui": false,
+        "view": "lfo1",
+        "page_top": 0,
+        "source": "7a53180a7bb992bb16cf09bb0b8c3a8ae5bae138",
+        "receipt": "197b12a2161e42479a868cd0b1b8202c",
+        "package_sha256": "9d1e67972ddb04a968681e9b7200f9aebe732df063c905a2df9ad0e1fa7ee453",
+        "ui_sha256": "b326eef376a903277383ab6b5c126dd341add05570a03b7d43a5673f60c3e45e",
+        "photo_sha256": "5d8307cb4f6b8b27bd63db66bf9ae5aa3a2bd9863e0aafc7397ef740a54eca99",
+        "status_is": {
+          "lfo_edit": "yes",
+          "lfo_mod": "no"
+        }
+      }
     },
     {
       "name": "lfo_point_modulation",
-      "title": "LFO point modulation",
-      "status": "MPC XL hardware capture · Init · 2026-12-05",
+      "title": "LFO shape editor, point modulation",
+      "status": "MPC XL hardware capture · AArch64 7a53180a7bb9",
       "capture_view": "lfo1",
       "skin_tabs": "LFO *",
-      "page_top": 44
+      "capture": {
+        "version": 1,
+        "device": "xl",
+        "screen": "lfo_point_modulation",
+        "dirty_ui": false,
+        "view": "lfo1",
+        "page_top": 0,
+        "source": "7a53180a7bb992bb16cf09bb0b8c3a8ae5bae138",
+        "receipt": "61daec2ad02a4f0cbd6e3c6718ad2ddc",
+        "package_sha256": "9d1e67972ddb04a968681e9b7200f9aebe732df063c905a2df9ad0e1fa7ee453",
+        "ui_sha256": "b326eef376a903277383ab6b5c126dd341add05570a03b7d43a5673f60c3e45e",
+        "photo_sha256": "ac22ac870250e6416015b298a498aff2f87ab825a53774dde1ac4b8de9de83a1",
+        "status_is": {
+          "lfo_edit": "yes",
+          "lfo_mod": "yes"
+        }
+      },
+      "status_is": {
+        "lfo_edit": "yes",
+        "lfo_mod": "yes"
+      }
     },
     {
       "name": "mod_targets",
       "title": "Modulation targets",
-      "status": "MPC XL hardware capture · LFO 1 · Init · 2026-12-05",
+      "status": "MPC XL hardware capture · AArch64 08ac3538e682",
       "capture_view": "mod",
       "skin_tabs": "Mod",
-      "page_top": 22
+      "page_top": 22,
+      "host_draws_screen": true,
+      "capture": {
+        "version": 1,
+        "device": "xl",
+        "screen": "mod_targets",
+        "dirty_ui": false,
+        "view": "mod",
+        "page_top": 22,
+        "source": "08ac3538e6822fcebf709bf35f5b3024d17efcf7",
+        "receipt": "17290e47a8424b5d83b749162311ecc7",
+        "package_sha256": "87258ee9eb4181cb7cb307a6dfb6f5b65cca514115692e3329a612f3401d15ab",
+        "ui_sha256": "138fca910fffb64f02c55e40bccb9dc32f7dedf0627bee7e929ff93981e92665",
+        "photo_sha256": "6ed97cc81ac37632cc8931410e3c2ed825e9c304e72ac733045f7994225986a7"
+      }
+    },
+    {
+      "name": "control_modulations",
+      "title": "Control Modulations",
+      "status": "MPC XL hardware capture · AArch64 08ac3538e682",
+      "capture_view": "osca",
+      "skin_tabs": "Osc A",
+      "page_top": 14,
+      "host_draws_screen": true,
+      "capture": {
+        "version": 1,
+        "device": "xl",
+        "screen": "control_modulations",
+        "dirty_ui": false,
+        "view": "osca",
+        "page_top": 14,
+        "source": "08ac3538e6822fcebf709bf35f5b3024d17efcf7",
+        "receipt": "dfd499c96d8a4ff9b7b858af33a31c5b",
+        "package_sha256": "87258ee9eb4181cb7cb307a6dfb6f5b65cca514115692e3329a612f3401d15ab",
+        "ui_sha256": "252ab308a4aae645450f09e5320da723d8dc487433d9856eab859c02356c97c8",
+        "photo_sha256": "5e4e32d261321531a2c753afee3fb9bcf8701d597df4b7081d80109b2b35f308"
+      }
     }
   ]
 }

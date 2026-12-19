@@ -12,6 +12,8 @@
 #include "../kit/instance.h"
 #include "../kit/synthyboy_params.h"
 #include "../native_fx_cells.h"
+#include "../external_matrix_model.h"
+#include "../clip_bridge_model.h"
 #include "../native_fx_header.h"
 #include "../native_fx_chain.h"
 #include "../native_fx_bands.h"
@@ -57,6 +59,38 @@ public:
         it to reset transient selection without mistaking ordinary knob edits
         for a new program. */
     virtual uint64_t stateGeneration() const noexcept { return 0; }
+    virtual void requestExternalCatalog(int, const std::string&) {}
+    virtual std::shared_ptr<const BridgeCatalog> externalCatalog() const {return {};}
+    virtual void setExternalTarget(const synthyboy::ContentExternalTarget&, unsigned) {}
+    /** Resolve pending external edits before committed content. */
+    virtual synthyboy::ContentExternalTarget externalTarget (int slot) const
+    {
+        const auto c = content();
+        if (c)
+            if (const auto* t = c->externalTarget (slot))
+                return *t;
+        return {};
+    }
+    /** A slot whose old content is still being reset cannot be reused until publication. */
+    virtual bool modSlotResetPending (int) const { return false; }
+    /** Explicit route reset removes both external metadata and any imported source/AUX curve. */
+    virtual void resetModSlotContent (int slot)
+    {
+        synthyboy::ContentExternalTarget empty;
+        empty.slot = slot;
+        setExternalTarget (empty, 0);
+    }
+    virtual bool externalModActive (int) const noexcept { return false; }
+    virtual bool externalArmed(int) const noexcept {return false;}
+    virtual ExternalBlock externalBlocked(int) const noexcept {return ExternalBlock::None;}
+    virtual uint64_t requestClipShape() {return 0;}
+    virtual uint64_t previewClipWrite(std::vector<synthyboy::ContentClipNote>) {return 0;}
+    virtual uint64_t confirmClipWrite(uint64_t) {return 0;}
+    virtual void cancelClipPreview() {}
+    virtual std::shared_ptr<const ClipShapeResult> clipShapeResult() {return {};}
+    bool externalTargetPresent(int slot) const noexcept
+    {try {return externalTarget(slot).valid();}catch(...){return false;}}
+
     /** The parameter table of SynthyBoy as the kit's IParamSource (the same object for every instance). */
     const mpckit::IParamSource& params() const noexcept override { return mpckit::synthyboy_adapter::Params::get(); }
     /** The page-facing generic writes keep their old defaults (do nothing) for the instances that have no host to tell (tools, tests): the kit's interface has them pure. */
@@ -85,13 +119,8 @@ public:
     /** Native Mixer widgets receive the same live level and peak hold as the overlay. */
     virtual bool nativeMixerCellsAvailable() const noexcept { return false; }
     virtual void setNativeMixerStereoMeter (int /*strip*/, const float* /*sixFields*/) noexcept {}
-    /** The native Mixer strips are on screen (and no destination list covers them): the host reads their solo / mute presentation and the page's widgets stay shown. */
+    /** The native Mixer strips are on screen (and no destination list covers them): meter updates and Mixer-specific native input are active; the host retains the read-only solo/mute presentation separately. */
     virtual void setNativeMixerActive (bool /*active*/) noexcept {}
-    virtual void setNativeMixerStripVisuals (int /*strip*/, int /*soloVisual*/, int /*muteVisual*/) noexcept {}
-    virtual void setMixerSolo (int /*strip*/, bool /*solo*/) noexcept {}
-    virtual void setMixerMute (int /*strip*/, bool /*mute*/) noexcept {}
-    virtual bool mixerSolo (int /*strip*/) const noexcept { return false; }
-    virtual bool mixerMute (int /*strip*/) const noexcept { return false; }
     /** One display frame per visible standalone Env selector cell. */
     virtual void setNativeEnvEditor (bool /*active*/, const nativeui::FxCell* /*fields*/) noexcept {}
     /** The Env tab was left: the cells stay readable, nothing is written until the next publish (page-load pattern rule 6). */
@@ -146,7 +175,7 @@ public:
     virtual bool takeNativeModTarget (const nativeui::targets::State&, int, float&) noexcept { return false; }
     virtual bool nativePzToolbarSupported() const noexcept { return false; }
     virtual void setNativePzToolbar (int /*filter*/, int /*availability*/) noexcept {}
-    virtual bool takeNativePzAction (int /*filter*/, float& /*value*/) noexcept { return false; }
+    virtual bool takeNativePzAction (int /*filter*/, int& /*action*/) noexcept { return false; }
     virtual void setNativeOscState (const nativeui::osc::ViewState&) noexcept {}
     virtual bool takeNativeOsc (const nativeui::osc::ViewState&, int /*field*/, int& /*choice*/) noexcept { return false; }
     virtual bool nativeOscSettingsSupported() const noexcept { return false; }
@@ -191,11 +220,11 @@ public:
     virtual bool takeNativeModBoard (int /*field*/, const nativeui::FxCell& /*expected*/, float& /*value*/) noexcept { return false; }
     /** The text lines of the Mod page (nativeui::nativetext::Line) the host skin shows with native Labels. */
     virtual void setNativeText (int /*line*/, const char* /*text*/) noexcept {}
-    /** The text lines of the Macros tab (nativeui::nativetext::MacroLine): the names of the eight cards, the title, the count and the empty hint of the targets page. */
+    /** The text lines of the Macros tab (nativeui::nativetext::MacroLine): the names of the sixteen cards. */
     virtual void setNativeMacroText (int /*line*/, const char* /*text*/) noexcept {}
     /** The gate of the Macros tab: true while the targets, the add-target list or the rename keyboard is open (the native cards and texts of the cards page are hidden by it). */
     virtual void setNativeMacroSubpage (bool /*open*/) noexcept {}
-    /** The native text keyboard of the skin (components/native/keyboard): `context` 0 closes it, 1..8 names macro 1..8, 9 / 10 the LFO shape name (textentry::kCtx*); `title` is the host display string of the context, `text` (caret included) the one of the text parameter. */
+    /** The native text keyboard of the skin (components/native/keyboard): `context` 0 closes it, 1..16 names macro 1..16, 17 / 18 the LFO shape name (textentry::kCtx*); `title` is the host display string of the context, `text` (caret included) the one of the text parameter. */
     virtual void setNativeTextEntry (int /*context*/, const char* /*title*/, const char* /*text*/) noexcept {}
     /** The next key code the host wrote into "TextEdit Key" (debounced, textentry::kKey*), 0 when there is none. */
     virtual int takeNativeTextKey() noexcept { return 0; }
@@ -287,7 +316,7 @@ public:
     virtual bool outputLimiter (bool& /*on*/) const noexcept { return false; }
     /** The Master page switches the limiter (the instance applies it to its output stage, the chunk keeps it). Lock free. */
     virtual void setOutputLimiter (bool /*on*/) noexcept {}
-    /** The overlay Macros page names macro `macro` (0 .. 7): `name` is cleaned and cut (synthyboy::sanitizeMacroName), "" is the default name. A request, applied by the plugin's display thread
+    /** The overlay Macros page names macro `macro` (0 .. 15): `name` is cleaned and cut (synthyboy::sanitizeMacroName), "" is the default name. A request, applied by the plugin's display thread
         (the state's content, the chunk and content () show it a moment later; the host is told the names of the Q proxies changed); a newer request for the same macro replaces an older one that was
         not applied yet. Called from the overlay thread; it only stores the request. */
     virtual void setMacroName (int /*macro*/, const std::string& /*name*/) {}

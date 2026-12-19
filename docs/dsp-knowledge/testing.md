@@ -14,7 +14,7 @@
 - Compare fields instead of using `memcmp` on structs with padding.
 - Reproduce a race by repeatedly exercising the relevant control path concurrently with audio. Example: `synthyboy_test_fx_worker_race`.
 
-- **LFO loop migration:** To check continuity, compare the authored values immediately before and after the engine's jump. In the engine the phase parameter sets the return position for Loop at point and the end of the held interval for Loop and hold. The stored shape editor loop marker is independent. Envelopes have no repeated interval. Source: `core/engine/env_lfo/lfo.h` (`LfoCore::advance` and `position`). Test: `core/tests/test_lfo_seam_migration.cpp`, including the first engine wrap. With both editor links enabled, verify the full-cycle endpoints and the internal return ordinate after editing either an overlapping or an independent endpoint.
+- **LFO loop migration:** To check continuity, compare the authored values immediately before and after the engine's jump. In the engine the phase parameter sets the return position for Loop at point and the end of the held interval for Loop and hold. The stored shape editor loop marker is independent. Envelopes have no repeated interval. Source: `core/engine/env_lfo/lfo.h` (`LfoCore::advance` and `position`). Test: `core/tests/test_voice_legato_env.cpp` `lfo_loop_returns_to_the_phase_point_and_loop_and_hold_ends_there`, including the first wrap. With both editor links enabled, verify the full-cycle endpoints and the internal return ordinate after editing either an overlapping or an independent endpoint.
 
 - **Chorus phase-table bounds** (tested: `core/tests/test_chorus_lanes.cpp`, Apple arm64).
   Include large negative phases and non-finite values in the four-lane comparison.
@@ -30,7 +30,7 @@
 - A bound or constant names its source in a short comment: a row `m-NNN` of `docs/measurements/measurements.csv`, a specification (the tolerance is written at the check with the section it comes from), or a one-line derivation. A number without a source is deleted with its check.
 - No recorded checksum and no frozen copy of earlier code: an optimised path is compared with the plain path of the same build in the same run (an in-engine reference switch such as `setSavingsOff`, `setReference`, `scalarOnly`, or the float definition of an integer form), so no value differs per architecture or compiler. A `*-CHECKSUM` line may be printed for a before / after comparison by hand; no test compares it with a stored value.
 - Flush-to-zero is set with `sbtest::FlushMode` (`core/tests/fp_flush_mode.h`: FZ on ARM, FTZ | DAZ on x86); an `__x86_64__` / `__aarch64__` / `__arm__` branch in a test selects real platform behaviour only (float modes, NEON lanes, device names).
-- No test is marked, skipped or known failing; there is no `known_failing` label.
+- No test is marked or known failing; there is no `known_failing` label. A test that needs an external tool skips itself when the tool is absent (`scripts/tests/test_open_mpc_release.py`); `scripts/tests/run_py_test.py` reports a file whose tests were all skipped as Not Run (exit 77), never as a pass.
 
 ## Which check runs when
 
@@ -39,7 +39,8 @@
 | on change (development loop) | only the tests of the changed area | `ctest --test-dir build-dev -R <regex> -j4` (areas below, `ctest --preset quick` for the quick set, 4 jobs); a Python test: `ctest -R synthyboy_py_<name>` or `python3 scripts/tests/run_py_test.py test_<name>.py`; a shell host test: `ctest -R <name>` in a build with `SYNTHYBOY_BUILD_MPC_SHELL=ON` | the person editing, once at the end of the task |
 | on merge | the tests of the files that changed (`git diff --name-only`), never the whole suite | as above | the coordinator |
 | CI (push or pull request to main or develop) | Ubuntu C++ job: configure with `SYNTHYBOY_BUILD_TESTS=ON`, build with two jobs, then run `ctest -LE slow -E ^synthyboy_py_ --parallel 4`. Python job: configure CTest in the pinned reference artwork container and run `ctest -R ^synthyboy_py_ --parallel 4`, including `slow`. | `.github/workflows/ci.yml` | GitHub |
-| before a push (on the maintainer's signal) | `scripts/check-merged.sh --full`: the full native run, `ctest --preset full` (4 jobs; core, tools, bench, `scripts/tests` as one entry per file, the `_full` entries, the slow gates `output_stage_presets`, `preset_sanity`, `preset_velocity_spread`, `voice_count_gain`); with `MPC_SDK` also `sh shell-mpc/accept.sh` (native build, host_sim, every shell host test plain, under ASan + UBSan and TSan, the release string proof, the ARM denormal check; its six build trees and 19 check groups run side by side, `--list` shows them) | by hand; nothing calls them automatically | the owner or the coordinator on the owner's signal |
+| CI (weekly schedule) | The two jobs above, then the `slow-gates` job: `ctest -L slow --parallel 2` and `scripts/test-sanitizers.sh all`. | `.github/workflows/ci.yml` | GitHub |
+| before a push (on the maintainer's signal) | `scripts/check-merged.sh --full`: the full native run, `ctest --preset full` (4 jobs; core, tools, bench, `scripts/tests` as one entry per file, the `_full` entries, the slow gates `output_stage_presets`, `preset_sanity`, `preset_velocity_spread`, `voice_count_gain`); with `MPC_SDK` also `python3 shell-mpc/accept.py` (native build, host_sim, every shell host test plain, under ASan + UBSan and TSan, the release string proof, the ARM denormal check; its six build trees and 19 check groups run side by side, `--list` shows them) | by hand; nothing calls them automatically | the owner or the coordinator on the owner's signal |
 | device build | `scripts/build-mpc.sh`: prepared preset pack checks, Docker build per architecture, skin schema check of `skin/`, then `validate_synthyboy_skin.py` and the SDK `validate.py`; these start together where their inputs allow (Docker builds, xpl set and skin schema check; the two validators), any failure aborts before the package is produced; no ctest, no host test | `scripts/build-k61.sh`, `build-xl.sh` | whoever builds for a device |
 | install on a device | `validate_synthyboy_skin.py` (skip: `SYNTHYBOY_SKIP_SKIN_VALIDATION=1`), then the ssh install | `scripts/install-mpc-package.sh` | whoever installs |
 | release package | `validate_synthyboy_skin.py` on the plugin folder; no test gate in the script, the full run above comes first | `scripts/package-mpc-release.py` | the owner |
@@ -50,9 +51,9 @@ Label meaning in the core build: `slow` (about 5 s or more alone, left out of th
 ### Parallel rules
 
 Everything runs in parallel unless it measures time or needs a device. The commands above use 4 jobs (`CMakePresets.json` `jobs: 4`, `--parallel 4` in CI, `-j4` in the Safian machine limits; heavy commands go through `buildslot.sh`, at most 2 at once).
-Wall times of the two full runs on this Mac: `sh shell-mpc/accept.sh` `m-127`, the full native build and `ctest --preset full` `m-128` (`docs/measurements/measurements.csv`).
+Wall times of the two full runs on this Mac: `python3 shell-mpc/accept.py` `m-127`, the full native build and `ctest --preset full` `m-128` (`docs/measurements/measurements.csv`).
 - **Serial, and why**: a test with a wall clock or CPU time bound has the label `timing` and `RUN_SERIAL` (ctest runs it with nothing else running, so load from other tests cannot flip it): `filter_response`, `osc_displays`, `helper_thread`, `tier_bench_evict_flag`, and the split entries `<name>_timing` (`osc_types`, `filter_response_rates`, `fx_extra_b` (conv_realfft_speed), each with a `_full_timing` twin where a `_full` entry exists). The other cases of those binaries run in parallel (`test_main.cpp`: `--only` / `--skip`; a new bound in one case: `synthyboy_add_test(... TIMING_CASES <case>)`). `ctest -L timing` runs just these. Device steps (`xl-ui-test`, the latency tools) are serial by the device lock.
-- **No shared paths**: a test makes its scratch path with `sbtest::uniqueTempPath (tag)` (core), `mkdtemp` or a `$$` / pid name (shell tests, scripts); never a fixed `/tmp` name. The developer log of the plugin is `/tmp/synthyboy-dev.log` by default (the device tools read it); the environment variable `MPCKIT_LOG_FILE` (read once at start) gives a process its own file, `<file>.conf` is then its control file: every ctest entry and every `accept.sh` job that loads the plugin sets it (`SYNTHYBOY_MPC_PROFILE_REPORT` likewise). `build-mpc.sh` keeps one native tree per `--arch` value.
+- **No shared paths**: a test makes its scratch path with `sbtest::uniqueTempPath (tag)` (core), `mkdtemp` or a `$$` / pid name (shell tests, scripts); never a fixed `/tmp` name. The developer log of the plugin is `/tmp/synthyboy-dev.log` by default (the device tools read it); the environment variable `MPCKIT_LOG_FILE` (read once at start) gives a process its own file, `<file>.conf` is then its control file: every ctest entry and every `accept.py` job that loads the plugin sets it (`SYNTHYBOY_MPC_PROFILE_REPORT` likewise). `build-mpc.sh` keeps one native tree per `--arch` value.
 - **Not parallel by construction**: two runs of the same `build-native-<arch>`, and the other `/tmp/synthyboy-*` diagnostic files the plugin writes (status, overlay switches).
 - Python: one ctest entry per file, `ctest -j4 -R ^synthyboy_py_`; a Python without Pillow / numpy / pypdf shows the affected files as `Not Run` (exit code 77 of `run_py_test.py`), CI installs them.
 
@@ -60,9 +61,9 @@ Checks that exist but no gate starts, run them by hand when their area changes :
 
 - `scripts/xl-ui-test/test_*.py` (ctest `synthyboy_py_xl_ui_*`, helpers of the device runner, no device needed) and `.agents/skills/mpc-open-screen/test_mpc_screen.py` (ctest `synthyboy_py_mpc_open_screen`, `mpc-screen.py` against a fake device) are registered in `scripts/tests/CMakeLists.txt`.
 - `shell-mpc/overlay/tests/compute_bench.cpp`: a benchmark of one filter curve, run on a device; not a test.
-- `shell-mpc/tests/run_arm_denormal_check.sh --cross-check`: the static ARM32 and AArch64 binaries of the denormal check (the native run is in `accept.sh`).
+- `shell-mpc/tests/run_arm_denormal_check.sh --cross-check`: the static ARM32 and AArch64 binaries of the denormal check (the native run is in `accept.py`).
 - `tools/param-audit/synthyboy_param_audit` (the scan of every key, writes `keys.jsonl`, exit code always 0, no verdict script:). The audit test is `param_semantics`.
-- A shell host test outside `accept.sh`: `cmake -S . -B build-shell -G Ninja -DSYNTHYBOY_BUILD_TESTS=ON -DSYNTHYBOY_BUILD_MPC_SHELL=ON -DMPC_SDK_DIR=$MPC_SDK && cmake --build build-shell -j4 && ctest --test-dir build-shell -LE slow -R _host`
+- A shell host test outside `accept.py`: `cmake -S . -B build-shell -G Ninja -DSYNTHYBOY_BUILD_TESTS=ON -DSYNTHYBOY_BUILD_MPC_SHELL=ON -DMPC_SDK_DIR=$MPC_SDK && cmake --build build-shell -j4 && ctest --test-dir build-shell -LE slow -R _host`
   (the shell host tests are built by `all` there).
 
 ## Compiled content publication
@@ -85,7 +86,7 @@ data race between the instances' audio callbacks.
 
 ### Decoded content hand over to the audio thread
 
-`SynthEngine::announceContent` (`core/engine/synth_engine.cpp`) pins the newest `ContentSet` for a block. It is wait free: at most `kContentAnnounceTries` (3) attempts of
+`SynthEngine::announceContent` (`core/engine/synth_engine_content.cpp`) pins the newest `ContentSet` for a block. It is wait free: at most `kContentAnnounceTries` (3) attempts of
 read `current`, pin it in the hazard slot the audio thread does not use, read `current` again; the set read last stays pinned in the other slot, so a block whose every attempt lost against
 a publication keeps a valid set (one publication old) and tries again at the next block. The publisher (`publishContent`) stores `current`, then reads both slots and frees every set that is
 neither current nor pinned; the audio thread frees nothing. The slot of the older set is cleared after the period start tick, when every voice has rebound to the new set (before that
@@ -100,7 +101,7 @@ The reclaim of the voice rebind (a voice bound to a set that was replaced twice 
 ### Program change with content that is not ready
 
 `effSetProgram` used to decode the preset's content on the host's thread (`ContentSet::build`: a file wavetable read, decoded and FFT'd, its `.sbwt` cache written in the same call; samples with onsets and spectral analysis; SFZ
-instruments; impulses; built-in tables nobody built yet): 330 to 1213 ms in 4 of 15 Key 61 runs against 5 to 12 ms otherwise (m-120, m-121). Now `IEngine::contentReadyFor` (`synth_engine.cpp`) says whether the state needs such work: any
+instruments; impulses; built-in tables nobody built yet): 330 to 1213 ms in 4 of 15 Key 61 runs against 5 to 12 ms otherwise (m-120, m-121). Now `IEngine::contentReadyFor` (`synth_engine_content.cpp`) says whether the state needs such work: any
 sample, instrument or impulse, a file table that is not resident in the `WavetableRegistry` (or whose morph spectrum is missing), a built-in table or spectrum that is not built. When it does, and the use is real-time (mains on, no
 `kVendorSynchronousLoads`), `applyProgramState` (`shell-mpc/synthyboy_mpc.cpp`) applies at once what the host and the project can see (the parameter mirror, the content of the state, the program number, so `effGetProgram`,
 `effGetProgramName` and `effGetChunk` answer the new program) and starts a job: `prepareStateContent` builds the built-in tables and the decoded `ContentSet` (spectra included) on the job's thread, then `finishProgramLoad` takes
@@ -228,7 +229,7 @@ param_snapshot 81, filter_response_rates 5359. With `SB_TEST_FULL=1` they print 
   launcher. Measured with ccache 4.9.1: first build in an empty cache 136 s (33 % of the 402 compiles were hits already inside that build: the same source with the same flags is compiled
   for several targets), the same build again in a new, empty build directory 3.6 s. Use it when switching branches or build directories; it does not shorten the edit-compile-run loop of a
   single changed test file.
-- **The 5 slowest translation units** (compiled alone, `-ftime-report`; none is over 11 s, so there is no single file to split):   `core/engine/fx/fx_modules.cpp` 10.1 s, `core/tests/test_fx.cpp` 9.7 s, `bench/tier_bench.cpp` 8.6 s, `core/engine/voice/voice.cpp` 8.3 s,
+- **The 5 slowest translation units** (compiled alone, `-ftime-report`; none is over 11 s, so there is no single file to split):   `core/engine/fx/fx_modules.cpp` 10.1 s, `core/tests/test_fx_*.cpp` 9.7 s, `bench/tier_bench.cpp` 8.6 s, `core/engine/voice/voice.cpp` 8.3 s,
   `tools/param-audit/contexts.cpp` 7.5 s. In the three that were profiled, parsing (headers and templates) is 11 to 18 % of the time, optimisation and code generation 79 to 86 %.
 - **Unity build or precompiled headers would gain at most the parsing share** (10 to 18 % of the compile time of a file), so they are not worth the loss of isolation. Two cheaper facts:
   `core/tests/test_main.cpp` is compiled once per test executable, 128 times, 28 s of CPU in total (5 % of the compile time; ccache removes it); building it once as an object library would

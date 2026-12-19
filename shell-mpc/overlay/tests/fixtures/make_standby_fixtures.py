@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Cuts the standby fixture (standby_fixtures.bin) out of raw grabs of the MPC XL's primary plane.
 
-Source grabs (CAPTURED DATA, 2026-11-23, XL, build 487b7e98, native Play skin, `.hw-local/mpc-perf/xl-mainfx-20261123-G5hD/`):
+Source grabs (CAPTURED DATA, XL, build 487b7e98, native Play skin):
   idle-return.raw            the Play page awake
   one-minute-rest-host.raw   the same page after the host's one-minute dim (blurred, not darkened)
   idle-prefs.raw, idle-sidebar.raw, idle-list.raw, chorus-root.host.raw, fx-open.host.raw   other host pictures (must not fit)

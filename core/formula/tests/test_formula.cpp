@@ -574,6 +574,12 @@ TEST (formula_safety_and_clamping)
     err = Formula::compile (deep, f);
     CHECK (! err.ok);
 
+    // the limit counts nesting, not precedence levels: 64 nested parentheses compile, 65 do not
+    err = Formula::compile (std::string (64, '(') + "1" + std::string (64, ')'), f);
+    CHECK (err.ok);
+    err = Formula::compile (std::string (65, '(') + "1" + std::string (65, ')'), f);
+    CHECK (! err.ok);
+
     // Expression length limit (> 4096 characters)
     std::string longExpr (5000, 'x');
     err = Formula::compile (longExpr, f);

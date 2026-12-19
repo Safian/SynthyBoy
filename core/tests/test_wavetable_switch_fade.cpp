@@ -291,7 +291,7 @@ TEST (engine_hands_the_voices_one_table_switch_at_a_time)
     constexpr int kKey = 12;   // C0: 600 samples are a fifth of a cycle
     const double cycle = 48000.0 / (440.0 * std::exp2 ((kKey - 69.0) / 12.0));
     constexpr int kSwitchAt = 64, kSecondAt = 128, kTotal = 64 + 2 * (kTableSwitchFadeSamples + kControlPeriod) + 64;
-    auto e = createSynthEngine();
+    auto e = createEngine();
     setKey (*e, "master.polyphony", 4.0f);
     setKey (*e, "filter1.on", 0.0f);
     setKey (*e, "master.volume", 0.0f);
@@ -346,7 +346,7 @@ TEST (engine_hands_the_voices_one_table_switch_at_a_time)
 
 TEST (engine_table_switch_and_contentset_lifetime_are_rt_safe_and_click_free)
 {
-    auto e = createSynthEngine();
+    auto e = createEngine();
     setKey (*e, "master.polyphony", 4.0f);
     setKey (*e, "filter1.on", 0.0f);
     setKey (*e, "master.volume", 0.0f);
@@ -405,7 +405,7 @@ TEST (engine_table_switch_and_contentset_lifetime_are_rt_safe_and_click_free)
     std::shared_ptr<const ContentSet> setSqr = ContentSet::build (cSqr, &store);
     std::shared_ptr<const ContentSet> setThird = ContentSet::build (cThird, &store);
 
-    auto e2 = createSynthEngine();
+    auto e2 = createEngine();
     setKey (*e2, "master.polyphony", 4.0f);
     setKey (*e2, "filter1.on", 0.0f);
     setKey (*e2, "master.volume", 0.0f);
@@ -473,7 +473,7 @@ TEST (engine_background_table_build_never_blocks_and_crossfades_when_ready)
     lazyLow.realtime = true;
     lazyLow.lazyTables = true;
 
-    auto e = createSynthEngine();
+    auto e = createEngine();
     setKey (*e, "master.polyphony", 4.0f);
     setKey (*e, "filter1.on", 0.0f);
     setKey (*e, "master.volume", 0.0f);

@@ -335,7 +335,7 @@ void set (IEngine& e, const char* key, float v)
 
 std::unique_ptr<IEngine> lfoCutoffEngine()
 {
-    auto e = createSynthEngine();
+    auto e = createEngine();
     e->prepare (kSr, 256, qualityForTier (Tier::high));
     set (*e, "filter1.on", 1);
     set (*e, "filter1.model", 0);
@@ -460,4 +460,118 @@ TEST (filter_response_is_independent_of_a_running_engine)
     stop = true;
     audio.join();
     CHECK (blocks.load() > 1);
+}
+
+TEST (live_filter_cutoff_follows_real_voice_pitch_on_both_filters)
+{
+    auto e = createEngine();
+    e->prepare (kSr, 256, qualityForTier (Tier::high));
+    set (*e, "filter1.on", 1.0f);
+    set (*e, "filter2.on", 1.0f);
+    set (*e, "filter1.cutoff", 1000.0f);
+    set (*e, "filter2.cutoff", 2000.0f);
+    set (*e, "filter1.keytrack", 100.0f);
+    set (*e, "filter2.keytrack", 100.0f);
+
+    float l[256], r[256];
+    LiveValues live;
+    CHECK (e->copyReadout (live));
+    const auto c4 = sbtest::noteOn (0, 60, 0.8f);
+    e->process (&c4, 1, l, r, 256);
+    CHECK (e->copyReadout (live));
+    CHECK (std::fabs (live.filterVoiceCutoff[0][0] - 1000.0f) < 0.01f);
+    CHECK (std::fabs (live.filterVoiceCutoff[1][0] - 2000.0f) < 0.01f);
+    CHECK (live.filterVoiceCutoff[0][1] == 0.0f);
+    const auto c5 = sbtest::noteOn (0, 72, 0.8f);
+    e->process (&c5, 1, l, r, 256);
+    CHECK (e->copyReadout (live));
+    CHECK (std::fabs (live.filterVoiceCutoff[0][0] - 2000.0f) < 0.01f);
+    CHECK (std::fabs (live.filterVoiceCutoff[1][0] - 4000.0f) < 0.01f);
+    CHECK (std::fabs (live.filterVoiceCutoff[0][1] - 1000.0f) < 0.01f);
+    set (*e, "filter2.on", 0.0f);
+    e->process (nullptr, 0, l, r, 256);
+    CHECK (e->copyReadout (live));
+    CHECK (live.filterVoiceCutoff[1][0] == 0.0f && live.filterVoiceCutoff[1][1] == 0.0f);
+}
+
+TEST (live_mod_slot_activity_tracks_aux_polarity_delay_and_depth)
+{
+    auto e = createEngine();
+    e->prepare (kSr, 256, qualityForTier (Tier::high));
+    set (*e, "mod01.source", srcChoice ("fixed"));
+    set (*e, "mod01.destination", dstChoice ("osc1.pan"));
+    set (*e, "mod01.amount", 25.0f);
+    set (*e, "mod01.aux_source", srcChoice ("macro1"));
+    set (*e, "macro.1", 0.0f);
+
+    float l[256], r[256];
+    LiveValues live;
+    CHECK (e->copyReadout (live));
+    const auto snapshot = [&] (const Event* events = nullptr)
+    {
+        e->process (events, events != nullptr ? 1 : 0, l, r, 256);
+        CHECK (e->copyReadout (live));
+        return live.activeModSlots();
+    };
+    CHECK ((snapshot() & 1u) == 0);
+    set (*e, "macro.1", 100.0f);
+    CHECK ((snapshot() & 1u) != 0);
+
+    const auto note = sbtest::noteOn (0, 60, 0.8f);
+    set (*e, "mod01.delay", 50.0f);
+    CHECK ((snapshot (&note) & 1u) == 0);
+    for (int i = 0; i < 12; ++i)
+        snapshot();
+    CHECK ((snapshot() & 1u) != 0);
+
+    set (*e, "mod01.delay", 0.0f);
+    set (*e, "mod01.aux_source", 0.0f);
+    set (*e, "mod01.source", srcChoice ("macro1"));
+    set (*e, "mod01.bipolar", 1.0f);
+    set (*e, "macro.1", 50.0f);
+    CHECK ((snapshot() & 1u) == 0);
+    set (*e, "macro.1", 100.0f);
+    set (*e, "mod01.amount", 0.0f);
+    set (*e, "mod02.source", srcChoice ("fixed"));
+    set (*e, "mod02.destination", dstChoice ("mod01.amount"));
+    set (*e, "mod02.amount", 50.0f);
+    CHECK ((snapshot() & 3u) == 3u);
+    set (*e, "mod01.bypass", 1.0f);
+    CHECK ((snapshot() & 1u) == 0);
+    set (*e, "mod01.source", 0.0f);
+    set (*e, "mod02.source", 0.0f);
+    CHECK (snapshot() == 0u);
+
+}
+
+TEST (live_mod_slot_activity_follows_the_newest_active_voice)
+{
+    auto e = createEngine();
+    e->prepare (kSr, 256, qualityForTier (Tier::high));
+    set (*e, "env1.release", 0.0f);
+    set (*e, "mod01.source", srcChoice ("poly_aftertouch"));
+    set (*e, "mod01.destination", dstChoice ("osc1.pan"));
+    set (*e, "mod01.amount", 25.0f);
+    float l[256], r[256];
+    LiveValues live;
+    CHECK (e->copyReadout (live));
+    Event older[] = { sbtest::noteOn (0, 60), sbtest::noteOn (0, 60) };
+    older[1].type = Event::NoteExpression;
+    older[1].expression = Event::Pressure;
+    older[1].value = 1.0f;
+    e->process (older, 2, l, r, 256);
+    CHECK (e->copyReadout (live));
+    CHECK ((live.activeModSlots() & 1u) != 0);
+
+    const auto newer = sbtest::noteOn (0, 72);
+    e->process (&newer, 1, l, r, 256);
+    CHECK (e->copyReadout (live));
+    CHECK (live.activeVoices == 2 && (live.activeModSlots() & 1u) == 0);
+
+    const auto release = sbtest::noteOff (0, 72);
+    e->process (&release, 1, l, r, 256);
+    for (int i = 0; i < 16; ++i)
+        e->process (nullptr, 0, l, r, 256);
+    CHECK (e->copyReadout (live));
+    CHECK (live.activeVoices == 1 && (live.activeModSlots() & 1u) != 0);
 }

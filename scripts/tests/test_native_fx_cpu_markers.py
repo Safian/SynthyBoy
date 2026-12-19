@@ -9,7 +9,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from PIL import Image
+from PIL import Image, ImageFont
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(ROOT))
@@ -28,6 +28,10 @@ def definition(key):
 
 
 class FxCpuMarkerTests(unittest.TestCase):
+    def test_artwork_uses_the_reference_font_layout(self):
+        font = fx_chain_tile.bold(style.size("fx_chain.cpu_badge_font"))
+        self.assertEqual(font.layout_engine, ImageFont.Layout.BASIC)
+
     def test_pictures_equal_the_renderers(self):
         with tempfile.TemporaryDirectory() as tmp:
             marker, pill = fx_chain_tile.write_cpu_pictures(tmp)

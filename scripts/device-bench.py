@@ -33,7 +33,7 @@ LOCK = pathlib.Path(os.environ.get("MPC_TOOLS") or ROOT.parent / ".hw-local" / "
 IMAGE = "debian:12-slim@sha256:734a72b3d6142a71993b4bc580ca01d8ca687f77a2c422d96a961d3376b179bc"
 STAGE = "/tmp/measure-round"
 os.environ.setdefault("MPC_TOOLS", str(LOCK.parent))
-SSH = ["ssh", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null", "-o", "LogLevel=ERROR", "-o", "ConnectTimeout=8"]
+SSH = ["ssh"] + subprocess.check_output(["bash", str(ROOT / "scripts/device-env.sh"), "--ssh-options"], text=True).split()
 BUILD = r'''
 set -euo pipefail
 case "$ARCH" in
@@ -89,7 +89,7 @@ def cmd_build(a):
     tree.mkdir(exist_ok=True)
     env = ["-e", "ARCH=" + a.arch, "-e", "TARGETS=" + " ".join(a.targets), "-e", "JOBS=" + str(a.jobs), "-e", "HOST_UID=%d" % os.getuid(), "-e", "HOST_GID=%d" % os.getgid()]
     run = ["docker", "run", "--rm", "-v", f"{ROOT}:/src:ro", "-v", f"{tree}:/build", "-v", f"{out}:/out"] + env + [IMAGE, "bash", "-c", BUILD]
-    r = subprocess.run((["bash", os.environ["BUILDSLOT"]] if os.environ.get("BUILDSLOT") else []) + run, capture_output=True, text=True)
+    r = subprocess.run([str(ROOT / "scripts/slot-run.sh")] + run, capture_output=True, text=True)
     if r.returncode != 0:
         print("\n".join(r.stdout.splitlines()[-40:] + r.stderr.splitlines()[-20:]))
         sys.exit(1)

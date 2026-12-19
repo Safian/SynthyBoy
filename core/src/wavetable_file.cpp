@@ -20,9 +20,6 @@ constexpr int kMaxChunksScanned = 256;     // a WAV file with more chunks than t
 constexpr int kMinSampleRate = 1000, kMaxSampleRate = 384000;   // what the shared WAV reader accepts
 constexpr size_t kMaxFlacSampleFrames = 4u * 1024u * 1024u;     // caps FLAC decode memory while still accepting > 257 frames or sample files to refuse cleanly
 
-uint16_t u16 (const uint8_t* p) noexcept { return static_cast<uint16_t> (p[0] | (p[1] << 8)); }
-uint32_t u32 (const uint8_t* p) noexcept { return static_cast<uint32_t> (p[0]) | (static_cast<uint32_t> (p[1]) << 8) | (static_cast<uint32_t> (p[2]) << 16) | (static_cast<uint32_t> (p[3]) << 24); }
-
 std::string megabytes (double bytes)
 {
     char b[48];
@@ -30,69 +27,6 @@ std::string megabytes (double bytes)
     return b;
 }
 
-/** What the chunk scan found before the data is decoded. */
-struct Header
-{
-    bool haveFmt = false, haveData = false;
-    int tag = 0, channels = 0, rate = 0, bits = 0;
-    int clmFrame = 0;          // the frame size of a `clm ` chunk, 0 = none
-    bool clmBad = false;       // the chunk names a frame size outside the range
-    uint32_t clmValue = 0;
-};
-
-/** Walks the chunks (bounded) and reads the fields the refusals need. Returns false when the bytes are not a RIFF / WAVE file. */
-bool scanChunks (const uint8_t* b, size_t size, Header& h)
-{
-    if (size < 12 || std::memcmp (b, "RIFF", 4) != 0 || std::memcmp (b + 8, "WAVE", 4) != 0)
-        return false;
-    size_t off = 12;
-    for (int n = 0; n < kMaxChunksScanned && off + 8 <= size; ++n)
-    {
-        const uint32_t chunkSize = u32 (b + off + 4);
-        const size_t body = off + 8;
-        const size_t left = size - body;
-        const bool isData = std::memcmp (b + off, "data", 4) == 0;
-        if (isData)
-            h.haveData = true;                                  // a data chunk whose size runs past the end is still "there": the decode decides
-        if (static_cast<size_t> (chunkSize) > left)
-            break;                                              // truncated chunk: nothing after it can be trusted
-        if (std::memcmp (b + off, "fmt ", 4) == 0 && chunkSize >= 16)
-        {
-            h.haveFmt = true;
-            h.tag = u16 (b + body);
-            h.channels = u16 (b + body + 2);
-            h.rate = static_cast<int> (std::min<uint32_t> (u32 (b + body + 4), 0x7FFFFFFFu));
-            h.bits = u16 (b + body + 14);
-            if (h.tag == 0xFFFE && chunkSize >= 40)
-                h.tag = u16 (b + body + 24);                    // the sub format of an extensible header
-        }
-        else if (std::memcmp (b + off, "clm ", 4) == 0 && chunkSize >= 4 && std::memcmp (b + body, "<!>", 3) == 0)
-        {
-            // "<!>2048 10000000 wavetable (...)": the digits right after the three characters are the frame size
-            uint32_t v = 0;
-            size_t i = 3, digits = 0;
-            while (i < chunkSize && b[body + i] >= '0' && b[body + i] <= '9' && digits < 6)
-            {
-                v = v * 10 + static_cast<uint32_t> (b[body + i] - '0');
-                ++i;
-                ++digits;
-            }
-            if (digits > 0)
-            {
-                h.clmValue = v;
-                if (v >= static_cast<uint32_t> (kMinClmFrameSamples) && v <= static_cast<uint32_t> (kMaxClmFrameSamples))
-                    h.clmFrame = static_cast<int> (v);
-                else
-                    h.clmBad = true;
-            }
-        }
-        const size_t padded = static_cast<size_t> (chunkSize) + (chunkSize & 1u);
-        if (padded > left)
-            break;
-        off = body + padded;
-    }
-    return true;
-}
 } // namespace
 
 std::string wavetableRefusalText (const std::string& reason)
@@ -156,34 +90,37 @@ WavetableParse parseWavetableWav (const void* bytes, size_t size)
         }
         else
         {
-            Header h;
-            if (! scanChunks (b, size, h))
+            sampleosc::WavLayout layout;
+            if (! sampleosc::scanWavLayout (b, size, layout, kMaxChunksScanned))
                 return refuse ("not a WAV file");
-            if (! h.haveFmt)
+            const auto& header = layout.info;
+            if (! layout.hasFormat)
                 return refuse ("the WAV file has no format chunk");
-            if (h.channels < 1 || h.channels > 2)
-                return refuse (std::to_string (h.channels) + " channels (mono expected)");
-            if (h.tag != 1 && h.tag != 3)
-                return refuse ("unsupported WAV format (tag " + std::to_string (h.tag) + "): PCM or float expected");
-            if ((h.tag == 1 && h.bits != 16 && h.bits != 24 && h.bits != 32) || (h.tag == 3 && h.bits != 32))
-                return refuse (std::to_string (h.bits) + " bit " + (h.tag == 3 ? "float" : "PCM") + " is not supported (16, 24, 32 bit or 32 bit float)");
-            if (h.rate < kMinSampleRate || h.rate > kMaxSampleRate)
-                return refuse ("sample rate " + std::to_string (h.rate) + " Hz is out of range");
-            if (! h.haveData)
+            if (header.numChannels < 1 || header.numChannels > 2)
+                return refuse (std::to_string (header.numChannels) + " channels (mono expected)");
+            if (header.formatTag != 1 && header.formatTag != 3)
+                return refuse ("unsupported WAV format (tag " + std::to_string (header.formatTag) + "): PCM or float expected");
+            if ((header.formatTag == 1 && header.bitsPerSample != 16 && header.bitsPerSample != 24 && header.bitsPerSample != 32) || (header.formatTag == 3 && header.bitsPerSample != 32))
+                return refuse (std::to_string (header.bitsPerSample) + " bit " + (header.formatTag == 3 ? "float" : "PCM") + " is not supported (16, 24, 32 bit or 32 bit float)");
+            if (header.sampleRate < kMinSampleRate || header.sampleRate > kMaxSampleRate)
+                return refuse ("sample rate " + std::to_string (header.sampleRate) + " Hz is out of range");
+            if (! layout.hasData)
                 return refuse ("the WAV file has no audio data");
-            if (h.clmBad)
-                return refuse ("frame size " + std::to_string (h.clmValue) + " in the clm chunk is outside " + std::to_string (kMinClmFrameSamples) + " .. " + std::to_string (kMaxClmFrameSamples));
+            const int invalidClm = layout.minClmFrameSamples < kMinClmFrameSamples ? layout.minClmFrameSamples
+                : layout.maxClmFrameSamples > kMaxClmFrameSamples ? layout.maxClmFrameSamples : -1;
+            if (invalidClm >= 0)
+                return refuse ("frame size " + std::to_string (invalidClm) + " in the clm chunk is outside " + std::to_string (kMinClmFrameSamples) + " .. " + std::to_string (kMaxClmFrameSamples));
 
             std::vector<float> right;
             sampleosc::WavInfo info;
-            if (! sampleosc::readWav (b, size, left, right, info, nullptr) || left.empty())
+            if (! sampleosc::decodeWavLayout (b, size, layout, left, right, info) || left.empty())
                 return refuse ("damaged or truncated audio data");
 
-            clmFrame = h.clmFrame;
+            clmFrame = std::max (0, layout.clmFrameSamples);
             d.sampleRate = info.sampleRate;
             d.bits = info.bitsPerSample;
             d.floating = info.formatTag == 3;
-            d.clmChunk = h.clmFrame > 0;
+            d.clmChunk = clmFrame > 0;
             d.leftOfStereo = info.numChannels == 2;
         }
 

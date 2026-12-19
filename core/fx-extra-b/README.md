@@ -56,13 +56,6 @@ Zero-latency uniform partitioned FFT convolution reverb and impulse response pro
 ### 3. Radix-2 FFT (`synthyboy::fx::Radix2FFT`)
 Standalone in-place complex and real Cooley-Tukey Radix-2 FFT with pre-computed bit-reversal and twiddle tables. Completely zero allocations during audio processing.
 
-### 4. WAV Reader & Writer (`synthyboy::fx::readWav`, `synthyboy::fx::writeWav`)
-Small lightweight RIFF WAV decoder and encoder supporting:
-- 16-bit signed integer PCM
-- 24-bit signed integer PCM
-- 32-bit signed integer PCM
-- 32-bit IEEE float (format tag 3 and extensible format)
-
 ## Integration
 In `core/CMakeLists.txt`:
 ```cmake

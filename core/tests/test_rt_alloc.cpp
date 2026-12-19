@@ -18,6 +18,7 @@
 
 #include "alloc_hook.h"
 #include "../engine/fx/fx_module.h"
+#include "../engine/matrix/mod_matrix.h"
 #include "../engine/osc/content_set.h"
 #include "synthyboy/content_state.h"
 #include "synthyboy/content_store.h"
@@ -97,6 +98,8 @@ TEST (process_does_not_allocate)
             engine->setParam (hashKey ("filter1.cutoff"), 100.0f + static_cast<float> (rng.uniform()) * 10000.0f);
             engine->setParam (hashKey ("osc1.wavetable"), (block / 25) % 2 == 0 ? 0.0f : 1.0f);
             (void) engine->getParam (kParamMasterVolume);
+            engine->requestMeters();
+            engine->setMixerMasks (block % 3 == 0 ? 1u << 5 : 0u, block % 2 == 0 ? 1u : 0u);
 
             engine->process (events, n, left, right, blockSize);
             for (int i = 0; i < blockSize; ++i)
@@ -403,7 +406,7 @@ TEST (convolve_failed_submit_frees_nothing_on_the_audio_thread)
         MemoryContentStore store;
         store.add ("rt", "ir1.wav", testWav (512, false));
         store.add ("rt", "ir2.wav", testWav (1024, true));
-        auto engine = createSynthEngine();
+        auto engine = createEngine();
         Quality q = qualityForTier (tier);
         q.realtime = true;
         engine->prepare (48000.0, 128, q);
@@ -488,7 +491,7 @@ TEST (convolve_job_checksum_of_an_offline_render)
 {
     MemoryContentStore store;
     store.add ("rt", "ir1.wav", testWav (512, false));
-    auto engine = createSynthEngine();
+    auto engine = createEngine();
     Quality q = qualityForTier (Tier::high);
     q.realtime = false;
     engine->prepare (48000.0, 128, q);
@@ -527,7 +530,7 @@ TEST (process_oversized_mono_block_neither_allocates_nor_frees)
     constexpr int kBig = 8192, kBlock = 128;
     const Event chord[3] = { sbtest::noteOn (0, 48), sbtest::noteOn (0, 55), sbtest::noteOn (0, 60) };
 
-    auto big = createSynthEngine();
+    auto big = createEngine();
     big->prepare (48000.0, kBlock, qualityForTier (Tier::low));
     std::vector<float> bigOut (static_cast<size_t> (kBig), 0.0f);   // allocated before the counters are read
     const auto beforeAllocs = g_allocations.load();
@@ -540,7 +543,7 @@ TEST (process_oversized_mono_block_neither_allocates_nor_frees)
     if (! CHECK_EQ (frees, 0ul))
         std::printf ("    %lu free(s) in an oversized mono block\n", frees);
 
-    auto small = createSynthEngine();
+    auto small = createEngine();
     small->prepare (48000.0, kBlock, qualityForTier (Tier::low));
     std::vector<float> smallOut (static_cast<size_t> (kBig), 0.0f);
     for (int blk = 0; blk < kBig / kBlock; ++blk)
@@ -559,4 +562,56 @@ TEST (process_oversized_mono_block_neither_allocates_nor_frees)
         }
     }
     std::printf ("MONO-OVERSIZED-CHECKSUM %016llx\n", static_cast<unsigned long long> (h));
+}
+
+// A classic-transfer route from an audio source (an oscillator, a filter output) to a filter cutoff runs at audio rate and keeps its
+// slots in a per-voice state. That state must exist before process(): the first note of such a patch must not allocate.
+TEST (process_does_not_allocate_with_an_audio_source_on_filter_cutoff)
+{
+    for (const sbtest::EngineCase& engineCase : sbtest::engineCases())
+    {
+        sbtest::Context context (engineCase.name);
+        auto engine = createEngine();
+        engine->setParam (kParamMasterPolyphony, 16.0f);
+        engine->prepare (48000.0, 128, qualityForTier (Tier::high));
+
+        const int cutoff[2] = { findParamIndex (hashKey ("filter1.cutoff")), findParamIndex (hashKey ("filter2.cutoff")) };
+        CHECK (cutoff[0] >= 0 && cutoff[1] >= 0);
+        engine->setParam (hashKey ("matrix.classic_transfer"), 1.0f);
+        engine->setParam (hashKey ("filter1.on"), 1.0f);
+        engine->setParam (hashKey ("filter2.on"), 1.0f);
+        const float sources[2] = { static_cast<float> (synth::kSrcOscA), static_cast<float> (synth::kSrcFilter1) };
+        for (int s = 0; s < 2; ++s)
+        {
+            const auto slot = modSlotParams (s);
+            engine->setParam (paramTable()[slot.source].id, sources[s]);
+            engine->setParam (paramTable()[slot.destination].id, static_cast<float> (modDestinationChoiceOf (static_cast<size_t> (cutoff[s]))));
+            engine->setParam (paramTable()[slot.amount].id, 60.0f);
+        }
+
+        constexpr int blockSize = 128;
+        static float left[blockSize], right[blockSize];
+        Event events[4];
+        bool finite = true;
+        int maxActive = 0;
+        unsigned long allocations = 0;
+        for (int block = 0; block < 400; ++block)
+        {
+            int n = 0;
+            if (block % 8 == 1)
+                events[n++] = sbtest::noteOn (0, 36 + (block / 8) % 40, 0.9f);
+            if (block % 8 == 6)
+                events[n++] = sbtest::noteOff (0, 36 + (block / 8) % 40);
+            const auto before = g_allocations.load();
+            engine->process (events, n, left, right, blockSize);
+            allocations += g_allocations.load() - before;
+            for (int i = 0; i < blockSize; ++i)
+                finite = finite && std::isfinite (left[i]) && std::isfinite (right[i]);
+            maxActive = std::max (maxActive, engine->activeVoices());
+        }
+        if (! CHECK_EQ (allocations, 0ul))
+            std::printf ("    %s: %lu allocation(s) during process()\n", engineCase.name, allocations);
+        CHECK (finite);
+        CHECK (maxActive > 0);
+    }
 }

@@ -58,6 +58,23 @@ class PackageTests(unittest.TestCase):
         self.assertEqual(sum(row["integrityVerified"] for row in rows), 2)
         self.assertFalse(next(row for row in rows if row["path"] == str(bad))["integrityVerified"])
 
+    def test_install_archive_requires_stop_and_preserves_existing(self):
+        archive=self.root/'theme.skin'
+        package.export_archive(self.source,archive,doc.revision(self.source),'Theme','theme')
+        plugin=self.root/'plugin'
+        package.stage_reference_archive(archive,plugin)
+        (plugin/'Content').mkdir()
+        (plugin/'colors.json').rename(plugin/'Content/colors.json')
+        (plugin/'Content/sizes.json').write_bytes((ROOT/'components/sizes.json').read_bytes())
+        (plugin/'VST').mkdir()
+        (plugin/'Skins').mkdir()
+        with self.assertRaisesRegex(ValueError,'stop MPC'):
+            switch.install_archive(plugin,archive,False)
+        self.assertFalse((plugin/'Skins/theme.skin').exists())
+        switch.install_archive(plugin,archive,True)
+        self.assertEqual((plugin/'Skins/theme.skin').read_bytes(),archive.read_bytes())
+        self.assertFalse((plugin/'Skins/.switch-transaction').exists())
+
     def test_palette_draft_stale_and_overwrite_rejected(self):
         rev = doc.revision(self.source)
         draft = self.root / "draft"

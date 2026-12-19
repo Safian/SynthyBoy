@@ -15,6 +15,20 @@ stage_mpc_theme_content() {
     fi
 }
 
+# CMake's shell-mpc target emits the module directly under shell-mpc/.
+# Never select a staged copy from a previous acceptance run: package jobs
+# replace those folders concurrently with the host checks.
+find_mpc_build_module() {
+    _fmb_found=
+    for _fmb_candidate in "$1/shell-mpc/synthyboy_mpc.so" "$1/shell-mpc/synthyboy_mpc.dylib"; do
+        [ -f "$_fmb_candidate" ] || continue
+        [ -z "$_fmb_found" ] || return 1
+        _fmb_found=$_fmb_candidate
+    done
+    [ -n "$_fmb_found" ] || return 1
+    printf '%s\n' "$_fmb_found"
+}
+
 stage_mpc_plugin_package() {
     _smp_root=$1
     _smp_pkg=$2

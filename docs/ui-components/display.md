@@ -63,7 +63,7 @@ lfodisplay::draw (sb, lfoRect, l);
 ```
 
 ## Used on
-`shell-mpc/overlay/osc_display.h` (builds `display::Data` from the engine's cycle), `osc_ui.h`, `play_view.h` and `lfo_ui.h` (`lfodisplay::Data`). The picture sits in `OscillatorCompact::displayRect()`, `OscillatorFullScreen::displayRect()`, `LfoCompact::displayRect()`, `LfoFullScreen::displayRect()` (the Play thirds and the Osc and LFO tabs). Pictures: `docs/screens/osc_a.jpg`, `osc-type-sample.png`, `lfo.png`.
+`shell-mpc/overlay/osc_display.h` (builds `display::Data` from the engine's cycle), `osc_ui.h`, `play_view.h` and `lfo_ui.h` (`lfodisplay::Data`). The picture sits in `OscillatorCompact::displayRect()`, `OscillatorFullScreen::displayRect()`, `LfoCompact::displayRect()`, `LfoFullScreen::displayRect()` (the Play thirds and the Osc and LFO tabs). Pictures: `docs/screens/osc.jpg`, `osc_sample_root.jpg`, `lfo.jpg`.
 
 ## Limits and pitfalls
 - The pointers in `Data` are the owner's: they must stay valid during `draw`.

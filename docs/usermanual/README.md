@@ -1,5 +1,7 @@
 # SynthyBoy User Manual
 
+![Full SynthyBoy Play screen](../screens/play.jpg)
+
 Everything you need to install and play SynthyBoy on an Akai MPC. New here? Read [Installation](INSTALL.md), then the [Introduction](en/introduction.md) and [Controls](en/controls.md); after that, pick a chapter as you need it.
 
 ## Getting started
@@ -17,10 +19,10 @@ Everything you need to install and play SynthyBoy on an Akai MPC. New here? Read
 
 | Page | What it covers |
 | :--- | :--- |
-| [Play and Macros](en/play-and-macros.md) | The Play page and the eight macros |
+| [Play and Macros](en/play-and-macros.md) | The Play page, macro assignments and LFO-driven macro chains |
 | [Oscillators](en/oscillators.md) | Osc A to D, their six types, Sub and Noise |
 | [Mixer](en/mixer.md) | Levels, pan, routing, buses, mute and solo |
-| [Filters](en/filters.md) | Filter 1 and 2, models and styles |
+| [Filters](en/filters.md) | Filter 1, 2, models and styles |
 | [Envelopes](en/envelopes.md) | Envelopes 1 to 6 |
 | [LFOs](en/lfos.md) | LFOs, random LFOs and the drawn-shape editor |
 | [Modulation](en/modulation.md) | How modulation works and how to add it to a control |
@@ -42,6 +44,7 @@ Everything you need to install and play SynthyBoy on an Akai MPC. New here? Read
 | :--- | :--- |
 | [Skin creation and customization](skin-creation.md) | Native skin formats, themes, bindings and validation |
 | [Native component library](../ui-components/README.md) | Reusable controls and their reference artwork |
+| [Native components](native-components.md) | The building blocks of every screen, with their pictures |
 
 ## MPC hardware
 

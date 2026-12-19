@@ -4,6 +4,7 @@
 
 #include "../gpu/layer_block.h"
 
+#include <algorithm>
 #include <atomic>
 #include <cstdio>
 #include <cstdlib>
@@ -359,8 +360,26 @@ static void testUniformPatternStress ()
                  kIters, static_cast<unsigned long long> (totalClaims.load ()));
 }
 
+// A writer killed between the two seq stores of a publish leaves seq odd; the next writer recovers before it publishes.
+static void testWriterRecovery ()
+{
+    LayerBlock b;
+    layer_block_init (&b);
+    LayerFields f {};
+    f.fb_id = 7u;
+    f.enabled = 1u;
+    check (layer_block_publish (&b, &f) == 2ULL, "first publish ends at seq 2");
+    b.seq.store (3ULL, std::memory_order_release);   // the state a killed writer leaves
+    layer_block_recover_writer (&b);
+    check (b.seq.load (std::memory_order_acquire) == 4ULL, "recovery closes the interrupted write with the next even seq");
+    check (layer_block_publish (&b, &f) == 6ULL, "the publish after recovery returns instead of waiting for ever");
+    layer_block_recover_writer (&b);
+    check (b.seq.load (std::memory_order_acquire) == 6ULL, "recovery leaves an even seq alone");
+}
+
 int main ()
 {
+    testWriterRecovery ();
     testBasicProtocol ();
     testFileBackedMmap ();
     testThreadedStress ();

@@ -61,8 +61,7 @@ Build or stage the selected skin with `scripts/build-mpc.sh --arch arm64`
 `--skin-archive mpc-package/skins/Neon.zip`, or use `--skins skin`
 to build the editable reference directly.
 Add `--skin-only --xpl-presets off` to validate skin packaging without compiling.
-The archive is palette v1 and uses the current runtime loader, not the separate
-Studio application's palette-v2 switch path.
+The archive uses the current runtime palette. The [Studio installation gate](https://github.com/Safian/MPCSkinStudio/blob/main/util/skine_editor/docs/delivery.md#deployment) requires the installed palette contract.
 
 ## State fields (struct Look)
 | Group | Fields |
@@ -74,6 +73,7 @@ Studio application's palette-v2 switch path.
 | strokes | `curve`, `curveHi`, `curveBack`, `hair`, `arcTrack`, `arcValue`, `arcMod` (fractions of the dial diameter), `frame` |
 | light | `backGlow`, `afterglow` |
 | type (pixels per em) | `fTitle` 28, `fValue` 24, `fLabel` 15, `fItem` 22, `fSmall` 12, `fMin` 9 |
+| type faces | `faceTitle`, `faceValue`, `faceLabel`, `faceItem`, `faceSmall`: the weight of each size, `regular` or `bold`, the two faces of the UI font atlas (`sdf::Face`; the native labels use the host font in any of its styles). Every look: `bold`, except `faceSmall` `regular`. A text takes size and face from its token, e.g. `pen.textLeft (box, s, T.fSmall, col, T.fMin, T.faceSmall)`; a call without a face draws Bold. |
 | shape | `rBlock`, `rControl`, `rChip`, `gap`, `pad` |
 | wave view | `waveViewSwitchMs` |
 Colours are `0xRRGGBB`; alpha is the drawing's business (`theme::rgba (rgb, a)` makes `0xRRGGBBAA`).
@@ -90,7 +90,7 @@ Colours are `0xRRGGBB`; alpha is the drawing's business (`theme::rgba (rgb, a)` 
 | `instanceColour (i)` | 0 Sub, 1 A, 2 B, 3 C, 4 Noise |
 | `mix (a, b, t)` | mixes two `0xRRGGBB` colours |
 
-**The inactive look.** A component of a switched-off thing (an oscillator that is off) is drawn grey: `Component::setInactive (true)` (a composite hands it to its parts, `QGroup::setInactive` does the frame and the chips). The pen then turns every colour into a grey of its own brightness at `Pen::kInactivePercent` (70) percent (`Pen::inactiveGrey (rgba)`); alpha stays. The component stays operable (it is not `setEnabled (false)`, which dims by alpha). One rule for every component; displays that draw their own colours (the oscillator picture) call `Pen::inactiveGrey` on their instance colour. The power button of an oscillator is the exception: `ToggleIcon::State::negativeOff` draws its icon in `Look::negative` (red) while it is off.
+**The inactive look.** A component of a switched-off thing (an oscillator that is off) is drawn grey: `Component::setInactive (true)` (a composite hands it to its parts, `QGroup::setInactive` does the frame and the chips). The pen then turns every colour into a grey of its own brightness at `Pen::kInactivePercent` (70) percent (`Pen::inactiveGrey (rgba)`); alpha stays. The component stays operable (it is not `setEnabled (false)`, which dims by alpha). One rule for every component; displays that draw their own colours (the oscillator picture) call `Pen::inactiveGrey` on their instance colour.
 
 Components read the look through `colour::` (core.h) or `theme::L()`; `Pen::look()` returns it.
 

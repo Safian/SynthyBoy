@@ -15,20 +15,28 @@ enum Field
 {
     kShape, kStyle, kSmooth, kSmoothTime, kAction, kLayout,
     kRate, kDivision, kRise, kSync, kMode, kRandomMode, kPhase, kDelay, kHost,
-    kDirection, kSwing, kStereo, kMono, kRandomStereo, kTranspose, kTune, kCount
+    kDirection, kSwing, kStereo, kMono, kRandomStereo, kTranspose, kTune, kTiming, kView, kCount
 };
-enum Action { kIdle, kTargets, kExpand, kActionLast = kExpand };
+enum Action { kIdle, kTargets, kActionLast = kTargets };
 constexpr int kInstances = 14, kStandard = 10, kLayoutLast = 6;
 constexpr int kShapeLast = 12;
+/** kView is the action of the PLAY | EDIT toggle on the LFO page: a press (1.0) shows the EDIT control set; the way back is the editor's PLAY button (lfoeditor::kBack). */
+/** kTiming is the five-row radio of the LFO tab: HZ, BPM, BPM dotted, BPM triplet, KEY (the sync values 0 .. 4; the normalised value is the sync over four). */
+/** The native BPM LED has a single face; expose the actual timing in the division readout. */
+inline const char* divisionVariantSuffix (float syncNorm, int division) noexcept
+{
+    const int sync = static_cast<int> (std::lround (syncNorm * 4.0f));
+    return division == 0 ? "" : sync == 2 ? " D" : sync == 3 ? " T" : "";
+}
 constexpr const char* kNames[kCount] = {
     "LFO Waveform", "RND Style", "LFO Smooth", "LFO Smooth Time", "LFO Action", "LFO Layout",
     "LFO Rate", "LFO Division", "LFO Rise", "LFO Sync", "LFO Mode", "RND Mode", "LFO Phase", "LFO Delay",
-    "LFO Host", "LFO Direction", "LFO Swing", "LFO Stereo", "LFO Mono", "RND Stereo", "LFO Transpose", "LFO Tune"
+    "LFO Host", "LFO Direction", "LFO Swing", "LFO Stereo", "LFO Mono", "RND Stereo", "LFO Transpose", "LFO Tune", "LFO Timing", "LFO View"
 };
 constexpr const char* kSuffixes[kCount] = {
     "shape", "style", "smooth", "smooth_time", nullptr, nullptr,
     "rate", "division", "fade_in", "sync", "sync_type", "sync_type", "phase", "delay",
-    "host", "direction", "swing", "stereo", "mono", "stereo", "keytrack_transpose", "keytrack_tune"
+    "host", "direction", "swing", "stereo", "mono", "stereo", "keytrack_transpose", "keytrack_tune", nullptr, nullptr
 };
 
 struct ViewState

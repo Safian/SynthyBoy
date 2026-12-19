@@ -12,6 +12,7 @@ from pathlib import Path
 
 from components.style import (
     argb as _style_argb,
+    host_font_height as _host_font_height,
     size as _style_size,
 )
 
@@ -60,7 +61,7 @@ def picture_frame_definition(image):
     """A passive frame that is one picture (`image` of the skin, over a transparent ground; no touch)."""
     background = {"version": 1, "colour": "00000000", "image": image}
     return {"version": 2, "actions": [], "backgroundData": {"version": 1, "focussed": dict(background), "unfocussed": dict(background)},
-            "ignoreMousePresses": True, "disableCoarseDataWheel": False, "componentsData": []}
+            "ignoreMousePresses": True, "disableCoarseDataWheel": True, "componentsData": []}
 
 
 def flat_shapes(skins_dir, file):
@@ -88,8 +89,8 @@ def title_rect(size):
     return (geometry["x"], geometry["y"], max(0, width - 2 * geometry["x"]), geometry["height"])
 
 
-def panel_definition(size, title=None, *, subtitle=None, keyline=LINE_KIND):
-    """A flat card of `size` with a keyline and an optional static title (and right-aligned subtitle)."""
+def panel_definition(size, title=None, *, subtitle=None, keyline=LINE_KIND, rule=False):
+    """A flat card of `size` with a keyline and an optional static title (and right-aligned subtitle); `rule`: a keyline under the title strip, across the card inside its side margins."""
     from components.native.name_value.name_value import _label_component
 
     width, height = size
@@ -102,7 +103,10 @@ def panel_definition(size, title=None, *, subtitle=None, keyline=LINE_KIND):
         _child("left", keyline, (0, 0, line, height)),
         _child("right", keyline, (width - line, 0, line, height)),
     ]
-    font = _style_size("panel.title")["font"]
+    if rule:
+        strip = title_rect(size)
+        children.append(_child("rule", keyline, (strip[0], strip[1] + strip[3], strip[2], line)))
+    font = _host_font_height(_style_size("osc.font_em")["panel_title"]) if rule else _style_size("panel.title")["font"]   # a ruled card is a page panel: the title of the oscillator panels
     for name, text, justification in (("title", title, "left verticallyCentred"),
                                       ("subtitle", subtitle, "right verticallyCentred")):
         if not text:
@@ -124,18 +128,38 @@ def panel_definitions(panels, *, keyline=LINE_KIND):
     return definitions
 
 
+def group_card_definition(size, title):
+    """The header of a control group over a block of `size`: the group caption and, under it, a keyline that ends at the right edge of the block's controls
+    (`panel.group_card`: the controls stand `inset` px inside the block, the caption `caption_inset` px inside the first control). No fill and no frame: a group is marked by its header alone."""
+    from components.native.name_value.name_value import _label_component
+    from components.style import host_font_height
+
+    width, _ = size
+    geometry = _style_size("panel.group_card")
+    x = geometry["inset"] + geometry["caption_inset"]
+    right = width - geometry["inset"]
+    caption = _label_component("title", "Text", "Data", (x, 0, right - x, _style_size("panel.group_caption.height")),
+                               host_font_height(_style_size("panel.group_caption.font")), _style_argb("text.muted"), "left verticallyCentred")
+    caption["componentData"]["data"]["text"] = title
+    return {"version": 2, "actions": [], "backgroundData": _fill("0"), "ignoreMousePresses": True, "disableCoarseDataWheel": True,
+            "componentsData": [caption, _child("rule", LINE_KIND, (x, geometry["rule_y"], right - x, _style_size("panel.keyline")))]}
+
+
 def block_cards(skins_dir, file):
     """The block cards (`masterNativeBlock_*`, `voiceNativeBlock_*`, `drawNativeBlock_*`) of `panel.skin_block_cards` (components/sizes.json) that live in skin/`file`:
-    {definition key: definition}; one row = size and the title (none: a plain card); the four edges use the keyline kind `nativePanelKeyline` (`defs_common.json`)."""
+    {definition key: definition}; one row = size and the title (none: a plain card); `group`: the header of a control group (`group_card_definition`) in place of the card; the four edges use the keyline kind `nativePanelKeyline` (`defs_common.json`)."""
     definitions = {}
     for key, row in _style_size("panel.skin_block_cards").items():
         if row["file"] != file:
+            continue
+        if row.get("group"):
+            definitions[key] = group_card_definition(row["size"], row["title"])
             continue
         if row.get("framed"):
             definition = framed_definition(row["size"], title=row.get("title"))
             definition["ignoreMousePresses"] = True
         else:
-            definition = panel_definition(row["size"], row.get("title"))
+            definition = panel_definition(row["size"], row.get("title"), rule=bool(row.get("ruled")))
         definitions[key] = definition
     return definitions
 
@@ -156,6 +180,146 @@ def page_title_definition(title):
 def page_titles(skins_dir, file):
     """The page titles of `panel.skin_page_titles` (key -> file, title) that live in skin/`file`: {definition key: definition}."""
     return {key: page_title_definition(row["title"]) for key, row in _style_size("panel.skin_page_titles").items() if row["file"] == file}
+
+
+def group_header_parts(prefix, index, title, x, right, *, caption_y, rule_y, caption_width, gate, gate_index="IndexedEnabling/1/2"):
+    """A group header: a caption label and a keyline rule under it that ends at the right edge of the group's last control."""
+    caption = _group_caption(prefix, index, title, x, caption_y, caption_width, gate, gate_index)
+    rule = _group_rule(prefix, index, x, right, rule_y, gate, gate_index)
+    return [caption, rule]
+
+
+def _group_caption(prefix, index, title, x, caption_y, caption_width, gate, gate_index="IndexedEnabling/1/2"):
+    """A group caption label."""
+    from components.style import host_font_height
+    font_family = _style_size("font.family")
+    font_style = _style_size("font.style.bold")
+    font_height = host_font_height(_style_size("panel.group_caption.font"))   # the token is the glyph size in px
+    caption_height = _style_size("panel.group_caption.height")
+    colour = _style_argb("text.muted")
+    return {
+        "version": 2,
+        "componentData": {
+            "version": 1,
+            "name": f"{prefix} Caption {index}",
+            "type": "Label",
+            "data": {
+                "version": 1,
+                "textStyle": {
+                    "version": 1,
+                    "font": {"version": 1, "name": font_family, "style": font_style, "height": font_height},
+                    "colour": colour,
+                    "justification": "left verticallyCentred",
+                    "case": "Original"
+                },
+                "type": "Text",
+                "handleName": "Data",
+                "text": title
+            }
+        },
+        "handle remapping": {"version": 1, "map": [{"key": "Data", "value": gate}]},
+        "bounds": {
+            "version": 2,
+            "acceptsHWFocus": "No",
+            "showWhenDataModelInvalid": "Hide",
+            "whenVisible": "Always",
+            "boundsType": "Absolute",
+            "bounds": f"{x} {caption_y} {caption_width} {caption_height}",
+            "additionalInvalidatingHandles": [f"{gate_index}/{gate}"]
+        }
+    }
+
+
+def _group_rule(prefix, index, x, right, rule_y, gate, gate_index="IndexedEnabling/1/2"):
+    """A keyline rule under the group caption."""
+    return {
+        "version": 2,
+        "componentData": {
+            "version": 1,
+            "name": f"{prefix} Rule {index}",
+            "type": LINE_KIND,
+            "data": {"version": 1, "handleName": "Data"}
+        },
+        "handle remapping": {"version": 1, "map": []},
+        "bounds": {
+            "version": 2,
+            "acceptsHWFocus": "No",
+            "showWhenDataModelInvalid": "Hide",
+            "whenVisible": "Always",
+            "boundsType": "Absolute",
+            "bounds": f"{x} {rule_y} {right - x} 1",
+            "additionalInvalidatingHandles": [f"{gate_index}/{gate}"]
+        }
+    }
+
+
+def group_pages(skins_dir, file):
+    """The grouped control pages of `panel.skin_group_pages` (key -> file, prefix, gate, caption_y, rule_y, groups) that live in skin/`file`: {definition key: definition}."""
+    from components.native.host_params import host_params
+    table = _style_size("panel.skin_group_pages")
+    result = {}
+    for key, row in table.items():
+        if row["file"] != file:
+            continue
+        prefix = row["prefix"]
+        gate_expr = row["gate"]
+        caption_y = row["caption_y"]
+        rule_y = row["rule_y"]
+        groups = row["groups"]
+        gate_index = "IndexedEnabling/%d/%d" % tuple(row.get("gate_index", (1, 2)))   # the value of the gate handle that shows the page, of how many
+        # Collect all handles for one resolve call (resolve expects {expression} format)
+        handles = [f"{{{gate_expr}}}"]
+        for group in groups:
+            for member in group["members"]:
+                handles.append(f"{{{member['handle']}}}")
+        resolved = host_params.resolve(*handles)
+        resolved_gate = resolved[0].strip("{}")
+        resolved_handles = dict(zip(handles, resolved))
+        frame = {
+            "version": 2,
+            "actions": [],
+            "backgroundData": {"version": 1, "focussed": {"version": 1, "colour": "0", "image": ""}, "unfocussed": {"version": 1, "colour": "0", "image": ""}},
+            "ignoreMousePresses": True,
+            "disableCoarseDataWheel": False
+        }
+        components_data = []
+        for group_index, group in enumerate(groups, start=1):
+            title = group["title"]
+            x = group["x"]
+            caption_width = group["caption_width"]
+            members = group["members"]
+            right = max(m["bounds"][0] + m["bounds"][2] for m in members)
+            caption, rule = group_header_parts(prefix, group_index, title, x, right, caption_y=caption_y, rule_y=rule_y, caption_width=caption_width, gate=resolved_gate, gate_index=gate_index)
+            components_data.append(caption)
+            components_data.append(rule)
+            for member in members:
+                resolved_handle = resolved_handles[f"{{{member['handle']}}}"]
+                handle_remapping = [{"key": "Data", "value": resolved_handle}]
+                if "caption" in member:
+                    handle_remapping.append({"key": "Caption", "value": f"WithName[{member['caption']}]/{resolved_handle}"})
+                member_instance = {
+                    "version": 2,
+                    "componentData": {
+                        "version": 1,
+                        "name": f"{prefix} {member['name']}",
+                        "type": member["type"],
+                        "data": {"version": 1, "handleName": "Data"}
+                    },
+                    "handle remapping": {"version": 1, "map": handle_remapping},
+                    "bounds": {
+                        "version": 2,
+                        "acceptsHWFocus": "Yes",
+                        "showWhenDataModelInvalid": "Hide",
+                        "whenVisible": "Always",
+                        "boundsType": "Absolute",
+                        "bounds": "%d %d %d %d" % tuple(member["bounds"]),
+                        "additionalInvalidatingHandles": [f"{gate_index}/{resolved_gate}"]
+                    }
+                }
+                components_data.append(member_instance)
+        frame["componentsData"] = components_data
+        result[key] = frame
+    return result
 
 
 def panel_entry(name, kind, rect, *, gates=(), model="Parameter 0"):
@@ -232,7 +396,7 @@ def render_panel_preview(size=(360, 160), title="OUTPUT", subtitle=None, output_
 
 
 __all__ = ["LINE_KIND", "FILL_KIND", "build_skin_definitions", "fill_definition", "inset_panel_parts", "framed_definition", "keyline_definition", "panel_definition", "panel_definitions", "panel_entry",
-           "render_panel_preview", "title_rect"]
+           "render_panel_preview", "title_rect", "group_header_parts", "group_pages", "group_card_definition"]
 
 
 if __name__ == "__main__":

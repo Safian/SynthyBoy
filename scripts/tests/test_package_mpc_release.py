@@ -3,6 +3,7 @@
 # Copyright (C) 2026 Safian Szabolcs
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
+import hashlib
 import json
 import shutil
 import struct
@@ -17,7 +18,7 @@ from mpc_skin_fixture import write_native_skin
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 SCRIPT = ROOT / "scripts" / "package-mpc-release.py"
-SOURCE_URL = "https://github.com/Safian/SynthyBoy"
+SOURCE_URL = "https://github.com/Safian/SynthyBoyVST"
 
 
 def fake_elf(bits, machine, flags=0, endian=1):
@@ -35,14 +36,36 @@ class TestPackageMpcRelease(unittest.TestCase):
         self.tmp = Path(self._tmp.name)
         self.out_dir = self.tmp / "dist"
         self.out_dir.mkdir()
-        self.plugin_dir = self._create_synthetic_plugin_folder(self.tmp, num_presets=105)
+        self.content_root = self._create_content_root(self.tmp / "content")
+        self.plugin_dir = self._create_synthetic_plugin_folder(self.tmp)
 
     def tearDown(self):
         self._tmp.cleanup()
 
-    def _create_synthetic_plugin_folder(
-        self, base_dir: Path, num_presets: int = 105, binaries: tuple = ("arm32", "arm64")
-    ) -> Path:
+    @staticmethod
+    def _write_pack(directory: Path, pack_id: str, kind: str, files: dict):
+        entries = []
+        for rel, data in sorted(files.items()):
+            (directory / rel).parent.mkdir(parents=True, exist_ok=True)
+            (directory / rel).write_bytes(data)
+            entries.append({"path": rel, "sha256": hashlib.sha256(data).hexdigest(), "size": len(data)})
+        manifest = {"schemaVersion": 1, "id": pack_id, "version": "0.1.0", "license": "CC0-1.0", "attribution": "test",
+                    "kind": kind, "requires_plugin": ">=0.1.0", "files": entries}
+        (directory / "contentpack.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+
+    def _create_content_root(self, root: Path) -> Path:
+        """The content the packager compares the folder with: a preset pack, one more pack and the browser presets."""
+        presets = {f"preset_{i:03d}.sbpreset": b"preset-data" for i in range(3)}
+        presets.update({"PackA/LICENSE": b"pack license", "PackA/INSTALL.txt": b"pack install"})
+        self._write_pack(root / "presets", "com.example.presets", "presets", presets)
+        self._write_pack(root / "tables", "com.example.tables", "wavetables", {"Analog/saw.flac": b"table"})
+        (root / "browser-presets").mkdir()
+        (root / "browser-presets" / "000-Bass-One.xpl").write_bytes(b"browser preset")
+        (root / "browser-presets.sha256").write_text(
+            hashlib.sha256(b"browser preset").hexdigest() + "  browser-presets/000-Bass-One.xpl\n", encoding="utf-8")
+        return root
+
+    def _create_synthetic_plugin_folder(self, base_dir: Path, binaries: tuple = ("arm32", "arm64")) -> Path:
         folder = base_dir / "Safian - VST - SynthyBoy"
         folder.mkdir(parents=True, exist_ok=True)
 
@@ -61,21 +84,27 @@ class TestPackageMpcRelease(unittest.TestCase):
             bin32.write_bytes(fake_elf(32, 40))
             bin32.chmod(0o755)
             manifest["file32"] = "VST/synthyboy-arm32.so"
+            helper = vst_dir / "synthyboy-overlay-gpu-arm32"
+            helper.write_bytes(fake_elf(32, 40))
+            helper.chmod(0o755)
 
         if "arm64" in binaries:
             bin64 = vst_dir / "synthyboy-arm64.so"
             bin64.write_bytes(fake_elf(64, 183))
             bin64.chmod(0o755)
             manifest["file64"] = "VST/synthyboy-arm64.so"
+            helper = vst_dir / "synthyboy-overlay-gpu-arm64"
+            helper.write_bytes(fake_elf(64, 183))
+            helper.chmod(0o755)
 
         skins_dir = folder / "Plugin Skins"
         skins_dir.mkdir(parents=True, exist_ok=True)
         write_native_skin(skins_dir)
 
-        presets_dir = folder / "Content" / "presets"
-        presets_dir.mkdir(parents=True, exist_ok=True)
-        for i in range(num_presets):
-            (presets_dir / f"preset_{i:03d}.sbpreset").write_bytes(b"preset-data")
+        (folder / "Content").mkdir(parents=True, exist_ok=True)
+        shutil.copytree(self.content_root / "presets", folder / "Content" / "presets")
+        shutil.copytree(self.content_root / "tables", folder / "Content" / "packs" / "com.example.tables")
+        shutil.copytree(self.content_root / "browser-presets", folder / "Presets")
         shutil.copy2(ROOT / "components" / "colors.json", folder / "Content" / "colors.json")
         shutil.copy2(ROOT / "components" / "sizes.json", folder / "Content" / "sizes.json")
 
@@ -105,6 +134,8 @@ class TestPackageMpcRelease(unittest.TestCase):
             str(self.out_dir),
             "--source-url",
             SOURCE_URL,
+            "--content-root",
+            str(self.content_root),
             *extra_args,
         ]
         return subprocess.run(cmd, capture_output=True, text=True)
@@ -174,6 +205,8 @@ class TestPackageMpcRelease(unittest.TestCase):
                 str(out_dir2),
                 "--source-url",
                 SOURCE_URL,
+                "--content-root",
+                str(self.content_root),
             ],
             capture_output=True,
             text=True,
@@ -208,7 +241,7 @@ class TestPackageMpcRelease(unittest.TestCase):
         single_32 = self._create_synthetic_plugin_folder(self.tmp / "s32", binaries=("arm32",))
         out_32 = self.tmp / "dist_s32"
         proc = subprocess.run(
-            [sys.executable, "-I", str(SCRIPT), "--plugin-dir", str(single_32), "--out", str(out_32), "--source-url", SOURCE_URL, "--arch", "armv7"],
+            [sys.executable, "-I", str(SCRIPT), "--plugin-dir", str(single_32), "--out", str(out_32), "--source-url", SOURCE_URL, "--content-root", str(self.content_root), "--arch", "armv7"],
             capture_output=True,
             text=True,
         )
@@ -217,7 +250,7 @@ class TestPackageMpcRelease(unittest.TestCase):
 
         # Calling --arch aarch64 on arm32 folder fails
         proc_fail = subprocess.run(
-            [sys.executable, "-I", str(SCRIPT), "--plugin-dir", str(single_32), "--out", str(out_32), "--source-url", SOURCE_URL, "--arch", "aarch64"],
+            [sys.executable, "-I", str(SCRIPT), "--plugin-dir", str(single_32), "--out", str(out_32), "--source-url", SOURCE_URL, "--content-root", str(self.content_root), "--arch", "aarch64"],
             capture_output=True,
             text=True,
         )
@@ -227,7 +260,7 @@ class TestPackageMpcRelease(unittest.TestCase):
         single_64 = self._create_synthetic_plugin_folder(self.tmp / "s64", binaries=("arm64",))
         out_64 = self.tmp / "dist_s64"
         proc64 = subprocess.run(
-            [sys.executable, "-I", str(SCRIPT), "--plugin-dir", str(single_64), "--out", str(out_64), "--source-url", SOURCE_URL, "--arch", "aarch64"],
+            [sys.executable, "-I", str(SCRIPT), "--plugin-dir", str(single_64), "--out", str(out_64), "--source-url", SOURCE_URL, "--content-root", str(self.content_root), "--arch", "aarch64"],
             capture_output=True,
             text=True,
         )
@@ -296,6 +329,13 @@ class TestPackageMpcRelease(unittest.TestCase):
         proc2 = self._run_packager()
         self.assertEqual(proc2.returncode, 1)
         self.assertIn("wrong ELF class", proc2.stderr)
+
+    def test_failure_developer_log_build(self):
+        binary = self.plugin_dir / "VST" / "synthyboy-arm64.so"
+        binary.write_bytes(fake_elf(64, 183) + b"\0MPCKIT_LOG_FILE\0")
+        proc = self._run_packager()
+        self.assertEqual(proc.returncode, 1)
+        self.assertIn("SYNTHYBOY_MPC_DEV_LOG=ON", proc.stderr)
 
     def test_failure_wrong_elf_machine(self):
         (self.plugin_dir / "VST" / "synthyboy-arm32.so").write_bytes(fake_elf(32, 62))
@@ -374,35 +414,43 @@ class TestPackageMpcRelease(unittest.TestCase):
         self.assertEqual(proc2.returncode, 1)
         self.assertIn("not valid JSON", proc2.stderr)
 
-    def test_failure_fewer_than_100_presets_and_boundary(self):
-        presets_dir = self.plugin_dir / "Content" / "presets"
-        shutil.rmtree(presets_dir)
-        presets_dir.mkdir(parents=True)
-        for i in range(99):
-            (presets_dir / f"preset_{i:03d}.sbpreset").write_bytes(b"data")
-
+    def _assert_refused(self, expected: str):
         proc = self._run_packager()
-        self.assertEqual(proc.returncode, 1)
-        self.assertIn("fewer than 100 presets", proc.stderr)
+        self.assertEqual(proc.returncode, 1, proc.stdout)
+        self.assertIn(expected, proc.stderr)
 
-        (presets_dir / "preset_099.sbpreset").write_bytes(b"data")
-        proc_ok = self._run_packager()
-        self.assertEqual(proc_ok.returncode, 0)
+    def test_failure_content_is_not_the_content_root(self):
+        preset = self.plugin_dir / "Content" / "presets" / "preset_000.sbpreset"
+        preset.write_bytes(b"preset-dat4")
+        self._assert_refused("checksum mismatch for preset_000.sbpreset")
+        preset.write_bytes(b"preset-data")
 
-    def test_apple_double_presets_in_subdirs_not_counted(self):
-        presets_dir = self.plugin_dir / "Content" / "presets"
-        shutil.rmtree(presets_dir)
-        presets_dir.mkdir(parents=True)
-        for i in range(99):
-            (presets_dir / f"preset_{i:03d}.sbpreset").write_bytes(b"data")
+        extra = self.plugin_dir / "Content" / "presets" / "extra.sbpreset"
+        extra.write_bytes(b"x")
+        self._assert_refused("file not listed in contentpack.json: extra.sbpreset")
+        extra.unlink()
 
-        hidden_dir = presets_dir / "._hidden_folder"
-        hidden_dir.mkdir()
-        (hidden_dir / "preset_099.sbpreset").write_bytes(b"data")
+        pack = self.plugin_dir / "Content" / "packs" / "com.example.tables"
+        (pack / "Analog" / "saw.flac").unlink()
+        self._assert_refused("Content/packs/com.example.tables: missing file: Analog/saw.flac")
+        shutil.rmtree(pack)
+        self._assert_refused("missing com.example.tables")
+        shutil.copytree(self.content_root / "tables", pack)
+        shutil.copytree(self.content_root / "tables", pack.with_name("com.example.other"))
+        self._assert_refused("unknown com.example.other")
+        shutil.rmtree(pack.with_name("com.example.other"))
 
-        proc = self._run_packager()
-        self.assertEqual(proc.returncode, 1)
-        self.assertIn("fewer than 100 presets", proc.stderr)
+        browser = self.plugin_dir / "Presets" / "001-Bass-Two.xpl"
+        browser.write_bytes(b"x")
+        self._assert_refused("Presets/ is not the browser preset set")
+        browser.unlink()
+        self.assertEqual(self._run_packager().returncode, 0)
+
+    def test_failure_file_the_package_has_no_place_for(self):
+        for rel in ("notes.txt", "VST/other.so", "Content/extra.json", "Plugin Skins/readme.txt"):
+            (self.plugin_dir / rel).write_bytes(b"x")
+            self._assert_refused("file(s) the package has no place for: " + rel)
+            (self.plugin_dir / rel).unlink()
 
     def test_failure_missing_version_xml(self):
         (self.plugin_dir / "version.xml").unlink()
@@ -468,6 +516,8 @@ class TestPackageMpcRelease(unittest.TestCase):
                 str(inside_out),
                 "--source-url",
                 SOURCE_URL,
+                "--content-root",
+                str(self.content_root),
             ],
             capture_output=True,
             text=True,
@@ -476,13 +526,6 @@ class TestPackageMpcRelease(unittest.TestCase):
         self.assertIn("cannot be inside", proc.stderr)
 
     def test_subfolder_install_and_license_preserved(self):
-        sub_dir = self.plugin_dir / "Content" / "presets" / "PackA"
-        sub_dir.mkdir(parents=True)
-        sub_license = sub_dir / "LICENSE"
-        sub_license.write_bytes(b"pack license")
-        sub_install = sub_dir / "INSTALL.txt"
-        sub_install.write_bytes(b"pack install")
-
         proc = self._run_packager()
         self.assertEqual(proc.returncode, 0)
 
@@ -527,7 +570,7 @@ class TestPackageMpcRelease(unittest.TestCase):
                     self.assertEqual(info.create_system, 3, f"Non-unix create_system on {info.filename}")
                     self.assertEqual(info.date_time, (1980, 1, 1, 0, 0, 0))
                     mode = (info.external_attr >> 16) & 0o777
-                    if info.filename.endswith(".so"):
+                    if info.filename.endswith(".so") or "/VST/synthyboy-overlay-gpu-" in info.filename:
                         self.assertEqual(mode, 0o755, f"Expected 0755 for binary {info.filename}")
                     else:
                         self.assertEqual(mode, 0o644, f"Expected 0644 for file {info.filename}")
@@ -555,8 +598,19 @@ class TestPackageMpcRelease(unittest.TestCase):
         proc = self._run_packager()
         self.assertEqual(proc.returncode, 1)
         self.assertIn("not executable", proc.stderr)
-        helper32.unlink()
-        self.assertEqual(self._run_packager().returncode, 0, "a package without the helper (production) is still fine")
+
+    def test_missing_gpu_helper_blocks_archives(self):
+        for arch in ("arm32", "arm64"):
+            with self.subTest(arch=arch):
+                helper = self.plugin_dir / "VST" / f"synthyboy-overlay-gpu-{arch}"
+                original = helper.read_bytes()
+                helper.unlink()
+                proc = self._run_packager()
+                self.assertEqual(proc.returncode, 1, proc.stderr)
+                self.assertIn(f"synthyboy-overlay-gpu-{arch}: required GPU helper is missing", proc.stderr)
+                self.assertEqual(list(self.out_dir.iterdir()), [])
+                helper.write_bytes(original)
+                helper.chmod(0o755)
 
     def test_both_gpu_helpers_are_packaged_into_matching_archives(self):
         helper32 = self.plugin_dir / "VST" / "synthyboy-overlay-gpu-arm32"
@@ -599,6 +653,8 @@ class TestPackageMpcRelease(unittest.TestCase):
                 str(spaced_out),
                 "--source-url",
                 SOURCE_URL,
+                "--content-root",
+                str(self.content_root),
             ],
             capture_output=True,
             text=True,

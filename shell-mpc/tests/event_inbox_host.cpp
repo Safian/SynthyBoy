@@ -18,6 +18,7 @@ struct StallingEv
 {
     int seq = 0; bool stall = false;
     StallingEv() = default;
+    StallingEv (const StallingEv&) = default;
     StallingEv (int s, bool st) : seq (s), stall (st) {}
     StallingEv& operator= (const StallingEv& o)
     {
@@ -127,6 +128,43 @@ int main()
         }
         for (auto& th : t) th.join();
         check (got == 100000 && ! dup && ! in.pop (e) && in.size() == 0, "four producers x 25000: exactly 100000 events, no duplicate, no loss");
+    }
+    {
+        // A release lost at full capacity fences the whole prior stream.
+        synthyboy_mpc::PlaybackInbox<Ev, 1024> in;
+        bool filled = true;
+        for (int i = 0; i < 1024; ++i)
+            filled = in.push ({ i, i, i >= 768 }, i >= 768) && filled;
+        check (filled && ! in.push ({ 1024, 0, true }, true), "release loss at full capacity triggers recovery");
+        Ev events[1024];
+        bool stopped = false;
+        check (in.drain (events, 1024, stopped) == 0 && stopped, "overflow recovery fences out the earlier queued note-on");
+        check (in.push ({ 1025, 37, false }, false), "new events use the recovered stream");
+        check (in.drain (events, 1024, stopped) == 1 && ! stopped && events[0].seq == 1025 && events[0].frame == 37,
+               "the recovered stream keeps the offset and does not repeat the stop");
+    }
+    {
+        // The pre-stop producer holds the earlier slot while a post-stop event claims the next one.
+        p1InCopy.store (false);
+        p2Done.store (false);
+        p2DoneWhileStalled.store (false);
+        stallUsed.store (false);
+        synthyboy_mpc::PlaybackInbox<StallingEv, 1024> in;
+        bool newPushed = false;
+        std::thread p1 ([&] { in.push (StallingEv (1, true), false); });
+        std::thread p2 ([&] {
+            while (! p1InCopy.load (std::memory_order_acquire)) std::this_thread::yield();
+            in.stop();
+            newPushed = in.push (StallingEv (2, false), false);
+            p2Done.store (true, std::memory_order_release);
+        });
+        p1.join();
+        p2.join();
+        bool stopped = false;
+        StallingEv events[2];
+        check (p2DoneWhileStalled.load() && newPushed, "a stopped producer does not block the restart");
+        check (in.drain (events, 2, stopped) == 1 && stopped && events[0].seq == 2,
+               "the restart keeps only the newer producer's queued event");
     }
     std::printf ("%s  (%d failures)\n", failures == 0 ? "OK" : "FAILED", failures);
     return failures == 0 ? 0 : 1;

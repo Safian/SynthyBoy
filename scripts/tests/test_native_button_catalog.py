@@ -68,6 +68,38 @@ class ButtonTests(unittest.TestCase):
         self.assertEqual(flat.getpixel((6, 24)), style.rgb("button.surface"))
         self.assertNotEqual(face.getpixel((6, 24)), flat.getpixel((6, 24)))
 
+    def test_led_radios_layout_and_touch_faces(self):
+        for layout in ("vertical", "horizontal"):
+            with self.subTest(layout=layout):
+                size = style.size(f"button.radio_led_size.{layout}")
+                width, height = size
+                row = {"texts": ["First", "Second"], "size": size, "led_layout": layout}
+                cells = button.radio_row_definition(row)["componentsData"]
+                bounds = [tuple(map(int, cell["bounds"]["bounds"].split())) for cell in cells]
+                self.assertEqual(bounds[0], (0, 0, width, height))
+                self.assertEqual([cell["componentData"]["data"]["buttonId"] for cell in cells], [0, 1])
+                x, y, _, _ = bounds[1]
+                if layout == "vertical":
+                    self.assertEqual(x, 0)
+                    self.assertGreaterEqual(y, height)
+                else:
+                    self.assertGreaterEqual(x, width)
+                    self.assertEqual(y, 0)
+
+                _, art = button.radio_row_pictures(row)[0]
+                self.assertNotEqual(art["on"][1].tobytes(), art["off"][1].tobytes())
+                off = art["off"][1]
+                self.assertGreaterEqual(off.getchannel("A").getextrema()[0], button.HIT_ALPHA)
+                dot, label = (style.rgb(token) for token in ("tune.track.off", "active_text.off"))
+                pixels = off.convert("RGB")
+                dot_points = [(x, y) for y in range(height) for x in range(width)
+                              if near(pixels.getpixel((x, y)), dot)]
+                label_points = [(x, y) for y in range(height) for x in range(width)
+                                if near(pixels.getpixel((x, y)), label)]
+                axis = 0 if layout == "vertical" else 1
+                self.assertLess(max(point[axis] for point in dot_points),
+                                min(point[axis] for point in label_points))
+
     def test_text_fits_and_look_is_validated(self):
         for height in (32, 40, 48, 56):
             face = button.action_art(text="+ ADD", height=height, look="shaded")

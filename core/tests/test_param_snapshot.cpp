@@ -46,8 +46,8 @@ struct Pair
 Pair makePair (Tier tier)
 {
     Pair p;
-    p.inc = createSynthEngine();
-    p.ref = createSynthEngine();
+    p.inc = createEngine();
+    p.ref = createEngine();
     setSavingsOff (*p.ref, kSavingParamDiff);
     for (auto* e : { p.inc.get(), p.ref.get() })
     {
@@ -132,7 +132,7 @@ void chord (Pair& p, bool on)
 
 synth::SynthEngine::SnapshotStats statsOf (Pair& p, bool ref)
 {
-    return dynamic_cast<synth::SynthEngine*> (ref ? p.ref.get() : p.inc.get())->snapshotStats();
+    return static_cast<synth::SynthEngine*> (ref ? p.ref.get() : p.inc.get())->snapshotStats();
 }
 
 float nextValue (const ParamInfo& info, uint64_t& rng)

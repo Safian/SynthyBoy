@@ -8,7 +8,7 @@ Use MPC OS 3.10.1 or later. Hardware testing covers MPC Key 61 (`armv7`) and MPC
 
 ## Where to copy the package
 
-1. Download the [release archive](https://github.com/Safian/SynthyBoy/releases) for your MPC architecture. Use the archive instructions for Open MPC or extract the native archive.
+1. Download the [release archive](https://github.com/Safian/SynthyBoyVST/releases) for your MPC architecture. Use the archive instructions for Open MPC or extract the native archive.
 2. Place the whole `Safian - VST - SynthyBoy` folder, with its [package contents](../MPC.md#package-layout), inside `VST2 Plugins` at the root of your internal drive, SD card or USB storage. The tested paths are `/sdcard/VST2 Plugins/` on Key 61 and `/nvme/VST2 Plugins/` on XL. Internal storage can also be mounted as `/internal`.
 3. Configure external plugin support and restart the MPC application or reboot to index the folder.
 

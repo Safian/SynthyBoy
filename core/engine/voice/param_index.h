@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #pragma once
+#include <algorithm>
 
 #include "synthyboy/modulation.h"
 #include "synthyboy/params.h"
@@ -12,7 +13,7 @@ namespace synth
 {
 struct OscIdx
 {
-    int on, level, pan, transpose, tune, wavetable, frame, frameSpread, phase, randomPhase, destination, env1, pitchCoarse, pitchTrack, bendTrack;
+    int on, level, pan, transpose, tune, wavetable, frame, frameSpread, phase, randomPhase, destination, env, pitchCoarse, pitchTrack, bendTrack;
     int uniVoices, uniDetune, uniCurve, uniSpread, uniBlend, uniMode, uniRange, uniLaw, uniBlendShape, uniStack, uniStackRepeat;
     int warpType, warpAmount, warpPhase, warpSpread, warp2Type, warp2Amount, warp2Phase, warp2Spread;
     int keyLow, keyHigh, velLow, velHigh, type;
@@ -26,7 +27,7 @@ struct OscIdx
 
 struct NoiseIdx
 {
-    int on, level, pan, destination, env1, sample, stereo, keytrack, pitch, fine;
+    int on, level, pan, destination, env, sample, stereo, keytrack, pitch, fine;
     int filterBlend, bus1Send, bus2Send;
     int type, phase, randomPhase, loop, bounce;
     int classicPlayback, classicPitchOffset;
@@ -65,10 +66,17 @@ struct MasterIdx
 /** The per voice panel. */
 struct VoiceCtlIdx
 {
-    int length;
+    int on, length;
     int step[8][6];  // pan, detune, cutoff, env, mod1, mod2
     int randPan, randCutoff, randEnv, randDetune, rand10x, scaleEnv, scaleLfo, scaleLfoMode;
     int osc[5];      // A, B, C, D (voicectl.osc.sub), noise
+    bool enabled (const float* base) const noexcept { return base[on] >= 0.5f; }
+    float lfoFactor (const float* base) const noexcept
+    {
+        if (! enabled (base)) return 1.0f;
+        const float scale = base[scaleLfo] * 0.01f;
+        return base[scaleLfoMode] >= 0.5f ? scale : 1.0f / std::max (scale, 0.01f);
+    }
 };
 
 /** Positions in paramTable() of every key the engine reads (-1 when a key does not exist). Built once, immutable. */
@@ -87,7 +95,7 @@ struct ParamIndex
     EnvIdx env[6];
     LfoIdx lfo[10];
     RlfoIdx rlfo[4];
-    int macro[8];
+    int macro[kNumMacros];
     int classicSub, filterRouting, filterLinearBlend, classicWarpTransfer, classicCutoffDepth, classicMatrixTransfer;
     ClipIdx clip;
     MasterIdx master;

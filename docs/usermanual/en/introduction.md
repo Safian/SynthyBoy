@@ -5,7 +5,7 @@ SynthyBoy is a synthesizer plugin for Akai MPC hardware. This page shows what is
 ## What it is
 
 - **Sound sources:** four oscillators (A to D), each playing a wavetable, a multisample instrument, a sample, grains or a spectrum, or a built-in Sub waveform; and a noise generator.
-- **Shaping:** two filters, six envelopes, ten LFOs and four random LFOs, eight macros and a 64-slot modulation matrix.
+- **Shaping:** two filters, six envelopes, ten LFOs and four random LFOs, sixteen macros and a 64-slot modulation matrix.
 - **Finishing:** 16 effects with three band splitters, and a master section with tuning, MPE and voice control.
 - **Content:** [Factory programs](presets.md#program-list) ([Factory sounds](../factory-sounds.md)) plus the accompanying sound files ([Factory content](../factory-content.md)).
 

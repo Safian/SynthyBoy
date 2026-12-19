@@ -250,7 +250,7 @@ class TestSkinLabelOverlap(unittest.TestCase):
         self.assertEqual([c["name"] for c in row_children], ["Focus", "Value", "Value current", "Arrow", "Tap"])
         weight = {c["componentData"]["name"]: c["componentData"]["data"]["textStyle"]["font"] for c in row_def["componentsData"] if c["componentData"]["name"].startswith("Value")}
         self.assertEqual({k: (f["name"], f["style"], f["height"]) for k, f in weight.items()},
-                         {"Value": ("Titillium Web", "Regular", 36.0), "Value current": ("Titillium Web", "SemiBold", 36.0)})
+                         {"Value": ("Titillium Web", "Regular", 36.0), "Value current": ("Titillium Web", "Bold", 36.0)})
         value, value_current = row_def["componentsData"][1], row_def["componentsData"][2]
         self.assertEqual(value["bounds"]["bounds"], value_current["bounds"]["bounds"])   # same text handle and bounds: the two labels never differ in place
         self.assertEqual(value["componentData"]["data"]["handleName"], value_current["componentData"]["data"]["handleName"])
@@ -341,7 +341,7 @@ class TestSkinLabelOverlap(unittest.TestCase):
         for key, definition in defs.items():
             for action in definition.get("actions", []):
                 if action.get("handler") == "Show Overlay":
-                    self.assertEqual(action.get("additionalData"), "fx editor number menu", key)
+                    self.assertTrue(action.get("additionalData", "").startswith("fx editor number menu"), key)
         tabs = page["pageData"]["tabs"]
         self.assertEqual(len(tabs), 37)
         for tab in tabs:

@@ -44,7 +44,7 @@ bool endsWith (const char* s, const char* suffix) noexcept
     return n >= m && std::strcmp (s + n - m, suffix) == 0;
 }
 
-// Exponents fitted to the source modulation knob at its integer-percent steps (m-266).
+// Exponents fitted to the source modulation knob at its integer-percent steps.
 // Both input curves use this transfer. Compile it once whenever the slot changes.
 float classicMatrixExponent (float knob) noexcept
 {
@@ -165,7 +165,7 @@ int computeOwnerNode (const ParamInfo& info) noexcept
         return srcLfo (n - 1);
     if (std::strncmp (k, "env", 3) == 0 && (n = num ("env", 1)) >= 1 && n <= 6)
         return srcEnv (n - 1);
-    if (std::strncmp (k, "macro.", 6) == 0 && (n = num ("macro.", 1)) >= 1 && n <= 8)
+    if (std::strncmp (k, "macro.", 6) == 0 && (n = num ("macro.", 2)) >= 1 && n <= kNumMacros)
         return srcMacro (n - 1);
     if (std::strncmp (k, "mod", 3) == 0 && endsWith (k, ".amount") && (n = num ("mod", 2)) >= 1 && n <= 64)
         return 100 + n - 1;
@@ -325,7 +325,9 @@ void ModMatrix::compile (const float* base) noexcept
     const ParamIndex& pi = paramIndex();
     const ParamModTable& pmt = paramModTable();
     count = voiceCount = globalCount = amountCount = 0;
-    srcMask = globalSrcMask = amountTargetMask = 0;
+    srcMask.reset();
+    globalSrcMask.reset();
+    amountTargetMask = 0;
     hasSyncDelay = false;
     hasPolyAftertouchToCutoff = false;
     hasAudioCutoff = false;
@@ -403,7 +405,7 @@ void ModMatrix::compile (const float* base) noexcept
                  && base[pi.osc[dest == pi.osc[0].pitchCoarse ? 0 : dest == pi.osc[1].pitchCoarse ? 1 : 2].pitchMode] >= 1.5f)
             c.width = kClassicRatioModSpan; // Ratio pitch mode: the ratio knob spans -1 .. 64 and the coarse of the oscillator is the ratio minus 1
         else if (c.classicTransfer && (dest == pi.master.tune || dest == pi.osc[0].pitchCoarse || dest == pi.osc[1].pitchCoarse || dest == pi.osc[2].pitchCoarse || dest == pi.osc[3].pitchCoarse))
-            c.width = kClassicCoarseModSpan; // the master tune and the oscillator Coarse of the source (the sub oscillator included, m-551) share one modulation span of 128 st
+            c.width = kClassicCoarseModSpan; // the master tune and the oscillator Coarse of the source (the sub oscillator included) share one modulation span of 128 st
         else if (c.classicTransfer && dest == pi.master.portTime)
             c.width = 1.0f; // summed in the knob domain (the fifth root of the fraction of the range), see Voice::modulatedSlow
         else if (c.classicTransfer && dest == pi.master.volume)
@@ -451,7 +453,7 @@ void ModMatrix::compile (const float* base) noexcept
                      && (aux == 0 || (std::isfinite (c.auxPower) && std::fabs (c.auxPower) <= 80.0f && std::isfinite (c.auxOut)));
         if (c.classicTransfer && isAudioSource (c.source) && (dest == audioFilterCutIdx[0] || dest == audioFilterCutIdx[1]))
             hasAudioCutoff = true;
-        const uint64_t bits = (uint64_t (1) << src) | (aux != 0 ? uint64_t (1) << aux : uint64_t (0));
+        const SourceMask bits = sourceBit (src) | (aux != 0 ? sourceBit (aux) : SourceMask{});
         c.sourceBits = bits;
         srcMask |= bits;
         if (c.global)
@@ -496,7 +498,7 @@ void ModMatrix::compile (const float* base) noexcept
                     const CompiledPoint& pt = cs.points[static_cast<size_t> (i)];
                     for (const int source : { pt.x.source, pt.y.source, pt.curve.source })
                         if (source > 0 && source < kNumSourceIds)
-                            srcMask |= uint64_t (1) << source;
+                            srcMask.set (source);
                 }
 }
 
@@ -524,15 +526,26 @@ void ModMatrix::evaluate (const EvalContext& ctx) const noexcept
     float amountDeltaL[kNumModSlots], amountDeltaR[kNumModSlots];
     const bool anyAmountDest = amountCount > 0;
     if (anyAmountDest)
-        for (int i = 0; i < kNumModSlots; ++i)
-            amountDeltaL[i] = amountDeltaR[i] = 0.0f;
+    {
+        // Only amountTargetMask entries are read below. For a sparse amount graph,
+        // clear its targets rather than both complete arrays on every voice tick.
+        if (!ctx.reference && amountCount < kNumModSlots / 4)
+            for (int j = 0; j < amountCount; ++j)
+            {
+                const int target = slots[amountIdx[j]].amountSlot;
+                amountDeltaL[target] = amountDeltaR[target] = 0.0f;
+            }
+        else
+            for (int i = 0; i < kNumModSlots; ++i)
+                amountDeltaL[i] = amountDeltaR[i] = 0.0f;
+    }
 
     const float* srcR = ctx.srcR != nullptr ? ctx.srcR : ctx.src;
-    const bool checkMask = (ctx.sourceMask != ~uint64_t (0));
+    const bool checkMask = (ctx.sourceMask != ~SourceMask{});
     const float secPerBeat = hasSyncDelay ? static_cast<float> (60.0 / std::max (ctx.bpm, 1.0)) : 0.0f;
     auto allowed = [&] (const CompiledSlot& c) noexcept
     {
-        return !checkMask || (c.sourceBits & ~ctx.sourceMask) == 0;
+        return (!ctx.idleReadout || !c.hasDelay) && (!checkMask || (c.sourceBits & ~ctx.sourceMask).none());
     };
     // V4: a slot whose output is +-0 in both lanes (CompiledSlot::zeroSkip, the source <= 0 in both lanes, finite amounts, an aux source that is not NaN) adds nothing: not evaluated
     auto zeroOut = [&] (const CompiledSlot& c, float amL, float amR)
@@ -706,6 +719,11 @@ void ModMatrix::evaluate (const EvalContext& ctx) const noexcept
         if (c.stereo)
             outR = -outR; // the stereo flag turns the right lane around
     };
+    const auto report = [&] (const CompiledSlot& c, float left, float right)
+    {
+        if (ctx.activeSlots != nullptr && (left != 0.0f || right != 0.0f))
+            *ctx.activeSlots |= uint64_t (1) << c.index;
+    };
     if (anyAmountDest)
         for (int j = 0; j < amountCount; ++j)
         {
@@ -715,6 +733,7 @@ void ModMatrix::evaluate (const EvalContext& ctx) const noexcept
             float dl, dr;
             one (c, c.amount, c.amount, dl, dr);
             // the control domain of an amount is the fraction (width 2): the sum is added to the amount of the target
+            report (c, dl, dr);
             amountDeltaL[c.amountSlot] += dl;
             amountDeltaR[c.amountSlot] += dr;
         }
@@ -773,6 +792,7 @@ void ModMatrix::evaluate (const EvalContext& ctx) const noexcept
         one (c, amL, amR, dl, dr);
         if (dl == 0.0f && dr == 0.0f)
             continue;
+        report (c, dl, dr);
         if (ctx.delta[c.dest] == 0.0f && (ctx.deltaRight == nullptr || ctx.deltaRight[c.dest] == 0.0f) && *ctx.numTouched < ctx.maxTouched)
             ctx.touched[(*ctx.numTouched)++] = c.dest;
         ctx.delta[c.dest] += dl;

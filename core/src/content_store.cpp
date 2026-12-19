@@ -61,14 +61,7 @@ bool isSafeRelPath (const std::string& s) noexcept
 std::FILE* openPackFile (const std::string& root, const std::string& pack, const std::string& file)
 {
     const std::string path = root + "/" + (pack.empty() ? std::string() : pack + "/") + file;
-    std::FILE* f = std::fopen (path.c_str(), "rb");
-    if (f == nullptr && pack.rfind ("com.safian.synthyboy.", 0) == 0)
-    {
-        const std::string shortPack = pack.substr (21);
-        const std::string shortPath = root + "/" + shortPack + "/" + file;
-        f = std::fopen (shortPath.c_str(), "rb");
-    }
-    return f;
+    return std::fopen (path.c_str(), "rb");
 }
 
 bool readFileStreamBounded (std::FILE* f, size_t limit, std::vector<uint8_t>& bytes, bool* tooLarge)

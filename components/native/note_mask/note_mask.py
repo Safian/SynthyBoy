@@ -4,7 +4,7 @@
 
 from PIL import Image
 
-from components.native.button.button import button as native_button, gradient_face, semibold
+from components.native.button.button import button as native_button, gradient_face, bold
 from components.native.selector.selector import passive_layer
 from components.style import color as _style_color, dim_artwork, rgb, size as _style_size
 
@@ -75,7 +75,7 @@ def cell_art(note, lit, rect, enabled=True):
                                fill=(rgb(top), rgb(bottom)), line=(rgb(border), rgb(border)),
                                span=_style_size("control.gradient"))
     pen.text((w * scale / 2, (h - tokens["label_bottom"]) * scale), NOTES[note],
-             fill=_style_color(ink), font=semibold(tokens["label_size"] * scale), anchor="mm")
+             fill=_style_color(ink), font=bold(tokens["label_size"] * scale), anchor="mm")
     image = image.resize((w, h), Image.Resampling.LANCZOS)
     return image if enabled else dim_artwork(image)
 

@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """scripts/export-public-repo.py: which paths stay private, the line rules, the instruction-file and symlink rules, and the export of the repository itself."""
 import importlib.util
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -23,7 +24,7 @@ TRACKED = {".agents/skills/demo/SKILL.md", ".claude/skills/demo", ".claude/launc
 class Exclusion(unittest.TestCase):
     def test_private_files_stay_private(self):
         for rel in (
-            "TODO.md", ".claude/launch.json", "scripts/mpc_expert_knowledge.py",
+            "TODO.md", ".agents/REVIEW.md", ".claude/launch.json", "scripts/mpc_expert_knowledge.py",
         ):
             self.assertTrue(exporter.is_excluded(rel, TRACKED), rel)
 
@@ -52,12 +53,20 @@ class LineRules(unittest.TestCase):
         self.assertEqual(exporter.check_text("docs/a.md", "The plugin reads the token at start.\n"), [])
 
     def test_instruction_files_reject_owner_decision_date_and_private_location(self):
-        for text in ("(owner, " + DATE + ")", "an owner decision", "Decision: use X", "changed " + DATE, "see ~/.claude/x", "private-do-not-publish/a"):
+        for text in ("(owner, " + DATE + ")", "an owner decision", "Decision: use X", "changed " + DATE, "see ~/.claude/x", "private-do-not-" + "publish/a"):
             self.assertTrue(exporter.check_text("AGENTS.md", text), text)
             self.assertTrue(exporter.check_text(".agents/skills/demo/SKILL.md", text), text)
 
     def test_other_files_may_use_those_words(self):
-        self.assertEqual(exporter.check_text("docs/a.md", "The owner of the buffer decided on " + DATE + ".\n"), [])
+        self.assertEqual(exporter.check_text("docs/a.md", "The owner of the buffer decided.\n"), [])
+
+    def test_every_file_rejects_dates_and_private_evidence_folders(self):
+        for text in ("measured on " + DATE, "see .hw-local/mpc-" + "perf/run-1/", "private-do-not-" + "publish/a"):
+            self.assertTrue(exporter.check_text("docs/a.md", text), text)
+            self.assertTrue(exporter.check_text("core/src/a.cpp", text), text)
+
+    def test_measurement_rows_may_carry_a_date(self):
+        self.assertEqual(exporter.check_text("docs/measurements/measurements.csv", "m-001,x," + DATE + "\n"), [])
 
 
 class InstructionLinks(unittest.TestCase):
@@ -102,6 +111,45 @@ class Repository(unittest.TestCase):
     def test_the_repository_exports_clean(self):
         result = subprocess.run([sys.executable, str(SCRIPT), "--check"], capture_output=True, text=True, cwd=ROOT)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_explicit_export_uses_only_the_selected_commit_and_validates_it(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "source"
+            scripts = root / "scripts"
+            scripts.mkdir(parents=True)
+            for name in (SCRIPT.name, "check-doc-links.py", "check-license-headers.py"):
+                shutil.copy2(ROOT / "scripts" / name, scripts / name)
+
+            def git(*args):
+                return subprocess.check_output(["git", "-C", str(root), *args], text=True).strip()
+
+            git("init", "-q")
+            git("config", "user.name", "Export Test")
+            git("config", "user.email", "export@example.test")
+            readme = root / "README.md"
+            readme.write_text("# Committed content\n")
+            git("add", ".")
+            git("commit", "-qm", "Clean snapshot")
+            clean = git("rev-parse", "HEAD")
+
+            readme.write_text("# Broken [link](missing.md)\n")
+            git("commit", "-qam", "Broken link")
+            readme.write_text("# Uncommitted content\n")
+            (root / "staged.md").write_text("# Staged content\n")
+            git("add", "staged.md")
+            (scripts / "check-doc-links.py").unlink()
+
+            out = Path(tmp) / "published"
+            command = [sys.executable, str(scripts / SCRIPT.name), "--out", str(out)]
+            invalid = subprocess.run(command, capture_output=True, text=True)
+            self.assertEqual(invalid.returncode, 1, invalid.stdout + invalid.stderr)
+            self.assertIn("check-doc-links.py failed", invalid.stdout)
+            self.assertFalse(out.exists())
+
+            valid = subprocess.run([*command, "--ref", clean], capture_output=True, text=True)
+            self.assertEqual(valid.returncode, 0, valid.stdout + valid.stderr)
+            self.assertEqual((out / "README.md").read_text(), "# Committed content\n")
+            self.assertFalse((out / "staged.md").exists())
 
     def test_every_published_skill_has_its_claude_link(self):
         for skill in sorted((ROOT / ".agents" / "skills").iterdir()):

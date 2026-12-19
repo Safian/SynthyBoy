@@ -97,6 +97,12 @@ int main()
             std::printf ("FAIL the composed chunk reads\n%s\nexpected\n%s\n", small.c_str(), want);
             ++fails;
         }
+        auto mWithIdentity=m;mWithIdentity.localModIdentity="12345-129";
+        auto identityChunk=synthyboy_mpc::composeStateChunk(state,mWithIdentity);
+        if(synthyboy_mpc::localModIdentityFromChunk(identityChunk.data(),identityChunk.size())!="12345-129")
+        {std::printf("FAIL local modulation identity chunk roundtrip\n");++fails;}
+        if(!synthyboy_mpc::localModIdentityFromChunk(small.data(),small.size()).empty())
+        {std::printf("FAIL absent local identity returned a key\n");++fails;}
         // the same text as the single member writers give one after the other
         {
             std::string chain = synthyboy_mpc::chunkWithProgram (state, m.program, m.programName);

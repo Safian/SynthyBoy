@@ -26,7 +26,7 @@ void set (IEngine& e, const char* key, float v)
 
 sbtest::Rendered play (float type, float wavetable, unsigned* missing)
 {
-    auto e = createSynthEngine();
+    auto e = createEngine();
     e->prepare (48000.0, 256, qualityForTier (Tier::high));
     set (*e, "filter1.on", 0);
     set (*e, "master.volume", 0);

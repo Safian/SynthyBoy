@@ -30,6 +30,22 @@ class TestHostParams(unittest.TestCase):
         for name in ("kTextGate", "kPlayList", "kListCurrent"):
             self.assertIn(host_params.parameter(name), text, name)
 
+    def test_route_caption_handles_equal_the_skin(self):
+        import json
+        defs = json.loads((REPO_ROOT / "skin/defs_common.json").read_text())["componentDefinitions"]["localComponentDefinitions"]
+        definitions = {d["key"]: d["value"] for d in defs}
+        label = definitions["nativeModulationRoute"]["componentsData"][0]
+        self.assertEqual(label["componentData"]["data"]["type"], "Value")
+        self.assertEqual(label["componentData"]["data"]["handleName"], "Caption")
+        self.assertEqual(label["bounds"]["additionalInvalidatingHandles"], ["RowVisible"])
+        base = host_params.parameter_numbers("kTargetsRowText")["kTargetsRowText"]
+        rows = [r for r in definitions["nativeModulationEditor"]["componentsData"]
+                if r["componentData"]["type"] == "nativeModulationRoute"]
+        self.assertEqual(len(rows), 6)
+        for i, row in enumerate(rows):
+            handles = {h["key"]: h["value"] for h in row["handle remapping"]["map"]}
+            self.assertEqual(handles["Caption"], f"Parameter {base + i}")
+
     def test_modifier(self):
         self.assertEqual(host_params.parameter("kTextEditKey", "ResetOnGestureEnd/"), "ResetOnGestureEnd/" + host_params.parameter("kTextEditKey"))
 

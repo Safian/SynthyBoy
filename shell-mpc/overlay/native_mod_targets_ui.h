@@ -7,6 +7,7 @@
 #include "../native_text.h"
 #include "instance_view.h"
 #include "mod_rows_page.h"
+#include "ui_bind.h"
 #include "synthyboy/modulation.h"
 
 namespace synthyboy_mpc::overlay
@@ -15,6 +16,7 @@ class NativeModTargets
 {
 public:
     static_assert (ModRowsPage::kPerPage == nativeui::targets::kRows);
+    static_assert (nativeui::nativetext::TargetsRowLast - nativeui::nativetext::TargetsRow0 + 1 == ModRowsPage::kPerPage);
 
     bool active() const noexcept { return active_; }
 
@@ -26,6 +28,8 @@ public:
         active_ = false;
         for (int line : { nativeui::nativetext::TargetsTitle, nativeui::nativetext::TargetsCount, nativeui::nativetext::TargetsEmpty })
             inst.setNativeText (line, "");
+        for (int row = 0; row < ModRowsPage::kPerPage; ++row)
+            inst.setNativeText (nativeui::nativetext::TargetsRow0 + row, "");
         screen.setNativeControls (false);
         inst.hideNativeModTargets (this);
     }
@@ -45,6 +49,8 @@ public:
 
         active_ = true;
         screen.setNativeControls (true);
+        // LFO/RND use their own slot-backed opener in the toolbar; every other page (targets and modulations) shows the add button in the first unused row.
+        const bool inlineSource = owner != n::Lfo && owner != n::PlayLfo;
         const auto bind = [&]
         {
             n::State state;
@@ -55,7 +61,10 @@ public:
             state.page = screen.page.state.index;
             state.preset = inst.stateGeneration();
             state.bindings[n::Back] = {0, 0, nativeui::kFxDial};
-            state.bindings[n::Add] = {0, 0, nativeui::kFxDial};
+            const bool hasCapacity = uibind::freeSlot (inst) >= 0;
+            screen.setSourceAddRow (inlineSource, hasCapacity);
+            if (hasCapacity && (! inlineSource || screen.sourceAddVisible()))
+                state.bindings[n::Add] = {0, inlineSource ? screen.numRows() + 1 : n::kAddInToolbar, nativeui::kFxDial};
             if (screen.page.state.count > 1)
                 state.bindings[n::Page] = {screen.page.state.count, state.page, nativeui::kFxDial};
             for (int row = 0; row < screen.numRows(); ++row)
@@ -70,12 +79,26 @@ public:
                 const int dest = static_cast<int> (std::lround (inst.param (sp.destination)));
                 const int route = mode == n::Targets && src == subject ? dest
                                 : mode == n::Modulations && dest == subject ? src : 0;
-                if (route <= 0)
+                // NONE is the reserved engine destination for an external route.
+                const bool external = mode == n::Targets && src == subject && dest == 0
+                    && inst.externalTargetPresent (slot);
+                if (route <= 0 && ! external)
                     continue;
                 state.bindings[n::field (row, n::Amount)] = {sp.amount, route, nativeui::kFxDial};
                 state.bindings[n::field (row, n::Polarity)] = {sp.bipolar, route, nativeui::kFxToggle};
                 state.bindings[n::field (row, n::Active)] = {sp.bypass, route, nativeui::kFxToggle};
                 state.bindings[n::field (row, n::Remove)] = {slot, route, nativeui::kFxDial};
+            }
+            // The XL caches parameter names, and the previous Name label was
+            // gated only for Targets (not Modulations). Publish display text
+            // independently of amount and gate it for both row modes.
+            for (int row = 0; row < n::kRows; ++row)
+            {
+                const auto& binding = state.bindings[n::field (row, n::Amount)];
+                const auto label = binding.target >= 0 && mode == n::Targets
+                    ? uibind::slotDestinationLabel (inst, routes[row].slot, binding.source)
+                    : std::string (binding.target >= 0 ? screen.rows[row].name : "");
+                inst.setNativeText (nativeui::nativetext::TargetsRow0 + row, label.c_str());
             }
             inst.publishNativeModTargets (state);
             return state;

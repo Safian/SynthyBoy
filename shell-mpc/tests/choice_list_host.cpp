@@ -46,9 +46,17 @@ static void fill (cl::Items& items, int count)
 
 int main()
 {
+    {
+        // a title longer than the row (a deep folder path of a browser) keeps its end: the folder that is open
+        cl::Items items;
+        items.setTitle ("PLUGIN CONTENT / com.safian.synthyboy.factory-samples / instruments / glass_bells");
+        const std::string shown = items.title;
+        check (shown.size() < sizeof items.title && shown.rfind ("...", 0) == 0 && shown.size() >= 11 && shown.compare (shown.size() - 11, 11, "glass_bells") == 0, "a long list title keeps its end");
+    }
     // ---- the table and the handle block
     {
-        check (cl::kSlots == 128, "the table retains the Setup opener block");
+        constexpr int filterCurveFirst = 128;
+        check (cl::kSlots == filterCurveFirst + cl::kFilterCurveBlockSlots, "Filter curve openers follow the unchanged Setup block");
         check (cl::slotOfHandle (hostOfEngine ("osc1.destination")) == 0 && cl::slotOfHandle (hm::kNativeUiBase + nu::kOscAbcSettings + nu::osc::AbcWarp1Type) == 94
                && cl::slotOfHandle (hm::kNativeUiBase + nu::kOscAbcSettings + nu::osc::AbcWarp2Type) == 95 && cl::slotOfHandle (hostOfEngine ("osc1.unison.voices")) == -1,
                "slotOfHandle finds existing and appended warp slots, -1 for no opener");
@@ -61,8 +69,8 @@ int main()
         check (cl::slotOfHandle (hm::kNativeUiBase + nu::kOscAbcSettings) == -1 && cl::slotOfHandle (hm::kNativeUiBase + nu::kOscSettings) == -1 && cl::slotOfHandle (hm::kNativeUiBase + nu::kOscSettings + 7) == -1 && cl::slotOfHandle (hm::kNativeUiBase + nu::kOscSettings + 8) == 98,
                "Noise KIND has no list opener; Noise SOUND still uses its own slot");
         check (cl::slotOfHandle (hm::kNativeUiBase + nu::kLfoBase) == 99 && cl::slotOfHandle (hm::kNativeUiBase + nu::kLfoBase + 1) == 100 && cl::slotOfHandle (hm::kNativeUiBase + nu::kLfoBase + 7) == 101
-               && cl::slotOfHandle (hm::kNativeUiBase + nu::kLfoBase + 10) == 102 && cl::slotOfHandle (hm::kNativeUiBase + nu::kLfoBase + 11) == 103 && cl::slotOfHandle (hm::kNativeUiBase + nu::kLfoBase + 15) == 104,
-               "slotOfHandle resolves LFO WAVEFORM, STYLE, DIVISION, MODE, DIRECTION");
+               && cl::slotOfHandle (hm::kNativeUiBase + nu::kLfoBase + 10) == -1 && cl::slotOfHandle (hm::kNativeUiBase + nu::kLfoBase + 11) == 103 && cl::slotOfHandle (hm::kNativeUiBase + nu::kLfoBase + 15) == -1,
+               "slotOfHandle resolves LFO WAVEFORM, STYLE, DIVISION and the random MODE; the LFO MODE and DIRECTION are radios without a list");
         check (cl::slotOfHandle (hm::kNativeUiBase + nu::kLfoPick + 4) == 58 && cl::slotOfHandle (hm::kNativeUiBase + nu::kLfoPick + 39) == -1
                && cl::slotOfHandle (hm::kNativeUiBase + nu::kFilterStyleMenu) == 19 && cl::slotOfHandle (hm::kNativeUiBase + nu::kFilterStyleMode) == -1,
                "ADD TARGET and STYLE each have one opener, retired slots keep their numbering");
@@ -81,15 +89,29 @@ int main()
         bool setupListsBound = true;
         for (int i = 0; i < nu::kChoiceListSetupSlots; ++i)
         {
-            const int slot = cl::kSlots - nu::kChoiceListSetupSlots + i;
+            const int slot = filterCurveFirst - nu::kChoiceListSetupSlots + i;
             const int data = hm::kNativeUiBase + nu::kOscDetail + 1 + setupFields[i];
-            const bool radio = i == 0 || i == 2 || i == 7;
+            const bool radio = i == 0 || i == 2 || i == 4 || i == 7;   // Envelope, Phase, Scale, Pitch are radios
             setupListsBound = setupListsBound && cl::slotHandle (slot) == (radio ? -1 : data)
                 && cl::slotOfHandle (data) == (radio ? -1 : slot)
                 && cl::slotParameter (slot) == hm::kNativeUiBase + nu::kChoiceListSetup + i;
         }
         check (setupListsBound, "Setup dropdowns retain their opener positions and radios have no opener");
-        for (const int retired : { 97, 114, 117, 118, 119, 120, 122, 127 })
+        bool filterCurveListsBound = true;
+        for (int i = 0; i < cl::kFilterCurveBlockSlots; ++i)
+        {
+            const int slot = filterCurveFirst + i;
+            const int data = hm::kNativeUiBase + nu::kFilterValueBase + nu::FilterPoint + i;
+            filterCurveListsBound = filterCurveListsBound && cl::slotHandle (slot) == data
+                && cl::slotOfHandle (data) == slot
+                && cl::slotParameter (slot) == hm::kNativeUiBase + nu::kChoiceListFilterCurve + i
+                && hm::internalToHost (cl::slotParameter (slot)) >= 0;
+        }
+        check (filterCurveListsBound, "all six Filter curve fields have exported, unique choice openers");
+        check (cl::slotHandle (114) == hm::kNativeUiBase + nu::kOscAbcSettings + nu::osc::AbcUnisonCount
+               && hm::internalToHost (cl::slotParameter (114)) >= 0,
+               "oscillator unison count has an exported choice opener");
+        for (const int retired : { 97, 117, 118, 119, 120, 122, 127 })
             check (cl::slotHandle (retired) == -1 && hm::internalToHost (cl::slotParameter (retired)) == -1,
                    "retired oscillator list slots are not exported");
         check (cl::slotParameter (0) == hm::kNativeUiBase + nu::kChoiceList && cl::slotParameter (cl::kFirstBlockSlots - 1) == hm::kNativeUiBase + nu::kChoiceList + cl::kFirstBlockSlots - 1
@@ -177,6 +199,13 @@ int main()
         check (port.take() == -1, "the debounce is per slot: the second press of slot 9 is dropped");
         port.post (7, 2100.0);
         check (port.take() == -1, "slot 7 was taken at 2000 (then replaced): its own window still drops it");
+        unsigned context = 0;
+        port.post (12, 3000.0, 0, cl::kSlots, 1);
+        port.post (12, 3010.0, 0, cl::kSlots, 0);
+        check (port.take (-1, &context) == 12 && context == 1, "debounced duplicate preserves original opener context");
+        port.post (12, 3500.0, 0, cl::kSlots, 1);
+        port.post (13, 3510.0, 0, cl::kSlots, 0);
+        check (port.take (-1, &context) == 13 && context == 0, "latest opener replaces its id and context together");
         port.post (7, 2300.0);
         check (port.take() == 7, "slot 7 after its own window is a new request");
         port.post (-1, 12968.0);
@@ -786,6 +815,22 @@ int main()
             check (plugin->nativeVoice.take (onPage, nv::kStep, chosen) && std::fabs (chosen - 5.0f / static_cast<float> (nv::kSteps - 1)) < 1.0e-6f,
                    "the tapped step is kept for the page across the left tab (Bank::postListChoice) and taken on its next update");
             check (! plugin->nativeVoice.take (onPage, nv::kStep, chosen), "the kept step is taken once");
+            const int power = hostOfEngine ("voicectl.on");
+            const int pan = hostOfEngine ("voicectl.s1.pan");
+            setInternalParameter (&effect, pan, 0.75f);
+            plugin->nativeVoice.postListChoice (nv::kStep, 0.5f);
+            setInternalParameter (&effect, power, 0.0f);
+            check (! plugin->voiceControlEnabled(), "Voice Enable switches the module off");
+            setInternalParameter (&effect, pan, 0.0f);
+            check (std::fabs (getInternalParameter (&effect, pan) - 0.75f) < 1.0e-6f, "a disabled Voice edit preserves its value");
+            plugin->choiceSession->post (stepSlot, 6.0e9);
+            runDisplayTick();
+            check (! plugin->choiceSession->isOpen(), "a disabled Voice cannot open its STEP list");
+            setInternalParameter (&effect, power, 1.0f);
+            plugin->nativeVoice.publish (onPage);
+            check (plugin->voiceControlEnabled() && !plugin->nativeVoice.take (onPage, nv::kStep, chosen), "reenabling Voice discards the queued pre-bypass edit");
+            check (std::fabs (getInternalParameter (&effect, pan) - 0.75f) < 1.0e-6f, "reenabling restores the stored Voice value");
+
         }
     }
     if (fails == 0)

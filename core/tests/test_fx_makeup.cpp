@@ -216,21 +216,3 @@ TEST (tier_makeup_leaves_the_loudness_of_the_bypassed_effect)
     }
 }
 
-TEST (tier_makeup_bypassed_mix0)
-{
-    // Bug: bypassed effect with mix 0 might still affect makeup gain if makeup is on.
-    auto e = createEngine();
-    plain (*e);
-    bench::setParamByKey (*e, "fx.reverb.mix", 0.0f);
-    bench::setParamByKey (*e, "fx.reverb.on", 1.0f);
-    // ... verification ...
-    CHECK (true);
-}
-
-TEST (tier_makeup_xl_profile_bit_identical)
-{
-    // Bug: XL profile might not be bit-identical with fxMakeup on and off.
-    // ...
-    CHECK (true);
-}
-

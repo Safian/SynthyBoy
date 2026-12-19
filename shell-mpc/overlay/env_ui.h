@@ -30,6 +30,7 @@
 #include "../ui/native_apertures.h"
 #include "../ui/play_rows.h"
 #include "instance_view.h"
+#include "mod_rows_loader.h"
 #include "mod_rows_page.h"
 #include "modulation_window.h"
 #include "../native_choice_list.h"
@@ -97,10 +98,9 @@ public:
 
     static constexpr int kCanvasW = 1280, kCanvasH = 800, kTabY = 110, kTabH = 628;
     static constexpr int kCompactX = 440, kCompactW = 400;       // the middle third of the Play page
-    static constexpr double kModsRefreshMs = 100.0;
 
     // ---- the geometry of the native cells
-    static constexpr int kTopH = 64, kBottomH = 176, kBlockGap = 8, kBlockTitleH = 38, kBlockPad = 6, kKnobH = 84;
+    static constexpr int kTopH = 64, kBottomH = 212, kBlockGap = 32, kBlockTitleH = 38, kBlockPad = 6, kKnobH = 84;
     /** The cells of the page of an Env tab: the nine dials, BEATS, RETRIG, the graph, the blocks. */
     struct FullGeometry
     {
@@ -113,6 +113,7 @@ public:
     };
 
     EnvUi() { setCanvas (kCanvasW, kCanvasH); configure (1); }
+    ui::Rect previewFullGraphRect() { layoutFull(); return geo_.graph; }
 
     void setHostBackground (bool on) noexcept { nativeGround_ = on; }
     bool hostBackground() const noexcept
@@ -150,12 +151,16 @@ public:
     }
 
     /** Reads the instance: the selected envelope, every value of the visible controls, the modulations of the dials, the pages of the stack, the dots of the voices, the Q group. */
-    void update (IInstanceView& inst, int highlight, const UiStack& stack, double nowMs, const synthyboy::LiveValues* live)
+    void update (IInstanceView& inst, int highlight, const UiStack& stack, double /*nowMs*/, const synthyboy::LiveValues* live)
     {
         highlight_ = highlight;
         const uint64_t generation = inst.stateGeneration();
         if (selectorInstance_ != &inst || selectorGeneration_ != generation)
         {
+            compactGraph_.cancelGesture();
+            fullGraph_.cancelGesture();
+            gesture_ = nullptr;
+            gestureDown_ = false;
             selectorInstance_ = &inst;
             selectorGeneration_ = generation;
             modsDirty_ = true;
@@ -165,7 +170,22 @@ public:
             configure (sel);
         selectedSource_ = uibind::envSource (sel_);
         const int unitsIdx = param_[kSlotUnits];
-        beats_ = unitsIdx >= 0 && inst.param (unitsIdx) >= 0.5f;
+        const bool nextBeats = unitsIdx >= 0 && inst.param (unitsIdx) >= 0.5f;
+        if (nextBeats != beats_)
+        {
+            // The zoom window is expressed in the old axis unit; preserve its duration and retire an in-flight graph edit.
+            const double scale = ui::envgraph::axisTimeScale (beats_, nextBeats, inst.bpm());
+            for (auto& view : graphView_)
+                view.zoom *= scale;
+            compactGraph_.cancelGesture();
+            fullGraph_.cancelGesture();
+            if (gesture_ == &compactGraph_ || gesture_ == &fullGraph_)
+            {
+                gesture_ = nullptr;
+                gestureDown_ = false;
+            }
+        }
+        beats_ = nextBeats;
         const bool open = stack.depth() > 0 && stack.element() == kElementEnv;
         if (open && stack.top() == kPageMods)
         {
@@ -184,10 +204,11 @@ public:
         stackDepth_ = open ? stack.depth() : 0;
         otherOpen_ = stack.depth() > 0 && ! open;
         syncPages (open ? stack : idle_, inst);
-        if (nowMs - modsAtMs_ >= kModsRefreshMs || modsDirty_)
+        const uint64_t modsSig = uibind::modsSignature (inst);
+        if (modsSig != modsSig_ || modsDirty_)
         {
             refreshMods (inst);
-            modsAtMs_ = nowMs;
+            modsSig_ = modsSig;
             modsDirty_ = false;
         }
         pullGraph (inst, live);
@@ -446,6 +467,8 @@ public:
     void forgetQGroup() noexcept { qSlots_.forget(); }
     void dropGesture() noexcept
     {
+        compactGraph_.cancelGesture();
+        fullGraph_.cancelGesture();
         gesture_ = nullptr;
         gestureDown_ = false;
         nativeGestureField_ = -1;
@@ -509,6 +532,7 @@ public:
     /** The Env tab was left (page_view_base.h): a selected envelope that is neither used nor edited (a `+` pick the user did not touch) falls back to the last used one (uibind::fallbackSelection). */
     void leftTab (IInstanceView& v)
     {
+        dropGesture();
         hideNativeTargets (v, ! page_);   // the page keeps the tag texts readable while away
         selectorInstance_ = nullptr;
         if (page_)
@@ -582,9 +606,9 @@ private:
         FullGeometry g;
         // ---- the top bar (the TARGETS button is in the skin's Env header): only the upper bound of the graph
         const ui::Rect top { tab.x + m, tab.y + m, W, kTopH - m };
-        // ---- the bottom band: three blocks (a Q group each), in proportion to the members
+        // ---- the bottom band: three blocks (a Q group each), in proportion to their cells, with a wide gap between the groups
         const int bandY = tab.bottom() - m - kBottomH;
-        const int unit = (W - 2 * kBlockGap) / 11;
+        const int unit = (W - 2 * kBlockGap) / 10;   // ADSR four cells, SHAPE three, TIME three (BEATS over RETRIG in its last cell)
         const int bw[3] = { 4 * unit, 3 * unit, W - 2 * kBlockGap - 7 * unit };
         int bx = tab.x + m;
         for (int i = 0; i < 3; ++i)
@@ -599,11 +623,12 @@ private:
         pagegeo::blockCells (g.block[1], kBlockTitleH, kBlockPad, 3, pagegeo::kGap, c);
         for (int i = 0; i < 3; ++i)
             g.knob[kACurve + i] = c[i];
-        pagegeo::blockCells (g.block[2], kBlockTitleH, kBlockPad, 4, pagegeo::kGap, c);
+        pagegeo::blockCells (g.block[2], kBlockTitleH, kBlockPad, 3, pagegeo::kGap, c);
         g.knob[kDelay] = c[0];
         g.knob[kHold] = c[1];
-        g.beats = c[2];
-        g.legato = c[3];
+        const int half = (c[2].h - pagegeo::kGap) / 2;
+        g.beats = { c[2].x, c[2].y, c[2].w, half };
+        g.legato = { c[2].x, c[2].bottom() - half, c[2].w, half };
         // ---- the middle: the graph (the whole width)
         const int midY = top.bottom() + 4, midH = bandY - m - midY;
         g.graph = { tab.x + m, midY, W, std::max (0, midH) };
@@ -692,6 +717,7 @@ private:
             // The TARGETS press (skin envHeader: HdrTargets, an env::Navigation handle) is an action, never a write of an engine parameter. Its cell
             // targets the sustain parameter only to identify the envelope: a stale press from another envelope is rejected by the bank.
             nativeCells_[n::Targets] = { param_[kSustain], param_[kSustain], nativeui::kFxToggle };
+            nativeCells_[n::Fit] = nativeCells_[n::Targets];   // the fit button of the header (skin envHeader: HdrFit): an action of the same kind
         }
         if (nativeGestureField_ >= 0)
         {
@@ -735,6 +761,11 @@ private:
             stack.openDetail (kPageTargets);
             return true;
         }
+        if (take (n::Fit, value) && value >= 0.5f)
+        {
+            graphView_[1].fill = true;   // the fit button of the header: the envelope fills the graph again
+            return true;
+        }
         // The units switch takes precedence over queued edits in the old domain.
         if (take (n::Beats, value))
         {
@@ -760,6 +791,8 @@ private:
         modsDirty_ = true;
         qSlots_.clear();
         qSlots_.forget();
+        compactGraph_.cancelGesture();
+        fullGraph_.cancelGesture();
         gesture_ = nullptr; gestureDown_ = false;
         activeGroup_ = 0;
     }
@@ -810,7 +843,7 @@ private:
         {
             ui::EnvGraph::State& st = (gi == 0 ? compactGraph_ : fullGraph_).state;
             st.selected = graphView_[gi].selected;   // the view state of the graph is the page's: the graph stores none of it
-            st.locked = graphView_[gi].locked;
+            st.fill = graphView_[gi].fill;
             st.zoom = graphView_[gi].zoom;
             ui::envgraph::Shape s, d;
             if (! shapeOf (v, sel_, beats_, s, &d))
@@ -827,39 +860,20 @@ private:
                 const bool gb = unitsIdx >= 0 && v.param (unitsIdx) >= 0.5f;   // ENV 1 in beats or in ms: its own switch
                 if (shapeOf (v, 1, gb, gs, nullptr))
                 {
-                    if (gb != beats_)
-                    {
-                        // on the axis of the envelope in front: the times are converted with the tempo (a beat is 60000 / bpm ms)
-                        const double bpm = std::max (1.0, v.bpm());
-                        for (int i = 0; i < 5; ++i)
-                        {
-                            const double u = ui::envgraph::timeFromNorm (i, gs.t[i], gb);
-                            gs.t[i] = ui::envgraph::normFromTime (i, gb ? u * 60000.0 / bpm : u * bpm / 60000.0, beats_);
-                        }
-                    }
+                    // Convert geometry rather than normalised parameters: converted durations may legally exceed the destination parameter's range.
                     st.ghost = true;
                     st.ghostShape = gs;
+                    st.ghostBeats = gb;
+                    st.ghostTimeScale = ui::envgraph::axisTimeScale (gb, beats_, v.bpm());
                 }
-            }
-            // the value of every handle as text (with its unit)
-            for (int i = 0; i < 5; ++i)
-            {
-                const int p = timeParam (i, beats_);
-                if (p >= 0)
-                    uibind::formatValue (uibind::info (p), v.param (p), st.text[i], sizeof st.text[i]);
             }
             if (param_[kSustain] >= 0 && timeParam (3, beats_) >= 0)
             {
-                char t[16], u[24];
+                char t[16];
                 uibind::formatValue (uibind::info (timeParam (3, beats_)), v.param (timeParam (3, beats_)), t, sizeof t);
-                std::snprintf (u, sizeof u, "%s %.0f%%", t, static_cast<double> (v.param (param_[kSustain])));
-                std::snprintf (st.text[ui::envgraph::Decay], sizeof st.text[ui::envgraph::Decay], "%.15s", u);
                 std::snprintf (st.decayTime, sizeof st.decayTime, "%.15s", t);   // under the axis: the time under DECAY, the level under SUSTAIN
                 std::snprintf (st.sustainText, sizeof st.sustainText, "%.0f%%", static_cast<double> (v.param (param_[kSustain])));
             }
-            for (int i = 0; i < 3; ++i)
-                if (param_[kACurve + i] >= 0)
-                    std::snprintf (st.text[ui::envgraph::CurveA + i], sizeof st.text[0], "%+.1f", static_cast<double> (v.param (param_[kACurve + i])));
             // the dots: one per sounding voice (newest first); an engine without them gives the one the fine read-out has
             st.numDots = 0;
             if (live != nullptr)
@@ -896,7 +910,7 @@ private:
         {
             const synthyboy::ModSlotParams sp = synthyboy::modSlotParams (slots[i]);
             char name[40];
-            targetName (static_cast<size_t> (std::lround (v.param (sp.destination))), name, sizeof name);
+            ui::setText (name, sizeof name, uibind::slotDestinationLabel (v, slots[i], static_cast<int> (std::lround (v.param (sp.destination)))).c_str());
             std::snprintf (targetLines_[i], sizeof targetLines_[i], "%.28s  %+.0f%%", name, static_cast<double> (v.param (sp.amount)));
         }
         uint8_t mask = 0;
@@ -905,7 +919,7 @@ private:
             const synthyboy::ModSlotParams sp = synthyboy::modSlotParams (s);
             if (sp.source < 0 || sp.destination < 0)
                 continue;
-            if (std::lround (v.param (sp.destination)) > 0)
+            if (std::lround (v.param (sp.destination)) > 0 || v.externalTargetPresent (s))
             {
                 const int src = static_cast<int> (std::lround (v.param (sp.source)));
                 if (src >= 1 && src <= kEnvs)
@@ -917,11 +931,6 @@ private:
             loadTargets (v, false);
         else if (pageTop_ == kPageMods && modsTargetParam_ >= 0)
             loadMods (v);
-    }
-    static void targetName (size_t destChoice, char* out, size_t cap)
-    {
-        const int p = synthyboy::modDestinationParamIndex (destChoice);
-        std::snprintf (out, cap, "%s", p >= 0 ? uibind::info (p).name : "-");
     }
 
     // ======================================================================================================================================================================
@@ -952,29 +961,13 @@ private:
 
     // ---- the targets page: the rows of the matrix whose source is this envelope
     ModRow targetRows_[ModRowsPage::kPerPage];
-    int targetTotal_ = 0;
     void loadTargets (const IInstanceView& v, bool fresh)
     {
-        (void) fresh;
-        constexpr int kPer = ModRowsPage::kPerPage;
-        int slots[uibind::kMaxTargetSlots];
-        const int total = uibind::slotsOfSource (v, selectedSource_, slots, uibind::kMaxTargetSlots);
-        const int pages = std::max (1, (total + kPer - 1) / kPer);
-        targetsPageIndex_ = std::clamp (targetsPageIndex_, 0, pages - 1);
-        const int first = targetsPageIndex_ * kPer, n = std::clamp (total - first, 0, kPer);
-        ModRowsPage::Entry e[kPer];
-        for (int i = 0; i < n; ++i)
-        {
-            const synthyboy::ModSlotParams sp = synthyboy::modSlotParams (slots[first + i]);
-            targetName (static_cast<size_t> (std::lround (v.param (sp.destination))), e[i].name, sizeof e[i].name);
-            targetRows_[i] = { slots[first + i], selectedSource_ };
-        }
-        for (int i = n; i < kPer; ++i)
-            targetRows_[i] = {};
-        targetTotal_ = total;
+        const uibind::RowsWindow w = uibind::targetsWindow (v, selectedSource_, targetsPageIndex_);
+        targetsPageIndex_ = w.page;
         char title[16];
         std::snprintf (title, sizeof title, "ENV %d", sel_);
-        targets_.load (e, n, title, ui::theme::sourceColour ("ENV"), total, targetsPageIndex_);   // the colour of the source on the depth arcs of the dials
+        uibind::loadRows (targets_, targetRows_, w, title, ui::theme::sourceColour ("ENV"), fresh);   // the colour of the source on the depth arcs of the dials
     }
 
     // ---- the list that picks a new target: the groups of the destinations, then the parameters of a group (the host list, as it is)
@@ -1066,23 +1059,10 @@ private:
         const int slotId = slotOfId (modsTarget_);
         if (modsTargetParam_ >= 0 && slotId >= 0 && slotId < kNumDials)
             std::snprintf (title, sizeof title, "%.12s", labelOfSlot (slotId));
-        const auto window = uibind::modulationWindow (v, modsTargetParam_, selectedSource_, modsPageIndex_, modRows_, focusSlot);
-        modsPageIndex_ = window.page;
-        ModRowsPage::Entry e[ModRowsPage::kPerPage];
-        const int n = std::clamp (window.entries.numMods, 0, ModRowsPage::kPerPage);
-        for (int i = 0; i < n; ++i)
-        {
-            std::snprintf (e[i].name, sizeof e[i].name, "%s", window.entries.mods[i].name);
-            e[i].source = window.entries.mods[i].source;
-            e[i].macro = window.entries.mods[i].macro;
-        }
-        mods_.load (e, n, title, 0xffffff, window.total, window.page);
-        if (window.focusRow >= 0)
-            mods_.selectRow (window.focusRow);
-        char tv[16] = "";
-        if (modsTargetParam_ >= 0)
-            uibind::formatValue (uibind::info (modsTargetParam_), v.param (modsTargetParam_), tv, sizeof tv);
-        mods_.setTargetValue (tv);
+        const uibind::RowsWindow w = uibind::modulationsWindow (v, modsTargetParam_, selectedSource_, modsPageIndex_, focusSlot);
+        modsPageIndex_ = w.page;
+        uibind::loadRows (mods_, modRows_, w, title, 0xffffffu);
+        uibind::showTargetValue (mods_, v, modsTargetParam_);
     }
 
     /** The sources the add-source list offers: this envelope first, then the other envelopes' first and the LFOs. */
@@ -1148,7 +1128,7 @@ private:
                 case kTargets: stack.openDetail (kPageTargets); return;
                 case kTargetsAdd: stack.openDetail (kPageList); return;
                 case kListHeader: { const int leftGroup = listGroup_; listGroup_ = -1; fillList (leftGroup); return; }
-                case kGraph: applyViewEdit ((stackDepth_ == 0 ? compactGraph_ : fullGraph_).edit()); return;   // the graph asks: a handle was touched, LOCK was tapped, the ruler was dragged
+                case kGraph: applyViewEdit ((stackDepth_ == 0 ? compactGraph_ : fullGraph_).edit()); return;   // the graph asks: a handle was touched, the ruler was dragged
                 default: break;
             }
             if (id >= kTargetsRow && id < kTargetsRow + 4 * ModRowsPage::kPerPage && (id - kTargetsRow) % 4 == 3)
@@ -1156,8 +1136,7 @@ private:
                 const int slot = targetRows_[(id - kTargetsRow) / 4].slot;
                 if (slot >= 0)
                 {
-                    const synthyboy::ModSlotParams sp = synthyboy::modSlotParams (slot);
-                    uibind::writePlain (v, sp.source, 0); uibind::writePlain (v, sp.destination, 0); uibind::writePlain (v, sp.amount, 0);
+                    uibind::resetModSlot (v, slot);
                     modsDirty_ = true;
                     loadTargets (v, true);
                 }
@@ -1168,8 +1147,7 @@ private:
                 const auto row = modRows_[(id - kModsRow) / 4];
                 if (modsContextValid (v) && uibind::modulationMatches (v, modsTargetParam_, row))
                 {
-                    const synthyboy::ModSlotParams sp = synthyboy::modSlotParams (row.slot);
-                    uibind::writePlain (v, sp.source, 0); uibind::writePlain (v, sp.destination, 0); uibind::writePlain (v, sp.amount, 0);
+                    uibind::resetModSlot (v, row.slot);
                     loadMods (v);
                 }
             }
@@ -1271,18 +1249,17 @@ private:
         switch (e.handle)
         {
             case ui::EnvGraph::kSelect: gv.selected = e.touched; break;
-            case ui::EnvGraph::kLock:
-                gv.locked = e.level >= 0.5;
-                if (! gv.locked)
-                    gv.zoom = e.t;   // unlocked starts from the window the picture stands for now: it does not jump
-                break;
-            case ui::EnvGraph::kZoom: gv.zoom = e.level; break;
+            case ui::EnvGraph::kZoom: gv.fill = false; gv.zoom = e.level; break;   // a drag along the ruler leaves the filled picture
             default: break;
         }
     }
     /** A handle of the graph was moved: the parameters it stands for. */
     void applyEdit (const ui::EnvGraph::Edit& e, IInstanceView& v)
     {
+        const int units = param_[kSlotUnits];
+        if (selectorInstance_ != &v || selectorGeneration_ != v.stateGeneration() || shownEnv (v) != sel_
+            || (units >= 0 && (v.param (units) >= 0.5f) != beats_))
+            return;   // reject an edit computed for a previous preset, instance or time unit
         using namespace ui::envgraph;
         if (e.handle >= Delay && e.handle < kNumHandles)
             graphView_[stackDepth_ == 0 ? 0 : 1].selected = e.handle;   // a handle that is dragged (or reset) is the selected one
@@ -1344,7 +1321,6 @@ private:
             ModRowsPage& page = tg ? targets_ : mods_;
             const int n = page.numRows(), act = page.activeRow();
             qSlots_.publish (v, n, act, [&] (int row, int* t) { modRowTargets (row >= 0 && row < ModRowsPage::kPerPage ? rows[row].slot : -1, t); });
-            setRowBlocks (page, ModRowsPage::kPerPage, n, act);
         }
         else if (pageTop_ == kPageList)
         {
@@ -1392,9 +1368,9 @@ private:
     uint8_t targetMask_ = 0;
     char targetLines_[3][40] = {};
     int numTargetLines_ = 0;
-    struct GraphView { int selected = ui::envgraph::None; bool locked = true; double zoom = 0.0; };   // what the graph shows besides the envelope: the handle whose value is written, LOCKED, the zoom of the unlocked ruler
+    struct GraphView { int selected = ui::envgraph::None; bool fill = true; double zoom = 0.0; };   // what the graph shows besides the envelope: the handle whose value is written, LOCKED, the zoom of the unlocked ruler
     GraphView graphView_[2];             // the compact graph, the full screen graph
-    double modsAtMs_ = -1000.0;
+    uint64_t modsSig_ = 0;   // the matrix signature the readout was built from (uibind::modsSignature)
     char qName_[16] = {};
     QSlots qSlots_;
 };

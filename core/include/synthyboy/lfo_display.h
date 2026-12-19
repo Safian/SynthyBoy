@@ -19,15 +19,26 @@
 // Not drawn: the delay and fade in of the LFO (time domain, they scale the whole picture), mono (shared core) and point modulation without `sources`.
 #pragma once
 
+#include <array>
+#include <optional>
+
+#include "modulation.h"
 #include "state.h"
 
 namespace synthyboy
 {
+struct LiveValues;
 struct StateContent;
 
 class LfoDisplay
 {
 public:
+    using PointSources = std::array<float, kNumModSources + 1>;
+    static constexpr int kCustomShape = 12;
+
+    /** Converts the source readout to the voice's point-modulation domain. Entry zero is unused. */
+    static std::optional<PointSources> pointSources (const LiveValues* live, const StateContent* content, int lfo) noexcept;
+
     struct Request
     {
         int lfo = 1;                          // 1 .. 10

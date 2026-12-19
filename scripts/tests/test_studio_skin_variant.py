@@ -6,6 +6,7 @@ import unittest
 from components import style
 from components.native.rotary import rotary
 from components.native.meter import meter
+from components.native.tabs import tabs
 
 
 class StudioVariantTest(unittest.TestCase):
@@ -21,6 +22,16 @@ class StudioVariantTest(unittest.TestCase):
         self.assertEqual(reference["theme.neon.q"], studio["theme.neon.q"])
         style.set_color_variant(None)
         self.assertEqual(reference, style.color_document()["colors"])
+
+    def test_generated_tabs_use_the_active_canvas_colour(self):
+        for variant in (None, "studio", "neon-light"):
+            with self.subTest(variant=variant):
+                style.set_color_variant(variant)
+                canvas = style.argb("surface.canvas")
+                for name, tab in tabs.build_tabs().items():
+                    backgrounds = tab["componentDefinition"]["backgroundData"]
+                    for state in ("focussed", "unfocussed"):
+                        self.assertEqual(backgrounds[state]["colour"], canvas, (name, state))
 
     def test_rotary_keeps_dimensions_and_pointer_contract(self):
         reference = rotary.render_ring_frame(18)

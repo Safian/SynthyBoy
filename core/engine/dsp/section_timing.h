@@ -1,4 +1,4 @@
-// SynthyBoy - engine: where the time of a block goes, by section (a build switch for the benchmark, SB_SECTION_TIMING; off, the macros are empty and the engine is the
+// SynthyBoy - engine: where the time of a block goes, by section (a development build switch, SB_SECTION_TIMING; off, the macros are empty and the engine is the
 // same code, bit for bit). Scopes nest; a scope's time is the exclusive time (its own, without the scopes opened inside it), so the sections add up to the whole process () call.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
@@ -55,10 +55,11 @@ inline const char* name (int id) noexcept
 struct Totals
 {
     uint64_t ns[kCount] = {};
+    uint64_t oscNs[4] = {}; // inclusive oscillator render time, separate from exclusive section totals
     uint64_t calls[kCount] = {};
     uint64_t childCalls[kCount] = {}; // scopes of other sections entered directly inside this one (each leaves about one clock read in this section's time)
 };
-Totals& totals() noexcept; // section_timing.cpp (the engine library); the audio thread writes, the bench reads between blocks
+Totals& totals() noexcept; // section_timing.cpp (the engine library); thread-local: the rendering thread writes and reads between blocks
 uint64_t nowNs() noexcept;
 } // namespace sections
 } // namespace synth
@@ -71,6 +72,13 @@ namespace synth
 {
 namespace sections
 {
+struct OscScope
+{
+    explicit OscScope(int i) noexcept : index(i), start(nowNs()) {}
+    ~OscScope(){totals().oscNs[index]+=nowNs()-start;}
+    int index;
+    uint64_t start;
+};
 struct Scope
 {
     explicit Scope (Id i) noexcept : id (i), parent (current()), start (nowNs()) { current() = this; }
@@ -99,6 +107,8 @@ struct Scope
  #define SB_SECTION_CAT2(a, b) a##b
  #define SB_SECTION_CAT(a, b) SB_SECTION_CAT2 (a, b)
  #define SB_SECTION(id) ::synthyboy::synth::sections::Scope SB_SECTION_CAT (sbSection, __LINE__) (id)
+ #define SB_OSC_SECTION(id) ::synthyboy::synth::sections::OscScope SB_SECTION_CAT (sbOscSection, __LINE__) (id)
 #else
  #define SB_SECTION(id) ((void) 0)
+ #define SB_OSC_SECTION(id) ((void) 0)
 #endif

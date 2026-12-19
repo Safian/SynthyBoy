@@ -18,7 +18,7 @@ Use [MPE settings](en/master-and-voice.md#tuning--mpe-side) for an external MPE 
 
 ## Using pad pressure
 
-For a preset-specific response, [add a modulation route](en/modulation.md#making-a-route) from **Poly Aftertouch** to a target such as Filter 1 Cutoff or Oscillator Frame. This source is unipolar. A voice destination responds to pressure on its own note. See the [slot controls](en/mod-matrix.md#the-slot-page-more) for auxiliary scaling, curves and slew. The [factory sounds guide](factory-sounds.md) describes the pressure response of individual factory programs.
+For a preset-specific response, [add a modulation route](en/modulation.md#making-a-route) from **Poly Aftertouch** to a target such as Filter 1 Cutoff or Oscillator Frame. This source is unipolar. A voice destination responds to pressure on its own note. See the [slot controls](en/mod-matrix.md#the-slot-page-edit) for auxiliary scaling, curves and slew. The [factory sounds guide](factory-sounds.md) describes the pressure response of individual factory programs.
 
 For every sound, turn on **PAD PRESS** on the Master **VOICES** block (default off) and set **PAD %** (0–100%, default 35%). This layer uses polyphonic pressure only. It adds a smoothed, per-voice cutoff offset to Filter 1, up to 36 semitones at full depth and pressure with a 12 ms time constant. If an active matrix route already sends Poly Aftertouch to Filter 1 Cutoff, the extra offset is suppressed. A project stores both controls as `mpcPadPressure` and `mpcPadPressureAmount`; preset changes keep them. See [shell settings](../../shell-mpc/pad_pressure.h) and [voice processing](../../core/engine/voice/voice.cpp).
 

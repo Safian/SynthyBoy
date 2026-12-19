@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #pragma once
 
+#include <bitset>
 #include <cstdint>
 #include <cstring>
 #include "../voice/voice_content.h"
@@ -29,7 +30,8 @@ enum Source : int
     kSrcOscA = 43, kSrcOscB, kSrcOscC, kSrcOscD, kSrcNoise, kSrcFilter1, kSrcFilter2,
     kSrcActiveVoices = 50, kSrcNoteOnAlt1, kSrcNoteOnAlt2, kSrcNoteOnRand2, kSrcNoteOnRandDiscrete, kSrcReleaseVelocity, kSrcExpressionX, kSrcFixed,
     kSrcRlfo1Y = 58,         // .. 61 (the Y output of rlfo1 .. rlfo4)
-    kNumSourceIds = 62
+    kSrcMacro9 = 62,         // .. 69
+    kNumSourceIds = kNumModSources + 1
 };
 
 inline bool isAudioSource (int src) noexcept { return src >= kSrcOscA && src <= kSrcFilter2; }
@@ -38,7 +40,14 @@ inline int srcEnv (int i) noexcept { return kSrcEnv1 + i; }
 inline int srcLfo (int i) noexcept { return i < 8 ? kSrcLfo1 + i : kSrcLfo9 + (i - 8); }
 inline int srcRlfo (int i) noexcept { return kSrcRlfo1 + i; }
 inline int srcRlfoY (int i) noexcept { return kSrcRlfo1Y + i; }
-inline int srcMacro (int i) noexcept { return i < 4 ? kSrcMacro1 + i : kSrcMacro5 + (i - 4); }
+inline int srcMacro (int i) noexcept { return i < 4 ? kSrcMacro1 + i : i < 8 ? kSrcMacro5 + (i - 4) : kSrcMacro9 + (i - 8); }
+
+using SourceMask = std::bitset<kNumSourceIds>;
+inline SourceMask sourceBit (int id) noexcept { SourceMask mask; mask.set (static_cast<size_t> (id)); return mask; }
+inline SourceMask voiceControlBypassMask() noexcept
+{
+    return ~(sourceBit (kSrcVoiceIndex) | sourceBit (kSrcVoiceMod1) | sourceBit (kSrcVoiceMod2));
+}
 
 /** How the control value of a destination relates to its knob: the modulation is summed in the control domain. */
 enum class DestKind : uint8_t { lin, sqrtLevel, quart, log2Seconds, log2Hz, note, volume };
@@ -133,7 +142,7 @@ struct CompiledSlot
     float riseMs = 0.0f, fallMs = 0.0f;   // slew of the source
     float delayMs = 0.0f, delayBeats = 0.0f, delaySec = 0.0f;
     bool delaySync = false, hasDelay = false, hasSlew = false;
-    uint64_t sourceBits = 0;              // (1 << source) | (aux ? (1 << aux) : 0)
+    SourceMask sourceBits;              // source and optional auxiliary source bits
     const CompiledModCurve* curve = nullptr;
     const CompiledModCurve* auxCurve = nullptr;
     bool hasPower = false, hasAuxPower = false;
@@ -173,6 +182,7 @@ struct EvalContext
     const float* src = nullptr;       // source values, left lane (index = source id)
     const float* srcR = nullptr;      // right lane (nullptr = the same)
     bool global = false;              // evaluate the global slots (destinations that are not voice parameters)
+    bool idleReadout = false;         // display evaluation with no voice: note-relative routes remain gated
     float* delta = nullptr;           // control domain sums per table index (left lane)
     float* deltaRight = nullptr;      // right lane or nullptr
     int* touched = nullptr;
@@ -182,10 +192,11 @@ struct EvalContext
     AudioCutoffState* audioCut = nullptr; // per-sample audio-rate filter cutoff slots (or nullptr to skip)
     float dt = 0.0f;                  // the control period in seconds
     double bpm = 120.0;
+    uint64_t* activeSlots = nullptr;  // optional display output, ORed across the routes this evaluation runs
     float voiceAge = 0.0f;            // seconds since the note start
     /** Bit k: source id k may be read; a slot that reads (as source or aux) a source outside the mask is skipped. The default reads everything; the display's
         readout of an idle engine uses the sources that have a value without a voice (macros, wheels ...). */
-    uint64_t sourceMask = ~uint64_t (0);
+    SourceMask sourceMask = ~SourceMask{};
     /** Measurements (setSavingsOff, kSavingVoiceControl): every slot runs the whole evaluation, as before the skips (the same results). */
     bool reference = false;
 };
@@ -207,8 +218,8 @@ public:
     const LfoLevelRoute& lfoLevelRoute (int osc) const noexcept { return levelRoutes[osc]; }
     int size() const noexcept { return count; }
     /** Bit k: some compiled slot reads source id k (as source or aux). `globalSourceMask`: the same for the slots whose destination is not a voice parameter. */
-    uint64_t sourceMask() const noexcept { return srcMask; }
-    uint64_t globalSourceMask() const noexcept { return globalSrcMask; }
+    SourceMask sourceMask() const noexcept { return srcMask; }
+    SourceMask globalSourceMask() const noexcept { return globalSrcMask; }
     void setContent (const VoiceContent* c) noexcept { content = c; }
     /** True when a compiled slot routes Poly Aftertouch (source or aux) to Filter 1 Cutoff. */
     bool hasPolyAftertouchToFilter1Cutoff() const noexcept { return hasPolyAftertouchToCutoff; }
@@ -228,6 +239,7 @@ public:
 
     /** Adds the modulation of every slot of the requested scope to delta[] (table index) and records the touched entries. */
     void evaluate (const EvalContext& ctx) const noexcept;
+    int slotIndex (int position) const noexcept { return slots[position].index; }
 
 private:
     LfoLevelRoute levelRoutes[4];
@@ -237,7 +249,8 @@ private:
     uint8_t amountIdx[kNumModSlots] = {};
     int count = 0, voiceCount = 0, globalCount = 0, amountCount = 0;
     int audioFilterCutIdx[2] = { -1, -1 };
-    uint64_t srcMask = 0, globalSrcMask = 0, amountTargetMask = 0;
+    SourceMask srcMask, globalSrcMask;
+    uint64_t amountTargetMask = 0;
     bool hasSyncDelay = false;
     bool hasPolyAftertouchToCutoff = false;
     bool hasAudioCutoff = false;

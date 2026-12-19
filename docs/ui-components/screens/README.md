@@ -14,7 +14,7 @@ All choice and content lists use the [shared list contract](../../../.agents/ski
 | `filterScreen` + `filterScreenTop` | Filter 1, Filter 2 (`filter1`, `filter2`) | `defs_filter.json` | `filter.jpg` | `filter_ui.h`, `filter_geometry.h` | MAIN, TRACK, OUT, FORMANT | [filter.md](filter.md) |
 | Note and Velo curve screens (tab bodies) | Note, Velo (`filternote`, `filtervelo`) | `defs_filter.json`, `defs_mod.json` | none | `filter_ui.h`, `scalar_curve_ui.h` | EDIT, LEGATO AND GRID | [filter.md](filter.md) |
 | Play (tab body) | Play (`play1`) | `defs_play.json` | `play.jpg` | `play_view.h`, `play_osc.h`, `play_env_lfo.h` | oscillator Basic, envelope ADSR, LFO RATE, a fourth group | [play.md](play.md) |
-| Macros (tab body) | Macros (`macros`) | `defs_macro.json` | `macros.jpg` | `macro_ui.h` | MACROS 1-4, MACROS 5-8 | [macros.md](macros.md) |
+| Macros (tab body) | Macros (`macros`) | `defs_macro.json` | `macros.jpg` | `macro_ui.h` | MACROS 1-4, 5-8, 9-12, 13-16 | [macros.md](macros.md) |
 | Mixer (tab body) | Mix (`mixer`) | `defs_mixer.json` | `mixer.jpg` | `mixer_ui.h` | the ten LEVEL faders, banks of four | [mixer.md](mixer.md) |
 | FX (tab body) | FX (`fx`) | `defs_fx.json` | `fx.jpg` | `fx_ui.h`, `fx_editor_model.h` | the rows of four values of the open effect | [fx.md](fx.md) |
 | Mod (tab body) | Mod (`mod`) | `defs_mod.json` | `mod.jpg` | `mod_ui.h`, `mod_model.h`, `mod_rows_page.h` | matrix groups, slot page, targets rows | [mod.md](mod.md) |

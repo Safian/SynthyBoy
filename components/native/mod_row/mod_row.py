@@ -22,7 +22,6 @@ from components.style import (
     argb as _style_argb,
     native_color as _style_native_color,
     color as _style_color,
-    dim_artwork,
     control_look as _control_look,
     size as _style_size,
 )
@@ -51,29 +50,29 @@ MORE_WIDTH = _style_size("mod_row.more_width")
 READOUT_WIDTH = _style_size("mod_row.readout_width")
 LIVE_SIZE = _style_size("mod_row.live.size")   # the passive live modulation dot
 LIVE_GAP = _style_size("mod_row.live.gap")
-LIVE_ON_IMAGE = f"mod_live_on_{LIVE_SIZE}.png"
-LIVE_OFF_IMAGE = f"mod_live_off_{LIVE_SIZE}.png"
+LIVE_RECT = (SOURCE_WIDTH + LIVE_GAP, (ROW_HEIGHT - LIVE_SIZE) // 2, LIVE_SIZE, LIVE_SIZE)
+LIVE_IMAGE = f"mod_live_{LIVE_SIZE}_2f.png"
 
 ROW_FIELDS_NORMAL = [
-    ("AMOUNT", "bar", (452, 0, AMOUNT_WIDTH_NORMAL, ROW_HEIGHT)),
+    ("AMOUNT", "bar", (SOURCE_WIDTH + 26 + TARGET_WIDTH + 6, 0, AMOUNT_WIDTH_NORMAL, ROW_HEIGHT)),
     ("POLARITY", "toggle", (966, 0, POLARITY_WIDTH, ROW_HEIGHT)),
     ("ROUTE", "toggle", (1044, 0, ROUTE_WIDTH, ROW_HEIGHT)),
     ("SOURCE", "list", (0, 0, SOURCE_WIDTH, ROW_HEIGHT)),
-    ("TARGET", "list", (202, 0, TARGET_WIDTH, ROW_HEIGHT)),
+    ("TARGET", "list", (SOURCE_WIDTH + 26, 0, TARGET_WIDTH, ROW_HEIGHT)),
     ("MORE", "action", (1122, 0, MORE_WIDTH, ROW_HEIGHT)),
 ]
 
 ROW_FIELDS_SCROLL = [
-    ("AMOUNT", "bar", (452, 0, AMOUNT_WIDTH_SCROLL, ROW_HEIGHT)),
+    ("AMOUNT", "bar", (SOURCE_WIDTH + 26 + TARGET_WIDTH + 6, 0, AMOUNT_WIDTH_SCROLL, ROW_HEIGHT)),
     ("POLARITY", "toggle", (922, 0, POLARITY_WIDTH, ROW_HEIGHT)),
     ("ROUTE", "toggle", (1000, 0, ROUTE_WIDTH, ROW_HEIGHT)),
     ("SOURCE", "list", (0, 0, SOURCE_WIDTH, ROW_HEIGHT)),
-    ("TARGET", "list", (202, 0, TARGET_WIDTH, ROW_HEIGHT)),
+    ("TARGET", "list", (SOURCE_WIDTH + 26, 0, TARGET_WIDTH, ROW_HEIGHT)),
     ("MORE", "action", (1078, 0, MORE_WIDTH, ROW_HEIGHT)),
 ]
 
 
-def semibold(font_size):
+def bold(font_size):
     from components.style import shared_font_path
     font_file = shared_font_path()
     if ImageFont is None or not font_file.is_file():
@@ -238,14 +237,14 @@ def build_mod_row_definition(skins_dir=None, *, layout="normal", row_type=None):
                 focus="Yes",
             )
         )
-    # read-only live modulation dot, a passive Indicator right of the MORE cell (no focus, no touch)
-    more_right = max(rect[0] + rect[2] for _, _, rect in fields)
+    # The gap after SOURCE keeps the live dot clear of both selectors in either layout.
     children.append(
         _entry(
             "live",
-            "Indicator",
-            {"version": 1, "onImage": LIVE_ON_IMAGE, "offImage": LIVE_OFF_IMAGE, "indicatorId": 1, "numIndicatorsInGroup": 2, "handleName": "Data"},
-            (more_right + LIVE_GAP, (ROW_HEIGHT - LIVE_SIZE) // 2, LIVE_SIZE, LIVE_SIZE),
+            "Image",
+            {"version": 2, "imageType": "FilmStrip", "colour": _style_native_color("transparent"),
+             "image": LIVE_IMAGE, "numFrames": 2, "handleName": "Data"},
+            LIVE_RECT,
             [("Data", "Live")],
             focus="No",
         )
@@ -274,19 +273,24 @@ def skin_cells(skins_dir, file):
 def build_mod_row_definitions(skins_dir=None):
     """Export all localComponentDefinitions required by ModRow compounds."""
     defs = {}
+    if skins_dir is not None:
+        _write_live_strip(Path(skins_dir))
+        save_png_filter0(render_pager_strip(), Path(skins_dir) / PAGER_IMAGE)
     # 1. Base cell definitions
     for w in (AMOUNT_WIDTH_NORMAL, AMOUNT_WIDTH_SCROLL):
         defs[f"modNative_bar_{w}x56"] = build_cell_definition("bar", w, ROW_HEIGHT, skins_dir=skins_dir)
     defs["modNative_toggle_72x56"] = build_cell_definition("toggle", POLARITY_WIDTH, ROW_HEIGHT, skins_dir=skins_dir)
-    defs["modNative_list_176x56"] = build_cell_definition("list", SOURCE_WIDTH, ROW_HEIGHT, skins_dir=skins_dir)
-    defs["modNative_list_244x56"] = build_cell_definition("list", TARGET_WIDTH, ROW_HEIGHT, skins_dir=skins_dir)
+    defs[f"modNative_list_{SOURCE_WIDTH}x56"] = build_cell_definition("list", SOURCE_WIDTH, ROW_HEIGHT, skins_dir=skins_dir)
+    defs[f"modNative_list_{TARGET_WIDTH}x56"] = build_cell_definition("list", TARGET_WIDTH, ROW_HEIGHT, skins_dir=skins_dir)
     defs["modNative_action_76x56"] = build_cell_definition("action", MORE_WIDTH, ROW_HEIGHT, image_name=ACTION_EDIT_IMAGE, skins_dir=skins_dir)
 
     # 2. Compound row definitions
     row_normal = build_mod_row_definition(skins_dir, layout="normal")
     row_scroll = build_mod_row_definition(skins_dir, layout="scroll")
-    for row in (row_normal, row_scroll):
-        border = _entry("Slot Border", "nativePanelKeyline", {"version": 1, "handleName": "Data"}, tuple(_style_size("mod_row.slot_border")), focus="No")
+    for row, fields in ((row_normal, ROW_FIELDS_NORMAL), (row_scroll, ROW_FIELDS_SCROLL)):
+        bounds = list(_style_size("mod_row.slot_border"))
+        bounds[2] = max(x + w for _, _, (x, _, w, _) in fields)
+        border = _entry("Slot Border", "nativePanelKeyline", {"version": 1, "handleName": "Data"}, tuple(bounds), focus="No")
         border["bounds"]["showWhenDataModelInvalid"] = "Show"   # a1fe936b7
         row["componentsData"].append(border)
     defs["modNativeRowNormal"] = row_normal
@@ -455,18 +459,28 @@ def paint_amount_value(canvas, origin, normalized, revealed, thumb):
 
 
 def render_standalone_mod_row(slot_num="01", source="LFO 1", target="Filter 1 Cutoff",
-                              amount=0.65, polarity="BI", route="ON", width=ROW_FULLWIDTH, height=ROW_HEIGHT):
+                              amount=0.65, polarity="BI", route="ON", width=ROW_FULLWIDTH, height=ROW_HEIGHT, selected=False):
     """Compose the catalogue row from its native field layout and actual skin images."""
     from tempfile import TemporaryDirectory
     im = Image.new("RGBA", (width, height), _style_color("mod_row.surface"))
     pen = ImageDraw.Draw(im)
-    slot_font = semibold(_style_size("mod_row.font.label"))
+    slot_font = bold(_style_size("mod_row.font.label"))
     if slot_font is None:
         raise FileNotFoundError(f"Font file not found in {IMG_DIR}")
     origin = _style_size("mod_matrix.header_center_source") - SOURCE_WIDTH // 2
-    pen.text((_style_size("mod_matrix.slot_num_x"), height // 2), slot_num,
-             fill=_style_color("mod_row.text_label"), font=slot_font, anchor="mm")
-    im.alpha_composite(draw_arrow(ARROW_WIDTH, height), (origin + SOURCE_WIDTH + 6, 0))
+    slot_x = _style_size("mod_matrix.slot_num_x")
+    if selected:
+        theme = _style_size("theme.neon")
+        accent = ImageColor.getrgb(_style_color("theme.neon.flow.0"))
+        marker = Image.new("RGBA", im.size)
+        ImageDraw.Draw(marker).rounded_rectangle(
+            (theme["pad"], 0, origin - theme["pad"] - 1, height - 1),
+            radius=theme["rChip"], fill=accent + (38,), outline=accent + (220,), width=round(theme["frame"]))
+        im.alpha_composite(marker)
+    pen.text((slot_x, height // 2), slot_num,
+             fill=_style_color("theme.neon.flow.0" if selected else "mod_row.text_label"), font=slot_font, anchor="mm")
+    live_token = "mod_row.status_on" if route == "ON" and amount != 0 else "mod_row.status_off"
+    im.alpha_composite(_live_dot(live_token), (origin + LIVE_RECT[0], LIVE_RECT[1]))
     values = {"SOURCE": source, "TARGET": target, "AMOUNT": f"{amount * 100:+.1f}".removesuffix(".0") + "%",
               "POLARITY": polarity, "ROUTE": route}
     with TemporaryDirectory() as tmp:
@@ -499,11 +513,19 @@ def render_standalone_mod_row(slot_num="01", source="LFO 1", target="Filter 1 Cu
                     style = data["textStyle"]
                     right = "right" in style["justification"]
                     font = {"bar": _style_size("mod_row.font.amount_preview"), "list": _style_size("selector.dropdown.preview_font")}.get(kind, style["font"]["height"])
-                    label_font = semibold(font)
+                    label_font = bold(font)
                     if label_font is None:
                         raise FileNotFoundError(f"Font file not found in {IMG_DIR}")
-                    pen.text((cx + (cw if right else cw // 2), cy + ch // 2), values[caption],
+                    value = values[caption]
+                    if label_font.getlength(value) > cw:
+                        while value and label_font.getlength(value + "…") > cw:
+                            value = value[:-1]
+                        value += "…"
+                    pen.text((cx + (cw if right else cw // 2), cy + ch // 2), value,
                              fill="#" + style["colour"][-6:], font=label_font, anchor="rm" if right else "mm")
+            if route == "OFF" and caption != "ROUTE":
+                shade = Image.new("RGBA", (w, h), ImageColor.getrgb(_style_color("mod_row.surface")) + (64,))
+                im.alpha_composite(shade, (x, y))
     return im
 
 
@@ -520,6 +542,34 @@ def _live_dot(token, size=LIVE_SIZE):
     return dot
 
 
+def _write_live_strip(directory):
+    image = Image.new("RGBA", (LIVE_SIZE, 2 * LIVE_SIZE))
+    image.paste(_live_dot("mod_row.status_off"), (0, 0))
+    image.paste(_live_dot("mod_row.status_on"), (0, LIVE_SIZE))
+    save_png_filter0(image, directory / LIVE_IMAGE)
+
+
+PAGER_IMAGE = "mod_targets_pages.png"
+
+
+def render_pager_strip():
+    """The page selector of the targets page (`Page arrows` of `nativeModulationEditor`), a film strip of four frames over the page state: no pager, the first
+    page (previous dimmed), a middle page, the last page (next dimmed). One button box (`mod_row.pager`), the previous arrow in its left half, the next arrow
+    in its right half; the page text is a host label over the middle."""
+    from components.style import dim_artwork
+    width, height = _style_size("mod_row.pager")
+    strip = Image.new("RGBA", (width, 4 * height))
+    arrows = [action_art(icon=icon, look="ghost", height=height) for icon in ("move_left", "move_right")]
+    for frame, dimmed in ((1, (False, True)), (2, (False, False)), (3, (True, False))):
+        face = in_slot(action_art(text=" ", width=width, height=height), (width, height))
+        for side, arrow in enumerate(arrows):
+            art = dim_artwork(arrow) if dimmed[side] else arrow
+            x = (0 if side == 0 else width - art.width)
+            face.alpha_composite(art, (x, (height - art.height) // 2))
+        strip.paste(face, (0, frame * height))
+    return strip
+
+
 def write_assets(dest_dir=IMG_DIR):
     """Export the runtime assets and standalone component catalog artwork; every stale PNG of the folder is deleted first."""
     dest_dir = Path(dest_dir)
@@ -531,15 +581,14 @@ def write_assets(dest_dir=IMG_DIR):
 
     # Standalone row at fullwidth (1280px) and its inactive (disabled) look
     row_populated = render_standalone_mod_row(
-        slot_num="01", source="LFO 1", target="Filter 1 Cutoff", amount=0.65, polarity="BI", route="ON"
+        slot_num="01", source="Movement Macro", target="Filter 1 Cutoff", amount=0.65, polarity="BI", route="ON", selected=True
     )
     row_populated.save(dest_dir / "catalog-mod-row.png")
-    dim_artwork(render_standalone_mod_row(
-        slot_num="--", source="---", target="---", amount=0.0, polarity="UNI", route="OFF"
-    )).save(dest_dir / "inactive.png")
+    render_standalone_mod_row(
+        slot_num="02", source="LFO 2", target="Osc A Volume", amount=-0.35, polarity="UNI", route="OFF"
+    ).save(dest_dir / "inactive.png")
 
-    for filename, token in ((LIVE_ON_IMAGE, "mod_row.status_on"), (LIVE_OFF_IMAGE, "mod_row.status_off")):
-        _live_dot(token).save(dest_dir / filename)
+    _write_live_strip(dest_dir)
 
     arr = draw_arrow(ARROW_WIDTH, ROW_HEIGHT)
     if arr:
@@ -575,7 +624,7 @@ __all__ = [
     "ROW_FULLWIDTH",
     "ROW_FIELDS_NORMAL",
     "ROW_FIELDS_SCROLL",
-    "semibold",
+    "bold",
     "ACTION_EDIT_IMAGE",
     "action_face",
     "write_action_face",

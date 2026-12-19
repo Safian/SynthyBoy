@@ -1,44 +1,17 @@
 # MPC host scripting (Lua) and control surface
 
-Fact sheet only. **Agent recommendation, not tried on a device: the plugin's release zip does not write the device rootfs or device scripts. Whether a separate, optional device script could use the Lua API is open.** It is recorded so that
-nobody re-derives it and so that "can the plugin change the host tab / turn a Q-Link?" has an answer.
+What the host's own scripting API offers and what a VST2 plugin can reach of it. Agent recommendation: the plugin's release zip writes neither the device rootfs nor device scripts.
 
-The paths below are the plotter-info folder
-`.hw-local/mpc-knowledge/plotter-info/`
-(short: `$SP`); they are local to the machine that read them and may be cleaned.
+Source of the host facts below: the strings of the XL host executable (MPC OS 3.10.1) and the stock device script `mpkMiniMkIV.lua`, both read outside this repository.
 
 ## Facts
 
-- The host (MPC OS 3.10.1) embeds a **sol2 Lua scripting API** (Lua 5.4: search path
-  `/usr/local/share/lua/5.4/?.lua`, sol2 type-name strings, `ScriptRunner::Impl::RunScriptNow(juce::File)`
-  and `DriveAdded` run on a `ThreadPool`). `opened source: $SP/MPC.strings` (strings of the host binary;
-  lines ~159002, ~7690-7711, ~123664).
-- **API surface for Q-Links:** `mpc.controlSurface.qlinks` described as "16 Q-Link knobs, with Touch and
-  Twist functionality"; members `GetNumQLinks`, `Touch` ("a single, instantaneous, on/off touch of the
-  knob"), `Rotate` (rotate position by a delta -127..127, optional fine adjust), `SetPosition` (0-127),
-  `GetPosition`, `SetValue` / `GetValue`, target name, `ValueString`. `opened source: $SP/MPC.strings`
-  lines ~123975-123995 (the doc strings are the host's own). Stock use: `$SP/mpkMiniMkIV.lua` reads
-  `mpc.controlSurface.qlinks[i]` and `.GetNumQLinks()` (lines 262, 437) and registers CC mappings through
-  `...controlSurface.qlinks.AddInfiniteCCToQLink / RemoveInfiniteCCToQLink / SetQLinkFineAdjust`
-  (lines 993-1093).
-- **Device scripts live in `/usr/share/Akai/SME0/Devices/Akai/*.lua` on the device**:
-  HYPOTHESIS. The strings contain `/usr/share/Akai/SME0/...` (Firmware, UpdateImages) and the stock script
-  `mpkMiniMkIV.lua` is a device script, but the exact `Devices/Akai` directory string was NOT found in
-  `MPC.strings`; the path came from an earlier on-device look and is not re-checked here.
-- **XL control surface = ALSA rawmidi `hw:0,0,1`, only sysex seen at idle**: HYPOTHESIS / not
-  re-verified. The host links `snd_rawmidi_*` (`$SP/MPC.strings` line ~7117), but no log of the device
-  node or of the idle sysex was found under `.hw-local/mpc-perf/xl-qlink-turn-2026-11-21/` (it holds only
-  `pq.sh` and `shots/final-composed.png`) nor in `docs/`.
-- **An `LD_PRELOAD` shim (hwctl) could inject MIDI, but the host ignored CC ticks**: the shim exists
-  (`docs/MPC.md`: on the Key 61 `hwctl` / `stepq.py` inject knob increments; the XL has no knob
-  injector). The "host ignored CC ticks" result on the XL is HYPOTHESIS: no raw log was found in
-  the evidence dirs searched.
-- **No path found for a plugin to change the host tab or page.** The `audioMaster` attempt remains
-  unverified on a device (`docs/MPC.md` "Per the SDK documentation / not yet verified on the device";
-  so "not found" = not tried / not found, not "proven impossible"). Skin action strings present in the host: `SubTab/`, `CurrentSubTab`,
-  `PageIndex/Set/`, `PageIndex ` (`$SP/MPC.strings` lines ~129700-129706). `SubTab/<n>` is only reached
-  by a host touch (HYPOTHESIS: from skin behaviour; no script/plugin route seen). `PageIndex/Set/1,N` is
-  the Q-Link bank selector (HYPOTHESIS: matches the skin generator's use, not re-checked on the device).
+- The host embeds a **sol2 Lua scripting API** (Lua 5.4: search path `/usr/local/share/lua/5.4/?.lua`, sol2 type-name strings, `ScriptRunner::Impl::RunScriptNow(juce::File)` and `DriveAdded` run on a `ThreadPool`).
+- **API surface for Q-Links:** `mpc.controlSurface.qlinks`, described by the host's own doc strings as "16 Q-Link knobs, with Touch and Twist functionality"; members `GetNumQLinks`, `Touch` ("a single, instantaneous, on/off touch of the knob"), `Rotate` (rotate position by a delta -127..127, optional fine adjust), `SetPosition` (0-127), `GetPosition`, `SetValue` / `GetValue`, target name, `ValueString`. The stock script reads `mpc.controlSurface.qlinks[i]` and `.GetNumQLinks()` and registers CC mappings through `AddInfiniteCCToQLink`, `RemoveInfiniteCCToQLink` and `SetQLinkFineAdjust`.
+- **No route from a VST2 plugin to the host's Lua state**: the SDK host contract names none, so the Q-Link members above are reachable only from a device script.
+- **No path for a plugin to change the host tab or page**: the SDK names none. Skin action strings present in the host: `SubTab/`, `CurrentSubTab`, `PageIndex/Set/`, `PageIndex `. HYPOTHESIS: `SubTab/<n>` is reached only by a host touch; `PageIndex/Set/1,N` is the Q-Link bank selector (it matches the skin generator's use).
+- HYPOTHESIS: device scripts live in `/usr/share/Akai/SME0/Devices/Akai/*.lua`. The strings contain `/usr/share/Akai/SME0/...` (Firmware, UpdateImages), but not the `Devices/Akai` directory itself.
+- HYPOTHESIS: the XL control surface is the ALSA rawmidi node `hw:0,0,1`. The host links `snd_rawmidi_*`; no log of the node exists.
 
 ## Pad Perform data on MPC OS 3.10.1.12
 
@@ -46,7 +19,7 @@ The gzip-compressed XPJ project contains JSON after its five-line ACVS header. I
 
 The selected track's program also stores `padNoteMap.noteForPad`. The XPJ fields alone do not establish the resolved live pad labels, the identity of the Pad Perform bank, or a notification on bank changes. In particular, the separate field `currentAssignablePadBank` needs independent identification. The Akai XL manual (v3.10.1, pp. 81–82) documents the factory Pad Perform window as displaying the current bank.
 
-Opened sources: the XL and Key 61 project originals under `.hw-local/mpc-perf/xl-load-incident-7b5a79da/project-originals/`; the XL manual under `.hw-local/mpc-knowledge/manuals-extended/`. Earlier Key 61 hardware measurements correlated raw pad input with its resulting MIDI pitch (see `docs/MPC.md`, device level sweep). Those measurements required sending pad events.
+Opened sources: the XL and Key 61 project originals; the XL manual.
 
 ### Live factory Pad Perform dependencies (read-only device inspection)
 
@@ -69,13 +42,8 @@ So no read path exists for a plugin that stays inside the VST2 contract, and non
 
 Oscillator Setup also uses the note values the host resolves. With From Akai Hardware on, real-time Note On events, or Note On events while transport is stopped, toggle the current oscillator’s Transpose Snap pitch class. The events continue through the sound path. The note bits are combined on the MIDI thread and applied on the UI thread, preserving Snap Note and cancelling the input session when the oscillator or editor changes.
 
-## Not tried
-
-- Writing scripts or files under `/usr/share/Akai` (rootfs): agent recommendation, not tried; not ruled out.
-- Using `qlinks.Touch/Rotate/SetPosition` to drive knobs from the plugin: no route from a VST2 plugin to the
-  host's Lua state was found; it would need a device script (see above).
-
 ## Open questions
 
-- Does any `audioMaster` opcode switch tab / page (unverified on hardware, see `docs/MPC.md`)?
-- Re-measure and keep a raw log for the XL rawmidi node and the CC-tick injection.
+- Does any `audioMaster` opcode switch the host tab or page? The SDK describes none.
+- Can a separate, optional device script under `/usr/share/Akai` use the Lua API for the plugin (for example to turn a Q-Link)? No source describes installing one.
+- Which node is the XL control surface, and does the host act on controller messages injected there? No log exists.

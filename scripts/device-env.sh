@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # SynthyBoy - device-env.sh NAME: print the value of a device setting (MPC_K61_HOST, MPC_XL_HOST: user@address).
+#             device-env.sh --ssh-options: print the ssh options of every device connection, on one line.
 # Copyright (C) 2026 Safian Szabolcs
 # SPDX-License-Identifier: AGPL-3.0-or-later
 #
@@ -7,10 +8,15 @@
 # plain NAME=value lines of ${MPC_TOOLS}/devices.env (a private file outside the repository). MPC_TOOLS defaults to
 # .hw-local/mpc-tools in the folder that holds the checkout. A setting found in neither place is an error that names both.
 # Use: host=$(bash scripts/device-env.sh MPC_K61_HOST) || exit 2
+#
+# The one place of the ssh options too: the host key of a device is not checked and not stored, no password prompt (BatchMode), key or no
+# authentication, a short connect timeout.
+# Use: ssh $(bash scripts/device-env.sh --ssh-options) "$host" command    (no option holds a space)
 set -eu
 case "${1-}" in
-    -h|--help) sed -n '2,9p' "$0"; exit 0 ;;
-    "") echo "usage: device-env.sh NAME" >&2; exit 2 ;;
+    -h|--help) sed -n '2,14p' "$0"; exit 0 ;;
+    --ssh-options) echo "-o BatchMode=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o ConnectTimeout=8 -o PreferredAuthentications=publickey,none"; exit 0 ;;
+    "") echo "usage: device-env.sh NAME | --ssh-options" >&2; exit 2 ;;
 esac
 name=$1
 value=${!name-}

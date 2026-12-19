@@ -44,7 +44,7 @@ constexpr float kPresetFadeSeconds = 0.008f;
 /** An output peak at or below this (-120 dBFS, 36 dB under one 16 bit step) counts as silent: a preset change then needs no ramp. */
 constexpr float kPresetSilentPeak = 1.0e-6f;
 /** The notes and controllers that arrive between a preset change and its swap are kept (not lost) and played in the new preset; a ramp of 8 ms and one block hold a few of them, 64 is far above what a player or a
-    sequencer sends in that time. The ones beyond it are dropped (counted in presetEventsDropped ()). */
+    sequencer sends in that time. A host stop cancels older events. If it fills, an ordinary event is dropped and a release replaces the old stream with an All Sound Off and that release. */
 constexpr int kPresetDeferredEvents = 64;
 
 /** The classification of the block snapshot (SynthEngine::process, "block snapshot"): true for a table position that only the effect racks read, so that a changed value does not make the voices drop what they
@@ -137,29 +137,13 @@ public:
     int latencySamples() const noexcept override { return reportedLatency.load (std::memory_order_relaxed); }
     void setTuningSource (const tuning::ITuningSource* s) noexcept override { noteTuning.setSource (s); paramGen.fetch_add (1u, std::memory_order_release); }
     bool copyReadout (LiveValues& out) const noexcept override;
+    uint32_t mixerRouteSnapshot() const noexcept override { return liveMixerRoute.load (std::memory_order_relaxed); }
     void requestMeters() noexcept override { meterHold.store (kMeterHoldBlocks, std::memory_order_relaxed); }
     void silence() noexcept override;
     bool takeClipFlag() noexcept override { return clipFlag.exchange (false, std::memory_order_relaxed); }
     // Both masks live in ONE atomic (mute bits 0..9, solo bits 16..25): a load that replaces them (setMixerMasks) is one store, so the audio thread can never run a block on a mix of the old
     // mute and the new solo mask (with two atomics that was one 32-frame block of a wrong mix at every load that changed both).
-    static constexpr uint32_t kMixerMuteBits = 0x3ffu, kMixerSoloShift = 16u, kMixerSoloBits = kMixerMuteBits << kMixerSoloShift;
-    void setMixerSolo (int strip, bool solo) noexcept override
-    {
-        if (strip >= 0 && strip < 10)
-        {
-            const uint32_t bit = 1u << (strip + kMixerSoloShift);
-            if (solo) mixerMasks.fetch_or (bit, std::memory_order_relaxed);
-            else mixerMasks.fetch_and (~bit, std::memory_order_relaxed);
-        }
-    }
-    void setMixerMute (int strip, bool mute) noexcept override
-    {
-        if (strip >= 0 && strip < 10)
-        {
-            if (mute) mixerMasks.fetch_or (1u << strip, std::memory_order_relaxed);
-            else mixerMasks.fetch_and (~(1u << strip), std::memory_order_relaxed);
-        }
-    }
+    static constexpr uint32_t kMixerMuteBits = 0x3ffu, kMixerSoloShift = 16u;
     bool mixerSolo (int strip) const noexcept override
     {
         return strip >= 0 && strip < 10 && (mixerMasks.load (std::memory_order_relaxed) & (1u << (strip + kMixerSoloShift))) != 0;
@@ -168,11 +152,9 @@ public:
     {
         return strip >= 0 && strip < 10 && (mixerMasks.load (std::memory_order_relaxed) & (1u << strip)) != 0;
     }
-    void clearMixerSolo() noexcept override { mixerMasks.fetch_and (~kMixerSoloBits, std::memory_order_relaxed); }
-    void clearMixerMute() noexcept override { mixerMasks.fetch_and (~kMixerMuteBits, std::memory_order_relaxed); }
     void setMixerMasks (unsigned mute, unsigned solo) noexcept override
     {
-        mixerMasks.store ((mute & kMixerMuteBits) | ((solo & kMixerMuteBits) << kMixerSoloShift), std::memory_order_relaxed);
+        mixerMasks.store ((mute & kMixerMuteBits) | ((solo & kMixerMuteBits) << kMixerSoloShift), std::memory_order_release);
     }
     void setVoiceCountAlpha (float a) noexcept { voiceCountAlphaExplicit.store (true, std::memory_order_relaxed); voiceCountAlpha.store (std::clamp (a, 0.0f, 1.0f), std::memory_order_relaxed); }
     float voiceCountGain() const noexcept { return lastVoiceCountGain.load (std::memory_order_relaxed); }
@@ -194,6 +176,7 @@ private:
     // the key clip player (params clip.*): a key plays the notes of one clip transposed to it; the last key held plays, the one before returns when it is released
     bool clipActive() const noexcept;
     double clipGridNextSample() const noexcept;
+    void queueClipOff() noexcept;
     void finishClipOff() noexcept;
     void clipKeyOn (const Event& e) noexcept;
     void clipKeyOff (const Event& e) noexcept;
@@ -214,6 +197,7 @@ private:
     void extOffsetSchedule (double windowStartSample) noexcept;
     int nextSequencerFrames (int pos, int maxFrames) const noexcept;
     void advanceSequencers (int frames) noexcept;
+    void stopChannelSequencers (int channel) noexcept;
     void resetSequencers() noexcept;
     uint32_t nextSeqRng() noexcept;
     void setSustain (int channel, bool down) noexcept;
@@ -221,7 +205,7 @@ private:
     void startNote (const Pressed& n, bool fromRecall, const Voice* releasing) noexcept;
     void removePressed (int playedKey, int channel) noexcept;
     bool hasVoice (const Pressed& n) const noexcept;
-    /** The velocity the global modulation sources read: that of the most recently pressed key that is still held, the one of the last note once all keys are up (the source plug-in, m-491). */
+    /** The velocity the global modulation sources read: that of the most recently pressed key that is still held, the one of the last note once all keys are up (the source plug-in). */
     float modVelocity() const noexcept;
     void updateFreeRunRateMod() noexcept;
     int polyphonyLimit() const noexcept;
@@ -303,6 +287,9 @@ private:
     std::atomic<int> liveNumGrains[4];
     std::atomic<float> liveGrainPos[4][LiveValues::kReadGrains], liveGrainLife[4][LiveValues::kReadGrains];
     std::atomic<float> liveVoiceStep[LiveValues::kReadVoices];
+    std::atomic<float> liveFilterVoiceCutoff[2][LiveValues::kReadVoices];
+    uint64_t globalModActivity = 0, idleModActivity = 0;
+    std::atomic<uint64_t> liveModActivity { 0 };
     std::atomic<float> liveEnvVoiceStage[LiveValues::kNumEnvs][LiveValues::kReadVoices], liveEnvVoiceFrac[LiveValues::kNumEnvs][LiveValues::kReadVoices];   // the fine stage and fraction of every envelope in the newest voices (newest first)
     std::atomic<float> liveLfoVoicePhase[LiveValues::kNumLfos][LiveValues::kReadVoices];   // the cycle position of every LFO in the newest voices (newest first)
     std::atomic<int> liveNumLfoVoices { 0 };
@@ -310,6 +297,7 @@ private:
     std::atomic<int> multiZone[4], multiKey[4];   // the zone and key of the last multisample note (read-out)
     std::atomic<uint32_t> blockCounter { 0 };
     // the live read-out (written at the end of a block, read by the display)
+    std::atomic<float> liveNewestVoiceAge {-1.0f};
     std::atomic<float> liveSource[LiveValues::kMaxSources], liveLfo[LiveValues::kNumLfos], liveEnvStage[LiveValues::kNumEnvs], liveEnvPos[LiveValues::kNumEnvs], liveEnvFine[LiveValues::kNumEnvs], liveEnvFineFrac[LiveValues::kNumEnvs], liveTarget[LiveValues::kMaxTargets], liveStripPeak[LiveValues::kMaxStrips];
     std::atomic<int> liveNumTargets { 0 }, pendingTargets[LiveValues::kMaxTargets];
     std::atomic<int> pendingCount { 0 };
@@ -317,12 +305,15 @@ private:
     std::unique_ptr<spectral::Scratch> spectralScratch;
 
     std::vector<std::unique_ptr<Voice>> voices;
+    VoiceReadout voiceReadout[kMaxVoices + kSpareVoices] = {};
+    AudioCutoffState voiceAudioCut[kMaxVoices + kSpareVoices] = {};   // per voice pool slot, outside the Voice (sizeof (Voice) is guarded)
     float heldSrc[kNumSourceIds] = {};   // the source values of the voice the global modulation read last
     bool heldSrcValid = false;
     struct ClipHeld { Event on; };
     ClipHeld clipHeld[64];
     int numClipHeld = 0;
-    int clipPlaying[16] = {}, numClipPlaying = 0, clipPlayChannel = 0;
+    int clipPlaying[16] = {}, numClipPlaying = 0;
+    Event clipPlayOwner {};  // the key and channel that launched the current clip
     Event clipLaunchEvent {};   // a key clip launch waiting for the next grid point of the launch quantise (clip.quantize > 0)
     bool clipLaunchPending = false;
     bool clipStopPending = false;
@@ -331,13 +322,13 @@ private:
 
     // imported Arp0 runtime state (audio thread only, zero heap allocations)
     struct SeqHeldKey { int key = 0, channel = 0; float velocity = 0.0f; uint32_t order = 0; };
-    struct SeqActiveNote { int key = 0, channel = 0, sourceKey = -1; int32_t noteId = -1; double offSample = 0.0; bool gated = true; bool active = false; };
+    struct SeqActiveNote { int key = 0, channel = 0, sourceKey = -1; int32_t noteId = -1; double offSample = 0.0; bool gated = true; bool active = false; bool stepped = false; };
     SeqHeldKey arpHeld[64] = {};
     int numArpHeld = 0;
     uint32_t arpOrderCounter = 0;
     SeqActiveNote arpActiveNotes[64] = {};
-    int arpChordNotes[256] = {};
-    float arpChordVel[256] = {};
+    struct ArpChordNote { int key = 0, channel = 0; float velocity = 0.0f; };
+    ArpChordNote arpChord[256] = {};
     int arpChordLen = 0, arpPerm[256] = {}, arpLastIdx = -1;
     int arpStepIdx = 0;
     double seqSampleClock = 0.0, arpNextStepSample = 0.0, arpPatBeat = 0.0;
@@ -452,7 +443,7 @@ private:
     void clearVoiceResourceBatches() noexcept;
     void serviceVoiceResourceRequests() noexcept;
     float mixL[4][kControlPeriod] = {}, mixR[4][kControlPeriod] = {}; // Main, Bus 1, Bus 2, Direct of the current period
-    // the level meters of the mixer (LiveValues::stripPeak, audio thread only until writeReadout publishes them): per strip (Sub, A, B, C, Noise, Filter 1, Filter 2, Bus 1, Bus 2, Master) the peak of this block and the
+    // the level meters of the mixer (LiveValues::stripPeak, audio thread only until writeReadout publishes them): per strip (A, B, C, D, Noise, Filter 1, Filter 2, Bus 1, Bus 2, Master) the peak of this block and the
     // shown level (the peak with a slow release); stripMixL/R collect actual stereo voice samples for one control period.
     // the source strips (0 .. 6) are measured while meterHold > 0: requestMeters () sets it, every measured block takes one off (a request that arrives meanwhile is not overwritten: compare and exchange)
     static constexpr int kMeterHoldBlocks = 256;
@@ -466,6 +457,8 @@ private:
     int stereoHoldFrames[2][LiveValues::kMaxStrips] = {}, stereoClipFrames[2][LiveValues::kMaxStrips] = {};
     std::atomic<float> liveStereoMeter[6][LiveValues::kMaxStrips] {};
     std::atomic<float> liveMasterPeakL { 0.0f }, liveMasterPeakR { 0.0f };
+    std::atomic<uint32_t> liveMixerRoute { 0u };
+    uint32_t mixerRouteEpoch = 0; // the base epoch associated with the previous effective closure
     std::atomic<uint32_t> liveFxAsleep { 0u };   // LiveValues::fxAsleep: written by the audio thread when a bit changes (process), read by copyReadout
     uint32_t fxAsleepShown = 0;                  // the audio thread's copy of it
     float masterBlockPeakL = 0.0f, masterBlockPeakR = 0.0f;
@@ -512,8 +505,8 @@ private:
     Pressed pressed[64];
     int numPressed = 0;
     float effBend[numChannels] = {};
-    float macroOverride[8] = {};
-    bool macroOverridden[8] = {};
+    float macroOverride[kNumMacros] = {};
+    bool macroOverridden[kNumMacros] = {};
     int lastXyzMode = 0;
     int blockFramesLeft = 0;   // frames from the start of the chunk being processed to the end of the host block (the rest of the block of a note on)
     bool sustainDown[numChannels] = {};
@@ -538,13 +531,15 @@ private:
     bool classicNoiseGenContext = false; // an imported generated noise source is present (it draws from the shared stream at every note start)
     int routedLfoCount() const noexcept; // the LFOs of the modulation matrix that move the source preset's shared start cursor (see the definition)
     classicwt::PrngProfile noiseGenProfileOf (const Voice* starting) const noexcept; // the noise generator draw row of a polyphonic note by the keys held (the voices that are active and not released, besides `starting`)
-    // ---- the preset change (beginPreset): setPresetParams counts a stage, beginPreset counts a request; the audio thread keeps the parameters and the content of the block before until the swap
+    // ---- the preset change (beginPreset): setPresetParams counts a stage, beginPreset counts a request and publishes the stage count it covers; the audio thread keeps the parameters and the content of the block before until the swap
     std::atomic<uint32_t> presetStaged { 0 };      // setPresetParams calls
     std::atomic<uint32_t> presetRequest { 0 };     // beginPreset calls
+    std::atomic<uint32_t> presetTarget { 0 };      // beginPreset: the stage count that request covers
     std::atomic<uint32_t> presetSwapCount { 0 };   // swaps done (audio thread writes)
     std::atomic<uint32_t> presetDropped { 0 };
     uint32_t presetSeen = 0;                       // audio thread: the request count the last decision saw
-    uint32_t presetApplied = 0;                    // audio thread: the request count of the last swap (the parameters of the stages up to it are in the snapshot)
+    uint32_t presetTargetSeen = 0;                 // audio thread: the stage count of the request the last decision saw
+    uint32_t presetApplied = 0;                    // audio thread: the stage count of the last swap (the parameters of the stages up to it are in the snapshot)
     bool presetFading = false;                     // audio thread: the old output is on its way down
     int presetFadeLeft = 0, presetFadeTotal = 1;   // samples
     bool snapMasterGain = false;                   // audio thread: the master gain takes its target at once at the next control period
@@ -563,5 +558,19 @@ private:
     const int noSmoothingIndex;
     const int convolveOnIndex;   // "convolve.on" (publishStats: no function-local static on the audio thread)
 };
+template <class F> inline void SynthEngine::forEachActive (F&& f) noexcept
+{
+    if (globals.referenceControl)
+    {
+        for (size_t i = 0; i < voices.size(); ++i)
+            if (voices[i]->isActive())
+                f (static_cast<int> (i));
+        return;
+    }
+    // a snapshot of the set: what f (i) does to voice i (a tick that ends it) does not change the other voices, so the set is the one the loop over the pool visits
+    for (uint64_t m = activeMask; m != 0; m &= m - 1)
+        f (__builtin_ctzll (m));
+}
+
 } // namespace synth
 } // namespace synthyboy

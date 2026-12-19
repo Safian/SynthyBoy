@@ -20,6 +20,7 @@
 #endif
 
 #include "fx_dsp.h"
+#include "synthyboy/reverb_model.h"
 
 namespace synthyboy
 {
@@ -52,7 +53,7 @@ struct MixGains
 };
 
 // Fourth-order expansion of the fractional-delay all-pass coefficient about half a tick.
-// The small endpoint offsets are present even on a stationary Vintage tap (m-668).
+// The small endpoint offsets are present even on a stationary Vintage tap.
 constexpr float vintageTapCoefficient (float fraction) noexcept
 {
     const float s = (1.0f - 2.0f * fraction) / 3.0f;
@@ -772,11 +773,10 @@ private:
 
     void prepareFdn() noexcept
     {
-        static const float kD[kLines] = { 6753.2f, 9278.4f, 7704.5f, 11328.5f, 9701.12f, 5512.5f, 8480.45f, 5638.65f,
-                                          3120.73f, 3429.5f, 3626.37f, 7713.52f, 4521.54f, 6518.97f, 5265.56f, 5630.25f };
+        const auto& kD = reverbmodel::kFdnLengths;
         const float rate = static_cast<float> (sampleRate) / 44100.0f;
-        const float sizeMult = std::exp2 (4.0f * p.size - 3.0f);
-        const float T = std::clamp (p.decay, 0.1f, 100.0f);
+        const float sizeMult = reverbmodel::fdnScale (p.size);
+        const float T = reverbmodel::decaySeconds (0, p.decay, p.feedback);
         for (int k = 0; k < kLines; ++k)
         {
             fdnLen[k] = sizeMult * kD[k] * rate;
@@ -799,7 +799,7 @@ private:
     }
     void fdnSample (float inL, float inR, float c0, float s0, float& outL, float& outR) noexcept
     {
-        static constexpr int kA[kLines] = { 1001, 799, 933, 876, 895, 807, 907, 853, 957, 1019, 711, 567, 833, 779, 663, 997 };
+        const auto& kA = reverbmodel::kFdnAllpass;
         const int lPos = fdnPos, lMask = fdnMask;
         const int aPos = fdnApPos, aMask = fdnApMask;
         const int nextAPos = (aPos + 1) & aMask;
@@ -1091,7 +1091,7 @@ private:
         float hallFbGain = 0.0f, hallLpCoef = 0.5f, hallModDepth = 0.0f;
         float hallModCos[2][3] = {}, hallModSin[2][3] = {}; // per allpass: cos / sin of the start phase of its delay sweep (right: left + pi)
         double hallLfoDc = 1.0, hallLfoDs = 0.0;            // one step of the sweep (rotation per sample)
-        float hallCorrB0[2] = {}, hallCorrB1[2] = {}, hallCorrA1[2] = {};   // two first order shelves in the loop that shape its loss per pass (m-444)
+        float hallCorrB0[2] = {}, hallCorrB1[2] = {}, hallCorrA1[2] = {};   // two first order shelves in the loop that shape its loss per pass
         // type 3 (vintage): everything that depends only on the parameters and the sample rate, once per call of process ()
         float vRatio = 1.0f, vInDelay = 0.0f, vInC = 0.3f, vApC = 0.3f, vLpCoef = 0.0f, vApDelay[4] = {}, vLen[2][8] = {}, vGain[2][8] = {};
         DelayLine::CubicTap vInTap, vApTap[4], vCombTap[2][8]; // the cubic read positions of the input all-pass, four in the row, and unmodulated combs
@@ -1101,12 +1101,15 @@ private:
         float plInC0 = 0.73f, plInC1 = 0.63f, plApMod = -0.67f, plApFix = 0.5025f, plGain = 0.5f, plModBase[2] = {};
         DelayLine::CubicTap plInTap[4], plModTap[2], plD1Tap[2], plAp2Tap[2], plD2Tap[2], plOutTapL[7], plOutTapR[7];
     };
-    static constexpr int kC[8] = { 1116, 1188, 1277, 1356, 1422, 1491, 1557, 1617 }; // the comb lengths of the vintage type (samples at 44.1 kHz)
-    static constexpr int kAp[4] = { 556, 441, 341, 225 };                             // its all-pass lengths
+    static constexpr auto& kC = reverbmodel::kVintageComb;
+    static constexpr int kAp[4] = { 556, 441, 341, 225 }; // its all-pass lengths
     static float gainFor (float roundTrip, float T) noexcept { return std::min (std::exp (-kLn1000 * roundTrip / T), 0.9996f); }
 
     static constexpr int kPlateIn[] = { 142, 107, 379, 277 };
-    static constexpr int kPlateMod[] = { 672, 908 }, kPlateD1[] = { 4453, 4217 }, kPlateAp[] = { 1800, 2656 }, kPlateD2[] = { 3720, 3163 };
+    static constexpr auto& kPlateMod = reverbmodel::kPlateMod;
+    static constexpr auto& kPlateD1 = reverbmodel::kPlateD1;
+    static constexpr auto& kPlateAp = reverbmodel::kPlateAp;
+    static constexpr auto& kPlateD2 = reverbmodel::kPlateD2;
 
     void prepareClassicVintage (CoreCfg& c) noexcept
     {
@@ -1170,10 +1173,8 @@ private:
         const float sr = static_cast<float> (sampleRate);
         CoreCfg& c = cfg;
         const bool hallClassic = (type == 2 && p.classicWetGain >= 0.0f);
-        c.sizeScale = hallClassic ? std::exp2 ((p.size - 0.5f) * 4.6f) : std::exp2 ((p.size - 0.5f) * 3.0f);
-        float T = std::max (std::clamp (p.decay, 0.1f, 100.0f), 0.05f);
-        if (type == 4 || type == 5)
-            T = std::max (T * std::exp2 ((p.feedback - 0.5f) * 4.0f), 0.05f);
+        c.sizeScale = reverbmodel::coreScale (p.size, hallClassic);
+        const float T = reverbmodel::decaySeconds (type, p.decay, p.feedback);
         c.hallLoActive = c.hallHiActive = false;
         if (hallClassic)
         {
@@ -1199,7 +1200,7 @@ private:
             static constexpr float kHallApLead = 0.9f; // samples the engine tap sits behind the source tap at the nominal delay
             static constexpr float kHallModDepthSec = 0.0019535f, kHallModPhase0 = -0.187f, kHallModPhaseStep = 0.451f;
             static constexpr double kHallModRate = 0.5;
-            static constexpr float kHallLoopGainTrim = 1.026f;   // +0.22 dB per pass: the source decays slower than ours at 100 .. 800 Hz (m-444)
+            static constexpr float kHallLoopGainTrim = 1.026f;   // +0.22 dB per pass: the source decays slower than ours at 100 .. 800 Hz
             static constexpr double kHallLoopCutHz = 1486.0, kHallLoopCutDb = -1.18, kHallLoopBoostHz = 13458.0, kHallLoopBoostDb = 4.5;
             for (int k = 0; k < 3; ++k)
             {
@@ -1229,22 +1230,7 @@ private:
             // t30^2 = ts^2 + td^2, ts = 0.190 s * 2^(5 Size) (the Size term, the whole tail at Delay 0), td = p.decay (the Delay term, seconds).
             // The feedback gain that gives this fall time in the figure-8 loop (loop time tLoop): amplitude gain exp(-kappa tLoop / t30)
             // with kappa = 2 + 1 / (t30 / tLoop - 2), fitted on the fall times of this network over the same grid.
-            const float tsSec = 0.190f * sizeMul;
-            const float tdSec = std::clamp (p.decay, 0.0f, 30.0f);
-            // The source tail also falls faster with the two filter knobs (m-399): t30 at the pad Size 54.7 / Delay 36.5 is 1.95 s at FreqB 0, 1.80 at 35, 1.65 at 100 (Freq 0) and 1.75 / 1.70 / 1.55 s
-            // at Freq 0 / 30 / 100 (FreqB 50). Relative to the grid of the fit (FreqB 35, Freq 0): a factor per knob, piecewise linear in FreqB and linear in Freq.
-            static constexpr float kDampX[] = { 0.0f, 0.2f, 0.35f, 0.5f, 0.7f, 1.0f };
-            static constexpr float kDampY[] = { 1.083f, 1.056f, 1.0f, 0.972f, 0.944f, 0.86f };
-            const float freqKnob = p.lowCut > 20.1f ? std::sqrt (std::clamp (std::log (p.lowCut / 20.0f) / std::log (600.0f), 0.0f, 1.0f)) : 0.0f;
-            const float freqBKnob = std::sqrt (fbX2);
-            float dampFactor = kDampY[5];
-            for (int k = 0; k < 5; ++k)
-                if (freqBKnob <= kDampX[k + 1])
-                {
-                    dampFactor = kDampY[k] + (kDampY[k + 1] - kDampY[k]) * (freqBKnob - kDampX[k]) / (kDampX[k + 1] - kDampX[k]);
-                    break;
-                }
-            const float t30 = std::sqrt (tsSec * tsSec + tdSec * tdSec) * dampFactor * (1.0f - 0.114f * freqKnob);
+            const float t30 = reverbmodel::classicHallT30 (p.size, p.decay, p.lowCut, p.highShelfDb);
             const float tLoopSec = 0.08568f * sizeMul;
             const float ratio = std::max (t30 / tLoopSec, 2.25f);
             const float kappa = 2.0f + 1.0f / (ratio - 2.0f);
@@ -1285,25 +1271,16 @@ private:
         else
         {
             c.T = T;
-            const float ahRaw = std::pow (10.0f, std::clamp (p.highShelfDb, -24.0f, 0.0f) * 0.05f);
-            static const float kRoomK[5] = { 1.45f, 0.40f, 1.0f, 1.0f, 0.80f };
-            float ah = ahRaw;
-            if (type == 5)
-                ah = 1.0f - (1.0f - ahRaw) * 0.35f;
-            else if (type == 4)
-                ah = 1.0f - (1.0f - ahRaw) * kRoomK[std::clamp (p.room, 0, 4)];
-            c.aH = ah;
+            c.aH = reverbmodel::highShelfGain (type, p.room, p.highShelfDb);
             c.aL = 1.0f - std::pow (10.0f, std::clamp (p.lowShelfDb, -24.0f, 0.0f) * 0.05f);
             c.aHs = aHsC;
             c.aLs = aLsC;
         }
-        c.erScale = hallClassic ? std::exp2 ((p.size - 0.5f) * 3.5f) : std::exp2 ((p.erSize - 0.5f) * 3.0f);
-        static const float kEr[6] = { 0.30f, 0.30f, 0.45f, 0.25f, 0.0f, 0.25f }; // by type (Nitrous by room below)
-        static const float kErRoom[5] = { 0.15f, 0.60f, 0.40f, 0.40f, 0.45f };
-        c.erLevel = (p.classicWetGain >= 0.0f && (type == 2 || type == 3)) ? 0.0f : (type == 4 ? kErRoom[std::clamp (p.room, 0, 4)] : kEr[type]);
+        c.erScale = hallClassic ? std::exp2 ((p.size - 0.5f) * 3.5f) : reverbmodel::earlyReflectionScale (p.erSize);
+        c.erLevel = reverbmodel::earlyReflectionLevel (type, p.room, p.classicWetGain >= 0.0f);
         {
-            static constexpr float kL[6] = { 7.3f, 13.1f, 19.7f, 29.3f, 37.9f, 47.1f };
-            static constexpr float kR[6] = { 9.1f, 15.7f, 23.3f, 31.9f, 41.3f, 53.3f };
+            const auto& kL = reverbmodel::kErL;
+            const auto& kR = reverbmodel::kErR;
             const float erMul = 0.001f * sr * c.erScale;
             for (int t = 0; t < 6; ++t)
             {
@@ -1346,8 +1323,8 @@ private:
             c.plInC1 = 0.35f + 0.40f * p.diffA;
             c.plApMod = -(0.4f + 0.45f * p.diffB);
             c.plApFix = 0.75f * (0.4f + 0.45f * p.diffB);
-            const float p0 = (672.0f + 4453.0f + 1800.0f + 3720.0f) / 29761.0f * c.sizeScale;
-            const float p1 = (908.0f + 4217.0f + 2656.0f + 3163.0f) / 29761.0f * c.sizeScale;
+            const float p0 = reverbmodel::plateLoopSeconds (0, c.sizeScale);
+            const float p1 = reverbmodel::plateLoopSeconds (1, c.sizeScale);
             c.plGain = gainFor (0.5f * (p0 + p1), p.classicWetGain >= 0.0f ? c.T * 0.75f : c.T);
             for (int i = 0; i < 4; ++i)
                 c.plInTap[i] = DelayLine::cubicTap (std::max (S (kPlateIn[i]) - 1.0f, 1.0f));
@@ -1359,8 +1336,8 @@ private:
                 c.plAp2Tap[b] = DelayLine::cubicTap (std::max (S (kPlateAp[b]) - 1.0f, 1.0f));
                 c.plD2Tap[b] = DelayLine::cubicTap (std::max (S (kPlateD2[b]) - 1.0f, 1.0f));
             }
-            static constexpr float kOutL[7] = { 266.0f, 2974.0f, 606.5f, 1996.0f, 1990.0f, 187.0f, 1066.0f };
-            static constexpr float kOutR[7] = { 353.0f, 3627.0f, 1228.0f, 2673.0f, 2111.0f, 335.0f, 121.0f };
+            const auto& kOutL = reverbmodel::kPlateOutL;
+            const auto& kOutR = reverbmodel::kPlateOutR;
             for (int t = 0; t < 7; ++t)
             {
                 c.plOutTapL[t] = DelayLine::cubicTap (std::max (kOutL[t] * sc, 1.0f));
@@ -1394,18 +1371,17 @@ private:
     void coreNetTargets (int type) noexcept
     {
         const float sr = static_cast<float> (sampleRate);
-        static const float kHall[8] = { 41.7f, 53.9f, 61.3f, 71.1f, 79.7f, 89.9f, 101.3f, 113.9f };
+        const auto& kHall = reverbmodel::kHall;
         // L/R-balanced Hall tank lengths so even (L) and odd (R) injections share identical average delay (~77 ms)
         // Logarithmic-prime Hall lengths and deeper tank all-passes remove arithmetic comb nulls and add the ~350 ms diffusion build-up
         static const float kHallClassic[8] = { 37.3f, 44.9f, 64.1f, 53.3f, 91.9f, 76.9f, 109.3f, 127.7f };
-        static const float kBasin[8] = { 17.3f, 21.1f, 23.9f, 27.7f, 31.3f, 34.9f, 39.1f, 43.7f };
-        static const float kApHall[8] = { 4.3f, 5.1f, 6.7f, 7.9f, 9.1f, 10.9f, 12.7f, 14.3f };
+        const auto& kBasin = reverbmodel::kBasin;
+        const auto& kApHall = reverbmodel::kApHall;
         static const float kApHallClassic[8] = { 11.3f, 13.7f, 17.3f, 19.9f, 23.3f, 27.1f, 31.3f, 37.9f };
-        static const float kApBasin[8] = { 2.3f, 3.1f, 3.7f, 4.3f, 5.3f, 6.1f, 7.1f, 8.3f };
+        const auto& kApBasin = reverbmodel::kApBasin;
         static const float kInHall[4] = { 5.3f, 7.9f, 11.3f, 13.7f };
         static const float kInHallClassic[4] = { 5.9f, 10.7f, 5.9f, 10.7f };
         static const float kInBasin[4] = { 2.9f, 4.1f, 5.7f, 7.3f };
-        static const float kRooms[5][3] = { { 24, 32, 18 }, { 6.3f, 4.1f, 3.0f }, { 9.0f, 5.5f, 3.5f }, { 7.5f, 6.5f, 3.8f }, { 5, 5, 5 } };
         const bool hallClassic = (type == 2 && p.classicWetGain >= 0.0f);
         const float apSizeScale = std::clamp (std::pow (std::max (cfg.sizeScale / std::exp2 ((0.54695f - 0.5f) * 4.6f), 0.02f), 0.80f), 0.28f, 1.35f);
         float base[8];
@@ -1426,14 +1402,7 @@ private:
             inApTap[k] = DelayLine::cubicTap (std::max (inDelay[k] - 1.0f, 1.0f));
         }
         if (type == 4)
-        {
-            const float* rm = kRooms[std::clamp (p.room, 0, 4)];
-            const float a = rm[0], b = rm[1], c = rm[2];
-            const float path[8] = { 2 * a, 2 * b, 2 * c, 2 * std::sqrt (a * a + b * b), 2 * std::sqrt (a * a + c * c), 2 * std::sqrt (b * b + c * c),
-                                    2 * std::sqrt (a * a + b * b + c * c), a + b + c };
-            for (int k = 0; k < 8; ++k)
-                base[k] = path[k] / 343.0f * (1.0f + 0.0113f * static_cast<float> (k));
-        }
+            reverbmodel::roomDelaysSeconds (p.room, base);
         else if (hallClassic)
         {
             for (int k = 0; k < 8; ++k)
@@ -1471,7 +1440,7 @@ private:
         erLine.push (mono);
         if (hasEr)
         {
-            static constexpr float kG[6] = { 0.8f, -0.7f, 0.6f, -0.5f, 0.4f, -0.35f };
+            const auto& kG = reverbmodel::kErG;
             float l = 0.0f, r = 0.0f;
             for (int t = 0; t < 6; ++t)
             {

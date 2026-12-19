@@ -270,7 +270,7 @@ A preset that uses one of your files remembers it by folder, name and a checksum
 3. The content browser opens. The header shows the current folder, and the up arrow (`..`) goes to the parent. The top-level roots are:
    - **PLUGIN CONTENT**: the factory packs.
    - **SD CARD**.
-   - **USB <NAME>**: any USB drive or stick.
+   - **USB** `<NAME>`: any USB drive or stick.
 4. Tap a file to load it. Only `.wav` files are listed. Loading happens in the background, so playback never glitches.
 5. The display then shows the waveform, loop points and a live playhead.
 
@@ -287,7 +287,7 @@ For example when you open a project on a machine that lacks the content, or afte
 
 | Missing | What happens |
 |---|---|
-| Wavetable (factory or your own, or it no longer matches the preset's checksum) | A clean **saw** plays, and the display says "content missing: <name>". |
+| Wavetable (factory or your own, or it no longer matches the preset's checksum) | A clean **saw** plays, and the display says `content missing: <name>`. |
 | Sample, grain, spectral or multisample file | That oscillator stays **silent**. |
 | Impulse response | The Convolve effect passes the **dry signal** through unchanged. |
 

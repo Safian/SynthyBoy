@@ -15,6 +15,7 @@ from components.style import (
     color as _style_color,
     control_look as _control_look,
     rgb as _style_rgb,
+    rgba as _style_rgba,
     size as _style_size,
     shared_font_path as _shared_font_path,
 )
@@ -27,6 +28,7 @@ except ImportError:
 COMPONENT_DIR = Path(__file__).resolve().parent
 IMG_DIR = COMPONENT_DIR / "img"
 FONT_FILE = _shared_font_path()
+REGULAR_FONT_FILE = _shared_font_path("regular")
 
 
 TRANSPARENT_HIT = "native_button_hit.png"
@@ -79,10 +81,18 @@ def gradient_face(size, *, inset, radius, frame, fill, line, span):
     return face, pen
 
 
-def semibold(size):
+def regular(size):
+    if ImageFont is None or not REGULAR_FONT_FILE.is_file():
+        return None
+    return ImageFont.truetype(str(REGULAR_FONT_FILE), size)
+
+
+def bold(size):
     if ImageFont is None or not FONT_FILE.is_file():
         return None
-    return ImageFont.truetype(str(FONT_FILE), size)
+    # Reference artwork uses FreeType's basic layout. Select it explicitly
+    # so optional system RAQM cannot alter the generated label pixels.
+    return ImageFont.truetype(str(FONT_FILE), size, layout_engine=ImageFont.Layout.BASIC)
 
 
 def shaded_box(size, *, radius, frame, inset=0, active=False, accent=None):
@@ -101,11 +111,12 @@ def shaded_box(size, *, radius, frame, inset=0, active=False, accent=None):
 LOOKS = ("flat", "shaded", "active", "ghost")
 
 
-def action_art(*, icon=None, text=None, width=None, colour=None, height=None, look=None, accent=None):
-    """A native action button face: a text label or an icon (power, close, trash, move_left, move_right) on its box.
+def action_art(*, icon=None, text=None, width=None, colour=None, height=None, look=None, accent=None, weight="bold"):
+    """A native action button face: a text label or an icon (power, close, trash, move_left, move_right, fit) on its box.
 
     height: None keeps the 48 px face every skin button uses; 32 / 40 / 48 / 56 take their `button.size.<px>`
             tokens (font, radius, text padding) and scale the icon about the box centre.
+    weight: "bold" (a plain or active label) or "regular" (the label of an inactive state of a button that has an on and an off picture).
     look:   None     the skin default: `control.look` (shaded);
             "flat"   the flat face (button.surface / button.border);
             "shaded" the old Play-panel face: the control.gradient fill and keyline (button.gradient.* colours);
@@ -129,7 +140,7 @@ def action_art(*, icon=None, text=None, width=None, colour=None, height=None, lo
         font = None
         minimum = box_height
     else:
-        font = semibold(measures['font'] * scale)
+        font = (regular if weight == "regular" else bold)(measures['font'] * scale)
         if font is None:
             raise FileNotFoundError(f"Font file not found: {FONT_FILE}")
         minimum = math.ceil(font.getlength(text) / scale) + measures['padding']
@@ -194,6 +205,21 @@ def action_art(*, icon=None, text=None, width=None, colour=None, height=None, lo
     elif icon in ("move_left", "move_right"):
         geometry = art[icon]
         stroke(geometry['points'], geometry['stroke'])
+    elif icon == "fit":
+        # The two edges of the plot and an arrow from one to the other: the view fits its content.
+        geometry = art['fit']
+        for points in geometry['strokes']:
+            stroke(points, geometry['stroke'])
+    elif icon == "frame_map":   # a remap: a column of dots at the left, one at the right, the lines between them cross (frame 1 goes to 2, 2 to 1, 3 stays)
+        geometry = art["map"]
+        cx, cy = geometry["center"]
+        dx, pitch, dot = geometry["half_width"], geometry["pitch"], geometry["dot"]
+        rows = [(i - 1) * pitch for i in range(3)]
+        for left, right in ((0, 1), (1, 0), (2, 2)):
+            stroke([(cx - dx, cy + rows[left]), (cx + dx, cy + rows[right])], geometry["stroke"])
+        for row in rows:
+            for side in (-dx, dx):
+                stroke([(cx + side, cy + row), (cx + side, cy + row)], dot)
     elif wave_icon:
         geometry = art["wave"]
         cx, cy = geometry["center"]
@@ -264,19 +290,29 @@ def button(name, rect, on, off=None, index=1, count=1, remaps=(), gates=()):
     )
 
 
-def action_face(variant, text, size, *, on=False, icon=None):
+def action_face(variant, text, size, *, on=False, icon=None, stateful=False):
     """The face picture of an action cell of `size` (w, h): the look is the named variant of `button.skin_action_variants`.
     recipe "box": the button box of `height` (null: the 48 px face) with the text, as wide as the cell, or (`slot`) as wide as its text and centred in the cell; with
-    `on_look` "active" the on picture is the accent-filled box. recipe "text": the text alone at `font` in the state colour (`active_text.on` / `.off`), centred or by `anchor`."""
+    `on_look` "active" the on picture is the accent-filled box. Recipes "text" and "led" use Active Text artwork.
+    The LED face keeps the entire cell tappable and can put its dot above the text."""
     look = _style_size("button.skin_action_variants")[variant]
     width, height = size
-    if look["recipe"] == "text":
+    if look["recipe"] in ("text", "led"):
         from components.native.active_text.active_text import render_active_text_art
-        return render_active_text_art(text, on, width, height, font_size=look["font"], anchor=look.get("anchor", "mm"), dot=False)
+        led = look["recipe"] == "led"
+        face = render_active_text_art(text, on, width, height, font_size=look["font"],
+                                      anchor=look.get("anchor", "mm"), dot=led,
+                                      dot_above=look.get("dot_above", False))
+        if led:
+            hit = Image.new("RGBA", (width, height), _style_rgba("ink.black", HIT_ALPHA))
+            hit.alpha_composite(face)
+            return hit
+        return face
+    weight = "regular" if stateful and not on else "bold"   # a cell with an on and an off picture: off is Regular, on is Bold
     active = on and look.get("on_look") == "active"
     ink = {"look": "active", "colour": _style_color("radio.active.text")} if active else {}
     face = action_art(icon=icon, text=None if icon else text, height=look.get("height"),
-                      width=None if look.get("slot") else width, **ink)
+                      width=None if look.get("slot") else width, weight=weight, **ink)
     return in_slot(face, (width, height)) if look.get("slot") else face
 
 
@@ -286,13 +322,13 @@ def action_pictures(row):
     look = _style_size("button.skin_action_variants")[row["variant"]]
     size = tuple(row["size"][-2:])
     slug = lambda text: re.sub(r"[^a-z0-9]+", "_", text.lower()).strip("_")
-    icon = row.get("icon")
+    icon = row.get("icon", look.get("icon"))   # a variant can be an icon button (its look names the icon)
     stem = f"btn_{row['variant']}_{slug(icon or row['text'])}_{size[0]}x{size[1]}"
-    if look["recipe"] != "text" and "on_look" not in look and "on_text" not in row:
+    if look["recipe"] == "box" and "on_look" not in look and "on_text" not in row:
         one = (f"{stem}.png", action_face(row["variant"], row["text"], size, icon=icon))
         return {"on": one, "off": one}
-    return {"on": (f"{stem}_on.png", action_face(row["variant"], row.get("on_text", row["text"]), size, on=True, icon=icon)),
-            "off": (f"{stem}_off.png", action_face(row["variant"], row["text"], size, icon=icon))}
+    return {"on": (f"{stem}_on.png", action_face(row["variant"], row.get("on_text", row["text"]), size, on=True, icon=icon, stateful=True)),
+            "off": (f"{stem}_off.png", action_face(row["variant"], row["text"], size, icon=icon, stateful=True))}
 
 
 def disabled_button_cell(enabled):
@@ -359,7 +395,7 @@ def action_cells(skins_dir, file):
 
 def label_cell_definition(variant, skins_dir):
     """A cell that is its own tap target and shows the name of a handle (`button.skin_label_variants`): `list`: a tap toggles Data and opens the list panel, else it only
-    toggles Data; `face`: the empty button box of that slot size under the label; `ground`: the host-filled colours (focussed, unfocussed); the label: `handle`, `font`,
+    toggles Data; `face`: the empty button box under the label, with `fill_face` for a box that fills the slot (the instances then have the size of `face`) and `disabled_twin` for its dimmed `_disabled` picture; `ground`: the host-filled colours (focussed, unfocussed); the label: `handle`, `font`,
     `colour` (a token), `justification`, `rect` (proportional); `no_wheel`: the data wheel does not reach the cell."""
     look = _style_size("button.skin_label_variants")[variant]
     grounds = [_style_argb(token) for token in look["ground"]] if "ground" in look else ["0", "0"]
@@ -367,9 +403,14 @@ def label_cell_definition(variant, skins_dir):
                                            "bounds": {"version": 1, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Hide", "whenVisible": "Always", "boundsType": "Proportional", "bounds": rect}}
     parts = []
     if "face" in look:
-        image = _store_action_face(skins_dir, (0, 0) + tuple(look["face"]), text=" ")
+        width, height = look["face"]
+        size = {"width": width, "height": height} if look.get("fill_face") else {}
+        image = _store_action_face(skins_dir, (0, 0, width, height), text=" ", **size)
+        if look.get("disabled_twin"):   # the picture of the cell's hand-kept inactive twin
+            from components.style import dim_artwork
+            dim_artwork(Image.open(Path(skins_dir) / image)).save(Path(skins_dir) / image.replace(".png", "_disabled.png"))
         parts.append(part(" ", "Image", {"version": 2, "imageType": "Regular", "colour": "0", "image": image}, "0 0 1 1"))
-    style = {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "SemiBold", "height": look["font"]}, "colour": _style_argb(look["colour"]),
+    style = {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Bold", "height": look["font"]}, "colour": _style_argb(look["colour"]),
              "justification": look["justification"], "case": "Original"}
     parts.append(part("name", "Label", {"version": 1, "textStyle": style, "type": "Name", "handleName": look["handle"]}, look["rect"]))
     return {"version": 2, "actions": list_open_actions(toggle=True) if look.get("list") else action_button_actions(touch=True),
@@ -418,35 +459,53 @@ def radio_row_pictures(row):
     icons = row.get("icons", [None] * len(row["texts"]))
     if len(icons) != len(row["texts"]):
         raise ValueError("Radio row needs one icon per label")
+    led_layout = row.get("led_layout")
+    if led_layout is not None and (led_layout not in ("vertical", "vertical_large", "horizontal") or any(icons) or row.get("joined")):
+        raise ValueError("LED radio groups need vertical or horizontal layout and text labels")
     if row.get("joined"):
         return joined_radio_pictures(row, icons)
-    return [(label, action_pictures({"variant": "radio", "text": label, "size": row["size"], "icon": icon}))
+    variant = f"radio_led_{led_layout}" if led_layout else "radio"
+    return [(label, action_pictures({"variant": variant, "text": label, "size": row["size"], "icon": icon}))
             for label, icon in zip(row["texts"], icons)]
 
 
+def radio_row_layout(row, height):
+    """The (x, y) position of each option in a native radio group."""
+    width, _ = row["size"]
+    count = len(row["texts"])
+    led_layout = row.get("led_layout")
+    if led_layout:
+        gap_key = "large_led_gap" if led_layout == "vertical_large" else "led_gap"
+        gap = _style_size("button.skin_radio_row")[gap_key]
+        columns = count if led_layout == "horizontal" else row.get("columns", 1)
+    else:
+        gap = 0 if row.get("joined") else _style_size("button.skin_radio_row")["gap"]
+        columns = row.get("columns", count)
+    return [(column * (width + gap), line * (height + gap))
+            for line, column in (divmod(index, columns) for index in range(count))]
+
+
 def radio_row_definition(row, *, hit_height=None):
-    """A radio group of `button.skin_radio_rows`: a Button per text of `texts`, side by side or wrapped at `columns` (`button.skin_radio_row` gap), each `size`, button id = its index in the group, all
-    on handle Data; the pictures are the `radio` variant faces of `action_pictures`. `hit_height`: the hit twin instead: the same places and ids, `hit_height` high, with the
-    transparent hit picture (a tap on the column under a radio button selects it)."""
+    """One native Button per option. Its index is the button id, on the shared Data handle.
+    The optional hit twin keeps the same ids and uses transparent hit faces at `hit_height`."""
     clear = {"version": 1, "colour": "0", "image": ""}
     width, height = row["size"]
-    gap = 0 if row.get("joined") else _style_size("button.skin_radio_row")["gap"]
+    height = hit_height or height
     pictures_by_option = radio_row_pictures(row)
     count = len(pictures_by_option)
-    columns = row.get("columns", count)
-    pitch_x, pitch_y = width + gap, (hit_height or height) + gap
+    positions = radio_row_layout(row, height)
     parts = []
-    for index, (text, pictures) in enumerate(pictures_by_option):
+    for index, ((text, pictures), (x, y)) in enumerate(zip(pictures_by_option, positions)):
         on, off = (TRANSPARENT_HIT, TRANSPARENT_HIT) if hit_height else (pictures["on"][0], pictures["off"][0])
-        line, column = divmod(index, columns)
-        parts.append(button(text, (column * pitch_x, line * pitch_y, width, hit_height or height), on, off, index, count))
+        parts.append(button(text, (x, y, width, height), on, off, index, count))
     return {"version": 2, "actions": action_button_actions(), "backgroundData": {"version": 1, "focussed": dict(clear), "unfocussed": dict(clear)},
             "ignoreMousePresses": row.get("pass_through", False), "disableCoarseDataWheel": False, "componentsData": parts}
 
 
 def radio_rows(skins_dir, file):
     """The radio rows of `button.skin_radio_rows` that live in skin/`file`: {definition key: definition}, the pictures drawn into `skins_dir`. A row holds `file`, the `texts`,
-    the `size` of one button, optionally `columns` to wrap the group and `hit_twin` = {name, height} to derive transparent hit buttons over the same positions."""
+    the `size` of one button, optionally `columns` to wrap the group or `led_layout` to choose a vertical or horizontal LED group,
+    `hit_twin` = {name, height} to derive transparent hit buttons over the same positions, and `disabled_twin` = the name of the dimmed copy without touch (shown while the group does not apply)."""
     cells = {}
     for key, row in _style_size("button.skin_radio_rows").items():
         if row["file"] != file:
@@ -457,6 +516,10 @@ def radio_rows(skins_dir, file):
         if row.get("hit_twin"):
             write_transparent_hit(skins_dir)
             cells[row["hit_twin"]["name"]] = radio_row_definition(row, hit_height=row["hit_twin"]["height"])
+        if row.get("disabled_twin"):
+            cells[row["disabled_twin"]] = disabled_button_cell(radio_row_definition(row))
+            for _, pictures in radio_row_pictures(row):
+                write_pictures(skins_dir, pictures, disabled=True)
     return cells
 
 
@@ -507,7 +570,7 @@ def text_face(label, size, *, geometry, surface, border, text, gradient=False, a
                                width - metrics["end_inset"], height - metrics["end_inset"]),
                               radius=metrics["radius"], fill=_style_color(surface),
                               outline=_style_color(border), width=metrics["stroke"])
-    font = semibold(metrics["font"])
+    font = bold(metrics["font"])
     if font is None:
         raise FileNotFoundError(f"Font file not found: {FONT_FILE}")
     pen.text((width / 2, height / 2), label, anchor="mm", font=font,
@@ -577,6 +640,18 @@ def render_button_catalog(catalog_path=COMPONENT_DIR / "catalog.json", output_di
             target = out / f"{name}.png"
             render_radio_sample(row).save(target)
             written.append(target)
+    for layout in ("vertical", "vertical_large", "horizontal"):
+        row = {"texts": ["Option 1", "Option 2", "Option 3"], "led_layout": layout,
+               "size": _style_size(f"button.radio_led_size.{layout}")}
+        width, height = row["size"]
+        positions = radio_row_layout(row, height)
+        last_x, last_y = positions[-1]
+        preview = Image.new("RGBA", (last_x + width, last_y + height), _style_rgba("catalog.card"))
+        for index, ((_, pictures), position) in enumerate(zip(radio_row_pictures(row), positions)):
+            preview.alpha_composite(pictures["on" if index == 0 else "off"][1], position)
+        target = out / f"radio-led-{layout.replace('_', '-')}.png"
+        preview.save(target)
+        written.append(target)
     return tuple(written)
 
 
@@ -590,7 +665,7 @@ __all__ = [
     "write_transparent_hit",
     "gradient_face",
     "shaded_box",
-    "semibold",
+    "bold",
     "action_art",
     "in_slot",
     "entry",

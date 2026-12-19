@@ -1,5 +1,5 @@
 // SynthyBoy - MPC overlay: what the demonstration programs of the elements (filter_ui_demo, mixfx_ui_demo) share: a plugin instance made of the default parameters that
-// accepts writes like the real one, a touch helper, and the function that renders a page through the CPU reference renderer into a PNG. Host tools only (built by shell-mpc/accept.sh).
+// accepts writes like the real one, a touch helper, and the function that renders a page through the CPU reference renderer into a PNG. Host tools only (built by shell-mpc/accept.py).
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #pragma once
@@ -69,32 +69,6 @@ public:
         ++qCalls;
     }
     void setUiFullOpen (bool open) noexcept override { fullOpen = open; }
-    void setMixerSolo (int strip, bool solo) noexcept override
-    {
-        if (strip >= 0 && strip < 10)
-        {
-            if (solo) mixerSoloMask_ |= (1u << strip);
-            else mixerSoloMask_ &= ~(1u << strip);
-        }
-    }
-    void setMixerMute (int strip, bool mute) noexcept override
-    {
-        if (strip >= 0 && strip < 10)
-        {
-            if (mute) mixerMuteMask_ |= (1u << strip);
-            else mixerMuteMask_ &= ~(1u << strip);
-        }
-    }
-    bool mixerSolo (int strip) const noexcept override
-    {
-        return strip >= 0 && strip < 10 && (mixerSoloMask_ & (1u << strip)) != 0;
-    }
-    bool mixerMute (int strip) const noexcept override
-    {
-        return strip >= 0 && strip < 10 && (mixerMuteMask_ & (1u << strip)) != 0;
-    }
-    uint32_t mixerSoloMask_ = 0;
-    uint32_t mixerMuteMask_ = 0;
     double bpm() const noexcept override { return 120.0; }
     float get (const std::string& key) const { const int i = idx (key); return i >= 0 ? v_[i] : 0.0f; }
     void setAt (int i, float v) { v_[i] = v; }

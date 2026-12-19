@@ -160,6 +160,7 @@ void testRepoTokensAndStability()
     check (theme::loadFromDir (repoComponents, err) && err.empty(), "loadFromDir succeeds on repository JSON");
     check (theme::kNativeCanvas == 0x090d19u, "kNativeCanvas == 0x090d19");
     check (nearF (theme::kPageTitleSize, 26.0f), "kPageTitleSize == 26.0f");
+    check (nearF (theme::kStandardDialDiameter, 90.0f), "standard dial diameter loads from sizes.json");
 
     // Spot checks matching components/{colors,sizes}.json for all three looks.
     check (std::strcmp (theme::kLook1.name, "neon") == 0
@@ -177,6 +178,14 @@ void testRepoTokensAndStability()
                && theme::kLook1.gap == 8 && theme::kLook1.pad == 12
                && theme::kLook1.waveViewSwitchMs == 220,
            "kLook1 (neon) spot checks match");
+    {
+        namespace sd = synthyboy_mpc::overlay::sdf;
+        bool faces = true;
+        for (const theme::Look* l : { &theme::kLook1, &theme::kLook2, &theme::kLook3 })
+            faces = faces && l->faceTitle == sd::Face::bold && l->faceValue == sd::Face::bold && l->faceLabel == sd::Face::bold
+                    && l->faceItem == sd::Face::bold && l->faceSmall == sd::Face::regular;
+        check (faces, "type faces load from sizes.json for all three looks (bold, faceSmall regular)");
+    }
 
     check (std::strcmp (theme::kLook2.name, "aurora") == 0
                && theme::kLook2.bg0 == 0x0a0f1eu

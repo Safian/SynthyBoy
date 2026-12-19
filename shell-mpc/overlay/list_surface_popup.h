@@ -23,7 +23,7 @@ public:
 
     /** Closes the host's list popup after a leaf row was applied (host_popup_close.h): one tap beside the drawer injected into the touch screen's own node. A due request is acted on only while NO page of ours is
         on screen (the popup hides it); with our page on screen the popup is closed already and the request is dropped: a tap is never injected onto a page. The release of the tap comes in a later step, about
-        hostpopup::kHoldMs after the press (no sleeping, no thread). A list a view owns ends with `listend::request()` (the views do not know the container): here that becomes the close request. */
+        step after the press (no sleeping, no thread, no hold time). A list a view owns ends with `listend::request()` (the views do not know the container): here that becomes the close request. */
     void service (Controller& c, double) override
     {
         if (listend::take (listEndSeen_))
@@ -31,10 +31,9 @@ public:
         const long long now = hostpopup::steadyMs();
         if (popupTapDown_)
         {
-            if (now - popupTapAtMs_ >= hostpopup::kHoldMs && c.touchIn_ != nullptr)
+            if (c.touchIn_ != nullptr)
                 c.touchIn_->injectTapUp();
-            if (now - popupTapAtMs_ >= hostpopup::kHoldMs || c.touchIn_ == nullptr)
-                popupTapDown_ = false;
+            popupTapDown_ = false;
             return;
         }
         if (! hostpopup::takeDue (now))
@@ -45,7 +44,6 @@ public:
         if (c.touchIn_->injectTapDown (hostpopup::kTapX, hostpopup::kTapY))
         {
             popupTapDown_ = true;
-            popupTapAtMs_ = now;
             ++popupCloseTaps_;
         }
     }
@@ -184,7 +182,6 @@ private:
     double popupOpenedAtMs_ = 0.0;
     bool popupMarkersLost_ = false;
     bool popupTapDown_ = false;          // the tap that closes the host's list popup is down (released by `service`)
-    long long popupTapAtMs_ = 0;         // hostpopup::steadyMs() of its press
     unsigned popupCloseTaps_ = 0;
     unsigned long long listEndSeen_ = 0; // listend::count() already handled
 };

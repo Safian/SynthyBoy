@@ -10,7 +10,7 @@ if(Python3_Interpreter_FOUND)
     # (`unittest discover -s <dir> -p <file>`). Every file works in its own temporary
     # directory (tempfile) or only reads the repository; none needs a device.
     # More than about 5 s alone (measured on the Mac): label `slow` (`ctest -LE slow` is the quick set, docs/dsp-knowledge/testing.md).
-    set(SYNTHYBOY_PY_SLOW_TESTS skin_sync skin_package_validation native_component_isolation package_mpc_release mpc_developer_install skin_studio_package skin_studio_palette studio_skin_variant)
+    set(SYNTHYBOY_PY_SLOW_TESTS skin_sync skin_archives_match_generator skin_package_validation native_component_isolation package_mpc_release mpc_developer_install skin_studio_package skin_studio_palette studio_skin_variant)
     file(GLOB SYNTHYBOY_PY_TESTS CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/test_*.py" "${PROJECT_SOURCE_DIR}/util/skine_editor/tests/test_*.py")
     foreach(py_test ${SYNTHYBOY_PY_TESTS})
         get_filename_component(py_file "${py_test}" NAME)

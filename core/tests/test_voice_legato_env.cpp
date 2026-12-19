@@ -229,7 +229,7 @@ TEST (rlfo_attractors_scale_rate_and_stay_stable)
 
 TEST (rlfo_classic_lorenz_starts_at_zero_one_1p05_and_runs_two_system_units_per_cycle)
 {
-    // the imported Lorenz LFO (m-522): the same trajectory for every seed, starting at (0, 1, 1.05) (output 0.05 x) and running 2 system time units per cycle of the rate
+    // the imported Lorenz LFO: the same trajectory for every seed, starting at (0, 1, 1.05) (output 0.05 x) and running 2 system time units per cycle of the rate
     RandomLfo a;
     RandomLfo b;
     a.seed (1u);
@@ -251,7 +251,7 @@ TEST (rlfo_classic_lorenz_starts_at_zero_one_1p05_and_runs_two_system_units_per_
 
 TEST (rlfo_classic_lorenz_x_and_y_follow_the_measured_retriggered_series)
 {
-    // m-522: the reference series of a retriggered Lorenz LFO at 0.5124 Hz read through the level of an oscillator, unipolar source value 0.5 + 0.5 output, seconds after the note on
+    // The reference series of a retriggered Lorenz LFO at 0.5124 Hz read through the level of an oscillator, unipolar source value 0.5 + 0.5 output, seconds after the note on
     // (the readout window is 19 ms wide and centred, tolerance 0.01): X = 0.5 + 0.025 x, Y = 0.02 z - 0.05
     struct Point { float t, x, y; };
     static const Point points[] = { { 0.40955f, 0.7688f, 0.1575f }, { 0.50955f, 0.9899f, 0.8302f }, { 0.60955f, 0.6789f, 0.7231f }, { 0.70955f, 0.4245f, 0.5232f },
@@ -276,7 +276,7 @@ TEST (rlfo_classic_lorenz_x_and_y_follow_the_measured_retriggered_series)
 
 TEST (rlfo_sample_and_hold_smooth_glides_over_its_share_of_the_step)
 {
-    // m-557: the smooth of the imported sample and hold is the share of the step over which the value glides to the new one (cosine ease): 50 % reaches the new value half a step
+    // The smooth of the imported sample and hold is the share of the step over which the value glides to the new one (cosine ease): 50 % reaches the new value half a step
     // after the change and is halfway there a quarter of a step after it
     auto series = [] (float smooth)
     {
@@ -303,7 +303,7 @@ TEST (rlfo_sample_and_hold_smooth_glides_over_its_share_of_the_step)
 
 TEST (rlfo_classic_rossler_x_and_y_follow_the_measured_retriggered_series)
 {
-    // m-552: the reference series of a retriggered Rossler LFO at 0.5124 Hz (unipolar source value 0.5 + 0.5 output, seconds after the note on): the system (a, b, c) = (0.15, 0.2, 10)
+    // The reference series of a retriggered Rossler LFO at 0.5124 Hz (unipolar source value 0.5 + 0.5 output, seconds after the note on): the system (a, b, c) = (0.15, 0.2, 10)
     // from the state (0, 1, 1.05) at 5.82 units per cycle, X = 0.4492 + 0.02896 x, Y = 0.5193 + 0.02896 y (tolerance 0.01)
     struct Point { float t, x, y; };
     static const Point points[] = { { 3.01f, 0.42779f, 0.46665f }, { 6.01f, 0.53511f, 0.58289f }, { 12.01f, 0.84158f, 0.35935f }, { 18.01f, 0.85116f, 0.18468f } };
@@ -332,7 +332,7 @@ TEST (rlfo_classic_rossler_x_and_y_follow_the_measured_retriggered_series)
 
 TEST (rlfo_classic_rossler_free_clock_runs_ahead_and_stops_before_the_first_note)
 {
-    // m-552: a free running Rossler LFO has run 0.08 s of its clock when the render starts and never further than 0.582 system units from its start state before the first note; the
+    // A free running Rossler LFO has run 0.08 s of its clock when the render starts and never further than 0.582 system units from its start state before the first note; the
     // reference series with the first note at 0.1 s (0.5124 Hz): unipolar X and Y at 0.31, 0.61, 1.31, 3.11, 6.11 and 12.11 s of the render
     struct Point { float t, x, y; };
     static const Point points[] = { { 0.31f, 0.41794f, 0.52998f }, { 0.61f, 0.42060f, 0.50159f }, { 1.31f, 0.48606f, 0.49865f }, { 3.11f, 0.46028f, 0.45789f },
@@ -358,7 +358,7 @@ TEST (rlfo_classic_rossler_free_clock_runs_ahead_and_stops_before_the_first_note
 
 TEST (rlfo_classic_lorenz_free_clock_runs_ahead_and_stops_before_the_first_note)
 {
-    // m-522: a free running Lorenz LFO has run 0.08 s of its clock when the render starts and never further than 0.1875 system units from its start state before the first note;
+    // A free running Lorenz LFO has run 0.08 s of its clock when the render starts and never further than 0.1875 system units from its start state before the first note;
     // the reference series with the first note at 0.1 s (0.5124 Hz): unipolar X and Y at 0.31, 0.61, 0.71 and 1.31 s of the render
     struct Point { float t, x, y; };
     static const Point points[] = { { 0.30955f, 0.9783f, 0.7018f }, { 0.60955f, 0.3506f, 0.4678f }, { 0.70955f, 0.3057f, 0.4516f }, { 1.30955f, 0.3007f, 0.4450f } };
@@ -397,7 +397,7 @@ TEST (rlfo_classic_lorenz_free_clock_runs_ahead_and_stops_before_the_first_note)
 
 TEST (rlfo_y_output_of_the_other_styles_reads_its_bottom_value)
 {
-    // m-522: only an attractor LFO has a Y output; the sample and hold LFO reads 0 (unipolar) through the Y source
+    // Only an attractor LFO has a Y output; the sample and hold LFO reads 0 (unipolar) through the Y source
     RandomLfo lfo;
     lfo.seed (2u);
     lfo.advance (1, 0.3f, true);
@@ -406,7 +406,7 @@ TEST (rlfo_y_output_of_the_other_styles_reads_its_bottom_value)
 
 TEST (imported_sample_and_hold_reads_the_measured_stream_of_its_lfo_position)
 {
-    // m-452: the sample and hold LFO of the imported mode holds the values of the source instrument (n / 512 - 1), one stream per LFO position, a row of its own at every restart of the clock
+    // The sample and hold LFO of the imported mode holds the values of the source instrument (n / 512 - 1), one stream per LFO position, a row of its own at every restart of the clock
     const auto value = [] (int n) { return static_cast<float> (n - 512) * (1.0f / 512.0f); };
     RandomLfo lfo0;
     ClassicSampleHoldState sh0;
@@ -425,7 +425,7 @@ TEST (imported_sample_and_hold_reads_the_measured_stream_of_its_lfo_position)
     CHECK_NEAR (lfo5.advance (1, 0.01f, true, &sh5), value (547), 1.0e-6f);
     CHECK_NEAR (lfo5.advance (1, 1.0f, true, &sh5), value (938), 1.0e-6f);
     CHECK_NEAR (lfo5.advance (1, 1.0f, true, &sh5), value (282), 1.0e-6f);
-    // m-456: the positions 1 .. 9 of the source instrument read one and the same stream (captured at all nine), position 0 has its own
+    // The positions 1 .. 9 of the source instrument read one and the same stream (captured at all nine), position 0 has its own
     for (const int position : { 1, 2, 3, 4, 6, 7, 8, 9 })
     {
         RandomLfo lfo;
@@ -443,7 +443,7 @@ TEST (imported_sample_and_hold_reads_the_measured_stream_of_its_lfo_position)
 
 TEST (rlfo_classic_lorenz_free_note_starts_its_own_attractor_at_the_head_start)
 {
-    // m-525: a free running Lorenz LFO of the imported mode is read per voice: every note starts the attractor from its start state, 0.1875 system units into the run; the reference
+    // A free running Lorenz LFO of the imported mode is read per voice: every note starts the attractor from its start state, 0.1875 system units into the run; the reference
     // series of the first note (note at 0.1 s, 0.5124 Hz) at 0.20955 s and 0.50955 s after the note: unipolar X and Y 0.9783 / 0.7018 and 0.3506 / 0.4678
     const float rate = 0.5124f;
     const float dt = 0.001f;
@@ -457,4 +457,49 @@ TEST (rlfo_classic_lorenz_free_note_starts_its_own_attractor_at_the_head_start)
     while (t < 0.50955f) { x = lfo.advance (3, rate * dt, true); t += dt; }
     CHECK_NEAR (0.5f + 0.5f * x, 0.3506f, 0.02f);
     CHECK_NEAR (0.5f + 0.5f * lfo.yOutput(), 0.4678f, 0.02f);
+}
+
+// docs/dsp-knowledge/testing.md "LFO loop migration": in the engine the phase knob is the return position of Loop at point (sync type 4) and the end of the
+// held interval of Loop and hold (5). The first wrap included: the position lands on knob + the overshoot, and never falls below the knob again.
+TEST (lfo_loop_returns_to_the_phase_point_and_loop_and_hold_ends_there)
+{
+    const float knob = 0.25f, rate = 1.0f, dt = 0.013f;
+    synth::LfoCore loop;
+    float before = 0.0f;
+    int wraps = 0;
+    for (int n = 0; n < 400; ++n)
+    {
+        before = loop.position (4, knob);
+        loop.advance (4, knob, rate, 0.0f, dt, true);
+        const float after = loop.position (4, knob);
+        if (after < before)
+        {
+            ++wraps;
+            CHECK (after >= knob);                                    // the return position
+            CHECK_NEAR (after, before + rate * dt - 1.0f + knob, 1.0e-5f);   // the overshoot past the end is kept: no time is lost at the jump
+        }
+        if (wraps > 0)
+            CHECK (after >= knob);
+        CHECK (after <= 1.0f);
+    }
+    CHECK (wraps >= 5);
+
+    synth::LfoCore hold;
+    int holdWraps = 0;
+    for (int n = 0; n < 200; ++n)
+    {
+        before = hold.position (5, knob);
+        hold.advance (5, knob, rate, 0.0f, dt, true);
+        const float after = hold.position (5, knob);
+        CHECK (after >= 0.0f && after < knob);                        // the held interval is 0 .. knob
+        if (after < before)
+        {
+            ++holdWraps;
+            CHECK_NEAR (after, before + rate * dt - knob, 1.0e-5f);
+        }
+    }
+    CHECK (holdWraps >= 5);
+    for (int n = 0; n < 200; ++n)
+        hold.advance (5, knob, rate, 0.0f, dt, false);                // the key is up: the rest of the shape plays once
+    CHECK_EQ (hold.position (5, knob), 1.0f);
 }

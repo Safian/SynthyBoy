@@ -87,7 +87,7 @@ struct KeyboardMapping
     int middleNote = 60;               // MIDI key mapped to degree 0 (usually 60)
     int referenceNote = 69;            // reference MIDI key (usually 69)
     double referenceFrequency = 440.0; // frequency in Hz at referenceNote
-    int scaleDegreeForReference = 9;   // scale degree for referenceNote (9 for A4 in 12-TET)
+    int formalOctaveDegree = 12;       // scale degree taken as the formal octave: the pitch step between adjacent repeats of the mapping pattern (.kbm header line 7)
     std::vector<int> keys;             // scale degree for each key in cycle; kUnmappedKey if unmapped
 
     static KeyboardMapping defaultMapping (int scaleSize = 12) noexcept;

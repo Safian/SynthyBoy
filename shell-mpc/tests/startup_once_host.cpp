@@ -50,6 +50,7 @@ int main (int argc, char** argv)
         check (ov::SynthyBoyPageFactory::readoutBuilds() == before + 1, "three requests for the readout targets construct the pages once");
         check (! a.empty() && a == b && a == c, "every request gets the same list");
         check (a == targetsByWalk(), "the list equals an independent walk over the layout");
+        check (a.size() <= synthyboy::LiveValues::kMaxTargets, "the engine can publish the complete page readout plan");
     }
 
     // ---- the instance: the constructor builds no Play presentation and repeats only the default writes with a side effect

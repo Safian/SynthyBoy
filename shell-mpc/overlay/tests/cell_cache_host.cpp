@@ -56,6 +56,21 @@ int main()
         c.forgetAll();
         check (c.size (0) == 0 && c.size (1) == 0, "forgetAll");
     }
+    // Duplicate keys, insertions and removal after an unchanged prefix must match the full redraw decision.
+    {
+        const CellKey a { 0, 0, 10, 10, 1 }, b { 20, 0, 30, 10, 2 }, c { 40, 0, 50, 10, 3 };
+        std::vector<DamageRect> d;
+        layerDamage ({a, a, b}, {a, b, c}, d);
+        check (same (d, {{40, 0, 50, 10}, {0, 0, 10, 10}}), "prefix matching consumes duplicate old keys only once");
+        layerDamage ({a, b, c}, {a, b, c}, d);
+        check (d.empty(), "unchanged prefix covering the whole layer has no damage");
+        CellPlan p;
+        p.cells.resize (8); p.inCell.resize (32); p.layer[0] = true; p.blitAt[0] = 0; p.box[0][2] = 5;
+        const auto aCap = p.cells.capacity(), bCap = p.inCell.capacity();
+        p.reset();
+        check (p.cells.empty() && p.inCell.empty() && p.cells.capacity()==aCap && p.inCell.capacity()==bCap
+               && !p.layer[0] && p.blitAt[0] == -1 && p.box[0][2] == 0, "reset retains frame buffers but clears all plan state");
+    }
     // ---- the partial picture, one small change in every picture
     {
         PartialPaint p;

@@ -4,7 +4,6 @@
 
 add_library(synthyboy_core STATIC
     src/number.cpp
-    src/engine_factory.cpp
     src/params.cpp
     src/param_table.cpp
     src/modulation.cpp
@@ -26,12 +25,19 @@ add_library(synthyboy_core STATIC
     src/osc_cycle.cpp
     src/wave_convert.cpp
     engine/synth_engine.cpp
+    engine/synth_engine_content.cpp
+    engine/synth_engine_params.cpp
+    engine/synth_engine_readout.cpp
+    engine/synth_engine_sequencers.cpp
+    engine/synth_engine_voice_resources.cpp
+    engine/synth_engine_voices.cpp
     engine/engine_support.cpp
     engine/fx/fx_budget.cpp
     engine/fx/fx_chain.cpp
     engine/fx/fx_modules.cpp
     engine/fx/fx_makeup.cpp
     engine/osc/wavetable_bank.cpp
+    engine/osc/cache_file.cpp
     engine/osc/wavetable_registry.cpp
     engine/osc/morph.cpp
     engine/osc/content_set.cpp
@@ -46,7 +52,7 @@ target_include_directories(synthyboy_core
     PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src"
             "${CMAKE_CURRENT_SOURCE_DIR}/engine")
 
-option(SYNTHYBOY_SECTION_TIMING "Benchmark only: time the sections of the engine (synthyboy_bench --sections)" OFF)
+option(SYNTHYBOY_SECTION_TIMING "Development only: time engine sections (benchmark or MPC diagnostics)" OFF)
 if(SYNTHYBOY_SECTION_TIMING)
     target_compile_definitions(synthyboy_core PUBLIC SB_SECTION_TIMING=1) # public: the engine headers that the tests include must be the same code
 endif()

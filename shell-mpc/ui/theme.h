@@ -11,6 +11,8 @@
 #include <cstdint>
 #include <cstring>
 
+#include "../overlay/sdf_face.h"
+
 namespace synthyboy_mpc { namespace ui { namespace theme {
 
 constexpr int kNumSources = 8;
@@ -42,6 +44,8 @@ struct Look
     float afterglow;                          // the display keeps this share (0 .. 1) of its previous picture under the new one (a trail; 0 = none, in every look: the feedback layer works, but the bloom of the picture is part of what it keeps and a trail of it washes the display out; it costs about 2 ms more a picture, see "Observed on the device")
     // ---- type (pixels per em)
     float fTitle, fValue, fLabel, fItem, fSmall, fMin;
+    // ---- type faces (the weight of each size above, sdf::Face of the UI font: regular or bold; a text takes the size and the face of its token: `pen.textLeft (box, s, T.fSmall, col, T.fMin, T.faceSmall)`)
+    overlay::sdf::Face faceTitle, faceValue, faceLabel, faceItem, faceSmall;
     // ---- shape (pixels)
     float rBlock, rControl, rChip;
     int gap, pad;
@@ -53,6 +57,7 @@ struct Look
 inline uint32_t kNativeCanvas = 0;
 /** The ONE page-title size: every page (host captions and overlay drawing) writes its title in it, in the text colour. */
 inline float kPageTitleSize = 0.0f;
+inline float kStandardDialDiameter = 0.0f;
 
 inline Look makeNamedLook (const char* name) noexcept
 {

@@ -103,6 +103,8 @@ struct Panels
 
 // the sync of the effects: 0 Free (Hz), 1 Tempo, 2 Tempo dotted, 3 Tempo triplet
 constexpr uint32_t kSyncFree = 1u << 0, kSyncTempo = (1u << 1) | (1u << 2) | (1u << 3);
+// every FX filter model but Formant (model 5; 27 models)
+constexpr uint32_t kNotFormant = ((1u << 27) - 1u) & ~(1u << 5);
 // the styles of the Delay (delay.style: 0 Mono, 1 Stereo, 2 Ping pong, 3 Mid ping pong, 4 Tap->Delay): every style but Mono reads the second time (core/engine/fx/fx_effects.h: the right side of Mono uses the left time)
 constexpr uint32_t kStyleSecondTime = (1u << 1) | (1u << 2) | (1u << 3) | (1u << 4);
 
@@ -275,25 +277,24 @@ inline const Layout& layoutOf (int kind) noexcept
                 row ("MID 2", c ("eq.mid2.mode"), when ("eq.mid2.cutoff", "eq.mid2.mode", (1u << 1) | (1u << 2), "MID 2 FREQ"),
                      when ("eq.mid2.gain", "eq.mid2.mode", 1u << 1, "MID 2 GAIN"), when ("eq.mid2.resonance", "eq.mid2.mode", (1u << 1) | (1u << 2), "MID 2 RESO")) },
             { 0, 0, 1, 2 } },
-        // 6: FX Filter (18 params)
+        // 6: FX Filter (18 params); the formant model (bit 5) reads none of CUTOFF, RESO, DRIVE, BLEND, KEY TRACK and VAR, so those cells are live in every other model
         Layout { synthyboy::kFxTypeFilter, "FX Filter", 2, {
             pan ("MAIN",
-                 ch (c ("fxfilter.model", "MODEL"), c ("fxfilter.style", "STYLE")),
-                 c ("fxfilter.cutoff", "CUTOFF"), c ("fxfilter.resonance", "RESO"), c ("fxfilter.drive", "DRIVE"), c ("fxfilter.mix", "MIX"), c ("fxfilter.blend", "BLEND"),
-                 c ("fxfilter.keytrack", "KEY TRACK"),
-                 pair (when ("fxfilter.comb_offset", "fxfilter.model", 1u << 6, "COMB OFF"), when ("fxfilter.formant.x", "fxfilter.model", 1u << 5, "FORMANT X")),
-                 c (when ("fxfilter.formant.y", "fxfilter.model", 1u << 5, "FORMANT Y"))),
+                 ch (c ("fxfilter.style", "STYLE")),
+                 pair (when ("fxfilter.cutoff", "fxfilter.model", kNotFormant, "CUTOFF"), when ("fxfilter.formant.x", "fxfilter.model", 1u << 5, "FORMANT X")),
+                 pair (when ("fxfilter.resonance", "fxfilter.model", kNotFormant, "RESO"), when ("fxfilter.formant.y", "fxfilter.model", 1u << 5, "FORMANT Y")),
+                 pair (when ("fxfilter.drive", "fxfilter.model", kNotFormant, "DRIVE"), when ("fxfilter.formant.transpose", "fxfilter.model", 1u << 5, "F. TRANS")),
+                 c ("fxfilter.mix", "MIX"),
+                 pair (when ("fxfilter.blend", "fxfilter.model", kNotFormant, "BLEND"), when ("fxfilter.formant.spread", "fxfilter.model", 1u << 5, "F. SPREAD")),
+                 pair (when ("fxfilter.keytrack", "fxfilter.model", kNotFormant, "KEY TRACK"), when ("fxfilter.formant.resonance", "fxfilter.model", 1u << 5, "F. RESO")),
+                 c (when ("fxfilter.comb_offset", "fxfilter.model", 1u << 6, "COMB OFF"))),
             pan ("SHAPE",
                  ch (),
-                 c ("fxfilter.pan", "PAN"), c ("fxfilter.level", "LEVEL"), c ("fxfilter.var", "VAR"), c ("fxfilter.clean_mode", "CLEAN"), none(),
-                 c (when ("fxfilter.formant.resonance", "fxfilter.model", 1u << 5, "F. RESO")),
-                 c (when ("fxfilter.formant.spread", "fxfilter.model", 1u << 5, "F. SPREAD")),
-                 none(),
-                 c (when ("fxfilter.formant.transpose", "fxfilter.model", 1u << 5, "F. TRANS"))) },
+                 c ("fxfilter.level", "LEVEL"), c ("fxfilter.pan", "PAN"), c (when ("fxfilter.var", "fxfilter.model", kNotFormant, "VAR")), c ("fxfilter.clean_mode", "CLEAN")) },
             4, {
-                row ("FILTER", c ("fxfilter.model"), c ("fxfilter.style"), c ("fxfilter.cutoff"), c ("fxfilter.resonance", "RESO")),
-                row ("DRIVE & SHAPE", c ("fxfilter.drive"), c ("fxfilter.mix"), c ("fxfilter.blend"), c ("fxfilter.keytrack", "KEY TRACK")),
-                row ("OUTPUT", c ("fxfilter.pan"), c ("fxfilter.level"), c ("fxfilter.var"), c ("fxfilter.clean_mode", "CLEAN")),
+                row ("FILTER", c ("fxfilter.model"), c ("fxfilter.style"), c (when ("fxfilter.cutoff", "fxfilter.model", kNotFormant)), c (when ("fxfilter.resonance", "fxfilter.model", kNotFormant, "RESO"))),
+                row ("DRIVE & SHAPE", c (when ("fxfilter.drive", "fxfilter.model", kNotFormant)), c ("fxfilter.mix"), c (when ("fxfilter.blend", "fxfilter.model", kNotFormant)), c (when ("fxfilter.keytrack", "fxfilter.model", kNotFormant, "KEY TRACK"))),
+                row ("OUTPUT", c ("fxfilter.level"), c ("fxfilter.pan"), c (when ("fxfilter.var", "fxfilter.model", kNotFormant)), c ("fxfilter.clean_mode", "CLEAN")),
                 row ("FORMANT", pair (when ("fxfilter.comb_offset", "fxfilter.model", 1u << 6, "COMB OFF"), when ("fxfilter.formant.x", "fxfilter.model", 1u << 5)),
                      when ("fxfilter.formant.y", "fxfilter.model", 1u << 5),
                      when ("fxfilter.formant.resonance", "fxfilter.model", 1u << 5),

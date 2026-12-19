@@ -109,8 +109,9 @@ def atomic_json(path, data):
 
 def monitor(host, out, interval, duration=None, ready=None):
     out.mkdir(parents=True, exist_ok=True)
-    ssh = ['ssh', '-T', '-oBatchMode=yes', '-oConnectTimeout=5', '-oServerAliveInterval=5',
-           '-oServerAliveCountMax=2', '--', host]
+    reader = Path(__file__).resolve().parents[1] / 'device-env.sh'   # the options of every device connection
+    common = subprocess.check_output(['bash', str(reader), '--ssh-options'], text=True).split()
+    ssh = ['ssh', '-T'] + common + ['-oServerAliveInterval=5', '-oServerAliveCountMax=2', '--', host]
     stop = threading.Event()
     for sig in (signal.SIGTERM, signal.SIGINT):
         signal.signal(sig, lambda *_: stop.set())

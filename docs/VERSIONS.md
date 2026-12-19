@@ -1,6 +1,6 @@
 # SynthyBoy release stages
 
-## 0.1.0 alpha
+## 0.8.1 alpha
 
 The current release stage is experimental alpha. To participate, see [Contributing](../CONTRIBUTING.md).
 

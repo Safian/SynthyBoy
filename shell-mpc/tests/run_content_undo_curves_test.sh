@@ -7,7 +7,7 @@ cd "$(dirname "$0")/.."
 [ -f content_undo_curves.h ] || { echo "FAIL: shell-mpc/content_undo_curves.h does not exist"; exit 1; }
 out="${TMPDIR:-/tmp}/synthyboy_content_undo_curves_host.$$"
 trap 'rm -f "$out"' EXIT INT TERM
-c++ -std=c++17 -Wall -Wextra -Wpedantic -Wshadow -Werror -Wno-pragma-once-outside-header -I ../core/include -fsyntax-only -x c++ content_undo_curves.h
+printf '#include "content_undo_curves.h"\n' | c++ -std=c++17 -Wall -Wextra -Wpedantic -Wshadow -Werror -I . -I ../core/include -fsyntax-only -x c++ -
 c++ -std=c++17 -O1 -Wall -Wextra -Wpedantic -Wshadow -Werror -I . -I ../core/include tests/content_undo_curves_host.cpp -o "$out"
 "$out"
 echo "run_content_undo_curves_test: PASS"

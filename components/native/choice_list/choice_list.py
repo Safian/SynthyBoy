@@ -15,7 +15,7 @@ _ROOT = str(Path(__file__).resolve().parents[3])
 if _ROOT not in sys.path:
     sys.path.insert(0, _ROOT)
 
-from components.native.button.button import TRANSPARENT_HIT, semibold, write_transparent_hit
+from components.native.button.button import TRANSPARENT_HIT, bold, write_transparent_hit
 from components.native.selector.selector import save_png_filter0
 from components.style import (
     argb as _argb,
@@ -209,7 +209,7 @@ def render_sample():
     row_top = _size("choice_list.row_y") - _size("choice_list.drawer")[1]
     image = Image.new("RGBA", (drawer_w, drawer_h), _rgba("choice_list.panel"))
     pen = ImageDraw.Draw(image)
-    font = semibold(_size("choice_list.preview_font"))
+    font = bold(_size("choice_list.preview_font"))
     row_arrow = render_row_arrow()
     samples = (
         ("None", True, False),
@@ -282,7 +282,7 @@ def build_row_definition():
             _component(
                 "Value current",
                 "Label",
-                {"version": 1, "textStyle": _text_style("font.style.semibold"), "type": "Value", "handleName": "Data"},
+                {"version": 1, "textStyle": _text_style("font.style.bold"), "type": "Value", "handleName": "Data"},
                 value_rect,
                 show="Hide",
                 gates=("Current",),
@@ -379,7 +379,7 @@ def _drawer_children(h):
         _component(
             "Title Deeper",
             "Label",
-            {"version": 1, "textStyle": _text_style("font.style.semibold"), "type": "Value", "handleName": "Data"},
+            {"version": 1, "textStyle": _text_style("font.style.bold"), "type": "Value", "handleName": "Data"},
             _size("choice_list.deeper_title_rect"),
             [("Data", h["title"])],
             show="Hide",
@@ -492,7 +492,7 @@ def build_panel_definition():
         _component(
             "List Title",
             "Label",
-            {"version": 1, "textStyle": _text_style("font.style.semibold"), "type": "Value", "handleName": "Data"},
+            {"version": 1, "textStyle": _text_style("font.style.bold"), "type": "Value", "handleName": "Data"},
             _size("choice_list.title_rect"),
             [("Data", h["listTitle"])],
         ),

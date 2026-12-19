@@ -1,4 +1,4 @@
-// SynthyBoy - tests of the user content library (WP-01): the content store, references with SHA-256, the Missing Files logic, root notes, WAV helpers,
+// SynthyBoy - tests of the user content library: the content store, references with SHA-256, the Missing Files logic, root notes, WAV helpers,
 // the sample preview, the JSON item library and the library item formats.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
@@ -87,6 +87,10 @@ TEST (content_store_writes_lists_reads_and_removes_with_sha_references)
     ContentFileRef noHash = ref;
     noHash.sha256.clear();
     CHECK (store.readFile (noHash, back)); // without a hash the file is read as it is
+    CHECK (back != bytes && back.size() == bytes.size());
+    CHECK (store.addFile (ContentKind::sample, "Pad C3.flac", bytes, again));
+    CHECK (again.tie() == ref.tie());
+    CHECK (store.readFile (ref, back) && back == bytes);
 
     // references cannot leave the store
     ContentFileRef bad = ref;
@@ -115,6 +119,51 @@ TEST (content_store_writes_lists_reads_and_removes_with_sha_references)
     CHECK_EQ (embedded.pack, std::string (kPackEmbedded));
     CHECK (store.list (ContentKind::wavetable).empty());
     CHECK (store.readFile (embedded, back));
+}
+
+TEST (reimport_restores_the_original_instrument_and_each_missing_or_damaged_sample)
+{
+    const std::string dir = tempDir ("instrument_repair");
+    UserContentStore store (dir);
+    const auto low = wav16 (sine (220.0, 0.02));
+    const auto high = wav16 (sine (440.0, 0.02));
+    const std::string sfz = "<region> sample=Low/tone.wav hikey=59\n<region> sample=High/tone.wav lokey=60\n";
+    const std::vector<std::string> paths { "Low/tone.wav", "High/tone.wav" };
+    const auto originalSources = [&] (const std::string& path, std::vector<uint8_t>& out)
+    {
+        out = path == paths.front() ? low : high;
+        return true;
+    };
+    ContentFileRef ref;
+    CHECK (store.addInstrument ("Piano.sfz", sfz, paths, originalSources, ref));
+    const std::string folder = fs::path (ref.file).parent_path().generic_string() + "/";
+    const fs::path instrumentDir = fs::path (store.rootDirectory()) / "instruments" / folder;
+    CHECK (fs::remove (instrumentDir / paths[0]));
+    {
+        std::fstream f (instrumentDir / paths[1], std::ios::in | std::ios::out | std::ios::binary);
+        f.seekp (60);
+        const char original = static_cast<char> (high[60]);
+        f.put (static_cast<char> (original ^ 1));
+    }
+    const auto partialSources = [&] (const std::string& path, std::vector<uint8_t>& out)
+    {
+        return path == paths.front() && originalSources (path, out);
+    };
+    ContentFileRef again = ref;
+    CHECK (! store.addInstrument ("Piano.sfz", sfz, paths, partialSources, again));
+    CHECK (again.tie() == ref.tie());
+    CHECK (! fs::exists (instrumentDir / paths[0]));
+    std::vector<uint8_t> back;
+    CHECK (store.readFile (ref, back));
+    CHECK_EQ (std::string (back.begin(), back.end()), sfz);
+
+    CHECK (store.addInstrument ("Piano.sfz", sfz, paths, originalSources, again));
+    CHECK (again.tie() == ref.tie());
+    CHECK (store.readFile (ref, back));
+    CHECK_EQ (std::string (back.begin(), back.end()), sfz);
+    CHECK (store.readFile ({ ref.pack, folder + paths[0], {}, {} }, back) && back == low);
+    CHECK (store.readFile ({ ref.pack, folder + paths[1], {}, {} }, back) && back == high);
+    fs::remove_all (dir);
 }
 
 TEST (state_keeps_the_references_and_the_missing_files_logic_resolves_them)
@@ -223,6 +272,10 @@ TEST (root_note_comes_from_the_file_name_or_the_wav_chunk)
     inst[0] = 52;
     CHECK (probeSampleWav (withChunk ("inst", inst), "x.wav", facts));
     CHECK_EQ (facts.rootNote, 52);
+    inst[0] = 60;
+    CHECK (probeSampleWav (withChunk ("inst", inst), "x.wav", facts));
+    CHECK_EQ (facts.rootNote, 60);
+    CHECK (! facts.rootFromName);
 }
 
 TEST (wav_helpers_encode_trim_and_table_round_trip)

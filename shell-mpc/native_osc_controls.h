@@ -15,6 +15,7 @@ constexpr int kPower = kCount;   // one mailbox, reachable through the currently
 enum Visibility { kHidden, kRootOff, kRootOn };
 constexpr int kLastSource = 5, kLastRoute = 6;
 constexpr int kSubSettings = 7, kNoiseSettings = 12, kSettings = kSubSettings + kNoiseSettings;
+constexpr int kNoiseEnvelope = kSubSettings + 7;   // the settings slot of the Noise ENVELOPE radio (OFF, ENV 1 .. ENV 4); its host range is fixed in effGetParameterProperties (views_host pins the slot)
 // The view value is the number the skin gates the Osc Settings panels on (1 noise, 2 noise sample, 3 wavetable .. 7 multisample, 8 sub; scripts/tests/test_osc_abc_layout.py).
 enum SettingsView { SettingsHidden, SettingsNoise, SettingsNoiseSample,
                     SettingsWavetable, SettingsSample, SettingsSpectral, SettingsMultisample, SettingsGranular,
@@ -25,8 +26,7 @@ enum AbcSetting { AbcType, AbcSource, AbcOctave, AbcFine, AbcUnisonDetail, AbcUn
                   AbcWarp1Type, AbcWarp1Amount, AbcWarp2Type, AbcWarp2Amount, AbcPosition,
                   AbcDensity, AbcLength, AbcOffset, AbcDirection, AbcPitch,
                   AbcTuneSem, AbcTuneFin, AbcTuneCrs, AbcTuneTrack, kAbcSettings };
-enum SourceAction { SourceIdle, SourcePrevious, SourceBrowse, SourceNext, kLastSourceAction = SourceNext };
-constexpr int kAbcSources = 4, kAbcTitle = kAbcSettings, kLastWarpMask = 3;
+constexpr int kAbcSources = 4, kAbcTitle = kAbcSettings;
 // The controls the removed MORE page held now stand on the page of A / B / C. They need no new host handle: the page of an Osc A / B / C never shows the Sub / Noise settings cells, so these fields use the slots 0 .. 17
 // of the settings bank (kOscAbcSettings + slot, the handles "Osc Setting 1 .." that the Sub and the Noise views use for their own controls). A field id of kAbcExtraBase + x is the slot x.
 enum AbcExtra { ExtraEnv, ExtraRegion, ExtraSlice, ExtraFilter, ExtraScan, ExtraGrain, ExtraWindow, ExtraOptions, ExtraBlend, ExtraWarp1Phase, ExtraWarp2Phase, ExtraVelOverride, ExtraVelTrack,

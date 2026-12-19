@@ -15,7 +15,7 @@ the pad pressure and overlay lines carry their fixed names; the plugin identity 
 Prints nothing on success; one line per failure and exit 1 otherwise."""
 import argparse, json, re, subprocess, sys
 
-FIXED = {("HOST_PAD", "0"): "Pad Pressure", ("HOST_PAD", "1"): "Pad Pressure Amount", ("HOST_OVERLAY", ""): "Overlay Instance"}
+FIXED = {("HOST_PAD", "0"): "Pad Pressure", ("HOST_PAD", "1"): "Pad Pressure Amount", ("HOST_OVERLAY", ""): "Overlay Instance", ("HOST_RESERVED", ""): "Reserved"}
 IDENTITY = (("name", "SynthyBoy"), ("vendor", "Safian"), ("uid", "SfSB"), ("isInstrument", True), ("numInputs", 0), ("numOutputs", 2))
 
 

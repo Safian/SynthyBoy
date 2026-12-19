@@ -4,7 +4,6 @@
 
 add_library(synthyboy_fx_extra_b STATIC
     fft.cpp
-    wav_reader.cpp
     bode.cpp
     convolve.cpp
 )

@@ -33,7 +33,7 @@ MPC_SDK = Path.home() / ".local" / "share" / "mpc-sdk"   # default of the SDK ch
 DOC = ROOT / "docs/dsp-knowledge/host-parameters.md"
 # the native UI handles the plugin itself reports to the host as host history (audioMasterBeginEdit / Automate / EndEdit): the host needs them though no skin binds them
 PLUGIN_TALK = {"kContentUndoRev": "content undo revision"}
-LIST_LINE = re.compile(r"^HOST_(ENGINE|NATIVE|PLAY|Q|PAD|OVERLAY) \((.*)\)$")
+LIST_LINE = re.compile(r"^HOST_(ENGINE|NATIVE|PLAY|Q|PAD|OVERLAY|RESERVED) \((.*)\)$")
 
 
 def sdk_dir():
@@ -96,7 +96,7 @@ def table(plugin):
     skin, qlinks = skin_users()
     # The committed popup skin and the generated in-page panel share a binary.
     panel = {int(n) for n in re.findall(r"Parameter (\d+)", json.dumps(choice_list.build_panel_definition()))}
-    result = []
+    result, unused = [], []
     for (index, name, automatable), (block, what) in zip(rows, entries):
         users = []
         if index in skin:
@@ -105,13 +105,15 @@ def table(plugin):
             users.append("skin:nativeListPanel (generated)")
         if index in qlinks:
             users.append("qlinks")
-        if block in ("q", "overlay", "play", "pad"):
+        if block in ("q", "overlay", "play", "pad", "reserved"):
             users.append("plugin:" + block)
         elif block == "native":
             users += [f"plugin:{text}" for key, text in PLUGIN_TALK.items() if what in (key, f"{key} + 0")]
         if not users:
-            sys.exit(f"host parameter {index} ({name!r}, {what}) has no user: delete its line from shell-mpc/host_list.inc")
+            unused.append(f"host parameter {index} ({name!r}, {what}) has no user: delete its line from shell-mpc/host_list.inc")
         result.append((index, name, block, automatable, ";".join(users), what))
+    if unused:
+        sys.exit("\n".join(unused))
     return result
 
 
@@ -131,7 +133,7 @@ def render_doc(rows):
            "",
            f"The MPC host sees {len(rows)} parameters, only those something uses: a skin definition or a Q-Link binds it (`skin:<files>`, `qlinks`), or the plugin talks to the host about it (`plugin:`). "
            "The state of every other parameter travels in the chunk. The skin's `Parameter N` is the host index below. "
-           "Append new host parameters at the end of `shell-mpc/host_list.inc`. Removing an unused pre-release entry requires renumbering the affected skin bindings.",
+           "Append new host parameters at the end of `shell-mpc/host_list.inc`. Removing an unused pre-release entry requires renumbering the affected skin bindings and `python3 scripts/host-list-lock.py update --accept-removal`.",
            "",
            "Per block: " + ", ".join(f"{k} {v}" for k, v in counts.items()) + ".",
            "",

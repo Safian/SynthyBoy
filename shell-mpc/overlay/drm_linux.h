@@ -257,7 +257,7 @@ public:
 private:
     struct Cand { int fd; std::string path; };
 
-    /** The borrowed descriptor is a number found once (robustness review F14). If the host closed and reopened its display device (a display re-initialisation, a mode change) the number may be free or another file: every ioctl
+    /** The borrowed descriptor is a number found once. If the host closed and reopened its display device (a display re-initialisation, a mode change) the number may be free or another file: every ioctl
         would go to the wrong object. Checked once a second with planeStillOurs: the number must still be the same file (device, inode) as when it was found, a /dev/dri/card* device, and still the master's. When it is
         not, the module disables itself for good (state 2, the reason says why) instead of using it. */
     bool descriptorStillTheSame (std::string& why)
@@ -646,7 +646,7 @@ public:
             m.handle = c.handle;
             if (ioctl (fd_, DRM_IOCTL_MODE_MAP_DUMB, &m) < 0)
                 return fail (error, "MAP_DUMB");
-            void* p = mmap (nullptr, c.size, PROT_READ | PROT_WRITE, MAP_SHARED, fd_, static_cast<off_t> (m.offset));
+            void* p = mmap64 (nullptr, c.size, PROT_READ | PROT_WRITE, MAP_SHARED, fd_, static_cast<off64_t> (m.offset));   // the map offset is 64 bit: off_t is 32 bit in the armv7 build
             if (p == MAP_FAILED)
                 return fail (error, "mmap of a dumb buffer");
             b.map = static_cast<uint32_t*> (p);

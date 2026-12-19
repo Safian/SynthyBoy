@@ -464,7 +464,7 @@ TEST (bode_classic_allpass_pair_reference)
 
 TEST (bode_classic_output_mix_weights_the_sidebands_like_the_source)
 {
-    // reference (m-542): a 220 Hz sine through the source shifter at 100 Hz, Wet 100, Output Mix m and Width w; the line levels of the lower (120 Hz) and the upper (320 Hz) sideband
+    // reference: a 220 Hz sine through the source shifter at 100 Hz, Wet 100, Output Mix m and Width w; the line levels of the lower (120 Hz) and the upper (320 Hz) sideband
     // as linear weights of the full level, left and right: { m, w, L lower, L upper, R lower, R upper }
     const double cases[][6] = { { 0.5, 0.5, 0.375, 0.625, 0.125, 0.875 }, { -0.5, 0.5, 0.875, 0.125, 0.625, 0.375 }, { 0.25, 1.0, 0.75, 0.25, 0.0, 1.0 }, { 0.0, 0.0, 0.5, 0.5, 0.5, 0.5 } };
     const double sr = 48000.0;

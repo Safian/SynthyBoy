@@ -1,7 +1,7 @@
 // a program change (effSetProgram) must cause NO audioMasterUpdateDisplay: the host re-reads every parameter and the program name by itself after it (m-121, m-122), and our request would start a
 // second re-read. Everything else keeps its refresh: a page / Q group switch after the program change, and an effSetChunk restore.
 // A fake audioMaster counts the opcodes; the display thread's polls run in liveLoop's order (macroNamePoll, nativeUiPoll, qPoll) on this thread, the overlay's Q binding is simulated (setGroup + the ready revision).
-// The settle waits are real time (kPageSwitchSettleMs), so the test takes about 45 s.
+// The settle waits are real time (display ticks), so the test runs in real time.
 // Usage: program_change_refresh_host
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
@@ -87,10 +87,97 @@ struct Rig
     }
 };
 
-static constexpr int kSettleRunMs = static_cast<int> (PluginInstance::kPageSwitchSettleMs) + 400;   // past the trailing-edge settle wait of a page switch
+static constexpr int kSettleRunMs = 400;   // a few display ticks: a page-switch refresh follows the tick that raised it
 
 int main()
 {
+    // The actual Macros page publishes all hardware slots. Host parameter names must follow
+    // names across both rows, including Q16 after a rename (the OLED itself is host-owned).
+    {
+        Rig r;
+        using namespace synthyboy_mpc::overlay;
+        MacroUi page;
+        UiStack stack;
+        stack.openFull (MacroUi::kElementPage);
+        for (bool wide : { false, true })
+        {
+            synthyboy_mpc::ui::QGroup::setWideDevice (wide);
+            page.forgetQGroup();
+            page.update (r.plugin->overlayView, stack, 1.0, {});
+            for (int m = 0; m < synthyboy::kNumMacros; ++m)
+            {
+                const auto key = "macro." + std::to_string (m + 1);
+                const int real = synthyboy::findParamIndex (synthyboy::hashKey (key.c_str()));
+                check (r.plugin->qBank.target (m) == real, "Macro Q slot " + std::to_string (m + 1));
+                const auto name = "Gesture " + std::to_string (m + 1);
+                r.plugin->overlayView.setMacroName (m, name, r.plugin->overlayView.stateGeneration());
+            }
+            r.plugin->macroNamePoll();
+            for (int m = 0; m < synthyboy::kNumMacros; ++m)
+            {
+                char buf[64] = {};
+                const int index = synthyboy_mpc::hostmap::internalToHost (PluginInstance::qBase() + m);
+                pluginDispatcher (&r.effect, effGetParamName, index, 0, buf, 0);
+                check (std::string (buf) == "Gesture " + std::to_string (m + 1), "Q proxy name " + std::to_string (m + 1) + " = " + buf);
+            }
+        }
+        // A name tap on the last card opens context 16, not the LFO shape keyboard.
+        const auto nameRect = MacroUi::nameRect (15);
+        page.touch ({ TouchEvent::Down, nameRect.x + 8, nameRect.y + 8, 1000 }, stack, r.plugin->overlayView, 1);
+        page.touch ({ TouchEvent::Up, nameRect.x + 8, nameRect.y + 8, 2000 }, stack, r.plugin->overlayView, 2);
+        page.update (r.plugin->overlayView, stack, 3, {});
+        check (r.plugin->nativeTextEntryContext.load() == 16, "Macro 16 opens its own keyboard context");
+        namespace te = synthyboy_mpc::textentry;
+        r.plugin->nativeTextKeys.post (te::kKeyClear, 1000);
+        r.plugin->nativeTextKeys.post ('X' - 31, 1001);
+        r.plugin->nativeTextKeys.post ('L' - 31, 1002);
+        r.plugin->nativeTextKeys.post (te::kKeyOk, 1003);
+        page.update (r.plugin->overlayView, stack, 4, {});
+        r.plugin->macroNamePoll();
+        page.update (r.plugin->overlayView, stack, 5, {});
+        check (r.plugin->nativeTextEntryContext.load() == 0, "Macro 16 keyboard closes on OK");
+        check (page.bank() == 3, "Macro 16 focuses the fourth bank");
+        char lastName[64] = {};
+        const int q16 = synthyboy_mpc::hostmap::internalToHost (PluginInstance::qBase() + 15);
+        pluginDispatcher (&r.effect, effGetParamName, q16, 0, lastName, 0);
+        check (std::string (lastName) == "XL", "Q16 reports the name entered on the keyboard");
+        // A macro card's label is the result of the same matrix assignment query
+        // used by its targets page, not a baked image or its parameter value.
+        auto targetText = [&] (int macro)
+        {
+            char buf[64] = {};
+            const int index = synthyboy_mpc::hostmap::internalToHost (PluginInstance::nativeUiBase() +
+                synthyboy_mpc::nativeui::kMacroText + synthyboy::kNumMacros + macro);
+            pluginDispatcher (&r.effect, effGetParamDisplay, index, 0, buf, 0);
+            return std::string (buf);
+        };
+        auto& view = r.plugin->overlayView;
+        const auto slot0 = synthyboy::modSlotParams (0);
+        const auto slot1 = synthyboy::modSlotParams (1);
+        for (int slot = 0; slot < synthyboy::kNumModSlots; ++slot)
+            uibind::writePlain (view, synthyboy::modSlotParams (slot).source, 0);
+        page.update (view, stack, 110, {});
+        check (targetText (15) == "NO TARGET", "Macro 16 initially has no target");
+        uibind::writePlain (view, slot0.source, uibind::macroSource (16));
+        uibind::writePlain (view, slot0.destination, synthyboy::modDestinationChoiceOf (
+            synthyboy::findParamIndex (synthyboy::hashKey ("filter1.cutoff"))));
+        page.update (view, stack, 220, {});
+        check (targetText (15) == "1 TARGET", "Macro 16 has one target");
+        check (targetText (0) == "NO TARGET", "Macro 1 does not inherit Macro 16 target");
+        uibind::writePlain (view, slot1.source, uibind::macroSource (16));
+        uibind::writePlain (view, slot1.destination, synthyboy::modDestinationChoiceOf (
+            synthyboy::findParamIndex (synthyboy::hashKey ("osc1.level"))));
+        uibind::writePlain (view, slot1.bypass, 1);
+        page.update (view, stack, 330, {});
+        check (targetText (15) == "2 TARGETS", "Macro 16 counts both routes including bypass");
+        uibind::writePlain (view, slot0.source, 0);
+        uibind::writePlain (view, slot1.source, 0);
+        page.update (view, stack, 440, {});
+        check (targetText (15) == "NO TARGET", "Macro 16 clears its target indication");
+        synthyboy_mpc::ui::QGroup::setWideDevice (false);
+        updateDisplays = 0;
+    }
+
     // The baseline: a Q group switch alone makes exactly one refresh after the settle wait (this is "today's" refresh the later steps compare with).
     int baseline = 0;
     {

@@ -28,6 +28,7 @@ Every list of the plugin is shown in ONE container, chosen by ONE token: `list.c
 - Opener pattern (both containers): an opener definition holds a transparent `ListOpen` Button and no other open action; a cell without one toggles `Data` on a tap (`list_open_actions (toggle=True)`). The instance whose `Data` is `Parameter N` maps `ListOpen` to `ResetOnGestureEnd/Parameter <slot opener>`, the slot being the index of `N` in `kSlotTable` of `shell-mpc/choice_list_slots.h` (reserve a retired slot with a negative offset and remove its skin bindings; keep the other opener indices). The plugin (`choiceListPoll`, display thread) opens the paged list with the names the host display of that handle uses and applies final taps with `applyChoiceSelection`. Screen-owned lists (Play via `kPlayList`, Osc browsers and LOAD, `+ ADD`, Mod, the Env / LFO / Filter / Macro pickers) use the same container. `scripts/validate_synthyboy_skin.py` (`check_choice_lists`) requires a matching skin opener for every active slot and rejects openers bound to reserved slots. Header cells get the variant from `components/native/header` (`"list": true`).
 - A list ends one way (`shell-mpc/list_end.h`): a leaf row applies the value and ends the list (group rows, the back arrow and the pager only navigate); the container's own close path (popup: a tap beside the drawer; panel: `List Close`); a tab change (panel). Closing never writes the opener's field.
 - Multi-level lists have group rows with an arrow and leaves; a single-level list has leaves only (`ChoiceList::Data.allRowsOpenLevel` / `rowOpensLevel`). A list opens on the group and page of the current leaf and marks it. The oscillator source list is one list (TYPE and SOURCE): level 1 the six types, level 2 categories / roots and folders (Sub: the six waveforms), level 3 the tables or files; moving through levels writes nothing, a final row writes `oscN.type` (when it differs) then the source (`OscUi::selectPickedType`) and ends the list.
+- Long texts (`shell-mpc/host_strings.h`): a title that does not fit shows its end (`putElided`, the open folder of a path); a row name that does not fit keeps its start and its end around three dots (`putElidedMiddle`), so two names that begin alike stay apart.
 - Data wheel: dead in both containers on the Key 61 (see `skin-host-behaviour.md`); no wheel navigation is built.
 - Reference: `components/native/choice_list/choice_list.py`; `shell-mpc/native_choice_list.h` (`ChoiceList`), `shell-mpc/native_ui_params.h` (`nativeui::modboard`, `nativeui::liststate`); tests `shell-mpc/tests/choice_list_host.cpp`, `scripts/tests/test_skin_label_overlap.py`.
 
@@ -41,7 +42,7 @@ Every list of the plugin is shown in ONE container, chosen by ONE token: `list.c
 - The list is a PANEL of the page: the definition `nativeListPanel` (component `components/native/choice_list`), instanced as the LAST component of every tab (generated, `tab_instance`) and gated on the plugin's open flag `Parameter <kChoiceListOpen>`; no host popup. Pattern of Open MPC (`wrapper/popup.h`, https://open-mpc.github.io/workflow.html): the flag lives in the plugin, which sets it when a list opens and reports it back to 0 (`audioMasterAutomate`, display thread) when it ends. Measurements: [docs/dsp-knowledge/skin-host-behaviour.md](../../../docs/dsp-knowledge/skin-host-behaviour.md), "In-page list panel".
 - The instance maps `Data` to the flag (an instance without a mapped `Data` stays hidden), `showWhenDataModelInvalid: Hide`, gate `IndexedEnabling/1/2/Parameter <flag>`; the flag handle has NO `replacementStrings` entry (the host would quantise it). The list title is the display text of `Parameter <kListTitle>`.
 - Layout, back to front: `List Close` (transparent full-screen Button written through `ResetOnGestureEnd/Parameter <kListClose>`: a tap beside the drawer ends the list), the drawer, `Title Deeper` and `Back Arrow` (gated on `kDeeperLevel`), ten rows (`nativeListRow_426x50`), the two pager halves (`kHasPrev`, `kHasNext`), the title bar and the `List Title` Label. Everything must lie inside the tab (screen y 110 .. 738): the tab clips at 628 px. A flat list has ten items a page; a deeper level keeps its back-arrow row as row 0 and holds nine (`modboard::rowsPerPage`). Rows without a published gate (`ListRowGate`) stay hidden and take no touch.
-- Current choice by weight, no marker: row names are `Titillium Web` Regular 36, the row whose current flag is 1 SemiBold 36 (`Value` / `Value current`, gated by `IndexedEnabling/0|1/2/Parameter <flag>`). A command list publishes no flag, so all its rows stay regular.
+- Current choice by weight, no marker: row names are `Titillium Web` Regular 36, the row whose current flag is 1 Bold 36 (`Value` / `Value current`, gated by `IndexedEnabling/0|1/2/Parameter <flag>`). A command list publishes no flag, so all its rows stay regular.
 - A tab change under an open list leaves the panel on screen (measured); while a list is open the controller reads the page by its right marker only (`Detection::rightView`, `page_detector.h`) and requests a list end when that marker is gone or another page is whole (`controller.h`; test `shell-mpc/overlay/tests/list_path_host.cpp`). The plugin plane is off while a list is open.
 - Enter key: a focused opener opens on Enter with `Enter Pressed -> Toggle Switch` on its `ListOpen` Button (SDK `ui-reference.md` action table).
 
@@ -61,13 +62,13 @@ The fast Key 61 page-load pattern (Voice, Master, FX card switch) applies to EVE
 1. **Compact tab tree:** keep each tab at about 450 expanded components, never above 1,000; measure by expanding `skin/TUI.json` + `skin/defs_*.json`. COUNT `repeats`: a definition with `"repeats": N` costs N times its nodes. A closed (hidden) layer costs the same. Find the cost with a bisect (empty one layer in the installed package, 3 samples), not by guessing.
 2. **Retarget, do not duplicate:** one shared `<family>Screen` per repeating tab family and one retargeted slot bank instead of per-state, per-item, per-source or per-model copies.
 3. **No blank-at-0 root gates:** bind standalone tab roots to direct engine params or always-valid cached handles, never a zero-default or cross-tab view gate; gate text-owned cells only on 0/1 `kTextGate`.
-4. **Lean artwork:** plain `backgroundData` colour (`ff090d19`, `image: ""`) and shared control filmstrips; no large hidden modals (e.g. the keyboard) embedded across repeating tabs.
+4. **Lean artwork:** plain `backgroundData` colour (`surface.canvas` from the active skin palette, `image: ""`) and shared control filmstrips; no large hidden modals (e.g. the keyboard) embedded across repeating tabs.
 5. **Ordinary root frame:** `setUiFullOpen(false)` at every native root and on `leftTab()`; assert Frame 24 (`Parameter 225`) only for true plugin-drawn modals.
 6. **Read-only cache on exit:** on `leftTab()` / `onHidden()` call `suspend()` (disarm writes, keep display state readable) and `renewInputRevisions()` on return; never reset layout/view handles or text lines to `0` / empty.
 7. **Cold pre-population:** seed read-only display banks before host exposure and after every `effSetProgram` / `effSetChunk`, without claiming gestures or Q groups.
 8. **Ordered batched writes:** in `native*Poll()` report cell values, kinds and texts BEFORE the layout/view gate, suppress unchanged values via `nativeUiReported`, force-report only on rebind, ack or format change.
-9. **Paint-window protection:** arm `nativePagePaintUntil` (`kNativePaintWindowMs`) on every layout entry and visible-to-visible layout change, and call `requestNativeControlNames()`, never bare `requestProxyNames()`.
-10. **Trailing-edge metadata deferral:** send Q 1..16 values immediately, coalesce all `audioMasterUpdateDisplay` triggers onto `pageSwitchNamesPending` (`kPageSwitchSettleMs`), set `statusDue_ = true` on view change.
+9. **Names follow the page:** call `requestNativeControlNames()`, never bare `requestProxyNames()`; the refresh is sent by the display tick after the one that raised the request, there is no timer.
+10. **Event-driven metadata refresh:** coalesce all `audioMasterUpdateDisplay` triggers onto `pageSwitchNamesPending` (one refresh per display tick), send Q 1..16 values immediately, set `statusDue_ = true` on view change.
 
 A measured win on any screen is written back into this list in the same commit.
 
@@ -77,6 +78,12 @@ Resolve host parameter indices using the [component parameter rules](../../../co
 | Tool | Arguments | What it does |
 |---|---|---|
 | `skin-format.py` | `[path ...]` | Rewrites `skin/*.json` one element per line (lossless). |
+| `skin-archives-rebuild.sh` | none | Regenerates the skin and rebuilds `mpc-package/skins/*.zip`; also settles a merge conflict in the archives. |
+| `skin-replacement-strings.py` | `[--skin FILE] [--remove KEY...]` | Lists every `replacementStrings` entry (key, number of strings, the first three) or removes the named ones. |
+| `merge-branch-rebuild-skins.sh` | `[--keep PATH]... BRANCH...` | Merges each branch with one commit and rebuilds the skin archives from the merged skin. |
+| `skin-overlay-depth.py` | `[--under-focus-stop] [SKIN_DIR]` | Where every definition with a `Show Overlay` action is instanced; with the option, the openers inside a focus stop (exit 1). |
+| `skin-definition-parts.py` | `SKIN_FILE KEY...` | The actions and parts of a definition, one line per part. |
+| `skin-instances.py` | `SKIN_FILE TYPE...` | Every instance of a component type with its bounds, gates and handle remapping. |
 | `sync-skin-from-components.py` | `[--check] [--skin-dir DIR]` | Writes (or with `--check` compares) the generated definitions, tabs and pictures. |
 | `validate_synthyboy_skin.py` | `[--schema-only] SKIN_DIR` | Schema and semantic checks of the skin. |
 | `skin-shapes.py` | `[--min N] [--hand] [--vary KEY] [--equal]` | Shape families of the definitions; the hand-kept ones; byte-equal groups. |
@@ -88,6 +95,7 @@ Resolve host parameter indices using the [component parameter rules](../../../co
 | `host-param-name.py` | `N...` | The host list line (kind and C++ expression or engine key) of a skin `Parameter N`. |
 | `skin-picture-history.py` | `REV [--glob PATTERN]... [--list]` | The skin pictures of the working tree against git revision REV: RGB and alpha difference and box per differing picture. |
 | `skin-picture-replacements.py` | `REV [--all] [--pair OLD NEW]...` | The pictures a definition shows now against those it showed at REV, when the picture name changed. |
+| `curve-host-frame.py` | `OUT.png WIDTH HEIGHT [--radius N] [--border N]` | Writes the host curve frame picture (ground and keyline, transparent corners) from the tokens `surface.canvas` and `panel.border`. |
 | `skin-picture-ink.py` | `PICTURE... [--dir DIR]` | Per picture: size, box of the non-transparent pixels, most frequent opaque colour. |
 | `render-recipe.py` | `OUT.png MODULE:FUNCTION 'JSON-KWARGS' [--then MODULE:FUNCTION 'JSON-KWARGS']...` | Calls a component picture recipe and saves its picture. |
 | `skin-def.py` | `KEY... [--full]` | Outline of local definitions: actions, flags, one line per child part; `--full`: every value. |
@@ -96,3 +104,7 @@ Resolve host parameter indices using the [component parameter rules](../../../co
 | `skin-tab-nodes.py` | `[--skin-dir DIR] [--tabs NAME...] [--defs KEY...] [--children KEY...]` | Expanded component count per tab (page-loading rule 1) and per definition or child part. |
 | `skin-colour-uses.py` | `COLOUR\|any [--by-definition] [--keys REGEX]` | Where a colour literal appears in the skin JSON. |
 | `skin-recolour.py` | `FROM TO FILE TARGET...` | Changes a Label text colour in hand-kept definitions. |
+| `skin-list-openers.py` | `TAB... [--skin-dir DIR]` | Every `ListOpen` hit button of a tab: rectangle on the page, centre, instance path. |
+| `skin-picture-users.py` | `PATTERN [--skin DIR] [--paths]` | The definitions and tabs that name a picture. |
+| `host-renumber-after-delete.py` | `INDEX FILE... [--check] [--doc]` | After a line left `shell-mpc/host_list.inc`: moves every later `Parameter N` of the files up by one. |
+| `host-renumber-verify.py` | `OLD_DIR NEW_DIR [INDEX...]` | After a merge that met a renumbering: compares the `Parameter N` numbers of two skin folders per file, with the deleted indexes applied to the old side; a number on one side only is a line left at its old number or a real change. |

@@ -69,6 +69,19 @@ static h::State reverbState (int tab, bool on = true)
 
 int main()
 {
+    {
+        nu::fxcpu::Flags flags;
+        flags.publish (1u);
+        unsigned reported = 0;
+        flags.poll ([&] (int handle, float value) {
+            if (value == 1.0f) reported |= 1u << handle;
+            if (handle == 0) flags.publish (1u << nu::fxcpu::kDisplay);
+        });
+        check (reported == 1u, "FX CPU report uses one coherent published snapshot");
+        reported = 0;
+        flags.poll ([&] (int handle, float value) { if (value == 1.0f) reported |= 1u << handle; });
+        check (reported == (1u << nu::fxcpu::kDisplay), "next poll sees the updated FX CPU flags");
+    }
     auto plugin = std::make_unique<PluginInstance>();
     AEffect effect {};
     effect.object = plugin.get();
@@ -88,7 +101,7 @@ int main()
                "ActiveRack is a three step proxy (MAIN, BUS 1, BUS 2)");
         check (properties (&effect, h::Source, p) && p.maxInteger == h::kItems, "Source counts the 32 items");
         check (properties (&effect, h::Layout, p) && p.maxInteger == h::kLastLayout, "Layout is 0..2");
-        check (properties (&effect, h::TabCount, p) && p.maxInteger == 3 && (p.flags & kVstParameterIsSwitch) == 0, "TabCount is 0..3");
+        check (properties (&effect, h::TabCount, p) && p.maxInteger == 4 && (p.flags & kVstParameterIsSwitch) == 0, "TabCount has the five steps 0..4");
         for (const int field : { h::Power, h::Remove, h::MoveLeft, h::MoveRight, h::CanMoveLeft, h::CanMoveRight, h::InBand, h::ExitBand,
                                  h::HasNotice, h::HasSelection, h::ChoiceGate0, h::ChoiceGate1, h::ChoiceGate2, h::ChoiceGate3 })
         {
@@ -114,7 +127,7 @@ int main()
                    && getInternalParameter (&effect, headerIndex (h::CanMoveRight)) == 1.0f, "HasSelection and the move gates are exact 1");
         check (getInternalParameter (&effect, headerIndex (h::InBand)) == 0.0f && getInternalParameter (&effect, headerIndex (h::HasNotice)) == 0.0f, "InBand and HasNotice are exact 0");
         check (display (&effect, h::Power) == "On" && display (&effect, h::Rack) == "MAIN", "Power and Rack display");
-        check (getInternalParameter (&effect, headerIndex (h::TabCount)) == 1.0f && std::strcmp (display (&effect, h::Title).c_str(), "REVERB") == 0
+        check (getInternalParameter (&effect, headerIndex (h::TabCount)) == 0.75f && std::strcmp (display (&effect, h::Title).c_str(), "REVERB") == 0
                    && name (&effect, h::Title) == "REVERB", "the title text reaches the host as name and display string");
         check (getInternalParameter (&effect, headerIndex (h::ChoiceGate0)) == 1.0f && getInternalParameter (&effect, headerIndex (h::ChoiceGate1)) == 0.0f,
                "the choice presence gates are exact 0/1");
@@ -202,6 +215,36 @@ int main()
         }
     }
 
+    // ---- the FX filter has one grouped STYLE list: the model is the group, a row is a (model, style) pair that only the list writes
+    {
+        const auto* style = synthyboy::findParamByKey ("fxfilter.style");
+        check (style != nullptr, "fxfilter.style exists");
+        if (style != nullptr)
+        {
+            const int index = static_cast<int> (style - synthyboy::paramTable());
+            nu::ChoiceSlot slots[nu::kFxChoices];
+            slots[0].target = index;
+            slots[0].source = index;
+            slots[0].kind = nu::fxDomainKind (*style, 2);
+            std::snprintf (slots[0].label, sizeof slots[0].label, "STYLE");
+            plugin->nativeFxChoices.publish (slots, nu::kFxChoices);
+            plugin->nativeFxHeader.publish (reverbState (0), generation());
+
+            synthyboy_mpc::nativeui::choicelist::Items items;
+            int current = -1;
+            check (plugin->choiceItems (headerIndex (h::Choice0), items, current) && items.count == nu::filterstyles::rowCount()
+                       && current == nu::filterstyles::flatIndex (2, 0), "the FX filter STYLE list holds every (model, style) row and marks the current model's row");
+            plugin->nativeFxChoices.report (plugin->nativeFxChoices.at (0));
+            setInternalParameter (&effect, headerIndex (h::Choice0), nu::filterstyles::rowValue (2, 0));
+            float taken = -1.0f;
+            check (! plugin->nativeFxChoices.take (0, slots[0], taken), "a write that is not a list row is dropped");
+            plugin->applyChoiceSelection (&effect, headerIndex (h::Choice0), nu::filterstyles::rowValue (3, 1), false);
+            int model = -1, row = -1;
+            check (plugin->nativeFxChoices.take (0, slots[0], taken) && nu::filterstyles::decode (taken, model, row) && model == 3 && row == 1,
+                   "a list row reaches the editor as its (model, style) pair");
+        }
+    }
+
     // ---- the left FX tab keeps its display values readable and arms no write (suspendNativeFx, page-load pattern rule 6)
     {
         const auto state = reverbState (2);
@@ -273,6 +316,27 @@ int main()
         check (cold->preparedFxDue.load (std::memory_order_acquire), "the first poll reports the prepared banks once");
         float taken = -1.0f;
         check (! cold->nativeFxChain.take (nu::fxchain::Menu, nu::fxchain::State {}, taken), "no gesture is armed by the cold publish");
+    }
+
+    // ---- the band tile texts of the M/S splitter: its kind (16) survives the published lane bits, so the tile names MID / SIDE and shows no frequency range
+    {
+        nu::fxbands::State bands;
+        bands.shown = true;
+        bands.bands = 2;
+        for (int l = 0; l < 2; ++l)
+        {
+            bands.lane[static_cast<size_t> (l)].kind = synthyboy_mpc::ui::fxl::kKindSplitterMs;
+            bands.lane[static_cast<size_t> (l)].band = l;
+        }
+        nu::fxbands::Bank bank;
+        bank.publish (bands, 1);
+        char text[48];
+        bank.text (nu::fxbands::kLaneHandles * 1 + nu::fxbands::Tile, text, sizeof text);
+        check (std::strcmp (text, "SIDE") == 0, "the M/S tile of band 1 is named SIDE");
+        bank.text (nu::fxbands::Tile, text, sizeof text);
+        check (std::strcmp (text, "MID") == 0, "the M/S tile of band 0 is named MID");
+        bank.text (nu::fxbands::Range, text, sizeof text);
+        check (std::strstr (text, " Hz") == nullptr, "the M/S tile shows no frequency range");
     }
 
     std::printf ("FX header host metadata: %s (%d failures)\n", fails ? "FAIL" : "PASS", fails);

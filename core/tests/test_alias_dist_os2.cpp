@@ -230,7 +230,7 @@ TEST (alias_dist_os2_is_block_size_independent_and_reset_is_complete)
 TEST (alias_dist_os2_off_is_bit_identical_and_prints_checksums)
 {
     synthyboy::aa::setOff (0);
-    // Exact DIST-CHECKSUM lines matching core/tests/test_fx.cpp with os2 = false
+    // Exact DIST-CHECKSUM lines matching core/tests/test_fx_*.cpp with os2 = false
     for (const int t : { 0, 4, 6 })
     {
         synth::Distortion dist;

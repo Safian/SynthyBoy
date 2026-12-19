@@ -17,8 +17,8 @@ The frequency response of a filter on a log axis (20 Hz to 20 kHz, plot -48 to +
 | `cutoffHz1`, `resonancePct1`, `cutoffHz2`, `resonancePct2` | both filters in dual mode | 12000.0, 20.0 |
 | `filter1On`, `filter2On` | a switched-off filter is drawn dim | true |
 | `liveCutoffHz`, `liveResoPct` | modulated live values (< 0 = none) | -1.0 |
-| `numVoices`, `voiceCutoffs[8]` | live voice markers | 0 |
-| `formantX`, `formantY`, `liveFormantX`, `liveFormantY` | 0 to 100 percent | 50.0, 50.0, -1.0, -1.0 |
+| `numVoices`, `voiceCutoffs[8]` | live left-lane cutoff values in Hz, newest voice first (zero for a bypassed or unavailable filter) | 0 |
+| `formantX`, `formantY`, `liveFormantX`, `liveFormantY` | base and live values in percent (negative live value hides the marker) | 50.0, 50.0, -1.0, -1.0 |
 
 `assignIds (idCutoff, idReso, idFormantX, idFormantY)` sets the ids of the four kinds of change (use four different ids that no component of the page has). The display never writes `state`: the owner sets every field on every update, also while a finger is down.
 
@@ -34,7 +34,7 @@ A touch reports the finger as TWO changes: the first is returned by `touchDown` 
 | drag | the same, but only the axis that moved since the last report (a move that changed nothing reports nothing) |
 | `index` of every change | dual mode: the filter whose handle the finger holds (1 or 2: the nearer handle at touch down, kept for the whole gesture); else 0 (formant) or `state.activeFilter` |
 
-The component stores nothing: `state` and the picture are unchanged by every gesture (while a finger is down the values of `state` are drawn next to the point, as the owner set them). The owner writes the parameters from the two changes (`hzOfNorm` to the cutoff parameter, the resonance 0 to 1 as it is), switches the filter being edited to `index` and sets `state` on the next update: the point follows the parameter the finger wrote. Private and transient: the handle held, the position of the last report, the pending change. `cutoffHzFor (f)`, `resonanceNorm()`, `formantXNorm()`, `formantYNorm()`, `cutoffNorm()` read `state`. `dragging()` tells a finger is down.
+The component stores nothing: `state` and the picture are unchanged by every gesture (while a finger is down the values of `state` are drawn next to the point, as the owner set them). The owner writes the parameters from the two changes (`hzOfNorm` to the cutoff parameter, the resonance 0 to 1 as it is), switches the filter being edited to `index` and sets `state` on the next update: the point follows the parameter the finger wrote. Private and transient: the handle held, the position of the last report, the pending change. `formantXNorm()` and `formantYNorm()` read `state`. `dragging()` tells a finger is down.
 
 ## Q-Link
 Not a Q member (the knobs next to it are).

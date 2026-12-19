@@ -11,12 +11,8 @@
     touch screen's evdev node (overlay/touch_linux.h injectTapDown / injectTapUp). Header only, one atomic: no lock, nothing allocated, never blocks the display or the audio thread. */
 namespace synthyboy_mpc { namespace hostpopup {
 
-/** The delay between the row being applied and the tap: the host has taken the row's value by then (Key 61 probe: 120 ms). */
-inline constexpr long long kDelayMs = 120;
-/** A request older than this is dropped silently (the popup was closed some other way, or the display thread did not run). */
+/** A request older than this is dropped silently (the popup was closed some other way, or the controller did not run): a stray tap is never injected long after the row. It is a guard, not a wait. */
 inline constexpr long long kExpireMs = 2000;
-/** How long the injected tap is held before its release. */
-inline constexpr long long kHoldMs = 90;
 /** Upright UI pixels of the tap: beside the 426 px drawer (the drawer is on the right side of the screen), at mid height (the Key 61 probe's point). */
 inline constexpr int kTapX = 900;
 inline constexpr int kTapY = 400;
@@ -34,14 +30,15 @@ inline std::atomic<long long>& requestAt() noexcept
     return at;
 }
 
-/** A leaf row of a host list was applied: the popup is to be closed. Any thread. A second call before the first is taken restarts the delay. */
+/** A leaf row of a host list was applied: the popup is to be closed. Any thread. The row is applied inside the host's own call, so the host has taken its value when this is called; the controller
+    closes the popup on its next step. A second call before the first is taken renews the request. */
 inline void requestClose (long long nowMs) noexcept { requestAt().store (nowMs, std::memory_order_release); }
 inline void requestClose() noexcept { requestClose (steadyMs()); }
 
 /** A request waits (due or not). */
 inline bool pending() noexcept { return requestAt().load (std::memory_order_acquire) >= 0; }
 
-/** True ONCE when a request is at least kDelayMs old. A request older than kExpireMs is dropped (false). */
+/** True ONCE for a pending request, from the next controller step on. A request older than kExpireMs is dropped (false). */
 inline bool takeDue (long long nowMs) noexcept
 {
     std::atomic<long long>& at = requestAt();
@@ -49,8 +46,8 @@ inline bool takeDue (long long nowMs) noexcept
     if (r < 0)
         return false;
     const long long age = nowMs - r;
-    if (age < kDelayMs)
-        return false;   // not yet (a clock that went back also waits)
+    if (age < 0)
+        return false;   // a clock that went back
     if (! at.compare_exchange_strong (r, -1, std::memory_order_acq_rel))
         return false;   // renewed meanwhile: not ours to take
     return age <= kExpireMs;

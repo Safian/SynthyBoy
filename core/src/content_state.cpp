@@ -163,6 +163,7 @@ bool operator== (const StateContent& a, const StateContent& b) noexcept
         && sameVector (a.modCurves, b.modCurves, [] (const ContentModCurve& x, const ContentModCurve& y)
                        { return x.slot == y.slot && x.auxPoints == y.auxPoints
                              && sameVector (x.points, y.points, [] (const ContentPoint& p, const ContentPoint& q) { return p == q; }); })
+        && a.externalTargets == b.externalTargets
         && std::equal (std::begin (a.macroNames), std::end (a.macroNames), std::begin (b.macroNames))
         && a.arp.enabled == b.arp.enabled && a.arp.mode == b.arp.mode && a.arp.beatSync == b.arp.beatSync && a.arp.dotted == b.arp.dotted
         && a.arp.rate == b.arp.rate && a.arp.gatePercent == b.arp.gatePercent && a.arp.transposeRange == b.arp.transposeRange
@@ -189,6 +190,11 @@ bool validateContent (const StateContent& c) noexcept
         mask |= m;
         return true;
     };
+
+    uint64_t externalMask = 0;
+    if (c.externalTargets.size() > 64) return false;
+    for (const auto& t : c.externalTargets)
+        if (!t.valid() || !markBit (externalMask, t.slot)) return false;
 
     if (c.wavetables.size() > static_cast<size_t> (kMaxContentWavetables))
         return false;
@@ -295,7 +301,7 @@ bool validateContent (const StateContent& c) noexcept
         return false;
     uint64_t instrumentMask = 0;
     for (const auto& in : c.instruments)
-        if (in.osc < 1 || in.osc > 4 || ! markBit (instrumentMask, in.osc - 1) || ! refOk (in.ref) || in.zones < 0 || in.zones > 4096)
+        if (in.osc < 1 || in.osc > 4 || ! markBit (instrumentMask, in.osc - 1) || ! refOk (in.ref) || in.zones < 0 || in.zones > kMaxContentInstrumentZones)
             return false;
 
     if (c.modCurves.size() > static_cast<size_t> (kMaxContentModCurves))

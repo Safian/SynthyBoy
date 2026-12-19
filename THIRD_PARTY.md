@@ -1,10 +1,14 @@
 # Third-party software and notices
 
-SynthyBoy is licensed under AGPL-3.0-or-later (see [LICENSE](LICENSE) and [NOTICE](NOTICE)). The only third-party file in this repository is the display font below. The MPC plugin is built against the headers of the official MPC plugin SDK, which are not part of this repository.
+SynthyBoy is licensed under AGPL-3.0-or-later (see [LICENSE](LICENSE) and [NOTICE](NOTICE)). The third-party material in this repository is the display font and the pictures of the device screen, both below. The MPC plugin is built against the headers of the official MPC plugin SDK, which are not part of this repository.
 
 ## Font
 
-`shell-mpc/overlay/fonts/TitilliumWeb-SemiBold.ttf` is Titillium Web SemiBold, licensed under the SIL Open Font License 1.1 (`OFL.txt` sits next to it). The distance-field font atlas in `shell-mpc/overlay/sdf_font_data.h` is generated from it; the font keeps its own licence.
+`shell-mpc/overlay/fonts/TitilliumWeb-Regular.ttf` and `TitilliumWeb-Bold.ttf` are Titillium Web Regular and Bold, licensed under the SIL Open Font License 1.1 (`OFL.txt` sits next to them). The distance-field font atlas in `shell-mpc/overlay/sdf_font_data.h` is generated from them; the font keeps its own licence.
+
+## Pictures of the device screen
+
+The screen photos in `docs/screens/`, the numbered pictures of the manual in `docs/usermanual/controls/images/` and the reference pictures in `.agents/skills/mpc-open-screen/` are taken from the screen of an MPC. They show the user interface of the MPC host software around the SynthyBoy page (the reference pictures show host screens only); that interface is the work of its maker and is not covered by this project's licence.
 
 ## Code written for this project
 

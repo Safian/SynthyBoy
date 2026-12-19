@@ -53,7 +53,7 @@ public:
     mpckit::QProxyBank bank { mpckit::synthyboy_adapter::Params::get() };
 
 private:
-    std::unique_ptr<IEngine> engine_ = createSynthEngine();
+    std::unique_ptr<IEngine> engine_ = createEngine();
 };
 
 using Rig = demo::Rig<MasterUi, Instance>;

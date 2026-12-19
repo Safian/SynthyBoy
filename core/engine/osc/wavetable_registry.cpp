@@ -20,11 +20,7 @@
 #include <utility>
 #include <vector>
 
- #include <cerrno>
- #include <fcntl.h>
- #include <sys/stat.h>
- #include <unistd.h>
-
+#include "cache_file.h"
 #include "sha256.h"
 
 namespace synthyboy
@@ -127,109 +123,6 @@ bool endsWithSbwt (const std::string& name) noexcept
     return name.size() == 69u && name.compare (64u, 5u, ".sbwt") == 0 && isValidHex64 (name.substr (0, 64u));
 }
 
-[[maybe_unused]] bool readFileBoundedSafe (const std::string& path, std::vector<uint8_t>& out) noexcept
-{
-    out.clear();
-    const int fd = ::open (path.c_str(), O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
-    if (fd < 0)
-        return false;
-    struct stat st {};
-    if (::fstat (fd, &st) != 0 || ! S_ISREG (st.st_mode)
-        || st.st_size < static_cast<off_t> (kCacheHeaderBytes)
-        || static_cast<uint64_t> (st.st_size) > static_cast<uint64_t> (kMaxCacheFileBytes))
-    {
-        ::close (fd);
-        return false;
-    }
-    const size_t total = static_cast<size_t> (st.st_size);
-    try { out.resize (total); }
-    catch (...) { ::close (fd); return false; }
-    size_t got = 0;
-    while (got < total)
-    {
-        const ssize_t n = ::read (fd, out.data() + got, total - got);
-        if (n > 0)
-            got += static_cast<size_t> (n);
-        else if (n < 0 && errno == EINTR)
-            continue;
-        else
-        {
-            ::close (fd);
-            out.clear();
-            return false;
-        }
-    }
-    ::close (fd);
-    return got == total;
-}
-
-bool readExactFd (int fd, uint8_t* dst, size_t size) noexcept
-{
- size_t got = 0;
- while (got < size)
- {
- const ssize_t n = ::read (fd, dst + got, size - got);
- if (n > 0)
- got += static_cast<size_t> (n);
- else if (n < 0 && errno == EINTR)
- continue;
- else
- return false;
- }
- return true;
-}
-
-bool writeExactFd (int fd, const uint8_t* src, size_t size) noexcept
-{
- size_t done = 0;
- while (done < size)
- {
- const ssize_t w = ::write (fd, src + done, size - done);
- if (w > 0)
- done += static_cast<size_t> (w);
- else if (w < 0 && errno == EINTR)
- continue;
- else
- return false;
- }
- return true;
-}
-
-bool writeFileAtomicPartsSafe (const std::string& path,
- const uint8_t* p0, size_t s0,
- const uint8_t* p1, size_t s1,
- const uint8_t* p2, size_t s2,
- const uint8_t* p3, size_t s3) noexcept
-{
-    static std::atomic<uint64_t> seq { 0 };
-    const uint64_t id = seq.fetch_add (1u, std::memory_order_relaxed);
-    char tmp[1024];
-    const int n = std::snprintf (tmp, sizeof tmp, "%s.tmp.%ld.%llu",
-                                 path.c_str(), static_cast<long> (::getpid()), static_cast<unsigned long long> (id));
-    if (n <= 0 || static_cast<size_t> (n) >= sizeof tmp)
-        return false;
-    ::unlink (tmp);
-    const int fd = ::open (tmp, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0644);
-    if (fd < 0)
-        return false;
- bool ok = (s0 == 0u || writeExactFd (fd, p0, s0))
- && (s1 == 0u || writeExactFd (fd, p1, s1))
- && (s2 == 0u || writeExactFd (fd, p2, s2))
- && (s3 == 0u || writeExactFd (fd, p3, s3));
-    if (::close (fd) != 0)
-        ok = false;
-    if (! ok || ::rename (tmp, path.c_str()) != 0)
-    {
-        ::unlink (tmp);
-        return false;
-    }
-    return true;
-}
-
-void touchFileMtime (const std::string& path) noexcept
-{
-    ::utimensat (AT_FDCWD, path.c_str(), nullptr, AT_SYMLINK_NOFOLLOW);
-}
 } // namespace
 
 struct WavetableRegistry::Impl
@@ -465,33 +358,23 @@ std::unique_ptr<Wavetable> WavetableRegistry::Impl::tryReadCache (const std::str
 
  // Stream header -> validate -> read metadata + int16 samples directly into wt->data (halves peak RAM on cache hit).
 #if (defined(__LITTLE_ENDIAN__) || (defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__))
- const int fd = ::open (path.c_str(), O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
- if (fd < 0)
- {
- if (errno != ENOENT)
- return removeAndFail();
- return nullptr;
- }
- struct FdGuard { int fd; ~FdGuard() { if (fd >= 0) ::close (fd); } } fdGuard { fd };
- struct stat st {};
- if (::fstat (fd, &st) != 0 || ! S_ISREG (st.st_mode)
- || st.st_size < static_cast<off_t> (kCacheHeaderBytes)
- || static_cast<uint64_t> (st.st_size) > static_cast<uint64_t> (kMaxCacheFileBytes))
- {
- ::close (fdGuard.fd); fdGuard.fd = -1;
- return removeAndFail();
- }
- const uint64_t fileSize = static_cast<uint64_t> (st.st_size);
+    cachefile::Reader file;
+    const cachefile::Reader::Open opened = file.open (path, kCacheHeaderBytes, kMaxCacheFileBytes);
+    if (opened == cachefile::Reader::Open::missing)
+        return nullptr;
+    if (opened == cachefile::Reader::Open::refused)
+        return removeAndFail();
+    const uint64_t fileSize = file.size();
  uint8_t hdr[kCacheHeaderBytes];
- if (! readExactFd (fd, hdr, kCacheHeaderBytes))
+ if (! file.readExact (hdr, kCacheHeaderBytes))
  {
- ::close (fdGuard.fd); fdGuard.fd = -1;
+ file.close();
  return removeAndFail();
  }
  const uint8_t* p = hdr;
 #else
  std::vector<uint8_t> buf;
- if (! readFileBoundedSafe (path, buf))
+ if (! cachefile::readWhole (path, kCacheHeaderBytes, kMaxCacheFileBytes, buf))
  {
  std::error_code ec;
  if (std::filesystem::exists (path, ec))
@@ -572,14 +455,14 @@ std::unique_ptr<Wavetable> WavetableRegistry::Impl::tryReadCache (const std::str
 #if (defined(__LITTLE_ENDIAN__) || (defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__))
  std::vector<uint8_t> meta (static_cast<size_t> (metaBytes));
  wt->data.resize (dataCount);
- if ((metaBytes > 0u && ! readExactFd (fd, meta.data(), static_cast<size_t> (metaBytes)))
- || (dataBytes > 0u && ! readExactFd (fd, reinterpret_cast<uint8_t*> (wt->data.data()), static_cast<size_t> (dataBytes)))
- || (spectrumBytes > 0u && ! readExactFd (fd, reinterpret_cast<uint8_t*> (wt->spec.data()), static_cast<size_t> (spectrumBytes))))
+ if ((metaBytes > 0u && ! file.readExact (meta.data(), static_cast<size_t> (metaBytes)))
+ || (dataBytes > 0u && ! file.readExact (reinterpret_cast<uint8_t*> (wt->data.data()), static_cast<size_t> (dataBytes)))
+ || (spectrumBytes > 0u && ! file.readExact (reinterpret_cast<uint8_t*> (wt->spec.data()), static_cast<size_t> (spectrumBytes))))
  {
- ::close (fdGuard.fd); fdGuard.fd = -1;
+ file.close();
  return removeAndFail();
  }
- ::close (fdGuard.fd); fdGuard.fd = -1;
+ file.close();
  uint8_t actualSha[32];
  {
  Sha256 sha;
@@ -650,7 +533,7 @@ std::unique_ptr<Wavetable> WavetableRegistry::Impl::tryReadCache (const std::str
             wt->specState.store (Wavetable::kSourceSpectrum, std::memory_order_release);
         }
         wt->measureClassicLevels();
-        touchFileMtime (path);
+        cachefile::touch (path);
         cacheHits.fetch_add (1u, std::memory_order_relaxed);
         return wt;
     }
@@ -819,7 +702,7 @@ void WavetableRegistry::Impl::tryWriteCache (const std::string& keyHex, const Wa
         }
 
         const std::string path = (std::filesystem::path (cacheDir) / (keyHex + ".sbwt")).string();
- if (writeFileAtomicPartsSafe (path, hdr, kCacheHeaderBytes, meta.data(), meta.size(), dataBytesPtr, dataBytesLen, spectrumBytesPtr, spectrumBytes))
+ if (cachefile::writeAtomic (path, hdr, kCacheHeaderBytes, meta.data(), meta.size(), dataBytesPtr, dataBytesLen, spectrumBytesPtr, spectrumBytes))
         {
             cacheWrites.fetch_add (1u, std::memory_order_relaxed);
  if (cap > 0u)

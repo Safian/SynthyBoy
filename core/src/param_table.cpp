@@ -24,7 +24,7 @@ constexpr const char* const kOffOn[] = { "Off", "On" };
 // choice lists that grew in version 3 only ever get entries appended (section 3)
 constexpr const char* const kWavetables[kNumWavetableChoices] = {
     "Sine", "Saw", "Square", "Triangle", "Pulse 25%", "Saw to Square", "Sine to Saw", "Harmonic Series", "Odd Harmonics",
-    "Formant Sweep", "FM Sweep", "PWM Sweep", "Bell Partials", "Preset table", "Saw Down", "Sub" // "Saw Down": GROUPB WP-18; "Sub": Osc 4 prototype comparison table
+    "Formant Sweep", "FM Sweep", "PWM Sweep", "Bell Partials", "Preset table", "Saw Down", "Sub" // "Sub": Osc 4 prototype comparison table
 };
 constexpr const char* const kLfoShapes[kNumLfoShapes + 1] = {
     "Sine", "Triangle", "Saw Up", "Saw Down", "Square", "Pulse 25%", "Steps Up", "Steps Down", "Random Steps", "Exp Up", "Exp Down",
@@ -49,13 +49,13 @@ constexpr const char* const kMorphTypes[] = {
     "Dist Linear Fold", "Dist Sine Fold", "Dist Zero-Square", "Dist Asym", "Dist Rectify", "Dist Sine Shaper", "Dist Stomp Box",                \
     "Dist Tape Sat.", "Dist Soft Sat.", "FM Thru-Zero from " X, "FM Thru-Zero from " Y, "FM Exp from " X, "FM Exp from " Y,                      \
     "FM Linear from " X, "FM Linear from " Y, "PD from " X, "PD from " Y, "PD Self", "AM from " X, "AM from " Y,                                 \
-    /* GROUPB WP-06: from the Noise, third other oscillator Z, Filter 1, Filter 2 (entries 52 .. 75) */                                            \
+    /* from the Noise, third other oscillator Z, Filter 1, Filter 2 (entries 52 .. 75) */                                            \
     "FM Thru-Zero from Noise", "FM Thru-Zero from " Z, "FM Thru-Zero from Filter 1", "FM Thru-Zero from Filter 2",                              \
     "FM Exp from Noise", "FM Exp from " Z, "FM Exp from Filter 1", "FM Exp from Filter 2",                                                      \
     "FM Linear from Noise", "FM Linear from " Z, "FM Linear from Filter 1", "FM Linear from Filter 2",                                          \
     "PD from Noise", "PD from " Z, "PD from Filter 1", "PD from Filter 2", "AM from Noise", "AM from " Z, "AM from Filter 1", "AM from Filter 2", \
     "RM from Noise", "RM from " Z, "RM from Filter 1", "RM from Filter 2",                                                                       \
-    /* GROUPC WP-12: the spectral warps of the spectral oscillator (entries 76 .. 98; inert on the other oscillator types) */       \
+    /* the spectral warps of the spectral oscillator (entries 76 .. 98; inert on the other oscillator types) */       \
     "Spectral Comb", "Add Harmonics", "Add Subharmonics", "Spectral Detune", "Shepard Narrow", "Shepard Filter", "Peak Octave Down", "Peak Octave Up",  \
     "Peak Harmonic Down", "Peak Harmonic Up", "Spectral Gate", "Spectral Pitch Shift", "Phase Twist", "Spectral Spread", "Spectral Shift",             \
     "Spectral Smear", "Spectral Mirror", "Mask from " X, "Mask from " Y, "Mask from Noise", "Vocode from " X, "Vocode from " Y, "Vocode from Noise"
@@ -74,7 +74,7 @@ constexpr const char* const kWarpTypes4[] = { "None", "Sync", "Formant", "Quanti
 constexpr const char* const kFilterModels[] = { "Analog", "Dirty", "Ladder", "Digital", "Diode", "Formant", "Comb", "Phaser", "Multi SVF",
                                                 "Slope", "EQ 6 dB", "Ring Mod", "Sample Hold", "Smear", "French LP", "Add Bass", "Scream",
                                                 "New Wsp", "DJ Mixer", "Diffusor", "EMS Ladder", "PZ SVF",
-                                                // WP-03 (FILTERS80): the remaining 43 classic wavetable synth filter types
+                                                // the remaining 43 classic wavetable synth filter types
                                                 "Normal", "Multi Morph", "Flanges", "Misc", "New" };
 constexpr const char* const kFilterStyles[] = { "Style A (12 dB)", "Style B (24 dB)", "Style C (notch swap)", "Style D (dual notch)",
                                                 "Style E (band peak notch)", "Style F (shelf)", "Style G", "Style H", "Style I", "Style J",
@@ -117,9 +117,9 @@ constexpr const char* const kScaleTypes[] = { "Chromatic (off)", "Major", "Natur
 constexpr const char* const kScaleModes[] = { "Conform", "Mark only" };
 constexpr const char* const kTuningScales[] = { "12-TET", "Pythagorean", "Just intonation", "User file" };
 constexpr const char* const kOscTypes[] = { "Wavetable", "Sample",
-                                             // GROUPC WP-11 (B28): the granular oscillator, WP-12 (B29): the spectral oscillator
+                                             // B28: the granular oscillator, B29: the spectral oscillator
                                              "Granular", "Spectral",
-                                             // GROUPC WP-13 (B30): the multisample oscillator (an SFZ instrument)
+                                             // B30: the multisample oscillator (an SFZ instrument)
                                              "Multisample",
                                              // Sub replaces the separate sub oscillator as an oscillator type (osc1..4.type = 5)
                                              "Sub" };
@@ -134,7 +134,7 @@ constexpr const char* const kRacks[] = { "Main", "Bus 1", "Bus 2", "Splitter L/H
                                          "Splitter L/M/H mid", "Splitter L/M/H high", "Splitter M/S mid", "Splitter M/S side" };
 constexpr const char* const kConvolveImpulses[] = { "None", "Preset IR" };
 constexpr const char* const kRemapSlots[] = { "Curve 1", "Curve 2", "Curve 3", "Curve 4" }; // (not classic wavetable synth's warp modes Remap 1-4)
-constexpr const char* const kPitchModes[] = { "Semitones", "Harmonics", "Ratio", "Step" };
+constexpr const char* const kPitchModes[] = { "Semitones", "Harmonics", "Ratio" };
 constexpr const char* const kUnisonModes[] = { "Linear", "Super", "Exp", "Inv", "Random" };
 constexpr const char* const kUnisonStackRepeats[] = { "1x", "2x", "3x" };
 constexpr const char* const kUnisonLaws[] = { "Classic", "Modern" };
@@ -146,17 +146,18 @@ constexpr const char* const kSameNoteModes[] = { "Steal", "Stack", "Ignore" };
 constexpr const char* const kVoiceStealPriorities[] = { "Newest", "Oldest", "Highest", "Lowest", "Velocity" };
 // B20: voice override choices
 constexpr const char* const kVoiceOverrides[] = { "Kill", "Steal" };
+constexpr const char* const kAmpEnvelopes[] = { "Off", "Env 1", "Env 2", "Env 3", "Env 4" };
 // B22: the effect instance pool: the type of a slot (the module index of instance 0 plus one) and its racks
 constexpr const char* const kFxInstanceTypes[] = { "None", "Chorus", "Compressor", "Delay", "Distortion", "EQ", "FX Filter", "Flanger", "Phaser",
                                                    "Reverb", "Hyper/Dimension", "Utility", "Bode", "Convolve" };
 constexpr const char* const kPoolRacks[] = { "Main", "Bus 1", "Bus 2" };
-// B23 (GROUPA1, WP-04): the noise source plays a generator or a user sample
+// B23: the noise source plays a generator or a user sample
 constexpr const char* const kNoiseTypes[] = { "Noise", "Sample" };
-// B24 (GROUPA1, WP-09): the MPE axis mappings to the macros (classic wavetable synth manual p.326)
+// B24: the MPE axis mappings to the macros (classic wavetable synth manual p.326)
 constexpr const char* const kMpeMacroMaps[] = { "Off", "XYZ -> Macro 1, 2, 3", "YZ -> Macro 1, 2" };
-// B27 (GROUPB, WP-05): the Ratio SRC of an oscillator (classic wavetable synth manual p.30) and its smooth interpolation of the frame position
+// B27: the Ratio SRC of an oscillator (classic wavetable synth manual p.30) and its smooth interpolation of the frame position
 constexpr const char* const kRatioSources[] = { "Base note", "Osc 1", "Osc 2", "Osc 3", "Osc 4" };
-// B28 (GROUPC, WP-11): the granular oscillator (classic wavetable synth manual p.85 - 103)
+// B28: the granular oscillator (classic wavetable synth manual p.85 - 103)
 constexpr const char* const kGrainWindows[] = { "Hann", "Welch", "Gaussian", "Blackman-Harris", "Sinc", "Tukey", "Triangle", "Trapezoid", "ExpDec", "Exp Dec Rev" };
 constexpr const char* const kGrainRateModes[] = { "Free", "BPM Sync", "Grains" };
 constexpr const char* const kGrainLengthModes[] = { "Free", "BPM Sync", "Percent" };
@@ -165,9 +166,9 @@ constexpr const char* const kGrainDivisions[] = { "1/1", "1/1T", "1/1.", "1/2", 
 constexpr const char* const kSpawnPatterns[] = { "Together", "Even", "Exp", "Random" };
 constexpr const char* const kGrainYAxes[] = { "None", "Level", "Warp", "Warp 2", "Density", "Grain Length", "Window Amt", "Window Skew", "Rand Offset", "Rand Dir",
                                               "Rand Pitch", "Rand Length", "Rand Pan", "Rand Gain", "Rand Window", "Rand Skew", "Rand Warp", "Rand Warp 2" };
-// B29 (GROUPC, WP-12): the spectral oscillator (classic wavetable synth manual p.104 - 122)
+// B29: the spectral oscillator (classic wavetable synth manual p.104 - 122)
 constexpr const char* const kSpecYAxes[] = { "None", "Level", "Warp", "Warp 2", "Spec Flt Cutoff", "Spec Flt Wet/Dry", "Freq Lo", "Freq Hi" };
-// B26 (GROUPA2, WP-07): the voice control LFO scaling is set as a percentage of the time or as a rate (classic wavetable synth manual p.318)
+// B26: the voice control LFO scaling is set as a percentage of the time or as a rate (classic wavetable synth manual p.318)
 constexpr const char* const kVoiceCtlLfoScaleModes[] = { "Percent", "Rate" };
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -348,13 +349,13 @@ constexpr ParamInfo modDestination (const char* key, const char* name, const cha
     cont ("eq." KEY ".gain", "EQ " NAME " Gain", "FX / EQ", -24.0f, 24.0f, 0.0f, Unit::dB, kMod),                                                \
     SB_PCT ("eq." KEY ".resonance", "EQ " NAME " Resonance", "FX / EQ", 30.0f, kMod)
 
-// B27 (GROUPB, WP-05): per oscillator the Ratio SRC, the smooth interpolation and the slice destination of Play Single Slice
+// B27: per oscillator the Ratio SRC, the smooth interpolation and the slice destination of Play Single Slice
 #define SB_OSC_EXTRA2(N)                                                                                                                         \
     pick ("osc" #N ".ratio_src", "Osc " #N " Ratio Source", "Oscillator " #N, kRatioSources, 0),                                                \
     onOff ("osc" #N ".smooth_interp", "Osc " #N " Smooth Interpolation", "Oscillator " #N, false),                                   \
     SB_PCT_RANGE ("osc" #N ".sample.slice", "Osc " #N " Sample Slice Select", "Osc " #N " / Sample", -100.0f, 100.0f, 0.0f, kMod)
 
-// B26 (GROUPA2, WP-07): one step of the voice control sequence (classic wavetable synth manual p.316 - 318): the six per voice values of step N
+// B26: one step of the voice control sequence (classic wavetable synth manual p.316 - 318): the six per voice values of step N
 #define SB_VCTL_STEP(N)                                                                                                                          \
     SB_PCT_RANGE ("voicectl.s" #N ".pan", "Voice Control Step " #N " Pan", "Voice Control / Step " #N, -100.0f, 100.0f, 0.0f, kAuto),            \
     cont ("voicectl.s" #N ".detune", "Voice Control Step " #N " Detune", "Voice Control / Step " #N, -100.0f, 100.0f, 0.0f, Unit::cents, kAuto), \
@@ -439,7 +440,7 @@ constexpr ParamInfo modDestination (const char* key, const char* name, const cha
     cont ("osc" #N ".warp2.phase", "Osc " #N " Warp 2 Phase", "Osc " #N " / Warp 2", 0.0f, 360.0f, 180.0f, Unit::degrees, kMod, 0),             \
     SB_PCT_RANGE ("osc" #N ".warp2.spread", "Osc " #N " Warp 2 Spread", "Osc " #N " / Warp 2", -100.0f, 100.0f, 0.0f, kMod)
 
-// B28 (GROUPC, WP-11): per oscillator the type specific keys of the granular oscillator (the region, loop, scan, slice and unison keys are the oscN.sample.* ones)
+// B28: per oscillator the type specific keys of the granular oscillator (the region, loop, scan, slice and unison keys are the oscN.sample.* ones)
 #define SB_OSC_GRAN(N)                                                                                                                           \
     SB_PCT ("osc" #N ".gran.window_amount", "Osc " #N " Grain Window Amount", "Osc " #N " / Granular", 50.0f, kMod),                             \
     SB_PCT_RANGE ("osc" #N ".gran.window_skew", "Osc " #N " Grain Window Skew", "Osc " #N " / Granular", -100.0f, 100.0f, 0.0f, kMod),         \
@@ -473,7 +474,7 @@ constexpr ParamInfo modDestination (const char* key, const char* name, const cha
     pick ("osc" #N ".gran.y_axis", "Osc " #N " Grain Y Axis", "Osc " #N " / Granular", kGrainYAxes, 0),                                          \
     SB_PCT ("osc" #N ".gran.xy_y", "Osc " #N " Grain Y Position", "Osc " #N " / Granular", 50.0f, kMod)
 
-// B29 (GROUPC, WP-12): per oscillator the type specific keys of the spectral oscillator (the region, loop, scan, slice and unison keys are the oscN.sample.* ones)
+// B29: per oscillator the type specific keys of the spectral oscillator (the region, loop, scan, slice and unison keys are the oscN.sample.* ones)
 #define SB_OSC_SPEC(N)                                                                                                                           \
     cont ("osc" #N ".spec.freq_lo", "Osc " #N " Spectral Freq Lo", "Osc " #N " / Spectral", 20.0f, 20000.0f, 20.0f, Unit::Hz, kMod, 0, 0.3f),     \
     cont ("osc" #N ".spec.freq_hi", "Osc " #N " Spectral Freq Hi", "Osc " #N " / Spectral", 20.0f, 20000.0f, 20000.0f, Unit::Hz, kMod, 0, 0.3f), \
@@ -501,7 +502,7 @@ constexpr ParamInfo modDestination (const char* key, const char* name, const cha
     pick ("osc" #N ".spec.flt_table", "Osc " #N " Spectral Filter Wavetable", "Osc " #N " / Spectral", kWavetables, kWavetableSaw),             \
     SB_PCT ("osc" #N ".spec.flt_frame", "Osc " #N " Spectral Filter Wavetable Frame", "Osc " #N " / Spectral", 0.0f, kMod)
 
-// B30 (GROUPC, WP-13): per oscillator the keys of the multisample oscillator (classic wavetable synth manual p.58 - 67; the instrument is content.instruments[], RAND is oscN.random_phase,
+// B30: per oscillator the keys of the multisample oscillator (classic wavetable synth manual p.58 - 67; the instrument is content.instruments[], RAND is oscN.random_phase,
 // the pan, level, unison and warp keys are the oscillator's own)
 #define SB_OSC_MULTI(N)                                                                                                                          \
     onOff ("osc" #N ".multi.override", "Osc " #N " Multisample Envelope Override", "Osc " #N " / Multisample", false),                          \
@@ -944,10 +945,10 @@ constexpr ParamInfo kRaw[] = {
     pick ("master.voice_override", "Master Voice Override", "Master / Voicing", kVoiceOverrides, 0),
 
     // --- B21: warp-env: the ENV 1 button of the Main / Direct channels (G39) -----------------------------------
-    onOff ("osc1.env1", "Osc 1 Env 1", "Osc 1", true),
-    onOff ("osc2.env1", "Osc 2 Env 1", "Osc 2", true),
-    onOff ("osc3.env1", "Osc 3 Env 1", "Osc 3", true),
-    onOff ("noise.env1", "Noise Env 1", "Noise", true),
+    pick ("osc1.env", "Osc 1 Envelope", "Osc 1", kAmpEnvelopes, 1),
+    pick ("osc2.env", "Osc 2 Envelope", "Osc 2", kAmpEnvelopes, 1),
+    pick ("osc3.env", "Osc 3 Envelope", "Osc 3", kAmpEnvelopes, 1),
+    pick ("noise.env", "Noise Envelope", "Noise", kAmpEnvelopes, 1),
     onOff ("filter1.env1", "Filter 1 Env 1", "Filter 1", true),
     onOff ("filter2.env1", "Filter 2 Env 1", "Filter 2", true),
 
@@ -955,22 +956,22 @@ constexpr ParamInfo kRaw[] = {
     SB_FXI (01), SB_FXI (02), SB_FXI (03), SB_FXI (04), SB_FXI (05), SB_FXI (06), SB_FXI (07), SB_FXI (08),
     SB_FXI (09), SB_FXI (10), SB_FXI (11), SB_FXI (12), SB_FXI (13), SB_FXI (14), SB_FXI (15), SB_FXI (16),
 
-    // --- B23: GROUPA1 WP-04: Sub phase, Noise stereo / filter / type / bounce ---------------
+    // --- B23: Sub phase, Noise stereo / filter / type / bounce ---------------
     SB_PCT ("noise.stereo", "Noise Stereo", "Noise", 0.0f, kMod),
     SB_PCT_RANGE ("noise.filter", "Noise Filter", "Noise", -100.0f, 100.0f, 0.0f, kMod),
     pick ("noise.type", "Noise Type", "Noise", kNoiseTypes, 0),
     onOff ("noise.bounce", "Noise Bounce", "Noise", false),
 
-    // --- B24: GROUPA1 WP-09: MPE completion -----------------------------------------------
+    // --- B24: MPE completion -----------------------------------------------
     pick ("master.mpe.xyz_macro", "MPE XYZ to Macros", "Master / MPE", kMpeMacroMaps, 0),
     onOff ("master.mpe.y_modwheel", "MPE Y to Mod Wheel", "Master / MPE", false),
     onOff ("master.mpe.bend_to_x", "MPE Pitch Bend also to X", "Master / MPE", false),
     onOff ("master.mpe.y_bipolar", "MPE Y Bi-directional", "Master / MPE", false),
 
-    // --- B25: GROUPA1 WP-10: delay left offset and reverb feedback ----------------------
+    // --- B25: delay left offset and reverb feedback ----------------------
     cont ("delay.offset_left", "Delay Offset Left", "FX / Delay", 0.25f, 4.0f, 1.0f, Unit::none, kMod, 3, 0.5f),
     SB_PCT ("reverb.feedback", "Reverb Feedback", "FX / Reverb", 50.0f, kMod),
-    // --- B26: GROUPA2 WP-07: voice control ---------------------------------------------------
+    // --- B26: voice control ---------------------------------------------------
     whole ("voicectl.length", "Voice Control Sequence Length", "Voice Control", 1.0f, 8.0f, 8.0f, Unit::none, kAuto),
     SB_VCTL_STEP (1), SB_VCTL_STEP (2), SB_VCTL_STEP (3), SB_VCTL_STEP (4), SB_VCTL_STEP (5), SB_VCTL_STEP (6), SB_VCTL_STEP (7), SB_VCTL_STEP (8),
     SB_PCT ("voicectl.rand.pan", "Voice Control Random Pan", "Voice Control / Random", 0.0f, kAuto),
@@ -986,13 +987,13 @@ constexpr ParamInfo kRaw[] = {
     onOff ("voicectl.osc.c", "Voice Control Applies to Osc C", "Voice Control / Targets", true),
     onOff ("voicectl.osc.noise", "Voice Control Applies to Noise", "Voice Control / Targets", true),
     onOff ("voicectl.osc.sub", "Voice Control Applies to Osc D", "Voice Control / Targets", true),
-    // --- B27: GROUPB WP-05: oscillator extras ------------------------------------------------
+    // --- B27: oscillator extras ------------------------------------------------
     SB_OSC_EXTRA2 (1), SB_OSC_EXTRA2 (2), SB_OSC_EXTRA2 (3),
-    // --- B28: GROUPC WP-11: the granular oscillator ---------------------------------------------
+    // --- B28: the granular oscillator ---------------------------------------------
     SB_OSC_GRAN (1), SB_OSC_GRAN (2), SB_OSC_GRAN (3),
-    // --- B29: GROUPC WP-12: the spectral oscillator ----------------------------------------------
+    // --- B29: the spectral oscillator ----------------------------------------------
     SB_OSC_SPEC (1), SB_OSC_SPEC (2), SB_OSC_SPEC (3),
-    // --- B30: GROUPC WP-13: the multisample oscillator -------------------------------------------
+    // --- B30: the multisample oscillator -------------------------------------------
     SB_OSC_MULTI (1), SB_OSC_MULTI (2), SB_OSC_MULTI (3),
     // --- B31: REMAINDER item 1: RISE / FALL / DELAY of every modulation slot ---------------------------------
     SB_SLOT_SLEW (01), SB_SLOT_SLEW (02), SB_SLOT_SLEW (03), SB_SLOT_SLEW (04), SB_SLOT_SLEW (05), SB_SLOT_SLEW (06), SB_SLOT_SLEW (07), SB_SLOT_SLEW (08),
@@ -1020,7 +1021,7 @@ constexpr ParamInfo kRaw[] = {
     SB_SENDS ("osc4", "Osc 4", "Osc 4"),
     SB_REMAP (4),
     SB_OSC_PITCH_UNI (4),
-    onOff ("osc4.env1", "Osc 4 Env 1", "Osc 4", true),
+    pick ("osc4.env", "Osc 4 Envelope", "Osc 4", kAmpEnvelopes, 1),
     SB_OSC_EXTRA2 (4),
     SB_OSC_GRAN (4),
     SB_OSC_SPEC (4),
@@ -1115,6 +1116,15 @@ constexpr ParamInfo kRaw[] = {
     whole ("noise.map.key_low", "Noise Key Low", "Noise", 0.0f, 127.0f, 0.0f, Unit::none, kAuto),
     whole ("noise.map.key_high", "Noise Key High", "Noise", 0.0f, 127.0f, 127.0f, Unit::none, kAuto),
     SB_PCT ("reverb.vintage_bandwidth", "Vintage Bandwidth", "FX / Reverb", 12.0f, kMod),
+    SB_MACRO (9),
+    SB_MACRO (10),
+    SB_MACRO (11),
+    SB_MACRO (12),
+    SB_MACRO (13),
+    SB_MACRO (14),
+    SB_MACRO (15),
+    SB_MACRO (16),
+    onOff ("voicectl.on", "Voice Control Enable", "Voice Control", true),
 };
 
 constexpr size_t kCount = sizeof (kRaw) / sizeof (kRaw[0]);

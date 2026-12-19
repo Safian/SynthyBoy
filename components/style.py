@@ -169,6 +169,7 @@ def list_container():
 # ---- The action lists of the skin cells: one function per cell kind; a builder never writes an action record itself ----
 LIST_POPUP = "nativeListOverlay"         # the one popup of every list (container popup)
 NUMBER_POPUP = "fx editor number menu"   # the number menu of every number cell
+NUMBER_POPUP_BIPOLAR = "fx editor number menu bipolar"   # the same for a signed value: the KnobOverlay draws its arc from the centre
 CELL_TRIGGERS = ("Mouse Down", "Enter Pressed")   # a tap and the hardware Enter key
 
 
@@ -241,6 +242,13 @@ def theme_colors(name):
     return result
 
 
-def shared_font_path():
-    """Path to the single shared Titillium Web SemiBold font file in the repo."""
-    return DIRECTORY.parent / "shell-mpc" / "overlay" / "fonts" / size("font.file.semibold")
+def inactive_text_style(text_style, colour):
+    """The text style of a Label in an inactive / disabled state: the given colour and the Regular style (the active state is Bold). Returns `text_style`."""
+    text_style["colour"] = colour
+    text_style.setdefault("font", {})["style"] = size("font.style.regular")
+    return text_style
+
+
+def shared_font_path(weight="bold"):
+    """Path to the shared Titillium Web font file of `weight` ("bold": an active or plain label, "regular": an inactive one) in the repo."""
+    return DIRECTORY.parent / "shell-mpc" / "overlay" / "fonts" / size(f"font.file.{weight}")

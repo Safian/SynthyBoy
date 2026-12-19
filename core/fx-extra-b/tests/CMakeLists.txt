@@ -9,7 +9,6 @@ file(GLOB SYNTHYBOY_CONV_TESTS CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/te
 
 synthyboy_add_test(synthyboy_test_fx_extra_b
     test_fft.cpp
-    test_wav_reader.cpp
     test_bode.cpp
     test_convolve.cpp
     ${SYNTHYBOY_CONV_TESTS}

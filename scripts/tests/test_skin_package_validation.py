@@ -54,6 +54,20 @@ class TestSkinPackageValidation(unittest.TestCase):
         self.assertIn("defs_unused.json", output)
         self.assertIn("not listed in TUI.json importFiles", output)
 
+    def test_package_rejects_a_symlinked_definition_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            package = self.stage(tmp)
+            definition = package / "Plugin Skins" / "defs_common.json"
+            outside = Path(tmp) / definition.name
+            definition.rename(outside)
+            try:
+                definition.symlink_to(outside)
+            except OSError as exc:
+                self.skipTest(f"cannot create symbolic links: {exc}")
+            result = self.run_validator(package, "--skin-only", "--schema-only")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("import file 'defs_common.json' must be a regular file", result.stdout + result.stderr)
+
     def test_full_validation_rejects_a_skin_without_the_list_container(self):
         with tempfile.TemporaryDirectory() as tmp:
             package = self.stage_full(tmp)

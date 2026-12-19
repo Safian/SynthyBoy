@@ -25,7 +25,7 @@ namespace
 {
 std::unique_ptr<IEngine> makeEngine (Tier tier)
 {
-    auto e = createSynthEngine();
+    auto e = createEngine();
     e->setParam (kParamMasterPolyphony, 8.0f);
     e->prepare (48000.0, 128, qualityForTier (tier));
     for (const char* on : { "osc1.on", "osc2.on", "reverb.on", "delay.on", "chorus.on" })
@@ -89,7 +89,7 @@ TEST (process_output_buffers_content_before_the_call_changes_nothing)
 
 TEST (process_unprepared_engine_writes_silence_to_both_channels)
 {
-    auto engine = createSynthEngine();
+    auto engine = createEngine();
     std::vector<float> l (100, 0.7f), r (100, -0.7f);
     engine->process (nullptr, 0, l.data(), r.data(), 100);
     bool silent = true;

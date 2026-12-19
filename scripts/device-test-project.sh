@@ -5,12 +5,15 @@
 #
 # usage: device-test-project.sh [--device k61|xl] [--name NAME] check QLINKS.json
 #        device-test-project.sh [--device k61|xl] [--name NAME] reset QLINKS.json
+#        device-test-project.sh [--device k61|xl] [--name NAME] stage QLINKS.json
 #        device-test-project.sh [--device k61|xl] [--name NAME] put PROJECT.xpj
 #   check  compare the Q-Link map stored in the device's NAME.xpj with QLINKS.json; exit 0 same (or no stored map), 1 stale, 3 no such project
 #   reset  as check; a stale project is replaced on the device by a copy whose stored Q-Link maps are emptied, so the host
 #          takes the skin's map again when it opens the project (exit 0 also when nothing had to change, 3 no such project)
+#   stage  as reset, but the emptied copy is left beside the project as NAME.xpj.staged and its path is the one line on stdout (no line:
+#          nothing to change); the installer moves it into place between the package swap and the host start, so a failed install leaves the project as it was
 #   put    copy the local PROJECT.xpj to the device as NAME.xpj (with an empty NAME_[ProjectData] folder when none exists)
-# NAME defaults to Sbtest: the test project always holds the plugin as the current build defines it, so it is reset without asking
+# NAME defaults to Sbtest and must start with Sbtest (no other project on the device is ever written): the test project always holds the plugin as the current build defines it, so it is reset without asking
 # whenever the parameter numbering or the Q-Link map under it changes (the host keeps a snapshot of the map inside the project and
 # the snapshot wins over the skin: scripts/mpc-project-qlinks.py). The host re-reads the project when it restarts (every install).
 # The device address comes from scripts/device-env.sh and is never printed.
@@ -18,22 +21,24 @@ set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 device=k61
 name=Sbtest
-case "${1-}" in -h|--help) sed -n '5,16p' "$0"; exit 0 ;; esac
+case "${1-}" in -h|--help) sed -n '5,19p' "$0"; exit 0 ;; esac
 while [ $# -gt 0 ]; do
     case "$1" in
         --device) device=$2; shift 2 ;;
-        --name) name=$2; shift 2 ;;
+        --name) name=$2; shift 2
+            case "$name" in Sbtest*) ;; *) echo "device-test-project.sh: --name must be a test project (a name that starts with Sbtest), got '$name'" >&2; exit 2 ;; esac ;;
         *) break ;;
     esac
 done
 cmd=${1-}; arg=${2-}
-if [ -z "$cmd" ] || [ -z "$arg" ] || [ ! -f "$arg" ]; then sed -n '5,8p' "$0" >&2; exit 2; fi
+if [ -z "$cmd" ] || [ -z "$arg" ] || [ ! -f "$arg" ]; then sed -n '5,9p' "$0" >&2; exit 2; fi
 case "$device" in
     k61) host=$(bash "$here/device-env.sh" MPC_K61_HOST) || exit 2 ;;
     xl)  host=$(bash "$here/device-env.sh" MPC_XL_HOST) || exit 2 ;;
     *)   echo "device-test-project.sh: unknown device '$device' (k61 or xl)" >&2; exit 2 ;;
 esac
-run() { ssh -o ConnectTimeout=8 -o BatchMode=yes "$host" "$@"; }
+read -r -a ssh_options <<< "$(bash "$(dirname "$0")/device-env.sh" --ssh-options)"
+run() { ssh "${ssh_options[@]}" "$host" "$@"; }
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 
 # The folder of the device's projects: the one that holds NAME.xpj, else the first "MPC Documents/Projects" folder.
@@ -44,19 +49,23 @@ case "$cmd" in
     put)
         run "cat > '$dir/$name.xpj.new' && mv '$dir/$name.xpj.new' '$dir/$name.xpj' && mkdir -p '$dir/${name}_[ProjectData]'" < "$arg"
         echo "$device: $name.xpj written" ;;
-    check|reset)
+    check|reset|stage)
         if ! run "cat '$dir/$name.xpj'" > "$tmp/in.xpj" 2>/dev/null || [ ! -s "$tmp/in.xpj" ]; then
             echo "$device: no $name.xpj on the device" >&2; exit 3
         fi
         if python3 "$here/mpc-project-qlinks.py" "$tmp/in.xpj" "$arg" > "$tmp/report.txt"; then
-            echo "$device: $name.xpj agrees with the skin's Q-Link map"; exit 0
+            echo "$device: $name.xpj agrees with the skin's Q-Link map" >&2; exit 0
         fi
         if [ "$cmd" = check ]; then
             echo "$device: $name.xpj holds a stale Q-Link map: $(head -n 1 "$tmp/report.txt" | cut -c1-120)"; exit 1
         fi
         python3 "$here/mpc-project-qlinks.py" "$tmp/in.xpj" --clear "$tmp/out.xpj" > /dev/null
+        if [ "$cmd" = stage ]; then
+            run "cat > '$dir/$name.xpj.staged'" < "$tmp/out.xpj"
+            printf '%s\n' "$dir/$name.xpj.staged"; exit 0
+        fi
         run "cat > '$dir/$name.xpj.new' && mv '$dir/$name.xpj.new' '$dir/$name.xpj'" < "$tmp/out.xpj"
         echo "$device: $name.xpj reset (the stale stored Q-Link map is emptied)" ;;
     *)
-        sed -n '5,8p' "$0" >&2; exit 2 ;;
+        sed -n '5,9p' "$0" >&2; exit 2 ;;
 esac

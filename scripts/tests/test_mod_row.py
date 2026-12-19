@@ -6,6 +6,8 @@ import sys
 import tempfile
 import unittest
 
+from PIL import Image, ImageChops
+
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 for path in (REPO_ROOT, REPO_ROOT / "scripts"):
     if str(path) not in sys.path:
@@ -30,6 +32,41 @@ class TestModRow(unittest.TestCase):
             self.assertEqual(cell["backgroundData"][state]["image"], row.ACTION_EDIT_IMAGE)
         self.assertEqual([a["handler"] for a in cell["actions"]], ["Toggle Switch", "Toggle Switch"])
         self.assertEqual([a["onAction"] for a in cell["actions"]], ["Mouse Down", "Enter Pressed"])
+
+    def test_live_dot_fits_between_source_and_target_in_both_rows(self):
+        for name in ("modNativeRowNormal", "modNativeRowScroll"):
+            with self.subTest(row=name):
+                entries = {item["componentData"]["name"]: item for item in self.definitions[name]["componentsData"]}
+                rects = {key: tuple(map(int, item["bounds"]["bounds"].split())) for key, item in entries.items()}
+                sx, _, sw, _ = rects["SOURCE"]
+                tx, _, _, _ = rects["TARGET"]
+                x, y, width, height = rects["live"]
+                self.assertLessEqual(sx + sw, x)
+                self.assertLessEqual(x + width, tx)
+                self.assertGreaterEqual(y, 0)
+                self.assertLessEqual(y + height, row.ROW_HEIGHT)
+                dot = entries["live"]
+                self.assertEqual(dot["bounds"]["acceptsHWFocus"], "No")
+                self.assertEqual(dot["handle remapping"]["map"], [{"key": "Data", "value": "Live"}])
+                data = dot["componentData"]["data"]
+                self.assertEqual((data["imageType"], data["numFrames"]), ("FilmStrip", 2))
+                with Image.open(self.out / data["image"]) as image:
+                    self.assertEqual(image.size, (width, 2 * height))
+                    off, on = image.crop((0, 0, width, height)), image.crop((0, height, width, 2 * height))
+                    self.assertIsNotNone(ImageChops.difference(off, on).getbbox())
+
+    def test_wide_caption_geometry_and_touch_targets(self):
+        for name, amount_width, row_width in (("modNativeRowNormal", 420, 1198), ("modNativeRowScroll", 376, 1154)):
+            with self.subTest(row=name):
+                entries = self.definitions[name]["componentsData"]
+                rects = {item["componentData"]["name"]: tuple(map(int, item["bounds"]["bounds"].split())) for item in entries}
+                self.assertEqual(rects["SOURCE"], (0, 0, 220, 56))
+                self.assertEqual(rects["TARGET"], (246, 0, 288, 56))
+                self.assertEqual(rects["AMOUNT"], (540, 0, amount_width, 56))
+                self.assertEqual(rects["Slot Border"], (0, 55, row_width, 1))
+                self.assertEqual(rects["MORE"][0] + rects["MORE"][2], row_width)
+                for key in ("SOURCE", "TARGET", "AMOUNT", "POLARITY", "ROUTE", "MORE"):
+                    self.assertGreaterEqual(min(rects[key][2:]), 56)
 
     def test_every_referenced_picture_is_written(self):
         for key, definition in self.definitions.items():

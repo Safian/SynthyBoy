@@ -12,7 +12,7 @@ The core has three per-instance tiers defined by [`qualityForTier`](../core/incl
 |--------|-----------------|----------------|----------------|------|
 | Voices / unison per oscillator | 8 / 4 | 16 / 8 | 32 / 16 | `test_engine`, `test_synth_engine` |
 | Oversampling, wavetable interpolation | 1x, linear | 2x, linear | 2x, spectral | `test_engine` |
-| Sample oscillator | 4-tap, oversampling 1 | 8-tap | 16-tap with mip blending | `synthyboy_test_sample_osc` |
+| Sample oscillator | 4-tap, oversampling 1 | 8-tap | 16-tap with mip blending | `synthyboy_test_sampleosc` |
 | Filter models (27 models, classic + wavetable-synth class) | runs | runs | runs | `test_synth_engine`, `synthyboy_test_filters_extra` |
 | Mix routing (buses and DIRECT) | runs | runs | runs | `test_synth_engine` |
 | Effects (all 16 enabled, including racks and splitters) | chain-order budget | unlimited | unlimited | `test_fx`, `test_synth_engine` |

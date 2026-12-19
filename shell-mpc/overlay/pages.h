@@ -43,7 +43,7 @@ using EnvPage = PageView<EnvUi>;
 using LfoPage = PageView<LfoUi>;
 using OscPage = PageView<OscPageUi>;
 
-/** The table indices a filter page reads live: the cutoff and the resonance of filter 1, then of filter 2 (synthyboy::FilterResponse::readoutIndices). */
+/** The table indices a filter page reads live: cutoff/resonance for each filter, then Formant X/Y for each filter. */
 inline std::vector<int> filterTargets()
 {
     std::vector<int> t;
@@ -53,6 +53,12 @@ inline std::vector<int> filterTargets()
         synthyboy::FilterResponse::readoutIndices (f, idx);
         t.push_back (idx[0]);
         t.push_back (idx[1]);
+    }
+    for (int f = 1; f <= 2; ++f)
+    {
+        const auto prefix = "filter" + std::to_string (f) + ".formant.";
+        t.push_back (uibind::indexOfKey (prefix + "x"));
+        t.push_back (uibind::indexOfKey (prefix + "y"));
     }
     return t;
 }

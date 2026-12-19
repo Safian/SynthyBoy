@@ -23,7 +23,8 @@ case "$device" in
 esac
 log=/tmp/synthyboy-dev.log
 conf=/tmp/synthyboy-log.conf
-run() { ssh -o ConnectTimeout=8 -o BatchMode=yes "$host" "$@"; }
+read -r -a ssh_options <<< "$(bash "$(dirname "$0")/device-env.sh" --ssh-options)"
+run() { ssh "${ssh_options[@]}" "$host" "$@"; }
 cmd=${1-}
 [ $# -gt 0 ] && shift
 case "$cmd" in

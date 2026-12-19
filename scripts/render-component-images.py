@@ -149,7 +149,7 @@ def stage_active_text(out):
 def stage_name_value(out):
     m = mod("name_value")
     m.render_name_value_preview("OCT", "-1", width=112, height=40).save(out / "catalog-name-value-40.png")
-    m.render_caption_above_preview().save(out / "catalog-name-value-caption-above.png")
+    m.render_inline_field_preview().save(out / "catalog-name-value-inline.png")
 
 
 def stage_fader(out):

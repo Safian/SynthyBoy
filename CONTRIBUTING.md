@@ -1,6 +1,6 @@
 # Contributing to SynthyBoy
 
-Contributions to the engine, MPC interface, testing and documentation are welcome. Use [GitHub Issues](https://github.com/Safian/SynthyBoy/issues) for bugs and feature requests. Search existing issues first. Include the MPC model, MPC OS and SynthyBoy version, steps to reproduce and, for sound issues, a small test project or `.sbpreset`.
+Contributions to the engine, MPC interface, testing and documentation are welcome. Use [GitHub Issues](https://github.com/Safian/SynthyBoyVST/issues) for bugs and feature requests. Search existing issues first. Include the MPC model, MPC OS and SynthyBoy version, steps to reproduce and, for sound issues, a small test project or `.sbpreset`.
 
 ## License
 
@@ -27,7 +27,7 @@ python3 scripts/tests/run_py_test.py test_<name>.py
 
 For testing on your own MPC, see the [hardware UI test guide](scripts/xl-ui-test/README.md).
 
-The pixel comparisons use the [CI container](.github/workflows/ci.yml) to reproduce the font rasterization of the committed reference artwork.
+The pixel comparisons use the [CI container](.github/workflows/ci.yml) to reproduce the font rasterization of the committed reference artwork. The native button font helper selects the basic FreeType layout explicitly, independently of optional RAQM support.
 
 ## Pull requests
 

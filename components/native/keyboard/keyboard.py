@@ -66,7 +66,7 @@ ROW_Y = [
 FONT_FILE = _shared_font_path()
 
 
-def semibold(font_size):
+def bold(font_size):
     if ImageFont is None or not FONT_FILE.is_file():
         return None
     return ImageFont.truetype(str(FONT_FILE), font_size)
@@ -207,13 +207,13 @@ def build_keyboard_overlay_definition(
     })
 
     # 2. Title Label (displays TextEdit Context string, e.g. "NAME MACRO 1")
-    title_rect = (KEYS_X, PANEL_Y + 16, KEYS_WIDTH - 48, 24)
+    title_rect = (KEYS_X, PANEL_Y + 8, KEYS_WIDTH - 48, 36)
     components_data.append(_label_component(
         "Keyboard Title",
         "Value",
         ctx_handle,
         title_rect,
-        font_height=14.0,
+        font_height=_style_size("keyboard.title.font"),
         colour=_style_argb("text.caption"),
         justification="left verticallyCentred",
     ))
@@ -265,7 +265,7 @@ def build_keyboard_overlay_definition(
         "Value",
         txt_handle,
         text_label_rect,
-        font_height=18.0,
+        font_height=_style_size("keyboard.text.font"),
         colour=_style_argb("text.value"),
         justification="left verticallyCentred",
     ))
@@ -541,11 +541,11 @@ def render_sample(sample=None):
     )
 
     # 2. Title
-    font_title = semibold(14)
-    font_text = semibold(18)
+    font_title = bold(round(_style_size("keyboard.title.font") / _style_size("font.host.height.per.em")))
+    font_text = bold(round(_style_size("keyboard.text.font") / _style_size("font.host.height.per.em")))
     if font_title is None or font_text is None:
         raise FileNotFoundError(f"Font file not found: {FONT_FILE}")
-    pen.text((40, 24), "NAME MACRO 1", font=font_title, fill=_style_color("text.caption"), anchor="ls")
+    pen.text((40, 36), "NAME MACRO 1", font=font_title, fill=_style_color("text.caption"), anchor="ls")
 
     # 3. Close (X) icon at top right
     close_art = action_art(icon="close", width=32, height=32, look="ghost", colour=_style_color("text.muted"))
@@ -562,7 +562,7 @@ def render_sample(sample=None):
         outline=_style_color("field.border"),
         width=1,
     )
-    pen.text((field_x + 16, field_y + 26), "Filter Cutoff |", font=font_text, fill=_style_color("text.value"), anchor="ls")
+    pen.text((field_x + 16, field_y + 31), "Filter Cutoff |", font=font_text, fill=_style_color("text.value"), anchor="ls")
 
     # 5. Row 1 keys
     r1_keys = ["q", "w", "e", "r", "t", "y", "u", "i", "o", "p"]
@@ -654,7 +654,7 @@ __all__ = [
     "LAYER_HANDLE",
     "ROW_Y",
     "FONT_FILE",
-    "semibold",
+    "bold",
     "ascii_to_key_code",
     "key_code_to_ascii",
     "layer_gate",

@@ -44,7 +44,7 @@ constexpr Ctl kSampleRegionCtls[] = {
 };
 constexpr Block kSampleRegionBlocks[] = { { "REGION", 0, 0, 4 }, { "LOOP", 0, 4, 4 }, { "LOOP OPTIONS", 1, 8, 2 }, { "EDIT", 1, 10, 3 } };
 constexpr Ctl kSampleSliceCtls[] = {
-    { K::List, "MODE", "sample.slice_mode", Cond::Always, 3 }, { K::Dial, "THRESHOLD", "sample.slice_threshold", Cond::SliceAuto, 1 }, { K::Dial, "SLICE", "sample.slice", Cond::SliceManual, 1 },
+    { K::List, "MODE", "sample.slice_mode", Cond::Always, 3 }, { K::Dial, "THRESHOLD", "sample.slice_threshold", Cond::SliceAuto, 1 }, { K::Dial, "SLICE SELECT", "sample.slice", Cond::SliceManual, 1 },
     { K::Choice, "PLAY", "sample.slice_play", Cond::SliceAny, 2 }, { K::Number, "ROOT", "sample.slice_root", Cond::SliceAny, 1 },
     { K::List, "RANGE", "sample.scan_range", Cond::Always, 3 }, { K::Toggle, "REVERSE", "sample.scan_reverse", Cond::Always, 1 },
     { K::Toggle, "LOCK", "sample.scan_lock_tempo", Cond::Always, 1 }, { K::Toggle, "TO BPM", "sample.scan_to_bpm", Cond::Always, 1 }, { K::Dial, "BEATS", "sample.length_beats", Cond::TempoLen, 1 },

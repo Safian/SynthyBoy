@@ -18,6 +18,12 @@ The gradient shape is the shared `control.gradient` (`start` 1/3, `end` 2/3 of t
 
 A radio group uses native Button cells on one Data handle. The button identifiers follow the parameter's option order. Set the optional `columns` count in `button.skin_radio_rows` to wrap a group onto several rows.
 
+For an LED group, set `led_layout` to `vertical` or `vertical_large` for one option per row with the LED beside its label. Use `horizontal` for one option per column with the LED above its label. Play LFO timing uses `vertical_large`. Each option fills its touch area and only the selected option lights up.
+
+![Vertical LED group](../../components/native/button/img/radio-led-vertical.png)
+![Large vertical LED group](../../components/native/button/img/radio-led-vertical-large.png)
+![Horizontal LED group](../../components/native/button/img/radio-led-horizontal.png)
+
 ## Disabled
 
 The disabled look is `style.dim_artwork` of the face (existing `inactive.preview.*` tokens), no new colour.

@@ -37,6 +37,57 @@ inline void putBounded (char* dst, size_t cap, const char* src) noexcept
     dst[i] = '\0';
 }
 
+/** As putBounded, but a text that does not fit ends in "..." (`keepEnd`: starts with "..." and shows its end, for a path), cut between UTF-8 characters. */
+inline void putElided (char* dst, size_t cap, const char* src, bool keepEnd = false) noexcept
+{
+    const size_t len = src != nullptr ? std::strlen (src) : 0;
+    if (dst == nullptr || cap == 0 || len < cap || cap < 5)
+    {
+        putBounded (dst, cap, src);
+        return;
+    }
+    const size_t room = cap - 4;   // the characters beside the three dots and the NUL
+    const auto inside = [] (char c) noexcept { return (static_cast<unsigned char> (c) & 0xC0u) == 0x80u; };
+    if (keepEnd)
+    {
+        size_t from = len - room;
+        while (from < len && inside (src[from]))
+            ++from;
+        std::memcpy (dst, "...", 3);
+        std::memcpy (dst + 3, src + from, len - from);
+        dst[3 + len - from] = '\0';
+        return;
+    }
+    size_t n = room;
+    while (n > 0 && inside (src[n]))
+        --n;
+    std::memcpy (dst, src, n);
+    std::memcpy (dst + n, "...", 4);
+}
+
+/** As putElided, but the three dots stand in the middle: the start and the end of the text both stay (a list row: two long names that begin alike differ at the end). */
+inline void putElidedMiddle (char* dst, size_t cap, const char* src) noexcept
+{
+    const size_t len = src != nullptr ? std::strlen (src) : 0;
+    if (dst == nullptr || cap == 0 || len < cap || cap < 7)
+    {
+        putElided (dst, cap, src);
+        return;
+    }
+    const size_t room = cap - 4;   // the characters beside the three dots and the NUL
+    const auto inside = [] (char c) noexcept { return (static_cast<unsigned char> (c) & 0xC0u) == 0x80u; };
+    size_t head = room / 2;
+    while (head > 0 && inside (src[head]))
+        --head;
+    size_t from = len - (room - room / 2);
+    while (from < len && inside (src[from]))
+        ++from;
+    std::memcpy (dst, src, head);
+    std::memcpy (dst + head, "...", 3);
+    std::memcpy (dst + head + 3, src + from, len - from);
+    dst[head + 3 + len - from] = '\0';
+}
+
 namespace names_detail {
 
 struct Abbrev { const char* word; const char* shortWord; };

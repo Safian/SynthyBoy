@@ -33,7 +33,9 @@ namespace synthyboy_mpc { namespace overlay {
 class OscDisplay
 {
 public:
-    static constexpr int kOscs = 4;                 // the oscillators of the engine (their readout targets: 4 each)
+    static constexpr int kOscs = 4;                 // the oscillators of the engine
+    static constexpr int kReadoutsPerOsc = 4;
+    static constexpr int kTargetCount = kOscs * kReadoutsPerOsc;
     static constexpr int kDisplayPoints = 256;      // the points of a min / max overview (two polylines of this many vertices)
     static constexpr double kStaleMs = 500.0;       // an update after a longer gap means the page was not on screen: a changed view is adopted at once, not animated
     static constexpr int kProbeFrames = ui::display::kStackProbeFrames;
@@ -47,14 +49,14 @@ public:
         cycleMax_.assign (synthyboy::OscCycle::kSamples, 0.0f);
     }
 
-    /** The table indices of the readout of the three oscillators (12 values, 4 each: frame, the two warp amounts, the morph amount): what a view that shows this display lists as its targets. */
+    /** The table indices of the readout of all oscillators (frame, the two warp amounts, the morph amount): what a view that shows this display lists as its targets. */
     static void targets (std::vector<int>& out)
     {
         for (int osc = 1; osc <= kOscs; ++osc)
         {
-            int indices[4];
+            int indices[kReadoutsPerOsc];
             synthyboy::OscCycle::readoutIndices (osc, indices);
-            out.insert (out.end(), indices, indices + 4);
+            out.insert (out.end(), indices, indices + kReadoutsPerOsc);
         }
     }
 
@@ -118,7 +120,7 @@ public:
             float t[4] = { -1, -1, -1, -1 };
             if (targets != nullptr && osc >= 1 && osc <= kOscs)
                 for (int i = 0; i < 4; ++i)
-                    t[i] = std::round (targets[(osc - 1) * 4 + i] * 100.0f) / 100.0f;
+                    t[i] = std::round (targets[(osc - 1) * kReadoutsPerOsc + i] * 100.0f) / 100.0f;
             const bool data = group_->read (inst) || newContent || std::memcmp (t, lastTargets_, sizeof t) != 0;
             if ((data || ! have_) && (forced_ || ! have_ || (newContent && snapshot.prepared) || budget_.due (nowMs)))
             {

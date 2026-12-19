@@ -1,11 +1,12 @@
 # Copyright (C) 2026 Safian Szabolcs
 # SPDX-License-Identifier: AGPL-3.0-or-later
 import copy
+import json
 from pathlib import Path
 import tempfile
 import unittest
 
-from PIL import Image
+from PIL import Image, ImageFont
 
 from components import style
 from components.native.level.level import (
@@ -96,6 +97,48 @@ class CompactNativeDialTests(unittest.TestCase):
                 self.assertEqual(knob["handle remapping"]["map"], [])
                 self.assertEqual(knob["bounds"]["bounds"].split()[2:], ["90", "90"])
                 self.assertEqual(list(Path(tmp).glob("play_sub_*.png")), [])   # no strip per size: the dial type's pictures are the rotary component's
+
+    def test_play_rate_keeps_its_caption_without_a_caption_handle(self):
+        skin = Path(__file__).resolve().parents[2] / "skin"
+        play = json.loads((skin / "defs_play.json").read_text())
+        defs = {row["key"]: row["value"] for row in play["componentDefinitions"]["localComponentDefinitions"]}
+        rate = defs["playEnvLfoRate56"]["componentsData"]
+        caption = next(part["componentData"]["data"] for part in rate if part["componentData"]["name"] == "name")
+        self.assertEqual((caption["type"], caption["handleName"], caption["text"]), ("Text", "Data", "RATE"))
+        for name in ("playEnvLfoRate56", "compactNativeRiseDial56"):
+            parts = {part["componentData"]["name"]: part for part in defs[name]["componentsData"]}
+            for role in ("name", "value"):
+                label = parts[role]
+                height = label["componentData"]["data"]["textStyle"]["font"]["height"]
+                self.assertEqual(height, style.size("level.play_lfo_font"))
+                self.assertGreaterEqual(int(label["bounds"]["bounds"].split()[3]), height)
+
+    def test_play_output_and_envelope_dials_share_the_standard_size(self):
+        skin = Path(__file__).resolve().parents[2] / "skin"
+        play = json.loads((skin / "defs_play.json").read_text())
+        defs = {row["key"]: row["value"] for row in play["componentDefinitions"]["localComponentDefinitions"]}
+        diameter = style.size("dial.diameter")
+        font_sizes = style.size("level.play_dial_fonts")
+        expected = {
+            "playEnvelopeDial": ("rotaryDial_uni", ("ATTACK", "DECAY", "SUSTAIN", "RELEASE")),
+            "playOscPanDial": ("rotaryDial_bi", ("PAN",)),
+            "playOscLevelDial": ("rotaryDial_uni", ("LEVEL",)),
+        }
+        for key, (rotary_type, labels) in expected.items():
+            with self.subTest(key=key):
+                parts = {p["componentData"]["name"]: p for p in defs[key]["componentsData"]}
+                rects = {name: tuple(map(int, item["bounds"]["bounds"].split())) for name, item in parts.items()}
+                self.assertEqual(parts["knob"]["componentData"]["type"], rotary_type)
+                self.assertEqual(rects["knob"][2:], (diameter, diameter))
+                self.assertLessEqual(rects["knob"][0] + diameter, rects["name"][0])
+                self.assertLessEqual(rects["name"][1] + rects["name"][3], rects["value"][1])
+                for child, size in (("name", font_sizes["caption_height"]), ("value", font_sizes["text_height"])):
+                    self.assertEqual(parts[child]["componentData"]["data"]["textStyle"]["font"]["height"], size)
+                    self.assertGreater(size, style.size("font.value"))
+                    font = ImageFont.truetype(str(style.shared_font_path()), size)
+                    texts = labels if child == "name" else ("100.0%",)
+                    for text in texts:
+                        self.assertLessEqual(font.getlength(text), rects[child][2], text)
 
     def test_native_skin_dial_and_readout(self):
         with tempfile.TemporaryDirectory() as tmp:

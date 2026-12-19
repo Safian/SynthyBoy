@@ -9,6 +9,7 @@
 #include <cmath>
 #include <cstring>
 #include <memory>
+#include <optional>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -27,7 +28,6 @@ namespace synthyboy_mpc { namespace overlay {
 /** The share of one core a view's own computations may use while its data moves, and the least gap between two of them. */
 constexpr double kViewBudget = 0.08;
 constexpr double kViewMinGapMs = 15.0;
-constexpr int kSourceSlots = 64;   // source ids (the choice values of modNN.source) fit: LiveValues::kMaxSources
 
 // ---------------------------------------------------------------------------------------------------------------------------------------------------------------
 class FilterView final : public IView
@@ -214,25 +214,17 @@ public:
         const double bpm = std::round (inst.bpm() * 10.0) / 10.0;
         bool dataChanged = group_.read (inst) || content != content_ || bpm != bpm_;
         // the sources a custom shape's points follow (point modulation): only that shape reads them
-        float sources[kSourceSlots] = {};
-        bool sourcesChanged = false;
-        if (static_cast<int> (group_.value ((name_ + ".shape").c_str()) + 0.5f) == 12 && live != nullptr)
-        {
-            for (int id = 1; id < kSourceSlots && id - 1 < synthyboy::LiveValues::kMaxSources; ++id)
-            {
-                const float v = live->source[id - 1];
-                const bool bipolar = (id >= 7 && id <= 14) || (id >= 15 && id <= 18) || id == 33 || id == 34;
-                sources[id] = bipolar ? 0.5f + 0.5f * v : v;
-            }
-            sourcesChanged = std::memcmp (sources, lastSources_, sizeof sources) != 0;
-        }
+        using LfoDisplay = synthyboy::LfoDisplay;
+        const bool custom = std::lround (group_.value ((name_ + ".shape").c_str())) == LfoDisplay::kCustomShape;
+        const auto sources = LfoDisplay::pointSources (custom ? live : nullptr, content.get(), lfo_);
+        const bool sourcesChanged = sources != lastSources_;
         if ((dataChanged || sourcesChanged || ! have_) && (! have_ || budget_.due (in.nowMs)))
         {
             const auto t0 = std::chrono::steady_clock::now();
             synthyboy::LfoDisplay::Request req;
             req.lfo = lfo_;
             req.bpm = bpm;
-            req.sources = live != nullptr ? sources : nullptr;
+            req.sources = sources ? sources->data() : nullptr;
             synthyboy::LfoDisplay::compute (group_.values(), content.get(), req, shape_.data(), kPoints);
             budget_.spent (in.nowMs, msSince (t0));
             counters_.lastComputeMs = budget_.costMs;
@@ -240,7 +232,7 @@ public:
             group_.accept();
             content_ = content;
             bpm_ = bpm;
-            std::memcpy (lastSources_, sources, sizeof sources);
+            lastSources_ = sources;
             have_ = true;
             baseDirty_ = true;
             changed = true;
@@ -349,7 +341,7 @@ private:
     std::vector<float> shape_;
     std::shared_ptr<const synthyboy::StateContent> content_;
     double bpm_ = 0.0;
-    float lastSources_[kSourceSlots] = {};
+    std::optional<synthyboy::LfoDisplay::PointSources> lastSources_;
     bool have_ = false, baseDirty_ = true;
     int cursorPx_ = -1;
     float cursorX_ = -1.0f;

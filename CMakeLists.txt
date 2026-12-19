@@ -109,7 +109,3 @@ if(SYNTHYBOY_BUILD_TESTS)
     endif()
     add_subdirectory(scripts/tests)
 endif()
-
-if(NOT CMAKE_CROSSCOMPILING)
-    add_subdirectory(util/skine_editor)
-endif()

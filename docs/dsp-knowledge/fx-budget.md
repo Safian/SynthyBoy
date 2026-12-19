@@ -8,11 +8,11 @@
 
 `kFxBudgetLowPct` sets the low tier budget to 35% of a block. Admit a prefix in rack and chain order: Main, Bus 1, Bus 2. Splitters and Reverb with `reverb.force_enable` count toward the budget and are always admitted. `fx=all` lifts the budget. The bypass retains stored parameters and applies loudness compensation.
 
-`Quality::fxBudgetPct` and `fx_budget.cpp` account for unmodulated configurations when parameters, mask or budget change. The check is deterministic and allocation-free. `IEngine::fxBudgetStatus`, `FxChain::overBudgetModules()` and `overBudgetSlots()` expose state. `tier_bench --fx-budget PCT` overrides the limit and `--fx-budget-status` reports it. See `test_fx_budget.cpp` for order, determinism and crossfade behavior.
+`Quality::fxBudgetPct` and `fx_budget.cpp` account for unmodulated configurations when parameters, mask or budget change. The check is deterministic and allocation-free. `IEngine::fxBudgetStatus` exposes the state. `tier_bench --fx-budget PCT` overrides the limit and `--fx-budget-status` reports it. See `test_fx_budget.cpp` for order, determinism and crossfade behavior.
 
 ## Calibration
 
-Key 61, 1608 MHz, core 3, tier `low`, Acid Saw Reso 8 notes, 16 identical instances in the Main rack, cost = `(median - base) / 16`, one run per config (`measured: .hw-local/mpc-perf/key61-night-2026-11-21/fx-stack/screen-table.md`; final-run figures where higher; hundredths of a percent in `fx_budget.cpp`). Only default settings of other keys (chorus voices, delay times, drive, etc.) were measured; each module reuses its calibrated value across those settings.
+Key 61, 1608 MHz, core 3, tier `low`, Acid Saw Reso 8 notes, 16 identical instances in the Main rack, cost = `(median - base) / 16`, one run per config (; final-run figures where higher; hundredths of a percent in `fx_budget.cpp`). Only default settings of other keys (chorus voices, delay times, drive, etc.) were measured; each module reuses its calibrated value across those settings.
 
 | Module | Config | Measured / Policy |
 |---|---|---|
@@ -40,4 +40,4 @@ Host-only comparisons for compressor, delay and full preset rendering: [m-011](.
 
 ## Reverb & non-uniform Convolve on-device cost
 
-- **Reverb (`types 0..5`) & 3-stage non-uniform `ConvPlan` Convolve:** Measured on MPC Key 61 (core 3, 44.1 kHz): Reverb [m-068](../measurements/README.md#m-068), Convolve [m-069](../measurements/README.md#m-069). `test: core/tests/test_fx.cpp`, `core/fx-extra-b/tests/test_convolve.cpp`.
+- **Reverb (`types 0..5`) & 3-stage non-uniform `ConvPlan` Convolve:** Measured on MPC Key 61 (core 3, 44.1 kHz): Reverb [m-068](../measurements/README.md#m-068), Convolve [m-069](../measurements/README.md#m-069). `test: core/tests/test_fx_*.cpp`, `core/fx-extra-b/tests/test_convolve.cpp`.

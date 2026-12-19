@@ -16,7 +16,7 @@
 
 namespace synthyboy_mpc
 {
-/** The macro (0 .. 7) a parameter of the engine's table is (macro.1 .. macro.8), -1 for any other parameter. */
+/** The macro (0 .. 15) a parameter of the engine's table is (macro.1 .. macro.16), -1 for any other parameter. */
 inline int macroOfParam (int tableIndex) noexcept
 {
     struct Map

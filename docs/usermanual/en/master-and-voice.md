@@ -8,11 +8,7 @@ Use **Master** and **Tuning** in the bottom navigation to switch between the mai
 
 ### MAIN side
 
-<!-- numbered-control-links -->
-
 **Control reference** · [Master](../controls/master.md)
-
-<!-- /numbered-control-links -->
 
 | Block | Control | Range and default |
 | :--- | :--- | :--- |
@@ -42,11 +38,7 @@ Use **Master** and **Tuning** in the bottom navigation to switch between the mai
 
 ### TUNING & MPE side
 
-<!-- numbered-control-links -->
-
 **Control reference** · [Tuning](../controls/tuning.md)
-
-<!-- /numbered-control-links -->
 
 - **SCALE** selects the allowed notes. **KEY** sets the root from C to B. You can also set the root from a played note using **ACTIVATE SCALE INPUT**. **Conform** moves incoming notes to the nearest note in the scale. **Mark only** plays the incoming pitches as-is.
 - **TUNING** selects 12-TET, Pythagorean, Just intonation or User file. **A4 HZ** sets the local reference from 400 to 480 Hz, with 440 Hz as default. User file uses Scala tuning already stored in the preset. **MTS-ESP** and **NOTE-ON** require an external tuning source, which the standalone package does not connect to.
@@ -58,21 +50,18 @@ See [using pad pressure](../mpce-pads.md#using-pad-pressure) for the preset and 
 
 ## Voice control
 
-<!-- numbered-control-links -->
-
 **Control reference** · [Voice](../controls/voice.md)
-
-<!-- /numbered-control-links -->
 
 Voice control is a sequencer of per-voice offsets: eight steps and six rows. Every new note takes the next step, so a chord or a run of notes gets slightly different pan, tuning, filter or envelope times for each voice. That is what makes a pad or a unison sound alive instead of identical copies.
 
+- **ENABLE:** switches the whole Voice Control module on or off. Off bypasses the sequence, random offsets, envelope/LFO scaling and the Voice Index / Voice Mod 1 / Voice Mod 2 modulation routes, including auxiliary routes. Parameters and routes stay stored; turn it on again to resume. The other Voice controls are dimmed and locked while off.
 - **Header:** **STEP** (1 .. 8: which step the Q-Link edits); **ROW** (a LED list of PAN, DETUNE, CUTOFF, ENV, MOD 1 and MOD 2); **LENGTH** (1 .. 8 steps).
-- **Grid:** eight columns. A touch sets a step to the height of your finger; a drag across the columns draws through them. The middle line is zero. The step a sounding voice plays is lit.
+- **Grid:** eight columns. Select the row and edit each step with its native knob or the selected value field. Zero is neutral. The step a sounding voice plays is lit.
   - PAN -100 .. +100 percent; DETUNE -100 .. +100 cents; CUTOFF -100 .. +100 percent; ENV (envelope time) -100 .. +100 percent; MOD 1 and MOD 2 -100 .. +100 percent.
 - **Strip** under the grid: the six values of the selected step.
 - **RANDOM:** PAN 0 .. 100 percent, DETUNE 0 .. 100 cents, CUTOFF 0 .. 100 percent, ENV 0 .. 100 percent, and the **10x DETUNE** switch.
 - **SCALING:** ENV TIME and LFO TIME 25 .. 400 percent (default 100); LFO TIME MODE (LED list: Percent, Rate).
-- **TARGETS:** LED switches OSC A, OSC B, OSC C, OSC D and NOISE, all on by default: the sources the voice control acts on.
+- **PAN / DETUNE TARGETS:** OSC A, OSC B, OSC C, OSC D and NOISE, all on by default. These switches apply only sequence/random pan and detune to the selected oscillators; shared cutoff, envelope and LFO scaling and Voice Mod sources remain active even with all targets off. Use ENABLE to bypass everything.
 
 **How the steps are used.** Note 1 plays step 1, note 2 step 2, and after LENGTH steps the sequence starts again. A chord takes one step per note. The count starts again from step 1 when the plugin's audio starts again, for example after a project load.
 

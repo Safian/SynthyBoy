@@ -69,7 +69,14 @@ void FxWorker::loop()
         for (auto& j : jobs)
             if (j.state.load (std::memory_order_acquire) == 2)
             {
-                j.fn (j.ctx);
+                try
+                {
+                    j.fn (j.ctx);
+                }
+                catch (...)
+                {
+                    // a job cleans up after itself (it resets its own busy flag); nothing may end the helper thread or the host process
+                }
                 j.state.store (0, std::memory_order_release);
             }
         if (stop.load (std::memory_order_acquire))
@@ -502,7 +509,7 @@ public:
         const float kt = V (b, d, keytrack);
         if (kt != 0.0f)
             s.cutoffHz *= semitonesToRatio ((f.lastNote - 60.0f) * kt * 0.01f);
-        const float centreHz = s.cutoffHz;   // the imported Ring Mod carrier ignores Pan: one carrier for both channels at the Freq knob (m-497)
+        const float centreHz = s.cutoffHz;   // the imported Ring Mod carrier ignores Pan: one carrier for both channels at the Freq knob
         const float panShift = V (b, d, pan) * 0.01f;
         if (panShift != 0.0f)
         {
@@ -546,10 +553,10 @@ public:
         fx.set (s);
         wetGain = wetMix (clamp01 (pct (b, d, mix)));
         // The imported Mg Low 6 (the default FX filter) keeps more passband under resonance than the native filter: at Reso 5 / 10 / 20 / 40 / 70 / 100 percent the source passband is 0.79 / 1.52 / 2.79 / 4.89 /
-        // 7.48 / 9.77 dB above ours, so the wet signal gets 1 + 0.01766 R + 3.1e-5 R^2 (R in percent; fitted, no mechanism, m-508).
+        // 7.48 / 9.77 dB above ours, so the wet signal gets 1 + 0.01766 R + 3.1e-5 R^2 (R in percent; fitted, no mechanism).
         // The source passband of its 12 / 18 / 24 dB filters (not the 6 dB ones) falls by 1 / (1 + 0.04 R) with the resonance R in percent (noise probes at Reso 10 / 25 / 50 / 100: -2.93 / -6.02 / -9.55 / -13.98 dB
         // on every Low and High 12 / 18 / 24 and Mg 12 / 18 / 24 type, exact to 0.02 dB). The Mg 12 and High 12 of ours already do it; the other Low / High types of ours keep their passband, so the wet signal gets the
-        // factor (m-530).
+        // factor.
         low6ResonanceGain = 1.0f;
         if (useClassicMix && !s.clean)
         {
@@ -736,14 +743,14 @@ public:
 
 private:
     /** Imported Ring Mod: the carrier is a sine whose amplitude grows with the accumulated carrier phase, G y / sqrt (1 + y^2) with y = y0 exp (phase / 20), and which stands still while the input is
-     *  silent (m-445). The carrier starts at phase kPhase0 and the module restarts from there only with reset (). */
+     *  silent. The carrier starts at phase kPhase0 and the module restarts from there only with reset (). */
     struct ClassicRingMod
     {
         static constexpr float kGain = 1.0307f;       // the settled carrier amplitude
         static constexpr float kStartGrowth = 0.02663f; // y0
         static constexpr float kPhasePerE = 20.0f;      // carrier radians per e-fold of y
         static constexpr float kPhase0 = 0.82f;         // the carrier sine starts at this phase
-        static constexpr float kDriveLinearDbPerPercent = 0.345f; // the carrier gain in dB against the drive in percent: 0.345 d - 0.00145 d^2 (m-445)
+        static constexpr float kDriveLinearDbPerPercent = 0.345f; // the carrier gain in dB against the drive in percent: 0.345 d - 0.00145 d^2
         static constexpr float kDriveQuadDb = 0.00145f;
         /** The drive knob is 0 .. 20 dB in the module (5 per cent per dB). */
         static float driveGain (float driveDbPlain) noexcept
@@ -812,7 +819,7 @@ private:
     };
 
     // 2x-oversampled 4-pole ladder for the imported LadderMg FX filter: linear drive gain (no pre-filter cubic clip),
-    // source 136.782-st cutoff scale, and (1 + k) passband compensation (m-340).
+    // source 136.782-st cutoff scale, and (1 + k) passband compensation.
     struct ClassicLadderMg
     {
         float s[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
@@ -942,7 +949,7 @@ private:
 
     // The imported Allpasses FX filter: the source renders it as a pure delay of 1.1 / cutoff seconds with a 147 Hz, Q 0.63 high pass behind it (not a dispersive allpass
     // chain): the impulse response of the Lead R0-4 Allpasses at Wet 100 % has one tap of +0.946 at an integer number of samples that follows the Freq knob (373 samples at
-    // 141 Hz, 3022 at 17.8 Hz, 6 at 9.1 kHz) and a low cut of -20 dB at 50 Hz, -7.7 at 100 Hz, -3.5 at 159 Hz, -0.5 at 400 Hz, flat above (m-398).
+    // 141 Hz, 3022 at 17.8 Hz, 6 at 9.1 kHz) and a low cut of -20 dB at 50 Hz, -7.7 at 100 Hz, -3.5 at 159 Hz, -0.5 at 400 Hz, flat above.
     struct ClassicAllpasses
     {
         struct Knot { float hz, samples; };
@@ -1704,22 +1711,14 @@ private:
         k.impulse = f.content->impulse.get();
         k.classic = classic;
         k.phiMin = phiMin >= 0 && b[phiMin] >= 0.5f;
-        const float sizeKnob = clamp01 (V (b, d, size) * 0.01f);
-        // the factor of the source law is 5 ^ ((knob - 50) / 50), measured on the impulse of the source convolution (the duration against ours was within 2e-5 for the knob 30 .. 150 percent of the source Size, m-386)
-        k.size = classic ? std::pow (5.0f, (sizeKnob * 100.0f - 50.0f) / 50.0f) : 0.25f * std::pow (16.0f, sizeKnob);
-        k.attack = V (b, d, attack) * 0.001f;
-        const float decayKnob = clamp01 (V (b, d, decay) * 0.01f);
-        if (classic)
-            k.decay = decayKnob >= 0.9999f ? 0.0f : decayKnob * 40.0f;
-        else
-            k.decay = decayKnob >= 0.9999f ? 0.0f : std::max (0.01f, decayKnob * static_cast<float> (f.content->impulse->frames / f.content->impulse->rate) * k.size);
+        // Share the impulse-shaping law and its cache-key quantisation with the display.
+        const auto shape = fx::convolveShape (V (b, d, size) * 0.01f, V (b, d, attack), V (b, d, decay) * 0.01f,
+                                              static_cast<float> (f.content->impulse->frames / f.content->impulse->rate), classic);
+        k.size = shape.size;
+        k.attack = shape.attack;
+        k.decay = shape.decay;
         k.damp = clamp01 (pct (b, d, damp));
         k.irGain = V (b, d, irGain);
-        // the keys that shape the impulse are quantised a little so that a smooth modulation does not rebuild at every period
-        // the impulse of the source law is stretched by an exact factor (a resonance of the impulse sits at a frequency that moves with it): relative steps of 0.005 percent; the native law keeps its steps of 1/200
-        k.size = classic ? std::exp (std::round (std::log (k.size) / 0.00005f) * 0.00005f) : std::round (k.size * 200.0f) / 200.0f;
-        k.attack = std::round (k.attack * 1000.0f) / 1000.0f;
-        k.decay = std::round (k.decay * 100.0f) / 100.0f;
         k.damp = std::round (k.damp * 100.0f) / 100.0f;
         k.irGain = std::round (k.irGain * 10.0f) / 10.0f;
     }
@@ -1783,7 +1782,27 @@ private:
     {
         Job* j = static_cast<Job*> (ctx);
         ConvolveModule* m = j->self;
-        auto* c = new fx::Convolve();
+        fx::Convolve* c = nullptr;
+        try
+        {
+            buildConvolver (j, m, c);
+        }
+        catch (...)
+        {
+            delete c;   // the half-built convolver; no new one is handed over, the old one stays active
+            j->impulse.reset();
+            m->jobBusy.store (0, std::memory_order_release);
+            return;
+        }
+        delete m->retired.exchange (nullptr);
+        delete m->retiredLate.exchange (nullptr);
+        delete m->ready.exchange (c, std::memory_order_acq_rel);
+        j->impulse.reset();
+        m->jobBusy.store (0, std::memory_order_release);
+    }
+    static void buildConvolver (Job* j, ConvolveModule* m, fx::Convolve*& c)
+    {
+        c = new fx::Convolve();
         c->prepare (m->sampleRate, m->block);
         fx::Convolve::Params p;
         p.size = j->key.size;
@@ -1799,11 +1818,6 @@ private:
         c->loadIr (j->impulse->data.data(), j->impulse->frames, 2, j->impulse->rate);
         c->params.tone = j->tone;
         c->params.mix = 1.0f;
-        delete m->retired.exchange (nullptr);
-        delete m->retiredLate.exchange (nullptr);
-        delete m->ready.exchange (c, std::memory_order_acq_rel);
-        j->impulse.reset();
-        m->jobBusy.store (0, std::memory_order_release);
     }
 
     void takeOverSpectrum() noexcept
@@ -1820,27 +1834,38 @@ private:
     {
         SpecJob* j = static_cast<SpecJob*> (ctx);
         ConvolveModule* m = j->self;
-        fx::Convolve c;
-        c.prepare (m->sampleRate, m->block);
-        fx::Convolve::Params p;
-        p.size = j->key.size;
-        p.minimumPhase = j->key.phiMin;
-        p.attack = j->key.attack;
-        p.decay = j->key.decay;
-        p.damp = j->key.damp;
-        p.irGain = j->key.irGain;
-        p.mix = 1.0f;
-        p.classicLaw = j->key.classic;
-        p.hostRate = m->sampleRate;
-        c.params = p;
-        std::vector<float> irL, irR;
-        const int frames = c.shapedIr (j->impulse->data.data(), j->impulse->frames, 2, j->impulse->rate, irL, irR);
         makeup::BandSpectrum spec;
-        if (frames > 0)
-            makeup::irBandSpectrum (irL.data(), irR.data(), frames, m->sampleRate, spec);
-        m->specPending = spec;
+        bool ok = true;
+        try
+        {
+            fx::Convolve c;
+            c.prepare (m->sampleRate, m->block);
+            fx::Convolve::Params p;
+            p.size = j->key.size;
+            p.minimumPhase = j->key.phiMin;
+            p.attack = j->key.attack;
+            p.decay = j->key.decay;
+            p.damp = j->key.damp;
+            p.irGain = j->key.irGain;
+            p.mix = 1.0f;
+            p.classicLaw = j->key.classic;
+            p.hostRate = m->sampleRate;
+            c.params = p;
+            std::vector<float> irL, irR;
+            const int frames = c.shapedIr (j->impulse->data.data(), j->impulse->frames, 2, j->impulse->rate, irL, irR);
+            if (frames > 0)
+                makeup::irBandSpectrum (irL.data(), irR.data(), frames, m->sampleRate, spec);
+        }
+        catch (...)
+        {
+            ok = false;   // no spectrum is published; the busy flag is still released
+        }
         j->impulse.reset();
-        m->specReady.store (true, std::memory_order_release);
+        if (ok)
+        {
+            m->specPending = spec;
+            m->specReady.store (true, std::memory_order_release);
+        }
         m->specBusy.store (0, std::memory_order_release);
     }
 

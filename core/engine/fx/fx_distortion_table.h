@@ -8,14 +8,14 @@
 
 namespace synthyboy
 {
-#include "fx_distortion_rows.inc"
-
 struct DistortionTablePoint { double d, k, g; };
 struct DistortionTableRow { const char* mode; DistortionTablePoint pts[11]; };
 
 inline const DistortionTableRow* distortionTableRows (int& count) noexcept
 {
-    static const DistortionTableRow rows[] = { SB_DIST_ROWS };
+    static const DistortionTableRow rows[] = {
+#include "fx_distortion_rows.inc"
+    };
     count = static_cast<int> (sizeof (rows) / sizeof (rows[0]));
     return rows;
 }

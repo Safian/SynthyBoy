@@ -1,9 +1,15 @@
 # Copyright (C) 2026 Safian Szabolcs
 # SPDX-License-Identifier: AGPL-3.0-or-later
 import copy
+import json
 import tempfile
 import unittest
 from pathlib import Path
+
+from PIL import Image, ImageFont
+
+from components import style
+from components.native.button.button import HIT_ALPHA
 
 from components.native.level.level import (
     PLAY_SMOOTH_RECTS,
@@ -142,33 +148,96 @@ class TestNativePlaySmooth(unittest.TestCase):
         self.assertEqual(off_children["name"]["componentData"]["type"], "Button")
 
     def test_play_smooth_rects_hitbox_and_disjoint_targets(self):
-        from components.native.level.level import PLAY_SMOOTH_RECTS
-        f_x, f_y, f_w, f_h = PLAY_SMOOTH_RECTS["focus"]
+        _, _, f_w, f_h = PLAY_SMOOTH_RECTS["focus"]
         k_x, k_y, k_w, k_h = PLAY_SMOOTH_RECTS["knob"]
         n_x, n_y, n_w, n_h = PLAY_SMOOTH_RECTS["name"]
         v_x, v_y, v_w, v_h = PLAY_SMOOTH_RECTS["value"]
 
-        # Owner exception to the 56 px touch target rule (shell-mpc/ui/AGENTS.md rule 3): the SMOOTH caption is the on/off button and keeps the
-        # look of the other dial captions (caption above the value beside the knob), so its target is 110 x 22.
-        self.assertEqual((n_w, n_h), (110, 22))
+        # The short heading is the hit area of the existing on/off switch.
+        self.assertEqual((n_w, n_h), (84, 26))
+        diameter = style.size("osc.dial.diameter")
+        self.assertEqual((k_w, k_h), (diameter, diameter))
+        font_size = style.size("smooth.play.caption.font")
+        self.assertEqual(font_size, style.size("font.value"))
+        font = ImageFont.truetype(str(style.shared_font_path()), font_size)
+        self.assertLess(font.getlength("SMOOTH"), n_w)
+        self.assertEqual(n_x + n_w / 2, k_x + k_w / 2)
+        self.assertEqual(v_x + v_w / 2, k_x + k_w / 2)
+        self.assertLessEqual(n_y + n_h, k_y)
+        self.assertLessEqual(k_y + k_h, v_y)
+        for x, y, w, h in ((n_x, n_y, n_w, n_h), (k_x, k_y, k_w, k_h), (v_x, v_y, v_w, v_h)):
+            self.assertLessEqual(x + w, f_w)
+            self.assertLessEqual(y + h, f_h)
 
-        # Disjoint target rule: knob and caption target do NOT overlap
-        knob_rect = (k_x, k_y, k_x + k_w, k_y + k_h)
-        caption_rect = (n_x, n_y, n_x + n_w, n_y + n_h)
-        value_rect = (v_x, v_y, v_x + v_w, v_y + v_h)
+    def test_play_timing_stacks_led_options_beside_smooth(self):
+        skin = Path(__file__).resolve().parents[2] / "skin"
+        play = json.loads((skin / "defs_play.json").read_text())
+        defs = {row["key"]: row["value"] for row in play["componentDefinitions"]["localComponentDefinitions"]}
+        timing = defs["playLfoTimingButtons"]
+        self.assertTrue(timing["ignoreMousePresses"])
+        buttons = timing["componentsData"]
+        self.assertEqual([b["componentData"]["name"] for b in buttons], ["HZ", "BPM", "KEY"])
+        visible_rows = []
+        for index, button in enumerate(buttons):
+            data = button["componentData"]["data"]
+            self.assertEqual((data["buttonId"], data["numButtonsInGroup"], data["handleName"]), (index, 3, "Data"))
+            self.assertTrue(data["onImage"].startswith("btn_radio_led_vertical_large_"))
+            y = index * 30
+            self.assertEqual(button["bounds"]["bounds"], f"0 {y} 96 24")
+            with Image.open(skin / data["onImage"]) as face:
+                _, top, _, bottom = face.getchannel("A").point(lambda a: 255 if a >= 80 else 0).getbbox()
+            visible_rows.append((y + top, y + bottom))
+        self.assertEqual([bottom - top for top, bottom in visible_rows], [14, 14, 14])
+        for (_, bottom), (top, _) in zip(visible_rows, visible_rows[1:]):
+            self.assertEqual(top - bottom, 16)
 
-        def overlap(r1, r2):
-            return not (r1[2] <= r2[0] or r2[2] <= r1[0] or r1[3] <= r2[1] or r2[3] <= r1[1])
+        tabs = json.loads((skin / "TUI.json").read_text())["pageData"]["tabs"]
+        tab = next(tab for tab in tabs if tab["tabName"] == "Play")
+        children = {c["componentData"]["name"]: c for c in tab["componentDefinition"]["componentsData"]}
+        row = children["Play Native EnvLfo SYNC 1-3"]
+        self.assertEqual(row["handle remapping"]["map"], [{"key": "Data", "value": "Parameter 624"}])
+        self.assertEqual(row["bounds"]["acceptsHWFocus"], "Children")
+        x, y, width, height = map(int, row["bounds"]["bounds"].split())
+        self.assertEqual((width, height), (96, 84))
+        rate_x, _, rate_width, _ = map(int, children["Play Native EnvLfo RATE 1-1"]["bounds"]["bounds"].split())
+        smooth_x, _, _, _ = map(int, children["Play LFO Smooth"]["bounds"]["bounds"].split())
+        self.assertGreater(x, rate_x + rate_width)
+        self.assertEqual(x - (rate_x + rate_width), smooth_x - (x + width))
+        self.assertLessEqual(y + height, 628)
+        for state in ("on", "off"):
+            with Image.open(skin / f"play_smooth_title_{state}.png") as caption:
+                self.assertGreaterEqual(caption.getchannel("A").getextrema()[0], HIT_ALPHA)
+        for name in ("Play LFO Smooth", "Play LFO Smooth Off"):
+            sx, sy, sw, sh = map(int, children[name]["bounds"]["bounds"].split())
+            self.assertLessEqual(x + width, sx)
+            self.assertLess(y, sy + sh)
+            self.assertLess(sy, y + height)
+            self.assertLessEqual(sx + sw, 1280)
+            self.assertLessEqual(sy + sh, 628)
 
-        self.assertFalse(overlap(knob_rect, caption_rect), "Knob and caption button targets must be disjoint")
-        self.assertFalse(overlap(caption_rect, value_rect), "Caption button and value label targets must be disjoint")
-        self.assertFalse(overlap(knob_rect, value_rect), "Knob and value label targets must be disjoint")
+    def test_play_source_face_aligns_with_attack_knob(self):
+        skin = Path(__file__).resolve().parents[2] / "skin"
+        play = json.loads((skin / "defs_play.json").read_text())
+        defs = {row["key"]: row["value"] for row in play["componentDefinitions"]["localComponentDefinitions"]}
+        tabs = json.loads((skin / "TUI.json").read_text())["pageData"]["tabs"]
+        children = next(tab for tab in tabs if tab["tabName"] == "Play")["componentDefinition"]["componentsData"]
 
-        # Entire layout fits within parent cell
-        self.assertLessEqual(n_x + n_w, f_w)
-        self.assertLessEqual(v_x + v_w, f_w)
-        self.assertLessEqual(n_y + n_h, f_h)
-        self.assertLessEqual(v_y + v_h, f_h)
+        def center_y(node):
+            _, y, _, height = map(int, node["bounds"]["bounds"].split())
+            return y + height / 2
+
+        attack = next(node for node in children if node["componentData"]["name"] == "Play Env Attack")
+        knob = next(node for node in defs["playEnvelopeDial"]["componentsData"]
+                    if node["componentData"]["name"] == "knob")
+        face = next(node for node in defs["playOscSourceTitled"]["componentsData"]
+                    if node["componentData"]["name"] == "Selector face")
+        dropdowns = [node for node in children
+                     if node["componentData"]["type"] == "NativeActive playOscSourceTitled"]
+        self.assertEqual(len(dropdowns), 8)
+        for node in dropdowns:
+            y = int(node["bounds"]["bounds"].split()[1])
+            attack_y = int(attack["bounds"]["bounds"].split()[1])
+            self.assertEqual(y + center_y(face), attack_y + center_y(knob))
 
     def test_build_native_smooth_dual_state_pair(self):
         time_idx, switch_idx = 2050, 2051

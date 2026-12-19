@@ -192,7 +192,7 @@ public:
             ui_[slot] = UiStack();   // a new instance starts in main
             uiGroup_[slot] = -1;
             uiOpenSeen_[slot] = false;
-            blankGraceUntilMs_[slot] = 0.0;
+            blankGrace_[slot] = false;
         }
         return slot;
     }
@@ -392,7 +392,7 @@ private:
         lastFrameMs_ = -1000.0;
         secondStartMs_ = 0.0;
         lastKickMs_ = 0.0;
-        lastWholeMs_ = wholeSinceMs_ = viewSinceMs_ = lastQWriteMs_ = 0.0;
+        lastWholeMs_ = 0.0;
     }
 
     double step (double nowMs)
@@ -595,8 +595,6 @@ private:
             const bool whole = d.view >= 0 && ! d.qlinkPanel;   // both markers seen: nothing of the host over the strip's right marker
             if (whole)
             {
-                if (! wasWhole_)
-                    wholeSinceMs_ = nowMs;
                 lastWholeMs_ = nowMs;
             }
             wasWhole_ = whole;
@@ -608,7 +606,11 @@ private:
                 view = current_;
             std::string why;
             if (view < 0)
+            {
+                std::lock_guard<std::mutex> g (mu_);
+                std::fill (std::begin (blankGrace_), std::end (blankGrace_), false);   // no page of ours on screen: nothing to hold
                 why = ! d.readable ? "framebuffer not readable" : (! rotationKnown() && rotationAmbiguous_ ? "rotation ambiguous (markers match under several rotations)" : "no view on screen");
+            }
             else
             {
                 std::lock_guard<std::mutex> g (mu_);
@@ -619,7 +621,9 @@ private:
                 {
                     const bool open = ! ui_[s].isMain();
                     if (uiOpenSeen_[s] && ! open)
-                        blankGraceUntilMs_[s] = nowMs + kBlankGraceMs;
+                        blankGrace_[s] = true;
+                    else if (open || d.slot != kSlotUnknown)
+                        blankGrace_[s] = false;   // the stack is open again, or the host drew the instance picture: the hold is over
                     uiOpenSeen_[s] = open;
                 }
                 const int assumed = surface_->assumedSlot (*this, view);
@@ -630,7 +634,7 @@ private:
                     else
                         why = "instance slot " + std::to_string (activeSlot_) + " is not alive";
                 }
-                else if (d.slot == kSlotUnknown && assumed >= 0 && slots_.at (assumed) != nullptr && (! ui_[assumed].isMain() || nowMs < blankGraceUntilMs_[assumed]) && isUiPage (view))
+                else if (d.slot == kSlotUnknown && assumed >= 0 && slots_.at (assumed) != nullptr && (! ui_[assumed].isMain() || blankGrace_[assumed]) && isUiPage (view))
                 {
                     slot = assumed;   // the overlay full screen is open for this instance (or was closed a moment ago): the instance reports the frame the skin hides the host widgets at (a blank picture), by design
                 }
@@ -673,7 +677,7 @@ private:
                 keys_[view].forget();   // another tab or sub-tab: the host's picture under us is another one, the reference is taken again
                 bandWholeSinceMs_ = -1.0;
             }
-            viewSinceMs_ = nowMs;
+            keyCand_->drop();   // another view: the strip under us is another one
             if (view >= 0)
                 tellScreenShown (view, slot);
             current_ = view;
@@ -849,7 +853,7 @@ private:
         else if (writes != qWrites_)
         {
             qWrites_ = writes;
-            lastQWriteMs_ = nowMs;
+            keyCand_->drop();   // a knob was turned: the panel is about to slide in, what was seen so far is no reference
         }
         if (dimmed_.load())
             return;   // the host's picture is dimmed, the strip does not look like its reference: the cut stays where it was until the wake
@@ -860,7 +864,7 @@ private:
             PanelKey& k = keys_[current_];
             if (! k.hasReference())
             {
-                const bool settled = wasWhole_ && nowMs - wholeSinceMs_ >= kKeySettleMs && nowMs - lastWholeMs_ <= kKeyFreshMs && nowMs - viewSinceMs_ >= kKeySettleMs && nowMs - lastQWriteMs_ >= kKeyQuietMs;
+                const bool settled = wasWhole_ && nowMs - lastWholeMs_ <= kKeyFreshMs;
                 if (settled && k.consider (frames_, rotation_, nowMs, kKeyStableMs, *keyCand_))
                     ++keyReferences_;
                 else if (! settled)
@@ -2163,12 +2167,12 @@ private:
     friend class PopupSurface;
     std::unique_ptr<MouseRouter> mouse_;
     bool autoReduced_ = false, wasWhole_ = false;
-    static constexpr double kKeySettleMs = 600.0, kKeyFreshMs = 250.0, kKeyQuietMs = 800.0, kKeyStaleMs = 300.0, kKeyStableMs = 250.0;   // the page must be whole and still this long before the reference is taken, the look at it this fresh, no knob write this lately
+    static constexpr double kKeyFreshMs = 250.0, kKeyStaleMs = 300.0, kKeyStableMs = 250.0;   // the look at the page this fresh, the strip unchanged this long (the picture is the only thing that tells it) before it is the reference; a knob write or a view change starts the look again
     std::unique_ptr<PanelKey::Candidate> keyCand_ { new PanelKey::Candidate() };   // the look of the strip that may become the next reference (one for the view on screen); on the heap with the references: 14 KB each, the controller lives on the stack of some tests
     std::vector<PanelKey> keys_ = std::vector<PanelKey> (Detection::kMaxViews);                 // the reference of the strip under each view (taken again on a view change)
     int keyEdge_ = PanelKey::kNoKey;
     static constexpr int kBlindEdge = PageDetector::kPanelLineX - 2;   // the cut while there is no reference: the left edge of the panel when it is fully in, less the grown edge
-    double lastWholeMs_ = 0.0, wholeSinceMs_ = 0.0, bandWholeSinceMs_ = -1.0, viewSinceMs_ = 0.0, lastQWriteMs_ = 0.0, keyCostSum_ = 0.0, keyCostMax_ = 0.0;
+    double lastWholeMs_ = 0.0, bandWholeSinceMs_ = -1.0, keyCostSum_ = 0.0, keyCostMax_ = 0.0;
     unsigned long qWrites_ = 0, keyReferences_ = 0, keyRetakes_ = 0, keyHolds_ = 0, keyMeasures_ = 0, keyBlindTicks_ = 0, keyOptionChanges_ = 0, viewHides_ = 0, qlinkPanelChanges_ = 0;
     int qWriteSlot_ = -1;
     double renderAcc_ = 0.0, detailMeanMs_ = 0.0;
@@ -2213,7 +2217,7 @@ private:
     UiStack ui_[mpckit::kMaxInstances];      // under mu_: the overlay pages of the instance in each slot
     int uiGroup_[mpckit::kMaxInstances];     // under mu_: the group of views (ensureUiPage) the stack of each slot belongs to; -1: none yet
     bool uiOpenSeen_[mpckit::kMaxInstances] = {};         // under mu_: the stack of each slot was not in main at the last page check
-    double blankGraceUntilMs_[mpckit::kMaxInstances] = {};   // under mu_: until when a blank instance picture still keeps the page of that slot (the stack went to main at a check)
+    bool blankGrace_[mpckit::kMaxInstances] = {};   // under mu_: a blank instance picture keeps the page of that slot after its stack went to main, until the instance is identified again, the stack opens again or the markers are lost (the host's redraw after the instance's report)
     unsigned long uiAutoCloses_ = 0;         // stacks closed because the page left the screen (under mu_)
     int viewSlot_[Detection::kMaxViews];        // the slot whose instance each view object last read (-1: none yet); overlay thread
     unsigned long viewGeneration_[Detection::kMaxViews] = {};   // ... and which holder of that slot it was (InstanceSlots::generation): a slot given to a NEW instance is not the same instance
@@ -2228,7 +2232,6 @@ private:
     gpu::GuardRetry guardRetry_;
     bool guardWatch_ = false;          // a helper guard report waits for the page detection to find a page (overlay thread)
     uint32_t guardWatchEpoch_ = 0;
-    static constexpr double kBlankGraceMs = 600.0;   // a blank instance picture keeps the page this long after the stack went to main (the host's redraw after the instance's report; 330 ms the longest on the XL)
 
     std::string state_ = "hidden: starting";
     std::function<double()> cpuClock_;

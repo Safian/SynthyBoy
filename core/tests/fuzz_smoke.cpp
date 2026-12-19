@@ -4,7 +4,7 @@
 //
 // Garbage and mutated documents into every parser that takes bytes from outside: loadState / loadStateWithContent, loadPreset,
 // readPresetMeta, the content pack manifest, the SCL / KBM / TUN parsers, the formula
-// compiler and renderer, and the three WAV readers (fx-extra-b, sample-osc, wavetable import). Fixed seeds, bounded iteration counts
+// compiler and renderer, and the WAV readers (sample-osc, wavetable import). Fixed seeds, bounded iteration counts
 // (about 3 s native, under 30 s with ASan + UBSan): the point is that a build running with the sanitizers (by hand, no script or CI job does: docs/dsp-knowledge/testing.md)
 // finds memory errors and undefined behaviour in the parsers on every push. The invariants checked on every document: no crash, the
 // verdict of the plain and the content loader agree, a failed load leaves the target untouched, an accepted one is inside the
@@ -29,10 +29,10 @@
 #include "synthyboy/preset.h"
 #include "synthyboy/state.h"
 #include "synthyboy/tuning.h"
+#include "synthyboy/user_content.h"
 #include "synthyboy/sampleosc/wav_reader.h"
 #include "test_runner.h"
 #include "test_util.h"
-#include "wav_reader.h" // fx-extra-b
 
 using namespace synthyboy;
 
@@ -289,14 +289,14 @@ TEST (fuzz_wav_readers)
     sbtest::Rng rng (0xf0220006);
     // valid WAVs of every format the readers take, as seeds
     std::vector<std::vector<uint8_t>> seeds;
-    std::vector<float> pcm (2 * 3000);
+    std::vector<float> pcm (3000);
     for (size_t i = 0; i < pcm.size(); ++i)
         pcm[i] = 0.5f * std::sin (static_cast<float> (i) * 0.05f);
     for (int depth : { 16, 24, 32 })
         for (int ch : { 1, 2 })
         {
-            std::vector<uint8_t> w;
-            CHECK (fx::writeWav (w, pcm.data(), 3000, ch, 44100, depth, depth == 32 && ch == 2));
+            const std::vector<uint8_t> w = encodeWav (pcm.data(), ch == 2 ? pcm.data() : nullptr, pcm.size(), 44100, depth);
+            CHECK (! w.empty());
             seeds.push_back (w);
         }
 
@@ -331,19 +331,15 @@ TEST (fuzz_wav_readers)
             w = bytes (s);
         }
 
-        fx::WavAudio a;
-        if (fx::readWav (w.data(), w.size(), a))
-        {
-            ++decoded;
-            CHECK (a.samples.size() == static_cast<size_t> (a.totalFrames) * static_cast<size_t> (a.channels));
-        }
-
         sampleosc::WavInfo info;
         (void) sampleosc::readWavInfo (w.data(), w.size(), info);
         std::vector<float> l, r;
         sampleosc::WavInfo info2;
         if (sampleosc::readWav (w.data(), w.size(), l, r, info2, "Fuzz C#3.wav"))
+        {
+            ++decoded;
             CHECK (l.size() == r.size() || r.empty());
+        }
     }
     CHECK (decoded > 20);
 }

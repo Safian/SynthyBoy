@@ -27,6 +27,8 @@
 #include <thread>
 #include <vector>
 
+// host parameter 0 is the reserved boolean the host nudges; the first real parameter (Master Volume) is host index 1
+static constexpr int kEditedParam = 1;
 static std::atomic<int> displayUpdates { 0 };
 static VstIntPtr hostCallback (AEffect*, VstInt32 opcode, VstInt32, VstIntPtr, void*, float)
 {
@@ -179,18 +181,18 @@ int main (int argc, char** argv)
         const int pa = std::min (5, count), pb = std::min (9, count);
         synthyboy::ParamValues va; load (pa, va);
         select (e, pa);
-        const float edited = e->getParameter (e, 0) > 0.5f ? 0.125f : 0.875f;
-        e->setParameter (e, 0, edited);
+        const float edited = e->getParameter (e, kEditedParam) > 0.5f ? 0.125f : 0.875f;
+        e->setParameter (e, kEditedParam, edited);
         const std::string saved = getChunk (e);
         check (saved.rfind ("{\"mpcProgram\":" + std::to_string (pa) + ",", 0) == 0, "the chunk starts with {\"mpcProgram\":<current program>,");
         select (e, pb);
         e->dispatcher (e, effSetChunk, 0, static_cast<VstIntPtr> (saved.size()), const_cast<char*> (saved.data()), 0.0f);
         check (program (e) == pa, "effSetChunk restores the program number stored in the chunk");
-        const float afterChunk = e->getParameter (e, 0);
+        const float afterChunk = e->getParameter (e, kEditedParam);
         check (std::fabs (afterChunk - edited) < 1.0e-3f, "effSetChunk restores the edited value");
         const int u2 = displayUpdates.load();
         select (e, pa); // the host selecting the saved program right after restoring the chunk
-        check (std::fabs (e->getParameter (e, 0) - afterChunk) < 1.0e-6f && displayUpdates.load() == u2, "effSetProgram(saved program) directly after effSetChunk keeps the restored state");
+        check (std::fabs (e->getParameter (e, kEditedParam) - afterChunk) < 1.0e-6f && displayUpdates.load() == u2, "effSetProgram(saved program) directly after effSetChunk keeps the restored state");
         select (e, pa); // the user picking the same program again
         check (matches (e, va, "second selection"), "the second effSetProgram of the same program loads the preset again");
 
@@ -217,7 +219,7 @@ int main (int argc, char** argv)
         e->dispatcher (e, effSetChunk, 0, static_cast<VstIntPtr> (gone.size()), const_cast<char*> (gone.data()), 0.0f);
         check (program (e) == 0, "a chunk whose program name is unknown: effGetProgram returns 0 (a valid index)");
         check (currentName() == "No Such Preset", "... and effGetProgramName shows the saved name");
-        check (std::fabs (e->getParameter (e, 0) - edited) < 1.0e-3f, "... and the sound comes from the chunk");
+        check (std::fabs (e->getParameter (e, kEditedParam) - edited) < 1.0e-3f, "... and the sound comes from the chunk");
         const std::string again = getChunk (e);
         check (again.rfind ("{\"mpcProgram\":0,\"mpcProgramName\":\"No Such Preset\",", 0) == 0, "... and the next chunk keeps that name with index 0");
         select (e, 0);
@@ -255,15 +257,15 @@ int main (int argc, char** argv)
                 if (both > 0 && onlyFirst > 0)
                 {
                     select (e, both);
-                    const float ed = e->getParameter (e, 0) > 0.5f ? 0.125f : 0.875f;
-                    e->setParameter (e, 0, ed);
+                    const float ed = e->getParameter (e, kEditedParam) > 0.5f ? 0.125f : 0.875f;
+                    e->setParameter (e, kEditedParam, ed);
                     const std::string c1 = getChunk (e);
                     e2->dispatcher (e2, effSetChunk, 0, static_cast<VstIntPtr> (c1.size()), const_cast<char*> (c1.data()), 0.0f);
                     const int j = indexIn2 (want[static_cast<size_t> (both - 1)].meta.name);
                     check (static_cast<int> (e2->dispatcher (e2, effGetProgram, 0, 0, nullptr, 0.0f)) == j, "the program is found by its name at its new index");
-                    check (std::fabs (e2->getParameter (e2, 0) - ed) < 1.0e-3f, "... with the edited value from the chunk");
+                    check (std::fabs (e2->getParameter (e2, kEditedParam) - ed) < 1.0e-3f, "... with the edited value from the chunk");
                     e2->dispatcher (e2, effSetProgram, 0, j, nullptr, 0.0f);
-                    check (std::fabs (e2->getParameter (e2, 0) - ed) < 1.0e-3f, "... and the protection is armed for the new index");
+                    check (std::fabs (e2->getParameter (e2, kEditedParam) - ed) < 1.0e-3f, "... and the protection is armed for the new index");
 
                     select (e, onlyFirst);
                     const std::string c2 = getChunk (e);

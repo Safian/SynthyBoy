@@ -1,4 +1,4 @@
-// SynthyBoy - MPC overlay: the names of the eight macros as the overlay pages show them: the full name (the card of the Macros page, the pickers and the rows of the
+// SynthyBoy - MPC overlay: the names of the sixteen macros as the overlay pages show them: the full name (the card of the Macros page, the pickers and the rows of the
 // Mod page, the title of a targets page) and the short form of at most six bytes (the chip on a knob, the row of the modulations page, the matrix). Pure: no OS headers.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
@@ -18,18 +18,18 @@
 
 namespace synthyboy_mpc { namespace overlay {
 
-/** The macro (0 .. 7) a modulation source choice value (1 ..) stands for; -1 for any other source. */
+/** The macro (0 .. 15) a modulation source choice value (1 ..) stands for; -1 for any other source. */
 inline int macroOfSource (int choice) noexcept
 {
     struct Map
     {
-        int macro[128] = {};
+        int macro[synthyboy::kNumModSources] = {};
         Map()
         {
             for (int& m : macro)
                 m = -1;
             const synthyboy::ModSourceInfo* t = synthyboy::modSourceTable();
-            for (size_t i = 0; i < synthyboy::modSourceCount() && i < 128; ++i)
+            for (size_t i = 0; i < synthyboy::modSourceCount(); ++i)
                 for (int k = 0; k < synthyboy::kNumMacros; ++k)
                 {
                     char key[12];
@@ -40,7 +40,7 @@ inline int macroOfSource (int choice) noexcept
         }
     };
     static const Map map;
-    return choice >= 1 && choice <= 128 ? map.macro[choice - 1] : -1;
+    return choice >= 1 && choice <= synthyboy::kNumModSources ? map.macro[choice - 1] : -1;
 }
 
 class MacroNames
@@ -71,7 +71,7 @@ public:
         return changed;
     }
 
-    /** The full name of macro m (0 .. 7): its name, or "Macro n". The pointer stays valid for the life of the object (the text may change with load ()). */
+    /** The full name of macro m (0 .. 15): its name, or "Macro n". The pointer stays valid for the life of the object (the text may change with load ()). */
     const char* full (int m) const noexcept { return m >= 0 && m < kCount ? full_[m] : ""; }
     /** The short form of at most six bytes: "MAC n" for a macro without a name. */
     const char* shortName (int m) const noexcept { return m >= 0 && m < kCount ? short_[m] : ""; }
@@ -84,7 +84,19 @@ public:
     {
         if (name.empty())
         {
-            std::snprintf (out, kShortBytes, "MAC %d", m + 1);
+            if (m < 0 || m >= kCount)
+            {
+                out[0] = '\0';
+                return;
+            }
+            const unsigned number = static_cast<unsigned> (m) + 1;
+            // The six-byte chip holds at most two decimal digits.
+            std::memcpy (out, "MAC ", 4);
+            size_t pos = 4;
+            if (number >= 10)
+                out[pos++] = static_cast<char> ('0' + number / 10);
+            out[pos++] = static_cast<char> ('0' + number % 10);
+            out[pos] = '\0';
             return;
         }
         size_t n = 0;   // the bytes taken: whole characters only

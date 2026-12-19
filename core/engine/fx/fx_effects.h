@@ -320,20 +320,20 @@ public:
     int rackAwakeSamples = 0; // the imported rack clock (FxModule::rackAwakeSamples): the sweep also runs for this many samples of the block, set by the module before every block
     struct Params { float mix = 0.5f, rate = 0.4f, depth = 0.5f, feedback = 0.4f, delay1 = 0.002f, delay2 = 0.008f, cutoff = 260.0f, spread = 1.0f; int voices = 4; bool classic = false; };
     static constexpr int kMaxPairs = 4;
-    /** Imported sweep extent per unit of depth (seconds): the two taps sweep over 0.07708 s at depth 1 (m-440), the slope per tap is 2 * extent * Rate Hz = 4.8177 ms/s per knob unit and Hz. */
+    /** Imported sweep extent per unit of depth (seconds): the two taps sweep over 0.07708 s at depth 1, the slope per tap is 2 * extent * Rate Hz = 4.8177 ms/s per knob unit and Hz. */
     static constexpr float kClassicSweepPerDepth = 0.07708f;
-    /** The imported sweep advances only while the unit is awake (the source LFO pauses on silence, m-440): the input or one of the taps is above `kRackRestLevel` (within `kRackHoldSec` after the
+    /** The imported sweep advances only while the unit is awake (the source LFO pauses on silence): the input or one of the taps is above `kRackRestLevel` (within `kRackHoldSec` after the
      *  last sample above it), or the rack is awake behind this unit (rackAwakeSamples). The level is `kRackRestLevel` from the depth `kClassicIdleDepthHigh` up and `kClassicIdleLevelLow` up to `kClassicIdleDepthLow`, linear between,
-     *  fitted without a mechanism (m-535): at the depth fraction 0.1875 (knob 6, Feedback 3 .. 60 percent, click pairs) the tap delays follow the source up to 4.8e-7 and the error grows from 5.5e-7 on; at 0.479 (the
+     *  fitted without a mechanism: at the depth fraction 0.1875 (knob 6, Feedback 3 .. 60 percent, click pairs) the tap delays follow the source up to 4.8e-7 and the error grows from 5.5e-7 on; at 0.479 (the
      *  h-pad Chorus, click pairs over gaps of 0.2 .. 8 s) from 7.0e-7 to 5e-6; at 0.8125 (the ladder Chorus, identical input stages of the takes with a lead-in note and 3 s of silence) from 6.5e-7 to 8e-7. */
     static constexpr float kClassicIdleLevelLow = 4.77e-7f;
     static constexpr float kClassicIdleDepthLow = 0.1875f, kClassicIdleDepthHigh = 0.4787f;
-    /** The hold after the end of the first burst of signal after a fresh state is this much shorter (m-476): the sweep position of every later click then matches the source, a continuous series is unchanged. */
+    /** The hold after the end of the first burst of signal after a fresh state is this much shorter: the sweep position of every later click then matches the source, a continuous series is unchanged. */
     static constexpr float kClassicFirstBurstTrimSec = 0.029f;
-    /** The sweep of the source starts this much behind the stored phase: at the first signal after a fresh state the phase is set back by `rate * this` (m-488: the tap delays of every later click
+    /** The sweep of the source starts this much behind the stored phase: at the first signal after a fresh state the phase is set back by `rate * this` (the tap delays of every later click
         match to 0.2 / 0.25 / 0.4 ms rms at depth knob 6 / 12 / 20 with a start phase set back by 0.0175 cycles at 0.8 Hz, and the lead is a time: at 0.05 / 0.2 / 0.8 / 2 Hz 0.17 / 0.19 / 0.24 / 0.46 ms). */
     static constexpr float kClassicStartLeadSec = 0.022f;
-    /** Base delay added to both taps, in seconds: the tap centroids of the source sit 0.255 ms above the Delay knob value on both taps (m-494). */
+    /** Base delay added to both taps, in seconds: the tap centroids of the source sit 0.255 ms above the Delay knob value on both taps. */
     static constexpr float kClassicTapBaseSec = 0.000114f;
     void prepare (double sr)
     {
@@ -383,14 +383,14 @@ public:
         p = np;
         if (p.classic)
         {
-            // The native controls cover 1..20 ms; imported delays span 0..20 ms (m-270). Depth clamps at knob 26.0 (p.depth = 0.8125).
+            // The native controls cover 1..20 ms; imported delays span 0..20 ms. Depth clamps at knob 26.0 (p.depth = 0.8125).
             p.delay1 = std::max (0.0f, (p.delay1 - 0.001f) / 0.95f);
             p.delay2 = std::max (0.0f, (p.delay2 - 0.001f) / 0.95f);
-            classicRate = p.rate;   // the sweep runs at the Rate knob in Hz; its slope per tap is 2 * extent * rate (m-440)
+            classicRate = p.rate;   // the sweep runs at the Rate knob in Hz; its slope per tap is 2 * extent * rate
             if (p.cutoff != classicCutoff)
             {
                 classicCutoff = p.cutoff;
-                // Two-pole fit to isolated wet responses (five cutoffs, m-270).
+                // Two-pole fit to isolated wet responses (five cutoffs).
                 const float f = p.cutoff / static_cast<float> (sampleRate);
                 const float correction = 0.85f + 0.95f * f * f;
                 classicFilter[0].design (Biquad::lowpass, p.cutoff * correction, 1.4f - 0.33f * f, 0.0f, sampleRate);
@@ -748,7 +748,7 @@ private:
             store[static_cast<size_t> (k0 + j) * lineSize + static_cast<size_t> (at)] = x[j];
     }
 
-    // m-270: two opposite triangular tap sweeps, a quarter cycle apart in stereo.
+    // Two opposite triangular tap sweeps, a quarter cycle apart in stereo.
     void processClassic (float* l, float* r, int n, int t0, int period) noexcept
     {
         const float sr = static_cast<float> (sampleRate);
@@ -1342,7 +1342,7 @@ public:
         DriveLaw now;
         if (p.type == kTape || p.type == kCurve)
         {
-            // m-267: the source drive and mix operate on knob positions, including modulation.
+            // The source drive and mix operate on knob positions, including modulation.
             now.u = clamp01 ((p.driveDb + 30.0f) / 60.0f);
             now.g = p.curve == kClassicSoftSaturation ? classicSoftGain (now.u) : 0.5f + 1.5f * now.u;
             now.d = 3.025f / (1.0f + 9.0f * now.u);
@@ -1663,6 +1663,8 @@ private:
             case 13:
                 y = aaOn ? adaa::stepShaper (type, adaaState[c], x, u, shaperA, shaperIntA, shaperB, shaperIntB) : std::clamp (v, -1.0f, 1.0f);
                 break;
+            default:
+                break; // keep the clamped input for an unknown shaper
         }
         return y;
     }

@@ -2,11 +2,11 @@
 
 ## Start ledger
 
-At tier low, the ledger distributes spectral note-on work over the control grid. A single note progresses immediately; a dense chord can hold some new voices silent until their first frames are ready. The core default is `kStartBudgetUs` in [start_ledger.h](../../core/spectral/include/synthyboy/spectral/start_ledger.h); the Key 61 uses the [device override](../MPC.md#quality-profile-per-device). The real-host callback comparison is recorded in `key61-night-2026-11-21/startbudget/results.md`. Standalone benchmark load is not equivalent to running alongside the host.
+At tier low, the ledger distributes spectral note-on work over the control grid. A single note progresses immediately; a dense chord can hold some new voices silent until their first frames are ready. The core default is `kStartBudgetUs` in [start_ledger.h](../../core/spectral/include/synthyboy/spectral/start_ledger.h); the Key 61 uses the [device override](../MPC.md#quality-profile-per-device). Standalone benchmark load is not equivalent to running alongside the host.
 
 ## Start cache
 
-The low tier enables the process-wide lock-free cache for start frames. Medium and high leave it off. Its key covers inputs, channel and frame. Repeated notes can reuse frames; notes with changing input may miss. The cache keeps output bit-identical and does not change the ledger bookings. See `spectral_start_cache_repeated_chord_is_bit_identical_and_second_strike_hits`, `device_profile_host`, and the Key 61 interleaved results in `start-cache/job2-results.md`. Use `tier_bench --start-cache` and `--no-start-cache` to compare.
+The low tier enables the process-wide lock-free cache for start frames. Medium and high leave it off. Its key covers inputs, channel and frame. Repeated notes can reuse frames; notes with changing input may miss. The cache keeps output bit-identical and does not change the ledger bookings. See `spectral_start_cache_repeated_chord_is_bit_identical_and_second_strike_hits`, `device_profile_host`. Use `tier_bench --start-cache` and `--no-start-cache` to compare.
 
 ## Deferred start bounds at Key 61 900 us (16-note chord)
 
@@ -23,7 +23,7 @@ The low tier enables the process-wide lock-free cache for start frames. Medium a
 
 ## Physical Key 61
 
-The ARM engine tests cover scheduler offsets. The independent static benchmark compares process-block timing with the host running, using the three factory Spectral presets, 8/16 notes and Kill/Steal. Evidence: `key61-spectral-20261123-XGOS/results.md`. The two checks measure neither output arrival time nor audible chord timing.
+The ARM engine tests cover scheduler offsets. The independent static benchmark compares process-block timing with the host running, using the three factory Spectral presets, 8/16 notes and Kill/Steal. The two checks measure neither output arrival time nor audible chord timing.
 
 ## External spectra of the Mask / Vocode warps
 

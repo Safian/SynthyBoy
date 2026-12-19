@@ -34,6 +34,7 @@
 #include "cpu_plan_linux.h"
 #include "drm_linux.h"
 #include "gpu/gpu_overlay.h"
+#include "gpu_clock.h"
 #include "q_device.h"
 #include "../ui/qgroup.h"
 #include "mouse_linux.h"
@@ -173,7 +174,7 @@ public:
     }
 
     /** True when the instance is detached: the overlay thread no longer touches `view`. False when the overlay thread did not let go of the controller's lock within kDetachWaitMs (a tick that does not return): the view
-        may still be used, the caller must not free the instance. effClose of the host is held up for at most that long (robustness review F5). */
+        may still be used, the caller must not free the instance. effClose of the host is held up for at most that long. */
     bool detach (mpckit::IInstance* view)
     {
         std::lock_guard<std::mutex> g (lifeMu_);
@@ -422,18 +423,14 @@ private:
                 std::snprintf (loadStr, sizeof loadStr, "%.2f %.2f %.2f", l1, l5, l15);
             std::fclose (f);
         }
-        long gpuHz = -1;
-        if (FILE* f = std::fopen ("/sys/class/devfreq/ffa30000.gpu/cur_freq", "r"))
-        {
-            std::fscanf (f, "%ld", &gpuHz);
-            std::fclose (f);
-        }
+        const long gpuHz = readGpuFrequency();
+        const int gpuLoad = readGpuLoad();
         std::snprintf (pk, sizeof pk,
-                       "\noutput_peak: %.5f\noutput_peak_total: %.5f\noutput_blocks: %lu\nhost_rss_kb: %ld\nsys_loadavg: %s\ngpu_freq_khz: %ld\n",
+                       "\noutput_peak: %.5f\noutput_peak_total: %.5f\noutput_blocks: %lu\nhost_rss_kb: %ld\nsys_loadavg: %s\ngpu_freq_khz: %ld\ngpu_load_pct: %d\n",
                        static_cast<double> (outputPeak().takeWindow()),
                        static_cast<double> (outputPeak().total.load (std::memory_order_relaxed)),
                        outputPeak().blocks.load (std::memory_order_relaxed),
-                       rssKb, loadStr, gpuHz >= 0 ? gpuHz / 1000 : -1L);   // output_peak.h: what the plugin hands to the host
+                       rssKb, loadStr, gpuHz >= 0 ? gpuHz / 1000 : -1L, gpuLoad);   // output_peak.h: what the plugin hands to the host
         return t + (cpu_.plan.audioThreads.empty() ? " none" : "") + pk + pluginStatus() + startupTimes().describe();   // startup_timing.h: open_ms_* and host_call_max_ms_*   // device_profile.h: the engine quality of this process
     }
 

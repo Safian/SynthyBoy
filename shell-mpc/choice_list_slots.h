@@ -7,6 +7,7 @@
 // A handle is named, never counted: an engine parameter by its key, a native UI handle by a constant of shell-mpc/native_ui_params.h plus its place in that bank.
 #pragma once
 
+#include "native_filter_controls.h"
 #include "host_param_map.h"
 
 namespace synthyboy_mpc::nativeui::choicelist
@@ -36,9 +37,9 @@ inline constexpr SlotHandle kSlotTable[] = {
     { "master.voice_override", 0 },
     { "master.mpe.xyz_macro", 0 },
     { "voicectl.scale.lfo_mode", 0 },
-    { nullptr, kFxDomainBase },
+    { nullptr, -1 }, // Reserved: the filter MODEL is the group of the STYLE list (kFilterStyleMenu).
     { nullptr, kFilterStyleMenu },
-    { nullptr, -1 },
+    { nullptr, -1 }, // Reserved: Setup Envelope radio.
     { nullptr, -1 },
     { nullptr, -1 },
     { nullptr, -1 },
@@ -62,7 +63,7 @@ inline constexpr SlotHandle kSlotTable[] = {
     { nullptr, kVoiceSequence + 1 },
     { nullptr, kOscRoutingBySource + 1 },
     { nullptr, kOscRoutingBySource + 4 },
-    { nullptr, kLfoEditor + 22 },
+    { nullptr, -1 }, // Reserved: the editor TRIGGER MODE is a radio column.
     { nullptr, kLfoDetail + 2 },
     { nullptr, kOscDetail + 67 },
     { nullptr, kOscDetail + 68 },
@@ -120,9 +121,9 @@ inline constexpr SlotHandle kSlotTable[] = {
     { nullptr, kLfoBase },
     { nullptr, kLfoBase + 1 },
     { nullptr, kLfoBase + 7 },
-    { nullptr, kLfoBase + 10 },
+    { nullptr, -1 }, // Reserved: the LFO MODE is a radio column.
     { nullptr, kLfoBase + 11 },
-    { nullptr, kLfoBase + 15 },
+    { nullptr, -1 }, // Reserved: the LFO DIRECTION is a radio column.
     { nullptr, kFilterChainMenu },
     { nullptr, kFilterChainMenu + 1 },
     { nullptr, kFilterChainMenu + 2 },
@@ -132,7 +133,7 @@ inline constexpr SlotHandle kSlotTable[] = {
     { nullptr, kFxHeader + 11 },
     { nullptr, kFxHeader + 15 },
     { nullptr, kFxHeader + 19 },
-    { nullptr, -1 }, // Reserved: Unison Voices number.
+    { nullptr, kOscAbcSettings + osc::AbcUnisonCount },
     { nullptr, -1 }, // Reserved: OSC Setup Detune Mode uses its Setup opener.
     { nullptr, kOscDetailExtraMenus + 1 },
     { nullptr, -1 }, // Reserved: Sample Slice Play radio.
@@ -142,10 +143,16 @@ inline constexpr SlotHandle kSlotTable[] = {
     { nullptr, kOscDetail + 2 },
     { nullptr, -1 }, // Reserved: Setup Memory radio.
     { nullptr, kOscDetail + 15 },
-    { nullptr, kOscDetail + 16 },
+    { nullptr, -1 }, // Reserved: Setup Scale radio.
     { nullptr, kOscDetail + 19 },
     { nullptr, kOscDetail + 22 },
-    { nullptr, -1 }, // Reserved: Setup Law radio.
+    { nullptr, -1 }, // Reserved: Setup Envelope radio.
+    { nullptr, kFilterValueBase + FilterPoint },
+    { nullptr, kFilterValueBase + FilterX },
+    { nullptr, kFilterValueBase + FilterY },
+    { nullptr, kFilterValueBase + FilterCurve },
+    { nullptr, kFilterValueBase + FilterGridX },
+    { nullptr, kFilterValueBase + FilterGridY },
 };
 static_assert (sizeof (kSlotTable) / sizeof (kSlotTable[0]) == kSlots, "the slot table and the slot blocks of native_choice_list.h list the same slots");
 
@@ -165,7 +172,9 @@ constexpr int slotParameter (int slot) noexcept
     if (slot < kFirstBlockSlots) return hostmap::kNativeUiBase + kChoiceList + slot;
     if (slot < kFirstBlockSlots + kTailBlockSlots) return hostmap::kNativeUiBase + kChoiceListTail + (slot - kFirstBlockSlots);
     if (slot < kFirstBlockSlots + kTailBlockSlots + kLateBlockSlots) return hostmap::kNativeUiBase + kChoiceListLate + (slot - kFirstBlockSlots - kTailBlockSlots);
-    return hostmap::kNativeUiBase + kChoiceListSetup + (slot - kFirstBlockSlots - kTailBlockSlots - kLateBlockSlots);
+    const int setupStart = kFirstBlockSlots + kTailBlockSlots + kLateBlockSlots;
+    return hostmap::kNativeUiBase + (slot < setupStart + kSetupBlockSlots ? kChoiceListSetup + slot - setupStart
+        : kChoiceListFilterCurve + slot - setupStart - kSetupBlockSlots);
 }
 
 /** The slot of host index `handle`, -1 when no opener lists it. */

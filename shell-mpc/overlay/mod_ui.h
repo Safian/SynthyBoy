@@ -27,6 +27,7 @@
 #include "../ui/native_apertures.h"
 #include "instance_view.h"
 #include "mod_model.h"
+#include "mod_rows_loader.h"
 #include "mod_rows_page.h"
 #include "../native_choice_list.h"
 #include "native_mod_targets_ui.h"
@@ -112,8 +113,9 @@ public:
                 continue;
             const int srcVal = static_cast<int> (std::lround (inst.param (sp.source)));
             const int dstVal = static_cast<int> (std::lround (inst.param (sp.destination)));
-            matrix_.setSlotData (s, sourceName (srcVal), destName (dstVal), static_cast<double> (inst.param (sp.amount)) / 100.0,
-                                 uibind::sourceGroup (srcVal), destModuleOf (dstVal));
+            const bool external=srcVal>0&&dstVal==0&&inst.externalTargetPresent(s);
+            matrix_.setSlotData (s, sourceName (srcVal), external?"EXTERNAL":destName(dstVal), static_cast<double> (inst.param (sp.amount)) / 100.0,
+                                 uibind::sourceGroup (srcVal), external ? nativeui::mod::kLastDestinationGroup-1 : destModuleOf (dstVal), inst.param (sp.bypass) >= 0.5f);
         }
         matrix_.refresh();
         UiStack stack;
@@ -164,31 +166,21 @@ public:
     void update (IInstanceView& inst, UiStack& stack, double nowMs, const page::Input& in)
     {
         (void) nowMs;
-        {
-            const auto content = inst.content();   // the names of the macros: in the rows, the board and the pickers
-            if (macroNames_.load (content.get()))
-                namesDirty_ = true;
-        }
-        if (namesDirty_)
-        {
-            namesDirty_ = false;
-            matrix_.rebuildVisibleList();
-        }
         const uint64_t gen = inst.stateGeneration();
         if (gen != stateGeneration_)
         {
             stateGeneration_ = gen;
             if (nativeControls_)
                 suspendNative (inst);
-            if (stack.depth() >= 2 && stack.top() == kPageList)
-            {
+            while (stack.depth() >= 2)
                 stack.back();
-                listParam_ = listSlot_ = -1;
-                gestureDown_ = false;
-            }
+            detail_.cancelDeleteConfirmation();
+            externalStage_ = 0;
+            listParam_ = listSlot_ = -1;
+            gestureDown_ = false;
+            matrix_.scrollUp();
             nativeGestureBlocked_ = nativeGestureField_ >= 0;
-            if (stack.depth() <= 1)
-                openSlot_ = -1;
+            openSlot_ = -1;
             matrix_.rebuildVisibleList();
         }
         const bool resuming = suspended_;
@@ -211,12 +203,24 @@ public:
             const int srcVal = static_cast<int> (std::lround (inst.param (sp.source)));
             const int dstVal = static_cast<int> (std::lround (inst.param (sp.destination)));
             const double amount = static_cast<double> (inst.param (sp.amount)) / 100.0;
-            matrix_.setSlotData (s, sourceName (srcVal), destName (dstVal), amount, uibind::sourceGroup (srcVal), destModuleOf (dstVal));
+            const bool external=srcVal>0&&dstVal==0&&inst.externalTargetPresent(s);
+            matrix_.setSlotData (s, sourceName (srcVal), external?"EXTERNAL":destName(dstVal), amount, uibind::sourceGroup (srcVal), external ? nativeui::mod::kLastDestinationGroup-1 : destModuleOf (dstVal), inst.param (sp.bypass) >= 0.5f);
         }
         matrix_.refresh();
+        if (pageTop_ == kPageDetail && openSlot_ >= 0)
+        {
+            const auto sp = synthyboy::modSlotParams (openSlot_);
+            if (inst.param (sp.source) == 0 || (inst.param (sp.destination) == 0 && ! inst.externalTargetPresent (openSlot_)))
+            {
+                detail_.cancelDeleteConfirmation();
+                stack.back();
+                syncTop (stack);
+                openSlot_ = -1;
+            }
+        }
 
         if (openSlot_ >= 0 && openSlot_ < synthyboy::kNumModSlots && (pageTop_ == kPageDetail || (pageTop_ == kPageList && listKind_ != ListKind::NewTarget)))
-            pullDetail (inst, live);
+            pullDetail (inst);
         if (pageTop_ == kPageTargets && targetsSource_ <= 0)
             targetsSource_ = 1;
         if (targetsShown())
@@ -231,6 +235,8 @@ public:
             matrix_.selectRow (static_cast<int> (std::lround (x * static_cast<float> (std::max (1, matrix_.visibleSlotCount() - 1)))));
         inst.setQVirtual (kVirtualRow, matrix_.visibleSlotCount() > 1 ? static_cast<float> (matrix_.selectedRow()) / static_cast<float> (matrix_.visibleSlotCount() - 1) : 0.0f);
 
+        if(pageTop_==kPageList && externalStage_ && (externalStage_==1||externalStage_==4))
+        {auto cat=inst.externalCatalog();if(cat!=externalCatalog_){externalCatalog_=std::move(cat);fillExternalList();listCells_.restart();}}
         const bool consume = ! resuming;
         publishNativeNavigation (inst, stack, consume);
         publishNativeMatrix (inst, consume);
@@ -247,6 +253,34 @@ public:
     {
         if (targetsShown())
             targets_.draw (sb);
+        if (pageTop_ == 0 && ! matrix_.boardShown())
+        {
+            ui::Pen pen (sb, true);
+            const auto& look = pen.look();
+            for (int row = 0; row < matrix_.visibleRows(); ++row)
+            {
+                const int slot = matrix_.slotAtWindowIndex (row);
+                if (slot < 0)
+                    continue;
+                const auto cells = matrix_.cells (row);
+                const auto rr = matrix_.rowRect (row);
+                const bool selected = row == matrix_.selectedWindowRow();
+                const bool bypassed = matrix_.bypassedAtWindowIndex (row);
+                ui::Cell cell (sb, rr);
+                const ui::Rect number {rr.x + look.pad, cells.source.y, cells.source.x - rr.x - 2 * look.pad, cells.source.h};
+                if (selected)
+                {
+                    pen.rrect (number, look.rChip, pen.c (look.flow[0], 38));
+                    pen.rrect (number, look.rChip, pen.c (look.flow[0], 220), look.frame);
+                }
+                char label[16];
+                std::snprintf (label, sizeof label, "%02d", slot + 1);
+                pen.textCentered (number, label, look.fLabel, pen.c (selected ? look.flow[0] : bypassed ? look.textFaint : look.textDim, 255), look.fMin, look.faceLabel);
+                if (bypassed)
+                    for (const auto& area : {cells.source, cells.dest, cells.amount, cells.polarity})
+                        pen.rrect (area, look.rControl, pen.c (look.bg0, 64));
+            }
+        }
         drawNativeMarkerCovers (sb, "mod");
     }
 
@@ -270,7 +304,7 @@ public:
             return false;
         const int x = ev.x, y = ev.y;
         (void) stack;
-        if (pageTop_ == kPageList && inst.stateGeneration() != stateGeneration_)
+        if (inst.stateGeneration() != stateGeneration_)
         {
             dropGesture();
             return true;
@@ -385,7 +419,7 @@ public:
 
     void turnQ (int knobIndex, double delta, UiStack& stack, IInstanceView& inst)
     {
-        if (suspended_)
+        if (suspended_ || inst.stateGeneration() != stateGeneration_)
             return;
         handle (turnChange (knobIndex, delta), stack, inst);
         publishNativeMatrix (inst, false);
@@ -633,27 +667,26 @@ private:
             }
     }
 
-    /** the live modulation dot of each visible matrix row is on while the slot is routed (not bypassed) and its source, scaled by the amount, moves the destination: |source value * amount| above the dead zone. */
+    /** The row dot shows actual evaluated contribution in either lane, or accepted external modulation. */
     void publishNativeLive (IInstanceView& inst, const synthyboy::LiveValues* live) const
     {
         namespace n = nativeui::mod;
         bool on[n::kRows] {};
-        if (live != nullptr && nativeView() != n::Hidden && nativeView() != n::DetailDelay && nativeView() != n::DetailBeats)
+        if (nativeView() != n::Hidden && nativeView() != n::DetailDelay && nativeView() != n::DetailBeats)
             for (int row = 0; row < n::kRows; ++row)
             {
                 const int slot = matrix_.slotAtWindowIndex (row);
                 if (slot < 0)
                     continue;
                 const auto sp = synthyboy::modSlotParams (slot);
-                const int src = static_cast<int> (std::lround (inst.param (sp.source)));
-                if (src < 1 || src > synthyboy::LiveValues::kMaxSources || inst.param (sp.bypass) >= 0.5f)
+                if (inst.param (sp.source) < 1.0f || inst.param (sp.bypass) >= 0.5f)
                     continue;
-                const float amount = inst.param (sp.amount) / 100.0f;
-                on[row] = std::fabs (live->source[src - 1] * amount) > kLiveDeadZone;
+                on[row] = inst.param (sp.destination) == 0.0f
+                              ? inst.externalModActive (slot)
+                              : live != nullptr && (live->activeModSlots() & (uint64_t (1) << slot)) != 0;
             }
         inst.setNativeModLive (on);
     }
-    static constexpr float kLiveDeadZone = 0.005f;
 
     void publishNativeMatrix (IInstanceView& inst, bool consume)
     {
@@ -686,11 +719,12 @@ private:
         {
             const auto sp = synthyboy::modSlotParams (openSlot_);
             linkRow (n::kDetail, sp);
+            const bool external=inst.param(sp.destination)==0&&inst.externalTargetPresent(openSlot_);
             link (n::kDetail + n::AuxScale, sp.auxOutput, nativeui::kFxDial);
             link (n::kDetail + n::AuxInvert, sp.auxInv, nativeui::kFxToggle);
             link (n::kDetail + n::AuxCurve, sp.auxPower, nativeui::kFxBipolar);
             link (n::kDetail + n::ShapeCurve, sp.power, nativeui::kFxBipolar);
-            link (n::kDetail + n::Stereo, sp.stereo, nativeui::kFxToggle);
+            if(!external)link (n::kDetail + n::Stereo, sp.stereo, nativeui::kFxToggle);
             link (n::kDetail + n::Rise, sp.rise, nativeui::kFxDial);
             link (n::kDetail + n::Fall, sp.fall, nativeui::kFxDial);
             link (n::kDetail + n::Delay, view == n::DetailBeats ? sp.delayBeats : sp.delay, nativeui::kFxDial);
@@ -735,13 +769,14 @@ private:
         inst.setNativeText (t::ModCount, matrixPage ? buf : "");
         const bool emptyFilter = matrixPage && ! matrix_.boardShown() && matrix_.visibleSlotCount() == 0;
         inst.setNativeText (t::ModEmpty1, emptyFilter ? "NO SLOT FOR THIS FILTER" : "");
-        inst.setNativeText (t::ModEmpty2, emptyFilter ? "TAP + ADD TO MAKE ONE" : "");
+        inst.setNativeText (t::ModEmpty2, emptyFilter ? (firstUnusedSlot (inst) >= 0 ? "TAP + ADD TO MAKE ONE" : "MATRIX FULL - CHANGE FILTER") : "");
         buf[0] = '\0';
         if (nativeControls_ && pageTop_ == kPageDetail && openSlot_ >= 0 && openSlot_ < synthyboy::kNumModSlots)
         {
             const synthyboy::ModSlotParams sp = synthyboy::modSlotParams (openSlot_);
             const char* src = sp.source >= 0 ? sourceName (static_cast<int> (std::lround (inst.param (sp.source)))) : "";
-            const char* dst = sp.destination >= 0 ? destName (static_cast<int> (std::lround (inst.param (sp.destination)))) : "";
+            const std::string destText = sp.destination >= 0 ? uibind::slotDestinationLabel (inst,openSlot_,static_cast<int>(std::lround(inst.param(sp.destination)))) : "";
+            const char* dst = destText.c_str();
             std::snprintf (buf, sizeof buf, "SLOT %02d   %s  ->  %s", openSlot_ + 1, src[0] != '\0' ? src : "---", dst[0] != '\0' ? dst : "---");
         }
         inst.setNativeText (t::ModDetail, buf);
@@ -760,7 +795,7 @@ private:
             for (int i = 0; i < count; ++i)
             {
                 const int sel = listChoices_[static_cast<size_t> (i)];
-                listRowOpens_[static_cast<size_t> (i)] = sel < 0 ? 1 : 0;
+                listRowOpens_[static_cast<size_t> (i)] = externalStage_ ? (externalStage_<4&&sel!=-2?1:0) : (sel < 0 ? 1 : 0);
                 if (sel >= 0 && sel == curChoice)
                     curRow = i;
             }
@@ -777,13 +812,14 @@ private:
                     groupTitle = uibind::sourceGroupName (listGroup_ + 1);
             }
             nativeui::choicelist::ChoiceList::Data data;
+            if(externalStage_)groupTitle=externalStage_==1?"EXTERNAL TRACK":externalStage_==2?"TARGET TYPE":externalStage_==3?"DRUM PAD":"EXTERNAL PARAMETER";
             data.header = groupTitle;
             data.fallbackTitle = destList() ? "SELECT TARGET" : "SELECT SOURCE";
             data.items = listNames_.data();
             data.count = count;
             data.current = curRow;
-            data.hasCurrent = ! commandList;
-            data.headerBack = listGroup_ >= 0;
+            data.hasCurrent = ! commandList && !externalStage_;
+            data.headerBack = listGroup_ >= 0 || externalStage_;
             data.rowOpensLevel = listRowOpens_.data();
             if (! consume)
             {
@@ -813,9 +849,10 @@ private:
         float allSources = 0.0f;
         if (inst.takeNativeModBoard (nb::Group, fields[nb::Group], allSources) && allSources >= 0.5f)
         {
+            externalStage_=0;externalSourceOnly_=false;externalAllowed_=false;
             listKind_ = ListKind::BoardSource;
             listSlot_ = listParam_ = listGroup_ = -1;
-            fillList (0);
+            fillList();
             if (stack.openDetail (kPageList)) pageTop_ = kPageList;
             inst.setNativeModBoard (0, nullptr);
             return;
@@ -850,56 +887,40 @@ private:
     }
     void loadTargets (const IInstanceView& v, bool fresh)
     {
-        constexpr int kPer = ModRowsPage::kPerPage;
-        const int total = uibind::slotsOfSource (v, targetsSource_, scratchSlots_, uibind::kMaxTargetSlots);
-        const int pages = std::max (1, (total + kPer - 1) / kPer);
-        targetsPageIndex_ = std::clamp (targetsPageIndex_, 0, pages - 1);
-        const int first = targetsPageIndex_ * kPer, n = std::clamp (total - first, 0, kPer);
-        ModRowsPage::Entry e[kPer];
-        for (int i = 0; i < kPer; ++i)
-            targetRows_[i] = {};
-        for (int i = 0; i < n; ++i)
-        {
-            const synthyboy::ModSlotParams sp = synthyboy::modSlotParams (scratchSlots_[first + i]);
-            ui::setText (e[i].name, sizeof e[i].name, destName (static_cast<int> (std::lround (v.param (sp.destination)))));
-            e[i].depth = std::clamp (static_cast<double> (v.param (sp.amount)) / 100.0, -1.0, 1.0);
-            e[i].bidirectional = sp.bipolar >= 0 && v.param (sp.bipolar) >= 0.5f;
-            e[i].bypassed = sp.bypass >= 0 && v.param (sp.bypass) >= 0.5f;
-            targetRows_[i] = { scratchSlots_[first + i], targetsSource_ };
-        }
-        // only a change of the rows is loaded again (a reload resets the touch of a row that is being dragged)
-        bool same = ! fresh && targetsLoaded_ == targetsSource_ && n == targets_.numRows() && total == targetTotal_;
-        for (int i = 0; same && i < n; ++i)
-            same = targets_.sameRow (i, e[i]);
-        if (same)
-            return;
-        targetTotal_ = total;
-        targetsLoaded_ = targetsSource_;
+        const uibind::RowsWindow w = uibind::targetsWindow (v, targetsSource_, targetsPageIndex_);
+        targetsPageIndex_ = w.page;
         char title[28];
         boardLabel (targetsSource_, title, sizeof title);
         char colour[12];
         boardColourName (targetsSource_, colour, sizeof colour);
-        targets_.load (e, n, title, ui::theme::sourceColour (colour), total, targetsPageIndex_);
+        uibind::loadRows (targets_, targetRows_, w, title, ui::theme::sourceColour (colour), fresh);   // only a change of the rows is loaded again (a reload resets the touch of a row that is being dragged)
     }
-    /** The board's tap: the targets page of the source, and over it the list that picks the first target. */
-    void beginTargets (IInstanceView& inst, UiStack& stack, int source)
+    /** The targets page of a source (the slots whose source it is). False: no such source, or the page did not open. */
+    bool showTargets (IInstanceView& inst, UiStack& stack, int source)
     {
         if (source < 1 || source > static_cast<int> (synthyboy::modSourceCount()) || ! stack.openDetail (kPageTargets))
-            return;
+            return false;
         targetsSource_ = source;
         targetsPageIndex_ = 0;
         openSlot_ = -1;
         pageTop_ = kPageTargets;
         loadTargets (inst, true);
-        openNewTargetList (inst, stack);
+        return true;
+    }
+    /** The board's tap: the targets page of the source, and over it the list that picks the first target. */
+    void beginTargets (IInstanceView& inst, UiStack& stack, int source)
+    {
+        if (showTargets (inst, stack, source))
+            openNewTargetList (inst, stack);
     }
     void openNewTargetList (IInstanceView& inst, UiStack& stack)
     {
+        externalStage_=0;externalCommitted_=false;externalAllowed_=externalSourceSupported(targetsSource_);externalSourceOnly_=false;externalSaved_={};
         listKind_ = ListKind::NewTarget;
         listSlot_ = -1;
         listParam_ = -1;
         listGroup_ = -1;
-        fillList (0);
+        fillList();
         if (stack.openDetail (kPageList))
             pageTop_ = kPageList;
         (void) inst;
@@ -917,22 +938,17 @@ private:
     }
     static void clearSlot (IInstanceView& inst, int slot)
     {
-        const synthyboy::ModSlotParams sp = synthyboy::modSlotParams (slot);
-        for (int p : { sp.source, sp.destination, sp.amount, sp.bipolar, sp.stereo, sp.bypass, sp.auxSource })
-            if (p >= 0)
-                uibind::writePlain (inst, p, 0.0);
+        uibind::resetModSlot (inst, slot);
     }
     /** The choice that is set now in the parameter the open list edits (0 when the list edits none: the target of a new slot). */
     int listCurrent (const IInstanceView& inst) const noexcept { return listParam_ >= 0 ? static_cast<int> (std::lround (inst.param (listParam_))) : 0; }
     bool destList() const noexcept { return listKind_ == ListKind::Dest || listKind_ == ListKind::NewTarget; }
 
     // ---- the page of one slot
-    void pullDetail (IInstanceView& inst, const synthyboy::LiveValues* live)
+    void pullDetail (IInstanceView& inst)
     {
         const synthyboy::ModSlotParams sp = synthyboy::modSlotParams (openSlot_);
-        const int srcVal = static_cast<int> (std::lround (inst.param (sp.source))), dstVal = static_cast<int> (std::lround (inst.param (sp.destination)));
         detail_.setSlot (openSlot_);
-        (void) srcVal; (void) dstVal; (void) live;
         modmodel::Detail::Values& v = detail_.values;
         v.auxOutput = norm (inst, sp.auxOutput);
         v.auxPower = norm (inst, sp.auxPower);
@@ -951,24 +967,93 @@ private:
     // ---- the grouped lists (the sources, the targets)
     void openList (IInstanceView& inst, UiStack& stack, ListKind kind, int slot)
     {
+        externalStage_=0;externalCommitted_=false;
+        externalAllowed_=externalSourceSupported(static_cast<int>(inst.param(synthyboy::modSlotParams(slot).source)));
+        externalSourceOnly_=(kind==ListKind::Source||kind==ListKind::Aux)
+                            && inst.param(synthyboy::modSlotParams(slot).destination)==0 && inst.externalTargetPresent(slot);
+        externalSaved_={};if(kind==ListKind::Dest)externalSaved_=inst.externalTarget(slot);
         listKind_ = kind;
         listSlot_ = slot;
         listGroup_ = -1;
         const synthyboy::ModSlotParams sp = synthyboy::modSlotParams (slot);
         listParam_ = kind == ListKind::Source ? sp.source : (kind == ListKind::Dest ? sp.destination : sp.auxSource);
-        const int current = static_cast<int> (std::lround (inst.param (listParam_)));
-        fillList (current);
+        listRowSource_ = kind == ListKind::Source ? static_cast<int> (std::lround (inst.param (sp.source))) : 0;
+        fillList();
         stack.openDetail (kPageList);
         pageTop_ = kPageList;
     }
-    /** The first level: NONE and the groups; the second level: the entries of one group. `current` is the choice that is set now (its entry is the one shown first). */
-    void fillList (int current)
+    const BridgeEntry* savedExternalEntry()const
     {
+        if(!externalCatalog_||!externalSaved_.valid())return nullptr;
+        for(const auto& e:externalCatalog_->entries)
+        {
+            if(externalSaved_.target=="local")
+            {
+                const auto key=localTargetIdentity(externalSaved_.trackName);
+                if(e.type=="local"&&!key.empty()&&localTargetIdentity(e.name)==key)return &e;
+            }
+            else if(e.id==externalSaved_.track&&e.name==externalSaved_.trackName)return &e;
+        }
+        return nullptr;
+    }
+    void fillExternalList()
+    {
+        listNames_.clear();listChoices_.clear();externalLabels_.clear();
+        auto add=[&](std::string title,int value){externalLabels_.push_back(std::move(title));listChoices_.push_back(value);};
+        if(externalStage_==2){if(externalTrack_.type=="plugin"||externalTrack_.type=="local")add("PLUGIN",1);if(externalTrack_.type!="local")add("PROGRAM",2);if(externalTrack_.type=="drum")add("DRUM PAD",3);}
+        else if(externalStage_==3){for(int i=0;i<128;++i){char b[8];std::snprintf(b,sizeof b,"%c%02d",'A'+i/16,i%16+1);add(b,i);}}
+        else if(externalCatalog_&&externalCatalog_->ready&&externalCatalog_->track==(externalStage_==1?0:externalTrack_.id)&&(externalStage_==1||externalCatalog_->target==externalTarget_))
+        {if(externalStage_==1&&savedExternalEntry())add("RE-ARM SAVED TARGET",-2);
+         for(size_t i=0;i<externalCatalog_->entries.size();++i){const auto& e=externalCatalog_->entries[i];add(externalStage_==1?(e.type=="local"?e.name.substr(0,e.name.find_last_of(' ')):std::to_string(e.id)+"  "+e.name):e.name,static_cast<int>(i));}if(listChoices_.empty())add("NO TARGETS - REFRESH",-1);}
+        else add(externalCatalog_&&!externalCatalog_->status.empty()?externalCatalog_->status+" - REFRESH":"SCANNING - REFRESH",-1);
+        for(const auto& label:externalLabels_)listNames_.push_back(label.c_str());
+    }
+    void selectExternal(IInstanceView& inst,UiStack& stack,int row)
+    {
+        if(externalCommitted_||inst.stateGeneration()!=stateGeneration_||row<0||row>=static_cast<int>(listChoices_.size()))return;
+        const int choice=listChoices_[row];
+        if(choice==-2&&externalStage_==1&&externalCatalog_&&externalCatalog_->ready)
+        {
+            const auto* e=savedExternalEntry();if(!e)return;
+            auto saved=externalSaved_;saved.track=e->id;saved.trackName=e->name;
+            inst.setExternalTarget(saved,saved.target=="local"?kLocalBridgeProject:externalCatalog_->project);
+            externalCommitted_=true;listend::request();return;
+        }
+        if(choice<0){inst.requestExternalCatalog(externalStage_==1?0:externalTrack_.id,externalStage_==1?"":externalTarget_);externalCatalog_.reset();fillExternalList();return;}
+        if(externalStage_==1){if(!externalCatalog_||choice>=static_cast<int>(externalCatalog_->entries.size()))return;externalTrack_=externalCatalog_->entries[choice];externalProject_=externalTrack_.type=="local"?kLocalBridgeProject:externalCatalog_->project;externalStage_=2;}
+        else if(externalStage_==2){if(choice==3)externalStage_=3;else{externalTarget_=choice==1?(externalTrack_.type=="local"?"local":"plug"):"prog";externalStage_=4;inst.requestExternalCatalog(externalTrack_.id,externalTarget_);externalCatalog_.reset();}}
+        else if(externalStage_==3){char b[8];std::snprintf(b,sizeof b,"%c%02d",'A'+choice/16,choice%16+1);externalTarget_=b;externalStage_=4;inst.requestExternalCatalog(externalTrack_.id,externalTarget_);externalCatalog_.reset();}
+        else if(externalStage_==4)
+        {
+            if(!externalCatalog_||!externalCatalog_->ready||externalCatalog_->project!=externalProject_||externalCatalog_->track!=externalTrack_.id||externalCatalog_->target!=externalTarget_||choice>=static_cast<int>(externalCatalog_->entries.size()))return;
+            int slot=listKind_==ListKind::NewTarget?uibind::allocateModSlot(inst):listSlot_;if(slot<0)return;
+            auto sp=synthyboy::modSlotParams(slot);const auto& e=externalCatalog_->entries[choice];
+            synthyboy::ContentExternalTarget t{slot,externalTrack_.id,e.id,externalTarget_,externalTrack_.name,e.name};if(!t.valid())return;
+            if (listKind_ == ListKind::NewTarget) uibind::resetModSlot (inst, slot);
+            uibind::writePlain(inst,sp.destination,0);
+            if(!externalSourceSupported(static_cast<int>(inst.param(sp.auxSource))))uibind::writePlain(inst,sp.auxSource,0);
+            if(listKind_==ListKind::NewTarget){uibind::writePlain(inst,sp.amount,50);uibind::writePlain(inst,sp.bypass,0);uibind::writePlain(inst,sp.source,targetsSource_);}
+            inst.setExternalTarget(t,externalProject_);externalCommitted_=true;listend::request();return;
+        }
+        fillExternalList();listCells_.restart();(void)stack;
+    }
+    void fillList()
+    {
+        if(externalStage_){fillExternalList();return;}
         listNames_.clear();
         listChoices_.clear();
         const bool dest = destList();
         if (listGroup_ < 0)
         {
+            if (listKind_ == ListKind::Source && listRowSource_ >= 1 && listRowSource_ <= static_cast<int> (synthyboy::modSourceCount()))
+            {
+                // the way from a used matrix to the targets page of one source: the first row of the source list of its row
+                targetsRowName_ = "TARGETS OF ";
+                for (const char* p = sourceName (listRowSource_); *p != '\0'; ++p)
+                    targetsRowName_ += static_cast<char> (std::toupper (static_cast<unsigned char> (*p)));
+                listNames_.push_back (targetsRowName_.c_str());
+                listChoices_.push_back (kTargetsOfSource);
+            }
             if (listKind_ != ListKind::NewTarget)   // a new slot has to have a target: no NONE in that list
             {
                 listNames_.push_back ("NONE");
@@ -982,10 +1067,13 @@ private:
                     listNames_.push_back (d.groups[g].c_str());
                     listChoices_.push_back (-1 - static_cast<int> (g));
                 }
+                if(externalAllowed_){listNames_.push_back("EXTERNAL MPC");listChoices_.push_back(kExternalGroup);}
             }
             else
                 for (int g = 1; g <= uibind::kSourceGroups; ++g)
                 {
+                    if(externalSourceOnly_)
+                    {bool supported=false;for(int c=1;c<=static_cast<int>(synthyboy::modSourceCount());++c)if(uibind::sourceGroup(c)==g&&externalSourceSupported(c)){supported=true;break;}if(!supported)continue;}
                     listNames_.push_back (uibind::sourceGroupName (g));
                     listChoices_.push_back (-g);
                 }
@@ -1004,27 +1092,17 @@ private:
             else
             {
                 for (int c = 1; c <= static_cast<int> (synthyboy::modSourceCount()); ++c)
-                    if (uibind::sourceGroup (c) == listGroup_ + 1)
+                    if (uibind::sourceGroup (c) == listGroup_ + 1 && (!externalSourceOnly_ || externalSourceSupported(c)))
                     {
                         listNames_.push_back (uibind::sourceName (c));
                         listChoices_.push_back (c);
                     }
             }
         }
-        nativeListFirst_ = 0;
-        (void) current;
     }
     int firstUnusedSlot (const IInstanceView& inst) const noexcept
     {
-        for (int s = 0; s < synthyboy::kNumModSlots; ++s)
-        {
-            const synthyboy::ModSlotParams sp = synthyboy::modSlotParams (s);
-            if (sp.source < 0 || sp.destination < 0)
-                continue;
-            if (static_cast<int> (std::lround (inst.param (sp.source))) == 0 && static_cast<int> (std::lround (inst.param (sp.destination))) == 0)
-                return s;
-        }
-        return -1;
+        return uibind::freeSlot (inst);
     }
 
     void handle (ui::Change c, UiStack& stack, IInstanceView& inst)
@@ -1035,10 +1113,10 @@ private:
 
         // the filter tabs and the filter choice
         if (c.id == kFilterAll) { matrix_.setFilterMode (modmodel::Matrix::FilterAll); return; }
-        if (c.id == kFilterSource) { matrix_.setFilterMode (modmodel::Matrix::FilterSource); stepSourceFilter (0); return; }
-        if (c.id == kFilterDest) { matrix_.setFilterMode (modmodel::Matrix::FilterDest); stepDestFilter (0); return; }
-        if (c.id == kSourceFilterStep && c.kind == K::Index) { srcFilter_ = c.index; stepSourceFilter (0); return; }
-        if (c.id == kDestFilterStep && c.kind == K::Index) { dstFilter_ = c.index; stepDestFilter (0); return; }
+        if (c.id == kFilterSource) { matrix_.setFilterMode (modmodel::Matrix::FilterSource); stepSourceFilter(); return; }
+        if (c.id == kFilterDest) { matrix_.setFilterMode (modmodel::Matrix::FilterDest); stepDestFilter(); return; }
+        if (c.id == kSourceFilterStep && c.kind == K::Index) { srcFilter_ = c.index; stepSourceFilter(); return; }
+        if (c.id == kDestFilterStep && c.kind == K::Index) { dstFilter_ = c.index; stepDestFilter(); return; }
 
         // the board of the sources: a tap opens the targets page of the source and the list of its first target
         if (c.id == kBoard && c.kind == K::Index)
@@ -1079,16 +1157,18 @@ private:
         // a new slot: the first one that is not used (ENV 1 to the first target of the table, +50 %), its page opens
         if (c.id == kAdd)
         {
-            const int s = firstUnusedSlot (inst);
+            const int s = uibind::allocateModSlot (inst);
             if (s >= 0)
             {
+                uibind::resetModSlot (inst, s);
                 const synthyboy::ModSlotParams sp = synthyboy::modSlotParams (s);
-                uibind::writePlain (inst, sp.source, 1.0);
                 uibind::writePlain (inst, sp.destination, 1.0);
                 uibind::writeNorm (inst, sp.amount, 0.75);
                 if (sp.bypass >= 0) uibind::writePlain (inst, sp.bypass, 0.0);
+                uibind::writePlain (inst, sp.source, 1.0);
+                matrix_.setFilterMode (modmodel::Matrix::FilterAll);
                 openSlotDetail (s, stack);
-                pullDetail (inst, nullptr);
+                pullDetail (inst);
             }
             return;
         }
@@ -1105,11 +1185,19 @@ private:
 
         // the list
         if (c.id == kListBackdrop) { stack.back(); pageTop_ = stack.depth() >= 2 ? stack.id (stack.depth() - 1) : 0; return; }
+        if(c.id==kListHeader && c.kind==K::Request && externalStage_)
+        {
+            if(externalStage_==4)externalStage_=externalTarget_=="plug"||externalTarget_=="prog"||externalTarget_=="local"?2:3;
+            else if(externalStage_==3)externalStage_=2;
+            else if(externalStage_==2){externalStage_=1;inst.requestExternalCatalog(0,"");externalCatalog_.reset();}
+            else {externalStage_=0;listGroup_=-1;}
+            fillList();listCells_.restart();return;
+        }
         if (c.id == kListHeader && c.kind == K::Request)
         {
             const int leftGroup = listGroup_;
             listGroup_ = -1;
-            fillList (listCurrent (inst));
+            fillList();
             if (leftGroup >= 0)
             {
                 const int target = destList() ? -1 - leftGroup : -(leftGroup + 1);
@@ -1125,10 +1213,22 @@ private:
         if (c.id == kListRow && c.kind == K::Index)
         {
             const int sel = c.index >= 0 && c.index < static_cast<int> (listChoices_.size()) ? listChoices_[static_cast<size_t> (c.index)] : 0;
+            if (externalStage_){selectExternal(inst,stack,c.index);return;}
+            if(sel==kExternalGroup){externalStage_=1;externalCommitted_=false;externalCatalog_.reset();inst.requestExternalCatalog(0,"");fillExternalList();listCells_.restart();return;}
+            if (sel == kTargetsOfSource)   // the targets page of the row's source replaces the list
+            {
+                const int source = listRowSource_;
+                stack.back();
+                syncTop (stack);
+                showTargets (inst, stack, source);
+                listCells_.restart();
+                listend::request();
+                return;
+            }
             if (sel < 0)   // a group: its entries
             {
                 listGroup_ = destList() ? -1 - sel : -sel - 1;
-                fillList (listCurrent (inst));
+                fillList();
                 listCells_.restart();
                 return;
             }
@@ -1157,7 +1257,20 @@ private:
                 return;
             }
             if (listParam_ >= 0)
-                uibind::writePlain (inst, listParam_, sel);
+            {
+                if (sel == 0 && listSlot_ >= 0 && (listKind_ == ListKind::Source || listKind_ == ListKind::Dest))
+                    clearSlot (inst, listSlot_);
+                else
+                {
+                    if (listKind_ == ListKind::Dest && listSlot_ >= 0 && inst.externalTargetPresent (listSlot_))
+                    {
+                        synthyboy::ContentExternalTarget empty;
+                        empty.slot = listSlot_;
+                        inst.setExternalTarget (empty, 0);
+                    }
+                    uibind::writePlain (inst, listParam_, sel);
+                }
+            }
             listend::request();
             return;
         }
@@ -1192,7 +1305,7 @@ private:
             else if (offset == kOffsetDetail)
             {
                 openSlotDetail (slot, stack);
-                pullDetail (inst, nullptr);
+                pullDetail (inst);
             }
             return;
         }
@@ -1208,7 +1321,7 @@ private:
                 case kDetailAuxInv: if (c.kind == K::Index) uibind::writePlain (inst, sp.auxInv, c.index != 0 ? 1.0 : 0.0); return;
                 case kDetailAuxPower: if (c.kind == K::Value) uibind::writeNorm (inst, sp.auxPower, c.value); return;
                 case kDetailPower: if (c.kind == K::Value) uibind::writeNorm (inst, sp.power, c.value); return;
-                case kDetailStereo: if (c.kind == K::Index) uibind::writePlain (inst, sp.stereo, c.index != 0 ? 1.0 : 0.0); return;
+                case kDetailStereo: if (c.kind == K::Index && !(inst.param (sp.destination) == 0 && inst.externalTargetPresent (openSlot_))) uibind::writePlain (inst, sp.stereo, c.index != 0 ? 1.0 : 0.0); return;
                 case kDetailRise: if (c.kind == K::Value) uibind::writeNorm (inst, sp.rise, c.value); return;
                 case kDetailFall: if (c.kind == K::Value) uibind::writeNorm (inst, sp.fall, c.value); return;
                 case kDetailDelay: if (c.kind == K::Value) uibind::writeNorm (inst, sp.delay, c.value); return;
@@ -1219,14 +1332,14 @@ private:
         }
     }
 
-    void stepSourceFilter (int)
+    void stepSourceFilter()
     {
         srcFilter_ = std::clamp (srcFilter_, 0, uibind::kSourceGroups);
         matrix_.setSourceFilterChoice (srcFilter_);
     }
-    void stepDestFilter (int)
+    void stepDestFilter()
     {
-        dstFilter_ = std::clamp (dstFilter_, 0, 10);
+        dstFilter_ = std::clamp (dstFilter_, 0, nativeui::mod::kLastDestinationGroup);
         matrix_.setDestModuleFilter (dstFilter_ - 1);
     }
 
@@ -1275,16 +1388,17 @@ private:
         {
             const synthyboy::ModSlotParams sp = synthyboy::modSlotParams (openSlot_);
             std::snprintf (qName_, sizeof qName_, "SLOT %02d %s", openSlot_ + 1, modmodel::Detail::blockName (detail_.activeBlock()));
+            const bool external=inst.param(sp.destination)==0&&inst.externalTargetPresent(openSlot_);
             const int active = static_cast<int> (detail_.activeBlock());
             qSlots_.publish (inst, 3, active, [&] (int block, int* t)
             {
                 if (block == modmodel::Detail::BlockAux)
                 {
-                    t[0] = sp.auxSource; t[1] = sp.auxOutput; t[2] = sp.auxInv; t[3] = sp.auxPower;
+                    t[0] = external ? -1 : sp.auxSource; t[1] = sp.auxOutput; t[2] = sp.auxInv; t[3] = sp.auxPower;
                 }
                 else if (block == modmodel::Detail::BlockShape)
                 {
-                    t[0] = sp.power; t[1] = sp.stereo;
+                    t[0] = sp.power; t[1] = external?-1:sp.stereo;
                 }
                 else
                 {
@@ -1300,7 +1414,8 @@ private:
                 std::snprintf (qName_, sizeof qName_, "SLOT %02d", sel + 1);
                 const int row = matrix_.selectedRow();
                 const int s1 = matrix_.slotOfVisibleRow (row + 1), s2 = matrix_.slotOfVisibleRow (row + 2);
-                qSlots_.publish (inst, 4, 0, [&] (int g, int* t) { matrixGroupTargets (g, sel, s1, s2, kVirtualRow, t); });
+                qSlots_.publish (inst, 4, 0, [&] (int g, int* t) { matrixGroupTargets (g, sel, s1, s2, kVirtualRow, t);
+                    for(int slot:{sel,s1,s2})if(slot>=0&&inst.externalTargetPresent(slot)){auto sp=synthyboy::modSlotParams(slot);if(inst.param(sp.destination)==0)for(int j=0;j<4;++j)if(t[j]==sp.source||t[j]==sp.destination||t[j]==sp.auxSource)t[j]=-1;} });
             }
             else
             {
@@ -1310,8 +1425,6 @@ private:
         }
     }
 
-    MacroNames macroNames_;   // the macro names of the instance (loaded in update ()); the board is filled again when they change
-    bool namesDirty_ = false;
     int w_ = kCanvasW, h_ = kCanvasH;
     int pageTop_ = 0, openSlot_ = -1;
     int srcFilter_ = 0, dstFilter_ = 0;
@@ -1319,17 +1432,21 @@ private:
     modmodel::Matrix matrix_;
     modmodel::Detail detail_;
     ModRowsPage targets_;
-    int nativeListFirst_ = 0;
     NativeModTargets nativeTargets_;
 
     // the targets page of a source: which source, the page of its rows, the slot of every row shown
-    int targetsSource_ = 0, targetsLoaded_ = 0, targetsPageIndex_ = 0, targetTotal_ = -1;
+    int targetsSource_ = 0, targetsPageIndex_ = 0;
     uibind::ModRow targetRows_[ModRowsPage::kPerPage];
-    int scratchSlots_[uibind::kMaxTargetSlots] = {};
 
     ListKind listKind_ = ListKind::Source;
     nativeui::choicelist::ChoiceList listCells_;
     int listSlot_ = -1, listParam_ = -1, listGroup_ = -1;
+    static constexpr int kExternalGroup=-10000;
+    static constexpr int kTargetsOfSource = -10001;   // the "TARGETS OF <source>" row of the source list of a matrix row
+    int listRowSource_ = 0;                           // the source of the row whose source list is open (0: another list)
+    std::string targetsRowName_;
+    int externalStage_=0;bool externalAllowed_=false,externalSourceOnly_=false,externalCommitted_=false;unsigned externalProject_=0;BridgeEntry externalTrack_;synthyboy::ContentExternalTarget externalSaved_;std::string externalTarget_;
+    std::shared_ptr<const BridgeCatalog> externalCatalog_;std::vector<std::string> externalLabels_;
     std::vector<const char*> listNames_;
     std::vector<int> listChoices_;   // per row: the choice value, 0 NONE, a negative number a group
     std::vector<uint8_t> listRowOpens_;

@@ -108,8 +108,8 @@ public:
         fillUi (ui, { 0, 0, kUiW, 128 }, 0xff090d19u);
         fillUi (ui, { 0, 720, kUiW, 18 }, 0xff090d19u);
         fillUi (ui, { 0, 738, kUiW, 62 }, 0xff000000u);
-        // Distinctive label strip left of displayRect (never part of baked curve)
-        fillUi (ui, { 40, 220, 220, 40 }, 0xff334455u);
+        // Distinctive strip from the left edge across the row of the display: the part left of the transfer region is never baked
+        fillUi (ui, { 0, 220, 260, 40 }, 0xff334455u);
         // Distinctive native controls inside Osc A display header/bottom slots (power, routing, wave view radio)
         fillUi (ui, { 360, 184, 72, 32 }, 0xff667788u);
         fillUi (ui, { 920, 184, 96, 32 }, 0xff778899u);
@@ -524,7 +524,7 @@ void runHandoffSuiteForRotation (int rotation)
         inst.set ("osc1.frame", 35.0f);
         now += 20.0;
         ctl.tick (now);
-        now += 400.0;   // exceeds RestKeeper::kRestDelayMs and hot timer (350ms), but final frame not acked yet!
+        now += 400.0;   // the final frame is not acked yet: no bake whatever the time
         ctl.tick (now);
         now += 200.0;
         ctl.tick (now);
@@ -541,7 +541,7 @@ void runHandoffSuiteForRotation (int rotation)
 
         const std::vector<uint32_t> staticScan = sim.compositeScanoutUi (host);
         // Verify apertures, labels, markers, and Q-Link area were NEVER baked or modified
-        check ((host.uiPixel (0, 48, 228) & 0x00ffffffu) == 0x334455u, tag + "left label strip untouched on host buffer");
+        check (spec.region.x >= 8 && (host.uiPixel (0, spec.region.x - 6, 228) & 0x00ffffffu) == 0x334455u, tag + "strip left of the transfer region untouched on host buffer");
         for (int e = 0; e < spec.numExcludes; ++e)
             check ((host.uiPixel (0, spec.excludes[e].x + 2, spec.excludes[e].y + 2) & 0x00ffffffu) == origApertureCenter[static_cast<size_t> (e)],
                    tag + "excluded native aperture untouched on host buffer");

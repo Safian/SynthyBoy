@@ -138,6 +138,9 @@ public:
     int levelKey() const noexcept { return levelIdx; }
     bool classicLevel (const float* base) const noexcept { return classicIdx >= 0 && levelIdx >= 0 && base[classicIdx] >= classicAtLeast_; }
     virtual ~FxModule() = default;
+    /** The slot type key this module was made for (FxPool sets it before the module is handed to the audio thread, which reads it from the module it took: the type
+        travels with the pointer, so the two can never belong to different hand-overs). */
+    int typeKey = 0;
 
     virtual void prepare (double sampleRate)
     {

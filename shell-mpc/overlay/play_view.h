@@ -12,6 +12,7 @@
 #pragma once
 
 #include <memory>
+#include <optional>
 
 #include "../list_end.h"
 #include "../play_params.h"
@@ -77,8 +78,12 @@ public:
     }
 
     const char* name() const noexcept override { return name_.c_str(); }
-    /** All three oscillators' readouts (12 values): the selected one is used. */
-    void targets (std::vector<int>& out) const override { osd_.targets (out); }
+    void targets (std::vector<int>& out) const override
+    {
+        osd_.targets (out);
+        const auto& outputs = outputTargets();
+        out.insert (out.end(), outputs.begin(), outputs.end());
+    }
 
     bool update (const ViewInput& in) override
     {
@@ -114,31 +119,6 @@ public:
         // ---- oscillator: the picture of the display rectangle of the overlay oscillator UI (osc_display.h: the cycle of a wavetable, the overview of a sample, multisample or granular oscillator, the
         // spectrum of a spectral one, the noise colour, the sub oscillator's waveform, the live read-outs)
         changed = osd_.update (inst, sel_[0], in.targets, live, in.nowMs, counters_) || changed;
-        // ---- Play compact native PAN / LEVEL modulated deflection & live marker
-        {
-            namespace po = nativeui::playoscui;
-            const bool compact = osc_ != nullptr && osc_->isMain();
-            const int panParam = compact ? osc_->compactFieldParam (po::Pan) : -1;
-            const int lvlParam = compact ? osc_->compactFieldParam (po::Level) : -1;
-            const bool panOn = panParam >= 0;
-            const bool lvlOn = lvlParam >= 0;
-            const float panBase = panOn ? inst.param (panParam) : 0.0f;
-            const float lvlBase = lvlOn ? inst.param (lvlParam) : 0.0f;
-            const float panLive = panBase;
-            const float lvlLive = lvlBase;
-            if (panOn != panActive_ || lvlOn != lvlActive_
-                || std::fabs (panBase - panBase_) > 1e-4f || std::fabs (panLive - panLive_) > 1e-4f
-                || std::fabs (lvlBase - lvlBase_) > 1e-4f || std::fabs (lvlLive - lvlLive_) > 1e-4f)
-            {
-                panActive_ = panOn;
-                lvlActive_ = lvlOn;
-                panBase_ = panBase;
-                panLive_ = panLive;
-                lvlBase_ = lvlBase;
-                lvlLive_ = lvlLive;
-                changed = true;
-            }
-        }
         // ---- envelope: the curve (cheap) and the dot
         {
             const bool data = group_[1]->read (inst) || bpm != envBpm_;
@@ -170,30 +150,22 @@ public:
         {
             const synthyboy::IContentStore* store = inst.contentStore();
             const bool newContent = content != content_ || store != store_;
-            float sources[kSourceSlots] = {};
-            bool sourcesChanged = false;
-            if (static_cast<int> (group_[2]->value ((std::string ("lfo") + std::to_string (sel_[2]) + ".shape").c_str()) + 0.5f) == 12 && live != nullptr)
-            {
-                for (int id = 1; id < kSourceSlots && id - 1 < synthyboy::LiveValues::kMaxSources; ++id)
-                {
-                    const float v = live->source[id - 1];
-                    const bool bipolar = (id >= 7 && id <= 14) || (id >= 15 && id <= 18) || id == 33 || id == 34;
-                    sources[id] = bipolar ? 0.5f + 0.5f * v : v;
-                }
-                sourcesChanged = std::memcmp (sources, lastSources_, sizeof sources) != 0;
-            }
             const bool data = group_[2]->read (inst) || newContent || bpm != bpm_;
+            using LfoDisplay = synthyboy::LfoDisplay;
+            const bool custom = std::lround (group_[2]->value ((std::string ("lfo") + std::to_string (sel_[2]) + ".shape").c_str())) == LfoDisplay::kCustomShape;
+            const auto sources = LfoDisplay::pointSources (custom ? live : nullptr, content.get(), sel_[2]);
+            const bool sourcesChanged = sources != lastSources_;
             if ((data || sourcesChanged || ! have_[2]) && (forced_[2] || ! have_[2] || budget_[2].due (in.nowMs)))
             {
                 const auto t0 = std::chrono::steady_clock::now();
                 synthyboy::LfoDisplay::Request req;
                 req.lfo = sel_[2];
                 req.bpm = bpm;
-                req.sources = live != nullptr ? sources : nullptr;
+                req.sources = sources ? sources->data() : nullptr;
                 synthyboy::LfoDisplay::compute (group_[2]->values(), content.get(), req, lfoY_.data(), LfoView::kPoints);
                 budget_[2].spent (in.nowMs, msSince (t0));
                 group_[2]->accept();
-                std::memcpy (lastSources_, sources, sizeof sources);
+                lastSources_ = sources;
                 have_[2] = true;
                 forced_[2] = false;
                 content_ = content;
@@ -285,6 +257,31 @@ public:
             if (h != uiHash_)
             {
                 uiHash_ = h;
+                changed = true;
+            }
+        }
+        // ---- Play compact native PAN / LEVEL modulated deflection & live marker
+        {
+            namespace po = nativeui::playoscui;
+            const bool compact = usePageUi && in.ui->isMain() && osc_ != nullptr && osc_->isMain();
+            const int panParam = compact ? osc_->compactFieldParam (po::Pan) : -1;
+            const int lvlParam = compact ? osc_->compactFieldParam (po::Level) : -1;
+            const bool panOn = panParam >= 0;
+            const bool lvlOn = lvlParam >= 0;
+            const float panBase = panOn ? static_cast<float> (uibind::normOf (panParam, inst.param (panParam))) : 0.0f;
+            const float lvlBase = lvlOn ? static_cast<float> (uibind::normOf (lvlParam, inst.param (lvlParam))) : 0.0f;
+            const float panLive = liveOutput (in.targets, panParam, panBase);
+            const float lvlLive = liveOutput (in.targets, lvlParam, lvlBase);
+            if (panOn != panActive_ || lvlOn != lvlActive_
+                || std::fabs (panBase - panBase_) > 1e-4f || std::fabs (panLive - panLive_) > 1e-4f
+                || std::fabs (lvlBase - lvlBase_) > 1e-4f || std::fabs (lvlLive - lvlLive_) > 1e-4f)
+            {
+                panActive_ = panOn;
+                lvlActive_ = lvlOn;
+                panBase_ = panBase;
+                panLive_ = panLive;
+                lvlBase_ = lvlBase;
+                lvlLive_ = lvlLive;
                 changed = true;
             }
         }
@@ -837,15 +834,46 @@ private:
             nativeEnvLfo_.drawApertures (sb, *env_, *lfo_);
     }
 
-    /** Draws only the real modulated deflection arc and live marker over the Play compact native PAN / LEVEL 56x56 knobs (no static dial chrome). */
+    static const std::array<int, 2 * playosc::kInstances>& outputTargets()
+    {
+        static const auto ids = []
+        {
+            std::array<int, 2 * playosc::kInstances> params{};
+            for (int source = 1; source <= playosc::kInstances; ++source)
+            {
+                const std::string prefix = source == playosc::kNoise ? "noise" : "osc" + std::to_string (playosc::oscNumber (source));
+                params[2 * (source - 1)] = uibind::indexOfKey (prefix + ".pan");
+                params[2 * (source - 1) + 1] = uibind::indexOfKey (prefix + ".level");
+            }
+            return params;
+        }();
+        return ids;
+    }
+
+    /** Target samples are in the engine's plain units. Native dials use normalised values. */
+    static float liveOutput (const float* targets, int param, float base)
+    {
+        if (targets == nullptr || param < 0)
+            return base;
+        const auto& outputs = outputTargets();
+        const auto found = std::find (outputs.begin(), outputs.end(), param);
+        if (found == outputs.end())
+            return base;
+        const float plain = targets[OscDisplay::kTargetCount + (found - outputs.begin())];
+        return std::isfinite (plain) ? static_cast<float> (uibind::normOf (param, plain)) : base;
+    }
+
+    /** Draws only the real modulated deflection arc and live marker over the Play compact native PAN / LEVEL knobs (no static dial chrome). */
     void drawCompactPanLevelLive (gpu::SceneBuilder& sb) const
     {
         constexpr float kPi = 3.14159265358979323846f;
         constexpr float kStart = 0.75f * kPi;
         constexpr float kSweep = 1.5f * kPi;
-        constexpr float kRadius = 25.5f;
-        constexpr float kArcWidth = 2.5f;
-        constexpr float kCy = static_cast<float> (play::kTabY + 524 + 19 + 28);   // TUI.json: y=524, knob y=19, h=56 -> 681
+        const float diameter = ui::theme::kStandardDialDiameter;
+        const float radius = diameter * (25.5f / 56.0f);
+        const float arcWidth = diameter * (2.5f / 56.0f);
+        const float centre = 2.0f + diameter / 2.0f;   // the inset of the dial in level.play_dial_rects
+        const float cy = play::kTabY + 524 + centre;  // the top of the output row in the Play tab
         const auto drawDial = [&] (float cx, bool active, float base, float live)
         {
             if (! active || std::fabs (live - base) <= 0.002f)
@@ -856,11 +884,11 @@ private:
             const float a1 = std::max (aBase, aLive);
             const uint32_t arcCol = live >= base ? 0x19c6e0d8u : 0xf2705ad8u;
             sb.style (0.8f, true);
-            sb.arc (cx, kCy, kRadius, a0, a1, kArcWidth, arcCol);
-            sb.disc (cx + std::cos (aLive) * kRadius, kCy + std::sin (aLive) * kRadius, 2.5f, 0xffffffffu);
+            sb.arc (cx, cy, radius, a0, a1, arcWidth, arcCol);
+            sb.disc (cx + std::cos (aLive) * radius, cy + std::sin (aLive) * radius, arcWidth, 0xffffffffu);
         };
-        drawDial (static_cast<float> (14 + 2 + 28), panActive_, panBase_, panLive_);     // TUI.json: x=14, knob x=2, w=56 -> 44
-        drawDial (static_cast<float> (222 + 2 + 28), lvlActive_, lvlBase_, lvlLive_);   // TUI.json: x=222, knob x=2, w=56 -> 252
+        drawDial (14 + centre, lvlActive_, lvlBase_, lvlLive_);
+        drawDial (222 + centre, panActive_, panBase_, panLive_);
     }
 
     /** The Env and LFO panels: the live graphs only (env_ui.h, lfo_ui.h); the frames, the ground and the titles are native cells of the Play skin. */
@@ -906,7 +934,7 @@ private:
     std::unique_ptr<gpu::SceneData> scratch_;
     uint32_t uiHash_ = 0;
     int edgeX_ = 1280;   // the key (ViewInput::panelEdgeX)
-    float lastSources_[kSourceSlots] = {};
+    std::optional<synthyboy::LfoDisplay::PointSources> lastSources_;
     synthyboy::EnvDisplay::Geometry envGeom_;
     bool panActive_ = false, lvlActive_ = false;
     float panBase_ = 0.0f, panLive_ = 0.0f, lvlBase_ = 0.0f, lvlLive_ = 0.0f;

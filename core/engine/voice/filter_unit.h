@@ -570,7 +570,7 @@ private:
             }
             return;
         }
-        // the same in vector form (CPU review F6): the runaway test on the bit patterns (the decision of the loop above for every input), then the limit. After the
+        // the same in vector form: the runaway test on the bit patterns (the decision of the loop above for every input), then the limit. After the
         // test every value is finite and below 200 in magnitude, where vmax / vmin give what std::clamp gives (signed zero included), and x * 1 is x.
         if (!simd::allAbsBelow (outL, outR, n, 200.0f))
         {

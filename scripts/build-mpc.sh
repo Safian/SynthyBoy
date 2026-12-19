@@ -265,6 +265,7 @@ if [[ "$skin_only" != 1 ]]; then
     if [[ -z "${SB_TREE_LOCKED:-}" ]]; then   # two runs must not write the same tree: the script runs again under one lock per architecture tree (scripts/tree-lock.py; exit 75 when a tree is taken)
         lock_files=()
         for a in "${archs[@]}"; do lock_files+=("$build_dir/$a.lock"); done
+        rm -rf "$gate_dir"   # exec replaces this shell, so its EXIT trap never runs: the run under the lock makes its own folder
         SB_TREE_LOCKED=1 exec python3 "$repo_root/scripts/tree-lock.py" "${lock_files[@]}" -- bash "$repo_root/scripts/build-mpc.sh" ${orig_args[@]+"${orig_args[@]}"}
     fi
 fi
@@ -287,7 +288,7 @@ docker_build() { # arch
     echo "$me: === building $1 ==="
     sb_slot "$docker_cmd" run --rm --name "$(container_name "$1")" \
         -v "$repo_root":/src:ro -v "$build_dir/$1":/build -v "$build_dir/$1-bench":/build-bench -v "$out_dir":/out -v "$MPC_SDK":/mpc-sdk:ro \
-        -e ARCH="$1" -e JOBS="$jobs" -e NATIVE_SKIN="$native_skin" -e CMAKE_EXTRA_ARGS="${cmake_args[*]:-}" -e WITH_BENCH="$with_bench" -e HOST_UID="$(id -u)" -e HOST_GID="$(id -g)" -e MPC_SDK_DIR=/mpc-sdk \
+        -e ARCH="$1" -e JOBS="$jobs" -e CMAKE_EXTRA_ARGS="${cmake_args[*]:-}" -e WITH_BENCH="$with_bench" -e HOST_UID="$(id -u)" -e HOST_GID="$(id -g)" -e MPC_SDK_DIR=/mpc-sdk \
         "$image" bash /src/scripts/mpc-container-build.sh
 }
 container_name() { echo "synthyboy-mpc-build-$$-$1"; }
@@ -365,7 +366,7 @@ if [[ "$skin_only" != 1 ]]; then
     # that is where the plugin's content store looks for the files a preset names (pack id + file, shell-mpc/synthyboy_mpc.cpp addPackRoot). A pack folder is named by its id.
     rm -rf "$plugin_folder/Content/packs"
     for pack_dir in factory-wavetables factory-samples; do
-        pack_id="$(sed -n 's/^  "id": "\(.*\)",$/\1/p' "$repo_root/content/$pack_dir/contentpack.json")"
+        pack_id="$(python3 "$repo_root/scripts/mpc-package-steps.py" pack-id "$repo_root/content/$pack_dir/contentpack.json")"
         mkdir -p "$plugin_folder/Content/packs"
         cp -R "$repo_root/content/$pack_dir" "$plugin_folder/Content/packs/$pack_id"
     done
@@ -386,30 +387,9 @@ cp -R "$skin_source" "$plugin_folder/Plugin Skins"
 # plugin.json and version.xml: the committed files (mpc-package/) are copied; plugin.json gets its version and build from version.xml and keeps file32 / file64 only for the binaries that exist
 # (a --skin-only folder without any binary keeps both). Nothing is generated.
 pkg_src="$repo_root/mpc-package"
-python3 -I - "$pkg_src/plugin.json" "$plugin_folder" "$skin_only" <<'PYTHON'
-import json
-import re
-import sys
-from pathlib import Path
-
-source, folder, skin_only = Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3] == "1"
-manifest = json.loads(source.read_text(encoding="utf-8"))
-# the product version has one source, <version>major.minor.patch.build</version> of version.xml; plugin.json gets "version" and "build" from it
-m = re.search(r"<version>\s*(\d+\.\d+\.\d+)\.(\d+)\s*</version>", (source.parent / "version.xml").read_text(encoding="utf-8"))
-if not m:
-    sys.exit("build-mpc.sh: no <version>major.minor.patch.build</version> in %s" % (source.parent / "version.xml"))
-manifest = {k: v for key, value in manifest.items() for k, v in (
-    [("version", m.group(1)), ("build", int(m.group(2))), (key, value)] if key == "description" else [(key, value)])}
-missing = [k for k in ("file32", "file64") if k in manifest and not (folder / manifest[k]).is_file()]
-present = [k for k in ("file32", "file64") if k in manifest and k not in missing]
-if not present and not skin_only:
-    sys.exit("build-mpc.sh: none of the binaries named in %s is in %s" % (source, folder))
-if present:
-    for k in missing:
-        del manifest[k]
-(folder / "plugin.json").write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-(folder / "version.xml").write_bytes((source.parent / "version.xml").read_bytes())
-PYTHON
+manifest_args=()
+[[ "$skin_only" == 1 ]] && manifest_args+=(--skin-only)
+python3 -I "$repo_root/scripts/mpc-package-steps.py" manifest "$pkg_src/plugin.json" "$plugin_folder" ${manifest_args[@]+"${manifest_args[@]}"}
 skin_checks=()
 if [[ "$native_skin" == ON ]]; then
     skin_checks+=(--check-display-bindings)
@@ -421,33 +401,43 @@ fi
 gate_start skin_final python3 "$repo_root/scripts/validate_synthyboy_skin.py" ${skin_checks[@]+"${skin_checks[@]}"} ${list_container_checks[@]+"${list_container_checks[@]}"} "$plugin_folder"
 
 # ---- 3. the SDK's own validator on the finished folder ----------------------------------------------------------------------------------------------
-# Its schema lists both file32 and file64 as required, while the SDK documentation says a 32-bit MPC uses only file32 and a 64-bit one
-# only file64. With both binaries built there is nothing to accept. A single-architecture build accepts exactly the one finding about the key of the
-# architecture that was not built; any other error fails the build.
-# Second accepted finding: the number of tabs of the skin's TUI.json is the number accepted (if > 32, any other count is an error). The Key 61
-# (MPC 3.10.1.12) loads such a skin (docs/MPC.md).
+# The SDK expects both binary keys. Allow only the key for an architecture we did not build. Skin-only builds can omit both binaries.
+# The SDK tab count finding is accepted only for an actual packaged layout up to the device-proven limit.
 if [[ "$validate" == 1 ]]; then
     echo "$me: running SDK validator on $plugin_folder"
-    report="$(python3 "$MPC_SDK/tools/validate.py" "$plugin_folder" 2>&1 || true)"
+    sdk_status=0
+    report="$(python3 "$MPC_SDK/tools/validate.py" "$plugin_folder" 2>&1)" || sdk_status=$?
+    printf '%s\n' "$report"
+    sdk_errors="$(printf '%s\n' "$report" | grep -c '^ERROR' || true)"
+    expected_status=0
+    if [[ "$sdk_errors" -gt 0 ]]; then expected_status=1; fi
+    if [[ "$sdk_status" != "$expected_status" ]] ||
+       ! grep -q '^OK' <<< "$report" ||
+       ! grep -Eq "^${sdk_errors} errors?, [0-9]+ warnings?$" <<< "$report"; then
+        echo "$me: SDK validator failed (incomplete or inconsistent report, exit $sdk_status)" >&2
+        exit 1
+    fi
+
     expected_missing=""
     [[ "$arch" == arm32 ]] && expected_missing="file64"
     [[ "$arch" == arm64 ]] && expected_missing="file32"
-    # the number of tabs the skin has: exactly this finding is accepted if > 32
-    layout_tabs="$(python3 -c 'import json,sys; print(len(json.load(open(sys.argv[1]))["pageData"]["tabs"]))' "$plugin_folder/Plugin Skins/TUI.json" 2>/dev/null || echo 15)"
-    filtered_report="$(echo "$report" | grep -v "^ERROR  TUI.json: ${layout_tabs} tabs; at most 32 are supported\$" || true)"
-    if [[ "$skin_only" == 1 ]]; then
-        # no binary is built: the validator's findings about the missing binaries (the keys, or the files plugin.json names) are expected
-        filtered_report="$(echo "$filtered_report" | grep -v "plugin.json is missing required keys: " | grep -Ev '^ERROR  plugin.json "file(32|64)" = .* does not exist in the plugin folder$' || true)"
-    elif [[ -n "$expected_missing" ]]; then
-        filtered_report="$(echo "$filtered_report" | grep -v "plugin.json is missing required keys: $expected_missing\$" || true)"
+    allowed_tab_finding="$(python3 "$repo_root/scripts/mpc-package-steps.py" tab-finding "$plugin_folder/Plugin Skins/TUI.json")"
+    filtered_report="$report"
+    if [[ -n "$allowed_tab_finding" ]] && grep -Fxq "$allowed_tab_finding" <<< "$report"; then
+        filtered_report="$(grep -Fxv "$allowed_tab_finding" <<< "$report" || true)"
+        echo "$me: note: the SDK tab-limit finding matches the device-proven skin"
     fi
-    # Keep accepted findings visible alongside the SDK totals.
-    echo "$report"
-    other="$(echo "$filtered_report" | grep '^ERROR' || true)"
-    if [[ -n "$other" ]] || ! echo "$report" | grep -q '^OK'; then echo "$me: SDK validator failed" >&2; exit 1; fi
-    if [[ "$skin_only" == 1 ]] && echo "$report" | grep -q '^ERROR'; then
+    report_before_binary_filter="$filtered_report"
+    if [[ "$skin_only" == 1 ]]; then
+        # A mixed missing-key diagnostic can also name unrelated required metadata. Keep it as a failure.
+        filtered_report="$(grep -Ev '^ERROR  plugin\.json (is missing required keys: (file32|file64|file32, file64|file64, file32)|"file(32|64)" = .* does not exist in the plugin folder)$' <<< "$filtered_report" || true)"
+    elif [[ -n "$expected_missing" ]]; then
+        filtered_report="$(grep -Fxv "ERROR  plugin.json is missing required keys: $expected_missing" <<< "$filtered_report" || true)"
+    fi
+    if grep -q '^ERROR' <<< "$filtered_report"; then echo "$me: SDK validator failed" >&2; exit 1; fi
+    if [[ "$filtered_report" != "$report_before_binary_filter" && "$skin_only" == 1 ]]; then
         echo "$me: note: validator reported missing binaries, expected for --skin-only"
-    elif [[ -n "$expected_missing" ]] && echo "$report" | grep -q '^ERROR'; then
+    elif [[ "$filtered_report" != "$report_before_binary_filter" && -n "$expected_missing" ]]; then
         echo "$me: note: the validator's $expected_missing finding is expected (--arch $arch builds one binary only)"
     fi
 fi
@@ -459,27 +449,7 @@ if [[ -n "$photo_inputs" ]]; then
 fi
 
 # Serialize the directory replacement when builds share one output root.
-python3 - "$plugin_folder" "$published_folder" "$package_stage/previous" <<'PYTHON'
-import fcntl
-import os
-from pathlib import Path
-import sys
-
-staged, published, previous = map(Path, sys.argv[1:])
-directory = os.open(published.parent, os.O_RDONLY)
-try:
-    fcntl.flock(directory, fcntl.LOCK_EX)
-    if published.exists():
-        published.rename(previous)
-    try:
-        staged.rename(published)
-    except BaseException:
-        if previous.exists():
-            previous.rename(published)
-        raise
-finally:
-    os.close(directory)
-PYTHON
+python3 "$repo_root/scripts/mpc-package-steps.py" publish "$plugin_folder" "$published_folder" "$package_stage/previous"
 plugin_folder="$published_folder"
 echo "$me: done $plugin_folder"
 if [[ "$with_bench" == 1 ]]; then for a in "${archs[@]}"; do echo "$me: benchmarks: $out_dir/bench-$a/"; done; fi

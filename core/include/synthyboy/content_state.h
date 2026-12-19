@@ -1,4 +1,4 @@
-// SynthyBoy - core: the additive `content` section of the state / preset document (state version 3)
+// SynthyBoy - core: the additive `content` section of the state / preset document
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
@@ -12,11 +12,13 @@
 #include <tuple>
 #include <vector>
 
+#include "params.h"
+
 namespace synthyboy
 {
 constexpr size_t kMaxContentStringBytes = 255;   // name, author, pack, file, filter, source
 constexpr int kMaxContentWavetables = 4;         // one per oscillator (oscN.wavetable = Preset table)
-constexpr int kNoiseSampleOsc = 5;               // content.samples[].osc of the noise source (noise.type = Sample, GROUPA1 WP-04)
+constexpr int kNoiseSampleOsc = 5;               // content.samples[].osc of the noise source (noise.type = Sample)
 constexpr int kMaxContentSamples = 5;            // one per oscillator (oscN.type = Sample) and one for the noise source (osc 5)
 constexpr int kMaxSampleSlices = 128;
 constexpr int kMaxContentLfoShapes = 10;         // one per LFO (lfoN.shape = Custom)
@@ -28,12 +30,12 @@ constexpr int kMaxFilterCurvePoints = 16;
 constexpr int kMaxContentRemaps = 16;            // 4 oscillators x 4 slots (oscN.remap.slot)
 constexpr int kNumRemapSlots = 4;
 constexpr int kMaxRemapPoints = 64;
-constexpr int kMaxContentSpectralFilters = 4;    // one drawn spectral filter curve per oscillator (oscN.type = Spectral, GROUPC WP-12)
-constexpr int kMaxContentInstruments = 4;        // one multisample instrument per oscillator (oscN.type = Multisample, GROUPC WP-13)
+constexpr int kMaxContentSpectralFilters = 4;    // one drawn spectral filter curve per oscillator (oscN.type = Spectral)
+constexpr int kMaxContentInstruments = 4;        // one multisample instrument per oscillator (oscN.type = Multisample)
+constexpr int kMaxContentInstrumentZones = 4096;
 constexpr int kMaxContentModCurves = 64;         // one per modulation matrix slot (modNN, G2)
 constexpr int kMaxModCurvePoints = 100;
 constexpr float kMaxModSlewMs = 5000.0f;         // the longest RISE / FALL time of a modulation connection (modNN.rise / modNN.fall)
-constexpr int kNumMacros = 8;                    // the macros macro.1 .. macro.8
 constexpr int kMaxMacroNameChars = 16;           // the longest macro name, in characters (Unicode code points); see sanitizeMacroName
 constexpr size_t kMaxMacroNameBytes = 4 * kMaxMacroNameChars;   // its UTF-8 bytes (a code point takes at most four)
 constexpr size_t kMaxTuningSclBytes = 64 * 1024;
@@ -66,7 +68,7 @@ struct ContentSample
     std::vector<float> slices; // 0..1, ascending
 };
 
-/** A multisample instrument of an oscillator (GROUPC WP-13): `ref` is the SFZ file of a content pack (or of the user library); the samples its regions name
+/** A multisample instrument of an oscillator: `ref` is the SFZ file of a content pack (or of the user library); the samples its regions name
     are files of the same pack, relative to the folder of the SFZ file. `zones` is the number of regions the SFZ has (display only, 0 = unknown). */
 struct ContentInstrument
 {
@@ -197,6 +199,22 @@ struct ContentClip
     std::vector<ContentClipNote> notes;
 };
 
+/** A control-rate host destination owned by a Mod Matrix slot with destination NONE.
+    Track and parameter names are saved for identity checks; the runtime arm is never saved. */
+struct ContentExternalTarget
+{
+    int slot = -1, track = 0, parameter = -1;
+    std::string target, trackName, parameterName;
+    bool operator== (const ContentExternalTarget& x) const noexcept
+    { return slot == x.slot && track == x.track && parameter == x.parameter && target == x.target && trackName == x.trackName && parameterName == x.parameterName; }
+    bool valid() const noexcept
+    {
+        const bool pad = target.size() == 3 && target[0] >= 'A' && target[0] <= 'H' && target[1] >= '0' && target[1] <= '1' && target[2] >= '0' && target[2] <= '9' && (target[1]-'0')*10+target[2]-'0' >= 1 && (target[1]-'0')*10+target[2]-'0' <= 16;
+        const auto clean = [] (const std::string& s) { if (s.empty() || s.size() > 255) return false; for (unsigned char c : s) if (c < 32 || c == 127) return false; return true; };
+        return slot >= 0 && slot < 64 && parameter >= 0 && parameter <= 65535 && ((track >= 1 && track <= 128 && (target == "plug" || target == "prog" || pad)) || (track > 128 && target == "local")) && clean(trackName) && clean(parameterName);
+    }
+};
+
 struct StateContent
 {
     std::vector<ContentWavetable> wavetables;
@@ -210,11 +228,14 @@ struct StateContent
     std::vector<ContentFileRef> impulses;
     std::vector<ContentFilterCurve> filterCurves;
     std::vector<ContentRemap> remaps;
-    /** The drawn mask of the spectral filter of oscillator `osc` (GROUPC WP-12): x = position on the frequency axis (log, 20 Hz .. 20 kHz) 0..1, y = 0..1 with 0.5 = unity gain; `slot` is 1. */
+    /** The drawn mask of the spectral filter of oscillator `osc`: x = position on the frequency axis (log, 20 Hz .. 20 kHz) 0..1, y = 0..1 with 0.5 = unity gain; `slot` is 1. */
     std::vector<ContentRemap> spectralFilters;
     std::vector<ContentInstrument> instruments;
     std::vector<ContentModCurve> modCurves;
-    /** The names of the eight macros: "" = the default name "Macro n". A stored name is always in the form sanitizeMacroName makes of it
+    std::vector<ContentExternalTarget> externalTargets;
+    const ContentExternalTarget* externalTarget (int slot) const noexcept
+    { for (const auto& t : externalTargets) if (t.slot == slot) return &t; return nullptr; }
+    /** The names of the sixteen macros: "" = the default name "Macro n". A stored name is always in the form sanitizeMacroName makes of it
         (the loader and the writer both clean it), never equal to the default of its own macro. The member of the document is `content.macro_names`. */
     std::string macroNames[kNumMacros];
     ContentArp arp;
@@ -223,7 +244,7 @@ struct StateContent
     bool empty() const noexcept
     {
         return wavetables.empty() && samples.empty() && lfoShapes.empty() && velocityCurve.empty() && noteCurve.empty() && shaperA.empty() && shaperB.empty()
-            && ! tuning.present && impulses.empty() && filterCurves.empty() && remaps.empty() && spectralFilters.empty() && instruments.empty() && modCurves.empty() && noMacroNames()
+            && ! tuning.present && impulses.empty() && filterCurves.empty() && remaps.empty() && spectralFilters.empty() && instruments.empty() && modCurves.empty() && externalTargets.empty() && noMacroNames()
             && ! arp.enabled && arp.pattern.empty() && ! clip.enabled && clip.notes.empty();
     }
     bool noMacroNames() const noexcept
@@ -245,12 +266,12 @@ inline bool operator!= (const StateContent& a, const StateContent& b) noexcept {
     mod sources). loadStateWithContent rejects a section that fails this; saveState omits it. */
 bool validateContent (const StateContent& content) noexcept;
 
-/** The default name of macro `index` (0 .. 7): "Macro 1" .. "Macro 8" (what the engine's parameter table calls them). "" for an index outside. */
+/** The default name of macro `index` (0 .. 15): "Macro 1" .. "Macro 16" (what the engine's parameter table calls them). "" for an index outside. */
 std::string defaultMacroName (int index);
 
 /** The form a macro name is kept in, whatever came in (a typed text, a document of another version, a hand-edited preset): invalid UTF-8 sequences (stray, overlong, surrogate, beyond U+10FFFF) are dropped;
     control characters (C0, DEL, C1) and the invisible format characters (U+200B .. U+200F, U+2028 .. U+202E, U+2060 .. U+2064, U+2066 .. U+2069, U+FEFF) become a space; runs of spaces become one; leading and
-    trailing spaces go; the text is cut after kMaxMacroNameChars characters (never inside a UTF-8 sequence) and trimmed again. An empty result, or the default name of macro `index` (0 .. 7), is "".
+    trailing spaces go; the text is cut after kMaxMacroNameChars characters (never inside a UTF-8 sequence) and trimmed again. An empty result, or the default name of macro `index` (0 .. 15), is "".
     Idempotent. Pure, allocates only for the result. */
 std::string sanitizeMacroName (const std::string& text, int index);
 

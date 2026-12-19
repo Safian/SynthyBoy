@@ -124,7 +124,7 @@ public:
             }
             display_.draw (sb, r, false, plot, nativeRootPower ? &header : nullptr, faces, hostOwnsFrame);
             if (marks_.any())
-                marks_.draw (sb, r);
+                marks_.draw (sb, r, osc_.mapCurveRect());
             display_.draw (sb, r, true, plot);
         }
     }

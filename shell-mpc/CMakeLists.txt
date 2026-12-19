@@ -205,7 +205,7 @@ if(NOT CMAKE_CROSSCOMPILING)
 
     add_test(NAME mixer_binding_host COMMAND mixer_binding_host)
 
-    # Robustness review (docs: .hw-local/mpc-ui-plans/robustness-review.md): the host tests that reproduced the findings; they pass now and are registered.
+    # Robustness review: the host tests that reproduced the findings; they pass now and are registered.
     add_executable(safe_file_host tests/safe_file_host.cpp)
     target_include_directories(safe_file_host PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
     target_link_libraries(safe_file_host PRIVATE Threads::Threads)
@@ -241,6 +241,20 @@ if(NOT CMAKE_CROSSCOMPILING)
     target_compile_features(display_thread_host PRIVATE cxx_std_17)
     target_compile_options(display_thread_host PRIVATE -Wall -Wextra -Wpedantic)
     add_test(NAME display_thread_host COMMAND display_thread_host)
+
+    add_executable(external_matrix_host tests/external_matrix_host.cpp)
+    target_include_directories(external_matrix_host PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+    target_link_libraries(external_matrix_host PRIVATE synthyboy_core Threads::Threads)
+    target_compile_features(external_matrix_host PRIVATE cxx_std_17)
+    target_compile_options(external_matrix_host PRIVATE -Wall -Wextra -Wpedantic)
+    add_test(NAME external_matrix_host COMMAND external_matrix_host)
+
+    add_executable(performance_debug_host tests/performance_debug_host.cpp)
+    target_include_directories(performance_debug_host PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+    target_link_libraries(performance_debug_host PRIVATE Threads::Threads)
+    target_compile_features(performance_debug_host PRIVATE cxx_std_17)
+    target_compile_options(performance_debug_host PRIVATE -Wall -Wextra -Wpedantic)
+    add_test(NAME performance_debug_host COMMAND performance_debug_host)
 
     # Native choice lists (native_choice_list.h and PluginInstance choiceListPoll / applyChoiceSelection): opener debounce, paged session, two-level WARP list apply.
     add_executable(choice_list_host tests/choice_list_host.cpp)
@@ -354,11 +368,11 @@ if(NOT CMAKE_CROSSCOMPILING)
     endforeach()
 
     # The overlay host tests (shell-mpc/overlay/tests/*_host.cpp): header-level logic with fakes, no plugin, per-process temp paths (mkdtemp) and a fake clock where time matters.
-    # accept.sh runs the same sources under the sanitizers (its asan / tsan trees); these entries are the plain build, parallel safe, built by the default target.
+    # accept.py runs the same sources under the sanitizers (its asan / tsan trees); these entries are the plain build, parallel safe, built by the default target.
     # (mixer_binding_host and controller_review_host are registered above with their own options.)
     foreach(t cell_cache_host cell_plan_host curve_host display_host geometry_render_host gpu_backend_host gpu_clock_host guard_state_host layer_block_host
-              osc_layout_host osc_wave_handoff_host page_detector_host panel_key_host qlink_panel_host qlink_setting_host rest_bake_host rest_keeper_host
-              stacking_host standby_host touch_host views_host)
+              lfo_layout_host osc_layout_host osc_wave_handoff_host page_detector_host panel_key_host qlink_panel_host qlink_setting_host rest_bake_host rest_keeper_host
+              sdf_faces_host stacking_host standby_host touch_host views_host)
         add_executable(${t} overlay/tests/${t}.cpp)
         target_include_directories(${t} PRIVATE
             "${CMAKE_SOURCE_DIR}/core/include"

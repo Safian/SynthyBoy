@@ -66,10 +66,8 @@ int main()
 
     const auto engOf = [] (const char* k) { return synthyboy::findParamIndex (synthyboy::hashKey (k)); };
 
-    // 5. The host list (host_list.inc): the ONE literal is the total, a change of it moves the numbers after the change and is made on purpose (the skin binds `Parameter N` with N = the host index;
-    //    a new parameter is appended at the end of the file). Every line resolved, no parameter twice, both directions agree.
+    // 5. The host list (host_list.inc): the order and the total are guarded by host_list.lock (scripts/host-list-lock.py; a new parameter is appended at the end of the file). Every line resolved, no parameter twice, both directions agree.
     {
-        check (hm::hostParamCount() == 1167, "total host parameter count is 1167 (the skin binds Parameter N)");
         check (hm::dense().unresolved == 0, "every line of host_list.inc names a parameter (and none twice)");
         {   // the presence gates of the text lines: every gate is on the host list, and each reads its own text line
             namespace nu = synthyboy_mpc::nativeui;
@@ -86,12 +84,13 @@ int main()
                    "the twelve text presence gates are on the host list and each names its own text line");
         }
         check (hm::hostParamCount() == hm::kHostCount, "the tables hold every line");
-        int perKind[6] = {};
+        int perKind[7] = {};
         for (const hm::HostEntry& e : hm::hostlist::kEntries)
             ++perKind[static_cast<int> (e.kind)];
         check (perKind[static_cast<int> (hm::HostKind::Q)] == synthyboy_mpc::QRouter::kCount, "every Q proxy is on the host list");
         check (perKind[static_cast<int> (hm::HostKind::Play)] == synthyboy_mpc::play::kParams, "every Play selector and proxy is on the host list");
         check (perKind[static_cast<int> (hm::HostKind::Pad)] == synthyboy_mpc::kPadPressureParams && perKind[static_cast<int> (hm::HostKind::Overlay)] == 1, "the pad pressure and the overlay instance are on the host list");
+        check (perKind[static_cast<int> (hm::HostKind::Reserved)] == 1 && hm::hostToInternal (0) == hm::kReservedIndex, "host parameter 0 is the reserved boolean");
         int rows = 0;
         for (int h = 0; h < hm::hostParamCount(); ++h)
         {
@@ -104,7 +103,7 @@ int main()
         check (hm::internalToHost (-1) == -1 && hm::internalToHost (hm::kMaxInternal) == -1, "an internal id outside the table has no host index");
         // the parameters that are not on the list: an unused engine parameter, a dead native handle, a live cursor
         check (hm::engineToHost (engOf ("osc4.type")) == -1, "an engine parameter no skin or Q-Link binds is not on the host list");
-        check (hm::engineToHost (engOf ("master.volume")) == 0, "the first host parameter is Master Volume");
+        check (hm::engineToHost (engOf ("master.volume")) == 1, "the first real host parameter is Master Volume (host index 1; 0 is the reserved boolean)");
     }
 
     // 6. Live PluginInstance VST2 dispatcher / getParameter / setParameter through host indices.
@@ -120,11 +119,11 @@ int main()
         // The host-visible list: the names of the first parameter of every block (a block that moved or lost a parameter shifts the names).
         check (nameAt (hm::internalToHost (hm::kPadPressureBase)) == "Pad Pressure" && nameAt (hm::internalToHost (hm::kPadPressureBase + 1)) == "Pad Pressure Amount", "the pad pressure parameters are on the list");
         check (nameAt (hm::internalToHost (hm::kOverlayIndex)) == "Overlay Instance", "the name at the overlay slot is Overlay Instance");
-        check (nameAt (0) == std::string (table[0].name), "name at 0 is the first engine parameter");
+        check (nameAt (0) == "Reserved" && nameAt (1) == std::string (table[0].name), "name at 0 is Reserved, at 1 the first engine parameter");
         check (nameAt (hm::hostParamCount() - 1) != "", "the last host parameter has a name");
         check (nameAt (hm::hostParamCount()) == "" && pluginDispatcher (&effect, effCanBeAutomated, hm::hostParamCount(), 0, nullptr, 0.0f) == 0, "a host index beyond the list answers nothing");
         check (pluginGetParameter (&effect, hm::hostParamCount()) == 0.0f, "getParameter beyond the list reads 0");
-        check (pluginDispatcher (&effect, effCanBeAutomated, 0, 0, nullptr, 0.0f) == 1, "an engine parameter on the list is automatable");
+        check (pluginDispatcher (&effect, effCanBeAutomated, 1, 0, nullptr, 0.0f) == 1 && pluginDispatcher (&effect, effCanBeAutomated, 0, 0, nullptr, 0.0f) == 0, "an engine parameter on the list is automatable, the reserved one is not");
 
         // an engine parameter of the list (osc4 is bound by the skin)
         for (const char* key : { "osc4.on", "osc4.level" })

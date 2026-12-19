@@ -313,7 +313,7 @@ inline void renderScene (const gpu::SceneData& s, std::vector<uint32_t>& cv)
                 const int n = std::min (g.length, static_cast<int> (s.numText) - g.offset);
                 if (n <= 0)
                     break;
-                draw::text (cv.data(), w, h, g.x, g.baseline, g.size, s.text + g.offset, n, g.tracking, [&] (float px, float py, float* out) { ink.at (px, py, 0.0f, out); });
+                draw::text (cv.data(), w, h, g.x, g.baseline, g.size, s.text + g.offset, n, g.tracking, g.face, [&] (float px, float py, float* out) { ink.at (px, py, 0.0f, out); });
                 break;
             }
             case kOpLine:

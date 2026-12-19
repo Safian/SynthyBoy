@@ -17,4 +17,4 @@ esac
 REPO=$(cd "$(dirname "$0")/.." && pwd)
 host=$(bash "$REPO/scripts/device-env.sh" $hostvar) || exit 2
 pattern=${1:-.}
-ssh -o BatchMode=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o ConnectTimeout=8 -o PreferredAuthentications=publickey,none "$host" "grep -E '$pattern' /tmp/synthyboy-overlay-status.txt"
+ssh $(bash "$REPO/scripts/device-env.sh" --ssh-options) "$host" "grep -E '$pattern' /tmp/synthyboy-overlay-status.txt"

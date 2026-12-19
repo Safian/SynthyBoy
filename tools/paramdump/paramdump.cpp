@@ -239,7 +239,7 @@ std::string deriveShortLabel (const ParamInfo& p)
 
 int dumpParams()
 {
-    const auto engine = createSynthEngine();
+    const auto engine = createEngine();
 
     std::string out;
     out += "{\"format\":\"synthyboy-params\",\"version\":1,\"stateVersion\":" + std::to_string (kStateVersion) + ",\"count\":"

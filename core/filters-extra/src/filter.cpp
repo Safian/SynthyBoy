@@ -393,7 +393,7 @@ public:
         const float smoothCoeff = std::min (0.05f, 180.0f / srFloat);
         const int hold = params_.coefHold;
         int holdCount = 0; // i % hold without the integer division, which 32 bit ARM makes through a library call, once per sample
-        // what processInternal () took from the parameters every sample is the same for the whole call (CPU review F7): clamped once here, the targets too
+        // what processInternal () took from the parameters every sample is the same for the whole call: clamped once here, the targets too
         const CallParams k = callParams();
         const float minCut = effectiveMinCutoff (type_, params_);
         const float fixedTargetCutoff = std::max (minCut, std::min (params_.cutoff, srFloat * 0.49f));
@@ -1496,7 +1496,7 @@ private:
 
 // The imported equaliser types (Var = gain of the EQ band, Reso = Q) are built as `x + (A - 1) * D (S (x))`: S is the band section (second order high-pass for HEQ12) at the corner
 // frequency, A the linear gain of the band and D a delay of the filtered part by 0.115 samples against the dry part (1.3 dB less at 20 kHz); the engine realises it with the dry part delayed by one sample and a three tap section on the
-// filtered part (m-425).
+// filtered part.
 // Band gain: above the middle of Var 1 + 8 t^3 with t = 2 * (var - 0.5), below it 1 - |t|^2.9 (zero at Var 0).
 static float importedEqAmplitude (float var) noexcept
 {
@@ -1832,7 +1832,7 @@ float FilterImpl::processInternal (float in, float cutoff, float res, float g, c
 
         if (type_ == FilterType::CmbL && params_.classicImported)
         {
-            // Measured CombP / CombN (single notes, m-576): a feedback comb y = g x + s k y (n - D) with the loop gain k = 1.3 Reso (at most 0.95), the sign s of the type, the output gain
+            // Measured CombP / CombN (single notes): a feedback comb y = g x + s k y (n - D) with the loop gain k = 1.3 Reso (at most 0.95), the sign s of the type, the output gain
             // g = 0.8 / (1 + k)^0.8, no loop filter and no Var; the comb frequency 1 / D = 8.7568 Hz * (cutoff / 9.1774 Hz)^1.01308 (9.4617 Hz in the source law; the 7.5 percent is the measured offset of this stage, fitted on the native side) (the source cutoff law with its slope of 136.77 semitones per knob, as FlangeHL).
             const float k = std::min (0.95f, 1.3f * res);
             const float sgn = params_.phaserNegative ? -1.0f : 1.0f;
@@ -1887,7 +1887,7 @@ float FilterImpl::processInternal (float in, float cutoff, float res, float g, c
         {
             if (params_.classicImported && params_.phaserStages > 0)
             {
-                // The classic phaser runs at double rate (m-460): `stages` identical bilinear one pole all-pass sections at twice the
+                // The classic phaser runs at double rate: `stages` identical bilinear one pole all-pass sections at twice the
                 // sample rate, the feedback (the resonance, with the sign of the output) goes from the all-pass output of the previous double rate sample back to the input
                 // of the chain, and the output is half of the input divided by 1 + the resonance plus (P) or minus (N) half of the all-pass output. The input is interpolated and the
                 // output decimated with a two path all-pass half-band filter (elliptic, order 11).

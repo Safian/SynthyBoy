@@ -89,6 +89,11 @@ def definitions_list(data):
     return get(get(data, "componentDefinitions"), "localComponentDefinitions")
 
 
+def with_dial_focus_rings(definition):
+    from components.native.level.level import with_dial_focus_rings as rings
+    return rings(definition)
+
+
 def build(entry, out_dir):
     """Run the component's builders into `out_dir`; returns {definition key: Obj}."""
     module = importlib.import_module(entry["module"])
@@ -98,7 +103,7 @@ def build(entry, out_dir):
         for key, definition in getattr(module, name)(out_dir, *([argument] if argument else [])).items():
             if key in built:
                 raise SystemExit(f"sync-skin: {entry['name']}: definition key {key} built twice")
-            built[key] = to_obj(definition)
+            built[key] = to_obj(with_dial_focus_rings(definition))
     return module, built
 
 

@@ -54,7 +54,7 @@ class DialCatalogTests(unittest.TestCase):
         for name in ("pan", "level"):
             dial = entry(name)
             text, variants = dial_text_variants(dial)
-            self.assertEqual([v["layout"] for v in variants], ["right", "bottom", "top", "name_below"])
+            self.assertEqual([v["layout"] for v in variants], ["right", "bottom", "top"])
             d = text["diameter_px"]
             for variant in variants:
                 expected = render_dial_labelled(d, text["state"], text["caption"], text["value"], variant["layout"],

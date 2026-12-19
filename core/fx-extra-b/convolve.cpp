@@ -430,13 +430,11 @@ int Convolve::shapeIr (std::vector<float>& irL, std::vector<float>& irR) const
     float normalise = 1.0f;
 
     // 1. Resample raw IR to engine sample rate and stretch/contract by params.size
-    // the classic wavetable synth law: the impulse of the source starts one sample (of the host) later than the resampled file (measured on the noise response of the source convolution, m-386)
+    // the classic wavetable synth law: the impulse of the source starts one sample (of the host) later than the resampled file (measured on the noise response of the source convolution)
     const double irDelay = params.classicLaw ? (params.hostRate > 0.0 ? m_sampleRate / params.hostRate : 1.0) : 0.0;   // one sample of the host
     const float sizeParam = params.classicLaw ? std::clamp (params.size, 0.1f, 10.0f) : std::clamp (params.size, 0.25f, 4.0f);
     const double resampleRatio = (m_rawIrRate / m_sampleRate) / static_cast<double> (sizeParam);
-    const int targetFrames = std::clamp (static_cast<int> (std::round (static_cast<double> (m_rawFrames) / resampleRatio)),
-                                         1,
-                                         kMaxIrFrames);
+    const int targetFrames = convolveTargetFrames (m_rawFrames, m_rawIrRate, m_sampleRate, params.size, params.classicLaw);
 
     irL.assign (static_cast<size_t> (targetFrames), 0.0f);
     irR.assign (static_cast<size_t> (targetFrames), 0.0f);

@@ -6,13 +6,13 @@ Two tab bodies of the Master function key (third sub-tab: [voice.md](voice.md)).
 
 **Header:** the header's title `MASTER` (`Master Header`, form `masterHeader`).
 
-Four blocks: OUTPUT (`masterNativeBlock_output`, 8 66 756 252: VOLUME, STEREO SPREAD, STEREO ROUTING, voice override selector, NO SMOOTHING, OVERSAMPLE 4X, output limiter, clip indicator buttons, peak meters `masterNativeOutputMeters`, QUALITY caption), PITCH (`..._pitch`: TUNE, TRANSPOSE, BEND RANGE up / down or the linked single range, LINK), VOICES (`..._voices`: POLYPHONY, LEGATO, POLY LEGATO, PHASE LEGATO, VELOCITY TRACK, SAME NOTE, STEAL PRIORITY, PAD PRESS with PAD amount, voice meter `masterNativeVoiceMeter`), GLIDE (`..._glide`: TIME, SLOPE, ALWAYS, SCALED, curve frame `masterGlideFrame` with the film strip `Image` `Master Glide Curve` over it, bound to `master.portamento.slope`: [../voice-displays.md](../voice-displays.md), component `components/native/glide_curve`). The plugin draws nothing on this page: no element of it is plugin-drawn, so `MasterUi::draw` is empty (as `MixerUi::draw`) and the page keeps only its marker covers, Q groups and native bridge. Hidden controls: BEND DOWN while LINK is on (the linked range replaces the pair), the PAD amount while PAD PRESS is off. Definitions: `skin/defs_master.json` (32).
+Four control groups (each a group header: the caption and a keyline to the right edge of the group's controls, no card; `group` rows of `panel.skin_block_cards`): OUTPUT (`masterNativeBlock_output`, 8 66 756 252: VOLUME, STEREO SPREAD, STEREO ROUTING, voice override selector, NO SMOOTHING, OVERSAMPLE 4X, output limiter, clip indicator buttons, peak meters `masterNativeOutputMeters`, QUALITY caption), PITCH (`..._pitch`: TUNE, TRANSPOSE, BEND RANGE up / down or the linked single range, LINK), VOICES (`..._voices`: POLYPHONY, LEGATO, POLY LEGATO, PHASE LEGATO, VELOCITY TRACK, SAME NOTE, STEAL PRIORITY, PAD PRESS with PAD amount, voice meter `masterNativeVoiceMeter`), GLIDE (`..._glide`: TIME, SLOPE, ALWAYS, SCALED, curve frame `masterGlideFrame` with the film strip `Image` `Master Glide Curve` over it, bound to `master.portamento.slope`: [../voice-displays.md](../voice-displays.md), component `components/native/glide_curve`). The plugin draws nothing on this page: no element of it is plugin-drawn, so `MasterUi::draw` is empty (as `MixerUi::draw`) and the page keeps only its marker covers, Q groups and native bridge. Hidden controls: BEND DOWN while LINK is on (the linked range replaces the pair), the PAD amount while PAD PRESS is off. Definitions: `skin/defs_master.json` (32).
 
 ## Tuning (`tuning`)
 
 **Header:** the hand-kept header (`Tuning Header`, form `tuningHeader`): the title `TUNING & MPE` and the scale-input toggle (cell `tuningHeaderScale`).
 
-Three blocks: SCALE (`masterNativeBlock_scale`: type, key, mode selectors and the scale input button), TUNING (A tuning, scale selector, MTS-ESP, MTS NOTE-ON), MPE (MPE on, bend range, XYZ to Macros, Y to wheel, BEND to X, Y bipolar: gated off while MPE is off, with `NativeInactive` twins). Definitions: `skin/defs_tuning.json` (28).
+Three control groups (group headers as on the Master side): SCALE (`masterNativeBlock_scale`: type, key, mode selectors and the scale input button), TUNING (A tuning, scale selector, MTS-ESP, MTS NOTE-ON), MPE (MPE on, bend range, XYZ to Macros, Y to wheel, BEND to X, Y bipolar: gated off while MPE is off, with `NativeInactive` twins). Definitions: `skin/defs_tuning.json` (28).
 
 ## Data
 
@@ -28,4 +28,4 @@ Master side: OUTPUT, PITCH, VOICES, GLIDE (VOICE OPTS and LINK are touch only). 
 
 ## C++ owners
 
-`shell-mpc/overlay/master_ui.h` (rows, nine Q groups, rules, native bridge, meters); `shell-mpc/ui/master_native_layout.h`, `shell-mpc/native_master_controls.h`. Retired unreferenced C++ symbols (`8525ae50`): dead `MasterUi` accessors, name helpers, constants, and `binding::indexOfId`.
+`shell-mpc/overlay/master_ui.h` (rows, nine Q groups, rules, native bridge, meters); `shell-mpc/ui/master_native_layout.h`, `shell-mpc/native_master_controls.h`.

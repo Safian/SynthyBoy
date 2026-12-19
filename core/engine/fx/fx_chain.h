@@ -38,6 +38,8 @@ struct FxIndex
     int level[16];
     int classicCutoffDepth, filterCutoff, classicLimit;
     int distCurveSlot = -1, distClassicMixSlot = -1, distTypeSlot = -1;
+    int reverbType, reverbHighShelf, reverbPreHighCut, reverbPreLowCut;
+    std::vector<float> routeOctaves; // by paramTable() index: classicRouteOctaves of the key
     int lhFreq, lhLow, lhHigh, lmhFreqLow, lmhFreqHigh, lmhLow, lmhMid, lmhHigh, msMid, msSide;
 };
 const FxIndex& fxIndex() noexcept;
@@ -53,7 +55,6 @@ public:
     {
         // message thread -> audio thread
         std::atomic<FxModule*> pending { nullptr };
-        std::atomic<int> pendingType { 0 };
         // audio thread -> message thread
         std::atomic<FxModule*> grave[4] = {};
         // audio thread only

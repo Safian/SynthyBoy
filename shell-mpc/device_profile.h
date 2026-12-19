@@ -209,7 +209,7 @@ struct DeviceProfileRow
     with the application running): no room for a step up until the engine is cheaper. */
 constexpr DeviceProfileRow kDeviceProfiles[] = {
     { "Akai Professional MPC XL", "high,voices=16,control=economy" },
-    { "Akai Professional MPC Key 61", "low,startbudget=900" },   // startbudget 900: the only value with max callback < 1 block and no gap >= 2x on 16-note Spectral strikes in the real host (Key 61, 3 interleaved rounds 1700/1200/900, key61-night-2026-11-21/startbudget/results.md)
+    { "Akai Professional MPC Key 61", "low,startbudget=900" },   // startbudget 900: the only value with max callback < 1 block and no gap >= 2x on 16-note Spectral strikes in the real host (Key 61, 3 interleaved rounds 1700/1200/900)
 };
 /** A device whose name was read and is not in the table. */
 constexpr const char* kProfileUnknownDevice = "low";

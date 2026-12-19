@@ -11,7 +11,7 @@ Host-native MPC compound component for modulation matrix rows.
   - `"list"` / `"group"`: shared Selector dropdown with centered value and chevron; a tap toggles Data and the plugin opens the list (the panel `nativeListPanel` or the host popup `nativeListOverlay`, token `list.container`).
   - `"action"`: MORE button with instant toggle action.
 - `build_mod_row_definition(skins_dir=None, *, layout="normal", row_type=None)`:
-  Constructs the compound row definition containing all 6 interactive controls (`AMOUNT`, `POLARITY`, `ROUTE`, `SOURCE`, `TARGET`, `MORE`) with individual 56 px touch hitboxes. A cell's `Caption` is bound to a plain alias (`caption_alias`: `CapAmount` ... `CapEdit`); the instance maps it to `WithName[...]/Parameter N`.
+  Constructs the compound row definition containing all 6 interactive controls (`AMOUNT`, `POLARITY`, `ROUTE`, `SOURCE`, `TARGET`, `MORE`) with individual 56 px touch hitboxes. A two-frame image after SOURCE displays activity through the row's `Live` handle. A cell's `Caption` is bound to a plain alias (`caption_alias`: `CapAmount` ... `CapEdit`); the instance maps it to `WithName[...]/Parameter N`.
 - `build_mod_row_definitions(skins_dir=None)`:
   Exports the canonical set of definitions required by ModRow compounds (`modNative_bar_*`, `modNative_toggle_*`, `modNative_list_*`, `modNative_action_*`, `modNativeRowNormal`, `modNativeRowScroll`; the unreachable `modRow` copy is gone).
 - `build_mod_row_instance(name, row_idx, rect, *, row_type="modNativeRowNormal", ...)`:
@@ -20,6 +20,8 @@ Host-native MPC compound component for modulation matrix rows.
   Generates all verified PNG assets: dropdown selectors, arrows, buttons, 56 px slider track/revealed/thumb art, the fullwidth catalogue row and its dimmed inactive look (`style.dim_artwork`). Stale PNGs of the folder are deleted first.
 - `render_standalone_mod_row(...)`:
   Authentic offline renderer generating fullwidth (1280 px) row previews with zero right-edge clipping.
+
+The 220 px source and 288 px target selectors provide additional caption space. The amount rail adjusts to the normal and scrolling layouts. The C++ overlay owns selection and bypass indicators.
 
 ## Verification & Limitations
 

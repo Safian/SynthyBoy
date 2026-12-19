@@ -13,7 +13,7 @@ import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
-from PIL import Image
+from PIL import Image, ImageDraw
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import screen_capture as capture
@@ -41,6 +41,133 @@ class Command(unittest.TestCase):
             self.assertEqual(run.call_args.args[1:4], ("xl", "Play", True))
 
 
+    def test_lfo_play_and_edit_rows_are_told_apart_by_the_plugin_status(self):
+        rows = {r["name"]: r for r in freshness.read_catalog()["screens"]}
+        for name, shown, other in (("lfo", "no", "yes"), ("lfo_shape_editor", "yes", "no")):
+            with self.subTest(name=name):
+                visible = {**VISIBLE, "view": "lfo1", "page_top": "0", "lfo_edit": shown, "lfo_mod": "no"}
+                capture.check_view(visible, rows[name])
+                with self.assertRaises(ValueError):
+                    capture.check_view({**visible, "lfo_edit": other}, rows[name])
+        visible = {**VISIBLE, "view": "lfo1", "page_top": "0", "lfo_edit": "yes", "lfo_mod": "yes"}   # a selected point: the editor shows MODULATION
+        capture.check_view(visible, rows["lfo_point_modulation"])
+        with self.assertRaises(ValueError):
+            capture.check_view({**visible, "lfo_mod": "no"}, rows["lfo_point_modulation"])
+
+    def test_macro_drawer_capture_requires_the_page_owned_list(self):
+        rows = {r["name"]: r for r in freshness.read_catalog()["screens"]}
+        for name in ("macro_target_groups", "macro_target_parameters"):
+            row = rows[name]
+            with self.subTest(name=name):
+                self.assertEqual(row["capture_view"], "macros")
+                self.assertEqual(row["page_top"], 51)
+                self.assertTrue(row["confirm_photo"])
+                visible = {**VISIBLE, "view": "macros", "page_top": "51", "list": "open"}
+                capture.check_view(visible, row)
+                for wrong in ({"list": "closed"}, {"choice_list_open": "1"}, {"page_top": "50"},
+                              {"view": "mod"}, {"dimmed": "yes"}):
+                    with self.assertRaises(ValueError):
+                        capture.check_view({**visible, **wrong}, row)
+        for name, top in (("macros", 0), ("macro_targets", 50), ("macro_rename", 52)):
+            row = rows[name]
+            visible = {**VISIBLE, "view": "macros", "page_top": str(top)}
+            capture.check_view(visible, row)
+            with self.assertRaises(ValueError):
+                capture.check_view({**visible, "list": "open"}, row)
+
+    def test_macro_reference_pages_render_numbered_images_from_supplied_frames(self):
+        rows = freshness.read_catalog()["screens"]
+        reference = freshness.ROOT / "docs/usermanual/controls"
+        counts = {"macros": 3, "macro_targets": 7, "macro_target_groups": 3,
+                  "macro_target_parameters": 4, "macro_rename": 9}
+        jpeg = capture.encode_screen(Image.new("RGB", (1280, 800)), Path("macro.jpg"))
+        for name, count in counts.items():
+            with self.subTest(name=name):
+                outputs = capture.control_outputs(rows, name, jpeg)
+                key = name.replace("_", "-")
+                article = outputs[reference / f"{key}.md"].decode()
+                self.assertIn(f"](images/{key}.jpg)", article)
+                self.assertEqual(article.count("### Control "), count)
+                with Image.open(io.BytesIO(outputs[reference / "images" / f"{key}.jpg"])) as plate:
+                    self.assertEqual(plate.size, (1280, 800))
+
+    def test_drawer_receipt_must_match_catalogued_list_state(self):
+        row = {"name": "macro_target_groups", "capture_view": "macros", "page_top": 51, "list_open": True}
+        photo = b"fixture"
+        row["capture"] = {"version": freshness.CAPTURE_VERSION, "device": "k61", "screen": row["name"],
+                          "view": "macros", "page_top": 51, "source": BUILD[0], "receipt": "ab" * 16,
+                          "package_sha256": BUILD[1], "ui_sha256": UI, "photo_sha256": freshness.digest(photo)}
+        self.assertFalse(freshness.verified_capture(row, UI, photo))
+        row["capture"]["list_open"] = True
+        self.assertTrue(freshness.verified_capture(row, UI, photo))
+
+    def test_play_preparator_uses_the_captured_frame_for_all_three_panels(self):
+        rows = freshness.read_catalog()["screens"]
+        reference = freshness.ROOT / "docs/usermanual/controls"
+        frame = Image.new("RGB", (1280, 800))
+        panels = {
+            "play-oscillator.jpg": ((421, 623), (128, 32, 32), (11, 21)),
+            "play-envelope.jpg": ((407, 623), (32, 128, 32), (378, 24)),
+            "play-lfo.jpg": ((417, 623), (32, 32, 128), (391, 24)),
+        }
+        draw = ImageDraw.Draw(frame)
+        for index, (_, colour, _) in enumerate(panels.values()):
+            draw.rectangle((430 * index, 0, 430 * (index + 1) - 1, 799), fill=colour)
+        jpeg = capture.encode_screen(frame, Path("play.jpg"))
+
+        outputs = capture.control_outputs(rows, "play", jpeg)
+        derived = {path.name for path in outputs if path.name.startswith("play-")}
+        self.assertEqual(derived, panels.keys())
+        self.assertNotIn(reference / "play.md", outputs)
+        for filename, (size, colour, (x, y)) in panels.items():
+            with self.subTest(panel=filename), Image.open(io.BytesIO(outputs[reference / "images" / filename])) as panel:
+                self.assertEqual(panel.size, size)
+                self.assertTrue(all(abs(a - b) <= 3 for a, b in zip(panel.getpixel((120, 330)), colour)))
+                self.assertTrue(any(r > 160 and g > 120 and b < 100
+                                    for r, g, b in panel.crop((x - 10, y - 10, x + 10, y + 10)).getdata()))
+
+        other = capture.control_outputs(rows, "macros", jpeg)
+        self.assertFalse(any(path.name in panels for path in other))
+
+
+    def test_pending_photo_does_not_render_until_verified_frame_is_supplied(self):
+        path = freshness.ROOT / "scripts/build-control-reference.py"
+        spec = importlib.util.spec_from_file_location("pending_reference", path)
+        renderer = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(renderer)
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            chapter = root / "en/oscillators.md"
+            chapter.parent.mkdir()
+            chapter.write_text("# Oscillators\n[Sample](../controls/sample.md)\n[Grain](../controls/grain.md)\n")
+            reference = root / "controls"
+            reference.mkdir()
+            source = reference / "controls.json"
+            screens = [{"id": name, "title": name.title(), "chapter": "oscillators", "image": name,
+                        "controls": [["pitch", "Root", "Sets the source root.", 100, 100]]}
+                       for name in ("sample", "grain")]
+            source.write_text(json.dumps({"screens": screens}))
+            rows = [{"name": name, "status": "Hardware capture pending", "pending": True}
+                    for name in ("sample", "grain")]
+            with patch.multiple(renderer, MANUAL=root, REFERENCE=reference, SOURCE=source):
+                data = renderer.read_data(rows)
+                outputs = renderer.render(*data)
+                self.assertIn(b"Hardware photograph pending", outputs[reference / "sample.md"])
+                self.assertFalse(any(path.suffix == ".jpg" for path in outputs))
+                self.assertIn(b"Hardware photo pending", outputs[reference / "README.md"])
+                jpeg = capture.encode_screen(Image.new("RGB", (1280, 800)), Path("sample.jpg"))
+                data = renderer.read_data(rows, ("sample",))
+                outputs = renderer.render(*data, {"sample": jpeg})
+                self.assertIn(reference / "images/sample.jpg", outputs)
+                self.assertNotIn(reference / "images/grain.jpg", outputs)
+                self.assertIn(b"Hardware photograph pending", outputs[reference / "grain.md"])
+                self.assertIn(b"Numbered image", outputs[reference / "README.md"])
+                rows[0].pop("pending")
+                with patch.object(renderer, "screen_path", return_value=root / "missing.jpg"):
+                    with self.assertRaisesRegex(ValueError, "missing canonical photo"):
+                        renderer.read_data(rows)
+
+
 class FakeCapture(unittest.TestCase):
     def setUp(self):
         stack = ExitStack()
@@ -55,11 +182,6 @@ class FakeCapture(unittest.TestCase):
         self.catalog.parent.mkdir()
         self.old_catalog = json.dumps({"screens": [PLAY]}).encode()
         self.catalog.write_bytes(self.old_catalog)
-        self.gallery = self.repo / "docs/ui-components/native-katalogus.html"
-        self.gallery.parent.mkdir()
-        self.gallery.write_text('<section id="play"><h2>Play</h2><p>Old</p>'
-                                '<a href="../screens/play.jpg?v=dead"><img src="../screens/play.jpg?v=dead">'
-                                '</a></section>')
         self.manual = self.repo / "docs/numbered.jpg"
         self.tools = temp / "tools"
         self.tools.mkdir()
@@ -90,19 +212,40 @@ class FakeCapture(unittest.TestCase):
         self.assertEqual(self.original, self.path.read_bytes())
         self.assertEqual(self.old_catalog, self.catalog.read_bytes())
         self.assertFalse(self.manual.exists())
-        self.assertIn("<p>Old</p>", self.gallery.read_text())
+
+    def test_publish_drawer_records_open_list_and_refreshes_reference(self):
+        row = {**PLAY, "page_top": 51, "list_open": True, "confirm_photo": True, "pending": True}
+        self.catalog.write_text(json.dumps({"screens": [row]}))
+        capture.publish(row, Image.new("RGB", (1280, 800)), "k61", BUILD, UI)
+        updated = json.loads(self.catalog.read_bytes())["screens"][0]
+        self.assertTrue(updated["capture"]["list_open"])
+        self.assertNotIn("pending", updated)
+        self.assertTrue(freshness.verified_capture(updated, UI, self.path.read_bytes()))
 
     def test_default_photo_updates_the_canonical_files(self):
         self.capture()
         row = json.loads(self.catalog.read_bytes())["screens"][0]
         self.assertTrue(freshness.verified_capture(row, UI, self.path.read_bytes()))
         self.assertEqual(row["capture"]["package_sha256"], BUILD[1])
-        self.assertIn(row["capture"]["photo_sha256"][:12], self.gallery.read_text())
         self.assertEqual(self.manual.read_bytes(), b"new plate")
         self.assertEqual(self.proof.call_count, 2)
         self.assertFalse(self.device.photo.call_args.kwargs["allow_fallback"])
         self.assertFalse(any(self.tools.iterdir()))
         self.assertFalse(any(self.scratch.iterdir()))
+
+    def test_publish_clears_pending_only_after_success(self):
+        row = {**PLAY, "pending": True}
+        self.catalog.write_text(json.dumps({"screens": [row]}))
+        self.path.unlink()
+        with patch.object(capture, "control_outputs", side_effect=ValueError("marker review")):
+            with self.assertRaisesRegex(ValueError, "marker review"):
+                capture.publish(row, Image.new("RGB", (1280, 800)), "xl", BUILD, UI)
+        self.assertTrue(json.loads(self.catalog.read_bytes())["screens"][0]["pending"])
+        self.assertFalse(self.path.exists())
+        capture.publish(row, Image.new("RGB", (1280, 800)), "xl", BUILD, UI)
+        updated = json.loads(self.catalog.read_bytes())["screens"][0]
+        self.assertNotIn("pending", updated)
+        self.assertTrue(freshness.verified_capture(updated, UI, self.path.read_bytes()))
 
     def test_temp_mode_leaves_the_repository_and_provenance_alone(self):
         self.capture(temp=True)
@@ -135,9 +278,6 @@ class FakeCapture(unittest.TestCase):
         self.assert_original()
 
     def test_legitimate_baked_oscillator_frame_can_be_saved(self):
-        row = {**PLAY, "capture_view": "osca"}
-        self.catalog.write_text(json.dumps({"screens": [row]}))
-        self.device.status_fields.return_value = {**VISIBLE, "view": "osca", "rest_phase": "resting", "rest_buffers": "2"}
         photo = self.device.photo.side_effect
 
         def host_frame(out, allow_fallback=True):
@@ -145,20 +285,37 @@ class FakeCapture(unittest.TestCase):
             return path, "overlay plane not available: the picture is the host alone"
 
         self.device.photo.side_effect = host_frame
-        self.capture()
-        self.assertNotEqual(self.original, self.path.read_bytes())
+        for view in ("osca", "oscnoise"):
+            with self.subTest(view=view):
+                row = {**PLAY, "capture_view": view}
+                self.catalog.write_text(json.dumps({"screens": [row]}))
+                self.path.write_bytes(self.original)
+                self.device.status_fields.return_value = {
+                    **VISIBLE, "view": view, "rest_phase": "resting", "rest_buffers": "2"
+                }
+                self.capture()
+                self.assertNotEqual(self.original, self.path.read_bytes())
 
+    def test_native_detail_requires_a_readable_transparent_plane_and_host_sentinel(self):
+        row = {"host_draws_screen": True}
+        host = {"host_background": "on (sentinel read)"}
+        transparent = "overlay plane is transparent: the picture is the host alone"
+        missing = "overlay plane not available: the picture is the host alone"
+        self.assertTrue(capture.complete_frame(row, transparent, host, host))
+        self.assertFalse(capture.complete_frame(row, missing, host, host))
+        self.assertFalse(capture.complete_frame(row, transparent, host, {}))
+        self.assertFalse(capture.complete_frame({}, transparent, host, host))
 
     def test_publish_restores_existing_files_when_a_write_fails(self):
         atomic_write = capture.atomic_write
 
         def write(path, data):
-            if path == self.gallery:
-                raise OSError("gallery write")
+            if path == self.manual:
+                raise OSError("manual write")
             return atomic_write(path, data)
 
         with patch.object(capture, "atomic_write", side_effect=write):
-            with self.assertRaisesRegex(OSError, "gallery write"):
+            with self.assertRaisesRegex(OSError, "manual write"):
                 self.capture()
         self.assert_original()
         self.assertFalse(any(self.tools.iterdir()))
@@ -222,6 +379,19 @@ class Freshness(unittest.TestCase):
                           "ui_sha256": freshness.build_inputs()["screens"][name],
                           "photo_sha256": freshness.digest((self.repo / f"docs/screens/{name}.jpg").read_bytes())}
         self.write(freshness.CATALOG, json.dumps({"screens": self.rows}))
+
+    def test_pending_screen_is_required_even_after_registration_commit(self):
+        self.rows[0]["pending"] = True
+        self.write(freshness.CATALOG, json.dumps({"screens": self.rows}))
+        (self.repo / "docs/screens/play.jpg").unlink()
+        self.git("add", ".")
+        self.git("commit", "-qm", "register pending capture")
+        self.assertEqual(self.status()[0], 1)
+        self.assertIn("required for: play", self.status()[1])
+        self.rows[0].pop("pending")
+        self.write("docs/screens/play.jpg", "verified hardware image")
+        self.stamp("play")
+        self.assertEqual(self.status()[0], 0)
 
     def test_play_change_rejects_old_play_photo_even_with_new_metadata(self):
         self.tabs[0]["caption"] = "Retrig"

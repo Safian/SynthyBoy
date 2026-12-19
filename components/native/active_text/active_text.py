@@ -17,6 +17,7 @@ from pathlib import Path
 
 from components.style import (
     toggle_actions,
+    host_font_height,
     argb as _style_argb,
     color as _style_color,
     native_color as _style_native_color,
@@ -33,10 +34,18 @@ except ImportError:
 
 IMG_DIR = Path(__file__).resolve().parent / "img"
 FONT_FILE = _shared_font_path()
+REGULAR_FONT_FILE = _shared_font_path("regular")
 
 
-def semibold(size):
-    """Load the shared Titillium Web SemiBold font at the specified size."""
+def regular(size):
+    """The shared Titillium Web Regular font at the specified size: the text of an inactive (off) state."""
+    if ImageFont is None or not REGULAR_FONT_FILE.is_file():
+        return None
+    return ImageFont.truetype(str(REGULAR_FONT_FILE), size)
+
+
+def bold(size):
+    """Load the shared Titillium Web Bold font at the specified size."""
     if ImageFont is None or not FONT_FILE.is_file():
         return None
     return ImageFont.truetype(str(FONT_FILE), size)
@@ -53,9 +62,11 @@ def render_active_text_art(
     anchor=None,
     disabled=False,
     dot=True,
+    dot_above=False,
 ):
-    """Render antialiased plain text in the active, inactive or disabled state colour on a transparent background, with a leading LED dot (`dot`) or as the text alone
-    (the toggle cells of the skin: centred, or with anchor "rm" ending `gap.field` before the right edge)."""
+    """Render antialiased plain text in the active, inactive or disabled state colour on a transparent background, with an LED dot (`dot`) or as the text alone
+    (the toggle cells of the skin: centred, or with anchor "rm" ending `gap.field` before the right edge).
+    Set `dot_above` to stack the LED over the centred text."""
     if Image is None:
         raise RuntimeError("Pillow is required for render_active_text_art")
     width = width if width is not None else _style_size("active_text.default.width")
@@ -68,7 +79,7 @@ def render_active_text_art(
     image = Image.new("RGBA", (w, h), _style_rgba("ink.black", _style_opacity("transparent")))
     draw = ImageDraw.Draw(image)
 
-    font = semibold(font_size * aa)
+    font = (bold if active else regular)(font_size * aa)   # the active state is Bold, the inactive one Regular
     if font is None:
         raise FileNotFoundError(f"Font file not found: {FONT_FILE}")
     fill_color = (
@@ -92,7 +103,15 @@ def render_active_text_art(
         place = {"mm": w / 2.0, "rm": w - _style_size("gap.field") * aa, "lm": 0}[effective_anchor]
         draw.text((place, h / 2.0), text, font=font, fill=fill_color, anchor=effective_anchor)
         return image.resize((width, height), Image.Resampling.LANCZOS)
-    if effective_anchor == "mm":
+    dot_cy = text_y = h / 2.0
+    if dot_above:
+        text_height = font_size * aa
+        top = (h - dot_d - gap - text_height) / 2.0
+        dot_cx = text_x = w / 2.0
+        dot_cy = top + dot_r
+        text_y = top + dot_d + gap + text_height / 2.0
+        text_anchor = "mm"
+    elif effective_anchor == "mm":
         x0 = (w - (dot_d + gap + text_w)) / 2.0
         dot_cx = x0 + dot_r
         text_x = x0 + dot_d + gap
@@ -108,9 +127,8 @@ def render_active_text_art(
         text_x = dot_d + gap
         text_anchor = "lm"
 
-    dot_cy = h / 2.0
     draw.ellipse((dot_cx - dot_r, dot_cy - dot_r, dot_cx + dot_r, dot_cy + dot_r), fill=dot_color)
-    draw.text((text_x, h / 2.0), text, font=font, fill=fill_color, anchor=text_anchor)
+    draw.text((text_x, text_y), text, font=font, fill=fill_color, anchor=text_anchor)
     return image.resize((width, height), Image.Resampling.LANCZOS)
 
 
@@ -336,7 +354,7 @@ def build_titled_active_text_group_definition(
                     "font": {
                         "version": 1,
                         "name": _style_size("font.family"),
-                        "style": _style_size("font.style.semibold"),
+                        "style": _style_size("font.style.bold"),
                         "height": t_font,
                     },
                     "colour": _style_argb("text.caption"),
@@ -432,13 +450,48 @@ def active_text_cell_definition(key, size):
             "ignoreMousePresses": False, "disableCoarseDataWheel": False, "componentsData": [child]}
 
 
+def named_active_text_cell_definition(size):
+    """The same ActiveText toggle for a retargeted parameter: the host supplies its
+    Name; two exclusive state gates select the shared colour, with one hit target.
+    The caller maps StateOff and StateOn to the same binary Data parameter."""
+    from components.native.button.button import TRANSPARENT_HIT
+    clear = {"version": 1, "colour": "0", "image": ""}
+    child = active_text_child("button", TRANSPARENT_HIT, TRANSPARENT_HIT, (0, 0) + tuple(size), handle="Data")
+    child["bounds"]["acceptsHWFocus"] = "Yes"
+    labels = []
+    for state in ("off", "on"):
+        labels.append({
+            "version": 2,
+            "componentData": {"version": 1, "name": state, "type": "Label",
+                              "data": {"version": 1, "textStyle": {"version": 1,
+                                      "font": {"version": 1, "name": _style_size("font.family"),
+                                               "style": _style_size("font.style.bold"),
+                                               "height": host_font_height(_style_size("active_text.skin_cell_font"))},
+                                      "colour": _style_argb(f"active_text.{state}"),
+                                      "justification": "horizontallyCentred verticallyCentred", "case": "Upper Case"},
+                                       "type": "Name", "handleName": "Data"}},
+            "handle remapping": {"version": 1, "map": []},
+            "bounds": {"version": 2, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Hide",
+                       "whenVisible": "Always", "boundsType": "Absolute",
+                       "bounds": "%d %d %d %d" % ((0, 0) + tuple(size)),
+                       "additionalInvalidatingHandles": [f"State{state.title()}"]},
+        })
+    return {"version": 2, "actions": toggle_actions(),
+            "backgroundData": {"version": 1, "focussed": dict(clear), "unfocussed": dict(clear)},
+            "ignoreMousePresses": False, "disableCoarseDataWheel": True, "componentsData": labels + [child]}
+
+
 def active_text_cells(skins_dir, file):
     """The toggle cells of `active_text.skin_cells` (key -> file, text, size, inactive) that live in skin/`file`: {definition key: definition}, the pictures drawn into `skins_dir`.
     `inactive` names the disabled twin, derived from the enabled cell (`button.disabled_button_cell`)."""
-    from components.native.button.button import disabled_button_cell, write_pictures
+    from components.native.button.button import disabled_button_cell, write_pictures, write_transparent_hit
     cells = {}
     for key, row in _style_size("active_text.skin_cells").items():
         if row["file"] != file:
+            continue
+        if row["text"] is None:
+            write_transparent_hit(skins_dir)
+            cells[key] = named_active_text_cell_definition(row["size"])
             continue
         pictures = active_text_cell_pictures(key, row["text"], row["size"])
         write_pictures(skins_dir, pictures)

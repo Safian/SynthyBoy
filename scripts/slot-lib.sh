@@ -1,4 +1,4 @@
-# SynthyBoy - the machine's heavy-job slots for the scripts that start several heavy builds at once (shell-mpc/accept.sh, scripts/build-mpc.sh).
+# SynthyBoy - the machine's heavy-job slots for every script that starts a heavy build (non-shell callers: scripts/slot-run.sh).
 # Copyright (C) 2026 Safian Szabolcs
 # SPDX-License-Identifier: AGPL-3.0-or-later
 #

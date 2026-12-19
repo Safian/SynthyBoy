@@ -61,10 +61,26 @@ public:
     ui::Rect editorRect() const noexcept { return { kMargin, kEditorY, std::max (100, w_ - 2 * kMargin), 452 }; }
     ui::Rect panelHeaderRect() const noexcept { const auto ed = editorRect(); return { ed.x, ed.y, ed.w, kHeaderH }; }
     ui::Rect displayRect() const noexcept { return displayRect_; }
-    static constexpr ui::Rect slotRect (int slot) noexcept
+    static constexpr int kGridCols = 5, kGridRowPitch = 212;
+    /** The page has controls in the first grid row only: the skin then shows that row in the middle of the panel (half a row pitch lower; `fx_dial_pill.one_row_y`). */
+    bool oneRow() const noexcept
+    {
+        if (nativeLayout() != 1)
+            return false;
+        bool first = false;
+        for (int s = 0; s < nativeui::kFxSlotCount; ++s)
+            if (slotControl (s) >= 0)
+            {
+                if (s >= kGridCols)
+                    return false;
+                first = true;
+            }
+        return first;
+    }
+    ui::Rect slotRect (int slot) const noexcept
     {
         return slot >= 0 && slot < nativeui::kFxSlotCount
-            ? ui::Rect { 552 + (slot % 5) * 142, kTabY + 240 + (slot / 5) * 212, 136, 166 }
+            ? ui::Rect { 552 + (slot % kGridCols) * 142, kTabY + 240 + (slot / kGridCols) * kGridRowPitch + (oneRow() ? kGridRowPitch / 2 : 0), 136, 166 }
             : ui::Rect {};
     }
     static constexpr ui::Rect bandLaneRect (int lane) noexcept

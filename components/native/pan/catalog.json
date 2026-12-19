@@ -77,13 +77,6 @@
           "layout": "top",
           "file": "pan-dial-text-top.png",
           "alt": "Pan, label above, value below"
-        },
-        {
-          "id": "name_below",
-          "label": "Below: name with the value under it, centred (Osc page)",
-          "layout": "name_below",
-          "file": "pan-dial-text-name-below.png",
-          "alt": "Pan, the name under the dial, the value under it, centred"
         }
       ]
     }

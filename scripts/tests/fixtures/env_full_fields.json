@@ -1,0 +1,649 @@
+{
+ "frame": {
+  "version": 2,
+  "actions": [],
+  "backgroundData": {
+   "version": 1,
+   "focussed": {
+    "version": 1,
+    "colour": "0",
+    "image": ""
+   },
+   "unfocussed": {
+    "version": 1,
+    "colour": "0",
+    "image": ""
+   }
+  },
+  "ignoreMousePresses": true,
+  "disableCoarseDataWheel": false
+ },
+ "order": [
+  "Env Native Caption 1",
+  "Env Native Rule 1",
+  "Env Native Attack",
+  "Env Native Decay",
+  "Env Native Sustain",
+  "Env Native Release",
+  "Env Native Caption 2",
+  "Env Native Rule 2",
+  "Env Native Attack Curve",
+  "Env Native Decay Curve",
+  "Env Native Release Curve",
+  "Env Native Caption 3",
+  "Env Native Rule 3",
+  "Env Native Delay",
+  "Env Native Hold",
+  "Env Native Beats",
+  "Env Native Retrig"
+ ],
+ "parts": {
+  "Env Native Caption 1": {
+   "version": 2,
+   "componentData": {
+    "version": 1,
+    "name": "Env Native Caption 1",
+    "type": "Label",
+    "data": {
+     "version": 1,
+     "textStyle": {
+      "version": 1,
+      "font": {
+       "version": 1,
+       "name": "Titillium Web",
+       "style": "Bold",
+       "height": 36.5
+      },
+      "colour": "ff829bc4",
+      "justification": "left verticallyCentred",
+      "case": "Original"
+     },
+     "type": "Text",
+     "handleName": "Data",
+     "text": "ADSR"
+    }
+   },
+   "handle remapping": {
+    "version": 1,
+    "map": [
+     {
+      "key": "Data",
+      "value": "Parameter 373"
+     }
+    ]
+   },
+   "bounds": {
+    "version": 2,
+    "acceptsHWFocus": "No",
+    "showWhenDataModelInvalid": "Hide",
+    "whenVisible": "Always",
+    "boundsType": "Absolute",
+    "bounds": "18 402 76 28",
+    "additionalInvalidatingHandles": [
+     "IndexedEnabling/1/2/Parameter 373"
+    ]
+   }
+  },
+  "Env Native Rule 1": {
+   "version": 2,
+   "componentData": {
+    "version": 1,
+    "name": "Env Native Rule 1",
+    "type": "nativePanelKeyline",
+    "data": {
+     "version": 1,
+     "handleName": "Data"
+    }
+   },
+   "handle remapping": {
+    "version": 1,
+    "map": []
+   },
+   "bounds": {
+    "version": 2,
+    "acceptsHWFocus": "No",
+    "showWhenDataModelInvalid": "Hide",
+    "whenVisible": "Always",
+    "boundsType": "Absolute",
+    "bounds": "18 432 464 1",
+    "additionalInvalidatingHandles": [
+     "IndexedEnabling/1/2/Parameter 373"
+    ]
+   }
+  },
+  "Env Native Attack": {
+   "version": 2,
+   "componentData": {
+    "version": 1,
+    "name": "Env Native Attack",
+    "type": "envNativeDial",
+    "data": {
+     "version": 1,
+     "handleName": "Data"
+    }
+   },
+   "handle remapping": {
+    "version": 1,
+    "map": [
+     {
+      "key": "Data",
+      "value": "Parameter 374"
+     },
+     {
+      "key": "Caption",
+      "value": "WithName[Attack]/Parameter 374"
+     }
+    ]
+   },
+   "bounds": {
+    "version": 2,
+    "acceptsHWFocus": "Yes",
+    "showWhenDataModelInvalid": "Hide",
+    "whenVisible": "Always",
+    "boundsType": "Absolute",
+    "bounds": "14 446 114 168",
+    "additionalInvalidatingHandles": [
+     "IndexedEnabling/1/2/Parameter 373"
+    ]
+   }
+  },
+  "Env Native Decay": {
+   "version": 2,
+   "componentData": {
+    "version": 1,
+    "name": "Env Native Decay",
+    "type": "envNativeDial",
+    "data": {
+     "version": 1,
+     "handleName": "Data"
+    }
+   },
+   "handle remapping": {
+    "version": 1,
+    "map": [
+     {
+      "key": "Data",
+      "value": "Parameter 375"
+     },
+     {
+      "key": "Caption",
+      "value": "WithName[Decay]/Parameter 375"
+     }
+    ]
+   },
+   "bounds": {
+    "version": 2,
+    "acceptsHWFocus": "Yes",
+    "showWhenDataModelInvalid": "Hide",
+    "whenVisible": "Always",
+    "boundsType": "Absolute",
+    "bounds": "132 446 114 168",
+    "additionalInvalidatingHandles": [
+     "IndexedEnabling/1/2/Parameter 373"
+    ]
+   }
+  },
+  "Env Native Sustain": {
+   "version": 2,
+   "componentData": {
+    "version": 1,
+    "name": "Env Native Sustain",
+    "type": "envNativeDial",
+    "data": {
+     "version": 1,
+     "handleName": "Data"
+    }
+   },
+   "handle remapping": {
+    "version": 1,
+    "map": [
+     {
+      "key": "Data",
+      "value": "Parameter 376"
+     },
+     {
+      "key": "Caption",
+      "value": "WithName[Sustain]/Parameter 376"
+     }
+    ]
+   },
+   "bounds": {
+    "version": 2,
+    "acceptsHWFocus": "Yes",
+    "showWhenDataModelInvalid": "Hide",
+    "whenVisible": "Always",
+    "boundsType": "Absolute",
+    "bounds": "250 446 114 168",
+    "additionalInvalidatingHandles": [
+     "IndexedEnabling/1/2/Parameter 373"
+    ]
+   }
+  },
+  "Env Native Release": {
+   "version": 2,
+   "componentData": {
+    "version": 1,
+    "name": "Env Native Release",
+    "type": "envNativeDial",
+    "data": {
+     "version": 1,
+     "handleName": "Data"
+    }
+   },
+   "handle remapping": {
+    "version": 1,
+    "map": [
+     {
+      "key": "Data",
+      "value": "Parameter 377"
+     },
+     {
+      "key": "Caption",
+      "value": "WithName[Release]/Parameter 377"
+     }
+    ]
+   },
+   "bounds": {
+    "version": 2,
+    "acceptsHWFocus": "Yes",
+    "showWhenDataModelInvalid": "Hide",
+    "whenVisible": "Always",
+    "boundsType": "Absolute",
+    "bounds": "368 446 114 168",
+    "additionalInvalidatingHandles": [
+     "IndexedEnabling/1/2/Parameter 373"
+    ]
+   }
+  },
+  "Env Native Caption 2": {
+   "version": 2,
+   "componentData": {
+    "version": 1,
+    "name": "Env Native Caption 2",
+    "type": "Label",
+    "data": {
+     "version": 1,
+     "textStyle": {
+      "version": 1,
+      "font": {
+       "version": 1,
+       "name": "Titillium Web",
+       "style": "Bold",
+       "height": 36.5
+      },
+      "colour": "ff829bc4",
+      "justification": "left verticallyCentred",
+      "case": "Original"
+     },
+     "type": "Text",
+     "handleName": "Data",
+     "text": "SHAPE"
+    }
+   },
+   "handle remapping": {
+    "version": 1,
+    "map": [
+     {
+      "key": "Data",
+      "value": "Parameter 373"
+     }
+    ]
+   },
+   "bounds": {
+    "version": 2,
+    "acceptsHWFocus": "No",
+    "showWhenDataModelInvalid": "Hide",
+    "whenVisible": "Always",
+    "boundsType": "Absolute",
+    "bounds": "530 402 100 28",
+    "additionalInvalidatingHandles": [
+     "IndexedEnabling/1/2/Parameter 373"
+    ]
+   }
+  },
+  "Env Native Rule 2": {
+   "version": 2,
+   "componentData": {
+    "version": 1,
+    "name": "Env Native Rule 2",
+    "type": "nativePanelKeyline",
+    "data": {
+     "version": 1,
+     "handleName": "Data"
+    }
+   },
+   "handle remapping": {
+    "version": 1,
+    "map": []
+   },
+   "bounds": {
+    "version": 2,
+    "acceptsHWFocus": "No",
+    "showWhenDataModelInvalid": "Hide",
+    "whenVisible": "Always",
+    "boundsType": "Absolute",
+    "bounds": "530 432 344 1",
+    "additionalInvalidatingHandles": [
+     "IndexedEnabling/1/2/Parameter 373"
+    ]
+   }
+  },
+  "Env Native Attack Curve": {
+   "version": 2,
+   "componentData": {
+    "version": 1,
+    "name": "Env Native Attack Curve",
+    "type": "envNativeCurve",
+    "data": {
+     "version": 1,
+     "handleName": "Data"
+    }
+   },
+   "handle remapping": {
+    "version": 1,
+    "map": [
+     {
+      "key": "Data",
+      "value": "Parameter 378"
+     },
+     {
+      "key": "Caption",
+      "value": "WithName[A CURVE]/Parameter 378"
+     }
+    ]
+   },
+   "bounds": {
+    "version": 2,
+    "acceptsHWFocus": "Yes",
+    "showWhenDataModelInvalid": "Hide",
+    "whenVisible": "Always",
+    "boundsType": "Absolute",
+    "bounds": "526 446 113 168",
+    "additionalInvalidatingHandles": [
+     "IndexedEnabling/1/2/Parameter 373"
+    ]
+   }
+  },
+  "Env Native Decay Curve": {
+   "version": 2,
+   "componentData": {
+    "version": 1,
+    "name": "Env Native Decay Curve",
+    "type": "envNativeCurve",
+    "data": {
+     "version": 1,
+     "handleName": "Data"
+    }
+   },
+   "handle remapping": {
+    "version": 1,
+    "map": [
+     {
+      "key": "Data",
+      "value": "Parameter 379"
+     },
+     {
+      "key": "Caption",
+      "value": "WithName[D CURVE]/Parameter 379"
+     }
+    ]
+   },
+   "bounds": {
+    "version": 2,
+    "acceptsHWFocus": "Yes",
+    "showWhenDataModelInvalid": "Hide",
+    "whenVisible": "Always",
+    "boundsType": "Absolute",
+    "bounds": "643 446 113 168",
+    "additionalInvalidatingHandles": [
+     "IndexedEnabling/1/2/Parameter 373"
+    ]
+   }
+  },
+  "Env Native Release Curve": {
+   "version": 2,
+   "componentData": {
+    "version": 1,
+    "name": "Env Native Release Curve",
+    "type": "envNativeCurve",
+    "data": {
+     "version": 1,
+     "handleName": "Data"
+    }
+   },
+   "handle remapping": {
+    "version": 1,
+    "map": [
+     {
+      "key": "Data",
+      "value": "Parameter 380"
+     },
+     {
+      "key": "Caption",
+      "value": "WithName[R CURVE]/Parameter 380"
+     }
+    ]
+   },
+   "bounds": {
+    "version": 2,
+    "acceptsHWFocus": "Yes",
+    "showWhenDataModelInvalid": "Hide",
+    "whenVisible": "Always",
+    "boundsType": "Absolute",
+    "bounds": "760 446 114 168",
+    "additionalInvalidatingHandles": [
+     "IndexedEnabling/1/2/Parameter 373"
+    ]
+   }
+  },
+  "Env Native Caption 3": {
+   "version": 2,
+   "componentData": {
+    "version": 1,
+    "name": "Env Native Caption 3",
+    "type": "Label",
+    "data": {
+     "version": 1,
+     "textStyle": {
+      "version": 1,
+      "font": {
+       "version": 1,
+       "name": "Titillium Web",
+       "style": "Bold",
+       "height": 36.5
+      },
+      "colour": "ff829bc4",
+      "justification": "left verticallyCentred",
+      "case": "Original"
+     },
+     "type": "Text",
+     "handleName": "Data",
+     "text": "TIME"
+    }
+   },
+   "handle remapping": {
+    "version": 1,
+    "map": [
+     {
+      "key": "Data",
+      "value": "Parameter 373"
+     }
+    ]
+   },
+   "bounds": {
+    "version": 2,
+    "acceptsHWFocus": "No",
+    "showWhenDataModelInvalid": "Hide",
+    "whenVisible": "Always",
+    "boundsType": "Absolute",
+    "bounds": "922 402 70 28",
+    "additionalInvalidatingHandles": [
+     "IndexedEnabling/1/2/Parameter 373"
+    ]
+   }
+  },
+  "Env Native Rule 3": {
+   "version": 2,
+   "componentData": {
+    "version": 1,
+    "name": "Env Native Rule 3",
+    "type": "nativePanelKeyline",
+    "data": {
+     "version": 1,
+     "handleName": "Data"
+    }
+   },
+   "handle remapping": {
+    "version": 1,
+    "map": []
+   },
+   "bounds": {
+    "version": 2,
+    "acceptsHWFocus": "No",
+    "showWhenDataModelInvalid": "Hide",
+    "whenVisible": "Always",
+    "boundsType": "Absolute",
+    "bounds": "922 432 341 1",
+    "additionalInvalidatingHandles": [
+     "IndexedEnabling/1/2/Parameter 373"
+    ]
+   }
+  },
+  "Env Native Delay": {
+   "version": 2,
+   "componentData": {
+    "version": 1,
+    "name": "Env Native Delay",
+    "type": "envNativeDial",
+    "data": {
+     "version": 1,
+     "handleName": "Data"
+    }
+   },
+   "handle remapping": {
+    "version": 1,
+    "map": [
+     {
+      "key": "Data",
+      "value": "Parameter 381"
+     },
+     {
+      "key": "Caption",
+      "value": "WithName[Delay]/Parameter 381"
+     }
+    ]
+   },
+   "bounds": {
+    "version": 2,
+    "acceptsHWFocus": "Yes",
+    "showWhenDataModelInvalid": "Hide",
+    "whenVisible": "Always",
+    "boundsType": "Absolute",
+    "bounds": "918 446 113 168",
+    "additionalInvalidatingHandles": [
+     "IndexedEnabling/1/2/Parameter 373"
+    ]
+   }
+  },
+  "Env Native Hold": {
+   "version": 2,
+   "componentData": {
+    "version": 1,
+    "name": "Env Native Hold",
+    "type": "envNativeDial",
+    "data": {
+     "version": 1,
+     "handleName": "Data"
+    }
+   },
+   "handle remapping": {
+    "version": 1,
+    "map": [
+     {
+      "key": "Data",
+      "value": "Parameter 382"
+     },
+     {
+      "key": "Caption",
+      "value": "WithName[Hold]/Parameter 382"
+     }
+    ]
+   },
+   "bounds": {
+    "version": 2,
+    "acceptsHWFocus": "Yes",
+    "showWhenDataModelInvalid": "Hide",
+    "whenVisible": "Always",
+    "boundsType": "Absolute",
+    "bounds": "1035 446 113 168",
+    "additionalInvalidatingHandles": [
+     "IndexedEnabling/1/2/Parameter 373"
+    ]
+   }
+  },
+  "Env Native Beats": {
+   "version": 2,
+   "componentData": {
+    "version": 1,
+    "name": "Env Native Beats",
+    "type": "envNativeActiveText_BEATS_108x56",
+    "data": {
+     "version": 1,
+     "handleName": "Data"
+    }
+   },
+   "handle remapping": {
+    "version": 1,
+    "map": [
+     {
+      "key": "Data",
+      "value": "Parameter 383"
+     }
+    ]
+   },
+   "bounds": {
+    "version": 2,
+    "acceptsHWFocus": "Yes",
+    "showWhenDataModelInvalid": "Hide",
+    "whenVisible": "Always",
+    "boundsType": "Absolute",
+    "bounds": "1155 468 108 56",
+    "additionalInvalidatingHandles": [
+     "IndexedEnabling/1/2/Parameter 373"
+    ]
+   }
+  },
+  "Env Native Retrig": {
+   "version": 2,
+   "componentData": {
+    "version": 1,
+    "name": "Env Native Retrig",
+    "type": "envNativeActiveText_RETRIG_108x56",
+    "data": {
+     "version": 1,
+     "handleName": "Data"
+    }
+   },
+   "handle remapping": {
+    "version": 1,
+    "map": [
+     {
+      "key": "Data",
+      "value": "Parameter 384"
+     }
+    ]
+   },
+   "bounds": {
+    "version": 2,
+    "acceptsHWFocus": "Yes",
+    "showWhenDataModelInvalid": "Hide",
+    "whenVisible": "Always",
+    "boundsType": "Absolute",
+    "bounds": "1155 536 108 56",
+    "additionalInvalidatingHandles": [
+     "IndexedEnabling/1/2/Parameter 373"
+    ]
+   }
+  }
+ }
+}

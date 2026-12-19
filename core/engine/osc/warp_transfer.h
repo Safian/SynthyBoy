@@ -34,7 +34,7 @@ inline float classicSoftSatTransfer (float x, float amount) noexcept
 }
 
 /** The Soft Clip warp of the source: one static curve F of the scaled input u = x (1 + 3 amount^3) (measured at nine amounts, the curves agree within 0.008), odd, tabulated at steps of 0.02
-    up to u = 3.82 and flat beyond; it passes 0.834 at u = 1 and keeps rising slowly (1.003 at 1.5, 1.22 at 3), so it exceeds 1 (m-524). */
+    up to u = 3.82 and flat beyond; it passes 0.834 at u = 1 and keeps rising slowly (1.003 at 1.5, 1.22 at 3), so it exceeds 1. */
 inline float classicSoftClipTransfer (float x, float amount) noexcept
 {
     if (!std::isfinite (x) || !std::isfinite (amount))

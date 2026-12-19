@@ -4,6 +4,8 @@
 # Copyright (C) 2026 Safian Szabolcs
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
+import json
+import re
 import sys
 import unittest
 from pathlib import Path
@@ -13,16 +15,17 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "scripts"))
 
 from components.native.solo_mute.solo_mute import (
-    derive_channel_presentation_state,
+    render_filmstrip_sheet,
+    render_button_face,
     STATE_NEUTRAL,
     STATE_SOLO,
     STATE_MUTE,
     STATE_IMPLICIT_SOLO_MUTE,
     STATE_DISABLED,
+    STATE_PRESSED,
 )
 from components.native.fader.fader import (
     build_fader_definition,
-    create_fader_instance,
     format_fader_value,
     render_fader_cap,
     thin_scale_labels,
@@ -34,26 +37,138 @@ from components.native.fader.fader import (
 
 
 class TestNativeMixerComponents(unittest.TestCase):
-    def test_solo_mute_multi_state_derivation(self):
-        # 1. Normal active channel: neutral
-        s, m = derive_channel_presentation_state(is_source_on=True, user_solo=False, user_mute=False, any_solo_active=False, is_routing_active=True)
-        self.assertEqual((s, m), (STATE_NEUTRAL, STATE_NEUTRAL))
+    def test_solo_mute_filmstrip_order(self):
+        # The C++ mixer_visual ABI owns routing decisions; every visual frame
+        # must render the matching appearance. The C++ mixer_binding_host
+        # checks when those indices are published.
+        for label, active in (("S", STATE_SOLO), ("M", STATE_MUTE), ("FX", "fx_on")):
+            strip = render_filmstrip_sheet(label, active)
+            width = strip.width
+            frame_height = strip.height // 5
+            self.assertEqual(strip.height, 5 * frame_height)
+            states = (STATE_NEUTRAL, active, STATE_IMPLICIT_SOLO_MUTE, STATE_DISABLED, STATE_PRESSED)
+            for i, state in enumerate(states):
+                frame = strip.crop((0, i * frame_height, width, (i + 1) * frame_height))
+                from PIL import Image
+                expected = Image.new("RGBA", frame.size)
+                expected.alpha_composite(render_button_face(label, state, width, frame_height))
+                self.assertEqual(frame.tobytes(), expected.tobytes())
 
-        # 2. Explicit solo
-        s, m = derive_channel_presentation_state(is_source_on=True, user_solo=True, user_mute=False, any_solo_active=True, is_routing_active=True)
-        self.assertEqual((s, m), (STATE_SOLO, STATE_NEUTRAL))
+    def test_filter_bypass_keeps_all_native_mixer_controls_visible(self):
+        nodes = self._mixer_nodes()
+        for label in ("F1", "F2"):
+            prefix = f"Mixer Native {label} Strip"
+            children = {node["componentData"]["name"][len(prefix):].strip(): node for node in nodes
+                        if node["componentData"]["name"].startswith(prefix)}
+            for key in ("Solo Button", "Mute Button", "destination", "level", "Meter L", "Meter R",
+                        "Clip L", "Clip R", "pan", "send1", "send2"):
+                gates = children[key]["bounds"].get("additionalInvalidatingHandles", [])
+                self.assertFalse(any(gate.startswith("IndexedEnabling/") for gate in gates), (label, key))
+            self.assertTrue(all(not key.endswith(" off") for key in children))
 
-        # 3. Explicit mute
-        s, m = derive_channel_presentation_state(is_source_on=True, user_solo=False, user_mute=True, any_solo_active=False, is_routing_active=True)
-        self.assertEqual((s, m), (STATE_NEUTRAL, STATE_MUTE))
+    def test_native_strip_geometry_matches_overlay(self):
+        # The host skin is tab-relative; the overlay applies the tab origin.
+        source = (ROOT / "shell-mpc/overlay/mixer_ui.h").read_text()
+        geometry = {name: int(value) for name, value in re.findall(r"(kStrip(?:X|Y|W|H|Pitch)) = (\d+)", source)}
+        self.assertEqual(len(geometry), 5)
+        strips = [node for node in self._mixer_nodes()
+                  if re.fullmatch(r"Mixer Native .+ Strip", node["componentData"]["name"])]
+        self.assertEqual(len(strips), 10)
+        for i, node in enumerate(strips):
+            expected = (geometry["kStripX"] + i * geometry["kStripPitch"], geometry["kStripY"],
+                        geometry["kStripW"], geometry["kStripH"])
+            self.assertEqual(tuple(map(int, node["bounds"]["bounds"].split())), expected)
 
-        # 4. Implicit solo mute: another channel soloed, current channel not routed
-        s, m = derive_channel_presentation_state(is_source_on=True, user_solo=False, user_mute=False, any_solo_active=True, is_routing_active=False)
-        self.assertEqual((s, m), (STATE_NEUTRAL, STATE_IMPLICIT_SOLO_MUTE))
+    @staticmethod
+    def _mixer_nodes():
+        def find(value):
+            if isinstance(value, dict):
+                if value.get("tabName") == "Mix":
+                    return value["componentDefinition"]["componentsData"]
+                values = value.values()
+            elif isinstance(value, list):
+                values = value
+            else:
+                return None
+            for child in values:
+                found = find(child)
+                if found is not None:
+                    return found
+            return None
+        result = find(json.loads((ROOT / "skin/TUI.json").read_text()))
+        if result is None:
+            raise AssertionError("Missing native Mix tab")
+        return result
 
-        # 5. Disabled source: both buttons disabled
-        s, m = derive_channel_presentation_state(is_source_on=False, user_solo=False, user_mute=False, any_solo_active=False, is_routing_active=False)
-        self.assertEqual((s, m), (STATE_DISABLED, STATE_DISABLED))
+    def test_mixer_tab_is_generated_from_shared_components(self):
+        from components.native.tabs.tabs import build_mixer_tab, MIXER_TABS
+
+        tui = json.loads((ROOT / "skin/TUI.json").read_text())
+        committed = next(tab for tab in tui["pageData"]["tabs"] if tab["tabName"] == "Mix")
+        self.assertEqual(build_mixer_tab(MIXER_TABS[0]), committed)
+
+    def test_every_mixer_leaf_uses_the_real_host_parameter(self):
+        from components.native.host_params import host_params as host
+
+        nodes = {n["componentData"]["name"]: n for n in self._mixer_nodes()}
+        strips = ("A", "B", "C", "D", "NOISE", "F1", "F2", "BUS 1", "BUS 2", "MAIN")
+        prefixes = ("osc1", "osc2", "osc3", "osc4", "noise", "filter1", "filter2", "bus1", "bus2", "master")
+        fields = {"destination": "destination", "pan": "pan", "send1": "bus1_send", "send2": "bus2_send"}
+        engine_keys = set()
+        for i, prefix in enumerate(prefixes):
+            engine_keys.add(prefix + (".volume" if i == 9 else ".level"))
+            engine_keys.update(prefix + "." + field for field in (fields.values() if i < 7 else ("destination",) if i < 9 else ()))
+            if i < 5:
+                engine_keys.add(prefix + ".on")
+        engine_keys.add("main.fx_bypass")
+        engine = host.engine_parameters(*sorted(engine_keys))
+        native_names = []
+        for i in range(10):
+            native_names.extend([f"kMixerControl + mixer::kMute + {i}", f"kMixerMuteVisual + {i}", f"kMixerSoloVisual + {i}"])
+            if i < 9:
+                native_names.append(f"kMixerControl + mixer::kSolo + {i}")
+            native_names.extend(f"kMixerStereoBase + {f * 10 + i}" for f in range(6))
+        native = host.parameters(*native_names)
+        slots = host.slot_parameters()
+        defs = json.loads((ROOT / "skin/defs_mixer.json").read_text())["componentDefinitions"]["localComponentDefinitions"]
+        frame_defs = {d["key"]: d["value"] for d in defs if d["key"].startswith("mixerStrip") and d["key"].endswith("Frame")}
+
+        for i, (strip, prefix) in enumerate(zip(strips, prefixes)):
+            base = f"Mixer Native {strip} Strip"
+            def remap(suffix):
+                return {m["key"]: m["value"] for m in nodes[base + suffix]["handle remapping"]["map"]}
+            level = engine[prefix + (".volume" if i == 9 else ".level")]
+            self.assertEqual(remap(" level")["Data"], level)
+            self.assertEqual(remap(""), {"Data": level})
+            self.assertEqual(nodes[base]["bounds"]["acceptsHWFocus"], "No")
+            self.assertTrue(frame_defs[nodes[base]["componentData"]["type"]]["disableCoarseDataWheel"])
+            ctl = " Master Mute" if i == 9 else " Mute"
+            self.assertEqual(remap(ctl + " Button")["Data"], native[f"kMixerControl + mixer::kMute + {i}"])
+            self.assertEqual(remap(ctl + " Visual")["Data"], native[f"kMixerMuteVisual + {i}"])
+            self.assertEqual(remap(" FX Enable Visual" if i == 9 else " Solo Visual")["Data"], native[f"kMixerSoloVisual + {i}"])
+            if i < 9:
+                self.assertEqual(remap(" Solo Button")["Data"], native[f"kMixerControl + mixer::kSolo + {i}"])
+            else:
+                self.assertEqual(remap(" FX Enable Button")["Data"], engine["main.fx_bypass"])
+            for k, field in fields.items():
+                if i < 7 or (i < 9 and k == "destination"):
+                    value = engine[prefix + "." + field]
+                    self.assertEqual(remap(" " + k)["Data"], value)
+                    if k == "destination":
+                        slot = host.slot_of_parameter(int(value.split()[-1]))
+                        self.assertGreaterEqual(slot, 0)
+                        self.assertEqual(remap(" destination")["ListOpen"], f"ResetOnGestureEnd/Parameter {slots[slot]}")
+                    if i < 5:
+                        self.assertEqual(remap(" " + k + " off")["Data"], value)
+                else:
+                    self.assertNotIn(base + " " + k, nodes)
+            if i < 5:
+                self.assertEqual(remap(" level off")["Data"], level)
+            if i in (5, 6):
+                self.assertTrue(remap(" pan")["Caption"].startswith("WithName[F-PAN]/"))
+            for channel, peak, hold, clip in (("L", 0, 2, 4), ("R", 1, 3, 5)):
+                self.assertEqual(remap(" Meter " + channel), {"Peak" + channel: native[f"kMixerStereoBase + {peak * 10 + i}"], "Hold" + channel: native[f"kMixerStereoBase + {hold * 10 + i}"]})
+                self.assertEqual(remap(" Clip " + channel), {"Clip" + channel: native[f"kMixerStereoBase + {clip * 10 + i}"]})
 
     def test_calibrated_fader_contracts(self):
         fader_def = build_fader_definition("testFader", height=198, scale_mode=SCALE_PERCENT)
@@ -70,10 +185,57 @@ class TestNativeMixerComponents(unittest.TestCase):
         self.assertAlmostEqual(unity_normalized(SCALE_SKEW_DB), 0.7885, places=2)
 
         # Formatting values
-        self.assertEqual(format_fader_value(100.0, SCALE_PERCENT), "100%")
-        self.assertEqual(format_fader_value(0.0, SCALE_LINEAR_DB), "0.0 dB")
-        self.assertEqual(format_fader_value(-60.0, SCALE_LINEAR_DB), "-inf")
-        self.assertEqual(format_fader_value(0.0, SCALE_SKEW_DB), "0.0 dB")
+        self.assertEqual(format_fader_value(100.0, SCALE_PERCENT), "100.0%")
+        self.assertEqual(format_fader_value(0.0, SCALE_LINEAR_DB), "+0.0 dB")
+        self.assertEqual(format_fader_value(-60.0, SCALE_LINEAR_DB), "-60.0 dB")
+        self.assertEqual(format_fader_value(0.0, SCALE_SKEW_DB), "+0.0 dB")
+
+    def test_mixer_graphic_geometry_and_passive_controls(self):
+        import json
+        from components import style
+        from components.native.fader.fader import level_faders, render_strip_ground
+        from components.native.level.level import build_skin_definitions_mixer
+        from components.native.selector.selector import list_cells
+        from components.native.meter.meter import stereo_meter_images
+
+        dims = style.size("mixer_strip.ground")["size"]
+        fader_w = style.size("mixer_strip.fader.width")
+        meter_w = style.size("mixer_strip.meter.width")
+        channel_w = style.size("meter.stereo.channel_width")
+        self.assertEqual(meter_w, 2 * channel_w + style.size("meter.stereo.channel_gap"))
+        self.assertEqual(style.size("mixer_strip.ground")["meter_x"] + meter_w, dims[0])
+        self.assertGreater(channel_w, 8)
+        faders = level_faders(None, "defs_mixer.json")
+        passive = faders["mixerSliderLEVEL254Inactive"]
+        self.assertTrue(passive["ignoreMousePresses"] and passive["disableCoarseDataWheel"])
+        self.assertEqual([p["componentData"]["type"] for p in passive["componentsData"]], ["Label"])
+        selector = list_cells(None, "defs_mixer.json")["mixerDestination56Inactive"]
+        self.assertEqual(selector["actions"], [])
+        self.assertTrue(selector["ignoreMousePresses"] and selector["disableCoarseDataWheel"])
+        self.assertFalse(any(p["componentData"]["type"] == "Button" for p in selector["componentsData"]))
+        for key in ("mixerSliderPAN56", "mixerSliderB156"):
+            knob = style.size("level.skin_labelled_dials")[key]["knob"]
+            self.assertEqual(knob[1] * 2 + knob[3], 56)
+            self.assertGreater(knob[2], 40)
+        self.assertEqual(stereo_meter_images(248)[0].size, (channel_w, 248))
+        # The four groups differ visually only at their own ground art.
+        headers = [render_strip_ground(k).getpixel((4, 4)) for k in ("source", "filter", "bus", "master")]
+        self.assertEqual(len(set(headers)), 4)
+        tui = json.loads((ROOT / "skin/TUI.json").read_text())
+        parts = next(tab for tab in tui["pageData"]["tabs"] if tab["tabName"] == "Mix")["componentDefinition"]["componentsData"]
+        for p in parts:
+            name = p["componentData"]["name"]
+            if not name.startswith("Mixer Native "):
+                continue
+            x, y, w, h = map(int, p["bounds"]["bounds"].split())
+            if name.endswith((" Meter L", " Meter R", " Clip L", " Clip R")):
+                self.assertEqual(w, channel_w)
+            if name.endswith((" level", " level off")):
+                self.assertEqual(w, fader_w)
+            if name.endswith((" level off", " destination off")):
+                self.assertEqual(p["bounds"]["acceptsHWFocus"], "No")
+                self.assertTrue(any(g.startswith("IndexedEnabling/0/2/") for g in p["bounds"]["additionalInvalidatingHandles"]))
+                self.assertFalse(any(m["key"] == "ListOpen" for m in p["handle remapping"]["map"]))
 
     def test_scale_labels_keep_a_minimum_gap(self):
         # the F1 / F2 scale: 13.8 px between +12, +6, 0 and -6: only +12, 0, -12 ... are labelled
@@ -94,18 +256,24 @@ class TestNativeMixerComponents(unittest.TestCase):
         self.assertEqual(cap.tobytes(), expected.tobytes())
 
     def test_meter_dbfs_calibration_matches_engine(self):
-        # SynthEngine writeReadout uses: 1.0 + 20 * log10(pk) / 60.0 (-60 dBFS = 0.0, 0 dBFS = 1.0)
-        from components.native.meter.meter import dbfs_to_normalized, calibrated_dbfs_marks
-        self.assertAlmostEqual(dbfs_to_normalized(0.0), 1.0, places=4)
-        self.assertAlmostEqual(dbfs_to_normalized(-6.0), 0.90, places=4)
-        self.assertAlmostEqual(dbfs_to_normalized(-12.0), 0.80, places=4)
-        self.assertAlmostEqual(dbfs_to_normalized(-24.0), 0.60, places=4)
-        self.assertAlmostEqual(dbfs_to_normalized(-48.0), 0.20, places=4)
-        self.assertAlmostEqual(dbfs_to_normalized(-60.0), 0.0, places=4)
-        marks = dict((lbl, norm) for norm, lbl, _ in calibrated_dbfs_marks())
-        self.assertAlmostEqual(marks["-6"], 0.90, places=4)
-        self.assertAlmostEqual(marks["-12"], 0.80, places=4)
-        self.assertAlmostEqual(marks["-24"], 0.60, places=4)
+        # Check actual SDK meter artwork, not a second scale calculation that has no production caller.
+        from components import style
+        from components.native.meter.meter import stereo_meter_images
+        height = 601
+        idle, peak = stereo_meter_images(height)
+        segment = style.size("meter.stereo.segment_height")
+        gap = style.size("meter.stereo.segment_gap")
+        colours = {style.rgb(key) for key in ("meter.peak", "meter.warning", "accent.red")}
+        observed = set()
+        for bottom in range(height - 1, segment - 2, -(segment + gap)):
+            middle = bottom - (segment - 1) / 2
+            db = -60.0 + 60.0 * (height - 1 - middle) / (height - 1)
+            expected = style.rgb("accent.red" if db >= -1 else "meter.warning" if db >= -6 else "meter.peak")
+            pixel = peak.getpixel((0, bottom))[:3]
+            self.assertEqual(pixel, expected)
+            self.assertEqual(idle.getpixel((0, bottom))[:3], style.rgb("meter.idle"))
+            observed.add(pixel)
+        self.assertEqual(observed, colours)
 
 
 if __name__ == "__main__":

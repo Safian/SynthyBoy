@@ -190,6 +190,8 @@ def source_family(path):
         return ()
     if "/tests/" in path:
         return ()
+    if path.startswith("shell-mpc/overlay/gpu/"):
+        return ()   # the renderer infrastructure (protocol, scene builder, cell hash) reaches every screen alike: a change there renews no photo by itself
     if not (path.startswith(("shell-mpc/ui/", "shell-mpc/overlay/", "shell-mpc/native_"))
             or item.name in ("synthyboy_mpc.cpp", "host_param_map.h", "play_params.h") and path.startswith("shell-mpc/")):
         return ()
@@ -269,11 +271,13 @@ def sha256_field(capture, field):
 
 def verified_capture(row, ui, photo):
     capture = row.get("capture", {})
-    return (isinstance(capture, dict) and capture.get("version") == CAPTURE_VERSION
+    return (row.get("pending") is not True and isinstance(capture, dict) and capture.get("version") == CAPTURE_VERSION
             and capture.get("device") in ("k61", "xl")
             and capture.get("screen") == row.get("name")
             and capture.get("view") == row.get("capture_view")
             and capture.get("page_top") == row.get("page_top", 0)
+            and capture.get("list_open", False) == row.get("list_open", False)
+            and capture.get("status_is", {}) == row.get("status_is", {})
             and sha256_field(capture, "package_sha256")
             and isinstance(capture.get("receipt"), str) and re.fullmatch(r"[a-f0-9]{32}", capture["receipt"]) is not None
             and isinstance(capture.get("source"), str) and re.fullmatch(r"[a-f0-9]{40,64}", capture["source"]) is not None
@@ -301,7 +305,7 @@ def check(base):
         for row in rows:
             name = row["name"]
             changed = name not in old_rows or before[name] != after[name]
-            if not changed and "capture" not in row:
+            if not changed and "capture" not in row and row.get("pending") is not True:
                 continue
             path = f"{IMAGE_DIR}{name}.jpg"
             photo = current.read(path)
@@ -317,6 +321,35 @@ def check(base):
     if tabs or failures:
         return 1
     print("MPC screen photos are current for the changed UI.")
+    return 0
+
+
+def restamp():
+    """After a change of the fingerprint rule: a stored capture keeps its record when its screen's inputs under the CURRENT rule are the same at
+    the commit it was taken from and now; only then its ui_sha256 is rewritten (the photo and its receipt stay)."""
+    catalog = read_catalog()
+    rows = catalog["screens"]
+    with snapshot() as current:
+        now = fingerprints(current, rows)
+    kept, stale, cache = [], [], {}
+    for row in rows:
+        capture = row.get("capture")
+        if not isinstance(capture, dict) or capture.get("dirty_ui") is not False or capture.get("ui_sha256") == now[row["name"]]:
+            continue
+        source = capture.get("source", "")
+        try:
+            if source not in cache:
+                with snapshot(source) as old:
+                    cache[source] = fingerprints(old, rows)
+        except (subprocess.CalledProcessError, OSError, ValueError):
+            cache[source] = None
+        if cache[source] is not None and cache[source][row["name"]] == now[row["name"]]:
+            capture["ui_sha256"] = now[row["name"]]
+            kept.append(row["name"])
+        else:
+            stale.append(row["name"])
+    (ROOT / CATALOG).write_text(json.dumps(catalog, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    print(f"restamped {len(kept)} captures; inputs changed since the capture (photo stays stale): {', '.join(stale) or 'none'}")
     return 0
 
 
@@ -353,6 +386,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     action = parser.add_mutually_exclusive_group()
     action.add_argument("--base", help="the commit before the UI work")
+    action.add_argument("--restamp", action="store_true", help="after a rule change: keep the captures whose inputs are unchanged under the current rule")
     action.add_argument("--build-inputs", type=Path, help="save current UI fingerprints for a hardware build")
     action.add_argument("--stamp-package", type=Path, help="write photo provenance into a validated full package")
     parser.add_argument("--inputs", type=Path, help="the saved --build-inputs of this package")
@@ -360,6 +394,8 @@ def main():
     if bool(options.inputs) != bool(options.stamp_package):
         parser.error("--stamp-package requires --inputs")
     try:
+        if options.restamp:
+            return restamp()
         if options.build_inputs:
             options.build_inputs.write_bytes(json_bytes(build_inputs()))
             return 0

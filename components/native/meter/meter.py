@@ -11,7 +11,6 @@ Also carries the integrated metering block built on the native Meter:
 """
 import struct
 import zlib
-from typing import List, Tuple
 
 try:
     from PIL import Image, ImageDraw
@@ -100,29 +99,6 @@ def write_stereo_meter_assets(directory, height):
         image.save(directory / filename)
 
 
-def dbfs_to_normalized(db: float) -> float:
-    """Maps dBFS onto [0, 1] matching SynthEngine::writeReadout (1 + db / 60 for -60..0 dBFS)."""
-    return max(0.0, min(1.0, 1.0 + float(db) / 60.0))
-
-
-def calibrated_dbfs_marks() -> List[Tuple[float, str, bool]]:
-    """Returns calibrated engine-matched meter tick marks (norm, label, is_zero)."""
-    return [
-        (dbfs_to_normalized(0.0), "0", True),
-        (dbfs_to_normalized(-6.0), "-6", False),
-        (dbfs_to_normalized(-12.0), "-12", False),
-        (dbfs_to_normalized(-24.0), "-24", False),
-        (dbfs_to_normalized(-48.0), "-48", False),
-        (dbfs_to_normalized(-60.0), "-60", False),
-    ]
-
-
-
-
-
-
-
-
 def render_stereo_meter(height, values):
     """Offline composition of the same full-size SDK Meter images and read-only fields."""
     if Image is None:
@@ -170,8 +146,6 @@ def render_catalog(output_dir=None):
 
 __all__ = [
     "METER_ASSETS",
-    "dbfs_to_normalized",
-    "calibrated_dbfs_marks",
     "render_stereo_meter",
     "meter_data",
     "write_meter_assets",

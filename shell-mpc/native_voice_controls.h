@@ -56,6 +56,12 @@ public:
         return ViewState {true, selected.row, selected.step, selected.target}.cell (field);
     }
 
+    void cancelEdits() noexcept
+    {
+        suspend();
+        for (auto& choice : listChoice_) choice.store (0, std::memory_order_release);
+    }
+
     void publish (const ViewState& next) noexcept
     {
         if (next.active)

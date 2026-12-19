@@ -37,6 +37,52 @@ struct ShapeTool
 
 // ===============================================================================================================================================================
 // ===============================================================================================================================================================
+/** Shared pixel sampling for editable and read-only views. Keep isolated extrema (including vertical steps) visible. */
+inline void sampleShapeForPlot (const lfo::ShapeModel& m, float* y, int cols) noexcept
+{
+    float sampled[lfodisplay::kMaxPoints];
+    float bestDev[lfodisplay::kMaxPoints];
+    for (int i = 0; i < cols; ++i)
+    {
+        y[i] = 2.0f * m.eval (static_cast<float> (i) / static_cast<float> (cols - 1)) - 1.0f;
+        sampled[i] = y[i];
+        bestDev[i] = -1.0f;
+    }
+    for (int j = 0; j < m.n; ++j)
+    {
+        bool isExt = false;
+        if (j > 0 && j < m.n - 1)
+        {
+            const float prev = m.p[j - 1].y, cur = m.p[j].y, next = m.p[j + 1].y;
+            isExt = (cur >= prev && cur >= next && (cur > prev || cur > next))
+                 || (cur <= prev && cur <= next && (cur < prev || cur < next));
+        }
+        else if (m.n > 1)
+        {
+            const int other = j == 0 ? 1 : m.n - 2;
+            isExt = m.p[j].y != m.p[other].y;
+        }
+        if (isExt)
+        {
+            const int col = std::clamp (static_cast<int> (std::round (std::clamp (m.p[j].x, 0.0f, 1.0f) * static_cast<float> (cols - 1))), 0, cols - 1);
+            const float cand = 2.0f * m.p[j].y - 1.0f;
+            float ref = sampled[col];
+            if (col > 0 && col < cols - 1)
+                ref = 0.5f * (sampled[col - 1] + sampled[col + 1]);
+            else if (col > 0)
+                ref = sampled[col - 1];
+            else if (col + 1 < cols)
+                ref = sampled[col + 1];
+            const float dev = std::abs (cand - ref);
+            if (dev > bestDev[col])
+            {
+                bestDev[col] = dev;
+                y[col] = cand;
+            }
+        }
+    }
+}
+
 class ShapeCanvas : public Component
 {
 public:
@@ -173,48 +219,8 @@ public:
         const Rect pl = plot();
         const int cols = std::clamp (pl.w, 2, lfodisplay::kMaxPoints);
         float y[lfodisplay::kMaxPoints];
-        float sampled[lfodisplay::kMaxPoints];
-        float bestDev[lfodisplay::kMaxPoints];
-        for (int i = 0; i < cols; ++i)
-        {
-            y[i] = 2.0f * state.shape->eval (static_cast<float> (i) / static_cast<float> (cols - 1)) - 1.0f;
-            sampled[i] = y[i];
-            bestDev[i] = -1.0f;
-        }
         const lfo::ShapeModel& m = *state.shape;
-        for (int j = 0; j < m.n; ++j)
-        {
-            bool isExt = false;
-            if (j > 0 && j < m.n - 1)
-            {
-                const float prev = m.p[j - 1].y, cur = m.p[j].y, next = m.p[j + 1].y;
-                isExt = (cur >= prev && cur >= next && (cur > prev || cur > next))
-                     || (cur <= prev && cur <= next && (cur < prev || cur < next));
-            }
-            else if (m.n > 1)
-            {
-                const int other = j == 0 ? 1 : m.n - 2;
-                isExt = m.p[j].y != m.p[other].y;
-            }
-            if (isExt)
-            {
-                const int col = std::clamp (static_cast<int> (std::round (std::clamp (m.p[j].x, 0.0f, 1.0f) * static_cast<float> (cols - 1))), 0, cols - 1);
-                const float cand = 2.0f * m.p[j].y - 1.0f;
-                float ref = sampled[col];
-                if (col > 0 && col < cols - 1)
-                    ref = 0.5f * (sampled[col - 1] + sampled[col + 1]);
-                else if (col > 0)
-                    ref = sampled[col - 1];
-                else if (col + 1 < cols)
-                    ref = sampled[col + 1];
-                const float dev = std::abs (cand - ref);
-                if (dev > bestDev[col])
-                {
-                    bestDev[col] = dev;
-                    y[col] = cand;
-                }
-            }
-        }
+        sampleShapeForPlot (m, y, cols);
         d.y = y;
         d.n = cols;
         lfodisplay::draw (sb, rect_, d, false);   // the loop is the marker below: the display draws none here
@@ -262,10 +268,10 @@ public:
             {
                 const bool right = mx + 100.0f > static_cast<float> (pl.right());
                 const Rect box { static_cast<int> (right ? mx - 100.0f : mx + 14.0f), pl.y + 24, 84, 22 };   // below the handle and the line of text at the top right of the canvas
-                if (right) pen.textRight (box, markerCaption (state.markerKind), T.fLabel - 3.0f, col, T.fMin); else pen.textLeft (box, markerCaption (state.markerKind), T.fLabel - 3.0f, col, T.fMin);
+                if (right) pen.textRight (box, markerCaption (state.markerKind), T.fLabel - 3.0f, col, T.fMin, T.faceLabel); else pen.textLeft (box, markerCaption (state.markerKind), T.fLabel - 3.0f, col, T.fMin, T.faceLabel);
             }
             else if (markerHint (state.markerKind)[0] != '\0')
-                pen.textLeft ({ pl.x + 10, pl.bottom() - 30, std::min (460, pl.w - 20), 24 }, markerHint (state.markerKind), T.fLabel - 3.0f, pen.c (T.textDim, 255), T.fMin);
+                pen.textLeft ({ pl.x + 10, pl.bottom() - 30, std::min (460, pl.w - 20), 24 }, markerHint (state.markerKind), T.fLabel - 3.0f, pen.c (T.textDim, 255), T.fMin, T.faceLabel);
         }
         const lfo::PointSet sel = selection();
         const bool soft = mode_ == Mode::Soft;
@@ -772,7 +778,7 @@ public:
         put (kUndo, 84);
         put (kRedo, 84);
         put (kDelete, 96);
-        put (kMod, 84);
+        // kMod is reserved: the MODULATION column follows the selection, there is no MOD button
         const int cy = r.y + kBarH + m;
         const int titleH = 22, lane = kQLane;
         const int pointBarH = titleH + lane + 56;
@@ -785,31 +791,22 @@ public:
         rects_[kX] = { pointBar_.x + pointW + kGap, pointY, pointW, 56 };
         rects_[kY] = { pointBar_.x + 2 * (pointW + kGap), pointY, pointW, 56 };
         rects_[kCurve] = { pointBar_.x + 3 * (pointW + kGap), pointY, pointBar_.w - 3 * (pointW + kGap), 56 };
-        // the column at the right: the three Q groups (the lane of the index chips above each row), then LOOP and SMOOTH
-        const int colX = r.right() - m - kColW, H = r.bottom() - m - cy;
-        const int fieldH = std::clamp ((H - 3 * titleH - 5 * lane - 3 * m - 56) / 5, 56, 72);
-        int y = cy;
-        const int hw = (kColW - kGap * 2) / 2;
-        titles_[1] = { colX, y, kColW, titleH };
-        y += titleH + lane;
-        const int tw = (kColW - 2 * kGap) / 3;
-        rects_[kGridX] = { colX, y, tw, fieldH };
-        rects_[kGridY] = { colX + tw + kGap, y, tw, fieldH };
-        rects_[kSnap] = { colX + 2 * (tw + kGap), y, kColW - 2 * (tw + kGap), fieldH };
-        y += fieldH + m;
-        titles_[2] = { colX, y, kColW, titleH };
-        y += titleH + lane;
-        rects_[kMode] = { colX, y, kColW, fieldH };
-        y += fieldH + lane;
-        rects_[kPhase] = { colX, y, hw, fieldH };
-        rects_[kBend] = { colX + kColW - hw, y, hw, fieldH };
-        y += fieldH + m;
-        const int linkW = (kColW - kGap) / 2;
-        rects_[kLoop] = { colX, y, linkW, 56 };
-        rects_[kSmooth] = { colX + linkW + kGap, y, kColW - linkW - kGap, 56 };
-        y += 56 + m;
-        rects_[kCycleLink] = { colX, y, linkW, 56 };
-        rects_[kLoopLink] = { colX + linkW + kGap, y, kColW - linkW - kGap, 56 };
+        // the column at the right (kColW wide, from the top of the canvas) holds two columns: on the left TRIGGER (the MODE radio column, PHASE, BEND ALL); on the right GRID (GRID X, GRID Y, SNAP) and under it LOOP, SMOOTH, CYCLE LINK,
+        // LOOP LINK. The skin cells of `lfoNativeFullEditor` stand on the same rectangles.
+        const int colX = r.right() - m - kColW;
+        const int gridW = 132, triggerW = 164, gridX = colX + kColW - gridW;
+        titles_[1] = { gridX, cy, gridW, titleH };
+        rects_[kGridX] = { gridX, cy + 20, gridW, 56 };
+        rects_[kGridY] = { gridX, cy + 80, gridW, 56 };
+        rects_[kSnap] = { gridX, cy + 140, gridW, 56 };
+        titles_[2] = { colX, cy, triggerW, titleH };
+        rects_[kMode] = { colX, cy + 20, triggerW, 174 };   // six LED rows
+        rects_[kPhase] = { colX, cy + 202, triggerW, 56 };
+        rects_[kBend] = { colX, cy + 262, triggerW, 56 };
+        rects_[kLoop] = { gridX, cy + 204, gridW, 56 };
+        rects_[kSmooth] = { gridX, cy + 264, gridW, 56 };
+        rects_[kCycleLink] = { gridX, cy + 324, gridW, 56 };
+        rects_[kLoopLink] = { gridX, cy + 384, gridW, 56 };
     }
     Rect rect (int field) const noexcept { return field >= 0 && field < kFields ? rects_[field] : Rect {}; }
     /** The caption rectangles over the three groups: 0 SELECTED POINT (EDIT), 1 GRID, 2 TRIGGER. */
@@ -890,7 +887,6 @@ public:
         fields[kLoop].on = one >= 0 && model.loop == one;
         fields[kLoop].enabled = enabled_ && one >= 0;
         fields[kDelete].enabled = enabled_ && deletable > 0;
-        fields[kMod].enabled = enabled_ && cnt > 0;
         fields[kUndo].enabled = enabled_ && undo.depth() > 0;
         fields[kRedo].enabled = enabled_ && undo.redoDepth() > 0;
         fields[kPoint].enabled = enabled_ && model.n > 0;
@@ -964,19 +960,33 @@ public:
     int target = 1;           // 0 time, 1 level, 2 curve
 
     static const char* targetName (int i) noexcept { static const char* const n[3] = { "TIME", "LEVEL", "CURVE" }; return n[std::clamp (i, 0, 2)]; }
-    void place (const Rect& r) noexcept
+    /** The four cells stand one under the other in the column of the editor's trigger controls (`column` = the rectangle of the MODE cell): MODULATE, SOURCE, AMOUNT, REMOVE. */
+    void place (const Rect& column) noexcept
     {
-        const int m = kMargin, y = r.y + m + kQLane;   // the lane above the members is for the index chips of the group
-        rects_[kBack] = { r.x + m, y, 96, 56 };
-        rects_[kTarget] = { r.x + 112, y, 220, 56 };
-        rects_[kAmount] = { r.x + 340, y, 160, 56 };
-        rects_[kRemove] = { r.x + 508, y, 120, 56 };
+        const int pitch = 60;
+        rects_[kBack] = {};
+        rects_[kTarget] = { column.x, column.y, column.w, 56 };
+        source_ = { column.x, column.y + pitch, column.w, 56 };   // the separate native SOURCE selector (lfopick)
+        rects_[kAmount] = { column.x, column.y + 2 * pitch, column.w, 56 };
+        rects_[kRemove] = { column.x, column.y + 3 * pitch, column.w, 56 };
+    }
+    Rect sourceRect() const noexcept { return source_; }
+    bool nativeHit (int x, int y) const noexcept
+    {
+        if (fields[kTarget].enabled && source_.contains (x, y))
+            return true;
+        for (int field = 0; field < kFields; ++field)
+            if (fields[field].enabled && rects_[field].contains (x, y))
+                return true;
+        return false;
     }
     Rect rect (int field) const noexcept { return field >= 0 && field < kFields ? rects_[field] : Rect {}; }
     /** The value being edited (0 time, 1 level, 2 curve) and how it stands: the source (its name; "" = none), the amount -1 .. 1 and the number of points the edit goes to. */
     void load (int which, const char* sourceName, double amountPercent, int points, int firstPoint, PointSelectionMod mix = PointSelectionMod::Common)
     {
         target = std::clamp (which, 0, 2);
+        points_ = points;
+        first_ = firstPoint;
         fields[kTarget].index = target;
         fields[kAmount].value = std::clamp (amountPercent, -100.0, 100.0);
         const bool selected = enabled_ && points > 0;
@@ -998,13 +1008,21 @@ public:
             std::snprintf (summary_, sizeof summary_, "POINT %d: %s %s", firstPoint + 1, targetName (which), commonSource ? sourceName : "NOT MODULATED");
     }
     const char* summary() const noexcept { return summary_; }
+    /** The title of the MODULATION column: it names the selected point (or the number of selected points). */
+    std::string title() const
+    {
+        if (points_ == 1) return "MODULATION: POINT " + std::to_string (first_ + 1);
+        if (points_ > 1) return "MODULATION: " + std::to_string (points_) + " POINTS";
+        return "MODULATION";
+    }
     void setEnabled (bool e) { enabled_ = e; }
     bool enabled() const noexcept { return enabled_; }
 
 private:
-    Rect rects_[kFields];
+    Rect rects_[kFields], source_;
     bool enabled_ = true;
     char summary_[64] = {};
+    int points_ = 0, first_ = 0;
 };
 
 }} // namespace synthyboy_mpc::ui

@@ -102,7 +102,7 @@ struct GuardRetry
     }
 };
 
-/** How long the helper's main loop may sleep when it has no picture to draw (g134). Before, every pass was capped at 1000 ms (62 wake-ups in 62 s at rest). What the cap was for, one duty each (gpu-helper/main.cpp loop):
+/** How long the helper's main loop may sleep when it has no picture to draw (g134). Before, every pass was capped at 1000 ms (62 wake-ups in 62 s at rest). What the cap was for, one duty each (gpu-helper/helper_messages.cpp loop):
     (1) the GETPLANE of a picture that stays (another program may have taken the plane): needs a wake only as often as that check is made, kVerifyMs, and only while there is a picture on the plane;
     (2) the debug dump file (kFlagDump) and the bench poll (SYNTHYBOY_OVERLAY_BENCH): debug builds, kPollMs;
     (3) the guard flag when no GuardWatcher could be started (no futex thread / eventfd): the flag is polled, kPollMs;

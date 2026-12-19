@@ -4,7 +4,7 @@
 
 ## What it shows
 
-Four blocks: SEQUENCE (`voiceNativeBlock_sequence`, 8 66 1264 296: the row list `voiceNativeRowList` (PAN, DETUNE, CUTOFF, ENV, MOD rows), the step buttons `voiceStepButtons`, the step knobs `voiceNativeStepLevel` (8 steps per row), the column values, the step value buttons, the selected-value strip, with the step selector, LENGTH and step value fields in the header), RANDOM (`..._random`: PAN, DETUNE, CUTOFF, ENV dials and the 10X DETUNE switch), SCALING (`..._scaling`: ENV TIME, LFO TIME dials and the LFO MODE choice) and TARGETS (`..._targets`: the oscillator scope `voiceNativeTargets`: OSC A, B, C, D and NOISE, the engine parameters `voicectl.osc.a`, `.b`, `.c`, `.sub` and `.noise`). The sounding-step indicators are a live display drawn by the plugin ([../voice-displays.md](../voice-displays.md)).
+Four control groups (each a group header: the caption and a keyline to the right edge of the group's controls, no card; `group` rows of `panel.skin_block_cards`): SEQUENCE (`voiceNativeBlock_sequence`, 8 66 1264 296: the row list `voiceNativeRowList` (PAN, DETUNE, CUTOFF, ENV, MOD rows), the step buttons `voiceStepButtons`, the step knobs `voiceNativeStepLevel` (8 steps per row), the column values, the step value buttons, the selected-value strip, with the step selector, LENGTH and step value fields in the header), RANDOM (`..._random`: PAN, DETUNE, CUTOFF, ENV dials and the 10X DETUNE switch), SCALING (`..._scaling`: ENV TIME, LFO TIME dials and the LFO MODE choice) and PAN / DETUNE TARGETS (`..._targets`: the oscillator scope `voiceNativeTargets`: OSC A, B, C, D and NOISE, the engine parameters `voicectl.osc.a`, `.b`, `.c`, `.sub` and `.noise`). The header ENABLE control is touch-only; off locks the other native controls, unbinds Q-Links and hides the sounding-step indicators while retaining the settings. The sounding-step indicators are a live display drawn by the plugin ([../voice-displays.md](../voice-displays.md)).
 
 ## Header
 
@@ -28,4 +28,4 @@ STEP [STEP, ROW, LENGTH, VALUE], RANDOM [PAN, DETUNE, CUTOFF, ENV], SCALING [10x
 
 ## C++ owners
 
-`shell-mpc/overlay/voice_ui.h`; `shell-mpc/ui/voice_native_layout.h`, `voice_grid.h`; `shell-mpc/native_voice_controls.h`. Retired unreferenced symbols (`8525ae50`): dead `VoiceUi` accessors, name helpers, and constants.
+`shell-mpc/overlay/voice_ui.h`; `shell-mpc/ui/voice_native_layout.h`, `voice_grid.h`; `shell-mpc/native_voice_controls.h`.

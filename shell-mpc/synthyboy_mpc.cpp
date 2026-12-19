@@ -50,11 +50,17 @@
 #include "device_profile.h"
 #include "output_peak.h"
 #include "startup_timing.h"
+#if MPCKIT_DEV_LOG
+#include "performance_debug.h"
+#endif
 #include "kit/log.h"
 #include "kit/display_thread.h"   // the LFO display thread of the build without the overlay uses it too
 #include "host_strings.h"
 #include "denormal_scope.h"
 #include "event_inbox.h"
+#include "external_matrix.h"
+#include "local_mod_bus.h"
+#include "clip_bridge.h"
 #include "output_stage.h"
 #include "safe_file.h"
 #include "plugin_paths.h"
@@ -64,6 +70,7 @@
 #include "native_osc_settings_bank.h"
 #include "native_env_bank.h"
 #include "warp_choice_groups.h"
+#include "filter_style_groups.h"
 
 #ifndef SYNTHYBOY_VST2_VERSION
 #error "SYNTHYBOY_VST2_VERSION must come from the build"
@@ -115,17 +122,6 @@ using synthyboy_mpc::stepCountOf;   // the rule of the relative Q proxies: q_ste
 /** The most a preset file may have (a preset is a few KB; the content folder is on user writable media). */
 static constexpr size_t kMaxPresetFileBytes = 4u * 1024u * 1024u;
 
-// Copy src into dst, at most dstSize-1 bytes, always NUL-terminating.
-// Replaces strncpy to avoid -Wstringop-truncation with GCC 12.
-static inline void copyString(char* dst, size_t dstSize, const char* src) noexcept
-{
-    if (dstSize == 0) return;
-    size_t i = 0;
-    for (; i < dstSize - 1 && src[i] != '\0'; ++i)
-        dst[i] = src[i];
-    dst[i] = '\0';
-}
-
 // ---------------------------------------------------------------------------
 // VSTPluginMain forward declaration (used for dladdr content path)
 // ---------------------------------------------------------------------------
@@ -136,60 +132,40 @@ extern "C" AEffect* VSTPluginMain(audioMasterCallback audioMaster);
 // Plugin instance state
 // ---------------------------------------------------------------------------
 
-// Fixed-capacity event buffer for the audio thread (no allocations).
+// A block can hold 1024 host events and a separate All Sound Off at its front.
 struct EventBuffer
 {
-    static constexpr size_t kCapacity = 1024;
-    synthyboy::Event slots[kCapacity];
+    static constexpr size_t kHostCapacity = 1024;
+    synthyboy::Event slots[kHostCapacity + 1];
     size_t count = 0;
-
-    void push(const synthyboy::Event& ev) noexcept
-    {
-        if (count < kCapacity)
-        {
-            slots[count++] = ev;
-            return;
-        }
-        // Buffer is full.
-        if (ev.type != synthyboy::Event::NoteOff)
-        {
-            // Not a note-off: it may replace the last element (newest value wins), but never a note-off,
-            // which would leave a note hanging; then the new event is the one that is dropped.
-            if (slots[count - 1].type != synthyboy::Event::NoteOff)
-            {
-                synthyboy::Event e = ev;
-                if (count >= 2 && e.frame < slots[count - 2].frame) e.frame = slots[count - 2].frame;
-                slots[count - 1] = e;
-            }
-            return;
-        }
-        // Note-off when full: search backwards for the last element that is NOT
-        // a note-off, remove it by shifting following elements down by one,
-        // then append this note-off at the end.
-        // If every element is a note-off, drop the new one.
-        int replaceIdx = -1;
-        for (int i = static_cast<int>(count) - 1; i >= 0; --i)
-        {
-            if (slots[static_cast<size_t>(i)].type != synthyboy::Event::NoteOff)
-            {
-                replaceIdx = i;
-                break;
-            }
-        }
-        if (replaceIdx < 0)
-            return;  // every element is a note-off: drop the new one
-        // Shift elements [replaceIdx+1 .. count-1] down by one
-        for (int i = replaceIdx + 1; i < static_cast<int>(count); ++i)
-            slots[static_cast<size_t>(i - 1)] = slots[static_cast<size_t>(i)];
-        // Append the note-off at the end; frame = max(ev.frame, slots[count-2].frame)
-        synthyboy::Event e = ev;
-        if (count >= 2 && e.frame < slots[count - 2].frame)
-            e.frame = slots[count - 2].frame;
-        slots[count - 1] = e;
-    }
-
-    void clear() noexcept { count = 0; }
 };
+
+/** Generator and field of an oscillator/noise parameter (the same source order as the Mixer). */
+static int mixerGeneratorField (const char* key, const char*& field) noexcept
+{
+    field = nullptr;
+    if (std::strncmp (key, "osc", 3) == 0 && key[3] >= '1' && key[3] <= '4' && key[4] == '.')
+    {
+        field = key + 5;
+        return key[3] - '1';
+    }
+    if (std::strncmp (key, "noise.", 6) == 0)
+    {
+        field = key + 6;
+        return 4;
+    }
+    return -1;
+}
+
+static bool mixerGeneratorLevelField (const char* field) noexcept
+{
+    if (field == nullptr)
+        return false;
+    for (const char* name : { "level", "pan", "bus1_send", "bus2_send" })
+        if (std::strcmp (field, name) == 0)
+            return true;
+    return false;
+}
 
 struct PluginInstance;
 static void writeRealParam (PluginInstance* inst, size_t index, float parameter);
@@ -204,8 +180,14 @@ struct PluginInstance
     // Core
     std::unique_ptr<synthyboy::IEngine> engine;
     synthyboy::StateContent content;
+    int localModNode=0;
+    synthyboy_mpc::ExternalMatrixBridge externalMatrix{"/run/paramBridge.sock",synthyboy_mpc::LocalModBus::rpc};
+    synthyboy_mpc::ClipShapeImport clipShapeImport;
+#if MPCKIT_DEV_LOG
+    synthyboy_mpc::PerformanceDebug performanceDebug;
+#endif
     EventBuffer events;                                         // the events of the block being rendered (audio thread only)
-    synthyboy_mpc::EventInbox<synthyboy::Event> eventInbox;     // effProcessEvents pushes here (any thread), processReplacing takes them over at the start of its block
+    synthyboy_mpc::PlaybackInbox<synthyboy::Event> eventInbox;     // effProcessEvents pushes here (any thread), processReplacing takes them over at the start of its block
 
     // Transport
     double sampleRate = 44100.0;
@@ -230,7 +212,7 @@ struct PluginInstance
 
     // "no program" state = the loaded chunk names a program this package does not have;
     // the sound is the chunk's, the host is given index 0, the saved name is shown
-    // and saved again. Written by effSetProgram / effSetChunk and read by the program name calls and the chunk, which the host may make from different threads (review F13):
+    // and saved again. Written by effSetProgram / effSetChunk and read by the program name calls and the chunk, which the host may make from different threads:
     // programMutex guards both, and is never taken by the audio thread (processReplacing, setParameter and getParameter do not look at them).
     mutable std::mutex programMutex;
     bool noProgram = false;
@@ -266,7 +248,7 @@ struct PluginInstance
     }
 
     // Chunk buffers: owned by the plugin instance, reused across effGetChunk calls. The host reads the chunk AFTER the call returned, and may ask from two threads (an autosave worker and the UI): every call fills
-    // the next of kChunkBuffers buffers under chunkMutex, so the pointer one call returned stays valid while the next three calls are made (review F13). Never touched by the audio thread.
+    // the next of kChunkBuffers buffers under chunkMutex, so the pointer one call returned stays valid while the next three calls are made. Never touched by the audio thread.
     static constexpr size_t kChunkBuffers = 4;
     std::mutex chunkMutex;
     std::vector<char> chunkBuffers[kChunkBuffers];
@@ -279,11 +261,110 @@ struct PluginInstance
     std::atomic<float> paramMirror[synthyboy::kMaxParams];
     std::atomic<float> paramUndo[synthyboy::kMaxParams];   // the value a parameter had before the host's last change of it (NaN: none): see writeRealParam
 
+    // The host and the save see the desired masks; the old masks stay audible
+    // while content is prepared. One word orders edits against both transitions.
+    static constexpr int kMixerBits = synthyboy::kMixerStripCount;
+    static constexpr int kMixerPairBits = 2 * kMixerBits;
+    static constexpr uint32_t kMixerMask = (1u << kMixerBits) - 1u;
+    static constexpr uint32_t kMixerPairMask = (1u << kMixerPairBits) - 1u;
+    static constexpr uint64_t kMixerPending = 1ull << (2 * kMixerPairBits);
+    static_assert (2 * kMixerPairBits < 64 && std::atomic<uint64_t>::is_always_lock_free, "lock-free mixer state");
+    std::atomic<uint64_t> mixerState { 0 };
+
+    static uint32_t mixerDesired (uint64_t state) noexcept { return static_cast<uint32_t> (state) & kMixerPairMask; }
+    static uint32_t mixerAudible (uint64_t state) noexcept { return static_cast<uint32_t> (state >> kMixerPairBits) & kMixerPairMask; }
+
+    bool mixerBit (int strip, bool solo) const noexcept
+    {
+        if (strip < 0 || strip >= kMixerBits)
+            return false;
+        return (mixerDesired (mixerState.load()) & (1u << (strip + (solo ? kMixerBits : 0)))) != 0;
+    }
+
+    /** Recheck the live generator power at the host write boundary, not the last painted skin or Q bank.
+        Filter and FX bypass are signal-routing states, not disabled controls. */
+    bool mixerStripEditable (int strip) const noexcept
+    {
+        const auto& p = synthyboy::MixerRouteParams::get();
+        const int power = strip >= 0 && strip < 4 ? p.oscOn[strip] : strip == 4 ? p.noiseOn : -1;
+        return power < 0 || paramMirror[power].load (std::memory_order_relaxed) >= 0.5f;
+    }
+
+    bool mixerParamEditable (int param, bool destinationOnly = false) const noexcept
+    {
+        if (param < 0 || static_cast<size_t> (param) >= synthyboy::paramCount())
+            return true;
+        const char* field = nullptr;
+        const int strip = mixerGeneratorField (synthyboy::paramTable()[param].key, field);
+        const bool destination = field != nullptr && std::strcmp (field, "destination") == 0;
+        return strip < 0 || (! destination && (destinationOnly || ! mixerGeneratorLevelField (field)))
+            || mixerStripEditable (strip);
+    }
+
+    bool mixerHostParamEditable (int param) const noexcept
+    {
+        return ! nativeMixerActive.load (std::memory_order_relaxed) || mixerParamEditable (param);
+    }
+
+    bool mixerDestinationEditable (int handle) const noexcept
+    {
+        // Direct destination lists are UI gestures even when their popup hides the Mixer markers.
+        return mixerParamEditable (synthyboy_mpc::hostmap::internalToEngine (handle), true);
+    }
+
+    void captureMixer (synthyboy::ParamValues& values) const noexcept
+    {
+        const uint32_t bits = mixerDesired (mixerState.load());
+        values.mixerMute = bits & kMixerMask;
+        values.mixerSolo = bits >> kMixerBits;
+    }
+
+    void syncAudibleMixer() noexcept
+    {
+        if (! engine)
+            return;
+        uint32_t bits;
+        do
+        {
+            bits = mixerAudible (mixerState.load());
+            engine->setMixerMasks (bits & kMixerMask, bits >> kMixerBits);
+        } while (mixerAudible (mixerState.load()) != bits);
+    }
+
+    void stageMixer (const synthyboy::ParamValues& values) noexcept
+    {
+        const uint32_t desired = (values.mixerMute & kMixerMask) | ((values.mixerSolo & kMixerMask) << kMixerBits);
+        uint64_t previous = mixerState.load();
+        while (! mixerState.compare_exchange_weak (previous,
+            kMixerPending | (static_cast<uint64_t> (mixerAudible (previous)) << kMixerPairBits) | desired))
+        {}
+    }
+
+    void publishMixer() noexcept
+    {
+        uint64_t previous = mixerState.load();
+        uint64_t desired;
+        do { desired = mixerDesired (previous); }
+        while (! mixerState.compare_exchange_weak (previous, (desired << kMixerPairBits) | desired));
+        syncAudibleMixer();
+    }
+
+    void setMixerBit (int strip, bool solo, bool enabled) noexcept
+    {
+        if (strip < 0 || strip >= kMixerBits)
+            return;
+        const uint64_t bit = 1u << (strip + (solo ? kMixerBits : 0));
+        uint64_t previous = mixerState.load();
+        uint64_t mask;
+        do { mask = (previous & kMixerPending) ? bit : (bit << kMixerPairBits) | bit; }
+        while (! mixerState.compare_exchange_weak (previous, enabled ? previous | mask : previous & ~mask));
+        if ((previous & kMixerPending) == 0)
+            syncAudibleMixer();
+    }
+
     // Output stage: the make-up gain of the MPC shell (synthyboy::kMakeupGainDb, applied once in the constructor) and the look-ahead peak limiter behind it (the setting LIMIT, below).
     // Only the audio thread calls process(); prepare() runs with the engine's prepare (effMainsChanged, the host is not processing then).
     synthyboy_mpc::OutputStage outputStage;
-    // All Sound Off requests of the host side (effStopProcess, effMainsChanged (0)): the audio thread puts one event at the front of its next block (processReplacing).
-    std::atomic<bool> soundOffPending { false };
     std::atomic<unsigned> soundOffRequests { 0 };
     // The output limiter is a shell setting saved as "mpcOutputLimiter". Its native Master handle reflects the actual stage state.
     // SYNTHYBOY_MPC_OUTPUT_LIMITER forces the stage state for tests (output_stage.h).
@@ -323,7 +404,7 @@ struct PluginInstance
     std::atomic<int> latencyReported { 0 };
     int latencyNow() const noexcept { return (engine ? engine->latencySamples() : 0) + outputStage.latencySamples(); }
 
-    // ---- the life of the instance towards the host (robustness review F5, F12) ----
+    // ---- the life of the instance towards the host ----
     // closing: effClose has begun. From that moment no thread of this instance calls the host (the gate below answers 0 at once), every loop of ours stops at its next look, and nothing new is started.
     // hostKnows: the host has called the dispatcher at least once, so it holds the AEffect pointer: a callback for an effect the host has not registered yet (before VSTPluginMain returned and the host
     // stored the pointer) never happens - the display thread waits for this flag before its first callback and keeps every report due.
@@ -380,32 +461,6 @@ struct PluginInstance
         {
             if (inst.nativeMixerActive.exchange (active, std::memory_order_relaxed) != active)
                 inst.markOverlayReportDue();
-        }
-        void setNativeMixerStripVisuals (int strip, int soloVisual, int muteVisual) noexcept override
-        {
-            if (strip >= 0 && strip < nativeui::kMixerStrips)
-            {
-                inst.nativeMixerSoloVisual[strip].store (std::clamp (soloVisual, 0, nativeui::mixer::kLastVisualState), std::memory_order_release);
-                inst.nativeMixerMuteVisual[strip].store (std::clamp (muteVisual, 0, nativeui::mixer::kLastVisualState), std::memory_order_release);
-            }
-        }
-        void setMixerSolo (int strip, bool solo) noexcept override
-        {
-            if (inst.engine != nullptr)
-                inst.engine->setMixerSolo (strip, solo);
-        }
-        void setMixerMute (int strip, bool mute) noexcept override
-        {
-            if (inst.engine != nullptr)
-                inst.engine->setMixerMute (strip, mute);
-        }
-        bool mixerSolo (int strip) const noexcept override
-        {
-            return inst.engine != nullptr && inst.engine->mixerSolo (strip);
-        }
-        bool mixerMute (int strip) const noexcept override
-        {
-            return inst.engine != nullptr && inst.engine->mixerMute (strip);
         }
         void setNativeEnvEditor (bool active, const nativeui::FxCell* fields) noexcept override { inst.nativeEnvEditor.publish (active ? 1 : 0, fields); }
         void suspendNativeEnvEditor() noexcept override { inst.nativeEnvEditor.suspend(); }
@@ -559,7 +614,7 @@ struct PluginInstance
                 return;
             }
             inst.nativeFilterRetireDue.store (false, std::memory_order_release);
-            for (int i = 0; i < 2 * nativeui::kFilterCurveFields; ++i)
+            for (int i = 0; i < nativeui::kFilterCurveStateValues; ++i)
                 inst.nativeFilterCurve[i].store (fields != nullptr ? fields[i] : 0.0f, std::memory_order_relaxed);
             for (int i = 0; i < nativeui::kFilterIndicators; ++i)
                 inst.nativeFilterIndicators[i].store (indicators != nullptr ? indicators[i] : 0, std::memory_order_relaxed);
@@ -575,20 +630,30 @@ struct PluginInstance
             const auto preset = inst.stateGeneration.load (std::memory_order_acquire);
             if (preset != inst.nativePzToolbarPreset.load (std::memory_order_relaxed))
                 inst.nativePzActions.invalidate();
-            nativeui::FxCell bindings[2] {};
+            nativeui::FxCell bindings[nativeui::kPzActionSlots] {};
             if (filter >= 1 && filter <= 2)
-                bindings[filter - 1] = {filter, 0, nativeui::kFxDial};
+                for (int action = nativeui::pz::Back; action <= nativeui::pz::Apply; ++action)
+                    bindings[2 * (action - 1) + filter - 1] = {filter, action, nativeui::kFxToggle};
             inst.nativePzActions.publish (filter, bindings);
             inst.nativePzToolbarPreset.store (preset, std::memory_order_release);
             inst.nativePzPresentation.store (filter | (availability << 2), std::memory_order_release);
         }
-        bool takeNativePzAction (int filter, float& value) noexcept override
+        bool takeNativePzAction (int filter, int& action) noexcept override
         {
-            if (inst.nativePzToolbarPreset.load (std::memory_order_acquire) != inst.stateGeneration.load (std::memory_order_acquire)
-                || ! inst.nativePzActions.take (filter - 1, {filter, 0, nativeui::kFxDial}, value))
+            if (inst.nativePzToolbarPreset.load (std::memory_order_acquire) != inst.stateGeneration.load (std::memory_order_acquire))
                 return false;
-            inst.nativePzAcks[filter - 1] = true;
-            return true;
+            for (int command = nativeui::pz::Back; command <= nativeui::pz::Apply; ++command)
+            {
+                const int slot = 2 * (command - 1) + filter - 1;
+                float value;
+                if (inst.nativePzActions.take (slot, {filter, command, nativeui::kFxToggle}, value))
+                {
+                    inst.nativePzAcks[slot] = true;
+                    action = command;
+                    return true;
+                }
+            }
+            return false;
         }
         void setNativeOscState (const nativeui::osc::ViewState& state) noexcept override
         {
@@ -763,6 +828,8 @@ struct PluginInstance
             if (! inst.nativeModTargets.take (state, slot, value))
                 return false;
             inst.nativeModTargetAcks[slot] = true;
+            if (slot == nativeui::targets::Page && value < 0.5f)
+                inst.nativeModTargetAcks[nativeui::targets::kPrevPage] = true;   // the Previous handle was pressed: its value returns to 0
             return true;
         }
         void setNativeModMatrix (int view, const nativeui::FxCell* fields, const int* rows) noexcept override
@@ -995,6 +1062,31 @@ struct PluginInstance
             if (inst.uiFullOpen.exchange (open, std::memory_order_relaxed) != open)
                 inst.markOverlayReportDue();   // the display thread reports the frame at once
         }
+        void requestExternalCatalog(int track,const std::string& target) override {inst.externalMatrix.request(track,target);inst.displayWake.wake();}
+        std::shared_ptr<const synthyboy_mpc::BridgeCatalog> externalCatalog() const override {return inst.externalMatrix.catalog();}
+        void setExternalTarget(const synthyboy::ContentExternalTarget& target,unsigned project) override
+        {inst.externalMatrix.edit({target,project,inst.stateGeneration.load(std::memory_order_acquire)});inst.displayWake.wake();}
+        bool modSlotResetPending (int slot) const override
+        { return inst.externalMatrix.resetPending(slot,stateGeneration()); }
+        void resetModSlotContent (int slot) override
+        {
+            synthyboy::ContentExternalTarget empty;
+            empty.slot = slot;
+            inst.externalMatrix.edit({empty,0,stateGeneration(),true});
+            inst.displayWake.wake();
+        }
+        synthyboy::ContentExternalTarget externalTarget (int slot) const override
+        {
+            return inst.externalMatrix.pendingTarget(slot,stateGeneration(),[&] { return IInstanceView::externalTarget(slot); });
+        }
+        bool externalModActive (int slot) const noexcept override { return inst.externalMatrix.modActive (slot); }
+        bool externalArmed(int slot) const noexcept override {return !inst.externalMatrix.slotPending(slot,stateGeneration())&&inst.externalMatrix.armed(slot);}
+        synthyboy_mpc::ExternalBlock externalBlocked(int slot) const noexcept override {return inst.externalMatrix.blocked(slot);}
+        uint64_t requestClipShape() override {return inst.clipShapeImport.request();}
+        uint64_t previewClipWrite(std::vector<synthyboy::ContentClipNote> notes) override {return inst.clipShapeImport.preview(std::move(notes));}
+        uint64_t confirmClipWrite(uint64_t ticket) override {return inst.clipShapeImport.write(ticket);}
+        void cancelClipPreview() override {inst.clipShapeImport.cancelPreview();}
+        std::shared_ptr<const synthyboy_mpc::ClipShapeResult> clipShapeResult() override {return inst.clipShapeImport.result();}
         std::shared_ptr<const synthyboy::StateContent> content() const override { const auto p = std::atomic_load (&inst.overlayContent); return p ? p->state : nullptr; }
         synthyboy_mpc::overlay::OscContentSnapshot oscContent() const override
         {
@@ -1076,6 +1168,9 @@ struct PluginInstance
         const synthyboy_mpc::overlay::OscContentSnapshot snapshot { std::make_shared<const synthyboy::StateContent> (content),
                                                                   engine ? engine->preparedOscContent() : nullptr };
         std::atomic_store (&overlayContent, std::make_shared<const synthyboy_mpc::overlay::OscContentSnapshot> (snapshot));
+#if MPCKIT_DEV_LOG
+        performanceDebug.setContentBytes(snapshot.prepared?snapshot.prepared->bytes:0);
+#endif
         for (int o = 0; o < 4; ++o)   // the Q knob of a table stepper reads these (qWrite): a file table is loaded for the oscillator
         {
             bool has = false;
@@ -1117,6 +1212,7 @@ struct PluginInstance
     // audible state together when it is ready; the previous preset keeps sounding unchanged until then. A newer load or a chunk load moves programLoadSerial under contentMutex, and a job whose serial is
     // no longer the latest drops its result. Offline tools ask for the synchronous load with synchronousLoads (effVendorSpecific, kVendorSynchronousLoads).
     std::atomic<uint64_t> programLoadSerial { 0 };            // the latest state change of any kind; written under contentMutex
+    std::atomic<bool> localModTransition { false };
     std::atomic<bool> programLoadPending { false };           // a program load is waiting for its content
     std::atomic<bool> synchronousLoads { false };             // offline use: effSetProgram applies everything before it returns
     std::atomic<unsigned> programLoadsApplied { 0 }, programLoadsDropped { 0 };   // diagnostics, the tests
@@ -1131,11 +1227,21 @@ struct PluginInstance
     std::atomic<int> wtStepMail[4] {};                         // the Q knob of an oscillator whose table is a file: steps (-1 / +1, summed) the overlay turns into "the previous / next file of the category"
     std::atomic<bool> wtFileLoaded[4] {};                      // the content has a wavetable file for oscillator 1 .. 4 (set by publishOverlayContent)
     static int keyIndex (const char* key) noexcept { const synthyboy::ParamInfo* p = synthyboy::findParamByKey (key); return p != nullptr ? static_cast<int> (p - synthyboy::paramTable()) : -1; }
+    const int voiceControlPower = keyIndex ("voicectl.on");
+    bool voiceControlEnabled() const noexcept { return voiceControlPower >= 0 && paramMirror[voiceControlPower].load (std::memory_order_relaxed) >= 0.5f; }
+    bool voiceControlEditBlocked (int t) const noexcept
+    {
+        return t >= 0 && t < static_cast<int> (synthyboy::paramCount()) && t != voiceControlPower
+            && std::strncmp (synthyboy::paramTable()[t].key, "voicectl.", 9) == 0 && ! voiceControlEnabled();
+    }
     int wtParam[4] = { keyIndex ("osc1.wavetable"), keyIndex ("osc2.wavetable"), keyIndex ("osc3.wavetable"), keyIndex ("osc4.wavetable") };
     /** The Q knob's write of a table index. A stepped Q knob on oscN.wavetable while the oscillator plays a FILE table (the parameter is "Preset table" and the content has the file) does not move the parameter
         to the neighbouring built-in table: it leaves one step for the overlay, which loads the previous / next file of the category (wavetable_catalogue.h). Atomics only (the host's thread or the audio thread). */
     void qWrite (int t, float normalised) noexcept
     {
+        if (voiceControlEditBlocked (t)) return;
+        if (! mixerHostParamEditable (t))
+            return; // the current skin/Q group will be refreshed; a queued turn must not edit a powered-off source
         for (int o = 0; o < 4; ++o)
             if (t == wtParam[o] && t >= 0 && wtFileLoaded[o].load (std::memory_order_relaxed))
             {
@@ -1266,6 +1372,25 @@ struct PluginInstance
     // ---- Unified MPC Undo History ring for StateContent curves/shapes (kContentUndoRev, 0..255) ----
     // The ring (content_undo_ring.h) holds only the four curve members (content_undo_curves.h); changed under `contentMutex`; its rev () is read by getParameter without it.
     synthyboy_mpc::ContentUndoRing<synthyboy_mpc::ContentCurves> contentUndo;
+    std::atomic<int> contentUndoWanted { -1 };   // the undo step the host asked for through setParameter (-1 none): applied by contentUndoPoll () on the display thread, so the host's thread neither locks nor allocates
+
+    /** Display thread: moves the curves to the undo step the host asked for. */
+    void contentUndoPoll()
+    {
+        const int targetRev = contentUndoWanted.exchange (-1, std::memory_order_acq_rel);
+        if (targetRev < 0 || ! engine)
+            return;
+        std::lock_guard<std::mutex> guard (contentMutex);
+        if (targetRev == contentUndo.rev())
+            return;
+        synthyboy_mpc::ContentCurves curves;
+        if (contentUndo.moveTo (targetRev, curves))
+        {
+            synthyboy_mpc::applyCurves (content, curves);
+            engine->setContent (content);
+            publishOverlayContent();
+        }
+    }
     std::atomic<bool> filterCurveFinalDue[2] {};
 
     void notifyContentUndoHost (AEffect* e, int rev)
@@ -1437,6 +1562,75 @@ struct PluginInstance
     // After effSetProgram the request is discarded (program epoch): the host reads the names again by itself.
     synthyboy_mpc::MacroNameQueue macroNameQueue;
     std::atomic<bool> macroNamesDue { false };
+    struct ExternalSlewState
+    {
+        int source=0;
+        uint64_t generation=0;
+        float value=0;
+        std::chrono::steady_clock::time_point at{};
+    };
+    std::array<ExternalSlewState,synthyboy::kNumModSlots> externalSlewState{};
+    void externalMatrixPoll()
+    {
+        // Content edits are processed even when the external bridge has never been enabled.
+        // Lock order: contentMutex, then the edit queue; overlay queries never acquire contentMutex.
+        const uint64_t generation=stateGeneration.load(std::memory_order_acquire);
+        externalMatrix.syncGeneration(generation);
+        const auto edits=externalMatrix.pendingEdits(generation);
+        if(!edits.empty())
+        {
+            std::lock_guard<std::mutex> lock(contentMutex);
+            if(generation!=stateGeneration.load(std::memory_order_acquire))return;
+            bool changed=false, curvesChanged=false;
+            for(const auto& e:edits)
+            {
+                const int slot=e.target.slot;
+                externalSlewState[slot]={};
+                const auto applied=synthyboy_mpc::ModSlotEdits::apply(content,e);
+                changed |= applied.target || applied.curves;
+                curvesChanged |= applied.curves;
+                if(e.target.valid())externalMatrix.arm(e);
+                else externalMatrix.disarm(slot);
+            }
+            if(curvesChanged&&engine&&!programLoadPending.load(std::memory_order_acquire))
+                engine->setContent(content);
+            if(changed)publishOverlayContent();
+            requestNativeControlNames();
+        }
+        externalMatrix.acknowledgeEdits(edits,generation);
+        if(!externalMatrix.enabled()||programLoadPending.load(std::memory_order_acquire))return;
+        auto snapshot=std::atomic_load(&overlayContent);
+        synthyboy::LiveValues live; bool have=false;
+        externalMatrix.poll(generation,snapshot?snapshot->state.get():nullptr,[&](int slot,float& value,bool& sourceBi,float& amount,bool& routeBi){
+            if(generation!=stateGeneration.load(std::memory_order_acquire))return false;
+            const auto sp=synthyboy::modSlotParams(slot);
+            const auto plain=[&](int p){return p>=0?paramMirror[p].load(std::memory_order_relaxed):0.0f;};
+            const int src=static_cast<int>(plain(sp.source));
+            if(src<1||src>static_cast<int>(synthyboy::modSourceCount())||plain(sp.destination)!=0||!synthyboy_mpc::externalSourceSupported(src)){externalMatrix.disarm(slot);return false;}
+            if(plain(sp.bypass)>=0.5f)return false;
+            if(!have){if(!engine||!engine->copyReadout(live)||!live.block)return false;have=true;}
+            const auto raw=live.source[src-1];if(!std::isfinite(raw))return false;
+            value=synthyboy_mpc::externalUnit(raw,synthyboy_mpc::externalReadoutBipolar(src));
+            auto& slew=externalSlewState[slot];
+            const auto now=std::chrono::steady_clock::now();
+            if(slew.source==src&&slew.generation==generation&&slew.at.time_since_epoch().count()!=0)
+                value=synthyboy_mpc::externalSlew(slew.value,value,plain(sp.rise),plain(sp.fall),std::chrono::duration<float>(now-slew.at).count());
+            slew={src,generation,value,now};
+            value=synthyboy_mpc::externalShape(value,plain(sp.power));
+            sourceBi=false;routeBi=plain(sp.bipolar)>=0.5f;
+            const int aux=static_cast<int>(plain(sp.auxSource));
+            float factor=std::clamp(plain(sp.auxOutput)/100.0f,0.0f,2.0f);
+            if(aux!=0)
+            {
+                if(!synthyboy_mpc::externalSourceSupported(aux)||!std::isfinite(live.source[aux-1]))return false;
+                factor=synthyboy_mpc::externalAux(synthyboy_mpc::externalUnit(live.source[aux-1],synthyboy_mpc::externalReadoutBipolar(aux)),plain(sp.auxPower),plain(sp.auxInv)>=0.5f,factor);
+            }
+            const bool gate=synthyboy_mpc::externalDelayOpen(live.newestVoiceAgeSeconds,plain(sp.delay),plain(sp.delayBeats),plain(sp.delaySync)>=0.5f,overlayBpm.load(std::memory_order_relaxed));
+            amount=gate?std::clamp(plain(sp.amount)/100.0f,-1.0f,1.0f)*factor:0.0f;return true;
+        });
+
+    }
+
     void macroNamePoll()
     {
         std::string names[synthyboy::kNumMacros];
@@ -1535,12 +1729,16 @@ struct PluginInstance
                     ContentResult result;
                     result.next = std::move (next);
                     const bool ok = request.kind == 0 ? prepareWavetable (request, store, result) : prepareSample (request, store, result);
-                    if (ok && ! closing.load())
+                    if (ok && ! synthyboy::validateContent (result.next))
+                        result.error = request.kind == 0 ? synthyboy::wavetableRefusalText ("the name cannot be kept in the state")
+                                                         : "the selected file cannot be saved in the project";
+                    else if (ok && ! closing.load())
                     {
                         auto decoded = synthyboy::synth::ContentSet::build (result.next, &store);
                         const int slot = request.osc - 1;
                         const bool valid = decoded && (request.kind == 0 ? decoded->userTable[slot] != nullptr :
-                            request.kind == 1 ? decoded->sample[slot].valid : decoded->instrument[slot] != nullptr);
+                            request.kind == 1 ? decoded->sample[slot].valid :
+                            decoded->instrument[slot] && decoded->instrument[slot]->numMissing() == 0);
                         if (valid)
                             result.decoded = std::move (decoded);
                         else
@@ -1584,11 +1782,6 @@ struct PluginInstance
         }
         auto& next = result.next;
         synthyboy::attachWavetable (next, request.osc, ref, std::string(), frames);
-        if (! synthyboy::validateContent (next))
-        {
-            why = synthyboy::wavetableRefusalText ("the name cannot be kept in the state");
-            return false;
-        }
         if (wtParam[request.osc - 1] >= 0)
         {
             const synthyboy::ParamInfo& p = synthyboy::paramTable()[wtParam[request.osc - 1]];
@@ -1603,8 +1796,8 @@ struct PluginInstance
     }
     static std::string baseName (const std::string& path) { const size_t s = path.rfind ('/'); return s == std::string::npos ? path : path.substr (s + 1); }
     static std::string dirName (const std::string& path) { const size_t s = path.rfind ('/'); return s == std::string::npos ? std::string() : path.substr (0, s); }
-    /** kind 1: a WAV file becomes the content sample of oscillator `osc` (copied into the content store, the root note from its name). kind 2: an SFZ file is referenced where it lies (its folder is a pack
-        of the store: the samples it names are read from there); a WAV file becomes an instrument of one zone over the keyboard (stored with its own SFZ). The engine gets the new content; the chunk keeps the reference. */
+    /** A sample WAV or a MULTI instrument is imported into the user store. The engine gets the new content after successful preparation;
+        the saved chunk refers to the managed copy, independent of the source drive. */
     bool prepareSample (const ContentRequest& request, synthyboy::UserContentStore& store, ContentResult& result)
     {
         const auto& path = request.path;
@@ -1632,22 +1825,29 @@ struct PluginInstance
         synthyboy::SampleLoopSettings loop;
         if (kind == 2 && sfz)
         {
-            const std::string folder = dirName (path), pack = baseName (folder), root = dirName (folder);
-            if (pack.empty() || root.empty() || pack.find (':') != std::string::npos || name.find (':') != std::string::npos)
+            const std::string sfzText (bytes.begin(), bytes.end());
+            const auto instrument = synthyboy::multisample::parseSfz (sfzText);
+            if (instrument.regions.empty() || instrument.regions.size() > synthyboy::kMaxContentInstrumentZones)
             {
-                why = "the SFZ file must lie in a folder of its own";
+                why = "the SFZ has no supported regions or has too many";
                 return false;
             }
-            store.addPackRoot (root);
-            result.roots.push_back (root);
-            ref.pack = pack;
-            ref.file = name;
-            ref.name = synthyboy::fileStemOf (name);
-            int zones = 0;
-            const std::string sfzText (bytes.begin(), bytes.end());
-            for (size_t at = sfzText.find ("<region>"); at != std::string::npos; at = sfzText.find ("<region>", at + 8))
-                ++zones;
-            synthyboy::attachInstrument (next, osc, ref, zones);
+            std::set<std::string> paths;
+            for (const auto& region : instrument.regions)
+                paths.insert (region.sample);
+            const synthyboy::DirectoryContentStore source (path.find ('/') == std::string::npos ? "." : dirName (path));
+            const auto readSample = [&] (const std::string& sample, std::vector<uint8_t>& out)
+            {
+                synthyboy::ContentFileRef sampleRef;
+                sampleRef.file = sample;
+                return ! closing.load (std::memory_order_relaxed) && source.readFile (sampleRef, out);
+            };
+            if (! store.addInstrument (name, sfzText, { paths.begin(), paths.end() }, readSample, ref))
+            {
+                why = "could not store the SFZ and its samples";
+                return false;
+            }
+            synthyboy::attachInstrument (next, osc, ref, static_cast<int> (instrument.regions.size()));
         }
         else
         {
@@ -1673,7 +1873,12 @@ struct PluginInstance
                 const int key = rootNote >= 0 ? rootNote : 60;
                 const std::string stem = synthyboy::sanitizeFileStem (synthyboy::fileStemOf (name));
                 const std::string text = "<region> sample=" + stem + ".wav lokey=0 hikey=127 pitch_keycenter=" + std::to_string (key) + " loop_mode=no_loop\n";
-                if (! store.addInstrument (stem, text, { { stem + ".wav", bytes } }, ref))
+                const auto readSample = [&] (const std::string&, std::vector<uint8_t>& out)
+                {
+                    out = std::move (bytes);
+                    return true;
+                };
+                if (! store.addInstrument (stem, text, { stem + ".wav" }, readSample, ref))
                 {
                     why = "could not store the instrument";
                     return false;
@@ -1866,21 +2071,18 @@ struct PluginInstance
     static bool isNativeUiParam (VstInt32 index) noexcept { return index >= nativeUiBase() && index < nativeUiBase() + nativeui::kCount; }
     std::atomic<float> nativeStereoMeters[nativeui::kMixerStereoFields * nativeui::kMixerStrips] {};
     std::atomic<bool> nativeMetersDue { false }, nativeModBoardDue { false };
-    bool mixerVisualsReported = false;
-    std::atomic<bool> mixerHandlesDue { false };   // the masks were replaced (a state load): the display thread tells the host the 20 handle values (nativeMixerPoll)
+    std::atomic<bool> mixerVisualsDue { true };   // cold state or a host write: report current visuals even while the Mixer is hidden
+    std::atomic<bool> mixerHandlesDue { false };   // the masks were replaced (a state load): the display thread tells the host the 19 exported control values (nativeMixerPoll)
     float nativeUiReported[nativeui::kCount] {};   // display thread only
     std::atomic<bool> nativeMixerActive { false };   // the native Mixer strips are on screen
     int nativeVoiceDisplayedRow = -1;   // display thread only
-    static constexpr long long kNativePaintWindowMs = 150;
-    /** A Q group change by the user (a page or sub-tab switch) lets the host paint the new page before the plugin-wide metadata re-read (audioMasterUpdateDisplay: the host asks the name, label, display and
-        properties of every one of its parameters on its main thread). Upper bound of the Key 61 paint of Master/Voice: 435-467 ms (docs/dsp-knowledge/mpc-display.md). A program change does not use this wait: it asks for no refresh at all. */
-    static constexpr long long kPageSwitchSettleMs = 2500;
+    /** A Q group change by the user (a page or sub-tab switch) asks for the plugin-wide metadata re-read (audioMasterUpdateDisplay: the host asks the name, label, display and properties of every one of its
+        parameters on its main thread). It is sent by the display tick AFTER the one that raised the request, so the page's controls are published to the host first; no timer is involved, and requests
+        raised in the same tick are one refresh. A program change does not use this path: it asks for no refresh at all. */
     bool pageSwitchNamesPending = false;
-    bool nativeNamesAwaitingPaint = false;
-    long long nativePagePaintUntil = -1;
-    long long proxyNamesRequestedAt = -1;   // display thread only: the first request of the pending refresh
-    long long proxyNamesLastAt = -1;        // display thread only: the latest request (trailing-edge settle of a page-switch burst)
-    static constexpr long long kPageSwitchMaxMs = 5000;   // a burst of page switches defers the metadata refresh at most this long
+    unsigned long long proxyFlushTick = 0;          // display thread only: the number of display ticks (qPoll) so far
+    unsigned long long proxyNamesRequestTick = 0;   // display thread only: the tick number at the latest request
+    long long proxyNamesRequestedAt = -1;   // display thread only: the first request of the pending refresh (-1 = none pending)
     std::array<std::atomic<int>, nativeui::kMixerStrips> nativeMixerSoloVisual {};
     std::array<std::atomic<int>, nativeui::kMixerStrips> nativeMixerMuteVisual {};
     nativeui::FxCellBank nativeFxCells;
@@ -1939,10 +2141,10 @@ struct PluginInstance
         (requestNativeControlNames() ? notice.refreshes : notice.discarded).fetch_add (1, std::memory_order_relaxed);
     }
     nativeui::FilterCellBank nativeFilter;
-    nativeui::NativeCellBank<2> nativePzActions;
+    nativeui::NativeCellBank<nativeui::kPzActionSlots> nativePzActions;
     std::atomic<uint64_t> nativePzToolbarPreset {};
     std::atomic<int> nativePzPresentation {0};
-    std::array<bool, 2> nativePzAcks {};
+    std::array<bool, nativeui::kPzActionSlots> nativePzAcks {};
     std::mutex oscPresentationMutex;
     std::atomic<bool> preparedOscTabDue { false }, preparedOscSettingsDue { false }, preparedOscDetailDue { false };
     nativeui::osc::Bank nativeOsc;
@@ -1979,20 +2181,20 @@ struct PluginInstance
     std::atomic<bool> nativeMasterClearPending { false }, nativeMasterClearAck { false };
     std::array<std::atomic<int>, nativeui::mod::kRows> nativeModRows {};
     std::atomic<bool> nativeOscWaveViewShown { false };   // kOscWaveViewShown, written by OscPageUi, read-only for the host
-    nativeui::fxcpu::Flags nativeFxCpu;  // exact 0/1 FX CPU marker flags (kFxCpu + 0 .. 8), written by FxUi, read-only for the host
+    nativeui::fxcpu::Flags nativeFxCpu;  // exact 0/1 FX CPU marker flags (kFxCpu + 0 .. 9), written by FxUi, read-only for the host
     std::array<std::atomic<int>, nativeui::mod::kRows> nativeModLive {};   // 0/1 per matrix row (kModLive + 0 .. 6), written by ModUi, read-only for the host
     nativeui::NativeCellBank<nativeui::kMacroTargetCount> nativeMacroTargets;
     std::atomic<uint64_t> nativeMacroTargetPreset {};
     int nativeMacroTargetAck = -1;
     nativeui::targets::Bank nativeModTargets;
-    std::array<bool, nativeui::targets::kFields> nativeModTargetAcks {};
+    std::array<bool, nativeui::targets::kHandles> nativeModTargetAcks {};
     nativeui::NativeCellBank<nativeui::mod::kFields> nativeMod;
     nativeui::NativeCellBank<nativeui::mod::kNavigation> nativeModNavigation;
     nativeui::NativeCellBank<nativeui::moddetail::kHandles> nativeModDetailNavigation;
     nativeui::NativeCellBank<nativeui::modboard::kHandles> nativeModBoard;
     std::atomic<uint64_t> nativeModBoardPreset { 0 };
     nativeui::nativetext::Lines nativeText;           // the text lines of the Mod page (read-only native Labels)
-    nativeui::nativetext::MacroLines nativeMacroText;   // the text lines of the Macros tab: the names of the cards, the title, the count and the hint of the targets page
+    nativeui::nativetext::MacroLines nativeMacroText;   // the text lines of the Macros tab: the names and target counts of the cards
     std::atomic<int> nativeTextEntryContext { 0 };   // the native text keyboard: 0 closed, else textentry::kCtx* (the overlay thread writes, the display thread reports)
     nativeui::nativetext::BasicLines<2> nativeTextEntryLines;   // line 0 the title (the display string of the context), line 1 the text with its caret (the display string of the text)
     synthyboy_mpc::textentry::KeyPort nativeTextKeys;   // the key codes the host wrote (debounced), taken by the overlay page
@@ -2054,16 +2256,19 @@ struct PluginInstance
     std::atomic<bool> nativeOverlayReporting { false };
     std::atomic<int> nativeScreen { -1 };         // the overlay view of this instance's page on screen (IInstance::nativeScreenShown): -1 none identified / hidden, -2 another instance's page
     std::unique_ptr<nativeui::choicelist::ChoiceList> choiceSession = std::make_unique<nativeui::choicelist::ChoiceList>();
+    mutable std::array<nativeui::FxCell, nativeui::oscdetail::kMenus> oscDetailListHeld {};   // display thread only: see oscDetailListCell
+    mutable std::array<nativeui::FxCell, nativeui::oscdetail::kCells> oscDetailValueHeld {};   // the same for the value cells of the grid (the Setup choices)
     std::unique_ptr<nativeui::choicelist::Items> choiceCheck = std::make_unique<nativeui::choicelist::Items>();          // display thread only: the rows again when a row is applied
     bool nativeListWasUp = false;            // display thread only: a list was shown at the last poll (the edges schedule the host's program-name refresh)
     double nativeListRefreshAtMs = -1.0;     // display thread only: when to ask the host to read the program name again (-1: nothing due)
     uint64_t choiceListPreset = 0;   // display thread only: the state generation the open list was built for
+    bool choiceListFromMixer = false; // display thread only: the origin survives a popup covering the native markers
     int choiceListScreen = -1;       // display thread only: the overlay view it was opened on (-1: not known)
     synthyboy_mpc::listcontainer::SessionWatch choiceListWatch;   // display thread only: what the list container watches of the open session (the popup: its page markers)
-    bool choiceItems (int hostIndex, nativeui::choicelist::Items& items, int& current) const;
+    bool choiceItems (int hostIndex, nativeui::choicelist::Items& items, int& current, bool fromMixer = false) const;
     bool buildWarpItems (int paramIndex, nativeui::choicelist::Items& items, int& current) const;
     static bool isWarpTypeParam (int paramIndex) noexcept;
-    void applyChoiceSelection (AEffect* e, int handle, float chosen);
+    void applyChoiceSelection (AEffect* e, int handle, float chosen, bool fromMixer = false);
     void choiceListPoll (AEffect* e, double nowMsOverride = -1.0);
     void choiceListPublish() noexcept;
     /** Stores the 0/1 flags of the open list page (nativeui::liststate + kListCurrent) and marks the cells due when they changed; the caller holds choiceListMutex. */
@@ -2106,7 +2311,7 @@ struct PluginInstance
     int nativeEnvTagCountReported = -1;
     nativeui::voice::Bank nativeVoice;
     uint64_t nativeOscAnnounced = 0;
-    std::atomic<float> nativeFilterCurve[2 * nativeui::kFilterCurveFields] {};
+    std::atomic<float> nativeFilterCurve[nativeui::kFilterCurveStateValues] {};
     std::atomic<int> nativeFilterIndicators[nativeui::kFilterIndicators] {};
     static_assert (nativeui::kFilterIndicatorBase - nativeui::kFilterValueBase == nativeui::FilterSlots);
     static_assert (nativeui::kOscBase - nativeui::kFilterIndicatorBase == nativeui::kFilterIndicators);
@@ -2154,13 +2359,37 @@ struct PluginInstance
         return 0.0f;
     }
 
+    bool externalDestinationLabel(int parameter,char* out,size_t cap) const
+    {
+        if(parameter<0||parameter>=static_cast<int>(synthyboy::paramCount())||paramMirror[parameter].load(std::memory_order_relaxed)!=0)return false;
+        try
+        {
+            for(int slot=0;slot<synthyboy::kNumModSlots;++slot)
+                if(synthyboy::modSlotParams(slot).destination==parameter)
+                {
+                    const auto t=overlayView.externalTarget(slot);
+                    if(!t.valid())return false;
+                    const auto block=overlayView.externalBlocked(slot);
+                    const char* status=overlayView.externalArmed(slot)?"":block==synthyboy_mpc::ExternalBlock::Cycle?" CYCLE":block==synthyboy_mpc::ExternalBlock::Busy?" BUSY":" OFF";
+                    if(t.target=="local")std::snprintf(out,cap,"EXT%s SB #%d %s",status,t.track-128,t.parameterName.c_str());
+                    else std::snprintf(out,cap,"EXT%s %d %s",status,t.track,t.parameterName.c_str());
+                    return true;
+                }
+        }
+        catch(...) {return false;}
+        return false;
+    }
+
     int nativeModDisplayChoice (int field, nativeui::FxCell cell) const noexcept
     {
         namespace n = nativeui::mod;
         if (field < n::kHeaderNavigation || cell.target < 0
             || (field - n::kHeaderNavigation) % n::kRowNavigation == n::OpenMore)
             return 0;
-        return static_cast<int> (paramMirror[cell.target].load (std::memory_order_relaxed));
+        const int value=static_cast<int>(paramMirror[cell.target].load(std::memory_order_relaxed));
+        if(value==0&&(field-n::kHeaderNavigation)%n::kRowNavigation==n::OpenDestination)
+        {char label[96]{};if(externalDestinationLabel(cell.target,label,sizeof label)){uint32_t h=2166136261u;for(const unsigned char* c=reinterpret_cast<const unsigned char*>(label);*c;++c)h=(h^*c)*16777619u;return -1-static_cast<int>(h&0x3fffffffu);}}
+        return value;
     }
 
     float nativeVoiceValue (int field, nativeui::FxCell cell) const noexcept
@@ -2235,12 +2464,24 @@ struct PluginInstance
         return handle - n::kValue;
     }
 
-    float oscRootLoadView() const noexcept
+    float oscDetailPresentationValue (int offset) const noexcept
     {
         namespace n = nativeui::oscdetail;
-        for (int i = 0; i < n::kRootLoads; ++i)
-            if (nativeOscDetail.at (n::kRootLoad + i).cell().target >= 0)
-                return static_cast<float> (i + 1) / n::kRootLoads;
+        if (offset == nativeui::kOscRootLoadView)
+            return nativeOscDetail.at (n::kRootLoad).cell().target >= 0 ? 1.0f : 0.0f;
+        const int view = nativeOscDetail.layout();
+        const auto kindAt = [this] (int field) { return n::kind (nativeOscDetail.at (field).cell().kind); };
+        if (offset == nativeui::kOscSetupPitchPanel && view == n::Setup)
+        {
+            // Wave pitch mode or the non-wave pitch controls in the same card.
+            const int mode = kindAt (0);
+            return mode == n::Choice || (mode == n::Empty && kindAt (8) == n::Number && kindAt (2) == n::Toggle) ? 1.0f : 0.0f;
+        }
+        if (offset == nativeui::kOscDetailModeCaption && (view == n::Graph || view == n::GraphWithLoad))
+        {
+            const int kind = nativeOscDetail.at (n::slot (0, 1)).cell().kind;
+            return kind == n::RadioDensityMode ? 1.0f : 0.0f;
+        }
         return 0.0f;
     }
 
@@ -2249,6 +2490,19 @@ struct PluginInstance
         namespace n = nativeui::oscdetail;
         return handle >= n::kMenusBase ? nativeOscDetail.domain (n::kFirstMenuKind + handle - n::kMenusBase).cell()
                                         : nativeOscDetail.at (oscDetailField (handle)).cell();
+    }
+
+    /** The cell a list of an oscillator detail menu is bound to. The host hides the page markers while its list is up and the overlay then replaces the published detail page, so the cell seen at the opening stays the binding of the open list (display thread only: the opening, the recheck and the apply). */
+    nativeui::FxCell oscDetailListCell (int handle) const noexcept
+    {
+        namespace n = nativeui::oscdetail;
+        const auto live = oscDetailCell (handle);
+        if (handle < n::kValue || (handle >= n::kKind && handle < n::kMenusBase))
+            return live;
+        auto& held = handle < n::kMenusBase ? oscDetailValueHeld[handle - n::kValue] : oscDetailListHeld[handle - n::kMenusBase];
+        if (live.target >= 0)
+            held = live;
+        return live.target < 0 && choiceListOpen.load (std::memory_order_acquire) ? held : live;
     }
 
     float oscDetailValue (int handle, nativeui::FxCell cell) const noexcept
@@ -2290,6 +2544,8 @@ struct PluginInstance
                 return 0.0f;
             return page.source == 0 ? 1.0f : page.source == page.target - 1 ? 1.0f / 3.0f : 2.0f / 3.0f;
         }
+        if (field == n::kPrevPage)
+            return 0.0f;
         if (field >= n::kRowGate && field < n::kHandles)
         {
             const auto amount = nativeModTargets.at (n::field (field - n::kRowGate, n::Amount)).cell();
@@ -2379,7 +2635,10 @@ struct PluginInstance
         if (offset == nativeui::kOscWaveViewShown)
             return nativeOscWaveViewShown.load (std::memory_order_acquire) ? 1.0f : 0.0f;
         if (offset == nativeui::kContentUndoRev)
-            return static_cast<float> (contentUndo.rev()) / 255.0f;
+        {
+            const int wanted = contentUndoWanted.load (std::memory_order_acquire);   // a step that is asked for and not applied yet is what the host reads back
+            return static_cast<float> (wanted >= 0 ? wanted : contentUndo.rev()) / 255.0f;
+        }
         if (nativeui::isModDetailControlOffset (offset))
         {
             const int field = offset - nativeui::kModDetailControl;
@@ -2405,8 +2664,6 @@ struct PluginInstance
             return (nativeListStateBits.load (std::memory_order_acquire) & (1u << bit)) != 0 ? 1.0f : 0.0f;
         if (nativeui::isMixerSoloVisualOffset (offset))
         {
-            if (! nativeMixerActive.load (std::memory_order_relaxed))
-                return 0.0f;
             const int strip = offset - nativeui::kMixerSoloVisual;
             return static_cast<float> (std::clamp (nativeMixerSoloVisual[strip].load (std::memory_order_acquire),
                                                    0, nativeui::mixer::kLastVisualState))
@@ -2414,8 +2671,6 @@ struct PluginInstance
         }
         if (nativeui::isMixerMuteVisualOffset (offset))
         {
-            if (! nativeMixerActive.load (std::memory_order_relaxed))
-                return 0.0f;
             const int strip = offset - nativeui::kMixerMuteVisual;
             return static_cast<float> (std::clamp (nativeMixerMuteVisual[strip].load (std::memory_order_acquire),
                                                    0, nativeui::mixer::kLastVisualState))
@@ -2427,23 +2682,36 @@ struct PluginInstance
             if (idx < nativeui::mixer::kMute)
             {
                 const int strip = idx - nativeui::mixer::kSolo;
-                return engine != nullptr && engine->mixerSolo (strip) ? 1.0f : 0.0f;
+                return mixerBit (strip, true) ? 1.0f : 0.0f;
             }
             else
             {
                 const int strip = idx - nativeui::mixer::kMute;
-                return engine != nullptr && engine->mixerMute (strip) ? 1.0f : 0.0f;
+                return mixerBit (strip, false) ? 1.0f : 0.0f;
             }
         }
         if (nativeui::isMacroTargetOffset (offset))
             return 0.0f;
+        if (nativeui::isOscWarpEnabledOffset (offset))
+        {
+            const int bit = offset == nativeui::kOscWarp1Enabled ? 1 : 2;
+            return nativeOscSettings.layout() >= nativeui::osc::SettingsWavetable
+                && (nativeOscWarpMask.load (std::memory_order_relaxed) & bit) != 0 ? 1.0f : 0.0f;
+        }
+        if (offset == nativeui::kModSourceAddPosition)
+        {
+            const auto add = nativeModTargets.at (nativeui::targets::Add).cell();
+            return add.target < 0 ? 0.0f : static_cast<float> (add.source) / nativeui::targets::kAddInToolbar;
+        }
         if (nativeui::isModTargetsOffset (offset))
         {
             const int field = offset - nativeui::kModTargets;
             return nativeModTargetValue (field, nativeModTargets.at (field).cell());
         }
-        if (nativeui::isOscRootLoadOffset (offset))
-            return offset == nativeui::kOscRootLoadView ? oscRootLoadView() : 0.0f;
+        if (nativeui::isOscDetailPresentationOffset (offset))
+            return oscDetailPresentationValue (offset);
+        if (offset == nativeui::kFilterDualAvailable)
+            return nativeFilterIndicators[0].load (std::memory_order_relaxed) >= nativeui::kFilterDualAvailableBit ? 1.0f : 0.0f;
         if (nativeui::isPzToolbarOffset (offset))
         {
             const int state = nativePzPresentation.load (std::memory_order_acquire);
@@ -2511,9 +2779,6 @@ struct PluginInstance
             return nativeOscSettingValue (nativeOscSettings.at (field).cell());
         if (offset >= nativeui::kOscAbcTitle && offset < nativeui::kFxHeader)
             return offset == nativeui::kOscAbcTitle ? nativeOsc.snapshot().abcTitleValue() : 0.0f;
-        if (offset == nativeui::kOscWarpLayout)
-            return nativeOscSettings.layout() >= nativeui::osc::SettingsWavetable
-                ? static_cast<float> (nativeOscWarpMask.load (std::memory_order_relaxed)) / nativeui::osc::kLastWarpMask : 0.0f;
         if (offset >= nativeui::kFxHeader)
         {
             namespace h = nativeui::fxheader;
@@ -2567,7 +2832,7 @@ struct PluginInstance
         if (offset == nativeui::kFilterBase)
             return static_cast<float> (nativeFilter.layout()) / nativeui::kFilterLastViewFrame;
         if (offset >= nativeui::kFilterIndicatorBase)
-            return static_cast<float> (nativeFilterIndicators[offset - nativeui::kFilterIndicatorBase].load (std::memory_order_relaxed)) / nativeui::kFilterIndicatorLastFrame;
+            return static_cast<float> (nativeFilterIndicators[offset - nativeui::kFilterIndicatorBase].load (std::memory_order_relaxed) & nativeui::kFilterIndicatorLastFrame) / nativeui::kFilterIndicatorLastFrame;
         if (offset >= nativeui::kFilterValueBase)
             return nativeFilterValue (offset - nativeui::kFilterValueBase);
         if (offset >= nativeui::kLfoBase)
@@ -2593,7 +2858,7 @@ struct PluginInstance
         namespace n = nativeui::env;
         if (field == n::TagCount)   // read-only gate: shown tags / 3 (no cell behind it)
             return static_cast<float> (std::min (nativeEnvTagCount.load (std::memory_order_relaxed), 3)) / 3.0f;
-        if (target < 0 || field == n::Targets)
+        if (target < 0 || field == n::Targets || field == n::Fit)   // the two header buttons are actions: every press is a new write
             return 0.0f;
         return qReadNorm (target);
     }
@@ -2670,28 +2935,6 @@ struct PluginInstance
     {
         if (value == nativeUiReported[offset] && ! force)
             return;
-        const bool enteringLayout = nativeUiReported[offset] <= 0.0f
-            && (offset == nativeui::kFilterBase || offset == nativeui::kFxHeader
-                || offset == nativeui::kFxChain + nativeui::fxchain::View || offset == nativeui::kEnvView
-                || offset == nativeui::kPlayOsc || offset == nativeui::kPlayEnvLfo
-                || offset == nativeui::kModView || offset == nativeui::kModNavigation || offset == nativeui::kModBoardControl);
-        const bool switchingFilterLayout = offset == nativeui::kFilterBase && value != nativeUiReported[offset];
-        // Every layout change of the FX tab, not only the entry: another effect (kFxLayout, the selected item), another rack, another view of the chain.
-        const bool switchingFxLayout = (offset == nativeui::kFxLayout || offset == nativeui::kFxHeader
-                                          || offset == nativeui::kFxHeader + nativeui::fxheader::ActiveRack
-                                          || offset == nativeui::kFxChain + nativeui::fxchain::View)
-            && value != nativeUiReported[offset];
-        const bool switchingLfoLayout = offset == nativeui::kLfoBase + nativeui::lfo::kLayout
-            && value != nativeUiReported[offset];
-        const bool switchingOscLayout = (offset == nativeui::kOscBase + nativeui::osc::kVisibility
-                                           || offset == nativeui::kOscBase + nativeui::osc::kSource
-                                           || offset == nativeui::kOscSettingsView)
-            && value != nativeUiReported[offset];
-        if (value > 0.0f && (enteringLayout || switchingFilterLayout || switchingFxLayout || switchingLfoLayout || switchingOscLayout))
-        {
-            nativePagePaintUntil = steadyMs() + kNativePaintWindowMs;
-            MPCKIT_LOG ("perf", info, "layout-switch offset=%d %.3f->%.3f paintWindow=%lldms", offset, static_cast<double> (nativeUiReported[offset]), static_cast<double> (value), kNativePaintWindowMs);
-        }
         nativeUiReported[offset] = value;
         if (const int hostIdx = synthyboy_mpc::hostmap::internalToHost (nativeUiBase() + offset); hostIdx >= 0)   // a handle no skin binds is not on the host list: the host is told nothing
             audioMaster (e, audioMasterAutomate, hostIdx, 0, nullptr, value);
@@ -2914,9 +3157,16 @@ struct PluginInstance
                 values[field] = nativeLfo.value (field);
         if (nativeLfo.publication() != active)
             return;
+        const int layout = static_cast<int> (std::lround (values[n::kLayout] * n::kLayoutLast));
+        const bool syncChanged = values[n::kSync] != nativeUiReported[nativeui::kLfoBase + n::kSync];
         for (int field = 0; field < n::kCount; ++field)
-            if (field != n::kLayout && field != n::kAction && (active & n::bit (field)) != 0)
-                reportNativeValue (e, nativeui::kLfoBase + field, values[field], moved);
+        {
+            // These cells are visible in every standard layout, even when their writes are disarmed.
+            // Report the stored values so a disabled cell never inherits another LFO's display.
+            const bool readOnly = layout >= 1 && layout <= 3 && (field == n::kRise || field == n::kHost || field == n::kMono);
+            if (field != n::kLayout && field != n::kAction && field != n::kView && ((active & n::bit (field)) != 0 || readOnly))
+                reportNativeValue (e, nativeui::kLfoBase + field, values[field], moved || (field == n::kDivision && syncChanged));
+        }
         reportNativeValue (e, nativeui::kLfoBase + n::kLayout, values[n::kLayout]);
         nativeLfo.report (active);
         nativeLfoAnnounced = active;
@@ -2924,10 +3174,10 @@ struct PluginInstance
 
     void nativeFilterPoll (AEffect* e)
     {
-        for (int slot = 0; slot < 2; ++slot)
+        for (int slot = 0; slot < nativeui::kPzActionSlots; ++slot)
         {
             const auto link = nativePzActions.at (slot);
-            reportNativeValue (e, nativeui::kPzAction + slot, 0.0f, nativePzAcks[slot]
+            reportNativeValue (e, nativeui::pzActionOffset (slot), 0.0f, nativePzAcks[slot]
                                || (link.cell().target >= 0 && nativePzActions.needsReport (link)));
             nativePzActions.report (link);
             nativePzAcks[slot] = false;
@@ -2937,7 +3187,7 @@ struct PluginInstance
         if (nativeFilterRetireDue.load (std::memory_order_acquire) && ! choiceListHeld())
         {
             nativeFilterRetireDue.store (false, std::memory_order_release);
-            for (int i = 0; i < 2 * nativeui::kFilterCurveFields; ++i)
+            for (int i = 0; i < nativeui::kFilterCurveStateValues; ++i)
                 nativeFilterCurve[i].store (0.0f, std::memory_order_relaxed);
             for (int i = 0; i < nativeui::kFilterIndicators; ++i)
                 nativeFilterIndicators[i].store (0, std::memory_order_relaxed);
@@ -2965,6 +3215,7 @@ struct PluginInstance
         reportNativeValue (e, nativeui::kFilterStyleMode, nativeFilterStyleMode());
         for (int offset = nativeui::kFilterIndicatorBase; offset < nativeui::kOscBase; ++offset)
             reportNativeValue (e, offset, nativeUiValue (offset));
+        reportNativeValue (e, nativeui::kFilterDualAvailable, nativeUiValue (nativeui::kFilterDualAvailable));
         reportNativeValue (e, nativeui::kFilterBase, view);
     }
 
@@ -3030,7 +3281,7 @@ struct PluginInstance
             const auto cell = snapshot.cell();
             const bool rootLoad = field >= n::kRootLoad;
             const int handle = field < n::kCells ? n::kValue + field : n::kNavigation + field - n::kBack;
-            const int offset = rootLoad ? nativeui::kOscRootLoad + field - n::kRootLoad : base + handle;
+            const int offset = rootLoad ? nativeui::kOscRootLoad : base + handle;
             reportNativeValue (e, offset, rootLoad ? 0.0f : oscDetailValue (handle, cell),
                                (rebound && cell.target >= 0) || nativeOscDetailAcks[field]);
             if (field < n::kCells)
@@ -3047,7 +3298,8 @@ struct PluginInstance
                 nativeOscDetail.report (snapshot);
             nativeOscDetailAcks[field] = false;
         }
-        reportNativeValue (e, nativeui::kOscRootLoadView, oscRootLoadView());
+        for (const int offset : { nativeui::kOscSetupPitchPanel, nativeui::kOscDetailModeCaption, nativeui::kOscRootLoadView })
+            reportNativeValue (e, offset, oscDetailPresentationValue (offset));
         reportNativeValue (e, base, view);
     }
 
@@ -3069,7 +3321,8 @@ struct PluginInstance
             nativeOscSettings.report (snapshot);
             nativeOscSettingAcks[field] = false;
         }
-        reportNativeValue (e, nativeui::kOscWarpLayout, nativeUiValue (nativeui::kOscWarpLayout));
+        reportNativeValue (e, nativeui::kOscWarp1Enabled, nativeUiValue (nativeui::kOscWarp1Enabled));
+        reportNativeValue (e, nativeui::kOscWarp2Enabled, nativeUiValue (nativeui::kOscWarp2Enabled));
         reportNativeValue (e, nativeui::kOscSettingsView, view);
     }
 
@@ -3156,21 +3409,15 @@ struct PluginInstance
         return rebound;
     }
 
-    void refreshNativeMixerVisuals() noexcept
+    void refreshNativeMixerVisuals (bool useLive = true) noexcept
     {
-        if (! nativeMixerActive.load (std::memory_order_relaxed) || engine == nullptr)
+        if (engine == nullptr)
             return;
-        uint32_t soloMask = 0;
-        uint32_t muteMask = 0;
-        for (int s = 0; s < nativeui::kMixerStrips; ++s)
-        {
-            if (engine->mixerSolo (s)) soloMask |= (1u << s);
-            if (engine->mixerMute (s)) muteMask |= (1u << s);
-        }
-        const auto route = synthyboy::computeMixerRouteState (soloMask, muteMask, [this] (int idx) noexcept {
+        const uint32_t bits = mixerDesired (mixerState.load());
+        const auto route = synthyboy::computeMixerRouteState (bits >> kMixerBits, bits & kMixerMask, [this] (int idx) noexcept {
             return static_cast<unsigned> (idx) < synthyboy::kMaxParams
                 ? paramMirror[idx].load (std::memory_order_relaxed) : 0.0f;
-        });
+        }, synthyboy::kMixerRouteUnavailable, useLive ? engine->mixerRouteSnapshot() : 0u);
         for (int s = 0; s < nativeui::kMixerStrips; ++s)
         {
             nativeMixerSoloVisual[s].store (route.soloVisual[s], std::memory_order_release);
@@ -3188,24 +3435,24 @@ struct PluginInstance
         }
         if (mixerHandlesDue.load (std::memory_order_acquire) && mixerHandlesDue.exchange (false, std::memory_order_acq_rel))
         {
-            // the host's toggle Buttons hold the values they last knew: after a load that replaced the masks the host must get the engine's values (forced: what we reported before is not what
+            // the host's toggle Buttons hold the values they last knew: after a load that replaced the masks the host must get the desired values (forced: what we reported before is not what
             // the host holds after the user's own taps), otherwise the next tap would flip a stale state and do nothing
             for (int s = 0; s < nativeui::kMixerStrips; ++s)
             {
-                reportNativeValue (e, nativeui::kMixerControl + nativeui::mixer::kSolo + s, nativeUiValue (nativeui::kMixerControl + nativeui::mixer::kSolo + s), true);
+                if (s < nativeui::kMixerStrips - 1) // MAIN has FX enable, not a Solo control.
+                    reportNativeValue (e, nativeui::kMixerControl + nativeui::mixer::kSolo + s, nativeUiValue (nativeui::kMixerControl + nativeui::mixer::kSolo + s), true);
                 reportNativeValue (e, nativeui::kMixerControl + nativeui::mixer::kMute + s, nativeUiValue (nativeui::kMixerControl + nativeui::mixer::kMute + s), true);
             }
         }
         const bool enabled = nativeMixerActive.load (std::memory_order_relaxed);
-        if (! enabled && ! mixerVisualsReported)
-            return;
-        mixerVisualsReported = enabled;
-        if (enabled)
-            refreshNativeMixerVisuals();
+        const bool changed = mixerVisualsDue.exchange (false, std::memory_order_acq_rel);
+        if (! enabled && ! changed)
+            return; // the read-only cache survives exit; only the meters are cleared
+        refreshNativeMixerVisuals (enabled);
         for (int s = 0; s < nativeui::kMixerStrips; ++s)
         {
-            reportNativeValue (e, nativeui::kMixerSoloVisual + s, enabled ? nativeUiValue (nativeui::kMixerSoloVisual + s) : 0.0f);
-            reportNativeValue (e, nativeui::kMixerMuteVisual + s, enabled ? nativeUiValue (nativeui::kMixerMuteVisual + s) : 0.0f);
+            reportNativeValue (e, nativeui::kMixerSoloVisual + s, nativeUiValue (nativeui::kMixerSoloVisual + s));
+            reportNativeValue (e, nativeui::kMixerMuteVisual + s, nativeUiValue (nativeui::kMixerMuteVisual + s));
         }
     }
 
@@ -3373,7 +3620,11 @@ struct PluginInstance
             nativeModTargets.report (link);
         }
         for (int field = n::kPageGate; field < n::kHandles; ++field)
-            reportNativeValue (e, base + field, nativeUiValue (base + field));
+        {
+            reportNativeValue (e, base + field, nativeUiValue (base + field), field == n::kPrevPage && nativeModTargetAcks[field]);
+            nativeModTargetAcks[field] = false;
+        }
+        reportNativeValue (e, nativeui::kModSourceAddPosition, nativeUiValue (nativeui::kModSourceAddPosition));
         reportNativeValue (e, base + n::kView, view);
         if (names)
             requestNativeControlNames();
@@ -3474,7 +3725,8 @@ struct PluginInstance
                         else if (requestProxyNames (kReasonQGroup))
                             pageSwitchNamesPending = true;
                     });
-        flushProxyNames (e, steadyMs());
+        ++proxyFlushTick;
+        flushProxyNames (e);
         programEpochPoll();
     }
     /** The first feature of the display tick: a program change drops the refresh request that was still waiting (a page switch up to the settle wait earlier): the host re-reads everything after
@@ -3490,7 +3742,6 @@ struct PluginInstance
         proxyNamesRequestedAt = -1;
         proxyReasons = 0;
         pageSwitchNamesPending = false;
-        nativeNamesAwaitingPaint = false;
         fxQNamesDue = false;
     }
     /** The end of the display tick (after every poll that raises a request): the program epoch ends when the overlay has bound the Q group of the loaded state and one whole tick after it
@@ -3542,7 +3793,6 @@ struct PluginInstance
     {
         if (! requestProxyNames (kReasonNativeControl))
             return false;
-        nativeNamesAwaitingPaint = true;
         pageSwitchNamesPending = true;
         return true;
     }
@@ -3556,34 +3806,28 @@ struct PluginInstance
             return false;
         }
         proxyReasons |= reason;
-        proxyNamesLastAt = steadyMs();
+        proxyNamesRequestTick = proxyFlushTick;
+        displayWake.wake();   // the refresh follows in the next display tick at once, not at the end of its idle wait
         if (proxyNamesRequestedAt < 0)
-            proxyNamesRequestedAt = proxyNamesLastAt;
+            proxyNamesRequestedAt = steadyMs();
         return true;
     }
 
-    void flushProxyNames (AEffect* e, long long nowMs)
+    void flushProxyNames (AEffect* e)
     {
         if (proxyNamesRequestedAt < 0)
             return;
-        // A full metadata refresh rebuilds the MPC menus and postpones its primary-plane redraw.
-        // Publish the new skin controls first. Even an unreadable skin must eventually get the names.
-        constexpr long long maxWaitMs = 1000;
-        if ((nativeNamesAwaitingPaint && nowMs - proxyNamesRequestedAt < kNativePaintWindowMs)
-            || (nowMs < nativePagePaintUntil && nowMs - proxyNamesRequestedAt < maxWaitMs))
-            return;
-        // Trailing edge: every further page switch of a rapid burst moves the deadline, so the host-wide metadata refresh
-        // (audioMasterUpdateDisplay, it stalls the host main thread) runs once after the taps stop, at most kPageSwitchMaxMs after the first. A program change does not get here (program epoch).
-        if (pageSwitchNamesPending && nowMs - proxyNamesLastAt < kPageSwitchSettleMs && nowMs - proxyNamesRequestedAt < kPageSwitchMaxMs)
+        // A full metadata refresh rebuilds the MPC menus and postpones the primary-plane redraw: a page switch is refreshed by the display tick after the one that raised it (the new controls were published
+        // before), never by a timer. A program change does not get here (program epoch).
+        if (pageSwitchNamesPending && proxyFlushTick <= proxyNamesRequestTick + 1)
             return;
         pageSwitchNamesPending = false;
-        nativeNamesAwaitingPaint = false;
         proxyNamesRequestedAt = -1;
         const int reasons = std::exchange (proxyReasons, 0);
         qNotifyGroup (e, reasons);
     }
 
-    static constexpr VstInt32 playBase() noexcept { return overlayParamIndex() + 1; }   // "Play Osc"; "Play Env" and "Play LFO" follow, then the proxies
+    static constexpr VstInt32 playBase() noexcept { return reservedParamIndex() + 1; }   // "Play Osc"; "Play Env" and "Play LFO" follow, then the proxies
     static bool isPlayParam (VstInt32 index) noexcept { return index >= playBase() && index < playBase() + synthyboy_mpc::play::kParams; }
     static bool isPlaySelector (VstInt32 index) noexcept { return index >= playBase() && index < playBase() + synthyboy_mpc::play::kSelectors; }
     static int playProxyOf (VstInt32 index) noexcept { return index - playBase() - synthyboy_mpc::play::kSelectors; }   // 0 .. 23
@@ -3739,6 +3983,7 @@ struct PluginInstance
     // WHICH instance's page is on screen (overlay/instance_slots.h). The value is the frame of this instance's slot / 32; the host reads it with getParameter and redraws the picture
     // when the display thread reports it (audioMasterAutomate): once after creation, when the value changes and whenever the overlay thread asks (requestOverlayReport).
     std::atomic<int> overlaySlot { -1 };                       // the slot the overlay service gave this instance (-1: none, the instance never shows the overlay)
+    std::atomic<float> reservedValue { 0.0f };   // what getParameter says for "Reserved"
     std::atomic<float> overlayValue { synthyboy_mpc::overlay::instanceParamValue (-1) };   // what getParameter says: the frame of the slot
     std::atomic<bool> uiFullOpen { false };                    // a overlay full screen page is open for this instance: the frame the skin hides the host widgets of the Play page at
     std::atomic<bool> overlayReportDue { false };              // set by any thread; the display thread makes the host call
@@ -3791,7 +4036,13 @@ struct PluginInstance
         }
         // the plugin's tabs (overlay_layout.h) and the maker of their views, and the line of the status file only SynthyBoy knows (the quality profile of the device); the first instance of the process decides (service.h)
         static synthyboy_mpc::overlay::SynthyBoyPageFactory pageFactory;
-        synthyboy_mpc::overlay::Service::instance().setStatus ([] { return "quality_profile: " + synthyboy_mpc::describeProfile (synthyboy_mpc::profileInForce().profile) + " (" + synthyboy_mpc::profileInForce().source + ")\n" + synthyboy_mpc::noteDiagnostics().formatLine(); });
+        synthyboy_mpc::overlay::Service::instance().setStatus ([] { std::string status = "quality_profile: " + synthyboy_mpc::describeProfile (synthyboy_mpc::profileInForce().profile) + " (" + synthyboy_mpc::profileInForce().source + ")\n" + synthyboy_mpc::noteDiagnostics().formatLine();
+#if MPCKIT_DEV_LOG
+            struct stat flag{};
+            synthyboy_mpc::PerformanceDebug::enable(::stat(mpckit::tmpFile("perf-debug").c_str(),&flag)==0);
+            status += synthyboy_mpc::PerformanceDebug::report(synthyboy::sectionName);
+#endif
+            return status; });
         const int slot = synthyboy_mpc::overlay::Service::instance().attach (&overlayView, &mpckit::synthyboy_adapter::PageSet::get(), &pageFactory);   // the slot stays this instance's until effClose; -1: more than 16 instances
         overlaySlot.store (slot, std::memory_order_relaxed);
         overlayValue.store (synthyboy_mpc::overlay::instanceParamValue (slot), std::memory_order_relaxed);
@@ -3823,6 +4074,9 @@ struct PluginInstance
     static constexpr int kLiveJoinMs = 1500;   // how long effClose waits for the display thread (a host call, a sample read: both stop at the closing flag)
     /** The last display parameter, "Overlay Instance" (only in a build with the overlay). */
     static bool isOverlayParam (VstInt32 index) noexcept { return index == overlayParamIndex(); }
+    /** "Reserved", the host parameter 0: a boolean the MPC host writes (1.0 on every prepare and stop, then the value it read); nothing reads it. */
+    static bool isReservedParam (VstInt32 index) noexcept { return index == reservedParamIndex(); }
+    static constexpr VstInt32 reservedParamIndex() noexcept { return overlayParamIndex() + 1; }
     /** Parameter order of the shell (the bases: shell-mpc/host_param_map.h): the engine parameters (internal id == table index), "Pad Pressure", "Pad Pressure Amount",
         "Overlay Instance", Play, Q, native UI handles. */
     static constexpr VstInt32 overlayParamIndex() noexcept
@@ -3852,11 +4106,15 @@ struct PluginInstance
         display.add ("Native UI", [&] { nativeUiPoll (e); });
         display.add ("macro name", [&] { macroNamePoll(); });
         display.add ("Q proxies", [&] { qPoll (e); });                                                          // the Q proxies after them
-        display.add ("page writes", [&] { uiPoll (e); });                                                      // what the plugin-drawn pages wrote
+        display.add ("page writes", [&] { uiPoll (e); });
+#if defined(__linux__)
+        display.add ("external matrix", [&] { externalMatrixPoll(); });
+#endif                                                      // what the plugin-drawn pages wrote
         display.add ("content loading", [&] { contentPoll(); });                                          // a sample or an instrument the browser asked for
         display.add ("LFO shape", [&] { lfoShapePoll (e); });                                                 // a drawn LFO shape the LFO page wrote
         display.add ("Scalar curve", [&] { scalarCurvePoll (e); });                                                                  // a NOTE / VELO curve the curve editor wrote
         display.add ("PZ filter curve", [&] { filterCurvePoll (e); });
+        display.add ("content undo", [&] { contentUndoPoll(); });                                              // an undo step the host asked for through setParameter
         display.addUnguarded ([&]
         {
             if (! readoutPublished)   // once, after the first report of the overlay slot above (see publishReadoutTargets)
@@ -3868,7 +4126,7 @@ struct PluginInstance
                 synthyboy_mpc::startupTimes().setWavetableMs (engine->wavetableBuildMs());   // the background builder goes on after prepare: the status shows its running total
         });
         display.run ([this] { return liveStop.load (std::memory_order_relaxed) || closing.load (std::memory_order_acquire); },
-                     [this] { return hostKnows.load (std::memory_order_acquire); });   // not ready: the host has not called us yet, so it may not hold this effect's pointer: no callback before it does, and no report is taken out of its flag meanwhile (robustness review F12)
+                     [this] { return hostKnows.load (std::memory_order_acquire); });   // not ready: the host has not called us yet, so it may not hold this effect's pointer: no callback before it does, and no report is taken out of its flag meanwhile
     }
 
     void startLive (AEffect* e)
@@ -3991,9 +4249,26 @@ struct PluginInstance
                 paramUndo[i].store (std::nanf (""), std::memory_order_relaxed);
             }
         }
+        refreshNativeMixerVisuals (false); // seed the native read-only bank before first exposure
         playSelectFirstActiveOsc();
         requestPlayPresentation();
         synthyboy_mpc::startupTimes().mark (synthyboy_mpc::StartupTimes::kDefaultParams);
+        localModNode=synthyboy_mpc::LocalModBus::attach(
+            [this](int i){return synthyboy::toNormalised(synthyboy::paramTable()[i],paramMirror[i].load(std::memory_order_relaxed));},
+            [this](int i,float v,uint64_t g){
+                // State capture takes contentMutex before the registry lock. Never wait in reverse order.
+                std::unique_lock<std::mutex> stateLock(contentMutex,std::try_to_lock);
+                if(!stateLock.owns_lock()||closing.load(std::memory_order_acquire)||programLoadPending.load(std::memory_order_acquire)||stateGeneration.load(std::memory_order_acquire)!=g)return false;
+                uiWrite(i,v);return true;
+            },
+            [this]{return closing.load(std::memory_order_acquire)||localModTransition.load(std::memory_order_acquire)||programLoadPending.load(std::memory_order_acquire)?UINT64_MAX:stateGeneration.load(std::memory_order_acquire);},
+            [this]{const int p=currentProgram.load(std::memory_order_relaxed);return p>0&&p<numPrograms()?programs[p-1].name:std::string("Init");},
+            [this](uint64_t g,const std::function<bool()>& write){
+                std::unique_lock<std::mutex> sourceLock(contentMutex,std::try_to_lock);
+                if(!sourceLock.owns_lock()||closing.load(std::memory_order_acquire)||programLoadPending.load(std::memory_order_acquire)||stateGeneration.load(std::memory_order_acquire)!=g)return false;
+                return write();
+            });
+        externalMatrix.setLocalSource(localModNode);
     }
 
     /** The end of this instance's life (effClose calls it, the destructor again, harmlessly), in the order that keeps everything alive for whoever still uses it:
@@ -4009,6 +4284,9 @@ struct PluginInstance
     bool shutdown() noexcept
     {
         closing.store (true, std::memory_order_release);
+        clipShapeImport.invalidate();
+        synthyboy_mpc::LocalModBus::detach(localModNode);
+        externalMatrix.invalidate();
         bool deletable = true;
         liveStop.store (true, std::memory_order_relaxed);
         if (liveThread.joinable())
@@ -4054,16 +4332,25 @@ struct PluginInstance
             if (! std::isnan (m))
                 applied.plain[i] = m;
         }
+        captureMixer (applied);
         engine->setPresetParams (applied);
-        engine->setMixerMasks (values.mixerMute, values.mixerSolo);
-        if (decoded && contentPublishSeq.load (std::memory_order_acquire) == publishSeqAtCall)
-            engine->setPreparedContent (loaded, std::move (decoded));
-        else
-            engine->setContent (content);   // another writer changed the content during the wait (a drawn curve, an undo step): the current content, built here (not the host's thread)
-        engine->readyContent();
-        publishOverlayContent();
-        applyOutputLimiter();
-        stageTierTrim();
+        try
+        {
+            if (decoded && contentPublishSeq.load (std::memory_order_acquire) == publishSeqAtCall)
+                engine->setPreparedContent (loaded, std::move (decoded));
+            else
+                engine->setContent (content);   // another writer changed the content during the wait (a drawn curve, an undo step): the current content, built here (not the host's thread)
+            engine->readyContent();
+            publishOverlayContent();
+            applyOutputLimiter();
+            stageTierTrim();
+            publishMixer();
+        }
+        catch (...)
+        {
+            // The content could not be built (out of memory). The parameters are staged already, so the request below still follows:
+            // a stage without its request would keep the audio thread on the old snapshot. The engine keeps the content it has.
+        }
         engine->beginPreset();   // last: the audio thread fades the old preset out, then takes the state and the trim
         synthyboy_mpc::noteDiagnostics().setTierTrimDb (tierTrimDb.load (std::memory_order_relaxed));
         programLoadPending.store (false, std::memory_order_release);
@@ -4123,10 +4410,19 @@ static_assert (PluginInstance::nativeUiBase() + nativeui::kCount == synthyboy_mp
 // Helper: get instance from AEffect
 // ---------------------------------------------------------------------------
 
-/** The rule of isPassiveFilterDial () by the parameter's key (run once per parameter, when the table of isPassiveFilterDial () is built). */
-static bool passiveFilterDialByKey (const synthyboy::ParamInfo& info) noexcept
+/** The rule of usesFormattedNativeValue () by the parameter's key (run once per parameter, when the table of usesFormattedNativeValue () is built). */
+static bool formattedNativeValueByKey (const synthyboy::ParamInfo& info) noexcept
 {
     const char* key = info.key;
+    // Mixer native labels read direct engine parameters. Include the same units
+    // and PAN names as the overlay; effGetParamLabel is empty for these handles.
+    if (std::strcmp (key, "master.volume") == 0 || std::strcmp (key, "bus1.level") == 0
+        || std::strcmp (key, "bus2.level") == 0)
+        return true;
+    const char* sourceField = nullptr;
+    mixerGeneratorField (key, sourceField);
+    if (mixerGeneratorLevelField (sourceField))
+        return true;
     if (std::strncmp (key, "filter", 6) != 0 || (key[6] != '1' && key[6] != '2') || key[7] != '.')
         return false;
     for (const char* name : { "cutoff", "resonance", "drive", "mix", "keytrack", "var", "comb_offset", "blend",
@@ -4137,20 +4433,20 @@ static bool passiveFilterDialByKey (const synthyboy::ParamInfo& info) noexcept
     return false;
 }
 
-/** True for the value dials of the two filters (filter1.* / filter2.*: cutoff, resonance, drive, mix, keytrack, var, comb offset, blend, the formant fields) and of the OUT readouts (bus sends, level, pan): the parameters the passive native controls of the Filter pages read.
+/** True for the direct native controls of the Mixer (levels, pan, bus sends) and the Filter pages (cutoff, resonance, drive, mix, keytrack, var, comb offset, blend and the formant fields).
     `info` is an entry of paramTable (); the answer comes from a table by position that is built once per process (the host asks per parameter in effGetParamDisplay and effGetParamLabel). */
-static bool isPassiveFilterDial (const synthyboy::ParamInfo& info) noexcept
+static bool usesFormattedNativeValue (const synthyboy::ParamInfo& info) noexcept
 {
     static const std::vector<unsigned char> table = []
     {
         const synthyboy::ParamInfo* all = synthyboy::paramTable();
         std::vector<unsigned char> t (synthyboy::paramCount());
         for (size_t i = 0; i < t.size(); ++i)
-            t[i] = passiveFilterDialByKey (all[i]) ? 1 : 0;
+            t[i] = formattedNativeValueByKey (all[i]) ? 1 : 0;
         return t;
     }();
     const ptrdiff_t i = &info - synthyboy::paramTable();
-    return i >= 0 && static_cast<size_t> (i) < table.size() ? table[static_cast<size_t> (i)] != 0 : passiveFilterDialByKey (info);
+    return i >= 0 && static_cast<size_t> (i) < table.size() ? table[static_cast<size_t> (i)] != 0 : formattedNativeValueByKey (info);
 }
 
 /** The four parameters the STYLE display of a filter needs, looked up once per process. */
@@ -4197,24 +4493,32 @@ static std::string currentProgramName (PluginInstance* inst)
 }
 
 /** The chunk of effGetChunk. */
-static std::string buildStateChunk (PluginInstance* inst)
+template <class AfterRead>
+static std::string captureStateChunk (PluginInstance* inst, AfterRead afterRead)
 {
-    // Build ParamValues from the atomic mirror (thread-safe snapshot)
+    // A whole-state load uses the same lock as this read of the mirror and content.
+    std::lock_guard<std::mutex> contentGuard (inst->contentMutex);
     synthyboy::ParamValues values = synthyboy::ParamValues::defaults();
     for (size_t i = 0; i < synthyboy::paramCount(); ++i)
-        values.plain[i] = inst->paramMirror[i].load(std::memory_order_relaxed);
-    if (inst->engine)
-        for (int s = 0; s < synthyboy::kMixerStripCount; ++s)   // the Mixer page's Mute / Solo live in the engine (the handles write there); they are saved with the state
-        {
-            if (inst->engine->mixerMute (s)) values.mixerMute |= 1u << s;
-            if (inst->engine->mixerSolo (s)) values.mixerSolo |= 1u << s;
-        }
-    std::lock_guard<std::mutex> contentGuard (inst->contentMutex);
-    std::string state = synthyboy::saveState(values, inst->content);
+        values.plain[i] = inst->paramMirror[i].load (std::memory_order_relaxed);
+    inst->captureMixer (values);
+    afterRead();
+    // A save immediately after deleting/assigning a route must include pending metadata and curve resets.
+    const auto edits = inst->externalMatrix.pendingEdits(inst->stateGeneration.load(std::memory_order_acquire));
+    std::string state;
+    if(edits.empty())
+        state=synthyboy::saveState(values,inst->content);
+    else
+    {
+        auto content=inst->content;
+        for(const auto& edit:edits)synthyboy_mpc::ModSlotEdits::apply(content,edit);
+        state=synthyboy::saveState(values,content);
+    }
     // the shell's members in the order of state_chunk.h (program head, state, Play selectors, tab views, limiter, pad pressure last), written in one pass
     synthyboy_mpc::ChunkMembers m;
     m.program = static_cast<int> (inst->currentProgram.load (std::memory_order_relaxed));
     m.programName = currentProgramName (inst);
+    m.localModIdentity=synthyboy_mpc::LocalModBus::identity(inst->localModNode);
     for (int g = 0; g < synthyboy_mpc::play::kGroups; ++g)
         m.playSel[g] = inst->playSel[g].load (std::memory_order_relaxed);
     for (int f = 0; f < synthyboy_mpc::tabview::kFields; ++f)
@@ -4225,6 +4529,11 @@ static std::string buildStateChunk (PluginInstance* inst)
     return synthyboy_mpc::composeStateChunk (state, m);
 }
 
+static std::string buildStateChunk (PluginInstance* inst)
+{
+    return captureStateChunk (inst, [] {});
+}
+
 // ---------------------------------------------------------------------------
 // Apply a complete state to the engine and mirror
 // ---------------------------------------------------------------------------
@@ -4233,10 +4542,15 @@ static std::string buildStateChunk (PluginInstance* inst)
     host and the project can see (the parameter mirror, the content of the state, the names), but nothing that reaches the engine or the overlay's copy of the content: a background program load applies that later
     (PluginInstance::finishProgramLoad). Returns the serial of this state change and the content publication counter after it (a background load needs both); every call moves the serial, which drops a program load
     that is still waiting for its content. */
-static std::pair<uint64_t, uint64_t> applyStateImpl (PluginInstance* inst, const synthyboy::ParamValues& values, synthyboy::StateContent&& content, bool audible)
+template <class CommitShellState>
+static std::pair<uint64_t, uint64_t> applyStateImpl (PluginInstance* inst, const synthyboy::ParamValues& values, synthyboy::StateContent&& content,
+                                                      bool audible, CommitShellState commitShellState)
 {
+    inst->externalMatrix.invalidate();
+    inst->clipShapeImport.invalidate();
     inst->ensureUserWavetableRootsFor (content);   // a file of the user wavetable folders: the drives are pack roots before the engine reads the reference (the lock below is not held yet)
     std::lock_guard<std::mutex> contentGuard (inst->contentMutex);
+    struct LocalTransition { std::atomic<bool>& flag; explicit LocalTransition(std::atomic<bool>& f):flag(f){flag.store(true,std::memory_order_release);} ~LocalTransition(){flag.store(false,std::memory_order_release);} } transition(inst->localModTransition);
     const uint64_t serial = inst->programLoadSerial.fetch_add (1, std::memory_order_acq_rel) + 1;
     inst->programLoadPending.store (! audible, std::memory_order_release);
     const size_t count = synthyboy::paramCount();
@@ -4247,66 +4561,78 @@ static std::pair<uint64_t, uint64_t> applyStateImpl (PluginInstance* inst, const
         inst->paramMirror[i].store(values.plain[i], std::memory_order_relaxed);
         inst->paramUndo[i].store (std::nanf (""), std::memory_order_relaxed);   // a whole new state: no "value before the last change" any more
     }
-    if (audible && inst->engine)
-    {
-        inst->engine->setPresetParams (values);
-        inst->engine->setMixerMasks (values.mixerMute, values.mixerSolo);   // a preset / chunk without the "mixer" block clears every mute and solo
-    }
-    inst->refreshNativeMixerVisuals();
+    inst->stageMixer (values);   // a preset / chunk without a mixer block clears the desired masks
+    inst->refreshNativeMixerVisuals (false);
+    inst->mixerVisualsDue.store (true, std::memory_order_release);
     inst->mixerHandlesDue.store (true, std::memory_order_release);   // the host's Mute / Solo handles follow the new masks
     bool namesChanged = false;
     for (int m = 0; m < synthyboy::kNumMacros; ++m)
         namesChanged = namesChanged || inst->content.macroNames[m] != content.macroNames[m];
     inst->content = std::move(content);
     inst->contentUndo.reset (synthyboy_mpc::curvesOf (inst->content));
-    if (audible && inst->engine)
-        inst->engine->setContent(inst->content);
+    commitShellState();
     if (audible && inst->engine)
     {
-        inst->engine->readyContent();   // not the audio thread: the built-in tables the state names are there before the next block (a table another thread is still making is waited for)
+        auto applied = values;
+        inst->captureMixer (applied);
+        inst->engine->setPresetParams (applied);
+        try
+        {
+            inst->engine->setContent(inst->content);
+            inst->engine->readyContent();   // not the audio thread: the built-in tables the state names are there before the next block (a table another thread is still making is waited for)
+            inst->publishMixer();
+        }
+        catch (...)
+        {
+            // As in finishProgramLoad: the request must follow the stage also when the content could not be built.
+        }
         inst->engine->beginPreset();    // the whole audible state is applied: the audio thread fades the old output out and swaps (IEngine::beginPreset)
     }
+    else if (audible)
+        inst->publishMixer();
     inst->scaleInput.store (PluginInstance::ScaleInputHidden);
     inst->oscSnapInput.bind (-1);
     if (audible)
         inst->publishOverlayContent();
     if (namesChanged)
         inst->macroNamesDue.store (true, std::memory_order_release);   // the display thread tells the host the names of the Q proxies are other now
+    inst->externalMatrix.invalidate();
     inst->stateGeneration.fetch_add (1, std::memory_order_release);
+    inst->clipShapeImport.invalidate();
     return { serial, inst->contentPublishSeq.load (std::memory_order_acquire) };
-}
-
-static void applyState (PluginInstance* inst, const synthyboy::ParamValues& values, synthyboy::StateContent&& content)
-{
-    (void) applyStateImpl (inst, values, std::move (content), true);
 }
 
 /** The state of effSetProgram, with the output stage settings of its preset. When the engine says the content is not ready and the use is real-time, the content is built on a job's thread and the audible part
     (the engine's parameters and content, the output limiter and trim) follows when it is ready; the previous preset sounds unchanged until then. Otherwise everything is applied before the call returns, as ever. */
-static void applyProgramState (PluginInstance* inst, const synthyboy::ParamValues& values, synthyboy::StateContent&& content, bool limiterOn, float trimDb)
+static void applyProgramState (PluginInstance* inst, const synthyboy::ParamValues& values, synthyboy::StateContent&& content,
+                               int program, bool limiterOn, float trimDb)
 {
-    if (inst->backgroundLoadWanted (values, content))
-    {
-        synthyboy::StateContent copy = content;
-        const std::pair<uint64_t, uint64_t> mark = applyStateImpl (inst, values, std::move (content), false);
-        inst->outputLimiter.store (limiterOn, std::memory_order_relaxed);   // the saved state; the output stage follows with the engine
+    const bool audible = ! inst->backgroundLoadWanted (values, content);
+    synthyboy::StateContent loadingContent;
+    if (! audible)
+        loadingContent = content;
+    const auto mark = applyStateImpl (inst, values, std::move (content), audible, [&] {
+        inst->currentProgram.store (program, std::memory_order_relaxed);
+        inst->setNoProgram (false, std::string());
+        inst->playSelectFirstActiveOsc();
+        inst->outputLimiter.store (limiterOn, std::memory_order_relaxed);
         inst->tierTrimDb.store (trimDb, std::memory_order_relaxed);
-        inst->startProgramLoad (mark.first, mark.second, values, copy);
-        return;
-    }
-    inst->tierTrimDb.store (trimDb, std::memory_order_relaxed);   // before the state: the swap that applyState starts takes the trim with it
-    inst->stageTierTrim();
-    applyState (inst, values, std::move (content));
-    inst->outputLimiter.store (limiterOn, std::memory_order_relaxed);
-    inst->applyOutputLimiter();
-    synthyboy_mpc::noteDiagnostics().setTierTrimDb (trimDb);
+        if (audible)
+        {
+            inst->stageTierTrim();
+            inst->applyOutputLimiter();
+            synthyboy_mpc::noteDiagnostics().setTierTrimDb (trimDb);
+        }
+    });
+    if (! audible)
+        inst->startProgramLoad (mark.first, mark.second, values, loadingContent);
 }
 
 /** effGetParameterProperties of a parameter of the engine's table (also what a Play proxy reports for the instance that is selected). */
 static void fillParameterProperties (const synthyboy::ParamInfo& info, VstParameterProperties* props)
 {
     std::memset(props, 0, sizeof(*props));
-    copyString(props->label, sizeof(props->label), synthyboy::unitLabel(info.unit));
+    synthyboy_mpc::putBounded (props->label, sizeof(props->label), synthyboy::unitLabel(info.unit));
     props->stepFloat = info.interval > 0 ? info.interval : (info.max - info.min) / 1000.0f;
     props->smallStepFloat = info.interval > 0 ? info.interval : (info.max - info.min) / 10000.0f;
     props->largeStepFloat = info.interval > 0 ? info.interval : (info.max - info.min) / 100.0f;
@@ -4358,9 +4684,9 @@ static void engineParamDisplay (PluginInstance* inst, int index, float plain, ch
             ? names[std::clamp (static_cast<int> (std::lround (plain)), 0, count - 1)] : "");
         return;
     }
-    // The passive (filter off) dials of the Filter pages read the raw handle of the filter, which the skin shows as it is: the value carries its unit, like the active native dials
+    // The native Mixer and passive Filter dials read the raw engine handle: the display carries its unit, like the active native dials
     // (the host label of these parameters is empty, see effGetParamLabel).
-    if (isPassiveFilterDial (*info))
+    if (usesFormattedNativeValue (*info))
     {
         synthyboy_mpc::overlay::uibind::formatValue (*info, plain, buf, kCap);
         return;
@@ -4381,7 +4707,7 @@ static VstIntPtr pluginDispatcher(AEffect* e, VstInt32 opcode, VstInt32 index,
             if (opcode != effClose && inst->closing.load (std::memory_order_acquire))
                 return 0;   // effClose has begun: nothing else is served
             if (! inst->hostKnows.load (std::memory_order_relaxed))
-                inst->hostKnows.store (true, std::memory_order_release);   // the host holds the AEffect pointer now: the display thread may call it back (robustness review F12)
+                inst->hostKnows.store (true, std::memory_order_release);   // the host holds the AEffect pointer now: the display thread may call it back
         }
     synthyboy_mpc::startupTimes().mark (synthyboy_mpc::StartupTimes::kFirstCall);   // the host's first call of this plugin (once; a relaxed load afterwards)
     // What the host waits for while it opens the plugin: the time of every call it makes of us up to the first audio block, the longest of each kind kept (status file host_call_max_ms_*).
@@ -4468,6 +4794,8 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
             e->object = nullptr;
             if (deletable)
                 delete inst;   // else a thread or the overlay still holds it: it frees itself (display thread) or stays (overlay stuck); see PluginInstance::shutdown
+            else
+                return 1;      // the display thread that was given up on still holds this AEffect and may hand it to the host callback: it stays allocated with the instance
         }
         delete e;
         return 1;
@@ -4484,28 +4812,31 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
         // Out of range: do nothing
         if (prog < 0 || prog >= numProgs) return 1;
 
-        // Check if protection is armed for this index BEFORE disarming
-        bool wasProtected = (inst->protectedProgram.load (std::memory_order_relaxed) == prog);
-        // Disarm protection (any effSetProgram disarms it)
-        inst->protectedProgram.store (-1, std::memory_order_relaxed);
-
-        // If protection was armed for this index, just set it and return
-        if (wasProtected)
+        // A protected reselect updates the current program without changing its sound.
+        // Decide under the state lock so a concurrent restore cannot replace the state between those operations.
         {
-            inst->currentProgram.store (prog, std::memory_order_relaxed);
-            inst->setNoProgram (false, std::string());
-            return 1;
+            std::lock_guard<std::mutex> contentGuard (inst->contentMutex);
+            if (inst->protectedProgram.exchange (-1, std::memory_order_relaxed) == prog)
+            {
+                inst->currentProgram.store (prog, std::memory_order_relaxed);
+                inst->setNoProgram (false, std::string());
+                return 1;
+            }
         }
 
         inst->restoreClose();   // a program that is really loaded ends the restore window (the protected re-selection of the saved program does not: the host may write the parameters back after it)
+#if MPCKIT_DEV_LOG
         const long long t0 = synthyboy_mpc::StartupTimes::nowNs();
         long long tReadNs = t0, tLoadNs = t0, tApplyNs = t0;
+#endif
         if (prog == 0)
         {
             // Program 0: Init (default values, empty content)
             const PluginInstance::QBindingRestore qBindingRestore (*inst, true);
-            applyProgramState (inst, synthyboy::ParamValues::defaults (), synthyboy::StateContent {}, synthyboy_mpc::kOutputLimiterDefaultOn, 0.0f);   // the default sound: no limiter, no trim
+            applyProgramState (inst, synthyboy::ParamValues::defaults (), synthyboy::StateContent {}, prog, synthyboy_mpc::kOutputLimiterDefaultOn, 0.0f);   // the default sound: no limiter, no trim
+#if MPCKIT_DEV_LOG
             tReadNs = tLoadNs = tApplyNs = synthyboy_mpc::StartupTimes::nowNs();
+#endif
         }
         else
         {
@@ -4514,7 +4845,9 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
             std::string data;
             if (! synthyboy_mpc::safefile::readWholeBounded (entry.path.c_str(), data, kMaxPresetFileBytes))
                 return 1; // file cannot be read, is not a regular file or is larger than a preset can be (4 MB; a preset is a few KB)
+#if MPCKIT_DEV_LOG
             tReadNs = synthyboy_mpc::StartupTimes::nowNs();
+#endif
 
             synthyboy::PresetMeta meta;
             synthyboy::StateContent content;
@@ -4522,7 +4855,9 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
             synthyboy::LoadResult result = synthyboy::loadPreset (data.data(), data.size(), meta, values, content);
             if (result.status != synthyboy::LoadStatus::ok && result.status != synthyboy::LoadStatus::newer_version)
                 return 1; // load failed
+#if MPCKIT_DEV_LOG
             tLoadNs = synthyboy_mpc::StartupTimes::nowNs();
+#endif
 
             // the preset says whether its sound needs the output limiter (the member "outputLimiter"; without it the default: off). The project's chunk then carries it.
             bool limiterOn = synthyboy_mpc::kOutputLimiterDefaultOn;
@@ -4531,17 +4866,18 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
             synthyboy_mpc::tierTrimDbFromPreset (data.data(), data.size(), trimDb);
 
             const PluginInstance::QBindingRestore qBindingRestore (*inst, true);
-            applyProgramState (inst, values, std::move(content), limiterOn, trimDb);   // the content is built on a job's thread when it is not ready: everything the host sees is applied here, the audible part follows
+            applyProgramState (inst, values, std::move(content), prog, limiterOn, trimDb);   // the content is built on a job's thread when it is not ready: everything the host sees is applied here, the audible part follows
+#if MPCKIT_DEV_LOG
             tApplyNs = synthyboy_mpc::StartupTimes::nowNs();
+#endif
         }
 
-        inst->playSelectFirstActiveOsc();
         inst->requestPlayPresentation();
-        inst->currentProgram.store (prog, std::memory_order_relaxed);
-        inst->setNoProgram (false, std::string());
         // No audioMasterUpdateDisplay, deferred or not: the host re-reads every parameter and the program name by itself after effSetProgram (m-121, m-122), and a second read of ours
         // only delays the new name. What the load raises for the display thread is discarded there (program epoch, requestProxyNames).
+#if MPCKIT_DEV_LOG
         const long long tEndNs = synthyboy_mpc::StartupTimes::nowNs();
+#endif
         inst->programReturnMs.store (PluginInstance::steadyMs(), std::memory_order_relaxed);
         MPCKIT_LOG ("perf", info, "effSetProgram prog=%d total=%.2fms read=%.2fms parse=%.2fms apply=%.2fms",
                     prog,
@@ -4572,7 +4908,7 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
         if (!name) return 0;
         synthyboy_mpc::startupTimes().noteProgramCall (synthyboy_mpc::StartupTimes::kPcGetProgramName, 0);
         std::string progName = currentProgramName (inst);
-        copyString(name, kVstMaxProgNameLen + 1, synthyboy_mpc::truncateUtf8 (progName, synthyboy_mpc::kProgramNameMax).c_str());
+        synthyboy_mpc::putBounded (name, kVstMaxProgNameLen + 1, synthyboy_mpc::truncateUtf8 (progName, synthyboy_mpc::kProgramNameMax).c_str());
         return 1;
     }
 
@@ -4585,7 +4921,7 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
         // value = the VST2 category (-1: no category); the list is flat, the category is ignored. The buffer is char[kVstMaxProgNameLen + 1]: the name is cut to what fits.
         if (index >= inst->numPrograms()) return 0;
         const std::string listName = index == 0 ? std::string ("Init") : inst->programs[static_cast<size_t> (index - 1)].name;
-        copyString(name, kVstMaxProgNameLen + 1, synthyboy_mpc::truncateUtf8 (listName, synthyboy_mpc::kProgramNameMax).c_str());
+        synthyboy_mpc::putBounded (name, kVstMaxProgNameLen + 1, synthyboy_mpc::truncateUtf8 (listName, synthyboy_mpc::kProgramNameMax).c_str());
         return 1;
     }
 
@@ -4768,6 +5104,22 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
                     else
                         synthyboy_mpc::putBounded (buf, kCap, "LFO Reserved");
                 }
+                else if (opcode == effGetParamDisplay && field == n::Source)
+                {
+                    const auto point = inst->nativeLfoDetail.display().point;
+                    if (point == nativeui::lfodetail::MixedSources)
+                        synthyboy_mpc::putBounded (buf, kCap, "MIXED");
+                    else
+                    {
+                        namespace ub = synthyboy_mpc::overlay::uibind;
+                        const int source = static_cast<int> (n::rangeOf (ub::lfoPickLast (field)).decode (inst->nativeLfoPick.value (field)));
+                        const auto snapshot = std::atomic_load (&inst->overlayContent);
+                        synthyboy_mpc::overlay::MacroNames macros;
+                        macros.load (snapshot ? snapshot->state.get() : nullptr);
+                        const synthyboy_mpc::overlay::NamesScope scope (macros);
+                        synthyboy_mpc::putBounded (buf, kCap, source > 0 ? ub::sourceName (source) : "NONE");
+                    }
+                }
                 return 1;
             }
             if (offset == nativeui::kFxEditorPower)
@@ -4869,7 +5221,7 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
                     if (opcode == effGetParamName)
                         std::snprintf (buf, kCap, "Mixer Solo %s", strip >= 0 && strip < 10 ? stripNames[strip] : "");
                     else
-                        std::snprintf (buf, kCap, "%s", inst->engine != nullptr && inst->engine->mixerSolo (strip) ? "ON" : "OFF");
+                        std::snprintf (buf, kCap, "%s", inst->mixerBit (strip, true) ? "ON" : "OFF");
                 }
                 else
                 {
@@ -4877,7 +5229,7 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
                     if (opcode == effGetParamName)
                         std::snprintf (buf, kCap, "Mixer Mute %s", strip >= 0 && strip < 10 ? stripNames[strip] : "");
                     else
-                        std::snprintf (buf, kCap, "%s", inst->engine != nullptr && inst->engine->mixerMute (strip) ? "ON" : "OFF");
+                        std::snprintf (buf, kCap, "%s", inst->mixerBit (strip, false) ? "ON" : "OFF");
                 }
                 return 1;
             }
@@ -4903,6 +5255,11 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
                     std::snprintf (buf, kCap, "Macro %d Targets", offset - nativeui::kMacroTarget + 1);
                 else
                     buf[0] = '\0';
+                return 1;
+            }
+            if (offset == nativeui::kModSourceAddPosition)
+            {
+                synthyboy_mpc::putBounded (buf, kCap, opcode == effGetParamName ? "Add Source Position" : "");
                 return 1;
             }
             if (nativeui::isModTargetsOffset (offset))
@@ -4936,6 +5293,8 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
                         name = "Target Editor View";
                     else if (field == n::kPageGate)
                         name = "Target Page Arrows";
+                    else if (field == n::kPrevPage)
+                        name = "Previous Target Page";
                     synthyboy_mpc::putBounded (buf, kCap, name);
                 }
                 else if (opcode == effGetParamDisplay && cell.target >= 0)
@@ -4954,19 +5313,26 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
                     synthyboy_mpc::putBounded (buf, kCap, "%");
                 return 1;
             }
-            if (nativeui::isOscRootLoadOffset (offset))
+            if (nativeui::isOscDetailPresentationOffset (offset))
             {
                 namespace n = nativeui::oscdetail;
-                const char* title = offset == nativeui::kOscRootLoadView ? "OSC Root Load Source"
-                    : inst->nativeOscDetail.name (n::kRootLoad + offset - nativeui::kOscRootLoad);
+                const char* title = offset == nativeui::kOscRootLoadView ? "OSC Root Load Visible"
+                    : offset == nativeui::kOscSetupPitchPanel ? "OSC Setup Pitch Panel"
+                    : offset == nativeui::kOscDetailModeCaption ? "OSC Detail Mode Caption"
+                    : inst->nativeOscDetail.name (n::kRootLoad);
                 synthyboy_mpc::putBounded (buf, kCap, opcode == effGetParamName ? (title ? title : "OSC Root Load") : "");
                 return 1;
             }
-            if (nativeui::isPzToolbarOffset (offset))
+            if (offset == nativeui::kFilterDualAvailable || nativeui::isPzToolbarOffset (offset))
             {
-                const char* name = offset == nativeui::kPzAction ? "F1 PZ Curve Action"
-                    : offset == nativeui::kPzAction + 1 ? "F2 PZ Curve Action"
-                    : offset == nativeui::kPzSource ? "PZ Curve Source" : "PZ Curve Tools";
+                const int slot = nativeui::pzActionSlot (offset);
+                constexpr const char* actions[] { "Back", "Reset", "Delete Point", "Apply" };
+                char name[32] {};
+                if (slot >= 0)
+                    std::snprintf (name, sizeof name, "F%d PZ Curve %s", slot % 2 + 1, actions[slot / 2]);
+                else
+                    synthyboy_mpc::putBounded (name, sizeof name, offset == nativeui::kPzSource ? "PZ Curve Source"
+                        : offset == nativeui::kPzAvailability ? "PZ Curve Tools" : "Filter Dual Available");
                 synthyboy_mpc::putBounded (buf, kCap, opcode == effGetParamName ? name : "");
                 return 1;
             }
@@ -5027,9 +5393,10 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
                 }
                 return 1;
             }
-            if (offset == nativeui::kOscSettingsView || offset == nativeui::kOscWarpLayout)
+            if (offset == nativeui::kOscSettingsView || nativeui::isOscWarpEnabledOffset (offset))
             {
-                const char* name = offset == nativeui::kOscSettingsView ? "Osc Settings View" : "Osc Warp Layout";
+                const char* name = offset == nativeui::kOscSettingsView ? "Osc Settings View"
+                    : offset == nativeui::kOscWarp1Enabled ? "Osc Warp 1 Enabled" : "Osc Warp 2 Enabled";
                 synthyboy_mpc::putBounded (buf, kCap, opcode == effGetParamName ? name : "");
                 return 1;
             }
@@ -5185,7 +5552,11 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
                         char label[n::kLabelSize];
                         inst->nativeLfoDetail.label (field, label, sizeof label);
                         const bool back = field == n::Header && inst->nativeLfoDetail.display().headerBack;
-                        std::snprintf (buf, kCap, "%s%s", back ? "<  " : "", label);
+                        constexpr char backPrefix[] = "<  ";
+                        const size_t prefixLength = back ? sizeof backPrefix - 1 : 0;
+                        if (back)
+                            synthyboy_mpc::putBounded (buf, kCap, backPrefix);
+                        synthyboy_mpc::putBounded (buf + prefixLength, kCap - prefixLength, label);
                     }
                     else if (field >= 0)
                         synthyboy_mpc::putBounded (buf, kCap, n::kPointNames[field]);
@@ -5448,7 +5819,8 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
                         synthyboy_mpc::putBounded (buf, kCap, synthyboy_mpc::overlay::ModUi::sourceName (choice));
                     }
                     else if (action == n::OpenDestination)
-                        synthyboy_mpc::putBounded (buf, kCap, synthyboy_mpc::overlay::ModUi::destName (choice));
+                    { if(!inst->externalDestinationLabel(inst->nativeModNavigation.at(field).cell().target,buf,kCap))
+                        synthyboy_mpc::putBounded (buf, kCap, synthyboy_mpc::overlay::ModUi::destName (choice)); }
                 }
                 return 1;
             }
@@ -5570,6 +5942,8 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
                     else
                         synthyboy_mpc::overlay::uibind::formatValue (*source, plain, buf, kCap);
                 }
+                else if (opcode == effGetParamLabel && slot == nativeui::FilterY)
+                    synthyboy_mpc::putBounded (buf, kCap, "%");
                 else if (opcode == effGetParamDisplay && cell.target >= 0 && slot >= nativeui::FilterPoint && slot < nativeui::FilterLegato)
                 {
                     const float plain = inst->nativeFilterCurve[nativeui::kFilterCurveFields + slot - nativeui::FilterPoint].load (std::memory_order_relaxed);
@@ -5597,7 +5971,10 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
                         {
                             const int choice = std::clamp (static_cast<int> (std::lround (plain - info->min)), 0, info->numChoices - 1);
                             const char* name = field == n::kShape && choice == n::kShapeLast ? "Drawn" : info->choices[choice];
-                            synthyboy_mpc::putBounded (buf, kCap, name);
+                            if (field == n::kDivision)
+                                std::snprintf (buf, kCap, "%s%s", name, n::divisionVariantSuffix (inst->nativeLfo.value (n::kSync), choice));
+                            else
+                                synthyboy_mpc::putBounded (buf, kCap, name);
                         }
                         else
                             synthyboy::valueToText (*info, plain, buf, kCap);
@@ -5641,7 +6018,11 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
                                             return 1;
                                         }
                         }
-                        synthyboy_mpc::shortName (source.name, buf, kCap, synthyboy_mpc::kParamNameChars);
+                        // a control that only a panel places (no Q row names it) has the label of its panel cell
+                        if (const char* panelName = fxl::panelNameOf (source.key))
+                            synthyboy_mpc::putBounded (buf, kCap, panelName);
+                        else
+                            synthyboy_mpc::shortName (source.name, buf, kCap, synthyboy_mpc::kParamNameChars);
                     }
                 }
                 else if (opcode == effGetParamName)
@@ -5659,6 +6040,16 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
                     buf[0] = '\0';
                 return 1;
             }
+        }
+        if (PluginInstance::isReservedParam (index))
+        {
+            if (opcode == effGetParamName)
+                synthyboy_mpc::putBounded (buf, kCap, "Reserved");
+            else if (opcode == effGetParamLabel)
+                buf[0] = '\0';
+            else
+                synthyboy_mpc::putBounded (buf, kCap, inst->reservedValue.load (std::memory_order_relaxed) >= 0.5f ? "On" : "Off");
+            return 1;
         }
         if (PluginInstance::isOverlayParam (index))
         {
@@ -5768,7 +6159,7 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
         else if (opcode == effGetParamLabel)
         {
             const char* unit = synthyboy::unitLabel(info->unit);
-            if (isPassiveFilterDial (*info))
+            if (usesFormattedNativeValue (*info))
                 unit = "";   // the display text carries the unit
             synthyboy_mpc::putBounded (buf, kCap, unit);
         }
@@ -5807,7 +6198,7 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
         if (value == 0)
         {
             inst->soundOffRequests.fetch_add (1u, std::memory_order_relaxed);
-            inst->soundOffPending.store (true, std::memory_order_release);
+            inst->eventInbox.stop();
         }
         if (inst->mainsOn)
             synthyboy_mpc::startupTimes().mark (synthyboy_mpc::StartupTimes::kResume);
@@ -5919,7 +6310,7 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
             synthyboy::Event event;
             if (synthyboy::translateMidiMessage(data, numBytes, deltaFrames, event))
             {
-                inst->eventInbox.push (event, event.type == synthyboy::Event::NoteOff);
+                inst->eventInbox.push (event, synthyboy::isMidiReleaseOrStop (event));
             }
         }
         return 1;
@@ -5929,6 +6320,8 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
     {
         if (PluginInstance::isNativeUiParam (index) && (index - PluginInstance::nativeUiBase()) == nativeui::kContentUndoRev)
             return 1;
+        if (PluginInstance::isReservedParam (index))
+            return 0;
         if (PluginInstance::isOverlayParam (index) || PluginInstance::isPlayParam (index) || PluginInstance::isQParam (index) || PluginInstance::isNativeUiParam (index))
             return 0;
         // All parameters are automatable
@@ -5977,6 +6370,8 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
 
             if (result.status == synthyboy::LoadStatus::ok || result.status == synthyboy::LoadStatus::newer_version)
             {
+                // An instance key belongs to a project/bank, not a copied preset.
+                if(index==0)synthyboy_mpc::LocalModBus::restoreIdentity(inst->localModNode,synthyboy_mpc::localModIdentityFromChunk(chunk,static_cast<size_t>(size)));
                 // Try to extract program number from chunk
                 int idx = synthyboy_mpc::programFromChunk(chunk, static_cast<size_t>(size));
                 MPCKIT_LOG ("host-edit", info, "effSetChunk decoded instance=%u program=%d notePoints=%zu velocityPoints=%zu",
@@ -5984,73 +6379,74 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
 
                 inst->programEpochClose();   // a chunk restore keeps its refresh: nothing measured says the host re-reads after it
                 const PluginInstance::QBindingRestore qBindingRestore (*inst);
-                applyState (inst, newValues, std::move(newContent));
-                inst->restoreOpen();   // the restore window: the host's write-back of the saved parameter values is an echo (PluginInstance::restoreActive)
-                {
-                    // the selectors of the project; a chunk without them leaves them as they are. The display thread tells the host (the proxies' values follow the instances)
-                    int sel[3] = { inst->playSel[0].load (std::memory_order_relaxed), inst->playSel[1].load (std::memory_order_relaxed), inst->playSel[2].load (std::memory_order_relaxed) };
-                    if (synthyboy_mpc::play::playFromChunk (chunk, static_cast<size_t>(size), sel))
-                        for (int g = 0; g < 3; ++g)
-                            inst->playSetSelector (g, sel[g]);
-                    else
-                        inst->playSelectFirstActiveOsc();   // a plain state chunk without saved selectors shows its first active oscillator
-                }
-                {
-                    // the view state of the merged tabs: a project reload restores it exactly; a chunk without it gives the defaults. A program change (effSetProgram) leaves it: the selector shows the selected item even when the new preset does not use it
-                    int tv[synthyboy_mpc::tabview::kFields] = { 0, 0 };
-                    synthyboy_mpc::tabview::tabViewFromChunk (chunk, static_cast<size_t>(size), tv);
-                    for (int f = 0; f < synthyboy_mpc::tabview::kFields; ++f)
-                        inst->tabViewState[f].store (tv[f], std::memory_order_relaxed);
-                }
-                inst->requestPlayPresentation();
-                {
-                    // the output limiter setting rides in the chunk; a chunk without it leaves the setting as it is (the default, kOutputLimiterDefaultOn: off);
-                    // applyOutputLimiter marks the reported latency stale, the next dispatcher call tells the host
-                    bool limiterOn = inst->outputLimiter.load (std::memory_order_relaxed);
-                    if (synthyboy_mpc::outputLimiterFromChunk (chunk, static_cast<size_t>(size), limiterOn))
+                (void) applyStateImpl (inst, newValues, std::move (newContent), true, [&] {
+                    inst->restoreOpen();   // the restore window: the host's write-back of the saved parameter values is an echo (PluginInstance::restoreActive)
                     {
-                        inst->setOutputLimiter (limiterOn);
+                        // the selectors of the project; a chunk without them leaves them as they are. The display thread tells the host (the proxies' values follow the instances)
+                        int sel[3] = { inst->playSel[0].load (std::memory_order_relaxed), inst->playSel[1].load (std::memory_order_relaxed), inst->playSel[2].load (std::memory_order_relaxed) };
+                        if (synthyboy_mpc::play::playFromChunk (chunk, static_cast<size_t>(size), sel))
+                            for (int g = 0; g < 3; ++g)
+                                inst->playSetSelector (g, sel[g]);
+                        else
+                            inst->playSelectFirstActiveOsc();   // a plain state chunk without saved selectors shows its first active oscillator
                     }
-                }
-                {
-                    // the player's pad setting rides in the chunk; a chunk without it leaves the setting as it is
-                    bool on = inst->padPressure.load (std::memory_order_relaxed);
-                    float percent = inst->padPressureAmount.load (std::memory_order_relaxed);
-                    if (synthyboy_mpc::padPressureFromChunk (chunk, static_cast<size_t>(size), on, percent))
                     {
-                        inst->padPressure.store (on, std::memory_order_relaxed);
-                        inst->padPressureAmount.store (percent, std::memory_order_relaxed);
-                        inst->updateEnginePadPressure();
+                        // the view state of the merged tabs: a project reload restores it exactly; a chunk without it gives the defaults. A program change (effSetProgram) leaves it: the selector shows the selected item even when the new preset does not use it
+                        int tv[synthyboy_mpc::tabview::kFields] = { 0, 0 };
+                        synthyboy_mpc::tabview::tabViewFromChunk (chunk, static_cast<size_t>(size), tv);
+                        for (int f = 0; f < synthyboy_mpc::tabview::kFields; ++f)
+                            inst->tabViewState[f].store (tv[f], std::memory_order_relaxed);
                     }
-                }
+                    {
+                        // the output limiter setting rides in the chunk; a chunk without it leaves the setting as it is (the default, kOutputLimiterDefaultOn: off);
+                        // applyOutputLimiter marks the reported latency stale, the next dispatcher call tells the host
+                        bool limiterOn = inst->outputLimiter.load (std::memory_order_relaxed);
+                        if (synthyboy_mpc::outputLimiterFromChunk (chunk, static_cast<size_t>(size), limiterOn))
+                        {
+                            inst->setOutputLimiter (limiterOn);
+                        }
+                    }
+                    {
+                        // the player's pad setting rides in the chunk; a chunk without it leaves the setting as it is
+                        bool on = inst->padPressure.load (std::memory_order_relaxed);
+                        float percent = inst->padPressureAmount.load (std::memory_order_relaxed);
+                        if (synthyboy_mpc::padPressureFromChunk (chunk, static_cast<size_t>(size), on, percent))
+                        {
+                            inst->padPressure.store (on, std::memory_order_relaxed);
+                            inst->padPressureAmount.store (percent, std::memory_order_relaxed);
+                            inst->updateEnginePadPressure();
+                        }
+                    }
 
-                inst->programNameRefreshDue.store (true, std::memory_order_release);   // the host marks the program as changed after a chunk restore: it reads the name again
-                if (idx == -1)
-                {
-                    // Plain state document without a program number: leave currentProgram / noProgram / noProgramName as they are
-                    inst->protectedProgram.store (-1, std::memory_order_relaxed);
-                }
-                else
-                {
-                    // Has a program number: try to read the name
-                    std::string name;
-                    bool hasName = synthyboy_mpc::programNameFromChunk(chunk, static_cast<size_t>(size), name);
-                    int r = synthyboy_mpc::resolveProgram (inst->programs, idx, hasName, name);
-
-                    if (r >= 0)
+                    inst->programNameRefreshDue.store (true, std::memory_order_release);   // the host marks the program as changed after a chunk restore: it reads the name again
+                    if (idx == -1)
                     {
-                        inst->currentProgram.store (r, std::memory_order_relaxed);
-                        inst->setNoProgram (false, std::string());
-                        inst->protectedProgram.store (r, std::memory_order_relaxed);
-                    }
-                    else
-                    {
-                        // Program not found: no-program state
-                        inst->currentProgram.store (0, std::memory_order_relaxed);
-                        inst->setNoProgram (true, hasName ? name : std::string());
+                        // Plain state document without a program number: leave currentProgram / noProgram / noProgramName as they are
                         inst->protectedProgram.store (-1, std::memory_order_relaxed);
                     }
-                }
+                    else
+                    {
+                        // Has a program number: try to read the name
+                        std::string name;
+                        bool hasName = synthyboy_mpc::programNameFromChunk(chunk, static_cast<size_t>(size), name);
+                        int r = synthyboy_mpc::resolveProgram (inst->programs, idx, hasName, name);
+
+                        if (r >= 0)
+                        {
+                            inst->currentProgram.store (r, std::memory_order_relaxed);
+                            inst->setNoProgram (false, std::string());
+                            inst->protectedProgram.store (r, std::memory_order_relaxed);
+                        }
+                        else
+                        {
+                            // Program not found: no-program state
+                            inst->currentProgram.store (0, std::memory_order_relaxed);
+                            inst->setNoProgram (true, hasName ? name : std::string());
+                            inst->protectedProgram.store (-1, std::memory_order_relaxed);
+                        }
+                    }
+                });
+                inst->requestPlayPresentation();
             }
             else
             {
@@ -6211,6 +6607,14 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
             props->stepInteger = 1;
             return 1;
         }
+        if (nativeOffset == nativeui::kModSourceAddPosition)
+        {
+            std::memset (props, 0, sizeof (*props));
+            props->flags = kVstParameterUsesIntegerMinMax;
+            props->maxInteger = nativeui::targets::kAddInToolbar;
+            props->stepInteger = 1;
+            return 1;
+        }
         if (nativeui::isModTargetsOffset (nativeOffset))
         {
             namespace n = nativeui::targets;
@@ -6226,26 +6630,26 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
             {
                 props->flags = kVstParameterUsesIntegerMinMax;
                 props->maxInteger = field == n::kView ? n::kLastFrame : field == n::Page || field == n::kPageGate ? 3
-                    : field >= n::kRowGate ? 2 : 1;
+                    : field == n::kPrevPage ? 1 : field >= n::kRowGate ? 2 : 1;
                 props->stepInteger = 1;
             }
             return 1;
         }
-        if (nativeui::isOscRootLoadOffset (nativeOffset))
+        if (nativeui::isOscDetailPresentationOffset (nativeOffset))
         {
             std::memset (props, 0, sizeof (*props));
             props->flags = kVstParameterUsesIntegerMinMax;
             props->minInteger = 0;
-            props->maxInteger = nativeOffset == nativeui::kOscRootLoadView ? nativeui::oscdetail::kRootLoads : 1;
+            props->maxInteger = 1;
             props->stepInteger = 1;
             return 1;
         }
-        if (nativeui::isPzToolbarOffset (nativeOffset))
+        if (nativeOffset == nativeui::kFilterDualAvailable || nativeui::isPzToolbarOffset (nativeOffset))
         {
             std::memset (props, 0, sizeof (*props));
             props->flags = kVstParameterUsesIntegerMinMax;
             props->minInteger = 0;
-            props->maxInteger = nativeOffset < nativeui::kPzSource ? 4 : nativeOffset == nativeui::kPzSource ? 2 : 3;
+            props->maxInteger = nativeOffset == nativeui::kPzSource ? 2 : nativeOffset == nativeui::kPzAvailability ? 3 : 1;
             props->stepInteger = 1;
             return 1;
         }
@@ -6294,7 +6698,7 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
                 return 1;
             }
             const int field = PluginInstance::nativeOscSettingField (offset);
-            if (offset == nativeui::kOscSettingsView || offset == nativeui::kOscWarpLayout || field >= 0)
+            if (offset == nativeui::kOscSettingsView || nativeui::isOscWarpEnabledOffset (offset) || field >= 0)
             {
                 const auto cell = inst->nativeOscSettings.at (field).cell();
                 std::memset (props, 0, sizeof (*props));
@@ -6310,13 +6714,23 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
                     props->stepFloat = props->smallStepFloat = props->largeStepFloat = 1.0f / (info.max - info.min);
                     return 1;
                 }
+                if (field == n::kNoiseEnvelope)
+                {
+                    // The host can cache this range before the Noise page publishes its cells, and a radio group of five buttons writes k / 4: the range and the step are those of the parameter.
+                    const auto& info = *synthyboy::findParamByKey ("noise.env");
+                    const int last = static_cast<int> (info.max - info.min);
+                    std::memset (props, 0, sizeof (*props));   // the form of the other native radio cells (Play LFO sync, LFO pick): integer flag, range and step, no float step
+                    props->flags = kVstParameterUsesIntegerMinMax;
+                    props->minInteger = 0;
+                    props->maxInteger = last;
+                    props->stepInteger = 1;
+                    return 1;
+                }
                 if (field < 0)
-                    props->maxInteger = offset == nativeui::kOscSettingsView ? n::kLastSettings : n::kLastWarpMask;
+                    props->maxInteger = offset == nativeui::kOscSettingsView ? n::kLastSettings : 1;
                 else if (cell.target < 0)
                     return 1;
-                else if (cell.kind == n::SettingsSource)
-                    props->maxInteger = n::kLastSourceAction;
-                else if (cell.kind == n::SettingsAction)
+                else if (n::settingsAction (cell.kind))
                     props->maxInteger = 1;
                 else if (cell.kind == n::SettingsType)
                     props->maxInteger = 4;
@@ -6468,7 +6882,7 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
                 props->stepFloat = props->smallStepFloat = props->largeStepFloat = 0.5f;
             }
             else if (field == h::TabCount)
-                props->maxInteger = 3;
+                props->maxInteger = h::State::kTabCountTop;
             else if (h::State::isChoiceField (field))
             {
                 const auto cell = inst->nativeFxChoices.at ((field - h::Choice0) / 4).cell();
@@ -6608,6 +7022,19 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
                 fillParameterProperties (*source, props);
             else
                 std::memset (props, 0, sizeof (*props));
+            if (slot >= nativeui::FilterPoint && slot <= nativeui::FilterGridY)
+            {
+                const auto domain = synthyboy_mpc::ui::scurve::kNumericDomains[slot - nativeui::FilterPoint];
+                // The MPC's NumericOverlay uses the step flags and both integer step fields.
+                // Its plain bounds are separate from stepFloat, which is on the VST 0..1 scale.
+                props->flags = kVstParameterUsesIntegerMinMax
+                    | (domain.step == 1.0f ? kVstParameterUsesIntStep : kVstParameterUsesFloatStep);
+                props->minInteger = domain.min;
+                props->maxInteger = domain.max;
+                props->stepInteger = props->largeStepInteger = 1;
+                props->stepFloat = props->smallStepFloat = props->largeStepFloat = domain.step / (domain.max - domain.min);
+                return 1;
+            }
             const int last = offset == nativeui::kFilterBase ? nativeui::kFilterLastViewFrame
                            : slot == nativeui::FilterAction ? nativeui::FilterLastAction
                            : offset >= nativeui::kFilterIndicatorBase ? nativeui::kFilterIndicatorLastFrame : -1;
@@ -6630,7 +7057,8 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
             else
                 std::memset (props, 0, sizeof (*props));
             const int last = field == n::kAction ? n::kActionLast
-                           : field == n::kLayout ? n::kLayoutLast : -1;
+                           : field == n::kLayout ? n::kLayoutLast
+                           : field == n::kTiming ? 4 : field == n::kView ? 1 : -1;
             if (last > 0 || field == n::kTranspose || field == n::kTune)
             {
                 props->flags = kVstParameterUsesIntegerMinMax;
@@ -6665,6 +7093,15 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
                 props->stepInteger = 1;
                 props->stepFloat = props->smallStepFloat = props->largeStepFloat = 1.0f;
             }
+            return 1;
+        }
+        if (PluginInstance::isReservedParam (index))
+        {
+            std::memset (props, 0, sizeof (*props));
+            props->flags = kVstParameterIsSwitch;
+            props->stepFloat = 1.0f;
+            props->smallStepFloat = 1.0f;
+            props->largeStepFloat = 1.0f;
             return 1;
         }
         if (PluginInstance::isOverlayParam (index))
@@ -6724,7 +7161,7 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
             std::memset (props, 0, sizeof (*props));
             if (index == PluginInstance::padPressureBase())
             {
-                copyString (props->label, sizeof (props->label), "");
+                synthyboy_mpc::putBounded (props->label, sizeof (props->label), "");
                 props->stepFloat = props->smallStepFloat = props->largeStepFloat = 1.0f;
                 props->flags = kVstParameterIsSwitch | kVstParameterUsesIntegerMinMax;
                 props->minInteger = 0;
@@ -6733,7 +7170,7 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
             }
             else
             {
-                copyString (props->label, sizeof (props->label), "%");
+                synthyboy_mpc::putBounded (props->label, sizeof (props->label), "%");
                 props->stepFloat = 0.01f;
                 props->smallStepFloat = 0.01f;
                 props->largeStepFloat = 0.1f;
@@ -6758,7 +7195,7 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
         char* name = static_cast<char*>(ptr);
         if (name)
         {
-            copyString(name, kVstMaxEffectNameLen + 1, "SynthyBoy");
+            synthyboy_mpc::putBounded (name, kVstMaxEffectNameLen + 1, "SynthyBoy");
         }
         return 1;
     }
@@ -6768,7 +7205,7 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
         char* vendor = static_cast<char*>(ptr);
         if (vendor)
         {
-            copyString(vendor, kVstMaxVendorStrLen + 1, "Safian");
+            synthyboy_mpc::putBounded (vendor, kVstMaxVendorStrLen + 1, "Safian");
         }
         return 1;
     }
@@ -6778,7 +7215,7 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
         char* product = static_cast<char*>(ptr);
         if (product)
         {
-            copyString(product, kVstMaxProductStrLen + 1, "SynthyBoy");
+            synthyboy_mpc::putBounded (product, kVstMaxProductStrLen + 1, "SynthyBoy");
         }
         return 1;
     }
@@ -6828,7 +7265,7 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
         if (!props) return 0;
 
         std::memset(props, 0, sizeof(*props));
-        copyString(props->label, sizeof(props->label), "Out");
+        synthyboy_mpc::putBounded (props->label, sizeof(props->label), "Out");
         props->flags = kVstPinIsActive;
 
         if (opcode == effGetOutputProperties)
@@ -6845,7 +7282,7 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
         VstSpeakerArrangement** inArr = reinterpret_cast<VstSpeakerArrangement**>(ptr);
         VstSpeakerArrangement** outArr = reinterpret_cast<VstSpeakerArrangement**>(value);
 
-        // two const objects, made once (the initialisation of a function-local static is thread safe), never written again: the host's threads may all ask (robustness review F17)
+        // two const objects, made once (the initialisation of a function-local static is thread safe), never written again: the host's threads may all ask
         static const VstSpeakerArrangement emptyArr = [] { VstSpeakerArrangement a; std::memset (&a, 0, sizeof a); a.type = kSpeakerArrEmpty; a.numChannels = 0; return a; }();
         static const VstSpeakerArrangement stereoArr = []
         {
@@ -6887,7 +7324,7 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
         if (inst)
         {
             inst->soundOffRequests.fetch_add (1u, std::memory_order_relaxed);
-            inst->soundOffPending.store (true, std::memory_order_release);   // the voices stop at the next block (CC 120 for the engine): nothing keeps sounding after the host stopped processing
+            inst->eventInbox.stop();   // the audio thread discards queued events from before the host stopped
         }
         return 1;
     }
@@ -6935,6 +7372,10 @@ static void writeRealParam (PluginInstance* inst, size_t index, float parameter)
     inst->paramUndo[index].store (oldPlain, std::memory_order_relaxed);
 
     inst->paramMirror[index].store(plain, std::memory_order_relaxed);
+    if (static_cast<int> (index) == inst->voiceControlPower && plain < 0.5f)
+        inst->nativeVoice.cancelEdits();
+    inst->mixerVisualsDue.store (true, std::memory_order_release);
+    if(std::strncmp(info->key,"mod",3)==0)inst->externalMatrix.invalidateIfEnabled();
 
     // Disarm protection: any parameter write from the host disarms it
     inst->protectedProgram.store (-1, std::memory_order_relaxed);
@@ -6964,9 +7405,14 @@ static void setInternalParameter(AEffect* e, VstInt32 index, float parameter)
     PluginInstance* inst = getInstance(e);
     if (!inst || index < 0)
         return;
+    if (PluginInstance::isReservedParam (index))
+    {
+        inst->reservedValue.store (parameter >= 0.5f ? 1.0f : 0.0f, std::memory_order_relaxed);   // harmless: nothing reads it
+        return;
+    }
     inst->displayWake.wake();   // what the host writes (a page's handle, a Q proxy, a selector) is reported back by the display thread: at once, not at the end of its idle period
 
-    // The Mixer Mute / Solo handles in the restore window behave like the engine parameters: a write that equals the engine's bit is the host's echo of the saved value (ignored), a
+    // The Mixer Mute / Solo handles in the restore window behave like the engine parameters: a write that equals the desired mixer bit is the host's echo of the saved value (ignored), a
     // different value is the user's own tap: it is applied below and ends the window.
     if (PluginInstance::isNativeUiParam (index) && inst->engine != nullptr && inst->restoreActive())
     {
@@ -6974,10 +7420,16 @@ static void setInternalParameter(AEffect* e, VstInt32 index, float parameter)
         if (nativeui::isMixerControlOffset (offset))
         {
             const int idx = offset - nativeui::kMixerControl;
-            const bool current = idx < nativeui::mixer::kMute ? inst->engine->mixerSolo (idx - nativeui::mixer::kSolo)
-                                                               : inst->engine->mixerMute (idx - nativeui::mixer::kMute);
+            const bool current = idx < nativeui::mixer::kMute ? inst->mixerBit (idx - nativeui::mixer::kSolo, true)
+                                                               : inst->mixerBit (idx - nativeui::mixer::kMute, false);
             if (! std::isfinite (parameter) || (parameter >= 0.5f) == current)
                 return;
+            const int strip = idx < nativeui::mixer::kMute ? idx - nativeui::mixer::kSolo : idx - nativeui::mixer::kMute;
+            if (inst->nativeMixerActive.load (std::memory_order_relaxed) && ! inst->mixerStripEditable (strip))
+            {
+                inst->mixerHandlesDue.store (true, std::memory_order_release);
+                return;
+            }
             inst->restoreClose();
         }
     }
@@ -7017,10 +7469,10 @@ static void setInternalParameter(AEffect* e, VstInt32 index, float parameter)
                         inst->choiceDiagWriteSlot.store (slot, std::memory_order_relaxed);
                         const bool setup = offset >= nativeui::kChoiceListSetup
                             && offset < nativeui::kChoiceListSetup + nativeui::kChoiceListSetupSlots;
-                        const bool keepsEditor = setup || nativeui::isLfoPickOffset (handle - inst->nativeUiBase());
+                        const bool keepsEditor = setup || offset >= nativeui::kChoiceListFilterCurve || nativeui::isLfoPickOffset (handle - inst->nativeUiBase());
                         inst->choiceListKeepsEditor.store (keepsEditor, std::memory_order_release);
                         inst->choiceListRequestedAtMs.store (PluginInstance::steadyMs(), std::memory_order_release);
-                        inst->choiceSession->post (slot);
+                        inst->choiceSession->post (slot, 0, nativeui::choicelist::kSlots, inst->nativeMixerActive.load (std::memory_order_relaxed) ? 1u : 0u);
                     }
                     return;
                 }
@@ -7046,7 +7498,9 @@ static void setInternalParameter(AEffect* e, VstInt32 index, float parameter)
                 if (nativeui::isLfoPickOffset (offset))
                 {
                     const int field = nativeui::lfopick::handleField (offset - nativeui::kLfoPick);
-                    if (field >= 0 && std::isfinite (parameter) && std::fabs (parameter - inst->nativeLfoPick.value (field)) > 1.0e-6f)
+                    // An explicit NONE leaf must clear a mixed-source selection, although its published index is already zero.
+                    const bool explicitNone = applyingListChoice && field == nativeui::lfopick::Source && parameter == 0.0f;
+                    if (field >= 0 && std::isfinite (parameter) && (explicitNone || std::fabs (parameter - inst->nativeLfoPick.value (field)) > 1.0e-6f))
                         inst->nativeLfoPick.post (inst->nativeLfoPick.at (field), parameter);
                     return;
                 }
@@ -7079,16 +7533,9 @@ static void setInternalParameter(AEffect* e, VstInt32 index, float parameter)
                     const int curRev = inst->contentUndo.rev();
                     MPCKIT_LOG ("host-edit", info, "setParameter contentUndoRev instance=%u targetRev=%d curRev=%d norm=%.6f",
                                 inst->logId, targetRev, curRev, static_cast<double> (parameter));
-                    if (targetRev == curRev)
+                    if (targetRev == curRev && inst->contentUndoWanted.load (std::memory_order_acquire) < 0)
                         return;
-                    std::lock_guard<std::mutex> guard (inst->contentMutex);
-                    synthyboy_mpc::ContentCurves curves;
-                    if (inst->contentUndo.moveTo (targetRev, curves))
-                    {
-                        synthyboy_mpc::applyCurves (inst->content, curves);
-                        inst->engine->setContent (inst->content);
-                        inst->publishOverlayContent();
-                    }
+                    inst->contentUndoWanted.store (targetRev, std::memory_order_release);   // applied by contentUndoPoll () on the display thread
                     return;
                 }
                 if (nativeui::isFilterChainMenu (offset))
@@ -7135,19 +7582,18 @@ static void setInternalParameter(AEffect* e, VstInt32 index, float parameter)
                 if (nativeui::isMixerControlOffset (offset))
                 {
                     const int idx = offset - nativeui::kMixerControl;
-                    if (idx < nativeui::mixer::kMute)
+                    const bool solo = idx < nativeui::mixer::kMute;
+                    const int strip = idx - (solo ? nativeui::mixer::kSolo : nativeui::mixer::kMute);
+                    if (! std::isfinite (parameter)
+                        || (inst->nativeMixerActive.load (std::memory_order_relaxed) && ! inst->mixerStripEditable (strip)))
                     {
-                        const int strip = idx - nativeui::mixer::kSolo;
-                        if (inst->engine != nullptr)
-                            inst->engine->setMixerSolo (strip, parameter >= 0.5f);
+                        // Rejected tap: restore the host's Button value without changing the saved masks.
+                        inst->mixerHandlesDue.store (true, std::memory_order_release);
+                        return;
                     }
-                    else
-                    {
-                        const int strip = idx - nativeui::mixer::kMute;
-                        if (inst->engine != nullptr)
-                            inst->engine->setMixerMute (strip, parameter >= 0.5f);
-                    }
-                    inst->refreshNativeMixerVisuals();
+                    inst->setMixerBit (strip, solo, parameter >= 0.5f);
+                    inst->refreshNativeMixerVisuals (inst->nativeMixerActive.load (std::memory_order_relaxed));
+                    inst->mixerVisualsDue.store (true, std::memory_order_release);
                     return;
                 }
                 if (nativeui::isMixerSoloVisualOffset (offset)
@@ -7165,6 +7611,13 @@ static void setInternalParameter(AEffect* e, VstInt32 index, float parameter)
                 {
                     namespace n = nativeui::targets;
                     const int field = offset - nativeui::kModTargets;
+                    if (field == n::kPrevPage)
+                    {
+                        // Previous: the skin button writes 1 here; the Page cell takes it as a step down (0), Next writes 1 on the Page handle
+                        if (parameter >= 0.5f && inst->nativeModTargets.at (n::Page).cell().target >= 0)
+                            inst->nativeModTargets.post (inst->nativeModTargets.at (n::Page), 0.0f, inst->stateGeneration.load (std::memory_order_acquire));
+                        return;
+                    }
                     const auto link = inst->nativeModTargets.at (field);
                     const auto cell = link.cell();
                     const bool action = field == n::Back || field == n::Add
@@ -7178,22 +7631,25 @@ static void setInternalParameter(AEffect* e, VstInt32 index, float parameter)
                     }
                     return;
                 }
-                if (nativeui::isOscRootLoadOffset (offset))
+                if (nativeui::isOscDetailPresentationOffset (offset))
                 {
-                    if (offset < nativeui::kOscRootLoadView && parameter >= 0.5f)
+                    if (offset == nativeui::kOscRootLoad && parameter >= 0.5f)
                     {
-                        inst->screenListRequested.store (true, std::memory_order_release);
-                        const int field = nativeui::oscdetail::kRootLoad + offset - nativeui::kOscRootLoad;
-                        inst->nativeOscDetail.post (inst->nativeOscDetail.at (field), parameter,
-                                                    inst->stateGeneration.load (std::memory_order_acquire));
+                        const auto load = inst->nativeOscDetail.at (nativeui::oscdetail::kRootLoad);
+                        if (load.cell().target >= 0)
+                        {
+                            inst->screenListRequested.store (true, std::memory_order_release);
+                            inst->nativeOscDetail.post (load, parameter, inst->stateGeneration.load (std::memory_order_acquire));
+                        }
                     }
                     return;
                 }
-                if (nativeui::isPzToolbarOffset (offset))
+                if (offset == nativeui::kFilterDualAvailable || nativeui::isPzToolbarOffset (offset))
                 {
-                    if (offset < nativeui::kPzSource && parameter >= 0.125f && inst->nativePzToolbarPreset.load (std::memory_order_acquire)
+                    const int slot = nativeui::pzActionSlot (offset);
+                    if (slot >= 0 && parameter >= 0.5f && inst->nativePzToolbarPreset.load (std::memory_order_acquire)
                             == inst->stateGeneration.load (std::memory_order_acquire))
-                        inst->nativePzActions.post (inst->nativePzActions.at (offset - nativeui::kPzAction), parameter);
+                        inst->nativePzActions.post (inst->nativePzActions.at (slot), parameter);
                     return;
                 }
                 if (offset == nativeui::kMasterScaleInput)
@@ -7223,7 +7679,7 @@ static void setInternalParameter(AEffect* e, VstInt32 index, float parameter)
                         const int detField = PluginInstance::oscDetailField (handle);
                         const auto snapshot = inst->nativeOscDetail.at (detField);
                         const auto cell = snapshot.cell();
-                        const bool readOnly = handle < n::kKind && (cell.kind == n::Choice || cell.kind == n::SnapRoot || cell.kind == n::SnapScale || cell.kind >= n::kFirstMenuKind);
+                        const bool readOnly = handle < n::kKind && (cell.kind == n::Choice || cell.kind == n::SnapRoot || cell.kind >= n::kFirstMenuKind);   // the Scale radio writes its Data handle
                         const bool legacyPitch = cell.target >= 0 && cell.kind == n::RadioPitchMode
                             && inst->paramMirror[cell.target].load (std::memory_order_relaxed) > 2.0f;
                         if (! readOnly && (legacyPitch || std::fabs (parameter - inst->oscDetailValue (handle, cell)) > 1.0e-6f))
@@ -7242,8 +7698,7 @@ static void setInternalParameter(AEffect* e, VstInt32 index, float parameter)
                     if (inst->nativeOsc.snapshot().powered() && cell.kind == nativeui::osc::SettingsSource
                         && field == nativeui::osc::kSettings + nativeui::osc::AbcSource)
                     {
-                        if ((cell.target == 0 || parameter != 0.0f)
-                            && inst->nativeOscSettings.postSourceOpener (snapshot, parameter) && (cell.target == 0 || parameter >= 0.5f))
+                        if (inst->nativeOscSettings.postSourceOpener (snapshot, parameter))
                             inst->screenListRequested.store (true, std::memory_order_release);
                         return;
                     }
@@ -7253,7 +7708,7 @@ static void setInternalParameter(AEffect* e, VstInt32 index, float parameter)
                     return;
                 }
                 if ((offset >= nativeui::kOscAbcTitle && offset < nativeui::kFxHeader)
-                    || offset == nativeui::kOscSettingsView || offset == nativeui::kOscWarpLayout)
+                    || offset == nativeui::kOscSettingsView || nativeui::isOscWarpEnabledOffset (offset))
                     return;
                 if (offset >= nativeui::kPlayOsc && offset < nativeui::kPlayLfoStandardSync)
                 {
@@ -7315,6 +7770,14 @@ static void setInternalParameter(AEffect* e, VstInt32 index, float parameter)
                     {
                         // a panel choice (the effect's parameter, or the Compressor BAND): only while the effect is on (the off veil covers the panel)
                         const auto link = inst->nativeFxChoices.at ((field - h::Choice0) / 4);
+                        const auto choiceCell = link.cell();
+                        if (choiceCell.source >= 0 && choiceCell.target >= 0 && std::strcmp (synthyboy::paramTable()[choiceCell.source].key, "fxfilter.style") == 0)
+                        {
+                            // the grouped list row is a (model, style) pair: only the list writes it, and a row that keeps the style number still changes the model
+                            if (applyingListChoice && inst->nativeFxHeader.state().on())
+                                inst->nativeFxChoices.postList (link, parameter);
+                            return;
+                        }
                         if (inst->nativeFxHeader.state().on() && link.cell().target != -1
                             && std::fabs (parameter - inst->nativeFxChoiceValue (field)) > 1.0e-6f)
                         {
@@ -7364,6 +7827,7 @@ static void setInternalParameter(AEffect* e, VstInt32 index, float parameter)
                 }
                 if (offset >= nativeui::kVoiceSequence)
                 {
+                    if (! inst->voiceControlEnabled()) return;
                     if (applyingListChoice)
                     {
                         inst->nativeVoice.postListChoice (offset - nativeui::kVoiceSequence, parameter);
@@ -7456,9 +7920,8 @@ static void setInternalParameter(AEffect* e, VstInt32 index, float parameter)
         if (PluginInstance::isQParam (index))
         {
             const int q = index - PluginInstance::qBase();
-            const double nowMs = static_cast<double> (synthyboy_mpc::StartupTimes::nowNs()) * 1.0e-6;
             const synthyboy_mpc::QRouter::Write w = inst->qBank.hostWrite (q, parameter, restoring || ! inst->qBindingsReady(),
-                                                                          [inst] (int t, float v) { inst->qWrite (t, v); }, nowMs);
+                                                                          [inst] (int t, float v) { inst->qWrite (t, v); });
             if (logging)
             {
                 static const char* const kOutcome[] = { "no target", "echo, nothing changed", "ignored (restore or stale Q map)", "written" };
@@ -7505,6 +7968,14 @@ static void setInternalParameter(AEffect* e, VstInt32 index, float parameter)
         }
         if (const int engIdx = synthyboy_mpc::hostmap::internalToEngine (index); engIdx >= 0)
         {
+            if (! inst->mixerHostParamEditable (engIdx))
+            {
+                // Real handles serve native Mixer cells and host automation. Scope the edit gate to the Mixer;
+                // keep the stored value and tell the host what its disabled read-only cell must display.
+                if (std::isfinite (parameter) && std::fabs (parameter - inst->playTargetValue (engIdx)) > PluginInstance::kEchoTolerance)
+                    inst->playMarkRealDue (static_cast<unsigned> (engIdx));
+                return;
+            }
 #if MPCKIT_DEV_LOG
             // A restore may replay the whole table. Keep the default trace scoped to the Filter observation.
             const char* key = synthyboy::paramTable()[engIdx].key;
@@ -7544,7 +8015,7 @@ static void setInternalParameter(AEffect* e, VstInt32 index, float parameter)
         return;
     }
     const int engIdx = synthyboy_mpc::hostmap::internalToEngine (index);
-    if (engIdx < 0)
+    if (engIdx < 0 || inst->voiceControlEditBlocked (engIdx))
         return;
     writeRealParam (inst, static_cast<size_t> (engIdx), parameter);
 }
@@ -7612,11 +8083,13 @@ bool PluginInstance::buildWarpItems (int paramIndex, nativeui::choicelist::Items
 /** The rows of the control whose Data handle is host parameter `hostIndex` and the row it shows now (`current`). Every name comes from the source the host's display of that handle reads (the engine
     display text, the native handle's effGetParamDisplay branch, the name tables of the domains and picks), and every value is exactly the normalised value the host writes into that handle for the choice
     (its effGetParameterProperties integer range). false: the control lists nothing now (unbound, unavailable or no names); no list opens. Display thread; it reads atomics and snapshots only. */
-bool PluginInstance::choiceItems (int hostIndex, nativeui::choicelist::Items& items, int& current) const
+bool PluginInstance::choiceItems (int hostIndex, nativeui::choicelist::Items& items, int& current, bool fromMixer) const
 {
     namespace cl = nativeui::choicelist;
     items.clear();
     current = 0;
+    if (fromMixer && ! mixerDestinationEditable (hostIndex))
+        return false;
     char name[cl::kNameLen];
     auto title = [&items] (const char* text)
     {
@@ -7634,6 +8107,7 @@ bool PluginInstance::choiceItems (int hostIndex, nativeui::choicelist::Items& it
     // ---- an engine parameter: its stepped choices; the row reads as effGetParamDisplay, the value is the normalised plain value (what getParameter reports for it)
     if (const int engIdx = synthyboy_mpc::hostmap::internalToEngine (hostIndex); engIdx >= 0)
     {
+        if (voiceControlEditBlocked (engIdx)) return false;
         if (isWarpTypeParam (engIdx))
             return buildWarpItems (engIdx, items, current);
         const auto& info = synthyboy::paramTable()[engIdx];
@@ -7730,6 +8204,21 @@ bool PluginInstance::choiceItems (int hostIndex, nativeui::choicelist::Items& it
             title (label[0] != '\0' ? label : "BAND");
             return items.count > 0;
         }
+        if (cell.source >= 0 && std::strcmp (synthyboy::paramTable()[cell.source].key, "fxfilter.style") == 0 && nativeui::fxStyleModel (cell.kind) >= 0)
+        {
+            // the grouped list of the FX filter, as on the Filter tab: the model is the group, its styles are the rows; the chosen row writes both (the overlay decodes it)
+            const auto* modelInfo = synthyboy::findParamByKey ("fxfilter.model");
+            if (modelInfo == nullptr || modelInfo->choices == nullptr || static_cast<int> (modelInfo->numChoices) < nativeui::filterstyles::kModels)
+                return false;
+            const int model = nativeui::fxStyleModel (cell.kind);
+            const int style = static_cast<int> (std::lround (synthyboy::fromNormalised (synthyboy::paramTable()[cell.source], qReadNorm (cell.target))));
+            current = nativeui::filterstyles::populate (
+                items, model, std::clamp (style, 0, std::max (0, synthyboy::filters::filterModelStyleCount (model) - 1)),
+                [&] (int m) { return synthyboy_mpc::ui::shownChoice (modelInfo->key, m, modelInfo->choices[m]); },
+                [&] (int m, int s) { return synthyboy_mpc::ui::shownFilterStyleNames (m, synthyboy::filters::filterModelStyleNames (m))[s]; });
+            title ("FILTER");
+            return items.count > 0 && current >= 0;
+        }
         return cellChoices (cell);
     }
 
@@ -7774,7 +8263,15 @@ bool PluginInstance::choiceItems (int hostIndex, nativeui::choicelist::Items& it
         for (int i = 0; i < info->numChoices && info->min + static_cast<float> (i) <= info->max; ++i)
         {
             const char* row = (field == n::kShape && i == n::kShapeLast) ? "Drawn" : info->choices[i];
-            items.add (row, synthyboy::toNormalised (*info, info->min + static_cast<float> (i)));
+            const float norm = synthyboy::toNormalised (*info, info->min + static_cast<float> (i));
+            if (field == n::kDivision)
+            {
+                char label[32];
+                std::snprintf (label, sizeof label, "%s%s", row, n::divisionVariantSuffix (nativeLfo.value (n::kSync), i));
+                items.add (label, norm);
+            }
+            else
+                items.add (row, norm);
         }
         const float plain = synthyboy::fromNormalised (*info, nativeLfo.value (field));
         current = std::clamp (static_cast<int> (std::lround (plain - info->min)), 0, std::max (0, items.count - 1));
@@ -7785,7 +8282,65 @@ bool PluginInstance::choiceItems (int hostIndex, nativeui::choicelist::Items& it
         return items.count > 0;
     }
 
-    if (offset == nativeui::kFilterStyleMenu || offset == nativeui::kFxDomainBase + nativeui::kFxModel)
+    if (offset >= nativeui::kFilterValueBase + nativeui::FilterPoint && offset <= nativeui::kFilterValueBase + nativeui::FilterGridY)
+    {
+        const int slot = offset - nativeui::kFilterValueBase;
+        const int field = slot - nativeui::FilterPoint;
+        const auto link = nativeFilter.at (slot);
+        if (link.cell().target < 0)
+            return false;
+        const auto domain = synthyboy_mpc::ui::scurve::kNumericDomains[field];
+        const float active = nativeFilterCurve[nativeui::kFilterCurveFields + field].load (std::memory_order_relaxed);
+        const int points = static_cast<int> (nativeFilterCurve[nativeui::kFilterCurvePointCount].load (std::memory_order_relaxed));
+        float first = static_cast<float> (domain.min), last = static_cast<float> (domain.max);
+        if (slot == nativeui::FilterPoint)
+            last = static_cast<float> (points);
+        else if (slot == nativeui::FilterX)
+        {
+            first = nativeFilterCurve[nativeui::kFilterCurveXMin].load (std::memory_order_relaxed);
+            last = nativeFilterCurve[nativeui::kFilterCurveXMax].load (std::memory_order_relaxed);
+        }
+        else if (slot == nativeui::FilterCurve && link.cell().source >= points)
+            first = last = active;
+        if (points < synthyboy_mpc::ui::scurve::kMinPoints)
+            return false;
+        if (first > last)
+            first = last = active;
+
+        title (nativeui::kFilterNames[slot]);
+        items.binding = link.link;
+        current = static_cast<int> (std::lround ((active - first) / domain.step));
+        for (float value = first; value <= last; value += domain.step)
+        {
+            std::snprintf (name, sizeof name, slot == nativeui::FilterCurve ? "%.2f" : slot == nativeui::FilterY ? "%.0f%%" : "%.0f",
+                           static_cast<double> (value));
+            items.add (name, (value - domain.min) / (domain.max - domain.min));
+        }
+        current = std::clamp (current, 0, items.count - 1);
+        return true;
+    }
+
+    if (offset == nativeui::kFilterStyleMenu)
+    {
+        // one dropdown for the filter: the model is the group, the styles of the model are its rows (the chosen row writes both, applyChoiceSelection)
+        const auto menu = nativeFilterMenu (offset);
+        const auto modelCell = nativeFilter.at (nativeui::FilterModel).cell();
+        if (menu.cell().target < 0 || modelCell.target < 0 || modelCell.source < 0 || menu.cell().source < 0)
+            return false;
+        const auto& modelInfo = synthyboy::paramTable()[modelCell.source];
+        if (modelInfo.choices == nullptr || static_cast<int> (modelInfo.numChoices) < nativeui::filterstyles::kModels)
+            return false;
+        items.binding = menu.link;
+        const int model = std::clamp (static_cast<int> (std::lround (synthyboy::fromNormalised (modelInfo, qReadNorm (modelCell.target)))), 0, nativeui::filterstyles::kModels - 1);
+        const int style = static_cast<int> (std::lround (synthyboy::fromNormalised (synthyboy::paramTable()[menu.cell().source], qReadNorm (menu.cell().target))));
+        current = nativeui::filterstyles::populate (
+            items, model, std::clamp (style, 0, std::max (0, synthyboy::filters::filterModelStyleCount (model) - 1)),
+            [&] (int m) { return synthyboy_mpc::ui::shownChoice (modelInfo.key, m, modelInfo.choices[m]); },
+            [&] (int m, int s) { return synthyboy_mpc::ui::shownFilterStyleNames (m, synthyboy::filters::filterModelStyleNames (m))[s]; });
+        title ("FILTER");
+        return items.count > 0 && current >= 0;
+    }
+    if (offset == nativeui::kFxDomainBase + nativeui::kFxModel)
     {
         const auto menu = nativeFilterMenu (offset);
         items.binding = menu.link;
@@ -7812,6 +8367,7 @@ bool PluginInstance::choiceItems (int hostIndex, nativeui::choicelist::Items& it
     if (offset == nativeui::kVoiceSequence + nativeui::voice::kRow || offset == nativeui::kVoiceSequence + nativeui::voice::kStep)
     {
         namespace n = nativeui::voice;
+        if (! voiceControlEnabled()) return false;
         const int field = offset - nativeui::kVoiceSequence;
         const auto cell = nativeVoice.displayCell (field);
         if (cell.target < 0)
@@ -7884,6 +8440,22 @@ bool PluginInstance::choiceItems (int hostIndex, nativeui::choicelist::Items& it
         const int layout = nativeOscSettings.layout();
         if (layout >= nativeui::osc::SettingsWavetable)
         {
+            if (field == nativeui::osc::kSettings + nativeui::osc::AbcUnisonCount)
+            {
+                const auto& info = synthyboy::paramTable()[cell.target];
+                const int minimum = static_cast<int> (info.min);
+                const int maximum = static_cast<int> (info.max);
+                const int active = static_cast<int> (std::lround (paramMirror[cell.target].load (std::memory_order_relaxed)));
+                for (int count = minimum; count <= maximum; ++count)
+                {
+                    char label[16] {};
+                    std::snprintf (label, sizeof (label), "%d", count);
+                    items.add (label, synthyboy::toNormalised (info, static_cast<float> (count)));
+                }
+                current = active - minimum;
+                title ("VOICES");
+                return true;
+            }
             if (isWarpTypeParam (cell.target))
                 return buildWarpItems (cell.target, items, current);
             if (field == nativeui::osc::kSettings + nativeui::osc::AbcType && cell.kind == nativeui::osc::SettingsType)
@@ -7926,7 +8498,7 @@ bool PluginInstance::choiceItems (int hostIndex, nativeui::choicelist::Items& it
         const int detailHandle = nativeui::oscDetailHandle (offset);
         if (detailHandle >= n::kMenusBase || (detailHandle >= n::kValue && detailHandle < n::kKind))
         {
-            const auto cell = oscDetailCell (detailHandle);
+            const auto cell = oscDetailListCell (detailHandle);
             if (detailHandle < n::kMenusBase && cell.kind != n::Choice && cell.kind != n::SnapRoot && cell.kind != n::SnapScale)
                 return false;
             if (cell.target < 0 || cell.kind == n::Action || cell.kind == n::Semitone || cell.kind == n::Snap || cell.kind == n::Phase)
@@ -7974,8 +8546,8 @@ bool PluginInstance::choiceItems (int hostIndex, nativeui::choicelist::Items& it
         const int last = ub::lfoPickLast (field);
         const auto range = n::rangeOf (last);
         items.binding = link.link;
-        items.hasCurrent = field == n::Source;
-        current = static_cast<int> (range.decode (nativeLfoPick.value (field))) - 1;
+        items.hasCurrent = field == n::Source && nativeLfoDetail.display().point != nativeui::lfodetail::MixedSources;
+        current = items.hasCurrent ? static_cast<int> (range.decode (nativeLfoPick.value (field))) : -1;
         const auto snapshot = std::atomic_load (&overlayContent);
         synthyboy_mpc::overlay::MacroNames macros;
         macros.load (snapshot ? snapshot->state.get() : nullptr);
@@ -7983,6 +8555,8 @@ bool PluginInstance::choiceItems (int hostIndex, nativeui::choicelist::Items& it
         if (field != n::Target)
         {
             title (field == n::Source ? "Source" : "Add source");
+            if (field == n::Source)
+                items.add ("NONE", range.encode (0));
             for (int i = 1; i <= last; ++i)
                 items.add (synthyboy_mpc::overlay::ModUi::sourceName (i), range.encode (i));
             return items.count > 0;
@@ -8018,12 +8592,12 @@ void PluginInstance::choiceListPublish() noexcept
         [this] (int gate, const nativeui::FxCell* f) { nativeModBoard.publish (gate, f); });
     nativeModBoardPreset.store (preset, std::memory_order_release);
     nativeModBoardDue.store (true, std::memory_order_release);
-    nativePagePaintUntil = steadyMs() + kNativePaintWindowMs;   // a layout entry or a new page: the host paints before any metadata refresh (CLAUDE.md page-load item 9)
 }
 
 /** Closes the open list: the gate goes to 0 and the cells go back to layout 0 with no names, so the overlay pages publish theirs again. Display thread, under choiceListMutex. */
 void PluginInstance::choiceListClose (int reason) noexcept
 {
+    MPCKIT_LOG ("ui", info, "list close reason=%s seen=%d", synthyboy_mpc::listcontainer::kReasonNames[std::clamp (reason, 0, 6)], choiceListWatch.popupSeen ? 1 : 0);
     choiceDiagCloseReason.store (reason, std::memory_order_release);
     choiceListWatch = {};
     choiceListOpen.store (false, std::memory_order_release);
@@ -8041,11 +8615,34 @@ void PluginInstance::choiceListClose (int reason) noexcept
     - Takes the latest opener (a new one replaces an open list), builds its rows (choiceItems) and opens on the page of the current row; a control that lists nothing opens nothing.
     - Takes one gesture of the list cells: a row applies its value and closes, BACK closes, PREVIOUS / NEXT page, GROUPS does nothing.
     A row is applied via applyChoiceSelection: standalone Osc A/B/C setting (the TYPE row mapped to its engine value) and Osc Detail menu handles write their bound engine target directly (uiWrite) and mark the bank report due (so opening Choice List or disabling the overlay cannot drop the choice); engine parameters and other handles go through pluginSetParameter + uiDirty. */
-void PluginInstance::applyChoiceSelection (AEffect* e, int handle, float chosen)
+void PluginInstance::applyChoiceSelection (AEffect* e, int handle, float chosen, bool fromMixer)
 {
+    if (fromMixer && ! mixerDestinationEditable (handle))
+        return; // a popup leaf may be queued when its generator powers off
     if (isNativeUiParam (handle))
     {
         const int offset = handle - nativeUiBase();
+        if (offset == nativeui::kFilterStyleMenu)
+        {
+            // the grouped filter list: the row is a (model, style) pair, both engine parameters are written together
+            const auto modelCell = nativeFilter.at (nativeui::FilterModel).cell();
+            const auto styleCell = nativeFilter.at (nativeui::FilterStyle).cell();
+            int model = 0, style = 0;
+            if (modelCell.target >= 0 && styleCell.target >= 0 && nativeui::filterstyles::decode (chosen, model, style))
+            {
+                uiWrite (modelCell.target, synthyboy::toNormalised (synthyboy::paramTable()[modelCell.source], static_cast<float> (model)));
+                uiWrite (styleCell.target, synthyboy::toNormalised (synthyboy::paramTable()[styleCell.source], static_cast<float> (style)));
+            }
+            return;
+        }
+        if (offset >= nativeui::kFilterValueBase + nativeui::FilterPoint && offset <= nativeui::kFilterValueBase + nativeui::FilterGridY)
+        {
+            // The picker already rechecked the open list's binding. It can apply while the host drawer owns focus.
+            const auto link = nativeFilter.at (offset - nativeui::kFilterValueBase);
+            if (link.cell().target >= 0)
+                nativeFilter.storePendingUnreported (link, chosen);
+            return;
+        }
         if (const int field = nativeOscSettingField (offset); field >= 0)
         {
             const auto cell = nativeOscSettings.at (field).cell();
@@ -8073,7 +8670,7 @@ void PluginInstance::applyChoiceSelection (AEffect* e, int handle, float chosen)
             const int detailHandle = nativeui::oscDetailHandle (offset);
             if (detailHandle >= n::kMenusBase || (detailHandle >= n::kValue && detailHandle < n::kKind))
             {
-                const auto cell = oscDetailCell (detailHandle);
+                const auto cell = oscDetailListCell (detailHandle);
                 if (cell.target >= 0 && (cell.kind == n::SnapRoot || cell.kind == n::SnapScale))
                 {
                     const int field = PluginInstance::oscDetailField (detailHandle);
@@ -8106,7 +8703,7 @@ void PluginInstance::choiceListPoll (AEffect* e, double nowMsOverride)
     const uint64_t preset = stateGeneration.load (std::memory_order_acquire);
     const int screen = nativeScreen.load (std::memory_order_acquire);
     // The tap that opens a list (and the tap on a row) is a write of the host's own button, and the host puts its "*" after the preset name for it. The plugin shows no modified mark by design:
-    // the host drops its "*" when it reads the program name again, so that is asked once at each edge of a list, after the writes of the tap are over (patch 0011).
+    // the host drops its "*" when it reads the program name again, so that is asked once at each edge of a list, after the writes of the tap are over.
     {
         const bool listUp = choiceListOpen.load (std::memory_order_acquire) || nativeModBoard.layout() == 2;
         if (listUp != nativeListWasUp)
@@ -8136,6 +8733,8 @@ void PluginInstance::choiceListPoll (AEffect* e, double nowMsOverride)
             closeReason = kClosePreset;
         else if (screen == -2 || (choiceListScreen >= 0 && screen >= 0 && screen != choiceListScreen))
             closeReason = kCloseScreen;
+        else if (choiceListFromMixer && ! mixerDestinationEditable (cl::slotHandle (session.slot())))
+            closeReason = kClosePlugin;
         if (closeReason == kCloseNone)
             closeReason = static_cast<ChoiceCloseReason> (container.endedByScreen (choiceListWatch, reporting, screen, now));   // the popup: its page markers went and came back, or never went
         if (closeReason != kCloseNone)
@@ -8145,7 +8744,8 @@ void PluginInstance::choiceListPoll (AEffect* e, double nowMsOverride)
         }
     }
 
-    const int request = session.take();
+    unsigned openerContext = 0;
+    const int request = session.take (-1, &openerContext);
     if (request >= 0)
     {
         int current = 0;
@@ -8154,16 +8754,20 @@ void PluginInstance::choiceListPoll (AEffect* e, double nowMsOverride)
         choiceDiagTaken.fetch_add (1, std::memory_order_relaxed);
         choiceDiagSlot.store (request, std::memory_order_relaxed);
         choiceDiagHandle.store (handle, std::memory_order_relaxed);
-        const bool itemsOk = choiceItems (handle, session.items(), current);
+        const bool fromMixer = openerContext != 0;
+        const bool itemsOk = choiceItems (handle, session.items(), current, fromMixer);
         {
             const std::lock_guard<std::mutex> diag (choiceDiagMutex);
-            std::snprintf (choiceDiagTitle, sizeof choiceDiagTitle, "%s", session.items().title);
+            synthyboy_mpc::putBounded (choiceDiagTitle, sizeof choiceDiagTitle, session.items().title);
         }
         choiceDiagCount.store (session.items().count, std::memory_order_relaxed);
         choiceDiagItems.store (itemsOk ? 1 : 0, std::memory_order_release);
+        MPCKIT_LOG ("ui", info, "list request slot=%d handle=%d items=%d count=%d title=%s screen=%d", request, handle, itemsOk ? 1 : 0, session.items().count,
+                    session.items().title, screen);
         if (itemsOk && session.open (request, current, now))
         {
             choiceListPreset = preset;
+            choiceListFromMixer = fromMixer;
             choiceListScreen = screen >= 0 ? screen : -1;
             container.sessionOpened (choiceListWatch, reporting, screen, now);
             choiceListPublish();
@@ -8201,7 +8805,6 @@ void PluginInstance::choiceListPoll (AEffect* e, double nowMsOverride)
                 nativeModBoard.publish (gate, f);
                 nativeModBoardPreset.store (preset, std::memory_order_release);
                 nativeModBoardDue.store (true, std::memory_order_release);
-                nativePagePaintUntil = steadyMs() + kNativePaintWindowMs;
             },
             [this] { choiceListClose (kCloseApply); },
             [&] (int slot, uint32_t sig, float val) { applySlot = slot; openedSig = sig; chosen = val; apply = true; },
@@ -8211,9 +8814,9 @@ void PluginInstance::choiceListPoll (AEffect* e, double nowMsOverride)
     {
         const int handle = cl::slotHandle (applySlot);
         int current = 0;
-        if (choiceItems (handle, *choiceCheck, current) && choiceCheck->signature() == openedSig)
+        if (choiceItems (handle, *choiceCheck, current, choiceListFromMixer) && choiceCheck->signature() == openedSig)
         {
-            applyChoiceSelection (e, handle, chosen);
+            applyChoiceSelection (e, handle, chosen, choiceListFromMixer);
             container.leafApplied();   // the popup: the host keeps its popup open after a row, one tap beside the drawer closes it (host_popup_close.h)
             if (container.endsSessionOnLeaf())
             {
@@ -8232,6 +8835,8 @@ static float getInternalParameter(AEffect* e, VstInt32 index)
         return 0.0f;
     synthyboy_mpc::PlayLog::countGet();
 
+    if (PluginInstance::isReservedParam (index))
+        return inst->reservedValue.load (std::memory_order_relaxed);
     if (PluginInstance::isOverlayParam (index))
         return inst->overlayValue.load (std::memory_order_relaxed);
     if (PluginInstance::isQParam (index))
@@ -8295,14 +8900,22 @@ static void renderAudioBlock(PluginInstance* inst, float* out0, float* out1, Vst
 
 static void pluginSetParameter(AEffect* e, VstInt32 hostIndex, float parameter)
 {
-    if (const int index = synthyboy_mpc::hostmap::hostToInternal (hostIndex); index >= 0)
-        setInternalParameter (e, index, parameter);
+    try   // as the dispatcher: no exception may reach the host's frames
+    {
+        if (const int index = synthyboy_mpc::hostmap::hostToInternal (hostIndex); index >= 0)
+            setInternalParameter (e, index, parameter);
+    }
+    catch (...) {}
 }
 
 static float pluginGetParameter(AEffect* e, VstInt32 hostIndex)
 {
-    const int index = synthyboy_mpc::hostmap::hostToInternal (hostIndex);
-    return index >= 0 ? getInternalParameter (e, index) : 0.0f;
+    try
+    {
+        const int index = synthyboy_mpc::hostmap::hostToInternal (hostIndex);
+        return index >= 0 ? getInternalParameter (e, index) : 0.0f;
+    }
+    catch (...) { return 0.0f; }
 }
 
 static void pluginProcessReplacing(AEffect* e, float** /*inputs*/, float** outputs, VstInt32 sampleFrames)
@@ -8325,6 +8938,12 @@ static void pluginProcessReplacing(AEffect* e, float** /*inputs*/, float** outpu
     }
 
 
+#if MPCKIT_DEV_LOG
+    const bool debugTiming=inst->performanceDebug.enabled();
+    const auto debugStart=debugTiming?synthyboy_mpc::PerformanceDebug::nowNs():0;
+    const bool debugSections=debugTiming&&synthyboy::sectionTimingAvailable();
+    if(debugSections)synthyboy::sectionReset();
+#endif
     const int64_t firstBlockT0 = synthyboy_mpc::startupTimes().reached (synthyboy_mpc::StartupTimes::kFirstAudio) ? 0 : synthyboy_mpc::StartupTimes::nowNs();   // only until the first block has gone all the way
 
     // Update transport from host once per block (VST2 ABI: index = 0, value = filter flags)
@@ -8345,12 +8964,20 @@ static void pluginProcessReplacing(AEffect* e, float** /*inputs*/, float** outpu
         inst->engine->setTransport(inst->transport);
     }
 
-    // take over what the host delivered since the last block (events.push keeps its overflow rules)
+    bool stopped = false;
+    auto& events = inst->events;
+    const size_t count = inst->eventInbox.drain (events.slots, EventBuffer::kHostCapacity, stopped);
+    // Keep all post-stop events, including the last host slot of a full block.
+    if (stopped)
     {
-        synthyboy::Event taken;
-        while (inst->events.count < EventBuffer::kCapacity && inst->eventInbox.pop (taken))
-            inst->events.push (taken);
+        std::move_backward (events.slots, events.slots + count, events.slots + count + 1);
+        synthyboy::Event off;
+        off.type = synthyboy::Event::AllNotesOff;
+        off.channel = -1;
+        off.value = 1.0f;
+        events.slots[0] = off;
     }
+    events.count = count + (stopped ? 1 : 0);
 
     // Clamp event frames to the last frame of the block and keep monotonic order (SynthEngine::process assumes frame-sorted events)
     bool sorted = true;
@@ -8376,21 +9003,6 @@ static void pluginProcessReplacing(AEffect* e, float** /*inputs*/, float** outpu
         }
     }
 
-    // All Sound Off (stop / mains off): one event at the front of the block, the same as CC 120 from the keyboard
-    if (inst->soundOffPending.exchange (false, std::memory_order_acquire))
-    {
-        synthyboy::Event off;
-        off.type = synthyboy::Event::AllNotesOff;
-        off.channel = -1;
-        off.value = 1.0f;
-        off.frame = 0;
-        const size_t keep = std::min (inst->events.count, EventBuffer::kCapacity - 1);
-        for (size_t i = keep; i > 0; --i)
-            inst->events.slots[i] = inst->events.slots[i - 1];
-        inst->events.slots[0] = off;
-        inst->events.count = keep + 1;
-    }
-
     float* out0 = (e->numOutputs > 0) ? outputs[0] : nullptr;
     float* out1 = (e->numOutputs > 1) ? outputs[1] : nullptr;
 
@@ -8400,9 +9012,21 @@ static void pluginProcessReplacing(AEffect* e, float** /*inputs*/, float** outpu
         renderAudioBlock(inst, out0, out1, sampleFrames);
     }
 
-    // Clear remaining events
-    inst->events.clear();
-
+#if MPCKIT_DEV_LOG
+    if(debugTiming)
+    {
+        const auto elapsed=synthyboy_mpc::PerformanceDebug::nowNs()-debugStart;
+        synthyboy::LiveValues live;
+        const bool have=inst->engine->copyReadout(live);
+        inst->performanceDebug.record(elapsed,sampleFrames,inst->sampleRate,have?live.activeVoices:0);
+        if(debugSections)
+        {
+            for(int i=0;i<synthyboy::sectionCount();++i)
+            {double ms=0;unsigned long long calls=0;synthyboy::sectionRead(i,ms,calls);inst->performanceDebug.recordSection(i,ms);}
+            for(int o=0;o<4;++o)inst->performanceDebug.recordOsc(o,synthyboy::sectionOscMs(o));
+        }
+    }
+#endif
     if (firstBlockT0 != 0)
         synthyboy_mpc::startupTimes().addDetail (synthyboy_mpc::StartupTimes::kFirstBlock, synthyboy_mpc::StartupTimes::nowNs() - firstBlockT0);
     synthyboy_mpc::startupTimes().mark (synthyboy_mpc::StartupTimes::kFirstAudio);   // the first block that went all the way (a relaxed load after the first)

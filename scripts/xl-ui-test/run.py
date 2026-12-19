@@ -201,7 +201,9 @@ class Runner:
             if "rect" in spec:
                 x, y, w, h = spec["rect"]
                 image = image.crop((x, y, x + w, y + h))
-            text = " ".join(r["text"].upper() for r in recognise(image) if r["text"].strip())
+            scale = spec.get("ocr_scale", 1)
+            ocr_image = image.resize((image.width * scale, image.height * scale)) if scale > 1 else image
+            text = " ".join(r["text"].upper() for r in recognise(ocr_image) if r["text"].strip())
             if ("rect" in spec and len(spec["ocr"]) == 1 and image.width <= 180 and image.height <= 80
                     and spec["ocr"][0].upper() not in text):
                 text += " " + recognise_word(image, spec.get("alphabet")).upper()
@@ -432,6 +434,8 @@ def validate_cases(cases, tabs, controls):
         for step in case["steps"] + case.get("restore", []):
             try:
                 op = step["op"]
+                if "ocr_scale" in step and ("ocr" not in step or type(step["ocr_scale"]) is not int or step["ocr_scale"] < 1):
+                    raise ValueError("ocr_scale requires OCR and a positive integer")
                 for key in step.get("vst", {}):
                     vst_index(key)
                 if op == "navigate":

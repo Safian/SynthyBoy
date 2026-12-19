@@ -34,7 +34,15 @@ import zlib
 from PIL import Image, ImageDraw, ImageFont
 
 
-def semibold(size):
+def regular(size):
+    from components.style import shared_font_path
+    font = shared_font_path("regular")
+    if not font.is_file():
+        raise FileNotFoundError(f"Font file not found: {font}")
+    return ImageFont.truetype(str(font), size)
+
+
+def bold(size):
     from components.style import shared_font_path
     font = shared_font_path()
     if not font.is_file():
@@ -172,7 +180,7 @@ def build_step_buttons(skins_dir, width, height, hit_width, labels, count, *, ne
                 draw = ImageDraw.Draw(im)
                 if label:
                     try:
-                        font = semibold(_style_size('font.label') * scale)
+                        font = bold(_style_size('font.label') * scale)
                     except Exception:
                         font = ImageFont.load_default()
                     draw.text((im.width // 2, im.height // 2), label, color,
@@ -481,9 +489,9 @@ def render_filter_chain_face():
     draw = ImageDraw.Draw(face)
     font_size = _style_size("selector.dropdown.preview_font")
     room = w - 2 * geometry["label_pad"]
-    while font_size > 8 and draw.textlength("CHAIN", font=semibold(font_size)) > room:
+    while font_size > 8 and draw.textlength("CHAIN", font=bold(font_size)) > room:
         font_size -= 1
-    draw.text((w / 2, h / 2), "CHAIN", font=semibold(font_size), fill=_style_color("theme.neon.text"), anchor="mm")
+    draw.text((w / 2, h / 2), "CHAIN", font=bold(font_size), fill=_style_color("theme.neon.text"), anchor="mm")
     return face
 
 
@@ -535,10 +543,15 @@ def render_filter_chain_state(f1_on, f2_on):
     return chip
 
 
+def render_route_face(width, height):
+    """The textless face of a route cell: the box fills its slot (inset 0, the corner radius of a control), as the header buttons (SETUP) do."""
+    return render_dropdown_face(width, height, chevron=False, inset=0, radius=_style_size("radius.control"))
+
+
 def render_filter_route_face(*, active=True):
     """The 150 x 40 textless face of the route cell: `render_dropdown_face(..., chevron=False)`, dimmed when inactive."""
     g = _style_size("filter.route")
-    face = render_dropdown_face(g["width"], g["height"], chevron=False)
+    face = render_route_face(g["width"], g["height"])
     return face if active else dim_artwork(face)
 
 
@@ -546,7 +559,7 @@ def render_filter_route_sample(active=True, value="Filter 1"):
     """Catalogue preview of the 150 x 40 route cell (face + centred value text)."""
     g = _style_size("filter.route")
     face = render_filter_route_face(active=active)
-    font = semibold(g["font"])
+    font = (bold if active else regular)(g["font"])   # the active state is Bold, the inactive one Regular
     colour = _style_color("text.value") if active else _style_color("inactive.preview.light")
     ImageDraw.Draw(face).text((g["width"] / 2, g["height"] / 2), value, font=font, fill=colour, anchor="mm")
     return face
@@ -612,7 +625,7 @@ def render_selector_face(width, height, *, name=None, value="Sine", ellipsis=Fal
                 if font_height == _style_size("selector.dropdown")["font"] and not (
                         name or {k: v for k, v in variants.items() if k not in ("dropdown_look", "dropdown_size")}):
                     font_height = _style_size("selector.dropdown.preview_font")
-                font = semibold(round(_native_font_em(font_height)))
+                font = bold(round(_native_font_em(font_height)))
                 draw = ImageDraw.Draw(result)
                 bounds = draw.textbbox((0, 0), text, font=font)
                 tw, th = bounds[2] - bounds[0], bounds[3] - bounds[1]
@@ -708,7 +721,7 @@ def _list_cell_part(name, kind, data, rect, *, hw_focus="No", show="Show", bound
 
 
 def _list_cell_label(name, height, colour, justification, case, kind, rect, text=None, handle="Data"):
-    style = {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "SemiBold", "height": height}, "colour": colour, "justification": justification, "case": case}
+    style = {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Bold", "height": height}, "colour": colour, "justification": justification, "case": case}
     data = {"version": 1, "textStyle": style, "type": kind, "handleName": handle}
     if text is not None:
         data["text"] = text
@@ -730,6 +743,8 @@ def list_cell_picture(variant, width, height):
         return f"selector_face_{width}x{height}.png", lambda: render_dropdown_face(width, height, inset=0, radius=_style_size("radius.control"))
     if kind == "dropdown":
         return f"selector_dropdown_{width}x{height}_40.png", lambda: render_dropdown_face(width, height, size="selector.dropdown.size.40")
+    if kind == "route":
+        return f"selector_dropdown_{width}x{height}_route.png", lambda: render_route_face(width, height)
     if kind == "flat":
         return f"selector_dropdown_{width}x{height}_flat.png", lambda: render_dropdown_face(width, height, chevron=False)
     raise ValueError(f"unknown list-cell picture recipe {kind!r}")
@@ -926,12 +941,12 @@ def header_row_definition(row, *, skins_dir=None):
 
 
 # ---- The tiles of the Osc detail grid: one definition per row of the grid, every cell kind of that row stacked over the whole tile, shown by its kind gate ----
-DETAIL_TILE_KINDS = (("Uni", "oscNativeSetting_dial_uni", ()), ("Bi", "oscNativeSetting_dial_bi", ()), ("Toggle", "oscNativeSetting_toggle", ()),
+DETAIL_TILE_KINDS = (("Uni", None, ()), ("Bi", None, ()), ("Toggle", "oscNativeSetting_toggle", ()),
                      ("Action", "oscNativeSetting_action", (("Data", "DataAct"),)))
 DETAIL_TILE_MENU = ("oscDetailMenuFace", "oscNativeSetting_menuDetailValue")   # the face every menu kind shares (gate `KindMenu`), the value cell of one menu
 
 
-def detail_tile_definition(menus, kinds=None, menu_face=True, radios=(), shared_menu_face=False):
+def detail_tile_definition(menus, kinds=None, menu_face=True, radios=(), shared_menu_face=False, shared_radio_caption=False):
     """One tile of the Osc detail grid for the `menus` (indices of `oscdetail::kMenuSuffixes`) its row can show: the cell of every plain kind (`oscdetail::Kind`), the menu
     face and one value cell per menu, each gated on the alias `Kind<visual kind>` (a menu's visual kind follows `oscdetail::Action`); a menu binds
     its own handle (`oscDetailMenuOffset (menu)`) and the opener of its list. Radio groups write the tile's Data directly."""
@@ -948,7 +963,31 @@ def detail_tile_definition(menus, kinds=None, menu_face=True, radios=(), shared_
         part["bounds"].update(version=2, additionalInvalidatingHandles=[gate])
         return part
 
-    parts = [layer(str(kind_names[f"oscdetail::{name}"]), cell, f"Kind{kind_names[f'oscdetail::{name}']}", remaps) for name, cell, remaps in selected_kinds]
+    parts = []
+    # Compose the existing labelled-dial recipe directly: both polarities share
+    # one dynamic caption/value pair. Avoid duplicating wrappers in the tab tree.
+    from components.native.level.level import labelled_dial_definition
+    dial_kinds = [name for name, cell, _ in selected_kinds if cell is None]
+    if dial_kinds:
+        row = _style_size("level.skin_labelled_dials")["oscNativeSetting_dial_uni"]
+        rects = {name: tuple(row[name]) for name in ("knob", "name", "value")}
+        labels = []
+        for name in dial_kinds:
+            polarity = "UniPolar" if name == "Uni" else "BiPolar"
+            dial, caption, value = labelled_dial_definition(rects, polarity=polarity, focus=False)["componentsData"]
+            gate = f"Kind{kind_names[f'oscdetail::{name}']}"
+            dial["componentData"]["name"] = name
+            dial["bounds"].update(version=2, showWhenDataModelInvalid="Hide", additionalInvalidatingHandles=[gate])
+            parts.append(dial)
+            if not labels:
+                labels = [caption, value]
+        for label in labels:
+            label["componentData"]["data"]["handleName"] = "Data"
+            gate = "KindDial" if len(dial_kinds) == 2 else f"Kind{kind_names[f'oscdetail::{dial_kinds[0]}']}"
+            label["bounds"].update(version=2, showWhenDataModelInvalid="Hide", additionalInvalidatingHandles=[gate])
+            parts.append(label)
+    parts.extend(layer(str(kind_names[f"oscdetail::{name}"]), cell, f"Kind{kind_names[f'oscdetail::{name}']}", remaps)
+                 for name, cell, remaps in selected_kinds if cell is not None)
     if menu_face and (not radios or shared_menu_face):
         parts.append(layer("Menu face", DETAIL_TILE_MENU[0], "KindMenu", focus="No"))
     first_menu = kind_names["oscdetail::Action"] + 1
@@ -966,16 +1005,19 @@ def detail_tile_definition(menus, kinds=None, menu_face=True, radios=(), shared_
             label = _list_cell_label(caption, _style_size("font.caption"), _style_argb("text.muted"), "left verticallyCentred",
                                      "Original", "Text", layout["caption"], caption)
             group = _list_cell_part(definition, definition, dict(instance), layout["buttons"], hw_focus="Children", show="Hide")
-            for part in (label, group):
-                part["bounds"].update(version=2, additionalInvalidatingHandles=[gate])
-                parts.append(part)
+            if not shared_radio_caption or raw == radios[0][0]:
+                caption_gate = "ModeCaption" if shared_radio_caption else gate
+                label["bounds"].update(version=2, additionalInvalidatingHandles=[caption_gate])
+                parts.append(label)
+            group["bounds"].update(version=2, additionalInvalidatingHandles=[gate])
+            parts.append(group)
     return passive_layer(parts)
 
 
 def detail_tiles(skins_dir, file):
     """The detail tiles of `selector.skin_detail_tiles` (key -> file, menus) that live in skin/`file`: {definition key: definition}."""
     return {key: detail_tile_definition(row["menus"], kinds=row.get("kinds"), menu_face=row.get("menu_face", True), radios=row.get("radios", ()),
-                                        shared_menu_face=row.get("shared_menu_face", False))
+                                        shared_menu_face=row.get("shared_menu_face", False), shared_radio_caption=row.get("shared_radio_caption", False))
             for key, row in _style_size("selector.skin_detail_tiles").items() if row["file"] == file}
 
 
@@ -1001,7 +1043,7 @@ def number_menu_cell_definition(row, *, skins_dir=None):
     pad = look["pad"]
     title_rect = f"{pad} {face_y + pad} {width - 2 * pad} {look['title_box']}"
     caption_rect = f"{pad} {face_y + pad + look['title_box']} {width - 2 * pad} {look['caption_box']}"
-    actions = number_actions(popup=POPUP_NUMBER_MENU)
+    actions = number_actions(popup=row.get("popup", POPUP_NUMBER_MENU))
     parts = [_list_cell_part("Selector face", "Image", {"version": 2, "imageType": "Regular", "colour": "0", "image": image}, f"0 {face_y} {width} {box}"),
              _list_cell_label("Title", look["title_height"], _style_argb("text.value"), centre, "Original", "Value", title_rect),
              _list_cell_label("Name", look["caption_height"], _style_argb("text.muted"), centre, "Original", "Text", caption_rect, row["caption_text"])]

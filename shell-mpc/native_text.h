@@ -16,6 +16,9 @@
 #include <cstring>
 #include <mutex>
 
+#include "synthyboy/params.h"
+
+#include "host_strings.h"
 #include "native_mod_controls.h"
 
 namespace synthyboy_mpc::nativeui::nativetext
@@ -32,17 +35,19 @@ enum Line
     // appended (ng/drawenvfx): the target tags of the Env page, the filter page title and block names, the NOTE / VELO used-by list, the FX gallery headline
     EnvTag0, EnvTag1, EnvTag2, EnvTagMore,                                                // the first three targets and "+n"
     FilterTitle, FilterTitleOff,                                                          // the page title of Filter 1 / 2 (on / off: the colour differs)
-    FilterBlock0, FilterBlock1, FilterBlock2, FilterBlock3,                               // the block names, dim
-    FilterBlockActive0, FilterBlockActive1, FilterBlockActive2, FilterBlockActive3,       // the block names of the active Q group
+    FilterBlock0, FilterBlock1, FilterBlock2,                               // the block names, dim
+    FilterBlockActive0, FilterBlockActive1, FilterBlockActive2,       // the block names of the active Q group
     CurveUsed0, CurveUsed1, CurveUsed2, CurveUsed3,                                       // NOTE / VELO used-by: the destination of a row
     CurveUsedFaint0, CurveUsedFaint1, CurveUsedFaint2, CurveUsedFaint3,                   // the same for a bypassed row
     CurveUsedAmount0, CurveUsedAmount1, CurveUsedAmount2, CurveUsedAmount3,               // the depth of a row
     CurveUsedMore, CurveUsedEmpty,                                                        // "+ n more", "NOT ROUTED: tap TARGETS to add"
+    TargetsRow0, TargetsRowLast = TargetsRow0 + 5,   // shared route captions (Targets / Modulations)
     kLines
 };
-constexpr int kDrawLines = kLines - kLegacyLines;
-/** The text lines of the Macros tab: the names of the eight cards (the targets page of a macro writes the shared TargetsTitle / TargetsCount / TargetsEmpty lines like every other targets page). */
-enum MacroLine { MacroName0, MacroName7 = MacroName0 + 7, kMacroLines };
+constexpr int kDrawLines = TargetsRow0 - kLegacyLines; // original contiguous draw-text block
+/** The text lines of the Macros tab: the names and target counts of the sixteen cards (the targets page of a macro writes the shared TargetsTitle / TargetsCount / TargetsEmpty lines like every other targets page). */
+enum MacroLine { MacroName0, MacroNameLast = MacroName0 + synthyboy::kNumMacros - 1,
+                 MacroTargetText0 = MacroNameLast + 1, MacroTargetTextLast = MacroTargetText0 + synthyboy::kNumMacros - 1, kMacroLines };
 constexpr int kLineLen = 80;
 
 template <int N>
@@ -54,11 +59,8 @@ public:
     {
         if (line < 0 || line >= N)
             return;
-        if (text == nullptr)
-            text = "";
-        char next[kLineLen];
-        std::strncpy (next, text, kLineLen - 1);
-        next[kLineLen - 1] = '\0';
+        char next[kLineLen] {};
+        putBounded (next, sizeof next, text);
         std::lock_guard<std::mutex> guard (mutex_);
         if (std::strcmp (text_[line], next) == 0)
             return;
@@ -73,8 +75,7 @@ public:
         if (line < 0 || line >= N)
             return;
         std::lock_guard<std::mutex> guard (mutex_);
-        std::strncpy (out, text_[line], cap - 1);
-        out[cap - 1] = '\0';
+        putBounded (out, cap, text_[line]);
     }
     /** 0 while the line is empty (the skin uses that as a gate: a native cell that belongs to the line shows only while it has text); otherwise a value in (0, 1] that differs from the one before at every new text. */
     float value (int line) const noexcept
@@ -140,8 +141,10 @@ public:
         if (! active_)
             return false;
         const char* source = row < 0 ? page_.title : row < page_.count && row < modboard::kListRows ? page_.rows[row] : "";
-        std::strncpy (out, source, cap - 1);
-        out[cap - 1] = '\0';
+        if (row < 0)
+            putElided (out, cap, source, true);   // a long title (a path) shows its end
+        else
+            putElidedMiddle (out, cap, source);   // a long row name keeps its start and its end: two names that begin alike stay apart
         return true;
     }
 

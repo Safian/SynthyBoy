@@ -22,7 +22,7 @@ enum Navigation { Mode, SourceGroup, DestinationGroup, Add, kHeaderNavigation };
 enum RowNavigation { OpenSource, OpenDestination, OpenMore, kRowNavigation };
 constexpr int kNavigation = kHeaderNavigation + kRows * kRowNavigation;
 constexpr int kLastMode = 3;   // hidden, All, By Source, By Destination
-constexpr int kLastSourceGroup = 5, kLastDestinationGroup = 10;
+constexpr int kLastSourceGroup = 5, kLastDestinationGroup = 11;
 constexpr int navigationField (int row, RowNavigation action) noexcept
 {
     return kHeaderNavigation + row * kRowNavigation + action;

@@ -16,6 +16,7 @@
 #include <memory>
 #include <sstream>
 #include <string>
+#include <tuple>
 #include <vector>
 
 #include "osc/wavetable_bank.h"
@@ -127,7 +128,7 @@ struct VoiceOptTest
         SB_SAME (law); SB_SAME (morphType); SB_SAME (remapSlot); SB_SAME (warp); SB_SAME (blend); SB_SAME (send); SB_SAME (fixedNote); SB_SAME (coarseSemis); SB_SAME (transpose);
         SB_SAME (tune001); SB_SAME (frame); SB_SAME (frameSpread); SB_SAME (level); SB_SAME (pan); SB_SAME (panRight); SB_SAME (detuneSemis); SB_SAME (curve); SB_SAME (blendShape);
         SB_SAME (spread); SB_SAME (uniBlend); SB_SAME (morphAmount); SB_SAME (morphSpread); SB_SAME (remapRise); SB_SAME (remapFall); SB_SAME (warpAmount); SB_SAME (warpPhase);
-        SB_SAME (warpSpread); SB_SAME (env1); SB_SAME (track); SB_SAME (bendTrack); SB_SAME (smooth); SB_SAME (remapOn);
+        SB_SAME (warpSpread); SB_SAME (envSel); SB_SAME (track); SB_SAME (bendTrack); SB_SAME (smooth); SB_SAME (remapOn);
 #undef SB_SAME
         if (x.libValid && y.libValid && std::memcmp (x.libV, y.libV, sizeof x.libV) != 0)
             return 100;
@@ -143,6 +144,7 @@ struct VoiceOptTest
     static bool oscPartOk (const Voice& v, int o) { return v.oscPart[o].ok; }
     static int groupOfKey (const Voice& v, int idx) { return v.groupOf[idx]; }
     static uint32_t lfoSkippedMask (const Voice& v) { return v.lfoSkipped; }
+    static bool classicAmpFiltered (const Voice& v) { return v.classicAmpFiltered; }
 };
 } // namespace synth
 } // namespace synthyboy
@@ -403,10 +405,10 @@ struct EnginePair
         design, see the tests of kSavingLfoDisplay). */
     EnginePair (const std::vector<float>& plain, Tier tier, Rand& r, uint32_t refSavings = kSavingVoiceControl, uint32_t optSavings = kSavingLfoDisplay | kSavingZeroVoice)
     {
-        opt = createSynthEngine();
-        ref = createSynthEngine();
-        CHECK (setSavingsOff (*ref, refSavings | optSavings));
-        CHECK (setSavingsOff (*opt, optSavings));
+        opt = createEngine();
+        ref = createEngine();
+        setSavingsOff (*ref, refSavings | optSavings);
+        setSavingsOff (*opt, optSavings);
         Quality q = qualityForTier (tier);
         q.realtime = false;
         for (IEngine* e : { opt.get(), ref.get() })
@@ -612,8 +614,8 @@ struct VoiceRig
     Voice v;
     TickGlobals g;
     float mixL[4][kControlPeriod] = {}, mixR[4][kControlPeriod] = {};
-    float srcSq[7] = {};
-    void render (int n, int t0)
+    float meterL[7][kControlPeriod] = {}, meterR[7][kControlPeriod] = {};
+    void render (int n, int t0, bool meters = true)
     {
         MixOut mo;
         for (int t = 0; t < 4; ++t)
@@ -623,12 +625,67 @@ struct VoiceRig
             std::fill (mixL[t], mixL[t] + kControlPeriod, 0.0f);
             std::fill (mixR[t], mixR[t] + kControlPeriod, 0.0f);
         }
-        std::fill (std::begin (srcSq), std::end (srcSq), 0.0f);
-        mo.srcSq = srcSq;
+        for (int s = 0; s < 7; ++s)
+        {
+            std::fill (std::begin (meterL[s]), std::end (meterL[s]), 0.0f);
+            std::fill (std::begin (meterR[s]), std::end (meterR[s]), 0.0f);
+        }
+        if (meters)
+        {
+            mo.meterL = meterL;
+            mo.meterR = meterR;
+        }
         v.render (mo, n, t0);
     }
 };
 } // namespace
+
+TEST (mixer_source_meter_does_not_change_classic_carrier_state)
+{
+    ensureAllBuiltinWavetables();
+    auto base = ParamValues::defaults();
+    const auto set = [&] (const char* key, float value) { base.plain[findParamIndex (hashKey (key))] = value; };
+    set ("matrix.classic_transfer", 1.0f);
+    set ("osc1.unison.law", 1.0f);
+    set ("osc1.unison.voices", 1.0f);
+    set ("osc1.on", 1.0f);
+    set ("osc1.level", 100.0f);
+    set ("osc2.on", 0.0f);
+    set ("osc3.on", 0.0f);
+    set ("osc4.on", 0.0f);
+    set ("noise.on", 0.0f);
+    set ("filter1.on", 0.0f);
+    set ("filter2.on", 0.0f);
+    set ("env1.attack", 20.0f);
+    ModMatrix matrix;
+    matrix.compile (base.plain);
+    VoiceRig a, b;
+    float bends[16] = {}, wheel[16] = {}, after[16] = {}, tuned[128], lfoPhase[10] = {}, rlfoValue[4] = {};
+    for (int k = 0; k < 128; ++k) tuned[k] = static_cast<float> (k);
+    for (VoiceRig* rig : { &a, &b })
+    {
+        rig->v.prepare (48000.0);
+        auto& g = rig->g;
+        g.base = base.plain; g.matrix = &matrix; g.sampleRate = 48000.0; g.bpm = 120.0;
+        g.channelBendSemis = bends; g.channelModWheel = wheel; g.channelAftertouch = after;
+        g.tunedNotes = tuned; g.lfoPhase = lfoPhase; g.rlfoValue = rlfoValue;
+        g.usedSources = matrix.sourceMask(); g.baseEpoch = 1; g.activeVoices = 1;
+        NoteStart note; note.key = 69; note.tunedNote = 69; note.velocity = 1; note.serial = 1; note.sequence = 1;
+        rig->v.start (note, 0, 0);
+    }
+    bool carrier = false, meter = false;
+    for (int i = 0; i < 80; ++i)
+    {
+        a.v.tick (a.g, 0); b.v.tick (b.g, 0);
+        a.render (kControlPeriod, 0, true); b.render (kControlPeriod, 0, false);
+        carrier |= VoiceOptTest::classicAmpFiltered (a.v);
+        for (float sample : a.meterL[0]) meter |= sample != 0.0f;
+        CHECK_EQ (std::memcmp (a.mixL, b.mixL, sizeof a.mixL), 0);
+        CHECK_EQ (std::memcmp (a.mixR, b.mixR, sizeof a.mixR), 0);
+        CHECK_EQ (VoiceOptTest::diff (a.v, b.v), 0);
+    }
+    CHECK (carrier && meter);
+}
 
 TEST (voice_opt_voice_state_is_bit_identical)
 {
@@ -761,7 +818,7 @@ TEST (voice_opt_voice_state_is_bit_identical)
                 b.render (kControlPeriod, 0);
                 if (std::memcmp (a.mixL, b.mixL, sizeof a.mixL) != 0 || std::memcmp (a.mixR, b.mixR, sizeof a.mixR) != 0)
                     d = 100;
-                else if (std::memcmp (a.srcSq, b.srcSq, sizeof a.srcSq) != 0)
+                else if (std::memcmp (a.meterL, b.meterL, sizeof a.meterL) != 0 || std::memcmp (a.meterR, b.meterR, sizeof a.meterR) != 0)
                     d = 101;
                 else
                     d = VoiceOptTest::diff (a.v, b.v);
@@ -1084,7 +1141,7 @@ TEST (voice_opt_unused_lfo_display_skip_keeps_the_sound_and_the_clocks)
         matrix.compile (base.data());
         uint32_t ignoreLfo = 0;
         for (int l = 0; l < 10; ++l)
-            if (((matrix.sourceMask() >> srcLfo (l)) & 1u) == 0)
+            if (!matrix.sourceMask().test (srcLfo (l)))
                 ignoreLfo |= 1u << l;
         VoiceRig a, b;
         a.v.prepare (kSr);
@@ -1175,7 +1232,7 @@ TEST (voice_opt_unused_lfo_display_skip_keeps_the_sound_and_the_clocks)
                 b.render (kControlPeriod, 0);
                 if (std::memcmp (a.mixL, b.mixL, sizeof a.mixL) != 0 || std::memcmp (a.mixR, b.mixR, sizeof a.mixR) != 0)
                     d = 100;
-                else if (std::memcmp (a.srcSq, b.srcSq, sizeof a.srcSq) != 0)
+                else if (std::memcmp (a.meterL, b.meterL, sizeof a.meterL) != 0 || std::memcmp (a.meterR, b.meterR, sizeof a.meterR) != 0)
                     d = 101;
                 else
                     d = VoiceOptTest::diff (a.v, b.v, ignoreLfo);
@@ -1212,7 +1269,7 @@ TEST (voice_opt_engine_unused_lfo_display_skip_sounds_the_same)
         matrix.compile (padded.data());
         uint64_t ignore = 0;
         for (int l = 0; l < 10; ++l)
-            if (((matrix.sourceMask() >> srcLfo (l)) & 1u) == 0)
+            if (!matrix.sourceMask().test (srcLfo (l)))
                 ignore |= uint64_t (1) << srcLfo (l);
         EnginePair p (plain, s % 2 == 0 ? Tier::low : Tier::high, r, kSavingLfoDisplay, 0u);
         char what[64];
@@ -1426,6 +1483,12 @@ bool sameBits (const float* a, const float* b, size_t n) { return std::memcmp (a
 TEST (voice_opt_engine_readout_on_demand_is_the_same_while_it_is_polled_and_waits_when_it_is_not)
 {
     ensureAllBuiltinWavetables();
+    const auto statsFields = [] (const VoiceStats& stats)
+    {
+        return std::tie (stats.active, stats.released, stats.sustaining, stats.heldKeys,
+                         stats.lowestHeld, stats.highestHeld, stats.orphans, stats.sustainPedal,
+                         stats.noteOns, stats.noteOffs, stats.unmatchedNoteOffs, stats.stolen);
+    };
     int failed = 0;
     for (int variant = 0; variant < 4; ++variant)
     {
@@ -1468,7 +1531,7 @@ TEST (voice_opt_engine_readout_on_demand_is_the_same_while_it_is_polled_and_wait
                 VoiceStats sa, sc;
                 poll (a, c, sa, sc);
                 mostVoices = std::max (mostVoices, a.numLfoVoices);
-                if (std::memcmp (&a, &c, sizeof a) != 0 || std::memcmp (&sa, &sc, sizeof sa) != 0)
+                if (std::memcmp (&a, &c, sizeof a) != 0 || statsFields (sa) != statsFields (sc))
                 {
                     std::printf ("variant %d block %d: a polled readout differs\n", variant, b);
                     ++failed;
@@ -1509,7 +1572,7 @@ TEST (voice_opt_engine_readout_on_demand_is_the_same_while_it_is_polled_and_wait
         block ({});
         poll (a, c, sa, sc);
         CHECK_EQ (sa.noteOns, sc.noteOns);
-        CHECK (std::memcmp (&sa, &sc, sizeof sa) == 0);
+        CHECK (statsFields (sa) == statsFields (sc));
         const bool same = sameBits (a.source, c.source, LiveValues::kMaxSources) && sameBits (a.lfoPhase, c.lfoPhase, LiveValues::kNumLfos)
                           && sameBits (&a.lfoVoicePhase[0][0], &c.lfoVoicePhase[0][0], LiveValues::kNumLfos * LiveValues::kReadVoices)
                           && sameBits (&a.voicePos[0][0], &c.voicePos[0][0], 3 * LiveValues::kReadVoices)
@@ -1634,6 +1697,53 @@ void slotGrid (SlotGridResult& res, float power, bool bipolar, float rise, bool 
                 }
 }
 } // namespace
+
+TEST (matrix_sparse_amount_clear_matches_reference_with_repeated_targets)
+{
+    for (int routes : { 1, 5, 15, 16, 20 })
+    {
+        std::vector<float> base (kMaxParams, 0.0f);
+        for (size_t i = 0; i < paramCount(); ++i) base[i] = paramTable()[i].def;
+        const int targets[2] = { 40, 63 };
+        for (int j = 0; j < 2; ++j)
+        {
+            const auto& slot = paramIndex().slot[targets[j]];
+            base[slot.source] = static_cast<float> (kSrcFixed);
+            base[slot.destination] = static_cast<float> (modDestinationChoiceOf (static_cast<size_t> (idxOf (j == 0 ? "osc1.tune" : "osc2.tune"))));
+            base[slot.amount] = 10.0f;
+        }
+        for (int j = 0; j < routes; ++j)
+        {
+            const auto& slot = paramIndex().slot[j];
+            base[slot.source] = static_cast<float> (kSrcMacro1 + j % 2);
+            base[slot.destination] = static_cast<float> (modDestinationChoiceOf (static_cast<size_t> (paramIndex().slot[targets[j % 2]].amount)));
+            base[slot.amount] = j % 3 == 0 ? -10.0f : 15.0f;
+        }
+        ModMatrix m; m.compile (base.data());
+        CHECK_EQ (m.size(), routes + 2);
+        for (int step = 0; step < 4; ++step)
+        {
+            float src[kNumSourceIds] = {}, right[kNumSourceIds] = {};
+            src[kSrcFixed] = right[kSrcFixed] = 1;
+            src[kSrcMacro1] = 0.1f * step; src[kSrcMacro1 + 1] = 0.2f * step;
+            right[kSrcMacro1] = 0.3f * step; right[kSrcMacro1 + 1] = 0.1f * step;
+            std::vector<float> leftDelta[2], rightDelta[2];
+            int touched[2][kNumModSlots] = {}, count[2] = {};
+            for (int k = 0; k < 2; ++k)
+            {
+                leftDelta[k].assign (paramCount(), 0); rightDelta[k].assign (paramCount(), 0);
+                EvalContext ctx; ctx.src = src; ctx.srcR = right;
+                ctx.delta = leftDelta[k].data(); ctx.deltaRight = rightDelta[k].data();
+                ctx.touched = touched[k]; ctx.numTouched = &count[k]; ctx.maxTouched = kNumModSlots;
+                ctx.reference = k == 0; m.evaluate (ctx);
+            }
+            CHECK_EQ (count[0], count[1]);
+            CHECK (count[0] >= 1);
+            CHECK (sameFloatBits (leftDelta[0].data(), leftDelta[1].data(), paramCount()));
+            CHECK (sameFloatBits (rightDelta[0].data(), rightDelta[1].data(), paramCount()));
+        }
+    }
+}
 
 TEST (matrix_zero_skip_gives_the_same_deltas_for_every_special_value)
 {
@@ -2094,4 +2204,39 @@ TEST (matrix_precomputed_power_and_slew_are_bit_identical)
                      static_cast<double> (last8[6]), static_cast<double> (last8[7]));
     }
     CHECK_EQ (failed, 0);
+}
+
+// docs/dsp-knowledge/voice-control.md: ModValueMemo returns the bits of modulatedValue () for every destination, in both forms of the maths: on the first
+// read, on a repeated read (the stored value), when only the modulation moved (the kept log2 of the knob) and after another destination took its place.
+TEST (mod_value_memo_gives_the_bits_of_modulated_value)
+{
+    const ParamInfo* table = paramTable();
+    const float deltas[] = { 0.0f, 0.013f, -0.2f, 0.5f, -1.0f, 1.0f };
+    int logLaws = 0, compared = 0;
+    auto same = [&] (float a, float b)
+    {
+        ++compared;
+        return std::memcmp (&a, &b, sizeof a) == 0;
+    };
+    for (int fastForm = 0; fastForm < 2; ++fastForm)
+    {
+        const bool fast = fastForm != 0;
+        synth::ModValueMemo memo;
+        for (size_t i = 0; i < paramCount(); ++i)
+        {
+            const ParamInfo& info = table[i];
+            const synth::DestLaw& law = synth::destLawOf (i);
+            logLaws += (fastForm == 0 && synth::isLogLaw (law)) ? 1 : 0;
+            const float bases[] = { info.min, info.def, info.max, info.min + 0.37f * (info.max - info.min) };
+            for (float base : bases)
+                for (float delta : deltas)
+                {
+                    const float want = synth::modulatedValue (info, law, base, delta, fast);
+                    CHECK (same (memo.value (static_cast<int> (i), info, law, base, delta, fast), want));   // first read, or the knob kept and the modulation moved
+                    CHECK (same (memo.value (static_cast<int> (i), info, law, base, delta, fast), want));   // the same read again
+                }
+        }
+    }
+    CHECK (logLaws > 0);
+    CHECK (compared > 0);
 }

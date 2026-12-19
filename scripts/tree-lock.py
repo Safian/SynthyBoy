@@ -6,7 +6,7 @@
 
 Takes an exclusive, non-blocking flock on every LOCKFILE (created with its parent folder when missing), then replaces itself with COMMAND: the locks live as long as
 COMMAND (and any process that inherits its descriptors) runs and vanish with it, also after a kill. When one lock is already held, nothing runs: the message names
-the file and the exit code is 75. Used by scripts/build-mpc.sh (one lock per architecture tree) and shell-mpc/accept.sh (one lock per checkout's accept trees).
+the file and the exit code is 75. Used by scripts/build-mpc.sh (one lock per architecture tree) and shell-mpc/accept.py (one lock per checkout's accept trees).
 """
 import fcntl
 import os

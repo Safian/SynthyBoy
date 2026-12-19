@@ -42,7 +42,7 @@ inline float stepClassicPair (int first, int second, State& input, float y, floa
     warps need the other oscillator and never come here). The state `s` belongs to one oscillator lane and one warp slot and is zeroed when the lane starts. */
 inline float step (int type, State& s, float y, float a, bool fast) noexcept
 {
-    float out;
+    float out = y;
     switch (type)
     {
         case kWarpDistTubeClassic: case kWarpDistSineShaperClassic: case kWarpDistSoftSatClassic: case kWarpDistSoftClipClassic: case kWarpDistDiode2Classic: case kWarpDistDiode1Classic:

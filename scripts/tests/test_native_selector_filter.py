@@ -66,6 +66,42 @@ class SelectorFilterTests(unittest.TestCase):
                 self.assertEqual(stored.size, (150, 40), file)
                 self.assertEqual(stored.convert("RGBA").tobytes(), expected.tobytes(), file)
 
+    def test_passive_style_uses_the_model_aware_host_display(self):
+        skin = ROOT / "skin"
+        page = json.loads((skin / "TUI.json").read_text())["pageData"]
+        definitions = json.loads((skin / "defs_filter.json").read_text())
+        filter_header = next(row["value"] for row in definitions["componentDefinitions"]["localComponentDefinitions"]
+                             if row["key"] == "filterHeader")
+        off_style = [row for row in filter_header["componentsData"]
+                     if row["componentData"]["type"] == "filterNativeStyleOff"]
+        self.assertEqual(len(off_style), 2)
+        overrides = {row["key"] for row in page["replacementStrings"]}
+        for row in off_style:
+            handle = next(mapping["value"] for mapping in row["handle remapping"]["map"]
+                          if mapping["key"] == "Data")
+            self.assertNotIn(handle, overrides, row["componentData"]["name"])
+
+    def test_filter_action_buttons_share_the_host_range(self):
+        def buttons_in(node):
+            if isinstance(node, dict):
+                if node.get("type") == "Button":
+                    yield node["name"], node["data"]
+                for value in node.values():
+                    yield from buttons_in(value)
+            elif isinstance(node, list):
+                for value in node:
+                    yield from buttons_in(value)
+
+        expected = {"Filter Native dual": 5, "Filter Native Edit PZ Curve": 6,
+                    "INIT": 8, "UNDO": 9, "DEL POINT": 10, "TARGETS": 11}
+        seen = {}
+        for file in ("defs_filter.json", "defs_mod.json"):
+            for name, data in buttons_in(json.loads((ROOT / "skin" / file).read_text())):
+                if name in expected:
+                    self.assertEqual(data["numButtonsInGroup"], 12, name)
+                    seen[name] = data["buttonId"]
+        self.assertEqual(seen, expected)
+
 
 if __name__ == "__main__":
     unittest.main()

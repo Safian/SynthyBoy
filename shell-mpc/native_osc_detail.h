@@ -23,17 +23,29 @@ static_assert (kMenus == kBaseMenus + kExtraMenus);
 constexpr int kColumns = 8, kRows = 4, kCells = kColumns * kRows;
 constexpr int kSetupHardwareSlot = 31;
 constexpr int kSetupSpreadPanelSlot = 17;   // Setup publishes the Voice Spread card gate in this grid slot.
+// The Sample slice mode lives in the graph header; reuse the otherwise unused graph row-0 slot.
+constexpr int kSliceModeHeader = 0;
+constexpr int kSliceModeX = 928, kSliceModeY = 4, kSliceModeW = 348, kSliceModeH = 56;
 constexpr int kBack = kCells, kLoad = kBack + 1;   // the fields after the grid cells: BACK and LOAD
-constexpr int kRootLoad = kLoad + 1, kRootLoads = 3, kBindings = kRootLoad + kRootLoads;
+constexpr int kRootLoad = kLoad + 1, kBindings = kRootLoad + 1;
 // The handles: the view, the values, the kinds, the two navigation handles (back, load), the menus.
 constexpr int kView = 0, kValue = 1, kKind = kValue + kCells;
 constexpr int kNavigation = kKind + kCells, kMenusBase = kNavigation + 2, kHandles = kMenusBase + kBaseMenus;
-static_assert (kHandles == kOscDetailHandles && kOscRootLoad + kRootLoads == kOscRootLoadView);
+static_assert (kHandles == kOscDetailHandles);
 static_assert (kExtraMenus == kOscDetailExtraMenuCount && kBaseMenus == 10 && kMenusBase == 67);
 constexpr int kLeft = 8, kWidth = 158, kHeight = 92, kTop = 172, kRowStep = 116;
 constexpr int kGraphY = 68, kGraphHeight = 200;
 constexpr int kBackX = 4, kBackY = 4, kBackW = 120, kBackH = 56;
 constexpr int kLoadX = 490, kLoadY = 196, kLoadW = 300, kLoadH = 64;
+// The multisample envelope page uses the component of the Env page (skin `oscMultiEnvFields` of `panel.skin_group_pages`: the group captions with their rules and the dial cells of the Env band), not the grid
+// tiles. Its seven fields live in grid slots that have no tile; the Action kind of slot kEnvelopeBand is the gate of the band. kEnvelopeCells: the cell of each field in tab
+// coordinates, the bounds of the skin table (scripts/tests/test_group_page.py compares the two).
+constexpr int kEnvelopeBand = 28, kEnvelopeFit = 29, kEnvelopeGraphX = 8, kEnvelopeGraphHeight = 332;   // the graph: the rectangle of the Env page's graph (drawn by the plugin, frame included)
+constexpr int kEnvelopeFitX = 1232, kEnvelopeFitY = 8, kEnvelopeFitSize = 40;   // the fit button (skin `Multi Env Fit` of oscNativeDetail, an Action in slot kEnvelopeFit): the envelope fills the graph again
+constexpr int kEnvelopeFields[2][4] = { { 4, 12, 16, 20 }, { 24, 15, 27, -1 } };   // by Q group and place: ADSR (attack, decay, sustain, release), TIME (delay, hold, override)
+struct EnvelopeCell { int field, x, y, w, h; };
+constexpr EnvelopeCell kEnvelopeCells[] = { { 4, 14, 446, 114, 168 }, { 12, 132, 446, 114, 168 }, { 16, 250, 446, 114, 168 }, { 20, 368, 446, 114, 168 },
+                                            { 24, 526, 446, 113, 168 }, { 15, 643, 446, 113, 168 }, { 27, 766, 502, 108, 56 } };
 
 constexpr int pitchRadioIndex (int mode) noexcept { return mode >= 0 && mode <= 2 ? mode : 0; }
 constexpr int slot (int column, int row) noexcept { return column * kRows + row; }

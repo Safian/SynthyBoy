@@ -114,7 +114,7 @@ struct Rig
         owned.reset();   // the destructor waits for the jobs
     }
     /** A preset file: osc 1 plays the file table `seed` (256 frames, unique for the seed) when seed >= 0, else the saw. Returns the program number. */
-    int addPreset (const std::string& name, int seed)
+    int addPreset (const std::string& name, int seed, unsigned mute = 0, unsigned solo = 0)
     {
         synthyboy::ParamValues values = synthyboy::ParamValues::defaults();
         synthyboy::StateContent content;
@@ -152,6 +152,8 @@ struct Rig
             const synthyboy::ParamInfo* cut = synthyboy::findParamByKey ("filter1.cutoff");
             values.plain[cut - synthyboy::paramTable()] = 900.0f;   // other than the file presets, so that the two states differ in the sound
         }
+        values.mixerMute = mute;
+        values.mixerSolo = solo;
         synthyboy::PresetMeta meta;
         meta.name = name;
         meta.category = "Test";
@@ -223,6 +225,258 @@ static bool silent (const std::vector<float>& a)
     return true;
 }
 
+static void testMidiDelivery (const std::string& root)
+{
+    fs::create_directories (root + "/midi-reserve");
+    {
+        Rig rig (root + "/midi-reserve");
+        const auto stats = [&] {
+            synthyboy::VoiceStats out;
+            rig.inst->engine->voiceStats (out);
+            return out;
+        };
+        rig.note (0x90, 60, 100);
+        rig.note (0x91, 62, 100);
+        rig.note (0x92, 63, 100);
+        rig.note (0xb0, 64, 127);
+        rig.render (2);
+        // The release reserve starts at event 3840. All four releases must reach
+        // the engine through VST, including zero-velocity NoteOn.
+        for (int i = 0; i < 3840; ++i)
+            rig.note (0xb0, 1, 0);
+        rig.note (0xb0, 64, 0);
+        rig.note (0xb1, 120, 0);
+        rig.note (0xb2, 123, 0);
+        rig.note (0x90, 60, 0);
+        rig.render (4);
+        const auto recovered = stats();
+        check (! recovered.sustainPedal && recovered.noteOffs == 1 && recovered.heldKeys == 0,
+               "MIDI reserve delivers pedal up, both stop messages and the zero-velocity NoteOn release");
+
+        // Start a real sustained voice before overflowing the queue with a later
+        // NoteOn in it. The dropped essential event must fence that earlier NoteOn.
+        rig.note (0x90, 61, 100);
+        rig.note (0xb0, 64, 127);
+        rig.note (0x80, 61, 0);
+        rig.render (2);
+        rig.note (0x92, 63, 100);
+        for (int i = 0; i < 3839; ++i)
+            rig.note (0xb0, 1, 0);
+        for (int i = 0; i < 256; ++i)
+            rig.note (0x82, 30, 0);
+        rig.note (0xb0, 64, 0);
+        rig.render (25);
+        const auto fenced = stats();
+        check (! fenced.sustainPedal && fenced.noteOns == 4 && fenced.active == 0,
+               "MIDI overflow clears the held pedal and fences the older queued NoteOn");
+    }
+
+    for (bool mains : { false, true })
+    {
+        const std::string dir = root + (mains ? "/midi-mains" : "/midi-stop");
+        fs::create_directories (dir);
+        Rig rig (dir);
+        rig.note (0x90, 48, 100);
+        if (mains)
+        {
+            rig.e->dispatcher (rig.e, effMainsChanged, 0, 0, nullptr, 0.0f);
+            rig.e->dispatcher (rig.e, effMainsChanged, 0, 1, nullptr, 0.0f);
+        }
+        else
+        {
+            rig.e->dispatcher (rig.e, effStopProcess, 0, 0, nullptr, 0.0f);
+            rig.e->dispatcher (rig.e, effStartProcess, 0, 0, nullptr, 0.0f);
+        }
+        rig.note (0x90, 60, 100);
+        for (int i = 0; i < 1022; ++i)
+            rig.note (0xb0, 1, 0);
+        rig.note (0x80, 60, 0);
+        rig.render (1);
+        synthyboy::VoiceStats stats;
+        rig.inst->engine->voiceStats (stats);
+        check (stats.noteOns == 1 && stats.noteOffs == 1 && stats.heldKeys == 0,
+               mains ? "mains cycle fences the old note and keeps the full new block"
+                     : "stop/start fences the old note and keeps the full new block");
+    }
+}
+
+static void testMixerDuringProgramLoad (const std::string& root)
+{
+    const std::string dir = root + "/mixer-load";
+    fs::create_directories (dir);
+    Rig rig (dir);
+    const int base = rig.addPreset ("Mixer Base", -1, 8);
+    const int next = rig.addPreset ("Mixer Pending", 121, 512, 1);
+    const int muteMaster = synthyboy_mpc::hostmap::internalToHost (PluginInstance::nativeUiBase() + nativeui::kMixerControl + nativeui::mixer::kMute + 9);
+    const int soloOsc = synthyboy_mpc::hostmap::internalToHost (PluginInstance::nativeUiBase() + nativeui::kMixerControl + nativeui::mixer::kSolo);
+    rig.setProgram (base);
+    rig.setProgram (next);
+    const auto serial = rig.inst->programLoadSerial.load();
+    check (rig.gate.waitArrived (serial), "mixer: the program load is held before the swap");
+    check (rig.e->getParameter (rig.e, muteMaster) >= 0.5f && rig.e->getParameter (rig.e, soloOsc) >= 0.5f,
+           "mixer: the host reads both desired masks while the load is pending");
+    check (rig.inst->engine->mixerMute (3) && ! rig.inst->engine->mixerMute (9) && ! rig.inst->engine->mixerSolo (0),
+           "mixer: the previous masks remain audible while the load is pending");
+    check (buildStateChunk (rig.inst).find ("\"mixer\":{\"mute\":512,\"solo\":1}") != std::string::npos,
+           "mixer: the pending preset's masks are saved");
+    rig.e->setParameter (rig.e, muteMaster, 0.0f);
+    const int muteOscB = synthyboy_mpc::hostmap::internalToHost (PluginInstance::nativeUiBase() + nativeui::kMixerControl + nativeui::mixer::kMute + 1);
+    rig.e->setParameter (rig.e, muteOscB, 1.0f);
+    check (rig.e->getParameter (rig.e, muteMaster) < 0.5f && rig.e->getParameter (rig.e, soloOsc) >= 0.5f,
+           "mixer: host edits read back during the load without touching the other mask");
+    check (buildStateChunk (rig.inst).find ("\"mixer\":{\"mute\":2,\"solo\":1}") != std::string::npos,
+           "mixer: both native host edits update the saved masks before the swap");
+    rig.gate.release (serial);
+    check (rig.waitApplied (1) && rig.inst->engine->mixerMute (1) && ! rig.inst->engine->mixerMute (3) &&
+           ! rig.inst->engine->mixerMute (9) && rig.inst->engine->mixerSolo (0),
+           "mixer: the swap applies the edits and the untouched desired mask");
+}
+
+static void testWholeStateSnapshot (const std::string& root)
+{
+    const std::string dir = root + "/state-snapshot";
+    fs::create_directories (dir);
+    Rig rig (dir);
+    const auto* cutoff = synthyboy::findParamByKey ("filter1.cutoff");
+    const auto slot = static_cast<size_t> (cutoff - synthyboy::paramTable());
+    const auto source = [&] (float value, const char* name, unsigned mute, unsigned solo) {
+        auto params = synthyboy::ParamValues::defaults();
+        params.plain[slot] = value;
+        params.mixerMute = mute;
+        params.mixerSolo = solo;
+        synthyboy::StateContent content;
+        content.macroNames[0] = name;
+        return synthyboy::saveState (params, content);
+    };
+    const auto a = source (900.0f, "State A", 8, 2);
+    const auto b = source (1200.0f, "State B", 4, 1);
+    const auto load = [&] (const std::string& text) {
+        rig.e->dispatcher (rig.e, effSetChunk, 1, static_cast<VstIntPtr> (text.size()), const_cast<char*> (text.data()), 0.0f);
+    };
+    load (a);
+    Gate afterRead;
+    std::string saved;
+    std::thread saver ([&] { saved = captureStateChunk (rig.inst, [&] { afterRead.hold (0); }); });
+    check (afterRead.waitArrived (0), "state snapshot: save is paused after reading its parameters and masks");
+    const bool couldLoad = rig.inst->contentMutex.try_lock();
+    if (couldLoad)
+        rig.inst->contentMutex.unlock();
+    check (! couldLoad, "state snapshot: a concurrent load cannot replace content after the save read other fields");
+    std::thread loader ([&] { load (b); });
+    afterRead.release (0);
+    saver.join();
+    loader.join();
+    const auto matches = [&] (const std::string& text, float value, const char* macro, unsigned mute, unsigned solo) {
+        auto params = synthyboy::ParamValues::defaults();
+        synthyboy::StateContent content;
+        const auto parsed = synthyboy::loadStateWithContent (text.data(), text.size(), params, content);
+        return parsed.status == synthyboy::LoadStatus::ok && params.plain[slot] == value &&
+            content.macroNames[0] == macro && params.mixerMute == mute && params.mixerSolo == solo;
+    };
+    check (matches (saved, 900.0f, "State A", 8, 2) && matches (buildStateChunk (rig.inst), 1200.0f, "State B", 4, 1),
+           "state snapshot: each save's parameters, macro name and mixer belong to the same load");
+}
+
+static void testInstrumentImport (const std::string& root)
+{
+    const std::string userDir = root + "/instrument-user";
+    const std::string banks = root + "/Banks";
+    const std::string pianoA = banks + "/A/Piano";
+    const std::string pianoB = banks + "/B/Piano";
+    fs::create_directories (pianoA + "/Samples");
+    fs::create_directories (pianoB + "/Samples");
+    fs::create_directories (userDir);
+
+    std::string sfz;
+    for (int i = 0; i < synthyboy::kMaxContentInstrumentZones; ++i)
+        sfz += "// <region> sample=unused.wav\n";
+    sfz += "<control> default_path=Samples/\n<region> sample=tone.wav\n";
+    for (const auto& bank : { pianoA, pianoB })
+    {
+        const double period = bank == pianoA ? 96.0 : 53.0;
+        std::vector<float> signal (4096);
+        for (size_t i = 0; i < signal.size(); ++i)
+            signal[i] = static_cast<float> (0.25 * std::sin (6.283185307179586 * i / period));
+        const auto wav = synthyboy::encodeWav (signal.data(), nullptr, signal.size(), 44100, 16);
+        std::ofstream (bank + "/A.sfz") << sfz;
+        std::ofstream (bank + "/Samples/tone.wav", std::ios::binary).write (reinterpret_cast<const char*> (wav.data()), wav.size());
+    }
+    const auto setChunk = [] (Rig& rig, std::string chunk)
+    {
+        rig.e->dispatcher (rig.e, effSetChunk, 1, static_cast<VstIntPtr> (chunk.size()), chunk.data(), 0.0f);
+    };
+    const auto getChunk = [] (Rig& rig)
+    {
+        void* data = nullptr;
+        const auto size = rig.e->dispatcher (rig.e, effGetChunk, 1, 0, &data, 0.0f);
+        return data && size > 0 ? std::string (static_cast<const char*> (data), static_cast<size_t> (size)) : std::string();
+    };
+
+    auto values = synthyboy::ParamValues::defaults();
+    const auto* type = synthyboy::findParamByKey ("osc1.type");
+    values.plain[type - synthyboy::paramTable()] = synthyboy::kOscTypeMultisample;
+    synthyboy::StateContent initial;
+    initial.macroNames[0] = "Private Curve";
+    synthyboy::ContentLfoShape shape;
+    shape.lfo = 1;
+    shape.name = "CustomSFZShape";
+    shape.points = { { 0.0f, 0.0f }, { 0.375f, 0.75f }, { 1.0f, 0.0f } };
+    initial.lfoShapes.push_back (shape);
+
+    Rig loading (userDir, true);
+    setChunk (loading, synthyboy::saveState (values, initial));
+    const auto import = [&] (const std::string& path)
+    {
+        loading.inst->requestContentLoad (1, 2, path);
+        const double end = nowMs() + 4000;
+        while (loading.inst->contentLoadState (nullptr) == 1 && nowMs() < end)
+        {
+            loading.inst->contentPoll();
+            std::this_thread::sleep_for (std::chrono::milliseconds (1));
+        }
+        return loading.inst->contentLoadState (nullptr);
+    };
+    check (import (pianoA + "/A.sfz") == 2, "MULTI imports the first SFZ bank");
+    const auto chunkA = getChunk (loading);
+    check (import (pianoB + "/A.sfz") == 2, "MULTI imports an identically named SFZ from a second bank");
+    const auto chunkB = getChunk (loading);
+
+    auto savedValues = synthyboy::ParamValues::defaults();
+    synthyboy::StateContent saved;
+    const auto result = synthyboy::loadStateWithContent (chunkB.data(), chunkB.size(), savedValues, saved);
+    auto savedWithoutInstrument = saved;
+    savedWithoutInstrument.instruments.clear();
+    check (result.status == synthyboy::LoadStatus::ok && savedWithoutInstrument == initial,
+        "the saved MULTI chunk retains the original macro name and custom LFO");
+    check (saved.instruments.size() == 1 && saved.instruments[0].zones == 1
+        && saved.instruments[0].ref.pack == synthyboy::kPackInstruments,
+        "SFZ comments add no zones and the project refers to the managed instrument");
+
+    std::ofstream (pianoB + "/Broken.sfz") << "<region> sample=missing.wav\n";
+    check (import (pianoB + "/Broken.sfz") == 3 && getChunk (loading) == chunkB,
+        "a failed replacement keeps the complete previous chunk");
+    loading.note (0x90, 60, 100);
+    const auto beforeReopen = loading.render (20);
+    fs::remove_all (banks);
+
+    Rig restoredFirst (userDir, true), restoredSecond (userDir, true);
+    setChunk (restoredFirst, chunkA);
+    setChunk (restoredSecond, chunkB);
+    restoredFirst.note (0x90, 60, 100);
+    restoredSecond.note (0x90, 60, 100);
+    const auto firstAudio = restoredFirst.render (20);
+    const auto secondAudio = restoredSecond.render (20);
+    check (! silent (firstAudio) && ! silent (secondAudio) && ! sameBits (firstAudio, secondAudio),
+        "the saved colliding names restore different instruments after source banks are removed");
+    check (sameBits (beforeReopen, secondAudio), "a new instance plays the exact saved instrument");
+    auto restoredValues = synthyboy::ParamValues::defaults();
+    synthyboy::StateContent restoredContent;
+    const auto restoredChunk = getChunk (restoredSecond);
+    const auto restored = synthyboy::loadStateWithContent (restoredChunk.data(), restoredChunk.size(), restoredValues, restoredContent);
+    check (restored.status == synthyboy::LoadStatus::ok && restoredContent == saved,
+        "instrument, macro name and custom LFO survive the fresh instance round trip");
+}
+
 int main()
 {
     char tmpl[] = "/tmp/sbpcc-XXXXXX";
@@ -230,6 +484,10 @@ int main()
     if (made == nullptr)
         return 2;
     const std::string root = made;
+    testMidiDelivery (root);
+    testMixerDuringProgramLoad (root);
+    testWholeStateSnapshot (root);
+    testInstrumentImport (root);
     constexpr int kLead = 40, kTail = 40;   // blocks before the change and after the swap
 
     // the same voice state in two rigs is the base of (b) and (c): one note, the same blocks, the same preset

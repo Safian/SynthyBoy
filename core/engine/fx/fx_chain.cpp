@@ -55,6 +55,14 @@ FxIndex build()
         if (dist.source[k] == curve) f.distCurveSlot = k;
         if (dist.source[k] == classicMix) f.distClassicMixSlot = k;
     }
+    f.reverbType = K ("reverb.type");
+    f.reverbHighShelf = K ("reverb.high_shelf_gain");
+    f.reverbPreHighCut = K ("reverb.pre_high_cut");
+    f.reverbPreLowCut = K ("reverb.pre_low_cut");
+    const ParamInfo* const table = paramTable();
+    f.routeOctaves.assign (paramCount(), 0.0f);
+    for (size_t i = 0; i < f.routeOctaves.size(); ++i)
+        f.routeOctaves[i] = classicRouteOctaves (table[i].key);
     f.lhFreq = K ("splitter_lh.freq"); f.lhLow = K ("splitter_lh.low_bypass"); f.lhHigh = K ("splitter_lh.high_bypass");
     f.lmhFreqLow = K ("splitter_lmh.freq_low"); f.lmhFreqHigh = K ("splitter_lmh.freq_high"); f.lmhLow = K ("splitter_lmh.low_bypass");
     f.lmhMid = K ("splitter_lmh.mid_bypass"); f.lmhHigh = K ("splitter_lmh.high_bypass"); f.msMid = K ("splitter_ms.mid_bypass"); f.msSide = K ("splitter_ms.side_bypass");
@@ -159,8 +167,7 @@ void FxPool::retire (Slot& s, FxModule* m) noexcept
         if (g.compare_exchange_strong (expected, m))
             return;
     }
-    // the graveyard is full (the message thread has not collected for a long time): keep the module alive in the cell of the oldest entry's place is not possible; the
-    // module is leaked rather than freed on the audio thread
+    // the graveyard is full: the module is leaked rather than freed on the audio thread
 }
 
 void FxPool::typeChanged (int slot, int type)
@@ -186,13 +193,10 @@ void FxPool::typeChanged (int slot, int type)
         {
             m->prepare (sr);
             m->setSampleRate (sr);
+            m->typeKey = type;
         }
     }
     s.handedOver = m != nullptr;
-    // Drain any unconsumed pending module and publish pendingType BEFORE storing the new pending pointer
-    // so the audio thread's pending.exchange() never observes a stale pendingType.
-    delete s.pending.exchange (nullptr, std::memory_order_acq_rel);
-    s.pendingType.store (type, std::memory_order_release);
     FxModule* old = s.pending.exchange (m.release(), std::memory_order_acq_rel);
     delete old;
 }
@@ -333,7 +337,7 @@ void FxChain::configureSlot (int s, const float* base, const float* delta, const
     FxModule* prevRunning = sl.running;
     if (FxModule* fresh = sl.pending.exchange (nullptr, std::memory_order_acq_rel))
     {
-        const int t = sl.pendingType.load (std::memory_order_acquire);
+        const int t = fresh->typeKey;
         if (sl.cur != nullptr && sl.cur != prevRunning && sl.cur != sl.from)
             pool->retire (sl, sl.cur); // the old module was not sounding: it can go
         sl.cur = fresh;
@@ -388,17 +392,17 @@ void FxChain::configureSlot (int s, const float* base, const float* delta, const
                 levelK = k;
                 levelDval = dval;
             }
-            if (dval != 0.0f && std::strcmp (ptbl[static_cast<size_t> (d.source[k])].key, "reverb.pre_high_cut") == 0)
+            if (dval != 0.0f && d.source[k] == index.reverbPreHighCut)
             {
                 shelfK = k;
                 shelfD = dval;
             }
-            if (dval != 0.0f && std::strcmp (ptbl[static_cast<size_t> (d.source[k])].key, "reverb.pre_low_cut") == 0)
+            if (dval != 0.0f && d.source[k] == index.reverbPreLowCut)
             {
                 lowCutK = k;
                 lowCutD = dval;
             }
-            if (dval != 0.0f && cutN < 8 && classicRouteOctaves (ptbl[static_cast<size_t> (d.source[k])].key) > 0.0f)
+            if (dval != 0.0f && cutN < 8 && index.routeOctaves[static_cast<size_t> (d.source[k])] > 0.0f)
             {
                 cutK[cutN] = k;
                 cutD[cutN++] = dval;
@@ -419,19 +423,18 @@ void FxChain::configureSlot (int s, const float* base, const float* delta, const
             {
                 const size_t src = static_cast<size_t> (d.source[cutK[i]]);
                 const float hz = fxInstancePlain (typeKey, cutK[i], base[keys.p[cutK[i]]]);
-                vbase[src] = std::clamp (hz * std::exp2 (classicRouteOctaves (ptbl[src].key) * cutD[i]), ptbl[src].min, ptbl[src].max);
+                vbase[src] = std::clamp (hz * std::exp2 (index.routeOctaves[src] * cutD[i]), ptbl[src].min, ptbl[src].max);
             }
         if (lowCutK >= 0 && sl.cur->classicLevel (vbase.data()))
         {
-            static const int typeKey2 = findParamIndex (hashKey ("reverb.type"));
             const size_t src = static_cast<size_t> (d.source[lowCutK]);
-            vbase[src] = classicReverbLowCut (vbase[static_cast<size_t> (typeKey2)], fxInstancePlain (typeKey, lowCutK, base[keys.p[lowCutK]]), lowCutD);
+            vbase[src] = classicReverbLowCut (vbase[static_cast<size_t> (index.reverbType)], fxInstancePlain (typeKey, lowCutK, base[keys.p[lowCutK]]), lowCutD);
         }
         // the High Cut route of an imported Hall or Vintage (FreqB) moves the damping shelf, the pre cut stays at its stored value
         const auto isShelfReverb = [] (float type) { return std::lround (type) == 2 || std::lround (type) == 3; };
-        if (shelfK >= 0 && sl.cur->classicLevel (vbase.data()) && isShelfReverb (vbase[static_cast<size_t> (findParamIndex (hashKey ("reverb.type")))]))
+        if (shelfK >= 0 && sl.cur->classicLevel (vbase.data()) && isShelfReverb (vbase[static_cast<size_t> (index.reverbType)]))
         {
-            const size_t shelf = static_cast<size_t> (findParamIndex (hashKey ("reverb.high_shelf_gain")));
+            const size_t shelf = static_cast<size_t> (index.reverbHighShelf);
             vbase[shelf] = classicReverbHallShelf (vbase[shelf], shelfD);
             vbase[static_cast<size_t> (d.source[shelfK])] = fxInstancePlain (typeKey, shelfK, base[keys.p[shelfK]]);
         }

@@ -195,7 +195,7 @@ public:
             case 0: cv.select (static_cast<int> (std::lround (x * static_cast<float> (std::max (1, m.n - 1))))); break;
             case 1: changed = cv.opMove (sel, x, m.p[sel].y); break;
             case 2: changed = cv.opMove (sel, m.p[sel].x, x); break;
-            case 3: changed = cv.opPower (sel, std::round (x * 2.0f * ui::scurve::kMaxPower - ui::scurve::kMaxPower)); break;
+            case 3: changed = cv.opPower (sel, std::round ((x * 2.0f * ui::scurve::kMaxPower - ui::scurve::kMaxPower) / ui::scurve::kNumericDomains[3].step) * ui::scurve::kNumericDomains[3].step); break;   // the step of the field, as its number entry
             case 4: cv.state.gridX = gridOf (x); break;
             case 5: cv.state.gridY = gridOf (x); break;
             default: cv.state.snap = x >= 0.5f; break;

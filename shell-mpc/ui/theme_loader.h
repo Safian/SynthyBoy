@@ -6,6 +6,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
+#include <cstring>
 #include <filesystem>
 #include <limits>
 #include <mutex>
@@ -115,6 +116,20 @@ inline bool readListContainer (const json::Doc& doc, int objIdx, listcontainer::
     return true;
 }
 
+/** The face named in sizes.json (the names of sdf::Face). */
+inline bool parseFace (const char* name, overlay::sdf::Face& out)
+{
+    static constexpr struct { const char* name; overlay::sdf::Face face; } kFaces[] = {
+        { "regular", overlay::sdf::Face::regular }, { "bold", overlay::sdf::Face::bold } };
+    for (const auto& f : kFaces)
+        if (std::strcmp (f.name, name) == 0)
+        {
+            out = f.face;
+            return true;
+        }
+    return false;
+}
+
 inline bool readNumber (const json::Doc& doc, int objIdx, const char* lookKey, const char* field, double& out, std::string& error)
 {
     const int n = doc.find (objIdx, field);
@@ -220,6 +235,26 @@ inline bool populateLookSizes (const json::Doc& doc, int sizesObj, const char* l
         out.*(f.member) = static_cast<float> (v);
     }
 
+    struct FaceField { const char* name; overlay::sdf::Face Look::* member; };
+    static constexpr FaceField kFaceFields[] = {
+        { "faceTitle", &Look::faceTitle },
+        { "faceValue", &Look::faceValue },
+        { "faceLabel", &Look::faceLabel },
+        { "faceItem",  &Look::faceItem },
+        { "faceSmall", &Look::faceSmall },
+    };
+    for (const FaceField& f : kFaceFields)
+    {
+        const int n = doc.find (lookObj, f.name);
+        overlay::sdf::Face face = overlay::sdf::kDefaultFace;
+        if (n < 0 || doc.nodes[static_cast<size_t> (n)].type != json::Type::String || ! parseFace (doc.text (doc.nodes[static_cast<size_t> (n)].str).c_str(), face))
+        {
+            error = "sizes.json: " + lookKey + "." + f.name + " must be one of regular, bold";
+            return false;
+        }
+        out.*(f.member) = face;
+    }
+
     struct IntField { const char* name; int Look::* member; };
     static constexpr IntField kIntFields[] = {
         { "gap",                 &Look::gap },
@@ -243,7 +278,7 @@ inline bool populateLookSizes (const json::Doc& doc, int sizesObj, const char* l
 
 } // namespace loader_detail
 
-/** Parses `colorsPath` and `sizesPath` and populates kNativeCanvas, kPageTitleSize, kLook1..3 atomically on success.
+/** Parses `colorsPath` and `sizesPath` and populates the native theme and kLook1..3 atomically on success.
     Leaves existing theme storage untouched and sets `error` (naming file and token) on failure. Never throws. */
 inline bool loadFromFiles (const std::string& colorsPath, const std::string& sizesPath, std::string& error) noexcept
 {
@@ -289,6 +324,9 @@ inline bool loadFromFiles (const std::string& colorsPath, const std::string& siz
         double pageTitle = 0.0;
         if (! loader_detail::readNumber (sizesDoc, sizesObj, "", "font.page_title", pageTitle, error))
             return false;
+        double dialDiameter = 0.0;
+        if (! loader_detail::readNumber (sizesDoc, sizesObj, "", "dial.diameter", dialDiameter, error))
+            return false;
         listcontainer::Kind container = listcontainer::Kind::panel;
         if (! loader_detail::readListContainer (sizesDoc, sizesObj, container, error))
             return false;
@@ -307,6 +345,7 @@ inline bool loadFromFiles (const std::string& colorsPath, const std::string& siz
         listcontainer::select (container);   // the list container of this process: the token of the package, read once before any instance starts
         kNativeCanvas = canvas;
         kPageTitleSize = static_cast<float> (pageTitle);
+        kStandardDialDiameter = static_cast<float> (dialDiameter);
         kLook1 = looks[0];
         kLook2 = looks[1];
         kLook3 = looks[2];

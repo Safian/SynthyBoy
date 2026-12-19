@@ -1,4 +1,4 @@
-// SynthyBoy - engine: Like classic_sh_stream.h for the sample and hold LFO in the sixth LFO position of the source instrument (m-452).
+// SynthyBoy - engine: Like classic_sh_stream.h for the sample and hold LFO in the sixth LFO position of the source instrument.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #pragma once
@@ -9,7 +9,7 @@ namespace synthyboy
 {
 namespace synth
 {
-/** Like classic_sh_stream.h for the sample and hold LFO in the sixth LFO position of the source instrument (m-452). */
+/** Like classic_sh_stream.h for the sample and hold LFO in the sixth LFO position of the source instrument. */
 inline constexpr int kClassicSampleHoldLfo5FirstCount = 124;
 inline constexpr uint16_t kClassicSampleHoldLfo5First[kClassicSampleHoldLfo5FirstCount] = {
     547, 938, 282, 764, 262, 364, 676, 893, 395, 124, 540, 976, 746, 234, 431, 596,

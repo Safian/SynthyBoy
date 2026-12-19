@@ -3,7 +3,7 @@
 """LABEL: the read-only text styles of the UI, one picture per variant (catalogue only, no screen uses this module).
 
 Every variant is a font token (`font.*`, or `token:key` for a field of a dict token), a colour token (`text.*`) and an
-optional case, drawn with the shared Titillium Web SemiBold exactly as the native Label components write them. Font
+optional case, drawn with the shared Titillium Web Bold exactly as the native Label components write them. Font
 tokens are TUI heights (the host draws em = height / font.host.height.per.em); `font.page_title` is an em (the overlay's
 page-title size), so a variant states its `unit`. Docs: docs/ui-components/label.md.
 """

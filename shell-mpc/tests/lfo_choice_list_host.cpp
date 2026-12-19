@@ -1,4 +1,4 @@
-// The LFO page's header dropdowns (WAVEFORM 2788, STYLE 2789, DIVISION 2795, MODE 2798, DIRECTION 2803): an opener write through setInternalParameter + choiceListPoll opens the list with the right title and rows.
+// The LFO page's header dropdowns (WAVEFORM 2788, STYLE 2789, DIVISION 2795; MODE and DIRECTION are radio columns): an opener write through setInternalParameter + choiceListPoll opens the list with the right title and rows.
 // Usage: lfo_choice_list_host
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
@@ -44,7 +44,7 @@ int main()
     plugin->nativeLfo.publish (state);
 
     struct Case { int field; const char* title; };
-    const Case cases[] = { { n::kShape, "WAVEFORM" }, { n::kMode, "MODE" }, { n::kDirection, "DIRECTION" } };
+    const Case cases[] = { { n::kShape, "WAVEFORM" } };
     double clock = 1.0e6;
     for (const auto& c : cases)
     {
@@ -137,6 +137,73 @@ int main()
         plugin->choiceListClose ();
         // Separate the two opener gestures in the debouncer without wall-clock sleeps.
         plugin->choiceSession = std::make_unique<cl::ChoiceList>();
+    }
+    // Point source zero is a true selectable NONE row, not Osc A.
+    constexpr int sourceHandle = synthyboy_mpc::hostmap::kNativeUiBase + nu::kLfoPick + pick::fieldHandle (pick::Source);
+    pick::State pointPicker;
+    pointPicker.context.view = pick::PointSource;
+    pointPicker.context.owner = 1;
+    pointPicker.fields = uint64_t { 1 } << pick::Source;
+    const int sourceCount = static_cast<int> (synthyboy::modSourceCount());
+    const auto sourceRange = pick::rangeOf (sourceCount);
+    for (int source : { 0, 1, sourceCount })
+    {
+        pointPicker.values[pick::Source] = sourceRange.encode (source);
+        plugin->overlayView.setNativeLfoPick (pointPicker);
+        plugin->nativeLfoPickPoll (&effect);
+        plugin->overlayView.nativeScreenShown (13);
+        setInternalParameter (&effect, cl::slotParameter (cl::slotOfHandle (sourceHandle)), 1.0f);
+        plugin->choiceListPoll (&effect);
+        auto& session = *plugin->choiceSession;
+        check (session.isOpen() && session.items().count == sourceCount + 1, "Point SOURCE lists NONE and all sources");
+        check (std::strcmp (session.items().names[0], "NONE") == 0, "point source row zero is NONE");
+        check (session.current() == source, "point picker marks the exact stored source");
+        float none = -1.0f;
+        session.restart();   // the list opens on the page of the stored source; NONE is row 0 of the first page
+        check (session.choose (0, none) && sourceRange.decode (none) == 0, "NONE encodes source zero");
+        plugin->applyChoiceSelection (&effect, sourceHandle, none);
+        check (plugin->overlayView.takeNativeLfoPick (pointPicker, pick::Source, written) && sourceRange.decode (written) == 0,
+               "point-source NONE reaches the active editor");
+        plugin->choiceListClose ();
+        plugin->choiceSession = std::make_unique<cl::ChoiceList>();
+    }
+    // Mixed sources publish index zero, but NONE must still explicitly clear the selection.
+    nu::lfodetail::State mixed;
+    mixed.context.view = nu::lfodetail::PointMod;
+    mixed.point = nu::lfodetail::MixedSources;
+    plugin->nativeLfoDetail.publish (mixed);
+    pointPicker.context.subject = mixed.point;
+    pointPicker.values[pick::Source] = 0.0f;
+    plugin->overlayView.setNativeLfoPick (pointPicker);
+    plugin->nativeLfoPickPoll (&effect);
+    const int sourceHost = synthyboy_mpc::hostmap::internalToHost (sourceHandle);
+    char pointLabel[synthyboy_mpc::kParamStrBytes] {};
+    pluginDispatcher (&effect, effGetParamDisplay, sourceHost, 0, pointLabel, 0.0f);
+    check (std::strcmp (pointLabel, "MIXED") == 0, "mixed source displays MIXED rather than NONE");
+    plugin->applyChoiceSelection (&effect, sourceHandle, 0.0f);
+    check (plugin->overlayView.takeNativeLfoPick (pointPicker, pick::Source, written) && written == 0.0f,
+           "NONE clears mixed sources despite equal published index");
+    // The submenu prefix shares the host buffer with the name, including for a long title.
+    namespace detail = nu::lfodetail;
+    detail::State menu;
+    menu.context.view = detail::Menu;
+    constexpr char longTitle[] = "0123456789012345678901234567890123456789";
+    menu.names[0] = longTitle;
+    const int headerHost = synthyboy_mpc::hostmap::internalToHost (
+        synthyboy_mpc::hostmap::kNativeUiBase + nu::kLfoDetail + detail::kHeaderHandle);
+    check (headerHost >= 0, "the submenu header has a host parameter");
+    constexpr auto capacity = synthyboy_mpc::kParamStrBytes;
+    for (bool back : { false, true })
+    {
+        menu.headerBack = back;
+        plugin->nativeLfoDetail.publish (menu);
+        char name[capacity + 1];
+        std::memset (name, '?', sizeof name);
+        const std::string expected = std::string (back ? "<  " : "") + longTitle;
+        const auto result = pluginDispatcher (&effect, effGetParamName, headerHost, 0, name, 0.0f);
+        check (result == 1 && std::memcmp (name, expected.data(), capacity - 1) == 0
+                   && name[capacity - 1] == '\0' && name[capacity] == '?',
+               "submenu header fits the host buffer and keeps the optional back prefix");
     }
     if (fails == 0)
         std::printf ("lfo_choice_list_host: all checks passed\n");
