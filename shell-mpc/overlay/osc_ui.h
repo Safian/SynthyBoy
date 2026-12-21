@@ -13,6 +13,7 @@
 // The lists (the ONE source list of an oscillator: the types, the wavetable categories / content roots / Sub waveforms, the tables / files; the source of a new modulation) are the native cells of the modulation picker (nativeui::modboard, names through IInstanceView::setNativeListText) and the mask of the transpose snap is
 // twelve native toggle cells (nativeui::kNoteMask): the plugin holds the data of both (listData_, maskItem_) and takes their gestures (publishNativeLists, publishNativeNoteMask).
 #pragma once
+#include "../native_ui_params.h"
 
 #include <algorithm>
 #include <array>
@@ -24,7 +25,6 @@
 #include <utility>
 #include <vector>
 
-#include "../list_end.h"
 #include "../native_choice_list.h"
 #include "../native_osc_controls.h"
 #include "../play_osc_native_contract.h"
@@ -40,6 +40,8 @@
 #include "osc_spec_page.h"
 #include "modulation_window.h"
 #include "mod_model.h"
+#include "mod_rows_controller.h"
+#include "mod_rows_loader.h"
 #include "mod_rows_page.h"
 #include "native_mod_targets_ui.h"
 #include "osc_model.h"
@@ -50,6 +52,7 @@
 #include "q_publish.h"
 #include "q_publish_mod.h"
 #include "ui_bind.h"
+#include "../ui/env_graph.h"
 #include "touch_decoder.h"
 #include "ui_stack.h"
 #include "synthyboy/modulation.h"
@@ -96,7 +99,7 @@ public:
     bool hasNativePower() const noexcept { return s_.nativePower; }
     bool hasNativeTune() const noexcept { return oscmodel::hasNativeTune (s_); }
     ui::Rect tuneArea() const noexcept { return tuneAreaAt (rect_.x, rect_.y); }
-    /** PAN and LEVEL: in the left column of the page of A / B / C (oscmodel::abcpage), bottom right for Sub and Noise. */
+    /** LEVEL and PAN, from left to right in the oscillator output area or at the bottom right of Noise. */
     ui::Rect panArea() const noexcept { return oscmodel::panAreaOf (s_, rect_); }
     ui::Rect levelArea() const noexcept { return oscmodel::levelAreaOf (s_, rect_); }
     bool isNativeRouting (int x, int y) const noexcept
@@ -121,7 +124,6 @@ public:
     const oscmodel::FullLayout& layout() const noexcept { return L_; }
     ui::Rect displayRect() const noexcept { return L_.display; }
     ui::Rect powerRect() const noexcept { return L_.power; }
-    ui::Rect subBlendRect() const noexcept { return L_.subBlend; }
     /** The rectangle of the item of `slot` in the bottom band (empty: the preset has none). */
     ui::Rect slotRect (oscmodel::PanelSlot slot) const noexcept
     {
@@ -163,7 +165,7 @@ public:
         kWarp1Type = 300, kWarp1Amount, kWarp1Var, kWarp2Type, kWarp2Amount, kWarp2Var, kUnisonGear = 310, kUnisonCount,   // (the Var ids: the warp PHASE dials of the WARP blocks)
         kPageBtn = 320,                     // 320 + AbcExtra (0 .. 7): the page buttons of the page of A / B / C (ENV, REGION, SLICE, FILTER, SCAN, GRAIN, WINDOW, SETUP)
         kBlend = 330, kVelOverride, kVelTrack, kGranVoices, kLenRand, kPanRand, kLvlRand, kLoopGrains, kSubMono,   // the controls of the right column and the bottom row blocks that the removed page / Sub type hold
-        kDetailBack = 399, kDetail = 400,   // 400 + PanelSlot: the parts of a detail page
+        kEnvelopeFit = 397, kEnvelopeGraph = 398, kDetailBack = 399, kDetail = 400,   // 400 + PanelSlot: the parts of a detail page
         kSetup = 450,   // 450 + 0..32: unified Setup page controls
         kList = 700, kListBackdrop, kListHeader,   // the native list (source, warp types, the content browser: its header is the way up)
         kModsBack = 600, kModsRow = 610,    // 610 + 4 * row + (0 depth, 1 polarity, 2 bypass, 3 remove)
@@ -200,7 +202,7 @@ public:
         T type = T::Inert;
         std::string key;           // the key of the engine parameter ("" = none: the control is disabled)
         int param = -1;            // its table index (-1: none)
-        bool alwaysOff = false;    // drawn disabled whatever the engine says (nothing behind it)
+        bool readOnly = false;    // no native input or Q target while the parameter has no effect
         int row = -1;              // a control of the modulations page: the row
         bool full = false;         // a part of the full screen (rebuilt when the noise changes its mode)
     };
@@ -226,7 +228,7 @@ public:
     }
 
     /** Reads the instance: the selected oscillator, the type of A, B, C, every value of the visible controls, the modulations of the knobs, the pages of the stack, the Q group. */
-    void update (IInstanceView& inst, int highlight, UiStack& stack, double nowMs, int selectedEnv, int selectedLfo)
+    void update (IInstanceView& inst, int highlight, UiStack& stack, double /*nowMs*/, int selectedEnv, int selectedLfo)
     {
         highlight_ = highlight;
         const int sel = pageSel_ > 0 ? pageSel_ : std::clamp (inst.playSelection (0), 1, playosc::kInstances);
@@ -234,36 +236,31 @@ public:
         const int raw = typeIdx >= 0 ? static_cast<int> (std::lround (inst.param (typeIdx))) : 0;
         if (sel != sel_ || raw != typeRaw_ || ! configured_)
             configure (&inst, sel, false, raw);
-        if (stack.top() == kPageMods && modsTargetParam_ >= 0)
+        if (stack.top() == kPageMods && modsCtx_.param >= 0)
         {
             if (sel_ != modsSource_ || raw != modsType_ || ! modsModulePowered (inst))
             {
                 dropGesture();
                 stack.openFull (kElementOsc);
             }
-            else if (modsPreset_ != inst.stateGeneration())
+            else if (modsCtx_.generation != inst.stateGeneration())
             {
                 dropGesture();
-                modsPreset_ = inst.stateGeneration();
+                modsCtx_.generation = inst.stateGeneration();
                 modsDirty_ = true;
-                modsPicking_ = false;
+                modsAdd_.close();
             }
         }
         stackDepth_ = stack.depth();
         syncPages (stack, inst);
         const int lastSel = inst.playLastSelector();
         selectedSource_ = lastSel == 1 ? envSource (selectedEnv) : lfoSource (selectedLfo);
-        if (nowMs - modsAtMs_ >= kModsRefreshMs || modsDirty_)
-        {
-            refreshMods (inst);
-            modsAtMs_ = nowMs;
-            modsDirty_ = false;
-        }
+        uibind::syncModSignature (inst, modsSig_, modsDirty_, [&] { refreshMods (inst); });
         if (sel_ == playosc::kNoise)
         {
             const int ti = indexOfKey ("noise.type");
             const bool sample = ti >= 0 && inst.param (ti) >= 0.5f;
-            updateNoiseType (sample, inst);
+            updateNoiseType (sample);
         }
         updateMissing (inst);
         publishTexts (inst);
@@ -277,15 +274,17 @@ public:
         updateSpecVisibility (inst);
         updateLoadButton (inst);
         if (pageTop_ == kPageEnvelope)
-            updateEnvelope();
+            updateEnvelope (inst);
         const bool standaloneNative = isPage() && (nativeSelector_ || nativeRouting_);
-        inst.setUiFullOpen (standaloneNative ? (pageTop_ != 0 && pageTop_ != kPageList) : ! stack.isMain());   // a list is the panel over the page: the page keeps its ordinary frame, or its markers would not be back when the list ends
+        // Lists and the native modulation editor have their own visibility gates. Keep their instance marker readable across tab changes.
+        const bool nativeMods = pageTop_ == kPageMods && inst.nativeModTargetsSupported();
+        inst.setUiFullOpen (standaloneNative ? (pageTop_ != 0 && pageTop_ != kPageList && ! nativeMods) : ! stack.isMain());
         publishNativeLists (inst, stack);
         publishQGroup (inst);
     }
 
     /** On standalone tabs OscPageUi supplies the active source independently of Play.
-        `sel`: 1 Sub, 2 A, 3 B, 4 C, 5 Noise. 0 selects the Play layout. */
+        `sel`: 1 A, 2 B, 3 C, 4 D, 5 Noise. 0 selects the Play layout. */
     void setPage (int sel) noexcept { pageSel_ = sel >= 1 && sel <= playosc::kInstances ? sel : 0; configured_ = false; }
     bool isPage() const noexcept { return pageSel_ > 0; }
 
@@ -320,13 +319,20 @@ public:
     {
         if (stackDepth_ == 0)
             return cl_.plot();
-        if (pageTop_ == 0 && full_.hasNativeTune() && full_.hasNativePower())
+        if (pageTop_ == 0 && (full_.hasNativeTune() || sel_ == playosc::kNoise) && full_.hasNativePower())   // the power button stands in the header above the display (Noise too): no header band inside it
         {
             const auto r = full_.displayRect();
             return { r.x + ui::playrows::kPlotPadX, r.y + ui::playrows::kPlotPadTop,
                      r.w - 2 * ui::playrows::kPlotPadX, r.h - ui::playrows::kPlotPadTop - ui::playrows::kPlotPadBottom };
         }
         return pageTop_ == 0 && full_.hasNativePower() ? ui::playrows::plotRect (full_.displayRect()) : ui::Rect {};
+    }
+    /** The curve window of the map page: the area right of the display (the output / tune panel and the position column of the oscillator page). */
+    ui::Rect mapCurveRect() const noexcept
+    {
+        return pageTop_ == oscspec::kWtMap
+            ? ui::Rect { oscmodel::abcpage::kRight.x, kTabY + oscmodel::abcpage::kDisplay.y, oscmodel::abcpage::kOutputTune.right() - oscmodel::abcpage::kRight.x, oscmodel::abcpage::kDisplay.h }
+            : ui::Rect {};
     }
     bool isMain() const noexcept { return stackDepth_ == 0; }
     /** The instance (1 A .. 4 D, 5 Noise) and the type of the oscillator it shows (0 wavetable, 1 sample, 2 granular, 3 spectral, 4 multisample, 5 sub; -1 for Noise). */
@@ -350,29 +356,18 @@ public:
         if (pageTop_ == kPageMods)
             mods_.draw (sb);   // the cut-outs of the native cells and the texts of the modulations page
     }
-    /** The envelope of the multisample oscillator as a curve in the display area of its page (the schematic of the six values: delay, attack, hold, decay, sustain level, release). */
-    void drawEnvelope (gpu::SceneBuilder& sb) const
-    {
-        const ui::Rect r = nativeDetail_ >= nativeui::oscdetail::Graph ? nativeDetailGraphRect() : detailLayout_.display;
-        ui::display::Module m;
-        m.rect = r;
-        m.plot = { r.x + 16, r.y + 38, r.w - 32, r.h - 52 };
-        m.env = true;
-        m.title = "ENVELOPE";
-        m.v = envCurve_;
-        m.n = kEnvPoints;
-        ui::display::drawModule (sb, m);
-    }
+    /** The envelope of the multisample oscillator: the graph of the Env page (ui::EnvGraph) in the graph area of its page. */
+    void drawEnvelope (gpu::SceneBuilder& sb) const { envGraph_.draw (sb); }
     /** What goes on top of the picture in the display rectangle: the line of the content that is missing. */
     void drawOnDisplay (gpu::SceneBuilder&) const {}
     const oscspec::OscSpecPage& specPage() const noexcept { return spec_; }
     oscspec::OscSpecPage& specPage() noexcept { return spec_; }
-    /** One of the lists (the content browser, the wavetable browser, the source of a new modulation) is on the screen: the modulations page of a control that has no modulation yet is the list of the sources. */
-    bool listOpen() const noexcept { return pageTop_ == kPageList || (pageTop_ == kPageMods && modsBoard()); }
+    /** The modulation page stays visible when it has no routes. ADD SOURCE opens the host picker. */
+    bool listOpen() const noexcept { return pageTop_ == kPageList || (pageTop_ == kPageMods && modsAdd_.picking); }
     void closeOwnedList (UiStack& stack, IInstanceView& inst)
     {
-        if (pageTop_ == kPageMods && modsPicking_)
-            closeModsPicking();
+        if (pageTop_ == kPageMods && modsAdd_.picking)
+            modsAdd_.close();
         else if (pageTop_ == kPageList)
             stack.back();
         hideNativeLists (inst);
@@ -382,7 +377,7 @@ public:
     {
         if (stackDepth_ > 0)
         {
-            if (pageTop_ == kPageMods && ! modsPicking_ && modsNativeHit (x, y))
+            if (pageTop_ == kPageMods && ! modsAdd_.picking && modsNativeHit (x, y))
                 return false;
             if (pageTop_ == 0)
             {
@@ -406,44 +401,66 @@ public:
     // ----------------------------------------------------------------------------------------------------------------------------------------------------------------------
     /** One touch event in UI pixels (the whole screen), `stack` is the instance's stack (the caller holds its lock). A touch on a row of the modulations page makes it the active one; every control of the pages is a native cell of
         the host (the gestures arrive through the native bridge), so nothing here takes a touch: false. */
-    bool touch (const TouchEvent& ev, UiStack&, IInstanceView& inst, double)
+    bool touch (const TouchEvent& ev, UiStack&, IInstanceView& inst, double nowMs)
     {
+        if (pageTop_ == kPageEnvelope && nativeDetail_ >= nativeui::oscdetail::Graph)   // the graph of the envelope page is the plugin's: its handles are dragged here
+        {
+            if (ev.kind == TouchEvent::Down)
+            {
+                if (! nativeDetailGraphRect().contains (ev.x, ev.y))
+                    return false;
+                envGestureDown_ = true;
+                applyEnvelopeGraph (envGraph_.touchDown (ev.x, ev.y, nowMs), inst);
+                return true;
+            }
+            if (! envGestureDown_)
+                return false;
+            if (ev.kind == TouchEvent::Move)
+                applyEnvelopeGraph (envGraph_.touchMove (ev.x, ev.y), inst);
+            else
+            {
+                applyEnvelopeGraph (envGraph_.touchUp (ev.x, ev.y), inst);
+                envGestureDown_ = false;
+            }
+            return true;
+        }
         if (ev.kind != TouchEvent::Down || pageTop_ != kPageMods)
             return false;
-        int nativeRow = -1;
-        if (modsNativeHit (ev.x, ev.y, &nativeRow))
+        bool rowSelected = false;
+        if (modsNativeActive() && uibind::nativeRowTouch (mods_, ev.x, ev.y, rowSelected))
         {
-            if (nativeRow >= 0)
-            {
-                mods_.selectRow (nativeRow);
+            if (rowSelected)
                 publishQGroup (inst);
-            }
             return false;
         }
-        if (! listOpen())
-            for (int i = 0; i < mods_.numRows(); ++i)   // a touch on a row makes it the active one
-                if (ev.y >= mods_.rowY (i) && ev.y < mods_.rowY (i) + ModRowsPage::kRowH)
-                {
-                    mods_.selectRow (i);
-                    publishQGroup (inst);
-                    break;
-                }
+        if (! listOpen() && uibind::selectRowAt (mods_, ev.x, ev.y))   // a touch on a row makes it the active one
+            publishQGroup (inst);
         return false;
     }
     /** The mouse wheel: nothing of this page takes it (the cells are the host's). */
     bool wheel (int, int, int, UiStack&, IInstanceView&, double) { return false; }
-    /** The clock: nothing of this page runs a gesture of its own. */
-    void tick (double, UiStack&, IInstanceView&) {}
+    /** The clock: the gesture on the graph of the envelope page (its long press and double tap). */
+    void tick (double nowMs, UiStack&, IInstanceView& inst)
+    {
+        if (envGestureDown_)
+            applyEnvelopeGraph (envGraph_.tick (nowMs), inst);
+    }
 
-    bool fingerDown() const noexcept { return false; }
-    /** The stack changed behind the UI's back (the page left, another instance): nothing to drop (the gestures are the host's). */
-    void dropGesture() noexcept {}
+    bool fingerDown() const noexcept { return envGestureDown_; }
+    /** The stack changed behind the UI's back (the page left, another instance): the gesture on the envelope graph is dropped (the others are the host's). */
+    void dropGesture() noexcept
+    {
+        envGraph_.cancelGesture();
+        envGestureDown_ = false;
+    }
     /** The page went off the screen (a host dialog over it): nothing of ours stays open on the third. */
     void closePopups() {}
     /** Another element's page opened or closed: the Q group is published again at the next update (the router keeps what the last page set). */
     void forgetQGroup() noexcept { qSlots_.forget(); }
 
     // ---- access for the tests
+    /** The graph of the envelope page (the Env page's component). */
+    const ui::EnvGraph& envelopeGraph() const noexcept { return envGraph_; }
     /** The oscillator is ON (the power parameter of the instance on screen). */
     bool powerOn() const noexcept { const Item* it = item (kPower); return it != nullptr && it->cell.on; }
     /** The cells of the power and the route button of the display band of the compact view (empty while the host does not show them). */
@@ -490,8 +507,8 @@ public:
     const ModRowsPage& modsPage() const noexcept { return mods_; }
     void syncNativeModulations (IInstanceView& inst, UiStack& stack, nativeui::targets::Owner owner)
     {
-        const auto destination = synthyboy::modDestinationChoiceOf (static_cast<size_t> (modsTargetParam_));
-        const bool shown = stack.element() == kElementOsc && stack.top() == kPageMods && ! modsBoard()
+        const auto destination = synthyboy::modDestinationChoiceOf (static_cast<size_t> (modsCtx_.param));
+        const bool shown = stack.element() == kElementOsc && stack.top() == kPageMods && ! modsAdd_.picking
             && modsContextValid (inst);
         nativeModulations_.update (inst, mods_, shown, owner, static_cast<int> (destination), modRows_,
             [&] (ui::Change c)
@@ -595,7 +612,8 @@ public:
     {
         const bool noise = sel_ == playosc::kNoise;
         return { item (kPower), item (kRoute),
-                 item (kBasic + (noise ? 5 : 0)), item (kBasic + (noise ? 4 : 1)),
+                 noiseFilePlaying_ ? nullptr : item (kBasic + (noise ? 5 : 0)),
+                 noiseFilePlaying_ ? nullptr : item (kBasic + (noise ? 4 : 1)),
                  item (kBasic + 6), item (kBasic + 7) };
     }
 
@@ -606,7 +624,7 @@ public:
         state.source = sel_;
         state.layout = sel_ == playosc::kNoise ? n::Noise
                      : typeRaw_ == 0 ? n::AbcWave : n::AbcContent;
-        state.variant = sel_ == playosc::kNoise ? noiseSample_ : typeRaw_;
+        state.variant = sel_ == playosc::kNoise ? (noiseFilePlaying_ ? 2 : noiseSample_) : typeRaw_;
         state.powered = powerOn();
         state.preset = inst.stateGeneration();
         state.selection = inst.playOscSelectionRevision();
@@ -658,7 +676,7 @@ public:
         if (sel_ == playosc::kNoise)
         {
             const int ti = indexOfKey ("noise.type");
-            updateNoiseType (ti >= 0 && inst.param (ti) >= 0.5f, inst);
+            updateNoiseType (ti >= 0 && inst.param (ti) >= 0.5f);
         }
         pull (inst, main_);
         applyInactive();
@@ -809,7 +827,7 @@ public:
         if (result == PickResult::Leaf)
         {
             listData_.current = row;
-            listend::request();   // a final row (never a level, never a refused file): the list ends (list_end.h); also the standalone list page (kList below)
+            v.requestScreenListClose();   // a final row (never a level, never a refused file): the list ends; also the standalone list page (kList below)
         }
         return result;
     }
@@ -862,8 +880,14 @@ public:
         const int limit = n::kSettings;
         for (auto& it : main_)
         {
-            if (! it.full || it.id == kPower || ! it.hasCell || it.alwaysOff)
+            if (! it.full || it.id == kPower || ! it.hasCell || it.readOnly)
                 continue;
+            // Noise BLEND has its own native detail binding in both modes.
+            if (! abc && it.id == kPanel + static_cast<int> (oscmodel::PanelSlot::FilterBlend))
+                continue;
+            // The sample view does not bind FILTER and STEREO (the engine ignores them there); their two slots stay reserved so every later cell keeps the handle the skin gives it.
+            if (! abc && noiseSampleMode() && it.id == kTuneCrs)
+                next += 2;
             const bool noiseSampleSource = noiseSampleMode() && it.id == kBasic + 1;
             const int abcSlot = (abc || noiseSampleSource) ? abcNativeField (it) : -1;
             const int slot = (abc || noiseSampleSource) ? (abcSlot >= 0 ? n::abcSettingIndex (abcSlot) : -1)
@@ -949,18 +973,7 @@ public:
         const auto cell = nativeSettingsBinding (item);
         if (n::settingsAction (cell.kind))
         {
-            if (cell.kind == n::SettingsSource && item.type == T::Table)
-            {
-                const int action = static_cast<int> (std::lround (value * n::kLastSourceAction));
-                if (action == n::SourcePrevious || action == n::SourceNext)
-                {
-                    turnTable (item, action == n::SourcePrevious ? -1 : 1, inst);
-                    return false;
-                }
-                if (action != n::SourceBrowse)
-                    return false;
-            }
-            else if (value < 0.5f)
+            if (value < 0.5f)
                 return false;
             handle (ui::Change::request (item.id), stack, inst);
             return stack.depth() > 1;
@@ -1016,30 +1029,36 @@ public:
         if (pageTop_ == kPageSetup && field < n::kCells)
         {
             constexpr ui::Rect cells[] {
-                { 30, 116, 288, 40 }, { 324, 108, 196, 56 }, { 540, 108, 88, 56 }, { 520, 108, 125, 56 },
-                { 30, 220, 228, 40 }, { 264, 212, 104, 56 }, { 402, 212, 96, 56 }, { 512, 212, 104, 56 },
-                { 20, 288, 124, 164 }, { 148, 288, 124, 164 }, { 276, 288, 124, 164 }, { 404, 288, 124, 164 },
-                { 544, 318, 80, 56 }, { 544, 378, 80, 56 }, { 670, 428, 125, 56 }, { 805, 428, 196, 56 },
-                { 1011, 436, 112, 48 }, {}, { 676, 134, 140, 56 }, { 872, 120, 182, 84 },
-                { 1068, 120, 182, 84 }, { 676, 221, 196, 56 }, { 890, 221, 222, 56 }, { 676, 296, 182, 84 },
-                { 872, 296, 182, 84 }, { 1068, 318, 190, 40 }, { 30, 504, 182, 84 }, { 238, 504, 182, 84 },
-                { 446, 504, 182, 84 }, { 30, 504, 182, 84 }, { 238, 504, 182, 84 }, { 1036, 396, 220, 40 },
+                { 30, 99, 136, 84 }, { 30, 195, 150, 56 }, { 188, 108, 88, 56 }, { 182, 99, 108, 168 },
+                { 318, 99, 136, 84 }, { 318, 191, 104, 56 }, { 494, 99, 96, 144 }, { 534, 275, 104, 56 },
+                { 20, 275, 124, 168 }, { 148, 275, 124, 168 }, { 276, 275, 124, 168 }, { 404, 275, 124, 168 },
+                { 546, 331, 80, 56 }, { 546, 387, 80, 56 }, { 670, 436, 125, 56 }, { 805, 436, 448, 50 },
+                { 860, 386, 112, 48 }, {}, { 668, 112, 140, 60 }, { 668, 212, 142, 168 },
+                { 816, 212, 142, 168 }, { 814, 112, 196, 60 }, { 1016, 126, 96, 84 }, { 964, 212, 142, 168 },
+                { 1112, 212, 142, 168 }, { 1118, 130, 136, 54 }, { 182, 452, 142, 168 }, { 334, 452, 142, 168 },
+                { 486, 452, 142, 168 }, { 182, 452, 142, 168 }, { 334, 452, 142, 168 }, { 1118, 390, 140, 40 },
             };
             static_assert (std::size (cells) == n::kCells);
             ui::Rect bounds = cells[field];
             if (field == 6 && typeRaw_ != synthyboy::kOscTypeWavetable)
             {
-                bounds.x = 30;
-                if (typeRaw_ == synthyboy::kOscTypeSub)
-                    bounds.y = 108;
+                bounds.x = typeRaw_ == synthyboy::kOscTypeSub ? 30 : 318;   // without a Phase panel the Oscillator panel moves left; Sub has no Pitch panel either
             }
             bounds.y += kTabY;
             return bounds;
         }
+        if (pageTop_ == kPageEnvelope && field < n::kCells)   // the cells of the Env band (the gate slot has none)
+        {
+            if (field == n::kEnvelopeFit)
+                return { n::kEnvelopeFitX, kTabY + n::kEnvelopeFitY, n::kEnvelopeFitSize, n::kEnvelopeFitSize };   // the fit button of the header
+            for (const auto& cell : n::kEnvelopeCells)
+                if (cell.field == field)
+                    return { cell.x, kTabY + cell.y, cell.w, cell.h };
+            return {};
+        }
         return nativeDetailCell (field);
     }
 
-    static int rootLoadSlot (int osc) noexcept { return osc >= 1 && osc <= 3 ? osc - 1 : (osc == 4 ? 0 : -1); }
 
     const nativeui::oscdetail::State& prepareNativeDetail (bool enabled, uint64_t preset)
     {
@@ -1090,12 +1109,11 @@ public:
                     nativeDetailItems_[0] = blend;
                 }
             }
-            if (loadShown_ && nativeDetail_ == n::Root)
-                if (const int slot = rootLoadSlot (playosc::oscNumber (sel_)); slot >= 0)
-                {
-                    state.fields[n::kRootLoad + slot] = { kSpecLoad, kSpecLoad + sel_, n::Action };
-                    state.labels[n::kRootLoad + slot] = loadLabel();
-                }
+            if (loadShown_ && nativeDetail_ == n::Root && playosc::oscNumber (sel_) > 0)
+            {
+                state.fields[n::kRootLoad] = { kSpecLoad, kSpecLoad + sel_, n::Action };
+                state.labels[n::kRootLoad] = loadLabel();
+            }
             return state;
         }
         action (n::kBack, kDetailBack, "BACK");
@@ -1103,12 +1121,18 @@ public:
             return prepareNativeSetup (state);
         if (load)
             action (n::kLoad, kSpecLoad, loadLabel());
-        const auto add = [&] (int block, int cell, Item* item, const char* label)
+        const auto add = [&] (int block, int cell, Item* item, const char* label, int headerField = -1)
         {
             const int rows = graph ? n::kRows - 1 : n::kRows;
-            if (item == nullptr || ! item->hasCell || item->alwaysOff || cell >= 4 || block >= rows * 2)
+            if (item == nullptr || ! item->hasCell || cell >= 4 || block >= rows * 2)
                 return;
-            const int field = n::slot ((block % 2) * 4 + cell, block / 2 + (graph ? 1 : 0));
+            const int field = headerField >= 0 ? headerField : graph ? n::gridSlot (block, cell) : n::slot ((block % 2) * 4 + cell, block / 2);
+            if (item->readOnly)
+            {
+                state.labels[field] = label;
+                state.readout[field] = item->param + 1;
+                return;
+            }
             nativeDetailItems_[field] = item;
             if (item->type == T::Mask)
             {
@@ -1138,11 +1162,15 @@ public:
             {
                 const auto& block = definition->blocks[b];
                 int cell = 0;
+                // Grain packs six groups in two rows. Frame Map uses only the bottom row.
+                constexpr int grainGroups[] { 0, 1, 2, 4, 3, 5 };
+                static_assert (std::size (grainGroups) == std::size (oscspec::kGrainBlocks));
+                const int place = pageTop_ == oscspec::kGrain ? grainGroups[b] : pageTop_ == oscspec::kWtMap ? b + 2 : b;
                 for (int i = block.first; i < block.first + block.n; ++i)
                     if (spec_.visible (i))
                     {
-                        nativeDetailBlocks_[b] = block.title;
-                        add (b, cell, find (kSpec + i), definition->ctls[i].label);
+                        nativeDetailBlocks_[place] = block.title;
+                        add (place, cell, find (kSpec + i), definition->ctls[i].label, -1);
                         cell += definition->ctls[i].kind == oscspec::K::Mask ? 3 : 1;
                     }
             }
@@ -1150,16 +1178,23 @@ public:
         else if (const auto* panel = detailPreset_)
         {
             nativeDetailTitle_ = pageTop_ == kPageGrain ? "GRAIN WINDOW" : "ENVELOPE";
+            const bool band = pageTop_ == kPageEnvelope;   // the Env band of the skin: its own group captions, its fields in the slots of n::kEnvelopeFields
+            if (band)
+            {
+                action (n::kEnvelopeBand, kDetailBack, "");
+                action (n::kEnvelopeFit, kEnvelopeFit, "");   // the fit button of the header
+            }
             for (int g = 0; g < nDetailGroups_; ++g)
             {
-                if (g < panel->numBlocks)
+                if (g < panel->numBlocks && ! band)
                     nativeDetailBlocks_[g] = panel->blocks[g].title;
                 for (int cell = 0; cell < 4; ++cell)
                     if (detailGroups_[g].id[cell] >= 0)
                     {
                         const auto* partInfo = std::find_if (panel->items, panel->items + panel->numItems,
                             [&] (const oscmodel::PanelItem& pi) { return pi.slot == panel->q[g].slot[cell]; });
-                        add (g, cell, find (detailGroups_[g].id[cell]), partInfo != panel->items + panel->numItems ? partInfo->label : nullptr);
+                        add (g, cell, find (detailGroups_[g].id[cell]), partInfo != panel->items + panel->numItems ? partInfo->label : nullptr,
+                             band && g < 2 ? n::kEnvelopeFields[g][cell] : -1);
                     }
             }
         }
@@ -1246,7 +1281,8 @@ public:
     bool applyNativeDetail (int field, float value, IInstanceView& v, UiStack& stack)
     {
         namespace n = nativeui::oscdetail;
-        if (pageTop_ == kPageSetup && field == n::kSetupSpreadPanelSlot)
+        if (pageTop_ == kPageSetup && (field == n::kSetupSpreadPanelSlot
+            || (field == 18 && nativeDetailState_.fields[field].kind == n::Action)))
             return false;
         const auto cell = nativeDetailState_.fields[field];
         if (cell.target < 0 || full_.inactive())
@@ -1373,7 +1409,6 @@ public:
     // ---- the modulation source ids of the matrix (modSourceChoice: env n = n, lfo n = 6 + n for n <= 8, lfo 9 = 33, lfo 10 = 34)
     static int envSource (int n) noexcept { return n >= 1 && n <= 6 ? n : ui::kNoSource; }
     static int lfoSource (int n) noexcept { return n >= 1 && n <= 8 ? 6 + n : (n == 9 ? 33 : (n == 10 ? 34 : ui::kNoSource)); }
-    static constexpr double kModsRefreshMs = 100.0;
 
     /** Converts a value of the OCT / SEM number fields into the transpose in semitones (the other field keeps its part). */
     int abcNativeField (const Item& item) const noexcept
@@ -1386,7 +1421,7 @@ public:
         {
             // These three granular slots are available on the wavetable layout.
             case kWavePhase: return n::AbcDensity;
-            case kWaveRandom: return n::AbcLength;
+            case kWaveRandom: return typeRaw_ == synthyboy::kOscTypeMultisample ? n::AbcDensity : n::AbcLength;
             case kWaveMap: return n::AbcOffset;
             case kBasic: return n::AbcType;
             case kBasic + 1: return n::AbcSource;
@@ -1396,7 +1431,7 @@ public:
             case kTuneCrs: return n::AbcTuneCrs;
             case kTuneTrack: return n::AbcTuneTrack;
             case kUnisonGear: return n::AbcUnisonDetail;
-            case kUnisonCount: return n::AbcUnisonCount;
+            case kUnisonCount: case kGranVoices: return n::AbcUnisonCount;
             case kPanel + static_cast<int> (PanelSlot::Detune): return n::AbcDetune;
             case kPanel + static_cast<int> (PanelSlot::WarpMenu): case kWarp1Type: return n::AbcWarp1Type;
             case kWarp1Amount: return n::AbcWarp1Amount;
@@ -1407,7 +1442,6 @@ public:
             case kBlend: return n::kAbcExtraBase + n::ExtraBlend;
             case kVelOverride: return n::kAbcExtraBase + n::ExtraVelOverride;
             case kVelTrack: return n::kAbcExtraBase + n::ExtraVelTrack;
-            case kGranVoices: return n::kAbcExtraBase + n::ExtraVoices;
             case kLenRand: return n::kAbcExtraBase + n::ExtraLenRand;
             case kPanRand: return n::kAbcExtraBase + n::ExtraPanRand;
             case kLvlRand: return n::kAbcExtraBase + n::ExtraLvlRand;
@@ -1456,9 +1490,14 @@ private:
         }
     }
 
-    static ui::Rect nativeDetailGraphRect() noexcept
+    /** The graph of a detail page; the envelope page has the height of the Env page's graph. */
+    ui::Rect nativeDetailGraphRect() const noexcept
     {
         namespace n = nativeui::oscdetail;
+        if (pageTop_ == kPageEnvelope)
+            return { n::kEnvelopeGraphX, kTabY + n::kGraphY, kCanvasW - 2 * n::kEnvelopeGraphX, n::kEnvelopeGraphHeight };   // the rectangle of the Env page's graph
+        if (pageTop_ == oscspec::kWtMap)   // the map page keeps the display of the oscillator page where it stands (the remap curve and its controls take the places of the panels)
+            return { oscmodel::abcpage::kDisplay.x, kTabY + oscmodel::abcpage::kDisplay.y, oscmodel::abcpage::kDisplay.w, oscmodel::abcpage::kDisplay.h };
         return { 4, kTabY + n::kGraphY, kCanvasW - 8, n::kGraphHeight };
     }
 
@@ -1511,7 +1550,7 @@ private:
             const char* title = detailUp && src >= 0 && nativeDetailBlocks_[src] != nullptr ? nativeDetailBlocks_[src] : "";
             v.setNativeText (t::OscDetailBlock0 + b, title);
         }
-        v.setNativeText (t::OscDetailGraph, detailUp && nativeDetail_ >= n::Graph ? "1" : "");
+        v.setNativeText (t::OscDetailGraph, detailUp && nativeDetail_ >= n::Graph && pageTop_ != kPageEnvelope && pageTop_ != oscspec::kWtMap ? "1" : "");   // the map page draws its own frame around the display and the curve window   // the envelope page draws its own graph (the Env graph, frame included)
         const std::string missing = missingText_;
         v.setNativeText (t::OscMissingCompact, stackDepth_ == 0 ? missing.c_str() : "");
         v.setNativeText (t::OscMissingPage, stackDepth_ == 1 ? missing.c_str() : "");   // the root page only (the detail pages have other display rectangles)
@@ -1519,7 +1558,6 @@ private:
 
     void drawNativeDetailQFrame (gpu::SceneBuilder& sb) const
     {
-#if SYNTHYBOY_MPC_QFRAME_ENABLED
         if (ui::QGroup::wideDevice())
             return;
         namespace n = nativeui::oscdetail;
@@ -1540,9 +1578,6 @@ private:
             ui::Cell cell (sb, ui::Rect::unite (frame, ui::Pen::qMarkerRect (frame)));
             pen.qFocus (frame);
         }
-#else
-        (void) sb;
-#endif
     }
 
     // ======================================================================================================================================================================
@@ -1634,8 +1669,6 @@ private:
                              indexOfKey (prefix_ + "pitch_coarse"), indexOfKey (prefix_ + "pitch_track") };
         }
         bindFull (kind);
-        if (inst != nullptr)
-            resolveQ (*inst);
         configureNumberRanges (main_);
         page_.clear();
         detailPreset_ = nullptr;
@@ -1696,8 +1729,11 @@ private:
             bind (main_, kBasic + 5, T::Choice, "sample", "SOUND");
             if (noiseSample_ == 1)
                 bindSource (oscmodel::Kind::Sample);
-            bind (main_, kBasic + 4, T::Dial, "filter", "FILTER");
-            bind (main_, kPanel + static_cast<int> (PanelSlot::NoiseStereo), T::Dial, "stereo", "STEREO");
+            if (noiseSample_ != 1)   // the engine applies the generator filter and stereo only to the generated noise
+            {
+                bind (main_, kBasic + 4, T::Dial, "filter", "FILTER");
+                bind (main_, kPanel + static_cast<int> (PanelSlot::NoiseStereo), T::Dial, "stereo", "STEREO");
+            }
         }
         if (kind != oscmodel::Kind::Sub)
             bindPanel (main_, full_.layout().preset, kPanel, kind, abc);
@@ -1788,7 +1824,7 @@ private:
         }
         (void) kind; (void) abc;
     }
-    void updateNoiseType (bool sample, IInstanceView& inst)
+    void updateNoiseType (bool sample)
     {
         const int sInt = sample ? 1 : 0;
         if (noiseSample_ == sInt)
@@ -1796,7 +1832,6 @@ private:
         noiseSample_ = sInt;
         full_.setInstance (instance(), oscmodel::Kind::Wavetable, sample);
         rebindFull();
-        resolveQ (inst);
     }
     static const char* slotKey (oscmodel::PanelSlot s) noexcept
     {
@@ -1842,7 +1877,7 @@ private:
             case PanelSlot::NoiseLoop: return "loop";
             case PanelSlot::NoiseBounce: return "bounce";
             case PanelSlot::NoiseStereo: return "stereo";
-            case PanelSlot::NoiseEnv1: return "env1";
+            case PanelSlot::NoiseEnvelope: return "env";
             case PanelSlot::Fin: return "tune";
             case PanelSlot::NoisePitch: return "pitch";
             case PanelSlot::NoiseFine: return "fine";
@@ -1952,8 +1987,8 @@ private:
             case kUnisonGear: c.rect = L.cells.unisonGear; return;
             case kUnisonCount: c.rect = L.cells.unisonCount; return;
             case kWarp1Type: c.rect = L.cells.warpType[0]; return;
-            case kWarp1Var: c.rect = L.cells.warpPhase[0]; c.shown = ! c.rect.empty() && full_.warpApplies (0); return;
-            case kWarp2Var: c.rect = L.cells.warpPhase[1]; c.shown = ! L.warpSingle && ! c.rect.empty() && full_.warpApplies (1); return;
+            case kWarp1Var: c.rect = L.cells.warpPhase[0]; c.shown = ! c.rect.empty(); return;
+            case kWarp2Var: c.rect = L.cells.warpPhase[1]; c.shown = ! L.warpSingle && ! c.rect.empty(); return;
             case kBlend: c.rect = L.cells.blend; return;
             case kVelOverride: c.rect = L.extra[oscmodel::abcpage::ExVelOverride]; return;
             case kVelTrack: c.rect = L.extra[oscmodel::abcpage::ExVelTrack]; return;
@@ -2098,7 +2133,7 @@ private:
         {
             // the controls beside the preset, in groups of four (the removed page's groups): BLEND and the warp phases / OVERRIDE and VEL TRACK / the random grain values and LOOP / the granular VOICES
             const auto live = [&] (int id) { const Item* it = item (id); return it != nullptr && it->hasCell && it->cell.shown && ! it->cell.rect.empty() ? id : -1; };
-            int ph[4] = { live (kBlend), live (kWarp1Var), live (kWarp2Var), -1 };
+            int ph[4] = { live (kBlend), full_.warpApplies (0) ? live (kWarp1Var) : -1, full_.warpApplies (1) ? live (kWarp2Var) : -1, -1 };
             addFullGroup ("Phase", ph);
             int vel[4] = { live (kVelOverride), live (kVelTrack), live (kGranVoices), -1 };
             addFullGroup ("Velocity", vel);
@@ -2133,13 +2168,14 @@ private:
         const int sig = top * 16 + (top == kPageMods ? modsTarget_ & 0xff : 0);
         if (top != pageTop_ || sig != pageSig_)
         {
+            if (top != pageTop_)
+                dropGesture();
             pageTop_ = top;
             pageSig_ = sig;
             if (top != kPageList)
                 browseMode_ = wtMode_ = subWaveMode_ = typesMode_ = false;
-            modsListFilled_ = false;
             if (top != kPageMods)
-                closeModsPicking();
+                modsAdd_.close();
             loadPage (inst);
         }
     }
@@ -2198,6 +2234,7 @@ private:
             else if (c.kind == oscspec::K::Page) { t = T::Inert; key.clear(); }
             bind (page_, kSpec + i, t, key, c.label);
             Item& it = page_.back();
+            it.readOnly = c.readOnly;
             it.cell.format = format;
             if (c.kind == oscspec::K::List)
             {
@@ -2229,7 +2266,7 @@ private:
             case C::SpecYAxis: return val ("spec.y_axis") != 0;
             case C::GranYAxis: return val ("gran.y_axis") != 0;
             case C::TrackOff: return val ("pitch_track") == 0;
-            case C::TempoLen: return val ("sample.scan_lock_tempo") != 0 || val ("sample.scan_to_bpm") != 0;
+            case C::TempoLen: return val ("sample.scan_to_bpm") != 0;
             case C::NotSub: return typeRaw_ != synthyboy::kOscTypeSub;
             case C::TrackOffNotSub: return typeRaw_ != synthyboy::kOscTypeSub && val ("pitch_track") == 0;
             default: return true;
@@ -2273,7 +2310,8 @@ private:
         setupCtx_.pitchTrack = pval ("pitch_track", 1.0) >= 0.5;
         setupCtx_.sampleKeytrack = pval ("sample.keytrack", 1.0) >= 0.5;
         setupCtx_.sampleSliced = static_cast<int> (std::lround (pval ("sample.slice_mode", 0.0))) != 0;
-        setupCtx_.unisonVoices = std::max (1, static_cast<int> (std::lround (pval ("unison.voices", 1.0))));
+        setupCtx_.unisonVoices = std::clamp (static_cast<int> (std::lround (pval ("unison.voices", 1.0))), 1, v.unisonLimit());
+        setupCtx_.randomUnison = std::lround (pval ("unison.mode")) == 4;
         setupCtx_.warp1On = static_cast<int> (std::lround (pval ("warp.type", 0.0))) != 0;
         setupCtx_.warp2On = static_cast<int> (std::lround (pval ("warp2.type", 0.0))) != 0;
         const int mpl = indexOfKey ("voice.phase_legato");
@@ -2289,10 +2327,10 @@ private:
             { T::Choice, "pitch_mode", "MODE" },
             { T::Choice, "ratio_src", "RATIO SOURCE" },
             { T::Toggle, "pitch_bend_track", "BEND" },
-            { T::Dial, "fixed_pitch", "FIXED PITCH" },
+            { T::Dial, "fixed_pitch", "FIXED" },
             { T::Choice, "phase_memory", "MEMORY" },
             { T::Toggle, "phase_legato", "LEGATO" },
-            { T::Toggle, "env1", "ENV 1" },
+            { T::Choice, "env", "ENVELOPE" },
             { T::Toggle, "smooth_interp", "SMOOTH" },
             { T::Number, "map.key_low", "KEY LOW" },
             { T::Number, "map.key_high", "KEY HIGH" },
@@ -2369,10 +2407,14 @@ private:
             case 16: return wave && snapScaleOut != nativeui::oscdetail::snap::Off;
             case 32: return wave;
             case 18: return wave;
-            case 19: case 20: case 23: return ! sub;
+            case 19: return ! sub && voices >= 2;
+            // A curve needs an interior detune position. Random WT mode also moves the outer pair.
+            case 20: return ! sub && (voices >= 4 || (wave && voices >= 2 && setupCtx_.randomUnison));
+            // Equal Power sums both pan gains on the single centre lane.
+            case 23: return ! sub && (voices >= 2 || (wave && law == 0));
             case 21: return wave;
             case 22: return wave && ((stackStyle == 3 && voices >= 5) || (stackStyle == 5 && voices >= 7));
-            case 24: return wave && law != 1 && voices >= 3;
+            case nativeui::oscdetail::kSetupShapeSlot: return wave && law != 1 && voices >= 3;
             case 25: return wave;
             // Frame spread needs separate frames for the voices. Warp spread distributes across voice pairs.
             case 26: return wave && multiFrame_ && voices >= 2;
@@ -2425,15 +2467,23 @@ private:
         int snapRoot = 0, snapScale = 0;
         for (int i = 0; i < 32; ++i)
         {
-            if (! setupSlotVisible (i, snapRoot, snapScale))
-                continue;
             Item* it = const_cast<Item*> (item (kSetup + i));
+            if (! setupSlotVisible (i, snapRoot, snapScale))
+            {
+                // The wavetable Setup skin keeps SHAPE visible but disabled. Leave the input binding empty.
+                if (i == n::kSetupShapeSlot && typeRaw_ == synthyboy::kOscTypeWavetable && it && it->param >= 0)
+                {
+                    state.labels[i] = it->cell.label;
+                    state.readout[i] = it->param + 1;
+                }
+                continue;
+            }
             if (it == nullptr || ! it->hasCell)
                 continue;
             nativeDetailItems_[i] = it;
             if (i == 0)
                 state.fields[i] = { it->param, it->id, n::RadioPitchMode };
-            else if (i == 4 || i == 25)
+            else if (i == 4 || i == 6 || i == 25)
                 state.fields[i] = { it->param, it->id, n::RadioSetup };
             else if (i == 14)
                 state.fields[i] = { it->param, snapRoot, n::SnapRoot };
@@ -2443,6 +2493,10 @@ private:
                 state.fields[i] = { it->param, it->id, it->type == T::Choice ? n::Choice : nativeDetailKind (*it, info (it->param)) };
             state.labels[i] = it->cell.label;
         }
+        // The panel follows MODE (Choice) on wavetables. File sources have no
+        // MODE, so share its unused slot as an inert panel gate when RANGE applies.
+        if (state.fields[18].target < 0 && state.fields[19].target >= 0)
+            state.fields[18] = { state.fields[19].target, kSetup + 18, n::Action };
         for (int i = 26; i <= 30; ++i)
             if (state.fields[i].target >= 0)
             {
@@ -2466,8 +2520,9 @@ private:
     static constexpr int kModsPerPage = ModRowsPage::kPerPage;
     uibind::ModRow modRows_[kModsPerPage];
     NativeModTargets nativeModulations_;
-    int modsPageIndex_ = 0, modsSource_ = 0, modsType_ = -1;
-    uint64_t modsPreset_ = 0;
+    uibind::ModsContext modsCtx_;
+    uibind::AddState modsAdd_;   // the add-source choice of the modulations page (the list of the source groups below)
+    int modsSource_ = 0, modsType_ = -1;
     int modsTarget_ = 0;     // the id of the control whose modulations the page shows
     bool modsModulePowered (const IInstanceView& inst) const noexcept
     {
@@ -2476,43 +2531,26 @@ private:
     }
     bool modsContextValid (const IInstanceView& inst) const noexcept
     {
-        return pageTop_ == kPageMods && modsTargetParam_ >= 0 && modsPreset_ == inst.stateGeneration()
+        return modsCtx_.valid (inst, pageTop_ == kPageMods)
             && modsSource_ == sel_ && (isPage() || inst.playSelection (0) == sel_) && modsModulePowered (inst);
     }
-    /** While no modulation exists on the control, or while a source is being picked, the page is the list of the sources (case (c): the native picker rows). */
-    bool modsBoard() const noexcept { return modsPicking_ || mods_.numRows() == 0; }
-    bool modsNativeHit (int x, int y, int* row = nullptr) const noexcept { return nativeModulations_.active() && ! modsBoard() && mods_.nativeHit (x, y, row); }
+    bool modsNativeActive() const noexcept { return nativeModulations_.active() && ! modsAdd_.picking; }   // the skin owns the cells of the rows
+    bool modsNativeHit (int x, int y) const noexcept { return modsNativeActive() && mods_.nativeHit (x, y); }
 
     void loadMods (const IInstanceView& inst, int focusSlot = -1)
     {
-        const auto window = uibind::modulationWindow (inst, modsTargetParam_, selectedSource_, modsPageIndex_, modRows_, focusSlot);
-        modsPageIndex_ = window.page;
-        ModRowsPage::Entry e[kModsPerPage];
-        const int n = std::clamp (window.entries.numMods, 0, kModsPerPage);
-        for (int i = 0; i < n; ++i)
-        {
-            ui::setText (e[i].name, sizeof e[i].name, window.entries.mods[i].name);
-            e[i].source = window.entries.mods[i].source;
-            e[i].macro = window.entries.mods[i].macro;
-            e[i].depth = window.entries.mods[i].depth;
-            e[i].bidirectional = window.entries.mods[i].bidirectional;
-            e[i].bypassed = window.entries.mods[i].bypassed;
-        }
-        const bool switchedPage = mods_.pageIndex() != std::clamp (window.page, 0, std::max (0, (window.total + kModsPerPage - 1) / kModsPerPage - 1));
-        mods_.load (e, n, modsTitle_, 0xffffffu, window.total, window.page);
-        if (switchedPage)
-            mods_.selectRow (n == 0 ? -1 : 0);
-        if (window.focusRow >= 0)
-            mods_.selectRow (window.focusRow);
-        if (pageTop_ == kPageMods && modsBoard() && ! modsListFilled_)
-            fillModsSources();
+        const int shownPage = mods_.pageIndex();
+        const uibind::RowsWindow w = uibind::loadModulations (mods_, modRows_, modsCtx_, inst, selectedSource_, modsTitle_, focusSlot);
+        const bool switchedPage = shownPage != w.page;
+        if (switchedPage && w.focusRow < 0)
+            mods_.selectRow (w.count == 0 ? -1 : 0);   // a new page starts on its first row
     }
     /** The list of the sources a new modulation can come from: the groups, then the sources of one group (the header is the way up). */
     void fillModsSources (int focusGroup = -1)
     {
         modsListNames_.clear();
         modsListChoices_.clear();
-        if (modsListGroup_ < 0)
+        if (modsAdd_.group < 0)
         {
             for (int g = 1; g <= uibind::kSourceGroups; ++g)
             {
@@ -2531,12 +2569,12 @@ private:
         else
         {
             for (int c = 1; c <= static_cast<int> (synthyboy::modSourceCount()); ++c)
-                if (uibind::sourceGroup (c) == modsListGroup_)
+                if (uibind::sourceGroup (c) == modsAdd_.group)
                 {
                     modsListNames_.push_back (uibind::sourceName (c));
                     modsListChoices_.push_back (c);
                 }
-            listData_.header = uibind::sourceGroupName (modsListGroup_);
+            listData_.header = uibind::sourceGroupName (modsAdd_.group);
             listData_.headerBack = true;
             listData_.allRowsOpenLevel = false;
             listData_.rowOpensLevel = nullptr;
@@ -2548,27 +2586,33 @@ private:
         listData_.items = modsListNames_.data();
         listData_.count = static_cast<int> (modsListNames_.size());
         showCurrentRow();
-        modsListFilled_ = true;
     }
-    int modsTargetParam_ = -1;
     char modsTitle_[32] = "MODULATIONS";
     static const char* sourceName (int choice) noexcept { return uibind::sourceName (choice); }   // a macro answers with its name (macro_names.h)
     void refreshMods (const IInstanceView& v)
     {
-        if (pageTop_ == kPageMods && modsTargetParam_ >= 0)
-            loadMods (v);
+        uibind::refreshModPages (false, pageTop_ == kPageMods, modsCtx_.param, [] {}, [&] { loadMods (v); });
     }
 
     // ======================================================================================================================================================================
     // reading: the states of the components from the parameters
     void pull (IInstanceView& v, std::vector<Item>& list)
     {
+        if (&list == &main_)
+            noiseFilePlaying_ = sel_ == playosc::kNoise && playosc::noiseUsesSample (v);
         for (Item& it : list)
         {
             if (! it.hasCell)
                 continue;
             oscmodel::Cell& c = it.cell;
-            if (it.alwaysOff)
+            if (sel_ == playosc::kNoise && ! it.full && (it.id == kBasic + 4 || it.id == kBasic + 5))
+                it.readOnly = noiseFilePlaying_;
+            if (it.id == kPanel + static_cast<int> (oscmodel::PanelSlot::Dens))
+                it.readOnly = condHolds (oscspec::Cond::DensSync, v) || condHolds (oscspec::Cond::DensGrains, v);
+            if (it.id == kPanel + static_cast<int> (oscmodel::PanelSlot::Length))
+                it.readOnly = condHolds (oscspec::Cond::LenSync, v)
+                           || (condHolds (oscspec::Cond::LenPercent, v) && ! condHolds (oscspec::Cond::DensGrains, v));
+            if (it.readOnly)
             {
                 c.enabled = false;
                 if (it.type == T::Choice && it.param >= 0)
@@ -2670,7 +2714,7 @@ private:
             }
             // a cell never gets a state when its parameter is read only by nothing: enabled stays as the model says (a warp slot with the type Off takes no amount)
             c.enabled = true;
-            if (it.type == T::Dial && (it.id == kWarp1Amount || it.id == kWarp2Amount))
+            if (it.type == T::Dial && (it.id == kWarp1Amount || it.id == kWarp2Amount || it.id == kWarp1Var || it.id == kWarp2Var))
                 c.enabled = ! warpIsOff (it.id);
             if (typeRaw_ == synthyboy::kOscTypeSub && (it.id == kTuneSem || it.id == kTuneFin || it.id == kTuneTrack))
                 c.enabled = false;
@@ -2695,38 +2739,88 @@ private:
             default: std::snprintf (out, cap, "%.*f", dec, v); break;
         }
     }
-    /** The curve of the envelope page: delay, attack, hold, decay, the sustain level held for a while, release; the widths follow the six knobs (schematic: the knobs are normalised values). */
-    void updateEnvelope()
+    /** The engine parameter of a value of the envelope page (-1: the page is not loaded). */
+    int envelopeParam (oscmodel::PanelSlot slot) const noexcept
     {
-        auto knobOf = [&] (oscmodel::PanelSlot slot) { const Item* k = lookup (page_, kDetail + static_cast<int> (slot), false); return k != nullptr ? static_cast<float> (std::clamp (k->cell.value, 0.0, 1.0)) : 0.0f; };
-        const float d = knobOf (oscmodel::PanelSlot::Delay), a = knobOf (oscmodel::PanelSlot::Attack), h = knobOf (oscmodel::PanelSlot::Hold), dc = knobOf (oscmodel::PanelSlot::Decay), su = knobOf (oscmodel::PanelSlot::Sustain), r = knobOf (oscmodel::PanelSlot::Release);
-        const float w[6] = { 0.03f + 0.14f * d, 0.04f + 0.20f * a, 0.02f + 0.12f * h, 0.04f + 0.24f * dc, 0.20f, 0.05f + 0.24f * r };
-        float total = 0.0f;
-        for (float x : w) total += x;
-        float edge[7] = { 0.0f };
-        for (int i = 0; i < 6; ++i)
-            edge[i + 1] = edge[i] + w[i] / total;
-        for (int i = 0; i < kEnvPoints; ++i)
-        {
-            const float t = static_cast<float> (i) / static_cast<float> (kEnvPoints - 1);
-            int seg = 0;
-            while (seg < 5 && t > edge[seg + 1]) ++seg;
-            const float f = std::clamp ((t - edge[seg]) / std::max (1.0e-6f, edge[seg + 1] - edge[seg]), 0.0f, 1.0f);
-            float y = 0.0f;
-            switch (seg)
-            {
-                case 0: y = 0.0f; break;
-                case 1: y = f; break;
-                case 2: y = 1.0f; break;
-                case 3: y = su + (1.0f - su) * std::exp (-3.0f * f); break;
-                case 4: y = su; break;
-                default: y = su * std::exp (-3.5f * f) * (1.0f - f * f * f); break;
-            }
-            envCurve_[i] = y;
-        }
+        const Item* k = lookup (page_, kDetail + static_cast<int> (slot), false);
+        return k != nullptr ? k->param : -1;
     }
-    static constexpr int kEnvPoints = 128;
-    float envCurve_[kEnvPoints] = {};
+    /** The graph of the envelope page: the Env page's graph with the ranges of the multi.* parameters. The engine runs the stages as straight lines and has no curve parameters: no curve handles. */
+    void updateEnvelope (const IInstanceView& v)
+    {
+        using oscmodel::PanelSlot;
+        static constexpr PanelSlot kTime[5] = { PanelSlot::Delay, PanelSlot::Attack, PanelSlot::Hold, PanelSlot::Decay, PanelSlot::Release };
+        envGraph_.place (nativeDetailGraphRect());
+        envGraph_.setId (kEnvelopeGraph);
+        auto& st = envGraph_.state;
+        st.selected = envView_.selected;   // the view state of the graph is the page's: the graph stores none of it
+        st.fill = envView_.fill;
+        st.zoom = envView_.zoom;
+        st.curves = false;
+        st.beats = false;
+        st.ghost = false;
+        st.numDots = 0;
+        ui::envgraph::Shape s, d;
+        for (int i = 0; i < 3; ++i)
+            s.curve[i] = d.curve[i] = 0.0;
+        const int sustain = envelopeParam (PanelSlot::Sustain);
+        if (sustain < 0)
+            return;
+        for (int i = 0; i < 5; ++i)
+        {
+            const int p = envelopeParam (kTime[i]);
+            if (p < 0)
+                return;
+            const synthyboy::ParamInfo& pi = info (p);
+            const float plain = v.param (p);
+            s.maxMs[i] = d.maxMs[i] = static_cast<double> (pi.max);
+            s.skew[i] = d.skew[i] = static_cast<double> (pi.skew);
+            s.t[i] = static_cast<double> (synthyboy::toNormalised (pi, plain));
+            s.timeMs[i] = static_cast<double> (plain);
+            d.t[i] = static_cast<double> (synthyboy::toNormalised (pi, pi.def));
+            d.timeMs[i] = static_cast<double> (pi.def);
+            if (i == 3)
+                formatValue (pi, plain, st.decayTime, sizeof st.decayTime);   // under the axis: the time under DECAY, the level under SUSTAIN
+        }
+        s.sustain = std::clamp (static_cast<double> (v.param (sustain)) / 100.0, 0.0, 1.0);
+        d.sustain = static_cast<double> (info (sustain).def) / 100.0;
+        std::snprintf (st.sustainText, sizeof st.sustainText, "%.0f%%", static_cast<double> (v.param (sustain)));
+        st.shape = s;
+        st.defaults = d;
+    }
+    /** What the graph of the envelope page reported: a view change (selection, fill, zoom) or a moved handle, written to its parameter. */
+    void applyEnvelopeGraph (const ui::Change& c, IInstanceView& v)
+    {
+        if (! c || c.id != kEnvelopeGraph)
+            return;
+        using namespace ui::envgraph;
+        using oscmodel::PanelSlot;
+        const ui::EnvGraph::Edit& e = envGraph_.edit();
+        if (c.kind == ui::ChangeKind::Request)
+        {
+            if (e.handle == ui::EnvGraph::kSelect)
+                envView_.selected = e.touched;
+            else if (e.handle == ui::EnvGraph::kZoom)
+            {
+                envView_.fill = false;   // a drag along the ruler leaves the filled picture
+                envView_.zoom = e.level;
+            }
+            return;
+        }
+        if (e.handle < Delay || e.handle > Release)
+            return;
+        static constexpr PanelSlot kTime[5] = { PanelSlot::Delay, PanelSlot::Attack, PanelSlot::Hold, PanelSlot::Decay, PanelSlot::Release };
+        envView_.selected = e.handle;   // a handle that is dragged (or reset) is the selected one
+        if (const int p = envelopeParam (kTime[e.handle]); p >= 0)
+            writeNorm (v, p, e.t);
+        if (e.handle == Decay)
+            if (const int p = envelopeParam (PanelSlot::Sustain); p >= 0)
+                writeNorm (v, p, e.level);
+    }
+    struct EnvelopeGraphView { int selected = ui::envgraph::None; bool fill = true; double zoom = 0.0; };
+    ui::EnvGraph envGraph_;
+    EnvelopeGraphView envView_;
+    bool envGestureDown_ = false;
     static std::string stemOf (const std::string& path)
     {
         const size_t slash = path.rfind ('/');
@@ -2770,7 +2864,7 @@ private:
         oscmodel::setText (st, name.empty() ? "NO SAMPLE" : name.c_str());
     }
     bool warpOff_[2] = { false, false };
-    bool warpIsOff (int id) const noexcept { return warpOff_[id == kWarp1Amount ? 0 : 1]; }
+    bool warpIsOff (int id) const noexcept { return warpOff_[id == kWarp1Amount || id == kWarp1Var ? 0 : 1]; }
     void warpOff (int typeId, bool off)
     {
         const int slot = typeId == kWarp1Type ? 0 : 1;
@@ -2813,40 +2907,42 @@ private:
             return;
         using K = ui::ChangeKind;
         const int id = c.id;
+        if (modsRowCommand (c, v))
+            return;
         // ---- navigation
         if (c.kind == K::Request)
         {
             switch (id)
             {
                 case kModsBack:
-                    if (modsPicking_)
-                        closeModsPicking();
+                    if (modsAdd_.picking)
+                        modsAdd_.close();
                     else
                         stack.back();
                     return;
                 case kModsAdd:
                     if (modsContextValid (v))
                     {
-                        modsPicking_ = true;
-                        modsListGroup_ = -1;
+                        modsAdd_.open();
                         fillModsSources();
                     }
                     return;
                 case kDetailBack: stack.back(); return;
+                case kEnvelopeFit: envView_.fill = true; return;   // the envelope fills its graph again
                 case kWaveMap: stack.openDetail (oscspec::kWtMap); return;
                 case kListBackdrop:
-                    if (pageTop_ == kPageMods && modsPicking_ && mods_.numRows() > 0)
-                        closeModsPicking();
+                    if (pageTop_ == kPageMods && modsAdd_.picking)
+                        modsAdd_.close();
                     else
                         stack.back();
                     return;
                 case kListHeader:
                     if (pageTop_ == kPageMods)
                     {
-                        if (modsListGroup_ >= 0)
+                        if (modsAdd_.group >= 0)
                         {
-                            const int leftGroup = modsListGroup_;
-                            modsListGroup_ = -1;
+                            const int leftGroup = modsAdd_.group;
+                            modsAdd_.group = -1;
                             fillModsSources (leftGroup);
                         }
                     }
@@ -2882,17 +2978,6 @@ private:
                 }
                 return;
             }
-            if (id >= kModsRow && id < kModsRow + 4 * kModsPerPage && (id - kModsRow) % 4 == 3)
-            {
-                const auto row = modRows_[(id - kModsRow) / 4];
-                if (modsContextValid (v) && uibind::modulationMatches (v, modsTargetParam_, row))
-                {
-                    const synthyboy::ModSlotParams sp = synthyboy::modSlotParams (row.slot);
-                    writePlain (v, sp.source, 0); writePlain (v, sp.destination, 0); writePlain (v, sp.amount, 0);
-                    loadMods (v);
-                }
-                return;
-            }
             return;
         }
         if (c.kind == K::ModsRequest)
@@ -2903,14 +2988,11 @@ private:
                 && stack.openDetail (kPageMods))
             {
                 modsTarget_ = id;
-                modsTargetParam_ = targetParam;
-                modsPageIndex_ = 0;
+                modsCtx_.param = targetParam;
                 modsSource_ = sel_;
                 modsType_ = typeRaw_;
-                modsPreset_ = v.stateGeneration();
-                modsPicking_ = false;
-                modsListGroup_ = -1;
-                modsListFilled_ = false;
+                modsCtx_.begin (v.stateGeneration());
+                modsAdd_.close();
                 const char* name = target != nullptr && target->hasCell && target->type == T::Dial && target->cell.label[0] != '\0'
                     ? target->cell.label
                     : info (targetParam).name;
@@ -2934,34 +3016,29 @@ private:
             return;
         }
         // ---- the modulation rows (the native cells of the modulations page)
-        if (id >= kModsRow && id < kModsRow + 4 * kModsPerPage)
-        {
-            const auto row = modRows_[(id - kModsRow) / 4];
-            if (! modsContextValid (v) || ! uibind::modulationMatches (v, modsTargetParam_, row))
-                return;
-            const synthyboy::ModSlotParams sp = synthyboy::modSlotParams (row.slot);
-            switch ((id - kModsRow) % 4)
-            {
-                case 0: if (c.kind == K::Value) writeNorm (v, sp.amount, c.value); break;
-                case 1: if (c.kind == K::Index) writePlain (v, sp.bipolar, c.index != 0 ? 1.0 : 0.0); break;
-                case 2: if (c.kind == K::Index) writePlain (v, sp.bypass, c.index != 0 ? 0.0 : 1.0); break;   // the switch says ON (active): bypassed is its opposite
-                default: break;
-            }
-            modsDirty_ = true;
-            return;
-        }
         if (id == kModsPage && c.kind == K::Index && modsContextValid (v))
         {
-            modsPageIndex_ = c.index;
+            modsCtx_.pageIndex = c.index;
             loadMods (v);
             return;
         }
     }
-    void closeModsPicking()
+    /** A change of a cell of a row of the modulations page (the native cells of the skin). */
+    bool modsRowCommand (const ui::Change& c, IInstanceView& v)
     {
-        modsPicking_ = false;
-        modsListGroup_ = -1;
-        modsListFilled_ = false;
+        const uibind::RowCell rc = uibind::rowCellOf (c.id, kModsRow);
+        if (rc.row < 0)
+            return false;
+        const uibind::ModRow row = modRows_[rc.row];
+        if (! modsContextValid (v) || ! uibind::modulationMatches (v, modsCtx_.param, row))
+            return true;
+        switch (uibind::editRow (v, row.slot, rc.cell, c))
+        {
+            case uibind::RowEdit::Written: modsDirty_ = true; break;
+            case uibind::RowEdit::Removed: loadMods (v); break;
+            default: break;
+        }
+        return true;
     }
     /** A row of the list of the sources of a new modulation: a group opens its sources, a source makes the modulation. */
     void chooseModsSource (int row, IInstanceView& v)
@@ -2969,13 +3046,14 @@ private:
         const int sel = row >= 0 && row < static_cast<int> (modsListChoices_.size()) ? modsListChoices_[static_cast<size_t> (row)] : 0;
         if (sel < 0)
         {
-            modsListGroup_ = -sel;
+            modsAdd_.group = -sel;
             fillModsSources();
         }
         else if (sel > 0)
         {
             addModulation (v, sel);
-            listend::request();
+            modsAdd_.close();
+            v.requestScreenListClose();
         }
     }
 
@@ -3059,8 +3137,7 @@ private:
     bool nativeRootLoad() const noexcept
     {
         namespace n = nativeui::oscdetail;
-        const int slot = rootLoadSlot (playosc::oscNumber (sel_));
-        return slot >= 0 && nativeDetailState_.fields[n::kRootLoad + slot].target >= 0;
+        return nativeDetailState_.fields[n::kRootLoad].target >= 0;
     }
     const char* loadLabel() const noexcept { return typeRaw_ == 4 ? "LOAD INSTRUMENT" : "LOAD SAMPLE"; }
 
@@ -3235,16 +3312,6 @@ private:
             target += toward;   // no file table: "Preset table" would play the saw
         writeBuiltinTable (v, it.param, pi.min + std::clamp (target, 0, last));
     }
-    /** The arrows of the table cell (and the Q-Link): one position to the previous / next table or file; nothing at the ends of a list without wrap. */
-    void turnTable (const Item& it, int d, IInstanceView& v)
-    {
-        const oscmodel::Cell& c = it.cell;
-        if (! c.enabled || c.count <= 1 || it.param < 0)
-            return;
-        const int n = c.wrap ? ((c.index + d) % c.count + c.count) % c.count : std::clamp (c.index + d, 0, c.count - 1);
-        if (n != c.index)
-            stepTable (v, it, n - c.index, n);
-    }
     /** Every frame: the steps the Q knob left (the table is a file: the knob does not move the parameter), and the message of a refused file (the line over the display, the row of the browser). */
     void updateWavetable (IInstanceView& v)
     {
@@ -3282,19 +3349,34 @@ private:
     {
         const int kind = sel_ != playosc::kNoise && typeRaw_ == synthyboy::kOscTypeMultisample ? 2 : 1;
         const int osc = contentOsc();
+        auto pathOf = [&v] (const auto& source) -> std::string
+        {
+            if (! source.origin.empty())
+                return source.origin;
+            // A factory preset carries a pack-relative reference without an import origin.
+            const auto& ref = source.ref;
+            if (ref.pack.empty() && ref.file.front() == '/' && ref.file.find ("/.") == std::string::npos)
+                return ref.file; // openAt still requires a visible, mounted browser root.
+            if (ref.pack.empty() || ref.pack.front() == '.' || ref.pack.find_first_of ("/\\:") != std::string::npos
+                || ref.file.front() == '/' || ref.file.find_first_of ("\\:") != std::string::npos
+                || ref.file.front() == '.' || ref.file.find ("/.") != std::string::npos)
+                return {};
+            const std::string root = v.installedPackRoot();
+            return root.empty() ? std::string() : root + "/" + ref.pack + "/" + ref.file;
+        };
         if (const std::shared_ptr<const synthyboy::StateContent> c = v.content(); c != nullptr)
         {
             if (kind == 2)
             {
                 for (const synthyboy::ContentInstrument& i : c->instruments)
                     if (i.osc == osc && ! i.ref.file.empty())
-                        return i.ref.file;
+                        return pathOf (i);
             }
             else
             {
                 for (const synthyboy::ContentSample& s : c->samples)
                     if (s.osc == osc && ! s.ref.file.empty())
-                        return s.ref.file;
+                        return pathOf (s);
             }
         }
         return sel_ == playosc::kNoise ? lastChosenNoise_ : lastChosen_[kind - 1];
@@ -3320,7 +3402,7 @@ private:
         ContentBrowser b;
         std::vector<ContentBrowser::Root> rs;
         for (const auto& r : roots)
-            rs.push_back ({ r.label, r.path });
+            rs.push_back ({ r.label, r.path, r.hidden });
         b.setRoots (std::move (rs));
         b.openAt (kind, current);
         for (const auto& row : b.rows())
@@ -3611,16 +3693,20 @@ private:
             return false;
         std::vector<ContentBrowser::Root> rs;
         for (const auto& r : roots)
-            rs.push_back ({ r.label, r.path });
+            rs.push_back ({ r.label, r.path, r.hidden });
         browser_.setRoots (std::move (rs));
         browser_.setRootTitle (pickTitle_);
         const int kind = type == synthyboy::kOscTypeMultisample ? 2 : 1;
         const std::string current = currentSourcePath (v);
-        if (sel_ == playosc::kNoise && ! current.empty())
-            lastChosenNoise_ = current;
-        const std::string& target = sel_ == playosc::kNoise ? lastChosenNoise_ : (current.empty() ? lastChosen_[kind - 1] : current);
-        if (atCurrent && ! target.empty())
-            browser_.openAt (kind, target);
+        // Restoring a project replaces both the visible folder and the marked
+        // file, even if a previous selection has the same basename in another pack.
+        if (pickIsCurrentType())
+        {
+            std::string& loaded = sel_ == playosc::kNoise ? lastChosenNoise_ : lastChosen_[kind - 1];
+            loaded = current;
+        }
+        if (atCurrent && ! current.empty())
+            browser_.openAt (kind, current);
         else
             browser_.open (kind);
         browseMode_ = true;
@@ -3703,9 +3789,7 @@ private:
 
     void addModulation (IInstanceView& v, int source)
     {
-        if (! modsContextValid (v))
-            return;
-        if (const int slot = uibind::ensureModulationSource (v, modsTargetParam_, source); slot >= 0)
+        uibind::addModulationSource (v, modsContextValid (v), modsCtx_, source, [&] (int slot)
         {
             for (size_t i = 0; i < modsListChoices_.size(); ++i)
                 if (modsListChoices_[i] == source)
@@ -3714,12 +3798,11 @@ private:
                     break;
                 }
             loadMods (v, slot);
-        }
+        });
     }
 
     // ======================================================================================================================================================================
     // the Q group: the four targets the hardware knobs are mapped to
-    void resolveQ (IInstanceView&) {}
 public:   // the Play view reads the targets of the compact group and sets its block
     /** The four targets of the Basic group of the compact view (table indices, -1 none): LEVEL, PAN, ON/OFF (power), SOURCE (FILTER of the noise). */
     void compactTargets (int* t) const noexcept
@@ -3756,7 +3839,7 @@ private:
             if (! power || it.param != power->param)
                 return -1;
         }
-        if (it.alwaysOff || (it.type == T::Inert && it.id != kPanel + static_cast<int> (oscmodel::PanelSlot::WarpMenu)))
+        if (it.readOnly || (it.type == T::Inert && it.id != kPanel + static_cast<int> (oscmodel::PanelSlot::WarpMenu)))
             return -1;   // (the WARP menu of the granular oscillator is a button with a parameter: warp.type, a Q member of the GRAIN group)
         if (it.type == T::SnapBit)
             return -1;   // (SnapBit: bit 12 of the parameter the mask editor of its block already is the Q member of)
@@ -3803,7 +3886,7 @@ private:
         else if (pageTop_ == kPageMods)
         {
             name = "Mods";
-            qSlots_.publish (v, powerOn() && ! modsBoard() ? mods_.numRows() : 0, mods_.activeRow(), [this] (int row, int* t) { modRowTargets (row < kModsPerPage ? modRows_[row].slot : -1, t); });
+            qSlots_.publish (v, powerOn() && ! modsAdd_.picking ? mods_.numRows() : 0, mods_.activeRow(), [this] (int row, int* t) { modRowTargets (row < kModsPerPage ? modRows_[row].slot : -1, t); });
         }
         else if (pageTop_ == kPageList)
         {
@@ -3882,8 +3965,6 @@ private:
     Item* maskItem_ = nullptr;           // the note mask of the transpose snap on the detail page now (the item holds the parameter)
     ui::Rect maskArea_;
     static constexpr int kMaskHeight = 120;   // two rows of 56 and a gap of 8 (components/native/note_mask)
-    bool modsPicking_ = false, modsListFilled_ = false;
-    int modsListGroup_ = -1;
     std::vector<const char*> modsListNames_;
     std::vector<int> modsListChoices_;                         // per row: a source (> 0) or a group (< 0) of the list of the sources
     int compactBlock_ = -1;
@@ -3907,6 +3988,7 @@ private:
         bool sampleKeytrack = true;
         bool sampleSliced = false;
         int unisonVoices = 1;
+        bool randomUnison = false;
         int pitchMode = 0, ratioSource = 0, phaseMemory = 0, snap = 0, stack = 0, law = 0;
         bool warp1On = false;
         bool warp2On = false;
@@ -3941,9 +4023,10 @@ private:
     bool configured_ = false, modsDirty_ = true;
     int pageSel_ = 0;   // the oscillator of a page of the OSC tab (setPage), 0: the Play page's UI
     int noiseSample_ = -1;
+    bool noiseFilePlaying_ = false;
     int w_ = 1280, h_ = 628, sel_ = 2, typeRaw_ = 0, highlight_ = 1, stackDepth_ = 0, pageTop_ = 0, pageSig_ = 0, pageLoaded_ = 0, qActive_ = 0;
     int selectedSource_ = ui::kNoSource;
-    double modsAtMs_ = -1000.0;
+    uint64_t modsSig_ = 0;   // the matrix signature the readout was built from (uibind::modsSignature)
     int tuneFocus_ = -1;
     std::array<int, 5> tuneTargets_ {{ -1, -1, -1, -1, -1 }};
     std::string prefix_ = "osc1.";

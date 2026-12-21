@@ -15,6 +15,7 @@ struct FilterState
     const float* db = nullptr;
     int n = 0;
     float cutoffHz = 1000.0f;
+    bool cutoffActive = true;
 };
 
 /** Filter response curve in dark-glass inset frame with subtle grid, glowing cyan trace, and vertical gradient fill. */
@@ -39,6 +40,8 @@ inline void drawFilter (Pen& p, gpu::SceneBuilder& sb, const Rect& frame, const 
         const int idx = std::clamp (static_cast<int> (std::lround (u * static_cast<float> (n - 1))), 0, n - 1);
         cutoffY = rows[idx];
     }
+    if (! s.cutoffActive)
+        return;
     const float cx = xOfHz (s.cutoffHz, plot);
     p.line (cx, static_cast<float> (plot.y), cx, static_cast<float> (plot.bottom()), 1.0f, p.c (T.flow[0], 115));
     drawGlowNode (p, cx, cutoffY, 3.0f, T.flow[0], 240);

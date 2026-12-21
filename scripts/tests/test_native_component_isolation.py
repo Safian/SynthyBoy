@@ -19,6 +19,8 @@ def copy_native_family(folder, destination, *, symlinks=False):
     family.mkdir()
     for name in ("style.py", "colors.json", "sizes.json"):
         shutil.copy2(LIBRARY.parent / name, family / name)
+    fonts = Path("shell-mpc/overlay/fonts")
+    shutil.copytree(LIBRARY.parents[1] / fonts, destination / fonts)
     native = family / "native"
     native.mkdir()
     # Component-to-component imports are supported: the fixture carries the native family.

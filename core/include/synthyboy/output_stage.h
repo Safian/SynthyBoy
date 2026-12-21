@@ -150,8 +150,6 @@ public:
     bool limiter() const noexcept { return wanted.load (std::memory_order_relaxed); }
     /** The delay the stage adds while the limiter is on (what a shell reports to its host), in samples at the prepared rate. */
     int latencySamples() const noexcept { return limiter() ? D : 0; }
-    /** The look-ahead in samples whatever the switch says. */
-    int lookaheadSamples() const noexcept { return D; }
     /** The deepest reduction of the last block in dB (0 while the limiter is off). Any thread. */
     float gainReductionDb() const noexcept
     {

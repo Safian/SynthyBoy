@@ -80,10 +80,9 @@ void Bode::initHilbertFilter() noexcept
         m_hilbertOdd[static_cast<size_t> (j)] = m_hilbertCoeffs[static_cast<size_t> (M + 2 * j + 1)];
 }
 
-void Bode::prepare (double sampleRate, int maxBlock)
+void Bode::prepare (double sampleRate, int)
 {
     m_sampleRate = std::clamp (sampleRate, 22050.0, 192000.0);
-    m_maxBlock = std::clamp (maxBlock, 1, 4096);
 
     m_histL.assign (static_cast<size_t> (2 * kHilbertTaps), 0.0f);
     m_histR.assign (static_cast<size_t> (2 * kHilbertTaps), 0.0f);

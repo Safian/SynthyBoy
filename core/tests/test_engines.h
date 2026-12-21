@@ -32,12 +32,12 @@ struct EngineCase
 inline std::vector<EngineCase> engineCases()
 {
     std::vector<EngineCase> cases;
-    //                         kind                         name    tail  blockTol bentTol resetExact resetTol pitch  cents  velExp ramp  stereo pool
+    //                         name     tail  blockTol bentTol resetExact resetTol pitch  cents  velExp ramp  stereo pool
     cases.push_back ({ "synth", 0.26, 0.0,   0.0,    true,     0.0,    0.5,   false, 2.0,   960,  true,  true  });
     return cases;
 }
 
-inline std::unique_ptr<synthyboy::IEngine> makeEngine (const EngineCase& c, const synthyboy::Quality& q = synthyboy::Quality {},
+inline std::unique_ptr<synthyboy::IEngine> makeEngine (const synthyboy::Quality& q = synthyboy::Quality {},
                                                        double sampleRate = 48000.0, int maxBlock = 512)
 {
     auto e = synthyboy::createEngine();

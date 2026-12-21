@@ -1,43 +1,58 @@
 # Controls: touch, Q-Links, mouse and values
 
-How to operate SynthyBoy's pages with a finger, the Q-Link knobs and a USB mouse. The other chapters refer to this page instead of repeating these gestures.
+Use the touchscreen to choose a control and the Q-Links to change it while playing. [Browse by screen](../controls/README.md) or [find a control by function](../controls/functions.md).
 
 ## Touch
 
-The screen follows **one finger**: while a finger is down, a second one is ignored.
+The touchscreen follows one finger at a time. While one finger is down, a second touch is ignored.
 
-| Gesture | What it does |
-| :--- | :--- |
-| Tap | Presses buttons and switches, selects a card, row or cell, or opens a list. A list opens on the left over the dimmed screen: tap a row to apply it, or tap beside the drawer to close it. |
-| Tap a LED switch or LED list | A LED switch flips when you tap its whole cell. In a LED list the lit dot is the current choice. |
-| Drag up or down on a knob or number field | Changes the value (up is more). A knob covers its whole range over 200 pixels. |
-| Horizontal drag on a bar (modulation depth) | Changes the value; the whole bar is the whole range. |
-| Vertical drag on a fader (Mixer) | Changes the level. |
-| Double tap (two taps within 0.4 s and 30 pixels) | Sets a knob, number field, fader or depth bar to its default. |
-| Long press (0.6 s without moving) on a knob or number field | Opens its modulation page, see [Modulation](modulation.md). |
+| Gesture | Result |
+| --- | --- |
+| Tap a button or card | Activate it or select it. Tap anywhere in an LED switch cell to toggle it. In an LED list the lit dot marks the current choice. |
+| Tap a list | Choose a group and then a value. Tap outside to cancel, or use the close button in a panel skin. |
+| Drag a dial, value field or mixer fader vertically | Up increases the value. Down decreases it. |
+| Drag a depth bar horizontally | Change how far a modulation route moves its target. |
+| Double-tap a dial, value field, fader or depth bar | Restore its default. This can differ from the value in your preset. |
+| Hold a modulatable dial or value field still for half a second | Open its [modulation routes](modulation.md#making-a-route). |
 
 ## Q-Link knobs
 
-A group contains up to four adjacent parameters. On four-knob MPCs such as Key 61, touching a member selects its bank. The active bank has one yellow outline and an unnumbered Q. The **Q-Link** button steps through the four banks, and the MPC remembers the selected bank per page.
+![Macros page with two rows of eight macro cards](../../screens/macros.jpg)
 
-On MPC XL, pages with up to four groups use fixed slots across the 16 knobs. There is no overlay bank outline or Q marker. The [Q-Link implementation](../../dsp-knowledge/mpc-display.md#hardware-generation-q-link-frame-visual-policy-measured-source-and-test-facts) describes both policies.
+**MPC Key 61.** A bank controls up to four adjacent parameters. On Tuning, touching a control puts its group in the first bank. The remaining groups follow in order and wrap around. Check the physical bank LEDs separately. Touching a control can change the assignments while the same bank LED stays lit. For example, after tapping MPE to enable it, select bank 1 and turn the second knob for MPE BEND. Bank 3 now controls the scale settings. The **Q-Link** button steps through the four banks. The MPC remembers the selection for each page. If the screen flickers, [turn off the status pop-up](../INSTALL.md#key-61-switch-off-the-q-link-status-pop-up).
 
-**Stepped controls.** Switches, lists and whole-number steppers do not sweep from 0 to 100 percent with a Q-Link. One small turn (about 6 of the 128 clicks of the knob's travel) moves them one step, and a very fast turn moves at most four steps at once. Fine values such as a transpose in semitones behave as normal knobs.
+**MPC XL.** Pages with up to four groups use fixed positions across the 16 knobs. There is no bank outline or Q marker. The displays show the assigned parameter names and values. An unassigned knob shows “Q n”.
 
-**Names.** The name and value on a knob's display are those of the parameter it currently controls. A knob without a target shows "Q n".
+**Try it.** Load **Fat Reese**, open **Play → Macros** and select the first bank on Key 61. Hold C2 and turn Q-Link 1 slowly. Listen for the top end opening up as **Cutoff** rises. On XL, turn Q-Link 1 directly.
 
-**Key 61 pop-up.** The Key 61 can show a "Q-Link Status" pop-up when a knob is touched, which can make SynthyBoy's picture flicker. See [Installation](../INSTALL.md#key-61-switch-off-the-q-link-status-pop-up) for the switch.
+**Stepped controls.** A short turn moves a switch, list or stepped selector by one item. A fast turn advances up to four items at once. Fine adjustments, including semitone transposition, follow the normal dial response.
+
+### Play Q-Link assignments
+
+The table shows [Play](../controls/play.md) with Osc A highlighted and a standard LFO. On Key 61 the highlighted group comes first and the other groups wrap around. On XL the groups stay in place.
+
+| Q-Links | First | Second | Third | Fourth |
+|---|---|---|---|---|
+| 1–4 | Level | Pan | Power | Source |
+| 5–8 | Attack | Decay | Sustain | Release |
+| 9–12 | Shape | Retrigger mode | Rate or division | Rise |
+| 13–16 | Oscillator selection | Output routing | Envelope selection | LFO selection |
+
+For **Noise**, Q-Link 2 keeps Pan. Filter moves to Q-Link 4 and replaces routing in the selector group when available. With oscillator power off, Level and Pan are unavailable. A random LFO uses style and mode and has no Rise. Key sync leaves Rate unassigned.
 
 ## USB mouse
 
-A USB mouse works like a finger on the plugin's pages. The pointer you see is the MPC's own pointer.
-
-- **Left button = touch.** Press and drag to turn a knob, as with a finger. A click on the arc of a knob does not make the value jump to the pointer.
-- **Wheel = Q-Link step** for the control under the pointer: one notch is one step. A button takes no wheel step.
-- Other mouse buttons belong to the MPC.
+- Left-click and drag like a finger. Clicking a dial's arc leaves the value where it is until you drag.
+- Turn the wheel over a control to move one Q-Link step per notch. Buttons ignore the wheel. In the Mod Matrix list, the wheel scrolls rows even over Source, Destination and Amount. Release the current edit before scrolling.
+- The MPC handles the other mouse buttons.
 
 ## Value displays
 
-Each control shows its value in the parameter's own unit: pan as C, L n or R n; levels in dB or percent; times in ms or s; tunings in semitones (st) or cents (ct).
+| Display | Meaning |
+| --- | --- |
+| C, L, R | Centre, left or right pan |
+| dB, % | Decibels or percentage |
+| ms, s | Milliseconds or seconds |
+| st, ct | Semitones or cents. One semitone equals 100 cents. |
 
-Back to the [manual index](../README.md).
+[Five-minute walkthrough](../quick-start.md) · [Play and macros](play-and-macros.md) · [User manual](../README.md)

@@ -1,20 +1,22 @@
 # Test recipes
 
-- **Test first, and prove it fails:** every change lands as a pair: the test that fails on the
-  old code (compile-fail counts, say so), then the change. A test that passes before the fix
-  proves nothing.
+Follow the [project testing policy](../../AGENTS.md#build-and-check).
+
 - **Signals must not hide the defect:** no signal whose zero crossings or whole periods line up
   with the defect (a chirp's zero crossings fooled the granular loop test twice); the defect's
   effect must be at least 10x the threshold.
 - **Ratios are not proofs:** "RMS ratio < 0.97" depended on phases; prove silence with exact
   zeros. (spectral_a_waiting_voice_is_silent)
 - Keep assertions inside the rendered buffer. For suspected uninitialized-memory access on Mac use `MallocScribble=1`.
-- Compare `*-CHECKSUM` lines manually for an optimization that must preserve sound. Use the same-build reference path for automated assertions.
 - Verify vector/scalar parity for the actual compile flags, and inspect release objects for fused operations. See [vector paths](vector-paths.md). Use `qemu-aarch64 -L /usr/aarch64-linux-gnu` or `qemu-arm -L /usr/arm-linux-gnueabihf` for correctness, without timing claims.
+- `shell-mpc/host-sim-run.sh` allows state round-trip differences only for live native UI, Q and overlay handles.
+  `check_param_table.py --round-trip-mask` classifies each index in `host_list.inc`. Reserved, engine, pad and Play parameters require an exact match.
+  The SDK prints up to five mismatches in ascending order. Accept a truncated list only when every remaining index is live and the reported count fits.
 - Compare fields instead of using `memcmp` on structs with padding.
+- For a source cleanup, compare the raw left and right channels from `renderRaw` in [the factory preset loop](../../core/tests/test_output_stage_presets.cpp) before the output stage. Keep the preset order, compiler flags, profiles and content identical. [Local comparison](../measurements/README.md#m-1153).
 - Reproduce a race by repeatedly exercising the relevant control path concurrently with audio. Example: `synthyboy_test_fx_worker_race`.
 
-- **LFO loop migration:** To check continuity, compare the authored values immediately before and after the engine's jump. In the engine the phase parameter sets the return position for Loop at point and the end of the held interval for Loop and hold. The stored shape editor loop marker is independent. Envelopes have no repeated interval. Source: `core/engine/env_lfo/lfo.h` (`LfoCore::advance` and `position`). Test: `core/tests/test_lfo_seam_migration.cpp`, including the first engine wrap. With both editor links enabled, verify the full-cycle endpoints and the internal return ordinate after editing either an overlapping or an independent endpoint.
+- **LFO loop migration:** To check continuity, compare the authored values immediately before and after the engine's jump. In the engine the phase parameter sets the return position for Loop at point and the end of the held interval for Loop and hold. The stored shape editor loop marker is independent. Envelopes have no repeated interval. Source: `core/engine/env_lfo/lfo.h` (`LfoCore::advance` and `position`). Test: `core/tests/test_voice_legato_env.cpp` `lfo_loop_returns_to_the_phase_point_and_loop_and_hold_ends_there`, including the first wrap. With both editor links enabled, verify the full-cycle endpoints and the internal return ordinate after editing either an overlapping or an independent endpoint.
 
 - **Chorus phase-table bounds** (tested: `core/tests/test_chorus_lanes.cpp`, Apple arm64).
   Include large negative phases and non-finite values in the four-lane comparison.
@@ -30,39 +32,41 @@
 - A bound or constant names its source in a short comment: a row `m-NNN` of `docs/measurements/measurements.csv`, a specification (the tolerance is written at the check with the section it comes from), or a one-line derivation. A number without a source is deleted with its check.
 - No recorded checksum and no frozen copy of earlier code: an optimised path is compared with the plain path of the same build in the same run (an in-engine reference switch such as `setSavingsOff`, `setReference`, `scalarOnly`, or the float definition of an integer form), so no value differs per architecture or compiler. A `*-CHECKSUM` line may be printed for a before / after comparison by hand; no test compares it with a stored value.
 - Flush-to-zero is set with `sbtest::FlushMode` (`core/tests/fp_flush_mode.h`: FZ on ARM, FTZ | DAZ on x86); an `__x86_64__` / `__aarch64__` / `__arm__` branch in a test selects real platform behaviour only (float modes, NEON lanes, device names).
-- No test is marked, skipped or known failing; there is no `known_failing` label.
+- There is no `known_failing` label. A test that needs an external tool skips itself when the tool is absent (`scripts/tests/test_open_mpc_release.py`); `scripts/tests/run_py_test.py` reports a file whose tests were all skipped as Not Run (exit 77), never as a pass.
 
 ## Which check runs when
 
-| moment | what runs | how it is started | by whom |
-|---|---|---|---|
-| on change (development loop) | only the tests of the changed area | `ctest --test-dir build-dev -R <regex> -j4` (areas below, `ctest --preset quick` for the quick set, 4 jobs); a Python test: `ctest -R synthyboy_py_<name>` or `python3 scripts/tests/run_py_test.py test_<name>.py`; a shell host test: `ctest -R <name>` in a build with `SYNTHYBOY_BUILD_MPC_SHELL=ON` | the person editing, once at the end of the task |
-| on merge | the tests of the files that changed (`git diff --name-only`), never the whole suite | as above | the coordinator |
-| CI (push or pull request to main or develop) | Ubuntu C++ job: configure with `SYNTHYBOY_BUILD_TESTS=ON`, build with two jobs, then run `ctest -LE slow -E ^synthyboy_py_ --parallel 4`. Python job: configure CTest in the pinned reference artwork container and run `ctest -R ^synthyboy_py_ --parallel 4`, including `slow`. | `.github/workflows/ci.yml` | GitHub |
-| before a push (on the maintainer's signal) | `scripts/check-merged.sh --full`: the full native run, `ctest --preset full` (4 jobs; core, tools, bench, `scripts/tests` as one entry per file, the `_full` entries, the slow gates `output_stage_presets`, `preset_sanity`, `preset_velocity_spread`, `voice_count_gain`); with `MPC_SDK` also `sh shell-mpc/accept.sh` (native build, host_sim, every shell host test plain, under ASan + UBSan and TSan, the release string proof, the ARM denormal check; its six build trees and 19 check groups run side by side, `--list` shows them) | by hand; nothing calls them automatically | the owner or the coordinator on the owner's signal |
-| device build | `scripts/build-mpc.sh`: prepared preset pack checks, Docker build per architecture, skin schema check of `skin/`, then `validate_synthyboy_skin.py` and the SDK `validate.py`; these start together where their inputs allow (Docker builds, xpl set and skin schema check; the two validators), any failure aborts before the package is produced; no ctest, no host test | `scripts/build-k61.sh`, `build-xl.sh` | whoever builds for a device |
-| install on a device | `validate_synthyboy_skin.py` (skip: `SYNTHYBOY_SKIP_SKIN_VALIDATION=1`), then the ssh install | `scripts/install-mpc-package.sh` | whoever installs |
-| release package | `validate_synthyboy_skin.py` on the plugin folder; no test gate in the script, the full run above comes first | `scripts/package-mpc-release.py` | the owner |
-| on a device (by hand, needs `DEVICE-LOCK` / `DEVICE-LOCK-XL`) | `scripts/device-bench.py` (cross build and A/B/A of `synthyboy_tier_bench`, device runs of core test binaries; [PERFORMANCE.md](../PERFORMANCE.md)), `scripts/xl-ui-test/run.py` (editor tour, cases `cases*.json`), `.agents/skills/mpc-tab-latency`, `mpc-switch-latency`, `mpc-open-screen/mpc-screen.py`; timing measurements are serial | by hand | the person with the device |
+| Request | Command or workflow | Coverage |
+|---|---|---|
+| Reference environment | [Workflow definition](../../.github/workflows/ci.yml) | Use the pinned image and Python dependencies for local artwork comparisons. |
+| Full local check | `scripts/check-merged.sh --full` | Full CTest and `shell-mpc/accept.py` including host simulation, sanitizers, release strings and ARM denormals. Use `--list` on the latter for details. |
+| Device build | [Device build commands](../MPC.md#build) | Presets, Docker cross-build, skin and SDK validation. No CTest or host tests. |
+| Install | `scripts/install-mpc-package.sh` | Skin validation before SSH transfer. |
+| Release | `scripts/package-mpc-release.py` | Plugin skin validation. Run release checks separately per the [release guide](../RELEASE.md). |
+| Hardware | [Benchmarks](../PERFORMANCE.md), [UI tests](../../scripts/xl-ui-test/README.md), `mpc-tab-latency`, `mpc-switch-latency`, `mpc-open-screen` | Serialize access with `DEVICE-LOCK` or `DEVICE-LOCK-XL`. |
 
-Label meaning in the core build: `slow` (about 5 s or more alone, left out of the quick set), `audit` (`param_semantics`), `full` (the `_full` entries), `timing` (a wall clock or CPU time bound: the entry is `RUN_SERIAL`).
+Label meaning in the core build: `slow` (about 5 s or more alone, left out of the quick set), `audit` (parameter semantics and scan), `full` (the `_full` entries), `timing` (a wall clock or CPU time bound: the entry is `RUN_SERIAL`).
+
+### Gates that run only locally
+
+Cross-builds and shell-host tests require local MPC SDK headers. Set `MPC_SDK` for these operations. The acceptance build trees live under the system temporary directory. Set `TMPDIR` to choose a dedicated scratch directory.
 
 ### Parallel rules
 
-Everything runs in parallel unless it measures time or needs a device. The commands above use 4 jobs (`CMakePresets.json` `jobs: 4`, `--parallel 4` in CI, `-j4` in the Safian machine limits; heavy commands go through `buildslot.sh`, at most 2 at once).
-Wall times of the two full runs on this Mac: `sh shell-mpc/accept.sh` `m-127`, the full native build and `ctest --preset full` `m-128` (`docs/measurements/measurements.csv`).
-- **Serial, and why**: a test with a wall clock or CPU time bound has the label `timing` and `RUN_SERIAL` (ctest runs it with nothing else running, so load from other tests cannot flip it): `filter_response`, `osc_displays`, `helper_thread`, `tier_bench_evict_flag`, and the split entries `<name>_timing` (`osc_types`, `filter_response_rates`, `fx_extra_b` (conv_realfft_speed), each with a `_full_timing` twin where a `_full` entry exists). The other cases of those binaries run in parallel (`test_main.cpp`: `--only` / `--skip`; a new bound in one case: `synthyboy_add_test(... TIMING_CASES <case>)`). `ctest -L timing` runs just these. Device steps (`xl-ui-test`, the latency tools) are serial by the device lock.
-- **No shared paths**: a test makes its scratch path with `sbtest::uniqueTempPath (tag)` (core), `mkdtemp` or a `$$` / pid name (shell tests, scripts); never a fixed `/tmp` name. The developer log of the plugin is `/tmp/synthyboy-dev.log` by default (the device tools read it); the environment variable `MPCKIT_LOG_FILE` (read once at start) gives a process its own file, `<file>.conf` is then its control file: every ctest entry and every `accept.sh` job that loads the plugin sets it (`SYNTHYBOY_MPC_PROFILE_REPORT` likewise). `build-mpc.sh` keeps one native tree per `--arch` value.
-- **Not parallel by construction**: two runs of the same `build-native-<arch>`, and the other `/tmp/synthyboy-*` diagnostic files the plugin writes (status, overlay switches).
-- Python: one ctest entry per file, `ctest -j4 -R ^synthyboy_py_`; a Python without Pillow / numpy / pypdf shows the affected files as `Not Run` (exit code 77 of `run_py_test.py`), CI installs them.
+Use four jobs for the local presets. Limit heavy local commands to two concurrent slots with `buildslot.sh`. For Mac timings see [shell acceptance](../measurements/README.md#m-127) and [native build and full suite](../measurements/README.md#m-128).
 
-Checks that exist but no gate starts, run them by hand when their area changes :
+- Timing tests run alone via `RUN_SERIAL`. Select them with `ctest -L timing`. Register individual timed cases with `synthyboy_add_test(... TIMING_CASES <case>)`. CTest separates `<name>_timing` and any `<name>_full_timing` from parallel cases via `--only` and `--skip`. Serialize hardware steps per device.
+- **No shared paths**: a test makes its scratch path with `sbtest::uniqueTempPath (tag)` (core), `mkdtemp` or a `$$` / pid name (shell tests, scripts); never a fixed `/tmp` name. The developer log of the plugin is `/tmp/synthyboy-dev.log` by default (the device tools read it); the environment variable `MPCKIT_LOG_FILE` (read once at start) gives a process its own file, `<file>.conf` is then its control file: every ctest entry and every `accept.py` job that loads the plugin sets it (`SYNTHYBOY_MPC_PROFILE_REPORT` likewise). `build-mpc.sh` keeps one native tree per `--arch` value.
+- **Not parallel by construction**: two runs of the same `build-native-<arch>`, and the other `/tmp/synthyboy-*` diagnostic files the plugin writes (status, overlay switches).
+- Python: one ctest entry per file, `ctest -j4 -R ^synthyboy_py_`; a Python without Pillow / numpy / pypdf shows the affected files as `Not Run` (exit code 77 of `run_py_test.py`), The Python CI job installs them and runs all script tests, including the slow ones. The two C++ jobs split the remaining tests by the slow label.
+
+Additional checks on request
 
 - `scripts/xl-ui-test/test_*.py` (ctest `synthyboy_py_xl_ui_*`, helpers of the device runner, no device needed) and `.agents/skills/mpc-open-screen/test_mpc_screen.py` (ctest `synthyboy_py_mpc_open_screen`, `mpc-screen.py` against a fake device) are registered in `scripts/tests/CMakeLists.txt`.
 - `shell-mpc/overlay/tests/compute_bench.cpp`: a benchmark of one filter curve, run on a device; not a test.
-- `shell-mpc/tests/run_arm_denormal_check.sh --cross-check`: the static ARM32 and AArch64 binaries of the denormal check (the native run is in `accept.sh`).
-- `tools/param-audit/synthyboy_param_audit` (the scan of every key, writes `keys.jsonl`, exit code always 0, no verdict script:). The audit test is `param_semantics`.
-- A shell host test outside `accept.sh`: `cmake -S . -B build-shell -G Ninja -DSYNTHYBOY_BUILD_TESTS=ON -DSYNTHYBOY_BUILD_MPC_SHELL=ON -DMPC_SDK_DIR=$MPC_SDK && cmake --build build-shell -j4 && ctest --test-dir build-shell -LE slow -R _host`
+- `shell-mpc/tests/run_arm_denormal_check.sh --cross-check`: the static ARM32 and AArch64 binaries of the denormal check (the native run is in `accept.py`).
+- [`synthyboy_param_audit_scan`](../../tools/param-audit/CMakeLists.txt) runs the quick parameter scan. It writes `keys.jsonl` and exits with status 1 if any verdict is `DEAD`. The separate `synthyboy_test_param_semantics` checks parameter behavior.
+- A shell host test outside `accept.py`: `cmake -S . -B build-shell -G Ninja -DSYNTHYBOY_BUILD_TESTS=ON -DSYNTHYBOY_BUILD_MPC_SHELL=ON -DMPC_SDK_DIR=$MPC_SDK && cmake --build build-shell -j4 && ctest --test-dir build-shell -LE slow -R _host`
   (the shell host tests are built by `all` there).
 
 ## Compiled content publication
@@ -85,7 +89,7 @@ data race between the instances' audio callbacks.
 
 ### Decoded content hand over to the audio thread
 
-`SynthEngine::announceContent` (`core/engine/synth_engine.cpp`) pins the newest `ContentSet` for a block. It is wait free: at most `kContentAnnounceTries` (3) attempts of
+`SynthEngine::announceContent` (`core/engine/synth_engine_content.cpp`) pins the newest `ContentSet` for a block. It is wait free: at most `kContentAnnounceTries` (3) attempts of
 read `current`, pin it in the hazard slot the audio thread does not use, read `current` again; the set read last stays pinned in the other slot, so a block whose every attempt lost against
 a publication keeps a valid set (one publication old) and tries again at the next block. The publisher (`publishContent`) stores `current`, then reads both slots and frees every set that is
 neither current nor pinned; the audio thread frees nothing. The slot of the older set is cleared after the period start tick, when every voice has rebound to the new set (before that
@@ -95,24 +99,14 @@ completes two publications inside the window): the block makes 3 attempts and ke
 and no free, and after the publisher stops one more publication leaves only the pinned and the current set alive. Mutations that the test fails: the publisher ignoring the two
 slots (`violations`, `live`), the attempt count raised to a million (the lose-every-attempt case no longer ends). Quick run 0.2 to 0.3 s per case, `SB_TEST_FULL=1` 3 to 5 s per case.
 A freed set is only marked and kept in a ring of 256 so that the check reads valid memory (the ring also keeps an address from being reused). measured: the same binary built with `-fsanitize=thread` (GCC 13.3, x86-64 Linux, `-O1`), quick and `SB_TEST_FULL=1` runs: 0 ThreadSanitizer reports, 0 failed cases; the free running full run needed at most 2 attempts in a block.
-The reclaim of the voice rebind (a voice bound to a set that was replaced twice inside one control period, possible with host blocks below 32 frames) is the open hazard H6a, not changed here.
+For short blocks, `announceContent` keeps `contentHeld` while `controlPos != 0`. The process loop also holds it during a table crossfade. See `content_announce_stress_16_and_48_frame_blocks` for repeated publication during short blocks.
 
 ### Program change with content that is not ready
 
-`effSetProgram` used to decode the preset's content on the host's thread (`ContentSet::build`: a file wavetable read, decoded and FFT'd, its `.sbwt` cache written in the same call; samples with onsets and spectral analysis; SFZ
-instruments; impulses; built-in tables nobody built yet): 330 to 1213 ms in 4 of 15 Key 61 runs against 5 to 12 ms otherwise (m-120, m-121). Now `IEngine::contentReadyFor` (`synth_engine.cpp`) says whether the state needs such work: any
-sample, instrument or impulse, a file table that is not resident in the `WavetableRegistry` (or whose morph spectrum is missing), a built-in table or spectrum that is not built. When it does, and the use is real-time (mains on, no
-`kVendorSynchronousLoads`), `applyProgramState` (`shell-mpc/synthyboy_mpc.cpp`) applies at once what the host and the project can see (the parameter mirror, the content of the state, the program number, so `effGetProgram`,
-`effGetProgramName` and `effGetChunk` answer the new program) and starts a job: `prepareStateContent` builds the built-in tables and the decoded `ContentSet` (spectra included) on the job's thread, then `finishProgramLoad` takes
-`contentMutex` and applies parameters, mixer masks, prepared content, output limiter and trim together. Until then the engine runs the previous preset unchanged. `programLoadSerial` moves with every state change (a newer program, an
-`effSetChunk`); a job whose serial is no longer the latest drops its result, so an older preset is never applied late. A parameter written by the host or the overlay during the wait is in the mirror and wins over the preset's value; a content
-edit (curve, undo step) during the wait makes the swap build the current content on the job's thread instead. The cache write of a built table is done by the registry's worker (`setAsyncCacheWrites`, set where the cache directory is set),
-never by the thread that wanted the table. A preset whose content is ready (no file content, or the same table still resident) stays synchronous. The offline host `chunk_load_host` sends
-`effVendorSpecific` with `kVendorSynchronousLoads` (`shell-mpc/vendor_calls.h`) once after `effOpen`; effSetChunk is always synchronous. Tests: `shell-mpc/tests/program_change_content_host.cpp` (a gate in the job holds the swap: the call
-returns in under a tenth of the synchronous build time of an equally cold 256-frame table; the audio before the swap is bit-identical to the previous preset continued; after the swap it is bit-identical to a synchronous load from the same voice
-state; two changes in a row apply only the second), `core/tests/test_content_prepare.cpp` (prepared off thread equals the usual load, bit for bit, with the Spectral analysis; what `contentReadyFor` calls not ready). Mutations: the
-background path forced off fails every (a) to (d) check; the serial comparison removed fails "the first change was dropped, not applied (applied 2, dropped 0)"; the spectral mask of `prepareStateContent` set to 0 fails the core test's analysis and
-bit-identity checks. What the oscillator should play until the swap is decided by ear on the device.
+The [preset swap contract](preset-swap.md#cold-program-requests) defines readiness, scheduling and concurrent edits. Key 61 measurements [m-120](../measurements/README.md#m-120) and [m-121](../measurements/README.md#m-121) cover synchronous loading costs.
+
+- `shell-mpc/tests/program_change_content_host.cpp` holds the worker before commit. The request returns in less than a tenth of the synchronous build time for an equally cold 256-frame table. Before the swap the audio matches continued playback of the previous preset. After the swap it matches a synchronous load from the same voice state. With two requests in flight, only the newest applies.
+- `core/tests/test_content_prepare.cpp` checks readiness and bit identity of offline preparation, including Spectral analysis. Forcing synchronous loads, bypassing the serial check or zeroing the Spectral mask breaks the corresponding checks.
 
 ### Latency plan of the racks
 
@@ -140,11 +134,10 @@ mismatches at `osc3.warp.type` and the source scan names the four `osc3.warp.*` 
 
 ## Test suite timing
 
-Measured on x86-64 Linux VM (4 vCPU Xeon 2.1 GHz, GCC 13.3, Release, ``, 172 tests), other
-sessions share the machine, so every number has a few tens of percent of noise. Three runs:
+Historical quick/full split benchmark on a shared x86-64 Linux VM (4 vCPU Xeon 2.1 GHz, GCC 13.3, Release, 172 tests). Allow tens of percent noise. Counts and outcomes below describe that snapshot.
 
 - **before -j2**: `ctest -j2` on the tree before the quick / full split: 1171 s real (sum of the test times 2172 s). That run included `release_scripts` (208 s, fails here) and the
-  545 s parameter audit scan, which is no test any more.
+  545 s parameter audit scan.
 - **alone**: `ctest -j1` without the parameter audit scan, one test at a time (1099 s sum, 171 tests; of which 372 s `output_stage_presets`, 146 s `release_scripts`, 119 s `preset_sanity`,
   98 s `voice_count_gain`).
 - Seven binaries were run again by hand alone with `SB_TEST_FULL=1` to get the time of the full coverage.
@@ -192,7 +185,7 @@ Tests of 2 s or more (seconds; "alone, full" is the time of the coverage as it w
 
 ### Tests that fail on this machine (not caused by the load, not changed by the split)
 
-- `synthyboy_py_skin_sync` (`scripts/sync-skin-from-components.py --check`: skin/ equals what `components/` generate): label `slow`, about 32 s alone (24 cases, each compares a mutated copy of skin/ with the generator output, which is generated once per process; the plain command takes about 1.3 s with a warm probe cache, about 6 s on the first run after a header change). It runs in the full run before a push and in the CI Python step, not in `--preset quick`; run it after every change of a registered component (`components/native/skin-sync.json`) or of `components/sizes.json` / `colors.json`.
+- `synthyboy_py_skin_sync` (`scripts/sync-skin-from-components.py --check`: skin/ equals what `components/` generate): label `slow`, about 32 s alone (24 cases, each compares a mutated copy of skin/ with the generator output, which is generated once per process; the plain command takes about 1.3 s with a warm probe cache, about 6 s on the first run after a header change). Full CTest and the manual CI Python job include it. The quick preset skips it.
 
 - `synthyboy_test_filter_response` is borderline on this machine even alone: `worstMs < 5.0` (thread CPU time, best of 5) measured worst 4.79, 5.34 and 4.71 ms in three runs in a row,
   and failed once in the `ctest -j2` run of the full set (the quick set passed 3 of 3). It has `RUN_SERIAL`, so load from other ctest jobs is not the cause; the limit was not touched.
@@ -217,8 +210,7 @@ Tests of 2 s or more (seconds; "alone, full" is the time of the coverage as it w
 | filter_response_rates (15 s) | `filter_response_every_model_at_96000_is_finite_and_fast` | 14.8 |
 | param_snapshot (13 s) | `param_snapshot_every_parameter_alone_high`, `..._low` | 8.2, 3.9 |
 
-Check counts of these binaries before the split (the printed `N check(s)`): voice_opt 2820, engine 3337, fx 9263, osc_types 4389, filter_savings 361827,
-param_snapshot 81, filter_response_rates 5359. With `SB_TEST_FULL=1` they print the same numbers after the split (see "Quick set and full set" below).
+See the [quick and full comparison](#quick-set-and-full-set-workflow) for per-binary check counts.
 
 ## Build time (report, same VM, 4 jobs)
 
@@ -228,37 +220,33 @@ param_snapshot 81, filter_response_rates 5359. With `SB_TEST_FULL=1` they print 
   launcher. Measured with ccache 4.9.1: first build in an empty cache 136 s (33 % of the 402 compiles were hits already inside that build: the same source with the same flags is compiled
   for several targets), the same build again in a new, empty build directory 3.6 s. Use it when switching branches or build directories; it does not shorten the edit-compile-run loop of a
   single changed test file.
-- **The 5 slowest translation units** (compiled alone, `-ftime-report`; none is over 11 s, so there is no single file to split):   `core/engine/fx/fx_modules.cpp` 10.1 s, `core/tests/test_fx.cpp` 9.7 s, `bench/tier_bench.cpp` 8.6 s, `core/engine/voice/voice.cpp` 8.3 s,
+- **The 5 slowest translation units** (compiled alone, `-ftime-report`; none is over 11 s, so there is no single file to split):   `core/engine/fx/fx_modules.cpp` 10.1 s, `core/tests/test_fx_*.cpp` 9.7 s, `bench/tier_bench.cpp` 8.6 s, `core/engine/voice/voice.cpp` 8.3 s,
   `tools/param-audit/contexts.cpp` 7.5 s. In the three that were profiled, parsing (headers and templates) is 11 to 18 % of the time, optimisation and code generation 79 to 86 %.
 - **Unity build or precompiled headers would gain at most the parsing share** (10 to 18 % of the compile time of a file), so they are not worth the loss of isolation. Two cheaper facts:
   `core/tests/test_main.cpp` is compiled once per test executable, 128 times, 28 s of CPU in total (5 % of the compile time; ccache removes it); building it once as an object library would
-  remove it without ccache. Not done: the task was a report.
+  remove it without ccache.
 
 ## Quick set and full set (workflow)
-
-The development loop runs the quick set; the full set is one `ctest` away and runs everything that ran before the split.
 
 ```sh
 # once: a development build (core and tests only; ccache is used when it is installed, SYNTHYBOY_USE_CCACHE=OFF turns it off)
 cmake --preset dev && cmake --build --preset dev          # build-dev/ ; or: cmake -S . -B build -G Ninja
 
-# quick set: everything without the label slow, the heavy cases of seven binaries reduced (85 s wall at -j2 on the x86 VM; 153 tests)
+# quick excludes slow tests and reduces heavy cases
 ctest --preset quick                                       # or: ctest --test-dir build -j4 -LE slow --output-on-failure
 
 # full set: every test, the heavy cases in full (the entries <name>_full, label slow), the audits
 ctest --preset full                                        # or: ctest --test-dir build -j4 --output-on-failure
 ```
 
-- **`slow`** is on every test that takes more than about 5 s alone (26 tests, listed by `ctest -N -L slow`). `ctest -L slow` runs only those.
-- **`SB_TEST_FULL`** (environment, read by `sbtest::full ()` in `core/tests/test_runner.h`): unset, empty or `0` is the quick run, `1` the full run, for the seven binaries
-  `voice_opt`, `filter_savings`, `osc_types`, `fx`, `engine`, `param_snapshot`, `filter_response_rates`. A heavy case that runs reduced or not at all prints one line
-  per reduction, never silently, and the summary counts them:
+- List slow entries with `ctest -N -L slow` and run them with `ctest -L slow`.
+- **`SB_TEST_FULL`**: `sbtest::full ()` in `core/tests/test_runner.h` treats an unset, empty or `0` value as quick and `1` as full. Each reduction appears in the log and the summary:
   ```
   [ SKIP-QUICK ] voice_opt random patches: reduced from 80 to 10 (140 check(s) not run), run with SB_TEST_FULL=1
   quick run: 14 heavy case part(s) reduced or skipped, 866 check(s) not run; SB_TEST_FULL=1 runs them all
   ```
-  Each of the seven has a ctest entry `<name>_full` (labels `slow;full`) that runs the same executable with `SB_TEST_FULL=1`; `ctest` runs both, the quick entry first.
-  Check counts (`N check(s)` of the last line), identical in full mode to the ones before the split, and quick plus "not run" equals full:
+  Each binary registered via `synthyboy_add_full_run` in `core/tests/CMakeLists.txt` has a CTest entry `<name>_full` (labels `slow;full`) that runs the same executable with `SB_TEST_FULL=1`; `ctest` includes both in the full selection.
+  VM sample from the split. Quick plus skipped checks equals full:
 
   | binary | before the split | `SB_TEST_FULL=1` | quick run | "not run" in the quick run | alone, full / quick (s) |
   |---|---|---|---|---|---|
@@ -272,8 +260,7 @@ ctest --preset full                                        # or: ctest --test-di
 
   What the quick run does: a strided sample of the exhaustive 2^32 float sweeps (every 257th pattern and, as no stride may skip an off by one, the neighbourhood of the constants of the code
   under test and of every binade boundary; the one pattern mutation of `flushDenormal` and the one pattern mutation of `ffloorBits` of the overlap report are caught in the quick run), every
-  29th combination of the matrix grid, fewer random patches / presets / blocks, every Nth row of the reference tables, and five whole cases of `osc_types` left out. The quick run is a
-  development check, not a release gate: before a commit that changes DSP, run the area's full entries (below); a release runs `ctest` completely.
+  29th combination of the matrix grid, fewer random patches / presets / blocks, every Nth row of the reference tables, and five whole cases of `osc_types` left out. Release verification uses the full set.
 - **A new heavy case**: use `sbtest::quickScaled (what, fullValue, quickValue, skippedChecks)` for an amount of work (it returns `fullValue` with `SB_TEST_FULL=1`, otherwise `quickValue`, and
   prints the line) or `if (sbtest::skipInQuick (what, skippedChecks, reason)) return;` at the top of a case; register the binary with `synthyboy_add_full_run (<target>)` in
   `core/tests/CMakeLists.txt`. `skippedChecks` is `full - quick` measured with `./<binary> <case>` with and without `SB_TEST_FULL=1`; the two sums must stay equal to the full count.
@@ -282,17 +269,15 @@ ctest --preset full                                        # or: ctest --test-di
   Examples: filters `-R 'filter|diode|filters_extra|filter_pair'`, oscillators `-R 'osc|wt_osc|content_opt|lib_'`, effects `-R 'fx|fxopt|alias|compressor'`,
   voice and matrix `-R 'voice|param_snapshot|engine'`. One case of one binary: `build/core/tests/synthyboy_test_voice_opt <part of the case name>` (add `SB_TEST_FULL=1` for the
   full case).
-- **Timing-sensitive tests** (`filter_response`, `osc_displays`, `helper_thread`, `tier_bench_evict_flag`, the `<name>_timing` entries) have `RUN_SERIAL`: ctest never
-  runs them next to another test, so `-j N` cannot make them fail; no limit was loosened. `tier_bench_evict_flag` has TIMEOUT 240 s (single run 24 s; it timed out at 120 s under `-j4`).
-  `-j2` is the right width on the 4 vCPU development VM; `-j4` is what made tests of 5 to 25 s take 2 to 3 times longer.
-- **ASan / UBSan and TSan: `scripts/test-sanitizers.sh [asan|tsan|all]`** (`--help`; builds only the selected test targets in `build-asan` / `build-tsan` and runs them: ASan + UBSan on `threads`, `fuzz_smoke`, `fx_worker_race`, TSan on the two thread tests `threads` and `fx_worker_race`; `--regex` selects other tests, e.g. `--regex voice`; no CI job calls it, it is run by hand after a change in the thread or memory code). The instrumented binaries are 5 to 20 times slower and set `sbtest::instrumented ()`, which reduces the work of the
+- See [parallel rules](#parallel-rules) for timing cases. On the four-vCPU benchmark VM, use `-j2`. At `-j4`, some 5–25 s tests took 2–3 times longer and `tier_bench_evict_flag` exceeded 120 s (24 s alone, timeout 240 s).
+- **ASan / UBSan and TSan: `scripts/test-sanitizers.sh [asan|tsan|all]`** (`--help`; builds only the selected test targets in `build-asan` / `build-tsan` and runs them: ASan + UBSan on `threads`, `fuzz_smoke`, `fx_worker_race`, TSan on the two thread tests `threads` and `fx_worker_race`; `--regex` selects other tests, e.g. `--regex voice`). The instrumented binaries are 5 to 20 times slower and set `sbtest::instrumented ()`, which reduces the work of the
   thread and engine tests by itself):
   ```sh
   cmake -S . -B build-asan -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo \
         -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer"
   cmake --build build-asan && ctest --test-dir build-asan -j2 -LE slow --output-on-failure
   ```
-  Run it on the changed area (`-R`), not on the whole set, while developing; the `_full` entries of the split binaries are the ones to run there before a release (they carry the label slow).
+  Use `-R` for a requested subset. For release coverage include the slow `_full` entries.
   TSan: the same with `-fsanitize=thread`, `-R 'threads|fx_worker_race|helper_thread'`. On a Linux host with a high ASLR entropy the runtime needs `sudo sysctl vm.mmap_rnd_bits=28`.
 
 ### Result after the split (same VM, `ctest -j2`)
@@ -301,5 +286,16 @@ ctest --preset full                                        # or: ctest --test-di
   the 6 that carried the label then left out) added up to 967 s (under -j2, so about 480 s wall at the best).
 - Full set (`ctest -j2`, 179 tests, the 7 `_full` entries included): 1160 s wall against 1171 s before the split; the full set does the same work as before plus the quick entries of the
   seven binaries (about 70 s of test time), so it is not shorter; what changed is that most of it no longer has to run in the development loop. 174 of 179 pass; the failures were  machine reasons (`filter_response` once, `release_scripts`), a CPU ratio test that no longer exists and two entries that no longer exist.
-  The `_full` entries print exactly the check counts of before the split (2820, 3337, 9263, 4389, 361827, 81, 5359).
-- `ctest -LE audit` leaves out the audit test (`param_semantics`); the CI job runs `ctest -LE slow`.
+- `ctest -LE audit` leaves out both [parameter audits](../../tools/param-audit/CMakeLists.txt); see [local checks](#which-check-runs-when) for coverage.
+
+## Native selection and loading contracts
+
+The Voice proxies read one kValue snapshot for both coordinates and the selected parameter. Writes require a live reported revision of the current preset. The choice_list_host test covers the full selection matrix, hidden page, unreported link, preset mismatch and suspension.
+
+See [preset swap](preset-swap.md#cold-program-requests) for scheduling and failure handling. The program_change_content_host test uses the public content decoding API for cache configuration and slot readiness. Its normal asynchronous path does not induce thread-launch failure.
+
+Voice and Filter use `PresetCellBank`. Exercise both delayed host writes and list selection across a change of preset, including a new preset that reuses the same target. Inactive Filter cells must refresh their readout source while refusing edits. The compiled plugin supplies the indirect Voice and Filter targets to the host map. Check the generated table with `python3 tools/host-param-map/host_param_map.py doc --check --plugin "$PLUGIN"` and the index order with `python3 scripts/host-list-lock.py check`. The removal preflight and renumbering tools share `scripts/host_references.py` for both Parameter strings and numeric Q-Link entries.
+
+Use `python3 scripts/check-skin-overlap.py skin/TUI.json --active` for coincident input rectangles. Independent gates still require checking their producers. In the full LFO/RND editor the dedicated picker owns Add when supported, while Play uses the shared opener. Check both with the last modulation slot free and again with every slot occupied.
+
+The internal review lists each group returned by `check-skin-overlap.py --stacks`. The active-overlap test compares the owner, bounds, type and member names against that table and requires a reason for each retained group. A new group needs a review even when the gates are exclusive. Use the same host map for the module, generated skin, archive and device tests. An old index may now name a different control.

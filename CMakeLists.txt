@@ -91,6 +91,11 @@ if(APPLE)
     add_link_options(-Wl,-no_warn_duplicate_libraries)
 endif()
 
+# One source of the compile flags of every product and bench target: warnings, and no fused multiply-add (scalar and vector paths must give the same bits).
+function(synthyboy_apply_cxx_flags target)
+    target_compile_options(${target} PRIVATE -Wall -Wextra -Wpedantic -ffp-contract=off)
+endfunction()
+
 add_subdirectory(core)
 find_package(Threads REQUIRED)
 if(SYNTHYBOY_BUILD_MPC_SHELL)
@@ -108,8 +113,4 @@ if(SYNTHYBOY_BUILD_TESTS)
         add_subdirectory(tools/xl-commit-shim)
     endif()
     add_subdirectory(scripts/tests)
-endif()
-
-if(NOT CMAKE_CROSSCOMPILING)
-    add_subdirectory(util/skine_editor)
 endif()

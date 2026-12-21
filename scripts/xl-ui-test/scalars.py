@@ -93,6 +93,14 @@ def expected_key(control, engine, context, vst=None):
         if slot:
             key = f"mod{slot:02d}.amount"
             return key if key in engine else None
+    # The shared dial names are stable while the visible source and filter model change.
+    shared = re.search(r"/Filter Native (Cutoff|Reso)/knob/knob$", path)
+    if shared:
+        instance, formant = frame(native.FILTER_STATE, 4), frame(native.FILTER_FORMANT, 1)
+        if instance in (1, 2) and formant is not None:
+            suffix = {"Cutoff": ("cutoff", "formant.x"), "Reso": ("resonance", "formant.y")}[shared[1]][formant]
+            key = f"filter{instance}." + suffix
+            return key if key in engine else None
     filt = re.search(r"/Filter Native (?:Split )?(Cutoff|Reso|Drive|Mix|Keytrack|Var|Comb|Blend|X|Y|Transpose|F Reso|Spread) \d+/knob$", path)
     if filt:
         instance = frame(native.FILTER_STATE, 4)
@@ -109,14 +117,12 @@ def expected_key(control, engine, context, vst=None):
             if label in parts and key.startswith("osc1."):
                 key = f"osc{i}." + key[5:]
         return key if key in engine else None
-    if "Osc Native Detail" in parts:
-        owner = {"noise_blend":"noise", "noise_sample_blend":"noise"}.get(parts[-2])
-        if owner:
-            return owner + ".filter_blend"
-    play = re.search(r"/Play Native OSC (Osc A|Osc B|Osc C|Osc D|Noise)[/ ](pan|level)/knob$", path)
+    if "Osc Noise Surface" in parts and parts[-2] == "noise_blend":
+        return "noise.filter_blend"
+    play = re.fullmatch(r"play1/Play Native OSC (Osc [A-D]|Noise) (pan|level)/State(?: \[2\])?/knob/knob", path)
     if play:
         source = {"Osc A":"osc1","Osc B":"osc2","Osc C":"osc3","Osc D":"osc4","Noise":"noise"}[play[1]]
-        return source + "." + play[2]
+        return "noise.filter" if source == "noise" and play[2] == "pan" else source + "." + play[2]
     match = re.fullmatch(r"play1/Play (Env|LFO) (Attack|Decay|Sustain|Release|Rise|Smooth)/knob", path)
     if match:
         group, field = match[1].lower(), match[2].lower()

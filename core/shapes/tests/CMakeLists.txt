@@ -6,9 +6,6 @@ find_package(Threads REQUIRED)
 
 add_executable(synthyboy_test_shapes
     test_shape.cpp
-    test_lfo.cpp
-    test_envelope.cpp
-    test_remap.cpp
     "${PROJECT_SOURCE_DIR}/core/tests/test_main.cpp")
 
 target_link_libraries(synthyboy_test_shapes PRIVATE synthyboy_shapes Threads::Threads)

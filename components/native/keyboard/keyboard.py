@@ -5,7 +5,7 @@
 Follows the design verified
 - One modal component ("native keyboard overlay"), instanced full tab (1280 x 628) on the Macros, LFO, RND and Play tabs and shown by the instance bounds while TextEdit Context is in range.
 - 4 key rows in standard QWERTY layout.
-- Keys 40 px high with 8 px gaps, composed from shared Button recipe (components.native.button).
+- Medium keys separated by the standard column gap, composed from shared Button recipe (components.native.button).
 - 3 layers switched via Local/3/layer radio group:
     Layer 0: Lowercase letters
     Layer 1: Uppercase letters (Shift)
@@ -42,8 +42,10 @@ PANEL_RECT = (PANEL_X, PANEL_Y, PANEL_WIDTH, PANEL_HEIGHT)
 
 KEYS_X = 204
 KEYS_WIDTH = 872
-KEY_HEIGHT = 40
-KEY_GAP = 8
+KEY_HEIGHT = _style_size("height.medium")
+KEY_GAP = _style_size("gap.column")
+HEADER_Y = KEY_GAP // 2
+FIELD_Y = KEY_HEIGHT + KEY_GAP
 
 NUM_KEY_BUTTONS = 100
 
@@ -56,17 +58,12 @@ KEY_CANCEL = 99
 
 LAYER_HANDLE = "Local/3/layer"
 
-ROW_Y = [
-    PANEL_Y + 100,  # Row 1: y = 320
-    PANEL_Y + 148,  # Row 2: y = 368
-    PANEL_Y + 196,  # Row 3: y = 416
-    PANEL_Y + 244,  # Row 4: y = 464
-]
+ROW_Y = [PANEL_Y + (row + 2) * (KEY_HEIGHT + KEY_GAP) for row in range(4)]
 
 FONT_FILE = _shared_font_path()
 
 
-def semibold(font_size):
+def bold(font_size):
     if ImageFont is None or not FONT_FILE.is_file():
         return None
     return ImageFont.truetype(str(FONT_FILE), font_size)
@@ -207,19 +204,19 @@ def build_keyboard_overlay_definition(
     })
 
     # 2. Title Label (displays TextEdit Context string, e.g. "NAME MACRO 1")
-    title_rect = (KEYS_X, PANEL_Y + 16, KEYS_WIDTH - 48, 24)
+    title_rect = (KEYS_X, PANEL_Y + HEADER_Y, KEYS_WIDTH - KEY_HEIGHT - KEY_GAP, KEY_HEIGHT)
     components_data.append(_label_component(
         "Keyboard Title",
         "Value",
         ctx_handle,
         title_rect,
-        font_height=14.0,
+        font_height=_style_size("keyboard.title.font"),
         colour=_style_argb("text.caption"),
         justification="left verticallyCentred",
     ))
 
     # 3. Top-right Cancel / Close IconButton (sends KEY_CANCEL)
-    close_rect = (KEYS_X + KEYS_WIDTH - 32, PANEL_Y + 12, 32, 32)
+    close_rect = (KEYS_X + KEYS_WIDTH - KEY_HEIGHT, PANEL_Y + HEADER_Y, KEY_HEIGHT, KEY_HEIGHT)
     close_face = store_key_face(skins_dir, close_rect, icon="close", look="ghost", colour=_style_color("text.muted"))
     components_data.append(_key_button(
         "Keyboard Header Close",
@@ -233,7 +230,7 @@ def build_keyboard_overlay_definition(
     ))
 
     # 4. Text Field Background Frame & Accumulated Text Label
-    field_rect = (KEYS_X, PANEL_Y + 48, KEYS_WIDTH, 44)
+    field_rect = (KEYS_X, PANEL_Y + FIELD_Y, KEYS_WIDTH, KEY_HEIGHT)
     field_bg = store_panel_art(
         skins_dir,
         field_rect,
@@ -259,91 +256,35 @@ def build_keyboard_overlay_definition(
         "bounds": _bounds(field_rect, focus="No"),
     })
 
-    text_label_rect = (KEYS_X + 16, PANEL_Y + 50, KEYS_WIDTH - 32, 40)
+    text_label_rect = (KEYS_X + 16, PANEL_Y + FIELD_Y, KEYS_WIDTH - 32, KEY_HEIGHT)
     components_data.append(_label_component(
         "Keyboard Text Display",
         "Value",
         txt_handle,
         text_label_rect,
-        font_height=18.0,
+        font_height=_style_size("keyboard.text.font"),
         colour=_style_argb("text.value"),
         justification="left verticallyCentred",
     ))
 
     # -------------------------------------------------------------------------
-    # Keys: Row 1 (10 keys, y = 320)
-    # -------------------------------------------------------------------------
-    r1_y = ROW_Y[0]
-    r1_lower = ["q", "w", "e", "r", "t", "y", "u", "i", "o", "p"]
-    r1_upper = ["Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P"]
-    r1_sym =   ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"]
-    key_w = 80
+    # The host stores a single fixed buttonId and face per radio button.
+    # Derive all three faces and codes from the layout of each physical row.
+    def key_row(x, y, letters, symbols):
+        if len(letters) != len(symbols):
+            raise ValueError("Each keyboard column needs a symbol")
+        key_w = 80
+        for i, chars in enumerate(zip(letters, letters.upper(), symbols)):
+            rect = (x + i * (key_w + KEY_GAP), y, key_w, KEY_HEIGHT)
+            for layer, char in enumerate(chars):
+                face = store_key_face(skins_dir, rect, text=char, look="shaded")
+                components_data.append(_key_button(
+                    f"Key L{layer} {char}", rect, face, face, ascii_to_key_code(char),
+                    NUM_KEY_BUTTONS, handle="Data", remaps=[("Data", key_handle)], gates=layer_gate(layer),
+                ))
 
-    for i in range(10):
-        kx = KEYS_X + i * (key_w + KEY_GAP)
-        krect = (kx, r1_y, key_w, KEY_HEIGHT)
-
-        # Layer 0 (lower)
-        char0 = r1_lower[i]
-        face0 = store_key_face(skins_dir, krect, text=char0, look="shaded")
-        components_data.append(_key_button(
-            f"Key L0 {char0}", krect, face0, face0, ascii_to_key_code(char0),
-            NUM_KEY_BUTTONS, handle="Data", remaps=[("Data", key_handle)], gates=layer_gate(0),
-        ))
-
-        # Layer 1 (upper)
-        char1 = r1_upper[i]
-        face1 = store_key_face(skins_dir, krect, text=char1, look="shaded")
-        components_data.append(_key_button(
-            f"Key L1 {char1}", krect, face1, face1, ascii_to_key_code(char1),
-            NUM_KEY_BUTTONS, handle="Data", remaps=[("Data", key_handle)], gates=layer_gate(1),
-        ))
-
-        # Layer 2 (sym)
-        char2 = r1_sym[i]
-        face2 = store_key_face(skins_dir, krect, text=char2, look="shaded")
-        components_data.append(_key_button(
-            f"Key L2 {char2}", krect, face2, face2, ascii_to_key_code(char2),
-            NUM_KEY_BUTTONS, handle="Data", remaps=[("Data", key_handle)], gates=layer_gate(2),
-        ))
-
-    # -------------------------------------------------------------------------
-    # Keys: Row 2 (9 keys, y = 368, indented by 44 px)
-    # -------------------------------------------------------------------------
-    r2_y = ROW_Y[1]
-    r2_lower = ["a", "s", "d", "f", "g", "h", "j", "k", "l"]
-    r2_upper = ["A", "S", "D", "F", "G", "H", "J", "K", "L"]
-    r2_sym =   ["!", "@", "#", "$", "%", "&", "*", "(", ")"]
-    r2_offset_x = KEYS_X + 44
-
-    for i in range(9):
-        kx = r2_offset_x + i * (key_w + KEY_GAP)
-        krect = (kx, r2_y, key_w, KEY_HEIGHT)
-
-        char0 = r2_lower[i]
-        face0 = store_key_face(skins_dir, krect, text=char0, look="shaded")
-        components_data.append(_key_button(
-            f"Key L0 {char0}", krect, face0, face0, ascii_to_key_code(char0),
-            NUM_KEY_BUTTONS, handle="Data", remaps=[("Data", key_handle)], gates=layer_gate(0),
-        ))
-
-        char1 = r2_upper[i]
-        face1 = store_key_face(skins_dir, krect, text=char1, look="shaded")
-        components_data.append(_key_button(
-            f"Key L1 {char1}", krect, face1, face1, ascii_to_key_code(char1),
-            NUM_KEY_BUTTONS, handle="Data", remaps=[("Data", key_handle)], gates=layer_gate(1),
-        ))
-
-        char2 = r2_sym[i]
-        face2 = store_key_face(skins_dir, krect, text=char2, look="shaded")
-        components_data.append(_key_button(
-            f"Key L2 {char2}", krect, face2, face2, ascii_to_key_code(char2),
-            NUM_KEY_BUTTONS, handle="Data", remaps=[("Data", key_handle)], gates=layer_gate(2),
-        ))
-
-    # -------------------------------------------------------------------------
-    # Keys: Row 3 (Shift/Layer, 7 keys, Backspace, y = 416)
-    # -------------------------------------------------------------------------
+    key_row(KEYS_X, ROW_Y[0], "qwertyuiop", "1234567890")
+    key_row(KEYS_X + 44, ROW_Y[1], "asdfghjkl", "!@#$%&*()")
     r3_y = ROW_Y[2]
     side_w = 124
 
@@ -371,36 +312,7 @@ def build_keyboard_overlay_definition(
         handle="Data", remaps=[("Data", LAYER_HANDLE)], gates=layer_gate(2),
     ))
 
-    # 3.2 Middle 7 keys
-    r3_lower = ["z", "x", "c", "v", "b", "n", "m"]
-    r3_upper = ["Z", "X", "C", "V", "B", "N", "M"]
-    r3_sym =   ["-", "_", "/", ":", ";", ",", "."]
-    r3_middle_x = KEYS_X + side_w + KEY_GAP
-
-    for i in range(7):
-        kx = r3_middle_x + i * (key_w + KEY_GAP)
-        krect = (kx, r3_y, key_w, KEY_HEIGHT)
-
-        char0 = r3_lower[i]
-        face0 = store_key_face(skins_dir, krect, text=char0, look="shaded")
-        components_data.append(_key_button(
-            f"Key L0 {char0}", krect, face0, face0, ascii_to_key_code(char0),
-            NUM_KEY_BUTTONS, handle="Data", remaps=[("Data", key_handle)], gates=layer_gate(0),
-        ))
-
-        char1 = r3_upper[i]
-        face1 = store_key_face(skins_dir, krect, text=char1, look="shaded")
-        components_data.append(_key_button(
-            f"Key L1 {char1}", krect, face1, face1, ascii_to_key_code(char1),
-            NUM_KEY_BUTTONS, handle="Data", remaps=[("Data", key_handle)], gates=layer_gate(1),
-        ))
-
-        char2 = r3_sym[i]
-        face2 = store_key_face(skins_dir, krect, text=char2, look="shaded")
-        components_data.append(_key_button(
-            f"Key L2 {char2}", krect, face2, face2, ascii_to_key_code(char2),
-            NUM_KEY_BUTTONS, handle="Data", remaps=[("Data", key_handle)], gates=layer_gate(2),
-        ))
+    key_row(KEYS_X + side_w + KEY_GAP, r3_y, "zxcvbnm", "-_/:;,.")
 
     # 3.3 Right key: Backspace (common to all layers, sends KEY_BACKSPACE)
     bksp_rect = (KEYS_X + KEYS_WIDTH - side_w, r3_y, side_w, KEY_HEIGHT)
@@ -433,12 +345,8 @@ def build_keyboard_overlay_definition(
     abc_face = store_key_face(skins_dir, layer_rect, text="ABC", look="shaded")
 
     components_data.append(_key_button(
-        "Key Switch To Sym L0", layer_rect, sym_face, sym_face, 2, 3,
-        handle="Data", remaps=[("Data", LAYER_HANDLE)], gates=layer_gate(0),
-    ))
-    components_data.append(_key_button(
-        "Key Switch To Sym L1", layer_rect, sym_face, sym_face, 2, 3,
-        handle="Data", remaps=[("Data", LAYER_HANDLE)], gates=layer_gate(1),
+        "Key Switch To Sym", layer_rect, sym_face, sym_face, 2, 3,
+        handle="Data", remaps=[("Data", LAYER_HANDLE)], gates=[f"RangedEnabling/0/1/3/{LAYER_HANDLE}"],
     ))
     components_data.append(_key_button(
         "Key Switch To ABC L2", layer_rect, abc_face, abc_face, 0, 3,
@@ -541,34 +449,34 @@ def render_sample(sample=None):
     )
 
     # 2. Title
-    font_title = semibold(14)
-    font_text = semibold(18)
+    font_title = bold(round(_style_size("keyboard.title.font") / _style_size("font.host.height.per.em")))
+    font_text = bold(round(_style_size("keyboard.text.font") / _style_size("font.host.height.per.em")))
     if font_title is None or font_text is None:
         raise FileNotFoundError(f"Font file not found: {FONT_FILE}")
-    pen.text((40, 24), "NAME MACRO 1", font=font_title, fill=_style_color("text.caption"), anchor="ls")
+    pen.text((KEYS_X - PANEL_X, HEADER_Y + KEY_HEIGHT // 2), "NAME MACRO 1", font=font_title, fill=_style_color("text.caption"), anchor="lm")
 
     # 3. Close (X) icon at top right
-    close_art = action_art(icon="close", width=32, height=32, look="ghost", colour=_style_color("text.muted"))
-    card.alpha_composite(close_art, (width - 40 - 32, 12))
+    close_art = action_art(icon="close", width=KEY_HEIGHT, height=KEY_HEIGHT, look="ghost", colour=_style_color("text.muted"))
+    card.alpha_composite(close_art, (KEYS_X - PANEL_X + KEYS_WIDTH - KEY_HEIGHT, HEADER_Y))
 
     # 4. Text Field Frame & Text
     field_w = KEYS_WIDTH
-    field_x = 40
-    field_y = 48
+    field_x = KEYS_X - PANEL_X
+    field_y = FIELD_Y
     pen.rounded_rectangle(
-        (field_x, field_y, field_x + field_w - 1, field_y + 44 - 1),
+        (field_x, field_y, field_x + field_w - 1, field_y + KEY_HEIGHT - 1),
         radius=6,
         fill=_style_color("field.surface"),
         outline=_style_color("field.border"),
         width=1,
     )
-    pen.text((field_x + 16, field_y + 26), "Filter Cutoff |", font=font_text, fill=_style_color("text.value"), anchor="ls")
+    pen.text((field_x + 16, field_y + KEY_HEIGHT // 2), "Filter Cutoff |", font=font_text, fill=_style_color("text.value"), anchor="lm")
 
     # 5. Row 1 keys
     r1_keys = ["q", "w", "e", "r", "t", "y", "u", "i", "o", "p"]
     for i, ch in enumerate(r1_keys):
         kx = field_x + i * 88
-        ky = 100
+        ky = ROW_Y[0] - PANEL_Y
         art = action_art(text=ch, width=80, height=KEY_HEIGHT, look="shaded")
         card.alpha_composite(art, (kx, ky))
 
@@ -576,12 +484,12 @@ def render_sample(sample=None):
     r2_keys = ["a", "s", "d", "f", "g", "h", "j", "k", "l"]
     for i, ch in enumerate(r2_keys):
         kx = field_x + 44 + i * 88
-        ky = 148
+        ky = ROW_Y[1] - PANEL_Y
         art = action_art(text=ch, width=80, height=KEY_HEIGHT, look="shaded")
         card.alpha_composite(art, (kx, ky))
 
     # 7. Row 3 keys
-    ky = 196
+    ky = ROW_Y[2] - PANEL_Y
     shift_art = action_art(text="SHIFT", width=124, height=KEY_HEIGHT, look="shaded")
     card.alpha_composite(shift_art, (field_x, ky))
     r3_keys = ["z", "x", "c", "v", "b", "n", "m"]
@@ -593,7 +501,7 @@ def render_sample(sample=None):
     card.alpha_composite(bksp_art, (field_x + field_w - 124, ky))
 
     # 8. Row 4 keys
-    ky = 244
+    ky = ROW_Y[3] - PANEL_Y
     sym_art = action_art(text="?123", width=120, height=KEY_HEIGHT, look="shaded")
     card.alpha_composite(sym_art, (field_x, ky))
     clear_art = action_art(text="CLEAR", width=100, height=KEY_HEIGHT, look="shaded")
@@ -612,13 +520,13 @@ def catalog_sections(entry=None):
     """Return catalogue sections for HTML catalog generator."""
     return [
         {
-            "heading": "Native On-Screen Keyboard (40 px keys, 8 px gaps)",
+            "heading": "Native On-Screen Keyboard (medium keys)",
             "images": [
                 {
                     "presentation": "sample",
                     "file": "keyboard-preview.png",
-                    "alt": "Native keyboard overlay, 40 px keys",
-                    "caption": "Native on-screen touch keyboard · 40 px keys, 8 px gaps · QWERTY layout",
+                    "alt": "Native keyboard overlay, medium keys",
+                    "caption": "Native on-screen touch keyboard · medium keys · QWERTY layout",
                 }
             ],
         }
@@ -654,7 +562,7 @@ __all__ = [
     "LAYER_HANDLE",
     "ROW_Y",
     "FONT_FILE",
-    "semibold",
+    "bold",
     "ascii_to_key_code",
     "key_code_to_ascii",
     "layer_gate",

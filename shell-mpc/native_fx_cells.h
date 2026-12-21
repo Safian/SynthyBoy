@@ -125,7 +125,7 @@ public:
     void suspend() noexcept { suspended_.store (true, std::memory_order_release); }
     bool suspended() const noexcept { return suspended_.load (std::memory_order_relaxed); }
 
-    void publish (int layout, const FxCell* cells, bool interactive = true) noexcept
+    void publish (int layout, const FxCell* cells, bool interactive = true, const int* readout = nullptr) noexcept
     {
         if (! interactive)
             suspend();
@@ -135,7 +135,11 @@ public:
             invalidate();
         for (int i = 0; i < CellCount; ++i)
         {
-            const uint32_t code = layout > 0 && cells != nullptr ? encode (cells[i]) : 0u;
+            uint32_t code = layout > 0 && cells != nullptr ? encode (cells[i]) : 0u;
+            // A disabled cell has no target or kind. Keep the optional display source
+            // in the same revision so a new source refreshes even an equal value.
+            if (layout > 0 && code == 0 && readout && readout[i] > 0 && readout[i] <= static_cast<int> (synthyboy::kMaxParams))
+                code = static_cast<uint32_t> (readout[i]) << kIndexBits;
             const uint64_t old = links_[i].load (std::memory_order_relaxed);
             if (code != static_cast<uint32_t> (old))
                 links_[i].store (next (old, code), std::memory_order_release);
@@ -214,7 +218,7 @@ public:
         pending_[current.slot].store ((current.link & kRevisionMask) | bits, std::memory_order_release);
     }
 
-    /** A row of the list panel (nativeListPanel) chose a value. The list hides the page, so the tab is left (the bank suspended, its input revisions renewed) before the page is updated again: the choice must survive both.
+    /** A row of the list popup (`nativeListOverlay`) chose a value. The list hides the page, so the tab is left (the bank suspended, its input revisions renewed) before the page is updated again: the choice must survive both.
         It is kept until the next take of the slot, which applies it when the slot still holds the same binding (target, source, kind), whatever the revision or the suspension. */
     void postList (Snapshot current, float value) noexcept
     {
@@ -224,7 +228,13 @@ public:
         value = std::clamp (value, 0.0f, 1.0f);
         uint32_t bits;
         std::memcpy (&bits, &value, sizeof bits);
-        listPending_[current.slot].store (kListSet | bits, std::memory_order_release);
+        // A list survives a renewed revision, but never a change of binding.
+        listPending_[current.slot].store ((current.link << 32) | bits, std::memory_order_release);
+    }
+
+    bool hasPending (int slot) const noexcept
+    {
+        return validSlot (slot) && pending_[slot].load (std::memory_order_acquire) != 0;
     }
 
     bool take (int slot, const FxCell& expected, float& value) noexcept
@@ -233,7 +243,8 @@ public:
             return false;
         if (const uint64_t list = listPending_[slot].exchange (0, std::memory_order_acq_rel); list != 0)
         {
-            if (expected.target >= 0 && encode (expected) == static_cast<uint32_t> (at (slot).link))
+            const auto binding = static_cast<uint32_t> (list >> 32);
+            if (expected.target >= 0 && encode (expected) == binding && binding == static_cast<uint32_t> (at (slot).link))
             {
                 const auto bits = static_cast<uint32_t> (list);
                 std::memcpy (&value, &bits, sizeof bits);
@@ -257,7 +268,6 @@ private:
     static constexpr int kIndexBits = 13;
     static constexpr uint32_t kIndexMask = (1u << kIndexBits) - 1;
     static constexpr uint64_t kRevisionMask = 0xffffffff00000000ull;
-    static constexpr uint64_t kListSet = 1ull << 32;
     static_assert (synthyboy::kMaxParams <= kIndexMask && kFxKindLast < 64);
     static uint32_t encode (const FxCell& cell) noexcept
     {
@@ -283,6 +293,44 @@ private:
     std::atomic<uint64_t> links_[CellCount] {}, reported_[CellCount] {}, pending_[CellCount] {}, listPending_[CellCount] {};
 };
 using FxCellBank = NativeCellBank<kFxSlotCount>;
+
+/** A preset change expires pending native edits even when every cell has
+    the same target in the new preset. Only the overlay publishes and takes. */
+template <int CellCount>
+class PresetCellBank : public NativeCellBank<CellCount>
+{
+public:
+    using Snapshot = typename NativeCellBank<CellCount>::Snapshot;
+
+    bool publishPreset (uint64_t preset, int layout, const FxCell* cells, const int* readout = nullptr) noexcept
+    {
+        const bool changed = ! matches (preset);
+        if (changed)
+        {
+            this->invalidate();
+            preset_.store (preset, std::memory_order_release);
+        }
+        this->publish (layout, cells, true, readout);
+        return changed;
+    }
+
+    bool matches (uint64_t preset) const noexcept
+    {
+        return preset_.load (std::memory_order_acquire) == preset;
+    }
+    void postForPreset (Snapshot current, float value, uint64_t preset) noexcept
+    {
+        if (matches (preset) && this->at (current.slot).link == current.link)
+            this->post (current, value);
+    }
+    bool takeForPreset (int slot, const FxCell& expected, float& value, uint64_t preset) noexcept
+    {
+        return matches (preset) && this->take (slot, expected, value);
+    }
+
+private:
+    std::atomic<uint64_t> preset_ { 0 };
+};
 
 /** Four retargeted left-column choice dropdowns (the fxheader Choice0 .. Choice3 handles). */
 class FxChoiceBank

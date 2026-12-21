@@ -1,4 +1,4 @@
-// SynthyBoy - MPC shell: no exception may leave a tick of a thread of the plugin (robustness review F2).
+// SynthyBoy - MPC shell: no exception may leave a tick of a thread of the plugin.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //

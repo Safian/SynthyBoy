@@ -9,10 +9,9 @@
 
 namespace synthyboy::fx
 {
-void Utility::prepare (double sampleRate, int maxBlock)
+void Utility::prepare (double sampleRate, int)
 {
     sampleRate_ = (sampleRate > 8000.0) ? sampleRate : 44100.0;
-    maxBlock_ = (maxBlock > 0) ? maxBlock : 512;
 
     dcBlockerL_.prepare (sampleRate_);
     dcBlockerR_.prepare (sampleRate_);

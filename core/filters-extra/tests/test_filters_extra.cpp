@@ -2072,7 +2072,7 @@ TEST (imported_mg_ladder_follows_measured_passband_and_drive)
 
 TEST (imported_phaser_follows_measured_notches_feedback_and_polarity)
 {
-    // the all-pass cutoff of the Phase48N at the knob 0.5 is 214.1 Hz; the gains are the reference captures (m-361) against the bypass
+    // the all-pass cutoff of the Phase48N at the knob 0.5 is 214.1 Hz; the gains are the reference captures against the bypass
     auto gainDb = [] (float hz, float reso, int stages, bool negative, float fc)
     {
         Filter f;
@@ -2243,7 +2243,7 @@ TEST (imported_phaser_hl6_variants_follow_phaser_stages_and_cutoff)
     CHECK (runPhsHL (146.8f, 0.0f, 0, false) > runPhsHL (146.8f, 0.0f, 8, true) + 6.0);
 }
 
-// The imported equaliser types add the Var gain of the band section to the dry part, 1 + 8 t^3 above the middle of Var and 1 - |t|^2.9 below it with t = 2 * (Var - 0.5) (m-425);
+// The imported equaliser types add the Var gain of the band section to the dry part, 1 + 8 t^3 above the middle of Var and 1 - |t|^2.9 below it with t = 2 * (Var - 0.5);
 // the native high EQ 12 keeps (var - 0.5) * 48 dB.
 TEST (imported_high_eq12_shelf_gain_follows_measured_var_law)
 {
@@ -2283,7 +2283,7 @@ TEST (imported_high_eq12_shelf_gain_follows_measured_var_law)
 }
 
 // The imported equaliser types (LEQ6, LEQ12, BEQ12, HEQ6, HEQ12) at the corner of knob 0.7 (2155 Hz) and Reso 50 % against the gain of the source measured on held notes of
-// one oscillator (m-425): the gain of the band at Var 100 % and Var 5 %, in dB at the given frequency.
+// one oscillator: the gain of the band at Var 100 % and Var 5 %, in dB at the given frequency.
 TEST (imported_eq_types_follow_measured_band_gain)
 {
     auto gainDb = [] (FilterType type, float var, float hz)
@@ -2329,7 +2329,7 @@ TEST (imported_eq_types_follow_measured_band_gain)
 }
 
 // The corner of the imported equaliser types follows MIDI 0 .. 22050 Hz over the Freq knob and the section is built by pole matching with the numerator of its type, so the
-// gain above 4 kHz follows the source (m-455): knob 0.8 (cutoff 4699 Hz) and 0.9 (10262 Hz), Reso 50 %, Var 100 %, gain in dB at the given frequency. The same corner with the
+// gain above 4 kHz follows the source: knob 0.8 (cutoff 4699 Hz) and 0.9 (10262 Hz), Reso 50 %, Var 100 %, gain in dB at the given frequency. The same corner with the
 // cookbook section gave -9.6 dB at 3401 Hz and 22.4 dB at 9016 Hz for HEQ12 at knob 0.9 against -14.3 and 24.4 dB of the source.
 TEST (imported_eq_types_follow_measured_band_gain_at_high_corners)
 {
@@ -2472,7 +2472,7 @@ TEST (imported_phaser_loop_saturation_compresses_a_loud_resonance_peak_and_leave
     // Voice path (classicDriveLoopKnee 1.1): the cubic stage also saturates the sum of the drive-scaled input and the resonance feedback. Phase48N at Drive 50 (gain 5.057, knee 0.997),
     // all-pass cutoff 3000 Hz, resonance 0.55, a sine at 700 Hz: the output rms against the run with a linear feedback (classicDriveLoopKnee 0, the FX rack path and the earlier voice path).
     // A quiet signal is unchanged (0 dB within 0.02); the loud sine of 0.8 without resonance falls by 0.17 dB (the knee of the sum is 1.1 times that of the input stage), the resonant ones of 0.3 by 0.42 dB
-    // (resonance 0.55) and 0.27 dB (0.9): values of this build; the reference level steps over Drive, Reso and volume are m-469.
+    // (resonance 0.55) and 0.27 dB (0.9): values of this build; the reference level steps over Drive, Reso and volume are not part of it.
     auto outRms = [] (float loopKnee, float resonance, float amplitude)
     {
         Filter f;

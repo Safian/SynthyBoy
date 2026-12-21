@@ -1,29 +1,26 @@
 name: CI
 
 on:
-  push:
-    branches: [main, develop]
-  pull_request:
-    branches: [main, develop]
+  workflow_dispatch:
+    inputs:
+      slow:
+        description: Include slow C++ tests and sanitizers
+        type: boolean
+        default: false
 
+permissions:
+  contents: read
+
+# The cross-compile and the shell-host tests need the MPC SDK headers, which are not in the repository: they run only locally (docs/dsp-knowledge/testing.md).
 jobs:
   build-and-test:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        id: checkout
         with:
           fetch-depth: 0
-
-      - name: Check MPC screen photos
-        env:
-          PHOTO_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
-        run: |
-          if [[ -n "$PHOTO_BASE" && ! "$PHOTO_BASE" =~ ^0+$ ]]; then
-            python3 scripts/screen_freshness.py --base "$PHOTO_BASE"
-          else
-            python3 scripts/screen_freshness.py
-          fi
 
       - name: Configure
         run: cmake -B build -S . -DSYNTHYBOY_BUILD_TESTS=ON
@@ -34,8 +31,13 @@ jobs:
       - name: Run C++ tests
         run: ctest --test-dir build -LE slow -E "^synthyboy_py_" --parallel 4 --output-on-failure
 
+      # Collect photo status even if software validation fails.
+      - name: Check MPC screen photos
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
+        run: python3 scripts/screen_freshness.py
+
   python-tests:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     # The reference artwork uses the Pillow wheel's FreeType rasterizer without system RAQM.
     container: python:3.13-slim-bookworm@sha256:f0fa218d5b06f9b9235024fa061cde2cb141f726de52134471053d2d9b5324a3
 
@@ -45,7 +47,7 @@ jobs:
           apt-get update
           apt-get install -y --no-install-recommends build-essential ca-certificates cmake git perl ripgrep rsync
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
 
@@ -69,3 +71,24 @@ jobs:
           # Checkout trusts the workspace only in its temporary Git config.
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           ctest --test-dir build -R "^synthyboy_py_" --parallel 4 --output-on-failure
+
+  slow-gates:
+    # Optional for a manual run.
+    if: ${{ inputs.slow }}
+    runs-on: ubuntu-24.04
+
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Configure
+        run: cmake -B build -S . -DSYNTHYBOY_BUILD_TESTS=ON
+
+      - name: Build
+        run: cmake --build build --parallel 2
+
+      # The Python job runs every script test, including slow ones, with the pinned artwork dependencies.
+      - name: Run the slow C++ tests
+        run: ctest --test-dir build -L slow -E "^synthyboy_py_" --parallel 2 --output-on-failure
+
+      - name: Run the sanitizers
+        run: scripts/test-sanitizers.sh all --jobs 2

@@ -72,7 +72,7 @@ const char* kSampleKbm = R"(! sample_432.kbm
 60
 69
 432.000000
-9
+12
 )";
 
 // Sample KBM with white-keys only mapping (black keys unmapped = 'x')
@@ -83,20 +83,20 @@ const char* kWhiteKeysKbm = R"(! white_keys.kbm
 60
 60
 261.625565
+12
+! Mapping entries (the white keys of the 12-note scale):
 0
-! Mapping entries (C=0, D=1, E=2, F=3, G=4, A=5, B=6):
-0
-x
-1
 x
 2
-3
 x
 4
-x
 5
 x
-6
+7
+x
+9
+x
+11
 )";
 
 // Sample AnaMark TUN string
@@ -266,6 +266,14 @@ TEST (Tuning_KnownScl_JustIntonation)
     CHECK_NEAR (t.frequencyForKey (72, 440.0) / fTonic, 2.0, 1e-9);
 }
 
+TEST (Tuning_Scl_EmptyDescriptionLine)
+{
+    // the description is the first line that is not a comment, and it may be empty
+    Tuning t;
+    CHECK (t.loadScl ("! empty.scl\n\n 2\n 3/2\n 2/1\n").ok());
+    CHECK_EQ (t.scaleSize(), 2);
+}
+
 TEST (Tuning_Kbm_RemappingAndReferenceNote)
 {
     // 1. Reference note retuning: A4 (69) at 432 Hz
@@ -310,6 +318,77 @@ TEST (Tuning_Kbm_RemappingAndReferenceNote)
         CHECK (fB4 > fA4);
         CHECK_NEAR (fC5, fC4 * 2.0, 1e-9);
     }
+}
+
+TEST (Tuning_Kbm_FormalOctaveAndReferenceDegree)
+{
+    // 1. The template mapping of the Scala documentation on the 12-TET scale is plain 12-TET:
+    //    header line 7 is the formal octave degree (12), the degree of the reference note (69)
+    //    comes from the mapping itself.
+    {
+        Tuning t;
+        CHECK (t.loadKbm ("12\n0\n127\n60\n69\n440.0\n12\n0\n1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n11\n").ok());
+        CHECK_EQ (t.mapping().formalOctaveDegree, 12);
+        for (int k = 0; k < kNumKeys; ++k)
+            CHECK_NEAR (t.frequencyForKey (k, 440.0) / standard12TET (k), 1.0, 1e-12);
+    }
+
+    // 2. A formal octave of 24 degrees: adjacent mapping patterns are two octaves apart.
+    {
+        Tuning t;
+        CHECK (t.loadKbm ("12\n0\n127\n60\n60\n100.0\n24\n0\n1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n11\n").ok());
+        CHECK_EQ (t.mapping().formalOctaveDegree, 24);
+        CHECK_NEAR (t.frequencyForKey (60, 440.0), 100.0, 1e-9);
+        CHECK_NEAR (t.frequencyForKey (61, 440.0), 100.0 * std::pow (2.0, 1.0 / 12.0), 1e-9);
+        CHECK_NEAR (t.frequencyForKey (72, 440.0), 400.0, 1e-9);
+        CHECK_NEAR (t.frequencyForKey (48, 440.0), 25.0, 1e-9);
+    }
+
+    // 3. The reference note lies in another repeat of the pattern than the middle note.
+    {
+        Tuning t;
+        CHECK (t.loadKbm ("12\n0\n127\n48\n69\n440.0\n12\n0\n1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n11\n").ok());
+        CHECK_NEAR (t.frequencyForKey (69, 440.0), 440.0, 1e-9);
+        CHECK_NEAR (t.frequencyForKey (48, 440.0), 440.0 * std::pow (2.0, -21.0 / 12.0), 1e-9);
+    }
+
+    // 4. A linear mapping (size 0) ignores the formal octave degree.
+    {
+        Tuning t;
+        CHECK (t.loadKbm ("0\n0\n127\n60\n69\n440.0\n7\n").ok());
+        for (int k = 0; k < kNumKeys; ++k)
+            CHECK_NEAR (t.frequencyForKey (k, 440.0) / standard12TET (k), 1.0, 1e-12);
+    }
+
+    // 5. An unmapped reference note is an error, and the tuning stays as it was.
+    {
+        Tuning t;
+        const ParseResult res = t.loadKbm ("2\n0\n127\n60\n61\n440.0\n12\n0\nx\n");
+        CHECK_EQ (res.error, ParseError::invalidMapping);
+        CHECK (t.isDefault());
+
+        KeyboardMapping m = KeyboardMapping::defaultMapping (12);
+        m.mapSize = 2;
+        m.keys = { 0, kUnmappedKey };
+        m.referenceNote = 61;
+        CHECK (! m.isValid());
+        m.referenceNote = 62;
+        CHECK (m.isValid());
+    }
+
+    // 6. Serialising writes the formal octave degree back on header line 7.
+    {
+        Tuning t1;
+        CHECK (t1.loadKbm ("12\n0\n127\n60\n60\n100.0\n24\n0\n1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n11\n").ok());
+        Tuning t2;
+        CHECK (t2.loadKbm (t1.toKbm()).ok());
+        CHECK_EQ (t2.mapping().formalOctaveDegree, 24);
+        CHECK_NEAR (t2.frequencyForKey (72, 440.0), 400.0, 1e-9);
+    }
+
+    // 7. The default mappings carry the scale size as the formal octave degree.
+    CHECK_EQ (KeyboardMapping::defaultMapping (12).formalOctaveDegree, 12);
+    CHECK_EQ (KeyboardMapping::defaultMapping (19).formalOctaveDegree, 19);
 }
 
 TEST (Tuning_TunFile_Parsing)

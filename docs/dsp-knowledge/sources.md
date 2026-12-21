@@ -1,12 +1,14 @@
 # Opened sources
 
-Only sources that were opened and read go here (title, where, what part, what it is
-used for). Sources named from memory in earlier research (Bristow-Johnson, Brandt, Dattorro,
-Bencina, Zavalishin, the MPE and SFZ specifications, ARM Cortex-A17 documentation) are NOT here
-until opened.
+Record only material actually consulted. Identify the section read and the claim it supports. Unopened leads are listed separately.
 
 | Source | Part | Used for |
 |---|---|---|
+| [PortAudio, Writing a Callback Function](https://portaudio.com/docs/v19-doxydocs/writing_a_callback.html) | Callback constraints | Avoid allocation, I/O and unpredictable waits in audio processing. |
+| [Arm, Coding for Neon](https://developer.arm.com/community/arm-community-blogs/b/architectures-and-processors-blog/posts/coding-for-neon---part-1-load-and-stores) | Interleaving and deinterleaving | Match stereo state layout to lane operations. |
+| [LLVM vectorizers](https://llvm.org/docs/Vectorizers.html) | Diagnostics, reductions | Inspect missed vectorization and preserve floating point operation order. |
+| [Linux deadline scheduling](https://docs.kernel.org/scheduler/sched-deadline.html) | Scheduling algorithm and bandwidth management | A parallel worker needs an execution budget and admission control to guarantee a deadline. |
+| [AMD GPUOpen, The Importance of Audio in VR](https://gpuopen.com/learn/importance-audio-vr/) | Asynchronous compute and CU reservation | Convolution is parallelizable. The AMD driver reservation mechanism provides no guarantee on Mali. |
 | Audio EQ Cookbook, W3C Working Group Note 08 June 2021, ed. Raymond Toy, adapted from R. Bristow-Johnson's cookbook — https://www.w3.org/TR/audio-eq-cookbook/ | whole page (sec. 1-2) | biquad EQ / filter coefficients |
 | "Practical Considerations for Antiderivative Anti-Aliasing" (CCRMA notebook, author not named on the page) — https://ccrma.stanford.edu/~jatin/Notebooks/adaa.html | up to 2nd-order ADAA (page cut off after) | first-order ADAA and its ill-conditioning fallback |
 | "MPE: MIDI Polyphonic Expression" overview, MIDI Association (M1-100-UM v1.1) — https://midi.org/midi-polyphonic-expression-mpe | whole page | identity of the spec: v1.1 replaces RP-053 v1.0 with no technical change |
@@ -24,9 +26,7 @@ Coefficients come from the bilinear transform with prewarping; BW to Q: `1/Q = 2
 **ADAA notebook (CCRMA).** First order: `y[n] = (F1(x[n]) - F1(x[n-1])) / (x[n] - x[n-1])`, F1 the antiderivative of the
 nonlinearity. When `|x[n] - x[n-1]|` is below a tolerance (the page's code: 1e-5) use `f((x[n] + x[n-1]) / 2)`. Hard clip:
 `F1(x) = x^2 / 2` for `|x| <= 1`, `x sgn(x) - 1/2` outside. First order alone leaves significant aliasing; the page
-suggests combining it with modest (2x) oversampling — consistent with our measured 5.91 dB on Zero-Square
-([antialiasing.md](antialiasing.md)) and decision D1 (2x stage on XL/desktop).
-
+suggests combining it with modest (2x) oversampling. See [the engine policy and measurements](antialiasing.md).
 
 ## Read from the PDFs (text extracted with macOS PDFKit, Dattorro Fig. 1 / Table 2 checked as images)
 

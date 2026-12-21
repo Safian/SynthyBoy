@@ -32,12 +32,12 @@ public:
         pending_[filter - 1] = { points, generation };
     }
 
-    bool take (Batch& out)
+    bool read (bool consume, Batch& out)
     {
         std::lock_guard<std::mutex> guard (mutex_);
         if (pending_[0].points.empty() && pending_[1].points.empty())
             return false;
-        out = std::exchange (pending_, {});
+        out = consume ? std::exchange (pending_, {}) : pending_;
         return true;
     }
 

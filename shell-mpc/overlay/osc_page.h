@@ -124,7 +124,7 @@ public:
             }
             display_.draw (sb, r, false, plot, nativeRootPower ? &header : nullptr, faces, hostOwnsFrame);
             if (marks_.any())
-                marks_.draw (sb, r);
+                marks_.draw (sb, r, osc_.mapCurveRect());
             display_.draw (sb, r, true, plot);
         }
     }
@@ -152,6 +152,7 @@ public:
             if (ev.kind == TouchEvent::Up)
             {
                 nativePointer_ = false;
+                heldSetting_ = -1;
                 nativePress_ = {-1, -1};
             }
             else if (std::abs (ev.x - pressX_) + std::abs (ev.y - pressY_) > 6)
@@ -161,6 +162,7 @@ public:
         if (ev.kind == TouchEvent::Down)
         {
             nativePointer_ = false;
+            heldSetting_ = -1;
             nativePress_ = {-1, -1};
             nativeMenu_ = -1;
         }
@@ -189,12 +191,29 @@ public:
                 return false;
             }
             if (inSettingAperture (ev.x, ev.y))
+            {
                 osc_.focusNativeSetting (ev.x, ev.y, inst);
+                // A host drag can span a type change. Keep its original slot disarmed
+                // until release if it starts representing a different engine parameter.
+                namespace n = nativeui::osc;
+                const auto items = osc_.nativeSettingsItems();
+                for (int field : { n::AbcPosition, n::AbcDensity, n::AbcLength })
+                {
+                    const int slot = n::abcSettingIndex (field);
+                    if (const auto* item = items[slot]; item && item->cell.rect.contains (ev.x, ev.y))
+                    {
+                        heldSetting_ = slot;
+                        heldTarget_ = item->param;
+                        heldPreset_ = preset_;
+                        break;
+                    }
+                }
+            }
             const int field = osc_.nativeDetailFieldAt (ev.x, ev.y);
             osc_.focusNativeDetail (field, inst);
             nativeMenu_ = osc_.nativeDetailMenu (field);
             nativePress_ = osc_.nativeModTarget (ev.x, ev.y);
-            nativePointer_ = nativePress_.first >= 0;
+            nativePointer_ = heldSetting_ >= 0 || nativePress_.first >= 0;
             pressX_ = ev.x;
             pressY_ = ev.y;
             pressAt_ = nowMs;
@@ -216,7 +235,7 @@ public:
     }
     void tick (double nowMs, UiStack& stack, IInstanceView& inst)
     {
-        if (nativePress_.first >= 0 && nowMs - pressAt_ >= 600.0)
+        if (nativePress_.first >= 0 && nowMs - pressAt_ >= ui::kLongPressMs)
         {
             const auto target = std::exchange (nativePress_, std::pair<int, int> {-1, -1});
             if (inst.stateGeneration() == preset_ && isInstanceOn (inst, sel_) && target == osc_.nativeModTarget (pressX_, pressY_))
@@ -233,14 +252,14 @@ public:
         }
     }
     bool fingerDown() const noexcept { return osc_.fingerDown() || nativePress_.first >= 0; }
-    void dropGesture() noexcept { osc_.dropGesture(); nativePress_ = {-1, -1}; nativePointer_ = false; nativeMenu_ = -1; }
+    void dropGesture() noexcept { osc_.dropGesture(); nativePress_ = {-1, -1}; nativePointer_ = false; heldSetting_ = -1; nativeMenu_ = -1; }
     void setNativeActionPopup (IInstanceView& inst, int action) noexcept
     {
         if (action == -1 || ! nativeModal_)
             inst.setNativeOscDetailMenu (action == -1 ? -1 : nativeMenu_ >= 0 ? nativeMenu_ : -2);
         nativeModal_ = action != -1;
     }
-    void forgetQGroup() noexcept { osc_.forgetQGroup(); }
+    void forgetQGroup() noexcept { osc_.forgetQGroup(); display_.onShown(); }
     void closeOwnedList (UiStack& stack, IInstanceView& inst) { osc_.closeOwnedList (stack, inst); }
     void leftTab (IInstanceView& inst)
     {
@@ -490,6 +509,12 @@ private:
         for (int slot = 0; slot < n::kSettingsAll; ++slot)
             if (const auto* item = items[slot])
                 fields[slot] = OscUi::nativeSettingsBinding (*item);
+        if (heldSetting_ >= 0 && (heldTarget_ < 0 || heldTarget_ != fields[heldSetting_].target || heldPreset_ != preset_ || ! powered))
+        {
+            heldTarget_ = -1;
+            fields[heldSetting_] = {};
+            nativePress_ = {-1, -1};
+        }
         if (view >= n::SettingsWavetable || view == n::SettingsNoiseSample)
             inst.setNativeOscAbcState (osc_.nativeWarpMask(), osc_.nativeSourceLabel());
         inst.setNativeOscSettings (osc_.selection(), view, fields.data());
@@ -595,6 +620,8 @@ private:
     uint64_t preset_ = 0;
     std::pair<int, int> nativePress_ {-1, -1};
     bool nativePointer_ = false, nativeDetailPublished_ = false, nativeModal_ = false;
+    int heldSetting_ = -1, heldTarget_ = -1;
+    uint64_t heldPreset_ = 0;
     int pressX_ = 0, pressY_ = 0, nativeMenu_ = -1;
     double pressAt_ = 0.0;
     bool nativeSelector_ = false, nativeRouting_ = false, nativePublished_ = false, nativeGroundReady_ = false;

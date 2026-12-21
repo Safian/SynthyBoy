@@ -17,12 +17,7 @@
  #define SB_GRAIN_NEON 0
 #endif
 
-// The scalar kernel and the vector kernel must compute the same bits: no fused multiply-add in either, on any compiler / CPU.
-#if defined(__clang__)
- #pragma clang fp contract(off)
-#elif defined(__GNUC__)
- #pragma GCC optimize ("fp-contract=off")
-#endif
+// No fused multiply-add: -ffp-contract=off comes from synthyboy_apply_cxx_flags (root CMakeLists.txt).
 
 namespace synthyboy
 {
@@ -335,7 +330,6 @@ void GranularVoice::spawn (const GrainParams& p, int delay, int age, double head
     {
         norm = (overlap == 1.0) ? 1.0f : static_cast<float> (1.0 / std::sqrt (overlap));
     }
-    lastNorm_ = norm;
     static const float kCenterCos = std::cos (0.78539816f) * 1.41421356f;
     static const float kCenterSin = std::sin (0.78539816f) * 1.41421356f;
     float panCos, panSin;

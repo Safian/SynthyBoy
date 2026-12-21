@@ -16,7 +16,7 @@
 
 namespace synthyboy_mpc
 {
-/** The macro (0 .. 7) a parameter of the engine's table is (macro.1 .. macro.8), -1 for any other parameter. */
+/** The macro (0 .. 15) a parameter of the engine's table is (macro.1 .. macro.16), -1 for any other parameter. */
 inline int macroOfParam (int tableIndex) noexcept
 {
     struct Map
@@ -83,7 +83,7 @@ public:
         due_[macro] = true;
     }
     /** The requests not taken yet: have[m] says whether macro m has one, names[m] is it. true when there is any. */
-    bool take (std::string names[synthyboy::kNumMacros], bool have[synthyboy::kNumMacros], uint64_t generations[synthyboy::kNumMacros])
+    bool read (bool consume, std::string names[synthyboy::kNumMacros], bool have[synthyboy::kNumMacros], uint64_t generations[synthyboy::kNumMacros])
     {
         bool any = false;
         std::lock_guard<std::mutex> g (mutex_);
@@ -94,7 +94,7 @@ public:
             {
                 names[m] = name_[m];
                 generations[m] = generation_[m];
-                due_[m] = false;
+                if (consume) due_[m] = false;
                 any = true;
             }
         }

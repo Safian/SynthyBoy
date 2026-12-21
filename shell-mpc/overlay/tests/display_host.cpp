@@ -334,9 +334,8 @@ int main()
         TempDir dir;
         FakePlane fp;
         FakeFrame frame; frame.views = testlayout::kViews;
-        CpuCurveRenderer renderer;
         FakeInstance inst;
-        SynthyBoyController ctl (fp, frame, renderer, dir.paths(), Timing(), 10.0, nullptr, nullptr, &testlayout::pageSet());
+        SynthyBoyController ctl (fp, frame, dir.paths(), Timing(), 10.0, nullptr, nullptr, &testlayout::pageSet());
         ctl.attach (&inst);
         double now = 0.0;
         auto run = [&] (double ms) { const double end = now + ms; while (now < end) { now += 10.0; ctl.tick (now); } };
@@ -344,7 +343,7 @@ int main()
         check (! ctl.rotationKnown() && ! fp.planeOn, "rotation " + std::to_string (rot) + ": nothing on screen: the rotation is not known yet and nothing is shown");
         frame.setAll (true, rot);
         run (400);
-        check (ctl.rotationKnown() && ctl.rotation() == rot && fp.planeOn && fp.lastRect == uiRectToPanel (rot, Rect { testlayout::kViews[0].region.x, testlayout::kViews[0].region.y, testlayout::kViews[0].region.w, testlayout::kViews[0].region.h }, 800, 1280),
+        check (ctl.rotationKnown() && ctl.rotation() == rot && fp.planeOn && fp.lastRect == uiRectToPanel (rot, Rect { 0, 0, layout::kScreenW, layout::kScreenH }, 800, 1280),
               "rotation " + std::to_string (rot) + ": found from the markers of the view on screen, and the plane is where that rotation says");
         run (1100);
         const std::string st = dir.read ("status.txt");
@@ -370,14 +369,13 @@ int main()
         frame.panelH = 800;
         fp.panelW = 1280;
         fp.panelH = 800;
-        CpuCurveRenderer renderer;
         FakeInstance inst;
-        SynthyBoyController ctl (fp, frame, renderer, dir.paths(), Timing(), 10.0, nullptr, nullptr, &testlayout::pageSet());
+        SynthyBoyController ctl (fp, frame, dir.paths(), Timing(), 10.0, nullptr, nullptr, &testlayout::pageSet());
         ctl.attach (&inst);
         frame.setAll (true, rot);
         double now = 0.0;
         for (int i = 0; i < 50; ++i) { now += 10.0; ctl.tick (now); }
-        const Rect ui { testlayout::kViews[0].region.x, testlayout::kViews[0].region.y, testlayout::kViews[0].region.w, testlayout::kViews[0].region.h };
+        const Rect ui { 0, 0, layout::kScreenW, layout::kScreenH };
         check (ctl.rotationKnown() && ctl.rotation() == rot && fp.planeOn && fp.lastRect == uiRectToPanel (rot, ui, 1280, 800), "rotation " + std::to_string (rot) + " (a landscape panel): found, the plane rectangle is the UI rectangle turned accordingly");
     }
     {
@@ -385,9 +383,8 @@ int main()
         TempDir dir;
         FakePlane fp;
         FakeFrame frame; frame.views = testlayout::kViews;
-        CpuCurveRenderer renderer;
         FakeInstance inst;
-        SynthyBoyController ctl (fp, frame, renderer, dir.paths(), Timing(), 10.0, nullptr, nullptr, &testlayout::pageSet());
+        SynthyBoyController ctl (fp, frame, dir.paths(), Timing(), 10.0, nullptr, nullptr, &testlayout::pageSet());
         ctl.attach (&inst);
         frame.setAll (true, 90);
         frame.setAll (true, 270);
@@ -406,9 +403,8 @@ int main()
         FakeFrame frame; frame.views = testlayout::kViews;
         frame.readable = false;
         frame.fatal = "display discovery failed: no free overlay plane on CRTC 82";
-        CpuCurveRenderer renderer;
         FakeInstance inst;
-        SynthyBoyController ctl (fp, frame, renderer, dir.paths(), Timing(), 10.0, nullptr, nullptr, &testlayout::pageSet());
+        SynthyBoyController ctl (fp, frame, dir.paths(), Timing(), 10.0, nullptr, nullptr, &testlayout::pageSet());
         ctl.attach (&inst);
         double now = 0.0;
         for (int i = 0; i < 10; ++i) { now += 10.0; ctl.tick (now); }
@@ -421,9 +417,8 @@ int main()
         FakePlane fp;
         fp.spares = { 52, 58 };
         FakeFrame frame; frame.views = testlayout::kViews;
-        CpuCurveRenderer renderer;
         FakeInstance inst;
-        SynthyBoyController ctl (fp, frame, renderer, dir.paths(), Timing(), 10.0, nullptr, nullptr, &testlayout::pageSet());
+        SynthyBoyController ctl (fp, frame, dir.paths(), Timing(), 10.0, nullptr, nullptr, &testlayout::pageSet());
         ctl.attach (&inst);
         frame.setAll (true, 90);
         double now = 0.0;
@@ -452,8 +447,8 @@ int main()
         check (ctl.disabled() && ctl.state().find ("taken by another program") != std::string::npos && fp.countOf ("disable") == disablesBefore, "no spare plane left: the module disables itself with the reason, and still leaves the plane alone");
     }
     {
-        // the pace follows the display: the gap of the pictures is the grid's (2 vblanks of the measured period), not a constant. The step returns when the next one is due: the gap less
-        // the time the drawing took and a slack; the two displays are drawn the same way, so the difference of the two answers is the difference of the grids (35.42 - 33.33 ms)
+        // A step subtracts its own measured draw cost and a fixed slack from the grid interval.
+        // Add back that cost before comparing displays, since scheduler delays differ between runs.
         auto due = [] (double period, bool follow)
         {
             TempDir dir;
@@ -462,11 +457,10 @@ int main()
             fp.pace.stride = 2;
             fp.pace.vblank = true;
             FakeFrame frame; frame.views = testlayout::kViews;
-            CpuCurveRenderer renderer;
             FakeInstance inst;
             Timing t;
             t.followDisplayPace = follow;
-            SynthyBoyController ctl (fp, frame, renderer, dir.paths(), t, 10.0, nullptr, nullptr, &testlayout::pageSet());
+            SynthyBoyController ctl (fp, frame, dir.paths(), t, 10.0, nullptr, nullptr, &testlayout::pageSet());
             ctl.attach (&inst);
             frame.setAll (true, 90);
             double now = 0.0, wait = 0.0;
@@ -476,7 +470,12 @@ int main()
                 inst.set ("filter1.cutoff", 500.0f + static_cast<float> (i * 97 % 3000));
                 wait = ctl.tick (now);
             }
-            return wait;
+            ctl.shutdown();
+            const std::string status = dir.read ("status.txt");
+            const std::string key = "work_peak_ms: ";
+            const auto peak = status.find (key);
+            check (peak != std::string::npos, "shutdown reports the draw cost used for the last deadline");
+            return peak == std::string::npos ? wait : wait + std::stod (status.substr (peak + key.size()));
         };
         const double xl = due (17.711, true), k61 = due (16.667, true), fixed = due (17.711, false), fixed2 = due (16.667, false);
         check (std::fabs ((xl - k61) - 2.0 * (17.711 - 16.667)) < 0.8, "the next picture is due after the grid's gap: 2.09 ms later on the 56.46 Hz display than on a 60 Hz one (measured here: " + std::to_string (xl - k61) + ")");
@@ -488,9 +487,8 @@ int main()
         TempDir dir;
         FakePlane fp;
         FakeFrame frame; frame.views = testlayout::kViews;
-        CpuCurveRenderer renderer;
         FakeInstance inst;
-        SynthyBoyController ctl (fp, frame, renderer, dir.paths(), Timing(), 10.0, nullptr, nullptr, &testlayout::pageSet());
+        SynthyBoyController ctl (fp, frame, dir.paths(), Timing(), 10.0, nullptr, nullptr, &testlayout::pageSet());
         ctl.attach (&inst);
         frame.setAll (true, 90);
         double now = 0.0;
@@ -524,9 +522,8 @@ int main()
         TempDir dir;
         FakePlane fp;
         FakeFrame frame; frame.views = testlayout::kViews;
-        CpuCurveRenderer renderer;
         FakeInstance inst;
-        SynthyBoyController ctl (fp, frame, renderer, dir.paths(), Timing(), 10.0, nullptr, nullptr, &testlayout::pageSet());
+        SynthyBoyController ctl (fp, frame, dir.paths(), Timing(), 10.0, nullptr, nullptr, &testlayout::pageSet());
         ctl.attach (&inst);
         frame.setAll (true, 90);
         double now = 0.0;

@@ -8,6 +8,8 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <cerrno>
+#include <cctype>
 #include <cstdlib>
 #include <fstream>
 #include <sstream>
@@ -21,6 +23,63 @@
 #include "../safe_file.h"
 
 namespace synthyboy_mpc { namespace overlay {
+
+// Same discovery for the clock hint and read-only diagnostics. No writes or
+// governor changes are made by the lookup itself.
+template<class Accept>
+inline std::string findGpuDevfreq(const std::string& root,Accept accept)
+{
+    std::string result;
+    if(DIR* d=::opendir(root.c_str()))
+    {
+        while(const dirent* e=::readdir(d))
+        {
+            const std::string n=e->d_name;
+            if(n.empty()||n[0]=='.'||n.find("gpu")==std::string::npos)continue;
+            const std::string p=root+"/"+n;
+            if(accept(p)){result=p;break;}
+        }
+        ::closedir(d);
+    }
+    return result;
+}
+inline long readGpuFrequency(const std::string& root="/sys/class/devfreq")
+{
+    long hz=-1;
+    findGpuDevfreq(root,[&](const std::string& p){return safefile::readInt((p+"/cur_freq").c_str(),hz)&&hz>0;});
+    return hz>0?hz:-1;
+}
+
+// Rockchip devfreq load may be an integer percent or "28@300000000Hz".
+// Do not infer utilisation from frequency, or report zero for an absent node.
+inline int parseGpuLoad(const char* text) noexcept
+{
+    if(!text)return -1;
+    while(std::isspace(static_cast<unsigned char>(*text)))++text;
+    if(!std::isdigit(static_cast<unsigned char>(*text)))return -1;
+    char* end=nullptr;errno=0;const auto n=std::strtol(text,&end,10);
+    if(errno||n<0||n>100)return -1;
+    if(*end=='%')++end;
+    else if(*end=='@')
+    {
+        const char* freq=++end;if(!std::isdigit(static_cast<unsigned char>(*freq)))return -1;
+        while(std::isdigit(static_cast<unsigned char>(*end)))++end;
+        if(end[0]!='H'||end[1]!='z')return -1;
+        end+=2;
+    }
+    while(std::isspace(static_cast<unsigned char>(*end)))++end;
+    return *end? -1:static_cast<int>(n);
+}
+inline int readGpuLoad(const std::string& root="/sys/class/devfreq")
+{
+    int percent=-1;
+    findGpuDevfreq(root,[&](const std::string& p){
+        char text[128]{};
+        if(safefile::readSmall((p+"/load").c_str(),text,sizeof text)<=0)return false;
+        percent=parseGpuLoad(text);return percent>=0;
+    });
+    return percent;
+}
 
 class GpuClock
 {
@@ -40,26 +99,12 @@ public:
         if (opened_)
             return ! node_.empty();
         opened_ = true;
-        node_.clear();
-        if (DIR* d = ::opendir (root_.c_str()))
-        {
-            while (const dirent* e = ::readdir (d))
-            {
-                const std::string n = e->d_name;
-                if (n.empty() || n[0] == '.' || n.find ("gpu") == std::string::npos)
-                    continue;
-                const std::string p = root_ + "/" + n;
-                if (::access ((p + "/min_freq").c_str(), W_OK) == 0 && ::access ((p + "/available_frequencies").c_str(), R_OK) == 0)
-                {
-                    node_ = p;
-                    break;
-                }
-            }
-            ::closedir (d);
-        }
+        node_=findGpuDevfreq(root_,[](const std::string& p){
+            return ::access((p+"/min_freq").c_str(),W_OK)==0&&::access((p+"/available_frequencies").c_str(),R_OK)==0;
+        });
         if (node_.empty())
             return false;
-        // the clocks the GPU offers (a sysfs file: at most 4 KB of it are read); every number written into min_freq below is one of these (robustness review F16: a file in /tmp must not choose what goes into sysfs)
+        // the clocks the GPU offers (a sysfs file: at most 4 KB of it are read); every number written into min_freq below is one of these (a file in /tmp must not choose what goes into sysfs)
         std::vector<long long> f;
         {
             char text[4096];

@@ -1,6 +1,5 @@
 // SynthyBoy - MPC plugin-drawn layer: the THEME. Every colour, gradient, line width, font size, corner radius and spacing the components and the views draw with is in one table (struct Look);
-// the components take their numbers from here and from nowhere else. Three looks (look 1 .. 3) are three tables, not branches in the code: they differ in how bold the colour is (and how much
-// light), and in how the instance colours are handed out, all of them in the same neon direction: a quiet dark ground, the colour in the signal and in the values.
+// the components take their numbers from here and from nowhere else. Package palettes supply the active values through `theme.neon` in Content/colors.json + Content/sizes.json.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
@@ -10,6 +9,8 @@
 
 #include <cstdint>
 #include <cstring>
+
+#include "../overlay/sdf_face.h"
 
 namespace synthyboy_mpc { namespace ui { namespace theme {
 
@@ -42,6 +43,8 @@ struct Look
     float afterglow;                          // the display keeps this share (0 .. 1) of its previous picture under the new one (a trail; 0 = none, in every look: the feedback layer works, but the bloom of the picture is part of what it keeps and a trail of it washes the display out; it costs about 2 ms more a picture, see "Observed on the device")
     // ---- type (pixels per em)
     float fTitle, fValue, fLabel, fItem, fSmall, fMin;
+    // ---- type faces (the weight of each size above, sdf::Face of the UI font: regular or bold; a text takes the size and the face of its token: `pen.textLeft (box, s, T.fSmall, col, T.fMin, T.faceSmall)`)
+    overlay::sdf::Face faceTitle, faceValue, faceLabel, faceItem, faceSmall;
     // ---- shape (pixels)
     float rBlock, rControl, rChip;
     int gap, pad;
@@ -53,6 +56,7 @@ struct Look
 inline uint32_t kNativeCanvas = 0;
 /** The ONE page-title size: every page (host captions and overlay drawing) writes its title in it, in the text colour. */
 inline float kPageTitleSize = 0.0f;
+inline float kStandardDialDiameter = 0.0f;
 
 inline Look makeNamedLook (const char* name) noexcept
 {
@@ -62,8 +66,6 @@ inline Look makeNamedLook (const char* name) noexcept
 }
 
 inline Look kLook1 = makeNamedLook ("neon");
-inline Look kLook2 = makeNamedLook ("aurora");
-inline Look kLook3 = makeNamedLook ("plasma");
 
 /** The LEVEL OF DETAIL, next to the look: how much of the drawing is made (the number of frames of the wavetable stack, of unison hairlines, the spectrum, the soft light passes, the afterglow).
     "full" is the designed, richest picture; "reduced" is what a machine that cannot keep it within its frame time gets (the plugin chooses from the measured frame time of the GPU helper; a file
@@ -86,8 +88,6 @@ inline const Detail& D() noexcept { return *g_detail; }
 inline int detailLevel() noexcept { return g_detail == &kDetailReduced ? 2 : 1; }
 
 inline const Look* g_look = &kLook1;
-/** The active look (1 .. 3; anything else selects look 1). The views read it on every draw: switching is one pointer. */
-inline void setLook (int n) noexcept { g_look = n == 2 ? &kLook2 : (n == 3 ? &kLook3 : &kLook1); }
 inline const Look& L() noexcept { return *g_look; }
 
 /** An 0xRRGGBB colour with an alpha (0 .. 255) as 0xRRGGBBAA. */

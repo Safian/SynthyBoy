@@ -46,16 +46,15 @@ KeyboardMapping KeyboardMapping::defaultMapping (int scaleSize) noexcept
     {
         m.referenceNote = 69;
         m.referenceFrequency = kDefaultA4;
-        m.scaleDegreeForReference = 9;
     }
     else
     {
         m.referenceNote = 60;
         // Frequency of Middle C in 12-TET A4=440: 440 * 2^(-9/12)
         m.referenceFrequency = kDefaultA4 * std::pow (2.0, -9.0 / 12.0);
-        m.scaleDegreeForReference = 0;
     }
 
+    m.formalOctaveDegree = scaleSize;
     return m;
 }
 
@@ -77,6 +76,13 @@ bool KeyboardMapping::isValid() const noexcept
         return false;
     if (mapSize > 0 && keys.size() < static_cast<size_t> (mapSize))
         return false;
+
+    if (mapSize > 0)
+    {
+        const int64_t rM = floorMod64 (referenceNote - middleNote, mapSize);
+        if (keys[static_cast<size_t> (rM)] == kUnmappedKey)
+            return false;
+    }
 
     return true;
 }
@@ -207,7 +213,34 @@ void Tuning::recalculateTable() noexcept
         return std::pow (periodRatio, static_cast<double> (q)) * baseRatio;
     };
 
-    const double refRatio = ratioForDegree (static_cast<int64_t> (mapping_.scaleDegreeForReference));
+    auto degreeOfKey = [&] (int k, int64_t& degree) noexcept -> bool
+    {
+        if (mapping_.mapSize == 0)
+        {
+            degree = static_cast<int64_t> (k) - static_cast<int64_t> (mapping_.middleNote);
+            return true;
+        }
+
+        const int64_t m = static_cast<int64_t> (mapping_.mapSize);
+        const int64_t deltaKey = static_cast<int64_t> (k) - static_cast<int64_t> (mapping_.middleNote);
+        const int64_t qM = floorDiv64 (deltaKey, m);
+        const int64_t rM = floorMod64 (deltaKey, m);
+
+        const int degInCycle = mapping_.keys[static_cast<size_t> (rM)];
+        if (degInCycle == kUnmappedKey)
+            return false;
+
+        degree = qM * static_cast<int64_t> (mapping_.formalOctaveDegree) + static_cast<int64_t> (degInCycle);
+        return true;
+    };
+
+    int64_t refDegree = 0;
+    if (! degreeOfKey (mapping_.referenceNote, refDegree))
+    {
+        setDefault();
+        return;
+    }
+    const double refRatio = ratioForDegree (refDegree);
     if (refRatio <= 0.0 || ! std::isfinite (refRatio))
     {
         setDefault();
@@ -223,25 +256,10 @@ void Tuning::recalculateTable() noexcept
         }
 
         int64_t degree = 0;
-        if (mapping_.mapSize == 0)
+        if (! degreeOfKey (k, degree))
         {
-            degree = static_cast<int64_t> (k) - static_cast<int64_t> (mapping_.middleNote);
-        }
-        else
-        {
-            const int64_t m = static_cast<int64_t> (mapping_.mapSize);
-            const int64_t deltaKey = static_cast<int64_t> (k) - static_cast<int64_t> (mapping_.middleNote);
-            const int64_t qM = floorDiv64 (deltaKey, m);
-            const int64_t rM = floorMod64 (deltaKey, m);
-
-            const int degInCycle = mapping_.keys[static_cast<size_t> (rM)];
-            if (degInCycle == kUnmappedKey)
-            {
-                table_[k] = 0.0;
-                continue;
-            }
-
-            degree = qM * static_cast<int64_t> (n) + static_cast<int64_t> (degInCycle);
+            table_[k] = 0.0;
+            continue;
         }
 
         const double keyRatio = ratioForDegree (degree);

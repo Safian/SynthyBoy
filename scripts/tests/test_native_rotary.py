@@ -18,7 +18,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import validate_synthyboy_skin as validator  # noqa: E402
 import components.native.rotary.rotary as rotary  # noqa: E402
 from components.native.level.level import dial_geometry, render_dial_frame  # noqa: E402
-from components.style import rgb  # noqa: E402
+from components.style import dim_artwork, rgb  # noqa: E402
 
 from jsonschema import Draft7Validator  # noqa: E402
 
@@ -62,10 +62,15 @@ class TestNativeRotary(unittest.TestCase):
         self.assertEqual((data["version"], data["knobType"], data["imageScale"], data["dragOrientation"]), (4, "RotatingImage", 1.0, "Vertical"))
         self.assertEqual(list(ring["componentData"]["data"]), ["version", "imageType", "colour", "image", "numFrames", "handleName"])   # SDK 6.6 key order
         self.assertEqual(ring["bounds"]["acceptsHWFocus"], "No")
-        disabled = rotary.dial_definition(disabled=True)
-        self.assertTrue(disabled["ignoreMousePresses"] and disabled["disableCoarseDataWheel"])
-        self.assertEqual(disabled["componentsData"][1]["componentData"]["data"]["dragOrientation"], "None")
-        self.assertEqual([c["bounds"]["acceptsHWFocus"] for c in disabled["componentsData"]], ["No", "No"])
+        for polarity in rotary.POLARITIES:
+            disabled = rotary.dial_definition(polarity, disabled=True)
+            self.assertTrue(disabled["ignoreMousePresses"] and disabled["disableCoarseDataWheel"])
+            face, = disabled["componentsData"]
+            self.assertEqual(face["bounds"]["acceptsHWFocus"], "No")
+            self.assertEqual(face["componentData"]["type"], "Image")
+            data = face["componentData"]["data"]
+            self.assertEqual((data["imageType"], data["handleName"], data["numFrames"]), ("FilmStrip", "Data", 49))
+            self.assertEqual(data["image"], rotary.ring_name(polarity, disabled=True))
         with self.assertRaises(ValueError):
             rotary.dial_definition("Both")
 
@@ -86,9 +91,17 @@ class TestNativeRotary(unittest.TestCase):
             decoded = 0
             for name in written:
                 with Image.open(Path(folder) / name) as picture:
-                    frames = rotary.RING_FRAMES if "_ring_" in name else 1
+                    frames = rotary.frame_count("_disabled_" in name) if "_ring_" in name else 1
                     self.assertEqual(picture.size, (rotary.REFERENCE, rotary.REFERENCE * frames), name)
                     decoded += picture.width * picture.height * 4
+            for polarity in rotary.POLARITIES:
+                with Image.open(Path(folder) / rotary.ring_name(polarity, disabled=True)) as strip:
+                    size = rotary.REFERENCE
+                    for value in (0.0, 0.25, 0.5, 0.75, 1.0):
+                        y = round(value * (rotary.DISABLED_FRAMES - 1)) * size
+                        face = strip.crop((0, y, size, y + size))
+                        expected = dim_artwork(render_dial_frame(size, value, bipolar=polarity == "BiPolar"))
+                        self.assertEqual(face.tobytes(), expected.tobytes(), (polarity, value))
             self.assertLess(decoded, 6 * 1024 * 1024)   # the 22 film strips it replaces decode to 47 MB
             with Image.open(Path(folder) / rotary.CLEAR_NAME) as clear:
                 self.assertEqual(clear.convert("RGBA").getextrema()[3], (0, 0))

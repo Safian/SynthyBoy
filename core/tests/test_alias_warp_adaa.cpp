@@ -133,12 +133,12 @@ TEST (classic_wavetable_warps_match_measured_reference_points)
     CHECK_EQ (sample (kWarpDistSoftSatClassic, 0.4f, 0.0f), 0.4f);
     CHECK_NEAR (sample (kWarpDistSoftSatClassic, 0.5f, 0.25f), 0.875f, 0.003f);
     CHECK_EQ (sample (kWarpDistSoftSatClassic, 0.3f, 0.5f), 1.0f);
-    // Soft Clip (m-524): one curve F of the input scaled by 1 + 3 amount^3 measured at nine amounts: F (0.5) = 0.5031, F (1) = 0.836, F (1.5) = 1.004, F (3) = 1.220, odd
+    // Soft Clip: one curve F of the input scaled by 1 + 3 amount^3 measured at nine amounts: F (0.5) = 0.5031, F (1) = 0.836, F (1.5) = 1.004, F (3) = 1.220, odd
     CHECK_NEAR (sample (kWarpDistSoftClipClassic, 0.5f, 0.0f), 0.5031f, 0.006f);
     CHECK_NEAR (sample (kWarpDistSoftClipClassic, 0.25f, 1.0f), 0.836f, 0.006f);
     CHECK_NEAR (sample (kWarpDistSoftClipClassic, -0.375f, 1.0f), -1.004f, 0.006f);
     CHECK_NEAR (sample (kWarpDistSoftClipClassic, 0.75f, 1.0f), 1.220f, 0.006f);
-    // Diode 2 (m-512): the reference output over the scaled input u = x (1 + 19 amount) from a sine of amplitude 0.005 .. 1 at amounts 0 and 1: F (0.1) = 0.1078, F (1) = 0.8406,
+    // Diode 2: the reference output over the scaled input u = x (1 + 19 amount) from a sine of amplitude 0.005 .. 1 at amounts 0 and 1: F (0.1) = 0.1078, F (1) = 0.8406,
     // F (-1) = -0.9189, F (2) = 0.6955, F (-2) = -0.9382, the plateau 0.5700 above and -0.6760 below u = 2.6
     CHECK_NEAR (sample (kWarpDistDiode2Classic, 0.005f, 1.0f), 0.1078f, 0.004f);
     CHECK_NEAR (sample (kWarpDistDiode2Classic, 0.05f, 1.0f), 0.8406f, 0.01f);
@@ -148,7 +148,7 @@ TEST (classic_wavetable_warps_match_measured_reference_points)
     CHECK_NEAR (sample (kWarpDistDiode2Classic, 0.5f, 1.0f), 0.5700f, 0.003f);
     CHECK_NEAR (sample (kWarpDistDiode2Classic, -0.5f, 1.0f), -0.6760f, 0.003f);
     CHECK_EQ (sample (kWarpDistDiode2Classic, 0.0f, 0.5f), 0.0f);
-    // Diode 1 (m-513): odd, the identity at amount 0, small-signal gain 1 + 152 a up to a = 0.125: F (0.005; 0.05) = 0.0409, F (0.02; 0.5) = 0.3605, F (0.02; 1) = 0.7027, F (1; 1) = 0.9812
+    // Diode 1: odd, the identity at amount 0, small-signal gain 1 + 152 a up to a = 0.125: F (0.005; 0.05) = 0.0409, F (0.02; 0.5) = 0.3605, F (0.02; 1) = 0.7027, F (1; 1) = 0.9812
     CHECK_NEAR (sample (kWarpDistDiode1Classic, 0.375f, 0.0f), 0.375f, 0.002f);
     CHECK_NEAR (sample (kWarpDistDiode1Classic, 0.005f, 0.05f), 0.0409f, 0.004f);
     CHECK_NEAR (sample (kWarpDistDiode1Classic, 0.02f, 0.5f), 0.3605f, 0.01f);

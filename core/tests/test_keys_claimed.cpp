@@ -30,7 +30,7 @@ struct Setting { const char* key; float v; };
 
 std::unique_ptr<IEngine> make (const std::vector<Setting>& s)
 {
-    auto e = createSynthEngine();
+    auto e = createEngine();
     e->setParam (kParamMasterPolyphony, 16.0f);
     e->prepare (kSr, 256, qualityForTier (Tier::high));
     for (const Setting& x : s)

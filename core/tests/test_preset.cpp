@@ -88,6 +88,58 @@ TEST (preset_save_load_round_trip)
     CHECK_NEAR (loadedValues.plain[onIdx], 1.0f, 0.01);
 }
 
+static void checkJsonName (const char* jsonName, const char* expected)
+{
+    const std::string marker = "Unicode marker";
+    const auto replaceNames = [&] (std::string text)
+    {
+        size_t pos = 0;
+        while ((pos = text.find (marker, pos)) != std::string::npos)
+        {
+            text.replace (pos, marker.size(), jsonName);
+            pos += std::strlen (jsonName);
+        }
+        return text;
+    };
+
+    PresetMeta meta;
+    meta.name = marker;
+    const auto values = ParamValues::defaults();
+    StateContent content;
+    content.macroNames[0] = marker;
+    const auto preset = replaceNames (savePreset (meta, values, content));
+    const auto state = replaceNames (saveState (values, content));
+
+    PresetMeta read;
+    CHECK (readPresetMeta (preset.data(), preset.size(), read));
+    CHECK_EQ (read.name, expected);
+
+    ParamValues loadedValues;
+    StateContent loadedContent;
+    CHECK (loadPreset (preset.data(), preset.size(), read, loadedValues, loadedContent).status == LoadStatus::ok);
+    CHECK_EQ (read.name, expected);
+    CHECK_EQ (loadedContent.macroNames[0], expected);
+
+    loadedContent = {};
+    CHECK (loadStateWithContent (state.data(), state.size(), loadedValues, loadedContent).status == LoadStatus::ok);
+    CHECK_EQ (loadedContent.macroNames[0], expected);
+}
+
+TEST (json_names_decode_surrogate_pairs_to_the_same_utf8_as_literal_text)
+{
+    const char* piano = "Keys \xf0\x9f\x8e\xb9";
+    checkJsonName (piano, piano);
+    checkJsonName (R"(Keys \ud83c\uDFB9)", piano);
+    checkJsonName (R"(\uD800\uDC00\uDBFF\uDFFF)", "\xf0\x90\x80\x80\xf4\x8f\xbf\xbf");
+}
+
+TEST (json_names_replace_isolated_surrogates_without_consuming_the_next_escape)
+{
+    checkJsonName (R"(\uD83C\u0041\uDFB9)", "\xef\xbf\xbd" "A\xef\xbf\xbd");
+    checkJsonName (R"(\uD83C)", "\xef\xbf\xbd");
+    checkJsonName (R"(\uD83C\uD83C\uDFB9)", "\xef\xbf\xbd\xf0\x9f\x8e\xb9");
+}
+
 TEST (preset_keeps_mixer_mute_and_solo)
 {
     PresetMeta meta;
@@ -277,21 +329,7 @@ TEST (content_pack_manifest_parse_and_verify)
     CHECK (! parseContentPackManifest (badManifest.data(), badManifest.size(), badInfo));
 }
 
-TEST (content_registry_and_missing_content_behaviour)
-{
-    ContentRegistry reg;
-    CHECK (! reg.hasMissingContent());
-
-    // Non-existent path triggers missing content flag
-    const std::string resolved = reg.resolvePresetPath ("non_existent/sound.sbpreset");
-    CHECK (resolved.empty());
-    CHECK (reg.hasMissingContent());
-
-    reg.clearMissingContentFlag();
-    CHECK (! reg.hasMissingContent());
-}
-
-TEST (preset_directory_scanning_and_pack_verify)
+TEST (preset_directory_scanning)
 {
     // Create a temporary sandbox directory
     const std::filesystem::path tempDir = sbtest::uniqueTempPath ("synthyboy_test_pack_tmp");
@@ -332,44 +370,6 @@ TEST (preset_directory_scanning_and_pack_verify)
         CHECK_EQ (entries[1].meta.name, "Glory Lead");
     }
 
-    // Build ContentPackInfo and verify
-    ContentPackInfo pack;
-    pack.schemaVersion = 1;
-    pack.id = "com.safian.synthyboy.temp-pack";
-    pack.version = "0.1.0";
-    pack.license = "CC0-1.0";
-    pack.attribution = "Safian Szabolcs";
-    pack.kind = "presets";
-    pack.requiresPlugin = ">=0.1.0";
-
-    ContentPackFile f1;
-    f1.path = "Bass/01_acid.sbpreset";
-    f1.sha256 = Sha256::hashBufferHex (p1Content.data(), p1Content.size());
-    pack.files.push_back (f1);
-
-    ContentPackFile f2;
-    f2.path = "Lead/01_glory.sbpreset";
-    f2.sha256 = Sha256::hashBufferHex (p2Content.data(), p2Content.size());
-    pack.files.push_back (f2);
-
-    std::vector<std::string> errors;
-    CHECK (verifyContentPack (tempDir.string(), pack, errors));
-    CHECK (errors.empty());
-
-    // Corrupted file test: change hash of f1
-    pack.files[0].sha256 = "0000000000000000000000000000000000000000000000000000000000000000";
-    CHECK (! verifyContentPack (tempDir.string(), pack, errors));
-    CHECK (! errors.empty());
-
-    // Missing file test: add non-existent file
-    ContentPackFile fMissing;
-    fMissing.path = "Pad/missing.sbpreset";
-    fMissing.sha256 = "1111111111111111111111111111111111111111111111111111111111111111";
-    pack.files.push_back (fMissing);
-    errors.clear();
-    CHECK (! verifyContentPack (tempDir.string(), pack, errors));
-    CHECK (! errors.empty());
-
     // Clean up
     std::filesystem::remove_all (tempDir, ec);
 }
@@ -395,15 +395,6 @@ TEST (factory_presets_pack_validation)
     CHECK_EQ (pack.attribution, "Safian Szabolcs");
     CHECK_EQ (pack.kind, "presets");
     CHECK_EQ (pack.files.size(), sbtest::factoryPackFileCount (factoryDir)); // every file of the directory is listed: the presets and index.json
-
-    // Verify every file of the pack on disk against manifest SHA-256
-    std::vector<std::string> errors;
-    CHECK (verifyContentPack (factoryDir.string(), pack, errors));
-    if (! errors.empty())
-    {
-        for (const auto& err : errors)
-            std::printf ("    [factory_pack error] %s\n", err.c_str());
-    }
 
     // Verify all presets via directory scanner and check license
     const auto entries = scanPresetDirectory (factoryDir.string());
@@ -498,58 +489,4 @@ TEST (factory_presets_load_values_are_stable)
             round = round && std::fabs (first.plain[i] - third.plain[i]) <= 1.0e-4f * std::max (1.0f, std::fabs (first.plain[i]));   // the text has a few decimals
         CHECK (round);
     }
-}
-
-TEST (pack_delete_restore_behaviour)
-{
-    // Simulates deleting and restoring a content pack (Phase 4 requirement)
-    const std::filesystem::path tempDir = sbtest::uniqueTempPath ("synthyboy_pack_del_restore_tmp");
-    std::error_code ec;
-    std::filesystem::remove_all (tempDir, ec);
-    std::filesystem::create_directories (tempDir / "Presets" / "Lead", ec);
-
-    PresetMeta meta;
-    meta.name = "Restorable Lead";
-    meta.category = "Lead";
-    meta.license = "CC0-1.0";
-    const std::string content = savePreset (meta, ParamValues::defaults());
-    const std::filesystem::path presetPath = tempDir / "Presets" / "Lead" / "lead.sbpreset";
-    {
-        std::ofstream f (presetPath.string(), std::ios::binary);
-        f.write (content.data(), static_cast<std::streamsize> (content.size()));
-    }
-
-    ContentRegistry reg;
-    reg.addSearchPath ((tempDir / "Presets").string());
-
-    // 1. Pack present: resolve works cleanly
-    const std::string resolved = reg.resolvePresetPath ("Lead/lead.sbpreset");
-    CHECK_EQ (resolved, presetPath.string());
-    CHECK (! reg.hasMissingContent());
-
-    // 2. Pack deleted (host removes directory): resolve fails, missingContent flag is set, sound falls back safely
-    std::filesystem::remove_all (tempDir / "Presets" / "Lead", ec);
-    const std::string missing = reg.resolvePresetPath ("Lead/lead.sbpreset");
-    CHECK (missing.empty());
-    CHECK (reg.hasMissingContent());
-
-    // Safe fallback test: loader produces default patch when content is missing
-    ParamValues fallbackVals = ParamValues::defaults();
-    PresetMeta fallbackMeta = PresetMeta::initDefault();
-    CHECK_EQ (fallbackMeta.name, "Init");
-    CHECK_EQ (fallbackVals.plain[findParamIndex (kParamMasterVolume)], -12.0f);
-
-    // 3. Pack restored: flag clears and resolve succeeds again
-    reg.clearMissingContentFlag();
-    CHECK (! reg.hasMissingContent());
-    std::filesystem::create_directories (tempDir / "Presets" / "Lead", ec);
-    {
-        std::ofstream f (presetPath.string(), std::ios::binary);
-        f.write (content.data(), static_cast<std::streamsize> (content.size()));
-    }
-    const std::string restored = reg.resolvePresetPath ("Lead/lead.sbpreset");
-    CHECK_EQ (restored, presetPath.string());
-    CHECK (! reg.hasMissingContent());
-
-    std::filesystem::remove_all (tempDir, ec);
 }

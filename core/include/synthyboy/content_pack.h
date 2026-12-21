@@ -40,34 +40,4 @@ bool parseContentPackManifest (const void* data, size_t size, ContentPackInfo& o
 
 /** Serializes a ContentPackInfo into a valid contentpack.json string. */
 std::string serializeContentPackManifest (const ContentPackInfo& info);
-
-/** Writes contentpack.json into packDirectory atomically. Returns true on success. */
-bool writeContentPackManifest (const std::string& packDirectory, const ContentPackInfo& info);
-
-/** Verifies that all files declared in info exist in packDirectory and their SHA-256 matches.
-    Appends error descriptions to errorsOut. Returns true if all files matched. */
-bool verifyContentPack (const std::string& packDirectory, const ContentPackInfo& info, std::vector<std::string>& errorsOut);
-
-/** Content registry: tracks installed content packs, missing-content flags and content resolution. */
-class ContentRegistry
-{
-public:
-    ContentRegistry();
-
-    void addSearchPath (const std::string& path);
-    void rescanPacks();
-
-    /** Returns true if any content reference could not be resolved since last clear. */
-    bool hasMissingContent() const noexcept { return missingContentFlag_; }
-    void clearMissingContentFlag() noexcept { missingContentFlag_ = false; }
-    void markMissingContent() noexcept { missingContentFlag_ = true; }
-
-    /** Resolves a preset file path by relative pack path or name. Returns empty string and marks missing content if not found. */
-    std::string resolvePresetPath (const std::string& relativePath);
-
-private:
-    std::vector<std::string> searchPaths_;
-    std::vector<ContentPackInfo> packs_;
-    bool missingContentFlag_ = false;
-};
 } // namespace synthyboy

@@ -15,7 +15,7 @@ namespace sections
 {
 Totals& totals() noexcept
 {
-    static Totals t;
+    static thread_local Totals t;
     return t;
 }
 
@@ -47,6 +47,9 @@ void sectionRead (int index, double& totalMs, unsigned long long& calls) noexcep
     totalMs = index >= 0 && index < synth::sections::kCount ? static_cast<double> (t.ns[index]) * 1.0e-6 : 0.0;
     calls = index >= 0 && index < synth::sections::kCount ? t.calls[index] : 0;
 }
+
+double sectionOscMs(int oscillator) noexcept
+{ return oscillator>=0&&oscillator<4?static_cast<double>(synth::sections::totals().oscNs[oscillator])*1.0e-6:0.0; }
 
 unsigned long long sectionChildCalls (int index) noexcept
 {

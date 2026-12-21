@@ -382,7 +382,7 @@ TEST (imported_plain_decimator_follows_the_measured_dc_gate_response)
         CHECK_NEAR (classicwt::halfbandSample (0.0f, 0.0f, state), expected, 3.0e-6f);
 }
 
-// The standard-profile start draws of serial 0..4 (isolated sine, zero detune, hard-panned lanes; m-407): the first value is the common draw, the second the oscillator lane draw.
+// The standard-profile start draws of serial 0..4 (isolated sine, zero detune, hard-panned lanes): the first value is the common draw, the second the oscillator lane draw.
 TEST (imported_standard_profile_start_draws_come_from_the_measured_table)
 {
     using classicwt::PrngProfile;
@@ -400,7 +400,7 @@ TEST (imported_standard_profile_start_draws_come_from_the_measured_table)
     CHECK (classicwt::standardDraws (PrngProfile::noiseGen, 0, 1, 2, row));
     CHECK_EQ (row[0], uint16_t { 64318 });
     CHECK_EQ (row[1], uint16_t { 56373 });
-    // by the keys held at the start (m-414): the same serial reads another row, serials up to 11 exist, a row needs at least as many serials as held keys
+    // by the keys held at the start: the same serial reads another row, serials up to 11 exist, a row needs at least as many serials as held keys
     CHECK (classicwt::standardDraws (PrngProfile::noiseGenHeld1, 1, 3, 2, row));
     CHECK_EQ (row[0], uint16_t { 12128 });
     CHECK_EQ (row[1], uint16_t { 7700 });
@@ -417,7 +417,7 @@ TEST (imported_standard_profile_start_draws_come_from_the_measured_table)
     CHECK (! classicwt::isStandardFamily (PrngProfile::hyperFree));
 }
 
-// The start draws of a monophonic note by the number of routed LFOs (isolated sine, zero detune, hard-panned lanes; m-408): the same values at every note, no serial.
+// The start draws of a monophonic note by the number of routed LFOs (isolated sine, zero detune, hard-panned lanes): the same values at every note, no serial.
 TEST (imported_monophonic_start_draws_follow_the_routed_lfo_count)
 {
     using classicwt::PrngProfile;
@@ -930,6 +930,38 @@ TEST (classic_oscillator_advances_its_phase_at_zero_level)
     audible.getPhases (expected);
     muted.getPhases (actual);
     CHECK_EQ (actual[0], expected[0]);
+}
+
+TEST (wt_osc_muted_voice_keeps_every_unison_lane_at_the_limit)
+{
+    TestRng r (19);
+    const auto tables = makeTables (r);
+    constexpr double rate = 48000.0;
+    constexpr int maxLanes = WtOsc::kMaxVoices;
+    for (int law : { 0, 1 })
+    {
+        WtOsc muted, reference;
+        Rng mutedRng, referenceRng;
+        muted.start (0.25f, 0.0f, mutedRng);
+        reference.start (0.25f, 0.0f, referenceRng);
+        OscTick t;
+        t.wt = tables[0].get();
+        t.active = true;
+        t.level = 1.0f;
+        t.law = law;
+        t.semis = 81.0f;
+        t.detuneSemis = 0.8f;
+        for (int voices : { maxLanes - 1, maxLanes, maxLanes, maxLanes + 1 })
+        {
+            t.voices = voices;
+            reference.update (t, rate, referenceRng);
+            CHECK (muted.deferSilentVoice (t, rate, false));
+            const int expectedLanes = std::min (voices, maxLanes);
+            CHECK (muted.laneInc (expectedLanes - 1) != muted.laneInc (0));
+            for (int lane = 0; lane < maxLanes; ++lane)
+                CHECK_EQ (muted.laneInc (lane), reference.laneInc (lane));
+        }
+    }
 }
 
 // A directed case of the early-out of a silent oscillator: the level is 0 for the first periods of a note (pitch, frame and pan keep moving, the morph age would reach the rebuild period in
@@ -2174,7 +2206,7 @@ TEST (imported_classic_kfm_tz_leaves_the_phase_to_the_frequency_accumulator)
 
 TEST (imported_classic_kpwm_holds_the_first_sample_of_the_unfiltered_frame)
 {
-    // Classic kPWM: after the step the reference holds the first sample of the table frame at full bandwidth, whatever the pitch (m-451: held / gain -0.28721, -0.00440, -0.02865
+    // Classic kPWM: after the step the reference holds the first sample of the table frame at full bandwidth, whatever the pitch (held / gain -0.28721, -0.00440, -0.02865
     // against the frame samples -0.28723, -0.00440, -0.02855 at warp 50 %; the engine held the band limited value of the level of the note, +0.0102 against +0.0190 at 95 %).
     // The cosine series 1 / h has the value of its harmonic sum at phase 0, which differs strongly between the levels.
     std::vector<std::vector<float>> cosine (1, std::vector<float> (Wavetable::kCycle / 2 + 1));
@@ -2286,4 +2318,22 @@ TEST (imported_voice_level_draw_rows_set_rank_zero_of_every_oscillator)
         o.getPhases (ph);
         CHECK_NEAR (static_cast<double> (ph[0]) / 4294967296.0, 27546.0 / 65536.0, 1.0e-5);
     }
+}
+
+// docs/dsp-knowledge/noise.md: the colour constants were tuned at 44.1 kHz; at that rate makeNoiseColour returns the literals themselves, bit for bit,
+// and at another rate it rescales them (the white gain by sqrt (rate / 44100), a pole a to a ^ (44100 / rate)).
+TEST (noise_colour_at_44k1_is_the_literal_constants_and_another_rate_rescales_them)
+{
+    const synthyboy::synth::NoiseColour literal;
+    const synthyboy::synth::NoiseColour at44 = synthyboy::synth::makeNoiseColour (44100.0);
+    CHECK (std::memcmp (&at44, &literal, sizeof literal) == 0);
+    CHECK_EQ (literal.white, 1.0f);
+    CHECK_EQ (literal.pinkA[0], 0.99765f);
+    CHECK_EQ (literal.geigerP, 0.0008f);
+    CHECK_EQ (literal.tapeDelay, 1);
+
+    const synthyboy::synth::NoiseColour at88 = synthyboy::synth::makeNoiseColour (88200.0);
+    CHECK_NEAR (at88.white, std::sqrt (2.0f), 1.0e-6f);
+    CHECK_NEAR (at88.pinkA[0], std::sqrt (literal.pinkA[0]), 1.0e-6f);
+    CHECK (std::memcmp (&at88, &literal, sizeof literal) != 0);
 }

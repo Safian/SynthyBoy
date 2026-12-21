@@ -26,10 +26,14 @@ class ITuningSource;
 namespace synthyboy
 {
 /**
- * A synthesis engine. Shells and UIs only see this interface; engine implements it.
+ * A synthesis engine. Shells and UIs only see this interface.
  *
- * Threading: prepare / reset / destruction are called while no process() runs. setParam, getParam and activeVoices
- * may be called from any thread at any time (lock free); process() is called from one audio thread at a time.
+ * Threading: prepare / reset / destruction are called while no process() runs. getParam and activeVoices may be called
+ * from any thread at any time (lock free); process() is called from one audio thread at a time. setParam may be called
+ * from any thread at any time and is lock free when the engine was prepared with QualityConfig::realtime (the content a
+ * parameter needs is then built in the background). Without it (offline render, tests) setParam does that work in the
+ * calling thread before it returns: it may allocate, build a wavetable spectrum or rebuild the content under the content
+ * writer's lock; nothing is thrown to the caller (a failed allocation there ends the process).
  */
 /** What an engine can tell about its voices and the keys it believes are held (diagnostics: the status file of the MPC shell, the note storm tests). All values as of the end of the last
     process(); the counters count since prepare() / reset (never wrap in practice). */
@@ -78,12 +82,12 @@ public:
     virtual void reset() = 0;
 
     /** Restarts the free running phases of the effects (the LFOs of chorus, flanger, phaser) at the beginning of their cycle, as at time 0 (message thread or between two process () calls). reset ()
-        does not do it (the frozen goldens of the version 2 sound depend on the phase a reset leaves); a caller that wants a render that does not depend on the renders before it (the parameter
+        does not do it (the frozen goldens depend on the phase a reset leaves); a caller that wants a render that does not depend on the renders before it (the parameter
         audit) calls it after reset (). The default does nothing (engine has no such effects). */
     virtual void restartEffectPhases() noexcept {}
 
     /** Silences the sounding notes and flushes the tails of the effects at once (the host transport stopped). Audio thread,
-        between two process () calls: no allocation, the parameters, the controllers and the content stay as they are. The default does nothing (engine). */
+        between two process () calls: no allocation, the parameters, the controllers and the content stay as they are. The default does nothing. */
     virtual void silence() noexcept {}
 
     /** Sets a parameter (plain value, constrained to the parameter's range); unknown ids and NaN are ignored. */
@@ -147,7 +151,7 @@ public:
      */
     virtual void process (const Event* events, int numEvents, float* left, float* right, int numFrames) noexcept = 0;
 
-    /** The knobs whose modulated value the display wants (GROUPA2 WP-17): table indices, at most LiveValues::kMaxTargets (the rest is ignored). Any thread, lock free;
+    /** The knobs whose modulated value the display wants: table indices, at most LiveValues::kMaxTargets (the rest is ignored). Any thread, lock free;
         the audio thread takes the list over at the end of its next block. */
     virtual void setReadoutTargets (const int* /*paramIndices*/, int /*count*/) noexcept {}
     /** The display shows the level meters of the SOURCE strips (LiveValues::stripPeak[0 .. 6]: Sub, A, B, C, Noise, Filter 1, Filter 2): call it at least every few frames while they are on screen. The engine measures the
@@ -156,6 +160,8 @@ public:
     virtual void requestMeters() noexcept {}
     /** Copies the live values of the last blocks (readout.h). Any thread, lock free; false (nothing written) for an engine that has none. */
     virtual bool copyReadout (LiveValues& /*out*/) const noexcept { return false; }
+    /** Single atomic read of the evaluated mixer routing closure and masks (zero when unavailable). */
+    virtual uint32_t mixerRouteSnapshot() const noexcept { return 0; }
 
     /** Not real time (the host's thread, the display thread; never the audio thread): builds on the calling thread whatever the CURRENT parameter values need and prepare () left to a background thread
         (the engine: the built-in wavetables the oscillators name). Call it after a state or program was applied. A no-op for an engine that builds everything in prepare (). */
@@ -202,39 +208,35 @@ public:
     /** True if any output sample exceeded +-1.8 since the previous call (clearing the flag); false on engines without a safety limit. */
     virtual bool takeClipFlag() noexcept { return false; }
 
-    /** Mixer channel strip solo and mute monitoring controls (lock-free, realtime safe). */
-    virtual void setMixerSolo (int /*strip*/, bool /*solo*/) noexcept {}
-    virtual void setMixerMute (int /*strip*/, bool /*mute*/) noexcept {}
+    /** Mixer channel strip solo and mute state readback (lock-free, realtime safe). */
     virtual bool mixerSolo (int /*strip*/) const noexcept { return false; }
     virtual bool mixerMute (int /*strip*/) const noexcept { return false; }
-    virtual void clearMixerSolo() noexcept {}
-    virtual void clearMixerMute() noexcept {}
     /** Sets both masks at once (bit i = strip i, bits above the ten strips are ignored): what a loaded preset or project chunk does. 0, 0 clears. */
     virtual void setMixerMasks (unsigned /*mute*/, unsigned /*solo*/) noexcept {}
 };
 
-/** The engine written for this project (always built; the only engine on iOS). */
-std::unique_ptr<IEngine> createSynthEngine();
-/** Engine, benchmark only: the time of a block by section. Available only in a build with SYNTHYBOY_SECTION_TIMING (otherwise sectionTimingAvailable () is false and the
-    totals stay zero). Totals are exclusive times in ms over all blocks since sectionReset (); read between blocks. sectionClockCostNs (): the measured cost of one scope. */
+/** Engine, development only: the time of a block by section. Available only in a build with SYNTHYBOY_SECTION_TIMING (otherwise sectionTimingAvailable () is false and the
+    totals stay zero). Totals are exclusive times in ms over all blocks since sectionReset () on the calling render thread; read between blocks on that thread. sectionClockCostNs (): the measured cost of one scope. */
 bool sectionTimingAvailable() noexcept;
 int sectionCount() noexcept;
 const char* sectionName (int index) noexcept;
 void sectionReset() noexcept;
 void sectionRead (int index, double& totalMs, unsigned long long& calls) noexcept;
+/** Inclusive render time of physical oscillator A..D (0..3); not additive to exclusive section totals. */
+double sectionOscMs(int oscillator) noexcept;
 double sectionClockCostNs() noexcept;
 /** The scopes of other sections entered directly inside section `index` since sectionReset (). A scope reads the clock twice: about one read lands in its own time and
     about one in the time of the section around it, so a section with many small sections inside looks dearer than it is by childCalls x half the cost of a scope. */
 unsigned long long sectionChildCalls (int index) noexcept;
 
-/** SynthEngine only: the unison voices per oscillator at tier low (see SynthEngine::setLowTierUnisonCap; 0 = no cap, default 3). False if `engine` is not a SynthEngine. */
-bool setLowTierUnisonCap (IEngine& engine, int voices) noexcept;
-/** SynthEngine only: pad pressure to Filter 1 cutoff modulation depth (0 = off, 1 = +36 semitones at full pressure). False if `engine` is not a SynthEngine. */
-bool setPadPressureToCutoff (IEngine& engine, float amount01) noexcept;
+/** SynthEngine only: the unison voices per oscillator at tier low (see SynthEngine::setLowTierUnisonCap; 0 = no cap, default 3). */
+void setLowTierUnisonCap (IEngine& engine, int voices) noexcept;
+/** SynthEngine only: pad pressure to Filter 1 cutoff modulation depth (0 = off, 1 = +36 semitones at full pressure). */
+void setPadPressureToCutoff (IEngine& engine, float amount01) noexcept;
 /** SynthEngine only: keep (default) or drop the spectral morph spread across the unison voices at tier low (see SynthEngine::setLowTierMorphSpread). */
-bool setLowTierMorphSpread (IEngine& engine, bool keep) noexcept;
+void setLowTierMorphSpread (IEngine& engine, bool keep) noexcept;
 /** SynthEngine only: the fade of a stolen voice at tier low in seconds (default 0.003; 0.05 = as at medium / high). */
-bool setLowTierKillFade (IEngine& engine, float seconds) noexcept;
+void setLowTierKillFade (IEngine& engine, float seconds) noexcept;
 /** SynthEngine only, for measurements: switches off ways the engine saves work without changing the sound, so that one binary can be measured with and without each
     (bench/tier_bench.cpp --no-fx-mute, --scalar-filters). Bits of `off`: kSavingFxMute = an effect whose mix is exactly 0 is processed all the same (FxModule::process),
     kSavingVectorFilters = the voice filters run their scalar loops also where a vector kernel exists, kSavingVectorWarp = the oversampled samples of a
@@ -251,14 +253,12 @@ bool setLowTierKillFade (IEngine& engine, float seconds) noexcept;
     kSavingZeroVoice = skip audio DSP on active voices whose output volume is zero while preserving envelope, LFO, modulation, phase, release, and steal progression.
     kSavingFxSilentRack = an effect rack runs on zeros for ever instead of going to sleep after 20 s of zero input and an output below -120 dBFS (FxChain::setSilentSkip;
     this one is not the same samples: the tail below -120 dBFS is played instead of zeros, and a rack that slept wakes with the state it fell asleep with).
-    Default 0 (every saving on). False if `engine` is not a SynthEngine. */
+    Default 0 (every saving on). */
 enum Saving : uint32_t { kSavingFxMute = 1u << 0, kSavingVectorFilters = 1u << 1, kSavingVectorWarp = 1u << 2, kSavingContentKernels = 1u << 3,
                             kSavingVoiceControl = 1u << 4, kSavingParamDiff = 1u << 5,
                             kSavingVcgCache = 1u << 6, kSavingLfoDisplay = 1u << 7, kSavingReadoutCadence = 1u << 8,
                             kSavingOscSimple = 1u << 9, kSavingZeroVoice = 1u << 10, kSavingFxSilentRack = 1u << 11 };
-bool setSavingsOff (IEngine& engine, uint32_t off) noexcept;
-
-#define SYNTHYBOY_HAS_VOICE_COUNT_GAIN 1
+void setSavingsOff (IEngine& engine, uint32_t off) noexcept;
 
 constexpr float kVoiceCountAlphaDefault = 0.5f;
 
@@ -268,6 +268,6 @@ void setVoiceCountAlpha (IEngine& engine, float alpha) noexcept;
 /** SynthEngine only: the smoothed voice-count gain of the last control period. Any thread, lock free. */
 float voiceCountGain (const IEngine& engine) noexcept;
 
-/** Creates the engine (the engine; there is only one). */
+/** Creates the engine. */
 std::unique_ptr<IEngine> createEngine();
 } // namespace synthyboy

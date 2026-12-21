@@ -14,7 +14,7 @@ from pathlib import Path
 
 from PIL import Image, ImageChops, ImageOps
 
-from device import XL, Unavailable, navigate, recognise
+from device import Unavailable, navigate, recognise
 from shard import MODELS, add_shard, hardware_device, selected
 from inventory import VIEW_IDS, absolute_rect, inventory, resolve
 from validate_synthyboy_skin import read_imports

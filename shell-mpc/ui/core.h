@@ -21,7 +21,6 @@
 #include "../overlay/sdf_font.h"
 #include "model.h"
 #include "theme.h"
-#include "q_visual_policy.h"
 
 namespace synthyboy_mpc { namespace ui {
 
@@ -29,6 +28,10 @@ namespace gpu = synthyboy_mpc::overlay::gpu;
 namespace sdf = synthyboy_mpc::overlay::sdf;
 
 constexpr float kPi = 3.14159265358979323846f;
+/** Touch gesture times, one source for every page. Long press 500 ms: the default of the touch platforms (Android `ViewConfiguration.DEFAULT_LONG_PRESS_TIMEOUT` = 500 ms; iOS
+    `UILongPressGestureRecognizer.minimumPressDuration` = 0.5 s). Double tap 300 ms: Android `ViewConfiguration.DOUBLE_TAP_TIMEOUT` = 300 ms (down to down). */
+constexpr double kLongPressMs = 500.0;
+constexpr double kDoubleTapMs = 300.0;
 /** The strip above a Q group member that holds its index chip (Pen::qIndex): the vertical gap between two stacked members is at least this. */
 constexpr int kQLane = 16;
 
@@ -118,53 +121,53 @@ public:
         sb_.paintOff();
         rrect (r, t.rBlock, c (colour::rgba (hi ? t.keylineHi : t.keyline, 255)), t.frame);
     }
-    /** A string with the pen at (x, baseline), `size` pixels per em (the font of sdf_font.h; any length, UTF-8). */
-    void text (float x, float baseline, float size, const char* s, uint32_t col, float tracking = 0.0f) { if (s[0] != '\0' && size > 0.0f) sb_.text (x, baseline, size, s, col, tracking); }
-    static float textWidth (const char* s, float size) noexcept { return sdf::textWidth (s, size); }
+    /** A string with the pen at (x, baseline), `size` pixels per em (the font of sdf_font.h in the given `face`, Bold by default; any length, UTF-8). */
+    void text (float x, float baseline, float size, const char* s, uint32_t col, float tracking = 0.0f, sdf::Face face = sdf::kDefaultFace) { if (s[0] != '\0' && size > 0.0f) sb_.text (x, baseline, size, s, col, tracking, -1, face); }
+    static float textWidth (const char* s, float size, sdf::Face face = sdf::kDefaultFace) noexcept { return sdf::textWidth (s, size, 0.0f, face); }
 
     /** The size (pixels per em) at which `s` fits into maxW x maxH: the largest <= maxSize whose width and height fit; the height of the text is that of the capitals and the lower tails (0.89 em).
         Below minSize the size stays minSize (the text is then cut with an ellipsis by the drawing functions). 0 when not even minSize fits the HEIGHT. */
-    static float fitSize (const char* s, float maxW, float maxH, float maxSize, float minSize) noexcept
+    static float fitSize (const char* s, float maxW, float maxH, float maxSize, float minSize, sdf::Face face = sdf::kDefaultFace) noexcept
     {
         float size = std::min (maxSize, maxH / 0.89f);
         if (size < minSize)
             return 0.0f;
-        const float w = sdf::textWidth (s, size);
+        const float w = sdf::textWidth (s, size, 0.0f, face);
         if (w > maxW && w > 0.0f)
             size = std::max (minSize, size * maxW / w);
         return size;
     }
     /** The text centred in the box (both ways, the capitals centred) at the largest size <= maxSize that fits (never below minSize: then the end is cut with "..."); the size used (0: nothing is drawn). */
-    float textCentered (const Rect& box, const char* s, float maxSize, uint32_t col, float minSize = 8.0f)
+    float textCentered (const Rect& box, const char* s, float maxSize, uint32_t col, float minSize = 8.0f, sdf::Face face = sdf::kDefaultFace)
     {
-        const float size = fitSize (s, static_cast<float> (box.w), static_cast<float> (box.h), maxSize, minSize);
+        const float size = fitSize (s, static_cast<float> (box.w), static_cast<float> (box.h), maxSize, minSize, face);
         if (size <= 0.0f || s[0] == '\0')
             return 0.0f;
         char buf[96];
-        const float w = sdf::fitText (s, size, static_cast<float> (box.w), buf, static_cast<int> (sizeof buf));
-        text (static_cast<float> (box.x) + (static_cast<float> (box.w) - w) * 0.5f, std::round (sdf::baselineForCentre (static_cast<float> (box.y) + static_cast<float> (box.h) * 0.5f, size)), size, buf, col);
+        const float w = sdf::fitText (s, size, static_cast<float> (box.w), buf, static_cast<int> (sizeof buf), 0.0f, face);
+        text (static_cast<float> (box.x) + (static_cast<float> (box.w) - w) * 0.5f, std::round (sdf::baselineForCentre (static_cast<float> (box.y) + static_cast<float> (box.h) * 0.5f, size)), size, buf, col, 0.0f, face);
         return size;
     }
     /** The text at the left edge of the box, vertically centred. */
-    float textLeft (const Rect& box, const char* s, float maxSize, uint32_t col, float minSize = 8.0f)
+    float textLeft (const Rect& box, const char* s, float maxSize, uint32_t col, float minSize = 8.0f, sdf::Face face = sdf::kDefaultFace)
     {
-        const float size = fitSize (s, static_cast<float> (box.w), static_cast<float> (box.h), maxSize, minSize);
+        const float size = fitSize (s, static_cast<float> (box.w), static_cast<float> (box.h), maxSize, minSize, face);
         if (size <= 0.0f || s[0] == '\0')
             return 0.0f;
         char buf[96];
-        sdf::fitText (s, size, static_cast<float> (box.w), buf, static_cast<int> (sizeof buf));
-        text (static_cast<float> (box.x), std::round (sdf::baselineForCentre (static_cast<float> (box.y) + static_cast<float> (box.h) * 0.5f, size)), size, buf, col);
+        sdf::fitText (s, size, static_cast<float> (box.w), buf, static_cast<int> (sizeof buf), 0.0f, face);
+        text (static_cast<float> (box.x), std::round (sdf::baselineForCentre (static_cast<float> (box.y) + static_cast<float> (box.h) * 0.5f, size)), size, buf, col, 0.0f, face);
         return size;
     }
     /** The text at the right edge of the box. */
-    float textRight (const Rect& box, const char* s, float maxSize, uint32_t col, float minSize = 8.0f)
+    float textRight (const Rect& box, const char* s, float maxSize, uint32_t col, float minSize = 8.0f, sdf::Face face = sdf::kDefaultFace)
     {
-        const float size = fitSize (s, static_cast<float> (box.w), static_cast<float> (box.h), maxSize, minSize);
+        const float size = fitSize (s, static_cast<float> (box.w), static_cast<float> (box.h), maxSize, minSize, face);
         if (size <= 0.0f || s[0] == '\0')
             return 0.0f;
         char buf[96];
-        const float w = sdf::fitText (s, size, static_cast<float> (box.w), buf, static_cast<int> (sizeof buf));
-        text (static_cast<float> (box.right()) - w, std::round (sdf::baselineForCentre (static_cast<float> (box.y) + static_cast<float> (box.h) * 0.5f, size)), size, buf, col);
+        const float w = sdf::fitText (s, size, static_cast<float> (box.w), buf, static_cast<int> (sizeof buf), 0.0f, face);
+        text (static_cast<float> (box.right()) - w, std::round (sdf::baselineForCentre (static_cast<float> (box.y) + static_cast<float> (box.h) * 0.5f, size)), size, buf, col, 0.0f, face);
         return size;
     }
     /** A chevron (a "<" ">" "^" "v" made of two lines) in a box of `s` pixels around (cx, cy): dir 0 = left, 1 = right, 2 = up, 3 = down. */
@@ -185,25 +188,16 @@ public:
     /** Place the marker on the top edge, clear of the highlighted control's interior. */
     static constexpr Rect qMarkerRect (const Rect& frame) noexcept
     {
-#if SYNTHYBOY_MPC_QFRAME_ENABLED
         return { frame.x + 2, std::max (0, frame.y - 10), 18, 17 };
-#else
-        (void) frame;
-        return {};
-#endif
     }
     /** The active Q-Link frame and its single unnumbered marker. */
     void qFocus (const Rect& frame)
     {
-#if SYNTHYBOY_MPC_QFRAME_ENABLED
         const theme::Look& T = theme::L();
         rrect (frame, T.rControl, c (T.q, 255), 2.0f);
         const Rect b = qMarkerRect (frame);
         rrect (b, T.rChip, c (colour::rgba (T.q, 255)));
-        textCentered (b, "Q", 13.0f, c (colour::rgba (T.onBright, 255)), 8.0f);
-#else
-        (void) frame;
-#endif
+        textCentered (b, "Q", 13.0f, c (colour::rgba (T.onBright, 255)), 8.0f); // face: bold (fixed-size badge, no size token)
     }
 
 private:
@@ -214,13 +208,12 @@ private:
 
 // ---------------------------------------------------------------------------------------------------------------------------------------------------------------
 /** The tap / double tap / drag detection of one finger. A tap is a gesture that never left a square of kSlop pixels around its start; a double tap is a tap that follows another tap
-    (down to down) within kDoubleMs milliseconds and kDoubleDist pixels. Triple taps count as a double and a single one. */
+    (down to down) within kDoubleTapMs milliseconds and kDoubleDist pixels. Triple taps count as a double and a single one. */
 class TapGesture
 {
 public:
     static constexpr int kSlop = 6;
     static constexpr int kDoubleDist = 30;
-    static constexpr double kDoubleMs = 400.0;
 
     void down (int x, int y, double nowMs) noexcept { x0_ = x; y0_ = y; t_ = nowMs; moved_ = false; }
     /** true once the finger has left the square of kSlop pixels (and stays true for the gesture). */
@@ -239,7 +232,7 @@ public:
             haveLast_ = false;   // a drag between two taps breaks the double tap
             return 0;
         }
-        if (haveLast_ && t_ - lastT_ <= kDoubleMs && t_ >= lastT_ && std::abs (x0_ - lastX_) <= kDoubleDist && std::abs (y0_ - lastY_) <= kDoubleDist)
+        if (haveLast_ && t_ - lastT_ <= kDoubleTapMs && t_ >= lastT_ && std::abs (x0_ - lastX_) <= kDoubleDist && std::abs (y0_ - lastY_) <= kDoubleDist)
         {
             haveLast_ = false;
             return 2;

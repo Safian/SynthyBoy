@@ -48,6 +48,9 @@ struct State
 
     bool on() const noexcept { return powerOn; }
     bool hasNotice() const noexcept { return notice != nullptr && notice[0] != '\0'; }
+    /** The top step of the `TabCount` handle. It is one above the largest tab count, so no tab gate of the skin opens on the top step of the handle: the host kept
+        `RangedEnabling/3/3/4` closed at the value 1 (docs/dsp-knowledge/skin-host-behaviour.md, "Visibility gates"). */
+    static constexpr int kTabCountTop = 4;
     int tabCount() const noexcept { return std::clamp (panelCount, 0, 3); }
     int tabIndex() const noexcept { return std::clamp (tab, 0, std::max (0, tabCount() - 1)); }
     int rackCount() const noexcept { return item >= 0 && item < 13 ? synthyboy::kNumFxRacks : synthyboy::kNumPoolRacks; }
@@ -101,7 +104,7 @@ struct State
             case CanMoveRight: return canMoveRight ? 1.0f : 0.0f;
             case ActiveRack: return static_cast<float> (std::clamp (activeRack, 0, 2)) / 2.0f;
             case InBand: return inBand ? 1.0f : 0.0f;
-            case TabCount: return static_cast<float> (tabCount()) / 3.0f;
+            case TabCount: return static_cast<float> (tabCount()) / kTabCountTop;
             case HasNotice: return hasNotice() ? 1.0f : 0.0f;
             case HasSelection: return hasSelection ? 1.0f : 0.0f;
             case ChoiceGate0: case ChoiceGate1: case ChoiceGate2: case ChoiceGate3:

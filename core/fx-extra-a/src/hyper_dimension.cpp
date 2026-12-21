@@ -57,10 +57,9 @@ inline float readCubicFromBuffer (const float* buf, int mask, int writeIdx, floa
 }
 } // namespace
 
-void HyperDimension::prepare (double sampleRate, int maxBlock)
+void HyperDimension::prepare (double sampleRate, int)
 {
     sampleRate_ = (sampleRate > 8000.0) ? sampleRate : 44100.0;
-    maxBlock_ = (maxBlock > 0) ? maxBlock : 512;
 
     // Maximum delay: ~60ms
     const int minCapacity = static_cast<int> (0.070 * sampleRate_) + 32;
@@ -134,33 +133,30 @@ void HyperDimension::process (float* l, float* r, int n) noexcept
     const float invFs = 1.0f / static_cast<float> (sampleRate_);
     const float dimLfoInc = kTwoPi * 0.25f * invFs;
 
-    const float hyperVoiceNorm = (unison > 0) ? (1.0f / std::sqrt (static_cast<float> (unison))) : 0.0f;
+    const float hyperVoiceNorm = voiceNorm (unison);
 
     // Dimension base delays (fixed for the block: pre-split int/frac once instead of 4x per sample)
     const float srF = static_cast<float> (sampleRate_);
     const float dimSize = std::clamp (params_.dimSize, 0.0f, 1.0f);
-    const CubicTap dimTap1 = makeCubicTap ((0.0050f + 0.0120f * dimSize) * srF);
-    const CubicTap dimTap2 = makeCubicTap ((0.0085f + 0.0180f * dimSize) * srF);
-    const CubicTap dimTap3 = makeCubicTap ((0.0125f + 0.0150f * dimSize) * srF);
-    const CubicTap dimTap4 = makeCubicTap ((0.0175f + 0.0220f * dimSize) * srF);
+    const CubicTap dimTap1 = makeCubicTap (dimensionDelaySeconds (0, dimSize) * srF);
+    const CubicTap dimTap2 = makeCubicTap (dimensionDelaySeconds (1, dimSize) * srF);
+    const CubicTap dimTap3 = makeCubicTap (dimensionDelaySeconds (2, dimSize) * srF);
+    const CubicTap dimTap4 = makeCubicTap (dimensionDelaySeconds (3, dimSize) * srF);
 
     // What depends only on the parameters, once per call (the same expressions as per sample before): the voice delays, pans and LFO increments
-    const float maxExcursion = detune * 0.003f * srF;
+    const float maxExcursion = voiceExcursionSeconds (detune) * srF;
     const bool hasExcursion = maxExcursion != 0.0f;
     float baseDelay[kMaxUnison] = {}, panL[kMaxUnison] = {}, panR[kMaxUnison] = {}, lfoStep[kMaxUnison] = {};
     CubicTap baseTap[kMaxUnison];
     for (int v = 0; v < unison; ++v)
     {
         const size_t uv = static_cast<size_t> (v);
-        const float vCenter = 0.012f + 0.0025f * (static_cast<float> (v) - static_cast<float> (unison - 1) * 0.5f);
+        const float vCenter = voiceCenterSeconds (v, unison);
         baseDelay[uv] = vCenter * srF;
         baseTap[uv] = makeCubicTap (baseDelay[uv]);
-        float pan = 0.0f;
-        if (unison > 1)
-            pan = -1.0f + 2.0f * static_cast<float> (v) / static_cast<float> (unison - 1);
-        const float angle = (pan + 1.0f) * (0.25f * kPi);
-        panL[uv] = std::cos (angle);
-        panR[uv] = std::sin (angle);
+        const auto pan = voicePanGains (v, unison);
+        panL[uv] = pan[0];
+        panR[uv] = pan[1];
         const float lfoFreq = rate * kRateSpreads[uv];
         lfoStep[uv] = kTwoPi * lfoFreq; // the per sample increment is lfoStep * invFs, written as before so that the compiler contracts the accumulation the same way (bit identical phases)
     }
@@ -246,8 +242,8 @@ void HyperDimension::process (float* l, float* r, int n) noexcept
             // Slow subtle amplitude modulation
             const float modSin = std::sin (dimPhase);
             const float modCos = std::cos (dimPhase);
-            dimL = (tap1 * (1.0f + 0.12f * modSin) - tap2 * (1.0f + 0.12f * modCos)) * 0.5f;
-            dimR = (-tap3 * (1.0f - 0.12f * modSin) + tap4 * (1.0f - 0.12f * modCos)) * 0.5f;
+            dimL = (tap1 * (1.0f + kDimensionAmplitudeMod * modSin) - tap2 * (1.0f + kDimensionAmplitudeMod * modCos)) * kDimensionTapGain;
+            dimR = (-tap3 * (1.0f - kDimensionAmplitudeMod * modSin) + tap4 * (1.0f - kDimensionAmplitudeMod * modCos)) * kDimensionTapGain;
         }
         dimPhase += dimLfoInc;
         if (dimPhase >= kTwoPi)

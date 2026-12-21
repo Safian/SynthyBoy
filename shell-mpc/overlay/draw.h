@@ -270,11 +270,11 @@ inline uint32_t packPremul (const float c[4]) noexcept
 
 /** A string from the signed distance field font (sdf_font.h): the pen starts at (x, baseline), `size` pixels per em. `colourAt (px, py, out)` gives the premultiplied colour of a pixel centre. */
 template <class ColourAt>
-void text (uint32_t* cv, int w, int h, float x, float baseline, float size, const char* s, int n, float tracking, ColourAt colourAt) noexcept
+void text (uint32_t* cv, int w, int h, float x, float baseline, float size, const char* s, int n, float tracking, synthyboy_mpc::overlay::sdf::Face face, ColourAt colourAt) noexcept
 {
     namespace sd = synthyboy_mpc::overlay::sdf;
     const float k = size / static_cast<float> (sd::kEm);
-    sd::layout (s, n, x, baseline, size, tracking, [&] (const sd::Quad& q)
+    sd::layout (s, n, x, baseline, size, tracking, face, [&] (const sd::Quad& q)
     {
         const int xa = std::max (0, static_cast<int> (std::floor (q.x0))), xb = std::min (w, static_cast<int> (std::ceil (q.x1)));
         const int ya = std::max (0, static_cast<int> (std::floor (q.y0))), yb = std::min (h, static_cast<int> (std::ceil (q.y1)));
@@ -297,7 +297,7 @@ void text (uint32_t* cv, int w, int h, float x, float baseline, float size, cons
 /** The same in one solid premultiplied colour. */
 inline void text (uint32_t* cv, int w, int h, float x, float baseline, float size, const char* s, uint32_t premul) noexcept
 {
-    text (cv, w, h, x, baseline, size, s, static_cast<int> (std::strlen (s)), 0.0f, [premul] (float, float, float* out)
+    text (cv, w, h, x, baseline, size, s, static_cast<int> (std::strlen (s)), 0.0f, synthyboy_mpc::overlay::sdf::kDefaultFace, [premul] (float, float, float* out)
     {
         out[3] = static_cast<float> (premul >> 24) / 255.0f; out[0] = static_cast<float> ((premul >> 16) & 255u) / 255.0f; out[1] = static_cast<float> ((premul >> 8) & 255u) / 255.0f; out[2] = static_cast<float> (premul & 255u) / 255.0f;
     });

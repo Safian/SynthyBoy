@@ -16,7 +16,8 @@ constexpr int kMargin = 6;                 // the margin of a third at its sides
 constexpr int kSelectorH = 56;             // the selector row: the shared selector (a dropdown with its list) in every third; in the oscillator third it is the header row (power, selector, route)
 constexpr int kSelectorGap = 8;            // between the selector row and the display
 constexpr int kControlGap = 8;             // the gap between two rows and two columns of the controls of a third (Play phase 2: one 8 px grid)
-constexpr int kControlsH = 196;            // from the controls line to the bottom margin: two rows of 94 px (dial rows, 56 px dial) and the 8 px gap, or the LFO's four 60 px rows with three 8 px gaps (the lane of the Q chips lies above the line)
+constexpr int kCompactRowH = 60, kDialW = 96, kDialH = 168;   // title row and dial.vertical cell
+constexpr int kControlsH = kCompactRowH + kControlGap + kDialH;
 constexpr int kDisplayGap = kQLane + 4;    // between the bottom of the display and the controls line: the lane of the Q index chips of the first members and a gap
 
 /** The display rectangle of a third: the same top (below the selector row) and the same height in all three thirds of the same height. */
@@ -43,9 +44,8 @@ inline Rect plotRect (const Rect& display) noexcept
 }
 
 // ---- Play phase 2: the HEADER BAND of a third holds the buttons and the selector of the panel; the display below it has no band of its own
-constexpr int kHeaderPad = 8, kHeaderGap = 8;               // header.padding / header.gap: the 40 px visual faces sit inside 56 px touch slots (8 + 40 + 8)
+constexpr int kHeaderPad = 8;               // header.padding: the 40 px visual faces sit inside 56 px touch slots (8 + 40 + 8)
 constexpr int kHeaderButtonSlot = 56, kHeaderRouteSlot = 72; // the touch slots of the power button and of the route cell
-constexpr int kCompactRowH = 60, kCompactTwoRowH = 94;      // a titled dropdown / 56 px dial row and a two row dial cell (the 8 px gap lies between the two rows of the block)
 
 /** The header band of a third: the selector row at its top. */
 inline Rect headerBandRect (const Rect& third) noexcept { return { third.x + kMargin, third.y + kMargin, std::max (0, third.w - 2 * kMargin), kSelectorH }; }

@@ -1,7 +1,7 @@
 # Copyright (C) 2026 Safian Szabolcs
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """The FX effect panel header (components/native/fx_panel): no effect title can be cut by the first choice dropdown.
-The width of a title is estimated the way the host draws it: the shared Titillium Web SemiBold at the title em (`fx_panel.title_font`)."""
+The width of a title is estimated the way the host draws it: the shared Titillium Web Bold at the title em (`fx_panel.title_font`)."""
 import json
 import re
 import sys
@@ -42,6 +42,21 @@ class FxPanelHeader(unittest.TestCase):
         third = layout["choices"][2]
         self.assertLessEqual(third[0] + third[2], size("fx_panel.subtab_xs")[0], "choice 3 reaches the first sub-tab")
         self.assertLessEqual(edge, size("fx_panel.rack_rect")[0], "choice 4 reaches the RACK dropdown")
+
+    def test_one_face_per_page_preserves_the_active_artwork(self):
+        from PIL import Image
+        from tempfile import TemporaryDirectory
+        with TemporaryDirectory() as out:
+            fx_panel.emit_skin_assets(out)
+            off = fx_panel.render_subtab_face(False)
+            on = Image.alpha_composite(off, fx_panel.render_subtab_face(True))
+            width, height = off.size
+            for index in range(3):
+                with Image.open(Path(out) / fx_panel.subtab_image(index)) as strip:
+                    self.assertEqual(strip.size, (width, height * 3))
+                    for page in range(3):
+                        frame = strip.crop((0, height * page, width, height * (page + 1)))
+                        self.assertEqual(frame.tobytes(), (on if index == page else off).tobytes())
 
     def test_skin_panel_uses_the_layout(self):
         text = (REPO_ROOT / "skin/defs_fx.json").read_text(encoding="utf-8")

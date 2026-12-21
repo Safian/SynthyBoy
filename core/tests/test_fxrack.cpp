@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "synthyboy/fx_rack.h"
+#include "synthyboy/modulation.h"
 #include "synthyboy/state.h"
 #include "test_runner.h"
 #include "test_util.h"
@@ -161,6 +162,62 @@ TEST (fxrack_remove_gives_the_slot_back_at_its_defaults)
     w.clear();
     CHECK (! fxRemoveSlot (v.plain, 0, w)); // already empty
     CHECK (! fxRemoveSlot (v.plain, 16, w));
+}
+
+TEST (fxrack_pool_lifecycle_clears_only_routes_to_the_released_or_reused_slot)
+{
+    ParamValues v = ParamValues::defaults();
+    const ParamValues defaults = ParamValues::defaults();
+    std::vector<FxWrite> w;
+    CHECK_EQ (fxAddModule (v.plain, kFxTypeDelay, 1, w), 0);
+    applyTo (v, w); w.clear();
+    CHECK_EQ (fxAddModule (v.plain, kFxTypeChorus, 2, w), 1);
+    applyTo (v, w); w.clear();
+    const auto setRoute = [&] (int row, int slot, int param)
+    {
+        const auto route = modSlotParams (row);
+        for (int p : route.indices())
+            v.plain[p] = paramTable()[p].max;
+        v.plain[route.destination] = static_cast<float> (modDestinationChoiceOf (fxInstanceKeys (slot).p[param]));
+        CHECK (v.plain[route.destination] > 0.0f);
+    };
+    const auto checkCleared = [&] (int row)
+    {
+        for (int p : modSlotParams (row).indices())
+            CHECK_EQ (v.plain[p], defaults.plain[p]);
+    };
+    setRoute (0, 0, 0);
+    setRoute (63, 0, kFxInstanceParams - 1); // also bypassed/unused generic parameter
+    setRoute (1, 1, 0);
+    const auto other = modSlotParams (1);
+    const float otherTarget = v.plain[other.destination];
+    fxSetOn (v.plain, { true, 0 }, false, w);
+    applyTo (v, w); w.clear();
+    CHECK (v.plain[modSlotParams (0).destination] > 0.0f);
+    CHECK (fxMove (v.plain, { true, 0 }, 0, 0, w));
+    applyTo (v, w); w.clear();
+    CHECK (v.plain[modSlotParams (0).destination] > 0.0f);
+    CHECK (fxRemoveSlot (v.plain, 0, w));
+    applyTo (v, w); w.clear();
+    checkCleared (0); checkCleared (63);
+    CHECK_EQ (v.plain[other.destination], otherTarget);
+    CHECK_EQ (v.plain[other.source], paramTable()[other.source].max);
+
+    // Empty slot may already have a stale route loaded from state.
+    setRoute (2, 0, 2);
+    CHECK_EQ (fxAddModule (v.plain, kFxTypeReverb, 1, w), 0);
+    applyTo (v, w); w.clear();
+    checkCleared (2);
+    CHECK_EQ (v.plain[other.destination], otherTarget);
+    setRoute (3, 0, 3);
+    CHECK_EQ (fxClearRack (v.plain, 1, w), 1);
+    applyTo (v, w); w.clear();
+    checkCleared (3);
+    setRoute (4, 0, 4);
+    CHECK_EQ (fxDuplicate (v.plain, { true, 1 }, w), 0);
+    applyTo (v, w);
+    checkCleared (4);
+    CHECK_EQ (v.plain[other.destination], otherTarget);
 }
 
 TEST (fxrack_duplicate_copies_a_module_of_instance_zero_and_a_slot_behind_the_original)
@@ -425,7 +482,7 @@ TEST (fxrack_set_on_writes_the_power_of_instance_zero_and_of_a_slot)
     CHECK (w.empty()); // no write for no change
 }
 
-// ---- GROUPA1 (WP-10): cut / copy / paste / clear a bus (classic wavetable synth manual p.158) ----------------------------------------------------------------------
+// ---- cut / copy / paste / clear a bus (classic wavetable synth manual p.158) ----------------------------------------------------------------------
 
 namespace
 {

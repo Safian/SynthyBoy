@@ -11,6 +11,7 @@
 #include <complex>
 #include <memory>
 #include <mutex>
+#include <new>
 #include <thread>
 #include <chrono>
 #if defined(__linux__)
@@ -716,7 +717,7 @@ constexpr int kMaxUserSpecSlots = 64;             // user wavetable spectrum req
 struct Bank
 {
     std::atomic<const Wavetable*> ready[kBankSlots];
-    std::atomic<int> state[kBankSlots];   // 0 not built, 1 being built, 2 built, 3 failed (allocation): never tried again
+    std::atomic<int> state[kBankSlots];   // 0 not built, 1 being built, 2 built, 3 failed (allocation): the audio thread's requests leave it, the next ensureBuiltinWavetables () tries again
     std::unique_ptr<Wavetable> owned[kBankSlots];
     std::atomic<uint32_t> wantedMask { 0u };     // bit c: table c was requested and is not built yet (any number of engines: requests are OR-ed, never overwritten)
     std::atomic<uint32_t> wantedSpecMask { 0u }; // bit c: table c needs its spectral-morph spectrum built
@@ -731,6 +732,7 @@ struct Bank
     int users = 0;                         // engines that run lazily (under workerMutex)
     std::atomic<bool> stop { false };
     std::atomic<bool> paused { false };    // tests: the background thread does not build while true
+    std::atomic<int> failBuilds { 0 };     // tests: this many next builds fail as an allocation would
 
     Bank()
     {
@@ -753,6 +755,8 @@ struct Bank
     /** false when `cancel` stopped the build (nothing is stored). */
     static bool buildOne (Bank& bank, int c, const std::atomic<bool>* cancel)
     {
+        if (bank.failBuilds.load (std::memory_order_relaxed) > 0 && bank.failBuilds.fetch_sub (1, std::memory_order_relaxed) > 0)
+            throw std::bad_alloc();
         auto frames = makeFrames (c);
         std::vector<std::vector<float>> cc, ss;
         cc.reserve (frames.size());
@@ -920,18 +924,14 @@ struct Bank
 
     void stopBackground() noexcept
     {
-        std::thread t;
-        {
-            std::lock_guard<std::mutex> g (workerMutex);
-            if (users > 0)
-                --users;
-            if (users > 0 || ! worker.joinable())
-                return;
-            stop.store (true, std::memory_order_release);
-            wake.notify();
-            t = std::move (worker);
-        }
-        t.join();   // one frame of a table at most
+        std::lock_guard<std::mutex> g (workerMutex);   // held over the join: a concurrent startBackground waits and never sees a stopping worker
+        if (users > 0)
+            --users;
+        if (users > 0 || ! worker.joinable())
+            return;
+        stop.store (true, std::memory_order_release);
+        wake.notify();
+        worker.join();   // one frame of a table at most
         stop.store (false, std::memory_order_relaxed);
     }
 };
@@ -983,7 +983,11 @@ void ensureBuiltinWavetables (unsigned mask) noexcept
 {
     for (int c = 0; c < kBankSlots; ++c)
         if (((mask >> c) & 1u) != 0)
+        {
+            int failed = 3;   // a build that failed is tried again here (a host thread asks once per prepare or content change, never per block)
+            g_bank.state[c].compare_exchange_strong (failed, 0, std::memory_order_acq_rel);
             g_bank.ensure (c);
+        }
 }
 
 void requestBuiltinWavetableSpectrum (int choice) noexcept
@@ -1074,6 +1078,11 @@ void setBuiltinBuilderPausedForTests (bool paused) noexcept
     g_bank.paused.store (paused, std::memory_order_release);
     if (! paused)
         g_bank.wake.notify();
+}
+
+void failBuiltinBuildsForTests (int count) noexcept
+{
+    g_bank.failBuilds.store (count, std::memory_order_relaxed);
 }
 
 void resetBuiltinBankForTests() noexcept

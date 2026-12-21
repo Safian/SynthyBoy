@@ -21,22 +21,39 @@ constexpr int kBaseMenus = 10, kExtraMenus = 5;
 constexpr int kMenus = static_cast<int> (std::size (kMenuSuffixes)), kFirstMenuKind = LastKind + 1, kVisualKinds = Action + kMenus;
 static_assert (kMenus == kBaseMenus + kExtraMenus);
 constexpr int kColumns = 8, kRows = 4, kCells = kColumns * kRows;
+constexpr int kSetupShapeSlot = 24;
 constexpr int kSetupHardwareSlot = 31;
 constexpr int kSetupSpreadPanelSlot = 17;   // Setup publishes the Voice Spread card gate in this grid slot.
 constexpr int kBack = kCells, kLoad = kBack + 1;   // the fields after the grid cells: BACK and LOAD
-constexpr int kRootLoad = kLoad + 1, kRootLoads = 3, kBindings = kRootLoad + kRootLoads;
+constexpr int kRootLoad = kLoad + 1, kBindings = kRootLoad + 1;
 // The handles: the view, the values, the kinds, the two navigation handles (back, load), the menus.
 constexpr int kView = 0, kValue = 1, kKind = kValue + kCells;
 constexpr int kNavigation = kKind + kCells, kMenusBase = kNavigation + 2, kHandles = kMenusBase + kBaseMenus;
-static_assert (kHandles == kOscDetailHandles && kOscRootLoad + kRootLoads == kOscRootLoadView);
+static_assert (kHandles == kOscDetailHandles);
 static_assert (kExtraMenus == kOscDetailExtraMenuCount && kBaseMenus == 10 && kMenusBase == 67);
-constexpr int kLeft = 8, kWidth = 158, kHeight = 92, kTop = 172, kRowStep = 116;
-constexpr int kGraphY = 68, kGraphHeight = 200;
-constexpr int kBackX = 4, kBackY = 4, kBackW = 120, kBackH = 56;
-constexpr int kLoadX = 490, kLoadY = 196, kLoadW = 300, kLoadH = 64;
+constexpr int kLeft = 8, kWidth = 158, kHeight = 168, kTop = 68, kRowStep = 192;
+constexpr int kGraphY = 68, kGraphHeight = 168;
+constexpr int kBackX = 4, kBackY = 8, kBackW = 120, kBackH = 40;
+constexpr int kLoadX = 490, kLoadY = 120, kLoadW = 300, kLoadH = 64;
+// The multisample envelope page uses the component of the Env page (skin `oscMultiEnvFields` of `panel.skin_group_pages`: the group captions with their rules and the dial cells of the Env band), not the grid
+// tiles. Its seven fields live in grid slots that have no tile; the Action kind of slot kEnvelopeBand is the gate of the band. kEnvelopeCells: the cell of each field in tab
+// coordinates, the bounds of the skin table (scripts/tests/test_group_page.py compares the two).
+constexpr int kEnvelopeBand = 28, kEnvelopeFit = 29, kEnvelopeGraphX = 8, kEnvelopeGraphHeight = 332;   // the graph: the rectangle of the Env page's graph (drawn by the plugin, frame included)
+constexpr int kEnvelopeFitX = 1232, kEnvelopeFitY = 8, kEnvelopeFitSize = 40;   // the fit button (skin `Multi Env Fit` of oscNativeDetail, an Action in slot kEnvelopeFit): the envelope fills the graph again
+constexpr int kEnvelopeFields[2][4] = { { 4, 12, 16, 20 }, { 24, 15, 27, -1 } };   // by Q group and place: ADSR (attack, decay, sustain, release), TIME (delay, hold, override)
+struct EnvelopeCell { int field, x, y, w, h; };
+constexpr EnvelopeCell kEnvelopeCells[] = { { 4, 14, 446, 114, 168 }, { 12, 132, 446, 114, 168 }, { 16, 250, 446, 114, 168 }, { 20, 368, 446, 114, 168 },
+                                            { 24, 526, 446, 113, 168 }, { 15, 643, 446, 113, 168 }, { 27, 766, 502, 108, 56 } };
 
 constexpr int pitchRadioIndex (int mode) noexcept { return mode >= 0 && mode <= 2 ? mode : 0; }
 constexpr int slot (int column, int row) noexcept { return column * kRows + row; }
+// Rows 1 and 2 have two four-cell groups each. Grain uses the spare right halves
+// of the top groups for RANDOM WARP and Y AXIS without moving their Q-Link banks.
+constexpr int gridSlot (int group, int cell) noexcept
+{
+    constexpr int first[] { slot (0, 1), slot (4, 1), slot (0, 2), slot (4, 2), slot (2, 1), slot (6, 1) };
+    return first[group] + cell * kRows;
+}
 constexpr int kind (int code) noexcept
 {
     if (code == Semitone || code == Phase) return Number;
@@ -45,12 +62,13 @@ constexpr int kind (int code) noexcept
     if (code == SnapRoot || code == SnapScale) return Choice;
     // The kinds sent to the skin use the Choice gate and the vacant menu gates.
     if (code == RadioCurve || code == RadioSetup || code == RadioPitchMode) return Choice;
-    if (code == RadioSliceMode) return 14;
+    // Adjacent gate pairs share a Name caption. Leave 16 and 18 for live menus.
+    if (code == RadioSpawnPattern) return 14;
     if (code == RadioScanRange) return 15;
-    if (code == RadioSpawnPattern) return 17;
+    if (code == RadioSliceMode) return 17;
     if (code == RadioSlicePlay) return 19;
-    if (code == RadioDensityMode) return 20;
-    if (code == RadioLengthMode) return 21;
+    if (code == RadioLengthMode) return 20;
+    if (code == RadioDensityMode) return 21;
     if (code >= kFirstMenuKind) return 1 + Action + code - kFirstMenuKind;
     return code;
 }
@@ -166,6 +184,7 @@ struct State
     uint64_t preset = 0;
     std::array<FxCell, kBindings> fields {};
     std::array<const char*, kBindings> labels {};
+    std::array<int, kBindings> readout {};   // NativeCellBank stores a display-only source as parameter + 1, with no target or kind.
 };
 
 class Bank : public NativeCellBank<kBindings>
@@ -194,7 +213,7 @@ public:
         preset_ = next.preset;
         for (int i = 0; i < kBindings; ++i)
             names_[i].store (next.labels[i], std::memory_order_release);
-        NativeCellBank<kBindings>::publish (next.frame, next.fields.data());
+        NativeCellBank<kBindings>::publish (next.frame, next.fields.data(), true, next.readout.data());
         announcedPreset_.store (next.preset, std::memory_order_release);
         suspended_.store (! interactive, std::memory_order_release);
     }

@@ -4,7 +4,6 @@
 
 add_library(synthyboy_fx_extra_b STATIC
     fft.cpp
-    wav_reader.cpp
     bode.cpp
     convolve.cpp
 )
@@ -16,7 +15,8 @@ target_include_directories(synthyboy_fx_extra_b
 target_compile_features(synthyboy_fx_extra_b PUBLIC cxx_std_17)
 set_target_properties(synthyboy_fx_extra_b PROPERTIES POSITION_INDEPENDENT_CODE ON CXX_EXTENSIONS OFF)
 
-target_compile_options(synthyboy_fx_extra_b PRIVATE -Wall -Wextra -Wpedantic -ffp-contract=off
+synthyboy_apply_cxx_flags(synthyboy_fx_extra_b)
+target_compile_options(synthyboy_fx_extra_b PRIVATE
     $<$<COMPILE_LANGUAGE:CXX>:-fno-exceptions>
     $<$<COMPILE_LANGUAGE:CXX>:-fno-rtti>)
 

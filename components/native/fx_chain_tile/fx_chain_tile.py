@@ -1,6 +1,6 @@
 # Copyright (C) 2026 Safian Szabolcs
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""FX CHAIN TILE: rounded slate effect tile, + add tile, cyan connector, and 17-frame icon filmstrips.
+"""FX CHAIN TILE: rounded slate effect tile, + add tile, cyan connector, and a two-bank icon filmstrip.
 
 Used by `fxChainRow` (8 visible tiles + connectors + inline + tile). Every colour, size, radius and
 stroke comes from `components/colors.json` and `components/sizes.json` (`fx_chain.*`, `fx_tile.*`).
@@ -11,7 +11,7 @@ import math
 from pathlib import Path
 
 from components.native.host_params import host_params
-from components.native.button.button import TRANSPARENT_HIT, entry as _entry, button as _button, gradient_face, semibold, write_transparent_hit
+from components.native.button.button import TRANSPARENT_HIT, entry as _entry, button as _button, gradient_face, bold, write_transparent_hit
 from components.native.name_value.name_value import _label_component
 from components.native.selector.selector import _image_component, save_png_filter0
 from components.style import (
@@ -139,8 +139,8 @@ def cpu_pill_name():
 
 
 def _cpu_text(pen, box, text, font_px, colour, scale):
-    """`text` centred in `box` (x, y, w, h in px) at `font_px` (the host font of the labels: Titillium Web SemiBold, the shared file)."""
-    font = semibold(font_px * scale)
+    """`text` centred in `box` (x, y, w, h in px) at `font_px` (the host font of the labels: Titillium Web Bold, the shared file)."""
+    font = bold(font_px * scale)
     x, y, w, h = box
     pen.text(((x + w / 2) * scale, (y + h / 2) * scale), text, font=font, fill=colour, anchor="mm")
 
@@ -296,25 +296,42 @@ def render_icon_strip(colour_token):
     return strip
 
 
+def vertical_strip(images):
+    """Stack RGBA frames without premultiplying their transparent edges."""
+    first, *rest = images
+    w, h = first.size
+    strip = Image.new("RGBA", (w, h * (1 + len(rest))))
+    for index, frame in enumerate([first, *rest]):
+        strip.paste(frame, (0, index * h))
+    return strip
+
+
+def strip_component(name, picture, rect, frames, handle):
+    part = _image_component(name, picture, rect)
+    part["componentData"]["data"].update(imageType="FilmStrip", numFrames=frames, handleName="Data")
+    part["handle remapping"]["map"] = [{"key": "Data", "value": handle}]
+    return part
+
+
+def face_image():
+    return "fx_tile_faces_%df_%dx%d.png" % ((len(TILE_STATES),) + tuple(_size("fx_chain.tile")))
+
+
+def icon_image():
+    return f"fx_tile_icons_{2 * _size('fx_chain.icon_frames')}f.png"
+
+
 def emit_skin_assets(skins_dir):
     """Write all fx_chain_tile PNGs used by skin/defs_fx.json into `skins_dir`."""
     out = Path(skins_dir)
     out.mkdir(parents=True, exist_ok=True)
-    files = {}
-    for state in TILE_STATES:
-        name = f"fx_tile_{state}_132x84.png"
-        save_png_filter0(render_tile_face(state), out / name)
-        files[state] = name
+    files = {"faces": face_image(), "icons": icon_image()}
+    save_png_filter0(vertical_strip(render_tile_face(state) for state in TILE_STATES), out / files["faces"])
+    save_png_filter0(vertical_strip(render_icon_strip("fx_tile.icon." + key) for key in ("idle", "selected")), out / files["icons"])
     save_png_filter0(render_add_tile(), out / "fx_tile_add_72x84.png")
     files["add"] = "fx_tile_add_72x84.png"
     save_png_filter0(render_connector(), out / "fx_tile_connector_16x6.png")
     files["connector"] = "fx_tile_connector_16x6.png"
-    save_png_filter0(render_icon_strip("fx_tile.icon.idle"), out / "fx_tile_icons_idle_17f.png")
-    files["icons_idle"] = "fx_tile_icons_idle_17f.png"
-    save_png_filter0(render_icon_strip("fx_tile.icon.selected"), out / "fx_tile_icons_sel_17f.png")
-    files["icons_sel"] = "fx_tile_icons_sel_17f.png"
-    save_png_filter0(render_icon_strip("fx_tile.bypassed.text"), out / "fx_tile_icons_bypassed_17f.png")
-    files["icons_bypassed"] = "fx_tile_icons_bypassed_17f.png"
     files["cpu_marker"], files["cpu_pill"] = write_cpu_pictures(out)
     return files
 
@@ -337,22 +354,16 @@ def _tile_name(name, colour_token, gates):
 
 
 def build_chain_tile_definition():
-    """`fxChainTile`: the face of one chain slot. The four faces (idle, selected, bypassed, bypassed selected), the icon strip frame (`Icon`) and the name are
-    gated by the exact 0/1 aliases `SelOn` / `SelOff` (the slot is the selected one) and `PowOn` / `PowOff` (its effect power); the CPU marker (`render_cpu_marker`) shows while the
-    alias `CpuOn` is 1 (the FX CPU budget bypasses the effect); one transparent Button over the whole tile, after the marker, selects it (`Data`)."""
+    """The Face and Icon strips follow selection and power. The name uses static host label colours.
+    The independent CPU marker lies under the one transparent select Button."""
     tw, th = _size("fx_chain.tile")
     face_rect = (0, 0, tw, th)
     icon = tuple(_size("fx_chain.icon_rect"))
-    faces = (("Face idle", "idle", ("SelOff", "PowOn")), ("Face selected", "selected", ("SelOn", "PowOn")),
-             ("Face bypassed", "bypassed", ("SelOff", "PowOff")), ("Face bypassed selected", "bypassed_sel", ("SelOn", "PowOff")))
-    parts = [_gated(_image_component(name, f"fx_tile_{state}_{tw}x{th}.png", face_rect), gates) for name, state, gates in faces]
-    for name, strip, gate in (("Icon idle", "idle", "SelOff"), ("Icon selected", "sel", "SelOn")):
-        part = _gated(_image_component(name, f"fx_tile_icons_{strip}_{_size('fx_chain.icon_frames')}f.png", icon), (gate,))
-        part["componentData"]["data"].update(imageType="FilmStrip", numFrames=_size("fx_chain.icon_frames"), handleName="Data")
-        part["handle remapping"]["map"] = [{"key": "Data", "value": "Icon"}]
-        parts.append(part)
-    parts += [_tile_name("Name idle", "fx_tile.text.idle", ("SelOff", "PowOn")), _tile_name("Name selected", "fx_tile.text.selected", ("SelOn", "PowOn")),
-              _tile_name("Name bypassed", "fx_tile.bypassed.text", ("PowOff",))]
+    parts = [strip_component("Face", face_image(), face_rect, len(TILE_STATES), "Face"),
+             strip_component("Icon", icon_image(), icon, 2 * _size("fx_chain.icon_frames"), "Icon"),
+             _tile_name("Name idle", "fx_tile.text.idle", ("Idle",)),
+             _tile_name("Name selected", "fx_tile.text.selected", ("Selected",)),
+             _tile_name("Name bypassed", "fx_tile.bypassed.text", ("PowOff",))]
     parts.append(_gated(_image_component("Cpu marker", cpu_marker_name(), face_rect), ("CpuOn",)))   # under the select Button: the marker takes no touch
     parts.append(_button("select", face_rect, TRANSPARENT_HIT))
     return {"version": 2, "actions": [], "backgroundData": _background(), "ignoreMousePresses": False, "disableCoarseDataWheel": False, "componentsData": parts}
@@ -369,10 +380,9 @@ def build_add_tile_definition():
 
 
 def write_skin_pictures(skins_dir):
-    """The pictures the skin's chain definitions reference (the bypassed icon strip is not used by the skin and stays unwritten)."""
+    """The pictures the skin's chain definitions reference."""
     files = emit_skin_assets(skins_dir)
     write_transparent_hit(skins_dir)
-    (Path(skins_dir) / "fx_tile_icons_bypassed_17f.png").unlink(missing_ok=True)
     return files
 
 
@@ -386,7 +396,7 @@ def build_chain_row_definition():
     add_w, add_h = _size("fx_chain.add")
     tile_y, conn_w, conn_h, conn_y = _size("fx_chain.tile_y"), _size("fx_chain.connector")[0], _size("fx_chain.connector")[1], _size("fx_chain.connector_y")
     base = "kFxChain + fxchain::"
-    expressions = [base + "View", base + "Count"] + [f"{base}{field} + {i}" for i in range(max_visible) for field in ("Select", "Icon", "Selected", "Power")]
+    expressions = [base + "View", base + "Count"] + [f"{base}{field} + {i}" for i in range(max_visible) for field in ("Select", "Icon", "Face", "Power")]
     expressions.append(base + "Menu")
     expressions += [f"kFxCpu + {i}" for i in range(max_visible)]   # nativeui::fxcpu (shell-mpc/native_fx_cpu.h): the tile `i` is bypassed by the FX CPU budget
     numbers = host_params.parameters(*expressions)
@@ -396,13 +406,15 @@ def build_chain_row_definition():
     parts = []
     for i in range(max_visible):
         remaps = [("Data", numbers[f"{base}Select + {i}"]), ("Icon", numbers[f"{base}Icon + {i}"])]
-        for alias, field in (("Sel", "Selected"), ("Pow", "Power")):
-            remaps += [(f"{alias}On", f"IndexedEnabling/1/2/{numbers[f'{base}{field} + {i}']}"), (f"{alias}Off", f"IndexedEnabling/0/2/{numbers[f'{base}{field} + {i}']}")]
+        face = numbers[f"{base}Face + {i}"]
+        remaps += [("Face", face), ("Idle", f"IndexedEnabling/0/{len(TILE_STATES)}/{face}"),
+                   ("Selected", f"IndexedEnabling/1/{len(TILE_STATES)}/{face}"),
+                   ("PowOff", f"IndexedEnabling/0/2/{numbers[f'{base}Power + {i}']}")]
         remaps.append(("CpuOn", f"IndexedEnabling/1/2/{numbers[f'kFxCpu + {i}']}"))
         parts.append(_entry(f"Tile {i + 1}", "fxChainTile", {"version": 1, "handleName": "Data"}, (margin + i * pitch, tile_y, tile_w, tile_h), remaps=remaps,
-                            gates=(f"RangedEnabling/{i + 1}/{max_visible}/{states}/{count}",)))
+                            gates=(host_params.steps_gate(i + 1, max_visible, states, count),)))
     for i in range(max_visible):
-        gates = [f"RangedEnabling/{i + 1}/{max_visible}/{states}/{count}"]
+        gates = [host_params.steps_gate(i + 1, max_visible, states, count)]
         if i == max_visible - 1:
             gates.append(f"IndexedEnabling/{modes['fxchain::CanAdd']}/{modes['fxchain::kModes']}/{view}")
         connector = _gated(_image_component(f"Connector {i + 1}", f"fx_tile_connector_{conn_w}x{conn_h}.png", (margin + tile_w + i * pitch, conn_y, conn_w, conn_h)), gates)
@@ -449,9 +461,9 @@ def render_chain_row_preview():
     total_h = th + 24
     canvas = Image.new("RGBA", (total_w, total_h), _rgba("surface.canvas"))
     draw = ImageDraw.Draw(canvas)
-    font = semibold(_size("fx_chain.label_font"))
+    font = bold(_size("fx_chain.label_font"))
     if font is None:
-        raise FileNotFoundError("Shared Titillium Web SemiBold font file not found")
+        raise FileNotFoundError("Shared Titillium Web Bold font file not found")
     conn = render_connector()
     idle_face = render_tile_face("idle")
     sel_face = render_tile_face("selected")
@@ -484,9 +496,9 @@ def render_states_preview():
     total_w = gap * (len(items) + 2) + len(items) * tw + aw
     canvas = Image.new("RGBA", (total_w, th + 24), _rgba("surface.canvas"))
     draw = ImageDraw.Draw(canvas)
-    font = semibold(_size("fx_chain.label_font"))
+    font = bold(_size("fx_chain.label_font"))
     if font is None:
-        raise FileNotFoundError("Shared Titillium Web SemiBold font file not found")
+        raise FileNotFoundError("Shared Titillium Web Bold font file not found")
     icon_rect = _size("fx_chain.icon_rect")
     label_rect = _size("fx_chain.label_rect")
     y = 12

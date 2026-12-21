@@ -31,7 +31,7 @@ struct Rig
 
     Rig (Tier tier, int polyphony, int sameNote, int steal)
     {
-        e = createSynthEngine();
+        e = createEngine();
         auto set = [&] (const char* key, float v)
         {
             const ParamInfo* p = findParamByKey (key);

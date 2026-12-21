@@ -383,7 +383,7 @@ TEST (multisample_release_trigger_crossfade_and_filter_opcodes_are_read_written_
 
 TEST (multisample_instrument_over_budget_keeps_the_middle_of_the_keyboard_and_plays_the_nearest_zone_elsewhere)
 {
-    // four zones of 0.5 s (24000 frames); the budget of 40000 frames decodes two of them (the check is made before a sample: 24000, then 48000): the ones nearest to the middle (C3 = 60), the others play those
+    // four zones of 0.5 s (24000 frames); the budget of 50000 frames holds two of them (48000; a third would be 72000 and is dropped): the ones nearest to the middle (C3 = 60), the others play those
     Files files;
     for (const char* n : { "a.wav", "b.wav", "c.wav", "d.wav" })
         files.bytes[n] = wav16 (sine (440.0, 0.5));
@@ -392,7 +392,7 @@ TEST (multisample_instrument_over_budget_keeps_the_middle_of_the_keyboard_and_pl
                                "<region> sample=c.wav lokey=66 hikey=89 pitch_keycenter=72\n"
                                "<region> sample=d.wav lokey=90 hikey=127 pitch_keycenter=96\n");
     Instrument inst;
-    CHECK_EQ (inst.build (sfz, files.reader(), 40000), 4);   // every zone has audio
+    CHECK_EQ (inst.build (sfz, files.reader(), 50000), 4);   // every zone has audio
     CHECK_EQ (inst.numSkipped(), 2);
     CHECK_EQ (inst.numMissing(), 0);
     CHECK_EQ (inst.zone (1).sample >= 0, true);
@@ -401,6 +401,29 @@ TEST (multisample_instrument_over_budget_keeps_the_middle_of_the_keyboard_and_pl
     CHECK_EQ (inst.zone (3).sample, inst.zone (2).sample);
     CHECK_EQ (inst.zone (0).region.center, 60);              // with that zone's root, so that the pitch is right
     CHECK_EQ (inst.zone (3).region.center, 72);
+}
+
+TEST (multisample_budget_holds_after_the_decode_and_the_parser_limits_regions_and_defines)
+{
+    // a budget of 30000 frames: the first sample (24000) fits, the second would make 48000 and is dropped after its decode; the total never exceeds the budget
+    Files files;
+    files.bytes["a.wav"] = wav16 (sine (440.0, 0.5));
+    files.bytes["b.wav"] = wav16 (sine (440.0, 0.5));
+    Instrument inst;
+    inst.build (parseSfz ("<region> sample=a.wav key=60\n<region> sample=b.wav key=61\n"), files.reader(), 30000);
+    CHECK_EQ (inst.numSkipped(), 1);
+    CHECK_EQ (inst.zone (0).sample >= 0 && inst.zone (1).sample == inst.zone (0).sample, true);   // the second zone plays the first sample
+    // regions beyond kMaxRegions are ignored
+    std::string text;
+    for (size_t i = 0; i < kMaxRegions + 10; ++i)
+        text += "<region> sample=a.wav key=" + std::to_string (i % 128) + "\n";
+    CHECK_EQ (parseSfz (text).regions.size(), kMaxRegions);
+    // defines beyond kMaxDefines are ignored (the first ones stay in force)
+    std::string defs = "#define $first a.wav\n";
+    for (size_t i = 0; i < kMaxDefines + 5; ++i)
+        defs += "#define $d" + std::to_string (i) + " x\n";
+    CHECK_EQ (parseSfz (defs + "<region> sample=$first key=60\n").regions.size(), 1u);
+    CHECK_EQ (parseSfz (defs + "<region> sample=$d" + std::to_string (kMaxDefines + 2) + ".wav key=60\n").regions[0].sample.find ("x.wav"), std::string::npos);   // a define beyond the limit is not resolved
 }
 
 // Reuses setup and helper patterns from multisample_layer_voice_plays_a_zone_at_pitch_with_the_sfz_envelope_and_velocity
@@ -464,7 +487,7 @@ TEST (multisample_layer_voice_one_pole_filter_slope_is_6_db_per_octave)
 
 
 // Imported mode (classic velocity flag): the gain is the power 2t of the velocity, t = amp_veltrack / 100 of the zone (1 without one), absolute over the whole velocity range;
-// the native mode keeps the linear mix of the track. Reference values (dB against velocity 127, source 2.1.5, m-322): t 0.35 at 64 -4.16; t 0.8 at 20 / 64 -25.69 / -9.52;
+// the native mode keeps the linear mix of the track. Reference values (dB against velocity 127, source 2.1.5): t 0.35 at 64 -4.16; t 0.8 at 20 / 64 -25.69 / -9.52;
 // t 0.25 at 64 -2.98; no amp_veltrack at 20 / 64 -32.11 / -11.90; t 0 flat.
 TEST (multisample_classic_velocity_law_follows_the_given_amp_veltrack)
 {

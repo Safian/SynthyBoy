@@ -8,6 +8,7 @@
 //   <presets dir>: the library sits in a plugin folder whose Content/presets is a copy of this directory;
 //   none:          the library is outside any plugin folder: exactly one program, "Init".
 // Links the core to read the preset files itself. Run the ThreadSanitizer build of it too.
+#include "host_param_map.h"
 #include "mpc_vst2_abi.h"
 #include "synthyboy/params.h"
 #include "synthyboy/preset.h"
@@ -95,6 +96,8 @@ int main (int argc, char** argv)
     using MainProc = AEffect* (*) (audioMasterCallback);
     auto entry = reinterpret_cast<MainProc> (dlsym (lib, "VSTPluginMain"));
     if (entry == nullptr) { std::fprintf (stderr, "no VSTPluginMain\n"); return 2; }
+    const int kEditedParam = synthyboy_mpc::hostmap::engineToHost (synthyboy::findParamIndex (synthyboy::hashKey ("master.volume")));
+    if (kEditedParam < 0) { std::fprintf (stderr, "missing Master Volume host parameter\n"); return 1; }
     AEffect* e = entry (hostCallback);
     if (e == nullptr || e->magic != kEffectMagic) { std::fprintf (stderr, "bad AEffect\n"); return 2; }
     e->dispatcher (e, effOpen, 0, 0, nullptr, 0.0f);
@@ -155,7 +158,7 @@ int main (int argc, char** argv)
             if (! load (index, values)) { std::printf ("      the test could not read preset %d\n", index); loaded = false; continue; }
             const int before = displayUpdates.load();
             select (e, index);
-            // Neither path (overlay attached or not) sends audioMasterUpdateDisplay for a program change; the wait covers the display thread's trailing edge (kPageSwitchSettleMs 800 ms, cap 2500 ms is for page switches).
+            // Neither path (overlay attached or not) sends audioMasterUpdateDisplay for a program change; the wait is many display ticks long, so a late request of the display thread would be counted.
             std::this_thread::sleep_for (std::chrono::milliseconds (1200));
             silent = silent && displayUpdates.load() == before;
             current = current && program (e) == index;
@@ -179,18 +182,18 @@ int main (int argc, char** argv)
         const int pa = std::min (5, count), pb = std::min (9, count);
         synthyboy::ParamValues va; load (pa, va);
         select (e, pa);
-        const float edited = e->getParameter (e, 0) > 0.5f ? 0.125f : 0.875f;
-        e->setParameter (e, 0, edited);
+        const float edited = e->getParameter (e, kEditedParam) > 0.5f ? 0.125f : 0.875f;
+        e->setParameter (e, kEditedParam, edited);
         const std::string saved = getChunk (e);
         check (saved.rfind ("{\"mpcProgram\":" + std::to_string (pa) + ",", 0) == 0, "the chunk starts with {\"mpcProgram\":<current program>,");
         select (e, pb);
         e->dispatcher (e, effSetChunk, 0, static_cast<VstIntPtr> (saved.size()), const_cast<char*> (saved.data()), 0.0f);
         check (program (e) == pa, "effSetChunk restores the program number stored in the chunk");
-        const float afterChunk = e->getParameter (e, 0);
+        const float afterChunk = e->getParameter (e, kEditedParam);
         check (std::fabs (afterChunk - edited) < 1.0e-3f, "effSetChunk restores the edited value");
         const int u2 = displayUpdates.load();
         select (e, pa); // the host selecting the saved program right after restoring the chunk
-        check (std::fabs (e->getParameter (e, 0) - afterChunk) < 1.0e-6f && displayUpdates.load() == u2, "effSetProgram(saved program) directly after effSetChunk keeps the restored state");
+        check (std::fabs (e->getParameter (e, kEditedParam) - afterChunk) < 1.0e-6f && displayUpdates.load() == u2, "effSetProgram(saved program) directly after effSetChunk keeps the restored state");
         select (e, pa); // the user picking the same program again
         check (matches (e, va, "second selection"), "the second effSetProgram of the same program loads the preset again");
 
@@ -200,7 +203,7 @@ int main (int argc, char** argv)
         check (program (e) == pb && matches (e, vb, "other program after chunk"), "effSetProgram(another program) after effSetChunk loads that program");
 
         e->dispatcher (e, effSetChunk, 0, static_cast<VstIntPtr> (saved.size()), const_cast<char*> (saved.data()), 0.0f);
-        e->setParameter (e, 1, e->getParameter (e, 1) > 0.5f ? 0.25f : 0.75f); // an edit ends the protection
+        e->setParameter (e, kEditedParam, e->getParameter (e, kEditedParam) > 0.5f ? 0.25f : 0.75f); // an edit ends the protection
         select (e, pa);
         check (matches (e, va, "after an edit"), "after a parameter edit, effSetProgram(saved program) loads the preset");
 
@@ -217,7 +220,7 @@ int main (int argc, char** argv)
         e->dispatcher (e, effSetChunk, 0, static_cast<VstIntPtr> (gone.size()), const_cast<char*> (gone.data()), 0.0f);
         check (program (e) == 0, "a chunk whose program name is unknown: effGetProgram returns 0 (a valid index)");
         check (currentName() == "No Such Preset", "... and effGetProgramName shows the saved name");
-        check (std::fabs (e->getParameter (e, 0) - edited) < 1.0e-3f, "... and the sound comes from the chunk");
+        check (std::fabs (e->getParameter (e, kEditedParam) - edited) < 1.0e-3f, "... and the sound comes from the chunk");
         const std::string again = getChunk (e);
         check (again.rfind ("{\"mpcProgram\":0,\"mpcProgramName\":\"No Such Preset\",", 0) == 0, "... and the next chunk keeps that name with index 0");
         select (e, 0);
@@ -255,15 +258,15 @@ int main (int argc, char** argv)
                 if (both > 0 && onlyFirst > 0)
                 {
                     select (e, both);
-                    const float ed = e->getParameter (e, 0) > 0.5f ? 0.125f : 0.875f;
-                    e->setParameter (e, 0, ed);
+                    const float ed = e->getParameter (e, kEditedParam) > 0.5f ? 0.125f : 0.875f;
+                    e->setParameter (e, kEditedParam, ed);
                     const std::string c1 = getChunk (e);
                     e2->dispatcher (e2, effSetChunk, 0, static_cast<VstIntPtr> (c1.size()), const_cast<char*> (c1.data()), 0.0f);
                     const int j = indexIn2 (want[static_cast<size_t> (both - 1)].meta.name);
                     check (static_cast<int> (e2->dispatcher (e2, effGetProgram, 0, 0, nullptr, 0.0f)) == j, "the program is found by its name at its new index");
-                    check (std::fabs (e2->getParameter (e2, 0) - ed) < 1.0e-3f, "... with the edited value from the chunk");
+                    check (std::fabs (e2->getParameter (e2, kEditedParam) - ed) < 1.0e-3f, "... with the edited value from the chunk");
                     e2->dispatcher (e2, effSetProgram, 0, j, nullptr, 0.0f);
-                    check (std::fabs (e2->getParameter (e2, 0) - ed) < 1.0e-3f, "... and the protection is armed for the new index");
+                    check (std::fabs (e2->getParameter (e2, kEditedParam) - ed) < 1.0e-3f, "... and the protection is armed for the new index");
 
                     select (e, onlyFirst);
                     const std::string c2 = getChunk (e);

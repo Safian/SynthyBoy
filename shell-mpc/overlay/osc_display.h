@@ -33,9 +33,10 @@ namespace synthyboy_mpc { namespace overlay {
 class OscDisplay
 {
 public:
-    static constexpr int kOscs = 4;                 // the oscillators of the engine (their readout targets: 4 each)
+    static constexpr int kOscs = 4;                 // the oscillators of the engine
+    static constexpr int kReadoutsPerOsc = 4;
+    static constexpr int kTargetCount = kOscs * kReadoutsPerOsc;
     static constexpr int kDisplayPoints = 256;      // the points of a min / max overview (two polylines of this many vertices)
-    static constexpr double kStaleMs = 500.0;       // an update after a longer gap means the page was not on screen: a changed view is adopted at once, not animated
     static constexpr int kProbeFrames = ui::display::kStackProbeFrames;
     /** The wave views (the values of `tabView (kTabViewWaveView)`): 0 = 2D (the current wave only), 1 = STACK. The OSC page shows one button for each. */
     static constexpr int kWaveViews = 2;
@@ -47,14 +48,17 @@ public:
         cycleMax_.assign (synthyboy::OscCycle::kSamples, 0.0f);
     }
 
-    /** The table indices of the readout of the three oscillators (12 values, 4 each: frame, the two warp amounts, the morph amount): what a view that shows this display lists as its targets. */
+    /** Adopt the current wave view on entry. Only animate switches made on this page. */
+    void onShown() noexcept { entering_ = true; }
+
+    /** The table indices of the readout of all oscillators (frame, the two warp amounts, the morph amount): what a view that shows this display lists as its targets. */
     static void targets (std::vector<int>& out)
     {
         for (int osc = 1; osc <= kOscs; ++osc)
         {
-            int indices[4];
+            int indices[kReadoutsPerOsc];
             synthyboy::OscCycle::readoutIndices (osc, indices);
-            out.insert (out.end(), indices, indices + 4);
+            out.insert (out.end(), indices, indices + kReadoutsPerOsc);
         }
     }
 
@@ -99,16 +103,15 @@ public:
         }
         const bool forceShape = forced_;
         const int view = std::clamp (inst.tabView (IInstanceView::kTabViewWaveView), 0, kWaveViews - 1);
-        if (view != view_)
+        if (view != view_ || (entering_ && animating_))
         {
-            // the first picture of a display adopts the view, and so does a display that was not updated for a while (its page was not on screen: the change happened elsewhere); a change seen live animates
-            const bool first = view_ < 0 || nowMs - lastUpdateMs_ > kStaleMs;
             view_ = view;
-            startSwitch (nowMs, ! first);
+            startSwitch (nowMs, ! entering_);
             forced_ = true;
             have_ = false;
             changed = true;
         }
+        entering_ = false;
         if (stepSwitch (nowMs))
             changed = true;   // the weights moved (or arrived): the picture is described again
         {
@@ -118,7 +121,7 @@ public:
             float t[4] = { -1, -1, -1, -1 };
             if (targets != nullptr && osc >= 1 && osc <= kOscs)
                 for (int i = 0; i < 4; ++i)
-                    t[i] = std::round (targets[(osc - 1) * 4 + i] * 100.0f) / 100.0f;
+                    t[i] = std::round (targets[(osc - 1) * kReadoutsPerOsc + i] * 100.0f) / 100.0f;
             const bool data = group_->read (inst) || newContent || std::memcmp (t, lastTargets_, sizeof t) != 0;
             if ((data || ! have_) && (forced_ || ! have_ || (newContent && snapshot.prepared) || budget_.due (nowMs)))
             {
@@ -279,7 +282,6 @@ public:
         const auto k = kind_ == synthyboy::OscCycle::Kind::off ? ghost_ : kind_;
         return k == synthyboy::OscCycle::Kind::wavetable && hasMultiFrame_;
     }
-    void forceRecompute() noexcept { forced_ = true; have_ = false; }
     synthyboy::OscCycle::Kind kind() const noexcept { return kind_; }
     const std::vector<float>& cycle() const noexcept { return cycle_; }
     /** The hash of the data (the status file): the selector and the cycle. */
@@ -420,7 +422,7 @@ private:
             points.resize (static_cast<size_t> (displayPoints_));
             synthyboy::OscCycle::Request fixed = req;
             fixed.framePercent = 100.0f * static_cast<float> (k) / static_cast<float> (count - 1);
-            oc_->computeDisplay (values, fixed, points.data(), nullptr, displayPoints_);
+            oc_->computeCycle (values, fixed, points.data(), displayPoints_);
         }
     }
 
@@ -509,6 +511,7 @@ private:
     std::unique_ptr<ParamGroup> group_;
     ComputeBudget budget_;
     bool have_ = false, forced_ = true, hot_ = false, animating_ = false, hasMultiFrame_ = false;
+    bool entering_ = true;
     int view_ = -1;                        // the wave view (0 .. kWaveViews - 1), -1 until the first update
     float wStack_ = 0.0f;   // the weight of the STACK frames now; wStack0_: where the running switch started
     float wStack0_ = 0.0f;

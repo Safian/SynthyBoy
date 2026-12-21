@@ -39,7 +39,7 @@ struct FxFrame
     bool distOs2 = false;                // economy group Warp clear (warp=4x): distortion runs 2x oversampled (15 samples latency)
     bool realtime = false;               // Quality::realtime: the audio thread never waits for a helper thread
     bool muteSkip = false;               // economy group Control: a module whose mix is exactly 0 is not processed (FxModule::process)
-    bool makeup = true;                  // Quality::fxMakeup: a bypassed effect that is on in the preset leaves its loudness as a gain (FxChain, FxModule::makeupGain)
+    bool makeup = true;                  // Quality::fxMakeup: a bypassed effect that is on in the preset leaves its loudness as a gain (FxChain, FxModule::makeup)
     bool scalarLoops = false;            // measurements (setSavingsOff, kSavingVectorFilters): the scalar loops also where a vector form exists (the chorus LFO refresh)
     double sampleRate = 44100.0;
 };
@@ -138,6 +138,9 @@ public:
     int levelKey() const noexcept { return levelIdx; }
     bool classicLevel (const float* base) const noexcept { return classicIdx >= 0 && levelIdx >= 0 && base[classicIdx] >= classicAtLeast_; }
     virtual ~FxModule() = default;
+    /** The slot type key this module was made for (FxPool sets it before the module is handed to the audio thread, which reads it from the module it took: the type
+        travels with the pointer, so the two can never belong to different hand-overs). */
+    int typeKey = 0;
 
     virtual void prepare (double sampleRate)
     {
@@ -161,7 +164,7 @@ public:
     virtual bool hasMakeup() const noexcept { return false; }
     /** The power the module gives the program, against the bypassed module (1 = the same level), from the module's own keys (`base` / `delta` as configure () reads them) and the program the chain's meter sees at the module's place (`program`). Called by
         the chain for a module that is on in the preset but bypassed by the quality mask, once per control period, on the audio thread: it must be cheap (the models cache their result
-        while the keys are the same) and may start work on the helper thread but never wait for it. The level trim of the module is not in it (makeupGain). */
+        while the keys are the same) and may start work on the helper thread but never wait for it. The level trim of the module is applied by makeup (). */
     virtual float makeupPower (const FxFrame& /*f*/, const float* /*base*/, const float* /*delta*/, const makeup::ProgramDesc& /*program*/) noexcept { return 1.0f; }
     /** The amplitude with which a copy of the input of the module on another path adds up with the module's output (the part of the output that is coherent with the input, per unit of
         input): the dry part of the mix by default of the models; Convolve adds the real part of its impulse response. Used where a bypassed effect sits on a bus (FxChain::busMakeup). */
@@ -174,12 +177,6 @@ public:
         gain = level * std::sqrt (p);
         power = level * level * p;
         coherent = level * makeupCoherent (f, base, delta, program);
-    }
-    /** The gain at the place of the bypassed module: the trim of its Level key and the square root of makeupPower (). */
-    float makeupGain (const FxFrame& f, const float* base, const float* delta, const makeup::ProgramDesc& program) noexcept
-    {
-        const float level = levelGainOf (base, delta);
-        return level * std::sqrt (std::max (makeupPower (f, base, delta, program), 1.0e-4f));
     }
     /** The imported rack clock (FxChain::runRack): the units behind this module in the main rack had signal above kRackRestLevel at their output within the hold time kRackHoldSec before the
      *  start of this block, and this many samples of the block are still inside that time. The modulated units of the imported mode (Chorus, Ring Mod) run their sweep or carrier while it lasts,
@@ -282,7 +279,17 @@ public:
             }
         }
     }
-    void clearLevel() noexcept { levelSeen = false; clean = true; quietRun = 0; }
+    /** The builder resets a fresh module. update () marks the first configuration before any audio or
+        idle advance. A muted module can still advance its phase, so the tail flag alone is insufficient. */
+    void resetIfConfigured() noexcept
+    {
+        if (!levelSeen)
+            return;
+        reset();
+        levelSeen = false;
+        clean = true;
+        quietRun = 0;
+    }
     /** The module is muted and skipped in this control period (tests, statistics). */
     bool skippedNow() const noexcept { return muted && clean; }
 
@@ -298,6 +305,9 @@ protected:
     virtual float flushSeconds() const noexcept { return 1.0f; }
 
 private:
+    friend class FxPool;
+    FxModule* retiredNext = nullptr;   // linked only after the audio thread gives up ownership
+
     /** dbToGain of the Level key, computed again only when the key's value changes (a bit identical cache of a pow). */
     float levelGainOf (const float* base, const float* delta) const noexcept
     {

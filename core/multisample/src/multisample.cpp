@@ -72,6 +72,12 @@ double number (const std::string& text, double fallback) noexcept
     return end != text.c_str() && std::isfinite (v) ? v : fallback;
 }
 
+/** double to int without undefined behaviour for out-of-range values. */
+int toInt (double v) noexcept
+{
+    return static_cast<int> (std::max (-1.0e9, std::min (1.0e9, v)));
+}
+
 inline float flushDenormal (float x) noexcept
 {
     constexpr float kTiny = 1.0e-18f;
@@ -117,10 +123,10 @@ Region regionFrom (const std::vector<const Opcodes*>& layers, const std::string&
     if (has ("lokey")) r.lokey = noteOrNumber (get ("lokey"), 0);
     if (has ("hikey")) r.hikey = noteOrNumber (get ("hikey"), 127);
     if (has ("pitch_keycenter")) r.center = noteOrNumber (get ("pitch_keycenter"), 60);
-    if (has ("lovel")) r.lovel = static_cast<int> (number (get ("lovel"), 1.0));
-    if (has ("hivel")) r.hivel = static_cast<int> (number (get ("hivel"), 127.0));
+    if (has ("lovel")) r.lovel = toInt (number (get ("lovel"), 1.0));
+    if (has ("hivel")) r.hivel = toInt (number (get ("hivel"), 127.0));
     if (has ("tune")) r.tuneCents = static_cast<float> (number (get ("tune"), 0.0));
-    if (has ("transpose")) r.transpose = static_cast<int> (number (get ("transpose"), 0.0));
+    if (has ("transpose")) r.transpose = toInt (number (get ("transpose"), 0.0));
     if (has ("volume")) r.volumeDb = static_cast<float> (number (get ("volume"), 0.0));
     else if (has ("vol")) r.volumeDb = static_cast<float> (number (get ("vol"), 0.0));
     if (has ("pan")) r.pan = static_cast<float> (std::max (-100.0, std::min (100.0, number (get ("pan"), 0.0))) / 100.0);
@@ -159,16 +165,16 @@ Region regionFrom (const std::vector<const Opcodes*>& layers, const std::string&
     for (const auto& e : v)
         if (e.first.rfind ("amp_velcurve_", 0) == 0)
         {
-            const int vel = static_cast<int> (number (e.first.substr (13), -1.0));
+            const int vel = toInt (number (e.first.substr (13), -1.0));
             if (vel >= 0 && vel <= 127)
                 r.velCurve.emplace_back (vel, static_cast<float> (std::max (0.0, std::min (1.0, number (e.second, 0.0)))));
         }
     std::sort (r.velCurve.begin(), r.velCurve.end());
-    if (has ("group")) r.group = static_cast<int> (number (get ("group"), 0.0));
-    if (has ("off_by")) r.offBy = static_cast<int> (number (get ("off_by"), 0.0));
+    if (has ("group")) r.group = toInt (number (get ("group"), 0.0));
+    if (has ("off_by")) r.offBy = toInt (number (get ("off_by"), 0.0));
     if (has ("off_mode")) r.offMode = lower (get ("off_mode")) == "normal" ? 1 : 0;
     if (has ("trigger")) r.releaseTrigger = lower (get ("trigger")) == "release";
-    const auto intOpcode = [&] (const char* name, int& target) { if (has (name)) target = std::max (-1, std::min (127, static_cast<int> (number (get (name), -1.0)))); };
+    const auto intOpcode = [&] (const char* name, int& target) { if (has (name)) target = std::max (-1, std::min (127, toInt (number (get (name), -1.0)))); };
     const auto keyOpcode = [&] (const char* name, int& target) { if (has (name)) target = std::max (-1, std::min (127, noteOrNumber (get (name), -1))); };
     keyOpcode ("xfin_lokey", r.xfInLoKey); keyOpcode ("xfin_hikey", r.xfInHiKey); keyOpcode ("xfout_lokey", r.xfOutLoKey); keyOpcode ("xfout_hikey", r.xfOutHiKey);
     intOpcode ("xfin_lovel", r.xfInLoVel); intOpcode ("xfin_hivel", r.xfInHiVel); intOpcode ("xfout_lovel", r.xfOutLoVel); intOpcode ("xfout_hivel", r.xfOutHiVel);
@@ -186,8 +192,8 @@ Region regionFrom (const std::vector<const Opcodes*>& layers, const std::string&
     filNumber ("resonance", "resonance", r.filResonanceDb); filNumber ("fil_resonance", "resonance", r.filResonanceDb);
     filNumber ("fil_keytrack", "fil1_keytrack", r.filKeytrackCents); filNumber ("fil_veltrack", "fil1_veltrack", r.filVeltrackCents);
     if (has ("fil_keycenter")) r.filKeycenter = noteOrNumber (get ("fil_keycenter"), 60);
-    if (has ("seq_length")) r.seqLength = std::max (1, static_cast<int> (number (get ("seq_length"), 1.0)));
-    if (has ("seq_position")) r.seqPosition = std::max (1, static_cast<int> (number (get ("seq_position"), 1.0)));
+    if (has ("seq_length")) r.seqLength = std::max (1, toInt (number (get ("seq_length"), 1.0)));
+    if (has ("seq_position")) r.seqPosition = std::max (1, toInt (number (get ("seq_position"), 1.0)));
     if (has ("lorand")) r.lorand = static_cast<float> (std::max (0.0, std::min (1.0, number (get ("lorand"), 0.0))));
     if (has ("hirand")) r.hirand = static_cast<float> (std::max (0.0, std::min (1.0, number (get ("hirand"), 1.0))));
     if (has ("sw_lokey")) r.swLokey = noteOrNumber (get ("sw_lokey"), -1);
@@ -272,7 +278,7 @@ SfzInstrument parseSfz (const std::string& rawText)
         if (where == inRegion)
         {
             const Region r = regionFrom ({ &global, &master, &group, &region }, defaultPath);
-            if (! r.sample.empty())
+            if (! r.sample.empty() && out.regions.size() < kMaxRegions)
                 out.regions.push_back (r);
         }
         region.clear();
@@ -290,7 +296,7 @@ SfzInstrument parseSfz (const std::string& rawText)
         {
             std::string rest = trim (trimmed.substr (7));
             const size_t sp = rest.find_first_of (" \t");
-            if (sp != std::string::npos)
+            if (sp != std::string::npos && (defines.size() < kMaxDefines || defines.count (trim (rest.substr (0, sp))) != 0))
                 defines[trim (rest.substr (0, sp))] = trim (rest.substr (sp));
             continue;
         }
@@ -499,9 +505,14 @@ int Instrument::build (const SfzInstrument& sfz, const SampleReader& reader, int
             auto data = std::make_unique<sampleosc::SampleData>();
             if (data->loadFromMemory (bytes.data(), bytes.size(), r.sample.c_str()) && data->isValid())
             {
-                total += data->numFrames();
-                index = static_cast<int> (samples_.size());
-                samples_.push_back (std::move (data));
+                if (total + data->numFrames() > maxFrames)
+                    overBudget.insert (r.sample); // decoded, but it does not fit: dropped, so the budget holds after the decode too
+                else
+                {
+                    total += data->numFrames();
+                    index = static_cast<int> (samples_.size());
+                    samples_.push_back (std::move (data));
+                }
             }
             else
                 ++missing_;

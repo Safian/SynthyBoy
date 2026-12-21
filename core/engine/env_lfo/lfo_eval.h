@@ -17,6 +17,18 @@ namespace synthyboy
 {
 namespace synth
 {
+/** Convert an engine source to its point-modulation domain. LFO and RND X/Y are bipolar;
+    all other sources retain their value, including macro IDs beyond 63. */
+inline float lfoPointSourceValue (const float* src, int choice) noexcept
+{
+    const int idx = std::clamp (choice, 0, kNumSourceIds - 1);
+    const bool bipolar = (idx >= kSrcLfo1 && idx < kSrcLfo1 + 8)
+                      || (idx >= kSrcRlfo1 && idx < kSrcRlfo1 + 4)
+                      || (idx >= kSrcLfo9 && idx <= kSrcLfo10)
+                      || (idx >= kSrcRlfo1Y && idx < kSrcRlfo1Y + 4);
+    return bipolar ? 2.0f * src[idx] - 1.0f : src[idx];
+}
+
 /** The custom shape `cs` at u (0 .. 1). `src` holds the source values by source id (the voice's array: 0 .. 1, the LFOs as 0.5 + 0.5 value); a shape without point
     modulation ignores it. `scratch` is the working copy of the points. The points that follow a source move by amount * source (y clamped to 0 .. 1, x between the
     neighbours, the end points keep x). */
@@ -24,26 +36,17 @@ inline float evaluateCustomShape (const CompiledShape& cs, const float* src, sha
 {
     if (!cs.anyMod || src == nullptr)
         return cs.fixed.evaluate (u);
-    // Bitmask for LFO 1..10, RLFO 1..4 and their Y outputs (kSrcLfo1..kSrcLfo1+7, kSrcRlfo1..kSrcRlfo1+3, kSrcLfo9, kSrcLfo10, kSrcRlfo1Y..kSrcRlfo1Y+3)
-    static constexpr uint64_t kBipolarLfoMask = 0x3c0000060007ff80ull;
-    auto srcValue = [src] (int choice) noexcept
-    {
-        const int idx = std::clamp (choice, 0, kNumSourceIds - 1);
-        const float v = src[idx];
-        const bool bipolar = ((kBipolarLfoMask >> idx) & 1ull) != 0ull;
-        return bipolar ? 2.0f * v - 1.0f : v;
-    };
     scratch.numPoints = static_cast<size_t> (cs.num);
     for (int i = 0; i < cs.num; ++i)
     {
         const CompiledPoint& p = cs.points[static_cast<size_t> (i)];
         shapes::Point q = p.point;
         if (p.y.source != 0)
-            q.y = clamp01 (q.y + p.y.amount * srcValue (p.y.source));
+            q.y = clamp01 (q.y + p.y.amount * lfoPointSourceValue (src, p.y.source));
         if (p.x.source != 0 && i > 0 && i + 1 < cs.num)
-            q.x = std::clamp (q.x + p.x.amount * srcValue (p.x.source), scratch.points[static_cast<size_t> (i - 1)].x, cs.points[static_cast<size_t> (i + 1)].point.x);
+            q.x = std::clamp (q.x + p.x.amount * lfoPointSourceValue (src, p.x.source), scratch.points[static_cast<size_t> (i - 1)].x, cs.points[static_cast<size_t> (i + 1)].point.x);
         if (p.curve.source != 0)
-            q.curve = std::clamp (q.curve + 10.0f * p.curve.amount * srcValue (p.curve.source), -20.0f, 20.0f);
+            q.curve = std::clamp (q.curve + 10.0f * p.curve.amount * lfoPointSourceValue (src, p.curve.source), -20.0f, 20.0f);
         scratch.points[static_cast<size_t> (i)] = q;
     }
     return scratch.evaluate (u);
@@ -72,16 +75,10 @@ inline float evaluateCustomStartY (const CompiledShape& cs, const float* src) no
         return cs.fixed.numPoints > 0 ? clamp01 (cs.fixed.points[0].y) : 0.0f;
     if (cs.num <= 0)
         return 0.0f;
-    static constexpr uint64_t kBipolarLfoMask = 0x3c0000060007ff80ull;
     const CompiledPoint& p = cs.points[0];
     float y = p.point.y;
     if (p.y.source != 0)
-    {
-        const int idx = std::clamp (p.y.source, 0, kNumSourceIds - 1);
-        const float raw = src[idx];
-        const bool bipolar = ((kBipolarLfoMask >> idx) & 1ull) != 0ull;
-        y += p.y.amount * (bipolar ? 2.0f * raw - 1.0f : raw);
-    }
+        y += p.y.amount * lfoPointSourceValue (src, p.y.source);
     return clamp01 (y);
 }
 

@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # DRM headers and dlopen; the EGL / GBM / GLES2 libraries are NOT linked: gl_api.h opens the firmware's own libraries at run time (the build image has none, and the repository
 # carries no device binary). Output: synthyboy-overlay-gpu (stripped copy: synthyboy-overlay-gpu.stripped).
-add_executable(synthyboy_overlay_gpu main.cpp)
+add_executable(synthyboy_overlay_gpu main.cpp helper_messages.cpp helper_display.cpp helper_plane.cpp helper_render.cpp helper_bench.cpp)
 target_compile_features(synthyboy_overlay_gpu PRIVATE cxx_std_17)
 target_compile_options(synthyboy_overlay_gpu PRIVATE -Wall -Wextra -Wpedantic -fno-exceptions)
 set_target_properties(synthyboy_overlay_gpu PROPERTIES OUTPUT_NAME "synthyboy-overlay-gpu")

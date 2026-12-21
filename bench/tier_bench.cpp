@@ -72,7 +72,7 @@
 //   --no-fx-mute    process an effect whose mix is exactly 0 all the same (the engine before that saving: for a before / after with one binary)
 //   --scalar-filters  run the voice filters' scalar loops also where a vector kernel exists, and the chorus LFO refresh tap by tap (the same: before / after)
 //   --scalar-warp   make the oversampled samples of a warped oscillator one by one also where the four lane form exists (the same: before / after)
-//   --profile FILE  a sampling profile of the audio thread (a timer signal every 250 us on Linux ARM): the program counters, one per line, for scripts/bench-profile.py to map to functions
+//   --profile FILE  a sampling profile of the audio thread (a timer signal every 250 us on Linux ARM): the program counters, one per line, for lookup in the unstripped executable
 //   --tolerance X   with --verify: a sample may differ by X times the largest sample of the load (the vector forms of the Spectral oscillator differ by rounding, 3e-6 is the stated bound)
 //   --scalar-content  the Sample / Granular / Spectral / Multisample oscillators run their per sample (per frame) reference code, not the block kernels (the same: before / after)
 //   --no-voice-savings  the control code of the voices and the modulation matrix without the caches and skips (the same: before / after)
@@ -143,7 +143,7 @@ namespace
 {
 #if defined(__linux__) && (defined(__arm__) || defined(__aarch64__))
 /** --profile FILE: a sampling profile of the audio thread by the program counter (a timer signal every 250 microseconds of real time, aimed at the calling thread). The addresses are written as
-    text, one per line, and map to functions with the symbol table of the unstripped binary (scripts/bench-profile.py). Nothing but the benchmark uses it. */
+    text, one per line, and map to functions with the symbol table of the unstripped binary. Nothing but the benchmark uses it. */
 struct PcProfiler
 {
     static constexpr size_t kMax = 400000;
@@ -246,7 +246,7 @@ const char* const kQuick[] = { "low", "low,unison=7", "high,voices=8" };
 const char* const kHeavy[] = { "Phaser Sweep Lead", "EMS Squelch Bass", "Moog Ladder Bass", "Sync Growl Bass", "Deep Sea Ambient", "Twin Warp Lead", "Diode Bite Lead", "Diffusor Cloud Pad", "Hyper Saw Lead" };
 const char* const kTypical[] = { "Golden Dawn Pad", "Dirty Distortion Bass", "Warm Vintage Lead" };
 
-/** Flush-to-zero as in the MPC plugin (shell-mpc/synthyboy_mpc.cpp, flushDenormalsOn): the FZ bit on ARM, FTZ and DAZ on x86. */
+/** Flush-to-zero as in the MPC plugin (shell-mpc/denormal_scope.h, used in shell-mpc/synthyboy_mpc_entry.inc): the FZ bit on ARM, FTZ and DAZ on x86. */
 void flushDenormalsOn() noexcept
 {
 #if defined(__arm__)

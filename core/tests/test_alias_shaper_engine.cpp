@@ -32,7 +32,7 @@ void setParam (IEngine& e, const char* key, float v)
 
 std::vector<float> renderSawShaper (const StateContent* content, int distType, float driveDb, double seconds = 1.0)
 {
-    auto e = createSynthEngine();
+    auto e = createEngine();
     e->setParam (kParamMasterPolyphony, 8.0f);
     e->prepare (kSr, 256, qualityForTier (Tier::high));
     setParam (*e, "filter1.on", 0.0f);

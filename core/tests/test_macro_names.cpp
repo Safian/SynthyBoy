@@ -1,4 +1,4 @@
-// SynthyBoy - core tests: the names of the eight macros (content.macro_names of the state document and of the .sbpreset).
+// SynthyBoy - core tests: the names of the sixteen macros (content.macro_names of the state document and of the .sbpreset).
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
@@ -56,7 +56,8 @@ TEST (default_names_and_the_cleaning_rules)
 {
     CHECK_EQ (defaultMacroName (0), "Macro 1");
     CHECK_EQ (defaultMacroName (7), "Macro 8");
-    CHECK_EQ (defaultMacroName (8), "");
+    CHECK_EQ (defaultMacroName (15), "Macro 16");
+    CHECK_EQ (defaultMacroName (16), "");
     CHECK_EQ (sanitizeMacroName ("  Filter   Sweep  ", 0), "Filter Sweep");      // trimmed, runs of blanks are one space
     CHECK_EQ (sanitizeMacroName ("", 0), "");
     CHECK_EQ (sanitizeMacroName ("   ", 0), "");
@@ -86,7 +87,7 @@ TEST (no_names_means_the_document_is_the_one_it_always_was)
     CHECK (saveState (v, c).find ("macro_names") == std::string::npos);
     c.macroNames[2] = "Cutoff";
     const std::string doc = saveState (v, c);
-    CHECK (doc.find ("\"content\":{\"macro_names\":[\"\",\"\",\"Cutoff\",\"\",\"\",\"\",\"\",\"\"]}") != std::string::npos);
+    CHECK (doc.find ("\"content\":{\"macro_names\":[\"\",\"\",\"Cutoff\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\"]}") != std::string::npos);
     CHECK (doc.find ("\"version\":" + std::to_string (kStateVersion) + ",") != std::string::npos);   // the state version is the one of before
     CHECK (doc.compare (0, saveState (v).size() - 1, saveState (v), 0, saveState (v).size() - 1) == 0);   // the parameters part is byte for byte the old document
 }
@@ -96,7 +97,7 @@ TEST (names_round_trip_in_the_state_document)
     StateContent c;
     c.macroNames[0] = "Filter Sweep";
     c.macroNames[3] = "Drive + Warp";
-    c.macroNames[7] = "Gr\xc3\xb6\xc3\x9f" "e \xe2\x82\xac \xf0\x9f\x8e\xb9";
+    c.macroNames[15] = "Gr\xc3\xb6\xc3\x9f" "e \xe2\x82\xac \xf0\x9f\x8e\xb9";
     LoadResult r;
     const StateContent back = roundTrip (c, &r);
     CHECK (r.status == LoadStatus::ok && r.content == ContentStatus::ok);
@@ -143,7 +144,10 @@ TEST (names_that_need_escaping_survive_and_dirty_ones_are_cleaned_both_ways)
     CHECK_EQ (odd.macroNames[4], std::string (16, 'z'));
     CHECK_EQ (odd.macroNames[5], "");                  // a number, null and an object are the default name
     CHECK_EQ (odd.macroNames[6], "");
-    CHECK_EQ (odd.macroNames[7], "");                  // the object; the entries after the eighth are ignored
+    CHECK_EQ (odd.macroNames[7], "");                  // the object
+    CHECK_EQ (odd.macroNames[8], "nine");
+    CHECK_EQ (odd.macroNames[9], "ten");
+    CHECK_EQ (odd.macroNames[15], "");
     // a name never costs the rest of the content
     const StateContent mixed = load (withContentText ("{\"macro_names\":\"nope\",\"curves\":{\"velocity\":{\"points\":[{\"x\":0,\"y\":0,\"power\":0},{\"x\":1,\"y\":1,\"power\":0}]}}}"), &r);
     CHECK (r.content == ContentStatus::ok && mixed.velocityCurve.size() == 2 && mixed.noMacroNames());
@@ -208,14 +212,18 @@ TEST (names_round_trip_in_the_preset)
     ParamValues v = ParamValues::defaults();
     StateContent c;
     c.macroNames[4] = "Reso";
+    const int macro16 = findParamIndex (hashKey ("macro.16"));
+    CHECK (macro16 >= 0);
+    v.plain[macro16] = 72.5f;
     c.macroNames[5] = "Gr\xc3\xb6\xc3\x9f" "e";
     const std::string text = savePreset (meta, v, c);
-    CHECK (text.find ("\"macro_names\":[\"\",\"\",\"\",\"\",\"Reso\",\"Gr\xc3\xb6\xc3\x9f" "e\",\"\",\"\"]") != std::string::npos);
+    CHECK (text.find ("\"macro_names\":[\"\",\"\",\"\",\"\",\"Reso\",\"Gr\xc3\xb6\xc3\x9f" "e\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\"]") != std::string::npos);
     PresetMeta metaOut;
     ParamValues vOut = ParamValues::defaults();
     StateContent cOut;
     const LoadResult r = loadPreset (text.data(), text.size(), metaOut, vOut, cOut);
     CHECK (r.status == LoadStatus::ok && cOut == c && metaOut.name == "Named");
+    CHECK_EQ (vOut.plain[macro16], 72.5f);
     // a preset without names: default names, and the previous names are replaced
     cOut.macroNames[0] = "Left over";
     const std::string plain = savePreset (meta, v);

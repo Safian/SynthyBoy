@@ -87,7 +87,7 @@ public:
     virtual void dropGesture() noexcept {}
     /** The view went off the screen (a host dialog over it, another page, no instance): a running gesture ends and the open pop-up lists close (the caller holds the controller's lock). */
     virtual void onHidden() {}
-    /** Closes the list the page owns when it ends (a leaf row, a tap beside the drawer, the tab changed: list_end.h); the caller holds the controller's lock. */
+    /** Closes the list the page owns when it ends (a leaf row, a tap beside the drawer, the tab changed); the caller holds the controller's lock. */
     virtual void closeOwnedList (UiStack&, mpckit::IInstance&) {}
     /** A host action popup was observed or closed: `action` is the index of the page's action marker in it (page_detector.h), kOtherActionPopup a popup with no action marker, -1 closed. */
     static constexpr int kOtherActionPopup = -2;

@@ -53,7 +53,6 @@ struct TempDir
         p.killSwitch = path + "/off";
         p.rotation = path + "/rot";
         p.noGpu = path + "/nogpu";
-        p.look = path + "/look";
         p.detail = path + "/detail";
         p.rate = path + "/rate";
         p.gpuClock = path + "/gpuclock";
@@ -128,7 +127,6 @@ public:
         log ("create");
         if (++creates_ == failCreateAt) { error = "injected create failure"; return false; }
         bufW_ = w;
-        bufH_ = h;
         for (auto& b : buf_)
             b.assign (static_cast<size_t> (w) * static_cast<size_t> (h), 0u);
         buffersAlive = true;
@@ -173,11 +171,8 @@ public:
     Rect lastRect;
     int lastIndex = -1, presented = 0;
     std::vector<uint32_t> shownCopy;
-    int bufW() const { return bufW_; }
-    int bufH() const { return bufH_; }
 
     size_t calls() const { std::lock_guard<std::mutex> g (mu_); return log_.size(); }
-    std::vector<std::string> callLog() const { std::lock_guard<std::mutex> g (mu_); return log_; }
     int countOf (const std::string& name) const
     {
         std::lock_guard<std::mutex> g (mu_);
@@ -191,7 +186,7 @@ private:
     mutable std::mutex mu_;
     std::vector<std::string> log_;
     std::vector<uint32_t> buf_[2];
-    int bufW_ = 0, bufH_ = 0, opens_ = 0, creates_ = 0, sets_ = 0;
+    int bufW_ = 0, opens_ = 0, creates_ = 0, sets_ = 0;
 };
 
 /** The primary framebuffer: a sparse map of panel pixels (everything else reads 0x202020). */
@@ -331,8 +326,12 @@ public:
         out.target[1] = liveRes.load();
         for (int i = 2; i < numTargets && i < synthyboy::LiveValues::kMaxTargets; ++i)
             out.target[i] = extra[i].load();
+        out.numLfoVoices = out.activeVoices > 0 ? 1 : 0;
         for (int i = 0; i < synthyboy::LiveValues::kNumLfos; ++i)
+        {
             out.lfoPhase[i] = lfoPhase[i].load();
+            out.lfoVoicePhase[i][0] = out.lfoPhase[i];
+        }
         for (int i = 0; i < synthyboy::LiveValues::kNumEnvs; ++i)
         {
             out.envFineStage[i] = envFine[i].load();

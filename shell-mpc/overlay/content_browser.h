@@ -19,7 +19,7 @@ namespace synthyboy_mpc { namespace overlay {
 class ContentBrowser
 {
 public:
-    struct Root { std::string label, path; };
+    struct Root { std::string label, path; std::vector<std::string> hidden; };   // internal directories excluded even through a broader root
     /** What a row is: 0 the first row (the title / the way up), 1 a folder, 2 a file that can be loaded. */
     struct Row { std::string text, path; int kind = 0; };
 
@@ -41,17 +41,30 @@ public:
     void openAt (int kind, const std::string& file)
     {
         open (kind);
+        // A plugin content root can itself be below the SD root. Exclude every
+        // private store before selecting the most specific matching root.
+        if (hidden (file) || file.find ("/../") != std::string::npos || file.find ("/./") != std::string::npos)
+            return;
+        int best = -1;
+        size_t length = 0;
         for (size_t i = 0; i < roots_.size(); ++i)
         {
-            const std::string& r = roots_[i].path;
-            if (! r.empty() && file.size() > r.size() && file.compare (0, r.size(), r) == 0 && file[r.size()] == '/')
+            const auto& r = roots_[i].path;
+            if (r.size() > length && file.size() > r.size() && file.compare (0, r.size(), r) == 0 && file[r.size()] == '/')
             {
-                rootIdx_ = static_cast<int> (i);
-                folder_ = file.substr (0, file.rfind ('/'));
-                refresh();
-                return;
+                best = static_cast<int> (i);
+                length = r.size();
             }
         }
+        if (best < 0)
+            return;
+        const std::string dir = file.substr (0, file.rfind ('/'));
+        struct stat st;
+        if (::stat (dir.c_str(), &st) != 0 || ! S_ISDIR (st.st_mode))
+            return;
+        rootIdx_ = best;
+        folder_ = dir;
+        refresh();
     }
     int kind() const noexcept { return kind_; }
     bool atRoots() const noexcept { return rootIdx_ < 0; }
@@ -144,6 +157,15 @@ public:
     }
 
 private:
+    bool hidden (const std::string& path) const noexcept
+    {
+        for (const auto& root : roots_)
+            for (const auto& h : root.hidden)
+                if (! h.empty() && path.compare (0, h.size(), h) == 0 && (path.size() == h.size() || path[h.size()] == '/'))
+                    return true;
+        return false;
+    }
+
     static std::string lower (std::string s)
     {
         for (char& c : s)
@@ -180,6 +202,8 @@ private:
                     const std::string path = folder_ + "/" + name;
                     struct stat st;
                     if (::stat (path.c_str(), &st) != 0)
+                        continue;
+                    if (S_ISDIR (st.st_mode) && hidden (path))
                         continue;
                     if (S_ISDIR (st.st_mode))
                         dirs.push_back ({ name + " \xe2\x96\xb6", path, 1 });

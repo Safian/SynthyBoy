@@ -9,13 +9,18 @@
 #include <fstream>
 #include <set>
 #include <sstream>
+#include <thread>
 #include <unistd.h>
 
+#include "../../../core/engine/osc/content_set.h"   // the test builds a decoded content of its own
 #include "fakes.h"
 #include "fixtures/test_layout.h"
 #include "../gpu/cell_cache.h"
 #include "../gpu/cell_plan.h"
 #include "../../tab_view.h"
+#include "../../host_param_map.h"
+#include "../../external_matrix.h"
+#include "synthyboy/state.h"
 #include "synthyboy/content_store.h"
 #include "synthyboy/engine.h"
 #include "synthyboy/filter_response.h"
@@ -30,36 +35,7 @@ namespace
 struct Plain
 {
     FakeInstance inst;
-    CpuCurveRenderer renderer;
 };
-
-ViewInput input (FakeInstance& inst, const synthyboy::LiveValues* live, const float* targets, double now)
-{
-    ViewInput in;
-    in.instance = &inst;
-    in.live = live;
-    in.targets = targets;
-    in.nowMs = now;
-    return in;
-}
-
-uint32_t px (const std::vector<uint32_t>& cv, int w, int x, int y) { return cv[static_cast<size_t> (y) * static_cast<size_t> (w) + static_cast<size_t> (x)]; }
-bool isAccent (uint32_t p) { return (p >> 24) == 255 && ((p >> 16) & 255) > 0xf0 && ((p >> 8) & 255) < 0x80; }
-bool isWhite (uint32_t p) { return (p >> 24) == 255 && ((p >> 16) & 255) > 0x90 && ((p >> 8) & 255) > 0x90 && (p & 255) > 0x90; }   // the cursor: white at 60 % over the dark background
-
-/** The rows of accent coloured (line) pixels of column x: first and last, -1 when none. */
-void lineRows (const std::vector<uint32_t>& cv, int w, int h, int x, int& first, int& last)
-{
-    first = last = -1;
-    for (int y = 0; y < h; ++y)
-        if (isAccent (px (cv, w, x, y)))
-        {
-            if (first < 0) first = y;
-            last = y;
-        }
-}
-
-int countIf (const std::vector<uint32_t>& cv, bool (*f) (uint32_t)) { int n = 0; for (uint32_t p : cv) n += f (p); return n; }
 }
 
 // The ONE source list of an oscillator (osc_ui.h "the ONE source list"): a fake instance with one content root that logs every write in order (the parameters by key, the content requests).
@@ -68,15 +44,15 @@ struct PickerInstance : FakeInstance
     std::string root;
     std::vector<std::string> log;
     std::shared_ptr<const synthyboy::StateContent> contentState;
-    std::array<float, 10> qVirt {};
-    std::array<bool, 10> qVirtPending {};
+    std::array<float, synthyboy_mpc::QRouter::kNumVirtual> qVirt {};
+    std::array<bool, synthyboy_mpc::QRouter::kNumVirtual> qVirtPending {};
     std::shared_ptr<const synthyboy::StateContent> content() const override { return contentState; }
-    void contentRoots (std::vector<ContentRoot>& out) const override { out.assign (1, ContentRoot { "TEST", root }); }
+    void contentRoots (std::vector<ContentRoot>& out) const override { out.assign (1, ContentRoot { "TEST", root, {} }); }
     void requestContent (int osc, int kind, const std::string& path) override { log.push_back ("content " + std::to_string (osc) + " " + std::to_string (kind) + " " + path.substr (root.size())); }
-    void setQVirtual (int id, float v) noexcept override { if (id >= 0 && id < 10) qVirt[static_cast<size_t> (id)] = v; }
+    void setQVirtual (int id, float v) noexcept override { if (id >= 0 && id < synthyboy_mpc::QRouter::kNumVirtual) qVirt[static_cast<size_t> (id)] = v; }
     bool takeQVirtual (int id, float& v) noexcept override
     {
-        if (id < 0 || id >= 10 || ! qVirtPending[static_cast<size_t> (id)])
+        if (id < 0 || id >= synthyboy_mpc::QRouter::kNumVirtual || ! qVirtPending[static_cast<size_t> (id)])
             return false;
         qVirtPending[static_cast<size_t> (id)] = false;
         v = qVirt[static_cast<size_t> (id)];
@@ -93,6 +69,412 @@ struct PickerInstance : FakeInstance
 int main()
 {
     synthyboy_mpc::nativeui::choicelist::ChoiceList::openGuardMs() = 0.0;   // the views are tapped right after they publish a list: no opening guard in these tests (the guard has its own check in choice_list_host)
+    {
+        modmodel::Matrix matrix;
+        matrix.place ({0, 0, 1280, 600});
+        matrix.setSlotData (0, "LFO 1", "Cutoff", .5, 1, 1);
+        matrix.setSlotData (1, "LFO 2", "Level", .5, 2, 2);
+        matrix.refresh();
+        matrix.selectRow (1);
+        matrix.setFilterMode (modmodel::Matrix::FilterSource);
+        matrix.setSourceFilterChoice (2);
+        check (matrix.selectedSlot() == 1, "Mod filter preserves the selected slot identity");
+        matrix.setSlotData (1, "LFO 2", "Level", .5, 2, 2, true);
+        matrix.refresh();
+        check (matrix.bypassedAtWindowIndex (0) && matrix.selectedSlot() == 1, "Mod bypass preserves selected route");
+        const auto cells = matrix.cells (0);
+        check (cells.source.w == 220 && cells.dest.w == 288 && cells.amount.w == 420, "Mod wide native matrix geometry");
+        check (matrix.isNativeControl (cells.amount.x + 1, cells.amount.y + 1), "Mod bypass leaves amount editable");
+        matrix.setSourceFilterChoice (3);
+        check (matrix.selectedSlot() == -1, "Mod empty filter has no Q target");
+    }
+    {
+        PickerInstance inst;
+        const auto sp = synthyboy::modSlotParams (0);
+        uibind::writePlain (inst, sp.source, 1);
+        uibind::writePlain (inst, sp.auxOutput, 0);
+        check (uibind::freeSlot (inst) == 0, "Mod incomplete route is reusable");
+        uibind::resetModSlot (inst, 0);
+        check (inst.param (sp.source) == 0 && inst.param (sp.auxOutput) == uibind::info (sp.auxOutput).def,
+               "Mod reset restores auxiliary scale and removes route");
+    }
+    {
+        namespace n = synthyboy_mpc::nativeui::mod;
+        namespace nd = synthyboy_mpc::nativeui::moddetail;
+        namespace host = synthyboy_mpc::hostmap;
+        struct MatrixAuditInstance : PickerInstance
+        {
+            std::array<synthyboy_mpc::nativeui::FxCell, n::kFields> fields {};
+            std::array<synthyboy_mpc::nativeui::FxCell, nd::kHandles> nav {};
+            std::array<bool, n::kRows> dots {};
+            void setNativeModMatrix (int, const synthyboy_mpc::nativeui::FxCell* cells, const int*) noexcept override
+            { if (cells) std::copy_n (cells, n::kFields, fields.begin()); }
+            void setNativeModDetailNavigation (const synthyboy_mpc::nativeui::FxCell* cells) noexcept override
+            { if (cells) std::copy_n (cells, nd::kHandles, nav.begin()); }
+            void setNativeModLive (const bool* on) noexcept override
+            { if (on) std::copy_n (on, n::kRows, dots.begin()); else dots.fill (false); }
+            bool externalModActive (int slot) const noexcept override { return slot == 0; }
+        };
+        MatrixAuditInstance inst;
+        std::set<int> unique;
+        bool valid = true, reset = true;
+        for (int slot = 0; slot < synthyboy::kNumModSlots; ++slot)
+        {
+            const auto sp = synthyboy::modSlotParams (slot);
+            for (int p : sp.indices())
+            {
+                valid &= p >= 0 && p < static_cast<int> (synthyboy::paramCount()) && unique.insert (p).second;
+                if (p >= 0)
+                    uibind::writePlain (inst, p, synthyboy::paramTable()[p].max);
+            }
+            uibind::resetModSlot (inst, slot);
+            for (int p : sp.indices())
+                reset &= std::abs (inst.param (p) - synthyboy::paramTable()[p].def) < 0.001f;
+        }
+        check (valid && unique.size() == 64 * 16, "Mod all 1024 slot fields have unique valid engine indices");
+        check (reset, "Mod every field in every slot resets to its declared default");
+        const auto sp = synthyboy::modSlotParams (0);
+        uibind::writePlain (inst, sp.source, 1);
+        uibind::writePlain (inst, sp.destination, 1);
+        ModUi mod; UiStack stack; stack.openFull (ModUi::kElementPage);
+        page::Input in {}; in.instance = 1;
+        mod.update (inst, stack, 10.0, in);
+        mod.openSlotDetail (0, stack);
+        mod.update (inst, stack, 20.0, in);
+        std::set<int> bound;
+        for (int i = 0; i < n::kDetailFields; ++i)
+            if (inst.fields[n::kDetail + i].target >= 0) bound.insert (inst.fields[n::kDetail + i].target);
+        for (int field : {nd::Source, nd::Target, nd::AuxSource})
+            bound.insert (inst.nav[field].target);
+        uibind::writePlain (inst, sp.delaySync, 1);
+        mod.update (inst, stack, 30.0, in);
+        bound.insert (inst.fields[n::kDetail + n::Delay].target);
+        const auto indices = sp.indices();
+        check (std::all_of (indices.begin(), indices.end(), [&] (int p) { return bound.count (p) != 0; }),
+               "Mod all sixteen engine fields bind through native detail and both delay modes");
+        bool hostBindings = true;
+        for (int i = 0; i < n::kDetailFields; ++i)
+            hostBindings &= host::internalToHost (host::kNativeUiBase + synthyboy_mpc::nativeui::kModFields + n::kDetail + i) >= 0;
+        for (int f : {nd::Source, nd::Target, nd::AuxSource})
+            hostBindings &= host::internalToHost (host::kNativeUiBase + synthyboy_mpc::nativeui::kModDetailControl + f) >= 0;
+        for (int i = 0; i < 16; ++i)
+            hostBindings &= host::internalToHost (host::kQBase + i) >= 0;
+        check (hostBindings, "Mod native detail and Q proxy handles are exposed to the MPC host");
+        auto content = std::make_shared<synthyboy::StateContent>();
+        synthyboy::ContentExternalTarget ext; ext.slot = 0; ext.track = 2; ext.target = "plug"; ext.parameter = 4; ext.trackName = "Test FX"; ext.parameterName = "Cutoff";
+        content->externalTargets.push_back (ext); inst.contentState = content;
+        uibind::writePlain (inst, sp.destination, 0);
+        mod.update (inst, stack, 40.0, in);
+        check (std::find (inst.qGroup, inst.qGroup + 16, sp.auxSource) == inst.qGroup + 16
+               && std::find (inst.qGroup, inst.qGroup + 16, sp.stereo) == inst.qGroup + 16,
+               "Mod external detail cannot bind unsupported AUX source or stereo Q controls");
+        stack.back();
+        mod.update (inst, stack, 50.0, in);
+        check (inst.dots[0] && std::find (inst.qGroup, inst.qGroup + 16, sp.auxSource) == inst.qGroup + 16,
+               "Mod external matrix shows accepted contribution without engine live data and restricts AUX Q");
+        ModRowsPage rows {ModRowsPage::Kind::Modulations};
+        uibind::RowsWindow window;
+        window.count = window.total = 1;
+        window.routes[0] = { 3, 1 };
+        uibind::ModRow routes[ModRowsPage::kPerPage] {};
+        check (uibind::loadRows (rows, routes, window, "TEST", 0xffffffu, false) && ! uibind::loadRows (rows, routes, window, "TEST", 0xffffffu, false),
+               "Mod rows load once and an unchanged window is not loaded again");
+        window.routes[0].source = 2;
+        check (uibind::loadRows (rows, routes, window, "TEST", 0xffffffu, false), "Mod rows with identical text but different source identity reload");
+    }
+    {
+        using Bridge = synthyboy_mpc::ExternalMatrixBridge;
+        using Edits = synthyboy_mpc::ModSlotEdits;
+        struct DeferredInstance : PickerInstance
+        {
+            Bridge bridge;
+            uint64_t generation = 7;
+            uint64_t stateGeneration() const noexcept override { return generation; }
+            bool modSlotResetPending (int slot) const override { return bridge.resetPending (slot, generation); }
+            void setExternalTarget (const synthyboy::ContentExternalTarget& t, unsigned project) override
+            { bridge.edit ({t, project, generation}); }
+            void resetModSlotContent (int slot) override
+            {
+                synthyboy::ContentExternalTarget none; none.slot = slot;
+                bridge.edit ({none, 0, generation, true});
+            }
+            synthyboy::ContentExternalTarget externalTarget (int slot) const override
+            { return bridge.pendingTarget (slot, generation, [&] { return IInstanceView::externalTarget (slot); }); }
+        };
+        DeferredInstance inst;
+        auto initial = std::make_shared<synthyboy::StateContent>();
+        synthyboy::ContentModCurve curve;
+        curve.slot = 1; curve.points = {{0, 0, 0}, {1, 1, 0}}; curve.auxPoints = curve.points;
+        initial->modCurves.push_back (curve);
+        curve.slot = 64; initial->modCurves.push_back (curve);
+        inst.contentState = initial;
+        const auto sp = synthyboy::modSlotParams (0);
+        uibind::writePlain (inst, sp.source, 1);
+        uibind::writePlain (inst, sp.destination, 1);
+        uibind::resetModSlot (inst, 0);
+        check (!inst.bridge.enabled() && inst.bridge.pendingEdits (7).size() == 1
+               && inst.bridge.pendingEdits (7)[0].clearCurves,
+               "Mod internal deletion queues content reset even with bridge disabled");
+        auto deletion = inst.bridge.pendingEdits (7);
+        synthyboy::ContentExternalTarget external {0, 2, 4, "plug", "Test FX", "Cutoff"};
+        uibind::writePlain (inst, sp.source, 1);
+        inst.setExternalTarget (external, 7);
+        check (inst.externalTargetPresent (0) && inst.externalTarget (0) == external
+               && uibind::freeSlot (inst) == 1,
+               "Mod pending external assignment reserves slot before committed publication");
+        auto latest = inst.bridge.pendingEdits (7);
+        check (latest.size() == 1 && latest[0].clearCurves && latest[0].target == external,
+               "Mod coalescing delete then assign preserves both curve reset and latest target");
+        auto saved = *initial;
+        for (const auto& e : latest) Edits::apply (saved, e);
+        check (saved.modCurves.size() == 1 && saved.modCurves.front().slot == 64
+               && saved.externalTarget (0) && *saved.externalTarget (0) == external
+               && synthyboy::validateContent (saved),
+               "Mod save projection removes both imported curves only from reused slot and retains external target");
+        inst.bridge.acknowledgeEdits (deletion, 7);
+        check (inst.bridge.pendingEdits (7).size() == 1 && inst.externalTarget (0) == external,
+               "Mod completing an older display edit cannot discard a newer assignment");
+        uibind::resetModSlot (inst, 0);
+        check (!inst.externalTargetPresent (0) && uibind::freeSlot (inst) == 1,
+               "Mod pending external deletion hides route immediately and reserves slot until content reset");
+        auto remove = inst.bridge.pendingEdits (7);
+        for (const auto& e : remove) Edits::apply (saved, e);
+        inst.contentState = std::make_shared<const synthyboy::StateContent> (saved);
+        inst.bridge.acknowledgeEdits (remove, 7);
+        check (!inst.externalTargetPresent (0) && uibind::freeSlot (inst) == 0 && inst.bridge.pendingEdits (7).empty()
+               && saved.modCurves.size() == 1 && saved.modCurves.front().slot == 64,
+               "Mod committed deletion cannot resurrect external metadata or imported curves");
+        DeferredInstance orphan;
+        orphan.contentState = initial;
+        check (uibind::allocateModSlot (orphan) == 1 && orphan.modSlotResetPending (0),
+               "Mod allocation skips an incomplete imported slot until its attached curve is cleared");
+        inst.setExternalTarget (external, 7);
+        inst.generation = 8;
+        auto newState = std::make_shared<synthyboy::StateContent>();
+        auto another = external; another.parameter = 5; newState->externalTargets.push_back (another);
+        inst.contentState = newState;
+        check (inst.bridge.pendingEdits (8).empty() && inst.externalTarget (0) == another,
+               "Mod a delayed external edit cannot overwrite a newly loaded preset");
+        inst.bridge.acknowledgeEdits ({}, 8);
+        check (inst.bridge.pendingEdits (7).empty(), "Mod stale generation edits are discarded");
+        inst.bridge.syncGeneration (8);
+        inst.bridge.arm ({another, 7, 8});
+        check (inst.bridge.armed (0), "Mod external arm is published in the current generation");
+        inst.bridge.syncGeneration (9);
+        check (!inst.bridge.armed (0) && !inst.bridge.modActive (0), "Mod preset transition clears arm and live flags");
+        char shortName[MacroNames::kShortBytes] {};
+        bool names = true;
+        for (int i = 0; i < MacroNames::kCount; ++i)
+        {
+            MacroNames::shortForm ("", i, shortName);
+            names &= std::string(shortName) == "MAC " + std::to_string(i + 1);
+        }
+        MacroNames::shortForm ("", -1, shortName);
+        check (names && shortName[0] == 0, "Macro all sixteen short labels fit without truncation and invalid index is rejected");
+    }
+    {
+        using Bridge = synthyboy_mpc::ExternalMatrixBridge;
+        using Edits = synthyboy_mpc::ModSlotEdits;
+        std::atomic<bool> getEntered {false}, allowGet {false};
+        std::atomic<int> sets {0};
+        Bridge bridge ("test", [&] (const std::string&, const std::string& command, bool) -> std::string
+        {
+            if (command == "hello\n") return "OK ready=1 project=7\n";
+            if (command == "tracks\n") return "TRACK n=2 type=plugin plugin=\"Test FX\"\nEND count=1\n";
+            if (command == "params 2 plug\n") return "PARAM index=4 name=Cutoff automatable=1\nEND count=1\n";
+            if (command == "get 2 plug 4\n")
+            {
+                getEntered.store (true);
+                while (!allowGet.load()) std::this_thread::sleep_for (std::chrono::milliseconds (1));
+                return "OK value=0.5\n";
+            }
+            if (command.compare (0, 4, "set ") == 0) { ++sets; return "OK\n"; }
+            return {};
+        });
+        synthyboy::ContentExternalTarget route {0, 2, 4, "plug", "Test FX", "Cutoff"};
+        synthyboy::StateContent committed;
+        bridge.syncGeneration (5);
+        bridge.edit ({route, 7, 5});
+        auto batch = bridge.pendingEdits (5);
+        for (const auto& e : batch) { Edits::apply (committed, e); bridge.arm (e); }
+        bridge.acknowledgeEdits (batch, 5);
+        auto read = [] (int, float& value, bool& bi, float& amount, bool& routeBi)
+        { value = 0.5f; bi = false; amount = 0.5f; routeBi = false; return true; };
+        bridge.poll (5, &committed, read);
+        for (int i = 0; i < 500 && !getEntered.load(); ++i)
+            std::this_thread::sleep_for (std::chrono::milliseconds (1));
+        const bool reached = getEntered.load();
+        synthyboy::ContentExternalTarget none; none.slot = 0;
+        bridge.edit ({none, 0, 5, true});
+        allowGet.store (true);
+        batch = bridge.pendingEdits (5);
+        for (const auto& e : batch) { Edits::apply (committed, e); bridge.disarm (e.target.slot); }
+        bridge.acknowledgeEdits (batch, 5);
+        for (int i = 0; i < 30; ++i)
+        {
+            bridge.poll (5, &committed, read);
+            std::this_thread::sleep_for (std::chrono::milliseconds (5));
+        }
+        check (reached && sets.load() == 0 && !bridge.armed (0) && !bridge.modActive (0),
+               "Mod delayed bridge response cannot reactivate a deleted route or send a stale SET");
+        bridge.edit ({route, 7, 5});
+        batch = bridge.pendingEdits (5);
+        for (const auto& e : batch) { Edits::apply (committed, e); bridge.arm (e); }
+        bridge.acknowledgeEdits (batch, 5);
+        for (int i = 0; i < 250 && !bridge.modActive (0); ++i)
+        {
+            bridge.poll (5, &committed, read);
+            std::this_thread::sleep_for (std::chrono::milliseconds (5));
+        }
+        check (sets.load() > 0 && bridge.modActive (0), "Mod newly armed route publishes accepted bridge contribution");
+        bridge.edit ({none, 0, 5, true});
+        check (!bridge.modActive (0), "Mod pending edit invalidates accepted activity immediately");
+    }
+    // External target picker uses the same native list rows and final-leaf action.
+    {
+        namespace nb=synthyboy_mpc::nativeui::modboard;
+        struct ExternalPicker:PickerInstance
+        {
+            bool local=false;
+            std::shared_ptr<const synthyboy_mpc::BridgeCatalog> catalog;
+            void requestExternalCatalog(int track,const std::string& target) override
+            {auto c=std::make_shared<synthyboy_mpc::BridgeCatalog>();c->track=track;c->target=target;c->ready=true;c->project=track&&local?1:7;c->entries=track?std::vector<synthyboy_mpc::BridgeEntry>{{4,"Cutoff",""}}:local?std::vector<synthyboy_mpc::BridgeEntry>{{129,"SynthyBoy #1 Init 123-129:129:0","local"}}:std::vector<synthyboy_mpc::BridgeEntry>{{2,"Test FX","plugin"}};catalog=c;}
+            std::shared_ptr<const synthyboy_mpc::BridgeCatalog> externalCatalog() const override{return catalog;}
+            void setExternalTarget(const synthyboy::ContentExternalTarget& t,unsigned project) override
+            {auto c=std::make_shared<synthyboy::StateContent>();if(t.valid()&&project==(local?1u:7u))c->externalTargets.push_back(t);contentState=c;}
+        };
+        for(bool local:{false,true})
+        {
+            ExternalPicker inst;inst.local=local;
+            ModUi mod;UiStack stack;stack.openFull(ModUi::kElementPage);page::Input in;in.instance=1;double now=0;
+            auto update=[&]{mod.update(inst,stack,now+=50,in);};
+            update();inst.injectModBoardTap(nb::Source,1.0f/static_cast<float>(synthyboy::modSourceCount()));update();update();
+            auto tapRow=[&](const char* label){for(int page=0;page<12;++page){for(int r=0;r<nb::kListRows;++r)if(std::strcmp(inst.listPage.rows[r],label)==0){inst.injectModBoardTap(nb::ListRow+r);update();update();return true;}if(!inst.listState.hasNext)break;inst.injectModBoardTap(nb::ListNext);update();update();}return false;};
+            check(tapRow("EXTERNAL MPC"),"Mod target list offers external MPC branch");
+            check(tapRow(local?"SynthyBoy #1 Init":"2  Test FX"),"native item selects host track or explicit local instance");
+            check(tapRow("PLUGIN"),"external target kind selects plugin parameters");
+            check(tapRow("Cutoff"),"external parameter leaf is applied");
+            check(inst.contentState&&inst.contentState->externalTargets.size()==1&&inst.contentState->externalTargets[0].parameter==4&&inst.contentState->externalTargets[0].target==(local?"local":"plug")&&inst.param(synthyboy::modSlotParams(0).destination)==0&&inst.param(synthyboy::modSlotParams(0).source)==1,"external leaf saves metadata and source without internal target");
+            int slots[4]{};check(uibind::slotsOfSource(inst,1,slots,4)==1&&slots[0]==0,"external slot belongs to source target list");
+        }
+    }
+    // A used matrix has a way to the targets page of one source: the source list of a row starts with "TARGETS OF <source>".
+    {
+        namespace nb = synthyboy_mpc::nativeui::modboard;
+        namespace nm = synthyboy_mpc::nativeui::mod;
+        struct RowTapInstance : PickerInstance
+        {
+            int pendingNavigation = -1;
+            synthyboy_mpc::nativeui::targets::State targetsPage;
+            bool nativeModTargetsSupported() const noexcept override { return true; }
+            void publishNativeModTargets (const synthyboy_mpc::nativeui::targets::State& s) noexcept override { targetsPage = s; }
+            bool takeNativeModNavigation (int field, const synthyboy_mpc::nativeui::FxCell&, float& value) noexcept override
+            {
+                if (field != pendingNavigation)
+                    return false;
+                pendingNavigation = -1;
+                value = 1.0f;
+                return true;
+            }
+        };
+        RowTapInstance inst;
+        const synthyboy::ModSlotParams sp = synthyboy::modSlotParams (0);
+        uibind::writePlain (inst, sp.source, 3);
+        uibind::writePlain (inst, sp.destination, 1);
+        ModUi mod; UiStack stack; stack.openFull (ModUi::kElementPage); page::Input in; in.instance = 1; double now = 0;
+        auto update = [&] { mod.update (inst, stack, now += 50, in); };
+        update(); update();
+        inst.pendingNavigation = nm::kHeaderNavigation + nm::OpenSource;   // the source field of the first row
+        update(); update();
+        char want[64];
+        std::snprintf (want, sizeof want, "TARGETS OF %s", uibind::sourceName (3));
+        for (char* p = want; *p != '\0'; ++p) *p = static_cast<char> (std::toupper (static_cast<unsigned char> (*p)));
+        check (inst.listState.active && std::strcmp (inst.listPage.rows[0], want) == 0 && inst.listState.rowOpensLevel[0], "source list of a matrix row starts with TARGETS OF its source");
+        inst.injectModBoardTap (nb::ListRow);
+        update(); update();
+        check (inst.targetsPage.owner == synthyboy_mpc::nativeui::targets::Mod && inst.targetsPage.subject == 3 && ! inst.listState.active && inst.param (sp.source) == 3.0f, "the row opens the targets page of that source and changes nothing");
+    }
+    // The shared native TARGETS page must expose external routes and reclaim
+    // their complete content just like the matrix, with ADD gated by capacity.
+    {
+        namespace targets = synthyboy_mpc::nativeui::targets;
+        namespace text = synthyboy_mpc::nativeui::nativetext;
+        struct TargetInstance final : PickerInstance
+        {
+            targets::State page;
+            std::string caption, empty;
+            synthyboy_mpc::ExternalBlock blocked = synthyboy_mpc::ExternalBlock::None;
+            bool armed = false;
+            int pressed = -1;
+            int resets = 0;
+            bool nativeModTargetsSupported() const noexcept override { return true; }
+            void publishNativeModTargets (const targets::State& s) noexcept override { page = s; }
+            void setNativeText (int line, const char* value) noexcept override
+            {
+                if (line == text::TargetsRow0) caption = value;
+                if (line == text::TargetsEmpty) empty = value;
+            }
+            bool externalArmed (int) const noexcept override { return armed; }
+            synthyboy_mpc::ExternalBlock externalBlocked (int) const noexcept override { return blocked; }
+            bool takeNativeModTarget (const targets::State&, int field, float& value) noexcept override
+            {
+                if (field != pressed) return false;
+                pressed = -1; value = 1.0f; return true;
+            }
+            void resetModSlotContent (int) override { ++resets; contentState.reset(); }
+        } inst;
+        auto content = std::make_shared<synthyboy::StateContent>();
+        content->externalTargets.push_back ({0, 2, 4, "plug", "Test FX", "Cutoff"});
+        inst.contentState = content;
+        const auto sp = synthyboy::modSlotParams (0);
+        uibind::writePlain (inst, sp.source, 1);
+        uibind::writePlain (inst, sp.amount, 50);
+        uibind::writePlain (inst, sp.rise, 1000);
+        ModRowsPage screen;
+        screen.place ({0, 110, 1280, 628});
+        screen.setIds (10, 11, 12, 20);
+        ModRowsPage::Entry entry;
+        screen.load (&entry, 1, "ENV 1", 0xffffffu, 1, 0);
+        uibind::ModRow rows[ModRowsPage::kPerPage] {{0, 1}};
+        NativeModTargets bridge;
+        const auto update = [&] {
+            bridge.update (inst, screen, true, targets::Mod, 1, rows,
+                           [&] (synthyboy_mpc::ui::Change c) {
+                               if (c.id == screen.rows[0].remove.id()) {
+                                   uibind::resetModSlot (inst, 0);
+                                   rows[0] = {};
+                                   screen.load (&entry, 0, "ENV 1", 0xffffffu, 0, 0);
+                               }
+                           });
+        };
+        update();
+        check (inst.caption == "EXT OFF 2 Cutoff" &&
+               inst.page.bindings[targets::field (0, targets::Amount)].target == sp.amount &&
+               inst.page.bindings[targets::field (0, targets::Polarity)].target == sp.bipolar &&
+               inst.page.bindings[targets::field (0, targets::Active)].target == sp.bypass &&
+               inst.page.bindings[targets::field (0, targets::Remove)].target == 0,
+               "external target keeps all four native controls and its caption");
+        inst.blocked = synthyboy_mpc::ExternalBlock::Cycle; update();
+        check (inst.caption == "EXT CYCLE 2 Cutoff", "external target shows cycle status");
+        inst.blocked = synthyboy_mpc::ExternalBlock::Busy; update();
+        check (inst.caption == "EXT BUSY 2 Cutoff", "external target shows ownership status");
+        inst.armed = true; update();
+        check (inst.caption == "EXT 2 Cutoff", "external target shows armed status");
+        for (int i = 1; i < synthyboy::kNumModSlots; ++i)
+        {
+            const auto occupied = synthyboy::modSlotParams (i);
+            uibind::writePlain (inst, occupied.destination, 1);
+            uibind::writePlain (inst, occupied.source, 2);
+        }
+        update();
+        check (inst.page.bindings[targets::Add].target < 0 && screen.add.rect().empty(),
+               "a full route matrix hides ADD TARGET and its hit area");
+        inst.pressed = targets::field (0, targets::Remove); update();
+        check (inst.resets == 1 && ! inst.externalTargetPresent (0) &&
+               inst.param (sp.rise) == uibind::info (sp.rise).def &&
+               inst.caption.empty() && inst.page.bindings[targets::Add].target >= 0,
+               "removing an external route resets content and parameters, frees capacity and clears its label");
+    }
     // ---- the layout: unique marker colours, regions inside the screen --------------------------------------------------------------------------------------------
     {
         bool unique = true, inside = true;
@@ -146,45 +528,18 @@ int main()
             synthyboy::OscCycle::readoutIndices (osc, o);
             expected.insert (expected.end(), o, o + 4);
         }
+        for (const char* prefix : { "osc1", "osc2", "osc3", "osc4" })
+            for (const char* field : { ".pan", ".level" })
+                expected.push_back (uibind::indexOfKey (std::string (prefix) + field));
+        expected.push_back (uibind::indexOfKey ("noise.filter"));
+        expected.push_back (uibind::indexOfKey ("noise.level"));
         // The Filter tabs share one pair of values per filter.
         expected.insert (expected.end(), f1, f1 + 2);
         expected.insert (expected.end(), f2, f2 + 2);
-        check (t == expected, "Play, OSC and Filter share twenty readout targets in layout order");
-    }
-    // ---- the Filter 1 view ----------------------------------------------------------------------------------------------------------------------------------------
-    {
-        Plain p;
-        FilterView v (p.renderer, 10.0);
-        p.inst.set ("filter1.on", 1.0f);
-        p.inst.set ("filter1.model", 3.0f);
-        p.inst.set ("filter1.cutoff", 2500.0f);
-        p.inst.set ("filter1.resonance", 60.0f);
-        p.inst.set ("filter2.cutoff", 123.0f);   // filter 2 must not matter
-        check (v.update (input (p.inst, nullptr, nullptr, 0.0)) && v.valid(), "filter 1 view: first update gives a curve");
-        synthyboy::ParamValues pv = synthyboy::ParamValues::defaults();
-        auto set = [&] (const char* k, float x) { pv.plain[synthyboy::findParamIndex (synthyboy::findParamByKey (k)->id)] = x; };
-        set ("filter1.on", 1.0f); set ("filter1.model", 3.0f); set ("filter1.cutoff", 2500.0f); set ("filter1.resonance", 60.0f);
-        synthyboy::FilterResponse fr (48000.0);
-        synthyboy::FilterResponse::Request req;
-        req.filter = 1;
-        std::vector<float> ref (256);
-        fr.compute (pv, req, ref.data(), 256);
-        check (std::memcmp (ref.data(), v.curve()->curve(), 256 * sizeof (float)) == 0, "filter 1 view: the 256 values are FilterResponse's for filter 1 (bit for bit)");
-        const uint32_t h0 = v.hash();
-        p.inst.set ("filter1.cutoff", 400.0f);
-        p.inst.set ("filter2.cutoff", 5000.0f);
-        v.update (input (p.inst, nullptr, nullptr, 300.0));
-        check (v.hash() != h0, "filter 1 view: the Filter 1 cutoff changes the curve");
-        const uint32_t h1 = v.hash();
-        p.inst.set ("filter2.cutoff", 50.0f);
-        check (! v.update (input (p.inst, nullptr, nullptr, 700.0)) && v.hash() == h1, "filter 1 view: a Filter 2 knob changes nothing");
-        float live[2] = { 800.0f, -10.0f };   // the live resonance below zero (a modulation pulled it under): the curve of 0 %, not the knob's 60 %
-        v.update (input (p.inst, nullptr, live, 1100.0));
-        set ("filter1.cutoff", 400.0f); set ("filter1.resonance", 0.0f);
-        std::vector<float> ref0 (256);
-        req.cutoffHz = 800.0f;
-        fr.compute (pv, req, ref0.data(), 256);
-        check (std::fabs (v.curve()->exactCurve()[100] - ref0[100]) < 1.0e-4f, "filter 1 view: a live resonance below 0 is shown as 0 % (the engine's), not as the knob");
+        for (const char* prefix : { "filter1", "filter2" })
+            for (const char* axis : { ".formant.x", ".formant.y" })
+                expected.push_back (uibind::indexOfKey (std::string (prefix) + axis));
+        check (t == expected, "the readout plan shares the OSC ranges and includes Play outputs and Filter");
     }
     // ---- the Filter page: the Q groups per model, the Q frame of every group with a dial, a touch on BLEND, the fourth knob of TRACK ------------------------------------------------
     {
@@ -233,9 +588,11 @@ int main()
         const auto encloses = [] (const ui::Rect& frame, const ui::Rect& cell) { return ! frame.empty() && ! cell.empty() && frame.contains (cell.x, cell.y) && frame.contains (cell.right() - 1, cell.bottom() - 1); };
         const int none = -1;
         const int main4[4] = { nu::FilterCutoff, nu::FilterResonance, nu::FilterDrive, nu::FilterMix };
-        const int trackPlain[4] = { nu::FilterKeytrack, nu::FilterEnv1, nu::FilterVar, nu::FilterBlend };
-        const int trackFormant[4] = { nu::FilterKeytrack, nu::FilterEnv1, nu::FilterFormantResonance, nu::FilterBlend };
-        const int trackComb[4] = { nu::FilterKeytrack, nu::FilterEnv1, nu::FilterVar, nu::FilterCombOffset };
+        const int trackPlain[4] = { nu::FilterKeytrack, nu::FilterEnv1, none, nu::FilterBlend };
+        const int trackVar[4] = { nu::FilterKeytrack, nu::FilterEnv1, nu::FilterVar, nu::FilterBlend };
+        const int mainComb[4] = { nu::FilterCutoff, nu::FilterResonance, none, nu::FilterMix };
+        const int mainFormant[4] = { nu::FilterFormantResonance, nu::FilterMix, none, none };
+        const int trackComb[4] = { nu::FilterKeytrack, nu::FilterEnv1, none, nu::FilterCombOffset };
         const int outPlain[4] = { none, nu::FilterRouting, nu::FilterModel, nu::FilterStyle };
         const int outComb[4] = { nu::FilterBlend, nu::FilterRouting, nu::FilterModel, nu::FilterStyle };
         const int formant4[4] = { nu::FilterFormantX, nu::FilterFormantY, nu::FilterFormantTranspose, nu::FilterFormantSpread };
@@ -244,8 +601,68 @@ int main()
         {
             FilterPageFixture plain (0), formant (FilterUi::kModelFormant), comb (FilterUi::kModelComb);
             check (plain.membersAre (0, main4) && plain.membersAre (1, trackPlain) && plain.membersAre (2, outPlain), "Filter Q groups, plain model: MAIN, TRACK [.., BLEND], OUT [-, ROUTING, MODEL, STYLE]");
-            check (formant.membersAre (0, main4) && formant.membersAre (1, trackFormant) && formant.membersAre (2, outPlain) && formant.membersAre (3, formant4), "Filter Q groups, Formant model: TRACK [KEYTRACK, ENV 1, RESONANCE, BLEND], FORMANT [X, Y, TRANSPOSE, SPREAD]");
-            check (comb.membersAre (0, main4) && comb.membersAre (1, trackComb) && comb.membersAre (2, outComb), "Filter Q groups, Comb model: TRACK [.., COMB], OUT [BLEND, ROUTING, MODEL, STYLE]");
+            check (formant.membersAre (0, formant4) && formant.membersAre (1, mainFormant) && formant.membersAre (2, outPlain), "Filter Q groups, Formant model: FORMANT [X, Y, TRANSPOSE, SPREAD], MAIN [RESONANCE, MIX], OUT");
+            FilterPageFixture slope (9);   // MG Low 6 uses VAR for FAT
+            check (slope.membersAre (0, main4) && slope.membersAre (1, trackVar), "Filter Q groups: Slope keeps DRIVE and FAT");
+            check (comb.membersAre (0, mainComb) && comb.membersAre (1, trackComb) && comb.membersAre (2, outComb), "Filter Q groups, Comb model: TRACK [.., COMB], OUT [BLEND, ROUTING, MODEL, STYLE]");
+        }
+        // Subscribe the production target range, then draw both Formant views from actual engine output.
+        {
+            auto engine = synthyboy::createEngine();
+            engine->prepare (48000, 256, synthyboy::qualityForTier (synthyboy::Tier::high));
+            const auto targets = pages::filterTargets();
+            engine->setReadoutTargets (targets.data(), static_cast<int> (targets.size()));
+            const auto set = [&] (const char* key, float value)
+            {
+                engine->setParam (synthyboy::findParamByKey (key)->id, value);
+            };
+            for (const char* prefix : { "filter1", "filter2" })
+            {
+                set ((std::string (prefix) + ".on").c_str(), 1);
+                set ((std::string (prefix) + ".model").c_str(), FilterUi::kModelFormant);
+            }
+            int fixed = 0;
+            for (size_t i = 0; i < synthyboy::modSourceCount(); ++i)
+                if (std::strcmp (synthyboy::modSourceTable()[i].key, "fixed") == 0)
+                    fixed = static_cast<int> (i + 1);
+            set ("mod01.source", static_cast<float> (fixed));
+            set ("mod01.destination", static_cast<float> (synthyboy::modDestinationChoiceOf (uibind::indexOfKey ("filter1.formant.x"))));
+            set ("mod01.amount", 30.0f);
+            set ("mod02.source", static_cast<float> (fixed));
+            set ("mod02.destination", static_cast<float> (synthyboy::modDestinationChoiceOf (uibind::indexOfKey ("filter2.formant.y"))));
+            set ("mod02.amount", -30.0f);
+            float l[256], r[256];
+            for (int i = 0; i < 16; ++i)
+                engine->process (nullptr, 0, l, r, 256);
+            synthyboy::LiveValues live;
+            check (engine->copyReadout (live) && live.numTargets == static_cast<int> (targets.size()),
+                   "Formant view's full readout is available");
+            FilterPageFixture fixture (FilterUi::kModelFormant);
+            fixture.inst.set ("filter2.on", 1.0f);
+            fixture.inst.set ("filter2.model", FilterUi::kModelFormant);
+            auto scene = std::make_unique<gpu::SceneData>();
+            const auto puck = [&] (int filter, const float* values)
+            {
+                page::Input in;
+                in.instance = filter;
+                in.live = &live;
+                in.targets = values;
+                fixture.page.update (fixture.inst, fixture.stack, fixture.now += 16.0, in);
+                gpu::SceneBuilder sb (*scene);
+                fixture.page.draw (sb);
+                for (uint32_t i = 0; i < scene->numOps; ++i)
+                {
+                    const auto& op = scene->ops[i];
+                    if (op.op == gpu::kOpArc && op.f[2] == 7.0f && std::fabs (op.f[4] - 6.283185f) < 0.001f)
+                        return std::pair { op.f[0], op.f[1] };
+                }
+                return std::pair { -1.0f, -1.0f };
+            };
+            const auto f1 = puck (1, live.target);
+            const auto f2 = puck (2, live.target);
+            check (f1.first > f2.first && f1.second < f2.second && f2.first > 0.0f,
+                   "Filter 1 X increases and Filter 2 Y decreases in the real Formant page");
+            check (puck (2, nullptr).first < 0.0f, "Formant live puck clears when readout is unavailable");
         }
         // the Q frame of every group that holds a dial; BLEND sits inside the frame of its group
         {
@@ -265,7 +682,15 @@ int main()
                 check (framed, "Filter page: every dial of MAIN, TRACK and OUT lies inside the Q frame of its group");
             }
             check (encloses (plain.page.geometry().qFrame (1), plain.page.geometry().cell (nu::FilterBlend)) && plain.page.geometry().qFrame (2).empty(), "Filter page, plain model: the TRACK frame encloses BLEND, OUT holds no dial and has no frame");
-            check (! formant.page.geometry().qFrame (3).empty() && encloses (formant.page.geometry().qFrame (1), formant.page.geometry().cell (nu::FilterBlend)), "Filter page, Formant model: the FORMANT block is framed, the TRACK frame encloses BLEND");
+            {
+                const FilterGeometry& fg = formant.page.geometry();
+                bool hidden = true;
+                for (const int s : { nu::FilterCutoff, nu::FilterResonance, nu::FilterDrive, nu::FilterKeytrack, nu::FilterEnv1, nu::FilterVar, nu::FilterBlend })
+                    hidden = hidden && fg.cell (s).empty();
+                check (hidden
+                           && ! fg.cell (nu::FilterFormantResonance).empty() && ! fg.cell (nu::FilterMix).empty() && ! fg.cell (nu::FilterFormantX).empty() && fg.cell (nu::FilterFormantX).y == fg.cell (nu::FilterMix).y,
+                       "Filter page, Formant model: the controls its filter ignores are hidden, the six it reads stand in the bottom band");
+            }
             const FilterGeometry& cg = comb.page.geometry();
             check (encloses (cg.qFrame (2), cg.cell (nu::FilterBlend)) && ! encloses (cg.qFrame (2), cg.cell (nu::FilterRouting)) && ! encloses (cg.qFrame (1), cg.cell (nu::FilterBlend))
                    && encloses (cg.qFrame (1), cg.cell (nu::FilterCombOffset)),
@@ -281,17 +706,17 @@ int main()
             check (plain.page.activeGroup() == 0, "Filter page: a touch on MIX selects MAIN");
             plain.touch (nu::FilterBlend);
             check (plain.page.activeGroup() == 1 && plain.qIs (trackPlain), "Filter page, plain model: a touch on BLEND selects TRACK and Q 1 .. 4 are its members");
-            formant.touch (nu::FilterBlend);
-            check (formant.page.activeGroup() == 1 && formant.qIs (trackFormant), "Filter page, Formant model: a touch on BLEND selects TRACK");
+            formant.touch (nu::FilterMix);
+            check (formant.page.activeGroup() == 1 && formant.qIs (mainFormant), "Filter page, Formant model: a touch on MIX selects MAIN [RESONANCE, MIX]");
             comb.touch (nu::FilterBlend);
             check (comb.page.activeGroup() == 2 && comb.qIs (outComb), "Filter page, Comb model: a touch on BLEND selects OUT and Q 1 .. 4 are its members");
             comb.touch (nu::FilterCombOffset);
             check (comb.page.activeGroup() == 1 && comb.qIs (trackComb), "Filter page, Comb model: a touch on COMB selects TRACK");
-            plain.touch (nu::FilterModel);
-            check (plain.page.activeGroup() == 2 && plain.qIs (outPlain), "Filter page, plain model: a touch on MODEL selects OUT (ROUTING, MODEL, STYLE)");
+            plain.touch (nu::FilterStyle);
+            check (plain.page.activeGroup() == 2 && plain.qIs (outPlain), "Filter page, plain model: a touch on STYLE selects OUT (ROUTING, STYLE)");
         }
         // knob 4 of TRACK and knob 1 of OUT
-        for (const int model : { 0, static_cast<int> (FilterUi::kModelFormant), static_cast<int> (FilterUi::kModelComb) })
+        for (const int model : { 0, static_cast<int> (FilterUi::kModelComb) })   // (the Formant model has no TRACK block)
         {
             FilterPageFixture f (model);
             const bool comb = model == FilterUi::kModelComb;
@@ -309,7 +734,7 @@ int main()
             }
             else
             {
-                f.touch (nu::FilterModel);
+                f.touch (nu::FilterStyle);
                 const float blend1 = f.inst.get ("filter1.blend");
                 f.page.turnQ (0, 8.0, f.stack, f.inst);
                 check (f.inst.get ("filter1.blend") == blend1 && f.page.qTargets()[0] == -1, "Filter page: knob 1 of OUT is empty without the Comb model");
@@ -325,94 +750,83 @@ int main()
             ui::QGroup::setWideDevice (false);
         }
     }
-    // ---- the LFO view -------------------------------------------------------------------------------------------------------------------------------------------------
+    // ---- waveform exports never replace another export, even when two instances choose the same name
     {
-        Plain p;
-        LfoView v (2, 10.0);
-        const int w = 600, h = 240;
-        p.inst.set ("lfo2.shape", 0.0f);   // sine: starts at the bottom
-        p.inst.set ("lfo2.rate", 2.0f);
-        p.inst.set ("lfo2.smooth", 0.0f);
-        std::vector<uint32_t> cv (static_cast<size_t> (w) * h);
-        check (v.update (input (p.inst, nullptr, nullptr, 0.0)) && v.valid(), "LFO view: first update computes the shape");
-        v.render (cv.data(), w, h);
-        check (cv[0] == 0xff000000u + layout::kBackgroundRgb, "LFO view: opaque dark background (the skin's picture stays under it when the overlay is off)");
-        int a, b;
-        lineRows (cv, w, h, 0, a, b);
-        const double yBottom = LfoView::valueToY (-1.0, h), yTop = LfoView::valueToY (1.0, h);
-        check (a >= 0 && std::fabs (0.5 * (a + b) + 0.5 - yBottom) < 2.5, "sine at x = 0 is at the bottom (-1): row " + std::to_string (0.5 * (a + b)) + " vs " + std::to_string (yBottom));
-        lineRows (cv, w, h, w / 2, a, b);
-        check (a >= 0 && std::fabs (0.5 * (a + b) + 0.5 - yTop) < 2.5, "sine at half a cycle is at the top (+1)");
-        lineRows (cv, w, h, w - 1, a, b);
-        check (a >= 0 && std::fabs (0.5 * (a + b) + 0.5 - yBottom) < 2.5, "sine at the end of the cycle is at the bottom again");
-        check (countIf (cv, isWhite) == 0, "no voice (no live values): no cursor");
-        // the cursor: a held note, phase 0.25
-        p.inst.hasLive = true;
-        p.inst.voices = 1;
-        p.inst.lfoPhase[1] = 0.25f;
-        synthyboy::LiveValues lv;
-        p.inst.live (lv);
-        check (v.update (input (p.inst, &lv, nullptr, 50.0)), "LFO view: the cursor appears (a redraw is asked for)");
-        v.render (cv.data(), w, h);
-        const int cx = static_cast<int> (std::lround (0.25 * (w - 1)));
-        const int whiteCol = [&] { int n = 0; for (int y = 0; y < h; ++y) n += isWhite (px (cv, w, cx, y)) || isWhite (px (cv, w, cx + 1, y)); return n; }();
-        check (whiteCol > h / 2, "the cursor is a vertical line at x = 0.25 of the cycle (" + std::to_string (whiteCol) + " white pixels in the column)");
-        const double yMid = LfoView::valueToY (0.0, h);   // sine at a quarter cycle crosses the middle: the dot is there
-        bool dot = false;
-        for (int y = static_cast<int> (yMid) - 3; y <= static_cast<int> (yMid) + 3; ++y)
-            dot = dot || isWhite (px (cv, w, cx - 5, y)) || isWhite (px (cv, w, cx + 6, y));
-        check (dot, "... with a dot on the curve (value 0 at a quarter of the sine)");
-        // it moves; the picture is redrawn only when the cursor pixel changes
-        p.inst.lfoPhase[1] = 0.25f;
-        p.inst.live (lv);
-        check (! v.update (input (p.inst, &lv, nullptr, 60.0)), "the cursor stands still: no redraw");
-        p.inst.lfoPhase[1] = 0.5f;
-        p.inst.live (lv);
-        check (v.update (input (p.inst, &lv, nullptr, 70.0)) && std::fabs (v.cursor() - 0.5f) < 1.0e-6f, "the cursor moved: redraw, at 0.5");
-        // no voice: the cursor goes
-        p.inst.lfoPhase[1] = -1.0f;
-        p.inst.live (lv);
-        check (v.update (input (p.inst, &lv, nullptr, 80.0)), "the voice ended: redraw");
-        v.render (cv.data(), w, h);
-        check (countIf (cv, isWhite) == 0, "... without the cursor");
-        // another LFO's cursor does not matter
-        p.inst.lfoPhase[0] = 0.7f;
-        p.inst.live (lv);
-        check (! v.update (input (p.inst, &lv, nullptr, 90.0)), "the cursor of LFO 1 does not move the view of LFO 2");
-        // the shape follows its parameters (and only its own)
-        const uint32_t h0 = v.hash();
-        p.inst.set ("lfo2.shape", 4.0f);
-        v.update (input (p.inst, &lv, nullptr, 200.0));
-        check (v.hash() != h0, "the shape parameter changes the picture");
-        v.render (cv.data(), w, h);
-        lineRows (cv, w, h, 100, a, b);
-        check (a >= 0 && std::fabs (0.5 * (a + b) + 0.5 - LfoView::valueToY (1.0, h)) < 6.0, "square: the first half of the cycle is high (+1)");
-        const uint32_t h1 = v.hash();
-        p.inst.set ("lfo1.shape", 7.0f);
-        check (! v.update (input (p.inst, &lv, nullptr, 300.0)) && v.hash() == h1, "a parameter of another LFO changes nothing");
-        p.inst.set ("lfo2.phase", 90.0f);
-        check (v.update (input (p.inst, &lv, nullptr, 400.0)) && v.hash() != h1, "the phase offset shifts the picture");
-        // against the core: the dump values are LfoDisplay's
-        std::vector<float> ref (LfoView::kPoints);
-        synthyboy::ParamValues pv = synthyboy::ParamValues::defaults();
-        auto set = [&] (const char* k, float x) { pv.plain[synthyboy::findParamIndex (synthyboy::findParamByKey (k)->id)] = x; };
-        set ("lfo2.shape", 4.0f); set ("lfo2.rate", 2.0f); set ("lfo2.smooth", 0.0f); set ("lfo2.phase", 90.0f);
-        synthyboy::LfoDisplay::Request req;
-        req.lfo = 2;
-        synthyboy::LfoDisplay::compute (pv, nullptr, req, ref.data(), LfoView::kPoints);
-        check (std::memcmp (ref.data(), v.shape().data(), ref.size() * sizeof (float)) == 0, "the 300 values of the view are LfoDisplay's (bit for bit)");
-        // a custom shape comes from the content of the state
-        auto content = std::make_shared<synthyboy::StateContent>();
-        synthyboy::ContentLfoShape s;
-        s.lfo = 2;
-        s.points = { synthyboy::ContentPoint (0.0f, 0.0f), synthyboy::ContentPoint (0.5f, 1.0f), synthyboy::ContentPoint (1.0f, 0.0f) };
-        content->lfoShapes.push_back (s);
-        p.inst.set ("lfo2.shape", 12.0f);
-        p.inst.set ("lfo2.phase", 0.0f);
-        p.inst.setContent (content);
-        v.update (input (p.inst, &lv, nullptr, 600.0));
-        check (v.shape()[LfoView::kPoints / 2] > 0.9f && v.shape()[0] < -0.9f, "a custom shape from the content of the state is drawn (a triangle: low at the ends, high in the middle)");
+        namespace sf = synthyboy_mpc::safefile;
+        char dir[] = "/tmp/sby-lfo-export-XXXXXX";
+        const bool made = ::mkdtemp (dir) != nullptr;
+        check (made, "create isolated wavetable export test directory");
+        if (made)
+        {
+            const std::string path = std::string (dir) + "/shape.wav";
+            const std::string symlink = std::string (dir) + "/link.wav";
+            check (sf::writeNew (path.c_str(), "first", 5) == sf::NewFileResult::Written, "LFO export creates a new file");
+            check (sf::writeNew (path.c_str(), "second", 6) == sf::NewFileResult::Exists, "LFO export never replaces an existing file");
+            check (::symlink (path.c_str(), symlink.c_str()) == 0 && sf::writeNew (symlink.c_str(), "bad", 3) == sf::NewFileResult::Exists,
+                   "LFO export never replaces or follows an existing symlink");
+            std::ifstream input (path, std::ios::binary);
+            const std::string bytes ((std::istreambuf_iterator<char> (input)), std::istreambuf_iterator<char>());
+            check (bytes == "first", "the original exported waveform bytes remain intact");
+            ::unlink (symlink.c_str());
+            ::unlink (path.c_str());
+            ::rmdir (dir);
+        }
     }
+    // ---- the point modulation cells stand in the left column of the editor, one under the other
+    {
+        synthyboy_mpc::ui::PointModModel model;
+        model.place ({ 972, 100, 164, 174 });
+        const auto source = model.sourceRect();
+        model.load (1, "", 0., 0, -1);
+        check (source.x == 972 && source.y == 160 && source.w == 164 && source.h == 56
+               && ! model.nativeHit (source.x + 10, source.y + 10), "point SOURCE uses its exact native aperture and is inactive without a point");
+        model.load (1, "", 0., 1, 0);
+        check (model.nativeHit (source.x + 10, source.y + 10), "point SOURCE is passed through even before a source is assigned");
+        check (model.rect (synthyboy_mpc::ui::PointModModel::kTarget).bottom() <= source.y
+               && source.bottom() <= model.rect (synthyboy_mpc::ui::PointModModel::kAmount).y
+               && model.rect (synthyboy_mpc::ui::PointModModel::kAmount).bottom() <= model.rect (synthyboy_mpc::ui::PointModModel::kRemove).y, "MODULATE, SOURCE, AMOUNT and REMOVE stand one under the other");
+    }
+    // ---- custom point sources follow the expected domain in the compact Play preview
+    {
+        FakeInstance inst;
+        inst.set ("lfo2.shape", synthyboy::LfoDisplay::kCustomShape);
+        inst.set ("lfo2.smooth", 0.0f);
+        inst.playSel[2] = 2;
+        UiStack stack;
+        LfoUi compact;
+        double now = 0.0;
+        for (const char* sourceName : { "lfo1", "lfo10", "rlfo1", "rlfo4_y" })
+        {
+            const auto* sources = synthyboy::modSourceTable();
+            const auto* end = sources + synthyboy::modSourceCount();
+            const auto* source = std::find_if (sources, end, [sourceName] (const auto& entry) { return std::strcmp (entry.key, sourceName) == 0; });
+            check (source != end, sourceName);
+            if (source == end)
+                continue;
+            auto content = std::make_shared<synthyboy::StateContent>();
+            auto& shape = content->lfoShapes.emplace_back();
+            shape.lfo = 2;
+            shape.points = { { 0.0f, 0.5f }, { 1.0f, 0.5f } };
+            for (auto& point : shape.points)
+                point.modY = { true, sourceName, 0.25f };
+            inst.setContent (content);
+            synthyboy::LiveValues live;
+            for (float bipolar : { -1.0f, 0.0f, 1.0f })
+            {
+                live.source[source - sources] = sourceName[0] == 'l' ? bipolar : 0.5f + 0.5f * bipolar;
+                now += 40.0;
+                compact.update (inst, stack, now, &live);
+                const auto& d = compact.displayData();
+                check (d.y != nullptr && std::fabs (d.y[0] - 0.5f * bipolar) < 1e-4f,
+                       std::string ("Play point level follows ") + sourceName);
+            }
+            now += 40.0;
+            compact.update (inst, stack, now, static_cast<const synthyboy::LiveValues*> (nullptr));
+            check (std::fabs (compact.displayData().y[0]) < 1e-4f,
+                   "without a snapshot the authored point level is drawn");
+        }
+    }
+
     // ---- the oscillator's display (osc_display.h: the data of the Play page's picture and of the OSC tab's pages) ------------------------------------------------------------------------------------------------------------------------------------------
     {
         Plain p;
@@ -473,7 +887,7 @@ int main()
         {
             auto scene = std::make_unique<gpu::SceneData>();
             gpu::SceneBuilder sb (*scene);
-            sb.begin (gpu::kKindOsc, 0, 640, 400);
+            sb.begin (gpu::kKindUi, 0, 640, 400);
             sb.clear (0u);
             osc.draw (sb, { 0, 0, 640, 400 }, false);
             osc.draw (sb, { 0, 0, 640, 400 }, true);
@@ -582,7 +996,7 @@ int main()
         {
             auto scene = std::make_unique<gpu::SceneData>();
             gpu::SceneBuilder sb (*scene);
-            sb.begin (gpu::kKindOsc, 0, 640, 400);
+            sb.begin (gpu::kKindUi, 0, 640, 400);
             sb.clear (0u);
             osc.draw (sb, { 0, 0, 640, 400 }, false);
             osc.draw (sb, { 0, 0, 640, 400 }, true);
@@ -755,9 +1169,8 @@ int main()
         TempDir dir;
         FakePlane plane;
         FakeFrame frame; frame.views = testlayout::kViews;
-        CpuCurveRenderer renderer;
         FakeInstance inst;
-        SynthyBoyController ctl (plane, frame, renderer, dir.paths(), Timing(), 10.0, nullptr, nullptr, &testlayout::pageSet());
+        SynthyBoyController ctl (plane, frame, dir.paths(), Timing(), 10.0, nullptr, nullptr, &testlayout::pageSet());
         inst.numTargets = 16;
         ctl.attach (&inst);
         double now = 0.0;
@@ -776,10 +1189,9 @@ int main()
         // the LFO 2 tab is on screen
         frame.setView (lfo2, true, 90);
         check (until ([&] { return plane.planeOn; }, 500) >= 0, "the markers of LFO 2: the plane is on");
-        const layout::Rect& r = testlayout::kViews[lfo2].region;
-        check (plane.lastRect == uiRectToPanel (90, Rect { r.x, r.y, r.w, r.h }, 800, 1280), "the plane is the LFO 2 region");
+        check (plane.lastRect == uiRectToPanel (90, Rect { 0, 0, layout::kScreenW, layout::kScreenH }, 800, 1280), "the plane is the full screen for LFO 2");
         run (1200);
-        check (line ("state") == "visible" && line ("view") == "lfo2" && ! line ("lfo_shape_hash").empty(), "the status file names the view (lfo2) and has its numbers");
+        check (line ("state") == "visible" && line ("view") == "lfo2", "the status file names the view (lfo2)");
         check (line ("markers_read_lfo2").find ("left=") == 0, "the status file has the marker reads of every view");
         // nothing changes: nothing is drawn
         int shown = plane.presented;
@@ -800,23 +1212,14 @@ int main()
         // nothing on screen: off
         frame.setView (lfo2, false, 90);
         check (until ([&] { return ! plane.planeOn; }, 500) >= 0 && ctl.state() == "hidden: no view on screen", "no markers: the plane goes");
-        // filter 1 and its live values (targets 0 and 1)
+        // filter 1
         frame.setView (f1, true, 90);
         inst.set ("filter1.on", 1.0f);
         inst.set ("filter1.cutoff", 900.0f);
         until ([&] { return plane.planeOn; }, 500);
         run (1200);
-        check (line ("view") == "filter1" && ! line ("curve_hash").empty(), "the Filter 1 tab: the status names filter1 and has the curve hash");
-        const std::string hashA = line ("curve_hash");
-        inst.liveCutoff = 3000.0f; inst.liveRes = 40.0f;
-        inst.hasLive = true;
-        run (1300);
-        check (line ("curve_hash") != hashA && std::stof (line ("live_cutoff_hz")) > 2999.0f, "the live values of the filter 1 targets move the Filter 1 curve (status: cutoff " + line ("live_cutoff_hz") + ")");
+        check (line ("view") == "filter1", "the Filter 1 tab: the status names filter1");
         check (line ("view_lfo2").find ("updates=") == 0 && line ("view_filter1").find ("frames=") != std::string::npos, "the status file has the counters of every view");
-        // the dump is the visible view's data
-        dir.touch ("dump");
-        run (1500);
-        check (dir.read ("curve.txt").find ("# view filter1:") == 0, "the dump switch writes the data of the visible view (filter1)");
     }
     // ---- two instances with different settings: every view type shows the data of the instance whose slot colour is on screen ---------------------------------------------------
     {
@@ -840,8 +1243,8 @@ int main()
         };
         auto shot = [&] (const char* view, auto setup)
         {
-            TempDir dir; FakePlane plane; FakeFrame frame; CpuCurveRenderer renderer; FakeInstance inst; frame.views = testlayout::kViews;
-            SynthyBoyController ctl (plane, frame, renderer, dir.paths(), Timing(), 10.0, nullptr, nullptr, &testlayout::pageSet());
+            TempDir dir; FakePlane plane; FakeFrame frame; FakeInstance inst; frame.views = testlayout::kViews;
+            SynthyBoyController ctl (plane, frame, dir.paths(), Timing(), 10.0, nullptr, nullptr, &testlayout::pageSet());
             setup (inst);
             ctl.attach (&inst);
             const int v = viewIndex (view);
@@ -853,8 +1256,8 @@ int main()
             s.hash = ctl.currentView() ? ctl.currentView()->hash() : 0u;
             return s;
         };
-        TempDir dir; FakePlane plane; FakeFrame frame; CpuCurveRenderer renderer; FakeInstance a, b; frame.views = testlayout::kViews;
-        SynthyBoyController ctl (plane, frame, renderer, dir.paths(), Timing(), 10.0, nullptr, nullptr, &testlayout::pageSet());
+        TempDir dir; FakePlane plane; FakeFrame frame; FakeInstance a, b; frame.views = testlayout::kViews;
+        SynthyBoyController ctl (plane, frame, dir.paths(), Timing(), 10.0, nullptr, nullptr, &testlayout::pageSet());
         setupA (a); setupB (b);
         check (ctl.attach (&a) == 0 && ctl.attach (&b) == 1, "two instances: slots 0 and 1");
         double now = 0.0;
@@ -1040,6 +1443,87 @@ int main()
                 ++playCurves;
         }
         check (playCurves >= synthyboy_mpc::ui::theme::D().stackFrames + 1, "PlayView compact oscillator draws the stack curves when waveView=1 (" + std::to_string (playCurves) + ")");
+        // A real engine readout drives the compact controls in plain units.
+        std::vector<int> targets;
+        v.targets (targets);
+        auto engine = synthyboy::createEngine();
+        engine->prepare (48000, 256, synthyboy::qualityForTier (synthyboy::Tier::high));
+        engine->setReadoutTargets (targets.data(), static_cast<int> (targets.size()));
+        const auto set = [&] (const char* key, float value)
+        {
+            engine->setParam (synthyboy::findParamByKey (key)->id, value);
+        };
+        for (const char* key : { "osc1.pan", "noise.filter" })
+        {
+            inst.set (key, 0.0f);
+            set (key, 0.0f);
+        }
+        for (const char* key : { "osc1.level", "noise.level" })
+        {
+            inst.set (key, 50.0f);
+            set (key, 50.0f);
+        }
+        inst.set ("noise.on", 1.0f);
+        set ("noise.on", 1.0f);
+        set ("osc1.on", 1.0f);
+        int fixed = 0;
+        for (size_t i = 0; i < synthyboy::modSourceCount(); ++i)
+            if (std::strcmp (synthyboy::modSourceTable()[i].key, "fixed") == 0)
+                fixed = static_cast<int> (i + 1);
+        check (fixed > 0, "fixed modulation source exists");
+        for (const auto& route : { std::pair { "mod01.", "osc1.pan" }, std::pair { "mod02.", "osc1.level" },
+                                    std::pair { "mod03.", "noise.filter" }, std::pair { "mod04.", "noise.level" } })
+        {
+            const std::string slot = route.first;
+            set ((slot + "source").c_str(), static_cast<float> (fixed));
+            const int param = uibind::indexOfKey (route.second);
+            const int dst = synthyboy::modDestinationChoiceOf (static_cast<size_t> (param));
+            check (dst > 0 && std::find (targets.begin(), targets.end(), param) != targets.end(), route.second);
+            set ((slot + "destination").c_str(), static_cast<float> (dst));
+        }
+        set ("mod01.amount", 25.0f);
+        set ("mod02.amount", -25.0f);
+        set ("mod03.amount", -25.0f);
+        set ("mod04.amount", 25.0f);
+        float left[256], right[256];
+        for (int block = 0; block < 16; ++block)
+            engine->process (nullptr, 0, left, right, 256);
+        synthyboy::LiveValues outputLive;
+        check (engine->copyReadout (outputLive) && outputLive.numTargets == static_cast<int> (targets.size()),
+               "engine publishes all Play targets");
+        in.targets = outputLive.target;
+        const auto outputArcs = [&]
+        {
+            in.nowMs = (now += 16.0);
+            v.update (in);
+            gpu::SceneBuilder scene (*playScene);
+            v.describe (scene, 0, PlayView::kW, PlayView::kH);
+            std::vector<uint32_t> arcs;
+            for (uint32_t k = 0; k < playScene->numOps; ++k)
+            {
+                const auto& op = playScene->ops[k];
+                if (op.op == gpu::kOpArc && (op.rgba == 0x19c6e0d8u || op.rgba == 0xf2705ad8u))
+                {
+                    arcs.push_back (op.rgba);
+                    const int marker = op.rgba == 0x19c6e0d8u ? 4 : 3;
+                    const float x = op.f[0] + std::cos (op.f[marker]) * op.f[2];
+                    const float y = op.f[1] + std::sin (op.f[marker]) * op.f[2];
+                    const auto* dot = k + 1 < playScene->numOps ? &playScene->ops[k + 1] : nullptr;
+                    check (dot != nullptr && dot->op == gpu::kOpDisc && dot->rgba == 0xffffffffu
+                               && std::fabs (dot->f[0] - x) < 0.001f && std::fabs (dot->f[1] - y) < 0.001f,
+                           "live marker is on the signed end of the modulation arc");
+                }
+            }
+            return arcs;
+        };
+        check (outputArcs() == std::vector<uint32_t> { 0xf2705ad8u, 0x19c6e0d8u }, "Osc A LEVEL down on the left and PAN up on the right");
+        inst.playSel[0] = synthyboy_mpc::playosc::kNoise;
+        check (outputArcs() == std::vector<uint32_t> { 0x19c6e0d8u, 0xf2705ad8u }, "Noise LEVEL up on the left and FILTER down on the right on the first update");
+        inst.set ("noise.on", 0.0f);
+        check (outputArcs().empty(), "an inactive source has no output markers");
+        inst.playSel[0] = synthyboy_mpc::playosc::kA;
+        in.targets = nullptr;
+        check (outputArcs().empty(), "an unavailable readout has no output markers");
         // Play Q group 4 (extraTargets): [PLAY OSC, OSC FILTER, PLAY ENV, PLAY LFO]
         inst.playSel[0] = 1;
         inst.playSel[2] = 3;
@@ -1085,10 +1569,10 @@ int main()
             lfoQ.update (inst, lfoStack, (now += 50.0), nullptr);
             lfoQ.compactTargets (ct);
             check (ct[0] == keyIdx ("lfo3.shape") && ct[1] == keyIdx ("lfo3.sync_type")
-                   && ct[2] == keyIdx ("lfo3.rate") && ct[3] == -1,
-                   "LfoUi compactTargets disables FADE IN (t[3] == -1) in Free-run");
-            check (lfoQ.freeRun() && lfoQ.displayData().riseShare == 0.0f,
-                   "LfoUi suppresses riseShare in Free-run (sync_type == 1)");
+                   && ct[2] == keyIdx ("lfo3.rate") && ct[3] == keyIdx ("lfo3.fade_in"),
+                   "LfoUi compactTargets keeps FADE IN in Free-run (the engine applies it)");
+            check (lfoQ.freeRun() && lfoQ.displayData().riseShare > 0.0f,
+                   "LfoUi keeps riseShare in Free-run (sync_type == 1)");
 
             // Free-run also gates kRise out of nativeView and LFO page Rate Q-group
             struct NativeLfoInst final : FakeInstance
@@ -1106,12 +1590,48 @@ int main()
             pageLfo.update (nInst, pageStack, now, pageIn);
             check ((nInst.nativeState.fields & nu::lfo::bit (nu::lfo::kRise)) != 0,
                    "LfoUi nativeView enables kRise when sync_type != 1");
+            const auto enabled = [&] (int field) { return (nInst.nativeState.fields & nu::lfo::bit (field)) != 0; };
+            check (std::strcmp (nu::lfo::divisionVariantSuffix (0.25f, 8), "") == 0
+                   && std::strcmp (nu::lfo::divisionVariantSuffix (0.5f, 8), " D") == 0
+                   && std::strcmp (nu::lfo::divisionVariantSuffix (0.75f, 8), " T") == 0
+                   && std::strcmp (nu::lfo::divisionVariantSuffix (0.75f, 0), "") == 0,
+                   "BPM division labels distinguish straight, dotted, triplet and Freeze");
+            check (! enabled (nu::lfo::kHost) && ! enabled (nu::lfo::kMono),
+                   "Retrigger disarms HOST and MONO");
+            const auto waveform = pageLfo.nativeRect (nu::lfo::kShape);
+            const auto targets = pageLfo.nativeTargetsRect();
+            check (waveform.x == 95 && waveform.y == 118 && waveform.w == 993 && waveform.h == 40
+                   && targets.x == 1188 && targets.y == 118 && targets.w == 84 && targets.h == 40,
+                   "LFO hit rectangles match the shared native Header");
+            const auto smooth = pageLfo.nativeRect (nu::lfo::kSmooth);
+            const auto smoothTime = pageLfo.nativeRect (nu::lfo::kSmoothTime);
+            check (! smooth.empty() && ! smoothTime.empty() && ! pageLfo.covers (smooth.x + smooth.w / 2, smooth.y + smooth.h / 2)
+                   && ! pageLfo.covers (smoothTime.x + smoothTime.w / 2, smoothTime.y + smoothTime.h / 2),
+                   "both native SMOOTH controls pass through to the host");
             nInst.set ("lfo3.sync_type", 1.0f);
             pageLfo.update (nInst, pageStack, (now += 50.0), pageIn);
-            check ((nInst.nativeState.fields & nu::lfo::bit (nu::lfo::kRise)) == 0,
-                   "LfoUi nativeView disables kRise in Free-run (sync_type == 1)");
-            check (pageLfo.qTargets()[2] == -1,
-                   "LfoUi Rate Q-group disables kRise in Free-run");
+            check ((nInst.nativeState.fields & nu::lfo::bit (nu::lfo::kRise)) != 0,
+                   "LfoUi nativeView keeps kRise enabled in Free-run (sync_type == 1)");
+            check (pageLfo.qTargets()[2] != -1,
+                   "LfoUi Rate Q-group keeps kRise in Free-run");
+            check (enabled (nu::lfo::kHost) && ! enabled (nu::lfo::kMono), "Free-run in Hz enables HOST but not MONO");
+            nInst.set ("lfo3.sync", 4.0f);
+            pageLfo.update (nInst, pageStack, (now += 50.0), pageIn);
+            check (! enabled (nu::lfo::kHost), "Free-run in KEY disarms HOST");
+            nInst.set ("lfo3.sync", 0.0f);
+            nInst.set ("lfo3.mono", 1.0f);
+            nInst.set ("lfo3.sync_type", 0.0f);
+            synthyboy::LiveValues twoVoices;
+            twoVoices.numLfoVoices = 2;
+            twoVoices.lfoVoicePhase[2][0] = 0.25f;
+            twoVoices.lfoVoicePhase[2][1] = 0.75f;
+            pageIn.live = &twoVoices;
+            pageLfo.update (nInst, pageStack, (now += 50.0), pageIn);
+            check (pageLfo.displayData().numCursors == 2, "stored MONO does not hide retrigger voice cursors");
+            nInst.set ("lfo3.sync_type", 2.0f);
+            pageLfo.update (nInst, pageStack, (now += 50.0), pageIn);
+            check (enabled (nu::lfo::kMono) && pageLfo.displayData().numCursors == 1, "envelope mode enables MONO and shares one cursor");
+            pageIn.live = nullptr;
 
             // Key mode clears compactTargets t[2]
             inst.set ("lfo3.sync_type", 0.0f);
@@ -1244,6 +1764,97 @@ int main()
             check (listInst.lastRowCount >= 2 && listInst.lastTitle == "LFO RETRIG",
                    "PlayView::openList(PlayLfoRetrig) populates rows for random LFO");
         }
+    }
+    // An empty oscillator modulation page must offer the native ADD SOURCE opener.
+    {
+        namespace targets = synthyboy_mpc::nativeui::targets;
+        struct OscModInstance final : FakeInstance
+        {
+            targets::State page;
+            bool addPressed = false;
+            std::array<std::string, ModRowsPage::kPerPage> captions {};
+            void setNativeText (int line, const char* text) noexcept override
+            {
+                const int row = line - synthyboy_mpc::nativeui::nativetext::TargetsRow0;
+                if (row >= 0 && row < ModRowsPage::kPerPage)
+                    captions[row] = text;
+            }
+
+            bool nativeModTargetsSupported() const noexcept override { return true; }
+            void publishNativeModTargets (const targets::State& state) noexcept override { page = state; }
+            bool takeNativeModTarget (const targets::State&, int field, float& value) noexcept override
+            {
+                if (field != targets::Add || ! std::exchange (addPressed, false))
+                    return false;
+                value = 1.0f;
+                return true;
+            }
+        } inst;
+        inst.set ("osc1.on", 1.0f);
+        OscUi osc;
+        osc.setPage (synthyboy_mpc::playosc::kA);
+        UiStack stack;
+        stack.openFull (OscUi::kElementOsc);
+        osc.update (inst, 1, stack, 0.0, 1, 1);
+        osc.openNativeMods (OscUi::kBasic + 7, stack, inst);
+        osc.update (inst, 1, stack, 50.0, 1, 1);
+        osc.syncNativeModulations (inst, stack, targets::Osc);
+        const auto level = synthyboy::findParamIndex (synthyboy::findParamByKey ("osc1.level")->id);
+        check (! osc.listOpen() && osc.modsPage().numRows() == 0 && inst.page.mode == targets::Modulations
+               && inst.page.subject == static_cast<int> (synthyboy::modDestinationChoiceOf (level))
+               && inst.page.bindings[targets::Add].source == 1
+               && osc.modsPage().add.rect().y == osc.modsPage().nameRect (0).y,
+               "holding Osc A LEVEL puts ADD SOURCE in the first row of the empty modulation page");
+        inst.addPressed = true;
+        osc.syncNativeModulations (inst, stack, targets::Osc);
+        osc.update (inst, 1, stack, 100.0, 1, 1);
+        check (osc.listOpen() && inst.listState.active && inst.listState.rowOpensLevel[0],
+               "ADD SOURCE publishes grouped sources for the empty oscillator route list");
+        osc.closeOwnedList (stack, inst);
+        osc.update (inst, 1, stack, 150.0, 1, 1);
+        osc.syncNativeModulations (inst, stack, targets::Osc);
+        check (! osc.listOpen() && ! inst.listState.active && inst.page.bindings[targets::Add].target >= 0,
+               "closing the source picker returns to the empty oscillator modulation page");
+
+        const auto first = synthyboy::modSlotParams (0);
+        synthyboy_mpc::overlay::uibind::writePlain (inst, first.destination, inst.page.subject);
+        synthyboy_mpc::overlay::uibind::writePlain (inst, first.source, uibind::lfoSource (1));
+        osc.update (inst, 1, stack, 500.0, 1, 1);
+        osc.syncNativeModulations (inst, stack, targets::Osc);
+        check (osc.modsPage().numRows() == 1 && inst.page.bindings[targets::Add].source == 2
+               && osc.modsPage().add.rect().y == osc.modsPage().nameRect (1).y,
+               "one oscillator route moves ADD SOURCE below the route");
+        check (! inst.captions[0].empty() && inst.captions[0] == uibind::sourceName (uibind::lfoSource (1))
+               && inst.captions[1].empty(), "native modulation row publishes its source caption and clears unused captions");
+        synthyboy_mpc::overlay::uibind::writePlain (inst, first.source, uibind::lfoSource (2));
+        osc.update (inst, 1, stack, 600.0, 1, 1);
+        osc.syncNativeModulations (inst, stack, targets::Osc);
+        check (inst.captions[0] == uibind::sourceName (uibind::lfoSource (2)), "rebound modulation row publishes the new source caption");
+        osc.hideNativeModulations (inst);
+        check (inst.captions[0].empty(), "closing a modulation page clears its caption");
+        osc.syncNativeModulations (inst, stack, targets::Osc);
+        check (inst.captions[0] == uibind::sourceName (uibind::lfoSource (2)), "reopening the modulation page restores its source caption");
+        for (int slot = 1; slot < synthyboy::kNumModSlots; ++slot)
+        {
+            const auto occupied = synthyboy::modSlotParams (slot);
+            uibind::writePlain (inst, occupied.destination, inst.page.subject);
+            uibind::writePlain (inst, occupied.source, 1);
+        }
+        osc.update (inst, 1, stack, 1000.0, 1, 1);
+        osc.syncNativeModulations (inst, stack, targets::Osc);
+        check (inst.page.bindings[targets::Add].target < 0 && osc.modsPage().add.rect().empty(),
+               "a full modulation matrix hides and disables ADD SOURCE");
+
+        ModRowsPage page {ModRowsPage::Kind::Modulations};
+        ModRowsPage::Entry rows[ModRowsPage::kPerPage];
+        page.place ({0, 110, 1280, 628});
+        page.load (rows, ModRowsPage::kPerPage, "LEVEL", 0xffffffu, 12, 0);
+        page.setSourceAddRow (true, true);
+        check (page.add.rect().empty(), "ADD SOURCE is hidden on earlier pages");
+        page.load (rows, ModRowsPage::kPerPage, "LEVEL", 0xffffffu, 12, 1);
+        check (page.add.rect().y == page.nameRect (ModRowsPage::kPerPage).y
+               && page.add.rect().bottom() <= page.rect().bottom(),
+               "ADD SOURCE fits below a full final page");
     }
     // ---- tab_view.h + OscPageUi 2D/STACK toggle ----------------------------------------------------------------------------------------------------------------------------
     {
@@ -1430,18 +2041,55 @@ int main()
         inst.pressedValue = 0.0f;
         update();
         check (inst.get ("osc1.unison.voices") == 1.0f, "the native number field writes the lower voice-count limit");
+        {
+            constexpr int position = os::abcSettingIndex (os::AbcPosition);
+            const auto* item = page.ui().nativeSettingsItems()[position];
+            check (item != nullptr, "wavetable publishes its position dial");
+            if (item)
+            {
+                const auto r = item->cell.rect;
+                const int x = r.x + 48, y = r.y + 48;
+                page.touch (TouchEvent { TouchEvent::Down, x, y, 0 }, stack, inst, now);
+                inst.set ("osc1.type", static_cast<float> (synthyboy::kOscTypeSample));
+                update();
+                check (inst.settings[position].target < 0, "a held FRAME gesture cannot write the sample SCAN target");
+                page.touch (TouchEvent { TouchEvent::Up, x, y, 0 }, stack, inst, now);
+                update();
+                check (inst.settings[position].target == synthyboy::findParamIndex (synthyboy::hashKey ("osc1.sample.scan")), "SCAN becomes writable after release");
+                inst.set ("osc1.type", static_cast<float> (synthyboy::kOscTypeWavetable));
+                update();
+            }
+        }
+        {
+            // the Noise ENVELOPE radio (OFF, ENV 1 .. ENV 4) writes k / 4 into its settings cell
+            input.instance = 5;
+            inst.set ("noise.on", 1.0f);
+            update();
+            const int target = synthyboy::findParamIndex (synthyboy::hashKey ("noise.env"));
+            int slot = -1;
+            for (int i = 0; i < os::kSettingsAll; ++i)
+                if (inst.settings[i].target == target)
+                    slot = i;
+            check (slot == os::kNoiseEnvelope && inst.settings[slot].kind == os::SettingsMenu, "the Noise ENVELOPE radio is the settings choice cell kNoiseEnvelope");
+            for (int k = 0; slot >= 0 && k <= 4; ++k)
+            {
+                inst.pressedSetting = slot;
+                inst.pressedValue = static_cast<float> (k) / 4.0f;
+                update();
+                check (inst.get ("noise.env") == static_cast<float> (k), "the Noise ENVELOPE radio writes the choice it names");
+            }
+            input.instance = 1;
+            update();
+        }
         stack.openDetail (OscUi::kPageSetup);
         update();
         check (inst.shown && inst.detail.fields[15].source == n::snap::Off, "the inline piano is available with snapping off");
         check (inst.detail.fields[0].kind == n::RadioPitchMode && inst.detail.fields[4].kind == n::RadioSetup
                && inst.detail.fields[25].kind == n::RadioSetup, "pitch, phase memory and unison law use live Setup radio fields");
-        inst.set ("osc1.pitch_mode", 3.0f);
-        update();
-        check (inst.get ("osc1.pitch_mode") == 3.0f, "visiting Setup preserves saved Step");
         inst.pressedField = 0;
         inst.pressedValue = 1.0f;
         update();
-        check (inst.get ("osc1.pitch_mode") == 2.0f, "the last pitch button writes Ratio, not the retired Step value");
+        check (inst.get ("osc1.pitch_mode") == 2.0f, "the last pitch button writes Ratio");
         inst.pressedField = 0;
         inst.pressedValue = 0.0f;
         update();
@@ -1508,6 +2156,9 @@ int main()
         stack.openDetail (oscspec::kSampleSlice);
         update();
         checkRadio (n::slot (0, 1), n::RadioSliceMode, "osc1.sample.slice_mode", 0.5f, 1.0f);
+        update();
+        check (inst.detail.fields[n::slot (1, 1)].kind == n::Uni &&
+               std::string_view (inst.detail.labels[n::slot (1, 1)]) == "THRESHOLD", "Auto mode publishes its threshold caption");
         checkRadio (n::slot (0, 2), n::RadioScanRange, "osc1.sample.scan_range", 1.0f, 3.0f);
         update();
         checkRadio (n::slot (4, 1), n::RadioSlicePlay, "osc1.sample.slice_play", 1.0f, 1.0f);
@@ -1515,9 +2166,32 @@ int main()
         {
             check (inst.detail.fields[field].target == synthyboy::findParamIndex (synthyboy::hashKey (key)) && inst.detail.fields[field].kind == kind, what);
         };
-        inst.set ("osc1.sample.slice_mode", 2.0f);
+        checkRadio (n::slot (0, 1), n::RadioSliceMode, "osc1.sample.slice_mode", 1.0f, 2.0f);
         update();
-        checkField (n::slot (1, 1), n::Bi, "osc1.sample.slice", "the manual slice select is a bipolar dial in the tile after MODE");
+        checkField (n::slot (1, 1), n::Bi, "osc1.sample.slice", "the manual slice select is a bipolar dial");
+        check (std::string_view (inst.detail.labels[n::slot (1, 1)]) == "SLICE SELECT", "Manual slice selector publishes its caption");
+        checkRadio (n::slot (0, 1), n::RadioSliceMode, "osc1.sample.slice_mode", 0.0f, 0.0f);
+        update();
+        check (! bound (n::slot (1, 1)) && ! bound (n::slot (4, 1)) && bound (n::slot (0, 1)), "Off hides slice body, keeps mode selector");
+        checkField (n::slot (1, 2), n::Toggle, "osc1.sample.scan_reverse", "Scan reverse stays available when slicing is off");
+        checkField (n::slot (4, 2), n::Toggle, "osc1.sample.scan_lock_tempo", "Tempo lock stays available when slicing is off");
+        checkField (n::slot (5, 2), n::Toggle, "osc1.sample.scan_to_bpm", "To BPM stays available when slicing is off");
+        for (int option = 0; option < 4; ++option)
+            checkRadio (n::slot (0, 2), n::RadioScanRange, "osc1.sample.scan_range", option / 3.0f, static_cast<float> (option));
+        checkRadio (n::slot (1, 2), n::Toggle, "osc1.sample.scan_reverse", 1.0f, 1.0f);
+        checkRadio (n::slot (1, 2), n::Toggle, "osc1.sample.scan_reverse", 0.0f, 0.0f);
+        checkRadio (n::slot (4, 2), n::Toggle, "osc1.sample.scan_lock_tempo", 1.0f, 1.0f);
+        update();
+        check (! bound (n::slot (6, 2)), "Lock scales scan speed without exposing Beats");
+        checkRadio (n::slot (5, 2), n::Toggle, "osc1.sample.scan_to_bpm", 1.0f, 1.0f);
+        update();
+        checkField (n::slot (6, 2), n::Uni, "osc1.sample.length_beats", "To BPM reveals the Beats control");
+        checkRadio (n::slot (4, 2), n::Toggle, "osc1.sample.scan_lock_tempo", 0.0f, 0.0f);
+        update();
+        check (bound (n::slot (6, 2)), "Beats stays available with To BPM alone");
+        checkRadio (n::slot (5, 2), n::Toggle, "osc1.sample.scan_to_bpm", 0.0f, 0.0f);
+        update();
+        check (! bound (n::slot (6, 2)), "Beats is hidden when both tempo switches are off");
         inst.set ("osc1.type", static_cast<float> (synthyboy::kOscTypeSpectral));
         stack.openDetail (oscspec::kSpecScan);
         update();
@@ -1525,17 +2199,36 @@ int main()
         inst.set ("osc1.type", static_cast<float> (synthyboy::kOscTypeMultisample));
         stack.openDetail (OscUi::kPageEnvelope);
         update();
-        checkField (n::slot (6, 1), n::Toggle, "osc1.multi.override", "the Multisample envelope page publishes OVERRIDE as a switch");
+        checkField (n::kEnvelopeFields[1][2], n::Toggle, "osc1.multi.override", "the Multisample envelope page publishes OVERRIDE as a switch");
+        checkField (n::kEnvelopeFields[0][0], n::Uni, "osc1.multi.attack", "the Multisample envelope page opens with ATTACK in the first cell of the Env band");
+        check (inst.detail.fields[n::kEnvelopeBand].kind == n::Action && ! bound (n::slot (0, 1)), "the Multisample envelope page raises the gate of the Env band and leaves the grid tiles empty");
+        check (inst.detail.fields[n::kEnvelopeFit].kind == n::Action && ! page.ui().nativeDetailRect (n::kEnvelopeFit).empty(), "the Multisample envelope page publishes the fit button of its header as an action");
+        {
+            inst.set ("osc1.multi.attack", 500.0f);
+            update();
+            const synthyboy_mpc::ui::EnvGraph& graph = page.ui().envelopeGraph();
+            check (! graph.state.curves && graph.state.shape.maxMs[2] == 10000.0 && graph.state.shape.maxMs[0] == 2000.0,
+                   "the Multisample envelope graph takes its ranges from the multi.* parameters  and offers no curve handles");
+            double hx = 0.0, hy = 0.0;
+            graph.handlePoint (synthyboy_mpc::ui::envgraph::Attack, hx, hy);
+            const int x0 = static_cast<int> (hx), y0 = static_cast<int> (hy);
+            const float before = inst.get ("osc1.multi.attack");
+            page.touch (TouchEvent { TouchEvent::Down, x0, y0, 0 }, stack, inst, now);
+            page.touch (TouchEvent { TouchEvent::Move, x0 + 150, y0, 0 }, stack, inst, now + 30.0);
+            page.touch (TouchEvent { TouchEvent::Up, x0 + 150, y0, 0 }, stack, inst, now + 60.0);
+            check (inst.get ("osc1.multi.attack") > before + 1.0f, "dragging the ATTACK handle of the Multisample envelope graph lengthens osc1.multi.attack");
+            inst.set ("osc1.multi.attack", 0.0f);
+        }
         inst.set ("osc1.type", static_cast<float> (synthyboy::kOscTypeSample));
 
         inst.set ("osc1.type", static_cast<float> (synthyboy::kOscTypeWavetable));
         inst.set ("osc1.remap.on", 0.0f);
         stack.openDetail (oscspec::kWtMap);
         update();
-        check (! bound (n::slot (1, 1)), "the curve selector is hidden when remap is off");
+        check (! bound (n::slot (1, 2)), "the curve selector is hidden when remap is off");
         inst.set ("osc1.remap.on", 1.0f);
         update();
-        checkRadio (n::slot (1, 1), n::RadioCurve, "osc1.remap.slot", 2.0f / 3.0f, 2.0f);
+        checkRadio (n::slot (1, 2), n::RadioCurve, "osc1.remap.slot", 2.0f / 3.0f, 2.0f);
     }
     // ---- native two-level lists: row arrows, deeper level flag, pager flags, and returning to the left row's page
     {
@@ -1866,7 +2559,7 @@ int main()
                 auto scene = std::make_unique<gpu::SceneData>();
                 gpu::SceneBuilder sb (*scene);
                 const float W = static_cast<float> (c.rect.right() + 10), H = static_cast<float> (c.rect.bottom() + 10);
-                sb.begin (gpu::kKindOsc, 0, static_cast<int> (W), static_cast<int> (H));
+                sb.begin (gpu::kKindUi, 0, static_cast<int> (W), static_cast<int> (H));
                 sb.clear (0u);
                 dsp::draw (sb, c.rect, d, false);
                 const float rx0 = static_cast<float> (c.rect.x) - 0.01f, rx1 = static_cast<float> (c.rect.right()) + 0.01f, ry0 = static_cast<float> (c.rect.y) - 0.01f, ry1 = static_cast<float> (c.rect.bottom()) + 0.01f;
@@ -2006,6 +2699,17 @@ int main()
             CellPlan pSplit;
             check (planCells (*sSplit, pSplit) && pSplit.layer[0] && ! pSplit.layer[1], "FilterDisplay: Ground is cached on Layer 0 and hot Data + drawLive form one contiguous live pass");
 
+            fd.assignIds (1, 2, 3, 4);
+            fd.state.cutoffHz1 = fd.state.cutoffHz2;
+            fd.state.filter1On = false;
+            const auto touchF2 = fd.touchDown (472, 260, 100.0);
+            check (touchF2 && touchF2.index == 2, "FilterDisplay dual touch ignores a bypassed F1 at the same cutoff");
+            fd.touchUp (472, 260);
+            fd.state.filter1On = fd.state.filter2On = false;
+            check (! fd.touchDown (472, 260, 200.0), "FilterDisplay dual touch ignores two bypassed filters");
+            fd.touchUp (472, 260);
+            fd.state.filter1On = fd.state.filter2On = true;
+
             fd.state.isFormant = true;
             fd.state.formantX = 35.0; fd.state.formantY = 70.0;
             fd.state.liveFormantX = 62.0; fd.state.liveFormantY = 48.0;
@@ -2056,7 +2760,7 @@ int main()
         auto content = std::make_shared<synthyboy::StateContent>();
         inst.setContent (content);
 
-        SynthyBoyPageFactory factory (nullptr, 10.0);
+        SynthyBoyPageFactory factory (10.0);
         auto scene = std::make_unique<SceneData>();
         const int clipFull[4] = { 0, 0, 1280, 800 };
 
@@ -2157,7 +2861,8 @@ int main()
 
             const bool usePartial = partial.plan (layerDmg, liveRectsOf (*scene, plan1), clipFull, 1, true, 1280, 800, out);
             const long long px = areaOf (out);
-            check (usePartial && px < 250000, std::string ("layer split steady frame: ") + p.name + " tight partial damage (" + std::to_string (px) + " px)");
+            const long long tightPx = std::string (p.name).rfind ("lfo", 0) == 0 ? 956LL * 438LL : 250000LL;   // an LFO page animates its curve: the 956 x 438 canvas is the live region
+            check (usePartial && px <= tightPx, std::string ("layer split steady frame: ") + p.name + " tight partial damage (" + std::to_string (px) + " px)");
         }
 
         // 3. OscPageUi in Sample mode with region marks + moving playhead keeps 0 cached cell redraws
@@ -2296,6 +3001,153 @@ int main()
         }
         check (checked > 0, "checked FX slot kinds (" + std::to_string (checked) + ")");
     }
+    // Empty splitter bands retain their breadcrumb independently of the selected effect.
+    {
+        struct FxBandPathFake : FakeInstance
+        {
+            std::string path;
+            bool inBand = false, hasSelection = false;
+            void setNativeFxHeader (const synthyboy_mpc::nativeui::fxheader::State& s) noexcept override
+            {
+                path = s.path;
+                inBand = s.inBand;
+                hasSelection = s.hasSelection;
+            }
+        };
+        FxBandPathFake inst;
+        inst.set ("splitter_lmh.on", 1.0f);
+        FxUi fx;
+        UiStack stack;
+        page::Input in {};
+        fx.update (inst, stack, 1000.0, in);
+        fx.openBand (1);
+        fx.update (inst, stack, 1010.0, in);
+        check (inst.inBand && ! inst.hasSelection && inst.path == "MAIN CHAIN  >  SPLITTER L/M/H  >  MID BAND",
+               "FX empty mid band retains its breadcrumb");
+    }
+    // FX long-chain range follows the window as the edge cards are selected.
+    {
+        struct FxRangeFake : FakeInstance
+        {
+            std::string path;
+            int pressed = -1;
+            void setNativeFxHeader (const synthyboy_mpc::nativeui::fxheader::State& s) noexcept override { path = s.path; }
+            bool takeNativeFxChain (int field, const synthyboy_mpc::nativeui::fxchain::State&, float& value) noexcept override
+            {
+                if (field != pressed) return false;
+                pressed = -1; value = 1.0f; return true;
+            }
+        };
+        FxRangeFake inst;
+        for (int i = 0; i < 10; ++i)
+        {
+            const auto& keys = synthyboy::fxInstanceKeys (i);
+            inst.writeParam (keys.type, synthyboy::toNormalised (synthyboy::paramTable()[keys.type], synthyboy::kFxTypeChorus));
+            inst.writeParam (keys.on, 1.0f);
+        }
+        FxUi fx;
+        UiStack stack;
+        page::Input in {};
+        fx.update (inst, stack, 1000.0, in);
+        check (inst.path == "FX 1-8 / 10", "FX long chain shows its first visible range");
+        inst.pressed = synthyboy_mpc::nativeui::fxchain::Select + 7;
+        fx.update (inst, stack, 1010.0, in);
+        check (inst.path == "FX 2-9 / 10", "FX selecting the last visible card advances the range");
+        inst.pressed = synthyboy_mpc::nativeui::fxchain::Select + 7;
+        fx.update (inst, stack, 1020.0, in);
+        check (inst.path == "FX 3-10 / 10", "FX end of chain exposes the last card");
+    }
+    // FX trash reads the matrix state and clears the retired slot's complete routes through the host.
+    {
+        FakeInstance inst;
+        inst.set ("fxi01.type", synthyboy::kFxTypeDelay);
+        inst.set ("fxi01.on", 1.0f);
+        const auto first = synthyboy::modSlotParams (0);
+        const auto second = synthyboy::modSlotParams (1);
+        const auto set = [&] (int p, float plain) {
+            inst.writeParam (p, synthyboy::toNormalised (synthyboy::paramTable()[p], plain));
+        };
+        for (int p : first.indices())
+            set (p, synthyboy::paramTable()[p].max);
+        set (first.destination, static_cast<float> (synthyboy::modDestinationChoiceOf (synthyboy::fxInstanceKeys (0).p[0])));
+        set (second.source, 1.0f);
+        set (second.destination, static_cast<float> (synthyboy::modDestinationChoiceOf (synthyboy::fxInstanceKeys (1).p[0])));
+        const float other = inst.param (second.destination);
+        FxUi fx;
+        UiStack stack;
+        page::Input in {};
+        fx.update (inst, stack, 1000.0, in);
+        fx.removeSelected (inst);
+        bool cleared = true;
+        for (int p : first.indices())
+            cleared = cleared && std::abs (inst.param (p) - synthyboy::paramTable()[p].def) < 0.001f;
+        check (cleared && inst.get ("fxi01.type") == 0.0f && inst.param (second.destination) == other,
+               "FX trash clears all fields of only the removed pool slot's matrix routes");
+    }
+    // FX graphics read hidden algorithm parameters from the actual selected module or pool instance.
+    {
+        FakeInstance inst;
+        inst.set ("reverb.on", 1.0f);
+        inst.set ("reverb.type", 3.0f);
+        inst.set ("reverb.classic_mix", 1.0f);
+        FxUi fx;
+        UiStack stack;
+        page::Input in {};
+        fx.update (inst, stack, 1000.0, in);
+        check (fx.editor().display.kind == synthyboy_mpc::ui::FxDisplay::Kind::Reverb && fx.editor().display.reverb.classic
+               && ! synthyboy_mpc::ui::fxdisp::ReverbTailTarget (fx.editor().display.reverb).supported,
+               "FX Reverb reads the hidden classic algorithm flag");
+    }
+    {
+        FakeInstance inst;
+        const int type = synthyboy::kFxTypeChorus;
+        const auto& keys = synthyboy::fxInstanceKeys (0);
+        const auto& desc = synthyboy::fxTypeDescriptor (type);
+        inst.set ("fxi01.type", static_cast<float> (type));
+        inst.set ("fxi01.on", 1.0f);
+        const auto set = [&] (const char* key, float value) {
+            for (int p = 0; p < desc.count; ++p)
+                if (std::strcmp (synthyboy::paramTable()[desc.source[p]].key, key) == 0)
+                    inst.writeParam (keys.p[p], synthyboy::fxInstanceNormalise (type, p, value));
+        };
+        set ("chorus.sync", 2.0f);
+        set ("chorus.division", 8.0f);
+        set ("chorus.classic_phase", 10.0f);
+        FxUi fx;
+        UiStack stack;
+        page::Input in {};
+        fx.update (inst, stack, 1000.0, in);
+        check (fx.editor().display.kind == synthyboy_mpc::ui::FxDisplay::Kind::Chorus && fx.editor().display.chorus.classic
+               && std::abs (fx.editor().display.chorus.rateHz - 4.0f / 3.0f) < 0.0001f,
+               "FX Chorus reads the selected pool's classic flag and dotted tempo rate");
+        set ("chorus.classic_phase", -1.0f);
+        fx.update (inst, stack, 1010.0, in);
+        check (!fx.editor().display.chorus.classic, "FX Chorus returns to the native model when the pool flag changes");
+    }
+    {
+        FakeInstance inst;
+        inst.set ("convolve.on", 1.0f);
+        inst.set ("convolve.ir", 1.0f);
+        inst.set ("convolve.sync", 2.0f);
+        inst.set ("convolve.division", 4.0f);
+        auto prepared = std::make_shared<synthyboy::synth::ContentSet>();
+        auto impulse = std::make_shared<synthyboy::synth::ContentSet::Impulse>();
+        impulse->frames = 24000;
+        impulse->rate = 48000.0;
+        prepared->impulse = impulse;
+        inst.preparedOsc = prepared;
+        FxUi fx;
+        UiStack stack;
+        page::Input in {};
+        fx.update (inst, stack, 1000.0, in);
+        const auto& state = fx.editor().display.convolve;
+        check (fx.editor().display.kind == synthyboy_mpc::ui::FxDisplay::Kind::Convolve && state.irSelected
+               && state.sourceFrames == 24000 && state.sourceRate == 48000.0 && std::abs (state.predelayMs - 750.0f) < 0.01f,
+               "FX Convolve graph uses the prepared IR duration and synchronized predelay");
+        inst.preparedOsc.reset();
+        fx.update (inst, stack, 1010.0, in);
+        check (state.sourceFrames == 0 && state.sourceRate == 0.0, "FX Convolve graph clears a missing impulse");
+    }
     // FX CPU budget markers: the page publishes the exact 0/1 flags the skin gates its pictures on and draws nothing of its own for them
     {
         struct FxBudgetFakeInstance : FakeInstance
@@ -2327,10 +3179,10 @@ int main()
         drawCount (overOps, overText);
         check (overOps == clearOps && overText == clearText, "FX over-budget draws nothing of its own on the plane (the markers are skin Images)");
         check ((inst.cpuBits & 1u) != 0u && (inst.cpuBits >> synthyboy_mpc::nativeui::fxcpu::kHandles) == 0u,
-               "FX over-budget raises the flag of chain tile 0 (the reverb) and no flag beyond the nine handles");
+               "FX over-budget raises the flag of chain tile 0 (the reverb) and no flag beyond the handles");
         inst.budget.overModules = 0u;
         fx.update (inst, stack, 1100.0, pin);
-        check (inst.cpuBits == 0u, "FX within budget publishes no CPU marker flag");
+        check ((inst.cpuBits & ~(1u << synthyboy_mpc::nativeui::fxcpu::kOneRow)) == 0u, "FX within budget publishes no CPU marker flag");
     }
     std::printf (g_fails ? "views_host: FAILED (%d)\n" : "views_host: OK\n", g_fails);
     return g_fails ? 1 : 0;

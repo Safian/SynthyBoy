@@ -1,5 +1,5 @@
 // SynthyBoy - MPC overlay: the evdev reader of the mice (EVIOCGBIT). Every node /dev/input/event0 .. 31 that has relative X and Y axes and the left button is a mouse; several at once; a mouse that
-// is plugged in while the plugin runs is picked up at the next scan (every 2 s while the overlay pages are on screen), one that is unplugged is dropped (a button that was down ends with an Up).
+// is plugged in while the plugin runs is picked up when the input directory changes, one that is unplugged is dropped (a button that was down ends with an Up).
 // The nodes are opened read only and non blocking and are NEVER grabbed (no EVIOCGRAB): the host keeps getting every event. Same syscall seam as the touch reader, so the tests have fakes.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
@@ -10,6 +10,10 @@
 #include <string>
 #include <vector>
 
+#if defined(__linux__)
+#include <sys/inotify.h>
+#endif
+
 #include "mouse_input.h"
 #include "touch_linux.h"
 
@@ -19,26 +23,33 @@ class LinuxMouseReader final : public IMouseInput
 {
 public:
     static constexpr int kMaxDevices = 8;
-    static constexpr uint64_t kRescanMs = 2000;
     static constexpr uint16_t kEvKeyBit = 1, kEvRelBit = 2;
 
     explicit LinuxMouseReader (ITouchSyscalls& sys) : sys_ (sys) {}
 #if defined(__linux__)
-    LinuxMouseReader() : sys_ (LinuxTouchSyscalls::instance()) {}
+    LinuxMouseReader() : sys_ (LinuxTouchSyscalls::instance())
+    {
+        watch_ = ::inotify_init1 (IN_NONBLOCK | IN_CLOEXEC);
+        if (watch_ >= 0 && ::inotify_add_watch (watch_, "/dev/input", IN_CREATE | IN_DELETE | IN_MOVED_TO | IN_MOVED_FROM | IN_ATTRIB | IN_MOVE_SELF) < 0)
+            stopWatching();
+    }
 #endif
-    ~LinuxMouseReader() override { for (Dev& d : devs_) sys_.close (d.fd); }
+    ~LinuxMouseReader() override
+    {
+        for (Dev& d : devs_) sys_.close (d.fd);
+#if defined(__linux__)
+        stopWatching();
+#endif
+    }
 
-    int deviceCount() const noexcept { return static_cast<int> (devs_.size()); }
+    int deviceCount() const noexcept override { return static_cast<int> (devs_.size()); }
     unsigned long scans() const noexcept { return scans_; }
-    unsigned long eventsRead() const noexcept { return events_; }
 
     void poll (const std::function<void (const MouseEvent&)>& handler) override
     {
-        const uint64_t now = sys_.nowMs();
-        if (! scanned_ || now >= lastScanMs_ + kRescanMs)
+        if (directoryChanged() || ! scanned_)
         {
             scanned_ = true;
-            lastScanMs_ = now;
             scan();
         }
         readAll (&handler);
@@ -64,6 +75,56 @@ private:
         uint8_t buf[sizeof (struct input_event) * 64] = {};
         size_t buffered = 0;
     };
+
+#if defined(__linux__)
+    void stopWatching()
+    {
+        if (watch_ >= 0)
+            ::close (watch_);
+        watch_ = -1;
+    }
+    int watch_ = -1;
+#endif
+
+    bool directoryChanged()
+    {
+#if defined(__linux__)
+        if (watch_ >= 0)
+        {
+            alignas (inotify_event) char buf[4096];
+            const ssize_t n = ::read (watch_, buf, sizeof buf);
+            if (n < 0 && (errno == EAGAIN || errno == EINTR))
+                return false;
+            if (n <= 0)
+                stopWatching();
+            for (ssize_t i = 0; i < n;)
+            {
+                const auto* event = reinterpret_cast<const inotify_event*> (buf + i);
+                if (event->mask & (IN_IGNORED | IN_MOVE_SELF))
+                    stopWatching();
+                i += static_cast<ssize_t> (sizeof (inotify_event) + event->len);
+            }
+            return true;
+        }
+#endif
+        // Fall back to the directory timestamp if no watch is available.
+        uint64_t stamp = 0;
+#if defined(__linux__)
+        if (&sys_ == &LinuxTouchSyscalls::instance())
+        {
+            struct stat st {};
+            if (::stat ("/dev/input", &st) != 0)
+                return false;
+            stamp = (static_cast<uint64_t> (st.st_mtim.tv_sec) << 32) | static_cast<uint64_t> (st.st_mtim.tv_nsec);
+        }
+        else
+#endif
+        if (! sys_.nodeStamp ("/dev/input", stamp))
+            return true;
+        const bool changed = stamp != directoryStamp_;
+        directoryStamp_ = stamp;
+        return changed;
+    }
 
     bool isMouse (int fd)
     {
@@ -96,18 +157,12 @@ private:
                 continue;
             char path[64];
             std::snprintf (path, sizeof path, "/dev/input/event%d", i);
-            uint64_t stamp = 0;
-            const bool stamped = sys_.nodeStamp (path, stamp);
-            if (stamped && notMouse_[i] == stamp)
-                continue;                  // known not to be a mouse and unchanged (one stat instead of an open and three ioctls every two seconds)
             const int fd = sys_.open (path, O_RDONLY | O_NONBLOCK | O_CLOEXEC);   // read only, never grabbed
             if (fd < 0)
                 continue;
             if (! isMouse (fd))
             {
                 sys_.close (fd);
-                if (stamped)
-                    notMouse_[i] = stamp;
                 continue;
             }
             Dev d;
@@ -137,7 +192,6 @@ private:
                         struct input_event ev;
                         std::memcpy (&ev, d.buf + off, sizeof ev);
                         off += sizeof ev;
-                        ++events_;
                         const uint64_t t = static_cast<uint64_t> (ev.time.tv_sec) * 1000000ULL + static_cast<uint64_t> (ev.time.tv_usec);
                         if (handler != nullptr)
                             d.dec.feed (ev.type, ev.code, ev.value, t, d.id, *handler);
@@ -170,17 +224,17 @@ private:
             }
             sys_.close (d.fd);
             ++dropped_;
+            scanned_ = false;   // a replacement at this node could already have been skipped by scan()
             devs_.erase (devs_.begin() + static_cast<std::ptrdiff_t> (k));
         }
     }
 
     ITouchSyscalls& sys_;
     std::vector<Dev> devs_;
-    uint64_t lastScanMs_ = 0;
-    uint64_t notMouse_[32] = {};   // the stamp of every node that was looked at and is no mouse
+    uint64_t directoryStamp_ = 0;
     bool scanned_ = false;
     int nextId_ = 0;
-    unsigned long scans_ = 0, events_ = 0, added_ = 0, dropped_ = 0;
+    unsigned long scans_ = 0, added_ = 0, dropped_ = 0;
 };
 
 }} // namespace synthyboy_mpc::overlay

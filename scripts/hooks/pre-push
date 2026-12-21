@@ -1,0 +1,23 @@
+#!/bin/sh
+# Copyright (C) 2026 Safian Szabolcs
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Git pre-push hook (enabled by `git config core.hooksPath scripts/hooks`). A push to develop is refused while origin/develop or a
+# branch checked out in another worktree has commits the pushed commit lacks: scripts/push-develop.sh merges them and pushes.
+# Pushes to other branches pass.
+zero=0000000000000000000000000000000000000000
+while read -r _local sha remote_ref _remote_sha; do
+    [ "$remote_ref" = "refs/heads/develop" ] && [ "$sha" != "$zero" ] || continue
+    git fetch -q "$1" develop 2>/dev/null || true
+    here=$(git symbolic-ref --short -q HEAD || true)
+    missing=""
+    for branch in "$1/develop" $(git worktree list --porcelain | sed -n 's|^branch refs/heads/||p' | grep -v -x -e "$here" -e develop); do
+        count=$(git rev-list --count "$sha..$branch" 2>/dev/null || echo 0)
+        [ "$count" -eq 0 ] || missing="$missing $branch(+$count)"
+    done
+    if [ -n "$missing" ]; then
+        echo "pre-push: develop is not pushed, these have commits the push lacks:$missing" >&2
+        echo "pre-push: run scripts/push-develop.sh (it merges them and pushes)" >&2
+        exit 1
+    fi
+done
+exit 0

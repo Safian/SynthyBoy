@@ -108,10 +108,8 @@ public:
             why = "plane " + std::to_string (info_.plane()) + " reports crtc " + std::to_string (p.crtc_id) + ", fb " + std::to_string (p.fb_id) + " (another program took it or switched it off)";
             return false;
         }
-        lastFb_ = p.fb_id;
         return true;
     }
-    uint32_t lastFb() const noexcept { return lastFb_; }
     bool takeSwitchedOff() noexcept { const bool v = switchedOff_; switchedOff_ = false; return v; }
     /** The CRTC has a mode (the display is on): a plane that failed while it has none is not lost, the display is off. */
     bool crtcActive()
@@ -144,8 +142,6 @@ public:
         why = "no spare overlay plane left";
         return false;
     }
-    unsigned planeSwitches() const noexcept { return planeSwitches_; }
-    double discoveryMs() const noexcept { return discoveryMs_; }
     bool isKey61() const noexcept { return isKey61_; }
 
     // ---- the zpos property (IZposDriver). Read through our own descriptor, written through the application's (the master: a property of a plane may only be set by it).
@@ -257,7 +253,7 @@ public:
 private:
     struct Cand { int fd; std::string path; };
 
-    /** The borrowed descriptor is a number found once (robustness review F14). If the host closed and reopened its display device (a display re-initialisation, a mode change) the number may be free or another file: every ioctl
+    /** The borrowed descriptor is a number found once. If the host closed and reopened its display device (a display re-initialisation, a mode change) the number may be free or another file: every ioctl
         would go to the wrong object. Checked once a second with planeStillOurs: the number must still be the same file (device, inode) as when it was found, a /dev/dri/card* device, and still the master's. When it is
         not, the module disables itself for good (state 2, the reason says why) instead of using it. */
     bool descriptorStillTheSame (std::string& why)
@@ -550,7 +546,6 @@ private:
     DisplayInfo info_;
     std::vector<PlaneInfo> planes_;      // the snapshot of the discovery (the properties' ids and ranges)
     PaceParams pace_;
-    uint32_t lastFb_ = 0;
     bool switchedOff_ = false;
     unsigned planeSwitches_ = 0;
     double discoveryMs_ = 0.0;
@@ -583,6 +578,55 @@ struct GemHandles
         }
     }
 };
+
+/** The supplied descriptor is private, so closing the handles never affects the host. */
+inline bool copyFramebuffer (int fd, uint32_t fb, std::vector<uint32_t>& px, int& w, int& h, const PointerPlane* pointer = nullptr)
+{
+    drm_mode_fb_cmd2 f;
+    std::memset (&f, 0, sizeof f);
+    f.fb_id = fb;
+    if (ioctl (fd, DRM_IOCTL_MODE_GETFB2, &f) < 0 || f.handles[0] == 0)
+        return false;
+    GemHandles handles { fd, { f.handles[0], f.handles[1], f.handles[2], f.handles[3] } };
+    if (pointer && (f.pixel_format != DRM_FORMAT_ARGB8888 || f.width != static_cast<uint32_t> (pointer->w)
+                    || f.height != static_cast<uint32_t> (pointer->h)))
+        return false;
+    const bool plain = (f.pixel_format == DRM_FORMAT_ARGB8888 || f.pixel_format == DRM_FORMAT_XRGB8888)
+                       && ((f.flags & DRM_MODE_FB_MODIFIERS) == 0 || f.modifier[0] == DRM_FORMAT_MOD_LINEAR)
+                       && frameLayoutReadable (f.width, f.height, f.pitches[0], f.offsets[0]);
+    if (! plain)
+        return false;
+    drm_prime_handle p;
+    std::memset (&p, 0, sizeof p);
+    p.handle = f.handles[0];
+    p.flags = DRM_CLOEXEC;
+    if (ioctl (fd, DRM_IOCTL_PRIME_HANDLE_TO_FD, &p) < 0)
+        return false;
+    const size_t len = static_cast<size_t> (f.pitches[0]) * f.height + f.offsets[0];
+    void* m = mmap (nullptr, len, PROT_READ, MAP_SHARED, p.fd, 0);
+    if (m == MAP_FAILED)
+    {
+        ::close (p.fd);
+        return false;
+    }
+    dma_buf_sync s;
+    s.flags = DMA_BUF_SYNC_START | DMA_BUF_SYNC_READ;
+    ioctl (p.fd, DMA_BUF_IOCTL_SYNC, &s);
+    w = static_cast<int> (f.width);
+    h = static_cast<int> (f.height);
+    px.resize (static_cast<size_t> (f.width) * f.height);
+    const uint8_t* base = static_cast<const uint8_t*> (m) + f.offsets[0];
+    for (uint32_t y = 0; y < f.height; ++y)
+        std::memcpy (px.data() + static_cast<size_t> (y) * f.width, base + static_cast<size_t> (y) * f.pitches[0], static_cast<size_t> (f.width) * 4);
+    if (f.pixel_format == DRM_FORMAT_XRGB8888)
+        for (uint32_t& v : px)
+            v |= 0xff000000u;
+    s.flags = DMA_BUF_SYNC_END | DMA_BUF_SYNC_READ;
+    ioctl (p.fd, DMA_BUF_IOCTL_SYNC, &s);
+    munmap (m, len);
+    ::close (p.fd);
+    return true;
+}
 
 } // namespace detail
 
@@ -646,7 +690,7 @@ public:
             m.handle = c.handle;
             if (ioctl (fd_, DRM_IOCTL_MODE_MAP_DUMB, &m) < 0)
                 return fail (error, "MAP_DUMB");
-            void* p = mmap (nullptr, c.size, PROT_READ | PROT_WRITE, MAP_SHARED, fd_, static_cast<off_t> (m.offset));
+            void* p = mmap64 (nullptr, c.size, PROT_READ | PROT_WRITE, MAP_SHARED, fd_, static_cast<off64_t> (m.offset));   // the map offset is 64 bit: off_t is 32 bit in the armv7 build
             if (p == MAP_FAILED)
                 return fail (error, "mmap of a dumb buffer");
             b.map = static_cast<uint32_t*> (p);
@@ -770,47 +814,7 @@ public:
         gp.plane_id = display_->plane();
         if (ioctl (copyFd_, DRM_IOCTL_MODE_GETPLANE, &gp) < 0 || gp.fb_id == 0 || gp.crtc_id != display_->info().crtc)
             return false;
-        drm_mode_fb_cmd2 f;
-        std::memset (&f, 0, sizeof f);
-        f.fb_id = gp.fb_id;
-        if (ioctl (copyFd_, DRM_IOCTL_MODE_GETFB2, &f) < 0 || f.handles[0] == 0)
-            return false;
-        detail::GemHandles handles { copyFd_, { f.handles[0], f.handles[1], f.handles[2], f.handles[3] } };
-        const bool plain = (f.pixel_format == DRM_FORMAT_ARGB8888 || f.pixel_format == DRM_FORMAT_XRGB8888)
-                           && ((f.flags & DRM_MODE_FB_MODIFIERS) == 0 || f.modifier[0] == DRM_FORMAT_MOD_LINEAR)
-                           && frameLayoutReadable (f.width, f.height, f.pitches[0], f.offsets[0]);
-        if (! plain)
-            return false;
-        drm_prime_handle p;
-        std::memset (&p, 0, sizeof p);
-        p.handle = f.handles[0];
-        p.flags = DRM_CLOEXEC;
-        if (ioctl (copyFd_, DRM_IOCTL_PRIME_HANDLE_TO_FD, &p) < 0)
-            return false;
-        const size_t len = static_cast<size_t> (f.pitches[0]) * f.height + f.offsets[0];
-        void* m = mmap (nullptr, len, PROT_READ, MAP_SHARED, p.fd, 0);
-        if (m == MAP_FAILED)
-        {
-            ::close (p.fd);
-            return false;
-        }
-        dma_buf_sync s;
-        s.flags = DMA_BUF_SYNC_START | DMA_BUF_SYNC_READ;
-        ioctl (p.fd, DMA_BUF_IOCTL_SYNC, &s);
-        w = static_cast<int> (f.width);
-        h = static_cast<int> (f.height);
-        px.resize (static_cast<size_t> (f.width) * f.height);
-        const uint8_t* base = static_cast<const uint8_t*> (m) + f.offsets[0];
-        for (uint32_t y = 0; y < f.height; ++y)
-            std::memcpy (px.data() + static_cast<size_t> (y) * f.width, base + static_cast<size_t> (y) * f.pitches[0], static_cast<size_t> (f.width) * 4);
-        if (f.pixel_format == DRM_FORMAT_XRGB8888)
-            for (uint32_t& v : px)
-                v |= 0xff000000u;
-        s.flags = DMA_BUF_SYNC_END | DMA_BUF_SYNC_READ;
-        ioctl (p.fd, DMA_BUF_IOCTL_SYNC, &s);
-        munmap (m, len);
-        ::close (p.fd);
-        return true;
+        return detail::copyFramebuffer (copyFd_, gp.fb_id, px, w, h);
     }
 
     void forceDisablePlane() noexcept override
@@ -947,6 +951,15 @@ public:
             ::close (fd_);
     }
 
+    bool covered() const noexcept override { return display_->isKey61(); }
+
+    bool copyPointer (const PointerPlane& plane, std::vector<uint32_t>& pixels) override
+    {
+        int w = 0, h = 0;
+        return covered() && fd_ >= 0 && plane.valid && plane.framebuffer != 0
+            && detail::copyFramebuffer (fd_, plane.framebuffer, pixels, w, h, &plane);
+    }
+
     PointerPlane read() override
     {
         PointerPlane out;
@@ -1075,11 +1088,12 @@ private:
 
     bool usable (const PlaneProps& p) const noexcept { return p.ok && p.fb != 0 && p.crtc == display_->info().crtc && p.w > 0 && p.h > 0 && p.w <= 128 && p.h <= 128; }
 
-    static PointerPlane fill (uint32_t id, const PlaneProps& p)
+    PointerPlane fill (uint32_t id, const PlaneProps& p) const
     {
         PointerPlane out;
         out.valid = true;
         out.id = id;
+        out.framebuffer = covered() ? static_cast<uint32_t> (p.fb) : 0;
         out.x = static_cast<int> (p.x);
         out.y = static_cast<int> (p.y);
         out.w = static_cast<int> (p.w);

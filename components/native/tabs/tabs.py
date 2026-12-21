@@ -1,6 +1,6 @@
 # Copyright (C) 2026 Safian Szabolcs
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The repeating tabs of skin/TUI.json (LFO 1..10, RND 1..4, Env 1..6, Osc A..D, Noise, Filter 1/2, Note, Velo): one tab builder per shape, a table of instances each.
+"""The repeating tabs of skin/TUI.json (LFO 1..10, RND 1..4, Env 1..6, Osc A..D, Noise, Filter 1/2, Note, Velo, Mixer): one tab builder per shape, a table of instances each.
 
 scripts/sync-skin-from-components.py writes the tabs built here into skin/TUI.json (registry kind "tabs": a tab is replaced by its `tabName`, the order of the file stays).
 A fix to a shape is made once in its builder; an instance differs from its siblings only by a row of its table (name, function key, view id, handles).
@@ -11,7 +11,7 @@ an opaque `Screen Top` goes in front of the markers.
 import re
 from pathlib import Path
 
-BACKGROUND = "ff090d19"
+from components.style import argb, native_color
 BACKGROUNDS_MANIFEST = Path(__file__).resolve().parents[3] / "shell-mpc" / "overlay" / "backgrounds_manifest.h"
 TEXT_COLOUR = "ffaab2d8"
 
@@ -19,17 +19,17 @@ TEXT_COLOUR = "ffaab2d8"
 OVERLAY_INSTANCE = "hostmap::kOverlayIndex"   # internal parameter id outside the native UI bank
 NATIVE_HANDLES = {   # name -> offset expression of shell-mpc/native_ui_params.h
     "lfo_title": "kLfoBase + lfo::kShape", "lfo_layout": "kLfoBase + lfo::kLayout", "lfo_targets": "kLfoTargetsAction",
-    "env_view": "kEnvView", "env_targets": "kEnvFields + env::Targets",
+    "env_view": "kEnvView", "env_targets": "kEnvFields + env::Targets", "env_fit": "kEnvFields + env::Fit",
     "mod_view": "kModTargets + targets::kView",
     "osc_base": "kOscBase", "osc_visibility": "kOscBase + osc::kVisibility", "osc_detail": "kOscDetail", "osc_root_load_view": "kOscRootLoadView",
     "osc_wave_view": "kOscWaveView", "osc_wave_view_shown": "kOscWaveViewShown",
     "osc_missing": "nativeTextHandle (nativetext::OscMissingPage)", "osc_message": "nativeTextHandle (nativetext::OscMessage)",
-    "filter_base": "kFilterBase", "filter_action": "kFilterValueBase + FilterAction",
+    "filter_base": "kFilterBase", "filter_formant": "kFilterValueBase + FilterFormantX", "filter_action": "kFilterValueBase + FilterAction",
     "used_more": "nativeTextHandle (nativetext::CurveUsedMore)", "used_empty": "nativeTextHandle (nativetext::CurveUsedEmpty)",
     **{f"{kind}{index}": f"nativeTextHandle (nativetext::{name}{index})" for index in range(4)
        for kind, name in (("used_dest", "CurveUsed"), ("used_faint", "CurveUsedFaint"), ("used_amount", "CurveUsedAmount"))},
     **{f"used_dest_present{index}": f"kTextGate + {4 + index}" for index in range(4)},   # the presence gates (exactly 0 or 1) of the used-by texts
-    **{f"used_faint_present{index}": f"kTextGate + {8 + index}" for index in range(4)},
+    **{f"used_row_present{index}": f"kTextGate + {8 + index}" for index in range(4)},
 }
 ENGINE_HANDLES = {   # name -> engine key (docs/params.json)
     "static": "master.volume",   # the host parameter a text-only Label binds as its (unused) Data handle
@@ -75,7 +75,7 @@ def _image(name, image, rect, show="Show", gates=None):
 
 
 def _label(name, size, colour, justification, kind, handle, rect, gates, show, text=None):
-    style = {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "SemiBold", "height": size}, "colour": colour,
+    style = {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Bold", "height": size}, "colour": colour,
              "justification": justification, "case": "Original"}
     data = {"version": 1, "textStyle": style, "type": kind, "handleName": "Data"}
     if text is not None:
@@ -96,12 +96,16 @@ def _marker_instance(view, rect):
     return _component(f"Overlay Instance {view}", "Image", data, [("Data", handle("overlay"))], _bounds(rect, show="Hide"))
 
 
-def sentinel_colours():
-    """{view id: "rrggbb"} of every tab with a host background: the sentinel colour the plugin expects (`kBackgroundTabs` of shell-mpc/overlay/backgrounds_manifest.h, the one source)."""
-    rows = re.findall(r'\{ "(\w+)", "[^"]*", "[^"]*", \d+, \d+, 0x([0-9a-f]{6})u \}', BACKGROUNDS_MANIFEST.read_text(encoding="utf-8"))
+def _sentinel_rows():
+    """Use the same tab coordinates and colour as the host framebuffer reader."""
+    rows = re.findall(r'\{ "(\w+)", "[^"]*", "[^"]*", (\d+), (\d+), 0x([0-9a-f]{6})u \}', BACKGROUNDS_MANIFEST.read_text(encoding="utf-8"))
     if not rows:
         raise ValueError(f"no background tab found in {BACKGROUNDS_MANIFEST}")
-    return dict(rows)
+    return {view: (x, y, colour) for view, x, y, colour in rows}
+
+
+def sentinel_colours():
+    return {view: colour for view, (_, _, colour) in _sentinel_rows().items()}
 
 
 def sentinel_picture(view):
@@ -117,7 +121,9 @@ def write_sentinel_pictures(skins_dir):
         Image.new("RGBA", (5, 5), "#" + colour).save(Path(skins_dir) / f"sentinel_{colour}.png")
 
 
-def _sentinel(view, rect="900 2 5 5"):
+def _sentinel(view):
+    x, y, _ = _sentinel_rows()[view]
+    rect = f"{x} {y} 5 5"
     return _image(f"Overlay Background Sentinel {view}", sentinel_picture(view), rect)
 
 
@@ -127,10 +133,11 @@ def _header_markers(view, y):
 
 
 def _tab(row, components):
+    background = argb("surface.canvas")
     return {"version": 1, "tabName": row["tab"], "fnKeyIndex": row["fn"], "fnKeySubIndex": row["sub"],
             "componentDefinition": {"version": 2, "actions": [],
-                                    "backgroundData": {"version": 1, "focussed": {"version": 1, "colour": BACKGROUND, "image": ""},
-                                                       "unfocussed": {"version": 1, "colour": BACKGROUND, "image": ""}},
+                                    "backgroundData": {"version": 1, "focussed": {"version": 1, "colour": background, "image": ""},
+                                                       "unfocussed": {"version": 1, "colour": background, "image": ""}},
                                     "ignoreMousePresses": False, "disableCoarseDataWheel": False, "componentsData": components},
             "qlinkBoundsData": []}
 
@@ -139,7 +146,7 @@ def _tab(row, components):
 # row: tab name, function key / sub key, view id (marker, sentinel and instance names, picture names).
 LFO_TABS = [{"tab": f"LFO {n}", "fn": 3 if n <= 8 else 4, "sub": n - 1 if n <= 8 else n - 9, "view": f"lfo{n}", "kind": "lfo"} for n in range(1, 11)]
 RND_TABS = [{"tab": f"RND {n}", "fn": 4, "sub": n + 1, "view": f"rnd{n}", "kind": "rnd"} for n in range(1, 5)]
-LFO_KINDS = {"lfo": {"curve": "curve_host_lfo.png", "frame": "8 72 1264 250"}, "rnd": {"curve": "curve_host_rnd.png", "frame": "8 72 1264 344"}}
+LFO_KINDS = {"lfo": {"curve": "curve_host_lfo.png", "frame": "8 80 956 364"}, "rnd": {"curve": "curve_host_rnd.png", "frame": "8 72 1264 344"}}
 
 
 def build_lfo_tab(row):
@@ -149,19 +156,19 @@ def build_lfo_tab(row):
     # The main editor has an opaque ground. It must be mutually exclusive with
     # the shared TARGETS / MODULATIONS page, not merely hide its child controls.
     controls_gate = [f"IndexedEnabling/0/8/{handle('mod_view')}"]
-    controls = (_layer("Screen Top", "lfoScreenTop", [("Data", handle("mod_view"))], show="Hide", gates=controls_gate) if kind == "lfo" else
+    controls = (_layer("Screen Top", "lfoScreenTop", [("Data", handle("mod_view"))], hw="Children", show="Hide", gates=controls_gate) if kind == "lfo" else
                 _layer("Screen Top", "rndNativeControls", [("Data", handle("lfo_layout"))], hw="Children", show="Hide", gates=controls_gate))
     editor_labels = [_layer("Screen Top 2", "lfoScreenTop2")] if kind == "lfo" else []
-    picks = "lfoScreenTop3" if kind == "lfo" else "rndScreenTop3"
+    keyboard = [_layer("Screen Top 3", "lfoScreenTop3")] if kind == "lfo" else []
     return _tab(row, [
         _image(f"Host Curve Frame {title}", spec["curve"], spec["frame"]),
-        _layer("Screen", "lfoScreen"),
+        _layer("Screen", "lfoScreen", hw="Children"),
         controls,
         *_header_markers(view, 1),
         _layer(f"{title} Header", f"{kind}Header", header, show="Hide", gates=[f"RangedEnabling/1/6/7/{handle('lfo_layout')}"], rect="0 0 1280 56"),
         *editor_labels,
         _sentinel(view),
-        _layer("Screen Top 3", picks),
+        *keyboard,
     ])
 
 
@@ -171,11 +178,11 @@ ENV_TABS = [{"tab": f"Env {n}", "fn": 2, "sub": n - 1, "view": f"env{n}"} for n 
 
 def build_env_tab(row):
     view, title = row["view"], row["tab"]
-    header = [("Data", handle("env_view")), ("HdrTitle", f"WithName[{title.upper()}]/{handle('env_targets')}"), ("HdrTargets", handle("env_targets")),
+    header = [("Data", handle("env_view")), ("HdrTitle", f"WithName[{title.upper()}]/{handle('env_targets')}"), ("HdrTargets", handle("env_targets")), ("HdrFit", handle("env_fit")),
               ("HdrTitleGate", f"IndexedEnabling/0/8/{handle('mod_view')}")]
     return _tab(row, [
-        _image(f"Host Curve Frame {title}", "curve_host_env.png", "8 68 1264 368"),
-        _layer("Screen", "envScreen"),
+        _image(f"Host Curve Frame {title}", "curve_host_env.png", "8 68 1264 332"),
+        _layer("Screen", "envScreen", hw="Children"),
         *_header_markers(view, 1),
         _layer(f"{title} Header", "envHeader", header, hw="Yes", show="Hide", rect="0 0 1280 56"),
         _sentinel(view),
@@ -197,7 +204,7 @@ def osc_gates():
     return [f"RangedEnabling/0/2/6/{handle('osc_detail')}", f"RangedEnabling/0/6/8/{handle('mod_view')}"]
 
 
-WAVE_VIEW_DISPLAY = (352, 66, 680, 326)   # the display of the Osc root page (shell-mpc/overlay/osc_model.h abcpage::kDisplay)
+WAVE_VIEW_DISPLAY = (14, 66, 680, 326)   # the display of the Osc root page (shell-mpc/overlay/osc_model.h abcpage::kDisplay)
 WAVE_VIEW_INSET = 12   # the distance of the slot from the display frame (abcpage::kWaveViewInset)
 
 
@@ -223,6 +230,38 @@ def _wave_view_radio(view):
             _component(f"Osc Wave View Hit {view}", "oscWaveViewHit", {"version": 1, "handleName": "Data"}, remap, _bounds(f"{x} {y} {w} {h}", "No", "Hide", gates))]
 
 
+def play_osc_controls():
+    """Only the selected source is visible. Its power and dials use the same keys as Mixer."""
+    from components.native.host_params import host_params as host
+
+    sources = ("osc1", "osc2", "osc3", "osc4", "noise")
+    keys = [(f"{s}.on", f"{s}.level", "noise.filter" if s == "noise" else f"{s}.pan") for s in sources]
+    engine = host.engine_parameters(*(key for row in keys for key in row))
+    native = host.parameters("kPlayOsc", "kPlayOscSource", "kPlayOscType", "kPlayOscRoute", "kPlayList")
+    selector = host.internal_parameters("hostmap::kPlayBase")["hostmap::kPlayBase"]
+    layout = native["kPlayOsc"]
+    opener = ("ListOpen", "ResetOnGestureEnd/" + native["kPlayList"])
+    power = {"version": 2, "onImage": "play_header_power_on.png", "offImage": "play_header_power_off.png",
+             "buttonId": 1, "numButtonsInGroup": 1, "handleName": "Data", "gestureBehaviour": "Instant"}
+    for index, (on, level, pan) in enumerate(keys):
+        name = "Play Native OSC " + ("Osc A", "Osc B", "Osc C", "Osc D", "Noise")[index] + " "
+        gates = [f"RangedEnabling/1/9/10/{layout}", f"RangedEnabling/0/18/33/{handle('overlay')}",
+                 f"IndexedEnabling/{index}/{len(keys)}/{selector}"]
+        active = [(f"NativeActiveGate{i}", f"IndexedEnabling/{i}/2/{engine[on]}") for i in range(2)]
+        yield _component(name + "power", "Button", power, [("Data", engine[on]), *active],
+                         _bounds("6 10 56 56", "Yes", "Hide", gates))
+        yield _layer(name + "routing", "NativeActive playOscRouteHeader",
+                     [("Data", native["kPlayOscRoute"]), *active, opener], "Children", "Hide", gates, "350 10 72 56")
+        yield _layer(name + "source", "NativeActive playOscSourceTitled",
+                     [("Data", native["kPlayOscSource"]), ("TypeName", native["kPlayOscType"]), *active, opener],
+                     "Children", "Hide", gates, "14 382 408 60")
+        yield _layer(name + "pan", "NativeActive playOscPanDial", [("Data", engine[pan]), ("Caption", layout), *active],
+                     "Yes", "Hide", gates, "222 450 200 168")
+        yield _layer(name + "level", "NativeActive playOscLevelDial",
+                     [("Data", engine[level]), ("Caption", "WithName[LEVEL]/" + engine[level]), *active],
+                     "Yes", "Hide", gates, "14 450 200 168")
+
+
 def _osc_output_dials(row):
     from components.native.host_params import host_params
     from components.style import size
@@ -234,8 +273,8 @@ def _osc_output_dials(row):
         parameter = geometry["parameter"]
         binding = numbers[f"{owner}.{parameter}"]
         caption = f"WithName[{parameter.upper()}]/{binding}"
-        dial = f"oscNativeCompact{parameter.title()}" if noise else f"oscNativeDialBelow_{parameter}"
-        rect = " ".join(map(str, geometry["noise_rect" if noise else "rect"]))
+        dial = f"oscNativeOutputDial_{parameter}"
+        rect = " ".join(map(str, geometry["rect"]))
         for state, prefix, hw in ((1, "NativeInactive ", "No"), (2, "", "Yes")):
             gates = [f"IndexedEnabling/{state}/3/{handle('osc_visibility')}", *osc_gates()]
             name = f"Osc output {parameter}" + (" disabled" if prefix else "")
@@ -246,19 +285,21 @@ def build_osc_tab(row):
     view = row["view"]
     if row.get("noise"):
         noise_page = f"IndexedEnabling/4/5/{handle('osc_base')}"   # the Noise page of the oscillator bank
-        missing = {"rect": "84 116 1112 48", "gates": osc_gates() + [noise_page]}
-        message = {"rect": "8 234 1264 40", "gates": osc_gates() + [f"IndexedEnabling/0/4/{handle('osc_root_load_view')}", noise_page]}
+        graph_x, graph_y, graph_width, _ = WAVE_VIEW_DISPLAY   # the display of the Noise page stands where the one of the oscillators does
+        missing = {"rect": f"{graph_x} {graph_y} {graph_width} 48", "gates": osc_gates() + [noise_page]}
+        message = {"rect": f"{graph_x} 252 {graph_width} 40", "gates": osc_gates() + [f"IndexedEnabling/0/2/{handle('osc_root_load_view')}", noise_page]}
     else:
-        missing = {"rect": "352 66 680 48", "gates": osc_gates()}
-        message = {"rect": "352 252 680 40", "gates": osc_gates()}
+        graph_x, graph_y, graph_width, _ = WAVE_VIEW_DISPLAY
+        missing = {"rect": f"{graph_x} {graph_y} {graph_width} 48", "gates": osc_gates()}
+        message = {"rect": f"{graph_x} 252 {graph_width} 40", "gates": osc_gates()}
     return _tab(row, [
-        _layer("Screen", "oscNoiseScreen" if row.get("noise") else "oscScreen"),
+        _layer("Screen", "oscNoiseScreen" if row.get("noise") else "oscScreen", hw="Children"),
         *_osc_output_dials(row),
         _marker_left(view, "12 616 6 6"), _marker_right(view, "1250 616 6 6"), _marker_instance(view, "24 616 6 6"),
         _label("Native Osc Missing Page", 22.0, "ffff5a7a", "horizontallyCentred verticallyCentred", "Value", handle("osc_missing"), missing["rect"], missing["gates"], "Show"),
         _label("Native Osc Message", 24.3, TEXT_COLOUR, "horizontallyCentred verticallyCentred", "Value", handle("osc_message"), message["rect"], message["gates"], "Show"),
         *([] if row.get("noise") else _wave_view_radio(view)),
-        _sentinel(view, "1180 2 5 5"),
+        _sentinel(view),
         *([] if row.get("noise") else [_layer("Screen Top", "oscScreenTop")]),
     ])
 
@@ -271,8 +312,11 @@ FILTER_TABS = [{"tab": "Filter 1", "fn": 7, "sub": 0, "view": "filter1", "on": "
 def build_filter_tab(row):
     view, title = row["view"], row["tab"]
     return _tab(row, [
-        _image(f"Host Curve Frame {title}", "curve_host_filter.png", "8 68 1264 334"),
-        _layer("Screen", "filterScreen"),
+        # The X/CUTOFF caption and the Formant frame are the same two-state presentation.
+        _component(f"Host Curve Frame {title}", "Image",
+                   {"version": 2, "imageType": "FilmStrip", "colour": "0", "image": "curve_host_filter.png", "numFrames": 2, "handleName": "Data"},
+                   [("Data", handle("filter_formant"))], _bounds("8 68 1264 334")),
+        _layer("Screen", "filterScreen", hw="Children"),
         *_header_markers(view, 4),
         _label(f"Native Caption {view} 1", 13.0, TEXT_COLOUR, "left verticallyCentred", "Text", handle("static"), "1084 412 184 20",
                [f"IndexedEnabling/0/8/{handle('mod_view')}"], "Hide", text="SET ON MIXER"),
@@ -286,9 +330,9 @@ def build_filter_tab(row):
 # ---- Note / Velo: the filter curve editors (the "used by" list is four rows) ----
 # row: `glide_page` is the page index in the glide gate, `glide_param` the parameter of the glide gate, `dot` the "used by" dot picture.
 CURVE_TABS = [
-    {"tab": "Note", "fn": 7, "sub": 2, "view": "filternote", "glide": "note", "glide_page": 3, "glide_param": "note_legato", "title": "FILTER NOTE", "dot": "curve_dot_note.png",
+    {"tab": "Note", "fn": 7, "sub": 2, "view": "filternote", "glide": "note", "glide_page": 3, "glide_param": "note_legato", "title": "NOTE CURVE", "dot": "curve_dot_note.png",
      "curve": "curve_host_note.png", "modulation_page": 4},
-    {"tab": "Velo", "fn": 7, "sub": 3, "view": "filtervelo", "glide": "velocity", "glide_page": 4, "glide_param": "velocity_legato", "title": "FILTER VELO", "dot": "curve_dot_velo.png",
+    {"tab": "Velo", "fn": 7, "sub": 3, "view": "filtervelo", "glide": "velocity", "glide_page": 4, "glide_param": "velocity_legato", "title": "VELOCITY CURVE", "dot": "curve_dot_velo.png",
      "curve": "curve_host_velo.png", "modulation_page": 4},
 ]
 def used_gate():
@@ -300,8 +344,11 @@ def _used_row(index, dot, y):
     dest, amount = (24.3, "ffeef1ff", "left verticallyCentred"), (22.8, TEXT_COLOUR, "right verticallyCentred")
     faint = (24.3, "ff6c76a8", "left verticallyCentred")
     return [
-        _image(f"Curve Native Used Dot {index}", dot, f"882 {y + 15} 6 6", show="Hide", gates=[f"IndexedEnabling/1/2/{handle(f'used_dest_present{index}')}"]),
-        _image(f"Curve Native Used Dot Faint {index}", "curve_dot_faint.png", f"882 {y + 15} 6 6", show="Hide", gates=[f"IndexedEnabling/1/2/{handle(f'used_faint_present{index}')}"]),
+        # Amount is present for every occupied row. Only active rows have a bright destination.
+        _component(f"Curve Native Used Dot {index}", "Image",
+                   {"version": 2, "imageType": "FilmStrip", "colour": native_color("transparent"), "image": dot, "numFrames": 2, "handleName": "Data"},
+                   [("Data", handle(f"used_dest_present{index}"))],
+                   _bounds(f"882 {y + 15} 6 6", show="Hide", gates=[f"IndexedEnabling/1/2/{handle(f'used_row_present{index}')}"])),
         _label(f"Curve Native Used Dest {index}", *dest, "Value", handle(f"used_dest{index}"), f"894 {y} 250 36", [used_gate()], "Show"),
         _label(f"Curve Native Used Dest Faint {index}", *faint, "Value", handle(f"used_faint{index}"), f"894 {y} 250 36", [used_gate()], "Show"),
         _label(f"Curve Native Used Amount {index}", *amount, "Value", handle(f"used_amount{index}"), f"1150 {y} 114 36", [used_gate()], "Show"),
@@ -312,31 +359,144 @@ def build_curve_tab(row):
     view, title = row["view"], row["tab"]
     gate = [f"IndexedEnabling/0/8/{handle('mod_view')}"]
     header = [("Data", handle("filter_base")), ("HdrTitle", f"WithName[{row['title']}]/{handle('filter_base')}"), ("HdrInit", handle("filter_action")), ("HdrUndo", handle("filter_action")),
-              ("HdrDelPoint", handle("filter_action")), ("HdrTitleGate", gate[0])]
+              ("HdrDelPoint", handle("filter_action")), ("HdrTargets", handle("filter_action")), ("HdrTitleGate", gate[0])]
     used = []
     for index in range(4):
-        used += _used_row(index, row["dot"], 150 + 36 * index)
+        used += _used_row(index, row["dot"], 138 + 36 * index)
     return _tab(row, [
-        _image(f"Host Curve Frame {title}", row["curve"], "8 80 856 356"),
+        _image(f"Host Curve Frame {title}", row["curve"], "8 68 856 444"),
         _layer("Native Modulation Editor", "nativeModulationEditor", [("Data", handle("mod_view"))], hw="Children", show="Hide",
                gates=[f"IndexedEnabling/{row['modulation_page']}/8/{handle('mod_view')}"]),
         _layer(f"Filter Native Glide {row['glide']}", "filterNativeGlide", [("Data", handle("glide_time")), ("Static", handle("static"))], show="Hide",
-               gates=[f"IndexedEnabling/{row['glide_page']}/5/{handle('filter_base')}", f"IndexedEnabling/1/2/{handle(row['glide_param'])}"], rect="874 82 396 36"),
+               gates=[f"IndexedEnabling/{row['glide_page']}/5/{handle('filter_base')}", f"IndexedEnabling/1/2/{handle(row['glide_param'])}"], rect="874 70 396 36"),
         _layer("Filter Native Curve Surface", "filterNativeCurveSurface", [("Data", handle("filter_base"))], hw="Children", show="Hide", gates=[used_gate()]),
         *_header_markers(view, 1),
         _layer(f"{title} Header", "curveHeader", header, hw="Yes", show="Hide", rect="0 0 1280 56"),
         _label("Curve Native Block 0", *CURVE_BLOCK_STYLE, "Text", handle("static"), "18 521 608 22", gate, "Hide", text="EDIT"),
         _label("Curve Native Block 1", *CURVE_BLOCK_STYLE, "Text", handle("static"), "654 521 618 22", gate, "Hide", text="LEGATO AND GRID"),
-        _label("Curve Native Used By", *CURVE_BLOCK_STYLE, "Text", handle("static"), "882 132 380 22", [used_gate()], "Hide", text="USED BY"),
+        _label("Curve Native Used By", *CURVE_BLOCK_STYLE, "Text", handle("static"), "882 120 380 22", [used_gate()], "Hide", text="USED BY"),
         *used,
-        _label("Curve Native Used More", 22.8, TEXT_COLOUR, "left verticallyCentred", "Value", handle("used_more"), "894 294 370 24", [used_gate()], "Show"),
-        _label("Curve Native Used Empty", 22.8, TEXT_COLOUR, "horizontallyCentred verticallyCentred", "Value", handle("used_empty"), "880 162 384 72", [used_gate()], "Show"),
+        _label("Curve Native Used More", 22.8, TEXT_COLOUR, "left verticallyCentred", "Value", handle("used_more"), "894 282 370 24", [used_gate()], "Show"),
+        _label("Curve Native Used Empty", 22.8, TEXT_COLOUR, "horizontallyCentred verticallyCentred", "Value", handle("used_empty"), "880 150 384 72", [used_gate()], "Show"),
         _sentinel(view),
     ])
 
 
+# ---- Mixer: ten instances of one strip, with four structural variants ----
+MIXER_STRIPS = [("A", "osc1", "source"), ("B", "osc2", "source"), ("C", "osc3", "source"),
+                ("D", "osc4", "source"), ("NOISE", "noise", "source"), ("F1", "filter1", "filter"),
+                ("F2", "filter2", "filter"), ("BUS 1", "bus1", "bus"), ("BUS 2", "bus2", "bus"),
+                ("MAIN", "master", "master")]
+MIXER_TABS = [{"tab": "Mix", "fn": 6, "sub": 0}]
+
+
+def build_mixer_tab(row):
+    from components.style import size
+    from components.native.host_params import host_params as host
+    from components.native.button.button import button, TRANSPARENT_HIT
+    from components.native.fader.fader import create_fader_instance
+    from components.native.meter.meter import meter_data, stereo_meter_assets
+    from components.native.solo_mute.solo_mute import ASSET_SOLO_STATES, ASSET_MUTE_STATES, ASSET_FX_STATES
+
+    ground = size("mixer_strip.ground")
+    w, h = ground["size"]
+    # The native aperture/Q-touch layout and host placement share these constants.
+    geometry = (BACKGROUNDS_MANIFEST.parent / "mixer_ui.h").read_text(encoding="utf-8")
+    dims = dict((key, int(value)) for key, value in re.findall(r"kStrip(X|Y|W|H|Pitch) = (\d+)", geometry))
+    if (w, h) != (dims["W"], dims["H"]):
+        raise ValueError("Mixer ground and native aperture sizes differ")
+    fields = ("pan", "bus1_send", "bus2_send")
+    engine_keys = ["main.fx_bypass"]
+    native_keys = []
+    count = len(MIXER_STRIPS)
+    for i, (_, prefix, kind) in enumerate(MIXER_STRIPS):
+        engine_keys.append(prefix + (".volume" if kind == "master" else ".level"))
+        if kind != "master":
+            engine_keys.append(prefix + ".destination")
+            native_keys.append(f"kMixerControl + mixer::kSolo + {i}")
+        if kind in ("source", "filter"):
+            engine_keys.extend(prefix + "." + field for field in fields)
+        if kind == "source":
+            engine_keys.append(prefix + ".on")
+        native_keys.extend([f"kMixerControl + mixer::kMute + {i}", f"kMixerSoloVisual + {i}", f"kMixerMuteVisual + {i}"])
+        native_keys.extend(f"kMixerStereoBase + {f * count + i}" for f in range(6))
+    engine = host.engine_parameters(*engine_keys)
+    native = host.parameters(*native_keys)
+    slot_handles, slots = host.slot_handles(), host.slot_parameters()
+    root_gate = [f"RangedEnabling/0/18/33/{handle('overlay')}"]
+    components = []
+    for i, (title, prefix, kind) in enumerate(MIXER_STRIPS):
+        base = f"Mixer Native {title} Strip"
+        x, y = dims["X"] + i * dims["Pitch"], dims["Y"]
+        source = kind == "source"
+        master = kind == "master"
+        level = engine[prefix + (".volume" if master else ".level")]
+        active = root_gate + ([f"IndexedEnabling/1/2/{engine[prefix + '.on']}"] if source else [])
+        inactive = root_gate + ([f"IndexedEnabling/0/2/{engine[prefix + '.on']}"] if source else [])
+
+        def rect(local):
+            left, top, width, height = local
+            return (x + left, y + top, width, height)
+
+        def rect_text(local):
+            return " ".join(map(str, rect(local)))
+
+        def layer(suffix, definition, local, remap, focus="No", gates=root_gate):
+            components.append(_layer(base + suffix, definition, remap, hw=focus, show="Hide", gates=gates, rect=rect_text(local)))
+
+        layer("", f"mixerStrip{kind.title()}Frame", (0, 0, w, h), [("Data", level)])
+        _, top, _, header_h = ground["header"]
+        components.append(_label(base + " name", size("mixer_strip.font.header_host"), argb("text.value"),
+                                 "horizontallyCentred verticallyCentred", "Text", level, rect_text((0, 0, w, top + header_h)), root_gate, "Hide", text=title))
+        labels = (" FX Enable", " Master Mute") if master else (" Solo", " Mute")
+        visuals = (native[f"kMixerSoloVisual + {i}"], native[f"kMixerMuteVisual + {i}"])
+        controls = (engine["main.fx_bypass"] if master else native[f"kMixerControl + mixer::kSolo + {i}"], native[f"kMixerControl + mixer::kMute + {i}"])
+        for label, image, target, box in zip(labels, (ASSET_FX_STATES if master else ASSET_SOLO_STATES, ASSET_MUTE_STATES), visuals, ground["boxes"]):
+            data = {"version": 3, "knobType": "FilmStrip", "filmStrip": image, "invert": False, "dragOrientation": "None", "numFrames": 5, "handleName": "Data"}
+            components.append(_component(base + label + " Visual", "Knob", data, [("Data", target)], _bounds(rect_text(box), "No", "Hide", root_gate)))
+        for label, target, box in zip(labels, controls, ground["boxes"]):
+            components.append(button(base + label + " Button", rect(box), TRANSPARENT_HIT, remaps=[("Data", target)], gates=active))
+        if not master:
+            destination = engine[prefix + ".destination"]
+            slot = slot_handles.index(int(destination.split()[-1]))
+            if slots[slot] < 0:
+                raise ValueError(f"Mixer destination {prefix} has no exported opener")
+            layer(" destination", "mixerDestination56LabelStyle", ground["destination"], [("Data", destination), ("ListOpen", f"ResetOnGestureEnd/Parameter {slots[slot]}")], "Yes", active)
+            if source:
+                layer(" destination off", "mixerDestination56Inactive", ground["destination"], [("Data", destination)], "No", inactive)
+        height = size("mixer_strip.fader.height_source" if kind in ("source", "filter") else "mixer_strip.fader.height_bus")
+        level_y = ground["level"][1]
+        fader = (*ground["level"], size("mixer_strip.fader.width"), height)
+        components.append(create_fader_instance(base + " level", f"mixerSliderLEVEL{height}LabelStyle", rect(fader), level, active, "Yes"))
+        if source:
+            components.append(create_fader_instance(base + " level off", f"mixerSliderLEVEL{height}Inactive", rect(fader), level, inactive, "No"))
+        channel_w, gap = size("meter.stereo.channel_width"), size("meter.stereo.channel_gap")
+        cap, cap_gap = size("meter.stereo.clip_height"), size("meter.stereo.clip_gap")
+        signal_height = height - cap - cap_gap
+        for side, channel in enumerate(("L", "R")):
+            meter_x = ground["meter_x"] + side * (channel_w + gap)
+            peak, hold, clip = (native[f"kMixerStereoBase + {field * count + i}"] for field in (side, 2 + side, 4 + side))
+            data = meter_data(assets=stereo_meter_assets(signal_height))
+            data.update(peakHandle="Peak" + channel, peakHoldHandle="Hold" + channel)
+            components.append(_component(base + " Meter " + channel, "Meter", data, [("Peak" + channel, peak), ("Hold" + channel, hold)],
+                                         _bounds(rect_text((meter_x, level_y + cap + cap_gap, channel_w, signal_height)), "No", "Hide", active)))
+            data = meter_data(hold=False, assets=("mixer_meter_clip_idle.png", "mixer_meter_clip_peak.png"))
+            data["peakHandle"] = "Clip" + channel
+            components.append(_component(base + " Clip " + channel, "Meter", data, [("Clip" + channel, clip)],
+                                         _bounds(rect_text((meter_x, level_y, channel_w, cap)), "No", "Hide", active)))
+        if kind in ("source", "filter"):
+            for field, suffix, caption, local in zip(fields, (" pan", " send1", " send2"),
+                    ("PAN" if source else "F-PAN", "B1", "B2"), ground["slots"]):
+                target = engine[prefix + "." + field]
+                remap = [("Data", target), ("Caption", f"WithName[{caption}]/{target}")]
+                layer(suffix, "mixerValue", local, remap, "Yes", active)
+                if source:
+                    layer(suffix + " off", "mixerValueInactive", local, remap, "No", inactive)
+    return _tab(row, components + _header_markers("mixer", 1) + [_sentinel("mixer")])
+
+
 # The tab families this module writes: (builder, table).
-FAMILIES = [(build_lfo_tab, LFO_TABS + RND_TABS), (build_env_tab, ENV_TABS), (build_osc_tab, OSC_TABS), (build_filter_tab, FILTER_TABS), (build_curve_tab, CURVE_TABS)]
+FAMILIES = [(build_lfo_tab, LFO_TABS + RND_TABS), (build_env_tab, ENV_TABS), (build_osc_tab, OSC_TABS), (build_filter_tab, FILTER_TABS), (build_curve_tab, CURVE_TABS), (build_mixer_tab, MIXER_TABS)]
 
 
 def build_tabs(skins_dir=None):

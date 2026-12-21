@@ -69,11 +69,11 @@ struct FxWrite
 int fxFirstFreeSlot (const float* plain) noexcept;
 
 /** Adds a module of `type` to `rack` (0 .. 2) at the end of it, in the first free slot; fills the writes of the slot (type, on, rack, order and the default
-    parameters of the type). Returns the slot, or -1 (pool full, type not allowed: nothing is written). */
+    parameters of the type), clearing stale modulation routes to the free slot. Returns the slot, or -1 (pool full, type not allowed: nothing is written). */
 int fxAddModule (const float* plain, int type, int rack, std::vector<FxWrite>& writes);
-/** Removes the module of a slot: the slot is back at its defaults. False for a slot that has no module. */
+/** Removes the module of a slot: the slot and all modulation routes targeting it are back at their defaults. False for a slot that has no module. */
 bool fxRemoveSlot (const float* plain, int slot, std::vector<FxWrite>& writes);
-/** Copies the module (the parameters, the power, the rack) into the first free slot, right behind the original. Returns the slot, or -1 (pool full, or a
+/** Copies the module (the parameters, the power, the rack) into the first free slot, right behind the original, without inheriting modulation routes. Returns the slot, or -1 (pool full, or a
     splitter, which has no pool type). */
 int fxDuplicate (const float* plain, FxRackItem item, std::vector<FxWrite>& writes);
 /** Moves an item to `rack` (0 .. 2 for a slot of the pool and for a splitter; 0 .. 9 for the other 13 modules of instance 0: a band rack of a splitter, 3 .. 9, takes them too; clamped) at index `index` of that rack's list (counted without the item;
@@ -88,7 +88,7 @@ bool fxInitSlot (const float* plain, int slot, std::vector<FxWrite>& writes);
     the other slot): nothing changes in what is played. */
 void fxNormalise (const float* plain, std::vector<FxWrite>& writes);
 
-/** The rack clipboard (GROUPA1, WP-10; classic wavetable synth manual p.158 "Cut / Copy / Paste / Clear FX Bus"): the modules of a bus as the parameters of pool slots,
+/** The rack clipboard (classic wavetable synth manual p.158 "Cut / Copy / Paste / Clear FX Bus"): the modules of a bus as the parameters of pool slots,
     in processing order. The modulation assignments do not travel with it (a copy "without modulations"). */
 struct FxRackClip
 {

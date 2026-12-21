@@ -19,7 +19,8 @@ import tempfile
 
 
 def load_project(path):
-    return parse_project(open(path, "rb").read())
+    with open(path, "rb") as project:
+        return parse_project(project.read())
 
 
 def parse_project(raw):
@@ -182,7 +183,8 @@ def main(argv):
         return 2
     try:
         tracks = track_maps(load_project(args[0]))
-        skin = skin_map(json.load(open(args[1], encoding="utf-8")))
+        with open(args[1], encoding="utf-8") as mapping:
+            skin = skin_map(json.load(mapping))
     except (OSError, ValueError, KeyError) as e:
         print("cannot read: %s" % e, file=sys.stderr)
         return 2

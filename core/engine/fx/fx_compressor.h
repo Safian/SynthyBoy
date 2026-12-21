@@ -26,10 +26,10 @@ public:
     /** mode 0 Compress, 1 Limit (look-ahead brickwall at the upper threshold), 2 classic wavetable synth (peak compressor). */
     struct Params { float mix = 1.0f, attack = 0.5f, release = 0.5f, crossLow = 120.0f, crossHigh = 2500.0f; int bands = 0, mode = 0; Band band[3]; bool classicLimit = false; };
     static constexpr float kLookAheadSeconds = 0.0015f;
-    static constexpr float kClassicAttackTau = 0.492f;  // single band peak compressor: gain reduction attack time constant / Attack knob (m-438)
+    static constexpr float kClassicAttackTau = 0.492f;  // single band peak compressor: gain reduction attack time constant / Attack knob
     static constexpr float kClassicReleaseTau = 0.949f; // and the release time constant / Release knob
-    static constexpr float kClassicLimitCeiling =3.3244f; // +10.434 dBFS pre-master (+7.394 dBFS = 2.3425 post-master) post-makeup hard ceiling in the imported classic limiter before its 12 Hz HPF (m-396)
-    static constexpr float kClassicBandGainCap = 63.0f;  // classic three band peak compressor: the largest gain of a band (its upward and its expansion stages together), measured as the plateau of a deep input (m-506)
+    static constexpr float kClassicLimitCeiling =3.3244f; // +10.434 dBFS pre-master (+7.394 dBFS = 2.3425 post-master) post-makeup hard ceiling in the imported classic limiter before its 12 Hz HPF
+    static constexpr float kClassicBandGainCap = 63.0f;  // classic three band peak compressor: the largest gain of a band (its upward and its expansion stages together), measured as the plateau of a deep input
 
     /** The look-ahead in samples (the latency of the limit mode). */
     static int lookAheadFor (double sr) noexcept { return std::max (1, static_cast<int> (std::lround (kLookAheadSeconds * sr))); }
@@ -37,7 +37,7 @@ public:
     void prepare (double sr)
     {
         sampleRate = sr;
-        // Two components of the cold wet gain, fitted on saved three-band captures (m-666).
+        // Two components of the cold wet gain, fitted on saved three-band captures.
         wetFastDecay = static_cast<float> (std::exp (-48000.0 / (101.0 * sr)));
         wetSlowDecay = static_cast<float> (std::exp (-48000.0 / (729.0 * sr)));
         // The three-band peak mode removes DC at 12 Hz after the dry/wet blend.
@@ -336,7 +336,7 @@ private:
         return kPeakWetSettled * (1.0f - wetFastRemaining - wetSlowRemaining);
     }
 
-    // Isolated single-band limiter transport wraps at this many host frames (m-652).
+    // Isolated single-band limiter transport wraps at this many host frames.
     static constexpr int kClassicDelayPeriod = 1024;
     int classicDelayFrames (double attackMs) const noexcept
     {
@@ -614,7 +614,7 @@ private:
             else
             {
                 // single band: the gain reduction in dB follows the instantaneous stereo peak through two one pole smoothers, the time constants are proportional to the Attack and Release knobs
-                // (kClassicAttackTau, kClassicReleaseTau); the settled depth then depends on both because the target falls to zero between the waveform peaks (m-438)
+                // (kClassicAttackTau, kClassicReleaseTau); the settled depth then depends on both because the target falls to zero between the waveform peaks
                 const float compAtkTau = kClassicAttackTau * compAtkMs;
                 pre.compAtkCo = 1.0f - std::exp (-1.0f / std::max (compAtkTau * 0.001f * sr, 1.0e-3f));
                 pre.compRelCo = 1.0f - std::exp (-1.0f / std::max (kClassicReleaseTau * releaseSamples, 1.0f));

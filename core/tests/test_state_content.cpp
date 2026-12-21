@@ -596,3 +596,16 @@ TEST (preset_with_content_round_trips_and_factory_presets_load)
         }
     CHECK (count >= 100);
 }
+
+TEST(external_matrix_target_round_trip_and_validation)
+{
+    StateContent c; c.externalTargets.push_back({3,2,7,"plug","Target synth","Cutoff"});
+    c.externalTargets.push_back({5,4,11,"A16","drum","Tuning"});
+    c.externalTargets.push_back({7,129,1,"local","SynthyBoy #1 session-node-gen","Volume"});
+    CHECK(validateContent(c)); CHECK(!c.empty());
+    ParamValues v=ParamValues::defaults(); auto text=saveState(v,c); StateContent back;
+    CHECK(loadStateWithContent(text.data(),text.size(),v,back).content==ContentStatus::ok);
+    CHECK(back==c); CHECK(back.externalTarget(3)!=nullptr); CHECK(back.externalTarget(0)==nullptr);
+    c.externalTargets.push_back(c.externalTargets[0]); CHECK(!validateContent(c));
+    c.externalTargets.pop_back(); c.externalTargets[0].target="A17"; CHECK(!validateContent(c));
+}

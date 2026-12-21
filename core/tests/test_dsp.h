@@ -104,20 +104,6 @@ inline double toDb (double ratio)
     return 20.0 * std::log10 (std::max (ratio, 1e-12));
 }
 
-/** Spectral centroid in Hz of x[from, from + n). */
-inline double centroidOf (const std::vector<float>& x, size_t from, size_t n, double sampleRate, size_t fftSize = 8192)
-{
-    const auto p = powerSpectrum (x, from, n, fftSize);
-    double weighted = 0.0, total = 0.0;
-    for (size_t k = 1; k < p.size(); ++k)
-    {
-        const double amp = std::sqrt (p[k]);
-        weighted += amp * static_cast<double> (k) * sampleRate / static_cast<double> (fftSize);
-        total += amp;
-    }
-    return total > 0.0 ? weighted / total : 0.0;
-}
-
 /** Sets a parameter by its key (reports the key if it does not exist). */
 inline void setByKey (synthyboy::IEngine& e, const char* key, float value)
 {

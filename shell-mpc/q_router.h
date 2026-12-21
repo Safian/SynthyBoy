@@ -9,7 +9,7 @@
 //     (an echo of a report) or inside the restore window (the chunk wins; the same rule as the Play proxies);
 //   - when the group changes the host is told the sixteen new values (poll, the display thread: audioMasterAutomate), so the knob display of the host follows (and the plugin then tells it that the names changed: audioMasterUpdateDisplay, see docs/MPC.md); a target that changes by another route
 //     (its own page, a preset, automation, the touch screen of the plugin's own UI) is reported the same way; a write the host made to a Q proxy makes the poll report the real parameter too.
-// Audio thread rule: value () and hostWrite () (the getParameter / setParameter paths) use only relaxed / acquire-release atomics: no allocation, no lock, no loop longer than sixteen steps.
+// Q-proxy rule: QRouter::value () and QRouter::hostWrite () use only relaxed / acquire-release atomics: no allocation, no lock, no loop longer than sixteen steps.
 // Not saved in the chunk, not offered for automation: an automation recorded on a Q proxy replays into whatever group is active when it plays (docs/MPC.md).
 #pragma once
 
@@ -30,7 +30,6 @@ public:
     static constexpr int kCount = kGroupSize * kGroups;   // 16 proxies "Q 1" .. "Q 16"
     static constexpr int kNone = -1;
     static constexpr float kTolerance = 1.0e-6f;   // an echo / a change smaller than this is none (one millionth: as for the Play proxies)
-    static constexpr double kStepCooldownMs = 100.0;   // settle window after a stepped write to prevent rapid back-and-forth jitter / load spam
 
     enum class Write { none, echo, restoring, written };
 
@@ -40,7 +39,11 @@ public:
     static constexpr int kPlain = 0, kOct = 1, kSem = 2;
     /** kVirtual: the target is no parameter but a VIRTUAL value of the overlay page (the index is its id 0 .. kNumVirtual - 1: the values of the LFO shape editor and of its point modulation page). The page tells the router the value the target has
         now (setVirtualValue); a write of the host to the Q proxy is kept for the page (takeVirtual) and not written to any parameter. target (q) is none for it: every table index code ignores it. */
-    static constexpr int kVirtual = 3, kNumVirtual = 10;   // 0 .. 7 the LFO editor page (LfoUi::kVirt*), 8 and 9 its point modulation page; the other pages use 0 and 1
+    static constexpr int kVirtual = 3;
+    // Page-local editors share the low IDs. Selectors with host-visible text need distinct
+    // slot codes so a page switch also invalidates pending writes and requests a new name.
+    static constexpr int kLocalVirtualCount = 10;
+    enum VirtualSelector : int { kPlayOsc = kLocalVirtualCount, kPlayEnv, kPlayLfo, kVoiceStep, kVoiceRow, kNumVirtual };
     static constexpr int encode (int tableIndex, int mode) noexcept { return tableIndex < 0 ? kNone : (tableIndex | (mode << kModeShift)); }
     static int indexOf (int encoded) noexcept { return encoded < 0 ? kNone : (encoded & kIndexMask); }
     static int modeOf (int encoded) noexcept { return encoded < 0 ? kPlain : (encoded >> kModeShift); }
@@ -209,7 +212,7 @@ public:
         steps happen in the direction of the turn, a change of direction starts the travel again, at the ends nothing happens; the poll then reports the target's real position to the host, so the host's own value never
         runs into its limit while steps are left. The virtual targets have no step count here and stay absolute (setVirtualSteps gives one). */
     template <class Read, class WriteFn, class StepsOf>
-    Write hostWrite (int q, float host, bool restoring, Read&& readNorm, WriteFn&& write, StepsOf&& stepsOf, double nowMs = 0.0) noexcept
+    Write hostWrite (int q, float host, bool restoring, Read&& readNorm, WriteFn&& write, StepsOf&& stepsOf) noexcept
     {
         if (q < 0 || q >= kCount)
             return hostWrite (q, host, restoring, readNorm, write);
@@ -227,7 +230,6 @@ public:
         {
             const float now = valueOfCode (e, readNorm);
             acc_[q].store (0.0f, std::memory_order_relaxed);
-            lastStepMs_[q].store (0.0, std::memory_order_relaxed);
             base_[q].store (now, std::memory_order_relaxed);
             rep_[q].store (now, std::memory_order_relaxed);
             seenGen_[q].store (gen, std::memory_order_relaxed);
@@ -295,24 +297,17 @@ public:
             acc = 0.0f;   // more travel than the bound allows is dropped (it cannot come from one write: the bound above is the same number)
         if (steps > 0)
         {
-            const double prevMs = lastStepMs_[q].load (std::memory_order_relaxed);
-            if (nowMs > 0.0 && prevMs > 0.0 && nowMs >= prevMs && (nowMs - prevMs) < kStepCooldownMs)
-                acc = 0.0f;   // settle window after a step: drop rapid back-and-forth jitter
+            // one step per host event in the direction of the turn, no timer (as the Open MPC wrapper's settle(): one step per Q-Link event, a reversal takes effect at once)
+            const int dir = delta > 0.0f ? 1 : -1;
+            const int idx = static_cast<int> (std::lround (cur * static_cast<float> (n - 1)));
+            const int next = std::clamp (idx + dir * steps, 0, n - 1);
+            if (next == idx)
+                acc = 0.0f;   // the end of a list: further turning does nothing
             else
             {
-                const int dir = delta > 0.0f ? 1 : -1;
-                const int idx = static_cast<int> (std::lround (cur * static_cast<float> (n - 1)));
-                const int next = std::clamp (idx + dir * steps, 0, n - 1);
-                if (next == idx)
-                    acc = 0.0f;   // the end of a list: further turning does nothing
-                else
-                {
-                    cur = static_cast<float> (next) / static_cast<float> (n - 1);
-                    write (t, cur);
-                    wrote = true;
-                    if (nowMs > 0.0)
-                        lastStepMs_[q].store (nowMs, std::memory_order_relaxed);
-                }
+                cur = static_cast<float> (next) / static_cast<float> (n - 1);
+                write (t, cur);
+                wrote = true;
             }
         }
         acc_[q].store (acc, std::memory_order_relaxed);
@@ -422,7 +417,6 @@ private:
     std::atomic<float> rep_[kCount] = {};   // the last value reported to the host
     std::atomic<bool> repDue_[kCount] = {};
     std::atomic<float> acc_[kCount] = {};   // the travel accumulated for the next step of a stepped target (signed)
-    std::atomic<double> lastStepMs_[kCount] = {};   // steady ms of the last stepped write for post-step debounce
     std::atomic<float> dbgRaw_[kCount] = {}, dbgDelta_[kCount] = {}, dbgSum_[kCount] = {};
     std::atomic<float> stepTravel_ { kStepTravelDefault };
     std::atomic<float> last_[kCount];       // the value of each Q as the host last heard it (a host write or a report)

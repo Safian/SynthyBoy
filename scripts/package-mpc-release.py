@@ -11,18 +11,20 @@
 #   - VST/ binaries exist and are ELF 32-bit ARM / ELF 64-bit AArch64
 #   - version.xml present
 #   - Plugin Skins/ with TUI.json and Q-Links.json
-#   - Content/presets/ with at least 100 *.sbpreset files
+#   - Content/presets/, Content/packs/<pack id>/ and Presets/*.xpl are the content of --content-root (the manifests and every listed file)
+#   - no file in the folder that the archive has no place for
 #
 # Release packaging produces TWO separate archives by default (--arch all):
 #   - SynthyBoy-MPC-<version>-armv7.zip (for 32-bit MPCs: Key 61, Live, One, X, etc.)
 #   - SynthyBoy-MPC-<version>-aarch64.zip (for 64-bit MPCs: XL, Live III)
 # Each archive contains exactly one top-level plugin folder holding the matching
-# architecture binary, display helper (if present), skins, presets, INSTALL.txt, and LICENSE.
+# architecture binary, required display helper, skins, presets, INSTALL.txt, and LICENSE.
 # Produces reproducible output (no macOS metadata, sorted entries, fixed timestamps).
 # Also prints path, size, and sha256 for each archive, and writes <zip>.sha256.
 
 import argparse
 import hashlib
+import importlib.util
 import json
 import os
 import re
@@ -148,7 +150,113 @@ def check_elf_binary(path: Path, expected_bits: int, expected_machine: int, arch
         )
 
 
-def validate_plugin_folder(plugin_dir: Path, arch: str = ARCH_ALL) -> dict:
+# The name of the environment variable the developer log reads (shell-mpc/kit/log.h, inside `#if MPCKIT_DEV_LOG`): a string the running log uses, so the
+# linker keeps it in a developer build, and one that no release binary holds (with the log off the header compiles to nothing).
+DEV_LOG_MARKER = b"MPCKIT_LOG_FILE"
+
+
+def check_no_dev_log(path: Path):
+    """Refuses a plugin binary built with the developer log (SYNTHYBOY_MPC_DEV_LOG=ON)."""
+    if DEV_LOG_MARKER in path.read_bytes():
+        raise PackageError(
+            f"{path}: built with SYNTHYBOY_MPC_DEV_LOG=ON (the developer log is in the binary); rebuild with scripts/build-mpc.sh --release"
+        )
+
+
+def load_pack_verifier():
+    """scripts/verify-content-pack.py as a module (its file name is not an identifier)."""
+    spec = importlib.util.spec_from_file_location("verify_content_pack", ROOT / "scripts" / "verify-content-pack.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def is_os_noise(rel: Path) -> bool:
+    """A file the archive never takes (AppleDouble, .DS_Store)."""
+    return any(part.startswith("._") or part == ".DS_Store" for part in rel.parts)
+
+
+def check_pack(verifier, staged: Path, source: Path, plugin_dir: Path):
+    """The staged pack is the source pack: the same manifest, and exactly the files the manifest lists."""
+    rel = staged.relative_to(plugin_dir).as_posix()
+    manifest_name = verifier.MANIFEST_NAME
+    if not (staged / manifest_name).is_file():
+        raise PackageError(f"{rel}: {manifest_name} is missing (the pack of {source})")
+    if (staged / manifest_name).read_bytes() != (source / manifest_name).read_bytes():
+        raise PackageError(f"{rel}/{manifest_name} differs from {source / manifest_name}")
+    try:
+        errors = verifier.verify_directory(staged)
+    except verifier.PackError as e:
+        raise PackageError(f"{rel}: {e}")
+    prefix = f"file not listed in {manifest_name}: "
+    errors = [e for e in errors if not (e.startswith(prefix) and is_os_noise(Path(e[len(prefix):])))]
+    if errors:
+        raise PackageError(f"{rel}: " + "; ".join(errors[:8]) + (f"; and {len(errors) - 8} more" if len(errors) > 8 else ""))
+
+
+def check_content(plugin_dir: Path, content_root: Path, binaries: set):
+    """The content of the folder is the content of content_root, and no file is in the folder that the archive has no place for.
+
+    content_root holds presets/ and the other packs (each a folder with contentpack.json), plus browser-presets/ with browser-presets.sha256.
+    """
+    verifier = load_pack_verifier()
+    manifest_name = verifier.MANIFEST_NAME
+    presets_src = content_root / "presets"
+    if not (presets_src / manifest_name).is_file():
+        raise PackageError(f"no {manifest_name} in {presets_src} (--content-root)")
+    if not (plugin_dir / "Content" / "presets").is_dir():
+        raise PackageError(f"Content/presets directory missing from {plugin_dir}")
+    check_pack(verifier, plugin_dir / "Content" / "presets", presets_src, plugin_dir)
+
+    packs = {}
+    for manifest_path in sorted(content_root.glob(f"*/{manifest_name}")):
+        if manifest_path.parent != presets_src:
+            packs[json.loads(manifest_path.read_text(encoding="utf-8"))["id"]] = manifest_path.parent
+    packs_dir = plugin_dir / "Content" / "packs"
+    staged = {p.name for p in packs_dir.iterdir() if not is_os_noise(Path(p.name))} if packs_dir.is_dir() else set()
+    if staged != set(packs):
+        missing, unknown = sorted(set(packs) - staged), sorted(staged - set(packs))
+        raise PackageError("Content/packs is not the pack set of %s:%s%s" % (
+            content_root, f" missing {', '.join(missing)}" if missing else "", f" unknown {', '.join(unknown)}" if unknown else ""))
+    for pack_id, source in packs.items():
+        check_pack(verifier, packs_dir / pack_id, source, plugin_dir)
+
+    expected = {}
+    for line in (content_root / "browser-presets.sha256").read_text(encoding="utf-8").splitlines():
+        digest, name = line.split("  ", 1)
+        if name == "presets/contentpack.json":
+            if hashlib.sha256((plugin_dir / "Content" / name).read_bytes()).hexdigest() != digest:
+                raise PackageError("Content/presets/contentpack.json differs from the browser preset receipt")
+            continue
+        expected[Path(name).name] = digest
+    browser_dir = plugin_dir / "Presets"
+    found = {p.name: hashlib.sha256(p.read_bytes()).hexdigest()
+             for p in (browser_dir.iterdir() if browser_dir.is_dir() else []) if p.is_file() and not is_os_noise(Path(p.name))}
+    if found != expected:
+        wrong = sorted(set(expected) ^ set(found)) or sorted(n for n in expected if found[n] != expected[n])
+        raise PackageError(f"Presets/ is not the browser preset set of {content_root / 'browser-presets.sha256'}: "
+                           f"{len(wrong)} file(s) missing, unknown or changed, first: {wrong[0]}")
+
+    root_files = {"plugin.json", "version.xml", "INSTALL.txt", "LICENSE"}
+    content_files = {"Content/colors.json", "Content/sizes.json", "Content/screen-photo-build.json"}
+    checked_trees = ("Content/presets/", "Content/packs/", "Presets/")
+    unknown = []
+    for path in sorted(plugin_dir.rglob("*")):
+        rel = path.relative_to(plugin_dir)
+        if path.is_dir() and not path.is_symlink() or is_os_noise(rel):
+            continue
+        name = rel.as_posix()
+        if name in root_files or name in content_files or name in binaries or name.startswith(checked_trees):
+            continue
+        if rel.parts[0] == "Plugin Skins" and rel.suffix in (".json", ".png") and not path.is_symlink():
+            continue
+        unknown.append(name)
+    if unknown:
+        raise PackageError("file(s) the package has no place for: " + ", ".join(unknown[:8])
+                           + (f", and {len(unknown) - 8} more" if len(unknown) > 8 else ""))
+
+
+def validate_plugin_folder(plugin_dir: Path, arch: str = ARCH_ALL, content_root: Path = ROOT / "content") -> dict:
     """Checks the plugin folder structure, binaries, metadata, skins and presets."""
     if not plugin_dir.is_dir():
         raise PackageError(f"plugin directory not found or not a directory: {plugin_dir}")
@@ -197,12 +305,14 @@ def validate_plugin_folder(plugin_dir: Path, arch: str = ARCH_ALL) -> dict:
         if not bin_path.is_file():
             raise PackageError(f"missing binary: {name} binary not found at {bin_path}")
         check_elf_binary(bin_path, expected_bits, expected_mach, name)
+        check_no_dev_log(bin_path)
 
         helper = plugin_dir / "VST" / spec["helper"]
-        if helper.is_file():
-            check_elf_binary(helper, expected_bits, expected_mach, spec["helper_name"])
-            if not helper.stat().st_mode & 0o111:
-                raise PackageError(f"{helper}: the GPU helper is not executable")
+        if not helper.is_file():
+            raise PackageError(f"{helper}: required GPU helper is missing")
+        check_elf_binary(helper, expected_bits, expected_mach, spec["helper_name"])
+        if not helper.stat().st_mode & 0o111:
+            raise PackageError(f"{helper}: the GPU helper is not executable")
 
     version_xml = plugin_dir / "version.xml"
     if not version_xml.is_file():
@@ -225,23 +335,9 @@ def validate_plugin_folder(plugin_dir: Path, arch: str = ARCH_ALL) -> dict:
     if skin_check.returncode:
         raise PackageError(skin_check.stderr.strip())
 
-    presets_dir = plugin_dir / "Content" / "presets"
-    if not presets_dir.is_dir():
-        raise PackageError(f"Content/presets directory missing from {plugin_dir}")
-
-    presets = [
-        p
-        for p in presets_dir.rglob("*.sbpreset")
-        if p.is_file()
-        and not any(
-            part.startswith("._") or part == ".DS_Store"
-            for part in p.relative_to(plugin_dir).parts
-        )
-    ]
-    if len(presets) < 100:
-        raise PackageError(
-            f"fewer than 100 presets: found {len(presets)} *.sbpreset under {presets_dir}"
-        )
+    binaries = {f"VST/{spec['helper']}" for spec in ARCH_SPECS.values()}
+    binaries |= {Path(manifest[key].strip()).as_posix() for key in ("file32", "file64") if isinstance(manifest.get(key), str)}
+    check_content(plugin_dir, content_root, binaries)
 
     return manifest
 
@@ -379,6 +475,7 @@ def package_mpc(
     license_path: Path = None,
     arch: str = ARCH_ALL,
     repo_root: Path = ROOT,
+    content_root: Path = None,
 ) -> list:
     """Validates the plugin folder and creates the release zip archive(s) and sha256 checksum(s)."""
     plugin_dir = Path(str(plugin_dir).rstrip("/\\")).resolve()
@@ -396,7 +493,7 @@ def package_mpc(
     if arch not in (ARCH_ARMV7, ARCH_AARCH64, ARCH_ALL):
         raise PackageError(f"invalid arch: {arch}; choices are armv7, aarch64, all")
 
-    manifest = validate_plugin_folder(plugin_dir, arch=arch)
+    manifest = validate_plugin_folder(plugin_dir, arch=arch, content_root=Path(content_root).resolve() if content_root else repo_root / "content")
 
     if not source_url or not source_url.strip():
         raise PackageError("--source-url is required and must not be empty")
@@ -437,44 +534,20 @@ def package_mpc(
     if folder_name.startswith("._") or folder_name == ".DS_Store":
         raise PackageError(f"plugin directory name cannot be macOS metadata: {folder_name}")
 
-    if arch == ARCH_ALL:
-        results = [
-            package_single_arch_zip(
-                plugin_dir=plugin_dir,
-                out_dir=out_dir,
-                source_url=source_url,
-                version=version,
-                folder_name=folder_name,
-                license_bytes=license_bytes,
-                manifest=manifest,
-                target_arch=ARCH_ARMV7,
-            ),
-            package_single_arch_zip(
-                plugin_dir=plugin_dir,
-                out_dir=out_dir,
-                source_url=source_url,
-                version=version,
-                folder_name=folder_name,
-                license_bytes=license_bytes,
-                manifest=manifest,
-                target_arch=ARCH_AARCH64,
-            ),
-        ]
-    else:
-        results = [
-            package_single_arch_zip(
-                plugin_dir=plugin_dir,
-                out_dir=out_dir,
-                source_url=source_url,
-                version=version,
-                folder_name=folder_name,
-                license_bytes=license_bytes,
-                manifest=manifest,
-                target_arch=arch,
-            )
-        ]
-
-    return results
+    targets = (ARCH_ARMV7, ARCH_AARCH64) if arch == ARCH_ALL else (arch,)
+    return [
+        package_single_arch_zip(
+            plugin_dir=plugin_dir,
+            out_dir=out_dir,
+            source_url=source_url,
+            version=version,
+            folder_name=folder_name,
+            license_bytes=license_bytes,
+            manifest=manifest,
+            target_arch=target,
+        )
+        for target in targets
+    ]
 
 
 def main(argv=None):
@@ -496,6 +569,7 @@ def main(argv=None):
     )
     parser.add_argument("--version", help="release version (default: from version.xml)")
     parser.add_argument("--license", help="path to LICENSE file (default: from repo or plugin dir)")
+    parser.add_argument("--content-root", help="the content the folder must hold: presets/, the other packs, browser-presets/ and browser-presets.sha256 (default: content/ of the repository)")
 
     args = parser.parse_args(argv)
 
@@ -507,6 +581,7 @@ def main(argv=None):
             version=args.version,
             license_path=Path(args.license) if args.license else None,
             arch=args.arch,
+            content_root=Path(args.content_root) if args.content_root else None,
         )
     except (PackageError, OSError, ValueError) as e:
         print(f"package-mpc-release: {e}", file=sys.stderr)

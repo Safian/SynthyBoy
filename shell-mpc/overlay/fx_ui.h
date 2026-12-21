@@ -35,6 +35,7 @@
 #include "../native_fx_chain.h"
 #include "../native_fx_cells.h"
 #include "../native_fx_header.h"
+#include "../filter_style_groups.h"
 #include "../q_router.h"
 #include "../ui/binding.h"
 #include "../ui/choice_names.h"
@@ -48,10 +49,12 @@
 #include "touch_decoder.h"
 #include "ui_bind.h"
 #include "ui_stack.h"
+#include "synthyboy/content_decode.h"
 #include "synthyboy/filter_response.h"
 #include "synthyboy/filters/filter_types.h"
 #include "synthyboy/fx_rack.h"
 #include "synthyboy/fx_types.h"
+#include "synthyboy/modulation.h"
 #include "synthyboy/params.h"
 #include "synthyboy/readout.h"
 
@@ -67,7 +70,7 @@ public:
     enum class DrawPass : uint8_t { All, LiveOnly };
 
     // ---- the geometry of the native header and chain row (tab space + kTabY = screen.2: the rectangles the plugin leaves open) -----------------------------------------------
-    static constexpr int kHeaderH = 56, kChainY = 64, kChainH = 96;
+    static constexpr int kHeaderH = 56, kChainY = 64;
     static constexpr int kTileX = 12, kTileW = 132, kTileH = 84, kTilePitch = 148, kTileTop = 6, kAddTileW = 72;
     static constexpr int kVisibleTiles = nativeui::fxchain::kVisibleSlots;
     ui::Rect headerRect() const noexcept { return { 0, kTabY, w_, kHeaderH }; }
@@ -141,8 +144,6 @@ public:
     int scope() const noexcept { return scope_; }
     /** The rack the chain row shows: 0 Main, 1 Bus 1, 2 Bus 2 (the rack view of the screen header). */
     int activeRack() const noexcept { return activeRack_; }
-    /** The first tile of the viewed chain that is in the window of eight tiles. */
-    int windowStart() const noexcept { return windowStart_; }
 
     /** Reads the instance: the chain (only when its structure changed), the selected effect with its cells, display data and Q group; takes the presses of the native controls; publishes the banks. */
     void update (IInstanceView& inst, const UiStack& stack, double nowMs, const page::Input& in)
@@ -517,7 +518,7 @@ public:
         if (rack < 0)
             return;
         const std::vector<Item>& items = bandItems_[static_cast<size_t> (rack - ui::fxl::kFirstBandRack)];
-        if (card < 0 || card >= static_cast<int> (items.size()) || ! canMoveCard (inst, items[static_cast<size_t> (card)]))
+        if (card < 0 || card >= static_cast<int> (items.size()) || ! dragChainCurrent (inst))
             return;
         std::vector<synthyboy::FxWrite> writes;
         if (synthyboy::fxMove (plain_.data(), items[static_cast<size_t> (card)], rack, std::clamp (target, 0, static_cast<int> (items.size()) - 1), writes))
@@ -678,6 +679,23 @@ private:
         return p >= 0 && paramIndexOf (item, p) >= 0 ? plainOfControl (item, inst, p) : def;
     }
 
+    // Graph models also need imported-law flags that have no native control.
+    // Read the selected instance's source descriptor, never the fixed module's flags for a pool slot.
+    float displayParamOfKey (const Item& item, int type, IInstanceView& inst, const char* key, float def) const
+    {
+        const auto* info = synthyboy::findParamByKey (key);
+        if (info == nullptr)
+            return def;
+        const int index = static_cast<int> (info - synthyboy::paramTable());
+        if (!item.pool)
+            return inst.param (index);
+        const auto& desc = synthyboy::fxTypeDescriptor (type);
+        for (int p = 0; p < desc.count; ++p)
+            if (desc.source[p] == index)
+                return synthyboy::fxInstancePlain (type, p, inst.param (synthyboy::fxInstanceKeys (item.index).p[p]));
+        return def;
+    }
+
     // Keep table indexing for the rack helpers. The editor reads its live controls directly.
     void readRackStructure (const IInstanceView& inst)
     {
@@ -685,23 +703,35 @@ private:
             plain_[static_cast<size_t> (index)] = inst.param (index);
     }
 
-    // ADD and REMOVE compare the slot payload to its defaults before emitting writes.
+    // ADD and REMOVE compare the slot payload and targeting modulation routes to their defaults before emitting writes.
     void readSlotParameters (const IInstanceView& inst, int slot)
     {
         for (int index : synthyboy::fxInstanceKeys (slot).p)
             plain_[static_cast<size_t> (index)] = inst.param (index);
+        for (int route = 0; route < synthyboy::kNumModSlots; ++route)
+            for (int index : synthyboy::modSlotParams (route).indices())
+                if (index >= 0)
+                    plain_[static_cast<size_t> (index)] = inst.param (index);
     }
 
     void refreshEditor (IInstanceView& inst, uint32_t signature)
     {
         if (signature != chainSig_ || selectionChanged_)
         {
+            if (displayDrag_.active)
+                dropGesture();
             chainSig_ = signature;
             selectionChanged_ = false;
             rebuildChain();
             slideWindow();
         }
         pullEditor (inst);
+        if (numCards() > kVisibleTiles)
+            std::snprintf (chainPath_, sizeof chainPath_, "%s%sFX %d-%d / %d",
+                           scope_ != 0 ? editor_.path() : "", scope_ != 0 ? "   |   " : "",
+                           firstCard() + 1, firstCard() + visibleCards(), numCards());
+        else
+            ui::setText (chainPath_, sizeof chainPath_, scope_ != 0 ? editor_.path() : "");
         editorShown_ = ! cardItems_.empty();
         renderedItem_ = editorShown_ ? selectedItem_ : Item { false, -1 };
     }
@@ -877,6 +907,7 @@ private:
         h::State state;
         state.activeRack = std::clamp (activeRack_, 0, synthyboy::kNumPoolRacks - 1);
         state.inBand = scope_ != 0;
+        state.path = chainPath_;
         state.hasSelection = editorShown_ && selectedItem_.index >= 0 && editor_.nativeLayout() != 0;
         if (! state.hasSelection)
             return state;
@@ -896,7 +927,6 @@ private:
         for (int i = 0; i < nativeui::kFxChoices; ++i)
             state.choiceGate[i] = nativeChoice (i).live();
         state.title = ed.title();
-        state.path = ed.path();
         state.notice = ed.notice;
         for (int i = 0; i < 3 && i < ed.numPages(); ++i)
             state.tabLabels[i] = ed.pageName (i);
@@ -1023,6 +1053,7 @@ private:
                 const int band = std::clamp (static_cast<int> (std::lround (value * 2.0f)), 0, 2);
                 if (nativeHeader().permitsBand (band))
                 {
+                    dropGesture();
                     ed.setBand (band);   // a view-local choice, no parameter: the next refresh publishes the Q groups of the band
                     return true;
                 }
@@ -1031,14 +1062,32 @@ private:
             if (slot.target < 0 || slot.source < 0 || ! ed.powerOn)
                 continue;
             const nativeui::FxCell cell { slot.target, slot.source, slot.kind };
+            if (std::strcmp (synthyboy::paramTable()[slot.source].key, "fxfilter.style") == 0)
+            {
+                // the grouped list: the row is a (model, style) pair, both parameters of the effect are written together
+                int model = 0, style = 0;
+                const int modelP = ed.controlOfKey ("fxfilter.model");
+                const int modelIdx = modelP >= 0 ? paramIndexOf (selectedItem_, modelP) : -1;
+                if (modelIdx < 0 || ! nativeui::filterstyles::decode (value, model, style))
+                    continue;
+                const auto& modelInfo = *ed.infoOf (modelP);
+                const auto& styleInfo = synthyboy::paramTable()[cell.source];
+                const float modelNorm = synthyboy::toNormalised (modelInfo, static_cast<float> (model));
+                const float styleNorm = synthyboy::toNormalised (styleInfo, static_cast<float> (style));
+                if (std::fabs (synthyboy::toNormalised (modelInfo, inst.param (modelIdx)) - modelNorm) <= 1.0e-6f
+                    && std::fabs (synthyboy::toNormalised (styleInfo, inst.param (cell.target)) - styleNorm) <= 1.0e-6f)
+                    continue;
+                ed.focusNativeControl (ed.choiceControl (index));
+                inst.writeParam (modelIdx, modelNorm);
+                inst.writeParam (cell.target, styleNorm);
+                pullEditor (inst);
+                return true;
+            }
             const float norm = nativeui::fxEngineValue (cell, value);
             const auto& real = synthyboy::paramTable()[cell.target];
             if (std::fabs (synthyboy::toNormalised (real, inst.param (cell.target)) - norm) > 1.0e-6f)
             {
-                const int p = ed.choiceControl (index);
-                const int row = ed.rowOfControl (p);
-                if (row >= 0)
-                    ed.setActiveRow (row);
+                ed.focusNativeControl (ed.choiceControl (index));
                 inst.writeParam (cell.target, norm);
                 pullEditor (inst);
                 return true;
@@ -1060,11 +1109,11 @@ private:
         inst.setNativeFxCpu (cpuMarkers());
     }
 
-    /** The FX CPU marker flags the skin gates its pictures on (native_fx_cpu.h): bit i = the effect in chain tile i is bypassed by the tier-low 35% FX CPU budget, bit `fxcpu::kDisplay` = the effect of the open
+    /** The flags of the FX tab the skin gates on (native_fx_cpu.h): bit `fxcpu::kOneRow` = the page of the open panel has one row of controls; the CPU markers: bit i = the effect in chain tile i is bypassed by the tier-low 35% FX CPU budget, bit `fxcpu::kDisplay` = the effect of the open
         panel is (only while the panel shows a display: the pill sits under it). */
     uint32_t cpuMarkers() const noexcept
     {
-        uint32_t bits = 0;
+        uint32_t bits = editorShown_ && editor_.oneRow() ? 1u << nativeui::fxcpu::kOneRow : 0u;
         if (fxBudget_.overModules == 0u && fxBudget_.overSlots == 0u)
             return bits;
         const int n = std::min (visibleCards(), nativeui::fxcpu::kTiles);
@@ -1120,9 +1169,7 @@ private:
                 const float before = synthyboy::toNormalised (real, inst.param (cell.target));
                 if (std::fabs (before - norm) > 1.0e-6f)
                 {
-                    const int row = ed.rowOfControl (ed.slotControl (slot));
-                    if (row >= 0)
-                        ed.setActiveRow (row);
+                    ed.focusNativeControl (ed.slotControl (slot));
                     inst.writeParam (cell.target, norm);
                     // A change to SYNC, BAND MODE or MODEL can replace cells;
                     // the following queued writes see only that updated layout.
@@ -1178,7 +1225,11 @@ private:
     void pullEditor (IInstanceView& inst)
     {
         if (cardItems_.empty() || selectedSlot_ >= static_cast<int> (cardItems_.size()))
+        {
+            // An empty band still has a route and a way back to its splitter.
+            pullPath (editor_, scope_ != 0 ? scope_ : activeRack_);
             return;
+        }
         const Item item = cardItems_[static_cast<size_t> (selectedSlot_)];
         const int kind = kindOfItem (item);
         FxEditorModel& ed = editor_;
@@ -1196,7 +1247,10 @@ private:
         }
         ed.setType (kind, true);   // every effect can be removed: a slot of the pool is freed, a module of instance 0 is switched off and leaves its band
         // the state of the effect decides which controls are live (the table of the effect, ui/fx_layout.h): the rows that have nothing live close up
-        ed.setState ([&] (const char* key) { return plainOfKey (item, kind, inst, key, 0.0f); });
+        auto valueOf = [&] (const char* key) { return plainOfKey (item, kind, inst, key, 0.0f); };
+        if (displayDrag_.active && ! ed.sameConditions (valueOf))
+            dropGesture();
+        ed.setState (valueOf);
         const int styleP = ed.controlOfKey ("fxfilter.style");
         if (styleP >= 0 && paramIndexOf (item, styleP) >= 0)   // a model with fewer styles than the stored one: the style is the last of the model
             clampStyle (inst, item, filtersStyleCount (static_cast<int> (std::lround (plainOfKey (item, kind, inst, "fxfilter.model", 0.0f)))));
@@ -1206,7 +1260,7 @@ private:
         const int rack = synthyboy::fxItemRack (plain_.data(), item);
         ed.rackCount = rackChoices (item);
         ed.rackIndex = std::clamp (rack, 0, ed.rackCount - 1);
-        pullPath (ed, item, rack);
+        pullPath (ed, rack);
         if (ed.hasBands())
             pullBands (inst, item, kind);
         pullDisplay (inst, item, kind, ed.display);
@@ -1216,7 +1270,7 @@ private:
     static int rackChoices (const Item& item) noexcept { return ! item.pool && item.index < 13 ? ui::fxl::kNumRacks : synthyboy::kNumPoolRacks; }
 
     /** The place of the effect over its name: "MAIN CHAIN", "BUS 1 CHAIN", or for an effect of a band "MAIN CHAIN > SPLITTER L/M/H > MID BAND" (the chain the splitter sits in). */
-    void pullPath (FxEditorModel& ed, const Item& item, int rack)
+    void pullPath (FxEditorModel& ed, int rack)
     {
         char path[72];
         int kind = 0, band = 0;
@@ -1229,7 +1283,6 @@ private:
         }
         else
             std::snprintf (path, sizeof path, "%s CHAIN", ui::fxl::rackName (rack));
-        (void) item;
         ed.setPath (path);
     }
 
@@ -1375,6 +1428,14 @@ private:
                 }
                 break;
             case K::Reverb:
+                d.reverb.sampleRate = inst.sampleRate() > 0.0 ? static_cast<float> (inst.sampleRate()) : 48000.0f;
+                d.reverb.type = static_cast<int> (std::lround (plainOfKey (item, type, inst, "reverb.type", 0.0f)));
+                d.reverb.room = static_cast<int> (std::lround (plainOfKey (item, type, inst, "reverb.room", 2.0f)));
+                d.reverb.erSize = plainOfKey (item, type, inst, "reverb.er_size", 50.0f) * 0.01f;
+                d.reverb.feedback = plainOfKey (item, type, inst, "reverb.feedback", 50.0f) * 0.01f;
+                d.reverb.lowDampDb = plainOfKey (item, type, inst, "reverb.low_shelf_gain", 0.0f);
+                d.reverb.lowCutHz = plainOfKey (item, type, inst, "reverb.pre_low_cut", 20.0f);
+                d.reverb.classic = displayParamOfKey (item, type, inst, "reverb.classic_mix", 0.0f) > 0.5f;
                 d.reverb.predelayMs = plainOfKey (item, type, inst, "reverb.predelay", 0.0f);
                 d.reverb.decayMs = plainOfKey (item, type, inst, "reverb.decay", 1500.0f);
                 d.reverb.dampDb = plainOfKey (item, type, inst, "reverb.high_shelf_gain", -1.0f);
@@ -1382,8 +1443,13 @@ private:
                 d.reverb.mix = plainOfKey (item, type, inst, "reverb.mix", 25.0f) * 0.01f;
                 break;
             case K::Chorus:
+                d.chorus.classic = displayParamOfKey (item, type, inst, "chorus.classic_phase", -1.0f) >= 0.0f;
+                d.chorus.sampleRate = inst.sampleRate() > 0.0 ? static_cast<float> (inst.sampleRate()) : 48000.0f;
                 d.chorus.voices = static_cast<int> (std::lround (plainOfKey (item, type, inst, "chorus.voices", 4.0f)));
-                d.chorus.rateHz = plainOfKey (item, type, inst, "chorus.rate", 0.4f);
+                d.chorus.rateHz = ui::fxdisp::chorusRateHz (
+                    plainOfKey (item, type, inst, "chorus.rate", 0.4f),
+                    static_cast<int> (std::lround (plainOfKey (item, type, inst, "chorus.sync", 0.0f))),
+                    static_cast<int> (std::lround (plainOfKey (item, type, inst, "chorus.division", 8.0f))), inst.bpm());
                 d.chorus.depth = plainOfKey (item, type, inst, "chorus.depth", 50.0f) * 0.01f;
                 d.chorus.feedback = plainOfKey (item, type, inst, "chorus.feedback", 40.0f) * 0.01f;
                 d.chorus.delay1Ms = plainOfKey (item, type, inst, "chorus.delay1", 2.0f);
@@ -1393,6 +1459,7 @@ private:
                 d.chorus.mix = plainOfKey (item, type, inst, "chorus.mix", 50.0f) * 0.01f;
                 break;
             case K::Flanger:
+                d.flanger.sampleRate = inst.sampleRate() > 0.0 ? static_cast<float> (inst.sampleRate()) : 48000.0f;
                 d.flanger.centerHz = plainOfKey (item, type, inst, "flanger.center", 330.0f);
                 d.flanger.depth = plainOfKey (item, type, inst, "flanger.depth", 50.0f) * 0.01f;
                 d.flanger.feedback = plainOfKey (item, type, inst, "flanger.feedback", 50.0f) * 0.01f;
@@ -1400,6 +1467,7 @@ private:
                 d.flanger.mix = plainOfKey (item, type, inst, "flanger.mix", 50.0f) * 0.01f;
                 break;
             case K::Phaser:
+                d.phaser.sampleRate = inst.sampleRate() > 0.0 ? static_cast<float> (inst.sampleRate()) : 48000.0f;
                 d.phaser.centerHz = plainOfKey (item, type, inst, "phaser.center", 2000.0f);
                 d.phaser.depthSt = plainOfKey (item, type, inst, "phaser.depth", 24.0f);
                 d.phaser.depth2St = plainOfKey (item, type, inst, "phaser.depth2", 0.0f);
@@ -1409,6 +1477,7 @@ private:
                 d.phaser.mix = plainOfKey (item, type, inst, "phaser.mix", 50.0f) * 0.01f;
                 break;
             case K::HyperDim:
+                d.hyperDim.classic = displayParamOfKey (item, type, inst, "hyperdim.classic_mode", 0.0f) > 0.5f;
                 d.hyperDim.unison = static_cast<int> (std::lround (plainOfKey (item, type, inst, "hyperdim.unison", 4.0f)));
                 d.hyperDim.detune = plainOfKey (item, type, inst, "hyperdim.detune", 50.0f) * 0.01f;
                 d.hyperDim.hyperMix = plainOfKey (item, type, inst, "hyperdim.mix", 50.0f) * 0.01f;
@@ -1416,6 +1485,7 @@ private:
                 d.hyperDim.dimMix = plainOfKey (item, type, inst, "hyperdim.dim_mix", 0.0f) * 0.01f;
                 break;
             case K::Utility:
+                d.utility.sampleRate = inst.sampleRate() > 0.0 ? static_cast<float> (inst.sampleRate()) : 48000.0f;
                 d.utility.width = plainOfKey (item, type, inst, "utility.width", 100.0f) * 0.01f;
                 d.utility.pan = plainOfKey (item, type, inst, "utility.pan", 0.0f) * 0.01f;
                 d.utility.hpfHz = plainOfKey (item, type, inst, "utility.hpf", 20.0f);
@@ -1432,17 +1502,41 @@ private:
                 d.bode.dir = plainOfKey (item, type, inst, "bode.dir", 100.0f) * 0.01f;
                 d.bode.balance = plainOfKey (item, type, inst, "bode.balance", 0.0f) * 0.01f;
                 d.bode.feedback = plainOfKey (item, type, inst, "bode.feed", 0.0f) * 0.01f;
+                d.bode.width = plainOfKey (item, type, inst, "bode.width", 100.0f) * 0.01f;
                 d.bode.mix = plainOfKey (item, type, inst, "bode.mix", 50.0f) * 0.01f;
                 break;
             case K::Convolve:
-                d.convolve.predelayMs = plainOfKey (item, type, inst, "convolve.predelay", 0.0f);
+            {
+                const int sync = static_cast<int> (std::lround (plainOfKey (item, type, inst, "convolve.sync", 0.0f)));
+                const double bpm = inst.bpm();
+                d.convolve.predelayMs = sync > 0 && bpm > 10.0
+                    ? beatsOfDivision (static_cast<int> (std::lround (plainOfKey (item, type, inst, "convolve.division", 5.0f))))
+                        * (sync == 2 ? 1.5f : (sync == 3 ? 2.0f / 3.0f : 1.0f)) * static_cast<float> (60000.0 / bpm)
+                    : plainOfKey (item, type, inst, "convolve.predelay", 0.0f);
                 d.convolve.attackMs = plainOfKey (item, type, inst, "convolve.attack", 0.0f);
                 d.convolve.decay = plainOfKey (item, type, inst, "convolve.decay", 100.0f) * 0.01f;
                 d.convolve.size = plainOfKey (item, type, inst, "convolve.size", 50.0f) * 0.01f;
-                d.convolve.tone = plainOfKey (item, type, inst, "convolve.tone", 0.0f) * 0.01f;
-                d.convolve.damp = plainOfKey (item, type, inst, "convolve.damp", 0.0f) * 0.01f;
                 d.convolve.mix = plainOfKey (item, type, inst, "convolve.mix", 30.0f) * 0.01f;
+                d.convolve.irGainDb = std::round (plainOfKey (item, type, inst, "convolve.ir_gain", 0.0f) * 10.0f) / 10.0f;
+                d.convolve.sampleRate = inst.sampleRate();
+                d.convolve.classicLaw = displayParamOfKey (item, type, inst, "convolve.law", 0.0f) >= 0.5f;
+                d.convolve.classicMix = displayParamOfKey (item, type, inst, "convolve.classic_mix", 0.0f) >= 0.5f;
+                d.convolve.irSelected = plainOfKey (item, type, inst, "convolve.ir", 0.0f) >= 0.5f;
+                d.convolve.sourceFrames = 0;
+                d.convolve.sourceRate = 0.0;
+                if (d.convolve.irSelected && (inst.missingContent() & (1u << 6)) == 0)
+                {
+                    const auto snapshot = inst.oscContent();
+                    int frames = 0;
+                    double rate = 0.0;
+                    if (snapshot.prepared && synthyboy::contentImpulse (*snapshot.prepared, frames, rate))
+                    {
+                        d.convolve.sourceFrames = frames;
+                        d.convolve.sourceRate = rate;
+                    }
+                }
                 break;
+            }
             default: break;
         }
     }
@@ -1452,7 +1546,7 @@ private:
         static const char* const kKeys[] = { "model", "style", "cutoff", "resonance", "drive", "blend", "mix", "keytrack", "comb_offset", "formant.x", "formant.y", "formant.resonance", "formant.spread", "formant.transpose", "var", "pan", "clean_mode" };
         constexpr int kN = sizeof kKeys / sizeof kKeys[0];
         float vals[kN];
-        bool changed = ! haveFilter_;
+        bool changed = ! haveFilter_ || inst.sampleRate() != filterRate_;
         for (int i = 0; i < kN; ++i)
         {
             char key[40];
@@ -1486,6 +1580,7 @@ private:
         d.filter.db = haveFilter_ ? filterDb_ : nullptr;
         d.filter.n = 256;
         d.filter.cutoffHz = filterVals_[2];
+        d.filter.cutoffActive = editor_.isLive (editor_.controlOfKey ("fxfilter.cutoff"));
     }
 
     /** The groups of the page are ALL the rows (blocks) of the open effect, the functional panels in tab order, in reading order: the active row is on Q 1 .. 4, the other rows (wrapping) on 5 .. 16 (the XL keeps up to
@@ -1639,8 +1734,8 @@ private:
     }
 
 
-    /** A card of a lane may be dragged while the chain is the one the finger went down on (a bypassed effect moves too). */
-    bool canMoveCard (IInstanceView& inst, const Item&)
+    /** A card or graph can only be dragged on the chain the finger went down on. */
+    bool dragChainCurrent (IInstanceView& inst)
     {
         readRackStructure (inst);
         return inst.stateGeneration() == stateGeneration_ && structureSignature() == dragSignature_;
@@ -1668,6 +1763,7 @@ private:
     bool selectionChanged_ = true, editorShown_ = false;
     int selectedSlot_ = 0;
     int activeRack_ = 0;                                    // the rack the chain row shows: 0 Main, 1 Bus 1, 2 Bus 2 (the rack view of the header)
+    char chainPath_[128] = {};                             // band breadcrumb and visible range of a long chain
     int windowStart_ = 0;                                   // the first of the eight visible tiles of the viewed chain
     Item selectedItem_ { false, -1 }, renderedItem_ { false, -1 };
     std::vector<Item> cardItems_;
@@ -1696,26 +1792,27 @@ private:
     double filterRate_ = 0.0;
     bool haveFilter_ = false;
 
+    // The effect descriptor defines physical units even when the target is
+    // a normalized pool slot. Both graph paths obey the native cell conditions.
     void writePlainOfKey (IInstanceView& inst, const char* key, float plain) const
     {
-        if (selectedSlot_ < 0 || selectedSlot_ >= numCards())
-            return;
-        const Item item = cardItems_[static_cast<size_t> (selectedSlot_)];
         const int p = editor_.controlOfKey (key);
-        const int idx = p >= 0 ? paramIndexOf (item, p) : -1;
-        if (idx < 0)
-            return;
-        const synthyboy::ParamInfo& pi = uibind::info (idx);
-        inst.writeParam (idx, static_cast<float> (synthyboy::toNormalised (pi, plain)));
+        if (editor_.isLive (p))
+            writeGraphControl (inst, p, synthyboy::toNormalised (*editor_.infoOf (p), plain));
     }
 
     void writeNormOfKey (IInstanceView& inst, const char* key, float norm) const
     {
+        const int p = editor_.controlOfKey (key);
+        if (editor_.isLive (p))
+            writeGraphControl (inst, p, norm);
+    }
+
+    void writeGraphControl (IInstanceView& inst, int p, float norm) const
+    {
         if (selectedSlot_ < 0 || selectedSlot_ >= numCards())
             return;
-        const Item item = cardItems_[static_cast<size_t> (selectedSlot_)];
-        const int p = editor_.controlOfKey (key);
-        const int idx = p >= 0 ? paramIndexOf (item, p) : -1;
+        const int idx = paramIndexOf (cardItems_[static_cast<size_t> (selectedSlot_)], p);
         if (idx >= 0)
             inst.writeParam (idx, std::clamp (norm, 0.0f, 1.0f));
     }
@@ -1743,7 +1840,7 @@ private:
                     if (! bands[b]->used)
                         continue;
                     const float x = ui::fxdisp::xOfHz (std::clamp (bands[b]->freq, 20.0f, 20000.0f), plot);
-                    const float y = static_cast<float> (plot.y) + (0.5f - std::clamp (bands[b]->gainDb, -24.0f, 24.0f) / 48.0f) * static_cast<float> (plot.h);
+                    const float y = static_cast<float> (plot.y) + (0.5f - std::clamp (ui::fxdisp::eqNodeDb (d.eq, b), -24.0f, 24.0f) / 48.0f) * static_cast<float> (plot.h);
                     const float dx = static_cast<float> (ev.x) - x, dy = static_cast<float> (ev.y) - y;
                     const float d2 = dx * dx + dy * dy;
                     if (d2 < bestD2) { bestD2 = d2; best = b; }
@@ -1777,6 +1874,9 @@ private:
                 break;
             }
             case K::Filter:
+                if (! d.filter.cutoffActive)
+                    break;
+                [[fallthrough]];
             case K::Distortion:
                 displayDrag_ = { true, d.kind, 0, 0 };
                 applyDisplayDrag (ev, inst);
@@ -1786,10 +1886,17 @@ private:
         }
     }
 
-    void applyDisplayDrag (const TouchEvent& ev, IInstanceView& inst) const
+    void applyDisplayDrag (const TouchEvent& ev, IInstanceView& inst)
     {
         if (! displayDrag_.active || ! editorShown_ || ! editor_.powerOn)
             return;
+        // An automation change can arrive between refreshEditor and the next touch event.
+        const auto valueOf = [&] (const char* key) { return plainOfKey (selectedItem_, editor_.currentType(), inst, key, 0.0f); };
+        if (selectionChanged_ || ! dragChainCurrent (inst) || ! editor_.sameConditions (valueOf))
+        {
+            dropGesture();
+            return;
+        }
         const ui::Rect plot = ui::fxdisp::innerRect (editor_.display.rect(), 12, 12);
         if (plot.w < 40 || plot.h < 30)
             return;

@@ -1,4 +1,4 @@
-// SynthyBoy - MPC overlay: the ONE data model of the two detail pages "targets of a source" and "modulations of a control" (Env, LFO, Filter NOTE / VELO, Mod, Osc, ...): the rows (name, source, depth, polarity, on / off),
+// SynthyBoy - MPC overlay: the ONE data model of the two detail pages "targets of a source" and "modulations of a control" (Env, LFO, Filter NOTE / VELO, Mod, Osc, ...): the rows (name, depth, polarity, on / off),
 // the page index, the title and the rectangles of the native cells (the geometry of the cells in skin/TUI.json)
 // the host skin draws (BACK, ADD, the page stepper and, per row, the depth, the polarity, the on / off and the remove cell). A model, not a control (the C++ layer has no UI elements): it
 // takes no touch and draws no control; the overlay paints only the Q frame of the active row; the title, the count and the empty hint are native Labels (texts ()). The native bridge
@@ -46,16 +46,12 @@ public:
     {
         Cell depth, polarity, bypass, remove;
         char name[kNameLen] = {};
-        int source = 0;
-        bool macro = false;
         double depthNorm = 0.5;                // 0 .. 1 (the depth cell)
         bool bidirectional = false, on = true; // on = the modulation is active
     };
     struct Entry
     {
         char name[kNameLen] = {};
-        int source = 0;
-        bool macro = false;
         double depth = 0.0;                    // -1 .. +1 of the range of the target
         bool bidirectional = false, bypassed = false;
     };
@@ -86,8 +82,6 @@ public:
         for (int i = 0; i < nRows_; ++i)
         {
             ui::setText (rows[i].name, sizeof rows[i].name, e[i].name);
-            rows[i].source = e[i].source;
-            rows[i].macro = e[i].macro;
             rows[i].depthNorm = (std::clamp (e[i].depth, -1.0, 1.0) + 1.0) * 0.5;
             rows[i].bidirectional = e[i].bidirectional;
             rows[i].on = ! e[i].bypassed;
@@ -104,6 +98,17 @@ public:
         layout();
     }
     bool nativeControls() const noexcept { return nativeControls_; }
+
+    void setSourceAddRow (bool inRows, bool hasCapacity)
+    {
+        sourceAddInRows_ = inRows;
+        sourceAddHasCapacity_ = hasCapacity;
+        layout();
+    }
+    bool sourceAddVisible() const noexcept
+    {
+        return sourceAddHasCapacity_ && page.state.index == page.state.count - 1;
+    }
 
     int numRows() const noexcept { return nRows_; }
     int activeRow() const noexcept { return activeRow_; }
@@ -153,9 +158,6 @@ public:
         rows[row].bypass.setId (bypass);
         rows[row].remove.setId (remove);
     }
-    /** The block of knobs (QRouter::blockOfGroup) the row has while it is not the active one (-1: none). */
-    void setRowBlock (int row, int block) noexcept { if (row >= 0 && row < kPerPage) rowBlock_[row] = block; }
-
     int rowY (int i) const noexcept { return rect_.y + kBarH + 8 + i * kRowH; }
     ui::Rect nameRect (int row) const noexcept { return { rect_.x + 8, rowY (row) + kRowH - kCtlH, kNameW - 16, kCtlH }; }
     /** The row whose lane contains y (-1: none). */
@@ -217,7 +219,7 @@ public:
             std::snprintf (count, countCap, total_ == 1 ? "%d TARGET" : "%d TARGETS", total_);
         else
             std::snprintf (count, countCap, "%s", target_);
-        std::snprintf (empty, emptyCap, "%s", nRows_ > 0 ? "" : kind_ == Kind::Targets ? "NO TARGETS YET: PRESS ADD" : "NO MODULATORS: PRESS ADD");
+        std::snprintf (empty, emptyCap, "%s", nRows_ > 0 ? "" : ! sourceAddHasCapacity_ ? "MATRIX FULL" : sourceAddInRows_ ? "" : kind_ == Kind::Targets ? "NO TARGETS YET: PRESS ADD" : "NO MODULATORS: PRESS ADD");
     }
 
 private:
@@ -225,8 +227,14 @@ private:
     {
         const int toolbarY = rect_.y + kToolbarY;
         back.rect_ = { rect_.x + 4, toolbarY, 120, kCtlH };
-        add.rect_ = { rect_.right() - 4 - kToolbarAddW, toolbarY, kToolbarAddW, kCtlH };
-        page.rect_ = { add.rect_.x - kGap - kPageW, toolbarY, kPageW, kCtlH };
+        const int toolbarAddX = rect_.right() - 4 - kToolbarAddW;
+        if (! sourceAddHasCapacity_)
+            add.rect_ = {};
+        else if (sourceAddInRows_)
+            add.rect_ = sourceAddVisible() ? ui::Rect {rect_.x + 8, rowY (nRows_) + kRowH - kCtlH, kToolbarAddW, kCtlH} : ui::Rect {};
+        else
+            add.rect_ = {toolbarAddX, toolbarY, kToolbarAddW, kCtlH};
+        page.rect_ = {toolbarAddX - kGap - kPageW, toolbarY, kPageW, kCtlH};
         for (int i = 0; i < kPerPage; ++i)
         {
             Row& r = rows[i];
@@ -249,8 +257,8 @@ private:
     char title_[32] = {}, target_[24] = {};
     uint32_t colour_ = 0xffffff;
     int nRows_ = 0, activeRow_ = -1, total_ = 0;
-    int rowBlock_[kPerPage] = {};
     bool nativeControls_ = false;
+    bool sourceAddInRows_ = false, sourceAddHasCapacity_ = true;
 };
 
 }} // namespace synthyboy_mpc::overlay

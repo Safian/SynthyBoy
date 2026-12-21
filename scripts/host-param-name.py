@@ -4,7 +4,7 @@
 """usage: python3 scripts/host-param-name.py N...
 Prints, for each host parameter number N (the N of a skin `Parameter N`), its line of shell-mpc/host_list.inc: the entry kind and its C++ expression or engine key
 (the reverse of scripts/host-param.py). Exit 1 when a number is not on the list."""
-import re
+from host_references import host_entries
 import sys
 from pathlib import Path
 
@@ -12,7 +12,7 @@ LIST = Path(__file__).resolve().parents[1] / "shell-mpc" / "host_list.inc"
 
 
 def entries():
-    return [line for line in LIST.read_text(encoding="utf-8").splitlines() if re.match(r"^HOST_[A-Z]+ ", line)]
+    return [identity for _, _, identity in host_entries(LIST)]
 
 
 def main(argv):

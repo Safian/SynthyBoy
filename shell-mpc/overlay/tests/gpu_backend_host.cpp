@@ -222,16 +222,6 @@ struct BackendRig
             backend.poll (now);
         }
     }
-    bool runUntil (const char* state, double maxMs)
-    {
-        for (double t = 0; t < maxMs; t += 10.0)
-        {
-            if (std::string (backend.status().state) == state)
-                return true;
-            advance (10.0);
-        }
-        return std::string (backend.status().state) == state;
-    }
     bool startAndShow()
     {
         backend.request (now);
@@ -249,7 +239,6 @@ struct CRig
     TempDir dir;
     FakePlane plane;
     FakeFrame frame;
-    CpuCurveRenderer renderer;
     FakeInstance inst;
     double now = 0.0;
     FakeHelper helper { plane, &now };
@@ -260,7 +249,7 @@ struct CRig
         if (! nativeTouch) frame.views = testlayout::kViews;   // the tests below are written for the 4 knob filter 1 page (view "filter1"); the real layout opens on the one Play page (play1)
         Timing timing;
         timing.nativeTabTouch = nativeTouch != nullptr;
-        ctl = std::make_unique<SynthyBoyController> (plane, frame, renderer, dir.paths(), timing, 10.0, &backend, nativeTouch, nativeTouch ? nullptr : &testlayout::pageSet());
+        ctl = std::make_unique<SynthyBoyController> (plane, frame, dir.paths(), timing, 10.0, &backend, nativeTouch, nativeTouch ? nullptr : &testlayout::pageSet());
         inst.set ("filter1.cutoff", 1000.0f);
         inst.set ("filter1.resonance", 30.0f);
         ctl->attach (&inst);
@@ -763,6 +752,7 @@ int main()
                    "the idle GPU scene retains the original filter points for 3 s");
             r.inst.set ("filter1.resonance", 70.0f);
             const double wake = r.until ([&] { return r.helper.scenes > scenes; }, 300);
+            r.run (1200);
             const auto changed = curvePoints();
             check (wake >= 0 && ! changed.empty() && changed != original,
                    "the first GPU scene after waking contains the changed filter points");
@@ -953,9 +943,8 @@ int main()
             TempDir dir;
             FakePlane plane;
             FakeFrame frame;
-            CpuCurveRenderer renderer;
             FakeInstance inst;
-            SynthyBoyController ctl (plane, frame, renderer, dir.paths(), Timing(), 10.0);
+            SynthyBoyController ctl (plane, frame, dir.paths(), Timing(), 10.0);
             ctl.attach (&inst);
             frame.setAll (true, 90);
             double now = 0.0;

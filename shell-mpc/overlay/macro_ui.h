@@ -1,15 +1,14 @@
-// SynthyBoy - MPC overlay: the MACROS page as BINDING DATA (the C++ layer has no UI elements). The page of the Macros tab: all eight macros as native cards in
-// one bottom row (components/native/macro_card: the dial, the value and the target chips are native cells of the host skin). This page holds the parameter rows macro.1 .. macro.8 (id, key, Q slot), the Q banks as a table, the
-// geometry of the native cells (ui/macro_card_contract.h), the targets page of a macro as plain rows over the modulation slots (the native bridge nativeui::targets), the add-target list as plain data, the name of a card (a live
-// text the overlay draws; a tap on it opens the rename page) and the names. One object per (page view, plugin instance). Pure: no OS headers, no threads of its own.
+// SynthyBoy - MPC overlay: the MACROS page as BINDING DATA (the C++ layer has no UI elements). The page of the Macros tab: all sixteen macros as native cards in
+// two rows of eight (two Q-Link banks per row) (components/native/macro_card: the dial, the value and the target chips are native cells of the host skin). This page holds the parameter rows macro.1 .. macro.16 (id, key, Q slot), the Q banks as a table, the
+// geometry of the native cells (ui/macro_card_contract.h), the targets page of a macro as plain rows over the modulation slots (the native bridge nativeui::targets), the add-target list as plain data, the names of the native cards (a tap opens the rename page). One object per (page view, plugin instance). Pure: no OS headers, no threads of its own.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// Q groups: fixed hardware mapping: Bank 1 (Q 1..4) = macro.1 .. macro.4, Bank 2 (Q 5..8) = macro.5 .. macro.8 (16-knob XL maps all 8 directly; 4-knob devices switch physically between Bank 1 and Bank 2). Touching a card or turning
-// a hardware bank knob on a 4-knob device moves the visual bank focus without swapping Bank 1/2 Q-Link slot targets. On the targets page: the depth, polarity and switch of the active row.
+// Q groups: fixed hardware mapping: four consecutive banks of four (XL maps all 16 directly; 4-knob devices switch physically between the four banks). Touching a card or turning
+// a hardware bank knob on a 4-knob device moves the visual bank focus without swapping Q-Link slot targets. On the targets page: the depth, polarity and switch of the active row.
 //
 // The targets page and the ADD TARGET list are the shared components of every source page (Env, LFO, Filter): ModRowsPage + NativeModTargets (the rows, the title, the count and the empty hint as the shared native
-// Labels `Native Targets *`) and nativeui::choicelist::ChoiceList (the two-level list of destination groups and parameters in the list panel `nativeListPanel`).
+// Labels `Native Targets *`) and nativeui::choicelist::ChoiceList (the two-level list of destination groups and parameters in the host list popup `nativeListOverlay`).
 #pragma once
 
 #include <algorithm>
@@ -21,7 +20,6 @@
 #include <string>
 #include <vector>
 
-#include "../list_end.h"
 #include "../native_mod_targets.h"
 #include "../native_ui_params.h"
 #include "../q_router.h"
@@ -35,6 +33,7 @@
 #include "../native_choice_list.h"
 #include "native_marker_covers.h"
 #include "macro_names.h"
+#include "mod_rows_loader.h"
 #include "mod_rows_page.h"
 #include "native_mod_targets_ui.h"
 #include "page_view.h"
@@ -58,18 +57,19 @@ public:
     using ModRow = uibind::ModRow;
 
     static constexpr int kCanvasW = 1280, kCanvasH = 800, kTabY = 110, kTabH = 628;
-    static constexpr int kNumMacros = 8, kBanks = 2, kPerPage = nativeui::targets::kRows;
-    static constexpr double kModsRefreshMs = 100.0;
+    static constexpr int kNumMacros = synthyboy::kNumMacros, kBanks = kNumMacros / 4, kPerPage = nativeui::targets::kRows;
 
-    // ---- the parameter rows: the eight macro dials (row i = macro i + 1)
+    // ---- the parameter rows: the sixteen macro dials (row i = macro i + 1)
 #define SB_MACRO_KNOB(N, G, S) binding::Row { 100 + (N) - 1, "macro." #N, binding::Kind::Continuous, 0, 0, 0, 0, binding::Format::Engine, nullptr, 0, G, S, false }
     static constexpr binding::Row kRows[kNumMacros] = {
         SB_MACRO_KNOB (1, 0, 0), SB_MACRO_KNOB (2, 0, 1), SB_MACRO_KNOB (3, 0, 2), SB_MACRO_KNOB (4, 0, 3),
-        SB_MACRO_KNOB (5, 1, 0), SB_MACRO_KNOB (6, 1, 1), SB_MACRO_KNOB (7, 1, 2), SB_MACRO_KNOB (8, 1, 3)
+        SB_MACRO_KNOB (5, 1, 0), SB_MACRO_KNOB (6, 1, 1), SB_MACRO_KNOB (7, 1, 2), SB_MACRO_KNOB (8, 1, 3),
+        SB_MACRO_KNOB (9, 2, 0), SB_MACRO_KNOB (10, 2, 1), SB_MACRO_KNOB (11, 2, 2), SB_MACRO_KNOB (12, 2, 3),
+        SB_MACRO_KNOB (13, 3, 0), SB_MACRO_KNOB (14, 3, 1), SB_MACRO_KNOB (15, 3, 2), SB_MACRO_KNOB (16, 3, 3)
     };
 #undef SB_MACRO_KNOB
-    /** The Q banks as row indices: bank 1 = macros 1 .. 4, bank 2 = macros 5 .. 8. */
-    static constexpr binding::QTable<kBanks> kQ { { { 0, 1, 2, 3 }, { 4, 5, 6, 7 } } };
+    /** The Q banks as row indices: four consecutive groups of four macros. */
+    static constexpr binding::QTable<kBanks> kQ { { { 0, 1, 2, 3 }, { 4, 5, 6, 7 }, { 8, 9, 10, 11 }, { 12, 13, 14, 15 } } };
 
     // ---- the geometry of the native cells (ui/macro_card_contract.h, tab coordinates; the page is placed at kTabY) --------------------------------------------------------------------------------------------
     static ui::Rect cardRect (int m) noexcept
@@ -125,24 +125,10 @@ public:
         targets_.setIds (kTargetsBack, kTargetsAdd, kTargetsPage, kTargetsRow);
     }
 
-    /** Reads the instance: the eight macros, what each drives, the pages of the stack, the Q group. */
-    void update (IInstanceView& inst, UiStack& stack, double nowMs, const page::Input&)
+    /** Reads the instance: the sixteen macros, what each drives, the pages of the stack, the Q group. */
+    void update (IInstanceView& inst, UiStack& stack, double /*nowMs*/, const page::Input&)
     {
-        const auto generation = inst.stateGeneration();
-        if (presetSeen_ && generation != presetGeneration_)
-        {
-            if (stack.element() == kElementPage && stack.depth() > 1)
-                stack.openFull (kElementPage);
-            dropGesture();
-            modsDirty_ = true;
-            macroInit_ = false;
-            historyHead_ = 0;
-            historyCount_ = 0;
-            lastSampleMs_ = -1.0;
-        }
-        presetGeneration_ = generation;
-        presetSeen_ = true;
-        recordMacroHistory (inst, nowMs);
+        syncPreset (inst, stack);
         const bool nativeTargets = nativeControls_ && inst.nativeMacroTargetsSupported();
         const bool nativeRoot = nativeTargets && stack.depth() == 1;
         inst.publishNativeMacroTargets (nativeRoot);
@@ -164,7 +150,7 @@ public:
             if (top == kPageTargets && ! (pageTop_ == kPageList && underList_ == kPageTargets))
                 targetsPageIndex_ = 0;
             else if (top == kPageList)
-                openGroupList();
+                openGroupList (inst);
             else if (top == kPageKeyboard)
                 beginKeyboard (inst);
             if (pageTop_ == kPageKeyboard && top != kPageKeyboard)
@@ -190,18 +176,19 @@ public:
         }
         if (macroInit_ && ! ui::QGroup::wideDevice() && qWrites != lastQWriteCount_)
         {
-            if (hwBankMask == 1)
-                setBank (0);
-            else if (hwBankMask == 2)
-                setBank (1);
+            for (int b = 0; b < kBanks; ++b)
+                if (hwBankMask == (1 << b))
+                    setBank (b);
         }
         lastQWriteCount_ = qWrites;
         macroInit_ = true;
-        if (nowMs - modsAtMs_ >= kModsRefreshMs || modsDirty_)
+        const uint64_t modsSig = uibind::modsSignature (inst);
+        if (modsSig != modsSig_ || modsDirty_)
         {
+            publishTargetCounts (inst);
             if (pageTop_ == kPageTargets || (pageTop_ == kPageList && underList_ == kPageTargets))
                 loadTargets (inst);
-            modsAtMs_ = nowMs;
+            modsSig_ = modsSig;
             modsDirty_ = false;
         }
         const auto changes = stack.changes();
@@ -211,7 +198,7 @@ public:
             pageTop_ = stack.depth() >= 2 ? stack.top() : 0;
             qSlots_.forget();
             if (pageTop_ == kPageList)
-                openGroupList();
+                openGroupList (inst);
         }
         publishNativeText (inst);
         inst.setUiFullOpen (pageTop_ != 0 || ! nativeControls_);
@@ -231,12 +218,10 @@ public:
         drawNativeMarkerCovers (sb, "macros");
     }
 
-    /** The picture: the live macro movement curve graph on the root page, or the Q frame of the active row of the targets page (ModRowsPage::draw). */
+    /** Only the targets page needs an overlay picture: its active row Q frame (ModRowsPage::draw). */
     void draw (gpu::SceneBuilder& sb) const
     {
-        if (pageTop_ == 0)
-            drawMacroGraph (sb);
-        else if (pageTop_ == kPageTargets)
+        if (pageTop_ == kPageTargets)
             targets_.draw (sb);
     }
 
@@ -258,6 +243,9 @@ public:
         const int x = ev.x, y = ev.y;
         if (ev.kind == TouchEvent::Down)
         {
+            // A new name tap can arrive before the first update of the new preset.
+            if (pageTop_ == 0 && stack.depth() == 1)
+                syncPreset (inst, stack);
             int targetRow = -1;
             if (pageTop_ == kPageTargets && targets_.nativeHit (x, y, &targetRow))
             {
@@ -368,7 +356,7 @@ public:
     int qSlotCount() const noexcept { return QRouter::kCount; }
     const char* qGroupName() const noexcept { return qName_; }
     int topPage() const noexcept { return pageTop_; }
-    /** The macro whose targets page is open (0 .. 7), -1 none. */
+    /** The macro whose targets page is open (0 .. 15), -1 none. */
     int targetsOf() const noexcept { return pageTop_ == kPageTargets || (pageTop_ == kPageList && underList_ == kPageTargets) ? targetMacro_ : -1; }
 
     /** The text a card carries as its name: "MACRO n" for the default, else the name in capitals (the style of the labels of the pages). */
@@ -382,7 +370,7 @@ public:
         return s;
     }
     int bank() const noexcept { return bank_; }
-    void setBank (int b) noexcept { bank_ = b == 1 ? 1 : 0; }
+    void setBank (int b) noexcept { bank_ = std::clamp (b, 0, kBanks - 1); }
 
     /** The list ended (a tap beside the drawer, a leaf row or a tab change): the list page is left. */
     void closeOwnedList (UiStack& stack, IInstanceView& inst)
@@ -393,17 +381,32 @@ public:
     }
 
 private:
-    // ---- the ADD TARGET list: the groups of the destinations, then the parameters of a group (nativeui::choicelist::ChoiceList in the list panel `nativeListPanel`, as on the Env, LFO and Filter pages)
-    void openGroupList()
+    void syncPreset (IInstanceView& inst, UiStack& stack)
+    {
+        const auto generation = inst.stateGeneration();
+        if (presetSeen_ && generation != presetGeneration_)
+        {
+            if (stack.element() == kElementPage && stack.depth() > 1)
+                stack.openFull (kElementPage);
+            dropGesture();
+            modsDirty_ = true;
+            macroInit_ = false;
+        }
+        presetGeneration_ = generation;
+        presetSeen_ = true;
+    }
+
+    // ---- the ADD TARGET list: the groups of the destinations, then the parameters of a group (nativeui::choicelist::ChoiceList in the host list popup `nativeListOverlay`, as on the Env, LFO and Filter pages)
+    void openGroupList (const IInstanceView& inst)
     {
         listGroup_ = -1;
-        fillList();
+        fillList (inst);
     }
-    void fillList (int focusGroup = -1)
+    void fillList (const IInstanceView& inst, int focusGroup = -1)
     {
         const uibind::DestIndex& d = uibind::DestIndex::get();
         listNames_.clear();
-        listCurrent_ = -1;
+        listChoices_.clear();
         if (listGroup_ < 0)
         {
             for (const std::string& g : d.groups)
@@ -412,8 +415,19 @@ private:
         }
         else
         {
+            synthyboy::synth::ModRouteGraph graph;
+            uibind::collectDependencies (inst, graph);
+            const int slot = uibind::freeSlot (inst);
+            const int source = macroSource_[targetMacro_];
             for (int c : d.choices[static_cast<size_t> (listGroup_)])
-                listNames_.push_back (uibind::info (synthyboy::modDestinationParamIndex (static_cast<size_t> (c))).name);
+            {
+                const int param = synthyboy::modDestinationParamIndex (static_cast<size_t> (c));
+                if (param >= 0 && slot >= 0 && graph.allows (slot, source, graph.ownerOf (param)))
+                {
+                    listChoices_.push_back (c);
+                    listNames_.push_back (uibind::info (param).name);
+                }
+            }
             listHeader_ = d.groups[static_cast<size_t> (listGroup_)].c_str();
         }
         if (listGroup_ < 0 && focusGroup >= 0 && focusGroup < static_cast<int> (listNames_.size()))
@@ -433,7 +447,6 @@ private:
         data.fallbackTitle = "SELECT TARGET";
         data.items = listNames_.data();
         data.count = static_cast<int> (listNames_.size());
-        data.current = listGroup_ >= 0 ? listCurrent_ : -1;
         data.hasCurrent = false;   // SELECT TARGET: a command list, no row is current
         data.headerBack = listGroup_ >= 0;
         data.allRowsOpenLevel = listGroup_ < 0;
@@ -462,6 +475,23 @@ private:
         inst.setNativeMacroSubpage (pageTop_ != 0);
     }
 
+    /** Use the same assignment predicate as the targets page (including bypassed routes and external targets). */
+    void publishTargetCounts (IInstanceView& inst) const
+    {
+        namespace t = nativeui::nativetext;
+        const auto counts = uibind::targetCountsBySource (inst);
+        for (int m = 0; m < kNumMacros; ++m)
+        {
+            const int count = counts[macroSource_[m]];
+            char label[24];
+            if (count == 0)
+                std::snprintf (label, sizeof label, "NO TARGET");
+            else
+                std::snprintf (label, sizeof label, "%d TARGET%s", count, count == 1 ? "" : "S");
+            inst.setNativeMacroText (t::MacroTargetText0 + m, label);
+        }
+    }
+
     // ---- the targets of one macro (ModRowsPage, the same page as the envelope's, the LFO's and the filter's)
     void openTargets (int macro, UiStack& stack, const IInstanceView& v)
     {
@@ -475,27 +505,9 @@ private:
     {
         const int macro = std::clamp (targetMacro_, 0, kNumMacros - 1);
         const int source = macroSource_[macro];
-        int slots[uibind::kMaxTargetSlots];
-        const int total = uibind::slotsOfSource (v, source, slots, uibind::kMaxTargetSlots);
-        const int pages = std::max (1, (total + kPerPage - 1) / kPerPage);
-        targetsPageIndex_ = std::clamp (targetsPageIndex_, 0, pages - 1);
-        const int first = targetsPageIndex_ * kPerPage, n = std::clamp (total - first, 0, kPerPage);
-        ModRowsPage::Entry e[kPerPage];
-        for (int i = 0; i < n; ++i)
-        {
-            const synthyboy::ModSlotParams sp = synthyboy::modSlotParams (slots[first + i]);
-            const int p = synthyboy::modDestinationParamIndex (static_cast<size_t> (std::lround (v.param (sp.destination))));
-            std::snprintf (e[i].name, sizeof e[i].name, "%.39s", p >= 0 ? uibind::info (p).name : "-");
-            e[i].source = source;
-            e[i].macro = true;
-            e[i].depth = std::clamp (static_cast<double> (v.param (sp.amount)) / 100.0, -1.0, 1.0);
-            e[i].bidirectional = sp.bipolar >= 0 && v.param (sp.bipolar) >= 0.5f;
-            e[i].bypassed = sp.bypass >= 0 && v.param (sp.bypass) >= 0.5f;
-            targetRows_[i] = { slots[first + i], source };
-        }
-        for (int i = n; i < kPerPage; ++i)
-            targetRows_[i] = {};
-        targets_.load (e, n, cardName (macro).c_str(), ui::theme::sourceColour ("MACRO"), total, targetsPageIndex_);
+        const uibind::RowsWindow w = uibind::targetsWindow (v, source, targetsPageIndex_);
+        targetsPageIndex_ = w.page;
+        uibind::loadRows (targets_, targetRows_, w, cardName (macro).c_str(), ui::theme::sourceColour ("MACRO"));
     }
 
     void addTarget (IInstanceView& v, int destChoice)
@@ -516,8 +528,7 @@ private:
         const int slot = row >= 0 && row < kPerPage ? targetRows_[row].slot : -1;
         if (slot < 0)
             return;
-        const synthyboy::ModSlotParams sp = synthyboy::modSlotParams (slot);
-        uibind::writePlain (v, sp.source, 0); uibind::writePlain (v, sp.destination, 0); uibind::writePlain (v, sp.amount, 0);
+        uibind::resetModSlot (v, slot);
         modsDirty_ = true;
         loadTargets (v);
     }
@@ -546,7 +557,7 @@ private:
             {
                 case kTargetsBack: case kListBackdrop: stack.back(); return;
                 case kTargetsAdd: underList_ = kPageTargets; stack.openDetail (kPageList); return;
-                case kListHeader: { const int leftGroup = listGroup_; listGroup_ = -1; fillList (leftGroup); return; }
+                case kListHeader: { const int leftGroup = listGroup_; listGroup_ = -1; fillList (v, leftGroup); return; }
                 default: break;
             }
             if (id >= kTargetsRow && id < kTargetsRow + 4 * kPerPage && (id - kTargetsRow) % 4 == 3)
@@ -559,16 +570,17 @@ private:
                 return;
             if (listGroup_ < 0)
             {
+                if (c.index < 0 || c.index >= static_cast<int> (listNames_.size()))
+                    return;
                 listGroup_ = c.index;
-                fillList();
+                fillList (v);
                 return;
             }
-            const std::vector<int>& ch = uibind::DestIndex::get().choices[static_cast<size_t> (listGroup_)];
-            if (c.index >= 0 && c.index < static_cast<int> (ch.size()))
+            if (c.index >= 0 && c.index < static_cast<int> (listChoices_.size()))
             {
-                addTarget (v, ch[static_cast<size_t> (c.index)]);   // written at once; the popup stays open with the row marked (AGENTS.md "Lists")
-                listCurrent_ = c.index;
-                listend::request();
+                // A destination is a command. Recheck the live routes, then dismiss the list.
+                addTarget (v, listChoices_[static_cast<size_t> (c.index)]);
+                v.requestScreenListClose();
             }
             return;
         }
@@ -605,10 +617,14 @@ private:
         std::snprintf (title, sizeof title, "NAME MACRO %d", editMacro_ + 1);
         kb_.begin (title, current.c_str(), synthyboy::kMaxMacroNameChars);
         inst.clearNativeTextKeys();
+        // Only the open keyboard may accept keys while the host replays a chunk.
+        inst.nativeTouch (nativeui::kTextEditKey);
         publishKeyboard (inst);
     }
     void closeKeyboard (IInstanceView& inst)
     {
+        if (kb_.open())
+            inst.nativeTouch (-1);
         kb_.close();
         inst.clearNativeTextKeys();
         inst.setNativeTextEntry (0, "", "");
@@ -639,7 +655,7 @@ private:
             publishKeyboard (inst);
     }
 
-    /** Fixed hardware Q-Link mapping: Bank 1 (Q 1..4) = macro.1..4, Bank 2 (Q 5..8) = macro.5..8 on both 4-knob and 16-knob devices; touching a card or focusing Bank 2 never swaps Bank 1/2 slots. */
+    /** Fixed hardware Q-Link mapping: Q 1..16 = macro.1..16 in four hardware banks; focusing a card never swaps slots. */
     void publishQGroup (IInstanceView& v)
     {
         if (pageTop_ == kPageTargets)
@@ -654,7 +670,7 @@ private:
         }
         else
         {
-            std::snprintf (qName_, sizeof qName_, bank_ == 0 ? "MACROS 1-4" : "MACROS 5-8");
+            std::snprintf (qName_, sizeof qName_, "MACROS %d-%d", bank_ * 4 + 1, bank_ * 4 + 4);
             qSlots_.publish (v, kBanks, 0, [this] (int bank, int* t)
             {
                 for (int k = 0; k < binding::QTable<kBanks>::kSlots; ++k)
@@ -666,93 +682,9 @@ private:
         }
     }
 
-    void recordMacroHistory (IInstanceView& inst, double nowMs)
-    {
-        if (lastSampleMs_ >= 0.0 && (nowMs - lastSampleMs_) < kSampleIntervalMs)
-            return;
-        lastSampleMs_ = nowMs;
-        for (int m = 0; m < kNumMacros; ++m)
-        {
-            const float v = (macroParams_[m] >= 0) ? inst.param (macroParams_[m]) : 0.0f;
-            history_[m][static_cast<size_t> (historyHead_)] = std::clamp (v, 0.0f, 1.0f);
-        }
-        historyHead_ = (historyHead_ + 1) % kHistoryLen;
-        if (historyCount_ < kHistoryLen)
-            ++historyCount_;
-        macroHistoryMoving_ = historyCount_ < kHistoryLen;
-        for (int m = 0; m < kNumMacros && ! macroHistoryMoving_; ++m)
-        {
-            const float v0 = history_[m][0];
-            for (int i = 1; i < kHistoryLen; ++i)
-                if (std::fabs (history_[m][static_cast<size_t> (i)] - v0) > 1.0e-5f)
-                {
-                    macroHistoryMoving_ = true;
-                    break;
-                }
-        }
-    }
-
-    void drawMacroGraph (gpu::SceneBuilder& sb) const
-    {
-        const ui::Rect r { 8, kTabY + 62, 1264, 180 };
-        const float x0 = static_cast<float> (r.x);
-        const float y0 = static_cast<float> (r.y);
-        const float x1 = static_cast<float> (r.x + r.w);
-        const float y1 = static_cast<float> (r.y + r.h);
-
-        const int padX = 8;
-        const int padY = 10;
-        const float gx = static_cast<float> (r.x + padX);
-        const float gy = static_cast<float> (r.y + padY);
-        const float gw = static_cast<float> (r.w - 2 * padX);
-        const float gh = static_cast<float> (r.h - 2 * padY);
-
-        {
-            ui::Cell ground (sb, r, 0);
-            const auto& look = ui::theme::L();
-            ui::Pen pen (sb, true);
-            ui::drawNativeGraphFrame (pen, r);
-            for (int g = 0; g <= 2; ++g)
-            {
-                const float y = gy + gh * (static_cast<float> (g) * 0.5f);
-                sb.line (gx, y, gx + gw, y, look.hair, ui::theme::rgba (look.grid));
-            }
-        }
-
-        if (historyCount_ < 2)
-            return;
-
-        if (! macroHistoryMoving_)
-            sb.cellBegin (x0, y0, x1, y1);
-
-        static constexpr uint32_t kColors[kNumMacros] = {
-            0xffc4cd4eu, 0xff6b6bffu, 0xff6de6ffu, 0xffcfe6a8u,
-            0xffffb974u, 0xfffe9ba2u, 0xffa879fdu, 0xff6ecbfdu
-        };
-
-        const int start = (historyCount_ < kHistoryLen) ? 0 : historyHead_;
-        const float dx = gw / static_cast<float> (kHistoryLen - 1);
-        for (int m = 0; m < kNumMacros; ++m)
-        {
-            float prevX = gx;
-            float prevY = gy + gh * (1.0f - history_[m][static_cast<size_t> (start)]);
-            for (int i = 1; i < historyCount_; ++i)
-            {
-                const int idx = (start + i) % kHistoryLen;
-                const float curX = gx + static_cast<float> (i) * dx;
-                const float curY = gy + gh * (1.0f - history_[m][static_cast<size_t> (idx)]);
-                sb.line (prevX, prevY, curX, curY, 2.0f, kColors[m]);
-                prevX = curX;
-                prevY = curY;
-            }
-        }
-        if (! macroHistoryMoving_)
-            sb.cellEnd();
-    }
-
     int w_ = kCanvasW, h_ = kCanvasH;
     int pageTop_ = 0, underList_ = 0, listGroup_ = -1, targetMacro_ = 0, targetsPageIndex_ = 0, bank_ = 0;
-    int macroParams_[kNumMacros] = { -1, -1, -1, -1, -1, -1, -1, -1 };
+    int macroParams_[kNumMacros] = {};
     int macroSource_[kNumMacros] = {};
     ModRowsPage targets_ { ModRowsPage::Kind::Targets };
     NativeModTargets nativeTargets_;
@@ -761,12 +693,12 @@ private:
     MacroNames names_;
     int editMacro_ = 0, nameDown_ = -1;
     textentry::Model kb_;
-    double modsAtMs_ = -1000.0;
+    uint64_t modsSig_ = 0;   // the matrix signature the readout was built from (uibind::modsSignature)
     bool modsDirty_ = true;
     bool gestureDown_ = false;
     nativeui::choicelist::ChoiceList listCells_;
     std::vector<const char*> listNames_;
-    int listCurrent_ = -1;   // the row just added in the open group (marked current while the popup stays open)
+    std::vector<int> listChoices_;   // visible row to destination choice
     const char* listHeader_ = nullptr;
 
     QSlots qSlots_;
@@ -778,13 +710,6 @@ private:
     bool macroInit_ = false;
     unsigned long lastQWriteCount_ = 0;
     float prevMacroVal_[kNumMacros] = {};
-    static constexpr int kHistoryLen = 128;
-    static constexpr double kSampleIntervalMs = 33.0;
-    std::array<std::array<float, kHistoryLen>, kNumMacros> history_ {};
-    int historyHead_ = 0;
-    int historyCount_ = 0;
-    double lastSampleMs_ = -1.0;
-    bool macroHistoryMoving_ = false;
 };
 
 }} // namespace synthyboy_mpc::overlay

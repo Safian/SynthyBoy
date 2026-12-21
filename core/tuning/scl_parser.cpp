@@ -110,7 +110,8 @@ ParseResult parseScl (const char* text, size_t size, Tuning& out) noexcept
     {
         ++lineNum;
         const std::string line = detail::trim (rawLine);
-        if (line.empty() || line[0] == kScalaComment)
+        // The first line that is not a comment is the description, and it may be empty (the Scala scale file format); an empty line is skipped only after it.
+        if ((line.empty() && state != State::description) || (! line.empty() && line[0] == kScalaComment))
             continue;
 
         switch (state)

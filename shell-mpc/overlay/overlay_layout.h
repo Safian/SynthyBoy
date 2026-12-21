@@ -7,7 +7,7 @@
 namespace synthyboy_mpc { namespace overlay { namespace layout {
 struct Rect { int x, y, w, h; };
 struct Marker { Rect rect; unsigned rgb; unsigned cover; };   // cover: the colour of what lies under the marker (a transparent view paints it over the marker)
-constexpr int kKindFilter = 0, kKindLfo = 1, kKindPlay = 5, kKindFilterUi = 6, kKindMixer = 7, kKindFx = 8, kKindMod = 9, kKindMacros = 10, kKindMaster = 11, kKindVoice = 12, kKindEnvUi = 13, kKindLfoUi = 14, kKindOscUi = 15;
+constexpr int kKindPlay = 5, kKindFilterUi = 6, kKindMixer = 7, kKindFx = 8, kKindMod = 9, kKindMacros = 10, kKindMaster = 11, kKindVoice = 12, kKindEnvUi = 13, kKindLfoUi = 14, kKindOscUi = 15;
 constexpr bool isPageKind (int kind) { return kind == kKindPlay || kind >= kKindFilterUi; }   // a page the plugin draws entirely (its own touch handling, the host widgets hidden under it)
 struct View { const char* name; int kind; int index; Rect region; bool opaque; Marker markers[2]; Rect instance; };   // instance: the film strip image bound to the display parameter "Overlay Instance" (one frame = this size)
 constexpr int kScreenW = 1280;
@@ -24,11 +24,11 @@ constexpr int kNumViews = 37;
 constexpr View kViews[kNumViews] = {
     { "play1", 5, 1, { 23, 110, 1234, 204 }, true, { { { 33, 111, 6, 6 }, 0x723a2c, 0x1e1d1e }, { { 1241, 111, 6, 6 }, 0x3a7264, 0x1e1d1e } }, { 45, 111, 6, 6 } },   // tab "Play"
     { "macros", 10, 1, { 0, 110, 1280, 628 }, true, { { { 33, 111, 6, 6 }, 0x6b3a2c, 0x1e1d1e }, { { 1241, 111, 6, 6 }, 0x3a6b64, 0x1e1d1e } }, { 45, 111, 6, 6 } },   // tab "Macros"
-    { "osca", 15, 1, { 0, 110, 1280, 628 }, true, { { { 12, 726, 6, 6 }, 0xaa3a2c, 0x1e1d1e }, { { 1250, 726, 6, 6 }, 0x3aaa64, 0x1e1d1e } }, { 24, 726, 6, 6 } },   // tab "Osc A"
-    { "oscb", 15, 2, { 0, 110, 1280, 628 }, true, { { { 12, 726, 6, 6 }, 0xb13a2c, 0x1e1d1e }, { { 1250, 726, 6, 6 }, 0x3ab164, 0x1e1d1e } }, { 24, 726, 6, 6 } },   // tab "Osc B"
-    { "oscc", 15, 3, { 0, 110, 1280, 628 }, true, { { { 12, 726, 6, 6 }, 0xb83a2c, 0x1e1d1e }, { { 1250, 726, 6, 6 }, 0x3ab864, 0x1e1d1e } }, { 24, 726, 6, 6 } },   // tab "Osc C"
-    { "oscd", 15, 4, { 0, 110, 1280, 628 }, true, { { { 12, 726, 6, 6 }, 0xbf3a2c, 0x1e1d1e }, { { 1250, 726, 6, 6 }, 0x3abf64, 0x1e1d1e } }, { 24, 726, 6, 6 } },   // tab "Osc D"
-    { "oscnoise", 15, 5, { 0, 110, 1280, 628 }, true, { { { 12, 726, 6, 6 }, 0xc63a2c, 0x1e1d1e }, { { 1250, 726, 6, 6 }, 0x3ac664, 0x1e1d1e } }, { 24, 726, 6, 6 } },   // tab "Noise"
+    { "osca", 15, 1, { 0, 110, 1280, 628 }, true, { { { 12, 726, 6, 6 }, 0x442235, 0x1e1d1e }, { { 1250, 726, 6, 6 }, 0x22443f, 0x1e1d1e } }, { 24, 726, 6, 6 } },   // tab "Osc A"
+    { "oscb", 15, 2, { 0, 110, 1280, 628 }, true, { { { 12, 726, 6, 6 }, 0x4b2235, 0x1e1d1e }, { { 1250, 726, 6, 6 }, 0x224b3f, 0x1e1d1e } }, { 24, 726, 6, 6 } },   // tab "Osc B"
+    { "oscc", 15, 3, { 0, 110, 1280, 628 }, true, { { { 12, 726, 6, 6 }, 0x522235, 0x1e1d1e }, { { 1250, 726, 6, 6 }, 0x22523f, 0x1e1d1e } }, { 24, 726, 6, 6 } },   // tab "Osc C"
+    { "oscd", 15, 4, { 0, 110, 1280, 628 }, true, { { { 12, 726, 6, 6 }, 0x592235, 0x1e1d1e }, { { 1250, 726, 6, 6 }, 0x22593f, 0x1e1d1e } }, { 24, 726, 6, 6 } },   // tab "Osc D"
+    { "oscnoise", 15, 5, { 0, 110, 1280, 628 }, true, { { { 12, 726, 6, 6 }, 0x602235, 0x1e1d1e }, { { 1250, 726, 6, 6 }, 0x22603f, 0x1e1d1e } }, { 24, 726, 6, 6 } },   // tab "Noise"
     { "env1", 13, 1, { 0, 110, 1280, 628 }, true, { { { 33, 111, 6, 6 }, 0x4f3a2c, 0x1e1d1e }, { { 1241, 111, 6, 6 }, 0x3a4f64, 0x1e1d1e } }, { 45, 111, 6, 6 } },   // tab "Env"
     { "env2", 13, 2, { 0, 110, 1280, 628 }, true, { { { 33, 111, 6, 6 }, 0x105a2c, 0x1e1d1e }, { { 1241, 111, 6, 6 }, 0x5a1064, 0x1e1d1e } }, { 45, 111, 6, 6 } },   // tab "Env 2"
     { "env3", 13, 3, { 0, 110, 1280, 628 }, true, { { { 33, 111, 6, 6 }, 0x175a2c, 0x1e1d1e }, { { 1241, 111, 6, 6 }, 0x5a1764, 0x1e1d1e } }, { 45, 111, 6, 6 } },   // tab "Env 3"

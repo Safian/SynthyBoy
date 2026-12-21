@@ -109,8 +109,8 @@ inline void drawDelay (Pen& p, gpu::SceneBuilder&, const Rect& plot, const Delay
     const float yL = static_cast<float> (plot.y) + static_cast<float> (plot.h) * 0.34f;
     const float yR = static_cast<float> (plot.y) + static_cast<float> (plot.h) * 0.68f;
 
-    p.textCentered ({ plot.x, static_cast<int> (yL) - 10, labelW - 2, 20 }, "L", T.fLabel, p.c (T.textDim, 235), T.fMin);
-    p.textCentered ({ plot.x, static_cast<int> (yR) - 10, labelW - 2, 20 }, "R", T.fLabel, p.c (T.textDim, 235), T.fMin);
+    p.textCentered ({ plot.x, static_cast<int> (yL) - 10, labelW - 2, 20 }, "L", T.fLabel, p.c (T.textDim, 235), T.fMin, T.faceLabel);
+    p.textCentered ({ plot.x, static_cast<int> (yR) - 10, labelW - 2, 20 }, "R", T.fLabel, p.c (T.textDim, 235), T.fMin, T.faceLabel);
 
     p.line (railX0, yL, railX1, yL, 1.3f, p.c (T.flow[0], 105));
     p.line (railX0, yR, railX1, yR, 1.3f, p.c (T.flow[0], 105));

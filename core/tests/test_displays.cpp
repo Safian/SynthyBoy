@@ -19,6 +19,7 @@
 #include "test_runner.h"
 #include "test_util.h"
 #include "../engine/env_lfo/envelope.h"
+#include "../engine/env_lfo/lfo_eval.h"
 
 using namespace synthyboy;
 
@@ -70,7 +71,7 @@ struct LfoRig
     template <class F>
     explicit LfoRig (F&& setup, const StateContent* content = nullptr)
     {
-        e = createSynthEngine();
+        e = createEngine();
         e->prepare (kSr, 256, qualityForTier (Tier::high));
         setup (*e, values);
         if (content != nullptr)
@@ -213,6 +214,39 @@ TEST (lfo_display_smoothing_matches_the_engine_after_the_first_cycle)
     CHECK (b[1] > -0.99f && b[1] < 0.99f); // not the square's value: the smoothing rounds the edge
 }
 
+TEST (lfo_point_modulation_covers_all_source_ids)
+{
+    using namespace synthyboy::synth;
+    float sources[kNumSourceIds] {};
+    CompiledShape shape;
+    shape.num = 3;
+    shape.anyMod = true;
+    shape.points[0].point = { 0.0f, 0.5f, 0.0f };
+    shape.points[1].point = { 0.5f, 0.5f, 0.0f };
+    shape.points[2].point = { 1.0f, 0.5f, 0.0f };
+    shapes::ShapeData scratch;
+    for (float value : { 0.0f, 0.5f, 1.0f })
+    {
+        std::fill_n (sources, kNumSourceIds, value);
+        for (int id = 1; id < kNumSourceIds; ++id)
+        {
+            bool bipolar = false;
+            for (int i = 0; i < 10; ++i)
+                bipolar |= id == srcLfo (i);
+            for (int i = 0; i < 4; ++i)
+                bipolar |= id == srcRlfo (i) || id == srcRlfoY (i);
+            const float delta = 0.25f * (bipolar ? 2.0f * value - 1.0f : value);
+            shape.points[0].y = { id, 0.25f };
+            shape.points[1].x = shape.points[1].y = shape.points[1].curve = { id, 0.25f };
+            evaluateCustomShape (shape, sources, scratch, 0.5f);
+            CHECK (std::fabs (scratch.points[1].x - (0.5f + delta)) < 1e-6f);
+            CHECK (std::fabs (scratch.points[1].y - (0.5f + delta)) < 1e-6f);
+            CHECK (std::fabs (scratch.points[1].curve - 10.0f * delta) < 1e-6f);
+            CHECK (std::fabs (evaluateCustomStartY (shape, sources) - (0.5f + delta)) < 1e-6f);
+        }
+    }
+}
+
 TEST (lfo_display_custom_shape_is_the_engines)
 {
     StateContent content;
@@ -274,6 +308,26 @@ TEST (lfo_display_free_running_cursor_moves_and_arguments_are_checked)
 }
 
 // the live read-out has one LFO position per sounding voice (newest first): the cursors of the LFO display, one for every voice
+TEST (readout_newest_voice_age_for_external_delay)
+{
+    auto e=createEngine();
+    e->prepare(kSr,128,qualityForTier(Tier::high));
+    float l[128]{},r[128]{};
+    LiveValues live;
+    e->process(nullptr,0,l,r,128);
+    e->copyReadout(live);
+    CHECK(live.newestVoiceAgeSeconds<0);
+    Event note{};note.type=Event::NoteOn;note.key=60;note.value=1;
+    e->process(&note,1,l,r,128);
+    e->copyReadout(live);
+    CHECK(live.newestVoiceAgeSeconds>=0&&live.newestVoiceAgeSeconds<.01f);
+    for(int i=0;i<40;++i){e->process(nullptr,0,l,r,128);e->copyReadout(live);}
+    CHECK(live.newestVoiceAgeSeconds>.08f);
+    note.key=64;e->process(&note,1,l,r,128);e->copyReadout(live);
+    CHECK(live.newestVoiceAgeSeconds>=0&&live.newestVoiceAgeSeconds<.01f);
+    e->reset();e->copyReadout(live);CHECK(live.newestVoiceAgeSeconds<0);
+}
+
 TEST (lfo_read_out_has_a_cursor_per_voice)
 {
     LfoRig rig ([&] (IEngine& e, ParamValues& v)
@@ -476,7 +530,7 @@ TEST (osc_cycle_agrees_with_what_the_engine_plays)
     for (int warp : { 0, 4 })
     {
         const double rate = 512.0 * 110.0;
-        auto e = createSynthEngine();
+        auto e = createEngine();
         e->prepare (rate, 256, qualityForTier (Tier::high));
         ParamValues v = oscPatch (2, 35.0f, warp, warp != 0 ? 60.0f : 0.0f);
         set (*e, "osc1.on", 1.0f);

@@ -92,7 +92,7 @@ public:
     void ensureComb() { if (comb.empty()) comb.prepare (static_cast<int> (sr * 0.1)); }
     static std::vector<float> makeCombStorage (double sampleRate)
     {
-        return std::vector<float> (static_cast<size_t> (static_cast<int> (sampleRate * 0.1)) + 4, 0.0f);
+        return std::vector<float> (static_cast<size_t> (DelayLine::storageSize (static_cast<int> (sampleRate * 0.1))), 0.0f);
     }
     void adoptCombStorage (std::vector<float>&& buf) noexcept
     {
@@ -145,12 +145,12 @@ public:
                 return;
             }
         }
+        PieceRamp ramp (a, b);
         for (int i = 0; i < n;)
         {
             const int pos = t0 + i;
             const int m = std::min (8 - (pos % 8), n - i);
-            const float t = static_cast<float> ((pos / 8) * 8 + 8) / static_cast<float> (kControlPeriod);
-            const ClassicParams p = pieceParams (a, b, t);
+            const ClassicParams p = ramp.at (pos);
             block (in + i, out + i, m, p);
             i += m;
         }
@@ -218,18 +218,72 @@ public:
             }
             return;
         }
+#if SB_NEON
+        if (b.model == 7 && !A.scalarLoops && !B.scalarLoops)
+        {
+            phaserRampPair<true> (A, B, inA, outA, inB, outB, n, a, b, a, b, t0);
+            return;
+        }
+#endif
+        PieceRamp ramp (a, b);
         for (int i = 0; i < n;)
         {
             const int pos = t0 + i;
             const int m = std::min (8 - (pos % 8), n - i);
-            const float t = static_cast<float> ((pos / 8) * 8 + 8) / static_cast<float> (kControlPeriod);
-            const ClassicParams p = pieceParams (a, b, t);
+            const ClassicParams p = ramp.at (pos);
             A.block (inA + i, outA + i, m, p);
             B.adoptMemo (A);
             B.block (inB + i, outB + i, m, p);
             i += m;
         }
     }
+    /** Per-period cutoff step multiplier: one std::pow per moving control period instead of one per 8-sample piece. */
+    struct PieceRamp
+    {
+        ClassicParams start, end;
+        float stepRatio = 1.0f;
+        float curCutoff = 0.0f;
+        int curPiece = -1;
+        bool fixedCutoff = true;
+
+        PieceRamp (const ClassicParams& a, const ClassicParams& b) noexcept : start (a), end (b)
+        {
+            fixedCutoff = (a.cutoffHz == b.cutoffHz && a.cutoffHz >= 1.0f);
+            if (!fixedCutoff)
+                stepRatio = std::pow (b.cutoffHz / std::max (a.cutoffHz, 1.0f), 8.0f / static_cast<float> (kControlPeriod));
+        }
+
+        ClassicParams at (int pos) noexcept
+        {
+            const int piece = pos / 8;
+            const float t = static_cast<float> (piece * 8 + 8) / static_cast<float> (kControlPeriod);
+            ClassicParams p = end;
+            if (fixedCutoff)
+                p.cutoffHz = start.cutoffHz;
+            else if (piece * 8 + 8 == kControlPeriod)
+                p.cutoffHz = end.cutoffHz;
+            else
+            {
+                if (curPiece < 0)
+                {
+                    curCutoff = start.cutoffHz * stepRatio;
+                    for (int k = 0; k < piece; ++k)
+                        curCutoff *= stepRatio;
+                }
+                else
+                {
+                    for (int k = curPiece; k < piece; ++k)
+                        curCutoff *= stepRatio;
+                }
+                curPiece = piece;
+                p.cutoffHz = curCutoff;
+            }
+            p.res = lerp (start.res, end.res, t);
+            p.driveDb = lerp (start.driveDb, end.driveDb, t);
+            p.blendRaw = lerp (start.blendRaw, end.blendRaw, t);
+            return p;
+        }
+    };
     /** The parameters of the piece that ends at t (0 .. 1) of the period: the cutoff by a power, the rest linearly. */
     static ClassicParams pieceParams (const ClassicParams& a, const ClassicParams& b, float t) noexcept
     {
@@ -268,6 +322,11 @@ public:
     {
         if (memoValid && sameParams (p, memoP))
             return;
+        // A cutoff ramp invalidates the model setup but leaves the drive gain intact.
+        if (!memoValid || p.driveDb != memoP.driveDb)
+            md = (p.driveDb == 0.0f) ? 1.0f : std::pow (10.0f, p.driveDb * 0.05f);
+        // The three frequency terms only depend on the clamped cutoff and sample rate.
+        const bool sameFrequency = memoValid && phsValid && p.cutoffHz == memoP.cutoffHz;
         memoP = p;
         fastMath = p.fast;
         memoValid = true;
@@ -276,11 +335,12 @@ public:
         dioValid = false;
         fmtValid = false;
         cmbValid = false;
-        phsValid = false;
+        phsValid = sameFrequency && p.model == 7;
         mf = std::clamp (p.cutoffHz, 8.0f, static_cast<float> (sr) * 0.45f);
-        md = (p.driveDb == 0.0f) ? 1.0f : std::pow (10.0f, p.driveDb * 0.05f);
         mr = clamp01 (p.res);
         mbraw = std::clamp (p.blendRaw, 0.0f, 2.0f);
+        if (phsValid)
+            phaserWeights (phs, mr, md, p);
     }
     /** The setup of the state variable models (0 Analog, 1 Dirty, 3 Digital) for the parameters last passed to remember (). */
     void ensureSvf (const ClassicParams& p) noexcept
@@ -310,7 +370,7 @@ public:
             case 4: diode (in, out, n, f, r, d, p); break;
             case 5: formant (in, out, n, p); break;
             case 6: combFilter (in, out, n, f, r, p); break;
-            case 7: phaserFilter (in, out, n, f, r, d, p); break;
+            case 7: ensurePhaser (p); phaserRun (phs, in, out, n); break;
             default: std::copy (in, in + n, out); break;
         }
     }
@@ -322,6 +382,12 @@ public:
     static void svfPairLoop (ClassicFilter& A, ClassicFilter& B, const SvfSetup& za, const SvfSetup& zb, const float* inA, float* outA, const float* inB, float* outB, int n, int model) noexcept
     {
 #if SB_NEON
+        if (model == 0 && !A.scalarLoops && !B.scalarLoops && !A.satLoop && !B.satLoop && za.two && zb.two && n == kControlPeriod
+            && A.fastMath && B.fastMath && kMidSat == 1.0f)
+        {
+            analogPair (A, B, za, zb, inA, outA, inB, outB);
+            return;
+        }
         if (model == 3 && !A.scalarLoops)
         {
             svfPairLoopDigitalNeon<true> (A, B, za, zb, inA, outA, inB, outB, n);
@@ -331,6 +397,68 @@ public:
         svfPairLoopScalar (A, B, za, zb, inA, outA, inB, outB, n, model);
     }
 #if SB_NEON
+    // Two stereo recurrences in one vector. The upper pair consumes the first
+    // section's earlier samples. Prime and drain within this call, preserving
+    // each section's boundary state and the original output sample indices.
+    static void analogPair (ClassicFilter& A, ClassicFilter& B, const SvfSetup& za, const SvfSetup& zb,
+                            const float* inA, float* outA, const float* inB, float* outB) noexcept
+    {
+        const auto pair = [] (float a, float b) noexcept { return float32x2_t { a, b }; };
+        const auto four = [] (float a, float b, float c, float d) noexcept { return float32x4_t { a, b, c, d }; };
+        const auto g = four (za.g, zb.g, za.g, zb.g), r = four (za.R1, zb.R1, za.R, zb.R);
+        const auto inv = four (1.0f / (1.0f + za.g * za.R1 + za.g * za.g), 1.0f / (1.0f + zb.g * zb.R1 + zb.g * zb.g),
+                               1.0f / (1.0f + za.g * za.R + za.g * za.g), 1.0f / (1.0f + zb.g * zb.R + zb.g * zb.g));
+        const auto lp = four (za.wa.lp, zb.wa.lp, za.wb.lp, zb.wb.lp);
+        const auto bp = four (za.wa.bp, zb.wa.bp, za.wb.bp, zb.wb.bp);
+        const auto hp = four (za.wa.hp, zb.wa.hp, za.wb.hp, zb.wb.hp);
+        auto ic1 = four (A.s[0], B.s[0], 0, 0), ic2 = four (A.s[1], B.s[1], 0, 0);
+        const auto gain = pair (za.dEff, zb.dEff), post = pair (za.post, zb.post);
+        constexpr int delay = 4;
+        static_assert (kControlPeriod % delay == 0);
+        float32x2_t buf[delay] = {};
+        for (int k = 0; k <= kControlPeriod; k += delay)
+        {
+            if (k == delay)
+            {
+                ic1 = vcombine_f32 (vget_low_f32 (ic1), pair (A.s[3], B.s[3]));
+                ic2 = vcombine_f32 (vget_low_f32 (ic2), pair (A.s[4], B.s[4]));
+            }
+            if (k == kControlPeriod)
+            {
+                A.s[0] = ic1[0]; B.s[0] = ic1[1];
+                A.s[1] = ic2[0]; B.s[1] = ic2[1];
+            }
+            for (int j = 0; j < delay; ++j)
+            {
+                const auto x = k < kControlPeriod ? vmul_f32 (pair (inA[k + j], inB[k + j]), gain) : vdup_n_f32 (0);
+                const auto u = vcombine_f32 (x, pair (fastmath::tanh (buf[j][0]), fastmath::tanh (buf[j][1])));
+                const auto v1 = vmulq_f32 (vaddq_f32 (ic1, vmulq_f32 (g, vsubq_f32 (u, ic2))), inv);
+                const auto v2 = vaddq_f32 (ic2, vmulq_f32 (g, v1));
+                ic1 = neoncmp::flushTiny (vsubq_f32 (vaddq_f32 (v1, v1), ic1));
+                ic2 = neoncmp::flushTiny (vsubq_f32 (vaddq_f32 (v2, v2), ic2));
+                const auto h = vsubq_f32 (vsubq_f32 (u, vmulq_f32 (r, v1)), v2);
+                const auto y = vaddq_f32 (vaddq_f32 (vmulq_f32 (lp, v2), vmulq_f32 (bp, v1)), vmulq_f32 (hp, h));
+                buf[j] = vget_low_f32 (y);
+                if (k > 0)
+                {
+                    const auto o = vmul_f32 (vget_high_f32 (y), post);
+                    outA[k + j - delay] = o[0]; outB[k + j - delay] = o[1];
+                }
+            }
+        }
+        A.s[3] = ic1[2]; B.s[3] = ic1[3];
+        A.s[4] = ic2[2]; B.s[4] = ic2[3];
+    }
+    static float32x2_t limitPair (ClassicFilter& A, ClassicFilter& B, float32x2_t v) noexcept
+    {
+        // hardtanh (): a <= 0.66 ? v : ...; the comparison of the scalar function, per lane (a NaN is not <= 0.66 and goes through the function, as there)
+        const uint32x2_t below = neoncmp::absLe (v, 0.66f);
+        if ((vget_lane_u32 (below, 0) & vget_lane_u32 (below, 1)) != 0u)
+            return v;
+        float32x2_t r = vdup_n_f32 (A.hardtanh (vget_lane_f32 (v, 0)));
+        r[1] = B.hardtanh (vget_lane_f32 (v, 1));
+        return r;
+    }
     /** The Digital model (3) of svfPairLoopScalar () with the two channels in the two lanes of a NEON register: the operations of tpt () and of the loop one by one
         (separate multiply and add, the true division: one instruction on AArch64, two scalar divisions on 32 bit ARM), flushDenormal () as a select, and the limiter
         hardtanh () as the scalar function itself for a lane above its knee (below it the value passes: the common case costs a compare). The same samples. With `Recip` (tier low,
@@ -354,16 +482,6 @@ public:
  #endif
         };
         auto flush = [] (float32x2_t v) noexcept { return neoncmp::flushTiny (v); };
-        auto limit = [&A, &B] (float32x2_t v) noexcept
-        {
-            // hardtanh (): a <= 0.66 ? v : ...; the comparison of the scalar function, per lane (a NaN is not <= 0.66 and goes through the function, as there)
-            const uint32x2_t below = neoncmp::absLe (v, 0.66f);
-            if ((vget_lane_u32 (below, 0) & vget_lane_u32 (below, 1)) != 0u)
-                return v;
-            float32x2_t r = vdup_n_f32 (A.hardtanh (vget_lane_f32 (v, 0)));
-            r[1] = B.hardtanh (vget_lane_f32 (v, 1));
-            return r;
-        };
         const bool two = za.two;
         const float32x2_t g = pair (za.g, zb.g), R = pair (za.R, zb.R), dEff = pair (za.dEff, zb.dEff), post = pair (za.post, zb.post);
         const float32x2_t waLp = pair (za.wa.lp, zb.wa.lp), waBp = pair (za.wa.bp, zb.wa.bp), waHp = pair (za.wa.hp, zb.wa.hp);
@@ -392,7 +510,7 @@ public:
                 a2 = flush (vsub_f32 (vmul_f32 (twoV, v2), a2));
                 const float32x2_t hp = vsub_f32 (vsub_f32 (u, vmul_f32 (R, v1)), v2);
                 const float32x2_t y1 = vadd_f32 (vadd_f32 (vmul_f32 (waLp, v2), vmul_f32 (waBp, v1)), vmul_f32 (waHp, hp));
-                u = limit (y1);
+                u = limitPair (A, B, y1);
             }
             float32x2_t& c1 = two ? b1 : a1;
             float32x2_t& c2 = two ? b2 : a2;
@@ -402,7 +520,7 @@ public:
             c1 = flush (vsub_f32 (vmul_f32 (twoV, v1), c1));
             c2 = flush (vsub_f32 (vmul_f32 (twoV, v2), c2));
             const float32x2_t hp = vsub_f32 (vsub_f32 (u, vmul_f32 (R, v1)), v2);
-            const float32x2_t y = limit (vadd_f32 (vadd_f32 (vmul_f32 (wbLp, v2), vmul_f32 (wbBp, v1)), vmul_f32 (wbHp, hp)));
+            const float32x2_t y = limitPair (A, B, vadd_f32 (vadd_f32 (vmul_f32 (wbLp, v2), vmul_f32 (wbBp, v1)), vmul_f32 (wbHp, hp)));
             const float32x2_t o = vmul_f32 (y, post);
             outA[i] = vget_lane_f32 (o, 0);
             outB[i] = vget_lane_f32 (o, 1);
@@ -502,6 +620,17 @@ public:
     static bool processPairSteady (ClassicFilter& A, ClassicFilter& B, const float* inA, float* outA, const float* inB, float* outB, int n, const ClassicParams& bA, const ClassicParams& bB) noexcept
     {
         const int model = bA.model;
+#if SB_NEON
+        if (model == 7 && bB.model == 7 && !A.scalarLoops && !B.scalarLoops)
+        {
+            A.remember (bA);
+            B.remember (bB);
+            A.ensurePhaser (bA);
+            B.ensurePhaser (bB);
+            phaserPair (A, B, inA, outA, inB, outB, n);
+            return true;
+        }
+#endif
         if (bB.model != model || bB.style != bA.style || !(model == 0 || model == 1 || model == 2 || model == 3))
             return false;
         if (model == 2)
@@ -1360,14 +1489,13 @@ private:
         }
     }
 
-    void phaserFilter (const float* in, float* out, int n, float f, float r, float d, const ClassicParams& p) noexcept
+    void ensurePhaser (const ClassicParams& p) noexcept
     {
         if (!phsValid)
         {
-            phs = phaserSetup (f, r, d, p);
+            phs = phaserSetup (mf, mr, md, p);
             phsValid = true;
         }
-        phaserRun (phs, in, out, n);
     }
 
     PhaserSetup phaserSetup (float f, float r, float d, const ClassicParams& p) const noexcept
@@ -1375,21 +1503,163 @@ private:
         PhaserSetup z;
         const float g = phaserStageG (f, sr);
         z.a = g / (1.0f + g);
+        z.c1 = OnePole::coefficient (f / 20.0f, sr);
+        z.c2 = OnePole::coefficient (f * 20.0f, sr);
+        phaserWeights (z, r, d, p);
+        return z;
+    }
+
+    static void phaserWeights (PhaserSetup& z, float r, float d, const ClassicParams& p) noexcept
+    {
         const float braw = std::clamp (p.blendRaw, 0.0f, 2.0f);
         z.p1 = clamp01 (1.0f - braw);
         z.p5 = clamp01 (braw - 1.0f);
         z.p3 = 1.0f - z.p1 - z.p5;
         z.inv = p.style == 1 ? -1.0f : 1.0f;
-        z.c1 = OnePole::coefficient (f / 20.0f, sr);
-        z.c2 = OnePole::coefficient (f * 20.0f, sr);
         z.drive = d * (1.0f + 0.5f * r); // the product the loop formed per sample first: (d * (1 + 0.5 r)) * in
         z.r = r;
-        return z;
     }
+
+#if SB_NEON
+    // Inline into both callers so that the stereo state stays local to the sample loop.
+#if defined(__GNUC__) || defined(__clang__)
+    __attribute__ ((always_inline))
+#endif
+    static inline void phaserSamples (ClassicFilter& A, ClassicFilter& B, const PhaserSetup& right,
+                                      const float* inA, float* outA, const float* inB, float* outB, int n,
+                                      float32x2_t (&ap)[12], float32x2_t& fb, float32x2_t& lo, float32x2_t& hi) noexcept
+    {
+        auto pair = [] (float a, float b) noexcept { float32x2_t r = vdup_n_f32 (a); r[1] = b; return r; };
+        const auto a = pair (A.phs.a, right.a);
+        const auto a2 = a * 2.0f;
+        const auto k1 = vdup_n_f32 (1.0f) - a2;
+        const auto k2 = (vdup_n_f32 (1.0f) - a) * -2.0f;
+        const auto p1 = pair (A.phs.p1, right.p1);
+        const auto p3 = pair (A.phs.p3, right.p3);
+        const auto p5 = pair (A.phs.p5, right.p5);
+        const auto inv = pair (A.phs.inv, right.inv);
+        const auto c1 = pair (A.phs.c1, right.c1);
+        const auto c2 = pair (A.phs.c2, right.c2);
+        const auto drive = pair (A.phs.drive, right.drive);
+        const auto r = pair (A.phs.r, right.r);
+        for (int i = 0; i < n; ++i)
+        {
+            const auto input = pair (inA[i], inB[i]);
+            auto x = limitPair (A, B, input * drive + fb * inv);
+            auto stage4 = [&] (int base) noexcept
+            {
+                // Reformulated all-pass stage: x' = k1 * x + k2 * ap, ap' = a2 * x + k1 * ap.
+                // Cuts serial dependency depth on x from 5 to 2 FP ops per stage while keeping
+                // the state update off the x critical path; two stereo states flush together.
+                for (int st = base; st < base + 4; st += 2)
+                {
+                    const auto s0 = ap[st];
+                    const auto s1 = ap[st + 1];
+                    const auto x0 = x;
+                    x = x0 * k1 + s0 * k2;
+                    const auto x1 = x;
+                    x = x1 * k1 + s1 * k2;
+                    const auto next = neoncmp::flushTiny (vcombine_f32 (x0 * a2 + s0 * k1, x1 * a2 + s1 * k1));
+                    ap[st] = vget_low_f32 (next);
+                    ap[st + 1] = vget_high_f32 (next);
+                }
+                return x;
+            };
+            const auto tap0 = stage4 (0);
+            const auto tap1 = stage4 (4);
+            const auto tap2 = stage4 (8);
+            const auto y = tap0 * p1 + tap1 * p3 + tap2 * p5;
+            lo = neoncmp::flushTiny (lo + (y - lo) * c2);
+            hi = neoncmp::flushTiny (hi + (lo - hi) * c1);
+            fb = neoncmp::flushTiny ((lo - hi) * r);
+            const auto out = (input + y * inv) * 0.5f;
+            outA[i] = out[0];
+            outB[i] = out[1];
+        }
+    }
+
+    /** The two channels of phaserRun with independent coefficients and recurrence per lane. */
+    static void phaserPair (ClassicFilter& A, ClassicFilter& B, const float* inA, float* outA, const float* inB, float* outB, int n) noexcept
+    {
+        auto pair = [] (float a, float b) noexcept { float32x2_t r = vdup_n_f32 (a); r[1] = b; return r; };
+        float32x2_t ap[12];
+        // Interleave two stages per load. Keep the recursive sample order intact.
+        for (int j = 0; j < 12; j += 2)
+        {
+            const auto states = vzip_f32 (vld1_f32 (A.ap + j), vld1_f32 (B.ap + j));
+            ap[j] = states.val[0];
+            ap[j + 1] = states.val[1];
+        }
+        auto fb = pair (A.fbState, B.fbState), lo = pair (A.lpA, B.lpA), hi = pair (A.lpB, B.lpB);
+        phaserSamples (A, B, B.phs, inA, outA, inB, outB, n, ap, fb, lo, hi);
+        for (int j = 0; j < 12; j += 2)
+        {
+            const auto states = vuzp_f32 (ap[j], ap[j + 1]);
+            vst1_f32 (A.ap + j, states.val[0]);
+            vst1_f32 (B.ap + j, states.val[1]);
+        }
+        A.fbState = fb[0]; B.fbState = fb[1];
+        A.lpA = lo[0]; B.lpA = lo[1];
+        A.lpB = hi[0]; B.lpB = hi[1];
+    }
+
+public:
+    /** Pack the state once per ramp. Independent cutoffs keep independent setups. */
+    template <bool Shared>
+    static void phaserRampPair (ClassicFilter& A, ClassicFilter& B, const float* inA, float* outA, const float* inB, float* outB, int n,
+                                const ClassicParams& start, const ClassicParams& end, const ClassicParams& startR, const ClassicParams& endR, int t0) noexcept
+    {
+        auto pair = [] (float a, float b) noexcept { float32x2_t r = vdup_n_f32 (a); r[1] = b; return r; };
+        float32x2_t ap[12];
+        // Interleave one four-stage section per load pair.
+        for (int j = 0; j < 12; j += 4)
+        {
+            const auto states = vzipq_f32 (vld1q_f32 (A.ap + j), vld1q_f32 (B.ap + j));
+            ap[j] = vget_low_f32 (states.val[0]);
+            ap[j + 1] = vget_high_f32 (states.val[0]);
+            ap[j + 2] = vget_low_f32 (states.val[1]);
+            ap[j + 3] = vget_high_f32 (states.val[1]);
+        }
+        auto fb = pair (A.fbState, B.fbState), lo = pair (A.lpA, B.lpA), hi = pair (A.lpB, B.lpB);
+        PieceRamp rampL (start, end);
+        PieceRamp rampR (Shared ? start : startR, Shared ? start : endR);
+        for (int i = 0; i < n;)
+        {
+            const int pos = t0 + i;
+            const int m = std::min (8 - (pos % 8), n - i);
+            const ClassicParams p = rampL.at (pos);
+            A.remember (p);
+            A.ensurePhaser (p);
+            if constexpr (Shared)
+                B.fastMath = A.fastMath; // limitPair reads both limiter modes
+            else
+            {
+                const ClassicParams q = rampR.at (pos);
+                B.remember (q);
+                B.ensurePhaser (q);
+            }
+            phaserSamples (A, B, Shared ? A.phs : B.phs, inA + i, outA + i, inB + i, outB + i, m, ap, fb, lo, hi);
+            i += m;
+        }
+        if (Shared && n > 0)
+            B.adoptMemo (A);
+        for (int j = 0; j < 12; j += 4)
+        {
+            const auto states = vuzpq_f32 (vcombine_f32 (ap[j], ap[j + 1]), vcombine_f32 (ap[j + 2], ap[j + 3]));
+            vst1q_f32 (A.ap + j, states.val[0]);
+            vst1q_f32 (B.ap + j, states.val[1]);
+        }
+        A.fbState = fb[0]; B.fbState = fb[1];
+        A.lpA = lo[0]; B.lpA = lo[1];
+        A.lpB = hi[0]; B.lpB = hi[1];
+    }
+private:
+#endif
 
     void phaserRun (const PhaserSetup& z, const float* in, float* out, int n) noexcept
     {
-        const float a = z.a, p1 = z.p1, p3 = z.p3, p5 = z.p5, inv = z.inv, c1 = z.c1, c2 = z.c2, drive = z.drive, r = z.r;
+        const float a2 = 2.0f * z.a, k1 = 1.0f - a2, k2 = -2.0f * (1.0f - z.a);
+        const float p1 = z.p1, p3 = z.p3, p5 = z.p5, inv = z.inv, c1 = z.c1, c2 = z.c2, drive = z.drive, r = z.r;
         for (int i = 0; i < n; ++i)
         {
             float x = hardtanh (drive * in[i] + inv * fbState);
@@ -1397,10 +1667,10 @@ private:
             {
                 for (int st = base; st < base + 4; ++st)
                 {
-                    const float v = (x - ap[st]) * a;
-                    const float lp = v + ap[st];
-                    ap[st] = flushDenormal (lp + v);
-                    x = x - 2.0f * lp;
+                    const float s = ap[st];
+                    const float xIn = x;
+                    x = xIn * k1 + s * k2;
+                    ap[st] = flushDenormal (xIn * a2 + s * k1);
                 }
                 return x;
             };

@@ -4,7 +4,7 @@
 
 from PIL import Image
 
-from components.native.button.button import button as native_button, gradient_face, semibold
+from components.native.button.button import button as native_button, gradient_face, bold
 from components.native.selector.selector import passive_layer
 from components.style import color as _style_color, dim_artwork, rgb, size as _style_size
 
@@ -75,7 +75,7 @@ def cell_art(note, lit, rect, enabled=True):
                                fill=(rgb(top), rgb(bottom)), line=(rgb(border), rgb(border)),
                                span=_style_size("control.gradient"))
     pen.text((w * scale / 2, (h - tokens["label_bottom"]) * scale), NOTES[note],
-             fill=_style_color(ink), font=semibold(tokens["label_size"] * scale), anchor="mm")
+             fill=_style_color(ink), font=bold(tokens["label_size"] * scale), anchor="mm")
     image = image.resize((w, h), Image.Resampling.LANCZOS)
     return image if enabled else dim_artwork(image)
 
@@ -94,7 +94,7 @@ def sample_size(sample):
     return (sample["width"], height())
 
 
-def build_definition(skins_dir, width):
+def build_definition(skins_dir, width, *, single=False):
     """Build the same native Button binding in the face and the touch stack."""
     from pathlib import Path
     directory = Path(skins_dir)
@@ -108,8 +108,14 @@ def build_definition(skins_dir, width):
             name = f"note_mask_{NOTES[note].replace('#', 's').lower()}_{'on' if lit else 'off'}_{rect[2]}x{rect[3]}.png"
             cell_art(note, lit, rect).save(directory / name)
             names.append(name)
-        cells.append(native_button(f"Note {NOTES[note]}", rect, names[0], names[1], remaps=(("Data", f"Note{note}"),)))
+        # A scale root is one host choice. An oscillator mask has independent switches.
+        binding = {"index": note, "count": len(NOTES)} if single else {"remaps": (("Data", f"Note{note}"),)}
+        cells.append(native_button(f"Note {NOTES[note]}", rect, *names, **binding))
     return passive_layer(cells)
+
+
+def root_piano(skins_dir):
+    return {"tuningRootPiano": build_definition(skins_dir, _style_size("note_mask")["root_width"], single=True)}
 
 
 def osc_piano(skins_dir):

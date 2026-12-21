@@ -1,7 +1,7 @@
 {
   "format": "synthyboy-overlay-layout",
   "version": 4,
-  "comment": "Source of the numbers the overlay build shares between the skin (skin/TUI.json) and the plugin (shell-mpc/overlay/overlay_layout.h, hand-maintained, no generator). A VIEW is a region of a tab (rectangle in the coordinates of the tab, 1280 x 628, which starts at screen y tabOriginY) with a pair of marker squares of colours that no other view uses: the plugin finds which view is on screen by the markers alone. Opaque views get a dark picture over their region (the skin keeps its own pictures underneath); the transparent one covers only its two marker squares with the colour `cover`. Colours are 6 hex digits RRGGBB. INSTANCE: which plugin instance's page is on screen. Every plugin instance owns a slot 0..15 (assigned when it is created, freed when it closes); the display-only parameter \"Overlay Instance\" (the last parameter of the list) carries frame number slot + 1 of a film strip of `frames` frames (value = frame / 32), and the skin draws a tiny image bound to it inside every view's region, next to the markers (per view: `instance`). The pixel colour read from the primary framebuffer tells the plugin which instance the host drew the page of: frame 0 and the unused frames are `blank` (nothing reported yet), frame 17 is `none` (an instance beyond the 16 slots), frames 1 .. 16 are `slots`. The colours must differ from every marker colour and from one another by more than the detector's tolerance. PAGES: a view whose region is the whole tab (kinds play, filterui, envui, lfoui, oscui, macros, mixer, fx, mod, master, voice) is a page the plugin draws entirely; the skin hides the host widgets of that tab while the page is up. METERROW: the row of the 32 native Meter widgets of the Macros tab (the geometry of the spectrum of the plugin's Macros page; the host Meters that were drawn there are gone).",
+  "comment": "Source of the numbers the overlay build shares between the skin (skin/TUI.json) and the plugin (shell-mpc/overlay/overlay_layout.h, hand-maintained, no generator). A VIEW is a region of a tab (rectangle in the coordinates of the tab, 1280 x 628, which starts at screen y tabOriginY) with a pair of marker squares of colours that no other view uses: the plugin finds which view is on screen by the markers alone. Opaque views get a dark picture over their region (the skin keeps its own pictures underneath); the transparent one covers only its two marker squares with the colour `cover`. Colours are 6 hex digits RRGGBB. INSTANCE: which plugin instance's page is on screen. Every plugin instance owns a slot 0..15 (assigned when it is created, freed when it closes); the display-only parameter \"Overlay Instance\" (the last parameter of the list) carries frame number slot + 1 of a film strip of `frames` frames (value = frame / 32), and the skin draws a tiny image bound to it inside every view's region, next to the markers (per view: `instance`). The pixel colour read from the primary framebuffer tells the plugin which instance the host drew the page of: frame 0 and the unused frames are `blank` (nothing reported yet), frame 17 is `none` (an instance beyond the 16 slots), frames 1 .. 16 are `slots`. The colours must differ from every marker colour and from one another by more than the detector's tolerance. PAGES: a view whose region is the whole tab (kinds play, filterui, envui, lfoui, oscui, macros, mixer, fx, mod, master, voice) is a page the plugin draws entirely; the skin hides the host widgets of that tab while the page is up.",
   "screen": {
     "width": 1280,
     "height": 800
@@ -33,14 +33,6 @@
     ],
     "none": "c814d8",
     "blank": "14c8d8"
-  },
-  "meterRow": {
-    "columns": 32,
-    "columnW": 30,
-    "gap": 8,
-    "x": 36,
-    "y": 480,
-    "h": 136
   },
   "views": [
     {
@@ -135,7 +127,7 @@
           "y": 616,
           "w": 6,
           "h": 6,
-          "rgb": "aa3a2c",
+          "rgb": "442235",
           "cover": "1e1d1e"
         },
         {
@@ -143,7 +135,7 @@
           "y": 616,
           "w": 6,
           "h": 6,
-          "rgb": "3aaa64",
+          "rgb": "22443f",
           "cover": "1e1d1e"
         }
       ],
@@ -172,7 +164,7 @@
           "y": 616,
           "w": 6,
           "h": 6,
-          "rgb": "b13a2c",
+          "rgb": "4b2235",
           "cover": "1e1d1e"
         },
         {
@@ -180,7 +172,7 @@
           "y": 616,
           "w": 6,
           "h": 6,
-          "rgb": "3ab164",
+          "rgb": "224b3f",
           "cover": "1e1d1e"
         }
       ],
@@ -209,7 +201,7 @@
           "y": 616,
           "w": 6,
           "h": 6,
-          "rgb": "b83a2c",
+          "rgb": "522235",
           "cover": "1e1d1e"
         },
         {
@@ -217,7 +209,7 @@
           "y": 616,
           "w": 6,
           "h": 6,
-          "rgb": "3ab864",
+          "rgb": "22523f",
           "cover": "1e1d1e"
         }
       ],
@@ -246,7 +238,7 @@
           "y": 616,
           "w": 6,
           "h": 6,
-          "rgb": "bf3a2c",
+          "rgb": "592235",
           "cover": "1e1d1e"
         },
         {
@@ -254,7 +246,7 @@
           "y": 616,
           "w": 6,
           "h": 6,
-          "rgb": "3abf64",
+          "rgb": "22593f",
           "cover": "1e1d1e"
         }
       ],
@@ -283,7 +275,7 @@
           "y": 616,
           "w": 6,
           "h": 6,
-          "rgb": "c63a2c",
+          "rgb": "602235",
           "cover": "1e1d1e"
         },
         {
@@ -291,7 +283,7 @@
           "y": 616,
           "w": 6,
           "h": 6,
-          "rgb": "3ac664",
+          "rgb": "22603f",
           "cover": "1e1d1e"
         }
       ],

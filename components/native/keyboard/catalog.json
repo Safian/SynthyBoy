@@ -9,8 +9,8 @@
         {
           "presentation": "sample",
           "file": "keyboard-preview.png",
-          "alt": "Native keyboard overlay, 40 px keys",
-          "caption": "Native on-screen touch keyboard · 40 px keys, 8 px gaps · QWERTY layout"
+          "alt": "Native keyboard overlay, medium keys",
+          "caption": "Native on-screen touch keyboard · medium keys · QWERTY layout"
         }
       ]
     }

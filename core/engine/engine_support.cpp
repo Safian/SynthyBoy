@@ -54,7 +54,7 @@ bool implementedKey (const std::string& k)
             return true;
         if (rest.rfind ("multi.", 0) == 0)
             return true;
-        return inList (rest, { "on", "level", "pan", "transpose", "tune", "wavetable", "frame", "frame_spread", "phase", "random_phase", "destination", "env1",
+        return inList (rest, { "on", "level", "pan", "transpose", "tune", "wavetable", "frame", "frame_spread", "phase", "random_phase", "destination", "env",
                                "pitch_coarse", "pitch_track", "pitch_bend_track", "type", "pitch_mode", "ratio_src", "smooth_interp", "remap.on", "remap.slot", "remap.rise", "remap.fall", "filter_blend", "bus1_send", "bus2_send",
                                "fixed_pitch", "transpose_snap", "phase_legato", "phase_memory", "lowest_only" });
     }

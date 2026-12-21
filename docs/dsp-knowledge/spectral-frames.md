@@ -1,11 +1,10 @@
 # Spectral regular frames
 
-The frames a Spectral voice makes after its start, one per hop of 512 samples (the start: [spectral-start.md](spectral-start.md)).
+After [note start](spectral-start.md), each voice renders one frame per 512-sample hop.
 
 ## Facts
 
-- **What a frame touches:** per channel, `shapeFrame` reads four arrays of 1025 floats of the analysis (the magnitudes of the two frames around the play head, the
-  frequencies and the phases of the nearest one: 16 KB), the overlap add writes the whole ring of the voice (2048 floats, 8 KB) and the phase update the synthesis phases
-  (1025 floats, 4 KB). The analysis of a sample is megabytes that a scanning voice walks through once. `source: core/spectral/src/spectral.cpp shapeFrame,
-  renderChannelFast; core/spectral/include/synthyboy/spectral/spectral.h Analysis, SpectralVoice::Channel`
+- Pitch shifts move an entire peak region by the rounded displacement of its measured partial. The [placement kernel](../../core/spectral/include/synthyboy/spectral/kernels.h) uses the instantaneous frequency within half a bin of the detected peak and otherwise falls back to its bin centre. This keeps high transpositions aligned with the scaled synthesis phase and prevents a hop-rate sideband from dominating an off-bin sinusoid.
+
+- Per channel, [shapeFrame](../../core/spectral/src/spectral.cpp) reads the two adjacent magnitude arrays and the nearest frequency and phase arrays (4 × 1025 floats, about 16 KiB). Overlap-add writes 2048 floats (8 KiB), and phase updates write 1025 floats (about 4 KiB). A scan traverses megabytes of [analysis data](../../core/spectral/include/synthyboy/spectral/spectral.h).
 - **Prefetch:** the voice uses demand loads. An explicit next-frame prefetch did not help [on the devices](../measurements/README.md#m-147) or [on Mac](../measurements/README.md#m-115).

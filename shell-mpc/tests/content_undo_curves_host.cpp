@@ -152,7 +152,7 @@ void testCurvesOnly()
     CHECK (cleared.macroNames[0] == "Cutoff" && cleared.shaperA.size() == 2 && cleared.tuning.scl == "scale A");
 }
 
-// The ring holds ContentCurves (what synthyboy_mpc.cpp stores): a rename between two curve edits survives the undo of the second edit.
+// The ring holds ContentCurves (what the plugin (synthyboy_mpc_content.inc) stores): a rename between two curve edits survives the undo of the second edit.
 void testWithRing()
 {
     synthyboy_mpc::ContentUndoRing<ContentCurves> ring;

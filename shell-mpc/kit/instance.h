@@ -49,6 +49,18 @@ public:
     virtual void set (int index, float value) noexcept = 0;
 };
 
+/** One instance and one consumer per latch. A replacement drawer cancels any outstanding close. */
+class ListClose
+{
+public:
+    void request() noexcept { pending_.store (true, std::memory_order_release); }
+    void cancel() noexcept { pending_.store (false, std::memory_order_release); }
+    bool pending() const noexcept { return pending_.load (std::memory_order_acquire); }
+    bool take() noexcept { return pending() && pending_.exchange (false, std::memory_order_acq_rel); }
+private:
+    std::atomic<bool> pending_ { false };
+};
+
 class IInstance
 {
 public:
@@ -95,6 +107,16 @@ public:
     virtual void requestOverlayReport() noexcept {}
     /** True while a choice list session is open in the host's popup overlay (native_choice_list.h). Reads an atomic: any thread, no lock. */
     virtual bool nativeChoiceListOpen() const noexcept { return false; }
+    /** Display thread hands an applied leaf to the overlay of this instance only. */
+    virtual bool takeNativePopupClose() noexcept { return false; }
+    /** Overlay thread only. A host popup can obscure this editor before its opener write arrives. */
+    virtual bool editorPopupBound() const noexcept { return false; }
+    /** Includes the interval between a host opener write and publishing the drawer. */
+    virtual bool nativeListInputBlocked() const noexcept { return nativeChoiceListOpen() || nativeScreenListOpen(); }
+    void requestScreenListClose() noexcept { screenListClose_.request(); }
+    void cancelScreenListClose() noexcept { screenListClose_.cancel(); }
+    bool screenListClosePending() const noexcept { return screenListClose_.pending(); }
+    bool takeScreenListClose() noexcept { return screenListClose_.take(); }
     /** True while a screen-owned popup list (Play, Osc, Env, Filter, Mod, Macros) has layout 2 cells published or a pending opener request. */
     virtual bool nativeScreenListOpen() const noexcept { return false; }
     /** True while a screen-owned list opener was written and has not yet been consumed or cleared. */
@@ -102,6 +124,8 @@ public:
     virtual void clearNativeScreenListRequested() noexcept {}
     /** The overlay's page check identified `view` (>= 0) as this instance's page on screen, `-1` when markers are obscured (e.g., the list panel), or `-2` when another instance's page is on screen. */
     virtual void nativeScreenShown (int /*view*/) noexcept {}
+    /** Last host program publication in Unix microseconds, or zero without a comparable touch clock. */
+    virtual uint64_t programAppliedUs() const noexcept { return 0; }
 
     // ---- optional parts
     /** The plugin's LIVE block: a plain struct the plugin's engine writes and its own views read (SynthyBoy: synthyboy::LiveValues, the readout of the voices; a plugin without one keeps false). Copies it into
@@ -110,6 +134,8 @@ public:
     /** The shell-level settings of this instance (null: none). */
     virtual IInstanceState* state() noexcept { return nullptr; }
     virtual const IInstanceState* state() const noexcept { return nullptr; }
+private:
+    ListClose screenListClose_;
 };
 
 /** A ready IInstanceState: a fixed list of settings kept in atomics, with the text form the chunk of a plugin made with the kit uses: "key=value;key=value" (read with load (), written with save ()).

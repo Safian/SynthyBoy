@@ -28,7 +28,7 @@ public:
     virtual bool readZpos (uint32_t plane, PlaneZpos& out) = 0;
     /** Writes the zpos property of `plane`. false: refused (`error` says why). */
     virtual bool writeZpos (uint32_t plane, uint64_t value, std::string& error) = 0;
-    /** The zpos a plane had at rest, kept outside the process while it is raised (robustness review F15): when the host dies with the plane raised, the next run learns the true rest value from here instead of taking
+    /** The zpos a plane had at rest, kept outside the process while it is raised: when the host dies with the plane raised, the next run learns the true rest value from here instead of taking
         the raised one for the one at rest. The defaults remember nothing (the tests' fake drivers). */
     virtual bool loadRest (uint32_t /*plane*/, uint64_t& /*value*/) { return false; }
     virtual void saveRest (uint32_t /*plane*/, uint64_t /*value*/) {}

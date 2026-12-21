@@ -43,18 +43,20 @@ public:
     {
         uint32_t px[kRows][kCols] = {};
         bool have = false;
-        double sinceMs = 0.0;
+        double firstStamp = 0.0;
         void drop() noexcept { have = false; }
     };
 
-    /** Takes the reference only from a strip that stood still: the first look is the candidate, every later look must equal it (the same tolerance as the measure), and after `stableMs` the candidate becomes
-        the reference. A panel that slides in or out changes the strip all the time, so a reference is never taken from a strip with the panel part way in (it would hold the panel's black line at that place
-        and cut the picture there for good); the pop-up of a touch comes without any parameter write, so nothing but the picture itself can tell. Returns true on the look that took it. */
-    bool consider (IFrameSource& src, int rotation, double nowMs, double stableMs, Candidate& cand)
+    /** Confirm a matching strip after minSpan in the caller's sample units. The controller advances
+        the stamp only when both markers are visible. A different strip starts a new candidate. */
+    bool consider (IFrameSource& src, int rotation, double stamp, double minSpan, Candidate& cand)
     {
         int w = 0, h = 0;
         if (! src.begin (w, h))
+        {
+            cand.drop();
             return false;
+        }
         uint32_t cur[kRows][kCols];
         bool ok = true;
         for (int r = 0; r < kRows && ok; ++r)
@@ -62,7 +64,10 @@ public:
                 ok = sample (src, rotation, w, h, c, r, cur[r][c]);
         src.end();
         if (! ok)
+        {
+            cand.drop();
             return false;
+        }
         bool same = cand.have;
         for (int r = 0; r < kRows && same; ++r)
             for (int c = 0; c < kCols && same; ++c)
@@ -71,10 +76,10 @@ public:
         {
             std::copy (&cur[0][0], &cur[0][0] + kRows * kCols, &cand.px[0][0]);
             cand.have = true;
-            cand.sinceMs = nowMs;
+            cand.firstStamp = stamp;
             return false;
         }
-        if (nowMs - cand.sinceMs < stableMs)
+        if (stamp - cand.firstStamp < minSpan)
             return false;
         std::copy (&cand.px[0][0], &cand.px[0][0] + kRows * kCols, &ref_[0][0]);
         have_ = true;

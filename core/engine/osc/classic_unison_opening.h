@@ -261,7 +261,7 @@ inline constexpr uint16_t kReopened[3][3][kReopenedNotes][16] = {
 };
 
 // Extra measured Osc 0 turns for detached serials 16..18, two-legato openings (serial 3..6),
-// and polyphonic overlap openings (serial 2..5) (m-354).
+// and polyphonic overlap openings (serial 2..5).
 inline constexpr uint16_t kExtraDetached0[3][16] = {
     { 59267, 42542, 27420, 23536, 28944, 36584, 43116, 61740, 4470, 38824, 33854, 62944, 17195, 62766, 40828, 12781 },
     { 43199, 23364, 17974, 50843, 40833, 45242, 16210, 42190, 29687, 34630, 15741, 10797, 38177, 20105, 41013, 5031 },
@@ -320,7 +320,7 @@ inline constexpr uint16_t kHyperFree0[2][3] = {
     { 38666, 60581, 25854 }, // serial 0 (U=3): R=0.5900, C=0.9244, L=0.3945
     { 27335, 20900, 36923 }, // serial 1 (U=3): R=0.4171, C=0.3189, L=0.5634
 };
-// Detached starts of osc 0 (U=3) of the free hyper profile, rank order right, centre, left; notes 3.2 s apart so that no earlier voice sounds (m-420).
+// Detached starts of osc 0 (U=3) of the free hyper profile, rank order right, centre, left; notes 3.2 s apart so that no earlier voice sounds.
 inline constexpr int kHyperFree0DetachedNotes = 10;
 inline constexpr uint16_t kHyperFree0Detached[kHyperFree0DetachedNotes][3] = {
     { 38666, 60581, 25854 }, { 8582, 51210, 20382 }, { 38946, 46740, 13365 }, { 51503, 39423, 9257 }, { 13716, 17607, 59999 },
@@ -408,7 +408,7 @@ inline constexpr StandardDraws kStandardClean = {
 };
 
 // The start draws of the noise generator context (a preset with a generated noise source, polyphonic), by the number of keys held when the note starts and by note
-// serial 0..11 (m-414): one isolated sine oscillator per capture, zero detune, stereo spread 100, the phase of each lane against the RandomPhase 0 capture
+// serial 0..11: one isolated sine oscillator per capture, zero detune, stereo spread 100, the phase of each lane against the RandomPhase 0 capture
 // (repeated measurements across phrases agree within 0.016 turn). `common` is the right lane (the draw of one voice and of the
 // right voice of two), `lane[oscillator]` the left lane of two voices. A note that starts with no key held (a detached note, also while the release of the
 // previous one still sounds) reads row 0, which is the serial sequence of the detached notes; a note that starts with keys held reads the row of their number.

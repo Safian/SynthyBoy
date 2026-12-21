@@ -55,7 +55,7 @@ class PageDetector
 public:
     static constexpr int kTolerance = 2;   // per channel
     /** The host draws a Q-Link panel over the right edge of the screen while a knob is turned (docs/ui-reference.md 1.4: "roughly x >= 1025"): a 2 pixel black line at x 1024 and 1025 over the whole
-        height, and to the right of it the dark fill 1e1d1e. Measured on the Key 61 (.hw-local/mpc-perf/overlay-pkgs/ov14-osc-ui-results, tests/fixtures/qlink_panel_fixtures.bin). */
+        height, and to the right of it the dark fill 1e1d1e. Measured on the Key 61 (tests/fixtures/qlink_panel_fixtures.bin). */
     static constexpr int kPanelLineX = 1024, kPanelFillRgb = 0x1e1d1e;
     static constexpr int kPanelRows[6] = { 20, 120, 250, 400, 560, 700 };   // above the tab bar (it is black at the bottom of the screen)
 

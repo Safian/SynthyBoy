@@ -4,6 +4,7 @@
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #pragma once
+#include "../native_ui_params.h"
 
 #include "native_marker_covers.h"
 
@@ -48,7 +49,7 @@ public:
         // GLIDE
         kPortaTime = 130, kPortaSlope, kPortaAlways, kPortaScaled,
         // SCALE, TUNING
-        kScaleType = 140, kScaleKey, kScaleMode, kTuningA4, kTuningScale, kMtsEsp, kMtsNoteOn,
+        kScaleType = 140, kScaleKey, kScaleMode, kTuningA4, kTuningScale,
         // MPE
         kMpeOn = 150, kMpeBend, kMpeMacro, kMpeYModwheel, kMpeBendToX, kMpeYBipolar,
         // the plugin-wide pad pressure layer, the output limiter (shell parameters of the plugin, not of the engine: no Q group) and the QUALITY pair (engine parameters, touch only)
@@ -86,8 +87,6 @@ public:
     X (ScaleMode, "master.scale.mode", Choice, 0, 0, 0, 0, ChoiceName, 5, 2) \
     X (TuningA4, "master.tuning.a4", Continuous, 0, 0, 0.01f, 0, Decimal2, 6, 0) \
     X (TuningScale, "master.tuning.scale", Choice, 0, 0, 0, 0, ChoiceName, 6, 1) \
-    X (MtsEsp, "master.tuning.mts_esp", Toggle, 0, 0, 0, 0, Engine, 6, 2) \
-    X (MtsNoteOn, "master.tuning.mts_note_on_only", Toggle, 0, 0, 0, 0, Engine, 6, 3) \
     X (MpeOn, "master.mpe.on", Toggle, 0, 0, 0, 0, Engine, 7, 0) \
     X (MpeBend, "master.mpe.bend_range", Continuous, 0, 0, 1, 0, IntPlain, 7, 1) \
     X (MpeMacro, "master.mpe.xyz_macro", Choice, 0, 0, 0, 0, ChoiceName, 7, 2) \
@@ -119,7 +118,7 @@ public:
                                                      { -1, -1, -1, -1 },
                                                      { kRowPortaTime, kRowPortaSlope, kRowPortaAlways, kRowPortaScaled },
                                                      { kRowScaleType, kRowScaleKey, kRowScaleMode, -1 },
-                                                     { kRowTuningA4, kRowTuningScale, kRowMtsEsp, kRowMtsNoteOn },
+                                                     { kRowTuningA4, kRowTuningScale, -1, -1 },
                                                      { kRowMpeOn, kRowMpeBend, kRowMpeMacro, -1 },
                                                      { kRowMpeYModwheel, kRowMpeBendToX, kRowMpeYBipolar, -1 } } };
     static int sideOfGroup (int g) noexcept { return g < kFirstTuningGroup ? SideMain : SideTuning; }
@@ -139,7 +138,7 @@ public:
         pageTop_ = stack.depth() >= 2 ? stack.id (stack.depth() - 1) : 0;
         // the side is the page's: the hardware sub-tab Master (view index 1) is the MAIN side, the sub-tab Tuning (index 2) the TUNING & MPE side; there are no side buttons
         setSide (in.instance >= 2 ? SideTuning : SideMain);
-        if (nativeView() == nativeui::master::Tuning && inst.masterScaleInputActive())
+        if (nativeView() == nativeui::master::Tuning)
         {
             const int root = inst.takeMasterScaleRoot();
             if (root >= 0 && params_[kRowScaleKey] >= 0)
@@ -226,8 +225,6 @@ public:
             case kScaleMode: return at (L::kScaleMode);
             case kTuningA4: return at (L::kTuningA4);
             case kTuningScale: return at (L::kTuningScale);
-            case kMtsEsp: return at (L::kTuningMtsEsp);
-            case kMtsNoteOn: return at (L::kTuningMtsNoteOnOnly);
             case kMpeOn: return at (L::kMpeOn);
             case kMpeBend: return at (L::kMpeBendRange);
             case kMpeMacro: return at (L::kMpeXyzMacro);
@@ -253,7 +250,7 @@ public:
                     return true;
             return at (L::kOutputClip).contains (x, y) || at (L::kOutputMeters).contains (x, y) || at (L::kOutputVoiceMeter).contains (x, y);
         }
-        static constexpr int kIds[] = { kScaleType, kScaleKey, kScaleMode, kTuningA4, kTuningScale, kMtsEsp, kMtsNoteOn, kMpeOn, kMpeMacro, kMpeYModwheel, kMpeYBipolar };
+        static constexpr int kIds[] = { kScaleType, kScaleKey, kScaleMode, kTuningA4, kTuningScale, kMpeOn, kMpeMacro, kMpeYModwheel, kMpeYBipolar };
         for (const int id : kIds)
             if (cellRect (id).contains (x, y))
                 return true;
@@ -269,6 +266,11 @@ public:
 
     bool touch (const TouchEvent& ev, UiStack&, IInstanceView& inst, double)
     {
+        if (ev.kind == TouchEvent::Down)
+            inst.nativeTouch (nativeView() == nativeui::master::Tuning && at (ui::masterlayout::kScaleInput).contains (ev.x, ev.y)
+                                  ? nativeui::kMasterScaleInput : -1);
+        else if (ev.kind == TouchEvent::Up)
+            inst.nativeTouch (-1);
         const int x = ev.x, y = ev.y;
         if (ev.kind == TouchEvent::Down)
         {
@@ -311,6 +313,11 @@ public:
     /** A touch selects the group of the control it lands on, or the group of the block it lies in (a control without a Q slot still selects its block's group). */
     void activateGroupAt (int x, int y) noexcept
     {
+        // A disabled expression field must not switch banks via the surrounding block.
+        if (side_ == SideTuning && ! mpeOn_)
+            for (int id = kMpeBend; id <= kMpeYBipolar; ++id)
+                if (cellRect (id).contains (x, y))
+                    return;
         for (int g = 0; g < kMaxGroups; ++g)
         {
             if (sideOfGroup (g) != side_)
@@ -341,6 +348,8 @@ public:
         if (r < 0 || params_[r] < 0)
             return;
         const binding::Row& row = kRows[r];
+        if (requiresMpe (row.id) && ! readOn (inst, kRowMpeOn))
+            return;
         const int p = params_[r];
         const synthyboy::ParamInfo& pi = uibind::info (p);
         const long n = std::lround (delta / binding::kQStep);
@@ -415,13 +424,14 @@ public:
     /** True if the control of row `id` does not apply now and is hidden. */
     bool hidden (int id) const noexcept
     {
-        const bool requiresMpe = id >= kMpeBend && id <= kMpeYBipolar;
-        return (id == kBendDown && bendLinked_) || (requiresMpe && ! mpeOn_) || (id == kPadAmount && ! padOn_);
+        return (id == kBendDown && bendLinked_) || (requiresMpe (id) && ! mpeOn_) || (id == kPadAmount && ! padOn_);
     }
     const int* qTargets() const noexcept { return qSlots_.data(); }
     int qSlotCount() const noexcept { return QRouter::kCount; }
 
 private:
+    static bool requiresMpe (int id) noexcept { return id >= kMpeBend && id <= kMpeYBipolar; }
+
     bool readOn (IInstanceView& inst, int rowIndex) const noexcept
     {
         return params_[rowIndex] >= 0 && inst.param (params_[rowIndex]) >= 0.5f;

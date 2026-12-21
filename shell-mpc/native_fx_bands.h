@@ -140,7 +140,7 @@ public:
             const Lane& ln = s.lane[static_cast<size_t> (l)];
             const int visCount = std::clamp (ln.count, 0, kVisibleCards);
             const bool live = s.shown && l < s.bands;
-            laneBits_[l].store (live ? static_cast<uint32_t> (1 | (ln.kind << 1) | (ln.band << 5) | (ln.colour << 7) | (visCount << 9)
+            laneBits_[l].store (live ? static_cast<uint32_t> (1 | (ln.kind << 16) | (ln.band << 5) | (ln.colour << 7) | (visCount << 9)
                                                            | (ln.bypassed ? 1 << 13 : 0) | (ln.idle ? 1 << 14 : 0) | (ln.addAvail ? 1 << 15 : 0)) : 0u,
                                 std::memory_order_release);
             low_[l].store (ln.low, std::memory_order_relaxed);
@@ -162,7 +162,7 @@ public:
         const uint32_t bits = laneBits_[l].load (std::memory_order_acquire);
         if ((bits & 1u) == 0)
             return ln;
-        ln.kind = static_cast<int> ((bits >> 1) & 15u);
+        ln.kind = static_cast<int> ((bits >> 16) & 31u);   // the splitter kinds run to 16 (M/S), more than four bits hold
         ln.band = static_cast<int> ((bits >> 5) & 3u);
         ln.colour = static_cast<int> ((bits >> 7) & 3u);
         ln.count = static_cast<int> ((bits >> 9) & 15u);

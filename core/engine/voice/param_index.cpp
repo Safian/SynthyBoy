@@ -32,7 +32,7 @@ ParamIndex build()
 #define K(field, key) o.field = find ("osc%d." key, n)
         K (on, "on"); K (level, "level"); K (pan, "pan"); K (transpose, "transpose"); K (tune, "tune"); K (wavetable, "wavetable");
         K (frame, "frame"); K (frameSpread, "frame_spread"); K (phase, "phase"); K (randomPhase, "random_phase"); K (destination, "destination");
-        K (hzOffset, "hz_offset"); K (octaveMod, "octave_mod"); K (pitchMode, "pitch_mode"); K (env1, "env1"); K (pitchCoarse, "pitch_coarse"); K (pitchTrack, "pitch_track"); K (bendTrack, "pitch_bend_track");
+        K (hzOffset, "hz_offset"); K (octaveMod, "octave_mod"); K (pitchMode, "pitch_mode"); K (env, "env"); K (pitchCoarse, "pitch_coarse"); K (pitchTrack, "pitch_track"); K (bendTrack, "pitch_bend_track");
         K (uniVoices, "unison.voices"); K (uniDetune, "unison.detune"); K (uniCurve, "unison.detune_curve"); K (uniSpread, "unison.spread");
         K (uniBlend, "unison.blend"); K (uniMode, "unison.mode"); K (uniRange, "unison.range"); K (uniLaw, "unison.law"); K (uniBlendShape, "unison.blend_shape"); K (uniStack, "unison.stack"); K (uniStackRepeat, "unison.stack_repeat");
         K (warpType, "warp.type"); K (warpAmount, "warp.amount"); K (warpPhase, "warp.phase"); K (warpSpread, "warp.spread");
@@ -43,7 +43,7 @@ ParamIndex build()
         K (lowestOnly, "lowest_only");
 #undef K
     }
-    p.noise = { find ("noise.on"), find ("noise.level"), find ("noise.pan"), find ("noise.destination"), find ("noise.env1"), find ("noise.sample"),
+    p.noise = { find ("noise.on"), find ("noise.level"), find ("noise.pan"), find ("noise.destination"), find ("noise.env"), find ("noise.sample"),
                 find ("noise.stereo"), find ("noise.keytrack"), find ("noise.pitch"), find ("noise.fine"), find ("noise.filter_blend"), find ("noise.bus1_send"), find ("noise.bus2_send"),
                 find ("noise.type"), find ("noise.phase"), find ("noise.random_phase"), find ("noise.loop"), find ("noise.bounce"), find ("noise.classic_playback"), find ("noise.classic_pitch_offset"), find ("noise.map.key_low"), find ("noise.map.key_high") };
     p.bus1Level = find ("bus1.level"); p.bus2Level = find ("bus2.level"); p.directLevel = find ("direct.level"); p.bus1Dest = find ("bus1.destination");
@@ -85,7 +85,7 @@ ParamIndex build()
         K (keyTranspose, "keytrack_transpose"); K (keyTune, "keytrack_tune"); K (fadeIn, "fade_in"); K (sourceLfo, "source_lfo"); K (smooth, "smooth");
 #undef K
     }
-    for (int n = 1; n <= 8; ++n)
+    for (int n = 1; n <= kNumMacros; ++n)
         p.macro[n - 1] = find ("macro.%d", n);
     p.filterRouting = find ("filter.routing");
     p.filterLinearBlend = find ("filter.linear_blend");
@@ -110,6 +110,7 @@ ParamIndex build()
                  find ("curve.velocity.legato"), find ("curve.note.legato"), find ("voice.phase_legato"), find ("master.tuning.mts_note_on_only") };
     {
         VoiceCtlIdx& v = p.vctl;
+        v.on = find ("voicectl.on");
         v.length = find ("voicectl.length");
         static const char* const kStepKeys[6] = { "pan", "detune", "cutoff", "env", "mod1", "mod2" };
         for (int n = 0; n < 8; ++n)

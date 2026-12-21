@@ -177,7 +177,7 @@ TEST (wt_osc_shared_decimation_stays_within_float_rounding_of_the_per_voice_deci
 
 // The time of a render call per form of the decimation, on a held note (every gain steady) and with every gain ramping in every period (a level and pan modulation):
 // per voice decimators / the steady voices shared (the form before the second step) / the ramping voices shared too (the product's plan) / the ramping voices
-// shared at every voice count (where the plans cross on this machine), for the three forms of the decimator (4x exact, 4x with the Math economy dot product, 2x with 32 taps; the
+// shared at every voice count (where the plans cross on this machine), for the three forms of the decimator (4x exact, 4x exact stages with the fast warp maths, 2x with 32 taps; the
 // two tier low forms also print how far the shared output is from the per voice form). Printed, not checked (times on a shared machine).
 namespace
 {
@@ -243,7 +243,7 @@ TEST (wt_osc_shared_decimation_timing_report)
 {
     TestRng r (7);
     const auto table = makeTable (r);
-    const char* const formNames[] = { "4x exact (medium / high)", "4x Math economy (low)", "2x 32 taps (low)" };
+    const char* const formNames[] = { "4x exact (medium / high)", "4x fast math (two stages)", "2x 32 taps (low)" };
     for (int form = 0; form < 3; ++form)
     {
         const bool low = form == 2, fast = form != 0;

@@ -40,7 +40,7 @@ struct Rig
     std::unique_ptr<IEngine> e;
     Rig()
     {
-        e = createSynthEngine();
+        e = createEngine();
         synthyboy::setVoiceCountAlpha (*e, sRigVoiceCountAlpha);
         e->setParam (kParamMasterPolyphony, 8.0f);
         e->prepare (kSr, kBlock, qualityForTier (Tier::high));

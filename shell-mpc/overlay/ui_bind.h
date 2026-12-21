@@ -6,8 +6,10 @@
 #pragma once
 
 #include <algorithm>
+#include <array>
 #include <cctype>
 #include <cmath>
+#include <cstdint>
 #include <cstdio>
 #include <cstring>
 #include <string>
@@ -101,7 +103,7 @@ inline void shortName (int choice, char out[7])
     }
     shortSourceName (sourceName (choice), out);
 }
-/** The modulation source choice value (1 ..) of the macro n (1 .. 8); 0 when the table has none. */
+/** The modulation source choice value (1 ..) of the macro n (1 .. 16); 0 when the table has none. */
 inline int macroSource (int n) noexcept
 {
     char key[12];
@@ -164,8 +166,8 @@ inline int lfoSource (int n) noexcept { return n >= 1 && n <= 8 ? 6 + n : (n == 
 
 inline int rndSource (int n) noexcept { return n >= 1 && n <= 4 ? 14 + n : ui::kNoSource; }   // random LFO n (1 .. 4) = source 15 .. 18
 
-// ---- the selector of the merged Env / LFO tabs ("used + one free"); the component is binding::SelectorSet -----------------------------------------------------------------
-constexpr int kSelEnvs = 6, kSelLfos = 10, kSelRnds = 4, kSourceIds = 64;   // the items; the source ids (choice values of modNN.source) are below 64
+// ---- the fallback selection of the Env / LFO tabs; the component is binding::SelectorSet -----------------------------------------------------------------
+constexpr int kSelEnvs = 6, kSelLfos = 10, kSelRnds = 4, kSourceIds = synthyboy::kNumModSources + 1;   // includes NONE
 constexpr int kRndBase = kSelLfos;   // the selector id of random LFO m (1 .. 4) is kRndBase + m (11 .. 14); LFO n and ENV n have the id n
 
 /** One modulation slot as the selector sees it: the choice values of its source, destination and auxiliary source (0 = none). */
@@ -197,30 +199,20 @@ struct Edited
 
 enum class SelKind { Env, Lfo };
 
-/** PURE. Fills `sel` with the candidates of the selector `kind` from the used sources and the edited flags: ENV 1 .. 6 (ENV 1 always shown); LFO 1 .. 10, then R1 .. R4 (group 1). The selected id is NOT set here. */
+/** Collect used and edited sources in fallback order. ENV 1 is always available. */
 inline void selectorCandidates (SelKind kind, const bool usedSrc[kSourceIds], const Edited& ed, binding::SelectorSet& sel)
 {
     sel.clear();
-    char label[8];
     if (kind == SelKind::Env)
     {
         for (int n = 1; n <= kSelEnvs; ++n)
-        {
-            std::snprintf (label, sizeof label, "%d", n);
-            sel.add (n, label, usedSrc[envSource (n)] || ed.env[n], n == 1, 0);
-        }
+            sel.add (n, usedSrc[envSource (n)] || ed.env[n], n == 1);
         return;
     }
     for (int n = 1; n <= kSelLfos; ++n)
-    {
-        std::snprintf (label, sizeof label, "%d", n);
-        sel.add (n, label, usedSrc[lfoSource (n)] || ed.lfo[n], false, 0);
-    }
+        sel.add (n, usedSrc[lfoSource (n)] || ed.lfo[n]);
     for (int m = 1; m <= kSelRnds; ++m)
-    {
-        std::snprintf (label, sizeof label, "R%d", m);
-        sel.add (kRndBase + m, label, usedSrc[rndSource (m)] || ed.rnd[m], false, 1);
-    }
+        sel.add (kRndBase + m, usedSrc[rndSource (m)] || ed.rnd[m]);
 }
 
 /** One scan of the instance (the 64 slots, the parameters of the items, the drawn shapes): done once per refresh, never per frame. */
@@ -307,48 +299,6 @@ inline void fillSelector (SelKind kind, const UsedScan& sc, const IInstanceView&
     selectorCandidates (kind, sc.used, sc.edited, sel);
     sel.setSelected (kind == SelKind::Env ? selectedEnv (v) : selectedLfo (v));
 }
-/** The cells of a selector as a list of positions: what the Play page's selector steps over (the neighbours, the list of its name). It is made FROM the filled SelectorSet (`cellsFromSelector`), so the tab and the Play page cannot drift
-    apart: the same used items, the selected one and ONE `+`. `id[k]` is the candidate of cell k, `kPlusCell` (0) for the `+` cell; `names[k]` its row name ("ENV 3", "LFO 3", "RND 2", "+"). */
-struct SelectorCells
-{
-    static constexpr int kMax = binding::SelectorSet::kMaxCells, kPlusCell = 0;
-    int n = 0, selectedPos = 0;
-    int id[kMax] = {};
-    char text[kMax][10] = {};
-    const char* names[kMax] = {};
-    bool same (const SelectorCells& o) const noexcept
-    {
-        if (n != o.n || selectedPos != o.selectedPos)
-            return false;
-        for (int k = 0; k < n; ++k)
-            if (id[k] != o.id[k])
-                return false;
-        return true;
-    }
-};
-inline std::string selectorRowName (SelKind kind, int id);
-inline void cellsFromSelector (SelKind kind, const binding::SelectorSet& sel, SelectorCells& out)
-{
-    int cs[binding::SelectorSet::kMaxCells];
-    out.n = sel.cells (cs, binding::SelectorSet::kMaxCells);
-    out.selectedPos = 0;
-    for (int k = 0; k < out.n; ++k)
-    {
-        if (cs[k] == binding::SelectorSet::kPlus)
-        {
-            out.id[k] = SelectorCells::kPlusCell;
-            std::snprintf (out.text[k], sizeof out.text[k], "+");
-        }
-        else
-        {
-            out.id[k] = sel.state.items[cs[k]].id;
-            std::snprintf (out.text[k], sizeof out.text[k], "%s", selectorRowName (kind, out.id[k]).c_str());
-            if (out.id[k] == sel.state.selected)
-                out.selectedPos = k;
-        }
-        out.names[k] = out.text[k];
-    }
-}
 /** The id the selection falls back to when the tab is LEFT while an item that is neither used nor edited is selected (a `+` pick the user did not edit; decided): the last used item
     in number order before it, else the first used one after it, else the first candidate (ENV 1, LFO 1). 0: the selection is used (or `always`): nothing changes. Pure: no parameter is written, the owner changes the view state only. */
 inline int fallbackSelection (const binding::SelectorSet& sel) noexcept
@@ -380,29 +330,41 @@ inline void leaveSelector (SelKind kind, IInstanceView& v)
     else
         chooseLfo (v, id);
 }
-/** The label of an id ("1", "R2") and the long name for a list row ("LFO 3", "RND 2"). */
-inline std::string selectorRowName (SelKind kind, int id)
-{
-    if (kind == SelKind::Env)
-        return "ENV " + std::to_string (id);
-    return id > kRndBase ? "RND " + std::to_string (id - kRndBase) : "LFO " + std::to_string (id);
-}
 
 constexpr int kMaxTargetSlots = synthyboy::kNumModSlots;   // the most slots a source can have
 
 struct ModRow { int slot = -1; int source = 0; };
 
-/** The first slot without a source (-1: the matrix is full). */
-inline int freeSlot (const IInstanceView& v) noexcept
+/** The first incomplete slot (-1: the matrix is full). */
+inline int freeSlot (const IInstanceView& v, int first = 0) noexcept
 {
-    for (int s = 0; s < synthyboy::kNumModSlots; ++s)
+    for (int s = std::max (0, first); s < synthyboy::kNumModSlots; ++s)
     {
         const synthyboy::ModSlotParams sp = synthyboy::modSlotParams (s);
-        if (sp.source >= 0 && std::lround (v.param (sp.source)) == 0)
+        if (sp.source >= 0 && sp.destination >= 0 && (std::lround (v.param (sp.source)) == 0 || (std::lround (v.param (sp.destination)) == 0 && ! v.externalTargetPresent (s))) && ! v.modSlotResetPending (s))
             return s;
     }
     return -1;
 }
+inline bool hasTarget (const IInstanceView& v, int slot, const synthyboy::ModSlotParams& sp) noexcept
+{
+    return sp.destination >= 0 && (std::lround (v.param (sp.destination)) > 0 || v.externalTargetPresent (slot));
+}
+
+/** The macro cards need every count together. Read each assignment just once. */
+inline std::array<int, kSourceIds> targetCountsBySource (const IInstanceView& v) noexcept
+{
+    std::array<int, kSourceIds> counts {};
+    for (int s = 0; s < kMaxTargetSlots; ++s)
+    {
+        const auto sp = synthyboy::modSlotParams (s);
+        const long source = sp.source >= 0 ? std::lround (v.param (sp.source)) : 0;
+        if (source > 0 && source < kSourceIds && hasTarget (v, s, sp))
+            ++counts[static_cast<size_t> (source)];
+    }
+    return counts;
+}
+
 /** Every slot whose source is `source`: slots[] gets them in table order; returns the count (at most `max`). */
 inline int slotsOfSource (const IInstanceView& v, int source, int* slots, int max) noexcept
 {
@@ -412,11 +374,53 @@ inline int slotsOfSource (const IInstanceView& v, int source, int* slots, int ma
         const synthyboy::ModSlotParams sp = synthyboy::modSlotParams (s);
         if (sp.source < 0 || sp.destination < 0)
             continue;
-        if (std::lround (v.param (sp.source)) == source && std::lround (v.param (sp.destination)) > 0)
+        if (std::lround (v.param (sp.source)) == source && hasTarget (v, s, sp))
             slots[n++] = s;
     }
     return n;
 }
+/** A signature of everything the modulation readouts of the screens are built from: the source, destination and amount of every slot and the content snapshot (the external routes). A screen rebuilds its
+    readout when the signature differs from the one it built from, so a change made anywhere (another screen, the host, a preset) shows at once and an unchanged matrix costs one cheap pass (no text built). */
+inline uint64_t modsSignature (const IInstanceView& v) noexcept
+{
+    uint64_t h = 1469598103934665603ull;
+    const auto mix = [&h] (uint64_t x) { h = (h ^ x) * 1099511628211ull; };
+    for (int s = 0; s < synthyboy::kNumModSlots; ++s)
+    {
+        const synthyboy::ModSlotParams sp = synthyboy::modSlotParams (s);
+        for (const int p : { sp.source, sp.destination, sp.amount })
+        {
+            const float f = p >= 0 ? v.param (p) : 0.0f;
+            uint32_t bits = 0;
+            std::memcpy (&bits, &f, sizeof bits);
+            mix (bits);
+        }
+    }
+    mix (reinterpret_cast<std::uintptr_t> (v.content().get()));
+    return h;
+}
+/** Display name of an assigned target, including external bridge status.
+    External routes use destination NONE, but retain their identity in content. */
+inline std::string slotDestinationLabel (const IInstanceView& v, int slot, int choice)
+{
+    if (choice == 0)
+    {
+        const auto target = v.externalTarget (slot);
+        if (target.valid())
+        {
+            const char* status = v.externalArmed (slot) ? "EXT "
+                : v.externalBlocked (slot) == ExternalBlock::Cycle ? "EXT CYCLE "
+                : v.externalBlocked (slot) == ExternalBlock::Busy ? "EXT BUSY " : "EXT OFF ";
+            return std::string (status)
+                + (target.target == "local" ? "SB #" + std::to_string (target.track - 128)
+                                            : std::to_string (target.track))
+                + " " + target.parameterName;
+        }
+    }
+    const int param = choice > 0 ? synthyboy::modDestinationParamIndex (static_cast<size_t> (choice)) : -1;
+    return param >= 0 ? info (param).name : "";
+}
+
 /** The first slot that has the source and the destination parameter `destChoice` (the choice value of modNN.destination), -1 none. */
 inline int slotOfPair (const IInstanceView& v, int source, long destChoice) noexcept
 {
@@ -438,15 +442,71 @@ inline int slotOf (const IInstanceView& v, int param, int source) noexcept
     return destination == 0 ? -1 : slotOfPair (v, source, static_cast<long> (destination));
 }
 
+/** Clear the route and restore every optional parameter to its table default before reuse. */
+inline void resetModSlot (IInstanceView& inst, int slot)
+{
+    const auto sp = synthyboy::modSlotParams (slot);
+    if (sp.source < 0 || sp.destination < 0)
+        return;
+    writePlain (inst, sp.source, 0);
+    inst.resetModSlotContent (slot);
+    for (int p : {sp.destination, sp.amount, sp.power, sp.bipolar, sp.stereo, sp.bypass, sp.auxSource, sp.auxInv, sp.auxPower, sp.auxOutput, sp.rise, sp.fall, sp.delay, sp.delayBeats, sp.delaySync})
+        if (p >= 0)
+            writePlain (inst, p, info (p).def);
+}
+
+/** Claim a reusable slot. An imported incomplete route may still own a curve even without scalar bindings.
+    Queue its reset and skip it until the engine and committed snapshot have been updated. */
+inline int allocateModSlot (IInstanceView& inst)
+{
+    const auto content = inst.content();
+    for (int slot = freeSlot (inst); slot >= 0; slot = freeSlot (inst, slot + 1))
+    {
+        if (content && std::any_of (content->modCurves.begin(), content->modCurves.end(),
+                                    [slot] (const auto& c) { return c.slot == slot + 1; }))
+        {
+            resetModSlot (inst, slot);
+            continue;
+        }
+        return slot;
+    }
+    return -1;
+}
+
+/** Replay active dependencies in the compiler's slot order. Test the candidate last
+    so filling a hole cannot silently displace an existing higher-numbered route. */
+inline void collectDependencies (const IInstanceView& v, synthyboy::synth::ModRouteGraph& graph) noexcept
+{
+    for (int s = 0; s < kMaxTargetSlots; ++s)
+    {
+        const auto sp = synthyboy::modSlotParams (s);
+        const int source = static_cast<int> (std::lround (v.param (sp.source)));
+        if (source <= 0 || source >= kSourceIds || (sp.bypass >= 0 && v.param (sp.bypass) >= 0.5f))
+            continue;
+        const int param = synthyboy::modDestinationParamIndex (static_cast<size_t> (std::lround (v.param (sp.destination))));
+        if (param < 0)
+            continue;
+        const int aux = sp.auxSource >= 0 ? static_cast<int> (std::lround (v.param (sp.auxSource))) : 0;
+        graph.connect (s, source, graph.ownerOf (param), aux);
+    }
+}
+
 /** Add a target to the first free slot. The source is written last so that a slot appears whole. */
 inline int addTargetSlot (IInstanceView& inst, int source, int destination)
 {
     if (source <= 0 || destination <= 0 || slotOfPair (inst, source, destination) >= 0)
         return -1;
-    const int slot = freeSlot (inst);
+    const int slot = allocateModSlot (inst);
     if (slot < 0)
         return -1;
     const int param = synthyboy::modDestinationParamIndex (static_cast<size_t> (destination));
+    if (param < 0)
+        return -1;
+    synthyboy::synth::ModRouteGraph graph;
+    collectDependencies (inst, graph);
+    if (! graph.allows (slot, source, graph.ownerOf (param)))
+        return -1;
+    resetModSlot (inst, slot);
     const auto sp = synthyboy::modSlotParams (slot);
     writePlain (inst, sp.destination, destination);
     writePlain (inst, sp.amount, 50.0);
@@ -466,7 +526,7 @@ inline int targetPosition (const IInstanceView& inst, int source, int slot) noex
     {
         const auto sp = synthyboy::modSlotParams (i);
         if (sp.source >= 0 && sp.destination >= 0 && std::lround (inst.param (sp.source)) == source
-            && std::lround (inst.param (sp.destination)) > 0)
+            && (std::lround (inst.param (sp.destination)) > 0 || inst.externalTargetPresent(i)))
             ++position;
     }
     return position;

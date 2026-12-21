@@ -4,24 +4,25 @@
 #pragma once
 #include "core.h"
 namespace synthyboy_mpc::ui::voicelayout {
-constexpr Rect kRandPan { 20, 406, 116, 146 };
-constexpr Rect kRandDetune { 140, 406, 116, 146 };
-constexpr Rect kRandCutoff { 260, 406, 116, 146 };
-constexpr Rect kRandEnv { 380, 406, 116, 146 };
-constexpr Rect kRandDetune10x { 20, 558, 236, 56 };
-constexpr Rect kScaleEnv { 528, 484, 170, 132 };
-constexpr Rect kScaleLFO { 706, 484, 170, 132 };
-constexpr Rect kScaleLFOMode { 528, 400, 348, 80 };
-constexpr Rect kOscA { 908, 402, 172, 64 };
-constexpr Rect kOscB { 1088, 402, 172, 64 };
-constexpr Rect kOscC { 908, 472, 172, 64 };
-constexpr Rect kOscD { 1088, 472, 172, 64 };
-constexpr Rect kOscNoise { 908, 542, 172, 64 };
-constexpr Rect kLength { 788, 4, 200, 56 };
+constexpr Rect kRandPan { 20, 396, 116, 168 };
+constexpr Rect kRandDetune { 140, 396, 116, 168 };
+constexpr Rect kRandCutoff { 260, 396, 116, 168 };
+constexpr Rect kRandEnv { 380, 396, 116, 168 };
+constexpr Rect kRandDetune10x { 20, 564, 236, 56 };
+constexpr Rect kScaleEnv { 528, 396, 124, 168 };
+constexpr Rect kScaleLFO { 652, 396, 124, 168 };
+constexpr Rect kScaleLFOMode { 776, 416, 100, 126 };
+constexpr Rect kOscA { 908, 396, 172, 64 };
+constexpr Rect kOscB { 1088, 396, 172, 64 };
+constexpr Rect kOscC { 908, 466, 172, 64 };
+constexpr Rect kOscD { 1088, 466, 172, 64 };
+constexpr Rect kOscNoise { 908, 536, 172, 64 };
+constexpr Rect kEnable { 1000, 0, 240, 56 };
+constexpr Rect kLength { 426, 8, 200, 40 };
 constexpr Rect kRowList { 20, 98, 240, 208 };
-constexpr Rect kStepSelect { 560, 4, 220, 56 };
-constexpr Rect kStepValue { 996, 4, 228, 56 };
+constexpr Rect kStepSelect { 198, 8, 220, 40 };
 constexpr Rect kSequenceGrid { 268, 94, 996, 206 };
+constexpr Rect stepKnob (int step) noexcept { return { 286 + 124 * step, 130, 90, 90 }; }
 constexpr int kStepPad = 4;
 constexpr int kStepGap = 6;
 constexpr Rect kBlockSequence { 8, 66, 1264, 296 };

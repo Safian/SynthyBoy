@@ -13,7 +13,18 @@ constexpr int kLastFrame = Osc;
 enum Field { Back, Add, Page, FirstRow };
 enum RowField { Amount, Polarity, Active, Remove, RowFields };
 constexpr int kRows = 6, kFields = FirstRow + kRows * RowFields;
-constexpr int kView = kFields, kPageGate = kView + 1, kRowGate = kPageGate + 1, kHandles = kRowGate + kRows;
+// Positions 1 through 7 select the first unused row or the lane below a full page.
+constexpr int kAddInToolbar = kRows + 2;
+// Add.target identifies the command behind the shared button. LFO/RND open the
+// native picker directly so the host can keep the row editor bound under it.
+enum AddRoute { ScreenAdd, PickSource, PickTarget };
+constexpr bool sharedAdd (Owner owner, bool nativePick, bool hasCapacity) noexcept
+{
+    return hasCapacity && (owner != Lfo || ! nativePick);
+}
+constexpr int kView = kFields, kPageGate = kView + 1, kRowGate = kPageGate + 1, kPrevPage = kRowGate + kRows, kHandles = kPrevPage + 1;
+// The skin's Next button writes 1 to the Page handle and its Previous button writes 1 to kPrevPage: a Button of a group writes 1 when pressed (measured: the Previous button of the pair wrote 1.0, never 1/3),
+// so the direction is the handle, not the value.
 static_assert (kHandles == kModTargetsHandles);
 constexpr int frame (Owner owner) noexcept { return owner == PlayLfo || owner == PlayOsc ? PlayEnv : owner; }
 constexpr int field (int row, RowField part) noexcept { return FirstRow + row * RowFields + part; }
@@ -53,6 +64,12 @@ public:
     }
 
     Mode mode() const noexcept { return modeForHost_.load (std::memory_order_acquire); }
+
+    bool canOpenPicker (Snapshot link, uint64_t preset) const noexcept
+    {
+        return presetForHost_.load (std::memory_order_acquire) == preset && ! suspended()
+            && ! needsReport (link) && at (Add).link == link.link;
+    }
 
     void post (Snapshot link, float value, uint64_t preset) noexcept
     {

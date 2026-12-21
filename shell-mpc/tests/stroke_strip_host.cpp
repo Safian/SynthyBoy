@@ -35,7 +35,7 @@ struct Pt
     float x = 0.0f, y = 0.0f;
 };
 
-// The old strip builder before the fix (from gpu-helper/main.cpp with miter clamping)
+// The old strip builder before the fix (from the GPU helper with miter clamping)
 template <typename Point, typename Emit>
 void buildStrokeStripOld (const Point* pts, size_t m, float half, float soft, Emit&& emit)
 {

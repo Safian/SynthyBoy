@@ -1,4 +1,4 @@
-// effClose must not hang the host, and no callback may reach it too early or too late (robustness review F5, F12, F2). The overlay plugin is loaded like the host loads it and given a host callback that BLOCKS.
+// effClose must not hang the host, and no callback may reach it too early or too late. The overlay plugin is loaded like the host loads it and given a host callback that BLOCKS.
 //   A  the display thread is inside audioMasterAutomate / UpdateDisplay and the host call does not return: effClose returns within the limit, no new host call starts after effClose began, and when the
 //      host call finally returns the abandoned instance ends by itself (AddressSanitizer: no use after free).
 //   B  no host callback (other than the identification call) before the host has called the dispatcher once: the pointer is not known to the host yet.

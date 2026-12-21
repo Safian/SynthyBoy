@@ -1,4 +1,4 @@
-// SynthyBoy - measurement helper: the statistics of a benchmark run (percentile rule of bench/tier_bench.cpp, summary, spread between passes) and the
+// SynthyBoy - measurement helper: the statistics of a benchmark run (percentile rule of bench/tier_bench.cpp, summary) and the
 // validity of a run (a run disturbed by the scheduler, the frequency governor, page faults or heat is marked INVALID, never averaged in).
 // Header-only, no engine dependency.
 // Copyright (C) 2026 Safian Szabolcs
@@ -57,18 +57,6 @@ inline Summary summarize (std::vector<double> values, double budget)
     }
     s.mean = sum / static_cast<double> (values.size());
     return s;
-}
-
-/** (max - min) / median of the values of several passes; 0 when there are none or the median is 0. */
-inline double spreadRelative (std::vector<double> passes)
-{
-    if (passes.empty())
-        return 0.0;
-    std::sort (passes.begin(), passes.end());
-    const double med = medianSorted (passes);
-    if (med == 0.0)
-        return 0.0;
-    return (passes.back() - passes.front()) / med;
 }
 
 struct RunHealth

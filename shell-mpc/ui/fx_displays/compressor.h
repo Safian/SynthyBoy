@@ -66,7 +66,7 @@ inline void drawCompressor (Pen& p, gpu::SceneBuilder& sb, const Rect& frame, co
         if (comp.bands == 0)
         {
             p.line (static_cast<float> (lx), static_cast<float> (plot.y + 8), static_cast<float> (lx + 14), static_cast<float> (plot.y + 8), 2.0f, p.c (kCol[b], active ? 255 : 170));
-            p.textLeft ({ lx + 18, plot.y, 46, 16 }, kName[b], T.fSmall, p.c (active ? T.text : T.textDim, 255), T.fMin);
+            p.textLeft ({ lx + 18, plot.y, 46, 16 }, kName[b], T.fSmall, p.c (active ? T.text : T.textDim, 255), T.fMin, T.faceSmall);
             lx += 68;
         }
     }

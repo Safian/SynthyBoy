@@ -40,9 +40,8 @@ class LabelTests(unittest.TestCase):
 
     def test_dial_size_table_keeps_the_tokens(self):
         sizes = label.dial_sizes(entry("label", "label"))
-        self.assertEqual([s["token"] for s in sizes], [f"label.dial.{d}" for d in (36, 40, 48, 56, 90)])
-        self.assertEqual([s["diameter"] for s in sizes], [36, 40, 48, 56, 90])
-        self.assertEqual([s["proposal"] for s in sizes], [True, False, True, True, False])
+        self.assertEqual([s["token"] for s in sizes], [f"label.dial.{d}" for d in (40, 90)])
+        self.assertEqual([s["diameter"] for s in sizes], [40, 90])
         for s in sizes:
             self.assertLess(s["caption"], s["value"])
             self.assertFalse((NATIVE / "label/img" / f"label-dial-{s['id']}.png").exists())
@@ -137,18 +136,18 @@ class DropdownTests(unittest.TestCase):
         top = [x for y in range(0, 10) for x in range(220) if image.getpixel((x, y))[3] > 120]
         self.assertLessEqual(min(top), 2)
 
-    def test_shaded_fill_has_the_voice_selector_contrast_and_neon_is_untouched(self):
-        face = selector.render_dropdown_face(220, 48, look="shaded", size="selector.dropdown.size.48").convert("RGB")
+    def test_shaded_fill_has_the_voice_selector_contrast(self):
+        face = selector.render_dropdown_face(220, 48, size="selector.dropdown.size.48").convert("RGB")
         self.assertEqual(face.getpixel((20, 8)), (20, 26, 56))    # constant upper part: #141a38
         self.assertEqual(face.getpixel((20, 38)), (11, 15, 36))   # constant lower part: #0b0f24
         mid = face.getpixel((20, 26))                              # darkening between the two constant parts
         self.assertTrue(all(lo <= v <= hi for v, lo, hi in zip(mid, (11, 15, 36), (20, 26, 56))) and mid not in ((20, 26, 56), (11, 15, 36)))
         self.assertEqual(face.getpixel((20, 0)), (38, 46, 103))   # the thin bright keyline on top, #27306a
-        neon = selector.render_dropdown_face(220, 48)
-        self.assertEqual(neon.convert("RGB").getpixel((20, 10)), (20, 26, 56))  # theme.neon.panel0 as before
+        default_face = selector.render_dropdown_face(220, 48)
+        self.assertEqual(default_face.convert("RGB").getpixel((20, 10)), (20, 26, 56))
         self.assertEqual(style.color("selector.dropdown.top"), "#141a38")
         self.assertEqual(style.color("selector.dropdown.bottom"), "#0b0f24")
-        self.assertEqual(style.size("selector.dropdown.gradient.shaded"), style.size("selector.dropdown.gradient.neon"))
+        self.assertEqual(style.size("selector.dropdown.gradient.shaded"), style.size("control.gradient"))
 
     def test_invalid_combinations_are_refused(self):
         with self.assertRaises(ValueError):

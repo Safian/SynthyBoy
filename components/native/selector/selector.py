@@ -21,7 +21,6 @@ from components.style import (
     native_font_em as _native_font_em,
     argb as _style_argb,
     color as _style_color,
-    control_look as _control_look,
     opacity as _style_opacity,
     native_color as _style_native_color,
     rgb as _style_rgb,
@@ -34,7 +33,15 @@ import zlib
 from PIL import Image, ImageDraw, ImageFont
 
 
-def semibold(size):
+def regular(size):
+    from components.style import shared_font_path
+    font = shared_font_path("regular")
+    if not font.is_file():
+        raise FileNotFoundError(f"Font file not found: {font}")
+    return ImageFont.truetype(str(font), size)
+
+
+def bold(size):
     from components.style import shared_font_path
     font = shared_font_path()
     if not font.is_file():
@@ -172,7 +179,7 @@ def build_step_buttons(skins_dir, width, height, hit_width, labels, count, *, ne
                 draw = ImageDraw.Draw(im)
                 if label:
                     try:
-                        font = semibold(_style_size('font.label') * scale)
+                        font = bold(_style_size('font.label') * scale)
                     except Exception:
                         font = ImageFont.load_default()
                     draw.text((im.width // 2, im.height // 2), label, color,
@@ -197,28 +204,13 @@ def dropdown_asset_name(width, height):
     return f"selector_dropdown_{width}x{height}.png"
 
 
-# Dropdown face tokens per look: fill top, fill bottom, keyline top, keyline bottom, gradient span (start/end as a
-# fraction of the box height: constant above `start`, linear to `end`, constant below). "neon" is the skin's theme
-# (mod_row, FX). "shaded" is the Play-panel dropdown with the contrast of the catalogue's Voice selector: fill #141a38 to #0b0f24, keyline #27306a, the same gradient shape as "neon". Only the catalogue and the
-# Header ask for "shaded"; other components keep "neon".
-DROPDOWN_LOOKS = {
-    "neon": ("theme.neon.panel0", "theme.neon.panel1", "theme.neon.keyline", "theme.neon.keyline",
-             "selector.dropdown.gradient.neon"),
-    "shaded": ("selector.dropdown.top", "selector.dropdown.bottom", "selector.dropdown.border",
-               "selector.dropdown.border.bottom", "selector.dropdown.gradient.shaded"),
-}
-
-
-def render_dropdown_face(width, height, *, chevron=True, look="neon", size=None, inset=None, neutral=False, radius=None):
+def render_dropdown_face(width, height, *, chevron=True, size=None, inset=None, neutral=False, radius=None):
     """Reference MenuButton panel and V glyph, both inside the native touch bounds.
 
     `size` names a selector.dropdown.size.<height> token whose inset (0: the drawn box fills the slot) and chevron measures replace the default ones.
     `inset` overrides the inset (0: the box fills the slot, as the Play-panel selectors do). `radius` overrides the corner radius (the Play selectors use radius.control). `neutral` is the inactive / read-only
     face (selector.neutral.surface and border, flat grey): the Play OSC source selector and the disabled variants."""
-    if look == "neon" and _control_look() == "shaded":
-        look = "shaded"   # the skin default follows control.look
-    top_token, bottom_token, keyline_token, keyline_bottom_token, gradient_token = DROPDOWN_LOOKS[look]
-    span = _style_size(gradient_token)
+    span = _style_size("selector.dropdown.gradient.shaded")
     geometry = _style_size("selector.dropdown")
     if size:
         geometry.update({k: v for k, v in _style_size(size).items() if k == "inset" or k.startswith("chevron_")})
@@ -228,8 +220,8 @@ def render_dropdown_face(width, height, *, chevron=True, look="neon", size=None,
     inset_px = geometry["inset"] if inset is None else inset
     inset = inset_px * scale
     radius = round((theme["rControl"] if radius is None else radius) * scale)
-    fill = (_style_rgb(top_token), _style_rgb(bottom_token))
-    line = (_style_rgb(keyline_token), _style_rgb(keyline_bottom_token))
+    fill = (_style_rgb("selector.dropdown.top"), _style_rgb("selector.dropdown.bottom"))
+    line = (_style_rgb("selector.dropdown.border"), _style_rgb("selector.dropdown.border.bottom"))
     if neutral:
         fill = (_style_rgb("selector.neutral.surface"),) * 2
         line = (_style_rgb("selector.neutral.border"),) * 2
@@ -246,17 +238,15 @@ def render_dropdown_face(width, height, *, chevron=True, look="neon", size=None,
 
 
 def dropdown_definition(width, height, *, actions, skins_dir=None, value_handle="Data", value_name="Value",
-                        remaps=(), filename=None, frame_name="Selector face", look="neon", size=None):
+                        remaps=(), filename=None, frame_name="Selector face", size=None):
     """A native value selector whose caller owns all commands and value bindings."""
     filename = filename or dropdown_asset_name(width, height)
-    if look != "neon":
-        filename = filename.replace(".png", f"_{look}.png")
     if size:
         filename = filename.replace(".png", f"_{size.rsplit('.', 1)[-1]}.png")
     if skins_dir is not None:
         directory = Path(skins_dir)
         directory.mkdir(parents=True, exist_ok=True)
-        save_png_filter0(render_dropdown_face(width, height, look=look, size=size), directory / filename)
+        save_png_filter0(render_dropdown_face(width, height, size=size), directory / filename)
     style = _style_size("selector.dropdown")
     inset = style["inset"]
     left = inset + style["text_inset"]
@@ -300,7 +290,6 @@ def selector_definition(
     neighbors=(),
     steps=0,
     play_face=False,
-    dropdown_look="neon",
     dropdown_size=None,
 ):
     """Creates a shared native MPC selector definition with support for all variants."""
@@ -354,7 +343,7 @@ def selector_definition(
                 action["handleName"] = title
         native = dropdown_definition(width, height, skins_dir=skins_dir, actions=popup_definition["actions"],
                                     value_handle=title, value_name=label_name, filename=filename, frame_name=frame_name,
-                                    look=dropdown_look, size=dropdown_size)
+                                    size=dropdown_size)
         frame_child, value = native["componentsData"]
         for child in (frame_child, value):
             x, y, w, h = map(int, child["bounds"]["bounds"].split())
@@ -371,7 +360,7 @@ def selector_definition(
     if not frame:
         arrow_col = _style_rgb("selector.neutral.border") if neutral else _style_color("text.muted")
 
-        # The face is the dropdown component's box (shared gradient, control.look); only the arrows are drawn here.
+        # The face is the dropdown component's box (shared shaded gradient); only the arrows are drawn here.
         base = render_dropdown_face(width, height, chevron=not (arrows or navigable), inset=0, neutral=neutral,
                                     radius=_style_size('radius.control'))
         face = Image.new("RGBA", (width * scale, height * scale))
@@ -481,9 +470,9 @@ def render_filter_chain_face():
     draw = ImageDraw.Draw(face)
     font_size = _style_size("selector.dropdown.preview_font")
     room = w - 2 * geometry["label_pad"]
-    while font_size > 8 and draw.textlength("CHAIN", font=semibold(font_size)) > room:
+    while font_size > 8 and draw.textlength("CHAIN", font=bold(font_size)) > room:
         font_size -= 1
-    draw.text((w / 2, h / 2), "CHAIN", font=semibold(font_size), fill=_style_color("theme.neon.text"), anchor="mm")
+    draw.text((w / 2, h / 2), "CHAIN", font=bold(font_size), fill=_style_color("theme.neon.text"), anchor="mm")
     return face
 
 
@@ -535,10 +524,15 @@ def render_filter_chain_state(f1_on, f2_on):
     return chip
 
 
+def render_route_face(width, height):
+    """The textless face of a route cell: the box fills its slot (inset 0, the corner radius of a control), as the header buttons (SETUP) do."""
+    return render_dropdown_face(width, height, chevron=False, inset=0, radius=_style_size("radius.control"))
+
+
 def render_filter_route_face(*, active=True):
     """The 150 x 40 textless face of the route cell: `render_dropdown_face(..., chevron=False)`, dimmed when inactive."""
     g = _style_size("filter.route")
-    face = render_dropdown_face(g["width"], g["height"], chevron=False)
+    face = render_route_face(g["width"], g["height"])
     return face if active else dim_artwork(face)
 
 
@@ -546,7 +540,7 @@ def render_filter_route_sample(active=True, value="Filter 1"):
     """Catalogue preview of the 150 x 40 route cell (face + centred value text)."""
     g = _style_size("filter.route")
     face = render_filter_route_face(active=active)
-    font = semibold(g["font"])
+    font = (bold if active else regular)(g["font"])   # the active state is Bold, the inactive one Regular
     colour = _style_color("text.value") if active else _style_color("inactive.preview.light")
     ImageDraw.Draw(face).text((g["width"] / 2, g["height"] / 2), value, font=font, fill=colour, anchor="mm")
     return face
@@ -595,7 +589,7 @@ def render_selector_face(width, height, *, name=None, value="Sine", ellipsis=Fal
         skins = Path(tmp)
         definition = selector_definition(
             None, (width, height), skins,
-            caption_text=name, **({"dropdown_look": "shaded"} | variants),
+            caption_text=name, **variants,
         )
         result = Image.new("RGBA", (width, height))
         for item in definition["componentsData"]:
@@ -610,9 +604,9 @@ def render_selector_face(width, height, *, name=None, value="Sine", ellipsis=Fal
                 text = data.get("text", value)
                 font_height = style["font"]["height"]
                 if font_height == _style_size("selector.dropdown")["font"] and not (
-                        name or {k: v for k, v in variants.items() if k not in ("dropdown_look", "dropdown_size")}):
+                        name or {k: v for k, v in variants.items() if k != "dropdown_size"}):
                     font_height = _style_size("selector.dropdown.preview_font")
-                font = semibold(round(_native_font_em(font_height)))
+                font = bold(round(_native_font_em(font_height)))
                 draw = ImageDraw.Draw(result)
                 bounds = draw.textbbox((0, 0), text, font=font)
                 tw, th = bounds[2] - bounds[0], bounds[3] - bounds[1]
@@ -661,7 +655,7 @@ def render_dropdown_variant(width, height, value, *, label=None, placement="none
         size, font_em = None, None
     # The recipe takes a TUI font height; the host draws em = height / font.host.height.per.em.
     tui = font_em * _style_size("font.host.height.per.em") if font_em else _style_size("selector.dropdown.preview_font")
-    box = render_selector_face(width, height, value=value, justification=justification, dropdown_look="shaded",
+    box = render_selector_face(width, height, value=value, justification=justification,
                                dropdown_size=size, label_height=tui, ellipsis=True)
     if placement == "none":
         return box
@@ -708,7 +702,7 @@ def _list_cell_part(name, kind, data, rect, *, hw_focus="No", show="Show", bound
 
 
 def _list_cell_label(name, height, colour, justification, case, kind, rect, text=None, handle="Data"):
-    style = {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "SemiBold", "height": height}, "colour": colour, "justification": justification, "case": case}
+    style = {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Bold", "height": height}, "colour": colour, "justification": justification, "case": case}
     data = {"version": 1, "textStyle": style, "type": kind, "handleName": handle}
     if text is not None:
         data["text"] = text
@@ -723,6 +717,12 @@ def _variant_rect(spec, face, width):
     return f"{anchor_x + spec['inset']} {anchor_y + spec['top']} {spec.get('box_width', face_w - spec['narrow'])} {spec.get('box', face_h)}"
 
 
+def cell_caption(caption, width, face, text=None):
+    """The same native name label above a list or a radio group."""
+    return _list_cell_label(caption["name"], caption["height"], _style_argb("text.muted"), "left verticallyCentred", caption["case"], caption["kind"],
+                                      _variant_rect(caption, face, width), text, handle=caption["handle"])
+
+
 def list_cell_picture(variant, width, height):
     """The face picture of a list cell: (file name by the one naming rule, drawing function) of the variant's `picture` recipe."""
     kind = _style_size("selector.skin_list_variants")[variant]["picture"]
@@ -730,6 +730,8 @@ def list_cell_picture(variant, width, height):
         return f"selector_face_{width}x{height}.png", lambda: render_dropdown_face(width, height, inset=0, radius=_style_size("radius.control"))
     if kind == "dropdown":
         return f"selector_dropdown_{width}x{height}_40.png", lambda: render_dropdown_face(width, height, size="selector.dropdown.size.40")
+    if kind == "route":
+        return f"selector_dropdown_{width}x{height}_route.png", lambda: render_route_face(width, height)
     if kind == "flat":
         return f"selector_dropdown_{width}x{height}_flat.png", lambda: render_dropdown_face(width, height, chevron=False)
     raise ValueError(f"unknown list-cell picture recipe {kind!r}")
@@ -765,10 +767,8 @@ def list_cell_definition(row, *, skins_dir=None, disabled_picture=False):
         parts.append(_list_cell_part(variant.get("face_name", "Selector face"), "Image", {"version": 2, "imageType": "Regular", "colour": "0", "image": image}, face_rect))
     parts.append(_list_cell_label(title.get("name", "Title"), title["height"], _style_argb("text.value"), title["justification"], "Original", "Value", _variant_rect(title, face, width)))
     parts[-1]["bounds"]["showWhenDataModelInvalid"] = title.get("show", "Show")
-    caption = variant.get("caption")
-    if caption:
-        parts.append(_list_cell_label(caption["name"], caption["height"], _style_argb("text.muted"), "left verticallyCentred", caption["case"], caption["kind"],
-                                      _variant_rect(caption, face, width), row.get("caption_text"), handle=caption["handle"]))
+    if variant.get("caption"):
+        parts.append(cell_caption(variant["caption"], width, face, row.get("caption_text")))
     if not own_tap:
         button = {"version": 2, "onImage": "native_button_hit.png", "offImage": "native_button_hit.png", "buttonId": row["button_id"], "numButtonsInGroup": row["button_count"],
                   "handleName": variant["button"]["handle"], "gestureBehaviour": "Instant"}
@@ -791,7 +791,7 @@ def list_cells(skins_dir, file):
 
 # ---- The header rows of the Osc pages (title, power, the cells of the row with their Off look, the route cell) ----
 HEADER_TARGETS = "hdrTargetsButton"                           # the TARGETS button that closes an LFO / RND row
-HEADER_TARGETS_GATE = "RangedEnabling/1/6/7/{kLfoBase + 5}"   # the LFO layouts that have targets
+HEADER_TARGETS_GATE = "RangedEnabling/1/6/7/{kLfoBase + lfo::kLayout}"   # the LFO layouts that have targets
 HEADER_ALIASES = {"title": "HdrTitle", "power": "HdrPower", "on": "HdrOn", "off": "HdrOff", "page": "HdrOscGate", "targets": "HdrTargets",
                   "route": (("Data", "HdrRoute"), ("NativeActiveGate1", "HdrGate1"), ("NativeActiveGate2", "HdrGate2"), ("ListOpen", "HdrRouteList"))}
 HEADER_POWER = ("hdr_power_on_40x40.png", "hdr_power_off_40x40.png")
@@ -820,21 +820,21 @@ def header_member(cell, skins_dir=None, *, off=True):
     picture, every label in the disabled colour; a Button becomes its disabled picture), and its pictures are drawn here (`off`)."""
     from components.native.button.button import action_cell_definition, action_pictures, disabled_button_cell, write_pictures
     from components.native.name_value.name_value import disabled_cell_definition
-    from components.native.button.button import radio_row_definition, radio_row_pictures
+    from components.native.button.button import radio_row_definition, radio_row_layout, radio_row_pictures
     radios = _style_size("button.skin_radio_rows")
     if cell in radios:
         row = radios[cell]
         width, height = row["size"]
-        count = len(row["texts"])
-        gap = _style_size("button.skin_radio_row")["gap"]
+        positions = radio_row_layout(row, height)
+        size = (max(x for x, _ in positions) + width, max(y for _, y in positions) + height)
         if off:
             for _, pictures in radio_row_pictures(row):
                 write_pictures(skins_dir, pictures, disabled=True)
-        return (count * width + (count - 1) * gap, height), disabled_button_cell(radio_row_definition(row))["componentsData"]
+        return size, disabled_button_cell(radio_row_definition(row))["componentsData"]
     lists, buttons = _style_size("selector.skin_list_cells"), _style_size("button.skin_action_cells")
     if cell in lists:
         row = lists[cell]
-        size = (row["width"], _style_size("selector.skin_list_variants")[row["variant"]]["height"])
+        size = (row["width"], row.get("y", 0) + _style_size("selector.skin_list_variants")[row["variant"]]["height"])
         return size, disabled_cell_definition(list_cell_definition(row, skins_dir=skins_dir, disabled_picture=off))["componentsData"]
     row = buttons[cell]
     pictures = action_pictures(row)
@@ -901,21 +901,23 @@ def header_row_definition(row, *, skins_dir=None):
         for member in slot:
             off_only = member.get("state") == "off"
             (width, cell_height), off_parts = header_member(member["cell"], skins_dir, off=powered)
+            y = margin + (height - cell_height) // 2
             gate = view_gate(member)
             handles = {} if off_only else remaps(member)
             if not off_only:
-                parts.append(_header_part(member["name"], member["cell"], dict(instance), (x, margin, width, cell_height), remaps=handles.items(),
+                parts.append(_header_part(member["name"], member["cell"], dict(instance), (x, y, width, cell_height), remaps=handles.items(),
                                           gates=[alias["on"]] + gate if powered else gate, focus=member.get("focus", "Yes"), show="Show" if powered else "Hide"))
             for part in off_parts if powered else ():
                 px, py, pw, ph = (int(n) for n in part["bounds"]["bounds"].split())
                 data = part["componentData"]["data"]
                 handle = data.get("handleName")
-                parts.append(_header_part(f"{member['name']} off {part['componentData']['name']}", part["componentData"]["type"], data, (x + px, margin + py, pw, ph),
+                parts.append(_header_part(f"{member['name']} off {part['componentData']['name']}", part["componentData"]["type"], data, (x + px, y + py, pw, ph),
                                           remaps=[(handle, handles[handle])] if handle else (), gates=([] if off_only else [alias["off"]]) + gate))
         x += width + gap
     if powered:
         route = _style_size("selector.skin_list_cells")[row["route"]]
-        parts.append(_header_part("Route", f"NativeActive {row['route']}", dict(instance), (row.get("route_x", x), margin, route["width"], height), remaps=alias["route"], gates=page,
+        # The route face stays centred. Its proportional ListOpen button spans both margins.
+        parts.append(_header_part("Route", f"NativeActive {row['route']}", dict(instance), (row.get("route_x", x), 0, route["width"], height + 2 * margin), remaps=alias["route"], gates=page,
                                   focus="Children", show="Hide"))
     if row.get("targets"):
         (width, cell_height), _ = header_member(HEADER_TARGETS, skins_dir, off=False)
@@ -926,12 +928,12 @@ def header_row_definition(row, *, skins_dir=None):
 
 
 # ---- The tiles of the Osc detail grid: one definition per row of the grid, every cell kind of that row stacked over the whole tile, shown by its kind gate ----
-DETAIL_TILE_KINDS = (("Uni", "oscNativeSetting_dial_uni", ()), ("Bi", "oscNativeSetting_dial_bi", ()), ("Toggle", "oscNativeSetting_toggle", ()),
+DETAIL_TILE_KINDS = (("Uni", None, ()), ("Bi", None, ()), ("Toggle", "oscNativeSetting_toggle", ()),
                      ("Action", "oscNativeSetting_action", (("Data", "DataAct"),)))
 DETAIL_TILE_MENU = ("oscDetailMenuFace", "oscNativeSetting_menuDetailValue")   # the face every menu kind shares (gate `KindMenu`), the value cell of one menu
 
 
-def detail_tile_definition(menus, kinds=None, menu_face=True, radios=(), shared_menu_face=False):
+def detail_tile_definition(menus, kinds=None, menu_face=True, radios=(), shared_menu_face=False, shared_radio_caption=False):
     """One tile of the Osc detail grid for the `menus` (indices of `oscdetail::kMenuSuffixes`) its row can show: the cell of every plain kind (`oscdetail::Kind`), the menu
     face and one value cell per menu, each gated on the alias `Kind<visual kind>` (a menu's visual kind follows `oscdetail::Action`); a menu binds
     its own handle (`oscDetailMenuOffset (menu)`) and the opener of its list. Radio groups write the tile's Data directly."""
@@ -942,13 +944,40 @@ def detail_tile_definition(menus, kinds=None, menu_face=True, radios=(), shared_
     data, opener = (host_params.parameters(*handles), host_params.list_open(*handles)) if handles else ({}, {})
     instance = {"version": 1, "handleName": "Data"}
 
+    tile = _style_size("selector.detail_tile")
+
     def layer(name, kind, gate, remaps=(), focus="Yes"):
-        part = _list_cell_part(name, kind, dict(instance), "0 0 1 1", hw_focus=focus, show="Hide", bounds_type="Proportional")
+        rect = tile["menu" if kind in DETAIL_TILE_MENU else "switch"]
+        part = _list_cell_part(name, kind, dict(instance), rect, hw_focus=focus, show="Hide")
         part["handle remapping"]["map"] = [{"key": key, "value": value} for key, value in remaps]
         part["bounds"].update(version=2, additionalInvalidatingHandles=[gate])
         return part
 
-    parts = [layer(str(kind_names[f"oscdetail::{name}"]), cell, f"Kind{kind_names[f'oscdetail::{name}']}", remaps) for name, cell, remaps in selected_kinds]
+    parts = []
+    # Compose the existing labelled-dial recipe directly: both polarities share
+    # one dynamic caption/value pair. Avoid duplicating wrappers in the tab tree.
+    from components.native.level.level import dial_label_justification, labelled_dial_definition, vertical_cell
+    dial_kinds = [name for name, cell, _ in selected_kinds if cell is None]
+    if dial_kinds:
+        rects, style, _ = vertical_cell(tile["width"])
+        labels = []
+        for name in dial_kinds:
+            polarity = "UniPolar" if name == "Uni" else "BiPolar"
+            dial, caption, value = labelled_dial_definition(rects, polarity=polarity, focus=False,
+                                                            justification=dial_label_justification(rects), **style)["componentsData"]
+            gate = f"Kind{kind_names[f'oscdetail::{name}']}"
+            dial["componentData"]["name"] = name
+            dial["bounds"].update(version=2, showWhenDataModelInvalid="Hide", additionalInvalidatingHandles=[gate])
+            parts.append(dial)
+            if not labels:
+                labels = [caption, value]
+        for label in labels:
+            label["componentData"]["data"]["handleName"] = "Data"
+            gate = "KindDial" if len(dial_kinds) == 2 else f"Kind{kind_names[f'oscdetail::{dial_kinds[0]}']}"
+            label["bounds"].update(version=2, showWhenDataModelInvalid="Hide", additionalInvalidatingHandles=[gate])
+            parts.append(label)
+    parts.extend(layer(str(kind_names[f"oscdetail::{name}"]), cell, f"Kind{kind_names[f'oscdetail::{name}']}", remaps)
+                 for name, cell, remaps in selected_kinds if cell is not None)
     if menu_face and (not radios or shared_menu_face):
         parts.append(layer("Menu face", DETAIL_TILE_MENU[0], "KindMenu", focus="No"))
     first_menu = kind_names["oscdetail::Action"] + 1
@@ -963,19 +992,24 @@ def detail_tile_definition(menus, kinds=None, menu_face=True, radios=(), shared_
         kinds = host_params.offsets(*(f"oscdetail::kind (oscdetail::{raw})" for raw, _, _ in radios))
         for raw, definition, caption in radios:
             gate = f"Kind{kinds[f'oscdetail::kind (oscdetail::{raw})']}"
-            label = _list_cell_label(caption, _style_size("font.caption"), _style_argb("text.muted"), "left verticallyCentred",
-                                     "Original", "Text", layout["caption"], caption)
             group = _list_cell_part(definition, definition, dict(instance), layout["buttons"], hw_focus="Children", show="Hide")
-            for part in (label, group):
-                part["bounds"].update(version=2, additionalInvalidatingHandles=[gate])
-                parts.append(part)
+            # A null caption uses the active field's name on the shared radio tile.
+            dynamic = caption is None
+            if raw == radios[0][0] or not (shared_radio_caption or dynamic):
+                label = _list_cell_label(caption or "Radio caption", _style_size("font.caption"), _style_argb("text.muted"), "left verticallyCentred",
+                                         "Original", "Name" if dynamic else "Text", layout["caption"], caption)
+                caption_gate = "RadioCaption" if dynamic else "ModeCaption" if shared_radio_caption else gate
+                label["bounds"].update(version=2, additionalInvalidatingHandles=[caption_gate])
+                parts.append(label)
+            group["bounds"].update(version=2, additionalInvalidatingHandles=[gate])
+            parts.append(group)
     return passive_layer(parts)
 
 
 def detail_tiles(skins_dir, file):
     """The detail tiles of `selector.skin_detail_tiles` (key -> file, menus) that live in skin/`file`: {definition key: definition}."""
     return {key: detail_tile_definition(row["menus"], kinds=row.get("kinds"), menu_face=row.get("menu_face", True), radios=row.get("radios", ()),
-                                        shared_menu_face=row.get("shared_menu_face", False))
+                                        shared_menu_face=row.get("shared_menu_face", False), shared_radio_caption=row.get("shared_radio_caption", False))
             for key, row in _style_size("selector.skin_detail_tiles").items() if row["file"] == file}
 
 
@@ -1001,7 +1035,7 @@ def number_menu_cell_definition(row, *, skins_dir=None):
     pad = look["pad"]
     title_rect = f"{pad} {face_y + pad} {width - 2 * pad} {look['title_box']}"
     caption_rect = f"{pad} {face_y + pad + look['title_box']} {width - 2 * pad} {look['caption_box']}"
-    actions = number_actions(popup=POPUP_NUMBER_MENU)
+    actions = number_actions(popup=row.get("popup", POPUP_NUMBER_MENU))
     parts = [_list_cell_part("Selector face", "Image", {"version": 2, "imageType": "Regular", "colour": "0", "image": image}, f"0 {face_y} {width} {box}"),
              _list_cell_label("Title", look["title_height"], _style_argb("text.value"), centre, "Original", "Value", title_rect),
              _list_cell_label("Name", look["caption_height"], _style_argb("text.muted"), centre, "Original", "Text", caption_rect, row["caption_text"])]

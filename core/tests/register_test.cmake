@@ -1,4 +1,4 @@
-# SynthyBoy - core tests: how the ctest entries of a test executable are registered. Included by core/CMakeLists.txt before the packages (formula, ...) and core/tests.
+# SynthyBoy - core tests: how the ctest entries of a test executable are registered. Included by core/CMakeLists.txt before the packages and core/tests.
 # Copyright (C) 2026 Safian Szabolcs
 # SPDX-License-Identifier: AGPL-3.0-or-later
 

@@ -1,4 +1,4 @@
-# Multiwave engine implementation
+# SynthyBoy engine implementation
 
 The engine implements [`IEngine`](../include/synthyboy/engine.h). See [architecture](../../docs/ARCHITECTURE.md) for signal flow, state and real-time contracts.
 
@@ -10,7 +10,7 @@ The engine implements [`IEngine`](../include/synthyboy/engine.h). See [architect
 | `matrix/` | Slot and auxiliary-source evaluation, destination laws and modulation |
 | `voice/` | Voice lifecycle, tuning, parameter setup, oscillators, filters and routing |
 | `fx/` | Effect modules, shared instance pool, racks, splitters and latency compensation |
-| `engine.*` | Instance events, voice allocation, control grid and master output |
+| `synth_engine.*` and `synth_engine_*.cpp` | Instance events, voice allocation, control grid and master output |
 | `engine_support.*` | Parameters implemented by the engine |
 
 ## Timing
@@ -21,7 +21,7 @@ Control events use the absolute sample grid. Envelopes, LFOs and matrix advance 
 
 Use the [content store contract](../../docs/ARCHITECTURE.md#5-content-packs) for state and decode. The audio thread announces the immutable content it reads; reclamation waits until a set is neither current nor announced. A type change of a sample-based `LibOsc` fades between players. Voice pool allocation and wavetable storage are described in [platform memory](../../docs/dsp-knowledge/platform-key61.md).
 
-Every `FxModule` uses the same DSP from the fixed chain slot or the shared `FxPool`. Convolve builds on the helper thread from an installed impulse. Compensation delays in `fx_latency.h` align the mixer paths for Bode and the limiter. See the [FX budget](../../docs/dsp-knowledge/fx-budget.md) and [effect tests](../tests/test_fx.cpp).
+Every `FxModule` uses the same DSP from the fixed chain slot or the shared `FxPool`. Convolve builds on the helper thread from an installed impulse. Compensation delays in `fx_latency.h` align the mixer paths for Bode and the limiter. See the [FX budget](../../docs/dsp-knowledge/fx-budget.md) and [effect tests](../tests/test_fx_common.h) (`test_fx_*.cpp`).
 
 ## Engine readouts for display
 

@@ -37,7 +37,7 @@ struct Pair
     int latencyNow = 0;
 };
 
-synth::SynthEngine& synthOf (IEngine& e) { return *dynamic_cast<synth::SynthEngine*> (&e); }
+synth::SynthEngine& synthOf (IEngine& e) { return *static_cast<synth::SynthEngine*> (&e); }
 
 void setBoth (Pair& p, const char* key, float v)
 {
@@ -51,8 +51,8 @@ void setBoth (Pair& p, const char* key, float v)
 Pair makePair (Tier tier)
 {
     Pair p;
-    p.keyed = createSynthEngine();
-    p.plain = createSynthEngine();
+    p.keyed = createEngine();
+    p.plain = createEngine();
     setSavingsOff (*p.plain, synth::kSavingLatencyKey);
     for (auto* e : { p.keyed.get(), p.plain.get() })
     {

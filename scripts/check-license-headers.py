@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Usage: check-license-headers.py [--root DIR] [--fix]
 
-Every tracked source file (*.h *.cpp *.inc *.py *.sh *.cmake CMakeLists.txt) carries the two header lines
+Every tracked source file (*.h *.c *.cpp *.inc *.py *.sh *.cmake CMakeLists.txt) carries the two header lines
 `Copyright (C) 2026 Safian Szabolcs` and `SPDX-License-Identifier: AGPL-3.0-or-later` in its comment syntax.
 Lists the files that lack one of them (exit 1). With --fix the missing line(s) are inserted after the shebang and the
 first description comment line, or at the top; a second run changes nothing. The areas other people's code lives in
@@ -17,7 +17,7 @@ from pathlib import Path
 
 COPYRIGHT = "Copyright (C) 2026 Safian Szabolcs"
 SPDX = "SPDX-License-Identifier: AGPL-3.0-or-later"
-SUFFIXES = (".h", ".cpp", ".inc", ".py", ".sh", ".cmake")
+SUFFIXES = (".h", ".c", ".cpp", ".inc", ".py", ".sh", ".cmake")
 SKIP = ("skin/", "content/", "tools/xl-commit-shim/")
 
 
@@ -31,7 +31,7 @@ def tracked_sources(root: Path):
 
 
 def comment_prefix(name: str) -> str:
-    return "//" if name.endswith((".h", ".cpp", ".inc")) else "#"
+    return "//" if name.endswith((".h", ".c", ".cpp", ".inc")) else "#"
 
 
 def fixed_text(name: str, text: str) -> str:
@@ -60,7 +60,8 @@ def main() -> int:
         if not path.is_file():
             continue
         text = path.read_text(encoding="utf-8", errors="replace")
-        if COPYRIGHT in text and SPDX in text:
+        head = "\n".join(text.splitlines()[:40])  # the header comment (a long file description may stand above the two lines), not a mention further down
+        if COPYRIGHT in head and SPDX in head:
             continue
         bad.append(name)
         if args.fix:

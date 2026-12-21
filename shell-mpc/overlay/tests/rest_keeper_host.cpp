@@ -136,7 +136,7 @@ int main()
         gpu::SceneData scene {};
         scene.numOps = 3;
 
-        check (! rk.tryRest (0.0, tgt, true, scene, verify), "does not rest before kRestDelayMs");
+        check (! rk.tryRest (0.0, tgt, true, scene, verify), "does not rest at the first sighting of the settled target");
         check (! rk.tryRest (200.0, tgt, false, scene, verify), "does not rest while planeShows is false (delayed ack)");
         check (rk.tryRest (200.0, tgt, true, scene, verify) && rk.resting(), "rests once settled AND planeShows");
         check (rk.bakedBufferCount() == 2 && rk.skippedBackBuffers() == 1, "front + matching back buffer baked, foreign back buffer skipped");
@@ -180,11 +180,13 @@ int main()
 
         host.bufs_[0].tag = 1;
         host.bufs_[0].writable = false;
+        rk.tryRest (250.0, tgt, false, scene, verify);   // a new frame is in flight: the failed bake may be tried again
         rk.tryRest (300.0, tgt, true, scene, verify);
         check (! rk.tryRest (500.0, tgt, true, scene, verify) && rk.live(), "unwritable front degrades cleanly without hiding GPU");
 
         host.bufs_[0].writable = true;
         plane.allowCopy = false;
+        rk.tryRest (550.0, tgt, false, scene, verify);
         rk.tryRest (600.0, tgt, true, scene, verify);
         check (! rk.tryRest (800.0, tgt, true, scene, verify) && rk.live(), "copyPlanePicture failure degrades cleanly");
     }

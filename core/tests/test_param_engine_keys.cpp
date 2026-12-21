@@ -40,7 +40,7 @@ TEST (every_key_is_stored_and_read_back_by_the_engine_and_audio_stays_finite)
     for (const auto& c : sbtest::engineCases())
     {
         sbtest::state().context = c.name;
-        auto e = sbtest::makeEngine (c);
+        auto e = sbtest::makeEngine();
         CHECK (e != nullptr);
         if (e == nullptr)
             continue;

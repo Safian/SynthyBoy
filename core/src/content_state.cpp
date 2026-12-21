@@ -10,6 +10,7 @@
 #include <cstring>
 #include <iterator>
 
+#include "safe_path.h"
 #include "synthyboy/modulation.h"
 
 namespace synthyboy
@@ -44,39 +45,7 @@ bool inRange (double v, double lo, double hi) noexcept
     return std::isfinite (v) && v >= lo && v <= hi;
 }
 
-bool plainString (const std::string& s, size_t maxBytes) noexcept
-{
-    if (s.size() > maxBytes)
-        return false;
-    for (const char c : s)
-        if (static_cast<unsigned char> (c) < 0x20)
-            return false;
-    return true;
-}
-
-/** A relative path inside a content pack: no drive, no absolute path, no back slash, no ".." segment. */
-bool safePath (const std::string& s) noexcept
-{
-    if (! plainString (s, kMaxContentStringBytes))
-        return false;
-    if (s.empty())
-        return true;
-    if (s[0] == '/' || s.find ('\\') != std::string::npos || s.find (':') != std::string::npos)
-        return false;
-    // Allocation-free segment scan (upholds noexcept).
-    size_t pos = 0;
-    while (pos <= s.size())
-    {
-        const size_t next = s.find ('/', pos);
-        const size_t len = (next == std::string::npos) ? (s.size() - pos) : (next - pos);
-        if (len == 2 && s[pos] == '.' && s[pos + 1] == '.')
-            return false;
-        if (next == std::string::npos)
-            break;
-        pos = next + 1;
-    }
-    return true;
-}
+bool plainString (const std::string& s, size_t maxBytes) noexcept { return isPlainContentString (s, maxBytes); }
 
 bool sha256Ok (const std::string& s) noexcept
 {
@@ -92,7 +61,7 @@ bool sha256Ok (const std::string& s) noexcept
 
 bool refOk (const ContentFileRef& r) noexcept
 {
-    return safePath (r.pack) && safePath (r.file) && sha256Ok (r.sha256) && plainString (r.name, kMaxContentStringBytes);
+    return isSafeRelativePath (r.pack, true) && isSafeRelativePath (r.file, true) && sha256Ok (r.sha256) && plainString (r.name, kMaxContentStringBytes);
 }
 
 bool knownSource (const std::string& key) noexcept
@@ -137,7 +106,7 @@ bool operator== (const StateContent& a, const StateContent& b) noexcept
                        { return x.osc == y.osc && same (x.ref, y.ref) && x.author == y.author && x.frames == y.frames; })
         && sameVector (a.samples, b.samples, [] (const ContentSample& x, const ContentSample& y)
                        { return x.osc == y.osc && same (x.ref, y.ref) && x.sampleRate == y.sampleRate && x.frames == y.frames
-                             && x.channels == y.channels && x.slices == y.slices; })
+                             && x.channels == y.channels && x.slices == y.slices && x.origin == y.origin; })
         && sameVector (a.lfoShapes, b.lfoShapes, [] (const ContentLfoShape& x, const ContentLfoShape& y)
                        { return x.lfo == y.lfo && x.name == y.name && x.smooth == y.smooth && x.loopPoint == y.loopPoint && x.gridX == y.gridX && x.gridY == y.gridY
                                 && x.linkCycleEnds == y.linkCycleEnds && x.linkLoopEnds == y.linkLoopEnds
@@ -159,10 +128,11 @@ bool operator== (const StateContent& a, const StateContent& b) noexcept
         && sameVector (a.spectralFilters, b.spectralFilters, [] (const ContentRemap& x, const ContentRemap& y)
                        { return x.osc == y.osc && x.slot == y.slot && x.name == y.name
                              && sameVector (x.points, y.points, [] (const ContentPoint& p, const ContentPoint& q) { return p == q; }); })
-        && sameVector (a.instruments, b.instruments, [] (const ContentInstrument& x, const ContentInstrument& y) { return x.osc == y.osc && same (x.ref, y.ref) && x.zones == y.zones; })
+        && sameVector (a.instruments, b.instruments, [] (const ContentInstrument& x, const ContentInstrument& y) { return x.osc == y.osc && same (x.ref, y.ref) && x.zones == y.zones && x.origin == y.origin; })
         && sameVector (a.modCurves, b.modCurves, [] (const ContentModCurve& x, const ContentModCurve& y)
                        { return x.slot == y.slot && x.auxPoints == y.auxPoints
                              && sameVector (x.points, y.points, [] (const ContentPoint& p, const ContentPoint& q) { return p == q; }); })
+        && a.externalTargets == b.externalTargets
         && std::equal (std::begin (a.macroNames), std::end (a.macroNames), std::begin (b.macroNames))
         && a.arp.enabled == b.arp.enabled && a.arp.mode == b.arp.mode && a.arp.beatSync == b.arp.beatSync && a.arp.dotted == b.arp.dotted
         && a.arp.rate == b.arp.rate && a.arp.gatePercent == b.arp.gatePercent && a.arp.transposeRange == b.arp.transposeRange
@@ -190,6 +160,11 @@ bool validateContent (const StateContent& c) noexcept
         return true;
     };
 
+    uint64_t externalMask = 0;
+    if (c.externalTargets.size() > 64) return false;
+    for (const auto& t : c.externalTargets)
+        if (!t.valid() || !markBit (externalMask, t.slot)) return false;
+
     if (c.wavetables.size() > static_cast<size_t> (kMaxContentWavetables))
         return false;
     uint64_t oscMask = 0;
@@ -204,7 +179,8 @@ bool validateContent (const StateContent& c) noexcept
     for (const auto& s : c.samples)
     {
         if (s.osc < 1 || s.osc > kNoiseSampleOsc || ! markBit (oscMask, s.osc - 1) || ! refOk (s.ref) || s.sampleRate < 0 || s.sampleRate > 768000
-            || s.frames < 0 || s.frames > (1 << 30) || s.channels < 0 || s.channels > 2 || s.slices.size() > static_cast<size_t> (kMaxSampleSlices))
+            || s.frames < 0 || s.frames > (1 << 30) || s.channels < 0 || s.channels > 2 || s.slices.size() > static_cast<size_t> (kMaxSampleSlices)
+            || ! plainString (s.origin, kMaxContentStringBytes))
             return false;
         float previous = 0.0f;
         for (const float v : s.slices)
@@ -295,7 +271,7 @@ bool validateContent (const StateContent& c) noexcept
         return false;
     uint64_t instrumentMask = 0;
     for (const auto& in : c.instruments)
-        if (in.osc < 1 || in.osc > 4 || ! markBit (instrumentMask, in.osc - 1) || ! refOk (in.ref) || in.zones < 0 || in.zones > 4096)
+        if (in.osc < 1 || in.osc > 4 || ! markBit (instrumentMask, in.osc - 1) || ! refOk (in.ref) || in.zones < 0 || in.zones > kMaxContentInstrumentZones || ! plainString (in.origin, kMaxContentStringBytes))
             return false;
 
     if (c.modCurves.size() > static_cast<size_t> (kMaxContentModCurves))

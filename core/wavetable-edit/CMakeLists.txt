@@ -14,7 +14,7 @@ target_include_directories(synthyboy_wtedit
 target_compile_features(synthyboy_wtedit PUBLIC cxx_std_17)
 set_target_properties(synthyboy_wtedit PROPERTIES POSITION_INDEPENDENT_CODE ON CXX_EXTENSIONS OFF)
 
-target_compile_options(synthyboy_wtedit PRIVATE -Wall -Wextra -Wpedantic -ffp-contract=off)
+synthyboy_apply_cxx_flags(synthyboy_wtedit)
 
 target_link_libraries(synthyboy_core PUBLIC synthyboy_wtedit)
 

@@ -23,11 +23,16 @@ import os
 import statistics
 import subprocess
 import sys
+import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, "..", "..", "..", "scripts"))
+from device_config import lock_name
+
 MPC_SCREEN_PATH = os.path.normpath(os.path.join(HERE, "..", "mpc-open-screen", "mpc-screen.py"))
-# the device tools and the device locks: the environment variable MPC_TOOLS, else .hw-local/mpc-tools next to the checkout
-LOCK_DIR_BASE = os.environ.get("MPC_TOOLS") or os.path.normpath(os.path.join(HERE, "..", "..", "..", "..", ".hw-local", "mpc-tools"))
+# the device tools and the device locks: the environment variable MPC_TOOLS, else the workspace store (scripts/workspace_path.py)
+LOCK_DIR_BASE = os.environ.get("MPC_TOOLS") or subprocess.check_output(
+    [sys.executable, os.path.join(HERE, "..", "..", "..", "scripts", "workspace_path.py"), "mpc-tools"], text=True).strip()
 STATUS = "/tmp/synthyboy-overlay-status.txt"
 
 SCRIPT_HEAD = r'''#!/bin/sh
@@ -66,8 +71,15 @@ def load_mpc_screen():
 def page_keys(ms, dev, target_view):
     """Go to a view (safe navigation), read the footer and return {key index: x} of the function keys on this footer page."""
     ms.navigate(dev, target_view)
-    cells = dev.footer()
-    view = dev.status()[1]
+    deadline = time.monotonic() + 5.0
+    while True:
+        cells = dev.footer()
+        view = dev.status()[1]
+        if view == target_view and cells.count("active") == 1:
+            break
+        if time.monotonic() >= deadline:
+            raise SystemExit(f"No stable active footer for {target_view} (view={view}, cells={cells}); measurement skipped")
+        time.sleep(0.1)
     act = cells.index("active")
     keys = {}
     for c, name in enumerate(cells):
@@ -91,7 +103,7 @@ def main(argv):
     ap.add_argument("--no-lock", action="store_true")
     args = ap.parse_args(argv)
 
-    lock_path = os.path.join(LOCK_DIR_BASE, "DEVICE-LOCK" if args.device == "k61" else "DEVICE-LOCK-XL")
+    lock_path = os.path.join(LOCK_DIR_BASE, lock_name(args.device))
     have_lock = False
     if not args.no_lock:
         try:

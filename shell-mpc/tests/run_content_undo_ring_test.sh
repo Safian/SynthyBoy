@@ -9,8 +9,8 @@ h=content_undo_ring.h
 [ -f "$h" ] || { echo "FAIL: shell-mpc/$h does not exist"; exit 1; }
 out="${TMPDIR:-/tmp}/synthyboy_content_undo_ring_host.$$"
 trap 'rm -f "$out"' EXIT INT TERM
-# the header alone is a complete translation unit (it includes what it uses), warning-free
-c++ -std=c++17 -Wall -Wextra -Wpedantic -Wshadow -Wconversion -Werror -Wno-pragma-once-outside-header -fsyntax-only -x c++ "$h"
+# Include only the header in a translation unit, checking its self-contained includes without treating #pragma once as a main-file warning.
+printf '#include "%s"\n' "$h" | c++ -std=c++17 -Wall -Wextra -Wpedantic -Wshadow -Wconversion -Werror -I . -fsyntax-only -x c++ -
 c++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Wshadow -Werror -I . tests/content_undo_ring_host.cpp -o "$out" -lpthread
 "$out"
 c++ -std=c++17 -O1 -g -fsanitize=thread -I . tests/content_undo_ring_host.cpp -o "$out" -lpthread

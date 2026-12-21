@@ -5,10 +5,10 @@
 The component is the source of the skin definitions (`oscNativeTuneField_138` and its read-only twin, `oscNativeTune`, `NativeInactive oscNativeTune`,
 `NativeActive oscNativeTune`) and of the pictures they use (`name_value_box_138x40[_disabled].png`, `tune_track_{on,off}_196x{40,56}[_disabled].png`);
 `scripts/sync-skin-from-components.py` writes them (`build_skin_definitions`). The block is laid on the tab: the field places and the TRACK places are
-tokens (`tune.osc_page`). Gates and handles are aliases the instance resolves (`TuneOtherGate`, `TuneSubGate`, `TrackOtherGate`, `TrackWtGate`,
+tokens (`tune.osc_page`). Gates and handles are aliases the instance resolves (`TuneOtherGate`, `TrackOtherGate`, `TrackWtGate`,
 `Data_<Oct|Sem|Fin|Crs|Track>`, `Caption_<...>`).
-- SEM and FIN have a live field (`TuneOtherGate`) and a read-only twin (`TuneSubGate`: the Sub type has no semitone or fine tune).
-- TRACK: the 40 px button for the sample types (`TrackOtherGate`), the 56 px one at the wavetable place (`TrackWtGate`) and a veiled disabled one (`TuneSubGate`);
+- SEM and FIN have a live field (`TuneOtherGate`).
+- TRACK: the 40 px button for the sample types (`TrackOtherGate`), the 56 px one at the wavetable place (`TrackWtGate`);
   the read-only faces (`style.veil_artwork`) are the same veil as `osc_off_veil.png`.
 - `render_tune_card` / `render_catalog` draw the older compact catalogue card (preview only).
 """
@@ -21,9 +21,8 @@ from components.native.name_value import name_value
 from components.native.selector.selector import save_png_filter0
 from components.native.name_value.name_value import get_height_preset
 from components.style import (
-    argb as _style_argb,
+    NUMBER_POPUP_BIPOLAR,
     color as _style_color,
-    control_look as _control_look,
     native_color as _style_native_color,
     opacity as _style_opacity,
     rgba as _style_rgba,
@@ -56,9 +55,9 @@ TRACK_OFF_IMAGE = "tune_track_off.png"
 
 
 
-def _get_font(size):
+def _get_font(size, weight="bold"):
     from components.style import shared_font_path
-    font = shared_font_path()
+    font = shared_font_path(weight)
     if not font.is_file():
         raise FileNotFoundError(f"Font file not found: {font}")
     return ImageFont.truetype(str(font), size)
@@ -78,18 +77,6 @@ def build_name_value_definition(name="sharedNativeNameValue", rect=(0, 0, DEFAUL
     return name_value.build_name_value_definition(name, rect, skins_dir, **options)
 
 
-def _bounds(rect, focus="No", relative=False):
-    bx, by, bw, bh = rect
-    return {
-        "version": 1,
-        "acceptsHWFocus": focus,
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Proportional" if relative else "Absolute",
-        "bounds": f"{bx} {by} {bw} {bh}",
-    }
-
-
 def _gradient_button_face(size, scale, pad, *, pressed=False):
     """The shared shaded button gradient (button.gradient.*, control.gradient) at the supersampled `size`;
     a pressed face keeps its accent keyline."""
@@ -100,20 +87,8 @@ def _gradient_button_face(size, scale, pad, *, pressed=False):
 def _track_button_art(active, width, height, scale, font_em):
     """The TRACK button supersampled at `scale` (width * scale x height * scale): the shared shaded face, LED dot and text."""
     w, h = width * scale, height * scale
-    im = Image.new("RGBA", (w, h), _style_rgba("ink.black", _style_opacity("transparent")))
-    draw = ImageDraw.Draw(im)
-
     pad = scale // 2
-    if _control_look() == "shaded":
-        im, draw = _gradient_button_face((w, h), scale, pad)
-    else:
-        draw.rounded_rectangle(
-            (pad, pad, w - pad - _style_size('tune.tune_track_button.rounded_rectangle'), h - pad - _style_size('tune.tune_track_button.rounded_rectangle')),
-            radius=_style_size('radius.field') * scale,
-            fill=BG_CELL,
-            outline=BORDER_CELL,
-            width=scale,
-        )
+    im, draw = _gradient_button_face((w, h), scale, pad)
 
     dot_r = _style_size('tune.tune_track_button.dot.r') * scale
     dot_cx = _style_size('tune.tune_track_button.dot.cx') * scale
@@ -124,7 +99,7 @@ def _track_button_art(active, width, height, scale, font_em):
         fill=dot_col,
     )
 
-    font_btn = _get_font(int((font_em or _style_size('font.label')) * scale))
+    font_btn = _get_font(int((font_em or _style_size('font.label')) * scale), "bold" if active else "regular")   # the active state is Bold, the inactive one Regular
     draw.text(
         (dot_cx + dot_r + _style_size('tune.tune_track_button.text') * scale, dot_cy),
         "TRACK",
@@ -136,7 +111,7 @@ def _track_button_art(active, width, height, scale, font_em):
 
 
 def render_tune_track_button(active=True, width=DEFAULT_COL_WIDTH, height=DEFAULT_BTN_HEIGHT, scale=_style_size('tune.tune_track_button.geometry'), font_em=None):
-    """Render the TRACK toggle button face image with cyan LED indicator dot. font_em: the text size in px (default font.label; the Osc page uses osc.font_em.dial_value)."""
+    """Render the TRACK toggle button face image with cyan LED indicator dot. font_em: the text size in px (default font.label)."""
     return _track_button_art(active, width, height, scale, font_em).resize((width, height), Image.Resampling.LANCZOS)
 
 
@@ -162,35 +137,7 @@ def _write_tune_button_assets(path):
     save_png_filter0(track_off, path / TRACK_OFF_IMAGE)
 
 
-def _header_label(name, text, rect):
-    return {
-        "version": 2,
-        "componentData": {
-            "version": 1,
-            "name": name,
-            "type": "Label",
-            "data": {
-                "version": 1,
-                "textStyle": {
-                    "version": 1,
-                    "font": {
-                        "version": 1,
-                        "name": _style_size('font.family'),
-                        "style": _style_size('font.style.semibold'),
-                        "height": _style_size('font.small'),
-                    },
-                    "colour": _style_argb("text.label"),
-                    "justification": "left verticallyCentred",
-                    "case": "Original",
-                },
-                "type": "Text",
-                "handleName": "Data",
-                "text": text,
-            },
-        },
-        "handle remapping": {"version": 1, "map": []},
-        "bounds": _bounds(rect, focus="No"),
-    }
+TRACK_TEXT = "TRACK ON"   # the Osc page TRACK is an Active Text cell (like SNAP NOTE, SMOOTH): one text, lit when on
 
 
 def _osc_track_filename(active, width, height, disabled=False):
@@ -198,17 +145,17 @@ def _osc_track_filename(active, width, height, disabled=False):
 
 
 def write_osc_track_art(skins_dir):
-    """The TRACK button pictures of the Osc page (196 x 40 and 196 x 56, on / off, and their veiled `_disabled` twins) at osc.font_em.dial_value."""
+    """The TRACK pictures of the Osc page (196 x 40 and 132 x 56, on / off, and their veiled `_disabled` twins): the Active Text look, `TRACK ON`."""
+    from components.native.active_text.active_text import render_active_text_art
     from components.style import veil_artwork
     page = _style_size("tune.osc_page")
-    font_em = _style_size("osc.font_em")["dial_value"]
     path = Path(skins_dir)
     path.mkdir(parents=True, exist_ok=True)
-    for height in (page["track_height"], page["track_wt_height"]):
+    for width, height in ((page["track_width"], page["track_height"]), (page["track_wt_width"], page["track_wt_height"])):
         for active in (True, False):
-            face = render_tune_track_button(active, page["track_width"], height, font_em=font_em)
-            save_png_filter0(face, path / _osc_track_filename(active, page["track_width"], height))
-            save_png_filter0(veil_artwork(face), path / _osc_track_filename(active, page["track_width"], height, True))
+            face = render_active_text_art(TRACK_TEXT, active, width, height, font_size=_style_size("active_text.skin_cell_font"), anchor="mm", dot=False)
+            save_png_filter0(face, path / _osc_track_filename(active, width, height))
+            save_png_filter0(veil_artwork(face), path / _osc_track_filename(active, width, height, True))
 
 
 def _tune_field(name, rect, suffix, kind, *, gates=(), focus="Yes"):
@@ -231,34 +178,30 @@ def _field_kinds():
 
 def build_osc_tune_definition(skins_dir=None):
     """`oscNativeTune`: the TUNE block of the Osc page, laid on the tab (the owner of the page places ONE instance at 0 0). OCT and CRS always;
-    SEM and FIN as a live field (`TuneOtherGate`) and a read-only twin (`TuneSubGate`, the Sub type has no semitone / fine tune); three TRACK buttons:
-    the 40 px one for the sample types (`TrackOtherGate`), the 56 px one for the wavetable place (`TrackWtGate`) and a disabled 56 px one (`TuneSubGate`).
+    SEM and FIN (`TuneOtherGate`: the Sub type has no semitone / fine tune, so it shows neither); two TRACK buttons:
+    the 40 px one for the sample types (`TrackOtherGate`), the 56 px one for the wavetable place (`TrackWtGate`; the Sub type shows no TRACK).
     The aliases `Data_<OCT|SEM|FIN|CRS|Track>` / `Caption_<...>` are resolved by the instance of the block."""
     page = _style_size("tune.osc_page")
     (x0, x1), (y0, y1), width, height = page["field_x"], page["field_y"], page["field_width"], _style_size("osc.field")["caption_height"] + _style_size("osc.field")["box_height"]
     live, inactive = _field_kinds()
     if skins_dir:
         write_osc_track_art(skins_dir)
-    track_w = page["track_width"]
+    track_w, wt_w = page["track_width"], page["track_wt_width"]
     track_remap = (("Data", "Data_Track"),)
     children = [
-        _tune_field("tune_oct", (x0, y0, width, height), "Oct", live),
+        _tune_field("tune_oct", (x0, y0, width, height), "Oct", live, gates=("TuneOtherGate",)),
+        _tune_field("tune_oct_sub", (x0, (y0 + y1) // 2, width, height), "Oct", live, gates=("TuneSubGate",)),
         _tune_field("tune_sem", (x1, y0, width, height), "Sem", live, gates=("TuneOtherGate",)),
-        _tune_field("tune_sem_disabled", (x1, y0, width, height), "Sem", inactive, gates=("TuneSubGate",), focus="No"),
         _tune_field("tune_fin", (x0, y1, width, height), "Fin", live, gates=("TuneOtherGate",)),
-        _tune_field("tune_fin_disabled", (x0, y1, width, height), "Fin", inactive, gates=("TuneSubGate",), focus="No"),
-        _tune_field("tune_crs", (x1, y1, width, height), "Crs", live),
+        _tune_field("tune_crs", (x1, y1, width, height), "Crs", live, gates=("TuneOtherGate",)),
+        _tune_field("tune_crs_sub", (x1, (y0 + y1) // 2, width, height), "Crs", live, gates=("TuneSubGate",)),
         button("tune_track", (page["track_x"], page["track_y"], track_w, page["track_height"]),
                _osc_track_filename(True, track_w, page["track_height"]), _osc_track_filename(False, track_w, page["track_height"]),
                remaps=track_remap, gates=("TrackOtherGate",)),
-        button("tune_track_wt", (page["track_x"], page["track_wt_y"], track_w, page["track_wt_height"]),
-               _osc_track_filename(True, track_w, page["track_wt_height"]), _osc_track_filename(False, track_w, page["track_wt_height"]),
+        button("tune_track_wt", (page["track_wt_x"], page["track_wt_y"], wt_w, page["track_wt_height"]),
+               _osc_track_filename(True, wt_w, page["track_wt_height"]), _osc_track_filename(False, wt_w, page["track_wt_height"]),
                remaps=track_remap, gates=("TrackWtGate",)),
-        button("tune_track_disabled", (page["track_x"], page["track_wt_y"], track_w, page["track_wt_height"]),
-               _osc_track_filename(True, track_w, page["track_wt_height"], True), _osc_track_filename(False, track_w, page["track_wt_height"], True),
-               remaps=track_remap, gates=("TuneSubGate",)),
     ]
-    children[-1]["bounds"]["acceptsHWFocus"] = "No"
     background = {"version": 1, "colour": _style_native_color("transparent"), "image": ""}
     return {"version": 2, "actions": [], "backgroundData": {"version": 1, "focussed": dict(background), "unfocussed": dict(background)},
             "ignoreMousePresses": True, "disableCoarseDataWheel": False, "componentsData": children}
@@ -281,14 +224,14 @@ def build_osc_tune_inactive_definition(definition):
 
 
 def build_skin_definitions(skins_dir):
-    """The definitions the skin carries for the TUNE block, with their pictures: the caption-above number field (name_value recipe, live and read-only),
+    """The definitions the skin carries for the TUNE block, with their pictures: the inline number field (name_value recipe, live and read-only),
     `oscNativeTune` and its `NativeInactive` face (its `NativeActive` wrapper is a row of `level.skin_state_pairs`); the TRACK and number box pictures are written into `skins_dir`."""
     width = _style_size("tune.osc_page")["field_width"]
     live, inactive = _field_kinds()
     tune = build_osc_tune_definition(skins_dir)
     return {
-        live: name_value.caption_above_definition(width, skins_dir),
-        inactive: name_value.caption_above_inactive_definition(width, skins_dir),
+        live: name_value.inline_field_definition(width, skins_dir, popup=NUMBER_POPUP_BIPOLAR),
+        inactive: name_value.inline_field_definition(width, skins_dir, disabled=True, popup=NUMBER_POPUP_BIPOLAR),
         "oscNativeTune": tune,
         "NativeInactive oscNativeTune": build_osc_tune_inactive_definition(tune),
     }

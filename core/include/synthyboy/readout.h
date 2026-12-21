@@ -1,4 +1,4 @@
-// SynthyBoy - core: the live values the engine hands to the display (GROUPA2 WP-17).
+// SynthyBoy - core: the live values the engine hands to the display.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
@@ -15,15 +15,23 @@ namespace synthyboy
 struct LiveValues
 {
     static constexpr int kMaxTargets = 96;   // knobs that show their modulated value at the same time
-    static constexpr int kMaxSources = 64;   // >= kNumModSources
+    static constexpr int kMaxSources = kNumModSources;   // >= kNumModSources
     static constexpr int kNumLfos = 10;
     static constexpr int kNumEnvs = 6;
 
     uint32_t block = 0;                      // counts the blocks that wrote the values (0: the engine wrote nothing yet)
     int activeVoices = 0;
+    /** Bits for slots whose evaluated route contributes in either lane in the newest voice or global/idle evaluator. */
+    uint32_t modSlotsLow = 0, modSlotsHigh = 0;
+    uint64_t activeModSlots() const noexcept { return (uint64_t (modSlotsHigh) << 32) | modSlotsLow; }
+    void setActiveModSlots (uint64_t mask) noexcept
+    {
+        modSlotsLow = static_cast<uint32_t> (mask);
+        modSlotsHigh = static_cast<uint32_t> (mask >> 32);
+    }
+    float newestVoiceAgeSeconds = -1.0f; // newest sounding voice, -1 when idle
     /** The value of every modulation source (index k = choice value k + 1): the voice that was played last for a per voice source, the one value for a global
-        source. LFOs swing around 0 (-1 .. 1); envelopes, macros, velocity, the mod wheel ... are 0 .. 1, and so is the pitch wheel (0.5 in the middle: the engine's own scale of that
-        source). */
+        source. The ten standard LFOs are signed (-1 .. 1). Random LFO X/Y, envelopes, macros, velocity and wheels use the engine's control scale (nominally 0 .. 1). */
     float source[kMaxSources] = {};
     /** Position in the cycle of LFO n + 1 (0 .. 1) for the voice that is heard; -1 when no voice sounds. */
     float lfoPhase[kNumLfos] = {};
@@ -36,7 +44,7 @@ struct LiveValues
     float envFineStage[kNumEnvs] = {};
     float envFineFraction[kNumEnvs] = {};
     /** The modulated value of the subscribed knobs, in plain units of the parameter (the order of setReadoutTargets); the plain value itself for a knob nothing modulates. */
-    /** GROUPC WP-13: the zone (index into the SFZ regions of oscillator n + 1) and the key of the last note of a multisample oscillator; -1 before one was played. */
+    /** the zone (index into the SFZ regions of oscillator n + 1) and the key of the last note of a multisample oscillator; -1 before one was played. */
     int multisampleZone[4] = { -1, -1, -1, -1 };
     int multisampleKey[4] = { -1, -1, -1, -1 };
     /** The read head (0 .. 1 of the file) of the sample oscillator n + 1 for the voice that is heard; -1 when no voice plays it or the oscillator is of another type. SynthEngine only. */
@@ -52,6 +60,8 @@ struct LiveValues
     float grainLife[4][kReadGrains] = {};
     /** The step of the voice control (0 .. 7) each of the newest voices (newest first) plays, -1 = no voice: the highlighted step column of the Voice page (SynthEngine only). */
     float voiceStep[kReadVoices] = {};
+    /** Configured per-voice cutoff for each filter, newest voices first. Zero means no active filter. */
+    float filterVoiceCutoff[2][kReadVoices] = {};
     float noisePos = -1.0f;
     /** The envelopes of the newest voices (newest first, kReadVoices, SynthEngine only): the fine stage (0 idle, 1 delay, 2 attack, 3 hold, 4 decay, 5 sustain, 6 release, 7 finished or killed) and the fraction 0 .. 1 of that stage
         that has run, of envelope n + 1 in voice v; stage 0 for a slot without a voice. The running dots of the envelope display (one per sounding voice). */
@@ -61,14 +71,14 @@ struct LiveValues
     float lfoVoicePhase[kNumLfos][kReadVoices] = {};
     int numLfoVoices = 0;
     /** The level meters of the mixer (zero from an engine without meters): per strip (A, B, C, D, Noise, Filter 1, Filter 2, Bus 1, Bus 2, Master) the peak of the signal on a scale of 60 dB:
-        0 = -60 dBFS .. 1 = full scale, with a fast attack and a release of about 300 ms. The sources are measured at their own output (the power sum of the voices), the buses before their racks, the master at
+        0 = -60 dBFS .. 1 = full scale, with a fast attack and a release of about 300 ms. The sources are measured at their own output (the larger channel peak after summing voices), the buses before their racks, the master at
         the output of the engine. Written by the audio thread into atomics at the end of a block, read lock free by the display thread. */
     static constexpr int kMaxStrips = 10;
     static constexpr int kMasterStrip = kMaxStrips - 1;
     float stripPeak[kMaxStrips] = {};
     // True stereo sample peaks (polyphonic sources are summed before peak detection).
     // Source/filter taps: post gain/pan, before route/ENV1/Mute; buses: post rack/level/Mute;
-    // Master: final stereo output after safety/Mute, before optional mono fold.
+    // Master: stereo engine output after safety/Mute and preset fade, before mono fold and shell gain/limiter.
     // Peak/hold use -60..0 dBFS normalized display values; Clip is a two-second signal latch.
     float stripPeakL[kMaxStrips] = {}, stripPeakR[kMaxStrips] = {};
     float stripHoldL[kMaxStrips] = {}, stripHoldR[kMaxStrips] = {};

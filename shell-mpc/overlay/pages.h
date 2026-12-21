@@ -27,7 +27,6 @@
 #include "overlay_layout.h"
 #include "page_view.h"
 #include "play_view.h"
-#include "views.h"
 #include "voice_ui.h"
 
 namespace synthyboy_mpc { namespace overlay { namespace pages {
@@ -43,7 +42,7 @@ using EnvPage = PageView<EnvUi>;
 using LfoPage = PageView<LfoUi>;
 using OscPage = PageView<OscPageUi>;
 
-/** The table indices a filter page reads live: the cutoff and the resonance of filter 1, then of filter 2 (synthyboy::FilterResponse::readoutIndices). */
+/** The table indices a filter page reads live: cutoff/resonance for each filter, then Formant X/Y for each filter. */
 inline std::vector<int> filterTargets()
 {
     std::vector<int> t;
@@ -53,6 +52,12 @@ inline std::vector<int> filterTargets()
         synthyboy::FilterResponse::readoutIndices (f, idx);
         t.push_back (idx[0]);
         t.push_back (idx[1]);
+    }
+    for (int f = 1; f <= 2; ++f)
+    {
+        const auto prefix = "filter" + std::to_string (f) + ".formant.";
+        t.push_back (uibind::indexOfKey (prefix + "x"));
+        t.push_back (uibind::indexOfKey (prefix + "y"));
     }
     return t;
 }
@@ -103,39 +108,31 @@ inline std::unique_ptr<IView> make (const layout::View& v) { return make (v.name
 
 } // namespace pages
 
-/** SynthyBoy's view factory (mpckit::IPageFactory): `make (PageDef)` is the switch over the view kinds of overlay_layout.json - the views of the first overlay (the filter curve, the LFO shape, the envelope marker, the
-    spectrum), the Play view and the pages of the elements (pages::make) - and `readoutTargets` the table indices all of them want in the engine's live readout (what Controller::readoutTargets was). `renderer` and
-    `fixedCostMs` are what the filter curve views need (the controller's renderer and its fixed compute cost, -1: measured). */
+/** SynthyBoy's view factory (mpckit::IPageFactory): `make (PageDef)` is the switch over the view kinds of overlay_layout.json - the Play view and the pages of the elements (pages::make) -
+    and `readoutTargets` the table indices all of them want in the engine's live readout (what Controller::readoutTargets was). `fixedCostMs` is the fixed compute cost (-1: measured). */
 class SynthyBoyPageFactory final : public mpckit::IPageFactory
 {
 public:
-    /** `renderer`: the curve renderer of the views of the first overlay (null: the factory has a CPU renderer of its own); `fixedCostMs`: their fixed compute cost (-1: measured). The renderer given must outlive the factory. */
-    explicit SynthyBoyPageFactory (ICurveRenderer* renderer = nullptr, double fixedCostMs = -1.0) noexcept : renderer_ (renderer != nullptr ? *renderer : own_), fixedCost_ (fixedCostMs) {}
+    /** `fixedCostMs`: the fixed compute cost for views that budget recomputes (-1: measured). */
+    explicit SynthyBoyPageFactory (double fixedCostMs = -1.0) noexcept : fixedCost_ (fixedCostMs) {}
 
     std::unique_ptr<IView> make (const mpckit::PageDef& d) const override
     {
-        switch (d.kind)
+        if (d.kind == layout::kKindPlay)
         {
-            case layout::kKindFilter: return std::make_unique<FilterView> (renderer_, fixedCost_);
-            case layout::kKindLfo: return std::make_unique<LfoView> (d.index, fixedCost_);
-            case layout::kKindPlay:
-            {
-                auto p = std::make_unique<PlayView> (d.index, fixedCost_);
-                pages::configureNativeTab (*p, d.name);
-                return p;
-            }
-            default:
-                if (layout::isPageKind (d.kind))
-                    return pages::make (d.name, d.kind, d.index);
-                return std::make_unique<NullView> (d.name);
+            auto p = std::make_unique<PlayView> (d.index, fixedCost_);
+            pages::configureNativeTab (*p, d.name);
+            return p;
         }
+        if (layout::isPageKind (d.kind))
+            return pages::make (d.name, d.kind, d.index);
+        return nullptr;
     }
 
-    /** The readout targets of all pages of SynthyBoy without a controller or a renderer (the shell asks before the overlay exists). Built once per process (readoutTargets): a second instance gets the same list. */
+    /** The readout targets of all pages of SynthyBoy without a controller (the shell asks before the overlay exists). Built once per process (readoutTargets): a second instance gets the same list. */
     static void targetsOfAllPages (std::vector<int>& out)
     {
-        FilterRendererStub stub;
-        SynthyBoyPageFactory (&stub, -1.0).readoutTargets (out);
+        SynthyBoyPageFactory (-1.0).readoutTargets (out);
     }
 
     /** How many times the pages were constructed for the list of readoutTargets in this process (the host test: 1 however many instances ask). */
@@ -170,15 +167,12 @@ private:
     {
         readoutBuildCount().fetch_add (1u, std::memory_order_relaxed);
         out.clear();
-        FilterRendererStub stub;
         std::vector<int> range;
         for (int i = 0; i < layout::kNumViews; ++i)
         {
             range.clear();
             const layout::View& v = layout::kViews[i];
-            if (v.kind == layout::kKindFilter)
-                FilterView (stub, -1.0).targets (range);
-            else if (v.kind == layout::kKindPlay)
+            if (v.kind == layout::kKindPlay)
                 PlayView (v.index, -1.0).targets (range);
             else if (layout::isPageKind (v.kind))
                 pages::make (v)->targets (range);
@@ -186,8 +180,6 @@ private:
         }
     }
 
-    CpuCurveRenderer own_;
-    ICurveRenderer& renderer_;
     double fixedCost_;
 };
 

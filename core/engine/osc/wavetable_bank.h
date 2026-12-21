@@ -36,7 +36,7 @@ public:
     static constexpr int kCycle = 2048;
     static constexpr int kNumLevels = 18; // 1024, 512, 256 harmonics, then half octave steps (181, 128, 91 ... 1)
     static constexpr int kHarmonics = kCycle / 2; // spectrum arrays are indexed 0 .. kHarmonics - 1 (0 is DC)
-    // + offline measurement: 70 candidate tables need 123 kept frames on average at -50 dB, 94 at -40 dB, max 256 (script: .hw-local/wavetable-lab/adapt.py).
+    // + offline measurement: 70 candidate tables need 123 kept frames on average at -50 dB, 94 at -40 dB, max 256.
     static constexpr double kKeyframeErrorDb = -50.0;
     /** The memory of the whole built-in bank (all 16 tables including the 6-frame Sub table, adaptive keyframes + int16 mip data without spectra: 322 kept keys) in bytes; builtinBankBytes () must give exactly this. */
     static constexpr size_t kBankDocumentedBytes = 8952586u;
@@ -241,12 +241,13 @@ const Wavetable* builtinWavetable (int choice) noexcept;
 /** The audio thread's read: the table when it is built, nullptr when it is not (yet): no build, no allocation, no lock, one acquire load. The caller NEVER substitutes another table for it: the engine
     keeps the table an oscillator had until the new one is ready (SynthEngine, TickGlobals::wtResolved). */
 const Wavetable* builtinWavetableIfReady (int choice) noexcept;
-/** true when `choice` needs no wait: it is built, or it has no built-in table at all ("Preset table"). Any thread. */
+/** true when `choice` needs no wait: it is built, or it has no built-in table at all ("Preset table"), or its build failed (out of memory: the oscillator keeps the table it had
+    until a later ensureBuiltinWavetables () builds it). Any thread. */
 bool builtinWavetableSettled (int choice) noexcept;
 /** Any thread, lock free (an atomic store): oscillator slot `slot` (0 .. 7: osc 1 .. 4 wavetable, osc 1 .. 4 spectral filter table) now wants table `choice`. The background builder takes the latest
     request of every slot; a table that was passed over (a knob swept past it) is not built. A table is built at most once per process and then kept, so the cost exists only for the first use of each table. */
 void requestBuiltinWavetable (int slot, int choice) noexcept;
-/** Builds, on the calling thread, the tables whose bit (1 << choice) is set in `mask` (waits for a table the background builder is making). Not for the audio thread. */
+/** Builds, on the calling thread, the tables whose bit (1 << choice) is set in `mask` (waits for a table the background builder is making); a table whose earlier build failed is built again. Not for the audio thread. */
 void ensureBuiltinWavetables (unsigned mask) noexcept;
 /** Any thread, lock free: requests on the background builder thread that built-in table `choice` build its spectral-morph spectrum (and the table itself if not built). */
 void requestBuiltinWavetableSpectrum (int choice) noexcept;
@@ -269,6 +270,8 @@ void startBuiltinBankBackground() noexcept;
 void stopBuiltinBankBackground() noexcept;
 /** TESTS ONLY. Pauses / resumes the background builder (a table it would build waits); the host-thread builds (ensure...) are not affected. */
 void setBuiltinBuilderPausedForTests (bool paused) noexcept;
+/** TESTS ONLY. The next `count` table builds fail as an allocation failure would. */
+void failBuiltinBuildsForTests (int count) noexcept;
 /** TESTS ONLY. Forgets every built table (frees them). Only valid while no engine exists and no builder thread runs. */
 void resetBuiltinBankForTests() noexcept;
 /** Milliseconds spent building tables so far, summed over all threads (the status file: open_ms_detail_wavetables). */

@@ -328,28 +328,6 @@ public:
         return out;
     }
 
-    /** Back to nothing (tests). */
-    void resetForTests() noexcept
-    {
-        originNs_.store (0);
-        uiStamp_.store (0);
-        for (auto& s : stamp_) s.store (0);
-        for (auto& d : detailNs_) d.store (0);
-        for (auto& u : uiStep_) u.store (0);
-        oursBeforeResumeNs_.store (0);
-        oursResumeToAudioNs_.store (0);
-        for (int c = 0; c < kCalls; ++c) { callCount_[c].store (0); callSum_[c].store (0); callMax_[c].store (0); }
-        for (int c = 0; c < kProgramCalls; ++c)
-        {
-            programCalls_[c].store (0);
-            for (int b = 0; b < kCategoryBuckets; ++b) programCategory_[c][b].store (0);
-        }
-        programCount_.store (0);
-        wavetableMs_.store (0.0);
-        voicesMs_.store (0.0);
-        fxMs_.store (0.0);
-    }
-
 private:
     std::atomic<int64_t> originNs_ { 0 }, uiStamp_ { 0 };
     std::atomic<int64_t> uiStep_[kUiSteps] = {};

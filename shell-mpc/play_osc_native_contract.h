@@ -11,8 +11,9 @@ namespace synthyboy_mpc::nativeui::playoscui
 {
 struct ContractRect { int x, y, w, h; };
 
-inline constexpr std::array<ContractRect, kFields> kAbcContractRects {{ { 6, 10, 56, 56 }, { 350, 10, 72, 56 }, { 14, 439, 200, 60 }, { 222, 439, 200, 60 }, { 14, 524, 200, 94 }, { 222, 524, 200, 94 } }};
-inline constexpr std::array<ContractRect, kFields> kNoiseContractRects {{ { 6, 10, 56, 56 }, { 350, 10, 72, 56 }, { 14, 439, 200, 60 }, { 222, 439, 200, 60 }, { 14, 524, 200, 94 }, { 222, 524, 200, 94 } }};
+inline constexpr ContractRect kOutput { 222, 450, 200, 168 }, kLevel { 14, 450, 200, 168 };
+inline constexpr std::array<ContractRect, kFields> kAbcContractRects {{ { 6, 10, 56, 56 }, { 350, 10, 72, 56 }, {}, { 14, 382, 408, 60 }, kOutput, kLevel }};
+inline constexpr std::array<ContractRect, kFields> kNoiseContractRects {{ { 6, 10, 56, 56 }, { 350, 10, 72, 56 }, {}, kOutput, {}, kLevel }};
 
 constexpr ContractRect contractRect (int layout, int field) noexcept
 {

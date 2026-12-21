@@ -10,6 +10,7 @@
 #include <cstdio>
 #include <functional>
 #include <string>
+#include <vector>
 
 #include "geometry.h"
 
@@ -97,6 +98,7 @@ public:
     virtual void poll (const std::function<void (const MouseEvent&)>& handler) = 0;
     /** Reads and throws away what is pending (the pages are not on screen: the events of that time must not arrive later). No search for devices. */
     virtual void drain() = 0;
+    virtual int deviceCount() const noexcept { return 0; }
     /** `key: value` lines (the status file). */
     virtual std::string describe() const { return ""; }
 };
@@ -108,6 +110,7 @@ struct PointerPlane
     uint32_t id = 0;
     int x = 0, y = 0;        // panel pixels of the plane's top left corner (may be negative: the pointer at the edge)
     int w = 0, h = 0;
+    uint32_t framebuffer = 0;   // only when the overlay covers the pointer
 };
 
 class IPointerSource
@@ -115,6 +118,8 @@ class IPointerSource
 public:
     virtual ~IPointerSource() = default;
     virtual PointerPlane read() = 0;
+    virtual bool covered() const noexcept { return false; }
+    virtual bool copyPointer (const PointerPlane&, std::vector<uint32_t>&) { return false; }
     virtual std::string describe() const { return ""; }
 };
 

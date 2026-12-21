@@ -178,7 +178,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 704"
+          "value": "Parameter 508"
          }
         ]
        },
@@ -202,7 +202,7 @@
          "onImage": "pz_1.png",
          "offImage": "pz_1.png",
          "buttonId": 1,
-         "numButtonsInGroup": 5,
+         "numButtonsInGroup": 1,
          "handleName": "Data",
          "gestureBehaviour": "Instant"
         }
@@ -235,8 +235,8 @@
          "version": 2,
          "onImage": "pz_2.png",
          "offImage": "pz_2.png",
-         "buttonId": 2,
-         "numButtonsInGroup": 5,
+         "buttonId": 1,
+         "numButtonsInGroup": 1,
          "handleName": "Data",
          "gestureBehaviour": "Instant"
         }
@@ -269,8 +269,8 @@
          "version": 2,
          "onImage": "native_button_hit.png",
          "offImage": "native_button_hit.png",
-         "buttonId": 3,
-         "numButtonsInGroup": 5,
+         "buttonId": 1,
+         "numButtonsInGroup": 1,
          "handleName": "Data",
          "gestureBehaviour": "Instant"
         }
@@ -292,7 +292,7 @@
         "boundsType": "Absolute",
         "bounds": "1006 12 160 56",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/1/2/4/Parameter 704"
+         "RangedEnabling/1/2/4/Parameter 508"
         ]
        }
       },
@@ -306,8 +306,8 @@
          "version": 2,
          "onImage": "native_button_hit.png",
          "offImage": "native_button_hit.png",
-         "buttonId": 4,
-         "numButtonsInGroup": 5,
+         "buttonId": 1,
+         "numButtonsInGroup": 1,
          "handleName": "Data",
          "gestureBehaviour": "Instant"
         }
@@ -329,7 +329,7 @@
         "boundsType": "Absolute",
         "bounds": "1174 12 98 56",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/2/3/4/Parameter 704"
+         "RangedEnabling/2/3/4/Parameter 508"
         ]
        }
       }
@@ -386,7 +386,7 @@
           "font": {
            "version": 1,
            "name": "Titillium Web",
-           "style": "SemiBold",
+           "style": "Regular",
            "height": 17.0
           },
           "colour": "ffb9bdc9",
@@ -424,7 +424,7 @@
           "font": {
            "version": 1,
            "name": "Titillium Web",
-           "style": "SemiBold",
+           "style": "Regular",
            "height": 17.0
           },
           "colour": "ffb9bdc9",
@@ -461,7 +461,7 @@
           "font": {
            "version": 1,
            "name": "Titillium Web",
-           "style": "SemiBold",
+           "style": "Regular",
            "height": 17.0
           },
           "colour": "ffb9bdc9",
@@ -499,7 +499,7 @@
           "font": {
            "version": 1,
            "name": "Titillium Web",
-           "style": "SemiBold",
+           "style": "Regular",
            "height": 17.0
           },
           "colour": "ffb9bdc9",
@@ -536,7 +536,7 @@
           "font": {
            "version": 1,
            "name": "Titillium Web",
-           "style": "SemiBold",
+           "style": "Regular",
            "height": 17.0
           },
           "colour": "ffb9bdc9",
@@ -574,7 +574,7 @@
           "font": {
            "version": 1,
            "name": "Titillium Web",
-           "style": "SemiBold",
+           "style": "Regular",
            "height": 17.0
           },
           "colour": "ffb9bdc9",
@@ -611,7 +611,7 @@
           "font": {
            "version": 1,
            "name": "Titillium Web",
-           "style": "SemiBold",
+           "style": "Regular",
            "height": 17.0
           },
           "colour": "ffb9bdc9",
@@ -649,7 +649,7 @@
           "font": {
            "version": 1,
            "name": "Titillium Web",
-           "style": "SemiBold",
+           "style": "Regular",
            "height": 17.0
           },
           "colour": "ffb9bdc9",
@@ -686,7 +686,7 @@
           "font": {
            "version": 1,
            "name": "Titillium Web",
-           "style": "SemiBold",
+           "style": "Regular",
            "height": 17.0
           },
           "colour": "ffb9bdc9",
@@ -724,7 +724,7 @@
           "font": {
            "version": 1,
            "name": "Titillium Web",
-           "style": "SemiBold",
+           "style": "Regular",
            "height": 17.0
           },
           "colour": "ffb9bdc9",
@@ -785,7 +785,7 @@
           "font": {
            "version": 1,
            "name": "Titillium Web",
-           "style": "SemiBold",
+           "style": "Bold",
            "height": 17.0
           },
           "colour": "ff829bc4",
@@ -823,7 +823,7 @@
           "font": {
            "version": 1,
            "name": "Titillium Web",
-           "style": "SemiBold",
+           "style": "Bold",
            "height": 17.0
           },
           "colour": "ffe6e6e6",
@@ -860,7 +860,7 @@
           "font": {
            "version": 1,
            "name": "Titillium Web",
-           "style": "SemiBold",
+           "style": "Bold",
            "height": 17.0
           },
           "colour": "ff829bc4",
@@ -898,7 +898,7 @@
           "font": {
            "version": 1,
            "name": "Titillium Web",
-           "style": "SemiBold",
+           "style": "Bold",
            "height": 17.0
           },
           "colour": "ffe6e6e6",
@@ -935,7 +935,7 @@
           "font": {
            "version": 1,
            "name": "Titillium Web",
-           "style": "SemiBold",
+           "style": "Bold",
            "height": 17.0
           },
           "colour": "ff829bc4",
@@ -973,7 +973,7 @@
           "font": {
            "version": 1,
            "name": "Titillium Web",
-           "style": "SemiBold",
+           "style": "Bold",
            "height": 17.0
           },
           "colour": "ffe6e6e6",
@@ -1010,7 +1010,7 @@
           "font": {
            "version": 1,
            "name": "Titillium Web",
-           "style": "SemiBold",
+           "style": "Bold",
            "height": 17.0
           },
           "colour": "ff829bc4",
@@ -1048,7 +1048,7 @@
           "font": {
            "version": 1,
            "name": "Titillium Web",
-           "style": "SemiBold",
+           "style": "Bold",
            "height": 17.0
           },
           "colour": "ffe6e6e6",
@@ -1085,7 +1085,7 @@
           "font": {
            "version": 1,
            "name": "Titillium Web",
-           "style": "SemiBold",
+           "style": "Bold",
            "height": 17.0
           },
           "colour": "ff829bc4",
@@ -1123,7 +1123,7 @@
           "font": {
            "version": 1,
            "name": "Titillium Web",
-           "style": "SemiBold",
+           "style": "Bold",
            "height": 17.0
           },
           "colour": "ffe6e6e6",
@@ -1145,300 +1145,6 @@
         "whenVisible": "Always",
         "boundsType": "Absolute",
         "bounds": "64 132 120 34"
-       }
-      }
-     ]
-    }
-   },
-   {
-    "key": "filterNativeModel",
-    "value": {
-     "version": 2,
-     "actions": [
-      {
-       "version": 1,
-       "onAction": "Mouse Down",
-       "handler": "Show Overlay",
-       "handleName": "Data",
-       "additionalData": "nativeListOverlay"
-      },
-      {
-       "version": 1,
-       "onAction": "Enter Pressed",
-       "handler": "Show Overlay",
-       "handleName": "Data",
-       "additionalData": "nativeListOverlay"
-      }
-     ],
-     "backgroundData": {
-      "version": 1,
-      "focussed": {
-       "version": 1,
-       "colour": "0",
-       "image": ""
-      },
-      "unfocussed": {
-       "version": 1,
-       "colour": "0",
-       "image": ""
-      }
-     },
-     "ignoreMousePresses": false,
-     "disableCoarseDataWheel": false,
-     "componentsData": [
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Selector face",
-        "type": "Image",
-        "data": {
-         "version": 2,
-         "imageType": "Regular",
-         "colour": "0",
-         "image": "selector_face_391x56.png"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 0 391 56"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Title",
-        "type": "Label",
-        "data": {
-         "version": 1,
-         "textStyle": {
-          "version": 1,
-          "font": {
-           "version": 1,
-           "name": "Titillium Web",
-           "style": "SemiBold",
-           "height": 17.0
-          },
-          "colour": "ffeef1ff",
-          "justification": "left verticallyCentred",
-          "case": "Original"
-         },
-         "type": "Value",
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "14 22 345 28"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Name",
-        "type": "Label",
-        "data": {
-         "version": 1,
-         "textStyle": {
-          "version": 1,
-          "font": {
-           "version": 1,
-           "name": "Titillium Web",
-           "style": "SemiBold",
-           "height": 13.0
-          },
-          "colour": "ff829bc4",
-          "justification": "left verticallyCentred",
-          "case": "Original"
-         },
-         "type": "Text",
-         "handleName": "Data",
-         "text": "MODEL"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "14 4 345 18"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "list open",
-        "type": "Button",
-        "data": {
-         "version": 2,
-         "onImage": "native_button_hit.png",
-         "offImage": "native_button_hit.png",
-         "buttonId": 1,
-         "numButtonsInGroup": 2,
-         "handleName": "ListOpen",
-         "gestureBehaviour": "Instant"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Proportional",
-        "bounds": "0 0 1 1"
-       }
-      }
-     ]
-    }
-   },
-   {
-    "key": "filterNativeModelOff",
-    "value": {
-     "version": 2,
-     "actions": [],
-     "backgroundData": {
-      "version": 1,
-      "focussed": {
-       "version": 1,
-       "colour": "0",
-       "image": ""
-      },
-      "unfocussed": {
-       "version": 1,
-       "colour": "0",
-       "image": ""
-      }
-     },
-     "ignoreMousePresses": true,
-     "disableCoarseDataWheel": true,
-     "componentsData": [
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Selector face",
-        "type": "Image",
-        "data": {
-         "version": 2,
-         "imageType": "Regular",
-         "colour": "0",
-         "image": "selector_face_391x56_disabled.png"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 0 391 56"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Title",
-        "type": "Label",
-        "data": {
-         "version": 1,
-         "textStyle": {
-          "version": 1,
-          "font": {
-           "version": 1,
-           "name": "Titillium Web",
-           "style": "SemiBold",
-           "height": 17.0
-          },
-          "colour": "ffb9bdc9",
-          "justification": "left verticallyCentred",
-          "case": "Original"
-         },
-         "type": "Value",
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "14 22 345 28"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Name",
-        "type": "Label",
-        "data": {
-         "version": 1,
-         "textStyle": {
-          "version": 1,
-          "font": {
-           "version": 1,
-           "name": "Titillium Web",
-           "style": "SemiBold",
-           "height": 13.0
-          },
-          "colour": "ffb9bdc9",
-          "justification": "left verticallyCentred",
-          "case": "Original"
-         },
-         "type": "Text",
-         "handleName": "Data",
-         "text": "MODEL"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "14 4 345 18"
        }
       }
      ]
@@ -1490,7 +1196,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "selector_face_313x56.png"
+         "image": "selector_dropdown_708x40_40.png"
         }
        },
        "handle remapping": {
@@ -1503,7 +1209,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 0 313 56"
+        "bounds": "0 16 708 40"
        }
       },
       {
@@ -1519,11 +1225,11 @@
           "font": {
            "version": 1,
            "name": "Titillium Web",
-           "style": "SemiBold",
-           "height": 17.0
+           "style": "Bold",
+           "height": 33.5
           },
           "colour": "ffeef1ff",
-          "justification": "left verticallyCentred",
+          "justification": "horizontallyCentred verticallyCentred",
           "case": "Original"
          },
          "type": "Value",
@@ -1540,14 +1246,14 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "14 22 267 28"
+        "bounds": "12 16 664 40"
        }
       },
       {
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Name",
+        "name": "Model name",
         "type": "Label",
         "data": {
          "version": 1,
@@ -1556,16 +1262,15 @@
           "font": {
            "version": 1,
            "name": "Titillium Web",
-           "style": "SemiBold",
-           "height": 13.0
+           "style": "Bold",
+           "height": 14.0
           },
           "colour": "ff829bc4",
           "justification": "left verticallyCentred",
-          "case": "Original"
+          "case": "Upper Case"
          },
-         "type": "Text",
-         "handleName": "Data",
-         "text": "STYLE"
+         "type": "Value",
+         "handleName": "TypeName"
         }
        },
        "handle remapping": {
@@ -1578,7 +1283,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "14 4 267 18"
+        "bounds": "14 1 300 14"
        }
       },
       {
@@ -1623,17 +1328,43 @@
       "focussed": {
        "version": 1,
        "colour": "0",
-       "image": "selector_face_313x56.png"
+       "image": ""
       },
       "unfocussed": {
        "version": 1,
        "colour": "0",
-       "image": "selector_face_313x56.png"
+       "image": ""
       }
      },
      "ignoreMousePresses": true,
      "disableCoarseDataWheel": true,
      "componentsData": [
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Selector face",
+        "type": "Image",
+        "data": {
+         "version": 2,
+         "imageType": "Regular",
+         "colour": "0",
+         "image": "selector_dropdown_708x40_40_disabled.png"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "0 16 708 40"
+       }
+      },
       {
        "version": 2,
        "componentData": {
@@ -1647,11 +1378,11 @@
           "font": {
            "version": 1,
            "name": "Titillium Web",
-           "style": "SemiBold",
-           "height": 18.0
+           "style": "Regular",
+           "height": 33.5
           },
           "colour": "ffb9bdc9",
-          "justification": "left verticallyCentred",
+          "justification": "horizontallyCentred verticallyCentred",
           "case": "Original"
          },
          "type": "Value",
@@ -1668,14 +1399,14 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "14 22 267 28"
+        "bounds": "12 16 664 40"
        }
       },
       {
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Name",
+        "name": "Model name",
         "type": "Label",
         "data": {
          "version": 1,
@@ -1684,16 +1415,15 @@
           "font": {
            "version": 1,
            "name": "Titillium Web",
-           "style": "SemiBold",
-           "height": 13.0
+           "style": "Regular",
+           "height": 14.0
           },
           "colour": "ffb9bdc9",
           "justification": "left verticallyCentred",
-          "case": "Original"
+          "case": "Upper Case"
          },
-         "type": "Text",
-         "handleName": "Data",
-         "text": "STYLE"
+         "type": "Value",
+         "handleName": "TypeName"
         }
        },
        "handle remapping": {
@@ -1706,14 +1436,14 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "14 4 267 18"
+        "bounds": "14 1 300 14"
        }
       }
      ]
     }
    },
    {
-    "key": "filterNativeDial_top_uni_on_100x178",
+    "key": "filterNativeDial_top_uni_on_114x178",
     "value": {
      "version": 2,
      "actions": [],
@@ -1737,6 +1467,33 @@
        "version": 2,
        "componentData": {
         "version": 1,
+        "name": "focus",
+        "type": "Focus",
+        "data": {
+         "version": 1,
+         "backgroundColour": "19ffffff",
+         "outlineColour": "ff19c6e0",
+         "backgroundInset": 2.0,
+         "outlineThickness": 1.0
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "WhenFocussed",
+        "boundsType": "Absolute",
+        "bounds": "0 0 114 168"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
         "name": "knob",
         "type": "rotaryDial_uni",
         "data": {
@@ -1754,7 +1511,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "20 18 60 60"
+        "bounds": "9 36 96 96"
        }
       },
       {
@@ -1770,8 +1527,8 @@
           "font": {
            "version": 1,
            "name": "Titillium Web",
-           "style": "SemiBold",
-           "height": 20.0
+           "style": "Bold",
+           "height": 36.5
           },
           "colour": "ffeef1ff",
           "justification": "horizontallyCentred verticallyCentred",
@@ -1791,7 +1548,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "2 84 96 22"
+        "bounds": "0 0 114 28"
        }
       },
       {
@@ -1807,8 +1564,8 @@
           "font": {
            "version": 1,
            "name": "Titillium Web",
-           "style": "SemiBold",
-           "height": 20.0
+           "style": "Bold",
+           "height": 36.5
           },
           "colour": "ffeef1ff",
           "justification": "horizontallyCentred verticallyCentred",
@@ -1828,14 +1585,14 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "2 108 96 24"
+        "bounds": "0 140 114 28"
        }
       }
      ]
     }
    },
    {
-    "key": "filterNativeDial_top_uni_off_100x178",
+    "key": "filterNativeDial_top_uni_off_114x178",
     "value": {
      "version": 2,
      "actions": [],
@@ -1876,7 +1633,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "20 18 60 60"
+        "bounds": "9 36 96 96"
        }
       },
       {
@@ -1892,8 +1649,8 @@
           "font": {
            "version": 1,
            "name": "Titillium Web",
-           "style": "SemiBold",
-           "height": 20.0
+           "style": "Regular",
+           "height": 36.5
           },
           "colour": "ffb9bdc9",
           "justification": "horizontallyCentred verticallyCentred",
@@ -1913,7 +1670,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "2 84 96 22"
+        "bounds": "0 0 114 28"
        }
       },
       {
@@ -1929,8 +1686,8 @@
           "font": {
            "version": 1,
            "name": "Titillium Web",
-           "style": "SemiBold",
-           "height": 20.0
+           "style": "Regular",
+           "height": 36.5
           },
           "colour": "ffb9bdc9",
           "justification": "horizontallyCentred verticallyCentred",
@@ -1950,14 +1707,14 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "2 108 96 24"
+        "bounds": "0 140 114 28"
        }
       }
      ]
     }
    },
    {
-    "key": "filterNativeDial_top_bi_on_100x178",
+    "key": "filterNativeDial_top_bi_on_114x178",
     "value": {
      "version": 2,
      "actions": [],
@@ -1981,6 +1738,33 @@
        "version": 2,
        "componentData": {
         "version": 1,
+        "name": "focus",
+        "type": "Focus",
+        "data": {
+         "version": 1,
+         "backgroundColour": "19ffffff",
+         "outlineColour": "ff19c6e0",
+         "backgroundInset": 2.0,
+         "outlineThickness": 1.0
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "WhenFocussed",
+        "boundsType": "Absolute",
+        "bounds": "0 0 114 168"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
         "name": "knob",
         "type": "rotaryDial_bi",
         "data": {
@@ -1998,7 +1782,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "20 18 60 60"
+        "bounds": "9 36 96 96"
        }
       },
       {
@@ -2014,8 +1798,8 @@
           "font": {
            "version": 1,
            "name": "Titillium Web",
-           "style": "SemiBold",
-           "height": 20.0
+           "style": "Bold",
+           "height": 36.5
           },
           "colour": "ffeef1ff",
           "justification": "horizontallyCentred verticallyCentred",
@@ -2035,7 +1819,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "2 84 96 22"
+        "bounds": "0 0 114 28"
        }
       },
       {
@@ -2051,8 +1835,8 @@
           "font": {
            "version": 1,
            "name": "Titillium Web",
-           "style": "SemiBold",
-           "height": 20.0
+           "style": "Bold",
+           "height": 36.5
           },
           "colour": "ffeef1ff",
           "justification": "horizontallyCentred verticallyCentred",
@@ -2072,14 +1856,14 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "2 108 96 24"
+        "bounds": "0 140 114 28"
        }
       }
      ]
     }
    },
    {
-    "key": "filterNativeDial_top_bi_off_100x178",
+    "key": "filterNativeDial_top_bi_off_114x178",
     "value": {
      "version": 2,
      "actions": [],
@@ -2120,7 +1904,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "20 18 60 60"
+        "bounds": "9 36 96 96"
        }
       },
       {
@@ -2136,8 +1920,8 @@
           "font": {
            "version": 1,
            "name": "Titillium Web",
-           "style": "SemiBold",
-           "height": 20.0
+           "style": "Regular",
+           "height": 36.5
           },
           "colour": "ffb9bdc9",
           "justification": "horizontallyCentred verticallyCentred",
@@ -2157,7 +1941,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "2 84 96 22"
+        "bounds": "0 0 114 28"
        }
       },
       {
@@ -2173,8 +1957,8 @@
           "font": {
            "version": 1,
            "name": "Titillium Web",
-           "style": "SemiBold",
-           "height": 20.0
+           "style": "Regular",
+           "height": 36.5
           },
           "colour": "ffb9bdc9",
           "justification": "horizontallyCentred verticallyCentred",
@@ -2194,7 +1978,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "2 108 96 24"
+        "bounds": "0 140 114 28"
        }
       }
      ]
@@ -2248,494 +2032,6 @@
         "whenVisible": "Always",
         "boundsType": "Proportional",
         "bounds": "0 0 1 1"
-       }
-      }
-     ]
-    }
-   },
-   {
-    "key": "filterNativeDial_side_uni_on_216x135",
-    "value": {
-     "version": 2,
-     "actions": [],
-     "ignoreMousePresses": false,
-     "disableCoarseDataWheel": false,
-     "backgroundData": {
-      "version": 1,
-      "focussed": {
-       "version": 1,
-       "colour": "0",
-       "image": ""
-      },
-      "unfocussed": {
-       "version": 1,
-       "colour": "0",
-       "image": ""
-      }
-     },
-     "componentsData": [
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "knob",
-        "type": "rotaryDial_uni",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "Children",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "4 37 60 60"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "name",
-        "type": "Label",
-        "data": {
-         "version": 1,
-         "textStyle": {
-          "version": 1,
-          "font": {
-           "version": 1,
-           "name": "Titillium Web",
-           "style": "SemiBold",
-           "height": 20.0
-          },
-          "colour": "ffeef1ff",
-          "justification": "left verticallyCentred",
-          "case": "Upper Case"
-         },
-         "type": "Name",
-         "handleName": "Caption"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "70 43 144 20"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "value",
-        "type": "Label",
-        "data": {
-         "version": 1,
-         "textStyle": {
-          "version": 1,
-          "font": {
-           "version": 1,
-           "name": "Titillium Web",
-           "style": "SemiBold",
-           "height": 20.0
-          },
-          "colour": "ffeef1ff",
-          "justification": "left verticallyCentred",
-          "case": "Original"
-         },
-         "type": "Value",
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "70 65 144 26"
-       }
-      }
-     ]
-    }
-   },
-   {
-    "key": "filterNativeDial_side_uni_off_216x135",
-    "value": {
-     "version": 2,
-     "actions": [],
-     "ignoreMousePresses": true,
-     "disableCoarseDataWheel": true,
-     "backgroundData": {
-      "version": 1,
-      "focussed": {
-       "version": 1,
-       "colour": "0",
-       "image": ""
-      },
-      "unfocussed": {
-       "version": 1,
-       "colour": "0",
-       "image": ""
-      }
-     },
-     "componentsData": [
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "knob",
-        "type": "rotaryDial_uni_disabled",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "4 37 60 60"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "name",
-        "type": "Label",
-        "data": {
-         "version": 1,
-         "textStyle": {
-          "version": 1,
-          "font": {
-           "version": 1,
-           "name": "Titillium Web",
-           "style": "SemiBold",
-           "height": 20.0
-          },
-          "colour": "ffb9bdc9",
-          "justification": "left verticallyCentred",
-          "case": "Upper Case"
-         },
-         "type": "Name",
-         "handleName": "Caption"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "70 43 144 20"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "value",
-        "type": "Label",
-        "data": {
-         "version": 1,
-         "textStyle": {
-          "version": 1,
-          "font": {
-           "version": 1,
-           "name": "Titillium Web",
-           "style": "SemiBold",
-           "height": 20.0
-          },
-          "colour": "ffb9bdc9",
-          "justification": "left verticallyCentred",
-          "case": "Original"
-         },
-         "type": "Value",
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "70 65 144 26"
-       }
-      }
-     ]
-    }
-   },
-   {
-    "key": "filterNativeDial_side_bi_on_216x135",
-    "value": {
-     "version": 2,
-     "actions": [],
-     "ignoreMousePresses": false,
-     "disableCoarseDataWheel": false,
-     "backgroundData": {
-      "version": 1,
-      "focussed": {
-       "version": 1,
-       "colour": "0",
-       "image": ""
-      },
-      "unfocussed": {
-       "version": 1,
-       "colour": "0",
-       "image": ""
-      }
-     },
-     "componentsData": [
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "knob",
-        "type": "rotaryDial_bi",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "Children",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "4 37 60 60"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "name",
-        "type": "Label",
-        "data": {
-         "version": 1,
-         "textStyle": {
-          "version": 1,
-          "font": {
-           "version": 1,
-           "name": "Titillium Web",
-           "style": "SemiBold",
-           "height": 20.0
-          },
-          "colour": "ffeef1ff",
-          "justification": "left verticallyCentred",
-          "case": "Upper Case"
-         },
-         "type": "Name",
-         "handleName": "Caption"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "70 43 144 20"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "value",
-        "type": "Label",
-        "data": {
-         "version": 1,
-         "textStyle": {
-          "version": 1,
-          "font": {
-           "version": 1,
-           "name": "Titillium Web",
-           "style": "SemiBold",
-           "height": 20.0
-          },
-          "colour": "ffeef1ff",
-          "justification": "left verticallyCentred",
-          "case": "Original"
-         },
-         "type": "Value",
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "70 65 144 26"
-       }
-      }
-     ]
-    }
-   },
-   {
-    "key": "filterNativeDial_side_bi_off_216x135",
-    "value": {
-     "version": 2,
-     "actions": [],
-     "ignoreMousePresses": true,
-     "disableCoarseDataWheel": true,
-     "backgroundData": {
-      "version": 1,
-      "focussed": {
-       "version": 1,
-       "colour": "0",
-       "image": ""
-      },
-      "unfocussed": {
-       "version": 1,
-       "colour": "0",
-       "image": ""
-      }
-     },
-     "componentsData": [
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "knob",
-        "type": "rotaryDial_bi_disabled",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "4 37 60 60"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "name",
-        "type": "Label",
-        "data": {
-         "version": 1,
-         "textStyle": {
-          "version": 1,
-          "font": {
-           "version": 1,
-           "name": "Titillium Web",
-           "style": "SemiBold",
-           "height": 20.0
-          },
-          "colour": "ffb9bdc9",
-          "justification": "left verticallyCentred",
-          "case": "Upper Case"
-         },
-         "type": "Name",
-         "handleName": "Caption"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "70 43 144 20"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "value",
-        "type": "Label",
-        "data": {
-         "version": 1,
-         "textStyle": {
-          "version": 1,
-          "font": {
-           "version": 1,
-           "name": "Titillium Web",
-           "style": "SemiBold",
-           "height": 20.0
-          },
-          "colour": "ffb9bdc9",
-          "justification": "left verticallyCentred",
-          "case": "Original"
-         },
-         "type": "Value",
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "70 65 144 26"
        }
       }
      ]
@@ -2819,7 +2115,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Filter Native OUT F1 off",
+        "name": "Filter Native OUT off",
         "type": "filterNativeOutOff",
         "data": {
          "version": 1,
@@ -2831,31 +2127,31 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 91"
+          "value": "Parameter 502"
          },
          {
           "key": "Readout0",
-          "value": "Parameter 91"
+          "value": "Parameter 502"
          },
          {
           "key": "Readout1",
-          "value": "Parameter 87"
+          "value": "Parameter 503"
          },
          {
           "key": "Readout2",
-          "value": "Parameter 88"
+          "value": "Parameter 504"
          },
          {
           "key": "Readout3",
-          "value": "Parameter 100"
+          "value": "Parameter 505"
          },
          {
           "key": "Readout4",
-          "value": "Parameter 99"
+          "value": "Parameter 506"
          },
          {
           "key": "Static",
-          "value": "Parameter 0"
+          "value": "Parameter 1"
          }
         ]
        },
@@ -2867,8 +2163,8 @@
         "boundsType": "Absolute",
         "bounds": "1080 450 188 166",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/5/Parameter 302",
-         "RangedEnabling/0/1/4/Parameter 329"
+         "RangedEnabling/1/2/5/Parameter 471",
+         "RangedEnabling/0/1/4/Parameter 498"
         ]
        }
       },
@@ -2876,64 +2172,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Filter Native OUT F2 off",
-        "type": "filterNativeOutOff",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 92"
-         },
-         {
-          "key": "Readout0",
-          "value": "Parameter 92"
-         },
-         {
-          "key": "Readout1",
-          "value": "Parameter 89"
-         },
-         {
-          "key": "Readout2",
-          "value": "Parameter 90"
-         },
-         {
-          "key": "Readout3",
-          "value": "Parameter 103"
-         },
-         {
-          "key": "Readout4",
-          "value": "Parameter 102"
-         },
-         {
-          "key": "Static",
-          "value": "Parameter 0"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "1080 450 188 166",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/2/5/Parameter 302",
-         "RangedEnabling/0/1/4/Parameter 329"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Filter Native OUT F1 on",
+        "name": "Filter Native OUT on",
         "type": "filterNativeOutOn",
         "data": {
          "version": 1,
@@ -2945,31 +2184,31 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 91"
+          "value": "Parameter 502"
          },
          {
           "key": "Readout0",
-          "value": "Parameter 91"
+          "value": "Parameter 502"
          },
          {
           "key": "Readout1",
-          "value": "Parameter 87"
+          "value": "Parameter 503"
          },
          {
           "key": "Readout2",
-          "value": "Parameter 88"
+          "value": "Parameter 504"
          },
          {
           "key": "Readout3",
-          "value": "Parameter 100"
+          "value": "Parameter 505"
          },
          {
           "key": "Readout4",
-          "value": "Parameter 99"
+          "value": "Parameter 506"
          },
          {
           "key": "Static",
-          "value": "Parameter 0"
+          "value": "Parameter 1"
          }
         ]
        },
@@ -2981,8 +2220,8 @@
         "boundsType": "Absolute",
         "bounds": "1080 450 188 166",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/5/Parameter 302",
-         "RangedEnabling/2/3/4/Parameter 329"
+         "RangedEnabling/1/2/5/Parameter 471",
+         "RangedEnabling/2/3/4/Parameter 498"
         ]
        }
       },
@@ -2990,8 +2229,8 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Filter Native OUT F2 on",
-        "type": "filterNativeOutOn",
+        "name": "Filter Native Cutoff",
+        "type": "filterNativeDial_axis_on_114x178",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -3002,68 +2241,11 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 92"
-         },
-         {
-          "key": "Readout0",
-          "value": "Parameter 92"
-         },
-         {
-          "key": "Readout1",
-          "value": "Parameter 89"
-         },
-         {
-          "key": "Readout2",
-          "value": "Parameter 90"
-         },
-         {
-          "key": "Readout3",
-          "value": "Parameter 103"
-         },
-         {
-          "key": "Readout4",
-          "value": "Parameter 102"
-         },
-         {
-          "key": "Static",
-          "value": "Parameter 0"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "1080 450 188 166",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/2/5/Parameter 302",
-         "RangedEnabling/2/3/4/Parameter 329"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Filter Native Cutoff 0",
-        "type": "filterNativeDial_top_uni_on_100x178",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 304"
+          "value": "Parameter 473"
          },
          {
           "key": "Caption",
-          "value": "WithName[CUTOFF]/Parameter 304"
+          "value": "Parameter 482"
          }
         ]
        },
@@ -3073,9 +2255,9 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "6 444 100 178",
+        "bounds": "6 444 114 178",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/2/3/4/Parameter 329"
+         "RangedEnabling/2/3/4/Parameter 498"
         ]
        }
       },
@@ -3083,8 +2265,8 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Filter Native Cutoff 0 F1 off",
-        "type": "filterNativeDial_top_uni_off_100x178",
+        "name": "Filter Native Cutoff off",
+        "type": "filterNativeDial_axis_off_114x178",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -3095,11 +2277,11 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 32"
+          "value": "Parameter 473"
          },
          {
           "key": "Caption",
-          "value": "WithName[CUTOFF]/Parameter 32"
+          "value": "Parameter 482"
          }
         ]
        },
@@ -3109,10 +2291,10 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "6 444 100 178",
+        "bounds": "6 444 114 178",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/0/1/4/Parameter 329",
-         "IndexedEnabling/1/5/Parameter 302"
+         "RangedEnabling/0/1/4/Parameter 498",
+         "RangedEnabling/1/2/5/Parameter 471"
         ]
        }
       },
@@ -3120,8 +2302,8 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Filter Native Cutoff 0 F2 off",
-        "type": "filterNativeDial_top_uni_off_100x178",
+        "name": "Filter Native Reso",
+        "type": "filterNativeDial_axis_on_114x178",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -3132,48 +2314,11 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 47"
+          "value": "Parameter 474"
          },
          {
           "key": "Caption",
-          "value": "WithName[CUTOFF]/Parameter 47"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "6 444 100 178",
-        "additionalInvalidatingHandles": [
-         "RangedEnabling/0/1/4/Parameter 329",
-         "IndexedEnabling/2/5/Parameter 302"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Filter Native Reso 0",
-        "type": "filterNativeDial_top_uni_on_100x178",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 305"
-         },
-         {
-          "key": "Caption",
-          "value": "WithName[RESO]/Parameter 305"
+          "value": "Parameter 483"
          }
         ]
        },
@@ -3183,9 +2328,9 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "106 444 100 178",
+        "bounds": "120 444 114 178",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/2/3/4/Parameter 329"
+         "RangedEnabling/2/3/4/Parameter 498"
         ]
        }
       },
@@ -3193,8 +2338,8 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Filter Native Reso 0 F1 off",
-        "type": "filterNativeDial_top_uni_off_100x178",
+        "name": "Filter Native Reso off",
+        "type": "filterNativeDial_axis_off_114x178",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -3205,11 +2350,11 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 33"
+          "value": "Parameter 474"
          },
          {
           "key": "Caption",
-          "value": "WithName[RESO]/Parameter 33"
+          "value": "Parameter 483"
          }
         ]
        },
@@ -3219,10 +2364,10 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "106 444 100 178",
+        "bounds": "120 444 114 178",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/0/1/4/Parameter 329",
-         "IndexedEnabling/1/5/Parameter 302"
+         "RangedEnabling/0/1/4/Parameter 498",
+         "RangedEnabling/1/2/5/Parameter 471"
         ]
        }
       },
@@ -3230,8 +2375,8 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Filter Native Reso 0 F2 off",
-        "type": "filterNativeDial_top_uni_off_100x178",
+        "name": "Filter Native Drive",
+        "type": "filterNativeDial_top_uni_on_114x178",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -3242,48 +2387,11 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 48"
+          "value": "Parameter 475"
          },
          {
           "key": "Caption",
-          "value": "WithName[RESO]/Parameter 48"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "106 444 100 178",
-        "additionalInvalidatingHandles": [
-         "RangedEnabling/0/1/4/Parameter 329",
-         "IndexedEnabling/2/5/Parameter 302"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Filter Native Drive 0",
-        "type": "filterNativeDial_top_uni_on_100x178",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 306"
-         },
-         {
-          "key": "Caption",
-          "value": "WithName[DRIVE]/Parameter 306"
+          "value": "WithName[DRIVE]/Parameter 475"
          }
         ]
        },
@@ -3293,9 +2401,10 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "206 444 100 178",
+        "bounds": "234 444 114 178",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/2/3/4/Parameter 329"
+         "RangedEnabling/2/3/4/Parameter 498",
+         "RangedEnabling/0/1/3/Parameter 501"
         ]
        }
       },
@@ -3303,8 +2412,8 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Filter Native Drive 0 F1 off",
-        "type": "filterNativeDial_top_uni_off_100x178",
+        "name": "Filter Native Drive off",
+        "type": "filterNativeDial_top_uni_off_114x178",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -3315,11 +2424,11 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 34"
+          "value": "Parameter 475"
          },
          {
           "key": "Caption",
-          "value": "WithName[DRIVE]/Parameter 34"
+          "value": "WithName[DRIVE]/Parameter 475"
          }
         ]
        },
@@ -3329,10 +2438,11 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "206 444 100 178",
+        "bounds": "234 444 114 178",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/0/1/4/Parameter 329",
-         "IndexedEnabling/1/5/Parameter 302"
+         "RangedEnabling/0/1/4/Parameter 498",
+         "RangedEnabling/1/2/5/Parameter 471",
+         "RangedEnabling/0/1/3/Parameter 501"
         ]
        }
       },
@@ -3340,8 +2450,8 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Filter Native Drive 0 F2 off",
-        "type": "filterNativeDial_top_uni_off_100x178",
+        "name": "Filter Native Mix",
+        "type": "filterNativeDial_top_uni_on_114x178",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -3352,48 +2462,11 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 49"
+          "value": "Parameter 476"
          },
          {
           "key": "Caption",
-          "value": "WithName[DRIVE]/Parameter 49"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "206 444 100 178",
-        "additionalInvalidatingHandles": [
-         "RangedEnabling/0/1/4/Parameter 329",
-         "IndexedEnabling/2/5/Parameter 302"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Filter Native Mix 0",
-        "type": "filterNativeDial_top_uni_on_100x178",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 307"
-         },
-         {
-          "key": "Caption",
-          "value": "WithName[MIX]/Parameter 307"
+          "value": "WithName[MIX]/Parameter 476"
          }
         ]
        },
@@ -3403,9 +2476,10 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "306 444 100 178",
+        "bounds": "348 444 114 178",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/2/3/4/Parameter 329"
+         "RangedEnabling/2/3/4/Parameter 498",
+         "RangedEnabling/0/1/3/Parameter 501"
         ]
        }
       },
@@ -3413,8 +2487,8 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Filter Native Mix 0 F1 off",
-        "type": "filterNativeDial_top_uni_off_100x178",
+        "name": "Filter Native Mix 5",
+        "type": "filterNativeDial_top_uni_on_114x178",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -3425,85 +2499,11 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 36"
+          "value": "Parameter 476"
          },
          {
           "key": "Caption",
-          "value": "WithName[MIX]/Parameter 36"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "306 444 100 178",
-        "additionalInvalidatingHandles": [
-         "RangedEnabling/0/1/4/Parameter 329",
-         "IndexedEnabling/1/5/Parameter 302"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Filter Native Mix 0 F2 off",
-        "type": "filterNativeDial_top_uni_off_100x178",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 51"
-         },
-         {
-          "key": "Caption",
-          "value": "WithName[MIX]/Parameter 51"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "306 444 100 178",
-        "additionalInvalidatingHandles": [
-         "RangedEnabling/0/1/4/Parameter 329",
-         "IndexedEnabling/2/5/Parameter 302"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Filter Native Keytrack 0",
-        "type": "filterNativeDial_top_bi_on_100x178",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 308"
-         },
-         {
-          "key": "Caption",
-          "value": "WithName[KEYTRACK]/Parameter 308"
+          "value": "WithName[MIX]/Parameter 476"
          }
         ]
        },
@@ -3513,9 +2513,10 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "414 444 100 178",
+        "bounds": "584 444 114 178",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/2/3/4/Parameter 329"
+         "RangedEnabling/2/3/4/Parameter 498",
+         "IndexedEnabling/2/3/Parameter 501"
         ]
        }
       },
@@ -3523,8 +2524,8 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Filter Native Keytrack 0 F1 off",
-        "type": "filterNativeDial_top_bi_off_100x178",
+        "name": "Filter Native Mix off",
+        "type": "filterNativeDial_top_uni_off_114x178",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -3535,11 +2536,11 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 37"
+          "value": "Parameter 476"
          },
          {
           "key": "Caption",
-          "value": "WithName[KEYTRACK]/Parameter 37"
+          "value": "WithName[MIX]/Parameter 476"
          }
         ]
        },
@@ -3549,10 +2550,11 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "414 444 100 178",
+        "bounds": "348 444 114 178",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/0/1/4/Parameter 329",
-         "IndexedEnabling/1/5/Parameter 302"
+         "RangedEnabling/0/1/4/Parameter 498",
+         "RangedEnabling/1/2/5/Parameter 471",
+         "RangedEnabling/0/1/3/Parameter 501"
         ]
        }
       },
@@ -3560,8 +2562,8 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Filter Native Keytrack 0 F2 off",
-        "type": "filterNativeDial_top_bi_off_100x178",
+        "name": "Filter Native Mix 5 off",
+        "type": "filterNativeDial_top_uni_off_114x178",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -3572,11 +2574,11 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 52"
+          "value": "Parameter 476"
          },
          {
           "key": "Caption",
-          "value": "WithName[KEYTRACK]/Parameter 52"
+          "value": "WithName[MIX]/Parameter 476"
          }
         ]
        },
@@ -3586,10 +2588,11 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "414 444 100 178",
+        "bounds": "584 444 114 178",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/0/1/4/Parameter 329",
-         "IndexedEnabling/2/5/Parameter 302"
+         "RangedEnabling/0/1/4/Parameter 498",
+         "RangedEnabling/1/2/5/Parameter 471",
+         "IndexedEnabling/2/3/Parameter 501"
         ]
        }
       },
@@ -3597,7 +2600,82 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Filter Native Env 1 0",
+        "name": "Filter Native Keytrack",
+        "type": "filterNativeDial_top_bi_on_114x178",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "Parameter 477"
+         },
+         {
+          "key": "Caption",
+          "value": "WithName[KEYTRACK]/Parameter 477"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "470 444 114 178",
+        "additionalInvalidatingHandles": [
+         "RangedEnabling/2/3/4/Parameter 498",
+         "RangedEnabling/0/1/3/Parameter 501"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Filter Native Keytrack off",
+        "type": "filterNativeDial_top_bi_off_114x178",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "Parameter 477"
+         },
+         {
+          "key": "Caption",
+          "value": "WithName[KEYTRACK]/Parameter 477"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "470 444 114 178",
+        "additionalInvalidatingHandles": [
+         "RangedEnabling/0/1/4/Parameter 498",
+         "RangedEnabling/1/2/5/Parameter 471",
+         "RangedEnabling/0/1/3/Parameter 501"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Filter Native Env 1",
         "type": "filterNativeToggle_env1",
         "data": {
          "version": 1,
@@ -3609,7 +2687,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 309"
+          "value": "Parameter 478"
          }
         ]
        },
@@ -3619,9 +2697,10 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "514 505 100 56",
+        "bounds": "584 505 100 56",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/2/3/4/Parameter 329"
+         "RangedEnabling/2/3/4/Parameter 498",
+         "RangedEnabling/0/1/3/Parameter 501"
         ]
        }
       },
@@ -3629,7 +2708,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Filter Native Env 1 0 F1 off",
+        "name": "Filter Native Env 1 off",
         "type": "NativeInactiveLeaf 14278b12f0ac0a72",
         "data": {
          "version": 1,
@@ -3641,7 +2720,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 123"
+          "value": "Parameter 478"
          }
         ]
        },
@@ -3651,10 +2730,11 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "514 505 100 56",
+        "bounds": "584 505 100 56",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/0/1/4/Parameter 329",
-         "IndexedEnabling/1/5/Parameter 302"
+         "RangedEnabling/0/1/4/Parameter 498",
+         "RangedEnabling/1/2/5/Parameter 471",
+         "RangedEnabling/0/1/3/Parameter 501"
         ]
        }
       },
@@ -3662,8 +2742,8 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Filter Native Env 1 0 F2 off",
-        "type": "NativeInactiveLeaf 14278b12f0ac0a72",
+        "name": "Filter Native Var",
+        "type": "filterNativeDial_top_uni_on_114x178",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -3674,44 +2754,11 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 124"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "514 505 100 56",
-        "additionalInvalidatingHandles": [
-         "RangedEnabling/0/1/4/Parameter 329",
-         "IndexedEnabling/2/5/Parameter 302"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Filter Native Var 0",
-        "type": "filterNativeDial_top_uni_on_100x178",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 310"
+          "value": "Parameter 479"
          },
          {
           "key": "Caption",
-          "value": "WithName[VAR]/Parameter 310"
+          "value": "WithName[VAR]/Parameter 479"
          }
         ]
        },
@@ -3721,10 +2768,10 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "614 444 100 178",
+        "bounds": "684 444 114 178",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/2/3/4/Parameter 329",
-         "RangedEnabling/0/4/27/Parameter 319"
+         "RangedEnabling/2/3/4/Parameter 498",
+         "RangedEnabling/0/1/3/Parameter 501"
         ]
        }
       },
@@ -3732,8 +2779,8 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Filter Native Var 0 F1 off",
-        "type": "filterNativeDial_top_uni_off_100x178",
+        "name": "Filter Native Var off",
+        "type": "filterNativeDial_top_uni_off_114x178",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -3744,11 +2791,11 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 98"
+          "value": "Parameter 479"
          },
          {
           "key": "Caption",
-          "value": "WithName[VAR]/Parameter 98"
+          "value": "WithName[VAR]/Parameter 479"
          }
         ]
        },
@@ -3758,162 +2805,11 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "614 444 100 178",
+        "bounds": "684 444 114 178",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/0/1/4/Parameter 329",
-         "RangedEnabling/0/4/27/Parameter 30",
-         "IndexedEnabling/1/5/Parameter 302"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Filter Native Var 0 F2 off",
-        "type": "filterNativeDial_top_uni_off_100x178",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 101"
-         },
-         {
-          "key": "Caption",
-          "value": "WithName[VAR]/Parameter 101"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "614 444 100 178",
-        "additionalInvalidatingHandles": [
-         "RangedEnabling/0/1/4/Parameter 329",
-         "RangedEnabling/0/4/27/Parameter 45",
-         "IndexedEnabling/2/5/Parameter 302"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Filter Native Var 6",
-        "type": "filterNativeDial_top_uni_on_100x178",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 310"
-         },
-         {
-          "key": "Caption",
-          "value": "WithName[VAR]/Parameter 310"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "614 444 100 178",
-        "additionalInvalidatingHandles": [
-         "RangedEnabling/2/3/4/Parameter 329",
-         "RangedEnabling/6/26/27/Parameter 319"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Filter Native Var 6 F1 off",
-        "type": "filterNativeDial_top_uni_off_100x178",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 98"
-         },
-         {
-          "key": "Caption",
-          "value": "WithName[VAR]/Parameter 98"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "614 444 100 178",
-        "additionalInvalidatingHandles": [
-         "RangedEnabling/0/1/4/Parameter 329",
-         "RangedEnabling/6/26/27/Parameter 30",
-         "IndexedEnabling/1/5/Parameter 302"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Filter Native Var 6 F2 off",
-        "type": "filterNativeDial_top_uni_off_100x178",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 101"
-         },
-         {
-          "key": "Caption",
-          "value": "WithName[VAR]/Parameter 101"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "614 444 100 178",
-        "additionalInvalidatingHandles": [
-         "RangedEnabling/0/1/4/Parameter 329",
-         "RangedEnabling/6/26/27/Parameter 45",
-         "IndexedEnabling/2/5/Parameter 302"
+         "RangedEnabling/0/1/4/Parameter 498",
+         "RangedEnabling/1/2/5/Parameter 471",
+         "RangedEnabling/0/1/3/Parameter 501"
         ]
        }
       },
@@ -3922,7 +2818,7 @@
        "componentData": {
         "version": 1,
         "name": "Filter Native Comb 6",
-        "type": "filterNativeDial_top_uni_on_100x178",
+        "type": "filterNativeDial_top_uni_on_114x178",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -3933,11 +2829,11 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 311"
+          "value": "Parameter 480"
          },
          {
           "key": "Caption",
-          "value": "WithName[COMB]/Parameter 311"
+          "value": "WithName[COMB]/Parameter 480"
          }
         ]
        },
@@ -3947,10 +2843,10 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "714 444 100 178",
+        "bounds": "798 444 114 178",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/2/3/4/Parameter 329",
-         "RangedEnabling/6/6/27/Parameter 319"
+         "RangedEnabling/2/3/4/Parameter 498",
+         "IndexedEnabling/1/3/Parameter 501"
         ]
        }
       },
@@ -3958,8 +2854,8 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Filter Native Comb 6 F1 off",
-        "type": "filterNativeDial_top_uni_off_100x178",
+        "name": "Filter Native Comb 6 off",
+        "type": "filterNativeDial_top_uni_off_114x178",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -3970,11 +2866,11 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 38"
+          "value": "Parameter 480"
          },
          {
           "key": "Caption",
-          "value": "WithName[COMB]/Parameter 38"
+          "value": "WithName[COMB]/Parameter 480"
          }
         ]
        },
@@ -3984,11 +2880,11 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "714 444 100 178",
+        "bounds": "798 444 114 178",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/0/1/4/Parameter 329",
-         "RangedEnabling/6/6/27/Parameter 30",
-         "IndexedEnabling/1/5/Parameter 302"
+         "RangedEnabling/0/1/4/Parameter 498",
+         "IndexedEnabling/1/3/Parameter 501",
+         "RangedEnabling/1/2/5/Parameter 471"
         ]
        }
       },
@@ -3996,8 +2892,8 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Filter Native Comb 6 F2 off",
-        "type": "filterNativeDial_top_uni_off_100x178",
+        "name": "Filter Native Blend",
+        "type": "filterNativeDial_top_bi_on_114x178",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -4008,49 +2904,11 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 53"
+          "value": "Parameter 481"
          },
          {
           "key": "Caption",
-          "value": "WithName[COMB]/Parameter 53"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "714 444 100 178",
-        "additionalInvalidatingHandles": [
-         "RangedEnabling/0/1/4/Parameter 329",
-         "RangedEnabling/6/6/27/Parameter 45",
-         "IndexedEnabling/2/5/Parameter 302"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Filter Native Blend 0",
-        "type": "filterNativeDial_top_bi_on_100x178",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 312"
-         },
-         {
-          "key": "Caption",
-          "value": "WithName[BLEND]/Parameter 312"
+          "value": "WithName[BLEND]/Parameter 481"
          }
         ]
        },
@@ -4060,10 +2918,10 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "714 444 100 178",
+        "bounds": "798 444 114 178",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/2/3/4/Parameter 329",
-         "RangedEnabling/0/5/27/Parameter 319"
+         "RangedEnabling/2/3/4/Parameter 498",
+         "IndexedEnabling/0/3/Parameter 501"
         ]
        }
       },
@@ -4071,8 +2929,8 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Filter Native Blend 0 F1 off",
-        "type": "filterNativeDial_top_bi_off_100x178",
+        "name": "Filter Native Blend off",
+        "type": "filterNativeDial_top_bi_off_114x178",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -4083,11 +2941,11 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 35"
+          "value": "Parameter 481"
          },
          {
           "key": "Caption",
-          "value": "WithName[BLEND]/Parameter 35"
+          "value": "WithName[BLEND]/Parameter 481"
          }
         ]
        },
@@ -4097,162 +2955,11 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "714 444 100 178",
+        "bounds": "798 444 114 178",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/0/1/4/Parameter 329",
-         "RangedEnabling/0/5/27/Parameter 30",
-         "IndexedEnabling/1/5/Parameter 302"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Filter Native Blend 0 F2 off",
-        "type": "filterNativeDial_top_bi_off_100x178",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 50"
-         },
-         {
-          "key": "Caption",
-          "value": "WithName[BLEND]/Parameter 50"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "714 444 100 178",
-        "additionalInvalidatingHandles": [
-         "RangedEnabling/0/1/4/Parameter 329",
-         "RangedEnabling/0/5/27/Parameter 45",
-         "IndexedEnabling/2/5/Parameter 302"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Filter Native Blend 7",
-        "type": "filterNativeDial_top_bi_on_100x178",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 312"
-         },
-         {
-          "key": "Caption",
-          "value": "WithName[BLEND]/Parameter 312"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "714 444 100 178",
-        "additionalInvalidatingHandles": [
-         "RangedEnabling/2/3/4/Parameter 329",
-         "RangedEnabling/7/26/27/Parameter 319"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Filter Native Blend 7 F1 off",
-        "type": "filterNativeDial_top_bi_off_100x178",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 35"
-         },
-         {
-          "key": "Caption",
-          "value": "WithName[BLEND]/Parameter 35"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "714 444 100 178",
-        "additionalInvalidatingHandles": [
-         "RangedEnabling/0/1/4/Parameter 329",
-         "RangedEnabling/7/26/27/Parameter 30",
-         "IndexedEnabling/1/5/Parameter 302"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Filter Native Blend 7 F2 off",
-        "type": "filterNativeDial_top_bi_off_100x178",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 50"
-         },
-         {
-          "key": "Caption",
-          "value": "WithName[BLEND]/Parameter 50"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "714 444 100 178",
-        "additionalInvalidatingHandles": [
-         "RangedEnabling/0/1/4/Parameter 329",
-         "RangedEnabling/7/26/27/Parameter 45",
-         "IndexedEnabling/2/5/Parameter 302"
+         "RangedEnabling/0/1/4/Parameter 498",
+         "RangedEnabling/1/2/5/Parameter 471",
+         "IndexedEnabling/0/3/Parameter 501"
         ]
        }
       },
@@ -4261,7 +2968,7 @@
        "componentData": {
         "version": 1,
         "name": "Filter Native Blend 6",
-        "type": "filterNativeDial_top_bi_on_100x178",
+        "type": "filterNativeDial_top_bi_on_114x178",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -4272,11 +2979,11 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 312"
+          "value": "Parameter 481"
          },
          {
           "key": "Caption",
-          "value": "WithName[BLEND]/Parameter 312"
+          "value": "WithName[BLEND]/Parameter 481"
          }
         ]
        },
@@ -4286,10 +2993,10 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "822 444 100 178",
+        "bounds": "920 444 114 178",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/2/3/4/Parameter 329",
-         "RangedEnabling/6/6/27/Parameter 319"
+         "RangedEnabling/2/3/4/Parameter 498",
+         "IndexedEnabling/1/3/Parameter 501"
         ]
        }
       },
@@ -4297,8 +3004,8 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Filter Native Blend 6 F1 off",
-        "type": "filterNativeDial_top_bi_off_100x178",
+        "name": "Filter Native Blend 6 off",
+        "type": "filterNativeDial_top_bi_off_114x178",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -4309,11 +3016,11 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 35"
+          "value": "Parameter 481"
          },
          {
           "key": "Caption",
-          "value": "WithName[BLEND]/Parameter 35"
+          "value": "WithName[BLEND]/Parameter 481"
          }
         ]
        },
@@ -4323,275 +3030,11 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "822 444 100 178",
+        "bounds": "920 444 114 178",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/0/1/4/Parameter 329",
-         "RangedEnabling/6/6/27/Parameter 30",
-         "IndexedEnabling/1/5/Parameter 302"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Filter Native Blend 6 F2 off",
-        "type": "filterNativeDial_top_bi_off_100x178",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 50"
-         },
-         {
-          "key": "Caption",
-          "value": "WithName[BLEND]/Parameter 50"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "822 444 100 178",
-        "additionalInvalidatingHandles": [
-         "RangedEnabling/0/1/4/Parameter 329",
-         "RangedEnabling/6/6/27/Parameter 45",
-         "IndexedEnabling/2/5/Parameter 302"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Filter Native X 5",
-        "type": "filterNativeDial_side_uni_on_216x135",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 313"
-         },
-         {
-          "key": "Caption",
-          "value": "WithName[X]/Parameter 313"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "834 104 216 135",
-        "additionalInvalidatingHandles": [
-         "RangedEnabling/2/3/4/Parameter 329",
-         "RangedEnabling/5/5/27/Parameter 319"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Filter Native X 5 F1 off",
-        "type": "filterNativeDial_side_uni_off_216x135",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 39"
-         },
-         {
-          "key": "Caption",
-          "value": "WithName[X]/Parameter 39"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "834 104 216 135",
-        "additionalInvalidatingHandles": [
-         "RangedEnabling/0/1/4/Parameter 329",
-         "RangedEnabling/5/5/27/Parameter 30",
-         "IndexedEnabling/1/5/Parameter 302"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Filter Native X 5 F2 off",
-        "type": "filterNativeDial_side_uni_off_216x135",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 54"
-         },
-         {
-          "key": "Caption",
-          "value": "WithName[X]/Parameter 54"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "834 104 216 135",
-        "additionalInvalidatingHandles": [
-         "RangedEnabling/0/1/4/Parameter 329",
-         "RangedEnabling/5/5/27/Parameter 45",
-         "IndexedEnabling/2/5/Parameter 302"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Filter Native Y 5",
-        "type": "filterNativeDial_side_uni_on_216x135",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 314"
-         },
-         {
-          "key": "Caption",
-          "value": "WithName[Y]/Parameter 314"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "1054 104 216 135",
-        "additionalInvalidatingHandles": [
-         "RangedEnabling/2/3/4/Parameter 329",
-         "RangedEnabling/5/5/27/Parameter 319"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Filter Native Y 5 F1 off",
-        "type": "filterNativeDial_side_uni_off_216x135",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 40"
-         },
-         {
-          "key": "Caption",
-          "value": "WithName[Y]/Parameter 40"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "1054 104 216 135",
-        "additionalInvalidatingHandles": [
-         "RangedEnabling/0/1/4/Parameter 329",
-         "RangedEnabling/5/5/27/Parameter 30",
-         "IndexedEnabling/1/5/Parameter 302"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Filter Native Y 5 F2 off",
-        "type": "filterNativeDial_side_uni_off_216x135",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 55"
-         },
-         {
-          "key": "Caption",
-          "value": "WithName[Y]/Parameter 55"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "1054 104 216 135",
-        "additionalInvalidatingHandles": [
-         "RangedEnabling/0/1/4/Parameter 329",
-         "RangedEnabling/5/5/27/Parameter 45",
-         "IndexedEnabling/2/5/Parameter 302"
+         "RangedEnabling/0/1/4/Parameter 498",
+         "IndexedEnabling/1/3/Parameter 501",
+         "RangedEnabling/1/2/5/Parameter 471"
         ]
        }
       },
@@ -4600,7 +3043,7 @@
        "componentData": {
         "version": 1,
         "name": "Filter Native Transpose 5",
-        "type": "filterNativeDial_side_bi_on_216x135",
+        "type": "filterNativeDial_top_bi_on_114x178",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -4611,11 +3054,11 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 315"
+          "value": "Parameter 484"
          },
          {
           "key": "Caption",
-          "value": "WithName[TRANSPOSE]/Parameter 315"
+          "value": "WithName[TRANSPOSE]/Parameter 484"
          }
         ]
        },
@@ -4625,10 +3068,10 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "834 263 216 135",
+        "bounds": "234 444 114 178",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/2/3/4/Parameter 329",
-         "RangedEnabling/5/5/27/Parameter 319"
+         "RangedEnabling/2/3/4/Parameter 498",
+         "IndexedEnabling/2/3/Parameter 501"
         ]
        }
       },
@@ -4636,8 +3079,8 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Filter Native Transpose 5 F1 off",
-        "type": "filterNativeDial_side_bi_off_216x135",
+        "name": "Filter Native Transpose 5 off",
+        "type": "filterNativeDial_top_bi_off_114x178",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -4648,11 +3091,11 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 43"
+          "value": "Parameter 484"
          },
          {
           "key": "Caption",
-          "value": "WithName[TRANSPOSE]/Parameter 43"
+          "value": "WithName[TRANSPOSE]/Parameter 484"
          }
         ]
        },
@@ -4662,49 +3105,11 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "834 263 216 135",
+        "bounds": "234 444 114 178",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/0/1/4/Parameter 329",
-         "RangedEnabling/5/5/27/Parameter 30",
-         "IndexedEnabling/1/5/Parameter 302"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Filter Native Transpose 5 F2 off",
-        "type": "filterNativeDial_side_bi_off_216x135",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 58"
-         },
-         {
-          "key": "Caption",
-          "value": "WithName[TRANSPOSE]/Parameter 58"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "834 263 216 135",
-        "additionalInvalidatingHandles": [
-         "RangedEnabling/0/1/4/Parameter 329",
-         "RangedEnabling/5/5/27/Parameter 45",
-         "IndexedEnabling/2/5/Parameter 302"
+         "RangedEnabling/0/1/4/Parameter 498",
+         "IndexedEnabling/2/3/Parameter 501",
+         "RangedEnabling/1/2/5/Parameter 471"
         ]
        }
       },
@@ -4713,7 +3118,7 @@
        "componentData": {
         "version": 1,
         "name": "Filter Native F Reso 5",
-        "type": "filterNativeDial_top_uni_on_100x178",
+        "type": "filterNativeDial_top_uni_on_114x178",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -4724,11 +3129,11 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 316"
+          "value": "Parameter 485"
          },
          {
           "key": "Caption",
-          "value": "WithName[F RESO]/Parameter 316"
+          "value": "WithName[F RESO]/Parameter 485"
          }
         ]
        },
@@ -4738,10 +3143,10 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "614 444 100 178",
+        "bounds": "470 444 114 178",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/2/3/4/Parameter 329",
-         "RangedEnabling/5/5/27/Parameter 319"
+         "RangedEnabling/2/3/4/Parameter 498",
+         "IndexedEnabling/2/3/Parameter 501"
         ]
        }
       },
@@ -4749,8 +3154,8 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Filter Native F Reso 5 F1 off",
-        "type": "filterNativeDial_top_uni_off_100x178",
+        "name": "Filter Native F Reso 5 off",
+        "type": "filterNativeDial_top_uni_off_114x178",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -4761,11 +3166,11 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 41"
+          "value": "Parameter 485"
          },
          {
           "key": "Caption",
-          "value": "WithName[F RESO]/Parameter 41"
+          "value": "WithName[F RESO]/Parameter 485"
          }
         ]
        },
@@ -4775,49 +3180,11 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "614 444 100 178",
+        "bounds": "470 444 114 178",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/0/1/4/Parameter 329",
-         "RangedEnabling/5/5/27/Parameter 30",
-         "IndexedEnabling/1/5/Parameter 302"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Filter Native F Reso 5 F2 off",
-        "type": "filterNativeDial_top_uni_off_100x178",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 56"
-         },
-         {
-          "key": "Caption",
-          "value": "WithName[F RESO]/Parameter 56"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "614 444 100 178",
-        "additionalInvalidatingHandles": [
-         "RangedEnabling/0/1/4/Parameter 329",
-         "RangedEnabling/5/5/27/Parameter 45",
-         "IndexedEnabling/2/5/Parameter 302"
+         "RangedEnabling/0/1/4/Parameter 498",
+         "IndexedEnabling/2/3/Parameter 501",
+         "RangedEnabling/1/2/5/Parameter 471"
         ]
        }
       },
@@ -4826,7 +3193,7 @@
        "componentData": {
         "version": 1,
         "name": "Filter Native Spread 5",
-        "type": "filterNativeDial_side_bi_on_216x135",
+        "type": "filterNativeDial_top_bi_on_114x178",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -4837,11 +3204,11 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 317"
+          "value": "Parameter 486"
          },
          {
           "key": "Caption",
-          "value": "WithName[SPREAD]/Parameter 317"
+          "value": "WithName[SPREAD]/Parameter 486"
          }
         ]
        },
@@ -4851,10 +3218,10 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "1054 263 216 135",
+        "bounds": "348 444 114 178",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/2/3/4/Parameter 329",
-         "RangedEnabling/5/5/27/Parameter 319"
+         "RangedEnabling/2/3/4/Parameter 498",
+         "IndexedEnabling/2/3/Parameter 501"
         ]
        }
       },
@@ -4862,8 +3229,8 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Filter Native Spread 5 F1 off",
-        "type": "filterNativeDial_side_bi_off_216x135",
+        "name": "Filter Native Spread 5 off",
+        "type": "filterNativeDial_top_bi_off_114x178",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -4874,11 +3241,11 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 42"
+          "value": "Parameter 486"
          },
          {
           "key": "Caption",
-          "value": "WithName[SPREAD]/Parameter 42"
+          "value": "WithName[SPREAD]/Parameter 486"
          }
         ]
        },
@@ -4888,49 +3255,11 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "1054 263 216 135",
+        "bounds": "348 444 114 178",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/0/1/4/Parameter 329",
-         "RangedEnabling/5/5/27/Parameter 30",
-         "IndexedEnabling/1/5/Parameter 302"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Filter Native Spread 5 F2 off",
-        "type": "filterNativeDial_side_bi_off_216x135",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 57"
-         },
-         {
-          "key": "Caption",
-          "value": "WithName[SPREAD]/Parameter 57"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "1054 263 216 135",
-        "additionalInvalidatingHandles": [
-         "RangedEnabling/0/1/4/Parameter 329",
-         "RangedEnabling/5/5/27/Parameter 45",
-         "IndexedEnabling/2/5/Parameter 302"
+         "RangedEnabling/0/1/4/Parameter 498",
+         "IndexedEnabling/2/3/Parameter 501",
+         "RangedEnabling/1/2/5/Parameter 471"
         ]
        }
       }
@@ -4971,7 +3300,7 @@
           "font": {
            "version": 1,
            "name": "Titillium Web",
-           "style": "SemiBold",
+           "style": "Bold",
            "height": 39.5
           },
           "colour": "ffeef1ff",
@@ -4987,7 +3316,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 1010"
+          "value": "Parameter 1138"
          }
         ]
        },
@@ -4997,9 +3326,9 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "8 8 128 40",
+        "bounds": "8 8 120 40",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/1/2/5/Parameter 302"
+         "RangedEnabling/1/2/5/Parameter 471"
         ]
        }
       },
@@ -5016,7 +3345,7 @@
           "font": {
            "version": 1,
            "name": "Titillium Web",
-           "style": "SemiBold",
+           "style": "Bold",
            "height": 39.5
           },
           "colour": "ff6c76a8",
@@ -5032,7 +3361,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 1011"
+          "value": "Parameter 1139"
          }
         ]
        },
@@ -5042,9 +3371,9 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "8 8 128 40",
+        "bounds": "8 8 120 40",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/1/2/5/Parameter 302"
+         "RangedEnabling/1/2/5/Parameter 471"
         ]
        }
       },
@@ -5069,7 +3398,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 303"
+          "value": "Parameter 472"
          }
         ]
        },
@@ -5079,9 +3408,9 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "140 8 40 40",
+        "bounds": "132 0 56 56",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/1/2/5/Parameter 302"
+         "RangedEnabling/1/2/5/Parameter 471"
         ]
        }
       },
@@ -5101,19 +3430,19 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 879"
+          "value": "Parameter 499"
          },
          {
           "key": "Power1",
-          "value": "Parameter 29"
+          "value": "Parameter 85"
          },
          {
           "key": "Power2",
-          "value": "Parameter 44"
+          "value": "Parameter 108"
          },
          {
           "key": "ListOpen",
-          "value": "ResetOnGestureEnd/Parameter 1098"
+          "value": "ResetOnGestureEnd/Parameter 1063"
          }
         ]
        },
@@ -5125,98 +3454,7 @@
         "boundsType": "Absolute",
         "bounds": "188 4 56 48",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/1/2/5/Parameter 302",
-         "IndexedEnabling/0/3/Parameter 59"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Filter Native Chain 1",
-        "type": "filterNativeChain",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 880"
-         },
-         {
-          "key": "Power1",
-          "value": "Parameter 29"
-         },
-         {
-          "key": "Power2",
-          "value": "Parameter 44"
-         },
-         {
-          "key": "ListOpen",
-          "value": "ResetOnGestureEnd/Parameter 1099"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "188 4 56 48",
-        "additionalInvalidatingHandles": [
-         "RangedEnabling/1/2/5/Parameter 302",
-         "IndexedEnabling/1/3/Parameter 59"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Filter Native Chain 2",
-        "type": "filterNativeChain",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 881"
-         },
-         {
-          "key": "Power1",
-          "value": "Parameter 29"
-         },
-         {
-          "key": "Power2",
-          "value": "Parameter 44"
-         },
-         {
-          "key": "ListOpen",
-          "value": "ResetOnGestureEnd/Parameter 1100"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "188 4 56 48",
-        "additionalInvalidatingHandles": [
-         "RangedEnabling/1/2/5/Parameter 302",
-         "IndexedEnabling/2/3/Parameter 59"
+         "RangedEnabling/1/2/5/Parameter 471"
         ]
        }
       },
@@ -5240,7 +3478,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 329"
+          "value": "Parameter 498"
          }
         ]
        },
@@ -5252,7 +3490,8 @@
         "boundsType": "Absolute",
         "bounds": "248 0 96 56",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/1/2/5/Parameter 302"
+         "RangedEnabling/1/2/5/Parameter 471",
+         "IndexedEnabling/1/2/Parameter 500"
         ]
        }
       },
@@ -5267,7 +3506,7 @@
          "onImage": "native_button_hit.png",
          "offImage": "native_button_hit.png",
          "buttonId": 5,
-         "numButtonsInGroup": 13,
+         "numButtonsInGroup": 12,
          "handleName": "Data",
          "gestureBehaviour": "Instant"
         }
@@ -5277,7 +3516,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 328"
+          "value": "Parameter 497"
          }
         ]
        },
@@ -5289,109 +3528,8 @@
         "boundsType": "Absolute",
         "bounds": "248 0 96 56",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/1/2/5/Parameter 302"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Filter Native Model",
-        "type": "filterNativeModel",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 257"
-         },
-         {
-          "key": "ListOpen",
-          "value": "ResetOnGestureEnd/Parameter 1059"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "348 0 391 56",
-        "additionalInvalidatingHandles": [
-         "RangedEnabling/2/3/4/Parameter 329"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Filter Native Model F1 off",
-        "type": "filterNativeModelOff",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 30"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "348 0 391 56",
-        "additionalInvalidatingHandles": [
-         "RangedEnabling/0/1/4/Parameter 329",
-         "IndexedEnabling/1/5/Parameter 302"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Filter Native Model F2 off",
-        "type": "filterNativeModelOff",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 45"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "348 0 391 56",
-        "additionalInvalidatingHandles": [
-         "RangedEnabling/0/1/4/Parameter 329",
-         "IndexedEnabling/2/5/Parameter 302"
+         "RangedEnabling/1/2/5/Parameter 471",
+         "IndexedEnabling/1/2/Parameter 500"
         ]
        }
       },
@@ -5411,123 +3549,15 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 278"
+          "value": "Parameter 848"
          },
          {
           "key": "ListOpen",
-          "value": "ResetOnGestureEnd/Parameter 1060"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "743 0 313 56",
-        "additionalInvalidatingHandles": [
-         "RangedEnabling/2/3/4/Parameter 329",
-         "IndexedEnabling/2/3/Parameter 279"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Filter Native Style F1 off",
-        "type": "filterNativeStyleOff",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 31"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "743 0 313 56",
-        "additionalInvalidatingHandles": [
-         "RangedEnabling/0/1/4/Parameter 329",
-         "IndexedEnabling/1/5/Parameter 302"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Filter Native Style F2 off",
-        "type": "filterNativeStyleOff",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 46"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "743 0 313 56",
-        "additionalInvalidatingHandles": [
-         "RangedEnabling/0/1/4/Parameter 329",
-         "IndexedEnabling/2/5/Parameter 302"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Filter Native Single Style",
-        "type": "Label",
-        "data": {
-         "version": 1,
-         "textStyle": {
-          "version": 1,
-          "font": {
-           "version": 1,
-           "name": "Titillium Web",
-           "style": "SemiBold",
-           "height": 16.0
-          },
-          "colour": "ffe6e6e6",
-          "justification": "horizontallyCentred verticallyCentred",
-          "case": "Original"
+          "value": "ResetOnGestureEnd/Parameter 1040"
          },
-         "type": "Value",
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
          {
-          "key": "Data",
-          "value": "Parameter 278"
+          "key": "TypeName",
+          "value": "Parameter 827"
          }
         ]
        },
@@ -5537,10 +3567,10 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "743 0 313 56",
+        "bounds": "348 0 708 56",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/2/3/4/Parameter 329",
-         "IndexedEnabling/1/3/Parameter 279"
+         "RangedEnabling/2/3/4/Parameter 498",
+         "RangedEnabling/1/2/3/Parameter 849"
         ]
        }
       },
@@ -5548,7 +3578,44 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Filter Native Clean 0",
+        "name": "Filter Native Style off",
+        "type": "filterNativeStyleOff",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "Parameter 848"
+         },
+         {
+          "key": "TypeName",
+          "value": "Parameter 827"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "348 0 708 56",
+        "additionalInvalidatingHandles": [
+         "RangedEnabling/0/1/4/Parameter 498",
+         "RangedEnabling/1/2/5/Parameter 471"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Filter Native Clean",
         "type": "filterNativeToggle_clean",
         "data": {
          "version": 1,
@@ -5560,7 +3627,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 318"
+          "value": "Parameter 487"
          }
         ]
        },
@@ -5572,8 +3639,8 @@
         "boundsType": "Absolute",
         "bounds": "1060 0 96 56",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/2/3/4/Parameter 329",
-         "RangedEnabling/0/4/27/Parameter 319"
+         "RangedEnabling/2/3/4/Parameter 498",
+         "IndexedEnabling/0/3/Parameter 501"
         ]
        }
       },
@@ -5581,7 +3648,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Filter Native Clean 0 F1 off",
+        "name": "Filter Native Clean off",
         "type": "NativeInactiveLeaf e1dd5c31b3143e19",
         "data": {
          "version": 1,
@@ -5593,7 +3660,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 104"
+          "value": "Parameter 487"
          }
         ]
        },
@@ -5605,144 +3672,9 @@
         "boundsType": "Absolute",
         "bounds": "1060 0 96 56",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/0/1/4/Parameter 329",
-         "RangedEnabling/0/4/27/Parameter 30",
-         "IndexedEnabling/1/5/Parameter 302"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Filter Native Clean 0 F2 off",
-        "type": "NativeInactiveLeaf e1dd5c31b3143e19",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 105"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "1060 0 96 56",
-        "additionalInvalidatingHandles": [
-         "RangedEnabling/0/1/4/Parameter 329",
-         "RangedEnabling/0/4/27/Parameter 45",
-         "IndexedEnabling/2/5/Parameter 302"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Filter Native Clean 7",
-        "type": "filterNativeToggle_clean",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 318"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "1060 0 96 56",
-        "additionalInvalidatingHandles": [
-         "RangedEnabling/2/3/4/Parameter 329",
-         "RangedEnabling/7/26/27/Parameter 319"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Filter Native Clean 7 F1 off",
-        "type": "NativeInactiveLeaf e1dd5c31b3143e19",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 104"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "1060 0 96 56",
-        "additionalInvalidatingHandles": [
-         "RangedEnabling/0/1/4/Parameter 329",
-         "RangedEnabling/7/26/27/Parameter 30",
-         "IndexedEnabling/1/5/Parameter 302"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Filter Native Clean 7 F2 off",
-        "type": "NativeInactiveLeaf e1dd5c31b3143e19",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 105"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "1060 0 96 56",
-        "additionalInvalidatingHandles": [
-         "RangedEnabling/0/1/4/Parameter 329",
-         "RangedEnabling/7/26/27/Parameter 45",
-         "IndexedEnabling/2/5/Parameter 302"
+         "RangedEnabling/0/1/4/Parameter 498",
+         "RangedEnabling/1/2/5/Parameter 471",
+         "IndexedEnabling/0/3/Parameter 501"
         ]
        }
       }
@@ -5786,7 +3718,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 736"
+          "value": "Parameter 693"
          }
         ]
        },
@@ -5798,7 +3730,7 @@
         "boundsType": "Absolute",
         "bounds": "0 0 1280 628",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/4/8/Parameter 736"
+         "IndexedEnabling/4/8/Parameter 693"
         ]
        }
       },
@@ -5818,7 +3750,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 302"
+          "value": "Parameter 471"
          }
         ]
        },
@@ -5830,7 +3762,7 @@
         "boundsType": "Absolute",
         "bounds": "0 0 1280 628",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/1/2/5/Parameter 302"
+         "RangedEnabling/1/2/5/Parameter 471"
         ]
        }
       },
@@ -5850,7 +3782,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 302"
+          "value": "Parameter 471"
          }
         ]
        },
@@ -5862,7 +3794,7 @@
         "boundsType": "Absolute",
         "bounds": "0 8 1280 56",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/1/2/5/Parameter 302"
+         "RangedEnabling/1/2/5/Parameter 471"
         ]
        }
       },
@@ -5882,23 +3814,23 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 701"
+          "value": "Parameter 509"
          },
          {
           "key": "Back",
-          "value": "WithName[Back]/FromGesture/Parameter 701"
+          "value": "ResetOnGestureEnd/Parameter 509"
          },
          {
           "key": "Reset",
-          "value": "WithName[Reset]/FromGesture/Parameter 701"
+          "value": "ResetOnGestureEnd/Parameter 510"
          },
          {
           "key": "Delete",
-          "value": "WithName[Delete Point]/FromGesture/Parameter 701"
+          "value": "ResetOnGestureEnd/Parameter 511"
          },
          {
           "key": "Apply",
-          "value": "WithName[Apply]/FromGesture/Parameter 701"
+          "value": "ResetOnGestureEnd/Parameter 512"
          }
         ]
        },
@@ -5910,55 +3842,7 @@
         "boundsType": "Absolute",
         "bounds": "0 0 1280 72",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/3/Parameter 703"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Filter Native PZ Toolbar F2",
-        "type": "filterNativePzToolbar",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 702"
-         },
-         {
-          "key": "Back",
-          "value": "WithName[Back]/FromGesture/Parameter 702"
-         },
-         {
-          "key": "Reset",
-          "value": "WithName[Reset]/FromGesture/Parameter 702"
-         },
-         {
-          "key": "Delete",
-          "value": "WithName[Delete Point]/FromGesture/Parameter 702"
-         },
-         {
-          "key": "Apply",
-          "value": "WithName[Apply]/FromGesture/Parameter 702"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Children",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 0 1280 72",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/2/3/Parameter 703"
+         "RangedEnabling/1/2/3/Parameter 507"
         ]
        }
       },
@@ -5973,7 +3857,7 @@
          "onImage": "filter_native_expand_56x56.png",
          "offImage": "filter_native_expand_56x56.png",
          "buttonId": 6,
-         "numButtonsInGroup": 13,
+         "numButtonsInGroup": 12,
          "handleName": "Data",
          "gestureBehaviour": "Instant"
         }
@@ -5983,7 +3867,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 328"
+          "value": "Parameter 497"
          }
         ]
        },
@@ -5995,9 +3879,9 @@
         "boundsType": "Absolute",
         "bounds": "1208 72 56 56",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/1/2/5/Parameter 302",
-         "RangedEnabling/2/3/4/Parameter 329",
-         "IndexedEnabling/21/27/Parameter 319"
+         "RangedEnabling/1/2/5/Parameter 471",
+         "RangedEnabling/2/3/4/Parameter 498",
+         "IndexedEnabling/21/27/Parameter 488"
         ]
        }
       }
@@ -6029,6 +3913,116 @@
        "version": 2,
        "componentData": {
         "version": 1,
+        "name": "Filter Native Rule 2",
+        "type": "nativePanelKeyline",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "924 440 344 1",
+        "additionalInvalidatingHandles": [
+         "RangedEnabling/1/2/5/Parameter 471"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Filter Native Rule 1",
+        "type": "nativePanelKeyline",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "474 440 438 1",
+        "additionalInvalidatingHandles": [
+         "RangedEnabling/1/2/5/Parameter 471",
+         "RangedEnabling/0/1/3/Parameter 501"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Filter Native Formant Main Rule",
+        "type": "nativePanelKeyline",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "474 440 224 1",
+        "additionalInvalidatingHandles": [
+         "RangedEnabling/1/2/5/Parameter 471",
+         "IndexedEnabling/2/3/Parameter 501"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Filter Native Rule 0",
+        "type": "nativePanelKeyline",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "10 440 452 1",
+        "additionalInvalidatingHandles": [
+         "RangedEnabling/1/2/5/Parameter 471"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
         "name": "Filter Native Block 0",
         "type": "Label",
         "data": {
@@ -6038,7 +4032,7 @@
           "font": {
            "version": 1,
            "name": "Titillium Web",
-           "style": "SemiBold",
+           "style": "Bold",
            "height": 20.0
           },
           "colour": "ffaab2d8",
@@ -6054,7 +4048,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 1012"
+          "value": "Parameter 1140"
          }
         ]
        },
@@ -6064,9 +4058,9 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "10 410 396 22",
+        "bounds": "10 410 452 22",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/1/2/5/Parameter 302"
+         "RangedEnabling/1/2/5/Parameter 471"
         ]
        }
       },
@@ -6083,7 +4077,7 @@
           "font": {
            "version": 1,
            "name": "Titillium Web",
-           "style": "SemiBold",
+           "style": "Bold",
            "height": 20.0
           },
           "colour": "ffffc23d",
@@ -6099,7 +4093,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 1016"
+          "value": "Parameter 1143"
          }
         ]
        },
@@ -6109,9 +4103,9 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "10 410 396 22",
+        "bounds": "10 410 452 22",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/1/2/5/Parameter 302"
+         "RangedEnabling/1/2/5/Parameter 471"
         ]
        }
       },
@@ -6128,7 +4122,7 @@
           "font": {
            "version": 1,
            "name": "Titillium Web",
-           "style": "SemiBold",
+           "style": "Bold",
            "height": 20.0
           },
           "colour": "ffaab2d8",
@@ -6144,7 +4138,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 1013"
+          "value": "Parameter 1141"
          }
         ]
        },
@@ -6154,9 +4148,9 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "418 410 396 22",
+        "bounds": "474 410 438 22",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/1/2/5/Parameter 302"
+         "RangedEnabling/1/2/5/Parameter 471"
         ]
        }
       },
@@ -6173,7 +4167,7 @@
           "font": {
            "version": 1,
            "name": "Titillium Web",
-           "style": "SemiBold",
+           "style": "Bold",
            "height": 20.0
           },
           "colour": "ffffc23d",
@@ -6189,7 +4183,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 1017"
+          "value": "Parameter 1144"
          }
         ]
        },
@@ -6199,9 +4193,9 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "418 410 396 22",
+        "bounds": "474 410 438 22",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/1/2/5/Parameter 302"
+         "RangedEnabling/1/2/5/Parameter 471"
         ]
        }
       },
@@ -6218,7 +4212,7 @@
           "font": {
            "version": 1,
            "name": "Titillium Web",
-           "style": "SemiBold",
+           "style": "Bold",
            "height": 20.0
           },
           "colour": "ffaab2d8",
@@ -6234,7 +4228,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 1014"
+          "value": "Parameter 1142"
          }
         ]
        },
@@ -6244,9 +4238,9 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "826 410 448 22",
+        "bounds": "924 410 350 22",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/1/2/5/Parameter 302"
+         "RangedEnabling/1/2/5/Parameter 471"
         ]
        }
       },
@@ -6263,7 +4257,7 @@
           "font": {
            "version": 1,
            "name": "Titillium Web",
-           "style": "SemiBold",
+           "style": "Bold",
            "height": 20.0
           },
           "colour": "ffffc23d",
@@ -6279,7 +4273,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 1018"
+          "value": "Parameter 1145"
          }
         ]
        },
@@ -6289,9 +4283,9 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "826 410 448 22",
+        "bounds": "924 410 350 22",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/1/2/5/Parameter 302"
+         "RangedEnabling/1/2/5/Parameter 471"
         ]
        }
       },
@@ -6299,7 +4293,7 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Filter Native Block 3",
+        "name": "Filter Native PZ Title",
         "type": "Label",
         "data": {
          "version": 1,
@@ -6308,10 +4302,10 @@
           "font": {
            "version": 1,
            "name": "Titillium Web",
-           "style": "SemiBold",
-           "height": 20.0
+           "style": "Bold",
+           "height": 43.0
           },
-          "colour": "ffaab2d8",
+          "colour": "ffeef1ff",
           "justification": "left verticallyCentred",
           "case": "Original"
          },
@@ -6324,100 +4318,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 1015"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "838 68 432 22",
-        "additionalInvalidatingHandles": [
-         "RangedEnabling/1/2/5/Parameter 302",
-         "IndexedEnabling/5/27/Parameter 319"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Filter Native Block Active 3",
-        "type": "Label",
-        "data": {
-         "version": 1,
-         "textStyle": {
-          "version": 1,
-          "font": {
-           "version": 1,
-           "name": "Titillium Web",
-           "style": "SemiBold",
-           "height": 20.0
-          },
-          "colour": "ffffc23d",
-          "justification": "left verticallyCentred",
-          "case": "Original"
-         },
-         "type": "Value",
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 1019"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "838 68 432 22",
-        "additionalInvalidatingHandles": [
-         "RangedEnabling/1/2/5/Parameter 302",
-         "IndexedEnabling/5/27/Parameter 319"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Filter Native PZ Title F1",
-        "type": "Label",
-        "data": {
-         "version": 1,
-         "textStyle": {
-          "version": 1,
-          "font": {
-           "version": 1,
-           "name": "Titillium Web",
-           "style": "SemiBold",
-           "height": 43.0
-          },
-          "colour": "ffeef1ff",
-          "justification": "left verticallyCentred",
-          "case": "Original"
-         },
-         "type": "Text",
-         "handleName": "Data",
-         "text": "F1  PZ SVF CURVE"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 0"
+          "value": "Parameter 507"
          }
         ]
        },
@@ -6429,53 +4330,7 @@
         "boundsType": "Absolute",
         "bounds": "116 8 290 31",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/3/Parameter 703"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Filter Native PZ Title F2",
-        "type": "Label",
-        "data": {
-         "version": 1,
-         "textStyle": {
-          "version": 1,
-          "font": {
-           "version": 1,
-           "name": "Titillium Web",
-           "style": "SemiBold",
-           "height": 43.0
-          },
-          "colour": "ffeef1ff",
-          "justification": "left verticallyCentred",
-          "case": "Original"
-         },
-         "type": "Text",
-         "handleName": "Data",
-         "text": "F2  PZ SVF CURVE"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 0"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "116 8 290 31",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/2/3/Parameter 703"
+         "RangedEnabling/1/2/3/Parameter 507"
         ]
        }
       },
@@ -6492,7 +4347,7 @@
           "font": {
            "version": 1,
            "name": "Titillium Web",
-           "style": "SemiBold",
+           "style": "Bold",
            "height": 18.0
           },
           "colour": "ffaab2d8",
@@ -6509,7 +4364,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 0"
+          "value": "Parameter 1"
          }
         ]
        },
@@ -6521,7 +4376,7 @@
         "boundsType": "Absolute",
         "bounds": "116 43 310 22",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/1/2/3/Parameter 703"
+         "RangedEnabling/1/2/3/Parameter 507"
         ]
        }
       }
@@ -6629,6 +4484,277 @@
         "whenVisible": "Always",
         "boundsType": "Proportional",
         "bounds": "0 0 1 1"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "filterNativeDial_axis_on_114x178",
+    "value": {
+     "version": 2,
+     "actions": [],
+     "ignoreMousePresses": false,
+     "disableCoarseDataWheel": false,
+     "backgroundData": {
+      "version": 1,
+      "focussed": {
+       "version": 1,
+       "colour": "0",
+       "image": ""
+      },
+      "unfocussed": {
+       "version": 1,
+       "colour": "0",
+       "image": ""
+      }
+     },
+     "componentsData": [
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "focus",
+        "type": "Focus",
+        "data": {
+         "version": 1,
+         "backgroundColour": "19ffffff",
+         "outlineColour": "ff19c6e0",
+         "backgroundInset": 2.0,
+         "outlineThickness": 1.0
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "WhenFocussed",
+        "boundsType": "Absolute",
+        "bounds": "0 0 114 168"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "knob",
+        "type": "rotaryDial_uni",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "Children",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "9 36 96 96"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "name",
+        "type": "Label",
+        "data": {
+         "version": 1,
+         "textStyle": {
+          "version": 1,
+          "font": {
+           "version": 1,
+           "name": "Titillium Web",
+           "style": "Bold",
+           "height": 36.5
+          },
+          "colour": "ffeef1ff",
+          "justification": "horizontallyCentred verticallyCentred",
+          "case": "Upper Case"
+         },
+         "type": "Value",
+         "handleName": "Caption"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "0 0 114 28"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "value",
+        "type": "Label",
+        "data": {
+         "version": 1,
+         "textStyle": {
+          "version": 1,
+          "font": {
+           "version": 1,
+           "name": "Titillium Web",
+           "style": "Bold",
+           "height": 36.5
+          },
+          "colour": "ffeef1ff",
+          "justification": "horizontallyCentred verticallyCentred",
+          "case": "Original"
+         },
+         "type": "Value",
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "0 140 114 28"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "filterNativeDial_axis_off_114x178",
+    "value": {
+     "version": 2,
+     "actions": [],
+     "ignoreMousePresses": true,
+     "disableCoarseDataWheel": true,
+     "backgroundData": {
+      "version": 1,
+      "focussed": {
+       "version": 1,
+       "colour": "0",
+       "image": ""
+      },
+      "unfocussed": {
+       "version": 1,
+       "colour": "0",
+       "image": ""
+      }
+     },
+     "componentsData": [
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "knob",
+        "type": "rotaryDial_uni_disabled",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "9 36 96 96"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "name",
+        "type": "Label",
+        "data": {
+         "version": 1,
+         "textStyle": {
+          "version": 1,
+          "font": {
+           "version": 1,
+           "name": "Titillium Web",
+           "style": "Regular",
+           "height": 36.5
+          },
+          "colour": "ffb9bdc9",
+          "justification": "horizontallyCentred verticallyCentred",
+          "case": "Upper Case"
+         },
+         "type": "Value",
+         "handleName": "Caption"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "0 0 114 28"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "value",
+        "type": "Label",
+        "data": {
+         "version": 1,
+         "textStyle": {
+          "version": 1,
+          "font": {
+           "version": 1,
+           "name": "Titillium Web",
+           "style": "Regular",
+           "height": 36.5
+          },
+          "colour": "ffb9bdc9",
+          "justification": "horizontallyCentred verticallyCentred",
+          "case": "Original"
+         },
+         "type": "Value",
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "0 140 114 28"
        }
       }
      ]

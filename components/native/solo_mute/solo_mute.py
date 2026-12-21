@@ -1,6 +1,6 @@
 # Copyright (C) 2026 Safian Szabolcs
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Native SoloMutePair multi-state faces: the S / M / FX FilmStrips the skin's mixer definitions use, and the presentation-state helper.
+"""Native SoloMutePair multi-state faces: the S / M / FX FilmStrips the skin's mixer definitions use. The C++ mixer_routing.h owns presentation state.
 
 The compound component definitions that once wrapped these faces had no caller in the skin and were removed.
 Owner feedback the faces follow (Akai MPC Key 61 and XL):
@@ -13,13 +13,13 @@ Owner feedback the faces follow (Akai MPC Key 61 and XL):
   3. EXPLICIT_MUTE: channel mute selected (accent red active state, bold 'M')
   4. IMPLICIT_SOLO_MUTE: channel muted by another channel's solo (muted outline and text,
      distinct from user mute, does NOT mutate DSP mute parameter or preset state)
-  5. DISABLED: channel source OFF or module inactive (dim greyed out control)
+  5. DISABLED: generator source OFF (dim greyed out control; filter and FX bypass are not source OFF)
   6. PRESSED: transient touch feedback
 - Master Variant:
   No misleading dead 'S' button; composed of honest MAIN FX Enable button (56x56 px)
   and Master Mute (56x56 px).
 - Gating and State Integrity:
-  Component consumes parameter truth and derived effective states from engine/owner.
+  Component renders the frame indices derived by the C++ mixer routing contract.
   Does NOT hold authoritative state or compute routing graphs internally.
 """
 
@@ -39,22 +39,13 @@ from components.style import (
     size as _style_size,
 )
 
-# Component state constants (indices 0..4 align 1:1 with FilmStrip frames & mixer_visual ABI)
+# Semantic appearance names. render_filmstrip_sheet maps them to the mixer_visual frame ABI.
 STATE_NEUTRAL = "neutral"
 STATE_SOLO = "solo"
 STATE_MUTE = "mute"
 STATE_IMPLICIT_SOLO_MUTE = "implicit_solo_mute"
 STATE_DISABLED = "disabled"
 STATE_PRESSED = "pressed"
-
-STATES = (
-    STATE_NEUTRAL,
-    STATE_SOLO,
-    STATE_MUTE,
-    STATE_IMPLICIT_SOLO_MUTE,
-    STATE_DISABLED,
-    STATE_PRESSED,
-)
 
 
 # Multi-state FilmStrip asset filenames + transparent 56x56 touch hitbox
@@ -145,37 +136,6 @@ def render_catalog(output_dir: Optional[Path] = None) -> Tuple[Path, ...]:
     return tuple(out / name for name in ALL_ASSETS) + (target,)
 
 
-def derive_channel_presentation_state(
-    is_source_on: bool,
-    user_solo: bool,
-    user_mute: bool,
-    any_solo_active: bool,
-    is_routing_active: bool,
-) -> Tuple[str, str]:
-    """Pure functional helper to derive presentation state for Solo and Mute buttons.
-
-    Returns (solo_state, mute_state).
-    Does NOT mutate DSP truth or preset parameters.
-    - If channel source is OFF: returns STATE_DISABLED for both.
-    - If user explicitly muted: mute_state is STATE_MUTE.
-    - If user explicitly soloed: solo_state is STATE_SOLO.
-    - If another channel is soloed and this channel is not in the active routing graph:
-      mute_state is STATE_IMPLICIT_SOLO_MUTE (outline/dim M), without changing writable Mute!
-    """
-    if not is_source_on:
-        return STATE_DISABLED, STATE_DISABLED
-
-    solo_state = STATE_SOLO if user_solo else STATE_NEUTRAL
-
-    if user_mute:
-        mute_state = STATE_MUTE
-    elif any_solo_active and not is_routing_active:
-        mute_state = STATE_IMPLICIT_SOLO_MUTE
-    else:
-        mute_state = STATE_NEUTRAL
-
-    return solo_state, mute_state
-
 
 __all__ = [
     "STATE_NEUTRAL",
@@ -184,7 +144,6 @@ __all__ = [
     "STATE_IMPLICIT_SOLO_MUTE",
     "STATE_DISABLED",
     "STATE_PRESSED",
-    "STATES",
     "ASSET_SOLO_STATES",
     "ASSET_MUTE_STATES",
     "ASSET_FX_STATES",
@@ -194,5 +153,4 @@ __all__ = [
     "render_filmstrip_sheet",
     "write_solo_mute_assets",
     "render_catalog",
-    "derive_channel_presentation_state",
 ]

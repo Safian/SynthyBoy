@@ -130,6 +130,17 @@ void OscCycle::readoutIndices (int osc, int out[4]) noexcept
 OscCycle::Result OscCycle::computeDisplay (const ParamValues& values, const Request& r,
                                           float* outMin, float* outMax, int numPoints) noexcept
 {
+    return renderDisplay (values, r, outMin, outMax, numPoints, false);
+}
+
+bool OscCycle::computeCycle (const ParamValues& values, const Request& r, float* out, int numPoints) noexcept
+{
+    return renderDisplay (values, r, out, nullptr, numPoints, true).kind == Kind::wavetable;
+}
+
+OscCycle::Result OscCycle::renderDisplay (const ParamValues& values, const Request& r,
+                                         float* outMin, float* outMax, int numPoints, bool cycleOnly) noexcept
+{
     Result res;
     if (outMin == nullptr || numPoints < 2)
     {
@@ -155,7 +166,7 @@ OscCycle::Result OscCycle::computeDisplay (const ParamValues& values, const Requ
     const synth::ContentSet* cs = m.set.get();
 
     // Noise source (osc 5 = kNoiseSampleOsc)
-    if (r.osc == kNoiseSampleOsc)
+    if (! cycleOnly && r.osc == kNoiseSampleOsc)
     {
         const synth::NoiseIdx& ni = synth::paramIndex().noise;
         if (P (ni.on) < 0.5f)
@@ -288,6 +299,13 @@ OscCycle::Result OscCycle::computeDisplay (const ParamValues& values, const Requ
         if (outMax != nullptr)
             std::copy (outMin, outMin + numPoints, outMax);
         res.kind = Kind::wavetable;
+        return res;
+    }
+
+    // A single cycle buffer has no room for an interleaved sample envelope.
+    if (cycleOnly)
+    {
+        res.kind = Kind::other;
         return res;
     }
 

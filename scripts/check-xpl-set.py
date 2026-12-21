@@ -38,7 +38,7 @@ def decode_state(encoded):
 
 def verify(content):
     index = json.loads((content / "presets/index.json").read_bytes())
-    indexed = {entry["name"]: entry["group"] for entry in index["presets"]}
+    indexed = {entry["name"]: entry for entry in index["presets"]}
     if not indexed or len(indexed) != index["count"] or len(indexed) != len(index["presets"]):
         raise ValueError("invalid preset count or duplicate names in the native index")
 
@@ -56,7 +56,7 @@ def verify(content):
                 raise ValueError("expected CRLF line endings")
             root = ET.fromstring(raw)
             name = root.findtext("preset")
-            group = indexed.get(name)
+            group = indexed.get(name, {}).get("group")
             if not group or path.name != f"{number:03d}-{group}-{name}.xpl" or name in names:
                 raise ValueError("preset name, group or number differs from the native index")
             plugin = root.find("PLUGIN")
@@ -72,6 +72,10 @@ def verify(content):
             state = json.loads(data[160:])
             if state.get("mpcProgramName") != name or state.get("format") != "synthyboy-state":
                 raise ValueError("invalid native program state")
+            native = json.loads((content / "presets" / indexed[name]["path"]).read_bytes())
+            if native["meta"]["name"] != name or any(
+                    key not in state or state[key] != value for key, value in native["state"].items()):
+                raise ValueError("browser state differs from the native preset")
             names.add(name)
         except (ValueError, KeyError, ET.ParseError) as exc:
             raise ValueError(f"{path.name}: {exc}") from exc

@@ -73,11 +73,6 @@ def color(name):
     return value.lower()
 
 
-def control_look():
-    """The look of the skin's controls (buttons, dropdowns, segmented faces): 'shaded'."""
-    return "shaded"
-
-
 def rgb(name):
     value = color(name)
     return tuple(int(value[index:index + 2], 16) for index in (1, 3, 5))
@@ -145,30 +140,10 @@ def focus_ring_data():
     }
 
 
-# ---- The list container: ONE token, `list.container` of components/sizes.json ("panel" | "popup"), chooses what every list opener and every list definition is built for ----
-LIST_CONTAINERS = ("panel", "popup")
-_container_override = None
-
-
-def set_list_container(name):
-    """Overrides the token `list.container` for this process (a package build, scripts/sync-skin-from-components.py --list-container); None takes the token again."""
-    global _container_override
-    if name is not None and name not in LIST_CONTAINERS:
-        raise ValueError(f"list container must be one of {LIST_CONTAINERS}, not {name!r}")
-    _container_override = name
-
-
-def list_container():
-    """The list container the skin is generated for: 'panel' (the in-page panel `nativeListPanel`) or 'popup' (the host popup `nativeListOverlay`)."""
-    name = _container_override or size("list.container")
-    if name not in LIST_CONTAINERS:
-        raise ValueError(f"token list.container must be one of {LIST_CONTAINERS}, not {name!r}")
-    return name
-
-
 # ---- The action lists of the skin cells: one function per cell kind; a builder never writes an action record itself ----
-LIST_POPUP = "nativeListOverlay"         # the one popup of every list (container popup)
+LIST_POPUP = "nativeListOverlay"         # the one host popup (`MenuOverlay`) of every list
 NUMBER_POPUP = "fx editor number menu"   # the number menu of every number cell
+NUMBER_POPUP_BIPOLAR = "fx editor number menu bipolar"   # the same for a signed value: the KnobOverlay draws its arc from the centre
 CELL_TRIGGERS = ("Mouse Down", "Enter Pressed")   # a tap and the hardware Enter key
 
 
@@ -182,15 +157,10 @@ def toggle_actions(*, touch=False, handle="Data"):
 
 
 def list_open_actions(*, handle="Data", toggle=False, button=None):
-    """A list opener (the cell's actions). `toggle`: the cell has no `ListOpen` Button, a tap or Enter Pressed toggles `handle` (the plugin fills the rows on that write; without it the list opens empty).
-    `button`: the handle of the cell's own transparent Button (it takes the tap and writes that handle).
-    Container panel: nothing is shown by the cell; the plugin opens the list panel of the page (components/native/choice_list); Enter Pressed toggles the `button` handle (a Button has no Enter of its own).
-    Container popup: a tap or Enter Pressed shows the host popup `nativeListOverlay` on `handle`."""
-    if list_container() == "popup":
-        return (toggle_actions(touch=True, handle=handle) if toggle else []) + _actions("Show Overlay", CELL_TRIGGERS, handle, LIST_POPUP)
-    if toggle:
-        return toggle_actions(touch=True, handle=handle)
-    return toggle_actions(handle=button) if button else []
+    """A list opener (the cell's actions): a tap or Enter Pressed shows the host popup `nativeListOverlay` on `handle`.
+    `toggle`: the cell has no `ListOpen` Button, so a tap or Enter Pressed also toggles `handle` (the plugin fills the rows on that write)."""
+    del button
+    return (toggle_actions(touch=True, handle=handle) if toggle else []) + _actions("Show Overlay", CELL_TRIGGERS, handle, LIST_POPUP)
 
 
 def number_actions(*, handle="Data", popup=NUMBER_POPUP, double_tap=False):
@@ -199,7 +169,7 @@ def number_actions(*, handle="Data", popup=NUMBER_POPUP, double_tap=False):
 
 
 def focus_lost_actions():
-    """The popup's own action: losing the focus closes it (the list overlay's MenuOverlay; container popup)."""
+    """The popup's own action: losing the focus closes it (the list overlay's MenuOverlay)."""
     return _actions("Focus Lost", ("Focus Lost",), "Focus Lost")
 
 
@@ -241,6 +211,13 @@ def theme_colors(name):
     return result
 
 
-def shared_font_path():
-    """Path to the single shared Titillium Web SemiBold font file in the repo."""
-    return DIRECTORY.parent / "shell-mpc" / "overlay" / "fonts" / size("font.file.semibold")
+def inactive_text_style(text_style, colour):
+    """The text style of a Label in an inactive / disabled state: the given colour and the Regular style (the active state is Bold). Returns `text_style`."""
+    text_style["colour"] = colour
+    text_style.setdefault("font", {})["style"] = size("font.style.regular")
+    return text_style
+
+
+def shared_font_path(weight="bold"):
+    """Path to the shared Titillium Web font file of `weight` ("bold": an active or plain label, "regular": an inactive one) in the repo."""
+    return DIRECTORY.parent / "shell-mpc" / "overlay" / "fonts" / size(f"font.file.{weight}")

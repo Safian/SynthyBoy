@@ -16,7 +16,7 @@ using namespace synthyboy;
 TEST (prepare_builds_the_lib_keys_table_before_the_first_block)
 {
     CHECK (! synth::libKeysBuilt());   // (nothing in this process has built it yet: the check below can fail)
-    auto e = createSynthEngine();
+    auto e = createEngine();
     CHECK (! synth::libKeysBuilt());   // construction does not
     Quality q;
     q.realtime = false;

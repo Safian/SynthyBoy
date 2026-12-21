@@ -56,8 +56,10 @@ TEST (alias_warp_events_band_limit_factor)
 {
     synthyboy::aa::setOff (0);
     CHECK_NEAR (warpBandLimitFactor (kWarpSync, 0, false), 3.2, 1e-6);
-    CHECK_NEAR (warpBandLimitFactor (kWarpDistHardClip, 0, false), 2.0, 1e-6);
-    CHECK_NEAR (warpBandLimitFactor (kWarpQuantize, kWarpSync, false), 2.0, 1e-6);
+    CHECK_NEAR (warpBandLimitFactor (kWarpDistHardClip, 0, false), 0.6, 1e-6);
+    CHECK_NEAR (warpBandLimitFactor (kWarpQuantize, kWarpSync, false), 1.5, 1e-6);
+    CHECK_NEAR (warpBandLimitFactor (kWarpDistLinearFold, kWarpDistHardClip, false), 0.6, 1e-6); // the lower of the two slots
+    CHECK_NEAR (warpBandLimitFactor (kWarpFlip, 0, false), 2.0, 1e-6);
     CHECK_NEAR (warpBandLimitFactor (kWarpDistHardClip, 0, true), 1.0, 1e-6);
     CHECK_NEAR (warpBandLimitFactor (0, 0, false), 3.2, 1e-6);
     synthyboy::aa::setOff (synthyboy::aa::kBandLimit);

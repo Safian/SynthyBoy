@@ -1,11 +1,5 @@
-# SynthyBoy Skin Studio
+# SynthyBoy skin package tooling
 
-Optional desktop editor for native and modular MPC skins. The Flutter application,
-Python bridge, compiler, preview adapter and their tests live here; the MPC plugin
-does not need the desktop editor at runtime.
+The standalone desktop editor is [MPC Skin Studio](https://github.com/Safian/MPCSkinStudio).
 
-- [Start the application](app/README.md)
-- [User manual and tutorials](docs/usermanual/README.md)
-- [Product and architecture](docs/README.md)
-- [Dashboard, refactor and variation workflows](docs/workflows.md)
-- [Development instructions](AGENTS.md)
+This directory contains the shared layout compiler, palette tooling and archive validator used by the SynthyBoy build. The editable reference layout and its tokens are in [skin](../../skin/) and [components](../../components/). See the [skin package workflow](../../docs/ui-components/theme.md#neon-and-studio-skin-packages).

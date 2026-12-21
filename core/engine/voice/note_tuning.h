@@ -39,7 +39,7 @@ inline int conformKey (int key, int rootKey, int scaleType) noexcept
     return key;
 }
 
-/** The tuned notes (fractional MIDI notes, 69 = A4 at 440 Hz): rebuilt on the audio thread once per block from the cheap inputs; the heavy part (the scales
+/** The tuned notes (fractional MIDI notes, 69 = A4 at 440 Hz): rebuilt on the audio thread for changed inputs and live sources; the heavy part (the scales
     and the user file) is made in the constructor / on the message thread. NaN = the tuning does not map the key (it does not sound). */
 class NoteTuning
 {
@@ -85,6 +85,9 @@ public:
         return s != nullptr && s->isConnected();
     }
 
+    /** Audio thread: poll a live source, or restore local notes once after it disconnects. */
+    bool needsMtsRefresh() const noexcept { return mtsApplied || mtsConnected(); }
+
     /** Audio thread: fills `out[128]`. scaleChoice: 0 12-TET, 1 Pythagorean, 2 Just intonation, 3 User file. */
     void compute (float* out, int scaleChoice, float a4Hz, bool useMts) noexcept
     {
@@ -107,12 +110,14 @@ public:
             }
             out[k] = v;
         }
+        mtsApplied = false;
         const tuning::ITuningSource* src = useMts ? source.load (std::memory_order_acquire) : nullptr;
         if (src != nullptr && src->isConnected())
         {
             std::array<double, tuning::kNumKeys> f {};
             if (src->query128Keys (f))
             {
+                mtsApplied = true;
                 if (!lastMtsValid || std::memcmp (f.data(), lastMtsHz.data(), sizeof (f)) != 0)
                 {
                     for (int k = 0; k < 128; ++k)
@@ -158,6 +163,7 @@ private:
     std::atomic<const tuning::ITuningSource*> source { nullptr };
     std::array<double, 128> lastMtsHz {};
     std::array<float, 128> lastMtsNotes {};
+    bool mtsApplied = false; // the current output uses the source, independent of the cached Hz table
     bool lastMtsValid = false;
 };
 } // namespace synth

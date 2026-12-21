@@ -15,6 +15,7 @@ Conforms strictly to Auto MPC SDK Section 6.1 Slider:
   3. SCALE_SKEW_DB: -60 dB to +6 dB with exp skew 2.5 (Bus & Master), unity at 0 dB (norm ~0.7880).
 """
 
+import copy
 import math
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
@@ -29,7 +30,7 @@ from components.style import (
     rgb as _style_rgb,
     size as _style_size,
 )
-from components.native.button.button import semibold
+from components.native.button.button import bold
 from components.native.hslider.hslider import thumb_face
 
 COMPONENT_DIR = Path(__file__).resolve().parent
@@ -60,14 +61,12 @@ def unity_normalized(scale_mode: str) -> float:
 
 def format_fader_value(raw: float, scale_mode: str) -> str:
     """Formats raw parameter value for display beneath fader."""
+    # Match the native host's shared formatValue contract: precision and units
+    # describe the actual parameter, including the finite -60 dB endpoint.
     if scale_mode == SCALE_PERCENT:
-        return f"{int(round(raw))}%"
+        return f"{raw:.1f}%"
     elif scale_mode in (SCALE_LINEAR_DB, SCALE_SKEW_DB):
-        if raw <= -59.5:
-            return "-inf"
-        if abs(raw) < 0.05:
-            return "0.0 dB"
-        return f"{raw:+.1f} dB"
+        return f"{0.0 if abs(raw) < 0.05 else raw:+.1f} dB"
     return f"{raw:.1f}"
 
 
@@ -150,7 +149,7 @@ def build_fader_definition(
             "font": {
                 "version": 1,
                 "name": _style_size("font.family"),
-                "style": _style_size("font.style.semibold"),
+                "style": _style_size("font.style.bold"),
                 "height": float(_style_size("font.value")),
             },
             "colour": _style_argb("text.value"),
@@ -348,35 +347,60 @@ def render_strip_ground(strip: str) -> Any:
         image.paste(strip_box(w, h, radius, _style_rgb(fill), _style_rgb(line)), (x, y), strip_box_mask(w, h, radius))
 
     box((0, 0, width, height), g["radius"], "surface.panel", "button.border")
-    box(g["header"], g["header_radius"], "button.surface", "field.border")
+    # Group accents are existing palette colours blended into the header; the rest of
+    # each channel stays identical so the signal-flow groups remain subtle.
+    tint = {"source": "text.caption", "filter": "accent.cyan", "bus": "meter.peak", "master": "dial.value"}[strip]
+    base, accent = _style_rgb("button.surface"), _style_rgb(tint)
+    fill = tuple(round(a + (b - a) * g["header_tint"]) for a, b in zip(base, accent))
+    x, y, w, h = g["header"]
+    image.paste(strip_box(w, h, g["header_radius"], fill, _style_rgb("field.border")), (x, y), strip_box_mask(w, h, g["header_radius"]))
     for rect in g["boxes"]:
         box(rect, g["box_radius"], "surface.control", "field.border")
     if output:
         box(g["destination"], g["box_radius"], "surface.control", "button.border")
         x, y, w, h = g["destination"]
-        draw.text((x + w // 2, y + h // 2), "OUTPUT", font=semibold(_style_size("font.section")), fill=_style_rgb("text.muted"), anchor="mm")
+        draw.text((x + w // 2, y + h // 2), "OUTPUT", font=bold(_style_size("font.section")), fill=_style_rgb("text.muted"), anchor="mm")
     else:
         box(g["destination"], g["box_radius"], "field.surface", "field.border")
     left, top = g["level"]
     bottom = top + fader_h
     box((left, top, fader_w, fader_h), g["radius"], "mixer_strip.panel", "mixer_strip.panel.border")
     box((g["meter_x"], top, _style_size("mixer_strip.meter.width"), fader_h), 0, "meter.idle", "field.border")
-    draw.text((left + fader_w // 2, top + g["caption_y"]), "LEVEL", font=semibold(_style_size("font.section")), fill=_style_rgb("text.caption"), anchor="mm")
+    draw.text((left + fader_w // 2, top + g["caption_y"]), "LEVEL", font=bold(_style_size("font.section")), fill=_style_rgb("text.caption"), anchor="mm")
     well, value, scale = g["well"], g["value"], g["scale"]
     box((left + well["x"], top + well["top"], well["width"], fader_h - well["top"] - well["bottom"]), well["radius"], "surface.control", "field.border")
     box((left + value["x"], bottom - value["bottom"] - value["height"], value["width"], value["height"]), value["radius"], "surface.control", "field.border")
     first, last = thumb_travel(_style_size(height_token.replace("fader.height_", "fader.track_height_")))   # the slider of the LEVEL cell starts at the panel top
-    draw_scale(draw, left + scale["right"], top + first, top + last, scale_mode, semibold(_style_size("mixer_strip.font.scale")))
+    draw_scale(draw, left + scale["right"], top + first, top + last, scale_mode, bold(_style_size("mixer_strip.font.scale")))
     if slots:
         for rect in g["slots"]:
             box(rect, g["radius"], "mixer_strip.panel", "mixer_strip.panel.border")
     return image
 
 
+def inactive_fader_definition(enabled):
+    """Keep the stored value readable without a Slider, actions, focus or data-wheel writes."""
+    inactive = copy.deepcopy(enabled)
+    inactive["actions"] = []
+    inactive["ignoreMousePresses"] = True
+    inactive["disableCoarseDataWheel"] = True
+    inactive["componentsData"] = [part for part in inactive["componentsData"] if part["componentData"]["type"] == "Label"]
+    for part in inactive["componentsData"]:
+        part["bounds"]["acceptsHWFocus"] = "No"
+        part["componentData"]["data"]["textStyle"]["colour"] = _style_argb("text.status.off")
+    return inactive
+
+
 def level_faders(skins_dir: Optional[Path], file: str) -> Dict[str, Any]:
     """The LEVEL faders of `fader.skin_level_faders` (key -> file, height) that live in skin/`file`: {definition key: definition}; the four strip ground pictures
     (`render_strip_ground`) are drawn into `skins_dir` with them."""
-    cells = {key: build_fader_definition(key, row["height"]) for key, row in _style_size("fader.skin_level_faders").items() if row["file"] == file}
+    cells = {}
+    for key, row in _style_size("fader.skin_level_faders").items():
+        if row["file"] != file:
+            continue
+        cells[key] = build_fader_definition(key, row["height"])
+        if inactive := row.get("inactive"):
+            cells[inactive] = inactive_fader_definition(cells[key])
     if cells and skins_dir:
         Path(skins_dir).mkdir(parents=True, exist_ok=True)
         for strip in STRIP_GROUNDS:
@@ -390,12 +414,12 @@ def render_catalog(output_path: Optional[Path] = None) -> Path:
         raise RuntimeError("Pillow is required for render_catalog")
     from components.native.meter.meter import render_stereo_meter
 
-    title_font = semibold(_style_size("font.body"))
-    header_font = semibold(_style_size("mixer_strip.font.header"))
-    value_font = semibold(_style_size("mixer_strip.font.value"))
-    scale_font = semibold(_style_size("mixer_strip.font.scale"))
+    title_font = bold(_style_size("font.body"))
+    header_font = bold(_style_size("mixer_strip.font.header"))
+    value_font = bold(_style_size("mixer_strip.font.value"))
+    scale_font = bold(_style_size("mixer_strip.font.scale"))
     if any(f is None for f in (title_font, header_font, value_font, scale_font)):
-        raise FileNotFoundError("Shared Titillium Web SemiBold font file not found")
+        raise FileNotFoundError("Shared Titillium Web Bold font file not found")
 
     pad = _style_size("gap.column") * 2
     gap = _style_size("gap.column") * 3

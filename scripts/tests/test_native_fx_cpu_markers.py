@@ -1,7 +1,7 @@
 # Copyright (C) 2026 Safian Szabolcs
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """FX CPU markers: the two pictures are the renderers' output, each chain tile carries the marker under its select Button gated by the exact 0/1 flag of its tile, the effect panel carries the pill in the
-strip under the display (clear of the plugin's plane), and the handles are the nine appended `kFxCpu` flags."""
+strip under the display (clear of the plugin's plane), and the handles are the nine contiguous `kFxCpu` flags."""
 import json
 import re
 import sys
@@ -9,7 +9,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from PIL import Image
+from PIL import Image, ImageFont
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(ROOT))
@@ -28,6 +28,10 @@ def definition(key):
 
 
 class FxCpuMarkerTests(unittest.TestCase):
+    def test_artwork_uses_the_reference_font_layout(self):
+        font = fx_chain_tile.bold(style.size("fx_chain.cpu_badge_font"))
+        self.assertEqual(font.layout_engine, ImageFont.Layout.BASIC)
+
     def test_pictures_equal_the_renderers(self):
         with tempfile.TemporaryDirectory() as tmp:
             marker, pill = fx_chain_tile.write_cpu_pictures(tmp)
@@ -35,14 +39,15 @@ class FxCpuMarkerTests(unittest.TestCase):
                 fresh = Image.open(Path(tmp) / name).convert("RGBA")
                 stored = Image.open(ROOT / "skin" / name).convert("RGBA")
                 self.assertEqual(stored.tobytes(), fresh.tobytes(), name)
-        self.assertEqual(Image.open(ROOT / "skin" / marker).size, tuple(style.size("fx_chain.tile")))
-        self.assertEqual(Image.open(ROOT / "skin" / pill).size, tuple(style.size("fx_chain.cpu_pill")))
+        for name, token in ((marker, "fx_chain.tile"), (pill, "fx_chain.cpu_pill")):
+            with Image.open(ROOT / "skin" / name) as image:
+                self.assertEqual(image.size, tuple(style.size(token)))
 
-    def test_the_handles_are_nine_appended_flags(self):
+    def test_the_handles_are_nine_flags_followed_by_the_panel_flag(self):
         numbers = host_params.parameter_numbers(*FLAGS)
         values = [numbers[name] for name in FLAGS]
-        self.assertEqual(values, list(range(values[0], values[0] + 9)))   # appended in order at the end of the host list
-        self.assertEqual(values[0], host_params.parameter_numbers("kContentUndoRev")["kContentUndoRev"] + 1)
+        self.assertEqual(values, list(range(values[0], values[0] + 9)))
+        self.assertEqual(values[-1] + 1, host_params.parameter_numbers("kFxCpu + 9")["kFxCpu + 9"])
         self.assertLess(values[-1], 4096)   # the host `Parameter N` limit
 
     def test_tile_marker_lies_under_the_select_button_and_is_gated_by_its_flag(self):

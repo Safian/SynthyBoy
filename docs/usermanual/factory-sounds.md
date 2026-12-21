@@ -2,7 +2,8 @@
 
 The 184 factory presets, with what each one is and how to play it. Load them from the PRESET field or the MPC Sounds browser ([Presets](en/presets.md)).
 
-- The MPC Sounds browser sorts the presets into the 15 groups below.
+Use these 15 groups in MPC Sounds to browse by character. The plugin PRESET list uses [six broader categories](en/presets.md#program-list).
+
 - **Macro to try first** is the macro that opens up the sound fastest. Macros sit on the Q-Links. Rows also say what the mod wheel and pad pressure do in that preset ([Play and macros](en/play-and-macros.md), [Controls](en/controls.md)).
 - Note ranges name the keys to play. Where a sound is transposed, the row says so ("sounds an octave below the keys").
 - † marks a preset that uses files from the factory content pack. Which files, and what happens without them, is in [Factory content](factory-content.md).
@@ -31,7 +32,7 @@ The 184 factory presets, with what each one is and how to play it. Load them fro
 | Preset | What it is | What to play | Macro to try first |
 |---|---|---|---|
 | **Custom Shape Wobble** | Detuned dual-saw bass driven by a rhythmic hand-drawn three-hop wobble LFO | Held notes C1–C2; let the three-hop rhythmic shape bounce over tempo | Cutoff (Macro 1) |
-| **Fat Reese** | 5-voice detuned sawtooth Reese bass built for drum & bass and heavy neuro lines | Sustained fifths or single notes C1–C2; adjust mod wheel for filter opening | Cutoff (Macro 1) / Detune (Macro 4) |
+| **Fat Reese** | 5-voice detuned sawtooth Reese bass built for drum & bass and heavy neuro lines | Sustained fifths or single notes C1–C2; adjust mod wheel for filter opening | Cutoff (Macro 1) / Detune + Chorus (Macro 4) |
 | **Reese Dual Phase Bass** † | Reese bass synthesized from two opposite breathing saws, 5-voice unison detune, and guitar cabinet convolution | Long roots C1–C3, fifth intervals; wheel controls cutoff and tube drive; pressure opens cutoff | Phase (Macro 1: frame distance between breathing saws) |
 | **Scream Filter Bass** | 3-voice detuned saw bass driven aggressively through the Scream filter model | Punchy eighth notes C1–G2; higher velocity drives the scream resonance | Cutoff (Macro 1) / Drive (Macro 2) |
 | **Space Wobble Bass** | Dub-style wobble bass with LFO-modulated lowpass cutoff for rolling basslines | Long held roots C1–F2; tweak LFO rate or wheel to sync with track tempo | Cutoff (Macro 1) / Decay + LFO Rate (Macro 3) |
@@ -73,7 +74,7 @@ The 184 factory presets, with what each one is and how to play it. Load them fro
 
 ## Lead Synth
 
-*Solo anthems, supersaws, expressive analog, and vocal formant leads.* 27 presets.
+*Solo anthems, supersaws, expressive analog, and vocal formant leads.* 28 presets.
 
 | Preset | What it is | What to play | Macro to try first |
 |---|---|---|---|
@@ -91,6 +92,7 @@ The 184 factory presets, with what each one is and how to play it. Load them fro
 | **Metallic Edge Lead** | Aggressive electro lead with metallic overtone edge and tube distortion | Punchy electro-house and glitch melodies C3–C5 | Cutoff + Morph (Macro 1) |
 | **MPE Pressure Lead** | Expressive MPE solo lead with per-note pressure filter modulation and slide | Expressive legato solos C3–C5; press into pads for filter swells, slide for warp | Cutoff + Morph (Macro 1) |
 | **Phaser Sweep Lead** | Spacey multi-stage phaser swept solo synth lead with swirling stereo motion | 70s space-rock and prog-synth solos C3–C5 | Cutoff + Morph (Macro 1) |
+| **Plucked Lead Tone** | Hybrid fast pluck transient with sustained synth body for dance tracks | Progressive house and melodic techno hooks C3–C5; snappy attack, rich body | Cutoff + Decay (Macro 1) |
 | **Pulse Width Mod Lead** | Classic 80s chorus-widened pulse-width modulated lead synth | Retro-wave synth-pop lead melodies C3–C6; silky smooth top end | Cutoff + Morph (Macro 1) |
 | **Solo Square Lead** | Expressive monophonic retro square wave solo lead with portamento glide | Monophonic legato leads C3–C6; glide between keys for retro video-game or funk solos | Cutoff + Morph (Macro 1) |
 | **Spectral Bowed Glass** † | Hybrid solo lead combining bowed tone spectral resynthesis through a spectral comb with a glass fundamental table | Mono legato lines C3–C5 with portamento glide; wheel and pressure close the spectral comb | Comb (Macro 1: spectral comb filtering depth) |
@@ -141,7 +143,7 @@ The 184 factory presets, with what each one is and how to play it. Load them fro
 
 ## Pad Evolving
 
-*Slow morphing wavetables, ambient diffusor washes, and shifting spectral clouds.* 18 presets.
+*Slow morphing wavetables, ambient diffusor washes, and shifting spectral clouds.* 19 presets.
 
 | Preset | What it is | What to play | Macro to try first |
 |---|---|---|---|
@@ -163,14 +165,16 @@ The 184 factory presets, with what each one is and how to play it. Load them fro
 | **Spectral Gong Pad** † | Re-synthesized metal gong partials scanned back and forth like a bowed metal plate, with centered mono bass | Extended chords C2–C4; rich cinematic metal drone; pressure adds 120 Hz inharmonic frequency shift | Scan Speed (Macro 1: spectral scan rate) |
 | **Spectral Vowel Freeze** † | Sung choral vowels frozen in the frequency domain with Perlin LFO morphing without grain beating | Slow sustained chords C2–C4; wheel shifts formants; pad pressure adds upper harmonics | Vowel (Macro 1: morphs vocal spectrum position) |
 | **Stretched Glass Choir** | Spectral-stretched partials drifting across random LFOs over harmonic partials | Slow chords C3–C5, held 4+ seconds; use pad pressure for filter shimmer | Stretch (Macro 1: spectral harmonic stretch factor) |
+| **Throat Singer Drone** † | Overtone throat singing drone with a narrow resonant peak walking 4th to 20th partials in D Phrygian Dominant | Hold 1–2 notes C3–C4 with legato glide; whistling partials sing a melody over the drone | Overtone (Macro 1: overtone harmonic resonance frequency) |
 
 ## Keys
 
-*Acoustic grands, Rhodes/dyno electric pianos, drawbar/rock organs, and clavs.* 18 presets.
+*Acoustic grands, Rhodes/dyno electric pianos, drawbar/rock organs, and clavs.* 19 presets.
 
 | Preset | What it is | What to play | Macro to try first |
 |---|---|---|---|
 | **B3 Drawbar Organ** | Warm tonewheel jazz drawbar organ with fast release and authentic click | Rhythmic jazz comping and blues chords C2–C5 | Cutoff + Warp (Macro 1) / Rotary (Macro 2) |
+| **Breakbeat Slice Keys** † | Authentic 120 BPM drum break sliced into 32 sixteenths mapped across keys C2 to G4, with parallel crushed bus | Play keys C2–G4 as rhythmic drum pads in sequential order; pitch is preserved | Smash (Macro 1: parallel bit-crushed compression bus) |
 | **Classic Organ** | Classic sustained organ tone from a tuned comb filter | Chords and melodies across the keyboard C1–C5 | FX Filter (Macro 1) |
 | **Clavinet Funk** | Funky 70s electronic clavinet keyboard with resonant filter snap and bite | Snappy syncopated funk riffs C2–C4; tight staccato key hits | Cutoff + Warp (Macro 1) |
 | **Drawbar Organ Keys** † | Tonewheel organ stepping through 16 drawbar registrations with key click, 2nd-harmonic percussion, and rotary chorus | Rhythmic organ chords C2–C5; wheel speeds up rotary Leslie speaker modulation | Registration (Macro 1: steps through 16 drawbar registrations) |
@@ -206,9 +210,9 @@ The 184 factory presets, with what each one is and how to play it. Load them fro
 | **Harp Drops** | Fluid crystalline concert harp plucked string drops with delay and reverb | Flowing harp glissandos and delicate arpeggios C3–C6 | Cutoff + Decay (Macro 1) |
 | **Karplus Harp** | Karplus-Strong physical string model excited by noise burst through tuned comb filter | Sparkling arpeggios C3–C6; wheel palm-mutes string, velocity adds pick bite | Pluck (Macro 1: string decay time and brightness) |
 | **Nylon Zone Pluck** † | Acoustic nylon guitar plucks in 6 key zones with 8-step voice control variation (humanized pan/tuning/filter per note) | Arpeggios and runs C1–C6; wheel doubles strings into detuned unison pair | Bright (Macro 1: high-frequency string bite) |
-| **Plucked Lead Tone** | Hybrid fast pluck transient with sustained synth body for dance tracks | Progressive house and melodic techno hooks C3–C5; snappy attack, rich body | Cutoff + Decay (Macro 1) |
 | **Rubber Bass Pluck** | Bouncy rubberized synth pluck with elastic filter response and resonant pop | Bouncy slap-bass rhythms and quirky electro plucks C1–C3 | Cutoff + Decay (Macro 1) |
 | **Spruce Guitar** | Clean acoustic guitar pluck with warm spruce wood resonance | Acoustic ballad intros and delicate finger-picked patterns C2–C5 | Cutoff + Decay (Macro 1) |
+| **Stutter Grain Kit** † | Granular drum loop sliced into tempo-synced 1/16th stutters; key pressed selects slice position in the break | Play keys C2–C6 as a glitch sampler; held keys roll into rolling 1/32nd stutters | Nudge (Macro 1: shifts slice playback position) |
 
 ## Bells+Mallets
 
@@ -248,22 +252,20 @@ The 184 factory presets, with what each one is and how to play it. Load them fro
 
 ## Sequence
 
-*Self-playing 16-step pentatonic grooves, tempo-synced chord gates, and fast arps.* 8 presets.
+*Self-playing 16-step pentatonic grooves, tempo-synced chord gates, and fast arps.* 6 presets.
 
 | Preset | What it is | What to play | Macro to try first |
 |---|---|---|---|
-| **Breakbeat Slice Keys** † | Authentic 120 BPM drum break sliced into 32 sixteenths mapped across keys C2 to G4, with parallel crushed bus | Play keys C2–G4 as rhythmic drum pads in sequential order; pitch is preserved | Smash (Macro 1: parallel bit-crushed compression bus) |
 | **Fast Arp Bass** | Tempo-synced trance arpeggio bass: a held key plays root, minor third, fifth and octave in sixteenth notes at the host tempo, every step plucked | Hold single root notes C1–C2 (with the transport running) to drive rolling trance and techno basslines | Cutoff (Macro 1) |
 | **Pentatonic Step Pluck** | Self-playing 16-step pentatonic arpeggio sequence with synced LFO and per-step plucks | Hold single root notes C3–C4 to let the rhythmic minor pentatonic groove play | Pattern (Macro 1: sequence variations and filter shape) |
 | **Radiant Pulse Pad** | Pulsing rhythmic pad with tempo-synced 1.0 Hz chord pulse and chorus | Hold sustained chords C2–C4; the pad rhythmically pulses in sync with the beat | Cutoff + Reso (Macro 1) |
 | **Step Morph Pluck** † | A wave sequencing pluck: every note steps through the patterns of the table | Short notes and arpeggios C3–C5 | Pattern (Macro 1) |
-| **Stutter Grain Kit** † | Granular drum loop sliced into tempo-synced 1/16th stutters; key pressed selects slice position in the break | Play keys C2–C6 as a glitch sampler; held keys roll into rolling 1/32nd stutters | Nudge (Macro 1: shifts slice playback position) |
 | **Tempo Gate Chords** | Chords rhythmically chopped by a 16-step tempo-synced gate LFO with filter pumping | Hold chords C3–C5 to drive the groove; dial Macro Smooth up to melt into a pad | Gate (Macro 1: gate chop depth vs smooth sustain) |
 | **Trance Short Pluck** | Punchy sequenced trance groove pluck with tight decay and stereo delay | Rapid arpeggiator patterns and euro-trance riffs C3–C5 | Cutoff + Decay (Macro 1) |
 
 ## Texture
 
-*Continuous atmospheric noise beds, vinyl crackle, drones, and ambient windscapes.* 12 presets.
+*Continuous atmospheric noise beds, vinyl crackle, drones, and ambient windscapes.* 9 presets.
 
 | Preset | What it is | What to play | Macro to try first |
 |---|---|---|---|
@@ -271,18 +273,15 @@ The 184 factory presets, with what each one is and how to play it. Load them fro
 | **Bode Shifter Drone** | Slow metallic feedback drone through Bode frequency shifter and delay | Hold low notes C1–C3; metallic frequency-shifted feedback wanders endlessly | FX Filter (Macro 1) |
 | **Breath of Machines** | Breathing industrial atmosphere with formant noise, tuned combs, and Lorenz LFO | Hold low notes C1–C2 for eerie sci-fi atmospheres and rhythmic machine stutter | Breathe (Macro 1: machine breathing depth and resonance) |
 | **Dark Cinema Drone** | Low suspenseful cinematic atmospheric drone with sub-octave layers and reverb | Hold low octave roots C1–C2 for dark thriller, horror, or drama film cues | Cutoff + Reso (Macro 1) |
-| **Gong Grain Swarm** † | Granular swarm shattering metal gong into 60 grains/second with independent pitch, pan, and reverse playback | Held notes C2–C4 for 5+ seconds; wheel introduces secondary delay/reverb echo cloud | Sparse (Macro 1: reduces grain density to quarter) |
 | **Shepard Ascent** | Endless ascending Shepard tone drone cycling upward via Shepard Tone morph | Hold one or two root notes C2–C3; pressing the pad accelerates the ascent | Ascent (Macro 1: sets the ascending climb rate) |
 | **Space Wind Storm** | Howling ambient cosmic wind noise soundscape with sweeping resonant filter | Hold keys C4–C6 to generate stormy cosmic wind atmospheres (sounds two octaves below the keys) | FX Filter (Macro 1) |
-| **Spectral Chord Morph** † | 4-chord progression (Cmaj7, Amin7, Fmaj7, G6) re-synthesized as an evolving continuous spectral morph | Hold single key for 8+ seconds; wheel introduces spectral shift warp and frequency shift | Slow (Macro 1: slows morph speed down to 1/5th) |
-| **Throat Singer Drone** † | Overtone throat singing drone with a narrow resonant peak walking 4th to 20th partials in D Phrygian Dominant | Hold 1–2 notes C3–C4 with legato glide; whistling partials sing a melody over the drone | Overtone (Macro 1: overtone harmonic resonance frequency) |
 | **Tri-Band Split Texture** | Multiband three-way split texture (distortion on low, wide utility mid, chorus high) | Hold rich chords C2–C4; each frequency register receives tailored processing | Cutoff + Reso (Macro 1) |
 | **Vinyl Crackle Bed** † | A bed of dust, crackle and rattle for the back of a track | Hold any key. Every key sounds the same. | Density (Macro 1) |
 | **Vinyl Dust Crackle** | Continuous vintage vinyl record dust, rumble, and crackle generator | Hold any key C2–C4 to inject continuous vintage record hiss and pops under tracks | FX Filter (Macro 1) |
 
 ## FX
 
-*Transitional risers, pitch sweeps, teleport zaps, impacts, and one-shot effects.* 12 presets.
+*Transitional risers, pitch sweeps, teleport zaps, impacts, and one-shot effects.* 14 presets.
 
 | Preset | What it is | What to play | Macro to try first |
 |---|---|---|---|
@@ -291,11 +290,13 @@ The 184 factory presets, with what each one is and how to play it. Load them fro
 | **Cymbal Cloud Riser** † | A four second riser from a dull hum to a cymbal cloud, cut at the top | One note held for five seconds (C3 or any key) | Cloud Motion (Macro 1) |
 | **Detonation Tail** | Thunderous cinematic impact hit with explosive noise, pitch drop sub, and cavernous tail | Strike single key C3–C4 on downbeats (sounds two octaves below the keys); let the massive sub rumble ring out | Blast (Macro 1: initial explosion punch and sub weight) |
 | **Game Over Zap** | Retro 8-bit arcade explosion zap one-shot with waveshaper distortion | Hit single keys C2–C4 for classic arcade game-over explosions and laser zaps | FX Filter (Macro 1) |
+| **Gong Grain Swarm** † | Granular swarm shattering metal gong into 60 grains/second with independent pitch, pan, and reverse playback | Held notes C2–C4 for 5+ seconds; wheel introduces secondary delay/reverb echo cloud | Sparse (Macro 1: reduces grain density to quarter) |
 | **Noise Riser** | Filtered white noise transitional build-up riser with sweeping cutoff | Hold key C2–C4 for 4 to 8 bars to build tension before beat drops | FX Filter (Macro 1) |
 | **Reverse Gong Swell** † | Reversed 4-second metal gong decay swelling into a sharp strike, followed by a long plate reverb tail | Single notes C1–C4 held until strike (swell duration scales with pitch: C1 is 8s, C2 is 4s, C3 is 2s) | Slow Down (Macro 1: slows swell to 1/5th speed) |
 | **Rising Grain Riser** † | 6-second granular tension riser reading climbing noise texture with soaring resonant filter and delay throw | Hold one key (C2 for nominal 6s rise) until peak, release for reverb tail; wheel adds density | Slow (Macro 1: slows build time down to 1/5th) |
 | **Sci-Fi Laser Sweep** | Downward pitch-modulated sci-fi laser burst with snappy envelope | Fast staccato hits C4–C6 for laser gun sound effects | FX Filter (Macro 1) |
 | **Sonar Ping** | Deep ocean submarine acoustic sonar ping with long reverberant delay | Single isolated strikes C4–C5 spaced several seconds apart | FX Filter (Macro 1) |
+| **Spectral Chord Morph** † | 4-chord progression (Cmaj7, Amin7, Fmaj7, G6) re-synthesized as an evolving continuous spectral morph | Hold single key for 8+ seconds; wheel introduces spectral shift warp and frequency shift | Slow (Macro 1: slows morph speed down to 1/5th) |
 | **Sub Drop Boom** | Subwoofer-testing downward pitch drop boom impact for club transitions | Trigger C0 on drop downbeats (sounds at the pitch of the key); massive bass boom rattles subwoofers | FX Filter (Macro 1) |
 | **Wind Sweep Riser** † | A wind riser: a narrow band whistles up through frozen noise | One key held for five seconds. Every key sounds the same. | Band Pitch (Macro 1) |
 

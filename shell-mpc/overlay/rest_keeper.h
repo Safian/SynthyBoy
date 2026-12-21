@@ -29,7 +29,6 @@ public:
 
     static constexpr int kMaxBuffers = 6;
     static constexpr size_t kProbeStride = 17;
-    static constexpr double kRestDelayMs = 150.0;
 
     struct Target
     {
@@ -55,14 +54,10 @@ public:
     const gpu::SceneData& bridgeScene() const noexcept { return bridgeScene_; }
     uint32_t bridgeSeq() const noexcept { return bridgeSeq_; }
     void setBridgeSeq (uint32_t seq) noexcept { bridgeSeq_ = seq; }
-    void saveBridgeScene (const gpu::SceneData& scene) noexcept { bridgeScene_ = scene; hasBridgeScene_ = true; }
-    uint32_t settledKey() const noexcept { return restKey_; }
 
     unsigned long bakes() const noexcept { return bakes_; }
-    unsigned long rebakes() const noexcept { return rebakes_; }
     unsigned long restores() const noexcept { return restores_; }
     unsigned long wakes() const noexcept { return wakes_; }
-    unsigned long pageGones() const noexcept { return pageGones_; }
     unsigned long bakeFails() const noexcept { return bakeFails_; }
     unsigned long skippedBackBuffers() const noexcept { return skippedBackBuffers_; }
     const std::string& lastReason() const noexcept { return lastReason_; }
@@ -116,35 +111,38 @@ public:
         return probeReadOnly (*rec, probePhase_);
     }
 
-    /** Attempts to enter Resting from Live once settled for kRestDelayMs and `planeShows` confirms final frame presentation on scanout. */
+    /** Attempts to enter Resting from Live on the step after the target was first seen settled, once `planeShows` confirms the final frame's presentation on scanout. No timer: the two events decide. A bake that failed
+        is not retried until the target changes or the plane shows a new frame in flight (`planeShows` false), so a failing bake never spins every step. */
     template <class VerifyFn>
-    bool tryRest (double nowMs, const Target& target, bool planeShows, const gpu::SceneData& settledScene, VerifyFn&& verify)
+    bool tryRest (double, const Target& target, bool planeShows, const gpu::SceneData& settledScene, VerifyFn&& verify)
     {
         if (phase_ != Phase::Live)
             return false;
         if (! target.eligible || ! target.settled)
         {
             settled_ = false;
+            bakeFailed_ = false;
             lastReason_ = target.waitReason;
             return false;
         }
         if (! settled_ || target.key != restKey_)
         {
             settled_ = true;
-            settledSince_ = nowMs;
+            bakeFailed_ = false;
             restKey_ = target.key;
             return false;
         }
         if (! planeShows)
         {
+            bakeFailed_ = false;
             lastReason_ = "awaiting GPU presentation";
             return false;
         }
-        if (nowMs - settledSince_ < kRestDelayMs)
+        if (bakeFailed_)
             return false;
         if (! bakeAll (target, settledScene, std::forward<VerifyFn> (verify)))
         {
-            settledSince_ = nowMs;   // throttle retries without spinning every frame
+            bakeFailed_ = true;
             return false;
         }
         phase_ = Phase::Resting;
@@ -510,7 +508,7 @@ private:
     IFrameSource& source_;
     Phase phase_ = Phase::Live;
     bool settled_ = false;
-    double settledSince_ = -1.0e9;
+    bool bakeFailed_ = false;   // the last bake of this settled target failed: no retry until the target changes or a new frame is in flight
     uint32_t restKey_ = 0;
     uint64_t lastFrontId_ = 0;
     size_t probePhase_ = 0;

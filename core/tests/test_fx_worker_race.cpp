@@ -12,6 +12,8 @@
 
 #include "synthyboy/engine.h"
 #include "synthyboy/params.h"
+#include <new>
+#include "fx/fx_module.h"
 #include "synthyboy/quality.h"
 #include "test_runner.h"
 #include "test_util.h"
@@ -35,7 +37,7 @@ TEST (fx_builder_thread_and_audio_thread_do_not_race_on_the_slot_module)
 {
     for (int round = 0; round < sbtest::scaled (20, 6); ++round)
     {
-        auto e = createSynthEngine();
+        auto e = createEngine();
         setKey (*e, "osc2.on", 0.0f);
         setKey (*e, "filter1.on", 0.0f);
         Quality q;
@@ -77,4 +79,24 @@ TEST (fx_builder_thread_and_audio_thread_do_not_race_on_the_slot_module)
         CHECK (finite);
         CHECK (peak > 0.0f); // the note sounds through the slot while the two threads run: the audio path was not starved or reset
     }
+}
+
+namespace
+{
+std::atomic<int> gThrowingJobs { 0 };
+std::atomic<int> gLaterJobs { 0 };
+void throwingJob (void*) { gThrowingJobs.fetch_add (1); throw std::bad_alloc(); }
+void laterJob (void*) { gLaterJobs.fetch_add (1); }
+} // namespace
+
+// A job that throws (an allocation failure while a Convolve is built) must not end the helper thread or the process: the jobs queued after it still run.
+TEST (fx_worker_survives_a_throwing_job)
+{
+    auto& w = synth::FxWorker::instance();
+    CHECK (w.submit (&throwingJob, nullptr));
+    CHECK (w.submit (&laterJob, nullptr));
+    for (int i = 0; i < 500 && gLaterJobs.load() == 0; ++i)
+        std::this_thread::sleep_for (std::chrono::milliseconds (10));
+    CHECK (gThrowingJobs.load() == 1);
+    CHECK (gLaterJobs.load() == 1);
 }

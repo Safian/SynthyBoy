@@ -24,6 +24,11 @@ int main()
     ::mkdir (node.c_str(), 0755);
     ::mkdir ((root + "/dmc").c_str(), 0755);
     std::ofstream (node + "/min_freq") << "100000000\n";
+    std::ofstream (node + "/cur_freq") << "200000000\n";
+    check(readGpuFrequency(root)==200000000,"Key 61 frequency read only");
+    std::ofstream (node + "/load") << "28@300000000Hz\n";
+    check(readGpuLoad(root)==28,"Rockchip load percentage");
+    check(parseGpuLoad("0")==0&&parseGpuLoad("100%")==100&&parseGpuLoad("101")==-1&&parseGpuLoad("20@bad")==-1,"GPU load strict parser");
     std::ofstream (node + "/available_frequencies") << "100000000 200000000 300000000 400000000 600000000\n";
     std::ofstream (root + "/dmc/min_freq") << "5\n";
     {
@@ -59,6 +64,8 @@ int main()
         const std::string r2 = ::mkdtemp (t2), n2 = r2 + "/fb000000.gpu", st2 = r2 + "/orig";
         ::mkdir (n2.c_str(), 0755);
         std::ofstream (n2 + "/min_freq") << "300000000\n";
+        std::ofstream (n2 + "/cur_freq") << "800000000\n";
+        check(readGpuFrequency(r2)==800000000,"XL frequency read only");
         std::ofstream (n2 + "/available_frequencies") << "300000000 400000000 500000000 600000000 800000000 1000000000\n";
         {
             GpuClock c (r2, st2, 300000000);
@@ -96,6 +103,8 @@ int main()
     ::unsetenv ("MPCKIT_TMP_DIR");
     GpuClock none (root + "/nowhere", state);
     none.boost (true);
+    check(readGpuFrequency(root+"/nowhere")==-1,"unknown frequency stays unavailable");
+    check(readGpuLoad(root+"/nowhere")==-1,"unknown GPU load stays unavailable");
     check (! none.open() && ! none.boosted(), "no devfreq directory: nothing happens");
     (void) std::system (("rm -rf '" + root + "'").c_str());
     std::printf ("%s: %d failed\n", g_fails ? "FAIL" : "PASS", g_fails);

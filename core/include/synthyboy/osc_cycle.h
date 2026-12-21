@@ -122,7 +122,11 @@ public:
     Result computeDisplay (const ParamValues& values, const Request& request,
                            float* outMin, float* outMax = nullptr, int numPoints = kSamples) noexcept;
 
+    /** Writes at most numPoints samples. Only wavetable and sub oscillators supply a cycle. */
+    bool computeCycle (const ParamValues& values, const Request& request, float* out, int numPoints) noexcept;
+
 private:
+    Result renderDisplay (const ParamValues&, const Request&, float*, float*, int numPoints, bool cycleOnly) noexcept;
     struct Impl;
     std::unique_ptr<Impl> impl;
 };

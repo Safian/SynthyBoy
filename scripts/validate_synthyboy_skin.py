@@ -5,18 +5,15 @@
 import argparse
 import json
 import math
-import os
 import re
-import subprocess
 import sys
-import tempfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
 from PIL import Image
 
 try:
-    from jsonschema import Draft7Validator
+    from jsonschema import Draft7Validator, ValidationError, validators
 except ImportError:  # a missing validator must fail the install, never skip the check
     sys.exit("jsonschema is required (pip install jsonschema); the skin schema check cannot be skipped")
 
@@ -29,13 +26,12 @@ SDK_MAX_TABS = 32  # SDK docs/ui-reference.md 3.5 "Limits: at most 32 tabs in to
 PROVEN_MAX_TABS = 37  # the 37 tabs of skin/TUI.json run on the Key 61 and the XL (docs/MPC.md "Package layout", docs/dsp-knowledge/skin-host-behaviour.md); more is a warning until proven
 # Largest values the proven skin uses; the SDK gives no upper limit, so anything above is a warning.
 PROVEN_BUTTON_MAX = {"buttonId": 98, "numButtonsInGroup": 99}
-PROVEN_LOCAL_IDS = set()
 IMAGE_KEYS = {"image", "onImage", "offImage", "filmStrip", "foregroundImage", "backgroundImage", "thumbImage", "revealedImage", "inactiveImage", "peakImage", "rmsImage"}
 # One identifying control per physical tab. The shared OSC surface serves five tabs.
 SKIN_PARAM_MAX = 4096  # docs/dsp-knowledge/skin-host-behaviour.md: host skin binds only Parameter N < 4096
 # Picture size limits found by the Open MPC community (no SDK statement; docs/dsp-knowledge/skin-host-behaviour.md "Picture and filmstrip size"):
 # no picture taller or wider than 16384 px (Open MPC docs/PORTING.md section 3, NOTES.md "Knob filmstrips over 16384 px drift as they turn"); a knob strip of 16128 px works, one of 21760 px drifts;
-# a slider or meter strip over 12288 px is drawn wrongly (NOTES.md "2026-10-07: reported by other forks", open-mpc-org plugin-manager DESIGN.md "Safety").
+# a slider or meter strip over 12288 px is drawn wrongly (NOTES.md "reported by other forks", open-mpc-org plugin-manager DESIGN.md "Safety").
 LABEL_KEY_ORDER = ("version", "textStyle", "type", "handleName", "text")   # SDK ui-reference 6.3 "Key order"
 PICTURE_MAX_PX = 16384
 KNOB_STRIP_PROVEN_PX = 16128
@@ -48,7 +44,8 @@ SURFACES = {
     "FX": "fxNativeEditorSurface", "Mix": "mixerStripSourceFrame", "Filter 1": "filterNativeEditorSurface", "Filter 2": "filterNativeEditorSurface", "Note": "filterNativeCurveSurface", "Velo": "filterNativeCurveSurface",
     "Mod": "modNativeRowNormal", "Master": "masterNativeOutputMeters", "Tuning": "masterNativeBlock_scale", "Voice": "voiceNativeStepLevel",
 }
-BUILTINS = {"Button", "Focus", "Image", "Indicator", "Knob", "Label", "MenuOverlay", "Meter", "NumericOverlay", "Slider"}
+_TYPES = json.loads(TUI_SCHEMA.read_text(encoding="utf-8"))
+BUILTINS = set(_TYPES["x-proven-component-types"]) | set(_TYPES["x-unproven-component-types"])   # every component type of the SDK (the one list is the schema)
 SDK_TEMPLATES = {"knobUni", "knobBi", "knob overlay", "menu overlay", "toggle", "faderUni", "faderBi",
                  "radio3", "radio4", "sliderWithFocus", "sliderWithFocusMenu"}
 
@@ -60,7 +57,7 @@ SCREEN_FAMILIES = {
     ("oscNoiseScreen",): ["Noise"],
     ("envScreen", "envScreenTop"): [f"Env {i}" for i in range(1, 7)],
     ("lfoScreen", "lfoScreenTop", "lfoScreenTop2", "lfoScreenTop3"): [f"LFO {i}" for i in range(1, 11)],
-    ("lfoScreen", "rndNativeControls", "rndScreenTop3"): [f"RND {i}" for i in range(1, 5)],
+    ("lfoScreen", "rndNativeControls"): [f"RND {i}" for i in range(1, 5)],
     ("filterScreen", "filterScreenTop"): ["Filter 1", "Filter 2"],
 }
 # Headers use the stricter rule even for one focusable child.
@@ -73,8 +70,8 @@ HEADER_FORMS = (
 # Established composite touch surfaces. See docs/dsp-knowledge/skin-host-behaviour.md.
 COMPOSITE_TOUCH_SURFACES = {
     "voiceStepButtons", "voiceStepValueButtons", "native keyboard overlay",
-    "compactNativeSmoothWithIndicator56", "compactNativeSmoothReadout56", "macroCard",
-    "oscPanelUnison", "oscPanelPair_286", "oscPanelPair_286_off2", "oscPanelPair_324",
+    "playSmoothDial", "playSmoothReadout", "macroCard",
+    "oscPanelUnison", "oscPhasePair_286", "oscPanelPair_286", "oscPanelPair_324", "oscNoisePair_324",
     "oscPanelTriple_302", "oscPanelWarp_302", "oscPanelWarp_302_one", "oscWarpDials_two",
     "oscWaveViewButtons", "oscWaveViewHit",
 }
@@ -115,8 +112,11 @@ def read_imports(tui_path, loader=lambda text: json.loads(text), fail=None, sour
         return doc
     for name in names:
         path = tui_path.parent / name
-        if "/" in name or "\\" in name or name in (tui_path.name, "Q-Links.json"):
+        if not name or any(separator in name for separator in ("/", "\\", ":")) or name in (".", "..", tui_path.name, "Q-Links.json"):
             fail("$.pageData.componentDefinitions.importFiles", f"import file '{name}' must be a flat file name at the skin root")
+            continue
+        if path.is_symlink():
+            fail("$.pageData.componentDefinitions.importFiles", f"import file '{name}' must be a regular file, not a symbolic link")
             continue
         if not path.is_file():
             fail("$.pageData.componentDefinitions.importFiles", f"import file '{name}' is missing (the host would silently drop its definitions)")
@@ -193,12 +193,14 @@ class Findings:
     def __init__(self):
         self.errors = []
         self.warnings = {}
+        self.warning_contexts = {}
 
     def error(self, path, message):
         self.errors.append((path, message))
 
-    def warn(self, path, message):
+    def warn(self, path, message, *, context=None):
         entry = self.warnings.setdefault(message, [0, path])
+        self.warning_contexts.setdefault(message, context)
         entry[0] += 1
 
     def report(self, label, limit=60):
@@ -207,8 +209,10 @@ class Findings:
         if len(self.errors) > limit:
             print(f"ERROR   {label} ... and {len(self.errors) - limit} more errors", file=sys.stderr)
         for message, (count, first) in self.warnings.items():
+            context = self.warning_contexts.get(message)
             where = f"{first} (first of {count})" if count > 1 else first
-            print(f"WARNING {label} {where}: {message}", file=sys.stderr)
+            detail = f"{context}: " if context else ""
+            print(f"WARNING {label} {where}: {detail}{message}", file=sys.stderr)
 
 
 def json_path(parts):
@@ -246,9 +250,18 @@ def load_skin_tui(path, findings, sources=None, *, require_listed_definitions=Tr
                         fail=findings.error, sources=sources, require_listed_definitions=require_listed_definitions)
 
 
+def check_json_integer(_validator, required, value, _schema):
+    # Draft-07 also accepts 5.0 as an integer, but the MPC distinguishes JSON number tokens.
+    if required and type(value) is not int:
+        yield ValidationError(f"{value!r} must be a JSON integer literal (for example 5, not 5.0)")
+
+
+SkinSchemaValidator = validators.extend(Draft7Validator, {"x-json-integer": check_json_integer})
+
+
 def schema_errors(schema_path, document, findings):
     schema = json.loads(schema_path.read_text(encoding="utf-8"))
-    for err in sorted(Draft7Validator(schema).iter_errors(document), key=lambda e: [str(p) for p in e.absolute_path]):
+    for err in sorted(SkinSchemaValidator(schema).iter_errors(document), key=lambda e: [str(p) for p in e.absolute_path]):
         text = " ".join(err.message.split())
         findings.error(json_path(err.absolute_path), (text[:260] + "...") if len(text) > 260 else text)
     return schema
@@ -319,12 +332,10 @@ def _apply_remap(handle, remap_stack):
     return resolved
 
 
-def find_label_covers(page, sources=None):
-    """Flatten every tab in paint order and return passive Label/Image entries overlapping earlier touchables (> 4 px in both axes) without a unshared gate."""
+def _paint_layers(page, sources=None, *, inputs=False):
+    """Expand a merged page in paint order, preserving ancestor gates, repeats and handle remapping."""
     sources = sources or {}
     definitions = {d["key"]: d["value"] for d in page.get("componentDefinitions", {}).get("localComponentDefinitions", [])}
-    covers = []
-
     for tab in page.get("tabs", []):
         tab_name = tab.get("tabName", "")
         initial = tab.get("initialSize")
@@ -356,7 +367,12 @@ def find_label_covers(page, sources=None):
                 counter[0] += 1
 
                 is_def = ctype in definitions
-                if ctype in ("Button", "Knob", "Slider") and bounds.get("acceptsHWFocus") == "Yes":
+                # Touch does not require hardware focus. The mixer uses non-draggable
+                # filmstrip knobs as indicators underneath its actual buttons.
+                interactive = bounds.get("acceptsHWFocus") == "Yes"
+                if inputs:
+                    interactive = ctype != "Knob" or cd.get("data", {}).get("dragOrientation") != "None"
+                if ctype in ("Button", "Knob", "Slider") and interactive:
                     flat.append((nid, "touchable", cname, ctype, rect, all_gates, source_loc, ancestor_ids))
                 elif is_def and definitions[ctype].get("actions"):
                     flat.append((nid, "touchable", cname, ctype, rect, all_gates, source_loc, ancestor_ids))
@@ -384,6 +400,13 @@ def find_label_covers(page, sources=None):
 
         walk_entries(tab.get("componentDefinition", {}).get("componentsData", []), root_rect, [], [], f"TUI.json:tab:{tab_name}", set(), set())
 
+        yield tab_name, flat
+
+
+def find_label_covers(page, sources=None):
+    """List later passive Label/Image covers of touchables (> 4 px in both axes) without an unshared gate."""
+    covers = []
+    for tab_name, flat in _paint_layers(page, sources):
         for idx, touchable in enumerate(flat):
             if touchable[1] != "touchable":
                 continue
@@ -488,6 +511,63 @@ def check_marker_covers(page, findings, sources=None):
                        "the plugin cannot read the page markers and reports no view (move it in front of the markers)")
 
 
+def _gate_steps(gates):
+    """Intersection of constraints on each (handle, number of steps), as inclusive intervals."""
+    result = {}
+    for gate in gates:
+        indexed = re.fullmatch(r"IndexedEnabling/(\d+)/(\d+)/(.*)", gate)
+        ranged = re.fullmatch(r"RangedEnabling/(\d+)/(\d+)/(\d+)/(.*)", gate)
+        if indexed:
+            lo, count, handle = indexed.groups()
+            hi = lo
+        elif ranged:
+            lo, hi, count, handle = ranged.groups()
+        else:
+            # Unknown visibility syntax is an independent condition.
+            result[(gate, None)] = (1, 1)
+            continue
+        key = (handle, int(count))
+        low, high = result.get(key, (0, int(count) - 1))
+        result[key] = (max(low, int(lo)), min(high, int(hi)))
+    return result
+
+
+def _disjoint(a, b):
+    return any(max(a[k][0], b[k][0]) > min(a[k][1], b[k][1]) for k in a.keys() & b.keys())
+
+
+def active_overlaps(page, sources=None):
+    """Yield (tab, conflict, explanation) for identical touch boxes in a common tab.
+
+    Separate plugin handles can encode mutually exclusive modes. When each
+    side has a different private condition, leave the pair for runtime review.
+    """
+    for tab, layers in _paint_layers(page, sources, inputs=True):
+        boxes = {}
+        for node, role, name, kind, rect, gates, source, ancestors in layers:
+            if role != "touchable" or rect[2] <= 0 or rect[3] <= 0:
+                continue
+            steps = _gate_steps(gates)
+            if any(lo > hi for lo, hi in steps.values()):
+                continue
+            label = f"{kind} '{name}' ({source})"
+            if gates:
+                label += " gated by " + ", ".join(gates)
+            peers = boxes.setdefault(tuple(round(v, 6) for v in rect), [])
+            for previous, other, other_steps in peers:
+                if previous in ancestors or _disjoint(steps, other_steps):
+                    continue
+                conflict = steps.keys() <= other_steps.keys() or other_steps.keys() <= steps.keys()
+                yield tab, conflict, f"same input box [{_fmt_rect(rect)}]: {other} and {label}"
+            peers.append((node, label, steps))
+
+
+def check_active_overlaps(page, findings, sources=None):
+    for tab, conflict, detail in active_overlaps(page, sources):
+        if conflict:
+            findings.error(f"$.pageData.tabs[{tab!r}]", detail)
+
+
 def find_modulation_editor_covers(page):
     """A full-page ground later in paint order must be mutually exclusive with the shared modulation editor.
 
@@ -495,22 +575,6 @@ def find_modulation_editor_covers(page):
     The editor and competing ground must select disjoint steps of the same view handle. Smaller modal layers (keyboard/list) are not full-page grounds.
     """
     definitions = {d["key"]: d["value"] for d in page.get("componentDefinitions", {}).get("localComponentDefinitions", [])}
-
-    def steps(gates):
-        result = {}
-        for gate in gates:
-            indexed = re.fullmatch(r"IndexedEnabling/(\d+)/(\d+)/(.*)", gate)
-            ranged = re.fullmatch(r"RangedEnabling/(\d+)/(\d+)/(\d+)/(.*)", gate)
-            if indexed:
-                lo, count, handle = indexed.groups()
-                hi = lo
-            elif ranged:
-                lo, hi, count, handle = ranged.groups()
-            else:
-                continue
-            key = (handle, int(count))
-            result.setdefault(key, set(range(int(count)))).intersection_update(range(int(lo), int(hi) + 1))
-        return result
 
     covers = []
     for tab in page.get("tabs", []):
@@ -528,7 +592,7 @@ def find_modulation_editor_covers(page):
                 inherited = gates + [_apply_remap(g, mapping) for g in bounds.get("additionalInvalidatingHandles", [])]
                 bg = definition.get("backgroundData", {})
                 if any(_opaque(bg.get(side, {}).get("colour", "0")) for side in ("focussed", "unfocussed")):
-                    layers.append((cd.get("name", ""), ctype, rect, steps(inherited)))
+                    layers.append((cd.get("name", ""), ctype, rect, _gate_steps(inherited)))
                 walk(definition.get("componentsData", []), rect, inherited, mapping, stack | {ctype})
 
         walk(tab.get("componentDefinition", {}).get("componentsData", []), (0, 0, 1280, 628), [], [], set())
@@ -537,7 +601,7 @@ def find_modulation_editor_covers(page):
                 continue
             for name, ctype, (cx, cy, cw, ch), visible in layers[i + 1:]:
                 if cx <= x and cy <= y and cx + cw >= x + w and cy + ch >= y + h:
-                    if not any(not active[key] & visible[key] for key in active.keys() & visible.keys()):
+                    if not _disjoint(active, visible):
                         covers.append((tab.get("tabName", ""), name, ctype))
     return covers
 
@@ -553,7 +617,7 @@ _MODIFIER_PREFIX_RE = re.compile(
 )
 # Confirmed harmless B1 modifier-operand pairs: (source_loc, operand) -> reason.
 ALIAS_MODIFIER_ALLOWLIST = {
-    ("defs_common.json:native keyboard overlay", "Local/3/layer"): "Direct UI-only SDK Local/<range>/<id> handle (skin/defs_common.json:3026, docs/dsp-knowledge/native-text-entry.md:7), not a remapped alias; non-proven Local id warning still applies.",
+    ("defs_common.json:native keyboard overlay", "Local/3/layer"): "Direct UI-only SDK Local/<range>/<id> handle for the shared keyboard (docs/dsp-knowledge/native-text-entry.md).",
 }
 # Confirmed harmless B2 non-empty remap instances missing Data: (source_loc, component_type, entry_name) -> reason.
 MISSING_DATA_ALLOWLIST = {}
@@ -766,10 +830,20 @@ def check_touch_containers(definitions, findings, defs_path):
             findings.error(path, f"definition '{key}' has ignoreMousePresses false with empty actions and is not a bound native control cell; use ignoreMousePresses true for a wrapper")
 
 
+def check_mod_live_bounds(entry, dots, path, context, findings):
+    """The host clips the live dot at the normal or scrolling row's bounds."""
+    _, _, row_width, row_height = _parse_rect(entry["bounds"]["bounds"])
+    row_rect = (0, 0, row_width, row_height)
+    for dot in dots:
+        x, y, width, height = rect = _resolve_rect(row_rect, dot["bounds"])
+        if x < 0 or y < 0 or x + width > row_width or y + height > row_height:
+            findings.warn(path, "Mod live dot extends outside its row bounds and can be clipped",
+                          context=f"{context} / Live dot [{_fmt_rect(rect)}] in row [{_fmt_rect(row_rect)}]")
+
+
 def tui_semantics(page, schema, skins, findings, sources=None):
-    """What a schema cannot say: cross references, files, value relations, unproven forms (warnings)."""
+    """What a schema cannot say: cross references, files and value relations."""
     proven = re.compile(schema["x-proven-handle-pattern"])
-    anyform = re.compile(schema["x-unproven-handle-pattern"])
     proven_types = set(schema["x-proven-component-types"])
     unproven_types = set(schema["x-unproven-component-types"])
     defs_path = ["pageData", "componentDefinitions", "localComponentDefinitions"]
@@ -781,6 +855,23 @@ def tui_semantics(page, schema, skins, findings, sources=None):
         if key in proven_types | unproven_types:
             findings.error(json_path([*defs_path, index, "key"]), f"definition key '{key}' shadows a built-in component type")
     local = set(keys)
+    mod_live_dots = {
+        definition["key"]: [
+            entry for entry in definition["value"].get("componentsData", [])
+            if entry["componentData"]["name"] == "live"
+        ]
+        for definition in definitions
+        if definition["key"] in ("modNativeRowNormal", "modNativeRowScroll")
+    }
+
+    from components.native.host_params import host_params
+
+    keyboard_definition = (
+        "definition 'native keyboard overlay'" if keys.count("native keyboard overlay") == 1 else None
+    )
+    keyboard_key_map = []
+    if keyboard_definition:
+        keyboard_key_map = [{"key": "Data", "value": host_params.parameter("kTextEditKey", "ResetOnGestureEnd/")}]
 
     def check_handle(handle, path, owner):
         if not isinstance(handle, str):
@@ -789,16 +880,10 @@ def tui_semantics(page, schema, skins, findings, sources=None):
             if int(match[1]) >= SKIN_PARAM_MAX:
                 findings.error(path, f"Parameter {match[1]} is at or above host skin limit {SKIN_PARAM_MAX}: '{handle}'")
         if "NonZero/" in handle:
-            findings.error(path, f"NonZero hides nothing on a device (Open MPC SDK-PORTING.md 'Where we differ' row 51, NOTES.md '2026-11-15'); gate on IndexedEnabling/<i>/<n>/ or RangedEnabling/<min>/<max>/<n>/ with the step count of the handle: '{handle}'")
+            findings.error(path, f"NonZero hides nothing on a device (Open MPC SDK-PORTING.md 'Where we differ' row 51, NOTES.md 'SDK claims re-tested on a Key 37'); gate on IndexedEnabling/<i>/<n>/ or RangedEnabling/<min>/<max>/<n>/ with the step count of the handle: '{handle}'")
             return
         if not proven.match(handle):
-            if anyform.match(handle):
-                form = re.sub(r"\d+", "N", handle)
-                findings.warn(path, f"handle form not proven on a device (SDK-documented only): '{form}'")
             return
-        for match in re.finditer(r"Local/(\d+)/(\w+)", handle):
-            if match[2] not in PROVEN_LOCAL_IDS:
-                findings.warn(path, f"Local handle id '{match[2]}' is not the proven one ({', '.join(sorted(PROVEN_LOCAL_IDS))}); a Local state shared by several tabs is only proven for that id")
         rest = handle
         while True:
             step = re.match(r"IndexedEnabling/(\d+)/(\d+)/(.*)$", rest)
@@ -811,6 +896,9 @@ def tui_semantics(page, schema, skins, findings, sources=None):
                 low, high, count, rest = int(ranged[1]), int(ranged[2]), int(ranged[3]), ranged[4]
                 if not low <= high < count:
                     findings.error(path, f"RangedEnabling needs min <= max < steps: '{handle}'")
+                if low == high:
+                    findings.error(path, f"a gate on one step is IndexedEnabling/{low}/{count}/, not RangedEnabling with min == max "
+                                         f"(docs/dsp-knowledge/skin-host-behaviour.md, 'Visibility gates'): '{handle}'")
             else:
                 break
             inner = re.fullmatch(r"Local/(\d+)/\w+", rest)
@@ -835,19 +923,20 @@ def tui_semantics(page, schema, skins, findings, sources=None):
             if height > KNOB_STRIP_PROVEN_PX:
                 findings.warn(path, f"{tag}: knob strip '{filename}' is {height} px tall; {KNOB_STRIP_PROVEN_PX} px is the largest seen working")
         elif key == "image" and data.get("imageType") == "FilmStrip" and height > OTHER_STRIP_MAX_PX:
-            findings.error(path, f"{tag}: filmstrip '{filename}' is {height} px tall; strips over {OTHER_STRIP_MAX_PX} px are drawn wrongly (Open MPC NOTES.md '2026-10-07: reported by other forks')")
+            findings.error(path, f"{tag}: filmstrip '{filename}' is {height} px tall; strips over {OTHER_STRIP_MAX_PX} px are drawn wrongly (Open MPC NOTES.md 'reported by other forks')")
 
-    def check_entries(entries, base, owner):
+    def check_entries(entries, base, owner, source):
         for j, entry in enumerate(entries):
             where = [*base, "componentsData", j]
             data_node = entry.get("componentData", {})
             kind, name, data = data_node.get("type"), data_node.get("name"), data_node.get("data", {})
             tag = f"{owner} / {name}"
-            if isinstance(kind, str) and kind not in proven_types and kind not in local:
-                if kind in unproven_types:
-                    findings.warn(json_path([*where, "componentData", "type"]), f"component type '{kind}' is SDK-documented but not proven on a device")
-                else:
-                    findings.error(json_path([*where, "componentData", "type"]), f"{tag}: type '{kind}' is neither a built-in nor a local component definition")
+            warning_context = f"{source}: {tag}" if source else tag
+            if isinstance(kind, str) and kind not in proven_types | unproven_types and kind not in local:
+                findings.error(json_path([*where, "componentData", "type"]), f"{tag}: type '{kind}' is neither a built-in nor a local component definition")
+            if isinstance(kind, str) and mod_live_dots.get(kind):
+                check_mod_live_bounds(entry, mod_live_dots[kind], json_path([*where, "bounds", "bounds"]),
+                                      warning_context, findings)
             if not isinstance(data, dict):
                 continue
             where_data = json_path([*where, "componentData", "data"])
@@ -861,37 +950,48 @@ def tui_semantics(page, schema, skins, findings, sources=None):
                 keys = [k for k in LABEL_KEY_ORDER if k in data]
                 if list(data) != keys:
                     findings.error(where_data, f"{tag}: Label keys must be written in the SDK order {', '.join(LABEL_KEY_ORDER)} (SDK 6.3, 1.9)")
-            if kind == "Button" and isinstance(data.get("buttonId"), int):   # SDK ui-reference 6.4
-                group = data.get("numButtonsInGroup", 1)
-                if (group == 1 and data["buttonId"] != 1) or (group > 1 and not 0 <= data["buttonId"] < group):
-                    findings.error(where_data, f"{tag}: buttonId {data['buttonId']} of {group}: a toggle is buttonId 1 of 1, a radio button 0 .. N-1 (SDK 6.4)")
+            if kind == "Button":   # SDK ui-reference 6.4
+                step, group = data.get("buttonId"), data.get("numButtonsInGroup")
+                if not (type(step) is int and type(group) is int and
+                        ((group == 1 and step == 1) or (group > 1 and 0 <= step < group))):
+                    findings.error(where_data, f"{tag}: buttonId {step!r} of {group!r}: a toggle is buttonId 1 of 1, a radio button 0 .. N-1 (SDK 6.4)")
+            remapping = entry.get("handle remapping", {}).get("map", [])
+            keyboard_button = (owner == keyboard_definition and kind == "Button"
+                               and data.get("handleName") == "Data" and data.get("gestureBehaviour") == "Instant")
+            # Key 61 LFO Save As: text, repeated key, three layers, and both code-99 exits.
+            keyboard_key = (keyboard_button and remapping == keyboard_key_map
+                            and data.get("numButtonsInGroup") == 100
+                            and isinstance(data.get("buttonId"), int) and 1 <= data["buttonId"] <= 99)
             for key, value in data.items():
                 if key.endswith("Handle") or key == "handleName":
-                    check_handle(value, json_path([*where, "componentData", "data", key]), tag)
+                    check_handle(value, json_path([*where, "componentData", "data", key]), warning_context)
                 if key in IMAGE_KEYS and isinstance(value, str) and value and not (skins / value).is_file():
                     findings.error(json_path([*where, "componentData", "data", key]), f"{tag}: image file '{value}' does not exist")
                 if key in IMAGE_KEYS and isinstance(value, str) and value and (skins / value).is_file():
                     check_picture_size(kind, data, key, value, json_path([*where, "componentData", "data", key]), tag)
-                if kind == "Button" and key in PROVEN_BUTTON_MAX and isinstance(value, int) and value > PROVEN_BUTTON_MAX[key]:
-                    findings.warn(json_path([*where, "componentData", "data", key]), f"Button {key} above {PROVEN_BUTTON_MAX[key]} (largest proven on a device)")
+                if (kind == "Button" and not keyboard_key and key in PROVEN_BUTTON_MAX
+                        and isinstance(value, int) and value > PROVEN_BUTTON_MAX[key]):
+                    findings.warn(json_path([*where, "componentData", "data", key]), f"Button {key}={value} exceeds {PROVEN_BUTTON_MAX[key]} (largest proven on a device)", context=warning_context)
                 if key == "actions" and isinstance(value, list):
                     for k, action in enumerate(value):
-                        check_handle(action.get("handleName"), json_path([*where, "componentData", "data", "actions", k, "handleName"]), tag)
-            for k, item in enumerate(entry.get("handle remapping", {}).get("map", [])):
-                check_handle(item.get("value"), json_path([*where, "handle remapping", "map", k, "value"]), tag)
+                        check_handle(action.get("handleName"), json_path([*where, "componentData", "data", "actions", k, "handleName"]), warning_context)
+            for k, item in enumerate(remapping):
+                check_handle(item.get("value"), json_path([*where, "handle remapping", "map", k, "value"]), warning_context)
             bounds = entry.get("bounds", {})
             for k, handle in enumerate(bounds.get("additionalInvalidatingHandles", []) if isinstance(bounds.get("additionalInvalidatingHandles"), list) else []):
-                check_handle(handle, json_path([*where, "bounds", "additionalInvalidatingHandles", k]), tag)
+                check_handle(handle, json_path([*where, "bounds", "additionalInvalidatingHandles", k]), warning_context)
 
-    def check_definition(node, base, owner):
+    def check_definition(node, base, owner, source=None):
+        action_context = f"{source}: {owner}" if source else owner
         for k, action in enumerate(node.get("actions", [])):
-            check_handle(action.get("handleName"), json_path([*base, "actions", k, "handleName"]), owner)
+            check_handle(action.get("handleName"), json_path([*base, "actions", k, "handleName"]), action_context)
             if action.get("handler") == "Show Overlay" and action.get("additionalData") not in local:
                 findings.error(json_path([*base, "actions", k, "additionalData"]), f"{owner}: Show Overlay names '{action.get('additionalData')}', which is not a local component definition")
-        check_entries(node.get("componentsData", []), base, owner)
+        check_entries(node.get("componentsData", []), base, owner, source)
 
     for i, definition in enumerate(definitions):
-        check_definition(definition["value"], [*defs_path, i, "value"], f"definition '{definition['key']}'")
+        key = definition["key"]
+        check_definition(definition["value"], [*defs_path, i, "value"], f"definition '{key}'", (sources or {}).get(key))
     seen = {}
     for i, tab in enumerate(page["tabs"]):
         position = (tab.get("fnKeyIndex"), tab.get("fnKeySubIndex"))
@@ -919,6 +1019,7 @@ def tui_semantics(page, schema, skins, findings, sources=None):
     if len(page["tabs"]) > PROVEN_MAX_TABS:
         findings.warn("$.pageData.tabs", f"{len(page['tabs'])} tabs: the SDK note allows {SDK_MAX_TABS}, the proven skin runs {PROVEN_MAX_TABS} on both devices")
     check_label_covers(page, findings, sources=sources, as_error=True)
+    check_active_overlaps(page, findings, sources=sources)
     check_alias_rules(page, findings, sources=sources, as_error=True)
     check_marker_covers(page, findings, sources=sources)
     check_modulation_editor_covers(page, findings)
@@ -942,44 +1043,18 @@ def choice_list_table():
     return host_params.slot_parameters(), host_params.slot_handles()
 
 
-# The list container a skin is built for (components/sizes.json token `list.container`): the skin carries the elements of ONE container and none of the other.
-PANEL_ONLY_KEYS = ("nativeListPanel", "nativeListRow_426x50", "nativeListPager_prev_213x56", "nativeListPager_next_213x56")
-POPUP_ONLY_KEYS = ("nativeListOverlay", "nativeListRow_426x62", "nativeListPager_prev_213x62", "nativeListPager_next_213x62")
-EXPECTED_LIST_CONTAINER = None   # set by --list-container: the container the package is built for
-
-
 def skin_list_container(definitions):
-    """"panel" when the skin has the definition `nativeListPanel`, "popup" when it has `nativeListOverlay`, None when it has neither or both."""
+    """"popup" when the skin holds `nativeListOverlay`, else None."""
     keys = {d["key"] for d in definitions}
-    panel, popup = "nativeListPanel" in keys, "nativeListOverlay" in keys
-    return "panel" if panel and not popup else "popup" if popup and not panel else None
-
-
-def check_list_container(page, definitions, findings):
-    """The skin declares its list container by the definition it holds (`skin_list_container`); the rules of that container apply and the elements of the other one must be absent
-    (no dead definitions, no panel instance in a tab, so the page-load cost is not doubled)."""
-    container = skin_list_container(definitions)
-    where = "$.pageData.componentDefinitions"
-    if container is None:
-        findings.error(where, "the skin holds neither or both of nativeListPanel and nativeListOverlay: exactly one list container")
-        return
-    if EXPECTED_LIST_CONTAINER and container != EXPECTED_LIST_CONTAINER:
-        findings.error(where, f"the skin is a {container} skin, the package is built for list container {EXPECTED_LIST_CONTAINER}")
-    foreign = POPUP_ONLY_KEYS if container == "panel" else PANEL_ONLY_KEYS
-    for i, d in enumerate(definitions):
-        if d["key"] in foreign:
-            findings.error(json_path(["pageData", "componentDefinitions", "localComponentDefinitions", i, "key"]), f"list container {container}: the definition {d['key']} belongs to the other container")
-    if container == "panel":
-        check_list_panel(page, definitions, findings)
-    else:
-        check_list_popup(page, definitions, findings)
+    return "popup" if "nativeListOverlay" in keys else None
 
 
 def check_list_popup(page, definitions, findings):
     """The list popup: every list opens inside the host's MenuOverlay (`nativeListOverlay`, `Show Overlay` on `Mouse Down` and `Enter Pressed`), with plugin-driven rows. Checks that:
-    (1) any `MenuOverlay` opened via `Show Overlay` carries its own rows (direct or nested `Button`s, never a bare host empty menu),
-    (2) every `ListOpen` control definition triggers `Show Overlay` -> `nativeListOverlay` (the ONE list popup) on both `Mouse Down` and `Enter Pressed` (directly or via a trigger child),
-    (3) no tab holds a `nativeListPanel` instance, (4) `Parameter <Choice List Open>` has replacementStrings (the host closes its popup at a tap beside it only for a handle that has them)."""
+    (1) `nativeListOverlay` is present and holds a `MenuOverlay`,
+    (2) any `MenuOverlay` opened via `Show Overlay` carries its own rows (direct or nested `Button`s, never a bare host empty menu),
+    (3) every `ListOpen` control definition triggers `Show Overlay` -> `nativeListOverlay` (the ONE list popup) on both `Mouse Down` and `Enter Pressed`,
+    (4) `Parameter <Choice List Open>` has three replacementStrings (the host closes its popup at a tap beside it only for a handle that has them)."""
     from components.native.host_params import host_params
 
     open_param = f"Parameter {host_params.parameter_numbers('kChoiceListOpen')['kChoiceListOpen']}"
@@ -1004,6 +1079,10 @@ def check_list_popup(page, definitions, findings):
             for ev in ("Mouse Down", "Enter Pressed")
         )
 
+    if "nativeListOverlay" not in def_by_key:
+        findings.error("$.pageData.componentDefinitions", "nativeListOverlay is missing")
+    elif not any(c.get("componentData", {}).get("type") == "MenuOverlay" for c in def_by_key["nativeListOverlay"].get("componentsData", [])):
+        findings.error("$.pageData.componentDefinitions", "nativeListOverlay holds no MenuOverlay")
     for index, definition in enumerate(definitions):
         dval = definition["value"]
         types = [c.get("componentData", {}).get("type") for c in dval.get("componentsData", [])]
@@ -1020,88 +1099,21 @@ def check_list_popup(page, definitions, findings):
         )
         if has_list_open_btn and not has_popup_actions(dval):
             findings.error(where + ".actions", f"definition '{definition['key']}' owns ListOpen without Mouse Down / Enter Pressed -> Show Overlay (nativeListOverlay)")
-    if "nativeListOverlay" in def_by_key and not any(c.get("componentData", {}).get("type") == "MenuOverlay" for c in def_by_key["nativeListOverlay"].get("componentsData", [])):
-        findings.error("$.pageData.componentDefinitions", "nativeListOverlay holds no MenuOverlay")
-    for t, tab in enumerate(page["tabs"]):
-        if any(entry["componentData"]["type"] == "nativeListPanel" for entry in tab["componentDefinition"]["componentsData"]):
-            findings.error(json_path(["pageData", "tabs", t, "componentDefinition", "componentsData"]), f"tab '{tab['tabName']}' holds a nativeListPanel instance: the list container is the host popup")
     entry = next((r for r in page.get("replacementStrings", []) if r.get("key") == open_param), None)
     if entry is None or len(entry.get("value", [])) != 3:
         findings.error("$.pageData.replacementStrings", f"{open_param} (Choice List Open) needs three replacementStrings: the host closes its popup at a tap beside it only for a handle that has them")
 
 
-def check_list_panel(page, definitions, findings):
-    """The list panel: every list is `nativeListPanel` inside the page, never a host popup.
-    (1) no `MenuOverlay` anywhere, no definition `nativeListOverlay`, no `Show Overlay` action that names it; (2) `nativeListPanel` holds a `List Close` Button written through
-    `ResetOnGestureEnd/Parameter <List Close>` that comes BEFORE the drawer ground and covers the screen, a `List Title` Label bound to `Parameter <List Title>`, a title bar and a drawer whose
-    ground, title bar and every row and pager child lie inside the tab (below the tab offset, 110 px, down to its 628 px height); (3) every tab holds exactly one `nativeListPanel` instance, the
-    LAST component of the tab, mapping `Data` to `Parameter <Choice List Open>`, gated on `IndexedEnabling/1/2/Parameter <Choice List Open>` with `showWhenDataModelInvalid: Hide` and
-    `boundsType: Absolute` over `0 -110 1280 800`; (4) `Parameter <Choice List Open>` has no `replacementStrings` entry (the host would quantise the flag)."""
-    from components.native.host_params import host_params
-
-    numbers = host_params.parameter_numbers("kChoiceListOpen", "kListClose", "kListTitle")
-    open_param, close_param, title_param = (f"Parameter {numbers[name]}" for name in ("kChoiceListOpen", "kListClose", "kListTitle"))
-    by_key = {d["key"]: (i, d["value"]) for i, d in enumerate(definitions)}
-    defs_path = ["pageData", "componentDefinitions", "localComponentDefinitions"]
-    if "nativeListOverlay" in by_key:
-        findings.error(json_path([*defs_path, by_key["nativeListOverlay"][0], "key"]), "the host popup definition nativeListOverlay is still there: the list is nativeListPanel")
-    for i, d in enumerate(definitions):
-        if any(c.get("componentData", {}).get("type") == "MenuOverlay" for c in d["value"].get("componentsData", [])):
-            findings.error(json_path([*defs_path, i, "key"]), f"'{d['key']}' holds a MenuOverlay: a list is a panel of the page")
-        if any(a.get("handler") == "Show Overlay" and a.get("additionalData") == "nativeListOverlay" for a in d["value"].get("actions", [])):
-            findings.error(json_path([*defs_path, i, "actions"]), f"'{d['key']}' opens the host popup nativeListOverlay: an opener only writes its handle")
-    if "nativeListPanel" not in by_key:
-        findings.error("$.pageData.componentDefinitions", "nativeListPanel is missing")
-        return
-    index, panel = by_key["nativeListPanel"]
-    children = panel.get("componentsData", [])
-    names = [c["componentData"]["name"] for c in children]
-    close = next((c for c in children if c["componentData"]["name"] == "List Close"), None)
-    title = next((c for c in children if c["componentData"]["name"] == "List Title"), None)
-    ground = next((n for n, c in enumerate(children) if c["componentData"]["name"] == "panel"), None)
-    where_children = json_path([*defs_path, index, "value", "componentsData"])
-    if close is None or close["componentData"]["type"] != "Button" or {m["key"]: m["value"] for m in close["handle remapping"]["map"]}.get("Data") != f"ResetOnGestureEnd/{close_param}":
-        findings.error(where_children, f"nativeListPanel: 'List Close' must be a Button written through ResetOnGestureEnd/{close_param}")
-    elif ground is None or names.index("List Close") > ground or close["bounds"]["bounds"] != "0 0 1280 800":
-        findings.error(where_children, "nativeListPanel: 'List Close' must cover the screen (0 0 1280 800) and come before the drawer ground")
-    if title is None or title["componentData"]["type"] != "Label" or {m["key"]: m["value"] for m in title["handle remapping"]["map"]}.get("Data") != title_param:
-        findings.error(where_children, f"nativeListPanel: 'List Title' must be a Label bound to {title_param}")
-    for child in children:
-        if child["componentData"]["name"] == "List Close":
-            continue
-        x, y, w, h = (float(v) for v in child["bounds"]["bounds"].split())
-        if child["bounds"].get("boundsType") == "Absolute" and (y < 110 or y + h > 110 + 628 or x < 0 or x + w > 1280):
-            findings.error(where_children, f"nativeListPanel: '{child['componentData']['name']}' ({child['bounds']['bounds']}) lies outside the tab (screen y 110 .. 738)")
-    gate = f"IndexedEnabling/1/2/{open_param}"
-    for t, tab in enumerate(page["tabs"]):
-        entries = tab["componentDefinition"]["componentsData"]
-        where = json_path(["pageData", "tabs", t, "componentDefinition", "componentsData"])
-        placed = [n for n, entry in enumerate(entries) if entry["componentData"]["type"] == "nativeListPanel"]
-        if placed != [len(entries) - 1]:
-            findings.error(where, f"tab '{tab['tabName']}': exactly one nativeListPanel instance, and it must be the LAST component (it paints over the page); found at {placed}")
-            continue
-        entry = entries[-1]
-        bounds = entry["bounds"]
-        remap = {m["key"]: m["value"] for m in entry["handle remapping"]["map"]}
-        if remap.get("Data") != open_param:
-            findings.error(where, f"tab '{tab['tabName']}': the nativeListPanel instance must map Data to {open_param} (an instance without a mapped Data stays hidden)")
-        if (bounds.get("showWhenDataModelInvalid") != "Hide" or bounds.get("boundsType") != "Absolute" or bounds.get("bounds") != "0 -110 1280 800"
-                or bounds.get("additionalInvalidatingHandles") != [gate]):
-            findings.error(where, f"tab '{tab['tabName']}': the nativeListPanel instance must cover 0 -110 1280 800 (the screen, a tab starts 110 px below the screen top) and be gated on {gate} with showWhenDataModelInvalid Hide")
-    if any(r.get("key") == open_param for r in page.get("replacementStrings", [])):
-        findings.error("$.pageData.replacementStrings", f"{open_param} (Choice List Open) has replacementStrings: the host would quantise the flag to their steps")
-
-
 def check_choice_lists(page, definitions, findings):
-    """The choice and screen lists: every opener is a `ListOpen` Button (or a Toggle Switch cell) that writes its handle; the plugin fills the rows and the list panel (`check_list_panel`) shows them.
+    """The choice and screen lists: every opener is a `ListOpen` Button (or a Toggle Switch cell) that writes its handle and opens `nativeListOverlay` (`check_list_popup`).
     Checks that:
-    (1) the skin matches the selected popup or in-page list container,
+    (1) `nativeListOverlay` and its popup bindings are valid,
     (2) each active slot has a skin opener with the matching Data handle, and retired slots are unbound."""
     slot_params, table = choice_list_table()
     param_to_slot = {parameter: s for s, parameter in enumerate(slot_params)}
     if len({t for t in table if t >= 0}) != len([t for t in table if t >= 0]):
         findings.error("$", "shell-mpc/choice_list_slots.h: a Data handle is listed in two slots")
-    check_list_container(page, definitions, findings)
+    check_list_popup(page, definitions, findings)
     used = set()
     containers = [(f"definition '{d['key']}'", ["pageData", "componentDefinitions", "localComponentDefinitions", i, "value"], d["value"]) for i, d in enumerate(definitions)]
     containers += [(f"tab '{t.get('tabName')}'", ["pageData", "tabs", i, "componentDefinition"], t["componentDefinition"]) for i, t in enumerate(page["tabs"])]
@@ -1157,7 +1169,7 @@ def check_skin_schema(skins, label="skin"):
     return findings
 
 
-THEME_LOOKS = ("neon", "aurora", "plasma")
+THEME_LOOKS = ("neon",)
 THEME_SCALAR_COLORS = (
     "bg0", "bg1", "panel0", "panel1", "keyline", "keylineHi", "track", "grid",
     "text", "textDim", "textFaint", "onBright", "q", "negative",
@@ -1170,6 +1182,8 @@ THEME_FLOAT_SIZES = (
     "frame", "backGlow", "afterglow", "fTitle", "fValue", "fLabel", "fItem",
     "fSmall", "fMin", "rBlock", "rControl", "rChip",
 )
+THEME_FACE_SIZES = ("faceTitle", "faceValue", "faceLabel", "faceItem", "faceSmall")
+THEME_FACES = ("regular", "bold")
 THEME_INT_SIZES = (
     "gap", "pad",
     "waveViewSwitchMs",
@@ -1202,8 +1216,6 @@ def validate_theme_json(package):
     canvas = colors.get("surface.canvas")
     if not isinstance(canvas, str) or not HEX_RGB_RE.match(canvas):
         raise ValueError("Content/colors.json: missing or invalid token 'surface.canvas'")
-    if sizes.get("list.container") not in ("panel", "popup"):
-        raise ValueError("Content/sizes.json: token 'list.container' must be \"panel\" or \"popup\"")
     title_size = sizes.get("font.page_title")
     if not _is_finite_number(title_size):
         raise ValueError("Content/sizes.json: missing or invalid token 'font.page_title'")
@@ -1228,6 +1240,9 @@ def validate_theme_json(package):
         for field in THEME_FLOAT_SIZES:
             if not _is_finite_number(look_sizes.get(field)):
                 raise ValueError(f"Content/sizes.json: missing or invalid token '{look_key}.{field}'")
+        for field in THEME_FACE_SIZES:
+            if look_sizes.get(field) not in THEME_FACES:
+                raise ValueError(f"Content/sizes.json: token '{look_key}.{field}' must be one of {', '.join(THEME_FACES)}")
         for field in THEME_INT_SIZES:
             val = look_sizes.get(field)
             if not _is_finite_number(val) or math.floor(val) != val:
@@ -1261,6 +1276,14 @@ def check_plugin_manifest(package, manifest):
 
 def validate_package(package, *, check_live=False, require_theme_json=True):
     manifest = json.loads((package / "plugin.json").read_bytes())
+    # Open MPC portable archives spell the same FourCC in hex. Require both manifests to agree.
+    portable = package / "mpc-plugin.json"
+    if portable.is_file() and manifest.get("uid") == "0x" + b"SfSB".hex():
+        meta = json.loads(portable.read_bytes())
+        if (meta.get("id"), meta.get("uid"), meta.get("layout"), meta.get("skin")) != (
+                "synthyboy", b"SfSB".hex(), "portable", package.name):
+            raise ValueError("portable manifest identity does not match SynthyBoy")
+        manifest["uid"] = "SfSB"
     if (package.name, manifest["uid"], manifest["manufacturer"], manifest["name"]) != (
             "Safian - VST - SynthyBoy", "SfSB", "Safian", "SynthyBoy"):
         raise ValueError("package folder, vendor, instrument name or UID does not match SynthyBoy")
@@ -1289,10 +1312,6 @@ def validate_package(package, *, check_live=False, require_theme_json=True):
     if page["info"] != {"version": 1, "type": "CompleteDescription"} or qlinks["info"] != page["info"]:
         raise ValueError("expected a complete native page description and Q-Link map")
     definitions = page["componentDefinitions"]
-    if require_theme_json:
-        token = json.loads((package / "Content" / "sizes.json").read_bytes())["sizes"]["list.container"]
-        if token != skin_list_container(definitions["localComponentDefinitions"]):
-            raise ValueError(f"Content/sizes.json list.container is {token!r} but the skin is the {skin_list_container(definitions['localComponentDefinitions'])} container: the plugin and the skin must agree")
     keys = [item["key"] for item in definitions["localComponentDefinitions"]]
     local = set(keys)
     if len(local) != len(keys) or local & (SDK_TEMPLATES | BUILTINS):
@@ -1358,7 +1377,8 @@ def validate_package(package, *, check_live=False, require_theme_json=True):
         if kind == "Knob":
             own_strip = data.get("knobType") == "FilmStrip" and data.get("filmStrip") and data["filmStrip"] not in {"knob_uni.png", "knob_bi.png"}
             own_layers = data.get("knobType") == "RotatingImage" and data.get("foregroundImage") and data.get("backgroundImage")
-            if not (own_strip or own_layers):
+            styled_value = data.get("knobType") == "ValueSlider" and data.get("textStyle")
+            if not (own_strip or own_layers or styled_value):
                 raise ValueError(f"{item['name']}: custom dial artwork required")
         if kind == "Slider":
             custom_track = data.get("sliderType") == "TrackAndThumb" and data.get("thumbImage")
@@ -1391,13 +1411,9 @@ def main():
                         help="only the JSON Schema and semantic checks of TUI.json / Q-Links.json; package_dir is a package or a folder holding both files")
     parser.add_argument("--list-covers", action="store_true",
                         help="list every passive Label/Image overlapping an earlier touchable control without an unshared gate")
-    parser.add_argument("--list-container", choices=("panel", "popup"),
-                        help="the list container the package is built for: the skin must be that container's and Content/sizes.json must carry it as the token list.container")
     parser.add_argument("--list-alias-rules", action="store_true",
                         help="list B1 (modifier over non-Parameter operand) and B2 (non-empty remap missing Data with Hide) violations")
     args = parser.parse_args()
-    global EXPECTED_LIST_CONTAINER
-    EXPECTED_LIST_CONTAINER = args.list_container
     if args.list_covers:
         folder = args.package_dir / "Plugin Skins"
         skins = folder if folder.is_dir() else args.package_dir

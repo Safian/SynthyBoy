@@ -14,7 +14,7 @@ namespace synthyboy
 namespace synth
 {
 /** The rest level and the hold time of the imported rack clock: the sweeps and carriers of the modulated units (Chorus, Ring Mod, Hall) run while the signal they see is above this level, and for
- *  the hold time after it fell below (FxModule::rackAwakeSamples extends it with the signal of the units behind). The level is fitted without a mechanism (m-535). */
+ *  the hold time after it fell below (FxModule::rackAwakeSamples extends it with the signal of the units behind). The level is fitted without a mechanism. */
 inline constexpr float kRackRestLevel = 7.4e-7f;
 inline constexpr float kRackHoldSec = 0.032f;
 
@@ -136,24 +136,10 @@ public:
         const float c1 = 0.5f * (y2 - y0), c2 = y0 - 2.5f * y1 + 2.0f * y2 - 0.5f * y3, c3 = 0.5f * (y3 - y0) + 1.5f * (y1 - y2);
         return ((c3 * t + c2) * t + c1) * t + y1;
     }
-    /** 4 point (cubic) Lagrange interpolation, `d` samples back from the newest sample (d >= 1). */
-    float readLagrange4 (float d) const noexcept
-    {
-        const float dd = std::max (d, 1.0f);
-        const int i = static_cast<int> (dd);
-        const float t = dd - static_cast<float> (i);
-        const float y0 = ptr[static_cast<size_t> ((pos - i + 1) & mask)], y1 = ptr[static_cast<size_t> ((pos - i) & mask)];
-        const float y2 = ptr[static_cast<size_t> ((pos - i - 1) & mask)], y3 = ptr[static_cast<size_t> ((pos - i - 2) & mask)];
-        // nodes at -1, 0, 1, 2 around y1
-        const float tm1 = t - 1.0f, tm2 = t - 2.0f, tp1 = t + 1.0f;
-        const float c0 = -t * tm1 * tm2 * (1.0f / 6.0f), c1 = tp1 * tm1 * tm2 * 0.5f,
-                    c2 = -tp1 * t * tm2 * 0.5f, c3 = tp1 * t * tm1 * (1.0f / 6.0f);
-        return c0 * y0 + c1 * y1 + c2 * y2 + c3 * y3;
-    }
     /** The split of a delay time for the 8 point Lagrange read, with its eight weights (the weights depend on the fraction only: a caller whose time did not change keeps them). */
     struct Lagrange8Tap { int i = 0; float t = 0.0f; float w[8] = {}; };
     /** The weights of the nodes -3 .. 4 around the point at t: w_k = prod over m != k of (t - m) / (k - m).
-        divisionForm: seven quotients per weight in the order of the first version (56 divisions; readLagrange8 () and the reference of the tests); otherwise the products of (t - m)
+        divisionForm: seven quotients per weight in the order of the first version (56 divisions, as in the test reference); otherwise the products of (t - m)
         (prefix and suffix products) times the constants 1 / prod (k - m), no division (CPU review item 3: rounding level, below 1e-6 relative on every weight). */
     static void lagrange8Weights (float t, float* w, bool divisionForm) noexcept
     {
@@ -199,8 +185,6 @@ public:
             acc += k.w[j] * ptr[static_cast<size_t> ((pos - k.i - (j - 3)) & mask)];
         return acc;
     }
-    /** 8 point Lagrange interpolation (the high quality mode of the delay), the weights in the division form. */
-    float readLagrange8 (float d) const noexcept { return readLagrange8At (lagrange8Tap (d, true)); }
     int capacity() const noexcept { return mask; }
 
 private:

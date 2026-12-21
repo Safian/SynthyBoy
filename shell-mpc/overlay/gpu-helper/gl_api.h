@@ -63,6 +63,7 @@ typedef ptrdiff_t GLsizeiptr;
 #define GL_TRIANGLE_STRIP 5
 #define GL_BLEND 0x0BE2
 #define GL_ONE 1
+#define GL_DST_ALPHA 0x0304
 #define GL_ONE_MINUS_SRC_ALPHA 0x0303
 #define GL_FLOAT 0x1406
 #define GL_UNSIGNED_BYTE 0x1401

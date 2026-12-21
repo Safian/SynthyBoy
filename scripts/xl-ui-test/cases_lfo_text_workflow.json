@@ -1,0 +1,32 @@
+[
+  {
+    "id": "lfo.shape-save-as.modal-cancel",
+    "view": "lfo1",
+    "steps": [
+      {"op": "snapshot", "name": "baseline"},
+      {"op": "tap", "control": "lfo1/LFO 1 Header/Edit"},
+      {"op": "expect", "status": {"view": "lfo1", "page_top": "0", "lfo_edit": "yes"}},
+      {"op": "tap", "control": "lfo1/Screen Top/LFO 1 Native Full Editor/LFO 1 Native Editor SHAPES/SHAPES"},
+      {"op": "expect", "status": {"view": "lfo1", "page_top": "42"}, "ocr": ["SAVE AS"], "rect": [344, 302, 548, 56], "ocr_scale": 2},
+      {"op": "tap", "control": "lfo1/Screen Top/LFO 1 Native Full Editor/LFO 1 Native Detail Row 3"},
+      {"op": "expect", "status": {"view": "lfo1", "page_top": "45"}, "ocr": ["NAME OF THE SHAPE"], "rect": [204, 338, 824, 36], "ocr_scale": 2},
+      {"op": "tap", "control": "lfo1/Screen Top 3/Native Keyboard/Key L0 w"},
+      {"op": "expect", "ocr": ["W"], "rect": [220, 380, 240, 40], "ocr_scale": 3},
+      {"op": "tap", "control": "lfo1/Screen Top 3/Native Keyboard/Key L0 a"},
+      {"op": "expect", "ocr": ["WA"], "rect": [220, 380, 240, 40], "ocr_scale": 3},
+      {"op": "tap", "control": "lfo1/Screen Top 3/Native Keyboard/Key L0 v"},
+      {"op": "expect", "ocr": ["WAV"], "rect": [220, 380, 240, 40], "ocr_scale": 3},
+      {"op": "tap", "control": "lfo1/Screen Top 3/Native Keyboard/Key L0 e"},
+      {"op": "expect", "ocr": ["WAVE"], "rect": [220, 380, 240, 40], "ocr_scale": 3},
+      {"op": "tap", "x": 56, "y": 146},
+      {"op": "expect", "status": {"view": "lfo1", "page_top": "45"}, "ocr": ["WAVE"], "rect": [220, 380, 240, 40], "ocr_scale": 3},
+      {"op": "capture", "name": "modal-with-name"},
+      {"op": "tap", "control": "lfo1/Screen Top 3/Native Keyboard/Key Cancel"},
+      {"op": "expect", "status": {"view": "lfo1", "page_top": "0", "lfo_edit": "yes"}},
+      {"op": "tap", "control": "lfo1/Screen Top/LFO 1 Native Full Editor/LFO 1 Native Editor PLAY"},
+      {"op": "expect", "status": {"view": "lfo1", "page_top": "0", "lfo_edit": "no"}},
+      {"op": "expect", "target": "*", "change": "unchanged", "from": "baseline"}
+    ],
+    "restore": [{"op": "navigate", "view": "play1"}]
+  }
+]

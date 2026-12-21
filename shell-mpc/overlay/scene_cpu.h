@@ -1,6 +1,5 @@
 // SynthyBoy - MPC overlay: a scene (gpu/scene.h) drawn by the CPU into a landscape canvas of premultiplied ARGB8888 pixels, with the drawing helpers of draw.h. It says what the display
-// list MEANS, pixel by pixel: the CPU fallback of the GPU drawing for a scene-only picture (the UI component library, shell-mpc/ui/) and the reference the tests compare the views'
-// pictures with (tests/scene_reference.h). What the helper's shaders make of the scene is checked on the device (read-back of the finished frame).
+// list MEANS, pixel by pixel: the CPU fallback of the GPU drawing for a scene-only picture (the UI component library, shell-mpc/ui/) and the reference renderer for host tests.
 // The CPU skips feedback and decorative bloom. Popup backdrops use a separable box blur at the measured XL radius and brightness.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
@@ -16,6 +15,23 @@ namespace synthyboy_mpc { namespace overlay {
 inline uint32_t sceneColour (uint32_t rgba)
 {
     return synthyboy_mpc::overlay::draw::premultiplied (static_cast<int> ((rgba >> 24) & 255u), static_cast<int> ((rgba >> 16) & 255u), static_cast<int> ((rgba >> 8) & 255u), static_cast<int> (rgba & 255u));
+}
+
+/** Source-atop on premultiplied ARGB. Only covered pixels need a duplicate of the
+    cursor below the plugin. Native apertures keep the original cursor unchanged. */
+inline void cursorRun (uint32_t* canvas, int width, int left, int top, int right, int bottom, uint32_t src)
+{
+    const unsigned inverse = 255u - (src >> 24);
+    for (int y = top; y < bottom; ++y)
+        for (int x = left; x < right; ++x)
+        {
+            auto& dst = canvas[y * width + x];
+            const unsigned alpha = dst >> 24;
+            const auto channel = [&] (int shift) {
+                return ((((src >> shift) & 255u) * alpha + ((dst >> shift) & 255u) * inverse + 127u) / 255u) << shift;
+            };
+            dst = (alpha << 24) | channel (16) | channel (8) | channel (0);
+        }
 }
 
 namespace scene_cpu
@@ -212,6 +228,10 @@ inline void renderScene (const gpu::SceneData& s, std::vector<uint32_t>& cv)
             case kOpPaint: applyPaint (o, paint); break;
             case kOpCellBegin: case kOpCellEnd: style = StyleState(); paint = PaintState(); break;   // a cell starts and ends with the default style and paint (the helper draws it on its own)
             case kOpClear: draw::setRect (cv.data(), w, h, 0, 0, w, h, c); break;
+            case kOpCursor:
+                if (o.f[0] >= 0 && o.f[0] < o.f[2] && o.f[2] <= w && o.f[1] >= 0 && o.f[1] < o.f[3] && o.f[3] <= h)
+                    cursorRun (cv.data(), w, static_cast<int> (o.f[0]), static_cast<int> (o.f[1]), static_cast<int> (o.f[2]), static_cast<int> (o.f[3]), c);
+                break;
             case kOpRect: draw::fillRect (cv.data(), w, h, static_cast<int> (o.f[0]), static_cast<int> (o.f[1]), static_cast<int> (o.f[2]), static_cast<int> (o.f[3]), c); break;
             case kOpVLine:
                 if (simple)
@@ -313,7 +333,7 @@ inline void renderScene (const gpu::SceneData& s, std::vector<uint32_t>& cv)
                 const int n = std::min (g.length, static_cast<int> (s.numText) - g.offset);
                 if (n <= 0)
                     break;
-                draw::text (cv.data(), w, h, g.x, g.baseline, g.size, s.text + g.offset, n, g.tracking, [&] (float px, float py, float* out) { ink.at (px, py, 0.0f, out); });
+                draw::text (cv.data(), w, h, g.x, g.baseline, g.size, s.text + g.offset, n, g.tracking, g.face, [&] (float px, float py, float* out) { ink.at (px, py, 0.0f, out); });
                 break;
             }
             case kOpLine:

@@ -105,7 +105,8 @@ public:
         place (graph);
     }
 
-    Rect plot() const noexcept
+    /** The area inside the frame (below the band of the expand button). */
+    Rect inside() const noexcept
     {
         Rect in = rect_.inset (8);
         if (! headerCorners_[1].empty())   // the band of the expand button
@@ -113,8 +114,27 @@ public:
             in.y += 56;
             in.h = std::max (0, in.h - 56);
         }
-        return state.isFormant ? in : Rect { in.x + 30, in.y + 14, std::max (0, in.w - 30 - 6), std::max (0, in.h - 14 - 20) };
+        return in;
     }
+    /** The Formant model shares the display: the XY pad at the left (two fifths of the width, at most kPadMaxW) and the response plot at the right. */
+    Rect formantPad() const noexcept
+    {
+        const Rect in = inside();
+        return { in.x, in.y, std::min (kPadMaxW, in.w * 2 / 5), in.h };
+    }
+    /** The plot of the response curve of a filter: the whole inside (a margin at the left for the dB scale, at the bottom for the frequencies); with the Formant model the part right of the pad. */
+    Rect responsePlot() const noexcept
+    {
+        Rect in = inside();
+        if (state.isFormant)
+        {
+            const int x = formantPad().right() + kPadGap;
+            in = { x, in.y, std::max (0, in.right() - x), in.h };
+        }
+        return { in.x + 30, in.y + 14, std::max (0, in.w - 30 - 6), std::max (0, in.h - 14 - 20) };
+    }
+    /** The area a finger drags: the cutoff / resonance plot, with the Formant model the XY pad. */
+    Rect plot() const noexcept { return state.isFormant ? formantPad() : responsePlot(); }
     /** The x of a frequency inside the plot. */
     static float xOfHz (double hz, const Rect& pl) noexcept
     {
@@ -172,6 +192,7 @@ public:
         return true;
     }
 
+    static constexpr int kPadMaxW = 520, kPadGap = 16;   // the Formant XY pad: its widest, the gap to the response plot
     enum class Part { All, Ground, Data };
 
     void draw (gpu::SceneBuilder& sb) const override { draw (sb, true, Part::All); }
@@ -190,7 +211,10 @@ public:
             if (in.w >= 20 && in.h >= 20)
             {
                 if (state.isFormant)
+                {
                     drawFormantGround (pen, in);
+                    drawFilterGround (pen, responsePlot());
+                }
                 else
                     drawFilterGround (pen, in);
             }
@@ -202,7 +226,10 @@ public:
         if (cached)
             dataCell.emplace (sb, rect_);
         if (state.isFormant)
+        {
             drawFormantData (pen, in);
+            drawFilterData (pen, sb, responsePlot());
+        }
         else
             drawFilterData (pen, sb, in);
     }
@@ -277,10 +304,10 @@ protected:
         {
             const float gx = xOfHz (d.hz, in);
             p.line (gx, static_cast<float> (in.y), gx, static_cast<float> (in.bottom()), 1.0f, p.c (T.grid, 255));
-            p.textCentered ({ static_cast<int> (gx) - 24, in.bottom() + 3, 48, 16 }, d.name, T.fSmall + 1.0f, p.c (T.textFaint, 255), T.fMin);
+            p.textCentered ({ static_cast<int> (gx) - 24, in.bottom() + 3, 48, 16 }, d.name, T.fSmall + 1.0f, p.c (T.textFaint, 255), T.fMin, T.faceSmall);
         }
-        p.textLeft ({ in.x + 2, in.bottom() + 3, 40, 16 }, "20 Hz", T.fSmall + 1.0f, p.c (T.textFaint, 255), T.fMin);
-        p.textRight ({ in.right() - 52, in.bottom() + 3, 50, 16 }, "20 kHz", T.fSmall + 1.0f, p.c (T.textFaint, 255), T.fMin);
+        p.textLeft ({ in.x + 2, in.bottom() + 3, 40, 16 }, "20 Hz", T.fSmall + 1.0f, p.c (T.textFaint, 255), T.fMin, T.faceSmall);
+        p.textRight ({ in.right() - 52, in.bottom() + 3, 50, 16 }, "20 kHz", T.fSmall + 1.0f, p.c (T.textFaint, 255), T.fMin, T.faceSmall);
         static const double kDb[4] = { 24.0, 0.0, -24.0, -48.0 };
         for (double db : kDb)
         {
@@ -288,7 +315,7 @@ protected:
             if (db > kDbBottom)
                 p.line (static_cast<float> (in.x), gy, static_cast<float> (in.right()), gy, 1.0f, p.c (T.grid, db == 0.0 ? 255 : 150));
             std::snprintf (buf, sizeof buf, "%+.0f", db);
-            p.textRight ({ in.x - 34, std::min (static_cast<int> (gy) - 8, in.bottom() - 12), 30, 16 }, db == 0.0 ? "0 dB" : buf, T.fSmall + 1.0f, p.c (T.textFaint, 255), T.fMin);
+            p.textRight ({ in.x - 34, std::min (static_cast<int> (gy) - 8, in.bottom() - 12), 30, 16 }, db == 0.0 ? "0 dB" : buf, T.fSmall + 1.0f, p.c (T.textFaint, 255), T.fMin, T.faceSmall);
         }
     }
 
@@ -297,8 +324,8 @@ protected:
         const theme::Look& T = theme::L();
         char buf[24];
 
-        // 2. The curves (thin crisp lines, labelled F1 / F2, resulting curve as main curve)
-        if (state.dual)
+        // 2. The curves (thin crisp lines, labelled F1 / F2, resulting curve as main curve); the Formant model shows its one response, without a handle (its filter has no cutoff)
+        if (state.dual && ! state.isFormant)
         {
             if (state.curve1 && state.numPoints1 >= 2)
                 drawCurvePolyline (sb, in, state.curve1, state.numPoints1, inactive_ ? inactiveRgb (filterColour (1)) : (state.filter1On ? filterColour (1) : dimmed (filterColour (1))), 0, 0.6f);
@@ -313,7 +340,7 @@ protected:
             {
                 const int w = 26 + static_cast<int> (Pen::textWidth (l.name, T.fLabel - 2.0f));
                 p.line (static_cast<float> (lx), static_cast<float> (in.y + 11), static_cast<float> (lx + 18), static_cast<float> (in.y + 11), 2.0f, p.c (l.col, 255));
-                p.textLeft ({ lx + 24, in.y + 3, w, 16 }, l.name, T.fLabel - 2.0f, p.c (T.textDim, 255), T.fMin);
+                p.textLeft ({ lx + 24, in.y + 3, w, 16 }, l.name, T.fLabel - 2.0f, p.c (T.textDim, 255), T.fMin, T.faceLabel);
                 lx += w + 14;
             }
         }
@@ -325,14 +352,18 @@ protected:
             const bool on = state.activeFilter == 2 ? state.filter2On : state.filter1On;
             if (cData && cLen >= 2)
                 drawCurvePolyline (sb, in, cData, cLen, inactive_ ? inactiveRgb (filterColour (state.activeFilter)) : (on ? filterColour (state.activeFilter) : dimmed (filterColour (state.activeFilter))), inactive_ ? 0 : (on ? 34 : 0), on ? 1.0f : 0.7f);   // (`stroke` takes the half width: the line is 2 px, as the curves of the LFO and the FX displays)
-            if (headerCorners_[1].empty())
+            if (state.isFormant)
+                p.textLeft ({ in.x + 8, in.y + 3, 160, 16 }, "RESPONSE", T.fLabel - 2.0f, p.c (on ? T.textDim : T.textFaint, 255), T.fMin, T.faceLabel);
+            else if (headerCorners_[1].empty())
             {
                 std::snprintf (buf, sizeof buf, on ? "FILTER %d" : "FILTER %d  OFF", state.activeFilter);
-                p.textLeft ({ in.x + 8, in.y + 3, 160, 16 }, buf, T.fLabel - 2.0f, p.c (on ? T.textDim : T.textFaint, 255), T.fMin);
+                p.textLeft ({ in.x + 8, in.y + 3, 160, 16 }, buf, T.fLabel - 2.0f, p.c (on ? T.textDim : T.textFaint, 255), T.fMin, T.faceLabel);
             }
         }
 
         // 3. The cutoff handles on their curves
+        if (state.isFormant)
+            return;
         if (state.dual)
         {
             float hx1 = 0.0f, hy1 = 0.0f, hx2 = 0.0f, hy2 = 0.0f;
@@ -340,10 +371,16 @@ protected:
             handlePointFor (2, hx2, hy2);
             const uint32_t col1 = filterColour (1);
             const uint32_t col2 = filterColour (2);
-            p.disc (hx1, hy1, 4.0f, p.c (col1, 255));
-            p.arc (hx1, hy1, 8.5f, 0.0f, 2.0f * kPi, 1.6f, p.c (col1, 220));
-            p.disc (hx2, hy2, 4.0f, p.c (col2, 255));
-            p.arc (hx2, hy2, 8.5f, 0.0f, 2.0f * kPi, 1.6f, p.c (col2, 220));
+            if (state.filter1On)
+            {
+                p.disc (hx1, hy1, 4.0f, p.c (col1, 255));
+                p.arc (hx1, hy1, 8.5f, 0.0f, 2.0f * kPi, 1.6f, p.c (col1, 220));
+            }
+            if (state.filter2On)
+            {
+                p.disc (hx2, hy2, 4.0f, p.c (col2, 255));
+                p.arc (hx2, hy2, 8.5f, 0.0f, 2.0f * kPi, 1.6f, p.c (col2, 220));
+            }
         }
         else
         {
@@ -380,10 +417,10 @@ protected:
             const float vx = static_cast<float> (in.x) + v.x * in.w;
             const float vy = static_cast<float> (in.bottom()) - v.y * in.h;
             p.arc (vx, vy, 13.0f, 0.0f, 2.0f * kPi, 1.0f, p.c (T.textDim, 120));
-            p.textCentered ({ static_cast<int> (vx) - 12, static_cast<int> (vy) - 12, 24, 24 }, v.name, T.fLabel, p.c (T.text, 200));
+            p.textCentered ({ static_cast<int> (vx) - 12, static_cast<int> (vy) - 12, 24, 24 }, v.name, T.fLabel, p.c (T.text, 200), 8.0f, T.faceLabel);
         }
 
-        p.textLeft ({ in.x + 4, in.y + 2, 140, 16 }, "FORMANT  X / Y", T.fLabel - 2.0f, p.c (T.textDim, 255), T.fMin);
+        p.textLeft ({ in.x + 4, in.y + 2, 140, 16 }, "FORMANT  X / Y", T.fLabel - 2.0f, p.c (T.textDim, 255), T.fMin, T.faceLabel);
     }
 
     void drawFormantData (Pen& p, const Rect& in) const
@@ -469,6 +506,8 @@ protected:
     {
         if (! headerCorners_[0].empty() && y < headerCorners_[0].bottom())
             return Change::none();
+        if (state.isFormant && ! formantPad().contains (x, y))
+            return Change::none();   // the response beside the pad takes no touch
         dragging_ = true;
         grabbed_ = state.isFormant ? 0 : state.activeFilter;
         if (state.dual && ! state.isFormant)
@@ -480,7 +519,12 @@ protected:
             const float dx2 = static_cast<float> (x) - hx2, dy2 = static_cast<float> (y) - hy2;
             const float distSq1 = dx1 * dx1 + dy1 * dy1;
             const float distSq2 = dx2 * dx2 + dy2 * dy2;
-            grabbed_ = distSq2 < distSq1 ? 2 : 1;   // the handle the finger holds (gesture data; `state.activeFilter` is the owner's, it follows the change)
+            if (! state.filter1On && ! state.filter2On)
+            {
+                dragging_ = false;
+                return Change::none();
+            }
+            grabbed_ = state.filter2On && (! state.filter1On || distSq2 < distSq1) ? 2 : 1;
         }
         return updateTouch (x, y, true);
     }

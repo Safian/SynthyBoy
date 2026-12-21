@@ -20,3 +20,9 @@ build-mpc*.log
 
 # Claude Code agent worktrees
 .claude/worktrees/
+
+# Device screen recordings stay out of the repository
+docs/screens/videos/
+
+# Local MPC SSH destinations
+devices.env

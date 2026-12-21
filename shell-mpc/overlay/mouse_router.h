@@ -5,6 +5,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #pragma once
 
+#include <algorithm>
 #include <cstdio>
 #include <functional>
 #include <string>
@@ -59,10 +60,45 @@ public:
     }
     bool buttonDown() const noexcept { return down_; }
 
+    /** The host updates its plane asynchronously after the input event. Read the final
+        position once more a frame later, including a possible hide on touchscreen input. */
+    void pointerEvent (double nowMs, double pictureMs)
+    {
+        if (pointer_.covered())
+            settleAt_ = nowMs + pictureMs;
+    }
+    size_t pointerRunCount() const noexcept { return runs_.size(); }
+    bool takePointerChange() noexcept
+    {
+        const bool changed = changed_;
+        changed_ = false;
+        return changed;
+    }
+
+    /** Runs are disjoint, sorted by colour for batching. Only the screen position uses
+        the host's plane origin. The measured hot spot belongs to input alone. */
+    template<class Emit>
+    void pointerRuns (const Rect& ui, Emit emit) const
+    {
+        for (const Run& run : runs_)
+        {
+            int x, y, endX, endY;
+            panelPointToUi (rotation_, cursor_.x + run.x, cursor_.y + run.y, panelW_, panelH_, x, y);
+            panelPointToUi (rotation_, cursor_.x + run.last, cursor_.y + run.y, panelW_, panelH_, endX, endY);
+            const int l = std::max (0, std::min (x, endX) - ui.x);
+            const int t = std::max (0, std::min (y, endY) - ui.y);
+            const int r = std::min (ui.w, std::max (x, endX) - ui.x + 1);
+            const int b = std::min (ui.h, std::max (y, endY) - ui.y + 1);
+            if (l < r && t < b)
+                emit (l, t, r, b, run.rgba);
+        }
+    }
+
     /** The mice are read; every event goes to a sink. `pictureMs`: the time between two pictures (a drag is read at most that often). */
     void poll (double nowMs, double pictureMs, const TouchSink& touch, const WheelSink& wheel)
     {
         bool moved = false;
+        const auto before = events_;
         mouse_.poll ([&] (const MouseEvent& m)
         {
             ++events_;
@@ -74,12 +110,32 @@ public:
                 case MouseEvent::Move: if (! down_ || m.device == owner_) moved = true; break;
             }
         });
+        if (pointer_.covered())
+        {
+            const int count = mouse_.deviceCount();
+            if (count != devices_)
+            {
+                devices_ = count;
+                if (count > 0)
+                    readPending_ = true;
+                else
+                    clearCursor();
+            }
+            if (before != events_)
+                pointerEvent (nowMs, pictureMs);
+            else if (settleAt_ >= 0.0 && nowMs >= settleAt_)
+            {
+                settleAt_ = -1.0;
+                if (count > 0)
+                    readPending_ = true;
+            }
+        }
         if (moved && ! down_)
             readPending_ = true;
-        if (readPending_ && ! down_ && nowMs - lastReadMs_ >= pictureMs)
+        if (readPending_ && nowMs - lastReadMs_ >= pictureMs && (! down_ || (! moved && ! movePending_)))
         {
             readPending_ = false;
-            // the mouse moves with no button down: the position is read for the status file (pointer_ui_xy follows the pointer, at most once per picture while it moves; nothing is sent to the pages)
+            // The refresh never sends a synthetic move to the page.
             lastReadMs_ = nowMs;
             int x = 0, y = 0;
             position (x, y);
@@ -111,6 +167,10 @@ public:
     void idle()
     {
         mouse_.drain();
+        devices_ = -1;
+        settleAt_ = -1.0;
+        readPending_ = false;
+        clearCursor();
         down_ = false;
         movePending_ = false;
     }
@@ -123,13 +183,71 @@ public:
                        "pointer_plane: %s\npointer_plane_xy: %d,%d (%dx%d)\npointer_ui_xy: %d,%d\npointer_hotspot: %d,%d (%s)\n",
                        events_, downs_, moves_, ups_, wheels_, notches_, noPointer_, planeSeen_ ? (lastPlane_.valid ? std::to_string (lastPlane_.id).c_str() : "none") : "not read yet", lastPlane_.x, lastPlane_.y, lastPlane_.w, lastPlane_.h, uiX_, uiY_,
                        hot_.x, hot_.y, hot_.source);
-        return b + mouse_.describe() + pointer_.describe();
+        return b + std::string ("pointer_runs: ") + std::to_string (runs_.size()) + "\n" + mouse_.describe() + pointer_.describe();
     }
 
 private:
+    struct Run { int x, last, y; uint32_t rgba; };
+    PointerPlane cursor_;
+    std::vector<Run> runs_;
+    std::vector<uint32_t> pixels_;
+    int devices_ = -1;
+    double settleAt_ = -1.0;
+    bool changed_ = false;
+
+    void clearCursor()
+    {
+        changed_ |= ! runs_.empty();
+        runs_.clear();
+        cursor_ = {};
+    }
+
+    void setCursor (const PointerPlane& p)
+    {
+        if (! p.valid || ! p.framebuffer || p.w <= 0 || p.h <= 0 || p.w > 128 || p.h > 128)
+        {
+            clearCursor();
+            return;
+        }
+        if (p.framebuffer != cursor_.framebuffer || p.w != cursor_.w || p.h != cursor_.h)
+        {
+            if (! pointer_.copyPointer (p, pixels_) || pixels_.size() != static_cast<size_t> (p.w * p.h))
+            {
+                clearCursor();
+                return;
+            }
+            runs_.clear();
+            for (int row = 0; row < p.h; ++row)
+            {
+                const auto* line = pixels_.data() + row * p.w;
+                for (int col = 0; col < p.w;)
+                {
+                    const int start = col++;
+                    while (col < p.w && line[col] == line[start])
+                        ++col;
+                    const uint32_t alpha = line[start] >> 24;
+                    if (alpha == 0)
+                        continue;
+                    // DRM AR24 is premultiplied. The display list takes straight RGBA.
+                    const auto channel = [&] (int shift) {
+                        return std::min (255u, (((line[start] >> shift) & 255u) * 255u + alpha / 2) / alpha);
+                    };
+                    const uint32_t rgba = (channel (16) << 24) | (channel (8) << 16) | (channel (0) << 8) | alpha;
+                    runs_.push_back ({ start, col - 1, row, rgba });
+                }
+            }
+            std::sort (runs_.begin(), runs_.end(), [] (const Run& a, const Run& b) { return a.rgba < b.rgba; });
+            changed_ = true;
+        }
+        changed_ |= p.x != cursor_.x || p.y != cursor_.y;
+        cursor_ = p;
+    }
+
     bool position (int& x, int& y)
     {
         const PointerPlane p = pointer_.read();
+        if (pointer_.covered())
+            setCursor (p);
         planeSeen_ = true;
         lastPlane_ = p;
         if (! p.valid || p.w <= 0 || p.h <= 0)

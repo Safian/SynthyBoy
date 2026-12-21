@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// Every choice is a Selector of the skin whose opener writes its handle; the plugin fills the rows of the list panel (`nativeListPanel`); a leaf row applies and ends the list
+// The point source Selector and the shared Add button open the corresponding slot; the plugin fills the rows of the list popup (`nativeListOverlay`); a leaf row applies and ends the list
 // (docs/dsp-knowledge/skin-host-behaviour.md). The plugin publishes only the current index of each choice and takes the index the host applied. A choice that adds something (ADD SOURCE, the targets)
 // is reset to 0 by the plugin right after it has added, so the next open starts on the placeholder row.
 //

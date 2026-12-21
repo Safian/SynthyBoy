@@ -11,7 +11,7 @@ carries one copy of the lane subtree.
 from pathlib import Path
 
 from components.native.button.button import (
-    action_art, button as native_button, semibold, in_slot, write_transparent_hit)
+    action_art, button as native_button, bold, regular, in_slot, write_transparent_hit)
 from components.native.fx_chain_tile.fx_chain_tile import tile_box
 from components.native.name_value.name_value import _label_component
 from components.native.selector.selector import save_png_filter0
@@ -105,9 +105,9 @@ def _card_art(skins_dir, prefix, name, size, glyph="", active=False, inactive=Fa
         image = _tile_box(size, fill, border, frame_px=2 if active else 1)
         if glyph != "box":
             pen = ImageDraw.Draw(image)
-            glyph_font = semibold(_size("font.caption"))
+            glyph_font = bold(_size("font.caption"))
             if glyph_font is None:
-                raise FileNotFoundError("Shared Titillium Web SemiBold font file not found")
+                raise FileNotFoundError("Shared Titillium Web Bold font file not found")
             pen.text((size[0] / 2, size[1] / 2), glyph, font=glyph_font, fill=_color("fx_tile.add.glyph"), anchor="mm")
     else:
         image = Image.new("RGBA", size)
@@ -260,7 +260,7 @@ def lane_handles(lane):
     count = parameter("Count")
     for index in range(CARDS):
         select, power = number[place("Select", index)], number[place("Power", index)]
-        values.update({f"Present{index}": f"RangedEnabling/{index + 1}/{CARDS}/{CARDS + 1}/{count}",
+        values.update({f"Present{index}": host_params.steps_gate(index + 1, CARDS, CARDS + 1, count),
                        f"Select{index}": f"Parameter {select}",
                        f"Power{index}": f"Parameter {power}", f"Powered{index}": f"IndexedEnabling/1/2/Parameter {power}"})
     values.update({"Range": parameter("Range"), "Info": parameter("Info")})
@@ -315,14 +315,14 @@ def render_band_lane(path, skins_dir=None):
             canvas.alpha_composite(strip.crop((0, state_idx * tile_h, tile_w, (state_idx + 1) * tile_h)), (pad, top))
             for text, rect, font, token in _size("band_lane.tile_labels"):
                 value = {"State": name, "Range": span, "Info": info}[text]
-                lbl_font = semibold(font)
+                lbl_font = bold(font)
                 if lbl_font is None:
-                    raise FileNotFoundError("Shared Titillium Web SemiBold font file not found")
+                    raise FileNotFoundError("Shared Titillium Web Bold font file not found")
                 draw.text((pad + rect[0], top + rect[1] + rect[3] / 2), value, font=lbl_font, fill=_color(token), anchor="lm")
             card_font = _size("band_lane.card_labels")[0][2]
-            card_label_font = semibold(card_font)
-            if card_label_font is None:
-                raise FileNotFoundError("Shared Titillium Web SemiBold font file not found")
+            card_label_fonts = {True: bold(card_font), False: regular(card_font)}   # an on card is Bold, an off card Regular
+            if None in card_label_fonts.values():
+                raise FileNotFoundError("Shared Titillium Web font file not found")
             for index, (label, on) in enumerate(cards):
                 x = pad + lane_card_x(index)
                 power = _card_art(out, "band_lane", "on" if on else "off", tuple(_size("band_lane.card_power")), "power",
@@ -331,7 +331,7 @@ def render_band_lane(path, skins_dir=None):
                 grip = _size("band_lane.grip")
                 canvas.alpha_composite(Image.open(out / "band_lane_move.png"), (x + grip[0], top + grip[1]))
                 canvas.alpha_composite(idle_face, (x, top + _size("band_lane.card_power")[1]))
-                draw.text((x + sel_w / 2, top + _size("band_lane.card_power")[1] + sel_h / 2), label, font=card_label_font,
+                draw.text((x + sel_w / 2, top + _size("band_lane.card_power")[1] + sel_h / 2), label, font=card_label_fonts[on],
                           fill=_color("text.value" if on else "fx_tile.bypassed.text"), anchor="mm")
             add = _size("band_lane.add")
             canvas.alpha_composite(Image.open(out / "band_lane_add.png"), (pad + add[0], top + add[1]))

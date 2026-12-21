@@ -42,8 +42,6 @@ struct State
 /** tanh (0.3), the constant the Tube law (type 6) subtracts. */
 constexpr float kTanh03 = 0.29131261f;
 constexpr float kLn2 = 0.69314718f;
-/** |t| from which lncoshBnd () is exactly -kLn2. */
-constexpr float kLncoshSaturated = 8.8f;
 /** What the fast form of lncoshBnd () gives for 1 + e == 1: kLn2 * log2 (1) - kLn2 with the polynomial log2 (its constant term 4.9e-8 is not 0). Computed at start-up with the same expression
     (a run time value, so that a platform that fuses the multiply and the subtract fuses it here too). */
 inline const float kLncoshSatFast = [] { volatile float one = 1.0f; return kLn2 * fastmath::log2 (one) - kLn2; }();

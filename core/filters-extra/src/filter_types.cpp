@@ -22,11 +22,11 @@ constexpr FilterMeta kFilterMetadata[kFilterTypeCount] = {
     { "MG Low 12", "Normal", "FAT" },
     { "MG Low 18", "Normal", "FAT" },
     { "MG Low 24", "Normal", "FAT" },
-    { "Low 6", "Normal", "FAT" },
+    { "Low 6", "Normal", nullptr },
     { "Low 12", "Normal", "FAT" },
     { "Low 18", "Normal", "FAT" },
     { "Low 24", "Normal", "FAT" },
-    { "High 6", "Normal", "FAT" },
+    { "High 6", "Normal", nullptr },
     { "High 12", "Normal", "FAT" },
     { "High 18", "Normal", "FAT" },
     { "High 24", "Normal", "FAT" },
@@ -73,15 +73,15 @@ constexpr FilterMeta kFilterMetadata[kFilterTypeCount] = {
     { "Band EQ 12", "Misc", "DB" },
     { "High EQ 6", "Misc", "DB" },
     { "High EQ 12", "Misc", "DB" },
-    { "Ring Mod", "Misc", "N/A" },
+    { "Ring Mod", "Misc", nullptr },
     { "Ring Mod x2", "Misc", "SPREAD" },
-    { "SampHold", "Misc", "N/A" },
-    { "SampHold-", "Misc", "N/A" },
+    { "SampHold", "Misc", nullptr },
+    { "SampHold-", "Misc", nullptr },
     { "Combs", "Misc", "DAMP" },
-    { "Allpasses", "Misc", "DAMP" },
+    { "Allpasses", "Misc", nullptr },
     { "Reverb", "Misc", "DAMP" },
     { "French LP", "Misc", "BOEUF" },
-    { "German LP", "Misc", "N/A" },
+    { "German LP", "Misc", nullptr },
     { "Add Bass", "Misc", "THRU" },
     { "Formant-I", "Misc", "FORMNT" },
     { "Formant-II", "Misc", "FORMNT" },
@@ -96,16 +96,16 @@ constexpr FilterMeta kFilterMetadata[kFilterTypeCount] = {
 
     // New (11)
     { "New Wsp", "New", "MORPH" },
-    { "DJ Mixer Xfer", "New", "N/A" },
+    { "DJ Mixer Xfer", "New", nullptr },
     { "Diffusor", "New", "STAGES" },
-    { "MG Ladder", "New", "SMOOTH" },
-    { "Acid Ladder", "New", "SMOOTH" },
-    { "EMS Ladder", "New", "SMOOTH" },
+    { "MG Ladder", "New", nullptr },
+    { "Acid Ladder", "New", nullptr },
+    { "EMS Ladder", "New", nullptr },
     { "MG Dirty", "New", "PAIN" },
-    { "PZ SVF", "New", "SMOOTH" },
+    { "PZ SVF", "New", nullptr },
     { "Comb 2", "New", "FRQ2" },
     { "Exp MM", "New", "MIX" },
-    { "Exp BPF", "New", "N/A" }
+    { "Exp BPF", "New", nullptr }
 };
 
 struct ModelTypes {
@@ -268,7 +268,7 @@ const char* getFilterFamilyName (int type) noexcept
 
 const char* getFilterVarName (int type) noexcept
 {
-    if (type >= 0 && type < kFilterTypeCount)
+    if (type >= 0 && type < kFilterTypeCount && kFilterMetadata[type].varName != nullptr)
         return kFilterMetadata[type].varName;
     return "N/A";
 }
@@ -308,6 +308,18 @@ int extraFilterTypeOf (int model, int style) noexcept
     const ModelTypes& m = kModels[index];
     const int s = style < 0 ? 0 : (style > m.count - 1 ? m.count - 1 : style);
     return static_cast<int> (m.types[s]);
+}
+
+bool filterUsesVar (int model, int style) noexcept
+{
+    return model >= kFirstExtraModel && model <= kLastExtraModel
+        && kFilterMetadata[extraFilterTypeOf (model, style)].varName != nullptr;
+}
+
+bool filterUsesDrive (int model, int style) noexcept
+{
+    // Digital shelf copies the input at unity. Formant and Comb have no drive stage.
+    return model != 5 && model != 6 && !(model == 3 && style == 5);
 }
 
 } // namespace synthyboy::filters

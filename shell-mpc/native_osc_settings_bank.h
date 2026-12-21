@@ -44,7 +44,7 @@ public:
         NativeCellBank<kSettingsAll>::post (current, value);
     }
 
-    /** Source dropdown opener in the standalone Osc header (`kSettings + AbcSource`). Accepts writes immediately after tab/mode switches before `nativeOscSettingsPoll` advances `reported_`, and maps both Toggle Switch states of file/sub sources to open. */
+    /** The standalone source cell opens on either state of its host toggle, including before the first binding report after a tab switch. */
     bool postSourceOpener (Snapshot current, float value) noexcept
     {
         if (suspended_.load (std::memory_order_acquire))
@@ -52,8 +52,7 @@ public:
         const FxCell cell = current.cell();
         if (current.slot != kSettings + AbcSource || cell.kind != SettingsSource || ! std::isfinite (value))
             return false;
-        const float stored = cell.target == 0 ? 1.0f : std::clamp (value, 0.0f, 1.0f);
-        storePendingUnreported (current, stored);
+        storePendingUnreported (current, 1.0f);
         return true;
     }
 

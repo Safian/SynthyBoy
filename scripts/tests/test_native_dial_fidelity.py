@@ -83,7 +83,7 @@ class DialFidelityTests(unittest.TestCase):
         self.assertTrue(close(cap.getpixel((w // 2, h // 4))[:3], style.rgb("fader.thumb.fill"), 30))   # the light silver body (the shared thumb)
 
     def test_host_font_height_per_em_matches_the_font(self):
-        font = ImageFont.truetype(str(ROOT / "shell-mpc/overlay/fonts/TitilliumWeb-SemiBold.ttf"), 1000)
+        font = ImageFont.truetype(str(ROOT / "shell-mpc/overlay/fonts/TitilliumWeb-Bold.ttf"), 1000)
         ascent, descent = font.getmetrics()
         self.assertAlmostEqual(style.size("font.host.height.per.em"), (ascent + descent) / 1000, places=2)
         self.assertAlmostEqual(style.native_font_em(15), 15 / style.size("font.host.height.per.em"))

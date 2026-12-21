@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <cstring>
 #include <memory>
@@ -164,7 +165,7 @@ public:
     void setDecimatorRuns (bool on) noexcept { decimatorRuns_ = on; }
     /** Tests and measurements only: the band limit of the table read of the 4x form as a factor of the host rate (0: the product's, warpBandLimit ()). */
     void setBandLimitFactorForTest (double factor) noexcept { bandLimitTest_ = factor; }
-    /** WP-3 fast path (kSavingOscSimple): off = single-voice, unwarped, unmorphed, static-frame oscillators take the general renderPlain path. */
+    /** Fast path (kSavingOscSimple): off = single-voice, unwarped, unmorphed, static-frame oscillators take the general renderPlain path. */
     void setSimpleFast (bool on) noexcept { simpleFast_ = on; }
     bool isMorphActive() const noexcept { return morphActive; }
     void clearMorphInactive() noexcept { morphAge = 0; }
@@ -187,17 +188,6 @@ public:
         }
     };
     static inline const ReversedTaps kDecimator2Rev {};
-    /** The same for the 128 taps of the 4x decimator (used when the warp runs 4x and the Math economy group is on). */
-    struct ReversedTaps4
-    {
-        float c[kTaps];
-        ReversedTaps4()
-        {
-            for (int i = 0; i < kTaps; ++i)
-                c[i] = kDecimator4.c[kTaps - 1 - i];
-        }
-    };
-    static inline const ReversedTaps4 kDecimator4Rev {};
     /** sum of taps[i] * x[i] over the 32 taps of the low cost decimator, as four interleaved partial sums (lane j takes the taps 4k + j) added as (s0 + s1) + (s2 + s3): the
         NEON and the scalar version do the same additions in the same order. */
     static float dot32 (const float* x, const float* taps) noexcept { return dotLanes (x, taps, kTapsLow); }
@@ -207,21 +197,26 @@ public:
     {
         int k = 0;
 #if SB_NEON
-        for (; k + 4 <= n; k += 4)
+        // At stride two, each second pair of windows becomes the first pair for the next four taps.
+        for (; stride == 2 && k + 4 <= n; k += 4)
         {
             const float* const x0 = x + k * stride;
             const float* const x1 = x0 + stride;
-            const float* const x2 = x1 + stride;
-            const float* const x3 = x2 + stride;
             float32x4_t t = vld1q_f32 (taps);
-            float32x4_t a0 = vmulq_f32 (vld1q_f32 (x0), t), a1 = vmulq_f32 (vld1q_f32 (x1), t), a2 = vmulq_f32 (vld1q_f32 (x2), t), a3 = vmulq_f32 (vld1q_f32 (x3), t);
+            auto first = vld1q_f32 (x0), second = vld1q_f32 (x1);
+            auto a0 = vmulq_f32 (first, t), a1 = vmulq_f32 (second, t);
+            first = vld1q_f32 (x0 + 4);
+            second = vld1q_f32 (x1 + 4);
+            auto a2 = vmulq_f32 (first, t), a3 = vmulq_f32 (second, t);
             for (int i = 4; i < kTapsLow; i += 4)
             {
                 t = vld1q_f32 (taps + i);
-                a0 = vaddq_f32 (a0, vmulq_f32 (vld1q_f32 (x0 + i), t));
-                a1 = vaddq_f32 (a1, vmulq_f32 (vld1q_f32 (x1 + i), t));
-                a2 = vaddq_f32 (a2, vmulq_f32 (vld1q_f32 (x2 + i), t));
-                a3 = vaddq_f32 (a3, vmulq_f32 (vld1q_f32 (x3 + i), t));
+                a0 = vaddq_f32 (a0, vmulq_f32 (first, t));
+                a1 = vaddq_f32 (a1, vmulq_f32 (second, t));
+                first = vld1q_f32 (x0 + i + 4);
+                second = vld1q_f32 (x1 + i + 4);
+                a2 = vaddq_f32 (a2, vmulq_f32 (first, t));
+                a3 = vaddq_f32 (a3, vmulq_f32 (second, t));
             }
             const float32x2_t r0 = vpadd_f32 (vget_low_f32 (a0), vget_high_f32 (a0)), r1 = vpadd_f32 (vget_low_f32 (a1), vget_high_f32 (a1));
             const float32x2_t r2 = vpadd_f32 (vget_low_f32 (a2), vget_high_f32 (a2)), r3 = vpadd_f32 (vget_low_f32 (a3), vget_high_f32 (a3));
@@ -231,9 +226,6 @@ public:
         for (; k < n; ++k)
             out[k] = dot32 (x + k * stride, taps);
     }
-    /** The same four partial sums over the 128 taps of the 4x decimator (the Math economy group with the 4x warp: rounding differs from the sequential sum of the
-        medium / high tiers by about 1e-7 relative, as at 2x). */
-    static float dot128 (const float* x, const float* taps) noexcept { return dotLanes (x, taps, kTaps); }
     /** sum of taps[i] * x[i] over n taps (a multiple of 4) as four interleaved partial sums added as (s0 + s1) + (s2 + s3). */
     static float dotLanes (const float* x, const float* taps, int n) noexcept
     {
@@ -257,7 +249,7 @@ public:
 
     /** The exact 4x decimator of the tiers medium / high, in two stages: a half band low pass of kPreTaps taps brings the 4x signal to 2x (every second tap but the
         centre is zero: kPreNonZero products), then the low pass of kPostTaps taps at the 2x rate brings it to the output rate: 2 * 11 + 64 = 86 products per output where the
-        one stage filter of 128 taps (kDecimator4, still the filter of the Math economy group at 4x) has 128. The second stage is that filter's design at half the rate and half
+        one stage filter of 128 taps (kDecimator4) had 128. The second stage is that filter's design at half the rate and half
         the length (the same cutoff and transition in Hz), the first one only has to remove what would fold below the second one's stopband edge, so the response is the one
         stage filter's within its own stopband level (numbers: docs/dsp-knowledge/antialiasing.md, core/tests/test_alias_decimator.cpp). The centre of the two stages lies
         9 samples at 4x plus 31.5 at 2x = 72 samples of the 4x signal behind the newest sample an output reads (the fourth of its four): 17.25 output samples behind the
@@ -411,7 +403,6 @@ public:
     /** Linear phase low pass of the 4x decimator (Kaiser window), and the 32 tap one of the low cost mode (2x): built once at program start (namespace scope tables,
         so the render path has no initialisation guard). */
     static const float* decimatorTaps() noexcept { return kDecimator4.c; }
-    static const float* decimatorTaps2() noexcept { return kDecimator2.c; }
 
     void startClassicPhase (float startPhase, float randomPhase, Rng& voiceRng, uint32_t noteSerial,
                             int oscillator, int unison, classicwt::Opening openingSequence = classicwt::Opening::unknown,
@@ -479,13 +470,21 @@ public:
     void start (float startPhase, float randomPhase, Rng& rng, const float* phaseDraws = nullptr) noexcept
     {
         flushPending(); // the updates of the silent periods before the note come first, as they did
-        for (int i = 0; i < kMaxVoices; ++i)
+        if (randomPhase == 0.0f && phaseDraws == nullptr)
         {
-            const float voiceDraw = rng.uni(); // keep the draw order of unrelated voice sources
-            const double p = phaseDraws != nullptr ? startPhase + static_cast<double> (randomPhase) * phaseDraws[i]
-                                                   : startPhase + randomPhase * voiceDraw;
-            phase[i] = static_cast<uint32_t> ((p - std::floor (p)) * 4294967296.0);
+            const double p = startPhase;
+            std::fill_n (phase, kMaxVoices, static_cast<uint32_t> ((p - std::floor (p)) * 4294967296.0));
+            for (int i = 0; i < kMaxVoices; ++i)
+                rng.next(); // the next oscillator must see the same stream
         }
+        else
+            for (int i = 0; i < kMaxVoices; ++i)
+            {
+                const float voiceDraw = rng.uni(); // keep the draw order of unrelated voice sources
+                const double p = phaseDraws != nullptr ? startPhase + static_cast<double> (randomPhase) * phaseDraws[i]
+                                                       : startPhase + randomPhase * voiceDraw;
+                phase[i] = static_cast<uint32_t> ((p - std::floor (p)) * 4294967296.0);
+            }
         havePrev = false;
         haveLast = false;
         phaseModAppliedInc = 0.0f;
@@ -535,6 +534,7 @@ public:
         P (t, curve) of the outermost range, sharp and flat alternate, amplitudes by the blend law with power normalisation, then the stereo spread. */
     void update (const OscTick& t, double sampleRate, Rng& rng) noexcept
     {
+        oscTouched = true;
         flushPending();
         // a running table crossfade goes on by one control period, also when the tick is the one of the period before
         if (wtFadeOld != nullptr && (wtFadePos += kControlPeriod) >= tableFadeSamples_)
@@ -546,13 +546,18 @@ public:
         prevBandPanL = bandPanL;
         prevBandPanR = bandPanR;
         const bool prevAudible = havePrev && lastT.active && lastT.level > 0.0f;
-        prevCount = curCount;
-        for (int i = 0; i < kMaxVoices; ++i)
+        // A new note takes its ramp endpoints from the freshly computed lanes.
+        // On a steady tick only the first repeat has to close the preceding ramp.
+        if (havePrev && !lanesSettled)
         {
-            prevInc[i] = curInc[i] - phaseModAppliedInc;
-            prevGainL[i] = curGainL[i];
-            prevGainR[i] = curGainR[i];
-            prevFrameOf[i] = curFrameOf[i];
+            prevCount = curCount;
+            for (int i = 0; i < kMaxVoices; ++i)
+            {
+                prevInc[i] = curInc[i] - phaseModAppliedInc;
+                prevGainL[i] = curGainL[i];
+                prevGainR[i] = curGainR[i];
+                prevFrameOf[i] = curFrameOf[i];
+            }
         }
         prevFrame = curFrame;
         // the same inputs as the previous period (the usual case of a held note): the voices below would be computed again to the same values
@@ -560,9 +565,30 @@ public:
         if (phaseModAppliedInc == 0.0f
             && haveLast && lastRate == sampleRate && ((!reference_ && std::memcmp (&t, &lastT, sizeof (OscTick)) == 0) || sameOscTick (t, lastT)))
         {
+            lanesSettled = true;
             silentPitchValid = true;
             return;
         }
+        // The middle lane has no unison offset beyond the stack. When pitch is the
+        // only input that changed, its gains, frame and warp amounts remain valid.
+        constexpr auto afterPitch = offsetof (OscTick, frame);
+        if (havePrev && haveLast && !reference_ && (!t.jump || lanesSettled) && t.active && t.level > 0.0f && t.wt != nullptr
+            && t.voices == 1 && curCount == 1 && lastRate == sampleRate && phaseModAppliedInc == 0.0f
+            && t.wt == lastT.wt && t.remap == lastT.remap
+            && std::memcmp (reinterpret_cast<const unsigned char*> (&t) + afterPitch,
+                            reinterpret_cast<const unsigned char*> (&lastT) + afterPitch, sizeof (OscTick) - afterPitch) == 0)
+        {
+            const float stack = stackRatioSemis (t.stack, 0, t.stackRepeat);
+            const float inc = voiceInc (0, t.semis + stack, 0.5 * sampleRate, sampleRate, t.law == 1);
+            std::fill_n (curInc, kMaxVoices, inc);
+            lastT.semis = tick.semis = t.semis;
+            if (t.jump)
+                std::fill_n (prevInc, kMaxVoices, inc);
+            lanesSettled = t.jump;
+            silentPitchValid = true;
+            return;
+        }
+        lanesSettled = false;
         float pmInc = 0.0f;
         double pmDeltaTurns = 0.0;
         if (t.law == 1 && haveLast && !sameBits (t.startPhase, lastT.startPhase))
@@ -819,6 +845,7 @@ public:
                 prevFrameOf[i] = curFrameOf[i];
             }
             prevCount = curCount;
+            lanesSettled = phaseModAppliedInc == 0.0f;
             havePrev = true;
         }
         (void) rng;
@@ -869,6 +896,7 @@ public:
             return false;
         if (t.law == 1 && (phaseModAppliedInc != 0.0f || (haveLast && !sameBits (t.startPhase, lastT.startPhase))))
             return false;
+        lanesSettled = false; // a silent pitch update writes the increment lanes separately
         const bool refOk = pending || haveLast;
         const OscTick& refT = pending ? pendingTick : lastT;
         const double refR = pending ? pendingRate : lastRate;
@@ -891,9 +919,9 @@ public:
                 oldInc[i] = curInc[i];
             const int U = std::clamp (t.voices, 1, kMaxVoices);
             const double nyq = 0.5 * sampleRate;
-            const bool odd = (U & 1) != 0;
+            const int firstPair = U & 1;
             const int pairs = (U + 1) / 2;
-            const int bump = odd ? 0 : 1;
+            const int bump = 1 - firstPair;
             const float divisor = static_cast<float> (std::max (1, U - 1));
             const bool offHit = offOk && offU == U && offMode == t.mode && offLaw == t.law && sameBits (offCurve, t.curve) && sameBits (offRange, t.detuneSemis);
             if (!offHit)
@@ -905,20 +933,15 @@ public:
                 offRange = t.detuneSemis;
                 offOk = true;
             }
-            int n = 0;
-            auto addInc = [&] (float semisOffTotal) noexcept
+            auto writeInc = [&] (int lane, float semisOffTotal) noexcept
             {
-                const float inc = voiceInc (n, t.semis + semisOffTotal, nyq, sampleRate, t.law == 1);
-                curInc[n++] = inc;
+                curInc[lane] = voiceInc (lane, t.semis + semisOffTotal, nyq, sampleRate, t.law == 1);
             };
-            for (int i = 0; i < pairs; ++i)
+            if (firstPair != 0)
+                writeInc (0, stackRatioSemis (t.stack, 0, t.stackRepeat));
+            for (int i = firstPair; i < pairs; ++i)
             {
                 const float stack = stackRatioSemis (t.stack, i, t.stackRepeat);
-                if (odd && i == 0)
-                {
-                    addInc (stack);
-                    continue;
-                }
                 float tt = (static_cast<float> (2 * i + bump)) / divisor;
                 tt = std::clamp (tt, 0.0f, 1.0f);
                 switch (t.mode)
@@ -945,11 +968,13 @@ public:
                 }
                 const bool leftFlat = ((i % 2) == 0) && !(t.law == 1 && U == 2);
                 const float leftSemis = leftFlat ? -semisOff : semisOff;
-                addInc (stack + leftSemis);
-                addInc (stack - leftSemis);
+                // Pair indices end at (U - 1) / 2, so the last right lane is U - 1.
+                const int leftLane = 2 * i - firstPair;
+                writeInc (leftLane, stack + leftSemis);
+                writeInc (leftLane + 1, stack - leftSemis);
             }
-            curCount = n;
-            for (int i = n; i < kMaxVoices; ++i)
+            curCount = U;
+            for (int i = U; i < kMaxVoices; ++i)
                 curInc[i] = curInc[0];
             if (!havePrev || t.jump)
             {
@@ -1044,6 +1069,8 @@ public:
     /** Back to the state of a new oscillator (the morph buffers stay allocated). */
     void clearState() noexcept
     {
+        if (!oscTouched)
+            return;
         // A held morph (updateMorph ()) leaves the old buffer stale: make it the new cycle again, the buffers are kept and the reset state reads both.
         if (!morphBuf.empty())
             for (int g = 0; g < kMorphGroups; ++g)
@@ -1308,6 +1335,55 @@ public:
             return classicAmp != nullptr;
         }
         bandLevel = tick.level;
+#if SB_NEON
+        // One active lane and a single cycle need no blend or shared decimation plan.
+        // Leave pending edge corrections and forced shared ramps to the general path.
+        if (!pending && tick.wt != nullptr && tick.level > 0.0f && !reference_ && !tick.scalarWarp && tick.oversample && tick.lowWarp && !morphActive && wtFadeOld == nullptr
+            && sharedDecimatorRamps_ != 2 && std::fabs (tick.warpPhase[0]) < 1000.0f && std::fabs (tick.warpPhase[1]) < 1000.0f
+            && tick.warp[0] == 0 && tick.warp[1] == 0 && curCount == 1 && prevCount == 1 && tick.wt->numFrames() == 1 && tick.wt->numKeys() > 0
+            && classicHistoryRate == 0 && !history.empty() && historyVoices >= 1 && (n & 3) == 0
+            && blepPend[0].J == 0.0f && blepPend[0].dS == 0.0f && (curGainL[0] != 0.0f || curGainR[0] != 0.0f))
+        {
+            SB_SECTION (sections::oscWarp);
+            const auto& wt = *tick.wt;
+            const float invP = framesInTick == kControlPeriod ? 1.0f / kControlPeriod : 1.0f / static_cast<float> (framesInTick);
+            ++nonSimpleCalls_;
+            const float fmax = std::max (curInc[0], prevInc[0]) * static_cast<float> (sampleRate);
+            const float ratio = static_cast<float> (warpBandLimit() * sampleRate) / std::max (fmax, 1.0f);
+            int size;
+            const int level = playbackLevel (0, ratio, false, size);
+            float buf[kTapsLow - 1 + 2 * kControlPeriod], accs[kControlPeriod];
+            std::copy_n (history.data(), kTapsLow - 1, buf);
+            renderPlain2x (buf + kTapsLow - 1, phase[0], wt.cycle (0, level), static_cast<float> (size), wt.scale(), t0, n, invP, prevInc[0], curInc[0]);
+            dot32Run (buf + 1, 2, n, kDecimator2Rev.c, accs);
+            const auto gl = vdupq_n_f32 (prevGainL[0]), gr = vdupq_n_f32 (prevGainR[0]);
+            const auto dl = vdupq_n_f32 (curGainL[0] - prevGainL[0]), dr = vdupq_n_f32 (curGainR[0] - prevGainR[0]);
+            const auto zero = vdupq_n_f32 (0.0f);
+            if (prevGainL[0] == curGainL[0] && prevGainR[0] == curGainR[0])
+            {
+                for (int k = 0; k < n; k += 4)
+                {
+                    const auto x = vld1q_f32 (accs + k);
+                    vst1q_f32 (L + k, vaddq_f32 (zero, vmulq_f32 (x, gl)));
+                    vst1q_f32 (R + k, vaddq_f32 (zero, vmulq_f32 (x, gr)));
+                }
+            }
+            else
+            {
+                for (int k = 0; k < n; k += 4)
+                {
+                    const auto t = simd::ramp4 (t0, k, invP);
+                    const auto x = vld1q_f32 (accs + k);
+                    vst1q_f32 (L + k, vaddq_f32 (zero, vmulq_f32 (x, vaddq_f32 (gl, vmulq_f32 (dl, t)))));
+                    vst1q_f32 (R + k, vaddq_f32 (zero, vmulq_f32 (x, vaddq_f32 (gr, vmulq_f32 (dr, t)))));
+                }
+            }
+            std::copy_n (buf + 2 * n, kTapsLow - 1, history.data());
+            historyDirty = true;
+            saveLastCross (cross, n);
+            return false;
+        }
+#endif
         renderSignal (t0, n, L, R, cross, sampleRate, nullptr, nullptr, framesInTick);
         if (plainClassic)
         {
@@ -1372,6 +1448,7 @@ private:
 
     void renderSignal (int t0, int n, float* L, float* R, const float* const* cross, double sampleRate, float* midL, float* midR, int framesInTick, const float* levels = nullptr) noexcept
     {
+        oscTouched = true;
         if (pending || tick.wt == nullptr || (tick.level <= 0.0f && midL == nullptr)) // pending: the last tick (not yet applied) is silent
         {
             const OscTick& eff = pending ? pendingTick : tick;
@@ -1491,9 +1568,9 @@ private:
         float bw = 1.0f;
         for (int w = 0; w < 2; ++w)
             bw = std::max (bw, warpBandwidthFactor (tick.warp[w], std::clamp (tick.warpAmount[w] + std::max (0.0f, tick.warpSpread[w]), 0.0f, 1.0f)));
-        // the exact 4x form decimates in two stages (pre19, post64); the 2x form and the 4x form of the Math economy group in one (32 and 128 taps)
+        // the exact 4x form decimates in two stages (pre19, post64); the 2x form in one (32 taps)
         const bool classicDecimator = classicHistoryRate >= 2;
-        const bool cascade = !classicDecimator && !tick.lowWarp && !tick.fastMath;
+        const bool cascade = !classicDecimator && !tick.lowWarp;
         // os: the rate of the generated signal; nt: the taps of the filter that reads it (its window has nt - 1 samples of history in front of this call's)
         const int os = tick.lowWarp ? kOversampleLow : kOversample;
         constexpr int classicTaps2 = sizeof (classicwt::kTaps2) / sizeof (float);
@@ -1513,8 +1590,6 @@ private:
             float acc = 0.0f;
             if (tick.lowWarp)
                 acc = dot32 (x, kDecimator2Rev.c); // tier low: the same taps, four partial sums (rounding differs from the sequential sum by about 1e-7 relative)
-            else if (tick.fastMath)
-                acc = dot128 (x, kDecimator4Rev.c); // the 4x warp of a profile that keeps the Math economy group: the 128 taps in four partial sums, the same bound
             else
                 acc = post64 (x);
             return acc;
@@ -1545,7 +1620,7 @@ private:
         auto steadyGain = [&] (int v) noexcept { return curGainL[v] == prevGainL[v] && curGainR[v] == prevGainR[v]; };
         bool shareDec = false, shareRamps = false;
         // every form of the decimator shares: the exact 4x one (the sums are formed at the 2x rate, on the output of each voice's first stage, and the second stage runs on them),
-        // and at tier low the 2x one with 32 taps and the Math economy 4x one with its four partial sums (their output differs from the per voice form by rounding, m-109)
+        // and at tier low the 2x one with 32 taps (its output differs from the per voice form by rounding, m-109)
         if (warped && sharedDecimator_ && !history.empty())
         {
             // the voices that are rendered: steady ones, ramping ones, and of those the ones that start from silence (they add nothing to the sums of the previous gains)
@@ -1861,7 +1936,7 @@ private:
                     pp = frac (pp + 0.60f * a0 * a0 * (probe ? 0.0f : fz[0]));
                 else if (tick.warp[0] != 0)
                     pp = warpPhase (tick.warp[0], pp, a0, tick.warpPhase[0], m0, window, tick.remap, tick.fastMath, tick.law == 1);
-                // classic Pulse (PWM): the part of the cycle after the step holds the first sample of the table frame at full bandwidth (level 0), whatever the band limit of the pitch (m-451)
+                // classic Pulse (PWM): the part of the cycle after the step holds the first sample of the table frame at full bandwidth (level 0), whatever the band limit of the pitch
                 bool holdRaw = tick.law == 1 && tick.warp[0] == kWarpPulse && pp >= 1.0f && !morphing;
                 if (tick.warp[1] == kWarpPdSelfClassic)
                     pp = frac (pp + 0.60f * a1 * a1 * (probe ? 0.0f : fz[2]));
@@ -2155,6 +2230,14 @@ private:
                 const bool lanes = false, fmLanes = false;
 #endif
                 const uint32_t ph0 = ph;
+#if SB_NEON
+                // With no warp or crossfade the two reads per frame differ by exactly
+                // one integer half-step. Interleave them directly into the FIR input.
+                if (lanes && !reference_ && os == 2 && tick.warp[0] == 0 && tick.warp[1] == 0
+                    && !morphing && !hasBlend && (n & 3) == 0)
+                    renderPlain2x (buf + nt - 1, ph, cA16, fscale, wtScale, t0, n, invP, prevInc[v], curInc[v]);
+                else
+#endif
                 if (lanes || fmLanes)
                 {
 #if SB_NEON
@@ -2701,21 +2784,24 @@ public:
     {
         int32_t ii[4];
         vst1q_s32 (ii, idx);
-        const float32x4_t r0 = vcvtq_f32_s32 (vmovl_s16 (vld1_s16 (base[0] + ii[0] - 1)));
-        const float32x4_t r1 = vcvtq_f32_s32 (vmovl_s16 (vld1_s16 (base[1] + ii[1] - 1)));
-        const float32x4_t r2 = vcvtq_f32_s32 (vmovl_s16 (vld1_s16 (base[2] + ii[2] - 1)));
-        const float32x4_t r3 = vcvtq_f32_s32 (vmovl_s16 (vld1_s16 (base[3] + ii[3] - 1)));
-        const float32x4x2_t t01 = vtrnq_f32 (r0, r1), t23 = vtrnq_f32 (r2, r3);
-        const float32x4_t xm1 = vcombine_f32 (vget_low_f32 (t01.val[0]), vget_low_f32 (t23.val[0]));
-        const float32x4_t x0 = vcombine_f32 (vget_low_f32 (t01.val[1]), vget_low_f32 (t23.val[1]));
-        const float32x4_t x1 = vcombine_f32 (vget_high_f32 (t01.val[0]), vget_high_f32 (t23.val[0]));
-        const float32x4_t x2 = vcombine_f32 (vget_high_f32 (t01.val[1]), vget_high_f32 (t23.val[1]));
-        const float32x4_t half = vdupq_n_f32 (0.5f);
-        const float32x4_t c1 = vmulq_f32 (half, vsubq_f32 (x1, xm1));
-        float32x4_t c2 = vsubq_f32 (xm1, vmulq_f32 (vdupq_n_f32 (2.5f), x0));
-        c2 = vaddq_f32 (c2, vaddq_f32 (x1, x1));
-        c2 = vsubq_f32 (c2, vmulq_f32 (half, x2));
-        const float32x4_t c3 = vaddq_f32 (vmulq_f32 (half, vsubq_f32 (x2, xm1)), vmulq_f32 (vdupq_n_f32 (1.5f), vsubq_f32 (x0, x1)));
+        return hermite4At (base, ii, fr, vscale);
+    }
+    static float32x4_t hermite4At (const int16_t* const base[4], const int32_t ii[4], float32x4_t fr, float32x4_t vscale) noexcept
+    {
+        // Transpose the four neighbourhoods before widening. Each column fits in a single D register.
+        const auto a = vtrn_s16 (vld1_s16 (base[0] + ii[0] - 1), vld1_s16 (base[1] + ii[1] - 1));
+        const auto b = vtrn_s16 (vld1_s16 (base[2] + ii[2] - 1), vld1_s16 (base[3] + ii[3] - 1));
+        const auto even = vtrn_s32 (vreinterpret_s32_s16 (a.val[0]), vreinterpret_s32_s16 (b.val[0]));
+        const auto odd = vtrn_s32 (vreinterpret_s32_s16 (a.val[1]), vreinterpret_s32_s16 (b.val[1]));
+        // Twice each coefficient is an integer of magnitude below 2^20. Widen
+        // the differences first and convert with a one-bit scale, exactly.
+        const auto xm1 = vreinterpret_s16_s32 (even.val[0]), x0i = vreinterpret_s16_s32 (odd.val[0]);
+        const auto x1 = vreinterpret_s16_s32 (even.val[1]), x2 = vreinterpret_s16_s32 (odd.val[1]);
+        const auto d = vsubl_s16 (x1, x0i), b1 = vsubl_s16 (x1, xm1);
+        const auto b3 = vmlsq_n_s32 (vsubl_s16 (x2, xm1), d, 3);
+        const auto b2 = vsubq_s32 (vshlq_n_s32 (d, 1), vaddq_s32 (b1, b3));
+        const auto x0 = vcvtq_f32_s32 (vmovl_s16 (x0i)), c1 = vcvtq_n_f32_s32 (b1, 1);
+        const auto c2 = vcvtq_n_f32_s32 (b2, 1), c3 = vcvtq_n_f32_s32 (b3, 1);
         const float32x4_t res = vaddq_f32 (vmulq_f32 (vaddq_f32 (vmulq_f32 (vaddq_f32 (vmulq_f32 (c3, fr), c2), fr), c1), fr), x0);
         return vmulq_f32 (res, vscale);
     }
@@ -3012,6 +3098,59 @@ public:
         }
     }
 #if SB_NEON
+    static void renderPlain2x (float* dst, uint32_t& phase, const int16_t* cycle, float fscale, float scale,
+                               int t0, int n, float invP, float from, float to) noexcept
+    {
+        const int16_t* const bases[4] = { cycle, cycle, cycle, cycle };
+        auto read = [&] (uint32x4_t phs) noexcept
+        {
+            // The unsigned top 24 bits give a phase in [0,1). No warp can move it outside the cycle.
+            const auto p = vmulq_n_f32 (vcvtq_f32_u32 (vshrq_n_u32 (phs, 8)), 1.0f / 16777216.0f);
+            const auto pos = vmulq_n_f32 (p, fscale);
+            const auto idx = vcvtq_s32_f32 (pos);
+            return hermite4 (bases, idx, vsubq_f32 (pos, vcvtq_f32_s32 (idx)), vdupq_n_f32 (scale));
+        };
+        const auto size = static_cast<uint32_t> (fscale);
+        if (from == to && size >= 2 && size <= (1u << 24) && (size & (size - 1)) == 0)
+        {
+            const uint32_t step = static_cast<uint32_t> (from * 2147483648.0f);
+            const uint32_t start[4] = { phase, phase + step, phase + 2u * step, phase + 3u * step };
+            auto phs = vld1q_u32 (start);
+            const auto stride = vdupq_n_u32 (4u * step);
+            // Compute addresses on the integer core without waiting for NEON. For a power-of-two cycle
+            // the index is the high bits. Removing the low byte gives exactly the same 24-bit phase
+            // as read(), and scaling the remaining fraction by a power of two is exact.
+            const int shift = 32 - __builtin_ctz (size);
+            const auto mask = vdupq_n_u32 ((1u << shift) - 256u);
+            for (int k = 0; k < n * 2; k += 4)
+            {
+                const int32_t idx[4] = { int (phase >> shift), int ((phase + step) >> shift),
+                                         int ((phase + 2u * step) >> shift), int ((phase + 3u * step) >> shift) };
+                const auto fr = vmulq_n_f32 (vcvtq_f32_u32 (vandq_u32 (phs, mask)), fscale * (1.0f / 4294967296.0f));
+                vst1q_f32 (dst + k, hermite4At (bases, idx, fr, vdupq_n_f32 (scale)));
+                phs = vaddq_u32 (phs, stride);
+                phase += 4u * step;
+            }
+            return;
+        }
+        const auto zero = vdupq_n_u32 (0);
+        auto base = vdupq_n_u32 (phase);
+        for (int k = 0; k < n; k += 4)
+        {
+            const auto t = simd::ramp4 (t0, k, invP);
+            const auto inc = vcvtq_u32_f32 (vmulq_n_f32 (simd::lerp4 (vdupq_n_f32 (from), vdupq_n_f32 (to), t), 2147483648.0f));
+            // Truncate before doubling, as each frame advances by two identical integer steps.
+            const auto step = vshlq_n_u32 (inc, 1);
+            const auto pair = vaddq_u32 (step, vextq_u32 (zero, step, 3));
+            const auto sum = vaddq_u32 (pair, vextq_u32 (zero, pair, 2));
+            const auto even = vaddq_u32 (base, vextq_u32 (zero, sum, 3));
+            base = vaddq_u32 (base, vdupq_lane_u32 (vget_high_u32 (sum), 1));
+            const float32x4x2_t samples = { { read (even), read (vaddq_u32 (even, inc)) } };
+            vst2q_f32 (dst + 2 * k, samples);
+        }
+        phase = vgetq_lane_u32 (base, 0);
+    }
+
     /** The four sample groups of renderPlain (): returns the number of samples done (a multiple of 4), `ph` is advanced past them. Steady: see renderPlain (). */
     template <bool Steady, typename SampleT>
     static int renderPlainLanes (float* L, float* R, int t0, int n, uint32_t& ph, const SampleT* cA, const SampleT* cB, float wB0, float wB1, float fscale, int N, float pg, float cgl,
@@ -3091,7 +3230,7 @@ public:
         ph = vgetq_lane_u32 (vph, 0);
         return k;
     }
-    /** WP-3 fast path (single-voice, unwarped, unmorphed, static-frame): overwrites L and R directly, skips second cycle blend, and when MonoGain computes L=R once. */
+    /** Fast path (single-voice, unwarped, unmorphed, static-frame): overwrites L and R directly, skips second cycle blend, and when MonoGain computes L=R once. */
     template <bool Steady, bool MonoGain, typename SampleT>
     static int renderSimpleLanes (float* L, float* R, int t0, int n, uint32_t& ph, const SampleT* cA, float fscale, int N, float pg, float cgl,
                                   float pgr, float cgr, float pinc, float cinc, float invP, float scale = 1.0f) noexcept
@@ -3287,7 +3426,7 @@ private:
     int morphAge = 0, morphGroups = 1;
     uint64_t step3Reads_ = 0, step4Reads_ = 0, simpleCalls_ = 0, nonSimpleCalls_ = 0;
     uint32_t morphStagger = 0;                   // setMorphStagger ()
-    bool morphActive = false;
+    bool morphActive = false, lanesSettled = false;
     int frameIdx[kMaxVoices] = { -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 };
     float filterState[kMaxVoices][4] = {};
     warpadaa::State warpAa[kMaxVoices][2] = {};
@@ -3298,7 +3437,7 @@ private:
     float prevBandPanL = 1.0f, prevBandPanR = 1.0f, bandPanL = 1.0f, bandPanR = 1.0f;
     bool historyDirty = false, classicPlainDirty = false;
     uint8_t classicHistoryRate = 0;
-    bool simpleFast_ = true;                     // WP-3 fast path (setSimpleFast)
+    bool simpleFast_ = true;                     // Fast path (setSimpleFast)
     float prevInc[kMaxVoices] = {}, curInc[kMaxVoices] = {}, prevGainL[kMaxVoices] = {}, curGainL[kMaxVoices] = {}, prevGainR[kMaxVoices] = {},
           curGainR[kMaxVoices] = {}, prevFrameOf[kMaxVoices] = {}, curFrameOf[kMaxVoices] = {};
     float curWarpA[2][kMaxVoices] = {};
@@ -3380,6 +3519,7 @@ private:
     {
         return !tick.lowWarp && bandLimitTest_ > 0.0 ? bandLimitTest_ : warpBandLimitFactor (tick.warp[0], tick.warp[1], tick.lowWarp);
     }
+    bool oscTouched = false;    // false while untouched since clearState(); lets note-on skip 9 KB reconstruction for off oscillators
     bool haveFreq[kMaxVoices] = {};
     bool haveLast = false;      // lastT / lastRate describe the inputs of the last full update ()
     float phaseModAppliedInc = 0.0f;

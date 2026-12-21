@@ -41,6 +41,7 @@
 #include "page_detector.h"
 #include "panel_key.h"
 #include "mouse_router.h"
+#include "scene_cpu.h"
 #include "qlink_setting.h"
 #include "presenter.h"
 #include "rest_keeper.h"
@@ -50,7 +51,6 @@
 #include "touch_input.h"
 #include "../safe_file.h"
 #include "../list_container.h"
-#include "../list_end.h"
 #include "../write_files.h"
 #include "../startup_timing.h"
 #include "list_surface.h"
@@ -72,7 +72,6 @@ struct Paths
     std::string rate = mpckit::tmpFile (mpckit::Branding {}, "overlay-fps");   // 30 or 60: the pictures a second the GPU path aims at; without the file (or "auto") 30 on a GPU of the Mali-T series (the Key 61), 60 (tried, kept when it is reached) on the others
     std::string pointerHotSpot = mpckit::tmpFile (mpckit::Branding {}, "overlay-pointer-hotspot");   // debug: "x y", the pixel of the host's pointer plane picture that is the arrow's tip (plane pixels, panel orientation); overrides the measured / default hot spot
     std::string qlinkSettings = "/data/Settings/MPC/MPC.settings";   // the host's settings (read only): the option "Show Q-Link Status When Touched" (qlink_setting.h); with it off the key does nothing
-    std::string look = mpckit::tmpFile (mpckit::Branding {}, "overlay-look");   // a number 1 .. 3: the look of the UI (ui/theme.h); without the file look 1
     std::string dumpRequest = mpckit::tmpFile (mpckit::Branding {}, "overlay-dump");
     std::string dump = mpckit::tmpFile (mpckit::Branding {}, "overlay-curve.txt");
     std::string backlightDir = "/sys/class/backlight";   // the panel's backlight nodes (read only): the host's standby dim shows in them (standby.h)
@@ -90,7 +89,6 @@ struct Paths
         p.gpuClock = mpckit::tmpFile (b, "overlay-gpuclock");
         p.rate = mpckit::tmpFile (b, "overlay-fps");
         p.pointerHotSpot = mpckit::tmpFile (b, "overlay-pointer-hotspot");
-        p.look = mpckit::tmpFile (b, "overlay-look");
         p.dumpRequest = mpckit::tmpFile (b, "overlay-dump");
         p.dump = mpckit::tmpFile (b, "overlay-curve.txt");
         return p;   // (qlinkSettings and backlightDir are the host's own files: no branding)
@@ -113,7 +111,7 @@ struct Timing
     bool prewarmGpu = false;          // start the GPU helper as soon as an instance is attached and the display is known, not when the first page is found on screen (the service sets it; the helper then ran in parallel with the host's loading)
 };
 
-// Full-screen host NumericOverlay for native parameter editors; lists are the panel of the page (list_end.h).
+// Full-screen host NumericOverlay for native parameter editors; lists are the panel of the page.
 // Their skin definitions place these on top of the page, independently of its body.
 inline constexpr MarkerSpec kNativeParameterModalMarkers[] = {
     { { 16, 120, 6, 6 }, 0xfe356c },
@@ -185,43 +183,34 @@ public:
     /** Registers an instance and returns its slot (0 .. 15: the lowest free one, kept until detach). -1: all 16 slots are taken; such an instance never shows the overlay. */
     int attach (mpckit::IInstance* view)
     {
-        std::lock_guard<std::mutex> g (mu_);
+        std::lock_guard g (mu_);
         const int slot = slots_.acquire (view);
         if (slot >= 0)
         {
             ui_[slot] = UiStack();   // a new instance starts in main
             uiGroup_[slot] = -1;
             uiOpenSeen_[slot] = false;
-            blankGraceUntilMs_[slot] = 0.0;
+            blankGrace_[slot] = false;
         }
         return slot;
     }
-    /** As detach (), but it waits for the lock for at most `limitMs` (a tick of the overlay thread that is stuck must not hold up effClose of the host for ever). True when the instance is detached: after it the overlay thread no
-        longer touches `view`; false when the lock could not be had in time: the overlay thread may still use `view`, the caller must keep the instance alive. `left` is then not set. */
-    bool detachWithin (mpckit::IInstance* view, int limitMs, size_t& left)
+    /** A blocked tick can still own the view. Keep the instance alive if the close deadline expires. */
+    bool detachUntil (mpckit::IInstance* view, std::chrono::steady_clock::time_point deadline, size_t& left)
     {
-        const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds (limitMs);
-        while (! mu_.try_lock())
-        {
-            if (std::chrono::steady_clock::now() >= deadline)
-                return false;
-            std::this_thread::sleep_for (std::chrono::milliseconds (2));
-        }
-        std::lock_guard<std::mutex> g (mu_, std::adopt_lock);
-        const int slot = slots_.slotOf (view);
-        if (slot >= 0)
-        {
-            ui_[slot] = UiStack();
-            uiGroup_[slot] = -1;
-        }
-        slots_.release (view);
-        left = static_cast<size_t> (slots_.total());
+        std::unique_lock lock (mu_, deadline);
+        if (! lock.owns_lock())
+            return false;
+        left = detachLocked (view);
         return true;
     }
-    /** Returns the number of instances left. After it returns the overlay thread no longer touches `view` (the same lock guards every use of an instance). */
     size_t detach (mpckit::IInstance* view)
     {
-        std::lock_guard<std::mutex> g (mu_);
+        std::lock_guard g (mu_);
+        return detachLocked (view);
+    }
+private:
+    size_t detachLocked (mpckit::IInstance* view)
+    {
         const int slot = slots_.slotOf (view);
         if (slot >= 0)
         {
@@ -231,10 +220,11 @@ public:
         slots_.release (view);
         return static_cast<size_t> (slots_.total());
     }
+public:
     /** The slot of a registered instance, -1 when it has none (tests). */
     int slotOf (const mpckit::IInstance* view)
     {
-        std::lock_guard<std::mutex> g (mu_);
+        std::lock_guard g (mu_);
         return slots_.slotOf (view);
     }
 
@@ -272,12 +262,13 @@ public:
             return;   // the host is dimmed (standby): this touch wakes it and nothing else, whole gesture included
         if (keyEdge_ < PanelKey::kNoKey && ev.x >= keyEdge_)
             return;   // the host shows through there (its panel): our controls do not take that touch
-        std::lock_guard<std::mutex> g (mu_);
-        if (current_ < 0 || ! isUiPage (current_) || activeSlot_ < 0)
-            return;
-        mpckit::IInstance* v = slots_.at (activeSlot_);
+        std::lock_guard g (mu_);
+        mpckit::IInstance* v = inputInstanceLocked();
         if (v == nullptr)
+        {
+            noteHostTouch (ev);
             return;
+        }
         if (views_[static_cast<size_t> (current_)]->onTouch (ev, ui_[activeSlot_], *v, nowMs))
         {
             ++touchTaken_;
@@ -306,10 +297,8 @@ public:
         }
         if (keyEdge_ < PanelKey::kNoKey && x >= keyEdge_)
             return;   // the host shows through there (its panel): our controls do not take it
-        std::lock_guard<std::mutex> g (mu_);
-        if (current_ < 0 || ! isUiPage (current_) || activeSlot_ < 0)
-            return;
-        mpckit::IInstance* v = slots_.at (activeSlot_);
+        std::lock_guard g (mu_);
+        mpckit::IInstance* v = inputInstanceLocked();
         if (v == nullptr)
             return;
         if (views_[static_cast<size_t> (current_)]->onWheel (x, y, notches, ui_[activeSlot_], *v, nowMs))
@@ -371,7 +360,7 @@ public:
                 wait = guardRetry_.limit (wait, guardWatch_, guardWatchEpoch_);   // woken on the vblank timer ONLY while a guard is pending (counted); at rest the wait is the step's own
             if ((touchIn_ != nullptr || mouse_) && current_ >= 0 && isUiPage (current_) && activeSlot_ >= 0)
                 wait = std::min (wait, kTouchPollMs);   // the overlay pages are on screen: look at the touch screen often
-            wait = surface_->limitWait (wait);
+            wait = surface_.limitWait (wait);
             tickMaxMs_ = std::max (tickMaxMs_, std::chrono::duration<double, std::milli> (std::chrono::steady_clock::now() - tickStartedAt_).count());
             return wait;
         }
@@ -392,7 +381,7 @@ private:
         lastFrameMs_ = -1000.0;
         secondStartMs_ = 0.0;
         lastKickMs_ = 0.0;
-        lastWholeMs_ = wholeSinceMs_ = viewSinceMs_ = lastQWriteMs_ = 0.0;
+        keyCand_->drop();
     }
 
     double step (double nowMs)
@@ -426,7 +415,7 @@ private:
             }
         }
         readTouch (nowMs);   // read now, delivered after the page check below (a touch is judged by the check of its own step)
-        surface_->service (*this, nowMs);
+        surface_.service (*this, nowMs);
         // a GPU picture is on the plane: the next scene goes FIRST, before any call that can wait for the display's locks (the page detection below reads the CRTC, which waits while the helper's
         // plane update holds them for a vblank): the scenes then come at the rhythm of the pace grid, whatever the rest of the step takes
         double early = 0.0;
@@ -458,7 +447,7 @@ private:
         }
         int count;
         {
-            std::lock_guard<std::mutex> g (mu_);
+            std::lock_guard g (mu_);
             count = slots_.total();
         }
         std::string hiddenReason;
@@ -494,7 +483,8 @@ private:
         }
         if (rest_.resting() && ! rest_.peekFrontIntact())
             nextDetectMs_ = nowMs;
-        if (nowMs >= nextDetectMs_)
+        const bool pageChecked = nowMs >= nextDetectMs_;
+        if (pageChecked)
         {
             nextDetectMs_ = nowMs + (standby_.busy() ? std::min (timing_.detectEveryMs, kStandbyBusyMs) : timing_.detectEveryMs);
             Detection d;
@@ -551,12 +541,15 @@ private:
             }
             else
                 unreadable_ = 0;
-            if (nativeEditor != nullptr && d.nativeModal && (d.view < 0 || d.view == current_)
-                && (d.slot == kSlotUnknown || d.slot == activeSlot_) && holdNativeParameterModal (d.nativeActionPopup))
+            const bool possibleOpener = nativeEditor != nullptr && d.readable && d.view < 0 && d.partialView < 0 && d.rightView < 0
+                && pages_.page (current_).kind == layout::kKindLfoUi;
+            if (nativeEditor != nullptr && (d.nativeModal || possibleOpener) && (d.view < 0 || d.view == current_)
+                && (d.slot == kSlotUnknown || d.slot == activeSlot_) && holdNativeParameterModal (d, nowMs))
             {
                 if (! nativeParameterModal_)
                 {
                     rest_.pageGone ([this] (const WritableFrame& wf) { return verifyFrame (wf); }, "native modal");
+                    keyCand_->drop();
                     nativeParameterModal_ = true;
                     nativeTabSource_ = -1;
                     presenter_.hide();
@@ -571,6 +564,7 @@ private:
             if (nativeParameterModal_)
             {
                 nativeParameterModal_ = false;
+                editorOpenerUntilMs_ = 0.0;
                 closeNativeActionPopup();
                 if (current_ >= 0)
                     keys_[static_cast<size_t> (current_)].forget();
@@ -593,25 +587,20 @@ private:
             }
             standbyStep (nowMs, d);
             const bool whole = d.view >= 0 && ! d.qlinkPanel;   // both markers seen: nothing of the host over the strip's right marker
-            if (whole)
-            {
-                if (! wasWhole_)
-                    wholeSinceMs_ = nowMs;
-                lastWholeMs_ = nowMs;
-            }
             wasWhole_ = whole;
             // which instance's page it is: the view's own markers are on screen, and the instance picture says whose page it is
             int view = d.view, slot = -1;
-            // An open list may cover the page (the list container "panel", list_surface_panel.h): the page on screen is then read by its right marker; the list container "popup" never covers.
-            const bool covered = surface_->beginCheck (*this, d, view);
-            if (covered)
-                view = current_;
+            bool slotReused = false;
             std::string why;
             if (view < 0)
+            {
+                std::lock_guard g (mu_);
+                std::fill (std::begin (blankGrace_), std::end (blankGrace_), false);   // no page of ours on screen: nothing to hold
                 why = ! d.readable ? "framebuffer not readable" : (! rotationKnown() && rotationAmbiguous_ ? "rotation ambiguous (markers match under several rotations)" : "no view on screen");
+            }
             else
             {
-                std::lock_guard<std::mutex> g (mu_);
+                std::lock_guard g (mu_);
                 // A stack that went from open to main since the last check (the Play page came over a full screen page, a page was closed): the instance was still reporting the frame the host widgets are hidden at (a
                 // blank picture) and is told the full screen is gone only now; the host's redraw with the slot colour takes 100 to 330 ms (XL), longer than a check. The page is there all the time, so the blank
                 // picture keeps the view for that time instead of the overlay going off and coming back (the blank of the Play page after every arrival, measured on the XL).
@@ -619,18 +608,13 @@ private:
                 {
                     const bool open = ! ui_[s].isMain();
                     if (uiOpenSeen_[s] && ! open)
-                        blankGraceUntilMs_[s] = nowMs + kBlankGraceMs;
+                        blankGrace_[s] = true;
+                    else if (open || d.slot != kSlotUnknown)
+                        blankGrace_[s] = false;   // the stack is open again, or the host drew the instance picture: the hold is over
                     uiOpenSeen_[s] = open;
                 }
-                const int assumed = surface_->assumedSlot (*this, view);
-                if (covered)
-                {
-                    if (slots_.at (activeSlot_))
-                        slot = activeSlot_;   // the instance picture is under the panel: the page is the one the list opened on
-                    else
-                        why = "instance slot " + std::to_string (activeSlot_) + " is not alive";
-                }
-                else if (d.slot == kSlotUnknown && assumed >= 0 && slots_.at (assumed) != nullptr && (! ui_[assumed].isMain() || nowMs < blankGraceUntilMs_[assumed]) && isUiPage (view))
+                const int assumed = surface_.assumedSlot (*this, view);
+                if (d.slot == kSlotUnknown && assumed >= 0 && assumed == screenSlot_ && screenInstanceLocked() && (! ui_[assumed].isMain() || blankGrace_[assumed]) && isUiPage (view))
                 {
                     slot = assumed;   // the overlay full screen is open for this instance (or was closed a moment ago): the instance reports the frame the skin hides the host widgets at (a blank picture), by design
                 }
@@ -649,31 +633,29 @@ private:
                     else
                         slot = d.slot;
                 }
+                slotReused = slot >= 0 && slot == screenSlot_ && slots_.generation (slot) != screenGeneration_;
             }
         seenSlot_ = d.slot;
-        // The list container decides what the open list means for the page: the panel ends a list whose page is gone and keeps the stack of a covered page, the popup follows the page a host popup hides.
-        const bool holdStack = surface_->afterCheck (*this, d, view, slot, covered, nowMs);
+        // Follow view-owned host popups across marker loss and return.
+        const bool holdStack = surface_.afterCheck (*this, d, view, slot, nowMs);
         if (view < 0)
             tellMarkersLost();
         if (holdStack)
-            closeUiExcept (surface_->stackSlot (*this));   // the stack of the page the list is open on stays (a targets page of the Play page, ...)
+            closeUiExcept (surface_.stackSlot());   // the stack of the page the popup is open on stays (a targets page of the Play page, ...)
         else
             closeUiWhenLeft (d, rotationKnown() || ! rotationAmbiguous_);
         if (slot < 0)
             view = -1;
-        if (view != current_ || slot != activeSlot_)
+        if (view != current_ || slot != activeSlot_ || slotReused)
         {
             rest_.pageGone ([this] (const WritableFrame& wf) { return verifyFrame (wf); }, "view or slot changed");
             if (current_ >= 0 && view < 0)
-                ++viewHides_;   // the page went off the screen (a blink when the panel comes or goes)
-            if (! surface_->keepsView (*this, view, holdStack))
+                ++viewHides_;
+            if (! surface_.keepsView (*this, view, holdStack))
                 hideCurrentView();   // the view that was on screen is not any more: its pop-up lists close, its gesture ends (the host popup over a view keeps it)
-            if (view >= 0 && view != current_)
-            {
-                keys_[view].forget();   // another tab or sub-tab: the host's picture under us is another one, the reference is taken again
-                bandWholeSinceMs_ = -1.0;
-            }
-            viewSinceMs_ = nowMs;
+            if (view >= 0)
+                keys_[view].forget();   // the same tab on another instance also needs a fresh reference
+            keyCand_->drop();   // another view: the strip under us is another one
             if (view >= 0)
                 tellScreenShown (view, slot);
             current_ = view;
@@ -681,8 +663,6 @@ private:
             needFrame_ = true;
             statusDue_ = true;   // the status file names the view: right away, not at the next second
         }
-        if (surface_->endedEdge())
-            needFrame_ = true;   // the list ended: our plane comes back
         {
                 // A view with a background in the host's skin stays OPAQUE (it draws everything, ground included) until the sentinel of that background is read on the host's framebuffer; a page change,
                 // a hidden page or a sentinel that is gone puts it back (host_background.h). The view takes the flag at its next update (updateView).
@@ -723,34 +703,22 @@ private:
                 hideGpu (nowMs);
                 setState ("hidden: " + why);
             }
-            else if (surface_->coversPage())
-            {
-                rest_.pageGone ([this] (const WritableFrame& wf) { return verifyFrame (wf); }, "list open");
-                presenter_.hide();   // the host draws the list panel over the page: our plane would cover it
-                hideGpu (nowMs);
-                setState ("hidden: list open");
-            }
             else if (gpu_ && usingGpu_ && gpuShown_)
                 gpu_->confirmPage (current_, nowMs);   // a page of ours is on the current host framebuffer: a helper held back by the page guard may draw again (gpu/guard_state.h)
         }
         deliverTouch (nowMs);
         if (nativeParameterModal_)
             return kTouchPollMs;
-        updateKey (nowMs);
+        updateKey (pageChecked);
         if (nativeTabSource_ >= 0)
             return kTouchPollMs;
-        if (current_ >= 0 && surface_->coversPage())
-        {
-            surface_->serviceCovered (*this, nowMs);   // a list the page owns keeps running: its rows are the host's, our page is not drawn
-            return kTouchPollMs;
-        }
         if (current_ >= 0)
         {
             if (kickedEarly && current_ == earlyView && activeSlot_ == earlySlot && gpuShown_)
                 return early;
             return drawCurrent (nowMs);
         }
-        if (surface_->serviceAbsent (*this, nowMs))
+        if (surface_.serviceAbsent (*this, nowMs))
             return kTouchPollMs;
         return timing_.detectEveryMs;
     }
@@ -762,7 +730,7 @@ private:
         int bl = 0;
         const bool haveBl = backlight_.read (nowMs, bl);
         blNow_ = haveBl ? bl : -1;
-        const bool awake = d.view >= 0 || (d.rightView >= 0 && d.rightView == current_ && surface_->coversPage());   // an open list's panel covers the left marker only
+        const bool awake = d.view >= 0;
         const bool havePage = current_ >= 0 && activeSlot_ >= 0 && rotationKnown() && d.readable;
         const bool panel = keyEdge_ < PanelKey::kNoKey;
         const bool look = ! awake && havePage && detector_->dimLook (current_, rotation_, standby::kDimFactor, panel);
@@ -829,14 +797,13 @@ private:
         return o.str();
     }
 
-    /** The key of the host's Q-Link panel (panel_key.h), one rule for the Play view and every page. The reference (the host's strip under the page) is taken when the page is settled: both markers seen for a while,
-        no panel look, no write of the host to a Q proxy lately (a knob turn brings the panel). Every tick while a view is on screen the strip is compared with it and `keyEdge_` is the x the picture is cut at. A band
-        that starts at the left end of the strip, or a band while both markers are whole and still, means that the reference is not the picture under us any more: it is taken again. */
-    void updateKey (double nowMs)
+    /** Follow the Q-Link strip every tick. Only fresh, whole page detections can confirm a reference.
+        The host stops flipping when idle, so the same framebuffer may supply both observations. */
+    void updateKey (bool pageChecked)
     {
         unsigned long writes = 0;
         {
-            std::lock_guard<std::mutex> g (mu_);
+            std::lock_guard g (mu_);
             if (activeSlot_ >= 0)
                 if (mpckit::IInstance* v = slots_.at (activeSlot_))
                     writes = v->qWriteCount();
@@ -849,32 +816,35 @@ private:
         else if (writes != qWrites_)
         {
             qWrites_ = writes;
-            lastQWriteMs_ = nowMs;
+            keyCand_->drop();   // a knob was turned: the panel is about to slide in, what was seen so far is no reference
         }
-        if (dimmed_.load())
-            return;   // the host's picture is dimmed, the strip does not look like its reference: the cut stays where it was until the wake
+        const bool obscured = dimmed_.load();
+        if (! wasWhole_ || obscured)
+            keyCand_->drop();
+        if (obscured)
+            return;   // leave the cut alone while the native page is obscured
         int edge = PanelKey::kNoKey;
         constexpr bool useInhostEdge = false;
         if (current_ >= 0 && rotationKnown() && qlinkOpt_.keyOn() && ! useInhostEdge)
         {
             PanelKey& k = keys_[current_];
+            const auto confirmStrip = [&] (int line) {
+                if (line >= kBlindEdge && line < PanelKey::kNoKey)
+                {
+                    keyCand_->drop();   // a sliding or stalled panel is never the new reference
+                    return false;
+                }
+                return pageChecked && wasWhole_ && k.consider (frames_, rotation_, ++keySample_, 1, *keyCand_);
+            };
             if (! k.hasReference())
             {
-                const bool settled = wasWhole_ && nowMs - wholeSinceMs_ >= kKeySettleMs && nowMs - lastWholeMs_ <= kKeyFreshMs && nowMs - viewSinceMs_ >= kKeySettleMs && nowMs - lastQWriteMs_ >= kKeyQuietMs;
-                if (settled && k.consider (frames_, rotation_, nowMs, kKeyStableMs, *keyCand_))
+                const int line = PanelKey::findLine (frames_, rotation_);
+                if (confirmStrip (line))
                     ++keyReferences_;
-                else if (! settled)
-                    keyCand_->drop();
-                if (! k.hasReference() && current_ >= 0)
+                else if (line < PanelKey::kNoKey || ! wasWhole_)
                 {
-                    // no reference to compare with: the panel's black line is looked for in the strip itself (every tick, the detector's look is up to 100 ms old), and while the page is held by the panel (the
-                    // markers covered) and no line is found yet, the line the panel has when it is fully in
-                    const int line = PanelKey::findLine (frames_, rotation_);
-                    if (line < PanelKey::kNoKey || ! wasWhole_)
-                    {
-                        edge = std::min (kBlindEdge, line);
-                        ++keyBlindTicks_;
-                    }
+                    edge = std::min (kBlindEdge, line);
+                    ++keyBlindTicks_;
                 }
             }
             else
@@ -885,29 +855,24 @@ private:
                 keyCostSum_ += ms;
                 keyCostMax_ = std::max (keyCostMax_, ms);
                 ++keyMeasures_;
-                if (r.read)
+                if (! r.read || r.stale || r.edge == PanelKey::kNoKey)
                 {
-                    // a band that stays while the detector sees BOTH markers, for kKeyStaleMs without a break: the host's picture under us is another one now. (The time is the time of the band AND the markers
-                    // together: a panel that has been up for seconds and now slides out shows the right marker again at once, and that is no reason to drop the reference.)
-                    if (r.edge < PanelKey::kNoKey && wasWhole_)
+                    keyCand_->drop();
+                    if (! r.read)
+                        edge = keyEdge_;
+                    else if (r.stale)
                     {
-                        if (bandWholeSinceMs_ < 0.0)
-                            bandWholeSinceMs_ = nowMs;
-                    }
-                    else
-                        bandWholeSinceMs_ = -1.0;
-                    const bool bandWhileWhole = bandWholeSinceMs_ >= 0.0 && nowMs - bandWholeSinceMs_ >= kKeyStaleMs;
-                    if (r.stale || bandWhileWhole)
-                    {
-                        k.forget();   // not the picture under us any more
-                        bandWholeSinceMs_ = -1.0;
+                        k.forget();   // the band starts outside the panel's reach
                         ++keyRetakes_;
                     }
-                    else
-                        edge = r.edge;
+                }
+                else if (pageChecked && wasWhole_ && confirmStrip (PanelKey::findLine (frames_, rotation_)))
+                {
+                    ++keyRetakes_;
+                    ++keyReferences_;
                 }
                 else
-                    edge = keyEdge_;   // an unreadable look keeps what we had
+                    edge = r.edge;
             }
         }
         if (edge != keyEdge_)
@@ -924,7 +889,7 @@ private:
     {
         startupTimes().markUiStep (StartupTimes::kUiPageSeen);
         {
-            std::lock_guard<std::mutex> g (mu_);
+            std::lock_guard g (mu_);
             if (! slots_.at (activeSlot_))     // the instance whose page is on screen has closed since the last check
             {
                 current_ = shownView_ = -1;
@@ -990,7 +955,7 @@ private:
     template <class F>
     bool withUi (int slot, F&& f)
     {
-        std::lock_guard<std::mutex> g (mu_);
+        std::lock_guard g (mu_);
         return slot >= 0 && slot < mpckit::kMaxInstances && slots_.at (slot) != nullptr && f (ui_[slot]);
     }
 
@@ -1026,7 +991,7 @@ private:
 
     void closeUiExcept (int keep)
     {
-        std::lock_guard<std::mutex> g (mu_);
+        std::lock_guard g (mu_);
         for (int s = 0; s < mpckit::kMaxInstances; ++s)
             if (s != keep && ui_[s].closeAll())
             {
@@ -1044,9 +1009,9 @@ private:
         for (int s = 0; s < mpckit::kMaxInstances; ++s)
             if (mpckit::IInstance* v = slots_.at (s))
             {
-                // An open stack can be a native root. Only its view knows whether the host controls are covered.
-                if (ui_[s].isMain())
-                    v->setUiFullOpen (false);
+                // No active view or held list could identify this frame. A stranded detail stack
+                // would keep reporting a blank marker forever. The next identified view owns the gate again.
+                v->setUiFullOpen (false);
                 v->requestOverlayReport();
             }
         ++rereports_;
@@ -1063,24 +1028,62 @@ private:
         came (-2) when it is another one. */
     void tellScreenShown (int view, int slot)
     {
-        std::lock_guard<std::mutex> g (mu_);
+        std::lock_guard g (mu_);
         if (screenSlot_ >= 0 && screenSlot_ != slot)
-            if (mpckit::IInstance* old = slots_.at (screenSlot_))
+            if (mpckit::IInstance* old = screenInstanceLocked())
                 old->nativeScreenShown (-2);
         screenSlot_ = slot;
+        screenGeneration_ = slots_.generation (slot);
         if (mpckit::IInstance* v = slots_.at (slot))
             v->nativeScreenShown (view);
     }
-    /** Tells the active screen instance that page markers disappeared (`-1`: the list panel or a host dialog covers the markers, or the screen is hidden). */
+    /** Tells the active screen instance that page markers disappeared (`-1`: a host popup/dialog covers the markers, or the screen is hidden). */
     void tellMarkersLost()
     {
-        std::lock_guard<std::mutex> g (mu_);
-        if (screenSlot_ >= 0)
-            if (mpckit::IInstance* v = slots_.at (screenSlot_))
-                v->nativeScreenShown (-1);
+        std::lock_guard g (mu_);
+        if (mpckit::IInstance* v = screenInstanceLocked())
+        {
+            if (current_ >= 0)
+            {
+                returnView_ = pages_.page (current_).kind == layout::kKindMacros ? current_ : -1;
+                returnSlot_ = screenSlot_;
+                returnGeneration_ = screenGeneration_;
+                hiddenProgramUs_ = v->programAppliedUs();
+            }
+            v->nativeScreenShown (-1);
+        }
     }
-    /** The touch screen is read for the overlay pages only while a view of the Play page is on screen (by what the last page check said). */
-    bool touchEligible() const noexcept { return ! nativeParameterModal_ && ! surface_->coversPage() && current_ >= 0 && isUiPage (current_) && activeSlot_ >= 0 && presenter_.opened(); }
+    // A detached instance cannot pass a list close or a marker update to the next holder of its slot.
+    mpckit::IInstance* screenInstanceLocked() const noexcept
+    {
+        return screenSlot_ >= 0 && slots_.generation (screenSlot_) == screenGeneration_ ? slots_.at (screenSlot_) : nullptr;
+    }
+
+    // List writes can precede the host's marker change by several frames. Check at dispatch as
+    // well as at poll time, and cancel a drag even if the drawer took its release.
+    mpckit::IInstance* inputInstanceLocked() noexcept
+    {
+        if (! isUiPage (current_) || activeSlot_ < 0)
+            return nullptr;
+        auto* v = screenInstanceLocked();
+        if (! v || ! v->nativeListInputBlocked())
+            return v;
+        auto& view = *views_[static_cast<size_t> (current_)];
+        if (view.fingerDown())
+        {
+            view.dropGesture();
+            hostGesture_ = true;
+        }
+        return nullptr;
+    }
+
+    bool touchEligible()
+    {
+        if (nativeParameterModal_ || ! isUiPage (current_) || activeSlot_ < 0 || ! presenter_.opened())
+            return false;
+        std::lock_guard g (mu_);
+        return inputInstanceLocked() != nullptr;
+    }
 
     const char* nativeEditorStatus() const noexcept
     {
@@ -1103,13 +1106,26 @@ private:
         }
     }
 
-    bool holdNativeParameterModal (int actionPopup)
+    bool holdNativeParameterModal (const Detection& d, double nowMs)
     {
-        std::lock_guard<std::mutex> guard (mu_);
+        std::lock_guard guard (mu_);
         auto* inst = slots_.at (activeSlot_);
         if (inst == nullptr || viewSlot_[current_] != activeSlot_ || viewGeneration_[current_] != slots_.generation (activeSlot_))
             return false;
-        views_[static_cast<size_t> (current_)]->setNativeActionPopup (actionPopup >= 0 ? actionPopup : IView::kOtherActionPopup);
+        if (! d.nativeModal)
+        {
+            // The host can hide the page before posting MODULATE. Leaving the tab
+            // now would unbind its target and the display thread would find no rows.
+            // Keep the plane and input suspended for at most one detection period.
+            if (inst != screenInstanceLocked() || ! inst->editorPopupBound() || inst->nativeListInputBlocked())
+                return false;
+            if (! nativeParameterModal_)
+                editorOpenerUntilMs_ = nowMs + timing_.detectEveryMs;
+            if (nowMs >= editorOpenerUntilMs_)
+                return false;
+            nextDetectMs_ = std::min (editorOpenerUntilMs_, nowMs + kTouchPollMs);
+        }
+        views_[static_cast<size_t> (current_)]->setNativeActionPopup (d.nativeActionPopup >= 0 ? d.nativeActionPopup : IView::kOtherActionPopup);
         if (! nativeParameterModal_)
         {
             inst->setQGroup (nullptr, 0);
@@ -1120,7 +1136,7 @@ private:
 
     void closeNativeActionPopup()
     {
-        std::lock_guard<std::mutex> guard (mu_);
+        std::lock_guard guard (mu_);
         if (current_ >= 0 && slots_.at (activeSlot_) != nullptr
             && viewSlot_[current_] == activeSlot_ && viewGeneration_[current_] == slots_.generation (activeSlot_))
             views_[static_cast<size_t> (current_)]->setNativeActionPopup (-1);
@@ -1175,7 +1191,7 @@ private:
         if (! view.onNativeTabKey (ev.x, ev.y))
             return false;
         {
-            std::lock_guard<std::mutex> g (mu_);
+            std::lock_guard g (mu_);
             if (slots_.at (activeSlot_) == nullptr || view.fingerDown() ||
                 ui_[activeSlot_].depth() != (view.pageElement() >= 0 ? 1 : 0))
                 return false;
@@ -1192,33 +1208,55 @@ private:
         nextDetectMs_ = nowMs;   // verify the host markers, slot and sentinel before handing off our plane
     }
 
-    /** First part of the touch step, before the page check: while our page is on screen (as far as the last check knows) the events are read and kept; with no page they are read and thrown away (they must not
-        arrive later, when a page is on screen again: the taps of the host's dialogs). A finger going down asks for a page check in this very step: the touch is delivered after it (deliverTouch). */
+    // A Macros page can already be visible again while the last marker check still says hidden.
+    // Only a new program on the same live instance can arm a fresh press in that gap.
+    uint64_t returningProgram()
+    {
+        if (returnView_ < 0 || current_ >= 0 || nativeParameterModal_ || ! presenter_.opened() || dimmed_.load())
+            return 0;
+        std::lock_guard g (mu_);
+        const auto* inst = screenInstanceLocked();
+        return inst && ! inst->nativeListInputBlocked() ? inst->programAppliedUs() : 0;
+    }
+
+    /** Poll before detection. Host gestures stay with the host. A fresh Down requests a page check
+        in this step and is delivered only after the current markers and slot have been verified. */
     void readTouch (double nowMs)
     {
-        for (const TouchEvent& ev : pendingTouch_)   // left over from a step that ended before its delivery: not ours
+        for (const TouchEvent& ev : pendingTouch_)
             noteHostTouch (ev);
         pendingTouch_.clear();
+        pendingProgramUs_ = 0;
         if (touchIn_ == nullptr)
             return;
-        if (touchEligible())
-        {
+        const bool eligible = touchEligible();
+        const uint64_t program = eligible ? 0 : returningProgram();
+        const bool returning = program && program != hiddenProgramUs_;
+        if (eligible || returning)
             touchIn_->configure (presenter_.panelWidth(), presenter_.panelHeight(), rotation_);
-            bool down = false;
-            touchIn_->poll ([this, &down, nowMs] (const TouchEvent& ev)
+        bool keep = eligible;
+        touchIn_->poll ([&] (const TouchEvent& ev)
+        {
+            if (nativeTabTouch (ev, nowMs))
+                return;
+            if (! eligible && ev.kind == TouchEvent::Down)
             {
-                if (nativeTabTouch (ev, nowMs))
-                    return;
-                if (ev.kind == TouchEvent::Down)
-                    down = true;
-                if (pendingTouch_.size() < kMaxPendingTouch || ev.kind != TouchEvent::Move)
-                    pendingTouch_.push_back (ev);
-            });
-            if (down)
+                // A missing, older or incompatible timestamp cannot prove a new gesture.
+                keep = returning && ev.timeUs > program && ev.timeUs <= static_cast<uint64_t> (
+                    std::chrono::duration_cast<std::chrono::microseconds> (std::chrono::system_clock::now().time_since_epoch()).count());
+                if (keep)
+                    pendingProgramUs_ = program;
+            }
+            if (! keep)
+            {
+                noteHostTouch (ev);
+                return;
+            }
+            if (ev.kind == TouchEvent::Down)
                 nextDetectMs_ = nowMs;
-        }
-        else
-            touchIn_->poll ([this, nowMs] (const TouchEvent& ev) { if (! nativeTabTouch (ev, nowMs)) noteHostTouch (ev); });
+            if (pendingTouch_.size() < kMaxPendingTouch || ev.kind != TouchEvent::Move)
+                pendingTouch_.push_back (ev);
+        });
     }
 
     /** Second part, after the page check of this step (current_ is what the check found, the one source of the touch and of the picture): the kept events go to the view on screen, or are the host's. A running
@@ -1228,7 +1266,18 @@ private:
         pollMouse (nowMs);
         if (touchIn_ == nullptr)
             return;
-        const bool ours = touchEligible();
+        bool ours = touchEligible();
+        if (pendingProgramUs_)
+        {
+            std::lock_guard g (mu_);
+            auto* inst = screenInstanceLocked();
+            ours = ours && current_ == returnView_ && activeSlot_ == returnSlot_ && seenSlot_ == returnSlot_
+                && screenGeneration_ == returnGeneration_ && inst && inst->programAppliedUs() == pendingProgramUs_;
+            if (ours)
+                ensureUiPage (activeSlot_, current_);   // PageView rejects touches on a stack still closed by the host menu.
+        }
+        if (current_ >= 0 || pendingProgramUs_)
+            returnView_ = -1;
         for (const TouchEvent& ev : pendingTouch_)
         {
             if (ours)
@@ -1239,8 +1288,8 @@ private:
         pendingTouch_.clear();
         if (! ours)
             return;
-        std::lock_guard<std::mutex> g (mu_);
-        mpckit::IInstance* v = slots_.at (activeSlot_);
+        std::lock_guard g (mu_);
+        mpckit::IInstance* v = inputInstanceLocked();
         if (v != nullptr && views_[static_cast<size_t> (current_)]->fingerDown())
         {
             views_[static_cast<size_t> (current_)]->onTick (ui_[activeSlot_], *v, nowMs);
@@ -1254,7 +1303,7 @@ private:
     {
         if (current_ < 0)
             return;
-        std::lock_guard<std::mutex> g (mu_);
+        std::lock_guard g (mu_);
         // The view can still hold the last instance pointer after effClose.
         // A detached or reused slot is never a destination for onHidden.
         if (viewSlot_[current_] >= 0 && slots_.at (viewSlot_[current_]) != nullptr
@@ -1274,11 +1323,15 @@ private:
             mouse_->idle();             // a drag that was running when the page went is over (the page drops its gesture itself)
             return;
         }
+        if (! pendingTouch_.empty())
+            mouse_->pointerEvent (nowMs, timing_.frameEveryMs);
         mouse_->configure (presenter_.panelWidth(), presenter_.panelHeight(), rotation_);
         mouse_->poll (nowMs, timing_.frameEveryMs, [this, nowMs] (const TouchEvent& ev) { touchEvent (ev, nowMs); },
                       [this, nowMs] (int x, int y, int notches) { wheelEvent (x, y, notches, nowMs); });
-        std::lock_guard<std::mutex> g (mu_);
-        mpckit::IInstance* v = slots_.at (activeSlot_);
+        if (mouse_->takePointerChange())
+            needFrame_ = true;
+        std::lock_guard g (mu_);
+        mpckit::IInstance* v = inputInstanceLocked();
         if (v != nullptr && mouse_->buttonDown() && views_[static_cast<size_t> (current_)]->fingerDown())
         {
             views_[static_cast<size_t> (current_)]->onTick (ui_[activeSlot_], *v, nowMs);   // the clock of a long press
@@ -1290,7 +1343,7 @@ private:
     bool updateView (double nowMs, bool& changed)
     {
         changed = false;
-        std::lock_guard<std::mutex> g (mu_);
+        std::lock_guard g (mu_);
         mpckit::IInstance* v = slots_.at (activeSlot_);
         if (! v)
             return false;
@@ -1464,6 +1517,17 @@ private:
         if (dimmed_.load() && dimFactor_.load() < kNoDarkening)
             standby::dimScene (gpuScene_, dimFactor_.load());   // the host's picture is darkened (Key 61: half): so is ours; a host that only blurs (the XL) leaves ours sharp and bright
         const auto t0 = std::chrono::steady_clock::now();
+        if (mouse_ && mouse_->pointerRunCount() > 0 && gpuScene_.numOps + 1 + mouse_->pointerRunCount() <= gpu::kMaxOps)
+        {
+            sb.clipOff();
+            mouse_->pointerRuns (ui, [&] (int l, int t, int r, int b, uint32_t rgba) {
+                if (auto* op = sb.add (gpu::kOpCursor, rgba))
+                {
+                    op->f[0] = l; op->f[1] = t;
+                    op->f[2] = r; op->f[3] = b;
+                }
+            });
+        }
         // A slow preset or scene build precedes the send and consumes none of the helper acknowledgement timeout.
         const double submittedAtMs = nowMs + std::chrono::duration<double, std::milli> (t0 - tickStartedAt_).count();
         if (! gpu_->show (ui, panel, rotation_, current_, views_[static_cast<size_t> (current_)]->name(), submittedAtMs) || ! gpu_->submit (gpuScene_, submittedAtMs))
@@ -1559,6 +1623,10 @@ private:
         view.render (canvas_.data(), w, h);
         if (dimmed_.load() && dimFactor_.load() < kNoDarkening)
             standby::dimCanvas (canvas_.data(), canvas_.size(), dimFactor_.load());
+        if (mouse_)
+            mouse_->pointerRuns (regions_[current_], [&] (int l, int t, int r, int b, uint32_t rgba) {
+                cursorRun (canvas_.data(), w, l, t, r, b, sceneColour (rgba));
+            });
         const auto t1 = Clock::now();
         size_t stride = 0;
         uint32_t* back = presenter_.backBuffer (stride);
@@ -1627,7 +1695,7 @@ private:
             {
                 for (PanelKey& k : keys_)
                     k.forget();
-                bandWholeSinceMs_ = -1.0;
+                keyCand_->drop();
             }
             keyOptionChanges_++;
             needFrame_ = true;
@@ -1649,18 +1717,6 @@ private:
         if (safefile::readInt (paths_.rotation.c_str(), v) && (v == 0 || v == 90 || v == 180 || v == 270))   // every switch file is read with safe_file.h: a regular file only, a few bytes, never blocking
             over = static_cast<int> (v);
         rotationOverride_ = over;
-        {
-            int look = 1;
-            long lv = 0;
-            if (safefile::readInt (paths_.look.c_str(), lv) && lv >= 1 && lv <= 3)
-                look = static_cast<int> (lv);
-            if (look != look_)
-            {
-                look_ = look;
-                ui::theme::setLook (look);
-                needFrame_ = true;
-            }
-        }
         if (mouse_)
         {
             char text[safefile::kSwitchBytes];
@@ -1929,7 +1985,7 @@ private:
         {
             std::string qs;
             {
-                std::lock_guard<std::mutex> g (mu_);
+                std::lock_guard g (mu_);
                 if (activeSlot_ >= 0)
                     if (mpckit::IInstance* v = slots_.at (activeSlot_))
                         v->qStatus (qs);
@@ -1937,7 +1993,7 @@ private:
             o << qs;
             std::string vs;
             {
-                std::lock_guard<std::mutex> g (mu_);
+                std::lock_guard g (mu_);
                 if (activeSlot_ >= 0)
                     if (mpckit::IInstance* v = slots_.at (activeSlot_))
                         v->diagnostics (vs);   // (the plugin's own lines: SynthyBoy's voices and held keys)
@@ -1952,7 +2008,7 @@ private:
         int count, slotted;
         unsigned alive;
         {
-            std::lock_guard<std::mutex> g (mu_);
+            std::lock_guard g (mu_);
             count = slots_.total();
             slotted = slots_.slotted();
             alive = slots_.aliveMask();
@@ -1964,10 +2020,10 @@ private:
                        seenSlot_ == kSlotUnknown ? "unknown" : (seenSlot_ == kSlotNone ? "none" : std::to_string (seenSlot_).c_str()), rereports_);
         o << ib;
         {
-            std::lock_guard<std::mutex> g (mu_);
+            std::lock_guard g (mu_);
             const UiStack& u = activeSlot_ >= 0 ? ui_[activeSlot_] : ui_[0];
             o << "ui_state: " << (activeSlot_ < 0 || u.isMain() ? "main" : (u.level() == UiStack::Level::full ? "full" : "detail")) << "\nui_depth: " << (activeSlot_ < 0 ? 0 : u.depth())
-              << "\nui_auto_closes: " << uiAutoCloses_ << "\ngpu_clock_boost: " << (clock_.boosted() ? "yes" : "no") << "\ngpu_rate_stride: " << rateStride_ << "\ngpu_rate_source: " << rateSource_ << "\nui_look: " << look_ << "\nui_detail: " << ui::theme::D().name << "\nui_detail_source: " << detailSource_ << "\nui_detail_helper_render_ms: " << detailMeanMs_ << "\nqlink_panel: " << (keyEdge_ < PanelKey::kNoKey ? "yes" : "no") << "\nqlink_panel_changes: " << qlinkPanelChanges_ << "\nkey_active: " << (keyEdge_ < PanelKey::kNoKey ? "yes" : "no") << "\nkey_pixels: " << (PanelKey::kNoKey - keyEdge_) << "\nkey_reference_taken: " << keyReferences_ << "\nkey_reference_retakes: " << keyRetakes_ << "\nqlink_status_option: " << qlinkSettingText (qlinkOpt_.value()) << "\nkey_enabled: " << (qlinkOpt_.keyOn() ? "yes" : "no") << "\nqlink_status_option_reads: " << qlinkOpt_.reads() << " (of " << qlinkOpt_.polls() << " checks)\nkey_holds: " << keyHolds_ << "\nkey_blind_ticks: " << keyBlindTicks_ << "\nkey_cost_ms: " << (keyMeasures_ > 0 ? keyCostSum_ / static_cast<double> (keyMeasures_) : 0.0) << " (max " << keyCostMax_ << ")\nview_hides: " << viewHides_ << "\ntouch_input: " << (touchIn_ != nullptr ? "yes" : "no") << "\ntouch_events: " << touchEvents_ << "\ntouch_taken: " << touchTaken_ << "" << [&] { std::ostringstream s; surface_->status (s); return s.str(); }() << "\nwheel_events: " << wheelEvents_ << "\nwheel_taken: " << wheelTaken_ << "\nmouse_input: " << (mouse_ ? "yes" : "no") << "\n" << (mouse_ ? mouse_->describe() : std::string()) << (touchIn_ != nullptr ? touchIn_->describe() : std::string());
+              << "\nui_auto_closes: " << uiAutoCloses_ << "\ngpu_clock_boost: " << (clock_.boosted() ? "yes" : "no") << "\ngpu_rate_stride: " << rateStride_ << "\ngpu_rate_source: " << rateSource_ << "\nui_detail: " << ui::theme::D().name << "\nui_detail_source: " << detailSource_ << "\nui_detail_helper_render_ms: " << detailMeanMs_ << "\nqlink_panel: " << (keyEdge_ < PanelKey::kNoKey ? "yes" : "no") << "\nqlink_panel_changes: " << qlinkPanelChanges_ << "\nkey_active: " << (keyEdge_ < PanelKey::kNoKey ? "yes" : "no") << "\nkey_pixels: " << (PanelKey::kNoKey - keyEdge_) << "\nkey_reference_taken: " << keyReferences_ << "\nkey_reference_retakes: " << keyRetakes_ << "\nqlink_status_option: " << qlinkSettingText (qlinkOpt_.value()) << "\nkey_enabled: " << (qlinkOpt_.keyOn() ? "yes" : "no") << "\nqlink_status_option_reads: " << qlinkOpt_.reads() << " (of " << qlinkOpt_.polls() << " checks)\nkey_holds: " << keyHolds_ << "\nkey_blind_ticks: " << keyBlindTicks_ << "\nkey_cost_ms: " << (keyMeasures_ > 0 ? keyCostSum_ / static_cast<double> (keyMeasures_) : 0.0) << " (max " << keyCostMax_ << ")\nview_hides: " << viewHides_ << "\ntouch_input: " << (touchIn_ != nullptr ? "yes" : "no") << "\ntouch_events: " << touchEvents_ << "\ntouch_taken: " << touchTaken_ << "" << [&] { std::ostringstream s; surface_.status (s); return s.str(); }() << "\nwheel_events: " << wheelEvents_ << "\nwheel_taken: " << wheelTaken_ << "\nmouse_input: " << (mouse_ ? "yes" : "no") << "\n" << (mouse_ ? mouse_->describe() : std::string()) << (touchIn_ != nullptr ? touchIn_->describe() : std::string());
         }
         o << "frames_last_second: " << (final_ ? 0u : framesLast_) << "\n";
         o << "frames_total: " << framesTotal() << "\n";
@@ -2079,7 +2135,7 @@ private:
     int numViews_;   // (at most Detection::kMaxViews of them)
     bool verifyFrame (const WritableFrame& wf) const
     {
-        if (! detector_ || current_ < 0 || activeSlot_ < 0 || nativeParameterModal_ || surface_->coversPage())
+        if (! detector_ || current_ < 0 || activeSlot_ < 0 || nativeParameterModal_)
             return false;
         const bool requireSentinel = hostBgCapable_ && hostBgOn_;
         return detector_->matchesFrame (wf, current_, activeSlot_, rotation_, true, requireSentinel, kNativeParameterModalMarkers, 3)
@@ -2120,7 +2176,6 @@ private:
         k = fnv (k, viewIdx);
         k = fnv (k, activeSlot_.load (std::memory_order_relaxed));
         k = fnv (k, rotation_);
-        k = fnv (k, look_);
         k = fnv (k, ui::theme::detailLevel());
         t.key = k;
         return t;
@@ -2157,18 +2212,17 @@ private:
     MarkerSpec backgrounds_[Detection::kMaxViews] {};
     Rect regions_[Detection::kMaxViews];
     ITouchInput* touchIn_ = nullptr;
-    // ---- the list container (shell-mpc/list_container.h): what an open list means for the page and how it ends (list_surface.h); chosen once, from the token `list.container`
-    std::unique_ptr<ListSurface> surface_ = makeListSurface (listcontainer::kind());
-    friend class PanelSurface;
+    // ---- host list popup surface (list_surface.h / list_surface_popup.h)
+    PopupSurface surface_;
     friend class PopupSurface;
     std::unique_ptr<MouseRouter> mouse_;
     bool autoReduced_ = false, wasWhole_ = false;
-    static constexpr double kKeySettleMs = 600.0, kKeyFreshMs = 250.0, kKeyQuietMs = 800.0, kKeyStaleMs = 300.0, kKeyStableMs = 250.0;   // the page must be whole and still this long before the reference is taken, the look at it this fresh, no knob write this lately
+    unsigned long keySample_ = 0;
     std::unique_ptr<PanelKey::Candidate> keyCand_ { new PanelKey::Candidate() };   // the look of the strip that may become the next reference (one for the view on screen); on the heap with the references: 14 KB each, the controller lives on the stack of some tests
     std::vector<PanelKey> keys_ = std::vector<PanelKey> (Detection::kMaxViews);                 // the reference of the strip under each view (taken again on a view change)
     int keyEdge_ = PanelKey::kNoKey;
     static constexpr int kBlindEdge = PageDetector::kPanelLineX - 2;   // the cut while there is no reference: the left edge of the panel when it is fully in, less the grown edge
-    double lastWholeMs_ = 0.0, wholeSinceMs_ = 0.0, bandWholeSinceMs_ = -1.0, viewSinceMs_ = 0.0, lastQWriteMs_ = 0.0, keyCostSum_ = 0.0, keyCostMax_ = 0.0;
+    double keyCostSum_ = 0.0, keyCostMax_ = 0.0;
     unsigned long qWrites_ = 0, keyReferences_ = 0, keyRetakes_ = 0, keyHolds_ = 0, keyMeasures_ = 0, keyBlindTicks_ = 0, keyOptionChanges_ = 0, viewHides_ = 0, qlinkPanelChanges_ = 0;
     int qWriteSlot_ = -1;
     double renderAcc_ = 0.0, detailMeanMs_ = 0.0;
@@ -2183,7 +2237,9 @@ private:
     int renderN_ = 0, overBudget_ = 0;
     unsigned long detailFrames_ = 0;
     const char* detailSource_ = "auto";
-    int look_ = 1;
+    int returnView_ = -1, returnSlot_ = -1;
+    unsigned long returnGeneration_ = 0;
+    uint64_t hiddenProgramUs_ = 0, pendingProgramUs_ = 0;
     std::vector<TouchEvent> pendingTouch_;   // read at the start of the step, delivered after its page check
     bool hostGesture_ = false;               // a finger is down that went down while no page of ours was on screen
     static constexpr size_t kMaxPendingTouch = 256;
@@ -2208,12 +2264,12 @@ private:
     bool viewsBuilt_ = false;   // buildViews () has run (the overlay thread's first tick when the constructor was told to defer)
     std::vector<uint32_t> canvas_;
 
-    std::mutex mu_;
+    std::timed_mutex mu_;
     InstanceSlots slots_;                    // under mu_
     UiStack ui_[mpckit::kMaxInstances];      // under mu_: the overlay pages of the instance in each slot
     int uiGroup_[mpckit::kMaxInstances];     // under mu_: the group of views (ensureUiPage) the stack of each slot belongs to; -1: none yet
     bool uiOpenSeen_[mpckit::kMaxInstances] = {};         // under mu_: the stack of each slot was not in main at the last page check
-    double blankGraceUntilMs_[mpckit::kMaxInstances] = {};   // under mu_: until when a blank instance picture still keeps the page of that slot (the stack went to main at a check)
+    bool blankGrace_[mpckit::kMaxInstances] = {};   // under mu_: a blank instance picture keeps the page of that slot after its stack went to main, until the instance is identified again, the stack opens again or the markers are lost (the host's redraw after the instance's report)
     unsigned long uiAutoCloses_ = 0;         // stacks closed because the page left the screen (under mu_)
     int viewSlot_[Detection::kMaxViews];        // the slot whose instance each view object last read (-1: none yet); overlay thread
     unsigned long viewGeneration_[Detection::kMaxViews] = {};   // ... and which holder of that slot it was (InstanceSlots::generation): a slot given to a NEW instance is not the same instance
@@ -2228,15 +2284,16 @@ private:
     gpu::GuardRetry guardRetry_;
     bool guardWatch_ = false;          // a helper guard report waits for the page detection to find a page (overlay thread)
     uint32_t guardWatchEpoch_ = 0;
-    static constexpr double kBlankGraceMs = 600.0;   // a blank instance picture keeps the page this long after the stack went to main (the host's redraw after the instance's report; 330 ms the longest on the XL)
 
     std::string state_ = "hidden: starting";
     std::function<double()> cpuClock_;
     bool killed_ = false, disabledHere_ = false, dumpRequested_ = false, needFrame_ = true;
+    unsigned long screenGeneration_ = 0;
     int screenSlot_ = -1;          // the slot whose instance was told the page on screen last (tellScreenShown)
     int current_ = -1, shownView_ = -1;   // shownView_: the view whose update () ran last (onShown () when it changes)
     uint64_t shownQRevision_ = 0;
     bool nativeParameterModal_ = false;
+    double editorOpenerUntilMs_ = 0.0;
     int rotation_ = 90, unreadable_ = 0;
     uint32_t seen_[Detection::kMaxViews][2] = {};
     double nextSwitchesMs_ = 0.0, nextDetectMs_ = 0.0, lastFrameMs_ = -1000.0, secondStartMs_ = 0.0, cpuAtSecond_ = 0.0, cpuPercent_ = 0.0;
@@ -2249,16 +2306,4 @@ private:
 
 }} // namespace synthyboy_mpc::overlay
 
-#include "list_surface_panel.h"
 #include "list_surface_popup.h"
-
-namespace synthyboy_mpc { namespace overlay {
-
-inline std::unique_ptr<ListSurface> makeListSurface (listcontainer::Kind kind)
-{
-    if (kind == listcontainer::Kind::popup)
-        return std::make_unique<PopupSurface>();
-    return std::make_unique<PanelSurface>();
-}
-
-}} // namespace synthyboy_mpc::overlay

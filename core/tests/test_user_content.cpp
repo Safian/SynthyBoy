@@ -1,4 +1,4 @@
-// SynthyBoy - tests of the user content library (WP-01): the content store, references with SHA-256, the Missing Files logic, root notes, WAV helpers,
+// SynthyBoy - tests of the user content library: the content store, references with SHA-256, the Missing Files logic, root notes, WAV helpers,
 // the sample preview, the JSON item library and the library item formats.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
@@ -55,7 +55,7 @@ std::vector<float> clicks (size_t n, std::initializer_list<double> at)
 }
 } // namespace
 
-TEST (content_store_writes_lists_reads_and_removes_with_sha_references)
+TEST (content_store_writes_and_reads_with_sha_references)
 {
     UserContentStore store (tempDir ("store"));
     const auto bytes = wav16 (sine (440.0, 0.1));
@@ -70,11 +70,12 @@ TEST (content_store_writes_lists_reads_and_removes_with_sha_references)
     CHECK (store.readFile (ref, back));
     CHECK (back == bytes);
 
-    // the same bytes are stored once
+    // the same bytes share a directory but keep distinct file names
     ContentFileRef again;
     CHECK (store.addFile (ContentKind::sample, "Other name.wav", bytes, again));
     CHECK_EQ (again.file.substr (0, 12), ref.file.substr (0, 12));
-    CHECK_EQ (store.list (ContentKind::sample).size(), static_cast<size_t> (2)); // two names, the same hash, two files
+    CHECK (again.file != ref.file);
+    CHECK (store.readFile (again, back) && back == bytes);
 
     // the SHA-256 of the reference is verified: a flipped byte on disk is refused
     const fs::path onDisk = fs::path (store.rootDirectory()) / "samples" / ref.file;
@@ -87,6 +88,10 @@ TEST (content_store_writes_lists_reads_and_removes_with_sha_references)
     ContentFileRef noHash = ref;
     noHash.sha256.clear();
     CHECK (store.readFile (noHash, back)); // without a hash the file is read as it is
+    CHECK (back != bytes && back.size() == bytes.size());
+    CHECK (store.addFile (ContentKind::sample, "Pad C3.flac", bytes, again));
+    CHECK (again.tie() == ref.tie());
+    CHECK (store.readFile (ref, back) && back == bytes);
 
     // references cannot leave the store
     ContentFileRef bad = ref;
@@ -96,25 +101,56 @@ TEST (content_store_writes_lists_reads_and_removes_with_sha_references)
     bad.file = "x.wav";
     CHECK (! store.readFile (bad, back));
 
-    // the listing carries the verified hash of each file; removal deletes the file and its hash directory
-    ContentFileRef wt;
-    CHECK (store.addFile (ContentKind::wavetable, "My Table", wav16 (sine (100.0, 0.05)), wt));
-    CHECK_EQ (store.list (ContentKind::wavetable).size(), static_cast<size_t> (1));
-    CHECK (store.list (ContentKind::wavetable)[0].ref.sha256 == wt.sha256);
-    CHECK (store.remove (wt));
-    CHECK (store.list (ContentKind::wavetable).empty());
-    CHECK (store.remove (wt)); // removing again leaves it gone
-    ContentFileRef installed;
-    installed.pack = "some.installed.pack";
-    installed.file = "a.wav";
-    CHECK (! store.remove (installed)); // an installed pack is never deleted from here
-
-    // an embedded file is stored in its own pack and is not part of the library list
+    // an embedded file is stored in its own pack
     ContentFileRef embedded;
     CHECK (store.addFile (ContentKind::wavetable, "Embedded", wav16 (sine (200.0, 0.05)), embedded, true));
     CHECK_EQ (embedded.pack, std::string (kPackEmbedded));
-    CHECK (store.list (ContentKind::wavetable).empty());
     CHECK (store.readFile (embedded, back));
+}
+
+TEST (reimport_restores_the_original_instrument_and_each_missing_or_damaged_sample)
+{
+    const std::string dir = tempDir ("instrument_repair");
+    UserContentStore store (dir);
+    const auto low = wav16 (sine (220.0, 0.02));
+    const auto high = wav16 (sine (440.0, 0.02));
+    const std::string sfz = "<region> sample=Low/tone.wav hikey=59\n<region> sample=High/tone.wav lokey=60\n";
+    const std::vector<std::string> paths { "Low/tone.wav", "High/tone.wav" };
+    const auto originalSources = [&] (const std::string& path, std::vector<uint8_t>& out)
+    {
+        out = path == paths.front() ? low : high;
+        return true;
+    };
+    ContentFileRef ref;
+    CHECK (store.addInstrument ("Piano.sfz", sfz, paths, originalSources, ref));
+    const std::string folder = fs::path (ref.file).parent_path().generic_string() + "/";
+    const fs::path instrumentDir = fs::path (store.rootDirectory()) / "instruments" / folder;
+    CHECK (fs::remove (instrumentDir / paths[0]));
+    {
+        std::fstream f (instrumentDir / paths[1], std::ios::in | std::ios::out | std::ios::binary);
+        f.seekp (60);
+        const char original = static_cast<char> (high[60]);
+        f.put (static_cast<char> (original ^ 1));
+    }
+    const auto partialSources = [&] (const std::string& path, std::vector<uint8_t>& out)
+    {
+        return path == paths.front() && originalSources (path, out);
+    };
+    ContentFileRef again = ref;
+    CHECK (! store.addInstrument ("Piano.sfz", sfz, paths, partialSources, again));
+    CHECK (again.tie() == ref.tie());
+    CHECK (! fs::exists (instrumentDir / paths[0]));
+    std::vector<uint8_t> back;
+    CHECK (store.readFile (ref, back));
+    CHECK_EQ (std::string (back.begin(), back.end()), sfz);
+
+    CHECK (store.addInstrument ("Piano.sfz", sfz, paths, originalSources, again));
+    CHECK (again.tie() == ref.tie());
+    CHECK (store.readFile (ref, back));
+    CHECK_EQ (std::string (back.begin(), back.end()), sfz);
+    CHECK (store.readFile ({ ref.pack, folder + paths[0], {}, {} }, back) && back == low);
+    CHECK (store.readFile ({ ref.pack, folder + paths[1], {}, {} }, back) && back == high);
+    fs::remove_all (dir);
 }
 
 TEST (state_keeps_the_references_and_the_missing_files_logic_resolves_them)
@@ -147,7 +183,7 @@ TEST (state_keeps_the_references_and_the_missing_files_logic_resolves_them)
     CHECK (findMissingContent (loadedContent, store).empty());
 
     // the file of the sample disappears, the table changes on disk
-    CHECK (store.remove (sampleRef));
+    CHECK (fs::remove (fs::path (store.rootDirectory()) / "samples" / sampleRef.file));
     {
         std::fstream f (fs::path (store.rootDirectory()) / "wavetables" / tableRef.file, std::ios::in | std::ios::out | std::ios::binary);
         f.seekp (80);
@@ -176,7 +212,7 @@ TEST (state_keeps_the_references_and_the_missing_files_logic_resolves_them)
     CHECK (findMissingContent (loadedContent, store).empty());
 
     // "remove" drops the reference
-    store.remove (loadedContent.impulses[0]);
+    CHECK (fs::remove (fs::path (store.rootDirectory()) / "impulses" / loadedContent.impulses[0].file));
     const auto gone = findMissingContent (loadedContent, store);
     CHECK_EQ (gone.size(), static_cast<size_t> (1));
     dropMissing (loadedContent, gone[0]);
@@ -223,6 +259,10 @@ TEST (root_note_comes_from_the_file_name_or_the_wav_chunk)
     inst[0] = 52;
     CHECK (probeSampleWav (withChunk ("inst", inst), "x.wav", facts));
     CHECK_EQ (facts.rootNote, 52);
+    inst[0] = 60;
+    CHECK (probeSampleWav (withChunk ("inst", inst), "x.wav", facts));
+    CHECK_EQ (facts.rootNote, 60);
+    CHECK (! facts.rootFromName);
 }
 
 TEST (wav_helpers_encode_trim_and_table_round_trip)

@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """usage: python3 scripts/inpage-open-timing.py [--device xl|k61] [--restart] [--runs N] [--out FILE]
 Start-up timing of the plugin page with the tools of .agents/skills/mpc-open-screen (device profile, screen recognition). One run:
-  (--restart: `systemctl restart acvs`, then wait for the host's project selector; the script saves and closes nothing)
+  (--restart or a repeat: check filmstrip capacity before `systemctl restart acvs`, then wait for the host's project selector; the script saves and closes nothing)
   1. project: the device shows the project selector; in ONE device shell the status file is removed, the first recent project is tapped and the file is polled until the plugin has
      written `open_ms_total` (the plugin is loaded into the project): `project_ms` (10 ms grid, device clock);
   2. page: the host's main screen is recognised, the left menu icon opens INSTRUMENTS (recognised), then in ONE device shell EDIT INSTRUMENT is tapped and the status file is polled until
@@ -62,10 +62,13 @@ def wait_for(check, seconds):
     return False
 
 
-def one_run(dev, restart):
+def one_run(dev, restart, device):
     profile = dev.profile
     tool = profile["touch"][0]
     if restart:
+        installer = os.path.join(HERE, f"{device}-install.sh")
+        if subprocess.run(["bash", installer, "--check-restart"], stdout=sys.stderr).returncode:
+            sys.exit("inpage-open-timing: insufficient or unknown filmstrip headroom, host left running")
         dev._ssh("systemctl restart acvs")
         time.sleep(5)
         if not wait_for(dev.on_project_selector, 120):
@@ -105,7 +108,7 @@ def main():
     dev = screen.Device(screen.PROFILES[args.device])
     projects, pages = [], []
     for n in range(args.runs):
-        out1, out2 = one_run(dev, args.restart or n > 0)
+        out1, out2 = one_run(dev, args.restart or n > 0, args.device)
         line = f"run {n + 1}: {out1} {out2}"
         print(line, flush=True)
         if args.out:

@@ -211,7 +211,7 @@ TEST (scalar_sanitize_on_the_bit_pattern_equals_the_float_tests_on_every_bit_pat
 }
 
 #if defined(__arm__) && defined(__GNUC__)
-/** 32 bit ARM: the VFP in flush-to-zero mode for the scope, as the MPC shell runs the engine (shell-mpc/synthyboy_mpc.cpp sets FPSCR.FZ). NEON arithmetic on ARMv7
+/** 32 bit ARM: the VFP in flush-to-zero mode for the scope, as the MPC shell runs the engine (shell-mpc/denormal_scope.h sets FPSCR.FZ, used in shell-mpc/synthyboy_mpc_entry.inc). NEON arithmetic on ARMv7
     always flushes subnormals; without FZ the VFP code would keep them, and softClip () of a subnormal would differ in the lanes for that reason alone. */
 struct FlushToZeroScope
 {

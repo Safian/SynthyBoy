@@ -115,7 +115,7 @@ struct Quality
     bool fixedVoiceProfile = false;
 };
 
-/** The FX budget of tier low, percent of a block (Quality::fxBudgetPct). Measured on the MPC Key 61 (tier low, Acid Saw Reso, 8 notes, block 2.902 ms, 3 runs, `.hw-local/mpc-perf/key61-night-2026-11-21/fx-stack/`):
+/** The FX budget of tier low, percent of a block (Quality::fxBudgetPct). Measured on the MPC Key 61 (tier low, Acid Saw Reso, 8 notes, block 2.902 ms, 3 runs):
     the base without effects takes 21.0 % of the block (median) and 44.5 % at p99; a stack of effects adds about 1.2 to 1.25 times its summed median cost at p99 (16 multiband Limit compressors: summed 154.7 %, p99 +186.3 %;
     the 16 dearest distinct configs: 82.4 % summed, p99 +99.0 %; two of the dearest of each type: 82.1 %, +102.7 %). With 35 % the stack adds at most 35 x 1.25 = 43.8 % at p99: 44.5 + 43.8 = 88.3 %, under the 90 % the
     block may take (a block over 100 % is a dropout; the 90 % leave room for the note starts, the display and a slower clock). 40 % would give 94.5 % and is not enough. The median is 21.0 + 35 = 56 %. */

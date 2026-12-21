@@ -6,7 +6,7 @@
 add_executable(synthyboy_bench bench_engine.cpp)
 target_link_libraries(synthyboy_bench PRIVATE synthyboy_core)
 set_target_properties(synthyboy_bench PROPERTIES CXX_EXTENSIONS OFF)
-target_compile_options(synthyboy_bench PRIVATE -Wall -Wextra -Wpedantic)
+synthyboy_apply_cxx_flags(synthyboy_bench)
 
 # The defaults of synthyboy_bench are those of the devices: 44.1 kHz and flush-to-zero on (the header line prints "synthyboy_bench: 44100 Hz").
 add_test(NAME synthyboy_bench_defaults COMMAND synthyboy_bench --patch default --seconds 0.3)
@@ -15,7 +15,7 @@ set_tests_properties(synthyboy_bench_defaults PROPERTIES PASS_REGULAR_EXPRESSION
 add_executable(synthyboy_noteon_bench noteon_bench.cpp)
 target_link_libraries(synthyboy_noteon_bench PRIVATE synthyboy_core)
 set_target_properties(synthyboy_noteon_bench PROPERTIES CXX_EXTENSIONS OFF)
-target_compile_options(synthyboy_noteon_bench PRIVATE -Wall -Wextra -Wpedantic)
+synthyboy_apply_cxx_flags(synthyboy_noteon_bench)
 
 # Which quality profile a device can run (bench/tier_bench.cpp; the profiles are those of shell-mpc/device_profile.h). SYNTHYBOY_TIER_BENCH_STATIC=ON links it fully
 # static (cross builds for the MPC: the binary then needs nothing of the device but the kernel).
@@ -29,7 +29,7 @@ if(SYNTHYBOY_TIER_BENCH_STATIC)
     target_link_options(synthyboy_tier_bench PRIVATE -static)
 endif()
 option(SYNTHYBOY_TIER_BENCH_STATIC_LIBCXX "Link the benchmarks with -static-libstdc++ -static-libgcc but dynamic glibc, like the plugin (libm of the device)" OFF)
-target_compile_options(synthyboy_tier_bench PRIVATE -Wall -Wextra -Wpedantic)
+synthyboy_apply_cxx_flags(synthyboy_tier_bench)
 
 # The libm of the device against the libm of the build (bench/libm_probe.cpp): links nothing of the engine; the same link rule as synthyboy_tier_bench.
 add_executable(synthyboy_libm_probe libm_probe.cpp)
@@ -44,7 +44,7 @@ else()
         target_link_options(synthyboy_libm_probe PRIVATE -static-libstdc++ -static-libgcc)
     endif()
 endif()
-target_compile_options(synthyboy_libm_probe PRIVATE -Wall -Wextra -Wpedantic)
+synthyboy_apply_cxx_flags(synthyboy_libm_probe)
 
 # The hardware performance counters (bench/pmu_probe.cpp, bench/perf/perf_pmu.h): links nothing of the engine; the same link rule as synthyboy_tier_bench.
 add_executable(synthyboy_pmu_probe pmu_probe.cpp)
@@ -55,28 +55,28 @@ if(SYNTHYBOY_TIER_BENCH_STATIC)
 elseif(SYNTHYBOY_TIER_BENCH_STATIC_LIBCXX)
     target_link_options(synthyboy_pmu_probe PRIVATE -static-libstdc++ -static-libgcc)
 endif()
-target_compile_options(synthyboy_pmu_probe PRIVATE -Wall -Wextra -Wpedantic)
+synthyboy_apply_cxx_flags(synthyboy_pmu_probe)
 
 # What a profile step changes in the sound (bench/profile_compare.cpp): level and spectrum differences of every factory preset between two profiles.
 add_executable(synthyboy_profile_compare profile_compare.cpp)
 target_link_libraries(synthyboy_profile_compare PRIVATE synthyboy_core)
 target_include_directories(synthyboy_profile_compare PRIVATE "${PROJECT_SOURCE_DIR}/shell-mpc")
 set_target_properties(synthyboy_profile_compare PROPERTIES CXX_EXTENSIONS OFF)
-target_compile_options(synthyboy_profile_compare PRIVATE -Wall -Wextra -Wpedantic)
+synthyboy_apply_cxx_flags(synthyboy_profile_compare)
 
 # The power gain of one effect module on pink noise, the calibration of the tier level makeup (bench/fx_makeup_calibrate.cpp, the calibration tables are edited directly).
 add_executable(synthyboy_fx_makeup_calibrate fx_makeup_calibrate.cpp)
 target_link_libraries(synthyboy_fx_makeup_calibrate PRIVATE synthyboy_core Threads::Threads)
 target_include_directories(synthyboy_fx_makeup_calibrate PRIVATE "${PROJECT_SOURCE_DIR}/core/engine")
 set_target_properties(synthyboy_fx_makeup_calibrate PROPERTIES CXX_EXTENSIONS OFF)
-target_compile_options(synthyboy_fx_makeup_calibrate PRIVATE -Wall -Wextra -Wpedantic)
+synthyboy_apply_cxx_flags(synthyboy_fx_makeup_calibrate)
 
 # The cost of one effect object on its own: Reverb (six algorithms), Convolve (five impulse lengths), Hyper / Dimension (bench/fx_cost_bench.cpp).
 add_executable(synthyboy_fx_cost_bench fx_cost_bench.cpp)
 target_link_libraries(synthyboy_fx_cost_bench PRIVATE synthyboy_core Threads::Threads)
 target_include_directories(synthyboy_fx_cost_bench PRIVATE "${PROJECT_SOURCE_DIR}/core/engine")
 set_target_properties(synthyboy_fx_cost_bench PROPERTIES CXX_EXTENSIONS OFF)
-target_compile_options(synthyboy_fx_cost_bench PRIVATE -Wall -Wextra -Wpedantic)
+synthyboy_apply_cxx_flags(synthyboy_fx_cost_bench)
 add_test(NAME synthyboy_fx_cost_smoke COMMAND synthyboy_fx_cost_bench --quick --repeat 1)
 set_tests_properties(synthyboy_fx_cost_smoke PROPERTIES PASS_REGULAR_EXPRESSION "FXCOST-DONE lines=25" TIMEOUT 600)
 

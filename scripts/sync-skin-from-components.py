@@ -10,14 +10,9 @@ Registry entry: {"name", "module", "builders": ["function" or "function:ARG", ca
 "instances": [{"type": <definition key>, "expected": <module function(skin entry, index) -> the entry the component builds>, "in": ["skin/TUI.json"]}]}.
 "in" lists the skin files the hand-placed instances live in (read only; default: the target file).
 Kind "tabs" ("kind": "tabs", "target": "skin/TUI.json"): the builders return {tabName: tab}; each tab replaces the tab of that name in `pageData.tabs` (order kept, appended when new).
-Registry key "tab_instance" ({"type": <definition key>, "build": "function", "gate": "function", "strings": "function", "in": "skin/TUI.json"}): the component function `build()` returns an instance that is placed as
-the LAST component of every tab of the file (an earlier instance of the same type is removed first; None: no instance, container popup). The `replacementStrings` entry of the key `gate()` returns is set to
-the value `strings()` returns, or dropped when that is None (a host-quantised flag): the list panel (components/native/choice_list).
+Registry key "gate_strings" ({"gate": "function", "strings": "function", "in": "skin/TUI.json"}): sets the `replacementStrings` entry of the key `gate()` returns to the value `strings()` returns (the popup gate of `components/native/choice_list`).
 Registry key "opener_definitions" ({"keys": [definition key, ...], "actions": "function"}): hand-kept definitions (nobody generates them) that open a list: their `actions` are set to what the component
-function `actions(definition as plain JSON)` returns for the list container, in whichever skin file they live.
-Registry key "retire" (a component function returning {key of the other list container: key of the one that is built}): such a definition is renamed in place to its replacement before the builders run (same list position),
-so a package holds no element of the other container.
-The list container comes from the token `list.container` of components/sizes.json; `--list-container panel|popup` overrides it for this run (a package build syncs a COPY of skin/, never the repo).
+function `actions(definition as plain JSON)` returns, in whichever skin file they live.
 Builders write their pictures into the `skins_dir` they get; only pictures whose pixels differ are copied into skin/.
 Only the registered keys of `componentDefinitions.localComponentDefinitions` are replaced (same list position, appended when new); the file is
 dumped with skin-format.py's own formatter, so every other byte stays. Instances placed by hand inside larger definitions are only checked.
@@ -89,6 +84,11 @@ def definitions_list(data):
     return get(get(data, "componentDefinitions"), "localComponentDefinitions")
 
 
+def with_dial_focus_rings(definition):
+    from components.native.level.level import with_dial_focus_rings as rings
+    return rings(definition)
+
+
 def build(entry, out_dir):
     """Run the component's builders into `out_dir`; returns {definition key: Obj}."""
     module = importlib.import_module(entry["module"])
@@ -98,7 +98,7 @@ def build(entry, out_dir):
         for key, definition in getattr(module, name)(out_dir, *([argument] if argument else [])).items():
             if key in built:
                 raise SystemExit(f"sync-skin: {entry['name']}: definition key {key} built twice")
-            built[key] = to_obj(definition)
+            built[key] = to_obj(with_dial_focus_rings(definition))
     return module, built
 
 
@@ -208,9 +208,15 @@ def run(skin_dir, check, tmp):
         if target not in targets:
             targets[target] = (target.read_text(encoding="utf-8"), load_skin(target))
         data = targets[target][1]
-        if "retire" in entry:
-            retire_definitions(data, getattr(module, entry["retire"])())
         (apply_tabs if entry.get("kind") == "tabs" else apply_definitions)(data, {key: copy.deepcopy(value) for key, value in built.items()})
+        if entry.get("kind") == "tabs":
+            # The Play tab is hand placed except for the source-bound oscillator panel.
+            play = next(tab for tab in get(get(data, "pageData"), "tabs") if get(tab, "tabName") == "Play")
+            parts = get(get(play, "componentDefinition"), "componentsData")
+            old = [i for i, part in enumerate(parts) if get(get(part, "componentData"), "name").startswith("Play Native OSC ")]
+            if not old or old != list(range(old[0], old[-1] + 1)):
+                raise ValueError("Expected a contiguous Play oscillator panel")
+            parts[old[0]:old[-1] + 1] = [to_obj(part) for part in module.play_osc_controls()]
         problems += check_instances(entry, module, data, skin_dir)
         for image in sorted(out.glob("*.png")):
             current = skin_dir / image.name
@@ -222,11 +228,11 @@ def run(skin_dir, check, tmp):
                 shutil.copyfile(image, current)
                 wrote.append(image.name)
     for entry, module, _, _ in generated(registry, tmp):
-        if "tab_instance" in entry:
-            target = skin_dir / Path(entry["tab_instance"]["in"]).name
+        if "gate_strings" in entry:
+            target = skin_dir / Path(entry["gate_strings"]["in"]).name
             if target not in targets:
                 targets[target] = (target.read_text(encoding="utf-8"), load_skin(target))
-            place_tab_instance(entry, module, targets[target][1])
+            apply_gate_strings(entry, module, targets[target][1])
     for entry, module, _, _ in generated(registry, tmp):
         if "opener_definitions" in entry:
             for path in sorted(skin_dir.glob("defs_*.json")):
@@ -260,15 +266,6 @@ def run(skin_dir, check, tmp):
 
 
 
-def retire_definitions(data, replacements):
-    """Registry key `retire`: the local definitions of the container that is not built take the key of their replacement (same position); the builder then replaces their value."""
-    for item in definitions_list(data):
-        if get(item, "key") in replacements:
-            for index, (k, _) in enumerate(item):
-                if k == "key":
-                    item[index] = ("key", replacements[get(item, "key")])
-
-
 def set_opener_actions(data, spec, actions_of):
     """Registry key `opener_definitions`: the `actions` of the listed hand-kept definitions of `data`."""
     for item in definitions_list(data):
@@ -280,17 +277,10 @@ def set_opener_actions(data, spec, actions_of):
                     value[index] = ("actions", actions)
 
 
-def place_tab_instance(entry, module, data):
-    """Registry key `tab_instance`: the instance as the last component of every tab of `data` (none: the earlier ones are removed), the `replacementStrings` entry of its gate handle set or dropped."""
-    spec = entry["tab_instance"]
-    built = getattr(module, spec["build"])()
-    instance = to_obj(built) if built is not None else None
+def apply_gate_strings(entry, module, data):
+    """Registry key `gate_strings`: sets the `replacementStrings` entry of the popup gate handle."""
+    spec = entry["gate_strings"]
     page = get(data, "pageData")
-    for tab in get(page, "tabs"):
-        components = get(get(tab, "componentDefinition"), "componentsData")
-        components[:] = [item for item in components if get(get(item, "componentData"), "type") != spec["type"]]
-        if instance is not None:
-            components.append(copy.deepcopy(instance))
     gate = getattr(module, spec["gate"])()
     value = getattr(module, spec["strings"])()
     strings = get(page, "replacementStrings")
@@ -303,11 +293,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--check", action="store_true", help="write nothing; exit 1 with a diff if skin/ differs from the generator output")
     parser.add_argument("--skin-dir", default=str(ROOT / "skin"), help="skin directory (default: the repo's skin/)")
-    parser.add_argument("--list-container", choices=("panel", "popup"), help="the list container to generate for (default: the token list.container of components/sizes.json)")
     args = parser.parse_args()
-    if args.list_container:
-        from components import style
-        style.set_list_container(args.list_container)
     with tempfile.TemporaryDirectory() as tmp:
         code, out, err = run(args.skin_dir, args.check, tmp)
     sys.stdout.write(out)

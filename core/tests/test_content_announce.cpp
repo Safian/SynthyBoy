@@ -72,12 +72,12 @@ struct SetFactory
 
 synth::SynthEngine& synthOf (std::unique_ptr<IEngine>& e)
 {
-    return *dynamic_cast<synth::SynthEngine*> (e.get());
+    return *static_cast<synth::SynthEngine*> (e.get());
 }
 
 std::unique_ptr<IEngine> makeEngine (int blockSize = kBlock)
 {
-    auto e = createSynthEngine();
+    auto e = createEngine();
     e->setParam (kParamMasterPolyphony, 4.0f);
     e->prepare (48000.0, blockSize, qualityForTier (Tier::high));
     // oscillator 1 reads the user wavetable of the content: the engine dereferences the set every block (the voice at its tick, the missing content report)

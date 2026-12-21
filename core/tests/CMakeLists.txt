@@ -68,11 +68,13 @@ target_include_directories(synthyboy_test_content_announce PRIVATE "${PROJECT_SO
 synthyboy_add_test(synthyboy_test_latency_plan test_latency_plan.cpp)   # the latency plan of the racks is derived only when a rack's reported latency moved: bit identical to deriving it every period
 target_include_directories(synthyboy_test_latency_plan PRIVATE "${PROJECT_SOURCE_DIR}/core/engine")
 synthyboy_add_test(synthyboy_test_process_buffers test_process_buffers.cpp)   # process () overwrites the whole output and reads none of it
-synthyboy_add_test(synthyboy_test_voice test_voice.cpp)
+synthyboy_add_test(synthyboy_test_voice test_voice_imported.cpp test_voice_mod.cpp test_voice_voice.cpp)   # shared helpers: test_voice_common.h
 target_include_directories(synthyboy_test_voice PRIVATE "${PROJECT_SOURCE_DIR}/core/engine" "${PROJECT_SOURCE_DIR}/tools/oracle")
-synthyboy_add_test(synthyboy_test_fx test_fx.cpp)
+target_compile_options(synthyboy_test_voice PRIVATE -Wno-unused-function)   # test_voice_common.h: not every file uses every shared helper
+synthyboy_add_test(synthyboy_test_fx test_fx_reverb.cpp test_fx_tone.cpp test_fx_modulation.cpp test_fx_rack.cpp)   # shared helpers: test_fx_common.h
 synthyboy_add_full_run(synthyboy_test_fx)
 target_include_directories(synthyboy_test_fx PRIVATE "${PROJECT_SOURCE_DIR}/core/engine" "${PROJECT_SOURCE_DIR}/tools/oracle")
+target_compile_options(synthyboy_test_fx PRIVATE -Wno-unused-function)   # test_fx_common.h: not every file uses every shared helper
 synthyboy_add_test(synthyboy_test_osc_options test_osc_options.cpp)
 synthyboy_add_test(synthyboy_test_content_prepare test_content_prepare.cpp)   # content prepared off thread (prepareStateContent) sounds bit-identical to the usual load; contentReadyFor
 target_include_directories(synthyboy_test_content_prepare PRIVATE "${PROJECT_SOURCE_DIR}/core/engine")
@@ -92,6 +94,7 @@ endforeach()
 synthyboy_add_test(synthyboy_test_helper_thread test_helper_thread.cpp)   # the wake-up flag and the helper threads of the engine
 target_include_directories(synthyboy_test_helper_thread PRIVATE "${PROJECT_SOURCE_DIR}/core/engine")
 synthyboy_add_test(synthyboy_test_fx_worker_race test_fx_worker_race.cpp)   # the FX builder thread against the audio thread (the race is seen under ThreadSanitizer, `scripts/test-sanitizers.sh tsan`; every build checks the note sounds finite through the slot)
+target_include_directories(synthyboy_test_fx_worker_race PRIVATE "${PROJECT_SOURCE_DIR}/core/engine")
 synthyboy_add_test(synthyboy_test_libkeys_warm test_libkeys_warm.cpp)   # libKeys () is built in prepare (), not on the audio thread (a process of its own: built once per process)
 target_include_directories(synthyboy_test_libkeys_warm PRIVATE "${PROJECT_SOURCE_DIR}/core/engine")
 synthyboy_add_test(synthyboy_test_osc_types test_osc_types.cpp TIMING_CASES lazy_engine_open_close_repeat)   # `ms < 500` on the open / close of an engine
@@ -319,7 +322,7 @@ synthyboy_add_test(synthyboy_test_threads    test_threads.cpp)    # meaningful o
 # flaky (every other test runs in parallel). No limit is loosened. `ctest -L timing` runs just these; `ctest -LE timing` is the part that is parallel safe by construction.
 # A binary with a bound in a few cases only is split (synthyboy_register_test ... TIMING_CASES): its <name>_timing entry is serial, the other cases run in parallel:
 #   osc_types (lazy_engine_open_close_repeat), filter_response_rates (filter_response_every_model_at_96000_is_finite_and_fast); in their own CMake files:
-#   fx_extra_b (conv_realfft_speed), formula (formula_fuzz_1000_strings).
+#   fx_extra_b (conv_realfft_speed).
 # Whole binaries serialised because every case measures time or the harness is not used: (the bounds)
 #   filter_response     one response compute under 5 ms (thread CPU time, best of 5)
 #   osc_displays        one display compute under 5 ms (thread CPU time, best of 10)
@@ -333,16 +336,15 @@ endforeach()
 
 # Fuzz smoke (garbage / mutated documents into every parser, fixed seeds, bounded; most useful under ASan + UBSan, which no script or CI job runs for the core tests: docs/dsp-knowledge/testing.md). Seeds: the factory presets. SYNTHYBOY_FUZZ_SCALE=N in the environment multiplies the iterations.
 synthyboy_add_test(synthyboy_fuzz_smoke fuzz_smoke.cpp
-    LINK synthyboy_fx_extra_b synthyboy_sampleosc)
-target_include_directories(synthyboy_fuzz_smoke PRIVATE "${PROJECT_SOURCE_DIR}/core/fx-extra-b")
+    LINK synthyboy_sampleosc)
 target_compile_definitions(synthyboy_fuzz_smoke PRIVATE SYNTHYBOY_FUZZ_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
 
-# The user content library of the shells (WP-01): store, references, Missing Files logic, library
+# The user content library of the shells: store, references, Missing Files logic, library
 synthyboy_add_test(synthyboy_test_wavetable_file test_wavetable_file.cpp)
 target_compile_definitions(synthyboy_test_wavetable_file PRIVATE SYNTHYBOY_TEST_SOURCE_DIR="${PROJECT_SOURCE_DIR}" SYNTHYBOY_TEST_CONTENT_STORE="${SYNTHYBOY_OUTPUT_STAGE_STORE}")
 synthyboy_add_test(synthyboy_test_wavetable_catalogue test_wavetable_catalogue.cpp)
 synthyboy_add_test(synthyboy_test_user_content test_user_content.cpp)
-# GROUPD (WP-14 / 15 / 16): sample -> wavetable, frame <-> LFO shape, WAV of a render, the offline render driver on the engine
+# sample -> wavetable, frame <-> LFO shape, WAV of a render, the offline render driver on the engine
 synthyboy_add_test(synthyboy_test_wave_convert test_wave_convert.cpp)
 synthyboy_add_test(synthyboy_test_ladder_range test_ladder_range.cpp)
 target_include_directories(synthyboy_test_ladder_range PRIVATE "${PROJECT_SOURCE_DIR}/core/engine")

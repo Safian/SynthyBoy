@@ -38,13 +38,7 @@ public:
             slot_[slot]->setQ (false, 0);
         slot_[slot] = c;
         if (active_ && c)
-        {
-#if SYNTHYBOY_MPC_QFRAME_ENABLED
-            c->setQ (true, slot + 1);
-#else
-            c->setQ (false, slot + 1);
-#endif
-        }
+            c->setQ (! wideDevice(), slot + 1);
         return true;
     }
     ControlModel* member (int slot) const noexcept { return slot >= 0 && slot < kSlots ? slot_[slot] : nullptr; }
@@ -53,11 +47,7 @@ public:
     void setActive (bool a)
     {
         active_ = a;
-#if SYNTHYBOY_MPC_QFRAME_ENABLED
-        const bool mark = a;
-#else
-        const bool mark = false;
-#endif
+        const bool mark = a && ! wideDevice();
         for (int i = 0; i < kSlots; ++i)
             if (slot_[i])
                 slot_[i]->setQ (mark, i + 1);
@@ -75,11 +65,10 @@ public:
     }
     /** The one frame around the whole group (nothing when not active), inside the union, and a single unnumbered
         Q marker in its top-left corner (Pen::qFocus). Zero visible Q-Link serial numbers or individual numbered chips.
-        In Gen 2 builds, the frame and marker drawing is completely compiled out. */
+        On sixteen-knob devices all four banks are available at once. */
     void draw (gpu::SceneBuilder& sb, const Rect* around = nullptr) const
     {
-#if SYNTHYBOY_MPC_QFRAME_ENABLED
-        if (! active_)
+        if (! active_ || wideDevice())
             return;
         const Rect m = frameRect_.empty() ? rect() : frameRect_;
         if (m.empty())
@@ -92,10 +81,6 @@ public:
             Cell cell (sb, Rect::unite (u, Pen::qMarkerRect (u)));
             pen.qFocus (u);
         }
-#else
-        (void) sb;
-        (void) around;
-#endif
     }
     static void drawMappedMembers (gpu::SceneBuilder&, int, const ControlModel* const*, int) {}
     static void drawMappedMembers (gpu::SceneBuilder&, int, const Component* const*, int) {}

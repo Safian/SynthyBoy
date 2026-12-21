@@ -11,10 +11,13 @@ if str(ROOT) not in sys.path:
 from components.native.host_params import host_params  # noqa: E402
 
 _NAMES = {
-    "FILTER_STATE": "kFilterBase", "FX_CHAIN": "kFxChain", "MOD_DETAIL_CONFIRM": "kModDetailControl + moddetail::Confirm",
+    "FILTER_DUAL_AVAILABLE": "kFilterDualAvailable", "FILTER_DUAL": "kFilterIndicatorBase",
+    "FILTER_FORMANT": "kFilterValueBase + FilterFormantX", "PLAY_OSC_VIEW": "kPlayOsc",
+    "FILTER_STATE": "kFilterBase", "FX_CHAIN": "kFxChain", "MOD_DETAIL_DELETE": "kModDetailControl + moddetail::Delete",
     "MOD_NAVIGATION": "kModNavigation", "ENV_TAG_COUNT": "kEnvFields + env::TagCount", "LFO_SELECTION": "kLfoBase",
-    "FX_SLOT_1_SELECTED": "kFxChain + fxchain::Selected",
-    "FX_SLOT_2_SELECTED": "kFxChain + fxchain::Selected + 1",
+    "FX_SLOT_1_SELECTED": "kFxChain + fxchain::Select",
+    "FX_SLOT_2_SELECTED": "kFxChain + fxchain::Select + 1",
+    "TEXT_EDIT_TEXT": "kTextEditText",
 }
 
 
@@ -40,3 +43,9 @@ def mod_row(index):
     """The host number of the slot handle of Mod matrix row `index` (0 ..)."""
     expression = f"kModRows + {index}"
     return host_params.parameter_numbers(expression)[expression]
+
+
+def vst_value(values, key):
+    value = values[vst_index(key)]
+    # Filter indicator packs power (2) and dual view (1) into four frames.
+    return round(value * 3) & 1 if key == "FILTER_DUAL" else value

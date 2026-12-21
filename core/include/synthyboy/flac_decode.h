@@ -17,11 +17,7 @@ struct FlacInfo
 };
 
 /** Decodes FLAC bytes (RFC 9639: STREAMINFO, constant / verbatim / fixed / LPC subframes, Rice residuals,
-    stereo decorrelation, wasted bits) into interleaved signed integer PCM samples (`int64_t`).
-    `maxFrames` bounds total sample frames per channel. Never throws. */
-bool decodeFlacPcm (const uint8_t* data, size_t size, size_t maxFrames, FlacInfo& info, std::vector<int64_t>& interleaved) noexcept;
-
-/** Decodes FLAC bytes into interleaved float samples scaled to +-1.
+    stereo decorrelation, wasted bits) into interleaved float samples scaled to +-1.
     `maxFrames` bounds total sample frames per channel. Never throws. */
 bool decodeFlacFloat (const uint8_t* data, size_t size, size_t maxFrames, FlacInfo& info, std::vector<float>& interleaved) noexcept;
 

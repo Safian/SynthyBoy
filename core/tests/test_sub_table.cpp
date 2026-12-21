@@ -60,7 +60,7 @@ TEST (sub_table_matches_sub_oscillator_per_frame_within_half_db)
     std::printf ("    ------+--------------+----------+-----------+----------+----------+---------\n");
     auto renderOne = [] (bool useWavetableMode, int wf, float spread, bool classicSub = false)
     {
-        auto e = createSynthEngine();
+        auto e = createEngine();
         set (*e, "osc1.on", 0.0f);
         set (*e, "filter1.on", 0.0f);
         set (*e, "master.volume", 0.0f);
@@ -98,7 +98,7 @@ TEST (sub_table_matches_sub_oscillator_per_frame_within_half_db)
 
         std::printf ("      %d   | %-12s | %8.5f |  %8.5f | %8.5f | %8.5f | %+7.4f\n",
                      frame, kFrameNames[frame], subSt.peak, osc4St.peak, subSt.rms, osc4St.rms, diffDb);
-        // The imported Sub has a distinct measured gain per shape (m-274).
+        // The imported Sub has a distinct measured gain per shape.
         const auto classicOut = renderOne (false, frame, 0.0f, true);
         const Stats classicSt = measureStats (classicOut.left, classicOut.right, kSteadyStart);
         constexpr double expectedDb[] = { -2.947, -4.870, -1.237, -0.353, -4.854, -0.752 };
@@ -130,7 +130,7 @@ TEST (osc4_off_leaves_heavy_patch_bit_identical_and_matches_osc3_when_soloed)
     // 1. Changing osc4 parameters while osc4.on == 0 must leave heavy patch output bit-identical.
     auto renderHeavy = [] (bool dirtyOsc4Off)
     {
-        auto e = createSynthEngine();
+        auto e = createEngine();
         bench::applyHeavyPatch (*e);
         if (dirtyOsc4Off)
         {
@@ -152,7 +152,7 @@ TEST (osc4_off_leaves_heavy_patch_bit_identical_and_matches_osc3_when_soloed)
     // 2. Same deterministic wavetable settings on Osc 3 alone vs Osc 4 alone render bit-identically.
     auto renderOsc = [] (const char* prefix)
     {
-        auto e = createSynthEngine();
+        auto e = createEngine();
         set (*e, "osc1.on", 0.0f);
         set (*e, (std::string (prefix) + ".on").c_str(), 1.0f);
         set (*e, (std::string (prefix) + ".wavetable").c_str(), 5.0f);
@@ -175,7 +175,7 @@ TEST (heavy4_and_heavy4sub_variants_render_finite_nonzero_audio)
 {
     for (int variant = 0; variant < 2; ++variant)
     {
-        auto e = createSynthEngine();
+        auto e = createEngine();
         if (variant == 0)
             bench::applyHeavyPatch4 (*e);
         else

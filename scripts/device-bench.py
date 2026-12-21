@@ -8,7 +8,7 @@
 #       ARCH arm32 (MPC Key 61) | arm64 (MPC XL). Builds the targets of the current checkout (Release, GNU cross compiler of Debian 12 in Docker, libstdc++ linked
 #       statically, glibc dynamic like the plugin) into OUTDIR/ARCH/<target>. Needs `docker`.
 #   device-bench.py run DEVICE OUTDIR --bin NAME=FILE... [--content DIR] [--seq LABEL:BIN:ARGS]... [--abba LABEL BIN ROUNDS ARGS_A ARGS_B]... [--env K=V]...
-#       DEVICE key61 | xl. Takes the device lock (mkdir DEVICE-LOCK; waits 60 s, up to 15 times), stages the binaries and the preset folder under /tmp/measure-round
+#       DEVICE key61 | xl. Takes the device lock (per model, waits 60 s, up to 15 times), stages the binaries and the preset folder under /tmp/measure-round
 #       of the device, runs the sequence in the order given (ARGS is one shell word list; $D is the stage folder, $D/presets the factory presets), writes
 #       --abba expands to ROUNDS times A, B, A (the label gets -rN-A1, -rN-B, -rN-A2), run after the --seq items.
 #       OUTDIR/LABEL.txt per run, removes the stage and releases the lock, also on failure. Prints one line per run: label, exit code, seconds.
@@ -29,11 +29,14 @@ import sys
 import time
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-LOCK = pathlib.Path(os.environ.get("MPC_TOOLS") or ROOT.parent / ".hw-local" / "mpc-tools") / "DEVICE-LOCK"   # a directory in the device tools folder (MPC_TOOLS)
+sys.path.insert(0, str(ROOT / "scripts"))
+from device_config import address, lock_name  # noqa: E402
+from workspace_path import find as workspace_path  # noqa: E402
+
+TOOLS = pathlib.Path(os.environ.get("MPC_TOOLS") or workspace_path("mpc-tools"))
 IMAGE = "debian:12-slim@sha256:734a72b3d6142a71993b4bc580ca01d8ca687f77a2c422d96a961d3376b179bc"
 STAGE = "/tmp/measure-round"
-os.environ.setdefault("MPC_TOOLS", str(LOCK.parent))
-SSH = ["ssh", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null", "-o", "LogLevel=ERROR", "-o", "ConnectTimeout=8"]
+SSH = ["ssh"] + subprocess.check_output(["bash", str(ROOT / "scripts/device-env.sh"), "--ssh-options"], text=True).split()
 BUILD = r'''
 set -euo pipefail
 case "$ARCH" in
@@ -51,35 +54,27 @@ for t in $TARGETS; do f="$(find /build -name "$t" -type f -perm -u+x | head -1)"
 '''
 
 
-def device_host(device):
-    name = {"key61": "MPC_K61_HOST", "xl": "MPC_XL_HOST"}[device]
-    return subprocess.check_output(["bash", str(ROOT / "scripts/device-env.sh"), name], text=True).strip()
-
-
-def ssh_args(device):
-    extra = ["-o", "PreferredAuthentications=publickey,none"] if device == "xl" else []
-    return SSH + extra + [device_host(device)]
-
-
-def take_lock():
+def take_lock(device):
+    lock = TOOLS / lock_name(device)
+    TOOLS.mkdir(parents=True, exist_ok=True)
     for _ in range(15):
         try:
-            LOCK.mkdir()
-            return
+            lock.mkdir()
+            return lock
         except FileExistsError:
             time.sleep(60)
-    sys.exit("DEVICE-LOCK is held after 15 tries: stop")
+    sys.exit(f"{lock.name} is held after 15 tries: stop")
 
 
-def release_lock():
+def release_lock(lock):
     try:
-        LOCK.rmdir()
+        lock.rmdir()
     except OSError:
         pass
 
 
-def remote(device, command, stdin=None):
-    return subprocess.run(ssh_args(device) + [command], stdin=stdin, capture_output=True, text=False)
+def remote(host, command, stdin=None):
+    return subprocess.run(SSH + [host, command], stdin=stdin, capture_output=True, text=False)
 
 
 def cmd_build(a):
@@ -89,7 +84,7 @@ def cmd_build(a):
     tree.mkdir(exist_ok=True)
     env = ["-e", "ARCH=" + a.arch, "-e", "TARGETS=" + " ".join(a.targets), "-e", "JOBS=" + str(a.jobs), "-e", "HOST_UID=%d" % os.getuid(), "-e", "HOST_GID=%d" % os.getgid()]
     run = ["docker", "run", "--rm", "-v", f"{ROOT}:/src:ro", "-v", f"{tree}:/build", "-v", f"{out}:/out"] + env + [IMAGE, "bash", "-c", BUILD]
-    r = subprocess.run((["bash", os.environ["BUILDSLOT"]] if os.environ.get("BUILDSLOT") else []) + run, capture_output=True, text=True)
+    r = subprocess.run([str(ROOT / "scripts/slot-run.sh")] + run, capture_output=True, text=True)
     if r.returncode != 0:
         print("\n".join(r.stdout.splitlines()[-40:] + r.stderr.splitlines()[-20:]))
         sys.exit(1)
@@ -101,17 +96,18 @@ def cmd_run(a):
     out.mkdir(parents=True, exist_ok=True)
     bins = dict(b.split("=", 1) for b in a.bin)
     content = pathlib.Path(a.content or ROOT / "content")
-    take_lock()
+    host = address(a.device)
+    lock = take_lock(a.device)
     failed = False
     try:
-        remote(a.device, f"rm -rf {STAGE}; mkdir -p {STAGE}")
+        remote(host, f"rm -rf {STAGE}; mkdir -p {STAGE}")
         for name, path in bins.items():
             with open(path, "rb") as f:
-                r = remote(a.device, f"cat > {STAGE}/{name} && chmod +x {STAGE}/{name}", stdin=f)
+                r = remote(host, f"cat > {STAGE}/{name} && chmod +x {STAGE}/{name}", stdin=f)
             if r.returncode != 0:
                 sys.exit("could not stage " + name)
         tar = subprocess.Popen(["tar", "-C", str(content), "--exclude", "._*", "-cf", "-", "presets", "factory-samples"], stdout=subprocess.PIPE, env={**os.environ, "COPYFILE_DISABLE": "1"})
-        r = remote(a.device, f"tar -C {STAGE} -xf - && mkdir -p {STAGE}/content && mv {STAGE}/factory-samples {STAGE}/content/com.safian.synthyboy.factory-samples", stdin=tar.stdout)
+        r = remote(host, f"tar -C {STAGE} -xf - && mkdir -p {STAGE}/content && mv {STAGE}/factory-samples {STAGE}/content/com.safian.synthyboy.factory-samples", stdin=tar.stdout)
         if r.returncode != 0:
             sys.exit("could not stage the presets")
         envs = " ".join(a.env)
@@ -122,27 +118,30 @@ def cmd_run(a):
         for label, binary, args in runs:
             t0 = time.time()
             cmd = f"cd {STAGE} && D={STAGE} SYNTHYBOY_CONTENT_DIR={STAGE}/content {envs} ./{binary} {args.replace('$D', STAGE)}"
-            r = remote(a.device, cmd)
+            r = remote(host, cmd)
             (out / (label + ".txt")).write_bytes(r.stdout + r.stderr)
             print("%s exit %d %.0f s" % (label, r.returncode, time.time() - t0))
             failed = failed or r.returncode != 0
     finally:
-        remote(a.device, f"rm -rf {STAGE}")
-        release_lock()
+        try:
+            remote(host, f"rm -rf {STAGE}")
+        finally:
+            release_lock(lock)
     sys.exit(1 if failed else 0)
 
 
 def cmd_shell(a):
-    take_lock()
+    host = address(a.device)
+    lock = take_lock(a.device)
     try:
         if a.command.startswith("@"):
             with open(a.command[1:], "rb") as f:
-                r = remote(a.device, "sh -s", stdin=f)
+                r = remote(host, "sh -s", stdin=f)
         else:
-            r = remote(a.device, a.command)
+            r = remote(host, a.command)
         sys.stdout.write(r.stdout.decode(errors="replace") + r.stderr.decode(errors="replace"))
     finally:
-        release_lock()
+        release_lock(lock)
     sys.exit(r.returncode)
 
 

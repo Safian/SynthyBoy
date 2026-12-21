@@ -10,6 +10,7 @@
 #include <filesystem>
 #include <map>
 
+#include "safe_path.h"
 #include "sha256.h"
 #include "synthyboy/content_pack.h"
 #include "synthyboy/content_store.h"
@@ -51,20 +52,13 @@ bool skipName (const std::string& name)
     return name.empty() || name[0] == '.' || name == "lost+found" || name == "System Volume Information";
 }
 
-/** The text of a state reference may not hold a drive, a back slash or a control character and is at most kMaxContentStringBytes long (content_state.h): a file that would make the state refuse
+/** The text of a state reference must pass the shared path and plain-string rules (safe_path.h): a file that would make the state refuse
     its whole content section is refused here with a reason. */
 std::string storableRefusal (const std::string& pack, const std::string& file, const std::string& title)
 {
-    auto bad = [] (const std::string& s)
-    {
-        for (const char c : s)
-            if (c == ':' || c == '\\' || static_cast<unsigned char> (c) < 0x20)
-                return true;
-        return false;
-    };
     if (file.size() > kMaxContentStringBytes || pack.size() > kMaxContentStringBytes || title.size() > kMaxContentStringBytes)
         return "the name is too long";
-    if (bad (file) || bad (pack) || bad (title))
+    if (! isSafeRelativePath (pack, true) || ! isSafeRelativePath (file) || ! isPlainContentString (title))
         return "the name has a character that cannot be kept (: or \\)";
     return {};
 }
@@ -364,18 +358,34 @@ size_t WavetableCatalogue::entryCount() const noexcept
 
 int WavetableCatalogue::findFile (const std::string& pack, const std::string& file, int& entry) const noexcept
 {
+    // Match the store's WAV-to-FLAC fallback without allocating in this noexcept lookup.
+    // An exact entry in any category takes precedence over a compressed copy.
+    const size_t dot = file.rfind ('.');
+    const bool wav = dot != std::string::npos && file.size() - dot == 4
+        && std::tolower (static_cast<unsigned char> (file[dot + 1])) == 'w'
+        && std::tolower (static_cast<unsigned char> (file[dot + 2])) == 'a'
+        && std::tolower (static_cast<unsigned char> (file[dot + 3])) == 'v';
+    int fallback = -1;
+    entry = -1;
     for (size_t c = 0; c < categories.size(); ++c)
         for (size_t i = 0; i < categories[c].entries.size(); ++i)
         {
             const WavetableEntry& e = categories[c].entries[i];
-            if (e.isFile() && e.ref.pack == pack && e.ref.file == file)
+            if (! e.isFile() || e.ref.pack != pack)
+                continue;
+            if (e.ref.file == file)
             {
                 entry = static_cast<int> (i);
                 return static_cast<int> (c);
             }
+            if (wav && fallback < 0 && e.ref.file.size() == dot + 5 && e.ref.file.compare (0, dot, file, 0, dot) == 0
+                && e.ref.file.compare (dot, 5, ".flac") == 0)
+            {
+                fallback = static_cast<int> (c);
+                entry = static_cast<int> (i);
+            }
         }
-    entry = -1;
-    return -1;
+    return fallback;
 }
 
 int WavetableCatalogue::findBuiltin (int choice, int& entry) const noexcept

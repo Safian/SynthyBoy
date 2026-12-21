@@ -30,6 +30,17 @@ struct CellPlan
     int blitAt[2] = { -1, -1 };            // the op (the begin of the first cell of the layer) at which the layer goes onto the picture
     int box[2][4] = {};                    // the union rectangle of the layer's cells
     bool layer[2] = { false, false };
+
+    // Retain scratch capacity across frames, including an invalid scene.
+    void reset() noexcept
+    {
+        cells.clear(); inCell.clear();
+        for (int l = 0; l < 2; ++l)
+        {
+            blitAt[l] = -1; layer[l] = false;
+            for (int& v : box[l]) v = 0;
+        }
+    }
 };
 
 /** Finds the cells. A drawing op that is not in a cell, after the first cell of a layer, starts the next layer (at most two: a cell after a second such group makes the whole scene uncached). false (and an
@@ -100,10 +111,10 @@ inline bool planCellsImpl (const SceneData& s, CellPlan& plan)
 
 inline bool planCells (const SceneData& s, CellPlan& plan)
 {
-    plan = CellPlan();
+    plan.reset();
     if (detail::planCellsImpl (s, plan))
         return true;
-    plan = CellPlan();
+    plan.reset();
     return false;
 }
 
@@ -153,21 +164,29 @@ inline void layerDamage (const std::vector<CellKey>& before, const std::vector<C
     out.clear();
     // a cell is the same when a cell with the same rectangle and hash was in the layer before (each old cell once): a cell that was inserted or taken away does not make the cells after it look changed.
     // The cells keep their order in a scene, so what is unchanged keeps its place over / under what is.
-    std::vector<char> used (before.size(), 0);
-    for (const CellKey& k : now)
+    // The unchanged prefix is exactly what the original greedy matcher would consume.
+    // In particular an unchanged frame needs only one linear pass and no scratch allocation.
+    size_t prefix = 0;
+    while (prefix < before.size() && prefix < now.size() && before[prefix] == now[prefix])
+        ++prefix;
+    if (prefix == before.size() && prefix == now.size())
+        return;
+    std::vector<char> used (before.size() - prefix, 0);
+    for (size_t i = prefix; i < now.size(); ++i)
     {
+        const CellKey& k = now[i];
         bool found = false;
-        for (size_t j = 0; j < before.size() && ! found; ++j)
-            if (! used[j] && before[j] == k)
+        for (size_t j = prefix; j < before.size() && ! found; ++j)
+            if (! used[j - prefix] && before[j] == k)
             {
-                used[j] = 1;
+                used[j - prefix] = 1;
                 found = true;
             }
         if (! found)
             out.push_back ({ k.x0, k.y0, k.x1, k.y1 });
     }
-    for (size_t j = 0; j < before.size(); ++j)
-        if (! used[j])
+    for (size_t j = prefix; j < before.size(); ++j)
+        if (! used[j - prefix])
             out.push_back ({ before[j].x0, before[j].y0, before[j].x1, before[j].y1 });
     mergeBoxes (out, maxBoxes);
 }

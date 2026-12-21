@@ -14,9 +14,9 @@
         },
         {
           "presentation": "sample",
-          "caption": "Osc · TUNE (the label above the field)",
-          "file": "catalog-name-value-caption-above.png",
-          "alt": "Native name-value field, the label above the field on the left"
+          "caption": "Osc · TUNE (name and value inside the field)",
+          "file": "catalog-name-value-inline.png",
+          "alt": "Native rounded field containing the name, separator and value"
         }
       ]
     }

@@ -67,10 +67,8 @@ public:
     double sampleRate() const noexcept { return sampleRate_; }
 
     int rootNote() const noexcept { return rootNote_; }
-    void setRootNote (int note) noexcept { rootNote_ = note; }
 
     float fineTuneCents() const noexcept { return fineTuneCents_; }
-    void setFineTuneCents (float cents) noexcept { fineTuneCents_ = cents; }
 
     int numMipLevels() const noexcept { return numMipLevels_; }
 

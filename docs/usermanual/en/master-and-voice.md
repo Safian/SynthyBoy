@@ -1,79 +1,81 @@
 # Master and voice control
 
-Ranges and defaults are checked against `core/src/param_table.cpp`; the limiter against `core/include/synthyboy/output_stage.h`; the device voice caps against `core/include/synthyboy/quality.h` and `shell-mpc/device_profile.h`.
+Use **Master** for the overall level, pitch, glide and note priority. Press the same function key again to reach **Tuning** and then **Voice**. Tuning sets the scale and expression inputs. Voice changes the character of successive notes.
 
 ## Master
 
-Use **Master** and **Tuning** in the bottom navigation to switch between the main controls and **Tuning & MPE**.
-
 ### MAIN side
 
-<!-- numbered-control-links -->
+![Master output, pitch, voices and glide](../../screens/master.jpg)
 
-**Control reference** · [Master](../controls/master.md)
+[Numbered Master controls](../controls/master.md)
 
-<!-- /numbered-control-links -->
+**Output.** Play the loudest chord in your part and watch the left and right peak meters. If **CLIP** lights up, lower **VOLUME**, tap the indicator to clear it and repeat the chord.
 
-| Block | Control | Range and default |
-| :--- | :--- | :--- |
-| OUTPUT | meters L and R | the master peak |
-| | VOLUME | Master Volume -60 .. +6 dB, default -12 |
-| | SPREAD | Stereo Spread 0 .. 100 percent, default 100 |
-| | STEREO | Stereo Routing 0 .. 100 percent, default 100 |
-| | VOICE OVERRIDE | LED list: Kill / Steal |
-| | LIMIT | off by default. When on, the output has a look-ahead of 3 ms and a peak ceiling at -0.5 dBFS |
-| | QUALITY | NO SMOOTHING (parameter changes jump at once instead of gliding; stored in the preset); OVERSAMPLE 4X (cleans up high notes of the wavetable oscillator; costs more processing — remains toggleable on Gen 1 MPC models such as the MPC Key 61, where it is still under performance testing and may cause crackles on demanding patches) |
-| PITCH | TUNE | -100 .. +100 cents |
-| | TRANSPOSE | -48 .. +48 semitones |
-| | BEND UP, BEND DOWN | 0 .. 24 semitones, default 2; the **LINK** switch makes the down range follow the up range |
-| VOICES | POLY | polyphony 1 .. 32, default 16; see below for the device limit |
-| | LEGATO, POLY LEG, PHASE LEG | LED switches |
-| | VEL TRACK | -100 .. +100 percent, default 100 |
-| | SAME NOTE | LED list: Steal, Stack, Ignore |
-| | STEAL | LED list: Newest, Oldest, Highest, Lowest, Velocity |
-| | PAD PRESS, PAD % | the pad-pressure switch (default off) and its amount (default 35 percent); see below |
-| GLIDE | GLIDE | portamento time 0 .. 8000 ms |
-| | SLOPE | -8 .. +8 |
-| | ALWAYS, SCALED | LED switches: Portamento Always, and Scaled By Interval |
+- **VOLUME** ranges from −60 to +6 dB and starts at −12 dB.
+- **SPREAD** controls stereo width. **STEREO** controls routing between the two channels. Both range from 0 to 100% and start at 100%.
+- **LIMIT** is off by default. Turning it on adds 3 ms of look-ahead and caps plugin peaks at −0.5 dBFS. Check levels again after any MPC effects.
+- **NO SMOOTHING** makes parameter changes immediate. The preset stores this switch.
+- **OVERSAMPLE 4X** can clean up high wavetable notes at an extra processing cost. If a busy patch crackles on Key 61, switch it off and compare the same phrase.
 
-**Voices and the device.** The requested polyphony is subject to the [device cap](../quality-and-devices.md#at-a-glance).
+**Pitch.** Use **TUNE** for fine adjustment (±100 cents) and **TRANSPOSE** for whole semitones (±48). **BEND UP** and **BEND DOWN** each cover 0–24 semitones and start at 2. Turn **LINK** off for independent ranges. Try 2 up and 12 down for a small upward bend and an octave dive.
 
-**Output limiter.** LIMIT is off by default. When it is on, the plugin keeps its output under the -0.5 dBFS ceiling. To confirm on the device: whether the MPC's own output stage still clips after the plugin when LIMIT is off.
+**Voices.** **POLY** requests 1–32 simultaneous voices and starts at 16. The [device limit](../quality-and-devices.md#at-a-glance) still applies. Watch the voice count while holding the sustain pedal.
+
+| Control | What to listen for |
+| --- | --- |
+| VOICE OVERRIDE | Turn LEGATO off and play past the voice limit. Tap **Kill** to fade out a voice and start the new note on a spare voice when available. Tap **Steal** to reuse the chosen voice. |
+| LEGATO, POLY LEG, PHASE LEG | Overlap notes to hear the transition. These switches control legato, polyphonic legato and phase inheritance where supported. |
+| VEL TRACK | Compare soft and hard strikes. The range is −100 to +100%, starting at +100%. |
+| SAME NOTE | Tap **Steal** to replace a repeated pitch, **Stack** to let both strikes sound or **Ignore** to skip the new strike. |
+| STEAL PRIORITY | Open the list to choose which held notes to keep at the voice limit. **Newest**, **Oldest**, **Highest** and **Lowest** favour those notes. **Velocity** favours harder strikes. Released voices go first, followed by notes held only by the sustain pedal. |
+| PAD PRESS, PAD % | [Open Filter 1 with pad pressure](../mpce-pads.md#using-pad-pressure). |
+
+**Glide.** **GLIDE** sets the slide time from 0 to 8,000 ms. **SLOPE** shapes the transition from −8 to +8. **ALWAYS** applies the slide to detached notes as well. **SCALED** varies the time with the pitch interval.
+
+**Try a sliding bass.** Load **Init**, set **POLY** to 1, **GLIDE** to 120 ms and **ALWAYS** on. Alternate C2 and G2 without overlapping. Listen for the pitch sliding between the notes. Return **GLIDE** to 0 ms to hear a direct jump.
 
 ### TUNING & MPE side
 
-<!-- numbered-control-links -->
+![Scale, reference pitch and MPE settings](../../screens/tuning.jpg)
 
-**Control reference** · [Tuning](../controls/tuning.md)
+[Numbered Tuning controls](../controls/tuning.md)
 
-<!-- /numbered-control-links -->
+- In **SCALE**, open the **TYPE** list to choose the allowed notes. Tap a white or black key on the on-screen piano to set **KEY**. The highlighted key shows the root. To set it from a pad or key, stop playback, tap **ACTIVATE SCALE INPUT** and play a note. The note sets **KEY** without sounding. Tap **KEY MODE · TAP TO DISARM** to play normally while stopped.
+- During playback or recording, **Paused - stop to set KEY** appears and notes play normally. Stop to resume root selection. **Paused - transport unknown** means the MPC has not confirmed that playback is stopped. Notes still play and you can choose **KEY** on screen.
+- **Conform** moves incoming pitches to the nearest scale note. **Mark only** keeps the original pitches.
+- In **TUNING**, tap **12-TET**, **Pythagorean**, **Just intonation** or **User file** to select a temperament. User file uses Scala tuning already stored in the preset. Turn **A4 HZ** to change the reference from 400 to 480 Hz. Double-tap the dial to open a larger knob with the current frequency. Tap outside it to return. The default is 440 Hz.
+- Standalone MPC uses local tuning. External MTS-ESP and NOTE-ON controls are unavailable.
 
-- **SCALE** selects the allowed notes. **KEY** sets the root from C to B. You can also set the root from a played note using **ACTIVATE SCALE INPUT**. **Conform** moves incoming notes to the nearest note in the scale. **Mark only** plays the incoming pitches as-is.
-- **TUNING** selects 12-TET, Pythagorean, Just intonation or User file. **A4 HZ** sets the local reference from 400 to 480 Hz, with 440 Hz as default. User file uses Scala tuning already stored in the preset. **MTS-ESP** and **NOTE-ON** require an external tuning source, which the standalone package does not connect to.
-- **MPE:** MPE on or off; MPE BEND 1 .. 96 semitones, default 48; XYZ TO MACROS (LED list: Off, XYZ, YZ; XYZ moves Macro 1, 2 and 3, YZ moves Macro 1 and 2); Y TO WHEEL, BEND TO X and Y BIPOLAR (LED switches).
+**Try A minor.** Set **KEY** to A and **TYPE** to Natural Minor. Alternate C and C♯ in **Mark only**, then switch to **Conform**. C stays in tune with the scale. C♯ moves to a neighbouring scale note. Return to Chromatic for unrestricted playing.
+
+**External MPE controller.** Enable **MPE** and match **MPE BEND** to your controller's per-note bend range (1–96 semitones, default 48). Tap one of the three rows under **XYZ TO MACROS**.
+
+- **Off** leaves the macros under knob control.
+- **XYZ TO MACROS 1, 2, 3** sends X to Macro 1, Y to Macro 2 and Z to Macro 3.
+- **YZ TO MACROS 1, 2** sends Y to Macro 1 and Z to Macro 2.
+
+**Y TO WHEEL** sends Y to the modulation wheel, **BEND TO X** maps pitch bend to X, and **Y BIPOLAR** lets Y move both ways around centre. Turning MPE off releases the macros to their knobs and restores the last CC1 wheel value. Turning it back on reuses the saved expression settings.
 
 ### Pad pressure (MPC XL pads)
 
-See [using pad pressure](../mpce-pads.md#using-pad-pressure) for the preset and project-wide routes.
+For the built-in pads, turn **Full Level** off. Use [pad pressure](../mpce-pads.md#using-pad-pressure) to control a single preset or apply the same filter response across presets.
 
 ## Voice control
 
-<!-- numbered-control-links -->
+![Voice sequence with eight steps and six selectable rows](../../screens/voice.jpg)
 
-**Control reference** · [Voice](../controls/voice.md)
+[Numbered Voice controls](../controls/voice.md)
 
-<!-- /numbered-control-links -->
+Each new note advances one step. A chord takes one step per note. The sequence wraps after **LENGTH** and restarts from step 1 when plugin audio starts again, for example after loading a project.
 
-Voice control is a sequencer of per-voice offsets: eight steps and six rows. Every new note takes the next step, so a chord or a run of notes gets slightly different pan, tuning, filter or envelope times for each voice. That is what makes a pad or a unison sound alive instead of identical copies.
+**Try alternating stereo positions.** With **Init** loaded and stereo monitoring, open **Voice**, turn **ENABLE** on and set **LENGTH** to 2. Choose **PAN** and set step 1 to −40% and step 2 to +40%. Leave **OSC A** selected under **PAN / DETUNE TARGETS**. Play the same short note four times. Each strike should switch sides. Turn **ENABLE** off to compare.
 
-- **Header:** **STEP** (1 .. 8: which step the Q-Link edits); **ROW** (a LED list of PAN, DETUNE, CUTOFF, ENV, MOD 1 and MOD 2); **LENGTH** (1 .. 8 steps).
-- **Grid:** eight columns. A touch sets a step to the height of your finger; a drag across the columns draws through them. The middle line is zero. The step a sounding voice plays is lit.
-  - PAN -100 .. +100 percent; DETUNE -100 .. +100 cents; CUTOFF -100 .. +100 percent; ENV (envelope time) -100 .. +100 percent; MOD 1 and MOD 2 -100 .. +100 percent.
-- **Strip** under the grid: the six values of the selected step.
-- **RANDOM:** PAN 0 .. 100 percent, DETUNE 0 .. 100 cents, CUTOFF 0 .. 100 percent, ENV 0 .. 100 percent, and the **10x DETUNE** switch.
-- **SCALING:** ENV TIME and LFO TIME 25 .. 400 percent (default 100); LFO TIME MODE (LED list: Percent, Rate).
-- **TARGETS:** LED switches OSC A, OSC B, OSC C, OSC D and NOISE, all on by default: the sources the voice control acts on.
+- **STEP** selects which of the eight steps the Q-Link edits. **ROW** selects PAN, DETUNE, CUTOFF, ENV, MOD 1 or MOD 2. Turn the knob for the step you want to change, or use Q4 for the selected step. The strip below shows all six values for the selected step.
+- **PAN**, **CUTOFF**, **ENV** (envelope time), **MOD 1** and **MOD 2** range from −100 to +100%. **DETUNE** ranges from −100 to +100 cents. Zero is neutral.
+- **RANDOM** varies PAN, CUTOFF and ENV by 0–100% and DETUNE by 0–100 cents. **10× DETUNE** multiplies its range by ten.
+- **SCALING** adjusts envelope and LFO timing from 25 to 400%, default 100%. Under **LFO MODE**, tap **Percent** to scale **LFO TIME** or **Rate** to scale **LFO RATE**. At 200%, Percent doubles the cycle length and Rate doubles the speed.
+- **PAN / DETUNE TARGETS** selects Osc A–D and Noise independently. All start on. These switches apply only to sequenced and random pan and detune. Shared cutoff, envelope and LFO scaling and the Voice Mod sources remain active.
+- **ENABLE** bypasses all Voice processing when off, including Voice Index, Voice Mod 1 and Voice Mod 2 routes and auxiliary assignments. The other controls lock. Turn it back on to restore your settings and routes.
 
-**How the steps are used.** Note 1 plays step 1, note 2 step 2, and after LENGTH steps the sequence starts again. A chord takes one step per note. The count starts again from step 1 when the plugin's audio starts again, for example after a project load.
-
-To confirm on the device: the RANDOM and SCALING effects on a sustained chord.
+[Mod matrix](mod-matrix.md) · [Device limits](../quality-and-devices.md) · [User manual](../README.md)

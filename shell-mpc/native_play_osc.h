@@ -15,6 +15,9 @@ enum Layout { Hidden, AbcWave, AbcContent, Noise, kLastLayout = Noise };
 constexpr int kSources = osc::kLastSource, kHandles = 1 + kSources * kFields;
 constexpr int kLastView = 9;
 
+// The compact bipolar dial controls the Noise filter or the selected oscillator's pan.
+constexpr Field outputDial (int source) noexcept { return source == kSources ? Second : Pan; }
+
 struct State
 {
     int source = 0, layout = Hidden, variant = 0;

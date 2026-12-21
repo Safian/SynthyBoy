@@ -4,6 +4,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
 import re
+import subprocess
 import sys
 from pathlib import Path
 from typing import Optional, Tuple
@@ -46,6 +47,13 @@ def load(repo_root: Optional[Path] = None) -> Tuple[str, int, int, str]:
     vst2_int, four_part_text = parse_version_build(version_text, build)
 
     return version_text, build, vst2_int, four_part_text
+
+
+def at_revision(revision: str) -> str:
+    """The four-part version text of mpc-package/version.xml at a source revision of this repository; the checkout's own when git does not know the revision."""
+    shown = subprocess.run(["git", "-C", str(ROOT), "show", f"{revision}:mpc-package/version.xml"], capture_output=True, text=True)
+    m = re.search(r"<version>\s*(\d+\.\d+\.\d+\.\d+)\s*</version>", shown.stdout) if shown.returncode == 0 else None
+    return m.group(1) if m else load()[3]
 
 
 if __name__ == "__main__":

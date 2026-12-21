@@ -77,18 +77,6 @@ inline int scaled (int native, int instrumentedValue)
     return instrumented() ? (instrumentedValue < 1 ? 1 : instrumentedValue) : native;
 }
 
-/** setenv / unsetenv that also build with MSVC (the CRT has _putenv_s only). */
-inline void setEnv (const char* name, const char* value)
-{
-    setenv (name, value, 1);
-}
-
-inline void unsetEnv (const char* name)
-{
-    unsetenv (name);
-}
-
-
 /** The quick / full split of the heavy test cases. Default (SB_TEST_FULL unset, empty or 0): the quick development run, in which a heavy case may use a smaller amount of work or skip a
     multi minute sweep, but only through skipInQuick () / quickScaled () below, which print a "[ SKIP-QUICK ]" line each and are counted in the summary of main (never silently).
     SB_TEST_FULL=1: every case runs exactly as it always did. The ctest entries "<name>_full" run the binaries that have such cases with SB_TEST_FULL=1 (label slow). */

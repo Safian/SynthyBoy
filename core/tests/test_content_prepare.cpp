@@ -43,7 +43,7 @@ std::vector<uint8_t> tableWav (int seed)
 
 std::unique_ptr<IEngine> makeEngine()
 {
-    auto e = createSynthEngine();
+    auto e = createEngine();
     Quality q = qualityForTier (Tier::low);
     q.realtime = false;
     e->prepare (kSr, 256, q);

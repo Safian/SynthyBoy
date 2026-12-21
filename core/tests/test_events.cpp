@@ -84,7 +84,7 @@ TEST (midi_translation)
     CHECK_EQ (e.key, -1);
     CHECK_EQ (e.channel, 4);
 
-    // GROUPA1 (WP-09): CC 10 (pan) is the X axis of an MPE member channel
+    // CC 10 (pan) is the X axis of an MPE member channel
     const uint8_t panMsg[] = { 0xB3, 10, 127 }, panCentre[] = { 0xB3, 10, 0 };
     CHECK (translateMidiMessage (panMsg, 3, 0, e));
     CHECK_EQ (e.type, Event::NoteExpression);
@@ -139,13 +139,13 @@ TEST (sustain_pedal_keeps_released_notes_sounding)
     for (const auto& c : sbtest::engineCases())
     {
         sbtest::Context ctx (c.name);
-        auto probe = sbtest::makeEngine (c);
+        auto probe = sbtest::makeEngine();
 
         const int total = static_cast<int> (4.0 * kSr);
         const size_t late = static_cast<size_t> (2.0 * kSr), end = static_cast<size_t> (3.0 * kSr);
 
         // without the pedal the note is silent two seconds after its note-off
-        auto a = sbtest::makeEngine (c);
+        auto a = sbtest::makeEngine();
         sineSetup (*a);
         const auto released = sbtest::render (*a, { noteOn (0, 69), noteOff (static_cast<int> (0.25 * kSr), 69) }, total, 512);
         CHECK (sbtest::allFinite (released.left));
@@ -153,7 +153,7 @@ TEST (sustain_pedal_keeps_released_notes_sounding)
         CHECK_EQ (a->activeVoices(), 0);
 
         // with the pedal down the note sounds on: the same stream, only the pedal differs
-        auto b = sbtest::makeEngine (c);
+        auto b = sbtest::makeEngine();
         sineSetup (*b);
         const auto held = sbtest::render (*b, { sustain (0, true), noteOn (0, 69), noteOff (static_cast<int> (0.25 * kSr), 69) }, total, 512);
         const double heldRms = sbtest::rmsOf (held.left, late, end);
@@ -162,7 +162,7 @@ TEST (sustain_pedal_keeps_released_notes_sounding)
         CHECK (b->activeVoices() >= 1);
 
         // lifting the pedal releases it: silent after the tail
-        auto d = sbtest::makeEngine (c);
+        auto d = sbtest::makeEngine();
         sineSetup (*d);
         const int lift = static_cast<int> (1.0 * kSr);
         const auto lifted = sbtest::render (*d, { sustain (0, true), noteOn (0, 69), noteOff (static_cast<int> (0.25 * kSr), 69), sustain (lift, false) },
@@ -172,13 +172,13 @@ TEST (sustain_pedal_keeps_released_notes_sounding)
         CHECK_EQ (d->activeVoices(), 0);
 
         // the pedal is per channel: a pedal on channel 1 does not hold a note of channel 0
-        auto f = sbtest::makeEngine (c);
+        auto f = sbtest::makeEngine();
         sineSetup (*f);
         const auto other = sbtest::render (*f, { sustain (0, true, 1), noteOn (0, 69), noteOff (static_cast<int> (0.25 * kSr), 69) }, total, 512);
         CHECK_EQ (sbtest::peak (other.left, late, end), 0.0f);
 
         // channel < 0 means every channel
-        auto g = sbtest::makeEngine (c);
+        auto g = sbtest::makeEngine();
         sineSetup (*g);
         Event all = sustain (0, true);
         all.channel = -1;
@@ -192,7 +192,7 @@ TEST (per_note_tuning_expression_bends_one_note)
     for (const auto& c : sbtest::engineCases())
     {
         sbtest::Context ctx (c.name);
-        auto e = sbtest::makeEngine (c);
+        auto e = sbtest::makeEngine();
         sineSetup (*e);
         // two notes (A4 on channel 0, and 56 Hz-ish E1 far away); the expression moves only the note it addresses, found by its id
         const int bendAt = static_cast<int> (0.5 * kSr);
@@ -207,7 +207,7 @@ TEST (per_note_tuning_expression_bends_one_note)
         CHECK_NEAR (f1, 880.0, 3.0);
 
         // addressed by key and channel; another channel's note is not touched
-        auto g = sbtest::makeEngine (c);
+        auto g = sbtest::makeEngine();
         sineSetup (*g);
         const auto two = sbtest::render (*g, { noteOn (0, 69, 1.0f, 0), expression (bendAt, Event::Tuning, 12.0f, 69, 3) }, static_cast<int> (1.5 * kSr), 512);
         const auto stay = sbtest::powerSpectrum (two.left, static_cast<size_t> (1.0 * kSr), 16384, 65536);
@@ -221,7 +221,7 @@ TEST (events_with_a_new_type_never_crash_any_engine)
     for (const auto& c : sbtest::engineCases())
     {
         sbtest::Context ctx (c.name);
-        auto e = sbtest::makeEngine (c);
+        auto e = sbtest::makeEngine();
         sbtest::Rng rng (99);
         std::vector<Event> events;
         for (int i = 0; i < 400; ++i)

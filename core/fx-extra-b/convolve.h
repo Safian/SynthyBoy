@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <vector>
 
+#include "../include/synthyboy/convolve_shape.h"
 #include "conv_plan.h"
 #include "fft.h"
 #include "real_fft.h"
@@ -37,8 +38,7 @@ class Convolve
 public:
     static constexpr int kPartitionSize = 128;
     static constexpr int kFftSize = 256;
-    static constexpr int kMaxIrFrames = 524288;
-    static constexpr double kMaxIrSeconds = 10.0;
+    static constexpr int kMaxIrFrames = kConvolveMaxIrFrames;
 
     struct Params
     {
@@ -112,7 +112,6 @@ private:
     };
 
     double m_sampleRate = 48000.0;
-    int m_maxBlock = 512;
 
     RealFft m_realFft[3];
 

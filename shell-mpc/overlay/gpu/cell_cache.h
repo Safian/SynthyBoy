@@ -23,10 +23,15 @@ public:
     static std::vector<CellKey> keysOf (const CellPlan& plan, int l)
     {
         std::vector<CellKey> keys;
+        keysOf (plan, l, keys);
+        return keys;
+    }
+    static void keysOf (const CellPlan& plan, int l, std::vector<CellKey>& keys)
+    {
+        keys.clear();
         for (const CellRef& c : plan.cells)
             if (c.layer == l)
                 keys.push_back ({ c.x0, c.y0, c.x1, c.y1, c.hash });
-        return keys;
     }
     /** The places of layer l to draw again for these keys (empty: nothing changed). */
     void damage (int l, const std::vector<CellKey>& keys, std::vector<DamageRect>& out) const { layerDamage (cells_[l], keys, out); }
@@ -52,9 +57,11 @@ public:
     bool plan (const std::vector<DamageRect>& layerDamage, const std::vector<DamageRect>& live, const int clip[4], int age, bool enabled, int w, int h, std::vector<DamageRect>& out)
     {
         static constexpr size_t kMaxPartialBoxes = 8;
-        std::vector<DamageRect> liveNow = live;
+        auto& liveNow = liveScratch_;
+        liveNow = live;
         mergeBoxes (liveNow, kMaxPartialBoxes);
-        std::vector<DamageRect> now = layerDamage;
+        auto& now = damageScratch_;
+        now = layerDamage;
         now.insert (now.end(), liveNow.begin(), liveNow.end());
         now.insert (now.end(), prevLive_.begin(), prevLive_.end());
         mergeBoxes (now, kMaxPartialBoxes);
@@ -63,10 +70,10 @@ public:
         bool full = false;
         framePaint (now, hist_, count_, age, out, full, kMaxPartialBoxes);
         for (int i = kHistory - 1; i > 0; --i)
-            hist_[i] = hist_[i - 1];
-        hist_[0] = now;
+            hist_[i].swap (hist_[i - 1]);
+        hist_[0].swap (now);
         count_ = std::min (count_ + 1, kHistory);
-        prevLive_ = liveNow;
+        prevLive_.swap (liveNow);
         if (full || clipChanged || ! enabled)
             return false;
         long long area = 0;
@@ -82,7 +89,7 @@ public:
     int historyCount() const noexcept { return count_; }
 
 private:
-    std::vector<DamageRect> hist_[kHistory], prevLive_;
+    std::vector<DamageRect> hist_[kHistory], prevLive_, liveScratch_, damageScratch_;
     int count_ = 0, lastClip_[4] = {};
 };
 

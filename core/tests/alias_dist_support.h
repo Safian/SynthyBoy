@@ -75,7 +75,7 @@ inline aliasm::Result measure (int type, float driveDb, bool fast, bool on)
     return aliasm::measure (y.data() + kSkip, kN, f0(), kFs);
 }
 
-/** The DIST-AA-CHECKSUM line of a type (drive +12 dB, LCG input, order 0, mix 1, 512 samples), the format of core/tests/test_fx.cpp (DIST-CHECKSUM). */
+/** The DIST-AA-CHECKSUM line of a type (drive +12 dB, LCG input, order 0, mix 1, 512 samples), the format of core/tests/test_fx_*.cpp (DIST-CHECKSUM). */
 inline void checksum (int type)
 {
     synthyboy::synth::Distortion dist;

@@ -1,35 +1,37 @@
 # Mixer screen
 
-**Tab:** Mix (`mixer`, function key Mix): one tab body of ten channel strips; no peek tab bar. **Picture:** `../../screens/mixer.jpg`.
+**Tab:** Mix (`mixer`, function key Mix): one tab body of ten channel strips; no peek tab bar. See the [manual](../../usermanual/en/mixer.md) and [screen capture](../../screens/mixer.jpg).
 
 ## What it shows
 
-Ten strips left to right: A, B, C, D, NOISE (`mixerStripSourceFrame`), F1, F2 (`mixerStripFilterFrame`), BUS 1, BUS 2 (`mixerStripBusFrame`, level fader 470 high) and MAIN (`mixerStripMasterFrame`). Each strip (115 x 606) has: the name label, solo and mute buttons with their visual knobs (MAIN: FX enable and master mute), the destination field (`mixerDestination56LabelStyle`), the level fader (`mixerSliderLEVEL254LabelStyle`, 470 for buses and MAIN) with stereo peak meters and clip indicators, and (sources, filters) the pan and the two sends (`mixerSliderPAN56`, `mixerSliderB156`, `mixerSliderB256`, each with an `Inactive` twin).
+Ten strips left to right: A, B, C, D, NOISE, F1, F2, BUS 1, BUS 2 and MAIN. Each strip has a group-coloured name header, native Solo/Mute buttons with independent visual states (MAIN: FX enable and master mute), a destination field, calibrated LEVEL fader with independent left/right peak meters and clip indicators, and two bus sends on sources and filters. Source PAN sets stereo position; filter F-PAN offsets cutoff between channels and has no effect when filtering is bypassed. Generators switched off retain read-only dimmed controls; a bypassed filter passes audio and all its mixer controls remain active. The native strip frames and touch/aperture geometry use matching 115 × 606 rectangles, starting at x=10 with a pitch of 127 and y=10 relative to the tab.
+
+PAN, F-PAN and both sends use one SDK 6.2 `ValueSlider` recipe. Three full vertical dials would displace the fader and stereo meters. Each slot accepts vertical drags over its full area. The disabled source retains two passive labels. Q-Link assignment stays on LEVEL.
 
 ## Definitions
 
-`skin/defs_mixer.json` (13): the four strip frames, the pan and send sliders with their inactive twins, and the three label styles (destination, level 254, level 470).
+`skin/defs_mixer.json`: the four strip frames, pan/send controls, destination label and calibrated source/return faders with read-only inactive variants. Group accents, dial and meter geometry come from `components/sizes.json` and the shared palette. The decorative frame is passive, has no hardware focus or wheel edit, and only its Data handle is mapped; the sibling controls own their own handles.
 
 ## Data
 
-Blocks of `shell-mpc/native_ui_params.h`: `kMixerControl` (`mixer::kSolo`, `kMute`), `kMixerSoloVisual`, `kMixerMuteVisual`, `kMixerStereoBase` (PeakL, PeakR, HoldL, HoldR, ClipL, ClipR per strip). The faders, pans, sends and destinations bind engine parameters directly. The Solo / Mute handles write the engine's masks (`IEngine::setMixerSolo` / `setMixerMute`, bit i = strip i); the masks are part of the state (`ParamValues::mixerMute` / `mixerSolo`, the `"mixer":{"mute":N,"solo":N}` block, omitted when both are 0): `buildStateChunk` reads them from the engine, `applyState` sets them with `setMixerMasks` (a state without the block clears them).
+Blocks of `shell-mpc/native_ui_params.h`: `kMixerControl` (`mixer::kSolo`, `kMute`), `kMixerSoloVisual`, `kMixerMuteVisual`, `kMixerStereoBase` (PeakL, PeakR, HoldL, HoldR, ClipL, ClipR per strip). Faders, pans, sends and destinations bind engine parameters directly. The shell checks generator power again at each Mixer native edit and Q-Link write, rather than relying on the last painted control. Mixer-owned destination lists retain their opener provenance and disallow a selection after the generator is switched off. Direct parameter writes share the VST setParameter path with automation; the inactive-generator guard applies while the Mixer is active, and ordinary off-page writes remain available. The display owner formats direct native values with units and PAN direction. Solo/Mute controls write engine masks, persisted in `ParamValues::mixerMute` / `mixerSolo`; a state without either mask clears it. The shared C++ routing helper is the only owner of derived Solo/Mute visual states. Live routing telemetry describes the effective audio paths of active voices; the authored routing is the fallback before matching telemetry arrives. See [FX modulation](../../dsp-knowledge/fx-modulation.md).
 
 ## Stereo meter readout
 
-Each strip has two native Meter widgets with independent peak and hold, plus two passive clip caps. There is no RMS signal or binding. Source and filter taps sum stereo voice contributions after level and pan, before level-envelope and routing processing. Bus taps include upstream input and are post rack, level and mute but before destination routing. Main reads final stereo output before mono fold. Reading a meter does not modify the audio.
+Each strip has two native Meter widgets with independent peak and hold, plus two passive clip caps. There is no RMS signal or binding. Source and filter taps sum stereo voice contributions after level and pan, before level-envelope and routing processing. Bus taps include upstream input and are post rack, level and mute but before destination routing. Main reads the final stereo engine output before mono fold, the shell make-up gain and limiter. Reading a meter does not modify the audio or voice state. The route snapshot is read directly from the engine by the host presentation, not duplicated in the meter readout.
 
-Each side displays −60…0 dBFS with a 300 ms release. Peaks hold for one second. A raw sample with magnitude at least 1 turns on that side's clip for two seconds. Reset clears the telemetry. Native strips allocate 95 px to the fader, 2 px to its gap and 18 px to the stereo block. Signal artwork is green, amber at −6…−1 dBFS and red at −1…0 dBFS.
+Each side displays −60…0 dBFS with a 300 ms release. Peaks hold for one second. A raw sample with magnitude at least 1 turns on that side's clip for two seconds. Reset clears telemetry. Native strips allocate 91 px to the fader, 2 px to its gap and 22 px to the stereo block (two 10 px meters with a 2 px gap). Signal artwork is green, amber at −6…−1 dBFS and red at −1…0 dBFS.
 
-`mixer_stereo_host` checks signal sides, hold and clip, unaffected audio and read-only parameter behavior. `UiScreenMixerTests.test_true_stereo_meter_contract` verifies the generated Meter, cap and binding counts. `render_mixer_preview.py --meter-readout` uses that test fixture for an offline preview.
+`mixer_stereo_host` checks signal sides, hold and clip, unaffected audio and read-only parameter behavior. `mixer_binding_host` checks bypass behavior, geometry, Q mapping and Solo/Mute presentation. `test_native_mixer_components.py` verifies the meter geometry, passive controls and visual frame contract.
 
 ## Tab exit and page loading
 
-On layout entry (`MixerUi::update`), `inst.setUiFullOpen(!nativeBase())` keeps the ordinary Overlay Instance frame for native root operation. On leaving the tab (`MixerUi::leftTab`, `shell-mpc/overlay/mixer_ui.h:242-251`), `inst.setNativeMixerActive(false)` is set, meters are zeroed, and `inst.setUiFullOpen(false)` is explicitly called to eliminate the Frame-24 exit leak into destination tabs (`d49bca22`).
+On layout entry (`MixerUi::update`), `inst.setUiFullOpen(!nativeBase())` keeps the ordinary Overlay Instance frame for native root operation. On leaving the tab (`MixerUi::leftTab`), the native meter reporting is stopped and meters are zeroed, the Solo/Mute visual bank remains cached, and `inst.setUiFullOpen(false)` restores the ordinary root frame.
 
 ## Q groups
 
-On the XL Q 1 .. Q 10 follow the ten LEVEL faders; the four-knob banks are [A, B, C, D], [NOISE, F1, F2, MAIN], [BUS 1, BUS 2]. PAN, sends and destinations are touch only.
+XL Q1–Q10 are fixed in strip order: A, B, C, D, NOISE, F1, F2, BUS 1, BUS 2, MAIN. Key 61 banks are [A, B, C, D], [NOISE, F1, F2, MAIN], [BUS 1, BUS 2]. PAN, sends and destinations are touch only.
 
 ## C++ owners
 
-`shell-mpc/overlay/mixer_ui.h` (rows, Q banks, meters). In `skin/defs_mixer.json` the strip frames (`panel.skin_picture_frames`), the destination label (`selector.skin_list_cells`) and the two level faders (`fader.skin_level_faders`; `fader.render_strip_ground` draws the four `mixer_strip_*_bg.png` strip grounds with the fader scale) are generated; the pan and send sliders are hand-kept.
+`shell-mpc/overlay/mixer_ui.h` owns LEVEL Q banks, aperture geometry and meter publication; direct touch bindings are owned by the native skin. The plugin publishes Solo/Mute visuals from one cached bank even while hidden. Native definitions and artwork are generated by the component recipes, and the ten strip instances are generated by one Mixer tab builder in `components/native/tabs/tabs.py`. The builder reuses the panel, fader, button, Solo/Mute and meter recipes, resolves actual host handles, and uses the aperture geometry of `MixerUi`.

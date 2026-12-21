@@ -90,7 +90,7 @@ def read_archive(zpath):
     if m['formatVersion']!=2 or m['plugin']!='SynthyBoy' or m['paletteVersion'] not in (1,2):raise ValueError('unsupported format')
     if set(m['files'])!=set(files) or any(sha(b)!=m['files'][n] for n,b in files.items()):raise ValueError('checksum mismatch')
     if m['paletteVersion'] != palette_version(files['colors.json']):raise ValueError('palette version mismatch')
-    if m['listContainer'] not in ('popup','panel'):raise ValueError('invalid list mode')
+    if m['listContainer'] != 'popup':raise ValueError('invalid list mode')
     if contract(files)!=m['uiContractSha256']:raise ValueError('UI contract mismatch')
     for n in ('colors.json','Plugin Skins/TUI.json','Plugin Skins/Q-Links.json'):
         if n not in files:raise ValueError(f'missing {n}')
@@ -164,11 +164,8 @@ def installed(root):
     return root
 
 def active_info(root):
-    data = json.loads((root/"Content/colors.json").read_text())
-    c = data["colors"]
-    if "theme.graph.bg0" not in c: raise ValueError("installed binary/palette must be migrated to palette v2 first")
-    mode = json.loads((root/"Content/sizes.json").read_text())["sizes"]["list.container"]
-    return mode, contract(files_at_active(root))
+    version = palette_version((root/"Content/colors.json").read_bytes())
+    return "popup", contract(files_at_active(root)), version
 
 def files_at_active(root):
     files = {}
@@ -183,24 +180,27 @@ def list_skins(root):
         settings = json.loads((root/"Skins/settings.json").read_text())
         active = skin_filename(settings["activeSkin"]) if settings["version"] == 1 else "Neon.skin"
     except (OSError, ValueError, KeyError, TypeError): active = "Neon.skin"
-    mode, fingerprint = active_info(root)
+    mode, fingerprint, version = active_info(root)
     result = []
     for p in sorted((root/"Skins").glob("*.skin")):
         try:
             if p.is_symlink(): raise ValueError("symlink")
             m = verify(p)
-            compatible = m['paletteVersion'] == 2 and m["uiContractSha256"] == fingerprint and m["listContainer"] == mode
+            compatible = m['paletteVersion'] == version and m["uiContractSha256"] == fingerprint and m["listContainer"] == mode
             result.append(dict(filename=p.name,name=m["name"],active=p.name==active,compatible=compatible))
         except (ValueError, OSError, KeyError, TypeError, zipfile.BadZipFile) as e:
             result.append(dict(filename=p.name,compatible=False,error=str(e)))
     return result
 
 def check_palette(files, root):
-    old = json.loads((root/"Content/colors.json").read_text())["colors"]
-    new = json.loads(files["colors.json"])["colors"]
-    required = {k for k in old if k.startswith("theme.graph.")} | {"surface.canvas"}
-    if any(not isinstance(new.get(k),str) or not re.fullmatch(r"#[0-9a-fA-F]{6}",new[k]) for k in required):
-        raise ValueError("invalid or incomplete GPU palette")
+    old = json.loads((root/"Content/colors.json").read_text())
+    new = json.loads(files["colors.json"])
+    required = set(old["colors"])
+    if any(not isinstance(new["colors"].get(k),str) or not re.fullmatch(r"#[0-9a-fA-F]{6}",new["colors"][k]) for k in required):
+        raise ValueError("invalid or incomplete installed palette")
+    # Look bindings, controls and opacity metadata are not colour values.
+    if {k:v for k,v in old.items() if k!="colors"} != {k:v for k,v in new.items() if k!="colors"}:
+        raise ValueError("palette metadata differs from installed runtime contract")
 
 def rollback(root, txn):
     # Backups are authoritative if present. Do not delete a live target until its backup exists.
@@ -215,20 +215,53 @@ def rollback(root, txn):
     elif (txn/"settings-was-absent").exists() and settings.exists(): settings.unlink()
     shutil.rmtree(txn)
 
+def check_activation(root, archive):
+    mode, fingerprint, version = active_info(root)
+    m,files = read_archive(archive)
+    if m['paletteVersion'] != version or m["uiContractSha256"] != fingerprint or m["listContainer"] != mode: raise ValueError("skin incompatible with the installed functional UI")
+    check_palette(files,root)
+    # The detector protocol is not theme artwork.
+    for n,b in files_at_active(root).items():
+        if any(word in Path(n).name for word in ("marker","sentinel","instance_")) and n.endswith(".png"):
+            if files.get(n)!=b: raise ValueError(f"protocol image changed: {n}")
+    return m,files
+
+
+def install_archive(root, archive, stopped):
+    if stopped is not True:
+        raise ValueError("Close the plugin / stop MPC before installation")
+    root=installed(root)
+    archive=Path(archive)
+    if archive.is_symlink() or not archive.is_file():
+        raise ValueError("Unsafe archive source")
+    name=skin_filename(archive.name)
+    check_activation(root,archive)
+    dest=root/"Skins"/name
+    if dest.is_symlink():
+        raise ValueError("Unsafe destination archive")
+    if dest.exists():
+        if dest.read_bytes()!=archive.read_bytes():
+            raise ValueError("A different archive already uses that filename")
+    else:
+        # Exclusive creation, never overwrite another skin.
+        data = archive.read_bytes()
+        stream = dest.open("xb")
+        try:
+            with stream:
+                stream.write(data)
+        except OSError:
+            dest.unlink(missing_ok=True)
+            raise
+    return switch(root,name,True)
+
+
 def switch(root, name, stopped):
     if not stopped: raise ValueError("stop MPC/close plugin first; pass --stopped only after doing so")
     root = installed(root)
     name = skin_filename(name)
     archive = root/"Skins"/name
     if archive.is_symlink(): raise ValueError("symlink archive")
-    mode, fingerprint = active_info(root)
-    m,files = read_archive(archive)
-    if m['paletteVersion'] != 2 or m["uiContractSha256"] != fingerprint or m["listContainer"] != mode: raise ValueError("skin incompatible with the installed functional UI")
-    check_palette(files,root)
-    # The detector protocol is not theme artwork.
-    for n,b in files_at_active(root).items():
-        if any(word in Path(n).name for word in ("marker","sentinel","instance_")) and n.endswith(".png"):
-            if files.get(n)!=b: raise ValueError(f"protocol image changed: {n}")
+    m,files = check_activation(root,archive)
     settings = root/"Skins/settings.json"
     if settings.is_symlink(): raise ValueError("symlink settings")
     txn = root/"Skins/.switch-transaction"
@@ -269,7 +302,7 @@ def recover(root,stopped):
 
 def main():
     p=argparse.ArgumentParser();sub=p.add_subparsers(dest='cmd',required=True)
-    b=sub.add_parser('pack');b.add_argument('root');b.add_argument('output');b.add_argument('--id',required=True);b.add_argument('--name',required=True);b.add_argument('--commit',required=True);b.add_argument('--reference');b.add_argument('--layout',help='compile native or modular source before packaging');b.add_argument('--list-container',choices=('popup','panel'),default='popup')
+    b=sub.add_parser('pack');b.add_argument('root');b.add_argument('output');b.add_argument('--id',required=True);b.add_argument('--name',required=True);b.add_argument('--commit',required=True);b.add_argument('--reference');b.add_argument('--layout',help='compile native or modular source before packaging')
     v=sub.add_parser('verify');v.add_argument('archive')
     l=sub.add_parser("list");l.add_argument("plugin")
     w=sub.add_parser("switch");w.add_argument("plugin");w.add_argument("skin");w.add_argument("--stopped",action="store_true")

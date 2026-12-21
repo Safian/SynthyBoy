@@ -10,6 +10,7 @@
 //   0 .. kEngineCount - 1     : the engine parameters, internal id == table index
 //   kPadPressureBase          : Pad Pressure, Pad Pressure Amount
 //   kOverlayIndex             : Overlay Instance
+//   kReservedIndex            : Reserved (host parameter 0: a boolean the host may write, nothing reads it)
 //   kPlayBase                 : Play selectors + Play proxies (play::kParams)
 //   kQBase                    : Q 1 .. Q 16 proxies (QRouter::kCount)
 //   kNativeUiBase             : the native UI handle bank (nativeui::kCount)
@@ -29,9 +30,11 @@ namespace synthyboy_mpc { namespace hostmap
 constexpr int kEngineCount = static_cast<int> (synthyboy::kParamCount);
 constexpr int kPadPressureCount = 2;
 constexpr int kOverlayCount = 1;
+constexpr int kReservedCount = 1;
 constexpr int kPadPressureBase = kEngineCount;
 constexpr int kOverlayIndex = kPadPressureBase + kPadPressureCount;
-constexpr int kPlayBase = kOverlayIndex + kOverlayCount;
+constexpr int kReservedIndex = kOverlayIndex + kOverlayCount;
+constexpr int kPlayBase = kReservedIndex + kReservedCount;
 constexpr int kQBase = kPlayBase + play::kParams;
 constexpr int kNativeUiBase = kQBase + QRouter::kCount;
 /** The number of internal ids. */
@@ -44,7 +47,7 @@ inline constexpr int internalToEngine (int internal) noexcept { return internal 
 inline constexpr int engineToInternal (int engineIndex) noexcept { return engineIndex >= 0 && engineIndex < kEngineCount ? engineIndex : -1; }
 
 // ---- the host list ----
-enum class HostKind { Engine, Native, Play, Q, Pad, Overlay };
+enum class HostKind { Engine, Native, Play, Q, Pad, Overlay, Reserved };
 struct HostEntry
 {
     HostKind kind;
@@ -61,6 +64,7 @@ using namespace nativeui;
 #define HOST_Q(i) { HostKind::Q, nullptr, (i) },
 #define HOST_PAD(i) { HostKind::Pad, nullptr, (i) },
 #define HOST_OVERLAY() { HostKind::Overlay, nullptr, 0 },
+#define HOST_RESERVED() { HostKind::Reserved, nullptr, 0 },
 inline constexpr HostEntry kEntries[] = {
 #include "host_list.inc"
 };
@@ -70,6 +74,7 @@ inline constexpr HostEntry kEntries[] = {
 #undef HOST_Q
 #undef HOST_PAD
 #undef HOST_OVERLAY
+#undef HOST_RESERVED
 }
 
 constexpr int kHostCount = static_cast<int> (sizeof (hostlist::kEntries) / sizeof (hostlist::kEntries[0]));
@@ -79,7 +84,7 @@ struct Dense
 {
     std::array<int, kHostCount> hostToInternal {};
     std::array<int, kMaxInternal> internalToHost {};
-    int count = 0;     // the entries that resolved (== kHostCount unless the engine table lacks a key: then the table is broken and `unresolved` says how many)
+    int count = 0;     // the lines of the list (== kHostCount); `unresolved` says how many of them name nothing (a broken table: such a line is an inert parameter)
     int unresolved = 0;
 };
 
@@ -103,10 +108,15 @@ inline Dense buildDense() noexcept
             case HostKind::Q:       internal = kQBase + e.value; break;
             case HostKind::Pad:     internal = kPadPressureBase + e.value; break;
             case HostKind::Overlay: internal = kOverlayIndex; break;
+            case HostKind::Reserved: internal = kReservedIndex; break;
         }
         if (internal < 0 || internal >= kMaxInternal || d.internalToHost[static_cast<size_t> (internal)] >= 0)
         {
-            ++d.unresolved;   // an unknown engine key, an id out of range or a second line for the same parameter
+            // an unknown engine key, an id out of range or a second line for the same parameter: the line keeps its host index as a parameter of nothing
+            // (hostToInternal -1), so every later line stays at the index the skin binds
+            ++d.unresolved;
+            d.hostToInternal[static_cast<size_t> (d.count)] = -1;
+            ++d.count;
             continue;
         }
         d.hostToInternal[static_cast<size_t> (d.count)] = internal;

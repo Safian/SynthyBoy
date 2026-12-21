@@ -1,15 +1,17 @@
 # Limitations and troubleshooting
 
-What SynthyBoy cannot do yet, how to fix common problems, and the points we would still like to see confirmed on more hardware.
-
 For release status and project compatibility, see the [SynthyBoy release stages](../../VERSIONS.md).
+
+## No sound
+
+1. Turn monitoring down before testing. Select the SynthyBoy plugin track, unmute it and check MIDI input and channel.
+2. In a disposable session, load **Init** and play a fresh note. If it works, return to the quiet sound.
+3. In the [Mixer](mixer.md), check source power, level, mute and solo. Trace the [destination and sends](../signal-flow.md) to MAIN. Check Master and the MPC track meter.
+4. If only a sample layer is missing, [restore the file](../factory-content.md#when-files-are-missing). If the track meter moves but the speakers stay silent, check the MPC output assignment and monitor path.
 
 ## Known limitations
 
-- **Experimental display layer.** The MPC does not let a plugin draw its own screens, so SynthyBoy draws its pages on a separate layer above the MPC's picture. A firmware update, a host pop-up over the page, or the MPC using the same layer can make the picture disappear for a while. The sound is not affected.
-- **Key 61 Q-Link status:** [switch off the pop-up](../INSTALL.md#key-61-switch-off-the-q-link-status-pop-up) if touching a knob flickers.
-- **Stepped controls.** A Q-Link does not sweep a list or a switch from end to end; it moves one step per small turn (see [Controls](controls.md)).
-- **Device limits:** see [quality and devices](../quality-and-devices.md).
+- **Live graphics.** The MPC draws the controls. SynthyBoy draws graphs and live indicators on a [separate layer](../../dsp-knowledge/mpc-display.md). A firmware change, a host popup or competing use of that layer can hide the graphics without affecting audio.
 - **Content files.** File choices depend on the oscillator. See [loading content](../factory-content.md#load-content-on-the-oscillator-screens) and [wavetable formats](../../CONTENT-PACKS.md#wavetable-files).
 - **Pad pressure:** see [MPCe setup](../mpce-pads.md#host-messages).
 
@@ -18,51 +20,18 @@ For release status and project compatibility, see the [SynthyBoy release stages]
 | Problem | What to check |
 | :--- | :--- |
 | The plugin is not in the browser | Check the [package path and external plugin settings](../INSTALL.md). |
-| The pages are missing or dark | The display layer can switch itself off for the rest of the session. Restart the MPC application. A host pop-up over the area also hides the pages. |
-| The picture flickers (Key 61) | Switch off the Q-Link Status pop-up (see above). |
-| Q-Link knobs change other parameters than the ones shown | The track still has the Q-Link assignment of an earlier version: insert the plugin on that track again. |
+| The pages are missing or dark | Dismiss any host popup. If the graphics layer stays off, restart the MPC application. |
+| The picture flickers (Key 61) | [Disable the Q-Link status popup](../INSTALL.md#key-61-switch-off-the-q-link-status-pop-up). |
+| Q-Link knobs change other parameters than the ones shown | Check the selected bank. If the track retained an old map, try a fresh plugin track before removing the original. |
 | A knob steps a list instead of sweeping | This is by design: a small turn moves a stepped value by one step (see [Controls](controls.md)). |
 | The sound is thinner on the Key 61, or an effect is silent | Check the [voice and effect limits](../quality-and-devices.md). |
-| A control I expected is not on the page | It does not apply in the current state (for example FIXED PITCH while TRACK is on), so it is hidden or dim. |
+| A control I expected is not on the page | It does not apply in the current state (for example FIXED while TRACK is on), so it is hidden or dim. |
 | The mouse wheel does nothing on a button | A button takes no wheel step; the wheel steps the control under the pointer (see [Controls](controls.md)). |
-| No sound | On the MPC: the track is a plugin track with SynthyBoy loaded, it is not muted, and its MIDI input and channel match what you play. In SynthyBoy, on the [Mixer](mixer.md) page: the strip's power is on, its destination is not None and its level is above minimum. |
-| Clipping or distortion | Check the LIMIT switch on the Master page (see [Master and voice control](master-and-voice.md)). If it still distorts, lower the track or master level after the plugin. |
-| The preset changed after reloading the project | The project stores the preset by name. If the name is no longer in the list, the saved sound stays (see [Presets](presets.md)). |
+| Clipping or distortion | Check the LIMIT switch on the Master page (see [Master and voice control](master-and-voice.md)). Lower the level feeding the first stage that distorts. If only the MPC mix clips, lower the track level. |
+| The preset name is missing after reloading | When a saved name no longer matches an installed preset, the project keeps the [saved sound](presets.md#program-list). |
 
-## Not yet verified on hardware
+## Reporting a problem
 
-SynthyBoy was developed on an MPC Key 61 and an MPC XL. The points below work as described in tests but have not been confirmed on both devices, so treat them as the intended design. Reports from your MPC are welcome; see [Feedback](../../../README.md#feedback).
+Hardware coverage varies by model. Check complex presets, controller mappings and project recall on your own MPC before performing. Include your MPC model, OS version and steps to reproduce when [reporting a problem](../../../README.md#feedback).
 
-**Oscillators**
-- The layout of the sample, grain, spectral and multisample pages on both devices.
-- What the AMOUNT control of the grain window sets, and what the Y AXIS choices (Level, Warp, Warp 2, density) do on the grain and spectral pages.
-- The oscillator options (fixed pitch, transpose snap, key fold, key warp, phase memory, phase legato) by ear.
-- The MAP and TRACK states of the Sub oscillator.
-- Noise falling back to generated noise when no sample file is loaded in Sample mode.
-
-**Filters and effects**
-- The Formant controls: X, Y, TRANSPOSE, SPREAD and which control sets the formant resonance.
-- What the combined Filter 1 + Filter 2 curve and the Note and Velo editors show.
-- The effect displays (EQ and compressor curves, delay taps, FX filter response, distortion curve), and whether they follow the settings or the sound.
-- Which effect controls hide or dim, the cost of FORCE ON on the Key 61, and the meaning of the splitter bypass switches in the sound.
-
-**Envelopes, LFOs and modulation**
-- RETRIG of an envelope combined with the Legato switch of the Master page.
-- The LFO editor's gestures and menus, saved shape files and point modulation.
-- The long-press modulation page layout and the colours of the depth tab.
-
-**Q-Links, mouse and devices**
-- The knob-by-knob Q-Link mapping and knob names on the XL, and the stepped-control travel there.
-- The mouse on the XL (pointer position and wheel), and on the Key 61 with the real MPC.
-- The standby dim and the wake-up touch on the XL.
-- How the ten tabs are reached on the XL with the < and > buttons.
-- Where the plugin appears in the MPC's plugin window.
-
-**Presets and sound**
-- The difference between the XL and the Key 61 on the factory presets has been measured (levels, spectra) but not judged by ear.
-- Whether the busiest presets crackle on the Key 61 with eight held notes.
-- What a device that is neither the Key 61 nor the XL gets (it is treated like the Key 61).
-- How the PAD PRESS filter opening (default 35 percent) sounds on both devices.
-- The Sounds browser steps and exporting a single program as an `.xpl` file.
-
-Back to the [manual index](../README.md).
+[User manual](../README.md)

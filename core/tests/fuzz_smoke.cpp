@@ -3,8 +3,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
 // Garbage and mutated documents into every parser that takes bytes from outside: loadState / loadStateWithContent, loadPreset,
-// readPresetMeta, the content pack manifest, the SCL / KBM / TUN parsers, the formula
-// compiler and renderer, and the three WAV readers (fx-extra-b, sample-osc, wavetable import). Fixed seeds, bounded iteration counts
+// readPresetMeta, the content pack manifest, the SCL / KBM / TUN parsers,
+// and the WAV readers (sample-osc, wavetable import). Fixed seeds, bounded iteration counts
 // (about 3 s native, under 30 s with ASan + UBSan): the point is that a build running with the sanitizers (by hand, no script or CI job does: docs/dsp-knowledge/testing.md)
 // finds memory errors and undefined behaviour in the parsers on every push. The invariants checked on every document: no crash, the
 // verdict of the plain and the content loader agree, a failed load leaves the target untouched, an accepted one is inside the
@@ -25,14 +25,13 @@
 
 #include "synthyboy/content_pack.h"
 #include "synthyboy/engine.h"
-#include "synthyboy/formula.h"
 #include "synthyboy/preset.h"
 #include "synthyboy/state.h"
 #include "synthyboy/tuning.h"
+#include "synthyboy/user_content.h"
 #include "synthyboy/sampleosc/wav_reader.h"
 #include "test_runner.h"
 #include "test_util.h"
-#include "wav_reader.h" // fx-extra-b
 
 using namespace synthyboy;
 
@@ -249,54 +248,19 @@ TEST (fuzz_tuning_parsers)
     }
 }
 
-TEST (fuzz_formula_compile_and_render)
-{
-    sbtest::Rng rng (0xf0220005);
-    const std::vector<std::string> seeds {
-        "sin(2*pi*x)", "sin(pi*x*2) * (1 - y) + rint(x*3) * y", "(x < 0.5) ? 1 : -1", "q < 9 ? 1/q : 0", "((q%2)==1)?in:0",
-        "sin(pi*x*rint(1 + z*7)) / (1 + abs(sin(w))) + in", "x ^ 3 * sign(sin(x * 50)) + rand * 0.1",
-        "min(max(x * 4, -1), 1) + tanh(x*5) + sel", "x ^ 2 ^ 3 % 0.5 + 1/0 - 0/0 + sum(x,y,z) + avg(1,2) + log(0) + acosh(0) + atanh(x*9)",
-    };
-    for (const auto& seed : seeds)
-    {
-        formula::Formula f;
-        const auto e = formula::Formula::compile (seed, f);
-        if (! CHECK (e.ok))
-            std::printf ("    seed does not compile: %s (at %zu: %s)\n", seed.c_str(), e.position, e.message);
-    }
-    std::vector<float> out (static_cast<size_t> (2) * 2048 + 8);
-    std::vector<float> in (out.size(), 0.25f);
-    int compiled = 0;
-    for (int n = 0; n < scaled (1500); ++n)
-    {
-        const std::string doc = n % 10 == 0 ? garbage (rng, false) : mutate (seeds[rng.u32() % seeds.size()], rng);
-        formula::Formula f;
-        if (formula::Formula::compile (doc, f))
-        {
-            ++compiled;
-            const auto e = formula::renderFrames (f, 2, out.data(), in.data(), static_cast<int> (rng.u32() % 2));
-            if (e.ok)
-                for (size_t i = 0; i < 2 * 2048; ++i)
-                    CHECK (std::isfinite (out[i]));
-        }
-    }
-    std::printf ("    formula: %d of %d compiled\n", compiled, scaled (1500));
-    CHECK (compiled > 100);
-}
-
 TEST (fuzz_wav_readers)
 {
     sbtest::Rng rng (0xf0220006);
     // valid WAVs of every format the readers take, as seeds
     std::vector<std::vector<uint8_t>> seeds;
-    std::vector<float> pcm (2 * 3000);
+    std::vector<float> pcm (3000);
     for (size_t i = 0; i < pcm.size(); ++i)
         pcm[i] = 0.5f * std::sin (static_cast<float> (i) * 0.05f);
     for (int depth : { 16, 24, 32 })
         for (int ch : { 1, 2 })
         {
-            std::vector<uint8_t> w;
-            CHECK (fx::writeWav (w, pcm.data(), 3000, ch, 44100, depth, depth == 32 && ch == 2));
+            const std::vector<uint8_t> w = encodeWav (pcm.data(), ch == 2 ? pcm.data() : nullptr, pcm.size(), 44100, depth);
+            CHECK (! w.empty());
             seeds.push_back (w);
         }
 
@@ -331,19 +295,15 @@ TEST (fuzz_wav_readers)
             w = bytes (s);
         }
 
-        fx::WavAudio a;
-        if (fx::readWav (w.data(), w.size(), a))
-        {
-            ++decoded;
-            CHECK (a.samples.size() == static_cast<size_t> (a.totalFrames) * static_cast<size_t> (a.channels));
-        }
-
         sampleosc::WavInfo info;
         (void) sampleosc::readWavInfo (w.data(), w.size(), info);
         std::vector<float> l, r;
         sampleosc::WavInfo info2;
         if (sampleosc::readWav (w.data(), w.size(), l, r, info2, "Fuzz C#3.wav"))
+        {
+            ++decoded;
             CHECK (l.size() == r.size() || r.empty());
+        }
     }
     CHECK (decoded > 20);
 }

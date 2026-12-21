@@ -203,7 +203,6 @@ public:
         char text[16] = {};   // owner-provided text override; empty uses formatValue
     };
     State state;
-    Size maxBox { 0, 0 };
 
     NumberFieldModel() = default;
     NumberFieldModel (const char* label, Format f) { setText (state.label, sizeof state.label, label); state.format = f; }

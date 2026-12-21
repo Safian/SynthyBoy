@@ -212,10 +212,9 @@ Convolve::Convolve()
     prepare (48000.0, 512);
 }
 
-void Convolve::prepare (double sampleRate, int maxBlock)
+void Convolve::prepare (double sampleRate, int)
 {
     m_sampleRate = std::clamp (sampleRate, 22050.0, 192000.0);
-    m_maxBlock = std::clamp (maxBlock, 1, 4096);
 
     m_realFft[0].init (kFftSize);
     m_scratchTime.assign (static_cast<size_t> (kFftSize), 0.0f);
@@ -430,13 +429,11 @@ int Convolve::shapeIr (std::vector<float>& irL, std::vector<float>& irR) const
     float normalise = 1.0f;
 
     // 1. Resample raw IR to engine sample rate and stretch/contract by params.size
-    // the classic wavetable synth law: the impulse of the source starts one sample (of the host) later than the resampled file (measured on the noise response of the source convolution, m-386)
+    // the classic wavetable synth law: the impulse of the source starts one sample (of the host) later than the resampled file (measured on the noise response of the source convolution)
     const double irDelay = params.classicLaw ? (params.hostRate > 0.0 ? m_sampleRate / params.hostRate : 1.0) : 0.0;   // one sample of the host
     const float sizeParam = params.classicLaw ? std::clamp (params.size, 0.1f, 10.0f) : std::clamp (params.size, 0.25f, 4.0f);
     const double resampleRatio = (m_rawIrRate / m_sampleRate) / static_cast<double> (sizeParam);
-    const int targetFrames = std::clamp (static_cast<int> (std::round (static_cast<double> (m_rawFrames) / resampleRatio)),
-                                         1,
-                                         kMaxIrFrames);
+    const int targetFrames = convolveTargetFrames (m_rawFrames, m_rawIrRate, m_sampleRate, params.size, params.classicLaw);
 
     irL.assign (static_cast<size_t> (targetFrames), 0.0f);
     irR.assign (static_cast<size_t> (targetFrames), 0.0f);
@@ -568,16 +565,11 @@ int Convolve::shapeIr (std::vector<float>& irL, std::vector<float>& irR) const
     // 5. Minimum Phase conversion (phi MIN)
     if (params.minimumPhase)
     {
-        // Find next power of 2 >= targetFrames
+        // Preserve the short modern response. Pad long responses and classic IRs for the cepstrum.
         int minFftSize = 256;
-        if (params.classicLaw)
-        {
-            while (minFftSize < 2 * targetFrames && minFftSize < (1 << 21))   // the whole impulse and room for the cepstrum (no time aliasing)
-                minFftSize <<= 1;
-        }
-        else
-            while (minFftSize < targetFrames && minFftSize < 65536)
-                minFftSize <<= 1;
+        const int required = params.classicLaw || targetFrames > 65536 ? 2 * targetFrames : targetFrames;
+        while (minFftSize < required)
+            minFftSize <<= 1;
         Radix2FFT minFft (minFftSize);
         convertToMinimumPhase (irL, minFft);
         convertToMinimumPhase (irR, minFft);

@@ -12,8 +12,8 @@ MPCKIT_LOG ("startup", info, "engine built in %.1f ms", ms);   // any thread, th
 MPCKIT_SCOPE ("startup", "engine construct");        // logs "engine construct: 12.34 ms" when the scope ends (level info)
 ```
 
-Levels: `error warn info debug trace`. A category is any string; use a few stable ones (`startup`, `q`, `overlay`, `audio`).
-Each line in the file: `<ms since start> <INF|WRN|...> <thread tag> <category> <text>`. Lines longer than 176 bytes are cut.
+Levels: `off error warn info debug trace`. A category is any string; use a few stable ones (`startup`, `q`, `overlay`, `audio`).
+Each line in the file: `<ms since start> <INF|WRN|...> <thread tag> <category> <text>`. The message buffer holds 176 bytes including the terminator.
 The audio thread may log: the call formats into a fixed record and publishes it into a lock free ring (no allocation, no lock, no I/O); a full ring drops the record and counts it (the writer then writes `-- N records dropped: the ring was full --`). The thread tag is the low bits of `pthread_self ()` (no thread local storage).
 
 ## Switching it on, on the device
@@ -27,15 +27,15 @@ startup=debug
 q=trace
 ```
 
-The writer thread reads the file at start and about once a second: edit, create or delete it while the host runs. The log goes to `/tmp/<plugin>-dev.log`, at most 2 MB, then it is renamed to `<file>.1` (the old `.1` is replaced): at most 4 MB on disk. The file is opened `O_NOFOLLOW | O_NONBLOCK` and used only when it is a regular file. Nothing is written, and no file exists, while no category is on.
+The writer thread reads the file at start and about once a second: edit, create or delete it while the host runs. The log goes to `/tmp/<plugin>-dev.log`, at most 2 MB, then it is renamed to `<file>.1` (the old `.1` is replaced): at most 4 MB on disk. The file is opened `O_NOFOLLOW | O_NONBLOCK` and used only when it is a regular file. With all categories off, logging stops. Existing logs can remain on disk.
 
-The environment variable `MPCKIT_LOG_FILE` (read once, in `MPCKIT_LOG_START`) names another log file for that process; its control file is then `<that file>.conf`. Unset or empty: the paths above, which the device tools read. Host tests and `shell-mpc/accept.sh` set it per test and per step, so plugin loads that run side by side do not share `/tmp/synthyboy-dev.log`.
+The environment variable `MPCKIT_LOG_FILE` (read once, in `MPCKIT_LOG_START`) names another log file for that process; its control file is then `<that file>.conf`. Unset or empty: the paths above, which the device tools read. Host tests and `shell-mpc/accept.py` set it per test and per step, so plugin loads that run side by side do not share `/tmp/synthyboy-dev.log`.
 
-The environment variable `MPCKIT_TMP_DIR` does the same for every other file of the runtime that is named `/tmp/<prefix>-<name>` (the overlay status and switch files, `synthyboy-mpc-status.txt`, the GPU helper's log and probe files; `kit/branding.h` `tmpDir()`): the folder it names replaces `/tmp`. The layer block has its own `SYNTHYBOY_LAYER_BLOCK_PATH`, the device profile `SYNTHYBOY_MPC_PROFILE_FILE` and `SYNTHYBOY_MPC_PROFILE_REPORT`. `shell-mpc/accept.sh` and `scripts/build-mpc.sh` take a lock on their trees (`scripts/tree-lock.py`): a second run in the same checkout stops with exit code 75 instead of writing the same trees.
+The environment variable `MPCKIT_TMP_DIR` does the same for every other file of the runtime that is named `/tmp/<prefix>-<name>` (the overlay status and switch files, `synthyboy-mpc-status.txt`, the GPU helper's log and probe files; `kit/branding.h` `tmpDir()`): the folder it names replaces `/tmp`. The layer block has its own `SYNTHYBOY_LAYER_BLOCK_PATH`, the device profile `SYNTHYBOY_MPC_PROFILE_FILE` and `SYNTHYBOY_MPC_PROFILE_REPORT`. `shell-mpc/accept.py` and `scripts/build-mpc.sh` take a lock on their trees (`scripts/tree-lock.py`): a second run in the same checkout stops with exit code 75 instead of writing the same trees.
 
-SynthyBoy: `ssh` to the MPC, `echo all=info > /tmp/synthyboy-log.conf`, load the plugin, `cat /tmp/synthyboy-dev.log`. The `startup` category carries the same numbers as the `open_ms_*` lines of the status file.
+SynthyBoy: `ssh` to the MPC, `echo all=info > /tmp/synthyboy-log.conf`, load the plugin, `cat /tmp/synthyboy-dev.log`. The `startup` category carries the same numbers as the `open_ms_*` lines of the status file. The `ui` category carries the choice lists: `list request` (slot, handle, whether items were found, their count, the title, the screen) and `list close` (the reason of `kReasonNames`, and whether the host popup was seen).
 
-From the Mac the same is one call: `scripts/device-log.sh [--device k61|xl] on [LEVELS] | off | fetch OUT | tail [N] | errors [N] | status [RE]` (`status` prints the overlay status file, filtered by the pattern when given; the device address comes from `scripts/device-env.sh`).
+Use [device-log.sh](../../scripts/device-log.sh) from the Mac. Run `scripts/device-log.sh --help` for log controls and filters. The read-only `lines [RE]` command prints matching overlay lines and defaults to XL. The other commands default to Key 61. Use `status [RE]` to include the MPC process state. Pass `--device k61` or `--device xl` before the command to select the target explicitly.
 
 ## How the release strips it
 
@@ -64,8 +64,8 @@ Copy `kit/log.h`. Compile with `-DMPCKIT_DEV_LOG=1` in dev builds, 0 or nothing 
 
 | Source | Output |
 |---|---|
-| `shell-mpc/play_log.h` debug hooks | `/tmp/synthyboy-play-log.txt`, chunk copies and instance dump |
-| Overlay status | `/tmp/synthyboy-overlay-status.txt` |
+| Developer parameter dump (`serveParameterDump` in `shell-mpc/synthyboy_mpc_dev_dump.inc`, developer builds) | request `/tmp/synthyboy-play-log-dump` holding "MODE SLOT" (plain, vst or display), answer `/tmp/synthyboy-play-log-dump.txt`: every engine parameter, the host values and display texts, the state chunk |
+| Overlay status, including visible-instance voice and held-key counters | `/tmp/synthyboy-overlay-status.txt` |
 | GPU helper stderr | `/tmp/synthyboy-overlay-gpu.log` in developer builds |
 | Device profile | `/tmp/synthyboy-mpc-profile.txt` in developer builds |
 | Poll guard | `/tmp/synthyboy-mpc-status.txt` in developer builds, in-memory in releases |

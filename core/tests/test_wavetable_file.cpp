@@ -3,12 +3,14 @@
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <string>
 #include <vector>
 
@@ -17,6 +19,7 @@
 #include "synthyboy/content_store.h"
 #include "synthyboy/flac_decode.h"
 #include "synthyboy/preset.h"
+#include "synthyboy/sampleosc/wav_reader.h"
 #include "synthyboy/state.h"
 #include "synthyboy/user_content.h"
 #include "synthyboy/wavetable_file.h"
@@ -31,6 +34,13 @@ constexpr double kPi = 3.14159265358979323846;
 void put16 (std::vector<uint8_t>& b, uint32_t v) { b.push_back (static_cast<uint8_t> (v & 255)); b.push_back (static_cast<uint8_t> ((v >> 8) & 255)); }
 void put32 (std::vector<uint8_t>& b, uint32_t v) { put16 (b, v & 0xFFFF); put16 (b, v >> 16); }
 void putTag (std::vector<uint8_t>& b, const char* t) { b.insert (b.end(), t, t + 4); }
+
+void updateRiffSize (std::vector<uint8_t>& bytes)
+{
+    const auto size = static_cast<uint32_t> (bytes.size() - 8);
+    for (size_t i = 0; i < 4; ++i)
+        bytes[4 + i] = static_cast<uint8_t> (size >> (8 * i));
+}
 
 struct Spec
 {
@@ -96,8 +106,7 @@ std::vector<uint8_t> makeWav (size_t n, const Spec& s, F value)
     b.insert (b.end(), d.begin(), d.end());
     if (! s.clm.empty() && s.clmAfterData)
         chunk ("clm ", s.clm);
-    const uint32_t riff = static_cast<uint32_t> (b.size() - 8);
-    b[4] = static_cast<uint8_t> (riff & 255); b[5] = static_cast<uint8_t> ((riff >> 8) & 255); b[6] = static_cast<uint8_t> ((riff >> 16) & 255); b[7] = static_cast<uint8_t> ((riff >> 24) & 255);
+    updateRiffSize (b);
     return b;
 }
 
@@ -133,11 +142,6 @@ struct FlacBitWriter
     void writeSbits (int64_t val, int count)
     {
         if (count > 0) writeBits (static_cast<uint64_t> (val) & ((1ull << count) - 1ull), count);
-    }
-    void writeUnary (uint32_t q)
-    {
-        for (uint32_t i = 0; i < q; ++i) writeBits (0, 1);
-        writeBits (1, 1);
     }
     void align()
     {
@@ -453,6 +457,65 @@ TEST (wavetable_file_refusals_say_why)
     CHECK_EQ (wavetableRefusalText ("x"), std::string ("not a wavetable file: x"));
 }
 
+TEST (wavetable_and_sample_readers_agree_on_the_first_data_chunk)
+{
+    Spec s;
+    s.clm = "<!>1024";
+    s.clmAfterData = true;
+    auto wav = framesWav (2, 1024, s);
+    putTag (wav, "data");
+    put32 (wav, 3072 * 2);
+    wav.resize (wav.size() + 3072 * 2, 0);
+    updateRiffSize (wav);
+
+    sampleosc::WavInfo scanned, decoded;
+    std::vector<float> left, right;
+    CHECK (sampleosc::readWavInfo (wav.data(), wav.size(), scanned));
+    CHECK (sampleosc::readWav (wav.data(), wav.size(), left, right, decoded));
+    CHECK_EQ (scanned.numFrames, 2048);
+    CHECK_EQ (scanned.numFrames, decoded.numFrames);
+    CHECK_EQ (left.size(), static_cast<size_t> (scanned.numFrames));
+    CHECK (std::any_of (left.begin(), left.end(), [] (float x) { return x != 0.0f; }));
+
+    SampleFacts facts;
+    CHECK (probeSampleWav (wav, "cycles.wav", facts));
+    CHECK_EQ (facts.frames, scanned.numFrames);
+    const auto table = parseWavetableWav (wav.data(), wav.size());
+    CHECK (table.ok && table.data.clmChunk);
+    CHECK_EQ (table.data.sourceFrameSamples, 1024);
+    CHECK_EQ (table.data.sourceFrames, 2);
+}
+
+TEST (wavetable_file_requires_an_extensible_pcm_guid_and_checks_every_clm_size)
+{
+    auto wav = framesWav (2, 2048, Spec {});
+    const uint8_t extension[] = {
+        22, 0, 16, 0, 4, 0, 0, 0,
+        1, 0, 0, 0, 0, 0, 0x10, 0, 0x80, 0, 0, 0xaa, 0, 0x38, 0x9b, 0x71
+    };
+    wav[16] = 40;
+    wav[20] = 0xfe;
+    wav[21] = 0xff;
+    wav.insert (wav.begin() + 36, std::begin (extension), std::end (extension));
+    updateRiffSize (wav);
+    const auto good = parseWavetableWav (wav.data(), wav.size());
+    CHECK (good.ok && good.data.frames == 2);
+    wav[36 + sizeof (extension) - 1] = 0;
+    CHECK (! parseWavetableWav (wav.data(), wav.size()).ok);
+
+    Spec bad;
+    bad.clm = "<!>9999";
+    wav = framesWav (2, 2048, bad);
+    const std::string valid = "<!>2048";
+    putTag (wav, "clm ");
+    put32 (wav, static_cast<uint32_t> (valid.size()));
+    wav.insert (wav.end(), valid.begin(), valid.end());
+    wav.push_back (0);
+    updateRiffSize (wav);
+    const auto result = parseWavetableWav (wav.data(), wav.size());
+    CHECK (! result.ok && result.reason.find ("9999") != std::string::npos);
+}
+
 TEST (wavetable_file_odd_chunks_do_not_crash_and_do_not_stop_the_read)
 {
     // an unknown chunk of an odd size before the data (the pad byte), a clm chunk without "<!>", a data chunk that claims more than the file has, truncations at every length
@@ -702,4 +765,53 @@ TEST (wavetable_file_factory_pack_preset_refs_and_decode_timing)
     }
     CHECK (presetWtRefs >= 32);
     std::printf ("  Resolved %d preset wavetable refs (.wav + SHA-256) via FLAC -> canonical WAV\n", presetWtRefs);
+}
+
+TEST (flac_decoders_take_mutated_streams)
+{
+    // Byte-level mutations of valid streams (the frame headers and the residual take the hits): a decoder either refuses the stream or returns
+    // whole frames within the frame limit; nothing reads or writes outside its buffers (this is what the sanitizer run checks).
+    const size_t maxFrames = 16384;
+    std::vector<std::vector<uint8_t>> seeds;
+    for (int mode : { 0, 1, 2 })
+        seeds.push_back (makeFlac16 (sineSamples16 (2, 2048), 1, 44100, 2048, mode));
+    std::vector<int16_t> stereo (2 * 4096);
+    for (size_t i = 0; i < stereo.size(); ++i)
+        stereo[i] = static_cast<int16_t> ((i * 37u) % 2001u) - 1000;
+    seeds.push_back (makeFlac16 (stereo, 2, 44100, 2048, 1));
+
+    uint64_t s = 0xf1ac0001ull;
+    auto next = [&s]() { s ^= s << 13; s ^= s >> 7; s ^= s << 17; return static_cast<uint32_t> (s >> 16); };
+    int decoded = 0;
+    for (int n = 0; n < 600; ++n)
+    {
+        std::vector<uint8_t> b = seeds[next() % seeds.size()];
+        const int edits = n == 0 ? 0 : 1 + static_cast<int> (next() % 3);
+        for (int e = 0; e < edits && ! b.empty(); ++e)
+        {
+            const size_t pos = next() % b.size();
+            switch (next() % 3)
+            {
+                case 0: b[pos] = static_cast<uint8_t> (next()); break;
+                case 1: b[pos] = static_cast<uint8_t> (b[pos] ^ (1u << (next() % 8))); break;
+                default: b.resize (pos); break;
+            }
+        }
+        FlacInfo info;
+        std::vector<float> pcm;
+        if (decodeFlacFloat (b.data(), b.size(), maxFrames, info, pcm))
+        {
+            ++decoded;
+            CHECK (info.channels >= 1 && ! pcm.empty() && pcm.size() % static_cast<size_t> (info.channels) == 0);
+            CHECK (pcm.size() / static_cast<size_t> (info.channels) <= maxFrames);
+        }
+        else
+            CHECK (pcm.empty());
+        std::vector<uint8_t> wav;
+        if (flacToCanonicalWav (b.data(), b.size(), maxFrames, wav))
+            CHECK (wav.size() > 44 && (wav.size() - 44) / 2 <= maxFrames);
+        else
+            CHECK (wav.empty());
+    }
+    CHECK (decoded > 20);
 }

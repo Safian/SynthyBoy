@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 #include "synthyboy/wavetable_edit.h"
+#include "synthyboy/user_content.h"
 #include "test_runner.h"
 
 #include <cmath>
@@ -178,4 +179,54 @@ TEST(wav_export_writes_the_frames_the_clm_chunk_and_the_single_cycle)
     if (samples != nullptr)
         for (size_t i = 0; i < kWaveformSize; ++i)
             CHECK_NEAR(samples[i], original.getFrame(1)[i], 1e-5);
+}
+
+// The RIFF, WAVE and "fmt " bytes of every WAV writer (synthyboy/wav_header.h), written out: encodeWav (16 bit mono, 24 bit stereo, float) and
+// exportWav (16 bit without the clm chunk, float with it: the clm chunk stands between "fmt " and "data").
+TEST(wav_writers_write_these_header_bytes)
+{
+    const float l[2] = { 0.0f, 0.5f }, r[2] = { 0.25f, -0.5f };
+    const std::vector<uint8_t> mono16 = synthyboy::encodeWav(l, nullptr, 1, 44100, 16);
+    const uint8_t wantMono16[44] = { 'R', 'I', 'F', 'F', 0x26, 0, 0, 0, 'W', 'A', 'V', 'E', 'f', 'm', 't', ' ', 16, 0, 0, 0, 1, 0, 1, 0, 0x44, 0xAC, 0, 0,
+                                     0x88, 0x58, 0x01, 0, 2, 0, 16, 0, 'd', 'a', 't', 'a', 2, 0, 0, 0 };
+    CHECK_EQ(mono16.size(), size_t(46));
+    CHECK(mono16.size() >= 44 && std::memcmp(mono16.data(), wantMono16, 44) == 0);
+
+    const std::vector<uint8_t> stereo24 = synthyboy::encodeWav(l, r, 2, 48000, 24);
+    const uint8_t wantStereo24[44] = { 'R', 'I', 'F', 'F', 0x30, 0, 0, 0, 'W', 'A', 'V', 'E', 'f', 'm', 't', ' ', 16, 0, 0, 0, 1, 0, 2, 0, 0x80, 0xBB, 0, 0,
+                                       0x00, 0x65, 0x04, 0, 6, 0, 24, 0, 'd', 'a', 't', 'a', 12, 0, 0, 0 };
+    CHECK_EQ(stereo24.size(), size_t(56));
+    CHECK(stereo24.size() >= 44 && std::memcmp(stereo24.data(), wantStereo24, 44) == 0);
+
+    const std::vector<uint8_t> float32 = synthyboy::encodeWav(l, nullptr, 2, 44100, 32);
+    const uint8_t wantFloat32[44] = { 'R', 'I', 'F', 'F', 0x2C, 0, 0, 0, 'W', 'A', 'V', 'E', 'f', 'm', 't', ' ', 16, 0, 0, 0, 3, 0, 1, 0, 0x44, 0xAC, 0, 0,
+                                      0x10, 0xB1, 0x02, 0, 4, 0, 32, 0, 'd', 'a', 't', 'a', 8, 0, 0, 0 };
+    CHECK(float32.size() == 52 && std::memcmp(float32.data(), wantFloat32, 44) == 0);
+
+    Wavetable one;
+    ExportOptions o16;
+    o16.format = ExportFormat::Wav16Bit;
+    o16.writeClmChunk = false;
+    std::vector<uint8_t> e16;
+    CHECK(exportWav(one, o16, e16));
+    const uint32_t data16 = static_cast<uint32_t>(one.numFrames() * kWaveformSize * 2), riff16 = 36 + data16;
+    const uint8_t wantE16[44] = { 'R', 'I', 'F', 'F', uint8_t(riff16), uint8_t(riff16 >> 8), uint8_t(riff16 >> 16), uint8_t(riff16 >> 24), 'W', 'A', 'V', 'E',
+                                  'f', 'm', 't', ' ', 16, 0, 0, 0, 1, 0, 1, 0, 0x44, 0xAC, 0, 0, 0x88, 0x58, 0x01, 0, 2, 0, 16, 0,
+                                  'd', 'a', 't', 'a', uint8_t(data16), uint8_t(data16 >> 8), uint8_t(data16 >> 16), uint8_t(data16 >> 24) };
+    CHECK_EQ(e16.size(), size_t(44) + data16);
+    CHECK(e16.size() >= 44 && std::memcmp(e16.data(), wantE16, 44) == 0);
+
+    ExportOptions o32;
+    o32.format = ExportFormat::Wav32BitFloat;
+    std::vector<uint8_t> e32;
+    CHECK(exportWav(one, o32, e32));
+    const uint32_t data32 = static_cast<uint32_t>(one.numFrames() * kWaveformSize * 4), riff32 = static_cast<uint32_t>(e32.size() - 8);
+    const uint8_t wantE32[36] = { 'R', 'I', 'F', 'F', uint8_t(riff32), uint8_t(riff32 >> 8), uint8_t(riff32 >> 16), uint8_t(riff32 >> 24), 'W', 'A', 'V', 'E',
+                                  'f', 'm', 't', ' ', 16, 0, 0, 0, 3, 0, 1, 0, 0x44, 0xAC, 0, 0, 0x10, 0xB1, 0x02, 0, 4, 0, 32, 0 };
+    const uint8_t wantClm[8] = { 'c', 'l', 'm', ' ', 50, 0, 0, 0 };
+    const uint8_t wantData32[8] = { 'd', 'a', 't', 'a', uint8_t(data32), uint8_t(data32 >> 8), uint8_t(data32 >> 16), uint8_t(data32 >> 24) };
+    CHECK_EQ(e32.size(), size_t(36 + 8 + 50 + 8) + data32);
+    CHECK(e32.size() >= 102 && std::memcmp(e32.data(), wantE32, 36) == 0);
+    CHECK(e32.size() >= 102 && std::memcmp(e32.data() + 36, wantClm, 8) == 0);
+    CHECK(e32.size() >= 102 && std::memcmp(e32.data() + 94, wantData32, 8) == 0);
 }

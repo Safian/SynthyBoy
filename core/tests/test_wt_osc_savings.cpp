@@ -30,7 +30,6 @@ struct WtOscSavingsTest
     }
     static void dotRun (const float* x, int stride, int n, const float* taps, float* out) { WtOsc::dot32Run (x, stride, n, taps, out); }
     static float dot (const float* x, const float* taps) { return WtOsc::dot32 (x, taps); }
-    static float dot4x (const float* x, const float* taps) { return WtOsc::dot128 (x, taps); }
     static const float* rev() { return WtOsc::kDecimator2Rev.c; }
     static bool held (const WtOsc& o, int g) { return o.morphHeld[g]; }
     /** sum over the voices of the larger gain of the period, and the largest sample of the cycle buffers (both of each group): the scale of the error bound of the single cycle read. */
@@ -847,7 +846,7 @@ TEST (the_decimator_runs_give_the_bits_of_the_decimator_per_output_in_the_oscill
     for (const auto& w : warps)
         for (const int voices : { 1, 2, 3, 5, 6, 8, 16 })
             for (int motion = 0; motion < 3; ++motion) // held, mixed, every gain ramping
-                for (int variant = 0; variant < 3; ++variant) // 4x exact, 4x Math economy, 2x
+                for (int variant = 0; variant < 3; ++variant) // 4x exact, 4x with the fast warp maths, 2x
                 {
                     const bool low = variant == 2, fast = variant != 0;
                     TestRng rr (static_cast<uint64_t> (++cfg) + 5000);
@@ -913,7 +912,7 @@ TEST (the_decimator_runs_give_the_bits_of_the_decimator_per_output_in_the_oscill
     CHECK_EQ (differing, 0);
 }
 
-/** dot32 () and dot128 () (the decimators of the oversampled path: four interleaved partial sums, lane j takes the taps 4 k + j, added as (s0 + s1) + (s2 + s3)) against those sums written out
+/** dot32 () (the decimator of the 2x oversampled path: four interleaved partial sums, lane j takes the taps 4 k + j, added as (s0 + s1) + (s2 + s3)) against those sums written out
     as scalar code: the NEON form is the vector accumulate and the horizontal add, the other builds (x86, SB_NO_NEON) the scalar form, so this test pins both to the same bits. NaN and infinity
     in the data are compared as a value (a NaN as a NaN: NEON on 32 bit ARM makes the default NaN). */
 TEST (the_decimator_dot_products_equal_the_scalar_partial_sums)
@@ -942,9 +941,8 @@ TEST (the_decimator_dot_products_equal_the_scalar_partial_sums)
         for (float& v : taps)
             v = r.chance (6) ? -0.0f : r.bi() * 0.2f;
         const int off = r.range (0, 3);
-        compared += 2;
+        compared += 1;
         bad += same (WtOscSavingsTest::dot (x + off, taps), scalarDot (x + off, taps, 32)) ? 0 : 1;
-        bad += same (WtOscSavingsTest::dot4x (x + off, taps), scalarDot (x + off, taps, 128)) ? 0 : 1;
     }
     std::printf ("    %lld dot products: %lld differ from the scalar partial sums\n", compared, bad);
     CHECK_EQ (bad, 0);

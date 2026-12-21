@@ -20,7 +20,7 @@ d7301ea05227a24cf56771b40e93a7db76bb1496e1e34c1606989913ec1ed3f8  browser-preset
 c4b958765b4f172c40d0f4ab4e4f6eaac3149eddb98b3706b6fbde090aafee4d  browser-presets/019-Bass Acid-Sync Growl Bass.xpl
 8a045b394a97bf94892d377bcc46bb461954be6ec9ae7fe5bbf15d062a6c0f5e  browser-presets/020-Bass Synth-Analog Sweep Bass.xpl
 3f49a102f2823575cae213e1d2500e053572786ba0c28a267d078eb787314ded  browser-presets/021-Bass Synth-Click Attack Bass.xpl
-83c7378000e8b363309d7eacf8f5e6165798be00875b13753378735a563728cc  browser-presets/022-Bass Synth-Comb Metal Bass.xpl
+6cffcfc7444bdd2c0dd9fc628b615368a3bda64b164f198140f2c01b53575ef6  browser-presets/022-Bass Synth-Comb Metal Bass.xpl
 a9628c0e384c7e1ccd3082ff6a16747e69cb8648f8562550dd14947e2133cd8f  browser-presets/023-Bass Synth-Formant Vowel Bass.xpl
 14a657c2b7b731cec67a7e79dc165d184186d262387cc4912ac5cca39063298b  browser-presets/024-Bass Synth-Gritty Square Bass.xpl
 9ece50bbaccc9581f273ca9186ff1f9d3cf0e29973aeb78e8b291b8946547baf  browser-presets/025-Bass Synth-Harmonic Wah Bass.xpl
@@ -80,7 +80,7 @@ fff3713a62463674614598300d643cc950d31171168b773292feb0b96759fbac  browser-preset
 c61f92487114ce15ead40562b075406f2b2bc95eb5813855baa1e8eadf8d14de  browser-presets/079-Pad Warm-Subtle Tape Drift.xpl
 8f523dfb3e5675d78f6720ef89a4bd8f8536af5ac39a6cab7dbe99a7b9343227  browser-presets/080-Pad Warm-Vowel Choir Pad.xpl
 7554071e969b34a9eef3cbf064e6d906e48a826532facc67f50e79648051b80a  browser-presets/081-Pad Evolving-Chord Cloud Pad.xpl
-7731064559dd31ff180a511c60246edd49a72d3db2ae75d487e7fe76c4c70b97  browser-presets/082-Pad Evolving-Comb Reso Swell.xpl
+1d465a804c561a49a056c63553f1566366e4a2178871408094ce2cf61700fbc0  browser-presets/082-Pad Evolving-Comb Reso Swell.xpl
 be048e9dff124adab0f40f5a152a9d334fb4a7df202e6471914253f99ce9964f  browser-presets/083-Pad Evolving-Deep Sea Ambient.xpl
 c3403afc4f5359060c5b0b6fca535f2d3d71de9d62a36a95fded1bb01c98fa5c  browser-presets/084-Pad Evolving-Diffusor Cloud Pad.xpl
 50059c1a5d20fb8a2a5bab6f073787ae5f1597edd8a3e60ef7a0b49bc6151fe1  browser-presets/085-Pad Evolving-Dispersion Phase Pad.xpl
@@ -100,7 +100,7 @@ e7dc2595fac43fed0c3cb168b11272e30ac631690f8c580347fefb703d34b3df  browser-preset
 25d5129e1093808ec310ff4bb73b5ebb26a1b4b0508533a4d5c74ec8c7377b30  browser-presets/099-Pad Evolving-Throat Singer Drone.xpl
 8e9d847bee3829121c3ac2db4a0e64ab64e76c5abf498e94dce354240c5bd511  browser-presets/100-Keys-B3 Drawbar Organ.xpl
 6ebab2c7a18f6485500eec007b0814c15f709cdc7222b116a4a6f42a7581aceb  browser-presets/101-Keys-Breakbeat Slice Keys.xpl
-2ff9c3ac2f5c3ee9abe67ae4b3461d8e349f5ce00f130a55eb7ef40aa75924f1  browser-presets/102-Keys-Classic Organ.xpl
+27843e08460693c6efcaff6c7bc4baa035a398162e5c0bd4b3882b6cac2c4041  browser-presets/102-Keys-Classic Organ.xpl
 da96a0b678b2d6310f9d3240c911780565ec4abd8efa16ffcd945d447a597878  browser-presets/103-Keys-Clavinet Funk.xpl
 c18044a14c0214c29db3e1763e4b24718860161be6298337fb518e17ccb20a18  browser-presets/104-Keys-Drawbar Organ Keys.xpl
 aa5ae5c480973d63816083d72b5d525f0c338ed37229029931e648cb66647bf4  browser-presets/105-Keys-Dream Grand Piano.xpl
@@ -119,7 +119,7 @@ b4e1cedbe8354664eb5bce53781dd3fb320e49040b6317dc2df860ebae41d9a4  browser-preset
 fe9b9845154bc54cc3d5ef5eebe011bbf2e2e727a5d033fa8bebc37a0de4e526  browser-presets/118-Keys-Wah Pressure Clav.xpl
 faa87d38364dc01703bf1434c4c8fb3357d2143558d227faabb8fd80280a7092  browser-presets/119-Pluck-Acoustic Style Pluck.xpl
 7d903b0470cfe8383e75502ef92249a8f1b090df973175a7d211ddb9d2117255  browser-presets/120-Pluck-Aux Keyscale Pluck.xpl
-df63bf681546dc6addb169c30e8da1e3e7c14414a1306b78166e9e940c7b151e  browser-presets/121-Pluck-Comb Zither.xpl
+b2b954d9f34b452a102f211dc7380fa23f388399d9e322030d5ff5ee2383012c  browser-presets/121-Pluck-Comb Zither.xpl
 f3eb0be3e04ccb7727da216db8bcd2a8d6ed30cca46a74ad0e551e9256e9c9f2  browser-presets/122-Pluck-Digital Glass Tap.xpl
 4dfc0e404d4118f45a3b7da13e0f2aaf71a1bb59ab134c0a5e9851582af7bfde  browser-presets/123-Pluck-Electric Mute Pluck.xpl
 74019e8c57ca830a17b0bce78b4ee254516367c3890f8989f7e797194f4be6c3  browser-presets/124-Pluck-Formant Pop Pluck.xpl
@@ -161,7 +161,7 @@ f2909fee94aeb7d46ef2865d0dc18cb5bbc12e907aae04fac3936d004039e0a0  browser-preset
 c4b977cd28bc8c0ce1a1be7e5d652d64c17061b210aff250a0cff6b47b2c75dc  browser-presets/160-Sequence-Trance Short Pluck.xpl
 679ae64dc6abb6bfe6146aea50accd458147c564855a8da2fc09a7df4f47b52c  browser-presets/161-Texture-Alien Communication.xpl
 2f22681ef22283226bd5bfdb3f043151d5dacb2f4b926017dff2a97dfd6ccfd2  browser-presets/162-Texture-Bode Shifter Drone.xpl
-3613c1d978e67f4f5585ac977119aa4c0557d15c15265451ae4898ab80e442fa  browser-presets/163-Texture-Breath of Machines.xpl
+66abd064af3255d7b55d1731cf5812e463aadcf721ad0a240f47fbb730848c54  browser-presets/163-Texture-Breath of Machines.xpl
 a092a50f6f0f9adca3c0db14cfcb802d427b191b3a8d28e687805bfbd447b353  browser-presets/164-Texture-Dark Cinema Drone.xpl
 f3fc14d4f923cc164d9369c6e60417bb7442e910b23127b5bd672890d1bf2abd  browser-presets/165-Texture-Shepard Ascent.xpl
 c6f3a62339a8bd0ca5faeac69b765d4250d15f80bb5cd810843b12974bf6edbd  browser-presets/166-Texture-Space Wind Storm.xpl
@@ -182,4 +182,4 @@ cd599d8acc6fb7327c629f47a9f5be4a0aa129ccf3c69e77e8a17923a081b929  browser-preset
 7bea1823e16f3d4d27f95196b9309463059da65bd49ad061d64d7e8d95a697cf  browser-presets/181-FX-Spectral Chord Morph.xpl
 9ae12708c683f7d96dd31224e654c01860c9743d8675d8a2160c85e9675ab7ac  browser-presets/182-FX-Sub Drop Boom.xpl
 6a35aed8130b55c4b03875eb0f14e03406aafd1afa6bd380ed3536f5b91fc8e5  browser-presets/183-FX-Wind Sweep Riser.xpl
-891d68d930bbacd13b253d2fa60acc173cc8274eb4b330f6a803e092eddc89fc  presets/contentpack.json
+a0eb7067b3ce605bd28ff6d1884ef7e82492a25cd159928b18a6a3ac938983d5  presets/contentpack.json

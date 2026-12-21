@@ -11,6 +11,7 @@
 #include <new>
 #include <string>
 
+#include "json_string.h"
 #include "number.h"
 
 namespace synthyboy
@@ -30,7 +31,7 @@ struct Parsed
     unsigned mixerMute = 0; // the "mixer" block (absent: 0), already masked to the strips
     unsigned mixerSolo = 0;
 
-    /** The content section (state version 3): its status, and its data when the caller asked for it (loadStateWithContent). */
+    /** The content section: its status, and its data when the caller asked for it (loadStateWithContent). */
     ContentStatus contentStatus = ContentStatus::absent;
     StateContent content;
 };
@@ -40,8 +41,8 @@ class Parser
 public:
     Parser (const char* b, const char* e, bool takeContent = false) noexcept : p (b), end (e), wantContent (takeContent) {}
 
-    /** `objectOnly`: the document is the object the text begins with; the parse ends at its closing brace (position ()) and what follows it is not read. */
-    bool parseDocument (Parsed& out, bool& formatOk, bool& versionSeen, bool objectOnly = false) noexcept
+    /** `objectOnly`: the document is the object the text begins with; the parse ends at its closing brace (position ()) and what follows it is not read. May allocate for content (caught by loadImpl). */
+    bool parseDocument (Parsed& out, bool& formatOk, bool& versionSeen, bool objectOnly = false)
     {
         if (end - p >= 3 && static_cast<unsigned char> (p[0]) == 0xef && static_cast<unsigned char> (p[1]) == 0xbb
             && static_cast<unsigned char> (p[2]) == 0xbf)
@@ -151,69 +152,6 @@ private:
             ++p;
     }
 
-    static int hexValue (char c) noexcept
-    {
-        if (c >= '0' && c <= '9') return c - '0';
-        if (c >= 'a' && c <= 'f') return c - 'a' + 10;
-        if (c >= 'A' && c <= 'F') return c - 'A' + 10;
-        return -1;
-    }
-
-    /** Parses a JSON string at p (which must be '"'). put (char) receives the decoded bytes, putCode (int) a \u escape. */
-    template <typename Put, typename PutCode>
-    bool parseStringWith (Put&& put, PutCode&& putCode) noexcept(noexcept (put ('x')) && noexcept (putCode (0)))
-    {
-        if (! consume ('"'))
-            return false;
-
-        while (p < end)
-        {
-            const unsigned char c = static_cast<unsigned char> (*p++);
-            if (c == '"')
-                return true;
-            if (c < 0x20)
-                return false; // raw control characters are not allowed in JSON strings
-            if (c != '\\')
-            {
-                put (static_cast<char> (c));
-                continue;
-            }
-
-            if (p >= end)
-                return false;
-            const char e = *p++;
-            switch (e)
-            {
-                case '"': put ('"'); break;
-                case '\\': put ('\\'); break;
-                case '/': put ('/'); break;
-                case 'b': put ('\b'); break;
-                case 'f': put ('\f'); break;
-                case 'n': put ('\n'); break;
-                case 'r': put ('\r'); break;
-                case 't': put ('\t'); break;
-                case 'u':
-                {
-                    if (end - p < 4)
-                        return false;
-                    int code = 0;
-                    for (int i = 0; i < 4; ++i)
-                    {
-                        const int h = hexValue (p[i]);
-                        if (h < 0)
-                            return false;
-                        code = code * 16 + h;
-                    }
-                    p += 4;
-                    putCode (code);
-                    break;
-                }
-                default: return false;
-            }
-        }
-        return false; // unterminated
-    }
-
     /** Copies at most cap - 1 decoded characters into out (out may be null to just validate); truncated is set if more were present. */
     bool parseString (char* out, size_t cap, bool& truncated) noexcept
     {
@@ -226,7 +164,7 @@ private:
             else
                 truncated = true;
         };
-        const bool ok = parseStringWith (put, [&] (int code) noexcept { put (code > 0 && code < 0x80 ? static_cast<char> (code) : '\x01'); }); // keys are ASCII
+        const bool ok = json::readString (p, end, put, [&] (int code) noexcept { put (code > 0 && code < 0x80 ? static_cast<char> (code) : '\x01'); }); // keys are ASCII
         if (ok && out != nullptr && cap > 0)
             out[n] = '\0';
         return ok;
@@ -244,26 +182,7 @@ private:
             else
                 tooLong = true;
         };
-        return parseStringWith (put, [&] (int code)
-        {
-            if (code >= 0xd800 && code <= 0xdfff)
-                code = 0xfffd; // a lone surrogate half
-            if (code == 0)
-                code = 0xfffd;
-            if (code < 0x80)
-                put (static_cast<char> (code));
-            else if (code < 0x800)
-            {
-                put (static_cast<char> (0xc0 | (code >> 6)));
-                put (static_cast<char> (0x80 | (code & 0x3f)));
-            }
-            else
-            {
-                put (static_cast<char> (0xe0 | (code >> 12)));
-                put (static_cast<char> (0x80 | ((code >> 6) & 0x3f)));
-                put (static_cast<char> (0x80 | (code & 0x3f)));
-            }
-        });
+        return json::readString (p, end, put, [&] (int code) { json::putUtf8 (code == 0 ? 0xfffd : code, put); });
     }
 
     bool parseNumber (double& v) noexcept
@@ -631,6 +550,7 @@ private:
                         if (std::strcmp (k, "sample_rate") == 0) { h = true; return readInt (s.sampleRate, vd); }
                         if (std::strcmp (k, "frames") == 0) { h = true; return readInt (s.frames, vd); }
                         if (std::strcmp (k, "channels") == 0) { h = true; return readInt (s.channels, vd); }
+                        if (std::strcmp (k, "origin") == 0) { h = true; return readText (s.origin, kMaxContentStringBytes, vd); }
                         if (std::strcmp (k, "slices") == 0)
                         {
                             h = true;
@@ -779,6 +699,7 @@ private:
                     {
                         if (std::strcmp (k, "osc") == 0) { h = true; return readInt (in.osc, vd); }
                         if (std::strcmp (k, "zones") == 0) { h = true; return readInt (in.zones, vd); }
+                        if (std::strcmp (k, "origin") == 0) { h = true; return readText (in.origin, kMaxContentStringBytes, vd); }
                         return readFileRefMember (in.ref, k, vd, h);
                     });
                 });
@@ -795,6 +716,22 @@ private:
                         if (std::strcmp (k, "aux_points") == 0) return readPoints (mc.auxPoints, static_cast<size_t> (kMaxModCurvePoints), vd, false);
                         h = false;
                         return true;
+                    });
+                });
+            if (std::strcmp (key, "external_targets") == 0)
+                return readArray (d, 64, [&] (size_t, int ed)
+                {
+                    c.externalTargets.emplace_back(); auto& t = c.externalTargets.back();
+                    return readObject (ed, [&] (const char* k, int vd, bool& h)
+                    {
+                        h = true;
+                        if (std::strcmp(k,"slot")==0) return readInt(t.slot,vd);
+                        if (std::strcmp(k,"track")==0) return readInt(t.track,vd);
+                        if (std::strcmp(k,"parameter")==0) return readInt(t.parameter,vd);
+                        if (std::strcmp(k,"target")==0) return readText(t.target,kMaxContentStringBytes,vd);
+                        if (std::strcmp(k,"track_name")==0) return readText(t.trackName,kMaxContentStringBytes,vd);
+                        if (std::strcmp(k,"parameter_name")==0) return readText(t.parameterName,kMaxContentStringBytes,vd);
+                        h = false; return true;
                     });
                 });
             if (std::strcmp (key, "macro_names") == 0)
@@ -849,8 +786,8 @@ private:
         });
     }
 
-    /** "macro_names": an array of up to eight strings (entry i = macro i + 1). Never marks the section bad: a name is cleaned and cut (sanitizeMacroName), an entry that is not a string is the default
-        name, entries beyond the eighth are ignored, a value that is not an array is ignored, so a hand-edited name can never cost the rest of the content. */
+    /** "macro_names": an array of up to sixteen strings (entry i = macro i + 1). Never marks the section bad: a name is cleaned and cut (sanitizeMacroName), an entry that is not a string is the default
+        name, entries beyond the sixteenth are ignored, a value that is not an array is ignored, so a hand-edited name can never cost the rest of the content. */
     bool readMacroNames (StateContent& c, int depth)
     {
         if (depth > kMaxDepth)
@@ -1165,6 +1102,12 @@ void putContent (std::string& s, const StateContent& c)
             putKey (s, "channels");
             putJsonInt (s, m.channels);
             s += ',';
+            if (! m.origin.empty())
+            {
+                putKey (s, "origin");
+                putJsonString (s, m.origin);
+                s += ',';
+            }
             putKey (s, "slices");
             s += '[';
             for (size_t k = 0; k < m.slices.size(); ++k)
@@ -1364,6 +1307,12 @@ void putContent (std::string& s, const StateContent& c)
             s += ',';
             putKey (s, "zones");
             putJsonInt (s, in.zones);
+            if (! in.origin.empty())
+            {
+                s += ',';
+                putKey (s, "origin");
+                putJsonString (s, in.origin);
+            }
             s += '}';
         }
         s += ']';
@@ -1388,6 +1337,21 @@ void putContent (std::string& s, const StateContent& c)
                 putPoints (s, mc.auxPoints);
             }
             s += '}';
+        }
+        s += ']';
+    }
+    if (!c.externalTargets.empty())
+    {
+        section ("external_targets"); s += '[';
+        for (size_t i=0; i<c.externalTargets.size(); ++i)
+        {
+            const auto& t = c.externalTargets[i]; s += i ? ",{" : "{";
+            putKey(s,"slot"); putJsonInt(s,t.slot); s+=',';
+            putKey(s,"track"); putJsonInt(s,t.track); s+=',';
+            putKey(s,"parameter"); putJsonInt(s,t.parameter); s+=',';
+            putKey(s,"target"); putJsonString(s,t.target); s+=',';
+            putKey(s,"track_name"); putJsonString(s,t.trackName); s+=',';
+            putKey(s,"parameter_name"); putJsonString(s,t.parameterName); s+='}';
         }
         s += ']';
     }

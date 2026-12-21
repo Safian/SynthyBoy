@@ -13,8 +13,8 @@ import re
 from pathlib import Path
 
 from components.native.host_params import host_params
-from components.native.button.button import TRANSPARENT_HIT, action_art, button as _button, entry as _entry, semibold, write_transparent_hit
-from components.native.fx_chain_tile.fx_chain_tile import cpu_pill_name, render_cpu_pill
+from components.native.button.button import TRANSPARENT_HIT, action_art, button as _button, entry as _entry, bold, write_transparent_hit
+from components.native.fx_chain_tile.fx_chain_tile import cpu_pill_name, render_cpu_pill, strip_component, vertical_strip
 from components.native.fx_dial_pill.fx_dial_pill import render_dial_pill_cell
 from components.native.name_value.name_value import _label_component
 from components.native.panel.panel import FILL_KIND, LINE_KIND, _child as _panel_child, render_panel_preview
@@ -73,9 +73,9 @@ def render_subtab_face(active):
     return action_art(text=" ", width=w, height=h, look=look, colour=colour)
 
 
-def subtab_image(active):
-    """The skin picture name of a sub-tab face: `fx_subtab_<on|off>_<w>x<h>.png` at the size of the tab's place."""
-    return "fx_subtab_%s_%dx%d.png" % (("on" if active else "off",) + tuple(_size("fx_panel.subtab")))
+def subtab_image(index):
+    """One frame per Page value, with this sub-tab highlighted only on its own page."""
+    return "fx_subtab_%d_%dx%d.png" % ((index + 1,) + tuple(_size("fx_panel.subtab")))
 
 
 def panel_titles():
@@ -88,16 +88,18 @@ def panel_titles():
 
 def title_text_width(text):
     """The width in px of a panel title as the host draws it: the shared font at the title em (`fx_panel.title_font`)."""
-    font = semibold(_size("fx_panel.title_font"))
+    font = bold(_size("fx_panel.title_font"))
     if font is None:
-        raise FileNotFoundError("Shared Titillium Web SemiBold font file not found")
+        raise FileNotFoundError("Shared Titillium Web Bold font file not found")
     return math.ceil(font.getlength(text))
 
 
 def header_layout():
     """The layout rule of the panel header, left to right: the title box is as wide as the widest title (`panel_titles`, measured, plus `fx_panel.title_pad` for the host's glyph
     rounding), the first choice dropdown starts one `fx_panel.choice_gap` after it, the four choices follow each other at the choice width plus the gap, and choices 1 .. 3 end one
-    `fx_panel.choice_tab_gap` before the first sub-tab: the choice width is what that leaves. No title can reach a dropdown. Returns the title rect, the choice rects and the choice size."""
+    `fx_panel.choice_tab_gap` before the first sub-tab: the choice width is what that leaves. No title can reach a dropdown. The fourth choice (only an effect with two sub-tabs has one:
+    the Delay's right division) sits right of the sub-tabs, from `fx_panel.tail_choice_x` to one gap before the rack dropdown. Returns the title rect, the choice rects, the choice size
+    and the size of the fourth choice."""
     x, y, height = _size("fx_panel.title_place")
     gap = _size("fx_panel.choice_gap")
     title_width = max(title_text_width(text) for text in panel_titles()) + _size("fx_panel.title_pad")
@@ -107,20 +109,28 @@ def header_layout():
     if width < _size("fx_panel.choice_min_width"):
         raise ValueError(f"FX panel header: the widest title leaves {width} px for a choice dropdown, below fx_panel.choice_min_width")
     choice_height, choice_y = _size("fx_panel.choice_height"), _size("fx_panel.choice_y")
-    return {"title": (x, y, title_width, height), "choice_size": (width, choice_height),
-            "choices": [(first + index * (width + gap), choice_y, width, choice_height) for index in range(4)]}
+    tail_x = _size("fx_panel.tail_choice_x")
+    tail_width = _size("fx_panel.rack_rect")[0] - gap - tail_x
+    choices = [(first + index * (width + gap), choice_y, width, choice_height) for index in range(3)] + [(tail_x, choice_y, tail_width, choice_height)]
+    return {"title": (x, y, title_width, height), "choice_size": (width, choice_height), "tail_size": (tail_width, choice_height), "choices": choices}
 
 
 def render_choice_dropdown_face():
     """Render the shaded dropdown face of a panel choice (the size of `header_layout`)."""
     w, h = header_layout()["choice_size"]
-    return render_dropdown_face(w, h, look="shaded", size="selector.dropdown.size.44")
+    return render_dropdown_face(w, h, size="selector.dropdown.size.44")
+
+
+def render_tail_choice_face():
+    """Render the shaded dropdown face of the fourth panel choice (the size `header_layout` gives it)."""
+    w, h = header_layout()["tail_size"]
+    return render_dropdown_face(w, h, size="selector.dropdown.size.44")
 
 
 def render_rack_dropdown_face():
-    """Render the 176x40 shaded dropdown face for the panel header rack switcher."""
+    """Render the shaded dropdown face (`fx_panel.rack_rect`) for the panel header rack switcher."""
     _, _, w, h = _size("fx_panel.rack_rect")
-    return render_dropdown_face(w, h, look="shaded", size="selector.dropdown.size.40")
+    return render_dropdown_face(w, h, size="selector.dropdown.size.40")
 
 
 def choice_dropdown_image():
@@ -128,22 +138,37 @@ def choice_dropdown_image():
     return "fx_dropdown_%dx%d.png" % header_layout()["choice_size"]
 
 
+def tail_choice_image():
+    """The file name of the fourth choice's dropdown face: `fx_dropdown_<w>x<h>.png`."""
+    return "fx_dropdown_%dx%d.png" % header_layout()["tail_size"]
+
+
+def rack_dropdown_image():
+    """The file name of the rack dropdown face: `fx_dropdown_<w>x<h>.png`."""
+    _, _, w, h = _size("fx_panel.rack_rect")
+    return f"fx_dropdown_{w}x{h}.png"
+
+
 def emit_skin_assets(skins_dir):
     """Write all fx_panel PNGs used by skin/defs_fx.json into `skins_dir`."""
     out = Path(skins_dir)
     out.mkdir(parents=True, exist_ok=True)
     save_png_filter0(render_accent_bar(), out / "fx_panel_accent_4x32.png")
-    save_png_filter0(render_subtab_face(True), out / subtab_image(True))
-    save_png_filter0(render_subtab_face(False), out / subtab_image(False))
+    tabs = range(len(_size("fx_panel.subtab_xs")))
+    off = render_subtab_face(False)
+    on = Image.alpha_composite(off, render_subtab_face(True))
+    for index in tabs:
+        save_png_filter0(vertical_strip(on if index == page else off for page in tabs), out / subtab_image(index))
     save_png_filter0(render_choice_dropdown_face(), out / choice_dropdown_image())
-    save_png_filter0(render_rack_dropdown_face(), out / "fx_dropdown_176x40.png")
+    save_png_filter0(render_tail_choice_face(), out / tail_choice_image())
+    save_png_filter0(render_rack_dropdown_face(), out / rack_dropdown_image())
     save_png_filter0(render_cpu_pill(), out / cpu_pill_name())
     return {
         "accent": "fx_panel_accent_4x32.png",
-        "subtab_on": subtab_image(True),
-        "subtab_off": subtab_image(False),
+        **{f"subtab_{i + 1}": subtab_image(i) for i in tabs},
         "choice_dropdown": choice_dropdown_image(),
-        "rack_dropdown": "fx_dropdown_176x40.png",
+        "tail_choice_dropdown": tail_choice_image(),
+        "rack_dropdown": rack_dropdown_image(),
     }
 
 
@@ -167,7 +192,7 @@ def _dropdown_cell(width, height, face, size_token):
 
 
 def build_rack_dropdown_definition():
-    """`fxPanelRackDropdown`: the RACK (move to rack) dropdown of the panel header, 176 x 40."""
+    """`fxPanelRackDropdown`: the RACK (move to rack) dropdown of the panel header (`fx_panel.rack_rect`)."""
     _, _, w, h = _size("fx_panel.rack_rect")
     return _dropdown_cell(w, h, f"fx_dropdown_{w}x{h}.png", "selector.dropdown.size.40")
 
@@ -176,6 +201,12 @@ def build_choice_dropdown_definition():
     """`fxChoiceDropdown`: one choice of the panel header (the size of `header_layout`; the value is the effect's own choice)."""
     w, h = header_layout()["choice_size"]
     return _dropdown_cell(w, h, choice_dropdown_image(), "selector.dropdown.size.44")
+
+
+def build_tail_choice_dropdown_definition():
+    """`fxChoiceDropdownTail`: the fourth choice of the panel header, right of the sub-tabs (the size `header_layout` gives it)."""
+    w, h = header_layout()["tail_size"]
+    return _dropdown_cell(w, h, tail_choice_image(), "selector.dropdown.size.44")
 
 
 def _header(field):
@@ -212,9 +243,9 @@ def build_effect_panel_definition():
     tab_y = _size("fx_panel.subtab_y")
     for index, tab_x in enumerate(_size("fx_panel.subtab_xs")):
         rect = (tab_x, tab_y, tab_w, tab_h)
-        shown = f"RangedEnabling/{max(2, index + 1)}/3/4/{h['TabCount']}"
-        parts.append(_gated(_image_component(f"Tab {index + 1} off", subtab_image(False), rect), (shown,)))
-        parts.append(_gated(_image_component(f"Tab {index + 1} on", subtab_image(True), rect), (shown, f"IndexedEnabling/{index}/3/{h['Page']}")))
+        shown = f"RangedEnabling/{max(2, index + 1)}/4/5/{h['TabCount']}"   # five steps, the top one never occurs (`fxheader::State::kTabCountTop`)
+        face = strip_component(f"Tab {index + 1} face", subtab_image(index), rect, len(_size("fx_panel.subtab_xs")), h["Page"])
+        parts.append(_gated(face, (shown,)))
         label = _gated(_label_component(f"Tab {index + 1} name", "Value", "Data", rect, _size("font.snapped_height")["fx_panel.subtab"],
                                         _argb("text.value"), "horizontallyCentred verticallyCentred"), (shown,))
         label["handle remapping"]["map"] = [{"key": "Data", "value": h[f"Tab{index}Label"]}]
@@ -229,7 +260,7 @@ def build_effect_panel_definition():
 
     parts.append(dropdown("Rack move", "fxPanelRackDropdown", _size("fx_panel.rack_rect"), h["Rack"], opener[_header("Rack")], selected))
     for index, rect in enumerate(layout["choices"]):
-        parts.append(dropdown(f"Choice {index + 1}", "fxChoiceDropdown", rect, h[f"Choice{index}"],
+        parts.append(dropdown(f"Choice {index + 1}", "fxChoiceDropdownTail" if index == 3 else "fxChoiceDropdown", rect, h[f"Choice{index}"],
                               opener[_header(f"Choice{index}")], f"IndexedEnabling/1/2/{h[f'ChoiceGate{index}']}"))
     cpu_flag = host_params.parameters("kFxCpu + fxcpu::kDisplay")["kFxCpu + fxcpu::kDisplay"]   # shell-mpc/native_fx_cpu.h: exact 0/1, the effect of the panel is bypassed by the FX CPU budget
     parts.append(_gated(_image_component("Cpu limit", cpu_pill_name(), _size("fx_panel.cpu_pill_rect")), (f"IndexedEnabling/1/2/{cpu_flag}",)))   # under the controls: no touch
@@ -258,7 +289,7 @@ def build_skin_definitions(skins_dir):
     emit_skin_assets(skins_dir)
     write_transparent_hit(skins_dir)
     return {"fxEffectPanel": build_effect_panel_definition(), "fxPanelRackDropdown": build_rack_dropdown_definition(),
-            "fxChoiceDropdown": build_choice_dropdown_definition()}
+            "fxChoiceDropdown": build_choice_dropdown_definition(), "fxChoiceDropdownTail": build_tail_choice_dropdown_definition()}
 
 
 def _draw_reverb_display_mock(w, h):
@@ -290,10 +321,10 @@ def render_header_strip_preview():
     ax, ay, _, _ = _size("fx_panel.accent_rect")
     canvas.alpha_composite(render_accent_bar(), (ax, ay))
     draw = ImageDraw.Draw(canvas)
-    title_font = semibold(_size("fx_panel.title_font"))
-    sub_font = semibold(round(_native_font_em(_size("font.snapped_height")["fx_panel.subtab"])))
+    title_font = bold(_size("fx_panel.title_font"))
+    sub_font = bold(round(_native_font_em(_size("font.snapped_height")["fx_panel.subtab"])))
     if title_font is None or sub_font is None:
-        raise FileNotFoundError("Shared Titillium Web SemiBold font file not found")
+        raise FileNotFoundError("Shared Titillium Web Bold font file not found")
     layout = header_layout()
     tx, ty, _, th = layout["title"]
     draw.text((tx, ty + th / 2), max(panel_titles(), key=title_text_width), font=title_font,

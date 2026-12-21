@@ -23,6 +23,7 @@
 #include <string>
 
 #include "choice_names.h"
+#include "synthyboy/filters/filter_types.h"
 #include "synthyboy/fx_types.h"
 #include "synthyboy/params.h"
 
@@ -31,7 +32,7 @@ namespace synthyboy_mpc { namespace ui { namespace fxl {
 /** The pages of the effects: kind 1 .. 13 is a type of the pool (synthyboy::FxInstanceType), then the three splitters (modules of the fixed chain: item index 13 .. 15 of the racks, no type of the pool). */
 constexpr int kKindSplitterLh = synthyboy::kNumFxInstanceTypes, kKindSplitterLmh = kKindSplitterLh + 1, kKindSplitterMs = kKindSplitterLh + 2;
 constexpr int kNumKinds = kKindSplitterMs + 1;
-constexpr int kMaxRows = 8, kMaxPageRows = 4;
+constexpr int kMaxRows = 8;
 constexpr int kMaxPanels = 3, kPanelChoices = 4, kPanelSlots = 10;
 
 /** The condition a control is live under: the parameter `key` (of the same effect) rounds to one of the values whose bit is set in `modes`; key == nullptr: always live. */
@@ -41,13 +42,20 @@ struct Live
     uint32_t modes = 0;
     const char* key2 = nullptr;   // an optional second condition (both must hold): the second time of the Delay is live in the sync AND in a style that has a second time
     uint32_t modes2 = 0;
+    using Predicate = bool (*) (int, int) noexcept;
+    Predicate predicate = nullptr;  // model and style combinations that cannot be represented by independent masks
     bool always() const noexcept { return key == nullptr; }
     static bool in (uint32_t set, float plainValue) noexcept
     {
         const long v = std::lround (plainValue);
         return v >= 0 && v < 32 && ((set >> v) & 1u) != 0;
     }
-    bool holds (float plainValue) const noexcept { return in (modes, plainValue); }
+    bool holds (float first, float second) const noexcept
+    {
+        if (predicate)
+            return predicate (static_cast<int> (std::lround (first)), static_cast<int> (std::lround (second)));
+        return in (modes, first) && (! key2 || in (modes2, second));
+    }
 };
 
 /** One control of a cell: its engine key, when it is live, and a label where the one of the engine would not read well (nullptr: derived from the engine's name). */
@@ -103,6 +111,8 @@ struct Panels
 
 // the sync of the effects: 0 Free (Hz), 1 Tempo, 2 Tempo dotted, 3 Tempo triplet
 constexpr uint32_t kSyncFree = 1u << 0, kSyncTempo = (1u << 1) | (1u << 2) | (1u << 3);
+// every FX filter model but Formant (model 5; 27 models)
+constexpr uint32_t kNotFormant = ((1u << 27) - 1u) & ~(1u << 5);
 // the styles of the Delay (delay.style: 0 Mono, 1 Stereo, 2 Ping pong, 3 Mid ping pong, 4 Tap->Delay): every style but Mono reads the second time (core/engine/fx/fx_effects.h: the right side of Mono uses the left time)
 constexpr uint32_t kStyleSecondTime = (1u << 1) | (1u << 2) | (1u << 3) | (1u << 4);
 
@@ -110,6 +120,8 @@ namespace dsl {
 inline Alt k (const char* key, const char* name = nullptr) { return Alt { key, {}, name }; }
 inline Alt when (const char* key, const char* liveKey, uint32_t modes, const char* name = nullptr) { return Alt { key, Live { liveKey, modes }, name }; }
 inline Alt when2 (const char* key, const char* liveKey, uint32_t modes, const char* liveKey2, uint32_t modes2, const char* name = nullptr) { return Alt { key, Live { liveKey, modes, liveKey2, modes2 }, name }; }
+inline Alt filterDrive() { return Alt { "fxfilter.drive", Live { "fxfilter.model", 0, "fxfilter.style", 0, synthyboy::filters::filterUsesDrive }, "DRIVE" }; }
+inline Alt filterVar() { return Alt { "fxfilter.var", Live { "fxfilter.model", 0, "fxfilter.style", 0, synthyboy::filters::filterUsesVar }, "VAR" }; }
 inline Cell triple (Alt a, Alt b, Alt c3) { return Cell (a, b, c3); }
 /** The BAND selector cell: live while the compressor has more than one band (its `bands` mode is not Single band). */
 inline Cell bandSelector() { return Cell (Alt { kViewBand, Live { "compressor.bands", (1u << 0) | (1u << 1) | (1u << 2) }, "BAND" }); }
@@ -275,25 +287,24 @@ inline const Layout& layoutOf (int kind) noexcept
                 row ("MID 2", c ("eq.mid2.mode"), when ("eq.mid2.cutoff", "eq.mid2.mode", (1u << 1) | (1u << 2), "MID 2 FREQ"),
                      when ("eq.mid2.gain", "eq.mid2.mode", 1u << 1, "MID 2 GAIN"), when ("eq.mid2.resonance", "eq.mid2.mode", (1u << 1) | (1u << 2), "MID 2 RESO")) },
             { 0, 0, 1, 2 } },
-        // 6: FX Filter (18 params)
+        // 6: FX Filter (18 params); the formant model (bit 5) reads none of CUTOFF, RESO, DRIVE, BLEND, KEY TRACK and VAR, so those cells are live in every other model
         Layout { synthyboy::kFxTypeFilter, "FX Filter", 2, {
             pan ("MAIN",
-                 ch (c ("fxfilter.model", "MODEL"), c ("fxfilter.style", "STYLE")),
-                 c ("fxfilter.cutoff", "CUTOFF"), c ("fxfilter.resonance", "RESO"), c ("fxfilter.drive", "DRIVE"), c ("fxfilter.mix", "MIX"), c ("fxfilter.blend", "BLEND"),
-                 c ("fxfilter.keytrack", "KEY TRACK"),
-                 pair (when ("fxfilter.comb_offset", "fxfilter.model", 1u << 6, "COMB OFF"), when ("fxfilter.formant.x", "fxfilter.model", 1u << 5, "FORMANT X")),
-                 c (when ("fxfilter.formant.y", "fxfilter.model", 1u << 5, "FORMANT Y"))),
+                 ch (c ("fxfilter.style", "STYLE")),
+                 pair (when ("fxfilter.cutoff", "fxfilter.model", kNotFormant, "CUTOFF"), when ("fxfilter.formant.x", "fxfilter.model", 1u << 5, "FORMANT X")),
+                 pair (when ("fxfilter.resonance", "fxfilter.model", kNotFormant, "RESO"), when ("fxfilter.formant.y", "fxfilter.model", 1u << 5, "FORMANT Y")),
+                 pair (filterDrive(), when ("fxfilter.formant.transpose", "fxfilter.model", 1u << 5, "F. TRANS")),
+                 c ("fxfilter.mix", "MIX"),
+                 pair (when ("fxfilter.blend", "fxfilter.model", kNotFormant, "BLEND"), when ("fxfilter.formant.spread", "fxfilter.model", 1u << 5, "F. SPREAD")),
+                 pair (when ("fxfilter.keytrack", "fxfilter.model", kNotFormant, "KEY TRACK"), when ("fxfilter.formant.resonance", "fxfilter.model", 1u << 5, "F. RESO")),
+                 c (when ("fxfilter.comb_offset", "fxfilter.model", 1u << 6, "COMB OFF"))),
             pan ("SHAPE",
                  ch (),
-                 c ("fxfilter.pan", "PAN"), c ("fxfilter.level", "LEVEL"), c ("fxfilter.var", "VAR"), c ("fxfilter.clean_mode", "CLEAN"), none(),
-                 c (when ("fxfilter.formant.resonance", "fxfilter.model", 1u << 5, "F. RESO")),
-                 c (when ("fxfilter.formant.spread", "fxfilter.model", 1u << 5, "F. SPREAD")),
-                 none(),
-                 c (when ("fxfilter.formant.transpose", "fxfilter.model", 1u << 5, "F. TRANS"))) },
+                 c ("fxfilter.level", "LEVEL"), c ("fxfilter.pan", "PAN"), c (filterVar()), c ("fxfilter.clean_mode", "CLEAN")) },
             4, {
-                row ("FILTER", c ("fxfilter.model"), c ("fxfilter.style"), c ("fxfilter.cutoff"), c ("fxfilter.resonance", "RESO")),
-                row ("DRIVE & SHAPE", c ("fxfilter.drive"), c ("fxfilter.mix"), c ("fxfilter.blend"), c ("fxfilter.keytrack", "KEY TRACK")),
-                row ("OUTPUT", c ("fxfilter.pan"), c ("fxfilter.level"), c ("fxfilter.var"), c ("fxfilter.clean_mode", "CLEAN")),
+                row ("FILTER", c ("fxfilter.model"), c ("fxfilter.style"), c (when ("fxfilter.cutoff", "fxfilter.model", kNotFormant)), c (when ("fxfilter.resonance", "fxfilter.model", kNotFormant, "RESO"))),
+                row ("DRIVE & SHAPE", c (filterDrive()), c ("fxfilter.mix"), c (when ("fxfilter.blend", "fxfilter.model", kNotFormant)), c (when ("fxfilter.keytrack", "fxfilter.model", kNotFormant, "KEY TRACK"))),
+                row ("OUTPUT", c ("fxfilter.level"), c ("fxfilter.pan"), c (filterVar()), c ("fxfilter.clean_mode", "CLEAN")),
                 row ("FORMANT", pair (when ("fxfilter.comb_offset", "fxfilter.model", 1u << 6, "COMB OFF"), when ("fxfilter.formant.x", "fxfilter.model", 1u << 5)),
                      when ("fxfilter.formant.y", "fxfilter.model", 1u << 5),
                      when ("fxfilter.formant.resonance", "fxfilter.model", 1u << 5),
@@ -329,7 +340,7 @@ inline const Layout& layoutOf (int kind) noexcept
                  ch (),
                  c ("reverb.pre_low_cut", "PRE LOW"), c ("reverb.pre_high_cut", "PRE HIGH"), c ("reverb.low_shelf_cutoff", "LOW FREQ"),
                  c ("reverb.low_shelf_gain", "LOW DAMP"), c ("reverb.high_shelf_cutoff", "HIGH FREQ"),
-                 c ("reverb.size", "SIZE"), c ("reverb.level", "LEVEL"), none(), none(), c ("reverb.force_enable", "FORCE ON")),
+                 c ("reverb.size", "SIZE"), c ("reverb.level", "LEVEL"), none(), none(), c ("reverb.force_enable", "FORCE ALL")),
             pan ("MOD",
                  ch (),
                  c ("reverb.er_size", "ER SIZE"), c ("reverb.diff_a", "DIFF A"), c ("reverb.diff_b", "DIFF B"),

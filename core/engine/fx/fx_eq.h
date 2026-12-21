@@ -109,20 +109,14 @@ public:
                 continue;
             if (steady (prevCo[b], curCo[b]))
             {
-                const float c0 = curCo[b][0], c1 = curCo[b][1], c2 = curCo[b][2], c3 = curCo[b][3], c4 = curCo[b][4];
+                const float co[] = { curCo[b][0], curCo[b][1], curCo[b][2], curCo[b][3], curCo[b][4] };
                 for (int c = 0; c < 2; ++c)
                 {
                     Biquad& q = bq[c][b];
                     float z1 = q.z1, z2 = q.z2;
                     float* const x = io[c];
                     for (int i = 0; i < n; ++i)
-                    {
-                        const float xi = x[i];
-                        const float y = c0 * xi + z1;
-                        z1 = flushDenormal (c1 * xi - c3 * y + z2);
-                        z2 = flushDenormal (c2 * xi - c4 * y);
-                        x[i] = y;
-                    }
+                        x[i] = rbjSample (co, x[i], z1, z2);
                     q.z1 = z1;
                     q.z2 = z2;
                 }
@@ -137,11 +131,7 @@ public:
                 for (int c = 0; c < 2; ++c)
                 {
                     Biquad& q = bq[c][b];
-                    const float x = io[c][i];
-                    const float y = co[0] * x + q.z1;
-                    q.z1 = flushDenormal (co[1] * x - co[3] * y + q.z2);
-                    q.z2 = flushDenormal (co[2] * x - co[4] * y);
-                    io[c][i] = y;
+                    io[c][i] = rbjSample (co, io[c][i], q.z1, q.z2);
                 }
             }
         }
@@ -152,6 +142,16 @@ public:
     }
 
 private:
+    // Keep cancellation near Nyquist in double precision until the two feedback
+    // terms are complete. State and output round once each, even without FMA.
+    static float rbjSample (const float* co, double x, float& z1, float& z2) noexcept
+    {
+        const double y = co[0] * x + z1;
+        z1 = flushDenormal (static_cast<float> (co[1] * x - co[3] * y + z2));
+        z2 = flushDenormal (static_cast<float> (co[2] * x - co[4] * y));
+        return static_cast<float> (y);
+    }
+
     enum Kind { kLowShelf, kHighShelf, kBell, kNotch, kHighpass, kLowpass };
     /** One section of the Digital state variable filter, in its simple form (no limiter, no drive compensation), with the output weights. */
     struct Sv

@@ -102,10 +102,10 @@ ParseResult parseKbm (const char* text, size_t size, Tuning& out) noexcept
                         return { ParseError::invalidMapping, lineNum, "Reference frequency must be positive and finite" };
                     break;
                 }
-                case 6: // scale degree for reference note
+                case 6: // scale degree taken as the formal octave
                 {
-                    if (! detail::parseIntLocaleClassic (token, mapping.scaleDegreeForReference))
-                        return { ParseError::invalidHeader, lineNum, "Invalid scale degree for reference note" };
+                    if (! detail::parseIntLocaleClassic (token, mapping.formalOctaveDegree))
+                        return { ParseError::invalidHeader, lineNum, "Invalid formal octave degree" };
                     break;
                 }
             }
@@ -142,6 +142,9 @@ ParseResult parseKbm (const char* text, size_t size, Tuning& out) noexcept
     if (mapping.mapSize > 0 && mapping.keys.size() < static_cast<size_t> (mapping.mapSize))
         return { ParseError::invalidMapping, lineNum, "Fewer mapping lines than map size" };
 
+    if (! mapping.isValid())
+        return { ParseError::invalidMapping, lineNum, "Reference note is not mapped to a scale degree" };
+
     Tuning temp = out;
     temp.setMapping (mapping);
     out = std::move (temp);
@@ -171,7 +174,7 @@ std::string Tuning::toKbm() const
     ss << mapping_.middleNote << "\n";
     ss << mapping_.referenceNote << "\n";
     ss << std::fixed << std::setprecision (6) << mapping_.referenceFrequency << "\n";
-    ss << mapping_.scaleDegreeForReference << "\n";
+    ss << mapping_.formalOctaveDegree << "\n";
 
     if (mapping_.mapSize > 0)
     {

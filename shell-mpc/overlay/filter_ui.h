@@ -13,9 +13,9 @@
 // heard); F1 + F2 shows both and the resultant by the routing. What it does with a touch: the display gives a Change { id, kind, value } (the finger on the handle); a native cell of the skin writes its value through the native
 // bridge (updateNativeControls) into the row it stands for (row.key, the engine table); the write goes through IInstanceView::writeParam (normalised; the plugin tells the host). Every update () reads every parameter back, so
 // host automation, presets and the host's own widgets show on the next frame.
-// Q groups (one block each, q_router.h): MAIN CUTOFF RESO DRIVE MIX; TRACK KEYTRACK ENV 1 VAR (Formant: RESONANCE) BLEND (Comb model: COMB, and BLEND is the first member of OUT); OUT ROUTING MODEL STYLE (MODEL and STYLE are in the top bar; with the Comb model BLEND is the first
+// Q groups (one block each, q_router.h): MAIN CUTOFF RESO DRIVE MIX; TRACK KEYTRACK ENV 1 VAR BLEND (Comb model: COMB, and BLEND is the first member of OUT); OUT ROUTING MODEL STYLE (MODEL and STYLE are in the top bar; with the Comb model BLEND is the first
 // member and the group has a Q frame around it, otherwise it holds no dial and has none);
-// FORMANT X Y TRANSPOSE SPREAD (the Formant model). NOTE / VELO: EDIT [POINT X Y CURVE], LEGATO AND GRID [LEGATO GRID X GRID Y SNAP]. A tap on a member selects its block.
+// the Formant model has FORMANT X Y TRANSPOSE SPREAD and MAIN RESONANCE MIX instead of MAIN and TRACK (its filter reads no cutoff, RESO, DRIVE, key tracking, ENV 1 or BLEND: those are hidden). NOTE / VELO: EDIT [POINT X Y CURVE], LEGATO AND GRID [LEGATO GRID X GRID Y SNAP]. A tap on a member selects its block.
 #pragma once
 
 #include <algorithm>
@@ -26,7 +26,6 @@
 #include <string>
 #include <vector>
 
-#include "../list_end.h"
 #include "../q_router.h"
 #include "../ui/binding.h"
 #include "../ui/choice_names.h"
@@ -37,6 +36,8 @@
 #include "backgrounds_manifest.h"
 #include "curve_source.h"
 #include "filter_geometry.h"
+#include "mod_rows_controller.h"
+#include "mod_rows_loader.h"
 #include "mod_rows_page.h"
 #include "../native_choice_list.h"
 #include "native_marker_covers.h"
@@ -91,22 +92,30 @@ public:
     SB_FLT_T (kPower, F, "on", -1, -1), SB_FLT_C (kCutoff, F, "cutoff", 0, 0), SB_FLT_C (kResonance, F, "resonance", 0, 1), SB_FLT_C (kDrive, F, "drive", 0, 2), SB_FLT_C (kMix, F, "mix", 0, 3), \
     SB_FLT_C (kKeytrack, F, "keytrack", 1, 0), SB_FLT_T (kEnv1, F, "env1", 1, 1), SB_FLT_C (kVar, F, "var", 1, 2), SB_FLT_C (kCombOffset, F, "comb_offset", 1, 3), SB_FLT_C (kBlend, F, "blend", 1, 3), \
     binding::Row { kRouting, "filter.routing", binding::Kind::Choice, 0, 0, 0, 0, binding::Format::ChoiceName, nullptr, 0, 2, 1, false }, \
-    SB_FLT_C (kFormantX, F, "formant.x", 3, 0), SB_FLT_C (kFormantY, F, "formant.y", 3, 1), SB_FLT_C (kFormantTrans, F, "formant.transpose", 3, 2), SB_FLT_C (kFormantRes, F, "formant.resonance", 1, 2), \
-    SB_FLT_C (kFormantSpread, F, "formant.spread", 3, 3), SB_FLT_T (kClean, F, "clean_mode", -1, -1), SB_FLT_H (kModel, F, "model", 2, 2), SB_FLT_H (kStyle, F, "style", 2, 3)
+    SB_FLT_C (kFormantX, F, "formant.x", 0, 0), SB_FLT_C (kFormantY, F, "formant.y", 0, 1), SB_FLT_C (kFormantTrans, F, "formant.transpose", 0, 2), SB_FLT_C (kFormantRes, F, "formant.resonance", 1, 0), \
+    SB_FLT_C (kFormantSpread, F, "formant.spread", 0, 3), SB_FLT_T (kClean, F, "clean_mode", -1, -1), SB_FLT_H (kModel, F, "model", 2, 2), SB_FLT_H (kStyle, F, "style", 2, 3)
     static constexpr int kRowsPerFilter = nativeui::FilterPoint;
     static constexpr binding::Row kRows[2 * kRowsPerFilter] = { SB_FILTER (1), SB_FILTER (2) };
 #undef SB_FILTER
 #undef SB_FLT_H
 #undef SB_FLT_T
 #undef SB_FLT_C
-    static constexpr int kGroups = 4;   // MAIN, TRACK, OUT, FORMANT
-    /** The Q banks as slot numbers (add kRowsPerFilter * (filter - 1) for the row index); the Formant model swaps VAR of TRACK for the formant RESONANCE, the Comb model puts COMB in the fourth place of TRACK and BLEND in the first place of OUT (qMember: the table holds the other models). */
+    static constexpr int kGroups = 3;   // MAIN, TRACK, OUT (the Formant model: FORMANT, MAIN, OUT)
+    /** The Q banks as slot numbers (add kRowsPerFilter * (filter - 1) for the row index); the Formant model has FORMANT [X, Y, TRANSPOSE, SPREAD] and MAIN [RESONANCE, MIX] in place of MAIN and TRACK, the Comb model puts COMB in the fourth place of TRACK and BLEND in the first place of OUT (qMember: the table holds the other models). */
     static constexpr binding::QTable<kGroups> kQ { { { nativeui::FilterCutoff, nativeui::FilterResonance, nativeui::FilterDrive, nativeui::FilterMix },
                                                   { nativeui::FilterKeytrack, nativeui::FilterEnv1, nativeui::FilterVar, nativeui::FilterBlend },
-                                                  { -1, nativeui::FilterRouting, nativeui::FilterModel, nativeui::FilterStyle },
-                                                  { nativeui::FilterFormantX, nativeui::FilterFormantY, nativeui::FilterFormantTranspose, nativeui::FilterFormantSpread } } };
+                                                  { -1, nativeui::FilterRouting, nativeui::FilterModel, nativeui::FilterStyle } } };
     static constexpr const binding::Row& rowOf (int filter, int slot) noexcept { return kRows[(filter - 1) * kRowsPerFilter + slot]; }
-    static const char* groupName (int g) noexcept { static const char* const n[kGroups] = { "MAIN", "TRACK", "OUT", "FORMANT" }; return g >= 0 && g < kGroups ? n[g] : ""; }
+    /** The name of Q group g (the Formant model calls its first group FORMANT and its second MAIN). */
+    const char* groupName (int g) const noexcept
+    {
+        static const char* const n[kGroups] = { "MAIN", "TRACK", "OUT" };
+        if (geo_.formantMode() && g == 0)
+            return "FORMANT";
+        if (geo_.formantMode() && g == 1)
+            return "MAIN";
+        return g >= 0 && g < kGroups ? n[g] : "";
+    }
     /** The slot of a control id (-1: none); the ids of the display's changes are the dials they stand for. */
     static constexpr int slotOfId (int id) noexcept
     {
@@ -139,7 +148,6 @@ public:
     using ModRow = uibind::ModRow;
     static constexpr int kCanvasW = 1280, kCanvasH = 800, kTabY = 110, kTabH = 628;
     static constexpr int kModelFormant = 5, kModelComb = 6, kModelPz = 21;   // the model indices shared by the engine and the patch format
-    static constexpr double kModsRefreshMs = 100.0;
     static constexpr int kViewF2 = 1, kViewNote = 2, kViewVelo = 3;   // the states of the page (the selector's candidate id is the state + 1)
 
     FilterUi()
@@ -191,7 +199,7 @@ public:
 
 
     /** Reads the instance: the state of the page (F1, F2, NOTE, VELO: `mpcTabView.filter`), the real response curves, every value of the controls, the modulations of the knobs, the pages of the stack, the Q group.
-        `in.targets` the live cutoff and resonance of both filters (cutoff 1, resonance 1, cutoff 2, resonance 2). */
+        `in.targets` holds the cutoff/resonance pair for each filter, then the Formant X/Y pair for each. */
     void update (IInstanceView& inst, const UiStack& stack, double nowMs, const page::Input& in)
     {
         pzToolbarSupported_ = inst.nativePzToolbarSupported();
@@ -203,12 +211,14 @@ public:
             hideNativeControls (inst);
             stateGeneration_ = generation;
             dropGesture();
+            curve_[0].discardPending();
+            curve_[1].discardPending();
             qSlots_.forget();
             modsDirty_ = true;
 
             if (pageTop_ == kPageTargets || pageTop_ == kPageDest)
             {
-                activeModParam_ = -1;
+                modsCtx_.param = -1;
                 while (stack.depth() > 1)
                     const_cast<UiStack&> (stack).back();
             }
@@ -232,10 +242,10 @@ public:
         {
             if (! modsDestinationValid (inst))
                 const_cast<UiStack&> (stack).back();
-            else if (modsPreset_ != generation)
+            else if (modsCtx_.generation != generation)
             {
-                modsPreset_ = generation;
-                pickingSource_ = false;
+                modsCtx_.generation = generation;
+                addList_.close();
                 loadMods (inst);
             }
         }
@@ -271,10 +281,10 @@ public:
             const bool hasTargets = in.targets != nullptr;
             const bool c1Changed = curve1_->update (inst, hasTargets ? in.targets : nullptr, nowMs);
             const bool c2Changed = curve2_->update (inst, hasTargets ? in.targets + 2 : nullptr, nowMs);
+            pullControls (inst);
             if (isDual())
                 computeCombinedCurve (inst);
-            updateDisplayData (inst, in.live);
-            pullControls (inst);
+            updateDisplayData (inst, in.live, in.targets);
             const uint32_t sig = staticDisplaySig();
             if (! displayHotSeen_)
             {
@@ -300,21 +310,16 @@ public:
         pzOpen_.setEnabled (pzButtonShown_ && pzPowered (inst));
         if (pzButtonShown_)
             pzOpen_.place ({ geo_.rect().x + 1208, geo_.rect().y + 72, 56, 56 });
-        if (nowMs - modsAtMs_ >= kModsRefreshMs || modsDirty_)
-        {
-            refreshMods (inst);
-            modsAtMs_ = nowMs;
-            modsDirty_ = false;
-        }
+        uibind::syncModSignature (inst, modsSig_, modsDirty_, [&] { refreshMods (inst); });
 
         auto& mutableStack = const_cast<UiStack&> (stack);
         updateNativeControls (inst, mutableStack);
         nativeTargets_.update (inst, targets_, pageTop_ == kPageTargets, nativeui::targets::Filter,
                                curveSource(), targetRows_, [&] (ui::Change change) { handle (change, mutableStack, inst); });
-        const auto destination = activeModParam_ >= 0
-            ? synthyboy::modDestinationChoiceOf (static_cast<size_t> (activeModParam_)) : 0;
+        const auto destination = modsCtx_.param >= 0
+            ? synthyboy::modDestinationChoiceOf (static_cast<size_t> (modsCtx_.param)) : 0;
         const int pageBeforeMods = pageTop_;
-        nativeModulations_.update (inst, mods_, ! pickingSource_ && modsContextValid (inst),
+        nativeModulations_.update (inst, mods_, ! addList_.picking && modsContextValid (inst),
             nativeui::targets::Filter, static_cast<int> (destination), modRows_,
             [&] (ui::Change change) { handle (change, mutableStack, inst); }, nativeui::targets::Modulations);
         publishNativeList (inst, mutableStack);
@@ -333,7 +338,8 @@ public:
     int view() const noexcept { return view_; }                       // 0 F1, 1 F2, 2 NOTE, 3 VELO (expanded compat)
 
     bool curveView() const noexcept { return curveMode_; }
-    bool isDual() const noexcept { return dual_ && ! curveView(); }   // the F1+F2 view toggle
+    bool dualAvailable() const noexcept { return ! curveView() && ! geo_.formantMode(); }
+    bool isDual() const noexcept { return dual_ && dualAvailable(); }   // the F1+F2 view toggle
     /** The scalar curve editor of the selected scalar source (NOTE when scalarSel_ == 0, VELO when scalarSel_ == 1). */
     ScalarCurveUi& curveUi() noexcept { return curve_[scalarSel_ == 0 ? 1 : 0]; }
     const ScalarCurveUi& curveUi() const noexcept { return curve_[scalarSel_ == 0 ? 1 : 0]; }
@@ -342,8 +348,10 @@ public:
     const char* qGroupName() const noexcept { return qName_; }
     int topPage() const noexcept { return pageTop_; }
     ui::Rect displayRect() const noexcept { return geo_.displayRect(); }
-    void leftTab (IInstanceView& inst) noexcept
+    void leftTab (IInstanceView& inst)
     {
+        curve_[0].flush (inst, nowMs_, true);
+        curve_[1].flush (inst, nowMs_, true);
         nativeTargets_.hide (inst, targets_);
         nativeModulations_.hide (inst, mods_);
         listCells_.hide (inst);
@@ -447,20 +455,13 @@ public:
         const int x = ev.x, y = ev.y;
         if (ev.kind == TouchEvent::Down)
         {
-            int targetRow = -1;
-            const bool modulations = pageTop_ == kPageMods;
-            if (modulations ? mods_.nativeHit (x, y, &targetRow)
-                            : pageTop_ == kPageTargets && targets_.nativeHit (x, y, &targetRow))
+            bool rowSelected = false;
+            if (pageTop_ == kPageMods ? uibind::nativeRowTouch (mods_, x, y, rowSelected)
+                                      : pageTop_ == kPageTargets && uibind::nativeRowTouch (targets_, x, y, rowSelected))
             {
                 dropGesture();
-                if (targetRow >= 0)
-                {
-                    if (modulations)
-                        mods_.selectRow (targetRow);
-                    else
-                        targets_.selectRow (targetRow);
+                if (rowSelected)
                     publishQGroup (inst);
-                }
                 return false;
             }
             blockedNativeSlot_ = -1;
@@ -477,9 +478,7 @@ public:
                 if (pageTop_ == kPageTargets || pageTop_ == kPageMods)
                 {
                     // a touch on a row of the page makes it the active row (the Q group of the page); the cells themselves are the skin's
-                    ModRowsPage& pg = pageTop_ == kPageMods ? mods_ : targets_;
-                    if (const int row = pg.rowAt (x, y); row >= 0)
-                        pg.selectRow (row);
+                    uibind::selectRowAt (pageTop_ == kPageMods ? mods_ : targets_, x, y);
                     publishQGroup (inst);
                     return true;
                 }
@@ -608,7 +607,11 @@ public:
 
     void dropGesture() noexcept
     {
-        if (gesture_ != nullptr)
+        if (gesture_ == &curve_[0].screen)
+            curve_[0].dropGesture();
+        else if (gesture_ == &curve_[1].screen)
+            curve_[1].dropGesture();
+        else if (gesture_ != nullptr)
             gesture_->touchUp (-1, -1);
         gesture_ = nullptr;
         gestureDown_ = false;
@@ -626,12 +629,16 @@ public:
     bool formantMode() const noexcept { return geo_.formantMode(); }
     bool combMode() const noexcept { return geo_.combMode(); }
     int activeGroup() const noexcept { return activeGroup_; }
-    /** The member of Q group g at slot k (a nativeui::FilterSlot; -1: none): the Formant model has the formant RESONANCE in place of VAR in TRACK; the Comb model has COMB in the fourth place of TRACK and BLEND in the first place of OUT. */
+    /** The member of Q group g at slot k (a nativeui::FilterSlot; -1: none): the Formant model has FORMANT [X, Y, TRANSPOSE, SPREAD] and MAIN [RESONANCE, MIX] in place of MAIN and TRACK; the Comb model has COMB in the fourth place of TRACK and BLEND in the first place of OUT. */
     int qMember (int g, int k) const noexcept
     {
         int s = kQ.row (g, k);
-        if (g == 1 && k == 2 && geo_.formantMode())
-            s = nativeui::FilterFormantResonance;
+        if (geo_.formantMode() && g < 2)
+        {
+            static constexpr int kFormant[2][4] = { { nativeui::FilterFormantX, nativeui::FilterFormantY, nativeui::FilterFormantTranspose, nativeui::FilterFormantSpread },
+                                                    { nativeui::FilterFormantResonance, nativeui::FilterMix, -1, -1 } };
+            return k >= 0 && k < 4 ? kFormant[g][k] : -1;
+        }
         if (geo_.combMode())
         {
             if (g == 1 && k == 3)
@@ -639,13 +646,13 @@ public:
             else if (g == 2 && k == 0)
                 s = nativeui::FilterBlend;
         }
-        return s;
+        return modelUsesSlot (s) ? s : -1;
     }
     void closeOwnedList (UiStack& stack, IInstanceView& inst)
     {
         listCells_.hide (inst);
-        if (pickingSource_)
-            pickingSource_ = false;
+        if (addList_.picking)
+            addList_.close();
         else if (pageTop_ == kPageDest)
         {
             stack.back();
@@ -681,10 +688,9 @@ private:
     void takeNativePzToolbar (IInstanceView& inst, UiStack& stack)
     {
         namespace pz = nativeui::pz;
-        float value;
-        if (! inst.takeNativePzAction (pzFilter_, value))
+        int action;
+        if (! inst.takeNativePzAction (pzFilter_, action))
             return;
-        const int action = static_cast<int> (std::lround (value * pz::Apply));
         constexpr int ids[] {0, kPzBack, kPzReset, kPzRemove, kPzApply};
         if (action < pz::Back || action > pz::Apply || (action == pz::Remove && ! pzEditor_.remove.enabled())
             || (action == pz::Apply && ! pzEditor_.apply.enabled()))
@@ -710,7 +716,8 @@ private:
             return false;
         switch (slot)
         {
-            case FilterVar: return ! geo_.formantMode();
+            case FilterCutoff: case FilterResonance: case FilterDrive: case FilterKeytrack: case FilterEnv1: case FilterVar: case FilterBlend:
+                return ! geo_.formantMode();   // the Formant model reads none of them (its filter has no cutoff, RESO, DRIVE, key tracking, ENV 1 or BLEND): hidden
             case FilterClean: return ! geo_.formantMode() && ! geo_.combMode();
             case FilterCombOffset: return geo_.combMode();
             case FilterFormantX: case FilterFormantY: case FilterFormantTranspose: case FilterFormantSpread:
@@ -719,9 +726,16 @@ private:
             default: return true;
         }
     }
+    // Keep the shared dial positions, but leave no touch, modulation or Q target for unused inputs.
+    bool modelUsesSlot (int slot) const noexcept
+    {
+        if (slot == nativeui::FilterVar)
+            return varActive_;
+        return slot != nativeui::FilterDrive || driveActive_;
+    }
     bool hasNativeControl (int slot) const noexcept
     {
-        return hasNativeGeometry (slot) && (slot != nativeui::FilterStyle || styleCount_ > 1)
+        return modelUsesSlot (slot) && hasNativeGeometry (slot) && (slot != nativeui::FilterStyle || styleCount_ > 1)
             && (slot == nativeui::FilterPower || (slot == nativeui::FilterRouting ? anyOn_ : powerOn_));
     }
     std::array<ui::Rect, nativeui::FilterPoint> nativeRects (bool includePassive = false) const noexcept
@@ -768,7 +782,7 @@ private:
         for (int s = 0; s < FilterPoint; ++s)
             if (areas[s].contains (x, y))
             {
-                nativeTouchSlot_ = s == FilterModel || s == FilterStyle ? -1 : s;
+                nativeTouchSlot_ = s == FilterModel || s == FilterStyle ? -1 : filterDialSlot (s);
                 if (s != FilterPower && s != FilterClean && s != FilterModel && s != FilterStyle && s != FilterRouting && s != FilterEnv1)
                     nativeModControl_ = idOfSlot (s);
                 for (int group = 0; group < kGroups; ++group)
@@ -835,6 +849,14 @@ private:
                 const int target = curveUi().legatoParam();
                 return { target, target, kFxToggle };
             }
+            // The picker leaf must still address this curve and, for point edits, the selected point.
+            if (slot <= FilterGridY)
+            {
+                const auto& canvas = curveUi().screen.canvas;
+                const int target = scalarSel_ * ui::scurve::kMaxPoints + canvas.model.n;
+                const int selection = slot >= FilterX && slot <= FilterCurve ? canvas.state.selected + 1 : 0;
+                return { target, selection, kFxDial };
+            }
             return { 0, 0, kFxDial };
         }
         if (slot < FilterPoint && ! curveView() && (hasNativeControl (slot) || (slot == FilterStyle && styleCount_ == 1)))
@@ -864,7 +886,7 @@ private:
         using namespace nativeui;
         if (action == FilterF1 || action == FilterF2 || action == FilterNote || action == FilterVelo)
             return;   // the hardware sub-tab names the state of the page: no view choice, no split, no expand
-        if (action == FilterBoth && ! curveView())
+        if (action == FilterBoth && dualAvailable())
             handle (ui::Change::indexed (kBoth, ! dual_, 0.0), stack, inst);
         else if (action == FilterEditPz && ! curveView())
             handlePz (kPzOpen, stack, inst);
@@ -923,10 +945,22 @@ private:
                 inst.takeNativeFilterSlot (slot, {}, value);
                 continue;
             }
-            const auto cell = nativeCell (slot, inst);
+            if (filterAxisCaption (slot))
+                continue;
+            const auto cell = nativeCell (filterDialRow (slot, geo_.formantMode()), inst);
             if (cell.target < 0 || ! inst.takeNativeFilterSlot (slot, cell, value))
                 continue;
-            if (slot >= FilterPoint && slot < FilterLegato)
+            if (slot >= FilterPoint && slot <= FilterGridY)
+            {
+                using Editor = ui::ScalarCurveEditor;
+                constexpr int ids[] { Editor::kIdPoint, Editor::kIdX, Editor::kIdY, Editor::kIdCurve, Editor::kIdGridX, Editor::kIdGridY };
+                const int field = slot - FilterPoint;
+                const auto domain = ui::scurve::kNumericDomains[field];
+                const float plain = domain.min + value * (domain.max - domain.min);
+                const float stepped = domain.min + std::round ((plain - domain.min) / domain.step) * domain.step;
+                curveUi().handle (ui::Change::indexed (ids[field], 0, stepped), inst, nowMs_);
+            }
+            else if (slot == FilterSnap)
                 curveUi().applyVirtual (slot - FilterPoint, value, inst, nowMs_);
             else if (slot == FilterModel)
             {
@@ -943,7 +977,11 @@ private:
             {
                 const float norm = slot == FilterStyle ? fxEngineValue (cell, value) : value;
                 if (std::fabs (uibind::normOf (cell.target, inst.param (cell.target)) - norm) > 1.0e-6f)
+                {
                     uibind::writeNorm (inst, cell.target, norm);
+                    if (slot == FilterStyle)
+                        pullControls (inst);
+                }
             }
         }
         if (! curveView() && powerBefore != isSelectedFilterOn (inst))
@@ -953,22 +991,50 @@ private:
             nativeLastAnyOn_ = anyOn_;
         }
         FxCell cells[FilterSlots];
-        float values[2 * kFilterCurveFields] {};
+        float values[kFilterCurveStateValues] {};
+        int readout[FilterSlots] {};   // an inactive value cell of the shown filter (it is off) still shows the value of its parameter
         for (int slot = 0; slot < FilterSlots; ++slot)
-            cells[slot] = nativeCell (slot, inst);
+        {
+            if (filterAxisCaption (slot))
+            {
+                // A readout source exists exactly when the corresponding Formant axis is shown.
+                if (! curveView() && geo_.formantMode())
+                    readout[slot] = params_[editFilter_ - 1][slot] + 1;
+                continue;
+            }
+            const int row = filterDialRow (slot, geo_.formantMode());
+            cells[slot] = nativeCell (row, inst);
+            if (cells[slot].target < 0 && slot < FilterPoint && ! curveView() && modelUsesSlot (row))
+                readout[slot] = params_[editFilter_ - 1][row] + 1;
+        }
         if (curveView())
         {
-            for (int i = 0; i < ScalarCurveUi::kVirtualCount; ++i)
-                values[i] = curveUi().virtualValue (i);
             const auto& ed = curveUi().screen;
             const float plain[] = { static_cast<float> (ed.point.state.value), static_cast<float> (ed.xField.state.value),
                 static_cast<float> (ed.yField.state.value), static_cast<float> (ed.curveField.state.value), static_cast<float> (ed.gridX.state.value),
                 static_cast<float> (ed.gridY.state.value), ed.snap.state.on ? 1.0f : 0.0f };
+            for (int i = 0; i <= FilterGridY - FilterPoint; ++i)
+            {
+                const auto domain = ui::scurve::kNumericDomains[i];
+                values[i] = (plain[i] - domain.min) / (domain.max - domain.min);
+            }
+            values[FilterSnap - FilterPoint] = plain[FilterSnap - FilterPoint];
             std::copy (plain, plain + kFilterCurveFields, values + kFilterCurveFields);
+            const auto& model = ed.canvas.model;
+            const int point = ed.canvas.state.selected;
+            values[kFilterCurvePointCount] = static_cast<float> (model.n);
+            if (point > 0 && point + 1 < model.n)
+            {
+                values[kFilterCurveXMin] = std::ceil ((model.p[point - 1].x + ui::scurve::kMinGap) * ui::scurve::kKeys);
+                values[kFilterCurveXMax] = std::floor ((model.p[point + 1].x - ui::scurve::kMinGap) * ui::scurve::kKeys);
+            }
+            else
+                values[kFilterCurveXMin] = values[kFilterCurveXMax] = plain[FilterX - FilterPoint];
         }
         int indicators[kFilterIndicators] {};
-        indicators[0] = (dual_ && ! curveView() ? 1 : 0) | ((! curveView() && powerOn_) ? 2 : 0);
-        inst.setNativeFilterControls (nativeViewFrame(), cells, values, indicators);
+        indicators[0] = (isDual() ? 1 : 0) | ((! curveView() && powerOn_) ? 2 : 0)
+            | (dualAvailable() ? kFilterDualAvailableBit : 0);
+        inst.setNativeFilterControls (nativeViewFrame(), cells, values, indicators, readout);
     }
     static const synthyboy::ParamInfo& info (int idx) noexcept { return uibind::info (idx); }
 
@@ -1004,7 +1070,6 @@ private:
             c.screen.setCompact (false);
             c.screen.setOwnQFrames (true);
             c.screen.place (geo_.bodyRect());
-            c.screen.setTitleAperture (geo_.subTabPage() && geo_.rect().w > 0 ? ui::Rect { geo_.rect().x + 22, geo_.rect().y + 19, 400, 41 } : ui::Rect {});
         }
         view_ = fv;
     }
@@ -1018,7 +1083,7 @@ private:
         if (changed)
         {
             started_ = true;
-            if (gesture_ != nullptr && (curve != curveMode_ || s != scalarSel_))
+            if (gesture_ != nullptr && (f != filterSel_ || curve != curveMode_ || s != scalarSel_))
                 dropGesture();
             qSlots_.forget();
             filterSel_ = f;
@@ -1226,12 +1291,11 @@ private:
             const int p = paramForId (c.id, editFilter_);
             if (p >= 0)
             {
-                activeModParam_ = p;
+                modsCtx_.param = p;
                 modsTitle_ = c.id;
-                modsPreset_ = inst.stateGeneration();
-                modsPageIndex_ = 0;
+                modsCtx_.begin (inst.stateGeneration());
                 modsFilterModel_ = static_cast<int> (std::lround (inst.param (paramForId (kModel, editFilter_))));
-                pickingSource_ = false;
+                addList_.close();
                 modsDirty_ = true;
                 loadMods (inst);
                 stack.openDetail (kPageMods);
@@ -1244,53 +1308,8 @@ private:
             addModulation (inst, c.index);
             return;
         }
-        // the rows of the modulations page
-        if (c.id >= kModsRow && c.id < kModsRow + 4 * ModRowsPage::kPerPage)
-        {
-            const int row = (c.id - kModsRow) / 4, part = (c.id - kModsRow) % 4;
-            if (modsContextValid (inst) && uibind::modulationMatches (inst, activeModParam_, modRows_[row]))
-            {
-                const synthyboy::ModSlotParams sp = synthyboy::modSlotParams (modRows_[row].slot);
-                if (c.kind == K::Value && part == 0)
-                    uibind::writeNorm (inst, sp.amount, c.value);
-                else if (c.kind == K::Index && part == 1)
-                    uibind::writePlain (inst, sp.bipolar, c.index != 0 ? 1.0 : 0.0);
-                else if (c.kind == K::Index && part == 2)
-                    uibind::writePlain (inst, sp.bypass, c.index != 0 ? 0.0 : 1.0);   // the switch says ON (active): bypassed is its opposite
-                else if (c.kind == K::Request && part == 3)
-                {
-                    uibind::writePlain (inst, sp.source, 0); uibind::writePlain (inst, sp.destination, 0); uibind::writePlain (inst, sp.amount, 0);
-                    loadMods (inst);
-                    return;
-                }
-                modsDirty_ = true;
-            }
+        if (targetsRowCommand (c, inst) || modsRowCommand (c, inst))
             return;
-        }
-        // the rows of the targets page of NOTE / VELO
-        if (c.id >= kTargetsRow && c.id < kTargetsRow + 4 * ModRowsPage::kPerPage)
-        {
-            const int row = (c.id - kTargetsRow) / 4, part = (c.id - kTargetsRow) % 4;
-            const int slot = targetRows_[row].slot;
-            if (slot < 0)
-                return;
-            const synthyboy::ModSlotParams sp = synthyboy::modSlotParams (slot);
-            if (c.kind == K::Value && part == 0)
-                uibind::writeNorm (inst, sp.amount, c.value);
-            else if (c.kind == K::Index && part == 1)
-                uibind::writePlain (inst, sp.bipolar, c.index != 0 ? 1.0 : 0.0);
-            else if (c.kind == K::Index && part == 2)
-                uibind::writePlain (inst, sp.bypass, c.index != 0 ? 0.0 : 1.0);
-            else if (c.kind == K::Request && part == 3)
-            {
-                uibind::writePlain (inst, sp.source, 0); uibind::writePlain (inst, sp.destination, 0); uibind::writePlain (inst, sp.amount, 0);
-                modsDirty_ = true;
-                loadTargets (inst, true);
-                return;
-            }
-            modsDirty_ = true;
-            return;
-        }
         if (c.kind == K::Depth)
         {
             if (! isSelectedFilterOn (inst))
@@ -1304,7 +1323,7 @@ private:
         }
         if (c.id == kModsPage && c.kind == K::Index && modsContextValid (inst))
         {
-            modsPageIndex_ = c.index;
+            modsCtx_.pageIndex = c.index;
             loadMods (inst);
             return;
         }
@@ -1321,26 +1340,26 @@ private:
             switch (c.id)
             {
                 case kModsBack:
-                    if (pickingSource_)
-                        pickingSource_ = false;
+                    if (addList_.picking)
+                        addList_.close();
                     else
                         stack.back();
                     break;
                 case kModsAdd:
                     if (modsContextValid (inst))
-                        openSourceList();
+                        addList_.openSources (listCells_, selectedSource_);
                     break;
                 case kDestBackdrop:
-                    if (pickingSource_)
+                    if (addList_.picking)
                     {
-                        pickingSource_ = false;
+                        addList_.close();
                         break;
                     }
                     stack.back();
                     break;
                 case kTargetsBack: stack.back(); break;
                 case kTargetsAdd: openDestList (stack); break;
-                case kDestHeader: { const int leftGroup = destGroup_; destGroup_ = -1; fillDestList (leftGroup); break; }
+                case kDestHeader: addList_.leaveGroup (listCells_); break;
                 default: break;
             }
             syncPages (stack);
@@ -1350,38 +1369,14 @@ private:
         // the list that picks a new target of NOTE / VELO: the groups of the destinations, then the parameters of a group
         if (c.id == kDestList && c.kind == K::Index)
         {
-            if (pickingSource_)
-            {
-                if (c.index >= 0 && c.index < sourceCount_)
-                {
-                    addModulation (inst, sourceIds_[c.index]);
-                    destCurrent_ = c.index;
-                    listend::request();
-                }
-                return;
-            }
-            if (destGroup_ < 0)
-            {
-                destGroup_ = c.index;
-                fillDestList();
-            }
-            else
-            {
-                const std::vector<int>& ch = uibind::DestIndex::get().choices[static_cast<size_t> (destGroup_)];
-                if (c.index >= 0 && c.index < static_cast<int> (ch.size()))
-                {
-                    addTarget (inst, ch[static_cast<size_t> (c.index)]);
-                    destCurrent_ = c.index;
-                    listend::request();
-                }
-            }
+            addList_.choose (inst, listCells_, c.index, [&] (int source) { addModulation (inst, source); }, [&] (int destChoice) { addTarget (inst, destChoice); });
             return;
         }
 
         // F1+F2: a view only (the curves of both filters and the resultant): nothing is written
         if (c.id == kBoth && c.kind == K::Index)
         {
-            dual_ = c.index != 0;
+            dual_ = dualAvailable() && c.index != 0;
             return;
         }
 
@@ -1396,12 +1391,6 @@ private:
             const int targetOn = paramForId (kPower, targetFilter);
             if (targetOn < 0 || inst.param (targetOn) < 0.5f)
                 return;
-            if (targetFilter != editFilter_)
-            {
-                editFilter_ = targetFilter;   // the handle the finger holds is the filter being edited: the selector follows (F1 or F2)
-                adoptState (targetFilter - 1, scalarSel_, false);
-                qSlots_.forget();
-            }
             const int pd = paramForId (c.id, targetFilter);
             if (pd >= 0)
             {
@@ -1495,68 +1484,20 @@ private:
     // ---- the targets page of NOTE / VELO: the slots of the matrix whose source is the velocity (23) or the note (24)
     int curveSource() const noexcept { return scalarSel_ == 0 ? 24 : 23; }
 
-    static void targetName (size_t destChoice, char* out, size_t cap)
-    {
-        const int p = synthyboy::modDestinationParamIndex (destChoice);
-        std::snprintf (out, cap, "%s", p >= 0 ? uibind::info (p).name : "-");
-    }
+
     void loadTargets (const IInstanceView& v, bool fresh)
     {
-        (void) fresh;
-        constexpr int kPer = ModRowsPage::kPerPage;
         const int src = curveSource();
-        int slots[uibind::kMaxTargetSlots];
-        const int total = uibind::slotsOfSource (v, src, slots, uibind::kMaxTargetSlots);
-        const int pages = std::max (1, (total + kPer - 1) / kPer);
-        targetsPageIndex_ = std::clamp (targetsPageIndex_, 0, pages - 1);
-        const int first = targetsPageIndex_ * kPer, n = std::clamp (total - first, 0, kPer);
-        ModRowsPage::Entry e[kPer];
-        for (int i = 0; i < n; ++i)
-        {
-            const synthyboy::ModSlotParams sp = synthyboy::modSlotParams (slots[first + i]);
-            targetName (static_cast<size_t> (std::lround (v.param (sp.destination))), e[i].name, sizeof e[i].name);
-            targetRows_[i] = { slots[first + i], src };
-        }
-        for (int i = n; i < kPer; ++i)
-            targetRows_[i] = {};
-        targetTotal_ = total;
-        targets_.load (e, n, src == 24 ? "NOTE" : "VELO", ui::theme::sourceColour (src == 24 ? "NOTE" : "VEL"), total, targetsPageIndex_);
+        uibind::loadTargets (targets_, targetRows_, targetsPageIndex_, v, src, src == 24 ? "NOTE" : "VELO", ui::theme::sourceColour (src == 24 ? "NOTE" : "VEL"), fresh);
     }
 
     void openDestList (UiStack& stack)
     {
-        destGroup_ = -1;
-        fillDestList();
+        addList_.openGroups (listCells_);
         stack.openDetail (kPageDest);
     }
-
-    /** The list that picks a new target: the groups of the destinations, then the parameters of a group. */
-    void fillDestList (int focusGroup = -1)
-    {
-        const uibind::DestIndex& d = uibind::DestIndex::get();
-        destNames_.clear();
-        destCurrent_ = -1;
-        if (destGroup_ < 0)
-        {
-            for (const std::string& g : d.groups)
-                destNames_.push_back (g.c_str());
-            destHeader_ = nullptr;
-            destHeaderBack_ = false;
-        }
-        else
-        {
-            for (int c : d.choices[static_cast<size_t> (destGroup_)])
-                destNames_.push_back (uibind::info (synthyboy::modDestinationParamIndex (static_cast<size_t> (c))).name);
-            destHeader_ = d.groups[static_cast<size_t> (destGroup_)].c_str();
-            destHeaderBack_ = true;
-        }
-        if (destGroup_ < 0 && focusGroup >= 0 && focusGroup < static_cast<int> (destNames_.size()))
-            listCells_.showRow (focusGroup);
-        else
-            listCells_.restart();
-    }
     /** The add-target / add-source list is on the screen as the native picker cells (nativeui::modboard; the list panel). */
-    bool listShown() const noexcept { return pageTop_ == kPageDest || (pageTop_ == kPageMods && pickingSource_); }
+    bool listShown() const noexcept { return pageTop_ == kPageDest || (pageTop_ == kPageMods && addList_.picking); }
     void publishNativeList (IInstanceView& inst, UiStack& stack)
     {
         if (! listShown())
@@ -1565,57 +1506,47 @@ private:
             return;
         }
         nativeui::choicelist::ChoiceList::Data data;
-        data.header = destHeader_;
-        data.fallbackTitle = pickingSource_ ? "ADD SOURCE" : "SELECT TARGET";
-        data.items = destNames_.data();
-        data.count = static_cast<int> (destNames_.size());
-        data.current = destCurrent_;
-        data.hasCurrent = false;   // ADD SOURCE / SELECT TARGET: a command list, no row is current
-        data.headerBack = destHeaderBack_;
-        data.allRowsOpenLevel = ! pickingSource_ && destGroup_ < 0;
+        addList_.fill (data);
         listCells_.publish (inst, data,
             [&] (int index) { handle (ui::Change::indexed (kDestList, index, 1.0), stack, inst); },
             [&] { handle (ui::Change::request (kDestBackdrop), stack, inst); },
-            [&] { if (! pickingSource_) handle (ui::Change::request (kDestHeader), stack, inst); });
+            [&] { if (! addList_.picking) handle (ui::Change::request (kDestHeader), stack, inst); });
     }
 
     void addTarget (IInstanceView& v, int destChoice)
     {
-        const int source = curveSource();
-        const int slot = uibind::addTargetSlot (v, source, destChoice);
-        if (slot < 0)
-            return;
-        constexpr int rows = ModRowsPage::kPerPage;
-        const int position = uibind::targetPosition (v, source, slot);
-        targetsPageIndex_ = position / rows;
-        loadTargets (v, true);
-        targets_.selectRow (position % rows);
-        modsDirty_ = true;
+        if (uibind::addTarget (v, curveSource(), destChoice, targetsPageIndex_, targets_, [&] { loadTargets (v, true); }))
+            modsDirty_ = true;
     }
-
-    /** The source list of the modulations page (ADD): the selected source first, then the first envelopes and LFOs; the host list is the only list there is (the popup of the targets list). */
-    void openSourceList()
+    /** A change of a cell of a row of the targets page of NOTE / VELO. */
+    bool targetsRowCommand (const ui::Change& c, IInstanceView& inst)
     {
-        int offer[8], n = 0;
-        auto push = [&] (int s) { if (s == ui::kNoSource || n >= 8) return; for (int i = 0; i < n; ++i) if (offer[i] == s) return; offer[n++] = s; };
-        push (selectedSource_);
-        for (int s : { 7, 8, 1, 2, 9, 3, 19, 20 }) push (s);
-        destNames_.clear();
-        sourceText_.clear();
-        sourceText_.reserve (8);
-        for (int i = 0; i < n; ++i)
+        const uibind::RowCell rc = uibind::rowCellOf (c.id, kTargetsRow);
+        if (rc.row < 0)
+            return false;
+        const uibind::RowEdit edit = uibind::editRow (inst, targetRows_[rc.row].slot, rc.cell, c);
+        if (edit != uibind::RowEdit::None)
+            modsDirty_ = true;
+        if (edit == uibind::RowEdit::Removed)
+            loadTargets (inst, true);
+        return true;
+    }
+    /** A change of a cell of a row of the modulations page of a control. */
+    bool modsRowCommand (const ui::Change& c, IInstanceView& inst)
+    {
+        const uibind::RowCell rc = uibind::rowCellOf (c.id, kModsRow);
+        if (rc.row < 0)
+            return false;
+        const ModRow row = modRows_[rc.row];
+        if (! modsContextValid (inst) || ! uibind::modulationMatches (inst, modsCtx_.param, row))
+            return true;
+        switch (uibind::editRow (inst, row.slot, rc.cell, c))
         {
-            sourceIds_[i] = offer[i];
-            sourceText_.push_back (uibind::sourceName (offer[i]));
+            case uibind::RowEdit::Written: modsDirty_ = true; break;
+            case uibind::RowEdit::Removed: loadMods (inst); break;
+            default: break;
         }
-        for (const std::string& s : sourceText_)
-            destNames_.push_back (s.c_str());
-        sourceCount_ = n;
-        destHeader_ = "ADD SOURCE";
-        destHeaderBack_ = false;
-        listCells_.restart();
-        destCurrent_ = -1;
-        pickingSource_ = true;
+        return true;
     }
 
     // ---- the modulations page of one control
@@ -1625,14 +1556,14 @@ private:
     {
         const int on = paramForId (kPower, editFilter_);
         const int model = paramForId (kModel, editFilter_);
-        return ! curveView() && activeModParam_ >= 0 && paramForId (modsTitle_, editFilter_) == activeModParam_
+        return ! curveView() && modsCtx_.param >= 0 && paramForId (modsTitle_, editFilter_) == modsCtx_.param
             && on >= 0 && inst.param (on) >= 0.5f
             && model >= 0 && static_cast<int> (std::lround (inst.param (model))) == modsFilterModel_;
     }
 
     bool modsContextValid (const IInstanceView& inst) const noexcept
     {
-        return pageTop_ == kPageMods && modsPreset_ == inst.stateGeneration() && modsDestinationValid (inst);
+        return modsCtx_.valid (inst, pageTop_ == kPageMods) && modsDestinationValid (inst);
     }
 
     static const char* labelOfId (int id) noexcept
@@ -1661,37 +1592,17 @@ private:
         char title[13] = "MODULATIONS";
         if (const char* label = labelOfId (modsTitle_))
             std::snprintf (title, sizeof title, "%.12s", label);
-        const auto window = uibind::modulationWindow (v, activeModParam_, selectedSource_, modsPageIndex_, modRows_, focusSlot);
-        modsPageIndex_ = window.page;
-        ModRowsPage::Entry e[ModRowsPage::kPerPage];
-        const int n = std::clamp (window.entries.numMods, 0, ModRowsPage::kPerPage);
-        for (int i = 0; i < n; ++i)
-        {
-            std::snprintf (e[i].name, sizeof e[i].name, "%s", window.entries.mods[i].name);
-            e[i].source = window.entries.mods[i].source;
-            e[i].macro = window.entries.mods[i].macro;
-        }
-        mods_.load (e, n, title, 0xffffff, window.total, window.page);
-        if (window.focusRow >= 0)
-            mods_.selectRow (window.focusRow);
-        char tv[16] = "";
-        if (activeModParam_ >= 0)
-            uibind::formatValue (info (activeModParam_), v.param (activeModParam_), tv, sizeof tv);
-        mods_.setTargetValue (tv);
+        uibind::loadModulations (mods_, modRows_, modsCtx_, v, selectedSource_, title, focusSlot);
+        uibind::showTargetValue (mods_, v, modsCtx_.param);
     }
     void addModulation (IInstanceView& v, int source)
     {
-        if (! modsContextValid (v))
-            return;
-        if (const int slot = uibind::ensureModulationSource (v, activeModParam_, source); slot >= 0)
-            loadMods (v, slot);
+        uibind::addModulationSource (v, modsContextValid (v), modsCtx_, source, [&] (int slot) { loadMods (v, slot); });
     }
     void refreshMods (IInstanceView& inst)
     {
-        if (pageTop_ == kPageTargets || pageTop_ == kPageDest)
-            loadTargets (inst, false);
-        if (pageTop_ == kPageMods && activeModParam_ >= 0)
-            loadMods (inst);
+        uibind::refreshModPages (pageTop_ == kPageTargets || pageTop_ == kPageDest, pageTop_ == kPageMods, modsCtx_.param,
+                                 [&] { loadTargets (inst, false); }, [&] { loadMods (inst); });
     }
 
 
@@ -1734,7 +1645,7 @@ private:
         }
     }
 
-    void updateDisplayData (IInstanceView& inst, const synthyboy::LiveValues* live)
+    void updateDisplayData (IInstanceView& inst, const synthyboy::LiveValues* live, const float* targets)
     {
         ui::FilterDisplay& d = display_;
         d.state.dual = isDual();
@@ -1769,30 +1680,32 @@ private:
         d.state.resonancePct2 = res2Idx >= 0 ? inst.param (res2Idx) : 20.0;
         d.state.cutoffHz = editFilter_ == 2 ? d.state.cutoffHz2 : d.state.cutoffHz1;
         d.state.resonancePct = editFilter_ == 2 ? d.state.resonancePct2 : d.state.resonancePct1;
+        d.state.liveFormantX = d.state.liveFormantY = -1.0;
         if (d.state.isFormant)
         {
             const int fxIdx = paramForId (kFormantX, editFilter_), fyIdx = paramForId (kFormantY, editFilter_);
             d.state.formantX = fxIdx >= 0 ? inst.param (fxIdx) : 50.0;
             d.state.formantY = fyIdx >= 0 ? inst.param (fyIdx) : 50.0;
+            const bool enabled = editFilter_ == 2 ? d.state.filter2On : d.state.filter1On;
+            if (enabled && targets != nullptr)
+            {
+                const int offset = 4 + 2 * (editFilter_ - 1);
+                const float x = targets[offset], y = targets[offset + 1];
+                if (std::isfinite (x) && std::isfinite (y)
+                    && (std::fabs (x - d.state.formantX) > 0.001 || std::fabs (y - d.state.formantY) > 0.001))
+                {
+                    d.state.liveFormantX = std::clamp (x, 0.0f, 100.0f);
+                    d.state.liveFormantY = std::clamp (y, 0.0f, 100.0f);
+                }
+            }
         }
         const CurveSource* active = editFilter_ == 2 ? curve2_.get() : curve1_.get();
         d.state.liveCutoffHz = active != nullptr ? active->stats().cutoffHz : -1.0;
         d.state.liveResoPct = active != nullptr ? active->stats().resonancePercent : -1.0;
-        // the voices: where the key tracking puts the cutoff of each sounding voice
-        d.state.numVoices = 0;
-        if (live != nullptr && live->activeVoices > 0)
-        {
-            d.state.numVoices = std::min (live->activeVoices, 8);
-            const int ktIdx = paramForId (kKeytrack, editFilter_);
-            const int cutIdx = editFilter_ == 2 ? cut2Idx : cut1Idx;
-            const float kt = ktIdx >= 0 ? inst.param (ktIdx) * 0.01f : 0.0f;
-            const float baseCutoff = cutIdx >= 0 ? inst.param (cutIdx) : 12000.0f;
-            for (int v = 0; v < d.state.numVoices; ++v)
-            {
-                const float noteOffset = static_cast<float> (v * 4 - 12);
-                d.state.voiceCutoffs[v] = std::clamp (baseCutoff * std::pow (2.0f, (noteOffset * kt) / 12.0f), 20.0f, 20000.0f);
-            }
-        }
+        // A missing or bypassed filter reports zero and draws no voice line.
+        d.state.numVoices = live == nullptr ? 0 : std::clamp (live->activeVoices, 0, synthyboy::LiveValues::kReadVoices);
+        for (int v = 0; v < d.state.numVoices; ++v)
+            d.state.voiceCutoffs[v] = live->filterVoiceCutoff[editFilter_ - 1][v];
     }
 
     /** The state of the page from the parameters: the model (the Formant / Comb layout), the number of styles, the switches (a filter that is off dims the display and takes no edit). */
@@ -1804,19 +1717,24 @@ private:
         const bool formant = model == kModelFormant;
         if (geo_.formantMode() != formant)
         {
+            dropGesture();
+            if (formant)
+                dual_ = false;
             geo_.setFormantMode (formant);
-            if (! formant && activeGroup_ == 3)
-                setActiveGroup (0);
         }
         display_.state.isFormant = formant;
         geo_.setCombMode (model == kModelComb);   // COMB is shown for the Comb model only (hidden, not dimmed); VAR and CLEAN are hidden with the Formant model, CLEAN with the Comb model
         syncDisplayGeometry();
-        styleCount_ = paramForId (kStyle, f) >= 0 ? synthyboy::filters::filterModelStyleCount (model) : 0;
+        const int styleIdx = paramForId (kStyle, f);
+        styleCount_ = styleIdx >= 0 ? synthyboy::filters::filterModelStyleCount (model) : 0;
+        const int style = styleIdx >= 0 ? static_cast<int> (std::lround (inst.param (styleIdx))) : 0;
+        varActive_ = synthyboy::filters::filterUsesVar (model, style);
+        driveActive_ = synthyboy::filters::filterUsesDrive (model, style);
         const int pIdx = paramForId (kPower, f);
         powerOn_ = pIdx >= 0 && inst.param (pIdx) >= 0.5f;
         anyOn_ = anyFilterOn (inst);
-        display_.setEnabled (powerOn_);
-        display_.setInactive (! powerOn_);
+        display_.setEnabled (isDual() ? anyOn_ : powerOn_);
+        display_.setInactive (isDual() ? ! anyOn_ : ! powerOn_);
     }
 
     /** The picture of the filter page: the cached static response display (and data when settled) and the frame of the active Q bank (the titles are native Labels). */
@@ -1825,9 +1743,7 @@ private:
         if (curveView())
             return;   // the NOTE / VELO page is the curve editor
         display_.draw (sb, ! displayHot_, displayHot_ ? ui::FilterDisplay::Part::Ground : ui::FilterDisplay::Part::All);
-        const bool formantBank = geo_.formantMode();
-        const int maxG = formantBank ? kGroups : 3;
-        if (ui::QGroup::wideDevice() || activeGroup_ < 0 || activeGroup_ >= maxG)
+        if (ui::QGroup::wideDevice() || activeGroup_ < 0 || activeGroup_ >= kGroups)
             return;
         const ui::Rect b = geo_.qFrame (activeGroup_);   // empty: the group holds no dial (OUT without the Comb model)
         if (b.empty())
@@ -1850,7 +1766,7 @@ private:
         inst.setNativeText (t::FilterTitleOff, powerOn_ ? "" : hdr);
         for (int i = 0; i < kGroups; ++i)
         {
-            const bool shown = filterPage && (i != 3 || geo_.formantMode()) && ! geo_.block (i).empty();
+            const bool shown = filterPage && ! geo_.block (i).empty();
             const bool active = activeGroup_ == i && powerOn_;
             inst.setNativeText (t::FilterBlock0 + i, shown && ! active ? groupName (i) : "");
             inst.setNativeText (t::FilterBlockActive0 + i, shown && active ? groupName (i) : "");
@@ -1892,7 +1808,6 @@ private:
             ModRowsPage& pg = md ? mods_ : targets_;
             const ModRow* rows = md ? modRows_ : targetRows_;
             qSlots_.publish (v, pg.numRows(), pg.activeRow(), [rows] (int row, int* t) { modRowTargets (row >= 0 && row < ModRowsPage::kPerPage ? rows[row].slot : -1, t); });
-            setRowBlocks (pg, ModRowsPage::kPerPage, pg.numRows(), pg.activeRow());
         }
         else if (pageTop_ == 0 && curveView())
         {
@@ -1916,12 +1831,11 @@ private:
             }
             int ids[kGroups], pos = -1, used = 0;
             for (int g = 0; g < kGroups; ++g)
-                if (g != 3 || geo_.formantMode())
-                {
-                    if (g == ag)
-                        pos = used;
-                    ids[used++] = g;
-                }
+            {
+                if (g == ag)
+                    pos = used;
+                ids[used++] = g;
+            }
             qSlots_.publish (v, used, pos, [&] (int k, int* t) { memberTargets (ids[k], t); });
         }
         else
@@ -1958,6 +1872,7 @@ private:
     bool dual_ = false;               // the F1+F2 view toggle (view only)
     bool started_ = false;
     bool powerOn_ = false, anyOn_ = true;   // the selected filter is on; any filter is on
+    bool varActive_ = false, driveActive_ = true;
     int styleCount_ = 0;                    // the styles of the model shown
     double nowMs_ = 0.0;
     int params_[2][kRowsPerFilter] = {};    // the engine parameter index of every row of filter 1 and 2 (-1: none)
@@ -1992,29 +1907,23 @@ private:
     bool displayHotSeen_ = false, displayHot_ = false;
     ScalarCurveUi curve_[2];   // [0] velocity (VELO), [1] note (NOTE)
     nativeui::choicelist::ChoiceList listCells_;
-    const char* destHeader_ = nullptr;
-    bool destHeaderBack_ = false;
-    int destCurrent_ = -1;
     ModRowsPage mods_ { ModRowsPage::Kind::Modulations };
     ModRowsPage targets_ { ModRowsPage::Kind::Targets };
     NativeModTargets nativeTargets_;
     ModRow targetRows_[ModRowsPage::kPerPage];
-    int targetTotal_ = 0, targetsPageIndex_ = 0, destGroup_ = -1;
-    std::vector<const char*> destNames_;
-    std::vector<std::string> sourceText_;
-    int sourceIds_[8] = {}, sourceCount_ = 0;
-    bool pickingSource_ = false;      // the add-source choice of the modulations page is open (the host list over it)
+    int targetsPageIndex_ = 0;
+    uibind::AddList addList_;   // the add-target list of NOTE / VELO and the add-source choice of the modulations page (the host list)
 
     ui::Component* gesture_ = nullptr;
     bool gestureDown_ = false;
 
-    int activeModParam_ = -1, modsTitle_ = 0;
+    int modsTitle_ = 0;
     bool modsDirty_ = true;
-    double modsAtMs_ = -1000.0;
+    uint64_t modsSig_ = 0;   // the matrix signature the readout was built from (uibind::modsSignature)
     ModRow modRows_[ModRowsPage::kPerPage];
     NativeModTargets nativeModulations_;
-    int modsPageIndex_ = 0, modsFilterModel_ = -1;
-    uint64_t modsPreset_ = 0;
+    uibind::ModsContext modsCtx_;
+    int modsFilterModel_ = -1;
 
     int envSel_ = 1, lfoSel_ = 1, selectedSource_ = ui::kNoSource;
 

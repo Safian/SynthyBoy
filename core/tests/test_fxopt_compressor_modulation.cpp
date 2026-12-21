@@ -63,7 +63,7 @@ double difference (const std::vector<float>& a, const std::vector<float>& b)
 }
 std::unique_ptr<IEngine> patch (bool enabled)
 {
-    auto e = createSynthEngine();
+    auto e = createEngine();
     Quality q = qualityForTier (Tier::high);
     e->prepare (48000, 128, q);
     set (*e, "osc1.on", 1); set (*e, "osc2.on", 0); set (*e, "osc3.on", 0);

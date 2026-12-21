@@ -23,9 +23,6 @@ namespace presetlevel
 constexpr double kSr = 48000.0;
 constexpr int kBlock = 128;
 constexpr double kHold = 2.0, kTail = 0.5;
-
-constexpr double kTargetNoteDb = -10.0;   // the level rule: the single-note peak target in dBFS; the test's window is -12.0 .. -9.5
-constexpr int kNoteKey = 48;
 constexpr double kNoteHold = 3.0;
 
 struct Preset
@@ -118,12 +115,6 @@ inline double playPeakDb (const Preset& p, const Quality& q, const IContentStore
             pk = std::max ({ pk, static_cast<double> (std::fabs (L[i])), static_cast<double> (std::fabs (R[i])) });
     }
     return 20.0 * std::log10 (std::max (pk, 1e-10));
-}
-
-/** The single-note peak the level rule measures. */
-inline double notePeakDb (const Preset& p, const Quality& q, const IContentStore* store, float trimDb)
-{
-    return playPeakDb (p, q, store, { kNoteKey }, trimDb);
 }
 } // namespace presetlevel
 } // namespace synthyboy

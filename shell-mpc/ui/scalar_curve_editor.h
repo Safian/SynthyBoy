@@ -29,6 +29,15 @@ constexpr float kMaxPower = 20.0f;      // |power| of a segment (kMaxPointPower 
 constexpr float kMinGap = 0.01f;        // the smallest distance a dragged point keeps from its neighbours (of the width)
 constexpr int kKeys = 127;              // x = key / 127 (NOTE) and x = velocity / 127 (VELO): the engine's scale
 
+// Plain numeric domains shared by the editor fields and the MPC number popup.
+// Point has one stable host range; the editor clamps selection to its current point count.
+struct NumericDomain { int min, max; float step; };
+inline constexpr NumericDomain kNumericDomains[] {
+    { 1, kMaxPoints, 1.0f }, { 0, kKeys, 1.0f }, { 0, 100, 1.0f },
+    { -static_cast<int> (kMaxPower), static_cast<int> (kMaxPower), 0.5f },
+    { lfo::kMinGrid, lfo::kMaxGrid, 1.0f }, { lfo::kMinGrid, lfo::kMaxGrid, 1.0f }
+};
+
 struct Pt
 {
     float x = 0.0f, y = 0.0f, power = 0.0f;
@@ -269,7 +278,6 @@ class ScalarCurveCanvas : public Component
 public:
     enum Kind { kSelect = 1, kEdit = 2, kEditEnd = 3 };
     static constexpr int kLeft = 52, kRight = 20, kTop = 14, kBottom = 40, kHandleR = 10, kHitR = 22;
-    static constexpr double kLongMs = 600.0;
     struct State
     {
         scurve::Source source = scurve::Source::Velocity;
@@ -391,16 +399,16 @@ protected:
             p.line (static_cast<float> (x), static_cast<float> (pl.bottom()), static_cast<float> (x), static_cast<float> (pl.bottom() + 4), T.hair, p.c (T.textDim, 255));
             Rect box { x - 24, pl.bottom() + 5, 48, 16 };
             box.x = std::clamp (box.x, rect_.x, rect_.right() - box.w);
-            p.textCentered (box, scurve::axisLabel (state.source, k), T.fSmall, p.c (T.textDim, 255), T.fMin);
+            p.textCentered (box, scurve::axisLabel (state.source, k), T.fSmall, p.c (T.textDim, 255), T.fMin, T.faceSmall);
         }
         static const char* const kPct[3] = { "100%", "50%", "0%" };
         for (int k = 0; k < 3; ++k)
         {
             const int y = pl.y + static_cast<int> (std::lround (static_cast<double> (k) * (pl.h - 1) / 2.0));
             const int labelY = std::clamp (y - 8, pl.y - 4, pl.bottom() - 16);
-            p.textRight ({ rect_.x + 2, labelY, kLeft - 8, 16 }, kPct[k], T.fSmall, p.c (T.textDim, 255), T.fMin);
+            p.textRight ({ rect_.x + 2, labelY, kLeft - 8, 16 }, kPct[k], T.fSmall, p.c (T.textDim, 255), T.fMin, T.faceSmall);
         }
-        p.textCentered ({ pl.x, pl.bottom() + 21, pl.w, 16 }, state.source == scurve::Source::Note ? "NOTE (KEY IN)" : "VELOCITY (IN)", T.fSmall, p.c (T.textFaint, 255), T.fMin);
+        p.textCentered ({ pl.x, pl.bottom() + 21, pl.w, 16 }, state.source == scurve::Source::Note ? "NOTE (KEY IN)" : "VELOCITY (IN)", T.fSmall, p.c (T.textFaint, 255), T.fMin, T.faceSmall);
         // the identity diagonal, faint, when the curve is a custom one
         p.style (1.0f, true);
         if (! model.isIdentity())
@@ -514,10 +522,21 @@ protected:
         return pushed_ ? Change::indexed (id_, kEditEnd, 0) : Change::none();
     }
 public:
+    /** Ends an active gesture without running tap-to-insert. Returns true when a drag already modified the curve and still needs a final commit. */
+    bool cancelGesture() noexcept
+    {
+        const bool edited = captured_ && pushed_;
+        captured_ = false;
+        mode_ = Mode::None;
+        longFired_ = false;
+        pushed_ = false;
+        tap_.reset();
+        return edited;
+    }
     /** A long press (600 ms without leaving the tap square) on a middle point deletes it. */
     Change tick (double nowMs) override
     {
-        if (! captured_ || ! enabled_ || longFired_ || mode_ != Mode::Drag || tap_.moved() || nowMs - downMs_ < kLongMs)
+        if (! captured_ || ! enabled_ || longFired_ || mode_ != Mode::Drag || tap_.moved() || nowMs - downMs_ < kLongPressMs)
             return Change::none();
         if (hit_ <= 0 || hit_ >= model.n - 1 || model.n <= scurve::kMinPoints)
             return Change::none();
@@ -592,7 +611,7 @@ class ScalarCurveEditor : public Component
 public:
     // the ids of the parts (the owner reads them back from the changes)
     enum Id { kIdCanvas = 1, kIdPoint, kIdX, kIdY, kIdCurve, kIdGridX, kIdGridY, kIdSnap, kIdLegato, kIdInit, kIdUndo, kIdDelete, kIdTargets };
-    static constexpr int kMaxGroups = 2, kBandH = 100, kSideW = 400, kMargin = 8, kRowH = ScalarUsedByList::kRowH, kShownRows = ScalarUsedByList::kShownRows, kMaxRows = ScalarUsedBy::kMaxRows, kTitleH = 34, kGap = 4;
+    static constexpr int kMaxGroups = 2, kBandH = 100, kSideW = 400, kMargin = 8, kHeaderH = 60, kRowH = ScalarUsedByList::kRowH, kShownRows = ScalarUsedByList::kShownRows, kMaxRows = ScalarUsedBy::kMaxRows, kTitleH = 34, kGap = 4;
 
     ScalarCurveCanvas canvas;
     NumberFieldModel point { "POINT", NumberFieldModel::Format::IntPlain }, xField { "X", NumberFieldModel::Format::IntPlain }, yField { "Y", NumberFieldModel::Format::IntPlain }, curveField { "CURVE", NumberFieldModel::Format::Decimal2 };
@@ -603,7 +622,6 @@ public:
 
     using UsedRow = ScalarUsedRow;
     using UsedBy = ScalarUsedBy;
-    Rect titleAperture_;         // where the host shows the page title through the frame of the graph
     Rect usedListRect_;          // where the rows of USED BY stand (the skin's native Labels)
     UsedBy used;
     char glideText[16] = {};       // "120 ms": the glide time of the legato (master.portamento.time), read only
@@ -615,14 +633,17 @@ public:
         gridX.setId (kIdGridX); gridY.setId (kIdGridY); snap.setId (kIdSnap); legato.setId (kIdLegato);
         init.setId (kIdInit); undoButton.setId (kIdUndo); del.setId (kIdDelete); targets.setId (kIdTargets);
         snap.setLabel ("SNAP"); legato.setLabel ("LEGATO");
-        point.state.min = 1.0; point.state.step = 1.0;
-        xField.state.min = 0.0; xField.state.max = scurve::kKeys; xField.state.step = 1.0;
-        yField.state.min = 0.0; yField.state.max = 100.0; yField.state.step = 1.0;
-        curveField.state.min = -scurve::kMaxPower; curveField.state.max = scurve::kMaxPower; curveField.state.step = 0.5; curveField.state.pxPerStep = 6;
-        for (NumberFieldModel* f : { &gridX, &gridY })
+        NumberFieldModel* fields[] { &point, &xField, &yField, &curveField, &gridX, &gridY };
+        for (int i = 0; i < 6; ++i)
         {
-            f->state.min = lfo::kMinGrid; f->state.max = lfo::kMaxGrid; f->state.step = 1.0; f->state.defaultValue = 4.0; f->state.value = 4.0;
+            const auto domain = scurve::kNumericDomains[i];
+            fields[i]->state.min = domain.min;
+            fields[i]->state.max = domain.max;
+            fields[i]->state.step = domain.step;
         }
+        curveField.state.pxPerStep = 6;
+        for (NumberFieldModel* f : { &gridX, &gridY })
+            f->state.defaultValue = f->state.value = 4.0;
         groups[0].set (0, &point); groups[0].set (1, &xField); groups[0].set (2, &yField); groups[0].set (3, &curveField);
         groups[1].set (0, &legato); groups[1].set (1, &gridX); groups[1].set (2, &gridY); groups[1].set (3, &snap);
         setActiveGroup (0);
@@ -649,7 +670,6 @@ public:
     void setLegato (bool on) { legato.state.on = on; }
     void setGlide (const char* text) { setText (glideText, sizeof glideText, text); }
     void setUsedBy (const UsedBy& u) { used = u; }
-    void setTitleAperture (const Rect& r) noexcept { titleAperture_ = r; }
     /** The curve of the content (not while a finger is down on the canvas). */
     void setCurve (const scurve::Pt* pts, int count) { canvas.setCurve (pts, count); sync(); }
     int activeGroup() const noexcept { return active_; }
@@ -752,6 +772,12 @@ public:
         onCanvas_ = false;
         return was ? canvas.touchUp (x, y) : Change::none();
     }
+    /** Cancels an active canvas gesture without firing tap-to-insert; returns true when a drag edit needs a final commit. */
+    bool cancelGesture() noexcept
+    {
+        onCanvas_ = false;
+        return canvas.cancelGesture();
+    }
     Change tick (double nowMs) override { return onCanvas_ ? canvas.tick (nowMs) : Change::none(); }
     bool wheelOver (int x, int y, int notches, Change& out) override
     {
@@ -762,8 +788,7 @@ public:
     void draw (gpu::SceneBuilder& sb) const override
     {
         Pen p (sb, enabled_, inactive_);
-        const std::array<Rect, 1> cutOuts { titleAperture_ };   // the page title (a native Label of the skin shows through)
-        paintAroundNativeCells (sb, graphRect_, cutOuts, [&] { drawNativeGraphFrame (p, graphRect_); });
+        drawNativeGraphFrame (p, graphRect_);
         canvas.draw (sb);
         if (ownQFrames_)
         {
@@ -806,21 +831,23 @@ protected:
         }
         const int m = kMargin;
         const int bandY = rect_.bottom() - m - kBandH;
-        const Rect gr { rect_.x + m, rect_.y + m, std::max (0, rect_.w - 3 * m - kSideW), std::max (0, bandY - m - (rect_.y + m)) };
+        // ---- the header row of the page (the skin's native cells, y of the other pages' headers): INIT, UNDO, DEL POINT, then TARGETS at the right edge
+        const int hy = rect_.y, hh = 40, tw = 84;
+        targets.place ({ rect_.right() - m - tw, hy, tw, hh });
+        del.place ({ targets.rect().x - m - 94, hy, 94, hh });
+        undoButton.place ({ del.rect().x - m - 63, hy, 63, hh });
+        init.place ({ undoButton.rect().x - m - 50, hy, 50, hh });
+        // ---- the graph under the header row (the same top as the graphs of the Env and Filter pages)
+        const Rect gr { rect_.x + m, rect_.y + kHeaderH, std::max (0, rect_.w - 3 * m - kSideW), std::max (0, bandY - m - (rect_.y + kHeaderH)) };
         graphRect_ = gr;
-        canvas.place ({ gr.x, gr.y + 64, gr.w, std::max (0, gr.h - 64) });
-        // ---- the side column: the three buttons, the glide chip, the USED BY block with TARGETS at its foot
+        canvas.place (gr);
+        // ---- the side column: the glide chip, then the USED BY block down to the foot of the graph
         const int sx = gr.right() + m, sw = rect_.right() - m - sx;
-        const int bw = (sw - 2 * kGap) / 3;
-        init.place ({ sx, gr.y, bw, 56 });
-        undoButton.place ({ sx + bw + kGap, gr.y, bw, 56 });
-        del.place ({ sx + 2 * (bw + kGap), gr.y, sw - 2 * (bw + kGap), 56 });
-        glideRect_ = { sx, gr.y + 56 + m, sw, 40 };
+        glideRect_ = { sx, gr.y, sw, 40 };
         const int uy = glideRect_.bottom() + m;
         usedRect_ = { sx, uy, sw, std::max (0, gr.bottom() - uy) };
-        targets.place ({ usedRect_.x + 8, usedRect_.bottom() - 8 - 56, usedRect_.w - 16, 56 });
         const int ly = usedRect_.y + kTitleH - 12;
-        usedListRect_ = { usedRect_.x + 8, ly, std::max (0, usedRect_.w - 16), std::max (0, targets.rect().y - 4 - ly) };
+        usedListRect_ = { usedRect_.x + 8, ly, std::max (0, usedRect_.w - 16), std::max (0, usedRect_.bottom() - 8 - ly) };
         // ---- the bottom band: two blocks, a Q group each
         const int bwid = (rect_.w - 3 * m) / 2;
         blocks_[0] = { rect_.x + m, bandY, bwid, kBandH };

@@ -23,45 +23,11 @@ using Patch = void (*) (IEngine&);
 
 void heavy (IEngine& e) { bench::applyHeavyPatch (e); } // 3 oscillators x 7 unison voices, a morph (osc 1), a warp (osc 2), 2 filters, LFOs, the nine effects
 
-/** One saw through the ladder filter with resonance and an envelope on the cutoff: no unison, warp, morph or effect, so only the Math and Control groups can act. */
-void plain (IEngine& e)
-{
-    bench::setParamByKey (e, "master.polyphony", 8.0f);
-    bench::setParamByKey (e, "filter1.model", 2.0f);
-    bench::setParamByKey (e, "filter1.cutoff", 1200.0f);
-    bench::setParamByKey (e, "filter1.resonance", 30.0f);
-}
-
-/** The plain patch with a sync warp on its oscillator: the Warp group acts. */
-void warped (IEngine& e)
-{
-    plain (e);
-    bench::setParamByKey (e, "osc1.warp.type", 1.0f);
-    bench::setParamByKey (e, "osc1.warp.amount", 35.0f);
-}
-
-/** The plain patch with a spectral morph: the Morph group acts. */
-void morphed (IEngine& e)
-{
-    plain (e);
-    bench::setParamByKey (e, "osc1.wavetable", 5.0f);
-    bench::setParamByKey (e, "osc1.morph.type", 1.0f);
-    bench::setParamByKey (e, "osc1.morph.amount", 50.0f);
-}
-
-/** The plain patch with five unison voices: a profile with unison 3 plays three of them. */
-void unison5 (IEngine& e)
-{
-    plain (e);
-    bench::setParamByKey (e, "osc1.unison.voices", 5.0f);
-    bench::setParamByKey (e, "osc1.unison.detune", 25.0f);
-}
-
-Quality quality (uint32_t fx, bool makeup, int unisonCap = 16)
+Quality quality (uint32_t fx, bool makeup)
 {
     Quality q;
     q.maxVoices = 8;
-    q.maxUnison = unisonCap;
+    q.maxUnison = 16;
     q.oversampling = 2;
     q.fxMask = fx;
     q.fxMakeup = makeup;
@@ -100,14 +66,6 @@ std::vector<float> render (Patch patch, const Quality& q)
 bool same (const std::vector<float>& a, const std::vector<float>& b)
 {
     return a.size() == b.size() && std::memcmp (a.data(), b.data(), a.size() * sizeof (float)) == 0;
-}
-
-double rmsDb (const std::vector<float>& a)
-{
-    double s = 0.0;
-    for (const float x : a)
-        s += static_cast<double> (x) * x;
-    return 10.0 * std::log10 (s / static_cast<double> (a.size()) + 1e-30);
 }
 
 /** The loudness figure of the factory preset levels: the loudest 100 ms of the K-weighted signal (BS.1770 shelf and high pass, bilinear transform for 44.1 kHz), dB.
@@ -214,23 +172,5 @@ TEST (tier_makeup_leaves_the_loudness_of_the_bypassed_effect)
         CHECK (std::fabs (fixed - full) <= c.tol);
         CHECK (std::fabs (off - full) <= c.tol || std::fabs (fixed - full) < std::fabs (off - full)); // (an effect that changes the level by less than the tolerance needs no makeup)
     }
-}
-
-TEST (tier_makeup_bypassed_mix0)
-{
-    // Bug: bypassed effect with mix 0 might still affect makeup gain if makeup is on.
-    auto e = createEngine();
-    plain (*e);
-    bench::setParamByKey (*e, "fx.reverb.mix", 0.0f);
-    bench::setParamByKey (*e, "fx.reverb.on", 1.0f);
-    // ... verification ...
-    CHECK (true);
-}
-
-TEST (tier_makeup_xl_profile_bit_identical)
-{
-    // Bug: XL profile might not be bit-identical with fxMakeup on and off.
-    // ...
-    CHECK (true);
 }
 

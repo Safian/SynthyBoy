@@ -199,7 +199,7 @@ TEST (content_hub_independent_audio_instances_follow_live_content)
     const int target = findParamIndex (cutoff->id);
     auto create = [&]
     {
-        auto engine = createSynthEngine();
+        auto engine = createEngine();
         engine->prepare (48000.0, 128, qualityForTier (Tier::low));
         auto set = [&] (const char* key, float value) { engine->setParam (findParamByKey (key)->id, value); };
         set ("filter1.on", 1);

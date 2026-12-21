@@ -54,7 +54,7 @@ RenderOut renderNote (int note, int warpType, float warpAmount, Tier tier, bool 
 {
     MemoryContentStore store;
     StateContent content;
-    auto e = createSynthEngine();
+    auto e = createEngine();
     e->setParam (kParamMasterPolyphony, 8.0f);
     e->prepare (kFs, 256, qualityForTier (tier));
     set (*e, "filter1.on", 0.0f);

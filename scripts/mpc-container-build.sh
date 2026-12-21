@@ -108,7 +108,7 @@ check_elf() {
 read -r -a extra_args <<< "${CMAKE_EXTRA_ARGS:-}"
 cmake -S /src -B /build -G "$GEN" -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE="$TOOLCHAIN" \
     -DSYNTHYBOY_BUILD_TESTS=OFF -DSYNTHYBOY_BUILD_MPC_SHELL=ON \
-    -DSYNTHYBOY_MPC_UI_GEN="$UI_GEN" -DSYNTHYBOY_PACKAGED_NATIVE_SKIN="${NATIVE_SKIN:-OFF}" \
+    -DSYNTHYBOY_MPC_UI_GEN="$UI_GEN" \
     -DMPC_SDK_DIR="$MPC_SDK_DIR" ${extra_args[@]+"${extra_args[@]}"}
 cmake --build /build --target "$PLUGIN_TARGET" --parallel "$JOBS"
 so="/build/$PLUGIN_MODULE"

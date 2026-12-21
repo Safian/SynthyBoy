@@ -79,9 +79,10 @@ inline int ensureModulationSource (IInstanceView& inst, int parameter, int sourc
     const int existing = slotOf (inst, parameter, source);
     if (existing >= 0)
         return existing;
-    const int slot = freeSlot (inst);
+    const int slot = allocateModSlot (inst);
     if (slot < 0)
         return -1;
+    resetModSlot (inst, slot);
     const auto p = synthyboy::modSlotParams (slot);
     writePlain (inst, p.destination, static_cast<double> (destination));
     writePlain (inst, p.amount, 0.0);

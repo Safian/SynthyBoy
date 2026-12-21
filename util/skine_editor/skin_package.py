@@ -2,6 +2,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Desktop .skin import/export; a package is never active MPC state."""
 import base64
+import hashlib
+import sys
 import json
 from pathlib import Path
 from types import SimpleNamespace
@@ -10,12 +12,29 @@ import tempfile
 import re
 
 from skin_json import ROOT
-import skin_document as document
+sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "scripts"))
+import validate_synthyboy_skin as validator
 import skin_palette
 import skin_switch
 from skin_layout import compile_layout, split, copy_resources, publish
 
 ORIGIN = skin_palette.PACKAGE_ORIGIN
+
+
+def revision(source):
+    root = Path(source)
+    if root.is_symlink() or not root.is_dir():
+        raise ValueError("Unsafe or missing document directory")
+    digest = hashlib.sha256()
+    for path in sorted(root.rglob("*")):
+        if path.is_symlink():
+            raise ValueError(f"Symlink not supported: {path}")
+        if path.is_file():
+            name = path.relative_to(root).as_posix().encode("utf-8")
+            digest.update(len(name).to_bytes(8, "big") + name)
+            digest.update(hashlib.sha256(path.read_bytes()).digest())
+    return digest.hexdigest()
 
 
 def native_files(native):
@@ -26,11 +45,10 @@ def native_files(native):
 def reference_status(files, mode):
     """The same reference identity required by the MPC build's archive gate."""
     reference = native_files(ROOT / "skin")
-    sizes = json.loads((ROOT / "components/sizes.json").read_text(encoding="utf-8"))
     errors = []
     if skin_switch.contract(reference) != skin_switch.contract(files):
         errors.append("Functional UI contract differs from reference")
-    if mode != sizes["sizes"]["list.container"]:
+    if mode != "popup":
         errors.append("List container differs from reference")
     for name, data in reference.items():
         if name.endswith(".png") and any(word in Path(name).name for word in ("marker", "sentinel", "instance_")):
@@ -40,14 +58,14 @@ def reference_status(files, mode):
 
 
 def checked_native(native):
-    findings = document.validator.check_skin_schema(native)
+    findings = validator.check_skin_schema(native)
     if findings.errors:
         raise ValueError("Skin validation failed: " + "; ".join(f"{p}: {m}" for p, m in findings.errors[:3]))
-    imported = document.validator.Findings()
-    page = document.validator.load_skin_tui(native / "TUI.json", imported)["pageData"]
+    imported = validator.Findings()
+    page = validator.load_skin_tui(native / "TUI.json", imported)["pageData"]
     if imported.errors:
         raise ValueError(str(imported.errors[0]))
-    mode = document.validator.skin_list_container(page["componentDefinitions"]["localComponentDefinitions"])
+    mode = validator.skin_list_container(page["componentDefinitions"]["localComponentDefinitions"])
     if mode is None:
         raise ValueError("Unknown native list container")
     return mode, [{"severity":"warning", "path":path, "message":message, "count":count}
@@ -114,7 +132,7 @@ def import_archive(archive, output, mode="native"):
             else:
                 copy_resources(native, stage)
     publish(output, generate, archive)
-    return {"output": str(output), "revision": document.revision(output),
+    return {"output": str(output), "revision": revision(output),
             "format": mode, "manifest": {k:v for k,v in manifest.items() if k != "files"}}
 
 
@@ -124,7 +142,7 @@ def export_archive(source, output, expected, name, identifier, *, materialized=F
         raise ValueError("Unsafe source directory")
     if not materialized and expected is None:
         raise ValueError("Document revision is required")
-    if expected is not None and document.revision(source) != expected:
+    if expected is not None and revision(source) != expected:
         raise ValueError("Stale package revision")
     if not isinstance(name, str) or not name.strip() or len(name)>100:
         raise ValueError("Skin name must have 1–100 characters")
@@ -134,7 +152,7 @@ def export_archive(source, output, expected, name, identifier, *, materialized=F
         raise ValueError("Output must have .skin extension")
     if source.resolve() in output.resolve().parents:
         raise ValueError("Output must be outside source")
-    rev = document.revision(source)
+    rev = revision(source)
     with tempfile.TemporaryDirectory() as temp:
         stage = Path(temp) / "package"
         stage.mkdir()
@@ -164,7 +182,7 @@ def export_archive(source, output, expected, name, identifier, *, materialized=F
                         raise ValueError("Non-reference artwork needs its materialized companion palette")
                 (stage / "colors.json").write_text(json.dumps(skin_palette.preset("reference"), indent=2)+"\n", encoding="utf-8")
             origin.unlink(missing_ok=True)
-        if document.revision(source) != rev:
+        if revision(source) != rev:
             raise ValueError("Document changed during package staging")
         skin_palette.validate(json.loads((stage / "colors.json").read_text(encoding="utf-8")))
         mode, warnings = checked_native(native)

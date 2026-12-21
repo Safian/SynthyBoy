@@ -15,9 +15,9 @@ namespace
 constexpr ModSourceInfo kSources[kNumModSources] = {
     { "env1", "Env 1", false },       { "env2", "Env 2", false },       { "env3", "Env 3", false },
     { "env4", "Env 4", false },       { "env5", "Env 5", false },       { "env6", "Env 6", false },
-    { "lfo1", "LFO 1", true },        { "lfo2", "LFO 2", true },        { "lfo3", "LFO 3", true },
-    { "lfo4", "LFO 4", true },        { "lfo5", "LFO 5", true },        { "lfo6", "LFO 6", true },
-    { "lfo7", "LFO 7", true },        { "lfo8", "LFO 8", true },
+    { "lfo1", "LFO 1", true, true },        { "lfo2", "LFO 2", true, true },        { "lfo3", "LFO 3", true, true },
+    { "lfo4", "LFO 4", true, true },        { "lfo5", "LFO 5", true, true },        { "lfo6", "LFO 6", true, true },
+    { "lfo7", "LFO 7", true, true },        { "lfo8", "LFO 8", true, true },
     { "rlfo1", "Random LFO 1", true }, { "rlfo2", "Random LFO 2", true }, { "rlfo3", "Random LFO 3", true },
     { "rlfo4", "Random LFO 4", true },
     { "macro1", "Macro 1", false },   { "macro2", "Macro 2", false },   { "macro3", "Macro 3", false },
@@ -26,21 +26,29 @@ constexpr ModSourceInfo kSources[kNumModSources] = {
     { "pitch_wheel", "Pitch Wheel", true }, { "mod_wheel", "Mod Wheel", false }, { "random", "Random per Note", false },
     // appended in state version 3 (choice values 29 .. 38)
     { "macro5", "Macro 5", false },   { "macro6", "Macro 6", false },   { "macro7", "Macro 7", false },   { "macro8", "Macro 8", false },
-    { "lfo9", "LFO 9", true },        { "lfo10", "LFO 10", true },
+    { "lfo9", "LFO 9", true, true },        { "lfo10", "LFO 10", true, true },
     { "lift", "Lift", false },        { "slide", "Slide", false },      { "oct_note", "Oct Note", false },
     { "poly_aftertouch", "Poly Aftertouch", false },
     // appended in block B20 (choice value 39, G4)
     { "stereo", "Stereo", true },
-    // appended in block B26 (GROUPA2, WP-07; choice values 40 .. 42): the per voice values of the voice control
+    // appended in block B26 (choice values 40 .. 42): the per voice values of the voice control
     { "voice_index", "Voice Index", false }, { "voice_mod1", "Voice Mod 1", true }, { "voice_mod2", "Voice Mod 2", true },
-    // appended by GROUPB WP-06: the output of the sound sources, and the sources that are not a control
+    // appended by the output of the sound sources, and the sources that are not a control
     { "osc_a", "Oscillator A", true }, { "osc_b", "Oscillator B", true }, { "osc_c", "Oscillator C", true }, { "osc_d", "Oscillator D", true }, { "noise", "Noise", true },
     { "filter1", "Filter 1", true }, { "filter2", "Filter 2", true },
     { "active_voices", "Active Voices", false }, { "note_on_alt1", "Note-On Alt 1", false }, { "note_on_alt2", "Note-On Alt 2", false },
     { "note_on_rand2", "Note-On Rand 2", false }, { "note_on_rand_discrete", "Note-On Rand (Discrete)", false }, { "release_velocity", "Release Velocity", false },
     { "expression_x", "Expression X", true }, { "fixed", "Fixed", false },
     // the Y output of the random LFOs (an attractor LFO has one; the others read their bottom value)
-    { "rlfo1_y", "Random LFO 1 Y", true }, { "rlfo2_y", "Random LFO 2 Y", true }, { "rlfo3_y", "Random LFO 3 Y", true }, { "rlfo4_y", "Random LFO 4 Y", true }
+    { "rlfo1_y", "Random LFO 1 Y", true }, { "rlfo2_y", "Random LFO 2 Y", true }, { "rlfo3_y", "Random LFO 3 Y", true }, { "rlfo4_y", "Random LFO 4 Y", true },
+    { "macro9", "Macro 9", false },
+    { "macro10", "Macro 10", false },
+    { "macro11", "Macro 11", false },
+    { "macro12", "Macro 12", false },
+    { "macro13", "Macro 13", false },
+    { "macro14", "Macro 14", false },
+    { "macro15", "Macro 15", false },
+    { "macro16", "Macro 16", false }
 };
 
 int findIndexByKey (const char* key) noexcept

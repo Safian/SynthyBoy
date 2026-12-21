@@ -8,16 +8,16 @@
 #   architectures (scripts/build-mpc.sh --release --arch all, in its own build tree). When both pass it packs the two archives
 #   (scripts/package-mpc-release.py: SynthyBoy-MPC-<version>-armv7.zip and -aarch64.zip, each with its .sha256).
 #   --source-url URL  where the source of this build is published (written into the archives; required by the licence)
-#   --out DIR         where everything goes (default: ../.hw-local/mpc-builds/rc-<version>-<commit> next to the project folder)
+#   --out DIR         where everything goes (default: .hw-local/mpc-builds/rc-<version>-<commit> above the project folder, scripts/workspace_path.py)
 #   --jobs N          build jobs per run (default 4)
-#   --sequential      the check first, the build only when it passed (one heavy slot)
-#   --skip-check      skip the full suite if it already passed at this commit. The photo check still runs.
+#   --sequential      the check first, the two architecture builds only when it passed
+#   --skip-check      skip the full suite if it already passed at this commit. Frozen host list and current photos are always required.
 #   --screen-base REF compare the current UI against the commit before the work
-#   --allow-dirty     accept uncommitted tracked changes (the archives then do not match a commit)
+#   --allow-dirty     accept uncommitted changes and untracked files (the archives then do not match a commit)
 #   --skin-archive FILE  select one verified skin for both release architectures
 # The version comes from mpc-package/version.xml. Nothing is installed, pushed or tagged.
 # Prints one line per step and the archive paths with their checksums; exit 0 all passed, 1 a step failed, 2 usage.
-# A failed check leaves no archives: the build output stays in DIR/plugin for inspection. Safe to run again (DIR is reused).
+# Each run uses its own DIR/run.XXXXXXXX folder. Only a successful run contains zips/.
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
 repo=$(cd "$here/.." && pwd)
@@ -38,33 +38,37 @@ while [ $# -gt 0 ]; do
     esac
 done
 [ -n "$url" ] || { echo "release-candidate.sh: --source-url is required" >&2; exit 2; }
-if [ "$allow_dirty" = 0 ] && [ -n "$(git status --porcelain --untracked-files=no)" ]; then
-    echo "release-candidate.sh: the tree has uncommitted changes (commit them or pass --allow-dirty)" >&2; exit 2
+if [ "$allow_dirty" = 0 ] && [ -n "$(git status --porcelain --untracked-files=normal)" ]; then
+    echo "release-candidate.sh: the tree has uncommitted changes or untracked files (commit or remove them, or pass --allow-dirty)" >&2; exit 2
 fi
 version=$(sed -n 's:.*<version>\([0-9][0-9.]*\)</version>.*:\1:p' mpc-package/version.xml | head -n 1)
 [ -n "$version" ] || { echo "release-candidate.sh: no <version> in mpc-package/version.xml" >&2; exit 2; }
 commit=$(git rev-parse --short=8 HEAD)
-[ -n "$out" ] || out="$repo/../.hw-local/mpc-builds/rc-$version-$commit"
-mkdir -p "$out"; out=$(cd "$out" && pwd)
-slot=${BUILDSLOT-"$repo/../.hw-local/tools/buildslot.sh"}
-heavy() { if [ -x "$slot" ] || [ -f "$slot" ]; then bash "$slot" "$@"; else "$@"; fi; }
+if [ -z "$out" ]; then
+    root=$(python3 "$repo/scripts/workspace_path.py" mpc-builds) || exit 1
+    out="$root/rc-$version-$commit"
+fi
+mkdir -p "$out" || exit 1
+out=$(cd "$out" && mktemp -d "$PWD/run.XXXXXXXX") || exit 1
+echo "candidate: $out"
+
+# The merged-tree check treats stale photos as advisory. Release candidates require them.
+python3 "$here/host-list-lock.py" check --require-frozen || exit 1
+photo_args=()
+if [ -n "$screen_base" ]; then photo_args+=(--base "$screen_base"); fi
+python3 "$here/screen_freshness.py" ${photo_args[@]+"${photo_args[@]}"} || exit 1
 
 run_check() {   # check-merged.sh takes its own build slots
-    local args=()
-    if [ -n "$screen_base" ]; then args+=(--screen-base "$screen_base"); fi
-    bash "$here/check-merged.sh" --full --jobs "$jobs" --log "$out/check.log" ${args[@]+"${args[@]}"} > "$out/check.summary" 2>&1
+    SB_RC_PHOTOS_VERIFIED=1 bash "$here/check-merged.sh" --full --jobs "$jobs" --log "$out/check.log" > "$out/check.summary" 2>&1
 }
 run_build() {
-    rm -rf "$out/plugin"
     local args=()
     if [ -n "$skin_archive" ]; then args+=(--skin-archive "$skin_archive"); fi
-    heavy bash "$here/build-mpc.sh" --arch all --release --out "$out/plugin" --build-dir "$repo/build-mpc/release-tree" --jobs "$jobs" "${args[@]}" > "$out/build.log" 2>&1
+    # Each architecture acquires its own slot in build-mpc.sh.
+    bash "$here/build-mpc.sh" --arch all --release --out "$out/plugin" --build-dir "$repo/build-mpc/release-tree" --jobs "$jobs" ${args[@]+"${args[@]}"} > "$out/build.log" 2>&1
 }
 check_status=0; build_status=0
 if [ "$skip_check" = 1 ]; then
-    photo_args=()
-    if [ -n "$screen_base" ]; then photo_args+=(--base "$screen_base"); fi
-    python3 "$here/screen_freshness.py" ${photo_args[@]+"${photo_args[@]}"} || exit 1
     run_build; build_status=$?
 elif [ "$sequential" = 1 ]; then
     run_check; check_status=$?
@@ -77,7 +81,7 @@ else
 fi
 
 status=0
-if [ "$skip_check" = 1 ]; then echo "check: skipped"
+if [ "$skip_check" = 1 ]; then echo "check: SKIPPED (--skip-check: the full suite did not run in this call; the archives are unverified by it)"
 elif [ "$check_status" = 0 ]; then echo "check: ok ($out/check.summary)"
 else echo "check: FAILED ($out/check.summary)"; grep -E "FAILED|FAIL" "$out/check.summary" | head -n 12; status=1; fi
 case "$build_status" in
@@ -89,8 +93,15 @@ esac
 
 plugin_json=$(find "$out/plugin" -maxdepth 3 -name plugin.json | head -n 1)
 [ -n "$plugin_json" ] || { echo "pack: FAILED (no plugin.json under $out/plugin)"; exit 1; }
-rm -rf "$out/zips"
-if python3 "$here/package-mpc-release.py" --plugin-dir "$(dirname "$plugin_json")" --out "$out/zips" --source-url "$url" --arch all > "$out/pack.log" 2>&1; then
+stage="$out/.incomplete"
+if python3 "$here/package-mpc-release.py" --plugin-dir "$(dirname "$plugin_json")" --out "$stage" --source-url "$url" --arch all > "$out/pack.log" 2>&1; then
+    for arch in armv7 aarch64; do
+        files=("$stage"/SynthyBoy-MPC-*-"$arch".zip)
+        [ "${#files[@]}" = 1 ] && [ -s "${files[0]}" ] && [ -s "${files[0]}.sha256" ] || {
+            echo "pack: FAILED (missing or ambiguous $arch output in $stage)" >&2; exit 1
+        }
+    done
+    mv "$stage" "$out/zips" || exit 1
     echo "pack: ok"
     for z in "$out"/zips/*.zip; do echo "  $z  sha256 $(cut -d' ' -f1 "$z.sha256")"; done
 else

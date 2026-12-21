@@ -1,8 +1,9 @@
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* xtouch: single-finger touch for the MPC XL (event2). usage: xtouch tap X Y [holdms] | drag X1 Y1 X2 Y2 [ms]   (X,Y = upright 1280x800 UI pixels)
+/* xtouch: single-finger touch for the MPC XL. usage: xtouch info | tap X Y [holdms] | drag X1 Y1 X2 Y2 [ms]
  * The XL panel's touch coordinates are rotated 180 degrees against the Key 61: UI (X, Y) -> touch (sx, sy) = (799 - Y, X). */
 #include <fcntl.h>
+#include <glob.h>
 #include <linux/input.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -19,9 +20,46 @@ static void pos(double X, double Y) {
 static void down(double X, double Y) { ev(EV_ABS, ABS_MT_SLOT, 0); ev(EV_ABS, ABS_MT_TRACKING_ID, tid++); pos(X, Y); ev(EV_KEY, BTN_TOUCH, 1); ev(EV_SYN, SYN_REPORT, 0); }
 static void move(double X, double Y) { ev(EV_ABS, ABS_MT_SLOT, 0); pos(X, Y); ev(EV_SYN, SYN_REPORT, 0); }
 static void up(void) { ev(EV_ABS, ABS_MT_SLOT, 0); ev(EV_ABS, ABS_MT_TRACKING_ID, -1); ev(EV_KEY, BTN_TOUCH, 0); ev(EV_SYN, SYN_REPORT, 0); }
+static int open_touchscreen(int info)
+{
+    glob_t devices;
+    if (glob("/dev/input/event*", 0, NULL, &devices) != 0)
+        return -1;
+
+    int touch = -1;
+    for (size_t i = 0; i < devices.gl_pathc; ++i) {
+        const char *path = devices.gl_pathv[i];
+        const int candidate = open(path, O_RDWR);
+        if (candidate < 0)
+            continue;
+        char name[128] = {0};
+        if (ioctl(candidate, EVIOCGNAME(sizeof name), name) >= 0
+            && strcmp(name, "ILI210x Touchscreen") == 0
+            && ioctl(candidate, EVIOCGABS(ABS_MT_POSITION_X), &ax) == 0
+            && ioctl(candidate, EVIOCGABS(ABS_MT_POSITION_Y), &ay) == 0
+            && ax.maximum > ax.minimum && ay.maximum > ay.minimum) {
+            if (info)
+                printf("%s: %s\n", path, name);
+            touch = candidate;
+            break;
+        }
+        close(candidate);
+    }
+    globfree(&devices);
+    return touch;
+}
+
 int main(int argc, char **argv) {
-    fd = open("/dev/input/event2", O_RDWR); if (fd < 0) { perror("event2"); return 1; }
-    ioctl(fd, EVIOCGABS(ABS_MT_POSITION_X), &ax); ioctl(fd, EVIOCGABS(ABS_MT_POSITION_Y), &ay);
+    const int info = argc == 2 && strcmp(argv[1], "info") == 0;
+    fd = open_touchscreen(info);
+    if (fd < 0) {
+        fprintf(stderr, "xtouch: XL touchscreen not found\n");
+        return 1;
+    }
+    if (info) {
+        close(fd);
+        return 0;
+    }
     if (argc >= 4 && !strcmp(argv[1], "tap")) { down(atof(argv[2]), atof(argv[3])); usleep((argc > 4 ? atoi(argv[4]) : 90) * 1000); up(); return 0; }
     if (argc >= 6 && !strcmp(argv[1], "drag")) {
         double x1 = atof(argv[2]), y1 = atof(argv[3]), x2 = atof(argv[4]), y2 = atof(argv[5]); int ms = argc > 6 ? atoi(argv[6]) : 400, n = 20;

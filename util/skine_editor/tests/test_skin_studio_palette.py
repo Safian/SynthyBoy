@@ -9,7 +9,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "util/skine_editor"))
-import skin_document as doc
+sys.path.insert(0, str(ROOT))
 import skin_palette as palette
 import skin_switch
 

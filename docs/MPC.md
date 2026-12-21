@@ -2,36 +2,50 @@
 
 ## Build
 
-The MPC package holds two builds of the same VST2 module: a 32-bit ARMv7 hard-float build with NEON (`VST/synthyboy-arm32.so`, `file32`: the MPC Key 61 and the other 32-bit MPCs) and a 64-bit AArch64 build (`VST/synthyboy-arm64.so`, `file64`: the MPC XL and the other 64-bit MPCs). The MPC loads the one that matches its CPU. The build script is `scripts/build-mpc.sh`; the host needs Docker. The environment variable `MPC_SDK` must point at a checkout of the MPC plugin SDK (it is not part of this repository and must not be copied into it). The environment variable `MPC_BUILD_IMAGE` (or the older `ARMV7_IMAGE`) selects the Docker image (default: the pinned Debian 12 image in the script); an image that already has the cross toolchains installed is faster because the script skips the `apt-get install` step inside the container.
+Use [project policy](../AGENTS.md#build-and-check) for build and deployment requests. For remote installs, configure the [SSH target](../.agents/skills/akai-mpc-ssh-deploy/SKILL.md) on the development computer. Building a package and playing the installed plugin require no SSH address. Save work before installation. The installer restarts the MPC application.
 
-The exact command line is `scripts/build-mpc.sh [--arch arm32|arm64|all] [--out DIR] [--jobs N] [--build-dir DIR] [--skins DIR] [--list-container panel|popup] [--bench] [--release] [--skin-only] [--no-validate]`; `--arch` defaults to `all`. The plugin is always built with the overlay (and on ARM the GPU helper `VST/synthyboy-overlay-gpu-<arch>`); there is no switch or CMake option for it. `--skin-only` copies `skin/` and runs the manifest and validation steps into `<out>/` without Docker or C++ cross build. The script does the following, step by step:
+| Target | Build and install | Module |
+|---|---|---|
+| Key 61 | `scripts/build-and-install.sh k61` | `--arch arm32`, ARMv7 hard-float with NEON |
+| XL | `scripts/build-and-install.sh xl` | `--arch arm64`, AArch64 |
 
-**One step release candidate.** `scripts/release-candidate.sh --source-url URL [--out DIR] [--jobs N] [--sequential] [--skip-check] [--allow-dirty]` runs the full check of the tree (`scripts/check-merged.sh --full`) and the release build of both architectures side by side, and when both pass packs the two archives with their SHA-256 files (`scripts/package-mpc-release.py`); nothing is installed, pushed or tagged.
+[build-and-install.sh](../scripts/build-and-install.sh) archives one architecture under `MPC_BUILDS` (default `.hw-local/mpc-builds` above the checkout) and runs `k61-install.sh` or `xl-install.sh`. Use `--no-install` for a build alone. The installer keeps no backup. Archives never overwrite an existing folder. Their README records branch, commit, architecture, date and module MD5.
 
-**One step device build.** `scripts/build-k61.sh` (Key 61, armv7) and `scripts/build-xl.sh` (XL, aarch64) build ONE architecture with `build-mpc.sh`, move the package into `.hw-local/mpc-builds/<branch>-<commit>[-dirty-<time>]-<arch>[-release]/` next to the main checkout, add its line (branch, commit, architecture, date, md5 of the binary) to that folder's `README.md`, then install it with `k61-install.sh` / `xl-install.sh`. Options: `--release` (build-mpc.sh `--release`), `--no-install`, `--name NAME`, `--jobs N` (default: the CPUs of the machine), `-- ARGS` passed to build-mpc.sh. `MPC_SDK` defaults to `.hw-local/mpc-knowledge/docs-official/mpc-sdk`, `MPC_BUILDS` to `.hw-local/mpc-builds`. An archived folder is never overwritten, so the installer's missing backup is covered by the archive. Shared code: `scripts/build-and-install.sh`. With `--open "<screen>"` and `--photo <out>` the script also opens the test project and that screen on the device after the install and writes the picture the owner sees (the project skill `mpc-open-screen`; `scripts/build-xl.sh --open "Osc A" --photo /tmp/osc-a`).
+- `--merge` integrates other worktrees and develop first. `--name NAME` replaces the default `<branch>-<commit>[-dirty-<time>]-<arch>[-release]` archive name.
+- `--release` disables developer diagnostics. `--jobs N` defaults to the host CPU count. Forward package options after `--`.
+- `--open "Osc A" --photo /tmp/osc-a` opens the test project and captures host and composite frames after installation. See [screen navigation](../.agents/skills/mpc-open-screen/SKILL.md).
+- For both architectures use the [release candidate workflow](RELEASE.md#packaging-with-package-mpc-releasepy).
+
+**Missing graphs after reload.** Run `bash scripts/k61-install.sh --cache-status` or `bash scripts/xl-install.sh --cache-status` before opening the project and after each reload, outside timing measurements. This read-only command reports the shared cache size in KiB, filesystem capacity, system memory, host RSS, module file RSS where available and the last developer overlay status. Check the status timestamp against the current session. File RSS excludes heap allocations. Compare an empty project, a SynthyBoy track alone and the same track with EQ before any [installer cleanup](dsp-knowledge/mpc-display.md#native-page-latency). A full filesystem and missing graphs together do not establish which process filled the cache or why the view disappeared.
+
+Before each explicit or repeated restart, `scripts/inpage-open-timing.py` calls the same installer with `--check-restart`. The [installer](../scripts/install-mpc-package.sh) checks the available bytes and free inodes against its reserve for one restart and project load. Unknown capacity stops the run. Both diagnostic options leave the cache untouched. Installation keeps its separate recovery path.
+
+**Package only.** [build-mpc.sh](../scripts/build-mpc.sh) defaults to `--arch all`. Select one target for development. Set `MPC_SDK` to an external plugin SDK checkout containing `framework/mpc_vst2_abi.h`. `build-and-install.sh` looks for `.hw-local/mpc-knowledge/docs-official/mpc-sdk` above the main checkout. Never commit the SDK. Docker uses a pinned Debian 12 image unless overridden by `MPC_BUILD_IMAGE` or `ARMV7_IMAGE`. An image with the cross toolchains skips package installation.
+
+See `scripts/build-mpc.sh --help` for output, job, build tree, CMake, preset and validation options. `--skin-only` skips Docker and cross-compilation, retaining skin staging, manifest generation and validation. ARM builds always include the overlay and GPU helper.
 
 1. For each architecture it runs a `docker run` container (running `scripts/mpc-container-build.sh`) mounting the source tree read-only, the build tree of that architecture (`<build-dir>/arm32`, `<build-dir>/arm64`), the output directory, and the SDK.
 2. Inside the container it installs missing packages (the cross compiler, the matching `binutils`, `cmake`, `file`, `git`, `ninja` or `make`).
-3. It runs `cmake` with the toolchain file `cmake/toolchains/armv7-linux-gnueabihf.cmake` (`-march=armv7-a -mfpu=neon -mfloat-abi=hard`) or `cmake/toolchains/aarch64-linux-gnu.cmake` (`-march=armv8-a`), with `-DSYNTHYBOY_BUILD_TESTS=OFF`, `-DSYNTHYBOY_BUILD_MPC_SHELL=ON`. The package is the engine.
+3. It runs `cmake` with the toolchain file `cmake/toolchains/armv7-linux-gnueabihf.cmake` (`-march=armv7-a -mfpu=neon -mfloat-abi=hard`) or `cmake/toolchains/aarch64-linux-gnu.cmake` (`-march=armv8-a`), with `-DSYNTHYBOY_BUILD_TESTS=OFF`, `-DSYNTHYBOY_BUILD_MPC_SHELL=ON`.
 4. It builds the `synthyboy_mpc` target.
 5. It checks, with the same checks for both architectures, that the `.so` is an ELF file of the right class and machine (`file`; for arm32 also `readelf -A`: hard-float), that it needs only `libc`, `libm`, `libdl`, `libpthread`, and the dynamic loader (`ld-linux-armhf` / `ld-linux-aarch64`), that it references no GLIBC symbol version above 2.39 (the glibc of the MPC OS 3 firmware; Debian 12 has 2.36) and no dynamic `libstdc++`, and that `VSTPluginMain` is the only exported symbol (using `nm -D`).
 6. It produces a stripped copy (`synthyboy_mpc.stripped.so`) for the package, checks it again (same checks, and the exports after strip); the unstripped module stays in the build tree for profiling.
-7. On the host it assembles ONE plugin folder `Safian - VST - SynthyBoy` with `VST/synthyboy-arm32.so` and `VST/synthyboy-arm64.so` (the stripped copies of this run only; `VST/` is emptied first), `Content/presets` (a copy of the prepared `content/presets` pack), and `Content/colors.json` + `Content/sizes.json` (copies of `components/colors.json` and `components/sizes.json`).
-8. It copies the committed skin `skin/` into `Plugin Skins` (the generated parts are written by `scripts/sync-skin-from-components.py` into the repository), unless `--skins DIR` is given. `--list-container panel|popup` builds ONE package with the other list container: the skin is generated into a copy under the package scratch folder (never into `skin/`), `Content/sizes.json` carries the same token `list.container`, and the final validation checks the pair (default: the committed token, `panel`; through `build-k61.sh` / `build-xl.sh`: `-- --list-container popup`; `.claude/skills/synthyboy-skin-lists-ui/SKILL.md`, "Lists").
-9. It copies the committed `mpc-package/plugin.json` and `version.xml` (only the binaries that were built stay in `plugin.json`).
-10. It runs the SDK validator on the finished folder. The build accepts the tab-limit finding when it matches the tab count of the packaged skin. A single-architecture build also accepts the finding about the missing binary key for the other architecture. Every other validator error fails the build.
+7. Assemble the [package](#package-layout) using only this run’s binaries. Empty `VST/` first.
+8. Stage the archive selected by `mpc-package/skins/active-skin.txt`, or choose one override. `--skin-archive FILE` supplies the skin and palette. `--skins DIR` uses loose files.
+9. Generate `plugin.json` from the package template and [product version](RELEASE.md#product-versioning). Copy `version.xml` unchanged.
+10. It runs the SDK validator on the finished folder. The build accepts the tab-limit finding only if it matches the packaged skin's tab count and stays within the device-proven limit. A single-architecture build also accepts the finding about the missing binary key for the other architecture. A skin-only build accepts missing binary keys or files. Other errors and incomplete validator reports fail the build.
 
 ### MPC XL (64-bit, AArch64)
 
 The MPC XL has four Cortex-A55 and four Cortex-A76 cores and runs only the 64-bit loader (`/lib/ld-linux-aarch64.so.1`, libstdc++ 6.0.32). The arm64 module is built with the Debian 12 `g++-aarch64-linux-gnu` (glibc 2.36, below the 2.39 limit of the SDK validator), `-march=armv8-a` (no newer architecture level, no `-mcpu=native`, so it runs on the A55 and the A76 cores), `-static-libstdc++ -static-libgcc` and hidden visibility, the same link options as the arm32 module. `scripts/build-mpc.sh --arch arm64` builds only this one (the folder then has `file64` only).
 
-The NEON loops of the engine (`core/engine/dsp/simd.h`, `SB_NEON`) are compiled on arm64 Linux as well as on arm32 (not on Apple's arm64: macOS and iOS keep the scalar code). Like on arm32 the translation units that use them are compiled with `fp-contract=off`, so the NEON code and the scalar code (`-DSB_NO_NEON`) give the same samples to the last bit: all 112 factory presets rendered at tier low with `synthyboy_preset_render` gave identical WAV files with NEON and with `SB_NO_NEON` on AArch64, and so the arm64 module sounds like the arm32 one. (The arm64 scalar code that was used before, with the compiler's fused multiply-add, differs from both in the last bits.)
+Linux ARM builds use the NEON paths in `core/engine/dsp/simd.h` (`SB_NEON`). Apple ARM uses scalar code. With `fp-contract=off`, low-tier AArch64 NEON and `SB_NO_NEON` renders matched bit-for-bit across the 112 presets compared. Fused multiply-add can change the last bits. This comparison covers those builds and presets only.
 
 `--bench` also builds `synthyboy_bench` and `synthyboy_noteon_bench` with the same toolchain (a separate CMake tree `<build-dir>/<arch>-bench` with `-DSYNTHYBOY_BUILD_TESTS=ON`, libstdc++ linked statically) and puts them into `<out>/bench-arm32/` and `<out>/bench-arm64/`, outside the plugin folder; see Benchmark switches for what they do on the device.
 
 The module must be built with GCC, not with Zig: `--exclude-libs,ALL` is not understood by Zig's linker and a Zig-built module crashed at host exit on the device.
 
-The native acceptance is `sh shell-mpc/accept.sh` with `MPC_SDK` set. It builds the module natively on the development machine, runs the SDK host simulator with tests, checks the parameter table against `docs/params.json`, verifies the exported symbols, tests the factory presets as programs, runs the stub host for state round-trips, and builds and runs with ThreadSanitizer to check for data races. The release proof requires successful string extraction from both builds. Developer log strings must appear in the logging-enabled build and be absent from the release build.
+The native acceptance is `python3 shell-mpc/accept.py` with `MPC_SDK` set. It builds the module natively on the development machine, runs the SDK host simulator with tests, checks the parameter table against `docs/params.json`, verifies the exported symbol using the native host ABI (Mach-O on macOS, ELF on Linux), tests the factory presets as programs, runs the stub host for state round-trips, and builds and runs with ThreadSanitizer to check for data races. Each variant loads only the CMake module in its `shell-mpc/` build directory, never a staged package copy that a parallel test may replace. For the layer-block stress test, GCC’s fence-instrumentation warning is non-fatal because the compiler does not model atomic fences; runtime ThreadSanitizer reports remain fatal. The release proof requires successful string extraction from both builds. Developer log strings must appear in the logging-enabled build and be absent from the release build.
 
 ### Tuning & MPE simulator
 
@@ -66,27 +80,30 @@ quit
 The output folder is named `Safian - VST - SynthyBoy` and contains:
 
 - `plugin.json` — the MPC manifest with `file32` (`VST/synthyboy-arm32.so`) and `file64` (`VST/synthyboy-arm64.so`); a key is written only for a binary that exists.
-- `version.xml` — the content version of the package (the root manifest version with a fourth part) and, when `Plugin Skins` is present, the `uiversion` of the skins.
+- `version.xml` — four-part product version and skin `uiversion`. See [product versioning](RELEASE.md#product-versioning).
 - `VST/synthyboy-arm32.so` — the stripped 32-bit ARMv7 shared object that exports only `VSTPluginMain`.
 - `VST/synthyboy-arm64.so` — the stripped 64-bit AArch64 shared object that exports only `VSTPluginMain`.
-- `VST/synthyboy-overlay-gpu-arm32` / `VST/synthyboy-overlay-gpu-arm64` — in every ARM package (the overlay is always built in, see "Overlay (experimental)"): the executable of the GPU helper, stripped, next to the plugin binary of its architecture. It is not in `plugin.json` (the host never loads it; the plugin starts it).
+- `VST/synthyboy-overlay-gpu-arm32` / `VST/synthyboy-overlay-gpu-arm64` — stripped helper for each built architecture. The plugin starts it directly, so the manifest omits it.
 - `Content/presets` — the prepared `content/presets` pack, shown as programs in the MPC preset browser.
-- `Content/colors.json` and `Content/sizes.json` — theme colour and size token tables copied from `components/colors.json` and `components/sizes.json`; the plugin reads them once at start (before any display drawing) and rejects instance creation if either file or any token is missing. `scripts/validate_synthyboy_skin.py` rejects any package missing these files or any required token before packaging or install.
+- `Content/colors.json` and `Content/sizes.json` — [theme tokens](ui-components/theme.md) from the selected palette and component tables. A missing file or required token blocks package validation and instance creation. The plugin loads both at startup.
 - `Presets` — the prepared `content/browser-presets` files for the host’s Sounds browser. The host groups the three-digit numbered `NNN-<Category>-<Name>.xpl` files by category. The Key 61 loads the same set as the XL. [Host preset lists](dsp-knowledge/skin-host-behaviour.md)
-- `Content/packs/<pack id>/` — the factory content packs `content/factory-wavetables` and `content/factory-samples` (12 samples, 3 multisample instruments with their SFZ files, 3 impulse responses for Convolve) (CC0-1.0) and referenced by pack id + file + SHA-256 from the presets of sound set batch 2 (`content.wavetables / samples / impulses / instruments`). The plugin's content store reads them from there (`addPackRoot (Content/packs)` in `shell-mpc/synthyboy_mpc.cpp`); a missing file is skipped on load (a wavetable becomes the saw, a sample, granular, spectral or multisample oscillator is silent, Convolve is bypassed).
-- `Plugin Skins` — the touch-screen UI and Q-Links knob mapping, committed in `skin/` (edited directly, except the definitions and images of the components registered in `components/native/skin-sync.json`, which `scripts/sync-skin-from-components.py` generates) the repeating tabs of `skin/TUI.json` (`components/native/tabs/tabs.py`) and the definition families (the `*.skin_*` tables of `components/sizes.json`, one builder per shape in the component that draws it), including the browser artwork tile (`Plugin Skins/browser_images/soundsmode.png`) for Sounds > INSTRUMENTS.
+- `Content/packs/<pack id>/` — the factory content packs `content/factory-wavetables` and `content/factory-samples` (12 samples, 3 multisample instruments with their SFZ files, 3 impulse responses for Convolve) (CC0-1.0) and referenced by pack id + file + SHA-256 from the presets of sound set batch 2 (`content.wavetables / samples / impulses / instruments`). The plugin's content store reads them from there (`addPackRoot (contentDir + "/packs")` in `shell-mpc/synthyboy_mpc_lifecycle.inc`); a missing file is skipped on load (a wavetable becomes the saw, a sample, granular, spectral or multisample oscillator is silent, Convolve is bypassed).
+- `Plugin Skins` — touch UI, Q-Link map and Sounds browser tile (`Plugin Skins/browser_images/soundsmode.png`). Follow the [skin editing rules](../.agents/skills/synthyboy-skin-lists-ui/SKILL.md#skin-editing) for source changes.
 
 Skin install checks (`scripts/validate_synthyboy_skin.py`, run by `scripts/install-mpc-package.sh` before every install):
-- Every `Parameter N` handle in `TUI.json` must be below the plugin parameter count: the host parameter count: the lines of `shell-mpc/host_list.inc` (`hostmap::hostParamCount()`, read through the header probe of `components/native/host_params`; needs `c++`; no binary is read). Every Q-Link value of `Q-Links.json` must be below it too.
+- Every `Parameter N` in `TUI.json` and every Q-Link index in `Q-Links.json` must be below `hostmap::hostParamCount()`. The `components/native/host_params` probe reads `shell-mpc/host_list.inc` with `c++`, without loading a binary.
 - Choice-list validation requires a matching skin opener for each active slot. Reserved slots have no opener and preserve the numbering of the active slots.
 - There is no baseline comparison of the definitions (the skin changes continuously); the schema and semantic checks are the gate.
 
 Skin format schema (`schemas/skin-tui.schema.json`, `schemas/skin-qlinks.schema.json`, JSON Schema draft-07, checked first by the same script with `jsonschema`; a missing `jsonschema` fails the run):
+- Every `importFiles` entry must name a regular file directly in the skin directory. The validator rejects path separators, drive prefixes and symbolic links before loading definitions.
 - The host drops the WHOLE `TUI.json` (blank page) for a malformed shape and says nothing, so every shape is checked, not only the ones that once failed. The schema follows the shapes of the skin that runs on both devices (git `1fd0d592:skin/TUI.json`) and the SDK UI reference documentation; `additionalProperties` is false for every object whose field set the working skin proves.
 - Every finding prints with its JSON path (`ERROR $.pageData.tabs[0]...`); errors exit non-zero. Duplicate keys are errors, except the proven duplicate `version` key in the data of an overlay widget (`MenuOverlay`, `NumericOverlay`; the first one wins when validating). Never rewrite skin JSON with a plain JSON load/dump (which drops the duplicate `version` key); run `python3 scripts/skin-format.py` and verify it prints `rewritten`.
-- Rules found so far: `additionalInvalidatingHandles` is a flat array of strings (a nested list blanks the Key 61); an `Image` is `version 2` with `imageType`, `colour`, `image` (`version 1` has only `colour` and `image`; `version 1` with `imageType` and no `colour` is rejected); handles follow the grammar in the schema (a `/`-prefix that is not a known modifier fails); `Button` is `version 2` with all keys; `bounds` is four numbers; colours are `AARRGGBB` or `0`; an instance with a non-empty `handle remapping` must map `Data` (or the host hides the instance); definitions use plain alias names only while every modifier goes on `Parameter N` in the instance remap; exact 0/1 handles gate with `IndexedEnabling/1/2/`, not `NonZero/`; a `Label` or `Image` drawn later in paint order over an interactive control takes its touch even when empty or `acceptsHWFocus: "No"` ([docs/dsp-knowledge/skin-host-behaviour.md](dsp-knowledge/skin-host-behaviour.md)).
-- Semantic checks in code (`tui_semantics`): every definition and every `skin/*.png` is reachable (ERROR otherwise, `find_unreachable`: a string equal to a definition key in a tab or in a reached definition, as `type` or `additionalData`, reaches it; no exemption; a picture is reached when a reached definition or a tab names it); a component `type` is a built-in or a local definition key; definition keys are unique and do not shadow built-ins; image files exist; `Show Overlay` names a local definition; the skin matches its selected list container. The popup skin uses the shared native SELECT overlay and the panel skin ends each tab with its shared drawer, title and List Close button (`check_list_container`); `IndexedEnabling/i/n` has `i < n`, `RangedEnabling/a/b/n` has `a <= b < n`, and `n` equals the range of a `Local/n/...` base; function key plus sub-tab positions are unique.
-- Warnings (accepted but not proven on a device): SDK-documented-only handle modifiers (`ResetOnGestureEnd/`, `Hold/`, `Invert/`, ...), a `Local` id other than `synthyboyWarpPage`, `Button` `buttonId` above 98 or `numButtonsInGroup` above 99, SDK-documented-only component types, more than 37 tabs (the SDK note says 32; the proven skin runs 37).
+- Rules found so far: `additionalInvalidatingHandles` is a flat array of strings (a nested list blanks the Key 61); an `Image` is `version 2` with `imageType`, `colour`, `image` (`version 1` has only `colour` and `image`; `version 1` with `imageType` and no `colour` is rejected); handles follow the grammar in the schema (a `/`-prefix that is not a known modifier fails); `Button` is `version 2` with all keys; `bounds` is four numbers; colours are `AARRGGBB` or `0`. See the [measured remapping, gating and touch rules](../.agents/skills/synthyboy-skin-lists-ui/SKILL.md#skin-rules-measured-on-the-device).
+- Semantic checks in code (`tui_semantics`): every definition and every `skin/*.png` is reachable (ERROR otherwise, `find_unreachable`: a string equal to a definition key in a tab or in a reached definition, as `type` or `additionalData`, reaches it; no exemption; a picture is reached when a reached definition or a tab names it); a component `type` is a built-in or a local definition key; definition keys are unique and do not shadow built-ins; image files exist; `Show Overlay` names a local definition; every list uses the shared `nativeListOverlay` host popup (`check_list_popup`); `IndexedEnabling/i/n` has `i < n`, `RangedEnabling/a/b/n` has `a <= b < n`, and `n` equals the range of a `Local/n/...` base; function key plus sub-tab positions are unique.
+- Warnings identify the first component and its JSON path, with a count when the same finding repeats. The validator warns about `Button` IDs above 98 or group sizes above 99, and tab counts above the 37 running on both devices (SDK note: 32).
+- The shared keyboard's 100-button text-entry group, cancel code 99, and `Local/3/layer` switching have [Key 61 evidence](dsp-knowledge/native-text-entry.md). The validator recognizes the specific bindings for these controls.
+- Mod matrix row instances get a separate warning if their live dot extends outside the row. The dot uses a two-frame image bound to the row's 0/1 live modulation handle.
 - A new host finding (a form the host accepts or drops) is added as a schema rule, or moves from the warning list to the proven forms once the owner has proven it on a device. Check without the other install checks: `scripts/validate_synthyboy_skin.py --schema-only <package or folder with TUI.json and Q-Links.json>`.
 
 The plugin finds its own folder by walking up from the binary's path (obtained via `dladdr` on `VSTPluginMain`) to the first directory that contains a file named `plugin.json`. This logic is in `shell-mpc/plugin_paths.h`.
@@ -94,6 +111,22 @@ The plugin finds its own folder by walking up from the binary's path (obtained v
 ## Install on the MPC
 
 Follow the [installation guide](usermanual/INSTALL.md) for the `VST2 Plugins` folder, `Safian - VST - SynthyBoy` package name, **Enable Enhancements**, and **External Plugin Support**. It also covers updating and removing a package without replacing a loaded binary. Use the hardware install scripts above only for development builds.
+
+## Repeatable developer sessions
+
+With the disposable project already open in the plugin editor, run
+`python3 scripts/mpc-session.py xl open:voice status photo:before snapshot:params`.
+Use `k61` for the Key 61. The command holds the device lock for the sequence.
+Host frames and developer snapshots go to `build/mpc-session` or `--out DIR`.
+Choose unique evidence names to retain previous runs. For manual photos use
+[screen capture](../.agents/skills/mpc-screen-photo/SKILL.md) with its separate verification.
+
+A step such as `voice:331,285,0,45` drags by the given offset after checking the
+visible view. Two coordinates tap, a third number sets hold time in milliseconds.
+`drawer:x,y` requires SELECT. For host screens, inspect `photo:before` and use
+`frame=before:x,y` only for that exact frame. A mismatch stops the sequence.
+`wait:0.5` pauses for half a second. Confirm the project and subpage before edits.
+The command neither installs a package nor saves a project automatically.
 
 ## Loading a native preset
 
@@ -105,11 +138,12 @@ Place the `.sbpreset` in the installed plugin’s `Content/presets` directory. W
 
 The [tested devices](usermanual/INSTALL.md#supported-hardware) run the plugin at 44.1 kHz with 128-frame stereo `processReplacing` blocks. Projects round-trip plugin state through `effGetChunk` and `effSetChunk`. See [skin host behavior](dsp-knowledge/skin-host-behaviour.md) for the native editor, [display path](dsp-knowledge/mpc-display.md) for the GPU helper and [measurement records](measurements/README.md) for device results.
 
+On Key 61 the data wheel does not reach list rows in panel or popup mode ([m-167](measurements/README.md#m-167) for the panel).
+
 ### Per the SDK documentation / not yet verified on the device
 
 - Multi-track CPU load during playback with 2 to 4 simultaneous SynthyBoy tracks on the Key 61 (especially Spectral start spikes and 4th-track RAM).
-- Full hardware listening audition of all remaining factory presets on the Key 61 (nobody has listened through the entire batch on hardware yet).
-- Data-wheel + push navigation inside the open list panel (`nativeListPanel`): the wheel does not reach the rows on the Key 61 (m-167); inside the host popup (`list.container` = `popup`) the wheel is dead too.
+- Full hardware listening audition of all remaining factory presets on the Key 61.
 
 ## Sound differences at tier low
 
@@ -127,11 +161,11 @@ The [tested devices](usermanual/INSTALL.md#supported-hardware) run the plugin at
 - **Stolen voices** and **Events**: stolen voices fade smoothly; control events quantize to the decimated grid (`core/engine/voice/voice.cpp`).
 - **Bypassed effects**: all 16 effects are enabled under the chain-order FX CPU budget documented in `docs/QUALITY.md` (`reverb.force_enable` exempts Reverb), with loudness makeup applied whenever an effect is bypassed by `fxMask` or the budget (`core/engine/fx/fx_budget.cpp`).
 
-Not a difference between the tiers any more: effect racks on silence. At every tier a rack whose input is silent and whose tail has faded below the silence threshold goes to sleep after the tail hold and is not processed until sound reaches it again (`core/engine/fx/fx_chain.cpp`, `docs/dsp-knowledge/measurement.md`); the engine reports the sleeping racks to the display (`LiveValues::fxAsleep`).
+At every tier a rack whose input falls to silence and whose tail has faded below the silence threshold goes to sleep after the tail hold and is not processed until sound reaches it again (`core/engine/fx/fx_chain.cpp`, `docs/dsp-knowledge/measurement.md`); the engine reports the sleeping racks to the display (`LiveValues::fxAsleep`).
 
 ## Quality profile per device
 
-The device table lives in `shell-mpc/device_profile.h` and selects a profile from the host-reported device name:
+The [device profile table](../shell-mpc/device_profile.h) uses the kernel model in `/proc/device-tree/model`.
 
 | Device name | Profile |
 | :--- | :--- |
@@ -141,7 +175,7 @@ The device table lives in `shell-mpc/device_profile.h` and selects a profile fro
 
 See [quality and devices](usermanual/quality-and-devices.md) for playback implications.
 
-Overrides for benchmarking and diagnostics (checked once per process): a debug profile file (`profile.txt` next to the plugin) or the `SYNTHYBOY_MPC_PROFILE` environment variable.
+Once per process, the first valid profile wins. Read the first line of `/tmp/synthyboy-mpc-profile` (override its path with `SYNTHYBOY_MPC_PROFILE_FILE`), then `SYNTHYBOY_MPC_PROFILE`, then the table. The override must be a regular file. Symlinks and FIFOs are ignored. Developer builds replace the report atomically at `/tmp/synthyboy-mpc-profile.txt` or `SYNTHYBOY_MPC_PROFILE_REPORT`.
 
 ## Benchmark switches
 
