@@ -15,12 +15,7 @@
  #include "../../engine/dsp/neon_cmp.h"   // the float compares of the vector forms as integer compares of the bit patterns (a float compare is scalar code per lane on 32 bit ARM)
 #endif
 
-// The scalar and the vector forms must compute the same bits: no fused multiply-add in either, on any compiler / CPU (AArch64 always has it and GCC / clang contract by default).
-#if defined(__clang__)
- #pragma clang fp contract(off)
-#elif defined(__GNUC__)
- #pragma GCC optimize ("fp-contract=off")
-#endif
+// No fused multiply-add: -ffp-contract=off comes from synthyboy_apply_cxx_flags (root CMakeLists.txt).
 
 namespace synthyboy
 {
@@ -799,7 +794,7 @@ void placeRegion (const float* mag, const float* freq, const float* theta, float
 }
 
 void placeAll (const float* mag, const float* freq, const float* theta, float* om, float* of, float* oth, const int* peaks, int numPeaks, double r, double shiftBins, float shiftRad, int n,
-               bool neon) noexcept
+               bool neon, double binsPerRadian) noexcept
 {
     const float rf = static_cast<float> (r);
     for (int i = 0; i < numPeaks; ++i)
@@ -807,7 +802,7 @@ void placeAll (const float* mag, const float* freq, const float* theta, float* o
         const int centre = peaks[i];
         const int from = i == 0 ? 1 : (peaks[i - 1] + centre + 1) / 2;
         const int to = i + 1 == numPeaks ? n - 1 : (centre + peaks[i + 1]) / 2;
-        const double target = static_cast<double> (centre) * r + shiftBins;
+        const double target = peakTarget (centre, freq[centre], r, shiftBins, binsPerRadian);
         // lround (target) without the library call for the usual target >= 0: the truncation and the exact remainder (half rounds up, as lround rounds half away from zero)
         int rounded;
         if (target >= 0.0 && target < 2147483647.0)

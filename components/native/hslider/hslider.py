@@ -9,7 +9,7 @@ disabled look of style.dim_artwork. Docs: docs/ui-components/hslider.md.
 """
 from pathlib import Path
 
-from components.native.button.button import semibold
+from components.native.button.button import bold
 from components.style import dim_artwork, native_font_em, rgb as _rgb, size as _style_size
 
 try:
@@ -76,10 +76,10 @@ def render_hslider(width, title, value, text, *, bipolar=False, state="enabled")
     g = geometry(width)
     image = Image.new("RGBA", (width, g["height"]))
     pen = ImageDraw.Draw(image)
-    caption_font = semibold(round(native_font_em(_style_size("font.caption"))))
-    value_font = semibold(round(native_font_em(_style_size("font.body"))))
+    caption_font = bold(round(native_font_em(_style_size("font.caption"))))
+    value_font = bold(round(native_font_em(_style_size("font.body"))))
     if caption_font is None or value_font is None:
-        raise FileNotFoundError("Shared Titillium Web SemiBold font file not found")
+        raise FileNotFoundError("Shared Titillium Web Bold font file not found")
     pen.text((0, g["text_row"] // 2), title.upper(), font=caption_font, fill=_rgb("text.caption"), anchor="lm")
     pen.text((width, g["text_row"] // 2), text, font=value_font, fill=_rgb("text.value"), anchor="rm")
     x, y, w, h = g["slot"]

@@ -189,18 +189,4 @@ inline std::vector<Peak> topPeaks (const std::vector<double>& ps, double sr, siz
     }
     return out;
 }
-
-/** Power outside the harmonics of f0 (within +-`tol` of the spacing) relative to the power at the harmonics, in dB (aliasing and noise floor). */
-inline double inharmonicDb (const std::vector<double>& ps, double sr, size_t n, double f0, double tol = 0.12)
-{
-    double harm = 0, other = 0;
-    const double binHz = sr / static_cast<double>(n);
-    for (size_t i = 4; i < ps.size(); ++i)
-    {
-        const double h = static_cast<double> (i) * binHz / f0;
-        const double frac = std::fabs (h - std::round (h));
-        (frac < tol ? harm : other) += ps[i];
-    }
-    return 10.0 * std::log10 ((other + 1e-30) / (harm + 1e-30));
-}
 } // namespace oracle

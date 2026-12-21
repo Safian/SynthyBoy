@@ -29,8 +29,9 @@
        "componentData": {
         "version": 1,
         "name": "overlay",
-        "type": "NumericOverlay",
+        "type": "KnobOverlay",
         "data": {
+         "version": 2,
          "version": 1,
          "actions": [
           {
@@ -41,6 +42,704 @@
            "additionalData": ""
           }
          ],
+         "overlayType": "Knob With Header",
+         "scaleType": "Linear",
+         "polarityType": "Unipolar",
+         "showMinusSign": true,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "0 0 1280 800"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Native Modal Markers",
+        "type": "Image",
+        "data": {
+         "version": 2,
+         "imageType": "Regular",
+         "colour": "0",
+         "image": "native_modal_markers.png"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "16 120 30 6"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "fx editor number menu fader midi",
+    "value": {
+     "version": 2,
+     "actions": [],
+     "backgroundData": {
+      "version": 1,
+      "focussed": {
+       "version": 1,
+       "colour": "ff1e1d1e",
+       "image": ""
+      },
+      "unfocussed": {
+       "version": 1,
+       "colour": "ff1e1d1e",
+       "image": ""
+      }
+     },
+     "ignoreMousePresses": true,
+     "disableCoarseDataWheel": false,
+     "componentsData": [
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "overlay",
+        "type": "KnobOverlay",
+        "data": {
+         "version": 2,
+         "version": 1,
+         "actions": [
+          {
+           "version": 1,
+           "onAction": "Focus Lost",
+           "handler": "Focus Lost",
+           "handleName": "Focus Lost",
+           "additionalData": ""
+          }
+         ],
+         "overlayType": "FaderCapMidi",
+         "scaleType": "Linear",
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "0 0 1280 800"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Native Modal Markers",
+        "type": "Image",
+        "data": {
+         "version": 2,
+         "imageType": "Regular",
+         "colour": "0",
+         "image": "native_modal_markers.png"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "16 120 30 6"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "fx editor number menu fader volume",
+    "value": {
+     "version": 2,
+     "actions": [],
+     "backgroundData": {
+      "version": 1,
+      "focussed": {
+       "version": 1,
+       "colour": "ff1e1d1e",
+       "image": ""
+      },
+      "unfocussed": {
+       "version": 1,
+       "colour": "ff1e1d1e",
+       "image": ""
+      }
+     },
+     "ignoreMousePresses": true,
+     "disableCoarseDataWheel": false,
+     "componentsData": [
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "overlay",
+        "type": "KnobOverlay",
+        "data": {
+         "version": 2,
+         "version": 1,
+         "actions": [
+          {
+           "version": 1,
+           "onAction": "Focus Lost",
+           "handler": "Focus Lost",
+           "handleName": "Focus Lost",
+           "additionalData": ""
+          }
+         ],
+         "overlayType": "FaderCapVolume",
+         "scaleType": "Linear",
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "0 0 1280 800"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Native Modal Markers",
+        "type": "Image",
+        "data": {
+         "version": 2,
+         "imageType": "Regular",
+         "colour": "0",
+         "image": "native_modal_markers.png"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "16 120 30 6"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "fx editor number menu fader threshold",
+    "value": {
+     "version": 2,
+     "actions": [],
+     "backgroundData": {
+      "version": 1,
+      "focussed": {
+       "version": 1,
+       "colour": "ff1e1d1e",
+       "image": ""
+      },
+      "unfocussed": {
+       "version": 1,
+       "colour": "ff1e1d1e",
+       "image": ""
+      }
+     },
+     "ignoreMousePresses": true,
+     "disableCoarseDataWheel": false,
+     "componentsData": [
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "overlay",
+        "type": "KnobOverlay",
+        "data": {
+         "version": 2,
+         "version": 1,
+         "actions": [
+          {
+           "version": 1,
+           "onAction": "Focus Lost",
+           "handler": "Focus Lost",
+           "handleName": "Focus Lost",
+           "additionalData": ""
+          }
+         ],
+         "overlayType": "FaderThresholdArrow",
+         "scaleType": "Linear",
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "0 0 1280 800"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Native Modal Markers",
+        "type": "Image",
+        "data": {
+         "version": 2,
+         "imageType": "Regular",
+         "colour": "0",
+         "image": "native_modal_markers.png"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "16 120 30 6"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "fx editor number menu bipolar",
+    "value": {
+     "version": 2,
+     "actions": [],
+     "backgroundData": {
+      "version": 1,
+      "focussed": {
+       "version": 1,
+       "colour": "ff1e1d1e",
+       "image": ""
+      },
+      "unfocussed": {
+       "version": 1,
+       "colour": "ff1e1d1e",
+       "image": ""
+      }
+     },
+     "ignoreMousePresses": true,
+     "disableCoarseDataWheel": false,
+     "componentsData": [
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "overlay",
+        "type": "KnobOverlay",
+        "data": {
+         "version": 2,
+         "version": 1,
+         "actions": [
+          {
+           "version": 1,
+           "onAction": "Focus Lost",
+           "handler": "Focus Lost",
+           "handleName": "Focus Lost",
+           "additionalData": ""
+          }
+         ],
+         "overlayType": "Knob With Header",
+         "scaleType": "Linear",
+         "polarityType": "Bipolar",
+         "showMinusSign": true,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "0 0 1280 800"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Native Modal Markers",
+        "type": "Image",
+        "data": {
+         "version": 2,
+         "imageType": "Regular",
+         "colour": "0",
+         "image": "native_modal_markers.png"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "16 120 30 6"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "fx editor number menu hbar",
+    "value": {
+     "version": 2,
+     "actions": [],
+     "backgroundData": {
+      "version": 1,
+      "focussed": {
+       "version": 1,
+       "colour": "ff1e1d1e",
+       "image": ""
+      },
+      "unfocussed": {
+       "version": 1,
+       "colour": "ff1e1d1e",
+       "image": ""
+      }
+     },
+     "ignoreMousePresses": true,
+     "disableCoarseDataWheel": false,
+     "componentsData": [
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "overlay",
+        "type": "KnobOverlay",
+        "data": {
+         "version": 2,
+         "version": 1,
+         "actions": [
+          {
+           "version": 1,
+           "onAction": "Focus Lost",
+           "handler": "Focus Lost",
+           "handleName": "Focus Lost",
+           "additionalData": ""
+          }
+         ],
+         "overlayType": "HorizontalBarSlider",
+         "scaleType": "Linear",
+         "polarityType": "Unipolar",
+         "showMinusSign": true,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "0 0 1280 800"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Native Modal Markers",
+        "type": "Image",
+        "data": {
+         "version": 2,
+         "imageType": "Regular",
+         "colour": "0",
+         "image": "native_modal_markers.png"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "16 120 30 6"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "fx editor number menu hbar bipolar",
+    "value": {
+     "version": 2,
+     "actions": [],
+     "backgroundData": {
+      "version": 1,
+      "focussed": {
+       "version": 1,
+       "colour": "ff1e1d1e",
+       "image": ""
+      },
+      "unfocussed": {
+       "version": 1,
+       "colour": "ff1e1d1e",
+       "image": ""
+      }
+     },
+     "ignoreMousePresses": true,
+     "disableCoarseDataWheel": false,
+     "componentsData": [
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "overlay",
+        "type": "KnobOverlay",
+        "data": {
+         "version": 2,
+         "version": 1,
+         "actions": [
+          {
+           "version": 1,
+           "onAction": "Focus Lost",
+           "handler": "Focus Lost",
+           "handleName": "Focus Lost",
+           "additionalData": ""
+          }
+         ],
+         "overlayType": "HorizontalBarSlider",
+         "scaleType": "Linear",
+         "polarityType": "Bipolar",
+         "showMinusSign": true,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "0 0 1280 800"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Native Modal Markers",
+        "type": "Image",
+        "data": {
+         "version": 2,
+         "imageType": "Regular",
+         "colour": "0",
+         "image": "native_modal_markers.png"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "16 120 30 6"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "fx editor number menu fader generic",
+    "value": {
+     "version": 2,
+     "actions": [],
+     "backgroundData": {
+      "version": 1,
+      "focussed": {
+       "version": 1,
+       "colour": "ff1e1d1e",
+       "image": ""
+      },
+      "unfocussed": {
+       "version": 1,
+       "colour": "ff1e1d1e",
+       "image": ""
+      }
+     },
+     "ignoreMousePresses": true,
+     "disableCoarseDataWheel": false,
+     "componentsData": [
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "overlay",
+        "type": "KnobOverlay",
+        "data": {
+         "version": 2,
+         "version": 1,
+         "actions": [
+          {
+           "version": 1,
+           "onAction": "Focus Lost",
+           "handler": "Focus Lost",
+           "handleName": "Focus Lost",
+           "additionalData": ""
+          }
+         ],
+         "overlayType": "FaderCapGeneric",
+         "scaleType": "Linear",
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "0 0 1280 800"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Native Modal Markers",
+        "type": "Image",
+        "data": {
+         "version": 2,
+         "imageType": "Regular",
+         "colour": "0",
+         "image": "native_modal_markers.png"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "16 120 30 6"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "fx editor number menu fader minimal",
+    "value": {
+     "version": 2,
+     "actions": [],
+     "backgroundData": {
+      "version": 1,
+      "focussed": {
+       "version": 1,
+       "colour": "ff1e1d1e",
+       "image": ""
+      },
+      "unfocussed": {
+       "version": 1,
+       "colour": "ff1e1d1e",
+       "image": ""
+      }
+     },
+     "ignoreMousePresses": true,
+     "disableCoarseDataWheel": false,
+     "componentsData": [
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "overlay",
+        "type": "KnobOverlay",
+        "data": {
+         "version": 2,
+         "version": 1,
+         "actions": [
+          {
+           "version": 1,
+           "onAction": "Focus Lost",
+           "handler": "Focus Lost",
+           "handleName": "Focus Lost",
+           "additionalData": ""
+          }
+         ],
+         "overlayType": "FaderCapMinimal",
+         "scaleType": "Linear",
          "handleName": "Data"
         }
        },
@@ -180,7 +879,7 @@
           "font": {
            "version": 1,
            "name": "Titillium Web",
-           "style": "SemiBold",
+           "style": "Bold",
            "height": 33.5
           },
           "colour": "ffeef1ff",
@@ -241,15 +940,15 @@
           "font": {
            "version": 1,
            "name": "Titillium Web",
-           "style": "SemiBold",
+           "style": "Bold",
            "height": 19
           },
           "colour": "ffe6e6e6",
           "justification": "leftJustified verticallyCentred",
           "case": "Original"
          },
-         "type": "Name",
-         "handleName": "Amount"
+         "type": "Value",
+         "handleName": "Caption"
         }
        },
        "handle remapping": {
@@ -264,7 +963,7 @@
         "boundsType": "Absolute",
         "bounds": "8 0 324 56",
         "additionalInvalidatingHandles": [
-         "PresentGate"
+         "RowVisible"
         ]
        }
       },
@@ -448,7 +1147,7 @@
           "font": {
            "version": 1,
            "name": "Titillium Web",
-           "style": "SemiBold",
+           "style": "Bold",
            "height": 20.0
           },
           "colour": "ffaab2d8",
@@ -464,7 +1163,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 985"
+          "value": "Parameter 1113"
          }
         ]
        },
@@ -498,7 +1197,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "FromGesture/Parameter 709"
+          "value": "FromGesture/Parameter 666"
          }
         ]
        },
@@ -527,21 +1226,24 @@
         "map": [
          {
           "key": "Data",
-          "value": "FromGesture/Parameter 710"
+          "value": "FromGesture/Parameter 667"
          },
          {
           "key": "Caption",
-          "value": "Parameter 710"
+          "value": "Parameter 667"
          }
         ]
        },
        "bounds": {
-        "version": 1,
+        "version": 2,
         "acceptsHWFocus": "Yes",
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "1076 32 200 56"
+        "bounds": "1076 32 200 56",
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/8/9/Parameter 734"
+        ]
        }
       },
       {
@@ -556,7 +1258,7 @@
          "image": "mod_targets_pages.png",
          "colour": "0",
          "numFrames": 4,
-         "handleName": "Parameter 737"
+         "handleName": "Parameter 694"
         }
        },
        "handle remapping": {
@@ -571,7 +1273,7 @@
         "boundsType": "Absolute",
         "bounds": "864 32 208 56",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/1/3/4/Parameter 737"
+         "RangedEnabling/1/3/4/Parameter 694"
         ]
        }
       },
@@ -588,7 +1290,7 @@
           "font": {
            "version": 1,
            "name": "Titillium Web",
-           "style": "SemiBold",
+           "style": "Bold",
            "height": 19
           },
           "colour": "ffe6e6e6",
@@ -596,7 +1298,7 @@
           "case": "Original"
          },
          "type": "Value",
-         "handleName": "Parameter 711"
+         "handleName": "Parameter 668"
         }
        },
        "handle remapping": {
@@ -611,7 +1313,7 @@
         "boundsType": "Absolute",
         "bounds": "904 32 128 56",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/1/3/4/Parameter 737"
+         "RangedEnabling/1/3/4/Parameter 694"
         ]
        }
       },
@@ -636,7 +1338,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "WithName[Previous Page]/FromGesture/Parameter 711"
+          "value": "WithName[Previous Page]/FromGesture/Parameter 701"
          }
         ]
        },
@@ -648,7 +1350,7 @@
         "boundsType": "Absolute",
         "bounds": "864 32 104 56",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/1/2/4/Parameter 737"
+         "RangedEnabling/1/2/4/Parameter 694"
         ]
        }
       },
@@ -673,7 +1375,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "WithName[Next Page]/FromGesture/Parameter 711"
+          "value": "WithName[Next Page]/FromGesture/Parameter 668"
          }
         ]
        },
@@ -685,7 +1387,7 @@
         "boundsType": "Absolute",
         "bounds": "968 32 104 56",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/2/3/4/Parameter 737"
+         "RangedEnabling/2/3/4/Parameter 694"
         ]
        }
       },
@@ -705,47 +1407,47 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 738"
+          "value": "Parameter 695"
          },
          {
           "key": "Present",
-          "value": "Parameter 738"
+          "value": "Parameter 695"
          },
          {
           "key": "Amount",
-          "value": "Parameter 712"
+          "value": "Parameter 669"
+         },
+         {
+          "key": "Caption",
+          "value": "Parameter 318"
          },
          {
           "key": "Polarity",
-          "value": "Parameter 713"
+          "value": "Parameter 670"
          },
          {
           "key": "Active",
-          "value": "Parameter 714"
+          "value": "Parameter 671"
          },
          {
           "key": "Remove",
-          "value": "Parameter 715"
-         },
-         {
-          "key": "PresentGate",
-          "value": "IndexedEnabling/2/3/Parameter 738"
+          "value": "Parameter 672"
          },
          {
           "key": "RowVisible",
-          "value": "RangedEnabling/1/2/3/Parameter 738"
+          "value": "RangedEnabling/1/2/3/Parameter 695"
          },
          {
           "key": "PolarityGes",
-          "value": "FromGesture/Parameter 713"
+          "value": "FromGesture/Parameter 670"
          },
          {
           "key": "ActiveGes",
-          "value": "FromGesture/Parameter 714"
+          "value": "FromGesture/Parameter 671"
          },
          {
           "key": "RemoveGes",
-          "value": "FromGesture/Parameter 715"
+          "value": "FromGesture/Parameter 672"
          }
         ]
        },
@@ -757,7 +1459,7 @@
         "boundsType": "Absolute",
         "bounds": "0 116 1280 56",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/1/2/3/Parameter 738"
+         "RangedEnabling/1/2/3/Parameter 695"
         ]
        }
       },
@@ -777,47 +1479,47 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 739"
+          "value": "Parameter 696"
          },
          {
           "key": "Present",
-          "value": "Parameter 739"
+          "value": "Parameter 696"
          },
          {
           "key": "Amount",
-          "value": "Parameter 716"
+          "value": "Parameter 673"
+         },
+         {
+          "key": "Caption",
+          "value": "Parameter 319"
          },
          {
           "key": "Polarity",
-          "value": "Parameter 717"
+          "value": "Parameter 674"
          },
          {
           "key": "Active",
-          "value": "Parameter 718"
+          "value": "Parameter 675"
          },
          {
           "key": "Remove",
-          "value": "Parameter 719"
-         },
-         {
-          "key": "PresentGate",
-          "value": "IndexedEnabling/2/3/Parameter 739"
+          "value": "Parameter 676"
          },
          {
           "key": "RowVisible",
-          "value": "RangedEnabling/1/2/3/Parameter 739"
+          "value": "RangedEnabling/1/2/3/Parameter 696"
          },
          {
           "key": "PolarityGes",
-          "value": "FromGesture/Parameter 717"
+          "value": "FromGesture/Parameter 674"
          },
          {
           "key": "ActiveGes",
-          "value": "FromGesture/Parameter 718"
+          "value": "FromGesture/Parameter 675"
          },
          {
           "key": "RemoveGes",
-          "value": "FromGesture/Parameter 719"
+          "value": "FromGesture/Parameter 676"
          }
         ]
        },
@@ -829,7 +1531,7 @@
         "boundsType": "Absolute",
         "bounds": "0 188 1280 56",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/1/2/3/Parameter 739"
+         "RangedEnabling/1/2/3/Parameter 696"
         ]
        }
       },
@@ -849,47 +1551,47 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 740"
+          "value": "Parameter 697"
          },
          {
           "key": "Present",
-          "value": "Parameter 740"
+          "value": "Parameter 697"
          },
          {
           "key": "Amount",
-          "value": "Parameter 720"
+          "value": "Parameter 677"
+         },
+         {
+          "key": "Caption",
+          "value": "Parameter 320"
          },
          {
           "key": "Polarity",
-          "value": "Parameter 721"
+          "value": "Parameter 678"
          },
          {
           "key": "Active",
-          "value": "Parameter 722"
+          "value": "Parameter 679"
          },
          {
           "key": "Remove",
-          "value": "Parameter 723"
-         },
-         {
-          "key": "PresentGate",
-          "value": "IndexedEnabling/2/3/Parameter 740"
+          "value": "Parameter 680"
          },
          {
           "key": "RowVisible",
-          "value": "RangedEnabling/1/2/3/Parameter 740"
+          "value": "RangedEnabling/1/2/3/Parameter 697"
          },
          {
           "key": "PolarityGes",
-          "value": "FromGesture/Parameter 721"
+          "value": "FromGesture/Parameter 678"
          },
          {
           "key": "ActiveGes",
-          "value": "FromGesture/Parameter 722"
+          "value": "FromGesture/Parameter 679"
          },
          {
           "key": "RemoveGes",
-          "value": "FromGesture/Parameter 723"
+          "value": "FromGesture/Parameter 680"
          }
         ]
        },
@@ -901,7 +1603,7 @@
         "boundsType": "Absolute",
         "bounds": "0 260 1280 56",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/1/2/3/Parameter 740"
+         "RangedEnabling/1/2/3/Parameter 697"
         ]
        }
       },
@@ -921,47 +1623,47 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 741"
+          "value": "Parameter 698"
          },
          {
           "key": "Present",
-          "value": "Parameter 741"
+          "value": "Parameter 698"
          },
          {
           "key": "Amount",
-          "value": "Parameter 724"
+          "value": "Parameter 681"
+         },
+         {
+          "key": "Caption",
+          "value": "Parameter 321"
          },
          {
           "key": "Polarity",
-          "value": "Parameter 725"
+          "value": "Parameter 682"
          },
          {
           "key": "Active",
-          "value": "Parameter 726"
+          "value": "Parameter 683"
          },
          {
           "key": "Remove",
-          "value": "Parameter 727"
-         },
-         {
-          "key": "PresentGate",
-          "value": "IndexedEnabling/2/3/Parameter 741"
+          "value": "Parameter 684"
          },
          {
           "key": "RowVisible",
-          "value": "RangedEnabling/1/2/3/Parameter 741"
+          "value": "RangedEnabling/1/2/3/Parameter 698"
          },
          {
           "key": "PolarityGes",
-          "value": "FromGesture/Parameter 725"
+          "value": "FromGesture/Parameter 682"
          },
          {
           "key": "ActiveGes",
-          "value": "FromGesture/Parameter 726"
+          "value": "FromGesture/Parameter 683"
          },
          {
           "key": "RemoveGes",
-          "value": "FromGesture/Parameter 727"
+          "value": "FromGesture/Parameter 684"
          }
         ]
        },
@@ -973,7 +1675,7 @@
         "boundsType": "Absolute",
         "bounds": "0 332 1280 56",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/1/2/3/Parameter 741"
+         "RangedEnabling/1/2/3/Parameter 698"
         ]
        }
       },
@@ -993,47 +1695,47 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 742"
+          "value": "Parameter 699"
          },
          {
           "key": "Present",
-          "value": "Parameter 742"
+          "value": "Parameter 699"
          },
          {
           "key": "Amount",
-          "value": "Parameter 728"
+          "value": "Parameter 685"
+         },
+         {
+          "key": "Caption",
+          "value": "Parameter 322"
          },
          {
           "key": "Polarity",
-          "value": "Parameter 729"
+          "value": "Parameter 686"
          },
          {
           "key": "Active",
-          "value": "Parameter 730"
+          "value": "Parameter 687"
          },
          {
           "key": "Remove",
-          "value": "Parameter 731"
-         },
-         {
-          "key": "PresentGate",
-          "value": "IndexedEnabling/2/3/Parameter 742"
+          "value": "Parameter 688"
          },
          {
           "key": "RowVisible",
-          "value": "RangedEnabling/1/2/3/Parameter 742"
+          "value": "RangedEnabling/1/2/3/Parameter 699"
          },
          {
           "key": "PolarityGes",
-          "value": "FromGesture/Parameter 729"
+          "value": "FromGesture/Parameter 686"
          },
          {
           "key": "ActiveGes",
-          "value": "FromGesture/Parameter 730"
+          "value": "FromGesture/Parameter 687"
          },
          {
           "key": "RemoveGes",
-          "value": "FromGesture/Parameter 731"
+          "value": "FromGesture/Parameter 688"
          }
         ]
        },
@@ -1045,7 +1747,7 @@
         "boundsType": "Absolute",
         "bounds": "0 404 1280 56",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/1/2/3/Parameter 742"
+         "RangedEnabling/1/2/3/Parameter 699"
         ]
        }
       },
@@ -1065,47 +1767,47 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 743"
+          "value": "Parameter 700"
          },
          {
           "key": "Present",
-          "value": "Parameter 743"
+          "value": "Parameter 700"
          },
          {
           "key": "Amount",
-          "value": "Parameter 732"
+          "value": "Parameter 689"
+         },
+         {
+          "key": "Caption",
+          "value": "Parameter 323"
          },
          {
           "key": "Polarity",
-          "value": "Parameter 733"
+          "value": "Parameter 690"
          },
          {
           "key": "Active",
-          "value": "Parameter 734"
+          "value": "Parameter 691"
          },
          {
           "key": "Remove",
-          "value": "Parameter 735"
-         },
-         {
-          "key": "PresentGate",
-          "value": "IndexedEnabling/2/3/Parameter 743"
+          "value": "Parameter 692"
          },
          {
           "key": "RowVisible",
-          "value": "RangedEnabling/1/2/3/Parameter 743"
+          "value": "RangedEnabling/1/2/3/Parameter 700"
          },
          {
           "key": "PolarityGes",
-          "value": "FromGesture/Parameter 733"
+          "value": "FromGesture/Parameter 690"
          },
          {
           "key": "ActiveGes",
-          "value": "FromGesture/Parameter 734"
+          "value": "FromGesture/Parameter 691"
          },
          {
           "key": "RemoveGes",
-          "value": "FromGesture/Parameter 735"
+          "value": "FromGesture/Parameter 692"
          }
         ]
        },
@@ -1117,7 +1819,7 @@
         "boundsType": "Absolute",
         "bounds": "0 476 1280 56",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/1/2/3/Parameter 743"
+         "RangedEnabling/1/2/3/Parameter 700"
         ]
        }
       },
@@ -1134,7 +1836,7 @@
           "font": {
            "version": 1,
            "name": "Titillium Web",
-           "style": "SemiBold",
+           "style": "Bold",
            "height": 26.0
           },
           "colour": "ffeef1ff",
@@ -1150,7 +1852,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 983"
+          "value": "Parameter 1111"
          }
         ]
        },
@@ -1176,7 +1878,7 @@
           "font": {
            "version": 1,
            "name": "Titillium Web",
-           "style": "SemiBold",
+           "style": "Bold",
            "height": 24.3
           },
           "colour": "ffaab2d8",
@@ -1192,7 +1894,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 984"
+          "value": "Parameter 1112"
          }
         ]
        },
@@ -1228,7 +1930,259 @@
         "boundsType": "Absolute",
         "bounds": "4 91 1272 1",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/2/Parameter 1037"
+         "IndexedEnabling/1/2/Parameter 1163"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Add Source in row 1",
+        "type": "modSourceAddButton",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "FromGesture/Parameter 667"
+         },
+         {
+          "key": "Caption",
+          "value": "Parameter 667"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "8 116 200 56",
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/1/9/Parameter 734"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Add Source in row 2",
+        "type": "modSourceAddButton",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "FromGesture/Parameter 667"
+         },
+         {
+          "key": "Caption",
+          "value": "Parameter 667"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "8 188 200 56",
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/2/9/Parameter 734"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Add Source in row 3",
+        "type": "modSourceAddButton",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "FromGesture/Parameter 667"
+         },
+         {
+          "key": "Caption",
+          "value": "Parameter 667"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "8 260 200 56",
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/3/9/Parameter 734"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Add Source in row 4",
+        "type": "modSourceAddButton",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "FromGesture/Parameter 667"
+         },
+         {
+          "key": "Caption",
+          "value": "Parameter 667"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "8 332 200 56",
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/4/9/Parameter 734"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Add Source in row 5",
+        "type": "modSourceAddButton",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "FromGesture/Parameter 667"
+         },
+         {
+          "key": "Caption",
+          "value": "Parameter 667"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "8 404 200 56",
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/5/9/Parameter 734"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Add Source in row 6",
+        "type": "modSourceAddButton",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "FromGesture/Parameter 667"
+         },
+         {
+          "key": "Caption",
+          "value": "Parameter 667"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "8 476 200 56",
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/6/9/Parameter 734"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Add Source in row 7",
+        "type": "modSourceAddButton",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "FromGesture/Parameter 667"
+         },
+         {
+          "key": "Caption",
+          "value": "Parameter 667"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "8 548 200 56",
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/7/9/Parameter 734"
         ]
        }
       }
@@ -1295,15 +2249,15 @@
           "font": {
            "version": 1,
            "name": "Titillium Web",
-           "style": "SemiBold",
-           "height": 14.0
+           "style": "Bold",
+           "height": 32.0
           },
           "colour": "ffaab2d8",
           "justification": "left verticallyCentred",
           "case": "Original"
          },
          "type": "Value",
-         "handleName": "Parameter 1034"
+         "handleName": "Parameter 1160"
         }
        },
        "handle remapping": {
@@ -1316,7 +2270,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "204 236 824 24"
+        "bounds": "204 224 816 48"
        }
       },
       {
@@ -1327,8 +2281,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "native_kbd_aa4638908c1a892fcc7f.png",
-         "offImage": "native_kbd_aa4638908c1a892fcc7f.png",
+         "onImage": "native_kbd_e0d0cf14eced62c0acec.png",
+         "offImage": "native_kbd_e0d0cf14eced62c0acec.png",
          "buttonId": 99,
          "numButtonsInGroup": 100,
          "handleName": "Data",
@@ -1340,7 +2294,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "ResetOnGestureEnd/Parameter 1035"
+          "value": "ResetOnGestureEnd/Parameter 1161"
          }
         ]
        },
@@ -1350,7 +2304,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "1044 232 32 32"
+        "bounds": "1028 224 48 48"
        }
       },
       {
@@ -1361,7 +2315,7 @@
         "type": "Image",
         "data": {
          "version": 2,
-         "image": "native_kbd_bg_52f05d8358c5d6fe39be.png",
+         "image": "native_kbd_bg_f253cede6a9d18dc42d9.png",
          "imageType": "Regular",
          "colour": "0"
         }
@@ -1376,7 +2330,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "204 268 872 44"
+        "bounds": "204 276 872 48"
        }
       },
       {
@@ -1392,15 +2346,15 @@
           "font": {
            "version": 1,
            "name": "Titillium Web",
-           "style": "SemiBold",
-           "height": 18.0
+           "style": "Bold",
+           "height": 40.0
           },
           "colour": "ffeef1ff",
           "justification": "left verticallyCentred",
           "case": "Original"
          },
          "type": "Value",
-         "handleName": "Parameter 1036"
+         "handleName": "Parameter 1162"
         }
        },
        "handle remapping": {
@@ -1413,7 +2367,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "220 270 840 40"
+        "bounds": "220 276 840 48"
        }
       },
       {
@@ -1424,8 +2378,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "native_kbd_f51ebdfb2ef60f51aafb.png",
-         "offImage": "native_kbd_f51ebdfb2ef60f51aafb.png",
+         "onImage": "native_kbd_564e70a35c2cce10f630.png",
+         "offImage": "native_kbd_564e70a35c2cce10f630.png",
          "buttonId": 82,
          "numButtonsInGroup": 100,
          "handleName": "Data",
@@ -1437,7 +2391,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "ResetOnGestureEnd/Parameter 1035"
+          "value": "ResetOnGestureEnd/Parameter 1161"
          }
         ]
        },
@@ -1447,7 +2401,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "204 320 80 40",
+        "bounds": "204 332 80 48",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/0/3/Local/3/layer"
         ]
@@ -1461,8 +2415,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "native_kbd_cbf2097c4413606b7da5.png",
-         "offImage": "native_kbd_cbf2097c4413606b7da5.png",
+         "onImage": "native_kbd_5ff0d088194f309b650b.png",
+         "offImage": "native_kbd_5ff0d088194f309b650b.png",
          "buttonId": 50,
          "numButtonsInGroup": 100,
          "handleName": "Data",
@@ -1474,7 +2428,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "ResetOnGestureEnd/Parameter 1035"
+          "value": "ResetOnGestureEnd/Parameter 1161"
          }
         ]
        },
@@ -1484,7 +2438,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "204 320 80 40",
+        "bounds": "204 332 80 48",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/1/3/Local/3/layer"
         ]
@@ -1498,8 +2452,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "native_kbd_0eb70ce9c73c188da242.png",
-         "offImage": "native_kbd_0eb70ce9c73c188da242.png",
+         "onImage": "native_kbd_4bdc5a3c4249d0397287.png",
+         "offImage": "native_kbd_4bdc5a3c4249d0397287.png",
          "buttonId": 18,
          "numButtonsInGroup": 100,
          "handleName": "Data",
@@ -1511,7 +2465,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "ResetOnGestureEnd/Parameter 1035"
+          "value": "ResetOnGestureEnd/Parameter 1161"
          }
         ]
        },
@@ -1521,7 +2475,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "204 320 80 40",
+        "bounds": "204 332 80 48",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/2/3/Local/3/layer"
         ]
@@ -1535,8 +2489,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "native_kbd_e8f30d1c3c33252fdb2d.png",
-         "offImage": "native_kbd_e8f30d1c3c33252fdb2d.png",
+         "onImage": "native_kbd_e8a226c4e9f811a084c5.png",
+         "offImage": "native_kbd_e8a226c4e9f811a084c5.png",
          "buttonId": 88,
          "numButtonsInGroup": 100,
          "handleName": "Data",
@@ -1548,7 +2502,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "ResetOnGestureEnd/Parameter 1035"
+          "value": "ResetOnGestureEnd/Parameter 1161"
          }
         ]
        },
@@ -1558,7 +2512,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "292 320 80 40",
+        "bounds": "292 332 80 48",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/0/3/Local/3/layer"
         ]
@@ -1572,8 +2526,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "native_kbd_668205d1d48fa9a7f6b2.png",
-         "offImage": "native_kbd_668205d1d48fa9a7f6b2.png",
+         "onImage": "native_kbd_ffcc2752006eac359e52.png",
+         "offImage": "native_kbd_ffcc2752006eac359e52.png",
          "buttonId": 56,
          "numButtonsInGroup": 100,
          "handleName": "Data",
@@ -1585,7 +2539,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "ResetOnGestureEnd/Parameter 1035"
+          "value": "ResetOnGestureEnd/Parameter 1161"
          }
         ]
        },
@@ -1595,7 +2549,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "292 320 80 40",
+        "bounds": "292 332 80 48",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/1/3/Local/3/layer"
         ]
@@ -1609,8 +2563,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "native_kbd_86cb03eaccff3855622b.png",
-         "offImage": "native_kbd_86cb03eaccff3855622b.png",
+         "onImage": "native_kbd_137b582016b7ea6f70ef.png",
+         "offImage": "native_kbd_137b582016b7ea6f70ef.png",
          "buttonId": 19,
          "numButtonsInGroup": 100,
          "handleName": "Data",
@@ -1622,7 +2576,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "ResetOnGestureEnd/Parameter 1035"
+          "value": "ResetOnGestureEnd/Parameter 1161"
          }
         ]
        },
@@ -1632,7 +2586,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "292 320 80 40",
+        "bounds": "292 332 80 48",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/2/3/Local/3/layer"
         ]
@@ -1646,8 +2600,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "native_kbd_dfd455b46a95ce546bd5.png",
-         "offImage": "native_kbd_dfd455b46a95ce546bd5.png",
+         "onImage": "native_kbd_b27def0512b97bf2b696.png",
+         "offImage": "native_kbd_b27def0512b97bf2b696.png",
          "buttonId": 70,
          "numButtonsInGroup": 100,
          "handleName": "Data",
@@ -1659,7 +2613,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "ResetOnGestureEnd/Parameter 1035"
+          "value": "ResetOnGestureEnd/Parameter 1161"
          }
         ]
        },
@@ -1669,7 +2623,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "380 320 80 40",
+        "bounds": "380 332 80 48",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/0/3/Local/3/layer"
         ]
@@ -1683,8 +2637,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "native_kbd_f42b011cde9ca46aadc8.png",
-         "offImage": "native_kbd_f42b011cde9ca46aadc8.png",
+         "onImage": "native_kbd_1c87479082241e8623bf.png",
+         "offImage": "native_kbd_1c87479082241e8623bf.png",
          "buttonId": 38,
          "numButtonsInGroup": 100,
          "handleName": "Data",
@@ -1696,7 +2650,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "ResetOnGestureEnd/Parameter 1035"
+          "value": "ResetOnGestureEnd/Parameter 1161"
          }
         ]
        },
@@ -1706,7 +2660,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "380 320 80 40",
+        "bounds": "380 332 80 48",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/1/3/Local/3/layer"
         ]
@@ -1720,8 +2674,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "native_kbd_e2464236f8c1b5ad4b26.png",
-         "offImage": "native_kbd_e2464236f8c1b5ad4b26.png",
+         "onImage": "native_kbd_d81a8b25983bc276124d.png",
+         "offImage": "native_kbd_d81a8b25983bc276124d.png",
          "buttonId": 20,
          "numButtonsInGroup": 100,
          "handleName": "Data",
@@ -1733,7 +2687,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "ResetOnGestureEnd/Parameter 1035"
+          "value": "ResetOnGestureEnd/Parameter 1161"
          }
         ]
        },
@@ -1743,7 +2697,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "380 320 80 40",
+        "bounds": "380 332 80 48",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/2/3/Local/3/layer"
         ]
@@ -1757,8 +2711,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "native_kbd_bd749071156773095318.png",
-         "offImage": "native_kbd_bd749071156773095318.png",
+         "onImage": "native_kbd_a76c6d4bb7afe56b4822.png",
+         "offImage": "native_kbd_a76c6d4bb7afe56b4822.png",
          "buttonId": 83,
          "numButtonsInGroup": 100,
          "handleName": "Data",
@@ -1770,7 +2724,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "ResetOnGestureEnd/Parameter 1035"
+          "value": "ResetOnGestureEnd/Parameter 1161"
          }
         ]
        },
@@ -1780,7 +2734,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "468 320 80 40",
+        "bounds": "468 332 80 48",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/0/3/Local/3/layer"
         ]
@@ -1794,8 +2748,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "native_kbd_003bf162fb7c3ae20449.png",
-         "offImage": "native_kbd_003bf162fb7c3ae20449.png",
+         "onImage": "native_kbd_1f3b44d8380844fedb62.png",
+         "offImage": "native_kbd_1f3b44d8380844fedb62.png",
          "buttonId": 51,
          "numButtonsInGroup": 100,
          "handleName": "Data",
@@ -1807,7 +2761,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "ResetOnGestureEnd/Parameter 1035"
+          "value": "ResetOnGestureEnd/Parameter 1161"
          }
         ]
        },
@@ -1817,7 +2771,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "468 320 80 40",
+        "bounds": "468 332 80 48",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/1/3/Local/3/layer"
         ]
@@ -1831,8 +2785,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "native_kbd_d606dea436a720911cd6.png",
-         "offImage": "native_kbd_d606dea436a720911cd6.png",
+         "onImage": "native_kbd_8d5d7d81fa0bee49b2c8.png",
+         "offImage": "native_kbd_8d5d7d81fa0bee49b2c8.png",
          "buttonId": 21,
          "numButtonsInGroup": 100,
          "handleName": "Data",
@@ -1844,7 +2798,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "ResetOnGestureEnd/Parameter 1035"
+          "value": "ResetOnGestureEnd/Parameter 1161"
          }
         ]
        },
@@ -1854,7 +2808,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "468 320 80 40",
+        "bounds": "468 332 80 48",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/2/3/Local/3/layer"
         ]
@@ -1868,8 +2822,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "native_kbd_4d398a5d31b2c3fbbb2f.png",
-         "offImage": "native_kbd_4d398a5d31b2c3fbbb2f.png",
+         "onImage": "native_kbd_233e8ac94bb3ba67244f.png",
+         "offImage": "native_kbd_233e8ac94bb3ba67244f.png",
          "buttonId": 85,
          "numButtonsInGroup": 100,
          "handleName": "Data",
@@ -1881,7 +2835,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "ResetOnGestureEnd/Parameter 1035"
+          "value": "ResetOnGestureEnd/Parameter 1161"
          }
         ]
        },
@@ -1891,7 +2845,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "556 320 80 40",
+        "bounds": "556 332 80 48",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/0/3/Local/3/layer"
         ]
@@ -1905,8 +2859,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "native_kbd_03992e1aa0b500df305a.png",
-         "offImage": "native_kbd_03992e1aa0b500df305a.png",
+         "onImage": "native_kbd_4cb8c876586c96557241.png",
+         "offImage": "native_kbd_4cb8c876586c96557241.png",
          "buttonId": 53,
          "numButtonsInGroup": 100,
          "handleName": "Data",
@@ -1918,7 +2872,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "ResetOnGestureEnd/Parameter 1035"
+          "value": "ResetOnGestureEnd/Parameter 1161"
          }
         ]
        },
@@ -1928,7 +2882,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "556 320 80 40",
+        "bounds": "556 332 80 48",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/1/3/Local/3/layer"
         ]
@@ -1942,8 +2896,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "native_kbd_07b886d6f8570d01135c.png",
-         "offImage": "native_kbd_07b886d6f8570d01135c.png",
+         "onImage": "native_kbd_8de502f483a34f0550bb.png",
+         "offImage": "native_kbd_8de502f483a34f0550bb.png",
          "buttonId": 22,
          "numButtonsInGroup": 100,
          "handleName": "Data",
@@ -1955,7 +2909,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "ResetOnGestureEnd/Parameter 1035"
+          "value": "ResetOnGestureEnd/Parameter 1161"
          }
         ]
        },
@@ -1965,7 +2919,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "556 320 80 40",
+        "bounds": "556 332 80 48",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/2/3/Local/3/layer"
         ]
@@ -1979,8 +2933,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "native_kbd_9780ff532e49375158b9.png",
-         "offImage": "native_kbd_9780ff532e49375158b9.png",
+         "onImage": "native_kbd_751be0cdb18a3b12f288.png",
+         "offImage": "native_kbd_751be0cdb18a3b12f288.png",
          "buttonId": 90,
          "numButtonsInGroup": 100,
          "handleName": "Data",
@@ -1992,7 +2946,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "ResetOnGestureEnd/Parameter 1035"
+          "value": "ResetOnGestureEnd/Parameter 1161"
          }
         ]
        },
@@ -2002,7 +2956,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "644 320 80 40",
+        "bounds": "644 332 80 48",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/0/3/Local/3/layer"
         ]
@@ -2016,8 +2970,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "native_kbd_80d179e6e6bab3b87062.png",
-         "offImage": "native_kbd_80d179e6e6bab3b87062.png",
+         "onImage": "native_kbd_35971923abd838ea5651.png",
+         "offImage": "native_kbd_35971923abd838ea5651.png",
          "buttonId": 58,
          "numButtonsInGroup": 100,
          "handleName": "Data",
@@ -2029,7 +2983,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "ResetOnGestureEnd/Parameter 1035"
+          "value": "ResetOnGestureEnd/Parameter 1161"
          }
         ]
        },
@@ -2039,7 +2993,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "644 320 80 40",
+        "bounds": "644 332 80 48",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/1/3/Local/3/layer"
         ]
@@ -2053,8 +3007,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "native_kbd_e216ff498b6eaeadca4a.png",
-         "offImage": "native_kbd_e216ff498b6eaeadca4a.png",
+         "onImage": "native_kbd_94678895ff8150b175cf.png",
+         "offImage": "native_kbd_94678895ff8150b175cf.png",
          "buttonId": 23,
          "numButtonsInGroup": 100,
          "handleName": "Data",
@@ -2066,7 +3020,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "ResetOnGestureEnd/Parameter 1035"
+          "value": "ResetOnGestureEnd/Parameter 1161"
          }
         ]
        },
@@ -2076,7 +3030,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "644 320 80 40",
+        "bounds": "644 332 80 48",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/2/3/Local/3/layer"
         ]
@@ -2090,8 +3044,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "native_kbd_52b17fe957acfd9b6ca9.png",
-         "offImage": "native_kbd_52b17fe957acfd9b6ca9.png",
+         "onImage": "native_kbd_f166ce15bff65cfe607b.png",
+         "offImage": "native_kbd_f166ce15bff65cfe607b.png",
          "buttonId": 86,
          "numButtonsInGroup": 100,
          "handleName": "Data",
@@ -2103,7 +3057,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "ResetOnGestureEnd/Parameter 1035"
+          "value": "ResetOnGestureEnd/Parameter 1161"
          }
         ]
        },
@@ -2113,7 +3067,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "732 320 80 40",
+        "bounds": "732 332 80 48",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/0/3/Local/3/layer"
         ]
@@ -2127,8 +3081,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "native_kbd_4bcd69234d7584bd43af.png",
-         "offImage": "native_kbd_4bcd69234d7584bd43af.png",
+         "onImage": "native_kbd_a2ddbe3ba3c0e87c88d1.png",
+         "offImage": "native_kbd_a2ddbe3ba3c0e87c88d1.png",
          "buttonId": 54,
          "numButtonsInGroup": 100,
          "handleName": "Data",
@@ -2140,7 +3094,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "ResetOnGestureEnd/Parameter 1035"
+          "value": "ResetOnGestureEnd/Parameter 1161"
          }
         ]
        },
@@ -2150,7 +3104,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "732 320 80 40",
+        "bounds": "732 332 80 48",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/1/3/Local/3/layer"
         ]
@@ -2164,8 +3118,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "native_kbd_33316802ac0233903995.png",
-         "offImage": "native_kbd_33316802ac0233903995.png",
+         "onImage": "native_kbd_a00c4db9833128e68214.png",
+         "offImage": "native_kbd_a00c4db9833128e68214.png",
          "buttonId": 24,
          "numButtonsInGroup": 100,
          "handleName": "Data",
@@ -2177,7 +3131,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "ResetOnGestureEnd/Parameter 1035"
+          "value": "ResetOnGestureEnd/Parameter 1161"
          }
         ]
        },
@@ -2187,7 +3141,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "732 320 80 40",
+        "bounds": "732 332 80 48",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/2/3/Local/3/layer"
         ]
@@ -2201,8 +3155,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "native_kbd_ae32cbec9749af9dd919.png",
-         "offImage": "native_kbd_ae32cbec9749af9dd919.png",
+         "onImage": "native_kbd_9823664b0fc537c910fc.png",
+         "offImage": "native_kbd_9823664b0fc537c910fc.png",
          "buttonId": 74,
          "numButtonsInGroup": 100,
          "handleName": "Data",
@@ -2214,7 +3168,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "ResetOnGestureEnd/Parameter 1035"
+          "value": "ResetOnGestureEnd/Parameter 1161"
          }
         ]
        },
@@ -2224,7 +3178,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "820 320 80 40",
+        "bounds": "820 332 80 48",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/0/3/Local/3/layer"
         ]
@@ -2238,8 +3192,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "native_kbd_330b6ee9c9a747ff41f4.png",
-         "offImage": "native_kbd_330b6ee9c9a747ff41f4.png",
+         "onImage": "native_kbd_b139a63809e1490e9667.png",
+         "offImage": "native_kbd_b139a63809e1490e9667.png",
          "buttonId": 42,
          "numButtonsInGroup": 100,
          "handleName": "Data",
@@ -2251,7 +3205,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "ResetOnGestureEnd/Parameter 1035"
+          "value": "ResetOnGestureEnd/Parameter 1161"
          }
         ]
        },
@@ -2261,7 +3215,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "820 320 80 40",
+        "bounds": "820 332 80 48",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/1/3/Local/3/layer"
         ]
@@ -2275,8 +3229,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "native_kbd_338e123abcb9a4bbb221.png",
-         "offImage": "native_kbd_338e123abcb9a4bbb221.png",
+         "onImage": "native_kbd_faca0cb3f681050ee56d.png",
+         "offImage": "native_kbd_faca0cb3f681050ee56d.png",
          "buttonId": 25,
          "numButtonsInGroup": 100,
          "handleName": "Data",
@@ -2288,7 +3242,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "ResetOnGestureEnd/Parameter 1035"
+          "value": "ResetOnGestureEnd/Parameter 1161"
          }
         ]
        },
@@ -2298,7 +3252,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "820 320 80 40",
+        "bounds": "820 332 80 48",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/2/3/Local/3/layer"
         ]
@@ -2312,8 +3266,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "native_kbd_71b3bba51cdef995fda6.png",
-         "offImage": "native_kbd_71b3bba51cdef995fda6.png",
+         "onImage": "native_kbd_3bc87a39211817f9b326.png",
+         "offImage": "native_kbd_3bc87a39211817f9b326.png",
          "buttonId": 80,
          "numButtonsInGroup": 100,
          "handleName": "Data",
@@ -2325,7 +3279,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "ResetOnGestureEnd/Parameter 1035"
+          "value": "ResetOnGestureEnd/Parameter 1161"
          }
         ]
        },
@@ -2335,7 +3289,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "908 320 80 40",
+        "bounds": "908 332 80 48",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/0/3/Local/3/layer"
         ]
@@ -2349,8 +3303,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "native_kbd_c2f1a7854ae2b1101fc5.png",
-         "offImage": "native_kbd_c2f1a7854ae2b1101fc5.png",
+         "onImage": "native_kbd_eee2c363ea6d8739aefe.png",
+         "offImage": "native_kbd_eee2c363ea6d8739aefe.png",
          "buttonId": 48,
          "numButtonsInGroup": 100,
          "handleName": "Data",
@@ -2362,7 +3316,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "ResetOnGestureEnd/Parameter 1035"
+          "value": "ResetOnGestureEnd/Parameter 1161"
          }
         ]
        },
@@ -2372,7 +3326,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "908 320 80 40",
+        "bounds": "908 332 80 48",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/1/3/Local/3/layer"
         ]
@@ -2386,8 +3340,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "native_kbd_5b3bc7f289562c1e6e91.png",
-         "offImage": "native_kbd_5b3bc7f289562c1e6e91.png",
+         "onImage": "native_kbd_f93c40eae1dea2a30cda.png",
+         "offImage": "native_kbd_f93c40eae1dea2a30cda.png",
          "buttonId": 26,
          "numButtonsInGroup": 100,
          "handleName": "Data",
@@ -2399,7 +3353,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "ResetOnGestureEnd/Parameter 1035"
+          "value": "ResetOnGestureEnd/Parameter 1161"
          }
         ]
        },
@@ -2409,7 +3363,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "908 320 80 40",
+        "bounds": "908 332 80 48",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/2/3/Local/3/layer"
         ]
@@ -2423,8 +3377,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "native_kbd_f4c3466d0e00a3aa9147.png",
-         "offImage": "native_kbd_f4c3466d0e00a3aa9147.png",
+         "onImage": "native_kbd_1c8e2b7e7dc9265101db.png",
+         "offImage": "native_kbd_1c8e2b7e7dc9265101db.png",
          "buttonId": 81,
          "numButtonsInGroup": 100,
          "handleName": "Data",
@@ -2436,7 +3390,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "ResetOnGestureEnd/Parameter 1035"
+          "value": "ResetOnGestureEnd/Parameter 1161"
          }
         ]
        },
@@ -2446,7 +3400,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "996 320 80 40",
+        "bounds": "996 332 80 48",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/0/3/Local/3/layer"
         ]
@@ -2460,8 +3414,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "native_kbd_adf6bec12360be0507b0.png",
-         "offImage": "native_kbd_adf6bec12360be0507b0.png",
+         "onImage": "native_kbd_cf64fafba2044153006b.png",
+         "offImage": "native_kbd_cf64fafba2044153006b.png",
          "buttonId": 49,
          "numButtonsInGroup": 100,
          "handleName": "Data",
@@ -2473,7 +3427,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "ResetOnGestureEnd/Parameter 1035"
+          "value": "ResetOnGestureEnd/Parameter 1161"
          }
         ]
        },
@@ -2483,7 +3437,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "996 320 80 40",
+        "bounds": "996 332 80 48",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/1/3/Local/3/layer"
         ]
@@ -2497,8 +3451,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "native_kbd_7cf41a18c77acc52ef11.png",
-         "offImage": "native_kbd_7cf41a18c77acc52ef11.png",
+         "onImage": "native_kbd_5c5886eddb6b0bdadd6e.png",
+         "offImage": "native_kbd_5c5886eddb6b0bdadd6e.png",
          "buttonId": 17,
          "numButtonsInGroup": 100,
          "handleName": "Data",
@@ -2510,7 +3464,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "ResetOnGestureEnd/Parameter 1035"
+          "value": "ResetOnGestureEnd/Parameter 1161"
          }
         ]
        },
@@ -2520,7 +3474,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "996 320 80 40",
+        "bounds": "996 332 80 48",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/2/3/Local/3/layer"
         ]
@@ -2534,8 +3488,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "native_kbd_496049866dcb5a5f75f0.png",
-         "offImage": "native_kbd_496049866dcb5a5f75f0.png",
+         "onImage": "native_kbd_23e53d9c8ddba7617d91.png",
+         "offImage": "native_kbd_23e53d9c8ddba7617d91.png",
          "buttonId": 66,
          "numButtonsInGroup": 100,
          "handleName": "Data",
@@ -2547,7 +3501,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "ResetOnGestureEnd/Parameter 1035"
+          "value": "ResetOnGestureEnd/Parameter 1161"
          }
         ]
        },
@@ -2557,7 +3511,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "248 368 80 40",
+        "bounds": "248 388 80 48",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/0/3/Local/3/layer"
         ]
@@ -2571,8 +3525,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "native_kbd_1251fe3a878acff74880.png",
-         "offImage": "native_kbd_1251fe3a878acff74880.png",
+         "onImage": "native_kbd_087a125fa67a6d5a3db3.png",
+         "offImage": "native_kbd_087a125fa67a6d5a3db3.png",
          "buttonId": 34,
          "numButtonsInGroup": 100,
          "handleName": "Data",
@@ -2584,7 +3538,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "ResetOnGestureEnd/Parameter 1035"
+          "value": "ResetOnGestureEnd/Parameter 1161"
          }
         ]
        },
@@ -2594,7 +3548,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "248 368 80 40",
+        "bounds": "248 388 80 48",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/1/3/Local/3/layer"
         ]
@@ -2608,8 +3562,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "native_kbd_101599c0c3515b2a4460.png",
-         "offImage": "native_kbd_101599c0c3515b2a4460.png",
+         "onImage": "native_kbd_b2aa8befd024ff656ebc.png",
+         "offImage": "native_kbd_b2aa8befd024ff656ebc.png",
          "buttonId": 2,
          "numButtonsInGroup": 100,
          "handleName": "Data",
@@ -2621,7 +3575,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "ResetOnGestureEnd/Parameter 1035"
+          "value": "ResetOnGestureEnd/Parameter 1161"
          }
         ]
        },
@@ -2631,7 +3585,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "248 368 80 40",
+        "bounds": "248 388 80 48",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/2/3/Local/3/layer"
         ]
@@ -2645,8 +3599,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "native_kbd_1265118d5b1b6202591a.png",
-         "offImage": "native_kbd_1265118d5b1b6202591a.png",
+         "onImage": "native_kbd_d3236ccd1a551d2b6ad8.png",
+         "offImage": "native_kbd_d3236ccd1a551d2b6ad8.png",
          "buttonId": 84,
          "numButtonsInGroup": 100,
          "handleName": "Data",
@@ -2658,7 +3612,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "ResetOnGestureEnd/Parameter 1035"
+          "value": "ResetOnGestureEnd/Parameter 1161"
          }
         ]
        },
@@ -2668,7 +3622,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "336 368 80 40",
+        "bounds": "336 388 80 48",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/0/3/Local/3/layer"
         ]
@@ -2682,8 +3636,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "native_kbd_b5f60e61f8554cebc697.png",
-         "offImage": "native_kbd_b5f60e61f8554cebc697.png",
+         "onImage": "native_kbd_e43e089782c1c9da82ca.png",
+         "offImage": "native_kbd_e43e089782c1c9da82ca.png",
          "buttonId": 52,
          "numButtonsInGroup": 100,
          "handleName": "Data",
@@ -2695,7 +3649,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "ResetOnGestureEnd/Parameter 1035"
+          "value": "ResetOnGestureEnd/Parameter 1161"
          }
         ]
        },
@@ -2705,7 +3659,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "336 368 80 40",
+        "bounds": "336 388 80 48",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/1/3/Local/3/layer"
         ]
@@ -2719,8 +3673,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "native_kbd_f3284a398bac02e27db4.png",
-         "offImage": "native_kbd_f3284a398bac02e27db4.png",
+         "onImage": "native_kbd_350c18b71f0c95abf98f.png",
+         "offImage": "native_kbd_350c18b71f0c95abf98f.png",
          "buttonId": 33,
          "numButtonsInGroup": 100,
          "handleName": "Data",
@@ -2732,7 +3686,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "ResetOnGestureEnd/Parameter 1035"
+          "value": "ResetOnGestureEnd/Parameter 1161"
          }
         ]
        },
@@ -2742,7 +3696,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "336 368 80 40",
+        "bounds": "336 388 80 48",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/2/3/Local/3/layer"
         ]
@@ -2756,8 +3710,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "native_kbd_a54f6e77e14da31fae6b.png",
-         "offImage": "native_kbd_a54f6e77e14da31fae6b.png",
+         "onImage": "native_kbd_9d90cb95c10e44df8560.png",
+         "offImage": "native_kbd_9d90cb95c10e44df8560.png",
          "buttonId": 69,
          "numButtonsInGroup": 100,
          "handleName": "Data",
@@ -2769,7 +3723,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "ResetOnGestureEnd/Parameter 1035"
+          "value": "ResetOnGestureEnd/Parameter 1161"
          }
         ]
        },
@@ -2779,7 +3733,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "424 368 80 40",
+        "bounds": "424 388 80 48",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/0/3/Local/3/layer"
         ]
@@ -2793,8 +3747,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "native_kbd_9b210608a1bcfb2897d9.png",
-         "offImage": "native_kbd_9b210608a1bcfb2897d9.png",
+         "onImage": "native_kbd_46495236b14f8f16d1db.png",
+         "offImage": "native_kbd_46495236b14f8f16d1db.png",
          "buttonId": 37,
          "numButtonsInGroup": 100,
          "handleName": "Data",
@@ -2806,7 +3760,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "ResetOnGestureEnd/Parameter 1035"
+          "value": "ResetOnGestureEnd/Parameter 1161"
          }
         ]
        },
@@ -2816,7 +3770,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "424 368 80 40",
+        "bounds": "424 388 80 48",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/1/3/Local/3/layer"
         ]
@@ -2830,8 +3784,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "native_kbd_dbd79ea2c8005b012701.png",
-         "offImage": "native_kbd_dbd79ea2c8005b012701.png",
+         "onImage": "native_kbd_10c7f139eebb3fc95bb8.png",
+         "offImage": "native_kbd_10c7f139eebb3fc95bb8.png",
          "buttonId": 4,
          "numButtonsInGroup": 100,
          "handleName": "Data",
@@ -2843,7 +3797,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "ResetOnGestureEnd/Parameter 1035"
+          "value": "ResetOnGestureEnd/Parameter 1161"
          }
         ]
        },
@@ -2853,7 +3807,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "424 368 80 40",
+        "bounds": "424 388 80 48",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/2/3/Local/3/layer"
         ]
@@ -2867,8 +3821,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "native_kbd_a33cc36e775d03bc5d99.png",
-         "offImage": "native_kbd_a33cc36e775d03bc5d99.png",
+         "onImage": "native_kbd_4aad42e9a2afe16d5edd.png",
+         "offImage": "native_kbd_4aad42e9a2afe16d5edd.png",
          "buttonId": 71,
          "numButtonsInGroup": 100,
          "handleName": "Data",
@@ -2880,7 +3834,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "ResetOnGestureEnd/Parameter 1035"
+          "value": "ResetOnGestureEnd/Parameter 1161"
          }
         ]
        },
@@ -2890,7 +3844,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "512 368 80 40",
+        "bounds": "512 388 80 48",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/0/3/Local/3/layer"
         ]
@@ -2904,8 +3858,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "native_kbd_05c6293188f5ba40e32a.png",
-         "offImage": "native_kbd_05c6293188f5ba40e32a.png",
+         "onImage": "native_kbd_29b282c223eb4a0aca2f.png",
+         "offImage": "native_kbd_29b282c223eb4a0aca2f.png",
          "buttonId": 39,
          "numButtonsInGroup": 100,
          "handleName": "Data",
@@ -2917,7 +3871,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "ResetOnGestureEnd/Parameter 1035"
+          "value": "ResetOnGestureEnd/Parameter 1161"
          }
         ]
        },
@@ -2927,7 +3881,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "512 368 80 40",
+        "bounds": "512 388 80 48",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/1/3/Local/3/layer"
         ]
@@ -2941,8 +3895,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "native_kbd_6f093cb8b7cb03b9c53d.png",
-         "offImage": "native_kbd_6f093cb8b7cb03b9c53d.png",
+         "onImage": "native_kbd_d840f2626f9b9c4357aa.png",
+         "offImage": "native_kbd_d840f2626f9b9c4357aa.png",
          "buttonId": 5,
          "numButtonsInGroup": 100,
          "handleName": "Data",
@@ -2954,7 +3908,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "ResetOnGestureEnd/Parameter 1035"
+          "value": "ResetOnGestureEnd/Parameter 1161"
          }
         ]
        },
@@ -2964,7 +3918,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "512 368 80 40",
+        "bounds": "512 388 80 48",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/2/3/Local/3/layer"
         ]
@@ -2978,8 +3932,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "native_kbd_7f2c595d399d3c5f1886.png",
-         "offImage": "native_kbd_7f2c595d399d3c5f1886.png",
+         "onImage": "native_kbd_46fbcbb83fc3d632b3bb.png",
+         "offImage": "native_kbd_46fbcbb83fc3d632b3bb.png",
          "buttonId": 72,
          "numButtonsInGroup": 100,
          "handleName": "Data",
@@ -2991,7 +3945,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "ResetOnGestureEnd/Parameter 1035"
+          "value": "ResetOnGestureEnd/Parameter 1161"
          }
         ]
        },
@@ -3001,7 +3955,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "600 368 80 40",
+        "bounds": "600 388 80 48",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/0/3/Local/3/layer"
         ]
@@ -3015,8 +3969,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "native_kbd_e335df947a536350cbdd.png",
-         "offImage": "native_kbd_e335df947a536350cbdd.png",
+         "onImage": "native_kbd_7aee1b7258626e06946a.png",
+         "offImage": "native_kbd_7aee1b7258626e06946a.png",
          "buttonId": 40,
          "numButtonsInGroup": 100,
          "handleName": "Data",
@@ -3028,7 +3982,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "ResetOnGestureEnd/Parameter 1035"
+          "value": "ResetOnGestureEnd/Parameter 1161"
          }
         ]
        },
@@ -3038,7 +3992,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "600 368 80 40",
+        "bounds": "600 388 80 48",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/1/3/Local/3/layer"
         ]
@@ -3052,8 +4006,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "native_kbd_134476fd2aab26212961.png",
-         "offImage": "native_kbd_134476fd2aab26212961.png",
+         "onImage": "native_kbd_206184c541fc2db8ab14.png",
+         "offImage": "native_kbd_206184c541fc2db8ab14.png",
          "buttonId": 6,
          "numButtonsInGroup": 100,
          "handleName": "Data",
@@ -3065,7 +4019,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "ResetOnGestureEnd/Parameter 1035"
+          "value": "ResetOnGestureEnd/Parameter 1161"
          }
         ]
        },
@@ -3075,7 +4029,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "600 368 80 40",
+        "bounds": "600 388 80 48",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/2/3/Local/3/layer"
         ]
@@ -3089,8 +4043,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "native_kbd_78d578980373f2e0c428.png",
-         "offImage": "native_kbd_78d578980373f2e0c428.png",
+         "onImage": "native_kbd_3a82bfc4ea38243acf07.png",
+         "offImage": "native_kbd_3a82bfc4ea38243acf07.png",
          "buttonId": 73,
          "numButtonsInGroup": 100,
          "handleName": "Data",
@@ -3102,7 +4056,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "ResetOnGestureEnd/Parameter 1035"
+          "value": "ResetOnGestureEnd/Parameter 1161"
          }
         ]
        },
@@ -3112,7 +4066,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "688 368 80 40",
+        "bounds": "688 388 80 48",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/0/3/Local/3/layer"
         ]
@@ -3126,8 +4080,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "native_kbd_9b57bd141e0a2dee7cdb.png",
-         "offImage": "native_kbd_9b57bd141e0a2dee7cdb.png",
+         "onImage": "native_kbd_d8aa94d1ac75b1db984c.png",
+         "offImage": "native_kbd_d8aa94d1ac75b1db984c.png",
          "buttonId": 41,
          "numButtonsInGroup": 100,
          "handleName": "Data",
@@ -3139,7 +4093,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "ResetOnGestureEnd/Parameter 1035"
+          "value": "ResetOnGestureEnd/Parameter 1161"
          }
         ]
        },
@@ -3149,7 +4103,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "688 368 80 40",
+        "bounds": "688 388 80 48",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/1/3/Local/3/layer"
         ]
@@ -3163,8 +4117,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "native_kbd_a436baf1dac25d90de54.png",
-         "offImage": "native_kbd_a436baf1dac25d90de54.png",
+         "onImage": "native_kbd_74f6a72d618015aae187.png",
+         "offImage": "native_kbd_74f6a72d618015aae187.png",
          "buttonId": 7,
          "numButtonsInGroup": 100,
          "handleName": "Data",
@@ -3176,7 +4130,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "ResetOnGestureEnd/Parameter 1035"
+          "value": "ResetOnGestureEnd/Parameter 1161"
          }
         ]
        },
@@ -3186,7 +4140,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "688 368 80 40",
+        "bounds": "688 388 80 48",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/2/3/Local/3/layer"
         ]
@@ -3200,8 +4154,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "native_kbd_3c921b9c6ab99c178468.png",
-         "offImage": "native_kbd_3c921b9c6ab99c178468.png",
+         "onImage": "native_kbd_fc55e00b6d756f8c1d8e.png",
+         "offImage": "native_kbd_fc55e00b6d756f8c1d8e.png",
          "buttonId": 75,
          "numButtonsInGroup": 100,
          "handleName": "Data",
@@ -3213,7 +4167,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "ResetOnGestureEnd/Parameter 1035"
+          "value": "ResetOnGestureEnd/Parameter 1161"
          }
         ]
        },
@@ -3223,7 +4177,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "776 368 80 40",
+        "bounds": "776 388 80 48",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/0/3/Local/3/layer"
         ]
@@ -3237,8 +4191,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "native_kbd_ee7934f7251cdd9138ee.png",
-         "offImage": "native_kbd_ee7934f7251cdd9138ee.png",
+         "onImage": "native_kbd_7e26347c5e5ab7f27343.png",
+         "offImage": "native_kbd_7e26347c5e5ab7f27343.png",
          "buttonId": 43,
          "numButtonsInGroup": 100,
          "handleName": "Data",
@@ -3250,7 +4204,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "ResetOnGestureEnd/Parameter 1035"
+          "value": "ResetOnGestureEnd/Parameter 1161"
          }
         ]
        },
@@ -3260,7 +4214,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "776 368 80 40",
+        "bounds": "776 388 80 48",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/1/3/Local/3/layer"
         ]
@@ -3274,8 +4228,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "native_kbd_943a3ab4adc9aa079f62.png",
-         "offImage": "native_kbd_943a3ab4adc9aa079f62.png",
+         "onImage": "native_kbd_bcf7e5bece5f74a386fe.png",
+         "offImage": "native_kbd_bcf7e5bece5f74a386fe.png",
          "buttonId": 11,
          "numButtonsInGroup": 100,
          "handleName": "Data",
@@ -3287,7 +4241,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "ResetOnGestureEnd/Parameter 1035"
+          "value": "ResetOnGestureEnd/Parameter 1161"
          }
         ]
        },
@@ -3297,7 +4251,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "776 368 80 40",
+        "bounds": "776 388 80 48",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/2/3/Local/3/layer"
         ]
@@ -3311,8 +4265,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "native_kbd_8c3024418f8b87f084e3.png",
-         "offImage": "native_kbd_8c3024418f8b87f084e3.png",
+         "onImage": "native_kbd_ca451713f4c3c07c6e8d.png",
+         "offImage": "native_kbd_ca451713f4c3c07c6e8d.png",
          "buttonId": 76,
          "numButtonsInGroup": 100,
          "handleName": "Data",
@@ -3324,7 +4278,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "ResetOnGestureEnd/Parameter 1035"
+          "value": "ResetOnGestureEnd/Parameter 1161"
          }
         ]
        },
@@ -3334,7 +4288,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "864 368 80 40",
+        "bounds": "864 388 80 48",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/0/3/Local/3/layer"
         ]
@@ -3348,8 +4302,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "native_kbd_bc64562b4b7bb6861124.png",
-         "offImage": "native_kbd_bc64562b4b7bb6861124.png",
+         "onImage": "native_kbd_48314ec213862fd4700e.png",
+         "offImage": "native_kbd_48314ec213862fd4700e.png",
          "buttonId": 44,
          "numButtonsInGroup": 100,
          "handleName": "Data",
@@ -3361,7 +4315,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "ResetOnGestureEnd/Parameter 1035"
+          "value": "ResetOnGestureEnd/Parameter 1161"
          }
         ]
        },
@@ -3371,7 +4325,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "864 368 80 40",
+        "bounds": "864 388 80 48",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/1/3/Local/3/layer"
         ]
@@ -3385,8 +4339,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "native_kbd_8ac3391d3d64683e1262.png",
-         "offImage": "native_kbd_8ac3391d3d64683e1262.png",
+         "onImage": "native_kbd_45296a93256fb2735017.png",
+         "offImage": "native_kbd_45296a93256fb2735017.png",
          "buttonId": 9,
          "numButtonsInGroup": 100,
          "handleName": "Data",
@@ -3398,7 +4352,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "ResetOnGestureEnd/Parameter 1035"
+          "value": "ResetOnGestureEnd/Parameter 1161"
          }
         ]
        },
@@ -3408,7 +4362,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "864 368 80 40",
+        "bounds": "864 388 80 48",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/2/3/Local/3/layer"
         ]
@@ -3422,8 +4376,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "native_kbd_7ce5c34fe50a34868a5f.png",
-         "offImage": "native_kbd_7ce5c34fe50a34868a5f.png",
+         "onImage": "native_kbd_4c89e74aa5cd9214587d.png",
+         "offImage": "native_kbd_4c89e74aa5cd9214587d.png",
          "buttonId": 77,
          "numButtonsInGroup": 100,
          "handleName": "Data",
@@ -3435,7 +4389,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "ResetOnGestureEnd/Parameter 1035"
+          "value": "ResetOnGestureEnd/Parameter 1161"
          }
         ]
        },
@@ -3445,7 +4399,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "952 368 80 40",
+        "bounds": "952 388 80 48",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/0/3/Local/3/layer"
         ]
@@ -3459,8 +4413,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "native_kbd_459dd5f751fa62223231.png",
-         "offImage": "native_kbd_459dd5f751fa62223231.png",
+         "onImage": "native_kbd_0b7a839453448abc020b.png",
+         "offImage": "native_kbd_0b7a839453448abc020b.png",
          "buttonId": 45,
          "numButtonsInGroup": 100,
          "handleName": "Data",
@@ -3472,7 +4426,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "ResetOnGestureEnd/Parameter 1035"
+          "value": "ResetOnGestureEnd/Parameter 1161"
          }
         ]
        },
@@ -3482,7 +4436,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "952 368 80 40",
+        "bounds": "952 388 80 48",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/1/3/Local/3/layer"
         ]
@@ -3496,8 +4450,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "native_kbd_4057a15a5b6a20f37e85.png",
-         "offImage": "native_kbd_4057a15a5b6a20f37e85.png",
+         "onImage": "native_kbd_9551e1745e0d7c263f1f.png",
+         "offImage": "native_kbd_9551e1745e0d7c263f1f.png",
          "buttonId": 10,
          "numButtonsInGroup": 100,
          "handleName": "Data",
@@ -3509,7 +4463,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "ResetOnGestureEnd/Parameter 1035"
+          "value": "ResetOnGestureEnd/Parameter 1161"
          }
         ]
        },
@@ -3519,7 +4473,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "952 368 80 40",
+        "bounds": "952 388 80 48",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/2/3/Local/3/layer"
         ]
@@ -3533,8 +4487,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "native_kbd_43d90bb222200742d12a.png",
-         "offImage": "native_kbd_43d90bb222200742d12a.png",
+         "onImage": "native_kbd_54aee8d4b360822f56d7.png",
+         "offImage": "native_kbd_54aee8d4b360822f56d7.png",
          "buttonId": 1,
          "numButtonsInGroup": 3,
          "handleName": "Data",
@@ -3556,7 +4510,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "204 416 124 40",
+        "bounds": "204 444 124 48",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/0/3/Local/3/layer"
         ]
@@ -3570,8 +4524,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "native_kbd_c4394505c11dddd520d4.png",
-         "offImage": "native_kbd_c4394505c11dddd520d4.png",
+         "onImage": "native_kbd_98ad9c5c1caa07799eee.png",
+         "offImage": "native_kbd_98ad9c5c1caa07799eee.png",
          "buttonId": 0,
          "numButtonsInGroup": 3,
          "handleName": "Data",
@@ -3593,7 +4547,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "204 416 124 40",
+        "bounds": "204 444 124 48",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/1/3/Local/3/layer"
         ]
@@ -3607,8 +4561,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "native_kbd_01e47d9e2bf95b28796b.png",
-         "offImage": "native_kbd_01e47d9e2bf95b28796b.png",
+         "onImage": "native_kbd_75d78838e2cc8a600146.png",
+         "offImage": "native_kbd_75d78838e2cc8a600146.png",
          "buttonId": 0,
          "numButtonsInGroup": 3,
          "handleName": "Data",
@@ -3630,7 +4584,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "204 416 124 40",
+        "bounds": "204 444 124 48",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/2/3/Local/3/layer"
         ]
@@ -3644,8 +4598,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "native_kbd_1e6a5a7d43f777708d3a.png",
-         "offImage": "native_kbd_1e6a5a7d43f777708d3a.png",
+         "onImage": "native_kbd_818d8ac02dafc1b6f103.png",
+         "offImage": "native_kbd_818d8ac02dafc1b6f103.png",
          "buttonId": 91,
          "numButtonsInGroup": 100,
          "handleName": "Data",
@@ -3657,7 +4611,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "ResetOnGestureEnd/Parameter 1035"
+          "value": "ResetOnGestureEnd/Parameter 1161"
          }
         ]
        },
@@ -3667,7 +4621,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "336 416 80 40",
+        "bounds": "336 444 80 48",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/0/3/Local/3/layer"
         ]
@@ -3681,8 +4635,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "native_kbd_ee8b0165175d656e57fd.png",
-         "offImage": "native_kbd_ee8b0165175d656e57fd.png",
+         "onImage": "native_kbd_4748e8204f1510a2d410.png",
+         "offImage": "native_kbd_4748e8204f1510a2d410.png",
          "buttonId": 59,
          "numButtonsInGroup": 100,
          "handleName": "Data",
@@ -3694,7 +4648,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "ResetOnGestureEnd/Parameter 1035"
+          "value": "ResetOnGestureEnd/Parameter 1161"
          }
         ]
        },
@@ -3704,7 +4658,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "336 416 80 40",
+        "bounds": "336 444 80 48",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/1/3/Local/3/layer"
         ]
@@ -3718,8 +4672,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "native_kbd_19586a5ef4859dc477a1.png",
-         "offImage": "native_kbd_19586a5ef4859dc477a1.png",
+         "onImage": "native_kbd_19f15c80dd7d750f773a.png",
+         "offImage": "native_kbd_19f15c80dd7d750f773a.png",
          "buttonId": 14,
          "numButtonsInGroup": 100,
          "handleName": "Data",
@@ -3731,7 +4685,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "ResetOnGestureEnd/Parameter 1035"
+          "value": "ResetOnGestureEnd/Parameter 1161"
          }
         ]
        },
@@ -3741,7 +4695,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "336 416 80 40",
+        "bounds": "336 444 80 48",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/2/3/Local/3/layer"
         ]
@@ -3755,8 +4709,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "native_kbd_18716f5dd13505e61d05.png",
-         "offImage": "native_kbd_18716f5dd13505e61d05.png",
+         "onImage": "native_kbd_856c4d1d9afb531801f0.png",
+         "offImage": "native_kbd_856c4d1d9afb531801f0.png",
          "buttonId": 89,
          "numButtonsInGroup": 100,
          "handleName": "Data",
@@ -3768,7 +4722,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "ResetOnGestureEnd/Parameter 1035"
+          "value": "ResetOnGestureEnd/Parameter 1161"
          }
         ]
        },
@@ -3778,7 +4732,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "424 416 80 40",
+        "bounds": "424 444 80 48",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/0/3/Local/3/layer"
         ]
@@ -3792,8 +4746,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "native_kbd_530040e21209fb6e70b6.png",
-         "offImage": "native_kbd_530040e21209fb6e70b6.png",
+         "onImage": "native_kbd_518ed07fc04723554daf.png",
+         "offImage": "native_kbd_518ed07fc04723554daf.png",
          "buttonId": 57,
          "numButtonsInGroup": 100,
          "handleName": "Data",
@@ -3805,7 +4759,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "ResetOnGestureEnd/Parameter 1035"
+          "value": "ResetOnGestureEnd/Parameter 1161"
          }
         ]
        },
@@ -3815,7 +4769,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "424 416 80 40",
+        "bounds": "424 444 80 48",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/1/3/Local/3/layer"
         ]
@@ -3829,8 +4783,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "native_kbd_b4b324bcf41447e6ad34.png",
-         "offImage": "native_kbd_b4b324bcf41447e6ad34.png",
+         "onImage": "native_kbd_3a9a955a7a3d444d380b.png",
+         "offImage": "native_kbd_3a9a955a7a3d444d380b.png",
          "buttonId": 64,
          "numButtonsInGroup": 100,
          "handleName": "Data",
@@ -3842,7 +4796,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "ResetOnGestureEnd/Parameter 1035"
+          "value": "ResetOnGestureEnd/Parameter 1161"
          }
         ]
        },
@@ -3852,7 +4806,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "424 416 80 40",
+        "bounds": "424 444 80 48",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/2/3/Local/3/layer"
         ]
@@ -3866,8 +4820,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "native_kbd_0f757efe37baf070577a.png",
-         "offImage": "native_kbd_0f757efe37baf070577a.png",
+         "onImage": "native_kbd_d05767d72ccac402b8d7.png",
+         "offImage": "native_kbd_d05767d72ccac402b8d7.png",
          "buttonId": 68,
          "numButtonsInGroup": 100,
          "handleName": "Data",
@@ -3879,7 +4833,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "ResetOnGestureEnd/Parameter 1035"
+          "value": "ResetOnGestureEnd/Parameter 1161"
          }
         ]
        },
@@ -3889,7 +4843,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "512 416 80 40",
+        "bounds": "512 444 80 48",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/0/3/Local/3/layer"
         ]
@@ -3903,8 +4857,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "native_kbd_5d512f07cb94880062fc.png",
-         "offImage": "native_kbd_5d512f07cb94880062fc.png",
+         "onImage": "native_kbd_8595cb10bc966b9aa196.png",
+         "offImage": "native_kbd_8595cb10bc966b9aa196.png",
          "buttonId": 36,
          "numButtonsInGroup": 100,
          "handleName": "Data",
@@ -3916,7 +4870,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "ResetOnGestureEnd/Parameter 1035"
+          "value": "ResetOnGestureEnd/Parameter 1161"
          }
         ]
        },
@@ -3926,7 +4880,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "512 416 80 40",
+        "bounds": "512 444 80 48",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/1/3/Local/3/layer"
         ]
@@ -3940,8 +4894,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "native_kbd_163207efb5df15f7e554.png",
-         "offImage": "native_kbd_163207efb5df15f7e554.png",
+         "onImage": "native_kbd_3288c953943e6c41955e.png",
+         "offImage": "native_kbd_3288c953943e6c41955e.png",
          "buttonId": 16,
          "numButtonsInGroup": 100,
          "handleName": "Data",
@@ -3953,7 +4907,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "ResetOnGestureEnd/Parameter 1035"
+          "value": "ResetOnGestureEnd/Parameter 1161"
          }
         ]
        },
@@ -3963,7 +4917,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "512 416 80 40",
+        "bounds": "512 444 80 48",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/2/3/Local/3/layer"
         ]
@@ -3977,8 +4931,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "native_kbd_f32a147418a2faded8ad.png",
-         "offImage": "native_kbd_f32a147418a2faded8ad.png",
+         "onImage": "native_kbd_029772cf6f09b95de9ea.png",
+         "offImage": "native_kbd_029772cf6f09b95de9ea.png",
          "buttonId": 87,
          "numButtonsInGroup": 100,
          "handleName": "Data",
@@ -3990,7 +4944,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "ResetOnGestureEnd/Parameter 1035"
+          "value": "ResetOnGestureEnd/Parameter 1161"
          }
         ]
        },
@@ -4000,7 +4954,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "600 416 80 40",
+        "bounds": "600 444 80 48",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/0/3/Local/3/layer"
         ]
@@ -4014,8 +4968,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "native_kbd_d34412f6e0ed326d68ad.png",
-         "offImage": "native_kbd_d34412f6e0ed326d68ad.png",
+         "onImage": "native_kbd_aa9d7a1d65e1bd8561a8.png",
+         "offImage": "native_kbd_aa9d7a1d65e1bd8561a8.png",
          "buttonId": 55,
          "numButtonsInGroup": 100,
          "handleName": "Data",
@@ -4027,7 +4981,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "ResetOnGestureEnd/Parameter 1035"
+          "value": "ResetOnGestureEnd/Parameter 1161"
          }
         ]
        },
@@ -4037,7 +4991,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "600 416 80 40",
+        "bounds": "600 444 80 48",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/1/3/Local/3/layer"
         ]
@@ -4051,8 +5005,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "native_kbd_d0f57b608bac0e82e146.png",
-         "offImage": "native_kbd_d0f57b608bac0e82e146.png",
+         "onImage": "native_kbd_b75374dc8279dff01de7.png",
+         "offImage": "native_kbd_b75374dc8279dff01de7.png",
          "buttonId": 27,
          "numButtonsInGroup": 100,
          "handleName": "Data",
@@ -4064,7 +5018,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "ResetOnGestureEnd/Parameter 1035"
+          "value": "ResetOnGestureEnd/Parameter 1161"
          }
         ]
        },
@@ -4074,7 +5028,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "600 416 80 40",
+        "bounds": "600 444 80 48",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/2/3/Local/3/layer"
         ]
@@ -4088,8 +5042,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "native_kbd_1efb511f5fef1822b310.png",
-         "offImage": "native_kbd_1efb511f5fef1822b310.png",
+         "onImage": "native_kbd_9fed7320bd0a59b74b4d.png",
+         "offImage": "native_kbd_9fed7320bd0a59b74b4d.png",
          "buttonId": 67,
          "numButtonsInGroup": 100,
          "handleName": "Data",
@@ -4101,7 +5055,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "ResetOnGestureEnd/Parameter 1035"
+          "value": "ResetOnGestureEnd/Parameter 1161"
          }
         ]
        },
@@ -4111,7 +5065,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "688 416 80 40",
+        "bounds": "688 444 80 48",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/0/3/Local/3/layer"
         ]
@@ -4125,8 +5079,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "native_kbd_20f0c152eacc9fd5d48e.png",
-         "offImage": "native_kbd_20f0c152eacc9fd5d48e.png",
+         "onImage": "native_kbd_168c59e4211b8bdb4cfa.png",
+         "offImage": "native_kbd_168c59e4211b8bdb4cfa.png",
          "buttonId": 35,
          "numButtonsInGroup": 100,
          "handleName": "Data",
@@ -4138,7 +5092,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "ResetOnGestureEnd/Parameter 1035"
+          "value": "ResetOnGestureEnd/Parameter 1161"
          }
         ]
        },
@@ -4148,7 +5102,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "688 416 80 40",
+        "bounds": "688 444 80 48",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/1/3/Local/3/layer"
         ]
@@ -4162,8 +5116,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "native_kbd_aeecefda80cd7c4d3eb1.png",
-         "offImage": "native_kbd_aeecefda80cd7c4d3eb1.png",
+         "onImage": "native_kbd_5279431f85986dbe390e.png",
+         "offImage": "native_kbd_5279431f85986dbe390e.png",
          "buttonId": 28,
          "numButtonsInGroup": 100,
          "handleName": "Data",
@@ -4175,7 +5129,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "ResetOnGestureEnd/Parameter 1035"
+          "value": "ResetOnGestureEnd/Parameter 1161"
          }
         ]
        },
@@ -4185,7 +5139,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "688 416 80 40",
+        "bounds": "688 444 80 48",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/2/3/Local/3/layer"
         ]
@@ -4199,8 +5153,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "native_kbd_4ca926ddb1f612ddb18b.png",
-         "offImage": "native_kbd_4ca926ddb1f612ddb18b.png",
+         "onImage": "native_kbd_14cef417ee97abdf48ea.png",
+         "offImage": "native_kbd_14cef417ee97abdf48ea.png",
          "buttonId": 79,
          "numButtonsInGroup": 100,
          "handleName": "Data",
@@ -4212,7 +5166,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "ResetOnGestureEnd/Parameter 1035"
+          "value": "ResetOnGestureEnd/Parameter 1161"
          }
         ]
        },
@@ -4222,7 +5176,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "776 416 80 40",
+        "bounds": "776 444 80 48",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/0/3/Local/3/layer"
         ]
@@ -4236,8 +5190,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "native_kbd_936d54b04006714cb699.png",
-         "offImage": "native_kbd_936d54b04006714cb699.png",
+         "onImage": "native_kbd_f0adccb88cfeaced6ac4.png",
+         "offImage": "native_kbd_f0adccb88cfeaced6ac4.png",
          "buttonId": 47,
          "numButtonsInGroup": 100,
          "handleName": "Data",
@@ -4249,7 +5203,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "ResetOnGestureEnd/Parameter 1035"
+          "value": "ResetOnGestureEnd/Parameter 1161"
          }
         ]
        },
@@ -4259,7 +5213,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "776 416 80 40",
+        "bounds": "776 444 80 48",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/1/3/Local/3/layer"
         ]
@@ -4273,8 +5227,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "native_kbd_cd50b17a31e9228ac838.png",
-         "offImage": "native_kbd_cd50b17a31e9228ac838.png",
+         "onImage": "native_kbd_1aa5b66fc6c4a17d6584.png",
+         "offImage": "native_kbd_1aa5b66fc6c4a17d6584.png",
          "buttonId": 13,
          "numButtonsInGroup": 100,
          "handleName": "Data",
@@ -4286,7 +5240,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "ResetOnGestureEnd/Parameter 1035"
+          "value": "ResetOnGestureEnd/Parameter 1161"
          }
         ]
        },
@@ -4296,7 +5250,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "776 416 80 40",
+        "bounds": "776 444 80 48",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/2/3/Local/3/layer"
         ]
@@ -4310,8 +5264,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "native_kbd_021ef9870c12ed3a6d12.png",
-         "offImage": "native_kbd_021ef9870c12ed3a6d12.png",
+         "onImage": "native_kbd_e91924b272bb2380cbcd.png",
+         "offImage": "native_kbd_e91924b272bb2380cbcd.png",
          "buttonId": 78,
          "numButtonsInGroup": 100,
          "handleName": "Data",
@@ -4323,7 +5277,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "ResetOnGestureEnd/Parameter 1035"
+          "value": "ResetOnGestureEnd/Parameter 1161"
          }
         ]
        },
@@ -4333,7 +5287,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "864 416 80 40",
+        "bounds": "864 444 80 48",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/0/3/Local/3/layer"
         ]
@@ -4347,8 +5301,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "native_kbd_b45377820d757fcf2838.png",
-         "offImage": "native_kbd_b45377820d757fcf2838.png",
+         "onImage": "native_kbd_c7b50b686d97b24b2a7e.png",
+         "offImage": "native_kbd_c7b50b686d97b24b2a7e.png",
          "buttonId": 46,
          "numButtonsInGroup": 100,
          "handleName": "Data",
@@ -4360,7 +5314,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "ResetOnGestureEnd/Parameter 1035"
+          "value": "ResetOnGestureEnd/Parameter 1161"
          }
         ]
        },
@@ -4370,7 +5324,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "864 416 80 40",
+        "bounds": "864 444 80 48",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/1/3/Local/3/layer"
         ]
@@ -4384,8 +5338,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "native_kbd_f48b28b12adc928458e3.png",
-         "offImage": "native_kbd_f48b28b12adc928458e3.png",
+         "onImage": "native_kbd_84a26dc366f4c727d518.png",
+         "offImage": "native_kbd_84a26dc366f4c727d518.png",
          "buttonId": 15,
          "numButtonsInGroup": 100,
          "handleName": "Data",
@@ -4397,7 +5351,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "ResetOnGestureEnd/Parameter 1035"
+          "value": "ResetOnGestureEnd/Parameter 1161"
          }
         ]
        },
@@ -4407,7 +5361,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "864 416 80 40",
+        "bounds": "864 444 80 48",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/2/3/Local/3/layer"
         ]
@@ -4421,8 +5375,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "native_kbd_35a67bf17bd0cd1481c7.png",
-         "offImage": "native_kbd_35a67bf17bd0cd1481c7.png",
+         "onImage": "native_kbd_271d55a971745a823fe7.png",
+         "offImage": "native_kbd_271d55a971745a823fe7.png",
          "buttonId": 96,
          "numButtonsInGroup": 100,
          "handleName": "Data",
@@ -4434,7 +5388,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "ResetOnGestureEnd/Parameter 1035"
+          "value": "ResetOnGestureEnd/Parameter 1161"
          }
         ]
        },
@@ -4444,19 +5398,19 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "952 416 124 40"
+        "bounds": "952 444 124 48"
        }
       },
       {
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "Key Switch To Sym L0",
+        "name": "Key Switch To Sym",
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "native_kbd_6342c474c1504937dc06.png",
-         "offImage": "native_kbd_6342c474c1504937dc06.png",
+         "onImage": "native_kbd_81a16bc3f1ae00298dd0.png",
+         "offImage": "native_kbd_81a16bc3f1ae00298dd0.png",
          "buttonId": 2,
          "numButtonsInGroup": 3,
          "handleName": "Data",
@@ -4478,46 +5432,9 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "204 464 120 40",
+        "bounds": "204 500 120 48",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/0/3/Local/3/layer"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Key Switch To Sym L1",
-        "type": "Button",
-        "data": {
-         "version": 2,
-         "onImage": "native_kbd_6342c474c1504937dc06.png",
-         "offImage": "native_kbd_6342c474c1504937dc06.png",
-         "buttonId": 2,
-         "numButtonsInGroup": 3,
-         "handleName": "Data",
-         "gestureBehaviour": "Instant"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Local/3/layer"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "204 464 120 40",
-        "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/3/Local/3/layer"
+         "RangedEnabling/0/1/3/Local/3/layer"
         ]
        }
       },
@@ -4529,8 +5446,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "native_kbd_e6f76dd765bd0d08ac85.png",
-         "offImage": "native_kbd_e6f76dd765bd0d08ac85.png",
+         "onImage": "native_kbd_a2916aacc02084035f6b.png",
+         "offImage": "native_kbd_a2916aacc02084035f6b.png",
          "buttonId": 0,
          "numButtonsInGroup": 3,
          "handleName": "Data",
@@ -4552,7 +5469,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "204 464 120 40",
+        "bounds": "204 500 120 48",
         "additionalInvalidatingHandles": [
          "IndexedEnabling/2/3/Local/3/layer"
         ]
@@ -4566,8 +5483,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "native_kbd_21f2a750b69c7d1a4507.png",
-         "offImage": "native_kbd_21f2a750b69c7d1a4507.png",
+         "onImage": "native_kbd_b76195cf5d33a48e73c5.png",
+         "offImage": "native_kbd_b76195cf5d33a48e73c5.png",
          "buttonId": 97,
          "numButtonsInGroup": 100,
          "handleName": "Data",
@@ -4579,7 +5496,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "ResetOnGestureEnd/Parameter 1035"
+          "value": "ResetOnGestureEnd/Parameter 1161"
          }
         ]
        },
@@ -4589,7 +5506,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "332 464 100 40"
+        "bounds": "332 500 100 48"
        }
       },
       {
@@ -4600,8 +5517,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "native_kbd_170958cac4c3f564a086.png",
-         "offImage": "native_kbd_170958cac4c3f564a086.png",
+         "onImage": "native_kbd_30eeb68140158f34e6f5.png",
+         "offImage": "native_kbd_30eeb68140158f34e6f5.png",
          "buttonId": 1,
          "numButtonsInGroup": 100,
          "handleName": "Data",
@@ -4613,7 +5530,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "ResetOnGestureEnd/Parameter 1035"
+          "value": "ResetOnGestureEnd/Parameter 1161"
          }
         ]
        },
@@ -4623,7 +5540,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "440 464 360 40"
+        "bounds": "440 500 360 48"
        }
       },
       {
@@ -4634,8 +5551,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "native_kbd_3327a24449e9eb3bb813.png",
-         "offImage": "native_kbd_3327a24449e9eb3bb813.png",
+         "onImage": "native_kbd_3b5119fe731a36b14780.png",
+         "offImage": "native_kbd_3b5119fe731a36b14780.png",
          "buttonId": 99,
          "numButtonsInGroup": 100,
          "handleName": "Data",
@@ -4647,7 +5564,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "ResetOnGestureEnd/Parameter 1035"
+          "value": "ResetOnGestureEnd/Parameter 1161"
          }
         ]
        },
@@ -4657,7 +5574,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "808 464 120 40"
+        "bounds": "808 500 120 48"
        }
       },
       {
@@ -4668,8 +5585,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "native_kbd_74d0fa98314dc0317935.png",
-         "offImage": "native_kbd_74d0fa98314dc0317935.png",
+         "onImage": "native_kbd_ccf37993d43821c90751.png",
+         "offImage": "native_kbd_ccf37993d43821c90751.png",
          "buttonId": 98,
          "numButtonsInGroup": 100,
          "handleName": "Data",
@@ -4681,7 +5598,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "ResetOnGestureEnd/Parameter 1035"
+          "value": "ResetOnGestureEnd/Parameter 1161"
          }
         ]
        },
@@ -4691,7 +5608,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "936 464 140 40"
+        "bounds": "936 500 140 48"
        }
       }
      ]
@@ -4760,7 +5677,7 @@
           "font": {
            "version": 1,
            "name": "Titillium Web",
-           "style": "SemiBold",
+           "style": "Bold",
            "height": 13.0
           },
           "colour": "ff829bc4",
@@ -5029,7 +5946,7 @@
           "font": {
            "version": 1,
            "name": "Titillium Web",
-           "style": "SemiBold",
+           "style": "Bold",
            "height": 33.5
           },
           "colour": "ffeef1ff",
@@ -5197,37 +6114,8 @@
          "version": 2,
          "imageType": "FilmStrip",
          "colour": "0",
-         "image": "rotary_ring_uni_disabled_32f.png",
-         "numFrames": 32,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Proportional",
-        "bounds": "0 0 1 1"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "knob",
-        "type": "Knob",
-        "data": {
-         "version": 4,
-         "knobType": "RotatingImage",
-         "foregroundImage": "rotary_pointer_disabled.png",
-         "backgroundImage": "rotary_clear.png",
-         "imageScale": 1.0,
-         "dragOrientation": "None",
+         "image": "rotary_ring_uni_disabled_49f.png",
+         "numFrames": 49,
          "handleName": "Data"
         }
        },
@@ -5359,37 +6247,8 @@
          "version": 2,
          "imageType": "FilmStrip",
          "colour": "0",
-         "image": "rotary_ring_bi_disabled_32f.png",
-         "numFrames": 32,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Proportional",
-        "bounds": "0 0 1 1"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "knob",
-        "type": "Knob",
-        "data": {
-         "version": 4,
-         "knobType": "RotatingImage",
-         "foregroundImage": "rotary_pointer_disabled.png",
-         "backgroundImage": "rotary_clear.png",
-         "imageScale": 1.0,
-         "dragOrientation": "None",
+         "image": "rotary_ring_bi_disabled_49f.png",
+         "numFrames": 49,
          "handleName": "Data"
         }
        },
@@ -5518,7 +6377,7 @@
           "font": {
            "version": 1,
            "name": "Titillium Web",
-           "style": "SemiBold",
+           "style": "Bold",
            "height": 44.0
           },
           "colour": "ffeef1ff",
@@ -5881,7 +6740,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 1040"
+          "value": "Parameter 1028"
          }
         ]
        },
@@ -5933,7 +6792,7 @@
           "font": {
            "version": 1,
            "name": "Titillium Web",
-           "style": "SemiBold",
+           "style": "Bold",
            "height": 44.0
           },
           "colour": "ffeef1ff",
@@ -5949,7 +6808,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 810"
+          "value": "Parameter 720"
          }
         ]
        },
@@ -5961,7 +6820,7 @@
         "boundsType": "Absolute",
         "bounds": "68 110 342 64",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/2/Parameter 1086"
+         "IndexedEnabling/1/2/Parameter 1089"
         ]
        }
       },
@@ -5986,7 +6845,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "FromGesture/Parameter 809"
+          "value": "FromGesture/Parameter 719"
          }
         ]
        },
@@ -5998,7 +6857,7 @@
         "boundsType": "Absolute",
         "bounds": "0 110 64 64",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/2/Parameter 1086"
+         "IndexedEnabling/1/2/Parameter 1089"
         ]
        }
       },
@@ -6018,23 +6877,23 @@
         "map": [
          {
           "key": "Data",
-          "value": "FromGesture/Parameter 800"
+          "value": "FromGesture/Parameter 710"
          },
          {
           "key": "Caption",
-          "value": "WithName[]/Parameter 800"
+          "value": "WithName[]/Parameter 710"
          },
          {
           "key": "Arrow",
-          "value": "IndexedEnabling/1/2/Parameter 1079"
+          "value": "IndexedEnabling/1/2/Parameter 1082"
          },
          {
           "key": "Current",
-          "value": "IndexedEnabling/1/2/Parameter 1107"
+          "value": "IndexedEnabling/1/2/Parameter 1092"
          },
          {
           "key": "NotCurrent",
-          "value": "IndexedEnabling/0/2/Parameter 1107"
+          "value": "IndexedEnabling/0/2/Parameter 1092"
          }
         ]
        },
@@ -6046,7 +6905,7 @@
         "boundsType": "Absolute",
         "bounds": "0 112 426 62",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/2/Parameter 811"
+         "IndexedEnabling/1/2/Parameter 721"
         ]
        }
       },
@@ -6066,23 +6925,23 @@
         "map": [
          {
           "key": "Data",
-          "value": "FromGesture/Parameter 801"
+          "value": "FromGesture/Parameter 711"
          },
          {
           "key": "Caption",
-          "value": "WithName[]/Parameter 801"
+          "value": "WithName[]/Parameter 711"
          },
          {
           "key": "Arrow",
-          "value": "IndexedEnabling/1/2/Parameter 1080"
+          "value": "IndexedEnabling/1/2/Parameter 1083"
          },
          {
           "key": "Current",
-          "value": "IndexedEnabling/1/2/Parameter 1108"
+          "value": "IndexedEnabling/1/2/Parameter 1093"
          },
          {
           "key": "NotCurrent",
-          "value": "IndexedEnabling/0/2/Parameter 1108"
+          "value": "IndexedEnabling/0/2/Parameter 1093"
          }
         ]
        },
@@ -6094,7 +6953,7 @@
         "boundsType": "Absolute",
         "bounds": "0 174 426 62",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/2/Parameter 812"
+         "IndexedEnabling/1/2/Parameter 722"
         ]
        }
       },
@@ -6114,23 +6973,23 @@
         "map": [
          {
           "key": "Data",
-          "value": "FromGesture/Parameter 802"
+          "value": "FromGesture/Parameter 712"
          },
          {
           "key": "Caption",
-          "value": "WithName[]/Parameter 802"
+          "value": "WithName[]/Parameter 712"
          },
          {
           "key": "Arrow",
-          "value": "IndexedEnabling/1/2/Parameter 1081"
+          "value": "IndexedEnabling/1/2/Parameter 1084"
          },
          {
           "key": "Current",
-          "value": "IndexedEnabling/1/2/Parameter 1109"
+          "value": "IndexedEnabling/1/2/Parameter 1094"
          },
          {
           "key": "NotCurrent",
-          "value": "IndexedEnabling/0/2/Parameter 1109"
+          "value": "IndexedEnabling/0/2/Parameter 1094"
          }
         ]
        },
@@ -6142,7 +7001,7 @@
         "boundsType": "Absolute",
         "bounds": "0 236 426 62",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/2/Parameter 813"
+         "IndexedEnabling/1/2/Parameter 723"
         ]
        }
       },
@@ -6162,23 +7021,23 @@
         "map": [
          {
           "key": "Data",
-          "value": "FromGesture/Parameter 803"
+          "value": "FromGesture/Parameter 713"
          },
          {
           "key": "Caption",
-          "value": "WithName[]/Parameter 803"
+          "value": "WithName[]/Parameter 713"
          },
          {
           "key": "Arrow",
-          "value": "IndexedEnabling/1/2/Parameter 1082"
+          "value": "IndexedEnabling/1/2/Parameter 1085"
          },
          {
           "key": "Current",
-          "value": "IndexedEnabling/1/2/Parameter 1110"
+          "value": "IndexedEnabling/1/2/Parameter 1095"
          },
          {
           "key": "NotCurrent",
-          "value": "IndexedEnabling/0/2/Parameter 1110"
+          "value": "IndexedEnabling/0/2/Parameter 1095"
          }
         ]
        },
@@ -6190,7 +7049,7 @@
         "boundsType": "Absolute",
         "bounds": "0 298 426 62",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/2/Parameter 814"
+         "IndexedEnabling/1/2/Parameter 724"
         ]
        }
       },
@@ -6210,23 +7069,23 @@
         "map": [
          {
           "key": "Data",
-          "value": "FromGesture/Parameter 804"
+          "value": "FromGesture/Parameter 714"
          },
          {
           "key": "Caption",
-          "value": "WithName[]/Parameter 804"
+          "value": "WithName[]/Parameter 714"
          },
          {
           "key": "Arrow",
-          "value": "IndexedEnabling/1/2/Parameter 1083"
+          "value": "IndexedEnabling/1/2/Parameter 1086"
          },
          {
           "key": "Current",
-          "value": "IndexedEnabling/1/2/Parameter 1111"
+          "value": "IndexedEnabling/1/2/Parameter 1096"
          },
          {
           "key": "NotCurrent",
-          "value": "IndexedEnabling/0/2/Parameter 1111"
+          "value": "IndexedEnabling/0/2/Parameter 1096"
          }
         ]
        },
@@ -6238,7 +7097,7 @@
         "boundsType": "Absolute",
         "bounds": "0 360 426 62",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/2/Parameter 815"
+         "IndexedEnabling/1/2/Parameter 725"
         ]
        }
       },
@@ -6258,23 +7117,23 @@
         "map": [
          {
           "key": "Data",
-          "value": "FromGesture/Parameter 805"
+          "value": "FromGesture/Parameter 715"
          },
          {
           "key": "Caption",
-          "value": "WithName[]/Parameter 805"
+          "value": "WithName[]/Parameter 715"
          },
          {
           "key": "Arrow",
-          "value": "IndexedEnabling/1/2/Parameter 1084"
+          "value": "IndexedEnabling/1/2/Parameter 1087"
          },
          {
           "key": "Current",
-          "value": "IndexedEnabling/1/2/Parameter 1112"
+          "value": "IndexedEnabling/1/2/Parameter 1097"
          },
          {
           "key": "NotCurrent",
-          "value": "IndexedEnabling/0/2/Parameter 1112"
+          "value": "IndexedEnabling/0/2/Parameter 1097"
          }
         ]
        },
@@ -6286,7 +7145,7 @@
         "boundsType": "Absolute",
         "bounds": "0 422 426 62",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/2/Parameter 816"
+         "IndexedEnabling/1/2/Parameter 726"
         ]
        }
       },
@@ -6306,23 +7165,23 @@
         "map": [
          {
           "key": "Data",
-          "value": "FromGesture/Parameter 806"
+          "value": "FromGesture/Parameter 716"
          },
          {
           "key": "Caption",
-          "value": "WithName[]/Parameter 806"
+          "value": "WithName[]/Parameter 716"
          },
          {
           "key": "Arrow",
-          "value": "IndexedEnabling/1/2/Parameter 1085"
+          "value": "IndexedEnabling/1/2/Parameter 1088"
          },
          {
           "key": "Current",
-          "value": "IndexedEnabling/1/2/Parameter 1113"
+          "value": "IndexedEnabling/1/2/Parameter 1098"
          },
          {
           "key": "NotCurrent",
-          "value": "IndexedEnabling/0/2/Parameter 1113"
+          "value": "IndexedEnabling/0/2/Parameter 1098"
          }
         ]
        },
@@ -6334,7 +7193,7 @@
         "boundsType": "Absolute",
         "bounds": "0 484 426 62",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/2/Parameter 817"
+         "IndexedEnabling/1/2/Parameter 727"
         ]
        }
       },
@@ -6354,23 +7213,23 @@
         "map": [
          {
           "key": "Data",
-          "value": "FromGesture/Parameter 1118"
+          "value": "FromGesture/Parameter 728"
          },
          {
           "key": "Caption",
-          "value": "WithName[]/Parameter 1118"
+          "value": "WithName[]/Parameter 728"
          },
          {
           "key": "Arrow",
-          "value": "IndexedEnabling/1/2/Parameter 1116"
+          "value": "IndexedEnabling/1/2/Parameter 1101"
          },
          {
           "key": "Current",
-          "value": "IndexedEnabling/1/2/Parameter 1114"
+          "value": "IndexedEnabling/1/2/Parameter 1099"
          },
          {
           "key": "NotCurrent",
-          "value": "IndexedEnabling/0/2/Parameter 1114"
+          "value": "IndexedEnabling/0/2/Parameter 1099"
          }
         ]
        },
@@ -6382,7 +7241,7 @@
         "boundsType": "Absolute",
         "bounds": "0 546 426 62",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/2/Parameter 1120"
+         "IndexedEnabling/1/2/Parameter 730"
         ]
        }
       },
@@ -6402,23 +7261,23 @@
         "map": [
          {
           "key": "Data",
-          "value": "FromGesture/Parameter 1119"
+          "value": "FromGesture/Parameter 729"
          },
          {
           "key": "Caption",
-          "value": "WithName[]/Parameter 1119"
+          "value": "WithName[]/Parameter 729"
          },
          {
           "key": "Arrow",
-          "value": "IndexedEnabling/1/2/Parameter 1117"
+          "value": "IndexedEnabling/1/2/Parameter 1102"
          },
          {
           "key": "Current",
-          "value": "IndexedEnabling/1/2/Parameter 1115"
+          "value": "IndexedEnabling/1/2/Parameter 1100"
          },
          {
           "key": "NotCurrent",
-          "value": "IndexedEnabling/0/2/Parameter 1115"
+          "value": "IndexedEnabling/0/2/Parameter 1100"
          }
         ]
        },
@@ -6430,7 +7289,7 @@
         "boundsType": "Absolute",
         "bounds": "0 608 426 62",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/2/Parameter 1121"
+         "IndexedEnabling/1/2/Parameter 731"
         ]
        }
       },
@@ -6450,23 +7309,23 @@
         "map": [
          {
           "key": "Data",
-          "value": "FromGesture/Parameter 1122"
+          "value": "FromGesture/Parameter 732"
          },
          {
           "key": "Caption",
-          "value": "WithName[]/Parameter 1122"
+          "value": "WithName[]/Parameter 732"
          },
          {
           "key": "Arrow",
-          "value": "IndexedEnabling/1/2/Parameter 1125"
+          "value": "IndexedEnabling/1/2/Parameter 1104"
          },
          {
           "key": "Current",
-          "value": "IndexedEnabling/1/2/Parameter 1124"
+          "value": "IndexedEnabling/1/2/Parameter 1103"
          },
          {
           "key": "NotCurrent",
-          "value": "IndexedEnabling/0/2/Parameter 1124"
+          "value": "IndexedEnabling/0/2/Parameter 1103"
          }
         ]
        },
@@ -6478,7 +7337,7 @@
         "boundsType": "Absolute",
         "bounds": "0 670 426 62",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/2/Parameter 1123"
+         "IndexedEnabling/1/2/Parameter 733"
         ]
        }
       },
@@ -6498,7 +7357,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "FromGesture/Parameter 807"
+          "value": "FromGesture/Parameter 717"
          }
         ]
        },
@@ -6510,7 +7369,7 @@
         "boundsType": "Absolute",
         "bounds": "0 732 213 62",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/2/Parameter 1087"
+         "IndexedEnabling/1/2/Parameter 1090"
         ]
        }
       },
@@ -6530,7 +7389,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "FromGesture/Parameter 808"
+          "value": "FromGesture/Parameter 718"
          }
         ]
        },
@@ -6542,8 +7401,315 @@
         "boundsType": "Absolute",
         "bounds": "213 732 213 62",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/2/Parameter 1088"
+         "IndexedEnabling/1/2/Parameter 1091"
         ]
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "modSourceAddButton",
+    "value": {
+     "version": 2,
+     "actions": [
+      {
+       "version": 1,
+       "onAction": "Mouse Down",
+       "handler": "Toggle Switch",
+       "handleName": "Data",
+       "additionalData": ""
+      },
+      {
+       "version": 1,
+       "onAction": "Enter Pressed",
+       "handler": "Toggle Switch",
+       "handleName": "Data",
+       "additionalData": ""
+      },
+      {
+       "version": 1,
+       "onAction": "Mouse Down",
+       "handler": "Show Overlay",
+       "handleName": "Data",
+       "additionalData": "nativeListOverlay"
+      },
+      {
+       "version": 1,
+       "onAction": "Enter Pressed",
+       "handler": "Show Overlay",
+       "handleName": "Data",
+       "additionalData": "nativeListOverlay"
+      }
+     ],
+     "backgroundData": {
+      "version": 1,
+      "focussed": {
+       "version": 1,
+       "colour": "0",
+       "image": "native_action_03711c37d36b8495b5b1.png"
+      },
+      "unfocussed": {
+       "version": 1,
+       "colour": "0",
+       "image": "native_action_03711c37d36b8495b5b1.png"
+      }
+     },
+     "ignoreMousePresses": false,
+     "disableCoarseDataWheel": false,
+     "componentsData": [
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "name",
+        "type": "Label",
+        "data": {
+         "version": 1,
+         "textStyle": {
+          "version": 1,
+          "font": {
+           "version": 1,
+           "name": "Titillium Web",
+           "style": "Bold",
+           "height": 22.0
+          },
+          "colour": "ffeef1ff",
+          "justification": "horizontallyCentred verticallyCentred",
+          "case": "Original"
+         },
+         "type": "Name",
+         "handleName": "Caption"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Proportional",
+        "bounds": "0.04 0.04 0.92 0.92"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "hdrFitButton",
+    "value": {
+     "version": 2,
+     "actions": [],
+     "backgroundData": {
+      "version": 1,
+      "focussed": {
+       "version": 1,
+       "colour": "0",
+       "image": ""
+      },
+      "unfocussed": {
+       "version": 1,
+       "colour": "0",
+       "image": ""
+      }
+     },
+     "ignoreMousePresses": true,
+     "disableCoarseDataWheel": true,
+     "componentsData": [
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "FIT",
+        "type": "Button",
+        "data": {
+         "version": 2,
+         "onImage": "btn_header_fit_fit_40x40.png",
+         "offImage": "btn_header_fit_fit_40x40.png",
+         "buttonId": 1,
+         "numButtonsInGroup": 1,
+         "handleName": "Data",
+         "gestureBehaviour": "Instant"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "0 0 40 40"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "masterNative_dial_bi_150",
+    "value": {
+     "version": 2,
+     "actions": [
+      {
+       "version": 1,
+       "onAction": "Double Click",
+       "handler": "Show Overlay",
+       "handleName": "Data",
+       "additionalData": "fx editor number menu"
+      },
+      {
+       "version": 1,
+       "onAction": "Enter Pressed",
+       "handler": "Show Overlay",
+       "handleName": "Data",
+       "additionalData": "fx editor number menu"
+      }
+     ],
+     "backgroundData": {
+      "version": 1,
+      "focussed": {
+       "version": 1,
+       "colour": "0",
+       "image": ""
+      },
+      "unfocussed": {
+       "version": 1,
+       "colour": "0",
+       "image": ""
+      }
+     },
+     "ignoreMousePresses": false,
+     "disableCoarseDataWheel": false,
+     "componentsData": [
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "focus",
+        "type": "Focus",
+        "data": {
+         "version": 1,
+         "backgroundColour": "19ffffff",
+         "outlineColour": "ff19c6e0",
+         "backgroundInset": 2.0,
+         "outlineThickness": 1.0
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "WhenFocussed",
+        "boundsType": "Absolute",
+        "bounds": "0 0 150 168"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "knob",
+        "type": "rotaryDial_bi",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "Children",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "27 36 96 96"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "name",
+        "type": "Label",
+        "data": {
+         "version": 1,
+         "textStyle": {
+          "version": 1,
+          "font": {
+           "version": 1,
+           "name": "Titillium Web",
+           "style": "Bold",
+           "height": 36.5
+          },
+          "colour": "ffeef1ff",
+          "justification": "horizontallyCentred verticallyCentred",
+          "case": "Upper Case"
+         },
+         "type": "Name",
+         "handleName": "Caption"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "0 0 150 28"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "value",
+        "type": "Label",
+        "data": {
+         "version": 1,
+         "textStyle": {
+          "version": 1,
+          "font": {
+           "version": 1,
+           "name": "Titillium Web",
+           "style": "Bold",
+           "height": 36.5
+          },
+          "colour": "ffeef1ff",
+          "justification": "horizontallyCentred verticallyCentred",
+          "case": "Original"
+         },
+         "type": "Value",
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "0 140 150 28"
        }
       }
      ]

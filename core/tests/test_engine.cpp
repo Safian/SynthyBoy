@@ -28,11 +28,6 @@ namespace
 {
 constexpr double kSampleRate = 48000.0;
 
-std::unique_ptr<IEngine> makeEngine2 (const EngineCase& c, const Quality& q = Quality {}, double sampleRate = kSampleRate)
-{
-    return sbtest::makeEngine (c, q, sampleRate, 512);
-}
-
 bool sameBits (const std::vector<float>& a, const std::vector<float>& b)
 {
     return a.size() == b.size() && (a.empty() || std::memcmp (a.data(), b.data(), a.size() * sizeof (float)) == 0);
@@ -99,7 +94,7 @@ TEST (engine_silence_without_notes)
 {
     FOR_EACH_ENGINE (c)
     {
-        auto e = makeEngine2 (c);
+        auto e = sbtest::makeEngine();
         const auto out = sbtest::render (*e, {}, 96000, 256);
         CHECK_EQ (sbtest::peak (out.left), 0.0f);
         CHECK_EQ (sbtest::peak (out.right), 0.0f);
@@ -135,7 +130,7 @@ TEST (engine_note_on_off_and_tail)
     {
         for (const float waveform : { 0.0f, 1.0f })
         {
-            auto e = makeEngine2 (c);
+            auto e = sbtest::makeEngine();
             e->setParam (hashKey ("osc1.wavetable"), waveform);
             const int total = 48000;
             const int offAt = 12000;
@@ -162,14 +157,14 @@ TEST (engine_all_notes_off_releases)
 {
     FOR_EACH_ENGINE (c)
     {
-        auto e = makeEngine2 (c);
+        auto e = sbtest::makeEngine();
         const auto out = sbtest::render (*e, { noteOn (0, 60), noteOn (0, 64), noteOn (0, 67, 0.5f, 3), sbtest::allNotesOff (4800) }, 48000, 128);
         CHECK (sbtest::allFinite (out.left));
         CHECK_EQ (sbtest::peak (out.left, static_cast<size_t> (4800 + c.tailSeconds * kSampleRate)), 0.0f);
         CHECK_EQ (e->activeVoices(), 0);
 
         // channel specific
-        auto e2 = makeEngine2 (c);
+        auto e2 = sbtest::makeEngine();
         sbtest::render (*e2, { noteOn (0, 60, 1.0f, 0), noteOn (0, 64, 1.0f, 1), sbtest::allNotesOff (100, 0) }, 48000, 256);
         CHECK_EQ (e2->activeVoices(), 1);
     }
@@ -179,8 +174,8 @@ TEST (engine_velocity_scales_level)
 {
     FOR_EACH_ENGINE (c)
     {
-        auto loud = makeEngine2 (c);
-        auto soft = makeEngine2 (c);
+        auto loud = sbtest::makeEngine();
+        auto soft = sbtest::makeEngine();
         const auto a = sbtest::render (*loud, { noteOn (0, 60, 1.0f) }, 4800, 4800);
         const auto b = sbtest::render (*soft, { noteOn (0, 60, 0.5f) }, 4800, 4800);
         const float pa = sbtest::peak (a.left);
@@ -252,14 +247,14 @@ TEST (engine_block_size_independence)
             const auto& ev = withBends ? bent : plain;
             for (const float waveform : { 0.0f, 1.0f })
             {
-                auto reference = makeEngine2 (c);
+                auto reference = sbtest::makeEngine();
                 reference->setParam (hashKey ("osc1.wavetable"), waveform);
                 const auto ref = sbtest::render (*reference, ev, 4096, 4096);
                 CHECK (sbtest::peak (ref.left) > 0.01f);
 
                 for (const int block : { 1, 7, 64, 512 })
                 {
-                    auto e = makeEngine2 (c);
+                    auto e = sbtest::makeEngine();
                     e->setParam (hashKey ("osc1.wavetable"), waveform);
                     const auto out = sbtest::render (*e, ev, 4096, block);
                     CHECK (sbtest::allFinite (out.left));
@@ -305,7 +300,7 @@ TEST (engine_pitch)
     {
         for (const auto& k : cases)
         {
-            auto e = makeEngine2 (c);
+            auto e = sbtest::makeEngine();
             e->setParam (hashKey ("osc1.wavetable"), k.waveform);
             e->setParam (hashKey ("filter1.cutoff"), 12000.0f);
             std::vector<Event> ev = { sbtest::pitchBend (0, k.bend), noteOn (0, k.key) };
@@ -323,7 +318,7 @@ TEST (engine_pitch_at_other_sample_rate)
 {
     FOR_EACH_ENGINE (c)
     {
-        auto e = makeEngine2 (c, Quality {}, 44100.0);
+        auto e = sbtest::makeEngine (Quality {}, 44100.0);
         e->setParam (hashKey ("osc1.wavetable"), 0.0f);
         const auto out = sbtest::render (*e, { noteOn (0, 69) }, 44100, 441);
         CHECK_NEAR (measureFrequency (out.left, 11000, 44100, 44100.0), 440.0, 0.5);
@@ -336,7 +331,7 @@ TEST (engine_pitch_at_many_sample_rates)
     {
         for (const double sr : { 22050.0, 32000.0, 88200.0, 96000.0, 192000.0 })
         {
-            auto e = makeEngine2 (c, Quality {}, sr);
+            auto e = sbtest::makeEngine (Quality {}, sr);
             e->setParam (hashKey ("osc1.wavetable"), 0.0f);
             e->setParam (hashKey ("filter1.cutoff"), 10000.0f);
             const int total = static_cast<int> (sr);
@@ -354,16 +349,16 @@ TEST (engine_cutoff_and_gain_have_effect)
 {
     FOR_EACH_ENGINE (c)
     {
-        auto dark = makeEngine2 (c);
-        auto bright = makeEngine2 (c);
+        auto dark = sbtest::makeEngine();
+        auto bright = sbtest::makeEngine();
         dark->setParam (hashKey ("filter1.cutoff"), 100.0f);
         bright->setParam (hashKey ("filter1.cutoff"), 18000.0f);
         const auto d = sbtest::render (*dark, { noteOn (0, 69) }, 24000, 512);
         const auto b = sbtest::render (*bright, { noteOn (0, 69) }, 24000, 512);
         CHECK (sbtest::peak (d.left, 12000) < 0.5f * sbtest::peak (b.left, 12000));
 
-        auto quiet = makeEngine2 (c);
-        auto loud = makeEngine2 (c);
+        auto quiet = sbtest::makeEngine();
+        auto loud = sbtest::makeEngine();
         quiet->setParam (kParamMasterVolume, -30.0f);
         loud->setParam (kParamMasterVolume, 0.0f);
         const auto q = sbtest::render (*quiet, { noteOn (0, 69) }, 24000, 512);
@@ -376,7 +371,7 @@ TEST (engine_gain_changes_are_smoothed)
 {
     FOR_EACH_ENGINE (c)
     {
-        auto e = makeEngine2 (c);
+        auto e = sbtest::makeEngine();
         e->setParam (hashKey ("osc1.wavetable"), 0.0f);
         e->setParam (kParamMasterVolume, -60.0f);
         sbtest::render (*e, { noteOn (0, 69) }, 4800, 512);
@@ -472,7 +467,7 @@ TEST (engine_voice_stealing_and_limits)
         for (const Tier tier : { Tier::low, Tier::medium, Tier::high })
         {
             const Quality q = qualityForTier (tier);
-            auto e = makeEngine2 (c, q);
+            auto e = sbtest::makeEngine (q);
             CHECK (q.maxVoices >= 1 && q.maxVoices <= kMaxVoices);
 
             sbtest::Rng rng (5);
@@ -536,7 +531,7 @@ TEST (engine_stealing_takes_the_oldest_voice)
     {
         Quality q;
         q.maxVoices = 2;
-        auto e = makeEngine2 (c, q);
+        auto e = sbtest::makeEngine (q);
         // keys 60, 64, then 67 steals 60: releasing 60 afterwards must not stop anything, releasing 64 and 67 does
         sbtest::render (*e, { noteOn (0, 60), noteOn (0, 64), noteOn (0, 67), noteOff (100, 60) }, 2000, 2000);
         CHECK_EQ (e->activeVoices(), 2);
@@ -550,7 +545,7 @@ TEST (engine_retrigger_same_key)
 {
     FOR_EACH_ENGINE (c)
     {
-        auto e = makeEngine2 (c);
+        auto e = sbtest::makeEngine();
         const auto out = sbtest::render (*e, { noteOn (0, 60), noteOn (2400, 60), noteOn (4800, 60) }, 9600, 480);
         CHECK (sbtest::allFinite (out.left));
         if (c.voicePoolExact)
@@ -567,7 +562,7 @@ TEST (engine_tolerates_odd_events)
 {
     FOR_EACH_ENGINE (c)
     {
-        auto e = makeEngine2 (c);
+        auto e = sbtest::makeEngine();
         std::vector<Event> ev = { noteOn (50, 60), noteOn (10, 64) /* unsorted */, noteOn (-5, 65), noteOn (999999, 66), noteOn (0, -1), noteOn (0, 200),
                                   noteOn (0, 60, std::nanf ("")), noteOn (0, 60, 5.0f), noteOn (0, 61, 1.0f, 99), noteOn (0, 61, 1.0f, -3),
                                   noteOff (0, 70), noteOff (0, 61, 99), sbtest::pitchBend (0, std::nanf ("")), sbtest::pitchBend (0, 100.0f, 77) };
@@ -603,7 +598,7 @@ TEST (engine_quality_defaults)
         // out-of-range requests are capped
         Quality big;
         big.maxVoices = 1000;
-        auto e = makeEngine2 (c, big);
+        auto e = sbtest::makeEngine (big);
         std::vector<Event> burst;
         for (int i = 0; i < 100; ++i)
             burst.push_back (noteOn (0, 30 + i % 60));
@@ -614,7 +609,7 @@ TEST (engine_quality_defaults)
             CHECK (e->activeVoices() >= kMaxVoices && e->activeVoices() <= 2 * kMaxVoices);
         Quality zero;
         zero.maxVoices = 0;
-        auto z = makeEngine2 (c, zero);
+        auto z = sbtest::makeEngine (zero);
         sbtest::render (*z, burst, 512, 512);
         if (c.voicePoolExact)
             CHECK_EQ (z->activeVoices(), 1);
@@ -627,7 +622,7 @@ TEST (engine_set_quality_changes_the_voice_cap_while_playing)
 {
     FOR_EACH_ENGINE (c)
     {
-        auto e = makeEngine2 (c, qualityForTier (Tier::high));
+        auto e = sbtest::makeEngine (qualityForTier (Tier::high));
         std::vector<Event> burst;
         for (int i = 0; i < 12; ++i)
             burst.push_back (noteOn (0, 40 + 3 * i));

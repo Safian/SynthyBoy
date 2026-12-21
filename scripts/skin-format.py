@@ -130,6 +130,9 @@ def format_file(path):
 
 
 def main():
+    if any(a in ('-h', '--help') for a in sys.argv[1:]):
+        print(__doc__)
+        return
     paths = [Path(a) for a in sys.argv[1:]] or sorted((Path(__file__).resolve().parent.parent / 'skin').glob('*.json'))
     for path in paths:
         format_file(path)

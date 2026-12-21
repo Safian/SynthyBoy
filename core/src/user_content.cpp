@@ -3,10 +3,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 #include "synthyboy/user_content.h"
+#include "synthyboy/wav_header.h"
 
 #include "synthyboy/spectral/spectral.h"
 
 #include <algorithm>
+#include <atomic>
+#include <chrono>
 #include <cctype>
 #include <cmath>
 #include <cstdio>
@@ -16,6 +19,7 @@
 #include <fstream>
 #include <new>
 
+#include "safe_path.h"
 #include "sha256.h"
 #include "synthyboy/flac_decode.h"
 #include "synthyboy/sampleosc/sample_data.h"
@@ -27,111 +31,62 @@ namespace fs = std::filesystem;
 
 namespace
 {
-bool safeRelative (const std::string& file)
-{
-    if (file.empty() || file.front() == '/' || file.front() == '\\' || file.find (':') != std::string::npos || file.find ('\0') != std::string::npos)
-        return false;
-    size_t pos = 0;
-    while (pos <= file.size())
-    {
-        const size_t next = file.find_first_of ("/\\", pos);
-        const std::string part = file.substr (pos, next == std::string::npos ? std::string::npos : next - pos);
-        if (part == "..")
-            return false;
-        if (next == std::string::npos)
-            break;
-        pos = next + 1;
-    }
-    return true;
-}
-
-bool writeBytes (const fs::path& path, const std::vector<uint8_t>& bytes)
+bool writeNewFile (const fs::path& path, const void* bytes, size_t size)
 {
     std::error_code ec;
     fs::create_directories (path.parent_path(), ec);
-    const fs::path tmp = path.string() + ".tmp";
-    {
-        std::ofstream out (tmp, std::ios::binary | std::ios::trunc);
-        if (! out)
-            return false;
-        out.write (reinterpret_cast<const char*> (bytes.data()), static_cast<std::streamsize> (bytes.size()));
-        out.close();
-        if (! out.good())
-        {
-            fs::remove (tmp, ec);
-            return false;
-        }
-    }
-    fs::rename (tmp, path, ec);
-    if (ec)
-    {
-        fs::remove (tmp, ec);
+    std::ofstream out (path, std::ios::binary | std::ios::trunc);
+    if (! out)
         return false;
+    out.write (static_cast<const char*> (bytes), static_cast<std::streamsize> (size));
+    out.close();
+    return out.good();
+}
+
+/** Private, same-filesystem staging so concurrent readers see complete files and concurrent writers do not share a temporary name. */
+struct ContentStaging
+{
+    explicit ContentStaging (const fs::path& parent)
+    {
+        fs::create_directories (parent);
+        static std::atomic<unsigned> nextImport {};
+        const auto now = std::chrono::steady_clock::now().time_since_epoch().count();
+        const fs::path candidate = parent / (".import-" + std::to_string (now) + "-" + std::to_string (nextImport.fetch_add (1, std::memory_order_relaxed)));
+        if (fs::create_directory (candidate))
+            path = candidate;
     }
-    return true;
+
+    ~ContentStaging()
+    {
+        std::error_code ec;
+        if (! path.empty())
+            fs::remove_all (path, ec);
+    }
+
+    fs::path path;
+};
+
+bool matchesDigest (const fs::path& path, const std::string& digest)
+{
+    std::error_code ec;
+    return fs::is_regular_file (path, ec) && Sha256::hashFileHex (path.string()) == digest;
+}
+
+bool replaceFromStaging (const fs::path& staged, const fs::path& target)
+{
+    std::error_code ec;
+    fs::create_directories (target.parent_path(), ec);
+    if (ec)
+        return false;
+    fs::rename (staged, target, ec);
+    return ! ec;
 }
 
 void put16 (std::vector<uint8_t>& b, uint32_t v) { b.push_back (static_cast<uint8_t> (v & 0xFF)); b.push_back (static_cast<uint8_t> ((v >> 8) & 0xFF)); }
 void put32 (std::vector<uint8_t>& b, uint32_t v) { put16 (b, v & 0xFFFF); put16 (b, v >> 16); }
-void putTag (std::vector<uint8_t>& b, const char* t) { for (int i = 0; i < 4; ++i) b.push_back (static_cast<uint8_t> (t[i])); }
-
-uint32_t readU32 (const uint8_t* p) { return static_cast<uint32_t> (p[0]) | (static_cast<uint32_t> (p[1]) << 8) | (static_cast<uint32_t> (p[2]) << 16) | (static_cast<uint32_t> (p[3]) << 24); }
-
-/** The root note of the 'inst' / 'smpl' chunk of a WAV file, -1 when the file has none. */
-int wavChunkRoot (const std::vector<uint8_t>& b)
-{
-    if (b.size() < 12 || std::memcmp (b.data(), "RIFF", 4) != 0 || std::memcmp (b.data() + 8, "WAVE", 4) != 0)
-        return -1;
-    int found = -1;
-    size_t offset = 12;
-    while (offset + 8 <= b.size())
-    {
-        const uint32_t size = readU32 (b.data() + offset + 4);
-        const size_t data = offset + 8;
-        if (data > b.size() || size > b.size() - data)
-            break;
-        if (std::memcmp (b.data() + offset, "inst", 4) == 0 && size >= 7 && b[data] <= 127)
-            found = b[data];
-        else if (std::memcmp (b.data() + offset, "smpl", 4) == 0 && size >= 36 && readU32 (b.data() + data + 12) <= 127)
-            found = static_cast<int> (readU32 (b.data() + data + 12));
-        offset = data + size + (size & 1u);
-    }
-    return found;
-}
 
 std::string sha12 (const std::string& sha) { return sha.substr (0, 12); }
 
-void listDirectory (const fs::path& base, const std::string& pack, const std::string& relBase, ContentKind kind, bool embedded, std::vector<UserContentItem>& out)
-{
-    std::error_code ec;
-    if (! fs::is_directory (base, ec))
-        return;
-    for (fs::recursive_directory_iterator it (base, fs::directory_options::skip_permission_denied, ec), end; ! ec && it != end; it.increment (ec))
-    {
-        std::error_code e2;
-        if (! it->is_regular_file (e2))
-            continue;
-        const fs::path& p = it->path();
-        std::string ext = p.extension().string();
-        std::transform (ext.begin(), ext.end(), ext.begin(), [] (unsigned char c) { return static_cast<char> (std::tolower (c)); });
-        if (ext != ".wav")
-            continue;
-        UserContentItem item;
-        item.kind = kind;
-        item.embedded = embedded;
-        item.ref.pack = pack;
-        item.ref.file = (relBase.empty() ? std::string() : relBase + "/") + fs::relative (p, base, e2).generic_string();
-        item.ref.name = p.stem().string();
-        const auto sz = it->file_size (e2);
-        if (e2 || sz == 0 || sz > kMaxContentFileBytes)
-            continue;
-        item.size = static_cast<uint64_t> (sz);
-        item.ref.sha256 = Sha256::hashFileHex (p.string()); // streams in 16 KB chunks instead of loading up to 256 MB into RAM
-        if (item.ref.sha256.empty())
-            continue;
-        out.push_back (std::move (item));
-    }
-}
 } // namespace
 
 std::string sanitizeFileStem (const std::string& name)
@@ -215,7 +170,7 @@ bool UserContentStore::readFileBounded (const ContentFileRef& ref, std::vector<u
 {
     if (tooLarge != nullptr)
         *tooLarge = false;
-    if (root_.empty() || ! safeRelative (ref.file) || (! ref.pack.empty() && ! safeRelative (ref.pack)))
+    if (root_.empty() || ! isSafeRelativePath (ref.file) || ! isSafeRelativePath (ref.pack, true))
         return false;
     const std::string dir = directoryOfUserPack (ref.pack);
     if (! dir.empty())
@@ -238,12 +193,6 @@ bool UserContentStore::readFileBounded (const ContentFileRef& ref, std::vector<u
     return false;
 }
 
-bool UserContentStore::contains (const ContentFileRef& ref) const
-{
-    std::vector<uint8_t> bytes;
-    return readFile (ref, bytes);
-}
-
 bool UserContentStore::addFile (ContentKind kind, const std::string& fileName, const std::vector<uint8_t>& bytes, ContentFileRef& ref, bool embedded)
 {
     if (root_.empty() || bytes.empty() || bytes.size() > kMaxContentFileBytes)
@@ -255,10 +204,15 @@ bool UserContentStore::addFile (ContentKind kind, const std::string& fileName, c
         const std::string stem = sanitizeFileStem (fileStemOf (fileName));
         const std::string rel = sha12 (sha) + "/" + stem + ".wav";
         const fs::path full = fs::path (root_) / directoryOfUserPack (pack) / rel;
-        std::error_code ec;
-        if (! fs::is_regular_file (full, ec) || static_cast<uint64_t> (fs::file_size (full, ec)) != bytes.size())
-            if (! writeBytes (full, bytes))
+        if (! matchesDigest (full, sha))
+        {
+            const ContentStaging staging (full.parent_path());
+            if (staging.path.empty())
                 return false;
+            const fs::path staged = staging.path / "payload";
+            if (! writeNewFile (staged, bytes.data(), bytes.size()) || ! matchesDigest (staged, sha) || ! replaceFromStaging (staged, full))
+                return false;
+        }
         ref.pack = pack;
         ref.file = rel;
         ref.sha256 = sha;
@@ -271,81 +225,68 @@ bool UserContentStore::addFile (ContentKind kind, const std::string& fileName, c
     }
 }
 
-bool UserContentStore::addInstrument (const std::string& name, const std::string& sfzText, const std::vector<std::pair<std::string, std::vector<uint8_t>>>& samples, ContentFileRef& ref)
+bool UserContentStore::addInstrument (const std::string& name, const std::string& sfzText, const std::vector<std::string>& samples,
+                                      const std::function<bool (const std::string&, std::vector<uint8_t>&)>& readSample, ContentFileRef& ref)
 {
-    if (root_.empty() || sfzText.empty() || sfzText.size() > kMaxContentFileBytes)
+    if (root_.empty() || sfzText.empty() || sfzText.size() > kMaxContentFileBytes || samples.empty())
         return false;
     try
     {
-        // one hash over the SFZ and every sample (path and bytes) names the folder
-        std::vector<uint8_t> all (sfzText.begin(), sfzText.end());
-        for (const auto& s : samples)
-        {
-            if (! safeRelative (s.first) || s.second.empty() || s.second.size() > kMaxContentFileBytes)
-                return false;
-            const std::string digest = Sha256::hashBufferHex (s.second.data(), s.second.size());
-            all.insert (all.end(), s.first.begin(), s.first.end());
-            all.insert (all.end(), digest.begin(), digest.end());
-        }
-        const std::string sha = Sha256::hashBufferHex (all.data(), all.size());
+        const fs::path instruments = fs::path (root_) / directoryOfUserPack (kPackInstruments);
+        const ContentStaging staging (instruments);
+        if (staging.path.empty())
+            return false;
+
         const std::string stem = sanitizeFileStem (fileStemOf (name));
-        const std::string folder = sha12 (sha) + "/";
-        const fs::path base = fs::path (root_) / directoryOfUserPack (kPackInstruments) / folder;
-        const std::vector<uint8_t> sfzBytes (sfzText.begin(), sfzText.end());
-        std::error_code ec;
-        if (! fs::is_regular_file (base / (stem + ".sfz"), ec))
+        const std::string definition = stem + ".sfz";
+        const std::string sfzSha = Sha256::hashBufferHex (sfzText.data(), sfzText.size());
+        Sha256 instrumentHash;
+        instrumentHash.update (definition.c_str(), definition.size() + 1);
+        instrumentHash.update (sfzSha.data(), sfzSha.size());
+        std::vector<uint8_t> bytes;
+        std::vector<std::string> sampleDigests;
+        sampleDigests.reserve (samples.size());
+        for (const auto& sample : samples)
         {
-            for (const auto& s : samples)
-                if (! writeBytes (base / s.first, s.second))
+            if (! isSafeRelativePath (sample) || ! readSample (sample, bytes) || bytes.empty() || bytes.size() > kMaxContentFileBytes)
+                return false;
+            const std::string digest = Sha256::hashBufferHex (bytes.data(), bytes.size());
+            const fs::path target = staging.path / sample;
+            if ((! fs::exists (target) && ! writeNewFile (target, bytes.data(), bytes.size())) || ! matchesDigest (target, digest))
+                return false;
+            instrumentHash.update (sample.c_str(), sample.size() + 1);
+            instrumentHash.update (digest.data(), digest.size());
+            sampleDigests.push_back (digest);
+        }
+        const fs::path sfzPath = staging.path / definition;
+        if (fs::exists (sfzPath) || ! writeNewFile (sfzPath, sfzText.data(), sfzText.size()) || ! matchesDigest (sfzPath, sfzSha))
+            return false;
+        const std::string folder = instrumentHash.hexDigest();
+        const fs::path base = instruments / folder;
+        std::error_code ec;
+        fs::rename (staging.path, base, ec);
+        if (ec)
+        {
+            // The folder identifies these exact bytes. Repair only damaged or missing files, keeping valid files available to readers.
+            if (! fs::is_directory (base))
+                return false;
+            const auto restore = [&] (const std::string& name, const std::string& digest)
+            {
+                return matchesDigest (base / name, digest) || replaceFromStaging (staging.path / name, base / name);
+            };
+            for (size_t i = 0; i < samples.size(); ++i)
+                if (! restore (samples[i], sampleDigests[i]))
                     return false;
-            if (! writeBytes (base / (stem + ".sfz"), sfzBytes))
+            if (! restore (definition, sfzSha))
                 return false;
         }
-        ref.pack = kPackInstruments;
-        ref.file = folder + stem + ".sfz";
-        ref.sha256 = Sha256::hashBufferHex (sfzBytes.data(), sfzBytes.size());
-        ref.name = stem;
+        ref = { kPackInstruments, folder + "/" + definition, sfzSha, stem };
         return true;
     }
     catch (...)
     {
         return false;
     }
-}
-
-std::vector<UserContentItem> UserContentStore::list (ContentKind kind) const
-{
-    std::vector<UserContentItem> items;
-    if (root_.empty())
-        return items;
-    try
-    {
-        const char* pack = packFor (kind);
-        listDirectory (fs::path (root_) / directoryOfUserPack (pack), pack, {}, kind, false, items);
-        std::sort (items.begin(), items.end(), [] (const UserContentItem& a, const UserContentItem& b)
-        {
-            return a.ref.name != b.ref.name ? a.ref.name < b.ref.name : a.ref.file < b.ref.file;
-        });
-    }
-    catch (...)
-    {
-        items.clear();
-    }
-    return items;
-}
-
-bool UserContentStore::remove (const ContentFileRef& ref)
-{
-    const std::string dir = directoryOfUserPack (ref.pack);
-    if (root_.empty() || dir.empty() || ! safeRelative (ref.file))
-        return false;
-    std::error_code ec;
-    const fs::path full = fs::path (root_) / dir / ref.file;
-    fs::remove (full, ec);
-    const fs::path parent = full.parent_path();
-    if (parent != fs::path (root_) / dir && fs::is_empty (parent, ec))
-        fs::remove (parent, ec);
-    return ! fs::exists (full, ec);
 }
 
 // ---- state side ------------------------------------------------------------------------------------------------------------------------
@@ -523,19 +464,9 @@ std::vector<uint8_t> encodeWav (const float* left, const float* right, size_t fr
     const size_t dataBytes = static_cast<size_t> (dataBytes64);
     std::vector<uint8_t> b;
     b.reserve (44 + dataBytes);
-    putTag (b, "RIFF");
-    put32 (b, static_cast<uint32_t> (36 + dataBytes));
-    putTag (b, "WAVE");
-    putTag (b, "fmt ");
-    put32 (b, 16);
-    put16 (b, bits == 32 ? 3u : 1u);
-    put16 (b, static_cast<uint32_t> (channels));
-    put32 (b, static_cast<uint32_t> (sampleRate));
-    put32 (b, static_cast<uint32_t> (sampleRate) * static_cast<uint32_t> (channels) * static_cast<uint32_t> (bytesPer));
-    put16 (b, static_cast<uint32_t> (channels) * static_cast<uint32_t> (bytesPer));
-    put16 (b, static_cast<uint32_t> (bits));
-    putTag (b, "data");
-    put32 (b, static_cast<uint32_t> (dataBytes));
+    b.resize (wavheader::kPlainHeaderBytes);
+    wavheader::putRiffFmt (b.data(), static_cast<uint32_t> (36 + dataBytes), static_cast<uint32_t> (channels), static_cast<uint32_t> (sampleRate), static_cast<uint32_t> (bits));
+    wavheader::putChunkHead (b.data() + wavheader::kRiffFmtBytes, "data", static_cast<uint32_t> (dataBytes));
     const auto sample = [&] (float v)
     {
         v = std::isfinite (v) ? std::max (-1.0f, std::min (1.0f, v)) : 0.0f;
@@ -574,7 +505,7 @@ bool probeSampleWav (const std::vector<uint8_t>& wav, const std::string& fileNam
     facts.frames = info.numFrames;
     const int fromName = sampleosc::parseRootNoteFromFilename (fileName.c_str());
     facts.rootFromName = fromName >= 0;
-    facts.rootNote = fromName >= 0 ? fromName : wavChunkRoot (wav);
+    facts.rootNote = fromName >= 0 ? fromName : (info.hasRootNote ? info.rootNote : -1);
     facts.hasLoop = info.hasSmplLoop && info.loopStart >= 0 && info.loopEnd > info.loopStart;
     facts.loopStart = info.loopStart;
     facts.loopEnd = info.loopEnd;

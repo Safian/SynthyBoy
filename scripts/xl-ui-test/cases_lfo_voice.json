@@ -1,0 +1,38 @@
+[
+  {
+    "id": "lfo.sync.dotted-triplet",
+    "view": "lfo1",
+    "steps": [
+      {"op": "snapshot", "name": "baseline"},
+      {"op": "expect", "target": "lfo1.sync", "value": 0},
+      {"op": "tap", "control": "lfo1/Screen Top/LFO 1 Native Full Editor/LFO 1 Native Timing/DOTTED"},
+      {"op": "expect", "target": "lfo1.sync", "value": 2},
+      {"op": "expect", "target": "lfo1.sync", "change": "only", "from": "baseline"},
+      {"op": "tap", "control": "lfo1/Screen Top/LFO 1 Native Full Editor/LFO 1 Native Timing/TRIPLET"},
+      {"op": "expect", "target": "lfo1.sync", "value": 3},
+      {"op": "expect", "target": "lfo1.sync", "change": "only", "from": "baseline"}
+    ],
+    "restore": [
+      {"op": "tap", "control": "lfo1/Screen Top/LFO 1 Native Full Editor/LFO 1 Native Timing/HZ", "if_changed": {"from": "baseline", "target": "lfo1.sync"}},
+      {"op": "expect", "target": "*", "change": "restored", "from": "baseline"}
+    ]
+  },
+  {
+    "id": "voice.enable.round-trip",
+    "view": "voice",
+    "steps": [
+      {"op": "snapshot", "name": "baseline"},
+      {"op": "expect", "target": "voicectl.on", "value": 1},
+      {"op": "tap", "control": "voice/Voice Enable/button"},
+      {"op": "expect", "target": "voicectl.on", "value": 0},
+      {"op": "expect", "target": "voicectl.on", "change": "only", "from": "baseline"},
+      {"op": "tap", "control": "voice/Voice Enable/button"},
+      {"op": "expect", "target": "voicectl.on", "value": 1},
+      {"op": "expect", "target": "*", "change": "restored", "from": "baseline"}
+    ],
+    "restore": [
+      {"op": "tap", "control": "voice/Voice Enable/button", "if_changed": {"from": "baseline", "target": "voicectl.on"}},
+      {"op": "expect", "target": "*", "change": "restored", "from": "baseline"}
+    ]
+  }
+]

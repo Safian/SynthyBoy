@@ -6,7 +6,7 @@
     python3 scripts/tests/run_py_test.py test_docs_mpc.py
 
 The discovery is the one of `unittest discover -s scripts/tests -p <file>`, with the repository root on sys.path (the tests import `components.*` and `scripts.*`).
-Exit codes: 0 passed, 1 a test failed, 77 SKIPPED: the only problems are missing third party modules (Pillow, numpy, pypdf), i.e. a Python without them; ctest shows
+Exit codes: 0 passed, 1 a test failed, 77 SKIPPED: every test of the file skipped itself (an external tool it needs is absent), or the only problems are missing third party modules (Pillow, numpy, pypdf), i.e. a Python without them; ctest shows
 "Not Run" for 77 (SKIP_RETURN_CODE), so a missing module is visible and never reads as a pass or as a failure of the code. CI installs the modules and skips nothing.
 """
 import re
@@ -30,6 +30,9 @@ def main(argv):
     result = unittest.TextTestRunner(verbosity=2).run(suite)
     problems = [text for _, text in result.errors + result.failures]
     if not problems and result.testsRun > 0:
+        if len(result.skipped) == result.testsRun:
+            print("SKIPPED: every test of %s was skipped (%s)" % (test.name, "; ".join(sorted({reason for _, reason in result.skipped}))))
+            return SKIP
         return 0
     if problems and all(re.search(r"ModuleNotFoundError: No module named '(%s)(\.|')" % "|".join(OPTIONAL_MODULES), p) for p in problems):
         missing = sorted({m.group(1) for p in problems for m in re.finditer(r"No module named '(\w+)", p)})

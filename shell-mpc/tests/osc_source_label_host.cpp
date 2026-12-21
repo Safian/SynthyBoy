@@ -76,7 +76,7 @@ static void runPlace (bool play)
 
     const int wavetable = static_cast<int> (synthyboy::findParamByKey ("osc1.wavetable") - synthyboy::paramTable());
     const int hostIndex = play
-        ? synthyboy_mpc::hostmap::internalToHost (PluginInstance::nativeUiBase() + synthyboy_mpc::nativeui::kPlayOsc + 1 + synthyboy_mpc::nativeui::playoscui::Second)
+        ? synthyboy_mpc::hostmap::internalToHost (PluginInstance::nativeUiBase() + synthyboy_mpc::nativeui::kPlayOscSource)
         : synthyboy_mpc::hostmap::internalToHost (PluginInstance::nativeUiBase() + synthyboy_mpc::nativeui::kOscAbcSettings + n::AbcSource);
     check (hostIndex >= 0, where + ": the source cell has a host index");
 
@@ -98,7 +98,8 @@ static void runPlace (bool play)
             page.update (view, stack, now, pin);
             plugin->nativeOscSettingsPoll (&effect);
         }
-        plugin->flushProxyNames (&effect, PluginInstance::steadyMs() + 100000);
+        plugin->proxyFlushTick += 2;   // past the tick after the request: a waiting page switch refresh is sent
+        plugin->flushProxyNames (&effect);
     };
     // what the page itself shows as the source name
     const auto shownLabel = [&]() -> std::string {
@@ -135,7 +136,6 @@ static void runPlace (bool play)
     };
     // a hardware turn of Q4: the host is told the value of the target, then writes it one 1/128 increment at a time (the status file: q_step_travel 6/128 per step of a stepped target)
     const auto turnQ4 = [&](int direction) {
-        std::this_thread::sleep_for (std::chrono::milliseconds (150));   // past the settle window of the router after a step (QRouter::kStepCooldownMs)
         plugin->qPoll (&effect);
         float v = plugin->qBank.value (3);
         for (int i = 0; i < 8; ++i)
@@ -183,6 +183,66 @@ static void runPlace (bool play)
         label = expectFollows ("type knob", label);
         view.writeParam (type, 0.0f);
         label = expectFollows ("type back", label);
+    }
+    if (! play)
+    {
+        namespace nu = synthyboy_mpc::nativeui;
+        const int type = synthyboy::findParamIndex (synthyboy::hashKey ("osc1.type"));
+        const auto caption = [&] (int field) {
+            char text[128] {};
+            const int host = synthyboy_mpc::hostmap::internalToHost (PluginInstance::nativeUiBase() + nu::kOscAbcSettings + field);
+            pluginDispatcher (&effect, effGetParamName, host, 0, text, 0.0f);
+            return std::string (text);
+        };
+        const auto select = [&] (int kind, float polarity, const char* name) {
+            view.writeParam (type, synthyboy::toNormalised (synthyboy::paramTable()[type], static_cast<float> (kind)));
+            tick();
+            check (plugin->nativeUiValue (nu::kOscPositionPolarity) == polarity, "the position face follows the oscillator type");
+            if (name)
+                check (caption (n::AbcPosition) == name, std::string ("position name is ") + name);
+        };
+        select (synthyboy::kOscTypeSample, 1.0f, "SCAN");
+        check (caption (n::AbcDensity) == "PHASE", "Sample shows PHASE on its centered dial");
+        select (synthyboy::kOscTypeMultisample, 1.0f, "TIMBRE");
+        check (caption (n::AbcDensity) == "RAND" && plugin->nativeOscSettings.at (n::abcSettingIndex (n::AbcDensity)).cell().target
+               == synthyboy::findParamIndex (synthyboy::hashKey ("osc1.random_phase")), "Multisample retargets the centered dial to RAND");
+        select (synthyboy::kOscTypeSpectral, 0.5f, "POSITION");
+        select (synthyboy::kOscTypeGranular, 0.5f, "SCAN");
+        select (synthyboy::kOscTypeSub, 0.0f, nullptr);
+        select (synthyboy::kOscTypeWavetable, 0.5f, "FRAME");
+    }
+    else
+    {
+        namespace nu = synthyboy_mpc::nativeui;
+        namespace po = nu::playoscui;
+        const int base = PluginInstance::nativeUiBase();
+        const int caption = synthyboy_mpc::hostmap::internalToHost (base + nu::kPlayOsc);
+        const auto outputName = [&] {
+            char text[128] {};
+            pluginDispatcher (&effect, effGetParamDisplay, caption, 0, text, 0.0f);
+            return std::string (text);
+        };
+        const int filter = synthyboy::findParamIndex (synthyboy::hashKey ("noise.filter"));
+        const int pan = synthyboy::findParamIndex (synthyboy::hashKey ("noise.pan"));
+        const float initialPan = view.param (pan);
+        check (outputName() == "PAN", "Play oscillator dial shows PAN");
+        view.writeParam (synthyboy::findParamIndex (synthyboy::hashKey ("noise.on")), 1.0f);
+        view.setPlaySelection (0, po::kSources);
+        tick();
+        check (outputName() == "FILTER", "Play Noise dial shows FILTER");
+        const int filterHost = synthyboy_mpc::hostmap::engineToHost (filter);
+        pluginSetParameter (&effect, filterHost, 0.75f);
+        tick();
+        check (std::fabs (view.param (filter) - 50.0f) < 0.01f && view.param (pan) == initialPan,
+               "Play Noise bipolar dial writes FILTER and leaves PAN alone");
+        check (std::fabs (pluginGetParameter (&effect, filterHost) - 0.75f) < 0.001f, "Play Noise readback follows FILTER");
+        const int oscPan = synthyboy::findParamIndex (synthyboy::hashKey ("osc1.pan"));
+        const float initialOscPan = view.param (oscPan);
+        pluginSetParameter (&effect, filterHost, 0.25f);
+        view.setPlaySelection (0, 1);
+        tick();
+        check (outputName() == "PAN" && std::fabs (view.param (filter) + 50.0f) < 0.01f && view.param (oscPan) == initialOscPan,
+               "switching to Osc A does not redirect a Noise FILTER write to PAN");
     }
     // 5. a preset: effSetProgram opens the program epoch, the host's own re-read covers the names (the request is discarded, m-121 / m-122); the page still publishes the new name in the same update
     //    as the new curve and the host reads it at once
@@ -260,8 +320,9 @@ static void runOscHardwareInput()
     send (60, 100);
     tick();
     check (view.param (snap) == 4097.0f, "MIDI note C turns on pitch class C and keeps Snap Note");
-    synthyboy::Event sounded {};
-    check (plugin->eventInbox.pop (sounded) && plugin->eventInbox.pop (sounded) && sounded.type == synthyboy::Event::NoteOn,
+    synthyboy::Event sounded[2] {};
+    bool stopped = false;
+    check (plugin->eventInbox.drain (sounded, 2, stopped) == 2 && ! stopped && sounded[1].type == synthyboy::Event::NoteOn,
            "the armed note still reaches the instrument");
     send (72, 0);
     send (61, 100, false);
@@ -354,7 +415,8 @@ static void runNoiseSample()
         now += 100.0;
         page.update (view, stack, now, pin);
         plugin->nativeUiPoll (&effect);
-        plugin->flushProxyNames (&effect, PluginInstance::steadyMs() + 100000);
+        plugin->proxyFlushTick += 2;   // past the tick after the request: a waiting page switch refresh is sent
+        plugin->flushProxyNames (&effect);
     };
     const auto displayOf = [&] (int host) {
         char buf[128] = {};
@@ -428,6 +490,20 @@ static void runNoiseSample()
                                            [] (const synthyboy::ContentSample& s) { return s.osc == synthyboy::kNoiseSampleOsc; });
     std::string loadMessage;
     view.contentLoad (&loadMessage);
+    const auto prepared = plugin->engine->preparedOscContent();
+    constexpr int noiseSlot = synthyboy::kNoiseSampleOsc - 1;
+    using Kind = synthyboy::ContentSlotKind;
+    check (prepared && synthyboy::contentSlotUsable (*prepared, Kind::sample, noiseSlot),
+           "the decoded Noise sample is usable in the fifth slot");
+    if (prepared)
+    {
+        check (! synthyboy::contentSlotUsable (*prepared, Kind::wavetable, noiseSlot)
+               && ! synthyboy::contentSlotUsable (*prepared, Kind::multisample, noiseSlot),
+               "the extra Noise slot is exclusive to samples");
+        check (! synthyboy::contentSlotUsable (*prepared, Kind::sample, -1)
+               && ! synthyboy::contentSlotUsable (*prepared, Kind::sample, noiseSlot + 1),
+               "an invalid sample slot is rejected");
+    }
     check (boundToNoise, "selecting a WAV in Noise Sample mode binds kNoiseSampleOsc (" + loadMessage + ")");
     check (displayOf (sourceHost) == "ClickTest", "Noise Sample header shows selected sample name (" + displayOf (sourceHost) + ")");
     check (std::lround (view.param (noiseSample)) == 3, "noise.sample generator choice is preserved after loading Noise Sample");
@@ -449,12 +525,9 @@ static void runSourceDropdownOpenTransitions()
     namespace n = synthyboy_mpc::nativeui::osc;
     namespace nb = synthyboy_mpc::nativeui::modboard;
     namespace hm = synthyboy_mpc::hostmap;
-    namespace lc = synthyboy_mpc::listcontainer;
 
-    for (auto container : { lc::Kind::popup, lc::Kind::panel })
     {
-        lc::select (container);
-        const std::string cname = container == lc::Kind::popup ? "popup" : "panel";
+        const std::string cname = "popup";
         auto plugin = std::make_unique<PluginInstance>();
         AEffect effect {};
         effect.object = plugin.get();
@@ -466,7 +539,6 @@ static void runSourceDropdownOpenTransitions()
 
         const int sourceHost = hm::internalToHost (PluginInstance::nativeUiBase() + synthyboy_mpc::nativeui::kOscAbcSettings + n::AbcSource);
         const int listTitleHost = hm::internalToHost (PluginInstance::nativeUiBase() + synthyboy_mpc::nativeui::modBoardOffset (nb::ListTitle));
-        const int panelOpenHost = hm::internalToHost (PluginInstance::nativeUiBase() + synthyboy_mpc::nativeui::kChoiceListOpen);
         const int osc3Type = static_cast<int> (synthyboy::findParamByKey ("osc3.type") - synthyboy::paramTable());
 
         auto& view = plugin->overlayView;
@@ -484,7 +556,8 @@ static void runSourceDropdownOpenTransitions()
             plugin->nativeOscSettingsPoll (&effect);
             plugin->choiceListPoll (&effect, now);
             plugin->nativeUiPoll (&effect);
-            plugin->flushProxyNames (&effect, PluginInstance::steadyMs() + 100000);
+            plugin->proxyFlushTick += 2;   // past the tick after the request: a waiting page switch refresh is sent
+            plugin->flushProxyNames (&effect);
         };
         const auto displayOf = [&] (int host) {
             char buf[128] = {};
@@ -502,8 +575,6 @@ static void runSourceDropdownOpenTransitions()
                 item |= ! displayOf (host).empty();
             }
             check (! displayOf (listTitleHost).empty() && item, cname + ", " + step + ": publishes a title and an item");
-            if (container == lc::Kind::panel)
-                check (pluginGetParameter (&effect, panelOpenHost) == 1.0f, cname + ", " + step + ": opens the populated panel");
         };
         const auto closeList = [&] {
             view.clearNativeScreenListRequested();
@@ -521,17 +592,19 @@ static void runSourceDropdownOpenTransitions()
         pin.instance = 3;
         page.update (view, stack, now += 100.0, pin);
         pluginSetParameter (&effect, sourceHost, 0.0f);
-        if (container == lc::Kind::panel)
-            check (pluginGetParameter (&effect, panelOpenHost) == 0.0f, "a pending source opener cannot expose an empty panel");
         tick();
         expectListFilled ("Osc C first open after tab switch (0.0f gesture)");
         closeList();
 
         pin.instance = 1;
         page.update (view, stack, now += 100.0, pin);
-        pluginSetParameter (&effect, sourceHost, static_cast<float> (n::SourceBrowse) / n::kLastSourceAction);
+        pluginSetParameter (&effect, sourceHost, 1.0f);
         tick();
         expectListFilled ("Osc A first open after returning from Osc C");
+        closeList();
+        pluginSetParameter (&effect, sourceHost, 0.0f);
+        tick();
+        expectListFilled ("Osc A source reopen on the opposite toggle state");
         closeList();
         pin.instance = 3;
         tick();
@@ -547,18 +620,31 @@ static void runSourceDropdownOpenTransitions()
         view.writeParam (osc3Type, synthyboy::toNormalised (synthyboy::paramTable()[osc3Type], static_cast<float> (synthyboy::kOscTypeWavetable)));
         tick();
 
-        const float browse = static_cast<float> (n::SourceBrowse) / n::kLastSourceAction;
         const int voicesHost = hm::internalToHost (PluginInstance::nativeUiBase()
             + synthyboy_mpc::nativeui::kOscAbcSettings + n::AbcUnisonCount);
-        pluginSetParameter (&effect, voicesHost, 7.0f / 15.0f);
-        tick();
-        check (displayOf (voicesHost) == "8", cname + ": native VOICES rotary keeps its edited value");
-        pluginSetParameter (&effect, sourceHost, browse);
+        const int voiceSlot = synthyboy_mpc::nativeui::choicelist::slotOfHandle (hm::hostToInternal (voicesHost));
+        check (voiceSlot >= 0, cname + ": VOICES has a native list opener");
+        if (voiceSlot >= 0)
+        {
+            const int voicesListHost = hm::internalToHost (synthyboy_mpc::nativeui::choicelist::slotParameter (voiceSlot));
+            const int rowEight = hm::internalToHost (PluginInstance::nativeUiBase()
+                + synthyboy_mpc::nativeui::modBoardOffset (nb::ListRow + 7));
+            pluginSetParameter (&effect, voicesListHost, 1.0f);
+            tick();
+            expectListFilled ("Osc C VOICES list");
+            check (displayOf (rowEight) == "8", cname + ": VOICES rows use unsigned integer labels");
+            now += synthyboy_mpc::nativeui::choicelist::ChoiceList::openGuardMs();
+            pluginSetParameter (&effect, rowEight, 1.0f);
+            tick();
+            check (displayOf (voicesHost) == "8", cname + ": selecting a VOICES row changes the count");
+            plugin->choiceListClose();
+            tick();
+        }
+        pluginSetParameter (&effect, sourceHost, 1.0f);
         tick();
         expectListFilled ("Osc C first open after a native VOICES edit");
         closeList();
     }
-    lc::select (lc::Kind::popup);
 }
 
 static void runDetailTogglesRoleAndState()
@@ -607,11 +693,45 @@ static void runDetailTogglesRoleAndState()
                std::string (expectedRole) + ": toggling updates On/Off state (" + textOf (effGetParamDisplay, host) + ")");
     };
 
+    namespace ui = synthyboy_mpc::nativeui;
+    const auto host = [] (int offset) { return hm::internalToHost (PluginInstance::nativeUiBase() + offset); };
+    const int pitchPanel = host (ui::kOscSetupPitchPanel);
+    const int modeCaption = host (ui::kOscDetailModeCaption);
+    const int loadAction = host (ui::kOscRootLoad);
+    const int loadVisible = host (ui::kOscRootLoadView);
+    tick();
+    check (pluginGetParameter (&effect, pitchPanel) == 0.0f, "Setup Pitch panel stays hidden on the root tab");
+    stack.openDetail (ov::OscUi::kPageSetup);
+    tick();
+    check (pluginGetParameter (&effect, pitchPanel) == 1.0f, "one Setup Pitch panel opens on a wavetable");
+    stack.back();
     const int osc1Type = static_cast<int> (synthyboy::findParamByKey ("osc1.type") - synthyboy::paramTable());
     view.writeParam (osc1Type, synthyboy::toNormalised (synthyboy::paramTable()[osc1Type], static_cast<float> (synthyboy::kOscTypeSample)));
     tick();
+    const auto sampleLoadA = plugin->nativeOscDetail.at (n::kRootLoad).cell();
+    check (pluginGetParameter (&effect, loadVisible) == 1.0f
+        && textOf (effGetParamName, loadAction) == "LOAD SAMPLE" && sampleLoadA.target >= 0,
+        "the shared LOAD action binds to the empty Sample oscillator");
+    stack.openDetail (ov::OscUi::kPageSetup);
+    tick();
+    check (pluginGetParameter (&effect, pitchPanel) == 0.0f, "Sample key tracking does not show the fixed-pitch panel");
+    const int pitchTrack = static_cast<int> (synthyboy::findParamByKey ("osc1.pitch_track") - synthyboy::paramTable());
+    view.writeParam (pitchTrack, 0.0f);
+    tick();
+    check (pluginGetParameter (&effect, pitchPanel) == 1.0f, "the same Setup Pitch panel opens on a Sample oscillator with fixed pitch");
+    stack.back();
+    tick();
     stack.openDetail (spec::kSampleSlice);
     tick();
+    check (pluginGetParameter (&effect, modeCaption) == 1.0f
+        && plugin->nativeOscDetail.at (n::slot (0, 1)).cell().kind == n::RadioSliceMode,
+        "Sample SLICE publishes MODE as the first cell of the SLICE group");
+    const int sliceMode = static_cast<int> (synthyboy::findParamByKey ("osc1.sample.slice_mode") - synthyboy::paramTable());
+    view.writeParam (sliceMode, 0.5f);
+    tick();
+    const auto radioCaption = [&] (int field) { return textOf (effGetParamName, host (ui::kOscDetail + n::kValue + field)); };
+    check (radioCaption (n::slot (0, 2)) == "RANGE" && radioCaption (n::slot (4, 1)) == "PLAY",
+           "Sample Slice supplies the two shared radio captions");
     checkToggle (n::slot (1, 2), "REVERSE", "osc1.sample.scan_reverse");
     checkToggle (n::slot (4, 2), "LOCK", "osc1.sample.scan_lock_tempo");
     checkToggle (n::slot (5, 2), "TO BPM", "osc1.sample.scan_to_bpm");
@@ -621,10 +741,13 @@ static void runDetailTogglesRoleAndState()
     tick();
     stack.openDetail (spec::kGrain);
     tick();
+    check (pluginGetParameter (&effect, modeCaption) == 1.0f, "the shared MODE caption is visible in Granular ENGINE");
+    check (radioCaption (n::slot (0, 2)) == "PATTERN" && radioCaption (n::slot (4, 1)) == "MODE",
+           "Granular replaces both Sample Slice radio captions");
     checkToggle (n::slot (2, 2), "JUMP", "osc1.gran.jump_start");
     checkToggle (n::slot (3, 2), "REVERSE", "osc1.gran.reverse_grains");
-    checkToggle (n::slot (0, 3), "MANUAL", "osc1.gran.manual");
-    checkToggle (n::slot (1, 3), "KEY TRACK", "osc1.gran.scan_keytrack");
+    checkToggle (n::gridSlot (3, 0), "MANUAL", "osc1.gran.manual");
+    checkToggle (n::gridSlot (3, 1), "KEY TRACK", "osc1.gran.scan_keytrack");
 }
 
 int main()

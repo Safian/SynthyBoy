@@ -14,8 +14,6 @@
 namespace synthyboy_mpc { namespace overlay { namespace lfolayout {
 
 constexpr int kGap = 4, kLedRowH = 56, kMargin = 6;
-constexpr int kQuadRandomH = 280;   // Play phase 2: the Q lane (16) and four 60 px rows with three 8 px gaps (RND: STYLE, RATE, SYNC, STEREO)
-constexpr int kModeW = 208, kModeH = 56;   // the HZ | BPM | KEY radio grid: three 64 px faces and two 8 px gaps, in a 56 px touch row
 
 /** The compact view (the right third of the Play page): the rectangle `third`. */
 struct Compact
@@ -24,48 +22,28 @@ struct Compact
 };
 inline Compact compact (const ui::Rect& third, bool random) noexcept
 {
-    // Play phase 2: the selector stands in the header band of the third, the display has no band, the controls are 60 px rows with 8 px gaps
     namespace pr = ui::playrows;
     Compact c;
-    const int m = kMargin, W = third.w - 2 * m, rowH = pr::kCompactRowH, g = pr::kControlGap;
     c.instance = pr::headerSelectorRect (third, false, false);
-    const int dy = third.y + m + pr::kSelectorH + pr::kSelectorGap;
-    int qy = third.bottom() - m - kQuadRandomH;
+    c.display = pr::displayRect (third);
+    const int x = c.display.x, w = c.display.w, y = pr::controlsLine (third);
+    const int cw = (w - pr::kControlGap) / 2, dialY = y + pr::kCompactRowH + pr::kControlGap;
+    c.retrig = { x + w - cw, y, cw, pr::kCompactRowH };
+    c.rateKnob = { x, dialY, pr::kDialW, pr::kDialH };
     if (random)
-        c.display = { third.x + m, dy, W, std::max (0, qy - 4 - dy) };
+    {
+        c.style = { x, y, cw, pr::kCompactRowH };
+        c.sync = { c.retrig.x, dialY + 20, cw, pr::kCompactRowH };
+        c.stereo = { c.retrig.x, c.sync.bottom() + pr::kControlGap, cw, pr::kCompactRowH };
+    }
     else
     {
-        c.display = pr::displayRect (third);
-        qy = c.display.bottom() + 4;
+        c.shape = { x, y, cw, pr::kCompactRowH };
+        const int step = (w - pr::kDialW) / 3;
+        c.modeCells = { x + step, dialY + (pr::kDialH - 108) / 2, pr::kDialW, 108 };
+        c.rise = { x + 2 * step, dialY, pr::kDialW, pr::kDialH };
+        c.smoothTime = { x + 3 * step, dialY, pr::kDialW, pr::kDialH };
     }
-    int y = qy + ui::kQLane;
-    auto rateCell = [&] (const ui::Rect& r)
-    {
-        const int h = std::min (r.h, kModeH);
-        c.modeCells = { r.right() - kModeW, r.y + (r.h - h) / 2, kModeW, h };
-        c.rateKnob = { r.x, r.y, std::max (0, r.w - kModeW - g), r.h };
-    };
-    const int cw = (W - g) / 2;
-    if (random)
-    {
-        c.style = { third.x + m, y, W, rowH };
-        y += rowH + g;
-        rateCell ({ third.x + m, y, W, rowH });
-        c.retrig = { third.x + m + cw + g, y, W - cw - g, rowH };
-        y += rowH + g;
-        c.sync = { third.x + m, y, W, rowH };
-        y += rowH + g;
-        c.stereo = { third.x + m, y, W, rowH };
-        return c;
-    }
-    c.shape = { third.x + m, y, cw, rowH };
-    c.retrig = { third.x + m + cw + g, y, W - cw - g, rowH };
-    y += rowH + g;
-    rateCell ({ third.x + m, y, W, rowH });
-    y += rowH + g;
-    const int h = std::max (0, third.bottom() - m - y);
-    c.rise = { third.x + m, y, cw, h };
-    c.smoothTime = { third.x + m + cw + g, y, W - cw - g, h };
     return c;
 }
 
@@ -73,30 +51,33 @@ inline Compact compact (const ui::Rect& third, bool random) noexcept
 struct Full
 {
     static constexpr int kBandH = 290, kBandRandomH = 196, kMaxBlocks = 3;
-    ui::Rect tab, targets, namedPicker, display, edit;
+    ui::Rect tab, targets, view, namedPicker, display;   // `view`: the EDIT end of the PLAY | EDIT toggle (the header row of an LFO page)
     ui::Rect blocks[kMaxBlocks];
     ui::Rect rate, rise, smoothTime, smoothArea, syncMode, mode, modeList, phase, delay, host, direction, swing, stereo, mono, stereoToggle, keyTranspose, keyTune;
 };
-inline Full full (const ui::Rect& tab, bool random, bool keyActive, bool editShown) noexcept
+inline Full full (const ui::Rect& tab, bool random, bool keyActive) noexcept
 {
     Full f;
     f.tab = tab;
-    const int W = tab.w, m = 8, g = kGap;
-    const int bandH = random ? Full::kBandRandomH : Full::kBandH;
+    const int W = tab.w, m = 8;
+    const int bandH = random ? Full::kBandRandomH : Full::kBandH;   // kBandH: the LFO page has no band, only the RND page uses it
     const int bandY = tab.bottom() - m - bandH;
+    constexpr int kPageCanvasW = 956, kPageCanvasH = 364, kPageCanvasY = 80;
     int midY;
-    // The page of an LFO sub-tab: the readable named waveform / style selector at the left of the top row, the TARGETS action button (200 x 56) at its right.
-    const int topY = tab.y + m, targetsW = 200;
+    // Match the native Header recipe (title, waveform/style, then TARGETS).
+    // Only the real control rectangles are passed through to the host.
+    constexpr int titleW = 79, headerH = 40, targetsW = 84;
+    const int topY = tab.y + m;
     midY = topY + 56 + m;
-    f.targets = { tab.right() - m - targetsW, topY, targetsW, 56 };
-    const int pickerX = tab.x + m;
-    f.namedPicker = { pickerX, topY, std::max (0, (tab.right() - m - targetsW - 8) - pickerX), 56 };
-    f.display = { tab.x + m, midY, W - 2 * m, std::max (0, bandY - m - midY) };
-    f.edit = ! random && editShown ? ui::Rect { f.display.right() - 4 - 64, f.display.y + 4 + (64 - 56) / 2, 64, 56 } : ui::Rect {};
+    f.targets = { tab.right() - m - targetsW, topY, targetsW, headerH };
+    const int pickerX = tab.x + 2 * m + titleW;
+    constexpr int viewW = 84;
+    f.view = random ? ui::Rect {} : ui::Rect { f.targets.x - m - viewW, topY, viewW, headerH };
+    f.namedPicker = { pickerX, topY, std::max (0, (random ? f.targets.x : f.view.x) - m - pickerX), headerH };
+    f.display = random ? ui::Rect { tab.x + m, midY, W - 2 * m, std::max (0, bandY - m - midY) } : ui::Rect { tab.x + m, tab.y + kPageCanvasY, kPageCanvasW, kPageCanvasH };
     // the blocks of the bottom band
-    const int n = random ? 1 : 3;   // the key follow has no block of its own: its two numbers stand in the RATE block
-    static const int wShape[3] = { 3, 4, 3 }, wRandom[1] = { 1 };
-    const int* wt = random ? wRandom : wShape;
+    const int n = 1;   // only the RND page has a bottom band (one block); the LFO page is the grid below
+    static const int wt[1] = { 1 };
     int sum = 0;
     for (int i = 0; i < n; ++i)
         sum += wt[i];
@@ -119,31 +100,30 @@ inline Full full (const ui::Rect& tab, bool random, bool keyActive, bool editSho
     };
     if (! random)
     {
-        const int kKnobH = 114;
-        const ui::Rect in0 = inner (0);
-        const int rw = std::min (in0.w * 45 / 100, in0.w - 172 - kGap);
-        f.rate = { in0.x, in0.y, rw, in0.h };
-        if (keyActive)
-            stack2 ({ in0.x, in0.y, rw, in0.h }, f.keyTranspose, f.keyTune);
-        const int sx = in0.x + rw + kGap, sw = in0.w - rw - kGap;
-        f.rise = { sx, in0.y, sw, kKnobH };
-        const ui::Rect smooth { sx, in0.bottom() - kKnobH, sw, kKnobH };
-        constexpr int buttonW = 72;
-        f.smoothArea = { smooth.x, smooth.y + 2, smooth.w, smooth.h - 2 };
-        f.smoothTime = { smooth.x + buttonW, smooth.y, smooth.w - buttonW, smooth.h };
-        const ui::Rect in = inner (1);
-        const int lw = 150, kx = in.x + lw + g, kw = in.w - lw - g, topH = 3 * th, kwHalf = (kw - g) / 2;
-        f.syncMode = { in.x, in.y, lw, topH };
-        f.mode = { in.x, in.y + topH + ui::kQLane, lw, in.h - topH - ui::kQLane };
-        f.phase = { kx, in.y, kwHalf, topH };
-        f.delay = { kx + kw - kwHalf, in.y, kwHalf, topH };
-        f.host = { kx, in.y + topH + ui::kQLane + std::max (0, (in.h - topH - ui::kQLane - th) / 2), kw, th };
-        const ui::Rect im = inner (2);
-        const int dlw = 120, dkx = im.x + dlw + g, dkw = im.w - dlw - g;
-        f.direction = { im.x, im.y, dlw, 3 * th };
-        f.swing = { dkx, im.y, dkw, kKnobH };
-        f.stereo = { dkx, im.bottom() - kKnobH, dkw, kKnobH };
-        f.mono = { im.x, im.y + 3 * th + ui::kQLane, dlw, im.h - 3 * th - ui::kQLane };
+        // The page: the curve on the left (the rectangle of the shape editor's canvas), a column on the right with TIMING and MOTION, a bottom row of seven vertical cells.
+        // The skin cells of `lfoNativeFullEditor` stand on these rectangles (tab coordinates + tab.y).
+        const int y0 = tab.y;
+        constexpr int rowY = 454, colX = 972;
+        auto slot = [&] (int i) {
+            const int width = i < 4 ? 196 : 144;
+            return ui::Rect { tab.x + (i < 4 ? 8 + i * 204 : 824 + (i - 4) * 152), y0 + rowY, width, ui::playrows::kDialH };
+        };
+        f.rate = slot (0);
+        f.phase = slot (1);
+        f.delay = slot (2);
+        f.rise = slot (3);
+        f.swing = slot (4);
+        f.stereo = slot (5);
+        const auto smooth = slot (6);
+        f.smoothArea = { smooth.x + 22, smooth.y - 6, 100, 40 };
+        f.smoothTime = { smooth.x, smooth.y + 36, smooth.w, smooth.h - 36 };
+        f.syncMode = { colX, y0 + 100, 96, 144 };
+        f.mode = { colX + 136, y0 + 100, 164, 174 };
+        f.host = { colX, y0 + 278, 196, 56 };
+        f.keyTranspose = { colX, y0 + 278, 148, 56 };
+        f.keyTune = { colX + 152, y0 + 278, 148, 56 };
+        f.direction = { colX, y0 + 368, 120, 84 };
+        f.mono = { colX + 136, y0 + 382, 96, 56 };
     }
     else
     {
@@ -154,7 +134,8 @@ inline Full full (const ui::Rect& tab, bool random, bool keyActive, bool editSho
             stack2 ({ in.x, in.y, rw, in.h }, f.keyTranspose, f.keyTune);
         const int x0 = in.x + rw + kGap, rest = in.right() - x0 - 2 * kGap;
         const int syncW = std::max (3 * 84, rest * 40 / 100), stereoW = std::max (112, rest * 18 / 100);
-        f.syncMode = { x0, in.y, syncW, lh };
+        // The three RND timing rows fill the band beside the RATE or DIVISION column.
+        f.syncMode = { x0, bandY + 10, syncW, 3 * th + 2 * kMargin };
         f.stereoToggle = { x0 + syncW + kGap, in.y, stereoW, lh };
         f.modeList = { x0 + syncW + stereoW + 2 * kGap, in.y, in.right() - (x0 + syncW + stereoW + 2 * kGap), lh };
     }

@@ -3,6 +3,7 @@
 # It caught what no other test did: the per-title popups retype the Play surface opener (playOscHeaderSelectorRoutedW288 -> playOscHeaderSelectorRoutedW288__oscillator).
 # Copyright (C) 2026 Safian Szabolcs
 # SPDX-License-Identifier: AGPL-3.0-or-later
+import json
 import shutil
 import subprocess
 import sys
@@ -38,11 +39,38 @@ class TestSkinPackageValidation(unittest.TestCase):
         return subprocess.run([sys.executable, str(VALIDATOR), *(args or ("--skin-only", "--check-display-bindings")), str(package)], capture_output=True, text=True)
 
     def test_repo_skin_passes_the_full_installer_validation_with_no_error(self):
-        # the installer's own invocation: no --skin-only; every schema / semantic rule (the list panel on every tab, ...) holds for the generated skin
+        # the installer's own invocation: no --skin-only; every schema / semantic rule holds for the generated skin
         with tempfile.TemporaryDirectory() as tmp:
             result = self.run_validator(self.stage_full(tmp), "--check-display-bindings")
         self.assertEqual(result.returncode, 0, result.stdout[-3000:] + result.stderr[-3000:])
         self.assertNotIn("ERROR", result.stdout + result.stderr)
+
+    def test_halo_line_width_requires_an_integer_token(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            package = self.stage(tmp)
+            tui = package / "Plugin Skins" / "TUI.json"
+            original = tui.read_text(encoding="utf-8")
+            halo = {
+                "version": 2,
+                "componentData": {"version": 1, "name": "Halo", "type": "HaloDisplay",
+                                  "data": {"version": 1, "lineWidth": 5}},
+                "handle remapping": {"version": 1, "map": []},
+                "bounds": {"version": 1, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Show",
+                           "whenVisible": "Always", "boundsType": "Absolute", "bounds": "222 524 94 94"},
+            }
+            marker = '"componentsData": ['
+            self.assertIn(marker, original)
+            for width in (5, 5.0):
+                with self.subTest(width=repr(width)):
+                    halo["componentData"]["data"]["lineWidth"] = width
+                    tui.write_text(original.replace(marker, marker + json.dumps(halo) + ",", 1), encoding="utf-8")
+                    result = self.run_validator(package, "--schema-only")
+                    output = result.stdout + result.stderr
+                    if type(width) is int:
+                        self.assertEqual(result.returncode, 0, output)
+                    else:
+                        self.assertNotEqual(result.returncode, 0, output)
+                        self.assertIn(".componentData.data.lineWidth: 5.0 must be a JSON integer literal", output)
 
     def test_package_rejects_unlisted_definition_file(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -54,12 +82,26 @@ class TestSkinPackageValidation(unittest.TestCase):
         self.assertIn("defs_unused.json", output)
         self.assertIn("not listed in TUI.json importFiles", output)
 
+    def test_package_rejects_a_symlinked_definition_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            package = self.stage(tmp)
+            definition = package / "Plugin Skins" / "defs_common.json"
+            outside = Path(tmp) / definition.name
+            definition.rename(outside)
+            try:
+                definition.symlink_to(outside)
+            except OSError as exc:
+                self.skipTest(f"cannot create symbolic links: {exc}")
+            result = self.run_validator(package, "--skin-only", "--schema-only")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("import file 'defs_common.json' must be a regular file", result.stdout + result.stderr)
+
     def test_full_validation_rejects_a_skin_without_the_list_container(self):
         with tempfile.TemporaryDirectory() as tmp:
             package = self.stage_full(tmp)
             skin = package / "Plugin Skins" / "defs_common.json"
             text = skin.read_text(encoding="utf-8")
-            marker = '"key": "nativeListOverlay"'   # the committed container is the popup (list.container = popup)
+            marker = '"key": "nativeListOverlay"'
             self.assertIn(marker, text)
             skin.write_text(text.replace(marker, '"key": "somethingElse"'), encoding="utf-8")
             result = self.run_validator(package, "--check-display-bindings")
@@ -84,7 +126,6 @@ class TestSkinPackageValidation(unittest.TestCase):
 
     def test_a_definition_or_picture_nothing_reaches_is_an_error(self):
         # reachability: the clean skin passes (test above); one added unreachable definition and one unreferenced PNG fail, each named
-        import json
         with tempfile.TemporaryDirectory() as tmp:
             package = self.stage(tmp)
             skins = package / "Plugin Skins"

@@ -1,4 +1,4 @@
-// Edit this file directly.
+// Macros tab bounds and card-local touch targets for the native skin.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #pragma once
@@ -11,24 +11,32 @@ namespace synthyboy_mpc::ui::macrocard
 {
 struct Point { int x, y; };
 
+// Generated card geometry. Run python3 -m components.native.macro_card.macro_card to refresh.
 inline constexpr int kCardW = 152;
-inline constexpr int kCardH = 238;
-
-inline constexpr Rect kNativeKnobRect { 29, 2, 94, 92 };
-inline constexpr Rect kNameHitRect { 4, 120, 144, 56 };
-inline constexpr Rect kTargetRect { 4, 178, 144, 56 };
+inline constexpr int kCardH = 274;
+inline constexpr Rect kNativeKnobRect { 28, 0, 96, 96 };
+inline constexpr Rect kNameHitRect { 4, 132, 144, 56 };
+inline constexpr Rect kTargetRect { 4, 189, 144, 80 };
 
 inline constexpr int kBarH = 64;
 inline constexpr Rect kTitleRect { 14, 4, 260, 56 };
 
-inline constexpr std::array<Point, 8> kCardPositions {{
-    { 8, 223 },
-    { 166, 223 },
-    { 324, 223 },
-    { 482, 223 },
-    { 646, 223 },
-    { 804, 223 },
-    { 962, 223 },
-    { 1120, 223 }
+inline constexpr std::array<Point, 16> kCardPositions {{
+    { 8, 66 },
+    { 167, 66 },
+    { 326, 66 },
+    { 485, 66 },
+    { 644, 66 },
+    { 803, 66 },
+    { 962, 66 },
+    { 1121, 66 },
+    { 8, 348 },
+    { 167, 348 },
+    { 326, 348 },
+    { 485, 348 },
+    { 644, 348 },
+    { 803, 348 },
+    { 962, 348 },
+    { 1121, 348 }
 }};
 } // namespace synthyboy_mpc::ui::macrocard

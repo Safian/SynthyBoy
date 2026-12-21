@@ -5,7 +5,7 @@ description: Measure SynthyBoy tab-switch latency (tap to overlay view arrival) 
 
 # Measure tab-switch latency on MPC Key 61 / XL
 
-Prerequisites: those of the `mpc-open-screen` skill. The tool uses `mpc-screen.py` for screen verification and footer reading, then measures tap-to-view-arrival latency over one multiplexed SSH connection (`ControlMaster`) by polling `/tmp/synthyboy-overlay-status.txt`.
+Use the [navigation prerequisites](../mpc-open-screen/SKILL.md#prerequisites). The tool verifies the screen and reads the footer with `mpc-screen.py`, then polls `/tmp/synthyboy-overlay-status.txt` on-device over multiplexed SSH.
 
 ```bash
 python3 .agents/skills/mpc-tab-latency/mpc-switch-latency.py [--device k61|xl] [--passes 2] [--pages 1,2] [--raw FILE]
@@ -17,7 +17,7 @@ python3 .agents/skills/mpc-tab-latency/mpc-switch-latency.py [--device k61|xl] [
 - The timed loop runs in ONE shell on the device (no SSH round trip in the timing). It measures tabs (another footer key) and sub-tabs (the same key again) as "tap until the plugin status names the new view" (detection grid 100 ms).
 
 ## Rules
-1. Shared device: take the device lock first, as in `mpc-open-screen` (the script itself does not).
+1. The script takes the device lock. Use `--no-lock` only if this session already holds it.
 2. No blind taps: the screen is confirmed through `mpc-screen.py` and the footer cells are read before tapping.
 3. Nothing is written into the repository; SSH control sockets live in `/tmp/`.
 4. Record a measured number as one row of `docs/measurements/measurements.csv`.

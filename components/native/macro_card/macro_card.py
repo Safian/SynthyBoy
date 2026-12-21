@@ -4,11 +4,13 @@
 import copy
 from pathlib import Path
 
-from components.native.button.button import action_art, action_button, entry, in_slot
-from components.native.level.level import FRAMES as SUB_DIAL_FRAMES, default_level_template, level_definition, write_strip
+from components.native.button.button import action_art, action_button, button, entry, in_slot, write_transparent_hit
+from components.native.level.level import FRAMES as SUB_DIAL_FRAMES, labelled_dial_definition, value_label, vertical_cell, write_strip
 from components.style import (
     argb as _style_argb,
     color as _style_color,
+    focus_ring_data,
+    native_font_em,
     opacity as _style_opacity,
     rgba as _style_rgba,
     size as _style_size,
@@ -23,17 +25,22 @@ except ImportError:
     Image = ImageDraw = ImageFont = None
 
 CARD_WIDTH, CARD_HEIGHT = _style_size('macro_card.width'), _style_size('macro_card.height')
-DIAL_RECT = tuple(_style_size('macro_card.dial_rect'))
-KNOB_RECT = tuple(_style_size('macro_card.knob_rect'))
-NATIVE_KNOB_RECT = tuple(_style_size('macro_card.native_knob_rect'))
-NAME_RECT = tuple(_style_size('macro_card.name_rect'))
-NAME_HIT_RECT = tuple(_style_size('macro_card.name_hit_rect'))
-VALUE_RECT = tuple(_style_size('macro_card.value_rect'))
+# The dial of the card is the standard vertical cell without its caption (the card shows the name in a field of its own below the dial): the knob and the value
+# come from `level.vertical_cell`, the name field stands `macro_card.name_gap` px under the cell.
+_CELL_RECTS, _CELL_STYLE, _CELL_SIZE = vertical_cell(_style_size('macro_card.width'), caption=False)
+DIAL_RECT = (0, 0, *_CELL_SIZE)
+KNOB_RECT = _CELL_RECTS["knob"]
+NAME_RECT = ((CARD_WIDTH - _style_size('macro_card.name_size')[0]) // 2, DIAL_RECT[3] + _style_size('macro_card.name_gap'), *_style_size('macro_card.name_size'))
+VALUE_RECT = _CELL_RECTS["value"]
 TARGET_FACE_SIZE = tuple(_style_size('macro_card.target_face_size'))
-# The card as the skin places it (CARD_WIDTH x CARD_HEIGHT on the Macros page c16081d9a): the dial 24 px down, the target button 232 px down with a 104 px hit area;
-# render_macro_card and the catalogue preview draw exactly this layout. DIAL_RECT is the focus rect inside the level definition.
-SKIN_DIAL_RECT = tuple(_style_size('macro_card.skin_dial_rect'))
-SKIN_TARGET_RECT = tuple(_style_size('macro_card.skin_target_rect'))
+# The compact native card uses the shared level definition and an inset target button.
+# render_macro_card and the catalogue preview draw the skin layout. DIAL_RECT is the focus rect inside the level definition.
+SKIN_DIAL_RECT = DIAL_RECT
+_ACTION_X = (CARD_WIDTH - TARGET_FACE_SIZE[0]) // 2
+NAME_HIT_RECT = (_ACTION_X, DIAL_RECT[3], TARGET_FACE_SIZE[0], _style_size("height.high"))
+# Separate native target presses from the last overlay rename pixel on scaled panels.
+_TARGET_TOP = NAME_HIT_RECT[1] + NAME_HIT_RECT[3] + _style_size("macro_card.target_gap")
+SKIN_TARGET_RECT = (_ACTION_X, _TARGET_TOP, TARGET_FACE_SIZE[0], _style_size("macro_card.target_height"))
 SUB_DIAL_SIZE = KNOB_RECT[2]
 DEFAULT_MACRO_DIAL_RECTS = {
     "focus": DIAL_RECT,
@@ -44,36 +51,27 @@ DEFAULT_MACRO_DIAL_RECTS = {
 FONT_FILE = _shared_font_path()
 
 
-def semibold(size):
+def contract_geometry():
+    """The card-local C++ bounds for the overlay, in skin coordinates."""
+    lines = [f"inline constexpr int kCardW = {CARD_WIDTH};", f"inline constexpr int kCardH = {CARD_HEIGHT};"]
+    for key, rect in (("kNativeKnobRect", KNOB_RECT), ("kNameHitRect", NAME_HIT_RECT), ("kTargetRect", SKIN_TARGET_RECT)):
+        lines.append(f"inline constexpr Rect {key} {{ {', '.join(map(str, rect))} }};")
+    return "\n".join(lines)
+
+
+def bold(size):
     if ImageFont is None or not FONT_FILE.is_file():
         return None
     return ImageFont.truetype(str(FONT_FILE), size)
 
 
-def macro_level_definition(template=None, skins_dir=None, rects=None, *, include_name=True):
-    """Lay out the shared LEVEL dial in the MacroCard."""
-    template = copy.deepcopy(template) if template is not None else default_level_template()
-    if not any(c["componentData"]["name"] == "name" for c in template["componentsData"]):
-        caption = next(c for c in default_level_template()["componentsData"] if c["componentData"]["name"] == "name")
-        template["componentsData"].append(caption)
-    level = level_definition(template, skins_dir, rects or DEFAULT_MACRO_DIAL_RECTS)
-    for state in ("focussed", "unfocussed"):
-        level["backgroundData"][state].update(colour=_style_argb("ink.black", 0), image="")
-    for c in level["componentsData"]:
-        name = c["componentData"]["name"]
-        if name in ("name", "value"):
-            rect = NAME_RECT if name == "name" else VALUE_RECT
-            c["bounds"]["bounds"] = "%d %d %d %d" % rect
-            style = c["componentData"]["data"]["textStyle"]
-            style["justification"] = "horizontallyCentred verticallyCentred"
-            style["font"]["height"] = float(_style_size("macro_card.sub_dial_definition.style.font.height"
-                                                        if name == "name" else "macro_card.sub_dial_definition.value"))
-    if not include_name:
-        level["componentsData"] = [c for c in level["componentsData"] if c["componentData"]["name"] != "name"]
-    return level
+def macro_level_definition(skins_dir=None, *, include_name=True):
+    """The dial of the MacroCard: the standard vertical cell (`level.vertical_cell`, without its caption); `include_name` adds the name field below it (`NAME_RECT`), as the catalogue preview shows it."""
+    rects = {"focus": DIAL_RECT, "knob": KNOB_RECT, "value": VALUE_RECT, **({"name": NAME_RECT} if include_name else {})}
+    return labelled_dial_definition(rects, polarity="UniPolar", skins_dir=skins_dir, focus=True, ring_focus="No", justification="horizontallyCentred verticallyCentred", **_CELL_STYLE)
 
 
-def build_macro_card_definition(skins_dir, action_text="NO TARGET", *, level_type="macroSubLevel"):
+def build_macro_card_definition(skins_dir, *, level_type="macroSubLevel"):
     """Build the card entry. Use build_macro_card_definitions to export the complete standalone skin definitions."""
     level = entry(
         "level",
@@ -81,15 +79,22 @@ def build_macro_card_definition(skins_dir, action_text="NO TARGET", *, level_typ
         {"version": 1, "handleName": "Data"},
         SKIN_DIAL_RECT,
     )
-    target = action_button(
-        SimpleNamespace(skins_dir=Path(skins_dir)),
-        "target",
-        (SKIN_TARGET_RECT[0], SKIN_TARGET_RECT[1], *TARGET_FACE_SIZE),   # the face picture keeps the 144 x 56 button size ...
-        "Target",
-        text=action_text,
-        width=None,
-    )
-    target["bounds"]["bounds"] = " ".join(map(str, SKIN_TARGET_RECT))   # ... while the skin card gives the button the 104 px tall hit area
+    # The existing shared button art supplies the face; the host Label draws current
+    # assignment state, and the shared transparent hit button owns the gesture.
+    face_asset = action_button(
+        SimpleNamespace(skins_dir=Path(skins_dir)), "target face",
+        (SKIN_TARGET_RECT[0], SKIN_TARGET_RECT[1], *TARGET_FACE_SIZE),
+        "Target", text=" ", width=TARGET_FACE_SIZE[0], height=TARGET_FACE_SIZE[1],
+    )["componentData"]["data"]["onImage"]
+    face = entry("target face", "Image", {"version": 2, "imageType": "Regular",
+                 "colour": _style_argb("ink.black", 0), "image": face_asset},
+                 SKIN_TARGET_RECT, focus="No")
+    label = value_label("target text", SKIN_TARGET_RECT,
+                        height=_style_size("macro_card.sub_dial_definition.style.font.height"))
+    label["componentData"]["data"]["handleName"] = "TargetText"
+    label["componentData"]["data"]["textStyle"]["colour"] = _style_argb("text.icon")
+    target = button("target", SKIN_TARGET_RECT, write_transparent_hit(skins_dir),
+                    remaps=(("Data", "Target"),))
     background = {"version": 1, "colour": _style_argb("ink.black", 0), "image": ""}
     return {
         "version": 2,
@@ -97,17 +102,17 @@ def build_macro_card_definition(skins_dir, action_text="NO TARGET", *, level_typ
         "backgroundData": {"version": 1, "focussed": background.copy(), "unfocussed": background},
         "ignoreMousePresses": False,
         "disableCoarseDataWheel": False,
-        "componentsData": [level, target],
+        "componentsData": [level, face, label, target],
     }
 
 
 def build_macro_card_definitions(
-    skins_dir, action_text="NO TARGET", dial_template=None, *, include_name=True, level_type="macroSubLevel"
+    skins_dir, *, include_name=True, level_type="macroSubLevel"
 ):
     """Export both SDK definitions and all images required by a standalone MacroCard."""
     return {
-        level_type: macro_level_definition(dial_template, skins_dir, include_name=include_name),
-        "macroCard": build_macro_card_definition(skins_dir, action_text, level_type=level_type),
+        level_type: macro_level_definition(skins_dir, include_name=include_name),
+        "macroCard": build_macro_card_definition(skins_dir, level_type=level_type),
     }
 
 
@@ -117,16 +122,17 @@ def build_skin_definitions(skins_dir):
 
 
 def build_macro_card_instance(
-    name, param_idx, rect, *, target_handle, caption=None, card_type="macroCard", root_gate=None, gates=()
+    name, param_idx, rect, *, target_handle, target_text_handle, caption=None, card_type="macroCard", root_gate=None, gates=()
 ):
     """Bind the continuous value and target action independently for each card."""
-    if not target_handle or param_idx < 0:
-        raise ValueError("The macro parameter and target action must both be supplied")
+    if not target_handle or not target_text_handle or param_idx < 0:
+        raise ValueError("The macro parameter, target action and target text must all be supplied")
     model = f"Parameter {param_idx}"
     handles = (
         ("Data", model),
         ("Caption", f"WithName[{caption}]/" + model if caption else model),
         ("Target", target_handle),
+        ("TargetText", target_text_handle),
     )
     return entry(
         name,
@@ -141,13 +147,13 @@ def build_macro_card_instance(
 
 def expected_instance(entry, index):
     """What `build_macro_card_instance` makes of a skin card entry (`entry`, its index among the cards): the entry's own name, type, rect, gates and handles
-    (`Data`, the caption name of `Caption`, `Target`). The generator's `--check` compares the hand-placed skin cards with this."""
+    (`Data`, the caption name of `Caption`, `Target`, `TargetText`). The generator's `--check` compares the hand-placed skin cards with this."""
     handles = {item["key"]: item["value"] for item in entry["handle remapping"]["map"]}
     caption = handles["Caption"]
     bounds = entry["bounds"]
     return build_macro_card_instance(
         entry["componentData"]["name"], int(handles["Data"].rsplit(" ", 1)[1]), tuple(int(v) for v in bounds["bounds"].split()),
-        target_handle=handles["Target"], card_type=entry["componentData"]["type"],
+        target_handle=handles["Target"], target_text_handle=handles["TargetText"], card_type=entry["componentData"]["type"],
         caption=caption[len("WithName["):caption.index("]/")] if caption.startswith("WithName[") else None,
         gates=tuple(bounds.get("additionalInvalidatingHandles", ())),
     )
@@ -191,9 +197,9 @@ def render_macro_card(
     )
     name_bounds = [int(v) for v in name_comp["bounds"]["bounds"].split()]
     name_style = name_comp["componentData"]["data"]["textStyle"]
-    name_font_size = round(name_style["font"]["height"])
+    name_font_size = round(native_font_em(name_style["font"]["height"]))
     name_colour_hex = "#" + name_style["colour"][-6:]
-    f_name = semibold(name_font_size)
+    f_name = bold(name_font_size)
     if f_name is None:
         raise FileNotFoundError(f"Font file not found: {FONT_FILE}")
     y_name = SKIN_DIAL_RECT[1] + name_bounds[1] + name_bounds[3] // 2
@@ -208,9 +214,9 @@ def render_macro_card(
     )
     val_bounds = [int(v) for v in val_comp["bounds"]["bounds"].split()]
     val_style = val_comp["componentData"]["data"]["textStyle"]
-    val_font_size = round(val_style["font"]["height"])
+    val_font_size = round(native_font_em(val_style["font"]["height"]))
     val_colour_hex = "#" + val_style["colour"][-6:]
-    f_val = semibold(val_font_size)
+    f_val = bold(val_font_size)
     if f_val is None:
         raise FileNotFoundError(f"Font file not found: {FONT_FILE}")
     y_val = SKIN_DIAL_RECT[1] + val_bounds[1] + val_bounds[3] // 2
@@ -219,22 +225,25 @@ def render_macro_card(
     else:
         draw.text((val_bounds[0], y_val), f"{round(percent)}%", font=f_val, fill=val_colour_hex, anchor="lm")
 
-    # 4. Action button (content-sized face in reading column slot)
-    btn_colour = _style_color("text.icon")
-    btn_face = action_art(text=target or "NO TARGET", width=button_width, colour=btn_colour)
-    btn_slot = in_slot(btn_face, (SKIN_TARGET_RECT[2], SKIN_TARGET_RECT[3]))   # centred in the 104 px hit area, as the skin card shows it
-    card.alpha_composite(btn_slot, (SKIN_TARGET_RECT[0], SKIN_TARGET_RECT[1]))
+    # 4. Preview the actual native face and its separate live Label.
+    face = action_art(text=" ", width=button_width or TARGET_FACE_SIZE[0], height=TARGET_FACE_SIZE[1])
+    face = in_slot(face, TARGET_FACE_SIZE).resize((SKIN_TARGET_RECT[2], SKIN_TARGET_RECT[3]), Image.Resampling.LANCZOS)
+    card.alpha_composite(face, (SKIN_TARGET_RECT[0], SKIN_TARGET_RECT[1]))
+    f_target = bold(round(native_font_em(_style_size("macro_card.sub_dial_definition.style.font.height"))))
+    draw.text((SKIN_TARGET_RECT[0] + SKIN_TARGET_RECT[2] // 2,
+               SKIN_TARGET_RECT[1] + SKIN_TARGET_RECT[3] // 2),
+              target or "NO TARGET", font=f_target, fill=_style_color("text.icon"), anchor="mm")
 
     return card
 
 
-def render_macro_preview(output_path, dial_template=None):
+def render_macro_preview(output_path):
     """Renders authentic 3-card comparison preview and saves to output_path."""
     if Image is None:
         raise RuntimeError("Pillow is required for render_macro_preview")
     samples = [
-        ("MACRO 1", 50, "F1 CUTOFF"),
-        ("MACRO 2", 75, "F1 RES (+2)"),
+        ("MACRO 1", 50, "1 TARGET"),
+        ("MACRO 2", 75, "3 TARGETS"),
         ("MACRO 3", 0, "NO TARGET"),
     ]
 
@@ -247,7 +256,7 @@ def render_macro_preview(output_path, dial_template=None):
 
     with tempfile.TemporaryDirectory() as td:
         skins_dir = Path(td)
-        level_def = macro_level_definition(dial_template, skins_dir)
+        level_def = macro_level_definition(skins_dir)
         strip_path = skins_dir / "play_sub_level_90.png"
         write_strip(strip_path, SUB_DIAL_SIZE)   # the preview's own strip: the skin's dial is the layered type
         with Image.open(strip_path) as strip_im:
@@ -278,10 +287,10 @@ def render_catalog(output_path=None):
     target = Path(output_path) if output_path is not None else Path(__file__).resolve().parent / "img" / "catalog-macro-card.png"
     target.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as td:
-        level_def = macro_level_definition(None, Path(td))
+        level_def = macro_level_definition(Path(td))
         write_strip(Path(td) / "play_sub_level_90.png", SUB_DIAL_SIZE)
         with Image.open(Path(td) / "play_sub_level_90.png") as strip:
-            render_macro_card(level_def, strip, "MACRO 1", 50, "F1 CUTOFF", width=CARD_WIDTH, height=CARD_HEIGHT).save(target)
+            render_macro_card(level_def, strip, "MACRO 1", 50, "1 TARGET", width=CARD_WIDTH, height=CARD_HEIGHT).save(target)
     return target
 
 
@@ -290,7 +299,6 @@ __all__ = [
     "CARD_HEIGHT",
     "DIAL_RECT",
     "KNOB_RECT",
-    "NATIVE_KNOB_RECT",
     "NAME_RECT",
     "NAME_HIT_RECT",
     "VALUE_RECT",
@@ -300,7 +308,7 @@ __all__ = [
     "SUB_DIAL_SIZE",
     "DEFAULT_MACRO_DIAL_RECTS",
     "FONT_FILE",
-    "semibold",
+    "bold",
     "macro_level_definition",
     "build_skin_definitions",
     "build_macro_card_definition",
@@ -316,3 +324,8 @@ __all__ = [
 
 if __name__ == "__main__":
     render_catalog()
+    contract = Path(__file__).resolve().parents[3] / "shell-mpc/ui/macro_card_contract.h"
+    text = contract.read_text(encoding="utf-8")
+    start = text.index("inline constexpr int kCardW")
+    end = text.index("inline constexpr int kBarH", start)
+    contract.write_text(text[:start] + contract_geometry() + "\n\n" + text[end:], encoding="utf-8")

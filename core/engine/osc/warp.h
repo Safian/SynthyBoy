@@ -152,7 +152,7 @@ inline float remapParts (const float* curve, float p, float a, int parts) noexce
 }
 
 /** The imported Bend phase map: the circle map theta = 1/2 + atan (P tan (pi (p - 1/2))) / pi (fixed points 0 and 1/2; P above 1 is slow at the ends and fast in the middle: Bend +, P
-    below 1 the reverse: Bend -). Measured on a sine table, P = 1 / (1 - 0.8 a) for Bend +, 1 - 0.8 a for Bend -, Bend +/- is Bend + for a < 1/2 and Bend - above with the amount 1 - 2 a / 2 a - 1 (m-575). */
+    below 1 the reverse: Bend -). Measured on a sine table, P = 1 / (1 - 0.8 a) for Bend +, 1 - 0.8 a for Bend -, Bend +/- is Bend + for a < 1/2 and Bend - above with the amount 1 - 2 a / 2 a - 1. */
 inline float importedBendPhase (float p, float P, bool fast) noexcept
 {
     const float s = fast ? fastmath::sinCycles (0.5f * p) : std::sin (0.5f * kTwoPif * p);
@@ -235,7 +235,7 @@ inline float warpPhase (int type, float p, float a, float ph, float m, float& wi
 }
 
 /** Gain of an oscillator signal read as a warp modulator (the _OSC and _OSC2 entries) of the imported mode, relative to the unit oscMono the Sub gives: measured on a sine
-    modulator of table amplitude 1, kAM_OSC reads 1 + 2.009 a m and kRM_OSC (1 - a) + 2.009 a m against 1.371 a m before the gain (m-578). */
+    modulator of table amplitude 1, kAM_OSC reads 1 + 2.009 a m and kRM_OSC (1 - a) + 2.009 a m against 1.371 a m before the gain. */
 inline constexpr float classicOscCrossGain = 1.465f;
 
 /** Imported classic AM / RM cross-modulation depth and formula: slot 1 (s == 0) scales modulator by 2 * 0.989 and slot 2 (s == 1) by 3 * 0.989 (1.5x);
@@ -324,7 +324,7 @@ inline float warpSample (int type, float y, float a, float m, bool fast = false)
         case kWarpDistSoftSatClassic:
             return classicSoftSatTransfer (y, a);
         case kWarpDistSoftClipClassic:
-            return classicSoftClipTransfer (y, a); // the source Soft Clip: one curve of the input scaled by 1 + 3 a^3 (m-320, m-524)
+            return classicSoftClipTransfer (y, a); // the source Soft Clip: one curve of the input scaled by 1 + 3 a^3
         case kWarpDistDiode2Classic:
             return classicDiode2Transfer (y, a);
         case kWarpDistDiode1Classic:
@@ -385,24 +385,39 @@ inline int warpEvents (int type, float a, WarpEvent* out, bool classic = false) 
     }
 }
 
-/** The warps whose table read is band-limited to 2.0 at 4x: the sample-domain warps and the phase warps Flip, Mirror and Pulse (their mean alias level falls by 7.5 .. 11.8 dB, m-117;
-    the two Sync warps keep 3.2: a high Sync loses up to 10.7 dB of harmonic level at the top notes). */
-inline bool warpReadsAt2 (int type) noexcept
+/** The band limit of the table read of one warp at 4x, as a factor of the host rate; 3.2 for a warp without a measured better value. A sample-domain or phase warp that acts
+    as a nonlinearity on the table read mixes what folds inside the 4x stream (everything above its Nyquist, 2.0) into the audible band, and the oversampling literature band-limits
+    the input of the nonlinearity to the original Nyquist (0.5), not to the oversampled one (Kahles, Esqueda, Valimaki, JAES 2019, Sec. 1). The value of each warp is the lowest of 0.6, 1.0,
+    1.5, 2.0 whose largest change of the harmonic level against 3.2 stays within 0.5 dB over 25 notes at amounts 50 % and 90 % (agent recommendation; the sweep: m-685, test
+    alias_warp_band_sweep_report): the alias level falls with the limit (Hard Clip 50 %: -53.4 dB at 3.2, -60.6 at 2.0, -80.3 at 0.6) and the harmonic level moves little. The two Sync
+    warps keep 3.2: a high Sync loses 10.7 dB of harmonic level at every lower limit (the first level of the measured top notes). */
+inline double warpBandLimitOf (int type) noexcept
 {
-    return warpIsSampleDomain (type) || type == kWarpFlip || type == kWarpMirror || type == kWarpPulse;
+    switch (type)
+    {
+        case kWarpQuantize:       return 1.5;
+        case kWarpDistLinearFold: return 2.0;
+        case kWarpDistSineFold:   return 1.0;
+        case kWarpDistRectify:    return 1.0;
+        case kWarpDistSineShaper: return 1.5;
+        case kWarpFlip:           return 2.0;
+        case kWarpMirror:         return 2.0;
+        case kWarpPulse:          return 1.5;
+        default: break;
+    }
+    return warpIsSampleDomain (type) ? 0.6 : 3.2;
 }
 
-/** The factor of the host rate that the wavetable is band-limited to before the warps of the oversampled path: 1.0 at 2x (the Nyquist of the 2x stream), at 4x 3.2
-    (what lies between 2.0 and 3.2 folds inside the 4x stream to 0.8 .. 2.0, which the decimator removes) and 2.0 when a
-    sample-domain warp follows the table read or one of the phase warps Flip, Mirror, Pulse is on (warpReadsAt2 ()): it would mix the folded harmonics into the audible band (measured: docs/dsp-knowledge/antialiasing.md, m-117, m-118;
-    core/tests/test_alias_warp_band.cpp). aa::kBandLimit switched off gives 3.2 for those too (tests and measurements). */
+/** The factor of the host rate that the wavetable is band-limited to before the warps of the oversampled path: 1.0 at 2x (the Nyquist of the 2x stream), at 4x the lower of the
+    two slots' warpBandLimitOf () (the table level is shared by both, and the one that is the nonlinearity needs the low one). aa::kBandLimit switched off gives 3.2 (tests and
+    measurements). */
 inline double warpBandLimitFactor (int w0, int w1, bool lowWarp) noexcept
 {
     if (lowWarp)
         return 1.0;
-    if ((warpReadsAt2 (w0) || warpReadsAt2 (w1)) && (synthyboy::aa::off() & synthyboy::aa::kBandLimit) == 0)
-        return 2.0;
-    return 3.2;
+    if ((synthyboy::aa::off() & synthyboy::aa::kBandLimit) != 0)
+        return 3.2;
+    return std::min (warpBandLimitOf (w0), warpBandLimitOf (w1));
 }
 } // namespace synth
 } // namespace synthyboy

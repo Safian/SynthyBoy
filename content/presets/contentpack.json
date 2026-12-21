@@ -36,8 +36,8 @@
     },
     {
       "path": "Bass/comb_metal_bass.sbpreset",
-      "sha256": "adf372c85d601d47c9adc8aa752fd58a111f5c6eba1aee27ae62f61e369a1235",
-      "size": 1251
+      "sha256": "039e6f2730f49b3a8042270f74953131d2b8efef5caca0da1a95245be9445a0b",
+      "size": 1245
     },
     {
       "path": "Bass/custom_shape_wobble.sbpreset",
@@ -196,8 +196,8 @@
     },
     {
       "path": "FX/breath_of_machines.sbpreset",
-      "sha256": "f7b52fb7091dd7bfcf9de407bd63bdccbadcd72b90170dac1e4ee6485b6b1004",
-      "size": 2501
+      "sha256": "e419c8f621df37b94656cfc9ea9ecf131483b0044eabe55e280c4fb817b57a59",
+      "size": 2497
     },
     {
       "path": "FX/cosmic_teleport.sbpreset",
@@ -306,8 +306,8 @@
     },
     {
       "path": "Keys/classic_organ.sbpreset",
-      "sha256": "5c8614aa473a47146108377be504cce7990dd224c4cbe474d9a2b900052a1e7c",
-      "size": 1441
+      "sha256": "947dc54c0b5aaa04362964f1305bc6dae878867e1bbbc7abc46f653a7d636241",
+      "size": 1436
     },
     {
       "path": "Keys/clavinet_funk.sbpreset",
@@ -646,8 +646,8 @@
     },
     {
       "path": "Pad/comb_reso_swell.sbpreset",
-      "sha256": "d935357561585f4764e31a58add6d829b49eeff20db843ab635c7297f9bf9360",
-      "size": 1304
+      "sha256": "b4b4bfe5b52bd6c57b1876231a566b3d833bdc25a526f9aa6edfb1ab1f9db900",
+      "size": 1299
     },
     {
       "path": "Pad/dark_cinema_drone.sbpreset",
@@ -836,8 +836,8 @@
     },
     {
       "path": "Pluck/comb_zither.sbpreset",
-      "sha256": "5b1f2079ec8b50afc49c000d41faece8a8ce433f6119c4849dba4be152225376",
-      "size": 1102
+      "sha256": "ad0dde1f94c4ad7028ea87bf421afcfd3ba2951ae9d5bee49aff967d0323eefd",
+      "size": 1095
     },
     {
       "path": "Pluck/digital_glass_tap.sbpreset",
@@ -931,7 +931,7 @@
     },
     {
       "path": "index.json",
-      "sha256": "dfd6b8d0ba363b7508da294a6dde9c72d4506b3e4a9909f1ee79ba341ec5f282",
+      "sha256": "5543c861b11561c74c6810012bab7771eacfdf792190b02555ec206a284e59c4",
       "size": 33547
     }
   ]

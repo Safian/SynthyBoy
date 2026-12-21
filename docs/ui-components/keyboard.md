@@ -1,34 +1,34 @@
 # Native Keyboard (Component & Overlay)
 
-The native on-screen touch keyboard component for standalone Akai MPC hardware (MPC Key 61, MPC XL), designed for Macro renaming and LFO shape naming without third-party text-loss issues.
+The Key 61 and XL use the native keyboard for macro names and LFO shapes.
 
 Source: `components/native/keyboard/keyboard.py`; catalogue entry: `components/native/keyboard/catalog.json`; plugin side: `shell-mpc/native_text_entry.h`; tests: `scripts/tests/test_native_keyboard.py`.
 
 ## Background & Architecture
 
-As shown by the disassembly of the host (`skin-host-behaviour.md`, "TextEditOverlay") and stated in AGENTS.md, the host `TextEditOverlay` drops typed text for third-party VST parameters on standalone hardware because `PluginWrapperElement` returns false for the text setter capability (`+0x98`).
+The XL host rejects plugin text setters. Key 61 support is unconfirmed. See [host text paths](../dsp-knowledge/native-text-entry.md).
 
 The solution is a host-native on-screen keyboard built entirely from shared native `Button`, `Image`, and `Label` components. Each key press dispatches a key code float to a dedicated plugin parameter (`TextEdit Key`). The plugin updates its internal buffer and caret, incrementing the counter on `TextEdit Text`, which causes the host `Label` to re-read and display the updated string immediately.
 
 ## Layout & Specifications
 
-- **Overlay Bounds**: Full-screen modal overlay `1280 × 800` (`"native keyboard overlay"`).
+- **Overlay bounds**: `0 8 1280 620` in the tab.
 - **Panel Bounds**: `(164, 220, 952, 340)` centered horizontally, styled with `surface.panel` and `control.border`.
-- **Key Dimensions**: Keys are `40 px` high (`height.intermediate` from `components/sizes.json`) with `8 px` gaps.
+- **Key Dimensions**: Keys and the header close button use `height.medium` from `components/sizes.json`. The external context label sits above the editable value. Key rows use `gap.column` for spacing.
 - **4 Key Rows (QWERTY layout)**:
-  - **Row 1** (`y = 320`): 10 keys (`80 px` wide, `x = 204..996`).
+  - **Row 1**: 10 keys (`80 px` wide, `x = 204..996`).
     - Layer 0: `q w e r t y u i o p`
     - Layer 1: `Q W E R T Y U I O P`
     - Layer 2: `1 2 3 4 5 6 7 8 9 0`
-  - **Row 2** (`y = 368`): 9 keys (`80 px` wide, indented `44 px`, `x = 248..952`).
+  - **Row 2**: 9 keys (`80 px` wide, indented `44 px`, `x = 248..952`).
     - Layer 0: `a s d f g h j k l`
     - Layer 1: `A S D F G H J K L`
     - Layer 2: `! @ # $ % & * ( )`
-  - **Row 3** (`y = 416`): Shift/Layer (`124 px`), 7 keys (`80 px`), Backspace (`124 px`).
+  - **Row 3**: Shift/Layer (`124 px`), 7 keys (`80 px`), Backspace (`124 px`).
     - Layer 0: `SHIFT`, `z x c v b n m`, `BKSP`
     - Layer 1: `SHIFT` (highlighted active), `Z X C V B N M`, `BKSP`
     - Layer 2: `ABC`, `- _ / : ; , .`, `BKSP`
-  - **Row 4** (`y = 464`): Layer Toggle (`120 px`), CLEAR (`100 px`), SPACE (`360 px`), CANCEL (`120 px`), OK (`140 px`).
+  - **Row 4**: Layer Toggle (`120 px`), CLEAR (`100 px`), SPACE (`360 px`), CANCEL (`120 px`), OK (`140 px`).
     - Layer 0/1: `?123` switches to symbols.
     - Layer 2: `ABC` switches back to letters.
     - Common controls: `CLEAR` (code 97), `SPACE` (code 1), `CANCEL` (code 99), `OK` (code 98, cyan accent).
@@ -41,6 +41,7 @@ Layers are toggled using the official SDK local variable radio group:
   - `IndexedEnabling/0/3/Local/3/layer` for lowercase keys.
   - `IndexedEnabling/1/3/Local/3/layer` for uppercase keys.
   - `IndexedEnabling/2/3/Local/3/layer` for symbol keys.
+  - `RangedEnabling/0/1/3/Local/3/layer` for the one ?123 key shared by both letter layers. The ABC key returns to lowercase from the symbol layer.
 - Common keys (`BKSP`, `CLEAR`, `SPACE`, `CANCEL`, `OK`, Title, Text Box) are ungated and remain visible across all layers.
 
 ## Key Code Protocol
@@ -55,10 +56,13 @@ All key buttons belong to a radio group bound to `ResetOnGestureEnd/Parameter <T
 
 ## Plugin-Side Handles (appended after the last handle block, `shell-mpc/native_ui_params.h`: `kTextEdit`)
 
-1. **`TextEdit Context`** (`kTextEditContext`): 0..10 (0 = closed, 1..8 = Macro 1..8, 9 = Shape Save As, 10 = Shape Rename). Display string: the title ("NAME MACRO 1"). The instances show the keyboard while it is in range.
-2. **`TextEdit Key`** (`kTextEditKey`): 0..99, `ResetOnGestureEnd`. The plugin debounces 250 ms per key (the host delivers one tap as two press events).
+1. **`TextEdit Context`** (`kTextEditContext`): 0..18 (0 = closed, 1..16 = Macro 1..16, 17 = Shape Save As, 18 = Shape Rename). Display string: the title ("NAME MACRO 1"). The instances show the keyboard while it is in range.
+2. **`TextEdit Key`** (`kTextEditKey`): 0..99, `ResetOnGestureEnd`. The plugin debounces each key independently ([m-688](../measurements/README.md#m-688)).
 3. **`TextEdit Text`** (`kTextEditText`): read-only. Display string: the text and the caret (the end of it when it does not fit the 31 bytes of the host).
 
 ## Skin
 
-ONE definition `native keyboard overlay` in `skin/defs_common.json` (built by `build_keyboard_overlay_definition`, an inline modal component, `ignoreMousePresses: false`), 16 instances named `Native Keyboard` (Macros and Play in `skin/TUI.json`; LFO 1-10 and RND 1-4 in `skin/defs_lfo.json`), bounds `0 0 1280 628`, gated by `RangedEnabling/<1|9>/<8|10>/11/Parameter <kTextEditContext>`. The definition and the `native_kbd_*.png` pictures are generated by `scripts/sync-skin-from-components.py` (registry `components/native/skin-sync.json`, builder `build_skin_definitions`; the two instances are checked against `expected_instance`). The host handles come from `components/native/host_params/host_params.py` (the C++ headers compiled into a probe: `hostmap::kNativeUiBase` + `nativeui::kTextEditContext/Key/Text`), never from numbers copied into the component.
+`scripts/sync-skin-from-components.py` generates `native keyboard overlay` in `skin/defs_common.json` and its `native_kbd_*.png` assets. The inline modal receives input (`ignoreMousePresses: false`). `host_params.py` resolves the three handles from C++ symbols.
+
+- Macros in `skin/TUI.json` uses contexts 1–16.
+- LFO 1–10 share the `lfoScreenTop3` instance in `skin/defs_lfo.json` for contexts 17–18. Play and RND have no keyboard instance.

@@ -15,7 +15,7 @@ namespace synthyboy_mpc { namespace overlay { namespace oscspec {
 enum class K : uint8_t { Dial, Choice, Toggle, Number, List, Mask, Page };   // List: a short list (all options visible); Mask: the twelve notes of the transpose snap; Page: a button that opens another detail page (`key` is its token, osc_ui.h pageOfToken; no parameter, no Q slot)
 /** The state a control is shown in (Always: every state); the owner evaluates them from the parameters of the oscillator. */
 enum class Cond : uint8_t { Always, LoopOn, SliceAuto, SliceManual, SliceAny, KeytrackOn, DensSync, DensGrains, LenSync, LenPercent, RemapOn, FltOn, SpecYAxis, GranYAxis, TrackOff, TempoLen, NotSub, TrackOffNotSub, Count };
-struct Ctl { K kind; const char* label; const char* key; Cond cond; uint8_t weight; };
+struct Ctl { K kind; const char* label; const char* key; Cond cond; uint8_t weight; bool readOnly = false; };
 struct Block { const char* title; uint8_t row, first, n; };
 struct Spec
 {
@@ -27,7 +27,7 @@ struct Spec
     int rows;               // rows of blocks
 };
 
-enum PageId { kWtMap = 16, /* 17: reserved */ kSampleRegion = 18, kSampleSlice = 19, kGrain = 20, kSpecFilter = 21, kSpecScan = 22, kFirstPage = 16, kLastPage = 22 };
+enum PageId { kWtMap = 16, /* 17: reserved */ kSampleRegion = 18, kSampleSlice = 19, kGrain = 20, kSpecFilter = 21, kSpecScan = 22 };
 
 // ---- Wavetable: MAP (the remap curve of the frame position and the spectral morph)
 constexpr Ctl kWtMapCtls[] = {
@@ -44,7 +44,7 @@ constexpr Ctl kSampleRegionCtls[] = {
 };
 constexpr Block kSampleRegionBlocks[] = { { "REGION", 0, 0, 4 }, { "LOOP", 0, 4, 4 }, { "LOOP OPTIONS", 1, 8, 2 }, { "EDIT", 1, 10, 3 } };
 constexpr Ctl kSampleSliceCtls[] = {
-    { K::List, "MODE", "sample.slice_mode", Cond::Always, 3 }, { K::Dial, "THRESHOLD", "sample.slice_threshold", Cond::SliceAuto, 1 }, { K::Dial, "SLICE", "sample.slice", Cond::SliceManual, 1 },
+    { K::List, "MODE", "sample.slice_mode", Cond::Always, 3 }, { K::Dial, "THRESHOLD", "sample.slice_threshold", Cond::SliceAuto, 1 }, { K::Dial, "SLICE SELECT", "sample.slice", Cond::SliceManual, 1 },
     { K::Choice, "PLAY", "sample.slice_play", Cond::SliceAny, 2 }, { K::Number, "ROOT", "sample.slice_root", Cond::SliceAny, 1 },
     { K::List, "RANGE", "sample.scan_range", Cond::Always, 3 }, { K::Toggle, "REVERSE", "sample.scan_reverse", Cond::Always, 1 },
     { K::Toggle, "LOCK", "sample.scan_lock_tempo", Cond::Always, 1 }, { K::Toggle, "TO BPM", "sample.scan_to_bpm", Cond::Always, 1 }, { K::Dial, "BEATS", "sample.length_beats", Cond::TempoLen, 1 },
@@ -69,7 +69,7 @@ constexpr Ctl kSpecFilterCtls[] = {
 constexpr Block kSpecFilterBlocks[] = { { "BAND", 0, 0, 4 }, { "FILTER", 0, 4, 3 }, { "FILTER FROM WAVETABLE", 1, 7, 3 } };
 constexpr Ctl kSpecScanCtls[] = {
     { K::Toggle, "MANUAL", "spec.manual", Cond::Always, 1 }, { K::Toggle, "KEY TRACK", "spec.scan_keytrack", Cond::Always, 1 }, { K::Toggle, "PHASE LOCK", "spec.phase_lock", Cond::Always, 1 }, { K::Toggle, "TRANSIENTS", "spec.transients", Cond::Always, 1 },
-    { K::Choice, "TYPE", "morph.type", Cond::Always, 2 }, { K::Dial, "AMOUNT", "morph.amount", Cond::Always, 1 }, { K::Dial, "SPREAD", "morph.spread", Cond::Always, 1 },
+    { K::Choice, "TYPE", "morph.type", Cond::Always, 2, true }, { K::Dial, "AMOUNT", "morph.amount", Cond::Always, 1, true }, { K::Dial, "SPREAD", "morph.spread", Cond::Always, 1, true },
     { K::Choice, "AXIS", "spec.y_axis", Cond::Always, 2 }, { K::Dial, "Y", "spec.xy_y", Cond::SpecYAxis, 1 },
 };
 constexpr Block kSpecScanBlocks[] = { { "SCAN", 0, 0, 4 }, { "SPECTRAL MORPH", 0, 4, 3 }, { "Y AXIS", 1, 7, 2 } };
@@ -150,7 +150,7 @@ private:
                 const Block& bl = spec_->blocks[b];
                 int m[4] = { -1, -1, -1, -1 }, n = 0;
                 for (int k = 0; k < bl.n && n < 4; ++k)
-                    if (vis_[bl.first + k] && spec_->ctls[bl.first + k].kind != K::Page)   // a page button has no parameter: no Q slot
+                    if (vis_[bl.first + k] && ! spec_->ctls[bl.first + k].readOnly && spec_->ctls[bl.first + k].kind != K::Page)   // a page button has no parameter: no Q slot
                         m[n++] = bl.first + k;
                 if (n == 0)
                     continue;   // a block of page buttons only, or with nothing to show: no Q group

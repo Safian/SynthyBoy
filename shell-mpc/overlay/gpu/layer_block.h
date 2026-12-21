@@ -186,6 +186,18 @@ static inline void layer_block_reset_hook (LayerBlock* b)
     sb_lb_store_u64 (&b->seq, 0ULL, SB_MO_RELEASE);
 }
 
+/* The writer takes the block over after it mapped it and before its first publish. A writer that was killed between the two seq
+   stores of layer_block_publish left seq odd in the shared file: no reader accepts a snapshot and the next publish would wait for
+   an even seq for ever. The next even value closes that write; readers then see the fields of the first publish that follows.
+   Only the one process that publishes may call this, and not while a publish of its own is running. */
+static inline void layer_block_recover_writer (LayerBlock* b)
+{
+    if (! layer_block_valid (b)) return;
+    const uint64_t s = sb_lb_load_u64 (&b->seq, SB_MO_ACQUIRE);
+    if (s & 1ULL)
+        sb_lb_store_u64 (&b->seq, s + 1ULL, SB_MO_RELEASE);
+}
+
 static inline uint64_t layer_block_publish (LayerBlock* b, const LayerFields* f)
 {
     if (! layer_block_valid (b) || f == NULL) return 0ULL;

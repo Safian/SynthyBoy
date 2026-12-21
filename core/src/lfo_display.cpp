@@ -9,6 +9,7 @@
 
 #include "synthyboy/content_state.h"
 #include "synthyboy/params.h"
+#include "synthyboy/readout.h"
 #include "env_lfo/lfo_eval.h"
 #include "voice/param_index.h"
 
@@ -18,6 +19,38 @@ namespace
 {
 constexpr int kSubSteps = 4;       // smoothing: steps per output point
 constexpr int kCycles = 3;         // smoothing: cycles run until the filter has settled
+
+const ContentLfoShape* customShape (const StateContent* content, int lfo)
+{
+    if (content != nullptr)
+        for (const auto& shape : content->lfoShapes)
+            if (shape.lfo == lfo && shape.points.size() >= 2)
+                return &shape;
+    return nullptr;
+}
+}
+
+std::optional<LfoDisplay::PointSources> LfoDisplay::pointSources (const LiveValues* live, const StateContent* content, int lfo) noexcept
+{
+    static_assert (kNumModSources <= LiveValues::kMaxSources);
+    static_assert (kNumModSources + 1 == synth::kNumSourceIds);
+    if (live == nullptr)
+        return std::nullopt;
+    const auto* shape = customShape (content, lfo);
+    const auto modulated = [] (const ContentModRef& ref) { return ref.present && ref.amount != 0.0f; };
+    if (shape == nullptr || std::none_of (shape->points.begin(), shape->points.end(), [&] (const ContentPoint& p)
+        { return modulated (p.modX) || modulated (p.modY) || modulated (p.modCurve); }))
+        return std::nullopt;
+
+    PointSources result{};
+    const auto* sources = modSourceTable();
+    for (int i = 0; i < kNumModSources; ++i)
+    {
+        const float value = live->source[i];
+        if (std::isfinite (value))
+            result[i + 1] = sources[i].signedReadout ? 0.5f + 0.5f * value : value;
+    }
+    return result;
 }
 
 float LfoDisplay::cursorX (float readout) noexcept
@@ -59,18 +92,11 @@ bool LfoDisplay::compute (const ParamValues& values, const StateContent* content
     const float rate = synth::lfoRateHz (sync, P (li.rate), static_cast<int> (P (li.division) + 0.5f), bpm, 440.0f, 60.0f, P (li.keyTranspose), P (li.keyTune));
 
     synth::CompiledShape custom;
-    bool haveCustom = false;
-    if (shape == 12 && content != nullptr)
-        for (const ContentLfoShape& s : content->lfoShapes)
-            if (s.lfo == r.lfo && s.points.size() >= 2)
-            {
-                synth::ContentHub::compileLfoShape (s, custom);
-                haveCustom = true;
-                break;
-            }
+    const auto* authored = shape == kCustomShape ? customShape (content, r.lfo) : nullptr;
+    if (authored != nullptr)
+        synth::ContentHub::compileLfoShape (*authored, custom);
+    const bool haveCustom = authored != nullptr;
     shapes::ShapeData scratch;
-    static const float kNoSources[synth::kNumSourceIds] = {};
-    const float* src = r.sources != nullptr ? r.sources : kNoSources;
     const bool wrap = syncType <= 1;
 
     // the position the shape is read at for the time x (cycles since the start of the note), by the sync type (the engine's LfoCore::position)
@@ -86,7 +112,7 @@ bool LfoDisplay::compute (const ParamValues& values, const StateContent* content
     auto laneAt = [&] (float x) noexcept // -1 .. 1
     {
         const float u = synth::lfoEnvelopeHoldPosition (positionAt (x), syncType, haveCustom ? &custom : nullptr) + stereo;
-        const float v = 2.0f * synth::lfoShapeAt (shape, u, wrap, swing, dir, haveCustom ? &custom : nullptr, src, scratch, 0u) - 1.0f;
+        const float v = 2.0f * synth::lfoShapeAt (shape, u, wrap, swing, dir, haveCustom ? &custom : nullptr, r.sources, scratch, 0u) - 1.0f;
         return std::isfinite (v) ? v : 0.0f;
     };
 

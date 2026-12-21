@@ -38,6 +38,8 @@ struct FxIndex
     int level[16];
     int classicCutoffDepth, filterCutoff, classicLimit;
     int distCurveSlot = -1, distClassicMixSlot = -1, distTypeSlot = -1;
+    int reverbType, reverbHighShelf, reverbPreHighCut, reverbPreLowCut;
+    std::vector<float> routeOctaves; // by paramTable() index: classicRouteOctaves of the key
     int lhFreq, lhLow, lhHigh, lmhFreqLow, lmhFreqHigh, lmhLow, lmhMid, lmhHigh, msMid, msSide;
 };
 const FxIndex& fxIndex() noexcept;
@@ -53,9 +55,8 @@ public:
     {
         // message thread -> audio thread
         std::atomic<FxModule*> pending { nullptr };
-        std::atomic<int> pendingType { 0 };
         // audio thread -> message thread
-        std::atomic<FxModule*> grave[4] = {};
+        std::atomic<FxModule*> retired { nullptr };
         // audio thread only
         FxModule* cur = nullptr;      // the module of the slot's type
         int curType = 0;
@@ -191,6 +192,8 @@ private:
     void configureSlot (int s, const float* base, const float* delta, const FxFrame& frame, uint32_t fxMask) noexcept;
     void runRack (int rack, float* l, float* r, int n, int t0, int depth) noexcept;
     void runModule (int m, float* l, float* r, int n, int t0, int depth) noexcept;
+    /** Silences the block and clears the crossover filters and the band delays of splitter module m (13, 14, 15) after a NaN or an infinity. */
+    void resetSplitter (int m, float* l, float* r, int n) noexcept;
     void runSlot (int s, float* l, float* r, int n, int t0) noexcept;
     /** The gain that stands in for a bypassed effect (Quality::fxMakeup): ramped across the control period from the previous gain to the current one. */
     void runMakeup (float prev, float now, float* l, float* r, int n, int t0, makeup::ProgramMeter& meter) noexcept;

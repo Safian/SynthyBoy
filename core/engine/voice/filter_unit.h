@@ -144,6 +144,13 @@ public:
             right->reset();
         cl[0].reset();
         cl[1].reset();
+        snapControls();
+    }
+
+    // Collapse the ramps without clearing filter memory or installing the same
+    // coefficients twice. The caller has already set the extra model's jump flag.
+    void snapControls() noexcept
+    {
         prevP = curP;
         prevPR = curPR;
         sameStartLR = sameEndLR;
@@ -394,6 +401,12 @@ private:
                 {
                     // done: the two channels ran in one loop with one setup
                 }
+#if SB_NEON
+                else if (!sameLR && !scalarOnly && curP.model == 7 && curPR.model == 7 && !steadyL && !steadyR)
+                {
+                    ClassicFilter::phaserRampPair<false> (cl[0], cl[1], srcL, outL, srcR, outR, n, prevP, curP, prevPR, curPR, t0);
+                }
+#endif
                 else if (sameLR && !scalarOnly)
                 {
                     // both channels with the same parameters: one setup per piece for the two (scalarOnly keeps the separate passes below, for the measurements and the tests)
@@ -570,8 +583,29 @@ private:
             }
             return;
         }
-        // the same in vector form (CPU review F6): the runaway test on the bit patterns (the decision of the loop above for every input), then the limit. After the
+        // the same in vector form: the runaway test on the bit patterns (the decision of the loop above for every input), then the limit. After the
         // test every value is finite and below 200 in magnitude, where vmax / vmin give what std::clamp gives (signed zero included), and x * 1 is x.
+#if SB_NEON
+        if (n == kControlPeriod && kControlPeriod % 4 == 0)
+        {
+            // Check the original lanes while clamping. A failed block is silenced in full.
+            const auto lo = vdupq_n_f32 (-16.0f), hi = vdupq_n_f32 (16.0f);
+            auto okL = vdupq_n_u32 (0xffffffffu), okR = okL;
+            for (int k = 0; k < kControlPeriod; k += 4)
+            {
+                const auto l = vld1q_f32 (outL + k), r = vld1q_f32 (outR + k);
+                okL = vandq_u32 (okL, neoncmp::absLt (l, 200.0f));
+                okR = vandq_u32 (okR, neoncmp::absLt (r, 200.0f));
+                vst1q_f32 (outL + k, vminq_f32 (vmaxq_f32 (l, lo), hi));
+                vst1q_f32 (outR + k, vminq_f32 (vmaxq_f32 (r, lo), hi));
+            }
+            const auto ok = vandq_u32 (okL, okR);
+            const auto half = vand_u32 (vget_low_u32 (ok), vget_high_u32 (ok));
+            if ((vget_lane_u32 (half, 0) & vget_lane_u32 (half, 1)) == 0u)
+                runaway_ (outL, outR, n);
+            return;
+        }
+#endif
         if (!simd::allAbsBelow (outL, outR, n, 200.0f))
         {
             runaway_ (outL, outR, n);

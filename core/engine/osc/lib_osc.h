@@ -72,7 +72,7 @@ struct LibParams
     int type = 0;
     float noteSemis = 60.0f;    // pitch of the voice incl. glide, bend and master tune (semitones)
     float noteRaw = 60.0f;      // the played key
-    float transposeTune = 0.0f; // oscN.transpose + oscN.tune / 100
+    float transposeTune = 0.0f; // playback offset in semitones, including the mode-specific Coarse term
     float zoneTranspose = 0.0f; // unmodulated oscN.transpose (plus master.transpose in the imported mode) for multisample zone lookup
     bool pitchTrack = true, bendTrack = true;
     float velocity = 1.0f;
@@ -82,7 +82,6 @@ struct LibParams
     int key = 60;
     uint32_t serial = 0;
     int switchKey = -1;         // the last key switch of the instrument
-    float fixedSemis = 0.0f;
     spectral::Scratch* scratch = nullptr;
     bool referenceKernels = false;     // measurements (kSavingContentKernels): the per sample reference code of the library oscillators
     uint32_t* chokeLatest = nullptr;   // [256] of this oscillator slot: the latest note sequence that started a zone of each group (engine wide for the slot)

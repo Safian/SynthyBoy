@@ -4,7 +4,7 @@
   "importFiles": [],
   "localComponentDefinitions": [
    {
-    "key": "modNative_bar_508x56",
+    "key": "modNative_bar_420x56",
     "value": {
      "version": 2,
      "actions": [],
@@ -13,12 +13,12 @@
       "focussed": {
        "version": 1,
        "colour": "ff202a44",
-       "image": "mod_amount_508x56.png"
+       "image": "mod_amount_420x56.png"
       },
       "unfocussed": {
        "version": 1,
        "colour": "0",
-       "image": "mod_amount_508x56.png"
+       "image": "mod_amount_420x56.png"
       }
      },
      "ignoreMousePresses": false,
@@ -34,7 +34,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "mod_slider_track_392x56.png"
+         "image": "mod_slider_track_304x56.png"
         }
        },
        "handle remapping": {
@@ -47,7 +47,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "10 0 392 56"
+        "bounds": "10 0 304 56"
        }
       },
       {
@@ -61,7 +61,7 @@
          "sliderType": "TrackAndThumb",
          "direction": "Horizontal",
          "thumbImage": "mod_slider_thumb_56.png",
-         "revealedImage": "mod_slider_revealed_392x56.png",
+         "revealedImage": "mod_slider_revealed_304x56.png",
          "thumbTrackVisible": false,
          "revealType": "Bipolar",
          "backgroundColour": "0",
@@ -81,7 +81,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "10 0 392 56"
+        "bounds": "10 0 304 56"
        }
       },
       {
@@ -97,7 +97,7 @@
           "font": {
            "version": 1,
            "name": "Titillium Web",
-           "style": "SemiBold",
+           "style": "Bold",
            "height": 33.5
           },
           "colour": "ffeef1ff",
@@ -118,14 +118,14 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "412 0 82 56"
+        "bounds": "324 0 82 56"
        }
       }
      ]
     }
    },
    {
-    "key": "modNative_bar_464x56",
+    "key": "modNative_bar_376x56",
     "value": {
      "version": 2,
      "actions": [],
@@ -134,12 +134,12 @@
       "focussed": {
        "version": 1,
        "colour": "ff202a44",
-       "image": "mod_amount_464x56.png"
+       "image": "mod_amount_376x56.png"
       },
       "unfocussed": {
        "version": 1,
        "colour": "0",
-       "image": "mod_amount_464x56.png"
+       "image": "mod_amount_376x56.png"
       }
      },
      "ignoreMousePresses": false,
@@ -155,7 +155,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "mod_slider_track_348x56.png"
+         "image": "mod_slider_track_260x56.png"
         }
        },
        "handle remapping": {
@@ -168,7 +168,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "10 0 348 56"
+        "bounds": "10 0 260 56"
        }
       },
       {
@@ -182,7 +182,7 @@
          "sliderType": "TrackAndThumb",
          "direction": "Horizontal",
          "thumbImage": "mod_slider_thumb_56.png",
-         "revealedImage": "mod_slider_revealed_348x56.png",
+         "revealedImage": "mod_slider_revealed_260x56.png",
          "thumbTrackVisible": false,
          "revealType": "Bipolar",
          "backgroundColour": "0",
@@ -202,7 +202,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "10 0 348 56"
+        "bounds": "10 0 260 56"
        }
       },
       {
@@ -218,7 +218,7 @@
           "font": {
            "version": 1,
            "name": "Titillium Web",
-           "style": "SemiBold",
+           "style": "Bold",
            "height": 33.5
           },
           "colour": "ffeef1ff",
@@ -239,7 +239,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "368 0 82 56"
+        "bounds": "280 0 82 56"
        }
       }
      ]
@@ -294,7 +294,7 @@
           "font": {
            "version": 1,
            "name": "Titillium Web",
-           "style": "SemiBold",
+           "style": "Bold",
            "height": 18.0
           },
           "colour": "ffeef1ff",
@@ -322,7 +322,7 @@
     }
    },
    {
-    "key": "modNative_list_176x56",
+    "key": "modNative_list_220x56",
     "value": {
      "version": 2,
      "actions": [
@@ -381,7 +381,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "selector_dropdown_176x56.png"
+         "image": "selector_dropdown_220x56.png"
         }
        },
        "handle remapping": {
@@ -394,7 +394,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 0 176 56"
+        "bounds": "0 0 220 56"
        }
       },
       {
@@ -410,7 +410,7 @@
           "font": {
            "version": 1,
            "name": "Titillium Web",
-           "style": "SemiBold",
+           "style": "Bold",
            "height": 26.0
           },
           "colour": "ffeef1ff",
@@ -431,14 +431,14 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "5 5 140 46"
+        "bounds": "5 5 184 46"
        }
       }
      ]
     }
    },
    {
-    "key": "modNative_list_244x56",
+    "key": "modNative_list_288x56",
     "value": {
      "version": 2,
      "actions": [
@@ -497,7 +497,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "selector_dropdown_244x56.png"
+         "image": "selector_dropdown_288x56.png"
         }
        },
        "handle remapping": {
@@ -510,7 +510,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 0 244 56"
+        "bounds": "0 0 288 56"
        }
       },
       {
@@ -526,7 +526,7 @@
           "font": {
            "version": 1,
            "name": "Titillium Web",
-           "style": "SemiBold",
+           "style": "Bold",
            "height": 26.0
           },
           "colour": "ffeef1ff",
@@ -547,7 +547,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "5 5 208 46"
+        "bounds": "5 5 252 46"
        }
       }
      ]
@@ -617,7 +617,7 @@
        "componentData": {
         "version": 1,
         "name": "AMOUNT",
-        "type": "modNative_bar_508x56",
+        "type": "modNative_bar_420x56",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -642,7 +642,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "452 0 508 56"
+        "bounds": "540 0 420 56"
        }
       },
       {
@@ -716,7 +716,7 @@
        "componentData": {
         "version": 1,
         "name": "SOURCE",
-        "type": "modNative_list_176x56",
+        "type": "modNative_list_220x56",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -741,7 +741,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 0 176 56"
+        "bounds": "0 0 220 56"
        }
       },
       {
@@ -749,7 +749,7 @@
        "componentData": {
         "version": 1,
         "name": "TARGET",
-        "type": "modNative_list_244x56",
+        "type": "modNative_list_288x56",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -774,7 +774,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "202 0 244 56"
+        "bounds": "246 0 288 56"
        }
       },
       {
@@ -815,13 +815,13 @@
        "componentData": {
         "version": 1,
         "name": "live",
-        "type": "Indicator",
+        "type": "Image",
         "data": {
-         "version": 1,
-         "onImage": "mod_live_on_16.png",
-         "offImage": "mod_live_off_16.png",
-         "indicatorId": 1,
-         "numIndicatorsInGroup": 2,
+         "version": 2,
+         "imageType": "FilmStrip",
+         "colour": "0",
+         "image": "mod_live_16_2f.png",
+         "numFrames": 2,
          "handleName": "Data"
         }
        },
@@ -840,7 +840,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "1206 20 16 16"
+        "bounds": "228 20 16 16"
        }
       },
       {
@@ -896,7 +896,7 @@
        "componentData": {
         "version": 1,
         "name": "AMOUNT",
-        "type": "modNative_bar_464x56",
+        "type": "modNative_bar_376x56",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -921,7 +921,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "452 0 464 56"
+        "bounds": "540 0 376 56"
        }
       },
       {
@@ -995,7 +995,7 @@
        "componentData": {
         "version": 1,
         "name": "SOURCE",
-        "type": "modNative_list_176x56",
+        "type": "modNative_list_220x56",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -1020,7 +1020,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 0 176 56"
+        "bounds": "0 0 220 56"
        }
       },
       {
@@ -1028,7 +1028,7 @@
        "componentData": {
         "version": 1,
         "name": "TARGET",
-        "type": "modNative_list_244x56",
+        "type": "modNative_list_288x56",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -1053,7 +1053,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "202 0 244 56"
+        "bounds": "246 0 288 56"
        }
       },
       {
@@ -1094,13 +1094,13 @@
        "componentData": {
         "version": 1,
         "name": "live",
-        "type": "Indicator",
+        "type": "Image",
         "data": {
-         "version": 1,
-         "onImage": "mod_live_on_16.png",
-         "offImage": "mod_live_off_16.png",
-         "indicatorId": 1,
-         "numIndicatorsInGroup": 2,
+         "version": 2,
+         "imageType": "FilmStrip",
+         "colour": "0",
+         "image": "mod_live_16_2f.png",
+         "numFrames": 2,
          "handleName": "Data"
         }
        },
@@ -1119,7 +1119,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "1162 20 16 16"
+        "bounds": "228 20 16 16"
        }
       },
       {
@@ -1143,7 +1143,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 55 1198 1"
+        "bounds": "0 55 1154 1"
        }
       }
      ]
@@ -1183,8 +1183,8 @@
           "font": {
            "version": 1,
            "name": "Titillium Web",
-           "style": "SemiBold",
-           "height": 20.0
+           "style": "Bold",
+           "height": 36.5
           },
           "colour": "ffeef1ff",
           "justification": "horizontallyCentred verticallyCentred",
@@ -1204,7 +1204,34 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "4 4 207 24"
+        "bounds": "0 22 215 28"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "focus",
+        "type": "Focus",
+        "data": {
+         "version": 1,
+         "backgroundColour": "19ffffff",
+         "outlineColour": "ff19c6e0",
+         "backgroundInset": 2.0,
+         "outlineThickness": 1.0
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "WhenFocussed",
+        "boundsType": "Absolute",
+        "bounds": "59 58 96 96"
        }
       },
       {
@@ -1228,7 +1255,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "62 61 90 90"
+        "bounds": "59 58 96 96"
        }
       },
       {
@@ -1244,8 +1271,8 @@
           "font": {
            "version": 1,
            "name": "Titillium Web",
-           "style": "SemiBold",
-           "height": 20.0
+           "style": "Bold",
+           "height": 36.5
           },
           "colour": "ffeef1ff",
           "justification": "horizontallyCentred verticallyCentred",
@@ -1265,7 +1292,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "4 155 207 24"
+        "bounds": "0 162 215 28"
        }
       }
      ]
@@ -1320,7 +1347,7 @@
           "font": {
            "version": 1,
            "name": "Titillium Web",
-           "style": "SemiBold",
+           "style": "Bold",
            "height": 16.0
           },
           "colour": "ff8fa2c0",
@@ -1357,7 +1384,7 @@
           "font": {
            "version": 1,
            "name": "Titillium Web",
-           "style": "SemiBold",
+           "style": "Bold",
            "height": 16.0
           },
           "colour": "ffeef1ff",
@@ -1418,8 +1445,8 @@
           "font": {
            "version": 1,
            "name": "Titillium Web",
-           "style": "SemiBold",
-           "height": 20.0
+           "style": "Bold",
+           "height": 36.5
           },
           "colour": "ffeef1ff",
           "justification": "horizontallyCentred verticallyCentred",
@@ -1439,7 +1466,34 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "4 4 207 24"
+        "bounds": "0 22 215 28"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "focus",
+        "type": "Focus",
+        "data": {
+         "version": 1,
+         "backgroundColour": "19ffffff",
+         "outlineColour": "ff19c6e0",
+         "backgroundInset": 2.0,
+         "outlineThickness": 1.0
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "WhenFocussed",
+        "boundsType": "Absolute",
+        "bounds": "59 58 96 96"
        }
       },
       {
@@ -1463,7 +1517,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "62 61 90 90"
+        "bounds": "59 58 96 96"
        }
       },
       {
@@ -1479,8 +1533,8 @@
           "font": {
            "version": 1,
            "name": "Titillium Web",
-           "style": "SemiBold",
-           "height": 20.0
+           "style": "Bold",
+           "height": 36.5
           },
           "colour": "ffeef1ff",
           "justification": "horizontallyCentred verticallyCentred",
@@ -1500,7 +1554,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "4 155 207 24"
+        "bounds": "0 162 215 28"
        }
       }
      ]
@@ -1540,8 +1594,8 @@
           "font": {
            "version": 1,
            "name": "Titillium Web",
-           "style": "SemiBold",
-           "height": 20.0
+           "style": "Bold",
+           "height": 36.5
           },
           "colour": "ffeef1ff",
           "justification": "horizontallyCentred verticallyCentred",
@@ -1561,7 +1615,34 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "4 4 304 24"
+        "bounds": "0 111 312 28"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "focus",
+        "type": "Focus",
+        "data": {
+         "version": 1,
+         "backgroundColour": "19ffffff",
+         "outlineColour": "ff19c6e0",
+         "backgroundInset": 2.0,
+         "outlineThickness": 1.0
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "WhenFocussed",
+        "boundsType": "Absolute",
+        "bounds": "108 147 96 96"
        }
       },
       {
@@ -1585,7 +1666,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "111 150 90 90"
+        "bounds": "108 147 96 96"
        }
       },
       {
@@ -1601,8 +1682,8 @@
           "font": {
            "version": 1,
            "name": "Titillium Web",
-           "style": "SemiBold",
-           "height": 20.0
+           "style": "Bold",
+           "height": 36.5
           },
           "colour": "ffeef1ff",
           "justification": "horizontallyCentred verticallyCentred",
@@ -1622,7 +1703,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "4 244 304 24"
+        "bounds": "0 251 312 28"
        }
       }
      ]
@@ -1677,7 +1758,7 @@
           "font": {
            "version": 1,
            "name": "Titillium Web",
-           "style": "SemiBold",
+           "style": "Bold",
            "height": 16.0
           },
           "colour": "ff8fa2c0",
@@ -1714,7 +1795,7 @@
           "font": {
            "version": 1,
            "name": "Titillium Web",
-           "style": "SemiBold",
+           "style": "Bold",
            "height": 16.0
           },
           "colour": "ffeef1ff",
@@ -1775,8 +1856,8 @@
           "font": {
            "version": 1,
            "name": "Titillium Web",
-           "style": "SemiBold",
-           "height": 20.0
+           "style": "Bold",
+           "height": 36.5
           },
           "colour": "ffeef1ff",
           "justification": "horizontallyCentred verticallyCentred",
@@ -1796,7 +1877,34 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "4 4 219 24"
+        "bounds": "0 22 227 28"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "focus",
+        "type": "Focus",
+        "data": {
+         "version": 1,
+         "backgroundColour": "19ffffff",
+         "outlineColour": "ff19c6e0",
+         "backgroundInset": 2.0,
+         "outlineThickness": 1.0
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "WhenFocussed",
+        "boundsType": "Absolute",
+        "bounds": "65 58 96 96"
        }
       },
       {
@@ -1820,7 +1928,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "68 61 90 90"
+        "bounds": "65 58 96 96"
        }
       },
       {
@@ -1836,8 +1944,8 @@
           "font": {
            "version": 1,
            "name": "Titillium Web",
-           "style": "SemiBold",
-           "height": 20.0
+           "style": "Bold",
+           "height": 36.5
           },
           "colour": "ffeef1ff",
           "justification": "horizontallyCentred verticallyCentred",
@@ -1857,7 +1965,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "4 155 219 24"
+        "bounds": "0 162 227 28"
        }
       }
      ]
@@ -1912,7 +2020,7 @@
           "font": {
            "version": 1,
            "name": "Titillium Web",
-           "style": "SemiBold",
+           "style": "Bold",
            "height": 16.0
           },
           "colour": "ff8fa2c0",
@@ -1949,7 +2057,7 @@
           "font": {
            "version": 1,
            "name": "Titillium Web",
-           "style": "SemiBold",
+           "style": "Bold",
            "height": 16.0
           },
           "colour": "ffeef1ff",
@@ -1971,104 +2079,6 @@
         "whenVisible": "Always",
         "boundsType": "Absolute",
         "bounds": "124 0 95 56"
-       }
-      }
-     ]
-    }
-   },
-   {
-    "key": "modNative_delete_120x56",
-    "value": {
-     "version": 2,
-     "actions": [],
-     "backgroundData": {
-      "version": 1,
-      "unfocussed": {
-       "version": 1,
-       "colour": "00000000",
-       "image": ""
-      },
-      "focussed": {
-       "version": 1,
-       "colour": "00000000",
-       "image": ""
-      }
-     },
-     "ignoreMousePresses": true,
-     "disableCoarseDataWheel": true,
-     "componentsData": [
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Delete unarmed",
-        "type": "Button",
-        "data": {
-         "version": 2,
-         "onImage": "mod_detail_delete.png",
-         "offImage": "mod_detail_delete.png",
-         "buttonId": 1,
-         "numButtonsInGroup": 1,
-         "handleName": "Data",
-         "gestureBehaviour": "Instant"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Data"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 0 120 56",
-        "additionalInvalidatingHandles": [
-         "Confirm0"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Delete confirm",
-        "type": "Button",
-        "data": {
-         "version": 2,
-         "onImage": "mod_detail_confirm.png",
-         "offImage": "mod_detail_confirm.png",
-         "buttonId": 1,
-         "numButtonsInGroup": 1,
-         "handleName": "Data",
-         "gestureBehaviour": "Instant"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Data"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 0 120 56",
-        "additionalInvalidatingHandles": [
-         "Confirm1"
-        ]
        }
       }
      ]
@@ -2163,7 +2173,7 @@
           "font": {
            "version": 1,
            "name": "Titillium Web",
-           "style": "SemiBold",
+           "style": "Bold",
            "height": 26.0
           },
           "colour": "ffeef1ff",
@@ -2208,7 +2218,7 @@
           "font": {
            "version": 1,
            "name": "Titillium Web",
-           "style": "SemiBold",
+           "style": "Bold",
            "height": 17.0
           },
           "colour": "ffe6e6e6",
@@ -2246,7 +2256,7 @@
           "font": {
            "version": 1,
            "name": "Titillium Web",
-           "style": "SemiBold",
+           "style": "Bold",
            "height": 17.0
           },
           "colour": "ffe6e6e6",
@@ -2283,7 +2293,7 @@
           "font": {
            "version": 1,
            "name": "Titillium Web",
-           "style": "SemiBold",
+           "style": "Bold",
            "height": 17.0
           },
           "colour": "ffe6e6e6",
@@ -2328,7 +2338,7 @@
     }
    },
    {
-    "key": "filterNativeNv_151x60",
+    "key": "curveEditNumber_132x56",
     "value": {
      "version": 2,
      "actions": [
@@ -2337,14 +2347,14 @@
        "onAction": "Mouse Down",
        "handler": "Show Overlay",
        "handleName": "Data",
-       "additionalData": "fx editor number menu"
+       "additionalData": "nativeListOverlay"
       },
       {
        "version": 1,
        "onAction": "Enter Pressed",
        "handler": "Show Overlay",
        "handleName": "Data",
-       "additionalData": "fx editor number menu"
+       "additionalData": "nativeListOverlay"
       }
      ],
      "backgroundData": {
@@ -2387,7 +2397,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "WhenFocussed",
         "boundsType": "Absolute",
-        "bounds": "107 14 44 32"
+        "bounds": "0 8 132 40"
        }
       },
       {
@@ -2400,7 +2410,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "name_value_box_44x32.png"
+         "image": "name_value_inline_132x40_divider64.png"
         }
        },
        "handle remapping": {
@@ -2413,7 +2423,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "107 14 44 32"
+        "bounds": "0 8 132 40"
        }
       },
       {
@@ -2429,10 +2439,10 @@
           "font": {
            "version": 1,
            "name": "Titillium Web",
-           "style": "SemiBold",
-           "height": 22.8
+           "style": "Bold",
+           "height": 19.8
           },
-          "colour": "ff829bc4",
+          "colour": "ff8fa2c0",
           "justification": "left verticallyCentred",
           "case": "Original"
          },
@@ -2450,7 +2460,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "8 14 99 32"
+        "bounds": "8 8 56 40"
        }
       },
       {
@@ -2466,11 +2476,11 @@
           "font": {
            "version": 1,
            "name": "Titillium Web",
-           "style": "SemiBold",
-           "height": 20.0
+           "style": "Bold",
+           "height": 30.4
           },
           "colour": "ffebeffe",
-          "justification": "horizontallyCentred verticallyCentred",
+          "justification": "left verticallyCentred",
           "case": "Original"
          },
          "type": "Value",
@@ -2487,7 +2497,36 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "107 14 44 32"
+        "bounds": "72 8 54 40"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "list open",
+        "type": "Button",
+        "data": {
+         "version": 2,
+         "onImage": "native_button_hit.png",
+         "offImage": "native_button_hit.png",
+         "buttonId": 1,
+         "numButtonsInGroup": 2,
+         "handleName": "ListOpen",
+         "gestureBehaviour": "Instant"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Proportional",
+        "bounds": "0 0 1 1"
        }
       }
      ]
@@ -2519,7 +2558,7 @@
        "componentData": {
         "version": 1,
         "name": "Filter Native Curve Point",
-        "type": "filterNativeNv_151x60",
+        "type": "curveEditNumber_132x56",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -2530,11 +2569,15 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 320"
+          "value": "Parameter 489"
+         },
+         {
+          "key": "ListOpen",
+          "value": "ResetOnGestureEnd/Parameter 1076"
          },
          {
           "key": "Caption",
-          "value": "WithName[POINT]/Parameter 320"
+          "value": "WithName[POINT]/Parameter 489"
          }
         ]
        },
@@ -2544,9 +2587,9 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "14 554 151 60",
+        "bounds": "14 556 132 56",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/3/4/5/Parameter 302"
+         "RangedEnabling/3/4/5/Parameter 471"
         ]
        }
       },
@@ -2555,7 +2598,7 @@
        "componentData": {
         "version": 1,
         "name": "Filter Native Curve X",
-        "type": "filterNativeNv_151x60",
+        "type": "curveEditNumber_132x56",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -2566,11 +2609,15 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 321"
+          "value": "Parameter 490"
+         },
+         {
+          "key": "ListOpen",
+          "value": "ResetOnGestureEnd/Parameter 1077"
          },
          {
           "key": "Caption",
-          "value": "WithName[X]/Parameter 321"
+          "value": "WithName[X]/Parameter 490"
          }
         ]
        },
@@ -2580,9 +2627,9 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "169 554 151 60",
+        "bounds": "169 556 132 56",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/3/4/5/Parameter 302"
+         "RangedEnabling/3/4/5/Parameter 471"
         ]
        }
       },
@@ -2591,7 +2638,7 @@
        "componentData": {
         "version": 1,
         "name": "Filter Native Curve Y",
-        "type": "filterNativeNv_151x60",
+        "type": "curveEditNumber_132x56",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -2602,11 +2649,15 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 322"
+          "value": "Parameter 491"
+         },
+         {
+          "key": "ListOpen",
+          "value": "ResetOnGestureEnd/Parameter 1078"
          },
          {
           "key": "Caption",
-          "value": "WithName[Y]/Parameter 322"
+          "value": "WithName[Y]/Parameter 491"
          }
         ]
        },
@@ -2616,9 +2667,9 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "324 554 151 60",
+        "bounds": "324 556 132 56",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/3/4/5/Parameter 302"
+         "RangedEnabling/3/4/5/Parameter 471"
         ]
        }
       },
@@ -2627,7 +2678,7 @@
        "componentData": {
         "version": 1,
         "name": "Filter Native Curve Curve",
-        "type": "filterNativeNv_151x60",
+        "type": "curveEditNumber_132x56",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -2638,11 +2689,15 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 323"
+          "value": "Parameter 492"
+         },
+         {
+          "key": "ListOpen",
+          "value": "ResetOnGestureEnd/Parameter 1079"
          },
          {
           "key": "Caption",
-          "value": "WithName[CURVE]/Parameter 323"
+          "value": "WithName[CURVE]/Parameter 492"
          }
         ]
        },
@@ -2652,9 +2707,9 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "479 554 151 60",
+        "bounds": "479 556 132 56",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/3/4/5/Parameter 302"
+         "RangedEnabling/3/4/5/Parameter 471"
         ]
        }
       },
@@ -2663,7 +2718,7 @@
        "componentData": {
         "version": 1,
         "name": "Filter Native Curve Grid X",
-        "type": "filterNativeNv_151x60",
+        "type": "curveEditNumber_132x56",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -2674,11 +2729,15 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 324"
+          "value": "Parameter 493"
+         },
+         {
+          "key": "ListOpen",
+          "value": "ResetOnGestureEnd/Parameter 1080"
          },
          {
           "key": "Caption",
-          "value": "WithName[GRID X]/Parameter 324"
+          "value": "WithName[GRID X]/Parameter 493"
          }
         ]
        },
@@ -2688,9 +2747,9 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "805 554 151 60",
+        "bounds": "805 556 132 56",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/3/4/5/Parameter 302"
+         "RangedEnabling/3/4/5/Parameter 471"
         ]
        }
       },
@@ -2699,7 +2758,7 @@
        "componentData": {
         "version": 1,
         "name": "Filter Native Curve Grid Y",
-        "type": "filterNativeNv_151x60",
+        "type": "curveEditNumber_132x56",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -2710,11 +2769,15 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 325"
+          "value": "Parameter 494"
+         },
+         {
+          "key": "ListOpen",
+          "value": "ResetOnGestureEnd/Parameter 1081"
          },
          {
           "key": "Caption",
-          "value": "WithName[GRID Y]/Parameter 325"
+          "value": "WithName[GRID Y]/Parameter 494"
          }
         ]
        },
@@ -2724,9 +2787,9 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "960 554 151 60",
+        "bounds": "960 556 132 56",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/3/4/5/Parameter 302"
+         "RangedEnabling/3/4/5/Parameter 471"
         ]
        }
       },
@@ -2751,7 +2814,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 326"
+          "value": "Parameter 495"
          }
         ]
        },
@@ -2763,7 +2826,7 @@
         "boundsType": "Absolute",
         "bounds": "1130 556 120 56",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/3/4/5/Parameter 302"
+         "RangedEnabling/3/4/5/Parameter 471"
         ]
        }
       },
@@ -2788,7 +2851,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 327"
+          "value": "Parameter 496"
          }
         ]
        },
@@ -2800,44 +2863,7 @@
         "boundsType": "Absolute",
         "bounds": "665 556 120 56",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/3/4/5/Parameter 302"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Filter Native Targets",
-        "type": "Button",
-        "data": {
-         "version": 2,
-         "onImage": "filter_native__targets_384x56.png",
-         "offImage": "filter_native__targets_384x56.png",
-         "buttonId": 11,
-         "numButtonsInGroup": 13,
-         "handleName": "Data",
-         "gestureBehaviour": "Instant"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "Parameter 328"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "880 448 384 56",
-        "additionalInvalidatingHandles": [
-         "RangedEnabling/3/4/5/Parameter 302"
+         "RangedEnabling/3/4/5/Parameter 471"
         ]
        }
       }
@@ -2873,10 +2899,10 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "btn_header_init_48x40.png",
-         "offImage": "btn_header_init_48x40.png",
+         "onImage": "btn_header_init_50x40.png",
+         "offImage": "btn_header_init_50x40.png",
          "buttonId": 8,
-         "numButtonsInGroup": 13,
+         "numButtonsInGroup": 12,
          "handleName": "Data",
          "gestureBehaviour": "Instant"
         }
@@ -2891,7 +2917,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 0 48 40"
+        "bounds": "0 0 50 40"
        }
       }
      ]
@@ -2929,7 +2955,7 @@
          "onImage": "btn_header_undo_63x40.png",
          "offImage": "btn_header_undo_63x40.png",
          "buttonId": 9,
-         "numButtonsInGroup": 13,
+         "numButtonsInGroup": 12,
          "handleName": "Data",
          "gestureBehaviour": "Instant"
         }
@@ -2982,7 +3008,7 @@
          "onImage": "btn_header_del_point_94x40.png",
          "offImage": "btn_header_del_point_94x40.png",
          "buttonId": 10,
-         "numButtonsInGroup": 13,
+         "numButtonsInGroup": 12,
          "handleName": "Data",
          "gestureBehaviour": "Instant"
         }
@@ -3037,7 +3063,7 @@
           "font": {
            "version": 1,
            "name": "Titillium Web",
-           "style": "SemiBold",
+           "style": "Bold",
            "height": 39.5
           },
           "colour": "ffeef1ff",
@@ -3063,7 +3089,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "24 8 146 40",
+        "bounds": "14 8 230 40",
         "additionalInvalidatingHandles": [
          "HdrTitleGate"
         ]
@@ -3095,9 +3121,9 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "1051 8 48 40",
+        "bounds": "957 8 50 40",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/3/4/5/Parameter 302"
+         "RangedEnabling/3/4/5/Parameter 471"
         ]
        }
       },
@@ -3127,9 +3153,9 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "1107 8 63 40",
+        "bounds": "1015 8 63 40",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/3/4/5/Parameter 302"
+         "RangedEnabling/3/4/5/Parameter 471"
         ]
        }
       },
@@ -3159,9 +3185,41 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "1178 8 94 40",
+        "bounds": "1086 8 94 40",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/3/4/5/Parameter 302"
+         "RangedEnabling/3/4/5/Parameter 471"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Targets",
+        "type": "curveHeaderTargets",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "HdrTargets"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "1188 8 84 40",
+        "additionalInvalidatingHandles": [
+         "RangedEnabling/3/4/5/Parameter 471"
         ]
        }
       }
@@ -3402,7 +3460,7 @@
           "font": {
            "version": 1,
            "name": "Titillium Web",
-           "style": "SemiBold",
+           "style": "Bold",
            "height": 33.5
           },
           "colour": "ffeef1ff",
@@ -3545,7 +3603,7 @@
           "font": {
            "version": 1,
            "name": "Titillium Web",
-           "style": "SemiBold",
+           "style": "Bold",
            "height": 39.5
           },
           "colour": "ffeef1ff",
@@ -3605,7 +3663,7 @@
         "boundsType": "Absolute",
         "bounds": "168 8 45 40",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/1/3/4/Parameter 388"
+         "RangedEnabling/1/3/4/Parameter 641"
         ]
        }
       },
@@ -3637,7 +3695,7 @@
         "boundsType": "Absolute",
         "bounds": "221 8 100 40",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/1/3/4/Parameter 388"
+         "RangedEnabling/1/3/4/Parameter 641"
         ]
        }
       },
@@ -3669,7 +3727,7 @@
         "boundsType": "Absolute",
         "bounds": "329 8 79 40",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/1/3/4/Parameter 388"
+         "RangedEnabling/1/3/4/Parameter 641"
         ]
        }
       },
@@ -3686,7 +3744,7 @@
           "font": {
            "version": 1,
            "name": "Titillium Web",
-           "style": "SemiBold",
+           "style": "Bold",
            "height": 22.8
           },
           "colour": "ffaab2d8",
@@ -3743,7 +3801,7 @@
         "boundsType": "Absolute",
         "bounds": "1221 8 51 40",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/1/3/4/Parameter 388"
+         "RangedEnabling/1/3/4/Parameter 641"
         ]
        }
       },
@@ -3837,6 +3895,59 @@
         "whenVisible": "Always",
         "boundsType": "Proportional",
         "bounds": "0 0 1 1"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "curveHeaderTargets",
+    "value": {
+     "version": 2,
+     "actions": [],
+     "backgroundData": {
+      "version": 1,
+      "focussed": {
+       "version": 1,
+       "colour": "0",
+       "image": ""
+      },
+      "unfocussed": {
+       "version": 1,
+       "colour": "0",
+       "image": ""
+      }
+     },
+     "ignoreMousePresses": false,
+     "disableCoarseDataWheel": false,
+     "componentsData": [
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "TARGETS",
+        "type": "Button",
+        "data": {
+         "version": 2,
+         "onImage": "btn_header_targets_84x40.png",
+         "offImage": "btn_header_targets_84x40.png",
+         "buttonId": 11,
+         "numButtonsInGroup": 12,
+         "handleName": "Data",
+         "gestureBehaviour": "Instant"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "0 0 84 40"
        }
       }
      ]

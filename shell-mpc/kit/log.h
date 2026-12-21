@@ -196,7 +196,6 @@ public:
     }
 
     unsigned long droppedTotal() const noexcept { return droppedTotal_.load (std::memory_order_relaxed) + dropped_.load (std::memory_order_relaxed); }
-    unsigned long long bytesWritten() const noexcept { return bytesTotal_.load (std::memory_order_relaxed); }
 
     /** The writer's work, also callable by hand when the thread is off (tests): drains the ring into the file and looks at the control file. Not for the audio thread. */
     void drainNow() noexcept
@@ -397,7 +396,6 @@ private:
             else break;
         }
         bytes_ += done;
-        bytesTotal_.fetch_add (done, std::memory_order_relaxed);
     }
 
     void drainLocked()
@@ -463,7 +461,6 @@ private:
     std::atomic<size_t> head_ { 0 };
     size_t tail_ = 0;                                  // the writer's (under drainMutex_)
     std::atomic<unsigned long> dropped_ { 0 }, droppedTotal_ { 0 };
-    std::atomic<unsigned long long> bytesTotal_ { 0 };
     Category cat_[kMaxCategories];
     std::atomic<int> allLevel_ { 0 };
     Settings settings_;

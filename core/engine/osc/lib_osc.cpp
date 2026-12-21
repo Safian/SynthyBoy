@@ -517,10 +517,10 @@ void LibOsc::update (const OscTick& t, const LibParams& p, const ContentSet* con
                 int idx = lp.key - static_cast<int> (v[lk_sSliceRoot] + 0.5f);
                 if (single)
                     idx += static_cast<int> (std::lround (v[lk_sSlice] * 0.01f * static_cast<float> (n - 1)));
-                // imported mode: with the loop mode off or tailed a slice ends at the next marker; with a loop it plays on (m-565)
+                // imported mode: with the loop mode off or tailed a slice ends at the next marker; with a loop it plays on
                 const int sliceLoop = static_cast<int> (v[lk_sLoopMode] + 0.5f);
                 const bool toNextMarker = single || (tick.law == 1 && (sliceLoop == 0 || sliceLoop == 4));
-                // imported mode: a key below the root or beyond the last slice plays nothing (m-560); the native Auto mode clamps to the first / last slice
+                // imported mode: a key below the root or beyond the last slice plays nothing; the native Auto mode clamps to the first / last slice
                 sliceSilent = tick.law == 1 && (idx < 0 || idx >= n);
                 idx = std::clamp (idx, 0, n - 1);
                 sparams.startOffset = arr[idx];
@@ -682,7 +682,7 @@ void LibOsc::update (const OscTick& t, const LibParams& p, const ContentSet* con
         case 4: loopMode = sampleosc::LoopMode::tailed; break;
         default: break;
     }
-    // imported sliced sample: the tail after the slice end is -36 dB at 0.2 s and below -60 dB after, the slice is played as with the loop off (m-565)
+    // imported sliced sample: the tail after the slice end is -36 dB at 0.2 s and below -60 dB after, the slice is played as with the loop off
     if (sliced && tick.law == 1 && lm == 4)
         loopMode = sampleosc::LoopMode::none;
     const double fileSeconds = haveSample ? static_cast<double> (smp->view.numFrames) / smp->view.sampleRate : 1.0;
@@ -760,6 +760,8 @@ void LibOsc::update (const OscTick& t, const LibParams& p, const ContentSet* con
         else if (dm == 2)
             density = std::max (1.0f, v[lk_gDensityGrains]) / std::max (lengthSec, 1.0e-3f);
         density = std::clamp (density, 0.1f, 1000.0f);
+        // Grains + Percent uses the free duration for the spawn rate. Percent then sets
+        // the sounding length in spawn intervals, so it controls the final overlap.
         if (lmod == 2)
             lengthSec = std::max (v[lk_gLengthPercent], 5.0f) * 0.01f / density;
         g.densityHz = density;
@@ -1091,8 +1093,14 @@ void LibOsc::beginType (int type) noexcept
             heldZones[h] = zones[h];
             layerCount[h] = lim;
             for (int u = 0; u < lim; ++u)
-                layers[static_cast<size_t> (h * maxUnison_ + u)].voice.noteOn (inst, zones[h], zoneKey_, noteVelocity127, over ? &env : nullptr, velTrack, seq,
-                                                                               static_cast<sampleosc::QualityTier> (std::clamp (lp.quality, 0, 2)), fallbackRel, classicVel, noteVelocity01, classicVel);
+            {
+                auto& layer = layers[static_cast<size_t> (h * maxUnison_ + u)].voice;
+                layer.noteOn (inst, zones[h], zoneKey_, noteVelocity127, over ? &env : nullptr, velTrack, seq,
+                              static_cast<sampleosc::QualityTier> (std::clamp (lp.quality, 0, 2)), fallbackRel, classicVel, noteVelocity01, classicVel);
+                // Keep layered zones aligned and respect each region's offset and end.
+                if (rp > 0.0f)
+                    layer.seekFraction (rp * r0);
+            }
         }
     }
 }

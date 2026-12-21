@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
 // Usage: pad_pressure_host <plugin library> own
-//   The two pad pressure parameters follow the four LFO cursors; "Overlay Instance", Play, Q, and the native UI bank follow them.
+//   The pad pressure pair precedes Play, Q, Overlay Instance and the native UI bank.
 //   own:   the engine (the engine of the MPC package): the pressure of a note opens Filter 1 (checked on the audio).
 // Also checks the pure functions of pad_pressure.h. Links the core (paramCount, parameter table). Run the TSan build too.
 #include "host_param_map.h"
@@ -175,17 +175,19 @@ int main (int argc, char** argv)
     if (! lib) { std::fprintf (stderr, "dlopen: %s\n", dlerror()); return 2; }
     AEffect* e = make (lib);
     const int pp = hm::internalToHost (hm::kPadPressureBase);   // the host index of "Pad Pressure"; "Pad Pressure Amount" follows
-    const int ovl = hm::hostParamCount() - (pp + 2);   // the parameters after the pad pressure pair on the host list: the overlay instance, Play, Q, native UI handles
+    const int overlay = hm::internalToHost (hm::kOverlayIndex);
 
     const std::string initial = getChunk (e);
     // ---- the list: the two pad pressure parameters, the overlay instance after them
-    check (e->numParams == hm::hostParamCount() && pp >= 0 && hm::internalToHost (hm::kOverlayIndex) == pp + 2, "numParams is the host list; the pad pressure pair is followed by the overlay instance");
+    check (e->numParams == hm::hostParamCount() && pp >= 0 && hm::internalToHost (hm::kPadPressureBase + 1) == pp + 1
+           && hm::internalToHost (hm::kPlayBase) == pp + 2, "host count and contiguous pad pressure pair before Play");
     bool ok[3] = {};
     check (text (e, effGetParamName, pp, ok) == "Pad Pressure" && text (e, effGetParamName, pp + 1, ok + 1) == "Pad Pressure Amount" && ok[0] && ok[1], "names");
     bool have = false;
-    check (text (e, effGetParamName, pp + 2, &have) == "Overlay Instance" && have, "Overlay Instance follows the pad pressure parameters");
-    text (e, effGetParamName, pp + 2 + ovl, ok + 2);
-    check (! ok[2] && e->getParameter (e, pp + 2 + ovl) == 0.0f, "nothing after the host list");
+    check (text (e, effGetParamName, overlay, &have) == "Overlay Instance" && have
+           && overlay == hm::internalToHost (hm::kNativeUiBase - 1) + 1, "Overlay Instance follows the final Q-Link");
+    text (e, effGetParamName, hm::hostParamCount(), ok + 2);
+    check (! ok[2] && e->getParameter (e, hm::hostParamCount()) == 0.0f, "nothing after the host list");
     check (text (e, effGetParamLabel, pp + 1) == "%" && text (e, effGetParamLabel, pp).empty(), "labels");
 
     // ---- defaults, writes, display text
@@ -197,7 +199,7 @@ int main (int argc, char** argv)
            && e->dispatcher (e, effGetParameterProperties, pp + 1, 0, &props, 0.0f) == 1 && std::fabs (props.stepFloat - 0.01f) < 1e-6f
            && (props.flags & kVstParameterUsesIntegerMinMax) != 0 && props.minInteger == 0
            && props.maxInteger == 100 && props.stepInteger == 1 && props.largeStepInteger == 10
-           && e->dispatcher (e, effGetParameterProperties, pp + 2 + ovl, 0, &props, 0.0f) == 0, "parameter properties: switch and keypad range 0–100 with a 1 % step, none after");
+           && e->dispatcher (e, effGetParameterProperties, hm::hostParamCount(), 0, &props, 0.0f) == 0, "parameter properties: switch and keypad range 0–100 with a 1 % step, none after");
     e->setParameter (e, pp, 0.0f);
     e->setParameter (e, pp + 1, 0.8f);
     check (e->getParameter (e, pp) == 0.0f && std::fabs (e->getParameter (e, pp + 1) - 0.8f) < 1e-6f && text (e, effGetParamDisplay, pp) == "Off" && text (e, effGetParamDisplay, pp + 1) == "80",

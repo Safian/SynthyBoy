@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Desktop archive workflow and release staging against a factory snapshot."""
 import json
+import re
 from pathlib import Path
 import sys
 import tempfile
@@ -10,7 +11,6 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "util/skine_editor"))
-import skin_document as doc
 import skin_layout as layout
 import skin_package as package
 import skin_switch as switch
@@ -27,7 +27,7 @@ class PackageTests(unittest.TestCase):
 
     def test_reference_import_reexport_stage(self):
         archive = self.root / "neon.skin"
-        report = package.export_archive(self.source, archive, doc.revision(self.source), "Neon", "neon")
+        report = package.export_archive(self.source, archive, package.revision(self.source), "Neon", "neon")
         self.assertTrue(report["referenceCompatible"])
         self.assertFalse(report["installable"])
         inspected = package.inspect_archive(archive)
@@ -38,7 +38,7 @@ class PackageTests(unittest.TestCase):
         imported = package.import_archive(archive, mod, "modular")
         self.assertEqual(imported["format"], "modular")
         self.assertTrue((mod / "resources" / package.ORIGIN).is_file())
-        self.assertEqual(doc.skin_palette.info(mod)["mapping"], {})
+        self.assertEqual(package.skin_palette.info(mod)["mapping"], {})
         clone = self.root / "copy.skin"
         package.export_archive(mod, clone, imported["revision"], "Copy", "copy")
         new_manifest, new_files = switch.read_archive(clone)
@@ -58,14 +58,31 @@ class PackageTests(unittest.TestCase):
         self.assertEqual(sum(row["integrityVerified"] for row in rows), 2)
         self.assertFalse(next(row for row in rows if row["path"] == str(bad))["integrityVerified"])
 
+    def test_install_archive_requires_stop_and_preserves_existing(self):
+        archive=self.root/'theme.skin'
+        package.export_archive(self.source,archive,package.revision(self.source),'Theme','theme')
+        plugin=self.root/'plugin'
+        package.stage_reference_archive(archive,plugin)
+        (plugin/'Content').mkdir()
+        (plugin/'colors.json').rename(plugin/'Content/colors.json')
+        (plugin/'Content/sizes.json').write_bytes((ROOT/'components/sizes.json').read_bytes())
+        (plugin/'VST').mkdir()
+        (plugin/'Skins').mkdir()
+        with self.assertRaisesRegex(ValueError,'stop MPC'):
+            switch.install_archive(plugin,archive,False)
+        self.assertFalse((plugin/'Skins/theme.skin').exists())
+        switch.install_archive(plugin,archive,True)
+        self.assertEqual((plugin/'Skins/theme.skin').read_bytes(),archive.read_bytes())
+        self.assertFalse((plugin/'Skins/.switch-transaction').exists())
+
     def test_palette_draft_stale_and_overwrite_rejected(self):
-        rev = doc.revision(self.source)
         draft = self.root / "draft"
-        doc.apply_edits(self.source, draft, rev, 0, 0, [
+        layout.copy_resources(self.source, draft)
+        package.skin_palette.apply(draft, [
             {"op":"setPaletteRole","role":"text.caption","value":"#123456"}])
         output = self.root / "draft.skin"
         with self.assertRaisesRegex(ValueError, "draft"):
-            package.export_archive(draft, output, doc.revision(draft), "Draft", "draft")
+            package.export_archive(draft, output, package.revision(draft), "Draft", "draft")
         self.assertFalse(output.exists())
         with self.assertRaisesRegex(ValueError, "Stale"):
             package.export_archive(self.source, output, "wrong", "Draft", "draft")
@@ -73,10 +90,14 @@ class PackageTests(unittest.TestCase):
 
     def test_incompatible_layout_is_desktop_only(self):
         changed = self.root / "changed"
-        doc.apply_edits(self.source, changed, doc.revision(self.source), 0, 0, [
-            {"op":"setQLink", "slot":1, "parameter":0}])
+        layout.copy_resources(self.source, changed)
+        qlinks = changed / "Q-Links.json"
+        data = qlinks.read_text()
+        modified = re.sub(r'("Q-Link 1"\s*:\s*)-?\d+', r'\g<1>0', data, count=1)
+        self.assertNotEqual(data, modified)
+        qlinks.write_text(modified)
         archive = self.root / "changed.skin"
-        report = package.export_archive(changed, archive, doc.revision(changed), "Changed", "changed")
+        report = package.export_archive(changed, archive, package.revision(changed), "Changed", "changed")
         self.assertFalse(report["referenceCompatible"])
         with self.assertRaises(ValueError):
             package.stage_reference_archive(archive, self.root / "rejected")

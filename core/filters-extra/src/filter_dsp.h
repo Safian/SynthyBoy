@@ -327,7 +327,7 @@ struct DiodeLadder
 /** Standard biquad filter section (Audio EQ Cookbook) with bit-exact coefficient memoization. */
 struct Biquad
 {
-    enum class CoefKind : uint8_t { none = 0, lowShelf, peaking, highShelf, highpass, lowpass, bandpass, importedHigh2, importedLow2, importedBand2 };
+    enum class CoefKind : uint8_t { none = 0, lowShelf, peaking, highShelf, importedHigh2, importedLow2, importedBand2 };
 
     float b0 = 1.0f, b1 = 0.0f, b2 = 0.0f;
     float a1 = 0.0f, a2 = 0.0f;
@@ -414,22 +414,6 @@ struct Biquad
         a2 = (1.0f - alpha / A) / a0;
     }
 
-    /** Cookbook second order low-pass (unit gain below the corner). */
-    void setLowpass (float fc, float sampleRate, float Q) noexcept
-    {
-        if (coefHit (CoefKind::lowpass, fc, sampleRate, 0.0f, Q))
-            return;
-        const float w0 = 2.0f * kPi * std::max (20.0f, std::min (fc, sampleRate * 0.49f)) / sampleRate;
-        const float cosw0 = std::cos (w0);
-        const float alpha = std::sin (w0) / (2.0f * std::max (0.1f, Q));
-        const float a0 = 1.0f + alpha;
-        b0 = (1.0f - cosw0) * 0.5f / a0;
-        b1 = (1.0f - cosw0) / a0;
-        b2 = b0;
-        a1 = -2.0f * cosw0 / a0;
-        a2 = (1.0f - alpha) / a0;
-    }
-
     /** The band section of the second order imported equaliser types (measured, see docs/dsp-knowledge/voice-control.md): the poles of the analog resonator at (fc, Q) sampled by
         pole matching (z = exp (s T)) and the numerator of the type with the gain matched at low frequency: high-pass dc / (w0 T)^2 (1 - z^-1)^2, band-pass 0.68 dc / (w0 T) (1, -1/2, -1/2),
         low-pass dc (0.1, 0.8, 0.1). dc is the DC gain of the denominator. fc may reach the Nyquist frequency (the source corner runs up to 22 kHz). Q below one half gives two
@@ -469,39 +453,6 @@ struct Biquad
         b2 = static_cast<float> (n2);
         a1 = static_cast<float> (den1);
         a2 = static_cast<float> (den2);
-    }
-
-    /** Cookbook second order band-pass with the constant skirt gain (peak gain Q at the corner). */
-    void setBandpass (float fc, float sampleRate, float Q) noexcept
-    {
-        if (coefHit (CoefKind::bandpass, fc, sampleRate, 0.0f, Q))
-            return;
-        const float w0 = 2.0f * kPi * std::max (20.0f, std::min (fc, sampleRate * 0.49f)) / sampleRate;
-        const float cosw0 = std::cos (w0);
-        const float sinw0 = std::sin (w0);
-        const float alpha = sinw0 / (2.0f * std::max (0.1f, Q));
-        const float a0 = 1.0f + alpha;
-        b0 = sinw0 * 0.5f / a0;
-        b1 = 0.0f;
-        b2 = -b0;
-        a1 = -2.0f * cosw0 / a0;
-        a2 = (1.0f - alpha) / a0;
-    }
-
-    /** Cookbook second order high-pass (unit gain above the corner). */
-    void setHighpass (float fc, float sampleRate, float Q) noexcept
-    {
-        if (coefHit (CoefKind::highpass, fc, sampleRate, 0.0f, Q))
-            return;
-        const float w0 = 2.0f * kPi * std::max (20.0f, std::min (fc, sampleRate * 0.49f)) / sampleRate;
-        const float cosw0 = std::cos (w0);
-        const float alpha = std::sin (w0) / (2.0f * std::max (0.1f, Q));
-        const float a0 = 1.0f + alpha;
-        b0 = (1.0f + cosw0) * 0.5f / a0;
-        b1 = -(1.0f + cosw0) / a0;
-        b2 = b0;
-        a1 = -2.0f * cosw0 / a0;
-        a2 = (1.0f - alpha) / a0;
     }
 
     void setHighShelf (float fc, float sampleRate, float gainDb, float Q) noexcept

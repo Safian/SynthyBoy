@@ -141,8 +141,6 @@ float sampleOf (std::mt19937& rng, int specialRate, float amp)
     return amp * (static_cast<float> (rng() % 200001) / 100000.0f - 1.0f);
 }
 
-bool sameBits (const float* a, const float* b, size_t n) { return std::memcmp (a, b, n * sizeof (float)) == 0; }
-
 /** The bound of the running sum against the serial float sum of the reference, relative: the error of the serial sum grows with the window (3e-6 up to the 72 samples of 48 kHz: 1.4e-6 measured on a stack of the factory
     range, 2.3e-6 in the harshest scenario below; 6e-8 per window sample beyond), the double sum is the accurate one. */
 float gainBound (int la) { return std::max (3.0e-6f, 6.0e-8f * static_cast<float> (la + 1)); }
@@ -389,7 +387,7 @@ TEST (three_band_peak_compressor_releases_at_a_constant_db_rate)
     }
 }
 
-// The single band peak compressor of the imported mode: the gain reduction in dB rises and falls as one exponential whose time constants are 0.492 x Attack and 0.949 x Release (m-438, fitted on
+// The single band peak compressor of the imported mode: the gain reduction in dB rises and falls as one exponential whose time constants are 0.492 x Attack and 0.949 x Release (fitted on
 // 53 held-note captures of the source over Attack 0.1 .. 1000 ms, Release 1 .. 1000 ms, Thresh 0.3 .. 1.0, ratio 1.5 .. 32: 0.00 .. 0.15 dB of the settled gain). A constant stereo input of 0.5
 // (-6.02 dB) over the threshold -26 dB at 75 % ratio targets 0.75 x 19.98 = 14.985 dB; after one time constant 63.2 % of it is reached, and 36.8 % is left one release constant after the input stops.
 TEST (single_band_peak_compressor_follows_the_measured_ballistics)

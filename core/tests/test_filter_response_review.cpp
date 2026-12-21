@@ -134,7 +134,7 @@ namespace
 {
 std::unique_ptr<IEngine> macroCutoffEngine (const char* source)
 {
-    auto e = createSynthEngine();
+    auto e = createEngine();
     e->prepare (kSr, 256, qualityForTier (Tier::high));
     set (*e, "filter1.on", 1);
     set (*e, "filter1.cutoff", 1000.0f);

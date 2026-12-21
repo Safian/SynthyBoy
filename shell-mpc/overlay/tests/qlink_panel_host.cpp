@@ -75,7 +75,6 @@ struct Rig
     TempDir dir;
     FakePlane plane;
     FakeFrame frame;
-    CpuCurveRenderer renderer;
     FakeInstance inst;
     std::unique_ptr<SynthyBoyController> ctl;
     Host host { frame };
@@ -90,7 +89,7 @@ struct Rig
     Rig()
     {
         frame.views = testlayout::kViews;
-        ctl = std::make_unique<SynthyBoyController> (plane, frame, renderer, dir.paths(), Timing(), 10.0, nullptr, nullptr, &testlayout::pageSet());
+        ctl = std::make_unique<SynthyBoyController> (plane, frame, dir.paths(), Timing(), 10.0, nullptr, nullptr, &testlayout::pageSet());
         inst.set ("filter1.cutoff", 1000.0f);
         ctl->attach (&inst);
         host.all();

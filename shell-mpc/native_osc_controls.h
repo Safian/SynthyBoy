@@ -15,32 +15,50 @@ constexpr int kPower = kCount;   // one mailbox, reachable through the currently
 enum Visibility { kHidden, kRootOff, kRootOn };
 constexpr int kLastSource = 5, kLastRoute = 6;
 constexpr int kSubSettings = 7, kNoiseSettings = 12, kSettings = kSubSettings + kNoiseSettings;
-// The view value is the number the skin gates the Osc Settings panels on (1 noise, 2 noise sample, 3 wavetable .. 7 multisample, 8 sub; scripts/tests/test_osc_abc_layout.py).
+constexpr int kNoiseEnvelope = kSubSettings + 7;   // the settings slot of the Noise ENVELOPE radio (OFF, ENV 1 .. ENV 4); its host range is fixed in effGetParameterProperties (views_host pins the slot)
+// The view value is the number the skin gates the Osc Settings panels on (1 noise, 2 noise sample, 3 wavetable .. 7 granular, 8 sub; scripts/tests/test_osc_abc_layout.py).
 enum SettingsView { SettingsHidden, SettingsNoise, SettingsNoiseSample,
                     SettingsWavetable, SettingsSample, SettingsSpectral, SettingsMultisample, SettingsGranular,
                     SettingsSubType, kLastSettings = SettingsSubType };
+// Position shape is disjoint in SettingsView, so the two dial faces use a single three-state gate.
+enum PositionFace { NoPosition, UniPosition, BiPosition };
+struct PositionPresentation { PositionFace face; const char* caption; };
+constexpr PositionPresentation positionPresentation (int view) noexcept
+{
+    switch (view)
+    {
+        case SettingsWavetable: return { UniPosition, "FRAME" };
+        case SettingsSample: return { BiPosition, "SCAN" };
+        case SettingsSpectral: return { UniPosition, "POSITION" };
+        case SettingsMultisample: return { BiPosition, "TIMBRE" };
+        case SettingsGranular: return { UniPosition, "SCAN" };
+        default: return { NoPosition, nullptr };
+    }
+}
+
+constexpr float positionPolarity (int view) noexcept { return static_cast<float> (positionPresentation (view).face) / BiPosition; }
+
 enum SettingsKind { SettingsDial = 1, SettingsToggle, SettingsMenu, SettingsNumber, SettingsPhase,
                     SettingsSource, SettingsAction, SettingsOctave, SettingsType };
 enum AbcSetting { AbcType, AbcSource, AbcOctave, AbcFine, AbcUnisonDetail, AbcUnisonCount, AbcDetune,
                   AbcWarp1Type, AbcWarp1Amount, AbcWarp2Type, AbcWarp2Amount, AbcPosition,
                   AbcDensity, AbcLength, AbcOffset, AbcDirection, AbcPitch,
                   AbcTuneSem, AbcTuneFin, AbcTuneCrs, AbcTuneTrack, kAbcSettings };
-enum SourceAction { SourceIdle, SourcePrevious, SourceBrowse, SourceNext, kLastSourceAction = SourceNext };
-constexpr int kAbcSources = 4, kAbcTitle = kAbcSettings, kLastWarpMask = 3;
+constexpr int kAbcSources = 4, kAbcTitle = kAbcSettings;
 // The controls the removed MORE page held now stand on the page of A / B / C. They need no new host handle: the page of an Osc A / B / C never shows the Sub / Noise settings cells, so these fields use the slots 0 .. 17
 // of the settings bank (kOscAbcSettings + slot, the handles "Osc Setting 1 .." that the Sub and the Noise views use for their own controls). A field id of kAbcExtraBase + x is the slot x.
 enum AbcExtra { ExtraEnv, ExtraRegion, ExtraSlice, ExtraFilter, ExtraScan, ExtraGrain, ExtraWindow, ExtraOptions, ExtraBlend, ExtraWarp1Phase, ExtraWarp2Phase, ExtraVelOverride, ExtraVelTrack,
-                ExtraVoices, ExtraLenRand, ExtraPanRand, ExtraLvlRand, ExtraLoop, ExtraMono, kAbcExtras };
+                ReservedVoices, ExtraLenRand, ExtraPanRand, ExtraLvlRand, ExtraLoop, ExtraMono, kAbcExtras };
 constexpr int kAbcExtraBase = 1000;
 // The slot of each extra. The host draws the skin's replacementStrings of a handle instead of its display (skin/TUI.json: the Sub / Noise settings handles with replacementStrings are the Sub / Noise choice and
 // switch handles, e.g. the noise sound handle lists the noise sounds: a BLEND on it read "Digital Hash"). The extras that show a value text therefore stand on the slots with no replacement strings (1, 2, 3, 9, 10, 11, 12, 15);
 // the buttons and switches, which show no text, take the others.
 constexpr int kAbcExtraSlot[kAbcExtras] = { 0, 4, 5, 6, 7, 8, 13, 14,      // ENV REGION SLICE FILTER SCAN GRAIN WINDOW OPTIONS (page buttons)
                                             1, 2, 3, 16, 9,                 // BLEND, W1 PHASE, W2 PHASE, OVERRIDE (switch), VEL TRACK
-                                            10, 11, 12, 15, 17,             // VOICES, LEN RAND, PAN RAND, LVL RAND, LOOP (switch)
+                                            10, 11, 12, 15, 17,             // reserved (VOICES shares AbcUnisonCount), LEN RAND, PAN RAND, LVL RAND, LOOP (switch)
                                             18 };                           // MONO (lowest_only switch when TYPE == Sub: kOscAbcSettings + the MONO slot)
 constexpr bool abcExtraShowsText (int extra) noexcept { return extra == ExtraBlend || extra == ExtraWarp1Phase || extra == ExtraWarp2Phase || extra == ExtraVelTrack
-                                                        || extra == ExtraVoices || extra == ExtraLenRand || extra == ExtraPanRand || extra == ExtraLvlRand; }
+                                                        || extra == ExtraLenRand || extra == ExtraPanRand || extra == ExtraLvlRand; }
 static_assert (kAbcExtras <= kSubSettings + kNoiseSettings, "the extras fit the settings slots the Sub and the Noise views use");
 constexpr int kSettingsAll = kSettings + kAbcSettings;
 constexpr bool settingsAction (int kind) noexcept { return kind == SettingsSource || kind == SettingsAction; }

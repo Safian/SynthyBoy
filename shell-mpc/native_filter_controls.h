@@ -25,13 +25,41 @@ enum FilterActionId
 constexpr int kFilterLastViewFrame = 4;
 constexpr int kFilterIndicators = 1;  // the dual-response toggle
 constexpr int kFilterIndicatorLastFrame = 3;
+constexpr int kFilterDualAvailableBit = 4;  // internal bit, published on a separate skin gate
 constexpr int kFilterCurveFields = FilterLegato - FilterPoint;
+constexpr int kFilterCurvePointCount = 2 * kFilterCurveFields;
+constexpr int kFilterCurveXMin = kFilterCurvePointCount + 1;
+constexpr int kFilterCurveXMax = kFilterCurveXMin + 1;
+constexpr int kFilterCurveStateValues = kFilterCurveXMax + 1;
 constexpr const char* kFilterNames[FilterSlots] = {
     "Filter Power", "Filter Cutoff", "Filter Resonance", "Filter Drive", "Filter Mix",
     "Filter Keytrack", "Filter Env 1", "Filter Var", "Filter Comb Offset", "Filter Blend", "Filter Routing",
-    "Filter Formant X", "Filter Formant Y", "Filter Formant Transpose", "Filter Formant Resonance", "Filter Formant Spread", "Filter Clean",
+    "Filter Cutoff or X Caption", "Filter Reso or Y Caption", "Filter Formant Transpose", "Filter Formant Resonance", "Filter Formant Spread", "Filter Clean",
     "Filter Model", "Filter Style", "Curve Point", "Curve X", "Curve Y", "Curve Bend", "Curve Grid X", "Curve Grid Y", "Curve Snap", "Curve Legato",
     "Filter Native Action"
 };
-using FilterCellBank = NativeCellBank<FilterSlots>;
+using FilterCellBank = PresetCellBank<FilterSlots>;
+
+// The two physical dials keep the same slots when their logical rows change.
+// The Formant X/Y handles expose read-only captions and a two-frame picture index.
+constexpr bool filterAxisCaption (int slot) noexcept { return slot == FilterFormantX || slot == FilterFormantY; }
+constexpr int filterDialSlot (int row) noexcept
+{
+    return row == FilterFormantX ? FilterCutoff : row == FilterFormantY ? FilterResonance : row;
+}
+constexpr int filterDialRow (int slot, bool formant) noexcept
+{
+    if (! formant)
+        return slot;
+    return slot == FilterCutoff ? FilterFormantX : slot == FilterResonance ? FilterFormantY : slot;
+}
+
+// Numeric curve cells carry point coordinates, never parameter indices.
+inline const synthyboy::ParamInfo* filterFormat (int slot, FxCell cell) noexcept
+{
+    if (filterAxisCaption (slot) || cell.source < 0 || cell.source >= static_cast<int> (synthyboy::paramCount()) || slot < 0 || (slot >= FilterPoint && slot != FilterLegato)
+        || (slot == FilterStyle && cell.target < 0))
+        return nullptr;
+    return synthyboy::paramTable() + cell.source;
+}
 }

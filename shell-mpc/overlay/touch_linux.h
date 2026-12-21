@@ -5,6 +5,7 @@
 
 #include <cerrno>
 #include <cstddef>
+#include <algorithm>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
@@ -285,6 +286,17 @@ public:
                 continue;
             }
 
+            // The slot of an injected finger: the highest slot the device has (EVIOCGABS ABS_MT_SLOT, Linux multi-touch protocol B): a panel numbers its own fingers from the lowest free slot, so the
+            // last slot is the one a real finger reaches last. A node that does not report it: slot 0.
+            struct input_absinfo absSlot = {};
+            injectSlot_ = 0;
+            if (syscalls_.ioctl (fd, EVIOCGABS (ABS_MT_SLOT), &absSlot) >= 0)
+            {
+                injectSlot_ = std::max (0, std::min (absSlot.maximum, TouchDecoder::kMaxSlots - 1));
+                selectedSlot_ = absSlot.value;
+                decoder_.feed (EV_ABS, ABS_MT_SLOT, selectedSlot_, 0);
+            }
+
             // Valid touch screen found!
             fd_ = fd;
             nodeIndex_ = i;
@@ -318,8 +330,8 @@ public:
     /** The first tracking id of injected taps: far above what a panel numbers its own fingers while an injection waits for its echo. */
     static constexpr int kInjectIdBase = 4000;
 
-    /** Puts a finger down at an upright UI pixel into the node the reader found (opened O_RDWR once, kept): protocol B, slot 0, a tracking id from kInjectIdBase up, MT and single touch positions, BTN_TOUCH.
-        The events come back through the node and are dropped by the reader (they never reach the decoder). false: no node, the node is not writable or the write failed. A finger of ours that is still down is
+    /** Puts a finger down at an upright UI pixel into the node the reader found (opened O_RDWR once, kept): protocol B, the device's last slot (`injectSlot_`), a tracking id from kInjectIdBase up, MT and single touch positions, BTN_TOUCH.
+        The reader filters the injected contact from the node’s event stream. false: no node, the node is not writable or the write failed. A finger of ours that is still down is
         lifted first. */
     bool injectTapDown (int uiX, int uiY)
     {
@@ -331,7 +343,7 @@ public:
         decoder_.mapUiToPanel (uiX, uiY, sx, sy);
         const int id = kInjectIdBase + static_cast<int> (injectCounter_++ % 4000u);
         const InjectEvent seq[] = {
-            { EV_ABS, ABS_MT_SLOT, 0 }, { EV_ABS, ABS_MT_TRACKING_ID, id }, { EV_ABS, ABS_MT_POSITION_X, sx }, { EV_ABS, ABS_MT_POSITION_Y, sy },
+            { EV_ABS, ABS_MT_SLOT, injectSlot_ }, { EV_ABS, ABS_MT_TRACKING_ID, id }, { EV_ABS, ABS_MT_POSITION_X, sx }, { EV_ABS, ABS_MT_POSITION_Y, sy },
             { EV_ABS, ABS_X, sx }, { EV_ABS, ABS_Y, sy }, { EV_KEY, BTN_TOUCH, 1 }, { EV_SYN, SYN_REPORT, 0 } };
         if (! writeInject (seq, sizeof seq / sizeof seq[0]))
             return false;
@@ -346,7 +358,7 @@ public:
         if (! injectDown_)
             return;
         injectDown_ = false;
-        const InjectEvent seq[] = { { EV_ABS, ABS_MT_SLOT, 0 }, { EV_ABS, ABS_MT_TRACKING_ID, -1 }, { EV_KEY, BTN_TOUCH, 0 }, { EV_SYN, SYN_REPORT, 0 } };
+        const InjectEvent seq[] = { { EV_ABS, ABS_MT_SLOT, injectSlot_ }, { EV_ABS, ABS_MT_TRACKING_ID, -1 }, { EV_KEY, BTN_TOUCH, 0 }, { EV_SYN, SYN_REPORT, 0 } };
         writeInject (seq, sizeof seq / sizeof seq[0]);
     }
 
@@ -366,7 +378,7 @@ public:
         injectDown_ = false;
         expectEchoId_ = -1;
         ownActive_ = false;
-        pktN_ = 0;
+        selectedSlot_ = 0;
         if (fd_ >= 0)
         {
             syscalls_.close (fd_);
@@ -418,58 +430,38 @@ private:
         return w == static_cast<ssize_t> (bytes);
     }
 
-    /** What the node hands back is cut into packets (up to SYN_REPORT); the packets of our own injected finger (the one that carries the tracking id we wrote, and the one that lifts it) are dropped, so
-        that the decoder, and with it the page logic, never sees them. Everything else goes to the decoder in order. */
+    /** Protocol B keeps the selected slot across SYN_REPORT, even when the kernel elides a
+        repeated ABS_MT_SLOT. Forward the selection and sync events so another finger in
+        the same frame keeps its own coordinates and release. */
     template <typename FeedFn>
     void packetEvent (uint16_t type, uint16_t code, int32_t value, uint64_t timeUs, FeedFn& feedFn)
     {
-        if (pktN_ >= kMaxPacket)
-            flushPacket (feedFn, false);
-        pkt_[pktN_++] = PacketEvent { type, code, value, timeUs };
-        if (type == EV_SYN && (code == SYN_REPORT || code == SYN_DROPPED))
-            flushPacket (feedFn, true);
-    }
-
-    template <typename FeedFn>
-    void flushPacket (FeedFn& feedFn, bool complete)
-    {
-        bool own = false;
-        if (complete && (expectEchoId_ >= 0 || ownActive_))
+        if (type == EV_SYN && code == SYN_DROPPED)
         {
-            bool dropped = false, slot0 = false, idDown = false, idUp = false;
-            for (size_t i = 0; i < pktN_; ++i)
-            {
-                const PacketEvent& e = pkt_[i];
-                if (e.type == EV_SYN && e.code == SYN_DROPPED)
-                    dropped = true;
-                else if (e.type == EV_ABS && e.code == ABS_MT_SLOT)
-                    slot0 = e.value == 0;
-                else if (e.type == EV_ABS && e.code == ABS_MT_TRACKING_ID)
-                {
-                    if (expectEchoId_ >= 0 && e.value == expectEchoId_)
-                        idDown = true;
-                    else if (e.value == -1 && slot0)
-                        idUp = true;
-                }
-            }
-            if (dropped)
-                ownActive_ = false;
-            else if (idDown)
-            {
-                own = true;
-                ownActive_ = true;
-                expectEchoId_ = -1;
-            }
-            else if (idUp && ownActive_)
-            {
-                own = true;
-                ownActive_ = false;
-            }
+            ownActive_ = false;
+            expectEchoId_ = -1;
         }
-        if (! own)
-            for (size_t i = 0; i < pktN_; ++i)
-                feedFn (pkt_[i].type, pkt_[i].code, pkt_[i].value, pkt_[i].timeUs);
-        pktN_ = 0;
+        else if (type == EV_ABS && code == ABS_MT_SLOT)
+            selectedSlot_ = value;
+        else if (type == EV_ABS && selectedSlot_ == injectSlot_)
+        {
+            if (code == ABS_MT_TRACKING_ID)
+            {
+                if (expectEchoId_ >= 0 && value == expectEchoId_)
+                {
+                    ownActive_ = true;
+                    expectEchoId_ = -1;
+                    return;
+                }
+                const bool ownLift = ownActive_ && value == -1;
+                ownActive_ = false;  // A new physical tracking ID also ends our ownership.
+                if (ownLift)
+                    return;
+            }
+            else if (ownActive_)
+                return;
+        }
+        feedFn (type, code, value, timeUs);
     }
 
     template <typename FeedFn>
@@ -576,21 +568,13 @@ private:
     size_t buffered_ = 0;
     uint8_t buffer_[kBufferSize] = {};
 
-    struct PacketEvent
-    {
-        uint16_t type;
-        uint16_t code;
-        int32_t value;
-        uint64_t timeUs;
-    };
-    static constexpr size_t kMaxPacket = 64;
-    PacketEvent pkt_[kMaxPacket] = {};
-    size_t pktN_ = 0;
+    int selectedSlot_ = 0;           // current protocol B slot on this node
     int injectFd_ = -1;
     bool injectOpenFailed_ = false;
     bool injectDown_ = false;        // our finger is down
+    int injectSlot_ = 0;             // the slot of the injected finger (the device's last)
     int expectEchoId_ = -1;          // the tracking id of the injected finger whose echo has not come back yet
-    bool ownActive_ = false;         // the echo of our down came: the next lift of slot 0 is ours
+    bool ownActive_ = false;         // the next lift in injectSlot_ is ours
     uint32_t injectCounter_ = 0;
 };
 

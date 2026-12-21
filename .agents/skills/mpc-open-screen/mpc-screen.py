@@ -9,27 +9,28 @@
   mpc-screen.py open <screen> --photo OUT
                                   open the screen and then take the picture: OUT.png is what the user sees (the host picture with the
                                   plugin's overlay plane composed over it), OUT-host.png the host alone
-  mpc-screen.py capture SCREEN [--temp]
+  mpc-screen.py capture SCREEN [--temp] [--prepare]
                                   save a verified reference in docs/screens and refresh its documentation;
                                   --temp takes a comparison photo in scratch without updating the reference
   mpc-screen.py photo OUT         only the picture of what is on screen now
-  mpc-screen.py status            what is on screen: the plugin screen, the project selector, or unknown
+  mpc-screen.py status            what is on screen: the plugin view, a recognised startup screen, or unknown
   mpc-screen.py footer [N]        what the six footer cells show (key, active, arrow, empty) and the plugin page; with N (1..6) it
                                   first taps that cell if the screen shows a key or an arrow there (a diagnosis step for a page the
                                   plugin does not report, e.g. an empty host tab); combine with --photo
-  mpc-screen.py tap X Y --page VIEW
+  mpc-screen.py tap X Y --page VIEW [--hold MS]
+  mpc-screen.py drag X1 Y1 X2 Y2 --page VIEW   one finger drag (Key 61), only while the plugin reports the page VIEW and both points are inside the page body
                                   tap the screen point (X, Y) of the 1280x800 picture, but only while the plugin reports exactly the page VIEW
                                   (a view id) and only inside the page body (y 110..735, never the footer or the host header); prints the page the
-                                  plugin reports afterwards. Look at a photo of VIEW first and take the point from it; combine with --photo.
+                                  plugin reports afterwards. --hold MS keeps the finger down for MS milliseconds (a long press, 100..3000). Look at a photo of VIEW first and take the point from it; combine with --photo.
                                   --page list: the plugin's list panel is open (its status file says `list: open`); the point may be anywhere
                                   (a row, or beside the drawer to close it)
     --page numeric confirms the XL numeric keypad; take digit and confirmation coordinates from a photo.
   mpc-screen.py list              every screen with its tab name, footer key and sub-tab
   --device k61|xl                 the device (default: MPC_DEVICE or k61); both profiles are checked on their device
 
-Every step is checked: the plugin's own status file (/tmp/synthyboy-overlay-status.txt: `state`, `view`) says which screen is shown,
-and the project selector is recognised from a screenshot (compared with select-project-ref.png next to this file). If the device
-shows neither (a host dialog, another mode), the tool stops, saves a screenshot and taps nothing.
+Before opening the editor, one deadline covers the project selector, missing-sample prompt, Main and Instruments.
+The tool recognises each host screen from a fresh frame, selects Sbtest by its visible label, and waits without tapping during
+unrecognised frames. The visible editor is confirmed by its status file or by the matching pair of native skin markers.
 
 The TABS table below is a copy of the tab list of skin/TUI.json (tabName, fnKeyIndex, fnKeySubIndex); update it in the same change whenever tabs are
 added, removed or renamed (`mpc-screen.py list` prints it).
@@ -39,29 +40,35 @@ the screen before every tap (the red bar marks the shown screen's key, grey bars
 Pressing the key of the shown screen again steps to its next sub-tab.
 A status file older than 10 s is what a previous run of the app left behind and is not taken as a shown screen.
 The device tools (pgrab, drmgrab, mtouch, xtouch: sources and build in tools/mpc-device/) are expected in the folder MPC_TOOLS names
-(default: .hw-local/mpc-tools next to the checkout); tools/mpc-device/build.sh builds them there.
+(default: .hw-local/mpc-tools in the nearest folder above the checkout, scripts/workspace_path.py); tools/mpc-device/build.sh builds them there.
 """
+import gzip
+import json
 import os
+import shutil
 import subprocess
 import sys
+import tempfile
 import time
+from contextlib import contextmanager
+from functools import lru_cache
 from pathlib import Path
 
 HERE = str(Path(__file__).resolve().parent)
 ROOT = Path(HERE).parents[2]
+sys.path.insert(0, str(ROOT / "scripts"))
+from device_config import host_key
+
 SHOT_DIR = os.environ.get("MPC_SHOT_DIR", os.environ.get("TMPDIR", "/tmp"))
 STATUS = "/tmp/synthyboy-overlay-status.txt"
+SSH_COMMAND_TIMEOUT_S = 20
 BODY_Y = (110, 735)       # the page body of the 1280x800 picture: `tap` never touches the host header above or the footer below
 STATUS_MAX_AGE_S = 10    # the plugin rewrites its status file about once a second while it runs; the file outlives an app restart
 def shared_tools():
     if tools := os.environ.get("MPC_TOOLS"):
         return tools
-    try:
-        common = subprocess.check_output(["git", "-C", str(ROOT), "rev-parse", "--path-format=absolute",
-                                          "--git-common-dir"], text=True, stderr=subprocess.DEVNULL).strip()
-    except (OSError, subprocess.CalledProcessError):
-        return str(ROOT.parent / ".hw-local/mpc-tools")
-    return str(Path(common).resolve().parents[1] / ".hw-local/mpc-tools")
+    from workspace_path import find
+    return str(find("mpc-tools"))
 
 
 TOOLS = shared_tools()  # holds the device tools built by tools/mpc-device/build.sh
@@ -69,7 +76,7 @@ TOOLS = shared_tools()  # holds the device tools built by tools/mpc-device/build
 # Device profiles: host, verification status, rotation, footer geometry, reference image
 PROFILES = {
     "k61": {
-        "host_var": "MPC_K61_HOST",   # the address comes from scripts/device-env.sh (environment or ${MPC_TOOLS}/devices.env)
+        "host_var": host_key("k61"),
         "verified": True,
         "rotation": "cw90",
         "footer_x": (107, 319, 532, 745, 958, 1172),
@@ -85,7 +92,7 @@ PROFILES = {
         "pgrab": "pgrab-arm32",          # the grabber of one display plane (the plugin's overlay), copied to /tmp/pgrab when missing
     },
     "xl": {
-        "host_var": "MPC_XL_HOST",
+        "host_var": host_key("xl"),
         "verified": True,                # checked on the XL: the project selector, opening the project, screens, footer reading, photo
         "rotation": "ccw90",             # the XL panel is mounted the other way round (status file: rotation 270)
         "footer_x": (107, 319, 532, 745, 958, 1172),
@@ -95,6 +102,7 @@ PROFILES = {
         "host_main_ref": "host-main-ref.png",
         "standby_host_match": True,
         "standby_factor": 1.0,
+        "standby_editor_wake": (640, 400),  # blank PLAY background, clear of the header, controls and footer
         "edit_button": (1172, 770),
         "ref": "select-project-ref-xl.png",
         "numeric_ref": "host-numeric-overlay-xl-ref.png",
@@ -110,41 +118,104 @@ class Device:
 
     def __init__(self, profile):
         self.profile = profile
+        self._cached_host = None
+        self._cached_ssh_options = None
+        self._control_path = None
+
+    @contextmanager
+    def open_session(self):
+        """Reuse one SSH master connection across repeated device calls; fall back silently if unavailable."""
+        if self._control_path is not None:
+            yield
+            return
+        sock_dir = tempfile.mkdtemp(prefix="mpc-ssh-")
+        sock = os.path.join(sock_dir, "ctrl")
+        started = False
+        try:
+            cmd = ["ssh", *self._ssh_options(), "-MNf",
+                   "-o", "ControlMaster=yes", "-o", f"ControlPath={sock}", "-o", "ControlPersist=30",
+                   self._host()]
+            res = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, timeout=SSH_COMMAND_TIMEOUT_S)
+            if res.returncode == 0:
+                self._control_path = sock
+                started = True
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+        try:
+            yield
+        finally:
+            self._control_path = None
+            if started:
+                try:
+                    subprocess.run(["ssh", "-O", "exit", "-o", f"ControlPath={sock}", self._host()],
+                                   stdin=subprocess.DEVNULL, capture_output=True, timeout=5)
+                except (OSError, subprocess.TimeoutExpired):
+                    pass
+            shutil.rmtree(sock_dir, ignore_errors=True)
 
     def _host(self):
         """The device address: scripts/device-env.sh reads the environment or devices.env and names both when it is missing."""
-        reader = os.path.join(HERE, "..", "..", "..", "scripts", "device-env.sh")
-        done = subprocess.run(["bash", reader, self.profile["host_var"]], capture_output=True, text=True,
-                              env={**os.environ, "MPC_TOOLS": TOOLS})
-        if done.returncode != 0:
-            raise SystemExit(done.stderr.strip())
-        return done.stdout.strip()
+        if self._cached_host is None:
+            reader = os.path.join(HERE, "..", "..", "..", "scripts", "device-env.sh")
+            done = subprocess.run(["bash", reader, self.profile["host_var"]], capture_output=True, text=True,
+                                  env={**os.environ, "MPC_TOOLS": TOOLS})
+            if done.returncode != 0:
+                raise SystemExit(done.stderr.strip())
+            self._cached_host = done.stdout.strip()
+        return self._cached_host
+
+    def _ssh_options(self):
+        """The ssh options of every device connection: scripts/device-env.sh --ssh-options."""
+        if self._cached_ssh_options is None:
+            reader = os.path.join(HERE, "..", "..", "..", "scripts", "device-env.sh")
+            self._cached_ssh_options = subprocess.run(
+                ["bash", reader, "--ssh-options"], capture_output=True, text=True, check=True
+            ).stdout.split()
+        return list(self._cached_ssh_options)
 
     def _argv(self, command):
-        return ["ssh", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null",
-                "-o", "LogLevel=ERROR", "-o", "ConnectTimeout=8", self._host(), command]
+        extra = ["-o", "ControlMaster=auto", "-o", f"ControlPath={self._control_path}"] if self._control_path else []
+        return ["ssh"] + self._ssh_options() + extra + [self._host(), command]
+
+    def _run_remote(self, command, *, text=True, input=None):
+        argv = self._argv(command)
+        try:
+            return subprocess.run(argv, capture_output=True, text=text, input=input, timeout=SSH_COMMAND_TIMEOUT_S)
+        except subprocess.TimeoutExpired:
+            message = f"SSH command timed out after {SSH_COMMAND_TIMEOUT_S} seconds"
+            output, error = ("", message) if text else (b"", message.encode())
+            return subprocess.CompletedProcess(argv, 124, output, error)
 
     def _ssh(self, command, text=True):
         """Runs one shell command line on the device; returns its stdout (str, or bytes with text=False)."""
-        return subprocess.run(self._argv(command), capture_output=True, text=text).stdout
+        return self._run_remote(command, text=text).stdout
 
     def _ensure_tool(self, device_path, local_name):
         """Copies a helper binary of the tools folder to the device when it is missing there."""
-        if not local_name or getattr(self, "_have_" + os.path.basename(device_path), False):
-            return
-        if "ok" not in self._ssh("test -x %s && echo ok" % device_path):
+        ready = "_have_" + os.path.basename(device_path)
+        if not local_name or getattr(self, ready, False):
+            return True
+        found = self._run_remote(f"test -x {device_path}")
+        if found.returncode == 1:
+            staging_path = f"{device_path}.upload"
             with open(os.path.join(TOOLS, local_name), "rb") as f:
-                subprocess.run(self._argv("cat > %s && chmod +x %s" % (device_path, device_path)), input=f.read(), capture_output=True)
-        setattr(self, "_have_" + os.path.basename(device_path), True)
+                found = self._run_remote(
+                    f"cat > {staging_path} && chmod +x {staging_path} && mv -f {staging_path} {device_path}",
+                    input=f.read(), text=False)
+        if found.returncode != 0:
+            return False
+        setattr(self, ready, True)
+        return True
 
     def status_fields(self):
         """Read one status snapshot, ignoring files from an earlier run."""
-        out = self._ssh("echo age $(( $(date +%%s) - $(stat -c %%Y %s 2>/dev/null || echo 0) )); cat %s 2>/dev/null" % (STATUS, STATUS))
+        out = self._ssh(f"mtime=$(stat -c %Y {STATUS} 2>/dev/null) || exit 0; "
+                        f"echo age $(( $(date +%s) - mtime )); cat {STATUS} 2>/dev/null")
         lines = out.splitlines()
         try:
             age = int(lines[0].split()[1])
         except (IndexError, ValueError):
-            age = 1 << 30
+            return {}
         if age > STATUS_MAX_AGE_S:
             return {"state": f"stale status file ({age} s old)"}
         return {key: value.strip() for key, separator, value in (line.partition(":") for line in lines[1:]) if separator}
@@ -164,22 +235,27 @@ class Device:
                 return line.split(":", 1)[1].strip()
         return None
 
-    def tap(self, x, y):
+    def tap(self, x, y, hold_ms=0):
         tool, local = self.profile.get("touch", ("/tmp/mtouch", None))
-        if local and not getattr(self, "_touch_ready", False):
-            if "ok" not in self._ssh("test -x %s && echo ok" % tool):
-                with open(os.path.join(TOOLS, local), "rb") as f:
-                    subprocess.run(self._argv("cat > %s && chmod +x %s" % (tool, tool)), input=f.read(), capture_output=True)
-            self._touch_ready = True
-        self._ssh("%s tap %d %d" % (tool, x, y))
+        if not self._ensure_tool(tool, local):
+            sys.exit("mpc-screen: touch helper unavailable")
+        result = self._run_remote(f"{tool} tap {x:d} {y:d}" + (f" {hold_ms:d}" if hold_ms else ""))
+        if result.returncode:
+            sys.exit(f"mpc-screen: touch failed: {result.stderr.strip() or result.returncode}")
+
+    def drag(self, x1, y1, x2, y2, ms=400):
+        tool, local = self.profile.get("touch", ("/tmp/mtouch", None))
+        if not self._ensure_tool(tool, local):
+            sys.exit("mpc-screen: touch helper unavailable")
+        result = self._run_remote(f"{tool} drag {x1:d} {y1:d} {x2:d} {y2:d} {ms:d}")
+        if result.returncode:
+            sys.exit(f"mpc-screen: touch failed: {result.stderr.strip() or result.returncode}")
 
     def screenshot(self, name):
-        self._ensure_tool("/tmp/drmgrab", self.profile.get("drmgrab"))
         """Grabs the screen into <MPC_SHOT_DIR>/<name>.png and returns that path; a failed grab writes no file."""
         path = os.path.join(SHOT_DIR, name + ".png")
-        data = self._ssh("for c in /dev/dri/card*; do /tmp/drmgrab $c 2>/dev/null && break; done", text=False)
         try:
-            decode_raw(data, self.profile["rotation"]).save(path)
+            self._host_frame().save(path)
         except (ValueError, OSError):
             if os.path.exists(path):
                 os.remove(path)      # never leave an older picture that would be mistaken for this grab
@@ -190,24 +266,25 @@ class Device:
         <outbase>-host.png (the host alone). Returns (path of the composed picture, a note). When the overlay plane cannot be grabbed
         (no plugin screen, the app just restarted, no grabber for this device) the composed picture is the host alone and the note says so."""
         outbase = outbase[:-4] if outbase.lower().endswith(".png") else outbase
-        self._ensure_tool("/tmp/drmgrab", self.profile.get("drmgrab"))
-        grabber = self.profile.get("pgrab")
-        if grabber and "ok" not in self._ssh("test -x /tmp/pgrab && echo ok"):
-            with open(os.path.join(TOOLS, grabber), "rb") as f:
-                subprocess.run(self._argv("cat > /tmp/pgrab && chmod +x /tmp/pgrab"), input=f.read(), capture_output=True)
+        if not self._ensure_tool("/tmp/drmgrab", self.profile.get("drmgrab")):
+            raise ValueError("screen capture helper unavailable")
+        self._ensure_tool("/tmp/pgrab", self.profile.get("pgrab"))
         # the DRM card number changes after a reboot: the first card whose host grab works; the plane id comes from the plugin's status file
-        self._ssh("""S=%s; rm -f /tmp/h.raw /tmp/p.raw
+        capture = self._run_remote("""S=%s; rm -f /tmp/h.raw /tmp/p.raw
 planes="$(sed -n 's/^display_overlay_plane: *\\([0-9][0-9]*\\).*/\\1/p' $S 2>/dev/null) $(sed -n 's/^display_overlay_candidates: *//p' $S 2>/dev/null) %s"
 card=; for c in /dev/dri/card*; do /tmp/drmgrab $c >/tmp/h.raw 2>/dev/null && [ -s /tmp/h.raw ] && { card=$c; break; }; done
 [ -n "$card" ] || exit 0
 [ -x /tmp/pgrab ] || exit 0
-n=0; while [ $n -lt 6 ]; do
+tries=8; grep -q '^rest_phase: *resting' $S 2>/dev/null && tries=1
+n=0; while [ $n -lt $tries ]; do
   for p in $planes; do /tmp/pgrab $card $p >/tmp/p.raw 2>/dev/null && [ -s /tmp/p.raw ] && break 2; done
-  rm -f /tmp/p.raw; n=$((n+1)); sleep 1
+  rm -f /tmp/p.raw; n=$((n+1)); [ $n -lt $tries ] && sleep 0.3
 done
 [ -s /tmp/p.raw ] && /tmp/drmgrab $card >/tmp/h.raw 2>/dev/null; true""" % (STATUS, "38" if allow_fallback else ""))
-        host = self._ssh("cat /tmp/h.raw 2>/dev/null", text=False)
-        plane = self._ssh("cat /tmp/p.raw 2>/dev/null", text=False)
+        if capture.returncode:
+            raise ValueError(capture.stderr.strip() or f"screen capture exited with {capture.returncode}")
+        host = _maybe_gunzip(self._ssh("gzip -1 -c /tmp/h.raw 2>/dev/null || cat /tmp/h.raw 2>/dev/null", text=False))
+        plane = _maybe_gunzip(self._ssh("[ -s /tmp/p.raw ] && (gzip -1 -c /tmp/p.raw 2>/dev/null || cat /tmp/p.raw 2>/dev/null)", text=False))
         picture, note = compose(host, plane, self.profile["rotation"])     # ValueError when the host grab itself is unusable
         decode_raw(host, self.profile["rotation"]).save(outbase + "-host.png")
         picture.save(outbase + ".png")
@@ -215,8 +292,13 @@ done
 
     def _host_frame(self):
         """The host picture now as an upright PIL image (ValueError when the grab fails)."""
-        self._ensure_tool("/tmp/drmgrab", self.profile.get("drmgrab"))
-        data = self._ssh("for c in /dev/dri/card*; do /tmp/drmgrab $c 2>/dev/null && break; done", text=False)
+        if not self._ensure_tool("/tmp/drmgrab", self.profile.get("drmgrab")):
+            raise ValueError("screen capture helper unavailable")
+        data = _maybe_gunzip(self._ssh(
+            "for c in /dev/dri/card*; do /tmp/drmgrab $c >/tmp/hf.raw 2>/dev/null && [ -s /tmp/hf.raw ] && "
+            "{ gzip -1 -c /tmp/hf.raw 2>/dev/null || cat /tmp/hf.raw; rm -f /tmp/hf.raw; break; }; done",
+            text=False,
+        ))
         return decode_raw(data, self.profile["rotation"])
 
     def footer(self):
@@ -226,44 +308,99 @@ done
         return read_footer(self._host_frame(), self.profile)
 
     def on_project_selector(self):
-        return self._matches(self.profile["ref"], (0, 0, 400, 110), limit=8.0,
-                             standby_factors=(0.5, 1.0))
+        return self._match_startup_screen("project selector")
 
-    def _matches(self, ref_name, box, limit=12.0, standby_factors=(), standby_blur=4, standby_limit=3.0):
-        from PIL import Image, ImageChops, ImageFilter, ImageStat
+    def _matches(self, ref_name, box, **options):
+        from PIL import Image
+
         path = self.screenshot("mpc-screen-check")
         try:
-            got = Image.open(path).convert("RGB").crop(box)
-            ref = Image.open(os.path.join(HERE, ref_name)).convert("RGB")
+            with Image.open(path) as image:
+                frame = image.convert("RGB")
         except OSError:
             return False, path
+        return self._reference_match(frame, ref_name, box, **options) is not None, path
+
+    def _reference_match(self, frame, ref_name, box, limit=12.0, standby_factors=(), standby_blur=4, standby_limit=3.0):
+        """Return awake, standby or None, using the supplied frame for every comparison."""
+        from PIL import Image, ImageChops, ImageFilter, ImageStat
+
+        got = frame.crop(box)
+        try:
+            with Image.open(os.path.join(HERE, ref_name)) as image:
+                ref = image.convert("RGB")
+        except OSError:
+            return None
         if got.size != ref.size:
-            return False, path
+            return None
 
         def distance(template):
             return sum(ImageStat.Stat(ImageChops.difference(got, template)).mean) / 3.0
 
-        if distance(ref) < limit:
-            return True, path
+        awake_error = distance(ref)
         if self.profile.get("standby_host_match") and standby_factors:
-            # Both hosts soften the image in standby. Match the blurred controls
-            # with a tight tolerance at the observed brightness.
             blurred = ref.filter(ImageFilter.BoxBlur(standby_blur))
             for factor in standby_factors:
                 template = blurred.point(lambda value: int(value * factor))
-                if distance(template) < standby_limit * factor:
-                    return True, path
-        return False, path
+                error = distance(template)
+                if error < standby_limit * factor and error < awake_error:
+                    return "standby"
+        return "awake" if awake_error < limit else None
+
+    def _startup_signatures(self):
+        profile = self.profile
+        standby = (profile.get("standby_factor", 0.5),)
+        return {
+            "missing samples": ("host-sample-missing-ref.png", (70, 196, 470, 266), 12.0, standby),
+            "project selector": (profile["ref"], (0, 0, 400, 110), 8.0, (0.5, 1.0)),
+            "instruments": ("host-instruments-ref.png", (0, 0, 430, 110), 12.0, standby),
+            "main": (profile["host_main_ref"], (10, 130, 110, 700), 12.0, standby),
+        }
+
+    def _match_startup_screen(self, screen):
+        reference, box, limit, factors = self._startup_signatures()[screen]
+        return self._matches(reference, box, limit=limit, standby_factors=factors)
+
+    def _startup_screen_with_frame(self):
+        """Identify a host screen from one frame and return that frame for reuse."""
+        try:
+            frame = self._host_frame().convert("RGB")
+        except (OSError, ValueError):
+            return None, None, None, None
+        for screen, (reference, box, limit, factors) in self._startup_signatures().items():
+            match = self._reference_match(frame, reference, box, limit=limit, standby_factors=factors)
+            if match:
+                project = self._sbtest_tile(frame) if screen == "project selector" else None
+                return screen, match, project, frame
+        view = view_from_markers(frame)
+        if view:
+            return view, "awake", None, frame
+        if self.profile.get("standby_editor_wake") and all(
+                self._reference_match(frame, reference, box, limit=limit)
+                for reference, box, limit in XL_PLAY_STANDBY_SIGNATURES):
+            return "play1", "standby", None, frame
+        return None, None, None, frame
+
+    def startup_screen(self):
+        """Identify a host screen from one frame. Dialogs take precedence over their backdrop."""
+        screen, appearance, project, _ = self._startup_screen_with_frame()
+        return screen, appearance, project
+
+    def _sbtest_tile(self, frame):
+        """Locate the label in the six visible recent-project slots."""
+        first_x, tap_y = self.profile["recent_project"]
+        hits = [x for x in range(first_x, first_x + 6 * 181, 181)
+                if self._reference_match(frame, "sbtest-recent-label.png", (x - 60, 683, x + 60, 716),
+                                         limit=2.5, standby_factors=(0.5, 1.0), standby_limit=2.5)]
+        return (hits[0], tap_y) if len(hits) == 1 else None
 
     def on_host_main(self):
         """The host's main screen (project name on top, the menu icons on the left): the left menu is compared with host-main-ref.png."""
-        return self._matches(self.profile.get("host_main_ref", "host-main-ref.png"), (10, 130, 110, 700),
-                             standby_factors=(self.profile.get("standby_factor", 0.5),))
+        return self._match_startup_screen("main")
 
     def on_missing_samples(self):
         """The host's "SAMPLE NOT FOUND" dialog while a project loads: its header is compared with host-sample-missing-ref.png."""
-        return self._matches("host-sample-missing-ref.png", (70, 196, 470, 266),
-                             standby_factors=(self.profile.get("standby_factor", 0.5),))
+        return self._match_startup_screen("missing samples")
 
     def on_host_numeric_overlay(self):
         """Recognize the XL numeric keypad from the fixed digit grid, independent of the value being edited."""
@@ -277,7 +414,11 @@ done
 
     def on_host_instruments(self):
         """The host's INSTRUMENTS screen (the plugin switcher): its header is compared with host-instruments-ref.png."""
-        return self._matches("host-instruments-ref.png", (0, 0, 430, 110))
+        return self._match_startup_screen("instruments")
+
+
+def _maybe_gunzip(data):
+    return gzip.decompress(data) if data.startswith(b"\x1f\x8b") else data
 
 
 def decode_raw(data, rotation):
@@ -318,6 +459,48 @@ def decode_raw(data, rotation):
     if rotation == "ccw90":      # destination (X, Y) is source (w - 1 - Y, X), a quarter turn anticlockwise
         return im.transpose(Image.ROTATE_90)
     return im.copy()
+
+
+@lru_cache(maxsize=1)
+def view_marker_pairs():
+    layout = json.loads((ROOT / "shell-mpc/overlay/overlay_layout.json").read_text())
+    tab_y = layout["tabOriginY"]
+    return {
+        view["name"]: tuple(((marker["x"] + marker["w"] // 2, tab_y + marker["y"] + marker["h"] // 2),
+                             tuple(bytes.fromhex(marker["rgb"]))) for marker in view["markers"])
+        for view in layout["views"] if view["name"] in KEY_OF
+    }
+
+
+def view_from_markers(frame):
+    """Confirm a release editor by both native skin markers, with no colour tolerance."""
+    if frame.size != (1280, 800):
+        return None
+    hits = [view for view, markers in view_marker_pairs().items()
+            if all(frame.getpixel(point) == rgb for point, rgb in markers)]
+    return hits[0] if len(hits) == 1 else None
+
+
+def _editor_screen_with_frame(dev, reported_view):
+    """Read XL standby from the frame even when the developer status still names the visible tab, returning any grabbed frame."""
+    if reported_view in KEY_OF and not dev.profile.get("standby_editor_wake"):
+        return reported_view, None, None
+    screen, appearance, _, frame = dev._startup_screen_with_frame()
+    if screen in KEY_OF:
+        return screen, appearance, frame
+    return (reported_view if reported_view in KEY_OF else screen), None, frame
+
+
+def editor_screen(dev, reported_view):
+    """Read XL standby from the frame even when the developer status still names the visible tab."""
+    screen, appearance, _ = _editor_screen_with_frame(dev, reported_view)
+    return screen, appearance
+
+
+def editor_view(dev):
+    _, view = dev.status()
+    screen, _ = editor_screen(dev, view)
+    return screen if screen in KEY_OF else None
 
 
 def compose(host, plane, rotation):
@@ -395,51 +578,49 @@ def read_footer(image, profile):
 
 
 MISSING_SAMPLES_RESOLVE = (745, 770)     # RESOLVE at the bottom of the "SAMPLE NOT FOUND" dialog (both devices)
+XL_PLAY_STANDBY_SIGNATURES = (
+    ("xl-play-standby-footer.png", (0, 735, 220, 800), 2.0),
+    ("xl-play-standby-controls.png", (0, 115, 1280, 170), 4.0),
+)
 
 
-def navigate(dev, target, sleep=time.sleep):
-    """Opens the project if the device shows the project selector, then goes to `target` (a view id or a tab name; None: only open
-    the project). Returns the view id shown at the end. Every step is confirmed from the plugin's status and the footer is read from
-    the screen before every tap; on a screen that is neither a plugin screen nor the project selector nothing is tapped."""
+def wake_editor(dev, sleep):
+    """Wake a confirmed standby PLAY page and wait for an awake editor frame before using its footer."""
+    print("mpc-screen: waking the editor", flush=True)
+    dev.tap(*dev.profile["standby_editor_wake"])
+    for _ in range(6):
+        sleep(0.5)
+        view, appearance, _ = dev.startup_screen()
+        if view in KEY_OF and appearance == "awake":
+            return view
+    sys.exit("mpc-screen: the editor did not wake. Screenshot: " + dev.screenshot("mpc-screen-check"))
+
+
+def navigate(dev, target, sleep=time.sleep, clock=time.monotonic):
+    """Open the test project or the active editor, then navigate using its verified footer."""
     target = resolve(target) if target is not None else None
     profile = dev.profile
     xs, y = profile["footer_x"], profile["key_y"]
 
-    _, view = dev.status()
-    if not view:
-        selector, path = dev.on_project_selector()
-        if selector:
-            dev.tap(*profile["recent_project"])
-            if profile.get("standby_host_match"):
-                sleep(1)
-                if dev.on_project_selector()[0]:
-                    dev.tap(*profile["recent_project"])   # the first tap may only wake the selector
-                sleep(7)
-            else:
-                sleep(8)
-            view = _wait_view(dev, sleep)
-        if not view and dev.on_missing_samples()[0]:
-            dev.tap(*MISSING_SAMPLES_RESOLVE)    # the test project names samples that are gone: RESOLVE drops the references and the project loads
-            sleep(1)
-            if dev.on_missing_samples()[0]:
-                dev.tap(*MISSING_SAMPLES_RESOLVE)    # the first tap may only wake the dialog
-            sleep(3)
-            view = _wait_view(dev, sleep)
-        if not view:
-            view = open_editor_from_host(dev, sleep)
+    view = open_project_editor(dev, sleep, clock)
     if target is None:
         return view
 
     want = KEY_OF[target]
     odd = 0          # times the status and the footer disagreed (the status follows the screen with a delay)
     for _ in range(60):
-        _, now = dev.status()
-        if now:
-            view = now
+        _, reported_view = dev.status()
+        view, appearance, frame = _editor_screen_with_frame(dev, reported_view)
+        if view not in KEY_OF:
+            sleep(0.5)
+            continue
+        if appearance == "standby" and view != target:
+            view = wake_editor(dev, sleep)
+            frame = None
         if view == target:
             print("mpc-screen: on %s" % view)
             return view
-        cells = dev.footer()
+        cells = read_footer(frame, profile) if frame is not None else dev.footer()
         if os.environ.get("MPC_SCREEN_DEBUG"):
             print("mpc-screen: debug: view %s, footer %s" % (view, " ".join(cells)))
         keys = [c for c in range(6) if cells[c] in ("key", "active")]
@@ -457,14 +638,14 @@ def navigate(dev, target, sleep=time.sleep):
                     odd += 1         # the status still names the screen before the last tap: read both again
                     if odd > 5:
                         sys.exit("mpc-screen: the footer has no page towards %s. Screenshot: %s" % (target, dev.screenshot("mpc-screen-check")))
-                    sleep(1.5)
+                    sleep(0.75)
                     continue
                 dev.tap(xs[cell], y)
-                sleep(1.0)
+                sleep(0.45)
                 continue
         else:
             dev.tap(xs[keys[0]], y)      # the shown screen's key is on another footer page: any key here tells where this page stands
-        sleep(1.0)
+        sleep(0.35)
         seen = _wait_change(dev, view, sleep)
         if not seen:
             sys.exit("mpc-screen: after the tap no plugin page is shown. Screenshot: " + dev.screenshot("mpc-screen-check"))
@@ -472,78 +653,101 @@ def navigate(dev, target, sleep=time.sleep):
     sys.exit("mpc-screen: could not reach %s (now on %s). Screenshot: %s" % (target, view, dev.screenshot("mpc-screen-check")))
 
 
-HOST_LOAD_WAIT_S = 60   # how long open waits for the host's main screen after an install or a restart
+HOST_LOAD_WAIT_S = 120
+STARTUP_POLL_S = 0.75
+SELECTOR_RETRY_DELAY_S = 3.0
+SELECTOR_WAKE = (640, 55)   # the title bar of the project selector: wakes the dimmed, blurred screen of the screen saver, opens nothing
+STARTUP_RETRY_WINDOW_S = 6.0
 
 
-def open_editor_from_host(dev, sleep):
-    """From the host's main screen to the plugin's editor, the way a user does it: the second icon from the bottom of the
-    left menu opens the INSTRUMENTS screen (the plugin switcher), EDIT INSTRUMENT at its bottom right opens the editor of the plugin of the
-    track. Each screen is recognised from the picture before the next tap; on any other screen nothing is tapped. Returns the plugin's view."""
+def open_project_editor(dev, sleep, clock):
+    """Use one deadline for boot, project loading, modal resolution and editor startup."""
     profile = dev.profile
-    for _ in range(HOST_LOAD_WAIT_S):    # right after an install or a host restart the host is still loading: wait for its main screen
-        main, path = dev.on_host_main()
-        if main:
+    points = {
+        "missing samples": MISSING_SAMPLES_RESOLVE,
+        "main": profile["host_menu"],
+        "instruments": profile["edit_button"],
+    }
+    deadline = clock() + HOST_LOAD_WAIT_S
+    attempted = set()
+    retry = None
+    woken = False
+    last_screen = "unknown"
+    while clock() < deadline:
+        _, view = dev.status()
+        if view in KEY_OF:
+            return view
+        screen, appearance, project = dev.startup_screen()
+        if screen in KEY_OF:
+            return screen
+        now = clock()
+        if now >= deadline:
             break
-        sleep(1.0)
-    if not main:
-        sys.exit("mpc-screen: the screen is neither a plugin page, the project selector nor the host's main screen; nothing tapped. Screenshot: " + path)
-    dev.tap(*profile["host_menu"])
-    for attempt in range(8):
-        sleep(1.0)
-        instruments, path = dev.on_host_instruments()
-        if instruments:
-            break
-        if attempt == 0 and profile.get("standby_host_match") and dev.on_host_main()[0]:
-            dev.tap(*profile["host_menu"])   # the first tap may only wake Main
-    else:
-        sys.exit("mpc-screen: the main screen's menu icon did not open the INSTRUMENTS screen; nothing more tapped. Screenshot: " + path)
-    dev.tap(*profile["edit_button"])
-    sleep(3.0)
-    view = _wait_view(dev, sleep)
-    if not view:
-        sys.exit("mpc-screen: EDIT INSTRUMENT was tapped but no plugin page appeared. Screenshot: " + dev.screenshot("mpc-screen-check"))
-    return view
+        if screen == "project selector" and appearance == "standby" and project is None and not woken:
+            # The screen saver blurs the tiles, so the Sbtest label is not readable: wake the confirmed selector once and read it again.
+            print("mpc-screen: waking the project selector", flush=True)
+            dev.tap(*SELECTOR_WAKE)
+            woken = True
+            sleep(1.5)
+            continue
+        point = project if screen == "project selector" else points.get(screen)
+        if retry and (screen, point) != retry[:2]:
+            retry = None
+        if screen is not None:
+            last_screen = screen if point else "project selector without a visible Sbtest tile"
+        may_retry = retry is not None and retry[2] <= now <= retry[3] and appearance == "awake"
+        if point and (screen not in attempted or may_retry):
+            print("mpc-screen: opening Sbtest" if screen == "project selector" else f"mpc-screen: {screen}", flush=True)
+            dev.tap(*point)
+            retry = None
+            if screen not in attempted and (appearance == "standby" or screen == "project selector"):
+                delay = 0.0 if appearance == "standby" else SELECTOR_RETRY_DELAY_S
+                retry = (screen, point, now + delay, now + STARTUP_RETRY_WINDOW_S)
+            attempted.add(screen)
+        sleep(min(STARTUP_POLL_S, max(0.0, deadline - clock())))
+    path = dev.screenshot("mpc-screen-check")
+    sys.exit(f"mpc-screen: timed out waiting for the plugin editor (last recognized screen: {last_screen}). Screenshot: {path}")
 
 
 def _wait_change(dev, before, sleep):
     """The view after a key tap. The plugin's status follows the screen with a delay of up to a few seconds, and a key tap always
-    changes the view (another key, or the next sub-tab), so the old view is not accepted until it has stayed for six polls."""
+    changes the view (another key, or the next sub-tab), so the old view is not accepted until it has stayed for the poll window."""
     view = None
-    for _ in range(6):
-        _, view = dev.status()
+    for _ in range(12):
+        view = editor_view(dev)
         if view and view != before:
             return view
-        sleep(1.0)
+        sleep(0.35)
     return view
-
-
-def _wait_view(dev, sleep):
-    for _ in range(40):
-        _, view = dev.status()
-        if view:
-            return view
-        sleep(1.0)
-    return None
 
 
 def main(argv):
     args = list(argv)
     device_name = os.environ.get("MPC_DEVICE", "k61")
     photo = page = None
+    hold_ms = 0
+    prepare = False
     temp = False
     rest = []
     i = 0
     while i < len(args):
-        if args[i] in ("--device", "--photo", "--page"):
+        if args[i] in ("--device", "--photo", "--page", "--hold"):
             if i + 1 >= len(args):
                 sys.exit("mpc-screen: %s requires a value" % args[i])
             if args[i] == "--device":
                 device_name = args[i + 1]
             elif args[i] == "--page":
                 page = args[i + 1]
+            elif args[i] == "--hold":
+                if not args[i + 1].isdecimal() or not 100 <= int(args[i + 1]) <= 3000:
+                    sys.exit("mpc-screen: --hold takes milliseconds, 100..3000")
+                hold_ms = int(args[i + 1])
             else:
                 photo = args[i + 1]
             i += 2
+        elif args[i] == "--prepare":
+            prepare = True
+            i += 1
         elif args[i] == "--temp":
             temp = True
             i += 1
@@ -560,8 +764,8 @@ def main(argv):
     if not args or args[0] in ("-h", "--help"):
         print(__doc__)
         return 0
-    if temp and args[0] != "capture":
-        sys.exit("mpc-screen: --temp is only available for capture")
+    if (temp or prepare) and args[0] != "capture":
+        sys.exit("mpc-screen: --temp and --prepare are only available for capture")
     if args[0] == "list":
         for v, name, key, sub in TABS:
             print("%-11s %-9s key %d  sub-tab %d  footer page %d" % (v, name, key + 1, sub + 1, key // 5 + 1))
@@ -571,30 +775,39 @@ def main(argv):
     dev = Device(profile)
     if args[0] == "capture":
         if len(args) < 2 or photo is not None or page is not None:
-            sys.exit("usage: mpc-screen.py [--device k61|xl] capture SCREEN [--temp]")
-        sys.path.insert(0, str(ROOT / "scripts"))
+            sys.exit("usage: mpc-screen.py [--device k61|xl] capture SCREEN [--temp] [--prepare]")
         from screen_capture import capture
         try:
-            capture(dev, device_name, " ".join(args[1:]), temp, TOOLS, SHOT_DIR, navigate, time.sleep)
+            capture(dev, device_name, " ".join(args[1:]), temp, TOOLS, SHOT_DIR, navigate, time.sleep, prepare=prepare)
         except (OSError, ValueError) as error:
             sys.exit(f"mpc-screen: capture failed: {error}")
         return 0
     if args[0] == "status":
         state, view = dev.status()
-        if view:
-            print("plugin page: %s" % view)
+        screen, appearance = editor_screen(dev, view)
+        if screen in KEY_OF:
+            suffix = " (standby)" if appearance == "standby" else ""
+            print(f"plugin page: {screen}{suffix}")
+        elif screen:
+            print(screen)
         else:
-            selector, path = dev.on_project_selector()
-            print("project selector" if selector else "unknown screen (plugin state: %s). Screenshot: %s" % (state, path))
+            print(f"unknown screen (plugin state: {state}). Screenshot: {dev.screenshot('mpc-screen-check')}")
     elif args[0] in ("open", "page"):
         view = navigate(dev, " ".join(args[1:]) if len(args) >= 2 else None)
         if len(args) == 1:
             print("mpc-screen: plugin screen %s" % view)
     elif args[0] == "footer" and len(args) <= 2:
+        n = int(args[1]) - 1 if len(args) == 2 else None
+        if n is not None and not 0 <= n < 6:
+            sys.exit(f"mpc-screen: footer cell {args[1]} is outside 1..6; nothing tapped")
+        if n is not None and profile.get("standby_editor_wake"):
+            _, view = dev.status()
+            _, appearance = editor_screen(dev, view)
+            if appearance == "standby":
+                wake_editor(dev, time.sleep)
         cells = dev.footer()
-        if len(args) == 2:      # tap one footer cell (1..6), only where the screen shows a key or an arrow there
-            n = int(args[1]) - 1
-            if not 0 <= n < 6 or cells[n] == "empty":
+        if n is not None:      # tap only where the screen shows a key or an arrow
+            if cells[n] == "empty":
                 sys.exit("mpc-screen: footer cell %s shows no key (%s); nothing tapped" % (args[1], " ".join(cells)))
             dev.tap(profile["footer_x"][n], profile["key_y"])
             time.sleep(2.0)
@@ -617,14 +830,23 @@ def main(argv):
                 sys.exit("mpc-screen: the point %d,%d is outside the screen: nothing tapped" % (x, y))
         elif view != resolve(page) or not (0 <= x < 1280 and BODY_Y[0] <= y <= BODY_Y[1]):
             sys.exit("mpc-screen: the plugin shows %s and the point is %d,%d (page body y %d..%d): nothing tapped" % (view or "no page", x, y, *BODY_Y))
-        dev.tap(x, y)
+        dev.tap(x, y, hold_ms) if hold_ms else dev.tap(x, y)
         time.sleep(2.0)
         _, view = dev.status()
         print("mpc-screen: tapped %d,%d on %s; plugin page now: %s" % (x, y, page, view or "none"))
+    elif args[0] == "drag" and len(args) == 5 and page:
+        x1, y1, x2, y2 = (int(v) for v in args[1:])
+        _, view = dev.status()
+        if view != resolve(page) or not all(0 <= x < 1280 and BODY_Y[0] <= y <= BODY_Y[1] for x, y in ((x1, y1), (x2, y2))):
+            sys.exit("mpc-screen: the plugin shows %s and the drag is %d,%d -> %d,%d (page body y %d..%d): nothing touched" % (view or "no page", x1, y1, x2, y2, *BODY_Y))
+        dev.drag(x1, y1, x2, y2)
+        time.sleep(1.0)
+        _, view = dev.status()
+        print("mpc-screen: dragged %d,%d -> %d,%d on %s; plugin page now: %s" % (x1, y1, x2, y2, page, view or "none"))
     elif args[0] == "photo" and len(args) == 2 and photo is None:
         photo = args[1]
     else:
-        sys.exit("usage: mpc-screen.py [--device k61|xl] open [<screen>] [--photo OUT] | capture SCREEN [--temp] | photo OUT | footer [N] | tap X Y --page VIEW | status | list")
+        sys.exit("usage: mpc-screen.py [--device k61|xl] open [<screen>] [--photo OUT] | capture SCREEN [--temp] [--prepare] | photo OUT | footer [N] | tap X Y --page VIEW | drag X1 Y1 X2 Y2 --page VIEW | status | list")
     if photo is not None:
         time.sleep(1.0)      # the page settles after the last tap
         try:

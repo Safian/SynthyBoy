@@ -436,7 +436,7 @@ TEST (osc_display_running_next_to_engine_thread)
     ref.file = "sine.wav";
     attachSample (content, 1, ref, 44100, 44100, 1);
 
-    auto engine = createSynthEngine();
+    auto engine = createEngine();
     engine->prepare (48000.0, 256, qualityForTier (Tier::high));
     engine->setContentStore (&store);
     engine->setContent (content);

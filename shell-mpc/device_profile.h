@@ -25,12 +25,12 @@
 #pragma once
 
 #include <algorithm>
-#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <string>
 
 #include "synthyboy/quality.h"
+#include "safe_file.h"
 #include "write_files.h"
 
 namespace synthyboy_mpc {
@@ -209,7 +209,7 @@ struct DeviceProfileRow
     with the application running): no room for a step up until the engine is cheaper. */
 constexpr DeviceProfileRow kDeviceProfiles[] = {
     { "Akai Professional MPC XL", "high,voices=16,control=economy" },
-    { "Akai Professional MPC Key 61", "low,startbudget=900" },   // startbudget 900: the only value with max callback < 1 block and no gap >= 2x on 16-note Spectral strikes in the real host (Key 61, 3 interleaved rounds 1700/1200/900, key61-night-2026-11-21/startbudget/results.md)
+    { "Akai Professional MPC Key 61", "low,startbudget=900" },   // startbudget 900: the only value with max callback < 1 block and no gap >= 2x on 16-note Spectral strikes in the real host (Key 61, 3 interleaved rounds 1700/1200/900)
 };
 /** A device whose name was read and is not in the table. */
 constexpr const char* kProfileUnknownDevice = "low";
@@ -287,16 +287,13 @@ inline const ProfileChoice& profileInForce()
 {
     static const ProfileChoice choice = []
     {
-        auto firstLine = [] (const std::string& path, size_t limit)
+        auto firstLine = [] (const std::string& path)
         {
+            char buf[safefile::kSwitchBytes];
             std::string text;
-            if (FILE* f = std::fopen (path.c_str(), "rb"))
+            if (safefile::readFirstLine (path.c_str(), buf, sizeof buf))
             {
-                char buf[256];
-                const size_t n = std::fread (buf, 1, std::min (limit, sizeof buf), f);
-                std::fclose (f);
-                for (size_t i = 0; i < n && buf[i] != '\0' && buf[i] != '\n' && buf[i] != '\r'; ++i)
-                    text += buf[i];
+                text = buf;
                 while (! text.empty() && text.back() == ' ')
                     text.pop_back();
             }
@@ -308,16 +305,12 @@ inline const ProfileChoice& profileInForce()
 #else
         constexpr bool kBuild64 = false;
 #endif
-        const std::string model = firstLine ("/proc/device-tree/model", 255);
+        const std::string model = firstLine ("/proc/device-tree/model");
         const std::string filePath = env ("SYNTHYBOY_MPC_PROFILE_FILE", "/tmp/synthyboy-mpc-profile");
-        ProfileChoice c = chooseProfile (model, kBuild64, firstLine (filePath, 255), filePath, env ("SYNTHYBOY_MPC_PROFILE", ""));
+        ProfileChoice c = chooseProfile (model, kBuild64, firstLine (filePath), filePath, env ("SYNTHYBOY_MPC_PROFILE", ""));
 #if SYNTHYBOY_MPC_WRITE_FILES   // the release build (write_files.h) writes no report file
-        if (FILE* f = std::fopen (env ("SYNTHYBOY_MPC_PROFILE_REPORT", "/tmp/synthyboy-mpc-profile.txt").c_str(), "w"))
-        {
-            const std::string report = profileReport (c, model, kBuild64);
-            std::fwrite (report.data(), 1, report.size(), f);
-            std::fclose (f);
-        }
+        const std::string report = profileReport (c, model, kBuild64);
+        safefile::writeReplacing (env ("SYNTHYBOY_MPC_PROFILE_REPORT", "/tmp/synthyboy-mpc-profile.txt").c_str(), report.data(), report.size());
 #endif
         return c;
     }();

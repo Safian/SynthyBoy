@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SynthyBoy · User Manual</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--a:#65ead2;--ink:#eef3fc;--rule:#303a50;--muted:#a9bad1}
+body{margin:0;background:#101522;color:var(--ink);font:16px/1.6 system-ui,sans-serif;overflow-wrap:anywhere}
+a{color:var(--a);text-decoration-thickness:1px;text-underline-offset:3px}
+a:hover,a:focus{color:#ffcb86}
+header{position:sticky;top:0;z-index:3;display:flex;align-items:center;gap:18px;padding:12px 4vw;background:#101522fa;border-bottom:1px solid var(--rule)}
+header a{font-size:21px;font-weight:800;letter-spacing:-.8px;text-decoration:none}
+header small,article:before{font:700 12px system-ui;letter-spacing:1.6px;text-transform:uppercase;color:var(--muted)}
+header input{font:inherit;padding:8px 14px;min-width:0;width:min(460px,50%);margin-left:auto;border:1px solid #53627a;border-radius:8px;background:#1a2233}
+nav{display:flex;gap:1em;justify-content:space-between;margin:20px auto;color:var(--muted);max-width:870px;padding:0 16px;font-size:14px}
+main,aside{width:min(870px,100%);margin:auto;padding:16px 24px 60px}
+article{display:none}article.current{display:block}
+article[data-chapter]:before{content:attr(data-chapter);color:#e6ac64}
+h1,h2,h3{line-height:1.18;letter-spacing:-.025em}
+h1{font-size:clamp(29px,5vw,46px);margin:.35em 0 .6em}
+h2{font-size:24px;border-top:1px solid var(--rule);padding-top:1em;margin-top:1.6em}
+h3{font-size:19px;margin-top:1.5em}
+img,svg{max-width:100%;height:auto;vertical-align:middle;border-radius:6px}
+img:not([width]){max-height:490px;object-fit:contain}
+svg a:hover rect,svg a:focus rect{stroke:white;fill:#28415c}
+li+li{margin-top:.45em}ol,ul{padding-left:1.5em}
+table{border-collapse:collapse;display:block;max-width:100%;overflow:auto;font-size:.95em}
+td,th{padding:.55em .75em;vertical-align:top;text-align:left;border-bottom:1px solid var(--rule);min-width:7em}
+th{color:var(--a);background:#192233}
+tr:nth-child(even){background:#172030}
+code{font-size:.92em;color:#ffcb86}
+aside a{display:block;padding:14px 0;border-bottom:1px solid var(--rule);text-decoration:none;font-weight:600}
+aside span{display:block;color:var(--muted);font-size:14px;font-weight:400}
+[id]{scroll-margin-top:94px}
+p:has(>a:target),:target:is(h2,h3,li),p:target,tr:target,li:target{background:#61553660;outline:2px solid #e6ac64}
+#controls--README.current{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:16px}
+#controls--README>:is(h1,p:nth-child(-n+3)){grid-column:1/-1}
+#controls--README p{margin:0}#controls--README img{margin-top:5px;width:200px;max-width:100%}
+@media(max-width:600px){header small{display:none}main,aside{padding:10px 16px 40px}header{gap:8px}header input{width:63%;font-size:16px}nav{font-size:13px}h2{font-size:21px}td,th{padding:6px}#controls--README.current{display:block}#controls--README p{margin-bottom:20px}}
+@page{size:A4;margin:16mm 15mm 18mm}
+@media print{
+:root{color-scheme:light;--ink:#112137;--muted:#496178;--rule:#c9d6df;--a:#006760}
+body{background:white;font:10pt/1.4 Arial,sans-serif}
+header,nav,aside{display:none!important}
+main,main[hidden]{display:block!important;width:auto;padding:0}
+article,article.current,#controls--README.current{display:block;break-before:page}
+article:first-child{break-before:auto}
+article[data-chapter]:before{color:#865120;font-size:8pt}
+h1{font-size:23pt}h2{font-size:15pt;padding-top:6pt;margin-top:13pt}h3{font-size:12pt}
+h1,h2,h3,thead{break-after:avoid}
+p,li{orphans:2;widows:2}p:has(img),tr,img,svg{break-inside:avoid}
+img:not([width]){max-width:100%;max-height:75mm}
+svg{max-height:135mm;width:auto}
+a{color:#006760;text-decoration:none}code{color:#7d4607}
+table{display:table;width:100%;font-size:9pt;table-layout:auto}
+td,th{min-width:0;overflow-wrap:anywhere;padding:4pt}
+th,tr:nth-child(even){background:#edf4f6}
+#README h2{font-size:12pt;margin:6pt 0 1pt;padding-top:3pt}
+#README p{margin:2pt 0}
+#controls--README p:has(img){display:inline-block;width:31%;margin:4pt;vertical-align:top}
+#controls--README img{width:95%}
+}
+</style>
+<noscript><style>article{display:block}nav,header input{display:none}</style></noscript></head>
+<body>
+<header><a href="#README">SynthyBoy</a><small>User Manual</small><input type="search" placeholder="Search · Cutoff, LFO…" aria-label="Search the manual"></header>
+<nav aria-label="Page navigation"><a id="prev"></a><a href="#README">Contents</a><a id="next"></a></nav>
+<aside hidden aria-live="polite"></aside>
+<main><!-- manual --></main>
+<script>
+const pages=Array.from(document.querySelectorAll('article')), input=document.querySelector('input'), results=document.querySelector('aside'), main=document.querySelector('main');
+const title=p=>p.querySelector('h1').textContent;
+const index=pages.map(p=>[p,p.textContent.replace(/\s+/g,' ')]);
+function show(){
+  input.value='';results.hidden=true;main.hidden=false;
+  let hash=location.hash.slice(1);
+  try{hash=decodeURIComponent(hash)}catch{hash='README'}
+  const help=/^help\/([a-z0-9-]+)(?:\/(\d+))?$/.exec(hash);
+  if(help){
+    const screen=document.getElementById('controls--'+help[1]);
+    const controls=screen?.querySelectorAll('h3[id]');
+    hash=controls?.[Number(help[2])-1]?.id||screen?.id||'controls--README';
+    try{history.replaceState(null,'','#'+hash)}catch{ /* Local viewers may restrict history. */ }
+  }
+  const target=document.getElementById(hash)||pages[0];
+  const page=target.closest('article')||pages[0],i=pages.indexOf(page);
+  pages.forEach(p=>p.classList.toggle('current',p===page));
+  for (const [id,n,label] of [['prev',i-1,'← Previous'],['next',i+1,'Next →']]){
+    const a=document.getElementById(id);a.style.visibility=pages[n]?'visible':'hidden';
+    if(pages[n]){a.href='#'+pages[n].id;a.textContent=label;a.title=title(pages[n])}
+  }
+  document.title=title(page)+' · SynthyBoy';
+  if(page===target||!target.closest('article'))scrollTo(0,0);else (target.closest('p')||target).scrollIntoView({block:'center'});
+}
+input.oninput=()=>{
+  const q=input.value.trim().toLowerCase();
+  if(!q){show();return}
+  main.hidden=true;results.hidden=false;results.replaceChildren();scrollTo(0,0);
+  const hits=index.filter(([,s])=>s.toLowerCase().includes(q));
+  hits.sort(([a],[b])=>Number(title(b).toLowerCase().includes(q))-Number(title(a).toLowerCase().includes(q)));
+  results.append(hits.length+' matching pages');
+  for(const [p,s] of hits){
+    const a=document.createElement('a'),snippet=document.createElement('span'),at=s.toLowerCase().indexOf(q);
+    const anchor=Array.from(p.querySelectorAll('p,li,tr,h2,h3')).find(el=>el.textContent.toLowerCase().includes(q));
+    a.href='#'+(anchor?.querySelector('a[id]')?.id||anchor?.id||p.id);
+    a.textContent=title(p);snippet.textContent=s.slice(Math.max(0,at-45),at+100);
+    a.append(snippet);results.append(a)
+  }
+};
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){show();input.blur()}});
+document.addEventListener('click',e=>{const a=e.target.closest('a');if(a&&a.getAttribute('href')===location.hash)show()});
+addEventListener('hashchange',show);
+document.addEventListener('keydown',e=>{
+  if(e.key==='F1'){
+    e.preventDefault();
+    const p=document.querySelector('article.current');
+    const screen=p.querySelector('a[href^="#controls--"]:not([href="#controls--README"]):not([href="#controls--functions"])');
+    location.hash=p.id.startsWith('controls--')?'controls--functions':screen?.hash||'controls--README'
+  }
+});
+show();
+</script></body></html>

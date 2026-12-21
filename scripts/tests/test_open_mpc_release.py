@@ -28,35 +28,44 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent.parent
 
 
-def _safe_is_file(p: Path) -> bool:
-    """Check if path is a regular file without throwing on permission or OS errors."""
-    try:
-        return p.is_file()
-    except (OSError, PermissionError):
-        return False
+def _shared_tools_directories():
+    sys.path.insert(0, str(ROOT / "scripts"))
+    from workspace_path import find
+    return [find("mpc-knowledge/docs-community/open-mpc/tools")]
 
 
-# Candidate paths for genuine Open MPC tools.
-# No private machine paths or checkout-internal git references are embedded.
-RELEASE_CANDIDATES = [
-    Path(os.environ.get("OPEN_MPC_RELEASE", "")),
-    Path(os.environ.get("OPEN_MPC_TOOLS_DIR", "")) / "release.py",
-    Path(os.environ.get("MPC_SDK", "")) / "tools" / "release.py",
-    ROOT.parent / ".hw-local" / "mpc-knowledge" / "docs-community" / "open-mpc" / "tools" / "release.py",
-]
-OPEN_MPC_RELEASE = next((p for p in RELEASE_CANDIDATES if _safe_is_file(p)), None)
+TOOLS_DIRS = []
+if tools_dir := os.environ.get("OPEN_MPC_TOOLS_DIR"):
+    TOOLS_DIRS.append(Path(tools_dir))
+if sdk_dir := os.environ.get("MPC_SDK"):
+    TOOLS_DIRS.append(Path(sdk_dir) / "tools")
+SHARED_TOOLS_DIRS = _shared_tools_directories()
 
-CATALOG_CHECK_CANDIDATES = [
-    Path(os.environ.get("OPEN_MPC_CATALOG_CHECK", "")),
-    Path(os.environ.get("OPEN_MPC_TOOLS_DIR", "")) / "catalog_check.py",
-    Path(os.environ.get("MPC_SDK", "")) / "tools" / "catalog_check.py",
-]
-if OPEN_MPC_RELEASE:
-    CATALOG_CHECK_CANDIDATES.append(OPEN_MPC_RELEASE.parent / "catalog_check.py")
-CATALOG_CHECK_CANDIDATES.append(
-    ROOT.parent / ".hw-local" / "mpc-knowledge" / "docs-community" / "open-mpc" / "tools" / "catalog_check.py"
+
+def _find_tool(name, override, extra_dirs=()):
+    candidates = [Path(explicit_path)] if (explicit_path := os.environ.get(override)) else []
+    candidates.extend(directory / name for directory in [*TOOLS_DIRS, *extra_dirs, *SHARED_TOOLS_DIRS])
+    for candidate in candidates:
+        try:
+            if candidate.is_file():
+                return candidate.resolve()
+        except OSError:
+            continue
+    return None
+
+
+OPEN_MPC_RELEASE = _find_tool("release.py", "OPEN_MPC_RELEASE")
+OPEN_MPC_CATALOG_CHECK = _find_tool(
+    "catalog_check.py", "OPEN_MPC_CATALOG_CHECK", (OPEN_MPC_RELEASE.parent,) if OPEN_MPC_RELEASE else ()
 )
-OPEN_MPC_CATALOG_CHECK = next((p for p in CATALOG_CHECK_CANDIDATES if _safe_is_file(p)), None)
+
+
+def _tools_error():
+    missing = [name for name, tool in (("release.py", OPEN_MPC_RELEASE),
+                                       ("catalog_check.py", OPEN_MPC_CATALOG_CHECK)) if tool is None]
+    if missing:
+        return "Open MPC tools missing: " + ", ".join(missing) + ". Set OPEN_MPC_TOOLS_DIR to the Open MPC tools directory."
+    return None
 
 
 def fake_elf(bits, machine, endian=1):
@@ -69,6 +78,11 @@ def fake_elf(bits, machine, endian=1):
 
 
 class TestOpenMpcRelease(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        if os.environ.get("SYNTHYBOY_REQUIRE_OPEN_MPC_TOOLS") == "1" and (error := _tools_error()):
+            raise RuntimeError(error)
+
     def setUp(self):
         if not OPEN_MPC_RELEASE:
             self.skipTest(
@@ -80,7 +94,7 @@ class TestOpenMpcRelease(unittest.TestCase):
         self.out_dir = self.tmp / "dist"
         self.out_dir.mkdir()
 
-        self.repo = "Safian/SynthyBoy"
+        self.repo = "Safian/SynthyBoyVST"
         self.license = "AGPL-3.0-or-later"
 
         # Create mock skin directory: Safian - VST - SynthyBoy
@@ -390,4 +404,8 @@ class TestOpenMpcRelease(unittest.TestCase):
 
 
 if __name__ == "__main__":
+    if sys.argv[1:] == ["--check-tools"]:
+        if error := _tools_error():
+            sys.exit(error)
+        sys.exit(0)
     unittest.main()

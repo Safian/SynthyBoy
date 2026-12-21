@@ -528,7 +528,7 @@ TEST (output_stage_lookahead_delay_reporting)
             stage.setGainDb (0.0f);
             stage.reset();
 
-            // Shell reporting (e.g. synthyboy_mpc.cpp:2307, 3199)
+            // Shell reporting (shell-mpc/synthyboy_mpc_dispatch.inc: effSetSampleRate, latencyNow)
             const int initialDelay = stage.limiter() ? synthyboy::OutputStage::lookaheadFor (sr) : 0;
             CHECK_EQ (initialDelay, expectedLookahead);
             CHECK_EQ (stage.latencySamples(), expectedLookahead);

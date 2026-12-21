@@ -47,6 +47,29 @@ class TestSkinSync(unittest.TestCase):
         result = run()
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
+    def test_used_by_dots_show_only_occupied_rows_and_follow_bypass(self):
+        from PIL import Image
+        from components.native.tabs import tabs
+        faint = None
+        for row in tabs.CURVE_TABS:
+            parts = tabs.build_curve_tab(row)["componentDefinition"]["componentsData"]
+            dots = [item for item in parts if item["componentData"]["name"].startswith("Curve Native Used Dot")]
+            self.assertEqual(len(dots), 4)
+            for i, dot in enumerate(dots):
+                data = dot["componentData"]["data"]
+                self.assertEqual((data["imageType"], data["numFrames"], data["image"]), ("FilmStrip", 2, row["dot"]))
+                self.assertEqual(dot["handle remapping"]["map"], [{"key": "Data", "value": tabs.handle(f"used_dest_present{i}")}])
+                self.assertEqual(dot["bounds"]["additionalInvalidatingHandles"], [f"IndexedEnabling/1/2/{tabs.handle(f'used_row_present{i}')}"])
+                self.assertEqual(dot["bounds"]["showWhenDataModelInvalid"], "Hide")
+            with Image.open(REPO_ROOT / "skin" / row["dot"]) as strip:
+                w, h = map(int, dots[0]["bounds"]["bounds"].split()[-2:])
+                self.assertEqual(strip.size, (w, 2 * h))
+                bypassed = strip.crop((0, 0, w, h)).tobytes()
+                self.assertNotEqual(bypassed, strip.crop((0, h, w, 2 * h)).tobytes())
+                if faint is not None:
+                    self.assertEqual(faint, bypassed)
+                faint = bypassed
+
     def test_every_tab_names_the_sentinel_picture_of_its_colour(self):
         import json
         import re
@@ -182,14 +205,14 @@ class TestSkinSync(unittest.TestCase):
             self.assertIn("generated", result.stdout)
 
     def test_level_definitions_are_generated(self):
-        for name, key in (("defs_play.json", "compactNativeDial56"), ("defs_play.json", "NativeActive playOscLevel56"),
-                          ("defs_play.json", "compactNativeSmoothReadout56"), ("defs_osc.json", "NativeInactive oscNativeDialBelow_pan"),
+        for name, key in (("defs_play.json", "playVerticalDial"), ("defs_play.json", "NativeActive playOscLevelDial"),
+                          ("defs_play.json", "playSmoothReadout"), ("defs_osc.json", "NativeInactive oscNativeOutputDial_pan"),
                           ("defs_voice.json", "voiceNativeStepLevel")):
             self.assertIn(f'"key": "{key}"', (self.skin / name).read_text(encoding="utf-8"))
 
     def test_changed_level_definition_fails(self):
-        for name, key in (("defs_play.json", "compactNativeDial56"), ("defs_play.json", "compactNativeSmoothWithIndicator56"),
-                          ("defs_osc.json", "oscNativeDialBelow_level"), ("defs_voice.json", "voiceNativeStepLevel")):
+        for name, key in (("defs_play.json", "playVerticalDial"), ("defs_play.json", "playSmoothDial"),
+                          ("defs_osc.json", "oscNativeOutputDial_level"), ("defs_voice.json", "voiceNativeStepLevel")):
             skin = Path(self.tmp.name) / key.replace(" ", "_")
             shutil.copytree(self.skin, skin)
             target = skin / name
@@ -202,7 +225,8 @@ class TestSkinSync(unittest.TestCase):
 
     def test_changed_level_strip_fails(self):
         from PIL import Image
-        for name in ("rotary_ring_bi_32f.png", "rotary_pointer_disabled.png"):
+        from components.native.rotary import rotary
+        for name in (rotary.ring_name("BiPolar"), rotary.ring_name(disabled=True), rotary.pointer_name()):
             skin = Path(self.tmp.name) / name
             shutil.copytree(self.skin, skin)
             image = Image.open(skin / name).convert("RGBA")
@@ -268,12 +292,12 @@ class TestSkinSync(unittest.TestCase):
         from PIL import Image
         target = self.skin / "defs_osc.json"
         text = target.read_text(encoding="utf-8")
-        at = text.index('"bounds": "', text.index('"name": "tune_sem_disabled"')) + len('"bounds": "')
+        at = text.index('"bounds": "', text.index('"name": "tune_crs"')) + len('"bounds": "')
         target.write_text(text[:at] + "9" + text[at:], encoding="utf-8")
         result = run("--skin-dir", str(self.skin))
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("generated", result.stdout)
-        for name in ("tune_track_on_196x56_disabled.png", "name_value_box_138x40_disabled.png"):
+        for name in ("tune_track_on_132x56_disabled.png", "name_value_inline_138x40_disabled.png"):
             skin = Path(self.tmp.name) / name
             shutil.copytree(REPO_ROOT / "skin", skin)
             image = Image.open(skin / name).convert("RGBA")
@@ -286,7 +310,7 @@ class TestSkinSync(unittest.TestCase):
     def test_fx_definitions_are_generated(self):
         text = (self.skin / "defs_fx.json").read_text(encoding="utf-8")
         for key in ("fxChainTile", "fxChainRow", "fxDialPillUni", "fxDialPillBi", "fxTogglePill", "fxPanelControls", "fxEffectPanel",
-                    "fxChoiceDropdown"):
+                    "fxChoiceDropdown", "fxChoiceDropdownTail"):
             self.assertIn(f'"key": "{key}"', text)
         for key in ("fxChainAddTile", "fxPanelRackDropdown"):
             self.assertIn(f'"key": "{key}"', text)
@@ -318,7 +342,7 @@ class TestSkinSync(unittest.TestCase):
             result = run("--skin-dir", str(skin))
             self.assertNotEqual(result.returncode, 0, name)
             self.assertIn(name, result.stdout)
-        for name in ("fx_tile_icons_idle_17f.png", "fx_value_pill_112x36.png", "fx_dropdown_176x40.png"):
+        for name in ("fx_tile_icons_34f.png", "fx_dropdown_104x40.png"):
             skin = Path(self.tmp.name) / name
             shutil.copytree(REPO_ROOT / "skin", skin)
             image = Image.open(skin / name).convert("RGBA")
@@ -335,28 +359,29 @@ class TestSkinSync(unittest.TestCase):
 ALLOWED_ROW_KEYS = {
     "selector.skin_list_cells": {"file", "variant", "width", "x", "y", "caption_text", "focus", "button", "button_id", "button_count", "inactive"},   # button: "cell" (the hit button covers the cell) or "self" (no hit button)
     "selector.skin_header_rows": {"file", "title_width", "title_kind", "route", "route_x", "targets", "slots"},   # slots: which cell stands where, its handles and views
-    "selector.skin_detail_tiles": {"file", "menus", "kinds", "menu_face", "radios", "shared_menu_face"},
-    "button.skin_radio_rows": {"file", "texts", "icons", "joined", "size", "hit_twin", "pass_through", "columns"},
+    "selector.skin_detail_tiles": {"file", "menus", "kinds", "menu_face", "radios", "shared_menu_face", "shared_radio_caption"},
+    "button.skin_radio_rows": {"file", "texts", "icons", "joined", "size", "hit_twin", "pass_through", "columns", "led_layout", "disabled_twin", "caption"},
     "button.skin_label_cells": {"file", "variant"},
-    "fader.skin_level_faders": {"file", "height"},
-    "selector.skin_number_menu_cells": {"file", "width", "height", "caption_text", "inactive"},
-    "name_value.skin_number_cells": {"file", "variant", "width", "height", "y", "box_width", "box_height", "inactive", "live_caption"},   # live_caption: the caption is a handle's value text
+    "fader.skin_level_faders": {"file", "height", "inactive"},
+    "selector.skin_number_menu_cells": {"file", "width", "height", "caption_text", "inactive", "popup"},
+    "name_value.skin_number_cells": {"file", "variant", "width", "height", "y", "box_width", "box_height", "inactive", "live_caption", "integer_list"},   # live_caption: the caption is a handle's value text
     "mod_row.skin_cells": {"file", "kind", "width"},
     "name_value.skin_readout_lists": {"file", "height", "name", "rows", "inactive"},
-    "panel.skin_block_cards": {"file", "size", "title", "framed"},
+    "panel.skin_block_cards": {"file", "size", "title", "framed", "ruled", "group"},
     "panel.skin_page_titles": {"file", "title"},
     "active_text.skin_cells": {"file", "text", "size", "inactive"},
-    "level.skin_labelled_dials": {"file", "variant", "polarity", "knob", "name", "value", "inactive", "number_menu"},   # the three rects are the layout of the cell
-    "level.skin_card_dials": {"file", "polarity", "knob", "name", "value"},
+    "level.skin_labelled_dials": {"file", "variant", "polarity", "knob", "name", "value", "width", "inactive", "number_menu", "nameless"},   # the three rects are the layout of the cell
+    "level.skin_card_dials": {"file", "polarity", "size"},
     "level.skin_state_pairs": {"file", "active", "active_focus", "coarse", "gate", "inactive", "name"},   # which twin is which, and its gate: structure
-    "level.skin_pair_panels": {"file", "size", "cells", "second_off"},
+    "level.skin_pair_panels": {"file", "size", "cells", "untitled", "cell_width", "content_y", "handle", "title", "vertical", "title_rect", "title_font", "value_font", "value_gap", "name_font", "name_gap", "name_height", "title_width", "polarities"},
     "level.skin_osc_layers": {"file", "parameter", "rect", "noise_rect"},
-    "level.skin_position_panels": {"file", "size", "polarity", "knob", "value", "disabled"},
-    "level.skin_stacked_dials": {"file", "size", "polarity"},
+    "level.skin_position_panels": {"file", "size", "polarity", "inset"},
+    "level.skin_stacked_dials": {"file", "width", "polarity", "alternate_caption"},
     "button.skin_action_cells": {"file", "variant", "text", "on_text", "size", "name", "handle", "focus", "show", "no_wheel", "button_id", "button_count",
                                  "passive", "proportional", "inactive"},   # passive: an indicator
     "panel.skin_flat_shapes": {"file", "variant"},
     "panel.skin_picture_frames": {"file", "strip"},   # which mixer strip the frame belongs to
+    "panel.skin_group_pages": {"file", "prefix", "gate", "gate_index", "caption_y", "rule_y", "groups"},   # gate_index: the value of the gate handle that shows the page, of how many (structure)
 }
 # Look keys that rows still hold (the dial cells): shrink this table, never grow it.
 PENDING_LOOK_KEYS = {}
@@ -375,6 +400,13 @@ class TestSkinTableGuard(unittest.TestCase):
             self.assertIn(name, ALLOWED_ROW_KEYS, f"{name}: a new skin table must list its allowed row keys in ALLOWED_ROW_KEYS")
             allowed = ALLOWED_ROW_KEYS[name] | PENDING_LOOK_KEYS.get(name, set())
             for key, row in table.items():
+                if name == "button.skin_radio_rows" and "caption" in row:
+                    self.assertIn(row["caption"], sizes["selector.skin_list_variants"])
+                if name == "level.skin_labelled_dials" and "nameless" in row:
+                    self.assertIs(row["nameless"], True)
+                if name == "level.skin_position_panels":
+                    self.assertEqual(len(row["inset"]), 2)
+                    self.assertTrue(all(type(v) is int and 0 <= v < side / 2 for v, side in zip(row["inset"], row["size"])))
                 self.assertEqual(set(row) - allowed, set(), f"{name}.{key}: row holds look data; it belongs in the builder or a named variant")
 
     def test_generated_colours_are_token_values(self):

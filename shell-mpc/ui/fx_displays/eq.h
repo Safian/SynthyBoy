@@ -80,6 +80,19 @@ inline float eqBandDb (int bandIndex, const EqBand& b, float f, int law = 0, flo
     return 10.0f * std::log10 (std::max (1.0e-12f, (nr * nr + ni * ni) / std::max (1.0e-12f, dr * dr + di * di)));
 }
 
+/** Cut nodes sit on the response curve for both drawing and hit testing. */
+inline float eqNodeDb (const EqState& eq, int b) noexcept
+{
+    const EqBand* bands[4] = { &eq.low, &eq.mid, &eq.mid2, &eq.high };
+    if (bands[b]->mode == 0)
+        return bands[b]->gainDb;
+    const float hz = std::clamp (bands[b]->freq, 20.0f, 20000.0f);
+    float db = 0.0f;
+    for (int o = 0; o < 4; ++o)
+        db += eqBandDb (o, *bands[o], hz, eq.law, eq.sampleRate);
+    return db;
+}
+
 inline void drawEq (Pen& p, gpu::SceneBuilder& sb, const Rect& frame, const Rect& plot, const EqState& eq, int points)
 {
     const theme::Look& T = theme::L();
@@ -106,13 +119,7 @@ inline void drawEq (Pen& p, gpu::SceneBuilder& sb, const Rect& frame, const Rect
         if (! bands[b]->used)
             continue;
         const float hz = std::clamp (bands[b]->freq, 20.0f, 20000.0f), x = xOfHz (hz, plot);
-        float db = bands[b]->gainDb;
-        if (bands[b]->mode != 0)
-        {
-            db = 0.0f;
-            for (int o = 0; o < 4; ++o)
-                db += eqBandDb (o, *bands[o], hz, eq.law, eq.sampleRate);
-        }
+        const float db = eqNodeDb (eq, b);
         drawGlowNode (p, x, yOf (db), 3.2f, T.flow[b == 3 ? 3 : (b == 0 ? 1 : 2)], 250);
     }
 }

@@ -43,14 +43,22 @@ namespace simd
 /** d[k] += a[k] * g */
 inline void addScaled (float* d, const float* a, float g, int n) noexcept
 {
-    int k = 0;
+    if (n <= 0)
+        return;
 #if SB_NEON
     const float32x4_t vg = vdupq_n_f32 (g);
-    for (; k + 4 <= n; k += 4)
+    const int tail = n % 4;
+    const int vectorEnd = n - tail;
+    for (int k = 0; k < vectorEnd; k += 4)
         vst1q_f32 (d + k, vaddq_f32 (vld1q_f32 (d + k), vmulq_f32 (vld1q_f32 (a + k), vg)));
-#endif
-    for (; k < n; ++k)
+    d += vectorEnd;
+    a += vectorEnd;
+    for (int k = 0; k < tail; ++k)
         d[k] += a[k] * g;
+#else
+    for (int k = 0; k < n; ++k)
+        d[k] += a[k] * g;
+#endif
 }
 
 /** d[k] += a[k] * g[k] */
@@ -191,15 +199,18 @@ inline void clampTo (float* a, float lo, float hi, int n) noexcept
 {
     if (n <= 0)
         return;
-    int k = 0;
 #if SB_NEON
     const float32x4_t vlo = vdupq_n_f32 (lo), vhi = vdupq_n_f32 (hi);
-    for (; k + 4 <= n; k += 4)
+    const int tail = n % 4;
+    const int vectorEnd = n - tail;
+    for (int k = 0; k < vectorEnd; k += 4)
         vst1q_f32 (a + k, vminq_f32 (vmaxq_f32 (vld1q_f32 (a + k), vlo), vhi));
-    for (; k < n; ++k)
+    a += vectorEnd;
+    // Keep the NEON clamp semantics for the at most three remaining samples.
+    for (int k = 0; k < tail; ++k)
         a[k] = vgetq_lane_f32 (vminq_f32 (vmaxq_f32 (vdupq_n_f32 (a[k]), vlo), vhi), 0);
 #else
-    for (; k < n; ++k)
+    for (int k = 0; k < n; ++k)
         a[k] = std::clamp (a[k], lo, hi);
 #endif
 }

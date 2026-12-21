@@ -7,7 +7,8 @@ target_include_directories(synthyboy_multisample PUBLIC "${CMAKE_CURRENT_SOURCE_
 target_link_libraries(synthyboy_multisample PUBLIC synthyboy_sampleosc)
 target_compile_features(synthyboy_multisample PUBLIC cxx_std_17)
 set_target_properties(synthyboy_multisample PROPERTIES POSITION_INDEPENDENT_CODE ON CXX_EXTENSIONS OFF)
-target_compile_options(synthyboy_multisample PRIVATE -Wall -Wextra -Wpedantic -ffp-contract=off
+synthyboy_apply_cxx_flags(synthyboy_multisample)
+target_compile_options(synthyboy_multisample PRIVATE
     $<$<COMPILE_LANGUAGE:CXX>:-fno-exceptions>
     $<$<COMPILE_LANGUAGE:CXX>:-fno-rtti>)
 

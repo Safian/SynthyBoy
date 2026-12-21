@@ -1,4 +1,4 @@
-// SynthyBoy - tests of the measurement statistics (bench/perf/perf_stats.h): percentile rule of tier_bench, summary, spread, run validity.
+// SynthyBoy - tests of the measurement statistics (bench/perf/perf_stats.h): percentile rule of tier_bench, summary, run validity.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include <string>
@@ -52,9 +52,6 @@ TEST (perf_stats)
     CHECK_EQ (one.max, 7.0);
     CHECK_EQ (one.mean, 7.0);
     CHECK_EQ (one.over, static_cast<size_t> (0));
-
-    // spread
-    CHECK_NEAR (spreadRelative (std::vector<double> { 100.0, 102.0, 98.0 }), 0.04, 1.0e-12);
 
     // validity
     CHECK_EQ (invalidReason (goodHealth()), std::string());

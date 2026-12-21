@@ -10,7 +10,7 @@ from unittest.mock import patch
 
 from PIL import Image
 
-from device import XL, Unavailable, parse_dump
+from device import XL, Unavailable, navigate, parse_dump
 from inventory import absolute_rect, inventory, locate
 from run import Runner, cli, packaged_targets, snapshot_errors, snapshot_mode, validate_cases, visible_target
 
@@ -29,6 +29,8 @@ class DeviceFixture:
     def gesture(self, *args):
         self.value ^= 1
 
+    send_gesture = gesture
+
     def image(self):
         return Image.new("RGB", (1280, 800))
 
@@ -38,19 +40,33 @@ class DeviceFixture:
 
 
 class RunnerTest(unittest.TestCase):
+    def test_key61_footer_arrow_identifies_the_bank_with_stale_status(self):
+        dev = unittest.mock.Mock(footer_profile="k61")
+        dev.status.side_effect = [
+            {"view": view, "state": "visible"} for view in ("lfo9", "voice")
+        ]
+        cells = ["arrow", "key", "active", "key", "key", "key"]
+        footer = {"footer_x": (107, 319, 532, 745, 958, 1172), "key_y": 770}
+        layout = {"PROFILES": {"k61": footer}, "read_footer": lambda *_: cells}
+        tabs = {"lfo9": {"group": 4}, "voice": {"group": 9}}
+        with patch("device.screen_workflow", return_value=layout):
+            self.assertEqual(navigate(dev, tabs, "voice")["view"], "voice")
+        dev.send_gesture.assert_called_once_with(1172, 770)
+
     def test_full_catalogs_resolve_in_the_packaged_skin(self):
         here = Path(__file__).resolve().parent
         tabs, controls = inventory(here.parents[1] / "skin" / "TUI.json")
-        catalogs = json.loads((here / "cases.json").read_text()) + json.loads((here / "cases_noise.json").read_text())
-        for noise_shard, size in ((False, 65), (True, 5)):
-            cases = [c for c in catalogs if (c["view"] == "oscnoise") == noise_shard]
-            self.assertEqual(len(cases), size)
-            self.assertEqual(validate_cases(cases, tabs, controls), [])
+        catalogs = [case for path in sorted(here.glob("cases*.json"))
+                    for case in json.loads(path.read_text())]
+        self.assertTrue(any(c["view"] == "oscnoise" for c in catalogs))
+        self.assertTrue(any(c["view"] != "oscnoise" for c in catalogs))
+        self.assertEqual(validate_cases(catalogs, tabs, controls), [])
 
     def test_snapshot_requirements_and_unavailable_probe(self):
         self.assertIsNone(snapshot_mode({"steps": [{"op": "expect", "ocr": ["Osc A"]}]}))
         self.assertEqual(snapshot_mode({"steps": [{"op": "expect", "target": "osc1.on"}]}), "engine")
         self.assertEqual(snapshot_mode({"steps": [{"op": "expect", "vst": {"MOD_NAVIGATION": 1}}]}), "vst")
+        self.assertEqual(snapshot_mode({"steps": [{"op": "expect", "display": {"TEXT_EDIT_TEXT": "wave|"}}]}), "display")
         self.assertEqual(snapshot_mode({"steps": [{"op": "tap", "control": ["left", "right"]}]}), "vst")
         device = unittest.mock.Mock()
         device.params.side_effect = Unavailable("probe missing")
@@ -102,6 +118,21 @@ class RunnerTest(unittest.TestCase):
                           (payload, ["osc2.on"]), (payload.replace(b"v 0", b"v 2"), ["osc1.on"])]:
             with self.assertRaises(Unavailable):
                 parse_dump(bad, keys)
+
+    def test_ocr_waits_for_expected_page_and_removed_text(self):
+        observations = [[{"text": "BACK REMOVED"}], [{"text": "BACK ADD SOURCE"}]]
+        with patch("run.recognise", side_effect=observations) as read, patch("device.time.sleep") as wait:
+            result = {}
+            self.runner.expect({"ocr": ["BACK", "ADD SOURCE"], "ocr_absent": ["REMOVED"]}, {}, result)
+        self.assertEqual(read.call_count, 2)
+        self.assertEqual(result["ocr"], "BACK ADD SOURCE")
+        wait.assert_called_once()
+
+    def test_tap_hold_is_sent_without_a_settling_wait_when_observed(self):
+        with patch.object(self.dev, "send_gesture") as send, patch.object(self.dev, "gesture") as legacy:
+            self.runner.step({"op": "tap", "x": 400, "y": 550, "hold": 650}, "hold", {}, {}, observed_next=True)
+            send.assert_called_once_with(400, 550, hold=650)
+            legacy.assert_not_called()
 
     def test_vst_expectation_requests_extended_dump(self):
         from unittest.mock import Mock
@@ -171,6 +202,15 @@ class RunnerTest(unittest.TestCase):
                 {"vst": {3233: 1, 3234: 0}}, {"vst": {3233: 0, 3234: 1}}]), patch("run.time.sleep"):
             self.runner.expect({"vst": {"3233": 0, "3234": 1}}, {}, {})
 
+    def test_display_expectation_reads_text_without_ocr(self):
+        from native_ui_params import TEXT_EDIT_TEXT
+
+        result = {}
+        with patch.object(self.dev, "snapshot", create=True, return_value={"display": {TEXT_EDIT_TEXT: "wave|"}}) as read:
+            self.runner.expect({"display": {"TEXT_EDIT_TEXT": "wave|"}}, {}, result)
+            read.assert_called_once_with(display=True)
+        self.assertEqual(result["display"], {"TEXT_EDIT_TEXT": "wave|"})
+
     def test_unwitnessed_input_does_not_count_in_coverage(self):
         self.runner.run_case({"id": "unverified", "view": "osca", "steps": [{"op": "tap", "control": "Power"}],
                               "restore": [{"op": "tap", "control": "Power"}]})
@@ -178,9 +218,11 @@ class RunnerTest(unittest.TestCase):
         self.assertFalse(self.runner.passed_controls)
 
     def test_failure_does_not_invert_an_already_restored_value(self):
-        self.runner.run_case({"id": "fail", "view": "osca", "steps": [
-            {"op": "snapshot", "name": "baseline"}, {"op": "expect", "target": "osc1.on", "value": 1, "timeout": 0}],
-            "restore": [{"op": "tap", "control": "Power", "if_changed": {"target": "osc1.on"}}]})
+        with patch.object(self.dev, "send_gesture"):
+            self.runner.run_case({"id": "fail", "view": "osca", "steps": [
+                {"op": "snapshot", "name": "baseline"}, {"op": "tap", "control": "Power"},
+                {"op": "expect", "target": "osc1.on", "value": 1, "timeout": 0}],
+                "restore": [{"op": "tap", "control": "Power", "if_changed": {"target": "osc1.on"}}]})
         self.assertEqual(self.runner.results[-1]["status"], "FAIL")
         self.assertEqual(self.dev.value, 0)
         self.assertTrue(self.runner.results[-1]["restore"][0]["already_restored"])

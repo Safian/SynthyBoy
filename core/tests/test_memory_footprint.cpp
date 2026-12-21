@@ -187,7 +187,7 @@ Quality key61Quality()
 /** Builds the shared wavetable bank once, so the numbers below are those of the engine and not of the process-shared bank. */
 void warmBank()
 {
-    auto e = createSynthEngine();
+    auto e = createEngine();
     e->prepare (kSr, kBlock, key61Quality());
 }
 
@@ -237,7 +237,7 @@ TEST (memory_report_single_tiers)
     {
         std::vector<std::unique_ptr<IEngine>> engines;
         const auto before = snapshot();
-        engines.push_back (createSynthEngine());
+        engines.push_back (createEngine());
         engines[0]->prepare (kSr, kBlock, c.quality);
         const auto after = snapshot();
         CHECK (after.allocs > before.allocs);
@@ -259,7 +259,7 @@ TEST (memory_fixed_profile_keeps_steal_and_release_audio)
         {
             auto render = [&] (Quality q)
             {
-                auto e = createSynthEngine();
+                auto e = createEngine();
                 setKey (*e, "master.polyphony", 32.0f);
                 setKey (*e, "master.voice_override", static_cast<float> (mode));
                 e->prepare (kSr, kBlock, q);
@@ -281,7 +281,7 @@ TEST (memory_fixed_profile_keeps_steal_and_release_audio)
 
 TEST (memory_growable_low_can_raise_polyphony_without_reprepare)
 {
-    auto e = createSynthEngine();
+    auto e = createEngine();
     setKey (*e, "master.polyphony", 32.0f);
     setKey (*e, "master.voice_override", 1.0f);
     e->prepare (kSr, kBlock, qualityForTier (Tier::low));
@@ -302,7 +302,7 @@ TEST (memory_exact_band_morph_buffer_is_allocated_only_for_imported_oscillators)
     auto prepared = [&] (int importedOscillators)
     {
         const auto before = snapshot();
-        auto e = createSynthEngine();
+        auto e = createEngine();
         for (int o = 1; o <= importedOscillators; ++o)
             setKey (*e, (std::string ("osc") + std::to_string (o) + ".unison.law").c_str(), 1.0f);
         e->prepare (kSr, kBlock, key61Quality());
@@ -329,7 +329,7 @@ TEST (memory_report_four_instances_low)
     const auto before = snapshot();
     for (int i = 0; i < 4; ++i)
     {
-        engines.push_back (createSynthEngine());
+        engines.push_back (createEngine());
         engines.back()->prepare (kSr, kBlock, key61Quality());
     }
     const auto after = snapshot();
@@ -343,7 +343,7 @@ TEST (memory_report_content_and_reverb)
     warmBank();
     std::vector<std::unique_ptr<IEngine>> engines;
     const auto before = snapshot();
-    engines.push_back (createSynthEngine());
+    engines.push_back (createEngine());
     engines[0]->prepare (kSr, kBlock, key61Quality());
     setKey (*engines[0], "osc1.type", static_cast<float> (kOscTypeSpectral));
     setKey (*engines[0], "reverb.force_enable", 1.0f);

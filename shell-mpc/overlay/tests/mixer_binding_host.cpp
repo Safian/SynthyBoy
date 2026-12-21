@@ -1,5 +1,5 @@
-// SynthyBoy - MPC overlay tests: the MIXER page as DATA (mixer_ui.h, ui/binding.h): the parameter rows resolve in the engine, the Q-Link banks (a table of row indices) publish the right levels on the Key 61 and on the
-// sixteen-knob XL, a hardware turn and a native cell write reach the engine parameter (a switched-off strip takes none), the native cells lie inside their strip. The page holds no control.
+// SynthyBoy - MPC overlay Mixer tests: actual strip touches select Key 61 Q banks, XL levels stay fixed, powered-off generators remove their Q targets, and filter bypass retains them.
+// The native binding test covers the skin cells; mixer_stereo_host covers actual VST writes.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include <cstdio>
@@ -27,26 +27,12 @@ std::string keyOf (int code)
     return synthyboy::paramTable()[QRouter::indexOf (code)].key;
 }
 
-void testRows()
+void touchStrip (demo::Rig<MixerUi>& r, int strip)
 {
-    bool keys = true, ids = true;
-    int params = 0;
-    for (int s = 0; s < MixerUi::kStrips; ++s)
-        for (int t = 0; t < MixerUi::kTypes; ++t)
-        {
-            const binding::Row& row = MixerUi::kRows[MixerUi::rowOf (s, t)];
-            ids = ids && row.id == MixerUi::kStripBase + 10 * s + t;
-            if (row.hasParam())
-            {
-                ++params;
-                keys = keys && uibind::indexOfKey (row.key) >= 0;
-            }
-        }
-    check (ids, "Mixer rows: the id of a row is kStripBase + 10 * strip + type");
-    check (keys, "Mixer rows: every row key is an engine parameter");
-    check (params > 0, "Mixer rows: the keyed rows were counted");
-    check (MixerUi::kRows[MixerUi::rowOf (7, MixerUi::kPower)].inverted && ! MixerUi::kRows[MixerUi::rowOf (0, MixerUi::kPower)].inverted, "Mixer rows: the bus FX bypass is an inverted switch, a source switch is not");
-    check (MixerUi::kRows[MixerUi::rowOf (2, MixerUi::kPan)].format == binding::Format::PanLR, "Mixer rows: the pan is written C / L / R");
+    const auto rect = r.ui.stripRect (strip);
+    check (! r.ui.touch ({TouchEvent::Down, rect.x + 1, rect.y + 1}, r.stack, r.inst, 0.0),
+           "Mixer: strip selection leaves the native gesture to the host");
+    r.refresh();
 }
 
 void testQ()
@@ -58,8 +44,8 @@ void testQ()
     const char* const key61[3][4] = { { "osc1.level", "osc2.level", "osc3.level", "osc4.level" }, { "noise.level", "filter1.level", "filter2.level", "master.volume" }, { "bus1.level", "bus2.level", "", "" } };
     for (int g = 0; g < 3; ++g)
     {
-        r.ui.setActiveGroup (g);
-        r.refresh();
+        const int strips[] = { 0, 4, 7 };
+        touchStrip (r, strips[g]);
         bool ok = r.inst.qN == 16;
         for (int k = 0; k < 4; ++k)
             ok = ok && keyOf (r.inst.q[k]) == key61[g][k];
@@ -72,19 +58,17 @@ void testQ()
         check (follows, "Mixer, Key 61: the next group (wrapping) is on Q 5 .. 8");
     }
     ui::QGroup::setWideDevice (true);
-    r.ui.selectStrip (6);
-    r.refresh();
+    touchStrip (r, 6);
     const char* order[] = { "osc1.level", "osc2.level", "osc3.level", "osc4.level", "noise.level", "filter1.level", "filter2.level", "bus1.level", "bus2.level", "master.volume" };
     bool xl = true;
     for (int q = 0; q < 10; ++q)
         xl = xl && keyOf (r.inst.q[q]) == order[q];
     check (xl, "Mixer, XL: the ten levels are Q 1 .. 10 in strip order");
-    r.ui.selectStrip (9);
-    r.refresh();
-    check (r.ui.activeGroup() == 2, "Mixer, XL: MAIN is in the third bank");
+    touchStrip (r, 9);
+    check (keyOf (r.inst.q[9]) == "master.volume", "Mixer, XL: MAIN remains fixed on Q10 after touch");
     ui::QGroup::setWideDevice (false);
     r.refresh();
-    check (r.ui.activeGroup() == 1, "Mixer, Key 61: MAIN is in the second bank again after the device rule changed");
+    check (keyOf (r.inst.q[3]) == "master.volume", "Mixer, Key 61: MAIN is in the second bank again after the device rule changed");
     bool noPanOrSend = true;
     for (int i = 0; i < 16; ++i)
     {
@@ -94,33 +78,100 @@ void testQ()
     check (noPanOrSend, "Mixer: no PAN and no bus send is a Q target (touch only)");
 }
 
-void testWrites()
+void testPowerChangesQTargets()
 {
     demo::Rig<MixerUi> r;
+    ui::QGroup::setWideDevice (true);
+    for (const char* key : { "osc1.on", "osc2.on", "osc3.on", "osc4.on", "noise.on" })
+        r.inst.set (key, 1.0f);
+    r.refresh();
+    const char* const powers[] = { "osc1.on", "osc2.on", "osc3.on", "osc4.on", "noise.on" };
+    for (int s = 0; s < 5; ++s)
+    {
+        const int before = r.inst.q[s];
+        r.inst.set (powers[s], 0.0f);
+        r.refresh();
+        check (before >= 0 && r.inst.q[s] < 0, "Mixer: a switched-off generator loses its fixed Q target");
+        r.inst.set (powers[s], 1.0f);
+        r.refresh();
+        check (r.inst.q[s] == before, "Mixer: switching a generator back on restores its Q target");
+    }
     ui::QGroup::setWideDevice (false);
+}
+
+void testFilterBypassAndGeometry()
+{
+    demo::Rig<MixerUi> r;
+    r.inst.set ("filter1.on", 0.0f);
+    r.inst.set ("filter2.on", 0.0f);
+    r.inst.set ("filter1.level", 0.0f);
+    r.inst.set ("filter2.level", 0.0f);
+    ui::QGroup::setWideDevice (false);
+    touchStrip (r, 5);
+    check (keyOf (r.inst.q[1]) == "filter1.level" && keyOf (r.inst.q[2]) == "filter2.level",
+           "Mixer, Key 61: bypassed filters retain their level Q targets");
+    ui::QGroup::setWideDevice (true);
+    r.refresh();
+    check (keyOf (r.inst.q[5]) == "filter1.level" && keyOf (r.inst.q[6]) == "filter2.level",
+           "Mixer, XL: bypassed filters retain their fixed Q 6 and Q 7 slots");
+    ui::QGroup::setWideDevice (false);
+
+    bool exact = true;
+    for (int i = 0; i < MixerUi::kStrips; ++i)
+    {
+        const ui::Rect rect = r.ui.stripRect (i);
+        exact = exact && rect == ui::Rect { 10 + i * 127, 120, 115, 606 };
+        exact = exact && r.ui.tabRect().contains (rect);
+        if (i > 0) exact = exact && ! rect.overlaps (r.ui.stripRect (i - 1));
+    }
+    check (exact, "Mixer geometry: the native apertures and touch selection use the exact strip frame bounds");
+}
+
+void testPresentationStates()
+{
+    demo::Rig<MixerUi> r;
+    r.inst.set ("osc1.on", 1.0f);
     r.inst.set ("osc2.on", 1.0f);
-    r.inst.set ("osc2.level", -20.0f);
-    r.refresh();
-    r.ui.setActiveGroup (0);
-    r.refresh();
-    UiStack& st = r.stack;
-    const float before = r.inst.get ("osc2.level");
-    r.ui.turnQ (1, 0.05, st, r.inst);
-    check (r.inst.get ("osc2.level") > before, "Mixer: a hardware turn of knob 2 raises the level of B");
+    r.inst.set ("osc1.destination", 4.0f);
+    r.inst.set ("osc2.destination", 4.0f);
+    r.inst.set ("osc1.bus1_send", 0.0f);
+    r.inst.set ("osc1.bus2_send", 0.0f);
+    r.inst.set ("osc2.bus1_send", 0.0f);
+    r.inst.set ("osc2.bus2_send", 0.0f);
+    r.inst.set ("filter1.on", 0.0f);
+    r.inst.set ("filter2.on", 0.0f);
+    using namespace synthyboy::mixer_visual;
+    const auto state = [&] (uint32_t solo, uint32_t mute) {
+        return synthyboy::computeMixerRouteState (solo, mute, [&] (int idx) noexcept { return r.inst.param (idx); });
+    };
+    const auto normal = state (0, 0);
+    check (normal.soloVisual[1] == kNeutral && normal.muteVisual[1] == kNeutral,
+           "Mixer: normal active source has neutral S and M");
+    check (normal.soloVisual[5] == kNeutral && normal.muteVisual[5] == kNeutral
+           && normal.soloVisual[6] == kNeutral && normal.muteVisual[6] == kNeutral,
+           "Mixer: bypassed filters are active routing nodes, not disabled channels");
+    const auto solo = state (1u, 0);
+    check (solo.soloVisual[0] == kActive && solo.muteVisual[0] == kNeutral,
+           "Mixer: explicit solo highlights only S on its own strip");
+    check (solo.soloVisual[1] == kImplicitSoloMute && solo.muteVisual[1] == kImplicitSoloMute,
+           "Mixer: an implicitly excluded strip dims both S and M");
+    const auto mute = state (1u, 2u);
+    check (mute.soloVisual[1] == kNeutral && mute.muteVisual[1] == kActive,
+           "Mixer: explicit mute is distinct from implicit solo exclusion");
     r.inst.set ("osc2.on", 0.0f);
-    r.refresh();
-    const float off = r.inst.get ("osc2.level");
-    r.ui.turnQ (1, 0.05, st, r.inst);
-    check (r.inst.get ("osc2.level") == off, "Mixer: a switched-off strip takes no Q-Link turn");
+    const auto disabled = state (2u, 2u);
+    check (disabled.soloVisual[1] == kDisabled && disabled.muteVisual[1] == kDisabled,
+           "Mixer: generator-off state takes priority over stored solo and mute");
 }
 
 } // namespace
 
 int main()
 {
-    testRows();
     testQ();
-    testWrites();
+    testPowerChangesQTargets();
+    testFilterBypassAndGeometry();
+    testPresentationStates();
     std::printf ("%s\n", g_fails == 0 ? "ALL PASS" : "FAILURES");
     return g_fails == 0 ? 0 : 1;
 }

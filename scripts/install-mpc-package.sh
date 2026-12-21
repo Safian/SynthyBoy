@@ -4,12 +4,10 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 set -euo pipefail
 
-ssh_options=(-o BatchMode=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null
-             -o LogLevel=ERROR -o ConnectTimeout=8)
+. "$(dirname "$0")/device-env.sh"
 case "${1-}" in
     key61)
         device=k61
-        host_var=MPC_K61_HOST
         plugin_root='/sdcard/VST2 Plugins'
         filmstrips=/var/tmp/filmstrips
         arch=arm32
@@ -17,30 +15,80 @@ case "${1-}" in
         ;;
     xl)
         device=xl
-        host_var=MPC_XL_HOST
         plugin_root='/nvme/VST2 Plugins'
         filmstrips=/var/volatile/tmp/filmstrips
         arch=arm64
         other_arch=arm32
-        ssh_options+=(-o PreferredAuthentications=publickey,none)
         ;;
     *) echo "Use k61-install.sh or xl-install.sh." >&2; exit 2 ;;
 esac
 shift
 
 usage() {
-    printf 'Usage: %s-install.sh PACKAGE_DIR\n' "$device"
+    printf 'Usage: %s-install.sh PACKAGE_DIR | --cache-status | --check-restart\n' "$device"
     printf 'Install the supplied SynthyBoy package and restart acvs without opening a project.\n'
-    printf 'The device address comes from MPC_K61_HOST / MPC_XL_HOST (user@address; or devices.env, see scripts/device-env.sh).\n'
+    printf '  --cache-status reads host and cache diagnostics without installing or restarting.\n'
+    printf '  --check-restart checks space for a timing run without restarting.\n'
+    printf 'The device address comes from the shared SSH configuration (see scripts/device-env.sh).\n'
 }
 if [[ "${1-}" == --help || "${1-}" == -h ]]; then
     usage
     exit 0
 fi
-host=$(bash "$(dirname "$0")/device-env.sh" "$host_var") || exit 2
-# Accept the legacy XL argument. Both installers already leave projects alone.
-if [[ "$device" == xl && "$#" == 2 && "$2" == noreopen ]]; then
-    set -- "$1"
+device_connect "$device" || exit 2
+if [[ ${1-} == --cache-status || ${1-} == --check-restart ]]; then
+    [[ $# == 1 ]] || { usage >&2; exit 2; }
+    device_run "sh -s -- '$filmstrips' '$1'" <<'CACHE'
+set -eu
+cache=$1
+[ ! -L "$cache" ] || { echo "Refusing a symlinked filmstrip cache." >&2; exit 2; }
+probe=$cache
+if [ ! -e "$cache" ]; then
+    echo "Cache absent: $cache"
+    probe=${cache%/*}
+elif [ ! -d "$cache" ]; then
+    echo "Filmstrip cache is not a directory." >&2
+    exit 2
+fi
+stats=$(stat -f -c '%S %b %a %c %d' "$probe")
+# Use awk for byte counts beyond a 32-bit shell's arithmetic range.
+printf '%s\n' "$stats" | awk -v mode="$2" '
+    NF != 5 || $0 !~ /^[0-9]+ [0-9]+ [0-9]+ [0-9]+ [0-9]+$/ ||
+            $1 == 0 || $2 == 0 || $3 > $2 || $4 == 0 || $5 > $4 { exit 2 }
+    {
+        printf "block_bytes=%s blocks=%s available=%s inodes=%s free=%s\n", $1, $2, $3, $4, $5
+        if (mode == "--check-restart" && ($1 * $3 < 512 * 1024 * 1024 || $5 * 100 < $4))
+            exit 1
+    }
+'
+[ "$2" != --check-restart ] || exit 0
+if [ -d "$cache" ]; then
+    du -sk "$cache"
+fi
+grep -E '^(MemAvailable|MemFree|Cached|Shmem):' /proc/meminfo
+for pid in $(pidof MPC || :); do
+    grep -E '^(Pid|VmRSS|VmData|Threads):' "/proc/$pid/status"
+    # Count file-backed plugin mappings separately from the shared host heap.
+    if [ -r "/proc/$pid/smaps" ]; then
+        awk '
+            /^[0-9a-fA-F]+-[0-9a-fA-F]+ / {
+                vst = /\/synthyboy-arm(32|64)\.so( |$)/
+                if (vst) mapped = 1
+            }
+            vst && /^Rss:/ { rss += $2 }
+            END { print "SynthyBoy mapped:", mapped ? "yes" : "no", "file RSS KiB:", rss + 0 }
+        ' "/proc/$pid/smaps"
+    fi
+done
+status=/tmp/synthyboy-overlay-status.txt
+if [ -r "$status" ]; then
+    stat -c 'overlay_status_mtime=%Y' "$status"
+    grep -E '^(state|view|instance_slot|instances_with_slot|instance_pixel_read):' "$status" || :
+else
+    echo "Overlay status unavailable"
+fi
+CACHE
+    exit 0
 fi
 if [[ "$#" != 1 || ! -d "$1" ]]; then
     usage >&2
@@ -76,15 +124,21 @@ else
 fi
 scratch=$(mktemp -d)
 archive="$scratch/package.tar"
-trap 'rm -rf "$scratch"' EXIT
+cleanup() {
+    rm -rf "${scratch:-}"
+    device_lock_release
+}
+trap cleanup EXIT
 trap 'exit 1' HUP INT TERM
 (cd "$package" && find 'Plugin Skins' -type f ! -name '._*' ! -name .DS_Store -exec shasum -a 256 {} +) > "$scratch/skin.sha256"
 # BusyBox tar on the MPC cannot restore the macOS default GNU sparse entries.
 COPYFILE_DISABLE=1 tar --format=ustar --exclude '._*' --exclude '.DS_Store' -cf "$archive" -C "$package" . -C "$scratch" skin.sha256
 
-remote=$(cat <<'REMOTE'
+# Keep the remote script outside command substitution for the Bash shipped with macOS.
+cat > "$scratch/remote.sh" <<'REMOTE'
 set -eu
 
+staged_project=${staged_project-}
 target="$plugin_root/Safian - VST - SynthyBoy"
 work="$plugin_root/.synthyboy-install"
 candidate="$work/package"
@@ -94,6 +148,7 @@ committed=0
 
 mkdir -p "$plugin_root"
 if ! mkdir "$work"; then
+    [ -z "$staged_project" ] || rm -f "$staged_project"
     echo "An install is in progress or awaiting recovery in $work." >&2
     exit 1
 fi
@@ -110,6 +165,7 @@ finish() {
             mv "$previous" "$target" || exit 1
         fi
     fi
+    [ -z "$staged_project" ] || rm -f "$staged_project"   # left only by a failed install
     if [ "$restart_needed" = 1 ]; then
         systemctl start acvs || status=1
     fi
@@ -145,6 +201,42 @@ for name in "synthyboy-$other_arch.so" "synthyboy-overlay-gpu-$other_arch"; do
     fi
 done
 
+# Check both kinds of capacity on the filesystem backing the host cache:
+# a large cache can exhaust blocks, and many small files can exhaust inodes.
+# Keep a reserve for re-populating the host's caches after restart.
+filmstrip_headroom() {
+    probe="$filmstrips"
+    if [ -L "$probe" ]; then
+        echo "Refusing a symlink as the filmstrip cache directory." >&2
+        return 2
+    fi
+    if [ ! -d "$probe" ]; then
+        if [ -e "$probe" ]; then
+            echo "Filmstrip cache is not a directory." >&2
+            return 2
+        fi
+        probe=${filmstrips%/*}
+    fi
+    # MPC BusyBox df lacks -i; stat reports both kinds of headroom.
+    stats=$(stat -f -c '%b %a %c %d' "$probe") || return 2
+    printf '%s\n' "$stats" | awk '
+        NF != 4 || $1 !~ /^[0-9]+$/ || $2 !~ /^[0-9]+$/ ||
+                   $3 !~ /^[0-9]+$/ || $4 !~ /^[0-9]+$/ ||
+                   $1 == 0 || $3 == 0 || $2 > $1 || $4 > $3 { exit 2 }
+        { printf "Filmstrip filesystem: %s/%s blocks and %s/%s inodes available.\n", $2, $1, $4, $3
+          exit ($2 * 20 < $1 || $4 * 100 < $3) ? 1 : 0 }
+    '
+}
+
+cache_status=0
+filmstrip_headroom || cache_status=$?
+if [ "$cache_status" = 1 ]; then
+    echo "Low filmstrip cache headroom; checking again after the stopped-host cleanup." >&2
+elif [ "$cache_status" != 0 ]; then
+    echo "Cannot inspect filmstrip cache capacity; leaving the installed package in place." >&2
+    exit 1
+fi
+
 restart_needed=1
 systemctl stop acvs
 if [ "$arch" = arm64 ]; then
@@ -153,24 +245,50 @@ if [ "$arch" = arm64 ]; then
 else
     rm -f /tmp/synthyboy-overlay-status.txt
 fi
-rm -f "$filmstrips"/temp_*.img
+if [ -d "$filmstrips" ]; then
+    # Delete one entry at a time: an exhausted cache can contain more names
+    # than the shell can pass to one rm invocation. Do not follow symlinks.
+    if [ -L "$filmstrips" ]; then
+        echo "Refusing to clean a symlinked filmstrip cache: $filmstrips" >&2
+        exit 1
+    fi
+    for image in "$filmstrips"/temp_*.img; do
+        [ -f "$image" ] && [ ! -L "$image" ] || continue
+        rm -f "$image"
+    done
+fi
+if ! filmstrip_headroom; then
+    echo "Filmstrip cache has insufficient or unverifiable headroom after cleanup; keeping the installed package." >&2
+    exit 1
+fi
 [ ! -d "$target" ] || mv "$target" "$previous"
 mv "$candidate" "$target"
 md5sum "$target/VST/synthyboy-$arch.so"
+if [ -n "$staged_project" ]; then
+    mv "$staged_project" "${staged_project%.staged}"
+    echo "test project reset (the stale stored Q-Link map is emptied)"
+fi
 systemctl start acvs
 committed=1
 restart_needed=0
 REMOTE
-)
+remote=$(< "$scratch/remote.sh")
+
+# Acquire the shared per-device lock before touching the device or stopping acvs
+# (or verify it exists when SB_DEVICE_LOCK_HELD=1 is exported by a caller that holds it).
+device_lock_acquire "$device"
 
 # The test project always holds the plugin as this package defines it: a Q-Link map it stored from an earlier parameter numbering
-# is emptied before the host restarts (scripts/device-test-project.sh). A device without the test project only gets a note.
+# is emptied (scripts/device-test-project.sh). The emptied copy is staged beside the project here and moved into place by the remote
+# step between the package swap and the host start, so a failed install leaves the project as it was. A device without the test
+# project only gets a note.
+staged_project=
 qlinks=$(find "$package/Plugin Skins" -name Q-Links.json 2>/dev/null | head -n 1)
 if [[ -n "$qlinks" ]]; then
-    bash "$(dirname "$0")/device-test-project.sh" --device "$device" reset "$qlinks" || echo "test project not reset (see the line above)" >&2
+    staged_project=$(bash "$(dirname "$0")/device-test-project.sh" --device "$device" stage "$qlinks") || echo "test project not reset (see the line above)" >&2
 fi
 
-ssh "${ssh_options[@]}" "$host" \
-    "plugin_root='$plugin_root'; filmstrips='$filmstrips'; arch='$arch'; other_arch='$other_arch'
+device_run \
+    "plugin_root='$plugin_root'; filmstrips='$filmstrips'; arch='$arch'; other_arch='$other_arch'; staged_project='$staged_project'
 $remote" < "$archive"
 echo "installed; app started"

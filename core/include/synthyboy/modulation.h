@@ -7,6 +7,7 @@
 // every parameter flagged kParamModulatable in table order (0 = none).
 #pragma once
 
+#include <array>
 #include <cstddef>
 
 #include "params.h"
@@ -16,17 +17,38 @@ namespace synthyboy
 /** Number of slots of the modulation matrix (mod01 .. mod64). */
 constexpr int kNumModSlots = 64;
 
+namespace synth
+{
+/** A fixed edge list shared by the audio compiler and the target picker. Each route
+    adds up to two source edges and one destination edge through its amount node. */
+class ModRouteGraph
+{
+public:
+    static int ownerOf (int param) noexcept;
+    bool allows (int slot, int source, int owner, int aux = 0) const noexcept;
+    bool connect (int slot, int source, int owner, int aux = 0) noexcept;
+
+private:
+    static constexpr int kMaxEdges = 3 * kNumModSlots;
+    int from[kMaxEdges], to[kMaxEdges];
+    int n = 0;
+    void add (int a, int b) noexcept;
+    bool reaches (int start, int target) const noexcept;
+};
+}
+
 struct ModSourceInfo
 {
     const char* key;  // "lfo3"
     const char* name; // "LFO 3"
     bool bipolar;     // the source swings around zero (LFOs, pitch wheel, ...) rather than 0..1
+    bool signedReadout = false;  // LiveValues::source stores this source in -1..1
 };
 
 /** Number of modulation sources (without "none"). */
-constexpr int kNumModSources = 61;
+constexpr int kNumModSources = 69;
 /** Size of the destination choice (modNN.destination): the number of parameters flagged kParamModulatable, in table order (choice value k = the k-th such key; 0 = none). Checked against the table by test_params.cpp. */
-constexpr int kNumModDestinations = 1321;
+constexpr int kNumModDestinations = 1329;
 
 /** Source k (0-based) has the choice value k + 1; the order is the one of the sources in docs/params.json. */
 const ModSourceInfo* modSourceTable() noexcept;
@@ -46,6 +68,13 @@ struct ModSlotParams
     int source, destination, amount, power, bipolar, stereo, bypass;
     int auxSource, auxInv, auxPower, auxOutput;
     int rise, fall, delay, delayBeats, delaySync; // block B31 (REMAINDER): RISE / FALL slew and DELAY of the slot
+
+    /** All fields in reset order: disarm the source before changing the destination. */
+    std::array<int, 16> indices() const noexcept
+    {
+        return { source, destination, amount, power, bipolar, stereo, bypass,
+                 auxSource, auxInv, auxPower, auxOutput, rise, fall, delay, delayBeats, delaySync };
+    }
 };
 ModSlotParams modSlotParams (int slot) noexcept;
 } // namespace synthyboy

@@ -8,11 +8,12 @@
 namespace synthyboy_mpc::nativeui::lfodetail
 {
 enum View { Hidden, PointMod, Menu, ScrollingMenu, LastView = ScrollingMenu };
-enum PointState { NoPoints, NoMod, Assigned, MixedAmounts, MixedSources, LastPointState = MixedSources };
-enum Field { Back, Target, Amount, Remove, Header, FirstRow };
+// Contiguous skin ranges: REMOVE starts at MixedSources, AMOUNT starts at Assigned.
+enum PointState { NoPoints, NoMod, MixedSources, Assigned, MixedAmounts, LastPointState = MixedAmounts };
+enum Field { Target, Amount, Remove, Header, FirstRow };
 constexpr int kRows = 8, kCount = FirstRow + kRows;
-constexpr int kViewHandle = 0, kPointBase = 1, kPointState = 5;
-constexpr int kHeaderBack = 6, kVisibleRows = 7, kHeaderHandle = 8, kHandles = 17;
+constexpr int kViewHandle = 0, kPointBase = 1, kPointState = 4;
+constexpr int kHeaderBack = 5, kVisibleRows = 6, kHeaderHandle = 7, kHandles = 16;
 static_assert (kHeaderHandle + kRows + 1 == kHandles);
 constexpr int fieldHandle (int field) noexcept { return field < Header ? kPointBase + field : kHeaderHandle + field - Header; }
 constexpr int handleField (int handle) noexcept
@@ -21,7 +22,7 @@ constexpr int handleField (int handle) noexcept
         return handle - kPointBase;
     return handle >= kHeaderHandle && handle < kHandles ? Header + handle - kHeaderHandle : -1;
 }
-constexpr const char* kPointNames[] { "BACK", "MODULATE", "AMOUNT", "REMOVE" };
+constexpr const char* kPointNames[] { "MODULATE", "AMOUNT", "REMOVE" };
 constexpr const char* kPointTargets[] { "TIME", "LEVEL", "CURVE" };
 constexpr int kLabelSize = 64;
 
@@ -96,6 +97,12 @@ public:
         NativeCellBank<kCount>::publish (context_.view, cells.data());
         display_.store (static_cast<unsigned> (context_.view | (next.point << 2) | (next.rows << 5)
                         | ((next.headerBack ? 1 : 0) << 9)), std::memory_order_release);
+    }
+
+    /** Only the overlay thread reads the editor context that it published. */
+    bool pointTargetBound (uint64_t preset) const noexcept
+    {
+        return context_.view == PointMod && context_.editor.preset == preset && at (Target).cell().target >= 0;
     }
 
     Display display() const noexcept

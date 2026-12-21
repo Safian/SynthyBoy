@@ -16,7 +16,7 @@ namespace synthyboy::synth
     Unlike native HyperDimension (which sums input to mono and pans voices across channels), each
     Hyper channel processes through its own DelayLine so a hard-panned input stays on its side, and
     the Dimension stage sums the mono post-Hyper signal into two alternating-polarity pure-Side tap pairs (`L = -R`) whose gains rotate as cos and sin of a 0.455 Hz LFO that starts on the first audio sample.
-    The Hyper voices follow the measured source law (m-296, m-343, m-483, m-484): delay is `1 sample + 0.2 ms * (1 + detune in percent) * triangle(phase)` (up to 20.2 ms and one sample at detune 100 %),
+    The Hyper voices follow the measured source law: delay is `1 sample + 0.2 ms * (1 + detune in percent) * triangle(phase)` (up to 20.2 ms and one sample at detune 100 %),
     advancing in double precision at `rate` Hz (per-voice L/R multipliers around `x^2` Hz from knob `x`) only once audio starts, from measured per-voice start phases (`kInitPhasesL/R`); the wet signal is `0.45 * input + 0.93 * sum of the voices` (1-pole 180 Hz HPF), crossfaded with `sin^2 / (1 - sin^2)`. */
 class ClassicHyper
 {
@@ -52,7 +52,7 @@ public:
     }
 
     // Measured L/R triangle start phases (0..1) and per-voice relative LFO rate multipliers
-    // from continuous white-noise deconvolution at unison counts 1..7 (m-392).
+    // from continuous white-noise deconvolution at unison counts 1..7.
     static constexpr std::array<float, kMaxUnison> kInitPhasesL = {
         0.1408f, 0.7298f, 0.3296f, 0.3081f, 0.8068f, 0.3745f, 0.1753f
     };
@@ -71,7 +71,7 @@ public:
     static constexpr float kDryTap = 0.45f;
     static constexpr float kVoiceGain = 1.00f;
     static constexpr float kVoiceHighPassHz = 240.0f;
-    // Dimension: two tap pairs (P, Q) of alternating polarity whose gains rotate as cos / sin of an LFO that starts at -90 degrees on the first audio sample (m-439)
+    // Dimension: two tap pairs (P, Q) of alternating polarity whose gains rotate as cos / sin of an LFO that starts at -90 degrees on the first audio sample
     static constexpr float kDimLfoHz = 0.4550f;
     static constexpr float kDimTapGain = 0.4765f;
     static constexpr float kDimP1Ms = 15.020f, kDimP1PerSize = 100.00f;
@@ -80,7 +80,7 @@ public:
     static constexpr float kDimQ2Ms = 24.6675f, kDimQ2PerSize = 164.30f;
 
     // The start phase of every voice triangle is stored in the source preset (field `lfo`, one row of eight per channel); the voice delay starts at 1 - tri(stored), that is
-    // tri(stored + 0.5) (m-443). A negative entry keeps the built-in table.
+    // tri(stored + 0.5). A negative entry keeps the built-in table.
     void setStartPhases (const float* left, const float* right) noexcept
     {
         for (size_t v = 0; v < static_cast<size_t> (kMaxUnison); ++v)

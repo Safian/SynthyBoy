@@ -2,6 +2,8 @@
 
 The wavetables, samples, multisample instruments and impulse responses that come with SynthyBoy, how to load them on the oscillator screens, and how to add your own.
 
+[Load a sound](#load-content-on-the-oscillator-screens) · [Import wavetables](#your-own-wavetables) · [Check preset dependencies](#which-presets-use-which-files) · [Recover missing files](#when-files-are-missing)
+
 ## What is included
 
 About 25 MB of sound material, installed with the plugin (folder layout: [Installation](INSTALL.md)).
@@ -19,7 +21,7 @@ Everything in the pack, the presets included, was synthesised from scratch with 
 
 ## Factory wavetables
 
-Every table is a *scan*. Move the frame position (**WT POS**) with an LFO, an envelope, velocity or a macro to explore the changes in timbre. The tables work in the Wavetable oscillators (Osc A, B and C) and as spectral filter tables in the Spectral oscillator.
+Every table is a *scan*. Move the frame position (**FRAME**) with an LFO, an envelope, velocity or a macro to explore the changes in timbre. The tables work in the Wavetable oscillators (Osc A–D) and as spectral filter tables in the Spectral oscillator.
 
 - Each frame is one 2048-sample cycle. Most tables have 256 frames; 16 shorter ones have 31 to 64 (see the Frames column).
 - Vocal tables are tuned to one pitch, given in the description. Play within about an octave of it.
@@ -241,11 +243,11 @@ Presets marked † in [Factory sounds](factory-sounds.md) use these files. Wavet
 
 ### Wavetables
 
-1. On **Osc A**, **Osc B** or **Osc C** (or the oscillator part of the Play page), set the type to **WAVE**.
+1. Select **WAVE** for any oscillator from **Osc A** through **Osc D**, either in its editor or on Play.
 2. Tap the table name (or its list button). The wavetable browser opens as a list. It starts in the category of the table you are playing, with that table marked.
 3. Tap the category bar at the top (it shows a back arrow) to see all categories: **Basic**, **Morph**, the categories of the installed packs (Analog, Vocal and so on), your own folders and **User**. Tap a category to see its tables.
 4. Tap a table to play it. Built-in tables load at once. A table from a pack or from your own files is read from the card or drive while the amber bar shows at the top of the page. The old table keeps playing until the new one is ready.
-5. Scan the frames with **WT POS**. A table with one frame is a single cycle.
+5. In the oscillator editor, turn **FRAME** to scan a multi-frame table. A single-frame table holds one cycle.
 
 **Stepping.** With a built-in table, the selector arrows (and the Q knob on it) step through the 15 built-in tables. With a table from a file they step to the previous or next table of the same category, so you can audition a whole category with the knob. They stop at the first and last table (no wrap). To get back to the built-in tables, open the browser.
 
@@ -270,8 +272,8 @@ A preset that uses one of your files remembers it by folder, name and a checksum
 3. The content browser opens. The header shows the current folder, and the up arrow (`..`) goes to the parent. The top-level roots are:
    - **PLUGIN CONTENT**: the factory packs.
    - **SD CARD**.
-   - **USB <NAME>**: any USB drive or stick.
-4. Tap a file to load it. Only `.wav` files are listed. Loading happens in the background, so playback never glitches.
+   - **USB** `<NAME>`: any USB drive or stick.
+4. Tap a file to load it. Only `.wav` files are listed. Wait for the waveform to appear before editing the region.
 5. The display then shows the waveform, loop points and a live playhead.
 
 ### Multisample instruments
@@ -283,11 +285,11 @@ A preset that uses one of your files remembers it by folder, name and a checksum
 
 ## When files are missing
 
-For example when you open a project on a machine that lacks the content, or after moving files.
+Reconnect the drive and restore the original folder, file name and file contents. Then reload the preset. On a second MPC, copy the same content pack as well as the preset.
 
 | Missing | What happens |
 |---|---|
-| Wavetable (factory or your own, or it no longer matches the preset's checksum) | A clean **saw** plays, and the display says "content missing: <name>". |
+| Wavetable (factory or your own, or it no longer matches the preset's checksum) | A clean **saw** plays, and the display says `content missing: <name>`. |
 | Sample, grain, spectral or multisample file | That oscillator stays **silent**. |
 | Impulse response | The Convolve effect passes the **dry signal** through unchanged. |
 

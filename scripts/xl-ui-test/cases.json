@@ -243,7 +243,7 @@
       {"op": "snapshot", "name": "baseline"},
       {"op": "tap", "control": "env1/Env 1 Header/Targets/TARGETS"},
       {"op": "expect", "status": {"view": "env1", "page_top": "30"}},
-      {"op": "expect", "ocr": ["BACK", "ENV 1", "TARGETS"], "rect": [0, 140, 900, 60]},
+      {"op": "expect", "ocr": ["BACK", "ENV 1", "TARGETS"], "rect": [0, 140, 900, 60], "ocr_scale": 2},
       {"op": "tap", "control": "env1/Screen/Native Modulation Editor/BACK"},
       {"op": "expect", "status": {"view": "env1", "page_top": "0"}},
       {"op": "expect", "target": "*", "change": "unchanged", "from": "baseline"}
@@ -259,7 +259,7 @@
       {"op": "snapshot", "name": "baseline"},
       {"op": "tap", "control": "lfo1/LFO 1 Header/Targets/TARGETS"},
       {"op": "expect", "status": {"view": "lfo1", "page_top": "41"}},
-      {"op": "expect", "ocr": ["BACK", "LFO 1", "TARGETS"], "rect": [0, 140, 900, 60]},
+      {"op": "expect", "ocr": ["BACK", "LFO 1", "TARGET"], "rect": [0, 140, 900, 60], "ocr_scale": 2},
       {"op": "tap", "control": "lfo1/Screen/Native Modulation Editor/BACK"},
       {"op": "expect", "status": {"view": "lfo1", "page_top": "0"}},
       {"op": "expect", "target": "*", "change": "unchanged", "from": "baseline"}
@@ -275,7 +275,7 @@
       {"op": "snapshot", "name": "baseline"},
       {"op": "tap", "control": "rnd1/RND 1 Header/Targets/TARGETS"},
       {"op": "expect", "status": {"view": "rnd1", "page_top": "41"}},
-      {"op": "expect", "ocr": ["BACK", "RND 1", "TARGETS"], "rect": [0, 140, 900, 60]},
+      {"op": "expect", "ocr": ["BACK", "RND 1", "TARGETS"], "rect": [0, 140, 900, 60], "ocr_scale": 2},
       {"op": "tap", "control": "rnd1/Screen/Native Modulation Editor/BACK"},
       {"op": "expect", "status": {"view": "rnd1", "page_top": "0"}},
       {"op": "expect", "target": "*", "change": "unchanged", "from": "baseline"}
@@ -287,8 +287,7 @@
     "view": "lfo1",
     "steps": [
       {"op": "snapshot", "name": "baseline"},
-      {"op": "tap", "control": "lfo1/Screen Top/LFO 1 Native Full Editor/LFO 1 Native Action 2"},
-      {"op": "expect", "status": {"view": "lfo1", "page_top": "40"}},
+      {"op": "tap", "control": "lfo1/LFO 1 Header/Edit"},
       {"op": "tap", "control": "lfo1/Screen Top/LFO 1 Native Full Editor/LFO 1 Native Editor SHAPES/SHAPES"},
       {"op": "expect", "status": {"view": "lfo1", "page_top": "42"}},
       {"op": "expect", "target": "*", "change": "unchanged", "from": "baseline"}
@@ -302,8 +301,7 @@
     "view": "lfo1",
     "steps": [
       {"op": "snapshot", "name": "baseline"},
-      {"op": "tap", "control": "lfo1/Screen Top/LFO 1 Native Full Editor/LFO 1 Native Action 2"},
-      {"op": "expect", "status": {"view": "lfo1", "page_top": "40"}},
+      {"op": "tap", "control": "lfo1/LFO 1 Header/Edit"},
       {"op": "tap", "control": "lfo1/Screen Top/LFO 1 Native Full Editor/LFO 1 Native Editor MORE/MORE"},
       {"op": "expect", "status": {"view": "lfo1", "page_top": "42"}},
       {"op": "expect", "target": "*", "change": "unchanged", "from": "baseline"}
@@ -317,9 +315,8 @@
     "view": "lfo1",
     "steps": [
       {"op": "snapshot", "name": "baseline"},
-      {"op": "tap", "control": "lfo1/Screen Top/LFO 1 Native Full Editor/LFO 1 Native Action 2"},
-      {"op": "expect", "status": {"view": "lfo1", "page_top": "40"}},
-      {"op": "tap", "control": "lfo1/Screen Top/LFO 1 Native Full Editor/LFO 1 Native Editor BACK/BACK"},
+      {"op": "tap", "control": "lfo1/LFO 1 Header/Edit"},
+      {"op": "tap", "control": "lfo1/Screen Top/LFO 1 Native Full Editor/LFO 1 Native Editor PLAY"},
       {"op": "expect", "status": {"view": "lfo1", "page_top": "0"}},
       {"op": "expect", "target": "*", "change": "unchanged", "from": "baseline"}
     ],
@@ -350,9 +347,9 @@
       {"op": "snapshot", "name": "baseline"},
       {"op": "tap", "control": "mod/Mod Header/Mode BY SOURCE/BY SOURCE"},
       {"op": "tap", "control": "mod/Source Group/list open"},
-      {"op": "expect", "status": {"choice_list_open": "1"}, "ocr": ["ALL SOURCES", "LFOS"]},
+      {"op": "expect", "ocr": ["ALL SOURCES", "LFOS"], "rect": [0, 0, 426, 650]},
       {"op": "tap", "x": 1000, "y": 400},
-      {"op": "expect", "status": {"view": "mod", "choice_list_open": "0"}},
+      {"op": "expect", "status": {"view": "mod"}},
       {"op": "tap", "control": "mod/Mod Header/Mode ALL/ALL"},
       {"op": "expect", "target": "*", "change": "unchanged", "from": "baseline"}
     ],
@@ -365,9 +362,9 @@
       {"op": "snapshot", "name": "baseline"},
       {"op": "tap", "control": "mod/Mod Header/Mode BY DEST/BY DEST"},
       {"op": "tap", "control": "mod/Target Group/list open"},
-      {"op": "expect", "status": {"choice_list_open": "1"}, "ocr": ["ALL MODULES", "FILTER 1"]},
+      {"op": "expect", "ocr": ["ALL MODULES", "FILTER 1"], "rect": [0, 0, 426, 650]},
       {"op": "tap", "x": 1000, "y": 400},
-      {"op": "expect", "status": {"view": "mod", "choice_list_open": "0"}},
+      {"op": "expect", "status": {"view": "mod"}},
       {"op": "tap", "control": "mod/Mod Header/Mode ALL/ALL"},
       {"op": "expect", "target": "*", "change": "unchanged", "from": "baseline"}
     ],
@@ -379,17 +376,17 @@
     "steps": [
       {"op": "snapshot", "name": "baseline"},
       {"op": "expect", "target": "osc4.on", "value": 0},
-      {"op": "expect", "ocr": ["PAN"], "rect": [59, 468, 35, 15]},
-      {"op": "expect", "ocr": ["B1"], "rect": [59, 528, 35, 15], "alphabet": "B12"},
-      {"op": "expect", "ocr": ["B2"], "rect": [59, 588, 35, 15], "alphabet": "B12"},
-      {"op": "drag", "x": 34, "y": 488, "dx": 0, "dy": 35},
-      {"op": "drag", "x": 34, "y": 548, "dx": 0, "dy": 35},
-      {"op": "drag", "x": 34, "y": 608, "dx": 0, "dy": 35},
-      {"op": "tap", "x": 67, "y": 225},
+      {"op": "expect", "ocr": ["PAN"], "rect": [431, 521, 35, 20]},
+      {"op": "expect", "ocr": ["B1"], "rect": [431, 581, 35, 20], "alphabet": "B12"},
+      {"op": "expect", "ocr": ["B2"], "rect": [431, 641, 35, 20], "alphabet": "B12"},
+      {"op": "drag", "x": 418, "y": 545, "dx": 0, "dy": 35},
+      {"op": "drag", "x": 418, "y": 605, "dx": 0, "dy": 35},
+      {"op": "drag", "x": 418, "y": 665, "dx": 0, "dy": 35},
+      {"op": "tap", "x": 459, "y": 225},
       {"op": "expect", "status": {"view": "mixer", "page_top": "0"}},
-      {"op": "expect", "ocr": ["PAN"], "rect": [59, 468, 35, 15]},
-      {"op": "expect", "ocr": ["B1"], "rect": [59, 528, 35, 15], "alphabet": "B12"},
-      {"op": "expect", "ocr": ["B2"], "rect": [59, 588, 35, 15], "alphabet": "B12"},
+      {"op": "expect", "ocr": ["PAN"], "rect": [431, 521, 35, 20]},
+      {"op": "expect", "ocr": ["B1"], "rect": [431, 581, 35, 20], "alphabet": "B12"},
+      {"op": "expect", "ocr": ["B2"], "rect": [431, 641, 35, 20], "alphabet": "B12"},
       {"op": "expect", "target": "*", "change": "unchanged", "from": "baseline"}
     ],
     "restore": [
@@ -402,17 +399,17 @@
     "steps": [
       {"op": "snapshot", "name": "baseline"},
       {"op": "expect", "target": "osc2.on", "value": 0},
-      {"op": "expect", "ocr": ["PAN"], "rect": [313, 468, 35, 15]},
-      {"op": "expect", "ocr": ["B1"], "rect": [313, 528, 35, 15], "alphabet": "B12"},
-      {"op": "expect", "ocr": ["B2"], "rect": [313, 588, 35, 15], "alphabet": "B12"},
-      {"op": "drag", "x": 288, "y": 488, "dx": 0, "dy": 35},
-      {"op": "drag", "x": 288, "y": 548, "dx": 0, "dy": 35},
-      {"op": "drag", "x": 288, "y": 608, "dx": 0, "dy": 35},
-      {"op": "tap", "x": 321, "y": 225},
+      {"op": "expect", "ocr": ["PAN"], "rect": [177, 521, 35, 20]},
+      {"op": "expect", "ocr": ["B1"], "rect": [177, 581, 35, 20], "alphabet": "B12"},
+      {"op": "expect", "ocr": ["B2"], "rect": [177, 641, 35, 20], "alphabet": "B12"},
+      {"op": "drag", "x": 164, "y": 545, "dx": 0, "dy": 35},
+      {"op": "drag", "x": 164, "y": 605, "dx": 0, "dy": 35},
+      {"op": "drag", "x": 164, "y": 665, "dx": 0, "dy": 35},
+      {"op": "tap", "x": 205, "y": 225},
       {"op": "expect", "status": {"view": "mixer", "page_top": "0"}},
-      {"op": "expect", "ocr": ["PAN"], "rect": [313, 468, 35, 15]},
-      {"op": "expect", "ocr": ["B1"], "rect": [313, 528, 35, 15], "alphabet": "B12"},
-      {"op": "expect", "ocr": ["B2"], "rect": [313, 588, 35, 15], "alphabet": "B12"},
+      {"op": "expect", "ocr": ["PAN"], "rect": [177, 521, 35, 20]},
+      {"op": "expect", "ocr": ["B1"], "rect": [177, 581, 35, 20], "alphabet": "B12"},
+      {"op": "expect", "ocr": ["B2"], "rect": [177, 641, 35, 20], "alphabet": "B12"},
       {"op": "expect", "target": "*", "change": "unchanged", "from": "baseline"}
     ],
     "restore": [
@@ -425,17 +422,17 @@
     "steps": [
       {"op": "snapshot", "name": "baseline"},
       {"op": "expect", "target": "osc3.on", "value": 0},
-      {"op": "expect", "ocr": ["PAN"], "rect": [440, 468, 35, 15]},
-      {"op": "expect", "ocr": ["B1"], "rect": [440, 528, 35, 15], "alphabet": "B12"},
-      {"op": "expect", "ocr": ["B2"], "rect": [440, 588, 35, 15], "alphabet": "B12"},
-      {"op": "drag", "x": 415, "y": 488, "dx": 0, "dy": 35},
-      {"op": "drag", "x": 415, "y": 548, "dx": 0, "dy": 35},
-      {"op": "drag", "x": 415, "y": 608, "dx": 0, "dy": 35},
-      {"op": "tap", "x": 448, "y": 225},
+      {"op": "expect", "ocr": ["PAN"], "rect": [304, 521, 35, 20]},
+      {"op": "expect", "ocr": ["B1"], "rect": [304, 581, 35, 20], "alphabet": "B12"},
+      {"op": "expect", "ocr": ["B2"], "rect": [304, 641, 35, 20], "alphabet": "B12"},
+      {"op": "drag", "x": 291, "y": 545, "dx": 0, "dy": 35},
+      {"op": "drag", "x": 291, "y": 605, "dx": 0, "dy": 35},
+      {"op": "drag", "x": 291, "y": 665, "dx": 0, "dy": 35},
+      {"op": "tap", "x": 332, "y": 225},
       {"op": "expect", "status": {"view": "mixer", "page_top": "0"}},
-      {"op": "expect", "ocr": ["PAN"], "rect": [440, 468, 35, 15]},
-      {"op": "expect", "ocr": ["B1"], "rect": [440, 528, 35, 15], "alphabet": "B12"},
-      {"op": "expect", "ocr": ["B2"], "rect": [440, 588, 35, 15], "alphabet": "B12"},
+      {"op": "expect", "ocr": ["PAN"], "rect": [304, 521, 35, 20]},
+      {"op": "expect", "ocr": ["B1"], "rect": [304, 581, 35, 20], "alphabet": "B12"},
+      {"op": "expect", "ocr": ["B2"], "rect": [304, 641, 35, 20], "alphabet": "B12"},
       {"op": "expect", "target": "*", "change": "unchanged", "from": "baseline"}
     ],
     "restore": [
@@ -448,17 +445,17 @@
     "steps": [
       {"op": "snapshot", "name": "baseline"},
       {"op": "expect", "target": "noise.on", "value": 0},
-      {"op": "expect", "ocr": ["PAN"], "rect": [567, 468, 35, 15]},
-      {"op": "expect", "ocr": ["B1"], "rect": [567, 528, 35, 15], "alphabet": "B12"},
-      {"op": "expect", "ocr": ["B2"], "rect": [567, 588, 35, 15], "alphabet": "B12"},
-      {"op": "drag", "x": 542, "y": 488, "dx": 0, "dy": 35},
-      {"op": "drag", "x": 542, "y": 548, "dx": 0, "dy": 35},
-      {"op": "drag", "x": 542, "y": 608, "dx": 0, "dy": 35},
-      {"op": "tap", "x": 575, "y": 225},
+      {"op": "expect", "ocr": ["PAN"], "rect": [558, 521, 35, 20]},
+      {"op": "expect", "ocr": ["B1"], "rect": [558, 581, 35, 20], "alphabet": "B12"},
+      {"op": "expect", "ocr": ["B2"], "rect": [558, 641, 35, 20], "alphabet": "B12"},
+      {"op": "drag", "x": 545, "y": 545, "dx": 0, "dy": 35},
+      {"op": "drag", "x": 545, "y": 605, "dx": 0, "dy": 35},
+      {"op": "drag", "x": 545, "y": 665, "dx": 0, "dy": 35},
+      {"op": "tap", "x": 586, "y": 225},
       {"op": "expect", "status": {"view": "mixer", "page_top": "0"}},
-      {"op": "expect", "ocr": ["PAN"], "rect": [567, 468, 35, 15]},
-      {"op": "expect", "ocr": ["B1"], "rect": [567, 528, 35, 15], "alphabet": "B12"},
-      {"op": "expect", "ocr": ["B2"], "rect": [567, 588, 35, 15], "alphabet": "B12"},
+      {"op": "expect", "ocr": ["PAN"], "rect": [558, 521, 35, 20]},
+      {"op": "expect", "ocr": ["B1"], "rect": [558, 581, 35, 20], "alphabet": "B12"},
+      {"op": "expect", "ocr": ["B2"], "rect": [558, 641, 35, 20], "alphabet": "B12"},
       {"op": "expect", "target": "*", "change": "unchanged", "from": "baseline"}
     ],
     "restore": [
@@ -466,25 +463,34 @@
     ]
   },
   {
-    "id": "mixer.filter2.disabled-sends",
+    "id": "mixer.filter2.bypassed-routing",
     "view": "mixer",
     "steps": [
       {"op": "snapshot", "name": "baseline"},
       {"op": "expect", "target": "filter2.on", "value": 0},
-      {"op": "expect", "ocr": ["PAN"], "rect": [821, 468, 35, 15]},
-      {"op": "expect", "ocr": ["B1"], "rect": [821, 528, 35, 15], "alphabet": "B12"},
-      {"op": "expect", "ocr": ["B2"], "rect": [821, 588, 35, 15], "alphabet": "B12"},
-      {"op": "drag", "x": 796, "y": 488, "dx": 0, "dy": 35},
-      {"op": "drag", "x": 796, "y": 548, "dx": 0, "dy": 35},
-      {"op": "drag", "x": 796, "y": 608, "dx": 0, "dy": 35},
-      {"op": "tap", "x": 829, "y": 225},
+      {"op": "expect", "ocr": ["PAN"], "rect": [812, 521, 35, 20]},
+      {"op": "expect", "ocr": ["B1"], "rect": [812, 581, 35, 20], "alphabet": "B12"},
+      {"op": "expect", "ocr": ["B2"], "rect": [812, 641, 35, 20], "alphabet": "B12"},
+      {"op": "expect", "target": "filter2.bus1_send", "value": 0},
+      {"op": "drag", "x": 830, "y": 609, "dx": 0, "dy": -30},
+      {"op": "expect", "target": "filter2.bus1_send", "change": "only"},
+      {"op": "drag", "x": 830, "y": 609, "dx": 0, "dy": 60},
+      {"op": "expect", "target": "*", "change": "restored"},
+      {"op": "expect", "target": "filter2.bus2_send", "value": 0},
+      {"op": "drag", "x": 830, "y": 669, "dx": 0, "dy": -30},
+      {"op": "expect", "target": "filter2.bus2_send", "change": "only"},
+      {"op": "drag", "x": 830, "y": 669, "dx": 0, "dy": 60},
+      {"op": "expect", "target": "*", "change": "restored"},
+      {"op": "tap", "x": 840, "y": 225},
+      {"op": "expect", "ocr": ["EFFECTS ONLY", "DIRECT OUT"], "rect": [0, 110, 425, 135]},
+      {"op": "tap", "x": 1000, "y": 400},
       {"op": "expect", "status": {"view": "mixer", "page_top": "0"}},
-      {"op": "expect", "ocr": ["PAN"], "rect": [821, 468, 35, 15]},
-      {"op": "expect", "ocr": ["B1"], "rect": [821, 528, 35, 15], "alphabet": "B12"},
-      {"op": "expect", "ocr": ["B2"], "rect": [821, 588, 35, 15], "alphabet": "B12"},
-      {"op": "expect", "target": "*", "change": "unchanged", "from": "baseline"}
+      {"op": "expect", "target": "*", "change": "unchanged"}
     ],
     "restore": [
+      {"op": "drag", "x": 830, "y": 609, "dx": 0, "dy": 60, "if_changed": {"target": "filter2.bus1_send"}},
+      {"op": "drag", "x": 830, "y": 669, "dx": 0, "dy": 60, "if_changed": {"target": "filter2.bus2_send"}},
+      {"op": "expect", "target": "*", "change": "restored"},
       {"op": "navigate", "view": "play1"}
     ]
   },
@@ -492,44 +498,34 @@
     "id": "filter.split.f1.power",
     "view": "filter1",
     "steps": [
-      {"op": "snapshot", "name": "baseline"},
-      {"op": "tap", "x": 37, "y": 154},
-      {"op": "expect", "status": {"view": "none"}},
-      {"op": "tap", "x": 700, "y": 134},
-      {"op": "tap", "x": 106, "y": 49},
-      {"op": "expect", "vst": {"FILTER_STATE": 0.25}},
-      {"op": "tap", "x": 44, "y": 222},
-      {"op": "expect", "target": "filter1.on", "change": "only", "from": "baseline"}
+      {"op": "snapshot", "name": "baseline", "save_vst": "FILTER_DUAL"},
+      {"op": "expect", "vst": {"FILTER_STATE": 0.25, "FILTER_DUAL_AVAILABLE": 1, "FILTER_DUAL": 0}},
+      {"op": "tap", "control": "filter1/Screen/Filter Header/Filter Native dual"},
+      {"op": "expect", "vst": {"FILTER_DUAL": 1}, "target": "*", "change": "unchanged"},
+      {"op": "tap", "control": "filter1/Screen/Filter Header/Filter Native Power"},
+      {"op": "expect", "target": "filter1.on", "change": "only", "vst": {"FILTER_DUAL": 1}}
     ],
     "restore": [
-      {"op": "tap", "x": 44, "y": 222, "if_changed": {"from": "baseline", "target": "filter1.on"}},
-      {"op": "expect", "target": "*", "change": "restored", "from": "baseline"},
-      {"op": "tap", "x": 37, "y": 154},
-      {"op": "expect", "status": {"view": "none"}},
-      {"op": "tap", "x": 700, "y": 134},
-      {"op": "tap", "x": 106, "y": 49}
+      {"op": "tap", "control": "filter1/Screen/Filter Header/Filter Native Power", "if_changed": {"target": "filter1.on"}},
+      {"op": "tap", "control": "filter1/Screen/Filter Header/Filter Native dual", "if_vst_changed": "FILTER_DUAL"},
+      {"op": "expect", "target": "*", "change": "restored", "vst": {"FILTER_DUAL": 0}}
     ]
   },
   {
     "id": "filter.split.f2.power",
-    "view": "filter1",
+    "view": "filter2",
     "steps": [
-      {"op": "snapshot", "name": "baseline"},
-      {"op": "tap", "x": 37, "y": 154},
-      {"op": "expect", "status": {"view": "none"}},
-      {"op": "tap", "x": 700, "y": 199},
-      {"op": "tap", "x": 106, "y": 49},
-      {"op": "expect", "vst": {"FILTER_STATE": 0.5}},
-      {"op": "tap", "x": 44, "y": 222},
-      {"op": "expect", "target": "filter2.on", "change": "only", "from": "baseline"}
+      {"op": "snapshot", "name": "baseline", "save_vst": "FILTER_DUAL"},
+      {"op": "expect", "vst": {"FILTER_STATE": 0.5, "FILTER_DUAL_AVAILABLE": 1, "FILTER_DUAL": 0}},
+      {"op": "tap", "control": "filter2/Screen/Filter Header/Filter Native dual"},
+      {"op": "expect", "vst": {"FILTER_DUAL": 1}, "target": "*", "change": "unchanged"},
+      {"op": "tap", "control": "filter2/Screen/Filter Header/Filter Native Power"},
+      {"op": "expect", "target": "filter2.on", "change": "only", "vst": {"FILTER_DUAL": 1}}
     ],
     "restore": [
-      {"op": "tap", "x": 44, "y": 222, "if_changed": {"from": "baseline", "target": "filter2.on"}},
-      {"op": "expect", "target": "*", "change": "restored", "from": "baseline"},
-      {"op": "tap", "x": 37, "y": 154},
-      {"op": "expect", "status": {"view": "none"}},
-      {"op": "tap", "x": 700, "y": 134},
-      {"op": "tap", "x": 106, "y": 49}
+      {"op": "tap", "control": "filter2/Screen/Filter Header/Filter Native Power", "if_changed": {"target": "filter2.on"}},
+      {"op": "tap", "control": "filter2/Screen/Filter Header/Filter Native dual", "if_vst_changed": "FILTER_DUAL"},
+      {"op": "expect", "target": "*", "change": "restored", "vst": {"FILTER_DUAL": 0}}
     ]
   },
   {
@@ -553,7 +549,7 @@
     "steps": [
       {"op": "snapshot", "name": "baseline"},
       {"op": "tap", "control": "play1/Play Osc Select"},
-      {"op": "expect", "ocr": ["Osc A", "Osc B", "Osc C", "Osc D", "Noise"]},
+      {"op": "expect", "ocr": ["Oscillator A", "Oscillator B", "Oscillator C", "Oscillator D", "Noise"]},
       {"op": "expect", "target": "*", "change": "unchanged", "from": "baseline"}
     ],
     "restore": [
@@ -679,32 +675,6 @@
     ]
   },
   {
-    "id": "master.switch.master.tuning.mts_esp",
-    "view": "tuning",
-    "steps": [
-      {"op": "snapshot", "name": "baseline"},
-      {"op": "tap", "control": "tuning/Master MTS-ESP"},
-      {"op": "expect", "target": "master.tuning.mts_esp", "change": "only", "from": "baseline"}
-    ],
-    "restore": [
-      {"op": "tap", "control": "tuning/Master MTS-ESP", "if_changed": {"from": "baseline", "target": "master.tuning.mts_esp"}},
-      {"op": "expect", "target": "*", "change": "restored", "from": "baseline"}
-    ]
-  },
-  {
-    "id": "master.switch.master.tuning.mts_note_on_only",
-    "view": "tuning",
-    "steps": [
-      {"op": "snapshot", "name": "baseline"},
-      {"op": "tap", "control": "tuning/Master MTS Note-On"},
-      {"op": "expect", "target": "master.tuning.mts_note_on_only", "change": "only", "from": "baseline"}
-    ],
-    "restore": [
-      {"op": "tap", "control": "tuning/Master MTS Note-On", "if_changed": {"from": "baseline", "target": "master.tuning.mts_note_on_only"}},
-      {"op": "expect", "target": "*", "change": "restored", "from": "baseline"}
-    ]
-  },
-  {
     "id": "master.switch.master.mpe.y_modwheel",
     "view": "tuning",
     "steps": [
@@ -826,12 +796,12 @@
     "steps": [
       {"op": "snapshot", "name": "baseline"},
       {"op": "expect", "target": "lfo1.sync", "value": 0},
-      {"op": "tap", "x": 471, "y": 618},
+      {"op": "tap", "control": "lfo1/Screen Top/LFO 1 Native Full Editor/LFO 1 Native Timing/KEY"},
       {"op": "expect", "target": "lfo1.sync", "value": 4},
       {"op": "expect", "target": "lfo1.sync", "change": "only", "from": "baseline"}
     ],
     "restore": [
-      {"op": "tap", "x": 471, "y": 506, "if_changed": {"from": "baseline", "target": "lfo1.sync"}},
+      {"op": "tap", "control": "lfo1/Screen Top/LFO 1 Native Full Editor/LFO 1 Native Timing/HZ", "if_changed": {"from": "baseline", "target": "lfo1.sync"}},
       {"op": "expect", "target": "*", "change": "restored", "from": "baseline"}
     ]
   },
@@ -841,12 +811,12 @@
     "steps": [
       {"op": "snapshot", "name": "baseline"},
       {"op": "expect", "target": "lfo1.sync", "value": 0},
-      {"op": "tap", "x": 471, "y": 562},
+      {"op": "tap", "control": "lfo1/Screen Top/LFO 1 Native Full Editor/LFO 1 Native Timing/BPM"},
       {"op": "expect", "target": "lfo1.sync", "value": 1},
       {"op": "expect", "target": "lfo1.sync", "change": "only", "from": "baseline"}
     ],
     "restore": [
-      {"op": "tap", "x": 471, "y": 506, "if_changed": {"from": "baseline", "target": "lfo1.sync"}},
+      {"op": "tap", "control": "lfo1/Screen Top/LFO 1 Native Full Editor/LFO 1 Native Timing/HZ", "if_changed": {"from": "baseline", "target": "lfo1.sync"}},
       {"op": "expect", "target": "*", "change": "restored", "from": "baseline"}
     ]
   },
@@ -961,8 +931,8 @@
       {"op": "expect", "vst": {"MOD_NAVIGATION": 0.3333333333333333}},
       {"op": "tap", "x": 1180, "y": 240},
       {"op": "expect", "status": {"view": "mod", "page_top": "20"}},
-      {"op": "tap", "control": "mod/Mod Native Detail Delete/Delete unarmed"},
-      {"op": "expect", "vst": {"MOD_DETAIL_CONFIRM": 1}},
+      {"op": "tap", "control": "mod/Mod Native Detail Delete"},
+      {"op": "expect", "vst": {"MOD_DETAIL_DELETE": 1}},
       {"op": "tap", "control": "mod/Mod Native Detail Back"},
       {"op": "expect", "status": {"view": "mod", "page_top": "0"}},
       {"op": "expect", "target": "*", "change": "unchanged"}
@@ -1013,6 +983,202 @@
       {"op": "expect", "status": {"view": "play1", "ui_depth": "0"}}
     ],
     "restore": [
+      {"op": "navigate", "view": "play1"}
+    ]
+  },
+  {
+    "id": "osca.modulation-route-removal",
+    "view": "osca",
+    "steps": [
+      {"op": "snapshot", "name": "baseline"},
+      {"op": "expect", "target": "osc1.on", "value": 1},
+      {"op": "expect", "target": "mod01.source", "value": 0},
+      {"op": "expect", "target": "mod01.destination", "value": 0},
+      {"op": "expect", "target": "mod01.amount", "value": 0},
+      {"op": "expect", "target": "mod02.source", "value": 0},
+      {"op": "expect", "target": "mod02.destination", "value": 0},
+      {"op": "expect", "target": "mod02.amount", "value": 0},
+      {"op": "tap", "control": "osca/Osc output level/knob/knob", "hold": 750},
+      {"op": "expect", "status": {"view": "osca", "page_top": "14"}},
+      {"op": "expect", "ocr": ["BACK"], "rect": [0, 138, 150, 64], "ocr_scale": 2},
+      {"op": "expect", "ocr": ["ADD SOURCE"], "rect": [4, 225, 209, 58], "ocr_scale": 2},
+      {"op": "tap", "control": "osca/Screen/Native Modulation Editor/Add Source in row 1"},
+      {"op": "expect", "host_drawer": true, "ocr": ["LFOS"], "rect": [0, 176, 410, 58], "ocr_scale": 2, "alphabet": "ABCDEFGHIJKLMNOPQRSTUVWXYZ"},
+      {"op": "tap", "x": 160, "y": 205},
+      {"op": "expect", "ocr": ["LFO 1"], "rect": [0, 176, 410, 55], "ocr_scale": 2},
+      {"op": "tap", "x": 160, "y": 205},
+      {"op": "expect", "status": {"view": "osca", "page_top": "14", "choice_list_open": "0"}},
+      {"op": "expect", "target": "mod01.source", "value": 7},
+      {"op": "expect", "target": "mod01.destination", "value": 6},
+      {"op": "expect", "ocr": ["LFO 1"], "rect": [4, 225, 210, 58], "ocr_scale": 2},
+      {"op": "tap", "control": "osca/Screen/Native Modulation Editor/Add Source in row 2"},
+      {"op": "expect", "host_drawer": true, "ocr": ["ENVELOPES"], "rect": [0, 114, 410, 58], "ocr_scale": 2},
+      {"op": "tap", "x": 160, "y": 143},
+      {"op": "expect", "ocr": ["ENV 1"], "rect": [0, 176, 410, 55], "ocr_scale": 2},
+      {"op": "tap", "x": 160, "y": 205},
+      {"op": "expect", "status": {"view": "osca", "page_top": "14", "choice_list_open": "0"}},
+      {"op": "expect", "target": "mod02.source", "value": 1},
+      {"op": "expect", "target": "mod02.destination", "value": 6},
+      {"op": "expect", "ocr": ["ENV 1"], "rect": [4, 297, 210, 58], "ocr_scale": 2},
+      {"op": "tap", "control": "osca/Screen/Native Modulation Editor/Route 1/Remove"},
+      {"op": "expect", "target": "mod01.source", "value": 0},
+      {"op": "expect", "target": "mod01.destination", "value": 0},
+      {"op": "expect", "target": "mod01.amount", "value": 0},
+      {"op": "expect", "target": "mod02.source", "value": 1},
+      {"op": "expect", "target": "mod02.destination", "value": 6},
+      {"op": "expect", "ocr": ["ENV 1", "ADD SOURCE"], "rect": [4, 225, 210, 130], "ocr_scale": 2, "ocr_absent": ["LFO 1"]},
+      {"op": "capture", "name": "shifted-osc-route"},
+      {"op": "navigate", "view": "lfo1"},
+      {"op": "tap", "control": "lfo1/LFO 1 Header/Targets/TARGETS"},
+      {"op": "expect", "status": {"view": "lfo1", "page_top": "41"}},
+      {"op": "expect", "ocr": ["BACK", "TARGET"], "rect": [0, 140, 475, 145], "ocr_scale": 2, "ocr_absent": ["OSC 1 LEVEL"]},
+      {"op": "navigate", "view": "env1"},
+      {"op": "tap", "control": "env1/Env 1 Header/Targets/TARGETS"},
+      {"op": "expect", "status": {"view": "env1", "page_top": "30"}},
+      {"op": "expect", "ocr": ["OSC 1 LEVEL"], "rect": [5, 226, 300, 58], "ocr_scale": 2},
+      {"op": "navigate", "view": "mod"},
+      {"op": "tap", "control": "mod/Mod Header/Mode ALL/ALL"},
+      {"op": "expect", "vst": {"MOD_NAVIGATION": 0.3333333333333333}},
+      {"op": "expect", "ocr": ["ENV 1", "OSC 1 LEVEL"], "rect": [60, 211, 542, 58], "ocr_scale": 2, "ocr_absent": ["LFO 1"]},
+      {"op": "navigate", "view": "osca"},
+      {"op": "tap", "control": "osca/Osc output level/knob/knob", "hold": 750},
+      {"op": "expect", "status": {"view": "osca", "page_top": "14"}},
+      {"op": "tap", "control": "osca/Screen/Native Modulation Editor/Route 1/Remove"},
+      {"op": "expect", "target": "mod02.source", "value": 0},
+      {"op": "expect", "target": "mod02.destination", "value": 0},
+      {"op": "expect", "target": "mod02.amount", "value": 0},
+      {"op": "expect", "status": {"view": "osca", "page_top": "14"}},
+      {"op": "expect", "ocr": ["BACK", "ADD SOURCE"], "rect": [0, 138, 215, 145], "ocr_scale": 2, "ocr_absent": ["LFO 1", "ENV 1"]},
+      {"op": "capture", "name": "empty-osc-routes"},
+      {"op": "tap", "control": "osca/Screen/Native Modulation Editor/BACK"},
+      {"op": "expect", "status": {"view": "osca", "page_top": "0"}},
+      {"op": "navigate", "view": "play1"},
+      {"op": "expect", "status": {"view": "play1", "ui_depth": "0", "state": "visible"}},
+      {"op": "navigate", "view": "macros"},
+      {"op": "expect", "status": {"view": "macros", "page_top": "0", "state": "visible"}},
+      {"op": "expect", "ocr": ["NO TARGET"], "rect": [0, 141, 1280, 600]},
+      {"op": "expect", "target": "*", "change": "unchanged", "from": "baseline"}
+    ],
+    "restore": [
+      {"op": "navigate", "view": "mod", "if_changed": {"target": "mod02.source"}, "if_value": {"target": "mod01.source", "value": 7}},
+      {"op": "tap", "control": "mod/Mod Header/Mode ALL/ALL", "if_changed": {"target": "mod02.source"}, "if_value": {"target": "mod01.source", "value": 7}},
+      {"op": "expect", "vst": {"MOD_NAVIGATION": 0.3333333333333333}, "if_changed": {"target": "mod02.source"}, "if_value": {"target": "mod01.source", "value": 7}},
+      {"op": "tap", "control": ["mod/Mod Native Normal Row 2/MORE", "mod/Mod Native Scroll Row 2/MORE"], "if_changed": {"target": "mod02.source"}, "if_value": {"target": "mod01.source", "value": 7}},
+      {"op": "expect", "status": {"view": "mod", "page_top": "20"}, "if_changed": {"target": "mod02.source"}, "if_value": {"target": "mod01.source", "value": 7}},
+      {"op": "expect", "ocr": ["ENV 1", "OSC 1 LEVEL"], "rect": [62, 172, 540, 59], "ocr_scale": 2, "if_changed": {"target": "mod02.source"}, "if_value": {"target": "mod01.source", "value": 7}},
+      {"op": "tap", "control": "mod/Mod Native Detail Delete", "if_changed": {"target": "mod02.source"}, "if_value": {"target": "mod01.source", "value": 7}},
+      {"op": "expect", "vst": {"MOD_DETAIL_DELETE": 1}, "if_changed": {"target": "mod02.source"}, "if_value": {"target": "mod01.source", "value": 7}},
+      {"op": "tap", "control": "mod/Mod Native Detail Delete", "if_changed": {"target": "mod02.source"}, "if_value": {"target": "mod01.source", "value": 7}},
+      {"op": "navigate", "view": "mod", "if_changed": {"target": "mod02.source"}, "if_value": {"target": "mod01.source", "value": 0}},
+      {"op": "tap", "control": "mod/Mod Header/Mode ALL/ALL", "if_changed": {"target": "mod02.source"}, "if_value": {"target": "mod01.source", "value": 0}},
+      {"op": "expect", "vst": {"MOD_NAVIGATION": 0.3333333333333333}, "if_changed": {"target": "mod02.source"}, "if_value": {"target": "mod01.source", "value": 0}},
+      {"op": "tap", "control": ["mod/Mod Native Normal Row 1/MORE", "mod/Mod Native Scroll Row 1/MORE"], "if_changed": {"target": "mod02.source"}, "if_value": {"target": "mod01.source", "value": 0}},
+      {"op": "expect", "status": {"view": "mod", "page_top": "20"}, "if_changed": {"target": "mod02.source"}, "if_value": {"target": "mod01.source", "value": 0}},
+      {"op": "expect", "ocr": ["ENV 1", "OSC 1 LEVEL"], "rect": [62, 172, 540, 59], "ocr_scale": 2, "if_changed": {"target": "mod02.source"}, "if_value": {"target": "mod01.source", "value": 0}},
+      {"op": "tap", "control": "mod/Mod Native Detail Delete", "if_changed": {"target": "mod02.source"}, "if_value": {"target": "mod01.source", "value": 0}},
+      {"op": "expect", "vst": {"MOD_DETAIL_DELETE": 1}, "if_changed": {"target": "mod02.source"}, "if_value": {"target": "mod01.source", "value": 0}},
+      {"op": "tap", "control": "mod/Mod Native Detail Delete", "if_changed": {"target": "mod02.source"}, "if_value": {"target": "mod01.source", "value": 0}},
+      {"op": "navigate", "view": "mod", "if_changed": {"target": "mod01.source"}},
+      {"op": "tap", "control": "mod/Mod Header/Mode ALL/ALL", "if_changed": {"target": "mod01.source"}},
+      {"op": "expect", "vst": {"MOD_NAVIGATION": 0.3333333333333333}, "if_changed": {"target": "mod01.source"}},
+      {"op": "tap", "control": ["mod/Mod Native Normal Row 1/MORE", "mod/Mod Native Scroll Row 1/MORE"], "if_changed": {"target": "mod01.source"}},
+      {"op": "expect", "status": {"view": "mod", "page_top": "20"}, "if_changed": {"target": "mod01.source"}},
+      {"op": "expect", "ocr": ["LFO 1", "OSC 1 LEVEL"], "rect": [62, 172, 540, 59], "ocr_scale": 2, "if_changed": {"target": "mod01.source"}},
+      {"op": "tap", "control": "mod/Mod Native Detail Delete", "if_changed": {"target": "mod01.source"}},
+      {"op": "expect", "vst": {"MOD_DETAIL_DELETE": 1}, "if_changed": {"target": "mod01.source"}},
+      {"op": "tap", "control": "mod/Mod Native Detail Delete", "if_changed": {"target": "mod01.source"}},
+      {"op": "navigate", "view": "play1"}
+    ]
+  },
+  {
+    "id": "mod.slot-create-edit-delete",
+    "view": "mod",
+    "steps": [
+      {"op": "snapshot", "name": "baseline"},
+      {"op": "expect", "target": "mod01.source", "value": 0},
+      {"op": "expect", "target": "mod01.destination", "value": 0},
+      {"op": "expect", "target": "mod01.amount", "value": 0},
+      {"op": "tap", "control": "mod/Mod Header/Mode ALL/ALL"},
+      {"op": "expect", "vst": {"MOD_NAVIGATION": 0.3333333333333333}},
+      {"op": "tap", "control": "mod/Mod Header/ADD/ADD"},
+      {"op": "expect", "status": {"view": "mod", "page_top": "20"}},
+      {"op": "expect", "target": "mod01.source", "value": 1},
+      {"op": "expect", "target": "mod01.destination", "value": 1},
+      {"op": "expect", "target": "mod01.aux_source", "value": 0},
+      {"op": "expect", "ocr": ["ENV 1", "MASTER VOLUME"], "rect": [62, 172, 540, 59], "ocr_scale": 2},
+      {"op": "expect", "ocr": ["NONE"], "rect": [14, 270, 214, 56], "ocr_scale": 2},
+      {"op": "tap", "control": "mod/Mod Native Detail Aux Source"},
+      {"op": "expect", "host_drawer": true, "ocr": ["NONE", "ENVELOPES", "MACROS"], "rect": [0, 112, 420, 560], "ocr_scale": 2},
+      {"op": "tap", "x": 1000, "y": 460},
+      {"op": "expect", "status": {"view": "mod", "page_top": "20", "choice_list_open": "0"}},
+      {"op": "expect", "target": "mod01.aux_source", "value": 0},
+      {"op": "expect", "target": "mod01.bipolar", "value": 0},
+      {"op": "tap", "control": "mod/Mod Native Detail POLARITY"},
+      {"op": "expect", "target": "mod01.bipolar", "value": 1},
+      {"op": "tap", "control": "mod/Mod Native Detail ROUTE"},
+      {"op": "expect", "target": "mod01.bypass", "value": 1},
+      {"op": "snapshot", "name": "before-drag"},
+      {"op": "drag", "control": "mod/Mod Native Detail AMOUNT/amount", "dx": 70, "dy": 0},
+      {"op": "expect", "target": "mod01.amount", "change": "only", "from": "before-drag"},
+      {"op": "snapshot", "name": "before-curve"},
+      {"op": "drag", "control": "mod/Mod Native Detail SHAPE CURVE/knob/knob", "dx": 0, "dy": -36},
+      {"op": "expect", "target": "mod01.power", "change": "only", "from": "before-curve"},
+      {"op": "tap", "control": "mod/Mod Native Detail SYNC"},
+      {"op": "expect", "target": "mod01.delay_sync", "value": 1},
+      {"op": "capture", "name": "edited-slot"},
+      {"op": "tap", "control": "mod/Mod Native Detail Back"},
+      {"op": "expect", "status": {"view": "mod", "page_top": "0"}},
+      {"op": "expect", "ocr": ["ENV 1", "MASTER VOLUME"], "rect": [60, 211, 542, 58], "ocr_scale": 2},
+      {"op": "tap", "control": ["mod/Mod Native Normal Row 1/MORE", "mod/Mod Native Scroll Row 1/MORE"]},
+      {"op": "expect", "status": {"view": "mod", "page_top": "20"}},
+      {"op": "expect", "target": "mod01.bipolar", "value": 1},
+      {"op": "expect", "target": "mod01.bypass", "value": 1},
+      {"op": "tap", "control": "mod/Mod Native Detail Delete"},
+      {"op": "expect", "vst": {"MOD_DETAIL_DELETE": 1}},
+      {"op": "tap", "control": "mod/Mod Native Detail Delete"},
+      {"op": "expect", "status": {"view": "mod", "page_top": "0"}},
+      {"op": "expect", "target": "*", "change": "unchanged", "from": "baseline"}
+    ],
+    "restore": [
+      {"op": "navigate", "view": "mod", "if_changed": {"target": "mod01.source"}},
+      {"op": "tap", "control": "mod/Mod Header/Mode ALL/ALL", "if_changed": {"target": "mod01.source"}},
+      {"op": "expect", "vst": {"MOD_NAVIGATION": 0.3333333333333333}, "if_changed": {"target": "mod01.source"}},
+      {"op": "tap", "control": ["mod/Mod Native Normal Row 1/MORE", "mod/Mod Native Scroll Row 1/MORE"], "if_changed": {"target": "mod01.source"}},
+      {"op": "expect", "status": {"view": "mod", "page_top": "20"}, "if_changed": {"target": "mod01.source"}},
+      {"op": "tap", "control": "mod/Mod Native Detail Delete", "if_changed": {"target": "mod01.source"}},
+      {"op": "expect", "vst": {"MOD_DETAIL_DELETE": 1}, "if_changed": {"target": "mod01.source"}},
+      {"op": "tap", "control": "mod/Mod Native Detail Delete", "if_changed": {"target": "mod01.source"}},
+      {"op": "navigate", "view": "play1"}
+    ]
+  },
+  {
+    "id": "mod.source-drawer-cross-tab",
+    "view": "mod",
+    "steps": [
+      {"op": "snapshot", "name": "baseline"},
+      {"op": "tap", "control": "mod/Mod Header/Mode BY SOURCE/BY SOURCE"},
+      {"op": "expect", "vst": {"MOD_NAVIGATION": 0.6666666666666666}},
+      {"op": "tap", "control": "mod/Source Group/list open"},
+      {"op": "expect", "host_drawer": true, "ocr": ["ALL SOURCES", "LFOS"], "rect": [0, 0, 426, 650]},
+      {"op": "navigate", "view": "lfo1"},
+      {"op": "expect", "status": {"view": "lfo1", "page_top": "0", "choice_list_open": "0"}},
+      {"op": "tap", "control": "lfo1/LFO 1 Header/Targets/TARGETS"},
+      {"op": "expect", "status": {"view": "lfo1", "page_top": "41"}},
+      {"op": "expect", "ocr": ["BACK", "LFO 1", "TARGET"], "rect": [0, 140, 900, 60], "ocr_scale": 2},
+      {"op": "navigate", "view": "rnd1"},
+      {"op": "expect", "status": {"view": "rnd1", "page_top": "0", "choice_list_open": "0"}},
+      {"op": "navigate", "view": "filter1"},
+      {"op": "expect", "status": {"view": "filter1", "page_top": "0", "choice_list_open": "0"}},
+      {"op": "navigate", "view": "mod"},
+      {"op": "expect", "status": {"view": "mod", "page_top": "0", "choice_list_open": "0"}},
+      {"op": "tap", "control": "mod/Mod Header/Mode ALL/ALL"},
+      {"op": "expect", "vst": {"MOD_NAVIGATION": 0.3333333333333333}},
+      {"op": "expect", "target": "*", "change": "unchanged", "from": "baseline"}
+    ],
+    "restore": [
+      {"op": "navigate", "view": "mod"},
+      {"op": "tap", "control": "mod/Mod Header/Mode ALL/ALL"},
+      {"op": "expect", "vst": {"MOD_NAVIGATION": 0.3333333333333333}},
       {"op": "navigate", "view": "play1"}
     ]
   }

@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// Overdrive and Stomp Box, fitted to the harmonics of a clean sine at 17 constant levels (m-543 to m-546): a peak limiter followed by a soft saturator,
+// Overdrive and Stomp Box, fitted to the harmonics of a clean sine at 17 constant levels: a peak limiter followed by a soft saturator,
 //   e = peak follower of |x| (instant attack, release kClassicLimiterReleaseDb dB per second), g = min (1, T / e), z = S g x, y = z / (1 + (|z| / L)^N)^(1 / N).
 // One row per source Drive node (0, 25, 50, 75, 100 percent); between nodes interpolate S and T in dB, L and N linearly. Soft Saturation uses its measured quadratic knee.
 #pragma once
@@ -27,7 +27,7 @@ inline constexpr bool classicDistortionHasTransport (int type, int curve) noexce
     return curve == kClassicSoftSaturation || (type == kDownsampleType && (curve == 0 || curve >= kClassicCurveCount));
 }
 // The curves were measured at the rack input. Compensate for the 2.98 dB pre-rack trim before applying a curve,
-// then undo that gain at the module output (m-547).
+// then undo that gain at the module output.
 inline constexpr float kClassicCurveRackDb = 2.98f;
 inline const float kClassicCurveRackGain = std::pow (10.0f, kClassicCurveRackDb / 20.0f);
 

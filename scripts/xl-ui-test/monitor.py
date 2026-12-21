@@ -109,8 +109,9 @@ def atomic_json(path, data):
 
 def monitor(host, out, interval, duration=None, ready=None):
     out.mkdir(parents=True, exist_ok=True)
-    ssh = ['ssh', '-T', '-oBatchMode=yes', '-oConnectTimeout=5', '-oServerAliveInterval=5',
-           '-oServerAliveCountMax=2', '--', host]
+    reader = Path(__file__).resolve().parents[1] / 'device-env.sh'   # the options of every device connection
+    common = subprocess.check_output(['bash', str(reader), '--ssh-options'], text=True).split()
+    ssh = ['ssh', '-T'] + common + ['-oServerAliveInterval=5', '-oServerAliveCountMax=2', '--', host]
     stop = threading.Event()
     for sig in (signal.SIGTERM, signal.SIGINT):
         signal.signal(sig, lambda *_: stop.set())
@@ -232,7 +233,9 @@ def monitor(host, out, interval, duration=None, ready=None):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--host', required=True)
+    target = parser.add_mutually_exclusive_group(required=True)
+    target.add_argument('--host')
+    target.add_argument('--device', choices=('k61', 'key61', 'xl'))
     parser.add_argument('--out', required=True, type=Path)
     parser.add_argument('--interval', type=int, default=1, choices=range(1, 31), metavar='1..30')
     parser.add_argument('--seconds', type=int)
@@ -240,4 +243,7 @@ if __name__ == '__main__':
     args = parser.parse_args()
     if args.seconds is not None and args.seconds < 1:
         parser.error('--seconds must be positive')
+    if args.device:
+        reader = Path(__file__).resolve().parents[1] / "device-env.sh"
+        args.host = subprocess.check_output(["bash", str(reader), args.device], text=True).strip()
     monitor(args.host, args.out, args.interval, args.seconds, args.ready_file)

@@ -16,6 +16,13 @@
 
 namespace synthyboy
 {
+/** These events must survive congestion to prevent a held note or pedal. */
+inline bool isMidiReleaseOrStop (const Event& event) noexcept
+{
+    return event.type == Event::NoteOff || event.type == Event::AllNotesOff
+        || (event.type == Event::SustainPedal && event.value < 0.5f);
+}
+
 /** Translates one MIDI message of 2 or 3 bytes (status, data1[, data2]) at `frame` into `out`. False if it is not one we use. */
 inline bool translateMidiMessage (const uint8_t* bytes, int numBytes, int frame, Event& out) noexcept
 {
@@ -78,7 +85,7 @@ inline bool translateMidiMessage (const uint8_t* bytes, int numBytes, int frame,
             }
             if (d1 == 10)
             {
-                // GROUPA1 (WP-09): CC 10 (pan) is the X axis of an MPE member channel (classic wavetable synth manual p.314); 0.5 = centre
+                // CC 10 (pan) is the X axis of an MPE member channel (classic wavetable synth manual p.314); 0.5 = centre
                 out.type = Event::NoteExpression;
                 out.expression = Event::Pan;
                 out.key = -1;

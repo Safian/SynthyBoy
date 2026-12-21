@@ -70,6 +70,12 @@ inline uint32_t sceneHash (const gpu::SceneData& d) noexcept
 namespace page
 {
 /** How many Q slots the element publishes (qTargets () has that many entries): 16 for an element with a qSlotCount (), 4 for the others. */
+/** A page ui may add lines to the status file with `writeStatus (std::ostream&) const`. */
+template <class Ui>
+auto writeUiStatus (const Ui& u, std::ostream& o, int) -> decltype (void (u.writeStatus (o))) { u.writeStatus (o); }
+template <class Ui>
+void writeUiStatus (const Ui&, std::ostream&, long) {}
+
 template <class Ui, class = void>
 struct QSlotCount { static int of (const Ui&) noexcept { return 4; } };
 template <class Ui>
@@ -294,6 +300,7 @@ public:
         char hex[16];
         std::snprintf (hex, sizeof hex, "%08x", hash_);
         o << "page_view: " << name_ << "\npage_instance: " << instance_ << "\npage_top: " << ui_.topPage() << "\npage_hash: " << hex << "\n";
+        page::writeUiStatus (ui_, o, 0);
         if (hasSentinel())
             o << "page_host_background: " << (page::checkHostBackground (ui_) ? "on (sentinel read, transparent plane)" : "off (opaque plane)") << "\n";
         const int* qt = ui_.qTargets();   // the Q group this page published: table index (the view in the bits above 16: kVirtual = 3 is "not a parameter"), -1 none

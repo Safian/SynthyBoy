@@ -2,7 +2,9 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Unit tests for standalone native MacroCard component, geometry, and renderer."""
 
+import json
 from pathlib import Path
+import re
 import sys
 import tempfile
 import unittest
@@ -28,7 +30,7 @@ class TestNativeMacroCard(unittest.TestCase):
         self.tmp_dir.cleanup()
 
     def test_level_definition_matches_playsublevel_factory(self):
-        """Verify macro_level_definition matches the Play sub level dial: 90 px dial, name right, value beneath."""
+        """Verify the shared vertical dial, percentage and name use their card-local rectangles."""
         defn = nmc.macro_level_definition(skins_dir=self.skins_dir)
 
         self.assertEqual(defn.get("version"), 2)
@@ -53,9 +55,8 @@ class TestNativeMacroCard(unittest.TestCase):
         self.assertEqual(name_comp["name"], "name")
         self.assertEqual(name_comp["data"]["type"], "Name")
         self.assertEqual(name_comp["data"]["handleName"], "Caption")
-        # one dial text style for caption and value (3328da40f): the tokens text.value and font.value
         self.assertEqual(name_comp["data"]["textStyle"]["colour"], style.argb("text.value"))
-        self.assertEqual(name_comp["data"]["textStyle"]["font"]["height"], float(style.size("macro_card.sub_dial_definition.style.font.height")))
+        self.assertEqual(name_comp["data"]["textStyle"]["font"]["height"], style.host_font_height(style.size("dial.vertical")["font"]))
         self.assertEqual(name_comp["data"]["textStyle"]["justification"], "horizontallyCentred verticallyCentred")
         self.assertEqual(components["name"]["bounds"]["bounds"], " ".join(map(str, nmc.NAME_RECT)))
 
@@ -65,47 +66,120 @@ class TestNativeMacroCard(unittest.TestCase):
         self.assertEqual(val_comp["data"]["type"], "Value")
         self.assertEqual(val_comp["data"]["handleName"], "Data")
         self.assertEqual(val_comp["data"]["textStyle"]["colour"], style.argb("text.value"))
-        self.assertEqual(val_comp["data"]["textStyle"]["font"]["height"], float(style.size("macro_card.sub_dial_definition.value")))
+        self.assertEqual(val_comp["data"]["textStyle"]["font"]["height"], style.host_font_height(style.size("dial.vertical")["font"]))
         self.assertEqual(val_comp["data"]["textStyle"]["justification"], "horizontallyCentred verticallyCentred")
         self.assertEqual(components["value"]["bounds"]["bounds"], " ".join(map(str, nmc.VALUE_RECT)))
 
     def test_card_references_the_shared_level_and_isolates_target(self):
-        definition = nmc.build_macro_card_definition(self.skins_dir, "F1 CUTOFF")
-        dial, target = definition["componentsData"]
+        definition = nmc.build_macro_card_definition(self.skins_dir)
+        dial, face, label, target = definition["componentsData"]
+        self.assertEqual(face["componentData"]["type"], "Image")
+        self.assertTrue((self.skins_dir / face["componentData"]["data"]["image"]).is_file())
+        self.assertEqual(label["componentData"]["data"]["handleName"], "TargetText")
+        self.assertEqual(label["componentData"]["data"]["type"], "Value")
+        self.assertEqual(target["componentData"]["data"]["onImage"], "native_button_hit.png")
         self.assertEqual(dial["componentData"]["type"], "macroSubLevel")
         self.assertEqual(dial["bounds"]["bounds"], " ".join(map(str, nmc.SKIN_DIAL_RECT)))
         self.assertEqual(target["bounds"]["bounds"], " ".join(map(str, nmc.SKIN_TARGET_RECT)))
         self.assertEqual(target["handle remapping"]["map"], [{"key": "Data", "value": "Target"}])
         self.assertTrue((self.skins_dir / target["componentData"]["data"]["onImage"]).is_file())
         # Shared card geometry must keep >= 56 px touch targets and zero overlap between dial, value, name hitbox, and target
-        self.assertGreaterEqual(nmc.NATIVE_KNOB_RECT[2], 56)
-        self.assertGreaterEqual(nmc.NATIVE_KNOB_RECT[3], 56)
+        self.assertGreaterEqual(nmc.KNOB_RECT[2], 56)
+        self.assertGreaterEqual(nmc.KNOB_RECT[3], 56)
         self.assertGreaterEqual(nmc.NAME_HIT_RECT[2], 56)
         self.assertGreaterEqual(nmc.NAME_HIT_RECT[3], 56)
         self.assertGreaterEqual(nmc.SKIN_TARGET_RECT[2], 56)
         self.assertGreaterEqual(nmc.SKIN_TARGET_RECT[3], 56)
-        self.assertLessEqual(nmc.NATIVE_KNOB_RECT[1] + nmc.NATIVE_KNOB_RECT[3], nmc.VALUE_RECT[1])
+        self.assertLessEqual(nmc.KNOB_RECT[1] + nmc.KNOB_RECT[3], nmc.VALUE_RECT[1])
         self.assertLessEqual(nmc.VALUE_RECT[1] + nmc.VALUE_RECT[3], nmc.NAME_HIT_RECT[1])
         self.assertLessEqual(nmc.SKIN_DIAL_RECT[1] + nmc.NAME_HIT_RECT[1] + nmc.NAME_HIT_RECT[3], nmc.SKIN_TARGET_RECT[1])
+        self.assertLessEqual(nmc.SKIN_TARGET_RECT[1] + nmc.SKIN_TARGET_RECT[3], nmc.CARD_HEIGHT)
         for i in range(8):
             instance = nmc.build_macro_card_instance("Macro", 300+i, (0,0,nmc.CARD_WIDTH,nmc.CARD_HEIGHT),
-                          caption=f"MACRO {i+1}", target_handle=f"FromGesture/Parameter {500+i}")
+                          caption=f"MACRO {i+1}", target_handle=f"FromGesture/Parameter {500+i}", target_text_handle=f"Parameter {600+i}")
             bindings = {h["key"]: h["value"] for h in instance["handle remapping"]["map"]}
             self.assertEqual(bindings["Data"], f"Parameter {300+i}")
             self.assertEqual(bindings["Caption"], f"WithName[MACRO {i+1}]/Parameter {300+i}")
             self.assertEqual(bindings["Target"], f"FromGesture/Parameter {500+i}")
+            self.assertEqual(bindings["TargetText"], f"Parameter {600+i}")
         with self.assertRaises(ValueError):
-            nmc.build_macro_card_instance("Macro", 300, (0,0,nmc.CARD_WIDTH,nmc.CARD_HEIGHT), target_handle="")
+            nmc.build_macro_card_instance("Macro", 300, (0,0,nmc.CARD_WIDTH,nmc.CARD_HEIGHT), target_handle="", target_text_handle="Parameter 600")
+
+    def test_native_rename_hit_area_contains_each_displayed_macro_name(self):
+        contract = (REPO_ROOT / "shell-mpc/ui/macro_card_contract.h").read_text()
+        self.assertIn(nmc.contract_geometry(), contract)
+        positions = contract.split("kCardPositions", 1)[1]
+        card_origins = [tuple(map(int, point)) for point in re.findall(r"\{ (\d+), (\d+) \}", positions)]
+        name_hit = re.search(r"kNameHitRect \{ ([0-9, ]+) \}", contract)
+        hit_x, hit_y, hit_w, hit_h = map(int, name_hit[1].split(", "))
+
+        skin = json.loads((REPO_ROOT / "skin/TUI.json").read_text())
+        macros = next(tab for tab in skin["pageData"]["tabs"] if tab["tabName"] == "Macros")
+        bounds = {entry["componentData"]["name"]: tuple(map(int, entry["bounds"]["bounds"].split()))
+                  for entry in macros["componentDefinition"]["componentsData"]}
+        self.assertEqual(len(card_origins), 16)
+        for macro, origin in enumerate(card_origins, start=1):
+            with self.subTest(macro=macro):
+                self.assertEqual(bounds[f"Macro {macro} Card"][:2], origin)
+                x, y, width, height = bounds[f"Macro {macro} Name"]
+                left, top = origin[0] + hit_x, origin[1] + hit_y
+                self.assertLessEqual(left, x)
+                self.assertLessEqual(top, y)
+                self.assertGreaterEqual(left + hit_w, x + width)
+                self.assertGreaterEqual(top + hit_h, y + height)
+                self.assertLess(hit_y + hit_h, nmc.SKIN_TARGET_RECT[1])
+
+    def test_root_uses_two_non_overlapping_rows_of_eight(self):
+        skin = json.loads((REPO_ROOT / "skin/TUI.json").read_text())
+        macros = next(tab for tab in skin["pageData"]["tabs"] if tab["tabName"] == "Macros")
+        bounds = {entry["componentData"]["name"]: tuple(map(int, entry["bounds"]["bounds"].split()))
+                  for entry in macros["componentDefinition"]["componentsData"]}
+        cards = [bounds[f"Macro {macro} Card"] for macro in range(1, 17)]
+        top, bottom = cards[:8], cards[8:]
+        self.assertEqual([x for x, _, _, _ in top], [x for x, _, _, _ in bottom])
+        self.assertEqual(len({y for _, y, _, _ in top}), 1)
+        self.assertEqual(len({y for _, y, _, _ in bottom}), 1)
+        self.assertLessEqual(top[0][1] + nmc.CARD_HEIGHT, bottom[0][1])
+        for x, y, width, height in cards:
+            self.assertEqual((width, height), (nmc.CARD_WIDTH, nmc.CARD_HEIGHT))
+            self.assertGreaterEqual(y, 56)
+            self.assertLessEqual(y + height, 628)
+            self.assertLessEqual(x + width, 1280)
+        for bank in (top, bottom):
+            for left, right in zip(bank, bank[1:]):
+                self.assertLessEqual(left[0] + left[2], right[0])
+
+    def test_each_of_sixteen_cards_has_its_own_host_handles(self):
+        import re
+        host_list = (REPO_ROOT / "shell-mpc/host_list.inc").read_text()
+        entries = re.findall(r"^HOST_(ENGINE|NATIVE|PLAY|Q|PAD|OVERLAY|RESERVED) \((.*)\)$", host_list, re.M)
+        skin = json.loads((REPO_ROOT / "skin/TUI.json").read_text())
+        macros = next(tab for tab in skin["pageData"]["tabs"] if tab["tabName"] == "Macros")
+        nodes = {entry["componentData"]["name"]: entry
+                 for entry in macros["componentDefinition"]["componentsData"]}
+        def handles(name):
+            return {h["key"]: int(h["value"].rsplit(" ", 1)[1])
+                    for h in nodes[name]["handle remapping"]["map"]}
+        for macro in range(1, 17):
+            with self.subTest(macro=macro):
+                card = handles(f"Macro {macro} Card")
+                self.assertEqual(entries[card["Data"]], ("ENGINE", f'"macro.{macro}"'))
+                self.assertEqual(card["Caption"], card["Data"])
+                suffix = "" if macro == 1 else f" + {macro - 1}"
+                self.assertEqual(entries[card["Target"]], ("NATIVE", "kMacroTarget" + suffix))
+                self.assertEqual(entries[card["TargetText"]], ("NATIVE", f"kMacroText + {15 + macro}"))
+                self.assertEqual(entries[handles(f"Macro {macro} Name")["Data"]],
+                                 ("NATIVE", "kMacroText" + suffix))
 
     def test_render_macro_card_and_pixel_verification(self):
-        """Verify authentic rendering: frameless percentage, no TUNE box, 48px button, 0 yellow pixels, clean value/name separation."""
+        """Verify authentic rendering: frameless percentage, no TUNE box, native target button, 0 yellow pixels, clean value/name separation."""
         level_def = nmc.macro_level_definition(skins_dir=self.skins_dir)
         strip_path = self.skins_dir / "play_sub_level_90.png"
         nmc.write_strip(strip_path, nmc.SUB_DIAL_SIZE)   # the picture's dial: the level recipe as a strip
 
         with Image.open(strip_path) as strip_im:
             card = nmc.render_macro_card(
-                level_def, strip_im, "MACRO 1", 50, "F1 CUTOFF", width=nmc.CARD_WIDTH, height=nmc.CARD_HEIGHT
+                level_def, strip_im, "MACRO 1", 50, "1 TARGET", width=nmc.CARD_WIDTH, height=nmc.CARD_HEIGHT
             )
 
         self.assertEqual(card.size, (nmc.CARD_WIDTH, nmc.CARD_HEIGHT))
@@ -131,7 +205,8 @@ class TestNativeMacroCard(unittest.TestCase):
         self.assertEqual(bright_in_gap, 0, "Value and Name must have a clean vertical gap with zero overlapping text pixels")
 
         level_bg = level_def["backgroundData"]["unfocussed"]["colour"]
-        self.assertEqual(card.getpixel((10, nmc.SKIN_DIAL_RECT[1] + 70))[:3], tuple(bytes.fromhex(level_bg[-6:])))
+        self.assertEqual(level_bg, style.native_color("transparent"))
+        self.assertEqual(card.getpixel((10, nmc.SKIN_DIAL_RECT[1] + 70)), (0, 0, 0, 0))
 
     def test_render_macro_preview_generates_valid_image(self):
         """Verify render_macro_preview generates valid 3-card preview."""

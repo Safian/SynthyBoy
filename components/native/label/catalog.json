@@ -75,24 +75,9 @@
     ],
     "dial_sizes": [
       {
-        "id": "36",
-        "label": "36 px",
-        "token": "label.dial.36"
-      },
-      {
         "id": "40",
         "label": "40 px (kompakt)",
         "token": "label.dial.40"
-      },
-      {
-        "id": "48",
-        "label": "48 px",
-        "token": "label.dial.48"
-      },
-      {
-        "id": "56",
-        "label": "56 px",
-        "token": "label.dial.56"
       },
       {
         "id": "90",

@@ -21,9 +21,11 @@
 #include <cstring>
 #include <string>
 
+#include "../sdf_face.h"
+
 namespace synthyboy_mpc { namespace overlay { namespace gpu {
 
-constexpr uint32_t kProtocolVersion = 9;   // 9: kMsgGuard / kMsgPageOk (the page guard: the helper stays hidden after a guard plane-off until the plugin confirms a page, gpu/guard_state.h); a pair of another version refuses the hello, so a helper never waits for a confirmation that its plugin cannot send. 8: kOpCellBegin / kOpCellEnd (cached cells: the helper keeps what the static parts of a scene drew in layers and redraws only what changed). 7: the shared block carries the helper's render statistics (RenderBlock: the time of every picture in a histogram and the sums of its parts). 6: the frame (kMaxOps 2048, kMaxVertices 65536 for the polylines of a scene together, kMaxCurve 2048 per polyline, a text pool of kMaxText bytes); only the used part of the scene is copied; kOpStyle (feather, round caps), kOpPaint (a gradient of four colours along x, y or an arc), kOpRRect, kOpBand, kOpFeedback, kOpGlowBegin / kOpGlowEnd; kOpText is a string from the pool in the proportional signed distance field font (sdf_font.h), any size; kOpStroke / kOpLine / kOpArc / kOpDisc / kOpVLine take their feather and caps from the style, their colour from the paint. 5: kMaxOps 640, kOpLine, kOpArc, kOpFrame. 4: kMaxOps 96, kMaxCurve 1088, kOpCurve (a polyline with its own span), kOpText, kKindPlay. 2: SceneOp::rgba2 (was f[0] .. f[5], now f[0] .. f[4]), kOpFillGradient, kKindSpectrum. 3: the hello carries the vblank pipe, the pace stride and the measured period (flag kFlagVblank), the shared block carries the helper's presentation statistics (PaceBlock), the display may be rotated 0 / 90 / 180 / 270. The plugin and the helper are shipped together; a helper of another version refuses the hello (kMsgError) and the plugin draws with the CPU.
+constexpr uint32_t kProtocolVersion = 11;   // 11: kOpCursor. 10: the Text op carries the face of the font (f[4] = bytes + 65536 * face, sdf::Face; the atlases of all faces are one stacked texture). 9: kMsgGuard / kMsgPageOk (the page guard: the helper stays hidden after a guard plane-off until the plugin confirms a page, gpu/guard_state.h); a pair of another version refuses the hello, so a helper never waits for a confirmation that its plugin cannot send. 8: kOpCellBegin / kOpCellEnd (cached cells: the helper keeps what the static parts of a scene drew in layers and redraws only what changed). 7: the shared block carries the helper's render statistics (RenderBlock: the time of every picture in a histogram and the sums of its parts). 6: the frame (kMaxOps 2048, kMaxVertices 65536 for the polylines of a scene together, kMaxCurve 2048 per polyline, a text pool of kMaxText bytes); only the used part of the scene is copied; kOpStyle (feather, round caps), kOpPaint (a gradient of four colours along x, y or an arc), kOpRRect, kOpBand, kOpFeedback, kOpGlowBegin / kOpGlowEnd; kOpText is a string from the pool in the proportional signed distance field font (sdf_font.h), any size; kOpStroke / kOpLine / kOpArc / kOpDisc / kOpVLine take their feather and caps from the style, their colour from the paint. 5: kMaxOps 640, kOpLine, kOpArc, kOpFrame. 4: kMaxOps 96, kMaxCurve 1088, kOpCurve (a polyline with its own span), kOpText, kKindPlay. 2: SceneOp::rgba2 (was f[0] .. f[5], now f[0] .. f[4]), kOpFillGradient, kKindSpectrum. 3: the hello carries the vblank pipe, the pace stride and the measured period (flag kFlagVblank), the shared block carries the helper's presentation statistics (PaceBlock), the display may be rotated 0 / 90 / 180 / 270. The plugin and the helper are shipped together; a helper of another version refuses the hello (kMsgError) and the plugin draws with the CPU.
 constexpr uint32_t kBlockMagic = 0x53424f56u;   // 'SBOV'
 constexpr uint32_t kMsgMagic = 0x4d534f56u;     // 'MSOV' ... the first word of every message
 constexpr int kMaxVertices = 65536;              // vertices of all polylines of a scene together (a pool of floats: the rows of the curves)
@@ -46,9 +48,10 @@ inline bool curveSpan (float firstF, float nF, int& first, int& n) noexcept
     return true;
 }
 
-enum SceneKind : uint32_t { kKindNone = 0, kKindFilter = 1, kKindLfo = 2, kKindOsc = 3, kKindPlay = 6, kKindUi = 7 };
+enum SceneKind : uint32_t { kKindNone = 0, kKindPlay = 6, kKindUi = 7 };
 
 /** The display list. Drawn in order, source over, onto the cleared canvas. "Op alpha" is the alpha byte of `rgba`.
+    Cursor  like Rect, source atop the destination to preserve the alpha of the plugin plane
     Clear   rgba: the whole canvas is set to this colour (replaces everything; alpha 0 = transparent)
     Rect    f[0..3] = x0 y0 x1 y1 (edges, pixel aligned in practice), rgba: a solid rectangle
     VLine   f[0..3] = x (centre) y0 y1 width: a vertical line, anti-aliased on its two sides
@@ -59,8 +62,8 @@ enum SceneKind : uint32_t { kKindNone = 0, kKindFilter = 1, kKindLfo = 2, kKindO
             in between and constant outside (premultiplied colours are interpolated; evaluated at the centre of every pixel row)
     Curve   f[0] = first vertex, f[1] = number of vertices n (>= 2), f[2] = x0, f[3] = width W: from here on the polyline is the vertices y[first .. first + n - 1], point i at
             x = x0 + i / (n - 1) * (W - 1) + 0.5, the first and the last continue horizontally to x0 and x0 + W (a Fill or Stroke of this curve is limited to those columns)
-    Text    f[0..1] = x and the BASELINE row (pixels, any fraction), f[2] = size (pixels per em, 4 .. 512, any fraction), f[3] = offset of the first byte in the text pool, f[4] = number of bytes
-            (UTF-8), rgba2 = the tracking (extra advance after every glyph, em, the bits of a float; 0 = none): the string in the proportional font of sdf_font.h, glyph quads from the atlas,
+    Text    f[0..1] = x and the BASELINE row (pixels, any fraction), f[2] = size (pixels per em, 4 .. 512, any fraction), f[3] = offset of the first byte in the text pool, f[4] = number of bytes + 65536 * face (sdf::Face: 0 regular,
+            1 bold; the byte count is below 65536) (UTF-8), rgba2 = the tracking (extra advance after every glyph, em, the bits of a float; 0 = none): the string in the proportional font of sdf_font.h, glyph quads from the atlas,
             coverage clamp (0.5 + d * size / kEm, 0, 1) from the distance d of the atlas; a code point without a glyph is drawn as '?'
     Line    f[0..3] = x0 y0 x1 y1 (the end points, canvas pixels), f[4] = width: a straight segment at any angle, anti-aliased on its two long sides; butt ends exactly at the end points
             (a pixel is drawn when its centre projects onto the segment, 0 <= t <= length, with the coverage of the feathered line) or, with the round cap style, ends that are half discs
@@ -93,7 +96,7 @@ enum SceneKind : uint32_t { kKindNone = 0, kKindFilter = 1, kKindLfo = 2, kKindO
             over the picture (an empty rectangle: the whole canvas; a rectangle is much cheaper: the passes are as big as it is). A bloom: the same curves drawn into the layer.
     The polyline: without a Curve op, SceneData::y[0 .. numPoints - 1] are rows, point i at x = i / (numPoints - 1) * (w - 1) + 0.5 (the first and the last continue horizontally to the canvas edges). */
 enum OpCode : uint32_t { kOpNone = 0, kOpClear = 1, kOpRect = 2, kOpVLine = 3, kOpFill = 4, kOpStroke = 5, kOpDisc = 6, kOpFillGradient = 7, kOpCurve = 8, kOpText = 9, kOpLine = 10, kOpArc = 11, kOpFrame = 12,
-                         kOpStyle = 13, kOpPaint = 14, kOpRRect = 15, kOpBand = 16, kOpFeedback = 17, kOpGlowBegin = 18, kOpGlowEnd = 19, kOpClip = 20, kOpCellBegin = 21, kOpCellEnd = 22 };
+                         kOpStyle = 13, kOpPaint = 14, kOpRRect = 15, kOpBand = 16, kOpFeedback = 17, kOpGlowBegin = 18, kOpGlowEnd = 19, kOpClip = 20, kOpCellBegin = 21, kOpCellEnd = 22, kOpCursor = 23 };
 constexpr float kMaxSoft = 64.0f;
 
 // The GPU's ordinary two-pass blur, drawn over opaque black, also supplies
@@ -249,7 +252,7 @@ struct SceneBuilder
         if (SceneOp* o = add (kOpBand, rgba)) { o->f[0] = static_cast<float> (a); o->f[1] = static_cast<float> (n); o->f[2] = static_cast<float> (x0); o->f[3] = static_cast<float> (width); o->f[4] = static_cast<float> (b); }
     }
     /** A string at (x, baseline) in `size` pixels per em (UTF-8, any length the pool holds; `len` < 0: up to the zero byte). Returns false (and sets `overflow`) when the pool or the op list is full. */
-    bool text (float x, float baseline, float size, const char* str, uint32_t rgba, float tracking = 0.0f, int len = -1)
+    bool text (float x, float baseline, float size, const char* str, uint32_t rgba, float tracking = 0.0f, int len = -1, sdf::Face face = sdf::kDefaultFace)
     {
         if (len < 0)
             len = static_cast<int> (std::strlen (str));
@@ -260,7 +263,7 @@ struct SceneBuilder
         if (! o)
             return false;
         std::memcpy (s_.text + s_.numText, str, static_cast<size_t> (len));
-        o->f[0] = x; o->f[1] = baseline; o->f[2] = size; o->f[3] = static_cast<float> (s_.numText); o->f[4] = static_cast<float> (len); o->rgba2 = floatBits (tracking);
+        o->f[0] = x; o->f[1] = baseline; o->f[2] = size; o->f[3] = static_cast<float> (s_.numText); o->f[4] = static_cast<float> (len + 65536 * static_cast<int> (face)); o->rgba2 = floatBits (tracking);
         s_.numText += static_cast<uint32_t> (len);
         return true;
     }
@@ -311,7 +314,7 @@ struct SceneBuilder
                 continue;
             if (isText)
             {
-                int off = static_cast<int> (o.f[3] + 0.5f), len = static_cast<int> (o.f[4] + 0.5f);
+                int off = static_cast<int> (o.f[3] + 0.5f), len = static_cast<int> (o.f[4] + 0.5f) & 0xffff;   // f[4] = bytes + 65536 * face
                 if (off >= 0 && len > 0 && off + len <= static_cast<int> (s.numText))
                     for (int i = 0; i < len; ++i)
                         h = (h ^ static_cast<uint8_t> (s.text[off + i])) * 16777619u;
@@ -629,17 +632,19 @@ inline bool glowEndGeom (const SceneOp& o, GlowGeom& g) noexcept
 inline std::string textString (const SceneData& s, const SceneOp& o);
 
 /** A text op: where the bytes are, the size and the position. false: not drawn. */
-struct TextGeom { float x, baseline, size, tracking; int offset, length; };
+struct TextGeom { float x, baseline, size, tracking; int offset, length; sdf::Face face; };
 inline bool textGeom (const SceneOp& o, TextGeom& g) noexcept
 {
     if (! coordOk (o.f[0]) || ! coordOk (o.f[1]) || ! std::isfinite (o.f[2]) || o.f[2] < kMinText || o.f[2] > kMaxTextSize || ! std::isfinite (o.f[3]) || ! std::isfinite (o.f[4]))
         return false;
-    if (o.f[3] < -0.5f || o.f[4] < 0.5f || o.f[3] > static_cast<float> (kMaxText) || o.f[4] > static_cast<float> (kMaxText))
+    if (o.f[3] < -0.5f || o.f[4] < 0.5f || o.f[3] > static_cast<float> (kMaxText) || o.f[4] >= 65536.0f * static_cast<float> (sdf::kNumFaceValues))
         return false;
     const float tr = bitsFloat (o.rgba2);
     g.offset = static_cast<int> (o.f[3] + 0.5f);
-    g.length = static_cast<int> (o.f[4] + 0.5f);
-    if (g.offset < 0 || g.length < 1 || g.offset + g.length > kMaxText)
+    const int packed = static_cast<int> (o.f[4] + 0.5f);
+    g.length = packed & 0xffff;
+    g.face = static_cast<sdf::Face> (packed >> 16);
+    if (g.offset < 0 || g.length < 1 || g.length > kMaxText || g.offset + g.length > kMaxText)
         return false;
     g.x = o.f[0]; g.baseline = o.f[1]; g.size = o.f[2];
     g.tracking = (std::isfinite (tr) && std::fabs (tr) <= 4.0f) ? tr : 0.0f;

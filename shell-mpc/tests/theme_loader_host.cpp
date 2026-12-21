@@ -106,7 +106,7 @@ void testJsonParser()
 void testPreloadZeroAndEnsureLoaded()
 {
     check (theme::kNativeCanvas == 0u && nearF (theme::kPageTitleSize, 0.0f)
-               && theme::kLook1.bg0 == 0u && theme::kLook2.bg0 == 0u && theme::kLook3.bg0 == 0u,
+               && theme::kLook1.bg0 == 0u,
            "pre-load theme globals start zero-initialised before ensureLoaded");
 
     const fs::path repoDir = theme::findRepoComponentsDir();
@@ -160,8 +160,9 @@ void testRepoTokensAndStability()
     check (theme::loadFromDir (repoComponents, err) && err.empty(), "loadFromDir succeeds on repository JSON");
     check (theme::kNativeCanvas == 0x090d19u, "kNativeCanvas == 0x090d19");
     check (nearF (theme::kPageTitleSize, 26.0f), "kPageTitleSize == 26.0f");
+    check (nearF (theme::kStandardDialDiameter, 96.0f), "Play dial diameter loads from dial.vertical in sizes.json");
 
-    // Spot checks matching components/{colors,sizes}.json for all three looks.
+    // Spot checks matching components/{colors,sizes}.json for kLook1 (neon).
     check (std::strcmp (theme::kLook1.name, "neon") == 0
                && theme::kLook1.bg0 == 0x0b1026u
                && theme::kLook1.q == 0xffc23du
@@ -177,46 +178,15 @@ void testRepoTokensAndStability()
                && theme::kLook1.gap == 8 && theme::kLook1.pad == 12
                && theme::kLook1.waveViewSwitchMs == 220,
            "kLook1 (neon) spot checks match");
+    {
+        namespace sd = synthyboy_mpc::overlay::sdf;
+        const bool faces = theme::kLook1.faceTitle == sd::Face::bold && theme::kLook1.faceValue == sd::Face::bold
+                           && theme::kLook1.faceLabel == sd::Face::bold && theme::kLook1.faceItem == sd::Face::bold
+                           && theme::kLook1.faceSmall == sd::Face::regular;
+        check (faces, "type faces load from sizes.json for kLook1 (bold, faceSmall regular)");
+    }
 
-    check (std::strcmp (theme::kLook2.name, "aurora") == 0
-               && theme::kLook2.bg0 == 0x0a0f1eu
-               && theme::kLook2.text == 0xe6ecf8u
-               && theme::kLook2.flow[0] == 0x34d6c0u
-               && theme::kLook2.src[3] == 0x6aa3ffu
-               && theme::kLook2.env[1] == 0xf06a6au
-               && nearF (theme::kLook2.curve, 1.0f)
-               && nearF (theme::kLook2.hair, 0.8f)
-               && nearF (theme::kLook2.arcValue, 0.062f)
-               && nearF (theme::kLook2.backGlow, 0.0f)
-               && nearF (theme::kLook2.rBlock, 12.0f)
-               && nearF (theme::kLook2.rChip, 5.0f)
-               && theme::kLook2.waveViewSwitchMs == 220,
-           "kLook2 (aurora) spot checks match");
-
-    check (std::strcmp (theme::kLook3.name, "plasma") == 0
-               && theme::kLook3.bg0 == 0x120a1eu
-               && theme::kLook3.keylineHi == 0x6a4cc0u
-               && theme::kLook3.flow[2] == 0x2e8bffu
-               && theme::kLook3.lfo[0] == 0x5cff9du
-               && theme::kLook3.filter[0] == 0xff4fc3u
-               && theme::kLook3.negative == 0xff4060u
-               && nearF (theme::kLook3.curve, 1.5f)
-               && nearF (theme::kLook3.curveHi, 2.4f)
-               && nearF (theme::kLook3.arcMod, 0.052f)
-               && nearF (theme::kLook3.frame, 1.5f)
-               && nearF (theme::kLook3.backGlow, 0.3f)
-               && nearF (theme::kLook3.rBlock, 16.0f)
-               && nearF (theme::kLook3.rControl, 12.0f)
-               && theme::kLook3.waveViewSwitchMs == 220,
-           "kLook3 (plasma) spot checks match");
-
-    theme::setLook (1);
     check (&theme::L() == &theme::kLook1, "address stability: &L() == &kLook1");
-    theme::setLook (2);
-    check (&theme::L() == &theme::kLook2, "address stability: &L() == &kLook2");
-    theme::setLook (3);
-    check (&theme::L() == &theme::kLook3, "address stability: &L() == &kLook3");
-    theme::setLook (1);
 }
 
 void testFailureCases()
@@ -260,32 +230,32 @@ void testFailureCases()
     // 5. Missing single color token
     {
         std::string modded = validColors;
-        const size_t pos = modded.find ("\"theme.aurora.q\"");
+        const size_t pos = modded.find ("\"theme.neon.q\"");
         if (pos != std::string::npos)
-            modded.replace (pos, 16, "\"theme.aurora.x\"");
+            modded.replace (pos, 14, "\"theme.neon.x\"");
         writeFileText (tmp / "colors.json", modded);
         writeFileText (tmp / "sizes.json", validSizes);
         check (! theme::loadFromDir (tmp.string(), err)
                    && err.find ("colors.json") != std::string::npos
-                   && err.find ("theme.aurora.q") != std::string::npos,
+                   && err.find ("theme.neon.q") != std::string::npos,
                "missing color token fails and names file + token: " + err);
     }
 
     // 6. Missing single size token
     {
         std::string modded = validSizes;
-        const size_t pos = modded.find ("\"rBlock\": 16.0");
+        const size_t pos = modded.find ("\"rBlock\": 14.0");
         if (pos != std::string::npos)
             modded.replace (pos, 8, "\"rOther\"");
         writeFileText (tmp / "colors.json", validColors);
         writeFileText (tmp / "sizes.json", modded);
         check (! theme::loadFromDir (tmp.string(), err)
                    && err.find ("sizes.json") != std::string::npos
-                   && err.find ("theme.plasma.rBlock") != std::string::npos,
+                   && err.find ("theme.neon.rBlock") != std::string::npos,
                "missing size token fails and names file + token: " + err);
     }
 
-    // 7. Missing wave view integer token (last look: plasma)
+    // 7. Missing wave view integer token
     {
         std::string modded = validSizes;
         const size_t pos = modded.rfind ("\"waveViewSwitchMs\"");
@@ -295,34 +265,8 @@ void testFailureCases()
         writeFileText (tmp / "sizes.json", modded);
         check (! theme::loadFromDir (tmp.string(), err)
                    && err.find ("sizes.json") != std::string::npos
-                   && err.find ("theme.plasma.waveViewSwitchMs") != std::string::npos,
+                   && err.find ("theme.neon.waveViewSwitchMs") != std::string::npos,
                "missing wave view int token fails and names file + token: " + err);
-    }
-
-    // 8. The list container token: required, "panel" or "popup", selected on success
-    {
-        namespace lc = synthyboy_mpc::listcontainer;
-        const std::string token = "\"list.container\": \"popup\"";   // the committed default
-        const size_t pos = validSizes.find (token);
-        check (pos != std::string::npos, "the shipped sizes.json carries the token list.container (popup)");
-        if (pos != std::string::npos)
-        {
-            writeFileText (tmp / "colors.json", validColors);
-            for (const char* bad : { "\"list.container\": \"drawer\"", "\"list.container\": 1", "\"list.other\": \"popup\"" })
-            {
-                std::string modded = validSizes;
-                modded.replace (pos, token.size(), bad);
-                writeFileText (tmp / "sizes.json", modded);
-                check (! theme::loadFromDir (tmp.string(), err) && err.find ("list.container") != std::string::npos,
-                       std::string ("a missing or unknown list.container fails and names the token: ") + bad + " / " + err);
-            }
-            std::string panel = validSizes;
-            panel.replace (pos, token.size(), "\"list.container\": \"panel\"");
-            writeFileText (tmp / "sizes.json", panel);
-            check (theme::loadFromDir (tmp.string(), err) && lc::kind() == lc::Kind::panel, "list.container panel selects the panel container: " + err);
-            writeFileText (tmp / "sizes.json", validSizes);
-            check (theme::loadFromDir (tmp.string(), err) && lc::kind() == lc::Kind::popup, "the shipped list.container (popup) selects the popup container: " + err);
-        }
     }
 
     fs::remove_all (tmp, ec);

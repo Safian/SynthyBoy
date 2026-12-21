@@ -42,8 +42,8 @@ public:
     static constexpr int kMaxParams = synthyboy::kFxInstanceParams;   // 24
     static constexpr int kMaxRows = ui::fxl::kMaxRows;                 // Q-Link rows (4 values each)
     static constexpr int kSel = kMaxParams;                            // Compressor @band selector (Choice 2)
-    static constexpr int kTabY = 110, kTabW = 1280, kTabH = 628;
-    static constexpr int kHeaderH = 56, kMargin = 8, kChainBarH = 96;
+    static constexpr int kTabY = 110, kTabH = 628;
+    static constexpr int kHeaderH = 56, kMargin = 8;
     static constexpr int kEditorY = kTabY + 168;                       // Effect panel top (tab y = 168 -> screen y = 278)
 
     // ---- the header of the page: the facts the native header publishes -----------------------------------------------------------------------------------------------------------------------------------------
@@ -61,10 +61,26 @@ public:
     ui::Rect editorRect() const noexcept { return { kMargin, kEditorY, std::max (100, w_ - 2 * kMargin), 452 }; }
     ui::Rect panelHeaderRect() const noexcept { const auto ed = editorRect(); return { ed.x, ed.y, ed.w, kHeaderH }; }
     ui::Rect displayRect() const noexcept { return displayRect_; }
-    static constexpr ui::Rect slotRect (int slot) noexcept
+    static constexpr int kGridCols = 5, kGridRowPitch = 210;
+    /** The page has controls in the first grid row only: the skin then shows that row in the middle of the panel (half a row pitch lower; `fx_dial_pill.one_row_y`). */
+    bool oneRow() const noexcept
+    {
+        if (nativeLayout() != 1)
+            return false;
+        bool first = false;
+        for (int s = 0; s < nativeui::kFxSlotCount; ++s)
+            if (slotControl (s) >= 0)
+            {
+                if (s >= kGridCols)
+                    return false;
+                first = true;
+            }
+        return first;
+    }
+    ui::Rect slotRect (int slot) const noexcept
     {
         return slot >= 0 && slot < nativeui::kFxSlotCount
-            ? ui::Rect { 552 + (slot % 5) * 142, kTabY + 240 + (slot / 5) * 212, 136, 166 }
+            ? ui::Rect { 552 + (slot % kGridCols) * 142, kTabY + 240 + (slot / kGridCols) * kGridRowPitch + (oneRow() ? kGridRowPitch / 2 : 0), 136, 168 }
             : ui::Rect {};
     }
     static constexpr ui::Rect bandLaneRect (int lane) noexcept
@@ -208,13 +224,19 @@ public:
             recomputeLive();
     }
     const char* rowTitle (int row) const noexcept { return row >= 0 && row < numVis_ ? lay_->row[vis_[row]].title : ""; }
-    int rowOfControl (int p) const noexcept
+    /** A native cell can belong to a Q row on another panel. Editing it must
+        keep the current panel and its slot targets for the whole gesture. */
+    void focusNativeControl (int p)
     {
-        for (int v = 0; v < numVis_; ++v)
+        if (p < 0)
+            return;
+        for (int v = firstRowOfPage(); v < firstRowOfPage() + rowsOnPage(); ++v)
             for (int c = 0; c < 4; ++c)
                 if (shown_[vis_[v]][c] == p)
-                    return v;
-        return -1;
+                {
+                    setActiveRow (v);
+                    return;
+                }
     }
     bool isChoice (int p) const noexcept
     {
@@ -263,6 +285,25 @@ public:
         activeTable_ = -1;
         reflow();
         setActiveRow (0);
+    }
+
+    /** A graph drag belongs to the selector values shown on finger-down, even between host refreshes. */
+    template <typename ValueOf>
+    bool sameConditions (ValueOf&& valueOf) const
+    {
+        for (int p = 0; p <= kSel; ++p)
+        {
+            if (! ctl_[p].alt)
+                continue;
+            const auto& lv = ctl_[p].alt->live;
+            auto changed = [&] (const char* key, int i)
+            {
+                return key && ! ui::fxl::isView (key) && valueOf (key) != snap_[p][i];
+            };
+            if (changed (lv.key, 0) || changed (lv.key2, 1))
+                return false;
+        }
+        return true;
     }
 
     /** The state of the effect: `valueOf (key)` is the plain value of the engine key of the open effect (the keys the conditions of the table name). Returns true when something changed on the page. */
@@ -417,7 +458,7 @@ private:
                 continue;
             const ui::fxl::Live& lv = ctl_[p].alt->live;
             auto value = [&] (const char* key, int which) { return ui::fxl::isView (key) ? static_cast<float> (effBand_) : snap_[p][which]; };
-            const bool live = lv.always() || (ui::fxl::Live::in (lv.modes, value (lv.key, 0)) && (lv.key2 == nullptr || ui::fxl::Live::in (lv.modes2, value (lv.key2, 1))));
+            const bool live = lv.always() || lv.holds (value (lv.key, 0), value (lv.key2, 1));
             changed = changed || live != ctl_[p].live;
             ctl_[p].live = live;
         }

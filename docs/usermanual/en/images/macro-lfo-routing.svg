@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="280" viewBox="0 0 760 280" role="img" aria-labelledby="title description">
+  <!-- Copyright (C) 2026 Safian Szabolcs
+       SPDX-License-Identifier: AGPL-3.0-or-later -->
+  <title id="title">LFO to macro to multiple destinations</title>
+  <desc id="description">LFO 1 drives the effective value of Macro 1, which independently moves cutoff, drive and detune.</desc>
+  <rect x="1" y="1" width="758" height="278" rx="14" fill="#17191e" stroke="#484e58"/>
+  <g font-family="Arial, Helvetica, sans-serif">
+    <g font-size="15" font-weight="bold" fill="#aeb7c5"><text x="24" y="34">MODULATION SOURCE</text><text x="278" y="34">MACRO</text><text x="536" y="34">TARGETS</text></g>
+    <rect x="24" y="79" width="180" height="148" rx="10" fill="#2b253b" stroke="#8c75c1"/>
+    <path d="M43 139 Q61 103 80 139 T117 139 T154 139 T191 139" stroke="#bca3fa" stroke-width="3" fill="none"/>
+    <text x="114" y="197" text-anchor="middle" font-size="17" font-weight="bold" fill="#f3f0fa">LFO 1</text>
+    <path d="M204 153 H273 M264 147 L273 153 L264 159" fill="none" stroke="#bca3fa" stroke-width="2.5" stroke-linejoin="round"/>
+    <rect x="278" y="79" width="180" height="148" rx="10" fill="#252933" stroke="#667181"/>
+    <circle cx="368" cy="132" r="31" fill="#313640" stroke="#adb8c8" stroke-width="2"/>
+    <path d="M368 132 L381 114" stroke="#eef2f8" stroke-width="4" stroke-linecap="round"/>
+    <text x="368" y="184" font-size="16" text-anchor="middle" font-weight="bold" fill="#f3f5f8">MACRO 1</text>
+    <text x="368" y="207" font-size="12" text-anchor="middle" fill="#aeb7c5">Effective value</text>
+    <g fill="none" stroke="#57c59b" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M458 153 H490 V82 H530 M521 76 L530 82 L521 88"/>
+      <path d="M458 153 H530 M521 147 L530 153 L521 159"/>
+      <path d="M458 153 H490 V224 H530 M521 218 L530 224 L521 230"/>
+    </g>
+    <g font-size="16" fill="#eef2f8">
+      <rect x="536" y="59" width="200" height="46" rx="8" fill="#1d302d" stroke="#3b8067"/><text x="552" y="88">Filter Cutoff</text>
+      <rect x="536" y="130" width="200" height="46" rx="8" fill="#1d302d" stroke="#3b8067"/><text x="552" y="159">Distortion Drive</text>
+      <rect x="536" y="201" width="200" height="46" rx="8" fill="#1d302d" stroke="#3b8067"/><text x="552" y="230">Unison Detune</text>
+    </g>
+    <text x="24" y="260" font-size="12" fill="#aeb7c5">One LFO controls the timing; each macro target retains its own depth and polarity.</text>
+  </g>
+</svg>

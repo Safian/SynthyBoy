@@ -11,7 +11,6 @@
 
 #include <cerrno>
 #include <cstdio>
-#include <cstdlib>
 #include <cstring>
 #include <string>
 #include <vector>
@@ -245,18 +244,4 @@ inline SchedStat readThreadSchedstat()
     return SchedStat {};
 #endif
 }
-
-inline long readProcLong (const char* path)
-{
-    const std::string t = readTextFile (path);
-    if (t.empty())
-        return -1;
-    char* end = nullptr;
-    const long v = std::strtol (t.c_str(), &end, 10);
-    return end == t.c_str() ? -1 : v;
-}
-
-/** /proc/sys/kernel/sched_rt_runtime_us and _period_us; -1 when absent (-1 is also the kernel's "unlimited" runtime). */
-inline long readRtRuntimeUs() { return readProcLong ("/proc/sys/kernel/sched_rt_runtime_us"); }
-inline long readRtPeriodUs() { return readProcLong ("/proc/sys/kernel/sched_rt_period_us"); }
 } // namespace synthyboy::perf

@@ -3,6 +3,8 @@
 # Copyright (C) 2026 Safian Szabolcs
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
+import contextlib
+import io
 import json
 import subprocess
 import sys
@@ -13,6 +15,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
 import validate_synthyboy_skin as validator  # noqa: E402
+from components.native.host_params import host_params  # noqa: E402
 
 
 def _entry(name, kind, *, show_invalid="Show", gates=None, remap=None, data=None):
@@ -70,12 +73,54 @@ def _page(tabs, defs=None):
 
 def _tab(name, entries):
     return {
+        "version": 1,
         "tabName": name,
         "fnKeyIndex": 0,
         "fnKeySubIndex": 0,
         "qlinkBoundsData": [],
         "componentDefinition": _definition(entries),
     }
+
+
+class TestSkinNumericContracts(unittest.TestCase):
+    def schema_errors(self, kind, data):
+        page = _page([_tab("Probe", [_entry("Probe", kind, data=data)])])
+        findings = validator.Findings()
+        validator.schema_errors(validator.TUI_SCHEMA, {"pageData": page}, findings)
+        return findings.errors
+
+    def test_envelope_widths_require_integer_tokens(self):
+        for kind in ("Envelope", "EnvelopeOverlay"):
+            for key in ("lineWidth", "handleLineWidth", "handleLineWidthOnPressed"):
+                with self.subTest(kind=kind, key=key):
+                    self.assertFalse(self.schema_errors(kind, {"version": 1, key: 5}))
+                    errors = self.schema_errors(kind, {"version": 1, key: 5.0})
+                    self.assertTrue(any(path.endswith("." + key) and "JSON integer literal" in message
+                                        for path, message in errors), errors)
+        self.assertFalse(self.schema_errors("Plotter", {"version": 1, "lineWidth": 2.5}))
+
+    def test_button_step_and_count_require_integer_tokens(self):
+        data = {"version": 2, "buttonId": 2, "numButtonsInGroup": 3, "onImage": "", "offImage": "",
+                "handleName": "Data", "gestureBehaviour": "Instant"}
+        self.assertFalse(self.schema_errors("Button", data))
+        for key, value in (("buttonId", 2.0), ("buttonId", 3.0), ("numButtonsInGroup", 3.0)):
+            with self.subTest(key=key, value=value):
+                errors = self.schema_errors("Button", {**data, key: value})
+                self.assertTrue(any(path.endswith("." + key) and "JSON integer literal" in message
+                                    for path, message in errors), errors)
+
+    def test_button_toggle_and_radio_ranges(self):
+        schema = json.loads(validator.TUI_SCHEMA.read_text(encoding="utf-8"))
+        valid = [(1, 1), (0, 3), (2, 3), (99, 100)]
+        invalid = [(0, 1), (2, 1), (-1, 3), (3, 3), (0, 0), (3.0, 3), (1, 1.0), (True, 1), (1, True)]
+        entries = [_entry(f"Step{i}", "Button", data={"buttonId": step, "numButtonsInGroup": count})
+                   for i, (step, count) in enumerate(valid + invalid)]
+        findings = validator.Findings()
+        validator.tui_semantics(_page([_tab("Probe", entries)]), schema, ROOT / "skin", findings)
+        # The minimal fixture deliberately omits the product screen definitions.
+        errors = [path for path, msg in findings.errors if "buttonId" in msg]
+        self.assertEqual(errors, [f"$.pageData.tabs[0].componentDefinition.componentsData[{i}].componentData.data"
+                                  for i in range(len(valid), len(entries))])
 
 
 class TestSkinAliasRules(unittest.TestCase):
@@ -177,6 +222,61 @@ class TestSkinAliasRules(unittest.TestCase):
         findings = validator.Findings()
         validator.tui_semantics(ok_page, schema, ROOT / "skin", findings)
         self.assertFalse(any("4096" in msg for _, msg in findings.errors))
+
+    def test_the_shared_keyboard_key_group_is_outside_the_button_id_warnings(self):
+        schema = json.loads(validator.TUI_SCHEMA.read_text(encoding="utf-8"))
+        key_map = [{"key": "Data", "value": host_params.parameter("kTextEditKey", "ResetOnGestureEnd/")}]
+        layer_map = [{"key": "Data", "value": "Local/3/layer"}]
+        key_data = {"buttonId": 99, "numButtonsInGroup": 100, "handleName": "Data", "gestureBehaviour": "Instant"}
+        switch_data = {**key_data, "buttonId": 2, "numButtonsInGroup": 3}
+        gate = "IndexedEnabling/0/3/Local/3/layer"
+        key = _entry("Cancel", "Button", remap=key_map, data=key_data)
+        switch = _entry("Symbols", "Button", gates=[gate], remap=layer_map, data=switch_data)
+        changed = _entry("Changed group", "Button", remap=key_map, data={**key_data, "numButtonsInGroup": 101})
+        bad_gate = _entry("Bad gate", "Button", gates=["IndexedEnabling/0/4/Local/3/layer"],
+                          remap=layer_map, data=switch_data)
+        page = _page([_tab("Other", [key, switch])], defs={
+            "native keyboard overlay": _definition([key, switch, changed, bad_gate]),
+        })
+        findings = validator.Findings()
+        validator.tui_semantics(page, schema, ROOT / "skin", findings)
+        self.assertEqual(findings.warnings["Button buttonId=99 exceeds 98 (largest proven on a device)"][0], 2)
+        self.assertEqual(findings.warnings["Button numButtonsInGroup=100 exceeds 99 (largest proven on a device)"][0], 1)
+        self.assertTrue(any("step count 4 differs from the range" in msg for _, msg in findings.errors))
+
+    def test_mod_live_dot_warns_when_it_exceeds_the_row_width(self):
+        schema = json.loads(validator.TUI_SCHEMA.read_text(encoding="utf-8"))
+        row = _entry("Mod slot 1", "modNativeRowNormal")
+        row["bounds"]["bounds"] = "66 102 1198 56"
+        live = _entry("live", "Image")
+        live["bounds"]["bounds"] = "1206 20 16 16"
+        page = _page([_tab("Mod", [row])], defs={"modNativeRowNormal": _definition([live])})
+
+        findings = validator.Findings()
+        validator.tui_semantics(page, schema, ROOT / "skin", findings)
+        warning = "Mod live dot extends outside its row bounds and can be clipped"
+        self.assertIn("Live dot [1206 20 16 16] in row [0 0 1198 56]", findings.warning_contexts[warning])
+        live["bounds"]["bounds"] = "1182 20 16 16"
+        findings = validator.Findings()
+        validator.tui_semantics(page, schema, ROOT / "skin", findings)
+        self.assertNotIn(warning, findings.warnings)
+
+    def test_warning_reports_values_and_first_component_and_still_aggregates(self):
+        schema = json.loads(validator.TUI_SCHEMA.read_text(encoding="utf-8"))
+        button = {"buttonId": 99, "numButtonsInGroup": 100}
+        page = _page([_tab("Keys", [
+            _entry("Close", "Button", data=button),
+            _entry("Cancel", "Button", data=button),
+        ])])
+        findings = validator.Findings()
+        validator.tui_semantics(page, schema, ROOT / "skin", findings)
+        output = io.StringIO()
+        with contextlib.redirect_stderr(output):
+            findings.report("skin")
+        warnings = output.getvalue().split("WARNING skin ")[1:]
+        self.assertTrue(any("(first of 2): tab 'Keys' / Close: Button buttonId=99" in msg for msg in warnings))
+        self.assertTrue(any("(first of 2): tab 'Keys' / Close: Button numButtonsInGroup=100" in msg for msg in warnings))
+        self.assertNotIn("the proven one ()", output.getvalue())
 
     def test_additional_invalidating_handles_requires_version_2(self):
         bad_page = _page([_tab("Tab1", [{"name": "Lbl", "additionalInvalidatingHandles": ["H1"], "version": 1}])])

@@ -1,4 +1,4 @@
-// SynthyBoy - core: the user content library (WP-01).
+// SynthyBoy - core: the user content library.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
@@ -9,11 +9,13 @@
 //   <root>/wavetables/<sha12>/<name>.wav     pack "user.wavetables"   16-bit mono, a multiple of 2048 samples = that many frames
 //   <root>/samples/<sha12>/<name>.wav        pack "user.samples"      24-bit PCM or the original WAV (the file name keeps the root note: "Piano Eb3.wav")
 //   <root>/impulses/<sha12>/<name>.wav       pack "user.impulses"
+//   <root>/instruments/<sha256>/<name>.sfz  pack "user.instruments"; samples keep their paths relative to the SFZ
 //   <root>/embedded/<sha12>/<name>.wav       pack "user.embedded"     content that "Embed in Preset" saved (not listed in the library)
 //   <root>/<pack>/...                        any other pack directory (installed packs)
 #pragma once
 
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
@@ -30,17 +32,8 @@ enum class ContentKind : uint8_t { wavetable, sample, impulse };
 constexpr const char* kPackWavetables = "user.wavetables";
 constexpr const char* kPackSamples = "user.samples";
 constexpr const char* kPackImpulses = "user.impulses";
-constexpr const char* kPackInstruments = "user.instruments"; // GROUPC WP-13: <root>/instruments/<sha12>/<name>.sfz and the samples next to it
+constexpr const char* kPackInstruments = "user.instruments";
 constexpr const char* kPackEmbedded = "user.embedded";
-
-/** A file of the library as the browser lists it. */
-struct UserContentItem
-{
-    ContentKind kind = ContentKind::wavetable;
-    ContentFileRef ref; // pack, file, sha256 (verified at listing), name (the stem)
-    uint64_t size = 0;
-    bool embedded = false;
-};
 
 /** Why a reference of a state does not resolve. */
 enum class MissingReason : uint8_t { notFound, hashMismatch };
@@ -74,23 +67,18 @@ public:
     bool readFile (const ContentFileRef& ref, std::vector<uint8_t>& bytes) const override;
     /** The same lookup, reading a file from disk only up to `maxBytes` (a wavetable file: wavetable_file.h). */
     bool readFileBounded (const ContentFileRef& ref, std::vector<uint8_t>& bytes, size_t maxBytes, bool* tooLarge) const override;
-    bool contains (const ContentFileRef& ref) const;
 
-    /** Writes `bytes` as `<pack dir>/<sha12>/<stem of fileName>.wav` (content addressed: the same bytes are stored once) and fills `ref` with the
-        pack, file, SHA-256 and name. `embedded` stores in the embedded pack. False when the directory cannot be written or the bytes are empty
+    /** Writes `bytes` as `<pack dir>/<sha12>/<stem of fileName>.wav` (content addressed: the same bytes share a directory) and fills `ref` with the
+        pack, file, SHA-256 and name. Re-import verifies and restores damaged bytes. `embedded` stores in the embedded pack. False when the directory cannot be written or the bytes are empty
         / above kMaxContentFileBytes. */
     bool addFile (ContentKind kind, const std::string& fileName, const std::vector<uint8_t>& bytes, ContentFileRef& ref, bool embedded = false);
 
-    /** GROUPC WP-13: stores a multisample instrument: the SFZ text as `<instruments>/<sha12>/<stem>.sfz` and every sample below the same folder under the (relative, safe) path it
-        has in the SFZ. `ref` becomes the SFZ file (pack user.instruments, file `<sha12>/<stem>.sfz`). Content addressed like addFile. */
-    bool addInstrument (const std::string& name, const std::string& sfzText, const std::vector<std::pair<std::string, std::vector<uint8_t>>>& samples, ContentFileRef& ref);
+    /** Stores SFZ text and its relative samples in a content-addressed user instrument folder. The reader fills a reusable buffer for each sample.
+        A new folder becomes visible only after all of its files have been verified; re-import replaces any missing or damaged file with verified bytes. */
+    bool addInstrument (const std::string& name, const std::string& sfzText, const std::vector<std::string>& samples,
+                        const std::function<bool (const std::string&, std::vector<uint8_t>&)>& readSample, ContentFileRef& ref);
 
-    /** The files of one kind: the user pack, ascending by name. */
-    std::vector<UserContentItem> list (ContentKind kind) const;
-    /** Deletes the file of a user pack (never an installed pack); true if it is gone afterwards. */
-    bool remove (const ContentFileRef& ref);
-
-    static const char* packFor (ContentKind kind, bool embedded = false) noexcept;
+    static const char* packFor (ContentKind kind, bool embedded) noexcept;
     /** The directory name below the root of a user pack ("user.wavetables" -> "wavetables"), "" for any other pack. */
     static const char* directoryOfUserPack (const std::string& pack) noexcept;
 
@@ -174,7 +162,7 @@ public:
     int channels() const noexcept { return channels_; }
     int64_t frames() const noexcept { return static_cast<int64_t> (mono_.size()); }
     double seconds() const noexcept { return sampleRate_ > 0 ? static_cast<double> (mono_.size()) / sampleRate_ : 0.0; }
-    /** The mono mix of the whole file (Switch to wavetable converts a region of it, GROUPD WP-14). */
+    /** The mono mix of the whole file (Switch to wavetable converts a region of it). */
     const std::vector<float>& mono() const noexcept { return mono_; }
 
     /** Min / max of the mono mix in `columns` equal parts of [startNorm, endNorm] (the display of the zoomed view). */

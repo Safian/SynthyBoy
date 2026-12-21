@@ -4,31 +4,19 @@
 #pragma once
 
 #include <algorithm>
-#include <cstring>
 
 namespace synthyboy
 {
-#include "fx_distortion_rows.inc"
-
 struct DistortionTablePoint { double d, k, g; };
-struct DistortionTableRow { const char* mode; DistortionTablePoint pts[11]; };
+struct DistortionTableRow { DistortionTablePoint pts[11]; };
 
 inline const DistortionTableRow* distortionTableRows (int& count) noexcept
 {
-    static const DistortionTableRow rows[] = { SB_DIST_ROWS };
+    static const DistortionTableRow rows[] = {
+#include "fx_distortion_rows.inc"
+    };
     count = static_cast<int> (sizeof (rows) / sizeof (rows[0]));
     return rows;
-}
-
-/** The row of a source mode name, -1 when the mode has none. */
-inline int distortionTableRowOf (const char* mode) noexcept
-{
-    int n = 0;
-    const DistortionTableRow* rows = distortionTableRows (n);
-    for (int i = 0; i < n; ++i)
-        if (std::strcmp (mode, rows[i].mode) == 0)
-            return i;
-    return -1;
 }
 
 /** Our drive (dB) and the gain of the wet signal (dB) of the source drive 0 .. 100 in row `row`. */

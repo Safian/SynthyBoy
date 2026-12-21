@@ -21,6 +21,7 @@ struct WavInfo
     int64_t numFrames = 0;
 
     int rootNote = 60;           // Default 60 (C3) if not found in chunks or filename
+    bool hasRootNote = false;    // Distinguishes an explicit C3 from the default
     float fineTuneCents = 0.0f;
 
     int64_t loopStart = -1;      // -1 if no loop defined in 'smpl' chunk
@@ -28,6 +29,26 @@ struct WavInfo
     int loopType = 0;            // 0 = forward, 1 = ping-pong, 2 = backward
     bool hasSmplLoop = false;
 };
+
+/** The shared RIFF/WAVE scan. Semantic audio limits are checked when the layout is used. */
+struct WavLayout
+{
+    WavInfo info;
+    size_t dataOffset = 0, dataSize = 0;    // First complete data chunk
+    int clmFrameSamples = -1;              // Last recognized clm frame size
+    int minClmFrameSamples = -1;           // Range of all recognized values, or -1 when absent
+    int maxClmFrameSamples = -1;
+    bool hasFormat = false;
+    bool hasData = false;                  // Includes a truncated data chunk, for diagnostics
+    bool invalidFormat = false;
+};
+
+/** Scans a RIFF/WAVE buffer without decoding, stopping at a truncated chunk or the caller's chunk cap. */
+bool scanWavLayout (const void* data, size_t size, WavLayout& layout, size_t maxChunks = static_cast<size_t> (-1)) noexcept;
+
+/** Decodes audio using the layout scanned from the same buffer, with the usual WAV decoding limits. */
+bool decodeWavLayout (const void* data, size_t size, const WavLayout& layout, std::vector<float>& left,
+                      std::vector<float>& right, WavInfo& outInfo, const char* filename = nullptr);
 
 /**
  * Parses root note from filename suffix (e.g. "Morning Bass F2.wav", "Piano Eb3.wav", "Kick_C#4.wav").
@@ -45,7 +66,7 @@ bool readWavInfo (const void* data, size_t size, WavInfo& outInfo) noexcept;
 /**
  * Decodes WAV audio into normalized floating point channel buffers (left and right).
  * If mono, right is filled identical to left.
- * If filename is provided, it is parsed for root note suffix if not specified in chunks.
+ * If filename supplies a root note suffix, it takes precedence over the chunks.
  *
  * Enforces strict sanity limits (max 64M frames, max 512MB, valid sample rates).
  * Returns true on success, false on any corruption or unsupported format without throwing.

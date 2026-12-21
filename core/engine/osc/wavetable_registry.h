@@ -22,7 +22,7 @@ namespace synth
     - Float WAVs retain per-key source spectra shared by all holders. Other tables build their spectra on demand via `Wavetable::buildSpectrum ()`.
     - Disk cache (optional, off the audio thread only): little-endian binary files `<cacheDir>/<keyHex>.sbwt` written atomically (temp + rename) with
       header metadata and payload SHA-256 verification; corrupted, truncated, or mismatched-version files are refused and rebuilt. LRU eviction by
-      total bytes when `cacheMaxBytes > 0` (default `0` = no cap). */
+      total bytes when `cacheMaxBytes > 0` (default `0` = no cap). Orphan `.sbwt.tmp.*` files older than 60 s are swept on `setCacheDirectory` and during eviction. */
 class WavetableRegistry
 {
 public:
@@ -40,7 +40,9 @@ public:
     /** Computes the 64-char hex registry key from a verified content reference SHA-256 hex string + `kFormatVersion`. Empty if `sha256Hex` is not 64 hex chars. */
     static std::string keyForContentRef (const std::string& sha256Hex);
 
-    /** Sets the directory for on-disk cached tables (empty disables disk caching). Non-real-time. */
+    /** Sets the directory for on-disk cached tables (empty disables disk caching). Non-real-time.
+        When changed to a non-empty directory, sweeps orphan `.sbwt.tmp.*` files older than 60 s and prunes to `cacheMaxBytes`
+        (queued on the worker thread when `asyncCacheWrites` is enabled). */
     void setCacheDirectory (const std::string& dir);
     std::string cacheDirectory() const;
 

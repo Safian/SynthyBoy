@@ -3,10 +3,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
 // A slot is the index of an opener of the skin: its `ListOpen` Button writes the handle `Choice List <slot>` (slotParameter), the plugin opens the list of the Data handle the
-// slot names (slotHandle) and applies a final tap to it. A new opener takes the next slot (and the late block grows). A retired opener reserves its numbered slot with a negative offset; active slots must have a skin opener.
+// slot names (slotHandle) and applies a final tap to it. A new opener takes the next slot (and the late block grows). A retired opener reserves its numbered slot with a negative offset; the shared Add button opens the LFO source and target slots internally.
 // A handle is named, never counted: an engine parameter by its key, a native UI handle by a constant of shell-mpc/native_ui_params.h plus its place in that bank.
 #pragma once
 
+#include "native_filter_controls.h"
 #include "host_param_map.h"
 
 namespace synthyboy_mpc::nativeui::choicelist
@@ -22,23 +23,23 @@ inline constexpr SlotHandle kSlotTable[] = {
     { "osc2.destination", 0 },
     { "osc3.destination", 0 },
     { "noise.destination", 0 },
-    { "master.scale.key", 0 },
+    { nullptr, -1 }, // Reserved: Tuning root piano.
     { "master.scale.type", 0 },
-    { "master.scale.mode", 0 },
-    { "master.tuning.scale", 0 },
+    { nullptr, -1 }, // Reserved: Tuning mode radios.
+    { nullptr, -1 }, // Reserved: master.tuning.scale radios.
     { "filter1.destination", 0 },
     { "filter2.destination", 0 },
     { "bus1.destination", 0 },
     { "bus2.destination", 0 },
     { "osc4.destination", 0 },
-    { "master.voice.same_note", 0 },
+    { nullptr, -1 }, // Reserved: master.voice.same_note radios.
     { "master.voice.steal_priority", 0 },
-    { "master.voice_override", 0 },
-    { "master.mpe.xyz_macro", 0 },
-    { "voicectl.scale.lfo_mode", 0 },
-    { nullptr, kFxDomainBase },
+    { nullptr, -1 }, // Reserved: master.voice_override radios.
+    { nullptr, -1 }, // Reserved: master.mpe.xyz_macro radios.
+    { nullptr, -1 }, // Reserved: voicectl.scale.lfo_mode radios.
+    { nullptr, -1 }, // Reserved: the filter MODEL is the group of the STYLE list (kFilterStyleMenu).
     { nullptr, kFilterStyleMenu },
-    { nullptr, -1 },
+    { nullptr, -1 }, // Reserved: Setup Envelope radio.
     { nullptr, -1 },
     { nullptr, -1 },
     { nullptr, -1 },
@@ -62,8 +63,7 @@ inline constexpr SlotHandle kSlotTable[] = {
     { nullptr, kVoiceSequence + 1 },
     { nullptr, kOscRoutingBySource + 1 },
     { nullptr, kOscRoutingBySource + 4 },
-    { nullptr, kLfoEditor + 22 },
-    { nullptr, kLfoDetail + 2 },
+    { nullptr, kLfoDetail + 1 },
     { nullptr, kOscDetail + 67 },
     { nullptr, kOscDetail + 68 },
     { nullptr, kOscDetail + 69 },
@@ -118,21 +118,19 @@ inline constexpr SlotHandle kSlotTable[] = {
     { nullptr, -1 }, // Reserved: Noise Kind radio.
     { nullptr, kOscSettings + 8 },
     { nullptr, kLfoBase },
-    { nullptr, kLfoBase + 1 },
-    { nullptr, kLfoBase + 7 },
-    { nullptr, kLfoBase + 10 },
-    { nullptr, kLfoBase + 11 },
-    { nullptr, kLfoBase + 15 },
+    { nullptr, kLfoBase + lfo::kStyle },
+    { nullptr, kLfoBase + lfo::kDivision },
+    { nullptr, kLfoBase + lfo::kRandomMode },
     { nullptr, kFilterChainMenu },
-    { nullptr, kFilterChainMenu + 1 },
-    { nullptr, kFilterChainMenu + 2 },
+    { nullptr, -1 }, // Reserved: all three routes use a single Filter chain list.
+    { nullptr, -1 },
     { nullptr, kFxChain + 34 },
     { nullptr, kFxHeader + 3 },
     { nullptr, kFxHeader + 7 },
     { nullptr, kFxHeader + 11 },
     { nullptr, kFxHeader + 15 },
     { nullptr, kFxHeader + 19 },
-    { nullptr, -1 }, // Reserved: Unison Voices number.
+    { nullptr, kOscAbcSettings + osc::AbcUnisonCount },
     { nullptr, -1 }, // Reserved: OSC Setup Detune Mode uses its Setup opener.
     { nullptr, kOscDetailExtraMenus + 1 },
     { nullptr, -1 }, // Reserved: Sample Slice Play radio.
@@ -142,16 +140,24 @@ inline constexpr SlotHandle kSlotTable[] = {
     { nullptr, kOscDetail + 2 },
     { nullptr, -1 }, // Reserved: Setup Memory radio.
     { nullptr, kOscDetail + 15 },
-    { nullptr, kOscDetail + 16 },
+    { nullptr, -1 }, // Reserved: Setup Scale radio.
     { nullptr, kOscDetail + 19 },
     { nullptr, kOscDetail + 22 },
-    { nullptr, -1 }, // Reserved: Setup Law radio.
+    { nullptr, -1 }, // Reserved: Setup Envelope radio.
+    { nullptr, kFilterValueBase + FilterPoint },
+    { nullptr, kFilterValueBase + FilterX },
+    { nullptr, kFilterValueBase + FilterY },
+    { nullptr, kFilterValueBase + FilterCurve },
+    { nullptr, kFilterValueBase + FilterGridX },
+    { nullptr, kFilterValueBase + FilterGridY },
 };
 static_assert (sizeof (kSlotTable) / sizeof (kSlotTable[0]) == kSlots, "the slot table and the slot blocks of native_choice_list.h list the same slots");
 
 /** The place on the host list of the Data handle slot `slot` opens the list of, -1 when the key names no parameter (a probe without the engine table). */
 inline int slotHandle (int slot) noexcept
 {
+    if (slot < 0 || slot >= kSlots)
+        return -1;
     const SlotHandle& entry = kSlotTable[slot];
     if (entry.engineKey == nullptr)
         return entry.offset >= 0 ? hostmap::kNativeUiBase + entry.offset : -1;
@@ -165,14 +171,23 @@ constexpr int slotParameter (int slot) noexcept
     if (slot < kFirstBlockSlots) return hostmap::kNativeUiBase + kChoiceList + slot;
     if (slot < kFirstBlockSlots + kTailBlockSlots) return hostmap::kNativeUiBase + kChoiceListTail + (slot - kFirstBlockSlots);
     if (slot < kFirstBlockSlots + kTailBlockSlots + kLateBlockSlots) return hostmap::kNativeUiBase + kChoiceListLate + (slot - kFirstBlockSlots - kTailBlockSlots);
-    return hostmap::kNativeUiBase + kChoiceListSetup + (slot - kFirstBlockSlots - kTailBlockSlots - kLateBlockSlots);
+    const int setupStart = kFirstBlockSlots + kTailBlockSlots + kLateBlockSlots;
+    return hostmap::kNativeUiBase + (slot < setupStart + kSetupBlockSlots ? kChoiceListSetup + slot - setupStart
+        : kChoiceListFilterCurve + slot - setupStart - kSetupBlockSlots);
 }
 
-/** The slot of host index `handle`, -1 when no opener lists it. */
-inline int slotOfHandle (int handle) noexcept
+/** The slot of an internal handle. Native entries are also available at compile time. */
+constexpr int slotOfHandle (int handle) noexcept
 {
     if (handle < 0)
         return -1;
+    if (handle >= hostmap::kNativeUiBase)
+    {
+        for (int s = 0; s < kSlots; ++s)
+            if (! kSlotTable[s].engineKey && kSlotTable[s].offset == handle - hostmap::kNativeUiBase)
+                return s;
+        return -1;
+    }
     for (int s = 0; s < kSlots; ++s)
         if (slotHandle (s) == handle)
             return s;

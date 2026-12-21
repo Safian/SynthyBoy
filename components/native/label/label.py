@@ -3,7 +3,7 @@
 """LABEL: the read-only text styles of the UI, one picture per variant (catalogue only, no screen uses this module).
 
 Every variant is a font token (`font.*`, or `token:key` for a field of a dict token), a colour token (`text.*`) and an
-optional case, drawn with the shared Titillium Web SemiBold exactly as the native Label components write them. Font
+optional case, drawn with the shared Titillium Web Bold exactly as the native Label components write them. Font
 tokens are TUI heights (the host draws em = height / font.host.height.per.em); `font.page_title` is an em (the overlay's
 page-title size), so a variant states its `unit`. Docs: docs/ui-components/label.md.
 """
@@ -78,17 +78,14 @@ def label_variants(entry):
 
 
 def dial_sizes(entry):
-    """The dial-size series of a catalogue "label" entry: the caption and value sizes (TUI heights) next to each dial.
-
-    A token is {diameter, caption, value, proposal}; `proposal` marks sizes that are a design proposal, not in use yet.
-    """
+    """The dial-size series of a catalogue "label" entry: the caption and value sizes (TUI heights) next to each dial."""
     result = []
     for item in entry.get("dial_sizes", []):
         if set(item) != DIAL_SIZE_KEYS:
             raise ValueError(f"label dial size needs exactly {sorted(DIAL_SIZE_KEYS)}")
         token = _style_size(item["token"])
-        if set(token) != {"diameter", "caption", "value", "proposal"} or not isinstance(token["proposal"], bool):
-            raise ValueError(f"dial size token needs diameter, caption, value, proposal: {item['token']}")
+        if set(token) != {"diameter", "caption", "value"}:
+            raise ValueError(f"dial size token needs diameter, caption, value: {item['token']}")
         result.append(dict(item, **token))
     return result
 
@@ -122,10 +119,9 @@ def catalog_sections(entry):
         for v in label_variants(entry)]}]
     sizes = dial_sizes(entry)
     if sizes:
-        sections.append({"heading": "Label and value size beside the dial (marked: proposal)", "table": {
-            "head": ["Dial (px)", "Token", "Label (TUI)", "Value (TUI)", "State"],
-            "rows": [[str(s["diameter"]), s["token"], str(s["caption"]), str(s["value"]),
-                      "PROPOSAL" if s["proposal"] else "in use today"] for s in sizes]}})
+        sections.append({"heading": "Label and value size beside the dial", "table": {
+            "head": ["Dial (px)", "Token", "Label (TUI)", "Value (TUI)"],
+            "rows": [[str(s["diameter"]), s["token"], str(s["caption"]), str(s["value"])] for s in sizes]}})
     examples = dial_examples(entry)
     if examples:
         sections.append({"heading": f"{_style_size('height.medium')} px dial: three layouts, enabled and disabled", "images": [

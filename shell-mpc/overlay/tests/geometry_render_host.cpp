@@ -1,5 +1,4 @@
-// SynthyBoy - MPC overlay tests: the rotation mapping (round trip, corners on an 800 x 1280 panel, the rotate-copy against the point mapping) and the CPU renderer on a memory
-// buffer (the line follows the dB values, nothing outside the canvas, premultiplied alpha, the markers are covered).
+// SynthyBoy - MPC overlay tests: the rotation mapping (round trip, corners on an 800 x 1280 panel, the rotate-copy against the point mapping).
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include <cmath>
@@ -9,7 +8,6 @@
 #include "../geometry.h"
 #include "../overlay_layout.h"
 #include "fixtures/test_layout.h"
-#include "../renderer.h"
 
 using namespace synthyboy_mpc::overlay;
 
@@ -132,106 +130,9 @@ static void geometryTests()
     }
 }
 
-static void rendererTests()
-{
-    const int w = testlayout::kViews[0].region.w, h = testlayout::kViews[0].region.h;
-    const size_t n = (size_t) w * h;
-    std::vector<uint32_t> store (n + 64, 0xababababu);   // guard words behind the canvas
-    uint32_t* cv = store.data();
-    CpuCurveRenderer r;
-    const int kNumMarkers = 2;
-    Rect covers[2];
-    for (int i = 0; i < kNumMarkers; ++i)
-    {
-        const layout::Marker& mk = testlayout::kViews[0].markers[i];
-        covers[i] = { mk.rect.x - testlayout::kViews[0].region.x, mk.rect.y - testlayout::kViews[0].region.y, mk.rect.w, mk.rect.h };
-    }
-
-    // a known curve: 0 dB flat to 1 kHz, then falling 1.5 dB per point (a ramp), floor at -36
-    float db[256];
-    for (int i = 0; i < 256; ++i)
-    {
-        const float f = 20.0f * std::pow (1000.0f, i / 255.0f);
-        db[i] = f < 1000.0f ? 0.0f : std::max (-36.0f, -1.5f * (float) (i - 170));
-        if (i < 170) db[i] = 0.0f;
-    }
-    r.render (db, 256, cv, w, h, layout::kBackgroundRgb, covers, kNumMarkers);
-    bool guard = true;
-    for (size_t i = n; i < n + 64; ++i) guard = guard && store[i] == 0xabababab;
-    check (guard, "the renderer writes nothing outside the canvas");
-
-    // premultiplied alpha: no channel exceeds alpha
-    bool pm = true; int opaque = 0, clear = 0;
-    for (size_t i = 0; i < n; ++i)
-    {
-        const uint32_t a = cv[i] >> 24, rr = (cv[i] >> 16) & 255, g = (cv[i] >> 8) & 255, b = cv[i] & 255;
-        if (rr > a || g > a || b > a) pm = false;
-        if (a == 255) ++opaque; else if (a == 0) ++clear;
-    }
-    check (pm, "premultiplied alpha: no colour channel is larger than alpha, anywhere");
-    check (clear == 0 && opaque > 0, "every pixel is opaque: the dark background hides whatever the skin shows under the region");
-    check (cv[0] == 0xff000000u + layout::kBackgroundRgb, "the top left corner is the background colour");
-
-    // the line sits where the dB values say (centre of the pixel column -> row +-1)
-    auto lineRowAt = [&] (int x) {   // the row with the most opaque accent-coloured pixel nearest to the curve: scan the column for alpha 255 with the line colour
-        int first = -1, last = -1;
-        for (int y = 0; y < h; ++y)
-        {
-            const uint32_t p = cv[(size_t) y * w + x];
-            if ((p >> 24) == 255 && ((p >> 16) & 255) > 0xf0) { if (first < 0) first = y; last = y; }
-        }
-        return first < 0 ? -1.0 : 0.5 * (first + last);
-    };
-    int worst = 0;
-    for (int x : { 100, 300, 500, 700, 800, 900, 1000, 1100 })
-    {
-        const double pos = (double) x / (w - 1) * 255.0;
-        const int i = std::min (254, (int) pos);
-        const double dbv = db[i] * (1.0 - (pos - i)) + db[i + 1] * (pos - i);
-        const double expectY = CpuCurveRenderer::dbToY (dbv, h);
-        const double got = lineRowAt (x);
-        worst = std::max (worst, (int) std::lround (std::fabs (got + 0.5 - expectY)));
-        if (got < 0 || std::fabs (got + 0.5 - expectY) > 1.5)
-        {
-            std::printf ("      column %d: expected y %.2f got %.1f\n", x, expectY, got);
-            check (false, "the line is at the row of the dB value (+-1)");
-        }
-    }
-    check (worst <= 1, "the line follows the dB values: the rows of 8 columns match the curve to +-1 px");
-    // the 0 dB level is where the demo draws it (about the middle) and the fill is below the curve
-    const double zy = CpuCurveRenderer::zeroLineY (h);
-    check (zy > 60 && zy < 160, "the 0 dB row is inside the picture");
-    const uint32_t below = cv[(size_t) (h - 3) * w + 300], above = cv[(size_t) 3 * w + 300];
-    {
-        const int bgR = (layout::kBackgroundRgb >> 16) & 255, belowR = (below >> 16) & 255, aboveR = (above >> 16) & 255;
-        check ((below >> 24) == 255 && belowR > bgR + 8 && belowR < bgR + 60, "below the curve: the translucent fill (25 %) is blended over the background");
-        check ((above >> 24) == 255 && std::abs (aboveR - bgR) <= 2, "above the curve: the plain background");
-    }
-    // markers covered with the opaque background
-    bool cov = true;
-    for (int i = 0; i < kNumMarkers; ++i)
-        for (int y = covers[i].y; y < covers[i].y + covers[i].h; ++y)
-            for (int x = covers[i].x; x < covers[i].x + covers[i].w; ++x)
-                cov = cov && cv[(size_t) y * w + x] == 0xff000000u + (layout::kBackgroundRgb);
-    check (cov, "the marker squares are painted over with the opaque background colour");
-    // grid lines
-    const int gx = CpuCurveRenderer::gridX (1000.0, w);
-    check (cv[(size_t) 5 * w + gx] != cv[(size_t) 5 * w + gx + 6] && cv[(size_t) 5 * w + gx + 6] == 0xff000000u + layout::kBackgroundRgb, "the 1 kHz grid line is there and its neighbourhood is the plain background");
-
-    // an extreme curve (a +60 dB peak, -120 dB floor) stays inside the canvas
-    float ex[256];
-    for (int i = 0; i < 256; ++i) ex[i] = i == 128 ? 60.0f : -120.0f;
-    std::fill (store.begin(), store.end(), 0xababababu);
-    r.render (ex, 256, cv, w, h, layout::kBackgroundRgb, covers, kNumMarkers);
-    guard = true;
-    for (size_t i = n; i < n + 64; ++i) guard = guard && store[i] == 0xabababab;
-    check (guard, "extreme values (+60 / -120 dB) do not write outside the canvas either");
-}
-
 int main()
 {
     geometryTests();
-    rendererTests();
     std::printf (fails ? "geometry_render_host: FAILED (%d)\n" : "geometry_render_host: OK\n", fails);
     return fails ? 1 : 0;
 }

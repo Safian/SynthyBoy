@@ -10,16 +10,17 @@
 
 namespace synthyboy_mpc::nativeui::fxchain
 {
-constexpr int kSlots = 16, kVisibleSlots = 8, kTypes = 16, kIconLastFrame = 16;
+constexpr int kSlots = 16, kVisibleSlots = 8, kTypes = 16, kIconKinds = kTypes + 1;
+constexpr int kIconLastFrame = 2 * kIconKinds - 1, kFaceLastFrame = 3;
 enum Offset
 {
     View, Count, Select, Power = Select + kVisibleSlots, Icon = Power + kVisibleSlots,
-    Selected = Icon + kVisibleSlots, Menu = Icon + kTypes, kHandles = Menu + 1
+    Face = Icon + kVisibleSlots, Menu = Icon + kTypes, kHandles = Menu + 1
 };
 enum Mode { Hidden = 0, CanAdd = 1, Full = 2, kModes = 3 };
 static_assert (kSlots == synthyboy::kNumFxSlots);
 static_assert (kHandles == kFxChainHandles);
-static_assert (Icon == 18 && Selected == 26 && Menu == 34);
+static_assert (Icon == 18 && Face == 26 && Menu == 34);
 
 struct Card
 {
@@ -120,13 +121,16 @@ public:
         if (offset >= Icon && offset < Icon + kVisibleSlots)
         {
             const int slot = offset - Icon;
-            const int kind = slot < n ? std::clamp (card (slot).kind, 0, kIconLastFrame) : 0;
-            return static_cast<float> (kind) / kIconLastFrame;
+            const int kind = slot < n ? std::clamp (card (slot).kind, 0, kIconKinds - 1) : 0;
+            const int bank = slot < n && sel == slot + 1 ? kIconKinds : 0;
+            return static_cast<float> (bank + kind) / kIconLastFrame;
         }
-        if (offset >= Selected && offset < Selected + kVisibleSlots)
+        if (offset >= Face && offset < Face + kVisibleSlots)
         {
-            const int slot = offset - Selected;
-            return slot < n && sel == slot + 1 ? 1.0f : 0.0f;
+            const int slot = offset - Face;
+            // TILE_STATES order: idle, selected, bypassed, bypassed selected.
+            const int frame = slot < n ? (card (slot).on ? 0 : 2) + (sel == slot + 1 ? 1 : 0) : 0;
+            return static_cast<float> (frame) / kFaceLastFrame;
         }
         return 0.0f;
     }
@@ -175,7 +179,7 @@ public:
             fieldReport (Select + slot, slot < n);
             report (Power + slot, value (Power + slot), false);
             report (Icon + slot, value (Icon + slot), false);
-            report (Selected + slot, value (Selected + slot), false);
+            report (Face + slot, value (Face + slot), false);
         }
         fieldReport (Menu);
         report (Count, value (Count), false);

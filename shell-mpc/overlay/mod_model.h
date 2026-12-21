@@ -64,10 +64,10 @@ inline RowCells rowCells (const ui::Rect& r) noexcept
     const int y = r.y + kQLane, h = kCtlH, gap = 6;
     int x = r.x + 4;
     x += 56 + gap;   // the lane of the row number (drawn by the host)
-    c.source = { x, y, 176, h };
-    x += 176 + 26;
-    c.dest = { x, y, 244, h };
-    x += 244 + gap;
+    c.source = { x, y, 220, h };
+    x += c.source.w + 26;
+    c.dest = { x, y, 288, h };
+    x += c.dest.w + gap;
     const int rightW = 72 + gap + 72 + gap + 76;
     const int barW = std::max (160, r.right() - 4 - rightW - gap - x);
     c.amount = { x, y, barW, h };
@@ -97,6 +97,7 @@ public:
         int srcGroup = 0;      // the group of the source (0: none)
         int destModule = -1;
         bool active = false;
+        bool bypassed = false;
     };
 
     void place (const ui::Rect& r) { rect_ = r; syncWindow(); }
@@ -168,8 +169,11 @@ public:
 
     void rebuildVisibleList()
     {
+        const int previousSlot = selectedSlot();
+        const int previousRow = selectedRow_;
         visibleSlotCount_ = 0;
         totalActive_ = 0;
+        listDirty_ = false;
         for (int i = 0; i < kMaxSlots; ++i)
         {
             totalActive_ += slots_[i].active ? 1 : 0;
@@ -183,9 +187,12 @@ public:
             if (match)
                 visibleSlots_[visibleSlotCount_++] = i;
         }
-        if (selectedRow_ >= visibleSlotCount_)
-            selectedRow_ = std::max (0, visibleSlotCount_ - 1);
-        firstRow_ = std::clamp (firstRow_, 0, maxScroll());
+        selectedRow_ = -1;
+        for (int i = 0; i < visibleSlotCount_; ++i)
+            if (visibleSlots_[i] == previousSlot)
+                selectedRow_ = i;
+        if (selectedRow_ < 0 && visibleSlotCount_ > 0)
+            selectedRow_ = std::clamp (previousRow, 0, visibleSlotCount_ - 1);
         syncWindow();
     }
 
@@ -211,29 +218,31 @@ public:
     int activeSlots() const noexcept { return totalActive_; }
 
     /** The data of slot `slot` (the owner calls it for all 64; an empty name is a slot that is not used): amount -1 .. +1, `srcGroup` the group of the source and `destModule` the module of the target (the filters). */
-    void setSlotData (int slot, const char* src, const char* dst, double amount, int srcGroup, int destModule)
+    void setSlotData (int slot, const char* src, const char* dst, double amount, int srcGroup, int destModule, bool bypassed = false)
     {
         if (slot < 0 || slot >= kMaxSlots)
             return;
         SlotEntry& e = slots_[slot];
+        const bool active = src[0] != '\0' && dst[0] != '\0';
+        listDirty_ |= e.active != active || (active && (e.srcGroup != srcGroup || e.destModule != destModule));
         e.amount = amount;
         e.srcGroup = srcGroup;
         e.destModule = destModule;
-        e.active = src[0] != '\0' && dst[0] != '\0';
+        e.active = active;
+        e.bypassed = bypassed;
     }
     /** The owner is done with a round of setSlotData: the list is rebuilt only when what it lists changed. */
     void refresh()
     {
-        int sig = 0;
-        for (int i = 0; i < kMaxSlots; ++i)
-            sig = static_cast<int> (static_cast<unsigned> (sig) * 31u + (slots_[i].active ? static_cast<unsigned> (1 + slots_[i].srcGroup * 3 + (slots_[i].destModule + 2) * 7) : 0u));
-        if (sig != listSig_)
-        {
-            listSig_ = sig;
+        if (listDirty_)
             rebuildVisibleList();
-        }
         else
             syncWindow();
+    }
+    bool bypassedAtWindowIndex (int row) const noexcept
+    {
+        const int slot = slotAtWindowIndex (row);
+        return slot >= 0 && slots_[slot].bypassed;
     }
     int visibleSlotCount() const noexcept { return visibleSlotCount_; }
     int slotOfVisibleRow (int row) const noexcept { return row >= 0 && row < visibleSlotCount_ ? visibleSlots_[row] : -1; }
@@ -282,7 +291,7 @@ public:
             dragList_ = true;
             return true;
         }
-        if (scrolls() && x >= rect_.right() - kZoneW && y >= lr.y)
+        if (scrolls() && zoneRect().contains (x, y))
         {
             const ui::Rect th = thumbRect();
             if (th.contains (x, y))
@@ -303,16 +312,16 @@ public:
             setFirstRow (std::clamp (startFirstRow_ + -(y - dragStartY_) / kRowH, 0, maxScroll()));
         else if (dragThumb_)
         {
-            const int trackH = listRect().h - 8;
-            const int n = std::max (1, visibleSlotCount_ - visibleRows());
-            setFirstRow (std::clamp (startFirstRow_ + (y - dragStartY_) * n / std::max (1, trackH), 0, maxScroll()));
+            const int travel = zoneRect().h - thumbRect().h;
+            const int n = maxScroll();
+            setFirstRow (std::clamp (startFirstRow_ + static_cast<int> (std::lround (double (y - dragStartY_) * n / std::max (1, travel))), 0, n));
         }
     }
     void scrollUp() noexcept { dragList_ = dragThumb_ = false; }
     /** The mouse wheel over the list: one row a notch (the wheel up shows the earlier rows). true: taken. */
     bool wheel (int x, int y, int notches)
     {
-        if (! scrolls() || ! listRect().contains (x, y))
+        if (notches == 0 || boardShown() || ! scrolls() || ! listRect().contains (x, y))
             return false;
         setFirstRow (firstRow_ - notches);
         return true;
@@ -336,7 +345,8 @@ private:
     int sourceFilterId_ = 0, destModuleFilterId_ = -1;
     SlotEntry slots_[kMaxSlots];
     int visibleSlots_[kMaxSlots + 1] = {};
-    int visibleSlotCount_ = 0, totalActive_ = 0, listSig_ = -1;
+    int visibleSlotCount_ = 0, totalActive_ = 0;
+    bool listDirty_ = true;
     int firstRow_ = 0, selectedRow_ = 0, boardSources_ = 0;
     bool dragList_ = false, dragThumb_ = false;
     int dragStartY_ = 0, startFirstRow_ = 0;

@@ -148,7 +148,6 @@ private:
     int headDirection_ = 1;     // ping pong state
     double spawnTimer_ = 0.0;   // samples until the next spawn
     uint32_t rng_ = 0x2545F491u;
-    float lastNorm_ = 1.0f;
     Grain grains_[kMaxGrains];
 };
 } // namespace granular

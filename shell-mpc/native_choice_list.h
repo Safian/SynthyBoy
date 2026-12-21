@@ -1,15 +1,16 @@
-// SynthyBoy - MPC unified native choice list (`ChoiceList`): the ONE list driver for slot-opened choice lists, Play lists, and screen-owned browser/modulation lists (the list panel `nativeListPanel`).
+// SynthyBoy - MPC unified native choice list (`ChoiceList`): the ONE list driver for slot-opened choice lists, Play lists, and screen-owned browser/modulation lists (the host popup `nativeListOverlay`).
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
 // Skin: every choice opener definition holds a transparent Button (handle ListOpen, id 1 of 2) (a tap writes the opener handle; the plugin opens the list panel of the page); each instance maps ListOpen to
 // "ResetOnGestureEnd/Parameter <slotParameter(slot)>", where slot is the index of the instance's Data handle in kSlotTable (choice_list_slots.h). scripts/validate_synthyboy_skin.py checks that pairing.
-// Screen-owned lists (Play via kPlayList, Osc browsers / +ADD, Env / Filter / Macro / Mod target & source pickers) open the same list panel (`nativeListPanel`) and publish into the
+// Screen-owned lists (Play via kPlayList, Osc browsers / +ADD, Env / Filter / Macro / Mod target & source pickers) open the same host popup (`nativeListOverlay`) and publish into the
 // same 10-row cell bank (nativeui::modboard layout 2 + nativeui::liststate + nativeui::nativetext::ListText) through ChoiceList.
 #pragma once
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <chrono>
 #include <cmath>
 #include <cstdint>
@@ -18,6 +19,7 @@
 #include <memory>
 #include <mutex>
 
+#include "native_press.h"
 #include "native_text.h"
 
 namespace synthyboy_mpc::nativeui
@@ -34,14 +36,14 @@ namespace synthyboy_mpc::nativeui::choicelist
 {
 /** The opener slots of the plugin's choice lists: the first block, the tail block (after liststate) and the late block (so no earlier handle ever moves). The handle each slot opens
     the list of is the table `kSlotTable` of shell-mpc/choice_list_slots.h (it names parameters, which needs the host parameter layout). */
-constexpr int kFirstBlockSlots = 94;
-constexpr int kTailBlockSlots = 21;
+constexpr int kFirstBlockSlots = 93;
+constexpr int kTailBlockSlots = 19;
 constexpr int kLateBlockSlots = 5;
 constexpr int kSetupBlockSlots = 8;
-constexpr int kSlots = kFirstBlockSlots + kTailBlockSlots + kLateBlockSlots + kSetupBlockSlots;
+constexpr int kFilterCurveBlockSlots = 6;
+constexpr int kSlots = kFirstBlockSlots + kTailBlockSlots + kLateBlockSlots + kSetupBlockSlots + kFilterCurveBlockSlots;
 
-/** The host delivers one tap as two press events 30..140 ms apart with no release between (Key 61 measurement, textentry::kDebounceMs): the same opener inside this window is one request. */
-constexpr double kDebounceMs = 250.0;
+using press::kDebounceMs;   // m-688
 /** The rows of a page: ten on a flat list or Level 1, nine below the back arrow row 0 on a deeper level (modboard::rowsPerPage). */
 constexpr int kRows = modboard::kListRows;
 /** ADD TARGET holds the modulation matrix's destinations, grouped in the drawer. */
@@ -56,7 +58,7 @@ constexpr int kMaxOpenerIds = 256;
 
 /** Verbatim copies of the skin's replacementStrings for the Mod navigation handles kModNavigation + mod::SourceGroup / DestinationGroup (checked by scripts/validate_synthyboy_skin.py). */
 inline constexpr const char* kModSourceGroupNames[] = { "ALL SOURCES", "ENVELOPES", "LFOS", "MACROS", "PLAYER", "SOUND" };
-inline constexpr const char* kModDestinationGroupNames[] = { "ALL MODULES", "OSC A", "OSC B", "OSC C", "OSC D / NOISE", "FILTER 1", "FILTER 2", "ENVELOPES", "LFOS", "FX", "MASTER" };
+inline constexpr const char* kModDestinationGroupNames[] = { "ALL MODULES", "OSC A", "OSC B", "OSC C", "OSC D / NOISE", "FILTER 1", "FILTER 2", "ENVELOPES", "LFOS", "FX", "MASTER", "EXTERNAL MPC" };
 
 /** The ONE native list driver of the plugin: debounced opener port (slot indices and Play radio codes), owned or borrowed list rows, flat 10-row / deeper 9-row paging,
     cell-bank & state-flag publication, and cell gesture consumption. */
@@ -173,7 +175,7 @@ public:
             groupCount = 0;
             rootCount = 0;
         }
-        void setTitle (const char* text) noexcept { std::snprintf (title, sizeof title, "%s", text != nullptr ? text : ""); }
+        void setTitle (const char* text) noexcept { putElided (title, sizeof title, text != nullptr ? text : "", true); }   // a long title keeps its end
         bool add (const char* name, float value) noexcept
         {
             if (count >= kMaxItems)
@@ -258,7 +260,13 @@ public:
     ChoiceList() noexcept { lastOpenerMs_.fill (-1.0); }
 
     // ---- Debounced opener queue (host parameter thread -> display / overlay thread; never the audio thread)
-    void post (int id, double nowMs, int minId = 0, int limit = kSlots) noexcept
+    struct Origin
+    {
+        int screen = -1;
+        uint64_t preset = 0;
+        bool bound = false;
+    };
+    void post (int id, double nowMs, int minId = 0, int limit = kSlots, unsigned context = 0, const Origin* origin = nullptr) noexcept
     {
         if (id < minId || id >= limit || id < 0 || id >= kMaxOpenerIds)
             return;
@@ -268,24 +276,48 @@ public:
             return;
         lastOpenerMs_[static_cast<size_t> (id)] = nowMs;
         pendingOpener_ = id;
+        pendingContext_ = context;
+        pendingOrigin_ = origin != nullptr ? *origin : Origin {};
+        opening_.store (true, std::memory_order_release);
     }
-    void post (int id, int minId = 0, int limit = kSlots) noexcept
+    void post (int id, int minId = 0, int limit = kSlots, unsigned context = 0, const Origin* origin = nullptr) noexcept
     {
-        post (id, nowSteadyMs(), minId, limit);
+        post (id, nowSteadyMs(), minId, limit, context, origin);
     }
     void postPlay (int code, double nowMs) noexcept { post (code, nowMs, 1, kLastPlayCode + 1); }
     void postPlay (int code) noexcept { postPlay (code, nowSteadyMs()); }
-    int take (int empty = -1) noexcept
+    int take (int empty = -1, unsigned* context = nullptr, Origin* origin = nullptr) noexcept
     {
         std::lock_guard<std::mutex> g (openerMutex_);
         const int id = pendingOpener_;
+        if (context != nullptr)
+            *context = pendingContext_;
+        if (origin != nullptr)
+            *origin = pendingOrigin_;   // display thread calls answered() after publishing
+        else
+            opening_.store (false, std::memory_order_release);
         pendingOpener_ = -1;
+        pendingContext_ = 0;
         return id >= 0 ? id : empty;
     }
     void clear() noexcept
     {
         std::lock_guard<std::mutex> g (openerMutex_);
         pendingOpener_ = -1;
+        pendingContext_ = 0;
+        opening_.store (false, std::memory_order_release);
+    }
+    bool opening() const noexcept { return opening_.load (std::memory_order_acquire); }
+    void answered() noexcept
+    {
+        std::lock_guard<std::mutex> g (openerMutex_);
+        opening_.store (pendingOpener_ >= 0, std::memory_order_release);
+    }
+    void rearm (int id) noexcept
+    {
+        std::lock_guard<std::mutex> g (openerMutex_);
+        if (id >= 0 && id < kMaxOpenerIds && pendingOpener_ != id)
+            lastOpenerMs_[static_cast<size_t> (id)] = -1.0;
     }
 
     // ---- Owned-items session (slot-opened choice lists)
@@ -301,8 +333,8 @@ public:
         return items_ ? *items_ : empty;
     }
 
-    /** The window after a list opens in which its cell gestures are ignored: the host sends one tap as two press events 30..140 ms apart (kDebounceMs); the first opens the list, the second
-        lands on what the list now covers (a row, the scrim, BACK). A host test that taps right after an opening sets it to 0 (from the dropped in-page list branch, patch 0010). */
+    /** The window after a list opens in which its cell gestures are ignored: one tap can produce two presses (m-688); the first opens the list, the second
+        lands on what the list now covers (a row, the scrim, BACK). A host test that taps right after an opening sets it to 0. */
     static double& openGuardMs() noexcept
     {
         static double ms = kDebounceMs;
@@ -332,6 +364,7 @@ public:
     }
     void close() noexcept
     {
+        rearm (slot_);
         open_ = false;
         slot_ = -1;
         openGroup_ = -1;
@@ -462,13 +495,14 @@ public:
             [&] (const State& s) { inst.setNativeListState (s); },
             [&] (int gate, const Cell* f) { inst.setNativeModBoard (gate, f); });
 
+        const bool guarded = nowSteadyMs() - openedAtMs_ < openGuardMs();
         for (int field = nb::ListRow; field < nb::ListGate; ++field)
         {
             float value = 0.0f;
             if (! inst.takeNativeModBoard (field, fields[field], value) || value < 0.5f)
                 continue;
-            if (nowSteadyMs() - openedAtMs_ < openGuardMs())
-                return false;   // the second press event of the tap that opened the list
+            if (guarded)
+                continue;   // drain every press from the opening tap
             serial_ = (serial_ + 1) % 8000;
             if (field < nb::ListBack)
                 onRow (first_ + field - nb::ListRow - firstRow);
@@ -510,13 +544,16 @@ public:
         namespace nb = nativeui::modboard;
         if (! open_)
             return false;
+        const bool guarded = (nowMs >= 0.0 ? nowMs : nowSteadyMs()) - openedAtMs_ < openGuardMs();
+        bool consumed = false;
         for (int field = nb::ListRow; field < nb::ListGate; ++field)
         {
             float value = 0.0f;
             if (! takeCell (field, value) || value < 0.5f)
                 continue;
-            if ((nowMs >= 0.0 ? nowMs : nowSteadyMs()) - openedAtMs_ < openGuardMs())
-                return true;   // taken and dropped: the second press event of the tap that opened the list
+            consumed = true;
+            if (guarded)
+                continue;   // a second queued field must not survive the guard
             const int openedSlot = slot_;
             const uint32_t openedSig = signature_;
             float chosen = 0.0f;
@@ -539,7 +576,7 @@ public:
                 onLeaf (openedSlot, openedSig, chosen);
             return true;
         }
-        return false;
+        return consumed;
     }
 
     template <class SetText, class SetState, class SetCells, class Cell = nativeui::FxCell, class State = nativeui::liststate::State>
@@ -586,7 +623,7 @@ private:
         first_ = std::clamp (first_ - first_ % per, 0, last);
 
         nativeui::nativetext::ListPage page;
-        std::snprintf (page.title, sizeof page.title, "%s", headerText != nullptr ? headerText : "");
+        putElided (page.title, sizeof page.title, headerText != nullptr ? headerText : "", true);   // a title longer than the row (a deep folder path) keeps its end: the folder that is open
         page.up = false;
         const int onPage = std::clamp (count - first_, 0, per);
         page.count = firstRow + onPage;
@@ -723,7 +760,10 @@ private:
     }
 
     std::mutex openerMutex_;
+    std::atomic<bool> opening_ { false };
+    Origin pendingOrigin_ {};
     int pendingOpener_ = -1;
+    unsigned pendingContext_ = 0; // opener provenance, protected by openerMutex_ together with its id
     std::array<double, kMaxOpenerIds> lastOpenerMs_ {};
 
     std::unique_ptr<Items> items_;

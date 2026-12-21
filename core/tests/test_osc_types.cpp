@@ -74,7 +74,7 @@ struct Rig
 
     explicit Rig (bool withSample = true, const char* extraKey = nullptr, float extraValue = 0.0f)
     {
-        e = createSynthEngine();
+        e = createEngine();
         e->setParam (kParamMasterPolyphony, 8.0f);
         e->prepare (kSr, 256, qualityForTier (Tier::high));
         set (*e, "filter1.on", 0.0f);
@@ -188,7 +188,7 @@ TEST (osc_sample_type_pitch_and_level)
     CHECK_NEAR (hz, 440.0, 1.0);
 }
 
-// Slices: the imported mode plays nothing for a key below the slice root or beyond the last slice (the reference, m-560); the native mode clamps to the first / last slice
+// Slices: the imported mode plays nothing for a key below the slice root or beyond the last slice (the reference); the native mode clamps to the first / last slice
 TEST (osc_sample_slices_play_nothing_outside_the_key_range_in_the_imported_mode)
 {
     const auto level = [] (float law, int key)
@@ -370,7 +370,7 @@ TEST (osc_multisample_read_out_has_the_position)
     i.pack = "o";
     i.file = "inst/p.sfz";
     attachInstrument (c, 1, i, 1);
-    auto e = createSynthEngine();
+    auto e = createEngine();
     e->setParam (kParamMasterPolyphony, 8.0f);
     e->prepare (kSr, 256, qualityForTier (Tier::high));
     set (*e, "filter1.on", 0.0f);
@@ -414,7 +414,7 @@ TEST (osc_multisample_gain_is_ramped_per_sample)
 
     auto setupEngine = [&] ()
     {
-        auto e = createSynthEngine();
+        auto e = createEngine();
         e->setParam (kParamMasterPolyphony, 8.0f);
         e->setParam (kParamMasterVolume, 0.0f);
         e->prepare (static_cast<double> (rate), 256, qualityForTier (Tier::high));
@@ -586,7 +586,7 @@ TEST (osc_user_wavetable_plays_and_falls_back_to_the_saw)
     ref.pack = "test";
     ref.file = "t.wav";
     attachWavetable (c, 1, ref, "me", 2);
-    auto e = createSynthEngine();
+    auto e = createEngine();
     e->prepare (kSr, 256, qualityForTier (Tier::high));
     set (*e, "filter1.on", 0.0f);
     set (*e, "master.volume", 0.0f);
@@ -621,7 +621,7 @@ TEST (osc_warps_odd_even_and_filter)
         return;
     auto run = [] (const char* type, float amount)
     {
-        auto e = createSynthEngine();
+        auto e = createEngine();
         e->prepare (kSr, 256, qualityForTier (Tier::high));
         set (*e, "filter1.on", 0.0f);
         set (*e, "master.volume", 0.0f);
@@ -668,7 +668,7 @@ TEST (osc_spectral_morph_vectors)
         return;
     auto run = [] (float type, float amount)
     {
-        auto e = createSynthEngine();
+        auto e = createEngine();
         e->prepare (kSr, 256, qualityForTier (Tier::high));
         set (*e, "filter1.on", 0.0f);
         set (*e, "master.volume", 0.0f);
@@ -712,6 +712,21 @@ TEST (wavetable_bank_memory)
     CHECK_EQ (synth::Wavetable::size (17), 256);   // the floor of 256 samples per level
 }
 
+// a table whose build failed (out of memory) is settled, so nothing waits for it, and the next host-thread ensure builds it
+TEST (builtin_table_that_failed_to_build_is_built_by_the_next_ensure)
+{
+    synth::resetBuiltinBankForTests();
+    synth::failBuiltinBuildsForTests (1);
+    synth::ensureBuiltinWavetables (1u << 5);
+    CHECK (synth::builtinWavetableIfReady (5) == nullptr);
+    CHECK (synth::builtinWavetableSettled (5));
+    synth::requestBuiltinWavetable (0, 5);   // the audio thread's request does not retry
+    CHECK (synth::builtinWavetableIfReady (5) == nullptr);
+    synth::ensureBuiltinWavetables (1u << 5);
+    CHECK (synth::builtinWavetableIfReady (5) != nullptr);
+    synth::resetBuiltinBankForTests();
+}
+
 // the lazy bank (Quality::lazyTables): a table is built when it is first chosen; the audio thread reads a finished table by an atomic pointer and never a substitute
 TEST (lazy_wavetable_bank_ready_and_same)
 {
@@ -739,7 +754,7 @@ struct HeldNoteRun
     std::vector<float> out;
     HeldNoteRun (float firstTable, bool lazy)
     {
-        eng = createSynthEngine();
+        eng = createEngine();
         set ("osc1.wavetable", firstTable);
         set ("osc2.on", 0.0f);
         set ("filter1.on", 0.0f);
@@ -901,7 +916,7 @@ TEST (osc_filter_warps_keep_an_absolute_inharmonic_floor)
     for (float type : { 25.0f, 26.0f })
         for (float amount : { 25.0f, 50.0f })
         {
-            auto e = createSynthEngine();
+            auto e = createEngine();
             e->prepare (kSr, 256, qualityForTier (Tier::high));
             set (*e, "filter1.on", 0.0f);
             set (*e, "master.volume", 0.0f);
@@ -925,7 +940,7 @@ namespace
 {
 std::vector<float> plainRender (const std::vector<std::pair<const char*, float>>& keys, int note, double seconds, std::function<void (IEngine&, size_t)> midBlock = {}, size_t block = 256)
 {
-    auto e = createSynthEngine();
+    auto e = createEngine();
     e->setParam (kParamMasterPolyphony, 8.0f);
     e->prepare (kSr, 256, qualityForTier (Tier::high));
     set (*e, "filter1.on", 0.0f);
@@ -985,7 +1000,7 @@ TEST (osc_frame_remap_rise_and_fall)
 // 07 7a.2: the X|Y control keys are claimed by the engine
 TEST (osc_xy_keys_are_claimed)
 {
-    auto e = createSynthEngine();
+    auto e = createEngine();
     for (const char* osc : { "osc1", "osc2", "osc3" })
     {
         for (const char* suffix : { "gran.y_axis", "gran.xy_y", "spec.y_axis", "spec.xy_y" })
@@ -1345,7 +1360,7 @@ TEST (osc_choke_groups_work_across_voices)
         i.pack = "o";
         i.file = "inst/p.sfz";
         attachInstrument (c, 1, i, 1);
-        auto e = createSynthEngine();
+        auto e = createEngine();
         e->setParam (kParamMasterPolyphony, 8.0f);
         e->prepare (kSr, 256, qualityForTier (Tier::high));
         set (*e, "filter1.on", 0.0f);
@@ -1493,7 +1508,7 @@ TEST (spectral_start_ledger_runs_with_the_control_grid_only_at_tier_low)
 {
     auto ticksOf = [] (const Quality& q, int block, bool& enabled)
     {
-        auto engine = createSynthEngine();
+        auto engine = createEngine();
         engine->prepare (44100.0, 512, q);
         std::vector<float> l (512), r (512);
         for (int done = 0; done < 1280; done += block)
@@ -1543,7 +1558,7 @@ struct SpecRig
     /** `q` is tier low with the stagger on or off; osc1 is the Spectral oscillator on a 2 s sine, no envelope attack, no filter; `liftUnisonCap`: unison 4 (the low tier's cap is 3). */
     SpecRig (const Quality& q, int unison, int polyphony = 8, bool liftUnisonCap = false, bool killFirst = false)
     {
-        e = createSynthEngine();
+        e = createEngine();
         e->setParam (kParamMasterPolyphony, static_cast<float> (polyphony));
         e->prepare (kSpecSr, 512, q);
         if (liftUnisonCap)
@@ -1882,7 +1897,7 @@ TEST (spectral_key61_900us_16_note_chord_start_bound)
     {
         MemoryContentStore store;
         StateContent content;
-        auto e = createSynthEngine();
+        auto e = createEngine();
         e->setParam (kParamMasterPolyphony, 8.0f);
         e->prepare (kSpecSr, 512, key61Quality());
         set (*e, "filter1.on", 0.0f);
@@ -1942,7 +1957,7 @@ TEST (spectral_key61_900us_16_note_chord_start_bound)
     {
         MemoryContentStore store;
         StateContent content;
-        auto e = createSynthEngine();
+        auto e = createEngine();
         e->setParam (kParamMasterPolyphony, 8.0f);
         e->prepare (kSpecSr, 512, key61Quality());
         set (*e, "filter1.on", 0.0f);
@@ -2005,7 +2020,7 @@ TEST (sample_loop_exit_leaves_loop_on_release)
     {
         MemoryContentStore store;
         StateContent content;
-        auto e = createSynthEngine();
+        auto e = createEngine();
         e->setParam (kParamMasterPolyphony, 8.0f);
         e->prepare (kSr, 256, qualityForTier (Tier::high));
         store.add ("test", "sine.wav", risingSineWav (437.0, 0.8, 44100, 2.0)); // 437 Hz: 0.4 s of loop is 174.8 periods, not whole ones
@@ -2156,7 +2171,7 @@ TEST (imported_multisample_classic_unison_velocity_release_timbre_and_warp)
 
     auto makeMsEngine = [&] (float law, float velOverride, float timbre, int uniVoices, float spread, int warpType, float warpAmt)
     {
-        auto e = createSynthEngine();
+        auto e = createEngine();
         e->setParam (kParamMasterPolyphony, 8.0f);
         e->prepare (kSr, 256, qualityForTier (Tier::high));
         set (*e, "filter1.on", 0.0f);
@@ -2213,7 +2228,7 @@ TEST (imported_multisample_classic_unison_velocity_release_timbre_and_warp)
     CHECK_NEAR (dbMid - dbEarly, -16.0, 0.5); // one fifth of the -80 dB release
     CHECK (rmsOfRange (outCls.l, 29000, 33000) < 1.0e-4); // cuts off at 0.10 + 0.50 = 0.60 s
 
-    // 2. The classic velocity law of an instrument without amp_veltrack is the power 2 of the velocity (-11.90 dB at 64/127; source m-322) vs native linear (-5.95 dB).
+    // 2. The classic velocity law of an instrument without amp_veltrack is the power 2 of the velocity (-11.90 dB at 64/127) vs native linear (-5.95 dB).
     auto eVel127 = makeMsEngine (1.0f, 1.0f, 0.0f, 1, 0.0f, 0, 0.0f);
     auto eVel64 = makeMsEngine (1.0f, 1.0f, 0.0f, 1, 0.0f, 0, 0.0f);
     const Out ov127 = renderNote (*eVel127, 60, 1.0f, 0.45, 0.50);
@@ -2258,7 +2273,7 @@ TEST (imported_multisample_picks_the_zone_by_the_key_after_the_oscillator_transp
     // key 66 with an octave up: the imported mode takes the zone of key 78 (the high one, 330 Hz at key 84 -> 233 Hz), the native mode keeps the zone of key 66 (220 Hz at key 60 -> 622 Hz)
     const auto frequency = [&] (float law)
     {
-        auto e = createSynthEngine();
+        auto e = createEngine();
         e->setParam (kParamMasterPolyphony, 8.0f);
         e->prepare (kSr, 256, qualityForTier (Tier::high));
         set (*e, "filter1.on", 0.0f);
@@ -2289,8 +2304,8 @@ TEST (imported_multisample_picks_the_zone_by_the_key_after_the_oscillator_transp
 }
 
 // The imported velocity layer: the source picks it by round (v * 127 / 128) of the velocity after the preset's velocity curve, so the velocity above 64 that equals a layer's
-// hivel + 1 still plays that layer (reference: velocity 101 of a layer 1-100 / 101-127 instrument plays the lower layer, 102 the upper, 64 of a 0-63 / 64-127 instrument the upper;
-// m-322); a velocity curve that lifts velocity 64 to the top plays the upper layer.
+// hivel + 1 still plays that layer (reference: velocity 101 of a layer 1-100 / 101-127 instrument plays the lower layer, 102 the upper, 64 of a 0-63 / 64-127 instrument the upper);
+// a velocity curve that lifts velocity 64 to the top plays the upper layer.
 TEST (imported_multisample_picks_the_velocity_layer_by_the_curved_velocity)
 {
     MemoryContentStore store;
@@ -2315,7 +2330,7 @@ TEST (imported_multisample_picks_the_velocity_layer_by_the_curved_velocity)
             d.x = 1.0f; d.y = 1.0f;
             c.velocityCurve = { a, b, d };
         }
-        auto e = createSynthEngine();
+        auto e = createEngine();
         e->setParam (kParamMasterPolyphony, 8.0f);
         e->prepare (kSr, 256, qualityForTier (Tier::high));
         set (*e, "filter1.on", 0.0f);
@@ -2347,7 +2362,7 @@ TEST (imported_multisample_picks_the_velocity_layer_by_the_curved_velocity)
     CHECK_NEAR (frequency (64, true), 330.0, 8.0);
 }
 
-// Item 1 (m-329): Imported Granular uses kGranularGain without the spurious +4.90 dB trim (matches Sample at 0% window within < 0.3 dB);
+// Item 1: Imported Granular uses kGranularGain without the spurious +4.90 dB trim (matches Sample at 0% window within < 0.3 dB);
 // LFO smooth initializes at the LFO start value under classicMatrixTransfer, Smooth > 800 ms stretches for 90..100%, and LFO rate mod follows fourth-root / 42-step laws.
 TEST (imported_granular_unity_gain_and_classic_lfo_smooth_and_rate_modulation)
 {
@@ -2362,7 +2377,7 @@ TEST (imported_granular_unity_gain_and_classic_lfo_smooth_and_rate_modulation)
 
     auto renderRms = [&] (const StateContent& cs, float oscType, float law)
     {
-        auto e = createSynthEngine();
+        auto e = createEngine();
         e->prepare (kSr, 256, qualityForTier (Tier::high));
         set (*e, "filter1.on", 0.0f);
         set (*e, "master.velocity_track", 0.0f);
@@ -2413,7 +2428,7 @@ TEST (imported_granular_unity_gain_and_classic_lfo_smooth_and_rate_modulation)
     // LFO Smooth start & > 800 ms stretch + BeatSync / Free-Hz rate modulation under matrix.classic_transfer == 1.
     auto runLfo = [&] (float classic, float smoothTime, float sync, float rateHz, float macroModAmt)
     {
-        auto e = createSynthEngine();
+        auto e = createEngine();
         e->prepare (kSr, 256, qualityForTier (Tier::high));
         set (*e, "filter1.on", 0.0f);
         set (*e, "master.velocity_track", 0.0f);
@@ -2549,7 +2564,7 @@ TEST (libosc_granular_filter_warps_are_fixed_hz_one_pole)
 
     auto measureRmsDb = [&] (int key, int warpType, float warpAmt)
     {
-        auto e = createSynthEngine();
+        auto e = createEngine();
         e->prepare (kSr, 256, qualityForTier (Tier::high));
         set (*e, "filter1.on", 0.0f);
         set (*e, "master.velocity_track", 0.0f);
@@ -2606,7 +2621,7 @@ TEST (imported_sample_and_multisample_dist_tube_sees_raw_sample_amplitude)
     // while native (law=0) keeps the unscaled postWarp path (non-classic kDistTube).
     auto runSample = [&] (float law, float tubePct)
     {
-        auto e = createSynthEngine();
+        auto e = createEngine();
         e->prepare (kSr, 256, qualityForTier (Tier::high));
         set (*e, "filter1.on", 0.0f);
         set (*e, "master.velocity_track", 0.0f);
@@ -2647,7 +2662,7 @@ TEST (imported_sample_and_multisample_dist_tube_sees_raw_sample_amplitude)
     // matching the SampleOsc raw-sample curve (+2.96 dB at 50%, +8.60 dB at 100%).
     auto runMs = [&] (int vel, float tubePct)
     {
-        auto e = createSynthEngine();
+        auto e = createEngine();
         e->prepare (kSr, 256, qualityForTier (Tier::high));
         set (*e, "filter1.on", 0.0f);
         set (*e, "master.velocity_track", 0.0f);
@@ -2693,7 +2708,7 @@ TEST (imported_am_rm_slot_scaling_sub_kpulse_and_sample_pd)
     {
         auto renderOne = [&] (float wPct)
         {
-            auto e = createSynthEngine();
+            auto e = createEngine();
             e->prepare (kSr, 256, qualityForTier (Tier::high));
             set (*e, "filter1.on", 0.0f);
             set (*e, "master.velocity_track", 0.0f);
@@ -2743,7 +2758,7 @@ TEST (imported_am_rm_slot_scaling_sub_kpulse_and_sample_pd)
         return 20.0 * std::log10 (rmsOfRange (mod, 4800, 20000) / rmsOfRange (base, 4800, 20000));
     };
 
-    // 1. Sample kAM_SUB (type 69) with Sub Sine (frame 0): Slot 1 gives +3.08 dB (1 + 1.4375*sin), Slot 2 gives +5.22 dB (1 + 2.156*sin; the Sub source factor 0.7267, m-411); native (law=0) attenuates.
+    // 1. Sample kAM_SUB (type 69) with Sub Sine (frame 0): Slot 1 gives +3.08 dB (1 + 1.4375*sin), Slot 2 gives +5.22 dB (1 + 2.156*sin; the Sub source factor 0.7267); native (law=0) attenuates.
     CHECK_NEAR (runSampleSub (1, true, 0, 0, 69, 100.0f), 3.08, 0.25);
     CHECK_NEAR (runSampleSub (1, true, 0, 1, 69, 100.0f), 5.22, 0.25);
     CHECK (runSampleSub (0, false, 0, 0, 69, 100.0f) < -1.0);
@@ -2773,7 +2788,7 @@ TEST (imported_multisample_zone_uses_static_transpose_and_self_pd_displaces_the_
 
     auto render = [&] (float transpose, float tuneCents, float selfPdPct)
     {
-        auto e = createSynthEngine();
+        auto e = createEngine();
         e->prepare (kSr, 256, qualityForTier (Tier::high));
         set (*e, "filter1.on", 0.0f);
         set (*e, "master.velocity_track", 0.0f);
@@ -2832,10 +2847,10 @@ TEST (imported_multisample_zone_follows_the_master_transpose)
     attachInstrument (c, 1, ref, 2);
 
     // key 84 with the master transpose -12: the note sounds at key 72; the imported mode takes the zone of key 72 (the low one, 220 Hz at key 60 -> 440 Hz), the native mode keeps the zone of key 84
-    // (330 Hz at key 84 played at 72 -> 165 Hz); on the source h-brass at note 60 with the transpose -12 plays the zone of key 48 (m-514)
+    // (330 Hz at key 84 played at 72 -> 165 Hz); on the source h-brass at note 60 with the transpose -12 plays the zone of key 48
     const auto frequency = [&] (float law)
     {
-        auto e = createSynthEngine();
+        auto e = createEngine();
         e->setParam (kParamMasterPolyphony, 8.0f);
         e->prepare (kSr, 256, qualityForTier (Tier::high));
         set (*e, "filter1.on", 0.0f);

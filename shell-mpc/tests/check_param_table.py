@@ -4,8 +4,8 @@
 """Check the host parameter table of the built plugin against shell-mpc/host_list.inc and docs/params.json.
 
 usage:
-  check_param_table.py --engine-count [--host-list FILE]
-      print the number of engine parameters at the head of the host list (the index of the first display parameter)
+  check_param_table.py --round-trip-mask [--host-list FILE]
+      print one character per host index: S for strict comparison, D for live display
   check_param_table.py DUMP_JSON PARAMS_JSON SHORT_NAME_FILTER [--host-list FILE]
       DUMP_JSON          output of `host_sim <plugin> dump`
       PARAMS_JSON        docs/params.json
@@ -13,18 +13,24 @@ usage:
 Checks: the host sees exactly one parameter per line of the host list; an engine line carries the name docs/params.json gives its key;
 the pad pressure and overlay lines carry their fixed names; the plugin identity and the Init program.
 Prints nothing on success; one line per failure and exit 1 otherwise."""
-import argparse, json, re, subprocess, sys
+import argparse, json, subprocess, sys
+from pathlib import Path
 
-FIXED = {("HOST_PAD", "0"): "Pad Pressure", ("HOST_PAD", "1"): "Pad Pressure Amount", ("HOST_OVERLAY", ""): "Overlay Instance"}
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
+from host_references import host_entries
+
+FIXED = {("HOST_PAD", "0"): "Pad Pressure", ("HOST_PAD", "1"): "Pad Pressure Amount", ("HOST_OVERLAY", ""): "Overlay Instance", ("HOST_RESERVED", ""): "Reserved"}
 IDENTITY = (("name", "SynthyBoy"), ("vendor", "Safian"), ("uid", "SfSB"), ("isInstrument", True), ("numInputs", 0), ("numOutputs", 2))
 
 
+# Match the saved-state boundary in play_restore_host.cpp. The reserved slot is strict too.
+LIVE = {"HOST_NATIVE", "HOST_OVERLAY", "HOST_Q"}
+
+
 def host_list(path):
-    rows = []
-    for line in open(path, encoding="utf-8"):
-        m = re.match(r'(HOST_[A-Z_]+)\s*\(\s*"?([^")]*)"?', line)
-        if m:
-            rows.append((m.group(1), m.group(2).strip()))
+    rows = [(kind, arg) for kind, arg, _ in host_entries(path)]
+    if not rows or rows[0][0] != "HOST_RESERVED" or rows.count(("HOST_RESERVED", "")) != 1:
+        raise ValueError(f"{path}: expected one reserved slot at host index 0")
     return rows
 
 
@@ -32,12 +38,14 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("files", nargs="*")
     ap.add_argument("--host-list", default="shell-mpc/host_list.inc")
-    ap.add_argument("--engine-count", action="store_true")
+    ap.add_argument("--round-trip-mask", action="store_true")
     args = ap.parse_args()
-    rows = host_list(args.host_list)
-    head = next((i for i, r in enumerate(rows) if r[0] != "HOST_ENGINE"), len(rows))
-    if args.engine_count:
-        print(head)
+    try:
+        rows = host_list(args.host_list)
+    except (OSError, ValueError) as error:
+        ap.error(str(error))
+    if args.round_trip_mask:
+        print("".join("D" if kind in LIVE else "S" for kind, _ in rows))
         return 0
     if len(args.files) != 3:
         ap.error("DUMP_JSON PARAMS_JSON SHORT_NAME_FILTER are required")

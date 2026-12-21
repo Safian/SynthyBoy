@@ -8,6 +8,8 @@
 #pragma once
 
 #include <string>
+#include <string_view>
+#include "external_matrix_model.h"
 
 #include "output_stage.h"
 #include "pad_pressure.h"
@@ -22,6 +24,7 @@ struct ChunkMembers
 {
     int program = 0;
     std::string programName;
+    std::string localModIdentity;
     int playSel[play::kGroups] = {};
     int tabView[tabview::kFields] = {};
     bool outputLimiter = false;
@@ -49,9 +52,22 @@ inline std::string composeStateChunk (const std::string& stateText, const ChunkM
     play::appendPlayMembers (out, m.playSel);
     tabview::appendTabViewMember (out, m.tabView);
     appendOutputLimiterMember (out, m.outputLimiter);
+    if(validLocalIdentity(m.localModIdentity))out+=",\"localModIdentity\":\""+m.localModIdentity+"\"";
     appendPadPressureMembers (out, m.padPressure, m.padPressureAmount);
     out.append (stateText, close, std::string::npos);   // the closing brace (and whatever followed it)
     return out;
 }
 
+inline std::string localModIdentityFromChunk(const void* data,size_t size)
+{
+    if(!data||!size)return {};
+    const std::string_view text(static_cast<const char*>(data),size);
+    constexpr std::string_view field=",\"localModIdentity\":\"";
+    const auto at=text.rfind(field);
+    if(at==std::string_view::npos)return {};
+    const auto start=at+field.size(),end=text.find('"',start);
+    if(end==std::string_view::npos||end-start>64)return {};
+    std::string key(text.substr(start,end-start));
+    return validLocalIdentity(key)?key:std::string{};
+}
 } // namespace synthyboy_mpc

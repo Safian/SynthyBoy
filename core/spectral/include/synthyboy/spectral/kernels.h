@@ -102,11 +102,20 @@ int findPeaks (const float* m, int n, float top, int* peaks, int maxPeaks, bool 
 /** The bins from .. to (inclusive) move by `offset` to the output bins (kept to 1 .. n - 1): where the magnitude is above what the output bin holds it replaces it, with the frequency
     scaled by r (+ shiftRad) and the phase: the placing of one peak region in shapeFrame (). */
 void placeRegion (const float* mag, const float* freq, const float* theta, float* om, float* of, float* oth, int from, int to, int offset, float r, float shiftRad, int n, bool neon) noexcept;
+/** Move the whole lobe by the pitch change of its partial. A frequency outside the
+    peak bin cannot reliably locate this partial (for example after a warp). */
+inline double peakTarget (int centre, float frequency, double r, double shiftBins, double binsPerRadian) noexcept
+{
+    const double bin = static_cast<double> (centre);
+    const double fractional = static_cast<double> (frequency) * binsPerRadian - bin;
+    const double target = bin * r + shiftBins;
+    return fractional >= -0.5 && fractional <= 0.5 ? target + fractional * (r - 1.0) : target;
+}
+
 /** The placing of every peak region of a frame (the loop of shapeFrame () over the peaks): region i runs from the middle between the previous peak and this one to the middle between this one and
-    the next (the first from bin 1, the last to bin n - 1) and moves by lround (peak * r + shiftBins) - peak bins (placeRegion ()). The rounding is lround's (half away from zero) without the
-    library call. */
+    the next (the first from bin 1, the last to bin n - 1) and moves by lround (peakTarget) - peak bins (placeRegion ()). Zero binsPerRadian uses integer peak centres. */
 void placeAll (const float* mag, const float* freq, const float* theta, float* om, float* of, float* oth, const int* peaks, int numPeaks, double r, double shiftBins, float shiftRad, int n,
-               bool neon) noexcept;
+               bool neon, double binsPerRadian = 0.0) noexcept;
 } // namespace kernels
 } // namespace spectral
 } // namespace synthyboy

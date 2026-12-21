@@ -116,7 +116,7 @@ struct Profiler
 };
 #endif
 
-/** Flush-to-zero like the MPC plugin (shell-mpc/synthyboy_mpc.cpp): ARM FPSCR bit 24. */
+/** Flush-to-zero like the MPC plugin (shell-mpc/denormal_scope.h, used in shell-mpc/synthyboy_mpc_entry.inc): ARM FPSCR bit 24. */
 void enableFtz()
 {
 #if defined(__arm__)

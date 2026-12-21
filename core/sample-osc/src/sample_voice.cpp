@@ -17,13 +17,7 @@
  #define SB_SAMPLE_NEON 0
 #endif
 
-// The block kernel below and the per sample reference (renderFrame) must compute the same bits: no fused multiply-add in either, on any compiler / CPU (AArch64 always has it
-// and GCC / clang contract a * b + c by default).
-#if defined(__clang__)
- #pragma clang fp contract(off)
-#elif defined(__GNUC__)
- #pragma GCC optimize ("fp-contract=off")
-#endif
+// No fused multiply-add: -ffp-contract=off comes from synthyboy_apply_cxx_flags (root CMakeLists.txt).
 
 namespace synthyboy
 {
@@ -949,15 +943,28 @@ void SampleVoice::readFrame (float& outL, float& outR, double rateMult, double e
         }
         case LoopMode::pingPong:
         {
+            // a step longer than the loop folds over (triangle wave of period 2 * length), so the playhead stays inside
             if (dir > 0.0 && playhead_ >= lEnd)
             {
-                playhead_ = lEnd - (playhead_ - lEnd);
-                direction_ = -direction_;
+                const double m = lLen > 0.0 ? std::fmod (playhead_ - lEnd, 2.0 * lLen) : 0.0;
+                if (m < lLen)
+                {
+                    playhead_ = lEnd - m;
+                    direction_ = -direction_;
+                }
+                else
+                    playhead_ = lStart + (m - lLen);
             }
             else if (dir < 0.0 && playhead_ <= lStart)
             {
-                playhead_ = lStart + (lStart - playhead_);
-                direction_ = -direction_;
+                const double m = lLen > 0.0 ? std::fmod (lStart - playhead_, 2.0 * lLen) : 0.0;
+                if (m < lLen)
+                {
+                    playhead_ = lStart + m;
+                    direction_ = -direction_;
+                }
+                else
+                    playhead_ = lEnd - (m - lLen);
             }
             break;
         }

@@ -65,7 +65,7 @@ struct LatencyResult { int reported; double onset; };
 
 LatencyResult measureLatency (const Quality& q, const KV& cfg, const std::vector<std::pair<int, int>>& slots = {}, bool slotOn = true)
 {
-    auto e = createSynthEngine();
+    auto e = createEngine();
     e->setParam (kParamMasterPolyphony, 32.0f);
     e->prepare (kSr, 256, q);
     setParam (*e, "osc1.wavetable", 0.0f);
@@ -91,7 +91,7 @@ LatencyResult measureLatency (const Quality& q, const KV& cfg, const std::vector
 
 std::vector<float> renderDistPatch (const Quality& q, int distType, float mixPercent, bool distOn = true)
 {
-    auto e = createSynthEngine();
+    auto e = createEngine();
     e->setParam (kParamMasterPolyphony, 8.0f);
     e->prepare (44100.0, 256, q);
     setParam (*e, "filter1.on", 0.0f);

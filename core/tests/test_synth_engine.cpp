@@ -15,6 +15,7 @@
 #include "voice/classic_filter_gain.h"
 #include "synthyboy/engine.h"
 #include "synthyboy/fx_types.h"
+#include "synthyboy/midi_events.h"
 #include "synthyboy/state.h"
 #include "synthyboy/modulation.h"
 #include "test_runner.h"
@@ -26,7 +27,7 @@ namespace
 {
 std::unique_ptr<IEngine> make (double sr = 48000.0)
 {
-    auto e = createSynthEngine();
+    auto e = createEngine();
     e->setParam (kParamMasterPolyphony, 32.0f);
     e->prepare (sr, 256, qualityForTier (Tier::high));
     return e;
@@ -99,7 +100,7 @@ TEST (imported_amp_release_starts_at_note_off_and_pedal_up_inside_the_control_pe
         auto render = [=] (const std::vector<Event>& events, float attack = 0.0f, float release = 15.0f,
                            bool classicOsc = false)
         {
-            auto e = createSynthEngine();
+            auto e = createEngine();
             e->prepare (48000, 256, qualityForTier (tier));
             set (*e, "matrix.classic_transfer", 1.0f);
             set (*e, "osc1.unison.law", classicOsc ? 1.0f : 0.0f);
@@ -344,7 +345,7 @@ TEST (imported_oscillator_tune_modulation_stops_at_the_knob_end)
 }
 
 // An imported modulation envelope has the linear amplitude shape of the amplitude envelope: its output is the envelope value (sustain 50 percent gives 0.25, the sustain squared), not
-// the square of it; measured on a pitch route against the source (m-358).
+// the square of it; measured on a pitch route against the source.
 TEST (imported_modulation_envelope_output_is_linear_with_squared_sustain)
 {
     const auto render = [] (const char* source, float depth)
@@ -641,7 +642,7 @@ TEST (imported_filter_gain_tracks_the_modulated_cutoff_and_resonance)
 
 TEST (imported_ems_ladder_cutoff_modulation_spans_097_of_the_classic_range)
 {
-    // m-412: a cutoff slot of an imported EMS Ladder moves the cutoff 0.97 of the 135 semitones of the classic depth (level +0.59 / +0.49 dB at the full range, 0.0 at 0.97)
+    // A cutoff slot of an imported EMS Ladder moves the cutoff 0.97 of the 135 semitones of the classic depth (level +0.59 / +0.49 dB at the full range, 0.0 at 0.97)
     int emsModel = 22, emsStyle = 0;
     for (int m = filters::kFirstExtraModel; m <= filters::kLastExtraModel; ++m)
         for (int s = 0; s < filters::extraModelStyleCount (m); ++s)
@@ -675,10 +676,10 @@ TEST (imported_ems_ladder_cutoff_modulation_spans_097_of_the_classic_range)
 
 TEST (imported_unison_at_the_tier_low_cap_takes_the_gain_of_the_uncapped_law)
 {
-    // m-413: an imported oscillator with 7 unison voices at the tier low cap of 3 is as loud as the uncapped one (the lead osc2: -1.25 dB before, within 0.4 dB after, at 3 / 4 / 5 / 6 / 7 voices)
+    // An imported oscillator with 7 unison voices at the tier low cap of 3 is as loud as the uncapped one (the lead osc2: -1.25 dB before, within 0.4 dB after, at 3 / 4 / 5 / 6 / 7 voices)
     auto level = [&] (int voices, Tier tier, int cap)
     {
-        auto e = createSynthEngine();
+        auto e = createEngine();
         e->setParam (kParamMasterPolyphony, 32.0f);
         e->prepare (48000.0, 256, qualityForTier (tier));
         static_cast<synth::SynthEngine*> (e.get())->setLowTierUnisonCap (cap);
@@ -703,7 +704,7 @@ TEST (imported_unison_at_the_tier_low_cap_takes_the_gain_of_the_uncapped_law)
         }
         return 10.0 * std::log10 (std::max (power / 8.0, 1.0e-18));
     };
-    // m-422: the reference at the same oscillator (Super mode, detune knob 0.1585 of range 3, blend 75, spread 100, random phase): level of U voices over the 3 voice level (left channel RMS)
+    // The reference at the same oscillator (Super mode, detune knob 0.1585 of range 3, blend 75, spread 100, random phase): level of U voices over the 3 voice level (left channel RMS)
     // 2 / 4 / 5 / 6 / 7 voices +1.60 / +2.68 / +1.97 / +3.71 / +2.58 dB; the capped native level of an even count (two voices under the cap) follows it as the odd counts do
     struct RefStep { int voices; double over3; };
     const RefStep reference[] = { { 4, 2.68 }, { 5, 1.97 }, { 6, 3.71 }, { 7, 2.58 } };
@@ -730,8 +731,8 @@ TEST (imported_unison_at_the_tier_low_cap_takes_the_gain_of_the_uncapped_law)
 // The source ids of the engine are the choice values of modNN.source: the order of the table must not change under it.
 TEST (preset_batch_matches_single_parameter_writes)
 {
-    auto batch = createSynthEngine();
-    auto individual = createSynthEngine();
+    auto batch = createEngine();
+    auto individual = createEngine();
     auto values = ParamValues::defaults();
     const auto* table = paramTable();
     for (size_t i = 0; i < paramCount(); ++i)
@@ -745,10 +746,10 @@ TEST (preset_batch_matches_single_parameter_writes)
         CHECK_EQ (batch->getParam (table[i].id), individual->getParam (table[i].id));
 }
 
-// The mute / solo masks are part of a preset: setPresetParams applies them (ParamValues::defaults() carries none and clears them), and the single/clear calls keep their meaning.
+// The mute / solo masks are part of a preset: setPresetParams applies them (ParamValues::defaults() carries none and clears them), and replacing both masks is the same path used by the host.
 TEST (preset_params_apply_the_mixer_masks)
 {
-    auto e = createSynthEngine();
+    auto e = createEngine();
     auto values = ParamValues::defaults();
     values.mixerMute = 0x201u;   // Osc 1 and Master
     values.mixerSolo = 0x008u;   // Osc 4
@@ -759,13 +760,11 @@ TEST (preset_params_apply_the_mixer_masks)
         CHECK_EQ (e->mixerMute (s), s == 0 || s == 9);
         CHECK_EQ (e->mixerSolo (s), s == 3);
     }
-    e->setMixerMute (4, true);
-    e->setMixerSolo (4, true);
+    e->setMixerMasks (values.mixerMute | (1u << 4), values.mixerSolo | (1u << 4));
     CHECK (e->mixerMute (4) && e->mixerSolo (4) && e->mixerMute (0) && e->mixerSolo (3));
-    e->clearMixerSolo();
+    e->setMixerMasks (values.mixerMute | (1u << 4), 0);
     CHECK (! e->mixerSolo (3) && ! e->mixerSolo (4) && e->mixerMute (4) && e->mixerMute (9));
-    e->setMixerSolo (2, true);
-    e->clearMixerMute();
+    e->setMixerMasks (0, 1u << 2);
     CHECK (! e->mixerMute (4) && ! e->mixerMute (9) && e->mixerSolo (2));
     e->setMixerMasks (0xfffffc00u, 0xfffffc00u);   // out-of-range bits are dropped
     for (int s = 0; s < 10; ++s)
@@ -785,10 +784,89 @@ TEST (source_ids_match_the_table)
                                "rlfo3", "rlfo4", "macro1", "macro2", "macro3", "macro4", "velocity", "note", "aftertouch", "pitch_wheel", "mod_wheel", "random",
                                "macro5", "macro6", "macro7", "macro8", "lfo9", "lfo10", "lift", "slide", "oct_note", "poly_aftertouch", "stereo", "voice_index",
                                "voice_mod1", "voice_mod2", "osc_a", "osc_b", "osc_c", "osc_d", "noise", "filter1", "filter2", "active_voices", "note_on_alt1",
-                               "note_on_alt2", "note_on_rand2", "note_on_rand_discrete", "release_velocity", "expression_x", "fixed", "rlfo1_y", "rlfo2_y", "rlfo3_y", "rlfo4_y" };
+                               "note_on_alt2", "note_on_rand2", "note_on_rand_discrete", "release_velocity", "expression_x", "fixed", "rlfo1_y", "rlfo2_y", "rlfo3_y", "rlfo4_y",
+                               "macro9", "macro10", "macro11", "macro12", "macro13", "macro14", "macro15", "macro16" };
     CHECK_EQ (modSourceCount(), sizeof expected / sizeof expected[0]);
     for (size_t i = 0; i < modSourceCount() && i < sizeof expected / sizeof expected[0]; ++i)
         CHECK (std::string (modSourceTable()[i].key) == expected[i]);
+}
+
+// Exercise source ids on both sides of the old 64-bit limit, including idle readout and a modulation cascade.
+TEST (all_macros_have_live_values_and_high_macros_can_be_lfo_destinations)
+{
+    auto e = make();
+    float left[256] = {}, right[256] = {};
+    for (int m = 1; m <= kNumMacros; ++m)
+    {
+        const std::string key = "macro." + std::to_string (m);
+        set (*e, key.c_str(), static_cast<float> (m * 5));
+    }
+    LiveValues live;
+    e->copyReadout (live);
+    for (int b = 0; b < 8; ++b)
+        e->process (nullptr, 0, left, right, 256);
+    CHECK (e->copyReadout (live));
+    for (int m = 1; m <= kNumMacros; ++m)
+        CHECK_NEAR (live.source[synth::srcMacro (m - 1) - 1], m * 0.05f, 1.0e-5f);
+
+    // LFO -> macro 16 -> oscillator level and filter cutoff. The macro stays at its base knob value.
+    set (*e, "macro.16", 0);
+    set (*e, "lfo1.rate", 4);
+    set (*e, "mod01.source", srcChoice ("lfo1"));
+    set (*e, "mod01.destination", dstChoice ("macro.16"));
+    set (*e, "mod01.amount", 100);
+    set (*e, "mod02.source", srcChoice ("macro16"));
+    set (*e, "mod02.destination", dstChoice ("osc1.level"));
+    set (*e, "mod02.amount", -80);
+    set (*e, "mod03.source", srcChoice ("macro16"));
+    set (*e, "mod03.destination", dstChoice ("filter1.cutoff"));
+    set (*e, "mod03.amount", -50);
+    const int targets[] = { findParamIndex (hashKey ("osc1.level")), findParamIndex (hashKey ("filter1.cutoff")) };
+    e->setReadoutTargets (targets, 2);
+    Event note = sbtest::noteOn (0, 60, 1.0f);
+    float minMacro = 1, maxMacro = 0;
+    float minTarget[2] = { 1.0e9f, 1.0e9f }, maxTarget[2] = { -1.0e9f, -1.0e9f };
+    for (int b = 0; b < 200; ++b)
+    {
+        e->process (b == 0 ? &note : nullptr, b == 0 ? 1 : 0, left, right, 256);
+        e->copyReadout (live);
+        const float v = live.source[synth::srcMacro (15) - 1];
+        minMacro = std::min (minMacro, v);
+        maxMacro = std::max (maxMacro, v);
+        for (int t = 0; t < 2; ++t)
+        {
+            minTarget[t] = std::min (minTarget[t], live.target[t]);
+            maxTarget[t] = std::max (maxTarget[t], live.target[t]);
+        }
+    }
+    CHECK (maxMacro - minMacro > 0.3f);
+    CHECK (maxTarget[0] - minTarget[0] > 0.01f);
+    CHECK (maxTarget[1] - minTarget[1] > 0.01f);
+    CHECK_EQ (e->getParam (hashKey ("macro.16")), 0.0f);
+}
+
+TEST (high_macro_cycle_detection_and_aux_source_mask)
+{
+    ParamValues base = ParamValues::defaults();
+    const auto setRoute = [&] (int slot, int src, const char* dest, int aux = 0)
+    {
+        const auto sp = modSlotParams (slot);
+        base.plain[sp.source] = static_cast<float> (src);
+        base.plain[sp.destination] = dstChoice (dest);
+        base.plain[sp.amount] = 50;
+        base.plain[sp.auxSource] = static_cast<float> (aux);
+    };
+    setRoute (0, synth::srcMacro (9), "macro.16");
+    setRoute (1, synth::srcMacro (15), "macro.10"); // would complete a cycle: rejected
+    setRoute (2, synth::srcMacro (15), "osc1.level", synth::srcMacro (14));
+    setRoute (3, synth::srcMacro (15), "macro.16"); // self route: rejected
+    synth::ModMatrix matrix;
+    matrix.compile (base.plain);
+    CHECK_EQ (matrix.size(), 2);
+    CHECK (matrix.sourceMask().test (synth::srcMacro (15)));
+    CHECK (matrix.sourceMask().test (synth::srcMacro (14)));
+    CHECK (matrix.globalSourceMask().test (synth::srcMacro (9)));
+    CHECK (!matrix.globalSourceMask().test (synth::srcMacro (15)));
 }
 
 // Random patches, matrix wiring and notes must never produce NaN, Inf or a runaway level.
@@ -905,7 +983,7 @@ TEST (engine_rt_sequence_is_finite)
     const int numBlocks = sbtest::quickScaled ("engine rt sequence, blocks per tier", 1500, 300);
     for (const Tier tier : { Tier::low, Tier::high })
     {
-        auto e = createSynthEngine();
+        auto e = createEngine();
         e->setParam (kParamMasterPolyphony, 32.0f);
         e->prepare (48000.0, 128, qualityForTier (tier));
         static float left[128], right[128];
@@ -1316,11 +1394,13 @@ TEST (every_added_area_has_an_audible_probe)
     struct Set { const char* key; float v; };
     struct Probe { const char* bit; std::vector<Set> common; const char* key; float off, on; int note; };
     const std::vector<Probe> probes = {
+        { "macros916", { { "mod01.source", srcChoice ("macro16") }, { "mod01.destination", dstChoice ("osc1.level") }, { "mod01.amount", 80 } }, "macro.16", 0, 100, 60 },
+        { "macros916_aux", { { "mod01.source", srcChoice ("macro9") }, { "macro.9", 100 }, { "mod01.aux_source", srcChoice ("macro16") }, { "mod01.destination", dstChoice ("osc1.level") }, { "mod01.amount", 80 } }, "macro.16", 0, 100, 60 },
         { "macros58", { { "mod01.source", srcChoice ("macro5") }, { "mod01.destination", dstChoice ("osc1.level") }, { "mod01.amount", 80 } }, "macro.5", 0, 100, 60 },
         { "lfo910", { { "mod01.source", srcChoice ("lfo9") }, { "mod01.destination", dstChoice ("osc1.level") }, { "mod01.amount", 80 }, { "lfo9.rate", 3 } }, "mod01.amount", 0, 80, 60 },
         { "mod_sources_extra", { { "mod01.source", srcChoice ("oct_note") }, { "mod01.destination", dstChoice ("osc1.level") } }, "mod01.amount", 0, 90, 66 },
         { "aux_source", { { "mod01.source", srcChoice ("macro1") }, { "mod01.destination", dstChoice ("osc1.level") }, { "mod01.amount", 80 }, { "macro.1", 100 }, { "mod01.aux_source", srcChoice ("macro2") } }, "macro.2", 0, 100, 60 },
-        { "env1_toggle", { { "env1.attack", 400 }, { "osc1.destination", 3 } }, "osc1.env1", 1, 0, 60 },
+        { "env1_toggle", { { "env1.attack", 400 }, { "osc1.destination", 3 } }, "osc1.env", 1, 0, 60 },
         { "bend_down_range", { { "master.bend_down_link", 0 } }, "master.bend_down_range", 2, 12, -1 },
         { "stereo_spread", { { "osc1.unison.voices", 4 }, { "osc1.unison.detune", 40 } }, "master.stereo_spread", 100, 0, 60 },
         { "warp2", { { "osc1.warp2.type", 1 } }, "osc1.warp2.amount", 0, 80, 60 },
@@ -1758,6 +1838,75 @@ TEST (key_clip_player_launches_on_the_next_point_of_the_quantise_grid)
     CHECK (rmsOf (at.l, 4800, 7900) > 0.001);
 }
 
+TEST (key_clip_player_reconciles_the_sounding_key_when_a_pending_launch_is_cancelled)
+{
+    // At 120 BPM the grid points are 6000 samples apart. B never reaches its launch point.
+    for (bool releaseA : { false, true })
+    {
+        auto clip = make();
+        setClip (*clip, 48, { 60 });
+        set (*clip, "clip.quantize", 0.25f);
+        set (*clip, "env1.release", 5.0f);
+        std::vector<Event> events {
+            sbtest::noteOn (0, 48), sbtest::noteOn (2000, 55),
+            sbtest::noteOff (3000, releaseA ? 48 : 55),
+        };
+        if (releaseA)
+            events.push_back (sbtest::noteOff (4000, 55));
+        const auto played = sbtest::render (*clip, events, 12000, 256);
+        CHECK (rmsOf (played.left, 4400, 5800) > 0.001);
+
+        if (releaseA)
+            CHECK (rmsOf (played.left, 9000, 12000) < 1.0e-7);
+        else
+        {
+            auto uninterrupted = make();
+            setClip (*uninterrupted, 48, { 60 });
+            set (*uninterrupted, "clip.quantize", 0.25f);
+            set (*uninterrupted, "env1.release", 5.0f);
+            const auto held = sbtest::render (*uninterrupted, { sbtest::noteOn (0, 48) }, 12000, 256);
+            CHECK (played.left == held.left);
+            CHECK (played.right == held.right);
+        }
+    }
+}
+
+namespace
+{
+Event midiChannelStop (int frame, int channel, uint8_t controller)
+{
+    const uint8_t message[] { static_cast<uint8_t> (0xb0 | channel), controller, 0 };
+    Event event;
+    CHECK (translateMidiMessage (message, sizeof (message), frame, event));
+    return event;
+}
+} // namespace
+
+TEST (midi_channel_stop_cancels_pending_key_clip_launch_and_preserves_other_channel)
+{
+    for (uint8_t controller : { 120, 123 })
+    {
+        const auto config = [] (IEngine& e)
+        {
+            setClip (e, 48, { 60 });
+            set (e, "clip.quantize", 0.25f);
+        };
+        auto clip = make();
+        config (*clip);
+        const auto armed = sbtest::render (*clip, {
+            sbtest::noteOn (0, 48, 1.0f, 4), sbtest::noteOn (2000, 55, 1.0f, 3),
+            midiChannelStop (3000, 3, controller),
+        }, 12000, 256);
+
+        auto reference = make();
+        config (*reference);
+        const auto held = sbtest::render (*reference, { sbtest::noteOn (0, 48, 1.0f, 4) }, 12000, 256);
+        CHECK (rmsOf (held.left, 7000, 11000) > 0.001);
+        CHECK (armed.left == held.left);
+        CHECK (armed.right == held.right);
+    }
+}
+
 namespace
 {
 std::unique_ptr<IEngine> makeArpEngine (const StateContent& c)
@@ -1812,6 +1961,59 @@ StateContent makeBasicArp (ContentArpMode mode)
     return c;
 }
 } // namespace
+
+TEST (midi_channel_stop_clears_arp_keys_and_preserves_other_channel)
+{
+    for (uint8_t controller : { 120, 123 })
+    {
+        auto engine = makeArpEngine (makeBasicArp (ContentArpMode::up));
+        set (*engine, "env1.release", 200.0f);
+        const auto single = sbtest::render (*engine, {
+            sbtest::noteOn (0, 48, 1.0f, 3), midiChannelStop (1200, 3, controller),
+        }, 24000, 256);
+        CHECK (rmsOf (single.left, 400, 1000) > 0.001);
+        // The high-tier kill ramp lasts 50 ms; the release set above lasts 200 ms.
+        if (controller == 120)
+            CHECK (rmsOf (single.left, 4800, 5800) < 1.0e-7);
+        else
+            CHECK (rmsOf (single.left, 4800, 5800) > 0.001);
+        CHECK (rmsOf (single.left, 15000, 24000) < 1.0e-7);
+
+        auto mixed = makeArpEngine (makeBasicArp (ContentArpMode::up));
+        const auto held = sbtest::render (*mixed, {
+            sbtest::noteOn (0, 48, 1.0f, 4), sbtest::noteOn (0, 55, 1.0f, 3),
+            midiChannelStop (8500, 3, controller),
+        }, 24000, 256);
+        CHECK_EQ (detectStepMidi (held.left, 0.125), 55);
+        CHECK_EQ (detectStepMidi (held.left, 0.25), 48);
+        CHECK_EQ (detectStepMidi (held.left, 0.375), 48);
+    }
+}
+
+TEST (midi_channel_stop_cancels_pending_extended_clip_events_on_one_channel)
+{
+    StateContent c;
+    c.clip.enabled = true;
+    c.clip.root = 48;
+    c.clip.playbackMode = static_cast<int> (ContentClipPlayback::oneShot);
+    c.clip.spanMode = static_cast<int> (ContentClipSpan::poly);
+    c.clip.noteGate = false;
+    c.clip.notes = { { 1.0f, 0.25f, 1.0f, 60 } };
+
+    for (uint8_t controller : { 120, 123 })
+    {
+        auto engine = makeArpEngine (c);
+        auto reference = makeArpEngine (c);
+        const auto played = sbtest::render (*engine, {
+            sbtest::noteOn (0, 48, 1.0f, 3), sbtest::noteOn (0, 55, 1.0f, 4),
+            midiChannelStop (1200, 3, controller),
+        }, 36000, 256);
+        const auto held = sbtest::render (*reference, { sbtest::noteOn (0, 55, 1.0f, 4) }, 36000, 256);
+        CHECK (rmsOf (held.left, 24500, 26500) > 0.001);
+        CHECK (played.left == held.left);
+        CHECK (played.right == held.right);
+    }
+}
 
 TEST (arp_mode_up)
 {
@@ -2034,7 +2236,7 @@ TEST (clip_player_extended_poly_oneshot_pendulum_random_offset)
         co.clip.playbackMode = static_cast<int> (ContentClipPlayback::staticMode);
         co.clip.spanMode = static_cast<int> (ContentClipSpan::offset);
         co.clip.root = 60;
-        // the clip loops from a start offset of a quarter beat per key above 36 (m-565): key 40 starts at beat 1.0 (note 67), then wraps to the notes before it
+        // the clip loops from a start offset of a quarter beat per key above 36: key 40 starts at beat 1.0 (note 67), then wraps to the notes before it
         co.clip.notes = { { 0.0f, 0.25f, 0.8f, 60 }, { 0.5f, 0.25f, 0.8f, 64 }, { 1.0f, 0.25f, 0.8f, 67 } };
         co.clip.regionEndBeats = 1.25;
         auto eo = makeArpEngine (co);
@@ -2195,7 +2397,7 @@ TEST (imported_hyper_fx_unit_prng_rule_only_advances_for_hyperd)
 
 TEST (imported_master_tune_and_coarse_modulation_span_128_semitones)
 {
-    // m-427: against the reference a slot at 10 / 25 / 50 / 100 percent swings the master tune and the Coarse knob of an oscillator by the same 0.068 / 0.170 / 0.340 / 0.680 octaves
+    // Against the reference a slot at 10 / 25 / 50 / 100 percent swings the master tune and the Coarse knob of an oscillator by the same 0.068 / 0.170 / 0.340 / 0.680 octaves
     // peak to peak; a macro at 1.0 and 5 percent moves both by 0.5333 octaves (6.4 st = 5 percent of 128 st), 10 percent by 1.0667
     auto render = [&] (bool classic, const char* dest, float amount, const char* directKey, float directValue)
     {
@@ -2234,7 +2436,7 @@ TEST (imported_master_tune_and_coarse_modulation_span_128_semitones)
 
 TEST (imported_ratio_mode_modulation_adds_to_the_ratio_over_65_units_and_the_hz_offset_over_2000_hz)
 {
-    // m-511, reference (Ratio mode, ratio 1, key 60, a macro at 1.0 onto the ratio): a slot at 5 / 20 percent plays 4.25 / 14.0 times the note (1 + 65 x amount), linear in the
+    // Reference (Ratio mode, ratio 1, key 60, a macro at 1.0 onto the ratio): a slot at 5 / 20 percent plays 4.25 / 14.0 times the note (1 + 65 x amount), linear in the
     // source value (macro 0.05 .. 1.0 at 5 percent: 1.1625 .. 4.25); a slot onto the Hz offset (offset 100) at 20 percent and macro 1.0 plays 100 + 400 Hz
     auto render = [&] (bool classic, const char* dest, float amount, float coarse, float hz, float mode)
     {
@@ -2272,7 +2474,7 @@ TEST (imported_ratio_mode_modulation_adds_to_the_ratio_over_65_units_and_the_hz_
 
 TEST (imported_portamento_time_modulation_sums_in_the_fifth_root_knob_domain)
 {
-    // m-428: against the reference (macro at 1.0 onto the portamento time of 0.7 s, glide of an octave measured 0.5 s after the second note): the time of a slot at 1 / 3 / 5 / 10 / 20 / 30
+    // Against the reference (macro at 1.0 onto the portamento time of 0.7 s, glide of an octave measured 0.5 s after the second note): the time of a slot at 1 / 3 / 5 / 10 / 20 / 30
     // percent is 0.758 / 0.888 / 1.034 / 1.487 / 2.862 / 5.106 s; the knob is the fifth root of the fraction of 8 s and the sum stops at its ends
     struct Ref { float amount; double seconds; };
     const Ref refs[] = { { 1.0f, 0.758 }, { 3.0f, 0.888 }, { 5.0f, 1.034 }, { 10.0f, 1.487 }, { 20.0f, 2.862 }, { 30.0f, 5.106 } };
@@ -2368,7 +2570,7 @@ TEST (imported_portamento_time_modulation_sums_in_the_fifth_root_knob_domain)
 
 TEST (imported_octave_modulation_moves_whole_octaves_rounded_at_steps_of_1_1)
 {
-    // m-450, m-452: against the reference a slot on the Octave knob moves ten octaves at 100 percent and the sum is rounded at steps of 1.1 (10 percent = 1, 25 percent -> 2, 38 percent -> 3, -12 percent -> -1;
+    // Against the reference a slot on the Octave knob moves ten octaves at 100 percent and the sum is rounded at steps of 1.1 (10 percent = 1, 25 percent -> 2, 38 percent -> 3, -12 percent -> -1;
     // the measured sample and hold steps: 0.6 -> 1, 1.8 -> 2, 2.8 -> 3, 1.0 -> 1, -0.6 -> -1, -2.4 -> -2)
     auto render = [&] (const char* dest, float amount, float transpose)
     {
@@ -2398,7 +2600,7 @@ TEST (imported_octave_modulation_moves_whole_octaves_rounded_at_steps_of_1_1)
 
 TEST (imported_oscillator_pan_follows_the_measured_gain_table)
 {
-    // m-526: a mono oscillator of the imported mode panned from the centre to the right (kParamPan 0 .. 50), channel rms against the centred one: left 1, 0.9155, 0.5430, 0.2275, 0 and right
+    // A mono oscillator of the imported mode panned from the centre to the right (kParamPan 0 .. 50), channel rms against the centred one: left 1, 0.9155, 0.5430, 0.2275, 0 and right
     // 1, 1.0811, 1.3709, 1.5521, 1.6557 at the pans 0, 0.1, 0.5, 0.8, 1 (the constant power law gives right 1.4142 at the end)
     namespace cu = synth::classicunison;
     CHECK_NEAR (cu::panLeft (0.0f), 1.0f, 1.0e-6f);

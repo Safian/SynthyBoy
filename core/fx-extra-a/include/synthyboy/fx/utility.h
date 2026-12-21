@@ -46,7 +46,6 @@ public:
 private:
     Params params_;
     double sampleRate_ = 44100.0;
-    int maxBlock_ = 512;
 
     // Filters
     DcBlocker dcBlockerL_;

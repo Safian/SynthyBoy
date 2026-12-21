@@ -19,34 +19,7 @@ set_target_properties(synthyboy_mpc PROPERTIES
     C_VISIBILITY_PRESET hidden
     VISIBILITY_INLINES_HIDDEN ON)
 
-target_compile_options(synthyboy_mpc PRIVATE -Wall -Wextra -Wpedantic)
-
-# Hardware generation visual policy for Q-Link framing:
-#   auto: armv7/arm32 -> gen1 (frames enabled for 4-knob setups); aarch64/arm64 -> gen2 (frames compiled out); host -> gen1
-#   gen1: force Gen 1 (factory-style bank frame and single unnumbered Q marker on 4-knob setups; zero numbered chips)
-#   gen2: force Gen 2 (no bank frame, no Q marker, specific Q-frame drawing code compiled out)
-set(SYNTHYBOY_MPC_UI_GEN "auto" CACHE STRING "MPC UI hardware generation policy for Q-Link framing (auto, gen1, gen2)")
-set_property(CACHE SYNTHYBOY_MPC_UI_GEN PROPERTY STRINGS auto gen1 gen2)
-
-if(SYNTHYBOY_MPC_UI_GEN STREQUAL "gen1")
-    set(SYNTHYBOY_MPC_UI_GEN_N 1)
-elseif(SYNTHYBOY_MPC_UI_GEN STREQUAL "gen2")
-    set(SYNTHYBOY_MPC_UI_GEN_N 2)
-elseif(SYNTHYBOY_MPC_UI_GEN STREQUAL "auto")
-    if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|arm64)")
-        set(SYNTHYBOY_MPC_UI_GEN_N 2)
-    else()
-        set(SYNTHYBOY_MPC_UI_GEN_N 1)
-    endif()
-else()
-    message(FATAL_ERROR "SYNTHYBOY_MPC_UI_GEN must be auto, gen1, or gen2, not '${SYNTHYBOY_MPC_UI_GEN}'")
-endif()
-
-set(SYNTHYBOY_MPC_QFRAME_ENABLED_N 1)
-
-target_compile_definitions(synthyboy_mpc PRIVATE
-    SYNTHYBOY_MPC_UI_GEN=${SYNTHYBOY_MPC_UI_GEN_N}
-    SYNTHYBOY_MPC_QFRAME_ENABLED=${SYNTHYBOY_MPC_QFRAME_ENABLED_N})
+synthyboy_apply_cxx_flags(synthyboy_mpc)
 
 # Live filter curve on a free display plane: the module shell-mpc/overlay/ draws the response of Filter 1 on an overlay plane above the MPC's
 # own UI, from a thread of its own, and shows it while the "Filter 1" tab of the overlay skin (skin/TUI.json) is on screen. It uses
@@ -205,13 +178,20 @@ if(NOT CMAKE_CROSSCOMPILING)
 
     add_test(NAME mixer_binding_host COMMAND mixer_binding_host)
 
-    # Robustness review (docs: .hw-local/mpc-ui-plans/robustness-review.md): the host tests that reproduced the findings; they pass now and are registered.
+    # Robustness review: the host tests that reproduced the findings; they pass now and are registered.
     add_executable(safe_file_host tests/safe_file_host.cpp)
     target_include_directories(safe_file_host PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
     target_link_libraries(safe_file_host PRIVATE Threads::Threads)
     target_compile_features(safe_file_host PRIVATE cxx_std_17)
     target_compile_options(safe_file_host PRIVATE -Wall -Wextra -Wpedantic)
     add_test(NAME safe_file_host COMMAND safe_file_host)
+
+    add_executable(host_popup_close_host tests/host_popup_close_host.cpp)
+    target_include_directories(host_popup_close_host PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+    target_link_libraries(host_popup_close_host PRIVATE Threads::Threads)
+    target_compile_features(host_popup_close_host PRIVATE cxx_std_17)
+    target_compile_options(host_popup_close_host PRIVATE -Wall -Wextra -Wpedantic)
+    add_test(NAME host_popup_close_host COMMAND host_popup_close_host)
 
     add_executable(host_strings_host tests/host_strings_host.cpp)
     target_include_directories(host_strings_host PRIVATE "${CMAKE_SOURCE_DIR}/core/include" "${CMAKE_CURRENT_SOURCE_DIR}")
@@ -241,6 +221,20 @@ if(NOT CMAKE_CROSSCOMPILING)
     target_compile_features(display_thread_host PRIVATE cxx_std_17)
     target_compile_options(display_thread_host PRIVATE -Wall -Wextra -Wpedantic)
     add_test(NAME display_thread_host COMMAND display_thread_host)
+
+    add_executable(external_matrix_host tests/external_matrix_host.cpp)
+    target_include_directories(external_matrix_host PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+    target_link_libraries(external_matrix_host PRIVATE synthyboy_core Threads::Threads)
+    target_compile_features(external_matrix_host PRIVATE cxx_std_17)
+    target_compile_options(external_matrix_host PRIVATE -Wall -Wextra -Wpedantic)
+    add_test(NAME external_matrix_host COMMAND external_matrix_host)
+
+    add_executable(performance_debug_host tests/performance_debug_host.cpp)
+    target_include_directories(performance_debug_host PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+    target_link_libraries(performance_debug_host PRIVATE Threads::Threads)
+    target_compile_features(performance_debug_host PRIVATE cxx_std_17)
+    target_compile_options(performance_debug_host PRIVATE -Wall -Wextra -Wpedantic)
+    add_test(NAME performance_debug_host COMMAND performance_debug_host)
 
     # Native choice lists (native_choice_list.h and PluginInstance choiceListPoll / applyChoiceSelection): opener debounce, paged session, two-level WARP list apply.
     add_executable(choice_list_host tests/choice_list_host.cpp)
@@ -281,6 +275,14 @@ if(NOT CMAKE_CROSSCOMPILING)
     target_compile_features(fx_panel_props_host PRIVATE cxx_std_17)
     target_compile_options(fx_panel_props_host PRIVATE -Wall -Wextra -Wpedantic)
     add_test(NAME fx_panel_props_host COMMAND fx_panel_props_host)
+
+    # Stable event ordering, bounded work and stop handling without a running plugin.
+    add_executable(event_inbox_host tests/event_inbox_host.cpp)
+    target_include_directories(event_inbox_host PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+    target_link_libraries(event_inbox_host PRIVATE Threads::Threads)
+    target_compile_features(event_inbox_host PRIVATE cxx_std_17)
+    target_compile_options(event_inbox_host PRIVATE -Wall -Wextra -Wpedantic)
+    add_test(NAME event_inbox_host COMMAND event_inbox_host)
 
     # Internal id layout and host list of the shell (host_param_map.h): engine parameter id == table index, then the shell blocks; the host list is host_list.inc.
     add_executable(host_index_map_host tests/host_index_map_host.cpp)
@@ -354,11 +356,11 @@ if(NOT CMAKE_CROSSCOMPILING)
     endforeach()
 
     # The overlay host tests (shell-mpc/overlay/tests/*_host.cpp): header-level logic with fakes, no plugin, per-process temp paths (mkdtemp) and a fake clock where time matters.
-    # accept.sh runs the same sources under the sanitizers (its asan / tsan trees); these entries are the plain build, parallel safe, built by the default target.
+    # accept.py runs the same sources under the sanitizers (its asan / tsan trees); these entries are the plain build, parallel safe, built by the default target.
     # (mixer_binding_host and controller_review_host are registered above with their own options.)
     foreach(t cell_cache_host cell_plan_host curve_host display_host geometry_render_host gpu_backend_host gpu_clock_host guard_state_host layer_block_host
-              osc_layout_host osc_wave_handoff_host page_detector_host panel_key_host qlink_panel_host qlink_setting_host rest_bake_host rest_keeper_host
-              stacking_host standby_host touch_host views_host)
+              lfo_layout_host list_path_host osc_layout_host osc_wave_handoff_host page_detector_host panel_key_host qlink_panel_host qlink_setting_host rest_bake_host rest_keeper_host
+              sdf_faces_host stacking_host standby_host touch_host views_host)
         add_executable(${t} overlay/tests/${t}.cpp)
         target_include_directories(${t} PRIVATE
             "${CMAKE_SOURCE_DIR}/core/include"
@@ -373,6 +375,8 @@ if(NOT CMAKE_CROSSCOMPILING)
         target_compile_definitions(${t} PRIVATE SYNTHYBOY_REPO_ROOT="${CMAKE_SOURCE_DIR}")
         add_test(NAME ${t} COMMAND ${t})
     endforeach()
+    # list_path_host defaults to the panel. The popup uses a separate host lifecycle.
+    add_test(NAME list_path_host_popup COMMAND list_path_host popup)
     target_compile_definitions(page_detector_host PRIVATE QLINK_FIXTURE="${CMAKE_CURRENT_SOURCE_DIR}/overlay/tests/fixtures/qlink_panel_fixtures.bin")
     # more than about 5 s alone (21 s measured): label slow, not serial (it measures no performance)
     set_property(TEST qlink_panel_host APPEND PROPERTY LABELS slow)
@@ -408,6 +412,28 @@ if(NOT CMAKE_CROSSCOMPILING)
     target_compile_options(osc_source_label_host PRIVATE -Wall -Wextra -Wpedantic)
     target_compile_definitions(osc_source_label_host PRIVATE SYNTHYBOY_REPO_ROOT="${CMAKE_SOURCE_DIR}")
     add_test(NAME osc_source_label_host COMMAND osc_source_label_host)
+
+    # The slot detail page of the Mod tab shows the names of its Source, Target and Aux Source fields.
+    add_executable(mod_detail_display_host tests/mod_detail_display_host.cpp)
+    target_include_directories(mod_detail_display_host PRIVATE
+        "${MPC_SDK_DIR}/framework"
+        "${CMAKE_CURRENT_SOURCE_DIR}")
+    target_link_libraries(mod_detail_display_host PRIVATE synthyboy_core Threads::Threads ${CMAKE_DL_LIBS})
+    target_compile_features(mod_detail_display_host PRIVATE cxx_std_17)
+    target_compile_options(mod_detail_display_host PRIVATE -Wall -Wextra -Wpedantic)
+    target_compile_definitions(mod_detail_display_host PRIVATE SYNTHYBOY_REPO_ROOT="${CMAKE_SOURCE_DIR}")
+    add_test(NAME mod_detail_display_host COMMAND mod_detail_display_host)
+
+    # The host write of a native UI handle: every offset of the native UI bank belongs to exactly one writer range, each writer has its handler.
+    add_executable(native_param_dispatch_host tests/native_param_dispatch_host.cpp)
+    target_include_directories(native_param_dispatch_host PRIVATE
+        "${MPC_SDK_DIR}/framework"
+        "${CMAKE_CURRENT_SOURCE_DIR}")
+    target_link_libraries(native_param_dispatch_host PRIVATE synthyboy_core Threads::Threads ${CMAKE_DL_LIBS})
+    target_compile_features(native_param_dispatch_host PRIVATE cxx_std_17)
+    target_compile_options(native_param_dispatch_host PRIVATE -Wall -Wextra -Wpedantic)
+    target_compile_definitions(native_param_dispatch_host PRIVATE SYNTHYBOY_REPO_ROOT="${CMAKE_SOURCE_DIR}")
+    add_test(NAME native_param_dispatch_host COMMAND native_param_dispatch_host)
 
     # programs_host (factory presets as VST programs): the plugin inside staged plugin folders (stage_programs_packages.cmake), built by the default target like the other *_host tests.
     # a program change makes no audioMasterUpdateDisplay.

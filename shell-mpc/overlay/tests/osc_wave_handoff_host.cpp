@@ -108,8 +108,8 @@ public:
         fillUi (ui, { 0, 0, kUiW, 128 }, 0xff090d19u);
         fillUi (ui, { 0, 720, kUiW, 18 }, 0xff090d19u);
         fillUi (ui, { 0, 738, kUiW, 62 }, 0xff000000u);
-        // Distinctive label strip left of displayRect (never part of baked curve)
-        fillUi (ui, { 40, 220, 220, 40 }, 0xff334455u);
+        // Distinctive strip from the left edge across the row of the display: the part left of the transfer region is never baked
+        fillUi (ui, { 0, 220, 260, 40 }, 0xff334455u);
         // Distinctive native controls inside Osc A display header/bottom slots (power, routing, wave view radio)
         fillUi (ui, { 360, 184, 72, 32 }, 0xff667788u);
         fillUi (ui, { 920, 184, 96, 32 }, 0xff778899u);
@@ -290,24 +290,16 @@ public:
     void request (double) override { active_ = true; }
     void poll (double) override
     {
-        if (pendingHide_)
-        {
-            pendingHide_ = false;
-            hiding_ = false;
-            planeVisible_ = false;
-        }
         if (autoAck && unacked_ && ! guardPending_)
             deliverFrame();
     }
     bool active() const noexcept override { return active_; }
-    bool planeFree() const noexcept override { return ! shown_ && ! hiding_; }
+    bool planeFree() const noexcept override { return ! shown_; }
     bool show (const Rect& ui, const Rect& panel, int rotation, int viewIndex, const char*, double) override
     {
         if (! active_)
             return false;
         if (shown_ && ui == ui_ && panel == panel_ && rotation == rot_ && viewIndex == viewIdx_)
-            return true;
-        if (hiding_)
             return true;
         ui_ = ui;
         panel_ = panel;
@@ -320,7 +312,7 @@ public:
     }
     bool submit (const gpu::SceneData& scene, double) override
     {
-        if (! active_ || ! shown_ || hiding_)
+        if (! active_ || ! shown_)
             return false;
         stagedSeq_ = ++seqCounter_;
         lastSeq_ = stagedSeq_;
@@ -335,13 +327,13 @@ public:
     uint32_t submittedSeq() const noexcept override { return lastSeq_; }
     bool scenePresented (uint32_t seq) const noexcept override
     {
-        return active_ && shown_ && ! hiding_ && ! guardPending_ && presentedValid_
+        return active_ && shown_ && ! guardPending_ && presentedValid_
             && seq != 0 && static_cast<int32_t> (seq - showFloorSeq_) > 0
             && static_cast<int32_t> (ackedSeq_ - seq) >= 0;
     }
     bool latestPresented() const noexcept override
     {
-        return active_ && shown_ && ! hiding_ && ! guardPending_ && ! unacked_
+        return active_ && shown_ && ! guardPending_ && ! unacked_
             && presentedValid_ && lastSeq_ != 0 && ackedSeq_ == lastSeq_
             && static_cast<int32_t> (ackedSeq_ - showFloorSeq_) > 0;
     }
@@ -352,13 +344,9 @@ public:
         shown_ = false;
         presentedValid_ = false;
         planeVisible_ = false;
-        if (delayHide)
-            hiding_ = true;
-        else
-            hiding_ = false;
     }
     void setForceCpu (bool f, double) override { active_ = ! f; }
-    void shutdown() noexcept override { shown_ = hiding_ = unacked_ = presentedValid_ = planeVisible_ = false; }
+    void shutdown() noexcept override { shown_ = unacked_ = presentedValid_ = planeVisible_ = false; }
     void abandonPlane() noexcept override { shutdown(); }
     gpu::GpuStatus status() const override
     {
@@ -387,13 +375,6 @@ public:
         ++presentedFrames_;
     }
 
-    void completeHide() noexcept
-    {
-        hiding_ = false;
-        pendingHide_ = false;
-        planeVisible_ = false;
-    }
-
     /** Produces the exact 1280 x 800 UI composite scanout visible on the device right now. */
     std::vector<uint32_t> compositeScanoutUi (const VirtualHostFrame& host) const
     {
@@ -419,8 +400,8 @@ public:
         return out;
     }
 
-    bool active_ = true, autoAck = true, allowCopy = true, delayHide = false, allowHostBake = true;
-    bool shown_ = false, hiding_ = false, pendingHide_ = false, unacked_ = false, guardPending_ = false, presentedValid_ = false, planeVisible_ = false;
+    bool active_ = true, autoAck = true, allowCopy = true, allowHostBake = true;
+    bool shown_ = false, unacked_ = false, guardPending_ = false, presentedValid_ = false, planeVisible_ = false;
     int rot_ = 270, viewIdx_ = -1, presentedW_ = 0, presentedH_ = 0;
     Rect ui_ {}, panel_ {};
     uint32_t seqCounter_ = 0, lastSeq_ = 0, stagedSeq_ = 0, ackedSeq_ = 0, showFloorSeq_ = 0;
@@ -491,7 +472,6 @@ void runHandoffSuiteForRotation (int rotation)
         VirtualHostFrame host (rotation, 3);
         host.paintAll (osca, 0, true, false);
         SimPlaneAndGpu sim;
-        CpuCurveRenderer cpu;
         NativeSettingsInstance inst;
         inst.set ("osc1.on", 1.0f);
         inst.set ("osc1.type", 0.0f);
@@ -499,7 +479,7 @@ void runHandoffSuiteForRotation (int rotation)
         inst.set ("osc1.frame", 20.0f);
         inst.setTabView (IInstanceView::kTabViewWaveView, 0);
 
-        SynthyBoyController ctl (sim, host, cpu, dir.paths(), testTiming(), -1.0, &sim);
+        SynthyBoyController ctl (sim, host, dir.paths(), testTiming(), -1.0, &sim);
         ctl.attach (&inst);
 
         double now = 0.0;
@@ -524,7 +504,7 @@ void runHandoffSuiteForRotation (int rotation)
         inst.set ("osc1.frame", 35.0f);
         now += 20.0;
         ctl.tick (now);
-        now += 400.0;   // exceeds RestKeeper::kRestDelayMs and hot timer (350ms), but final frame not acked yet!
+        now += 400.0;   // the final frame is not acked yet: no bake whatever the time
         ctl.tick (now);
         now += 200.0;
         ctl.tick (now);
@@ -541,7 +521,7 @@ void runHandoffSuiteForRotation (int rotation)
 
         const std::vector<uint32_t> staticScan = sim.compositeScanoutUi (host);
         // Verify apertures, labels, markers, and Q-Link area were NEVER baked or modified
-        check ((host.uiPixel (0, 48, 228) & 0x00ffffffu) == 0x334455u, tag + "left label strip untouched on host buffer");
+        check (spec.region.x >= 8 && (host.uiPixel (0, spec.region.x - 6, 228) & 0x00ffffffu) == 0x334455u, tag + "strip left of the transfer region untouched on host buffer");
         for (int e = 0; e < spec.numExcludes; ++e)
             check ((host.uiPixel (0, spec.excludes[e].x + 2, spec.excludes[e].y + 2) & 0x00ffffffu) == origApertureCenter[static_cast<size_t> (e)],
                    tag + "excluded native aperture untouched on host buffer");
@@ -638,14 +618,13 @@ void runHandoffSuiteForRotation (int rotation)
         VirtualHostFrame host (rotation, 3);
         host.paintAll (osca, 0, true, false);
         SimPlaneAndGpu sim;
-        CpuCurveRenderer cpu;
         FakeInstance inst;
         inst.set ("osc1.on", 1.0f);
         inst.set ("osc1.type", 0.0f);
         inst.set ("osc1.wavetable", static_cast<float> (table));
         inst.set ("osc1.frame", 45.0f);
 
-        SynthyBoyController ctl (sim, host, cpu, dir.paths(), testTiming(), -1.0, &sim);
+        SynthyBoyController ctl (sim, host, dir.paths(), testTiming(), -1.0, &sim);
         ctl.attach (&inst);
         double now = 0.0;
         for (int i = 0; i < 40 && ! ctl.restKeeper().resting(); ++i)
@@ -713,12 +692,11 @@ void runHandoffSuiteForRotation (int rotation)
         host.paintAll (osca, 0, true, false);
         host.setAllWritability (false);
         SimPlaneAndGpu sim;
-        CpuCurveRenderer cpu;
         FakeInstance inst;
         inst.set ("osc1.on", 1.0f);
         inst.set ("osc1.type", 0.0f);
         inst.set ("osc1.wavetable", static_cast<float> (table));
-        SynthyBoyController ctl (sim, host, cpu, dir.paths(), testTiming(), -1.0, &sim);
+        SynthyBoyController ctl (sim, host, dir.paths(), testTiming(), -1.0, &sim);
         ctl.attach (&inst);
         double now = 0.0;
         for (int i = 0; i < 35; ++i)
@@ -749,13 +727,12 @@ void runOscADimStandbyTests()
         VirtualHostFrame host (270, 2);
         host.paintAll (osca, 0, true, false);
         SimPlaneAndGpu sim;
-        CpuCurveRenderer cpu;
         FakeInstance inst;
         inst.set ("osc1.on", 1.0f);
         inst.set ("osc1.type", 0.0f);
         inst.set ("osc1.wavetable", static_cast<float> (table));
 
-        SynthyBoyController ctl (sim, host, cpu, dir.paths(), testTiming(), -1.0, &sim);
+        SynthyBoyController ctl (sim, host, dir.paths(), testTiming(), -1.0, &sim);
         ctl.attach (&inst);
         double now = 0.0;
         for (int i = 0; i < 40 && ! ctl.restKeeper().resting(); ++i)
@@ -807,14 +784,13 @@ void runKey61GpuOnlyTest()
     host.paintAll (osca, 0, true, false);
     SimPlaneAndGpu sim;
     sim.allowHostBake = false;
-    CpuCurveRenderer cpu;
     NativeSettingsInstance inst;
     inst.set ("osc1.on", 1.0f);
     inst.set ("osc1.type", 0.0f);
     inst.set ("osc1.wavetable", static_cast<float> (table));
     inst.set ("osc1.frame", 25.0f);
 
-    SynthyBoyController ctl (sim, host, cpu, dir.paths(), testTiming(), -1.0, &sim);
+    SynthyBoyController ctl (sim, host, dir.paths(), testTiming(), -1.0, &sim);
     ctl.attach (&inst);
     double now = 0.0;
     auto tick = [&] (int count) {

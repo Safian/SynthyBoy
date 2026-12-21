@@ -3,9 +3,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
 // Usage: dump_host_params <plugin library in a plugin folder (Content/colors.json, sizes.json next to it)>
-// Prints one line per host parameter: index <TAB> effGetParamName <TAB> effCanBeAutomated. The numParams of the plugin is the line count.
+// Prints one line per host parameter: index <TAB> effGetParamName <TAB> effCanBeAutomated <TAB> binding owner. The numParams of the plugin is the line count.
 // Built and run by tools/host-param-map/host_param_map.py (c++ -std=c++17 -I <MPC SDK>/framework).
 #include "mpc_vst2_abi.h"
+#include "../../shell-mpc/vendor_calls.h"
 
 #include <cstdio>
 #include <cstring>
@@ -36,7 +37,9 @@ int main (int argc, char** argv)
         e->dispatcher (e, effGetParamName, i, 0, name, 0.0f);
         name[255] = 0;
         const VstIntPtr automatable = e->dispatcher (e, effCanBeAutomated, i, 0, nullptr, 0.0f);
-        std::printf ("%d\t%s\t%d\n", i, name, static_cast<int> (automatable));
+        const auto owner = e->dispatcher (e, effVendorSpecific, synthyboy_mpc::kVendorBindingOwner, i, nullptr, 0.0f);
+        const char* group = owner == synthyboy_mpc::VoiceBinding ? "voice" : owner == synthyboy_mpc::FilterBinding ? "filter" : owner == synthyboy_mpc::PlayBinding ? "play" : "";
+        std::printf ("%d\t%s\t%d\t%s\n", i, name, static_cast<int> (automatable), group);
     }
     e->dispatcher (e, effClose, 0, 0, nullptr, 0.0f);
     return 0;

@@ -12,12 +12,7 @@
 #include <limits>
 #include <cstring>
 
-// The reference loops here and the block kernels of kernels.cpp must compute the same bits where they do the same thing: no fused multiply-add in either, on any compiler / CPU.
-#if defined(__clang__)
- #pragma clang fp contract(off)
-#elif defined(__GNUC__)
- #pragma GCC optimize ("fp-contract=off")
-#endif
+// No fused multiply-add: -ffp-contract=off comes from synthyboy_apply_cxx_flags (root CMakeLists.txt).
 
 namespace synthyboy
 {
@@ -654,7 +649,6 @@ void SpectralVoice::noteOn (const Analysis* analysis, const SpectralParams& p, f
     headDirection_ = 1;
     outPos_ = kHop;
     ola_ = 0;
-    primed_ = false;
     startSkip_ = std::max (0, std::min (kHop - 1, hopOffset));
     lastTransientFrame_ = -1;
     drain_ = 0;
@@ -717,7 +711,6 @@ void SpectralVoice::noteOn (const Analysis* analysis, const SpectralParams& p, f
         if (! p.manual)
             advanceHead (p);
     }
-    primed_ = true;
 }
 
 void SpectralVoice::advanceHead (const SpectralParams& p) noexcept
@@ -909,15 +902,16 @@ static void shapeFrame (const SpectralParams& p, const Analysis& an, int src, do
                 oth_[j] = theta_[k];
             }
         };
+        constexpr double binsPerRadian = kFftSize / static_cast<double> (kTwoPi);
         if (fast)
-            kernels::placeAll (mag_, freq_, theta_, om_, of_, oth_, peaks, numPeaks, r, shiftBins, shiftRad, kBins, neon);
+            kernels::placeAll (mag_, freq_, theta_, om_, of_, oth_, peaks, numPeaks, r, shiftBins, shiftRad, kBins, neon, binsPerRadian);
         else
             for (int i = 0; i < numPeaks; ++i)
             {
                 const int centre = peaks[i];
                 const int from = i == 0 ? 1 : (peaks[i - 1] + centre + 1) / 2;
                 const int to = i + 1 == numPeaks ? kBins - 1 : (centre + peaks[i + 1]) / 2;
-                const int offset = static_cast<int> (std::lround (static_cast<double> (centre) * r + shiftBins)) - centre;
+                const int offset = static_cast<int> (std::lround (kernels::peakTarget (centre, freq_[centre], r, shiftBins, binsPerRadian))) - centre;
                 for (int k = from; k <= to; ++k)
                     place (k, offset);
             }

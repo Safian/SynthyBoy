@@ -68,7 +68,7 @@ public:
         {
             const auto y = static_cast<float> (py (kDbLimit - i * 30.0f));
             pen.line (r.x, y, r.right() - 1, y, t.hair, pen.c (i == 2 ? t.keyline : t.grid, 255));
-            pen.textRight ({ r.x - 64, static_cast<int> (y) - 8, 56, 16 }, gains[i], t.fSmall, pen.c (t.textDim, 255), t.fMin);
+            pen.textRight ({ r.x - 64, static_cast<int> (y) - 8, 56, 16 }, gains[i], t.fSmall, pen.c (t.textDim, 255), t.fMin, t.faceSmall);
         }
         static constexpr const char* frequencies[] = { "20 Hz", "200 Hz", "2 kHz", "20 kHz" };
         for (int i = 0; i < 4; ++i)
@@ -76,7 +76,7 @@ public:
             const int x = px (i / 3.0f);
             pen.line (x, r.y, x, r.bottom() - 1, t.hair, pen.c (t.grid, 255));
             const int tx = std::clamp (x - 38, rect_.x, rect_.right() - 76);
-            pen.textCentered ({ tx, r.bottom() + 5, 76, 20 }, frequencies[i], t.fSmall, pen.c (t.textDim, 255), t.fMin);
+            pen.textCentered ({ tx, r.bottom() + 5, 76, 20 }, frequencies[i], t.fSmall, pen.c (t.textDim, 255), t.fMin, t.faceSmall);
         }
         float rows[256];
         for (int i = 0; i < 256; ++i)

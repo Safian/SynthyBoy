@@ -26,6 +26,8 @@ class ScalarsTest(unittest.TestCase):
         self.assertEqual(key("oscc/Osc Native Surface/Osc Native Settings/Osc C/osc1.frame [2]/knob",
                              {"osc3.frame":0}), "osc3.frame")
         self.assertEqual(key("oscnoise/Osc Native Settings/noise.filter [2]/knob", {"noise.filter":0}), "noise.filter")
+        self.assertEqual(key("oscnoise/Screen/Osc Noise Surface/noise_blend/knob",
+                             {"noise.filter_blend":0}), "noise.filter_blend")
         self.assertEqual(key("play1/Play Env Decay/knob", {"env3.units":1,"env3.decay_beats":0},
                              {"play_env":"3"}), "env3.decay_beats")
 
@@ -38,6 +40,26 @@ class ScalarsTest(unittest.TestCase):
                           ("mod/Mod Native Scroll Row 3/AMOUNT/amount","mod40.amount"),
                           ("filter1/Filter Native Split Reso 0/knob","filter2.resonance")):
             self.assertEqual(expected_key({"id":path}, engine, {}, values),key)
+
+    def test_shared_dials_follow_the_published_model_and_source(self):
+        for name, ordinary, axis in (("Cutoff", "cutoff", "x"), ("Reso", "resonance", "y")):
+            dial = {"id": f"filter1/Screen/Filter Native Editor Surface/Filter Native {name}/knob/knob"}
+            for instance in (1, 2):
+                for formant, suffix in enumerate((ordinary, "formant." + axis)):
+                    key = f"filter{instance}." + suffix
+                    state = {native.FILTER_STATE: instance / 4, native.FILTER_FORMANT: formant}
+                    self.assertEqual(expected_key(dial, {key: 0}, {}, state), key)
+
+    def test_play_dials_bind_to_the_named_source_across_all_views(self):
+        for view in range(1, 10):
+            index = (view - 1) // 2
+            label = ("Osc A", "Osc B", "Osc C", "Osc D", "Noise")[index]
+            prefix = "noise" if view == 9 else f"osc{index + 1}"
+            for field in ("pan", "level"):
+                key = "noise.filter" if view == 9 and field == "pan" else f"{prefix}.{field}"
+                for face in ("State", "State [2]"):
+                    dial = {"id": f"play1/Play Native OSC {label} {field}/{face}/knob/knob"}
+                    self.assertEqual(expected_key(dial, {key: 0}, {}, {native.PLAY_OSC_VIEW: view / 9}), key)
 
     def test_unexpected_destination_fails_known_proxy(self):
         dev = Mock()

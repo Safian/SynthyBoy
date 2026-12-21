@@ -75,7 +75,6 @@ public:
 
 private:
     double m_sampleRate = 48000.0;
-    int m_maxBlock = 512;
 
     // Hilbert FIR filter coefficients (Kaiser-windowed anti-symmetric odd taps, beta = 4.5)
     std::array<float, kHilbertTaps> m_hilbertCoeffs {};

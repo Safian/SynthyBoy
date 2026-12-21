@@ -1,59 +1,67 @@
 # SynthyBoy User Manual
 
-Everything you need to install and play SynthyBoy on an Akai MPC. New here? Read [Installation](INSTALL.md), then the [Introduction](en/introduction.md) and [Controls](en/controls.md); after that, pick a chapter as you need it.
+[Play your first bass](quick-start.md) · [Find a control](controls/functions.md) · [No sound?](en/support.md#no-sound)
 
-## Getting started
+**Alpha** — Work in a disposable project. Saving a project with SynthyBoy can make it unusable in a later version. [Check compatibility before saving](../VERSIONS.md#presets-and-projects).
 
-| Page | What it covers |
-| :--- | :--- |
-| [Release stages and project compatibility](../VERSIONS.md) | What to expect from the alpha and what to know before saving your work |
-| [Installation](INSTALL.md) | Copying the plugin to your MPC and the first launch |
-| [Introduction](en/introduction.md) | What SynthyBoy is, the first start and the ten function keys |
-| [Controls](en/controls.md) | Touch, the Q-Link knobs, the USB mouse and value displays |
+## 01 · Welcome
 
-## Sound design, page by page
+[Meet SynthyBoy and explore the pages](en/introduction.md)
 
-[Numbered screen controls](controls/README.md) · [Find a control by function](controls/functions.md)
+## 02 · Getting Started
 
-| Page | What it covers |
-| :--- | :--- |
-| [Play and Macros](en/play-and-macros.md) | The Play page and the eight macros |
-| [Oscillators](en/oscillators.md) | Osc A to D, their six types, Sub and Noise |
-| [Mixer](en/mixer.md) | Levels, pan, routing, buses, mute and solo |
-| [Filters](en/filters.md) | Filter 1 and 2, models and styles |
-| [Envelopes](en/envelopes.md) | Envelopes 1 to 6 |
-| [LFOs](en/lfos.md) | LFOs, random LFOs and the drawn-shape editor |
-| [Modulation](en/modulation.md) | How modulation works and how to add it to a control |
-| [Mod matrix](en/mod-matrix.md) | The Mod page: every route in one list |
-| [FX](en/fx.md) | The 16 effects and the band splitters |
-| [Master and voice control](en/master-and-voice.md) | Master volume, tuning, MPE and voice behaviour |
+[Install and update](INSTALL.md) · [Quick Start — five minutes with Fat Reese](quick-start.md)
 
-## Presets and content
+## 03 · Interface
 
-| Page | What it covers |
-| :--- | :--- |
-| [Presets](en/presets.md) | Browsing, loading and saving sounds |
-| [Factory sounds](factory-sounds.md) | The 184 factory presets and how to play them |
-| [Factory content](factory-content.md) | Factory wavetables, samples, instruments and impulse responses; adding your own; licence |
+[Touch, Q-Links and mouse](en/controls.md) · [Browse screens](controls/README.md)
 
-## Skin creation and customization
+## 04 · Signal Flow
 
-| Page | What it covers |
-| :--- | :--- |
-| [Skin creation and customization](skin-creation.md) | Native skin formats, themes, bindings and validation |
-| [Native component library](../ui-components/README.md) | Reusable controls and their reference artwork |
+[Follow the audio and modulation paths](signal-flow.md)
 
-## MPC hardware
+## 05 · Sound Engines
 
-| Page | What it covers |
-| :--- | :--- |
-| [Quality and devices](quality-and-devices.md) | What the MPC XL and the MPC Key 61 each get |
-| [MPCe pads](mpce-pads.md) | Playing with pad pressure on second-generation hardware |
+[Oscillators A–D, Sub and Noise](en/oscillators.md) · [Wave, Multi, Sample, Grain and Spec](en/oscillators.md#the-types)
 
-## Help
+## 06 · Mixer & Filters
 
-| Page | What it covers |
-| :--- | :--- |
-| [Limitations and troubleshooting](en/support.md) | Known limits, fixes for common problems, points not yet verified on hardware |
+[Levels, sends and routing](en/mixer.md) · [Filters and response curves](en/filters.md)
 
-Back to the [project README](../../README.md).
+## 07 · Modulation
+
+[Make a route](en/modulation.md) · [Envelopes](en/envelopes.md) · [LFOs](en/lfos.md) · [Play and macros](en/play-and-macros.md) · [Mod matrix](en/mod-matrix.md)
+
+## 08 · Effects
+
+[Racks, effects and splitters](en/fx.md) · [Effect controls](controls/fx-rack.md)
+
+## 09 · Master & Performance
+
+[Master, tuning, MPE and voice control](en/master-and-voice.md) · [MPCe pad pressure](mpce-pads.md)
+
+## 10 · Presets & Content
+
+[Load and save sounds](en/presets.md) · [Factory presets and playing tips](factory-sounds.md) · [Factory files and importing sounds](factory-content.md)
+
+## 11 · Sound Design Cookbook
+
+[Build 13 sounds from Init](cookbook/README.md) · [Get the presets](cookbook/assets/README.md)
+
+## 12 · Customization
+
+[Customize SynthyBoy](skin-creation.md) · [MPC Skin Studio](https://github.com/Safian/MPCSkinStudio) · [Editor guide](https://github.com/Safian/MPCSkinStudio/blob/main/util/skine_editor/docs/usermanual/README.md)
+
+## 13 · Hardware & Performance
+
+[Key 61 and XL playback limits](quality-and-devices.md) · [Reduce overload](quality-and-devices.md#reduce-overload)
+
+## 14 · Troubleshooting
+
+[Diagnose playback, controls and display problems](en/support.md)
+
+## 15 · Reference
+
+[Numbered screens](controls/README.md) · [Controls by function](controls/functions.md) · [Visual guide to controls](native-components.md) · [Glossary](glossary.md)
+
+[Project home](../../README.md)

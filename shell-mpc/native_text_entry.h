@@ -12,14 +12,16 @@
 #include <mutex>
 #include <string>
 
+#include "native_press.h"
+#include "synthyboy/params.h"
+
 namespace synthyboy_mpc::textentry
 {
 // The key codes of the parameter: 0 idle, 1..95 the printable ASCII characters 32..126 (code = character - 31), then the four actions.
 constexpr int kKeyIdle = 0, kKeyFirstChar = 1, kKeyLastChar = 95, kKeyBackspace = 96, kKeyClear = 97, kKeyOk = 98, kKeyCancel = 99;
-// The contexts of the parameter: 0 closed, 1..8 the name of macro 1..8, then the LFO shape names.
-constexpr int kCtxMacroFirst = 1, kCtxMacroLast = 8, kCtxShapeSaveAs = 9, kCtxShapeRename = 10;
-/** The host delivers one tap as two press events 30..140 ms apart with no release between (Key 61 measurement): the same key inside this window is one press. */
-constexpr double kDebounceMs = 250.0;
+// The contexts of the parameter: 0 closed, 1..16 the name of macro 1..16, then the LFO shape names.
+constexpr int kCtxMacroFirst = 1, kCtxMacroLast = synthyboy::kNumMacros, kCtxShapeSaveAs = kCtxMacroLast + 1, kCtxShapeRename = kCtxMacroLast + 2;
+using press::kDebounceMs;   // m-688
 
 /** The key code of the host value of the parameter (0..1 over kTextEditKeys steps); 0 for anything out of range or not finite. */
 inline int keyOfValue (float value, int steps = 100) noexcept
@@ -29,8 +31,8 @@ inline int keyOfValue (float value, int steps = 100) noexcept
     return std::clamp (static_cast<int> (value * static_cast<float> (steps - 1) + 0.5f), 0, steps - 1);
 }
 
-/** The value of a context (0 .. 10) as the host parameter. */
-inline float valueOfContext (int context, int steps = 11) noexcept
+/** The value of a context (0 .. 18) as the host parameter. */
+inline float valueOfContext (int context, int steps = kCtxShapeRename + 1) noexcept
 {
     return static_cast<float> (std::clamp (context, 0, steps - 1)) / static_cast<float> (steps - 1);
 }
@@ -103,7 +105,7 @@ private:
     bool open_ = false;
 };
 
-/** Host thread -> overlay thread: the key codes written by the host (post), debounced per key, taken in order by the page (take). */
+/** Host UI thread -> overlay thread: key codes written by the host (post), debounced per key and taken in order by the page (take); guarded by a short mutex, never in the audio thread. */
 class KeyPort
 {
 public:

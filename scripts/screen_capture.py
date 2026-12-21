@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Publish a verified hardware frame, or capture a temporary comparison."""
 from contextlib import contextmanager
-import html
+from functools import lru_cache
 import importlib.util
 import json
 from pathlib import Path, PurePosixPath
@@ -15,12 +15,14 @@ import uuid
 
 from PIL import Image
 
+from device_config import lock_name
 from screen_freshness import CAPTURE_VERSION, PACKAGE_PROOF, build_inputs, digest, read_catalog
-from screen_images import CATALOG, ROOT, atomic_write, encode_screen, screen_path
+import product_version
+from screen_images import CATALOG, MPC_SCREEN_SIZE, ROOT, atomic_write, encode_screen, screen_path, stamp_version
 
 DEVICES = {
-    "k61": ("MPC Key 61", "arm32", "/sdcard/VST2 Plugins", "DEVICE-LOCK"),
-    "xl": ("MPC XL", "arm64", "/nvme/VST2 Plugins", "DEVICE-LOCK-XL"),
+    "k61": ("MPC Key 61", "arm32", "/sdcard/VST2 Plugins", lock_name("k61")),
+    "xl": ("MPC XL", "arm64", "/nvme/VST2 Plugins", lock_name("xl")),
 }
 
 
@@ -57,19 +59,38 @@ def check_view(status, row):
         raise ValueError(f"Expected visible {view} for {row['name']}, got {status.get('view', 'no view')}")
     if status.get("dimmed") != "no" or status.get("qlink_panel") != "no":
         raise ValueError("Wake the screen and close the Q-Link panel before capturing")
-    if status.get("list") != "closed" or status.get("choice_list_open") != "0":
-        raise ValueError("Close the open menus before capturing")
+    expected_list = "open" if row.get("list_open") is True else "closed"
+    if status.get("list") != expected_list or status.get("choice_list_open") != "0":
+        raise ValueError(f"{'Open the catalogued drawer' if expected_list == 'open' else 'Close the open menus'} before capturing")
+    for key, wanted in row.get("status_is", {}).items():
+        if status.get(key) != wanted:
+            raise ValueError(f"Open the {row['title']} view before capturing ({key} is {status.get(key, 'missing')}, expected {wanted})")
     if status.get("page_top", "0") != str(row.get("page_top", 0)) or (
         "page_top" not in status and status.get("ui_depth") != "0"
     ):
         raise ValueError(f"Open the {row['title']} view before capturing")
 
 
+def host_drawer(dev, status, row):
+    """A catalogued drawer the host draws: its popup hides the plugin view, so the host frame identifies it and a person confirms its level."""
+    return (row.get("list_open") is True and row.get("confirm_photo") is True
+            and status.get("view") == "none" and dev.on_host_choice_popup())
+
+
 def baked_oscillator(status):
     """The settled OSC waveform lives in the host buffer while its plane is off."""
     buffers = status.get("rest_buffers", "")
-    return (status.get("view") in ("osca", "oscb", "oscc", "oscd")
+    return (status.get("view") in ("osca", "oscb", "oscc", "oscd", "oscnoise")
             and status.get("rest_phase") == "resting" and buffers.isdecimal() and int(buffers) > 0)
+
+
+def complete_frame(row, note, before, after):
+    if note.startswith("overlay composed") or (baked_oscillator(before) and baked_oscillator(after)):
+        return True
+    # Native detail pages may have a successfully read, completely transparent plane.
+    return (row.get("host_draws_screen") is True
+            and note.startswith("overlay plane is transparent:")
+            and all(status.get("host_background") == "on (sentinel read)" for status in (before, after)))
 
 
 def installed_build(dev, device_name, row, expected):
@@ -94,10 +115,14 @@ def installed_build(dev, device_name, row, expected):
             if not re.fullmatch(r"[a-f0-9]{64}", checksum):
                 raise ValueError("invalid package checksum")
         # Pass names as data. The installer uses the same standard checksum format.
-        manifest = "".join(f"{checksum}  {path}\n" for path, checksum in sorted(files.items()))
-        verify = f"""set -eu
+        proof_hash = digest(data)
+        sorted_paths = sorted(files.keys())
+        cached = getattr(dev, "_verified_pkg", None)
+        if cached and cached[0] == (package, arch, proof_hash):
+            stat_args = " ".join(shlex.quote(p) for p in sorted_paths)
+            fast_verify = f"""set -eu
 cd {package}
-sha256sum -c - >/dev/null
+stat -c '%i %s %Y' {stat_args}
 binary=$(readlink -f 'VST/synthyboy-{arch}.so')
 inode=$(stat -c %i "$binary")
 for pid in $(pidof MPC); do
@@ -108,7 +133,26 @@ for pid in $(pidof MPC); do
 done
 exit 1
 """
-        subprocess.run(dev._argv(verify), input=manifest, capture_output=True, text=True, check=True)
+            fast = subprocess.run(dev._argv(fast_verify), capture_output=True, text=True)
+            if fast.returncode == 0 and fast.stdout == cached[1]:
+                return proof["source"], proof_hash, proof["dirty_ui"]
+        manifest = "".join(f"{checksum}  {path}\n" for path, checksum in sorted(files.items()))
+        stat_args = " ".join(shlex.quote(p) for p in sorted_paths)
+        verify = f"""set -eu
+cd {package}
+sha256sum -c - >/dev/null
+binary=$(readlink -f 'VST/synthyboy-{arch}.so')
+inode=$(stat -c %i "$binary")
+for pid in $(pidof MPC); do
+    awk -v file="$binary" -v inode="$inode" '
+        ("i" $5 == "i" inode) && substr($0, index($0, "/")) == file {{ found = 1 }}
+        END {{ exit !found }}
+    ' "/proc/$pid/maps" && {{ stat -c '%i %s %Y' {stat_args}; exit 0; }}
+done
+exit 1
+"""
+        res = subprocess.run(dev._argv(verify), input=manifest, capture_output=True, text=True, check=True)
+        dev._verified_pkg = ((package, arch, proof_hash), res.stdout)
     except subprocess.CalledProcessError:
         raise ValueError(f"{label} package checksums or the mapped plugin binary differ. "
                          "Install the current package or capture with --temp.") from None
@@ -118,61 +162,58 @@ exit 1
     return proof["source"], digest(data), proof["dirty_ui"]
 
 
-def control_outputs(rows, name, jpeg):
+def photo_build(dev, device_name, row, inputs):
+    """The build a photo is recorded against: the installed package's proof when it matches the checkout,
+    else the checkout itself. A photo is taken on request; a mismatch never blocks it."""
+    try:
+        return installed_build(dev, device_name, row, inputs["screens"][row["name"]])
+    except ValueError as error:
+        print(f"mpc-screen: installed package not verified ({error}); recording the checkout", flush=True)
+        return inputs["source"], digest(b"unverified"), inputs["dirty_ui"]
+
+
+@lru_cache(maxsize=1)
+def _control_renderer():
     module_path = ROOT / "scripts/build-control-reference.py"
     spec = importlib.util.spec_from_file_location("build_control_reference", module_path)
     renderer = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(renderer)
+    return renderer
+
+
+def control_outputs(rows, name, jpeg):
+    renderer = _control_renderer()
     screens, caption, names = renderer.read_data(rows, (name,))
     return renderer.render(screens, caption, names, {name: jpeg})
-
-
-def update_gallery(row, checksum):
-    gallery = ROOT / "docs/ui-components/native-katalogus.html"
-    text = gallery.read_text(encoding="utf-8")
-    name = row["name"]
-    # The gallery is a hand-maintained page. Only update the block for this
-    # picture; some catalogued detail pages appear solely in the manual.
-    section = re.compile(r'<section id="' + re.escape(name) + r'">.*?</section>', flags=re.S)
-    count = 0
-
-    def replace(match):
-        nonlocal count
-        changed, count = re.subn(r"(<h2>.*?</h2>\s*<p>).*?(</p>)",
-                                 lambda m: m[1] + html.escape(row["status"]) + m[2], match[0],
-                                 count=1, flags=re.S)
-        if count != 1:
-            raise ValueError(f"Gallery section {name} has no photo provenance paragraph")
-        changed, paths = re.subn(r"(\.\./screens/" + re.escape(name) + r"\.jpg)(?:\?v=[0-9a-f]+)?",
-                                 lambda m: m[1] + "?v=" + checksum[:12], changed)
-        if paths != 2:
-            raise ValueError(f"Gallery section {name} needs an image and a link to it")
-        return changed
-
-    updated = section.sub(replace, text)
-    return {gallery: updated.encode()} if count else {}
 
 
 def publish(row, image, device, build, ui):
     name = row["name"]
     label, arch, _, _ = DEVICES[device]
     path = screen_path(name)
-    jpeg = encode_screen(image, path)
-    checksum = digest(jpeg)
     source, package, dirty = build
+    revision = source[:12] + ("-dirty" if dirty else "")
+    jpeg = encode_screen(stamp_version(image, f"{product_version.at_revision(source)}  {revision}"), path)
+    checksum = digest(jpeg)
     catalog = read_catalog()
     destination = next(item for item in catalog["screens"] if item["name"] == name)
-    if {key: destination.get(key) for key in ("capture_view", "page_top", "confirm_photo", "skin_tabs")} != {
-            key: row.get(key) for key in ("capture_view", "page_top", "confirm_photo", "skin_tabs")}:
+    mapping = ("capture_view", "page_top", "confirm_photo", "skin_tabs", "host_draws_screen",
+               "pending", "list_open", "status_is", "prepare")
+    if any(destination.get(key) != row.get(key) for key in mapping):
         raise ValueError("Screen catalog mapping changed during capture. Capture again.")
-    revision = source[:12] + ("-dirty" if dirty else "")
+    destination.pop("pending", None)
     destination["status"] = f"{label} hardware capture · {'ARMv7' if arch == 'arm32' else 'AArch64'} {revision}"
     destination["capture"] = {"version": CAPTURE_VERSION, "device": device, "screen": name, "dirty_ui": dirty,
                               "view": row["capture_view"], "page_top": row.get("page_top", 0),
                               "source": source, "receipt": uuid.uuid4().hex,
                               "package_sha256": package, "ui_sha256": ui, "photo_sha256": checksum}
+    if package != digest(b"unverified"):
+        destination["capture"]["frame_sha256"] = digest(image.tobytes())
+    if row.get("list_open") is True:
+        destination["capture"]["list_open"] = True
+    if row.get("status_is"):
+        destination["capture"]["status_is"] = row["status_is"]
     outputs = {path: jpeg, CATALOG: (json.dumps(catalog, indent=2, ensure_ascii=False) + "\n").encode()}
-    outputs.update(update_gallery(destination, checksum))
     outputs.update(control_outputs(catalog["screens"], name, jpeg))
     originals = {file: file.read_bytes() if file.is_file() else None for file in outputs}
     changed = []
@@ -191,7 +232,7 @@ def publish(row, image, device, build, ui):
     print(f"mpc-screen: updated {path.relative_to(ROOT)} and its references")
 
 
-def capture(dev, device_name, name, temp, tools, shot_dir, navigate, sleep):
+def capture(dev, device_name, name, temp, tools, shot_dir, navigate, sleep, *, prepare=False):
     row = catalog_row(name)
     _, _, _, lock = DEVICES[device_name]
     working = Path(shot_dir).resolve()
@@ -199,11 +240,22 @@ def capture(dev, device_name, name, temp, tools, shot_dir, navigate, sleep):
         raise ValueError("MPC_SHOT_DIR must be outside the repository")
     with directory_lock(Path(tools) / lock):
         view = row["capture_view"]
-        if not row.get("confirm_photo") and not row.get("page_top"):
+        if prepare:
+            if view != "oscb" or not row.get("prepare"):
+                raise ValueError("This screen has no automatic preparation")
+            from screen_osc import prepare_oscillator
+            installed_build(dev, device_name, row, build_inputs()["screens"][row["name"]])
+            prepare_oscillator(dev, row, navigate, sleep, check_view)
+            if not temp and sys.stdin.isatty():
+                reference = json.loads((ROOT / "docs/usermanual/controls/controls.json").read_text(encoding="utf-8"))
+                entry = next(screen for screen in reference["screens"] if screen["image"] == row["name"])
+                print(entry.get("note", ""), flush=True)
+                input("Osc B is prepared. Adjust any remaining controls, then press Enter to take the photo. ")
+        elif not row.get("confirm_photo") and not row.get("page_top") and "yes" not in row.get("status_is", {}).values():
             navigate(dev, view)
         # Detailed pages must already be on screen. Never guess a button or
         # navigate away from the editor the caller prepared.
-        sleep(1)
+        sleep(0.35)
         if temp:
             if dev.status()[1] != view:
                 raise ValueError(f"Open the {row['title']} view before capturing")
@@ -211,28 +263,43 @@ def capture(dev, device_name, name, temp, tools, shot_dir, navigate, sleep):
             path, note = dev.photo(str(folder / row["name"]))
             print(f"mpc-screen: temporary photo {path} ({note})")
             return
-        ui = build_inputs()["screens"][row["name"]]
-        build = installed_build(dev, device_name, row, ui)
+        inputs = build_inputs()
+        ui = inputs["screens"][row["name"]]
+        build = photo_build(dev, device_name, row, inputs)
         before = dev.status_fields()
-        check_view(before, row)
+        drawer = host_drawer(dev, before, row)
+        if not drawer:
+            check_view(before, row)
         with tempfile.TemporaryDirectory(prefix="synthyboy-photo-", dir=working) as folder:
             path, note = dev.photo(str(Path(folder) / row["name"]), allow_fallback=False)
             after = dev.status_fields()
-            check_view(after, row)
-            if not note.startswith("overlay composed") and not (baked_oscillator(before) and baked_oscillator(after)):
+            if drawer and not host_drawer(dev, after, row):
+                raise ValueError("The drawer closed during the capture")
+            if not drawer:
+                check_view(after, row)
+            if not drawer and not complete_frame(row, note, before, after):
                 raise ValueError(f"Cannot save a canonical photo: {note}")
             with Image.open(path) as image:
-                if image.size != (1280, 800):
+                if image.size != MPC_SCREEN_SIZE:
                     raise ValueError("The capture must contain the complete MPC screen")
                 if row.get("confirm_photo"):
                     # Current status cannot distinguish these variants. A
                     # human checks the actual frame before it can be saved.
                     print(f"Inspect {path} to confirm it shows {row['title']}.", flush=True)
+                    if row.get("pending"):
+                        reference = json.loads((ROOT / "docs/usermanual/controls/controls.json").read_text(encoding="utf-8"))
+                        entry = next(screen for screen in reference["screens"] if screen["image"] == row["name"])
+                        print(entry.get("note", ""), flush=True)
+                        preview = control_outputs(read_catalog()["screens"], row["name"], encode_screen(image, screen_path(row["name"])))
+                        plate = ROOT / "docs/usermanual/controls/images" / f"{entry['id']}.jpg"
+                        marked = Path(folder) / "numbered-preview.jpg"
+                        marked.write_bytes(preview[plate])
+                        print(f"Inspect {marked} to verify every marker before saving.", flush=True)
                     if not sys.stdin.isatty() or input(f"Enter {row['name']} to save: ").strip() != row["name"]:
                         raise ValueError(f"Canonical {row['name']} capture needs visual confirmation")
-                if installed_build(dev, device_name, row, ui) != build:
+                if photo_build(dev, device_name, row, inputs) != build:
                     raise ValueError("Installed package changed during capture")
                 with directory_lock(Path(tools) / "SCREEN-PUBLISH-LOCK"):
                     if build_inputs()["screens"][row["name"]] != ui:
                         raise ValueError("The checkout changed during capture")
-                    publish(row, image, device_name, build, ui)
+                    publish(row, image, device_name, build, inputs["photos"][row["name"]])

@@ -8,7 +8,7 @@ namespace synthyboy_mpc::nativeui::master
 enum View { Hidden = 0, Main, Tuning };
 constexpr int kLastFrame = Tuning;
 
-enum OutputField { PeakL, PeakR, HoldL, HoldR, VoiceRatio, VoiceCount, Limiter, Clip, ClearClip, kOutputFields };
+enum OutputField { PeakL, PeakR, HoldL, HoldR, VoiceRatio, VoiceCount, Limiter, Clip, kOutputFields };
 constexpr int kVoiceCountLimit = 32;
 
 struct OutputReadout

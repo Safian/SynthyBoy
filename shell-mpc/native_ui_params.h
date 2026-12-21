@@ -25,7 +25,7 @@ constexpr int kFxValueBase = 0;
 constexpr int kFxSlotCount = 10;
 constexpr int kFxChoices = 4;
 constexpr int kFxKindBase = kFxValueBase + kFxSlotCount;
-constexpr int kFxLayout = kFxKindBase + kFxSlotCount;   // no host index (no skin binds it); stays: a change of it arms the native paint window (synthyboy_mpc.cpp reportNativeValue, switchingFxLayout)
+constexpr int kFxLayout = kFxKindBase + kFxSlotCount;   // no host index (no skin binds it); stays: a change of it arms the native paint window (synthyboy_mpc_native_report.inc reportNativeValue)
 constexpr int kFxLayoutLast = 2;
 constexpr int kFxSlotHidden = 0, kFxSlotUniDial = 1, kFxSlotBiDial = 2, kFxSlotToggle = 3, kFxSlotNumber = 4, kFxSlotKindLast = 4;
 constexpr int kFxDomainBase = kFxLayout + 1;
@@ -58,13 +58,13 @@ constexpr int kPlayLfoStandard = kEnvFields + env::kFields;
 constexpr int kModNavigation = kPlayLfoStandard + 1;
 constexpr int kVoiceSequence = kModNavigation + mod::kNavigation;
 constexpr int kVoiceSequenceCount = 3;
-constexpr int kOscPower = kVoiceSequence + kVoiceSequenceCount;   // one handle per source (offset = source - 1): Osc A, C and D have no host index, the skin binds the power of B and Noise; the index is the source, so the three stay
+constexpr int kOscPower = kVoiceSequence + kVoiceSequenceCount;   // Only the shared A-D header exports a power handle. Noise binds noise.on.
 constexpr int kMasterOutput = kOscPower + osc::kLastSource;
 constexpr int kOscSettingsView = kMasterOutput + master::kOutputFields;
 constexpr int kOscSettings = kOscSettingsView + 1;
 constexpr int kOscRoutingBySource = kOscSettings + osc::kSettings;   // one handle per source (offset = source - 1): Osc C and D have no host index (no skin definition); the index is the source, so they stay
-constexpr int kOscWarpLayout = kOscRoutingBySource + osc::kLastSource;
-constexpr int kOscAbcSettings = kOscWarpLayout + 1;
+constexpr int kOscWarp1Enabled = kOscRoutingBySource + osc::kLastSource;
+constexpr int kOscAbcSettings = kOscWarp1Enabled + 1;
 constexpr int kOscAbcTitle = kOscAbcSettings + osc::kAbcTitle;
 constexpr bool isOscAbcSettingOffset (int offset) noexcept { return offset >= kOscAbcSettings && offset < kOscAbcTitle; }
 namespace fxheader
@@ -87,7 +87,7 @@ enum Field
     InBand,       // 13 -> 3071: exact 0/1 gate (1 inside splitter band)
     ExitBand,     // 14 -> 3072: < SPLITTER back action (0/1 ResetOnGestureEnd)
     Choice2,      // 15 -> 3073: panel choice slot 2 (ListOpen 4047)
-    TabCount,     // 16 -> 3074: 0..3 read-only
+    TabCount,     // 16 -> 3074: 0..3 of the five steps 0..4, read-only
     Tab0Label,    // 17 -> 3075: dynamic tab 0 label revision fraction
     Tab1Label,    // 18 -> 3076: dynamic tab 1 label revision fraction
     Choice3,      // 19 -> 3077: panel choice slot 3 (ListOpen 4048)
@@ -111,12 +111,12 @@ constexpr int kFxHeader = kOscAbcTitle + 1;
 constexpr int kLfoEditor = kFxHeader + fxheader::kHandles;
 namespace lfoeditor
 {
-constexpr int kView = 0, kValues = 1, kAvailability = 23, kScale = 34, kHandles = 35;
+constexpr int kView = 0, kValues = 1, kAvailability = 19, kScale = 29, kHandles = 30;
 }
 constexpr int kFxChain = kLfoEditor + lfoeditor::kHandles;
 constexpr int kFxChainHandles = 35;
 constexpr int kLfoDetail = kFxChain + kFxChainHandles;
-constexpr int kLfoDetailHandles = 17;
+constexpr int kLfoDetailHandles = 16;
 constexpr int kPlayEnvLfo = kLfoDetail + kLfoDetailHandles;
 constexpr int kPlayEnvLfoHandles = 7;
 constexpr int kPlayOsc = kPlayEnvLfo + kPlayEnvLfoHandles;
@@ -128,11 +128,13 @@ constexpr int kPzAction = kOscDetail + kOscDetailHandles;
 constexpr int kPzSource = kPzAction + 2;
 constexpr int kPzAvailability = kPzSource + 1;
 constexpr int kOscRootLoad = kPzAvailability + 1;
-constexpr int kOscRootLoadView = kOscRootLoad + 3;
+constexpr int kOscSetupPitchPanel = kOscRootLoad + 1;
+constexpr int kOscDetailModeCaption = kOscSetupPitchPanel + 1;
+constexpr int kOscRootLoadView = kOscDetailModeCaption + 1;
 constexpr int kModTargets = kOscRootLoadView + 1;
-constexpr int kModTargetsHandles = 35;
+constexpr int kModTargetsHandles = 36;
 constexpr int kMacroTarget = kModTargets + kModTargetsHandles;
-constexpr int kMacroTargetCount = 8;
+constexpr int kMacroTargetCount = synthyboy::kNumMacros;
 namespace mixer
 {
 constexpr int kSolo = 0;
@@ -176,33 +178,33 @@ constexpr int kNoteMask = kNativeText + kNativeTextLines;
 constexpr int kNoteMaskHandles = 13;   // 12 notes (bit 0 = C .. bit 11 = B) and the gate (1 while the mask is on the page)
 constexpr bool isLfoPickOffset (int offset) noexcept { return offset >= kLfoPick && offset < kNativeText; }
 constexpr bool isFxBandsOffset (int offset) noexcept { return offset >= kFxBandLanes && offset < kLfoPick; }
-// Appended (ng/drawvmm): read-only text lines of the Macros tab (nativetext::MacroLine: the names of the eight cards, the title, the count and the empty hint of the targets page) and the gate of its sub pages
+// Appended (ng/drawvmm): read-only text lines of the Macros tab (nativetext::MacroLine: the names and target counts of the sixteen cards) and the gate of its sub pages
 // (exactly 0 on the macro cards page, exactly 1 while the targets, the add-target list or the rename keyboard is open: the native cards and texts of the base page are gated by it).
 constexpr int kMacroText = kNoteMask + kNoteMaskHandles;
-constexpr int kMacroTextLines = 8;
+constexpr int kMacroTextLines = 2 * synthyboy::kNumMacros;
 constexpr int kMacroSubpage = kMacroText + kMacroTextLines;
 constexpr bool isMacroTextOffset (int offset) noexcept { return offset >= kMacroText && offset < kMacroSubpage; }
 // Appended (ng/drawlfomod): the further text lines (nativetext::kLegacyLines ..): the texts the pages used to draw themselves; the handle of line `line` is nativeTextHandle (line).
 constexpr int kDrawText = kMacroSubpage + 1;
-// Appended (ng/kbd): the native text keyboard (components/native/keyboard, shell-mpc/native_text_entry.h): the context (0 closed, 1..8 the name of macro 1..8, 9 the name of a new LFO shape, 10 the new
+// Appended (ng/kbd): the native text keyboard (components/native/keyboard, shell-mpc/native_text_entry.h): the context (0 closed, 1..16 the name of macro 1..16, 17 the name of a new LFO shape, 18 the new
 // name of a saved one; the host shows its display string, the title, while the keyboard is open), the key code the skin buttons write (0 idle .. 99, ResetOnGestureEnd) and the text shown by a Label (its display string).
 constexpr int kTextEdit = kDrawText + nativetext::kDrawLines;
 constexpr int kTextEditContext = kTextEdit, kTextEditKey = kTextEdit + 1, kTextEditText = kTextEdit + 2;
-constexpr int kTextEditContexts = 11, kTextEditKeys = 100;
+constexpr int kTextEditContexts = synthyboy::kNumMacros + 3, kTextEditKeys = 100;
 // Appended (ng/keyline): the presence gates of text lines that own a native cell (the keyline under a title): exactly 0 while the line is empty, exactly 1 while it has text. The skin gates the cell
 // with IndexedEnabling/1/2/Parameter <gate>; the value of the text line itself is a changing fraction in (0, 1], which is not a gate (NonZero hides nothing on a device: docs/dsp-knowledge/skin-host-behaviour.md).
 constexpr int kTextGate = kTextEdit + 3;
-constexpr int kTextGates = 12;   // 0: nativetext::TargetsTitle (Targets / Modulations keyline), 1: nativetext::OscDetailTitle (the oscillator detail keyline), 2: nativetext::ModTitle (the Mod matrix header title),
-                                 // 3: nativetext::OscDetailGraph (the graph frame of a detail page), 4..7: nativetext::CurveUsed0..3 (the NOTE / VELO used-by dots), 8..11: nativetext::CurveUsedFaint0..3
+constexpr int kTextGates = 20;   // 0: nativetext::TargetsTitle (Targets / Modulations keyline), 1: nativetext::OscDetailTitle (the oscillator detail keyline), 2: nativetext::ModTitle (the Mod matrix header title),
+                                 // 3: nativetext::OscDetailGraph (the graph frame of a detail page), 4..7: nativetext::CurveUsed0..3 (NOTE / VELO dot brightness), 8..11: nativetext::CurveUsedAmount0..3 (row visibility), 12..19: nativetext::OscDetailBlock0..7 (the block captions of the detail pages: an empty caption Label would still take the touch of the control under it)
 constexpr int textGateLine (int gate) noexcept
 {
     return gate == 0 ? nativetext::TargetsTitle : gate == 1 ? nativetext::OscDetailTitle : gate == 2 ? nativetext::ModTitle : gate == 3 ? nativetext::OscDetailGraph
-         : gate < 8 ? nativetext::CurveUsed0 + (gate - 4) : nativetext::CurveUsedFaint0 + (gate - 8);
+         : gate < 8 ? nativetext::CurveUsed0 + (gate - 4) : gate < 12 ? nativetext::CurveUsedAmount0 + (gate - 8) : nativetext::OscDetailBlock0 + (gate - 12);
 }
 // Appended (play list): "Play List", the code of the Play page's own paged list the skin radio Buttons open (native_choice_list.h, choicelist::ChoiceList::PlayCode: the skin radio buttonIds are these numbers; 0 none, 1 source, 2 LFO/RND, 3 noise sound, 4 LFO shape,
 // 5 standard LFO, 6 oscillator selector, 7 envelope selector, 8 route, 9 LFO style, 10 LFO sync, 11 LFO retrig); stepped integer 0 .. kPlayListLastCode, written by the host, never stored (getParameter is always 0). The host number of the handle is its place on the host list (hostmap::internalToHost).
 constexpr int kPlayList = kTextGate + kTextGates;
-constexpr int kPlayListLastCode = 11;   // == choicelist::ChoiceList::kLastPlayCode (native_choice_list.h; checked in synthyboy_mpc.cpp)
+constexpr int kPlayListLastCode = 11;   // == choicelist::ChoiceList::kLastPlayCode (native_choice_list.h; checked in synthyboy_mpc_param_properties.inc)
 // Appended (choice lists): "Choice List Open" (read-only gate of the list modal: exactly 1 while a choice list is open, else 0) and the openers "Choice List 0" .. (one per slot of
 // choicelist::kSlotHandles; a skin Button writes 1 through ResetOnGestureEnd, never stored, getParameter is always 0). native_choice_list.h holds the table and the plain-data model.
 constexpr int kChoiceListOpen = kPlayList + 1;
@@ -281,7 +283,7 @@ constexpr int kChoiceListLateSlots = choicelist::kLateBlockSlots;
 constexpr int kModLive = kChoiceListLate + kChoiceListLateSlots;
 constexpr int kPlayLfoRetrig = kModLive + mod::kRows;
 constexpr int kContentUndoRev = kPlayLfoRetrig + 1;
-// Appended (FX CPU markers): kFxCpu + 0 .. 7 = the chain tile 0 .. 7 is bypassed by the FX CPU budget, kFxCpu + 8 = the open effect panel's effect is (native_fx_cpu.h); exact 0/1, read-only.
+// Appended (FX CPU markers): kFxCpu + 0 .. 7 = the chain tile 0 .. 7 is bypassed by the FX CPU budget, kFxCpu + 8 = the open effect panel's effect is, kFxCpu + 9 = the open panel's page has one row of controls (native_fx_cpu.h); exact 0/1, read-only.
 constexpr int kFxCpu = kContentUndoRev + 1;
 // Appended (Osc wave view): kOscWaveView = the wavetable display view as a two-button radio group (0 = 2D, 1 = STACK; read and write, kept in the chunk-only tab view state),
 // kOscWaveViewShown = exact 0/1, the radio group is on screen (the Osc root page shows a wavetable display); read-only.
@@ -294,7 +296,42 @@ constexpr int kListTitle = kListClose + 1;
 // Appended (Setup selectors): 8 choice-list openers for unified Osc Setup selectors.
 constexpr int kChoiceListSetup = kListTitle + 1;
 constexpr int kChoiceListSetupSlots = choicelist::kSetupBlockSlots;
-constexpr int kCount = kChoiceListSetup + kChoiceListSetupSlots;
+constexpr int kModSourceAddPosition = kChoiceListSetup + kChoiceListSetupSlots;
+constexpr int kOscWarp2Enabled = kModSourceAddPosition + 1;
+constexpr int kTargetsRowText = kOscWarp2Enabled + 1;
+// Each PZ button has its own binary handle. The existing per-filter slots remain Back.
+constexpr int kPzActionExtra = kTargetsRowText + nativetext::kLines - nativetext::TargetsRow0;
+constexpr int kPzActionSlots = 8;
+constexpr int kFilterDualAvailable = kPzActionExtra + kPzActionSlots - 2;
+constexpr int kChoiceListFilterCurve = kFilterDualAvailable + 1;
+// The selected Play source shares the route, type and source lists. Dials and power bind to engine parameters.
+constexpr int kPlayOscRoute = kChoiceListFilterCurve + choicelist::kFilterCurveBlockSlots;
+constexpr int kPlayOscType = kPlayOscRoute + 1;
+constexpr int kPlayOscSource = kPlayOscType + 1;
+// Appended (Voice sequence): kVoiceShownStep + s is step s of the row the page shows, kVoiceShownRow + r is row r of the selected step. Each reads, writes and
+// shows the engine parameter of that cell; a write is reported to the host on the engine parameter.
+constexpr int kVoiceShownSteps = 8, kVoiceShownRows = 6;
+constexpr int kVoiceShownStep = kPlayOscSource + 1;
+constexpr int kVoiceShownRow = kVoiceShownStep + kVoiceShownSteps;
+// Filter OUT is read-only. The model family selects the ordinary, comb or formant control layout.
+constexpr int kFilterOut = kVoiceShownRow + kVoiceShownRows;
+constexpr int kFilterOutCount = 5;
+constexpr int kFilterFamily = kFilterOut + kFilterOutCount;
+constexpr int kRndTiming = kFilterFamily + 1;
+constexpr int kOscPositionPolarity = kRndTiming + 1;
+constexpr int kCount = kOscPositionPolarity + 1;
+constexpr bool isFilterOut (int offset) noexcept { return offset >= kFilterOut && offset < kFilterFamily; }
+constexpr bool isVoiceShownOffset (int offset) noexcept { return offset >= kVoiceShownStep && offset < kVoiceShownRow + kVoiceShownRows; }
+constexpr int pzActionOffset (int slot) noexcept { return slot < 2 ? kPzAction + slot : kPzActionExtra + slot - 2; }
+/** The handle the host knows for a PZ toolbar button: the one of Filter 1 stands for the filter whose PZ curve is open (the host list has no Filter 2 entries). */
+constexpr int pzToolbarOffset (int slot) noexcept { return pzActionOffset (slot & ~1); }
+constexpr int pzActionSlot (int offset) noexcept
+{
+    if (offset >= kPzAction && offset < kPzSource)
+        return offset - kPzAction;
+    return offset >= kPzActionExtra && offset < kFilterDualAvailable ? offset - kPzActionExtra + 2 : -1;
+}
+constexpr bool isOscWarpEnabledOffset (int offset) noexcept { return offset == kOscWarp1Enabled || offset == kOscWarp2Enabled; }
 constexpr bool isFxCpuOffset (int offset) noexcept { return offset >= kFxCpu && offset < kFxCpu + fxcpu::kHandles; }
 constexpr bool isModLiveOffset (int offset) noexcept { return offset >= kModLive && offset < kPlayLfoRetrig; }
 constexpr bool isListCurrentOffset (int offset) noexcept { return offset >= kListCurrent && offset < kListMore; }
@@ -329,23 +366,26 @@ constexpr bool isChoiceListOffset (int offset) noexcept
     return (offset >= kChoiceList && offset < kChoiceList + kChoiceListSlots)
         || (offset >= kChoiceListTail && offset < kChoiceListTail + kChoiceListTailSlots)
         || (offset >= kChoiceListLate && offset < kChoiceListLate + kChoiceListLateSlots)
-        || (offset >= kChoiceListSetup && offset < kChoiceListSetup + kChoiceListSetupSlots);
+        || (offset >= kChoiceListSetup && offset < kChoiceListSetup + kChoiceListSetupSlots)
+        || (offset >= kChoiceListFilterCurve && offset < kPlayOscRoute);
 }
 constexpr int choiceListSlotOfOffset (int offset) noexcept
 {
     if (offset < kChoiceList + kChoiceListSlots) return offset - kChoiceList;
     if (offset < kChoiceListLate) return kChoiceListSlots + (offset - kChoiceListTail);
     if (offset < kChoiceListSetup) return kChoiceListSlots + kChoiceListTailSlots + (offset - kChoiceListLate);
-    return kChoiceListSlots + kChoiceListTailSlots + kChoiceListLateSlots + (offset - kChoiceListSetup);
+    const int setupStart = kChoiceListSlots + kChoiceListTailSlots + kChoiceListLateSlots;
+    return offset < kChoiceListFilterCurve ? setupStart + (offset - kChoiceListSetup)
+        : setupStart + kChoiceListSetupSlots + (offset - kChoiceListFilterCurve);
 }
-constexpr int nativeTextHandle (int line) noexcept { return line < nativetext::kLegacyLines ? kNativeText + line : kDrawText + (line - nativetext::kLegacyLines); }
+constexpr int nativeTextHandle (int line) noexcept { return line >= nativetext::TargetsRow0 ? kTargetsRowText + line - nativetext::TargetsRow0 : line < nativetext::kLegacyLines ? kNativeText + line : kDrawText + (line - nativetext::kLegacyLines); }
 constexpr bool isDrawTextOffset (int offset) noexcept { return offset >= kDrawText && offset < kTextEdit; }
 constexpr bool isTextEditOffset (int offset) noexcept { return offset >= kTextEdit && offset < kTextGate; }
 constexpr bool isTextGateOffset (int offset) noexcept { return offset >= kTextGate && offset < kPlayList; }
-constexpr int nativeTextLine (int offset) noexcept { return offset < kNoteMask ? offset - kNativeText : nativetext::kLegacyLines + (offset - kDrawText); }
-constexpr bool isNativeTextOffset (int offset) noexcept { return (offset >= kNativeText && offset < kNoteMask) || isDrawTextOffset (offset); }
+constexpr int nativeTextLine (int offset) noexcept { return offset >= kTargetsRowText ? nativetext::TargetsRow0 + offset - kTargetsRowText : offset < kNoteMask ? offset - kNativeText : nativetext::kLegacyLines + (offset - kDrawText); }
+constexpr bool isNativeTextOffset (int offset) noexcept { return (offset >= kNativeText && offset < kNoteMask) || isDrawTextOffset (offset) || (offset >= kTargetsRowText && offset < kPzActionExtra); }
 constexpr bool isNoteMaskOffset (int offset) noexcept { return offset >= kNoteMask && offset < kNoteMask + kNoteMaskHandles; }
-constexpr bool isFilterChainMenu (int offset) noexcept { return offset >= kFilterChainMenu && offset < kFxEditorPower; }
+constexpr bool isFilterChainMenu (int offset) noexcept { return offset == kFilterChainMenu; }
 constexpr bool isOscDetailOffset (int offset) noexcept
 {
     return (offset >= kOscDetail && offset < kOscDetail + kOscDetailHandles)
@@ -363,8 +403,8 @@ constexpr int oscDetailMenuOffset (int menu) noexcept
     return menu < kBaseMenus ? kOscDetail + kMenusBase + menu
                              : kOscDetailExtraMenus + (menu - kBaseMenus);
 }
-constexpr bool isPzToolbarOffset (int offset) noexcept { return offset >= kPzAction && offset <= kPzAvailability; }
-constexpr bool isOscRootLoadOffset (int offset) noexcept { return offset >= kOscRootLoad && offset <= kOscRootLoadView; }
+constexpr bool isPzToolbarOffset (int offset) noexcept { return pzActionSlot (offset) >= 0 || offset == kPzSource || offset == kPzAvailability; }
+constexpr bool isOscDetailPresentationOffset (int offset) noexcept { return offset >= kOscRootLoad && offset <= kOscRootLoadView; }
 constexpr bool isModTargetsOffset (int offset) noexcept { return offset >= kModTargets && offset < kMacroTarget; }
 constexpr bool isMacroTargetOffset (int offset) noexcept { return offset >= kMacroTarget && offset < kMixerControl; }
 constexpr bool isMixerControlOffset (int offset) noexcept { return offset >= kMixerControl && offset < kModDetailControl; }
@@ -381,5 +421,127 @@ enum Availability { None, RemoveOnly, Both, ApplyOnly };
 inline float meterValue (float value) noexcept
 {
     return std::isfinite (value) ? std::clamp (value, 0.0f, 1.0f) : 0.0f;
+}
+
+// Who takes a host write of a native UI handle (synthyboy_mpc_param_write.inc): every offset of the bank belongs to exactly one range below, and a range names the writer (the handler of the shell)
+// that answers it. The ranges are the blocks declared above, in offset order, and tile [0, kCount) without a gap or an overlap (checked at compile time and by native_param_dispatch_host).
+// Ignored: the handles only the plugin writes (its facts, texts, gates, presentation and read-only flags): a host write changes nothing.
+enum class Writer : int
+{
+    Ignored, FxValue, LfoBase, FilterBase, OscBase, ModEditor, EnvEditor, ModNavigation, VoiceSequence, OscPower, MasterOutput, OscSettings, OscRouting, FxHeader, LfoEditor,
+    FxChain, LfoDetail, PlayEnvLfo, PlayOsc, OscDetail, PzToolbar, OscDetailPresentation, ModTargets, MacroTarget, MixerControl, ModDetailControl, ModBoardControl,
+    MasterScaleInput, FilterChainMenu, LfoTargetsAction, FxBands, LfoPick, NoteMask, TextKey, PlayList, ChoiceListOpener, ContentUndoRev, OscWaveView, ListClose, VoiceShown,
+    kCount
+};
+struct WriteRange
+{
+    int first;   // the first offset of the range
+    int last;    // one past the last offset
+    Writer writer;
+};
+inline constexpr WriteRange kWriteRanges[] =
+{
+    { kFxValueBase, kLfoBase, Writer::FxValue },
+    { kLfoBase, kFilterBase, Writer::LfoBase },
+    { kFilterBase, kOscBase, Writer::FilterBase },
+    { kOscBase, kMasterView, Writer::OscBase },
+    { kMasterView, kModView, Writer::Ignored },
+    { kModView, kEnvView, Writer::ModEditor },
+    { kEnvView, kPlayLfoStandard, Writer::EnvEditor },
+    { kPlayLfoStandard, kModNavigation, Writer::Ignored },
+    { kModNavigation, kVoiceSequence, Writer::ModNavigation },
+    { kVoiceSequence, kOscPower, Writer::VoiceSequence },
+    { kOscPower, kMasterOutput, Writer::OscPower },
+    { kMasterOutput, kOscSettingsView, Writer::MasterOutput },
+    { kOscSettingsView, kOscSettings, Writer::Ignored },
+    { kOscSettings, kOscRoutingBySource, Writer::OscSettings },
+    { kOscRoutingBySource, kOscWarp1Enabled, Writer::OscRouting },
+    { kOscWarp1Enabled, kOscAbcSettings, Writer::Ignored },
+    { kOscAbcSettings, kOscAbcTitle, Writer::OscSettings },
+    { kOscAbcTitle, kFxHeader, Writer::Ignored },
+    { kFxHeader, kLfoEditor, Writer::FxHeader },
+    { kLfoEditor, kFxChain, Writer::LfoEditor },
+    { kFxChain, kLfoDetail, Writer::FxChain },
+    { kLfoDetail, kPlayEnvLfo, Writer::LfoDetail },
+    { kPlayEnvLfo, kPlayOsc, Writer::PlayEnvLfo },
+    { kPlayOsc, kPlayLfoStandardSync, Writer::PlayOsc },
+    { kPlayLfoStandardSync, kOscDetail, Writer::PlayEnvLfo },
+    { kOscDetail, kOscDetail + kOscDetailHandles, Writer::OscDetail },
+    { kPzAction, kOscRootLoad, Writer::PzToolbar },
+    { kOscRootLoad, kOscRootLoadView + 1, Writer::OscDetailPresentation },
+    { kModTargets, kMacroTarget, Writer::ModTargets },
+    { kMacroTarget, kMixerControl, Writer::MacroTarget },
+    { kMixerControl, kModDetailControl, Writer::MixerControl },
+    { kModDetailControl, kMixerSoloVisual, Writer::ModDetailControl },
+    { kMixerSoloVisual, kModBoardControl, Writer::Ignored },
+    { kModBoardControl, kMixerStereoBase, Writer::ModBoardControl },
+    { kMixerStereoBase, kMasterScaleInput, Writer::Ignored },
+    { kMasterScaleInput, kFilterChainMenu, Writer::MasterScaleInput },
+    { kFilterChainMenu, kFilterChainMenu + 1, Writer::FilterChainMenu },
+    { kFilterChainMenu + 1, kLfoTargetsAction, Writer::Ignored },
+    { kLfoTargetsAction, kFxBandLanes, Writer::LfoTargetsAction },
+    { kFxBandLanes, kLfoPick, Writer::FxBands },
+    { kLfoPick, kNativeText, Writer::LfoPick },
+    { kNativeText, kNoteMask, Writer::Ignored },
+    { kNoteMask, kNoteMask + kNoteMaskHandles, Writer::NoteMask },
+    { kMacroText, kTextEditKey, Writer::Ignored },
+    { kTextEditKey, kTextEditKey + 1, Writer::TextKey },
+    { kTextEditKey + 1, kPlayList, Writer::Ignored },
+    { kPlayList, kPlayList + 1, Writer::PlayList },
+    { kChoiceListOpen, kChoiceList, Writer::Ignored },
+    { kChoiceList, kChoiceList + kChoiceListSlots, Writer::ChoiceListOpener },
+    { kListState, kChoiceListTail, Writer::Ignored },
+    { kChoiceListTail, kChoiceListTail + kChoiceListTailSlots, Writer::ChoiceListOpener },
+    { kListCurrent, kModBoardMore, Writer::Ignored },
+    { kModBoardMore, kListLate, Writer::ModBoardControl },
+    { kListLate, kOscDetailExtraMenus, Writer::Ignored },
+    { kOscDetailExtraMenus, kOscDetailExtraMenus + kOscDetailExtraMenuCount, Writer::OscDetail },
+    { kChoiceListLate, kChoiceListLate + kChoiceListLateSlots, Writer::ChoiceListOpener },
+    { kModLive, kPlayLfoRetrig, Writer::Ignored },
+    { kPlayLfoRetrig, kContentUndoRev, Writer::PlayEnvLfo },
+    { kContentUndoRev, kFxCpu, Writer::ContentUndoRev },
+    { kFxCpu, kOscWaveView, Writer::Ignored },
+    { kOscWaveView, kOscWaveViewShown, Writer::OscWaveView },
+    { kOscWaveViewShown, kListClose, Writer::Ignored },
+    { kListClose, kListTitle, Writer::ListClose },
+    { kListTitle, kChoiceListSetup, Writer::Ignored },
+    { kChoiceListSetup, kChoiceListSetup + kChoiceListSetupSlots, Writer::ChoiceListOpener },
+    { kModSourceAddPosition, kPzActionExtra, Writer::Ignored },
+    { kPzActionExtra, kChoiceListFilterCurve, Writer::PzToolbar },
+    { kChoiceListFilterCurve, kPlayOscRoute, Writer::ChoiceListOpener },
+    { kPlayOscRoute, kVoiceShownStep, Writer::PlayOsc },
+    { kVoiceShownStep, kFilterOut, Writer::VoiceShown },
+    { kFilterOut, kRndTiming, Writer::Ignored },
+    { kRndTiming, kOscPositionPolarity, Writer::LfoBase },
+    { kOscPositionPolarity, kCount, Writer::Ignored },
+};
+inline constexpr int kWriteRangeCount = static_cast<int> (sizeof (kWriteRanges) / sizeof (kWriteRanges[0]));
+constexpr bool writeRangesTile() noexcept
+{
+    int next = 0;
+    for (const WriteRange& range : kWriteRanges)
+    {
+        if (range.first != next || range.last <= range.first)
+            return false;
+        next = range.last;
+    }
+    return next == kCount;
+}
+static_assert (writeRangesTile(), "the write ranges tile the native UI bank in offset order");
+/** The writer of the handle at `offset` (Ignored outside the bank). */
+constexpr Writer writerOf (int offset) noexcept
+{
+    if (offset < 0 || offset >= kCount)
+        return Writer::Ignored;
+    int low = 0, high = kWriteRangeCount;   // the last range that starts at or before offset
+    while (high - low > 1)
+    {
+        const int mid = (low + high) / 2;
+        if (kWriteRanges[mid].first <= offset)
+            low = mid;
+        else
+            high = mid;
+    }
+    return kWriteRanges[low].writer;
 }
 }

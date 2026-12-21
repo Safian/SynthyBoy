@@ -35,7 +35,7 @@
       },
       {
         "op": "tap",
-        "control": "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/noise.keytrack/button"
+        "control": "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/noise.keytrack/KEY TRACK"
       },
       {
         "op": "expect",
@@ -47,7 +47,7 @@
     "restore": [
       {
         "op": "tap",
-        "control": "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/noise.keytrack/button",
+        "control": "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/noise.keytrack/KEY TRACK",
         "if_changed": {
           "from": "baseline",
           "target": "noise.keytrack"
@@ -108,11 +108,11 @@
       },
       {
         "op": "tap",
-        "control": "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/noise.env1/button"
+        "control": "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/noise.env/ENV 2"
       },
       {
         "op": "expect",
-        "target": "noise.env1",
+        "target": "noise.env",
         "change": "only",
         "from": "powered"
       }
@@ -120,10 +120,10 @@
     "restore": [
       {
         "op": "tap",
-        "control": "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/noise.env1/button",
+        "control": "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/noise.env/ENV 1",
         "if_changed": {
           "from": "baseline",
-          "target": "noise.env1"
+          "target": "noise.env"
         }
       },
       {
@@ -203,7 +203,32 @@
       },
       {
         "op": "tap",
-        "control": "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/noise.random_phase/button"
+        "control": "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/Noise Sample Header/Sample"
+      },
+      {
+        "op": "expect",
+        "host_drawer": true,
+        "ocr": ["SELECT"],
+        "rect": [0, 0, 426, 110]
+      },
+      {
+        "op": "tap",
+        "x": 1000,
+        "y": 400
+      },
+      {
+        "op": "expect",
+        "status": {
+          "view": "oscnoise",
+          "choice_list_open": "0"
+        },
+        "target": "*",
+        "change": "unchanged",
+        "from": "sample_mode"
+      },
+      {
+        "op": "tap",
+        "control": "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/noise.random_phase/RANDOM"
       },
       {
         "op": "expect",
@@ -213,7 +238,7 @@
       },
       {
         "op": "tap",
-        "control": "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/noise.random_phase/button"
+        "control": "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/noise.random_phase/RANDOM"
       },
       {
         "op": "expect",
@@ -223,7 +248,7 @@
       },
       {
         "op": "tap",
-        "control": "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/noise.loop/button"
+        "control": "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/noise.loop/LOOP"
       },
       {
         "op": "expect",
@@ -233,7 +258,7 @@
       },
       {
         "op": "tap",
-        "control": "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/noise.loop/button"
+        "control": "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/noise.loop/LOOP"
       },
       {
         "op": "expect",
@@ -243,7 +268,7 @@
       },
       {
         "op": "tap",
-        "control": "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/noise.bounce/button"
+        "control": "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/noise.bounce/BOUNCE"
       },
       {
         "op": "expect",
@@ -253,7 +278,7 @@
       },
       {
         "op": "tap",
-        "control": "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/noise.bounce/button"
+        "control": "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/noise.bounce/BOUNCE"
       },
       {
         "op": "expect",
@@ -263,7 +288,7 @@
       },
       {
         "op": "tap",
-        "control": "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/noise.keytrack [2]/button"
+        "control": "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/noise.keytrack/KEY TRACK"
       },
       {
         "op": "expect",
@@ -273,7 +298,7 @@
       },
       {
         "op": "tap",
-        "control": "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/noise.keytrack [2]/button"
+        "control": "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/noise.keytrack/KEY TRACK"
       },
       {
         "op": "expect",
@@ -283,17 +308,17 @@
       },
       {
         "op": "tap",
-        "control": "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/noise.env1 [2]/button"
+        "control": "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/noise.env/ENV 2"
       },
       {
         "op": "expect",
-        "target": "noise.env1",
+        "target": "noise.env",
         "change": "only",
         "from": "sample_mode"
       },
       {
         "op": "tap",
-        "control": "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/noise.env1 [2]/button"
+        "control": "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/noise.env/ENV 1"
       },
       {
         "op": "expect",
@@ -321,11 +346,26 @@
     ],
     "restore": [
       {
+        "op": "navigate",
+        "view": "oscnoise"
+      },
+      {
+        "op": "tap",
+        "control": "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/Noise Sample Header/Kind/Noise",
+        "if_changed": {"target": "noise.type"}
+      },
+      {
+        "op": "expect",
+        "target": "noise.type",
+        "value": 0
+      },
+      {
         "op": "tap",
         "control": [
           "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/Noise Header/Power",
           "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/Noise Sample Header/Power"
-        ]
+        ],
+        "if_changed": {"target": "noise.on"}
       },
       {
         "op": "expect",
@@ -381,9 +421,7 @@
       },
       {
         "op": "expect",
-        "status": {
-          "choice_list_open": "1"
-        },
+        "host_drawer": true,
         "ocr": [
           "White",
           "Pink"
@@ -419,9 +457,7 @@
       },
       {
         "op": "expect",
-        "status": {
-          "choice_list_open": "1"
-        },
+        "host_drawer": true,
         "ocr": [
           "White",
           "Pink"
@@ -449,11 +485,20 @@
     ],
     "restore": [
       {
+        "op": "navigate",
+        "view": "oscnoise"
+      },
+      {"op": "tap", "control": "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/Noise Header/Sound/list open", "if_changed": {"target": "noise.sample"}},
+      {"op": "expect", "host_drawer": true, "ocr": ["White"], "if_changed": {"target": "noise.sample"}},
+      {"op": "tap", "x": 115, "y": 148, "if_changed": {"target": "noise.sample"}},
+      {"op": "expect", "status": {"view": "oscnoise", "state": "visible", "choice_list_open": "0"}},
+      {
         "op": "tap",
         "control": [
           "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/Noise Header/Power",
           "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/Noise Sample Header/Power"
-        ]
+        ],
+        "if_changed": {"target": "noise.on"}
       },
       {
         "op": "expect",

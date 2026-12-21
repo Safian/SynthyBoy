@@ -54,19 +54,43 @@ class ButtonTests(unittest.TestCase):
         self.assertEqual(style.color("button.gradient.bottom"), "#0d1122")
 
     def test_gradient_shape_is_shared_with_the_dropdown(self):
-        for look in ("neon", "shaded"):
-            self.assertEqual(style.size(f"selector.dropdown.gradient.{look}"), style.size("control.gradient"))
+        self.assertEqual(style.size("selector.dropdown.gradient.shaded"), style.size("control.gradient"))
         from components.native.selector import selector
         self.assertIs(selector.gradient_face, button.gradient_face)
 
-    def test_default_look_follows_control_look_and_flat_stays_available(self):
-        self.assertEqual(style.control_look(), "shaded")
+    def test_default_look_is_shaded_and_flat_is_rejected(self):
         face = button.action_art(icon="power").convert("RGB")
         self.assertEqual(face.size, (48, 48))
         self.assertEqual(face, button.action_art(icon="power", look="shaded").convert("RGB"))
-        flat = button.action_art(icon="power", look="flat").convert("RGB")
-        self.assertEqual(flat.getpixel((6, 24)), style.rgb("button.surface"))
-        self.assertNotEqual(face.getpixel((6, 24)), flat.getpixel((6, 24)))
+        with self.assertRaises(ValueError):
+            button.action_art(icon="power", look="flat")
+
+    def test_led_radios_layout_and_touch_faces(self):
+        for layout in ("vertical", "vertical_large"):
+            with self.subTest(layout=layout):
+                size = style.size(f"button.radio_led_size.{layout}")
+                width, height = size
+                row = {"texts": ["First", "Second"], "size": size, "led_layout": layout}
+                cells = button.radio_row_definition(row)["componentsData"]
+                bounds = [tuple(map(int, cell["bounds"]["bounds"].split())) for cell in cells]
+                self.assertEqual(bounds[0], (0, 0, width, height))
+                self.assertEqual([cell["componentData"]["data"]["buttonId"] for cell in cells], [0, 1])
+                x, y, _, _ = bounds[1]
+                self.assertEqual(x, 0)
+                self.assertGreaterEqual(y, height)
+
+                _, art = button.radio_row_pictures(row)[0]
+                self.assertNotEqual(art["on"][1].tobytes(), art["off"][1].tobytes())
+                off = art["off"][1]
+                self.assertGreaterEqual(off.getchannel("A").getextrema()[0], button.HIT_ALPHA)
+                dot, label = (style.rgb(token) for token in ("tune.track.off", "active_text.off"))
+                pixels = off.convert("RGB")
+                dot_points = [(x, y) for y in range(height) for x in range(width)
+                              if near(pixels.getpixel((x, y)), dot)]
+                label_points = [(x, y) for y in range(height) for x in range(width)
+                                if near(pixels.getpixel((x, y)), label)]
+                self.assertLess(max(point[0] for point in dot_points),
+                                min(point[0] for point in label_points))
 
     def test_text_fits_and_look_is_validated(self):
         for height in (32, 40, 48, 56):

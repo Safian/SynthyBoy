@@ -1,7 +1,7 @@
 // a program change (effSetProgram) must cause NO audioMasterUpdateDisplay: the host re-reads every parameter and the program name by itself after it (m-121, m-122), and our request would start a
 // second re-read. Everything else keeps its refresh: a page / Q group switch after the program change, and an effSetChunk restore.
 // A fake audioMaster counts the opcodes; the display thread's polls run in liveLoop's order (macroNamePoll, nativeUiPoll, qPoll) on this thread, the overlay's Q binding is simulated (setGroup + the ready revision).
-// The settle waits are real time (kPageSwitchSettleMs), so the test takes about 45 s.
+// A page switch schedules a refresh on the next display tick. Exercise that boundary one tick at a time.
 // Usage: program_change_refresh_host
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
@@ -68,7 +68,7 @@ struct Rig
         plugin->nativeUiPoll (&effect);
         plugin->qPoll (&effect);
     }
-    /** The display thread for `ms` of real time (the settle waits are wall-clock). */
+    /** Simulate continued polling and catch any extra refreshes. */
     void run (int ms)
     {
         const auto end = std::chrono::steady_clock::now() + std::chrono::milliseconds (ms);
@@ -87,11 +87,98 @@ struct Rig
     }
 };
 
-static constexpr int kSettleRunMs = static_cast<int> (PluginInstance::kPageSwitchSettleMs) + 400;   // past the trailing-edge settle wait of a page switch
+static constexpr int kSettleRunMs = 400;   // a few display ticks: a page-switch refresh follows the tick that raised it
 
 int main()
 {
-    // The baseline: a Q group switch alone makes exactly one refresh after the settle wait (this is "today's" refresh the later steps compare with).
+    // The actual Macros page publishes all hardware slots. Host parameter names must follow
+    // names across both rows, including Q16 after a rename (the OLED itself is host-owned).
+    {
+        Rig r;
+        using namespace synthyboy_mpc::overlay;
+        MacroUi page;
+        UiStack stack;
+        stack.openFull (MacroUi::kElementPage);
+        for (bool wide : { false, true })
+        {
+            synthyboy_mpc::ui::QGroup::setWideDevice (wide);
+            page.forgetQGroup();
+            page.update (r.plugin->overlayView, stack, 1.0, {});
+            for (int m = 0; m < synthyboy::kNumMacros; ++m)
+            {
+                const auto key = "macro." + std::to_string (m + 1);
+                const int real = synthyboy::findParamIndex (synthyboy::hashKey (key.c_str()));
+                check (r.plugin->qBank.target (m) == real, "Macro Q slot " + std::to_string (m + 1));
+                const auto name = "Gesture " + std::to_string (m + 1);
+                r.plugin->overlayView.setMacroName (m, name, r.plugin->overlayView.stateGeneration());
+            }
+            r.plugin->macroNamePoll();
+            for (int m = 0; m < synthyboy::kNumMacros; ++m)
+            {
+                char buf[64] = {};
+                const int index = synthyboy_mpc::hostmap::internalToHost (PluginInstance::qBase() + m);
+                pluginDispatcher (&r.effect, effGetParamName, index, 0, buf, 0);
+                check (std::string (buf) == "Gesture " + std::to_string (m + 1), "Q proxy name " + std::to_string (m + 1) + " = " + buf);
+            }
+        }
+        // A name tap on the last card opens context 16, not the LFO shape keyboard.
+        const auto nameRect = MacroUi::nameRect (15);
+        page.touch ({ TouchEvent::Down, nameRect.x + 8, nameRect.y + 8, 1000 }, stack, r.plugin->overlayView, 1);
+        page.touch ({ TouchEvent::Up, nameRect.x + 8, nameRect.y + 8, 2000 }, stack, r.plugin->overlayView, 2);
+        page.update (r.plugin->overlayView, stack, 3, {});
+        check (r.plugin->nativeTextEntryContext.load() == 16, "Macro 16 opens its own keyboard context");
+        namespace te = synthyboy_mpc::textentry;
+        r.plugin->nativeTextKeys.post (te::kKeyClear, 1000);
+        r.plugin->nativeTextKeys.post ('X' - 31, 1001);
+        r.plugin->nativeTextKeys.post ('L' - 31, 1002);
+        r.plugin->nativeTextKeys.post (te::kKeyOk, 1003);
+        page.update (r.plugin->overlayView, stack, 4, {});
+        r.plugin->macroNamePoll();
+        page.update (r.plugin->overlayView, stack, 5, {});
+        check (r.plugin->nativeTextEntryContext.load() == 0, "Macro 16 keyboard closes on OK");
+        check (page.bank() == 3, "Macro 16 focuses the fourth bank");
+        char lastName[64] = {};
+        const int q16 = synthyboy_mpc::hostmap::internalToHost (PluginInstance::qBase() + 15);
+        pluginDispatcher (&r.effect, effGetParamName, q16, 0, lastName, 0);
+        check (std::string (lastName) == "XL", "Q16 reports the name entered on the keyboard");
+        // A macro card's label is the result of the same matrix assignment query
+        // used by its targets page, not a baked image or its parameter value.
+        auto targetText = [&] (int macro)
+        {
+            char buf[64] = {};
+            const int index = synthyboy_mpc::hostmap::internalToHost (PluginInstance::nativeUiBase() +
+                synthyboy_mpc::nativeui::kMacroText + synthyboy::kNumMacros + macro);
+            pluginDispatcher (&r.effect, effGetParamDisplay, index, 0, buf, 0);
+            return std::string (buf);
+        };
+        auto& view = r.plugin->overlayView;
+        const auto slot0 = synthyboy::modSlotParams (0);
+        const auto slot1 = synthyboy::modSlotParams (1);
+        for (int slot = 0; slot < synthyboy::kNumModSlots; ++slot)
+            uibind::writePlain (view, synthyboy::modSlotParams (slot).source, 0);
+        page.update (view, stack, 110, {});
+        check (targetText (15) == "NO TARGET", "Macro 16 initially has no target");
+        uibind::writePlain (view, slot0.source, uibind::macroSource (16));
+        uibind::writePlain (view, slot0.destination, synthyboy::modDestinationChoiceOf (
+            synthyboy::findParamIndex (synthyboy::hashKey ("filter1.cutoff"))));
+        page.update (view, stack, 220, {});
+        check (targetText (15) == "1 TARGET", "Macro 16 has one target");
+        check (targetText (0) == "NO TARGET", "Macro 1 does not inherit Macro 16 target");
+        uibind::writePlain (view, slot1.source, uibind::macroSource (16));
+        uibind::writePlain (view, slot1.destination, synthyboy::modDestinationChoiceOf (
+            synthyboy::findParamIndex (synthyboy::hashKey ("osc1.level"))));
+        uibind::writePlain (view, slot1.bypass, 1);
+        page.update (view, stack, 330, {});
+        check (targetText (15) == "2 TARGETS", "Macro 16 counts both routes including bypass");
+        uibind::writePlain (view, slot0.source, 0);
+        uibind::writePlain (view, slot1.source, 0);
+        page.update (view, stack, 440, {});
+        check (targetText (15) == "NO TARGET", "Macro 16 clears its target indication");
+        synthyboy_mpc::ui::QGroup::setWideDevice (false);
+        updateDisplays = 0;
+    }
+
+    // The baseline: a Q group switch alone makes exactly one refresh on the following tick.
     int baseline = 0;
     {
         Rig r;
@@ -100,6 +187,10 @@ int main()
         r.run (200);
         updateDisplays = 0;
         r.bind (16);                 // a page switch by the user
+        r.tick();
+        check (updateDisplays == 0 && r.plugin->proxyNamesRequestedAt >= 0, "a Q group switch defers its refresh through the first tick");
+        r.tick();
+        check (updateDisplays == 1, "the next display tick refreshes the Q group");
         r.run (kSettleRunMs);
         baseline = updateDisplays;
         check (baseline == 1, "a Q group switch alone makes exactly one audioMasterUpdateDisplay (got " + std::to_string (baseline) + ")");
@@ -171,20 +262,21 @@ int main()
         check (updateDisplays == 1, "(d) an effSetChunk right after effSetProgram keeps its refresh (got " + std::to_string (updateDisplays) + ")");
     }
 
-    // (f) a Q group switch still waiting for its settle wait when effSetProgram comes is dropped (the host's re-read covers it)
+    // (f) effSetProgram between the request tick and the flush tick supersedes the pending Q group refresh.
     {
         Rig r;
         r.bind (0);
         r.run (200);
         r.run (kSettleRunMs);
         updateDisplays = 0;
-        r.bind (16);              // a page switch by the user ...
-        r.run (300);              // ... seen by the display thread, its refresh waits for the settle wait
-        check (r.plugin->proxyNamesRequestedAt >= 0, "(f) the page switch's refresh request is pending");
-        r.setProgram (1);         // ... and a program change before that wait ends
+        r.bind (16);
+        r.tick();
+        check (updateDisplays == 0 && r.plugin->proxyNamesRequestedAt >= 0 &&
+               (r.plugin->proxyReasons & PluginInstance::kReasonQGroup) != 0, "(f) the page switch's Q group refresh is pending");
+        r.setProgram (1);         // before the next tick can flush the request
         r.bind (16);
         r.run (kSettleRunMs);
-        check (updateDisplays == 0, "(f) a Q group switch followed by effSetProgram before the settle wait ends: no audioMasterUpdateDisplay (got " + std::to_string (updateDisplays) + ")");
+        check (updateDisplays == 0, "(f) a Q group switch followed by effSetProgram before the next tick: no audioMasterUpdateDisplay (got " + std::to_string (updateDisplays) + ")");
         check (r.plugin->proxyNamesRequestedAt < 0, "(f) no request is left pending");   // (pageSwitchNamesPending alone is only the FX-tab-entered modifier of nativeUiPoll, no request)
     }
 

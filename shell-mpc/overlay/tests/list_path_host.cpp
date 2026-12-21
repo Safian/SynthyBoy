@@ -1,13 +1,11 @@
-// SynthyBoy - MPC overlay tests: the list path of the controller (controller.h, list_end.h). A list is a panel of the page (skin `nativeListPanel`): while it is open it covers the left marker and
-// the instance picture of the page it is open on, the right marker stays. The controller keeps the page and hides its plane while the list is open; a list end (a leaf row, a tap beside the
-// drawer, "List Close" written by the host) closes the list the page owns; a tab change under an open list (another right marker, or none) ends it as well.
+// SynthyBoy - MPC overlay tests: the host popup list path of the controller (controller.h, list_surface_popup.h).
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include <atomic>
+#include <utility>
 
 #include "fakes.h"
 #include "fixtures/test_layout.h"
-#include "../list_end.h"
 #include "../../host_popup_close.h"
 #include "../../list_container.h"
 
@@ -20,11 +18,24 @@ class ListInstance final : public FakeInstance
 {
 public:
     std::atomic<bool> open { false };
+    bool opening = false, closeDue = false;
+    bool nativeListInputBlocked() const noexcept override { return opening || FakeInstance::nativeListInputBlocked(); }
+    bool takeNativePopupClose() noexcept override { return open && std::exchange (closeDue, false); }
     std::atomic<int> ownedCloses { 0 };
     std::atomic<bool> screenOpen { false };   // a list the page itself owns is open (the opener flag of the instance)
     bool nativeChoiceListOpen() const noexcept override { return open.load(); }
-    bool nativeScreenListOpen() const noexcept override { return screenOpen.load(); }
+    bool published = false;
+    bool nativeScreenListOpen() const noexcept override { return screenOpen.load() || published; }
     void clearNativeScreenListRequested() noexcept override { ownedCloses.fetch_add (1); screenOpen = false; }
+};
+
+struct Touch : ITouchInput
+{
+    int presses = 0, releases = 0;
+    void configure (int, int, int) override {}
+    int poll (const std::function<void (const TouchEvent&)>&) override { return 0; }
+    bool injectTapDown (int, int) override { ++presses; return true; }
+    void injectTapUp() override { ++releases; }
 };
 
 struct Rig
@@ -32,17 +43,22 @@ struct Rig
     TempDir dir;
     FakePlane plane;
     FakeFrame frame;
-    CpuCurveRenderer renderer;
     ListInstance inst;
+    Touch touch;
     SynthyBoyController ctl;
     double now = 0.0;
     int view = -1;
 
-    Rig() : ctl (plane, frame, renderer, dir.paths(), Timing(), 10.0, nullptr, nullptr, &testlayout::pageSet())
+    explicit Rig (bool graph = false) : ctl (plane, frame, dir.paths(), Timing(), 10.0, nullptr, &touch, graph ? nullptr : &testlayout::pageSet())
     {
-        frame.views = testlayout::kViews;
+        frame.views = graph ? layout::kViews : testlayout::kViews;
         ctl.attach (&inst);
         view = testlayout::indexOf ("filter1");
+        if (graph)
+            for (int i = 0; i < layout::kNumViews; ++i)
+                if (std::string (layout::kViews[i].name) == "filter1")
+                    view = i;
+        inst.set ("filter1.on", 1.0f);
         inst.set ("filter1.cutoff", 1000.0f);
         inst.set ("filter1.resonance", 30.0f);
         inst.hasLive = true;
@@ -51,14 +67,6 @@ struct Rig
     void run (double ms) { const double end = now + ms; while (now < end) { now += 10.0; ctl.tick (now); } }
     /** The page on screen whole: both markers and the instance picture. */
     void wholePage (int v) { frame.setView (v, true, 90); }
-    /** The panel over the page: the left marker and the instance picture are covered, the right marker stays. */
-    void panelOver (int v)
-    {
-        frame.setViewMarker (v, 0, false, 90);
-        frame.setViewInstance (v, 0, false, 90);
-        frame.setViewMarker (v, 1, true, 90);
-    }
-    unsigned long long ends() const { return synthyboy_mpc::listend::count(); }
 };
 }
 
@@ -66,15 +74,54 @@ struct Rig
 static void popupCases()
 {
     {
+        ListInstance other;
+        Rig r;
+        const int page = testlayout::indexOf ("play1");
+        r.wholePage (page);
+        r.run (600);
+        r.ctl.attach (&other);
+        other.requestScreenListClose();
+        r.inst.published = true;
+        r.frame.setView (page, false, 90);
+        r.run (300);
+        check (r.touch.presses == 0 && other.screenListClosePending(), "a hidden instance cannot dismiss the active drawer");
+        r.inst.requestScreenListClose();
+        r.run (300);
+        check (r.touch.presses == 1 && r.touch.releases == 1, "the owner dismisses its own popup once");
+        r.inst.requestScreenListClose();
+        r.inst.published = false;
+        r.wholePage (page);
+        r.run (300);
+        check (r.touch.presses == 1 && ! r.inst.screenListClosePending(), "a returning page discards stale screen closes");
+        r.ctl.detach (&other);
+    }
+    {
+        ListInstance replacement;
+        Rig r;
+        r.wholePage (r.view);
+        r.run (600);
+        r.frame.setView (r.view, false, 90);
+        r.inst.requestScreenListClose();
+        r.run (300);
+        check (r.touch.presses == 0, "marker loss alone does not identify a screen list");
+        r.ctl.detach (&r.inst);
+        r.ctl.attach (&replacement);
+        replacement.open = true;
+        replacement.closeDue = true;
+        replacement.requestScreenListClose();
+        r.run (300);
+        check (r.touch.presses == 0 && replacement.screenListClosePending() && replacement.closeDue,
+               "a reused slot cannot inject a closing tap before identification");
+        r.ctl.detach (&replacement);
+    }
+    {
         Rig r;
         const int page = testlayout::indexOf ("play1");   // a page of the plugin's own UI: only those own lists
         r.wholePage (page);
         r.run (600);
-        const auto before = r.ends();
         r.inst.screenOpen = true;
         r.frame.setView (page, false, 90);   // the host popup hides the whole page
         r.run (300);
-        check (r.ends() == before, "an open popup ends nothing by itself");
         check (! r.plane.planeOn, "no plane is drawn over the host popup");
         r.wholePage (page);                  // the popup closed: the markers are back
         r.run (800);
@@ -89,114 +136,55 @@ static void popupCases()
         r.frame.setView (r.view, false, 90);
         r.run (300);
         check (r.inst.ownedCloses.load() == 0, "a choice list popup closes nothing on the page");
+        r.inst.closeDue = true;
+        r.run (300);
+        check (r.touch.presses == 1 && r.touch.releases == 1, "an applied leaf injects exactly one close tap on its hidden page");
         r.inst.open = false;
         r.wholePage (r.view);
         r.run (800);
         check (r.ctl.currentIndex() == r.view && r.plane.planeOn, "after a choice list popup the page and its plane are back");
     }
-    {
-        Rig r;
-        r.wholePage (r.view);
-        r.run (600);
-        const auto before = r.ends();
-        r.inst.open = true;
-        r.panelOver (r.view);                  // a panel picture is never made by the popup container, and the controller never ends a list because of one
-        r.run (300);
-        check (r.ends() == before, "the popup container requests no list end by itself");
-    }
 }
 
-int main (int argc, char** argv)
+static void graphInput()
 {
-    const bool popup = argc > 1 && std::string (argv[1]) == "popup";
-    synthyboy_mpc::listcontainer::select (popup ? synthyboy_mpc::listcontainer::Kind::popup : synthyboy_mpc::listcontainer::Kind::panel);
-    if (popup)
-    {
-        popupCases();
-        std::printf (g_fails ? "list_path_host popup: FAILED (%d)\n" : "list_path_host popup: OK\n", g_fails);
-        return g_fails ? 1 : 0;
-    }
-    // ---- open: the panel covers the left marker and the instance picture; the page stays current, the plane is off, nothing ends the list ----
-    {
-        Rig r;
-        r.wholePage (r.view);
-        r.run (600);
-        check (r.ctl.currentIndex() == r.view && r.plane.planeOn, "the page is on screen with its plane before the list opens");
-        const auto before = r.ends();
-        r.inst.open = true;
-        r.panelOver (r.view);
-        r.run (600);
-        check (r.ctl.currentIndex() == r.view, "an open list keeps its page (read by the right marker only)");
-        check (! r.plane.planeOn, "an open list hides our plane");
-        check (r.ends() == before, "an open list over its own page ends nothing");
-        check (r.ctl.state().find ("hidden: list open") != std::string::npos, "the state names the open list");
+    Rig r (true);
+    r.wholePage (r.view);
+    r.run (600);
+    const auto finger = [&] (TouchEvent::Kind kind, int x) { r.ctl.touchEvent ({kind, x, 300, 0}, r.now); };
+    const int writes = r.inst.uiWrites;
+    finger (TouchEvent::Down, 300);
+    check (r.inst.uiWrites > writes && r.ctl.currentView()->fingerDown(), "Filter graph takes a normal touch");
+    const int before = r.inst.uiWrites;
+    r.inst.opening = true;
+    r.run (30);
+    check (! r.ctl.currentView()->fingerDown(), "a pending opener cancels a held Filter drag before markers change");
+    finger (TouchEvent::Move, 550);
+    r.inst.open = true;
+    r.inst.opening = false;
+    finger (TouchEvent::Down, 700);
+    r.ctl.wheelEvent (700, 300, 1, r.now);
+    r.inst.open = false;
+    finger (TouchEvent::Move, 840);
+    finger (TouchEvent::Up, 840);
+    r.inst.screenOpen = true;
+    finger (TouchEvent::Down, 750);
+    r.ctl.wheelEvent (750, 300, 1, r.now);
+    r.inst.screenOpen = false;
+    finger (TouchEvent::Up, 750);
+    check (r.inst.uiWrites == before, "choice and view drawers suppress touch, including a release after close");
+    r.ctl.wheelEvent (700, 300, 1, r.now);
+    r.run (1200);
+    check (r.dir.read ("status.txt").find ("wheel_taken: 1\n") != std::string::npos, "only the wheel event after close reaches the graph");
+    finger (TouchEvent::Down, 750);
+    finger (TouchEvent::Up, 750);
+    check (r.inst.uiWrites > before, "a fresh gesture after close edits the graph");
+}
 
-        // ---- a leaf row closes: the plugin ends the list (the display thread reports the gate 0), the panel goes, our plane comes back ----
-        r.inst.open = false;
-        r.run (100);
-        r.wholePage (r.view);
-        r.run (800);
-        check (r.ctl.currentIndex() == r.view && r.plane.planeOn, "after the list ended and the panel went, the page and its plane are back");
-        check (r.ends() == before, "a leaf close is the plugin's own end: the controller adds no list end");
-    }
-
-    // ---- a tap beside the drawer ("List Close" written by the host): the page's own list is closed by the controller ----
-    {
-        Rig r;
-        r.wholePage (r.view);
-        r.run (600);
-        r.inst.open = true;
-        r.panelOver (r.view);
-        r.run (300);
-        const int closesBefore = r.inst.ownedCloses.load();
-        synthyboy_mpc::listend::request();   // what the host write of "List Close" does in the plugin
-        r.run (100);
-        check (r.inst.ownedCloses.load() > closesBefore, "a list end closes the list the page owns (the opener flag is cleared)");
-        r.inst.open = false;
-        r.wholePage (r.view);
-        r.run (800);
-        check (r.plane.planeOn, "after the tap beside the drawer the plane is back");
-    }
-
-    // ---- a tab change under an open list: another page's right marker, then nothing ----
-    {
-        Rig r;
-        r.wholePage (r.view);
-        r.run (600);
-        r.inst.open = true;
-        r.panelOver (r.view);
-        r.run (300);
-        const auto before = r.ends();
-        const int other = testlayout::indexOf ("lfo2");
-        r.frame.setViewMarker (r.view, 1, false, 90);   // the right marker of the page under the panel is gone: the tab changed
-        r.frame.setView (other, true, 90);               // another page is whole on screen (the panel is not drawn over it: the host shows its own tab)
-        r.run (200);
-        check (r.ends() > before, "a tab change under an open list ends the list (list end requested)");
-    }
-    {
-        Rig r;
-        r.wholePage (r.view);
-        r.run (600);
-        r.inst.open = true;
-        r.panelOver (r.view);
-        r.run (300);
-        const auto before = r.ends();
-        r.frame.setViewMarker (r.view, 1, false, 90);   // no marker of any page: the page left the screen
-        r.run (200);
-        check (r.ends() > before, "a page that leaves the screen under an open list ends the list");
-    }
-
-    // ---- no false close: the page itself whole on screen while the list is open (the panel not yet drawn) does not end it ----
-    {
-        Rig r;
-        r.wholePage (r.view);
-        r.run (600);
-        const auto before = r.ends();
-        r.inst.open = true;   // the flag is up, the host has not drawn the panel yet: both markers of the same page are still on screen
-        r.run (200);
-        check (r.ends() == before, "the same page whole on screen while the flag goes up is no tab change");
-    }
-
-    std::printf (g_fails ? "list_path_host panel: FAILED (%d)\n" : "list_path_host panel: OK\n", g_fails);
+int main()
+{
+    graphInput();
+    popupCases();
+    std::printf (g_fails ? "list_path_host: FAILED (%d)\n" : "list_path_host: OK\n", g_fails);
     return g_fails ? 1 : 0;
 }

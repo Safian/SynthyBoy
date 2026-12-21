@@ -99,13 +99,7 @@ def stage_hslider(out):
 
 
 def stage_macro_card(out):
-    from components.native.macro_card.macro_card import CARD_HEIGHT, CARD_WIDTH, SUB_DIAL_SIZE, macro_level_definition, render_macro_card
-    with tempfile.TemporaryDirectory() as td:
-        level_def = macro_level_definition(None, Path(td))
-        mod("level").write_strip(Path(td) / "play_sub_level_90.png", SUB_DIAL_SIZE)
-        with Image.open(Path(td) / "play_sub_level_90.png") as strip:
-            render_macro_card(level_def, strip, "MACRO 1", 50, "F1 CUTOFF", width=CARD_WIDTH, height=CARD_HEIGHT).save(
-                out / "catalog-macro-card.png")
+    mod("macro_card").render_catalog(out / "catalog-macro-card.png")
 
 
 def stage_tune(out):
@@ -149,7 +143,7 @@ def stage_active_text(out):
 def stage_name_value(out):
     m = mod("name_value")
     m.render_name_value_preview("OCT", "-1", width=112, height=40).save(out / "catalog-name-value-40.png")
-    m.render_caption_above_preview().save(out / "catalog-name-value-caption-above.png")
+    m.render_inline_field_preview().save(out / "catalog-name-value-inline.png")
 
 
 def stage_fader(out):

@@ -289,9 +289,9 @@ TEST (a_state_is_the_same_state_at_every_profile_and_sounds_within_the_bounds)
         // the warp at 2x against 4x: the same level; the 4x decimator is later: its filter centre is 17.25 output samples behind the oscillator phase (m-112 ac3de332a: the two stage
         // decimator, 15.625 before) against about 7.75 of the 2x one (32 taps, centre 15.5 samples of the 2x stream), so the best lag is 10 (measured 10); the rest is the aliasing (measured -41 dB)
         { "warped: warp 2x against 4x", &warped, quality (8, 3, 1, kLowFx, kEconomyWarp), quality (8, 3, 1, kLowFx, 0), 0.2, -15.0, 10 },
-        // the 4x warp with the Math group on keeps the one stage filter of 128 taps (summed in four partial sums), the exact form runs the two stage decimator since ac3de332a, NOT bit identical by
-        // design: 1.625 samples (17.25 - 15.625, m-112) later, so the best lag is 2; the difference power of the two forms is at most -23.1 dB re the signal (worst of 40 renders, m-113; this render -25.2 dB)
-        { "warped: 4x warp, math fast against exact", &warped, quality (8, 3, 1, kLowFx, kEconomyMath), quality (8, 3, 1, kLowFx, 0), 0.05, -23.1, 2 },
+        // Math economy and exact mode both use the same two-stage 4x decimator.
+        // Approximation noise is allowed, but a delay between the two paths is not.
+        { "warped: 4x warp, math fast against exact", &warped, quality (8, 3, 1, kLowFx, kEconomyMath), quality (8, 3, 1, kLowFx, 0), 0.05, -100.0, 0 },
         // the morph at half rate from the half size transform: a static morph is the same cycle (measured -137 dB), a moving one lags (heavy: measured -88 dB)
         { "morphed: morph half against full", &morphed, quality (8, 3, 1, kLowFx, kEconomyMorph), quality (8, 3, 1, kLowFx, 0), 0.05, -100.0, 0 },
         { "heavy: morph half against full", &heavy, low, quality (8, 3, 1, kLowFx, all & ~kEconomyMorph, kFxBudgetLowPct), 0.05, -60.0, 0 },

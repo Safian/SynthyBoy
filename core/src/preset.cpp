@@ -4,6 +4,8 @@
 
 #include "synthyboy/preset.h"
 
+#include "json_string.h"
+
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
@@ -52,7 +54,7 @@ class FastMetaParser
 public:
     FastMetaParser (const char* b, const char* e) noexcept : p (b), end (e) {}
 
-    bool parseMetaOnly (PresetMeta& meta) noexcept
+    bool parseMetaOnly (PresetMeta& meta)
     {
         skipBOM();
         skipWs();
@@ -122,7 +124,7 @@ public:
     /** loadPreset () in one walk over the members of the file. The file is taken for a preset at the member that completes "format is the preset format, and a meta object was read" (metaOut is set there);
         the state is the first `state` member with an object value. In the order savePreset () writes (format, version, meta, state) the state object is parsed where it stands (loadStateObject) and the
         walk ends at its closing brace. A state object that stands before that point is only measured on the way and parsed once the file is taken for a preset. */
-    LoadResult load (PresetMeta& metaOut, ParamValues& valuesOut, StateContent* contentOut) noexcept
+    LoadResult load (PresetMeta& metaOut, ParamValues& valuesOut, StateContent* contentOut)
     {
         const LoadResult invalid;
         skipBOM();
@@ -230,20 +232,9 @@ private:
         return false;
     }
 
-    static int hexValue (char c) noexcept
-    {
-        if (c >= '0' && c <= '9') return c - '0';
-        if (c >= 'a' && c <= 'f') return c - 'a' + 10;
-        if (c >= 'A' && c <= 'F') return c - 'A' + 10;
-        return -1;
-    }
-
     bool parseString (char* out, size_t cap, bool& truncated) noexcept
     {
         truncated = false;
-        if (! consume ('"'))
-            return false;
-
         size_t n = 0;
         auto put = [&] (char c) noexcept
         {
@@ -252,70 +243,10 @@ private:
             else
                 truncated = true;
         };
-
-        while (p < end)
-        {
-            const unsigned char c = static_cast<unsigned char> (*p++);
-            if (c == '"')
-            {
-                if (out != nullptr && cap > 0)
-                    out[n] = '\0';
-                return true;
-            }
-            if (c < 0x20)
-                return false;
-            if (c != '\\')
-            {
-                put (static_cast<char> (c));
-                continue;
-            }
-
-            if (p >= end)
-                return false;
-            const char e = *p++;
-            switch (e)
-            {
-                case '"': put ('"'); break;
-                case '\\': put ('\\'); break;
-                case '/': put ('/'); break;
-                case 'b': put ('\b'); break;
-                case 'f': put ('\f'); break;
-                case 'n': put ('\n'); break;
-                case 'r': put ('\r'); break;
-                case 't': put ('\t'); break;
-                case 'u':
-                {
-                    if (end - p < 4) return false;
-                    int code = 0;
-                    for (int i = 0; i < 4; ++i)
-                    {
-                        const int h = hexValue (p[i]);
-                        if (h < 0) return false;
-                        code = (code << 4) | h;
-                    }
-                    p += 4;
-                    if (code >= 0xd800 && code <= 0xdfff)
-                        code = 0xfffd;
-                    if (code <= 0x7f)
-                        put (static_cast<char> (code));
-                    else if (code < 0x800)
-                    {
-                        put (static_cast<char> (0xc0 | (code >> 6)));
-                        put (static_cast<char> (0x80 | (code & 0x3f)));
-                    }
-                    else
-                    {
-                        put (static_cast<char> (0xe0 | (code >> 12)));
-                        put (static_cast<char> (0x80 | ((code >> 6) & 0x3f)));
-                        put (static_cast<char> (0x80 | (code & 0x3f)));
-                    }
-                    break;
-                }
-                default:
-                    return false;
-            }
-        }
-        return false;
+        const bool ok = json::readString (p, end, put, [&] (int code) noexcept { json::putUtf8 (code, put); });
+        if (ok && out != nullptr && cap > 0)
+            out[n] = '\0';
+        return ok;
     }
 
     bool skipValue (int depth) noexcept
@@ -372,7 +303,7 @@ private:
         return false;
     }
 
-    bool parseMetaBody (PresetMeta& meta) noexcept
+    bool parseMetaBody (PresetMeta& meta)
     {
         if (! consume ('{'))
             return false;
@@ -497,13 +428,20 @@ bool readPresetMeta (const void* data, size_t size, PresetMeta& metaOut) noexcep
     if (data == nullptr || size == 0 || size > kMaxPresetFileBytes)
         return false;
 
-    const char* b = static_cast<const char*> (data);
-    FastMetaParser parser (b, b + size);
-    PresetMeta parsed;
-    if (! parser.parseMetaOnly (parsed))
+    try
+    {
+        const char* b = static_cast<const char*> (data);
+        FastMetaParser parser (b, b + size);
+        PresetMeta parsed;
+        if (! parser.parseMetaOnly (parsed))
+            return false;
+        metaOut = std::move (parsed);
+        return true;
+    }
+    catch (...)
+    {
         return false;
-    metaOut = std::move (parsed);
-    return true;
+    }
 }
 
 namespace
@@ -519,8 +457,15 @@ LoadResult loadPresetImpl (const void* data, size_t size, PresetMeta& metaOut, P
     if (size > kMaxPresetFileBytes)
         return res;
 
-    const char* b = static_cast<const char*> (data);
-    return FastMetaParser (b, b + size).load (metaOut, valuesOut, contentOut);
+    try
+    {
+        const char* b = static_cast<const char*> (data);
+        return FastMetaParser (b, b + size).load (metaOut, valuesOut, contentOut);
+    }
+    catch (...)
+    {
+        return LoadResult {};
+    }
 }
 } // namespace
 
@@ -559,7 +504,7 @@ std::vector<PresetEntry> scanPresetDirectory (const std::string& directoryPath)
             if (f != nullptr)
             {
                 // The meta object is at the start of the document (the container writes it before the state, which is about 50 KB of parameters): the first 4 KB are read and parsed;
-                // only when they do not hold a complete meta object (a long description, another key order) the first 64 KB are, as before. On a cold slow medium reading the 136 files
+                // only when they do not hold a complete meta object (a long description, another key order) the first 64 KB are, as before. On a cold slow medium reading every file
                 // of the factory bank whole (6.9 MB) was the biggest part of the first open of the plugin.
                 constexpr size_t kPrefix = 4096;
                 size_t n = std::fread (buf.data(), 1, kPrefix, f);

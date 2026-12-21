@@ -5,10 +5,12 @@
 #include "synthyboy/sampleosc/wav_reader.h"
 #include "synthyboy/sampleosc/sample_types.h"
 
+#include <algorithm>
 #include <cctype>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <limits>
 #include <string>
 
 namespace synthyboy
@@ -165,198 +167,161 @@ int parseRootNoteFromFilename (const char* filename, float* fineTune) noexcept
     return note;
 }
 
-bool readWavInfo (const void* data, size_t size, WavInfo& outInfo) noexcept
+namespace
 {
-    outInfo = WavInfo {};
-    if (data == nullptr || size < kMinWavSize || size > kMaxFileSize)
-        return false;
+bool validFormat (const WavInfo& info) noexcept
+{
+    const int bits = info.bitsPerSample;
+    return info.numChannels >= 1 && info.numChannels <= 2
+        && info.sampleRate >= kMinSampleRate && info.sampleRate <= kMaxSampleRate
+        && ((info.formatTag == 1 && (bits == 16 || bits == 24 || bits == 32)) || (info.formatTag == 3 && bits == 32));
+}
 
+bool layoutInfo (size_t size, const WavLayout& layout, WavInfo& info) noexcept
+{
+    info = {};
+    if (size < kMinWavSize || size > kMaxFileSize || !layout.hasFormat || layout.invalidFormat
+        || !validFormat (layout.info) || layout.dataOffset == 0 || layout.dataOffset > size || layout.dataSize > size - layout.dataOffset)
+        return false;
+    const int bytesPerFrame = layout.info.numChannels * (layout.info.bitsPerSample / 8);
+    const int64_t frames = static_cast<int64_t> (layout.dataSize) / bytesPerFrame;
+    if (frames <= 0 || frames > kMaxFrames)
+        return false;
+    info = layout.info;
+    info.numFrames = frames;
+    return true;
+}
+} // namespace
+
+bool scanWavLayout (const void* data, size_t size, WavLayout& layout, size_t maxChunks) noexcept
+{
+    layout = {};
     const auto* bytes = static_cast<const uint8_t*> (data);
-
-    // RIFF header
-    if (std::memcmp (bytes, "RIFF", 4) != 0 || std::memcmp (bytes + 8, "WAVE", 4) != 0)
+    if (bytes == nullptr || size < 12 || std::memcmp (bytes, "RIFF", 4) != 0 || std::memcmp (bytes + 8, "WAVE", 4) != 0)
         return false;
 
-    bool foundFmt = false;
-    bool foundData = false;
-    int formatTag = 0;
-    int channels = 0;
-    int sampleRate = 0;
-    int bitsPerSample = 0;
-    int64_t dataOffset = 0;
-    int64_t dataSize = 0;
-
+    auto& info = layout.info;
     size_t offset = 12;
-    while (offset + 8 <= size)
+    for (size_t n = 0; n < maxChunks && size - offset >= 8; ++n)
     {
-        const char chunkId[5] = {
-            static_cast<char> (bytes[offset]),
-            static_cast<char> (bytes[offset + 1]),
-            static_cast<char> (bytes[offset + 2]),
-            static_cast<char> (bytes[offset + 3]),
-            '\0'
-        };
-        const uint32_t chunkSize = readU32LE (bytes + offset + 4);
-        const size_t chunkDataOffset = offset + 8;
+        const auto* id = bytes + offset;
+        const uint32_t chunkSize = readU32LE (id + 4);
+        const size_t body = offset + 8;
+        const auto* chunk = bytes + body;
+        const bool audio = std::memcmp (id, "data", 4) == 0;
+        layout.hasData = layout.hasData || audio;
+        if (chunkSize > size - body)
+            break;
 
-        if (chunkDataOffset > size || chunkSize > size - chunkDataOffset)
-            break; // Truncated chunk
-
-        if (std::strcmp (chunkId, "fmt ") == 0)
+        if (std::memcmp (id, "fmt ", 4) == 0)
         {
             if (chunkSize < 16)
-                return false;
-
-            formatTag = readU16LE (bytes + chunkDataOffset);
-            channels = readU16LE (bytes + chunkDataOffset + 2);
-            sampleRate = static_cast<int> (readU32LE (bytes + chunkDataOffset + 4));
-            bitsPerSample = readU16LE (bytes + chunkDataOffset + 14);
-
-            if (formatTag == 0xFFFE) // WAVE_FORMAT_EXTENSIBLE
+                layout.invalidFormat = true;
+            else
             {
-                if (chunkSize >= 40)
-                {
-                    const uint16_t subFormat = readU16LE (bytes + chunkDataOffset + 24);
-                    if (std::memcmp (bytes + chunkDataOffset + 26, kSubFormatTail, sizeof (kSubFormatTail)) == 0)
-                        formatTag = subFormat;
-                }
-            }
-
-            if (channels < 1 || channels > 2)
-                return false;
-            if (sampleRate < kMinSampleRate || sampleRate > kMaxSampleRate)
-                return false;
-            if (formatTag != 1 && formatTag != 3) // PCM or IEEE Float
-                return false;
-            if (formatTag == 1 && bitsPerSample != 16 && bitsPerSample != 24 && bitsPerSample != 32)
-                return false;
-            if (formatTag == 3 && bitsPerSample != 32)
-                return false;
-
-            foundFmt = true;
-        }
-        else if (std::strcmp (chunkId, "data") == 0)
-        {
-            dataOffset = static_cast<int64_t> (chunkDataOffset);
-            dataSize = static_cast<int64_t> (chunkSize);
-            foundData = true;
-        }
-        else if (std::strcmp (chunkId, "inst") == 0)
-        {
-            if (chunkSize >= 7)
-            {
-                const uint8_t root = bytes[chunkDataOffset];
-                const int8_t fine = static_cast<int8_t> (bytes[chunkDataOffset + 1]);
-                if (root <= 127)
-                {
-                    outInfo.rootNote = static_cast<int> (root);
-                    outInfo.fineTuneCents = static_cast<float> (fine);
-                }
+                layout.hasFormat = true;
+                info.formatTag = readU16LE (chunk);
+                info.numChannels = readU16LE (chunk + 2);
+                info.sampleRate = static_cast<int> (std::min (readU32LE (chunk + 4), static_cast<uint32_t> (std::numeric_limits<int>::max())));
+                info.bitsPerSample = readU16LE (chunk + 14);
+                if (info.formatTag == 0xFFFE && chunkSize >= 40 && std::memcmp (chunk + 26, kSubFormatTail, sizeof (kSubFormatTail)) == 0)
+                    info.formatTag = readU16LE (chunk + 24);
+                layout.invalidFormat = layout.invalidFormat || !validFormat (info);
             }
         }
-        else if (std::strcmp (chunkId, "smpl") == 0)
+        else if (audio && layout.dataOffset == 0)
         {
-            if (chunkSize >= 36)
+            layout.dataOffset = body;
+            layout.dataSize = chunkSize;
+        }
+        else if (std::memcmp (id, "inst", 4) == 0 && chunkSize >= 7 && chunk[0] <= 127)
+        {
+            info.rootNote = chunk[0];
+            info.fineTuneCents = static_cast<float> (static_cast<int8_t> (chunk[1]));
+            info.hasRootNote = true;
+        }
+        else if (std::memcmp (id, "smpl", 4) == 0 && chunkSize >= 36)
+        {
+            const uint32_t unityNote = readU32LE (chunk + 12);
+            const uint32_t pitchFrac = readU32LE (chunk + 16);
+            const uint32_t numLoops = readU32LE (chunk + 28);
+            if (unityNote <= 127)
             {
-                const uint32_t unityNote = readU32LE (bytes + chunkDataOffset + 12);
-                const uint32_t pitchFrac = readU32LE (bytes + chunkDataOffset + 16);
-                const uint32_t numLoops = readU32LE (bytes + chunkDataOffset + 28);
-
-                if (unityNote <= 127)
-                {
-                    outInfo.rootNote = static_cast<int> (unityNote);
-                    outInfo.fineTuneCents = static_cast<float> (pitchFrac / 4294967296.0 * 100.0);
-                }
-
-                if (numLoops > 0 && chunkSize >= 36 + 24)
-                {
-                    const size_t loopOff = chunkDataOffset + 36;
-                    outInfo.loopType = static_cast<int> (readU32LE (bytes + loopOff + 4));
-                    outInfo.loopStart = static_cast<int64_t> (readU32LE (bytes + loopOff + 8));
-                    outInfo.loopEnd = static_cast<int64_t> (readU32LE (bytes + loopOff + 12));
-                    outInfo.hasSmplLoop = true;
-                }
+                info.rootNote = static_cast<int> (unityNote);
+                info.fineTuneCents = static_cast<float> (pitchFrac / 4294967296.0 * 100.0);
+                info.hasRootNote = true;
+            }
+            if (numLoops > 0 && chunkSize >= 36 + 24)
+            {
+                const auto* loop = chunk + 36;
+                info.loopType = static_cast<int> (readU32LE (loop + 4));
+                info.loopStart = static_cast<int64_t> (readU32LE (loop + 8));
+                info.loopEnd = static_cast<int64_t> (readU32LE (loop + 12));
+                info.hasSmplLoop = true;
+            }
+        }
+        else if (std::memcmp (id, "clm ", 4) == 0 && chunkSize >= 4 && std::memcmp (chunk, "<!>", 3) == 0)
+        {
+            // The decimal number after "<!>" is the frame size. Wavetable import owns the accepted range.
+            int width = 0;
+            size_t i = 3;
+            while (i < chunkSize && i < 9 && chunk[i] >= '0' && chunk[i] <= '9')
+                width = width * 10 + (chunk[i++] - '0');
+            if (i > 3)
+            {
+                layout.minClmFrameSamples = layout.clmFrameSamples < 0 ? width : std::min (layout.minClmFrameSamples, width);
+                layout.maxClmFrameSamples = std::max (layout.maxClmFrameSamples, width);
+                layout.clmFrameSamples = width;
             }
         }
 
-        offset = chunkDataOffset + static_cast<size_t> (chunkSize);
-        if ((chunkSize & 1u) != 0u && offset < size)
+        offset = body + chunkSize;
+        if ((chunkSize & 1u) != 0 && offset < size)
             ++offset;
     }
-
-    if (! foundFmt || ! foundData || dataOffset <= 0)
-        return false;
-
-    const int bytesPerFrame = channels * (bitsPerSample / 8);
-    if (bytesPerFrame <= 0)
-        return false;
-
-    const int64_t numFrames = dataSize / bytesPerFrame;
-    if (numFrames <= 0 || numFrames > kMaxFrames)
-        return false;
-
-    outInfo.numChannels = channels;
-    outInfo.sampleRate = sampleRate;
-    outInfo.bitsPerSample = bitsPerSample;
-    outInfo.formatTag = formatTag;
-    outInfo.numFrames = numFrames;
-
     return true;
+}
+
+bool readWavInfo (const void* data, size_t size, WavInfo& outInfo) noexcept
+{
+    outInfo = {};
+    WavLayout layout;
+    return size >= kMinWavSize && size <= kMaxFileSize && scanWavLayout (data, size, layout) && layoutInfo (size, layout, outInfo);
 }
 
 bool readWav (const void* data, size_t size, std::vector<float>& left, std::vector<float>& right,
               WavInfo& outInfo, const char* filename)
 {
+    WavLayout layout;
+    if (size < kMinWavSize || size > kMaxFileSize || !scanWavLayout (data, size, layout))
+    {
+        left.clear();
+        right.clear();
+        outInfo = {};
+        return false;
+    }
+    return decodeWavLayout (data, size, layout, left, right, outInfo, filename);
+}
+
+bool decodeWavLayout (const void* data, size_t size, const WavLayout& layout, std::vector<float>& left,
+                      std::vector<float>& right, WavInfo& outInfo, const char* filename)
+{
     left.clear();
     right.clear();
-
-    if (! readWavInfo (data, size, outInfo))
-        return false;
-
-    const auto* bytes = static_cast<const uint8_t*> (data);
-
-    // Locate the 'data' chunk
-    size_t dataOffset = 0;
-    size_t dataSize = 0;
-    size_t offset = 12;
-
-    while (offset + 8 <= size)
-    {
-        const uint32_t chunkSize = readU32LE (bytes + offset + 4);
-        const size_t chunkDataOffset = offset + 8;
-        if (chunkDataOffset > size || chunkSize > size - chunkDataOffset)
-            return false;
-
-        if (std::memcmp (bytes + offset, "data", 4) == 0)
-        {
-            dataOffset = chunkDataOffset;
-            dataSize = chunkSize;
-            break;
-        }
-
-        offset = chunkDataOffset + static_cast<size_t> (chunkSize);
-        if ((chunkSize & 1u) != 0u && offset < size)
-            ++offset;
-    }
-
-    if (dataOffset == 0 || dataOffset + dataSize > size)
+    if (!layoutInfo (size, layout, outInfo) || data == nullptr)
         return false;
 
     const int channels = outInfo.numChannels;
     const int bits = outInfo.bitsPerSample;
     const int formatTag = outInfo.formatTag;
-    const int bytesPerSample = bits / 8;
-    const int bytesPerFrame = channels * bytesPerSample;
-    const int64_t numFrames = static_cast<int64_t> (dataSize) / bytesPerFrame;
-
-    if (numFrames <= 0 || numFrames > kMaxFrames)
-        return false;
+    const int bytesPerFrame = channels * (bits / 8);
+    const int64_t numFrames = outInfo.numFrames;
 
     left.resize (static_cast<size_t> (numFrames));
     if (channels == 2)
         right.resize (static_cast<size_t> (numFrames));
 
-    const uint8_t* p = bytes + dataOffset;
+    const auto* p = static_cast<const uint8_t*> (data) + layout.dataOffset;
     float* const dstL = left.data();
     float* const dstR = (channels == 2) ? right.data() : nullptr;
 
@@ -419,6 +384,7 @@ bool readWav (const void* data, size_t size, std::vector<float>& left, std::vect
         if (noteFromName >= 0)
         {
             outInfo.rootNote = noteFromName;
+            outInfo.hasRootNote = true;
             if (nameFine != 0.0f)
                 outInfo.fineTuneCents = nameFine;
         }

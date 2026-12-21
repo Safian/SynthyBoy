@@ -28,9 +28,6 @@ public:
     void open (synthyboy::WavetableCatalogue catalogue, int currentChoice, const std::string& currentPack, const std::string& currentFile, bool atCurrentCategory = true)
     {
         cat_ = std::move (catalogue);
-        curChoice_ = currentChoice;
-        curPack_ = currentPack;
-        curFile_ = currentFile;
         level_ = 0;
         category_ = -1;
         int entry = -1;
@@ -40,6 +37,7 @@ public:
         else if (currentChoice >= 0)
             c = cat_.findBuiltin (currentChoice, entry);
         curCategory_ = c;
+        curEntry_ = entry;
         if (c >= 0)
         {
             category_ = c;
@@ -50,11 +48,9 @@ public:
     /** The table the oscillator plays now changed (a leaf of the list was chosen): the marks of the list follow it, the level shown stays. */
     void setCurrent (int currentChoice, const std::string& currentPack, const std::string& currentFile)
     {
-        curChoice_ = currentChoice;
-        curPack_ = currentPack;
-        curFile_ = currentFile;
         int entry = -1;
         curCategory_ = ! currentFile.empty() ? cat_.findFile (currentPack, currentFile, entry) : (currentChoice >= 0 ? cat_.findBuiltin (currentChoice, entry) : -1);
+        curEntry_ = entry;
         refresh();
     }
     /** The header over the categories (default "WAVETABLES"): the one SOURCE list names this level after the type. */
@@ -163,10 +159,8 @@ private:
                     const std::string note = noteOf (e);
                     if (! note.empty())
                         text += "  (" + note + ")";
-                    else if (! curFile_.empty() && e.ref.pack == curPack_ && e.ref.file == curFile_)
-                        current_ = static_cast<int> (rows_.size());
                 }
-                else if (curFile_.empty() && curChoice_ >= 0 && e.builtinChoice == curChoice_)
+                if (category_ == curCategory_ && static_cast<int> (i) == curEntry_ && (! e.isFile() || noteOf (e).empty()))
                     current_ = static_cast<int> (rows_.size());
                 rows_.push_back ({ std::move (text), category_, static_cast<int> (i) });
             }
@@ -180,9 +174,9 @@ private:
     std::vector<Row> rows_;
     std::vector<const char*> ptrs_;
     std::map<std::string, std::string> refused_;
-    std::string title_, curPack_, curFile_, refusal_, rootTitle_ = "WAVETABLES";
+    std::string title_, refusal_, rootTitle_ = "WAVETABLES";
     synthyboy::WavetableEntry chosenEntry_;
-    int level_ = 0, category_ = -1, curCategory_ = -1, current_ = -1, curChoice_ = -1, chosenChoice_ = -1, chosenCategory_ = -1, chosenIndex_ = -1;
+    int level_ = 0, category_ = -1, curCategory_ = -1, current_ = -1, curEntry_ = -1, chosenChoice_ = -1, chosenCategory_ = -1, chosenIndex_ = -1;
 };
 
 }} // namespace synthyboy_mpc::overlay

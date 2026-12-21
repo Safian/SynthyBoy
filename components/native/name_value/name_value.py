@@ -25,6 +25,7 @@ from components.style import (
     native_color as _style_native_color,
     rgba as _style_rgba,
     size as _style_size,
+    inactive_text_style as _inactive_text_style,
 )
 from PIL import Image, ImageDraw, ImageFont
 
@@ -53,7 +54,7 @@ def _get_font(size):
     return ImageFont.truetype(str(font), size)
 
 
-def semibold(size):
+def bold(size):
     """Convenience font helper for callers/previews."""
     return _get_font(size)
 
@@ -182,7 +183,7 @@ def _label_component(name, kind, handle, rect, font_height, colour, justificatio
                     "font": {
                         "version": 1,
                         "name": _style_size('font.family'),
-                        "style": _style_size('font.style.semibold'),
+                        "style": _style_size('font.style.bold'),
                         "height": float(font_height),
                     },
                     "colour": colour,
@@ -352,49 +353,115 @@ def build_name_value_definition(
     }
 
 
-def render_caption_above_preview(caption="OCT", value="+0", width=138):
-    """Catalogue picture of the caption-above field (the TUNE fields of the Osc page): the small caption above-left, the box under it with the value centred (osc.font_em sizes)."""
-    geometry = _style_size("osc.field")
-    em = _style_size("osc.font_em")
-    caption_h, box_h = geometry["caption_height"], geometry["box_height"]
-    image = Image.new("RGBA", (width, caption_h + box_h))
-    image.alpha_composite(render_name_value_box_face(width, box_h, radius=get_height_preset(box_h)["radius"]), (0, caption_h))
+def _inline_field_geometry(width, *, cell_height=None, divider_x=None, box_height=None):
+    field = _style_size("osc.field")
+    style = _style_size("name_value.skin_inline_field")
+    height = field["box_height"] if box_height is None else box_height
+    cell_height = height + field["caption_height"] if cell_height is None else cell_height
+    y = (cell_height - height) // 2
+    divider_x = style["divider_x"] if divider_x is None else divider_x
+    name_x, value_x = style["name_x"], divider_x + style["value_gap"]
+    return ((0, y, width, height),
+            (name_x, y, divider_x - name_x, height),
+            (value_x, y, width - value_x - style["end_pad"], height))
+
+
+def _inline_field_face(width, height, divider_x=None):
+    style = _style_size("name_value.skin_inline_field")
+    face = render_name_value_box_face(width, height)
+    x = style["divider_x"] if divider_x is None else divider_x
+    inset = style["divider_inset"]
+    ImageDraw.Draw(face).line((x, inset, x, height - inset - 1), fill=_style_color("field.border"))
+    return face
+
+
+def render_inline_field_preview(caption="OCT", value="+0", width=None):
+    """The rounded TUNE field with the caption and value separated by a rule."""
+    width = width if width is not None else _style_size("tune.osc_page")["field_width"]
+    face, name_rect, value_rect = _inline_field_geometry(width)
+    field = _style_size("osc.field")
+    caption_size = _style_size("osc.font_em")["field_caption"]
+    value_size = _style_size("name_value.skin_inline_field")["value_font"]
+    image = Image.new("RGBA", (width, field["caption_height"] + field["box_height"]))
+    image.alpha_composite(_inline_field_face(width, face[3]), face[:2])
     pen = ImageDraw.Draw(image)
-    pen.text((2, caption_h / 2), caption, font=_get_font(em["field_caption"]), fill=TEXT_LABEL, anchor="lm")
-    pen.text((width / 2, caption_h + box_h / 2), value, font=_get_font(em["field_value"]), fill=TEXT_VALUE, anchor="mm")
+    for text, rect, size, colour in ((caption, name_rect, caption_size, "text.label"),
+                                     (value, value_rect, value_size, "field.value")):
+        pen.text((rect[0], rect[1] + rect[3] / 2), text, font=_get_font(size),
+                 fill=_style_color(colour), anchor="lm")
     return image
 
 
-def caption_above_definition(width, skins_dir=None, *, popup=POPUP_NUMBER_MENU, handle="Data", caption_handle="Caption"):
-    """A name-value field of `width` whose small caption stands ABOVE the box, left aligned with it (the TUNE fields of the Osc page).
-    Cell height = osc.field.caption_height + osc.field.box_height; the whole cell opens the number menu (Mouse Down, Enter Pressed), as the beside-caption field does."""
-    from components.style import host_font_height
-    geometry = _style_size("osc.field")
-    em = _style_size("osc.font_em")
-    caption_h, box_h = geometry["caption_height"], geometry["box_height"]
-    rect = (0, caption_h, width, box_h)
-    r = get_height_preset(box_h)["radius"]
-    filename = f"name_value_box_{width}x{box_h}.png"
+def _number_list_opener(definition):
+    from components.native.selector.selector import button
+    from components.style import list_open_actions
+
+    definition["actions"] = list_open_actions(button="ListOpen")
+    opener = button("list open", (0, 0, 1, 1), "native_button_hit.png", index=1, count=2)
+    opener["componentData"]["data"]["handleName"] = "ListOpen"
+    opener["bounds"]["boundsType"] = "Proportional"
+    definition["componentsData"].append(opener)
+
+
+def inline_field_definition(width, skins_dir=None, *, disabled=False, cell_height=None, divider_x=None, caption_font=None, integer_list=False, popup=POPUP_NUMBER_MENU, box_height=None, background=False):
+    """A full-width number box containing a caption, rule and live value; `popup`: the number menu it opens; `box_height`: a box lower than `osc.field` `box_height`."""
+    from components.style import host_font_height, veil_artwork
+
+    face, name, value = _inline_field_geometry(width, cell_height=cell_height, divider_x=divider_x, box_height=box_height)
+    height = face[3]
+    caption_font = _style_size("osc.font_em")["field_caption"] if caption_font is None else caption_font
+    style = _style_size("name_value.skin_inline_field")
+    stem = f"name_value_inline_{width}x{height}"
+    if divider_x is not None and divider_x != style["divider_x"]:
+        stem += f"_divider{divider_x}"
+    if background:
+        stem += f"_cell{cell_height}"
+    filename = stem + ".png"
     if skins_dir:
         Path(skins_dir).mkdir(parents=True, exist_ok=True)
-        render_name_value_box_face(width, box_h, radius=r).save(Path(skins_dir) / filename)
-    return number_cell_definition(filename, rect, rect, host_font_height(em["field_value"]), (2, 0, width - 2, caption_h), host_font_height(em["field_caption"]),
-                                  "text.label", "left verticallyCentred", "Name", handle=handle, caption_handle=caption_handle, popup=popup)
+        art = _inline_field_face(width, height, divider_x)
+        if disabled:
+            art = veil_artwork(art)
+        if background:
+            slot = Image.new("RGBA", (width, cell_height))
+            slot.alpha_composite(art, face[:2])
+            art = slot
+        art.save(Path(skins_dir) / (stem + ("_disabled.png" if disabled else ".png")))
+    definition = number_cell_definition(
+        filename, face, value, host_font_height(style["value_font"]),
+        name, host_font_height(caption_font), "text.label", "left verticallyCentred", "Name",
+        focus_rect=face, value_justification="left verticallyCentred", popup=popup)
+    if integer_list:
+        _number_list_opener(definition)
+    if disabled:
+        definition = disabled_cell_definition(definition)
+        for part in definition["componentsData"]:
+            child = part["componentData"]
+            if child["type"] == "Label":
+                colour = "smooth.caption.off" if child["name"] == "name" else "active_text.disabled"
+                _inactive_text_style(child["data"]["textStyle"], _style_argb(colour))
+    if background:
+        # Keep the button-sized touch and focus rectangles. Paint the padded box behind its labels (SDK 4.3).
+        definition["componentsData"] = [c for c in definition["componentsData"] if c["componentData"]["type"] != "Image"]
+        for state in ("focussed", "unfocussed"):
+            definition["backgroundData"][state]["image"] = stem + ("_disabled.png" if disabled else ".png")
+    return definition
 
 
 def number_cell_definition(image, face, value, value_height, name, name_height, name_colour, name_justification, name_type, *,
-                           handle="Data", caption_handle="Caption", popup=POPUP_NUMBER_MENU):
-    """The number cell of the skin: focus ring on the `value` rect, the box picture `image` on the `face` rect, the `name` label (colour = a colour token) and the centred `value` label;
+                           handle="Data", caption_handle="Caption", popup=POPUP_NUMBER_MENU, focus_rect=None,
+                           value_justification="horizontallyCentred verticallyCentred"):
+    """Build the box picture, focus ring, name and value labels of a native number cell;
     the whole cell opens the number menu `popup` (Mouse Down, Enter Pressed). Rects are (x, y, w, h) or "x y w h"; the cells of the skin are the rows of `name_value.skin_number_cells`."""
     rect = lambda r: tuple(int(n) for n in r.split()) if isinstance(r, str) else tuple(r)
     transparent = _style_native_color("transparent")
     focus = {"version": 2, "componentData": {"version": 1, "name": "focus", "type": "Focus", "data": focus_ring_data()},
-             "handle remapping": {"version": 1, "map": []}, "bounds": dict(_bounds(rect(value)), whenVisible="WhenFocussed")}
+             "handle remapping": {"version": 1, "map": []}, "bounds": dict(_bounds(rect(focus_rect or value)), whenVisible="WhenFocussed")}
     face_part = {"version": 2, "componentData": {"version": 1, "name": "Face", "type": "Image",
                                                  "data": {"version": 2, "imageType": "Regular", "colour": transparent, "image": image}},
                  "handle remapping": {"version": 1, "map": []}, "bounds": _bounds(rect(face))}
     name_part = _label_component("name", name_type, caption_handle, rect(name), name_height, _style_argb(name_colour), name_justification)
-    value_part = _label_component("value", "Value", handle, rect(value), value_height, _style_argb("field.value"), "horizontallyCentred verticallyCentred")
+    value_part = _label_component("value", "Value", handle, rect(value), value_height, _style_argb("field.value"), value_justification)
     return {"version": 2, "actions": number_actions(handle=handle, popup=popup),
             "backgroundData": {"version": 1, "focussed": {"version": 1, "colour": transparent, "image": ""},
                                "unfocussed": {"version": 1, "colour": transparent, "image": ""}},
@@ -432,23 +499,54 @@ def disabled_cell_definition(enabled):
         if kind == "Image":
             data["image"] = data["image"].replace(".png", "_disabled.png")
         elif kind == "Label":
-            data["textStyle"]["colour"] = _style_argb("text.status.off")
+            _inactive_text_style(data["textStyle"], _style_argb("text.status.off"))
     return disabled
+
+
+def drag_number_cell(width, height, *, disabled=False):
+    """Caption over a draggable native value (SDK 6.2). The strip already paints the cell face."""
+    from components.style import host_font_height
+    area = (0, 0, width, height)
+    clear = {"version": 1, "colour": _style_native_color("transparent"), "image": ""}
+    name = _label_component("name", "Name", "Caption", (0, 0, width, height // 2),
+                            host_font_height(_style_size("font.caption")), _style_argb("text.label"), "horizontallyCentred verticallyCentred")
+    value = _label_component("value", "Value", "Data", area, host_font_height(_style_size("font.value.large")),
+                             _style_argb("field.value"), "horizontallyCentred bottom")
+    for item in (name, value):
+        item["bounds"]["showWhenDataModelInvalid"] = "Hide"
+    cell = {"version": 2, "actions": [], "backgroundData": {"version": 1, "focussed": dict(clear), "unfocussed": dict(clear)},
+            "ignoreMousePresses": False, "disableCoarseDataWheel": False, "componentsData": [name, value]}
+    if disabled:
+        value["bounds"]["bounds"] = f"0 {height // 2} {width} {height - height // 2}"
+        return disabled_cell_definition(cell)
+    field = value["componentData"]
+    field["type"] = "Knob"
+    field["data"] = {"version": 4, "knobType": "ValueSlider", "textStyle": field["data"]["textStyle"],
+                     "dragOrientation": "Vertical", "handleName": "Data"}
+    cell["componentsData"].insert(0, {"version": 2, "componentData": {"version": 1, "name": "focus", "type": "Focus", "data": focus_ring_data()},
+                                      "handle remapping": {"version": 1, "map": []}, "bounds": dict(_bounds(area), whenVisible="WhenFocussed")})
+    return cell
 
 
 def number_cells(skins_dir, file):
     """The number cells that live in skin/`file`: {definition key: definition}, each with its disabled twin when the row names one (derived by `disabled_cell_definition`).
     A row of `name_value.skin_number_cells` holds `file`, `variant` (a key of `name_value.skin_number_variants`, which owns every look value), the cell `width` and the placement:
-    variant "above" (caption above a box centred at `y`), "side" (caption beside a value box) or "side_dial" (caption, shared native dial and readout);
-    `inactive` names the twin; `live_caption` shows the caption handle's value. The box picture is drawn at its real size
+    variants are "above" (caption above the box), "side" (caption beside the box) and "inline" (caption and value within the same box);
+    `inactive` names the twin. The box picture is drawn at its real size
     (`write_number_box`); the caption colour is `text.muted`, the value colour `field.value`. Variant "header" is the side cell with the text sizes of the 40 px header row."""
     cells = {}
     variants = _style_size("name_value.skin_number_variants")
     for key, row in _style_size("name_value.skin_number_cells").items():
         if row["file"] != file:
             continue
-        side_dial = row["variant"] == "side_dial"
-        variant, width = variants["side" if side_dial else row["variant"]], row["width"]
+        variant, width = variants[row["variant"]], row["width"]
+        if row["variant"].startswith("inline"):
+            layout = {"cell_height": row["height"], "divider_x": variant["divider_x"], "background": file == "defs_lfo.json",
+                      "caption_font": variant["caption_font"], "integer_list": row.get("integer_list", False), "box_height": row.get("box_height")}
+            cells[key] = inline_field_definition(width, skins_dir, **layout)
+            if row.get("inactive"):
+                cells[row["inactive"]] = inline_field_definition(width, skins_dir, disabled=True, **layout)
+            continue
         if row["variant"] == "above":
             box_w, box_h = min(variant["max_box_width"], width), variant["box_height"]
             face_x, face_y = (width - box_w) // 2, row["y"]
@@ -462,20 +560,9 @@ def number_cells(skins_dir, file):
         if row.get("inactive"):
             write_number_box(skins_dir, box_w, box_h, disabled=True)
         cells[key] = number_cell_definition(image, face, face, sizes["value_height"], name, sizes["name_height"], "text.muted", variant["name_justification"],
-                                            "Value" if row.get("live_caption") else variant["name_type"])
-        if side_dial:
-            from components.native.rotary.rotary import dial_definition
-
-            cell = cells[key]
-            cell["actions"] = []
-            cell["ignoreMousePresses"] = True
-            dial_width = min(box_h, box_w // 2)
-            cell["componentsData"] = cell["componentsData"][2:]
-            cell["componentsData"][-1]["bounds"] = _bounds((face_x + dial_width, face_y, box_w - dial_width, box_h))
-            for part in dial_definition()["componentsData"]:
-                focus = part["bounds"]["acceptsHWFocus"]
-                part["bounds"] = _bounds((face_x, face_y, dial_width, box_h), focus=focus)
-                cell["componentsData"].append(part)
+                                            variant["name_type"])
+        if row.get("integer_list"):
+            _number_list_opener(cells[key])
         if row.get("inactive"):
             cells[row["inactive"]] = disabled_cell_definition(cells[key])
     return cells
@@ -517,6 +604,10 @@ def build_skin_definitions_mod(skins_dir):
     return number_cells(skins_dir, "defs_mod.json")
 
 
+def build_skin_definitions_lfo(skins_dir):
+    return number_cells(skins_dir, "defs_lfo.json")
+
+
 def build_skin_definitions_osc(skins_dir):
     return number_cells(skins_dir, "defs_osc.json")
 
@@ -527,31 +618,6 @@ def build_skin_definitions_tuning(skins_dir):
 
 def build_skin_definitions_voice(skins_dir):
     return number_cells(skins_dir, "defs_voice.json")
-
-
-def caption_above_inactive_definition(width, skins_dir=None, *, handle="Data", caption_handle="Caption"):
-    """The read-only face of `caption_above_definition` (`NativeInactive ...`, a disabled oscillator or a Sub's SEM / FIN): no focus ring, no number menu, no touch,
-    the box picture under the Osc page veil (`style.veil_artwork`); the caption is the `smooth.caption.off` grey and the value the `active_text.disabled` grey."""
-    from components.style import veil_artwork
-    definition = caption_above_definition(width, None, handle=handle, caption_handle=caption_handle)
-    box_h = _style_size("osc.field")["box_height"]
-    filename = f"name_value_box_{width}x{box_h}_disabled.png"
-    if skins_dir:
-        Path(skins_dir).mkdir(parents=True, exist_ok=True)
-        veil_artwork(render_name_value_box_face(width, box_h, radius=get_height_preset(box_h)["radius"])).save(Path(skins_dir) / filename)
-    definition["actions"] = []
-    definition["ignoreMousePresses"] = True
-    definition["disableCoarseDataWheel"] = True
-    definition["componentsData"] = [part for part in definition["componentsData"] if part["componentData"]["type"] != "Focus"]
-    for part in definition["componentsData"]:
-        data = part["componentData"]["data"]
-        if part["componentData"]["name"] == "Face":
-            data["image"] = filename
-        elif part["componentData"]["name"] == "name":
-            data["textStyle"]["colour"] = _style_argb("smooth.caption.off")
-        elif part["componentData"]["name"] == "value":
-            data["textStyle"]["colour"] = _style_argb("active_text.disabled")
-    return definition
 
 
 def create_name_value_entry(
@@ -609,14 +675,13 @@ __all__ = [
     "DEFAULT_BOX_WIDTH",
     "POPUP_NUMBER_MENU",
     "HEIGHT_PRESETS",
-    "semibold",
+    "bold",
     "get_height_preset",
     "render_name_value_box_face",
     "render_name_value_preview",
-    "render_caption_above_preview",
+    "render_inline_field_preview",
     "build_name_value_definition",
-    "caption_above_definition",
-    "caption_above_inactive_definition",
+    "inline_field_definition",
     "create_name_value_entry",
     "number_box_image_name",
     "write_number_box",

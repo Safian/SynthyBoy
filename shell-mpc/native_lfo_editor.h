@@ -12,24 +12,23 @@ namespace synthyboy_mpc::nativeui::lfoeditor
 {
 enum Field
 {
-    kBack, kTool, kShapes, kMore, kUndo, kRedo, kDelete, kMod,
+    kTool, kShapes, kMore, kUndo, kRedo, kDelete,
     kSnap, kLoop, kSmooth, kCycleLink, kLoopLink,
-    kPoint, kX, kY, kCurve, kGridX, kGridY, kPhase, kBend, kMode, kCount
+    kPoint, kX, kY, kCurve, kGridX, kGridY, kBend, kCount
 };
-enum Type { kAction, kToolChoice, kToggle, kNumber, kChoice };
+enum Type { kAction, kToolChoice, kToggle, kNumber };
 struct FieldInfo { const char* name; Type type; };
 constexpr FieldInfo kFields[kCount] {
-    { "BACK", kAction }, { "TOOL", kToolChoice }, { "SHAPES", kAction }, { "MORE", kAction },
-    { "UNDO", kAction }, { "REDO", kAction }, { "DELETE", kAction }, { "MOD", kAction },
+    { "TOOL", kToolChoice }, { "SHAPES", kAction }, { "MORE", kAction },
+    { "UNDO", kAction }, { "REDO", kAction }, { "DELETE", kAction },
     { "SNAP", kToggle }, { "LOOP", kToggle }, { "SMOOTH", kToggle },
     { "CYCLE LINK", kToggle }, { "LOOP LINK", kToggle }, { "POINT", kNumber },
     { "X", kNumber }, { "Y", kNumber }, { "CURVE", kNumber }, { "GRID X", kNumber },
-    { "GRID Y", kNumber }, { "PHASE", kNumber }, { "BEND ALL", kNumber }, { "MODE", kChoice }
+    { "GRID Y", kNumber }, { "BEND ALL", kNumber }
 };
 constexpr const char* kTools[] { "POINT", "FLAT", "RAMP+", "RAMP-", "SELECT", "SOFT", "BEND" };
 constexpr int kToolCount = static_cast<int> (std::size (kTools));
-constexpr int kModeCount = 6;
-constexpr Field kOptional[] { kUndo, kRedo, kDelete, kMod, kLoop, kLoopLink, kPoint, kX, kY, kCurve, kBend };
+constexpr Field kOptional[] { kUndo, kRedo, kDelete, kLoop, kLoopLink, kPoint, kX, kY, kCurve, kBend };
 constexpr int kAvailabilityCount = static_cast<int> (std::size (kOptional));
 static_assert (kAvailability == kValues + kCount && kScale == kAvailability + kAvailabilityCount && kHandles == kScale + 1);
 static_assert (ui::lfo::kMaxPoints <= 255);
@@ -87,9 +86,7 @@ inline Range rangeOf (int field, int points, bool scale) noexcept
         case kX: case kY: return { 0, 100, 100 };
         case kCurve: return scale ? Range { 1, 100, 100 } : Range { -20, 20 };
         case kGridX: case kGridY: return { ui::lfo::kMinGrid, ui::lfo::kMaxGrid };
-        case kPhase: return { 0, 360 };
         case kBend: return { -20, 20 };
-        case kMode: return { 0, kModeCount - 1 };
         default: return {};
     }
 }

@@ -47,7 +47,7 @@ void setByKey (IEngine& e, const char* key, float v)
 
 std::unique_ptr<IEngine> makeEngine()
 {
-    auto e = createSynthEngine();
+    auto e = createEngine();
     e->prepare (kSr, kBlock, qualityForTier (Tier::low));
     setByKey (*e, "filter1.on", 1.0f);
     setByKey (*e, "filter1.cutoff", 400.0f);
@@ -122,7 +122,7 @@ TEST (pad_pressure_off_ignores_pressure_events)
 {
     auto a = makeEngine();
     auto b = makeEngine();
-    CHECK (setPadPressureToCutoff (*b, 0.0f));
+    setPadPressureToCutoff (*b, 0.0f);
     std::vector<float> outA, outB;
     renderBrightness (*a, 0.0f, &outA);   // default: off, a pressure stream of 0
     renderBrightness (*b, 1.0f, &outB);   // explicitly off, full pressure
@@ -135,8 +135,8 @@ TEST (pad_pressure_opens_the_filter)
     auto off = makeEngine();
     auto on = makeEngine();
     auto light = makeEngine();
-    CHECK (setPadPressureToCutoff (*on, 1.0f));
-    CHECK (setPadPressureToCutoff (*light, 0.35f));
+    setPadPressureToCutoff (*on, 1.0f);
+    setPadPressureToCutoff (*light, 0.35f);
     const double bOff = renderBrightness (*off, 1.0f);
     const double bLight = renderBrightness (*light, 1.0f);
     const double bOn = renderBrightness (*on, 1.0f);
@@ -144,7 +144,7 @@ TEST (pad_pressure_opens_the_filter)
     CHECK (bOn > bLight * 1.5);
     // no pressure: the layer adds nothing, whatever the depth
     auto idle = makeEngine();
-    CHECK (setPadPressureToCutoff (*idle, 1.0f));
+    setPadPressureToCutoff (*idle, 1.0f);
     CHECK (renderBrightness (*idle, 0.0f) == renderBrightness (*makeEngine(), 0.0f));
 }
 
@@ -248,13 +248,13 @@ TEST (pad_pressure_channel_aftertouch_0xD0_ignored_even_in_mpe)
     {
         auto makeTestEngine = [mpe] (float layerDepth)
         {
-            auto e = createSynthEngine();
+            auto e = createEngine();
             e->prepare (kSr, kBlock, qualityForTier (Tier::low));
             setByKey (*e, "filter1.on", 1.0f);
             setByKey (*e, "filter1.cutoff", 400.0f);
             if (mpe)
                 setByKey (*e, "master.mpe.on", 1.0f);
-            CHECK (setPadPressureToCutoff (*e, layerDepth));
+            setPadPressureToCutoff (*e, layerDepth);
             return e;
         };
 
@@ -392,19 +392,19 @@ TEST (pad_pressure_mpe_pressure_lead_preset_audio_does_not_double)
     LoadResult r = loadPreset (data.data(), data.size(), meta, vals, content);
     CHECK (r.status == LoadStatus::ok);
 
-    auto engineOn = createSynthEngine();
+    auto engineOn = createEngine();
     engineOn->prepare (kSr, kBlock, qualityForTier (Tier::low));
     for (size_t i = 0; i < paramCount(); ++i)
         engineOn->setParam (paramTable()[i].id, vals.plain[i]);
     engineOn->setContent (content);
-    CHECK (setPadPressureToCutoff (*engineOn, 1.0f));
+    setPadPressureToCutoff (*engineOn, 1.0f);
 
-    auto engineOff = createSynthEngine();
+    auto engineOff = createEngine();
     engineOff->prepare (kSr, kBlock, qualityForTier (Tier::low));
     for (size_t i = 0; i < paramCount(); ++i)
         engineOff->setParam (paramTable()[i].id, vals.plain[i]);
     engineOff->setContent (content);
-    CHECK (setPadPressureToCutoff (*engineOff, 0.0f));
+    setPadPressureToCutoff (*engineOff, 0.0f);
 
     std::vector<float> outOn, outOff;
     const double bOn = renderBrightness (*engineOn, 1.0f, &outOn);
@@ -423,7 +423,7 @@ TEST (pad_pressure_is_in_the_filter_1_cutoff_readout)
     auto readCutoff = [cut] (float depth, float pressure)
     {
         auto e = makeEngine();   // knob 400 Hz
-        CHECK (setPadPressureToCutoff (*e, depth));
+        setPadPressureToCutoff (*e, depth);
         e->setReadoutTargets (&cut, 1);
         std::vector<float> l (kBlock), r (kBlock);
         for (int b = 0; b < 80; ++b)

@@ -8,6 +8,7 @@
 #include <cctype>
 #include <cstdio>
 
+#include "safe_path.h"
 #include "sha256.h"
 #include "synthyboy/flac_decode.h"
 
@@ -38,37 +39,10 @@ std::string replaceWavWithFlac (const std::string& path)
     return path.substr (0, path.size() - 4) + ".flac";
 }
 
-bool isSafeRelPath (const std::string& s) noexcept
-{
-    if (s.empty())
-        return true;
-    if (s[0] == '/' || s.find ('\\') != std::string::npos || s.find (':') != std::string::npos)
-        return false;
-    size_t pos = 0;
-    while (pos <= s.size())
-    {
-        const size_t next = s.find ('/', pos);
-        const size_t len = (next == std::string::npos) ? (s.size() - pos) : (next - pos);
-        if (len == 2 && s[pos] == '.' && s[pos + 1] == '.')
-            return false;
-        if (next == std::string::npos)
-            break;
-        pos = next + 1;
-    }
-    return true;
-}
-
 std::FILE* openPackFile (const std::string& root, const std::string& pack, const std::string& file)
 {
     const std::string path = root + "/" + (pack.empty() ? std::string() : pack + "/") + file;
-    std::FILE* f = std::fopen (path.c_str(), "rb");
-    if (f == nullptr && pack.rfind ("com.safian.synthyboy.", 0) == 0)
-    {
-        const std::string shortPack = pack.substr (21);
-        const std::string shortPath = root + "/" + shortPack + "/" + file;
-        f = std::fopen (shortPath.c_str(), "rb");
-    }
-    return f;
+    return std::fopen (path.c_str(), "rb");
 }
 
 bool readFileStreamBounded (std::FILE* f, size_t limit, std::vector<uint8_t>& bytes, bool* tooLarge)
@@ -165,7 +139,7 @@ bool DirectoryContentStore::readFileBounded (const ContentFileRef& ref, std::vec
 {
     if (tooLarge != nullptr)
         *tooLarge = false;
-    if (ref.file.empty() || ! isSafeRelPath (ref.pack) || ! isSafeRelPath (ref.file))
+    if (! isSafeRelativePath (ref.pack, true) || ! isSafeRelativePath (ref.file))
         return false;
     const size_t limit = std::min (maxBytes, kMaxContentFileBytes);
     if (std::FILE* f = openPackFile (root_, ref.pack, ref.file))

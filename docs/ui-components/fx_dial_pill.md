@@ -1,26 +1,25 @@
 # FX DIAL PILL (catalogue)
 
-The control cell of the FX effect panel: a 76 px rotary dial, a centred caption under it and a rounded value pill (112 x 36 px); and the toggle variant, a 112 x 44 px ON / OFF pill under a caption. Source: `components/native/fx_dial_pill/fx_dial_pill.py`; samples: `components/native/fx_dial_pill/catalog.json` (`fx_dial_pill.samples`). The dial frames come from `components/native/level/level.py` (`render_dial_frame`), the toggle faces from `button.action_art` (looks `active` and `shaded`). Used by the ten control slots of `fxEffectPanel` ([fx_panel.md](fx_panel.md), [screens/fx.md](screens/fx.md)). A test for this component does not exist yet (UNSURE).
+`components/native/fx_dial_pill/fx_dial_pill.py` generates the ten control slots of [fxEffectPanel](fx_panel.md). Dials use `level.labelled_dial_definition` and switches use `active_text.named_active_text_cell_definition`. See [FX screen](screens/fx.md) and `fx_dial_pill.samples` in the component catalogue.
 
 ## Geometry (tokens in `components/sizes.json`)
 
-- Cell: `fx_dial_pill.cell` 136 x 164; the grid starts at `fx_dial_pill.grid_x` 544 with `fx_dial_pill.col_pitch` 142 and rows at `fx_dial_pill.row_ys` 72 and 284 (panel coordinates; the skin had 284, the token 252 was stale), 5 columns (`fx_dial_pill.cols`), 10 slots (`fx_dial_pill.slots`).
-- Dial: `fx_dial_pill.knob_diameter` 76 at `fx_dial_pill.knob_rect` (30 4 76 76).
-- Caption: `fx_dial_pill.caption_rect` (0 86 136 24), centred, font `fx_dial_pill.caption_font` (= `font.caption`), colour `text.caption`.
-- Value pill: `fx_dial_pill.pill` 112 x 36 at `fx_dial_pill.pill_rect` (12 114), radius `fx_dial_pill.pill_radius` (= `radius.field`), drawn by the shared `name_value.render_name_value_box_face` (fill `field.surface`, border `field.border`); the value text sits in `fx_dial_pill.value_rect` (16 114 104 36), font `fx_dial_pill.value_font` (= `font.label`), colour `text.value`.
-- Toggle: `fx_dial_pill.toggle` 112 x 44 at `fx_dial_pill.toggle_rect` (12 60), caption `fx_dial_pill.toggle_caption_rect` (0 30 136 24), font `fx_dial_pill.toggle_font` (= `font.body`).
+- Cell: `fx_dial_pill.cell_width` 136 wide, as high as the vertical dial cell (`dial.vertical`, 168); the grid starts at `fx_dial_pill.grid_x` 544 with `fx_dial_pill.col_pitch` 142 and rows at `fx_dial_pill.row_ys` 72 and 282 (panel coordinates), 5 columns (`fx_dial_pill.cols`), 10 slots (`fx_dial_pill.slots`).
+- One row: while the page of the open panel has controls in the first row only (the plugin's `kFxCpu + fxcpu::kOneRow` flag), the first-row slots show at `fx_dial_pill.one_row_y` 178, the middle of the panel; each first-row slot has an entry for both places, gated on the flag.
+- Caption, dial and value: the vertical dial cell (`level.vertical_cell`, token `dial.vertical`): the caption above the knob, the value below it, plain text, no box.
+- Switch: `fx_dial_pill.toggle` 136 x 56, centred in the cell; text style `active_text.skin_cell_font`, colours `active_text.on` / `active_text.off`.
 
 ## Variants and states
 
 - Unipolar dial (`fxDialPillUni`): the arc grows from the minimum; bipolar dial (`fxDialPillBi`): the arc grows from the centre (`bipolar=True` in `render_dial_frame`).
-- Toggle (`fxTogglePill`): ON `active` look with `radio.active.text`, OFF `shaded` look with `text.icon`.
-- Which slot may hold which kind is the plugin's table (`shell-mpc/ui/fx_layout.h`, `native_fx_cells.h`); a Number kind is a plugin-side cell kind of the panel (`kFxSlotNumber`); its face is not drawn by this component (UNSURE: the skin is being rewritten).
-- Inactive (effect off): the panel veil dims the cells; the cell has no own disabled face (UNSURE: not reviewed on the device).
+- Switch (`fxTogglePill`): the name in `active_text.on` while on, in `active_text.off` while off; no ON / OFF word, no box.
+- `fx_dial_pill.slot_kinds` selects which faces each slot can show. The host enum reserves `kFxSlotNumber`, but `FX_SLOT_TYPES` generates no Number face.
+- The panel veil dims the controls when the effect is off.
 
 ## Samples in the catalogue
 
-`reverb_row` (Pre-Delay, Decay, Damp, Width, Mix with value pills) and `variants` (unipolar, bipolar, toggle ON and OFF). Files: `components/native/fx_dial_pill/img/fx-dial-pill-reverb-row.png`, `fx-dial-pill-variants.png`.
+`reverb_row` (Pre-Delay, Decay, Damp, Width, Mix ) and `variants` (unipolar, bipolar, toggle ON and OFF). Files: `components/native/fx_dial_pill/img/fx-dial-pill-reverb-row.png`, `fx-dial-pill-variants.png`.
 
 ## Skin assets
 
-`emit_skin_assets` writes `skin/fx_value_pill_112x36.png`, `skin/fx_toggle_on_112x44.png` and `skin/fx_toggle_off_112x44.png`. The dial is the layered dial type of `components/native/rotary` (`level.dial_entry`), so this component writes no dial picture. The definitions `fxDialPillUni`, `fxDialPillBi`, `fxTogglePill` and the ten-slot grid `fxPanelControls` (handles `kFxValueBase + slot`, kind gates `kFxKindBase + slot` via `components/native/host_params/host_params.py`; the kinds each slot may take are the token `fx_dial_pill.slot_kinds`) and these pictures are generated by `scripts/sync-skin-from-components.py` (`build_skin_definitions`).
+`scripts/sync-skin-from-components.py` writes the grid `fxPanelControls` and its three face definitions. The switch uses the shared transparent hit picture. Dials use the layered `rotary` component through `level.dial_entry`. Resolve `kFxValueBase + slot` and `kFxKindBase + slot` via `host_params.py`.

@@ -1,29 +1,38 @@
 # Installing SynthyBoy on Akai MPC
 
-Read the [alpha compatibility notice](../VERSIONS.md) before saving projects or presets. SynthyBoy is independent of inMusic and Akai Professional. Akai's user guides warn that third-party plugins can freeze or crash an MPC, use excessive processing power or cause audio glitches.
+**Use a disposable project during the [alpha](../VERSIONS.md#presets-and-projects).** Keep the exact plugin version for any test saves. SynthyBoy is independent of inMusic and Akai Professional. Akai's user guides warn that third-party plugins can freeze or crash an MPC, use excessive processing power or cause audio glitches.
 
 ## Supported hardware
 
-Use MPC OS 3.10.1 or later. Hardware testing covers MPC Key 61 (`armv7`) and MPC XL (`aarch64`), both on MPC OS 3.10.1.12. Other models in the [release architecture list](../RELEASE.md#release-package-for-the-mpc) have no hardware confirmation here. See [quality and devices](quality-and-devices.md) for playback differences.
+Use MPC OS 3.10.1 or later. Select the matching package for your MPC.
+
+| Tested hardware | Package | Tested plugin folder |
+| --- | --- | --- |
+| MPC Key 61 | `armv7` | `/sdcard/VST2 Plugins/` |
+| MPC XL | `aarch64` | `/nvme/VST2 Plugins/` |
+
+Both devices were tested on MPC OS 3.10.1.12. Other models in the [release architecture list](../RELEASE.md#release-package-for-the-mpc) have no hardware confirmation here. See [quality and devices](quality-and-devices.md) for playback differences.
 
 ## Where to copy the package
 
-1. Download the [release archive](https://github.com/Safian/SynthyBoy/releases) for your MPC architecture. Use the archive instructions for Open MPC or extract the native archive.
-2. Place the whole `Safian - VST - SynthyBoy` folder, with its [package contents](../MPC.md#package-layout), inside `VST2 Plugins` at the root of your internal drive, SD card or USB storage. The tested paths are `/sdcard/VST2 Plugins/` on Key 61 and `/nvme/VST2 Plugins/` on XL. Internal storage can also be mounted as `/internal`.
-3. Configure external plugin support and restart the MPC application or reboot to index the folder.
+1. Download the [release archive](https://github.com/Safian/SynthyBoyVST/releases) for your MPC architecture. Use the archive instructions for Open MPC or extract the native archive.
+2. Place the whole `Safian - VST - SynthyBoy` folder, with its [package contents](../MPC.md#package-layout), inside `VST2 Plugins` at the root of your internal drive, SD card or USB storage. Internal storage can also be mounted as `/internal`.
+3. [Enable external plugins](#enabling-external-plugins-in-mpc-os).
 
 ## Enabling external plugins in MPC OS
 
 1. Press **Menu**, then tap the **Preferences** gear. On XL, **Shift + Menu / Prefs** opens Preferences directly.
 2. Under **Enhancements**, turn on both **Enable Enhancements** and **External Plugin Support**.
-3. Restart to scan the newly copied plugin.
+3. Restart the MPC application or reboot to scan the newly copied plugin.
 
 ## Loading on a plugin track
 
 1. In Main Mode, create or select a **Plugin** track.
 2. Open the **Plugin** field and choose **SynthyBoy** under **External Plugins**. The browser filters include *Synth / Instrument* (Type) and *Safian* (Manufacturer).
 3. Tap **Select**, then open the plugin preview or choose **Edit Instrument** in Sounds Mode.
-4. See [browse, load and save presets](en/presets.md) for the plugin and MPC Sounds browsers.
+4. Tap **PRESET**, choose **Fat Reese** and play a note. You should hear a sustained bass.
+
+[Continue with the five-minute walkthrough](quick-start.md) · [Browse, load and save presets](en/presets.md)
 
 ## User content folders and search order
 
@@ -42,10 +51,10 @@ Unload the plugin, remove its package folder from `VST2 Plugins`, then restart t
 
 ## Key 61: switch off the Q-Link status pop-up
 
-In **Preferences > General**, turn off **Show Q-Link Status When Touched**. You can also hold the **Q-Link** button and tap **Q-Link Status**. See [display behavior](../dsp-knowledge/mpc-display.md) for how the option affects the overlay.
+In **Preferences > General**, turn off **Show Q-Link Status When Touched**. You can also hold the **Q-Link** button and tap **Q-Link Status**. This can stop the display flickering as you touch a knob.
 
 ## Troubleshooting
 
-See [limitations and troubleshooting](en/support.md).
+If the plugin is missing, check the package architecture, folder and both Enhancements switches before restarting the MPC application. For silence or a blank screen, see [troubleshooting](en/support.md).
 
-*Host menu and storage references: MPC Standalone OS User Guide v3.10.1, pp. 9, 16, 50, 65, 67, 119. MPC Live III / MPC XL User Guide v3.10.1, pp. 7, 15, 51, 69, 120.*
+[Quick start](quick-start.md) · [User manual](README.md)

@@ -121,7 +121,6 @@ public:
 
     // --- Status queries ---
     bool isActive() const noexcept { return active_; }
-    int getKey() const noexcept { return midiKey_; }
     double getPlayheadPosition() const noexcept { return playhead_; }
     /** The imported reconstruction filter still has audible or measurable state after the zone gain reaches zero. */
     bool hasClassicOutputTail() const noexcept;

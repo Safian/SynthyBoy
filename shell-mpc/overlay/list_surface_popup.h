@@ -1,4 +1,4 @@
-// SynthyBoy - MPC overlay: the list container "popup" (the host's list popup `nativeListOverlay`).
+// SynthyBoy - MPC overlay: inline implementation of `PopupSurface` (`nativeListOverlay`).
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #pragma once
@@ -8,185 +8,189 @@
 
 namespace synthyboy_mpc { namespace overlay {
 
-/** An open list is the host's own popup: it blurs the primary framebuffer and takes the page's markers off the screen, no page is on screen while it is open. The popup of a list a screen view owns is followed
-    here (`popupView_`: the page it was opened on is kept, its view keeps running); the host keeps the popup open after a row, so the end of a list (list_end.h: a leaf row of a view) is turned into ONE tap beside
-    the drawer, injected into the touch screen's own node (host_popup_close.h). */
-class PopupSurface final : public ListSurface
+inline double PopupSurface::limitWait (double wait) const noexcept
 {
-public:
-    listcontainer::Kind kind() const noexcept override { return listcontainer::Kind::popup; }
+    return popupTapDown_ ? std::min (wait, Controller::kMinFrameGapMs) : wait;   // a closing tap is held: the next step (the loop's shortest) releases it
+}
 
-    double limitWait (double wait) const noexcept override
+/** Screen-owned lists publish a leaf from the overlay thread. Confirm marker loss again
+    before injecting: a stale page check must never direct a closing tap onto a graph. */
+inline void PopupSurface::service (Controller& c, double nowMs)
+{
+    if (popupView_ >= 0)
     {
-        return popupTapDown_ || hostpopup::pending() ? std::min (wait, kPopupCloseStepMs) : wait;   // a closing tap waits for its time, or is held: the next step releases it
+        std::lock_guard g (c.mu_);
+        if (const auto* v = c.screenInstanceLocked(); v && v->screenListClosePending())
+            c.nextDetectMs_ = nowMs;
     }
-
-    /** Closes the host's list popup after a leaf row was applied (host_popup_close.h): one tap beside the drawer injected into the touch screen's own node. A due request is acted on only while NO page of ours is
-        on screen (the popup hides it); with our page on screen the popup is closed already and the request is dropped: a tap is never injected onto a page. The release of the tap comes in a later step, about
-        hostpopup::kHoldMs after the press (no sleeping, no thread). A list a view owns ends with `listend::request()` (the views do not know the container): here that becomes the close request. */
-    void service (Controller& c, double) override
+    if (popupTapDown_)
     {
-        if (listend::take (listEndSeen_))
-            hostpopup::requestClose();
-        const long long now = hostpopup::steadyMs();
-        if (popupTapDown_)
-        {
-            if (now - popupTapAtMs_ >= hostpopup::kHoldMs && c.touchIn_ != nullptr)
-                c.touchIn_->injectTapUp();
-            if (now - popupTapAtMs_ >= hostpopup::kHoldMs || c.touchIn_ == nullptr)
-                popupTapDown_ = false;
-            return;
-        }
-        if (! hostpopup::takeDue (now))
-            return;
-        if (c.touchIn_ == nullptr || c.touchEligible())
-            return;   // our page is on screen: the popup is closed already (or nothing can be injected)
-        c.touchIn_->configure (c.presenter_.panelWidth(), c.presenter_.panelHeight(), c.rotation_);
-        if (c.touchIn_->injectTapDown (hostpopup::kTapX, hostpopup::kTapY))
-        {
-            popupTapDown_ = true;
-            popupTapAtMs_ = now;
-            ++popupCloseTaps_;
-        }
+        if (c.touchIn_ != nullptr)
+            c.touchIn_->injectTapUp();
+        popupTapDown_ = false;
     }
+}
 
-    bool beginCheck (Controller&, const Detection&, int) override { return false; }
-
-    /** While a list popup of the host is open the page's markers are gone and no instance is active; when it closes over a full screen page (a targets page), that page is the popup's instance's. */
-    int assumedSlot (Controller& c, int view) const override { return c.activeSlot() >= 0 ? c.activeSlot() : (popupView_ == view ? popupSlot_ : -1); }
-
-    bool afterCheck (Controller& c, const Detection&, int view, int slot, bool, double nowMs) override
+inline void PopupSurface::closeIfDue (Controller& c, const Detection& d, int view, double nowMs)
+{
+    if (! d.readable || c.touchIn_ == nullptr || c.nativeParameterModal_)
+        return;
     {
-        bool holdPopupStack = false;
-        std::lock_guard<std::mutex> g (c.mu_);
-        const int candView = popupView_ >= 0 ? popupView_ : c.current_;
-        const int candSlot = popupView_ >= 0 ? popupSlot_ : c.activeSlot();
-        if (view < 0)
+        std::lock_guard g (c.mu_);
+        auto* v = c.screenInstanceLocked();
+        if (! v)
+            return;
+        const bool screenClose = v->takeScreenListClose() && popupView_ >= 0 && popupSlot_ == c.screenSlot_
+                                 && ! v->nativeChoiceListOpen() && ! v->nativeScreenListRequested();
+        if (view >= 0 || d.partialView >= 0 || d.rightView >= 0 || (! screenClose && ! v->takeNativePopupClose()))
+            return;
+    }
+    c.touchIn_->configure (c.presenter_.panelWidth(), c.presenter_.panelHeight(), c.rotation_);
+    int tapX = 0, tapY = 0;
+    hostpopup::tapPoint (c.presenter_.panelWidth(), c.presenter_.panelHeight(), c.rotation_, tapX, tapY);
+    if (c.touchIn_->injectTapDown (tapX, tapY))
+    {
+        // The final row can leave the published board visible for one more update.
+        // From the closing tap onward only the markers or the guard end the hold.
+        if (popupView_ >= 0 && popupMarkersLost_)
+            returningUntilMs_ = nowMs + listcontainer::kPopupOpenGuardMs;
+        popupTapDown_ = true;
+        ++popupCloseTaps_;
+    }
+}
+
+/** While a list popup of the host is open the page's markers are gone and no instance is active; when it closes over a full screen page (a targets page), that page is the popup's instance's. */
+inline int PopupSurface::assumedSlot (Controller& c, int view) const
+{
+    return c.activeSlot() >= 0 ? c.activeSlot() : (popupView_ == view ? popupSlot_ : -1);
+}
+
+inline bool PopupSurface::afterCheck (Controller& c, const Detection& d, int view, int slot, double nowMs)
+{
+    closeIfDue (c, d, view, nowMs);
+    bool holdPopupStack = false;
+    std::lock_guard g (c.mu_);
+    const int candView = popupView_ >= 0 ? popupView_ : c.current_;
+    const int candSlot = popupView_ >= 0 ? popupSlot_ : c.activeSlot();
+    if (view < 0)
+    {
+        if (candView >= 0 && candSlot >= 0 && c.isUiPage (candView) && c.screenInstanceLocked())
         {
-            if (candView >= 0 && candSlot >= 0 && c.isUiPage (candView))
+            if (mpckit::IInstance* v = c.slots_.at (candSlot); v != nullptr
+                && (returningUntilMs_ > 0.0 ? candSlot == c.screenSlot_ && nowMs < returningUntilMs_
+                                            : v->nativeScreenListOpen()))
             {
-                if (mpckit::IInstance* v = c.slots_.at (candSlot); v != nullptr && v->nativeScreenListOpen())
+                if (popupView_ < 0)
                 {
-                    if (popupView_ < 0)
-                    {
-                        popupView_ = candView;
-                        popupSlot_ = candSlot;
-                        popupOpenedAtMs_ = nowMs;
-                    }
-                    popupMarkersLost_ = true;
-                    holdPopupStack = true;
+                    popupView_ = candView;
+                    popupSlot_ = candSlot;
+                    popupOpenedAtMs_ = nowMs;
                 }
+                popupMarkersLost_ = true;
+                holdPopupStack = true;
             }
-            if (! holdPopupStack && popupView_ >= 0)
+        }
+        if (! holdPopupStack && popupView_ >= 0)
+            closePopupListLocked (c);
+    }
+    else
+    {
+        if (popupView_ >= 0)
+        {
+            const mpckit::IInstance* pv = c.screenInstanceLocked();
+            if (popupMarkersLost_ || pv == nullptr || ! pv->nativeScreenListOpen()
+                || popupView_ != view || popupSlot_ != slot
+                || (nowMs - popupOpenedAtMs_ >= listcontainer::kPopupOpenGuardMs))
                 closePopupListLocked (c);
         }
-        else
+        if (popupView_ < 0 && slot >= 0 && c.isUiPage (view))
         {
-            if (popupView_ >= 0)
+            if (const mpckit::IInstance* v = c.slots_.at (slot); v != nullptr && v->nativeScreenListOpen())
             {
-                const mpckit::IInstance* pv = c.slots_.at (popupSlot_);
-                if (popupMarkersLost_ || pv == nullptr || ! pv->nativeScreenListOpen()
-                    || popupView_ != view || popupSlot_ != slot
-                    || (nowMs - popupOpenedAtMs_ >= listcontainer::kPopupOpenGuardMs))
-                    closePopupListLocked (c);
-            }
-            if (popupView_ < 0 && slot >= 0 && c.isUiPage (view))
-            {
-                if (const mpckit::IInstance* v = c.slots_.at (slot); v != nullptr && v->nativeScreenListOpen())
-                {
-                    popupView_ = view;
-                    popupSlot_ = slot;
-                    popupOpenedAtMs_ = nowMs;
-                    popupMarkersLost_ = false;
-                }
+                popupView_ = view;
+                popupSlot_ = slot;
+                popupOpenedAtMs_ = nowMs;
+                popupMarkersLost_ = false;
             }
         }
-        return holdPopupStack;
     }
+    return holdPopupStack;
+}
 
-    int stackSlot (const Controller&) const noexcept override { return popupSlot_; }
+inline bool PopupSurface::keepsView (const Controller& c, int view, bool holdStack) const noexcept
+{
+    return view < 0 && holdStack && popupView_ == c.current_ && popupSlot_ == c.activeSlot_;   // the view stays: the host popup is over it
+}
 
-    bool keepsView (const Controller& c, int view, bool holdStack) const noexcept override
+/** No page is on screen and a list popup of a view is open: the page keeps running (its rows are published), until the popup closes. */
+inline bool PopupSurface::serviceAbsent (Controller& c, double nowMs)
+{
+    if (popupView_ < 0)
+        return false;
+    pumpPopupList (c, nowMs);
+    return true;
+}
+
+inline void PopupSurface::status (std::ostream& out) const
+{
+    out << "\npopup_close_taps: " << popupCloseTaps_;
+}
+
+inline void PopupSurface::closePopupListLocked (Controller& c)
+{
+    if (popupView_ < 0)
+        return;
+    if (popupSlot_ >= 0)
     {
-        return view < 0 && holdStack && popupView_ == c.current_ && popupSlot_ == c.activeSlot_;   // the view stays: the host popup is over it
-    }
-
-    bool endedEdge() noexcept override { return false; }
-    bool coversPage() const noexcept override { return false; }
-    void serviceCovered (Controller&, double) override {}
-
-    /** No page is on screen and a list popup of a view is open: the page keeps running (its rows are published), until the popup closes. */
-    bool serviceAbsent (Controller& c, double nowMs) override
-    {
-        if (popupView_ < 0)
-            return false;
-        pumpPopupList (c, nowMs);
-        return true;
-    }
-
-    void status (std::ostream& out) const override { out << "\npopup_close_taps: " << popupCloseTaps_; }
-
-private:
-    void closePopupListLocked (Controller& c)
-    {
-        if (popupView_ < 0)
-            return;
-        if (popupSlot_ >= 0)
+        if (mpckit::IInstance* v = c.screenInstanceLocked())
         {
-            if (mpckit::IInstance* v = c.slots_.at (popupSlot_))
-            {
-                v->clearNativeScreenListRequested();
-                if (c.viewSlot_[popupView_] == popupSlot_ && c.viewGeneration_[popupView_] == c.slots_.generation (popupSlot_))
-                    c.views_[static_cast<size_t> (popupView_)]->closeOwnedList (c.ui_[popupSlot_], *v);
-            }
+            v->clearNativeScreenListRequested();
+            if (c.viewSlot_[popupView_] == popupSlot_ && c.viewGeneration_[popupView_] == c.slots_.generation (popupSlot_))
+                c.views_[static_cast<size_t> (popupView_)]->closeOwnedList (c.ui_[popupSlot_], *v);
         }
-        popupView_ = -1;
-        popupSlot_ = -1;
-        popupOpenedAtMs_ = 0.0;
-        popupMarkersLost_ = false;
-        c.needFrame_ = true;
     }
+    popupView_ = -1;
+    popupSlot_ = -1;
+    popupOpenedAtMs_ = 0.0;
+    returningUntilMs_ = 0.0;
+    popupMarkersLost_ = false;
+    c.needFrame_ = true;
+}
 
-    void pumpPopupList (Controller& c, double nowMs)
+inline void PopupSurface::pumpPopupList (Controller& c, double nowMs)
+{
+    std::lock_guard g (c.mu_);
+    if (popupView_ < 0 || popupSlot_ < 0)
+        return;
+    mpckit::IInstance* v = c.screenInstanceLocked();
+    if (v == nullptr)
     {
-        std::lock_guard<std::mutex> g (c.mu_);
-        if (popupView_ < 0 || popupSlot_ < 0)
-            return;
-        mpckit::IInstance* v = c.slots_.at (popupSlot_);
-        if (v == nullptr)
-        {
-            closePopupListLocked (c);
-            return;
-        }
-        if (c.isUiPage (popupView_))
-            c.ensureUiPage (popupSlot_, popupView_);
-        IView& view = *c.views_[static_cast<size_t> (popupView_)];
-        const size_t liveBytes = c.factory_.liveBytes();
-        const bool haveLive = liveBytes > 0 && v->readLive (c.liveBuf_.data(), liveBytes);
-        ViewInput in;
-        in.instance = v;
-        in.live = haveLive ? c.liveBuf_.data() : nullptr;
-        const int base = c.targetBase_[popupView_];
-        in.targets = haveLive ? c.factory_.viewTargets (c.liveBuf_.data(), base, c.targetCount_[popupView_]) : nullptr;
-        in.nowMs = nowMs;
-        in.rotation = c.rotation_;
-        in.panelEdgeX = c.keyEdge_;
-        in.io = v;
-        in.ui = &c.ui_[popupSlot_];
-        view.update (in);
-        v->clearNativeScreenListRequested();
-        if (! v->nativeScreenListOpen())
-            closePopupListLocked (c);
+        closePopupListLocked (c);
+        return;
     }
-
-    static constexpr double kPopupCloseStepMs = 20.0;
-    int popupView_ = -1, popupSlot_ = -1;
-    double popupOpenedAtMs_ = 0.0;
-    bool popupMarkersLost_ = false;
-    bool popupTapDown_ = false;          // the tap that closes the host's list popup is down (released by `service`)
-    long long popupTapAtMs_ = 0;         // hostpopup::steadyMs() of its press
-    unsigned popupCloseTaps_ = 0;
-    unsigned long long listEndSeen_ = 0; // listend::count() already handled
-};
+    // An update can withdraw the board and clear the owner before the markers
+    // return. Leave the final cleanup to afterCheck, even with a published board.
+    if (returningUntilMs_ > 0.0)
+        return;
+    if (c.isUiPage (popupView_))
+        c.ensureUiPage (popupSlot_, popupView_);
+    IView& view = *c.views_[static_cast<size_t> (popupView_)];
+    const size_t liveBytes = c.factory_.liveBytes();
+    const bool haveLive = liveBytes > 0 && v->readLive (c.liveBuf_.data(), liveBytes);
+    ViewInput in;
+    in.instance = v;
+    in.live = haveLive ? c.liveBuf_.data() : nullptr;
+    const int base = c.targetBase_[popupView_];
+    in.targets = haveLive ? c.factory_.viewTargets (c.liveBuf_.data(), base, c.targetCount_[popupView_]) : nullptr;
+    in.nowMs = nowMs;
+    in.rotation = c.rotation_;
+    in.panelEdgeX = c.keyEdge_;
+    in.io = v;
+    in.ui = &c.ui_[popupSlot_];
+    view.update (in);
+    v->clearNativeScreenListRequested();
+    if (! v->nativeScreenListOpen() && ! v->screenListClosePending())
+        closePopupListLocked (c);
+}
 
 }} // namespace synthyboy_mpc::overlay

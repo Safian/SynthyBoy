@@ -38,7 +38,7 @@ inline bool trimLogFile (const char* path, long long maxBytes) noexcept
 {
     if (path == nullptr || *path == 0)
         return false;
-    const long long size = safefile::regularFileSize (path);   // lstat: a symlink at the name is not a file of ours and is never truncated (robustness review F16)
+    const long long size = safefile::regularFileSize (path);   // lstat: a symlink at the name is not a file of ours and is never truncated
     if (size < 0 || size <= maxBytes)
         return false;
     return safefile::truncateRegular (path);

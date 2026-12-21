@@ -1,7 +1,7 @@
 // SynthyBoy - MPC overlay: the page logic of the NOTE / VELOCITY curve editor (ui/scalar_curve_editor.h), step 5 of the Env / Filter / LFO merges. It is NOT a registered page: the Filter tab (step 4) holds one
 // ScalarCurveUi per source as its NOTE and VELO states and calls pull / handle / tick / draw like the other Ui classes.
 // Read: content().velocityCurve / noteCurve (the points), curve.velocity.legato / curve.note.legato, master.portamento.time (the read-only GLIDE chip), the 64 mod slots (USED BY).
-// Written: the points through IInstanceView::setScalarCurve (CONTENT, an empty vector = the identity; at most every kSendMs during a gesture and at its end, like the LFO shape), the legato key through writeParam.
+// Written: the points through IInstanceView::setScalarCurve (CONTENT, an empty vector = the identity; one preview in flight and immediate commit on release), the legato key through writeParam.
 // Nothing else: slot edits stay on the TARGETS page (a Targets event is a Request to the page owner), master.velocity_track stays on the Master page.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
@@ -19,7 +19,6 @@ namespace synthyboy_mpc { namespace overlay {
 class ScalarCurveUi
 {
 public:
-    static constexpr double kSendMs = 90.0, kHoldMs = 600.0;   // the throttle of the writes (kShapeSendMs of the LFO), how long the old content is ignored after a write (the display thread applies it a moment later)
     static constexpr int kVirtualCount = 7;                    // the virtual Q targets: 0 POINT, 1 X, 2 Y, 3 CURVE, 4 GRID X, 5 GRID Y, 6 SNAP (LEGATO is the parameter)
 
     ui::ScalarCurveEditor screen;
@@ -82,10 +81,9 @@ public:
         }
     }
 
-    /** Reads the instance into the screen (every update of the tab). While a finger is down on the graph, and for kHoldMs after a write, the content is not read back (the editor holds the truth of a gesture). */
-    void pull (IInstanceView& v, double nowMs)
+    /** Read back a gesture only after the display thread has finished publishing it. */
+    void pull (IInstanceView& v, double /*nowMs*/)
     {
-        lastNowMs_ = nowMs;
         const int played = v.lastPlayed (which_ == 1 ? 1 : 0);   // the key / velocity of the last note-on: the live marker (animated layer only)
         screen.setMarker (played >= 0 ? static_cast<float> (std::min (played, ui::scurve::kKeys)) / static_cast<float> (ui::scurve::kKeys) : -1.0f);
         screen.setLegato (legatoParam_ >= 0 && v.param (legatoParam_) >= 0.5f);
@@ -98,9 +96,9 @@ public:
         ui::ScalarCurveEditor::UsedBy u;
         scanUsedBy (v, source(), u);
         screen.setUsedBy (u);
-        if (! screen.canvas.capturing() && ! dirty_ && ! commitPending_ && nowMs >= holdUntilMs_)
+        if (! screen.canvas.capturing() && ! dirty_ && ! commitPending_ && ! v.scalarCurvePending (which_))
         {
-            const std::shared_ptr<const synthyboy::StateContent> c = v.content();
+            const auto c = v.content();
             const std::vector<ui::scurve::Pt> pts = c ? ptsOf (which_ == 1 ? c->noteCurve : c->velocityCurve) : std::vector<ui::scurve::Pt> {};
             ui::scurve::ScalarCurve shown;
             shown.set (pts.data(), static_cast<int> (pts.size()));
@@ -118,7 +116,7 @@ public:
         {
             case ui::ScalarCurveEvent::Curve:
                 dirty_ = true;
-                if (e.final || nowMs - sentMs_ >= kSendMs)
+                if (e.final || ! v.scalarCurvePending (which_))
                     flush (v, nowMs, e.final);
                 break;
             case ui::ScalarCurveEvent::Legato:
@@ -129,24 +127,27 @@ public:
             default: break;
         }
     }
-    /** The clock (every frame): the long press of the canvas, the throttled write that was left over. */
+    /** The clock (every frame): the long press of the canvas, any coalesced preview. */
     void tick (IInstanceView& v, double nowMs)
     {
-        lastNowMs_ = nowMs;
         handle (screen.canvas.tick (nowMs), v, nowMs);
         const bool final = ! screen.canvas.capturing();
-        if ((dirty_ && nowMs - sentMs_ >= kSendMs) || ((dirty_ || commitPending_) && final))
+        if (final ? dirty() : dirty_ && ! v.scalarCurvePending (which_))
             flush (v, nowMs, final);
     }
     bool dirty() const noexcept { return dirty_ || commitPending_; }
-    void flush (IInstanceView& v, double nowMs, bool final = true)
+    void dropGesture() noexcept
+    {
+        if (screen.cancelGesture())
+            dirty_ = true;
+    }
+    void discardPending() noexcept { dirty_ = commitPending_ = false; }
+    void flush (IInstanceView& v, double /*nowMs*/, bool final = true)
     {
         if (! dirty_ && ! (final && commitPending_))
             return;
         dirty_ = false;
         commitPending_ = ! final;
-        sentMs_ = nowMs;
-        holdUntilMs_ = nowMs + kHoldMs;
         v.setScalarCurve (which_, contentOf (screen.canvas.model), final);
     }
 
@@ -195,7 +196,7 @@ public:
             case 0: cv.select (static_cast<int> (std::lround (x * static_cast<float> (std::max (1, m.n - 1))))); break;
             case 1: changed = cv.opMove (sel, x, m.p[sel].y); break;
             case 2: changed = cv.opMove (sel, m.p[sel].x, x); break;
-            case 3: changed = cv.opPower (sel, std::round (x * 2.0f * ui::scurve::kMaxPower - ui::scurve::kMaxPower)); break;
+            case 3: changed = cv.opPower (sel, std::round ((x * 2.0f * ui::scurve::kMaxPower - ui::scurve::kMaxPower) / ui::scurve::kNumericDomains[3].step) * ui::scurve::kNumericDomains[3].step); break;   // the step of the field, as its number entry
             case 4: cv.state.gridX = gridOf (x); break;
             case 5: cv.state.gridY = gridOf (x); break;
             default: cv.state.snap = x >= 0.5f; break;
@@ -223,7 +224,6 @@ public:
 private:
     int which_ = 0, legatoParam_ = -1, glideParam_ = -1;
     bool dirty_ = false, commitPending_ = false;
-    double sentMs_ = -1.0e9, holdUntilMs_ = 0.0, lastNowMs_ = 0.0;
 };
 
 }} // namespace synthyboy_mpc::overlay

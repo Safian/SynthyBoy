@@ -15,7 +15,8 @@ target_include_directories(synthyboy_filters_extra
 target_compile_features(synthyboy_filters_extra PUBLIC cxx_std_17)
 set_target_properties(synthyboy_filters_extra PROPERTIES POSITION_INDEPENDENT_CODE ON CXX_EXTENSIONS OFF)
 
-target_compile_options(synthyboy_filters_extra PRIVATE -Wall -Wextra -Wpedantic -ffp-contract=off
+synthyboy_apply_cxx_flags(synthyboy_filters_extra)
+target_compile_options(synthyboy_filters_extra PRIVATE
     $<$<COMPILE_LANGUAGE:CXX>:-fno-exceptions>
     $<$<COMPILE_LANGUAGE:CXX>:-fno-rtti>)
 

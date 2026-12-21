@@ -59,8 +59,6 @@ std::vector<float> sweepValues (const ParamInfo& info, Density density, std::vec
                 if (d >= 0.0 && d <= static_cast<double> (count - 1))
                     v.push_back (at (std::lround (d)));
         }
-        if (quick && count <= limit)
-            ;
     }
     else
     {
@@ -295,7 +293,7 @@ static std::vector<Context> contextsForBase (const ParamInfo& info)
             add ("base", pre);
             add ("range", cat (pre, { { P + ".map.key_low", 40.0f }, { P + ".map.key_high", 100.0f } }));
         }
-        else if (sub == "env1")
+        else if (sub == "env")
             add ("slow-attack", cat (pre, { { "env1.attack", 400.0f }, { P + ".destination", 3.0f }, { "filter1.on", 0.0f } })); // straight to the effects, as the channel test of test_warpenv.cpp
         else
             add ("base", pre);

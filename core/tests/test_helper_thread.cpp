@@ -140,7 +140,7 @@ TEST (engine_fx_builder_thread_starts_with_the_hook_and_stops_cleanly)
     setHelperThreadStartHook (&testHook);
     for (int i = 0; i < 20; ++i)
     {
-        auto e = createSynthEngine();
+        auto e = createEngine();
         Quality q;
         q.realtime = true;
         e->prepare (48000.0, 128, q);   // starts the builder thread
@@ -158,7 +158,7 @@ TEST (engine_fx_builder_thread_starts_with_the_hook_and_stops_cleanly)
     gHookCalls.store (0);
     setHelperThreadStartHook (&testHook);
     {
-        auto e = createSynthEngine();
+        auto e = createEngine();
         Quality q;
         q.realtime = false;
         e->prepare (48000.0, 128, q);
@@ -173,7 +173,7 @@ TEST (engine_live_fx_type_change_wakes_the_builder)
 {
     auto make = [] (int mode)   // 0 no slot, 1 slot on with every parameter but no type (the control), 2 the slot with its type set live
     {
-        auto e = createSynthEngine();
+        auto e = createEngine();
         setKey (*e, "osc2.on", 0.0f);
         setKey (*e, "filter1.on", 0.0f);
         Quality q;
@@ -268,7 +268,7 @@ TEST (wake_signal_loses_no_wake_up_with_four_producers)
 // The sound does not change: a 256-frame offline render with a Distortion on slot 1 gives the same bits as before the change (the build worker compares the printed line with the one of the old code).
 TEST (wake_signal_checksum_of_an_offline_distortion_render)
 {
-    auto e = createSynthEngine();
+    auto e = createEngine();
     setKey (*e, "osc2.on", 0.0f);
     setKey (*e, "filter1.on", 0.0f);
     Quality q;
@@ -326,7 +326,7 @@ TEST (wavetable_bank_builder_thread_starts_with_the_hook)
     gWtThread.store (std::thread::id());
     setHelperThreadStartHook (&maskHook);
     {
-        auto e = createSynthEngine();
+        auto e = createEngine();
         Quality q;
         q.realtime = true;
         q.lazyTables = true;
@@ -368,7 +368,7 @@ TEST (wavetable_bank_checksum_of_two_morph_tables)
     for (float table : { 5.0f, 6.0f })
     {
         synth::resetBuiltinBankForTests();
-        auto e = createSynthEngine();
+        auto e = createEngine();
         setKey (*e, "osc2.on", 0.0f);
         setKey (*e, "filter1.on", 0.0f);
         setKey (*e, "osc1.wavetable", table);

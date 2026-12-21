@@ -1,6 +1,6 @@
 // Robustness review of effSetChunk (review): the whole chunk path of the shell on hostile input, every case in a CHILD process so that a crash is a result and not the end of the test.
 // The chunk is what the host hands to effSetChunk (the project file of the MPC): truncated at every length, bit flips, nesting a million deep, 8 MB of garbage, a huge number of members, a newer state version.
-// Each child runs the same calls as synthyboy_mpc.cpp's effSetChunk: loadStateWithContent, programFromChunk, programNameFromChunk, playFromChunk, padPressureFromChunk.
+// Each child runs the same calls as the effSetChunk of synthyboy_mpc_dispatch.inc: loadStateWithContent, programFromChunk, programNameFromChunk, playFromChunk, padPressureFromChunk.
 // Expected: no case crashes or hangs (exit code 0 in the child). A failing case would be a finding.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
@@ -97,6 +97,12 @@ int main()
             std::printf ("FAIL the composed chunk reads\n%s\nexpected\n%s\n", small.c_str(), want);
             ++fails;
         }
+        auto mWithIdentity=m;mWithIdentity.localModIdentity="12345-129";
+        auto identityChunk=synthyboy_mpc::composeStateChunk(state,mWithIdentity);
+        if(synthyboy_mpc::localModIdentityFromChunk(identityChunk.data(),identityChunk.size())!="12345-129")
+        {std::printf("FAIL local modulation identity chunk roundtrip\n");++fails;}
+        if(!synthyboy_mpc::localModIdentityFromChunk(small.data(),small.size()).empty())
+        {std::printf("FAIL absent local identity returned a key\n");++fails;}
         // the same text as the single member writers give one after the other
         {
             std::string chain = synthyboy_mpc::chunkWithProgram (state, m.program, m.programName);

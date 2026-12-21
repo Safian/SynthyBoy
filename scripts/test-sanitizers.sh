@@ -8,13 +8,13 @@
 #   tsan   ThreadSanitizer (build dir build-tsan): default tests  threads | fx_worker_race  (the two thread tests; --regex changes the selection)
 #   all    both, asan first (the default)
 # Only the selected test targets are built (the library and what they link), not the whole tree. Heavy: it goes through the build slot of the
-# machine (.hw-local/tools/buildslot.sh) when that file exists next to the repository's group, otherwise it runs directly.
+# machine when it has one (scripts/slot-lib.sh), otherwise it runs directly.
 # Quiet on success: one summary line per sanitizer. On a failure the ctest output of the failing test is printed and the exit code is 1.
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 mode=all; regex=""; builddir=""; jobs=4; dry=0
-usage() { sed -n '2,11p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,11p' "${BASH_SOURCE[0]}" | grep -v -e '^# Copyright' -e '^# SPDX' | sed 's/^# \{0,1\}//'; }
 
 while [ $# -gt 0 ]; do
     case "$1" in
@@ -29,11 +29,9 @@ while [ $# -gt 0 ]; do
     shift
 done
 
-slot=""
-for cand in "$root/../../../.hw-local/tools/buildslot.sh" "$HOME/Documents/Projects/Safian/.hw-local/tools/buildslot.sh"; do
-    [ -f "$cand" ] && { slot="$cand"; break; }
-done
-run() { if [ "$dry" = 1 ]; then echo "+ $*"; elif [ -n "$slot" ]; then bash "$slot" "$@"; else "$@"; fi; }
+. "$root/scripts/slot-lib.sh"
+sb_slot_init "$root"
+run() { if [ "$dry" = 1 ]; then echo "+ $*"; else sb_slot "$@"; fi; }
 
 # ctest name -> executable target (the tests are synthyboy_test_<x> / synthyboy_fuzz_smoke, the target has the ctest name)
 one() {

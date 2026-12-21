@@ -4,7 +4,11 @@
 from dataclasses import dataclass
 from pathlib import Path
 import subprocess
+import sys
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from device_config import host_key
 from device import Key61, XL
 from inventory import VIEW_IDS
 
@@ -22,20 +26,22 @@ class Model:
 
 
 MODELS = {
-    "xl": Model(XL, "MPC_XL_HOST", "/nvme", 183),
-    "key61": Model(Key61, "MPC_K61_HOST", "/sdcard", 40),
+    "xl": Model(XL, host_key("xl"), "/nvme", 183),
+    "key61": Model(Key61, host_key("key61"), "/sdcard", 40),
 }
 
 
 def add_shard(parser):
     parser.add_argument("--device", choices=MODELS, default="xl")
     parser.add_argument("--drm-card", type=int, help="override the device adapter's DRM card number")
-    parser.add_argument("--view", action="append", choices=VIEW_IDS.values(), help="select an owning view")
+    views = parser.add_mutually_exclusive_group()
+    views.add_argument("--view", action="append", choices=VIEW_IDS.values(), help="select an owning view")
+    views.add_argument("--all-views", action="store_true", help="include all views on the selected device")
     parser.add_argument("--exclude-view", action="append", choices=VIEW_IDS.values(), help="skip an owning view")
 
 
 def selected(args, parser):
-    default = [v for v in VIEW_IDS.values() if (v == "oscnoise") == (args.device == "key61")]
+    default = [v for v in VIEW_IDS.values() if args.all_views or (v == "oscnoise") == (args.device == "key61")]
     chosen = [v for v in VIEW_IDS.values() if v in (args.view or default) and v not in (args.exclude_view or [])]
     if not chosen:
         parser.error("no views remain in the selected shard")
@@ -59,4 +65,5 @@ def hardware_device(args, parser):
         parser.error(str(error))
     if args.drm_card is not None:
         device.card = args.drm_card
+        device.auto_card = False
     return device

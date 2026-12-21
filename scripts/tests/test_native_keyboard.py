@@ -2,13 +2,10 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Unit tests for native MPC touch keyboard component, geometry, and skin extra hook."""
 
-import importlib.util
 import json
-import os
 from pathlib import Path
 import sys
 import tempfile
-from types import SimpleNamespace
 import unittest
 
 from PIL import Image
@@ -18,6 +15,8 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 import components.native.keyboard.keyboard as kbd
+from components import style
+from components.native.host_params import host_params
 
 
 class TestNativeKeyboard(unittest.TestCase):
@@ -63,12 +62,8 @@ class TestNativeKeyboard(unittest.TestCase):
 
     def test_keyboard_overlay_structure_and_dimensions(self):
         """Verify build_keyboard_overlay_definition creates standard SDK 6.12 overlay with 4 rows."""
-        defn = kbd.build_keyboard_overlay_definition(
-            skins_dir=self.skins_dir,
-            context_param=963,
-            key_param=964,
-            text_param=965,
-        )
+        handles = host_params.parameters("kTextEditContext", "kTextEditKey", "kTextEditText")
+        defn = kbd.build_keyboard_overlay_definition(skins_dir=self.skins_dir)
 
         self.assertEqual(defn.get("version"), 2)
         self.assertFalse(defn.get("ignoreMousePresses"))
@@ -89,26 +84,33 @@ class TestNativeKeyboard(unittest.TestCase):
         self.assertIsNotNone(title)
         self.assertEqual(title["componentData"]["type"], "Label")
         self.assertEqual(title["componentData"]["data"]["type"], "Value")
-        self.assertEqual(title["componentData"]["data"]["handleName"], "Parameter 963")
+        self.assertEqual(title["componentData"]["data"]["handleName"], handles["kTextEditContext"])
 
         text_disp = next((c for c in comps if c["componentData"]["name"] == "Keyboard Text Display"), None)
         self.assertIsNotNone(text_disp)
         self.assertEqual(text_disp["componentData"]["type"], "Label")
         self.assertEqual(text_disp["componentData"]["data"]["type"], "Value")
-        self.assertEqual(text_disp["componentData"]["data"]["handleName"], "Parameter 965")
+        self.assertEqual(text_disp["componentData"]["data"]["handleName"], handles["kTextEditText"])
 
-        # 3. Keys: All rows have 40 px height
+        # The four rows and the square close button share the medium touch height.
         key_buttons = [c for c in comps if c["componentData"]["type"] == "Button"]
+        self.assertEqual(sum(kb["componentData"]["name"] == "Keyboard Header Close" for kb in key_buttons), 1)
+        height = style.size("height.medium")
+        rows = set()
         for kb in key_buttons:
-            bounds = list(map(int, kb["bounds"]["bounds"].split()))
-            # Key height must be 40 px (or 32 px for close icon button)
-            if kb["componentData"]["name"] == "Keyboard Header Close":
-                self.assertEqual(bounds[3], 32)
+            name = kb["componentData"]["name"]
+            _, y, w, h = map(int, kb["bounds"]["bounds"].split())
+            self.assertEqual(h, height, name)
+            if name == "Keyboard Header Close":
+                self.assertEqual(w, height)
             else:
-                self.assertEqual(bounds[3], 40)
+                rows.add(y)
+            self.assertGreaterEqual(y, kbd.PANEL_Y, name)
+            self.assertLessEqual(y + h, kbd.PANEL_Y + kbd.PANEL_HEIGHT, name)
+        self.assertEqual(sorted(rows), kbd.ROW_Y)
 
         # 4. Verify parameter binding
-        key_handle = "ResetOnGestureEnd/Parameter 964"
+        key_handle = "ResetOnGestureEnd/" + handles["kTextEditKey"]
         momentary_keys = [
             c for c in key_buttons
             if any(m.get("value") == key_handle for m in c.get("handle remapping", {}).get("map", []))
@@ -126,11 +128,12 @@ class TestNativeKeyboard(unittest.TestCase):
 
     def test_layer_switching_and_indexed_enabling(self):
         """Verify layer radio buttons and IndexedEnabling gates for layers 0, 1, 2."""
+        params = host_params.parameter_numbers("kTextEditContext", "kTextEditKey", "kTextEditText")
         defn = kbd.build_keyboard_overlay_definition(
             skins_dir=self.skins_dir,
-            context_param=963,
-            key_param=964,
-            text_param=965,
+            context_param=params["kTextEditContext"],
+            key_param=params["kTextEditKey"],
+            text_param=params["kTextEditText"],
         )
         comps = defn["componentsData"]
 
@@ -145,14 +148,18 @@ class TestNativeKeyboard(unittest.TestCase):
             self.assertEqual(data["numButtonsInGroup"], 3)
             self.assertIn(data["buttonId"], (0, 1, 2))
 
-        # Check layer gating
-        l0_keys = [c for c in comps if f"IndexedEnabling/0/3/{kbd.LAYER_HANDLE}" in c.get("bounds", {}).get("additionalInvalidatingHandles", [])]
-        l1_keys = [c for c in comps if f"IndexedEnabling/1/3/{kbd.LAYER_HANDLE}" in c.get("bounds", {}).get("additionalInvalidatingHandles", [])]
-        l2_keys = [c for c in comps if f"IndexedEnabling/2/3/{kbd.LAYER_HANDLE}" in c.get("bounds", {}).get("additionalInvalidatingHandles", [])]
-
-        self.assertEqual(len(l0_keys), 28)  # 10 row1 + 9 row2 + 7 row3 + shift + sym
-        self.assertEqual(len(l1_keys), 28)
-        self.assertEqual(len(l2_keys), 28)
+        # Exactly one button per column on each layer, including the shared ?123 key.
+        for layer, letters in enumerate(("qwertyuiopasdfghjklzxcvbnm", "QWERTYUIOPASDFGHJKLZXCVBNM", "1234567890!@#$%&*()-_/:;,.")):
+            gates = {f"IndexedEnabling/{layer}/3/{kbd.LAYER_HANDLE}"}
+            if layer in (0, 1):
+                gates.add(f"RangedEnabling/0/1/3/{kbd.LAYER_HANDLE}")
+            keys = [c for c in comps if gates.intersection(c["bounds"].get("additionalInvalidatingHandles", []))]
+            self.assertEqual(len(keys), 28)
+            self.assertEqual(len({key["bounds"]["bounds"] for key in keys}), 28)
+            codes = [key["componentData"]["data"]["buttonId"] for key in keys if key not in layer_buttons]
+            self.assertEqual("".join(map(kbd.key_code_to_ascii, codes)), letters)
+            switches = [key["componentData"]["data"]["buttonId"] for key in keys if key in layer_buttons]
+            self.assertEqual(switches, ([1, 2], [0, 2], [0, 0])[layer])
 
         # Common action buttons have no layer gate (visible on all layers)
         for name in ("Key Clear", "Key Space", "Key Cancel", "Key OK", "Key Backspace"):

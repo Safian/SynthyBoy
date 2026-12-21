@@ -4,6 +4,7 @@
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #pragma once
+#include "../native_ui_params.h"
 
 #include "../native_voice_controls.h"
 #include "native_marker_covers.h"
@@ -35,34 +36,32 @@ class VoiceUi
 {
 public:
     static constexpr int kElementPage = 10;          // the page of the Voice tab
-    static constexpr int kVirtualStep = 0, kVirtualRow = 1;   // the virtual Q targets of the group STEP
+    static constexpr int kVirtualStep = QRouter::kVoiceStep, kVirtualRow = QRouter::kVoiceRow;   // the virtual Q targets of the group STEP
 
-    static constexpr int kNumRows = 6, kNumSteps = 8, kMaxGroups = 4;
+    static constexpr int kNumRows = nativeui::voice::kRows, kNumSteps = nativeui::voice::kSteps, kMaxGroups = 4;
     static constexpr int kCanvasW = 1280, kCanvasH = 800, kTabY = 110, kTabH = 628;
 
     /** The page-local ids of the rows (the cell ids of the native bridge). */
     enum Id : int
     {
         kLength = 2, kStepSelect = 3, kRowSelect = 4, kStepValue = 5,
-        // Step Grid: 6 rows * 8 steps = 48 values -> 100 .. 147 (id = kGridBase + row * 8 + step)
-        kGridBase = 100,
         kRandPan = 200, kRandDetune, kRandCutoff, kRandEnv, kRandDetune10x,
         kScaleEnv = 210, kScaleLfo, kScaleLfoMode,
         kOscA = 220, kOscB, kOscC, kOscD, kOscNoise
     };
 
-    static constexpr const char* const kRowNames[kNumRows] = { "PAN", "DETUNE", "CUTOFF", "ENV", "MOD 1", "MOD 2" };
+    static constexpr auto& kRowNames = nativeui::voice::kRowNames;
 
-    // ---- the parameter rows (row index = position in this table). The first four are the header; the 48 grid rows follow STEP-major (index = kGridFirst + 6 * step + row); then the blocks RANDOM, SCALING, TARGETS.
+    // ---- the parameter rows (row index = position in this table). The first four are the sequence Q targets; the 48 grid rows follow STEP-major (index = kGridFirst + 6 * step + row); then the blocks RANDOM, SCALING, TARGETS.
     //                                          id, key, kind, min, max, step, def, format, choices, numChoices, qGroup, qSlot, inverted
 #define SB_VOICE_ROW(ID, KEY, KIND, MIN, MAX, STEP, FMT, QG, QS) binding::Row { ID, KEY, binding::Kind::KIND, MIN, MAX, STEP, 0, binding::Format::FMT, nullptr, 0, QG, QS, false }
 #define SB_VOICE_STEP(N) \
-    SB_VOICE_ROW (100 + 0 * 8 + (N) - 1, "voicectl.s" #N ".pan",    Continuous, -100, 100, 1, IntSigned, -1, -1), \
-    SB_VOICE_ROW (100 + 1 * 8 + (N) - 1, "voicectl.s" #N ".detune", Continuous, -100, 100, 1, IntSigned, -1, -1), \
-    SB_VOICE_ROW (100 + 2 * 8 + (N) - 1, "voicectl.s" #N ".cutoff", Continuous, -100, 100, 1, IntSigned, -1, -1), \
-    SB_VOICE_ROW (100 + 3 * 8 + (N) - 1, "voicectl.s" #N ".env",    Continuous, -100, 100, 1, IntSigned, -1, -1), \
-    SB_VOICE_ROW (100 + 4 * 8 + (N) - 1, "voicectl.s" #N ".mod1",   Continuous, -100, 100, 1, IntSigned, -1, -1), \
-    SB_VOICE_ROW (100 + 5 * 8 + (N) - 1, "voicectl.s" #N ".mod2",   Continuous, -100, 100, 1, IntSigned, -1, -1)
+    SB_VOICE_ROW (100 + 0 * 8 + (N) - 1, nativeui::voice::kStepKeys[(N) - 1][0],    Continuous, -100, 100, 1, IntSigned, -1, -1), \
+    SB_VOICE_ROW (100 + 1 * 8 + (N) - 1, nativeui::voice::kStepKeys[(N) - 1][1], Continuous, -100, 100, 1, IntSigned, -1, -1), \
+    SB_VOICE_ROW (100 + 2 * 8 + (N) - 1, nativeui::voice::kStepKeys[(N) - 1][2], Continuous, -100, 100, 1, IntSigned, -1, -1), \
+    SB_VOICE_ROW (100 + 3 * 8 + (N) - 1, nativeui::voice::kStepKeys[(N) - 1][3],    Continuous, -100, 100, 1, IntSigned, -1, -1), \
+    SB_VOICE_ROW (100 + 4 * 8 + (N) - 1, nativeui::voice::kStepKeys[(N) - 1][4],   Continuous, -100, 100, 1, IntSigned, -1, -1), \
+    SB_VOICE_ROW (100 + 5 * 8 + (N) - 1, nativeui::voice::kStepKeys[(N) - 1][5],   Continuous, -100, 100, 1, IntSigned, -1, -1)
     static constexpr int kGridFirst = 4;
     static constexpr int kNumRowsTotal = 4 + kNumRows * kNumSteps + 5 + 3 + 5;
     static constexpr binding::Row kRows[kNumRowsTotal] = {
@@ -110,7 +109,7 @@ public:
     static std::array<ui::Rect, 18> nativeCells() noexcept
     {
         namespace L = ui::voicelayout;
-        return { at (L::kSequenceGrid), at (L::kRowList), at (L::kStepSelect), at (L::kStepValue), at (L::kLength),
+        return { at (L::kEnable), at (L::kSequenceGrid), at (L::kRowList), at (L::kStepSelect), at (L::kLength),
                  at (L::kRandPan), at (L::kRandDetune), at (L::kRandCutoff), at (L::kRandEnv), at (L::kRandDetune10x),
                  at (L::kScaleEnv), at (L::kScaleLFO), at (L::kScaleLFOMode),
                  at (L::kOscA), at (L::kOscB), at (L::kOscC), at (L::kOscD), at (L::kOscNoise) };
@@ -147,7 +146,9 @@ public:
     {
         (void) nowMs;
         pageTop_ = stack.depth() >= 2 ? stack.id (stack.depth() - 1) : 0;
-        const bool native = inst.nativeVoiceSequenceControls() && pageTop_ == 0;
+        enabled_ = inst.param (power_) >= 0.5f;
+        if (! enabled_) dropGesture();
+        const bool native = enabled_ && inst.nativeVoiceSequenceControls() && pageTop_ == 0;
         sequenceAvailable_ = native;
         const uint64_t preset = inst.stateGeneration();
         if (gestureDown_ && gesturePreset_ != preset)
@@ -155,9 +156,9 @@ public:
 
         // the host writes the virtual targets: the Q-Link of the step and of the row
         float x;
-        if (inst.takeQVirtual (kVirtualStep, x))
+        if (inst.takeQVirtual (kVirtualStep, x) && enabled_)
             selectStep (std::lround (x * (kNumSteps - 1)));
-        if (inst.takeQVirtual (kVirtualRow, x))
+        if (inst.takeQVirtual (kVirtualRow, x) && enabled_)
             selectRow (std::lround (x * (kNumRows - 1)));
         if (native)
             takeNativeSequence (inst);
@@ -165,7 +166,7 @@ public:
 
         // the steps the newest voices play, lit in the grid
         uint8_t mask = 0;
-        if (in.live != nullptr)
+        if (enabled_ && in.live != nullptr)
             for (int v = 0; v < synthyboy::LiveValues::kReadVoices; ++v)
             {
                 const int s = static_cast<int> (std::lround (in.live->voiceStep[v]));
@@ -186,19 +187,34 @@ public:
     {
         if (! ui::Rect { 0, kTabY, w_, kTabH }.contains (x, y))
             return false;
-        return pageTop_ != 0 || ! isNativeControl (x, y);
+        return pageTop_ != 0 || (! at (ui::voicelayout::kEnable).contains (x, y) && (! enabled_ || ! isNativeControl (x, y)));
     }
 
     bool touch (const TouchEvent& ev, UiStack&, IInstanceView& inst, double)
     {
         if (ev.kind == TouchEvent::Down)
         {
+            int offset = -1;
+            if (enabled_ && pageTop_ == 0)
+                for (int step = 0; step < kNumSteps; ++step)
+                    if (at (ui::voicelayout::stepKnob (step)).contains (ev.x, ev.y))
+                        offset = nativeui::kVoiceShownStep + step;
+            inst.nativeTouch (offset);
+        }
+        else if (ev.kind == TouchEvent::Up)
+            inst.nativeTouch (-1);
+        if (ev.kind == TouchEvent::Down)
+        {
             gestureDown_ = false;
             if (! covers (ev.x, ev.y))
+            {
+                if (enabled_) activateGroupAt (ev.x, ev.y);
+                publishQGroup (inst);
                 return false;
+            }
             gestureDown_ = true;
             gesturePreset_ = inst.stateGeneration();
-            if (pageTop_ == 0)
+            if (enabled_ && pageTop_ == 0)
                 activateGroupAt (ev.x, ev.y);
             inst.setNativeVoiceState (sequenceState (inst));
             return true;
@@ -227,12 +243,12 @@ public:
         qSlots_.forget();
     }
     int topPage() const noexcept { return pageTop_; }
-    void leftTab (IInstanceView& inst) noexcept { inst.setNativeVoiceState ({}); }
+    void leftTab (IInstanceView& inst) noexcept { inst.setNativeVoiceState ({ false, 0, 0, -1, inst.stateGeneration() }); }
 
     /** A touch on the page outside the native cells selects the group of the block it lies in. */
     void activateGroupAt (int x, int y) noexcept
     {
-        if (blockSequence().contains (x, y))
+        if (blockSequence().contains (x, y) || at (ui::voicelayout::kStepSelect).contains (x, y) || at (ui::voicelayout::kLength).contains (x, y))
             setActiveGroup (0);
         else if (blockRect (0).contains (x, y))
             setActiveGroup (y >= at (ui::voicelayout::kRandDetune10x).y - 4 ? 2 : 1);   // the 10x switch under the knobs is the first member of SCALING's group
@@ -245,7 +261,7 @@ public:
     /** The hardware knob `slot` (0 .. 3) of the active group turned by `delta` (normalised units): the row in that slot takes it by its kind (the step and row selectors are virtual targets, the value is the selected step's). */
     void turnQ (int slot, double delta, UiStack&, IInstanceView& inst)
     {
-        if (pageTop_ != 0)
+        if (pageTop_ != 0 || inst.param (power_) < 0.5f)
             return;
         const int r = kQ.row (activeGroup_, slot);
         if (r < 0)
@@ -332,7 +348,7 @@ private:
     nativeui::voice::ViewState sequenceState (const IInstanceView& inst) const
     {
         if (! sequenceAvailable_ || pageTop_ != 0)
-            return {};
+            return { false, 0, 0, -1, inst.stateGeneration() };
         return { true, activeRow_, selectedStep_, stepParam (activeRow_, selectedStep_), inst.stateGeneration() };
     }
 
@@ -381,7 +397,7 @@ private:
     /** The groups of the page are four, in reading order (STEP, RANDOM, SCALING with the 10x switch, TARGETS): the active one is on Q 1 .. 4, the next three (wrapping) on 5 .. 16. */
     void publishQGroup (IInstanceView& inst)
     {
-        const bool list = pageTop_ != 0;
+        const bool list = pageTop_ != 0 || ! enabled_;
         qSlots_.publish (inst, list ? 0 : kMaxGroups, activeGroup_, [this] (int k, int* t)
         {
             for (int s = 0; s < binding::QTable<kMaxGroups>::kSlots; ++s)
@@ -390,6 +406,8 @@ private:
     }
 
     int params_[kNumRowsTotal] {};
+    const int power_ = uibind::indexOfKey ("voicectl.on");
+    bool enabled_ = true;
     bool sequenceAvailable_ = false;
     int activeGroup_ = 0, activeRow_ = 0, selectedStep_ = 0, length_ = 8;
     uint8_t voiceStepMask_ = 0;

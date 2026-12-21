@@ -24,7 +24,12 @@ namespace multisample
 constexpr int kMaxLayers = 2;            // zones that play for one note (velocity layers that overlap, round robins are one of several)
 constexpr int kMaxLayerSlots = 2 * kMaxLayers; // ... and as many zones that play when the key is released (trigger=release)
 constexpr int kMaxGroups = 256;          // SFZ group / off_by numbers that are tracked
-constexpr int64_t kMaxInstrumentFrames = 24 * 1000 * 1000; // decoded frames of all samples of an instrument (about 100 MB with the mip levels); the samples are decoded from the middle of the keyboard outwards, a zone whose sample does not fit plays the nearest decoded zone (its root and loop)
+// Parser limits. The SFZ format specification names no limit; these two are agent recommendations that bound the parse and build cost of a hostile or
+// broken file: 8192 regions is well above the 128 keys x several velocity layers x round robins of a large sampled instrument, 256 defines is far above
+// what a hand-written instrument uses (each define costs one scan per opcode value).
+constexpr size_t kMaxRegions = 8192;
+constexpr size_t kMaxDefines = 256;
+constexpr int64_t kMaxInstrumentFrames = 24 * 1000 * 1000; // decoded frames of all samples of an instrument (about 100 MB with the mip levels); the samples are decoded from the middle of the keyboard outwards, a zone whose sample does not fit (checked before and after a decode, so the total never exceeds the budget) plays the nearest decoded zone (its root and loop)
 
 /** One SFZ region with the opcodes of its <control>, <global>, <master> and <group> headers applied. The sample is a path relative to the folder of the SFZ file. */
 struct Region

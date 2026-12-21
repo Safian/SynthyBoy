@@ -227,7 +227,6 @@ private:
     int headDirection_ = 1;
     int outPos_ = kHop;          // next unread sample of the finished hop
     int ola_ = 0;                // write position of the overlap buffer (start of the hop to write)
-    bool primed_ = false;
     bool startActive_ = false;   // the first hop (the output samples 0 .. kHop - startSkip_) is being read from the ring, normalised by the windows of the frames made so far
     int startMask_ = 0;          // bit j - 1: frame j (1 .. 3) of the priming has been made
     int startJoin_[3] = { -1, -1, -1 };   // the sample of the first hop at which frame 1 .. 3 is made (-1: made)

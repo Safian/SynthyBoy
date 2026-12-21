@@ -17,6 +17,7 @@
 #include <ctime>
 #include <memory>
 #include <mutex>
+#include <string>
 #include <thread>
 
 #if defined(__linux__)
@@ -26,7 +27,6 @@
 #include "../kit/branding.h"
 #include "../kit/page_set.h"
 #include "../output_peak.h"
-#include "../play_log.h"
 #include "../startup_timing.h"
 #include "../poll_guard.h"
 #include "../thread_policy.h"
@@ -34,6 +34,7 @@
 #include "cpu_plan_linux.h"
 #include "drm_linux.h"
 #include "gpu/gpu_overlay.h"
+#include "gpu_clock.h"
 #include "q_device.h"
 #include "../ui/qgroup.h"
 #include "mouse_linux.h"
@@ -124,7 +125,7 @@ public:
     int shownSlot() const noexcept { return controller_ ? controller_->activeSlot() : -1; }
     int attach (mpckit::IInstance* view, const mpckit::IPageSet* pages, mpckit::IPageFactory* factory, const mpckit::Branding* branding = nullptr)
     {
-        std::lock_guard<std::mutex> g (lifeMu_);
+        std::lock_guard g (lifeMu_);
         if (stuck_)
             return -1;   // the overlay thread of an earlier run never ended (it is stuck in a call that does not return): no second thread on the same controller, this instance shows no overlay
         if (! controller_)
@@ -134,7 +135,6 @@ public:
             std::string why;
             if (! mpckit::validatePages (*pages, why))
             {
-                synthyboy_mpc::PlayLog::line ("Service::attach: the page set is not valid: %s", why.c_str());
                 refused_ = true;
                 return -1;
             }
@@ -147,7 +147,6 @@ public:
             return -1;   // the page set was refused: no overlay for this library
         ensureController();
         const int slot = controller_->attach (view);
-        synthyboy_mpc::PlayLog::line ("Service::attach slot %d, thread joinable %d", slot, thread_.joinable() ? 1 : 0);
         if (! thread_.joinable())
         {
             stop_.store (false);
@@ -162,7 +161,6 @@ public:
                 }
                 wake_.notify_all();
             });
-            synthyboy_mpc::PlayLog::line ("Service::attach started the overlay thread");
         }
         if (! atexitRegistered_)
         {
@@ -172,22 +170,24 @@ public:
         return slot;
     }
 
-    /** True when the instance is detached: the overlay thread no longer touches `view`. False when the overlay thread did not let go of the controller's lock within kDetachWaitMs (a tick that does not return): the view
-        may still be used, the caller must not free the instance. effClose of the host is held up for at most that long (robustness review F5). */
-    bool detach (mpckit::IInstance* view)
+    // One watchdog for the complete teardown, including a stalled display callback (close_hang_host).
+    static std::chrono::steady_clock::time_point stopDeadline() noexcept { return std::chrono::steady_clock::now() + std::chrono::milliseconds (kStopWaitMs); }
+
+    /** False leaves the view owned by a blocked overlay. The caller must keep its instance alive. */
+    bool detach (mpckit::IInstance* view, std::chrono::steady_clock::time_point deadline = stopDeadline())
     {
-        std::lock_guard<std::mutex> g (lifeMu_);
+        std::unique_lock g (lifeMu_, deadline);
+        if (! g.owns_lock())
+            return false;
         if (! controller_)
             return true;
         size_t left = 0;
-        if (! controller_->detachWithin (view, kDetachWaitMs, left))
+        if (! controller_->detachUntil (view, deadline, left))
         {
-            synthyboy_mpc::PlayLog::line ("Service::detach: the overlay thread did not let go in %d ms", kDetachWaitMs);
             return false;
         }
-        synthyboy_mpc::PlayLog::line ("Service::detach, %zu instances left", left);
         if (left == 0)
-            stopThread();
+            stopThread (deadline);
         return true;
     }
 
@@ -198,8 +198,15 @@ public:
         statusHook_ = std::move (f);
     }
 
+    /** A request the plugin serves for the developer (SYNTHYBOY_MPC_WRITE_FILES builds only; the UI test of scripts/xl-ui-test asks for the parameter dump this way): `f` is called by the overlay thread once a second, with
+        the status. It looks for its own request file and answers it; it must be cheap when there is none. */
+    void setDevPoll (std::function<void()> f)
+    {
+        std::lock_guard<std::mutex> g (statusMu_);
+        devPollHook_ = std::move (f);
+    }
+
 private:
-    static constexpr int kDetachWaitMs = 2000;   // detach: the controller's lock
     static constexpr int kStopWaitMs = 2500;     // stopThread: the overlay thread to end (a vblank wait is bounded by the kernel at 3 s, the helper's kill at 2 s)
     Service() = default;
     const std::chrono::steady_clock::time_point epoch_ = std::chrono::steady_clock::now();
@@ -256,7 +263,7 @@ private:
 #endif
     }
 
-    void stopThread()
+    void stopThread (std::chrono::steady_clock::time_point deadline = stopDeadline())
     {
         {
             std::lock_guard<std::mutex> g (wakeMu_);
@@ -266,7 +273,7 @@ private:
         if (thread_.joinable() && thread_.get_id() != std::this_thread::get_id())
         {
             std::unique_lock<std::mutex> lk (wakeMu_);
-            const bool ended = wake_.wait_for (lk, std::chrono::milliseconds (kStopWaitMs), [this] { return runDone_; });
+            const bool ended = wake_.wait_until (lk, deadline, [this] { return runDone_; });
             lk.unlock();
             if (! ended)
             {
@@ -284,7 +291,7 @@ private:
 
     void shutdownAtExit()
     {
-        std::lock_guard<std::mutex> g (lifeMu_);
+        std::lock_guard g (lifeMu_);
         if (stuck_)
             return;   // the overlay thread is stuck inside the controller: nothing is touched from the exit handler either
         if (controller_ && thread_.joinable())
@@ -297,7 +304,6 @@ private:
     {
         useNormalScheduling (0, "sb-overlay");
         startupTimes().markUiStep (StartupTimes::kUiThreadStart);
-        synthyboy_mpc::PlayLog::line ("Service::run entered");
 #if defined(__linux__)
         {
             PollGuard first ("CPU plan (first)", this);
@@ -343,7 +349,6 @@ private:
                 lk.lock();
                 break;   // the overlay is off for good: the thread ends, the plane is taken down by the last detach
             }
-            if (wait > 1500.0 || wait < 0.0) synthyboy_mpc::PlayLog::line ("Service::run: tick asks for a wait of %.1f ms", wait);
             lk.lock();
             if (stop_.load())
                 break;
@@ -390,10 +395,16 @@ private:
     std::string pluginStatus()
     {
         std::function<std::string()> f;
+        std::function<void()> poll;
         {
             std::lock_guard<std::mutex> g (statusMu_);
             f = statusHook_;
+            poll = devPollHook_;
         }
+#if SYNTHYBOY_MPC_WRITE_FILES
+        if (poll)
+            poll();   // the developer's requests (setDevPoll); a release build does not look
+#endif
         return f ? f() : std::string();
     }
 
@@ -422,18 +433,14 @@ private:
                 std::snprintf (loadStr, sizeof loadStr, "%.2f %.2f %.2f", l1, l5, l15);
             std::fclose (f);
         }
-        long gpuHz = -1;
-        if (FILE* f = std::fopen ("/sys/class/devfreq/ffa30000.gpu/cur_freq", "r"))
-        {
-            std::fscanf (f, "%ld", &gpuHz);
-            std::fclose (f);
-        }
+        const long gpuHz = readGpuFrequency();
+        const int gpuLoad = readGpuLoad();
         std::snprintf (pk, sizeof pk,
-                       "\noutput_peak: %.5f\noutput_peak_total: %.5f\noutput_blocks: %lu\nhost_rss_kb: %ld\nsys_loadavg: %s\ngpu_freq_khz: %ld\n",
+                       "\noutput_peak: %.5f\noutput_peak_total: %.5f\noutput_blocks: %lu\nhost_rss_kb: %ld\nsys_loadavg: %s\ngpu_freq_khz: %ld\ngpu_load_pct: %d\n",
                        static_cast<double> (outputPeak().takeWindow()),
                        static_cast<double> (outputPeak().total.load (std::memory_order_relaxed)),
                        outputPeak().blocks.load (std::memory_order_relaxed),
-                       rssKb, loadStr, gpuHz >= 0 ? gpuHz / 1000 : -1L);   // output_peak.h: what the plugin hands to the host
+                       rssKb, loadStr, gpuHz >= 0 ? gpuHz / 1000 : -1L, gpuLoad);   // output_peak.h: what the plugin hands to the host
         return t + (cpu_.plan.audioThreads.empty() ? " none" : "") + pk + pluginStatus() + startupTimes().describe();   // startup_timing.h: open_ms_* and host_call_max_ms_*   // device_profile.h: the engine quality of this process
     }
 
@@ -445,7 +452,8 @@ private:
     std::string threadAffinity_ = "unknown", helperAffinity_ = "no helper";
 #endif
 
-    std::mutex lifeMu_, wakeMu_;
+    std::timed_mutex lifeMu_;
+    std::mutex wakeMu_;
     std::condition_variable wake_;
     std::atomic<bool> stop_ { false };
     bool runDone_ = false;   // under wakeMu_: run () has returned
@@ -468,6 +476,7 @@ private:
     mpckit::IPageFactory* factory_ = nullptr;         // the maker of their views (the plugin's: SynthyBoy's is SynthyBoyPageFactory, pages.h)
     std::mutex statusMu_;
     std::function<std::string()> statusHook_;
+    std::function<void()> devPollHook_;
 };
 
 }} // namespace synthyboy_mpc::overlay

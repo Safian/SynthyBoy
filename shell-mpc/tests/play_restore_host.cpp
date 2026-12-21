@@ -79,7 +79,12 @@ static AEffect* make()
 }
 static void closeIt (AEffect* e) { e->dispatcher (e, effClose, 0, 0, nullptr, 0.0f); }
 
-static int PAD0, OVL, SEL0, PROX0, TOTAL_N;
+static int PAD0, OVL, SEL0, TOTAL_N;
+
+static int proxyHost (int group, int slot)
+{
+    return hm::internalToHost (hm::kPlayBase + pl::kSelectors + group * pl::kSlots + slot);
+}
 
 /** The engine parameters as the plugin's chunk holds them: the host list shows only the engine parameters something uses (the Play proxies reach the others), the state of the rest travels in the chunk. */
 static float realNorm (AEffect* e, int eng)
@@ -110,7 +115,7 @@ static void setReal (AEffect* e, int eng, float norm)
 static bool isEngine (int host) { return hm::internalToEngine (hm::hostToInternal (host)) >= 0; }
 static bool isState (int i)
 {
-    return isEngine (i) || (i >= PAD0 && i < PAD0 + 2) || (i >= SEL0 && i < SEL0 + pl::kParams);
+    return isEngine (i) || (i >= PAD0 && i < PAD0 + 2) || hm::hostlist::kEntries[i].kind == hm::HostKind::Play;
 }
 
 struct Saved { std::string chunk; std::vector<float> values; };
@@ -214,8 +219,10 @@ int main (int argc, char** argv)
     PAD0 = hm::internalToHost (hm::kPadPressureBase);
     OVL = hm::internalToHost (hm::kOverlayIndex);
     SEL0 = hm::internalToHost (hm::kPlayBase);
-    PROX0 = SEL0 + pl::kSelectors;
     TOTAL_N = hm::hostParamCount();
+    const int legato = hm::engineToHost (synthyboy::findParamIndex (synthyboy::hashKey ("master.legato")));
+    const int reserved = hm::internalToHost (hm::kReservedIndex);
+    if (legato < 0 || reserved != 0) { std::fprintf (stderr, "missing Master Legato or invalid reserved host slot\n"); return 1; }
 
     const Saved s1 = makeProject (1, 2, 3, 4);
     const Saved s2 = makeProject (2, 3, 6, 10);
@@ -272,12 +279,12 @@ int main (int argc, char** argv)
     {
         AEffect* e = make();
         const int realRise = (static_cast<int> (synthyboy::findParamByKey ("lfo1.fade_in") - synthyboy::paramTable()));
-        const int riseProxy = PROX0 + 2 * pl::kSlots + 1;
+        const int riseProxy = proxyHost (2, pl::kLfoRiseSlot);
         setReal (e, realRise, 0.0f);
         const float standardBefore = realNorm (e, realRise);
         e->setParameter (e, riseProxy, 0.85f);
         check (realNorm (e, realRise) != standardBefore, "Play LFO Rise proxy writes lfo1.fade_in for a standard LFO");
-        const int smoothProxy = PROX0 + 2 * pl::kSlots + pl::kLfoSmoothTimeSlot;
+        const int smoothProxy = proxyHost (2, pl::kLfoSmoothTimeSlot);
         const int smoothOn = (pl::realIndex (2, 1, pl::kLfoSmoothOnSlot));
         const int smoothTime = (pl::realIndex (2, 1, pl::kLfoSmoothTimeSlot));
         setReal (e, smoothOn, 0.0f);
@@ -288,17 +295,20 @@ int main (int argc, char** argv)
         setReal (e, smoothOn, 1.0f);
         e->setParameter (e, smoothProxy, editedTime);
         check (realNorm (e, smoothTime) != savedTime, "enabling Play smoothing makes its time writable");
-        const int oscLevelProxy = PROX0 + pl::kOscLevelSlot;
-        const int osc1On = (pl::oscPowerIndex (1));
-        const int osc1Level = (pl::realIndex (0, 1, pl::kOscLevelSlot));
+        const int osc1On = pl::oscPowerIndex (1);
+        const int osc1Level = synthyboy::findParamIndex (synthyboy::hashKey ("osc1.level"));
+        const int osc2Level = synthyboy::findParamIndex (synthyboy::hashKey ("osc2.level"));
+        const int level = hm::engineToHost (osc1Level);
+        check (level >= 0, "Play Level uses the engine host parameter");
         setReal (e, osc1On, 0.0f);
         const float savedOscLevel = realNorm (e, osc1Level);
-        const float editedOscLevel = savedOscLevel < 0.5f ? 0.8f : 0.2f;
-        e->setParameter (e, oscLevelProxy, editedOscLevel);
-        check (realNorm (e, osc1Level) == savedOscLevel, "disabled Osc 1 retains its saved level after a Play proxy write");
+        const float savedOther = realNorm (e, osc2Level);
+        e->setParameter (e, SEL0, pl::selectorNormalised (0, 2));
+        check (realNorm (e, osc1Level) == savedOscLevel, "changing source retains the disabled oscillator's level");
         setReal (e, osc1On, 1.0f);
-        e->setParameter (e, oscLevelProxy, editedOscLevel);
-        check (realNorm (e, osc1Level) != savedOscLevel, "enabling Osc 1 makes its Play Level proxy writable");
+        e->setParameter (e, level, savedOscLevel < 0.5f ? 0.8f : 0.2f);
+        check (realNorm (e, osc1Level) != savedOscLevel && realNorm (e, osc2Level) == savedOther,
+               "Osc 1 Level automation targets Osc 1 while Play shows Osc 2");
         setReal (e, realRise, 0.37f);   // (through a chunk: lfo1.fade_in is not on the host list; the chunk of the next lines carries it)
         std::string rndChunk = getChunk (e);
         const size_t rnd = rndChunk.find ("\"rnd\":0");
@@ -307,7 +317,7 @@ int main (int argc, char** argv)
         setChunk (e, rndChunk);
         // End the restore window with a real user edit, then exercise the
         // proxy exactly as the host does after selecting RND 1.
-        e->setParameter (e, 7, 1.0f - e->getParameter (e, 7));
+        e->setParameter (e, legato, 1.0f - e->getParameter (e, legato));
         const float randomBefore = realNorm (e, realRise);
         e->setParameter (e, riseProxy, 0.10f);
         check (realNorm (e, realRise) == randomBefore, "Play LFO Rise proxy is ignored while mpcTabView.rnd selects RND 1");
@@ -353,8 +363,7 @@ int main (int argc, char** argv)
     {
         AEffect* e = make();
         setChunk (e, s1.chunk);
-        const int k = 7;
-        e->setParameter (e, k, 1.0f - s1.values[static_cast<size_t> (k)]);
+        e->setParameter (e, legato, 1.0f - s1.values[static_cast<size_t> (legato)]);
         setProgram (e, 0);
         std::string first;
         check (differences (e, s1, first) != 0, "protection: a real edit after the chunk disarms it (the program selection that follows loads the program)");
@@ -365,11 +374,9 @@ int main (int argc, char** argv)
     {
         AEffect* e = make();
         setChunk (e, s1.chunk);
-        const int osc2 = 1;   // Osc 2 is selected; the proxy of slot 0 is Osc 2 WT Pos (always writable; Pan/Level are gated by osc2.on)
-        const int proxy = PROX0 + 0;
-        const int real = (pl::realIndex (0, 2, 0)), other = hm::engineToHost (pl::realIndex (0, 1, 0));
+        const int proxy = proxyHost (1, 3);
+        const int real = pl::realIndex (1, 3, 3), other = pl::realIndex (1, 1, 3);
         const float before = realNorm (e, real), beforeOther = realNorm (e, other);
-        (void) osc2;
         e->setParameter (e, proxy, before < 0.5f ? 0.8f : 0.2f);
         check (realNorm (e, real) == before, "restore window: a proxy write that is not an echo does not move the real parameter");
         e->setParameter (e, SEL0, pl::selectorNormalised (0, 1));
@@ -377,9 +384,9 @@ int main (int argc, char** argv)
         std::string first;
         check (differences (e, s1, first) == 0, "restore window: nothing of the state moved");
         // a real edit ends the window: the proxy is an ordinary edit of the selected instance
-        e->setParameter (e, 7, 1.0f - s1.values[7]);
+        e->setParameter (e, legato, 1.0f - s1.values[static_cast<size_t> (legato)]);
         e->setParameter (e, proxy, before < 0.5f ? 0.8f : 0.2f);
-        check (realNorm (e, real) != before && realNorm (e, other) == beforeOther, "after the window ended (a real edit): a proxy write is an ordinary edit of the SELECTED instance (Osc 2), not of another one");
+        check (realNorm (e, real) != before && realNorm (e, other) == beforeOther, "after the window ended (a real edit): a proxy write is an ordinary edit of the SELECTED instance (Env 3), not of another one");
         e->setParameter (e, SEL0, pl::selectorNormalised (0, 1));
         selectorsAre (e, 1, 3, 4, "after the window: a selector write is taken");
         closeIt (e);
@@ -390,7 +397,7 @@ int main (int argc, char** argv)
         sleepMs (2200);   // the window of 2 s is over
         const int real = (pl::realIndex (1, 3, 0));
         const float before = realNorm (e, real);
-        e->setParameter (e, PROX0 + pl::kSlots, 1.0f - before);
+        e->setParameter (e, proxyHost (1, 0), 1.0f - before);
         check (std::fabs (realNorm (e, real) - (1.0f - before)) < 1e-5f, "after 2 s: a proxy write edits the selected instance (Env 3 attack)");
         closeIt (e);
     }
@@ -404,13 +411,13 @@ int main (int argc, char** argv)
         for (int k = 0; k < 40; ++k)
         {
             const float v = 0.05f + 0.02f * static_cast<float> (k);
-            e->setParameter (e, PROX0 + pl::kSlots + 3, v);
+            e->setParameter (e, proxyHost (1, 3), v);
             ok = ok && std::fabs (realNorm (e, pl::realIndex (1, 5, 3)) - v) < 1e-5f && realNorm (e, pl::realIndex (1, 4, 3)) != v && realNorm (e, pl::realIndex (1, 6, 3)) != v;
         }
         check (ok, "no chunk loaded: 40 proxy writes (an automation lane) move the selected instance (Env 5 sustain) only");
         // the selector changes between two writes: the second one goes to the new instance
         e->setParameter (e, SEL0 + 1, pl::selectorNormalised (1, 6));
-        e->setParameter (e, PROX0 + pl::kSlots + 3, 0.123f);
+        e->setParameter (e, proxyHost (1, 3), 0.123f);
         check (std::fabs (realNorm (e, pl::realIndex (1, 6, 3)) - 0.123f) < 1e-5f && std::fabs (realNorm (e, pl::realIndex (1, 5, 3)) - 0.123f) > 1e-3f, "a selector change between two proxy writes: the second write goes to the new instance");
         // and the project saved that way loads back
         const Saved s = saveOf (e);
@@ -432,7 +439,7 @@ int main (int argc, char** argv)
                     else if (*c == 'W') writeBack (e, s);
                     else if (*c == 'P') setProgram (e, 0);
                     else if (*c == 'S') sleepMs (300);
-                    else if (*c == 'T') { const float cur = e->getParameter (e, 0); e->setParameter (e, 0, 1.0f); e->setParameter (e, 0, cur); }
+                    else if (*c == 'T') { const float cur = e->getParameter (e, reserved); e->setParameter (e, reserved, 1.0f); e->setParameter (e, reserved, cur); }
                 }
             }, true);
         }

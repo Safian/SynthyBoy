@@ -13,24 +13,46 @@ See the [factory catalogue and license](usermanual/factory-content.md). The pack
 ### 3.1 Layering and the `Engine` interface
 
 ```
-core/                  synthyboy_core   static lib, C++17, no OS API, no globals
+core/                  synthyboy_core   static lib, C++17; OS calls and process-wide state only in the files listed below
   include/synthyboy/   Engine interface, ParamInfo, StateIO, Quality, events, ContentStore (public API)
   src/                 params (the key table, see docs/params.json), state (JSON, versioned, v6), content section, content store, engine glue
-  engine/          our engine (the only engine)
+  engine/              synthesis engine
   tuning/              .scl / .kbm / .tun parsers, 128-key table, the MTS-ESP seam (ITuningSource; the library is not linked)
-  formula/             wavetable formula compiler (bytecode) and frame renderer (grammar: formula/GRAMMAR.md)
   shapes/              custom LFO shapes and the velocity / note curves (point lists, baked tables)
   wavetable-edit/      wavetable data model, FFT, resampling, WAV export (UI-free)
   sample-osc/          sample oscillator DSP and the WAV reader (loop modes, slices, scan, unison)
-  filters-extra/       additional filter models (27 filter models in total, real DSP)
+  filters-extra/       additional filter models (see the filter catalogue)
   fx-extra-a/, fx-extra-b/   Hyper / Dimension, Utility, splitters; Bode (frequency shifter), Convolve (partitioned FFT)
   tests/               unit/RT/thread/fuzz tests (own tiny runner, no framework dependency)
-shell-mpc/             the MPC VST2 shell: plugin, display layer (overlay), GPU helper (see MPC.md)
+shell-mpc/             the MPC VST2 shell: plugin (synthyboy_mpc.cpp and its parts synthyboy_mpc_*.inc), display layer (overlay), GPU helper (see MPC.md)
 bench/, tools/         synthyboy_bench; tools/paramdump (docs/params.json)
 cmake/toolchains/      armv7-linux-gnueabihf, aarch64-linux-gnu
 ```
 
-`Engine` is the seam between the shell and the DSP; the shell never includes engine headers.
+[`synthyboy_mpc.cpp`](../shell-mpc/synthyboy_mpc.cpp) includes the shell parts in a single translation unit. `PluginInstance` owns program, mixer, output, content, native display and lifecycle state. The remaining parts implement chunk I/O, parameter metadata and writes, dispatch, choice lists, diagnostics, audio processing and `VSTPluginMain`.
+
+Native UI writes use [`nativeui::kWriteRanges`](../shell-mpc/native_ui_params.h). Each offset selects one writer in [`kNativeWriters`](../shell-mpc/synthyboy_mpc_param_write.inc), covered by `native_param_dispatch_host`.
+
+The shell uses the public [engine interface](../core/include/synthyboy/engine.h) and [content decoder](../core/include/synthyboy/content_decode.h) for state and wavetable cache setup. It never includes private engine headers.
+
+#### Process-wide state and OS seams
+
+Instances share tables, caches and helpers within a process. [Core seam checks](../scripts/check-core-seams.py) restrict OS calls, threads and mutable process-wide state to these files.
+
+| File | What | Why |
+|---|---|---|
+| `core/engine/osc/wavetable_bank.cpp` | the bank of the built-in tables, its builder thread, the thread's priority (Linux) | every instance reads the same immutable tables; a table is built once per process |
+| `core/engine/osc/wavetable_registry.cpp` | the registry of user and pack tables, its cache writer thread | identical tables are one object in memory for all instances |
+| `core/engine/osc/cache_file.cpp` | file descriptors, atomic rename, modification time | the registry's disk cache; the only file access by descriptor |
+| `core/engine/dsp/helper_thread.h` | futex (Linux), dispatch semaphore (Apple) | `WakeSignal`: a wake-up that never blocks, for the audio thread |
+| `core/engine/fx/fx_module.h`, `core/engine/fx/fx_modules.cpp` | the effect worker thread and its single instance | one helper thread for the heavy effects of all instances |
+| `core/engine/synth_engine.h`, `core/engine/synth_engine.cpp` | the effect worker thread of an engine | a thread, owned by the engine object (no process-wide state) |
+| `core/engine/osc/lib_osc.cpp`, `core/spectral/src/kernels.cpp`, `core/spectral/src/spectral.cpp` | "built" flags of constant tables, id counters | tables computed once on first use and only read afterwards |
+| `core/spectral/include/synthyboy/spectral/start_cache.h` | the start-frame cache | shared, lock free ([spectral start](dsp-knowledge/spectral-start.md)) |
+| `core/src/user_content.cpp` | the counter that names imports | unique names across instances |
+| `core/include/synthyboy/helper_thread_hook.h` | the thread start hook | the shell sets its thread policy once for every helper thread |
+| `core/include/synthyboy/aa_switch.h`, `core/include/synthyboy/measure_switch.h` | measurement switches | A/B switches of a measuring build |
+| `core/engine/dsp/section_timing.cpp` | per-thread timing totals | measurement |
 
 ### 3.2 Oscillators
 
@@ -38,7 +60,7 @@ Four oscillator slots select Wavetable, Sample, Granular, Spectral, Multisample 
 
 ### 3.3 Wavetable editor
 
-`core/wavetable-edit` owns the UI-independent table model, FFT, resampling, formula input and WAV export. See [runtime import](CONTENT-PACKS.md#wavetable-files) for file formats and limits. Built-in tables are available without installed content.
+`core/wavetable-edit` owns the UI-independent table model, FFT, resampling and WAV export. See [runtime import](CONTENT-PACKS.md#wavetable-files) for file formats and limits. Built-in tables are available without installed content.
 
 ### 3.4 Filters
 
@@ -49,6 +71,8 @@ Two voice filters can run in series, parallel or split routing. Models include c
 - **Modulation:** route a source to a parameter through the [matrix](usermanual/en/mod-matrix.md). Source choices and modulatable destinations derive from the [core parameter metadata](params.json). A route that would close a dependency cycle stays unwired.
 - **Effects:** the [racks and splitters](usermanual/en/fx.md) share an instance pool. The [FX budget](dsp-knowledge/fx-budget.md) controls admission on tier low.
 - **Voices:** note IDs track legato, portamento, same-note handling and voice stealing. The requested polyphony is subject to the tier and device caps.
+
+The shell provides [external modulation](usermanual/en/modulation.md#external-mpc-destinations) and [Clip Bridge](usermanual/en/lfos.md) independently of the core and package. External destinations need runtime arming. Local endpoints use a directed graph and a project identity. Missing services leave normal playback intact. Clip Bridge turns a snapshot into a drawn LFO or appends stored preset notes to a clip on request.
 
 ### 3.6 Quality tiers (platform scaling)
 
@@ -63,59 +87,34 @@ The per-instance `Quality` goes to `IEngine::prepare` or `setQuality`. See [engi
 
 ### 3.8 The engine
 
-One engine sits behind `IEngine` (`createEngine ()`). The parameter table holds every key; `IEngine::supportsParam` says which keys the engine acts on (`core/engine/engine_support.cpp`), the others are stored, saved and read back but have no effect. **A key is claimed only together with a test that renders it off and on and asserts a measurable difference.**
+`createEngine ()` returns the single implementation of `IEngine`. [`supportsParam`](../core/engine/engine_support.cpp) distinguishes audible controls from stored inactive keys. The [parameter audit](../tools/param-audit/param_audit.cpp) compares renders at different values and flags supported keys with identical output unless exempt.
 
-- **Caps of a tier** (`Quality`): voices, unison, oversampling, interpolation, `fxMask` (bits 0 .. 15, one per effect module; see `docs/QUALITY.md` for tier caps and the tier-low FX budget), and `realtime` (default false = offline, deterministic: the audio block that posts a Convolve rebuild waits for the builder thread and takes the result over in that very block; true = live, the audio thread never waits). The shells set it from the host (live playback true, an offline bounce false). See [quality tier defaults](QUALITY.md).
-- **Content store** (`content_store.h`): `IContentStore::readFile (ContentFileRef, bytes)` checks the SHA-256 of a reference; `MemoryContentStore` (tests, static builds) and `DirectoryContentStore` (`<root>/<pack>/<file>`). `IEngine::setContent (StateContent)` / `setContentStore ()` run on the message thread: the files are decoded there into a snapshot that the audio thread takes over through an atomic pointer without a lock; retired snapshots are freed by the message thread only (tested under the counting `operator new` and ThreadSanitizer).
-- **Macro names** (`content.macro_names`): an array of eight strings in the `content` section, the last member of it, written only when a macro has a name, cleaned on load and save, at most 16 Unicode code points per name.
+- `Quality::fxMask` uses bits 0–15 for effect modules. Offline rendering (the default) waits for a Convolve rebuild and applies it in the requesting block. During live playback the shell sets `realtime` and the audio thread never waits.
+
+- **Content store** (`content_store.h`): `IContentStore::readFile (ContentFileRef, bytes)` checks the SHA-256 of a reference that carries one (a reference with an empty `sha256` is read unchecked: user content hashes the file itself); `MemoryContentStore` (tests, static builds) and `DirectoryContentStore` (`<root>/<pack>/<file>`). `IEngine::setContent (StateContent)` / `setContentStore ()` run on the message thread: the files are decoded there into a snapshot that the audio thread takes over through an atomic pointer without a lock; retired snapshots are freed by the message thread only (tested under the counting `operator new` and ThreadSanitizer).
+- **Macro names** (`content.macro_names`): an array of sixteen strings in the `content` section, the last member of it, written only when a macro has a name, cleaned on load and save, at most 16 Unicode code points per name.
 
 ## 4. Parameters, state, presets (UI-independent)
 
 ### 4.1 `ParamInfo`
 
-One constexpr table in the core:
+The [core table](../core/src/param_table.cpp) defines each [`ParamInfo`](../core/include/synthyboy/params.h). Stable dotted keys determine hashed IDs. Names and groups identify controls. Bounds, defaults, skew, step, scale, unit, flags, choices, precision and order drive display and editing. Choice names come from a fixed list or the modulation tables.
 
-```
-struct ParamInfo {
-  uint32_t id;          // == hashKey (key); stable, appended only
-  const char* key;      // lowercase dotted key, e.g. "osc1.unison.detune"; used in files, never renamed
-  const char* name;     // display name, unique in the table ("Osc 1 Unison Detune")
-  const char* group;    // hierarchy "Osc 1 / Unison" (-> the parameter group of the shell)
-  float min, max, def, skew, interval;
-  Scale scale;          // linear | exp_skew | stepped(choice)
-  Unit unit;            // none | dB | Hz | ms | percent | semitone | cents | beats | degrees | voices
-  uint32_t flags;       // automatable | modulatable | per_note | hidden | stepped | engine_specific
-  const char* const* choices; uint16_t numChoices;  // names of a stepped parameter ...
-  ChoiceSet choiceSet;  // ... or: none | list | modSource | modDestination (names generated from core's tables)
-  uint8_t decimals;     // digits of the display text
-  uint16_t order;       // display order (table position)
-};
-```
-
-The table is our own design (`core/src/param_table.cpp`; constexpr, generated per group with macros; `docs/params.json` lists it). From it the build
-generates: the parameter list of the shell and the reference (`docs/params.json`, written by `synthyboy_paramdump`; CI checks that it is
-current). Display-name/value text functions live in the core, so a hardware knob
-and the plugin GUI show the same string.
+`synthyboy_paramdump` exports [the reference](params.json). The shell and hardware share the core text formatters. See [host mapping](dsp-knowledge/host-parameters.md) for host indices.
 
 ### 4.2 State and preset format
 
-- **Versioned.** `{"format":"synthyboy-state","version":N, ...}` (current state version 6: **sparse**, only the parameters of `docs/params.json` that differ from their table default are written, by key, deterministic text, limit 2 MiB including main and auxiliary slot curves; the defaults in the table are frozen at the release, and the loader sets every parameter without a key to its default; plus the additive bounded `content` section for what is not a parameter: references to wavetables / samples / impulses, custom LFO shapes, curves, macro names, a tuning file); only the current version is read (an older document is `invalid`); unknown *future* versions load what they can and warn (never crash).
-- An out-of-bounds `content` section is dropped as a whole (`LoadResult::content = rejected`), and parameters still apply. `loadState()` skips this section without allocating. `loadStateWithContent()` allocates for it.
-- Parameters stored by **key** (string), not index; a renamed parameter has a migration alias.
-- Mod matrix stored as a list of `{source, destination key, amount, bipolar, stereo, power, bypass}`.
-- Wavetables referenced by **content id + SHA-256** (from a ContentPack) or **embedded** (custom, user-made; compressed). A reference to a missing wavetable falls back to the built-in Saw and sets a `missing_content` flag the host can show ("Restore"); sound is produced either way.
-- Two containers, one schema: `.sbpreset` (single preset, JSON + optional embedded wavetables, `license`/`author`/`tags`/`category`) and the plugin state blob (same JSON, binary-wrapped when large).
+[State v6](../core/include/synthyboy/state.h) is deterministic JSON (`synthyboy-state`, 2 MiB maximum including modulation curves). It stores only non-default values by key, including matrix slot parameters. Omitted keys take their table defaults, frozen at release. Older versions are invalid. Newer versions load known fields and report `newer_version`.
+
+`loadState()` skips [content](../core/include/synthyboy/content_state.h) without allocating. `loadStateWithContent()` decodes it. Out-of-bounds content is rejected as a unit while parameters still apply. Names accept literal UTF-8 and Unicode escapes. A surrogate pair becomes one character and an isolated surrogate becomes U+FFFD.
+
+- A [preset](../core/include/synthyboy/preset.h) wraps the state with name, category, author, license, tags and description.
+- The [MPC chunk](../shell-mpc/state_chunk.h) adds program information, Play selections, tab state, limiter, local modulation identity and pad pressure settings to the state object.
+- Both use [file references](#51-content-store-and-user-content) for audio. Missing wavetable content falls back to the built-in saw and is reported through `missingContent()`.
 
 ## 5. Content packs
 
-A **ContentPack** is a directory/zip with `contentpack.json` + data files, described by its own `contentpack.json`:
-
-```
-{ "id": "com.safian.synthyboy.factory-wavetables", "version": "0.1.0",
-  "schemaVersion": 1, "license": "CC0-1.0", "attribution": "...",
-  "size": 12345678, "sha256": "…", "files": [{ "path": "...", "sha256": "...", "category": "optional", "title": "optional" }],
-  "kind": "wavetables" | "presets" | "samples", "requires_plugin": ">=0.2.0" }
-```
+See [installed packs and file formats](CONTENT-PACKS.md) and the [manifest schema](../schemas/contentpack.schema.json).
 
 A wavetable pack (`kind` `wavetables`) is listed by the plugin's wavetable browser: the optional `category` and `title` of a `files` entry name the category the table is listed under and the name it is shown with (default: the first folder of `path`, else the pack's `name`; the file name without its extension; at most 63 bytes each). A manifest without them reads as before. The player's own tables need no pack: `.wav` files in `SynthyBoy/Wavetables/<Category>/` on the SD card, a USB drive or the plugin's `Content` folder are listed too.
 
@@ -123,5 +122,9 @@ Rules: the plugin never downloads anything; it **looks up** installed packs (loc
 
 ### 5.1 Content store and user content
 
-Content that is not a parameter is addressed by **pack id + file + SHA-256** (`ContentFileRef`), never embedded in the state (Q8): wavetables (WAV), samples, impulse responses for Convolve, filter curves, a tuning file; short things (custom LFO shapes as point lists, curves, a scale up to 64 KiB) live inline in the `content` section of the state. A preset shared with a user is packaged together with the tables it references (a ContentPack). The factory pack `content/presets` (the factory presets, 184 `.sbpreset` files, `contentpack.json` with SHA-256 per file) is verified by `verifyContentPack`. Tuning: the `.scl` / `.kbm` text is stored inline; MTS-ESP is a seam only (`ITuningSource`, `master.tuning.mts_esp`): no MTS-ESP code is linked (THIRD_PARTY.md).
+A `ContentFileRef` identifies a pack, path and SHA-256. Ship referenced wavetables with the preset. Samples and Convolve impulses also stay external. Curves, LFO points, macro names, external modulation targets and tuning text are inline (64 KiB for SCL, 4 KiB for KBM). See [MTS-ESP](../THIRD_PARTY.md#mts-esp) for external tuning.
+
+`scripts/verify-content-pack.py` checks the [factory preset manifest](../content/presets/contentpack.json) and file hashes.
+
+The MPC shell imports a MULTI instrument into the user content store with every sample named by its parsed regions. The store addresses the folder by the SFZ and sample contents, publishes it after all files have been copied, and stores the SFZ reference in the project. Preparation validates the complete state before publishing it to the engine. Re-importing the same source verifies stored files by SHA-256 and replaces missing or damaged files with verified copies. Valid files remain available throughout repair.
 

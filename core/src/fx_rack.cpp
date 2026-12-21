@@ -3,10 +3,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 #include "synthyboy/fx_rack.h"
+#include "synthyboy/modulation.h"
 
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <iterator>
 #include <string>
 
 namespace synthyboy
@@ -99,6 +101,25 @@ void push (std::vector<FxWrite>& writes, const float* plain, int param, float va
 {
     if (param >= 0 && plain[param] != value)
         writes.push_back ({ param, value });
+}
+
+/** Pool destinations identify a slot and parameter index, not an effect type.
+    Retire every route to that slot before releasing or reusing its identity. */
+void clearSlotModulations (const float* plain, const FxInstanceKeys& keys, std::vector<FxWrite>& writes)
+{
+    for (int route = 0; route < kNumModSlots; ++route)
+    {
+        const auto params = modSlotParams (route);
+        if (params.destination < 0)
+            continue;
+        const int choice = safeRound (plain[params.destination]);
+        const int target = choice > 0 ? modDestinationParamIndex (static_cast<size_t> (choice)) : -1;
+        if (target < 0 || std::find (std::begin (keys.p), std::end (keys.p), target) == std::end (keys.p))
+            continue;
+        for (int param : params.indices())
+            if (param >= 0)
+                push (writes, plain, param, paramTable()[param].def);
+    }
 }
 
 /** Writes the final order of one rack list: the positions of the modules of instance 0 in it (a permutation of the positions they already hold) and the
@@ -274,6 +295,7 @@ int fxAddModule (const float* plain, int type, int rack, std::vector<FxWrite>& w
         return -1;
     rack = std::clamp (rack, 0, kNumPoolRacks - 1);
     const FxInstanceKeys& k = fxInstanceKeys (slot);
+    clearSlotModulations (plain, k, writes);
     push (writes, plain, k.type, static_cast<float> (type));
     push (writes, plain, k.on, 1.0f);
     push (writes, plain, k.rack, static_cast<float> (rack));
@@ -294,6 +316,7 @@ bool fxRemoveSlot (const float* plain, int slot, std::vector<FxWrite>& writes)
     const FxInstanceKeys& k = fxInstanceKeys (slot);
     if (static_cast<int> (std::lround (plain[k.type])) == kFxTypeNone)
         return false;
+    clearSlotModulations (plain, k, writes);
     for (const int index : { k.type, k.on, k.rack, k.order })
         push (writes, plain, index, paramTable()[index].def);
     for (int p = 0; p < kFxInstanceParams; ++p)
@@ -310,6 +333,7 @@ int fxDuplicate (const float* plain, FxRackItem item, std::vector<FxWrite>& writ
     if (slot < 0)
         return -1;
     const FxInstanceKeys& k = fxInstanceKeys (slot);
+    clearSlotModulations (plain, k, writes);
     const int itemRack = fxItemRack (plain, item);
     const int rack = itemRack < kNumPoolRacks ? itemRack : 0; // the band of a splitter has no pool slot: the copy goes to Main
     push (writes, plain, k.type, static_cast<float> (type));

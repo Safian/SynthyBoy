@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """XL native framebuffer, status and touch adapter. Only the operator-selected XL is contacted."""
 import csv
+from contextlib import contextmanager, suppress
 import gzip
 import io
 import json
@@ -12,18 +13,27 @@ import re
 import runpy
 import shlex
 import subprocess
+from tempfile import TemporaryDirectory
 import time
 
 from PIL import Image, ImageChops, ImageOps
 
 
+@lru_cache(maxsize=1)
+def ssh_options():
+    """The ssh options of every device connection: scripts/device-env.sh --ssh-options."""
+    reader = Path(__file__).resolve().parents[1] / "device-env.sh"
+    return tuple(subprocess.check_output(["bash", str(reader), "--ssh-options"], text=True).split())
+
 class Unavailable(Exception):
     """A prerequisite or independent oracle is unavailable."""
 
 
+class NoOverlayPlane(Unavailable):
+    """No active AR24 plane on the selected card."""
+
+
 class XL:
-    footer_settle = .65
-    footer_confirm = 0
     card = 0
     footer_profile = "xl"
     rotation = Image.Transpose.ROTATE_90
@@ -32,6 +42,8 @@ class XL:
         if not re.fullmatch(r"[A-Za-z0-9_@.:-]+", host) or host.startswith("-"):
             raise ValueError("invalid SSH host")
         self.host = host
+        self.control_options = ()
+        self.auto_card = True
         self.touch = shlex.quote(tool_dir.rstrip("/") + "/xtouch")
         self.grab = shlex.quote(tool_dir.rstrip("/") + "/drmgrab")
         self.plane_grab = shlex.quote(tool_dir.rstrip("/") + "/pgrab")
@@ -45,11 +57,26 @@ class XL:
                 raise Unavailable(f"MPC helper {tool} is missing; see the hardware test setup")
 
     def remote(self, command, timeout=15):
-        output = subprocess.run(["ssh", "-oBatchMode=yes", "-oConnectTimeout=5", self.host, command],
+        output = subprocess.run(["ssh", *ssh_options(), *self.control_options, self.host, command],
                                 capture_output=True, timeout=timeout)
         if output.returncode:
             raise RuntimeError(f"XL SSH {output.returncode}: {output.stderr.decode(errors='replace')[:500]}")
         return output.stdout
+
+    @contextmanager
+    def connection(self):
+        """Reuse the SSH connection for the observations in one test run."""
+        with TemporaryDirectory(prefix="sb-ui-ssh-", dir="/tmp") as tmp:
+            socket = Path(tmp) / "control"
+            self.control_options = ("-o", "ControlMaster=auto", "-o", "ControlPersist=30", "-S", str(socket))
+            try:
+                yield
+            finally:
+                if socket.exists():
+                    with suppress(OSError, subprocess.TimeoutExpired):
+                        subprocess.run(["ssh", "-S", str(socket), "-O", "exit", self.host],
+                                       capture_output=True, timeout=3)
+                self.control_options = ()
 
     def status(self):
         raw = self.remote("cat /tmp/synthyboy-overlay-status.txt").decode()
@@ -59,8 +86,15 @@ class XL:
         return state
 
     def image(self):
-        data = gzip.decompress(self.remote(f"{self.grab} /dev/dri/card{self.card} 2>/dev/null | gzip -1"))
-        return self.decode(data).convert("RGB")
+        # DRM numbering can change after a restart. Only cache a card after decoding its frame.
+        cards = (self.card, 1 - self.card) if self.auto_card and self.card in (0, 1) else (self.card,)
+        for card in cards:
+            data = gzip.decompress(self.remote(f"{self.grab} /dev/dri/card{card} 2>/dev/null | gzip -1"))
+            if data:
+                image = self.decode(data).convert("RGB")
+                self.card = card
+                return image
+        raise Unavailable(f"no active MPC framebuffer on DRM cards {cards}")
 
     @classmethod
     def decode(cls, data):
@@ -75,6 +109,8 @@ class XL:
         planes = [p for p in re.split(r"(?=plane\[\d+\]:)", state) if p.startswith("plane[") and
                   re.search(r"\n\s+fb=[1-9]", p) and re.search(r"\n\s+size=800x1280", p) and
                   re.search(r"\n\s+format=AR24", p)]
+        if not planes:
+            raise NoOverlayPlane("no active AR24 plane")
         if len(planes) != 1:
             raise Unavailable(f"expected one active AR24 plane, found {len(planes)}")
         plane = int(re.match(r"plane\[(\d+)", planes[0]).group(1))
@@ -86,16 +122,24 @@ class XL:
         background = Image.composite(Image.new("RGB", primary.size), primary, alpha)
         return ImageChops.add(background, overlay.convert("RGB"))
 
-    def gesture(self, x, y, dx=None, dy=None, duration=350):
+    def gesture(self, *args, **kwargs):
+        self.send_gesture(*args, **kwargs)
+        # Legacy adapters without a screen or parameter oracle still depend on this.
+        time.sleep(0.45)
+
+    def send_gesture(self, x, y, dx=None, dy=None, duration=350, *, hold=None):
         x, y = int(x), int(y)
         points = [(x, y)] if dx is None else [(x, y), (x + int(dx), y + int(dy))]
         if any(not (0 <= x < 1280 and 0 <= y < 800) for x, y in points):
             raise ValueError(f"touch outside screen {points}")
         args = f"tap {x} {y}" if dx is None else f"drag {x} {y} {points[1][0]} {points[1][1]} {int(duration)}"
+        if hold is not None:
+            if dx is not None or not isinstance(hold, int) or not 100 <= hold <= 3000:
+                raise ValueError("tap hold must be an integer from 100 to 3000 ms")
+            args += f" {hold}"
         self.remote(f"{self.touch} {args}")
-        time.sleep(0.45)
 
-    def snapshot(self, display=False, *, vst=False):
+    def snapshot(self, display=False, *, vst=False, slot=None):
         cmd = r"""set -eu
 cd /tmp
 lock=synthyboy-xl-ui-dump-lock
@@ -118,7 +162,7 @@ if test -e "$output"; then mv "$output" "$lock/prior"; fi
 if test "$mode" = plain; then
  : > "$lock/request"
 else
- slot=$(sed -n 's/^instance_slot: \([0-9][0-9]*\)$/\1/p' synthyboy-overlay-status.txt)
+ if test -z "$slot"; then slot=$(sed -n 's/^instance_slot: \([0-9][0-9]*\)$/\1/p' synthyboy-overlay-status.txt); fi
  test -n "$slot" || exit 30
  printf '%s %s\n' "$mode" "$slot" > "$lock/request"
 fi
@@ -131,14 +175,16 @@ done
 exit 29"""
         try:
             mode = "display" if display else "vst" if vst else "plain"
-            payload = self.remote(f"mode={mode}\n" + cmd)
+            # A native popup can hide the slot in status. Its opener may pin the known instance.
+            pinned = "" if slot is None else str(int(slot))
+            payload = self.remote(f"mode={mode}\nslot={pinned}\n" + cmd)
         except RuntimeError as e:
             raise Unavailable(f"engine parameter dump unavailable ({e})") from e
         if not hasattr(self, "_parameter_keys"):
             manifest = Path(__file__).resolve().parents[2] / "docs/params.json"
             self._parameter_keys = [p["key"] for p in json.loads(manifest.read_text())["params"]]
         state = parse_dump(payload, self._parameter_keys)
-        if (vst or display) and len(state["vst"]) < len(state["engine"]):
+        if (vst or display) and not state["vst"]:   # the host list is shorter than the engine list: the host hides engine parameters
             raise Unavailable("debug plugin did not return the requested normalized VST snapshot")
         if display and len(state.get("display", {})) != len(state["vst"]):
             raise Unavailable("debug plugin did not return every requested VST display string")
@@ -149,8 +195,6 @@ exit 29"""
 
 
 class Key61(XL):
-    footer_settle = 2.0
-    footer_confirm = .35
     card = 1
     footer_profile = "k61"
     rotation = Image.Transpose.ROTATE_270
@@ -227,6 +271,33 @@ def footer_labels(image):
     return labels
 
 
+def wait_until(read, accept, deadline, error):
+    """Read immediately. Only wait between observations that miss the predicate."""
+    while True:
+        observed = read()
+        if accept(observed):
+            return observed
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise error(observed)
+        time.sleep(min(.1, remaining))
+
+
+def is_select_drawer(image):
+    words = [row["text"].strip().upper() for row in recognise(image.crop((30, 20, 320, 100))) if row["text"].strip()]
+    return words == ["SELECT"]
+
+
+def dismiss_select_drawer(dev, image):
+    """Close a confirmed native SELECT drawer by touching outside it."""
+    if footer_labels(image) or not is_select_drawer(image):
+        return False
+    dev.send_gesture(1000, 400)
+    wait_until(lambda: footer_labels(dev.image()), bool, time.monotonic() + 4,
+               lambda _: Unavailable("the SELECT list did not close"))
+    return True
+
+
 def dismiss_fx_menu(dev, image):
     if footer_labels(image):
         return False
@@ -234,12 +305,10 @@ def dismiss_fx_menu(dev, image):
     words = [row["text"].strip().upper() for row in recognise(image.crop((30, 20, 320, 84))) if row["text"].strip()]
     if words != ["FX", "ADD", "EFFECT"]:
         return False
-    dev.gesture(106, 49)
-    for attempt in range(6):
-        time.sleep(.4)
-        if footer_labels(dev.image()):
-            return True
-    raise Unavailable("FX ADD EFFECT picker did not restore the native editor footer")
+    dev.send_gesture(106, 49)
+    wait_until(lambda: footer_labels(dev.image()), bool, time.monotonic() + 4,
+               lambda _: Unavailable("FX ADD EFFECT picker did not restore the native editor footer"))
+    return True
 
 
 @lru_cache(maxsize=1)
@@ -253,47 +322,92 @@ def navigate(dev, tabs, target):
     profile = workflow["PROFILES"][dev.footer_profile]
     wanted = tabs[target]["group"]
     attempts = []
-    for attempt in range(18):
-        state = dev.status()
-        image = None
-        if state["view"] == "fx":
-            image = dev.image()
-            if dismiss_fx_menu(dev, image):
+    state = dev.status()
+    image = None
+    footer_deadline = time.monotonic() + 5
+
+    def visible(status):
+        return status.get("state") == "visible" and status["view"] in tabs and status.get("list") != "open"
+
+    def footer_frame(frame):
+        return frame.crop((0, 738, 1280, 800)).tobytes()
+
+    for _ in range(18):
+        view = state["view"]
+        if view in ("fx", "none"):
+            image = image or dev.image()
+            dismiss = dismiss_fx_menu if view == "fx" else dismiss_select_drawer
+            if dismiss(dev, image):
+                state = wait_until(dev.status, visible, time.monotonic() + 4,
+                                   lambda last: Unavailable(f"no editor view after modal close: {last.get('view')}"))
+                image = None
                 continue
-        if dev.footer_confirm:
-            time.sleep(dev.footer_confirm)
-            confirmed = dev.status()
-            if (confirmed["view"], confirmed.get("state")) != (state["view"], state.get("state")):
-                continue
-        if state.get("state") != "visible" or state["view"] not in tabs:
-            raise Unavailable(f"no confirmed editor view before navigation: {state.get('view')}")
-        if state.get("list") == "open":
-            raise Unavailable("close the open list before navigating")
-        if state["view"] == target:
+        if not visible(state):
+            raise Unavailable(f"no confirmed editor view before navigation: {view}, list={state.get('list')}")
+        if view == target:
             return state
-        if image is None:
-            image = dev.image()
+        image = image or dev.image()
         cells = workflow["read_footer"](image, profile)
         keys = [cell for cell, kind in enumerate(cells) if kind in ("key", "active")]
-        if not keys and state["view"] != "fx" and dismiss_fx_menu(dev, image):
-            continue
-        attempts.append((state["view"], cells))
+        attempts.append((view, cells))
         if not keys:
+            if view != "fx" and dismiss_fx_menu(dev, image):
+                state = wait_until(dev.status, visible, time.monotonic() + 4,
+                                   lambda last: Unavailable(f"no editor view after FX picker: {last.get('view')}"))
+                image = None
+                continue
             raise Unavailable(f"no confirmed footer keys; observed {attempts[-1]}")
-        if "active" not in cells:
-            # A dimmed footer can show its keys before the active marker becomes visible.
+
+        arrow = False
+        key61_page = len(keys) == 5 and cells.count("arrow") == 1 and dev.footer_profile == "k61"
+        if "active" not in cells and not key61_page:
+            # A dimmed footer or a different footer page may show keys without an active marker.
             cell = keys[0]
         else:
-            active = cells.index("active")
-            first_group = tabs[state["view"]]["group"] - active
-            groups = {first_group + cell: cell for cell in keys}
+            if key61_page:
+                # The arrow end identifies the bank even during a stale status read.
+                groups = dict(enumerate(keys, start=5 if cells[0] == "arrow" else 0))
+            else:
+                active = cells.index("active")
+                first_group = tabs[view]["group"] - active
+                groups = {first_group + cell: cell for cell in keys}
             if wanted in groups:
                 cell = groups[wanted]
             else:
+                arrow = True
                 cell = len(cells) - 1 if wanted > max(groups) else 0
                 if cells[cell] != "arrow":
-                    time.sleep(dev.footer_settle)
+                    if time.monotonic() >= footer_deadline:
+                        raise Unavailable(f"confirmed footer has no arrow towards {target}; observed {attempts[-1]}")
+                    # The host can repaint the active footer before the overlay
+                    # reports the new page. Re-read both before sending input.
+                    state, image = dev.status(), dev.image()
                     continue
-        dev.gesture(profile["footer_x"][cell], profile["key_y"])
-        time.sleep(dev.footer_settle)
+
+        old_footer = footer_frame(image) if arrow else None
+        dev.send_gesture(profile["footer_x"][cell], profile["key_y"])
+        deadline = time.monotonic() + 5
+        if arrow:
+            def changed_page(frame):
+                kinds = workflow["read_footer"](frame, profile)
+                return any(k in ("key", "active") for k in kinds) and footer_frame(frame) != old_footer
+            image = wait_until(dev.image, changed_page, deadline,
+                               lambda _: Unavailable(f"footer page did not change towards {target}"))
+            state = dev.status()
+        elif "active" not in cells and not key61_page:
+            def read_wake():
+                return dev.status(), dev.image()
+
+            def woke(observed):
+                status, frame = observed
+                return visible(status) and (status["view"] != view or
+                       "active" in workflow["read_footer"](frame, profile))
+
+            state, image = wait_until(read_wake, woke, deadline,
+                                      lambda _: Unavailable(f"footer did not wake or change from {view}"))
+        else:
+            state = wait_until(dev.status, lambda status: visible(status) and status["view"] != view, deadline,
+                               lambda _: Unavailable(f"editor view did not change from {view} towards {target}"))
+            image = None
+        footer_deadline = time.monotonic() + 5
     raise AssertionError(f"failed to enter {target} after {attempts}")

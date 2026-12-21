@@ -56,14 +56,11 @@ struct GuardConfirm
     void clear() noexcept { pending = false; }
 };
 
-/** The retry of the page detection while a guard is pending (g132). After a guard plane-off the helper is hidden and waits for the plugin's detection; the immediate one (on kMsgGuard) often finds nothing yet (the host's new
-    page is not on the scanned-out framebuffer), and the next regular one is up to a cycle (100 ms) away: the overlay reappeared 53 .. 142 ms (multiples of the vblank) after the host's flip. While the guard is pending the detection
-    is therefore repeated every vblank (kEveryMs) and the overlay thread is woken on that timer ONLY then: no wake-up at rest (pending is false: nothing here changes the thread's wait). Bounded: after kMaxAttempts the regular
-    cycle alone goes on (the pending flag stays: a later confirmation still releases the helper); a NEW guard epoch starts the count again; a confirmation (pending false) stops it. */
+/** Retry while the host flip is pending. After the budget, regular detections can still confirm the page. */
 struct GuardRetry
 {
-    static constexpr double kEveryMs = 16.0;
-    static constexpr int kMaxAttempts = 190;   // ~3 regular cycles of 100 ms at 16 ms
+    static constexpr double kEveryMs = 16.0;   // m-687: XL guard receipt to page confirmation
+    static constexpr int kMaxAttempts = 190;
     int attempts = 0;
     uint32_t epoch = 0;
     double lastMs = -1.0e9;
@@ -102,18 +99,12 @@ struct GuardRetry
     }
 };
 
-/** How long the helper's main loop may sleep when it has no picture to draw (g134). Before, every pass was capped at 1000 ms (62 wake-ups in 62 s at rest). What the cap was for, one duty each (gpu-helper/main.cpp loop):
-    (1) the GETPLANE of a picture that stays (another program may have taken the plane): needs a wake only as often as that check is made, kVerifyMs, and only while there is a picture on the plane;
-    (2) the debug dump file (kFlagDump) and the bench poll (SYNTHYBOY_OVERLAY_BENCH): debug builds, kPollMs;
-    (3) the guard flag when no GuardWatcher could be started (no futex thread / eventfd): the flag is polled, kPollMs;
-    (4) nothing else: the heartbeat of the LayerBlock is written by the commit shim (the helper only publishes pictures), the status file is the plugin's, the socket (messages, quit, hang-up) and the guard flag
-        (eventfd) wake the poll, device loss shows in the plane check or in the next update, and the 5 ms retry of an unreadable scene is its own usleep.
-    kQuietMs only bounds the sleep so that a termination signal that arrives between the stop flag test and the poll still ends the process. */
+/** Socket and guard events interrupt poll. The XL run m-687 records the configured waits and still-page wakes. */
 struct LoopTimeout
 {
-    static constexpr double kVerifyMs = 3000.0;    // a still picture is checked against the display this often (3 s: a plane lost to a host mode set or another program is noticed within 3 s) (the check right after an update stays at one per second)
-    static constexpr double kPollMs = 1000.0;
-    static constexpr double kQuietMs = 60000.0;
+    static constexpr double kVerifyMs = 3000.0;   // recheck a still plane for loss to another presenter
+    static constexpr double kPollMs = 1000.0;     // debug files, bench or missing guard watcher
+    static constexpr double kQuietMs = 60000.0;   // no plane: bound the race between the stop check and poll
 
     /** `needsPoll`: the dump file, the bench or a flag nobody waits for. `verifyActive`: a picture is on the plane and nothing is waiting to be drawn. Milliseconds, never below 1. */
     static double idleWaitMs (double nowMs, double lastVerifyMs, bool verifyActive, bool needsPoll) noexcept
