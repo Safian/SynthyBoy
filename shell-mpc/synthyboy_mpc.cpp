@@ -67,6 +67,7 @@
 #include "poll_guard.h"
 #include "program_list.h"
 #include "native_ui_params.h"
+#include "choice_list_cache.h"
 #include "native_osc_settings_bank.h"
 #include "native_env_bank.h"
 #include "warp_choice_groups.h"

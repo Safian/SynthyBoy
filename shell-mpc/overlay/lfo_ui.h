@@ -1363,7 +1363,7 @@ private:
                 d.riseShare = 0.0f;
             }
             d.gridX = d.gridY = 0;
-            // the cursors: one per sounding voice (the mono LFO has one), the first at the value the LFO really gives now
+            // the cursors: one per sounding voice (the mono LFO has one), each sitting on the displayed shape curve
             d.numCursors = 0;
             if (live != nullptr)
             {
@@ -1380,9 +1380,6 @@ private:
                     d.cy[d.numCursors] = curve_[k] + (curve_[k + 1] - curve_[k]) * (f - static_cast<float> (k));
                     ++d.numCursors;
                 }
-                const int src = uibind::lfoSource (lfoNum_);
-                if (d.numCursors > 0 && src > 0 && src <= synthyboy::LiveValues::kMaxSources)
-                    d.cy[0] = std::clamp (live->source[src - 1], -1.0f, 1.0f);
             }
         }
         else

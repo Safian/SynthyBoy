@@ -63,16 +63,8 @@ public:
     }
 
     /** Reads the instance for the selector value `sel` (1 Sub .. 5 Noise). `targets`: the readout values of targets () (null: none yet); `live`: the engine's live values (null: none yet). true: the picture changed. */
-    bool update (const IInstanceView& inst, int sel, const float* targets, const synthyboy::LiveValues* live, double nowMs, ViewCounters& counters, bool holdAnimation = false)
+    bool update (const IInstanceView& inst, int sel, const float* targets, const synthyboy::LiveValues* live, double nowMs, ViewCounters& counters)
     {
-        if (holdAnimation && lastUpdateMs_ > -1.0e8)
-        {
-            const double dt = std::max (0.0, nowMs - lastUpdateMs_);
-            if (animating_)
-                animStartMs_ += dt;
-            if (dataMs_ > -1.0e8)
-                dataMs_ += dt;
-        }
         bool changed = false;
         sel = std::clamp (sel, 1, playosc::kInstances);
         const auto snapshot = inst.oscContent();

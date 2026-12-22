@@ -44,7 +44,6 @@
 #include "scene_cpu.h"
 #include "qlink_setting.h"
 #include "presenter.h"
-#include "rest_keeper.h"
 #include "standby.h"
 #include "../ui/theme.h"
 #include "renderer.h"
@@ -137,7 +136,7 @@ public:
         for the tests is SynthyBoyController (controller_synthyboy.h). */
     Controller (IPlaneBackend& backend, IFrameSource& frames, const Paths& paths, const Timing& timing, gpu::IGpuOverlay* gpuOverlay, ITouchInput* touchInput,
                 const mpckit::IPageSet& pages, mpckit::IPageFactory& factory, bool deferViews = false)
-        : pages_ (pages), factory_ (factory), numViews_ (std::min (pages.numPages(), static_cast<int> (Detection::kMaxViews))), backend_ (backend), presenter_ (backend), rest_ (backend, frames), frames_ (rest_), paths_ (paths), timing_ (timing), gpu_ (gpuOverlay), touchIn_ (touchInput)
+        : pages_ (pages), factory_ (factory), numViews_ (std::min (pages.numPages(), static_cast<int> (Detection::kMaxViews))), backend_ (backend), presenter_ (backend), frames_ (frames), paths_ (paths), timing_ (timing), gpu_ (gpuOverlay), touchIn_ (touchInput)
     {
         liveBuf_.resize ((factory_.liveBytes() + sizeof (std::max_align_t) - 1) / sizeof (std::max_align_t));
         if (! deferViews)
@@ -311,7 +310,6 @@ public:
     /** Plane off, buffers freed (the overlay thread has stopped, or this is the thread). */
     void shutdown() noexcept
     {
-        rest_.pageGone ([this] (const WritableFrame& wf) { return verifyFrame (wf); }, "shutdown");
         if (gpu_)
             gpu_->shutdown();
         presenter_.hide();
@@ -325,8 +323,7 @@ public:
 
     bool disabled() const noexcept { return presenter_.disabled() || disabledHere_; }
     const std::string& state() const noexcept { return state_; }
-    bool visible() const noexcept { return presenter_.planeOn() || gpuShown_ || rest_.resting() || rest_.waking(); }
-    const RestKeeper& restKeeper() const noexcept { return rest_; }
+    bool visible() const noexcept { return presenter_.planeOn() || gpuShown_; }
     /** The last picture was made by the helper (renderer: gpu in the status file). */
     bool usingGpu() const noexcept { return usingGpu_; }
     int rotation() const noexcept { return rotation_; }
@@ -422,7 +419,7 @@ private:
         bool kickedEarly = false;
         int earlyView = -1, earlySlot = -1;
         const bool checkNativeFirst = timing_.nativeTabTouch && hostBgCapable_ && nowMs >= nextDetectMs_;
-        if (rest_.live() && nativeTabSource_ < 0 && ! nativeParameterModal_ && ! checkNativeFirst && current_ >= 0 && gpu_ && usingGpu_ && gpuShown_ && ! noGpu_ && ! killed_)
+        if (nativeTabSource_ < 0 && ! nativeParameterModal_ && ! checkNativeFirst && current_ >= 0 && gpu_ && usingGpu_ && gpuShown_ && ! noGpu_ && ! killed_)
         {
             earlyView = current_;
             earlySlot = activeSlot_;
@@ -455,7 +452,6 @@ private:
         else if (count == 0)    hiddenReason = "no instance";
         if (! hiddenReason.empty())
         {
-            rest_.pageGone ([this] (const WritableFrame& wf) { return verifyFrame (wf); }, hiddenReason.c_str());
             nativeTabSource_ = -1;
             nativeParameterModal_ = false;
             hideCurrentView();
@@ -481,8 +477,6 @@ private:
                 gpu_->request (nowMs);
             }
         }
-        if (rest_.resting() && ! rest_.peekFrontIntact())
-            nextDetectMs_ = nowMs;
         const bool pageChecked = nowMs >= nextDetectMs_;
         if (pageChecked)
         {
@@ -548,7 +542,6 @@ private:
             {
                 if (! nativeParameterModal_)
                 {
-                    rest_.pageGone ([this] (const WritableFrame& wf) { return verifyFrame (wf); }, "native modal");
                     keyCand_->drop();
                     nativeParameterModal_ = true;
                     nativeTabSource_ = -1;
@@ -648,7 +641,6 @@ private:
             view = -1;
         if (view != current_ || slot != activeSlot_ || slotReused)
         {
-            rest_.pageGone ([this] (const WritableFrame& wf) { return verifyFrame (wf); }, "view or slot changed");
             if (current_ >= 0 && view < 0)
                 ++viewHides_;
             if (! surface_.keepsView (*this, view, holdStack))
@@ -667,10 +659,7 @@ private:
                 // A view with a background in the host's skin stays OPAQUE (it draws everything, ground included) until the sentinel of that background is read on the host's framebuffer; a page change,
                 // a hidden page or a sentinel that is gone puts it back (host_background.h). The view takes the flag at its next update (updateView).
                 hostBgCapable_ = current_ >= 0 && backgrounds_[current_].rect.w > 0;
-                // Confirmed standby blur also obscures the native-skin sentinel. A resting plot
-                // retains the already verified host background as long as that page is held.
-                const bool heldNativeBackground = rest_.resting() && dimmed_.load() && hostBgOn_ && dimFactor_.load() >= kNoDarkening;
-                hostBgOn_ = hostBg_.step (current_, hostBgCapable_, current_ >= 0 && (d.sentinelView == current_ || heldNativeBackground));
+                hostBgOn_ = hostBg_.step (current_, hostBgCapable_, current_ >= 0 && d.sentinelView == current_);
             }
             if (nativeTabFinger_ && (current_ != nativeTabPressedView_ || activeSlot_ != nativeTabSlot_ || ! whole || dimmed_.load()))
                 nativeTabPressedView_ = -1;
@@ -683,7 +672,6 @@ private:
                 {
                     if (! nativeTabPlaneHidden_)
                     {
-                        rest_.pageGone ([this] (const WritableFrame& wf) { return verifyFrame (wf); }, "native tab navigation");
                         presenter_.hide();
                         hideGpu (nowMs);
                         needFrame_ = true;
@@ -698,7 +686,6 @@ private:
                 guardWatch_ = false;   // a page of ours is on the host framebuffer: the guard report has its answer
             if (current_ < 0)
             {
-                rest_.pageGone ([this] (const WritableFrame& wf) { return verifyFrame (wf); }, why.c_str());
                 presenter_.hide();
                 hideGpu (nowMs);
                 setState ("hidden: " + why);
@@ -824,8 +811,7 @@ private:
         if (obscured)
             return;   // leave the cut alone while the native page is obscured
         int edge = PanelKey::kNoKey;
-        constexpr bool useInhostEdge = false;
-        if (current_ >= 0 && rotationKnown() && qlinkOpt_.keyOn() && ! useInhostEdge)
+        if (current_ >= 0 && rotationKnown() && qlinkOpt_.keyOn())
         {
             PanelKey& k = keys_[current_];
             const auto confirmStrip = [&] (int line) {
@@ -1033,6 +1019,7 @@ private:
             if (mpckit::IInstance* old = screenInstanceLocked())
                 old->nativeScreenShown (-2);
         screenSlot_ = slot;
+        screenView_ = view;
         screenGeneration_ = slots_.generation (slot);
         if (mpckit::IInstance* v = slots_.at (slot))
             v->nativeScreenShown (view);
@@ -1386,7 +1373,6 @@ private:
         in.panelEdgeX = keyEdge_;
         in.io = v;
         in.ui = &ui_[activeSlot_];   // under mu_ (held here): the view reads it during update ()
-        in.holdAnimation = rest_.waking();
         in.standbyNativeBackground = standbyNativeBackground_ && dimFactor_.load() < kNoDarkening;
         changed = view.update (in);
         if (refreshQ)
@@ -1417,18 +1403,12 @@ private:
                 }
             }
         }
-        if (rest_.waking() && gpu_ != nullptr && rest_.bridgeSeq() != 0 && gpu_->scenePresented (rest_.bridgeSeq()))
-        {
-            rest_.finishWake ([this] (const WritableFrame& wf) { return verifyFrame (wf); });
-            needFrame_ = true;
-        }
         bool changed = false;
         if (! updateView (nowMs, changed))
             return;
         IView& view = *views_[static_cast<size_t> (current_)];
         if (! view.valid())
         {
-            rest_.pageGone ([this] (const WritableFrame& wf) { return verifyFrame (wf); }, "no data");
             setState ("hidden: no data yet");
             hideGpu (nowMs);
             return;
@@ -1440,65 +1420,10 @@ private:
             disable ("the region does not fit the panel");
             return;
         }
-        if (rest_.resting())
-        {
-            const RestKeeper::Target target = restTarget (current_, panel);
-            if (rest_.maintainResting (target, [this] (const WritableFrame& wf) { return verifyFrame (wf); }))
-            {
-                setState ("visible");
-                return;
-            }
-        }
-        if (rest_.waking())
-        {
-            if (! rest_.hasBridgeScene())
-            {
-                rest_.finishWake ([this] (const WritableFrame& wf) { return verifyFrame (wf); });
-                needFrame_ = true;
-            }
-            else
-            {
-                if (rest_.bridgeSeq() != 0 && gpu_->submittedSeq() == 0)
-                    rest_.setBridgeSeq (0);
-                if (rest_.bridgeSeq() == 0)
-                {
-                    if (! gpu_->planeFree() && ! gpuShown_)
-                        return;
-                    gpuScene_ = rest_.bridgeScene();
-                    if (dimmed_.load() && dimFactor_.load() < kNoDarkening)
-                        standby::dimScene (gpuScene_, dimFactor_.load());
-                    const auto t0 = std::chrono::steady_clock::now();
-                    const double submittedAtMs = nowMs + std::chrono::duration<double, std::milli> (t0 - tickStartedAt_).count();
-                    if (! gpu_->show (ui, panel, rotation_, current_, view.name(), submittedAtMs) || ! gpu_->submit (gpuScene_, submittedAtMs))
-                        return;
-                    if (! gpuShown_)
-                        gpuFramesAtShow_ = gpu_->status().frames;
-                    gpuShown_ = true;
-                    gpuView_ = current_;
-                    gpuRotation_ = rotation_;
-                    rest_.setBridgeSeq (gpu_->submittedSeq());
-                    lastKickMs_ = nowMs;
-                    lastFrameMs_ = nowMs;
-                    needFrame_ = false;
-                    ++framesThisSecond_;
-                    ++viewFrames_[static_cast<size_t> (current_)].frames;
-                }
-                setState ("visible");
-                return;
-            }
-        }
         if (! gpuShown_ || gpuView_ != current_ || gpuRotation_ != rotation_)
             needFrame_ = true;
         if (! changed && ! needFrame_)
         {
-            const RestKeeper::Target target = restTarget (current_, panel);
-            const bool planeShows = gpuShown_ && gpuView_ == current_ && gpuRotation_ == rotation_ && gpu_->latestPresented();
-            if (rest_.tryRest (nowMs, target, planeShows, gpuScene_, [this] (const WritableFrame& wf) { return verifyFrame (wf); }))
-            {
-                hideGpu (nowMs);
-                setState ("visible");
-                return;
-            }
             setState ("visible");
             return;
         }
@@ -1592,7 +1517,6 @@ private:
         IView& view = *views_[static_cast<size_t> (current_)];   // after updateView: it replaces the object when another instance's page came on screen
         if (! view.valid())
         {
-            rest_.pageGone ([this] (const WritableFrame& wf) { return verifyFrame (wf); }, "no data");
             setState ("hidden: no data yet");
             return;
         }
@@ -1600,13 +1524,6 @@ private:
             needFrame_ = true;
         if (! changed && ! needFrame_)
         {
-            if (presenter_.planeOn() && ! rest_.live())
-            {
-                if (rest_.waking())
-                    rest_.finishWake ([this] (const WritableFrame& wf) { return verifyFrame (wf); });
-                else
-                    rest_.pageGone ([this] (const WritableFrame& wf) { return verifyFrame (wf); }, "cpu fallback");
-            }
             setState ("visible");
             return;
         }
@@ -1642,13 +1559,6 @@ private:
         rotateMs_ = 0.8 * rotateMs_ + 0.2 * ms (t1, t2);
         if (ok)
         {
-            if (! rest_.live())
-            {
-                if (rest_.waking())
-                    rest_.finishWake ([this] (const WritableFrame& wf) { return verifyFrame (wf); });
-                else
-                    rest_.pageGone ([this] (const WritableFrame& wf) { return verifyFrame (wf); }, "cpu fallback");
-            }
             setPlaneMs_ = 0.8 * setPlaneMs_ + 0.2 * ms (t2, t3);
             lastFrameMs_ = nowMs;
             needFrame_ = false;
@@ -1665,7 +1575,6 @@ private:
 
     void disable (const std::string& why)
     {
-        rest_.pageGone ([this] (const WritableFrame& wf) { return verifyFrame (wf); }, why.c_str());
         disabledHere_ = true;
         if (gpu_)
             gpu_->shutdown();
@@ -1875,7 +1784,6 @@ private:
         const int rot = rotationOverride_ >= 0 ? rotationOverride_ : (rotationFound_ >= 0 ? rotationFound_ : rotation_);
         if (rot != rotation_)
         {
-            rest_.pageGone ([this] (const WritableFrame& wf) { return verifyFrame (wf); }, "rotation changed");
             presenter_.hide();   // set up again with the other orientation
             hideGpu (nowMs);
             rotation_ = rot;
@@ -1969,7 +1877,7 @@ private:
         {
             std::string disp;
             backend_.describe (disp);
-            rest_.status (disp);
+            frames_.describe (disp);
             o << disp;
             std::string note = planeNote_;
             std::string loop;
@@ -2133,57 +2041,8 @@ private:
     const mpckit::IPageSet& pages_;   // the tabs the plugin draws (kit/page_set.h; SynthyBoy's: the adapter over overlay_layout.h, a test gives its own table)
     mpckit::IPageFactory& factory_;   // makes the views of the pages, knows the live block (the plugin's)
     int numViews_;   // (at most Detection::kMaxViews of them)
-    bool verifyFrame (const WritableFrame& wf) const
-    {
-        if (! detector_ || current_ < 0 || activeSlot_ < 0 || nativeParameterModal_)
-            return false;
-        const bool requireSentinel = hostBgCapable_ && hostBgOn_;
-        return detector_->matchesFrame (wf, current_, activeSlot_, rotation_, true, requireSentinel, kNativeParameterModalMarkers, 3)
-            || (dimmed_.load() && dimFactor_.load() >= kNoDarkening
-                && detector_->matchesUndarkenedStandbyFrame (wf, current_, activeSlot_, rotation_));
-    }
-
-    RestKeeper::Target restTarget (int viewIdx, const Rect& panelPlane) const
-    {
-        RestKeeper::Target t;
-        if (! backend_.allowsStaticHostBake())
-        {
-            t.waitReason = "host primary writes disabled on this device";
-            return t;
-        }
-        if (viewIdx < 0 || ! views_[static_cast<size_t> (viewIdx)])
-            return t;
-        StaticTransferSpec spec;
-        const bool hasSpec = views_[static_cast<size_t> (viewIdx)]->staticTransferSpec (spec);
-        t.waitReason = spec.waitReason;
-        if (! hasSpec || ! spec.eligible)
-            return t;
-        const int pw = presenter_.panelWidth(), ph = presenter_.panelHeight();
-        t.eligible = keyEdge_ >= PanelKey::kNoKey && (! dimmed_.load() || dimFactor_.load() >= kNoDarkening);
-        t.settled = spec.settled && t.eligible;
-        if (! t.eligible)
-            t.waitReason = keyEdge_ < PanelKey::kNoKey ? "Q-Link panel open" : "RGB-darkened standby";
-        t.panelPlane = panelPlane;
-        t.panelClip = uiRectToPanel (rotation_, spec.region, pw, ph);
-        t.numExcludes = 0;
-        for (int i = 0; i < spec.numExcludes && t.numExcludes < StaticTransferSpec::kMaxExcludes; ++i)
-        {
-            const Rect ex = uiRectToPanel (rotation_, spec.excludes[i], pw, ph);
-            if (ex.w > 0 && ex.h > 0)
-                t.panelExcludes[t.numExcludes++] = ex;
-        }
-        uint32_t k = spec.contentKey;
-        k = fnv (k, viewIdx);
-        k = fnv (k, activeSlot_.load (std::memory_order_relaxed));
-        k = fnv (k, rotation_);
-        k = fnv (k, ui::theme::detailLevel());
-        t.key = k;
-        return t;
-    }
-
     IPlaneBackend& backend_;
     Presenter presenter_;
-    RestKeeper rest_;
     IFrameSource& frames_;
     Paths paths_;
     QLinkSettingFile qlinkOpt_ { paths_.qlinkSettings };   // the host's option for the pop-up (qlink_setting.h): read at the start and when the file changes; off: the key does nothing
@@ -2290,6 +2149,7 @@ private:
     bool killed_ = false, disabledHere_ = false, dumpRequested_ = false, needFrame_ = true;
     unsigned long screenGeneration_ = 0;
     int screenSlot_ = -1;          // the slot whose instance was told the page on screen last (tellScreenShown)
+    int screenView_ = -1;          // the view shown on that slot last (kept across marker loss so late list requests still bind)
     int current_ = -1, shownView_ = -1;   // shownView_: the view whose update () ran last (onShown () when it changes)
     uint64_t shownQRevision_ = 0;
     bool nativeParameterModal_ = false;

@@ -20,7 +20,7 @@ from PIL import ImageStat
 from device import NoOverlayPlane, Unavailable, is_select_drawer, navigate, recognise, recognise_word, screen_workflow, wait_until
 from shard import MODELS, add_shard, hardware_device, selected
 from inventory import function_key, inventory, locate
-from screen_capture import DEVICES, baked_oscillator, directory_lock
+from screen_capture import DEVICES, directory_lock
 
 
 def write(path, value):
@@ -148,12 +148,8 @@ class Runner:
                 self.dev.compose(image, overlay).save(self.out / (tag + ".composite.png"))
                 overlay.getchannel("A").save(self.out / (tag + ".alpha.png"))
             except NoOverlayPlane as error:
-                # A settled oscillator has already drawn into the host buffers.
-                after = self.dev.status()
                 if is_select_drawer(image):
                     self.event("host_drawer", tag=tag)
-                elif before.get("view") == after.get("view") and all(map(baked_oscillator, (before, after))):
-                    self.event("baked_oscillator", tag=tag, view=after["view"])
                 else:
                     self.event("overlay_unavailable", tag=tag, reason=str(error))
                     raise

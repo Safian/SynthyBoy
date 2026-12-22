@@ -16,7 +16,6 @@ from PIL import Image, ImageChops
 from device import NoOverlayPlane, Unavailable, screen_workflow, ssh_options, wait_until
 from inventory import inventory
 from run import DEVICES, Runner, directory_lock, write
-from screen_capture import baked_oscillator
 from shard import MODELS, hardware_device
 
 # Upright coordinates. Play uses the ENV plot from env_ui.h and play_rows.h.
@@ -128,10 +127,9 @@ def run_view(runner, view, sender, client, hold, record):
                     "virtual MIDI did not reach the visible plugin")
         first, alpha1, first_state = capture(runner, view, "active1", record, held=len(CHORD))
         first_frames = int(first_state["gpu_helper_frames"])
-        if not baked_oscillator(first_state):
-            wait_until(lambda: read_state(runner, view),
-                       lambda s: s.get("held_keys") == str(len(CHORD)) and int(s["gpu_helper_frames"]) > first_frames,
-                       time.monotonic() + 2, lambda _: RuntimeError("GPU frame counter did not advance during the chord"))
+        wait_until(lambda: read_state(runner, view),
+                   lambda s: s.get("held_keys") == str(len(CHORD)) and int(s["gpu_helper_frames"]) > first_frames,
+                   time.monotonic() + 2, lambda _: RuntimeError("GPU frame counter did not advance during the chord"))
         second, alpha2, second_state = capture(runner, view, "active2", record, held=len(CHORD))
         sending.result()
     release = await_state(runner, view, lambda s: s.get("held_keys") == "0",
@@ -143,7 +141,6 @@ def run_view(runner, view, sender, client, hold, record):
         "quiet_to_active_changed_pixels": changed_pixels(quiet, first, box),
         "active_to_active_changed_pixels": changed_pixels(first, second, box),
         "active_frames_with_graph_alpha": sum(bool(alpha.crop(box).getbbox()) for alpha in (alpha1, alpha2)),
-        "active_frames_with_baked_graph": sum(baked_oscillator(s) for s in (first_state, second_state)),
         "gpu_failures_delta": int(release["gpu_failures"]) - int(idle["gpu_failures"]),
         "output_peak_during_grabs": max(float(s["output_peak"])
                                        for name in ("active1", "active2")

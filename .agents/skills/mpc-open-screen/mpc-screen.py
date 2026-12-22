@@ -275,10 +275,9 @@ planes="$(sed -n 's/^display_overlay_plane: *\\([0-9][0-9]*\\).*/\\1/p' $S 2>/de
 card=; for c in /dev/dri/card*; do /tmp/drmgrab $c >/tmp/h.raw 2>/dev/null && [ -s /tmp/h.raw ] && { card=$c; break; }; done
 [ -n "$card" ] || exit 0
 [ -x /tmp/pgrab ] || exit 0
-tries=8; grep -q '^rest_phase: *resting' $S 2>/dev/null && tries=1
-n=0; while [ $n -lt $tries ]; do
+n=0; while [ $n -lt 8 ]; do
   for p in $planes; do /tmp/pgrab $card $p >/tmp/p.raw 2>/dev/null && [ -s /tmp/p.raw ] && break 2; done
-  rm -f /tmp/p.raw; n=$((n+1)); [ $n -lt $tries ] && sleep 0.3
+  rm -f /tmp/p.raw; n=$((n+1)); [ $n -lt 8 ] && sleep 0.3
 done
 [ -s /tmp/p.raw ] && /tmp/drmgrab $card >/tmp/h.raw 2>/dev/null; true""" % (STATUS, "38" if allow_fallback else ""))
         if capture.returncode:

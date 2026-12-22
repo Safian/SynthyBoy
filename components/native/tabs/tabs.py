@@ -204,7 +204,7 @@ def osc_gates():
     return [f"RangedEnabling/0/2/6/{handle('osc_detail')}", f"RangedEnabling/0/6/8/{handle('mod_view')}"]
 
 
-WAVE_VIEW_DISPLAY = (14, 66, 680, 326)   # the display of the Osc root page (shell-mpc/overlay/osc_model.h abcpage::kDisplay)
+WAVE_VIEW_DISPLAY = (10, 58, 684, 332)   # the display of the Osc root page (shell-mpc/overlay/osc_model.h abcpage::kDisplay)
 WAVE_VIEW_INSET = 12   # the distance of the slot from the display frame (abcpage::kWaveViewInset)
 
 

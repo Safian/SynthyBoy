@@ -296,7 +296,7 @@ using NativeCells = std::array<Rect, kNativePanelCells>;
 // fits one vertical dial and four granular button rows. Warp selectors sit above the same dial stack.
 namespace abcpage
 {
-constexpr Rect kOutputTune { 944, 64, 324, 330 }, kDisplay { 14, 66, 680, 326 }, kRows { 12, 400, 1256, 226 }, kRight { 710, 64, 220, 334 };
+constexpr Rect kOutputTune { 940, 56, 332, 336 }, kDisplay { 10, 58, 684, 332 }, kRows { 8, 400, 1264, 212 }, kRight { 704, 56, 228, 336 };
 /** The wave view radio group of the wavetable display (skin: oscWaveViewButtons, hit twin oscWaveViewHit; `osc.wave_view` in components/sizes.json): two adjacent 79 x 32 segments (2D, STACK) in one face, their 56 px touch slot
     inside the bottom right corner of the display, kWaveViewInset px from its frame so the frame line runs unbroken past the group. The plugin's picture keeps out of the faces (OscPageUi::draw shortens the plot area to the faces'
     top and cuts only the two faces out of the ground). */
@@ -312,19 +312,19 @@ constexpr Rect waveViewFaces (const Rect& display) noexcept
     const Rect slot = waveViewSlot (display);
     return { slot.x, slot.bottom() - kWaveViewFaceH, slot.w, kWaveViewFaceH };
 }
-constexpr int kBlockH = 206, kCellW = 130, kCellY = 35, kVerticalCellH = 168;
-constexpr int kBlockX[4] = { 12, 350, 650, 966 }, kBlockW[4] = { 324, 286, 302, 302 };
+constexpr int kBlockH = 212, kCellW = 130, kCellY = 35, kVerticalCellH = 168;
+constexpr int kBlockX[4] = { 8, 340, 644, 962 }, kBlockW[4] = { 324, 296, 310, 310 };
 constexpr int kVoicesW = 138, kVoicesInset = 14, kVoicesY = 3, kVoicesH = 32;
-constexpr int kDropX = 10, kDropY = 0, kDropW = 282, kDropH = 56, kWarpDialW = 142;
-constexpr Rect kLevel { kOutputTune.x + 16, 68, 142, kVerticalCellH }, kPan { kOutputTune.x + 178, 68, 142, kVerticalCellH };
-constexpr Rect kTune { kOutputTune.x, 242, kOutputTune.w, 152 };
-constexpr Rect kTuneOct { kTune.x + 14, 270, 138, 60 };
-constexpr Rect kFrame { 722, 67, 196, kVerticalCellH }, kScan = kFrame, kMap { 722, 278, 56, 56 };
-constexpr Rect kTrackOther { 722, 356, 196, 40 };
+constexpr int kDropX = 14, kDropY = 0, kDropW = 282, kDropH = 54, kWarpDialW = 142, kWarpDialH = 156;
+constexpr Rect kLevel { kOutputTune.x + 16, 60, 142, kVerticalCellH }, kPan { kOutputTune.x + 174, 60, 142, kVerticalCellH };
+constexpr Rect kTune { kOutputTune.x, 240, kOutputTune.w, 152 };
+constexpr Rect kTuneOct { kTune.x + 16, 268, 138, 60 };
+constexpr Rect kFrame { 720, 59, 196, kVerticalCellH }, kScan = kFrame, kMap { 720, 270, 56, 56 };
+constexpr Rect kTrackOther { 720, 348, 196, 40 };
 constexpr Rect kSetup { 1031, 8, 83, 40 };   // SETUP in oscHeaderAbc before Route
 /** The block in the bottom row (col 0..3: UNISON, PHASE/RAND, WARP 1, WARP 2). */
-constexpr Rect blockAt (int col) noexcept { return { kBlockX[col], kRows.y + 6, kBlockW[col], kBlockH }; }
-/** Warp needs the full height of the bottom row for its selector and vertical dials. */
+constexpr Rect blockAt (int col) noexcept { return { kBlockX[col], kRows.y, kBlockW[col], kBlockH }; }
+/** Warp uses the same bottom-row height as the other blocks (all 4 cards align top and bottom, 8 px gaps). */
 constexpr Rect warpBlockAt (int col) noexcept { return { kBlockX[col], kRows.y, kBlockW[col], kRows.h }; }
 /** The native integer field at the upper right of the UNISON block. */
 constexpr Rect voicesOf (const Rect& b) noexcept { return { b.right() - kVoicesInset - kVoicesW, b.y + kVoicesY, kVoicesW, kVoicesH }; }
@@ -346,13 +346,13 @@ constexpr Rect kSubMono { kRight.x + (kRight.w - kSubMonoW) / 2, kRight.y + kSub
 constexpr Rect warpCellOf (const Rect& b, int which) noexcept
 {
     const int left = which < 0 ? (b.w - kWarpDialW) / 2 : kDropX + which * kWarpDialW;
-    return { b.x + left, b.y + kDropY + kDropH + 2, kWarpDialW, kVerticalCellH };
+    return { b.x + left, b.y + kDropY + kDropH + 2, kWarpDialW, kWarpDialH };
 }
 /** The three dials of the granular VARIATION block (98 x 168 cells). */
 constexpr Rect tripleOf (const Rect& b, int which) noexcept { return { b.x + 2 + which * 100, b.y + kCellY, 98, kVerticalCellH }; }
 /** The controls of the right column that the removed page held, and the page buttons it carried (the places by type; an empty rectangle: the control is not on the page of this type). */
 enum Extra : int { ExEnv, ExRegion, ExSlice, ExFilter, ExScan, ExGrain, ExWindow, ExOptions, ExVelOverride, ExVelTrack, ExVoices, ExLenRand, ExPanRand, ExLvlRand, ExLoop, ExMono, kExtras };
-constexpr int kColX0 = 722, kColX1 = 822, kBtnW = 96, kWideW = 196, kRowH = 40, kRow0 = 236, kRow1 = 276, kRow2 = 316;
+constexpr int kColX0 = 722, kColX1 = 822, kBtnW = 96, kWideW = 196, kRowH = 40, kRow0 = 228, kRow1 = 268, kRow2 = 308;
 constexpr int kPairRowMulti = 247, kVelTrackRow = 302, kPairRowSingle = 275;
 constexpr Rect extraRect (int kindIndex, int which) noexcept   // kindIndex: Kind (0 wavetable, 1 multisample, 2 granular, 3 sample, 4 spectral, 5 sub)
 {

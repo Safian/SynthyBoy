@@ -70,10 +70,16 @@ inline bool PopupSurface::afterCheck (Controller& c, const Detection& d, int vie
     closeIfDue (c, d, view, nowMs);
     bool holdPopupStack = false;
     std::lock_guard g (c.mu_);
-    const int candView = popupView_ >= 0 ? popupView_ : c.current_;
-    const int candSlot = popupView_ >= 0 ? popupSlot_ : c.activeSlot();
+    int candView = popupView_ >= 0 ? popupView_ : c.current_;
+    int candSlot = popupView_ >= 0 ? popupSlot_ : c.activeSlot();
     if (view < 0)
     {
+        if ((candView < 0 || candSlot < 0) && c.screenView_ >= 0 && c.screenSlot_ >= 0)
+            if (const mpckit::IInstance* sv = c.screenInstanceLocked(); sv != nullptr && sv->nativeScreenListRequested())
+            {
+                candView = c.screenView_;
+                candSlot = c.screenSlot_;
+            }
         if (candView >= 0 && candSlot >= 0 && c.isUiPage (candView) && c.screenInstanceLocked())
         {
             if (mpckit::IInstance* v = c.slots_.at (candSlot); v != nullptr

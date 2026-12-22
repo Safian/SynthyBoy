@@ -869,9 +869,15 @@
                            reasons[reason], inst.choiceListOpen.load (std::memory_order_acquire) ? 1 : 0,
                            static_cast<unsigned long long> (inst.nativeLfo.publication()));
             out += line;
-            std::snprintf (line, sizeof line, "list: %s\nlist_opened_ms: %lld\nlist_closed_ms: %lld\n",
+            nativeui::choicelist::ChoiceListCache::Stats cacheStats {};
+            {
+                const std::lock_guard<std::mutex> owner (inst.choiceListMutex);
+                cacheStats = inst.choiceListCache.stats();
+            }
+            std::snprintf (line, sizeof line, "list: %s\nlist_opened_ms: %lld\nlist_closed_ms: %lld\nchoice_list_cache: entries=%zu hits=%llu misses=%llu\n",
                            inst.listUp.load (std::memory_order_acquire) ? "open" : "closed",
-                           inst.listOpenedMs.load (std::memory_order_acquire), inst.listClosedMs.load (std::memory_order_acquire));
+                           inst.listOpenedMs.load (std::memory_order_acquire), inst.listClosedMs.load (std::memory_order_acquire),
+                           cacheStats.entries, static_cast<unsigned long long> (cacheStats.hits), static_cast<unsigned long long> (cacheStats.misses));
             out += line;
             const auto label = std::atomic_load (&inst.nativeOscSourceLabel);
             inst.oscSourceLabelNotice.describe (out, "osc_source_label", label ? label->c_str() : "");

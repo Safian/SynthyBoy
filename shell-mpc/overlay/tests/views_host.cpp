@@ -2464,7 +2464,10 @@ int main()
                 check (src->cell.count == 5 && src->cell.index == 3 && ! src->cell.wrap, "q2 source: multisample leaf count/index/wrap");
             else
                 check (src->cell.count == 3 && src->cell.index == 1 && ! src->cell.wrap, "q2 source: sample/granular/spectral leaf count/index/wrap");
-            check (osc.qTargets()[3] == synthyboy_mpc::QRouter::encode (OscUi::kVirtualSource, synthyboy_mpc::QRouter::kVirtual), "q4 source: Q4 bound to kVirtualSource");
+            if (t == synthyboy::kOscTypeGranular)
+                check (osc.qTargets()[0] == uibind::indexOfKey ("osc1.gran.position"), "q1 granular: Q1 bound to osc1.gran.position");
+            else
+                check (osc.qTargets()[0] == uibind::indexOfKey ("osc1.unison.detune"), "q1 unison: Q1 bound to osc1.unison.detune");
         }
         inst2.set ("osc1.type", static_cast<float> (synthyboy::kOscTypeSample));
         osc.update (inst2, 1, stack, (now += 50.0), 1, 1);

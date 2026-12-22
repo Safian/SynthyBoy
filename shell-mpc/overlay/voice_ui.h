@@ -142,7 +142,7 @@ public:
     void setCanvas (int w, int) { w_ = w; }
 
     /** Reads the instance: the step a voice plays, the virtual Q targets (step, row), the pages of the stack, the Q group. */
-    void update (IInstanceView& inst, const UiStack& stack, double nowMs, const page::Input& in)
+    bool update (IInstanceView& inst, const UiStack& stack, double nowMs, const page::Input& in)
     {
         (void) nowMs;
         pageTop_ = stack.depth() >= 2 ? stack.id (stack.depth() - 1) : 0;
@@ -180,6 +180,22 @@ public:
         inst.setNativeVoiceState (sequenceState (inst));
         inst.setUiFullOpen (pageTop_ != 0);
         publishQGroup (inst);
+        uint32_t sig = 2166136261u;
+        auto mix = [&sig] (int32_t v) noexcept { sig = (sig ^ static_cast<uint32_t> (v)) * 16777619u; };
+        mix (pageTop_);
+        mix (enabled_ ? 1 : 0);
+        mix (sequenceAvailable_ ? 1 : 0);
+        mix (length_);
+        mix (selectedStep_);
+        mix (activeRow_);
+        mix (voiceStepMask_);
+        mix (activeGroup_);
+        mix (static_cast<int32_t> (preset & 0xffffffffu));
+        mix (hostBackground() ? 1 : 0);
+        const bool dirty = ! hasDrawSig_ || sig != lastDrawSig_ || gestureDown_ || pageTop_ != 0;
+        lastDrawSig_ = sig;
+        hasDrawSig_ = true;
+        return dirty;
     }
 
     /** The overlay claims the tab outside the native cells (a touch there selects the block's Q group). */
@@ -308,10 +324,22 @@ public:
             drawNativeMarkerCovers (sb, "voice");
     }
 
-    /** The picture: the sounding-step dots in the grid (live ops after the cached marker covers). */
+    /** The picture: the sounding-step dots in the grid and, on Key 61, the yellow Q-Link focus frame around the active block. */
     void draw (gpu::SceneBuilder& sb) const
     {
-        if (pageTop_ != 0 || voiceStepMask_ == 0)
+        if (pageTop_ != 0)
+            return;
+        if (enabled_ && ! ui::QGroup::wideDevice() && activeGroup_ >= 0 && activeGroup_ < 3)
+        {
+            const ui::Rect frame = blockRect (activeGroup_);
+            if (! frame.empty())
+            {
+                ui::Pen pen (sb, true);
+                ui::Cell cell (sb, ui::Rect::unite (frame, ui::Pen::qMarkerRect (frame)));
+                pen.qFocus (frame);
+            }
+        }
+        if (voiceStepMask_ == 0)
             return;
         const ui::theme::Look& T = ui::theme::L();
         ui::Pen p (sb, true);
@@ -411,6 +439,8 @@ private:
     bool sequenceAvailable_ = false;
     int activeGroup_ = 0, activeRow_ = 0, selectedStep_ = 0, length_ = 8;
     uint8_t voiceStepMask_ = 0;
+    uint32_t lastDrawSig_ = 0;
+    bool hasDrawSig_ = false;
 
     uint64_t gesturePreset_ = 0;
     int w_ = kCanvasW;

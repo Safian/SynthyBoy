@@ -21,11 +21,13 @@
 #include "macro_names.h"
 #include "../native_choice_list.h"
 #include "../ui/choice_names.h"
+#include "../ui/loader.h"
 #include "native_marker_covers.h"
 #include "osc_display.h"
 #include "osc_ui.h"
 #include "page_detector.h"
 #include "page_view_base.h"
+#include "resource_scheduler.h"
 #include "play_osc.h"
 #include "play_env_lfo.h"
 #include "scene_cpu.h"
@@ -90,6 +92,8 @@ public:
         bool changed = false;
         const IInstanceView& inst = instanceOf (in);   // (the generic ViewInput of view.h: SynthyBoy's views take their instance, writable instance and live block back: view_cast.h)
         IInstanceView* const io = ioOf (in);
+        if (loader_.update (inst.tablesLoading(), in.nowMs))
+            changed = true;
         const synthyboy::LiveValues* const live = liveOf (in);
         const int want[play::kPanels] = { std::clamp (inst.playSelection (0), 1, play::kOscSelections), std::clamp (inst.playSelection (1), 1, play::kEnvs),
                                            std::clamp (inst.playSelection (2), 1, play::kLfos) };
@@ -252,12 +256,6 @@ public:
                 io->setQVirtual (kVirtPlayLfo, static_cast<float> (lfoIdx) / static_cast<float> (nativeui::playenvlfo::kLastChoice));
             }
             publishQ (in);
-            const uint32_t h = oscUiHash() ^ (env_->drawHash (*scratch_) * 16777619u) ^ (lfo_->drawHash (*scratch_) * 2246822519u);
-            if (h != uiHash_)
-            {
-                uiHash_ = h;
-                changed = true;
-            }
         }
         // ---- Play compact native PAN or FILTER / LEVEL modulated deflection & live marker
         {
@@ -284,6 +282,35 @@ public:
                 changed = true;
             }
         }
+        // Build the single composite Play scene once (reused zero-copy by describe()),
+        // throttled by ResourceScheduler when idle instead of rebuilding 3x per 12 ms tick.
+        if (usePageUi && valid())
+        {
+            const bool clockFrozen = (in.nowMs == lastUpdateMs_);
+            lastUpdateMs_ = in.nowMs;
+            const bool mustBuild = changed || ! scratchValid_ || forceBuild_ || clockFrozen;
+            forceBuild_ = false;
+            if (scheduler_.shouldRebuild (in.nowMs, mustBuild, fingerDown(), inst.tablesLoading()))
+            {
+                if (! scratch_)
+                    scratch_ = std::make_unique<gpu::SceneData>();
+                gpu::SceneBuilder sb (*scratch_);
+                sb.begin (gpu::kKindPlay, 0, play::kRegionW, play::kRegionH);
+                build (sb);
+                scratchValid_ = ! sb.overflow;
+                const uint32_t h = page::sceneHash (*scratch_);
+                if (h != uiHash_)
+                {
+                    uiHash_ = h;
+                    changed = true;
+                    scheduler_.noteChange (in.nowMs);
+                }
+            }
+        }
+        else
+        {
+            scratchValid_ = false;
+        }
         counters_.changes += changed;
         return changed;
     }
@@ -296,6 +323,7 @@ public:
     }
     bool onTouch (const TouchEvent& ev, UiStack& stack, mpckit::IInstance& base, double nowMs) override
     {
+        forceBuild_ = true;
         if (listCode_ != nativeui::choicelist::ChoiceList::PlayNone)
             return false;   // the native list cells and their backdrop take every touch
         IInstanceView& io = static_cast<IInstanceView&> (base);   // every instance of SynthyBoy is an IInstanceView
@@ -415,6 +443,11 @@ public:
     {
         if (! valid() || w != kW || h != kH)
             return false;
+        if (scratch_ && scratchValid_)
+        {
+            sb.copyFrom (*scratch_, static_cast<uint32_t> (viewIndex));
+            return true;
+        }
         const NamesScope scope (names_);
         sb.begin (gpu::kKindPlay, static_cast<uint32_t> (viewIndex), w, h);
         build (sb);
@@ -498,6 +531,8 @@ public:
         }
         o << "play_osc_kind: " << (osd_.kind() == synthyboy::OscCycle::Kind::wavetable ? "wavetable" : (osd_.kind() == synthyboy::OscCycle::Kind::off ? "off" : "other")) << "\nplay_env_dot_x: "
           << (envDotPx_ < 0 ? -1.0 : envDotX_) << "\nplay_lfo_cursor_x: " << statusLfoCursor() << "\nplay_recomputes_total: " << counters_.recomputes << "\n";
+        const auto ss = scheduler_.stats();
+        o << "play_scene_rebuilds: " << ss.rebuilds << "\nplay_scene_skips: " << ss.skipped << "\n";
         if (osc_ != nullptr)
         {
             o << "osc_ui_instance: " << osc_->selection() << "\nosc_ui_type: " << osc_->typeRaw() << "\nosc_ui_page: " << osc_->topPage() << "\nosc_ui_q_group: " << osc_->qGroupName() << "\nosc_ui_q_targets:";
@@ -844,6 +879,15 @@ private:
             drawCompactPanLevelLive (sb);
         if (osc_->isMain() && env_ && lfo_)
             nativeEnvLfo_.drawApertures (sb, *env_, *lfo_);
+        if (osc_->isMain() && ! ui::QGroup::wideDevice() && highlight_ >= 1 && highlight_ <= 3)
+        {
+            const int x = highlight_ == 1 ? 8 : (highlight_ == 2 ? 431 : 854);
+            const ui::Rect frame { x, play::kTabY + 4, 418, play::kTabH - 8 };
+            ui::Pen pen (sb, true);
+            ui::Cell cell (sb, ui::Rect::unite (frame, ui::Pen::qMarkerRect (frame)));
+            pen.qFocus (frame);
+        }
+        loader_.draw (sb, play::kRegionW, play::kTabY);
     }
 
     static const std::array<int, 2 * playosc::kInstances>& outputTargets()
@@ -960,6 +1004,11 @@ private:
     uint64_t listPreset_ = 0;
     int listOsc_ = 0, listLfo_ = 0, listParam_ = -1;   // what the list was opened for (a change closes it); the parameter of a choice list
     std::vector<const char*> listNames_;   // the rows of a flat list (static names: the LFO names, the engine's or choice_names.h's names of the choices)
+    ui::OverlayLoader loader_;
+    ResourceScheduler scheduler_;
+    bool scratchValid_ = false;
+    bool forceBuild_ = false;
+    double lastUpdateMs_ = -1.0e9;
 };
 
 }} // namespace synthyboy_mpc::overlay

@@ -17,8 +17,10 @@
 
 #include "../kit/page_input.h"
 #include "../ui/core.h"
+#include "../ui/loader.h"
 #include "../ui/theme.h"
 #include "page_detector.h"
+#include "resource_scheduler.h"
 #include "scene_cpu.h"
 #include "ui_stack.h"
 #include "view.h"
@@ -105,16 +107,6 @@ struct HasDrawPageGround : std::false_type {};
 template <class Ui>
 struct HasDrawPageGround<Ui, decltype (void (std::declval<const Ui&>().drawPageGround (std::declval<gpu::SceneBuilder&>())))> : std::true_type {};
 
-template <class Ui, class = void>
-struct HasHoldAnimation : std::false_type {};
-template <class Ui>
-struct HasHoldAnimation<Ui, decltype (void (std::declval<Ui&>().setHoldAnimation (true)))> : std::true_type {};
-
-template <class Ui, class = void>
-struct HasStaticTransfer : std::false_type {};
-template <class Ui>
-struct HasStaticTransfer<Ui, decltype (void (std::declval<const Ui&>().staticTransferSpec (std::declval<StaticTransferSpec&>())))> : std::true_type {};
-
 template <class Ui>
 inline void drawPageGround (const Ui& ui, gpu::SceneBuilder& sb)
 {
@@ -122,6 +114,18 @@ inline void drawPageGround (const Ui& ui, gpu::SceneBuilder& sb)
         ui.drawPageGround (sb);
     else
         (void) sb;
+}
+
+template <class Ui, class Inst, class Stack, class In>
+inline bool callUiUpdate (Ui& ui, Inst& io, Stack& stack, double nowMs, const In& pi)
+{
+    if constexpr (std::is_same_v<decltype (ui.update (io, stack, nowMs, pi)), bool>)
+        return ui.update (io, stack, nowMs, pi);
+    else
+    {
+        ui.update (io, stack, nowMs, pi);
+        return true;
+    }
 }
 
 } // namespace page
@@ -166,8 +170,9 @@ public:
         bool changed = false;
         typename Hooks::Instance& io = static_cast<typename Hooks::Instance&> (*in.io);   // (the generic ViewInput of view.h: the page takes the instance type of its plugin)
         io_ = &io;   // (for `leftTab`: the page that was on screen last)
-        const bool loading = hooks_.loading (io);   // a wavetable of the program is still being built: the bar below
-        if (loading != loading_)
+        const bool loading = hooks_.loading (io);   // a wavetable of the program is still being built
+        const bool loaderChanged = loader_.update (loading, in.nowMs);
+        if (loading != loading_ || loaderChanged)
         {
             loading_ = loading;
             changed = true;
@@ -178,26 +183,38 @@ public:
         pi.targets = in.targets;
         pi.instance = instance_;
         hooks_.fill (pi, in);
-        if constexpr (page::HasHoldAnimation<Ui>::value)
-            ui_.setHoldAnimation (in.holdAnimation);
-        ui_.update (io, *in.ui, in.nowMs, pi);
+        const bool uiDirty = page::callUiUpdate (ui_, io, *in.ui, in.nowMs, pi);
         if (in.panelEdgeX != edgeX_)
         {
             edgeX_ = in.panelEdgeX;
             changed = true;
         }
-        if (! scratch_)
-            scratch_ = std::make_unique<gpu::SceneData>();
-        gpu::SceneBuilder sb (*scratch_);
-        sb.begin (gpu::kKindPlay, 0, page::kW, page::kH);
-        buildPicture (sb);
-        const uint32_t h = page::sceneHash (*scratch_);
-        if (h != hash_ || ! have_)
+        const bool clockFrozen = (in.nowMs == lastUpdateMs_);
+        lastUpdateMs_ = in.nowMs;
+        const bool mustBuild = changed || ! have_ || forceBuild_;
+        forceBuild_ = false;
+        if (! uiDirty && ! mustBuild && ! ui_.fingerDown())
         {
-            hash_ = h;
-            changed = true;
+            ++dirtySkips_;
+            return false;
         }
-        have_ = true;
+        if (scheduler_.shouldRebuild (in.nowMs, mustBuild || (uiDirty && clockFrozen), ui_.fingerDown(), loading_))
+        {
+            if (! scratch_)
+                scratch_ = std::make_unique<gpu::SceneData>();
+            gpu::SceneBuilder sb (*scratch_);
+            sb.begin (gpu::kKindPlay, 0, page::kW, page::kH);
+            buildPicture (sb);
+            scratchValid_ = ! sb.overflow;
+            const uint32_t h = page::sceneHash (*scratch_);
+            if (h != hash_ || ! have_)
+            {
+                hash_ = h;
+                changed = true;
+                scheduler_.noteChange (in.nowMs);
+            }
+            have_ = true;
+        }
         counters_.changes += changed;
         return changed;
     }
@@ -207,10 +224,10 @@ public:
         ui = { 0, 0, page::kW, page::kH };
         return true;
     }
-    bool onTouch (const TouchEvent& ev, UiStack& stack, mpckit::IInstance& io, double nowMs) override { const auto scope = hooks_.scope(); return ! stack.isMain() && ui_.touch (ev, stack, static_cast<typename Hooks::Instance&> (io), nowMs); }
-    bool onWheel (int x, int y, int notches, UiStack& stack, mpckit::IInstance& io, double nowMs) override { const auto scope = hooks_.scope(); return ! stack.isMain() && ui_.wheel (x, y, notches, stack, static_cast<typename Hooks::Instance&> (io), nowMs); }
+    bool onTouch (const TouchEvent& ev, UiStack& stack, mpckit::IInstance& io, double nowMs) override { forceBuild_ = true; const auto scope = hooks_.scope(); return ! stack.isMain() && ui_.touch (ev, stack, static_cast<typename Hooks::Instance&> (io), nowMs); }
+    bool onWheel (int x, int y, int notches, UiStack& stack, mpckit::IInstance& io, double nowMs) override { forceBuild_ = true; const auto scope = hooks_.scope(); return ! stack.isMain() && ui_.wheel (x, y, notches, stack, static_cast<typename Hooks::Instance&> (io), nowMs); }
     void onTick (UiStack& stack, mpckit::IInstance& io, double nowMs) override { const auto scope = hooks_.scope(); if (! stack.isMain()) ui_.tick (nowMs, stack, static_cast<typename Hooks::Instance&> (io)); }
-    void onShown() override { ui_.forgetQGroup(); }
+    void onShown() override { forceBuild_ = true; scheduler_.reset(); ui_.forgetQGroup(); }
     bool fingerDown() const noexcept override { return ui_.fingerDown(); }
     void dropGesture() noexcept override { ui_.dropGesture(); }
     /** The page left the screen (a drawer or a dialog of the host over its markers): the finger that was down on it belongs to the host now and its Up never arrives here; a gesture kept would make the controller ask for a picture on every tick (fingerDown ()). */
@@ -262,6 +279,11 @@ public:
     {
         if (! have_ || w != page::kW || h != page::kH)
             return false;
+        if (scratch_ && scratchValid_)
+        {
+            sb.copyFrom (*scratch_, static_cast<uint32_t> (viewIndex));
+            return true;
+        }
         const auto scope = hooks_.scope();
         sb.begin (gpu::kKindPlay, static_cast<uint32_t> (viewIndex), w, h);
         buildPicture (sb);
@@ -270,36 +292,23 @@ public:
     void setHostBackground (bool on) override
     {
         if constexpr (page::HasSetHostBackground<Ui>::value)
-            ui_.setHostBackground (on && hasSentinel());
+        {
+            const bool want = on && hasSentinel();
+            if (want != ui_.hostBackground())
+                forceBuild_ = true;
+            ui_.setHostBackground (want);
+        }
         else
             (void) on;
-    }
-    bool staticTransferSpec (StaticTransferSpec& out) const noexcept override
-    {
-        if constexpr (page::HasStaticTransfer<Ui>::value)
-        {
-            if (! have_ || ! ui_.staticTransferSpec (out))
-                return false;
-            const int right = std::min (out.region.x + out.region.w, edgeX_);
-            out.region.w = std::max (0, right - out.region.x);
-            if (out.region.w <= 0 || out.region.h <= 0)
-                return false;
-            out.contentKey = fnv (out.contentKey, static_cast<int32_t> (hash_));
-            out.contentKey = fnv (out.contentKey, edgeX_);
-            return true;
-        }
-        else
-        {
-            (void) out;
-            return false;
-        }
     }
     uint32_t hash() const noexcept override { return hash_; }
     void writeStatus (std::ostream& o) const override
     {
         char hex[16];
         std::snprintf (hex, sizeof hex, "%08x", hash_);
-        o << "page_view: " << name_ << "\npage_instance: " << instance_ << "\npage_top: " << ui_.topPage() << "\npage_hash: " << hex << "\n";
+        const auto ss = scheduler_.stats();
+        o << "page_view: " << name_ << "\npage_instance: " << instance_ << "\npage_top: " << ui_.topPage() << "\npage_hash: " << hex
+          << "\npage_scene_rebuilds: " << ss.rebuilds << "\npage_scene_skips: " << (ss.skipped + dirtySkips_) << "\n";
         page::writeUiStatus (ui_, o, 0);
         if (hasSentinel())
             o << "page_host_background: " << (page::checkHostBackground (ui_) ? "on (sentinel read, transparent plane)" : "off (opaque plane)") << "\n";
@@ -327,11 +336,7 @@ private:
             sb.clip (0.0f, 0.0f, static_cast<float> (edgeX_), static_cast<float> (page::kH));
         page::drawPageGround (ui_, sb);
         ui_.draw (sb);
-        if (loading_)   // the loading mark: a 4 px amber bar along the top edge of the tab (inside the Q-Link panel cut), drawn over the page, no text, no touch target
-        {
-            ui::Cell cell (sb, { 0, page::kTabY, page::kW, 4 }, 0);
-            sb.rect (0.0f, static_cast<float> (page::kTabY), static_cast<float> (std::min (edgeX_, page::kW)), static_cast<float> (page::kTabY + 4), ui::theme::rgba (0xFFB000u));
-        }
+        loader_.draw (sb, page::kW, page::kTabY);
     }
 
     std::string name_;
@@ -343,7 +348,13 @@ private:
     std::unique_ptr<gpu::SceneData> scratch_;
     uint32_t hash_ = 0;
     bool have_ = false;
+    bool scratchValid_ = false;
     bool loading_ = false;   // Hooks::loading () (SynthyBoy: IInstanceView::tablesLoading ()) at the last update
+    bool forceBuild_ = false;
+    double lastUpdateMs_ = -1.0e9;
+    uint64_t dirtySkips_ = 0;
+    ui::OverlayLoader loader_;
+    ResourceScheduler scheduler_;
     int edgeX_ = 1280;   // the key (ViewInput::panelEdgeX)
 };
 

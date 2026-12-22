@@ -760,7 +760,7 @@ def list_cell_definition(row, *, skins_dir=None, disabled_picture=False):
     overlay = list_open_actions(toggle=own_tap, button=None if own_tap else variant["button"]["handle"])
     clear = {"version": 1, "colour": _style_argb(variant["ground"]) if "ground" in variant else variant.get("background", "0"), "image": ""}
     parts = []
-    if row.get("focus"):
+    if row.get("focus", True):
         parts.append(_list_cell_part("focus", "Focus", focus_ring_data(), face_rect, when_visible="WhenFocussed"))
     title = variant["title"]
     if pictured:

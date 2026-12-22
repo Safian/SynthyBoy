@@ -158,7 +158,8 @@ static void nativeWriteModNavigation (PluginInstance* inst, VstInt32, int offset
         {
             const int rowAction = (field - n::kHeaderNavigation) % n::kRowNavigation;
             if (rowAction == n::OpenSource || rowAction == n::OpenDestination)
-                inst->requestScreenList();
+                if (! inst->tryRequestScreenList())
+                    return;
         }
         inst->nativeModNavigation.post (inst->nativeModNavigation.at (field), parameter);
     }
@@ -229,7 +230,7 @@ static void nativeWriteOscSettings (PluginInstance* inst, VstInt32, int offset, 
     if (inst->nativeOsc.snapshot().powered() && cell.kind == nativeui::osc::SettingsSource
         && field == nativeui::osc::kSettings + nativeui::osc::AbcSource)
     {
-        if (inst->nativeOscSettings.postSourceOpener (snapshot, parameter))
+        if (! inst->listIsUp() && inst->nativeOscSettings.postSourceOpener (snapshot, parameter))
             inst->requestScreenList();
         return;
     }
@@ -383,7 +384,8 @@ static void nativeWriteOscDetail (PluginInstance* inst, VstInt32, int offset, fl
         if (! readOnly && (legacyPitch || std::fabs (parameter - inst->oscDetailValue (handle, cell)) > 1.0e-6f))
         {
             if (cell.kind == n::Action && detField == n::kLoad && parameter >= 0.5f)
-                inst->requestScreenList();
+                if (! inst->tryRequestScreenList())
+                    return;
             inst->nativeOscDetail.post (snapshot, parameter, preset);
         }
     }
@@ -408,9 +410,8 @@ static void nativeWriteOscDetailPresentation (PluginInstance* inst, VstInt32, in
     if (offset == nativeui::kOscRootLoad && parameter >= 0.5f)
     {
         const auto load = inst->nativeOscDetail.at (nativeui::oscdetail::kRootLoad);
-        if (load.cell().target >= 0)
+        if (load.cell().target >= 0 && inst->tryRequestScreenList())
         {
-            inst->requestScreenList();
             inst->nativeOscDetail.post (load, parameter, inst->stateGeneration.load (std::memory_order_acquire));
         }
     }
@@ -422,6 +423,10 @@ static void openNativeChoice (PluginInstance* inst, int offset, int slot)
     inst->choiceOpenerRearm.store (offset, std::memory_order_release);
     const int handle = nativeui::choicelist::slotHandle (slot);
     if (handle < 0)
+        return;
+    // Ignore repeated opener writes for the already-open slot (e.g. Data Dial turns on a focused dropdown).
+    if (inst->choiceListOpen.load (std::memory_order_acquire)
+        && inst->choiceDiagSlot.load (std::memory_order_relaxed) == slot)
         return;
     inst->choiceDiagWrites.fetch_add (1, std::memory_order_relaxed);
     inst->choiceDiagWriteSlot.store (slot, std::memory_order_relaxed);
@@ -472,7 +477,8 @@ static void nativeWriteModTargets (PluginInstance* inst, VstInt32, int offset, f
                     openNativeChoice (inst, offset, cell.target == n::PickTarget ? target : source);
                 return;
             }
-            inst->requestScreenList();
+            if (! inst->tryRequestScreenList())
+                return;
         }
         inst->nativeModTargets.post (link, parameter, inst->stateGeneration.load (std::memory_order_acquire));
     }
@@ -525,7 +531,8 @@ static void nativeWriteModDetailControl (PluginInstance* inst, VstInt32, int off
     {
         if (field == nativeui::moddetail::Source || field == nativeui::moddetail::Target
             || field == nativeui::moddetail::AuxSource)
-            inst->requestScreenList();
+            if (! inst->tryRequestScreenList())
+                return;
         const auto link = inst->nativeModDetailNavigation.at (field);
         inst->nativeModDetailNavigation.post (link, parameter);
     }
@@ -541,7 +548,8 @@ static void nativeWriteModBoardControl (PluginInstance* inst, VstInt32, int offs
     if (field >= nativeui::modboard::ListRow && parameter < 0.5f)
         return;
     if (field == nativeui::modboard::Group && parameter >= 0.5f)
-        inst->requestScreenList();
+        if (! inst->tryRequestScreenList())
+            return;
     const auto link = inst->nativeModBoard.at (field);
     inst->nativeModBoard.post (link, parameter);
     return;
@@ -624,7 +632,10 @@ static void nativeWritePlayList (PluginInstance* inst, VstInt32, int, float para
 {
     const int code = synthyboy_mpc::nativeui::choicelist::ChoiceList::playCodeOfValue (parameter);
     if (code != 0)
-        inst->requestScreenList();
+    {
+        if (! inst->tryRequestScreenList())
+            return;
+    }
     inst->playListPort.postPlay (code);
     return;
 }

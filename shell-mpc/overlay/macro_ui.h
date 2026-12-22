@@ -218,11 +218,23 @@ public:
         drawNativeMarkerCovers (sb, "macros");
     }
 
-    /** Only the targets page needs an overlay picture: its active row Q frame (ModRowsPage::draw). */
+    /** Targets page: active row Q frame; main page on Key 61: yellow Q frame around the active 4-macro row. */
     void draw (gpu::SceneBuilder& sb) const
     {
         if (pageTop_ == kPageTargets)
             targets_.draw (sb);
+        else if (pageTop_ == 0 && ! ui::QGroup::wideDevice())
+        {
+            ui::Rect frame;
+            for (int k = 0; k < 4; ++k)
+                frame = frame.empty() ? cardRect (bank_ * 4 + k) : ui::Rect::unite (frame, cardRect (bank_ * 4 + k));
+            if (! frame.empty())
+            {
+                ui::Pen pen (sb, true);
+                ui::Cell cell (sb, ui::Rect::unite (frame, ui::Pen::qMarkerRect (frame)));
+                pen.qFocus (frame);
+            }
+        }
     }
 
     bool covers (int x, int y) const noexcept
